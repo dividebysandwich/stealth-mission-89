@@ -1293,12 +1293,19 @@ impl Sim {
         }
     }
 
+    /// The active pilot's cannon kills tanks: the A-10's 30 mm and the Apache's (any other
+    /// gun's rounds do nothing to armour).
+    pub(crate) fn anti_armour_gun(&self) -> bool {
+        self.pl.a10 || self.pl.apache
+    }
+
     /// How well the active pilot's gun rounds destroy object `o` (as [`Self::compat`]): never
-    /// a building, a runway or anything else built up.
+    /// a building, a runway or anything else built up, armour only from an anti-armour gun.
     pub(crate) fn gun_effect(&self, o: i32) -> i32 {
         // TARGET_CLASSES: shelter, runway, building, bridge, bunker, depot, rig, industry, pen.
         match self.category(o) {
             0 | 1 | 3 | 4 | 5 | 6 | 9 | 10 | 11 => 0,
+            14 if !self.anti_armour_gun() => 0,
             _ => self.compat(GUN_EFFECT_ROW, o),
         }
     }

@@ -1228,7 +1228,12 @@ impl Sim {
             let (r, odds) = blast_radius(u.kind);
             for &(x, y, round, by) in &blasts {
                 let d = (x - ux).hypot(y - uy);
-                // A gun round kills only now and then.
+                // A gun round kills only now and then, a tank only the A-10's or the Apache's.
+                let odds = if round && u.kind.tank() && !by.is_some_and(|p| self.anti_armour(p)) {
+                    0
+                } else {
+                    odds
+                };
                 if (round && d < 1.0 && odds > 0 && rng.random(odds) == 0) || (!round && d < r) {
                     self.units[k].destroyed = true;
                     self.units[k].burst = 0;
@@ -1243,6 +1248,14 @@ impl Sim {
             }
         }
         self.aaa_rng = Some(rng);
+    }
+
+    /// Pilot `id`'s cannon kills tanks ([`Self::anti_armour_gun`]).
+    fn anti_armour(&self, id: u8) -> bool {
+        (0..self.pilot_count())
+            .map(|k| self.pilot_ref(k))
+            .find(|p| p.id == id)
+            .is_some_and(|p| p.a10 || p.apache)
     }
 
     /// A heavy bomb of the active pilot's going off on the ground at (x, y) (map units): its

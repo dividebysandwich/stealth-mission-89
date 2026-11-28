@@ -10,8 +10,8 @@
 //!
 //! Shells fly in metres (east, north, up: Bevy's world, the altitude's world units at 0.49 m)
 //! with gravity and no drag; where they come down they
-//! wear down the vehicles and guns they hit ([`SIDE_GUN_DAMAGE`]): the 40 mm takes 5 to 10 hits
-//! to destroy a tank and 2 or 3 for anything softer, the 105 mm destroys anything but a tank
+//! wear down the vehicles and guns they hit ([`SIDE_GUN_DAMAGE`]): the 40 mm does nothing to a
+//! tank and takes 2 or 3 hits for anything softer, the 105 mm destroys anything but a tank
 //! with one hit and a tank with 2 or 3.
 
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ const SHELL_LIFE: f64 = 45.0;
 const HIT_RADIUS: [f64; GUNS] = [3.0, 4.0];
 const BLAST_RADIUS_105: f64 = 10.0;
 /// Damage per hit (a unit has 100 points): (tank, anything else) ranges for each gun.
-pub const SIDE_GUN_DAMAGE: [[(u8, u8); 2]; GUNS] = [[(10, 20), (34, 50)], [(34, 50), (100, 100)]];
+pub const SIDE_GUN_DAMAGE: [[(u8, u8); 2]; GUNS] = [[(0, 0), (34, 50)], [(34, 50), (100, 100)]];
 /// A vehicle this close to the pod's ground point (m) is what the fire control leads.
 const POD_ON_VEHICLE: f64 = 30.0;
 /// Shells in flight at most.

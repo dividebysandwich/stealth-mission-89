@@ -66,8 +66,8 @@ fn vehicle(kind: GroundKind, at: (i32, i32)) -> GroundUnit {
     }
 }
 
-/// Hits on a unit of `kind` with gun `gun` until it is destroyed.
-fn hits_to_destroy(kind: GroundKind, gun: usize, seed: usize) -> usize {
+/// Hits on a unit of `kind` with gun `gun` until it is destroyed (None: 40 hits do not).
+fn hits_to_destroy(kind: GroundKind, gun: usize, seed: usize) -> Option<usize> {
     let (_, mut sim, at) = gunship_sim();
     *sim.units_mut() = vec![vehicle(kind, at)];
     // Vary the damage rolls.
@@ -78,25 +78,24 @@ fn hits_to_destroy(kind: GroundKind, gun: usize, seed: usize) -> usize {
     for n in 1..=40 {
         sim.drop_side_shell(0, gun, [m[0] + 0.5, m[1], 0.0]);
         if sim.units()[0].destroyed {
-            return n;
+            return Some(n);
         }
     }
-    panic!("{kind:?} survived 40 hits of gun {gun}");
+    None
 }
 
 #[test]
 fn side_gun_damage() {
     for seed in 0..12 {
-        let t40 = hits_to_destroy(GroundKind::T90, 0, seed);
-        assert!((5..=10).contains(&t40), "40 mm on a T-90: {t40} hits");
-        let b40 = hits_to_destroy(GroundKind::Bmp2, 0, seed);
+        assert_eq!(hits_to_destroy(GroundKind::T90, 0, seed), None, "40 mm on a T-90");
+        let b40 = hits_to_destroy(GroundKind::Bmp2, 0, seed).unwrap();
         assert!((2..=3).contains(&b40), "40 mm on a BMP-2: {b40} hits");
-        let z40 = hits_to_destroy(GroundKind::Zsu, 0, seed);
+        let z40 = hits_to_destroy(GroundKind::Zsu, 0, seed).unwrap();
         assert!((2..=3).contains(&z40), "40 mm on a ZSU-23-4: {z40} hits");
-        let t105 = hits_to_destroy(GroundKind::Leopard2, 1, seed);
+        let t105 = hits_to_destroy(GroundKind::Leopard2, 1, seed).unwrap();
         assert!((2..=3).contains(&t105), "105 mm on a Leopard 2: {t105} hits");
-        assert_eq!(hits_to_destroy(GroundKind::Bradley, 1, seed), 1);
-        assert_eq!(hits_to_destroy(GroundKind::S60, 1, seed), 1);
+        assert_eq!(hits_to_destroy(GroundKind::Bradley, 1, seed), Some(1));
+        assert_eq!(hits_to_destroy(GroundKind::S60, 1, seed), Some(1));
     }
 }
 
