@@ -553,6 +553,8 @@ pub struct StreamSites {
     /// The free view's camera (`camera::FreeView`) while it is out: the world streams round it
     /// as round the anchor, and round the anchor as round a site.
     pub view: Option<DVec3>,
+    /// The middle of the patch the radar's SAR picture is of (`ground_radar`), while it is.
+    pub sar: Option<DVec3>,
     /// The tile objects around `points` are spawned.
     pub streamed: bool,
 }
@@ -566,7 +568,8 @@ impl StreamSites {
     /// The places streamed besides the viewpoint (the anchor among them while the free view
     /// is out).
     pub fn others(&self, anchor: DVec3) -> impl Iterator<Item = DVec3> + '_ {
-        let points = self.points.iter().chain(&self.follow).chain(&self.pod).copied();
+        let points =
+            self.points.iter().chain(&self.follow).chain(&self.pod).chain(&self.sar).copied();
         points.chain(self.view.map(|_| anchor))
     }
 }

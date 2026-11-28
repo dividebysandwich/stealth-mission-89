@@ -355,6 +355,11 @@ impl Ground {
         if !self.boxes_clear(p, r, true) {
             return super::Cover::Built;
         }
+        self.radar_surface(p)
+    }
+
+    /// What the ground itself is to a radar at a point, whatever stands on it.
+    pub fn radar_surface(&self, p: DVec2) -> super::Cover {
         match self.top(p) {
             Some(Surface::Water) => super::Cover::Water,
             Some(Surface::Solid) => super::Cover::Concrete,

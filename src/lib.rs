@@ -57,6 +57,7 @@ mod glvr;
 mod goggles;
 mod ground_fire;
 mod ground_radar;
+mod sar_scene;
 mod bomb_run;
 mod crew_landing;
 mod gunner;

@@ -117,6 +117,10 @@ pub trait Ground {
     fn height(&self, e: f64, n: f64) -> f32;
     /// What covers the ground at a point, over a resolution cell `r` metres across.
     fn cover(&self, e: f64, n: f64, r: f64) -> crate::scenery::Cover;
+    /// What the ground itself is at a point, whatever stands on it.
+    fn surface(&self, e: f64, n: f64) -> crate::scenery::Cover {
+        self.cover(e, n, 0.0)
+    }
 }
 
 /// One ray: its bearing and origin, the ground's return per range bin and the targets'.
@@ -155,29 +159,115 @@ pub struct GroundRadar {
     sar: Option<SarPicture>,
 }
 
-/// The SAR picture's cells a side.
-const SAR_CELLS: usize = 150;
-/// A target's bright spot in the SAR picture: its radius (metres).
-const SAR_TARGET_M: f64 = 4.0;
+/// The SAR picture's cells a side (two a display pixel).
+pub const SAR_CELLS: usize = 280;
 /// Samples of the ground between the aircraft and the patch's near edge (what stands there
 /// shadows the patch).
 const SAR_APPROACH: usize = 24;
+/// What stands on the patch is looked at again this often (seconds) while its picture is
+/// painted: the world round a patch just placed is still streaming in.
+const SAR_SCENE_S: f32 = 0.5;
+/// Geometry this far (metres) over the ground stands on it (lower, it is the ground's own:
+/// roads, markings); and what the line of sight must clear by to shadow the ground behind.
+const SAR_RAISED_M: f32 = 0.6;
+const SAR_SHADOW_M: f32 = 0.4;
+/// A shadow's far end fades out as the ground comes this far (metres) up to the line of sight.
+const SAR_PENUMBRA_M: f32 = 2.5;
+
+/// A SAR patch's place on the ground: its middle (metres east, north), the unit vectors across
+/// and up its picture and its side (metres).
+#[derive(Debug, Clone, Copy)]
+pub struct SarPatch {
+    pub centre: DVec2,
+    pub right: DVec2,
+    pub up: DVec2,
+    pub side: f64,
+}
+
+/// What stands on a SAR patch as a camera straight above it sees it (`sar_scene`): per cell
+/// of the picture the top of the world's geometry there (metres above sea level) and whether
+/// it is man-made (buildings, vehicles, aircraft) or grown (trees, rock).
+pub struct Overhead {
+    top: Vec<f32>,
+    made: Vec<bool>,
+}
+
+impl Default for Overhead {
+    fn default() -> Self {
+        Self {
+            top: vec![f32::NEG_INFINITY; SAR_CELLS * SAR_CELLS],
+            made: vec![false; SAR_CELLS * SAR_CELLS],
+        }
+    }
+}
+
+impl Overhead {
+    fn put(&mut self, c: i64, r: i64, h: f32, made: bool) {
+        let n = SAR_CELLS as i64;
+        if (0..n).contains(&c) && (0..n).contains(&r) {
+            let i = (r * n + c) as usize;
+            if h > self.top[i] {
+                (self.top[i], self.made[i]) = (h, made);
+            }
+        }
+    }
+
+    /// Draws a triangle: its corners in cells across and up the picture and metres above sea
+    /// level. Each cell whose middle it covers takes its height there if it is the highest so
+    /// far, as do its corners' cells (so that nothing is too small or too thin to show).
+    pub fn triangle(&mut self, t: [Vec3; 3], made: bool) {
+        let n = SAR_CELLS as f32;
+        let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
+        if hi.x < 0.0 || hi.y < 0.0 || lo.x >= n || lo.y >= n {
+            return;
+        }
+        for v in t {
+            self.put(v.x.floor() as i64, v.y.floor() as i64, v.z, made);
+        }
+        let (a, b, c) = (t[0].xy(), t[1].xy(), t[2].xy());
+        let area = (b - a).perp_dot(c - a);
+        if area.abs() < 1e-6 {
+            return;
+        }
+        let cells = |lo: f32, hi: f32| {
+            ((lo - 0.5).ceil().max(0.0) as i64, ((hi - 0.5).floor() as i64).min(n as i64 - 1))
+        };
+        let ((c0, c1), (r0, r1)) = (cells(lo.x, hi.x), cells(lo.y, hi.y));
+        for r in r0..=r1 {
+            for col in c0..=c1 {
+                let q = Vec2::new(col as f32 + 0.5, r as f32 + 0.5);
+                let u = (q - a).perp_dot(c - a) / area;
+                let v = (b - a).perp_dot(q - a) / area;
+                let w = 1.0 - u - v;
+                if u >= 0.0 && v >= 0.0 && w >= 0.0 {
+                    self.put(col, r, t[0].z * w + t[1].z * u + t[2].z * v, made);
+                }
+            }
+        }
+    }
+}
+
+/// What a SAR cell shows: the bare ground, or something grown or man-made standing on it.
+#[derive(Clone, Copy, PartialEq)]
+enum Standing {
+    Ground,
+    Grown,
+    Made,
+}
 
 /// The synthetic aperture mode's picture (`avionics::Sar`): a square patch of ground mapped
 /// in fine cells as the radar saw it from where the aircraft was when the mode was switched on
-/// (the radar's line of sight up the picture), each cell lit by how the ground there faces
-/// the radar and by what covers it, the ground behind a rise in its shadow. Painted a row at a
-/// time from the near edge out, over the seconds its zoom level takes; then the next picture
-/// is painted over it the same way.
+/// (the radar's line of sight up the picture). It is made as a picture taken from straight
+/// above the patch and lit from the radar: the heights of the ground and of the world's
+/// geometry standing on it (`Overhead`: buildings, parked aircraft, vehicles, trees), each
+/// cell lit by how its surface faces the radar and by what it is, whatever lies behind
+/// something that rises into the line of sight in its shadow. Painted a row at a time from
+/// the near edge out, over the seconds its zoom level takes; then the next picture is painted
+/// over it the same way.
 struct SarPicture {
     /// What it is a picture of: the zoom level, the patch's middle and the bearing up it.
     key: (u8, [u64; 3]),
-    /// The patch's middle (metres east, north), the unit vectors across and up the picture,
-    /// its side (metres).
-    centre: DVec2,
-    right: DVec2,
-    up: DVec2,
-    side: f64,
+    patch: SarPatch,
     /// Where the radar was (metres east, north, up).
     eye: DVec2,
     alt: f32,
@@ -194,6 +284,13 @@ struct SarPicture {
     /// The steepest line of sight so far up each column (the tangent of its elevation):
     /// ground under it is in shadow.
     horizon: Vec<f32>,
+    /// What stands on the patch, and the seconds since it was looked at.
+    scene: Option<Overhead>,
+    scene_age: f32,
+    /// The next row's surface (`surface`), worked out for the slopes of the row before.
+    ahead: Option<(usize, Vec<(f32, Standing)>)>,
+    /// How far the cells of the row before are lit (0 in shadow, 1 lit).
+    shade: Vec<f32>,
 }
 
 impl SarPicture {
@@ -228,10 +325,7 @@ impl SarPicture {
         let grazing = (-t / (1.0 + t * t).sqrt()).max(0.03);
         Self {
             key: sar_key(level, centre, heading),
-            centre,
-            right,
-            up,
-            side,
+            patch: SarPatch { centre, right, up, side },
             eye,
             alt,
             reference: backscatter(crate::scenery::Cover::Open, grazing),
@@ -241,65 +335,117 @@ impl SarPicture {
             over: before.is_some(),
             cells: before.unwrap_or_else(|| vec![0; SAR_CELLS * SAR_CELLS]),
             horizon,
+            scene: None,
+            scene_age: 0.0,
+            ahead: None,
+            shade: Vec::new(),
         }
     }
 
     /// The patch's point at a column and row (cells from its left and near edges).
     fn point(&self, c: f64, r: f64) -> DVec2 {
-        let k = |v: f64| (v / SAR_CELLS as f64 - 0.5) * self.side;
-        self.centre + self.right * k(c) + self.up * k(r)
+        let k = |v: f64| (v / SAR_CELLS as f64 - 0.5) * self.patch.side;
+        self.patch.centre + self.patch.right * k(c) + self.patch.up * k(r)
     }
 
-    /// Paints the next row: each cell by its slope towards the radar and its cover, dark in
-    /// the shadow of what stands nearer; the targets on the row as bright points.
+    /// The surface the radar meets along row `r`, at the middles of its cells and of one past
+    /// its end: the height (metres) and what it is of.
+    fn surface(&self, ground: &impl Ground, r: usize) -> Vec<(f32, Standing)> {
+        let row = r.min(SAR_CELLS - 1) * SAR_CELLS;
+        (0..=SAR_CELLS)
+            .map(|c| {
+                let p = self.point(c as f64 + 0.5, r as f64 + 0.5);
+                let h = ground.height(p.x, p.y);
+                let i = row + c.min(SAR_CELLS - 1);
+                match &self.scene {
+                    Some(s) if s.top[i] > h + SAR_RAISED_M => {
+                        (s.top[i], if s.made[i] { Standing::Made } else { Standing::Grown })
+                    }
+                    _ => (h, Standing::Ground),
+                }
+            })
+            .collect()
+    }
+
+    /// Paints the next row: each cell by its slope towards the radar and what it is of, dark in
+    /// the shadow of what stands nearer; the targets on the row as a glint.
     fn paint_row(&mut self, ground: &impl Ground, targets: &[Candidate]) {
         let r = self.rows;
-        let cell = self.side / SAR_CELLS as f64;
+        let cell = self.patch.side / SAR_CELLS as f64;
+        let here = match self.ahead.take() {
+            Some((row, s)) if row == r => s,
+            _ => self.surface(ground, r),
+        };
+        let next = self.surface(ground, r + 1);
+        // How far each cell is lit: not at all well under the line of sight over what stands
+        // nearer, fully on it (the shadow's far end fades out over `SAR_PENUMBRA_M`).
+        let mut lit = [0.0f32; SAR_CELLS];
+        let mut sight = [0.0f32; SAR_CELLS];
         for c in 0..SAR_CELLS {
             let p = self.point(c as f64 + 0.5, r as f64 + 0.5);
-            let h = ground.height(p.x, p.y);
-            let across = ground.height(p.x + self.right.x * cell, p.y + self.right.y * cell);
-            let beyond = ground.height(p.x + self.up.x * cell, p.y + self.up.y * cell);
-            let t = (h - self.alt) / p.distance(self.eye).max(1.0) as f32;
-            let shadowed = t < self.horizon[c] - 2e-4;
+            let dist = p.distance(self.eye).max(1.0) as f32;
+            let t = (here[c].0 - self.alt) / dist;
+            let under = (self.horizon[c] - t) * dist - SAR_SHADOW_M;
+            lit[c] = 1.0 - (under / SAR_PENUMBRA_M).clamp(0.0, 1.0);
+            sight[c] = t;
             self.horizon[c] = self.horizon[c].max(t);
-            let v = if shadowed {
-                0.0
-            } else {
-                // The beam comes down the line of sight (the tangent of its elevation `t`);
-                // the ground's normal from its slopes across and up the picture.
-                let (sx, sy) = ((across - h) / cell as f32, (beyond - h) / cell as f32);
-                let norm = (1.0 + t * t).sqrt() * (1.0 + sx * sx + sy * sy).sqrt();
-                let incidence = ((sy - t) / norm).clamp(0.0, 1.0);
-                let cover = ground.cover(p.x, p.y, cell);
-                let grain = 0.75 + 0.5 * unit(hash(c as u32, r as u32, self.key.0 as u32));
-                let power = backscatter(cover, incidence) * grain;
-                (0.42 + 0.15 * (power.max(1e-9) / self.reference).ln()).clamp(0.02, 1.0)
+        }
+        // The shadows' edges are soft: across the picture and, with the row before's, up it.
+        const BLUR: [f32; 5] = [1.0, 2.0, 3.0, 2.0, 1.0];
+        let soft: Vec<f32> = (0..SAR_CELLS)
+            .map(|c| {
+                let around = BLUR
+                    .iter()
+                    .enumerate()
+                    .map(|(k, w)| w * lit[(c + k).saturating_sub(2).min(SAR_CELLS - 1)]);
+                let across = around.sum::<f32>() / 9.0;
+                match self.shade.get(c) {
+                    Some(before) => across * 0.6 + before * 0.4,
+                    None => across,
+                }
+            })
+            .collect();
+        for c in 0..SAR_CELLS {
+            let p = self.point(c as f64 + 0.5, r as f64 + 0.5);
+            let (h, standing) = here[c];
+            let t = sight[c];
+            // The beam comes down the line of sight (the tangent of its elevation `t`); the
+            // surface's normal from its slopes across and up the picture.
+            let (sx, sy) = ((here[c + 1].0 - h) / cell as f32, (next[c].0 - h) / cell as f32);
+            let norm = (1.0 + t * t).sqrt() * (1.0 + sx * sx + sy * sy).sqrt();
+            let incidence = ((sy - t) / norm).clamp(0.0, 1.0);
+            let grain = 0.7 + 0.6 * unit(hash(c as u32, r as u32, self.key.0 as u32));
+            let power = match standing {
+                // Metal and masonry: bright whichever way they face, brightest where a wall
+                // or a flank faces the radar (with the ground a corner reflector).
+                Standing::Made => self.reference * (2.5 + 60.0 * incidence * incidence),
+                _ => backscatter(ground.surface(p.x, p.y), incidence),
             };
+            let seen =
+                (0.42 + 0.15 * ((power * grain).max(1e-9) / self.reference).ln()).clamp(0.02, 1.0);
+            // The receiver's noise: all there is in a shadow, and what the smoothest surfaces
+            // (a runway's concrete, still water) barely rise over.
+            let noise = unit(hash(r as u32, c as u32, 77));
+            let dark = 0.02 + 0.05 * noise;
+            let seen = seen.max(0.09 + 0.09 * noise);
+            let v = dark + (seen - dark) * soft[c];
             self.cells[r * SAR_CELLS + c] = 1 + (v * 254.0) as u8;
         }
-        // A target is a bright spot `SAR_TARGET_M` round (its own cell at least).
-        let reach = SAR_TARGET_M.max(cell * 0.75) / cell;
-        for t in targets {
-            let d = DVec2::new(t.east, t.north) - self.centre;
-            let at = |axis: DVec2| (d.dot(axis) / self.side + 0.5) * SAR_CELLS as f64;
-            let (x, y) = (at(self.right), at(self.up));
-            let dy = r as f64 + 0.5 - y;
-            if dy.abs() > reach {
-                continue;
-            }
-            let half = (reach * reach - dy * dy).sqrt();
-            let c0 = (x - half - 0.5).ceil().max(0.0) as usize;
-            let c1 = ((x + half - 0.5).floor() as i64).min(SAR_CELLS as i64 - 1);
-            for c in c0 as i64..=c1 {
-                let i = r * SAR_CELLS + c as usize;
+        self.shade = soft;
+        // A target glints in its own cell (the rest of it is its shape in the picture).
+        for t in targets.iter().filter(|t| !matches!(t.target, RadarTarget::Tile(..))) {
+            let d = DVec2::new(t.east, t.north) - self.patch.centre;
+            let at = |axis: DVec2| (d.dot(axis) / self.patch.side + 0.5) * SAR_CELLS as f64;
+            let (x, y) = (at(self.patch.right).floor(), at(self.patch.up).floor());
+            if y == r as f64 && (0.0..SAR_CELLS as f64).contains(&x) {
+                let i = r * SAR_CELLS + x as usize;
                 // (Not in a shadow.)
-                if self.cells[i] > 8 {
-                    let own = c as f64 == x.floor() && r as f64 == y.floor();
-                    self.cells[i] = if own { 255 } else { self.cells[i].max(215) };
+                if self.cells[i] > 24 {
+                    self.cells[i] = 255;
                 }
             }
         }
+        self.ahead = Some((r + 1, next));
         self.rows += 1;
     }
 }
@@ -566,6 +712,7 @@ impl GroundRadar {
     /// `alt` metres up, and the rows its time has come for are painted. A picture that is done
     /// is started again from where the aircraft is now, over the one there is (as is one of
     /// the same patch, or nearly, from another bearing).
+    #[allow(clippy::too_many_arguments)]
     pub fn sar_step(
         &mut self,
         dt: f32,
@@ -574,6 +721,7 @@ impl GroundRadar {
         alt: f32,
         ground: &impl Ground,
         targets: &[Candidate],
+        mut scene: impl FnMut(&SarPatch) -> Option<Overhead>,
     ) {
         let Some((level, centre, heading)) = sar else {
             self.sar = None;
@@ -586,13 +734,23 @@ impl GroundRadar {
                 .take()
                 .filter(|s| {
                     s.key.0 == level
-                        && s.centre.distance(centre) < s.side / 4.0
+                        && s.patch.centre.distance(centre) < s.patch.side / 4.0
                         && (s.over || s.rows == SAR_CELLS)
                 })
                 .map(|s| s.cells);
             self.sar = Some(SarPicture::new(level, centre, heading, own, alt, ground, before));
         }
         let Some(s) = self.sar.as_mut() else { return };
+        // What stands on the patch, looked at anew now and then: the rows still to paint see
+        // what has streamed in since.
+        s.scene_age += dt;
+        if s.scene.is_none() || s.scene_age >= SAR_SCENE_S {
+            if let Some(found) = scene(&s.patch) {
+                s.scene = Some(found);
+                s.ahead = None;
+            }
+            s.scene_age = 0.0;
+        }
         s.elapsed += dt;
         let due = ((s.elapsed / s.seconds).min(1.0) * SAR_CELLS as f32) as usize;
         while s.rows < due.min(SAR_CELLS) {
@@ -604,6 +762,11 @@ impl GroundRadar {
     /// before; None: no picture).
     pub fn sar_progress(&self) -> Option<f32> {
         self.sar.as_ref().map(|s| if s.over { 1.0 } else { s.rows as f32 / SAR_CELLS as f32 })
+    }
+
+    /// The middle of the patch the SAR picture is of (metres east, north).
+    pub fn sar_centre(&self) -> Option<DVec2> {
+        self.sar.as_ref().map(|s| s.patch.centre)
     }
 
     /// The SAR picture is done: the next frame starts it again.
@@ -791,6 +954,10 @@ impl Ground for TheaterGround<'_> {
     fn cover(&self, e: f64, n: f64, r: f64) -> crate::scenery::Cover {
         self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_cover(DVec2::new(e, n), r))
     }
+
+    fn surface(&self, e: f64, n: f64) -> crate::scenery::Cover {
+        self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_surface(DVec2::new(e, n)))
+    }
 }
 
 /// What a ground unit returns, by its kind.
@@ -899,6 +1066,8 @@ fn sweep(
     theater: Option<Res<crate::world::Theater>>,
     scenery: Option<Res<crate::scenery::Scenery>>,
     contacts: Option<Res<crate::mfd::Contacts>>,
+    scene: crate::sar_scene::SarScene,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     let flying = aircraft.single().ok().filter(|(a, _)| !a.on_ground && a.ended.is_none());
     // The A-6's search radar has its own power switch and range knob (`intruder`).
@@ -910,6 +1079,9 @@ fn sweep(
         if radar.on {
             radar.on = false;
             radar.clear();
+        }
+        if sites.sar.is_some() {
+            sites.sar = None;
         }
         return;
     };
@@ -942,7 +1114,13 @@ fn sweep(
         }
     }
     let sar = state.av.sar.and_then(|s| s.at.map(|(c, heading)| (s.level, c * WU, heading)));
-    radar.sar_step(time.delta_secs(), sar, own, pos.0.y as f32, &ground, &found);
+    let overhead = |patch: &SarPatch| Some(scene.overhead(patch, &ground));
+    radar.sar_step(time.delta_secs(), sar, own, pos.0.y as f32, &ground, &found, overhead);
+    // The world streams in round the patch (`sar_scene` rasterises what stands there).
+    let site = radar.sar_centre().map(|c| bevy::math::DVec3::new(c.x, 0.0, -c.y));
+    if sites.sar != site {
+        sites.sar = site;
+    }
 }
 
 #[cfg(test)]
@@ -1021,6 +1199,50 @@ mod tests {
         assert!(behind < front * 0.5, "front {front} behind {behind}");
     }
 
+    /// What stands on the patch shows by its shape: a hangar's wall facing the radar bright,
+    /// its roof brighter than the ground, the ground behind it in a shadow as long as the
+    /// line of sight is flat; a low heap of the same outline that is not man-made stays dim.
+    #[test]
+    fn sar_shows_what_stands_on_the_patch() {
+        let ground = TestGround { ridge: None, water: None };
+        let centre = DVec2::new(0.0, 6000.0);
+        // A box 40 m wide, 20 m deep and 10 m high in the patch's middle (400 m a side), in
+        // the picture's cells.
+        let cell = |m: f32| (m / 400.0 + 0.5) * SAR_CELLS as f32;
+        let scene = |made: bool, top: f32| {
+            let mut o = Overhead::default();
+            let (x0, x1, y0, y1) = (cell(-20.0), cell(20.0), cell(-10.0), cell(10.0));
+            let c = |x: f32, y: f32| Vec3::new(x, y, top);
+            o.triangle([c(x0, y0), c(x1, y0), c(x1, y1)], made);
+            o.triangle([c(x0, y0), c(x1, y1), c(x0, y1)], made);
+            o
+        };
+        let picture = |made: bool, top: f32| {
+            let mut radar = GroundRadar::default();
+            let sar = Some((3, centre, 0.0));
+            radar.sar_step(4.1, sar, DVec2::ZERO, 1000.0, &ground, &[], |_| Some(scene(made, top)));
+            radar.sar.unwrap().cells
+        };
+        let cells = picture(true, 10.0);
+        // The middle column by metres north of the patch's middle.
+        let at = |cells: &[u8], north: f32| cells[cell(north) as usize * SAR_CELLS + SAR_CELLS / 2];
+        let (plain, roof) = (at(&cells, -100.0), at(&cells, 0.0));
+        let wall = (-13..-7).map(|n| at(&cells, n as f32)).max().unwrap();
+        assert!(wall > 240 && roof > plain + 20 && roof < wall, "{plain} {wall} {roof}");
+        // The radar 1000 m up 6 km away: a 10 m wall's shadow is 60 m long.
+        let (near, far) = (at(&cells, 40.0), at(&cells, 85.0));
+        assert!(near < 25 && far.abs_diff(plain) < 60, "shadow {near}, past it {far}");
+        // Beside the box the ground is as anywhere.
+        let beside = cells[cell(0.0) as usize * SAR_CELLS + cell(60.0) as usize];
+        assert!(beside.abs_diff(plain) < 60, "beside {beside} plain {plain}");
+        // Markings on the ground are the ground's; a grown heap is no brighter on top.
+        let flat = picture(true, 0.2);
+        assert!(at(&flat, 0.0).abs_diff(plain) < 60 && at(&flat, 40.0) > 25);
+        let heap = picture(false, 10.0);
+        assert!(at(&heap, 0.0).abs_diff(plain) < 60, "heap {}", at(&heap, 0.0));
+        assert!(at(&heap, 40.0) < 25);
+    }
+
     /// The SAR picture: painted over its zoom level's seconds from the near edge out, the
     /// ridge's near slope bright and the ground behind it in its shadow, water dark.
     #[test]
@@ -1030,7 +1252,15 @@ mod tests {
         for (level, seconds) in [(1u8, 1.0f32), (2, 2.0), (3, 4.0)] {
             let mut radar = GroundRadar::default();
             let step = |radar: &mut GroundRadar, dt: f32| {
-                radar.sar_step(dt, Some((level, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[]);
+                radar.sar_step(
+                    dt,
+                    Some((level, centre, 0.0)),
+                    DVec2::ZERO,
+                    1000.0,
+                    &ground,
+                    &[],
+                    |_| None,
+                );
             };
             step(&mut radar, seconds * 0.5);
             let half = radar.sar_progress().unwrap();
@@ -1039,11 +1269,11 @@ mod tests {
             assert_eq!(radar.sar_progress(), Some(1.0));
         }
         let mut radar = GroundRadar::default();
-        radar.sar_step(1.1, Some((1, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[]);
+        radar.sar_step(1.1, Some((1, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[], |_| None);
         let s = radar.sar.as_ref().unwrap();
         // Rows by their distance north of the patch's middle (metres), the middle column.
         let at = |north: f64| {
-            let r = ((north / s.side + 0.5) * SAR_CELLS as f64) as usize;
+            let r = ((north / s.patch.side + 0.5) * SAR_CELLS as f64) as usize;
             s.cells[r * SAR_CELLS + SAR_CELLS / 2]
         };
         let slope = (-290..-240).map(|n| at(n as f64)).max().unwrap();
@@ -1052,7 +1282,7 @@ mod tests {
         assert!(shadow < plain / 2, "shadow {shadow} plain {plain}");
         assert!(water < plain / 2, "water {water} plain {plain}");
         // Done, it is painted again over itself from where the aircraft is now; a target that
-        // has come onto the patch shows as a spot a few cells across at the closest level.
+        // has come onto the patch glints in its cell.
         let tank = Candidate {
             east: 100.0,
             north: 5900.0,
@@ -1062,21 +1292,20 @@ mod tests {
         };
         let mut radar = GroundRadar::default();
         let own = DVec2::new(0.0, 3000.0);
-        radar.sar_step(4.1, Some((3, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[]);
+        radar.sar_step(4.1, Some((3, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[], |_| None);
         assert!(radar.sar_done());
         assert!(!radar.sar.as_ref().unwrap().cells.contains(&255));
-        radar.sar_step(2.0, Some((3, centre, 0.0)), own, 1000.0, &ground, &[tank]);
+        radar.sar_step(2.0, Some((3, centre, 0.0)), own, 1000.0, &ground, &[tank], |_| None);
         let s = radar.sar.as_ref().unwrap();
         assert_eq!((s.eye, s.rows, radar.sar_progress()), (own, SAR_CELLS / 2, Some(1.0)));
         assert!(s.cells[SAR_CELLS * SAR_CELLS - 1] > 0);
-        let spot = s.cells.iter().filter(|&&v| v >= 215).count();
-        assert!((4..=12).contains(&spot), "spot {spot}");
+        assert_eq!(s.cells.iter().filter(|&&v| v == 255).count(), 1);
         // Another patch starts another picture; the mode off drops it.
         let mut radar = GroundRadar::default();
-        radar.sar_step(1.1, Some((1, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[]);
-        radar.sar_step(0.1, Some((2, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[]);
+        radar.sar_step(1.1, Some((1, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[], |_| None);
+        radar.sar_step(0.1, Some((2, centre, 0.0)), DVec2::ZERO, 1000.0, &ground, &[], |_| None);
         assert!(radar.sar_progress().unwrap() < 0.1);
-        radar.sar_step(0.1, None, DVec2::ZERO, 1000.0, &ground, &[]);
+        radar.sar_step(0.1, None, DVec2::ZERO, 1000.0, &ground, &[], |_| None);
         assert_eq!(radar.sar_progress(), None);
     }
 

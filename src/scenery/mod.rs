@@ -224,6 +224,12 @@ impl Scenery {
         if building { Cover::Built } else { self.ground.radar_cover(p, half) }
     }
 
+    /// What the ground itself is to a radar at `p` (metres east, north), whatever stands on it
+    /// (the SAR picture has the buildings' own shapes, `crate::sar_scene`).
+    pub fn radar_surface(&self, p: DVec2) -> Cover {
+        self.ground.radar_surface(p)
+    }
+
     /// The towns and cities (not the villages): centre (metres east, north), radius and whether
     /// it is a city.
     pub fn towns(&self) -> Vec<(DVec2, f64, bool)> {
@@ -448,7 +454,7 @@ const PAPI_DOT_TENTHS: u32 = 15;
 
 /// Root of a streamed block.
 #[derive(Component)]
-struct SceneryBlock;
+pub(crate) struct SceneryBlock;
 
 /// Batched lamp dots of a block (block-local positions), lit at night.
 #[derive(Component)]
