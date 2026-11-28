@@ -12,7 +12,7 @@ use super::cockpits::{Cabin, eye_camera, spawn_cabin};
 use super::comanche::screen_aim;
 use super::director::{Shot, shot_on};
 use super::pod::{self, PodCamera};
-use super::stage::{self, Camera, Head, Maneuver, Rolls, Stage, Weave, enu};
+use super::stage::{self, Camera, Head, Rolls, Stage, Weave, enu};
 use super::{SceneCamera, SceneFov, ShotEntity, ShotSet};
 use crate::aa_radar::Target;
 use crate::aircraft::AircraftKind;
@@ -62,7 +62,7 @@ fn flat(p: DVec3) -> DVec2 {
 /// The A-6's flight and the point its computer steers to.
 #[derive(Component)]
 struct IntruderRun {
-    flight: Maneuver,
+    flight: Weave,
     target: DVec3,
 }
 
@@ -72,9 +72,15 @@ struct IntruderRadars {
     search: GroundRadar,
     terrain: crate::intruder::terrain::TerrainScan,
     stream: crate::intruder::vdi::Stream,
-    /// The search radar has made its first passes (the scene starts with a picture).
-    warm: bool,
+    /// Seconds of the search radar's sweep still to be made up for (`FIRST_PASS`).
+    owed: f32,
 }
+
+/// The search radar's first pass across its scan (s of its sweep), made in the scene's first
+/// frames in steps of `FIRST_PASS_STEP` s, no more of them a frame than fit `FIRST_PASS_BUDGET`.
+const FIRST_PASS: f32 = 2.0;
+const FIRST_PASS_STEP: f32 = 1.0 / 30.0;
+const FIRST_PASS_BUDGET: std::time::Duration = std::time::Duration::from_millis(4);
 
 /// The sensor scope's picture (pixels) and the pod's field of view (rad).
 const SENSOR: (u32, u32) = (320, 240);
@@ -155,13 +161,20 @@ fn intruder(
         let back = stage::forward(heading);
         let start =
             target - enu(back.x as f64 * INTRUDER_OUT, -INTRUDER_AGL, back.y as f64 * INTRUDER_OUT);
-        let long = Shot::Intruder.seconds() + 1.0;
-        let roll = stage.director.roll;
-        let flight = Maneuver::random(roll, start, heading, INTRUDER_SPEED, false, long);
+        // Straight and level: a bomber on its run in.
+        let flight = Weave {
+            start,
+            heading,
+            speed: INTRUDER_SPEED,
+            amp: 0.0,
+            period: 10.0,
+            phase: 0.0,
+            climb: 0.0,
+        };
         let cabin = spawn_cabin(&mut stage, Cabin::new(Seat::Crew(AircraftKind::A6), None));
         stage.commands.entity(cabin).insert(pod::WantsPod(SENSOR, SENSOR_FOV));
         stage.commands.spawn((ShotEntity, IntruderRun { flight, target }));
-        *radars = default();
+        *radars = IntruderRadars { owed: FIRST_PASS, ..default() };
         return;
     }
     let t = stage.director.t;
@@ -196,14 +209,17 @@ fn intruder(
         let ground = stage.radar_ground();
         let reach = panel.search_range.miles() as f64 * 1852.0;
         let found = landmarks(&stage, own, reach);
-        // The first passes at once: the scene starts with a picture on the tube.
-        let frames = if radars.warm { 1 } else { 150 };
-        let step = if radars.warm { dt } else { 1.0 / 30.0 };
-        radars.warm = true;
-        for _ in 0..frames {
-            radars.search.scan(step, own, alt, heading, reach, &ground, &found);
+        // The first pass in the scene's first moments, some milliseconds of it a frame (all at
+        // once it held the scene's first frame for a quarter of a second): the tube's picture
+        // is there before the eye has settled on it.
+        let began = bevy::platform::time::Instant::now();
+        while radars.owed > 0.0 && began.elapsed() < FIRST_PASS_BUDGET {
+            radars.owed -= FIRST_PASS_STEP;
+            radars.search.scan(FIRST_PASS_STEP, own, alt, heading, reach, &ground, &found);
             radars.terrain.scan(own, heading, &ground);
         }
+        radars.search.scan(dt, own, alt, heading, reach, &ground, &found);
+        radars.terrain.scan(own, heading, &ground);
         radars.terrain.on = true;
     }
     let height = (p.y - stage.ground(p)) as f32;
