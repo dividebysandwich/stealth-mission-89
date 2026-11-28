@@ -109,30 +109,6 @@
       "round": true
     },
     {
-      "control": null,
-      "key": "Item(Led(Fuel))",
-      "kind": null,
-      "rect": [
-        -140.0,
-        14.0,
-        40.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Label(\"FUEL\", 47, 79))",
-      "kind": null,
-      "rect": [
-        -140.0,
-        30.0,
-        40.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
       "control": "Action(SelectWeapon)",
       "key": "Item(Label(\"WPN\\nSEL\", 5, 14))",
       "kind": "cap",

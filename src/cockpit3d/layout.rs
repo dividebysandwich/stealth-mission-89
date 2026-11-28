@@ -1470,8 +1470,8 @@ impl PanelLayout {
     /// - The centre: under the HUD the up-front controls (the data entry display between two
     ///   blocks of six caps: the HUD modes, LOCK, DCLT, NVG left; ILS, MENU, VOL, TIME, STPT, ORD
     ///   right; a row of eight keys under them), under them the pilot's head-down display (the
-    ///   cockpit's one MFD, the left MFD), then the fuel quantity with the fuel and thrust
-    ///   readouts and the EMV gauge.
+    ///   cockpit's one MFD, the left MFD), then the fuel quantity with the thrust
+    ///   readout and the EMV gauge.
     /// - Left of it, top to bottom: the terrain following radar's E-scope (`tfr`) with the
     ///   master caution and the threat lights beside it, the attitude indicator (`adi`) with the
     ///   AOA and vertical velocity tapes, the airspeed indicator and the altimeter side by side,
@@ -1525,11 +1525,9 @@ impl PanelLayout {
                 false,
             );
         }
-        // Under the display: fuel, thrust and the EMV gauge.
+        // Under the display: the fuel quantity, thrust and the EMV gauge.
         put(Elem::Dial(Dial::Fuel), rect(-74.0, -30.0, 42.0, 42.0), None, true);
-        put(Elem::Led(LedId::Fuel), rect(-26.0, -26.0, 30.0, 13.0), None, false);
-        put(Elem::Label("FUEL", 47, 79), rect(6.0, -26.0, 34.0, 13.0), None, false);
-        put(Elem::Lamp(LowFuel, Some("LOW\nFUEL")), rect(42.0, -26.0, 30.0, 13.0), None, false);
+        put(Elem::Lamp(LowFuel, Some("LOW\nFUEL")), rect(-26.0, -26.0, 30.0, 13.0), None, false);
         put(Elem::Led(LedId::Thrust), rect(-26.0, -8.0, 30.0, 13.0), None, false);
         put(Elem::Label("THRUST", 47, 79), rect(6.0, -8.0, 34.0, 13.0), None, false);
         put(Elem::Label("EGR\nEAR", 47, 33), rect(-74.0, 20.0, 20.0, 13.0), None, false);
@@ -1645,7 +1643,7 @@ impl PanelLayout {
     /// - Left of the small display: the standby airspeed indicator, attitude indicator (`adi`)
     ///   and altimeter, under them the master caution and the threat lights, the clock.
     /// - Right of it: the weapon keys (WPN SEL, the red REL, LOCK, UNLK), the countermeasures
-    ///   and the jammers' keys, MENU and VOL, the fuel readout.
+    ///   and the jammers' keys, MENU and VOL.
     pub fn tornado_wso() -> Self {
         use Effect as E;
         use LampId::*;
@@ -1665,8 +1663,6 @@ impl PanelLayout {
         put(Elem::Lamp(Lock, None), rect(-300.0, 46.0, 44.0, 14.0), None, false);
         put(Elem::Lamp(Stall, None), rect(-252.0, 46.0, 40.0, 14.0), None, false);
         put(Elem::Dial(Dial::Clock), rect(-200.0, 10.0, 48.0, 48.0), None, true);
-        put(Elem::Led(LedId::Fuel), rect(-140.0, 14.0, 40.0, 13.0), None, false);
-        put(Elem::Label("FUEL", 47, 79), rect(-140.0, 30.0, 40.0, 13.0), None, false);
         // Right: the weapon keys in a row, the release under a red legend.
         let keys = [
             ("WPN\nSEL", KEY, Action::SelectWeapon),

@@ -254,34 +254,10 @@
     },
     {
       "control": null,
-      "key": "Item(Led(Fuel))",
-      "kind": null,
-      "rect": [
-        -26.0,
-        -26.0,
-        30.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Label(\"FUEL\", 47, 79))",
-      "kind": null,
-      "rect": [
-        6.0,
-        -26.0,
-        34.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
       "key": "Item(Lamp(LowFuel, Some(\"LOW\\nFUEL\")))",
       "kind": null,
       "rect": [
-        42.0,
+        -26.0,
         -26.0,
         30.0,
         13.0
