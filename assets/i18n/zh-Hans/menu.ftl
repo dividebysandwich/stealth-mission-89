@@ -429,6 +429,18 @@ menu-multiplayer = 多人游戏
     .facts = 动态战役中的合作模式
     .join = 加入公共列表中的服务器
     .host = 加入服务器，或创建战役并在其中飞行
+menu-reference = 资料库
+    .facts =
+        双方的全部飞机、车辆、舰船和防空武器
+        旋转并缩放它们的 3D 模型
+ref-helicopters = 直升机
+ref-vehicles = 地面车辆
+ref-ships = 舰船
+ref-missiles = 导弹
+ref-hint = 拖动旋转，滚动缩放
+ref-fishing-boat = 武装渔船
+ref-trawler = 拖网渔船
+ref-submarine = 潜艇
 menu-options = 选项
     .facts =
         游戏：座舱、HUD 和航电风格，自动配平

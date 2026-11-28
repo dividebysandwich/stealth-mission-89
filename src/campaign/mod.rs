@@ -72,6 +72,15 @@ const END_SECONDS: f32 = 4.0;
 /// Seconds between autosaves.
 const SAVE_EVERY: f32 = 60.0;
 
+/// The night vision goggles come off with the sortie's end: on the Ops screen and at an air
+/// defence console the flight's keys are off (`ops::block_input`), so goggles left on in the
+/// cockpit could not be switched off there.
+fn goggles_off(c: Res<ActiveCampaign>, mut hud: ResMut<crate::hud::HudState>) {
+    if hud.nvg && (c.screen_open() || matches!(c.phase, Phase::Station { .. })) {
+        hud.nvg = false;
+    }
+}
+
 pub struct CampaignPlugin;
 
 impl Plugin for CampaignPlugin {
@@ -80,7 +89,7 @@ impl Plugin for CampaignPlugin {
             |c: Option<Res<ActiveCampaign>>, k: Option<Res<Combat>>| c.is_some() && k.is_some();
         app.add_systems(
             Update,
-            (begin, tick, ops::block_input)
+            (begin, tick, ops::block_input, goggles_off)
                 .chain()
                 .after(CombatSystems)
                 .run_if(in_state(AppState::Flight))

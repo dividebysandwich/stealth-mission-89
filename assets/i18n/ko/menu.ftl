@@ -429,6 +429,18 @@ menu-multiplayer = 멀티플레이어
     .facts = 다이내믹 캠페인에서 협동
     .join = 공개 목록의 서버에 참가
     .host = 서버에 참가하거나 캠페인을 호스팅하여 비행
+menu-reference = 레퍼런스
+    .facts =
+        양측의 모든 항공기, 차량, 함선, 방공 무기
+        3D 모델을 돌리고 확대합니다
+ref-helicopters = 헬리콥터
+ref-vehicles = 지상 차량
+ref-ships = 함선
+ref-missiles = 미사일
+ref-hint = 드래그로 회전, 스크롤로 확대
+ref-fishing-boat = 무장 어선
+ref-trawler = 트롤선
+ref-submarine = 잠수함
 menu-options = 옵션
     .facts =
         게임: 조종석, HUD, 항전 스타일, 자동 트림

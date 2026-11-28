@@ -1,0 +1,987 @@
+//! The main menu's REFERENCE window: every unit of both sides in a list, filtered by type and
+//! by side, and the chosen one's model in a 3D preview that the mouse turns (drag) and zooms
+//! (wheel); in the headset the controller's aim is the mouse, so its trigger turns and its
+//! thumbstick zooms. Aircraft, helicopters, drones and missiles are shown in the air (gear up),
+//! vehicles and air defences on a patch of ground, ships on a patch of water.
+//!
+//! The preview is drawn as the menus' aircraft preview is (`aircraft_preview.rs`): an offscreen
+//! camera draws the model, alone on its own layer far from the menu's scene, into a picture egui
+//! shows, with daylight twins of the scene's materials. A theater library's model (the ships,
+//! the SAM sites) is drawn with that theater's day palette, and its file is loaded when it is
+//! first looked at.
+
+use std::collections::HashMap;
+
+use bevy::camera::RenderTarget;
+use bevy::camera::primitives::Aabb;
+use bevy::camera::visibility::RenderLayers;
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::prelude::*;
+use bevy::render::storage::ShaderBuffer;
+use bevy_egui::egui;
+use stealth_i18n::{t, t_lines};
+use stealth_sim::aaa::GroundKind;
+
+use crate::aircraft_preview::{DayLit, Twins, day_globals, twin};
+use crate::camera::{OffscreenCamera, PREVIEW_LAYER};
+use crate::layout::{Split, screen_window};
+use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, footer_rule, icon};
+use crate::models::{LodBias, LodMesh, ModelAssets, ModelLibrary, ModelState};
+use crate::palette::VgaPalette;
+use crate::palette_material::{
+    FLAG_LINE, Globals, LEVEL_AIRCRAFT, PaletteMaterial, PaletteParams, mesh_tag,
+};
+use crate::rotor_blur::RotorMaterial;
+use crate::settings::{AppState, Settings};
+
+/// The window's size, frame included (smaller where the screen is).
+const SIZE: egui::Vec2 = egui::vec2(1432.0, 900.0);
+/// The list's width beside the preview, and the window width under which the preview goes
+/// above the list instead.
+const LIST_WIDTH: f32 = 330.0;
+const NARROW: f32 = 760.0;
+/// Picture size (pixels).
+const W: u32 = 1200;
+const H: u32 = 700;
+/// Where the model stands: far below the menu's scene and away from the aircraft preview's.
+const AT: Vec3 = Vec3::new(8000.0, -30_000.0, 0.0);
+/// Vertical field of view (degrees).
+const FOV: f32 = 30.0;
+/// How much of the distance that shows the whole box round the model the view keeps at zoom 1
+/// (a model fills far less than its box).
+const FRAMED: f32 = 0.72;
+/// How fast the view turns by itself until it is dragged (radians a second).
+const TURN: f32 = 0.35;
+/// Where the view starts: round the model from behind it (radians), and above it.
+const START: (f32, f32) = (2.5, 0.28);
+/// The view's turn per dragged point (radians), and the zoom's range and step per scrolled point.
+const DRAG: f32 = 0.008;
+const ZOOM: (f32, f32) = (0.5, 8.0);
+const ZOOM_STEP: f32 = 0.004;
+/// How far the view tilts: all round a unit in the air, never under the ground or the water.
+const TILT_AIR: (f32, f32) = (-1.4, 1.4);
+const TILT_SURFACE: (f32, f32) = (0.04, 1.4);
+/// The patch under a unit on the ground or the water: its radius by the model's, and how far
+/// under the model's own ground polygons it lies (m).
+const PATCH: f32 = 1.5;
+const PATCH_DROP: f32 = 0.04;
+/// The patches' colours and the sky's behind them (sRGB): the patches are drawn in the nearest
+/// colour of the palette.
+const WATER: [f32; 3] = [0.08, 0.35, 0.62];
+const GROUND: [f32; 3] = [0.30, 0.46, 0.18];
+const SKY: [u8; 3] = [112, 158, 204];
+
+pub struct ReferencePlugin;
+
+impl Plugin for ReferencePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(ReferenceWindow::from_args())
+            .add_systems(Update, update.run_if(resource_exists::<crate::palette::Palette>))
+            .add_systems(OnExit(AppState::Menu), cleanup);
+    }
+}
+
+/// What kind of unit it is (the type filter's buttons).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Category {
+    Aircraft,
+    Helicopter,
+    Vehicle,
+    AirDefence,
+    Drone,
+    Missile,
+    Ship,
+}
+
+impl Category {
+    const ALL: [Category; 7] = [
+        Category::Aircraft,
+        Category::Helicopter,
+        Category::Vehicle,
+        Category::AirDefence,
+        Category::Drone,
+        Category::Missile,
+        Category::Ship,
+    ];
+
+    fn title_id(self) -> &'static str {
+        match self {
+            Category::Aircraft => "debrief-aircraft",
+            Category::Helicopter => "ref-helicopters",
+            Category::Vehicle => "ref-vehicles",
+            Category::AirDefence => "ops-tab-air-defence",
+            Category::Drone => "debrief-drones",
+            Category::Missile => "ref-missiles",
+            Category::Ship => "ref-ships",
+        }
+    }
+
+    fn setting(self) -> Setting {
+        match self {
+            Category::Vehicle | Category::AirDefence => Setting::Ground,
+            Category::Ship => Setting::Water,
+            _ => Setting::Air,
+        }
+    }
+}
+
+/// Where a unit is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Setting {
+    Air,
+    Ground,
+    Water,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Side {
+    Blue,
+    Red,
+}
+
+impl Side {
+    fn title_id(self) -> &'static str {
+        match self {
+            Side::Blue => "ops-friendly",
+            Side::Red => "ops-enemy",
+        }
+    }
+}
+
+/// A unit's name: a designation (the same in every language) or a message id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UnitName {
+    Plain(&'static str),
+    Id(&'static str),
+}
+
+impl UnitName {
+    fn text(self) -> &'static str {
+        match self {
+            UnitName::Plain(s) => s,
+            UnitName::Id(id) => t!(id),
+        }
+    }
+}
+
+/// A unit of the list: its model is `node` of the model file `file`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Entry {
+    name: UnitName,
+    category: Category,
+    side: Side,
+    file: &'static str,
+    node: String,
+}
+
+impl Entry {
+    /// Metres per model unit, as the game draws it.
+    fn scale(&self) -> f32 {
+        match self.file {
+            "aircraft" | "drones" | "aaa" => crate::player::AIRCRAFT_MODEL_SCALE as f32,
+            // (The carriers are built 4 world units to the model unit.)
+            "carrier" => crate::models::tile_model_scale(&self.node, 4.0),
+            _ => crate::models::tile_model_scale(&self.node, 1.0),
+        }
+    }
+
+    /// The theater whose palette colours it (None: the menu scene's own).
+    fn theater(&self) -> Option<&'static str> {
+        (!matches!(self.file, "aircraft" | "drones" | "aaa" | "carrier")).then_some(self.file)
+    }
+}
+
+/// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
+/// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
+const FLIGHTS: [(&str, Category, Side, u16); 30] = {
+    use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
+    use Side::{Blue as B, Red as R};
+    [
+        ("F-15 Eagle", A, B, 21),
+        ("F/A-18 Hornet", A, B, 26),
+        ("F/A-18D Hornet", A, B, 3),
+        ("F-4E Phantom II", A, B, 8),
+        ("EF-111 Raven", A, B, 29),
+        ("MiG-17 Fresco", A, R, 18),
+        ("MiG-21 Fishbed", A, R, 28),
+        ("MiG-23 Flogger", A, R, 7),
+        ("MiG-25 Foxbat / MiG-31 Foxhound", A, R, 0),
+        ("MiG-29 Fulcrum", A, R, 16),
+        ("Su-27 Flanker / Su-34 / Su-35", A, R, 22),
+        ("Yak-38 Forger", A, R, 13),
+        ("Mirage F1", A, R, 19),
+        ("F-5 Tiger", A, R, 20),
+        ("F-4E Phantom II", A, R, 8),
+        ("F-14A Tomcat", A, R, 5),
+        ("Tu-95 Bear", A, R, 14),
+        ("A-50 Mainstay", A, R, 9),
+        ("An-72 Coaler", A, R, 6),
+        ("Mi-24 Hind", H, R, 102),
+        ("FP-2", D, B, 103),
+        ("Stork-100", D, B, 104),
+        ("Interceptor", D, B, 105),
+        ("X-12", D, B, 106),
+        ("Geran-2", D, R, 100),
+        ("Geran-3", D, R, 101),
+        ("FP-7", M, B, 89),
+        ("FP-5 Flamingo", M, B, 90),
+        ("Iskander-M", M, R, 87),
+        ("Kh-101", M, R, 88),
+    ]
+};
+
+/// The simulation's ground units (`sim_render::unit_model`), named by the simulation.
+const UNITS: [(GroundKind, Category, Side); 20] = {
+    use Category::{AirDefence as D, Ship as S, Vehicle as V};
+    use GroundKind as K;
+    use Side::{Blue as B, Red as R};
+    [
+        (K::Leopard2, V, B),
+        (K::Bradley, V, B),
+        (K::Fp7Launcher, V, B),
+        (K::FlamingoLauncher, V, B),
+        (K::T90, V, R),
+        (K::Bmp2, V, R),
+        (K::IskanderTel, V, R),
+        (K::ArmyTruck, V, R),
+        (K::CivTruck, V, R),
+        (K::Technical, V, R),
+        (K::Gepard, D, B),
+        (K::PatriotLauncher, D, B),
+        (K::PatriotRadar, D, B),
+        (K::NasamsLauncher, D, B),
+        (K::NasamsRadar, D, B),
+        (K::Zsu, D, R),
+        (K::Zsu572, D, R),
+        (K::S60, D, R),
+        (K::Manpads, D, R),
+        (K::Usv, S, R),
+    ]
+};
+
+/// The theater libraries' ships, SAM sites and vehicles (tools/theater/libraries, the shape
+/// numbers as `models::REAL_SCALE` has them): (name, type, side, file, shape).
+const TILES: [(UnitName, Category, Side, &str, u16); 24] = {
+    use Category::{AirDefence as D, Ship as S, Vehicle as V};
+    use Side::{Blue as B, Red as R};
+    use UnitName::{Id, Plain as P};
+    [
+        (P("T-72"), V, R, "korea", 98),
+        (P("Scud TEL"), V, R, "desert_storm", 20),
+        (P("S-75 (SA-2) launcher"), D, R, "cuba", 33),
+        (P("S-75 (SA-2) Fan Song radar"), D, R, "cuba", 38),
+        (P("S-300 (SA-10) launcher"), D, R, "central_europe", 33),
+        (P("S-300 (SA-10) radar"), D, R, "central_europe", 38),
+        (P("Hawk launcher"), D, R, "persian_gulf", 47),
+        (P("Hawk radar"), D, R, "persian_gulf", 52),
+        (P("9K33 Osa (SA-8)"), D, R, "libya", 76),
+        (P("9K330 Tor (SA-15)"), D, R, "central_europe", 76),
+        (P("Tor (SA-15) battery"), D, R, "central_europe", 83),
+        (P("Buk-M2 (SA-17) launcher"), D, R, "central_europe", 87),
+        (P("Buk-M2 (SA-17) radar"), D, R, "central_europe", 88),
+        (P("Pantsir-S1 (SA-22)"), D, R, "central_europe", 89),
+        (P("Pantsir-S1 (SA-22) battery"), D, R, "central_europe", 90),
+        (Id("obj-aegis-cruiser"), S, B, "persian_gulf", 89),
+        (Id("obj-destroyer"), S, R, "north_cape", 64),
+        (P("Krivak"), S, R, "north_cape", 77),
+        (P("Typhoon"), S, R, "north_cape", 75),
+        (Id("obj-missile-boat"), S, R, "cuba", 53),
+        (Id("obj-patrol-boat"), S, R, "central_europe", 53),
+        (Id("ref-fishing-boat"), S, R, "korea", 76),
+        (Id("ref-trawler"), S, R, "cuba", 76),
+        (Id("obj-oil-tanker"), S, R, "persian_gulf", 25),
+    ]
+};
+
+/// Every unit of the list, in its order.
+pub(crate) fn catalogue() -> Vec<Entry> {
+    let mut list = Vec::new();
+    for kind in crate::menu::AIRCRAFT {
+        let spec = kind.spec();
+        list.push(Entry {
+            name: UnitName::Plain(kind.name()),
+            category: if spec.helicopter { Category::Helicopter } else { Category::Aircraft },
+            side: Side::Blue,
+            file: "aircraft",
+            node: spec.model.to_string(),
+        });
+    }
+    for (name, category, side, model) in FLIGHTS {
+        let file = if model >= 100 { "drones" } else { "aircraft" };
+        let node = format!("{file}_{model:03}");
+        list.push(Entry { name: UnitName::Plain(name), category, side, file, node });
+    }
+    let unit = |kind: GroundKind| format!("aaa_{:03}", crate::sim_render::unit_model(kind));
+    for (kind, category, side) in UNITS {
+        // The teams on the friendly side carry Stingers: the same model.
+        let name = UnitName::Plain(kind.name());
+        list.push(Entry { name, category, side, file: "aaa", node: unit(kind) });
+    }
+    list.push(Entry {
+        name: UnitName::Plain("Stinger"),
+        category: Category::AirDefence,
+        side: Side::Blue,
+        file: "aaa",
+        node: unit(GroundKind::Manpads),
+    });
+    list.push(Entry {
+        name: UnitName::Plain("Phalanx CIWS"),
+        category: Category::AirDefence,
+        side: Side::Blue,
+        file: "aaa",
+        node: format!("aaa_{:03}", crate::sim_render::PHALANX_MODEL),
+    });
+    list.push(Entry {
+        name: UnitName::Id("quick-drones"),
+        category: Category::Drone,
+        side: Side::Blue,
+        file: "aaa",
+        node: unit(GroundKind::DroneCenter),
+    });
+    list.push(Entry {
+        name: UnitName::Id("mt-carrier"),
+        category: Category::Ship,
+        side: Side::Blue,
+        file: "carrier",
+        node: "carrier_000".into(),
+    });
+    list.push(Entry {
+        name: UnitName::Id("ref-submarine"),
+        category: Category::Ship,
+        side: Side::Red,
+        file: "aaa",
+        node: format!("aaa_{:03}", crate::sim_render::SUB_MODEL),
+    });
+    for (name, category, side, file, shape) in TILES {
+        list.push(Entry { name, category, side, file, node: format!("{file}_{shape:03}") });
+    }
+    // By type, the friendly side first, otherwise as listed.
+    let order =
+        |e: &Entry| (Category::ALL.iter().position(|&c| c == e.category), e.side == Side::Red);
+    list.sort_by_key(order);
+    list
+}
+
+/// The window, and its preview's picture and what draws it.
+#[derive(Resource)]
+pub struct ReferenceWindow {
+    pub open: bool,
+    entries: Vec<Entry>,
+    /// The filters (None: all) and the chosen unit (of `entries`).
+    category: Option<Category>,
+    side: Option<Side>,
+    selected: usize,
+    /// The view round the model: its turn and tilt (radians) and zoom, and whether it still
+    /// turns by itself.
+    yaw: f32,
+    pitch: f32,
+    zoom: f32,
+    turning: bool,
+    /// The chosen unit is scrolled into the list's view (it was chosen with the keys).
+    reveal: bool,
+    image: Option<Handle<Image>>,
+    /// The picture as an egui texture (`menu_ui` registers it).
+    pub(crate) texture: Option<egui::TextureId>,
+    camera: Option<Entity>,
+    /// The unit drawn (of `entries`) and its root.
+    model: Option<(usize, Entity)>,
+    /// The patch of ground or water, and the palette colour and the unit it was made for.
+    patch: Option<(Entity, u8, usize)>,
+    /// The corners the model's meshes reached so far (its root's frame): turning rotors sweep
+    /// their discs into it, so the framing settles.
+    reach: Option<(Vec3, Vec3)>,
+    /// The daylight shader globals, the unit they were last set for, and the scene's
+    /// materials' twins reading them.
+    globals: Option<Handle<ShaderBuffer>>,
+    lit_for: Option<usize>,
+    day: Twins<PaletteMaterial>,
+    day_rotors: Twins<RotorMaterial>,
+    patches: HashMap<u8, Handle<PaletteMaterial>>,
+    /// The theaters' day palettes read so far.
+    palettes: HashMap<&'static str, VgaPalette>,
+}
+
+impl ReferenceWindow {
+    /// `--open-reference [name]`: open, on the first unit whose name contains `name`;
+    /// `--reference-view yaw,pitch,zoom` (degrees): the view held there (screenshots).
+    pub fn from_args() -> Self {
+        let args: Vec<String> = std::env::args().collect();
+        let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args.get(i + 1));
+        let entries = catalogue();
+        let wanted = after("--open-reference").flatten().map(|n| n.to_lowercase());
+        let selected = wanted
+            .and_then(|n| entries.iter().position(|e| e.name.text().to_lowercase().contains(&n)))
+            .unwrap_or(0);
+        let view: Vec<f32> = after("--reference-view")
+            .flatten()
+            .map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect())
+            .unwrap_or_default();
+        Self {
+            open: after("--open-reference").is_some(),
+            entries,
+            category: None,
+            side: None,
+            selected,
+            yaw: view.first().map_or(START.0, |d| d.to_radians()),
+            pitch: view.get(1).map_or(START.1, |d| d.to_radians()),
+            zoom: view.get(2).copied().unwrap_or(1.0),
+            turning: view.is_empty(),
+            reveal: true,
+            image: None,
+            texture: None,
+            camera: None,
+            model: None,
+            patch: None,
+            reach: None,
+            globals: None,
+            lit_for: None,
+            day: default(),
+            day_rotors: default(),
+            patches: default(),
+            palettes: default(),
+        }
+    }
+
+    pub(crate) fn image(&self) -> Option<Handle<Image>> {
+        self.image.clone()
+    }
+
+    fn shown(&self, e: &Entry) -> bool {
+        self.category.is_none_or(|c| c == e.category) && self.side.is_none_or(|s| s == e.side)
+    }
+
+    /// Chooses a unit: the view starts over.
+    fn select(&mut self, i: usize) {
+        if self.selected != i {
+            self.selected = i;
+            self.zoom = 1.0;
+            self.pitch = START.1;
+            self.turning = true;
+        }
+    }
+
+    /// After a filter changed: the chosen unit stays if it is still listed, else the first.
+    fn refilter(&mut self) {
+        if !self.entries.get(self.selected).is_some_and(|e| self.shown(e))
+            && let Some(first) = self.entries.iter().position(|e| self.shown(e))
+        {
+            self.select(first);
+        }
+        self.reveal = true;
+    }
+
+    /// The view's tilt range for the chosen unit.
+    fn tilt(&self) -> (f32, f32) {
+        match self.entries.get(self.selected).map(|e| e.category.setting()) {
+            Some(Setting::Air) | None => TILT_AIR,
+            _ => TILT_SURFACE,
+        }
+    }
+}
+
+/// A filter's button: lit while it is the one set.
+fn filter<T: PartialEq + Copy>(ui: &mut egui::Ui, set: &mut T, value: T, text: &str) -> bool {
+    ui.selectable_value(set, value, egui::RichText::new(text).size(16.0)).changed()
+}
+
+/// The window (while open).
+pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow) {
+    if !w.open {
+        return;
+    }
+    let mut back = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    // The arrow keys step through the listed units.
+    let step = ctx.input(|i| {
+        i.key_pressed(egui::Key::ArrowDown) as i32 - i.key_pressed(egui::Key::ArrowUp) as i32
+    });
+    if step != 0 {
+        let listed: Vec<usize> = (0..w.entries.len()).filter(|&i| w.shown(&w.entries[i])).collect();
+        if let Some(at) = listed.iter().position(|&i| i == w.selected) {
+            let next = (at as i32 + step).clamp(0, listed.len() as i32 - 1) as usize;
+            w.select(listed[next]);
+            w.reveal = true;
+        }
+    }
+    Panel::new(t!("menu-reference")).window(screen_window(ctx, "Reference", SIZE), ctx, |ui| {
+        let mut changed = false;
+        ui.horizontal_wrapped(|ui| {
+            changed |= filter(ui, &mut w.category, None, t!("ops-filter-all"));
+            for c in Category::ALL {
+                changed |= filter(ui, &mut w.category, Some(c), t!(c.title_id()));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            changed |= filter(ui, &mut w.side, None, t!("ops-filter-all"));
+            for s in [Side::Blue, Side::Red] {
+                changed |= filter(ui, &mut w.side, Some(s), t!(s.title_id()));
+            }
+        });
+        if changed {
+            w.refilter();
+        }
+        ui.separator();
+        let split = Split::new(ui, "reference");
+        split.body_sized(ui, |ui, height| {
+            if ui.available_width() < NARROW {
+                // A narrow window: the preview above the list.
+                let high = (height * 0.5).min(ui.available_width() * H as f32 / W as f32);
+                preview(ui, w, high);
+                list(ui, w, ui.available_width(), (height - high - 60.0).max(80.0));
+            } else {
+                ui.horizontal_top(|ui| {
+                    list(ui, w, LIST_WIDTH, height);
+                    ui.separator();
+                    ui.vertical(|ui| preview(ui, w, height - 60.0));
+                });
+            }
+        });
+        split.footer(ui, |ui| {
+            ui.add_space(4.0);
+            footer_rule(ui);
+            if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
+                .clicked()
+            {
+                back = true;
+            }
+        });
+    });
+    if back {
+        w.open = false;
+    }
+}
+
+/// The listed units in a box `width` wide and `height` high that scrolls.
+fn list(ui: &mut egui::Ui, w: &mut ReferenceWindow, width: f32, height: f32) {
+    let reveal = std::mem::take(&mut w.reveal);
+    let mut pick = None;
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, height),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("reference list")
+                .auto_shrink([false, false])
+                .max_height(height)
+                .show(ui, |ui| {
+                    ui.set_width(width - 16.0);
+                    let mut category = None;
+                    for (i, e) in w.entries.iter().enumerate().filter(|(_, e)| w.shown(e)) {
+                        // A heading over each type while all are listed.
+                        if w.category.is_none() && category.replace(e.category) != Some(e.category)
+                        {
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(t!(e.category.title_id())).small().color(AMBER),
+                            );
+                        }
+                        let colour = if e.side == Side::Red { AMBER } else { GREEN };
+                        let text = egui::RichText::new(e.name.text()).color(colour);
+                        let row = ui.selectable_label(i == w.selected, text);
+                        if row.clicked() {
+                            pick = Some(i);
+                        }
+                        if reveal && i == w.selected {
+                            row.scroll_to_me(Some(egui::Align::Center));
+                        }
+                    }
+                });
+        },
+    );
+    if let Some(i) = pick {
+        w.select(i);
+    }
+}
+
+/// The chosen unit's name and side over its picture, at most `height` high: dragged it turns,
+/// scrolled over it zooms.
+fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
+    let Some(e) = w.entries.get(w.selected) else { return };
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(e.name.text()).size(22.0).color(BRIGHT));
+        let colour = if e.side == Side::Red { AMBER } else { GREEN };
+        ui.label(egui::RichText::new(t!(e.side.title_id())).small().color(colour));
+        ui.label(egui::RichText::new(t!(e.category.title_id())).small().color(DIM));
+    });
+    let width = ui.available_width().min(height.max(60.0) * W as f32 / H as f32);
+    let size = egui::vec2(width, width * H as f32 / W as f32);
+    let resp = match w.texture {
+        Some(tex) => ui.add(egui::Image::new((tex, size)).sense(egui::Sense::click_and_drag())),
+        // (Blank until its picture is drawn.)
+        None => ui.allocate_exact_size(size, egui::Sense::hover()).1,
+    };
+    if resp.dragged() {
+        let d = resp.drag_delta();
+        let (low, high) = w.tilt();
+        w.yaw = (w.yaw - d.x * DRAG).rem_euclid(std::f32::consts::TAU);
+        w.pitch = (w.pitch + d.y * DRAG).clamp(low, high);
+        w.turning = false;
+    }
+    if resp.hovered() {
+        // The wheel (the headset's thumbstick) zooms here instead of scrolling the window.
+        let scroll = ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta).y);
+        let pinch = ui.input(|i| i.zoom_delta());
+        w.zoom = (w.zoom * (scroll * ZOOM_STEP).exp() * pinch).clamp(ZOOM.0, ZOOM.1);
+    }
+    ui.horizontal(|ui| {
+        if crate::menu::icon_button(ui, icon::ZOOM_OUT).clicked() {
+            w.zoom = (w.zoom / 1.3).clamp(ZOOM.0, ZOOM.1);
+        }
+        if crate::menu::icon_button(ui, icon::ZOOM_IN).clicked() {
+            w.zoom = (w.zoom * 1.3).clamp(ZOOM.0, ZOOM.1);
+        }
+        ui.label(egui::RichText::new(t!("ref-hint")).small().color(DIM));
+    });
+}
+
+/// The marker of the model's root, of the preview's camera and of the patch under the model.
+#[derive(Component)]
+struct ReferenceModel;
+
+#[derive(Component)]
+struct ReferenceCamera;
+
+#[derive(Component)]
+struct Patch;
+
+fn despawn(commands: &mut Commands, w: &mut ReferenceWindow) {
+    let model = w.model.take().map(|(_, e)| e);
+    let patch = w.patch.take().map(|(e, ..)| e);
+    for e in [w.camera.take(), model, patch].into_iter().flatten() {
+        commands.entity(e).try_despawn();
+    }
+    w.reach = None;
+}
+
+fn cleanup(mut commands: Commands, mut w: ResMut<ReferenceWindow>) {
+    despawn(&mut commands, &mut w);
+    // (The scene's palette, and with it its materials, is made anew with the next menu.)
+    w.day.clear();
+    w.day_rotors.clear();
+    w.patches.clear();
+    w.lit_for = None;
+}
+
+/// The palette's colour nearest to `rgb` (sRGB, 0..1): by its hue before its brightness, so a
+/// grey as bright as the colour wanted does not win over a darker green or blue.
+fn nearest(palette: &VgaPalette, rgb: [f32; 3]) -> u8 {
+    let mean = |c: [f32; 3]| (c[0] + c[1] + c[2]) / 3.0;
+    let far = |c: &[u8; 3]| {
+        let c = [c[0] as f32 / 63.0, c[1] as f32 / 63.0, c[2] as f32 / 63.0];
+        let (m, wanted) = (mean(c), mean(rgb));
+        let hue = (0..3).map(|k| ((c[k] - m) - (rgb[k] - wanted)).powi(2)).sum::<f32>();
+        4.0 * hue + (m - wanted).powi(2)
+    };
+    (0..palette.colors.len().min(256))
+        .min_by(|&a, &b| far(&palette.colors[a]).total_cmp(&far(&palette.colors[b])))
+        .unwrap_or(0) as u8
+}
+
+/// A flat disc of radius 1 about the origin, facing up.
+fn disc() -> Mesh {
+    const SIDES: usize = 64;
+    let rim = |k: usize| {
+        let a = k as f32 / SIDES as f32 * std::f32::consts::TAU;
+        Vec3::new(a.sin(), 0.0, a.cos())
+    };
+    let positions: Vec<Vec3> = (0..SIDES).flat_map(|k| [Vec3::ZERO, rim(k), rim(k + 1)]).collect();
+    let mut mesh = Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh
+}
+
+/// Spawns the camera and the chosen unit's model while the window is open (despawns them when
+/// it is not), keeps the model framed and the camera where the view is.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn update(
+    mut commands: Commands,
+    mut window: ResMut<ReferenceWindow>,
+    settings: Res<Settings>,
+    mut library: ResMut<ModelLibrary>,
+    server: Res<AssetServer>,
+    assets: ModelAssets,
+    mut images: ResMut<Assets<Image>>,
+    time: Res<Time<Real>>,
+    children: Query<&Children>,
+    meshes: Query<Option<&RenderLayers>, With<Mesh3d>>,
+    bounds: Query<(&Aabb, &GlobalTransform, &InheritedVisibility)>,
+    roots: Query<&GlobalTransform, With<ReferenceModel>>,
+    mut cams: Query<(&mut Transform, &mut Projection), With<ReferenceCamera>>,
+    mut patches: Query<&mut Transform, (With<Patch>, Without<ReferenceCamera>)>,
+    (mut buffers, mut materials, mut rotor_materials, lit, rotors): (
+        ResMut<Assets<ShaderBuffer>>,
+        ResMut<Assets<PaletteMaterial>>,
+        ResMut<Assets<RotorMaterial>>,
+        Query<&MeshMaterial3d<PaletteMaterial>, (Without<DayLit>, Without<Patch>)>,
+        Query<&MeshMaterial3d<RotorMaterial>, Without<DayLit>>,
+    ),
+) {
+    let w = &mut *window;
+    if !w.open {
+        if w.camera.is_some() || w.model.is_some() {
+            despawn(&mut commands, w);
+        }
+        return;
+    }
+    let Some(entry) = w.entries.get(w.selected).cloned() else { return };
+    let setting = entry.category.setting();
+    let image =
+        w.image.get_or_insert_with(|| images.add(crate::camera::offscreen_target(W, H))).clone();
+    // The daylight globals, of the unit's theater.
+    let globals = w
+        .globals
+        .get_or_insert_with(|| {
+            // Bound as the scene's are (`Palette::new`).
+            let mut b = ShaderBuffer::from(Globals::default());
+            b.buffer_description.usage |= bevy::render::render_resource::BufferUsages::UNIFORM;
+            buffers.add(b)
+        })
+        .clone();
+    let day = match entry.theater() {
+        Some(theater) => &*w
+            .palettes
+            .entry(theater)
+            .or_insert_with(|| crate::palette::load_theater_palettes(theater).day),
+        None => &assets.palette.theater.day,
+    };
+    if (w.lit_for != Some(w.selected) || settings.is_changed())
+        && let Some(mut b) = buffers.get_mut(&globals)
+    {
+        b.set_data(day_globals(day, &settings));
+        w.lit_for = Some(w.selected);
+    }
+    if w.camera.is_none() {
+        let [r, g, b] = SKY;
+        w.camera = Some(
+            commands
+                .spawn((
+                    OffscreenCamera,
+                    ReferenceCamera,
+                    crate::camera::OffscreenGlobals(globals.clone()),
+                    Camera3d::default(),
+                    Camera {
+                        order: -5,
+                        clear_color: ClearColorConfig::Custom(Color::srgb_u8(r, g, b)),
+                        ..default()
+                    },
+                    RenderTarget::Image(image.into()),
+                    Projection::Perspective(PerspectiveProjection {
+                        fov: FOV.to_radians(),
+                        aspect_ratio: W as f32 / H as f32,
+                        near: 0.5,
+                        far: 5000.0,
+                        ..default()
+                    }),
+                    Tonemapping::None,
+                    Msaa::Off,
+                    Transform::from_translation(AT + Vec3::Z * 30.0),
+                    RenderLayers::layer(PREVIEW_LAYER),
+                ))
+                .id(),
+        );
+    }
+    // The chosen unit (again when another is chosen).
+    if w.model.is_some_and(|(i, _)| i != w.selected) {
+        let (_, e) = w.model.take().expect("checked above");
+        commands.entity(e).try_despawn();
+        w.reach = None;
+    }
+    if w.model.is_none() {
+        let file = library.load(&server, entry.file);
+        let Some(model) = assets.spawn(&mut commands, &file, &entry.node, LEVEL_AIRCRAFT, true)
+        else {
+            return;
+        };
+        // In the air: the gear up, the navigation lights on.
+        let mut state = ModelState::default();
+        if setting == Setting::Air {
+            (state.0[12], state.0[13]) = (1, 1);
+        }
+        // Its finest detail level, however far the menu's camera is.
+        commands.entity(model).insert((
+            Transform::from_scale(Vec3::splat(entry.scale())),
+            LodBias(1e9),
+            state,
+        ));
+        let root = commands
+            .spawn((ReferenceModel, Transform::from_translation(AT), Visibility::default()))
+            .add_child(model)
+            .id();
+        w.model = Some((w.selected, root));
+        return;
+    }
+    let Some((_, root)) = w.model else { return };
+    let Ok(global) = roots.get(root) else { return };
+    // Its meshes on the preview's layer, kept there (`apply_model_state` moves a detail level's
+    // meshes between the main and the tracking camera's layers), lit by day.
+    let layer = RenderLayers::layer(PREVIEW_LAYER);
+    for e in children.iter_descendants(root) {
+        if let Ok(layers) = meshes.get(e)
+            && layers != Some(&layer)
+        {
+            commands.entity(e).remove::<LodMesh>().insert(layer.clone());
+        }
+        if let Ok(m) = lit.get(e)
+            && let Some(t) = twin(&m.0, &mut w.day, &mut materials, |t| t.globals = globals.clone())
+        {
+            commands.entity(e).insert((MeshMaterial3d(t), DayLit));
+        } else if let Ok(m) = rotors.get(e)
+            && let Some(t) =
+                twin(&m.0, &mut w.day_rotors, &mut rotor_materials, |t| t.globals = globals.clone())
+        {
+            commands.entity(e).insert((MeshMaterial3d(t), DayLit));
+        }
+    }
+    // Framed by its shown meshes' boxes, in the root's own frame.
+    let to_root = global.affine().inverse();
+    for e in children.iter_descendants(root) {
+        let Ok((aabb, mesh, vis)) = bounds.get(e) else { continue };
+        if !vis.get() {
+            continue;
+        }
+        let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
+        for i in 0..8 {
+            let corner =
+                Vec3::new([-1.0, 1.0][i & 1], [-1.0, 1.0][i >> 1 & 1], [-1.0, 1.0][i >> 2]);
+            let p = to_root.transform_point3(mesh.transform_point(c + h * corner));
+            let (low, high) = w.reach.get_or_insert((p, p));
+            (*low, *high) = (low.min(p), high.max(p));
+        }
+    }
+    let Some((low, high)) = w.reach else { return };
+    let radius = ((high - low).length() / 2.0).max(0.1);
+    let mut centre = (low + high) / 2.0;
+    if setting != Setting::Air {
+        // (What is under the ground or the water is not seen.)
+        centre.y = high.y.max(0.0) / 2.0;
+    }
+    // The patch of ground or water under it.
+    if setting == Setting::Air {
+        if let Some((e, ..)) = w.patch.take() {
+            commands.entity(e).try_despawn();
+        }
+    } else {
+        let colour = nearest(day, if setting == Setting::Water { WATER } else { GROUND });
+        if w.patch.is_some_and(|(_, c, i)| c != colour || i != w.selected) {
+            let (e, ..) = w.patch.take().expect("checked above");
+            commands.entity(e).try_despawn();
+        }
+        let across = Vec2::new(high.x - low.x, high.z - low.z).length() / 2.0 * PATCH;
+        let place = Transform::from_translation(AT + Vec3::new(centre.x, -PATCH_DROP, centre.z))
+            .with_scale(Vec3::new(across, 1.0, across));
+        match w.patch {
+            Some((e, ..)) => {
+                if let Ok(mut tf) = patches.get_mut(e) {
+                    *tf = place;
+                }
+            }
+            None => {
+                let material = w
+                    .patches
+                    .entry(colour)
+                    .or_insert_with(|| {
+                        materials.add(PaletteMaterial {
+                            params: PaletteParams {
+                                word: 0xFF00 | colour as u32,
+                                flags: FLAG_LINE,
+                                ..default()
+                            },
+                            globals: globals.clone(),
+                        })
+                    })
+                    .clone();
+                let e = commands
+                    .spawn((
+                        Patch,
+                        DayLit,
+                        place,
+                        MeshMaterial3d(material),
+                        bevy::mesh::MeshTag(mesh_tag(LEVEL_AIRCRAFT, 0, true)),
+                        bevy::light::NotShadowCaster,
+                        layer.clone(),
+                    ))
+                    .id();
+                // (`ModelAssets` holds the meshes: added once this system is done.)
+                commands.queue(move |world: &mut World| {
+                    let h = world.resource_mut::<Assets<Mesh>>().add(disc());
+                    if let Ok(mut e) = world.get_entity_mut(e) {
+                        e.insert(Mesh3d(h));
+                    }
+                });
+                w.patch = Some((e, colour, w.selected));
+            }
+        }
+    }
+    // The view: round the model's middle, far enough to see all of it at zoom 1.
+    if w.turning {
+        w.yaw = (w.yaw + TURN * time.delta_secs()) % std::f32::consts::TAU;
+    }
+    let (tilt_low, tilt_high) = w.tilt();
+    w.pitch = w.pitch.clamp(tilt_low, tilt_high);
+    let Some(Ok((mut cam, mut projection))) = w.camera.map(|c| cams.get_mut(c)) else { return };
+    let distance = radius / (FOV.to_radians() / 2.0).sin() * FRAMED / w.zoom;
+    let back = Vec3::new(w.pitch.cos() * w.yaw.sin(), w.pitch.sin(), w.pitch.cos() * w.yaw.cos());
+    *cam =
+        Transform::from_translation(AT + centre + back * distance).looking_at(AT + centre, Vec3::Y);
+    if let Projection::Perspective(p) = &mut *projection {
+        (p.near, p.far) = ((distance * 0.02).max(0.05), distance + radius * 8.0 + 100.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every type and both sides have units, no unit is listed twice, and the list is in the
+    /// filter buttons' order.
+    #[test]
+    fn the_catalogue_covers_every_type_and_side() {
+        let list = catalogue();
+        for c in Category::ALL {
+            assert!(list.iter().any(|e| e.category == c), "{c:?}");
+        }
+        for s in [Side::Blue, Side::Red] {
+            assert!(list.iter().any(|e| e.side == s), "{s:?}");
+        }
+        for (i, a) in list.iter().enumerate() {
+            let twice =
+                list[..i].iter().any(|b| (b.name, b.side, &b.node) == (a.name, a.side, &a.node));
+            assert!(!twice, "{a:?}");
+        }
+        let types: Vec<_> = list.iter().map(|e| e.category).collect();
+        let mut sorted = types.clone();
+        sorted.sort_by_key(|c| Category::ALL.iter().position(|x| x == c));
+        assert_eq!(types, sorted);
+        // Every flyable aircraft is in it.
+        for kind in crate::aircraft::AircraftKind::ALL {
+            assert!(list.iter().any(|e| e.name == UnitName::Plain(kind.name())), "{kind:?}");
+        }
+    }
+
+    /// The patches take the palette's nearest colour.
+    #[test]
+    fn nearest_colour() {
+        let mut p = VgaPalette { colors: vec![[0, 0, 0]; 256] };
+        p.colors[7] = [6, 21, 33];
+        p.colors[9] = [23, 25, 14];
+        // (A grey as bright is further than either.)
+        p.colors[11] = [20, 20, 20];
+        assert_eq!(nearest(&p, WATER), 7);
+        assert_eq!(nearest(&p, GROUND), 9);
+    }
+
+    /// A filter that hides the chosen unit moves the choice to the first one listed.
+    #[test]
+    fn a_filter_keeps_the_choice_listed() {
+        let mut w = ReferenceWindow::from_args();
+        w.category = Some(Category::Ship);
+        w.refilter();
+        assert_eq!(w.entries[w.selected].category, Category::Ship);
+        let chosen = w.selected;
+        w.side = Some(w.entries[chosen].side);
+        w.refilter();
+        assert_eq!(w.selected, chosen);
+    }
+}

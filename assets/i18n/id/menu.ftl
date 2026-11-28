@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Koop dalam kampanye dinamis
     .join = Bergabung ke server dari daftar publik
     .host = Bergabung ke server, atau jadi host kampanye dan terbang di dalamnya
+menu-reference = REFERENSI
+    .facts =
+        Semua pesawat, kendaraan, kapal, dan pertahanan udara kedua pihak
+        Putar dan perbesar model 3D-nya
+ref-helicopters = HELIKOPTER
+ref-vehicles = KENDARAAN DARAT
+ref-ships = KAPAL
+ref-missiles = RUDAL
+ref-hint = Seret untuk memutar, gulir untuk memperbesar
+ref-fishing-boat = Kapal nelayan bersenjata
+ref-trawler = Kapal pukat
+ref-submarine = Kapal selam
 menu-options = OPSI
     .facts =
         Game: gaya kokpit, HUD dan avionik, trim otomatis

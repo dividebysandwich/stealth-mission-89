@@ -429,6 +429,18 @@ menu-multiplayer = MITMIKMÄNG
     .facts = Koostöö dünaamilises kampaanias
     .join = Liitu avalikus nimekirjas oleva serveriga
     .host = Liitu serveriga või korralda kampaania ja lenda selles
+menu-reference = TEATMIK
+    .facts =
+        Mõlema poole kõik lennukid, sõidukid, laevad ja õhutõrje
+        Pööra ja suumi nende 3D-mudeleid
+ref-helicopters = KOPTERID
+ref-vehicles = MAISMAASÕIDUKID
+ref-ships = LAEVAD
+ref-missiles = RAKETID
+ref-hint = Lohista pööramiseks, keri suumimiseks
+ref-fishing-boat = Relvastatud kalapaat
+ref-trawler = Traaler
+ref-submarine = Allveelaev
 menu-options = SEADED
     .facts =
         Mäng: cockpiti, HUD-i ja avioonika stiil, auto trim

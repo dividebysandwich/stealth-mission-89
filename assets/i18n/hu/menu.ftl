@@ -429,6 +429,18 @@ menu-multiplayer = TÖBBJÁTÉKOS
     .facts = Kooperatív játék a dinamikus kampányban
     .join = Csatlakozás a nyilvános lista egyik szerveréhez
     .host = Csatlakozás szerverhez, vagy kampány hosztolása és repülés benne
+menu-reference = ADATTÁR
+    .facts =
+        Mindkét oldal összes repülőgépe, járműve, hajója és légvédelme
+        Forgasd és nagyítsd a 3D modelleket
+ref-helicopters = HELIKOPTEREK
+ref-vehicles = SZÁRAZFÖLDI JÁRMŰVEK
+ref-ships = HAJÓK
+ref-missiles = RAKÉTÁK
+ref-hint = Húzással forgatás, görgetéssel nagyítás
+ref-fishing-boat = Felfegyverzett halászhajó
+ref-trawler = Vonóhálós hajó
+ref-submarine = Tengeralattjáró
 menu-options = BEÁLLÍTÁSOK
     .facts =
         Játék: pilótafülke, HUD és avionika stílusa, automatikus trim

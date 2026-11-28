@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coöp in de dynamische campagne
     .join = Verbind met een server van de openbare lijst
     .host = Verbind met een server, of host een campagne en vlieg erin
+menu-reference = NASLAG
+    .facts =
+        Alle vliegtuigen, voertuigen, schepen en luchtverdediging van beide zijden
+        Draai en zoom hun 3D-modellen
+ref-helicopters = HELIKOPTERS
+ref-vehicles = GRONDVOERTUIGEN
+ref-ships = SCHEPEN
+ref-missiles = RAKETTEN
+ref-hint = Sleep om te draaien, scrol om te zoomen
+ref-fishing-boat = Bewapende vissersboot
+ref-trawler = Trawler
+ref-submarine = Onderzeeër
 menu-options = OPTIES
     .facts =
         Spel: stijl van cockpit, HUD en avionica, automatische trim

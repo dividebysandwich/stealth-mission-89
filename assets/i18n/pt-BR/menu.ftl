@@ -429,6 +429,18 @@ menu-multiplayer = MULTIJOGADOR
     .facts = Cooperativo na campanha dinâmica
     .join = Entrar em um servidor da lista pública
     .host = Entrar em um servidor, ou hospedar uma campanha e voar nela
+menu-reference = REFERÊNCIA
+    .facts =
+        Todas as aeronaves, veículos, navios e defesas antiaéreas dos dois lados
+        Gire e amplie seus modelos 3D
+ref-helicopters = HELICÓPTEROS
+ref-vehicles = VEÍCULOS TERRESTRES
+ref-ships = NAVIOS
+ref-missiles = MÍSSEIS
+ref-hint = Arraste para girar, role para ampliar
+ref-fishing-boat = Barco de pesca armado
+ref-trawler = Traineira
+ref-submarine = Submarino
 menu-options = OPÇÕES
     .facts =
         Jogo: estilo do cockpit, do HUD e dos aviônicos, trim automático

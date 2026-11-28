@@ -429,6 +429,18 @@ menu-multiplayer = MONINPELI
     .facts = Yhteistyö dynaamisessa kampanjassa
     .join = Liity palvelimeen julkiselta listalta
     .host = Liity palvelimeen tai isännöi kampanja ja lennä siinä
+menu-reference = HAKUTEOS
+    .facts =
+        Molempien puolten kaikki lentokoneet, ajoneuvot, alukset ja ilmatorjunta
+        Käännä ja zoomaa niiden 3D-malleja
+ref-helicopters = HELIKOPTERIT
+ref-vehicles = MAA-AJONEUVOT
+ref-ships = ALUKSET
+ref-missiles = OHJUKSET
+ref-hint = Käännä vetämällä, zoomaa rullaamalla
+ref-fishing-boat = Aseistettu kalastusvene
+ref-trawler = Troolari
+ref-submarine = Sukellusvene
 menu-options = ASETUKSET
     .facts =
         Peli: ohjaamon, HUD:n ja avioniikan tyyli, autotrimmi

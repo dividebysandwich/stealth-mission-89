@@ -429,6 +429,18 @@ menu-multiplayer = VEČIGRALSKI NAČIN
     .facts = Sodelovanje v dinamični kampanji
     .join = Pridružite se strežniku na javnem seznamu
     .host = Pridružite se strežniku ali gostite kampanjo in letite v njej
+menu-reference = PREGLED
+    .facts =
+        Vsa letala, vozila, ladje in zračna obramba obeh strani
+        Vrtite in približajte njihove 3D-modele
+ref-helicopters = HELIKOPTERJI
+ref-vehicles = KOPENSKA VOZILA
+ref-ships = LADJE
+ref-missiles = IZSTRELKI
+ref-hint = Vlecite za vrtenje, drsajte za povečavo
+ref-fishing-boat = Oborožen ribiški čoln
+ref-trawler = Vlečna ribiška ladja
+ref-submarine = Podmornica
 menu-options = MOŽNOSTI
     .facts =
         Igra: slog kabine, HUD in avionike, samodejni trim

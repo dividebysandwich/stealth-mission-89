@@ -429,6 +429,18 @@ menu-multiplayer = DAUGIAVIETIS ŽAIDIMAS
     .facts = Coop dinaminėje kampanijoje
     .join = Prisijunkite prie serverio viešame sąraše
     .host = Prisijunkite prie serverio arba sukurkite kampaniją ir skraidykite joje
+menu-reference = ŽINYNAS
+    .facts =
+        Visi abiejų pusių orlaiviai, transporto priemonės, laivai ir oro gynyba
+        Sukite ir artinkite jų 3D modelius
+ref-helicopters = SRAIGTASPARNIAI
+ref-vehicles = SAUSUMOS TECHNIKA
+ref-ships = LAIVAI
+ref-missiles = RAKETOS
+ref-hint = Vilkite, kad suktumėte, slinkite, kad artintumėte
+ref-fishing-boat = Ginkluotas žvejybos laivas
+ref-trawler = Traleris
+ref-submarine = Povandeninis laivas
 menu-options = NUSTATYMAI
     .facts =
         Žaidimas: kabinos, HUD ir avionikos stilius, autom. trim

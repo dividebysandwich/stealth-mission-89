@@ -117,6 +117,7 @@ mod profile;
 mod radio_menu;
 mod recon;
 mod recorder;
+mod reference;
 mod restart;
 mod rockets;
 mod rotor_blur;
@@ -358,6 +359,7 @@ pub fn run() {
             menu::MenuPlugin,
             menu_scene::MenuScenePlugin,
             aircraft_preview::AircraftPreviewPlugin,
+            reference::ReferencePlugin,
             debrief::DebriefPlugin,
             viewer::ViewerPlugin,
         ))

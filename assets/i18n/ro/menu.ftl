@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Cooperare în campania dinamică
     .join = Alăturați-vă unui server din lista publică
     .host = Alăturați-vă unui server sau găzduiți o campanie și zburați în ea
+menu-reference = REFERINȚĂ
+    .facts =
+        Toate aeronavele, vehiculele, navele și apărarea antiaeriană ale ambelor tabere
+        Rotește și mărește modelele lor 3D
+ref-helicopters = ELICOPTERE
+ref-vehicles = VEHICULE TERESTRE
+ref-ships = NAVE
+ref-missiles = RACHETE
+ref-hint = Trage pentru a roti, derulează pentru a mări
+ref-fishing-boat = Barcă de pescuit înarmată
+ref-trawler = Trauler
+ref-submarine = Submarin
 menu-options = OPȚIUNI
     .facts =
         Joc: stilul cockpitului, al HUD-ului și al avionicii, trim automat

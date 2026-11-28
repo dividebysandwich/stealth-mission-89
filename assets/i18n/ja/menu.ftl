@@ -429,6 +429,18 @@ menu-multiplayer = マルチプレイヤー
     .facts = ダイナミックキャンペーンでの協力プレイ
     .join = 公開リストのサーバーに参加
     .host = サーバーに参加、またはキャンペーンをホストして飛ぶ
+menu-reference = リファレンス
+    .facts =
+        両陣営のすべての航空機、車両、艦船、防空兵器
+        3Dモデルを回転・拡大できます
+ref-helicopters = ヘリコプター
+ref-vehicles = 地上車両
+ref-ships = 艦船
+ref-missiles = ミサイル
+ref-hint = ドラッグで回転、スクロールで拡大
+ref-fishing-boat = 武装漁船
+ref-trawler = トロール船
+ref-submarine = 潜水艦
 menu-options = オプション
     .facts =
         ゲーム：コックピット、HUD、アビオニクスのスタイル、オートトリム

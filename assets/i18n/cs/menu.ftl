@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Koop v dynamické kampani
     .join = Připojit se k serveru z veřejného seznamu
     .host = Připojit se k serveru, nebo vytvořit kampaň a létat v ní
+menu-reference = PŘEHLED
+    .facts =
+        Všechna letadla, vozidla, lodě a protivzdušná obrana obou stran
+        Otáčejte a přibližujte jejich 3D modely
+ref-helicopters = VRTULNÍKY
+ref-vehicles = POZEMNÍ VOZIDLA
+ref-ships = LODĚ
+ref-missiles = ŘÍZENÉ STŘELY
+ref-hint = Tažením otáčejte, kolečkem přibližujte
+ref-fishing-boat = Ozbrojený rybářský člun
+ref-trawler = Trawler
+ref-submarine = Ponorka
 menu-options = NASTAVENÍ
     .facts =
         Hra: styl kokpitu, HUD a avioniky, automatický trim

@@ -429,6 +429,18 @@ menu-multiplayer = ILLÚINTEOIR
     .facts = Comhoibriú sa togra dinimiceach
     .join = Cuir isteach ar fhreastalaí ón liosta poiblí
     .host = Cuir isteach ar fhreastalaí, nó óstáil togra agus eitil ann
+menu-reference = TAGAIRT
+    .facts =
+        Gach aerárthach, feithicil, long agus aerchosaint ar an dá thaobh
+        Cas agus zúmáil a samhlacha 3D
+ref-helicopters = HÉILEACAPTAIR
+ref-vehicles = FEITHICLÍ TALÚN
+ref-ships = LONGA
+ref-missiles = DIÚRACÁIN
+ref-hint = Tarraing le casadh, scrollaigh le zúmáil
+ref-fishing-boat = Bád iascaireachta armtha
+ref-trawler = Trálaer
+ref-submarine = Fomhuireán
 menu-options = ROGHANNA
     .facts =
         Cluiche: stíl an chockpit, an HUD agus na n-avionics, uath-trim

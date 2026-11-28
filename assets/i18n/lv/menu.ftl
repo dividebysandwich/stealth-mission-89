@@ -429,6 +429,18 @@ menu-multiplayer = DAUDZSPĒLĒTĀJU REŽĪMS
     .facts = Kopīga spēle dinamiskajā kampaņā
     .join = Pievienoties serverim no publiskā saraksta
     .host = Pievienoties serverim vai izveidot kampaņu un lidot tajā
+menu-reference = UZZIŅAS
+    .facts =
+        Visi abu pušu gaisa kuģi, transportlīdzekļi, kuģi un pretgaisa aizsardzība
+        Grieziet un tuviniet to 3D modeļus
+ref-helicopters = HELIKOPTERI
+ref-vehicles = SAUSZEMES TEHNIKA
+ref-ships = KUĢI
+ref-missiles = RAĶETES
+ref-hint = Velciet, lai grieztu, ritiniet, lai tuvinātu
+ref-fishing-boat = Bruņota zvejas laiva
+ref-trawler = Traleris
+ref-submarine = Zemūdene
 menu-options = OPCIJAS
     .facts =
         Spēle: kabīnes, HUD un avionikas stils, automātiskais trim

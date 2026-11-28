@@ -162,6 +162,7 @@ On the debrief, Enter or A continues when no button is lit.
 | **CAREER** | A pilot's record over tours of duty of twelve sorties, with promotions, medals and a pilot who can be killed or captured (chapter 8.4). |
 | **DYNAMIC CAMPAIGN** | A whole theater at war, running on in real time: missions from a board, armour columns and helicopter insertions taking ground, an enemy that strikes back (chapter 9). |
 | **MULTIPLAYER** | The dynamic campaign together with up to 64 pilots: join a server or host one (chapter 11). |
+| **REFERENCE** | Every unit of both sides in a list, with buttons to show only one type (aircraft, helicopters, ground vehicles, air defense, drones, missiles, ships) or one side, and the chosen unit's 3D model: drag it with the mouse to turn it, scroll to zoom (in VR the controller's trigger and thumbstick). |
 | **OPTIONS** | Your own settings for every game: game, graphics, sound, controls (1.3). |
 | **QUIT** | Back to the desktop, after asking. (In the browser version: DOWNLOAD and DISCORD instead.) |
 

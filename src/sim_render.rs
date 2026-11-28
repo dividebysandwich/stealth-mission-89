@@ -169,7 +169,7 @@ const TROOP_CANOPY: f32 = 0.8;
 const TROOP_OPEN_SECS: f32 = 1.0;
 
 /// The model of a ground unit of kind `k`.
-fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
+pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
     use stealth_sim::aaa::GroundKind as K;
     match k {
         // After the models that are not units (tools/models/air_defence.py).

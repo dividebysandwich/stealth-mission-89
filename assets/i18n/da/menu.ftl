@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coop i den dynamiske kampagne
     .join = Deltag på en server fra den offentlige liste
     .host = Deltag på en server, eller vær vært for en kampagne og flyv i den
+menu-reference = OPSLAGSVÆRK
+    .facts =
+        Alle fly, køretøjer, skibe og luftforsvar på begge sider
+        Drej og zoom deres 3D-modeller
+ref-helicopters = HELIKOPTERE
+ref-vehicles = KØRETØJER
+ref-ships = SKIBE
+ref-missiles = MISSILER
+ref-hint = Træk for at dreje, rul for at zoome
+ref-fishing-boat = Bevæbnet fiskerbåd
+ref-trawler = Trawler
+ref-submarine = Ubåd
 menu-options = INDSTILLINGER
     .facts =
         Spil: cockpit, HUD og avionikstil, automatisk trim

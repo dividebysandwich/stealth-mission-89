@@ -429,6 +429,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coop fil-kampanja dinamika
     .join = Ingħaqad ma' server mil-lista pubblika
     .host = Ingħaqad ma' server, jew oħloq kampanja u ttajjar fiha
+menu-reference = REFERENZA
+    .facts =
+        L-ajruplani, il-vetturi, il-bastimenti u d-difiża tal-ajru kollha taż-żewġ naħat
+        Dawwar u kabbar il-mudelli 3D tagħhom
+ref-helicopters = ĦELIKOPTERS
+ref-vehicles = VETTURI TAL-ART
+ref-ships = BASTIMENTI
+ref-missiles = MISSILI
+ref-hint = Kaxkar biex iddawwar, skrollja biex tkabbar
+ref-fishing-boat = Dgħajsa tas-sajd armata
+ref-trawler = Tartarun
+ref-submarine = Sottomarin
 menu-options = OPZJONIJIET
     .facts =
         Logħba: stil tal-kokpit, tal-HUD u tal-avjonika, auto trim

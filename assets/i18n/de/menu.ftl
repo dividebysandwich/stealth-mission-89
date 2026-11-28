@@ -429,6 +429,18 @@ menu-multiplayer = MEHRSPIELER
     .facts = Koop in der dynamischen Kampagne
     .join = Einem Server der öffentlichen Liste beitreten
     .host = Einem Server beitreten oder eine Kampagne hosten und darin fliegen
+menu-reference = REFERENZ
+    .facts =
+        Alle Flugzeuge, Fahrzeuge, Schiffe und Luftabwehr beider Seiten
+        Ihre 3D-Modelle drehen und zoomen
+ref-helicopters = HUBSCHRAUBER
+ref-vehicles = BODENFAHRZEUGE
+ref-ships = SCHIFFE
+ref-missiles = RAKETEN
+ref-hint = Ziehen dreht, Scrollen zoomt
+ref-fishing-boat = Bewaffnetes Fischerboot
+ref-trawler = Trawler
+ref-submarine = U-Boot
 menu-options = OPTIONEN
     .facts =
         Spiel: Stil von Cockpit, HUD und Avionik, Auto-Trimmung

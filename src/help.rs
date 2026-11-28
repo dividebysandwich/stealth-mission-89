@@ -162,6 +162,9 @@ Testing and screenshots
                                start with that screen or window open
   --open-options <tab>         start with OPTIONS open: game, graphics, sound, controls
   --open-input                 start with the input mapping dialog open
+  --open-reference [name]      start with the REFERENCE open, on the unit of that name
+  --reference-view <yaw,pitch,zoom>
+                               hold its preview at that view (degrees)
   --open-voices                start with the VOICES dialog open
   --atc-voice, --pilot-voice <voice[:speaker]>
                                the spoken ATC's voices (test runs, which skip the prefs)

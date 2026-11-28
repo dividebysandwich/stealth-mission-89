@@ -429,6 +429,18 @@ menu-multiplayer = FLERSPELARE
     .facts = Samarbete i den dynamiska kampanjen
     .join = Anslut till en server på den publika listan
     .host = Anslut till en server, eller värd en kampanj och flyg i den
+menu-reference = REFERENS
+    .facts =
+        Alla flygplan, fordon, fartyg och luftvärn på båda sidor
+        Vrid och zooma deras 3D-modeller
+ref-helicopters = HELIKOPTRAR
+ref-vehicles = MARKFORDON
+ref-ships = FARTYG
+ref-missiles = ROBOTAR
+ref-hint = Dra för att vrida, rulla för att zooma
+ref-fishing-boat = Beväpnad fiskebåt
+ref-trawler = Trålare
+ref-submarine = Ubåt
 menu-options = ALTERNATIV
     .facts =
         Spel: stil för cockpit, HUD och avionik, automatisk trim

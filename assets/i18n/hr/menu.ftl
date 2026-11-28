@@ -429,6 +429,18 @@ menu-multiplayer = VIŠE IGRAČA
     .facts = Koop u dinamičnoj kampanji
     .join = Pridružite se poslužitelju s javnog popisa
     .host = Pridružite se poslužitelju ili ugostite kampanju i letite u njoj
+menu-reference = PREGLED
+    .facts =
+        Svi zrakoplovi, vozila, brodovi i protuzračna obrana obiju strana
+        Okrećite i zumirajte njihove 3D modele
+ref-helicopters = HELIKOPTERI
+ref-vehicles = KOPNENA VOZILA
+ref-ships = BRODOVI
+ref-missiles = PROJEKTILI
+ref-hint = Povucite za okretanje, kotačić za zum
+ref-fishing-boat = Naoružani ribarski brod
+ref-trawler = Koćarica
+ref-submarine = Podmornica
 menu-options = OPCIJE
     .facts =
         Igra: stil kokpita, HUD-a i avionike, automatski trim

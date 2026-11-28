@@ -15,12 +15,11 @@ use bevy_egui::egui;
 use crate::aircraft::AircraftKind;
 use crate::camera::{OffscreenCamera, PREVIEW_LAYER};
 use crate::models::{LodBias, LodMesh, ModelAssets, ModelLibrary};
-use crate::palette::Palette;
 use crate::palette_material::{Globals, PaletteMaterial};
 use crate::rotor_blur::RotorMaterial;
 
 /// Twins of materials, by the material they were made from.
-type Twins<M> = std::collections::HashMap<AssetId<M>, Handle<M>>;
+pub(crate) type Twins<M> = std::collections::HashMap<AssetId<M>, Handle<M>>;
 use crate::settings::{AppState, Settings};
 
 /// Picture size (pixels).
@@ -82,10 +81,10 @@ struct PreviewModel;
 
 /// A mesh of the model drawn with its daylight twin material.
 #[derive(Component)]
-struct DayLit;
+pub(crate) struct DayLit;
 
 /// The twin of material `m` reading the shader globals `globals` (made once).
-fn twin<M: Asset + Clone>(
+pub(crate) fn twin<M: Asset + Clone>(
     m: &Handle<M>,
     twins: &mut Twins<M>,
     materials: &mut Assets<M>,
@@ -101,12 +100,12 @@ fn twin<M: Asset + Clone>(
     Some(twin)
 }
 
-/// Shader globals of a clear day: the theater's day palette lit as by the classic shading's
+/// Shader globals of a clear day: a theater's day palette `day` lit as by the classic shading's
 /// sun, without shadows, haze, clouds or the night sky.
-fn day_globals(palette: &Palette, settings: &Settings) -> Globals {
+pub(crate) fn day_globals(day: &crate::palette::VgaPalette, settings: &Settings) -> Globals {
     let mut g = Globals::default();
     for i in 0..256 {
-        let c = palette.theater.day.color(i as u8).to_linear();
+        let c = day.color(i as u8).to_linear();
         g.palette[i] = Vec4::new(c.red, c.green, c.blue, 1.0);
         g.recon_palette[i] = g.palette[i];
     }
@@ -279,7 +278,7 @@ fn update(
     if (fresh || settings.is_changed())
         && let Some(mut b) = buffers.get_mut(&globals)
     {
-        b.set_data(day_globals(&assets.palette, &settings));
+        b.set_data(day_globals(&assets.palette.theater.day, &settings));
     }
     if fresh && let Some(c) = preview.camera {
         commands.entity(c).insert(crate::camera::OffscreenGlobals(globals.clone()));

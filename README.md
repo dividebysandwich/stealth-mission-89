@@ -46,13 +46,43 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
 * **Weather:** layered volumetric clouds and thunderstorms that block seekers and visual ID
 * **Theaters** including Ukraine 2026, the Gulf of Finland and the Suwałki Gap 2027, with drone defense missions against Geran attack drones
 * **Tacview** export and real-time telemetry plus ACMI recording
-* **Flyable Airplanes:** F-117A, F-16C (with HMCS), A-10, Tornado IDS (with Terrain Following Radar), AV-8B Harrier II (V/STOL, vectored thrust)
-* **Flyable Helicopters:** UH-60A (Logistics and Insertions), CH-47F Chinook (tandem rotors, sling-load logistics), AH-1Z (with HMD), AH-64D Apache (two seats: a second player can crew it as gunner), RAH-66 Comanche (stealth, internal bays, a second player can crew it as gunner), OH-58D Kiowa Warrior (mast-mounted sight, HMD, optional pylons, a second player can crew it as gunner)
+* **19 flyable aircraft and helicopters**, nine of them with a second seat for another player: see [Flyable aircraft](#flyable-aircraft)
+* **Reference** of every unit of both sides with 3D models to turn and zoom
 * **Controllable Air Defenses:** Gepard (manual and radar-guided), Patriot (radar)
 * **Ukraine theater** with drone defense missions and famous landmarks like the Zaporizhzhia NPP
 * **Classic modes:** DOS era flight model, cockpit, HUD and rendering, switchable on their own
 
 See the [User Manual](docs/manual.md) for details.
+
+## Flyable aircraft
+
+> [!NOTE]  
+> Many aircraft and cockpit meshes are programmer art or work-in-progress. Any help with these, as well as any other model, is very welcome. Blender files are in ```assets-src/```
+
+| Aircraft | Special functions | Multi-crew | The other crewman |
+|---|---|---|---|
+| **F-117A Nighthawk** | Stealth, internal weapon bays, reconnaissance camera | No | |
+| **F-22A Raptor** | Stealth, supercruise, internal weapon bays | No | |
+| **F-16C Fighting Falcon** | Multirole, helmet sight (HMCS), HARM for SEAD, JSOW and MALD | No | |
+| **F/A-18E Super Hornet** | Carrier operations (catapult and arrested landing), SLAM-ER and JSOW stand-off weapons | No | |
+| **EA-18G Growler** | Electronic warfare: ALQ-99 jamming pods, HARM and MALD; carrier operations | Yes | Electronic warfare officer: works the jammers from the back seat |
+| **F-14B Tomcat** | Swing wings, AWG-9 radar with six Phoenixes at six targets, LANTIRN pod; carrier operations | Yes | RIO: works the radar, the Phoenixes and the LANTIRN pod |
+| **A-6C Intruder** | All-weather attack without MFDs: search radar, attack computer, TRIM sensor turret; carrier operations | Yes | Bombardier/navigator: finds and designates the target, the pilot (or the AI) flies the bomb run |
+| **Tornado IDS** | Terrain following radar, swing wings, JP233 runway denial dispenser, JSOW | Yes | Weapon systems officer: ground radar, targeting and weapons from the back seat |
+| **A-10C Thunderbolt II** | Close air support: 30 mm tank-killing cannon, eleven stations, sensor fuzed weapons | No | |
+| **AV-8B Harrier II** | V/STOL: vectored thrust, hovers, lands anywhere and on the carriers | No | |
+| **AC-130 Spectre** | Gunship: side-firing 40 mm and 105 mm guns laid with the targeting pod from an orbit | Yes | Gunner: aims and fires the guns at the console while the pilot holds the orbit |
+| **C-5 Galaxy** | Strategic airlift: pallet airdrops, paratroopers, munitions flights between airbases | No | |
+| **AH-64D Apache** | Attack helicopter: 30 mm chin gun, Hellfires, TADS sight, helmet display | Yes | Gunner (front seat): lays the chin gun and the Hellfires with the TADS |
+| **AH-1Z Viper** | Attack helicopter: turret gun and Hellfires that follow the helmet display | No | |
+| **RAH-66 Comanche** | Stealth, internal weapon bays, turret gun, helmet display | Yes | Gunner (rear seat): targeting pod, gun and missiles |
+| **OH-58D Kiowa Warrior** | Armed scout: mast-mounted sight, helmet display, Hellfires, Stingers or gun pods | Yes | Gunner (left seat): mast-mounted sight and missiles |
+| **MH-60R Seahawk** | Anti-submarine warfare from the carriers: sonobuoys, dipping sonar, MAD and torpedoes | Yes | Sensor operator: sonar console, sonobuoys and torpedoes |
+| **UH-60A Black Hawk** | Transport: troop insertions, CSAR pick-ups, sling loads | No | |
+| **CH-47F Chinook** | Tandem-rotor heavy lift: sling-load logistics, paratroopers | No | |
+
+In a multi-crew aircraft a second player joins from the campaign screen's FLIGHTS tab. Flying
+alone, you can change seats in flight and the AI takes the seat you left.
 
 ## Dynamic campaign
 

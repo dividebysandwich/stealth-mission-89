@@ -429,6 +429,18 @@ menu-multiplayer = GRA WIELOOSOBOWA
     .facts = Kooperacja w kampanii dynamicznej
     .join = Dołączyć do serwera z listy publicznej
     .host = Dołączyć do serwera albo założyć kampanię i w niej latać
+menu-reference = KOMPENDIUM
+    .facts =
+        Wszystkie samoloty, pojazdy, okręty i obrona przeciwlotnicza obu stron
+        Obracaj i przybliżaj ich modele 3D
+ref-helicopters = ŚMIGŁOWCE
+ref-vehicles = POJAZDY NAZIEMNE
+ref-ships = OKRĘTY
+ref-missiles = POCISKI
+ref-hint = Przeciągnij, aby obrócić, przewiń, aby przybliżyć
+ref-fishing-boat = Uzbrojony kuter rybacki
+ref-trawler = Trawler
+ref-submarine = Okręt podwodny
 menu-options = OPCJE
     .facts =
         Gra: styl kokpitu, HUD i awioniki, automatyczny trym

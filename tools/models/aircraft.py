@@ -2499,6 +2499,15 @@ def fa18e_gear():
 # Transports, bombers, helicopter
 
 
+def to_centre(root, root_chord, tip, tip_chord):
+    """A wing panel's root (its leading-edge point and chord) carried on along the panel's edges to
+    the centreline: a high wing runs through the top of its fuselage, whose skin up there is
+    well inboard of the fuselage's widest."""
+    t = root[0] / (tip[0] - root[0])
+    le = [a - (b - a) * t for a, b in zip(root, tip)]
+    return (0.0, le[1], le[2]), root_chord - (tip_chord - root_chord) * t
+
+
 def high_wing_transport(L, span, engines, t_tail=True, paint=GREY_L, z_wing=2.0):
     k = L / 46.6
     r = 2.0 * k * 1.15
@@ -2508,7 +2517,9 @@ def high_wing_transport(L, span, engines, t_tail=True, paint=GREY_L, z_wing=2.0)
     g.add(loft([(L / 2 - 2.0 * k, r * 0.55, 0.05, 0.05), (L / 2 - 2.8 * k, r * 0.78, r * 0.7, 0.4 * k),
                 (L / 2 - 4.5 * k, r * 0.9, r * 0.75, 0.4 * k)], CANOPY, n=6))
     zw = z_wing * k * 1.1
-    g.add(wing((r * 0.9, 2.0 * k, zw), 8.0 * k, (span / 2, -6.0 * k, zw - 1.0 * k), 2.6 * k, paint, t=0.1))
+    wing_tip = (span / 2, -6.0 * k, zw - 1.0 * k)
+    root, chord = to_centre((r * 0.9, 2.0 * k, zw), 8.0 * k, wing_tip, 2.6 * k)
+    g.add(wing(root, chord, wing_tip, 2.6 * k, paint, t=0.1))
     for ex, ey in engines:
         for s in (-1, 1):
             x = s * ex * k
@@ -2549,15 +2560,18 @@ def an72():
               (-9.0, 0.7, r * 0.55, r * 0.6), (-L / 2 + 0.5, 1.6, r * 0.25, r * 0.3)], GREY_L, n=10, power=2.2)
     g.add(loft([(L / 2 - 1.6, r * 0.55, 0.05, 0.05), (L / 2 - 2.2, r * 0.8, r * 0.7, 0.35), (L / 2 - 3.6, r * 0.9, r * 0.75, 0.35)],
                CANOPY, n=6))
-    g.add(wing((r * 0.9, 2.4, r + 0.4), 4.2, (span / 2, -0.6, r + 0.1), 1.8, GREY_L, t=0.1))
+    # The wing on the fuselage's top, drooping to the tips.
+    wing_tip = (span / 2, -0.6, r - 0.3)
+    root, chord = to_centre((r * 0.9, 2.4, r + 0.05), 4.2, wing_tip, 1.8)
+    g.add(wing(root, chord, wing_tip, 1.8, GREY_L, t=0.1))
     for s in (-1, 1):
-        # engines above and ahead of the wing (Coanda layout)
-        g.add(nacelle(s * 3.2, 6.0, -1.5, r + 1.3, 0.85, GREY_L))
+        # engines on the wing and ahead of it (Coanda layout), sunk into its top
+        g.add(nacelle(s * 3.2, 6.0, -1.5, r + 0.65, 0.85, GREY_L))
         g.add(loft([(-6.0, -r * 0.6, 0.0, 0.0), (-4.0, -r * 0.7, 0.5, 0.6), (2.0, -r * 0.7, 0.5, 0.6), (3.0, -r * 0.6, 0, 0)],
                    GREY_L, n=6, x=s * r * 0.95))
     g.add(wing((0, -7.0, r * 0.9), 5.0, (0, -11.5, 8.2), 3.0, GREY_L, t=0.08, vertical=True, mirror=False))
     g.add(wing((0.2, -11.3, 8.0), 3.4, (5.2, -13.6, 7.8), 1.6, GREY_L, t=0.06))
-    return Craft(g, (-span / 2, -1.5, r + 0.1), (span / 2, -1.5, r + 0.1), [(-5.2, -14.6, 7.8), (5.2, -14.6, 7.8)])
+    return Craft(g, (-span / 2, -1.5, r - 0.3), (span / 2, -1.5, r - 0.3), [(-5.2, -14.6, 7.8), (5.2, -14.6, 7.8)])
 
 
 # The C-5 Galaxy from its three-view (16.61 px per metre in the side and plan views; the front

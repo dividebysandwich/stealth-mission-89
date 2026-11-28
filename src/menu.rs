@@ -227,7 +227,7 @@ fn vr_available() -> bool {
 }
 
 /// Flyable aircraft.
-const AIRCRAFT: [AircraftKind; 19] = [
+pub(crate) const AIRCRAFT: [AircraftKind; 19] = [
     AircraftKind::F117,
     AircraftKind::F16,
     AircraftKind::F22,
@@ -886,6 +886,7 @@ pub(crate) mod icon {
     pub(crate) const MULTIPLAYER: char = '\u{e1a4}'; // users
     pub(crate) const OPTIONS: char = '\u{e29a}'; // sliders-horizontal
     pub(crate) const QUIT: char = '\u{e140}'; // power
+    pub(crate) const REFERENCE: char = '\u{e05f}'; // book-open
     /// The browser's DOWNLOAD, a voice's DOWNLOAD.
     pub(crate) const DOWNLOAD: char = '\u{e0b2}'; // download
     #[cfg(target_arch = "wasm32")]
@@ -1689,8 +1690,9 @@ pub(crate) fn menu_window(ctx: &egui::Context, id: &str, width: f32) -> egui::Wi
 }
 
 /// The single mission screen's size, frame included: wide and high enough for its three columns
-/// of options beside the summary, smaller where the screen is.
-const MISSION_SIZE: egui::Vec2 = egui::vec2(1432.0, 760.0);
+/// of options beside the summary (the conditions with the cloud cover's slider above the
+/// simulation's switches are the highest), smaller where the screen is.
+const MISSION_SIZE: egui::Vec2 = egui::vec2(1432.0, 900.0);
 /// The least width of the summary (it fills the row beside the columns, or has one of its own).
 const SUMMARY_LEAST: f32 = 300.0;
 /// The width of the single mission screen's buttons on the left (BACK to OPTIONS), and the least
@@ -1718,6 +1720,7 @@ fn main_screen(
     career: &mut crate::career::CareerWindow,
     campaign: &mut crate::campaign::CampaignWindow,
     multiplayer: &mut crate::multiplayer_menu::MultiplayerWindow,
+    reference: &mut crate::reference::ReferenceWindow,
     vr: bool,
 ) {
     // Every button as wide as the longest label needs, its icon and label at the left.
@@ -1726,6 +1729,7 @@ fn main_screen(
         (t!("menu-career"), icon::CAREER),
         (t!("menu-campaign"), icon::CAMPAIGN),
         (t!("menu-multiplayer"), icon::MULTIPLAYER),
+        (t!("menu-reference"), icon::REFERENCE),
         (t!("menu-options"), icon::OPTIONS),
     ];
     #[cfg(target_arch = "wasm32")]
@@ -1791,6 +1795,14 @@ fn main_screen(
                 .clicked()
                 {
                     multiplayer.show();
+                }
+                if facts(
+                    ui.add(wide(t!("menu-reference")).icon(icon::REFERENCE)),
+                    t_lines!("menu-reference.facts"),
+                )
+                .clicked()
+                {
+                    reference.open = true;
                 }
                 if facts(
                     ui.add(wide(t!("menu-options")).icon(icon::OPTIONS)),
@@ -1945,6 +1957,7 @@ pub(crate) fn menu_ui(
         ResMut<crate::options::OptionsWindow>,
         ResMut<crate::savegame::SavesWindow>,
         ResMut<crate::aircraft_preview::AircraftPreview>,
+        ResMut<crate::reference::ReferenceWindow>,
     ),
 ) -> Result {
     let (
@@ -1956,6 +1969,7 @@ pub(crate) fn menu_ui(
         mut options,
         mut saves,
         mut preview,
+        mut reference,
     ) = windows;
     // Generator data is loaded on first use.
     let Some(data) = data else {
@@ -2032,6 +2046,8 @@ pub(crate) fn menu_ui(
     // The aircraft preview's picture, once there is one.
     preview.texture =
         preview.image().map(|image| contexts.add_image(EguiTextureHandle::Strong(image)));
+    reference.texture =
+        reference.image().map(|image| contexts.add_image(EguiTextureHandle::Strong(image)));
     let ctx = contexts.ctx_mut()?;
     apply_reflow_zoom(ctx);
     add_icon_font(ctx);
@@ -2055,7 +2071,12 @@ pub(crate) fn menu_ui(
     );
     let realistic_before = state.realistic(settings.aircraft);
     // One window at a time: the open dialog replaces the screen it was opened from.
-    let dialogs = dialog.open || options.open || career.open || campaign.open || multiplayer.open;
+    let dialogs = dialog.open
+        || options.open
+        || career.open
+        || campaign.open
+        || multiplayer.open
+        || reference.open;
     if !state.mission_screen && !dialogs {
         main_screen(
             ctx,
@@ -2064,6 +2085,7 @@ pub(crate) fn menu_ui(
             &mut career,
             &mut campaign,
             &mut multiplayer,
+            &mut reference,
             settings.vr,
         );
         confirm_quit(ctx, &mut exit);
@@ -2418,6 +2440,7 @@ pub(crate) fn menu_ui(
         &mut preview,
     );
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
+    crate::reference::reference_ui(ctx, &mut reference);
     crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
     Ok(())
 }
@@ -2483,7 +2506,10 @@ fn mission_summary(ui: &mut egui::Ui, state: &MenuState, m: &Mission) {
         }
     });
     section(ui, t!("section-briefing"));
-    egui::ScrollArea::vertical().max_height(230.0).auto_shrink([false, true]).show(ui, |ui| {
+    // As much of it as the window's height leaves under the summary (230 in the least window
+    // that shows the columns whole).
+    let high = (crate::layout::fitted(ui.ctx(), MISSION_SIZE).y - 530.0).max(230.0);
+    egui::ScrollArea::vertical().max_height(high).auto_shrink([false, true]).show(ui, |ui| {
         let small = |ui: &mut egui::Ui, s: &str| {
             if !s.trim().is_empty() {
                 ui.label(egui::RichText::new(clean_text(s)).small());
