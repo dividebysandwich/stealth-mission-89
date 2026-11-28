@@ -142,6 +142,12 @@ pub(super) const SITE_RADIUS: f64 = 1500.0;
 /// a coarse block is several times the work of a near one.
 const BUILD_TIME: std::time::Duration = std::time::Duration::from_millis(3);
 
+/// Blocks of the place ahead (`StreamSites::ahead`) are built after all of the view's: this
+/// much further away in the order of building (m).
+const LATER: f64 = 1.0e7;
+/// With a place ahead, blocks the view left behind that go in a frame.
+const AHEAD_BLOCKS: usize = 6;
+
 /// What the ground is at a point (`Scenery::surface`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Surface {
@@ -1030,8 +1036,13 @@ fn stream_blocks(
     let mut near: HashMap<(usize, i32, i32), (usize, f64)> = HashMap::new();
     let mut wanted: HashMap<(Tier, i32, i32), f64> = HashMap::new();
     let (anchor, others) = (ground(sites.eye(anchor.0)), sites.others(anchor.0));
-    let eyes = std::iter::once((anchor, f64::MAX)).chain(others.map(|p| (ground(p), SITE_RADIUS)));
-    for (eye, max_r) in eyes {
+    // The place the view will be next (the menu's next scene) is built like the viewpoint's,
+    // after it (`LATER` further away, in the order of building).
+    let ahead = sites.ahead.map(ground);
+    let eyes = std::iter::once((anchor, f64::MAX, 0.0))
+        .chain(others.map(|p| (ground(p), SITE_RADIUS, 0.0)))
+        .chain(ahead.map(|p| (p, f64::MAX, LATER)));
+    for (eye, max_r, later) in eyes {
         for (gi, group) in groups.iter().enumerate() {
             let outer = ranges.radius(*group.near.last().unwrap()).min(max_r);
             around(eye, outer, BLOCK, &mut |bx, by, d| {
@@ -1040,45 +1051,50 @@ fn stream_blocks(
                     .iter()
                     .position(|&t| d < ranges.radius(t).min(max_r) + BLOCK * 0.5)
                     .unwrap_or(group.near.len() - 1);
-                let e = near.entry((gi, bx, by)).or_insert((ti, d));
-                *e = (e.0.min(ti), e.1.min(d));
+                let e = near.entry((gi, bx, by)).or_insert((ti, d + later));
+                *e = (e.0.min(ti), e.1.min(d + later));
             });
         }
         if fields {
             let r = ranges.radius(Tier::Fields).min(max_r);
             around(eye, r, Tier::Fields.block_size(), &mut |bx, by, d| {
-                let w = wanted.entry((Tier::Fields, bx, by)).or_insert(d);
-                *w = w.min(d);
+                let w = wanted.entry((Tier::Fields, bx, by)).or_insert(d + later);
+                *w = w.min(d + later);
             });
         }
         if lights {
             let r = ranges.radius(Tier::Lights).min(max_r);
             around(eye, r, Tier::Lights.block_size(), &mut |bx, by, d| {
-                let w = wanted.entry((Tier::Lights, bx, by)).or_insert(d);
-                *w = w.min(d);
+                let w = wanted.entry((Tier::Lights, bx, by)).or_insert(d + later);
+                *w = w.min(d + later);
             });
         }
     }
     // The coarse tiers around the main eye; a coarse block with a near quarter is filled up
     // with near blocks of the outer tier.
-    for (gi, group) in groups.iter().enumerate() {
-        let r = ranges.radius(group.coarse);
-        let outer = group.near.len() - 1;
-        around(anchor, r, COARSE_BLOCK, &mut |cx, cy, d| {
-            let quarters = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| (cx * 2 + i, cy * 2 + j));
-            if !quarters.iter().any(|&(bx, by)| near.contains_key(&(gi, bx, by))) {
-                wanted.insert((group.coarse, cx, cy), d);
-                return;
-            }
-            for (bx, by) in quarters {
-                let d = centre(bx, by, BLOCK).distance(anchor);
-                near.entry((gi, bx, by)).or_insert((outer, d));
-            }
-        });
+    for (eye, later) in std::iter::once((anchor, 0.0)).chain(ahead.map(|p| (p, LATER))) {
+        for (gi, group) in groups.iter().enumerate() {
+            let r = ranges.radius(group.coarse);
+            let outer = group.near.len() - 1;
+            around(eye, r, COARSE_BLOCK, &mut |cx, cy, d| {
+                let quarters =
+                    [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| (cx * 2 + i, cy * 2 + j));
+                if !quarters.iter().any(|&(bx, by)| near.contains_key(&(gi, bx, by))) {
+                    let w = wanted.entry((group.coarse, cx, cy)).or_insert(d + later);
+                    *w = w.min(d + later);
+                    return;
+                }
+                for (bx, by) in quarters {
+                    let d = centre(bx, by, BLOCK).distance(eye) + later;
+                    near.entry((gi, bx, by)).or_insert((outer, d));
+                }
+            });
+        }
     }
     for ((gi, bx, by), (ti, d)) in near {
         wanted.insert((groups[gi].near[ti], bx, by), d);
     }
+    let mut gone = 0;
     let built: std::collections::HashSet<(Tier, i32, i32)> = blocks.0.keys().copied().collect();
     let pending = |k: &(Tier, i32, i32)| wanted.contains_key(k) && !built.contains(k);
     blocks.0.retain(|&(tier, bx, by), e| {
@@ -1094,8 +1110,12 @@ fn stream_blocks(
                     || pending(&(g.coarse, bx.div_euclid(2), by.div_euclid(2)))
             }
         });
-        let keep = waiting || wanted.contains_key(&(tier, bx, by));
+        // (With a place ahead, the menu's scenes: what the view left goes a few a frame.)
+        let keep = waiting
+            || wanted.contains_key(&(tier, bx, by))
+            || (ahead.is_some() && gone >= AHEAD_BLOCKS);
         if !keep {
+            gone += 1;
             commands.entity(*e).try_despawn();
         }
         keep
@@ -1108,8 +1128,9 @@ fn stream_blocks(
     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
     let start = bevy::platform::time::Instant::now();
     let mut n = 0;
-    for &(_, key @ (tier, bx, by)) in &wanted {
-        if n > 0 && start.elapsed() >= BUILD_TIME {
+    for &(d, key @ (tier, bx, by)) in &wanted {
+        // The place ahead's: one a frame, in a frame that built none of the view's.
+        if n > 0 && (start.elapsed() >= BUILD_TIME || d >= LATER) {
             break;
         }
         n += 1;

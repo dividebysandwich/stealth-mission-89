@@ -174,44 +174,85 @@ impl Stage<'_, '_> {
     /// the hills may rise, away from water, airfields and towns) a few kilometres from one of
     /// the theater's airfields, the scene's own pick; else by the airfield.
     pub fn land(&self) -> DVec3 {
-        let places = self.places();
-        let n = places.airfields.len().max(1);
-        let mut h = self.director.roll as u64 | 1;
-        let mut next = || {
-            h = h.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            ((h >> 33) as f64) / (1u64 << 31) as f64
+        land_for(self.director.roll, self.theater.as_deref(), self.scenery.as_deref())
+    }
+}
+
+/// `Stage::land` for a scene whose random number is `roll`.
+fn land_for(
+    roll: u32,
+    theater: Option<&Theater>,
+    scenery: Option<&crate::scenery::Scenery>,
+) -> DVec3 {
+    let places = theater.map(Places::of).unwrap_or_default();
+    let n = places.airfields.len().max(1);
+    let mut h = roll as u64 | 1;
+    let mut next = || {
+        h = h.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((h >> 33) as f64) / (1u64 << 31) as f64
+    };
+    let base = |i: usize| places.airfields.get(i % n).copied().unwrap_or(DVec2::splat(256_000.0));
+    let first = base(roll as usize % n);
+    // Open ground near the airfield, if nothing better.
+    let a = next() * std::f64::consts::TAU;
+    let mut found = first + DVec2::new(a.sin(), a.cos()) * 4000.0;
+    if let Some(t) = theater {
+        // With the scenery there: a clearing (no water, buildings or trees round it).
+        let flat = t.hills.is_flat();
+        let good = |p: DVec2, hills: bool, r: f64| {
+            let open = !hills || flat || t.hills.mask(p.x, p.y) > 0.3;
+            open && scenery.is_none_or(|s| s.unit_clear(p, r))
         };
-        let base =
-            |i: usize| places.airfields.get(i % n).copied().unwrap_or(DVec2::splat(256_000.0));
-        let first = base(self.director.pick(n));
-        // Open ground near the airfield, if nothing better.
-        let a = next() * std::f64::consts::TAU;
-        let mut found = first + DVec2::new(a.sin(), a.cos()) * 4000.0;
-        if let Some(t) = &self.theater {
-            // With the scenery there: a clearing (no water, buildings or trees round it).
-            let flat = t.hills.is_flat();
-            let good = |p: DVec2, hills: bool, r: f64| {
-                let open = !hills || flat || t.hills.mask(p.x, p.y) > 0.3;
-                open && self.scenery.as_ref().is_none_or(|s| s.unit_clear(p, r))
-            };
-            // Rolling country first; failing that any clearing, then a smaller one (a theater
-            // of islands and towns may have few). Never the open fallback: it may be the sea.
-            'search: for (hills, r) in
-                [(true, CLEARING), (false, CLEARING), (false, CLEARING * 0.4)]
-            {
-                for i in 0..160 {
-                    let b = if i < 80 { first } else { base((next() * n as f64) as usize) };
-                    let (a, d) = (next() * std::f64::consts::TAU, 3000.0 + next() * 9000.0);
-                    let p = b + DVec2::new(a.sin(), a.cos()) * d;
-                    if good(p, hills, r) {
-                        found = p;
-                        break 'search;
-                    }
+        // Rolling country first; failing that any clearing, then a smaller one (a theater
+        // of islands and towns may have few). Never the open fallback: it may be the sea.
+        'search: for (hills, r) in [(true, CLEARING), (false, CLEARING), (false, CLEARING * 0.4)] {
+            for i in 0..160 {
+                let b = if i < 80 { first } else { base((next() * n as f64) as usize) };
+                let (a, d) = (next() * std::f64::consts::TAU, 3000.0 + next() * 9000.0);
+                let p = b + DVec2::new(a.sin(), a.cos()) * d;
+                if good(p, hills, r) {
+                    found = p;
+                    break 'search;
                 }
             }
         }
-        let at = DVec3::new(found.x, 0.0, -found.y);
-        DVec3::new(at.x, self.ground(at), at.z)
+    }
+    let at = DVec3::new(found.x, 0.0, -found.y);
+    DVec3::new(at.x, ground_at(theater, at), at.z)
+}
+
+/// Where the scene `shot` with the random number `roll` will be (Bevy metres), near enough:
+/// the place its things are spawned round, as the scenes pick theirs. The world there is
+/// streamed a scene ahead (`director::prefetch_site`), so the cut to it finds its ground,
+/// buildings and trees made.
+pub fn site(
+    shot: super::director::Shot,
+    roll: u32,
+    theater: Option<&Theater>,
+    scenery: Option<&crate::scenery::Scenery>,
+    papi: Option<&crate::scenery::PapiSites>,
+) -> DVec3 {
+    use super::director::Shot;
+    let places = theater.map(Places::of).unwrap_or_default();
+    let pick = |n: usize| roll as usize % n.max(1);
+    let flat = |p: DVec2| enu(p.x, 0.0, p.y);
+    let land = || land_for(roll, theater, scenery);
+    let deck = places.decks.get(pick(places.decks.len())).copied();
+    match shot {
+        Shot::Carrier | Shot::CarrierApproach | Shot::Launch => deck.map_or_else(land, flat),
+        Shot::Dip => {
+            let a = (roll % 628) as f64 * 0.01;
+            deck.map_or_else(land, flat) + enu(a.cos() * 3000.0, 0.0, a.sin() * 3000.0)
+        }
+        Shot::Sonar => places.decks.first().map_or_else(land, |d| enu(d.x + 3000.0, 0.0, d.y)),
+        Shot::SamSite | Shot::Slam | Shot::Rcs => {
+            places.sams.get(pick(places.sams.len())).map_or_else(land, |&(p, _)| flat(p))
+        }
+        Shot::Jp233 | Shot::Approach => {
+            let ends = papi.map_or(&[][..], |p| &p.0[..]);
+            ends.get(pick(ends.len())).map_or_else(land, |e| flat(e.aim))
+        }
+        _ => land(),
     }
 }
 

@@ -11,7 +11,7 @@
 //! The ground is made of theater models placed per tile (tile grid + per-tile object lists). Each detail
 //! level (LOD 1..4) shows the cells around the camera; finer levels draw over coarser ones.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bevy::gltf::Gltf;
 use bevy::math::DVec3;
@@ -248,6 +248,9 @@ const CELL_RADIUS: [i32; 5] = [0, 2, 2, 1, 2];
 /// Ships (on the open sea, seen from far away) are streamed out to about this range (metres)
 /// from the finer levels' cells, which otherwise end a few kilometres out.
 const SHIP_RANGE_M: f64 = 25_000.0;
+/// Tile objects made a frame for the place ahead (`StreamSites::ahead`), and unmade of those
+/// left behind (the cell that passes it is finished).
+const AHEAD_OBJECTS: usize = 6;
 /// Ships' detail levels are drawn this many times further than other models'.
 const SHIP_LOD_BIAS: f32 = 4.0;
 
@@ -555,6 +558,10 @@ pub struct StreamSites {
     pub view: Option<DVec3>,
     /// The middle of the patch the radar's SAR picture is of (`ground_radar`), while it is.
     pub sar: Option<DVec3>,
+    /// Where the view will be next (the menu's next scene, `menu_scene::director`): the world
+    /// there is made ahead as round the viewpoint, a little a frame, and what the view left
+    /// goes a little a frame too.
+    pub ahead: Option<DVec3>,
     /// The tile objects around `points` are spawned.
     pub streamed: bool,
 }
@@ -601,11 +608,14 @@ fn stream_tiles(
     {
         return;
     }
-    // Cells wanted: (lod, col, row) -> ships only (beyond the level's own radius).
+    // Cells wanted: (lod, col, row) -> ships only (beyond the level's own radius). Those
+    // of the place ahead are the viewpoint's to be (the ships' too), wanted `later`.
     let mut wanted: HashMap<(usize, i32, i32), bool> = HashMap::new();
-    let eyes = std::iter::once((sites.eye(anchor.0), true))
-        .chain(sites.others(anchor.0).map(|p| (p, false)));
-    for (eye, ships) in eyes {
+    let mut now: HashSet<(usize, i32, i32)> = HashSet::new();
+    let eyes = std::iter::once((sites.eye(anchor.0), true, false))
+        .chain(sites.others(anchor.0).map(|p| (p, false, false)))
+        .chain(sites.ahead.map(|p| (p, true, true)));
+    for (eye, ships, later) in eyes {
         let (east, north, _) = bevy_to_wu(eye);
         for lod in 1..=4usize {
             let cell = 4096.0 * LEVEL_UNIT[lod];
@@ -626,23 +636,38 @@ fn stream_tiles(
                     {
                         let ships_only = (col - cx).abs() > r || (row - cy).abs() > r;
                         *wanted.entry((lod, col, row)).or_insert(ships_only) &= ships_only;
+                        if !later {
+                            now.insert((lod, col, row));
+                        }
                     }
                 }
             }
         }
     }
     let dirty = std::mem::take(&mut overrides.dirty);
+    // With a place ahead (the menu's scenes) the cells left behind go a few a frame, and its
+    // own come a few a frame: hundreds of objects at once are a frame of tens of milliseconds.
+    let gentle = sites.ahead.is_some();
+    let mut gone = 0;
     streamed.cells.retain(|key, (ships_only, entities)| {
+        let stale = wanted.contains_key(key) || dirty.contains(key);
         let keep = wanted.get(key) == Some(ships_only) && !dirty.contains(key);
-        if !keep {
-            for &e in entities.iter() {
-                commands.entity(e).despawn();
-            }
+        // (A cell to be made again goes at once: it is in the way.)
+        if keep || (gentle && !stale && gone >= AHEAD_OBJECTS) {
+            return true;
         }
-        keep
+        gone += entities.len();
+        for &e in entities.iter() {
+            commands.entity(e).despawn();
+        }
+        false
     });
+    let mut made = 0;
     for (key @ (lod, col, row), ships_only) in wanted {
         if streamed.cells.contains_key(&key) {
+            continue;
+        }
+        if !now.contains(&key) && made >= AHEAD_OBJECTS {
             continue;
         }
         let tile_type = theater.grid.tile(lod, col, row) as usize;
@@ -737,6 +762,9 @@ fn stream_tiles(
                 commands.entity(e).insert(motion);
             }
             entities.push(e);
+        }
+        if !now.contains(&key) {
+            made += entities.len();
         }
         streamed.cells.insert(key, (ships_only, entities));
         streamed.pending = true;

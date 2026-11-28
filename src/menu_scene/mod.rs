@@ -60,6 +60,7 @@ impl Plugin for MenuScenePlugin {
                     director::direct,
                     apply_look,
                     director::prefetch,
+                    director::prefetch_site,
                     // The scenes set these each frame.
                     |mut f: ResMut<SceneFov>, mut flir: ResMut<SceneFlir>| {
                         f.1 = false;
@@ -210,6 +211,7 @@ fn apply_look(
     cameras: Query<Entity, With<SceneCamera>>,
     backgrounds: Query<Entity, With<SceneBackground>>,
     root: Option<Res<crate::camera::XrRoot>>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     if !director.look_changed {
         return;
@@ -218,6 +220,7 @@ fn apply_look(
     let look = director.look.clone();
     let new_theater = theater.is_none_or(|t| t.id != look.theater);
     if new_theater {
+        sites.ahead = None;
         let started = bevy::platform::time::Instant::now();
         streamed.despawn_all(&mut commands);
         crate::world::insert_theater(
@@ -357,8 +360,10 @@ fn despawn_scene(
     q: Query<Entity, Or<(With<SceneEntity>, With<ShotEntity>)>>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut hud: ResMut<crate::hud::HudState>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     hud.nvg = false;
+    sites.ahead = None;
     // VR: the tracking root leaves the standing point before it goes.
     if let Some(r) = root.and_then(|r| r.0) {
         commands
@@ -372,6 +377,7 @@ fn despawn_scene(
     }
     commands.remove_resource::<MenuScene>();
     commands.remove_resource::<Director>();
+    commands.remove_resource::<director::WarmSpeed>();
     commands.remove_resource::<SceneFlir>();
     commands.remove_resource::<Palette>();
     commands.remove_resource::<crate::weather::SceneWeather>();

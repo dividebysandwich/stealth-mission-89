@@ -285,7 +285,15 @@ fn apply_time_accel(
     mut time: ResMut<Time<Virtual>>,
     combat: Option<Res<Combat>>,
     link: Option<Res<NetLink>>,
+    warm: Option<Res<crate::menu_scene::director::WarmSpeed>>,
 ) {
+    // The menu's warm-up scenes play fast.
+    if let Some(w) = warm {
+        if time.relative_speed() != w.0 {
+            time.set_relative_speed(w.0);
+        }
+        return;
+    }
     // Waiting on the ground for the rescue goes faster; a campaign runs in real time, a coop
     // game (everybody's clock is the server's) without `--time-scale` either.
     let campaign = combat.as_ref().is_some_and(|c| c.sim.campaign().is_some());
