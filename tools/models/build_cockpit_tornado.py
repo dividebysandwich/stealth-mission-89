@@ -195,10 +195,46 @@ def knee_part(du, side):
 
 # The parts of the layout built elsewhere than where it draws them: (u from, to, v from, to) of
 # the layout and their panel.
+class Shoulder:
+    """A shoulder of the pilot's glare shield: a broad band along the panel's sloping top edge
+    (`SHOULDER`) on the side `side`, standing SHOULDER_OUT m out of the panel and leaning back
+    SHOULDER_LEAN degrees off it, SHOULDER_BAND m up its face. The layout's lights round (u, v)
+    = (side * SHOULDER_LIGHTS[0], SHOULDER_LIGHTS[1]) lie along the middle of it."""
+
+    def __init__(self, base, side):
+        (u0, v0), (u1, v1) = SHOULDER
+        length = math.hypot(u1 - u0, v1 - v0)
+        c, s = (u1 - u0) / length, (v1 - v0) / length
+        lean = math.radians(SHOULDER_LEAN)
+        self.side = side
+        self.right = RIGHT * c - base.up * (side * s)
+        # Up the band in the panel's plane, then leant back.
+        self.flat = base.up * c + RIGHT * (side * s)
+        self.up = self.flat * math.cos(lean) - base.normal * math.sin(lean)
+        self.normal = base.normal * math.cos(lean) + self.flat * math.sin(lean)
+        self.rot = Matrix((self.right, -self.normal, self.up)).transposed().to_quaternion()
+        self.foot = base.point(side * (u0 + u1) / 2, (v0 + v1) / 2, SHOULDER_OUT) - self.flat * SHOULDER_DROP
+
+    def point(self, u, v, offset=0.0):
+        du, dv = u - self.side * SHOULDER_LIGHTS[0], v - SHOULDER_LIGHTS[1]
+        return self.foot + self.right * (du / 1000) + self.up * (SHOULDER_BAND / 2 - dv / 1000) + self.normal * offset
+
+
+# The pilot's panel's top edge either side of the middle (layout mm, the right one): a broad
+# shoulder sloping down to the side wall.
+SHOULDER = ((186.0, -280.0), (336.0, -194.0))
+SHOULDER_OUT = 0.014
+SHOULDER_DROP = 0.004
+SHOULDER_LEAN = 25.0
+SHOULDER_BAND = 0.072
+SHOULDER_LIGHTS = (229.0, -240.0)
+
 if WSO:
     PARTS = []
 else:
     PARTS = [
+        ((-270.0, -188.0, -262.0, -220.0), Shoulder(MAIN, -1)),
+        ((188.0, 270.0, -262.0, -220.0), Shoulder(MAIN, 1)),
         ((LEFT_KNEE[0] - 4.0, LEFT_KNEE[0] + LEFT_KNEE[2] + 4.0, -10.0, KNEE_LEN), knee_part(KNEE_DU, -1)),
         ((RIGHT_KNEE[0] - 4.0, RIGHT_KNEE[0] + RIGHT_KNEE[2] + 4.0, -10.0, KNEE_LEN), knee_part(-KNEE_DU, 1)),
     ]
@@ -221,7 +257,8 @@ def use(r=None, at=None):
 
 
 # The panels' outlines (layout mm, the right half; the left one mirrored).
-PILOT_OUTLINE = [(0.0, -280.0), (272.0, -280.0), (306.0, -246.0), (326.0, -190.0), (336.0, -100.0), (336.0, 44.0), (0.0, 44.0)]
+# (The pilot's: flat over the middle under the HUD's control box, then the shoulders.)
+PILOT_OUTLINE = [(0.0, -280.0), SHOULDER[0], SHOULDER[1], (336.0, 44.0), (0.0, 44.0)]
 WSO_OUTLINE = [(0.0, -292.0), (118.0, -292.0), (330.0, -262.0), (338.0, -200.0), (338.0, 70.0), (0.0, 70.0)]
 OUTLINE = WSO_OUTLINE if WSO else PILOT_OUTLINE
 # How deep a panel's body is behind its face.
@@ -266,7 +303,10 @@ SLOT = 0.012
 HUD_Y = 0.80
 HUD_GLASS = (0.18, -0.105, 0.095)
 HUD_CLIP = (0.30, 0.22)
-HUD_BODY = (0.20, 0.09)
+# Its body, the pilot's display unit standing on the glare shield with the control box in its
+# face: its half width at the foot and under the glass, how far its face's top stands behind
+# the glass (towards the pilot) and its back ahead of it.
+HUD_BODY = (0.165, 0.150, 0.085, 0.11)
 HUD_BAR = 0.010
 # The glare shield's front edge (s) under the windscreen and its height there at its sides (the
 # middle SHADE_CROWN higher).
@@ -356,6 +396,8 @@ coloured("red", "yellow", (0.55, 0.04, 0.03))
 coloured("white", "yellow", (0.80, 0.80, 0.76))
 # A dark screen's glass (the other seat's dressing).
 coloured("tube", "yellow", (0.012, 0.022, 0.016), 0.2)
+# The HUD's display unit: matt black.
+coloured("hud_box", "yellow", (0.012, 0.012, 0.014), 0.7)
 
 
 # --- building blocks
@@ -743,21 +785,30 @@ def glass_z(s, x):
 # shows over the pilot's seat)
 panel_body("panel_grey", "panel_grey", PILOT_PANEL, PILOT_OUTLINE, PANEL_DEPTH)
 THICK = 0.014
-LIP = 0.035
-xs = [-0.336, -0.326, -0.306, -0.272, -0.14, 0.0, 0.14, 0.272, 0.306, 0.326, 0.336]
+# The shield's back edge: over the middle a low band under the HUD's control box, either side
+# the shoulders' bands (`Shoulder`), mitred where they meet.
+xs = [-0.336, -0.186, 0.0, 0.186, 0.336]
 
 
-def pilot_top_v(u):
-    """The pilot's panel's top edge (layout v) at layout u."""
-    a = abs(u)
-    half = PILOT_OUTLINE[1:-2]
-    if a <= half[0][0]:
-        return half[0][1]
-    return interp(half, a)[0]
+def band_edge(x):
+    """The band's foot and top over the panel's top edge at x (m)."""
+    P = PILOT_PANEL
+    lean = math.radians(SHOULDER_LEAN)
+    u, side = x * 1000, (1 if x > 0 else -1)
+    sh = Shoulder(P, side)
+    if abs(u) >= SHOULDER[1][0] - 1e-6:
+        d, v = sh.flat, SHOULDER[1][1]
+    elif abs(u) >= SHOULDER[0][0] - 1e-6:
+        # The mitre: along the bisector, as long as both bands are high.
+        d, v = (sh.flat + P.up).normalized(), SHOULDER[0][1]
+        d = d / d.dot(sh.flat)
+    else:
+        d, v = P.up, SHOULDER[0][1]
+    foot = P.point(u, v, SHOULDER_OUT) - d * SHOULDER_DROP
+    return foot, foot + (d * math.cos(lean) - P.normal * math.sin(lean)) * SHOULDER_BAND
 
 
-shade_back = [PILOT_PANEL.point(x * 1000, pilot_top_v(x * 1000)) + PILOT_PANEL.up * THICK + PILOT_PANEL.normal * LIP for x in xs]
-lip_low = [PILOT_PANEL.point(x * 1000, pilot_top_v(x * 1000)) + PILOT_PANEL.normal * LIP - PILOT_PANEL.up * 0.006 for x in xs]
+lip_low, shade_back = zip(*[band_edge(x) for x in xs])
 front_half = glass_half(SHADE_FRONT, SHADE_Z) - 0.03
 shade_front = []
 for x in xs:
@@ -1365,7 +1416,55 @@ for sx in (-1, 1):
     rod("frame", (sx * post_x, hud_y, hud_z + glass_lo + 0.02), (sx * post_x * 0.9, hud_y + 0.07, foot), HUD_BAR / 2, "frame", n=6)
 hud_low = shade_z(0.0, hud_y + 0.03)
 body_top = hud_z + glass_lo - 0.004
-box("dark", "dark", (0.0, hud_y + HUD_BODY[1] / 2 - 0.01, (hud_low - 0.01 + body_top) / 2), (HUD_BODY[0], HUD_BODY[1], body_top - hud_low + 0.01))
+# The display unit: from the panel's top edge up to the glass, its face (the control box)
+# towards the pilot; behind the glass its top steps down to the shield.
+foot_hw, top_hw, face_back, body_ahead = HUD_BODY
+face_foot = PILOT_PANEL.point(0.0, SHOULDER[0][1], SHOULDER_OUT + 0.006) - PILOT_PANEL.up * SHOULDER_DROP
+face_top = Vector((0.0, hud_y - face_back, body_top))
+back_y = hud_y + body_ahead
+back_z = shade_z(0.0, back_y) - 0.01
+loft("hud_box", "hud_box", [[Vector((sx * foot_hw, face_foot.y, face_foot.z)), Vector((sx * top_hw, face_top.y, face_top.z)),
+                         Vector((sx * top_hw, hud_y + 0.02, body_top)), Vector((sx * top_hw, back_y, body_top - 0.03)),
+                         Vector((sx * foot_hw, back_y, back_z)), Vector((sx * foot_hw, face_foot.y + 0.02, back_z))]
+                        for sx in (-1, 1)])
+# The projector's lens in its top, under the glass.
+box("dark", "dark", (0.0, hud_y - 0.03, body_top + 0.001), (0.16, 0.07, 0.002))
+box("black", "black", (0.0, hud_y - 0.03, body_top + 0.0025), (0.14, 0.055, 0.001))
+
+
+class Face:
+    """The control box's face as a panel: millimetres right of its middle and down from its top."""
+
+    def __init__(self):
+        self.up = (face_top - face_foot).normalized()
+        self.normal = RIGHT.cross(self.up)
+        self.rot = Matrix((RIGHT, -self.normal, self.up)).transposed().to_quaternion()
+        self.high = (face_top - face_foot).length * 1000
+
+    def point(self, u, v, offset=0.0):
+        return face_top + RIGHT * (u / 1000) - self.up * (v / 1000) + self.normal * offset
+
+
+PANEL = Face()
+fh = PANEL.high
+# Its plate with a screw in each corner, the brightness and mode knobs along its foot, a row of
+# switches over them and the standby sight's selector either side.
+plane_box("black", "black", (-138.0, 10.0, 276.0, fh - 22.0), 0.0, 0.003)
+for su in (-1, 1):
+    for v in (15.0, fh - 17.0):
+        knob(su * 132.0, v, 0.0025, 0.001, "metal", offset=0.003)
+    plane_box("hud_box", "hud_box", (su * 100.0 - 20.0, fh * 0.5 - 20.0, 40.0, 40.0), 0.003, 0.0045)
+    knob(su * 100.0, fh * 0.5, 0.015, 0.004, "frame", offset=0.0045)
+    knob(su * 100.0, fh * 0.5, 0.012, 0.016, "dark", offset=0.0045)
+for u in (-54.0, -18.0, 18.0, 54.0):
+    knob(u, fh - 36.0, 0.0115, 0.003, "frame", offset=0.003)
+    knob(u, fh - 36.0, 0.009, 0.014, "dark", offset=0.003)
+for i in range(5):
+    u = -48.0 + 24.0 * i
+    plane_box("hud_box", "hud_box", (u - 8.0, 22.0, 16.0, 24.0), 0.003, 0.0045)
+    knob(u, 34.0, 0.0045, 0.002, "frame", offset=0.0045)
+    knob(u, 34.0, 0.0024, 0.013, "metal", offset=0.0045)
+use()
 # The approach indexer left of the HUD on a stalk (the pilot's only).
 for o in [o for n, o in objs.items() if n.startswith("approach")]:
     if WSO:
