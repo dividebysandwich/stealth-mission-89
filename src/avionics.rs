@@ -1010,6 +1010,8 @@ impl AvionicsState {
         match self.mfds {
             4 => &[MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth],
             3 => &[MfdSide::Left, MfdSide::Right, MfdSide::Third],
+            // The Tornado pilot's one head-down display.
+            1 => &[MfdSide::Left],
             _ => &[MfdSide::Left, MfdSide::Right],
         }
     }
@@ -1019,7 +1021,7 @@ impl AvionicsState {
         self.sides().iter().copied().find(|&s| self.format(s) == f)
     }
 
-    /// The cockpit's MFD count (2..=4). The third and fourth MFDs come up on their bottom row's
+    /// The cockpit's MFD count (2..=4; 1: the left one only). The third and fourth MFDs come up on their bottom row's
     /// first format (the HSI, the engines), or the first one no MFD left of them shows.
     pub fn set_mfds(&mut self, mfds: usize) {
         self.mfds = mfds;
@@ -1062,10 +1064,12 @@ impl AvionicsState {
         self.fix_soi();
     }
 
-    /// Shows a format, on the right MFD unless it is up already.
+    /// Shows a format, on the right MFD (the only one where there is no other) unless it is up
+    /// already.
     pub fn show(&mut self, f: Format) {
         if self.shown(f).is_none() {
-            self.select(MfdSide::Right, f);
+            let side = if self.mfds == 1 { MfdSide::Left } else { MfdSide::Right };
+            self.select(side, f);
         }
     }
 

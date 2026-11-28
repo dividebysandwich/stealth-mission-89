@@ -842,12 +842,15 @@ const fn tornado_point(x: f32, y: f32, z: f32) -> Vec3 {
 static TORNADO: AircraftSpec = AircraftSpec {
     model: "aircraft_045",
     model_lift: TORNADO_LIFT,
-    // The pilot's (front) seat under the canopy (y 1.4..5.95 m, sill z 0.5, top 1.32 m), 0.3 m
-    // under its top and ahead of the navigator's.
-    eye: tornado_point(0.0, 4.25, 1.00),
+    // The pilot's (front) seat under the canopy (y 1.4..6.15 m, sill z 0.5, top 1.30 m), 0.3 m
+    // under its top where the windscreen's ramp still stands over the HUD ahead of him
+    // (tools/models/build_cockpit_tornado.py `PILOT_EYE`).
+    eye: tornado_point(0.0, 3.75, 0.95),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        cut: (Vec3::new(-0.45, -1.15, -0.85), Vec3::new(0.45, 0.40, 0.80)),
+        // Round both seats (the weapon systems officer's is 1.4 m aft), inside the canopy's
+        // glass.
+        cut: (Vec3::new(-0.45, -1.15, -0.95), Vec3::new(0.45, 0.40, 2.25)),
         two_sided: false,
         // The outer wings.
         parts: true,
@@ -877,7 +880,13 @@ static TORNADO: AircraftSpec = AircraftSpec {
     vtol: false,
     ground_radar: true,
     asw: false,
-    gunner_seat: None,
+    // The weapon systems officer's (rear) seat: 1.4 m aft of the pilot's and a little higher
+    // (tools/models/build_cockpit_tornado.py `--seat wso`).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::TornadoWso,
+        model: "cockpit_tornado_wso",
+        eye: tornado_point(0.0, 2.35, 1.00),
+    }),
     console: None,
     flight: FlightConstants::tornado,
 };
@@ -1443,14 +1452,17 @@ impl AircraftKind {
 
     /// It has a gunner's seat another player can sit in (multi-crew): the AC-130's console, the
     /// AH-64's front cockpit, the OH-58D's left seat, the RAH-66's rear one, the EA-18G's back
-    /// seat, the A-6's right seat.
+    /// seat, the A-6's right seat, the F-14's and the Tornado's back seats.
     pub fn crew_seat(self) -> bool {
         self.spectre()
             || self.apache()
             || self.kiowa()
             || self.comanche()
             || self.seahawk()
-            || matches!(self, AircraftKind::EA18G | AircraftKind::A6 | AircraftKind::F14)
+            || matches!(
+                self,
+                AircraftKind::EA18G | AircraftKind::A6 | AircraftKind::F14 | AircraftKind::Tornado
+            )
     }
 
     pub fn rcs_page(self) -> bool {

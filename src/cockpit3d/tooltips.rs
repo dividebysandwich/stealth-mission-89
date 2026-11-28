@@ -682,9 +682,7 @@ pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
     let id = match role {
         CanvasRole::Left => "tip-display-left",
         CanvasRole::Right if style == PanelStyle::Modern => "tip-display-centre",
-        CanvasRole::Right if matches!(style, PanelStyle::Tornado | PanelStyle::F22) => {
-            "tip-display-centre-mfd"
-        }
+        CanvasRole::Right if style == PanelStyle::F22 => "tip-display-centre-mfd",
         CanvasRole::Right => "tip-display-right",
         CanvasRole::Third => "tip-display-third",
         CanvasRole::Fourth => "tip-display-fourth",
@@ -1228,6 +1226,7 @@ mod tests {
             PanelStyle::A6Bn,
             PanelStyle::F14,
             PanelStyle::F14Rio,
+            PanelStyle::TornadoWso,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));

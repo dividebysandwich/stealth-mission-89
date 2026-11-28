@@ -989,6 +989,7 @@ mod tests {
             (PanelStyle::A6Bn, "cockpit_a6_bn", "build_cockpit_a6"),
             (PanelStyle::F14, "cockpit_f14", "build_cockpit_f14"),
             (PanelStyle::F14Rio, "cockpit_f14_rio", "build_cockpit_f14"),
+            (PanelStyle::TornadoWso, "cockpit_tornado_wso", "build_cockpit_tornado"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1032,6 +1033,7 @@ mod tests {
             ("cockpit_a6_bn", PanelStyle::A6Bn),
             ("cockpit_f14", PanelStyle::F14),
             ("cockpit_f14_rio", PanelStyle::F14Rio),
+            ("cockpit_tornado_wso", PanelStyle::TornadoWso),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1073,8 +1075,15 @@ mod tests {
                 PanelStyle::F14Rio => {
                     vec!["atlas", "adi", "trackcam", "screen_ddd", "screen_tid", "screen_ecmd"]
                 }
+                // The Tornado pilot's one head-down display (the left MFD).
+                PanelStyle::Tornado => vec!["atlas", "screen_left", "adi", "trackcam_left"],
                 _ => vec!["atlas", "screen_left", "screen_right", "adi", "trackcam"],
             };
+            if style == PanelStyle::Tornado {
+                for m in ["screen_right", "screen_third", "screen_fourth"] {
+                    assert!(!materials.contains(&m), "{name}: a second MFD ({m})");
+                }
+            }
             if matches!(
                 style,
                 PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio
@@ -1087,7 +1096,13 @@ mod tests {
             // seat have no approach indexer.
             let approach = materials.contains(&"approach");
             let indexer = !style.helicopter()
-                && !matches!(style, PanelStyle::Ea18gEwo | PanelStyle::A6Bn | PanelStyle::F14Rio);
+                && !matches!(
+                    style,
+                    PanelStyle::Ea18gEwo
+                        | PanelStyle::A6Bn
+                        | PanelStyle::F14Rio
+                        | PanelStyle::TornadoWso
+                );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
             // bombardier/navigator and the F-14's radar intercept officer have no HUD (the
@@ -1101,6 +1116,7 @@ mod tests {
                     | PanelStyle::Ea18gEwo
                     | PanelStyle::A6Bn
                     | PanelStyle::F14Rio
+                    | PanelStyle::TornadoWso
             ) {
                 required.push("hud_glass");
             }
@@ -1113,13 +1129,15 @@ mod tests {
                 PanelStyle::Modern => {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
                 }
-                PanelStyle::Tornado => vec![
+                PanelStyle::Tornado => {
+                    vec!["screen_tfr", "screen_rwr", "hsi", "ded", "label_NEAR"]
+                }
+                PanelStyle::TornadoWso => vec![
                     "screen_third",
-                    "screen_tfr",
-                    "ded",
+                    "screen_fourth",
                     "trackcam_left",
                     "trackcam_third",
-                    "label_NEAR",
+                    "trackcam_fourth",
                 ],
                 PanelStyle::Ah1z | PanelStyle::Ah64 => {
                     vec!["ded", "trackcam_left", "label_NEAR"]
@@ -1179,8 +1197,9 @@ mod tests {
             assert_eq!(has("stick"), !yoke as usize, "{name}: stick");
             assert_eq!(has("yoke"), yoke as usize, "{name}: yoke");
             assert_eq!(has("yoke_wheel"), yoke as usize, "{name}: yoke wheel");
-            // The F-14's radar intercept officer has no throttle.
-            if style == PanelStyle::F14Rio {
+            // The F-14's radar intercept officer and the Tornado's weapon systems officer have
+            // no throttle.
+            if matches!(style, PanelStyle::F14Rio | PanelStyle::TornadoWso) {
                 assert_eq!(has("throttle"), 0, "{name}: throttle");
                 assert!(extras.iter().any(|x| x["kind"] == "eject"), "{name}: ejection handle");
                 assert!(extras.iter().any(|x| x["control"] == "Action(Menu)"), "{name}: MENU");

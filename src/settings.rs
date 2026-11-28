@@ -306,6 +306,12 @@ const F14_DESK_VIEW: DeskView = DeskView { lean: 0.20, drop: 0.05, pitch: 0.21 }
 /// The F-14 RIO's: tilted down to his whole panel, the TID and the panels under it.
 const F14_RIO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.47 };
 
+/// The Tornado pilot's: tilted down a little, the HUD still whole under the windscreen's arch
+/// and the head-down display in the picture.
+const TORNADO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.17 };
+/// The Tornado's weapon systems officer's: tilted down to his displays.
+const TORNADO_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+
 /// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
 /// to keep the displays and the flight instruments in the picture.
 const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
@@ -399,6 +405,8 @@ impl Settings {
         match self.aircraft {
             AircraftKind::F14 if self.gunner_seat().is_some() => F14_RIO_DESK_VIEW,
             AircraftKind::F14 => F14_DESK_VIEW,
+            AircraftKind::Tornado if self.gunner_seat().is_some() => TORNADO_WSO_DESK_VIEW,
+            AircraftKind::Tornado => TORNADO_DESK_VIEW,
             AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
             _ => DeskView::default(),
         }

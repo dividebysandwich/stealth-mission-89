@@ -24,7 +24,9 @@ pub enum PanelStyle {
     F16,
     /// The AH-1Z's: the helicopters' panel narrowed to a tandem cockpit.
     Ah1z,
-    /// The Tornado IDS's modernised front cockpit: three MFDs across the panel.
+    /// The Tornado GR4's front cockpit after the ASSTA display upgrade: round instruments
+    /// round the pilot's one head-down display (the left MFD), the terrain following radar's
+    /// E-scope top left, the square radar warning display top right.
     Tornado,
     /// The A-10C's: two MFDs either side of the large attitude indicator.
     A10,
@@ -95,7 +97,17 @@ pub enum PanelStyle {
     /// display (TID) under it, the armament, ECM and LANTIRN panels either side; no flight
     /// controls, the hand controller on the right console.
     F14Rio,
+    /// The Tornado GR4's weapon systems officer's (rear) cockpit after the ASSTA display
+    /// upgrade: three large MFDs across the panel (the third between the left and right ones)
+    /// and a smaller one (the fourth) under it; no HUD, no flight controls, his hand
+    /// controller on a centre pedestal.
+    TornadoWso,
 }
+
+/// The Tornado pilot's knee panels' parts of his layout (built sloping down from the panel's
+/// foot, tools/models/build_cockpit_tornado.py): the left one's and the right one's.
+pub const TORNADO_LEFT_KNEE: PxRect = rect(-1000.0, 0.0, 120.0, 200.0);
+pub const TORNADO_RIGHT_KNEE: PxRect = rect(880.0, 0.0, 120.0, 200.0);
 
 /// A rectangle in panel pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -488,7 +500,8 @@ impl PanelStyle {
     }
 
     /// The cockpit's MFDs: 3 with a third (`MfdSide::Third`), 4 with a fourth too
-    /// (`MfdSide::Fourth`), none in the A-6 and the F-14.
+    /// (`MfdSide::Fourth`), 1 with the left one only (the Tornado pilot's), none in the A-6
+    /// and the F-14.
     pub fn mfd_count(self) -> usize {
         match self {
             PanelStyle::F22
@@ -496,11 +509,11 @@ impl PanelStyle {
             | PanelStyle::Oh58
             | PanelStyle::Oh58Cpg
             | PanelStyle::Mh60r
-            | PanelStyle::Fa18e => 4,
-            PanelStyle::Modern
-            | PanelStyle::Tornado
-            | PanelStyle::Ah64Cpg
-            | PanelStyle::Ea18gEwo => 3,
+            | PanelStyle::Fa18e
+            | PanelStyle::TornadoWso => 4,
+            PanelStyle::Modern | PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => 3,
+            // The Tornado pilot's one head-down display.
+            PanelStyle::Tornado => 1,
             // The A-6 and the F-14 have none.
             PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio => 0,
             _ => 2,
@@ -535,6 +548,7 @@ impl PanelLayout {
             PanelStyle::A6Bn => Self::a6_bn(),
             PanelStyle::F14 => Self::f14(),
             PanelStyle::F14Rio => Self::f14_rio(),
+            PanelStyle::TornadoWso => Self::tornado_wso(),
         }
     }
 
@@ -1450,29 +1464,30 @@ impl PanelLayout {
         }
     }
 
-    /// The Tornado IDS's modernised front panel (millimetres, x right and y down, life size;
-    /// `tools/models/build_cockpit_tornado.py`), after the upgrade mock-ups' three-MFD panel:
-    /// - The centre column (|x| <= 112): the centre MFD (the right MFD) high under the HUD, under
-    ///   it the up-front controls: the data entry display between two blocks of six caps (left:
-    ///   the HUD modes, LOCK, DCLT, NVG; right: ILS, MENU, VOL, TIME, STPT, ORD) over a row of
-    ///   eight keys, then fuel quantity with the fuel and thrust readouts and the EMV gauge.
-    /// - The wings (112 < |x| <= 335): the left MFD and the third one (the right MFD's place in the
-    ///   cockpit, the HSI at first), a little lower than the centre one. Under the left one the
-    ///   standby instruments (airspeed, attitude, altimeter, the AOA and vertical velocity tapes,
-    ///   the clock) and the master caution with the threat lights; under the right one the fire,
-    ///   engine, flight control and jammer / avionics damage lights and the engine instruments.
-    /// - As in the F-117A the sloped panels from the consoles up to the wings: the gear lights
-    ///   with FLAPS, BRAKE and AUTO left (x <= -600, centred on -700; the gear handle and the
-    ///   target buttons are modelled), the caution lights and the countermeasures right (x >=
-    ///   1100, centred on 1200).
-    /// - Over the left MFD, in a housing standing on the left wing's top edge: the terrain
-    ///   following radar display (`tfr`).
+    /// The Tornado GR4's front panel after the ASSTA display upgrade (millimetres, x right and
+    /// y down, life size, the origin on the centre line; `tools/models/build_cockpit_tornado.py`):
+    /// mostly round instruments round one large display.
+    /// - The centre: under the HUD the up-front controls (the data entry display between two
+    ///   blocks of six caps: the HUD modes, LOCK, DCLT, NVG left; ILS, MENU, VOL, TIME, STPT, ORD
+    ///   right; a row of eight keys under them), under them the pilot's head-down display (the
+    ///   cockpit's one MFD, the left MFD), then the fuel quantity with the fuel and thrust
+    ///   readouts and the EMV gauge.
+    /// - Left of it, top to bottom: the terrain following radar's E-scope (`tfr`) with the
+    ///   master caution and the threat lights beside it, the attitude indicator (`adi`) with the
+    ///   AOA and vertical velocity tapes, the airspeed indicator and the altimeter side by side,
+    ///   the HSI (`hsi`) and the clock.
+    /// - Right of it: the square radar warning display (`rwr`) with the fire, engine, flight
+    ///   control and jammer / avionics damage lights beside it, the engine instruments in two
+    ///   rows of two, the caution lights.
+    /// - The knee panels (their own parts of the layout, built sloping down from the panel's
+    ///   foot against the side walls): left (`TORNADO_LEFT_KNEE`) the gear lights with FLAPS,
+    ///   BRAKE and AUTO (the gear handle and the target buttons are modelled), right
+    ///   (`TORNADO_RIGHT_KNEE`) the countermeasures.
     ///
     /// No BAY cap: the stores hang under the fuselage and the wings.
     pub fn tornado() -> Self {
         use Effect as E;
         use LampId::*;
-        let m = Self::modern_faces();
         let mut items = Vec::new();
         let mut put = |elem: Elem, rect: PxRect, cap: Option<Effect>, round: bool| {
             items.push(Placed { elem, rect, cap, round })
@@ -1480,6 +1495,7 @@ impl PanelLayout {
         // Up-front controls (black on grey as the F-16's keys): two columns of three caps either
         // side of the data entry display, a row of eight keys under them.
         const KEY: (u8, u8) = (5, 14);
+        const UFC: f32 = -268.0;
         let caps = [
             (Elem::Lamp(Nav, None), Some(E::HudMode(0))),
             (Elem::Lamp(Air, None), Some(E::HudMode(1))),
@@ -1497,68 +1513,237 @@ impl PanelLayout {
         for (k, (elem, cap)) in caps.into_iter().enumerate() {
             let (block, i) = (k / 6, k % 6);
             let x = [-98.0, 54.0][block] + 24.0 * (i % 2) as f32;
-            put(elem, rect(x, -20.0 + 14.0 * (i / 2) as f32, 20.0, 12.0), cap, false);
+            put(elem, rect(x, UFC + 14.0 * (i / 2) as f32, 20.0, 12.0), cap, false);
         }
         for (k, label) in
             ["COM1", "COM2", "IFF", "TCN", "IDM", "RCL", "ENTR", "CLR"].into_iter().enumerate()
         {
             put(
                 Elem::Label(label, KEY.0, KEY.1),
-                rect(-98.0 + 25.0 * k as f32, 26.0, 21.0, 12.0),
+                rect(-98.0 + 25.0 * k as f32, UFC + 46.0, 21.0, 12.0),
                 None,
                 false,
             );
         }
-        // Standby instruments under the left MFD: airspeed, the attitude indicator (`adi`) and
-        // the altimeter in a row with the AOA and vertical velocity tapes, the clock under them.
-        put(Elem::Dial(Dial::Airspeed), rect(-307.0, 4.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(-205.0, 4.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-157.0, 0.0, 16.0, 52.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(-137.0, 0.0, 16.0, 52.0), None, false);
-        put(Elem::Dial(Dial::Clock), rect(-307.0, 64.0, 42.0, 42.0), None, true);
-        // Engine instruments under the right MFD, outboard of the warning lights.
+        // Under the display: fuel, thrust and the EMV gauge.
+        put(Elem::Dial(Dial::Fuel), rect(-74.0, -30.0, 42.0, 42.0), None, true);
+        put(Elem::Led(LedId::Fuel), rect(-26.0, -26.0, 30.0, 13.0), None, false);
+        put(Elem::Label("FUEL", 47, 79), rect(6.0, -26.0, 34.0, 13.0), None, false);
+        put(Elem::Lamp(LowFuel, Some("LOW\nFUEL")), rect(42.0, -26.0, 30.0, 13.0), None, false);
+        put(Elem::Led(LedId::Thrust), rect(-26.0, -8.0, 30.0, 13.0), None, false);
+        put(Elem::Label("THRUST", 47, 79), rect(6.0, -8.0, 34.0, 13.0), None, false);
+        put(Elem::Label("EGR\nEAR", 47, 33), rect(-74.0, 20.0, 20.0, 13.0), None, false);
+        put(Elem::Gauge, rect(-52.0, 20.0, 84.0, 13.0), None, false);
+        put(Elem::Label("EMV", 47, 33), rect(34.0, 20.0, 20.0, 13.0), None, false);
+        put(Elem::Lamp(EmvWarn, None), rect(56.0, 20.0, 18.0, 13.0), None, false);
+        // Left: the master caution and the threat lights beside the E-scope, the tapes beside
+        // the attitude indicator, the round flight instruments under it.
+        let mc = Some(E::Action(Action::MasterCaution));
+        put(Elem::Lamp(Mw, Some("MASTER\nCAUTION")), rect(-262.0, -254.0, 40.0, 14.0), mc, false);
+        put(Elem::Lamp(Stall, None), rect(-220.0, -254.0, 24.0, 14.0), None, false);
+        put(Elem::Lamp(Trak, Some("TRACK")), rect(-262.0, -237.0, 20.0, 11.0), None, false);
+        put(Elem::Lamp(Ir, None), rect(-240.0, -237.0, 20.0, 11.0), None, false);
+        put(Elem::Lamp(Rad, Some("LAUNCH")), rect(-218.0, -237.0, 22.0, 11.0), None, false);
+        put(Elem::Dial(Dial::Aoa), rect(-234.0, -180.0, 16.0, 52.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(-212.0, -180.0, 16.0, 52.0), None, false);
+        put(Elem::Dial(Dial::Airspeed), rect(-238.0, -106.0, 54.0, 54.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(-176.0, -106.0, 54.0, 54.0), None, true);
+        put(Elem::Dial(Dial::Clock), rect(-234.0, -40.0, 44.0, 44.0), None, true);
+        // Right: the warning lights beside the radar warning display, the engine instruments
+        // and the caution lights under it.
+        put(Elem::Lamp(Fire, Some("ENG\nFIRE")), rect(196.0, -254.0, 24.0, 14.0), None, false);
+        put(Elem::Lamp(Eng, Some("ENGINE")), rect(222.0, -254.0, 40.0, 14.0), None, false);
+        put(Elem::Lamp(Fc, Some("FLCS")), rect(196.0, -237.0, 22.0, 11.0), None, false);
+        put(Elem::Lamp(Jam, None), rect(220.0, -237.0, 20.0, 11.0), None, false);
+        put(Elem::Lamp(Av, None), rect(242.0, -237.0, 20.0, 11.0), None, false);
         for (k, dial) in [Dial::Rpm, Dial::Ftit, Dial::Oil, Dial::Nozzle].into_iter().enumerate() {
             let (col, row) = ((k % 2) as f32, (k / 2) as f32);
             put(
                 Elem::Dial(dial),
-                rect(205.0 + 48.0 * col, 4.0 + 48.0 * row, 42.0, 42.0),
+                rect(120.0 + 56.0 * col, -176.0 + 56.0 * row, 50.0, 50.0),
                 None,
                 true,
             );
         }
-        // The F-117A's warning lights, its fuel group and the faces of its sloped panels: the
-        // left warning lights under the left MFD right of the clock, the right ones under the
-        // right MFD inboard of the engine instruments, the fuel quantity, readouts and EMV gauge
-        // under the up-front controls.
-        for p in &m.items {
-            let r = p.rect;
-            let (cx, cy) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
-            let (dx, dy) = match p.elem {
-                _ if cx <= -600.0 || cx >= 1100.0 => (0.0, 0.0),
-                Elem::Lamp(Bay, _) => continue,
-                _ if cy < -60.0 && cx < -100.0 => (-80.0, 166.0),
-                _ if cy < -60.0 && cx > 100.0 => (26.0, 100.0),
-                _ if (100.0..280.0).contains(&cx) && cy > 80.0 => (-184.0, -40.0),
-                _ => continue,
-            };
-            put(p.elem, rect(r.x + dx, r.y + dy, r.w, r.h), p.cap, p.round);
+        for (k, elem) in [
+            Elem::Lamp(Fuel, None),
+            Elem::Lamp(Bd, None),
+            Elem::Lamp(Blank, None),
+            Elem::Label("ELEC\nSYS", 16, 43),
+            Elem::Label("HYD\nPRESS", 16, 43),
+            Elem::Label("OXY\nLOW", 16, 43),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = rect(120.0 + 35.0 * (k % 3) as f32, -56.0 + 17.0 * (k / 3) as f32, 32.0, 14.0);
+            put(elem, r, None, false);
+        }
+        // The left knee panel: the gear lights over FLAPS, BRAKE and AUTO (the gear handle and
+        // the target buttons beside and under them are the model's).
+        let (lx, ly) = (TORNADO_LEFT_KNEE.x, TORNADO_LEFT_KNEE.y);
+        put(Elem::GearLights, rect(lx + 10.0, ly + 10.0, 40.0, 32.0), None, false);
+        for (k, (id, action)) in
+            [(Flaps, Action::Flaps), (Brake, Action::Brakes), (Auto, Action::Autopilot)]
+                .into_iter()
+                .enumerate()
+        {
+            let r = rect(lx + 11.0, ly + 52.0 + 18.0 * k as f32, 38.0, 14.0);
+            put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
+        }
+        // The right knee panel: the countermeasures.
+        let (rx, ry) = (TORNADO_RIGHT_KNEE.x, TORNADO_RIGHT_KNEE.y);
+        for (k, (label, action, led, act)) in [
+            ("CHAFF", Action::Chaff, LedId::Chaff, ChaffAct),
+            ("FLARE", Action::Flare, LedId::Flares, FlareAct),
+            ("DECOY", Action::Decoy, LedId::Decoys, DecoyAct),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = ry + 14.0 + 17.0 * k as f32;
+            let cap = Some(E::Action(action));
+            put(Elem::Label(label, 47, 38), rect(rx + 22.0, y, 30.0, 13.0), cap, false);
+            put(Elem::Led(led), rect(rx + 55.0, y, 20.0, 13.0), None, false);
+            put(Elem::Lamp(act, None), rect(rx + 78.0, y, 16.0, 13.0), None, false);
+        }
+        for (k, (id, action)) in
+            [(Ecm, Action::Ecm), (Irj, Action::IrJammer)].into_iter().enumerate()
+        {
+            let r = rect(rx + 22.0 + 38.0 * k as f32, ry + 70.0, 34.0, 13.0);
+            put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
         }
 
-        // The HIRES canvas' shape, 146 mm wide: the centre MFD 22 mm higher than the side ones.
-        let (w, h) = (146.0, 146.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
+        // The head-down display: the HIRES canvas' shape, 150 mm wide.
+        let (w, h) = (150.0, 150.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
         Self {
             style: PanelStyle::Tornado,
             items,
-            adi: rect(-261.0, 0.0, 52.0, 52.0),
+            adi: rect(-184.0, -190.0, 72.0, 72.0),
+            mfds: vec![MfdUnit {
+                side: MfdSide::Left,
+                screen: rect(-w / 2.0, -182.0, w, h),
+                osbs: true,
+            }],
+            rwr: Some(rect(112.0, -262.0, 72.0, 72.0)),
+            hsi: Some(rect(-176.0, -44.0, 58.0, 58.0)),
+            tfr: Some(rect(-180.0, -264.0, 64.0, 64.0)),
+            ded: Some(rect(-46.0, UFC, 92.0, 92.0 * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
+            lmpd: None,
+            rmpd: None,
+            a6: None,
+            f14: None,
+        }
+    }
+
+    /// The Tornado GR4's rear cockpit after the ASSTA display upgrade (millimetres, x right and
+    /// y down, life size, the origin on the centre line; `tools/models/build_cockpit_tornado.py
+    /// --seat wso`): the weapon systems officer's three large displays across the top of the
+    /// panel (the left and right MFDs either side of the third, which stands a little higher)
+    /// and a smaller one (the fourth) low in the middle. No HUD and no flight controls: his
+    /// hand controller on the pedestal under the small display slews the sensor of interest.
+    /// - Left of the small display: the standby airspeed indicator, attitude indicator (`adi`)
+    ///   and altimeter, under them the master caution and the threat lights, the clock.
+    /// - Right of it: the weapon keys (WPN SEL, the red REL, LOCK, UNLK), the countermeasures
+    ///   and the jammers' keys, MENU and VOL, the fuel readout.
+    pub fn tornado_wso() -> Self {
+        use Effect as E;
+        use LampId::*;
+        let mut items = Vec::new();
+        let mut put = |elem: Elem, rect: PxRect, cap: Option<Effect>, round: bool| {
+            items.push(Placed { elem, rect, cap, round })
+        };
+        const KEY: (u8, u8) = (5, 14);
+        // Left: the standby instruments, the master caution and threat lights, the clock.
+        put(Elem::Dial(Dial::Airspeed), rect(-300.0, -62.0, 50.0, 50.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(-170.0, -62.0, 50.0, 50.0), None, true);
+        let mc = Some(E::Action(Action::MasterCaution));
+        put(Elem::Lamp(Mw, Some("MASTER\nCAUTION")), rect(-300.0, 8.0, 44.0, 16.0), mc, false);
+        put(Elem::Lamp(Rad, Some("LAUNCH")), rect(-252.0, 8.0, 40.0, 16.0), None, false);
+        put(Elem::Lamp(Trak, Some("TRACK")), rect(-300.0, 28.0, 44.0, 14.0), None, false);
+        put(Elem::Lamp(Ir, None), rect(-252.0, 28.0, 40.0, 14.0), None, false);
+        put(Elem::Lamp(Lock, None), rect(-300.0, 46.0, 44.0, 14.0), None, false);
+        put(Elem::Lamp(Stall, None), rect(-252.0, 46.0, 40.0, 14.0), None, false);
+        put(Elem::Dial(Dial::Clock), rect(-200.0, 10.0, 48.0, 48.0), None, true);
+        put(Elem::Led(LedId::Fuel), rect(-140.0, 14.0, 40.0, 13.0), None, false);
+        put(Elem::Label("FUEL", 47, 79), rect(-140.0, 30.0, 40.0, 13.0), None, false);
+        // Right: the weapon keys in a row, the release under a red legend.
+        let keys = [
+            ("WPN\nSEL", KEY, Action::SelectWeapon),
+            ("REL", (15, 54), Action::FireWeapon),
+            ("LOCK", KEY, Action::LockCursor),
+            ("UNLK", KEY, Action::ClearTarget),
+            ("NEAR", KEY, Action::NearestTarget),
+        ];
+        for (k, (label, colours, action)) in keys.into_iter().enumerate() {
+            let r = rect(104.0 + 40.0 * k as f32, -62.0, 36.0, 22.0);
+            put(Elem::Label(label, colours.0, colours.1), r, Some(E::Action(action)), false);
+        }
+        for (k, (label, action, led, act)) in [
+            ("CHAFF", Action::Chaff, LedId::Chaff, ChaffAct),
+            ("FLARE", Action::Flare, LedId::Flares, FlareAct),
+            ("DECOY", Action::Decoy, LedId::Decoys, DecoyAct),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = -30.0 + 18.0 * k as f32;
+            let cap = Some(E::Action(action));
+            put(Elem::Label(label, 47, 38), rect(104.0, y, 36.0, 14.0), cap, false);
+            put(Elem::Led(led), rect(144.0, y, 22.0, 14.0), None, false);
+            put(Elem::Lamp(act, None), rect(170.0, y, 16.0, 14.0), None, false);
+        }
+        for (k, (id, action)) in
+            [(Ecm, Action::Ecm), (Irj, Action::IrJammer)].into_iter().enumerate()
+        {
+            let r = rect(200.0 + 44.0 * k as f32, -30.0, 40.0, 14.0);
+            put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
+        }
+        put(Elem::Lamp(Jam, None), rect(200.0, -12.0, 40.0, 14.0), None, false);
+        put(Elem::Lamp(EmvWarn, None), rect(244.0, -12.0, 40.0, 14.0), None, false);
+        put(
+            Elem::Label("MENU", KEY.0, KEY.1),
+            rect(200.0, 8.0, 40.0, 16.0),
+            Some(E::Action(Action::Menu)),
+            false,
+        );
+        put(
+            Elem::Label("VOL", KEY.0, KEY.1),
+            rect(244.0, 8.0, 40.0, 16.0),
+            Some(E::Action(Action::Volume)),
+            false,
+        );
+        put(
+            Elem::Label("FLIR", KEY.0, KEY.1),
+            rect(200.0, 28.0, 40.0, 16.0),
+            Some(E::Action(Action::Flir)),
+            false,
+        );
+        put(
+            Elem::Label("STPT", KEY.0, KEY.1),
+            rect(244.0, 28.0, 40.0, 16.0),
+            Some(E::Action(Action::SelectWaypoint)),
+            false,
+        );
+
+        // The HIRES canvas' shape: the large displays 160 mm wide, the small one 112.
+        let hires = crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32;
+        let (w, small) = (160.0, 112.0);
+        let unit = |side, screen| MfdUnit { side, screen, osbs: true };
+        Self {
+            style: PanelStyle::TornadoWso,
+            items,
+            adi: rect(-240.0, -68.0, 60.0, 60.0),
             mfds: vec![
-                MfdUnit { side: MfdSide::Left, screen: rect(-292.0, -146.0, w, h), osbs: true },
-                MfdUnit { side: MfdSide::Right, screen: rect(-73.0, -168.0, w, h), osbs: true },
-                MfdUnit { side: MfdSide::Third, screen: rect(146.0, -146.0, w, h), osbs: true },
+                unit(MfdSide::Left, rect(-130.0 - w, -226.0, w, w * hires)),
+                unit(MfdSide::Right, rect(130.0, -226.0, w, w * hires)),
+                unit(MfdSide::Third, rect(-w / 2.0, -252.0, w, w * hires)),
+                unit(MfdSide::Fourth, rect(-small / 2.0, -64.0, small, small * hires)),
             ],
             rwr: None,
             hsi: None,
-            tfr: Some(rect(-284.0, -250.0, 58.0, 58.0)),
-            ded: Some(rect(-46.0, -20.0, 92.0, 92.0 * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
+            tfr: None,
+            ded: None,
             lmpd: None,
             rmpd: None,
             a6: None,

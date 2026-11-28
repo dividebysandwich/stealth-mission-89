@@ -345,7 +345,8 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::A6
         | PanelStyle::A6Bn
         | PanelStyle::F14
-        | PanelStyle::F14Rio => MM_TEXELS,
+        | PanelStyle::F14Rio
+        | PanelStyle::TornadoWso => MM_TEXELS,
     }
 }
 
@@ -1067,6 +1068,7 @@ mod tests {
             PanelStyle::A6Bn,
             PanelStyle::F14,
             PanelStyle::F14Rio,
+            PanelStyle::TornadoWso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);
