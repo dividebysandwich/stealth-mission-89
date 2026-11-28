@@ -656,9 +656,12 @@ TORNADO_CANOPY = [(6.15, 0.33, 0.06, 0.36), (5.70, 0.44, 0.30, 0.62), (5.20, 0.4
                   (4.70, 0.51, 0.45, 1.08), (4.10, 0.52, 0.47, 1.24), (3.40, 0.54, 0.48, 1.30),
                   (2.60, 0.56, 0.48, 1.30), (1.90, 0.60, 0.44, 1.22), (1.40, 0.66, 0.38, 1.12)]
 TORNADO_FAIRING = [(1.40, 0.66, 0.38, 1.12), (0.60, 0.85, 0.40, 1.12), (0.00, 0.95, 0.42, 1.10)]
-# The fin's base along the spine: (y, top, half width).
-TORNADO_DORSAL = [(-1.40, 1.08, 0.16), (-2.60, 1.22, 0.22), (-3.60, 1.36, 0.25), (-7.20, 1.36, 0.22),
-                  (-7.60, 1.20, 0.15)]
+# The fin's base along the spine: (y, top, half width, foot). Its foot stays sunk in the
+# fuselage's top all the way aft, where the fuselage falls away to the nozzles under it (a
+# fairing of one depth left a gap of sky between the fin and the engines).
+TORNADO_DORSAL = [(-1.40, 1.08, 0.16, 0.66), (-2.60, 1.22, 0.22, 0.80), (-3.60, 1.36, 0.25, 0.94),
+                  (-4.50, 1.36, 0.25, 0.90), (-6.00, 1.36, 0.24, 0.70), (-6.90, 1.36, 0.22, 0.46),
+                  (-7.20, 1.36, 0.22, 0.50), (-7.60, 1.20, 0.15, 0.95)]
 # The outer wing's pivot in the glove (x, y; the wings' plane z), its sweep in the model
 # (fully forward, 25 degrees at the leading edge) and the game's sweep slots: right, left
 # (src/aircraft.rs `TORNADO_*`).
@@ -686,7 +689,7 @@ def tornado():
     g.add(frustum((0, 7.83, -0.24), (0, 8.36, -0.24), 0.04, 0.015, GREY_L, n=4))
     g.add(tube([f16_arch(*s) for s in TORNADO_CANOPY], CANOPY))
     g.add(tube([f16_arch(*s) for s in TORNADO_FAIRING], TORNADO_GREY))
-    g.add(tube([f16_section(y, top, top - 0.3, hw, top - 0.42, hw, 3.0, 3.0, m=2) for y, top, hw in TORNADO_DORSAL],
+    g.add(tube([f16_section(y, top, top - 0.3, hw, foot, hw, 3.0, 3.0, m=2) for y, top, hw, foot in TORNADO_DORSAL],
                TORNADO_GREY))
     for s in (-1, 1):
         # The intakes under the gloves, their trunks running back into the engine bay.
