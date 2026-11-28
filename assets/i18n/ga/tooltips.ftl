@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Raon an RCS suas
 tip-cmd-gm-range-down = Raon an GM síos
 tip-cmd-rcs-range-down = Raon an RCS síos
 tip-cmd-gm-standby = Radar ar fuireachas / ag tarchur
+tip-cmd-gm-sar = SAR: pictiúr radair mionsonraithe den talamh ag an gcúrsóir (arís: zúmáil isteach, ansin ar ais chuig an léarscáil talún)
 tip-cmd-fcr = Radar aer go haer (FCR)
 tip-cmd-fcr-range-up = Raon FCR suas
 tip-cmd-fcr-range-down = Raon FCR síos

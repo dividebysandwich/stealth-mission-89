@@ -150,6 +150,7 @@ tip-cmd-rcs-range-up = RCS 量程增大
 tip-cmd-gm-range-down = GM 量程减小
 tip-cmd-rcs-range-down = RCS 量程减小
 tip-cmd-gm-standby = 雷达待机 / 发射
+tip-cmd-gm-sar = SAR：光标处地面的精细雷达图像（再按：放大，之后返回地面地图）
 tip-cmd-fcr = 空对空雷达 (FCR)
 tip-cmd-fcr-range-up = FCR 距离增大
 tip-cmd-fcr-range-down = FCR 距离减小

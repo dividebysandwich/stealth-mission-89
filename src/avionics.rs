@@ -290,6 +290,25 @@ pub fn fcr_el_step(el: f32, d: i8) -> f32 {
     (next * FCR_EL_STEP).clamp(-FCR_EL_MAX, FCR_EL_MAX)
 }
 
+/// The ground map's synthetic aperture mode: a detailed picture of the patch of ground the
+/// cursor was on when it was switched on (`crate::ground_radar::SarPicture`), at one of three
+/// zoom levels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sar {
+    /// 1..=3: the patch `SAR_SIDES_M` across, painted in `SAR_SECONDS`.
+    pub level: u8,
+    /// The patch's middle (wu east, north) and the bearing up its picture (radians clockwise
+    /// from north: the radar's line of sight when it was switched on); None until the radar
+    /// has placed it (`ground_radar::sweep`).
+    pub at: Option<(DVec2, f64)>,
+}
+
+/// The SAR patch's side (metres) and the seconds its picture takes to paint, by zoom level;
+/// its side on the display (pixels).
+pub const SAR_SIDES_M: [f64; 3] = [8000.0, 4000.0, 2000.0];
+pub const SAR_SECONDS: [f32; 3] = [1.0, 2.0, 4.0];
+pub const SAR_SIDE_PX: f32 = 140.0;
+
 #[derive(Debug, Clone)]
 pub struct AvionicsState {
     /// Format on the left, the right, the third and the fourth MFD (never the same twice).
@@ -347,6 +366,8 @@ pub struct AvionicsState {
     pub gm_range: usize,
     /// The radar in standby: not transmitting (either format).
     pub radar_standby: bool,
+    /// The ground map's SAR mode (None: the ordinary ground map).
+    pub sar: Option<Sar>,
     /// The ground map's cursor (display pixels) and the view it was last placed in (it stays
     /// on its ground point).
     pub gm_cursor: Vec2,
@@ -694,6 +715,7 @@ impl Default for AvionicsState {
             aircraft: Default::default(),
             gm_range: 2,
             radar_standby: false,
+            sar: None,
             gm_cursor: centre - Vec2::Y * 20.0,
             gm_view: None,
             fcr_range: 2,
@@ -1190,6 +1212,15 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 (av.gm_range as i32 + d as i32).clamp(0, GM_RANGES.len() as i32 - 1) as usize
         }
         MfdCmd::RadarStandby => av.radar_standby = !av.radar_standby,
+        // SAR: on at the cursor, then its two closer zoom levels, then the ground map again.
+        MfdCmd::GmSar => {
+            av.sar = match av.sar {
+                None => Some(Sar { level: 1, at: None }),
+                Some(s) if s.level < 3 => Some(Sar { level: s.level + 1, ..s }),
+                Some(_) => None,
+            };
+            av.gm_view = None;
+        }
         MfdCmd::FcrRange(d) => {
             av.fcr_range =
                 (av.fcr_range as i32 + d as i32).clamp(0, FCR_RANGES_NM.len() as i32 - 1) as usize
@@ -1357,6 +1388,16 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
             if av.radar_standby { "STBY" } else { "GM" },
             Cmd(MfdCmd::RadarStandby),
             av.radar_standby,
+        ),
+        (Format::Gm, 10) => (
+            match av.sar.map(|s| s.level) {
+                None => "SAR",
+                Some(1) => "SAR1",
+                Some(2) => "SAR2",
+                Some(_) => "SAR3",
+            },
+            Cmd(MfdCmd::GmSar),
+            av.sar.is_some(),
         ),
         (Format::Gm, 1) => ("RNG-", Cmd(MfdCmd::GmRange(-1)), false),
         (Format::Gm, 2) => (GM_RANGE_LABELS[av.gm_range], Readout, false),
@@ -2116,9 +2157,41 @@ pub fn hsd_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Optio
 /// The ground map's view for the aircraft (None without one).
 pub fn gm_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Option<HsdView> {
     let (a, pos) = ac?;
+    if let Some(view) = av.sar_view() {
+        return Some(view);
+    }
     let (e, n, _) = bevy_to_wu(pos.0);
     let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
     Some(HsdView::wedge(DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km(), size))
+}
+
+impl AvionicsState {
+    /// The SAR picture's view, once the radar has placed its patch: the patch's middle in the
+    /// middle of the display, the radar's line of sight up, `SAR_SIDE_PX` across (`radius`:
+    /// half its side).
+    pub fn sar_view(&self) -> Option<HsdView> {
+        let sar = self.sar?;
+        let (centre, heading) = sar.at?;
+        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        Some(HsdView {
+            own: centre,
+            heading,
+            origin: Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0),
+            scale: SAR_SIDE_PX as f64 / (side / WU),
+            radius: SAR_SIDE_PX / 2.0,
+        })
+    }
+
+    /// The radar places the SAR patch just switched on: on the ground under the cursor, the
+    /// line of sight from the aircraft (`own`, wu) up; the cursor goes to its middle.
+    pub fn place_sar(&mut self, own: DVec2, wedge: HsdView) {
+        let Some(sar) = self.sar.as_mut().filter(|s| s.at.is_none()) else { return };
+        let centre = wedge.to_world(self.gm_cursor);
+        let d = centre - own;
+        sar.at = Some((centre, d.x.atan2(d.y)));
+        self.gm_cursor = Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0);
+        self.gm_view = None;
+    }
 }
 
 /// The HARM display's scope: centre and radius.
@@ -2155,6 +2228,45 @@ fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, so
     c.clear(0);
     let o = view.origin;
     let r = view.radius;
+    if let Some(sar) = av.sar.filter(|_| av.sar_view().is_some()) {
+        // The SAR picture (`gm_backdrop`'s) in its frame: its size and how far it is painted
+        // over it, north's mark in its corner.
+        c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize] / 1000.0;
+        // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
+        let top = o.y - r + 6.0;
+        stroke_text_at(
+            c,
+            o.x - r + 3.0,
+            top,
+            &format!("SAR {side:.0} KM"),
+            7.0,
+            1.1,
+            WHITE,
+            Align::Left,
+        );
+        match radar.sar_progress().filter(|_| radar.on) {
+            Some(k) if k < 1.0 => {
+                let pct = format!("PAINT {:.0}", k * 100.0);
+                stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            }
+            Some(_) => {}
+            None => {
+                let label = if av.radar_standby { "STBY" } else { "NO RAD" };
+                stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
+            }
+        }
+        let n = o + Vec2::new(r + 12.0, -r + 14.0);
+        let d = view.dir(0.0);
+        c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
+        let side_ = Vec2::new(-d.y, d.x);
+        c.triangle([n + d * 8.0, n + d * 3.0 + side_ * 3.0, n + d * 3.0 - side_ * 3.0], GREEN);
+        gm_symbols(p, c, view);
+        if soi {
+            draw_cursor(c, av.gm_cursor);
+        }
+        return;
+    }
     let half = crate::ground_radar::SCAN_HALF;
     let at = |az: f32, k: f32| o + Vec2::new(az.sin(), -az.cos()) * r * k;
     // The arcs are drawn from the display's +x axis, clockwise (y down).
@@ -2201,8 +2313,13 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let (o, r) = (view.origin, view.radius);
     let half = crate::ground_radar::SCAN_HALF;
     // The steerpoints (the current one ringed).
+    // (The SAR picture's square, else the scope's wedge.)
+    let sar = av.sar_view().is_some();
     let in_scope = |q: Vec2| {
         let d = q - o;
+        if sar {
+            return d.x.abs() <= r && d.y.abs() <= r;
+        }
         d.length() <= r && d.y < 0.0 && d.x.abs() <= -d.y * half.tan()
     };
     for (i, w) in p.waypoints.points.iter().enumerate() {
@@ -2241,7 +2358,12 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
     }
     // Own aircraft at the apex.
-    c.triangle([o + Vec2::new(0.0, -5.0), o + Vec2::new(-4.0, 3.0), o + Vec2::new(4.0, 3.0)], CYAN);
+    if !sar {
+        c.triangle(
+            [o + Vec2::new(0.0, -5.0), o + Vec2::new(-4.0, 3.0), o + Vec2::new(4.0, 3.0)],
+            CYAN,
+        );
+    }
 }
 
 /// The A-A radar's B-scope: its top left and bottom right corners on the display (azimuth
@@ -2460,6 +2582,10 @@ pub fn gm_backdrop(
             std::sync::Arc::get_mut(&mut pic).unwrap()
         }
     };
+    if av.sar_view().is_some() {
+        radar.draw_sar(&view, scale, pic_mut);
+        return Some(pic);
+    }
     radar.draw(&view, scale, pic_mut);
     // The zoomed window's picture, inside its frame.
     if av.soi_format() == Some(Format::Gm) && av.zoom_window() {
@@ -3470,7 +3596,8 @@ fn slew_and_lock(
     if f == Format::Hsd && !zoomed && hsd_edge_zoom(av, delta.y, lo, hi, |av| hsd_view(av, ac)) {
         view = hsd_view(av, ac);
     }
-    if f == Format::Gm {
+    // (The SAR picture has no range to step.)
+    if f == Format::Gm && av.sar.is_none() {
         let mut range = av.gm_range;
         let (mut cursor, mut placed) = (av.gm_cursor, av.gm_view);
         let size = GM_RANGES.len();

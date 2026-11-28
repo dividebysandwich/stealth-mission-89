@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Zasięg RCS większy
 tip-cmd-gm-range-down = Zasięg GM mniejszy
 tip-cmd-rcs-range-down = Zasięg RCS mniejszy
 tip-cmd-gm-standby = Radar w gotowości / nadaje
+tip-cmd-gm-sar = SAR: szczegółowy obraz radarowy terenu pod kursorem (ponownie: przybliż, potem powrót do mapy terenu)
 tip-cmd-fcr = Radar powietrze-powietrze (FCR)
 tip-cmd-fcr-range-up = Zasięg FCR większy
 tip-cmd-fcr-range-down = Zasięg FCR mniejszy

@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS レンジ 拡大
 tip-cmd-gm-range-down = GM レンジ 縮小
 tip-cmd-rcs-range-down = RCS レンジ 縮小
 tip-cmd-gm-standby = レーダー スタンバイ / 送信
+tip-cmd-gm-sar = SAR：カーソル位置の地表の詳細レーダー画像（再度押す：拡大、その後地上マップに戻る）
 tip-cmd-fcr = 空対空レーダー (FCR)
 tip-cmd-fcr-range-up = FCRレンジを上げる
 tip-cmd-fcr-range-down = FCRレンジを下げる

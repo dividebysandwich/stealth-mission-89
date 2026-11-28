@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = RCS-räckvidd större
 tip-cmd-gm-range-down = GM-räckvidd mindre
 tip-cmd-rcs-range-down = RCS-räckvidd mindre
 tip-cmd-gm-standby = Radar i beredskap / sänder
+tip-cmd-gm-sar = SAR: detaljerad radarbild av marken vid markören (igen: zooma in, sedan tillbaka till markkartan)
 tip-cmd-fcr = Luft-till-luft-radar (FCR)
 tip-cmd-fcr-range-up = FCR-räckvidd upp
 tip-cmd-fcr-range-down = FCR-räckvidd ned

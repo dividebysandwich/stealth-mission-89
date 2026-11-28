@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Doseg RCS več
 tip-cmd-gm-range-down = Doseg GM manj
 tip-cmd-rcs-range-down = Doseg RCS manj
 tip-cmd-gm-standby = Radar v pripravljenosti / oddaja
+tip-cmd-gm-sar = SAR: podrobna radarska slika tal pri kazalcu (znova: povečaj, nato nazaj na zemljevid tal)
 tip-cmd-fcr = Radar zrak-zrak (FCR)
 tip-cmd-fcr-range-up = Doseg FCR večji
 tip-cmd-fcr-range-down = Doseg FCR manjši

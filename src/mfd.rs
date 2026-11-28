@@ -318,6 +318,8 @@ pub enum MfdCmd {
     GmRange(i8),
     /// The radar to standby and back.
     RadarStandby,
+    /// The ground map's SAR mode: on at the cursor, its next zoom level, off after the third.
+    GmSar,
     /// The A-A radar's range a step out (+) or in (-).
     FcrRange(i8),
     /// The RCS page's range a step out (+) or in (-), from AUTO.
@@ -541,6 +543,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::HsdCentre
         | MfdCmd::HarmFilter
         | MfdCmd::RadarStandby
+        | MfdCmd::GmSar
         | MfdCmd::FcrAz
         | MfdCmd::FcrBars
         | MfdCmd::FcrElevation(_) => Action::Maps,

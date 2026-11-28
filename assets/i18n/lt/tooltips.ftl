@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS nuotolis didesnis
 tip-cmd-gm-range-down = GM nuotolis mažesnis
 tip-cmd-rcs-range-down = RCS nuotolis mažesnis
 tip-cmd-gm-standby = Radaras budėjimo režimu / spinduliuoja
+tip-cmd-gm-sar = SAR: detalus žemės radaro vaizdas ties žymekliu (dar kartą: priartinti, tada atgal į žemės žemėlapį)
 tip-cmd-fcr = Oras–oras radaras (FCR)
 tip-cmd-fcr-range-up = FCR nuotolis didesnis
 tip-cmd-fcr-range-down = FCR nuotolis mažesnis

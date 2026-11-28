@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = RCS 범위 늘리기
 tip-cmd-gm-range-down = GM 범위 줄이기
 tip-cmd-rcs-range-down = RCS 범위 줄이기
 tip-cmd-gm-standby = 레이더 대기 / 송신
+tip-cmd-gm-sar = SAR: 커서 위치 지표의 정밀 레이더 영상 (다시: 확대, 그다음 지상 지도로 복귀)
 tip-cmd-fcr = 공대공 레이더 (FCR)
 tip-cmd-fcr-range-up = FCR 거리 늘리기
 tip-cmd-fcr-range-down = FCR 거리 줄이기

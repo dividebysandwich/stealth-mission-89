@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = Дальность RCS больше
 tip-cmd-gm-range-down = Дальность GM меньше
 tip-cmd-rcs-range-down = Дальность RCS меньше
 tip-cmd-gm-standby = РЛС в режиме ожидания / излучение
+tip-cmd-gm-sar = SAR: подробное радиолокационное изображение земли под курсором (ещё раз: увеличить, затем назад к карте земли)
 tip-cmd-fcr = Радар воздух-воздух (FCR)
 tip-cmd-fcr-range-up = Дальность FCR больше
 tip-cmd-fcr-range-down = Дальность FCR меньше

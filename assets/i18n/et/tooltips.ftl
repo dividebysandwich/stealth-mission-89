@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS kaugus suurem
 tip-cmd-gm-range-down = GM kaugus väiksem
 tip-cmd-rcs-range-down = RCS kaugus väiksem
 tip-cmd-gm-standby = Radar ooterežiimil / kiirgab
+tip-cmd-gm-sar = SAR: üksikasjalik radaripilt maapinnast kursori kohal (uuesti: suurenda, seejärel tagasi maakaardile)
 tip-cmd-fcr = Õhk-õhk-radar (FCR)
 tip-cmd-fcr-range-up = FCR-i ulatus suuremaks
 tip-cmd-fcr-range-down = FCR-i ulatus väiksemaks

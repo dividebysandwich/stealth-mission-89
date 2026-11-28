@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Domet RCS-a veći
 tip-cmd-gm-range-down = Domet GM-a manji
 tip-cmd-rcs-range-down = Domet RCS-a manji
 tip-cmd-gm-standby = Radar u pripravnosti / emitira
+tip-cmd-gm-sar = SAR: detaljna radarska slika tla kod pokazivača (ponovno: uvećaj, zatim natrag na kartu tla)
 tip-cmd-fcr = Radar zrak-zrak (FCR)
 tip-cmd-fcr-range-up = Domet FCR-a veći
 tip-cmd-fcr-range-down = Domet FCR-a manji

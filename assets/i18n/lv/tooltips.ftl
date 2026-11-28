@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = RCS rādiuss lielāks
 tip-cmd-gm-range-down = GM rādiuss mazāks
 tip-cmd-rcs-range-down = RCS rādiuss mazāks
 tip-cmd-gm-standby = Radars gaidīšanas režīmā / raida
+tip-cmd-gm-sar = SAR: detalizēts zemes radara attēls pie kursora (vēlreiz: tuvināt, pēc tam atpakaļ uz zemes karti)
 tip-cmd-fcr = Gaiss–gaiss radars (FCR)
 tip-cmd-fcr-range-up = FCR darbības attālums lielāks
 tip-cmd-fcr-range-down = FCR darbības attālums mazāks

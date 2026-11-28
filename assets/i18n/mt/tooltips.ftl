@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = Firxa tal-RCS 'il fuq
 tip-cmd-gm-range-down = Firxa tal-GM 'l isfel
 tip-cmd-rcs-range-down = Firxa tal-RCS 'l isfel
 tip-cmd-gm-standby = Radar fuq standby / jittrasmetti
+tip-cmd-gm-sar = SAR: stampa tar-radar dettaljata tal-art fil-cursor (darba oħra: żum, imbagħad lura għall-mappa tal-art)
 tip-cmd-fcr = Radar arja-arja (FCR)
 tip-cmd-fcr-range-up = Medda tal-FCR akbar
 tip-cmd-fcr-range-down = Medda tal-FCR iżgħar

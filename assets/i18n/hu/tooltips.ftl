@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS hatótávolság fel
 tip-cmd-gm-range-down = GM hatótávolság le
 tip-cmd-rcs-range-down = RCS hatótávolság le
 tip-cmd-gm-standby = Radar készenlétben / sugároz
+tip-cmd-gm-sar = SAR: részletes radarkép a talajról a kurzornál (újra: nagyítás, majd vissza a földtérképre)
 tip-cmd-fcr = Levegő-levegő radar (FCR)
 tip-cmd-fcr-range-up = FCR hatótáv nagyobb
 tip-cmd-fcr-range-down = FCR hatótáv kisebb

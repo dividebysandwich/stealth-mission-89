@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = Обхват на RCS нагоре
 tip-cmd-gm-range-down = Обхват на GM надолу
 tip-cmd-rcs-range-down = Обхват на RCS надолу
 tip-cmd-gm-standby = Радар в готовност / излъчване
+tip-cmd-gm-sar = SAR: подробна радарна картина на земята при курсора (отново: приближаване, после обратно към земната карта)
 tip-cmd-fcr = Радар въздух-въздух (FCR)
 tip-cmd-fcr-range-up = Обхват на FCR нагоре
 tip-cmd-fcr-range-down = Обхват на FCR надолу

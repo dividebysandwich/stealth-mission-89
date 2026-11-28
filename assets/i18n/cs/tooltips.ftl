@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = Dosah RCS víc
 tip-cmd-gm-range-down = Dosah GM míň
 tip-cmd-rcs-range-down = Dosah RCS míň
 tip-cmd-gm-standby = Radar v pohotovosti / vysílá
+tip-cmd-gm-sar = SAR: podrobný radarový snímek terénu u kurzoru (znovu: přiblížit, pak zpět na mapu terénu)
 tip-cmd-fcr = Radar vzduch-vzduch (FCR)
 tip-cmd-fcr-range-up = Dosah FCR větší
 tip-cmd-fcr-range-down = Dosah FCR menší

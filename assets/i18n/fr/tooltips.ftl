@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Portée du RCS plus
 tip-cmd-gm-range-down = Portée du GM moins
 tip-cmd-rcs-range-down = Portée du RCS moins
 tip-cmd-gm-standby = Radar en veille / en émission
+tip-cmd-gm-sar = SAR : image radar détaillée du sol au curseur (encore : zoom, puis retour à la carte sol)
 tip-cmd-fcr = Radar air-air (FCR)
 tip-cmd-fcr-range-up = Portée FCR plus grande
 tip-cmd-fcr-range-down = Portée FCR plus petite

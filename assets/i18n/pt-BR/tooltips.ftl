@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Alcance do RCS mais
 tip-cmd-gm-range-down = Alcance do GM menos
 tip-cmd-rcs-range-down = Alcance do RCS menos
 tip-cmd-gm-standby = Radar em espera / transmitindo
+tip-cmd-gm-sar = SAR: imagem de radar detalhada do solo no cursor (de novo: ampliar, depois voltar ao mapa do solo)
 tip-cmd-fcr = Radar ar-ar (FCR)
 tip-cmd-fcr-range-up = Alcance do FCR maior
 tip-cmd-fcr-range-down = Alcance do FCR menor

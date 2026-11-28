@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = RCS:n kantama suuremmaksi
 tip-cmd-gm-range-down = GM:n kantama pienemmäksi
 tip-cmd-rcs-range-down = RCS:n kantama pienemmäksi
 tip-cmd-gm-standby = Tutka valmiustilassa / lähettää
+tip-cmd-gm-sar = SAR: tarkka tutkakuva maasta kohdistimen kohdalla (uudelleen: lähennä, sitten takaisin maakarttaan)
 tip-cmd-fcr = Ilmasta ilmaan -tutka (FCR)
 tip-cmd-fcr-range-up = FCR-kantama suuremmaksi
 tip-cmd-fcr-range-down = FCR-kantama pienemmäksi

@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Εμβέλεια RCS αύξηση
 tip-cmd-gm-range-down = Εμβέλεια GM μείωση
 tip-cmd-rcs-range-down = Εμβέλεια RCS μείωση
 tip-cmd-gm-standby = Ραντάρ σε αναμονή / εκπομπή
+tip-cmd-gm-sar = SAR: λεπτομερής εικόνα radar του εδάφους στον δρομέα (ξανά: μεγέθυνση, μετά πίσω στον χάρτη εδάφους)
 tip-cmd-fcr = Ραντάρ αέρος-αέρος (FCR)
 tip-cmd-fcr-range-up = Εμβέλεια FCR πάνω
 tip-cmd-fcr-range-down = Εμβέλεια FCR κάτω

@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = Raza RCS mai mare
 tip-cmd-gm-range-down = Raza GM mai mică
 tip-cmd-rcs-range-down = Raza RCS mai mică
 tip-cmd-gm-standby = Radar în așteptare / emite
+tip-cmd-gm-sar = SAR: imagine radar detaliată a solului la cursor (din nou: mărește, apoi înapoi la harta solului)
 tip-cmd-fcr = Radar aer-aer (FCR)
 tip-cmd-fcr-range-up = Rază FCR mai mare
 tip-cmd-fcr-range-down = Rază FCR mai mică

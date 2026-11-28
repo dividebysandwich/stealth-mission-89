@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = Jangkauan RCS naik
 tip-cmd-gm-range-down = Jangkauan GM turun
 tip-cmd-rcs-range-down = Jangkauan RCS turun
 tip-cmd-gm-standby = Radar siaga / memancar
+tip-cmd-gm-sar = SAR: gambar radar terperinci dari daratan di kursor (lagi: perbesar, lalu kembali ke peta darat)
 tip-cmd-fcr = Radar udara ke udara (FCR)
 tip-cmd-fcr-range-up = Jangkauan FCR naik
 tip-cmd-fcr-range-down = Jangkauan FCR turun

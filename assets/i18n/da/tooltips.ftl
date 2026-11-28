@@ -151,6 +151,7 @@ tip-cmd-rcs-range-up = RCS-rækkevidde op
 tip-cmd-gm-range-down = GM-rækkevidde ned
 tip-cmd-rcs-range-down = RCS-rækkevidde ned
 tip-cmd-gm-standby = Radar standby / sender
+tip-cmd-gm-sar = SAR: detaljeret radarbillede af jorden ved markøren (igen: zoom ind, derefter tilbage til jordkortet)
 tip-cmd-fcr = Luft-til-luft-radar (FCR)
 tip-cmd-fcr-range-up = FCR-rækkevidde op
 tip-cmd-fcr-range-down = FCR-rækkevidde ned

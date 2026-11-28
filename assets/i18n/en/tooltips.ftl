@@ -168,6 +168,7 @@ tip-cmd-rcs-range-up = RCS range up
 tip-cmd-gm-range-down = GM range down
 tip-cmd-rcs-range-down = RCS range down
 tip-cmd-gm-standby = Radar standby / transmit
+tip-cmd-gm-sar = SAR: detailed radar picture of the ground at the cursor (again: zoom in, then back to the ground map)
 tip-cmd-fcr = Air-to-air radar (FCR)
 tip-cmd-fcr-range-up = FCR range up
 tip-cmd-fcr-range-down = FCR range down

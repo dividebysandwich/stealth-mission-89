@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS-bereik groter
 tip-cmd-gm-range-down = GM-bereik kleiner
 tip-cmd-rcs-range-down = RCS-bereik kleiner
 tip-cmd-gm-standby = Radar stand-by / zenden
+tip-cmd-gm-sar = SAR: gedetailleerd radarbeeld van de grond bij de cursor (nogmaals: inzoomen, daarna terug naar de grondkaart)
 tip-cmd-fcr = Lucht-luchtradar (FCR)
 tip-cmd-fcr-range-up = FCR-bereik groter
 tip-cmd-fcr-range-down = FCR-bereik kleiner

@@ -152,6 +152,7 @@ tip-cmd-rcs-range-up = RCS-Reichweite größer
 tip-cmd-gm-range-down = GM-Reichweite kleiner
 tip-cmd-rcs-range-down = RCS-Reichweite kleiner
 tip-cmd-gm-standby = Radar Bereitschaft / Senden
+tip-cmd-gm-sar = SAR: detailliertes Radarbild des Bodens am Cursor (erneut: vergrößern, dann zurück zur Bodenkarte)
 tip-cmd-fcr = Luft-Luft-Radar (FCR)
 tip-cmd-fcr-range-up = FCR-Reichweite größer
 tip-cmd-fcr-range-down = FCR-Reichweite kleiner
