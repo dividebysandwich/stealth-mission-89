@@ -6,8 +6,10 @@
 //!   skyline a line at its elevation angle from the aircraft, the nearer ones brighter and
 //!   hiding what lies behind them; the horizon and the flight path marker over them.
 //! * The lower third: the flight plan's vertical profile on a strip: the route's legs laid out
-//!   left to right, the terrain under them, the waypoints' marks and the aircraft where it is
-//!   along the route, at its altitude.
+//!   left to right, the terrain under them, the waypoints' marks (the primary target's red, the
+//!   secondary's amber) and the aircraft where it is along the route, at its altitude. The
+//!   strip's height is the higher of the aircraft's altitude and the terrain's highest point
+//!   under the route.
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
@@ -22,6 +24,8 @@ const DIM: u8 = 4;
 const GREY: u8 = 7;
 const GREEN: u8 = 10;
 const WHITE: u8 = 15;
+const CYAN: u8 = 11;
+const RED: u8 = 13;
 const AMBER: u8 = 18;
 /// The label bands at the page's top and bottom (the bezel buttons' legends).
 const BAND: f32 = 16.0;
@@ -36,9 +40,10 @@ const COLUMNS: usize = 33;
 /// The elevation angles (rad from the horizon) at the picture's foot and top.
 const ANGLE_LO: f32 = -0.38;
 const ANGLE_HI: f32 = 0.12;
-/// The strip's columns, and the least altitude its scale reaches (m).
+/// The strip's columns, and the least altitude its scale reaches (m: on the ground over a
+/// plain it has something to show).
 const SAMPLES: usize = 96;
-const LEAST_TOP: f32 = 600.0;
+const LEAST_TOP: f32 = 30.0;
 
 /// The terrain's height (m) at a point (metres east and north).
 type Ground<'a> = &'a dyn Fn(DVec2) -> f32;
@@ -54,6 +59,8 @@ pub struct Scene<'a> {
     /// The route's points (metres east, north) and the one steered to.
     pub route: &'a [DVec2],
     pub current: usize,
+    /// The route's points that are the mission's primary and secondary targets.
+    pub targets: [Option<usize>; 2],
     pub ground: Ground<'a>,
     /// The terrain following autopilot flies.
     pub following: bool,
@@ -78,6 +85,10 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
         gamma: a.tf_gamma.unwrap_or(pitch),
         route: &route,
         current: p.waypoints.current,
+        targets: [1usize, 2].map(|k| {
+            let i = p.waypoints.anchors.get(k).copied().unwrap_or(k);
+            (i < route.len()).then_some(i)
+        }),
         ground: if hills.is_some() { &ground } else { &flat },
         following: a.tf_gamma.is_some(),
     };
@@ -182,7 +193,8 @@ fn route_strip(c: &mut Canvas, s: &Scene, lo: Vec2, hi: Vec2) {
     let heights: Vec<f32> = (0..SAMPLES)
         .map(|k| (s.ground)(at(start + span * k as f64 / (SAMPLES - 1) as f64)))
         .collect();
-    let ceiling = heights.iter().copied().fold(s.alt, f32::max).max(LEAST_TOP) * 1.15;
+    // The scale's top: the aircraft's altitude or the highest terrain under the route.
+    let ceiling = heights.iter().copied().fold(s.alt, f32::max).max(LEAST_TOP);
     let x_of = |d: f64| x0 + ((d - start) / span) as f32 * (x1 - x0);
     let y_of = |m: f32| y1 - (m / ceiling).clamp(0.0, 1.0) * (y1 - y0);
     // The terrain under the route: filled, its skyline brighter.
@@ -203,25 +215,31 @@ fn route_strip(c: &mut Canvas, s: &Scene, lo: Vec2, hi: Vec2) {
             d += s.route[i - 1].distance(*q);
         }
         let x = x_of(d);
-        let colour = if i == s.current { WHITE } else { GREEN };
-        c.stroke(
-            Vec2::new(x, y0 - 2.0),
-            Vec2::new(x, y1 + 2.0),
-            1.0,
-            if i == s.current { WHITE } else { GREY },
-        );
+        // The targets in their colours (the primary red, the secondary amber), the point
+        // steered to white, the others grey with green numbers.
+        let target = s.targets.iter().position(|&t| t == Some(i)).map(|k| [RED, AMBER][k]);
+        let tick = target.unwrap_or(if i == s.current { WHITE } else { GREY });
+        let colour = target.unwrap_or(if i == s.current { WHITE } else { GREEN });
+        let width = if target.is_some() { 1.6 } else { 1.0 };
+        c.stroke(Vec2::new(x, y0 - 2.0), Vec2::new(x, y1 + 2.0), width, tick);
+        if target.is_some() {
+            // A target's mark: a diamond on the ground line.
+            let q = Vec2::new(x, y1);
+            c.triangle([q - Vec2::X * 3.0, q - Vec2::Y * 3.0, q + Vec2::X * 3.0], tick);
+            c.triangle([q - Vec2::X * 3.0, q + Vec2::Y * 3.0, q + Vec2::X * 3.0], tick);
+        }
         stroke_text_at(c, x, y1 + 6.0, &(i + 1).to_string(), 5.0, 1.0, colour, Align::Centre);
     }
     // The aircraft: a chevron at its place and altitude, a dashed line down to the ground.
     let p = Vec2::new(x_of(own.max(start)).clamp(x0, x1), y_of(s.alt));
     let mut y = p.y + 3.0;
     while y < y1 {
-        c.stroke(Vec2::new(p.x, y), Vec2::new(p.x, (y + 2.0).min(y1)), 1.0, AMBER);
+        c.stroke(Vec2::new(p.x, y), Vec2::new(p.x, (y + 2.0).min(y1)), 1.0, CYAN);
         y += 4.0;
     }
     c.triangle(
         [p + Vec2::new(4.0, 0.0), p + Vec2::new(-4.0, -3.0), p + Vec2::new(-4.0, 3.0)],
-        AMBER,
+        CYAN,
     );
     // The scale: the altitude at its top (feet), the route's length (km).
     let feet = (ceiling * 3.28084 / 100.0).round() * 100.0;
@@ -277,6 +295,7 @@ mod tests {
                 gamma: 0.0,
                 route,
                 current: 1,
+                targets: [Some(1), Some(2)],
                 ground,
                 following: true,
             };
@@ -289,13 +308,28 @@ mod tests {
                 .flat_map(|y| (80 * k..150 * k).map(move |x| y * width + x))
                 .filter(|&i| c.px[i] == GREEN)
                 .count();
-            (over, c.px.iter().filter(|&&p| p == AMBER).count())
+            (over, c.px.iter().filter(|&&p| p == CYAN).count())
         };
         let (with_hill, mark) = ink(&hill, &r);
         let (level, _) = ink(&flat, &r);
         // (On level ground only the flight path marker is there.)
         assert!(with_hill > level + 50, "{with_hill}, {level}");
         assert!(mark > 0);
+        // The two targets' marks in their colours.
+        let mut c = Canvas::scaled(crate::mfd::HIRES.0, crate::mfd::HIRES.1, 2);
+        let s = Scene {
+            at: DVec2::new(0.0, 1_000.0),
+            alt: 300.0,
+            heading: 0.0,
+            gamma: 0.0,
+            route: &r,
+            current: 0,
+            targets: [Some(1), Some(2)],
+            ground: &flat,
+            following: false,
+        };
+        draw_scene(&mut c, &s);
+        assert!(c.px.contains(&RED) && c.px.contains(&AMBER));
         let (_, no_mark) = ink(&flat, &[]);
         assert_eq!(no_mark, 0);
     }
