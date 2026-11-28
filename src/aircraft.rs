@@ -832,11 +832,11 @@ static CH47: AircraftSpec = AircraftSpec {
 /// `TORNADO_GROUND`).
 const TORNADO_LIFT: f32 = 1.90 + RUNWAY_Y;
 /// A point of the Tornado's builder (tools/models/aircraft.py `tornado`: metres, x right, y
-/// forward, z up) in the aircraft frame: the model is centred on its length, 0.105 m ahead of
-/// the builder's origin.
+/// forward, z up) in the aircraft frame: the model is centred on its length, 0.285 m behind
+/// the builder's origin (the fin's tip overhangs the nozzles).
 const fn tornado_point(x: f32, y: f32, z: f32) -> Vec3 {
     const K: f32 = 16.384;
-    model_point(TORNADO_LIFT, x * K, z * K, -(y - 0.105) * K)
+    model_point(TORNADO_LIFT, x * K, z * K, -(y + 0.285) * K)
 }
 
 static TORNADO: AircraftSpec = AircraftSpec {

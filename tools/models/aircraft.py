@@ -661,7 +661,11 @@ TORNADO_FAIRING = [(1.40, 0.66, 0.38, 1.12), (0.60, 0.85, 0.40, 1.12), (0.00, 0.
 # fairing of one depth left a gap of sky between the fin and the engines).
 TORNADO_DORSAL = [(-1.40, 1.08, 0.16, 0.66), (-2.60, 1.22, 0.22, 0.80), (-3.60, 1.36, 0.25, 0.94),
                   (-4.50, 1.36, 0.25, 0.90), (-6.00, 1.36, 0.24, 0.70), (-6.90, 1.36, 0.22, 0.46),
-                  (-7.20, 1.36, 0.22, 0.50), (-7.60, 1.20, 0.15, 0.95)]
+                  (-7.10, 1.36, 0.22, 0.50), (-7.20, 1.25, 0.15, 0.90)]
+# The fin (root on the dorsal fairing, tip; leading edge y, chord): its leading edge swept 54
+# degrees, its trailing edge 32 (a photo of a GR4 side on), the rudder's foot just ahead of the
+# nozzles' exits, the tip overhanging them.
+TORNADO_FIN = ((-3.40, 1.30), 3.75, (-7.37, 4.15), 1.56)
 # The outer wing's pivot in the glove (x, y; the wings' plane z), its sweep in the model
 # (fully forward, 25 degrees at the leading edge) and the game's sweep slots: right, left
 # (src/aircraft.rs `TORNADO_*`).
@@ -702,7 +706,8 @@ def tornado():
     # a little anhedral, the fin on its dorsal fairing.
     g.add(wing((1.05, 2.90, TORNADO_WING_Z), 4.50, (2.35, -0.25, TORNADO_WING_Z), 1.35, TORNADO_GREY, t=0.08))
     g.add(wing((1.00, -4.10, -0.05), 3.25, (3.43, -6.15, -0.15), 1.25, TORNADO_GREY, t=0.045, t_tip=0.035))
-    g.add(wing((0, -3.60, 1.30), 4.00, (0, -6.30, 4.15), 1.85, TORNADO_GREY, t=0.05, vertical=True, mirror=False))
+    (ry, rz), rc, (ty, tz), tc = TORNADO_FIN
+    g.add(wing((0, ry, rz), rc, (0, ty, tz), tc, TORNADO_GREY, t=0.05, vertical=True, mirror=False))
     fl = Geo().add(flame(0.55, -7.35, -0.15, 0.38, 3.0)).add(flame(-0.55, -7.35, -0.15, 0.38, 3.0))
     right = tornado_wing()
     px, py = TORNADO_PIVOT
@@ -710,7 +715,7 @@ def tornado():
              (right.mirrored(), (-px, py, TORNADO_WING_Z), TORNADO_WING_SLOTS[1])]
     # The navigation lights on the gloves' tips (the outer wings move), the white one on the
     # fin's tip.
-    return Craft(g, (-2.40, -0.70, TORNADO_WING_Z), (2.40, -0.70, TORNADO_WING_Z), [(0, -8.10, 4.15)], fl,
+    return Craft(g, (-2.40, -0.70, TORNADO_WING_Z), (2.40, -0.70, TORNADO_WING_Z), [(0, ty - tc + 0.05, tz)], fl,
                  gear=tornado_gear(), parts=parts, stations=("TORNADO_STATIONS", TORNADO_STATIONS, TORNADO_GREY))
 
 
