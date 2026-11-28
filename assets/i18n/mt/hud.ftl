@@ -6,6 +6,7 @@ hud-no-ejection-seat = L-EBDA SEDJA TAL-EJEZZJONI
 hud-catapult-power = QAWWA SĦIĦA GĦAT-TLUQ
 hud-catapult-wait = STENNA GĦALL-KATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } intlaħaq
+hud-crew-landing = Pilota: avviċinament għall-inżul
 hud-select-camera = AGĦŻEL IL-KAMERA
 hud-open-bay = IFTAĦ IL-BAY
 hud-camera-page = PAĠNA { $page }

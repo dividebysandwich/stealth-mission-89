@@ -5,6 +5,7 @@ hud-no-ejection-seat = PAS DE SIÈGE ÉJECTABLE
 hud-catapult-power = PLEINE PUISSANCE POUR LE LANCEMENT
 hud-catapult-wait = EN ATTENTE DE CATAPULTE
 hud-waypoint-reached = Waypoint { $waypoint } atteint
+hud-crew-landing = Pilote : approche pour l'atterrissage
 hud-select-camera = CHOISIR LA CAMÉRA
 hud-open-bay = OUVRIR LA SOUTE
 hud-camera-page = PAGE { $page }

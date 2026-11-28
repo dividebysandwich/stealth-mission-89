@@ -13,7 +13,7 @@
 //! models; airfields are built whole at the start. City lamps, windows and building beacons
 //! stream separately at the selected light distance while the palette's lights are on.
 
-mod airfield;
+pub(crate) mod airfield;
 pub mod budget;
 
 pub use airfield::{GLIDE_PATH_DEG, PapiSite, approach_to};

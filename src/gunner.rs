@@ -427,8 +427,13 @@ fn orbit(
     asw: Option<Res<crate::asw::AswUi>>,
     settings: Res<crate::settings::Settings>,
     mut before_hover: Local<Option<f32>>,
+    landing: Res<crate::crew_landing::CrewLanding>,
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
+    // The AI flies the approach to the landing base (`crew_landing`).
+    if landing.active() {
+        return;
+    }
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
     let asw_seat = own && manning.as_deref().is_some_and(|m| m.asw());
     // The MH-60R's operator wants the dipping sonar: a low hover (`asw::dip_pilot`), the height

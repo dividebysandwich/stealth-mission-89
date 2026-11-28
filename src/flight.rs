@@ -505,6 +505,10 @@ pub struct Aircraft {
     /// follows the terrain, flown instead of the altitude hold.
     #[serde(skip)]
     pub tf_gamma: Option<f32>,
+    /// The AI pilot's approach (`crew_landing`): the flight path angle (rad) the autopilot
+    /// flies, passed on as `tf_gamma` by `terrain_follow::scan`.
+    #[serde(skip)]
+    pub glide: Option<f32>,
     /// The terrain following radar's height of what lies below (altitude units), mountains
     /// and objects included (`ground_altitude` is the flat ground's).
     #[serde(skip)]
@@ -619,6 +623,7 @@ impl Aircraft {
             bay_open: false,
             autopilot_alt: 0.0,
             tf_gamma: None,
+            glide: None,
             radar_ground: None,
             terrain_ahead: None,
             on_ground: true,

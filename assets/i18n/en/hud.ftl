@@ -6,6 +6,7 @@ hud-no-ejection-seat = NO EJECTION SEAT
 hud-catapult-power = FULL POWER FOR LAUNCH
 hud-catapult-wait = WAITING FOR CATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } reached
+hud-crew-landing = Pilot: inbound to land
 hud-auto-hover = AUTO HOVER
 hud-hover-too-fast = TOO FAST TO HOVER (OVER { $knots } KT)
 hud-select-camera = SELECT CAMERA

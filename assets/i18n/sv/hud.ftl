@@ -5,6 +5,7 @@ hud-no-ejection-seat = INGEN KATAPULTSTOL
 hud-catapult-power = FULL KRAFT FÖR START
 hud-catapult-wait = VÄNTAR PÅ KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } nådd
+hud-crew-landing = Pilot: inflygning för landning
 hud-select-camera = VÄLJ KAMERA
 hud-open-bay = ÖPPNA UTRYMMET
 hud-camera-page = SIDA { $page }

@@ -6,6 +6,7 @@ hud-no-ejection-seat = KATAPULTISTE PUUDUB
 hud-catapult-power = TÄISVÕIMSUS STARDIKS
 hud-catapult-wait = OOTAB KATAPULTI
 hud-waypoint-reached = Teekonnapunkt { $waypoint } saavutatud
+hud-crew-landing = Piloot: maandumislähenemine
 hud-select-camera = VALI KAAMERA
 hud-open-bay = AVA RELVALUUK
 hud-camera-page = { $page } LEHT

@@ -6,6 +6,7 @@ hud-no-ejection-seat = NĖRA KATAPULTOS
 hud-catapult-power = VISA GALIA STARTUI
 hud-catapult-wait = LAUKIAMA KATAPULTOS
 hud-waypoint-reached = Waypoint { $waypoint } pasiektas
+hud-crew-landing = Pilotas: artėjimas tūpti
 hud-select-camera = PASIRINKTI KAMERĄ
 hud-open-bay = ATIDARYTI SKYRIŲ
 hud-camera-page = { $page } PUSLAPIS

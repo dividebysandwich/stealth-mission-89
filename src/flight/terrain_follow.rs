@@ -104,7 +104,8 @@ pub(super) fn scan(
     radar.on = false;
     radar.returns.clear();
     let Ok((mut a, pos)) = aircraft.single_mut() else { return };
-    a.tf_gamma = None;
+    // The AI pilot's approach path, else the radar's command (below).
+    a.tf_gamma = a.glide.filter(|_| a.autopilot());
     a.radar_ground = None;
     a.terrain_ahead = None;
     // The AI flies for the pilot at his own gunner's seat.

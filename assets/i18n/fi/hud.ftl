@@ -6,6 +6,7 @@ hud-no-ejection-seat = EI KATAPULTTI-ISTUINTA
 hud-catapult-power = TÄYSI TEHO LAUKAISUUN
 hud-catapult-wait = ODOTTAA KATAPULTTIA
 hud-waypoint-reached = Reittipiste { $waypoint } saavutettu
+hud-crew-landing = Lentäjä: laskeutumislähestyminen
 hud-select-camera = VALITSE KAMERA
 hud-open-bay = AVAA RUUMA
 hud-camera-page = SIVU { $page }

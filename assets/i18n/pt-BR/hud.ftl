@@ -6,6 +6,7 @@ hud-no-ejection-seat = SEM ASSENTO EJETÁVEL
 hud-catapult-power = POTÊNCIA MÁXIMA PARA O LANÇAMENTO
 hud-catapult-wait = AGUARDANDO CATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } alcançado
+hud-crew-landing = Piloto: aproximação para pouso
 hud-select-camera = SELECIONAR CÂMERA
 hud-open-bay = ABRIR COMPARTIMENTO
 hud-camera-page = PÁGINA { $page }

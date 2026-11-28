@@ -360,6 +360,29 @@ pub(super) fn slow_down(a: &mut Aircraft, r: &Rotor) {
     }
 }
 
+/// The autopilot (engaged if it is not, out of the hover) flies to the waypoint at `knots`
+/// (the AI pilot's approach to a landing spot, `crew_landing`).
+pub(crate) fn fly_at(a: &mut Aircraft, r: &Rotor, knots: f32) {
+    if a.heli.ap.is_none_or(|ap| ap.hover.is_some()) {
+        engage_autopilot(a, r);
+    }
+    if let Some(ap) = a.heli.ap.as_mut() {
+        ap.speed = knots.max(0.0) * KNOT;
+    }
+}
+
+/// Auto-hover (engaged if slow enough) over the spot `off` (wu, Bevy x and z) from here: it
+/// moves back over it as over the spot it was engaged at. False if too fast to hover.
+pub(crate) fn hover_over(a: &mut Aircraft, off: Vec2) -> bool {
+    if !a.heli.hovering() && !engage_hover(a) {
+        return false;
+    }
+    if let Some(hv) = a.heli.ap.as_mut().and_then(|ap| ap.hover.as_mut()) {
+        hv.drift = -off;
+    }
+    true
+}
+
 /// The fastest auto-hover engages at (knots over the ground).
 pub const HOVER_KNOTS: f32 = 30.0;
 /// Auto-hover: ground speed back towards the spot per foot off it (1/s), and at most (ft/s).

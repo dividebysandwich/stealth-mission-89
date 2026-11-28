@@ -58,6 +58,7 @@ mod goggles;
 mod ground_fire;
 mod ground_radar;
 mod bomb_run;
+mod crew_landing;
 mod gunner;
 mod headtrack;
 mod help;
@@ -433,6 +434,7 @@ pub fn run() {
         .add_plugins((
             radio_menu::RadioMenuPlugin,
             bomb_run::BombRunPlugin,
+            crew_landing::CrewLandingPlugin,
             blast_deflectors::BlastDeflectorPlugin,
         ))
         .add_plugins((
