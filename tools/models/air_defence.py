@@ -1,7 +1,7 @@
 """Builds the remake's ground units in Blender: the low-level air defences (ZSU-23-4 Shilka, S-60 gun,
 MANPADS team, ZSU-57-2 (a contributed model, assets-src/blend/zsu572.blend), and the friendly
 Patriot launcher and radar, the Gepard, the drone command center and the NASAMS launcher and
-Sentinel radar, and a carrier's catapult officer)
+Sentinel radar, and a carrier's catapult officer and jet blast deflector)
 and the campaign's strategic facilities (tools/models/facilities.py: models 137 to 142)
 and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley for the blue), for
 the air defence option and the campaign (crates/stealth-sim/src/aaa.rs):
@@ -73,6 +73,9 @@ TECHNICAL = 134
 ZSU572 = 135
 # The Phalanx mount on its pedestal alone: on a carrier, its sponsons are the ship's.
 PHALANX_DECK = 136
+# A carrier's jet blast deflector (not a unit: drawn behind each catapult; models 137 to 142
+# are the facilities').
+DEFLECTOR = 143
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -1410,6 +1413,84 @@ def shooter():
     mesh_obj(name + "_lod0_s23v3", shooter_lunge().mirrored(), lod0)
 
 
+# A jet blast deflector (m; src/blast_deflectors.rs keeps the same): the panel's breadth (six
+# water-cooled modules), its length from the hinge and its thickness; the hinge's height over
+# the deck; the rams' pivots: on the pit's floor (y, z from the hinge's foot) and on the panel's
+# back (y along the panel from the hinge, z its back face); the rams' cylinders and rods.
+JBD_BREADTH, JBD_LENGTH, JBD_THICK = 10.8, 4.2, 0.3
+JBD_HINGE_Z = 0.1
+JBD_RAM_BASE = (-3.9, -0.5)
+JBD_RAM_TOP = (-2.4, -JBD_THICK)
+JBD_CYLINDER, JBD_ROD = 1.6, 2.0
+JBD_MODULES, JBD_ROWS = 6, 4
+JBD_PANEL = Ramp(229, 235)
+JBD_SOOT = Ramp(233, 237)
+JBD_PIT = Ramp(236, 239)
+JBD_YELLOW = Ramp(199, 201)
+JBD_ROD_PAINT = Ramp(224, 227)
+DEFLECTOR_SLOTS = (21, 22, 23)
+
+
+def deflector_pit():
+    """The pit in the deck the panel lies in: its dark floor, a yellow border round it."""
+    hw, ln, b = JBD_BREADTH / 2, JBD_LENGTH, 0.25
+    g = Geo()
+    g.add(block(-hw, hw, -ln, 0.0, 0.0, 0.05, JBD_PIT))
+    for x0, x1, y0, y1 in ((-hw - b, hw + b, -ln - b, -ln), (-hw - b, hw + b, 0.0, b),
+                           (-hw - b, -hw, -ln, 0.0), (hw, hw + b, -ln, 0.0)):
+        g.add(block(x0, x1, y0, y1, 0.0, 0.06, JBD_YELLOW))
+    return g
+
+
+def deflector_panel():
+    """The panel from its hinge (the origin) aft along -y, its face (the face the jet's blast
+    meets once raised) up at z 0: water-cooled tiles on a dark frame, the far row sooty; ribs
+    and the rams' brackets on its back."""
+    hw, ln, t = JBD_BREADTH / 2, JBD_LENGTH, JBD_THICK
+    g = Geo()
+    g.add(block(-hw, hw, -ln, 0.0, -t, -0.02, JBD_PIT))
+    w, h, gap = JBD_BREADTH / JBD_MODULES, ln / JBD_ROWS, 0.05
+    for i in range(JBD_MODULES):
+        for j in range(JBD_ROWS):
+            x0, y1 = -hw + i * w, -j * h
+            paint = JBD_SOOT if j == JBD_ROWS - 1 else JBD_PANEL
+            g.add(block(x0 + gap, x0 + w - gap, y1 - h + gap, y1 - gap, -0.04, 0.0, paint))
+    for i in range(JBD_MODULES + 1):
+        x = -hw + i * w
+        g.add(block(x - 0.06, x + 0.06, -ln + 0.1, -0.1, -t - 0.12, -t, JBD_PIT))
+    for x in deflector_ram_xs():
+        y, z = JBD_RAM_TOP
+        g.add(block(x - 0.18, x + 0.18, y - 0.15, y + 0.15, z - 0.15, z, STEEL))
+    return g
+
+
+def deflector_ram_xs():
+    """The rams across the panel: one under each module."""
+    w = JBD_BREADTH / JBD_MODULES
+    return [-JBD_BREADTH / 2 + (i + 0.5) * w for i in range(JBD_MODULES)]
+
+
+def deflector():
+    """A jet blast deflector, lowered: the pit (`_s1v0`) and the panel hinged at its forward
+    edge (`_part1`, the origin, the aircraft towards +y), raised about x by slot 21; the rams'
+    cylinders pivoting on the pit's floor (`_part2`, slot 22) and their rods on the panel's back
+    (`_part3`, a child of the panel, slot 23), both laid along the panel at rest (+y and -y);
+    src/blast_deflectors.rs turns them."""
+    name = "aaa_%03d" % DEFLECTOR
+    root, lod0, _ = levels(DEFLECTOR, 16000, far_level=False)
+    pit = mesh_obj(name + "_lod0_s1v0", deflector_pit(), lod0)
+    panel_slot, cylinder_slot, rod_slot = DEFLECTOR_SLOTS
+    panel = part(name + "_lod0_s1v0_part1", deflector_panel(), pit, (0.0, 0.0, JBD_HINGE_Z), panel_slot, 1)
+    cylinders, rods = Geo(), Geo()
+    for x in deflector_ram_xs():
+        cylinders.add(frustum((x, 0.0, 0.0), (x, JBD_CYLINDER, 0.0), 0.13, 0.13, STEEL, n=8))
+        rods.add(frustum((x, 0.0, 0.0), (x, -JBD_ROD, 0.0), 0.07, 0.07, JBD_ROD_PAINT, n=6))
+    by, bz = JBD_RAM_BASE
+    part(name + "_lod0_s1v0_part2", cylinders, pit, (0.0, by, bz), cylinder_slot, 1)
+    ty, tz = JBD_RAM_TOP
+    part(name + "_lod0_s1v0_part3", rods, panel, (0.0, ty, tz), rod_slot, 1)
+
+
 # ------------------------------------------------------------------------------------- naval
 
 HAZE = Ramp(0xE3, 0xE8)
@@ -1986,6 +2067,7 @@ def main():
     technical()
     zsu572()
     phalanx_deck()
+    deflector()
     facilities.build_all(levels, mesh_obj, far, K)
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,

@@ -1,5 +1,5 @@
 //! The carrier seen against the sun (by night the moon): a Super Hornet shot off a bow
-//! catapult, another trapping on the angled deck, an MH-60R lifting off its spot
+//! catapult (its blast deflector lowering behind it), another trapping on the angled deck, an MH-60R lifting off its spot
 //! (`Shot::Carrier`).
 
 use bevy::math::DVec3;
@@ -50,6 +50,35 @@ struct Deck {
     bow: f64,
     jets: [Entity; 2],
     heli: Entity,
+    /// The launching jet's blast deflector.
+    deflector: Entity,
+}
+
+/// The jet blast deflector behind catapult `cat`, raised (`blast_deflectors`).
+fn spawn_deflector(stage: &mut Stage, cat: &catapult::CatPose, deck_y: f64) -> Option<Entity> {
+    let mut state = ModelState::default();
+    crate::blast_deflectors::slots(&mut state, crate::blast_deflectors::RAISED);
+    let e = stage.model(stage::AAA, crate::blast_deflectors::MODEL, 0.0, state)?;
+    let (east, north) = crate::blast_deflectors::hinge(cat);
+    stage.commands.entity(e).insert((
+        WorldPos(wu_point(east, north, deck_y)),
+        Transform::from_rotation(Quat::from_rotation_y(-cat.heading_rad() as f32)),
+    ));
+    Some(e)
+}
+
+/// Lowers deflector `e` once the shuttle has fired, `since` seconds ago.
+fn lower_deflector(
+    e: Entity,
+    since: f32,
+    models: &Query<&stage::Model>,
+    states: &mut Query<&mut ModelState>,
+) {
+    if let Ok(m) = models.get(e)
+        && let Ok(mut st) = states.get_mut(m.0)
+    {
+        crate::blast_deflectors::slots(&mut st, crate::blast_deflectors::after_shot(since));
+    }
 }
 
 fn wu_point(e: f64, n: f64, y: f64) -> DVec3 {
@@ -68,7 +97,7 @@ fn carrier(
     mut cam: Camera,
     mut fov: ResMut<SceneFov>,
 ) {
-    if stage.begin(&[stage::AIRCRAFT]) {
+    if stage.begin(&[stage::AIRCRAFT, stage::AAA]) {
         let places = stage.places();
         let Some(&obj) =
             places.deck_objects.get(stage.director.pick(places.deck_objects.len().max(1)))
@@ -94,9 +123,10 @@ fn carrier(
         heli_state.0[12] = 1;
         let c = stage.model(stage::AIRCRAFT, h.model, h.model_lift, heli_state);
         let (Some(a), Some(b), Some(c)) = (a, b, c) else { return };
+        let Some(deflector) = spawn_deflector(&mut stage, &launch, deck_y) else { return };
         stage.commands.spawn((
             ShotEntity,
-            Deck { deck_y, launch, landing, spot, bow, jets: [a, b], heli: c },
+            Deck { deck_y, launch, landing, spot, bow, jets: [a, b], heli: c, deflector },
         ));
         return;
     }
@@ -114,6 +144,7 @@ fn carrier(
         0.5 * END_SPEED * STROKE + END_SPEED * tau
     };
     let climbing = (t - SHOOT_AT - STROKE).max(0.0);
+    lower_deflector(d.deflector, t - SHOOT_AT, &models, &mut states);
     let (e, n) = d.launch.along(s as f64 / WU);
     let rise = (END_SPEED * climbing * CLIMB.sin()) as f64;
     let pitch = if climbing > 0.0 { CLIMB.min(climbing * 0.3) } else { 0.0 };
@@ -193,6 +224,7 @@ struct Launch {
     jet: Entity,
     shooter: Entity,
     shooter_at: DVec3,
+    deflector: Entity,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -245,7 +277,10 @@ fn launch(
             WorldPos(shooter_at),
             Transform::from_rotation(Quat::from_rotation_y(-facing)),
         ));
-        stage.commands.spawn((ShotEntity, Launch { cat, deck_y, jet, shooter, shooter_at }));
+        let Some(deflector) = spawn_deflector(&mut stage, &cat, deck_y) else { return };
+        stage
+            .commands
+            .spawn((ShotEntity, Launch { cat, deck_y, jet, shooter, shooter_at, deflector }));
         return;
     }
     let Ok(l) = launch.single() else { return };
@@ -259,6 +294,7 @@ fn launch(
         0.5 * END_SPEED * STROKE + END_SPEED * (tau - STROKE)
     };
     let climbing = (tau - STROKE).max(0.0);
+    lower_deflector(l.deflector, t - STROKE_AT, &models, &mut states);
     let (e, n) = l.cat.along(s as f64 / WU);
     let rise = (END_SPEED * climbing * CLIMB.sin()) as f64;
     let pitch = if climbing > 0.0 { CLIMB.min(climbing * 0.3) } else { 0.0 };

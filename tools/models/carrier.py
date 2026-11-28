@@ -163,11 +163,13 @@ def landing_lines(marks):
 
 
 # The catapults' tracks (m: the shuttle's start, the track's forward end): the bow's two where
-# the source paints them, the waist's two along the angled deck (the source paints only the
-# bow's). Keep in step with stealth_sim::catapult's `TRACKS`. Each is a dark groove between steel
-# strips, all four alike: the source's own paint of the bow's two is left out (`source_track`).
+# the source paints them (the starboard one starting 16.5 m further forward, its jet blast
+# deflector clear of the elevator aft of it), the waist's two along the angled deck (the source
+# paints only the bow's). Keep in step with stealth_sim::catapult's `TRACKS`. Each is a dark
+# groove between steel strips, all four alike: the source's own paint of the bow's two
+# (`SOURCE_TRACKS`) is left out (`source_track`).
 CATAPULTS = (
-    ((16.7, 28.2), (5.8, 148.0)),
+    ((15.2, 44.6), (5.8, 148.0)),
     ((-5.1, 27.7), (-5.1, 148.0)),
     ((-9.3, -33.4), (-22.3, 50.6)),
     ((-17.6, -44.9), (-30.6, 39.1)),
@@ -178,6 +180,7 @@ TRACK_STRIPS = ((0.0, 0.2, BLACK_ROLE), (-0.36, 0.16, HULL_ROLE), (0.36, 0.16, H
 # colours (black, the dim grey) keep the groove and its steel strips apart from it.
 TRACK_NIGHT = {BLACK_ROLE: 0, HULL_ROLE: 8}
 # The source's own bow tracks (its hull-grey paint this close to theirs, m) give way to these.
+SOURCE_TRACKS = (((16.7, 28.2), (5.8, 148.0)), ((-5.1, 27.7), (-5.1, 148.0)))
 SOURCE_TRACK_M = 1.5
 
 
@@ -185,7 +188,7 @@ def source_track(role, c):
     """Whether a deck mark (its role, middle) is the source's paint of a bow catapult's track."""
     if role != HULL_ROLE:
         return False
-    for a, b in CATAPULTS[:2]:
+    for a, b in SOURCE_TRACKS:
         a, b = Vector(a), Vector(b)
         d = b - a
         t = max(0.0, min(1.0, (c.xy - a).dot(d) / d.length_squared))

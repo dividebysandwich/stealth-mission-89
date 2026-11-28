@@ -27,6 +27,7 @@ mod campaign;
 mod canvas;
 mod career;
 mod cargo_page;
+mod blast_deflectors;
 mod catapult_crew;
 mod chat;
 mod cockpit;
@@ -426,7 +427,11 @@ pub fn run() {
             asw::AswPlugin,
             naval::NavalPlugin,
         ))
-        .add_plugins((radio_menu::RadioMenuPlugin, bomb_run::BombRunPlugin))
+        .add_plugins((
+            radio_menu::RadioMenuPlugin,
+            bomb_run::BombRunPlugin,
+            blast_deflectors::BlastDeflectorPlugin,
+        ))
         .add_plugins((
             fires::FiresPlugin,
             terrain::TerrainPlugin,
