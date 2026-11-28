@@ -175,6 +175,11 @@ fn an_fp2_dives_into_its_terminate_point_and_destroys_the_unit_there() {
     let blasts: Vec<_> = ev.iter().filter(|e| matches!(e, SimEvent::Explosion { .. })).collect();
     assert!(sim.units()[target].destroyed, "{blasts:?} at {at:?}");
     assert!(ev.iter().any(|e| matches!(e, SimEvent::Explosion { kind: -6, .. })));
+    // The kill of the player at the console.
+    let mine = |e: &SimEvent| {
+        matches!(*e, SimEvent::AaaDestroyed { unit, by: Some(ME) } if unit == target)
+    };
+    assert!(ev.iter().any(mine));
 }
 
 #[test]
@@ -274,7 +279,7 @@ fn an_fp2_terminating_on_a_sam_site_destroys_it() {
     }
     assert!(sim.uavs().is_empty());
     assert!(sim.objects()[site].flags & oflags::DESTROYED != 0);
-    assert!(ev.iter().any(|e| matches!(e, SimEvent::GroundDestroyed { .. })));
+    assert!(ev.iter().any(|e| matches!(e, SimEvent::GroundDestroyed { by: Some(ME), .. })));
 }
 
 #[test]
@@ -745,7 +750,10 @@ fn an_interceptor_locks_on_to_a_drone_ahead_and_destroys_it_at_full_throttle() {
     }
     assert!(sim.uavs().is_empty(), "never hit it");
     assert!(sim.flights()[j].flags & fflags::DESTROYED != 0);
-    assert!(ev.iter().any(|e| matches!(e, SimEvent::AircraftDestroyed { unit, .. } if *unit == j)));
+    let mine = |e: &SimEvent| {
+        matches!(*e, SimEvent::AircraftDestroyed { unit, by: Some(ME), .. } if unit == j)
+    };
+    assert!(ev.iter().any(mine), "the player's kill");
 }
 
 #[test]
@@ -915,7 +923,10 @@ fn an_x12_locks_on_from_further_and_hunts_a_drone_down_by_itself() {
     }
     assert!(sim.uavs().is_empty(), "never hit it");
     assert!(sim.flights()[j].flags & fflags::DESTROYED != 0);
-    assert!(ev.iter().any(|e| matches!(e, SimEvent::AircraftDestroyed { unit, .. } if *unit == j)));
+    let mine = |e: &SimEvent| {
+        matches!(*e, SimEvent::AircraftDestroyed { unit, by: Some(ME), .. } if unit == j)
+    };
+    assert!(ev.iter().any(mine), "the player's kill");
 }
 
 #[test]

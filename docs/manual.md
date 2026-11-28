@@ -3259,6 +3259,10 @@ aircraft and 20 per ground kill (SAM sites, guns, MANPADS, tanks and IFVs), and 
 and ending the sortie there. They earn the career's ranks over the campaign, and its medals for
 one sortie's points (chapter 8.3); the debrief shows them.
 
+Kills from the consoles count as well: what you shoot down with a Patriot, a NASAMS or a Gepard,
+and what your drones destroy or bring down while you sit at their command center, earn the same
+points per kill and go on the leaderboard with your sorties.
+
 **Packages**: objectives of two different kinds achieved at one place within 15 minutes (SEAD and
 STRIKE, say, or CAS and the ESCORT of an insertion) earn every sortie of the package 100 more
 points. The mission's details name the other missions at the place. CAP, ANTI-SHIP, AWACS, CSAR,

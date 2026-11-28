@@ -818,6 +818,16 @@ pub struct SortieRecord {
     pub crew: Vec<String>,
 }
 
+/// A player's kills from the consoles (the Patriot's, the NASAMS's and the Gepard's, the drone
+/// command center's): on the scoreboard with his sorties'.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ConsoleKills {
+    /// The player's name (as a sortie record's pilot).
+    pub pilot: String,
+    pub air_kills: u32,
+    pub ground_kills: u32,
+}
+
 /// What a route point is: a navigation point a player placed (or the mission's midpoint), or
 /// one of the mission's fixed points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1103,6 +1113,9 @@ pub struct CampaignState {
     pub insertions: Vec<Insertion>,
     pub players: Vec<PlayerSlot>,
     pub history: Vec<SortieRecord>,
+    /// The kills of players flying no sortie: at an air defence or a drone console.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub console_kills: Vec<ConsoleKills>,
     pub log: Vec<LogEntry>,
     #[serde(default)]
     pub chat: Vec<ChatEntry>,
@@ -1833,6 +1846,7 @@ impl CampaignState {
             insertions: Vec::new(),
             players: vec![PlayerSlot { id: PlayerId(0), name: "Player".into(), sortie: None }],
             history: Vec::new(),
+            console_kills: Vec::new(),
             log: Vec::new(),
             chat: Vec::new(),
             next_id: 1,

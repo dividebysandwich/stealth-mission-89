@@ -32,6 +32,7 @@ impl CampaignState {
 
     pub(crate) fn report(&mut self, r: &Report, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         self.sortie_report(r);
+        self.console_report(r);
         self.ai_mission_report(r, ev);
         self.supply_report(r, ev);
         self.cargo_report(r, ev);

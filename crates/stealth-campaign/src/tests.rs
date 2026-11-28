@@ -1228,6 +1228,30 @@ fn sorties_earn_points_and_pilots_keep_their_record() {
     let _ = alpha;
 }
 
+/// A player at an air defence or a drone console (no sortie) gets his kills on the leaderboard.
+#[test]
+fn console_kills_count_on_the_leaderboard() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let reports = [
+        Report::FlightDestroyed { tag: 999, side: Side::Red, x: 0, y: 0, by: Some(P0) },
+        Report::AaaDestroyed { index: 3, by: Some(P0) },
+        // A friendly aircraft is nobody's kill.
+        Report::FlightDestroyed { tag: 998, side: Side::Blue, x: 0, y: 0, by: Some(P0) },
+    ];
+    c.tick(1.0, &WorldView::default(), &reports);
+    let p = c.pilot_record(P0);
+    assert_eq!((p.sorties, p.air_kills, p.ground_kills), (0, 1, 1));
+    assert_eq!(p.points, tuning::POINTS_AIR_KILL + tuning::POINTS_GROUND_KILL);
+    // Flying a sortie, his kills are the sortie's (not counted twice).
+    take(&mut c, P0, MissionKind::Recon);
+    let kill = Report::FlightDestroyed { tag: 997, side: Side::Red, x: 0, y: 0, by: Some(P0) };
+    c.tick(1.0, &WorldView::default(), &[kill]);
+    finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    let p = c.pilot_record(P0);
+    assert_eq!((p.sorties, p.air_kills, p.ground_kills), (1, 2, 1));
+}
+
 #[test]
 fn a_pending_sortie_earns_its_points_when_settled() {
     let mut c = campaign("central_europe", 3);

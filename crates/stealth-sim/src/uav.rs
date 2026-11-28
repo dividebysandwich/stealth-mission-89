@@ -1378,21 +1378,26 @@ impl Sim {
             f.reported = true;
         }
         self.flights[i].flags = 0;
+        // What it destroys of the enemy's is the kill of the player at its center's console.
+        let by = self.manned_by(u.center as usize);
+        let before = self.credit;
         if matches!(u.kind, UavKind::Fp2 | UavKind::X12) {
             self.emit(SimEvent::Explosion { x, y, alt: 0, kind: -6 });
-            self.uav_blast_units(x, y, BLAST);
+            self.uav_blast_units(x, y, BLAST, u.center, by);
             let o = self.find_object_at(x, y);
             if o > 2 {
                 let ob = self.obj(o);
                 let close = crate::math::approx(ob.x - x, ob.y - y) < 4;
                 if ob.flags & oflags::DESTROYED == 0 && ob.flags & oflags::FRIENDLY == 0 && close {
+                    self.credit = by;
                     self.destroy_ground(o);
+                    self.credit = before;
                 }
             }
             self.msg(text!("sim-impact", weapon = u.label()));
         } else if u.kind.hunter() {
             self.emit(SimEvent::Explosion { x, y, alt: 0, kind: -6 });
-            self.uav_blast_units(x, y, QUAD_BLAST);
+            self.uav_blast_units(x, y, QUAD_BLAST, u.center, by);
             // The building, vehicle or site there (the nearest tile object, as a bomb's).
             let o = self.find_object_at(x, y);
             if o != -1 && self.obj(o).flags & oflags::DESTROYED == 0 {
@@ -1402,7 +1407,10 @@ impl Sim {
                     && (crate::math::approx(tx - x, ty - y) as f64) < QUAD_BLAST
                 {
                     let name = self.place_name(o as usize);
+                    let hostile = self.obj(o).flags & oflags::FRIENDLY == 0;
+                    self.credit = by.filter(|_| hostile);
                     self.destroy_ground(o);
+                    self.credit = before;
                     self.msg(text!("sim-destroyed-by", target = name, weapon = u.label()));
                 }
             }
@@ -1414,8 +1422,10 @@ impl Sim {
     }
 
     /// A warhead at map point (x, y): the air defence units of either side within `r` map units
-    /// (also with nobody flying, when `aaa_damage` sleeps).
-    fn uav_blast_units(&mut self, x: i32, y: i32, r: f64) {
+    /// (also with nobody flying, when `aaa_damage` sleeps); the enemy's of drone center
+    /// `center` are the kills of `by` (the player at its console).
+    fn uav_blast_units(&mut self, x: i32, y: i32, r: f64, center: u16, by: Option<u8>) {
+        let blue = self.aaa_blue(center as usize);
         for k in 0..self.units.len() {
             let a = self.units[k];
             if !a.destroyed && ((a.x - x) as f64).hypot((a.y - y) as f64) < r {
@@ -1423,12 +1433,14 @@ impl Sim {
                 self.units[k].burst = 0;
                 self.msg(text!("sim-destroyed", target = a.kind.name_on(self.aaa_blue(k))));
                 self.emit(SimEvent::Explosion { x: a.x, y: a.y, alt: 0, kind: 0x10 });
-                self.emit(SimEvent::AaaDestroyed { unit: k, by: None });
+                let by = by.filter(|_| self.aaa_blue(k) != blue);
+                self.emit(SimEvent::AaaDestroyed { unit: k, by });
             }
         }
     }
 
-    /// Interceptor `n` hit flight unit `j`: both are gone.
+    /// Interceptor `n` hit flight unit `j`: both are gone (the kill of the player at its
+    /// center's console).
     fn uav_intercept(&mut self, n: usize, j: usize) {
         let u = self.defence_mut().uavs.remove(n);
         let i = u.flight as usize;
@@ -1441,7 +1453,11 @@ impl Sim {
         self.emit(SimEvent::Explosion { x, y, alt, kind: -6 });
         let name = self.ac_type(self.flights[j].spec).name.clone();
         self.msg(text!("sim-uav-hit", weapon = u.label(), target = name));
-        self.ai_kill(j);
+        // (Not a friendly aircraft it locked on to.)
+        let hostile =
+            self.campaign_flight(j).is_some_and(|f| f.blue != self.aaa_blue(u.center as usize));
+        let by = self.manned_by(u.center as usize).filter(|_| hostile);
+        self.ai_kill_by(j, None, by);
     }
 
     /// What hunter `n` locks on to when told to (`StationCmd::UavLock`): of the aircraft and

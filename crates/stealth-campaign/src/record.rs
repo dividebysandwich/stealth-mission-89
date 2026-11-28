@@ -1,7 +1,7 @@
 //! The pilots' record in the campaign: points for each sortie, the package bonus for
 //! objectives flown together, and every pilot's totals (who has left the server too).
 
-use crate::CampaignEvent;
+use crate::{CampaignEvent, Report};
 use crate::state::*;
 use crate::tuning::*;
 use stealth_i18n::text;
@@ -67,6 +67,21 @@ impl CampaignState {
             p.points += r.points;
             p.best = p.best.max(r.points);
         }
+        // The consoles' kills.
+        for c in &self.console_kills {
+            let k = match all.iter().position(|p| p.name.eq_ignore_ascii_case(&c.pilot)) {
+                Some(k) => k,
+                None => {
+                    all.push(PilotRecord { name: c.pilot.clone(), ..Default::default() });
+                    all.len() - 1
+                }
+            };
+            let p = &mut all[k];
+            p.air_kills += c.air_kills;
+            p.ground_kills += c.ground_kills;
+            p.points += c.air_kills as i32 * POINTS_AIR_KILL
+                + c.ground_kills as i32 * POINTS_GROUND_KILL;
+        }
         for s in &self.players {
             if !all.iter().any(|p| p.name.eq_ignore_ascii_case(&s.name)) {
                 all.push(PilotRecord { name: s.name.clone(), ..Default::default() });
@@ -74,6 +89,35 @@ impl CampaignState {
         }
         all.sort_by_key(|p| std::cmp::Reverse((p.points, p.achieved)));
         all
+    }
+
+    /// A kill of a player flying no sortie (at an air defence or a drone console): his
+    /// console tally ([`ConsoleKills`]).
+    pub(crate) fn console_report(&mut self, r: &Report) {
+        let (by, air) = match *r {
+            Report::FlightDestroyed { side: Side::Red, by: Some(by), .. } => (by, true),
+            Report::AaaDestroyed { by: Some(by), .. }
+            | Report::ObjectDestroyed { by: Some(by), .. } => (by, false),
+            _ => return,
+        };
+        if self.sortie(by).is_some() {
+            return;
+        }
+        let Some(name) = self.player_name(by).map(str::to_string) else { return };
+        let k = match self.console_kills.iter().position(|c| c.pilot.eq_ignore_ascii_case(&name))
+        {
+            Some(k) => k,
+            None => {
+                self.console_kills.push(ConsoleKills { pilot: name, ..Default::default() });
+                self.console_kills.len() - 1
+            }
+        };
+        let c = &mut self.console_kills[k];
+        if air {
+            c.air_kills += 1;
+        } else {
+            c.ground_kills += 1;
+        }
     }
 
     /// A player's totals (by his name).

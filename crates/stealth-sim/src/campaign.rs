@@ -2537,8 +2537,8 @@ impl Sim {
         let hills = self.hills();
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
-        // Aircraft hit and the SAM radar credited, where they were hit.
-        let mut kills: Vec<(usize, Option<u16>, i32, i32, i32)> = Vec::new();
+        // Aircraft hit, the SAM radar credited and the console that fired, where they were hit.
+        let mut kills: Vec<(usize, Option<u16>, Option<u16>, i32, i32, i32)> = Vec::new();
         let mut pops: Vec<(i32, i32, i32)> = Vec::new();
         let mut ground_hits = Vec::new();
         let silent: Vec<usize> =
@@ -2617,7 +2617,7 @@ impl Sim {
                         let (x, y, alt) = metres_map(m.pos);
                         pops.push((x, y, alt));
                         if alive && rng.random(1000) < MISSILE_PK {
-                            kills.push((m.target, m.radar, x, y, alt));
+                            kills.push((m.target, m.radar, m.station, x, y, alt));
                         }
                         false
                     }
@@ -2644,7 +2644,7 @@ impl Sim {
                     let (x, y, alt) = metres_map(m.pos);
                     pops.push((x, y, alt));
                     if rng.random(1000) < MISSILE_PK {
-                        kills.push((m.target, m.radar, x, y, alt));
+                        kills.push((m.target, m.radar, m.station, x, y, alt));
                     }
                     return false;
                 }
@@ -2660,8 +2660,11 @@ impl Sim {
         }
         let hit: Vec<usize> = kills.iter().map(|k| k.0).collect();
         for j in self.small_survive(hit, crate::uav::MISSILE_HIT) {
-            let radar = kills.iter().find(|k| k.0 == j).and_then(|k| k.1);
-            self.ai_kill_by(j, radar);
+            let k = kills.iter().find(|k| k.0 == j);
+            let (radar, station) = (k.and_then(|k| k.1), k.and_then(|k| k.2));
+            // A console's missile: the player manning it shot it down.
+            let by = station.and_then(|s| self.manned_by(s as usize));
+            self.ai_kill_by(j, radar, by);
         }
         for (g, aaa) in ground_hits {
             if aaa {
@@ -2723,7 +2726,9 @@ impl Sim {
         }
         for (j, gun) in kills {
             if !self.small_survive(vec![j], crate::uav::SHELL_HIT).is_empty() {
-                self.ai_kill_by(j, gun);
+                // A manned Gepard's round: its gunner's kill.
+                let by = gun.and_then(|g| self.manned_by(g as usize));
+                self.ai_kill_by(j, gun, by);
             }
         }
     }
@@ -2744,27 +2749,24 @@ impl Sim {
             .collect()
     }
 
-    /// An AI aircraft destroyed by the AI.
-    pub(crate) fn ai_kill(&mut self, j: usize) {
-        self.ai_kill_by(j, None);
-    }
-
-    /// An AI aircraft destroyed by the AI, by a missile of SAM radar `radar` (AAA unit) if
-    /// any.
-    fn ai_kill_by(&mut self, j: usize, radar: Option<u16>) {
+    /// An AI aircraft destroyed by the air defences or a drone, by a missile of SAM radar
+    /// `radar` (AAA unit) if any; `by`: the player at the console that fired (his kill),
+    /// else the AI's.
+    pub(crate) fn ai_kill_by(&mut self, j: usize, radar: Option<u16>, by: Option<u8>) {
         let Some(u) = self.flights.get(j).copied() else { return };
         if u.flags & fflags::DESTROYED != 0 {
             return;
         }
         if let Some(Some(f)) = self.campaign.as_mut().and_then(|c| c.flights.get_mut(j)) {
-            f.killed_by_ai = true;
+            f.killed_by_ai = by.is_none();
+            f.killed_by = by;
             f.killed_by_radar = radar;
         }
         self.flights[j].flags |= fflags::DESTROYED;
         let name = self.ac_type(u.spec).name.clone();
         self.msg(text!("sim-shot-down", target = name.to_string()));
         self.emit(SimEvent::Explosion { x: u.x, y: u.y, alt: u.alt, kind: 0x10 });
-        self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by: None });
+        self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by });
     }
 
     /// A SEAD aircraft's anti-radiation missile destroyed air defence unit `k`.
