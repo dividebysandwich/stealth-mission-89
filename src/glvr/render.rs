@@ -365,8 +365,7 @@ pub struct Renderer {
     /// texture is in `textures`).
     targets: HashMap<AssetId<Image>, (glow::Renderbuffer, glow::Framebuffer, (u32, u32))>,
     globals: glow::Buffer,
-    /// The ocean's textures (on `OCEAN_UNITS`) and what was last uploaded into them.
-    ocean: [glow::Texture; 3],
+    /// What was last uploaded into the ocean's textures (bound on `OCEAN_UNITS` for good).
     ocean_uploaded: (usize, usize),
     /// The palette meshes' instances of this frame: model matrix and mesh tag each.
     instances: glow::Buffer,
@@ -557,7 +556,7 @@ impl Renderer {
         // SAFETY: the context is current.
         let (globals, instances) = unsafe { (gl.create_buffer()?, gl.create_buffer()?) };
         Self::star_grid(&gl)?;
-        let ocean = Self::ocean_textures(&gl)?;
+        Self::ocean_textures(&gl)?;
         let samples = if multisample.is_some() { samples } else { 0 };
         // SAFETY: the context is current.
         let timers = unsafe {
@@ -580,7 +579,6 @@ impl Renderer {
             cloud_scale: 1.0,
             targets: HashMap::new(),
             globals,
-            ocean,
             ocean_uploaded: (0, 0),
             instances,
             meshes: HashMap::new(),
@@ -717,13 +715,12 @@ impl Renderer {
         }
     }
 
-    /// The ocean's textures (`ocean`): the cascades' arrays with their mip levels, and the
+    /// The ocean's textures: the cascades' arrays with their mip levels, and the
     /// open water mask, on `OCEAN_UNITS` for good (filled by `upload_ocean`).
-    fn ocean_textures(gl: &glow::Context) -> Result<[glow::Texture; 3], String> {
+    fn ocean_textures(gl: &glow::Context) -> Result<(), String> {
         use crate::ocean::{mask, spectrum::CASCADE_LENGTHS, worker};
         // SAFETY: the context is current.
         unsafe {
-            let mut out = Vec::new();
             for (i, unit) in OCEAN_UNITS.into_iter().enumerate() {
                 let t = gl.create_texture()?;
                 gl.active_texture(glow::TEXTURE0 + unit);
@@ -752,10 +749,9 @@ impl Renderer {
                 ] {
                     gl.tex_parameter_i32(target, param, value as i32);
                 }
-                out.push(t);
             }
             gl.active_texture(glow::TEXTURE0);
-            Ok([out[0], out[1], out[2]])
+            Ok(())
         }
     }
 
