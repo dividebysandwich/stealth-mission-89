@@ -304,14 +304,19 @@ fn console(
         return;
     }
     mfd.modern = true;
+    // The Tornado's weapon systems officer picks his sensor of interest himself (the ground
+    // map, the air-to-air radar, the pod): the hand controller slews whichever it is.
+    let own_soi = cockpit && settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     // On the console's screen, the AH-64 gunner's TEDAC (his third, centre display), else the
     // gunner's right MFD.
-    if mfd.av.shown(Format::Tgp).is_none() {
-        let tedac = settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
-        let i = if cockpit && tedac { 2 } else { 1 };
-        mfd.av.formats[i] = Format::Tgp;
+    if !own_soi {
+        if mfd.av.shown(Format::Tgp).is_none() {
+            let tedac = settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
+            let i = if cockpit && tedac { 2 } else { 1 };
+            mfd.av.formats[i] = Format::Tgp;
+        }
+        mfd.av.soi = Some(Format::Tgp);
     }
-    mfd.av.soi = Some(Format::Tgp);
     // The stick slews the pod, as fine near the centre as the Gepard's turret: pushed (the up
     // arrow) the pod looks up, as the slew keys move it, not as the nose goes.
     let curve = |v: f32| {

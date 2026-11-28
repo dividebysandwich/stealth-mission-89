@@ -846,7 +846,7 @@ const NOTICE_SECS: f32 = 3.0;
 
 /// The selected weapon (its type) and the rounds of that kind aboard (None: the gun or
 /// nothing): in another's back seat as his client has it.
-fn selection(sim: &stealth_sim::Sim) -> Option<(i8, i8)> {
+pub(crate) fn selection(sim: &stealth_sim::Sim) -> Option<(i8, i8)> {
     let me = sim.active_pilot();
     if let Some(v) = sim.crew_view(me).filter(|v| v.owner != me) {
         return v.weapon;

@@ -167,7 +167,8 @@ fn selected_weapon(p: &crate::Pilot) -> Option<(i8, i8)> {
 
 /// The aircraft has a gunner's seat: the AC-130's console, the AH-64's front cockpit, the
 /// OH-58D's left seat, the RAH-66's rear one (the MH-60R's sensor operator's console, the
-/// EA-18G's back seat and the A-6's right seat are passed in with the RAH-66).
+/// EA-18G's back seat, the A-6's right seat and the F-14's and the Tornado's back seats are
+/// passed in with the RAH-66).
 pub fn has_gunner_seat(spectre: bool, apache: bool, kiowa: bool, comanche: bool) -> bool {
     spectre || apache || kiowa || comanche
 }
@@ -211,7 +212,7 @@ impl Sim {
                         p.spectre,
                         p.apache,
                         p.kiowa,
-                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat,
+                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
                     )
                     && p.chute.is_none()
             })
@@ -224,7 +225,7 @@ impl Sim {
                     p.spectre,
                     p.apache,
                     p.kiowa,
-                    p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat,
+                    p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
                 )
         };
         spectre && self.owner_seat(owner) == Seat::Pilot && self.gunner_of(owner).is_none()
@@ -310,7 +311,7 @@ impl Sim {
                         p.spectre,
                         p.apache,
                         p.kiowa,
-                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat,
+                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
                     ) {
                         return Err(text!("crew-no-such-seat"));
                     }
@@ -457,10 +458,12 @@ impl Sim {
         } else if !self.pilot_ref(k).growler
             && !self.pilot_ref(k).intruder
             && !self.pilot_ref(k).tomcat
+            && !self.pilot_ref(k).tornado
         {
             // (The Growler's EWO fires nothing: its pilot keeps his weapons. Nor does the A-6's
             // bombardier/navigator: he lays the pod and designates; nor the F-14's RIO, whose
-            // LAUNCH reaches the pilot's client through the crew's panel.)
+            // LAUNCH reaches the pilot's client through the crew's panel, as the Tornado's
+            // weapon systems officer's release does.)
             ps.cmd.trigger = aim.trigger;
             ps.cmd.gun = false;
             ps.cmd.fire = false;

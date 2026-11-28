@@ -1517,12 +1517,29 @@ fn draw_page(
             }
         }
     }
+    if let Some(notice) = &s.weapon_notice {
+        draw_notice(c, notice);
+    }
     if edges {
         draw_labels(c, side, s);
         if soi {
             c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
         }
     }
+}
+
+/// A short notice across a page's lower part (the Tornado's: the weapon just selected) in a
+/// black box with a frame, over whatever the page shows.
+fn draw_notice(c: &mut Canvas, text: &str) {
+    let (w, h) = (c.w as f32, c.h as f32);
+    let th = 9.0;
+    let width = crate::font::stroke_width(text, th) + 2.0 * th;
+    let mid = Vec2::new(w / 2.0, 0.70 * h);
+    let (x0, y0) = ((mid.x - width / 2.0).round() as i32, (mid.y - th).round() as i32);
+    let (bw, bh) = (width.round() as i32, (2.0 * th).round() as i32);
+    c.fill_rect(x0, y0, bw, bh, BLACK);
+    c.rect(x0, y0, bw, bh, WHITE);
+    crate::font::stroke_text_at(c, mid.x, mid.y, text, th, 1.2, WHITE, crate::font::Align::Centre);
 }
 
 /// Glyph height of the bezel labels (the stroke font, sharp at the canvas' resolution).

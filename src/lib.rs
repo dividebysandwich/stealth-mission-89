@@ -145,6 +145,7 @@ mod terrain;
 mod text_entry;
 mod tfr;
 mod tomcat;
+mod tornado;
 mod touch;
 mod trackcam;
 mod trails;
@@ -382,6 +383,7 @@ pub fn run() {
             panel::PanelPlugin,
             intruder::IntruderPlugin,
             tomcat::TomcatPlugin,
+            tornado::TornadoPlugin,
         ))
         .add_plugins((
             combat::CombatPlugin,

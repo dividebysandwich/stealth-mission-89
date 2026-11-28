@@ -126,6 +126,7 @@ impl Aircraft {
                 | Aircraft::EA18G
                 | Aircraft::A6
                 | Aircraft::F14
+                | Aircraft::Tornado
         )
     }
 

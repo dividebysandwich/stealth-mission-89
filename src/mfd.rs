@@ -145,6 +145,8 @@ pub struct MfdState {
     pub av: crate::avionics::AvionicsState,
     /// The F-14's LANTIRN picture is up on a display of this cockpit (None: not an F-14).
     pub tomcat_tv: Option<bool>,
+    /// The weapon just selected, named on the Tornado's displays for a moment (`tornado`).
+    pub weapon_notice: Option<String>,
     /// The F-14's TCS (the television camera under its nose) is the picture: where it is on
     /// the aircraft (aircraft frame), where it looks (world) and its zoom step.
     pub tcs: Option<(Vec3, Vec3, u8)>,
@@ -187,6 +189,7 @@ impl Default for MfdState {
             modern: false,
             av: default(),
             tomcat_tv: None,
+            weapon_notice: None,
             tcs: None,
             black_hot: false,
             ccrp: false,
