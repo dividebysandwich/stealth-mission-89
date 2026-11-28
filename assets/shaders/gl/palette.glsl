@@ -808,9 +808,46 @@ float meteor(vec3 nd, float px) {
 }
 
 
+// How deep the night is 0..1 (continuous time of day, `sky_sun.w` 2): from the sun 14 degrees
+// under the horizon, the end of the dusk, to 30 degrees under it. Never for the recon cameras.
+float night_deep() {
+    if (g.sky_sun.w < 1.5 || recon_view()) {
+        return 0.0;
+    }
+    return 1.0 - smoothstep(-0.5, -0.24, normalize(g.sky_sun.xyz).y);
+}
+
+// A moonlit sky as the night deepens: the dusk's purple goes for the moonlight's blue, which
+// is left only round the moon (MOONLIT_NEAR of its brightness) and fades away from it (to
+// MOONLIT_FAR opposite), for the stars to come out.
+const vec3 MOONLIT_BLUE = vec3(0.5, 0.8, 1.5);
+const float MOONLIT_NEAR = 0.9;
+const float MOONLIT_FAR = 0.2;
+vec3 moonlit_sky(vec3 bg, vec3 nd, vec3 m) {
+    float deep = night_deep();
+    if (deep <= 0.0) {
+        return bg;
+    }
+    vec3 blue = dot(bg, vec3(0.3, 0.5, 0.2)) * MOONLIT_BLUE;
+    float toward = pow(0.5 + 0.5 * dot(nd, m), 3.0);
+    return mix(bg, blue * mix(MOONLIT_FAR, MOONLIT_NEAR, toward), deep);
+}
+
+// The haze round the moon, a bright one's glare in the air: a glow close round the disc and a
+// faint wide one (strength, angle in radians it falls to 1/e over), by its lit share.
+const vec3 MOON_HAZE_COLOR = vec3(0.45, 0.6, 0.95);
+const vec4 MOON_HAZE = vec4(0.12, 0.07, 0.022, 0.35);
+vec3 moon_haze(vec3 nd, vec3 m, vec3 sun) {
+    float lit_ = 0.5 - 0.5 * dot(sun, m);
+    float up = smoothstep(-MOON_RADIUS, 0.12, m.y);
+    float a = acos(clamp(dot(nd, m), -1.0, 1.0));
+    return MOON_HAZE_COLOR * (MOON_HAZE.x * exp(-a / MOON_HAZE.y) + MOON_HAZE.z * exp(-a / MOON_HAZE.w)) * lit_ * lit_ * up;
+}
+
 // Continuous time of day: the sun, stars and the moon over the sky colour (`nd` normalised).
 vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
-    vec3 bg = bg_in;
+    vec3 m = normalize(g.sky_moon.xyz);
+    vec3 bg = moonlit_sky(bg_in, nd, m);
     float daylight = clamp(g.light_info.y, 0.0, 1.0);
     float stars = g.sky_moon.w;
     if (stars > 0.0) {
@@ -823,8 +860,10 @@ vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
         float edge = 1.0 - smoothstep(SUN_RADIUS - px, SUN_RADIUS + px, a);
         bg = mix(bg, sun_colour(sun.y) * 1.6, edge);
     }
-    vec3 m = normalize(g.sky_moon.xyz);
     float c = dot(nd, m);
+    if (m.y > -MOON_RADIUS) {
+        bg += moon_haze(nd, m, sun) * (1.0 - daylight);
+    }
     if (m.y > -MOON_RADIUS && c > cos(MOON_RADIUS * 8.0)) {
         vec3 o = (nd - m * c) / MOON_RADIUS;
         float r2 = dot(o, o);

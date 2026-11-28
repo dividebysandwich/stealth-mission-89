@@ -458,7 +458,8 @@ pub struct Globals {
     /// reach in metres (w).
     pub bolt_a: Vec4,
     pub bolt_b: Vec4,
-    /// Continuous time of day: direction to the sun (xyz), on (w = 1).
+    /// Direction to the sun (xyz); w: 2 with the continuous time of day, 1 for the sun and
+    /// moon over the classic palette, 0 neither.
     pub sky_sun: Vec4,
     /// Direction to the moon (xyz), star visibility 0..1 (w).
     pub sky_moon: Vec4,

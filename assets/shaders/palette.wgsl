@@ -1133,11 +1133,48 @@ fn meteor(nd: vec3<f32>, px: f32) -> f32 {
 }
 
 
+// How deep the night is 0..1 (continuous time of day, `sky_sun.w` 2): from the sun 14 degrees
+// under the horizon, the end of the dusk, to 30 degrees under it. Never for the recon cameras.
+fn night_deep() -> f32 {
+    if (globals.sky_sun.w < 1.5 || recon_view()) {
+        return 0.0;
+    }
+    return 1.0 - smoothstep(-0.5, -0.24, normalize(globals.sky_sun.xyz).y);
+}
+
+// A moonlit sky as the night deepens: the dusk's purple goes for the moonlight's blue, which
+// is left only round the moon (MOONLIT_NEAR of its brightness) and fades away from it (to
+// MOONLIT_FAR opposite), for the stars to come out.
+const MOONLIT_BLUE: vec3<f32> = vec3<f32>(0.5, 0.8, 1.5);
+const MOONLIT_NEAR: f32 = 0.9;
+const MOONLIT_FAR: f32 = 0.2;
+fn moonlit_sky(bg: vec3<f32>, nd: vec3<f32>, m: vec3<f32>) -> vec3<f32> {
+    let deep = night_deep();
+    if (deep <= 0.0) {
+        return bg;
+    }
+    let blue = dot(bg, vec3<f32>(0.3, 0.5, 0.2)) * MOONLIT_BLUE;
+    let toward = pow(0.5 + 0.5 * dot(nd, m), 3.0);
+    return mix(bg, blue * mix(MOONLIT_FAR, MOONLIT_NEAR, toward), deep);
+}
+
+// The haze round the moon, a bright one's glare in the air: a glow close round the disc and a
+// faint wide one (strength, angle in radians it falls to 1/e over), by its lit share.
+const MOON_HAZE_COLOR: vec3<f32> = vec3<f32>(0.45, 0.6, 0.95);
+const MOON_HAZE: vec4<f32> = vec4<f32>(0.12, 0.07, 0.022, 0.35);
+fn moon_haze(nd: vec3<f32>, m: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
+    let lit = 0.5 - 0.5 * dot(sun, m);
+    let up = smoothstep(-MOON_RADIUS, 0.12, m.y);
+    let a = acos(clamp(dot(nd, m), -1.0, 1.0));
+    return MOON_HAZE_COLOR * (MOON_HAZE.x * exp(-a / MOON_HAZE.y) + MOON_HAZE.z * exp(-a / MOON_HAZE.w)) * lit * lit * up;
+}
+
 // Continuous time of day: the sun, stars and the moon over the sky colour (`nd` normalised, above the
 // horizon). The moon is lit from the true sun direction, so its phase shows by itself. `px`:
 // radians per pixel (`Deriv`).
 fn night_sky(bg_in: vec3<f32>, nd: vec3<f32>, px: f32) -> vec3<f32> {
-    var bg = bg_in;
+    let m = normalize(globals.sky_moon.xyz);
+    var bg = moonlit_sky(bg_in, nd, m);
     let daylight = clamp(globals.light_info.y, 0.0, 1.0);
     let stars = globals.sky_moon.w;
     // Only in the night variant (palette_material.rs `FX_STARS`, on while the stars show): the
@@ -1157,8 +1194,10 @@ fn night_sky(bg_in: vec3<f32>, nd: vec3<f32>, px: f32) -> vec3<f32> {
         let edge = 1.0 - smoothstep(SUN_RADIUS - px, SUN_RADIUS + px, a);
         bg = mix(bg, sun_colour(sun.y) * 1.6, edge);
     }
-    let m = normalize(globals.sky_moon.xyz);
     let c = dot(nd, m);
+    if (m.y > -MOON_RADIUS) {
+        bg += moon_haze(nd, m, sun) * (1.0 - daylight);
+    }
     if (m.y > -MOON_RADIUS && c > cos(MOON_RADIUS * 8.0)) {
         // The disc as a sphere seen from the earth: its normal at this pixel.
         let o = (nd - m * c) / MOON_RADIUS;

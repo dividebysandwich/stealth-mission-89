@@ -323,6 +323,12 @@ pub fn horizon_glow(elev: f64, lat: f64, summer: f64) -> f64 {
     2.0 * smoothstep(-18.0, -9.0, elev) + ((elev - end) / (-9.0 - end)).clamp(0.0, 1.0).sqrt()
 }
 
+/// How deep the night is 0..1 by the sine of the sun's elevation: from 14 degrees under the
+/// horizon, the end of the dusk, to 30 degrees under it (as palette.wgsl `night_deep`).
+pub fn night_deep(sun_y: f64) -> f64 {
+    1.0 - smoothstep(-0.5, -0.24, sun_y)
+}
+
 pub fn darkness(elev: f64, moonlight: f64) -> f64 {
     (1.0 - moonlight) * (1.0 - smoothstep(-14.0, -5.0, elev))
 }
@@ -367,7 +373,11 @@ impl Sky {
             sun,
             moon,
             moonlight: moonlight as f32,
-            stars: ((1.0 - smoothstep(-14.0, -4.0, elev)) * (1.0 - 0.6 * moonlight)) as f32,
+            // The moonlit sky's blue fades as the night deepens (the shaders' `night_deep`), so
+            // the moon drowns fewer of them out.
+            stars: ((1.0 - smoothstep(-14.0, -4.0, elev))
+                * (1.0 - 0.6 * moonlight * (1.0 - 0.45 * night_deep(sun.y as f64))))
+                as f32,
             star_frame: self.star_frame_at(hours),
             day: day as f32,
             dark: darkness(elev, ground_moon) as f32,

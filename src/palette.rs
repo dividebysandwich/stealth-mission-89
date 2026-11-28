@@ -659,7 +659,9 @@ fn update_globals(
     g.sky_fx.w = (crate::weather::dry_theater(theater)
         && !crate::palette_material::ground_detail(&settings)) as u32 as f32;
     if sky.on || sky.classic_bodies {
-        g.sky_sun = sky.sun.extend(1.0);
+        // w: 2 with the continuous time of day (the shaders' `night_deep`), 1 over the classic
+        // palette.
+        g.sky_sun = sky.sun.extend(if sky.on { 2.0 } else { 1.0 });
         g.sky_moon = sky.moon.extend(sky.stars);
         let f = sky.star_frame;
         g.star_frame = [f.x_axis, f.y_axis, f.z_axis].map(|c| c.extend(0.0));
