@@ -3,6 +3,7 @@ pub mod ai_loadout;
 pub mod asw;
 pub mod ballistics;
 pub mod campaign;
+mod cannon;
 pub mod catapult;
 pub mod claims;
 pub mod data;
@@ -270,9 +271,13 @@ pub struct Sim {
     /// The AC-130s' side gun shells in flight ([`gunship`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) side_shells: Vec<gunship::SideShell>,
-    /// Damage the side guns did to each unit (`units` index; 100 destroys it).
+    /// Damage gun rounds and the side guns did to each unit (`units` index; 100 destroys it,
+    /// [`cannon`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) side_gun_wear: Vec<u8>,
+    pub(crate) gun_wear: Vec<u8>,
+    /// Damage gun rounds did to the objects they have not destroyed yet ([`cannon`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) object_wear: Vec<(cannon::WornObject, u8)>,
     /// A gunship mission's enemy column, until it sets off ([`gunship::MissionColumn`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) column: Option<gunship::MissionColumn>,
@@ -691,7 +696,8 @@ impl Sim {
             shell_impacts: Vec::new(),
             aaa_rng: None,
             side_shells: Vec::new(),
-            side_gun_wear: Vec::new(),
+            gun_wear: Vec::new(),
+            object_wear: Vec::new(),
             column: None,
             sfw: sfw::Sfw::default(),
             asw: asw::Asw::default(),

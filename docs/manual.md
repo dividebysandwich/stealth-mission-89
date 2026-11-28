@@ -1438,7 +1438,7 @@ guns. It flies only with the modern flight model, and only you fly it: the AI ne
   **left-hand orbit** round the target: bank left, about 30 degrees, at 6,000 to 10,000 ft and 2
   to 4 km from it. The guns do not fire while the target is outside that box (*Guns cannot bear*).
 - **What it takes.** The 40 mm destroys an infantry fighting vehicle, a gun or anything softer
-  in two or three hits, a tank in five to ten. The 105 mm destroys anything but a tank with one
+  in two or three hits, but does nothing to a tank. The 105 mm destroys anything but a tank with one
   hit (its blast reaches 10 m), a tank with two or three direct hits.
 - **Countermeasures.** 250 flares and 250 chaff: it is a big, slow aircraft, and the ZSU-23s
   that drive with the enemy's columns shoot back if you come down low.
@@ -2281,6 +2281,12 @@ radar in standby for the run-in.
   a weapon may leave the target standing (*Ineffective*). The HARM only kills radars, the
   Durandal and the mines runways; the Maverick and the Hellfire are best against armour,
   launchers and radars; the GBU-12 and the CBU-72 do well against nearly everything.
+- **Guns on the ground:** gun rounds never bring down a building, a runway, a bridge or a
+  shelter. Against vehicles, launchers, radars, parked aircraft and boats each round that strikes
+  wears the target down: a truck takes about three 20 mm hits, an infantry fighting vehicle about
+  eight; heavier rounds (the Tornado's 27 mm, the AV-8B's 25 mm, the A-10's and the AH-64's 30 mm)
+  take fewer, the OH-58D's .50 cal twice as many. Only the A-10's and the AH-64's guns destroy
+  tanks.
 
 **The launch zone.** With a missile selected and a target locked, the HUD's scale shows the
 range at which it can reach the target: a line from the shortest to the longest range with a

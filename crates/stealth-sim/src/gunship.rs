@@ -529,9 +529,6 @@ impl Sim {
         self.credit = Some(pilot);
         let hills = self.hills();
         let mut armour = false;
-        if self.side_gun_wear.len() < self.units.len() {
-            self.side_gun_wear.resize(self.units.len(), 0);
-        }
         for k in 0..self.units.len() {
             let u = self.units[k];
             // The 40 mm does nothing to a building.
@@ -552,16 +549,12 @@ impl Sim {
             armour |= u.kind.armour() || u.kind.tracked_gun();
             let (lo, hi) = SIDE_GUN_DAMAGE[gun][class];
             let dmg = lo as i32 + self.rng.random((hi - lo) as i32 + 1);
-            let wear = self.side_gun_wear[k] as i32 + dmg;
-            if wear >= 100 {
-                self.side_gun_wear[k] = 0;
+            if self.wear_unit(k, dmg) {
                 self.units[k].destroyed = true;
                 self.units[k].burst = 0;
                 self.msg(text!("sim-destroyed", target = u.kind.name()));
                 self.emit(SimEvent::Explosion { x: u.x, y: u.y, alt: 0, kind: 0x10 });
                 self.emit(SimEvent::AaaDestroyed { unit: k, by: Some(pilot) });
-            } else {
-                self.side_gun_wear[k] = wear as u8;
             }
         }
         let dm = |v: f64| (v * 10.0).round() as i32;
@@ -599,7 +592,10 @@ impl Sim {
         } else {
             self.gun_effect(o)
         };
-        if effect * 6 / (self.diff + 2) > d {
+        // A 40 mm shell wears the target down as a cannon round does.
+        if effect * 6 / (self.diff + 2) > d
+            && (howitzer || self.wear_object(o, crate::cannon::BOFORS_PUNCH))
+        {
             self.destroy_ground(o);
             let n = self.place_name(o as usize);
             self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));

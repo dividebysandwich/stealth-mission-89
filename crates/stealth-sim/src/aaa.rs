@@ -13,6 +13,7 @@ use stealth_i18n::text;
 use stealth_mission::Mission;
 
 use crate::Sim;
+use crate::cannon;
 use crate::math::{approx, bearing, s16};
 use crate::radar::DetectCtx;
 use crate::radar::detect;
@@ -600,23 +601,19 @@ const ZSU_HIT_CHANCE: i32 = 450; // per mille, per tracer passing within the rad
 const FLAK_LETHAL: f64 = 14.0;
 const FLAK_REACH: f64 = 40.0;
 /// A bomb's or missile's blast kills a tank this close (map units, ~16 m), an infantry fighting
-/// vehicle this close (~25 m); one gun round in so many kills one.
+/// vehicle this close (~25 m).
 const TANK_BLAST: f64 = 1.0;
 const IFV_BLAST: f64 = 1.6;
-const TANK_ROUND_ODDS: i32 = 30;
-const IFV_ROUND_ODDS: i32 = 10;
-/// How near (map units) a bomb or missile going off destroys a unit of `kind`, and the odds
-/// against a gun round on it (1 in n).
-fn blast_radius(kind: GroundKind) -> (f64, i32) {
+/// How near (map units) a bomb or missile going off destroys a unit of `kind`.
+fn blast_radius(kind: GroundKind) -> f64 {
     match kind {
-        k if k.tank() => (TANK_BLAST, TANK_ROUND_ODDS),
-        k if k.carrier() => (IFV_BLAST, IFV_ROUND_ODDS),
-        // Buildings: no gun round destroys one (odds 0).
-        GroundKind::AmmoDepot | GroundKind::FuelDepot => (3.0, 0),
-        GroundKind::Headquarters => (2.5, 0),
-        GroundKind::PowerPlant => (4.0, 0),
-        GroundKind::DroneFactory | GroundKind::TankFactory => (4.5, 0),
-        _ => (4.0, 6),
+        k if k.tank() => TANK_BLAST,
+        k if k.carrier() => IFV_BLAST,
+        GroundKind::AmmoDepot | GroundKind::FuelDepot => 3.0,
+        GroundKind::Headquarters => 2.5,
+        GroundKind::PowerPlant => 4.0,
+        GroundKind::DroneFactory | GroundKind::TankFactory => 4.5,
+        _ => 4.0,
     }
 }
 /// Units and shells at most.
@@ -1196,10 +1193,17 @@ impl Sim {
     }
 
     /// Player bombs, missiles and gun rounds that went off on the ground this frame destroy the
-    /// units nearby.
+    /// units nearby (gun rounds wear them down, [`crate::cannon`]).
     pub(crate) fn aaa_damage(&mut self) {
         let fine = (32 * ROUND_FINE) as f64;
-        let blasts: Vec<(f64, f64, bool, Option<u8>)> = self
+        // Per blast: where, the round's punch and whether it kills tanks (None: a bomb's or a
+        // missile's), who to credit.
+        type Blast = (f64, f64, Option<(f64, bool)>, Option<u8>);
+        let round = |sim: &Self, by: Option<u8>| {
+            let p = by.and_then(|id| sim.pilot_by_id(id));
+            Some(p.map_or((1.0, false), |p| (cannon::punch(p), cannon::anti_armour(p))))
+        };
+        let blasts: Vec<Blast> = self
             .events
             .iter()
             .zip(&self.event_credit)
@@ -1207,10 +1211,10 @@ impl Sim {
                 SimEvent::Explosion { x, y, alt, kind }
                     if alt < 60 && kind != -1 && kind != -16 =>
                 {
-                    Some((x as f64, y as f64, false, by))
+                    Some((x as f64, y as f64, None, by))
                 }
                 SimEvent::RoundImpact { x, y, .. } => {
-                    Some((x as f64 / fine, y as f64 / fine, true, by))
+                    Some((x as f64 / fine, y as f64 / fine, round(self, by), by))
                 }
                 _ => None,
             })
@@ -1225,16 +1229,22 @@ impl Sim {
                 continue;
             }
             let (ux, uy) = u.map_xy();
-            let (r, odds) = blast_radius(u.kind);
+            let r = blast_radius(u.kind);
             for &(x, y, round, by) in &blasts {
                 let d = (x - ux).hypot(y - uy);
-                // A gun round kills only now and then, a tank only the A-10's or the Apache's.
-                let odds = if round && u.kind.tank() && !by.is_some_and(|p| self.anti_armour(p)) {
-                    0
-                } else {
-                    odds
+                let destroyed = match round {
+                    None => d < r,
+                    // A gun round strikes only now and then, and takes a few strikes.
+                    Some((punch, anti)) => {
+                        let tough = cannon::unit_toughness(u.kind, anti);
+                        d < 1.0
+                            && tough.is_some_and(|t| {
+                                rng.random(cannon::STRIKE_ODDS) == 0
+                                    && self.wear_unit(k, cannon::wear(punch, t))
+                            })
+                    }
                 };
-                if (round && d < 1.0 && odds > 0 && rng.random(odds) == 0) || (!round && d < r) {
+                if destroyed {
                     self.units[k].destroyed = true;
                     self.units[k].burst = 0;
                     if let Some(p) = by {
@@ -1250,14 +1260,6 @@ impl Sim {
         self.aaa_rng = Some(rng);
     }
 
-    /// Pilot `id`'s cannon kills tanks ([`Self::anti_armour_gun`]).
-    fn anti_armour(&self, id: u8) -> bool {
-        (0..self.pilot_count())
-            .map(|k| self.pilot_ref(k))
-            .find(|p| p.id == id)
-            .is_some_and(|p| p.a10 || p.apache)
-    }
-
     /// A heavy bomb of the active pilot's going off on the ground at (x, y) (map units): its
     /// blast reaches `scale` times as far as an ordinary one's ([`Self::aaa_damage`], which
     /// takes the units nearer by).
@@ -1268,7 +1270,7 @@ impl Sim {
                 continue;
             }
             let (ux, uy) = u.map_xy();
-            if (x as f64 - ux).hypot(y as f64 - uy) >= blast_radius(u.kind).0 * scale {
+            if (x as f64 - ux).hypot(y as f64 - uy) >= blast_radius(u.kind) * scale {
                 continue;
             }
             self.units[k].destroyed = true;

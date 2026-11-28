@@ -1284,7 +1284,11 @@ impl Sim {
             }
             let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
             let d = approx(tx - bx, ty - by);
-            if self.gun_effect(o) * 6 / (self.diff + 2) > d {
+            // A round in reach strikes now and then, and takes a few strikes to destroy it.
+            if self.gun_effect(o) * 6 / (self.diff + 2) > d
+                && self.rng.random(crate::cannon::STRIKE_ODDS) == 0
+                && self.wear_object(o, crate::cannon::punch(&self.pl))
+            {
                 self.destroy_ground(o);
                 let n = self.place_name(o as usize);
                 self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));
@@ -1293,19 +1297,13 @@ impl Sim {
         }
     }
 
-    /// The active pilot's cannon kills tanks: the A-10's 30 mm and the Apache's (any other
-    /// gun's rounds do nothing to armour).
-    pub(crate) fn anti_armour_gun(&self) -> bool {
-        self.pl.a10 || self.pl.apache
-    }
-
     /// How well the active pilot's gun rounds destroy object `o` (as [`Self::compat`]): never
     /// a building, a runway or anything else built up, armour only from an anti-armour gun.
     pub(crate) fn gun_effect(&self, o: i32) -> i32 {
         // TARGET_CLASSES: shelter, runway, building, bridge, bunker, depot, rig, industry, pen.
         match self.category(o) {
             0 | 1 | 3 | 4 | 5 | 6 | 9 | 10 | 11 => 0,
-            14 if !self.anti_armour_gun() => 0,
+            14 if !crate::cannon::anti_armour(&self.pl) => 0,
             _ => self.compat(GUN_EFFECT_ROW, o),
         }
     }
