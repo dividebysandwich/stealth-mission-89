@@ -59,7 +59,7 @@ pub struct BeamMaterial {
     #[uniform(0)]
     pub params: Vec4,
     /// The beam's colour (linear rgb): warm white, as the night vision goggles show it while
-    /// they are on (`goggles`).
+    /// they are on (`goggles`); w: 1 while the water mirrors the picture (water_ssr.rs).
     #[uniform(1)]
     pub colour: Vec4,
 }
@@ -114,11 +114,16 @@ impl Material for BeamMaterial {
             for target in fragment.targets.iter_mut().flatten() {
                 target.blend = Some(BlendState {
                     color: BlendComponent {
-                        src_factor: BlendFactor::SrcAlpha,
+                        src_factor: BlendFactor::One,
                         dst_factor: BlendFactor::One,
                         operation: BlendOperation::Add,
                     },
-                    alpha: BlendComponent::OVER,
+                    // The shader's alpha is its mark for the water's mirror (`colour.w`).
+                    alpha: BlendComponent {
+                        src_factor: BlendFactor::Zero,
+                        dst_factor: BlendFactor::OneMinusSrcAlpha,
+                        operation: BlendOperation::Add,
+                    },
                 });
             }
         }
@@ -330,10 +335,12 @@ fn dim(
 /// in the goggles' green like everything else.
 fn goggles(
     hud: Option<Res<crate::hud::HudState>>,
+    settings: Res<crate::settings::Settings>,
     mut materials: ResMut<Assets<BeamMaterial>>,
     mut last: Local<Option<Vec4>>,
 ) {
-    let colour = if hud.is_some_and(|h| h.nvg) { NVG_BEAM } else { BEAM_COLOUR }.extend(1.0);
+    let mirrored = if crate::water_ssr::active(&settings) { 1.0 } else { 0.0 };
+    let colour = if hud.is_some_and(|h| h.nvg) { NVG_BEAM } else { BEAM_COLOUR }.extend(mirrored);
     // A new material (a searchlight's) starts warm white: look at them all while it differs.
     if *last == Some(colour) && materials.iter().all(|(_, m)| m.colour == colour) {
         return;

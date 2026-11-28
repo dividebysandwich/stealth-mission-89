@@ -42,12 +42,13 @@ const HIT_STEPS: f32 = 4.0 / 128.0;
 const HIT_SHARE: f32 = 0.004;
 // The ripples' slope (calm water's catspaws: the wobble of what it mirrors).
 const RIPPLE: f32 = 0.035;
-// Nearer than this (m) is at the eye (the cockpit, the HUD); the sky beside it at the same
-// height stands in for it in the water, looked for this many pixels to either side, doubling
-// up to `SEARCH` times.
-const AT_EYE: f32 = 5.0;
+// Where the mirrored direction meets something this side of the background (the aircraft the
+// camera follows, the cockpit, the HUD), the sky beside it at the same height stands in for it
+// in the water, looked for this many pixels to either side, doubling up to `SEARCH` times.
 const FILL: f32 = 4.0;
 const SEARCH: i32 = 9;
+// Such a thing reaches this many pixels beyond its depth (the lamps on it, drawn without).
+const FRINGE: i32 = 6;
 // A reflection darkens a little in the water.
 const TINT: vec3<f32> = vec3<f32>(0.86, 0.9, 0.92);
 
@@ -150,9 +151,20 @@ fn background(d: f32) -> bool {
     return d <= 0.0 || view_depth(d) >= REACH;
 }
 
+// Whether something stands in front of the background at a pixel or right beside it, or a
+// landing light's beam crosses it (beam.wgsl marks its pixels in the alpha, like the water).
+fn in_front(fp: vec2<i32>, size: vec2<f32>) -> bool {
+    let top = vec2<i32>(size) - vec2<i32>(1);
+    return !background(depth_at(fp))
+        || !background(depth_at(clamp(fp + vec2<i32>(FRINGE, 0), vec2<i32>(0), top)))
+        || !background(depth_at(clamp(fp - vec2<i32>(FRINGE, 0), vec2<i32>(0), top)))
+        || !background(depth_at(clamp(fp + vec2<i32>(0, FRINGE), vec2<i32>(0), top)))
+        || !background(depth_at(clamp(fp - vec2<i32>(0, FRINGE), vec2<i32>(0), top)));
+}
+
 // What the picture shows far off in the direction d where that is the background: its colour
 // and how far it is inside the picture's edges (faded out towards them); alpha 0 off the
-// picture, -1 where something stands in front of the background (r: 1 if that is at the eye).
+// picture, -1 where something stands in front of the background.
 fn far_at(d: vec3<f32>, size: vec2<f32>) -> vec4<f32> {
     let inf = params.clip_from_eye * vec4<f32>(d, 0.0);
     if (inf.w <= 0.0) {
@@ -163,24 +175,25 @@ fn far_at(d: vec3<f32>, size: vec2<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let fp = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
-    let fd = depth_at(fp);
-    if (!background(fd)) {
-        return vec4<f32>(select(0.0, 1.0, view_depth(fd) <= AT_EYE), 0.0, 0.0, -1.0);
+    let c = textureLoad(colour, fp, 0);
+    if (c.a < 0.998 || in_front(fp, size)) {
+        return vec4<f32>(0.0, 0.0, 0.0, -1.0);
     }
     let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-    return vec4<f32>(textureLoad(colour, fp, 0).rgb, smoothstep(0.0, 0.08, edge));
+    return vec4<f32>(c.rgb, smoothstep(0.0, 0.08, edge));
 }
 
-// What the water mirrors in the direction r when nothing within the march's reach is there:
-// the background the picture shows (alpha: its share, 0 for none, the water keeping its own
-// sky). Something at the eye in front of it (the cockpit, the canopy's frame, the HUD's
-// symbology, which writes its depth for this: hud_glass.rs `ink_depth`) is no part of the
-// world the water mirrors: the nearest background either side at the same height in the sky
-// stands in (else the water's own sky, which is not quite the picture's, drew its shape).
+// What the water mirrors in the direction r when the march met nothing: the background the
+// picture shows there (alpha: its share, 0 for none, the water keeping its own sky). Anything
+// in front of it that the ray did not meet is not where the water would show it (an aircraft
+// high over the sea mirrors far below itself, not at the horizon; the cockpit, the canopy's
+// frame and the HUD's symbology, which writes its depth for this: hud_glass.rs `ink_depth`,
+// not at all): the nearest background either side at the same height in the sky stands in
+// (else the water's own sky, which is not quite the picture's, drew its shape).
 fn far_colour(r: vec3<f32>, size: vec2<f32>) -> vec4<f32> {
     let f = far_at(r, size);
-    if (f.a >= 0.0 || f.r <= 0.0) {
-        return vec4<f32>(f.rgb, max(f.a, 0.0));
+    if (f.a >= 0.0) {
+        return f;
     }
     // The turn about the vertical that moves a pixel across the picture at this height.
     let pixel = 2.0 / (params.size.z * size.y) / max(length(r.xz), 0.05);

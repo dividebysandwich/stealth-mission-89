@@ -17,7 +17,10 @@ struct BeamMaterial {
 };
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: BeamMaterial;
-// The light's colour (linear rgb; through the night vision goggles their green).
+// The light's colour (linear rgb; through the night vision goggles their green); w: 1 while
+// the water mirrors the picture (water_ssr.rs), where a landing light's beam leaves its mark
+// in the picture's alpha (the blend takes that share of it away): it has no depth to tell the
+// mirror that it is near.
 @group(#{MATERIAL_BIND_GROUP}) @binding(1) var<uniform> colour: vec4<f32>;
 
 struct Vertex {
@@ -117,7 +120,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0
         if (a <= 0.003) {
             discard;
         }
-        return vec4<f32>(colour.rgb, a);
+        return vec4<f32>(colour.rgb * a, 0.0);
     }
     // March back from there across the longest chord the beam has (from the eye when in it).
     let chord = length(vec2<f32>(p.w, 2.0 * (p.z + p.y * p.w)));
@@ -134,5 +137,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0
     if (a <= 0.003) {
         discard;
     }
-    return vec4<f32>(colour.rgb, min(a, 1.0));
+    let lit = min(a, 1.0);
+    return vec4<f32>(colour.rgb * lit, lit * colour.w);
 }
