@@ -118,7 +118,7 @@ pub fn master_url() -> String {
 
 /// A parameter in the page's URL ("?master=...&relay=...").
 #[cfg(target_arch = "wasm32")]
-fn page_parameter(name: &str) -> Option<String> {
+pub(crate) fn page_parameter(name: &str) -> Option<String> {
     let search = web_sys::window().and_then(|w| w.location().search().ok())?;
     let prefix = format!("{name}=");
     search
@@ -359,7 +359,8 @@ fn multiplayer_window(
     panel.window(window, ctx, |ui| {
         let named = !state.player_name.trim().is_empty();
         let split = Split::new(ui, "multiplayer");
-        let compact = split.compact();
+        // Only the host page has the theaters.
+        let theater_list = (w.page == Page::Host).then(|| split.list(ui, "theaters"));
         split.body(ui, |ui| {
             let mut flow = Flow::new(ui);
             flow.card(ui, Span::Fixed(NAME_WIDTH), |ui| {
@@ -512,9 +513,12 @@ fn multiplayer_window(
                 }
                 Page::Host => {
                     let mut flow = Flow::new(ui);
-                    flow.card(ui, Span::Fixed(210.0), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, compact);
-                    });
+                    if let Some(theater_list) = theater_list {
+                        let theaters = flow.card(ui, Span::Fixed(210.0), |ui| {
+                            crate::menu::theater_options(ui, &mut state.theater, theater_list);
+                        });
+                        split.lists(ui, theater_list, theaters);
+                    }
                     flow.card(ui, Span::Fixed(220.0), |ui| {
                         crate::menu::opponent_options(ui, &mut state.opponents);
                         crate::menu::situation_options(ui, &mut state.roe);
@@ -747,7 +751,7 @@ fn multiplayer_window(
                     }
                     let c = ActiveCampaign::with_host(name, h, Role::Host);
                     c.save();
-                    commands.insert_resource(NetLink::Host(server));
+                    commands.insert_resource(NetLink::Host(Box::new(server)));
                     crate::campaign::start(&mut commands, c, &mut setup, &tables.start_dir);
                     w.open = false;
                     next.set(AppState::Flight);

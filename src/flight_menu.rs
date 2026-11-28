@@ -7,7 +7,8 @@
 //! Lucide icon each), the highlighted one lit up, every page's BACK the ESC BACK button in the
 //! footer.
 //!
-//! The main page: RESUME, SAVE MISSION, OPTIONS, KEY GUIDE, END MISSION (set apart). SAVE MISSION
+//! The main page: RESUME, SAVE MISSION, LOAD MISSION, RESTART MISSION (asked first,
+//! `restart.rs`), OPTIONS, KEY GUIDE, END MISSION (set apart). SAVE MISSION
 //! saves a single mission's flight as it is (`savegame.rs`) and says SAVED beside it; a loaded
 //! save starts with the menu open. OPTIONS has the pages of the main menu's OPTIONS window (`options.rs`) that
 //! make sense in flight: GAME (cockpit, HUD and avionics style, auto trim, tooltips, the interactive tutorial,
@@ -37,8 +38,12 @@
 //! the mission board (no sortie flown) it is the board's own way out instead, SAVE & EXIT or
 //! DISCONNECT from a server, asking first as the board does.
 //!
-//! In VR the end-of-mission overlay (a 2D overlay on the desktop) is a screen floating in front of
-//! the head, also in the outside views, drawn over the cockpit.
+//! When the mission is over (landed, crashed, ejected, a campaign sortie's end or its landing at
+//! a friendly base) the menu comes up on its MISSION OVER page, the end's title and results above
+//! CONTINUE, REARM & REFUEL and END MISSION (END SORTIE): CONTINUE flies on in an intact aircraft
+//! and only watches the world go on (OBSERVE) once it is lost; REARM only in an intact one. The page
+//! stays up until one is chosen (Esc does not close it); `combat.rs` and the campaign carry the
+//! choice out (`FlightMenu::over`, `over_choice`).
 
 use bevy::audio::{AudioSink, AudioSinkPlayback};
 use bevy::input::ButtonState;
@@ -69,16 +74,7 @@ impl Plugin for FlightMenuPlugin {
             .add_systems(OnExit(AppState::Flight), close_on_exit)
             .add_systems(
                 Update,
-                (
-                    toggle,
-                    spawn_screen,
-                    type_search,
-                    scroll_guide,
-                    navigate,
-                    dialog_overlay,
-                    draw,
-                    vr_end_screen,
-                )
+                (toggle, spawn_screen, type_search, scroll_guide, navigate, dialog_overlay, draw)
                     .chain()
                     .run_if(in_state(AppState::Flight)),
             )
@@ -135,6 +131,10 @@ pub struct FlightMenu {
     pub can_load: bool,
     pub load_request: bool,
     pub saves: bool,
+    /// RESTART MISSION can fly the mission again from its start (`restart.rs` says so every
+    /// frame), and it was confirmed.
+    pub can_restart: bool,
+    pub restart_request: bool,
     /// Opens the menu (pausing the flight) as soon as it can: a loaded save starts so.
     pub open_on_start: bool,
     /// Opens the menu on its OPTIONS page as soon as it can (the campaign's Ops screen asks);
@@ -150,6 +150,31 @@ pub struct FlightMenu {
     /// the move).
     pub seat: SeatChoice,
     pub seat_request: bool,
+    /// The mission is over: the MISSION OVER page is up until a choice (`combat.rs` and the
+    /// campaign set it, the choice clears it).
+    pub over: Option<MissionOver>,
+    /// What was chosen on the MISSION OVER page (END MISSION of a single mission ends it at
+    /// once, `exiting`).
+    pub over_choice: Option<OverChoice>,
+}
+
+/// The MISSION OVER page's content.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MissionOver {
+    /// How the mission ended (the page's title) and its results.
+    pub title: String,
+    pub lines: Vec<String>,
+    /// The aircraft is intact (landed): CONTINUE flies on and it can be rearmed; else CONTINUE
+    /// only observes.
+    pub intact: bool,
+}
+
+/// A choice of the MISSION OVER page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverChoice {
+    Continue,
+    Rearm,
+    End,
 }
 
 /// What the seat entry of the menu does.
@@ -195,10 +220,16 @@ enum Page {
     Crew,
     /// END SORTIE?
     ConfirmEnd,
+    /// RESTART MISSION?
+    ConfirmRestart,
+    /// The mission is over: CONTINUE, REARM or END (`FlightMenu::over`).
+    Over,
     Options,
     Game,
     Graphics,
     Effects,
+    /// The window's mode, its vertical sync and the frame rate limit.
+    Display,
     Sound,
     Controls,
 }
@@ -212,6 +243,7 @@ impl Page {
                 Resume,
                 SaveMission,
                 LoadMission,
+                Restart,
                 Open(Page::Options),
                 KeyGuide,
                 SwitchSeat,
@@ -230,10 +262,13 @@ impl Page {
             ],
             Page::Crew => &[Resume, Open(Page::Options), KeyGuide, SwitchSeat, Back],
             Page::ConfirmEnd => &[ConfirmEnd, Resume, Back],
+            Page::ConfirmRestart => &[ConfirmRestart, Resume, Back],
+            Page::Over => &[Continue, Rearm, EndMission],
             Page::Options => &[
                 Open(Page::Game),
                 Open(Page::Graphics),
                 Open(Page::Effects),
+                Open(Page::Display),
                 Open(Page::Sound),
                 Open(Page::Controls),
                 Back,
@@ -247,6 +282,7 @@ impl Page {
                 KeepTimeAccel,
                 Tooltips,
                 Tutorial,
+                KillCam,
                 Atc,
                 PlayerLabels,
                 LabelSize,
@@ -264,6 +300,14 @@ impl Page {
                     TimeOfDay,
                     SunMoon,
                     AutoDetail,
+                    SceneryDistance,
+                    CityLightDistance,
+                    Clouds,
+                    Effect(E::GroundDetail),
+                    Effect(E::CityLights),
+                    Effect(E::Glass),
+                    Effect(E::Water),
+                    Effect(E::Ocean),
                     Effect(E::Vga),
                     Effect(E::Scanlines),
                     Effect(E::Pixelize),
@@ -274,6 +318,7 @@ impl Page {
                     Back,
                 ]
             }
+            Page::Display => &[Fullscreen, Vsync, FpsCap, Back],
             Page::Effects => {
                 use crate::effects::Effect as E;
                 &[
@@ -285,6 +330,7 @@ impl Page {
                     Effect(E::Snow),
                     Effect(E::Mist),
                     Effect(E::CloudShadows),
+                    Effect(E::Sunbeams),
                     Effect(E::Vapour),
                     Effect(E::NightSky),
                     Back,
@@ -299,6 +345,7 @@ impl Page {
                 Volume(Vol::Radio),
                 Volume(Vol::Atc),
                 Volume(Vol::Music),
+                Ducking,
                 RwrTones,
                 LowPass,
                 Back,
@@ -314,8 +361,8 @@ impl Page {
 
     fn parent(self, home: Page) -> Option<Page> {
         match self {
-            Page::Main | Page::Sortie | Page::Crew => None,
-            Page::Options | Page::ConfirmEnd => Some(home),
+            Page::Main | Page::Sortie | Page::Crew | Page::Over => None,
+            Page::Options | Page::ConfirmEnd | Page::ConfirmRestart => Some(home),
             _ => Some(Page::Options),
         }
     }
@@ -324,10 +371,13 @@ impl Page {
         ts!(match self {
             Page::Main | Page::Sortie | Page::Crew => "fm-menu",
             Page::ConfirmEnd => "fm-end-sortie-confirm",
+            Page::ConfirmRestart => "fm-restart-confirm",
+            Page::Over => "fm-mission-over",
             Page::Options => "options-title",
             Page::Game => "options-tab-game",
             Page::Graphics => "options-tab-graphics",
             Page::Effects => "fm-effects",
+            Page::Display => "fm-display",
             Page::Sound => "options-tab-sound",
             Page::Controls => "options-tab-controls",
         })
@@ -382,6 +432,10 @@ enum Item {
     SaveMission,
     /// The list of saves over the menu: the one chosen replaces the flight.
     LoadMission,
+    /// The single mission flown again from its start (asked first, `restart.rs`).
+    Restart,
+    /// RESTART MISSION, asked to be sure.
+    ConfirmRestart,
     /// Opens a page.
     Open(Page),
     KeyGuide,
@@ -393,6 +447,10 @@ enum Item {
     EndMission,
     /// END SORTIE, asked to be sure.
     ConfirmEnd,
+    /// MISSION OVER: fly on, or (the aircraft lost) observe.
+    Continue,
+    /// MISSION OVER: rearm and refuel the landed aircraft and fly on.
+    Rearm,
     Back,
     /// The language of the menus and messages (`options::language_option`).
     Language,
@@ -403,6 +461,14 @@ enum Item {
     TimeOfDay,
     SunMoon,
     AutoDetail,
+    SceneryDistance,
+    CityLightDistance,
+    /// How the clouds are drawn (`CloudQuality`).
+    Clouds,
+    /// The window's mode, its vertical sync and the frame rate limit (`fullscreen.rs`).
+    Fullscreen,
+    Vsync,
+    FpsCap,
     Cockpit,
     Hud,
     Avionics,
@@ -410,6 +476,8 @@ enum Item {
     KeepTimeAccel,
     Tooltips,
     Tutorial,
+    /// A few seconds of what this player's weapon destroyed (`camera::KillCam`).
+    KillCam,
     Atc,
     PlayerLabels,
     LabelSize,
@@ -420,6 +488,8 @@ enum Item {
     /// An atmosphere effect's switch.
     Effect(crate::effects::Effect),
     Volume(Vol),
+    /// How far the engine and effects go down under the radio.
+    Ducking,
     /// Which radar warning tones sound.
     RwrTones,
     LowPass,
@@ -443,15 +513,22 @@ impl Item {
         if self == Item::PixelSize {
             return pixelize(ts!("fm-pixel-size"));
         }
+        if self == Item::Clouds {
+            return ts!("options-cloud-quality").to_uppercase().into();
+        }
         ts!(match self {
             Item::Resume => "fm-resume",
             Item::SaveMission => "fm-save-mission",
             Item::LoadMission => "fm-load-mission",
+            Item::Restart => "fm-restart",
+            Item::ConfirmRestart => "fm-restart-yes",
             Item::KeyGuide => "fm-key-guide",
             Item::EndMission => "fm-end-mission",
             Item::LeaveAircraft => "fm-leave-aircraft",
             Item::SwitchSeat => "fm-seat-gunner",
             Item::ConfirmEnd => "fm-end-sortie",
+            Item::Continue => "fm-continue-flying",
+            Item::Rearm => "ops-rearm",
             Item::Back => "back",
             Item::Language => "fm-language",
             Item::Shaders => "fm-shaders",
@@ -461,6 +538,11 @@ impl Item {
             Item::TimeOfDay => "fm-time-of-day",
             Item::SunMoon => "fm-sun-moon",
             Item::AutoDetail => "fm-auto-detail",
+            Item::Fullscreen => "fm-fullscreen",
+            Item::Vsync => "fm-vsync",
+            Item::FpsCap => "fm-fps-cap",
+            Item::SceneryDistance => "options-scenery-distance",
+            Item::CityLightDistance => "options-city-light-distance",
             Item::Cockpit => "fm-cockpit",
             Item::Hud => "fm-hud",
             Item::Avionics => "fm-avionics",
@@ -468,6 +550,7 @@ impl Item {
             Item::KeepTimeAccel => "fm-keep-time-accel",
             Item::Tooltips => "fm-tooltips",
             Item::Tutorial => "fm-tutorial",
+            Item::KillCam => "fm-kill-cam",
             Item::Atc => "fm-atc",
             Item::PlayerLabels => "fm-player-labels",
             Item::LabelSize => "fm-label-size",
@@ -483,11 +566,12 @@ impl Item {
             Item::Volume(Vol::Atc) => "fm-volume-atc",
             Item::Volume(Vol::Music) => "fm-volume-music",
             Item::RwrTones => "fm-rwr-tones",
+            Item::Ducking => "fm-radio-ducking",
             Item::LowPass => "fm-low-pass",
             Item::HeadTracking => "fm-head-tracking",
             Item::TrackingMouse => "fm-tracking-mouse",
             Item::Bindings => "fm-bindings",
-            Item::Open(_) | Item::Effect(_) => unreachable!(),
+            Item::Open(_) | Item::Effect(_) | Item::Clouds => unreachable!(),
         })
         .into()
     }
@@ -504,6 +588,13 @@ impl Item {
             Item::TimeOfDay => style(!s.continuous_time),
             Item::SunMoon => on(s.sun_moon),
             Item::AutoDetail => on(s.vr_auto_detail),
+            Item::Fullscreen => on(s.fullscreen),
+            Item::Vsync => on(s.vsync),
+            Item::FpsCap if s.fps_cap == 0 => format!("< {} >", ts!("off")),
+            Item::FpsCap => format!("< {} FPS >", s.fps_cap),
+            Item::SceneryDistance => format!("< {:.0} KM >", s.scenery_distance / 1000.0),
+            Item::CityLightDistance => format!("< {:.0} KM >", s.city_light_distance / 1000.0),
+            Item::Clouds => format!("< {} >", s.cloud_quality.name().to_uppercase()),
             Item::Cockpit => style(s.classic_cockpit),
             Item::Hud => style(s.classic_hud),
             Item::Avionics => style(s.classic_avionics),
@@ -511,6 +602,7 @@ impl Item {
             Item::KeepTimeAccel => on(s.keep_time_accel),
             Item::Tooltips => on(s.tooltips),
             Item::Tutorial => on(s.tutorial),
+            Item::KillCam => on(s.kill_cam),
             Item::Atc => on(s.atc),
             Item::PlayerLabels => on(s.player_labels),
             Item::LabelSize => format!("< {:.0}% >", s.player_label_size * 100.0),
@@ -520,6 +612,7 @@ impl Item {
             Item::SeatHeight => format!("< {:+.0} CM >", s.seat_height * 100.0),
             Item::Volume(v) => format!("< {:.0}% >", v.read(s) * 100.0),
             Item::RwrTones => format!("< {} >", s.rwr_tones.flight_name()),
+            Item::Ducking => format!("< {:.0}% >", s.radio_ducking * 100.0),
             Item::LowPass => on(s.engine_low_pass),
             Item::HeadTracking => on(s.head_tracking),
             Item::TrackingMouse => on(s.tracking_mouse_look),
@@ -530,10 +623,14 @@ impl Item {
             | Item::Resume
             | Item::SaveMission
             | Item::LoadMission
+            | Item::Restart
+            | Item::ConfirmRestart
             | Item::LeaveAircraft
             | Item::SwitchSeat
             | Item::EndMission
             | Item::ConfirmEnd
+            | Item::Continue
+            | Item::Rearm
             | Item::Back => String::new(),
         }
     }
@@ -552,10 +649,21 @@ impl Item {
             Item::Bindings => !ops,
             Item::SaveMission => menu.can_save,
             Item::LoadMission => menu.can_load,
+            Item::Restart | Item::ConfirmRestart => menu.can_restart,
             Item::LeaveAircraft => menu.can_leave,
             Item::Tutorial => single,
+            Item::Rearm => menu.over.as_ref().is_some_and(|o| o.intact),
             Item::SwitchSeat => menu.seat != SeatChoice::None,
             Item::CockpitSize | Item::AutoDetail => s.vr,
+            Item::KillCam => !s.vr,
+            Item::Fullscreen | Item::FpsCap | Item::Open(Page::Display) => {
+                crate::fullscreen::DISPLAY_OPTIONS && !s.vr
+            }
+            Item::Vsync => {
+                crate::fullscreen::DISPLAY_OPTIONS
+                    && !s.vr
+                    && !std::env::args().any(|a| a == "--novsync")
+            }
             Item::LabelSize => s.player_labels,
             Item::PixelSize => crate::palette::pixelized(s),
             Item::Cockpit => s.aircraft.spec().cockpits.len() > 1,
@@ -578,6 +686,8 @@ impl Item {
             Item::Resume
                 | Item::SaveMission
                 | Item::LoadMission
+                | Item::Restart
+                | Item::ConfirmRestart
                 | Item::Open(_)
                 | Item::KeyGuide
                 | Item::Bindings
@@ -585,6 +695,8 @@ impl Item {
                 | Item::SwitchSeat
                 | Item::EndMission
                 | Item::ConfirmEnd
+                | Item::Continue
+                | Item::Rearm
                 | Item::Back
         )
     }
@@ -628,11 +740,8 @@ const KEY_W: f32 = 64.0;
 const KEY_H: f32 = 34.0;
 const KEY_GAP: f32 = 6.0;
 const KEYBOARD_TOP: f32 = GUIDE[3] - 5.0 * (KEY_H + KEY_GAP);
-/// Flight palette colours of the VR end screen: background, bright and dim green (the panel's
-/// lamp greens).
-const BG: u8 = 5;
-const BRIGHT: u8 = 47;
-const DIM: u8 = 45;
+/// MISSION OVER: the top of its entries (the results above them).
+const OVER_TOP: f32 = 250.0;
 /// A VR fingertip touches the screen from this far in front of it to this far behind it
 /// (metres; a finger easily passes through the plane).
 const TOUCH_FRONT: f32 = 0.05;
@@ -691,13 +800,6 @@ fn colours() -> std::sync::Arc<[u32; 256]> {
 #[derive(Component)]
 struct MenuScreen;
 
-#[derive(Component)]
-struct EndScreen;
-
-/// The VR end screen: size (metres) and distance in front of the head.
-const END_SIZE: Vec2 = Vec2::new(0.6, 0.4);
-const END_DISTANCE: f32 = 0.8;
-
 fn close_on_exit(
     mut menu: ResMut<FlightMenu>,
     mut time: ResMut<Time<Virtual>>,
@@ -713,6 +815,8 @@ fn close_on_exit(
     menu.open = false;
     menu.opened_with = None;
     menu.exiting = false;
+    menu.over = None;
+    menu.over_choice = None;
     time.unpause();
     block.0 = false;
 }
@@ -730,10 +834,14 @@ fn toggle(
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
     boss: Res<crate::boss_key::BossKey>,
     mut kneeboard: Option<ResMut<crate::kneeboard::Kneeboard>>,
+    hands: Option<Res<Hands>>,
 ) {
+    // The right hand's menu button in VR, as Esc (the left hand's recentres the view).
+    let vr_menu = settings.vr
+        && hands.is_some_and(|h| h.hands[1].just_pressed(crate::cockpit3d::BUTTON_MENU));
     // Not behind the boss screen (closing the menu would resume the flight it paused).
-    let pressed =
-        actions.read().filter(|a| a.0 == Action::Menu).count() % 2 == 1 && !boss.showing();
+    let presses = actions.read().filter(|a| a.0 == Action::Menu).count() + vr_menu as usize;
+    let pressed = presses % 2 == 1 && !boss.showing();
     // The bindings dialog takes Esc (it cancels a capture) and every other key: only its DONE
     // closes it. The list of saves takes Esc as BACK.
     if menu.overlay() {
@@ -756,6 +864,27 @@ fn toggle(
         Some(crate::campaign::Phase::Crew { .. }) => Page::Crew,
         _ => Page::Main,
     };
+    // The mission is over: MISSION OVER comes up (over any page) and stays until a choice.
+    if menu.over.is_some() && !menu.exiting {
+        if !(menu.open && menu.page == Page::Over) {
+            let pause = campaign.is_none();
+            set_open(&mut menu, true, pause, &settings, &mut time, &mut block, &sinks);
+            menu.guide = false;
+            menu.options_only = false;
+            go_to(&mut menu, Page::Over);
+            menu.cursor = 0;
+            if view.view != View::Cockpit {
+                view.view = View::Cockpit;
+            }
+        }
+        return;
+    }
+    if menu.open && menu.page == Page::Over && !menu.exiting {
+        // Gone without a choice here (the campaign moved on).
+        let pause = campaign.is_none();
+        set_open(&mut menu, false, pause, &settings, &mut time, &mut block, &sinks);
+        return;
+    }
     // Esc in the key guide clears its search, else goes back to the entries; on a page it goes
     // to the page before.
     if pressed && menu.open && menu.guide {
@@ -937,8 +1066,9 @@ fn item_rects(page: Page) -> Vec<[f32; 4]> {
     let items = page.items();
     let rows = items.iter().filter(|&&i| i != Item::Back).count().max(1) as f32;
     let gap = if items.contains(&Item::EndMission) { END_GAP } else { 0.0 };
-    let pitch = ((BOTTOM - TOP - gap) / rows).min(MAX_PITCH);
-    let mut y = TOP;
+    let top = if page == Page::Over { OVER_TOP } else { TOP };
+    let pitch = ((BOTTOM - top - gap) / rows).min(MAX_PITCH);
+    let mut y = top;
     items
         .iter()
         .map(|item| match item {
@@ -1155,7 +1285,7 @@ fn scroll_guide(
     mut menu: ResMut<FlightMenu>,
     keys: Res<ButtonInput<KeyCode>>,
     wheel: Res<AccumulatedMouseScroll>,
-    gamepads: Query<&Gamepad>,
+    gamepads: Query<&Gamepad, Without<crate::hotas::Joystick>>,
     hands: Res<Hands>,
     time: Res<Time<Real>>,
 ) {
@@ -1192,7 +1322,7 @@ fn navigate(
     mut settings: ResMut<Settings>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
-    gamepads: Query<&Gamepad>,
+    gamepads: Query<&Gamepad, Without<crate::hotas::Joystick>>,
     mut hands: ResMut<Hands>,
     (windows, mirror): (Query<&Window>, Res<crate::camera::MirrorRay>),
     cams: Query<(&Camera, &GlobalTransform), With<EyeCamera>>,
@@ -1392,8 +1522,8 @@ fn navigate(
     let item = items[index.min(n - 1)];
     if !item.enabled(&settings, ops, &menu, single) || !(select || clicked.is_some() || adjust != 0)
     {
-        // B / the gamepad's East button: back a page, or close the menu.
-        if back {
+        // B / the gamepad's East button: back a page, or close the menu (not MISSION OVER).
+        if back && menu.page != Page::Over {
             match menu.page.back(menu.options_only, menu.home) {
                 Some(parent) => go_to(&mut menu, parent),
                 None => set_open(&mut menu, false, pause, &settings, &mut time, &mut block, &sinks),
@@ -1425,7 +1555,29 @@ fn navigate(
         Item::Shadows => s.shadows = !s.shadows,
         Item::Lighting => s.local_lights = !s.local_lights,
         Item::AutoDetail => s.vr_auto_detail = !s.vr_auto_detail,
+        Item::SceneryDistance | Item::CityLightDistance => {
+            let distance = if item == Item::SceneryDistance {
+                &mut s.scenery_distance
+            } else {
+                &mut s.city_light_distance
+            };
+            let range = crate::settings::SCENERY_DISTANCE_RANGE;
+            *distance = ((*distance / 1000.0).round() * 1000.0 + dir * 1000.0)
+                .clamp(*range.start(), *range.end());
+        }
+        Item::Clouds => {
+            let all = crate::weather::CloudQuality::ALL;
+            let i = all.iter().position(|&q| q == s.cloud_quality).unwrap_or(0) as isize;
+            s.cloud_quality = all[(i + dir as isize).rem_euclid(all.len() as isize) as usize];
+        }
         Item::TimeOfDay => s.continuous_time = !s.continuous_time,
+        Item::Fullscreen => s.fullscreen = !s.fullscreen,
+        Item::Vsync => s.vsync = !s.vsync,
+        Item::FpsCap => {
+            let caps = crate::settings::FPS_CAPS;
+            let i = caps.iter().position(|&c| c == s.fps_cap).unwrap_or(0) as isize;
+            s.fps_cap = caps[(i + dir as isize).rem_euclid(caps.len() as isize) as usize];
+        }
         Item::SunMoon => s.sun_moon = !s.sun_moon,
         Item::Cockpit => s.classic_cockpit = !s.classic_cockpit,
         Item::Hud => s.classic_hud = !s.classic_hud,
@@ -1440,11 +1592,15 @@ fn navigate(
         }
         Item::Tooltips => s.tooltips = !s.tooltips,
         Item::Tutorial => s.tutorial = !s.tutorial,
+        Item::KillCam => s.kill_cam = !s.kill_cam,
         Item::Atc => s.atc = !s.atc,
         Item::PlayerLabels => s.player_labels = !s.player_labels,
         Item::Effect(e) => e.toggle(&mut s.effects),
         Item::LowPass => s.engine_low_pass = !s.engine_low_pass,
         Item::RwrTones => s.rwr_tones = s.rwr_tones.step(dir as i32),
+        Item::Ducking => {
+            s.radio_ducking = ((s.radio_ducking * 10.0).round() + dir).clamp(0.0, 10.0) / 10.0;
+        }
         Item::HeadTracking => s.head_tracking = !s.head_tracking,
         Item::TrackingMouse => s.tracking_mouse_look = !s.tracking_mouse_look,
         Item::Bindings => {
@@ -1490,6 +1646,27 @@ fn navigate(
         Item::Resume => close = true,
         Item::SaveMission => menu.save_request = true,
         Item::LoadMission => menu.load_request = true,
+        Item::Restart => go_to(&mut menu, Page::ConfirmRestart),
+        // Stays open (paused) until the flight is set up again.
+        Item::ConfirmRestart => menu.restart_request = true,
+        // MISSION OVER: a single mission ends at once (EXITING...), a campaign's sortie goes
+        // to its debrief; the others are the flight's or the campaign's to carry out.
+        Item::EndMission if menu.page == Page::Over => {
+            menu.over = None;
+            if pause {
+                menu.exiting = true;
+                save_options(&mut menu, s);
+            } else {
+                menu.over_choice = Some(OverChoice::End);
+                close = true;
+            }
+        }
+        Item::Continue | Item::Rearm => {
+            menu.over = None;
+            menu.over_choice =
+                Some(if item == Item::Rearm { OverChoice::Rearm } else { OverChoice::Continue });
+            close = true;
+        }
         // On the campaign's board: its SAVE & EXIT or DISCONNECT, asking first.
         Item::EndMission if let Some(c) = campaign.as_mut().filter(|c| c.on_board()) => {
             c.ask_exit();
@@ -1712,9 +1889,11 @@ fn draw(
         tex.dirty = true;
         return;
     }
+    let over_title = menu.over.as_ref().map(|o| o.title.to_uppercase());
     let (crumb, title) = match menu.page {
         Page::Main | Page::Sortie => ("", main_title),
-        Page::ConfirmEnd => ("", menu.page.title()),
+        Page::Over => ("", over_title.as_deref().unwrap_or(menu.page.title())),
+        Page::ConfirmEnd | Page::ConfirmRestart => ("", menu.page.title()),
         Page::Options => ("", ts!("options-title")),
         page => (ts!("fm-crumb-options"), page.title()),
     };
@@ -1722,15 +1901,36 @@ fn draw(
     let note = match menu.page {
         Page::Main | Page::Sortie if campaign.is_some() => ts!("fm-game-in-progress"),
         Page::ConfirmEnd => ts!("fm-end-sortie-confirm.text"),
+        Page::ConfirmRestart => ts!("fm-restart-confirm.text"),
+        Page::Over if menu.over.as_ref().is_some_and(|o| !o.intact) => ts!("fm-over-lost"),
         Page::Game => ts!("fm-game-note"),
         _ => "",
     };
     let items = menu.page.items();
     let back_lit = items.get(menu.cursor) == Some(&Item::Back);
-    draw_frame(c, crumb, title, note, Some((key, back_lit)));
+    // MISSION OVER has no BACK (a choice has to be made), its results above the entries.
+    let back = (menu.page != Page::Over).then_some((key, back_lit));
+    draw_frame(c, crumb, title, note, back);
+    let intact = menu.over.as_ref().is_none_or(|o| o.intact);
+    if let Some(o) = menu.over.as_ref().filter(|_| menu.page == Page::Over) {
+        let pitch = ((OVER_TOP - TOP - 12.0) / o.lines.len().max(1) as f32).min(30.0);
+        for (i, l) in o.lines.iter().enumerate() {
+            let y = TOP + pitch * (i as f32 + 0.5);
+            let size = fit(l, 20.0, ROW_X[1] - ROW_X[0] - 40.0);
+            stroke_text_at(c, W as f32 / 2.0, y, l, size, 2.6, ink::TEXT, Align::Centre);
+        }
+    }
     // The main page's entries and the pages of OPTIONS have an icon; the ones that open
     // another screen (a page, the key guide, the bindings dialog) also have a chevron.
-    let icons = matches!(menu.page, Page::Main | Page::Sortie | Page::ConfirmEnd | Page::Options);
+    let icons = matches!(
+        menu.page,
+        Page::Main
+            | Page::Sortie
+            | Page::ConfirmEnd
+            | Page::ConfirmRestart
+            | Page::Options
+            | Page::Over
+    );
     for (i, (item, r)) in items.iter().zip(item_rects(menu.page)).enumerate() {
         if *item == Item::Back {
             continue;
@@ -1753,6 +1953,7 @@ fn draw(
             c.stroke(Vec2::new(x0 + cell, y0 + 1.0), Vec2::new(x0 + cell, y1 - 1.0), 1.2, line);
             let glyph = match item {
                 Item::EndMission if let Some(b) = board => Some(b.exit_icon()),
+                Item::Continue if !intact => Some(crate::menu::icon::WATCH),
                 _ => icon(*item),
             };
             draw_icon(c, glyph, Vec2::new(x0 + cell / 2.0, mid), h * 0.3, col);
@@ -1764,6 +1965,7 @@ fn draw(
             Item::EndMission if let Some(b) = board => ts!(b.exit_id()).into(),
             Item::EndMission if campaign.is_some() => ts!("fm-end-sortie").into(),
             Item::SwitchSeat => ts!(menu.seat.label_id()).into(),
+            Item::Continue if !intact => ts!("fm-observe").into(),
             _ => item.label(),
         };
         let label = &*label;
@@ -1850,7 +2052,11 @@ fn draw_frame(c: &mut Canvas, crumb: &str, title: &str, note: &str, back: Option
     fill_poly(c, &panel, ink::PANEL);
     let tx = 76.0;
     let crumb_w = if crumb.is_empty() { 0.0 } else { stroke_width(crumb, CRUMB) + 16.0 };
-    let title_size = fit(title, TITLE, 520.0 - crumb_w);
+    // The title's tab ends short of the game's name at the top right.
+    const NAME: &str = "STEALTH MISSION 89";
+    let name_x = W as f32 - 72.0 - stroke_width(NAME, 11.0);
+    let room = name_x - 12.0 - SLANT - 34.0 - tx - crumb_w;
+    let title_size = fit(title, TITLE, room.min(520.0 - crumb_w));
     let tab = tx + crumb_w + stroke_width(title, title_size) + 34.0 + SLANT;
     let tab_shape = [
         Vec2::new(EDGE + CUT, EDGE),
@@ -1881,16 +2087,7 @@ fn draw_frame(c: &mut Canvas, crumb: &str, title: &str, note: &str, back: Option
         stroke_text_at(c, tx, y, crumb, CRUMB, 1.8, ink::NOTE, Align::Left);
     }
     stroke_text_at(c, tx + crumb_w, mid, title, title_size, 3.4, ink::LIT_TEXT, Align::Left);
-    stroke_text_at(
-        c,
-        W as f32 - 72.0,
-        26.0,
-        "STEALTH MISSION 89",
-        11.0,
-        1.6,
-        ink::TEXT,
-        Align::Right,
-    );
+    stroke_text_at(c, W as f32 - 72.0, 26.0, NAME, 11.0, 1.6, ink::TEXT, Align::Right);
     for i in 0..2 {
         slash(c, Vec2::new(W as f32 - 48.0 + 14.0 * i as f32, 36.0), 9.0, 22.0, -12.0, ink::TEXT);
     }
@@ -1969,15 +2166,19 @@ fn icon(item: Item) -> Option<char> {
         Item::Resume => '\u{e13c}', // play
         Item::SaveMission => icon::SAVE,
         Item::LoadMission => icon::LOAD,
+        Item::Restart | Item::ConfirmRestart => icon::RESET,
         Item::Open(Page::Options) => icon::OPTIONS,
         Item::KeyGuide => '\u{e05f}', // book-open
         Item::EndMission | Item::ConfirmEnd => icon::END_SORTIE,
+        Item::Continue => icon::FLY,
+        Item::Rearm => icon::REARM,
         Item::LeaveAircraft => icon::KEYS,
-        Item::SwitchSeat => '\u{e1de}', // plane
+        Item::SwitchSeat => '\u{e1de}',           // plane
         Item::Open(Page::Game) => '\u{e1de}',     // plane
         Item::Open(Page::Graphics) => '\u{e11d}', // monitor
         Item::Open(Page::Effects) => '\u{e412}',  // sparkles
-        Item::Open(Page::Sound) => '\u{e1ab}',    // volume-2
+        Item::Open(Page::Display) => icon::FIT,
+        Item::Open(Page::Sound) => '\u{e1ab}', // volume-2
         Item::Open(Page::Controls) => icon::KEYS,
         _ => return None,
     })
@@ -2059,101 +2260,45 @@ fn draw_search(c: &mut Canvas, text: &str, focused: bool, caret: bool, clear_hov
     c.stroke(Vec2::new(cx - r, mid + r), Vec2::new(cx + r, mid - r), 2.4, ink::LIT_TEXT);
 }
 
-/// VR: the end-of-mission overlay on a screen in front of the head (a child of the XR tracking
-/// root, so it stays in view in every camera view). Not after END MISSION, which goes straight
-/// to the debrief.
-#[allow(clippy::too_many_arguments)]
-fn vr_end_screen(
-    mut commands: Commands,
-    settings: Res<Settings>,
-    menu: Res<FlightMenu>,
-    combat: Option<Res<crate::combat::Combat>>,
-    roots: Query<Entity, With<EyeCamera>>,
-    cams: Query<(&ChildOf, &Transform), With<Camera>>,
-    screens: Query<(), With<EndScreen>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<crate::cockpit3d::tooltips::TipScreenMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-) {
-    if !settings.vr || menu.exiting || !screens.is_empty() {
-        return;
-    }
-    let Some(end) = combat.as_ref().and_then(|c| c.end.as_ref()) else { return };
-    let Ok(root) = roots.single() else { return };
-    // The head pose in the tracking space: the headset cameras' (the root's children).
-    let eyes: Vec<&Transform> =
-        cams.iter().filter(|(p, _)| p.parent() == root).map(|(_, t)| t).collect();
-    let head = eyes.iter().map(|t| t.translation).sum::<Vec3>() / eyes.len().max(1) as f32;
-    let fwd = eyes.first().map_or(Vec3::NEG_Z, |t| t.forward().as_vec3());
-    let flat = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z);
-    let centre = head + flat * END_DISTANCE - Vec3::Y * 0.05;
-
-    let mut canvas = Canvas::new(W, H);
-    canvas.clear(BG);
-    canvas.frame(Vec2::new(6.0, 6.0), Vec2::new(W as f32 - 7.0, H as f32 - 7.0), 3.0, DIM);
-    // Each line as large as fits the width.
-    let fit = |s: &str, h: f32| h.min((W as f32 - 64.0) / s.chars().count().max(1) as f32);
-    let title = end.title.to_uppercase();
-    stroke_text_at(
-        &mut canvas,
-        W as f32 / 2.0,
-        64.0,
-        &title,
-        fit(&title, 32.0),
-        3.6,
-        BRIGHT,
-        Align::Centre,
-    );
-    for (i, l) in end.lines.iter().enumerate() {
-        let y = 140.0 + 42.0 * i as f32;
-        stroke_text_at(&mut canvas, W as f32 / 2.0, y, l, fit(l, 20.0), 2.6, BRIGHT, Align::Centre);
-    }
-    let hint = ts!("fm-pull-trigger");
-    stroke_text_at(
-        &mut canvas,
-        W as f32 / 2.0,
-        H as f32 - 50.0,
-        hint,
-        20.0,
-        2.6,
-        DIM,
-        Align::Centre,
-    );
-    let tex = CanvasTexture::new(canvas, &mut images, false);
-    if let Some(mut img) = images.get_mut(&tex.image) {
-        img.sampler = bevy::image::ImageSampler::linear();
-    }
-    // Drawn over everything, the cockpit in front of it included (as a VR tooltip): last of
-    // the transparent things, without the depth test.
-    let material = materials.add(bevy::pbr::ExtendedMaterial {
-        base: StandardMaterial {
-            base_color_texture: Some(tex.image.clone()),
-            alpha_mode: AlphaMode::Blend,
-            depth_bias: 1000.0,
-            unlit: true,
-            cull_mode: None,
-            fog_enabled: false,
-            ..default()
-        },
-        extension: crate::cockpit3d::tooltips::OnTop {},
-    });
-    let screen = commands
-        .spawn((
-            EndScreen,
-            tex,
-            Mesh3d(meshes.add(Rectangle::new(END_SIZE.x, END_SIZE.y))),
-            MeshMaterial3d(material),
-            Transform::from_translation(centre).looking_to(flat, Vec3::Y),
-            NotShadowCaster,
-            DespawnOnExit(AppState::Flight),
-        ))
-        .id();
-    commands.entity(root).add_child(screen);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In VR the right controller's menu button opens the flight menu and closes it again; the
+    /// left one (recentring) and the desktop leave it alone.
+    #[test]
+    fn the_right_menu_button_opens_the_menu_in_vr() {
+        use crate::cockpit3d::BUTTON_MENU;
+        let mut app = App::new();
+        let mut settings = Settings::from_args();
+        settings.vr = true;
+        app.insert_resource(settings)
+            .init_resource::<FlightMenu>()
+            .init_resource::<Time<Virtual>>()
+            .init_resource::<InputBlock>()
+            .init_resource::<ViewState>()
+            .init_resource::<crate::boss_key::BossKey>()
+            .init_resource::<Hands>()
+            .add_message::<ActionEvent>()
+            .add_systems(Update, toggle);
+        let press = |app: &mut App, hand: usize| {
+            let mut hands = app.world_mut().resource_mut::<Hands>();
+            hands.hands[hand].buttons = BUTTON_MENU;
+            app.update();
+            let mut hands = app.world_mut().resource_mut::<Hands>();
+            hands.hands[hand].prev_buttons = BUTTON_MENU;
+            hands.hands[hand].buttons = 0;
+            app.update();
+            app.world_mut().resource_mut::<Hands>().hands[hand].prev_buttons = 0;
+            app.world().resource::<FlightMenu>().open
+        };
+        assert!(!press(&mut app, 0), "the left hand opened it");
+        assert!(press(&mut app, 1), "not opened");
+        assert!(app.world().resource::<InputBlock>().0);
+        assert!(!press(&mut app, 1), "not closed");
+        app.world_mut().resource_mut::<Settings>().vr = false;
+        assert!(!press(&mut app, 1), "opened on the desktop");
+    }
 
     /// The VR keyboard fits under the search's list, its keys apart, each found at its middle;
     /// the field's X only counts while there is text.
@@ -2193,6 +2338,10 @@ mod tests {
         assert_eq!(item_rects(Page::Crew).len(), Page::Crew.items().len());
         assert!(!Page::Main.items().contains(&Item::LeaveAircraft));
         assert_eq!(Page::ConfirmEnd.items()[0], Item::ConfirmEnd);
+        assert_eq!(Page::ConfirmRestart.items()[0], Item::ConfirmRestart);
+        assert_eq!(Page::ConfirmRestart.back(false, Page::Main), Some(Page::Main));
+        assert!(!Page::Sortie.items().contains(&Item::Restart));
+        assert!(!Item::Restart.enabled(&Settings::from_args(), false, &FlightMenu::default()));
         assert_eq!(Page::ConfirmEnd.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(true, Page::Sortie), None);
@@ -2220,19 +2369,21 @@ mod tests {
             let [_, y0, _, y1] = rects[i];
             item_at(Vec2::new(x, (y0 + y1) / 2.0), Page::Graphics, &s).map(|h| h.1)
         };
-        let r = rects[items.iter().position(|&o| o == Item::PixelSize).unwrap()];
-        let (down, up) = chevron_zones(&Item::PixelSize.value(&s), r).unwrap();
-        // Both chevrons are in the right half of the row, the `<` still steps down.
-        assert!(down[0] > W as f32 / 2.0 && down[2] <= up[0]);
-        let mid = |z: [f32; 4]| (z[0] + z[2]) / 2.0;
-        assert_eq!(at(Item::PixelSize, mid(down)), Some(Press::Down));
-        assert_eq!(at(Item::PixelSize, mid(up)), Some(Press::Up));
-        assert_eq!(at(Item::PixelSize, r[0] + 40.0), Some(Press::Away));
-        assert_eq!(at(Item::PixelSize, (down[2] + up[0]) / 2.0), Some(Press::Away));
-        for x in [r[0] + 40.0, mid(down), mid(up)] {
-            assert_eq!(at(Item::Shaders, x), Some(Press::Entry));
+        for item in [Item::PixelSize, Item::SceneryDistance, Item::CityLightDistance] {
+            let r = rects[items.iter().position(|&o| o == item).unwrap()];
+            let (down, up) = chevron_zones(&item.value(&s), r).unwrap();
+            // Both chevrons are in the right half of the row, the `<` still steps down.
+            assert!(down[0] > W as f32 / 2.0 && down[2] <= up[0]);
+            let mid = |z: [f32; 4]| (z[0] + z[2]) / 2.0;
+            assert_eq!(at(item, mid(down)), Some(Press::Down));
+            assert_eq!(at(item, mid(up)), Some(Press::Up));
+            assert_eq!(at(item, r[0] + 40.0), Some(Press::Away));
+            assert_eq!(at(item, (down[2] + up[0]) / 2.0), Some(Press::Away));
+            for x in [r[0] + 40.0, mid(down), mid(up)] {
+                assert_eq!(at(Item::Shaders, x), Some(Press::Entry));
+            }
+            assert!(up[2] <= r[2] && down[0] >= r[0]);
         }
-        assert!(up[2] <= r[2] && down[0] >= r[0]);
     }
 
     /// Every icon the menus write (`'\u{eXXX}'` here and in `crate::menu`) is in the cut-down

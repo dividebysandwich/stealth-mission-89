@@ -3,6 +3,8 @@
 # cuvintele avionicii (CCIP, THR, KM, MAX...) rămân în engleză.
 
 hud-no-ejection-seat = FĂRĂ SCAUN EJECTABIL
+hud-catapult-power = PUTERE MAXIMĂ PENTRU LANSARE
+hud-catapult-wait = SE AȘTEAPTĂ CATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } atins
 hud-select-camera = ALEGEȚI CAMERA
 hud-open-bay = DESCHIDEȚI SOUTA
@@ -12,6 +14,7 @@ hud-target-in-view = ȚINTĂ ÎN VIZOR
 hud-aim-at-target = ÎNDREPTAȚI SPRE ȚINTĂ
 hud-photo = FOTO { $state }
 hud-rearmed = Reînarmat și realimentat
+hud-observing = Observare - încheiați misiunea din meniu
 hud-landed-rearm = Aterizat - reînarmați sau încheiați zborul
 hud-divert-accept = Redirecționare: { $title } - { $key } pentru a accepta
 hud-objective-achieved = Obiectiv îndeplinit
@@ -26,7 +29,6 @@ end-kills = Victorii: { $air } aeronave, { $ground } ținte la sol
 end-time = Durata misiunii { $time }
 end-damage = Avarii: { $hits } lovituri
 end-training = Misiune de instruire
-end-press-any-key = Apăsați orice tastă
 
 ## Panoul pilotului doborât
 
@@ -52,3 +54,12 @@ st-select-track = Alegeți mai întâi o pistă
 hud-auto-hover = STAȚIONARE AUTOMATĂ
 hud-hover-too-fast = PREA RAPID PENTRU STAȚIONARE (PESTE { $knots } KT)
 csar-abort = ABANDON
+radio-wing-title = COECHIPIER
+radio-wing-engage = Atacă ținta mea
+radio-wing-sams = Atacă SAM-urile
+radio-wing-cover = Acoperă-mă
+radio-wing-rejoin = Revino în formație
+radio-wing-rtb = Întoarce-te la bază
+radio-wing-trail = În șir
+radio-wing-spread = Alături
+radio-wing-callsign = Doi

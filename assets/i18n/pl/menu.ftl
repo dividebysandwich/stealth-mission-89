@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Wschodnia Ukraina, Krym i południowa Rosja
         Linia frontu płonie od Charkowa po Chersoń
         Otwarte pola uprawne, zrujnowane miasta na froncie
+theater-gulf_of_finland = Zatoka Fińska (2027)
+    .facts =
+        Południowa Finlandia, Estonia i okolice Petersburga
+        Na granicy fińskiej i estońskiej wybucha wojna
+        Tajga, jeziora i szare północne morze
+theater-suwalki = Przesmyk suwalski (2027)
+    .facts =
+        Obwód królewiecki, północno-wschodnia Polska, Litwa i zachodnia Białoruś
+        Rosyjskie kleszcze zaciskają się na przesmyku suwalskim
+        Jeziora, lasy i pola uprawne
 
 ## Sytuacje (zasady użycia siły)
 
@@ -92,7 +102,7 @@ kind-air-training = Trening powietrze-powietrze
         Nauka przechwytywania i pocisków
 kind-drone-defense = Obrona przed dronami
     .facts =
-        Tylko Ukraina
+        Tylko Ukraina, Zatoka Fińska i przesmyk suwalski
         Zatrzymać falę dronów uderzeniowych Geran, zanim trafi w miasto lub elektrownię jądrową
         Następnie zbombardować ich miejsce startu
 
@@ -114,6 +124,63 @@ opponents-3 = Elita
     .facts =
         Najlepsi wrodzy piloci i obsługi SAM
         Najtrudniejszy poziom
+opponents-free = Lot swobodny
+    .facts =
+        Brak sił wroga, tylko sojusznicze samoloty
+        Leć trasą nad losowymi miejscami albo dokądkolwiek
+section-air-defences = Obrona przeciwlotnicza
+air-defences-none = Brak
+    .facts =
+        Brak stanowisk SAM i działek
+        Zagrażają tylko wrogie myśliwce
+air-defences-low = Słaba
+    .facts =
+        Około połowy stanowisk SAM, starsze typy
+        Połowa działek
+air-defences-normal = Normalna
+    .facts =
+        Zgodnie z sytuacją i przeciwnikami
+        Poziom domyślny
+air-defences-high = Silna
+    .facts =
+        Wszystkie stanowiska SAM obsadzone, nowsze typy
+        Dwa razy więcej działek
+section-enemy-aircraft = Wrogie samoloty
+enemy-aircraft-none = Brak
+    .facts =
+        Brak wrogich myśliwców
+        Cel misji powietrznej nadal leci
+enemy-aircraft-low = Mało
+    .facts =
+        Połowa patroli
+        Najwyżej dwa starty alarmowe
+enemy-aircraft-normal = Normalna
+    .facts =
+        Zgodnie z sytuacją i przeciwnikami
+        Poziom domyślny
+enemy-aircraft-high = Dużo
+    .facts =
+        Drugi patrol obok każdego
+        Starty alarmowe dwa razy częściej
+section-support = Wsparcie
+support-none = Brak
+    .facts =
+        Lecisz sam
+support-wingman = Skrzydłowy
+    .facts =
+        Skrzydłowy SI w twoim typie samolotu
+        Wykonuje twoje rozkazy radiowe
+support-sead = Pakiet SEAD
+    .facts =
+        F-16 startują przed tobą
+        HARM-y na stanowiska SAM na twojej trasie
+support-both = Skrzydłowy + SEAD
+    .facts =
+        Skrzydłowy SI i F-16 przed tobą
+        HARM-y na stanowiska SAM na twojej trasie
+ff-title = Lot swobodny
+ff-summary = Nigdzie nie ma sił wroga: tylko sojusznicze samoloty i jednostki. Leć, dokąd chcesz.
+ff-objective = Proponowana trasa: { $route }, potem powrót do { $base }.
 
 ## Pogoda
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Wielozadaniowy myśliwiec
         Klasa Mach 2, 9 g, szybki przechył
         Kokpit F-16 z RWR
+aircraft-f22 =
+    .facts =
+        Myśliwiec przewagi powietrznej stealth
+        Klasa Mach 2, superprzelot, 9 g
+        Wewnętrzne komory uzbrojenia, wektorowanie ciągu
+aircraft-fa18e =
+    .facts =
+        Wielozadaniowy myśliwiec, z lotniskowców
+        Mach 1,6 – 7,5 g
+        Szklany kokpit, dotykowy UFC
+aircraft-ea18g =
+    .facts =
+        Atak elektroniczny, z lotniskowców
+        Zakłóca wrogie radary przed uderzeniem
+        Dwa miejsca: pilot i oficer walki elektronicznej
+aircraft-f14 =
+    .facts =
+        Pokładowy myśliwiec obrony floty, dwóch członków załogi w tandemie
+        Mach 1,9, skrzydła o zmiennej geometrii, pociski Phoenix
+        Analogowy kokpit, ekrany radaru RIO
+aircraft-a6 =
+    .facts =
+        Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie
+        Poddźwiękowy, 6,5 g, bez dopalacza
+        Kokpit analogowy: VDI i ekrany radarowe
 aircraft-tornado =
     .facts =
         Samolot uderzeniowy do lotów na małej wysokości
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Dwumiejscowy śmigłowiec szturmowy
         Działko w wieżyczce, Hellfire, Stinger
         Drugi gracz może lecieć jako strzelec
+aircraft-mh60r =
+    .facts =
+        Śmigłowiec do zwalczania okrętów podwodnych, z lotniskowców
+        Pławy sonarowe, sonar opuszczany, MAD, Mk 54
+        Drugi gracz może być operatorem sensorów
 
 ## Sekcje i grupy
 
@@ -331,30 +428,14 @@ menu-download = POBRAĆ
         Wersja gry na komputer: Windows, Linux i macOS
         Z VR i grą wieloosobową
         Steam Deck i Steam Frame: AppImage dla Linuksa
-web-play = GRAĆ W PRZEGLĄDARCE
-    .facts = Tutaj, bez instalowania
-web-download-platforms = Windows, Linux i macOS, Steam Deck i Steam Frame
-web-download-version = Po co pobierać?
-web-gives-vr = VR
-    .why = Latanie w VR na każdym zestawie zgodnym z OpenXR oraz na Steam Frame
-web-gives-hotas = HOTAS
-    .why = Pełna obsługa padów, joysticków, przepustnic i orczyków
-web-gives-multiplayer = Lepsza gra wieloosobowa
-    .why = Bezpośrednie połączenie UDP z serwerami, mniejsze opóźnienia
-web-gives-server = Własny serwer
-    .why = Prowadzenie kampanii kooperacyjnej lub uruchomienie serwera dedykowanego
-web-gives-head-tracking = Śledzenie głowy
-    .why = Trackery typu TrackIR przez OpenTrack
-web-gives-tacview = Tacview
-    .why = Nagrania lotów i telemetria w czasie rzeczywistym
-web-gives-keep = Na zawsze Twoje
-    .why = Gdy strona przestanie działać, kopia zostaje u Ciebie
 menu-discord = DISCORD
     .facts =
         Wspólne latanie, zgłaszanie błędów i dzielenie się misjami
         Śledzenie postępów prac
 menu-quit = WYJŚĆ
     .facts = Wyjście do pulpitu
+menu-quit-confirm = WYJŚĆ Z GRY?
+    .text = Powrót na pulpit.
 menu-version = WERSJA { $version }
 
 ## Ekran pojedynczej misji
@@ -426,8 +507,6 @@ menu-terrain = Teren
         Rzeźba terenu
         Klasyczna: płaski grunt oryginalnej gry (góry zostają)
         Realistyczna: pofałdowane wzgórza i wyższe wyżyny; jednostki naziemne, stanowiska SAM i piloci mogą się za nimi ukryć
-web-github = GITHUB
-    .facts = Kod źródłowy
 aircraft-oh58 =
     .facts =
         Uzbrojony śmigłowiec zwiadowczy, zwrotny
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Samolot ogniowy strzelający w bok
         Działa 40 mm i 105 mm celowane zasobnikiem
         Krąż w lewo, by działa sięgnęły celu
+
+menu-wind = Wiatr
+wind-random = Losowy
+    .facts =
+        Zgodny z pogodą: burze wieją najmocniej
+        Zmienia się z każdą nową misją
+wind-calm = Cisza
+    .facts =
+        0-3 kt
+        Spokojne powietrze, gładkie morze
+wind-light = Słaby
+    .facts =
+        5-10 kt
+        Małe fale
+wind-moderate = Umiarkowany
+    .facts =
+        12-18 kt, w porywach do 25 kt
+        Białe grzywy, okręty lekko się kołyszą
+wind-strong = Silny
+    .facts =
+        20-30 kt, w porywach do 45 kt
+        Turbulencje nisko nad ziemią, wzburzone morze
+wind-gale = Sztorm
+    .facts =
+        32-45 kt, w porywach do 65 kt
+        Silne turbulencje, wysoka fala, ruchome pokłady lotniskowców

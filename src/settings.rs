@@ -59,6 +59,10 @@ pub struct Settings {
     /// VR: the scenery's detail follows the frame rate (`scenery::budget`), on unless
     /// `--no-auto-detail`.
     pub vr_auto_detail: bool,
+    /// Distant town range (metres); farmland interpolates from 24 to 30 km with it.
+    pub scenery_distance: f32,
+    /// City lamps, windows and beacons, streamed independently of buildings (metres).
+    pub city_light_distance: f32,
     /// `--continuous-time`: the sun and moon move with the mission clock, the palette follows
     /// the sun, moonlight sets the enemy's night sight (sky.rs); off, the classic drift.
     pub continuous_time: bool,
@@ -99,6 +103,8 @@ pub struct Settings {
     pub realistic_terrain: bool,
     /// `--tacview`: the flight is saved as a Tacview ACMI file when it ends.
     pub tacview: bool,
+    /// `--wingman`: an AI wingman comes along (single, career and campaign missions).
+    pub wingman: bool,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -133,6 +139,8 @@ pub struct Settings {
     /// In the aircraft's gunner's cockpit (the AH-64's front seat), not the pilot's: its
     /// cockpit and eye (`cockpit`, `cockpit_origin`). Set while he sits there.
     pub gunner_cockpit: bool,
+    /// At the aircraft's cabin console (the MH-60R's sensor operator's): its eye.
+    pub asw_console: bool,
     /// Air traffic control's radio calls (`atc.rs`; on by default).
     pub atc: bool,
     /// The coop radio (`voice`): push-to-talk on, the voices' volume (0..1), the microphone's
@@ -176,7 +184,26 @@ pub struct Settings {
     pub hmd_mode: crate::hmd::HmdMode,
     /// The modern HUD's and the helmet display's symbology colour (`Action::HudColour`).
     pub hud_colour: crate::cockpit3d::hud_glass::HudColour,
+    /// The window fills the screen (`fullscreen.rs`; kept in `window.json`, not the
+    /// preferences).
+    pub fullscreen: bool,
+    /// Frames wait for the screen's refresh (off with `--novsync`).
+    pub vsync: bool,
+    /// The most frames a second (0: no limit), on the desktop outside VR.
+    pub fps_cap: u16,
+    /// The menus' size (`menu::apply_ui_zoom`), `UI_SCALE_RANGE`.
+    pub ui_scale: f32,
+    /// How far the engine and the effects go down while the radio speaks (0: not at all, 1:
+    /// silent; `sound::duck_under_radio`).
+    pub radio_ducking: f32,
+    /// After this player's weapon destroys something, a few seconds of it (`camera::KillCam`).
+    pub kill_cam: bool,
 }
+
+/// The menus' size range (`Settings::ui_scale`).
+pub const UI_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.75..=2.0;
+/// The frame rate limits offered (0: none).
+pub const FPS_CAPS: [u16; 7] = [0, 30, 45, 60, 90, 120, 144];
 
 /// Default VR cockpit size.
 pub const DEFAULT_VR_COCKPIT_SCALE: f32 = 1.0;
@@ -190,6 +217,10 @@ pub const PLAYER_LABEL_SIZE_RANGE: std::ops::RangeInclusive<f32> = 0.1..=2.0;
 pub const SEAT_HEIGHT_RANGE: std::ops::RangeInclusive<f32> = -0.15..=0.15;
 /// The coop radio microphone's gain, lowest and highest.
 pub const MIC_GAIN_RANGE: (f32, f32) = (0.25, 4.0);
+
+/// Scenery and city-light streaming distances: main's default through the extended range.
+pub const DEFAULT_SCENERY_DISTANCE: f32 = 7000.0;
+pub const SCENERY_DISTANCE_RANGE: std::ops::RangeInclusive<f32> = 7000.0..=30_000.0;
 
 /// What the next flight looks like (filled by the menu or command-line flags).
 #[derive(Resource, Debug, Clone)]
@@ -209,6 +240,8 @@ pub struct MissionSetup {
     pub weather: Option<stealth_mission::Sky>,
     /// Coverage of the weather's main cloud layer (None: rolled).
     pub cloud_cover: Option<u8>,
+    /// Wind strength (None: one fitting the sky).
+    pub wind: Option<stealth_mission::WindLevel>,
 }
 
 /// Aircraft start position and heading (world units, radians clockwise from north).
@@ -218,11 +251,18 @@ pub struct StartPose {
     pub north_wu: f64,
     pub heading: f32,
     pub carrier: bool,
+    /// On a carrier: the catapult it starts on (`PlayerState::catapult`; 0 none).
+    pub catapult: u8,
 }
 
 /// `--weather random|clear|scattered|broken|overcast|storm` (default random).
 pub fn weather_arg(args: &[String]) -> Option<stealth_mission::Sky> {
     get(args, "--weather").and_then(|s| stealth_mission::Sky::parse(&s))
+}
+
+/// `--wind random|calm|light|moderate|strong|gale` (default random: fitting the sky).
+pub fn wind_arg(args: &[String]) -> Option<stealth_mission::WindLevel> {
+    get(args, "--wind").and_then(|s| stealth_mission::WindLevel::parse(&s))
 }
 
 /// `--cloud-cover <percent>`: coverage of the main cloud layer.
@@ -262,6 +302,31 @@ fn get(args: &[String], f: &str) -> Option<String> {
     args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned()
 }
 
+/// The F-14 pilot's 2D camera off the seat's eye (`Settings::desk_view`): its lean forward to
+/// the narrow combiner and its drop (metres), and its tilt down (radians, on top of the
+/// cockpit view's own) that brings the top of the panel under the HUD into the picture.
+const F14_DESK_VIEW: DeskView = DeskView { lean: 0.20, drop: 0.05, pitch: 0.21 };
+/// The F-14 RIO's: tilted down to his whole panel, the TID and the panels under it.
+const F14_RIO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.47 };
+
+/// The Tornado pilot's: tilted down a little, the HUD still whole under the windscreen's arch
+/// and the head-down display in the picture.
+const TORNADO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.17 };
+/// The Tornado's weapon systems officer's: tilted down to his displays.
+const TORNADO_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+
+/// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
+/// to keep the displays and the flight instruments in the picture.
+const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
+
+/// Where an aircraft's 2D camera sits and looks relative to the seat's eye.
+#[derive(Clone, Copy, Default)]
+struct DeskView {
+    lean: f32,
+    drop: f32,
+    pitch: f32,
+}
+
 impl Settings {
     /// The cockpit flown: the classic cockpit only where the aircraft has one.
     pub fn cockpit(&self) -> (crate::cockpit3d::layout::PanelStyle, &'static str) {
@@ -283,10 +348,16 @@ impl Settings {
     }
 
     /// Modern HUD scale (canvas pixels per unit of the tangent plane) of the aircraft, on the
-    /// screen or in VR.
+    /// screen or in VR; the classic cockpit's large combiner (the F-117A's) has the modern
+    /// HUD's own.
     pub fn hud_scale(&self) -> f32 {
         let spec = self.aircraft.spec();
-        if self.vr { spec.vr_hud_scale } else { spec.hud_scale }
+        let (hud, vr) = if self.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Classic {
+            (crate::hud::modern::SCALE, 2.0 * crate::hud::modern::SCALE)
+        } else {
+            (spec.hud_scale, spec.vr_hud_scale)
+        };
+        if self.vr { vr } else { hud }
     }
 
     /// The eye point and cockpit in the aircraft frame: the design eye point, in VR raised to
@@ -300,6 +371,11 @@ impl Settings {
     pub fn cockpit_origin(&self) -> Vec3 {
         let spec = self.aircraft.spec();
         let mut eye = self.gunner_seat().map_or(spec.eye, |g| g.eye);
+        if self.asw_console
+            && let Some(c) = spec.console.as_ref()
+        {
+            eye = c.eye;
+        }
         if self.vr
             && let Some(h) = spec.vr_eye_height
         {
@@ -310,7 +386,33 @@ impl Settings {
 
     /// The eye's move up from the cockpit origin for the seat height (aircraft frame).
     pub fn seat_offset(&self) -> Vec3 {
-        Vec3::Y * self.seat_height
+        let desk = self.desk_view();
+        Vec3::Y * (self.seat_height - desk.drop) + Vec3::NEG_Z * desk.lean
+    }
+
+    /// The 2D forward cockpit view's extra tilt down (radians, negative is down).
+    pub fn desk_pitch(&self) -> f32 {
+        -self.desk_view().pitch
+    }
+
+    /// The 2D camera off the seat's eye: the F-14's pilot leans in to his narrow combiner so
+    /// its symbols read at the screen's size, and looks down a little to the instruments.
+    /// Its RIO looks down at his panel. The F-117A's pilot leans in to the modern cockpit's
+    /// small combiner likewise (`AircraftSpec::hud_scale` is the symbols' size from there).
+    fn desk_view(&self) -> DeskView {
+        use crate::aircraft::AircraftKind;
+        use crate::cockpit3d::layout::PanelStyle;
+        if self.vr || self.asw_console {
+            return DeskView::default();
+        }
+        match self.aircraft {
+            AircraftKind::F14 if self.gunner_seat().is_some() => F14_RIO_DESK_VIEW,
+            AircraftKind::F14 => F14_DESK_VIEW,
+            AircraftKind::Tornado if self.gunner_seat().is_some() => TORNADO_WSO_DESK_VIEW,
+            AircraftKind::Tornado => TORNADO_DESK_VIEW,
+            AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
+            _ => DeskView::default(),
+        }
     }
 
     /// Scale of the VR rig (the head offset) for the chosen cockpit size: the aircraft's, or at
@@ -353,8 +455,12 @@ impl Settings {
             vr,
             shadows: has("--shadows"),
             local_lights: has("--local-lights"),
-            cloud_quality: Default::default(),
+            cloud_quality: get(&a, "--clouds")
+                .and_then(|n| crate::weather::CloudQuality::parse(&n))
+                .unwrap_or_default(),
             vr_auto_detail: !has("--no-auto-detail"),
+            scenery_distance: DEFAULT_SCENERY_DISTANCE,
+            city_light_distance: DEFAULT_SCENERY_DISTANCE,
             continuous_time: has("--continuous-time"),
             sun_moon: has("--sun-moon"),
             classic_cockpit: has("--classic-cockpit"),
@@ -369,6 +475,7 @@ impl Settings {
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
             tacview: has("--tacview"),
+            wingman: has("--wingman"),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))
@@ -391,6 +498,7 @@ impl Settings {
             player_labels: true,
             player_label_size: DEFAULT_PLAYER_LABEL_SIZE,
             gunner_cockpit: false,
+            asw_console: false,
             seat_height: get(&a, "--seat-height")
                 .and_then(|s| s.parse::<f32>().ok())
                 .map_or(0.0, |cm| {
@@ -423,6 +531,12 @@ impl Settings {
             gif_fps: crate::gif_recorder::DEFAULT_FRAME_RATE,
             hmd_mode: Default::default(),
             hud_colour: Default::default(),
+            fullscreen: crate::fullscreen::starts_fullscreen(),
+            vsync: !has("--novsync"),
+            fps_cap: get(&a, "--fps-cap").and_then(|c| c.parse().ok()).unwrap_or(0),
+            ui_scale: 1.0,
+            radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
+            kill_cam: a.iter().any(|x| x == "--kill-cam"),
         }
     }
 }
@@ -450,6 +564,7 @@ impl MissionSetup {
             freecam: a.iter().any(|x| x == "--freecam"),
             weather: weather_arg(&a),
             cloud_cover: cover_arg(&a),
+            wind: wind_arg(&a),
         }
     }
 }

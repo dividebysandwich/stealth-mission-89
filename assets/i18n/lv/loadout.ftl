@@ -3,6 +3,7 @@
 loadout-none = Nav
 loadout-briefed = BRĪFINGS
     .facts = Iekārtas, ar kurām misija tika izstrādāta brīfingā
+loadout-own = Jūsu pašu bruņojums: tas atgriezīsies nākamajās šāda veida misijās ar šo lidaparātu. { loadout-briefed } atjauno misijas bruņojumu.
 loadout-clear = NOTĪRĪT
     .facts = Visi piekares punkti tukši
 loadout-done = GATAVS
@@ -14,6 +15,9 @@ loadout-out-of-stock = Šai misijai krājumā nav
 loadout-mirror = Vienādi abās pusēs
     .facts = Piekar arī { $station }
 loadout-stores = Iekārtas
+loadout-realistic-f117 = Reālistisks F-117A bruņojums
+loadout-stations = Piekares punkti
+loadout-click-drawing = Vai noklikšķiniet uz punkta zīmējumā
 loadout-needs-equipment = Misijai vajadzīga sava kamera vai īpašais aprīkojums
 
 ## Kam kalpo katrs ierocis (ieroču veidi no 0 līdz 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Kreisais sānu nodalījums (Sidewinder)
 hardpoint-f22-left-main-bay = Galvenais nodalījums, kreisā puse
 hardpoint-f22-right-main-bay = Galvenais nodalījums, labā puse
 hardpoint-f22-right-side-bay = Labais sānu nodalījums (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stacija 8, labais iekšējais spārns
+hardpoint-fa18e-10-right-outer-wing = Stacija 10, labais ārējais spārns
+hardpoint-fa18e-11-right-wingtip = Stacija 11, labais spārna gals
+hardpoint-a6-1-left-outer-wing = Stacija 1, kreisais ārējais spārns
+hardpoint-a6-2-left-inner-wing = Stacija 2, kreisais iekšējais spārns
+hardpoint-a6-4-right-inner-wing = Stacija 4, labais iekšējais spārns
+hardpoint-a6-5-right-outer-wing = Stacija 5, labais ārējais spārns
+hardpoint-f14-1a-left-shoulder = Stacija 1A, kreisā pleca sliede
+hardpoint-f14-1b-left-glove = Stacija 1B, kreisais spārna saknes pilons
+hardpoint-f14-2-left-nacelle = Stacija 2, kreisā dzinēja gondola
+hardpoint-f14-3-left-front-tunnel = Stacija 3, priekšējais tunelis, kreisais
+hardpoint-f14-4-left-rear-tunnel = Stacija 4, aizmugurējais tunelis, kreisais
+hardpoint-f14-5-right-rear-tunnel = Stacija 5, aizmugurējais tunelis, labais
+hardpoint-f14-6-right-front-tunnel = Stacija 6, priekšējais tunelis, labais
+hardpoint-f14-7-right-nacelle = Stacija 7, labā dzinēja gondola
+hardpoint-f14-8b-right-glove = Stacija 8B, labais spārna saknes pilons
+hardpoint-f14-8a-right-shoulder = Stacija 8A, labā pleca sliede
 hardpoint-c5-hold = Kravas nodalījums (nometamās paletes)
+hardpoint-ch47-cabin = Salons (desantnieki)
 weapon-role-21 = Gaiss-gaiss, infrasarkanā vadība, ļoti mazs darbības rādiuss
 employment-21 = Darbības rādiuss: 1-6 km, lielāks no priekšas
 loadout-none-in-stock = (nav noliktavā)
@@ -162,9 +184,74 @@ loadout-empties = Iztukšo staciju { $stations } iekraujot
 loadout-empties-two = Iztukšo stacijas { $first } un { $second } iekraujot
 hardpoint-oh58-left-pylon = Kreisais bruņojuma pilons
 hardpoint-oh58-right-pylon = Labais bruņojuma pilons
+hardpoint-mh60r-left-outer = Kreisais ārējais piekares punkts (Hellfire palaišanas iekārta)
+hardpoint-mh60r-left-inner = Kreisais iekšējais piekares punkts
+hardpoint-mh60r-right-inner = Labais iekšējais piekares punkts
 weapon-role-22 = Ložmetēja konteiners: šauj kā lielgabals, gar degunu
 employment-22 = Darbības rādiuss: līdz 1,5 km, 500 patronas konteinerā
 weapon-role-23 = Ierocis ar sensora degli: četrdesmit skeet šauj lejup uz transportlīdzekļiem
 employment-23 =
     Vadāms uz punktu, kas atzīmēts ar mērķēšanas konteineru nomešanas brīdī
     Nomešana: virs SMS lapā iestatītā atvēršanās augstuma (500-3000 ft)
+weapon-role-24 = Vieglā torpēda: nolaižas ar izpletni, meklē zem ūdens un tēmē uz zemūdeni
+employment-24 =
+    Programmē sensoru operatora WPN lapā: kurss, aktivizēšanas aizture, meklēšanas shēma
+    Nomešana: virs ūdens, zem 300 ft un 100 kt
+weapon-role-25 = Tālas darbības raķete pret sauszemes mērķiem: lido līdz mērķim, pēc tam pilots to vada pēc meklētāja attēla
+employment-25 =
+    Programmē SLAM lapā: lidojuma augstums, meklētāja ieslēgšanas attālums, galvenais vai rezerves mērķis
+    Darbības attālums: līdz 250 km, četras gaisā vienlaikus
+weapon-role-26 = Planējošā bumba: planē uz norādīto punktu; tāluma pieaug ar nomešanas augstumu un ātrumu
+employment-26 =
+    Tēmēta uz konteinera punktu vai zemes fiksāciju, citādi uz galveno mērķi
+    Tālums: ap 20 km zemu, līdz 130 km no liela augstuma; pretgaisa aizsardzība var to notriekt
+weapon-role-27 = No gaisa palaižams mānekļis: ielido pretgaisa aizsardzībā ar lidmašīnas signatūru un pievilina tās raķetes
+employment-27 =
+    Lido uz norādīto punktu, tad taisni līdz 10 minūtēm
+    Mērķiem nekaitīgs
+weapon-role-28 = Desantnieki: karavīru grupa, ko izmet virs vietas, kuru tie ieņem
+employment-28 =
+    Pa C-5 durvīm (divas grupas) vai CH-47 rampu (viena grupa) virs izsēdināšanas zonas
+    Lēciens 500–1500 ft virs zemes, lēnāk par 150 kt; lielākajai daļai grupas jānolaižas zonā
+weapon-role-29 = Taktiskais traucēšanas konteiners: samazina traucēto radaru tālumu līdz to caursišanas attālumam
+employment-29 =
+    Iestata JAM lapā: katram konteineram radars vai sektors, ieslēgts vai izslēgts
+    Traucēšana padara tevi redzamu no tālākas distances
+weapon-role-30 = Lidlauku uzbrukuma konteiners: ar izpletņiem izkaisa krāterus veidojošas bumbiņas un prettanku mīnas 500 m joslā
+employment-30 =
+    Paliek uz pilona un kaisa divas sekundes; lidojiet horizontāli un zemu virs mērķa
+    No ne vairāk kā 1000 ft virs zemes; trīs krāteri slēdz skrejceļu, mīnas gaida transportlīdzekļus
+weapon-role-31 = Nevadāmas 70 mm raķetes konteinerā: pa pāriem vai sērijās pret transportlīdzekļiem un karaspēku klajā vietā
+employment-31 =
+    Tēmējiet ar raķešu tēmēkli (CCIP): tas rāda, kur nokritīs tagad izšauta raķete
+    Nospiediet pārim, turiet sērijai; vislabāk no lēzena pikējuma līdz 4 km
+weapon-role-32 = Ar lāzeru vadāmas 70 mm raķetes: katra tēmē uz mērķēšanas konteinera lāzera punktu
+employment-32 =
+    Novirziet konteineru uz mērķi un šaujiet deguna virzienā; tās pagriežas uz punktu
+    Līdz 6 km; turiet konteineru uz mērķa līdz trāpījumam
+weapon-role-33 = 1000 lb brīvās krišanas bumba
+weapon-role-34 = 2000 lb brīvās krišanas bumba
+weapon-role-35 = Pretradara raķete: radari un SAM pozīcijas, nelielā attālumā
+employment-35 =
+    Rādiuss: 9-20 km
+    Palaišana: 3 000-10 000 ft
+weapon-role-36 = Nevadāmas 127 mm raķetes konteinerā: pa pāriem vai sērijās pret transportlīdzekļiem un karaspēku klajā vietā
+employment-36 =
+    Tēmējiet ar raķešu tēmēkli (CCIP): tas rāda, kur nokritīs tagad izšauta raķete
+    Nospiediet pārim, turiet sērijai; vislabāk no lēzena pikējuma līdz 6 km
+weapon-role-37 = No Sidewinder veidota pretradara raķete: radari un SAM pozīcijas, no helikoptera vai zemu
+employment-37 =
+    Rādiuss: 1-10 km
+    Zem 1 000 ft tā paceļas un uzbrūk radaram no augšas
+# AIM-54C Phoenix
+weapon-role-38 = Gaiss-gaiss, radara vadīta, liels rādiuss: līdz sešiem mērķiem vienlaikus
+employment-38 =
+    Rādiuss: 2-76 km, tālāk pret pretinieku
+    Radars to vada pa tās trasi; pašas meklētājgalva no 10 jūras jūdzēm (PH ACT: no sliedes)
+# AIM-7M Sparrow
+weapon-role-39 = Gaiss-gaiss, pusaktīva radara vadība, vidējs rādiuss
+employment-39 =
+    Rādiuss: 1-31 km, tālāk pret pretinieku
+    Turiet radara viena mērķa sekošanu līdz trāpījumam
+loadout-wingman = PĀRINIEKS
+    .facts = MI pārinieks tajā pašā lidmašīnā ar tādu pašu bruņojumu pievienojas gaisā; radio izvēlne (\) dod tam pavēles

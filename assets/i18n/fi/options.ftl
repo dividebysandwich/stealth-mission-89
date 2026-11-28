@@ -39,6 +39,8 @@ options-keep-time-accel = Pidä ajan kiihdytys päällä
         Sitä muuttavat vain TIME-painike ja Shift + Z / Shift + X
 options-tooltips = Ohjaamon työkaluvihjeet
     .facts = Mikä ohjaamon säädin tai näyttö on, hiiren tai VR-sormenpään alla
+options-kill-cam = Tuhoamiskamera
+    .facts = Muutama sekunti siitä, minkä aseesi tuhosi (ei matalalla, ohjus perässä eikä VR:ssä)
 options-player-labels = Pelaajien nimet
     .facts = Moninpeli: muiden lentäjien nimet heidän koneidensa yllä, etäisyydestä riippumatta
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Reunanpehmennys (MSAA)
     .facts =
         Pehmeät reunat: 4x MSAA, VR:ssä 2x (kuormittaa GPU:ta)
         Pois: kovat pikselireunat
+options-section-display = Näyttö
+options-fullscreen = Koko näyttö
+    .facts = Ikkuna täyttää näytön (myös Alt Enter tai F11)
+options-vsync = Pystytahdistus
+    .facts = Kuvat odottavat näytön päivitystä: ei repeilyä. Pois: niin monta kuvaa kuin tietokone piirtää
+options-fps-cap = Kuvataajuuden raja
+    .facts = Enintään näin monta kuvaa sekunnissa: vähemmän virtaa, lämpöä ja tuuletinmelua (kannettavat)
+options-fps-cap-off = Pois
+options-fps-cap-vr = VR:ssä lasit määräävät kuvataajuuden
+options-ui-scale = Valikkojen koko
+    .facts = Valikkojen ja ikkunoiden koko sikäli kuin näytölle mahtuu. 100 %: niiden oma koko
+options-preset = Esiasetus
+options-preset-low = Matala
+    .facts = Klassinen varjostus, yksinkertaiset pilvet, ei raskaita tehosteita: hitaille koneille
+options-preset-medium = Keskitaso
+    .facts = Moderni varjostus, keskitason pilvet, ei reunanpehmennystä, usvaa eikä pilvien varjoja
+options-preset-high = Korkea
+    .facts = Uuden pelaajan asetukset: moderni varjostus, reunanpehmennys, tehosteet päällä
+options-preset-ultra = Ultra
+    .facts = Kaikki päällä: varjot, pistevalot, parhaat pilvet ja kaikki tehosteet, 15 km maisemaa
+options-preset-custom = (omat)
+options-detect = TUNNISTA
+    .facts = Mittaa koneen kuvataajuuden Korkeasta alkaen ja laskee yksityiskohtia, kunnes valikko pyörii sujuvasti (muutama sekunti)
+options-reset = PALAUTA VÄLILEHTI
+    .facts = Tämän välilehden asetukset oletuksiin (kysyy ensin)
+options-reset-confirm = PALAUTETAANKO { $tab }?
+    .text = Nämä asetukset palaavat uuden pelaajan asetuksiin. Kieli, äänet ja näppäimet säilyvät.
 options-auto-detail = Maiseman automaattiset yksityiskohdat (VR)
     .facts =
         Lasien kanssa kaupunkien, metsien ja peltojen näkyvyysetäisyys lyhenee, kun ruudunpäivitys myöhästyy, ja kasvaa takaisin, kun aikaa jää yli
@@ -97,15 +126,23 @@ options-sun-moon = Aurinko ja kuu
     .facts =
         Aurinko taivaalla päivällä, kuu ja tähdet yöllä
         Kuu näyttää tehtävän vaiheen
+options-scenery-distance = Maiseman piirtoetäisyys
+    .facts = Kaukaiset taajamat: 7–30 km; pellot: 24–30 km. Puiden etäisyydet eivät muutu. VR:n automaattinen yksityiskohtaisuus voi lyhentää maiseman etäisyyksiä.
+options-city-light-distance = Kaupunkivalojen etäisyys
+    .facts = Katuvalot, ikkunat ja rakennusten varoitusvalot maiseman piirtoetäisyydestä riippumatta. Sää voi rajoittaa näkyvyyttä.
 options-cloud-quality = Pilvet
 cloud-quality-auto = Auto
     .facts = Matala VR:ssä, korkea näytöllä
+cloud-quality-billboard = Billboard
+    .facts = Katsojaa kohti käännetyt litteät pilvitupsut tilavuuspilvien sijaan (nopein)
 cloud-quality-low = Matala
     .facts = Karkeat pilvet kolmasosaresoluutiolla (nopein)
 cloud-quality-medium = Keskitaso
     .facts = Puolet resoluutiosta, tarkemmat yksityiskohdat
 cloud-quality-high = Korkea
     .facts = Täysi resoluutio, tarkimmat yksityiskohdat ja omavarjo (vie GPU-aikaa)
+cloud-quality-ultra = Ultra
+    .facts = Pilvikerros, kumpu- ja ukkospilvet läpi lennettävinä tilavuuksina (vie eniten GPU-aikaa)
 
 ## ÄÄNI
 
@@ -184,6 +221,28 @@ effect-mist = Maasumu
         Ohutta aavikoilla, ei lainkaan myrskyissä
 effect-cloud-shadows = Pilvien varjot
     .facts = Nykyaikaiset shaderit: pilvien varjot alla olevalla maalla
+effect-ground-detail = Maaston yksityiskohdat
+    .facts =
+        Nykyaikaiset shaderit: tasainen maa näyttää pintansa läheltä
+        Viljarivit pelloilla, tupsut nurmessa, betonin ja asfaltin rakeisuus
+effect-city-lights = Kaupungin valot
+    .facts =
+        Modernit varjostimet: kaupungit kimaltelevat yöllä pehmeinä valoina, tiheimmin keskustoissa
+        Korkeissa rakennuksissa näkyy valaistuja ikkunoita
+effect-glass = Lasin heijastukset
+    .facts =
+        Modernit varjostimet: lasi heijastaa taivasta
+        Ohjaamokuvut, ikkunat ja lasitornit välkehtivät auringossa ja kuunvalossa
+effect-water = Veden heijastukset
+    .facts =
+        Modernit varjostimet: meri ja järvet heijastavat taivasta aalloissaan
+        Auringon ja kuun valo kimaltelee vedessä
+        Tyynessä vedessä loivassa kulmassa katsottuna heijastuvat myös laivat, ranta ja lentokoneet (tietokone)
+effect-ocean-waves = Simuloitu meri
+    .facts =
+        Vesiheijastusten kanssa: avomeren aallot simuloituna tuulen spektristä
+        Todellinen maininki koneen ympärillä, alukset ja tukialukset keinuvat siinä
+        Pois: kevyempi väreilevä meri Steam Framelle ja puhelimille
 effect-vapour = Höyry ja roottorivirtaus
     .facts =
         Jyrkissä liikkeissä höyryvanat siivenkärjistä
@@ -237,6 +296,7 @@ language-offer-question = Selaimen kieli: { $language }. Pelataanko peliä täll
 language-offer-yes = Kyllä
 language-offer-no = Ei
 language-offer-never = Älä kysy uudelleen
+detail-benchmark-lowered = Grafiikan yksityiskohtia vähennettiin tämän laitteen kuvataajuuden mukaan. ASETUKSET > GRAFIIKKA voi nostaa niitä taas.
 effect-sunbeams = Auringonsäteet
     .facts = Auringonvalon kajot rikkonaisen pilvipeitteen raoista
 options-msaa-forced = Pois, kun pikselöinti (retro) on päällä
@@ -246,6 +306,8 @@ options-volume-atc = ATC-ääni
     .facts = Puhutut ATC-kutsut radion äänenvoimakkuuden osana
 options-volume-music = Musiikki
     .facts = Päävalikon musiikki
+options-radio-ducking = Radion vaimennus
+    .facts = Kuinka paljon moottori ja tehosteet hiljenevät, kun radiossa puhuu ääni (ATC, siipimies, muut pelaajat). 0 %: ei lainkaan
 options-section-atc = Puhuttu ATC
 options-section-radio = Yhteispelin radio
 options-push-to-talk = Paina ja puhu
@@ -272,6 +334,7 @@ options-atc = Ilmaliikenteen ohjaus
     .facts =
         Tornin, lähestymisen ja GCA:n radiokutsut ystävällisillä lentokentillä
         Lentoonlähtölupa, overhead break ja talkdown matalassa pilvessä tai huonossa näkyvyydessä
+        Lentotukialuksen laskeutumisupseeri: ball-kutsu, korjaukset ja wave-off
 options-pixel-block = Pikselöinnin lohkon koko
     .facts = Lohkon sivu näytön pikseleinä (2: hieno, 5: karkea)
 effect-pixelize = Pikselöinti

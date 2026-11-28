@@ -39,6 +39,8 @@ options-keep-time-accel = Hoia aja kiirendus alles
         Seda muudavad ainult nupp TIME ning Shift + Z / Shift + X
 options-tooltips = Cockpiti tooltips
     .facts = Mis on cockpiti juhtelement või ekraan, hiire all või VR-i sõrmeotsas
+options-kill-cam = Tabamuskaamera
+    .facts = Mõni sekund sellest, mille su relv hävitas (mitte madalal, rakett sinu poole ega VR-is)
 options-player-labels = Mängijate nimed
     .facts = Mitmikmäng: teiste pilootide nimed nende lennukite kohal, mis tahes kauguselt
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Siledad servad: 4x MSAA, VR-is 2x (koormab GPU-d)
         Väljas: teravad piksliservad
+options-section-display = Kuva
+options-fullscreen = Täisekraan
+    .facts = Aken täidab ekraani (ka Alt Enter või F11)
+options-vsync = Vertikaalne sünkroonimine
+    .facts = Kaadrid ootavad ekraani värskendust: rebenemiseta. Väljas: nii palju kaadreid, kui arvuti joonistab
+options-fps-cap = Kaadrisageduse piir
+    .facts = Kõige rohkem nii palju kaadreid sekundis: vähem voolu, soojust ja ventilaatorimüra (sülearvutid)
+options-fps-cap-off = Väljas
+options-fps-cap-vr = VR-is määrab kaadrisageduse peakomplekt
+options-ui-scale = Menüü suurus
+    .facts = Menüüde ja akende suurus, kuivõrd ekraanile mahub. 100%: nende enda suurus
+options-preset = Eelseadistus
+options-preset-low = Madal
+    .facts = Klassikaline varjutus, lihtsad pilved, kulukate efektideta: aeglastele arvutitele
+options-preset-medium = Keskmine
+    .facts = Moodne varjutus, keskmised pilved, ilma silumise, udu ja pilvevarjudeta
+options-preset-high = Kõrge
+    .facts = Uue mängija seaded: moodne varjutus, silumine, efektid sees
+options-preset-ultra = Ultra
+    .facts = Kõik sees: varjud, punkttuled, parimad pilved ja kõik efektid, 15 km maastikku
+options-preset-custom = (enda oma)
+options-detect = TUVASTA
+    .facts = Mõõdab arvuti kaadrisagedust alates Kõrgest ja vähendab detaili, kuni menüü jookseb sujuvalt (paar sekundit)
+options-reset = LÄHTESTA VAHEKAART
+    .facts = Selle vahekaardi seaded vaikeväärtustele (küsib enne)
+options-reset-confirm = LÄHTESTADA { $tab }?
+    .text = Need seaded lähevad tagasi uue mängija omadele. Keel, hääled ja klahvid jäävad.
 options-auto-detail = Automaatne maastiku detailsus (VR)
     .facts =
         Peakomplektis kahaneb linnade, metsade ja põldude kuvamiskaugus, kui kaadrid hilinevad, ja kasvab tagasi, kui aega jätkub
@@ -97,15 +126,23 @@ options-sun-moon = Päike ja kuu
     .facts =
         Päike taevas päeval, kuu ja tähed öösel
         Kuu näitab missiooni faasi
+options-scenery-distance = Maastiku kuvamiskaugus
+    .facts = Kauged asulad: 7–30 km; põllud: 24–30 km. Puude kaugused ei muutu. VR-i automaatne detailsus võib maastiku kaugusi vähendada.
+options-city-light-distance = Linnatulede kuvamiskaugus
+    .facts = Tänavalambid, aknad ja hoonete hoiatustuled, sõltumata maastiku kuvamiskaugusest. Ilm võib nähtavust piirata.
 options-cloud-quality = Pilved
 cloud-quality-auto = Auto
     .facts = Madal VR-is, kõrge ekraanil
+cloud-quality-billboard = Plakatid
+    .facts = Silma poole pööratud lamedad pilvetupsud mahuliste pilvede asemel (kiireim)
 cloud-quality-low = Madal
     .facts = Jämedad pilved kolmandiku eraldusvõimega (kiireim)
 cloud-quality-medium = Keskmine
     .facts = Pool eraldusvõimest, peenemad detailid
 cloud-quality-high = Kõrge
     .facts = Täielik eraldusvõime, peenimad detailid ja omavari (kulutab GPU aega)
+cloud-quality-ultra = Ultra
+    .facts = Pilvekiht, rünkpilved ja äikesepilved läbilennatavate ruumaladena (kulutab kõige rohkem GPU aega)
 
 ## HELI
 
@@ -184,6 +221,28 @@ effect-mist = Maaudu
         Õhuke kõrbetes, tormis puudub
 effect-cloud-shadows = Pilvevarjud
     .facts = Kaasaegsed shaderid: pilvede varjud all olevale maale
+effect-ground-detail = Maapinna detailid
+    .facts =
+        Kaasaegsed varjutajad: tasane maa näitab lähedalt oma pinda
+        Viljaread põldudel, puhmad rohus, betooni ja asfaldi tekstuur
+effect-city-lights = Linnatuled
+    .facts =
+        Kaasaegsed varjutid: linnad säravad öösel pehmete tuledega, kõige tihedamalt keskustes
+        Kõrghoonetel paistavad valgustatud aknad
+effect-glass = Peegeldused klaasis
+    .facts =
+        Kaasaegsed varjutajad: klaas peegeldab taevast
+        Kabiinikuplid, aknad ja klaastornid püüavad päikese ja kuu sära
+effect-water = Peegeldused vees
+    .facts =
+        Kaasaegsed varjutajad: meri ja järved peegeldavad lainetes taevast
+        Päikese- ja kuuvalgus sädeleb veel
+        Vaikses vees peegelduvad madala nurga all vaadates ka laevad, rannik ja lennukid (arvuti)
+effect-ocean-waves = Simuleeritud ookean
+    .facts =
+        Veepeegeldustega: avamere lained simuleeritud tuule spektrist
+        Tõeline ummiklaine lennuki ümber, laevad ja lennukikandjad õõtsuvad sellel
+        Väljas: kergem virvendav meri Steam Frame'i ja telefonide jaoks
 effect-vapour = Aur ja rootori allavool
     .facts =
         Järskudel manöövritel auruvööd tiivaotstest
@@ -237,6 +296,7 @@ language-offer-question = Brauseri keel: { $language }. Kas mängida selles keel
 language-offer-yes = Jah
 language-offer-no = Ei
 language-offer-never = Ära küsi enam
+detail-benchmark-lowered = Graafika detailsust vähendati selle seadme kaadrisageduse järgi. SEADED > GRAAFIKA kaudu saab seda uuesti tõsta.
 effect-sunbeams = Päikesekiired
     .facts = Päikesevalguse kiired rebenenud pilvkatte pragudest
 options-msaa-forced = Väljas, kuni pikseldamine (retro) on sees
@@ -246,6 +306,8 @@ options-volume-atc = ATC hääl
     .facts = Kõneldud ATC kutsed, raadio helitugevuse osana
 options-volume-music = Muusika
     .facts = Peamenüü muusika
+options-radio-ducking = Raadio summutus
+    .facts = Kui palju mootor ja efektid vaiksemaks jäävad, kui raadios räägib hääl (ATC, paariline, teised mängijad). 0%: üldse mitte
 options-section-atc = Kõneldud ATC
 options-section-radio = Koop-raadio
 options-push-to-talk = Vajuta ja räägi
@@ -272,6 +334,7 @@ options-atc = Lennuliikluse juhtimine
     .facts =
         Torni, lähenemise ja GCA raadiokutsed sõbralikel lennuväljadel
         Stardiluba, overhead break ja talkdown madala pilvisuse või halva nähtavuse korral
+        Lennukikandja maandumisohvitser: ball-kutse, parandused ja wave-off
 options-pixel-block = Pikseldamise ploki suurus
     .facts = Ploki külg ekraanipikslites (2: peen, 5: jäme)
 effect-pixelize = Pikseldamine

@@ -39,6 +39,8 @@ options-keep-time-accel = Păstrează accelerarea timpului
         Doar butonul TIME și Shift + Z / Shift + X o schimbă
 options-tooltips = Tooltip-uri din cockpit
     .facts = Ce este o comandă sau un afișaj din cockpit, sub mouse sau sub vârful degetului în VR
+options-kill-cam = Cameră de doborâre
+    .facts = Câteva secunde din ce a distrus arma ta (nu la joasă altitudine, cu rachetă spre tine, nici în VR)
 options-player-labels = Numele jucătorilor
     .facts = Multiplayer: numele celorlalți piloți deasupra aeronavelor lor, la orice distanță
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Margini netede: MSAA 4x, 2x în VR (consumă timp GPU)
         Oprit: margini dure de pixeli
+options-section-display = Afișaj
+options-fullscreen = Ecran complet
+    .facts = Fereastra umple ecranul (și Alt Enter sau F11)
+options-vsync = Sincronizare verticală
+    .facts = Cadrele așteaptă reîmprospătarea ecranului: fără rupturi. Oprită: câte cadre desenează calculatorul
+options-fps-cap = Limită de cadre
+    .facts = Cel mult atâtea cadre pe secundă: mai puțină energie, căldură și zgomot (laptopuri)
+options-fps-cap-off = Oprit
+options-fps-cap-vr = În VR casca stabilește rata cadrelor
+options-ui-scale = Dimensiunea meniurilor
+    .facts = Dimensiunea meniurilor și ferestrelor, cât permite ecranul. 100%: dimensiunea lor
+options-preset = Presetare
+options-preset-low = Scăzut
+    .facts = Umbrire clasică, nori simpli, fără efecte costisitoare: pentru calculatoare lente
+options-preset-medium = Mediu
+    .facts = Umbrire modernă, nori medii, fără netezire, ceață sau umbre de nori
+options-preset-high = Ridicat
+    .facts = Setările unui jucător nou: umbrire modernă, netezire, efecte pornite
+options-preset-ultra = Ultra
+    .facts = Totul pornit: umbre, lumini punctiforme, cei mai buni nori și toate efectele, 15 km de peisaj
+options-preset-custom = (proprii)
+options-detect = DETECTEAZĂ
+    .facts = Măsoară rata cadrelor de la Ridicat și scade detaliile până când meniul merge fluent (câteva secunde)
+options-reset = RESETEAZĂ FILA
+    .facts = Setările acestei file revin la cele implicite (întreabă mai întâi)
+options-reset-confirm = RESETEZI { $tab }?
+    .text = Aceste setări revin la cele ale unui jucător nou. Limba, vocile și tastele rămân.
 options-auto-detail = Detalii automate ale peisajului (VR)
     .facts =
         În cască, raza de afișare a orașelor, pădurilor și câmpurilor scade cât timp cadrele întârzie și crește la loc când rămâne timp
@@ -97,15 +126,23 @@ options-sun-moon = Soare și lună
     .facts =
         Soarele pe cer ziua, luna și stelele noaptea
         Luna arată faza din data misiunii
+options-scenery-distance = Distanța peisajului
+    .facts = Localități îndepărtate: 7–30 km; câmpuri: 24–30 km. Distanțele copacilor rămân neschimbate. Detaliile automate VR pot reduce distanțele peisajului.
+options-city-light-distance = Distanța luminilor urbane
+    .facts = Lămpi stradale, ferestre și lumini de avertizare ale clădirilor, independent de distanța peisajului. Vremea poate limita vizibilitatea.
 options-cloud-quality = Nori
 cloud-quality-auto = Auto
     .facts = Scăzută în VR, ridicată pe ecran
+cloud-quality-billboard = Billboard
+    .facts = Smocuri plate orientate spre ochi în loc de nori volumetrici (cel mai rapid)
 cloud-quality-low = Scăzută
     .facts = Nori grosieri la o treime din rezoluție (cel mai rapid)
 cloud-quality-medium = Medie
     .facts = Jumătate din rezoluție, detalii mai fine
 cloud-quality-high = Ridicată
     .facts = Rezoluție completă, cele mai fine detalii și umbră proprie (costă timp GPU)
+cloud-quality-ultra = Ultra
+    .facts = Strat noros, cumulus și furtuni ca volume prin care zbori (cel mai costisitor pentru GPU)
 
 ## SUNET
 
@@ -184,6 +221,28 @@ effect-mist = Ceață la sol
         Subțire în deșerturi, deloc în furtuni
 effect-cloud-shadows = Umbrele norilor
     .facts = Shadere moderne: umbrele norilor pe solul de dedesubt
+effect-ground-detail = Detaliile solului
+    .facts =
+        Shadere moderne: terenul plat își arată suprafața de aproape
+        Rânduri de culturi pe câmpuri, smocuri în iarbă, granulație pe beton și asfalt
+effect-city-lights = Luminile orașelor
+    .facts =
+        Shadere moderne: noaptea orașele sclipesc cu lumini blânde, cel mai dens în centre
+        Clădirile înalte au ferestre luminate
+effect-glass = Reflexii în sticlă
+    .facts =
+        Shadere moderne: sticla oglindește cerul
+        Carlingile, ferestrele și turnurile de sticlă prind sclipirea soarelui și a lunii
+effect-water = Reflexii în apă
+    .facts =
+        Shadere moderne: marea și lacurile oglindesc cerul în valuri
+        Lumina soarelui și a lunii sclipește pe apă
+        În apa liniștită privită sub un unghi mic se oglindesc și navele, țărmul și aeronavele (desktop)
+effect-ocean-waves = Ocean simulat
+    .facts =
+        Cu reflexii pe apă: valurile largului simulate din spectrul vântului
+        Hulă adevărată în jurul avionului, navele și portavioanele se leagănă pe ea
+        Oprit: marea încrețită mai ușoară, pentru Steam Frame și telefoane
 effect-vapour = Vapori și curent de rotor
     .facts =
         La manevre strânse, dâre de vapori la vârfurile aripilor
@@ -237,6 +296,7 @@ language-offer-question = Limba browserului: { $language }. Doriți să jucați 
 language-offer-yes = Da
 language-offer-no = Nu
 language-offer-never = Nu mai întreba
+detail-benchmark-lowered = Detaliile grafice au fost reduse pentru a se potrivi cu rata de cadre a acestui dispozitiv. OPȚIUNI > GRAFICĂ le poate crește din nou.
 effect-sunbeams = Raze de soare
     .facts = Fascicule de lumină solară prin golurile unui înnorat fragmentat
 options-msaa-forced = Dezactivat cât timp pixelarea (retro) este activă
@@ -246,6 +306,8 @@ options-volume-atc = Voce ATC
     .facts = Apelurile ATC vorbite, ca parte a volumului radioului
 options-volume-music = Muzică
     .facts = Muzica meniului principal
+options-radio-ducking = Atenuare la radio
+    .facts = Cât de mult scad motorul și efectele cât timp vorbește o voce la radio (ATC, coechipier, alți jucători). 0%: deloc
 options-section-atc = ATC vorbit
 options-section-radio = Radio coop
 options-push-to-talk = Apasă și vorbește
@@ -272,6 +334,7 @@ options-atc = Controlul traficului aerian
     .facts =
         Apeluri radio ale turnului, apropierii și GCA pe aerodromurile aliate
         Autorizare de decolare, overhead break și talkdown pe nori joși sau vizibilitate slabă
+        Ofițerul de semnalizare a apuntării de pe portavion: apelul „ball”, corecții și wave-off
 options-pixel-block = Dimensiunea blocului de pixelare
     .facts = Latura unui bloc, în pixeli de ecran (2: fin, 5: grosier)
 effect-pixelize = Pixelare

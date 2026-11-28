@@ -6,9 +6,10 @@
 //!   from the simulation and the Ops screen (mission board, war map, players, debrief, log;
 //!   `ops.rs`) is up over the cockpit, parked at a friendly base; the war goes on meanwhile.
 //! * A sortie respawns the aircraft on the chosen base's runway with the mission's stores and
-//!   route, in the aircraft chosen in the briefing. Crashing, ejecting (once the chute is down)
-//!   or ending the sortie from the in-flight menu brings up the debrief and the board again;
-//!   landing at a friendly base offers to rearm.
+//!   route, in the aircraft chosen in the briefing. Crashing or ejecting (once the chute is
+//!   down) brings up the in-flight menu's MISSION OVER page: watch the war go on (OBSERVE; END
+//!   SORTIE in the menu later), or the debrief and the board again, as ending the sortie from the
+//!   menu does. Landing at a friendly base brings it up too: rearm, fly on or end the sortie.
 //! * The campaign clock is real time; the pause menu does not stop it. The sky runs
 //!   `sky_ratio` times faster.
 //!
@@ -24,11 +25,14 @@
 
 mod air_defence;
 mod designate;
+mod front;
 mod logistics;
 mod menu;
 mod ops;
 pub(crate) mod picture;
+pub(crate) mod shell;
 pub mod unit_view;
+mod war_map;
 
 pub use menu::CampaignWindow;
 pub(crate) use menu::{SAVES_HEIGHT, confirm_delete, delete_popup};
@@ -42,7 +46,7 @@ use stealth_campaign::{
     PlayerId, Side, Sortie,
 };
 use stealth_host::{Debrief, Host, HostEvent, Rules, Stores, save};
-use stealth_i18n::tf;
+use stealth_i18n::{tf, ts};
 use stealth_mission::Mission;
 use stealth_net::protocol::{PlayerInfo, PlayerStatus, ToServer};
 use stealth_sim::crew::{CrewCmd, Seat};
@@ -168,6 +172,8 @@ pub enum Action {
         aircraft: Airframe,
         loadout: crate::loadout::PlannedLoadout,
         route: Option<PlannedRoute>,
+        /// An AI wingman comes along.
+        wingman: bool,
     },
     OrderInsertion {
         place: PlaceId,
@@ -233,6 +239,10 @@ pub enum Action {
     /// A seat in an aircraft (sitting at another's gunner's console, leaving it, moving
     /// seats, the console itself).
     Crew(CrewCmd),
+    /// A Seahawk crew's sensor command (`asw`).
+    Asw(stealth_sim::asw::AswCmd),
+    /// A radio call to the player's AI wingman.
+    Wing(stealth_sim::wingman::WingCmd),
 }
 
 /// The last sortie's debrief.
@@ -257,8 +267,14 @@ pub struct ActiveCampaign {
     pub phase: Phase,
     pub ui: ops::OpsUi,
     pub debrief: Option<SortieDebrief>,
-    /// Landed and stopped at this friendly base: rearm, or end the sortie.
+    /// Landed and stopped at this friendly base: rearm, fly on or end the sortie (the in-flight
+    /// menu's MISSION OVER page).
     pub landed: Option<usize>,
+    /// The sortie is over and the player chose to watch the world go on (the in-flight menu's
+    /// END SORTIE then brings up the debrief).
+    observing: bool,
+    /// The player ended the sortie (END SORTIE): its debrief without asking.
+    ending: bool,
     /// Base the player is parked at between sorties.
     pub parked: Option<usize>,
     /// The aircraft of the next sortie (the briefing's choice).
@@ -285,6 +301,8 @@ pub struct ActiveCampaign {
     /// The stores and the route chosen in the briefing for the sortie being taken.
     pub take_loadout: Option<crate::loadout::PlannedLoadout>,
     pub take_route: Option<PlannedRoute>,
+    /// An AI wingman comes along on the sorties taken (the briefing's switch; the setting).
+    pub wingman: bool,
 }
 
 impl ActiveCampaign {
@@ -357,11 +375,14 @@ impl ActiveCampaign {
             started: false,
             save_timer: 0.0,
             end_timer: None,
+            observing: false,
+            ending: false,
             crash_timer: 0.0,
             divert: None,
             exit: false,
             take_loadout: None,
             take_route: None,
+            wingman: false,
         }
     }
 
@@ -381,7 +402,7 @@ impl ActiveCampaign {
 
     /// The Ops screen (or the landing prompt) is up.
     pub fn screen_open(&self) -> bool {
-        (self.phase == Phase::Ops && self.end_timer.is_none()) || self.landed.is_some()
+        self.phase == Phase::Ops && self.end_timer.is_none()
     }
 
     /// On the Ops board (not flying a sortie nor at a console): the in-flight menu's END
@@ -399,9 +420,9 @@ impl ActiveCampaign {
         ops::exit_icon(self.role)
     }
 
-    /// Asks to leave the campaign, as the board's way-out button does.
+    /// Asks to leave the campaign: the rail's EXIT pane.
     pub fn ask_exit(&mut self) {
-        self.ui.confirm_exit = true;
+        self.ui.open(Some(ops::Pane::Exit));
     }
 
     /// Saves the campaign (alone or as the listen server).
@@ -554,6 +575,7 @@ pub struct Session<'w, 's> {
     atc: Option<ResMut<'w, crate::atc::AtcState>>,
     input: Res<'w, crate::hotas::InputConfig>,
     own_seat: ResMut<'w, crate::gunner::OwnSeat>,
+    loadout: Option<Res<'w, crate::loadout::PlannedLoadout>>,
 }
 
 /// First frame of the session: the simulation is made to match the campaign.
@@ -564,6 +586,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.started = true;
     let c = &mut *c;
     c.aircraft = airframe_of(s.settings.aircraft);
+    c.wingman = s.settings.wingman;
     match c.role {
         Role::Client => s.combat.sim.make_mirror(c.me.0),
         Role::Local | Role::Host => {
@@ -582,7 +605,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     }
     let base = stealth_host::glue::default_base(c.state());
     park(c, &mut s, base);
-    c.ui.tab = ops::test_tab().unwrap_or(ops::Tab::Board);
+    c.ui.open(ops::test_pane().unwrap_or(None));
     // A returning client's sortie goes on where his aircraft is.
     if let Some(r) = c.resume.take() {
         begin_sortie(c, &mut s, &r.sortie, &r.state);
@@ -592,6 +615,10 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     if let Some(host) = c.host.as_mut() {
         if std::env::args().any(|a| a == "--convoy-now") {
             host.state.convoys_due();
+        }
+        // `--supply-now`: a supply convoy for each base the enemy supplies by road.
+        if std::env::args().any(|a| a == "--supply-now") {
+            host.state.supply_now();
         }
         if let Some(v) = std::env::args()
             .skip_while(|a| a != "--convoy-speed")
@@ -661,6 +688,9 @@ fn park(c: &mut ActiveCampaign, s: &mut Session, base: Option<usize>) {
     c.phase = Phase::Ops;
     c.landed = None;
     c.end_timer = None;
+    c.observing = false;
+    c.ending = false;
+    s.menu.over = None;
     c.crash_timer = 0.0;
     let base = base.or(c.parked);
     c.parked = base;
@@ -682,7 +712,8 @@ fn place_player(s: &mut Session, st: &PlayerState, base: usize) {
     let carrier = s.combat.sim.objects().get(base).is_some_and(|o| o.flags & oflags::CARRIER != 0);
     let fuel = s.constants.fuel;
     let Ok((mut a, mut pos)) = s.player.single_mut() else { return };
-    let p = wu_to_bevy(st.x as f64, st.y as f64, if carrier { 128.0 } else { 0.0 });
+    let deck = if carrier { crate::sea::DECK_WU as f64 } else { 0.0 };
+    let p = wu_to_bevy(st.x as f64, st.y as f64, deck);
     *a = Aircraft::new_on_runway(fuel);
     a.altitude = (p.y / crate::world::WU) as f32;
     a.orientation = Aircraft::from_euler(bam(st.heading as f32), 0.0, 0.0);
@@ -697,6 +728,10 @@ fn place_player(s: &mut Session, st: &PlayerState, base: usize) {
         // Cruise power (the start state has no throttle).
         a.thrust = 85.0;
         a.set_thrust = 85.0;
+    } else if carrier {
+        // On a catapult, the flaps down for the launch.
+        a.catapult = crate::flight::catapult::launch_from(st.catapult, base, &s.constants);
+        a.flaps |= a.catapult.is_some();
     }
     pos.0 = p;
 }
@@ -713,7 +748,10 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     // operations.
     if std::mem::take(&mut s.combat.quit) {
         match c.phase {
+            // Over already (watching the world go on): the debrief.
+            Phase::Sortie if c.end_timer.is_some() => to_board(c, &mut s),
             Phase::Sortie => {
+                c.ending = true;
                 let outcome = if s.combat.sim.csar().is_some() { 0 } else { 7 };
                 c.actions.push(Action::EndSortie { outcome });
             }
@@ -723,6 +761,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
         }
     }
     divert_call(c, &mut s);
+    mission_over(c, &mut s);
     // LEAVE AIRCRAFT in the flight menu: in the air on a sortie that is not ending.
     let flying = s.player.single().is_ok_and(|(a, _)| !a.on_ground && a.ended.is_none());
     s.menu.can_leave = c.phase == Phase::Sortie && c.end_timer.is_none() && flying;
@@ -798,12 +837,14 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             let loadout = briefed_loadout(c, offer, None, c.aircraft);
             if let Some(loadout) = loadout {
                 let aircraft = c.aircraft;
+                let wingman = c.wingman;
                 c.actions.push(Action::TakeMission {
                     offer,
                     base: None,
                     aircraft,
                     loadout,
                     route: None,
+                    wingman,
                 });
             }
         }
@@ -998,6 +1039,17 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             c.ui.test_strike = true;
         }
     }
+    // Test aid: `--campaign-missiles iskander|kh101`: the enemy orders that missile strike at
+    // once (a drone theater's campaign).
+    if !c.ui.test_missiles
+        && let Some(kind) = std::env::args().skip_while(|a| a != "--campaign-missiles").nth(1)
+        && let Some(host) = c.host_mut()
+    {
+        let iskander = kind.eq_ignore_ascii_case("iskander");
+        host.state.iskander_at = if iskander { -1e7 } else { 1e9 };
+        host.state.kh101_at = if iskander { 1e9 } else { -1e7 };
+        c.ui.test_missiles = true;
+    }
     // Test aid: `--campaign-geran <n> [km]` (with `--campaign-drones`): once an interceptor is
     // up and level, a raid of n enemy Geran-2s km (2) ahead of its nose at its height, from the
     // enemy place nearest there and flying at the friendly place behind the interceptor.
@@ -1010,7 +1062,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             .nth(1)
             .and_then(|n| n.parse::<u32>().ok())
         && let Some(u) = s.combat.sim.uavs().iter().find(|u| {
-            u.kind == stealth_sim::uav::UavKind::Interceptor
+            u.kind.hunter()
                 && u.mode == stealth_sim::uav::UavMode::Auto
                 && u.pos[2] > 150.0
                 && u.pitch.abs() < 0.1
@@ -1093,13 +1145,27 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     drain_sim(c, &mut s);
     station_phase(c, &s);
     crew_phase(c, &s);
-    // The debrief comes up a few seconds after the end (the chute is down by then).
+    // A few seconds after the end (the chute is down by then) MISSION OVER asks: watch the
+    // world go on, or the debrief.
     if let Some(t) = c.end_timer.as_mut() {
         *t += dt;
-        if *t > END_SECONDS {
-            let base = c.parked;
-            park(c, &mut s, base);
-            c.ui.tab = ops::test_tab().unwrap_or(ops::Tab::Debrief);
+        if *t > END_SECONDS && !c.observing && s.menu.over.is_none() {
+            // The tests that look at the board's panes go there.
+            let test = match ops::test_pane() {
+                _ if c.ending => Some(crate::flight_menu::OverChoice::End),
+                Some(_) => Some(crate::flight_menu::OverChoice::End),
+                None => crate::combat::test_end_choice(),
+            };
+            match test {
+                Some(choice) => sortie_over(c, &mut s, choice),
+                None => {
+                    // The debrief's title is long: a line under the page's own.
+                    let title = ts!("fm-mission-over").to_string();
+                    let lines = c.debrief.as_ref().map(|d| d.title.tr()).into_iter().collect();
+                    s.menu.over =
+                        Some(crate::flight_menu::MissionOver { title, lines, intact: false });
+                }
+            }
         }
     }
     // The sky's clock.
@@ -1111,6 +1177,67 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     if c.save_timer > SAVE_EVERY {
         c.save_timer = 0.0;
         c.save();
+    }
+}
+
+/// The sortie is over: to the debrief and the board.
+fn to_board(c: &mut ActiveCampaign, s: &mut Session) {
+    let base = c.parked;
+    park(c, s, base);
+    c.ui.open(ops::test_pane().unwrap_or(Some(ops::Pane::Debrief)));
+}
+
+/// MISSION OVER chosen after the sortie's end: watch on, or the debrief.
+fn sortie_over(c: &mut ActiveCampaign, s: &mut Session, choice: crate::flight_menu::OverChoice) {
+    if choice == crate::flight_menu::OverChoice::End {
+        to_board(c, s);
+    } else {
+        c.observing = true;
+        s.menu.over = None;
+        s.msgs.show(tf!("hud-observing"));
+    }
+}
+
+/// Landed and stopped at a friendly base: the in-flight menu's MISSION OVER asks to rearm, fly
+/// on or end the sortie; after the sortie's end (`tick`) to watch on or see the debrief. The
+/// choice carried out.
+fn mission_over(c: &mut ActiveCampaign, s: &mut Session) {
+    use crate::flight_menu::{MissionOver, OverChoice};
+    let landed = c.landed.filter(|_| c.phase == Phase::Sortie && c.end_timer.is_none());
+    let choice = match s.menu.over_choice.take() {
+        Some(choice) => Some(choice),
+        None if landed.is_some() && s.menu.over.is_none() => crate::combat::test_end_choice(),
+        None => None,
+    };
+    match (choice, landed) {
+        (Some(OverChoice::Rearm), Some(_)) => {
+            if let Some(loadout) = s.loadout.as_deref().cloned() {
+                c.actions.push(Action::Rearm { loadout });
+            }
+        }
+        (Some(OverChoice::Continue), Some(_)) => {
+            c.landed = None;
+            c.crash_timer = 0.0;
+            if let Ok((mut a, _)) = s.player.single_mut() {
+                a.fly_on();
+            }
+        }
+        (Some(OverChoice::End), Some(_)) => {
+            c.actions.push(Action::EndSortie { outcome: 0 });
+            c.landed = None;
+            c.ending = true;
+        }
+        (Some(choice), None) if c.end_timer.is_some() => sortie_over(c, s, choice),
+        (Some(_), None) => {}
+        // Landed: asked (again after a rearm the base could not give).
+        (None, Some(base)) if s.menu.over.is_none() => {
+            let name = s.combat.sim.place_name(base);
+            let mut lines = vec![ts!("ops-ground-crew").to_string()];
+            lines.extend(c.ui.error.as_ref().map(|e| e.tr()));
+            let title = ts!("ops-landed-at", base = name.to_uppercase());
+            s.menu.over = Some(MissionOver { title, lines, intact: true });
+        }
+        (None, _) => {}
     }
 }
 
@@ -1182,6 +1309,7 @@ pub fn preview(o: &stealth_campaign::MissionOffer, base: u16, aircraft: Airframe
         flight: 0,
         position: 0,
         crew: Vec::new(),
+        realistic: false,
     }
 }
 
@@ -1203,11 +1331,22 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
     }
     for a in std::mem::take(&mut c.actions) {
         let result = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route } => {
-                let stores = Stores { stations: loadout.stations(), select: 0 };
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+                let stores = Stores {
+                    stations: loadout.stations(),
+                    select: 0,
+                    realistic: loadout.realistic,
+                };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
-                host.take_mission(sim, me, offer, base, aircraft, Some(stores))
+                host.take_mission(sim, me, offer, base, aircraft, Some(stores)).and_then(
+                    |mut ev| {
+                        if wingman {
+                            ev.extend(host.take_wingman(sim, me, aircraft)?);
+                        }
+                        Ok(ev)
+                    },
+                )
             }
             Action::OrderInsertion { place } => host.order_insertion(sim, me, place),
             Action::RequestSupport { offer } => host.request_support(sim, me, offer),
@@ -1220,7 +1359,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::EndSortie { outcome } => Ok(host.end_sortie(sim, me, outcome)),
             Action::Retask { offer } => host.retask(sim, me, offer),
             Action::Rearm { loadout } => {
-                let stores = Stores { stations: loadout.stations(), select: 0 };
+                let stores = Stores { stations: loadout.stations(), select: 0, ..default() };
                 host.rearm(sim, me, &stores).map(|_| {
                     s.msgs.show(tf!("hud-rearmed"));
                     c.landed = None;
@@ -1232,7 +1371,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::Station(cmd) => host.station(sim, me, cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {
-                    let stores = Stores { stations: l.stations(), select: 0 };
+                    let stores = Stores { stations: l.stations(), select: 0, ..default() };
                     c.take_loadout = Some(l);
                     stores
                 });
@@ -1240,6 +1379,11 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             }
             Action::LeaveAircraft => host.leave_aircraft(sim, me),
             Action::Crew(cmd) => host.crew(sim, me, cmd),
+            Action::Asw(cmd) => sim.asw_command(me.0, cmd).map(|()| Vec::new()),
+            Action::Wing(cmd) => {
+                sim.wing_command(me.0, cmd);
+                Ok(Vec::new())
+            }
         };
         match result {
             Ok(ev) => {
@@ -1276,11 +1420,15 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
     };
     for a in std::mem::take(&mut c.actions) {
         let msg = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route } => {
-                let stores = Stores { stations: loadout.stations(), select: 0 };
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+                let stores = Stores {
+                    stations: loadout.stations(),
+                    select: 0,
+                    realistic: loadout.realistic,
+                };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
-                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores) }
+                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingman }
             }
             Action::OrderInsertion { place } => ToServer::OrderInsertion { place },
             Action::RequestSupport { offer } => ToServer::RequestSupport { offer },
@@ -1301,14 +1449,16 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                     a.ended = None;
                     a.has_flown = false;
                 }
-                ToServer::Rearm { stores: Stores { stations: loadout.stations(), select: 0 } }
+                ToServer::Rearm {
+                    stores: Stores { stations: loadout.stations(), select: 0, ..default() },
+                }
             }
             Action::SelectMission { offer, base } => ToServer::Select { offer, base },
             Action::EditPlan { offer, base, route } => ToServer::Plan { offer, base, route },
             Action::Station(cmd) => ToServer::Station(cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {
-                    let stores = Stores { stations: l.stations(), select: 0 };
+                    let stores = Stores { stations: l.stations(), select: 0, ..default() };
                     c.take_loadout = Some(l);
                     stores
                 });
@@ -1316,11 +1466,13 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             }
             Action::LeaveAircraft => ToServer::LeaveAircraft,
             // The console's aim goes often: one lost is said again by the next.
-            Action::Crew(cmd @ CrewCmd::Aim(_)) => {
+            Action::Crew(cmd @ (CrewCmd::Aim(_) | CrewCmd::Pod(_))) => {
                 client.send_unreliable(&ToServer::Crew(cmd));
                 continue;
             }
             Action::Crew(cmd) => ToServer::Crew(cmd),
+            Action::Asw(cmd) => ToServer::Asw(cmd),
+            Action::Wing(cmd) => ToServer::Wing(cmd),
         };
         client.send(&msg);
     }
@@ -1370,9 +1522,14 @@ pub fn airframe_of(k: crate::aircraft::AircraftKind) -> Airframe {
         crate::aircraft::AircraftKind::CH47 => Airframe::CH47,
         crate::aircraft::AircraftKind::AV8B => Airframe::AV8B,
         crate::aircraft::AircraftKind::F22 => Airframe::F22,
+        crate::aircraft::AircraftKind::FA18E => Airframe::FA18E,
+        crate::aircraft::AircraftKind::EA18G => Airframe::EA18G,
+        crate::aircraft::AircraftKind::A6 => Airframe::A6,
+        crate::aircraft::AircraftKind::F14 => Airframe::F14,
         crate::aircraft::AircraftKind::C5 => Airframe::C5,
         crate::aircraft::AircraftKind::AC130 => Airframe::AC130,
         crate::aircraft::AircraftKind::AH64 => Airframe::AH64,
+        crate::aircraft::AircraftKind::MH60R => Airframe::MH60R,
     }
 }
 
@@ -1389,9 +1546,14 @@ pub fn kind_of(a: Airframe) -> crate::aircraft::AircraftKind {
         Airframe::CH47 => crate::aircraft::AircraftKind::CH47,
         Airframe::AV8B => crate::aircraft::AircraftKind::AV8B,
         Airframe::F22 => crate::aircraft::AircraftKind::F22,
+        Airframe::FA18E => crate::aircraft::AircraftKind::FA18E,
+        Airframe::EA18G => crate::aircraft::AircraftKind::EA18G,
+        Airframe::A6 => crate::aircraft::AircraftKind::A6,
+        Airframe::F14 => crate::aircraft::AircraftKind::F14,
         Airframe::C5 => crate::aircraft::AircraftKind::C5,
         Airframe::AC130 => crate::aircraft::AircraftKind::AC130,
         Airframe::AH64 => crate::aircraft::AircraftKind::AH64,
+        Airframe::MH60R => crate::aircraft::AircraftKind::MH60R,
     }
 }
 
@@ -1565,6 +1727,9 @@ fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start:
     c.parked = Some(base);
     c.landed = None;
     c.end_timer = None;
+    c.observing = false;
+    c.ending = false;
+    s.menu.over = None;
     c.crash_timer = 0.0;
     s.msgs.show(sortie.offer.title.tr_flight());
 }
@@ -1601,6 +1766,7 @@ fn leave(
     if let Some(c) = c {
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
         settings.aircraft = kind_of(c.aircraft);
+        settings.wingman = c.wingman;
         c.save();
         commands.remove_resource::<ActiveCampaign>();
     }

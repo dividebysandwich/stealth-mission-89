@@ -39,6 +39,8 @@ options-keep-time-accel = 時間加速を維持
         加速を変えるのは TIME ボタンと Shift + Z / Shift + X のみ
 options-tooltips = コックピットのツールチップ
     .facts = マウスまたは VR の指先の下にある、コックピットの操作部や表示の説明
+options-kill-cam = 撃破カメラ
+    .facts = 武器が破壊したものを数秒表示します (低空、ミサイル接近中、VR では無効)
 options-player-labels = プレイヤー名
     .facts = マルチプレイ：他のパイロットの名前を機体の上に表示、距離に関係なく
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = アンチエイリアス（MSAA）
     .facts =
         エッジをなめらかに：4x MSAA、VR では 2x（GPU負荷あり）
         オフ：ピクセルのくっきりしたエッジ
+options-section-display = 画面
+options-fullscreen = フルスクリーン
+    .facts = ウィンドウを画面いっぱいに表示します (Alt Enter または F11 でも切り替え)
+options-vsync = 垂直同期
+    .facts = フレームが画面の更新を待ちます: ティアリングなし。オフ: コンピューターが描けるだけのフレーム
+options-fps-cap = フレームレート上限
+    .facts = 1 秒あたりの最大フレーム数: 消費電力・発熱・ファン音を抑えます (ノート PC)
+options-fps-cap-off = オフ
+options-fps-cap-vr = VR ではヘッドセットがフレームレートを決めます
+options-ui-scale = メニューの大きさ
+    .facts = メニューとウィンドウの大きさ (画面に収まる範囲で)。100%: 本来の大きさ
+options-preset = プリセット
+options-preset-low = 低
+    .facts = クラシックな陰影、簡単な雲、重い効果なし: 遅いコンピューター向け
+options-preset-medium = 中
+    .facts = モダンな陰影、中程度の雲、アンチエイリアス・霧・雲の影なし
+options-preset-high = 高
+    .facts = 新しいプレイヤーの設定: モダンな陰影、アンチエイリアス、効果オン
+options-preset-ultra = ウルトラ
+    .facts = すべてオン: 影、点光源、最高の雲とすべての効果、15 km の景色
+options-preset-custom = (カスタム)
+options-detect = 自動検出
+    .facts = 高から始めてこのコンピューターのフレームレートを測り、メニューが滑らかに動くまで詳細を下げます (数秒)
+options-reset = タブをリセット
+    .facts = このタブの設定を初期値に戻します (確認あり)
+options-reset-confirm = { $tab } をリセットしますか?
+    .text = これらの設定は新しいプレイヤーの状態に戻ります。言語、音声、キー割り当てはそのままです。
 options-auto-detail = 地形ディテール自動調整（VR）
     .facts =
         ヘッドセットでは、フレームが遅れている間は街、森、畑の描画距離が縮み、余裕があれば元に戻ります
@@ -97,15 +126,23 @@ options-sun-moon = 太陽と月
     .facts =
         昼は空に太陽、夜は月と星
         月はミッションの月齢を示します
+options-scenery-distance = 風景の表示距離
+    .facts = 遠方の市街地：7–30 km、農地：24–30 km。樹木の距離は変わりません。VRの自動詳細設定により風景の距離が短縮される場合があります。
+options-city-light-distance = 街の灯りの表示距離
+    .facts = 街灯、窓、建物の警告灯の距離を風景の表示距離とは独立して設定します。天候により視認距離が制限される場合があります。
 options-cloud-quality = 雲
 cloud-quality-auto = 自動
     .facts = VRでは低、画面では高
+cloud-quality-billboard = ビルボード
+    .facts = 立体的な雲の代わりに視点を向く平面の雲 (最速)
 cloud-quality-low = 低
     .facts = 解像度3分の1の粗い雲（最速）
 cloud-quality-medium = 中
     .facts = 解像度2分の1、より細かい表示
 cloud-quality-high = 高
     .facts = 最大解像度、最も細かい表示と自己影（GPU時間を使います）
+cloud-quality-ultra = 最高
+    .facts = 雲層、積雲、積乱雲を通り抜けられる立体として描画（GPU時間を最も使います）
 
 ## SOUND
 
@@ -184,6 +221,28 @@ effect-mist = 地面の霧
         砂漠では薄く、嵐では出ません
 effect-cloud-shadows = 雲の影
     .facts = 最新のシェーダー：下の地面に落ちる雲の影
+effect-ground-detail = 地面の細部
+    .facts =
+        最新のシェーダー：平らな地面の表面が近くで見える
+        畑の作物の列、草地の草むら、コンクリートと舗装の粒
+effect-city-lights = 街の灯り
+    .facts =
+        最新のシェーダー：夜の街が柔らかな灯りで輝き、中心ほど密になる
+        高層ビルの窓に明かりがともる
+effect-glass = ガラスの反射
+    .facts =
+        最新のシェーダー：ガラスに空が映る
+        キャノピー、窓、ガラスのビルが太陽と月の光を反射する
+effect-water = 水面の反射
+    .facts =
+        最新のシェーダー：海と湖の波に空が映る
+        太陽と月の光が水面にきらめく
+        穏やかな水面を浅い角度で見ると、船や岸辺、航空機も映る（デスクトップ）
+effect-ocean-waves = 海洋シミュレーション
+    .facts =
+        水面の反射と併用：外洋の波を風のスペクトルからシミュレート
+        機体の周りに本物のうねり、艦船や空母がその上で揺れる
+        オフ：Steam Frame やスマートフォン向けの軽いさざ波の海
 effect-vapour = ベイパーとダウンウォッシュ
     .facts =
         急旋回で翼端からベイパーが引く
@@ -237,6 +296,7 @@ language-offer-question = ブラウザの言語：{ $language }。この言語�
 language-offer-yes = はい
 language-offer-no = いいえ
 language-offer-never = 今後は確認しない
+detail-benchmark-lowered = このデバイスのフレームレートに合わせてグラフィックの詳細を下げました。オプション > グラフィックで再び上げられます。
 effect-sunbeams = 太陽光線
     .facts = まばらな曇りの切れ間から差す日の光の筋
 options-msaa-forced = ピクセル化 (レトロ) がオンの間はオフ
@@ -246,6 +306,8 @@ options-volume-atc = ATC音声
     .facts = 音声ATCの呼び出し。無線音量の一部です
 options-volume-music = 音楽
     .facts = メインメニューの音楽
+options-radio-ducking = 無線時の音量低下
+    .facts = 無線で声が流れている間 (ATC、僚機、他のプレイヤー)、エンジン音と効果音をどれだけ下げるか。0%: 下げない
 options-section-atc = 音声ATC
 options-section-radio = 協力無線
 options-push-to-talk = プッシュトゥトーク
@@ -272,6 +334,7 @@ options-atc = 航空管制
     .facts =
         友軍飛行場でのタワー、アプローチ、GCAの無線呼び出し
         離陸許可、オーバーヘッドブレーク、低い雲や視界不良でのトークダウン
+        空母の着艦信号士官：ボールコール、修正指示、ウェーブオフ
 options-pixel-block = ピクセル化のブロックサイズ
     .facts = ブロックの一辺、画面ピクセル単位 (2：細かい、5：粗い)
 effect-pixelize = ピクセル化

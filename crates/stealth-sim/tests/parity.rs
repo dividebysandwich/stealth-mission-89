@@ -100,13 +100,14 @@ fn frame_line(sim: &Sim, events: &[SimEvent]) -> String {
         h = fnv(h, &format!("{i} {} {} {}", o.flags, o.alert, o.unit_type));
     }
     for u in sim.units() {
-        // Without the Patriot launchers' ready rounds, the vehicles' fine positions and the
-        // gone flag (added later; always 0, None and false here), under the types' names from
-        // before they took armour.
+        // Without the Patriot launchers' ready rounds, the vehicles' fine positions, the gone
+        // flag and the supplies cut (added later; always 0, None, false and 0 here), under the
+        // types' names from before they took armour.
         let line = format!("{u:?}")
             .replace(", rounds: 0", "")
             .replace(", fine: None", "")
-            .replace(", gone: false", "");
+            .replace(", gone: false", "")
+            .replace(", cut: 0", "");
         h = fnv(h, &line.replace("GroundUnit", "AaaUnit").replace("GroundKind", "AaaKind"));
     }
     let _ = write!(
@@ -283,34 +284,34 @@ fn campaign_run() -> u64 {
 #[test]
 fn single_player_parity() {
     const GOLDEN: &[u64] = &[
-        0xdaf332a259a23301,
-        0x3ae2b14595efb189,
-        0x6f4e26ab218db7ef,
-        0xb92b7d5331cd5932,
-        0xcb956320ed773b32,
-        0xf3a12dd6f3b0be80,
+        0xa3583fea5eb2e362,
+        0xed4a2e21395fa722,
+        0x79922fe77da01fff,
+        0x74981d3e3cb3b950,
+        0x233e803c00b7ce8d,
+        0xfcb15921182a1f68,
         0x6204b36206eebdaf,
-        0x1ea12cc91d8ee45d,
-        0xa63b1a8b438a7c5c,
-        0x9e2f5b5a98a55784,
+        0x328caf54ebc80162,
+        0xcae43259c79b64f6,
+        0xba1ad7b017adabe3,
         0x0a31aaeb4830c771,
-        0x715f2f1c939ee20e,
-        0xedec0d3e04eefb7c,
-        0xa50cc78645767b98,
-        0x2abb41d961425a3c,
-        0x04a21d9c9a0b4327,
-        0x875cc146fdf77e33,
-        0x6c96048274ab30d0,
-        0xdc04984802aa000d,
-        0x1f957a21ebefa598,
-        0x3c93cd745fd347ca,
-        0x497157043cfc636c,
-        0x0da46a66800dc23c,
-        0xecb49a696354a0b7,
-        0xc959a89617790e63,
-        0xf7b4a4c462fba7bb,
-        0xd50cffa31af2ad2c,
-        0x9c8f1a731d9422b0,
+        0x0d9f4886d432a1f4,
+        0x02ee61d6490a630c,
+        0xc0fffa2dc54e980d,
+        0xf00004c66aefd12e,
+        0xd7d9fdfd97f7e380,
+        0x798fd9436cbcad3b,
+        0xadeac429204dc9c9,
+        0xaf9ada23aa4d594e,
+        0xd20bb1850f45246b,
+        0x4492427166e9e08e,
+        0x10f285f008caabe0,
+        0xde2e609a870fd380,
+        0x6401ca96bb12129c,
+        0xb65150ae9172d68c,
+        0x25e99d10fcc88c1b,
+        0x78bc0a196b4bb258,
+        0x25da7b9d5cfce308,
     ];
     let mut got = missions();
     got.push(campaign_run());
@@ -323,15 +324,15 @@ fn single_player_parity() {
 #[test]
 fn ai_flight_parity() {
     const GOLDEN: &[u64] = &[
-        0xf86c9ccc2a4c02e5,
-        0x7b0013c70daf69cb,
+        0x3e96fc39200522af,
+        0x242c1453fe286752,
         0x7bd690fe1aa44370,
-        0x81d92da629790f13,
-        0x3bbdb9d71f6fbbee,
-        0xca736a6e0e50101f,
-        0xe55557486fff005e,
-        0x44905f98ebc30404,
-        0x4c63b2325ce3f401,
+        0x22890021c3f0f1e2,
+        0x6956db5d9701fbf1,
+        0x06c86a8c060e8190,
+        0xa8c2041ba65fee06,
+        0x1b2a5fded34ee0a9,
+        0x619596349a858cac,
     ];
     let d = data();
     let mut got = Vec::new();

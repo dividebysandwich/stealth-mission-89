@@ -3,6 +3,8 @@
 # アビオニクス固有の語（CCIP、THR、KM、MAXなど）は英語のままです。
 
 hud-no-ejection-seat = 射出座席なし
+hud-catapult-power = 発艦のため最大推力
+hud-catapult-wait = カタパルト待機中
 hud-waypoint-reached = ウェイポイント { $waypoint } 到達
 hud-select-camera = カメラ選択
 hud-open-bay = ベイを開く
@@ -12,6 +14,7 @@ hud-target-in-view = 目標視界内
 hud-aim-at-target = 目標に照準
 hud-photo = 撮影 { $state }
 hud-rearmed = 再武装・給油完了
+hud-observing = 観戦中 - メニューからミッションを終了
 hud-landed-rearm = 着陸 - 再武装するか出撃を終了
 hud-divert-accept = 任務変更：{ $title } - { $key } で受諾
 hud-objective-achieved = 目標達成
@@ -26,7 +29,6 @@ end-kills = 撃破：航空機{ $air }、地上目標{ $ground }
 end-time = 任務時間 { $time }
 end-damage = 被害：被弾{ $hits }
 end-training = 訓練ミッション
-end-press-any-key = 任意のキーを押してください
 
 ## 墜落したパイロットのパネル
 
@@ -52,3 +54,12 @@ st-select-track = 先にトラックを選択してください
 hud-auto-hover = 自動ホバリング
 hud-hover-too-fast = ホバリングには速すぎます ({ $knots } KT 超)
 csar-abort = 中止
+radio-wing-title = 僚機
+radio-wing-engage = 私の目標を攻撃
+radio-wing-sams = SAMを攻撃
+radio-wing-cover = 援護しろ
+radio-wing-rejoin = 編隊に戻れ
+radio-wing-rtb = 基地へ帰投
+radio-wing-trail = トレイル隊形
+radio-wing-spread = スプレッド隊形
+radio-wing-callsign = 2番機

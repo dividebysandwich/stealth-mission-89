@@ -11,6 +11,8 @@
 //! * So do the other pilots' (coop) missiles and damaged aircraft.
 //! * Pulling hard (`Effects::vapour`) the player's wingtips trail short vortices of vapour,
 //!   sooner in moist air than over the deserts.
+//! * A Phoenix's trail is a wake: flying through it shakes the aircraft ([`WakeTurbulence`],
+//!   felt through `shake`, the VR controllers and a force feedback stick).
 
 use std::collections::HashMap;
 
@@ -25,7 +27,7 @@ use bevy::render::render_resource::{
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
-use stealth_sim::{N_PROJ, fflags};
+use stealth_sim::fflags;
 
 use crate::combat::{Combat, CombatSystems, unit_position};
 use crate::flight::{Aircraft, Player};
@@ -54,13 +56,21 @@ impl Plugin for TrailsPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<TrailMaterial>::default())
             .init_resource::<Trails>()
+            .init_resource::<WakeTurbulence>()
             .add_systems(OnExit(AppState::Flight), cleanup)
+            .add_systems(OnExit(AppState::Menu), cleanup)
             .add_systems(
                 Update,
                 update_trails
                     .run_if(resource_exists::<Combat>)
                     .after(CombatSystems)
                     .run_if(in_state(AppState::Flight)),
+            )
+            .add_systems(
+                Update,
+                scene_contrails
+                    .run_if(resource_exists::<crate::palette::Palette>)
+                    .run_if(in_state(AppState::Menu)),
             );
     }
 }
@@ -143,6 +153,19 @@ const SMOKE: Style = Style {
     fade_in: 0.0,
 };
 
+/// A strike missile's rocket booster (the Flamingo's off its ramp): a thick white column.
+const BOOSTER_SMOKE: Style = Style {
+    colour: 7,
+    opacity: 0.85,
+    width: (1.5, 16.0),
+    grow: 25.0,
+    fade_after: 15.0,
+    fade: 45.0,
+    spacing: 10.0,
+    head_alpha: 1.0,
+    fade_in: 0.0,
+};
+
 const CONTRAIL: Style = Style {
     colour: 15,
     opacity: 0.6,
@@ -211,10 +234,14 @@ fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]
         F117 => (6.6, 3.5),
         F16 => (4.7, 1.5),
         F22 => (6.8, 3.7),
+        FA18E | EA18G => (6.6, 3.2),
         A10 => (8.7, 0.5),
+        A6 => (8.1, 1.1),
+        // The tips from 20 to 68 degrees of sweep (the swept span 11.2 m).
+        F14 => (9.6 - 4.0 * sweep, 2.6 + 4.2 * sweep),
         AV8B => (4.5, 1.6),
         Tornado => (6.9 - 2.6 * sweep, 1.0 + 1.5 * sweep),
-        UH60 | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
+        UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
     };
     Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])
 }
@@ -240,6 +267,86 @@ enum Source {
     RemoteMissile((u8, u8), i32),
     /// Another pilot's damaged aircraft (heavy smoke).
     RemoteSmoke(u8, bool),
+    /// An aircraft of the menu's scene (`Contrails`) and its engine.
+    Scene(Entity, usize),
+    /// A 70 mm rocket (its id) while its motor burns.
+    Rocket(u16),
+    /// A strike missile (flight unit) while its motor or booster burns.
+    StrikeMissile(usize),
+}
+
+/// On an aircraft of the menu's scene: it trails contrails from these points (its frame,
+/// metres; its `Transform`'s rotation turns them, not its scale).
+#[derive(Component)]
+pub struct Contrails(pub Vec<Vec3>);
+
+/// A menu scene's missile or rocket: smoke from these points (model frame, m), as a missile's
+/// in flight.
+#[derive(Component)]
+pub struct SceneSmoke(pub Vec<Vec3>);
+
+/// The menu scene's contrails: wider than in flight, as they are only ever seen from far below,
+/// and lasting longer.
+const SCENE_CONTRAIL: Style = Style {
+    colour: 15,
+    opacity: 0.55,
+    width: (3.0, 45.0),
+    grow: 60.0,
+    fade_after: 40.0,
+    fade: 80.0,
+    spacing: 150.0,
+    head_alpha: 0.0,
+    fade_in: 0.0,
+};
+
+/// The contrails of the menu scene's aircraft that have `Contrails`.
+#[allow(clippy::too_many_arguments)]
+fn scene_contrails(
+    mut commands: Commands,
+    mut trails: ResMut<Trails>,
+    time: Res<Time>,
+    palette: Res<crate::palette::Palette>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<TrailMaterial>>,
+    mut visibility: Query<&mut Visibility>,
+    aircraft: Query<(Entity, &WorldPos, &Transform, &Contrails)>,
+    smoke: Query<(Entity, &WorldPos, &Transform, &SceneSmoke)>,
+) {
+    // A scene's smoke keys after its contrails (`SMOKE_KEYS` on).
+    const SMOKE_KEYS: usize = 64;
+    let emitters = aircraft
+        .iter()
+        .flat_map(|(e, pos, tf, c)| {
+            c.0.iter().enumerate().map(move |(k, &o)| {
+                (Source::Scene(e, k), &SCENE_CONTRAIL, pos.0 + (tf.rotation * o).as_dvec3())
+            })
+        })
+        .chain(smoke.iter().flat_map(|(e, pos, tf, c)| {
+            c.0.iter().enumerate().map(move |(k, &o)| {
+                (Source::Scene(e, SMOKE_KEYS + k), &SMOKE, pos.0 + (tf.rotation * o).as_dvec3())
+            })
+        }))
+        .collect();
+    let mut ctx = Ribbons {
+        commands: &mut commands,
+        meshes: &mut meshes,
+        materials: &mut materials,
+        globals: &palette.globals,
+        sim_objects: false,
+    };
+    for (e, drawn) in drive(&mut trails, emitters, time.elapsed_secs(), &mut ctx) {
+        show(&mut visibility, e, drawn);
+    }
+}
+
+/// What `drive` builds the ribbons with.
+struct Ribbons<'a, 'w, 's> {
+    commands: &'a mut Commands<'w, 's>,
+    meshes: &'a mut Assets<Mesh>,
+    materials: &'a mut Assets<TrailMaterial>,
+    globals: &'a Handle<ShaderBuffer>,
+    /// The ribbons are flight's (`sim_render::SimObject`).
+    sim_objects: bool,
 }
 
 struct Trail {
@@ -252,6 +359,8 @@ struct Trail {
     points: Vec<(DVec3, f32)>,
     /// The emitter's position this frame (None once detached).
     head: Option<DVec3>,
+    /// A big missile's (the Phoenix's): its fresh part is turbulent air.
+    wake: bool,
 }
 
 impl Trail {
@@ -321,7 +430,7 @@ impl Trail {
 }
 
 #[derive(Resource, Default)]
-struct Trails {
+pub struct Trails {
     /// Trails with a live emitter.
     active: HashMap<Source, Trail>,
     /// Trails left behind, fading out.
@@ -330,16 +439,63 @@ struct Trails {
     materials: Vec<((u8, u32), Handle<TrailMaterial>)>,
 }
 
-/// Missiles trail smoke; bombs (28..30, the CBU-105) and dropped equipment (38) do not.
+/// Missiles trail smoke; bombs (28..30, the CBU-105, the JSOW), the MALD's small jet and
+/// dropped equipment (38) do not.
 pub fn is_missile(spec: i32) -> bool {
-    !matches!(spec, 28..=30 | 38 | stealth_sim::CBU105_SPEC)
+    !matches!(
+        spec,
+        28..=30 | 38 | stealth_sim::CBU105_SPEC | stealth_sim::JSOW_SPEC | stealth_sim::MALD_SPEC
+    )
 }
 
 fn cleanup(mut commands: Commands, mut trails: ResMut<Trails>) {
-    for t in trails.active.values().chain(&trails.detached) {
-        commands.entity(t.entity).try_despawn();
+    trails.clear(&mut commands);
+}
+
+/// The wake's reach from a trail's line (m) and how long its air stays turbulent (s).
+const WAKE_RADIUS: f64 = 30.0;
+const WAKE_LIFE: f32 = 10.0;
+
+/// How hard the wake of a missile shakes the player's aircraft this frame (0 none .. 1 in the
+/// middle of a fresh one; `update_trails`): `shake`, the VR controllers' haptics and a force
+/// feedback stick add it to the stall buffet's.
+#[derive(Resource, Default)]
+pub struct WakeTurbulence(pub f32);
+
+impl Trails {
+    /// How deep into a wake (a Phoenix's trail) a point is: 1 on the line of a fresh one, none
+    /// `WAKE_RADIUS` off it or once its air is `WAKE_LIFE` old.
+    pub fn wake_at(&self, at: DVec3, now: f32) -> f32 {
+        let mut worst = 0.0f32;
+        for t in self.active.values().chain(&self.detached).filter(|t| t.wake) {
+            let head = t.head.map(|h| (h, now));
+            let pts: Vec<(DVec3, f32)> = t.points.iter().copied().chain(head).collect();
+            for w in pts.windows(2) {
+                let ((a, ta), (b, tb)) = (w[0], w[1]);
+                let age = now - ta.max(tb);
+                if age >= WAKE_LIFE {
+                    continue;
+                }
+                let ab = b - a;
+                let k = ((at - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                let d = (at - (a + ab * k)).length();
+                if d >= WAKE_RADIUS {
+                    continue;
+                }
+                let near = (1.0 - d / WAKE_RADIUS) as f32;
+                worst = worst.max(near * near * (1.0 - age / WAKE_LIFE));
+            }
+        }
+        worst
     }
-    *trails = Trails::default();
+
+    /// Every trail goes (a menu scene's at its end).
+    pub fn clear(&mut self, commands: &mut Commands) {
+        for t in self.active.values().chain(&self.detached) {
+            commands.entity(t.entity).try_despawn();
+        }
+        *self = Trails::default();
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -355,6 +511,7 @@ fn update_trails(
     settings: Res<crate::settings::Settings>,
     mut visibility: Query<&mut Visibility>,
     theater: Option<Res<crate::world::Theater>>,
+    mut wake: ResMut<WakeTurbulence>,
 ) {
     let trails = &mut *trails;
     let sim = &combat.sim;
@@ -379,8 +536,7 @@ fn update_trails(
         }
     }
     let projs = sim.projectiles();
-    for s in 0..N_PROJ {
-        let m = projs[s];
+    for (s, &m) in projs.iter().enumerate() {
         // Smoke while the motor burns, from where the missile is drawn.
         if m.ttl == 0 || !is_missile(m.spec) || !m.motor_visible() {
             continue;
@@ -388,6 +544,18 @@ fn update_trails(
         if let Some((pos, _)) = crate::sim_render::projectile_pose(&combat, s) {
             emitters.push((Source::Missile(s, m.spec), &SMOKE, pos));
         }
+    }
+    // The 70 mm rockets while their motors burn, where they are drawn.
+    for r in sim.rockets().rockets.iter().filter(|r| r.burning()) {
+        emitters.push((Source::Rocket(r.id), &SMOKE, crate::rockets::drawn_at(&combat, r)));
+    }
+    // Strike missiles with their motor (or the Flamingo's booster) burning.
+    for (i, u, _) in sim.active_aircraft() {
+        let Some((true, booster)) = sim.strike_missile_motor(i) else { continue };
+        let prev = combat.prev_flights.get(i);
+        let (east, north, alt) = unit_position(prev, &u, alpha);
+        let style = if booster { &BOOSTER_SMOKE } else { &SMOKE };
+        emitters.push((Source::StrikeMissile(i), style, wu_to_bevy(east, north, alt)));
     }
     for (i, u, _) in sim.active_aircraft() {
         if u.flags & fflags::DESTROYED != 0 || (u.wx == 0 && u.wy == 0) || u.alt < CONTRAIL_VIEW_Z {
@@ -452,6 +620,37 @@ fn update_trails(
         }
     }
 
+    let mut ctx = Ribbons {
+        commands: &mut commands,
+        meshes: &mut meshes,
+        materials: &mut materials,
+        globals: &palette.globals,
+        sim_objects: true,
+    };
+    for (e, drawn) in drive(trails, emitters, now, &mut ctx) {
+        show(&mut visibility, e, drawn);
+    }
+    // The player's aircraft in a missile's wake.
+    wake.0 = player.single().map_or(0.0, |(a, pos)| {
+        if a.ended.is_some() || a.on_ground { 0.0 } else { trails.wake_at(pos.0, now) }
+    });
+}
+
+/// Shows a ribbon once it has a segment (empty meshes upset some GPU drivers).
+fn show(visibility: &mut Query<&mut Visibility>, e: Entity, drawn: bool) {
+    if let Ok(mut v) = visibility.get_mut(e) {
+        v.set_if_neq(if drawn { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// Grows the trails of this frame's emitters, detaches those whose emitter is gone and
+/// rebuilds the ribbons: each ribbon and whether it is drawn.
+fn drive(
+    trails: &mut Trails,
+    emitters: Vec<(Source, &'static Style, DVec3)>,
+    now: f32,
+    ctx: &mut Ribbons,
+) -> Vec<(Entity, bool)> {
     // Detach the trails whose emitter is gone.
     let live: Vec<Source> = emitters.iter().map(|e| e.0).collect();
     let gone: Vec<Source> = trails.active.keys().filter(|k| !live.contains(k)).copied().collect();
@@ -469,32 +668,36 @@ fn update_trails(
             let material = match trails.materials.iter().find(|(k, _)| *k == key) {
                 Some((_, m)) => m.clone(),
                 None => {
-                    let m = materials.add(TrailMaterial {
+                    let m = ctx.materials.add(TrailMaterial {
                         params: Vec4::new(style.colour as f32, style.opacity, 0.0, 0.0),
-                        globals: palette.globals.clone(),
+                        globals: ctx.globals.clone(),
                     });
                     trails.materials.push((key, m.clone()));
                     m
                 }
             };
-            let mesh = meshes
+            let mesh = ctx
+                .meshes
                 .add(Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default()));
-            let entity = commands
-                .spawn((
-                    crate::sim_render::SimObject,
-                    Mesh3d(mesh.clone()),
-                    MeshMaterial3d(material),
-                    WorldPos(p),
-                    Transform::default(),
-                    // Shown once the ribbon has a segment (empty meshes upset some GPU drivers).
-                    Visibility::Hidden,
-                    NoFrustumCulling,
-                    bevy::light::NotShadowCaster,
-                ))
-                .id();
+            let mut entity = ctx.commands.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material),
+                WorldPos(p),
+                Transform::default(),
+                // Shown once the ribbon has a segment (empty meshes upset some GPU drivers).
+                Visibility::Hidden,
+                NoFrustumCulling,
+                bevy::light::NotShadowCaster,
+            ));
+            if ctx.sim_objects {
+                entity.insert(crate::sim_render::SimObject);
+            }
+            let entity = entity.id();
+            let wake = matches!(src, Source::Missile(_, s) | Source::RemoteMissile(_, s)
+                if s == stealth_sim::PHOENIX_SPEC);
             trails.active.insert(
                 src,
-                Trail { entity, mesh, style, anchor: p, points: vec![(p, now)], head: None },
+                Trail { entity, mesh, style, anchor: p, points: vec![(p, now)], head: None, wake },
             );
         }
         let t = trails.active.get_mut(&src).unwrap();
@@ -507,16 +710,51 @@ fn update_trails(
     trails.detached.retain(|t| {
         let keep = t.alive(now);
         if !keep {
-            commands.entity(t.entity).try_despawn();
+            ctx.commands.entity(t.entity).try_despawn();
         }
         keep
     });
+    let mut shown = Vec::new();
     for t in trails.active.values_mut().chain(trails.detached.iter_mut()) {
         t.prune(now);
         let drawn = t.drawable()
-            && meshes.get_mut(&t.mesh).map(|mut mesh| t.rebuild(&mut mesh, now)).is_some();
-        if let Ok(mut v) = visibility.get_mut(t.entity) {
-            v.set_if_neq(if drawn { Visibility::Inherited } else { Visibility::Hidden });
+            && ctx.meshes.get_mut(&t.mesh).map(|mut mesh| t.rebuild(&mut mesh, now)).is_some();
+        shown.push((t.entity, drawn));
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn trail(points: Vec<(DVec3, f32)>, wake: bool) -> Trail {
+        Trail {
+            entity: Entity::PLACEHOLDER,
+            mesh: Handle::default(),
+            style: &SMOKE,
+            anchor: DVec3::ZERO,
+            points,
+            head: None,
+            wake,
         }
+    }
+
+    /// A Phoenix's fresh trail shakes hardest on its line, less off it, none 30 m off or once
+    /// its air is 10 s old; another missile's trail is no wake.
+    #[test]
+    fn a_phoenix_trail_is_a_wake() {
+        let line = vec![(DVec3::ZERO, 10.0), (DVec3::new(0.0, 0.0, -1000.0), 10.0)];
+        let mut t = Trails::default();
+        t.detached.push(trail(line.clone(), true));
+        let on = t.wake_at(DVec3::new(0.0, 0.0, -500.0), 10.0);
+        let off = t.wake_at(DVec3::new(15.0, 0.0, -500.0), 10.0);
+        assert!((on - 1.0).abs() < 1e-3 && (0.2..0.3).contains(&off), "{on} {off}");
+        assert_eq!(t.wake_at(DVec3::new(31.0, 0.0, -500.0), 10.0), 0.0);
+        assert!(t.wake_at(DVec3::new(0.0, 0.0, -500.0), 15.0) < 0.6);
+        assert_eq!(t.wake_at(DVec3::new(0.0, 0.0, -500.0), 20.5), 0.0);
+        let mut other = Trails::default();
+        other.detached.push(trail(line, false));
+        assert_eq!(other.wake_at(DVec3::new(0.0, 0.0, -500.0), 10.0), 0.0);
     }
 }

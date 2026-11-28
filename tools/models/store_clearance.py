@@ -6,7 +6,8 @@ aircraft.py) clear the airframe, each other and the ground:
 For every jet, every station and every load it takes (its rack and all its rounds), the posed
 meshes must not cut into the airframe (its body, parts and pylons; the Tornado's at full forward
 and full aft sweep), nor into the gear when down, nor reach below the ground under the wheels,
-no two stations' loads may cut into each other (but those never loaded together), nor the rounds
+no two stations' loads may cut into each other (but those never loaded together, nor a long
+store and the station it takes too), nor the rounds
 of one load (the racks') into each other. Prints each failure and exits
 non-zero if there are any.
 """
@@ -30,9 +31,13 @@ import aircraft  # noqa: E402
 K = aircraft.K
 # The ground under the wheels (m below the origin), the Harrier's along its nose-up attitude.
 GROUND = {23: lambda y: aircraft.F16_GROUND, 32: lambda y: aircraft.A10_GROUND, 45: lambda y: aircraft.TORNADO_GROUND,
-          47: lambda y: aircraft.harrier_ground(y)}
-# Full aft sweep of the Tornado's outer wings (degrees from fully forward).
-SWEEP = 42.0
+          47: lambda y: aircraft.harrier_ground(y), 79: lambda y: aircraft.FA18E_GROUND,
+          81: lambda y: aircraft.FA18E_GROUND, 27: lambda y: aircraft.A6_GROUND,
+          5: lambda y: aircraft.F14_GROUND}
+# Full aft sweep of the swing-wing jets' outer wings (degrees from fully forward): the
+# Tornado's, the F-14's (68 degrees, 48.9 in the model: its stores hang from the gloves
+# and the body, which the wings sweep past).
+SWEEP = {45: [42.0], 5: [48.9]}
 # The least gap (m) between a store and the ground under the wheels.
 GROUND_GAP = 0.10
 
@@ -131,7 +136,7 @@ def rounds_only(table, jet, frames, st, w, inset=0.0, only=None):
 def check(table):
     failures = []
     for jet in sorted(int(j) for j in table["jets"]):
-        sweeps = [0.0, SWEEP] if jet == 45 else [0.0]
+        sweeps = [0.0] + SWEEP.get(jet, [])
         stations = table["jets"][str(jet)]
         for sweep in sweeps:
             body, gear, frames = airframe(jet, sweep)
@@ -159,6 +164,10 @@ def check(table):
                 if b["station"] in a["excludes"] or abs(wa.x - wb.x) > 1.6 * K:
                     continue
                 for wa, wb in itertools.product(a["loads"], b["loads"]):
+                    # A long store taking the other station too: never loaded together.
+                    if (b["station"] in a.get("takes", {}).get(wa, [])
+                            or a["station"] in b.get("takes", {}).get(wb, [])):
+                        continue
                     ta = tree(load_tris(table, jet, frames, a["station"], int(wa)))
                     tb = tree(load_tris(table, jet, frames, b["station"], int(wb)))
                     if ta.overlap(tb):

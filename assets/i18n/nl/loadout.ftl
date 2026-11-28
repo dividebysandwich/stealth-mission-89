@@ -3,6 +3,7 @@
 loadout-none = Geen
 loadout-briefed = BRIEFING
     .facts = De stores waarmee de missie is gebriefd
+loadout-own = Je eigen bewapening: die komt terug bij de volgende missies van deze soort met dit toestel. { loadout-briefed } zet die van de missie terug.
 loadout-clear = LEEGMAKEN
     .facts = Elk ophangpunt leeg
 loadout-done = KLAAR
@@ -14,6 +15,9 @@ loadout-out-of-stock = Geen voorraad voor deze missie
 loadout-mirror = Aan beide kanten hetzelfde
     .facts = Laadt ook { $station }
 loadout-stores = Wapenlasten
+loadout-realistic-f117 = Realistische F-117A-bewapening
+loadout-stations = Stations
+loadout-click-drawing = Of klik op een station in de tekening
 loadout-needs-equipment = De missie heeft haar camera of speciale uitrusting nodig
 
 ## Waar elk wapen voor dient (wapentypes 0 tot 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Linker zijschacht (Sidewinder)
 hardpoint-f22-left-main-bay = Hoofdschacht, linkerhelft
 hardpoint-f22-right-main-bay = Hoofdschacht, rechterhelft
 hardpoint-f22-right-side-bay = Rechter zijschacht (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, rechter binnenvleugel
+hardpoint-fa18e-10-right-outer-wing = Station 10, rechter buitenvleugel
+hardpoint-fa18e-11-right-wingtip = Station 11, rechter vleugeltip
+hardpoint-a6-1-left-outer-wing = Station 1, linker buitenvleugel
+hardpoint-a6-2-left-inner-wing = Station 2, linker binnenvleugel
+hardpoint-a6-4-right-inner-wing = Station 4, rechter binnenvleugel
+hardpoint-a6-5-right-outer-wing = Station 5, rechter buitenvleugel
+hardpoint-f14-1a-left-shoulder = Station 1A, linker schouderrail
+hardpoint-f14-1b-left-glove = Station 1B, linker vleugelwortelpyloon
+hardpoint-f14-2-left-nacelle = Station 2, linker motorgondel
+hardpoint-f14-3-left-front-tunnel = Station 3, voorste tunnel, links
+hardpoint-f14-4-left-rear-tunnel = Station 4, achterste tunnel, links
+hardpoint-f14-5-right-rear-tunnel = Station 5, achterste tunnel, rechts
+hardpoint-f14-6-right-front-tunnel = Station 6, voorste tunnel, rechts
+hardpoint-f14-7-right-nacelle = Station 7, rechter motorgondel
+hardpoint-f14-8b-right-glove = Station 8B, rechter vleugelwortelpyloon
+hardpoint-f14-8a-right-shoulder = Station 8A, rechter schouderrail
 hardpoint-c5-hold = Laadruim (afwerppallets)
+hardpoint-ch47-cabin = Cabine (parachutisten)
 weapon-role-21 = Lucht-lucht, infraroodgeleiding, zeer kort bereik
 employment-21 = Bereik: 1-6 km, verder frontaal
 loadout-none-in-stock = (niet op voorraad)
@@ -162,9 +184,74 @@ loadout-empties = Maakt station { $stations } leeg bij het laden
 loadout-empties-two = Maakt stations { $first } en { $second } leeg bij het laden
 hardpoint-oh58-left-pylon = Linker wapenpylon
 hardpoint-oh58-right-pylon = Rechter wapenpylon
+hardpoint-mh60r-left-outer = Linker buitenstation (Hellfire-lanceerder)
+hardpoint-mh60r-left-inner = Linker binnenstation
+hardpoint-mh60r-right-inner = Rechter binnenstation
 weapon-role-22 = Machinegeweerpod: wordt als het kanon afgevuurd, langs de neus
 employment-22 = Bereik: tot 1,5 km, 500 patronen per pod
 weapon-role-23 = Wapen met sensorontsteking: veertig skeets vuren omlaag op de voertuigen eronder
 employment-23 =
     Geleid naar het punt dat bij het lossen met de richtpod is gemarkeerd
     Lossen: boven de openingshoogte op de SMS-pagina (500-3.000 ft)
+weapon-role-24 = Lichte torpedo: daalt aan een parachute, zoekt onder water en stuurt naar een onderzeeboot
+employment-24 =
+    Geprogrammeerd op de WPN-pagina van de sensoroperator: koers, activeringsvertraging, zoekpatroon
+    Lossen: boven water, onder 300 ft en 100 kt
+weapon-role-25 = Stand-off-raket tegen gronddoelen: vliegt naar het doel, daarna stuurt de piloot hem op het zoekerbeeld
+employment-25 =
+    Geprogrammeerd op de SLAM-pagina: kruishoogte, zoekerafstand, primair of secundair doel
+    Bereik: tot 250 km, vier tegelijk in de lucht
+weapon-role-26 = Glijbom: glijdt naar het aangewezen punt; het bereik groeit met afwerphoogte en snelheid
+employment-26 =
+    Gericht op het punt van de pod of de grondvergrendeling, anders op het primaire doel
+    Bereik: zo'n 20 km laag, tot 130 km van grote hoogte; de luchtverdediging kan hem neerschieten
+weapon-role-27 = Lokdoel vanuit de lucht: vliegt met de signatuur van een vliegtuig de luchtverdediging in en trekt haar raketten aan
+employment-27 =
+    Vliegt naar het aangewezen punt en dan rechtdoor, tot 10 minuten
+    Onschadelijk voor doelen
+weapon-role-28 = Parachutisten: een stick soldaten om af te werpen boven een plaats die ze innemen
+employment-28 =
+    Uit de deuren van de C-5 (twee sticks) of over de laadklep van de CH-47 (één stick) boven de dropzone
+    Springen tussen 500 en 1500 ft boven de grond, onder 150 kt; het grootste deel van een stick moet in de zone landen
+weapon-role-29 = Tactische stoorpod: brengt de gestoorde radars terug tot hun doorbrandafstand
+employment-29 =
+    Ingesteld op de JAM-pagina: per pod een radar of sector, aan of uit
+    Storen maakt je van verder weg zichtbaar
+weapon-role-30 = Vliegveldaanvalscontainer: legt kraterbommetjes en antitankmijnen aan parachutes over een strook van 500 m
+employment-30 =
+    Blijft aan de pyloon en werpt twee seconden lang af; vlieg horizontaal en laag over het doel
+    Vanaf hooguit 1000 ft boven de grond; drie kraters sluiten een baan, de mijnen wachten op voertuigen
+weapon-role-31 = Ongeleide 70 mm-raketten in een houder: paren of salvo's tegen voertuigen en troepen in het open veld
+employment-31 =
+    Richt met het raketvizier (CCIP): het toont waar een nu afgevuurde raket inslaat
+    Druk voor een paar, houd vast voor een salvo; het best vanuit een ondiepe duik binnen 4 km
+weapon-role-32 = Lasergeleide 70 mm-raketten: elke raket stuurt naar de laservlek van de doelaanwijspod
+employment-32 =
+    Richt de pod op het doel en vuur langs de neus; ze draaien naar de vlek
+    Tot 6 km; houd de pod op het doel tot de inslag
+weapon-role-33 = Vrijvallende bom van 1000 lb
+weapon-role-34 = Vrijvallende bom van 2000 lb
+weapon-role-35 = Anti-radarraket: radars en SAM-stellingen, op korte afstand
+employment-35 =
+    Bereik: 9-20 km
+    Lancering: 3.000-10.000 ft
+weapon-role-36 = Ongeleide 127 mm-raketten in een houder: paren of salvo's tegen voertuigen en troepen in het open veld
+employment-36 =
+    Richt met het raketvizier (CCIP): het toont waar een nu afgevuurde raket inslaat
+    Druk voor een paar, houd vast voor een salvo; het best vanuit een ondiepe duik binnen 6 km
+weapon-role-37 = Anti-radarraket op basis van de Sidewinder: radars en SAM-stellingen, vanuit een helikopter of laag
+employment-37 =
+    Bereik: 1-10 km
+    Onder 1.000 ft klimt hij op en duikt van bovenaf op de radar
+# AIM-54C Phoenix
+weapon-role-38 = Lucht-lucht, radargeleid, groot bereik: tot zes doelen tegelijk
+employment-38 =
+    Bereik: 2-76 km, verder van voren
+    De radar geleidt hem op zijn spoor; zijn eigen zoekkop vanaf 10 nmi (PH ACT: vanaf de rail)
+# AIM-7M Sparrow
+weapon-role-39 = Lucht-lucht, semi-actieve radargeleiding, middellange afstand
+employment-39 =
+    Bereik: 1-31 km, verder van voren
+    Houd de enkeldoelvolging van de radar vast tot de inslag
+loadout-wingman = WINGMAN
+    .facts = Een AI-wingman in hetzelfde toestel met dezelfde bewapening sluit in de lucht aan; het radiomenu (\) geeft hem opdrachten

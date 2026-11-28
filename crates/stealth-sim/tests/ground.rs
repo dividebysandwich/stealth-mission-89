@@ -134,13 +134,12 @@ fn opposing_columns_halt_and_fight() {
     }
     // A tank fires a round every 5 to 9 s; the autocannons fire bursts a few tenths apart.
     let mut last: Vec<Option<usize>> = vec![None; sim.units().len()];
-    let mut frame = 0;
     let mut cannon = 0;
     let ps = idle();
     let (_, mut again) = campaign();
     again.spawn_convoy(1, true, &blue, &[(X, Y), (X + 30 * KM, Y)]);
     again.spawn_convoy(2, false, &red, &[(X + 12 * KM, Y), (X - 20 * KM, Y)]);
-    for _ in 0..600 * 15 {
+    for frame in 0..600 * 15 {
         for e in again.step(&ps, 15) {
             if let SimEvent::GroundShot { from, gun, kill, hit, .. } = e {
                 assert!(!kill || hit);
@@ -155,7 +154,6 @@ fn opposing_columns_halt_and_fight() {
                 last[from] = Some(frame);
             }
         }
-        frame += 1;
     }
     // They closed in far enough for the infantry fighting vehicles' autocannons too.
     assert!(cannon > 10, "{cannon} autocannon rounds");
@@ -387,4 +385,106 @@ fn a_column_that_took_its_place_hands_over_to_the_garrison() {
     assert_eq!(live.iter().filter(|k| k.tank()).count(), 2, "{live:?}");
     assert_eq!(live.iter().filter(|k| k.carrier()).count(), 1, "{live:?}");
     assert!(sim.units().len() <= before + 1, "the slots were reused");
+}
+
+#[test]
+fn a_supply_convoy_drives_to_its_base_and_leaves_the_world() {
+    let (_, mut sim) = campaign();
+    let kinds =
+        [GroundKind::Technical, GroundKind::ArmyTruck, GroundKind::CivTruck, GroundKind::ArmyTruck];
+    let a = stealth_sim::ground::metres_of(X, Y);
+    let route = [a, [a[0] + 3000.0, a[1]]];
+    sim.spawn_supply_convoy(9, false, &kinds, &route, 0.0);
+    assert_eq!(sim.units().len(), 4);
+    // Driving east, in the right-hand lane: south of the road's middle.
+    run(&mut sim, 5);
+    let lane = a[1] - metres(&sim, 0)[1];
+    assert!((lane - stealth_sim::ground::SUPPLY_LANE).abs() < 0.1, "{lane} m right");
+    // A truck is lost on the way.
+    sim.units_mut()[2].destroyed = true;
+    let ev = run(&mut sim, 200);
+    let arrived: Vec<_> =
+        ev.iter().filter(|e| matches!(e, SimEvent::SupplyConvoyArrived { .. })).collect();
+    assert_eq!(arrived, [&SimEvent::SupplyConvoyArrived { tag: 9, trucks: 2 }]);
+    assert!(sim.convoys().is_empty());
+    assert!(sim.units().iter().enumerate().all(|(k, u)| u.destroyed && (u.gone || k == 2)));
+}
+
+#[test]
+fn a_cut_road_turns_the_trucks_back_short_of_the_gap() {
+    let (_, mut sim) = campaign();
+    let a = stealth_sim::ground::metres_of(X, Y);
+    let route = [a, [a[0] + 20_000.0, a[1]]];
+    let kinds =
+        [GroundKind::CivTruck, GroundKind::Technical, GroundKind::CivTruck, GroundKind::ArmyTruck];
+    // Column 1 far short of the gap; column 2 across it when it comes down (its head 200 m
+    // past it, its tail 100 m short of it after 10 s).
+    sim.spawn_supply_convoy(1, false, &kinds, &route, 0.0);
+    sim.spawn_supply_convoy(2, false, &kinds, &route, 9_900.0);
+    run(&mut sim, 10);
+    let gap = [a[0] + 10_200.0, a[1]];
+    sim.cut_supply(gap, 50.0);
+    let ev = run(&mut sim, 600);
+    let of = |tag| -> Vec<&SimEvent> {
+        ev.iter()
+            .filter(|e| {
+                matches!(e, SimEvent::SupplyConvoyArrived { tag: t, .. } | SimEvent::SupplyTurnedBack { tag: t, .. } if *t == tag)
+            })
+            .collect()
+    };
+    // Column 1 drives up to the gap and turns back with its three trucks.
+    assert_eq!(
+        of(1),
+        [
+            &SimEvent::SupplyTurnedBack { tag: 1, trucks: 3 },
+            &SimEvent::SupplyConvoyArrived { tag: 1, trucks: 0 }
+        ]
+    );
+    let head = metres(&sim, 0);
+    assert!(head[0] < gap[0] - 49.0 && head[0] > gap[0] - 52.0, "stopped at {head:?}");
+    // Column 2: its head (200 m past the gap) and the technical (100 m past) drive on, the
+    // truck on the span goes down with it, its last truck (100 m short) turns back at once.
+    assert_eq!(
+        of(2),
+        [
+            &SimEvent::SupplyTurnedBack { tag: 2, trucks: 1 },
+            &SimEvent::SupplyConvoyArrived { tag: 2, trucks: 1 }
+        ]
+    );
+}
+
+#[test]
+fn convoys_stand_still_without_fuel() {
+    let (_, mut sim) = campaign();
+    let kinds = [GroundKind::Leopard2, GroundKind::Bradley];
+    sim.spawn_convoy(7, true, &kinds, &[(X, Y), (X + 40 * KM, Y)]);
+    let a = stealth_sim::ground::metres_of(X, Y + 2 * KM);
+    let trucks = [GroundKind::ArmyTruck, GroundKind::CivTruck];
+    sim.spawn_supply_convoy(9, false, &trucks, &[a, [a[0] + 3000.0, a[1]]], 0.0);
+    let dry = |blue| stealth_sim::ground::DryArea { blue, at: a, r: 5000.0 };
+    // The other side's fuel depot is no matter to them.
+    sim.set_dry_areas(vec![dry(true)]);
+    run(&mut sim, 2);
+    let (tank, truck) = (metres(&sim, 0), metres(&sim, 2));
+    run(&mut sim, 30);
+    assert_eq!(metres(&sim, 0), tank, "the friendly column drove without fuel");
+    assert!(metres(&sim, 2)[0] > truck[0] + 100.0, "the enemy's trucks stopped");
+    sim.set_dry_areas(vec![dry(false)]);
+    run(&mut sim, 2);
+    let truck = metres(&sim, 2);
+    run(&mut sim, 30);
+    assert_eq!(metres(&sim, 2), truck, "the trucks drove without fuel");
+    assert!(metres(&sim, 0)[0] > tank[0] + 100.0, "the column did not set off again");
+}
+
+/// Tanks drive past a facility's building: the ground war leaves it to the aircraft.
+#[test]
+fn tanks_leave_buildings_alone() {
+    let (_, mut sim) = campaign();
+    let depot = sim.place_structure(GroundKind::FuelDepot, X + 2 * KM, Y + 10, false, 0.0).unwrap();
+    sim.spawn_convoy(7, true, &[GroundKind::Leopard2], &[(X, Y), (X + 20 * KM, Y)]);
+    let ev = run(&mut sim, 200);
+    assert!(!sim.units()[depot].destroyed);
+    assert!(!ev.iter().any(|e| matches!(e, SimEvent::AaaDestroyed { .. })));
+    assert!(metres(&sim, 1)[0] > metres(&sim, depot)[0] + 1000.0, "the tank halted for it");
 }

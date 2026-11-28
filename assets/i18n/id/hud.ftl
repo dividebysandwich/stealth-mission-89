@@ -2,6 +2,8 @@
 # tanpa aksen; istilah avionik (CCIP, THR, KM, MAX...) tetap dalam bahasa Inggris.
 
 hud-no-ejection-seat = TANPA KURSI LONTAR
+hud-catapult-power = DAYA PENUH UNTUK PELUNCURAN
+hud-catapult-wait = MENUNGGU KATAPEL
 hud-waypoint-reached = Waypoint { $waypoint } tercapai
 hud-select-camera = PILIH KAMERA
 hud-open-bay = BUKA RUANG SENJATA
@@ -11,6 +13,7 @@ hud-target-in-view = TARGET TERLIHAT
 hud-aim-at-target = BIDIK TARGET
 hud-photo = FOTO { $state }
 hud-rearmed = Persenjataan dan bahan bakar terisi ulang
+hud-observing = Mengamati - akhiri misi dari menu
 hud-landed-rearm = Mendarat - isi ulang persenjataan atau akhiri sorti
 hud-divert-accept = Pengalihan: { $title } - { $key } untuk menerima
 hud-objective-achieved = Sasaran tercapai
@@ -25,7 +28,6 @@ end-kills = Kemenangan: { $air } pesawat, { $ground } target darat
 end-time = Waktu misi { $time }
 end-damage = Kerusakan: { $hits } hantaman
 end-training = Misi latihan
-end-press-any-key = Tekan tombol apa saja
 
 ## Panel pilot yang tertembak jatuh
 
@@ -51,3 +53,12 @@ st-select-track = Pilih track terlebih dahulu
 hud-auto-hover = MELAYANG OTOMATIS
 hud-hover-too-fast = TERLALU CEPAT UNTUK MELAYANG (DI ATAS { $knots } KT)
 csar-abort = BATALKAN
+radio-wing-title = WINGMAN
+radio-wing-engage = Serang sasaranku
+radio-wing-sams = Serang SAM
+radio-wing-cover = Lindungi aku
+radio-wing-rejoin = Bergabung kembali
+radio-wing-rtb = Kembali ke pangkalan
+radio-wing-trail = Formasi berbaris
+radio-wing-spread = Formasi berdampingan
+radio-wing-callsign = Dua

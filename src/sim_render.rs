@@ -32,7 +32,10 @@ impl Plugin for SimRenderPlugin {
             .init_resource::<DrawnUnits>()
             .init_resource::<crate::ground_fire::GroundRounds>()
             .init_resource::<crate::sfw::SfwVisuals>()
+            .init_resource::<crate::jp233::Jp233Visuals>()
+            .init_resource::<crate::rockets::RocketVisuals>()
             .init_resource::<RemoteVisuals>()
+            .init_resource::<crate::pallet_chute::PalletChutes>()
             .add_systems(OnExit(AppState::Flight), cleanup)
             .add_systems(
                 Update,
@@ -43,8 +46,14 @@ impl Plugin for SimRenderPlugin {
                         .after(sync_aaa)
                         .run_if(resource_exists::<Combat>),
                     crate::sfw::sync_sfw.run_if(resource_exists::<Combat>),
+                    crate::jp233::sync_jp233.run_if(resource_exists::<Combat>),
+                    crate::rockets::sync_rockets.run_if(resource_exists::<Combat>),
                     sync_remote_pilots.run_if(resource_exists::<Combat>),
-                    own_muzzle_flash.run_if(resource_exists::<Combat>),
+                    crate::pallet_chute::sync_pallet_chutes
+                        .after(sync_objects)
+                        .after(sync_remote_pilots)
+                        .run_if(resource_exists::<Combat>),
+                    own_muzzle_flash.before(sync_objects).run_if(resource_exists::<Combat>),
                     own_shadow,
                 )
                     .in_set(SimRenderSystems)
@@ -96,10 +105,15 @@ const SPOT_DRONE_METRES: f32 = 3.0;
 type SpotDot = (Entity, u8);
 /// A tracer's streak behind the round: this many sim frames of its travel.
 const TRACER_FRAMES: f64 = 0.6;
+/// A turret's own rounds are drawn out of its barrel over this far from where the sim starts
+/// them (m).
+const TURRET_TRACER_FADE: f64 = 150.0;
 const CHUTE: u8 = 15;
 /// The canopy's gores (alternating orange and white) and its suspension lines.
 const CANOPY_COLOURS: [u8; 2] = [0xCC, 0xE0];
-const CANOPY_LINES: u8 = 0xE6;
+pub(crate) const CANOPY_LINES: u8 = 0xE6;
+/// A canopy's rigging lines meet this far above its origin (m, at scale 1).
+pub(crate) const CANOPY_RISERS: f32 = 2.3;
 const SIGNAL_FLARE: u8 = 41;
 /// Seconds a signal flare burns.
 const SIGNAL_FLARE_LIFE: f32 = 25.0;
@@ -115,14 +129,72 @@ const HELICOPTER_MODEL: i32 = 25;
 /// The remake's own aircraft models (the Geran drones, the Hind) are numbered from here, in
 /// `models/drones.glb` (tools/models/drones.py).
 const REMAKE_MODELS: i32 = 100;
+/// The speed of sound (knots) the AI's swing wings are scheduled by: the AI's height is not
+/// worth the atmosphere's for this, its middle heights' is near enough.
+const AI_SOUND_KNOTS: f32 = 620.0;
+
+/// The swing wing of an AI aircraft model with one (the F-14's, the Tornado's).
+fn swing_wing_of(model: i32) -> Option<crate::flight::modern::SwingWing> {
+    use crate::aircraft::AircraftKind;
+    let kind = match model {
+        5 => AircraftKind::F14,
+        45 => AircraftKind::Tornado,
+        _ => return None,
+    };
+    kind.spec().flight().aero.swing_wing
+}
 /// The low-level air defences' models (ZSU-23-4, S-60, MANPADS team) are numbered from here,
 /// in `models/aaa.glb` (tools/models/air_defence.py).
 const AAA_MODELS: i32 = 110;
 /// Their state slots: turret (or crew) azimuth and gun (or launcher) elevation.
 const AAA_TURRET_SLOT: usize = 21;
 const AAA_GUN_SLOT: usize = 22;
+/// A missile launcher's missiles gone off its erector (tools/models/air_defence.py).
+const LAUNCHER_FIRED_SLOT: usize = 25;
 /// Detail level range multiplier of the guns (seen from further than an aircraft's parts).
 const AAA_LOD_RANGE: f32 = 4.0;
+/// The sandbag wall round a defensive position (in `models/aaa.glb`), its radius as built (m),
+/// and how far outside the units in it it stands (m: a Shilka's half length and room).
+const POSITION_MODEL: i32 = AAA_MODELS + 13;
+/// The naval models in `models/aaa.glb` after the catapult officer: a ship's Phalanx mount, an
+/// attack boat, a submarine up on the surface.
+pub const PHALANX_MODEL: i32 = AAA_MODELS + 15;
+const USV_MODEL: i32 = AAA_MODELS + 16;
+pub const SUB_MODEL: i32 = AAA_MODELS + 17;
+const PARATROOPER_MODEL: i32 = AAA_MODELS + 18;
+/// The Phalanx on its pedestal alone, on a carrier's own sponsons.
+const PHALANX_DECK_MODEL: i32 = AAA_MODELS + 26;
+/// A paratrooper's canopy against the pilot's, and the seconds it takes to blossom.
+const TROOP_CANOPY: f32 = 0.8;
+const TROOP_OPEN_SECS: f32 = 1.0;
+
+/// The model of a ground unit of kind `k`.
+fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
+    use stealth_sim::aaa::GroundKind as K;
+    match k {
+        // After the models that are not units (tools/models/air_defence.py).
+        K::IskanderTel => AAA_MODELS + 19,
+        K::Fp7Launcher => AAA_MODELS + 20,
+        K::FlamingoLauncher => AAA_MODELS + 21,
+        K::CivTruck => AAA_MODELS + 22,
+        K::ArmyTruck => AAA_MODELS + 23,
+        K::Technical => AAA_MODELS + 24,
+        K::Zsu572 => AAA_MODELS + 25,
+        // The campaign's strategic facilities (tools/models/facilities.py).
+        K::AmmoDepot => AAA_MODELS + 27,
+        K::FuelDepot => AAA_MODELS + 28,
+        K::PowerPlant => AAA_MODELS + 29,
+        K::DroneFactory => AAA_MODELS + 30,
+        K::TankFactory => AAA_MODELS + 31,
+        K::Headquarters => AAA_MODELS + 32,
+        stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
+        k => AAA_MODELS + k as i32,
+    }
+}
+/// How far off a bridge's road (m) a supply vehicle still drives on its deck.
+const VEHICLE_DECK_REACH: f64 = 20.0;
+const POSITION_WALL_M: f64 = 10.0;
+const POSITION_ROOM_M: f64 = 7.0;
 
 /// Aircraft model drawn for an aircraft type's model number.
 fn aircraft_model(model: i32) -> i32 {
@@ -201,12 +273,16 @@ pub(crate) struct SimVisuals {
     aircraft: HashMap<usize, (Entity, (i32, bool), SpotDot, Entity)>,
     /// Projectile model, spec and missile dot with its current look: the motor's glow
     /// (`TRACER`), black by day (`COASTING`) or white at night (`COASTING_NIGHT`).
+    #[allow(clippy::type_complexity)]
     pub(crate) proj: [Option<(Entity, i32, Option<(Entity, u8)>)>; N_PROJ],
     /// Flares, chaff and decoys: the player's by slot (unit `usize::MAX`), the AI aircraft's by
     /// flight unit and slot.
     cms: HashMap<(usize, usize), Cartridge>,
     /// Gun rounds: the dot at the round and its tracer line.
     bullets: Vec<(Entity, Entity)>,
+    /// The own turret gun's muzzle as drawn and where the sim starts its rounds (Bevy world):
+    /// the own rounds are drawn out of the barrel.
+    own_gun: Option<(DVec3, DVec3)>,
     /// The other pilots' rounds (as many as were ever in flight at once).
     other_bullets: Vec<(Entity, Entity)>,
     wreck: Option<Entity>,
@@ -250,6 +326,7 @@ fn solid_material(
         .clone()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cleanup(
     mut commands: Commands,
     q: Query<Entity, With<SimObject>>,
@@ -258,10 +335,16 @@ fn cleanup(
     mut remote: ResMut<RemoteVisuals>,
     mut rounds: ResMut<crate::ground_fire::GroundRounds>,
     mut sfw: ResMut<crate::sfw::SfwVisuals>,
+    mut jp233: ResMut<crate::jp233::Jp233Visuals>,
+    mut rockets: ResMut<crate::rockets::RocketVisuals>,
+    mut chutes: ResMut<crate::pallet_chute::PalletChutes>,
 ) {
     *aaa = AaaVisuals::default();
+    *chutes = Default::default();
     *rounds = Default::default();
     *sfw = Default::default();
+    *jp233 = Default::default();
+    *rockets = Default::default();
     *remote = RemoteVisuals::default();
     for e in &q {
         commands.entity(e).try_despawn();
@@ -405,6 +488,31 @@ impl Smoothed {
 mod tests {
     use super::*;
 
+    /// Dug-in units in neighbouring cells share one wall; a lone one gets its own; a tank
+    /// and a Shilka driving with a convoy get none.
+    #[test]
+    fn defensive_positions_group_neighbours() {
+        use stealth_sim::aaa::{Fine, GroundKind, GroundUnit};
+        let unit = |kind, x, y| GroundUnit { kind, x, y, ..Default::default() };
+        let mut driving = unit(GroundKind::Zsu, 500, 500);
+        driving.fine = Some(Fine::default());
+        let units = [
+            unit(GroundKind::Manpads, 100, 100),
+            unit(GroundKind::Manpads, 101, 100),
+            unit(GroundKind::Zsu, 101, 101),
+            unit(GroundKind::Manpads, 300, 300),
+            unit(GroundKind::T90, 301, 300),
+            driving,
+        ];
+        let p = defensive_positions(&units);
+        assert_eq!(p.len(), 2);
+        let (x, y, r, first) = p[0];
+        assert_eq!((x, y, first), (101.0, 101.0, 0));
+        let half_diagonal = std::f64::consts::FRAC_1_SQRT_2 * stealth_sim::aaa::M_PER_MAP;
+        assert!((r - (half_diagonal + POSITION_ROOM_M)).abs() < 1e-9);
+        assert_eq!(p[1], (300.5, 300.5, POSITION_ROOM_M, 3));
+    }
+
     /// A missile flying straight at 10 degrees off a map axis at 1200 m/s, the simulation's
     /// way (whole 15.6 m map units at 15 Hz), drawn at 60 Hz: the raw interpolated path changes
     /// direction by degrees from one simulation frame to the next, the smoothed one by a
@@ -461,6 +569,7 @@ pub fn attitude(heading: i32, pitch: i32, roll: i32) -> Quat {
 /// (slot, period s, flashes as (start s, length s)). White strobes flash once a second
 /// (fighters) or twice in quick succession (transports, like airliner strobes); red beacons at
 /// about 50 a minute, as their rotating mirrors look from outside.
+#[allow(clippy::type_complexity)]
 const ANTICOLLISION: [(usize, f32, &[(f32, f32)]); 3] = [
     (18, 1.0, &[(0.0, 0.07)]),
     (19, 1.2, &[(0.0, 0.06), (0.14, 0.06)]),
@@ -510,8 +619,15 @@ struct AaaVisuals {
     /// What each was spawned as (a unit's slot is reused for another kind on a capture).
     kinds: Vec<stealth_sim::aaa::GroundKind>,
     tracers: Vec<Entity>,
+    /// The sandbag walls round the dug-in guns and MANPADS teams (hidden when spare).
+    positions: Vec<Entity>,
     /// Campaign: the AI's missiles at AI aircraft (a glowing dot each).
     ai_missiles: Vec<Entity>,
+    /// The ships' Phalanx mounts, and the submarines up on the surface (hidden when spare).
+    mounts: Vec<Entity>,
+    subs: Vec<Entity>,
+    /// The paratroopers: each one's figure and his canopy.
+    troops: Vec<(Entity, Entity)>,
     material: Option<Handle<PaletteMaterial>>,
 }
 
@@ -523,8 +639,14 @@ pub struct DrawnUnits(pub Vec<(DVec3, f32)>);
 /// How far behind a vehicle's centre its dust rises (m).
 const VEHICLE_REAR: f32 = 3.6;
 
+/// Bevy world position of a point in the simulation's metres (east, north, up): the ships'
+/// Phalanx mounts'.
+pub fn metres_point(p: [f64; 3]) -> DVec3 {
+    aaa_point(p)
+}
+
 /// Bevy world position of a point in the air defences' metres (east, north, up).
-fn aaa_point(p: [f64; 3]) -> DVec3 {
+pub(crate) fn aaa_point(p: [f64; 3]) -> DVec3 {
     let wu = crate::world::WU;
     wu_to_bevy(p[0] / wu, p[1] / wu, p[2] / 0.3048)
 }
@@ -536,6 +658,54 @@ fn bam16(a: f32) -> i16 {
 
 /// Half the span over which a vehicle's slope is measured (metres).
 const VEHICLE_SLOPE_SPAN: f64 = 3.0;
+
+/// Dug in behind sandbags: the guns and MANPADS teams that stand where they were placed (not
+/// armour, nor a Shilka or Gepard driving with a convoy).
+fn dug_in(u: &stealth_sim::aaa::GroundUnit) -> bool {
+    use stealth_sim::aaa::GroundKind as K;
+    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard)
+}
+
+/// The defensive positions: each group of dug-in units in neighbouring map cells (the
+/// simulation fills a 2x2 block of cells per position), as its centre in map units and the
+/// radius of the wall round it (m), and its first unit.
+fn defensive_positions(units: &[stealth_sim::aaa::GroundUnit]) -> Vec<(f64, f64, f64, usize)> {
+    let dug: Vec<usize> = (0..units.len()).filter(|&i| dug_in(&units[i])).collect();
+    // Groups by flood fill over neighbouring cells.
+    let mut group = vec![usize::MAX; dug.len()];
+    let mut out = Vec::new();
+    for start in 0..dug.len() {
+        if group[start] != usize::MAX {
+            continue;
+        }
+        let g = out.len();
+        group[start] = g;
+        let mut members = vec![start];
+        let mut k = 0;
+        while k < members.len() {
+            let a = &units[dug[members[k]]];
+            for (j, &i) in dug.iter().enumerate() {
+                let b = &units[i];
+                if group[j] == usize::MAX && (a.x - b.x).abs() <= 1 && (a.y - b.y).abs() <= 1 {
+                    group[j] = g;
+                    members.push(j);
+                }
+            }
+            k += 1;
+        }
+        let cells = members.iter().map(|&j| &units[dug[j]]);
+        let (x0, x1) =
+            cells.clone().fold((i32::MAX, i32::MIN), |(lo, hi), u| (lo.min(u.x), hi.max(u.x)));
+        let (y0, y1) =
+            cells.clone().fold((i32::MAX, i32::MIN), |(lo, hi), u| (lo.min(u.y), hi.max(u.y)));
+        let (cx, cy) = ((x0 + x1) as f64 / 2.0 + 0.5, (y0 + y1) as f64 / 2.0 + 0.5);
+        let reach =
+            cells.map(|u| (u.x as f64 + 0.5 - cx).hypot(u.y as f64 + 0.5 - cy)).fold(0.0, f64::max);
+        let first = members.iter().map(|&j| dug[j]).min().unwrap_or(0);
+        out.push((cx, cy, reach * stealth_sim::aaa::M_PER_MAP + POSITION_ROOM_M, first));
+    }
+    out
+}
 
 /// The guns and MANPADS teams turn towards the player as they aim (each placed at its own
 /// heading), show their wreck once destroyed; the Shilkas' shells are yellow tracer streaks like
@@ -571,9 +741,10 @@ fn sync_aaa(
         av.kinds = kinds;
         let file = library.load(&server, "aaa");
         for u in units {
-            let model = AAA_MODELS + u.kind as i32;
+            let model = unit_model(u.kind);
             let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) else { break };
-            commands.entity(e).insert(crate::models::LodRange(AAA_LOD_RANGE));
+            let k = crate::camera::Observable::Unit(av.units.len());
+            commands.entity(e).insert((crate::models::LodRange(AAA_LOD_RANGE), k));
             av.units.push(e);
         }
         // Not loaded yet: again next frame.
@@ -641,12 +812,19 @@ fn sync_aaa(
                     .rem_euclid(std::f32::consts::TAU)
                     - std::f32::consts::PI;
                 let flat = aaa_point([e, n, 0.0]);
-                let at = flat + DVec3::Y * ground(flat);
+                // A supply truck on a bridge drives on its deck.
+                let deck = theater
+                    .as_ref()
+                    .filter(|_| u.kind.supply())
+                    .and_then(|t| t.roads.deck_height(e, n, VEHICLE_DECK_REACH));
+                // On land a supply truck drives on the road's surface (drawn over the ground).
+                let road = if u.kind.supply() { crate::scenery::ROAD_Y as f64 } else { 0.0 };
+                let at = flat + DVec3::Y * deck.unwrap_or_else(|| ground(flat) + road);
                 let heading = h0 + turn * a as f32;
                 // Driving (a frame's move, at the simulation's rate): dust behind the hull.
                 let gap = combat.frame_gap.max(1.0) / crate::combat::FS as f32;
                 let speed = (f.e - e0).hypot(f.n - n0) / gap;
-                if !u.destroyed && speed > 1.0 {
+                if !u.destroyed && speed > 1.0 && u.kind != stealth_sim::aaa::GroundKind::Usv {
                     let dir = Vec3::new(heading.sin(), 0.0, -heading.cos());
                     dust.0.push((i, at - (dir * VEHICLE_REAR).as_dvec3(), dir, speed));
                 }
@@ -662,20 +840,161 @@ fn sync_aaa(
         };
         pos.0 = at;
         drawn.0[i] = (at, heading);
-        tf.rotation = on_slope(at, heading);
+        let on_deck = u.fine.is_some()
+            && u.kind.supply()
+            && theater.as_ref().is_some_and(|t| {
+                let m = u.metres();
+                t.roads.deck_height(m[0], m[1], VEHICLE_DECK_REACH).is_some()
+            });
+        tf.rotation = if on_deck { Quat::from_rotation_y(-heading) } else { on_slope(at, heading) };
         vis.set_if_neq(if u.gone { Visibility::Hidden } else { Visibility::Inherited });
         if let Some(mut s) = state {
             s.0[1] = u.destroyed as i16;
-            s.0[AAA_TURRET_SLOT] = bam16(u.aim_az - heading);
+            // A missile launcher's erector is fixed along its hull (no turret).
+            s.0[AAA_TURRET_SLOT] =
+                if u.kind.missile_launcher() { 0 } else { bam16(u.aim_az - heading) };
             // A missile battery's launcher fires at a fixed elevation.
             let el = u.kind.battery_launcher().map_or(u.aim_el, |b| b.elevation());
             s.0[AAA_GUN_SLOT] = bam16(-el);
+            // A missile launcher: its missiles gone off the erector.
+            if let Some(er) = stealth_sim::strike_missiles::erector(u.kind) {
+                s.0[LAUNCHER_FIRED_SLOT] = (er.missiles.len() as i32 - u.rounds).max(0) as i16;
+            }
+        }
+    }
+
+    // The sandbag walls round the dug-in units, on the ground and its slope.
+    let positions = defensive_positions(units);
+    if av.positions.len() < positions.len() {
+        let file = library.load(&server, "aaa");
+        while av.positions.len() < positions.len() {
+            let Some(e) = spawn_model(&mut commands, &assets, &file, POSITION_MODEL, false) else {
+                break;
+            };
+            commands.entity(e).insert(crate::models::LodRange(AAA_LOD_RANGE));
+            av.positions.push(e);
+        }
+    }
+    for (k, &e) in av.positions.iter().enumerate() {
+        let Ok((mut pos, mut tf, _, mut vis)) = q.get_mut(e) else { continue };
+        let Some(&(x, y, r, first)) = positions.get(k) else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        let flat = map_point(x, y, 0.0);
+        pos.0 = flat + DVec3::Y * ground(flat);
+        // The way in at a heading of its own (golden-angle spread like the units').
+        let heading = (first as f32 * 2.399_963 + 1.0).rem_euclid(std::f32::consts::TAU);
+        tf.rotation = on_slope(pos.0, heading);
+        let across = (r / POSITION_WALL_M) as f32;
+        tf.scale = AIRCRAFT_MODEL_SCALE as f32 * Vec3::new(across, 1.0, across);
+        vis.set_if_neq(Visibility::Inherited);
+    }
+
+    // The fleet's Phalanx mounts, their guns at the threat they fight.
+    let naval = sim.naval();
+    let surfaced = &sim.asw().surfaced;
+    if av.mounts.len() < naval.mounts.len() || av.subs.len() < surfaced.len() {
+        let file = library.load(&server, "aaa");
+        while av.mounts.len() < naval.mounts.len() {
+            let on_carrier = sim
+                .objects()
+                .get(naval.mounts[av.mounts.len()].ship as usize)
+                .is_some_and(|o| o.flags & stealth_sim::oflags::CARRIER != 0);
+            let model = if on_carrier { PHALANX_DECK_MODEL } else { PHALANX_MODEL };
+            let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) else {
+                break;
+            };
+            commands.entity(e).insert(crate::models::LodRange(AAA_LOD_RANGE));
+            av.mounts.push(e);
+        }
+        while av.subs.len() < surfaced.len() {
+            let Some(e) = spawn_model(&mut commands, &assets, &file, SUB_MODEL, false) else {
+                break;
+            };
+            commands.entity(e).insert(crate::models::LodRange(AAA_LOD_RANGE));
+            av.subs.push(e);
+        }
+    }
+    for (k, &e) in av.mounts.iter().enumerate() {
+        let Ok((mut pos, mut tf, state, mut vis)) = q.get_mut(e) else { continue };
+        let Some(m) = naval.mounts.get(k) else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        let gone = sim
+            .objects()
+            .get(m.ship as usize)
+            .is_none_or(|o| o.flags & stealth_sim::oflags::DESTROYED != 0);
+        pos.0 = aaa_point(m.at);
+        tf.rotation = Quat::from_rotation_y(-m.out);
+        vis.set_if_neq(if gone { Visibility::Hidden } else { Visibility::Inherited });
+        if let Some(mut s) = state {
+            s.0[AAA_TURRET_SLOT] = bam16(m.az - m.out);
+            s.0[AAA_GUN_SLOT] = bam16(-m.el);
+        }
+    }
+    // A submarine on the surface: its hull and fin, sinking out of sight as it dives.
+    for (k, &e) in av.subs.iter().enumerate() {
+        let Ok((mut pos, mut tf, _, mut vis)) = q.get_mut(e) else { continue };
+        let Some(s) = surfaced.get(k) else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        pos.0 = aaa_point([s.at[0], s.at[1], -s.depth as f64]);
+        tf.rotation = Quat::from_rotation_y(-s.heading);
+        vis.set_if_neq(Visibility::Inherited);
+    }
+
+    // The paratroopers: falling, hanging under their canopies, standing where they landed.
+    let jumpers = &sim.paradrop().jumpers;
+    if av.troops.len() < jumpers.len() {
+        let file = library.load(&server, "aaa");
+        while av.troops.len() < jumpers.len() {
+            let Some(man) = spawn_model(&mut commands, &assets, &file, PARATROOPER_MODEL, false)
+            else {
+                break;
+            };
+            let canopy = spawn_canopy(&mut commands, &assets);
+            av.troops.push((man, canopy));
+        }
+    }
+    for (k, &(man, canopy)) in av.troops.iter().enumerate() {
+        let j = jumpers.get(k).filter(|j| j.alive || j.landed.is_none());
+        if let Ok((mut pos, mut tf, _, mut vis)) = q.get_mut(man) {
+            match j {
+                Some(j) => {
+                    pos.0 = aaa_point(j.p);
+                    let h = j.v[0].atan2(j.v[1]) as f32;
+                    tf.rotation = Quat::from_rotation_y(-h);
+                    vis.set_if_neq(Visibility::Inherited);
+                }
+                None => {
+                    vis.set_if_neq(Visibility::Hidden);
+                }
+            }
+        }
+        if let Ok((mut pos, mut tf, _, mut vis)) = q.get_mut(canopy) {
+            match j.filter(|j| j.open() && j.landed.is_none()) {
+                Some(j) => {
+                    pos.0 = aaa_point(j.p);
+                    let grow = ((j.t - stealth_sim::paradrop::STATIC_LINE as f32)
+                        / TROOP_OPEN_SECS)
+                        .clamp(0.15, 1.0);
+                    tf.scale = Vec3::splat(TROOP_CANOPY * grow);
+                    vis.set_if_neq(Visibility::Inherited);
+                }
+                None => {
+                    vis.set_if_neq(Visibility::Hidden);
+                }
+            }
         }
     }
 
     // Tracers: every gun's shells (the flak's too, until they burst), also those the guns
-    // fire at AI aircraft in a campaign, friendly and enemy.
-    let shells: Vec<_> = sim.aaa_shells().iter().chain(sim.ai_shells()).collect();
+    // fire at AI aircraft in a campaign, friendly and enemy, and the ships' Phalanx rounds.
+    let shells: Vec<_> =
+        sim.aaa_shells().iter().chain(sim.ai_shells()).chain(&sim.naval().shells).collect();
     let material = av
         .material
         .get_or_insert_with(|| {
@@ -872,8 +1191,17 @@ pub(crate) fn spawn_tracer(commands: &mut Commands, material: Handle<PaletteMate
 /// gores in two colours, open underneath, and the suspension lines down to the risers above
 /// the pilot's head.
 pub(crate) fn spawn_canopy(commands: &mut Commands, assets: &ModelAssets) -> Entity {
+    spawn_canopy_in(commands, &assets.palette, CANOPY_COLOURS)
+}
+
+/// [`spawn_canopy`] with its gores in `colours`.
+pub(crate) fn spawn_canopy_in(
+    commands: &mut Commands,
+    palette: &crate::palette::Palette,
+    colours: [u8; 2],
+) -> Entity {
     const GORES: usize = 24;
-    const RISERS: f32 = 2.3;
+    const RISERS: f32 = CANOPY_RISERS;
     const SKIRT: (f32, f32) = (3.4, 8.6);
     const CROWN: f32 = 2.6;
     // Rings from the skirt up to the apex vent: (radius, height).
@@ -906,18 +1234,14 @@ pub(crate) fn spawn_canopy(commands: &mut Commands, assets: &ModelAssets) -> Ent
         (
             bevy::mesh::PrimitiveTopology::TriangleList,
             std::mem::take(&mut gores[0]),
-            assets.palette.material(CANOPY_COLOURS[0]),
+            palette.material(colours[0]),
         ),
         (
             bevy::mesh::PrimitiveTopology::TriangleList,
             std::mem::take(&mut gores[1]),
-            assets.palette.material(CANOPY_COLOURS[1]),
+            palette.material(colours[1]),
         ),
-        (
-            bevy::mesh::PrimitiveTopology::LineList,
-            lines,
-            assets.palette.line_material(CANOPY_LINES),
-        ),
+        (bevy::mesh::PrimitiveTopology::LineList, lines, palette.line_material(CANOPY_LINES)),
     ];
     for (topology, positions, material) in parts {
         let part = commands
@@ -958,7 +1282,10 @@ pub(crate) fn sync_objects(
     mut explosions: ResMut<crate::explosions::Explosions>,
     mut landing_lights: crate::landing_lights::Lights,
     landing: Res<crate::landing_lights::LandingAssets>,
+    sea: (Option<Res<crate::world::Theater>>, Res<crate::sea::Decks>),
 ) {
+    let (theater, deck_motion) = sea;
+    let decks = theater.as_deref().map_or(&[][..], |t| &t.decks[..]);
     let vis = &mut *vis;
     let sim = &combat.sim;
     let alpha = combat.alpha;
@@ -1013,16 +1340,23 @@ pub(crate) fn sync_objects(
         }
         let friendly = sim.friendly_unit(i, u.spec);
         let key = (model, friendly);
-        if vis.aircraft.get(&i).is_some_and(|&(_, k, ..)| k != key) {
-            if let Some((e, ..)) = vis.aircraft.remove(&i) {
-                commands.entity(e).try_despawn();
-            }
+        if vis.aircraft.get(&i).is_some_and(|&(_, k, ..)| k != key)
+            && let Some((e, ..)) = vis.aircraft.remove(&i)
+        {
+            commands.entity(e).try_despawn();
         }
-        if !vis.aircraft.contains_key(&i) {
+        if let std::collections::hash_map::Entry::Vacant(slot) = vis.aircraft.entry(i) {
             let file = library.load(&server, model_file(model));
             let Some(e) = spawn_model(&mut commands, &assets, &file, model, friendly) else {
                 continue;
             };
+            commands.entity(e).insert(crate::camera::Observable::Flight(i));
+            // Fixed-wing aircraft (and strike missiles, the drones the size of one) leave a
+            // wake low over the water; helicopters' rotors stir it instead.
+            if model != HELICOPTER_MODEL && model != HIND_MODEL {
+                let half_span = if model >= REMAKE_MODELS { 2.5 } else { 6.0 };
+                commands.entity(e).insert(crate::rotor_blur::WaterWake(half_span));
+            }
             if friendly {
                 commands.entity(e).insert(crate::models::LodRange(FRIENDLY_LOD_RANGE));
             }
@@ -1039,7 +1373,7 @@ pub(crate) fn sync_objects(
             let at = crate::aircraft::landing_light(model);
             let landing =
                 crate::landing_lights::spawn(&mut commands, &landing, e, at, scale, helicopter);
-            vis.aircraft.insert(i, (e, key, dot, landing));
+            slot.insert((e, key, dot, landing));
         }
         seen.insert(i);
         let nav = sim.aircraft_lights(i);
@@ -1073,6 +1407,14 @@ pub(crate) fn sync_objects(
                 pos.0.y -= settle
                     * (12.0 * crate::world::WU - (depth + crate::aircraft::GEAR_GROUND) as f64);
             }
+            // On a carrier's deck it rides the sea with it.
+            let rot = match crate::sea::on_deck(decks, &deck_motion.motion, pos.0) {
+                Some((lift, tilt)) => {
+                    pos.0.y += lift;
+                    tilt * rot
+                }
+                None => rot,
+            };
             tf.rotation = rot;
             if let Some(mut s) = state {
                 // Slots 5 (gear down: on the ground, taking off, landing), 12 (nav lights), 13
@@ -1083,13 +1425,19 @@ pub(crate) fn sync_objects(
                 let gear = stealth_sim::lights::gear_down(&u);
                 let [s18, s19, s20] =
                     anticollision(time.elapsed_secs(), (i as f32 * 0.618).fract(), nav);
+                // A strike missile: its motor's flame (slot 14) and its booster dropped (15).
+                let (flame, dropped) = match sim.strike_missile_motor(i) {
+                    Some((motor, booster)) => (motor, !booster),
+                    None => (special, false),
+                };
                 let v = [
                     (5, (intact && gear) as i16),
                     (10, lights as i16),
                     (11, lights as i16),
                     (12, nav as i16),
                     (13, (intact && !gear) as i16),
-                    (14, special as i16),
+                    (14, flame as i16),
+                    (15, dropped as i16),
                     s18,
                     s19,
                     s20,
@@ -1097,6 +1445,17 @@ pub(crate) fn sync_objects(
                 if v.iter().any(|&(k, x)| s.0[k] != x) {
                     for (k, x) in v {
                         s.0[k] = x;
+                    }
+                }
+                // A swing-wing model (the F-14, the Tornado) swept as its schedule puts it for
+                // its speed (forward with its gear down).
+                if let Some(w) = swing_wing_of(model) {
+                    let knots = u.speed.max(0) as f32 * crate::world::WU as f32 / 0.514_444;
+                    let at = w.scheduled(knots / AI_SOUND_KNOTS, gear);
+                    let (r, l) = crate::aircraft::wing_slot_values(at, w.forward, w.back);
+                    let (sr, sl) = crate::aircraft::WING_SLOTS;
+                    if (s.0[sr], s.0[sl]) != (r, l) {
+                        (s.0[sr], s.0[sl]) = (r, l);
                     }
                 }
             }
@@ -1115,10 +1474,10 @@ pub(crate) fn sync_objects(
     for s in 0..N_PROJ {
         let m = projs[s];
         let model = if m.ttl != 0 { projectile_model(&combat, &m) } else { -1 };
-        if vis.proj[s].is_some_and(|(_, sp, _)| m.ttl == 0 || sp != m.spec) {
-            if let Some((e, ..)) = vis.proj[s].take() {
-                commands.entity(e).try_despawn();
-            }
+        if vis.proj[s].is_some_and(|(_, sp, _)| m.ttl == 0 || sp != m.spec)
+            && let Some((e, ..)) = vis.proj[s].take()
+        {
+            commands.entity(e).try_despawn();
         }
         if m.ttl == 0 {
             continue;
@@ -1182,6 +1541,7 @@ pub(crate) fn sync_objects(
     // (the simulation keeps them at the player's altitude, or the AI aircraft's), the decoy
     // hangs in the air.
     let view_z = sim.player().view_z as f32;
+    #[allow(clippy::type_complexity)]
     let live: Vec<((usize, usize), (i32, i32, i32), f32)> = sim
         .countermeasures()
         .iter()
@@ -1189,6 +1549,15 @@ pub(crate) fn sync_objects(
         .filter(|(_, c)| c.ttl > 0)
         .map(|(k, c)| ((usize::MAX, k), (c.x, c.y, c.kind), view_z))
         .chain(sim.ai_countermeasures().map(|(i, k, c)| ((i, k), (c.x, c.y, c.kind), c.alt as f32)))
+        // The other pilots' (released at their altitude when first seen).
+        .chain(sim.remote_pilots().into_iter().filter(|p| p.id != sim.active_pilot()).flat_map(
+            |p| {
+                let alt = p.view.view_z as f32;
+                p.cms.into_iter().enumerate().filter(|(_, c)| c.ttl > 0).map(move |(k, c)| {
+                    ((usize::MAX - 1 - p.id as usize, k), (c.x, c.y, c.kind), alt)
+                })
+            },
+        ))
         .collect();
     vis.cms.retain(|id, v| {
         let keep = live.iter().any(|(k, key, _)| k == id && *key == v.key);
@@ -1270,6 +1639,38 @@ pub(crate) fn sync_objects(
         let (a, gap) =
             if k < n { (combat.own_alpha, 1.0) } else { (alpha, combat.frame_gap as f64) };
         place_tracer(b, dot, line, a, gap, &mut q);
+        // The sim starts a turret's rounds under the aircraft's middle: draw them out of the
+        // barrel, the shift fading out over their first metres.
+        if k < n
+            && b.x != 0
+            && let Some((muzzle, origin)) = vis.own_gun
+        {
+            let shift = muzzle - origin;
+            let mut head = None;
+            for e in [dot, line] {
+                if let Ok((mut pos, mut tf, _, _)) = q.get_mut(e) {
+                    let h = *head.get_or_insert(pos.0);
+                    let fade = 1.0 - ((h - origin).length() / TURRET_TRACER_FADE).min(1.0);
+                    pos.0 += shift * fade;
+                    // The streak's tail is nearer the gun: shifted further, it turns a little.
+                    // A round just fired streaks back no further than the gun.
+                    if e == line {
+                        let dir = tf.rotation * Vec3::Z;
+                        let back = (origin - h).as_vec3().dot(dir);
+                        let len = if back >= 0.0 && fade > 0.0 {
+                            tf.scale.z.min(back)
+                        } else {
+                            tf.scale.z
+                        };
+                        let tail = h + (dir * len).as_dvec3();
+                        let fade_t = 1.0 - ((tail - origin).length() / TURRET_TRACER_FADE).min(1.0);
+                        let streak = (tail + shift * fade_t - pos.0).as_vec3();
+                        tf.rotation = Quat::from_rotation_arc(Vec3::Z, streak.normalize_or(dir));
+                        tf.scale.z = streak.length().max(0.01);
+                    }
+                }
+            }
+        }
     }
     // The other pilots' rounds (theirs on the host, flown from their trigger on a client).
     let others = sim.other_rounds();
@@ -1406,6 +1807,7 @@ fn projectile_model(combat: &Combat, m: &stealth_sim::Projectile) -> i32 {
 /// anti-collision lights (18-20, the AI aircraft's rule), a swing wing's sweep (21/22), the C-5's
 /// flaps (29).
 #[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn world_model_state(
     time: Res<Time>,
     palette: Option<Res<crate::palette::Palette>>,
@@ -1454,15 +1856,31 @@ fn world_model_state(
             set(t, &mut s);
         }
     }
-    let door = combat.as_ref().map_or(0, |c| c.sim.bay_door_anim()) as i16;
+    // In another's aircraft (his gunner): its doors and stores as he is told.
+    let ridden = combat.as_ref().and_then(|c| {
+        let me = c.sim.active_pilot();
+        c.sim.crew_view(me).filter(|v| v.owner != me)
+    });
+    let door = combat.as_ref().map_or(0, |c| match ridden {
+        Some(v) => {
+            c.sim.remote_pilots().iter().find(|p| p.id == v.owner).map_or(0, |p| p.door_anim.min(2))
+        }
+        None => c.sim.bay_door_anim(),
+    }) as i16;
     // The RAH-66's doors show what is left on them (slots 23 left, 24 right): 0 Hellfires,
-    // 1 Stingers, 2 none.
+    // 1 Stingers, 2 none, 3 a Sidearm.
     let door_stores = |i: usize| {
-        combat.as_ref().and_then(|c| c.sim.bays().0.get(i).copied()).map_or(2, |(w, n)| {
+        let bay = match ridden {
+            Some(v) => v.stores.get(i).map(|&(w, n)| (w as i32, n as i32)),
+            None => combat.as_ref().and_then(|c| c.sim.bays().0.get(i).copied()),
+        };
+        bay.map_or(2, |(w, n)| {
             if n <= 0 || w < 0 {
                 2
             } else if w == crate::loadout::STINGER as i32 {
                 1
+            } else if w == crate::loadout::SIDEARM as i32 {
+                3
             } else {
                 0
             }
@@ -1502,6 +1920,29 @@ fn world_model_state(
         let gun = crate::aircraft::apache_gun_values(az, el);
         let tads = cues.as_ref().and_then(|c| c.tads_azimuth).unwrap_or(0.0);
         (stores, gun, crate::aircraft::apache_gun_values(tads, 0.0).0)
+    });
+    // The MH-60R's MAD body towed, its dipping sonar down (the crew's: his in another's).
+    let seahawk_sensors = settings.aircraft.seahawk().then(|| {
+        combat.as_ref().map_or((0, 0), |c| {
+            let me = c.sim.active_pilot();
+            let owner = c.sim.crew_view(me).map_or(me, |v| v.owner);
+            seahawk_sensor_values(&c.sim, owner)
+        })
+    });
+    // The MH-60R's stores (in another's: his, as his crew is told).
+    let seahawk = settings.aircraft.seahawk().then(|| {
+        let crew = combat.as_ref().and_then(|c| {
+            let me = c.sim.active_pilot();
+            c.sim.crew_view(me).filter(|v| v.owner != me)
+        });
+        match crew {
+            Some(v) => crate::aircraft::seahawk_store_values(
+                v.stores.iter().map(|&(w, n)| (w as i32, n as i32)),
+            ),
+            None => crate::aircraft::seahawk_store_values(
+                combat.as_ref().map_or(&[][..], |c| c.sim.bays().0).iter().copied(),
+            ),
+        }
     });
     let Ok(a) = player.single() else { return };
     // Gear position counts 0 (up) .. 3 (down), one step per ~0.2 s (key 6).
@@ -1575,6 +2016,16 @@ fn world_model_state(
             let (az, el) = crate::aircraft::APACHE_GUN_SLOTS;
             v.extend([(az, gun_az), (el, gun_el), (crate::aircraft::APACHE_TADS_SLOT, tads)]);
         }
+        if let Some(stores) = seahawk {
+            v.retain(|&(k, _)| !crate::aircraft::SEAHAWK_STORE_SLOTS.contains(&k));
+            v.extend(crate::aircraft::SEAHAWK_STORE_SLOTS.into_iter().zip(stores));
+        }
+        if let Some((mad, dip)) = seahawk_sensors {
+            v.extend([
+                (crate::aircraft::SEAHAWK_MAD_SLOT, mad),
+                (crate::aircraft::SEAHAWK_DIP_SLOT, dip),
+            ]);
+        }
         if v.iter().any(|&(k, x)| s.0[k] != x) {
             for (k, x) in v {
                 s.0[k] = x;
@@ -1592,6 +2043,7 @@ pub struct OwnShadow;
 const SHADOW_COLOUR: u8 = 239;
 
 #[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn own_shadow(
     mut commands: Commands,
     mut library: ResMut<ModelLibrary>,
@@ -1640,6 +2092,8 @@ fn own_shadow(
             | crate::camera::View::Tactical
             | crate::camera::View::Weapon
             | crate::camera::View::Free
+            | crate::camera::View::Observe
+            | crate::camera::View::FlyBy
     );
     // At an air defence console the aircraft waits unseen (`player::own_model_visibility`).
     let show = a.altitude < 1000.0
@@ -1698,6 +2152,7 @@ fn muzzle_flash_on(time: &Time, id: u8) -> bool {
 
 /// The own cannon's muzzle flash in the external views, as the other pilots see it.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
 fn own_muzzle_flash(
     mut commands: Commands,
     combat: Res<Combat>,
@@ -1709,10 +2164,26 @@ fn own_muzzle_flash(
     settings: Res<crate::settings::Settings>,
     player: Query<(&Aircraft, &WorldPos), (With<Player>, Without<SimObject>)>,
     mut q: Query<(&mut WorldPos, &mut Visibility), With<SimObject>>,
+    mut sim_vis: ResMut<SimVisuals>,
+    cues: Res<crate::hud::HudCues>,
 ) {
     let vis = &mut *vis;
     let sim = &combat.sim;
+    sim_vis.own_gun = None;
     let Ok((a, pos)) = player.single() else { return };
+    // At the nose of the model as drawn (lifted off the flight model's point), or the turret:
+    // the AH-64's barrel tip where its chin gun points.
+    let spec = settings.aircraft.spec();
+    let nose = match cues.chin_gun {
+        Some((az, el)) if settings.aircraft.apache() => crate::aircraft::apache_muzzle(az, el),
+        _ => spec.muzzle.unwrap_or(Vec3::new(0.0, spec.model_lift, -MUZZLE_AHEAD)),
+    };
+    let muzzle = pos.0 + (a.orientation * nose).as_dvec3();
+    if spec.turret && spec.muzzle.is_some() {
+        // The sim's rounds leave 2 units under the aircraft's point (`Sim::gun_round`).
+        let origin = pos.0 - DVec3::Y * 2.0 * stealth_sim::WU_METRES;
+        sim_vis.own_gun = Some((muzzle, origin));
+    }
     let e = *vis.own_muzzle.get_or_insert_with(|| {
         let globals = assets.palette.globals.clone();
         let material = solid_material(&mut vis.materials, &mut materials, &globals, TRACER);
@@ -1731,10 +2202,7 @@ fn own_muzzle_flash(
     let firing = sim.gun_firing() && sim.has_gun() && !view.first_person();
     let flash = firing && muzzle_flash_on(&time, sim.active_pilot());
     if let Ok((mut wp, mut v)) = q.get_mut(e) {
-        // At the nose of the model as drawn (lifted off the flight model's point), or the turret.
-        let spec = settings.aircraft.spec();
-        let nose = spec.muzzle.unwrap_or(Vec3::new(0.0, spec.model_lift, -MUZZLE_AHEAD));
-        wp.0 = pos.0 + (a.orientation * nose).as_dvec3();
+        wp.0 = muzzle;
         v.set_if_neq(if flash { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
@@ -1815,10 +2283,10 @@ pub(crate) fn sync_remote_pilots(
             continue;
         }
         let spec = crate::aircraft::AircraftKind::of_remote(p).spec();
-        if vis.planes.get(&p.id).is_some_and(|v| v.1 != spec.model) {
-            if let Some((e, ..)) = vis.planes.remove(&p.id) {
-                commands.entity(e).try_despawn();
-            }
+        if vis.planes.get(&p.id).is_some_and(|v| v.1 != spec.model)
+            && let Some((e, ..)) = vis.planes.remove(&p.id)
+        {
+            commands.entity(e).try_despawn();
         }
         if !vis.planes.contains_key(&p.id) {
             let Some(e) = assets.spawn(&mut commands, &file, spec.model, LEVEL_AIRCRAFT, true)
@@ -1857,6 +2325,12 @@ pub(crate) fn sync_remote_pilots(
                 scale,
                 spec.helicopter,
             );
+            commands.entity(e).insert(crate::camera::Observable::Remote(p.id));
+            if let Some(wake) =
+                crate::rotor_blur::WaterWake::of(crate::aircraft::AircraftKind::of_remote(p))
+            {
+                commands.entity(e).insert(wake);
+            }
             vis.planes.insert(p.id, (e, spec.model, dot, muzzle, landing));
         }
         let look = if lights { SPOT_NIGHT } else { SPOT };
@@ -1893,13 +2367,16 @@ pub(crate) fn sync_remote_pilots(
                 // As the own model: the gear (slots 5, 6: down 3 .. up 0), the bay doors, the
                 // lights.
                 let gear = if p.gear_up && !p.on_ground { 0 } else { 3 };
+                // (The A-6's slot 28 group is its TRIM pod, the F-14's its LANTIRN pod: on every
+                // flown one, stores or not.)
+                let hung = loads.is_some() || p.intruder || p.tomcat;
                 let v = [
                     (5, (gear != 0) as i16),
                     (6, gear - 1),
                     (8, p.door_anim.min(2) as i16),
                     (10, lights as i16),
                     (11, lights as i16),
-                    (crate::stores::STORES_SLOT, loads.is_some() as i16),
+                    (crate::stores::STORES_SLOT, hung as i16),
                 ];
                 if v.iter().any(|&(k, x)| s.0[k] != x) {
                     for (k, x) in v {
@@ -1907,11 +2384,16 @@ pub(crate) fn sync_remote_pilots(
                     }
                 }
                 // A swing wing where his schedule puts it for his speed (forward with the
-                // gear down: his flaps are out).
+                // gear down: his flaps are out); the F-14's as he sweeps it (he may sweep it
+                // back by hand).
                 if let Some(w) = spec.swing_wing.then(|| spec.flight().aero.swing_wing).flatten() {
                     let (_, sound) = crate::flight::modern::atmosphere(p.view.alt as f32);
                     let mach = p.view.knots as f32 * 27.0 / 16.0 / sound;
-                    let at = w.scheduled(mach, !p.gear_up || p.on_ground);
+                    let at = if p.tomcat {
+                        p.sweep as f32 / 255.0
+                    } else {
+                        w.scheduled(mach, !p.gear_up || p.on_ground)
+                    };
                     let (r, l) = crate::aircraft::wing_slot_values(at, w.forward, w.back);
                     let (sr, sl) = crate::aircraft::WING_SLOTS;
                     if (s.0[sr], s.0[sl]) != (r, l) {
@@ -1955,6 +2437,25 @@ pub(crate) fn sync_remote_pilots(
                         .into_iter()
                         .zip(stores)
                         .chain([(sa, gun_az), (se, gun_el)])
+                    {
+                        if s.0[k] != x {
+                            s.0[k] = x;
+                        }
+                    }
+                }
+                // An MH-60R's stores.
+                if p.seahawk {
+                    let stations = p
+                        .stores
+                        .iter()
+                        .map(|&(w, n)| (if w == 255 { -1 } else { w as i32 }, n as i32));
+                    let stores = crate::aircraft::seahawk_store_values(stations);
+                    let (mad, dip) = seahawk_sensor_values(sim, p.id);
+                    for (k, x) in
+                        crate::aircraft::SEAHAWK_STORE_SLOTS.into_iter().zip(stores).chain([
+                            (crate::aircraft::SEAHAWK_MAD_SLOT, mad),
+                            (crate::aircraft::SEAHAWK_DIP_SLOT, dip),
+                        ])
                     {
                         if s.0[k] != x {
                             s.0[k] = x;
@@ -2035,4 +2536,9 @@ pub(crate) fn sync_remote_pilots(
             tf.rotation = rot;
         }
     }
+}
+
+/// The MH-60R crew `owner`'s MAD body (1 towed) and dipping sonar (1 down) for its model.
+fn seahawk_sensor_values(sim: &stealth_sim::Sim, owner: u8) -> (i16, i16) {
+    sim.asw().crew(owner).map_or((0, 0), |c| (c.mad_down as i16, c.dip.wet() as i16))
 }

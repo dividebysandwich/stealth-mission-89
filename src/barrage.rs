@@ -224,7 +224,7 @@ fn find_sites(
         return;
     }
     let seed = mission.as_ref().map_or(1, |m| m.0.weather.seed);
-    barrage.rng = (seed as u32).wrapping_mul(0x9E37_79B9) | 1;
+    barrage.rng = seed.wrapping_mul(0x9E37_79B9) | 1;
     let mut towns = scenery.towns();
     if towns.is_empty() {
         for o in &theater.world.objects {
@@ -397,7 +397,7 @@ fn fire(
             b.units.resize(units.len(), Gun::default());
             for (i, u) in units.iter().enumerate() {
                 let p = crate::sim_render::map_point(u.x as f64 + 0.5, u.y as f64 + 0.5, 0.0);
-                let gun = matches!(u.kind, GroundKind::Zsu | GroundKind::S60 | GroundKind::Gepard);
+                let gun = u.kind.magazine_gun() || u.kind == GroundKind::Gepard;
                 let blue = combat.as_deref().is_some_and(|c| c.sim.aaa_blue(i));
                 if gun && !u.destroyed && p.distance(eye) < GUN_RANGE && threat(p, blue) {
                     guns.push((p.distance(eye), sites.len() + i, None));
@@ -645,7 +645,7 @@ fn draw(
         let mesh = meshes.add(crate::landing_lights::cone_mesh(BEAM_LENGTH, BEAM_ANGLE, LAMP));
         let tan = BEAM_ANGLE.to_radians().tan();
         let params = Vec4::new(-BEAM_BRIGHTNESS, tan, LAMP, BEAM_LENGTH);
-        (mesh, beams.add(BeamMaterial { params }))
+        (mesh, beams.add(BeamMaterial::new(params)))
     });
     // Dimmer at dusk (in eighths: a change re-uploads the material).
     let brightness = -BEAM_BRIGHTNESS * (dark * 8.0).ceil() / 8.0;

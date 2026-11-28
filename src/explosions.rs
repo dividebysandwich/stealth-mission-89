@@ -54,35 +54,58 @@ pub struct ExplosionsPlugin;
 
 impl Plugin for ExplosionsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(MaterialPlugin::<ParticleMaterial>::default())
-            .init_resource::<Explosions>()
-            .init_resource::<Particles>()
-            .init_resource::<VehicleDust>()
-            .add_systems(OnExit(AppState::Flight), cleanup)
-            .add_systems(
-                Update,
-                (
-                    spawn_blasts.run_if(resource_exists::<Combat>),
-                    damage_trail.run_if(resource_exists::<Combat>),
-                    downwash,
-                    vehicle_dust,
-                    simulate,
-                )
-                    .chain()
-                    .after(CombatSystems)
-                    .after(crate::sim_render::SimRenderSystems)
-                    .run_if(in_state(AppState::Flight)),
-            );
+        app.add_plugins((
+            MaterialPlugin::<ParticleMaterial>::default(),
+            crate::scorch::ScorchPlugin,
+        ))
+        .init_resource::<Explosions>()
+        .init_resource::<Particles>()
+        .init_resource::<VehicleDust>()
+        .add_systems(OnExit(AppState::Flight), cleanup)
+        .add_systems(OnExit(AppState::Menu), cleanup)
+        .add_systems(
+            Update,
+            (scene_blasts, water_spray, simulate)
+                .chain()
+                .after(crate::menu_scene::ShotSet)
+                .run_if(resource_exists::<crate::menu_scene::MenuScene>)
+                .run_if(in_state(AppState::Menu)),
+        )
+        .add_systems(
+            Update,
+            (
+                spawn_blasts.run_if(resource_exists::<Combat>),
+                damage_trail.run_if(resource_exists::<Combat>),
+                tyre_smoke.run_if(resource_exists::<Combat>),
+                catapult_steam.run_if(resource_exists::<Combat>),
+                downwash,
+                water_spray,
+                vehicle_dust,
+                simulate,
+            )
+                .chain()
+                .after(CombatSystems)
+                .after(crate::sim_render::SimRenderSystems)
+                .run_if(in_state(AppState::Flight)),
+        );
     }
 }
 
 #[derive(Asset, TypePath, Clone, Debug)]
 pub struct ParticleMaterial {
-    unused: Vec4,
+    /// x: 1 for billboard clouds (`weather::billboard`), y: their haze distance (metres), z:
+    /// the lightning's flash on them; zero for the explosions' puffs.
+    pub params: Vec4,
     globals: Handle<ShaderBuffer>,
 }
 
-crate::palette_material::globals_bind_group!(ParticleMaterial, unused);
+impl ParticleMaterial {
+    pub fn new(params: Vec4, globals: &Handle<ShaderBuffer>) -> Self {
+        Self { params, globals: globals.clone() }
+    }
+}
+
+crate::palette_material::globals_bind_group!(ParticleMaterial, params);
 
 impl Material for ParticleMaterial {
     fn vertex_shader() -> ShaderRef {
@@ -164,6 +187,9 @@ pub enum Blast {
     /// A small burst in the air: a flash and a few puffs `size` m across of the given darkness
     /// (0 black .. 1 light grey): a dispenser's skin cut away, a skeet destroying itself.
     Pop { size: f32, shade: f32 },
+    /// Water thrown up from under the sea `height` m high (a sonobuoy's or torpedo's splash, a
+    /// torpedo's warhead under a submarine or a ship): white puffs up a column, spray round it.
+    SeaPlume { height: f32 },
     /// A gunship shell's tracer glowing on its way: one short bright puff of radius `size` (m)
     /// lasting `life` seconds, left behind each frame.
     Tracer { size: f32, life: f32 },
@@ -191,6 +217,8 @@ impl Blast {
 pub struct Explosions {
     pub pending: Vec<(DVec3, Blast)>,
     pub breakups: Vec<Breakup>,
+    /// A menu scene ended: its puffs, sparks and flashes go (`scene_blasts`).
+    pub clear: bool,
 }
 
 /// An aircraft shot down in the air coming apart: pieces thrown off with its velocity
@@ -439,7 +467,53 @@ fn gradient(stops: &[(f32, Vec3)], t: f32) -> Vec3 {
     stops[stops.len() - 1].1
 }
 
+/// The menu scenes' blasts (`Explosions::pending`, on the ground where they ask; no scorch
+/// marks), and at a scene's end the particles cleared.
+#[allow(clippy::too_many_arguments)]
+fn scene_blasts(
+    mut commands: Commands,
+    mut ex: ResMut<Explosions>,
+    mut p: ResMut<Particles>,
+    time: Res<Time>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<PaletteMaterial>>,
+    palette: Res<crate::palette::Palette>,
+    theater: Option<Res<crate::world::Theater>>,
+) {
+    // The new scene's blasts stay.
+    let pending = std::mem::take(&mut ex.pending);
+    if std::mem::take(&mut ex.clear) {
+        clear(&mut commands, &mut p, &mut ex);
+    }
+    let p = &mut *p;
+    if p.rng == 0 {
+        p.rng = 0x9E37_79B9 ^ (time.elapsed_secs() * 1000.0) as u32;
+    }
+    if p.meshes.is_none() {
+        let spark = meshes.add(Cuboid::new(0.12, 0.12, 1.0));
+        let debris = meshes.add(Tetrahedron::default());
+        p.meshes = Some((spark, debris));
+    }
+    let hill = |q: DVec3| theater.as_ref().map_or(0.0, |t| t.hills.ground_m(q.x, -q.z) as f64);
+    for b in std::mem::take(&mut ex.breakups) {
+        breakup(&mut commands, p, &mut materials, &palette.globals, b);
+    }
+    for (pos, blast) in pending {
+        let ground = pos.y <= hill(pos) + GROUND_BLAST_M;
+        if let Blast::Strike(calibre) = blast {
+            let surface = crate::scenery::Surface::Land;
+            strike(&mut commands, p, &mut materials, &palette.globals, pos, calibre, surface);
+            continue;
+        }
+        spawn_blast(&mut commands, p, &mut materials, &palette.globals, pos, blast, ground);
+    }
+}
+
 fn cleanup(mut commands: Commands, mut p: ResMut<Particles>, mut ex: ResMut<Explosions>) {
+    clear(&mut commands, &mut p, &mut ex);
+}
+
+fn clear(commands: &mut Commands, p: &mut Particles, ex: &mut Explosions) {
     for c in &p.chunks {
         commands.entity(c.entity).try_despawn();
     }
@@ -475,6 +549,7 @@ fn spawn_blasts(
     palette: Res<crate::palette::Palette>,
     scenery: Option<Res<crate::scenery::Scenery>>,
     theater: Option<Res<crate::world::Theater>>,
+    mut scorch: ResMut<crate::scorch::Scorch>,
 ) {
     let p = &mut *p;
     if p.rng == 0 {
@@ -507,6 +582,19 @@ fn spawn_blasts(
         breakup(&mut commands, p, &mut materials, &palette.globals, b);
     }
     for (pos, blast, ground) in blasts {
+        // What it leaves on the ground (water takes none).
+        let mark = match blast {
+            Blast::Kill => Some(crate::scorch::Mark::Burn),
+            Blast::Bomb => Some(crate::scorch::Mark::Crater),
+            Blast::Crash => Some(crate::scorch::Mark::Crash),
+            Blast::Strike(Calibre::Mm105) => Some(crate::scorch::Mark::Shell),
+            _ => None,
+        };
+        if let Some(mark) = mark
+            && ground
+        {
+            scorch.add(pos, mark);
+        }
         if let Blast::Strike(calibre) = blast {
             let surface = scenery.as_ref().map_or(crate::scenery::Surface::Land, |s| {
                 s.surface(bevy::math::DVec2::new(pos.x, -pos.z))
@@ -584,7 +672,7 @@ fn downwash(
     }
     *owed += DOWNWASH_RATE * k * time.delta_secs();
     // The deck under the aircraft, or the ground at each puff (the rolling hills).
-    let deck = a.over_deck.then(|| a.ground_altitude as f64 * crate::world::WU);
+    let deck = a.over_deck.then_some(a.ground_altitude as f64 * crate::world::WU);
     let ground = |q: DVec3| {
         deck.unwrap_or_else(|| theater.as_ref().map_or(0.0, |t| t.hills.ground_m(q.x, -q.z) as f64))
     };
@@ -611,6 +699,78 @@ fn downwash(
         let life = p.range(1.0, 1.8);
         p.puff(at, vel, life, (1.5, 5.0), look, 1.5, 0.3, opacity * k);
     }
+}
+
+/// Spray off the water under aircraft low over it (`Effects::vapour`, `rotor_blur::Downwash`):
+/// below these many radii (a rotor's) or half spans (a jet's) up, puffs a second at full
+/// strength.
+const SPRAY_ROTOR_REACH: f32 = 2.5;
+const SPRAY_JET_REACH: f32 = 2.0;
+const SPRAY_RATE: f32 = 50.0;
+
+/// Spray thrown off the water by the aircraft low over it: a hovering rotor's ring of it (the
+/// own helicopter's comes from `downwash`), and behind anything flying on fast (a jet, a
+/// helicopter in forward flight) a rooster tail of it kicked up from the wake. All aircraft:
+/// the own, the AI's, the other pilots', the menu scenes'.
+fn water_spray(
+    mut p: ResMut<Particles>,
+    time: Res<Time>,
+    settings: Res<crate::settings::Settings>,
+    wash: Option<Res<crate::rotor_blur::Downwash>>,
+) {
+    let dt = time.delta_secs();
+    let Some(wash) = wash else { return };
+    if !settings.effects.vapour || dt <= 0.0 {
+        return;
+    }
+    for s in &wash.sources {
+        let height = s.at.y as f32;
+        let reach = if s.rotor { SPRAY_ROTOR_REACH } else { SPRAY_JET_REACH } * s.radius;
+        let k = (1.0 - height / reach).clamp(0.0, 1.0);
+        if k <= 0.0 {
+            continue;
+        }
+        let flat = Vec3::new(s.vel.x, 0.0, s.vel.z);
+        let speed = flat.length();
+        let ring = if s.rotor && !s.own { 1.0 - smoothstep(8.0, 25.0, speed) } else { 0.0 };
+        let trail = smoothstep(15.0, 80.0, speed);
+        // Puffs this frame (the fraction left over by chance).
+        let count = |p: &mut Particles, rate: f32| {
+            let n = rate * dt;
+            n.floor() as usize + (p.range(0.0, 1.0) < n.fract()) as usize
+        };
+        for _ in 0..count(&mut p, SPRAY_RATE * k * ring) {
+            // Blown out along the water from under the rotor's tips.
+            let angle = p.range(0.0, std::f32::consts::TAU);
+            let out = Vec3::new(angle.cos(), 0.0, angle.sin());
+            let at = s.at.with_y(0.5) + (out * s.radius * p.range(0.6, 1.3)).as_dvec3();
+            let vel = out * p.range(6.0, 11.0) + Vec3::Y * p.range(0.5, 2.0);
+            let life = p.range(1.0, 1.8);
+            p.puff(at, vel, life, (1.5, 5.0), PuffLook::Smoke(1.0), 1.5, 0.3, 0.45 * k * ring);
+        }
+        if trail <= 0.0 {
+            continue;
+        }
+        let fwd = flat / speed;
+        let side = Vec3::new(-fwd.z, 0.0, fwd.x);
+        for _ in 0..count(&mut p, SPRAY_RATE * 2.5 * k * trail) {
+            // Kicked up off the wake just behind it, carried a little way along, falling back.
+            let behind = p.range(0.3, 2.5) * s.radius;
+            let across = p.range(-0.6, 0.6) * s.radius;
+            let at = s.at.with_y(0.5) + (side * across - fwd * behind).as_dvec3();
+            let vel = flat * p.range(0.15, 0.35)
+                + side * across.signum() * p.range(1.0, 4.0)
+                + Vec3::Y * p.range(3.0, 7.0) * (0.5 + 0.5 * k);
+            let life = p.range(1.2, 2.2);
+            let size = (p.range(0.8, 1.5), p.range(3.0, 5.0) + s.radius * 0.3);
+            p.puff(at, vel, life, size, PuffLook::Smoke(1.0), 0.8, -2.5, 0.5 * k * trail);
+        }
+    }
+}
+
+fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// The vehicles on the move this frame (`sim_render` fills it): unit index, the ground behind
@@ -647,6 +807,140 @@ fn vehicle_dust(
             let life = p.range(1.8, 3.0);
             let size = (p.range(0.7, 1.1), p.range(2.2, 3.2) + speed * 0.03);
             p.puff(pos, vel, life, size, PuffLook::Dust, 0.8, 0.15, 0.25);
+        }
+    }
+}
+
+/// The touchdown's tyre smoke: the least ground speed for any (knots), half the main gear's
+/// track and how far it stands aft of the aircraft's origin (metres).
+const TYRE_SMOKE_KNOTS: f32 = 50.0;
+const MAIN_GEAR: (f32, f32) = (2.0, 1.0);
+
+/// A wheeled touchdown (`Effects::vapour`; not a helicopter's, not a slow one) puffs smoke off
+/// the main wheels as they spin up: a few light grey puffs left behind on the runway, more and
+/// bigger the faster the aircraft. The own aircraft's and the other pilots'.
+fn tyre_smoke(
+    combat: Res<Combat>,
+    mut p: ResMut<Particles>,
+    player: Query<(&crate::flight::Aircraft, &WorldPos), With<crate::flight::Player>>,
+    k: Option<Res<crate::flight::FlightConstants>>,
+    settings: Res<crate::settings::Settings>,
+    // On the ground last frame: the own aircraft (None), the other pilots by id.
+    mut was: Local<std::collections::HashMap<Option<u8>, bool>>,
+) {
+    // The main wheels (Bevy world), the aircraft's forward unit and ground speed (knots).
+    let mut touched: Vec<(DVec3, Quat, f32)> = Vec::new();
+    if let Ok((a, pos)) = player.single()
+        && a.ended.is_none()
+    {
+        let before = was.insert(None, a.on_ground).unwrap_or(true);
+        let heli = k.as_deref().is_some_and(|k| k.heli.is_some());
+        if a.on_ground && !before && a.has_flown && !heli {
+            // The model stands on its position (`AircraftSpec::model_lift` above it).
+            touched.push((pos.0, a.orientation, a.velocity / 27.0));
+        }
+    }
+    let me = combat.sim.active_pilot();
+    let pilots = combat.sim.remote_pilots();
+    was.retain(|id, _| id.is_none_or(|id| pilots.iter().any(|o| o.id == id)));
+    for o in pilots.iter().filter(|o| o.id != me) {
+        let before = was.insert(Some(o.id), o.on_ground).unwrap_or(true);
+        if o.on_ground && !before && !o.helicopter && o.chute.is_none() {
+            let (pos, rot) = crate::sim_render::remote_pose(&combat, o);
+            touched.push((pos, rot, o.view.knots as f32));
+        }
+    }
+    if !settings.effects.vapour {
+        return;
+    }
+    for (at, rot, knots) in touched {
+        if knots < TYRE_SMOKE_KNOTS {
+            continue;
+        }
+        let k = ((knots - TYRE_SMOKE_KNOTS) / 100.0).clamp(0.2, 1.0);
+        let forward = rot * Vec3::NEG_Z;
+        let speed = knots * 0.514;
+        for side in [-1.0, 1.0] {
+            let wheel = at
+                + (rot * Vec3::new(side * MAIN_GEAR.0, 0.0, MAIN_GEAR.1)).as_dvec3()
+                // Clear of the runway's surface (its markings stand up to 0.9 m).
+                + DVec3::Y * 1.2;
+            for _ in 0..3 + (k * 4.0) as usize {
+                // Thrown up and back off the tyre, then left behind as the aircraft rolls on
+                // (a little of its speed carried along).
+                let vel = forward * speed * p.range(0.1, 0.3)
+                    + p.dir(0.0) * 1.5
+                    + Vec3::Y * p.range(0.5, 1.5);
+                let o = wheel + (forward * p.range(-3.0, 0.0)).as_dvec3();
+                let life = p.range(2.0, 3.5);
+                let size = (p.range(0.3, 0.6), p.range(2.0, 3.5) * (0.6 + k));
+                let look = PuffLook::Trail(p.range(0.8, 0.95));
+                p.puff(o, vel, life, size, look, 1.5, 0.3, 0.55);
+            }
+        }
+    }
+}
+
+/// Steam puffs a second off each catapult's track while an aircraft is held on it for the launch.
+const STEAM_RATE: f32 = 14.0;
+/// Carriers farther than this from the aircraft (m) do not steam.
+const STEAM_RANGE: f64 = 8000.0;
+
+/// While an aircraft waits on a carrier's catapult (the engines running up, the shooter's
+/// signal), small white puffs of steam leak from the track's groove along its length and drift
+/// up (`Effects::vapour`).
+fn catapult_steam(
+    combat: Res<Combat>,
+    mut p: ResMut<Particles>,
+    time: Res<Time>,
+    player: Query<(&crate::flight::Aircraft, &WorldPos), With<crate::flight::Player>>,
+    theater: Option<Res<crate::world::Theater>>,
+    decks: Res<crate::sea::Decks>,
+    settings: Res<crate::settings::Settings>,
+) {
+    use stealth_sim::catapult::{CATAPULTS, Phase};
+    let dt = time.delta_secs();
+    if !settings.effects.vapour || dt <= 0.0 {
+        return;
+    }
+    let Ok((own, at)) = player.single() else { return };
+    let sim = &combat.sim;
+    let deck_list = theater.as_deref().map_or(&[][..], |t| &t.decks[..]);
+    let deck = crate::sea::DECK_WU as f64;
+    for b in 0..sim.objects().len() {
+        if sim.objects()[b].flags & stealth_sim::oflags::CARRIER == 0 {
+            continue;
+        }
+        let o = sim.objects()[b];
+        if map_point(o.x as f64, o.y as f64, 0.0).with_y(0.0).distance(at.0.with_y(0.0))
+            > STEAM_RANGE
+        {
+            continue;
+        }
+        for cat in 0..CATAPULTS {
+            let phase = crate::catapult_crew::launch_phase(sim, Some(own), b, cat);
+            if !matches!(phase, Some(Phase::Tension | Phase::Shoot)) {
+                continue;
+            }
+            let track = sim.catapult(b, cat);
+            // Whole puffs this frame, the fraction by chance.
+            let due = STEAM_RATE * dt;
+            let n = due.floor() as usize + (p.rand() < due.fract()) as usize;
+            for _ in 0..n {
+                // Along the groove, from the shuttle under the aircraft to the track's end,
+                // most of it near the aircraft.
+                let r = p.rand();
+                let (e, north) = track.along(12.0 + (track.length - 12.0) * (r * r) as f64);
+                let mut pos = crate::world::wu_to_bevy(e, north, deck);
+                if let Some((lift, _)) = crate::sea::on_deck(deck_list, &decks.motion, pos) {
+                    pos.y += lift;
+                }
+                pos.y += 0.5;
+                let vel = Vec3::Y * p.range(0.8, 1.8) + p.dir(0.8) * 0.6;
+                let life = p.range(1.5, 3.0);
+                let size = (p.range(0.5, 0.9), p.range(2.0, 3.2));
+                p.puff(pos, vel, life, size, PuffLook::Trail(0.97), 1.5, 0.3, 0.6);
+            }
         }
     }
 }
@@ -764,6 +1058,13 @@ fn colour_material(
     globals: &Handle<ShaderBuffer>,
     idx: u8,
 ) -> Handle<PaletteMaterial> {
+    // Made with another palette (a new theater's): made again.
+    if p.colours
+        .first()
+        .is_some_and(|(_, m)| !crate::palette_material::current(materials, m, globals))
+    {
+        p.colours.clear();
+    }
     if let Some((_, m)) = p.colours.iter().find(|(c, _)| *c == idx) {
         return m.clone();
     }
@@ -874,6 +1175,10 @@ fn spawn_blast(
         }
         Blast::Tracer { size, life } => {
             p.puff(pos, Vec3::ZERO, life, (size, size * 0.6), PuffLook::GunFlash, 0.0, 0.0, 1.0);
+            return;
+        }
+        Blast::SeaPlume { height } => {
+            sea_plume(p, pos, height);
             return;
         }
         Blast::Pop { size, shade } => {
@@ -1688,10 +1993,7 @@ fn simulate(
     });
 
     if p.material.is_none() {
-        p.material = Some(
-            puff_materials
-                .add(ParticleMaterial { unused: Vec4::ZERO, globals: palette.globals.clone() }),
-        );
+        p.material = Some(puff_materials.add(ParticleMaterial::new(Vec4::ZERO, &palette.globals)));
     }
     let eye =
         cams.single().map(|g| origin.origin + g.translation().as_dvec3()).unwrap_or(origin.origin);
@@ -1766,5 +2068,27 @@ fn simulate(
     if let Ok((mut pos, _, mut v)) = q.get_mut(batch) {
         pos.0 = anchor;
         v.set_if_neq(if drawn { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// A column of water `height` m high and its spray (`Blast::SeaPlume`).
+fn sea_plume(p: &mut Particles, pos: DVec3, height: f32) {
+    let n = (height * 0.8).clamp(4.0, 60.0) as usize;
+    let width = (height * 0.12).clamp(0.6, 8.0);
+    for k in 0..n {
+        // Up the column at speeds spread so it stands tall, the fastest thrown highest.
+        let up = height * (0.6 + 1.2 * k as f32 / n as f32) * p.range(0.85, 1.15);
+        let v = Vec3::Y * up + p.dir(0.0).with_y(0.0) * p.range(0.1, 0.6) * width;
+        let life = p.range(3.0, 5.0) * (height / 20.0).clamp(0.6, 1.6);
+        let s = p.range(0.6, 1.2) * width;
+        p.puff(pos + DVec3::Y * 0.3, v, life, (s, s * 3.0), PuffLook::Smoke(1.0), 0.9, -1.0, 0.9);
+    }
+    // The spray thrown out round its foot, low.
+    for _ in 0..n / 2 {
+        let d = p.dir(0.0).with_y(0.0).normalize_or(Vec3::X);
+        let v = d * p.range(0.2, 0.5) * height * 0.4 + Vec3::Y * p.range(0.5, 2.0);
+        let life = p.range(2.0, 3.5);
+        let s = p.range(0.8, 1.6) * width;
+        p.puff(pos + DVec3::Y * 0.3, v, life, (s, s * 2.0), PuffLook::Smoke(0.95), 0.6, 0.0, 0.7);
     }
 }

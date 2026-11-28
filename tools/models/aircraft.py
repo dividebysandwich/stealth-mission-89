@@ -9,7 +9,7 @@ z up): the airframe, optional afterburner flames, the anchors for the navigation
 red / left, 151 green / right). The stores and the wreck are built the same way. Every model is
 drawn at its real size (`K` model units per metre) with one detail level: the airframe, its hot
 nozzle exits in `_exhaust` and the afterburner flames in `_s13v1` (the game flickers both), a
-missile's motor flame in `_s14v1`, the landing gear down in `_s5v1` (the F-16's, F/A-18's and
+missile's motor flame in `_s14v1`, the landing gear down in `_s5v1` (the F-16's, F/A-18's, F-15's and
 MiG-23's), the navigation lights in `_s12v1`; anticollision.py adds the flashing lights
 afterwards. The F-117A (24, f117.py), the UH-60 (25, uh60.py), the AH-1Z (43, ah1z.py), the RAH-66 (46,
 comanche.py) and the OH-58D (48, kiowa.py) have generators of their own. The flyable F-16 (23), A-10 (32) and Tornado (45) set the eye, lift,
@@ -137,11 +137,16 @@ class Station:
     that outer wing part (the pylon a part of its own on it, turning back against the sweep);
     `side`: on a rail on the side of that station's pylon, `out` m from its middle."""
 
-    def __init__(self, depth, chord=1.4, w=0.07, kind="pylon", part=None, side=None, out=0.32, rail=None, top=None):
+    def __init__(self, depth, chord=1.4, w=0.07, kind="pylon", part=None, side=None, out=0.32, rail=None, top=None,
+                 edge=False, outboard=False):
         # `top`: z of the structure the pylon hangs from, where its surface is not the lowest
-        # above the station (the Harrier's outrigger fairings).
+        # above the station (the Harrier's outrigger fairings). `edge`: a wingtip launcher
+        # rail on the tip's edge, the missile lying on its side against it (its lugs inboard,
+        # its axis at the station's x and level with the wing at z `top`).
         self.depth, self.chord, self.w, self.kind, self.part = depth, chord, w, kind, part
-        self.side, self.out, self.rail, self.top = side, out, rail, top
+        self.side, self.out, self.rail, self.top, self.edge = side, out, rail, top, edge
+        # `outboard`: the side rail on the pylon's outboard side (the F-14's shoulder rails).
+        self.outboard = outboard
 
 
 def underside(geos, x, y, top=10.0):
@@ -158,6 +163,28 @@ def underside(geos, x, y, top=10.0):
     if hit[0] is None:
         raise ValueError(f"no structure above station ({x:.2f}, {y:.2f})")
     return hit[0].z
+
+
+def pylon_top(geos, x, y, chord, w, z):
+    """z of a pylon's top at (x, y) under `geos`, their underside there at z: 0.06 m inside
+    the structure, but no higher than halfway through it at any of the top's corners (a thin
+    wing: the top stays inside it out to its edges, at any sweep of a pylon turning in it)."""
+    from mathutils.bvhtree import BVHTree
+
+    verts, polys = [], []
+    for g in geos:
+        for pts, _ in g.faces:
+            polys.append(list(range(len(verts), len(verts) + len(pts))))
+            verts.extend(Vector(p) for p in pts)
+    tree = BVHTree.FromPolygons(verts, polys)
+    top = z + 0.06
+    for dx in (-w, w):
+        for dy in (-0.5 * chord, 0.5 * chord):
+            over = tree.ray_cast(Vector((x + dx, y + dy, 50.0)), Vector((0, 0, -1)))[0]
+            under = tree.ray_cast(Vector((x + dx, y + dy, -50.0)), Vector((0, 0, 1)))[0]
+            if over is not None and under is not None:
+                top = min(top, (over.z + max(under.z, z)) / 2 if over.z > z else z)
+    return top
 
 
 def store_pylon(x, y, chord, z0, z1, w, paint):
@@ -183,10 +210,18 @@ def hang_stations(craft, paint):
         if st.side is not None:
             continue
         y = nose - aft
-        if st.part is None:
+        if st.edge:
+            s = 1.0 if x > 0 else -1.0
+            hung.append((i, None, (x - s * TIP_RAIL_INSET, y, st.top), -90.0 * s))
+        elif st.part is None:
             z = underside([craft.body], x, y) if st.top is None else st.top
             if st.depth > 0:
-                craft.body.add(store_pylon(x, y, st.chord, z + 0.06, z - st.depth, st.w, paint))
+                top = pylon_top([craft.body], x, y, st.chord, st.w, z)
+                if top < z + 0.059:
+                    print(f"{table} station {i + 1}: pylon top {top - z:.3f} m into the structure")
+                craft.body.add(store_pylon(x, y, st.chord, top, z - st.depth, st.w, paint))
+                # A pylon on the body: rails on its sides hang from the body too.
+                pylons[i] = (None, Vector((x, y, z)))
             if st.rail is not None:
                 craft.body.add(st.rail(x, y, z - st.depth))
                 hung.append((i, None, (x, y, z - st.depth - st.rail.depth), 0.0))
@@ -197,7 +232,9 @@ def hang_stations(craft, paint):
             at = geo.transformed(lambda p: p + Vector(pivot))
             z = underside([at], x, y)
             local = Vector((x, y, z))
-            g = store_pylon(0.0, 0.0, st.chord, 0.06, -st.depth, st.w, paint)
+            top = pylon_top([at], x, y, st.chord, st.w, z)
+            print(f"{table} station {i + 1}: pylon top {top - z:.3f} m into the wing")
+            g = store_pylon(0.0, 0.0, st.chord, top - z, -st.depth, st.w, paint)
             pylons[i] = (len(craft.subparts), local)
             other = TORNADO_WING_SLOTS[1] if slot == TORNADO_WING_SLOTS[0] else TORNADO_WING_SLOTS[0]
             craft.subparts.append([st.part, g, tuple(local), other])
@@ -209,13 +246,37 @@ def hang_stations(craft, paint):
         # side (its lugs on the rail).
         sub, local = pylons[st.side]
         inboard = -1.0 if local.x > 0 else 1.0
+        if st.outboard:
+            inboard = -inboard
         z = -stations[st.side].depth * 0.5
         rail = block(min(0, inboard * st.out), max(0, inboard * st.out), -0.9, 0.9, z - 0.035, z + 0.035, DARK)
         rail.add(block(min(0, inboard * stations[st.side].w), max(0, inboard * stations[st.side].w), -1.0, 1.0,
                        z - 0.05, z + 0.05, paint))
+        if sub is None:
+            # On a pylon of the body's: the rail at the pylon's place, the store hung from the body.
+            craft.body.add(rail.transformed(lambda q: q + local))
+            hung.append((i, None, tuple(local + Vector((inboard * st.out, 0.0, z))), -90.0 * inboard))
+            continue
         craft.subparts[sub][1].add(rail)
         hung.append((i, (stations[st.side].part, sub), (inboard * st.out, 0.0, z), -90.0 * inboard))
     return sorted(hung)
+
+
+# Wingtip rails: the rail's outboard face this far inboard of the station's x (the AIM-9's
+# radius, so a Sidewinder's axis is on the station; an AMRAAM's lies a little further out).
+TIP_RAIL_INSET = 0.0635
+
+
+def tip_rail(s, edge, x, y0, y1, z, paint):
+    """A wingtip launcher rail (`s` -1 left, 1 right) from the tip's edge at x `edge` out to
+    its face under a station at x `x` (a missile's axis there, level with the wing at z), from
+    y0 forward to y1, the dark rail slot along its face."""
+    def box(xa, xb, ya, yb, za, zb, p):
+        return block(min(s * xa, s * xb), max(s * xa, s * xb), min(ya, yb), max(ya, yb), za, zb, p)
+    face = x - TIP_RAIL_INSET
+    g = box(edge, face - 0.012, y0, y1, z - 0.04, z + 0.04, paint)
+    g.add(box(face - 0.012, face, y0 - 0.15, y1, z - 0.022, z + 0.022, DARK))
+    return g
 
 
 class RailPylon:
@@ -235,21 +296,177 @@ class RailPylon:
 # Fighters
 
 
+# The F-15C Eagle from its three-view (19.43 m long, 13.05 m span, all three views 54.2 px/m):
+# points as (x, s m aft of the nose, z), z 0 the nose tip's height (1.92 m above the ground).
+# The long radome, the bubble canopy high on the narrow forward fuselage, the raked box intakes
+# either side of it, the wide flat body under the shoulder wing, the engines' humps, and the
+# booms outboard of the nozzles carrying the fins and the stabilators.
+F15_NOSE = 9.70
+F15_GROUND = -1.92
+# The round nose: (s, top, bottom, half width).
+F15_RADOME = [(0.28, 0.18, -0.07, 0.11), (0.55, 0.31, -0.15, 0.20), (0.83, 0.42, -0.20, 0.28), (1.11, 0.54, -0.24, 0.35),
+              (1.66, 0.70, -0.30, 0.46), (2.21, 0.85, -0.30, 0.54), (2.77, 1.00, -0.30, 0.60), (3.04, 1.07, -0.28, 0.64)]
+# The forward fuselage under the canopy and between the intakes: (s, half width, bottom); its
+# top is the canopy's sill.
+F15_FORWARD = [(3.30, 0.64, -0.28), (3.80, 0.65, -0.28), (4.70, 0.66, -0.28), (5.26, 0.70, -0.30), (6.40, 0.74, -0.30),
+               (7.47, 0.76, -0.33)]
+# The wide body, right half from the spine round to the keel: (s, ten (x, z) points: the top,
+# the spine's foot, the deck's break (aft: the engine's hump), the deck's edge, the wing root
+# fairing's edge (aft: the boom's), back in under it, the flank, the lower flank, the bottom
+# corner (aft: under the engine), the keel).
+F15_BODY = [
+    (7.60, [(0.0, 1.28), (0.42, 1.26), (0.80, 1.03), (1.55, 0.99), (1.75, 0.86), (1.72, 0.70), (1.70, 0.30), (1.68, -0.18),
+            (1.45, -0.39), (0.0, -0.38)]),
+    (8.30, [(0.0, 1.18), (0.40, 1.17), (0.85, 1.00), (1.65, 0.96), (1.90, 0.84), (1.75, 0.72), (1.70, 0.30), (1.68, -0.28),
+            (1.45, -0.48), (0.0, -0.45)]),
+    (9.13, [(0.0, 1.07), (0.38, 1.07), (0.90, 0.97), (1.70, 0.93), (1.96, 0.82), (1.76, 0.70), (1.70, 0.30), (1.68, -0.34),
+            (1.45, -0.54), (0.0, -0.48)]),
+    (10.50, [(0.0, 0.96), (0.32, 0.96), (0.90, 0.94), (1.70, 0.92), (1.96, 0.81), (1.76, 0.69), (1.70, 0.30), (1.68, -0.36),
+             (1.45, -0.55), (0.0, -0.48)]),
+    (12.20, [(0.0, 0.86), (0.30, 0.87), (0.69, 0.88), (1.60, 0.87), (1.96, 0.80), (1.76, 0.68), (1.68, 0.30), (1.64, -0.36),
+             (1.40, -0.55), (0.0, -0.48)]),
+    (13.60, [(0.0, 0.84), (0.25, 0.86), (0.69, 0.92), (1.45, 0.84), (1.97, 0.78), (1.78, 0.62), (1.60, 0.25), (1.52, -0.32),
+             (1.25, -0.53), (0.0, -0.44)]),
+    (14.90, [(0.0, 0.80), (0.22, 0.84), (0.69, 0.96), (1.32, 0.74), (1.97, 0.66), (1.90, 0.42), (1.42, 0.18), (1.34, -0.25),
+             (0.95, -0.46), (0.0, -0.34)]),
+    (16.05, [(0.0, 0.68), (0.20, 0.78), (0.69, 0.93), (1.28, 0.58), (1.97, 0.50), (1.95, 0.20), (1.36, 0.08), (1.27, -0.15),
+             (0.80, -0.38), (0.0, -0.22)]),
+    (16.60, [(0.0, 0.60), (0.18, 0.72), (0.69, 0.84), (1.25, 0.50), (1.93, 0.46), (1.93, 0.12), (1.30, 0.08), (1.20, -0.05),
+             (0.75, -0.32), (0.0, -0.15)]),
+]
+# The canopy: (s, sill z, half width at the sill, top), the windscreen's bow at s 4.15; the spine
+# behind it (s, foot z, half width, top) starts on the glass' last ring and sinks into the deck.
+F15_CANOPY = [(3.10, 1.04, 0.12, 1.07), (3.45, 0.99, 0.36, 1.27), (3.80, 1.00, 0.43, 1.45), (4.15, 1.03, 0.46, 1.64),
+              (4.70, 1.07, 0.47, 1.79), (5.26, 1.11, 0.47, 1.79), (6.09, 1.19, 0.46, 1.68), (6.80, 1.25, 0.44, 1.55),
+              (7.47, 1.28, 0.40, 1.40)]
+F15_SPINE = [(7.47, 1.28, 0.40, 1.40), (7.75, 1.25, 0.40, 1.37), (8.30, 1.17, 0.40, 1.29), (9.13, 1.07, 0.38, 1.18),
+             (10.50, 0.96, 0.32, 1.03), (11.60, 0.90, 0.22, 0.93), (12.20, 0.87, 0.10, 0.89)]
+# The intakes: the lips' corners (x, s, z), the upper lip far ahead of the lower one, and the
+# box's corners where it runs into the wide body: top inner, top outer, bottom outer, bottom inner.
+F15_LIP = [(0.62, 5.24, 0.83), (1.44, 5.24, 0.81), (1.60, 7.47, -0.15), (0.78, 7.47, -0.15)]
+F15_TRUNK = [(0.62, 7.66, 1.04), (1.68, 7.66, 0.92), (1.66, 7.66, -0.36), (0.78, 7.66, -0.36)]
+F15_ENGINE = (0.69, 0.22)
+F15_FIN_X = 1.73
+
+
+def f15_p(x, s, z):
+    return Vector((x, F15_NOSE - s, z))
+
+
+def f15_ring(right):
+    left = [(-x, z) for x, z in reversed(right[1:-1])]
+    return right + left
+
+
+def f15_sill(s):
+    """The canopy sill's (z, half width) at s."""
+    for (s0, z0, w0, _), (s1, z1, w1, _) in zip(F15_CANOPY, F15_CANOPY[1:]):
+        if s <= s1:
+            t = (s - s0) / (s1 - s0)
+            return z0 + (z1 - z0) * t, w0 + (w1 - w0) * t
+    return F15_CANOPY[-1][1:3]
+
+
+def f15_rings():
+    rings = [(0.0, [(0.0, 0.0)] * 10)]
+    for s, top, bottom, hw in F15_RADOME:
+        zc = 0.5 * (top + bottom)
+        right = []
+        for a in (90, 68, 46, 24, 8, -8, -30, -52, -72, -90):
+            r = math.radians(a)
+            right.append((hw * abs(math.cos(r)) ** (2 / 2.2),
+                          zc + math.copysign(abs(math.sin(r)) ** (2 / 2.2), r) * (top - bottom) / 2))
+        rings.append((s, right))
+    for s, hw, bottom in F15_FORWARD:
+        sill, sw = f15_sill(s)
+        sill -= 0.01
+        rings.append((s, [(0.0, sill + 0.01), (sw, sill), (0.93 * hw, sill - 0.22), (hw, sill - 0.50), (hw, 0.35), (hw, 0.10),
+                          (0.97 * hw, -0.08), (0.85 * hw, bottom + 0.10), (0.55 * hw, bottom), (0.0, bottom)]))
+    return rings + F15_BODY
+
+
+def f15_glass(s, sill, hw, top):
+    right = [(hw * w, sill + (top - sill) * t) for t, w in FA18E_GLASS]
+    left = [(-x, z) for x, z in reversed(right[:-1])]
+    return [f15_p(x, s, z) for x, z in right + left]
+
+
+def f15_panel(sections, paint):
+    """A wing from streamwise sections (x, s of the leading edge, s of the trailing edge, z,
+    thickness), its ridge at 35% of the chord."""
+    rings = []
+    for x, le, te, z, t in sections:
+        mid = le + 0.35 * (te - le)
+        d = Vector((0, 0, t / 2))
+        rings.append([f15_p(x, le, z), f15_p(x, mid, z) + d, f15_p(x, te, z), f15_p(x, mid, z) - d])
+    return tube(rings, paint)
+
+
 def f15():
-    g = loft([(9.7, 0.1, 0.0, 0.0), (8.9, 0.1, 0.32, 0.3), (7.6, 0.15, 0.55, 0.55), (6.0, 0.2, 0.65, 0.7), (4.4, 0.25, 0.75, 0.75),
-              (2.8, 0.3, 1.1, 0.7), (0.0, 0.3, 1.55, 0.65), (-4.0, 0.25, 1.6, 0.6), (-7.6, 0.2, 1.45, 0.55), (-8.5, 0.15, 1.3, 0.5)],
-             GREY, n=8, power=2.6)
-    g.add(loft([(9.7, 0.1, 0, 0), (8.9, 0.1, 0.32, 0.3), (8.2, 0.12, 0.42, 0.4)], RADOME, n=8))
-    for s in (-1, 1):
-        g.add(box_intake(s * 1.75, 4.0, -1.5, -0.05, 0.55, 0.75, slant=0.9))
-        g.add(nozzle(s * 0.65, -8.4, 0.1, 0.58, 1.3))
-    g.add(canopy(6.8, 3.6, 0.75, 0.42, 0.5))
-    g.add(wing((1.5, 1.6, 0.25), 6.6, (6.5, -3.4, 0.15), 1.9, GREY, t=0.05))
-    g.add(wing((1.5, -6.3, 0.1), 3.0, (4.3, -8.4, 0.05), 1.3, GREY, t=0.05))
-    for s in (-1, 1):
-        g.add(wing((s * 1.45, -5.2, 0.75), 3.3, (s * 1.85, -7.4, 3.4), 1.3, GREY, t=0.06, vertical=True, mirror=False))
-    fl = Geo().add(flame(0.65, -9.7, 0.1, 0.5, 3.0)).add(flame(-0.65, -9.7, 0.1, 0.5, 3.0))
-    return Craft(g, (-6.5, -4.6, 0.15), (6.5, -4.6, 0.15), [(-1.85, -8.6, 3.4), (1.85, -8.6, 3.4)], fl)
+    table = f15_rings()
+    rings = [[f15_p(x, s, z) for x, z in f15_ring(right)] for s, right in table]
+    # The radome as far as the windscreen's foot.
+    paints = [RADOME if s < 3.0 else GREY for s, _ in table[:-1]]
+    g = Geo().add(tube(rings, GREY, cap1=False, paints=paints, wound=True))
+    g.face(rings[-1], DARK, f15_p(0, 15.0, 0.2))
+    g.add(tube([f15_glass(*r) for r in F15_CANOPY], CANOPY, cap1=False))
+    bow = [p + Vector((0, 0, 0.012)) for p in f15_glass(4.15, 1.03, 0.47, 1.65)]
+    g.add(tube([bow, [p - Vector((0, 0.06, 0)) for p in bow]], DARK, cap0=False, cap1=False))
+    g.add(tube([f15_glass(*r) for r in F15_SPINE], GREY, cap0=False))
+    # A skirt from the glass' and the spine's sills down into the fuselage.
+    sills = F15_CANOPY + F15_SPINE[1:]
+    for sx in (-1, 1):
+        edge = [(f15_p(sx * hw, s, sill), f15_p(sx * hw, s, sill - 0.10)) for s, sill, hw, _ in sills]
+        for (a, b), (c, d) in zip(edge, edge[1:]):
+            g.face([a, c, d, b], GREY, Vector((0, 0.5 * (a.y + c.y), a.z)))
+    # The intakes: the boxes' walls from the raked lips back into the wide body, grey outside,
+    # dark inside, the mouth a black plane just inside the lips.
+    for sx in (-1, 1):
+        lip = [f15_p(sx * x, s, z) for x, s, z in F15_LIP]
+        aft = [f15_p(sx * x, s, z) for x, s, z in F15_TRUNK]
+        inside = f15_p(sx * 1.15, 7.0, 0.40)
+        for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            wall = [lip[a], lip[b], aft[b], aft[a]]
+            g.face(wall, GREY if (a, b) != (3, 0) else DARK, inside)
+            g.face(wall, DARK, sum(wall, Vector()) / 2 - inside)
+        g.face([p + Vector((0, -0.04, -0.02)) for p in lip], BLACK, inside + Vector((0, -1.0, 3.0)))
+    # The wings with their raked tips, the stabilators with their dogteeth, the upright fins.
+    g.add(mirror(f15_panel([(1.50, 8.68, 14.87, 0.80, 0.22), (1.96, 9.13, 14.87, 0.80, 0.20), (3.97, 11.11, 14.87, 0.70, 0.13),
+                            (5.87, 12.99, 15.24, 0.61, 0.07), (6.20, 13.32, 14.57, 0.595, 0.05),
+                            (6.46, 13.60, 14.04, 0.58, 0.03), (6.52, 13.75, 13.92, 0.58, 0.02)], GREY)))
+    g.add(mirror(f15_panel([(1.60, 15.70, 18.93, 0.20, 0.14), (2.67, 16.85, 19.12, 0.19, 0.10)], GREY)))
+    g.add(mirror(f15_panel([(2.67, 16.46, 19.12, 0.19, 0.10), (3.80, 17.75, 19.39, 0.175, 0.06),
+                            (4.10, 18.08, 19.15, 0.17, 0.04), (4.26, 18.27, 18.85, 0.17, 0.03),
+                            (4.31, 18.42, 18.62, 0.17, 0.02)], GREY)))
+    g.add(wing(tuple(f15_p(F15_FIN_X, 14.76, 0.45)), 3.15, tuple(f15_p(F15_FIN_X, 17.15, 3.73)), 1.01, GREY, t=0.05,
+               vertical=True))
+    # The fin tips' pods: the left one's long, the right one's short.
+    for x, s0, s1, r in ((-F15_FIN_X, 16.85, 18.25, 0.085), (F15_FIN_X, 17.05, 17.75, 0.06)):
+        z = 3.885 - r
+        g.add(frustum(tuple(f15_p(x, s0, z)), tuple(f15_p(x, s1, z)), r, r, GREY, n=6))
+        g.add(frustum(tuple(f15_p(x, s0 - 0.2, z)), tuple(f15_p(x, s0, z)), 0.01, r, GREY, n=6, caps=False))
+    # The booms outboard of the nozzles and the fairing between them.
+    boom = [(16.60, 1.25, 1.93, 0.10, 0.46), (17.55, 1.24, 1.85, 0.08, 0.45), (18.20, 1.50, 1.81, 0.10, 0.40),
+            (18.93, 1.74, 1.80, 0.15, 0.20)]
+    g.add(mirror(tube([[f15_p(x0, s, z0), f15_p(x1, s, z0), f15_p(x1, s, z1), f15_p(x0, s, z1)]
+                       for s, x0, x1, z0, z1 in boom], GREY, cap0=False)))
+    g.add(tube([[f15_p(-hw, s, z0), f15_p(hw, s, z0), f15_p(hw, s, z1), f15_p(-hw, s, z1)]
+                for s, hw, z0, z1 in ((16.60, 0.17, -0.05, 0.62), (17.30, 0.14, 0.10, 0.52), (17.93, 0.02, 0.28, 0.34))],
+               GREY, cap0=False))
+    # The nozzles: petals round the hot exit.
+    ex, ez = F15_ENGINE
+    for sx in (-1, 1):
+        g.add(frustum(tuple(f15_p(sx * ex, 16.55, ez)), tuple(f15_p(sx * ex, 17.90, ez)), 0.56, 0.42, DARK, n=12,
+                      caps=False))
+        g.face([f15_p(sx * ex + 0.37 * math.cos(a), 17.75, ez + 0.37 * math.sin(a))
+                for a in (2 * math.pi * k / 12 for k in range(12))], FLAME, f15_p(sx * ex, 15.0, ez))
+    fl = Geo()
+    for sx in (-1, 1):
+        fl.add(flame(sx * ex, F15_NOSE - 18.0, ez, 0.42, 3.2))
+    gear = tricycle(F15_GROUND, (F15_NOSE - 6.56, -0.28, 0.28, False), (F15_NOSE - 11.77, 1.30, -0.50, 1.375, 0.44), GREY)
+    tip = lambda sx: (sx * 6.50, F15_NOSE - 13.85, 0.58)
+    fin = lambda sx: (sx * F15_FIN_X, F15_NOSE - 17.6, 3.80)
+    return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=gear)
 
 
 # The F-16C from the three-view in "Aviatsiya i Vremya" 3/99 (Block 50/52): stations along y,
@@ -309,7 +526,7 @@ def f16_arch(y, sill, hw, top, n=8):
 
 def f16():
     rings = [f16_section(*s) for s in F16_BODY]
-    g = tube(rings, F16_GREY, paints=[RADOME, RADOME] + [F16_GREY] * (len(rings) - 3))
+    g = tube(rings, F16_GREY, paints=[RADOME, RADOME] + [F16_GREY] * (len(rings) - 3), wound=True)
     g.add(tube([f16_arch(*s) for s in F16_CANOPY], CANOPY))
     g.add(tube([f16_arch(*s) for s in F16_FAIRING], F16_GREY))
     g.add(tube([f16_section(y, top, top - 0.3, hw, top - 0.42, hw, 3.0, 3.0, m=2) for y, top, hw in F16_DORSAL], F16_GREY))
@@ -330,8 +547,8 @@ def f16():
     # slot 28 is 1 on the flyable one, its stores hung by the game: `F16_STATIONS`).
     tips = Geo()
     for s in (-1, 1):
-        g.add(f16_tip_launcher(s))
-        tips.add(missile(s * F16_TIP_X, -0.9, F16_TIP_LUGS - 0.08, 3.0))
+        g.add(tip_rail(s, 4.56, F16_TIP_X, -1.55, -3.30, 0.0, F16_GREY))
+        tips.add(missile(s * (F16_TIP_X - TIP_RAIL_INSET + 0.08), -0.9, 0.0, 3.0))
     # The fin on its base, the ventral fins canted out.
     g.add(wing((0, -3.87, 1.1), 2.58, (0, -6.77, 3.27), 0.71, F16_GREY, t=0.05, vertical=True, mirror=False))
     g.add(wing((0.5, -2.96, -0.72), 1.31, (0.67, -3.34, -1.33), 0.3, F16_GREY, t=0.05, vertical=True))
@@ -341,27 +558,14 @@ def f16():
                  stations=("F16_STATIONS", F16_STATIONS, F16_GREY), groups=[([(STORES_SLOT, 0)], tips)])
 
 
-# The wingtip launchers (LAU-129): x of the missile's axis, outboard of the tip's edge (x 4.60)
-# so the fins clear it; z of the lugs under the launcher's rail.
+# The wingtip launchers (LAU-129): x of a Sidewinder's axis, outboard of the tip's edge (x
+# 4.60), level with the wing.
 F16_TIP_X = 4.80
-F16_TIP_LUGS = -0.15
-
-
-def f16_tip_launcher(s):
-    """The launcher on the wingtip's edge (`s` -1 left, 1 right): the fairing joining it to the
-    tip, its housing along the missile's axis, the rail underneath."""
-    def box(x0, x1, y0, y1, z0, z1, paint):
-        return block(min(s * x0, s * x1), max(s * x0, s * x1), y0, y1, z0, z1, paint)
-    x = F16_TIP_X
-    g = box(4.56, x, -2.19, -3.30, -0.025, 0.025, F16_GREY)
-    g.add(box(x - 0.05, x + 0.05, -1.55, -3.30, F16_TIP_LUGS + 0.02, 0.035, F16_GREY))
-    g.add(box(x - 0.022, x + 0.022, -1.70, -3.30, F16_TIP_LUGS, F16_TIP_LUGS + 0.02, DARK))
-    return g
 
 
 # The F-16's stations 1 to 9: the wingtip launchers, the outer wing's launcher rails on short
 # pylons, the wing pylons, the centreline pylon under the intake.
-F16_STATIONS = [Station(0.0),
+F16_STATIONS = [Station(0.0, top=0.0, edge=True),
                 Station(0.18, chord=1.3, w=0.05, rail=RailPylon(F16_GREY)), Station(0.40, chord=1.6),
                 Station(0.42, chord=1.7), Station(0.09, chord=1.5)]
 F16_STATIONS = F16_STATIONS + F16_STATIONS[3::-1]
@@ -439,11 +643,15 @@ TORNADO_BODY = [
     (1.80, 0.62, 0.0, 0.76, -0.80, 0.74, 1.4, 3.0),
     (1.20, 0.80, 0.0, 0.80, -0.80, 0.78, 1.5, 3.0),
     (0.00, 1.02, 0.0, 0.90, -0.80, 0.88, 1.6, 3.0),
-    (-1.50, 1.08, 0.0, 1.10, -0.80, 1.06, 1.8, 3.0),
-    (-3.00, 1.10, 0.0, 1.16, -0.78, 1.12, 2.0, 3.0),
-    (-4.50, 1.06, 0.0, 1.16, -0.74, 1.12, 2.2, 3.0),
-    (-6.00, 0.86, 0.0, 1.08, -0.66, 1.04, 2.4, 2.8),
-    (-6.90, 0.62, -0.05, 1.00, -0.60, 0.98, 2.5, 2.6),
+    # Aft of the wings the fuselage is a flat topped box round the two engines (the blueprint's
+    # side and plan views, a photo from dead astern): its deck sinks to just over the nozzles,
+    # its sides stay slabs and barely close in, and only the narrow spine (`TORNADO_DORSAL`)
+    # stands over it.
+    (-1.50, 0.96, 0.0, 1.10, -0.80, 1.06, 2.2, 3.0),
+    (-3.00, 0.72, 0.0, 1.16, -0.88, 1.12, 3.6, 3.2),
+    (-4.50, 0.56, 0.0, 1.16, -0.92, 1.12, 5.0, 3.4),
+    (-6.00, 0.45, -0.05, 1.08, -0.76, 1.06, 5.0, 3.6),
+    (-7.00, 0.38, -0.10, 1.00, -0.62, 0.98, 5.0, 4.0),
 ]
 # The tandem canopy's glass (pilot ahead, navigator behind) and its fairing into the spine:
 # (y, sill z, half width, top). The windscreen starts low on the nose and rises in a long
@@ -452,9 +660,22 @@ TORNADO_CANOPY = [(6.15, 0.33, 0.06, 0.36), (5.70, 0.44, 0.30, 0.62), (5.20, 0.4
                   (4.70, 0.51, 0.45, 1.08), (4.10, 0.52, 0.47, 1.24), (3.40, 0.54, 0.48, 1.30),
                   (2.60, 0.56, 0.48, 1.30), (1.90, 0.60, 0.44, 1.22), (1.40, 0.66, 0.38, 1.12)]
 TORNADO_FAIRING = [(1.40, 0.66, 0.38, 1.12), (0.60, 0.85, 0.40, 1.12), (0.00, 0.95, 0.42, 1.10)]
-# The fin's base along the spine: (y, top, half width).
-TORNADO_DORSAL = [(-1.40, 1.08, 0.16), (-2.60, 1.22, 0.22), (-3.60, 1.36, 0.25), (-7.20, 1.36, 0.22),
-                  (-7.60, 1.20, 0.15)]
+# The spine from the canopy's fairing to the fin, and the fin's base on it: (y, top, half
+# width, foot). The spine is narrow and a little lower than the canopy's fairing; the fin's
+# base steps up from it (the heat exchanger's intake) and thins to a blade over the nozzles,
+# its foot sunk in the fuselage's deck all the way.
+TORNADO_DORSAL = [(0.20, 1.06, 0.26, 0.70), (-1.40, 1.06, 0.25, 0.66), (-3.40, 1.06, 0.25, 0.40),
+                  (-3.48, 1.44, 0.25, 0.40), (-4.60, 1.44, 0.25, 0.30), (-5.60, 1.40, 0.20, 0.25),
+                  (-6.60, 1.34, 0.10, 0.20), (-7.10, 1.32, 0.05, 0.20)]
+# The pointed fairing under the rudder's foot, reaching back between the nozzles' tops.
+TORNADO_STING = [(-6.20, 0.74, 0.18, 0.30), (-7.00, 0.72, 0.15, 0.34), (-7.52, 0.68, 0.04, 0.58)]
+# The nozzles: (x, z), the shroud's start, its radius and length. They are nearly as deep as
+# the fuselage's end and all but touch on the centreline (src/aircraft.rs `TORNADO.nozzles`).
+TORNADO_NOZZLE = ((0.52, -0.10), -6.85, 0.44, 0.50)
+# The fin (root on the dorsal fairing, tip; leading edge y, chord): its leading edge swept 54
+# degrees, its trailing edge 32 (a photo of a GR4 side on), the rudder's foot just ahead of the
+# nozzles' exits, the tip overhanging them.
+TORNADO_FIN = ((-3.40, 1.30), 3.75, (-7.37, 4.15), 1.56)
 # The outer wing's pivot in the glove (x, y; the wings' plane z), its sweep in the model
 # (fully forward, 25 degrees at the leading edge) and the game's sweep slots: right, left
 # (src/aircraft.rs `TORNADO_*`).
@@ -482,28 +703,34 @@ def tornado():
     g.add(frustum((0, 7.83, -0.24), (0, 8.36, -0.24), 0.04, 0.015, GREY_L, n=4))
     g.add(tube([f16_arch(*s) for s in TORNADO_CANOPY], CANOPY))
     g.add(tube([f16_arch(*s) for s in TORNADO_FAIRING], TORNADO_GREY))
-    g.add(tube([f16_section(y, top, top - 0.3, hw, top - 0.42, hw, 3.0, 3.0, m=2) for y, top, hw in TORNADO_DORSAL],
+    g.add(tube([f16_section(y, top, top - 0.3, hw, foot, hw, 3.0, 3.0, m=2) for y, top, hw, foot in TORNADO_DORSAL],
                TORNADO_GREY))
+    g.add(tube([f16_section(y, top, top - 0.2, hw, foot, hw, 3.0, 3.0, m=2) for y, top, hw, foot in TORNADO_STING],
+               TORNADO_GREY))
+    (nx, nz), ny, nr, nl = TORNADO_NOZZLE
+    # The keel between the nozzles.
+    g.add(block(-0.06, 0.06, ny - 0.05, ny - nl + 0.08, nz - 0.42, nz + 0.44, DARK))
     for s in (-1, 1):
         # The intakes under the gloves, their trunks running back into the engine bay.
         g.add(box_intake(s * 1.05, 2.95, 1.5, -0.25, 0.36, 0.52, slant=0.5, paint=TORNADO_GREY))
         g.add(loft([(1.5, -0.25, 0.36, 0.52), (-1.0, -0.22, 0.30, 0.50), (-3.6, -0.20, 0.12, 0.45)], TORNADO_GREY, n=8,
                    power=2.8, x=s * 1.05))
         # The engines' nozzles side by side, glowing.
-        g.add(nozzle(s * 0.55, -6.75, -0.15, 0.42, 0.6, n=10))
+        g.add(nozzle(s * nx, ny, nz, nr, nl, n=12))
     # The fixed gloves (thicker than the outer wings sliding into them), the tailerons with
     # a little anhedral, the fin on its dorsal fairing.
     g.add(wing((1.05, 2.90, TORNADO_WING_Z), 4.50, (2.35, -0.25, TORNADO_WING_Z), 1.35, TORNADO_GREY, t=0.08))
     g.add(wing((1.00, -4.10, -0.05), 3.25, (3.43, -6.15, -0.15), 1.25, TORNADO_GREY, t=0.045, t_tip=0.035))
-    g.add(wing((0, -3.60, 1.30), 4.00, (0, -6.30, 4.15), 1.85, TORNADO_GREY, t=0.05, vertical=True, mirror=False))
-    fl = Geo().add(flame(0.55, -7.35, -0.15, 0.38, 3.0)).add(flame(-0.55, -7.35, -0.15, 0.38, 3.0))
+    (ry, rz), rc, (ty, tz), tc = TORNADO_FIN
+    g.add(wing((0, ry, rz), rc, (0, ty, tz), tc, TORNADO_GREY, t=0.05, vertical=True, mirror=False))
+    fl = Geo().add(flame(nx, ny - nl, nz, 0.38, 3.0)).add(flame(-nx, ny - nl, nz, 0.38, 3.0))
     right = tornado_wing()
     px, py = TORNADO_PIVOT
     parts = [(right, (px, py, TORNADO_WING_Z), TORNADO_WING_SLOTS[0]),
              (right.mirrored(), (-px, py, TORNADO_WING_Z), TORNADO_WING_SLOTS[1])]
     # The navigation lights on the gloves' tips (the outer wings move), the white one on the
     # fin's tip.
-    return Craft(g, (-2.40, -0.70, TORNADO_WING_Z), (2.40, -0.70, TORNADO_WING_Z), [(0, -8.10, 4.15)], fl,
+    return Craft(g, (-2.40, -0.70, TORNADO_WING_Z), (2.40, -0.70, TORNADO_WING_Z), [(0, ty - tc + 0.05, tz)], fl,
                  gear=tornado_gear(), parts=parts, stations=("TORNADO_STATIONS", TORNADO_STATIONS, TORNADO_GREY))
 
 
@@ -600,22 +827,290 @@ def mig25():
     return Craft(g, (-7.0, -5.3, 0.6), (7.0, -5.3, 0.6), [(-2.4, -7.6, 4.2), (2.4, -7.6, 4.2)], fl)
 
 
+# The F-14 Tomcat from its three-view (an F-14A drawing; 19.10 m long with the pitot, 19.54 m
+# span at 20 degrees of sweep, 11.65 m at 68, 4.88 m high; all three views ~154.5 px/m): points
+# as (x, s m aft of the radome's tip, z), z 0 the radome tip's height (1.80 m above the ground).
+# The long nose and tandem cockpit ahead of the flat "pancake" centre body, the box intakes under
+# the gloves running back into the widely spaced nacelles, the tunnel between them, the outer
+# wings pivoting in the gloves, the twin fins canted out on the nacelles, the tailerons on
+# shelves outboard of them.
+F14_NOSE = 9.40
+F14_GREY = Ramp(230, 236)
+F14_GROUND = -1.80
+# Fuselage rings, right half from the spine round to the keel: (s, nine (x, z) points: the top,
+# the deck's edge under the canopy's sill, the shoulder, the side, the chine, the lower side,
+# the bottom corner, the keel's side, the keel); "round" rings ahead of the cockpit (top,
+# bottom, half width, centre). Aft of the intakes the bottom is the tunnel's roof between the
+# nacelles, the sides inside the nacelles and the gloves.
+F14_BODY = [
+    (0.00, [(0.0, 0.0)] * 9),
+    (0.30, "round", 0.13, -0.13, 0.17, 0.00),
+    (0.60, "round", 0.31, -0.25, 0.28, 0.03),
+    (1.00, "round", 0.47, -0.34, 0.40, 0.06),
+    (1.40, "round", 0.61, -0.40, 0.48, 0.10),
+    (1.94, "round", 0.76, -0.45, 0.57, 0.15),
+    (2.40, "round", 0.87, -0.50, 0.65, 0.18),
+    (2.95, [(0.0, 0.98), (0.30, 0.97), (0.55, 0.86), (0.69, 0.60), (0.72, 0.25), (0.70, -0.15), (0.60, -0.42),
+            (0.38, -0.51), (0.0, -0.53)]),
+    (3.40, [(0.0, 0.97), (0.47, 0.97), (0.64, 0.84), (0.74, 0.55), (0.76, 0.20), (0.74, -0.22), (0.64, -0.48),
+            (0.40, -0.55), (0.0, -0.57)]),
+    (4.30, [(0.0, 0.97), (0.50, 0.97), (0.68, 0.85), (0.78, 0.55), (0.80, 0.20), (0.78, -0.22), (0.68, -0.50),
+            (0.42, -0.57), (0.0, -0.59)]),
+    (5.60, [(0.0, 0.97), (0.51, 0.97), (0.70, 0.86), (0.80, 0.58), (0.81, 0.22), (0.79, -0.22), (0.70, -0.52),
+            (0.44, -0.61), (0.0, -0.63)]),
+    (6.40, [(0.0, 0.97), (0.51, 0.97), (0.72, 0.86), (0.82, 0.60), (0.82, 0.22), (0.80, -0.20), (0.74, -0.50),
+            (0.46, -0.58), (0.0, -0.60)]),
+    (7.55, [(0.0, 0.97), (0.48, 0.97), (0.80, 0.86), (0.92, 0.62), (0.94, 0.22), (0.94, -0.15), (0.92, -0.38),
+            (0.50, -0.41), (0.0, -0.42)]),
+    (10.50, [(0.0, 0.84), (0.20, 0.84), (0.80, 0.80), (0.96, 0.62), (0.98, 0.22), (0.98, -0.15), (0.96, -0.38),
+             (0.50, -0.40), (0.0, -0.40)]),
+    (13.00, [(0.0, 0.70), (0.30, 0.70), (0.80, 0.66), (0.96, 0.55), (0.98, 0.22), (0.98, -0.15), (0.96, -0.38),
+             (0.50, -0.40), (0.0, -0.40)]),
+    (15.50, [(0.0, 0.52), (0.30, 0.52), (0.70, 0.50), (0.85, 0.42), (0.88, 0.20), (0.88, -0.15), (0.86, -0.38),
+             (0.50, -0.42), (0.0, -0.42)]),
+    (17.20, [(0.0, 0.42), (0.30, 0.42), (0.50, 0.40), (0.56, 0.32), (0.58, 0.15), (0.58, -0.10), (0.56, -0.30),
+             (0.40, -0.36), (0.0, -0.37)]),
+    (18.85, [(0.0, 0.12), (0.30, 0.12), (0.45, 0.11), (0.50, 0.08), (0.51, 0.04), (0.51, -0.02), (0.50, -0.06),
+             (0.35, -0.08), (0.0, -0.08)]),
+]
+# The canopy's glass, (s, sill z, half width at the sill, top): the windscreen from s 2.95 to its
+# bow at s 3.88, the one-piece bubble over both seats to s 7.55; the spine behind it (s, foot z,
+# half width, top) down onto the centre body.
+F14_CANOPY = [(2.95, 0.97, 0.20, 0.99), (3.30, 0.97, 0.36, 1.14), (3.60, 0.97, 0.44, 1.29),
+              (3.88, 0.97, 0.48, 1.44), (4.30, 0.97, 0.50, 1.62), (4.80, 0.97, 0.51, 1.74),
+              (5.40, 0.97, 0.51, 1.79), (6.20, 0.97, 0.51, 1.79), (6.80, 0.97, 0.50, 1.74),
+              (7.20, 0.97, 0.48, 1.63), (7.55, 0.97, 0.46, 1.49)]
+F14_GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.87), (0.76, 0.75), (0.87, 0.59), (0.95, 0.36),
+             (1.0, 0.0)]
+F14_SPINE = [(7.55, 0.97, 0.46, 1.49), (8.00, 0.95, 0.45, 1.33), (8.50, 0.93, 0.43, 1.21), (9.00, 0.91, 0.40, 1.11),
+             (9.50, 0.89, 0.36, 1.01), (10.00, 0.86, 0.30, 0.93), (10.50, 0.84, 0.16, 0.86)]
+# The nacelles from the intakes' lips back to the nozzles: (s, centre x, centre z, half width,
+# half height, squareness). The box intakes stand off the fuselage's sides (the splitter's gap).
+F14_NACELLE = [(6.10, 1.32, 0.075, 0.34, 0.50, 8.0), (6.80, 1.35, 0.06, 0.37, 0.50, 6.0),
+               (8.00, 1.39, -0.02, 0.43, 0.54, 4.0), (9.50, 1.42, -0.12, 0.48, 0.62, 3.2),
+               (11.50, 1.42, -0.20, 0.55, 0.77, 2.6), (14.00, 1.38, -0.27, 0.60, 0.78, 2.4),
+               (16.00, 1.30, -0.28, 0.60, 0.72, 2.3), (16.90, 1.24, -0.28, 0.60, 0.64, 2.1)]
+# The intake lips' rake: the top lip at s 6.10, the bottom one at s 6.37.
+F14_LIP_S = (6.10, 6.37)
+# The nozzles: (s of the base, s of the exit, radius at the base, at the exit), on the engines'
+# axes at the nacelles' last ring.
+F14_NOZZLE = (16.90, 18.10, 0.60, 0.36)
+# The gloves and the upper skin over the nacelles: streamwise sections (x, s of the leading
+# edge, s of the trailing edge, z at the leading edge, z of the top at the ridge, z at the
+# trailing edge, z of the bottom at the ridge).
+# The glove's leading edge is straight (`F14_GLOVE_LE`), the swept outer wing's lining up with it.
+F14_GLOVE = [(0.70, 5.40, 16.50, 0.80, 0.86, 0.55, 0.20), (1.00, 6.00, 16.60, 0.70, 0.80, 0.55, 0.45),
+             (1.66, 6.00, 13.40, 0.66, 0.76, 0.58, 0.50), (2.05, 7.10, 12.40, 0.64, 0.73, 0.60, 0.52),
+             (2.70, 8.94, 11.60, 0.63, 0.70, 0.62, 0.55), (3.209, 10.384, 10.60, 0.63, 0.65, 0.63, 0.61)]
+# The shelves outboard of the nacelles carrying the tailerons: (x, s of the front, s of the back,
+# z, thickness).
+F14_SHELF = [(1.60, 12.40, 17.60, -0.18, 0.18), (2.22, 12.90, 17.40, -0.18, 0.14)]
+# The tailerons: (x, s of the leading edge, s of the trailing edge, z, thickness).
+F14_TAILERON = [(2.10, 14.62, 17.55, -0.18, 0.10), (4.45, 17.70, 18.70, -0.18, 0.05), (4.80, 18.05, 18.55, -0.18, 0.03)]
+# The outer wing's pivot in the glove (x, s; the wings' plane z), its sweep in the model (fully
+# forward, 20 degrees) and the sweep slots: right, left (src/aircraft.rs `F14_*`). The pivot is
+# where turning the wing's leading edge (21.6 degrees in the drawing) back by 48.9 degrees lays
+# it on the glove's (70.5): fully swept, wing and glove make one straight leading edge.
+F14_PIVOT = (2.345, 11.216)
+F14_WING_Z = 0.62
+F14_WING_SLOTS = (21, 22)
+# The right outer wing at 20 degrees: (x, s of the leading edge, s of the trailing edge, z,
+# thickness), the root deep in the glove and back to the nacelle (no gap behind it when forward;
+# swept, it slides into the centre body), the tip rounded.
+F14_WING = [(2.00, 9.905, 13.45, F14_WING_Z, 0.12), (3.209, 10.384, 13.50, F14_WING_Z, 0.13),
+            (8.93, 12.65, 13.88, F14_WING_Z, 0.07), (9.45, 13.05, 13.92, F14_WING_Z, 0.05),
+            (9.66, 13.55, 13.94, F14_WING_Z, 0.03)]
+# The F-14's stations 1A to 8A (src/loadout.rs `F14_STATIONS`): the Sidewinder rails on the glove
+# pylons' outboard sides, the glove pylons, the nacelles, the tunnel's four (pallets for the
+# Phoenix, fore and aft).
+F14_STATIONS = [Station(0.0, side=1, out=0.30, outboard=True), Station(0.65, chord=1.6, w=0.09),
+                Station(0.36, chord=1.3, w=0.06), Station(0.28, chord=2.2, w=0.08), Station(0.28, chord=2.2, w=0.08)]
+F14_STATIONS = F14_STATIONS + [Station(0.28, chord=2.2, w=0.08), Station(0.28, chord=2.2, w=0.08),
+                               Station(0.36, chord=1.3, w=0.06), Station(0.65, chord=1.6, w=0.09),
+                               Station(0.0, side=8, out=0.30, outboard=True)]
+
+
+def f14_p(x, s, z):
+    return Vector((x, F14_NOSE - s, z))
+
+
+def f14_ring(s, *spec):
+    if spec[0] == "round":
+        top, bottom, hw, zc = spec[1:]
+        right = []
+        for a in (90, 66, 42, 14, 0, -24, -48, -70, -90):
+            r = math.radians(a)
+            c, sn = math.cos(r), math.sin(r)
+            h = top - zc if sn > 0 else zc - bottom
+            right.append((hw * abs(c) ** (2 / 2.3), zc + math.copysign(abs(sn) ** (2 / 2.3), sn) * h))
+    else:
+        right = spec[0]
+    left = [(-x, z) for x, z in reversed(right[1:-1])]
+    return [f14_p(x, s, z) for x, z in right + left]
+
+
+def f14_glass(s, sill, hw, top):
+    right = [(hw * w, sill + (top - sill) * t) for t, w in F14_GLASS]
+    left = [(-x, z) for x, z in reversed(right[:-1])]
+    return [f14_p(x, s, z) for x, z in right + left]
+
+
+def f14_panel(sections, paint):
+    """A wing from streamwise sections (x, s of the leading edge, s of the trailing edge, z,
+    thickness), its ridge at 35% of the chord."""
+    rings = []
+    for x, le, te, z, t in sections:
+        mid = le + 0.35 * (te - le)
+        d = Vector((0, 0, t / 2))
+        rings.append([f14_p(x, le, z), f14_p(x, mid, z) + d, f14_p(x, te, z), f14_p(x, mid, z) - d])
+    return tube(rings, paint)
+
+
+def f14_glove(paint):
+    """The right glove and the upper skin inboard of it, from `F14_GLOVE`'s sections."""
+    rings = []
+    for x, le, te, zl, zt, zte, zb in F14_GLOVE:
+        mid = le + 0.30 * (te - le)
+        rings.append([f14_p(x, le, zl), f14_p(x, mid, zt), f14_p(x, te, zte), f14_p(x, mid, zb)])
+    return tube(rings, paint)
+
+
+def f14_nacelle(sx, paint):
+    """A nacelle (`sx` -1 left, 1 right): the box intake's lip raked back from the top, the
+    walls grey outside and dark inside, the black mouth, the body rounding back to the nozzle."""
+    n = 16
+    rings = []
+    for s, x, z, hw, hh, sq in F14_NACELLE:
+        rings.append(ring((sx * x, F14_NOSE - s, z), hw, hh, n=n, power=sq))
+    s0, s1 = F14_LIP_S
+    zt, zb = F14_NACELLE[0][2] + F14_NACELLE[0][4], F14_NACELLE[0][2] - F14_NACELLE[0][4]
+    lip = [Vector((p.x, F14_NOSE - (s0 + (zt - p.z) / (zt - zb) * (s1 - s0)), p.z)) for p in rings[0]]
+    g = tube([lip] + rings[1:], paint, cap0=False, wound=True)
+    # The inside: the same walls a little in, dark and turned inwards, to the black mouth.
+    inner = [ring((sx * x, F14_NOSE - s, z), hw - 0.04, hh - 0.04, n=n, power=sq) for s, x, z, hw, hh, sq in
+             F14_NACELLE[:2]]
+    lip_in = [Vector((p.x, q.y - 0.01, p.z)) for p, q in zip(inner[0], lip)]
+    walls = tube([lip_in, inner[1]], DARK, cap0=False, cap1=False, wound=True)
+    walls.faces = [(list(reversed(pts)), c) for pts, c in walls.faces]
+    g.add(walls)
+    # The lip's thickness between the outer and inner walls.
+    for k in range(n):
+        k1 = (k + 1) % n
+        g.face([lip[k], lip_in[k], lip_in[k1], lip[k1]], paint, f14_p(sx * F14_NACELLE[0][1], s0 + 2.0, 0.0))
+    # The mouth faces forward (its normal away from a point behind it).
+    g.face(inner[1], BLACK, f14_p(sx * 1.3, 10.0, 0.0))
+    return g
+
+
+def f14_nozzle(sx):
+    s0, s1, r0, r1 = F14_NOZZLE
+    _, x, z, *_ = F14_NACELLE[-1]
+    g = frustum(tuple(f14_p(sx * x, s0, z)), tuple(f14_p(sx * x, s1, z)), r0, r1, DARK, n=14, caps=False)
+    g.face([f14_p(sx * x + (r1 - 0.04) * math.cos(a), s1 - 0.12, z + (r1 - 0.04) * math.sin(a))
+            for a in (2 * math.pi * k / 14 for k in range(14))], FLAME, f14_p(sx * x, s0, z))
+    return g
+
+
+def f14_wing():
+    """The right outer wing at 20 degrees of sweep, about its pivot (the left one mirrored): its
+    root slides into the glove and over the nacelle as it sweeps back."""
+    px, ps = F14_PIVOT
+    g = f14_panel(F14_WING, F14_GREY)
+    return g.transformed(lambda p: p - f14_p(px, ps, F14_WING_Z))
+
+
+def f14_lantirn():
+    """The LANTIRN targeting pod on station 8B (the right glove pylon), the flown F-14B's (slot
+    28): the long body, the dark window of the turret at its nose."""
+    x, s, z = 2.85, 9.50, 0.05
+    g = loft([(F14_NOSE - s + 1.05, z, 0.12, 0.12), (F14_NOSE - s + 0.85, z, 0.19, 0.19),
+              (F14_NOSE - s - 1.00, z, 0.19, 0.19), (F14_NOSE - s - 1.25, z, 0.10, 0.10)], GREY_L, n=10, x=x)
+    g.add(frustum(tuple(f14_p(x, s - 1.05, z)), tuple(f14_p(x, s - 1.30, z)), 0.15, 0.13, DARK, n=10))
+    # The pylon adapter up to the glove pylon.
+    g.add(block(x - 0.05, x + 0.05, F14_NOSE - s - 0.50, F14_NOSE - s + 0.50, z + 0.15, z + 0.30, GREY_L))
+    return g
+
+
 def f14():
-    g = loft([(9.5, 0.2, 0, 0), (8.5, 0.2, 0.4, 0.4), (6.5, 0.3, 0.65, 0.7), (4.0, 0.35, 0.8, 0.8), (1.5, 0.3, 1.0, 0.6),
-              (-3.0, 0.2, 1.0, 0.4), (-7.0, 0.15, 0.8, 0.3)], GREY_L, n=8, power=2.4)
-    g.add(loft([(9.5, 0.2, 0, 0), (8.5, 0.2, 0.4, 0.4), (7.6, 0.22, 0.55, 0.55)], RADOME, n=8))
-    for s in (-1, 1):
-        g.add(box_intake(s * 1.9, 3.0, 0.0, -0.2, 0.55, 0.7, slant=1.0, paint=GREY_L))
-        g.add(loft([(0.0, -0.2, 0.55, 0.7), (-5.0, -0.1, 0.65, 0.65), (-8.1, -0.1, 0.62, 0.62)], GREY_L, n=8, power=2.6, x=s * 1.9))
-        g.add(nozzle(s * 1.9, -8.1, -0.1, 0.62, 1.1))
-        g.add(wing((s * 2.0, -3.6, 0.5), 3.6, (s * 2.6, -6.6, 3.4), 1.4, GREY_L, t=0.05, vertical=True, mirror=False))
-    g.add(canopy(6.8, 2.8, 0.9, 0.45, 0.5))
-    # glove + half-swept outer wing
-    g.add(wing((0.9, 4.6, 0.3), 6.0, (2.6, 0.4, 0.3), 3.2, GREY_L, t=0.04))
-    g.add(wing((2.6, 0.4, 0.3), 3.0, (7.6, -3.6, 0.3), 1.6, GREY_L, t=0.05))
-    g.add(wing((2.4, -5.8, 0.0), 3.4, (5.0, -8.4, 0.0), 1.4, GREY_L, t=0.04))
-    fl = Geo().add(flame(1.9, -9.2, -0.1, 0.55, 3.2)).add(flame(-1.9, -9.2, -0.1, 0.55, 3.2))
-    return Craft(g, (-7.6, -4.6, 0.3), (7.6, -4.6, 0.3), [(-2.6, -7.2, 3.4), (2.6, -7.2, 3.4)], fl)
+    p = F14_GREY
+    rings = [f14_ring(s, *spec) if spec[0] == "round" else f14_ring(s, spec[0]) for s, *spec in F14_BODY]
+    g = Geo().add(tube(rings, p, paints=[RADOME] * 5 + [p] * (len(rings) - 6), wound=True))
+    # The pitot probe on the radome's tip.
+    g.add(frustum(tuple(f14_p(0, 0.02, 0.0)), tuple(f14_p(0, -0.32, 0.0)), 0.025, 0.008, GREY_L, n=5))
+    # The chin pod (TCS) under the nose, its dark window ahead.
+    g.add(loft([(F14_NOSE - 1.86, -0.60, 0.05, 0.05), (F14_NOSE - 2.05, -0.62, 0.14, 0.15),
+                (F14_NOSE - 2.95, -0.60, 0.14, 0.15), (F14_NOSE - 3.10, -0.52, 0.08, 0.08)], p, n=8))
+    g.face2([f14_p(-0.07, 1.90, -0.55), f14_p(0.07, 1.90, -0.55), f14_p(0.07, 1.92, -0.68), f14_p(-0.07, 1.92, -0.68)],
+            BLACK)
+    # The canopy, the windscreen's bow and the sills' frames, the spine behind.
+    g.add(tube([f14_glass(*r) for r in F14_CANOPY], CANOPY, cap1=False))
+    bow = [q + Vector((0, 0, 0.012)) for q in f14_glass(3.88, 0.97, 0.49, 1.45)]
+    g.add(tube([bow, [q - Vector((0, 0.07, 0)) for q in bow]], DARK, cap0=False, cap1=False))
+    g.add(tube([f14_glass(*r) for r in F14_SPINE], p, cap0=False))
+    sills = F14_CANOPY + F14_SPINE[1:]
+    for sx in (-1, 1):
+        edge = [(f14_p(sx * hw, s, sill), f14_p(sx * hw, s, sill - 0.10)) for s, sill, hw, _ in sills]
+        for (a, b), (c, d) in zip(edge, edge[1:]):
+            g.face([a, c, d, b], p, Vector((0, 0.5 * (a.y + c.y), a.z)))
+    for sx in (-1, 1):
+        g.add(f14_nacelle(sx, p))
+        g.add(f14_nozzle(sx))
+    g.add(mirror(f14_glove(p)))
+    g.add(mirror(f14_panel(F14_SHELF, p)))
+    g.add(mirror(f14_panel(F14_TAILERON, p)))
+    # The fins canted out on the nacelles, their feet running on down into them (the nacelles'
+    # tops fall away aft) and cut away over the nozzles; the ventral fins under them.
+    for sx in (-1, 1):
+        g.add(wing(tuple(f14_p(sx * 1.47, 14.99, 0.50)), 2.91, tuple(f14_p(sx * 1.70, 17.54, 3.05)), 1.18, p, t=0.05,
+                   vertical=True, mirror=False))
+        g.add(wing(tuple(f14_p(sx * 1.43, 14.54, 0.05)), 2.41, tuple(f14_p(sx * 1.47, 14.99, 0.50)), 2.91, p, t=0.05,
+                   vertical=True, mirror=False))
+        g.add(wing(tuple(f14_p(sx * 1.40, 13.40, -0.95)), 1.70, tuple(f14_p(sx * 1.44, 14.40, -1.30)), 0.70, p, t=0.06,
+                   vertical=True, mirror=False))
+    # The arresting hook stowed under the beaver tail.
+    g.add(block(-0.05, 0.05, F14_NOSE - 18.30, F14_NOSE - 16.60, -0.47, -0.40, DARK))
+    fl = Geo()
+    for sx in (-1, 1):
+        _, x, z, *_ = F14_NACELLE[-1]
+        fl.add(flame(sx * x, F14_NOSE - 18.20, z, 0.34, 3.6))
+    right = f14_wing()
+    px, ps = F14_PIVOT
+    parts = [(right, tuple(f14_p(px, ps, F14_WING_Z)), F14_WING_SLOTS[0]),
+             (right.mirrored(), tuple(f14_p(-px, ps, F14_WING_Z)), F14_WING_SLOTS[1])]
+    # The navigation lights on the gloves' tips (the outer wings move), the white ones on the fins.
+    tip = lambda sx: tuple(f14_p(sx * 3.20, 10.45, F14_WING_Z))
+    fin = lambda sx: tuple(f14_p(sx * 1.70, 18.70, 3.05))
+    return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=f14_gear(), parts=parts,
+                 stations=("F14_STATIONS", F14_STATIONS, p), groups=[([(STORES_SLOT, 1)], f14_lantirn())])
+
+
+def f14_gear():
+    """The gear down: the nose leg with its twin wheels and launch bar, the main legs from the
+    gloves' undersides slanting out to the wheels, their doors."""
+    g = Geo()
+    r = 0.29
+    axle = f14_p(0, 5.10, F14_GROUND + r)
+    for x in (-0.15, 0.15):
+        g.add(mklib.wheel((x, axle.y, axle.z), r, 0.15, BLACK, n=8))
+    g.add(frustum(tuple(f14_p(0, 4.85, -0.70)), tuple(axle + Vector((0, 0, 0.08))), 0.08, 0.07, GREY_L, n=5))
+    g.add(frustum(tuple(f14_p(0, 4.20, -0.70)), tuple(f14_p(0, 4.80, -1.15)), 0.04, 0.04, GREY_L, n=4))
+    # The launch bar, down and forward to the deck.
+    g.add(frustum(tuple(axle + Vector((0, 0.05, 0.12))), tuple(f14_p(0, 4.30, F14_GROUND + 0.08)), 0.03, 0.03, GREY_L,
+                  n=4))
+    for sx in (-1, 1):
+        g.face2([f14_p(sx * 0.30, 4.30, -0.70), f14_p(sx * 0.30, 5.70, -0.72), f14_p(sx * 0.32, 5.70, -1.10),
+                 f14_p(sx * 0.32, 4.30, -1.08)], F14_GREY)
+    r = 0.47
+    for sx in (-1, 1):
+        axle = f14_p(sx * 2.45, 12.15, F14_GROUND + r)
+        g.add(mklib.wheel(tuple(axle), r, 0.28, BLACK, n=10))
+        g.add(frustum(tuple(f14_p(sx * 2.05, 11.90, 0.45)), tuple(axle + Vector((-sx * 0.18, 0, 0.12))), 0.10, 0.09,
+                      GREY_L, n=5))
+        g.add(frustum(tuple(f14_p(sx * 1.95, 11.00, 0.10)), tuple(axle + Vector((-sx * 0.18, 0, 0.55))), 0.05, 0.05,
+                      GREY_L, n=4))
+        g.face2([f14_p(sx * 2.28, 11.10, 0.45), f14_p(sx * 2.28, 12.60, 0.45), f14_p(sx * 2.36, 12.60, -0.25),
+                 f14_p(sx * 2.36, 11.10, -0.25)], F14_GREY)
+    return g
 
 
 def f4():
@@ -748,17 +1243,355 @@ def yak38():
     return Craft(g, (-3.65, -2.8, 0.45), (3.65, -2.8, 0.45), [(0, -7.2, 3.2)])
 
 
+# The A-6 Intruder from its three-view (16.4 m long on the drawing, 16.2 m span, all views 100 px
+# per metre): points as (x, s m aft of the nose, z), z 0 the nose tip's height (1.95 m above the
+# ground). The round radome, the deep forward fuselage with the engines in its cheeks under the
+# mid wing (intakes at s 2.33, exhausts at s 8.7), the wide side-by-side canopy flowing into the spine,
+# the slim tail boom.
+A6_NOSE = 8.20
+A6_GREY = Ramp(230, 236)
+A6_GROUND = -1.95
+# The fuselage's sections: (s, top, bottom, half width and height of the widest point of the round
+# section, half width over the nacelles or 0 where there are none). The top is the canopy's line
+# from s 1.92 to 4.05 and the spine's behind it: one skin, the glass a part of it.
+A6_BODY = [
+    (0.13, 0.28, -0.29, 0.30, 0.00, 0), (0.38, 0.50, -0.47, 0.52, 0.00, 0), (0.63, 0.66, -0.59, 0.66, 0.02, 0),
+    (1.13, 0.88, -0.73, 0.83, 0.05, 0), (1.63, 1.03, -0.80, 0.92, 0.08, 0), (1.92, 1.09, -0.83, 0.95, 0.10, 0),
+    (2.13, 1.271, -0.85, 0.96, 0.10, 0), (2.33, 1.443, -0.86, 0.97, 0.10, 0), (2.34, 1.451, -0.87, 0.97, 0.10, 1.27),
+    (2.42, 1.52, -0.88, 0.98, 0.12, 1.276), (2.75, 1.63, -0.92, 1.01, 0.22, 1.30), (3.13, 1.73, -0.96, 1.04, 0.30, 1.33), (3.63, 1.79, -0.99, 1.05, 0.30, 1.37),
+    (4.05, 1.81, -1.01, 1.06, 0.30, 1.40), (4.63, 1.77, -1.00, 1.05, 0.30, 1.43), (5.13, 1.67, -1.00, 1.05, 0.30, 1.45),
+    (5.88, 1.54, -0.98, 1.03, 0.30, 1.48), (6.38, 1.40, -0.95, 1.02, 0.30, 1.49), (6.88, 1.27, -0.91, 1.00, 0.30, 1.50),
+    (7.40, 1.22, -0.84, 0.98, 0.30, 1.48), (7.90, 1.20, -0.76, 0.96, 0.30, 1.45), (8.50, 1.17, -0.63, 0.91, 0.30, 1.36),
+    (8.75, 1.165, -0.585, 0.89, 0.30, 1.28), (8.92, 1.16, -0.56, 0.87, 0.30, 1.22), (9.06, 1.16, -0.555, 0.855, 0.305, 1.16),
+    (9.20, 1.16, -0.55, 0.84, 0.31, 1.10), (9.33, 1.157, -0.54, 0.83, 0.312, 1.04), (9.66, 1.15, -0.52, 0.80, 0.32, 0), (11.20, 1.07, -0.36, 0.68, 0.36, 0),
+    (12.40, 1.10, -0.23, 0.55, 0.44, 0), (12.94, 1.08, -0.16, 0.48, 0.46, 0), (14.00, 1.02, 0.00, 0.38, 0.51, 0),
+    (15.40, 0.92, 0.22, 0.23, 0.57, 0), (16.38, 0.80, 0.62, 0.06, 0.71, 0)]
+# The nacelles run back into the round boom between these stations: full to the tailpipes, the
+# boom narrowing behind them.
+A6_FADE = (8.60, 9.45)
+# The round section's points: degrees up from the widest point.
+A6_ANGLES = (90, 70, 50, 32, 14, 0, -18, -38, -58, -76, -90)
+# The glass: the canopy's panes (tools/models/a6_canopy.json: the two eye-shaped front panes, the
+# quarter panes round them, the canopy's two halves; their outlines from the reference model
+# credited there) cut along the skin's faces and laid on them this far out. The frames between
+# them are the skin itself.
+A6_PANES = "a6_canopy.json"
+A6_PANE_LIFT = 0.012
+# The height the panes are laid round: a point of a pane and the skin's point under it are at
+# the same s and the same angle about the fuselage's axis at this height.
+A6_PANE_AXIS = 0.50
+# The sill (s, z): the sections' fourth point lies on it, level beside the windscreen and
+# rising aft to the canopy's rear frame; ahead of it and behind it that point is back at
+# `A6_ANGLES`' own by `A6_SILL_EASE`.
+A6_SILL = [(1.92, 0.80), (2.13, 0.75), (2.42, 0.73), (2.75, 0.75), (3.13, 0.86), (3.63, 1.05), (4.05, 1.18)]
+A6_SILL_EASE = 0.30
+# The windscreen: a hood leaning back from its foot to its top at these stations, one smooth
+# arch from sill to sill (the sections' second and third points on it, degrees up from the sill).
+A6_SCREEN = (1.92, 2.42)
+A6_SCREEN_ARCH = (62.0, 34.0)
+# The intakes' lips stand this far ahead of the nacelles' front (s), drawn in a little.
+A6_LIP = (2.20, 0.95)
+# The nose's lower flanks are scalloped in ahead of the intakes, from this station to the mouths:
+# how far in each of the section's points under the widest one is drawn there.
+A6_SCALLOP_S = (1.13, 2.33)
+A6_SCALLOP = (0.72, 0.52, 0.40, 0.35)
+# The tailpipes, straight aft on the nacelles' axes where they start to narrow (`a6_lobe`): from
+# deep inside the nacelle, uncovered as it runs back into the boom, to the exit; the exit's radius.
+A6_EXHAUST = (8.30, 9.30, 0.26)
+A6_WING_Z = 0.36
+# Streamwise sections (x, s of the leading edge, of the trailing edge, z, thickness).
+A6_WING = [(0.80, 3.25, 8.52, A6_WING_Z, 0.34), (2.04, 4.85, 8.66, A6_WING_Z, 0.28), (8.00, 7.96, 9.33, 0.38, 0.12),
+           (8.14, 8.30, 9.28, 0.38, 0.05)]
+A6_TAILPLANE = [(0.30, 12.70, 14.72, 0.57, 0.14), (2.95, 14.44, 15.42, 0.57, 0.06), (3.26, 14.95, 15.35, 0.57, 0.03)]
+# The fin's sections (z, s of the leading edge, of the trailing edge, thickness).
+A6_FIN = [(1.00, 12.55, 16.20, 0.18), (2.65, 14.06, 15.99, 0.12), (3.10, 14.55, 15.95, 0.08), (3.23, 14.95, 15.93, 0.04)]
+# The A-6C's stations 1, 2, 4 and 5 (src/loadout.rs `A6_STATIONS`): the wing pylons; the TRIM pod
+# is on the centreline station.
+A6_STATIONS = [Station(0.42, chord=2.0), Station(0.42, chord=2.2), Station(0.42, chord=2.2), Station(0.42, chord=2.0)]
+
+
+def a6_p(x, s, z):
+    return Vector((x, A6_NOSE - s, z))
+
+
+def a6_ring(s, right):
+    left = [(-x, z) for x, z in reversed(right[1:-1])]
+    return [a6_p(x, s, z) for x, z in right + left]
+
+
+def a6_arc(top, bottom, hw, zc, a):
+    """The round section's point `a` degrees up from its widest point."""
+    r = math.radians(a)
+    c, sn = math.cos(r), math.sin(r)
+    h = top - zc if sn > 0 else zc - bottom
+    return hw * abs(c) ** (2 / 2.3), zc + math.copysign(abs(sn) ** (2 / 2.3), sn) * h
+
+
+def a6_angles(s, top, zc):
+    """The section's points at s: `A6_ANGLES`, the fourth on the glass' sill."""
+    s0, s1 = A6_SILL[0][0], A6_SILL[-1][0]
+    q = min(max(s, s0), s1)
+    z = next(za + (zb - za) * (q - sa) / (sb - sa) for (sa, za), (sb, zb) in zip(A6_SILL, A6_SILL[1:]) if q <= sb)
+    a = math.degrees(math.asin(min(1.0, max(0.05, (z - zc) / (top - zc))) ** (2.3 / 2)))
+    a = min(a, A6_ANGLES[2] - 6.0)
+    out = max(s0 - s, s - s1, 0.0) / A6_SILL_EASE
+    a += (A6_ANGLES[3] - a) * min(1.0, out)
+    return A6_ANGLES[:3] + (a, a * A6_ANGLES[4] / A6_ANGLES[3]) + A6_ANGLES[5:]
+
+
+def a6_half(s, top, bottom, hw, zc, nac):
+    """A section's right half from the top round to the keel: round, and where the nacelles are
+    a pear, the nacelle's round lobe under the same arch, running back into the round boom; the
+    top the windscreen's hood from its foot to its bow."""
+    right = [a6_arc(top, bottom, hw, zc, a) for a in a6_angles(s, top, zc)]
+    if A6_SCREEN[0] <= s <= A6_SCREEN[1]:
+        xs, zs = right[3]
+        for i, a in enumerate(A6_SCREEN_ARCH):
+            r = math.radians(a)
+            right[1 + i] = (xs * math.cos(r) ** (2 / 2.3), zs + (top - zs) * math.sin(r) ** (2 / 2.3))
+    if nac == 0 and A6_SCALLOP_S[0] < s <= A6_SCALLOP_S[1]:
+        k = (s - A6_SCALLOP_S[0]) / (A6_SCALLOP_S[1] - A6_SCALLOP_S[0])
+        for i, m in enumerate(A6_SCALLOP):
+            x, z = right[6 + i]
+            right[6 + i] = (x * (1 - (1 - m) * k), z)
+    if nac > 0:
+        f = -bottom
+        cx, cz, rx, rz = nac - 0.50, -0.44 * f, 0.50, 0.50 * f
+        lobe = [(cx + rx * math.cos(math.radians(a)), cz + rz * math.sin(math.radians(a)))
+                for a in (50, 20, -10, -45, -75)]
+        k = min(1.0, max(0.0, (s - A6_FADE[0]) / (A6_FADE[1] - A6_FADE[0])))
+        k = k * k * (3 - 2 * k)
+        for i, (x, z) in enumerate(lobe):
+            rx_, rz_ = right[5 + i]
+            right[5 + i] = (x + (rx_ - x) * k, z + (rz_ - z) * k)
+    return right
+
+
+def a6_lobe(s):
+    """The nacelle lobe's centre (x, z) and half height at s, as `a6_half` places it."""
+    r = next((a, b) for a, b in zip(A6_BODY, A6_BODY[1:]) if a[0] <= s <= b[0])
+    t = (s - r[0][0]) / (r[1][0] - r[0][0])
+    nac, bottom = (r[0][i] + (r[1][i] - r[0][i]) * t for i in (5, 2))
+    return nac - 0.50, -0.44 * -bottom, 0.50 * -bottom
+
+
+def a6_section(*r):
+    return a6_ring(r[0], a6_half(*r))
+
+
+def a6_intake(sx):
+    """An intake: the lip standing ahead of the nacelle's front round its crescent mouth (the
+    nacelle's lobe outside, the round fuselage inside), the mouth dark."""
+    k = next(i for i, r in enumerate(A6_BODY) if r[5] > 0)
+    front = A6_BODY[k]
+    s1 = front[0]
+    s0, draw = A6_LIP
+    lobe = a6_half(*front)[5:10]
+    inner = a6_half(*A6_BODY[k - 1])[5:10]
+    cx = sum(x for x, _ in lobe + inner) / 10
+    cz = sum(z for _, z in lobe + inner) / 10
+    lip = [(cx + (x - cx) * draw, cz + (z - cz) * draw) for x, z in lobe]
+    at = lambda q, s: a6_p(sx * q[0], s, q[1])
+    mid = a6_p(sx * cx, (s0 + s1) / 2, cz)
+    g = Geo()
+    for k in range(4):
+        g.face([at(lip[k], s0), at(lip[k + 1], s0), at(lobe[k + 1], s1), at(lobe[k], s1)], A6_GREY, mid)
+        g.face([at(lip[k], s0 + 0.03), at(lip[k + 1], s0 + 0.03), at(inner[k + 1], s0 + 0.03), at(inner[k], s0 + 0.03)],
+               BLACK, a6_p(sx * cx, s1 + 1.0, cz))
+    for k in (0, 4):
+        g.face([at(lip[k], s0), at(inner[k], s0), at(inner[k], s1), at(lobe[k], s1)], A6_GREY, mid)
+    return g
+
+
+def a6_skin(s, u):
+    """The skin's point at s, `u` points down the right half of the section from its top."""
+    a, b = next((a, b) for a, b in zip(A6_BODY, A6_BODY[1:]) if a[0] <= s <= b[0])
+    f = (s - a[0]) / (b[0] - a[0])
+    k = min(int(u), len(A6_ANGLES) - 2)
+    out = []
+    for r in (a, b):
+        h = a6_half(*r)
+        (x0, z0), (x1, z1) = h[k], h[k + 1]
+        out.append((x0 + (x1 - x0) * (u - k), z0 + (z1 - z0) * (u - k)))
+    (xa, za), (xb, zb) = out
+    return xa + (xb - xa) * f, za + (zb - za) * f
+
+
+def a6_split_skin(g):
+    """Splits the skin's four-sided faces round the cockpit into triangles, so that the panes
+    are laid on the very faces drawn (a four-sided face of the skin is not flat). Each is split
+    along the diagonal that folds it outwards, so that both sides of the canopy bulge alike."""
+    faces = []
+    for pts, c in g.faces:
+        mid = sum(pts, Vector()) / len(pts)
+        if len(pts) == 4 and 1.4 < A6_NOSE - mid.y < 4.4 and mid.z > 0.3:
+            axis = Vector((0, mid.y, A6_PANE_AXIS))
+            if ((pts[0] + pts[2]) / 2 - axis).length >= ((pts[1] + pts[3]) / 2 - axis).length:
+                faces += [([pts[0], pts[1], pts[2]], c), ([pts[0], pts[2], pts[3]], c)]
+            else:
+                faces += [([pts[0], pts[1], pts[3]], c), ([pts[1], pts[2], pts[3]], c)]
+        else:
+            faces.append((pts, c))
+    g.faces = faces
+
+
+def a6_round_axis(x, s, z):
+    """(s, the angle about the fuselage's axis from straight up, right positive)."""
+    return s, math.atan2(x, z - A6_PANE_AXIS)
+
+
+def a6_clip(poly, a, b):
+    """`poly` (2D points) cut to the left of the line from a to b."""
+    def side(p):
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    out = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        sp, sq = side(p), side(q)
+        if sp >= 0:
+            out.append(p)
+        if (sp > 0 > sq) or (sp < 0 < sq):
+            f = sp / (sp - sq)
+            out.append((p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))
+    return out
+
+
+def a6_panes(skin):
+    """The canopy's glass: each of the skin's triangles round the cockpit cut to the panes'
+    outlines (both seen round the fuselage's axis), the pieces laid flat on it."""
+    import json
+
+    def area2(q):
+        return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))
+
+    with open(os.path.join(HERE, A6_PANES)) as f:
+        panes = [[a6_round_axis(*v) for v in tri] for tri in json.load(f)["glass"]]
+    panes = [q if area2(q) > 0 else q[::-1] for q in panes]
+    boxes = [(min(p[0] for p in q), max(p[0] for p in q), min(p[1] for p in q), max(p[1] for p in q)) for q in panes]
+    lo, hi = min(b[0] for b in boxes), max(b[1] for b in boxes)
+    g = Geo()
+    for pts, _ in skin.faces:
+        if len(pts) != 3 or not all(lo - 0.6 < A6_NOSE - p.y < hi + 0.6 for p in pts):
+            continue
+        if min(p.z for p in pts) < A6_PANE_AXIS - 0.2:
+            continue
+        flat = [a6_round_axis(p.x, A6_NOSE - p.y, p.z) for p in pts]
+        det = area2(flat)
+        if abs(det) < 1e-9:
+            continue
+        n = mklib.normal(pts)
+        mid = sum(pts, Vector()) / 3
+        if n.dot(mid - Vector((0, mid.y, A6_PANE_AXIS))) < 0:
+            n = -n
+        box = (min(p[0] for p in flat), max(p[0] for p in flat), min(p[1] for p in flat), max(p[1] for p in flat))
+        edges = list(zip(flat, flat[1:] + flat[:1])) if det > 0 else list(zip(flat[::-1], flat[::-1][1:] + flat[::-1][:1]))
+        (s0, w0), (s1, w1), (s2, w2) = flat
+        for pane, b in zip(panes, boxes):
+            if b[0] > box[1] or b[1] < box[0] or b[2] > box[3] or b[3] < box[2]:
+                continue
+            piece = pane
+            for a, c in edges:
+                piece = a6_clip(piece, a, c)
+                if len(piece) < 3:
+                    break
+            if len(piece) < 3 or abs(area2(piece)) < 2e-4:
+                continue
+            out = []
+            for s, w in piece:
+                # The piece's corner in the triangle's own plane.
+                l1 = ((s - s0) * (w2 - w0) - (s2 - s0) * (w - w0)) / det
+                l2 = ((s1 - s0) * (w - w0) - (s - s0) * (w1 - w0)) / det
+                out.append(pts[0] + (pts[1] - pts[0]) * l1 + (pts[2] - pts[0]) * l2 + n * A6_PANE_LIFT)
+            g.face(out, CANOPY, Vector((0, mid.y, A6_PANE_AXIS)))
+    return g
+
+
+def a6_panel(sections, paint):
+    """A wing from streamwise sections (x, s of the leading edge, of the trailing edge, z,
+    thickness): a round-nosed section, thickest at 40% of the chord."""
+    rings = []
+    for x, le, te, z, t in sections:
+        c = te - le
+        d = Vector((0, 0, t / 2))
+        rings.append([a6_p(x, le, z), a6_p(x, le + 0.12 * c, z) + 0.72 * d, a6_p(x, le + 0.40 * c, z) + d,
+                      a6_p(x, te, z), a6_p(x, le + 0.40 * c, z) - d, a6_p(x, le + 0.12 * c, z) - 0.72 * d])
+    return tube(rings, paint)
+
+
+def a6_trim_pod():
+    """The A-6C's TRIM pod on the centreline: the long fairing, the sensor turret under its
+    front with its dark window."""
+    y = lambda s: A6_NOSE - s
+    g = loft([(y(4.30), -1.05, 0.05, 0.05), (y(4.70), -1.22, 0.34, 0.26), (y(5.60), -1.27, 0.40, 0.30),
+              (y(7.20), -1.22, 0.38, 0.28), (y(8.10), -1.05, 0.10, 0.10)], A6_GREY, n=10)
+    g.add(frustum(tuple(a6_p(0, 5.05, -1.42)), tuple(a6_p(0, 5.05, -1.66)), 0.24, 0.20, DARK, n=10, caps=False))
+    g.add(frustum(tuple(a6_p(0, 5.05, -1.66)), tuple(a6_p(0, 5.05, -1.74)), 0.20, 0.10, DARK, n=10))
+    g.face2([a6_p(-0.10, 4.83, -1.50), a6_p(0.10, 4.83, -1.50), a6_p(0.10, 4.85, -1.66), a6_p(-0.10, 4.85, -1.66)],
+            BLACK)
+    return g
+
+
 def a6():
-    g = loft([(8.4, -0.1, 0, 0), (7.6, -0.1, 0.6, 0.55), (6.0, 0.0, 1.0, 0.95), (3.5, 0.0, 1.05, 0.95), (0.0, 0.0, 0.95, 0.75),
-              (-4.0, 0.2, 0.55, 0.5), (-8.2, 0.4, 0.25, 0.3)], GREY_L, n=8, power=2.2)
-    g.add(loft([(6.2, 0.7, 0.05, 0.05), (5.4, 0.95, 0.8, 0.5), (4.0, 1.05, 0.85, 0.5), (3.0, 0.8, 0.5, 0.2)], CANOPY, n=6))
-    for s in (-1, 1):
-        g.add(nacelle(s * 1.1, 3.0, -2.2, -0.5, 0.48, GREY_L))
-    g.add(frustum((0, 6.0, 0.9), (0, 7.4, 1.1), 0.05, 0.03, BLACK, 4))
-    g.add(wing((0.9, 1.4, 0.2), 4.4, (8.1, -2.4, 0.2), 1.8, GREY_L, t=0.06))
-    g.add(wing((0.3, -6.0, 0.6), 2.4, (3.4, -7.8, 0.6), 1.2, GREY_L, t=0.05))
-    g.add(wing((0, -4.6, 0.6), 3.2, (0, -7.4, 4.0), 1.7, GREY_L, t=0.05, vertical=True, mirror=False))
-    return Craft(g, (-8.1, -3.3, 0.2), (8.1, -3.3, 0.2), [(0, -8.2, 4.0)])
+    """The A-6 Intruder; the flown one (slot 28) carries the A-6C's TRIM pod."""
+    p = A6_GREY
+    rings = [a6_ring(0.0, [(0.0, 0.0)] * len(A6_ANGLES))] + [a6_section(*r) for r in A6_BODY]
+    g = Geo().add(tube(rings, p, wound=True))
+    a6_split_skin(g)
+    g.add(a6_panes(g))
+    for sx in (-1, 1):
+        # The intakes' mouths just ahead of the nacelles' front faces, the exhausts at their ends.
+        g.add(a6_intake(sx))
+        s0, s1, er = A6_EXHAUST
+        x1, z1, _ = a6_lobe(A6_FADE[0] + 0.2)
+        g.add(frustum(tuple(a6_p(sx * x1, s0, z1)), tuple(a6_p(sx * x1, s1, z1)), er + 0.02, er, DARK, n=12,
+                      caps=False))
+        g.face([a6_p(sx * x1 + (er - 0.03) * math.cos(a), s1 - 0.06, z1 + (er - 0.03) * math.sin(a))
+                for a in (2 * math.pi * k / 12 for k in range(12))], BLACK, a6_p(sx * x1, s0, z1))
+    # The refuelling probe ahead of the windscreen.
+    g.add(frustum(tuple(a6_p(0, 1.75, 1.02)), tuple(a6_p(0, 1.05, 1.72)), 0.05, 0.045, p, n=6))
+    g.add(frustum(tuple(a6_p(0, 1.08, 1.72)), tuple(a6_p(0, 0.55, 1.72)), 0.045, 0.04, p, n=6))
+    g.add(frustum(tuple(a6_p(0, 0.55, 1.72)), tuple(a6_p(0, 0.42, 1.72)), 0.055, 0.03, DARK, n=6))
+    # The wings, the tailplanes, the fin with its antenna fairing and the bar ahead of it.
+    g.add(mirror(a6_panel(A6_WING, p)))
+    g.add(mirror(a6_panel(A6_TAILPLANE, p)))
+    fin = []
+    for z, le, te, t in A6_FIN:
+        mid = le + 0.35 * (te - le)
+        fin.append([a6_p(0, le, z), a6_p(t / 2, mid, z), a6_p(0, te, z), a6_p(-t / 2, mid, z)])
+    g.add(tube(fin, p))
+    y = lambda s: A6_NOSE - s
+    g.add(loft([(y(15.00), 2.45, 0.02, 0.02), (y(15.30), 2.45, 0.11, 0.13), (y(16.10), 2.45, 0.11, 0.13),
+                (y(16.35), 2.45, 0.05, 0.06)], p, n=8))
+    g.add(frustum(tuple(a6_p(0, 14.00, 2.64)), tuple(a6_p(0, 12.75, 2.64)), 0.025, 0.02, DARK, n=4))
+    tip = lambda sx: (sx * 8.14, A6_NOSE - 8.60, 0.38)
+    return Craft(g, tip(-1), tip(1), [(0, A6_NOSE - 16.40, 0.71)], gear=a6_gear(),
+                 stations=("A6_STATIONS", A6_STATIONS, A6_GREY), groups=[([(STORES_SLOT, 1)], a6_trim_pod())])
+
+
+def a6_gear():
+    """The gear down: the nose leg with its twin wheels and catapult tow bar, the main legs from
+    the nacelles out to the wheels, their doors."""
+    g = Geo()
+    r = 0.235
+    axle = a6_p(0, 2.15, A6_GROUND + r)
+    for x in (-0.13, 0.13):
+        g.add(mklib.wheel((x, axle.y, axle.z), r, 0.14, BLACK, n=8))
+    g.add(frustum(tuple(a6_p(0, 2.30, -0.80)), tuple(axle + Vector((0, 0, 0.06))), 0.07, 0.06, GREY_L, n=5))
+    g.add(frustum(tuple(a6_p(0, 2.90, -0.88)), tuple(a6_p(0, 2.25, -1.30)), 0.035, 0.035, GREY_L, n=4))
+    g.add(frustum(tuple(axle + Vector((0, 0.05, 0.08))), tuple(a6_p(0, 1.55, -1.80)), 0.025, 0.025, GREY_L, n=4))
+    for sx in (-1, 1):
+        g.face2([a6_p(sx * 0.22, 1.70, -0.80), a6_p(sx * 0.22, 2.70, -0.90), a6_p(sx * 0.25, 2.70, -1.25),
+                 a6_p(sx * 0.25, 1.70, -1.15)], A6_GREY)
+    r = 0.40
+    for sx in (-1, 1):
+        axle = a6_p(sx * 1.68, 7.22, A6_GROUND + r)
+        g.add(mklib.wheel(tuple(axle), r, 0.26, BLACK, n=10))
+        g.add(frustum(tuple(a6_p(sx * 1.38, 7.05, -0.55)), tuple(axle + Vector((-sx * 0.16, 0, 0.10))), 0.09, 0.08,
+                      GREY_L, n=5))
+        g.add(frustum(tuple(a6_p(sx * 1.25, 6.30, -0.75)), tuple(axle + Vector((-sx * 0.16, 0, 0.35))), 0.04, 0.04,
+                      GREY_L, n=4))
+        g.face2([a6_p(sx * 1.52, 6.60, -0.70), a6_p(sx * 1.52, 7.80, -0.62), a6_p(sx * 1.60, 7.80, -1.20),
+                 a6_p(sx * 1.60, 6.60, -1.25)], A6_GREY)
+    return g
 
 
 def ef111():
@@ -1412,6 +2245,256 @@ def f22_gear():
     return g
 
 
+
+# The F/A-18E Super Hornet from its three-view (18.31 m long, 13.62 m span over the wingtip
+# rails, 4.88 m high; the plan view 37.47 px/m, the side 39.65, the front 48.5): points as (x,
+# s m aft of the nose, z), z 0 the nose tip's height (1.80 m above the ground).
+# Round-nosed, its LEXes running from the windscreen out to the wings' leading edges, the raked
+# intakes under them, the trapezoid wings with their dogtooth, the canted fins on the nacelles.
+FA18E_NOSE = 9.155
+FA18E_GREY = Ramp(230, 236)
+FA18E_GROUND = -1.80
+# Fuselage rings, right half from the spine round to the keel: (s, nine (x, z) points: the top,
+# the canopy's sill or the deck's edge, the shoulder, the chine or the LEX's edge, back in under
+# the LEX, the flank, the lower flank, the bottom corner, the keel). Under the LEX the flank is
+# narrow as far as the intake trunks; from s 9.65 it is the trunks' outer wall.
+FA18E_BODY = [
+    (0.00, [(0.0, 0.0)] * 9),
+    (0.25, "round", 0.13, -0.17, 0.15, -0.02),
+    (0.60, "round", 0.29, -0.25, 0.29, 0.00),
+    (1.10, "round", 0.44, -0.30, 0.38, 0.02),
+    (1.70, "round", 0.60, -0.33, 0.44, 0.06),
+    (2.40, "round", 0.76, -0.36, 0.47, 0.12),
+    (3.00, [(0.0, 0.88), (0.30, 0.85), (0.45, 0.70), (0.49, 0.42), (0.49, 0.32), (0.48, 0.05), (0.45, -0.20),
+            (0.33, -0.36), (0.0, -0.39)]),
+    (3.50, [(0.0, 0.94), (0.46, 0.95), (0.50, 0.76), (0.51, 0.52), (0.51, 0.44), (0.50, 0.10), (0.47, -0.21),
+            (0.35, -0.38), (0.0, -0.41)]),
+    (4.35, [(0.0, 0.95), (0.47, 0.96), (0.52, 0.82), (0.55, 0.64), (0.53, 0.58), (0.52, 0.15), (0.49, -0.22),
+            (0.36, -0.40), (0.0, -0.43)]),
+    (4.90, [(0.0, 0.96), (0.47, 0.97), (0.60, 0.85), (0.81, 0.69), (0.56, 0.61), (0.54, 0.15), (0.51, -0.23),
+            (0.38, -0.42), (0.0, -0.45)]),
+    (5.95, [(0.0, 0.97), (0.47, 0.98), (0.75, 0.87), (1.35, 0.73), (0.60, 0.65), (0.58, 0.15), (0.55, -0.26),
+            (0.40, -0.46), (0.0, -0.48)]),
+    (7.02, [(0.0, 0.97), (0.47, 0.96), (0.85, 0.86), (1.64, 0.70), (0.63, 0.64), (0.60, 0.20), (0.58, -0.30),
+            (0.42, -0.52), (0.0, -0.54)]),
+    (8.09, [(0.0, 0.95), (0.47, 0.94), (0.95, 0.85), (1.88, 0.62), (0.66, 0.60), (0.62, 0.25), (0.60, -0.35),
+            (0.45, -0.56), (0.0, -0.57)]),
+    (8.60, [(0.0, 0.94), (0.47, 0.93), (1.00, 0.84), (1.93, 0.56), (0.85, 0.56), (0.80, 0.30), (0.60, -0.38),
+            (0.46, -0.58), (0.0, -0.58)]),
+    (9.07, [(0.0, 0.93), (0.47, 0.92), (1.05, 0.84), (1.96, 0.50), (1.05, 0.52), (1.00, 0.32), (0.60, -0.40),
+            (0.46, -0.58), (0.0, -0.59)]),
+    (9.60, [(0.0, 0.92), (0.47, 0.91), (1.05, 0.84), (1.60, 0.52), (1.38, 0.47), (1.30, 0.33), (0.60, -0.42),
+            (0.47, -0.60), (0.0, -0.61)]),
+    (9.65, [(0.0, 0.92), (0.47, 0.91), (1.05, 0.84), (1.42, 0.62), (1.42, 0.45), (1.36, 0.32), (1.22, -0.55),
+            (0.75, -0.62), (0.0, -0.62)]),
+    (11.00, [(0.0, 0.90), (0.47, 0.89), (1.05, 0.84), (1.42, 0.66), (1.42, 0.48), (1.38, 0.30), (1.25, -0.55),
+             (0.78, -0.63), (0.0, -0.63)]),
+    (12.50, [(0.0, 0.86), (0.45, 0.86), (1.03, 0.83), (1.38, 0.68), (1.40, 0.50), (1.36, 0.28), (1.22, -0.52),
+             (0.76, -0.61), (0.0, -0.61)]),
+    (13.45, [(0.0, 0.84), (0.45, 0.84), (1.00, 0.82), (1.25, 0.70), (1.30, 0.50), (1.28, 0.25), (1.15, -0.45),
+             (0.72, -0.58), (0.0, -0.59)]),
+    (14.60, [(0.0, 0.80), (0.40, 0.80), (0.88, 0.79), (1.02, 0.70), (1.05, 0.52), (1.04, 0.25), (0.95, -0.30),
+             (0.62, -0.52), (0.0, -0.54)]),
+    (15.60, [(0.0, 0.74), (0.35, 0.74), (0.85, 0.74), (0.98, 0.66), (1.01, 0.45), (1.00, 0.24), (0.92, -0.15),
+             (0.62, -0.38), (0.0, -0.36)]),
+    (16.40, [(0.0, 0.62), (0.35, 0.68), (0.62, 0.69), (0.85, 0.58), (0.97, 0.40), (0.99, 0.24), (0.90, -0.04),
+             (0.58, -0.20), (0.0, -0.12)]),
+]
+# The canopy: (s, sill z, half width at the sill, top), the windscreen's bow at s 4.44; the spine
+# behind it (s, foot z, half width, top) running back between the fins.
+FA18E_CANOPY = [(3.20, 0.93, 0.28, 0.95), (3.60, 0.95, 0.41, 1.12), (4.00, 0.96, 0.45, 1.30), (4.44, 0.97, 0.46, 1.49),
+                (4.90, 0.98, 0.46, 1.59), (5.30, 0.99, 0.45, 1.57), (5.70, 1.00, 0.44, 1.53), (6.10, 1.00, 0.43, 1.47),
+                (6.40, 1.00, 0.43, 1.42)]
+FA18E_GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.86), (0.76, 0.74), (0.87, 0.58), (0.95, 0.35), (1.0, 0.0)]
+# The spine starts on the glass' last ring with the glass' section, so the canopy flows into it.
+FA18E_SPINE = [(6.40, 1.00, 0.43, 1.42), (6.80, 0.98, 0.45, 1.34), (7.30, 0.95, 0.46, 1.30), (7.70, 0.93, 0.47, 1.29),
+               (9.00, 0.89, 0.45, 1.25), (10.50, 0.87, 0.40, 1.19), (11.80, 0.85, 0.36, 1.10), (12.80, 0.83, 0.33, 1.03),
+               (14.00, 0.79, 0.28, 0.90), (15.00, 0.73, 0.22, 0.80), (15.90, 0.70, 0.10, 0.73)]
+# The intakes' mouths, raked back from the top lip (s 8.2) to the bottom lip (s 9.5): corners
+# (x, z) top inner, top outer, bottom outer, bottom inner; the trunk behind them to s 9.65.
+FA18E_MOUTH = [(0.58, 0.30), (1.36, 0.33), (1.22, -0.58), (0.50, -0.60)]
+FA18E_LIP_S = (8.20, 9.50)
+FA18E_TRUNK_S = 9.65
+FA18E_TIP_X = 6.78
+# The wing's chord plane at the tip.
+FA18E_TIP_Z = 0.38
+# The F/A-18E's stations 1 to 11 (src/loadout.rs `FA18E_STATIONS`): the wingtip rails, the
+# deep wing pylons, the outer ones shorter, the nacelle stations' launchers under the intake
+# trunks, the centreline pylon.
+FA18E_STATIONS = [Station(0.0, top=FA18E_TIP_Z, edge=True), Station(0.30, chord=1.5), Station(0.42, chord=1.8), Station(0.42, chord=1.9),
+                  Station(0.07, chord=1.3, w=0.05)]
+FA18E_STATIONS = FA18E_STATIONS + [Station(0.14, chord=1.6)] + FA18E_STATIONS[::-1]
+# The EA-18G Growler's: the same without the wingtips (its ALQ-218 receivers' pods are there).
+EA18G_STATIONS = FA18E_STATIONS[1:-1]
+# The Growler's two-seat canopy (the F model's): the front cockpit's glass as the E's to s 5.30,
+# then on over the electronic warfare officer's seat to s 8.00, the spine from there with the
+# glass' last section, rejoining the E's at s 10.50.
+EA18G_CANOPY = FA18E_CANOPY[:6] + [(5.70, 1.00, 0.45, 1.57), (6.20, 1.00, 0.45, 1.57), (6.70, 0.99, 0.45, 1.56),
+                                   (7.20, 0.97, 0.45, 1.51), (7.70, 0.95, 0.46, 1.43), (8.00, 0.94, 0.46, 1.37)]
+EA18G_SPINE = [(8.00, 0.94, 0.46, 1.37), (8.50, 0.92, 0.46, 1.31), (9.00, 0.89, 0.45, 1.25)] + FA18E_SPINE[5:]
+
+
+def fa18e_p(x, s, z):
+    return Vector((x, FA18E_NOSE - s, z))
+
+
+def fa18e_ring(s, *spec):
+    if spec[0] == "round":
+        top, bottom, hw, zc = spec[1:]
+        right = []
+        for a in (90, 66, 42, 14, 0, -24, -48, -70, -90):
+            r = math.radians(a)
+            c, sn = math.cos(r), math.sin(r)
+            h = top - zc if sn > 0 else zc - bottom
+            right.append((hw * abs(c) ** (2 / 2.3), zc + math.copysign(abs(sn) ** (2 / 2.3), sn) * h))
+    else:
+        right = spec[0]
+    left = [(-x, z) for x, z in reversed(right[1:-1])]
+    return [fa18e_p(x, s, z) for x, z in right + left]
+
+
+def fa18e_glass(s, sill, hw, top):
+    right = [(hw * w, sill + (top - sill) * t) for t, w in FA18E_GLASS]
+    left = [(-x, z) for x, z in reversed(right[:-1])]
+    return [fa18e_p(x, s, z) for x, z in right + left]
+
+
+def fa18e_panel(sections, paint):
+    """A wing from streamwise sections (x, s of the leading edge, s of the trailing edge, z,
+    thickness), its ridge at 35% of the chord."""
+    rings = []
+    for x, le, te, z, t in sections:
+        mid = le + 0.35 * (te - le)
+        d = Vector((0, 0, t / 2))
+        rings.append([fa18e_p(x, le, z), fa18e_p(x, mid, z) + d, fa18e_p(x, te, z), fa18e_p(x, mid, z) - d])
+    return tube(rings, paint)
+
+
+def fa18e_mouth_at(z):
+    """s of the raked mouth at height z."""
+    (_, zt), (_, zb) = FA18E_MOUTH[1], FA18E_MOUTH[2]
+    s0, s1 = FA18E_LIP_S
+    return s0 + (zt - z) / (zt - zb) * (s1 - s0)
+
+
+def fa18e(growler=False):
+    """The F/A-18E Super Hornet; `growler`: the EA-18G, the two-seat F's canopy and the ALQ-218
+    receivers' pods on the wingtips instead of the Sidewinder rails."""
+    canopy, spine = (EA18G_CANOPY, EA18G_SPINE) if growler else (FA18E_CANOPY, FA18E_SPINE)
+    rings = [fa18e_ring(s, *spec) if spec[0] == "round" else fa18e_ring(s, spec[0]) for s, *spec in FA18E_BODY]
+    g = Geo().add(tube(rings, FA18E_GREY, cap1=False, wound=True))
+    g.face(rings[-1], DARK, fa18e_p(0, 15.0, 0.2))
+    g.add(tube([fa18e_glass(*r) for r in canopy], CANOPY, cap1=False))
+    # The windscreen's bow and the canopy's frame along the sills (the two-seater's bow between
+    # its cockpits too).
+    bows = [(4.44, 0.97, 0.47, 1.50)] + ([(6.45, 1.00, 0.46, 1.58)] if growler else [])
+    for b in bows:
+        bow = [p + Vector((0, 0, 0.012)) for p in fa18e_glass(*b)]
+        g.add(tube([bow, [p - Vector((0, 0.06, 0)) for p in bow]], DARK, cap0=False, cap1=False))
+    g.add(tube([fa18e_glass(*r) for r in spine], FA18E_GREY, cap0=False))
+    # The glass and the spine stand open-bottomed on the deck a centimetre or two above it in
+    # places: a grey skirt from their sills down into the fuselage closes the slit.
+    sills = canopy + spine[1:]
+    for sx in (-1, 1):
+        edge = [(fa18e_p(sx * hw, s, sill), fa18e_p(sx * hw, s, sill - 0.10)) for s, sill, hw, _ in sills]
+        for (a, b), (c, d) in zip(edge, edge[1:]):
+            g.face([a, c, d, b], FA18E_GREY, Vector((0, 0.5 * (a.y + c.y), a.z)))
+    # The intakes: the trunks' walls from the raked lips back into the fuselage's wide rings,
+    # grey outside, dark inside, the mouth a black plane just inside the lips.
+    for sx in (-1, 1):
+        def corner(k, s=None):
+            x, z = FA18E_MOUTH[k]
+            return fa18e_p(sx * x, fa18e_mouth_at(z) if s is None else s, z)
+        lip = [corner(k) for k in range(4)]
+        aft = [corner(k, FA18E_TRUNK_S) for k in range(4)]
+        inside = fa18e_p(sx * 0.93, 9.3, -0.12)
+        for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            wall = [lip[a], lip[b], aft[b], aft[a]]
+            g.face(wall, FA18E_GREY if (a, b) != (3, 0) else DARK, inside)
+            g.face(wall, DARK, sum(wall, Vector()) / 2 - inside)
+        back = Vector((0, -0.05, 0))
+        g.face([p + back for p in lip], BLACK, inside - Vector((0, 3.0, 0)))
+    # Wings (a dogtooth at the fold), stabilators, the fins canted out 20 degrees.
+    g.add(mirror(fa18e_panel([(1.00, 9.30, 13.46, 0.47, 0.26), (1.96, 9.07, 13.42, 0.45, 0.24),
+                              (4.86, 10.47, 13.31, 0.42, 0.13), (4.87, 10.39, 13.31, 0.42, 0.13),
+                              (6.55, 11.29, 13.21, 0.38, 0.06)], FA18E_GREY)))
+    g.add(mirror(fa18e_panel([(0.80, 13.86, 16.92, 0.20, 0.14), (3.21, 16.36, 18.17, 0.20, 0.06),
+                              (3.72, 16.87, 17.96, 0.20, 0.03)], FA18E_GREY)))
+    g.add(wing(tuple(fa18e_p(0.98, 12.76, 0.70)), 2.78, tuple(fa18e_p(1.90, 14.83, 3.13)), 1.24, FA18E_GREY,
+               t=0.05, vertical=True))
+    # The wingtip launchers: a rail on the tip's edge, the Sidewinder on its side against it
+    # (its axis at x `FA18E_TIP_X`, level with the wing). The Growler's: a fairing off the
+    # tip's edge carrying the ALQ-218 pods, long round pods with dark radomes fore and aft.
+    for sx in (-1, 1):
+        def box(xa, xb, s0, s1, z0, z1, paint):
+            x0, x1 = sorted((sx * xa, sx * xb))
+            g.add(block(x0, x1, FA18E_NOSE - s1, FA18E_NOSE - s0, z0, z1, paint))
+        if growler:
+            box(6.50, FA18E_TIP_X, 11.40, 13.21, 0.35, 0.41, FA18E_GREY)
+            x = sx * (FA18E_TIP_X - 0.02)
+            # A round body with blunt ends: each slopes in a little to a flat cap (the user's
+            # reference photo), two small blades on top.
+            g.add(frustum(tuple(fa18e_p(x, 9.95, 0.36)), tuple(fa18e_p(x, 13.65, 0.36)), 0.17, 0.17,
+                          FA18E_GREY, n=12, caps=False))
+            g.add(frustum(tuple(fa18e_p(x, 9.80, 0.36)), tuple(fa18e_p(x, 9.95, 0.36)), 0.115, 0.17,
+                          FA18E_GREY, n=12))
+            g.add(frustum(tuple(fa18e_p(x, 13.65, 0.36)), tuple(fa18e_p(x, 13.80, 0.36)), 0.17, 0.115,
+                          FA18E_GREY, n=12))
+            for s_ in (10.55, 12.85):
+                g.add(block(x - 0.012, x + 0.012, FA18E_NOSE - s_ - 0.22, FA18E_NOSE - s_, 0.52, 0.64,
+                            FA18E_GREY, taper_y=0.12))
+        else:
+            g.add(tip_rail(sx, 6.50, FA18E_TIP_X, FA18E_NOSE - 10.27, FA18E_NOSE - 13.21, FA18E_TIP_Z, FA18E_GREY))
+    if growler:
+        # The blade antennas along the spine and under the nose.
+        for s_, z in ((9.6, 1.24), (11.2, 1.13)):
+            g.add(block(-0.015, 0.015, FA18E_NOSE - s_ - 0.35, FA18E_NOSE - s_, z, z + 0.28, FA18E_GREY,
+                        taper_y=0.25))
+    # The nozzles: petals round the hot exit.
+    for sx in (-1, 1):
+        g.add(frustum(tuple(fa18e_p(sx * 0.55, 16.20, 0.24)), tuple(fa18e_p(sx * 0.55, 17.30, 0.24)), 0.44, 0.39, DARK,
+                      n=12, caps=False))
+        g.face([fa18e_p(sx * 0.55 + 0.33 * math.cos(a), 17.15, 0.24 + 0.33 * math.sin(a))
+                for a in (2 * math.pi * k / 12 for k in range(12))], FLAME, fa18e_p(sx * 0.55, 15.0, 0.24))
+    fl = Geo()
+    for sx in (-1, 1):
+        fl.add(flame(sx * 0.55, FA18E_NOSE - 17.4, 0.24, 0.38, 3.2))
+    # The navigation lights at the launch rails' front ends, ahead of the wingtip.
+    tip = lambda sx: (sx * (FA18E_TIP_X - TIP_RAIL_INSET - 0.02), FA18E_NOSE - 10.20, FA18E_TIP_Z)
+    fin = lambda sx: (sx * 1.90, FA18E_NOSE - 15.9, 3.13)
+    stations = ("EA18G_STATIONS", EA18G_STATIONS, FA18E_GREY) if growler else (
+        "FA18E_STATIONS", FA18E_STATIONS, FA18E_GREY)
+    if growler:
+        tip = lambda sx: (sx * (FA18E_TIP_X - 0.02), FA18E_NOSE - 11.5, 0.55)
+    return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=fa18e_gear(), stations=stations)
+
+
+def fa18e_gear():
+    """The gear down: the nose leg with its twin wheels and launch bar, the main legs from the
+    trunks' sides out to the wheels, their doors."""
+    g = Geo()
+    r = 0.28
+    axle = fa18e_p(0, 5.52, FA18E_GROUND + r)
+    for x in (-0.14, 0.14):
+        g.add(mklib.wheel((x, axle.y, axle.z), r, 0.15, BLACK, n=8))
+    g.add(frustum(tuple(fa18e_p(0, 5.75, -0.43)), tuple(axle + Vector((0, 0, 0.08))), 0.08, 0.07, GREY_L, n=5))
+    g.add(frustum(tuple(fa18e_p(0, 6.30, -0.45)), tuple(fa18e_p(0, 5.70, -1.05)), 0.04, 0.04, GREY_L, n=4))
+    g.add(frustum(tuple(axle + Vector((0, 0.05, 0.12))), tuple(fa18e_p(0, 4.90, -1.62)), 0.03, 0.03, GREY_L, n=4))
+    for sx in (-1, 1):
+        g.face2([fa18e_p(sx * 0.30, 4.70, -0.44), fa18e_p(sx * 0.30, 5.90, -0.45), fa18e_p(sx * 0.32, 5.90, -0.85),
+                 fa18e_p(sx * 0.32, 4.70, -0.84)], FA18E_GREY)
+    r = 0.34
+    for sx in (-1, 1):
+        axle = fa18e_p(sx * 1.62, 11.25, FA18E_GROUND + r)
+        g.add(mklib.wheel(tuple(axle), r, 0.24, BLACK, n=8))
+        g.add(frustum(tuple(fa18e_p(sx * 1.25, 11.0, -0.40)), tuple(axle + Vector((-sx * 0.15, 0, 0.12))), 0.09, 0.08,
+                      GREY_L, n=5))
+        g.add(frustum(tuple(fa18e_p(sx * 1.10, 10.3, -0.55)), tuple(axle + Vector((-sx * 0.15, 0, 0.35))), 0.045, 0.045,
+                      GREY_L, n=4))
+        g.face2([fa18e_p(sx * 1.32, 10.4, -0.45), fa18e_p(sx * 1.32, 11.8, -0.45), fa18e_p(sx * 1.40, 11.8, -1.05),
+                 fa18e_p(sx * 1.40, 10.4, -1.05)], FA18E_GREY)
+    return g
+
 # ---------------------------------------------------------------------------------------------
 # Transports, bombers, helicopter
 
@@ -2059,8 +3142,12 @@ BUILDERS = {
     47: harrier,
     75: f22,
     76: c130,
+    79: fa18e,
+    81: lambda: fa18e(growler=True),
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
+# The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo.
+STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5"}
 # Models no part of the game draws.
 UNUSED = [2, 34, 35, 36, 37, 38, 39, 40, 41, 42]
 K = 16.384
@@ -2172,6 +3259,13 @@ def build_store(index, store):
             col.objects.link(group)
         group.parent = lod
         mklib.link_child(group, f"{group.name}_body", mklib.faces_mesh(f"{group.name}_body", store.flame.scaled(K)))
+    for slot, value, geo in getattr(store, "groups", ()):
+        group = bpy.data.objects.new(f"{lod.name}_s{slot}v{value}", None)
+        group["conds"] = [[slot, value]]
+        for col in lod.users_collection:
+            col.objects.link(group)
+        group.parent = lod
+        mklib.link_child(group, f"{group.name}_body", mklib.faces_mesh(f"{group.name}_body", geo.scaled(K)))
     return lod
 
 
@@ -2212,6 +3306,9 @@ def write_stores_table(path):
                 n = qty[i][w]
                 rack = stores.rack_for(kind, w, n)
                 mounts = racks[rack].mounts[:n] if rack else [((0.0, 0.0, 0.0), 0.0)]
+                # A rocket pod is one store, its rounds the rockets in it.
+                if w in stores.ROCKET_PODS:
+                    mounts = [((0.0, 0.0, 0.0), 0.0)]
                 if rack == "ter" and n == 2:
                     mounts = racks[rack].mounts[:2]
                 rounds = []
@@ -2220,8 +3317,12 @@ def write_stores_table(path):
                     rounds.append([round(p.x, 3), round(p.y, 3), round(p.z, 3), roll + r])
                 loads[str(w)] = {"rack": stores.RACKS[rack][0] if rack else None, "rounds": rounds}
             excludes = sorted(j for p in stores.exclusive_stations(table) if i in p for j in p if j != i)
-            jet.append({"station": i, "parent": parent, "at": [round(c, 3) for c in at], "roll": roll,
-                        "kind": kind, "excludes": excludes, "loads": loads})
+            entry = {"station": i, "parent": parent, "at": [round(c, 3) for c in at], "roll": roll,
+                     "kind": kind, "excludes": excludes, "loads": loads}
+            takes = stores.taken_stations(table)[i]
+            if takes:
+                entry["takes"] = {str(w): js for w, js in sorted(takes.items())}
+            jet.append(entry)
         out["jets"][str(index)] = jet
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
@@ -2241,11 +3342,19 @@ def build():
         print(f"{lod.name}: radius {lod['radius']}")
     import stores
 
+    built = set()
     for w, (index, make) in sorted(stores.WEAPON_MODELS.items()):
+        # A store drawn as another (the Sidearm as the Sidewinder) is built once.
+        if index in built:
+            continue
+        built.add(index)
         lod = build_store(index, make())
         print(f"{lod.name}: radius {lod['radius']} (weapon {w})")
     for name, (index, make) in sorted(stores.RACKS.items()):
         lod = build_store(index, stores.Store(make().body))
+        print(f"{lod.name}: radius {lod['radius']} ({name})")
+    for index, name in sorted(STRIKE_MISSILES.items()):
+        lod = build_store(index, getattr(stores, name)())
         print(f"{lod.name}: radius {lod['radius']} ({name})")
     write_stores_table(os.path.join(ROOT, "assets", "models", "stores.json"))
 

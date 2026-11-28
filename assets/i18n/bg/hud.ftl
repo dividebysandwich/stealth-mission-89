@@ -3,6 +3,8 @@
 # английски.
 
 hud-no-ejection-seat = НЯМА КАТАПУЛТНА СЕДАЛКА
+hud-catapult-power = ПЪЛНА МОЩНОСТ ЗА ИЗСТРЕЛВАНЕ
+hud-catapult-wait = ИЗЧАКВАНЕ НА КАТАПУЛТ
 hud-waypoint-reached = Waypoint { $waypoint } е достигнат
 hud-select-camera = ИЗБЕРЕТЕ КАМЕРА
 hud-open-bay = ОТВОРЕТЕ ОТСЕКА
@@ -12,6 +14,7 @@ hud-target-in-view = ЦЕЛ В ЗРЕНИЕ
 hud-aim-at-target = ЦЕЛЕТЕ СЕ В ЦЕЛТА
 hud-photo = СНИМКА { $state }
 hud-rearmed = Превъоръжен и зареден
+hud-observing = Наблюдение - завършете мисията от менюто
 hud-landed-rearm = Кацнал - превъоръжете или завършете полета
 hud-divert-accept = Пренасочване: { $title } - { $key } за приемане
 hud-objective-achieved = Целта е постигната
@@ -26,7 +29,6 @@ end-kills = Поразени: { $air } самолета, { $ground } назем�
 end-time = Време на мисията { $time }
 end-damage = Повреди: { $hits } попадения
 end-training = Тренировъчна мисия
-end-press-any-key = Натиснете произволен клавиш
 
 ## Панелът на сваления пилот
 
@@ -52,3 +54,12 @@ st-select-track = Първо изберете следа
 hud-auto-hover = АВТОМАТИЧНО ВИСЕНЕ
 hud-hover-too-fast = ПРЕКАЛЕНО БЪРЗО ЗА ВИСЕНЕ (НАД { $knots } KT)
 csar-abort = ПРЕКРАТИ
+radio-wing-title = ВОДОМИЙ
+radio-wing-engage = Атакувай целта ми
+radio-wing-sams = Атакувай ЗРК
+radio-wing-cover = Прикривай ме
+radio-wing-rejoin = Присъедини се
+radio-wing-rtb = Връщане в базата
+radio-wing-trail = В колона
+radio-wing-spread = До мен
+radio-wing-callsign = Втори

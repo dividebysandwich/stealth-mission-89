@@ -39,6 +39,8 @@ options-keep-time-accel = Időgyorsítás megtartása
         Csak a TIME gomb és a Shift + Z / Shift + X változtatja meg
 options-tooltips = Pilótafülke-tooltipek
     .facts = Mi a pilótafülke egy kezelőszerve vagy kijelzője, az egér alatt vagy VR-ban egy ujjhegynél
+options-kill-cam = Találatkamera
+    .facts = Néhány másodperc abból, amit a fegyvered elpusztított (nem alacsonyan, rád tartó rakétával és VR-ben sem)
 options-player-labels = Játékosnevek
     .facts = Többjátékos: a többi pilóta neve a gépe fölött, bármilyen távolságból
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Élsimítás (MSAA)
     .facts =
         Sima élek: 4x MSAA, VR-ban 2x (GPU-időbe kerül)
         Kikapcsolva: kemény pixelélek
+options-section-display = Megjelenítés
+options-fullscreen = Teljes képernyő
+    .facts = Az ablak kitölti a képernyőt (Alt Enter vagy F11 is)
+options-vsync = Függőleges szinkron
+    .facts = A képkockák megvárják a képernyő frissítését: nincs szakadás. Ki: annyi képkocka, amennyit a gép rajzol
+options-fps-cap = Képkockasebesség-korlát
+    .facts = Legfeljebb ennyi képkocka másodpercenként: kevesebb áram, hő és ventilátorzaj (laptopok)
+options-fps-cap-off = Ki
+options-fps-cap-vr = VR-ben a headset szabja meg a képkockasebességet
+options-ui-scale = Menük mérete
+    .facts = A menük és ablakok mérete, amennyire a képernyőn elfér. 100%: a saját méretük
+options-preset = Előbeállítás
+options-preset-low = Alacsony
+    .facts = Klasszikus árnyékolás, egyszerű felhők, drága effektek nélkül: lassú gépekhez
+options-preset-medium = Közepes
+    .facts = Modern árnyékolás, közepes felhők, élsimítás, pára és felhőárnyék nélkül
+options-preset-high = Magas
+    .facts = Egy új játékos beállításai: modern árnyékolás, élsimítás, effektek bekapcsolva
+options-preset-ultra = Ultra
+    .facts = Minden bekapcsolva: árnyékok, pontfények, a legjobb felhők és minden effekt, 15 km táj
+options-preset-custom = (saját)
+options-detect = FELISMERÉS
+    .facts = Méri a gép képkockasebességét a Magastól, és csökkenti a részleteket, amíg a menü simán nem fut (néhány másodperc)
+options-reset = LAP VISSZAÁLLÍTÁSA
+    .facts = A lap beállításai vissza az alapértékekre (előbb rákérdez)
+options-reset-confirm = { $tab } VISSZAÁLLÍTÁSA?
+    .text = Ezek a beállítások egy új játékoséra állnak vissza. A nyelv, a hangok és a billentyűk maradnak.
 options-auto-detail = Automatikus tájdetail (VR)
     .facts =
         A headsetben a városok, erdők és mezők látótávolsága csökken, amíg a képkockák késnek, és visszanő, ha van tartalék idő
@@ -97,15 +126,23 @@ options-sun-moon = Nap és hold
     .facts =
         Nappal a nap az égen, éjjel a hold és a csillagok
         A hold a küldetés fázisát mutatja
+options-scenery-distance = Táj megjelenítési távolsága
+    .facts = Távoli települések: 7–30 km; szántóföldek: 24–30 km. A fák távolságai változatlanok. Az automatikus VR-részletesség csökkentheti a táj távolságait.
+options-city-light-distance = Városi fények távolsága
+    .facts = Utcai lámpák, ablakok és épületek jelzőfényei, a táj távolságától függetlenül. Az időjárás korlátozhatja a látótávolságot.
 options-cloud-quality = Felhők
 cloud-quality-auto = Auto
     .facts = Alacsony VR-ben, magas a képernyőn
+cloud-quality-billboard = Billboard
+    .facts = A szem felé forduló lapos felhőpamacsok térfogati felhők helyett (leggyorsabb)
 cloud-quality-low = Alacsony
     .facts = Durva felhők harmad felbontásban (leggyorsabb)
 cloud-quality-medium = Közepes
     .facts = Fél felbontás, finomabb részletek
 cloud-quality-high = Magas
     .facts = Teljes felbontás, legfinomabb részletek és saját árnyék (GPU-időbe kerül)
+cloud-quality-ultra = Ultra
+    .facts = Felhőréteg, gomolyfelhők és zivatarfelhők átrepülhető térfogatként (a legtöbb GPU-időbe kerül)
 
 ## HANG
 
@@ -184,6 +221,28 @@ effect-mist = Talajköd
         Vékony a sivatagokban, viharban nincs
 effect-cloud-shadows = Felhőárnyékok
     .facts = Modern shaderek: a felhők árnyéka az alatta lévő talajon
+effect-ground-detail = Talajrészletek
+    .facts =
+        Modern árnyalók: a sík talaj közelről megmutatja a felszínét
+        Vetéssorok a földeken, csomók a fűben, szemcsézettség a betonon és az aszfalton
+effect-city-lights = Városi fények
+    .facts =
+        Modern árnyalók: éjjel a városok lágy fényekkel csillognak, a központokban a legsűrűbben
+        A magas épületeken kivilágított ablakok látszanak
+effect-glass = Üvegtükröződés
+    .facts =
+        Modern árnyalók: az üveg tükrözi az eget
+        A kabintetők, ablakok és üvegtornyok megcsillantják a nap és a hold fényét
+effect-water = Víztükröződés
+    .facts =
+        Modern árnyalók: a tenger és a tavak hullámai tükrözik az eget
+        A nap és a hold fénye csillog a vízen
+        Nyugodt vízben, lapos szögből nézve a hajók, a part és a repülőgépek is tükröződnek (asztali gép)
+effect-ocean-waves = Szimulált óceán
+    .facts =
+        Vízi tükröződéssel: a nyílt tenger hullámai a szél spektrumából szimulálva
+        Valódi hullámzás a gép körül, a hajók és repülőgép-hordozók ringanak rajta
+        Ki: a könnyebb fodrozódó tenger, Steam Frame-re és telefonokra
 effect-vapour = Pára és rotorleáramlás
     .facts =
         Éles manővereknél párafátyol a szárnyvégeken
@@ -237,6 +296,7 @@ language-offer-question = A böngésző nyelve: { $language }. Ezen a nyelven sz
 language-offer-yes = Igen
 language-offer-no = Nem
 language-offer-never = Ne kérdezd újra
+detail-benchmark-lowered = A grafikai részletesség csökkent, hogy illeszkedjen az eszköz képfrissítéséhez. A BEÁLLÍTÁSOK > GRAFIKA menüben újra növelhető.
 effect-sunbeams = Napsugarak
     .facts = Napfénynyalábok egy szakadozott felhőzet résein át
 options-msaa-forced = Kikapcsolva, amíg a pixelesítés (retro) be van kapcsolva
@@ -246,6 +306,8 @@ options-volume-atc = ATC hang
     .facts = A beszélt ATC-hívások, a rádió hangerejének részeként
 options-volume-music = Zene
     .facts = A főmenü zenéje
+options-radio-ducking = Rádió alatti halkítás
+    .facts = Mennyire halkul a hajtómű és az effektek, amíg hang szól a rádióban (ATC, kísérő, más játékosok). 0%: egyáltalán nem
 options-section-atc = Beszélt ATC
 options-section-radio = Koop rádió
 options-push-to-talk = Nyomd és beszélj
@@ -272,6 +334,7 @@ options-atc = Légiforgalmi irányítás
     .facts =
         Torony-, megközelítési és GCA rádióhívások a baráti repülőtereken
         Felszállási engedély, overhead break és talkdown alacsony felhőzetnél vagy rossz látásnál
+        A repülőgép-hordozó leszállásirányító tisztje: ball-hívás, korrekciók és wave-off
 options-pixel-block = A pixelesítés blokkmérete
     .facts = Egy blokk oldala képernyőpixelben (2: finom, 5: durva)
 effect-pixelize = Pixelesítés

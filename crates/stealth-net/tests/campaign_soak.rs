@@ -4,7 +4,9 @@
 //!
 //! `cargo test --release -p stealth-net --test campaign_soak -- --ignored --nocapture`, with
 //! `SOAK_THEATER` (central_europe), `SOAK_HOURS` (campaign-clock hours of sim time, 3),
-//! `SOAK_SEED` (1).
+//! `SOAK_SEED` (1), `SOAK_CREW` (players online for the enemy's tempo, none flying; 1),
+//! `SOAK_FACILITY_STRIKES` (the enemy's facilities the players destroy an hour, the most
+//! valuable standing first; 0).
 
 use std::collections::BTreeMap;
 
@@ -51,6 +53,19 @@ impl Track {
     }
 }
 
+/// A ground unit's class for the losses table.
+fn ground_class(k: stealth_sim::aaa::GroundKind) -> &'static str {
+    use stealth_sim::aaa::GroundKind as G;
+    match k {
+        G::PatriotRadar | G::PatriotLauncher | G::NasamsRadar | G::NasamsLauncher => "sam",
+        G::Gepard | G::Zsu | G::Zsu572 | G::S60 => "aaa",
+        G::Manpads => "manpads",
+        k if k.armour() => "armour",
+        k if k.supply() => "supply",
+        _ => "other",
+    }
+}
+
 fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
     std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
@@ -80,14 +95,30 @@ fn campaign_soak() {
         ..Default::default()
     };
     let mut host = Host::new(setup.clone(), &data, rules).unwrap();
+    // A comparison: the enemy's bases supplied by air, not by road.
+    if std::env::var("SOAK_NO_ROADS").is_ok() {
+        host.state.terrain = host.state.terrain.without_roads();
+    }
     let sim_data = theater::sim_data(setup.theater, &code).unwrap();
     let mut sim = host.new_sim(&sim_data);
     host.begin(&mut sim);
+    // `SOAK_CREW`: players online (none flying), as the enemy's tempo counts them.
+    host.state.set_crew(env("SOAK_CREW", 1usize));
     let relief = sim.relief();
     let hills = sim.hills();
+    // Place owners at the start, and every change of hands since (captured by side).
+    let owners0: Vec<Side> = host.state.places.iter().map(|p| p.owner).collect();
+    let mut owners = owners0.clone();
+    let mut captures = [0usize; 2];
     let dt = 1.0 / FS as f64;
     let frames = (hours * 3600.0 * FS as f64) as u64;
     let mut tracks: BTreeMap<u32, Track> = BTreeMap::new();
+    let mut ground_losses: BTreeMap<(&str, &str, String), usize> = BTreeMap::new();
+    let mut ground_log: Vec<String> = Vec::new();
+    let mut supply_log: Vec<String> = Vec::new();
+    let mut friendly_fire: Vec<String> = Vec::new();
+    // Ground units a gun's round is on its way to kill (target, shooter).
+    let mut gun_kills: BTreeMap<usize, usize> = BTreeMap::new();
     let mut by_unit: BTreeMap<usize, u32> = BTreeMap::new();
     let mut t = 0.0f64;
     let mut log: Vec<String> = Vec::new();
@@ -121,18 +152,110 @@ fn campaign_soak() {
     let mut ad_log: Vec<String> = Vec::new();
     let mut ad_dry = [0usize; 2];
     let mut samples = 0usize;
+    // Supply by road: convoys on the road per sample, each run's time on it, and samples with
+    // a road-served base out of something.
+    let mut road_on: Vec<usize> = Vec::new();
+    let mut road_runs: BTreeMap<u32, (f64, String)> = BTreeMap::new();
+    let mut road_out = 0usize;
+    let interdict: f64 =
+        std::env::var("SOAK_INTERDICT").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+    let mut struck = 0usize;
+    // The strategic facilities: what the players destroy an hour (`SOAK_FACILITY_STRIKES`),
+    // each one's last state seen, the changes, and the seconds each side's were down by kind.
+    let fac_strikes: f64 = env("SOAK_FACILITY_STRIKES", 0.0);
+    let mut fac_struck = 0usize;
+    let mut fac_alive: BTreeMap<u32, (bool, Side)> = BTreeMap::new();
+    let mut fac_log: Vec<String> = Vec::new();
+    let mut fac_down: BTreeMap<(&str, String), f64> = BTreeMap::new();
+    let mut fac_lost = [0usize; 2];
+    let mut fac_by: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    let mut fleet_dry = 0usize;
+    let road_bases: Vec<u16> = host
+        .state
+        .sites
+        .iter()
+        .filter(|s| s.kind == stealth_campaign::SiteKind::Airfield)
+        .filter(|s| {
+            [
+                "Taganrog",
+                "Berdiansk",
+                "Melitopol",
+                "Dzhankoi",
+                "Kirovske",
+                "Hvardiiske",
+                "Saky",
+                "Belbek",
+            ]
+            .contains(&s.name.as_str())
+        })
+        .map(|s| s.object)
+        .collect();
     for frame in 0..frames {
         t = frame as f64 * dt;
         // What is after each aircraft (for the report of what shot it down).
         threats.clear();
         for m in sim.ai_missiles().iter().filter(|m| m.ground.is_none()) {
             threats.entry(m.target).or_default().push(m.spec);
+            // A missile after an aircraft of its own side.
+            if let Some(f) = sim.campaign_flight(m.target)
+                && f.blue == m.blue
+                && sim.flights()[m.target].flags & fflags::EXISTS != 0
+                && friendly_fire.len() < 20
+                && !friendly_fire.iter().any(|l: &String| l.contains(&format!("tag {} ", f.tag)))
+            {
+                friendly_fire.push(format!(
+                    "{t:6.0}s {} missile {} after its own side's tag {} ({:?} {})",
+                    if m.blue { "blue" } else { "red" },
+                    m.spec,
+                    f.tag,
+                    f.role,
+                    sim.aircraft_name(sim.flights()[m.target].spec)
+                ));
+            }
         }
         shelled.clear();
         for (target, _) in sim.ai_shell_targets() {
             *shelled.entry(target).or_default() += 1;
         }
+        // Players' strikes on the supply convoys (`SOAK_INTERDICT` trucks an hour): the truck
+        // furthest along the roads.
+        if interdict > 0.0 && frame > 0 && frame % ((3600.0 / interdict / dt) as u64).max(1) == 0 {
+            let truck = sim
+                .convoys()
+                .iter()
+                .filter(|c| c.supply)
+                .flat_map(|c| c.units.iter().map(|&k| k as usize))
+                .find(|&k| sim.units()[k].kind.truck() && !sim.units()[k].destroyed);
+            if let Some(k) = truck {
+                sim.units_mut()[k].destroyed = true;
+                struck += 1;
+            }
+        }
+        // Players' strikes on the enemy's facilities (reported as the simulation would).
+        let mut fac_hit = None;
+        if fac_strikes > 0.0
+            && frame > 0
+            && frame % ((3600.0 / fac_strikes / dt) as u64).max(1) == 0
+        {
+            let st = &host.state;
+            let f = st
+                .facilities
+                .iter()
+                .filter(|f| f.alive() && st.facility_side(f) == Side::Red)
+                .max_by_key(|f| (f.kind.value(), std::cmp::Reverse(f.id)));
+            if let Some(k) = f.and_then(|f| host.facility_unit(f.id)) {
+                sim.units_mut()[k].destroyed = true;
+                fac_hit = Some(k);
+                fac_struck += 1;
+            }
+        }
         let mut events = sim.step_pilots(&[], FS);
+        if let Some(unit) = fac_hit {
+            events.push(stealth_sim::PilotEvent {
+                pilot: 0,
+                event: SimEvent::AaaDestroyed { unit, by: None },
+            });
+        }
         events.extend(host.take_sim_events(&mut sim));
         for e in host.tick(&mut sim, dt, &events) {
             if let stealth_host::HostEvent::Campaign(stealth_campaign::CampaignEvent::Message(m)) =
@@ -144,6 +267,70 @@ fn campaign_soak() {
         for m in &host.state.ai_missions {
             missions.insert(m.id, m.clone());
         }
+        if frame % FS as u64 == 0 {
+            let st = &host.state;
+            for f in &st.facilities {
+                let side = st.facility_side(f);
+                let alive = f.alive();
+                if !alive {
+                    *fac_down
+                        .entry((
+                            if side == Side::Blue { "blue" } else { "red" },
+                            format!("{:?}", f.kind),
+                        ))
+                        .or_default() += 1.0;
+                }
+                let place = f.place.and_then(|p| st.place(p)).map_or("", |p| p.name.as_str());
+                match fac_alive.insert(f.id, (alive, side)) {
+                    Some((was, by)) if was != alive || by != side => {
+                        let what = if was != alive {
+                            if alive { "rebuilt" } else { "destroyed" }
+                        } else {
+                            "changed hands"
+                        };
+                        let mut what = what.to_string();
+                        if !alive && was {
+                            fac_lost[(side == Side::Red) as usize] += 1;
+                            // By what: an AI flight sent at it, a missile strike, the soak.
+                            let flight = missions.values().any(|m| {
+                                m.ended.is_none_or(|e| e >= st.clock - 120.0)
+                                    && matches!(m.offer.objective,
+                                        stealth_campaign::Objective::Facility { facility, .. } if facility == f.id)
+                            });
+                            let missile =
+                                st.missile_strikes.iter().any(|m| m.facility == Some(f.id));
+                            let by = if fac_hit.is_some_and(|k| host.unit_facility(k) == Some(f.id))
+                            {
+                                "soak"
+                            } else if flight {
+                                "flight"
+                            } else if missile {
+                                "missile"
+                            } else {
+                                "other"
+                            };
+                            *fac_by
+                                .entry((if side == Side::Blue { "blue" } else { "red" }, by))
+                                .or_default() += 1;
+                            what = format!("{what} by {by}");
+                        }
+                        fac_log.push(format!(
+                            "{:6.1} h {side:?} {:?} #{} at {place}: {what}",
+                            t / 3600.0,
+                            f.kind,
+                            f.id
+                        ));
+                    }
+                    None if !alive => fac_log.push(format!(
+                        "{:6.1} h {side:?} {:?} #{} at {place}: down from the start",
+                        t / 3600.0,
+                        f.kind,
+                        f.id
+                    )),
+                    _ => {}
+                }
+            }
+        }
         for r in &host.state.cargo_runs {
             // Keep the escorts it had once they are gone.
             let mut r = r.clone();
@@ -153,6 +340,10 @@ fn campaign_soak() {
                         r.escorts.push(e);
                     }
                 }
+            }
+            if r.road.is_some() && r.state == stealth_campaign::CargoState::Airborne {
+                let to = host.state.site(r.to).map_or(String::new(), |s| s.name.clone());
+                road_runs.entry(r.tag).or_insert((t, to));
             }
             cargo.insert(r.tag, (r, t));
         }
@@ -193,6 +384,14 @@ fn campaign_soak() {
             }
             launches = [0; 3];
             sam_log.push(line);
+            // Supply by road.
+            road_on.push(sim.convoys().iter().filter(|c| c.supply).count());
+            fleet_dry += (st.road_net().is_some() && st.trucks.ready < 3.0) as usize;
+            road_out += st
+                .stocks
+                .keys()
+                .filter(|&&b| road_bases.contains(&b) && !st.out_of(b, Side::Red).is_empty())
+                .count();
             // The friendly side.
             samples += 1;
             let prod = st.production_base(Side::Blue);
@@ -267,6 +466,77 @@ fn campaign_soak() {
         }
         host.refills(&mut sim, dt as f32);
         host.take_sim_events(&mut sim);
+        // Ground units lost, by side and class, and what got them: a ground gun's round, else
+        // the nearest enemy aircraft (within 8 km) by role, else something else (missiles,
+        // drones, ships).
+        for e in &events {
+            if let SimEvent::GroundShot { from, to, kill: true, .. } = e.event {
+                gun_kills.insert(to, from);
+            }
+        }
+        for e in &events {
+            let SimEvent::AaaDestroyed { unit, by } = e.event else { continue };
+            let Some(u) = sim.units().get(unit).copied() else { continue };
+            let blue = sim.aaa_blue(unit);
+            let cause = if by.is_some() {
+                "player".to_string()
+            } else if let Some(from) = gun_kills.remove(&unit) {
+                format!("gun {:?}", sim.units()[from].kind)
+            } else {
+                (0..sim.flights().len())
+                    .filter(|&i| sim.flights()[i].flags & fflags::EXISTS != 0)
+                    .filter_map(|i| Some((i, sim.campaign_flight(i)?)))
+                    .filter(|(_, f)| f.blue != blue)
+                    .map(|(i, f)| {
+                        let a = sim.flights()[i];
+                        let d = ((a.x - u.x) as f64).hypot((a.y - u.y) as f64);
+                        (d, format!("air {:?} {}", f.role, a.spec))
+                    })
+                    .filter(|(d, _)| *d < 512.0)
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map_or("other".to_string(), |(_, c)| c)
+            };
+            let side = if blue { "blue" } else { "red" };
+            *ground_losses.entry((side, ground_class(u.kind), cause)).or_insert(0) += 1;
+        }
+        if frame % (FS as u64 * 3600) == 0 {
+            let mut line = format!("{:5.0} min:", t / 60.0);
+            for blue in [true, false] {
+                let mut n: BTreeMap<&str, usize> = BTreeMap::new();
+                for k in 0..sim.units().len() {
+                    let u = sim.units()[k];
+                    if !u.destroyed && sim.aaa_blue(k) == blue {
+                        *n.entry(ground_class(u.kind)).or_insert(0) += 1;
+                    }
+                }
+                line += &format!("  {}: {n:?}", if blue { "blue" } else { "red" });
+            }
+            let st = &host.state;
+            for side in [Side::Blue, Side::Red] {
+                let f = st.forces(side);
+                line += &format!(
+                    "\n           {side:?} fighters {} helis {} materiel {:.0} ({:?})",
+                    f.fighters, f.helicopters, f.materiel, f.ledger
+                );
+            }
+            let flyable = st.board.iter().filter(|o| o.kind.ai_flown()).count();
+            let queue: Vec<String> = st
+                .ai_schedule(Side::Blue)
+                .iter()
+                .take(3)
+                .filter_map(|(id, at)| {
+                    let o = st.board.iter().find(|o| o.id == *id)?;
+                    Some(format!("{:?}@{:.0}s base {}", o.kind, at - st.clock, o.base))
+                })
+                .collect();
+            line += &format!(
+                "\n           board {} (AI {flyable}), open blue AI {}, player bases {:?}, next {queue:?}",
+                st.board.len(),
+                st.ai_missions.iter().filter(|m| m.side == Side::Blue && m.open()).count(),
+                st.player_bases()
+            );
+            ground_log.push(line);
+        }
         for e in &events {
             match &e.event {
                 SimEvent::AircraftCrashed { unit } => {
@@ -279,6 +549,28 @@ fn campaign_soak() {
                 }
                 SimEvent::CampaignFlightDestroyed { unit, tag, by_player, radar, .. } => {
                     if let Some(tr) = tracks.get_mut(tag) {
+                        if tr.role == Some(Role::Supply) {
+                            let u = sim.flights()[*unit];
+                            supply_log.push(format!(
+                                "{t:6.0}s {} supply {tag} down at ({}, {}) after {:.0}s missiles {:?} shells {}",
+                                if tr.blue { "blue" } else { "red" },
+                                u.x,
+                                u.y,
+                                t - tr.first,
+                                threats.get(unit).cloned().unwrap_or_default(),
+                                shelled.get(unit).copied().unwrap_or(0),
+                            ));
+                            if supply_log.len() <= 6 {
+                                supply_log.extend(
+                                    tr.trail
+                                        .iter()
+                                        .rev()
+                                        .take(4)
+                                        .rev()
+                                        .map(|l| format!("    | {l}")),
+                                );
+                            }
+                        }
                         tr.destroyed = true;
                         let u = sim.flights()[*unit];
                         let agl = u.alt - relief.height(u.x, u.y).max(hills.ground_alt(u.x, u.y));
@@ -327,6 +619,16 @@ fn campaign_soak() {
         }
         if frame % FS as u64 != 0 {
             continue;
+        }
+        for (k, p) in host.state.places.iter().enumerate() {
+            if owners.get(k).is_some_and(|&o| o != p.owner) {
+                match p.owner {
+                    Side::Blue => captures[0] += 1,
+                    Side::Red => captures[1] += 1,
+                    _ => {}
+                }
+                owners[k] = p.owner;
+            }
         }
         // Once a second: every campaign aircraft.
         for i in 0..sim.flights().len() {
@@ -570,6 +872,42 @@ fn campaign_soak() {
             println!("     escort {e}: {fate}");
         }
     }
+    println!("\n== Supply convoys");
+    let log = &host.state.supply_log;
+    println!(
+        "convoys over {}, trucks arrived {}, trucks lost {}, items delivered {}, lost {}, cut roads {:?}",
+        log.convoys,
+        log.trucks_arrived,
+        log.trucks_lost,
+        log.items_delivered,
+        log.items_lost,
+        host.state.cut_roads
+    );
+    println!("samples with no trucks ready: {fleet_dry} of {samples}");
+    println!("trucks struck by the soak (SOAK_INTERDICT {interdict}/h): {struck}");
+    let f = &host.state.trucks;
+    println!(
+        "truck fleet at the end: {:.1} ready, {} out, {} returning",
+        f.ready,
+        f.out,
+        f.returning.iter().map(|r| r.1 as u32).sum::<u32>()
+    );
+    if !road_on.is_empty() {
+        let mean = road_on.iter().sum::<usize>() as f64 / road_on.len() as f64;
+        println!(
+            "on the road: mean {mean:.1}, most {}; road-served base-samples out of something: {road_out}",
+            road_on.iter().max().unwrap()
+        );
+    }
+    for (tag, (start, to)) in &road_runs {
+        let done = host.state.cargo_run(*tag).is_none();
+        let end = cargo.get(tag).map_or(t, |c| c.1);
+        println!(
+            "tag {tag:5} -> {to}: on the road {:.0} min{}",
+            (end - start) / 60.0,
+            if done { "" } else { " (still)" }
+        );
+    }
     println!("\n== Stocks");
     for (b, s) in &host.state.stocks {
         let name = host.state.site(*b).map_or(String::new(), |s| s.name.clone());
@@ -581,6 +919,57 @@ fn campaign_soak() {
             .collect();
         println!("{side:?} {name}{prod}: {}", items.join(", "));
     }
+    println!("\n== Ground units standing (hourly)");
+    for l in &ground_log {
+        println!("{l}");
+    }
+    println!("\n== Ground units lost (side, class, cause)");
+    for ((side, class, cause), n) in &ground_losses {
+        println!("{side:4} {class:8} {n:4}  {cause}");
+    }
+    println!("\n== Missiles after their own side's aircraft");
+    for l in &friendly_fire {
+        println!("{l}");
+    }
+    println!("\n== Supply helicopters shot down");
+    for l in &supply_log {
+        println!("{l}");
+    }
+    println!("\n== New sites at the end");
+    for d in &host.state.deployments {
+        println!(
+            "#{} {:?} {} by {:?} built {} delivered {:?} ai {:?} open since {:.0} crates {:?}",
+            d.id, d.kind, d.name, d.by, d.built, d.delivered, d.ai, d.open_since, d.crates
+        );
+    }
+    println!(
+        "\n== Strategic facilities ({} at the start; {fac_struck} struck by the soak)",
+        host.state.facilities.len()
+    );
+    for f in &host.state.facilities {
+        let place = f.place.and_then(|p| host.state.place(p)).map_or("", |p| p.name.as_str());
+        println!(
+            "#{:2} {:?} {:?} at {place} (built by {:?}){}",
+            f.id,
+            host.state.facility_side(f),
+            f.kind,
+            f.owner,
+            if f.alive() { "" } else { " DOWN" }
+        );
+    }
+    for l in &fac_log {
+        println!("{l}");
+    }
+    for ((side, kind), s) in &fac_down {
+        println!("{side:4} {kind:13} down {:5.1} h", s / 3600.0);
+    }
+    println!(
+        "armour reserve blue {} red {}, hq slow blue {} red {}",
+        host.state.armour_reserve(Side::Blue),
+        host.state.armour_reserve(Side::Red),
+        host.state.hq_slow(Side::Blue),
+        host.state.hq_slow(Side::Red)
+    );
     println!("\n== News");
     for n in &news {
         println!("{n}");
@@ -612,9 +1001,101 @@ fn campaign_soak() {
             println!("     {n}");
         }
     }
-    println!("\n== Flights seen");
+    println!("\n== Flights seen (shot down, landed, still up)");
+    let mut fates: BTreeMap<String, [usize; 3]> = BTreeMap::new();
+    for tr in tracks.values() {
+        let key = format!(
+            "{} {:?} {}",
+            if tr.blue { "Blue" } else { "Red" },
+            tr.role,
+            sim.aircraft_name(tr.spec)
+        );
+        let k = if tr.destroyed {
+            0
+        } else if tr.end.is_some() {
+            1
+        } else {
+            2
+        };
+        fates.entry(key).or_default()[k] += 1;
+    }
     for (k, n) in counts {
-        println!("{n:4} {k}");
+        let f = fates.get(&k).copied().unwrap_or_default();
+        println!("{n:4} {k}  ({} / {} / {})", f[0], f[1], f[2]);
     }
     println!("{t:.0} s simulated");
+    // One line to compare runs by (`grep BALANCE`).
+    let st = &host.state;
+    let held = |owners: &[Side], side: Side, airfield: bool| {
+        st.places
+            .iter()
+            .zip(owners)
+            .filter(|(p, o)| **o == side && (!airfield || p.airfield.is_some()))
+            .count()
+    };
+    let now: Vec<Side> = st.places.iter().map(|p| p.owner).collect();
+    let flights = |blue: bool, role: Option<Role>| {
+        let all = tracks.values().filter(|t| t.blue == blue && (role.is_none() || t.role == role));
+        let lost = all.clone().filter(|t| t.destroyed).count();
+        (all.count(), lost)
+    };
+    let ground = |side: &str| {
+        ground_losses.iter().filter(|((s, ..), _)| *s == side).map(|(_, n)| n).sum::<usize>()
+    };
+    let cargo_lost = |side: Side| {
+        let all = cargo.values().filter(|(r, _)| r.side == side && r.road.is_none());
+        let lost = all.clone().filter(|(r, _)| st.cargo_lost.contains(&r.tag)).count();
+        (all.count(), lost)
+    };
+    let ai = |side: Side| missions.values().filter(|m| m.side == side).count();
+    let (bs, rs) = (flights(true, Some(Role::Supply)), flights(false, Some(Role::Supply)));
+    let (ba, ra) = (flights(true, None), flights(false, None));
+    let (bc, rc) = (cargo_lost(Side::Blue), cargo_lost(Side::Red));
+    println!(
+        "BALANCE {code} seed {seed} crew {} | places blue {}->{} red {}->{} | fields blue {}->{} red {}->{} | taken by blue {} red {} | materiel blue {:.0} red {:.0} | fighters blue {} red {} | ground lost blue {} red {} | air lost blue {}/{} red {}/{} | ai missions blue {} red {} | supply helos blue {}/{} red {}/{} | cargo planes blue {}/{} red {}/{} | facilities lost blue {} red {} (struck {fac_struck}) | fac down-h blue {:.1} red {:.1} | armour blue {} red {}",
+        env("SOAK_CREW", 1usize),
+        held(&owners0, Side::Blue, false),
+        held(&now, Side::Blue, false),
+        held(&owners0, Side::Red, false),
+        held(&now, Side::Red, false),
+        held(&owners0, Side::Blue, true),
+        held(&now, Side::Blue, true),
+        held(&owners0, Side::Red, true),
+        held(&now, Side::Red, true),
+        captures[0],
+        captures[1],
+        st.forces(Side::Blue).materiel,
+        st.forces(Side::Red).materiel,
+        st.forces(Side::Blue).fighters,
+        st.forces(Side::Red).fighters,
+        ground("blue"),
+        ground("red"),
+        ba.1,
+        ba.0,
+        ra.1,
+        ra.0,
+        ai(Side::Blue),
+        ai(Side::Red),
+        bs.1,
+        bs.0,
+        rs.1,
+        rs.0,
+        bc.1,
+        bc.0,
+        rc.1,
+        rc.0,
+        fac_lost[0],
+        fac_lost[1],
+        fac_down.iter().filter(|((s, _), _)| *s == "blue").map(|(_, v)| v).sum::<f64>() / 3600.0,
+        fac_down.iter().filter(|((s, _), _)| *s == "red").map(|(_, v)| v).sum::<f64>() / 3600.0,
+        st.armour_reserve(Side::Blue),
+        st.armour_reserve(Side::Red),
+    );
+    println!(
+        "FACBY {code} seed {seed} crew {} {:?} hq-down blue {:.1} red {:.1}",
+        env("SOAK_CREW", 1usize),
+        fac_by,
+        fac_down.get(&("blue", "Headquarters".to_string())).copied().unwrap_or(0.0) / 3600.0,
+        fac_down.get(&("red", "Headquarters".to_string())).copied().unwrap_or(0.0) / 3600.0,
+    );
 }

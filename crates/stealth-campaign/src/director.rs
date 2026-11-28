@@ -5,16 +5,38 @@
 
 use crate::state::*;
 use crate::tuning::*;
-use crate::{CampaignEvent, Convoy, ConvoyUnit, Report, WorldView};
+use crate::{CampaignEvent, Convoy, ConvoyUnit, Report, WING_TAG, WorldView};
 use stealth_i18n::{Text, text};
 
+/// The narrow seas a submarine slips out of past a line between two friendly bases, the ASW
+/// hunt of a theater without a carrier (the single missions' too).
+use stealth_mission::asw::BARRIERS as ASW_BARRIERS;
+
 impl CampaignState {
+    /// A player's wingman (campaign tag `WING_TAG` + his id) shot down: under the airframe
+    /// rule one aircraft fewer of the friendly side's.
+    fn wingman_lost(&mut self, tag: u32, ev: &mut Vec<CampaignEvent>) {
+        if !(WING_TAG..WING_TAG + 0x100).contains(&tag) {
+            return;
+        }
+        let player = PlayerId((tag - WING_TAG) as u8);
+        let heli = self.sortie(player).is_some_and(|s| s.aircraft.helicopter());
+        if self.rules.is_some_and(|r| r.airframe_losses) {
+            let f = self.forces_mut(Side::Blue);
+            let pool = if heli { &mut f.helicopters } else { &mut f.fighters };
+            *pool = pool.saturating_sub(1);
+        }
+        let name = self.player_name(player).map(str::to_string).unwrap_or_default();
+        ev.push(CampaignEvent::Message(text!("cl-wingman-lost", player = name)));
+    }
+
     pub(crate) fn report(&mut self, r: &Report, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         self.sortie_report(r);
         self.ai_mission_report(r, ev);
         self.supply_report(r, ev);
         self.cargo_report(r, ev);
         self.cargo_plane_report(r, ev);
+        self.road_report(r, ev);
         match *r {
             // A player flying a cargo run at its base: the load is delivered.
             Report::PlayerLanded { player, base } => {
@@ -72,11 +94,22 @@ impl CampaignState {
                 }
             }
             Report::AaaDestroyed { index, by } => {
+                if let Some(f) = view.units.get(index as usize).and_then(|u| u.facility) {
+                    self.facility_destroyed(f, by, ev);
+                    return;
+                }
                 self.sead_hit(index, by.is_none(), ev);
                 self.gun_lost(index, view);
             }
             Report::SamKill { aaa, side } => self.sam_kill(aaa, side, view, ev),
+            Report::LauncherPlaced { .. }
+            | Report::LauncherArrived { .. }
+            | Report::LauncherLost { .. }
+            | Report::MissilesAway { .. }
+            | Report::MissileImpact { .. } => self.missile_report(r, ev),
             Report::FlightDestroyed { tag, .. } if tag != 0 => {
+                self.missile_report(r, ev);
+                self.wingman_lost(tag, ev);
                 self.patrols.retain(|p| p.0 != tag);
                 self.cap_report(tag, true);
                 self.raider_gone(tag, ev);
@@ -116,7 +149,7 @@ impl CampaignState {
                 let target = self.insertions[k].target;
                 let Some(t) = self.site(target) else { return };
                 if dist(t.x - x, t.y - y) <= CAPTURE_RADIUS {
-                    self.capture(k, ev);
+                    self.capture(k, view, ev);
                     return;
                 }
                 // Down somewhere else: that one takes nobody there.
@@ -150,12 +183,33 @@ impl CampaignState {
     }
 
     /// Insertion `k` landed: its place changes hands.
-    pub(crate) fn capture(&mut self, k: usize, ev: &mut Vec<CampaignEvent>) {
-        let (id, place) = (self.insertions[k].id, self.insertions[k].place);
+    /// Insertion `k`'s troops are down at its place: they take it, unless its garrison still
+    /// holds it (its guns and armour must be destroyed first, as for a column).
+    pub(crate) fn capture(&mut self, k: usize, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
+        let place = self.insertions[k].place;
+        if self.garrison_holds(place, view) {
+            self.insertion_failed(k, "cl-why-garrison", ev);
+            return;
+        }
+        let id = self.insertions[k].id;
         self.insertions[k].state = InsertionState::Captured;
         let side = self.insertions[k].side;
         self.settle_insertion(id, InsertionState::Captured);
         self.capture_place(place, side, ev);
+    }
+
+    /// Place `place` still has a garrison of its owner's: a gun, a MANPADS team or a vehicle
+    /// alive within `GARRISON_RADIUS` of it (not a column driving through).
+    pub(crate) fn garrison_holds(&self, place: PlaceId, view: &WorldView) -> bool {
+        let p = &self.places[place as usize];
+        let moving: Vec<u32> = self.convoys.iter().filter(|c| c.active()).map(|c| c.id).collect();
+        view.units.iter().any(|u| {
+            u.alive
+                && u.side == p.owner
+                && u.facility.is_none()
+                && !moving.contains(&u.convoy)
+                && dist(u.x - p.x, u.y - p.y) <= GARRISON_RADIUS
+        })
     }
 
     /// A place changes hands (an insertion landed, or a convoy took it).
@@ -167,15 +221,27 @@ impl CampaignState {
     ) {
         self.patriots_lost.retain(|&k| k != place);
         self.log_war(side, MOMENTUM_CAPTURE);
+        let facilities = self.facility_sides();
+        let now = self.clock;
         let p = &mut self.places[place as usize];
         p.owner = side;
+        p.captured_at = Some(now);
         p.intel_until = None;
         p.red_intel_until = None;
-        // The new owner's guns and armour, at full strength.
+        // The new owner's guns at full strength; its armour out of its reserve (what that has
+        // not, it replaces later).
         p.guns_lost = 0;
         p.guns_repair_at = None;
         p.armour_lost = 0;
         p.armour_repair_at = None;
+        if self.armour_on() {
+            let have = self.armour_reserve(side).min(GARRISON_ARMOUR as u32);
+            self.take_armour(side, have);
+            let p = &mut self.places[place as usize];
+            p.armour_lost = GARRISON_ARMOUR - have as u8;
+            p.armour_repair_at = (p.armour_lost > 0).then_some(now + REPAIR_ARMOUR);
+        }
+        let p = &mut self.places[place as usize];
         let airfield = p.airfield.is_some();
         let members = p.members.clone();
         let removed = std::mem::take(&mut p.defences);
@@ -212,6 +278,7 @@ impl CampaignState {
         self.note(text.clone());
         ev.push(CampaignEvent::Message(text!("cl-exclaim", text = text)));
         ev.push(CampaignEvent::PlaceCaptured { place, side, members, removed });
+        self.facilities_captured(&facilities, ev);
     }
 
     /// The friendly side's insertion (a player's order, or the campaign's own).
@@ -257,6 +324,8 @@ impl CampaignState {
         }
         let id = self.id();
         let lead = if side == Side::Blue { INSERTION_LEAD } else { ENEMY_INSERTION_LEAD };
+        // (Slower to get going from a base without power.)
+        let lead = lead * self.power_slow_at(from);
         self.insertions.push(Insertion {
             id,
             side,
@@ -458,6 +527,7 @@ impl CampaignState {
                         continue;
                     }
                     if let Some((from, x, y)) = near
+                        && self.scramble_ready(from)
                         && self.forces(Side::Red).fighters > 0
                         && self.pay(Side::Red, SORTIE_COST, Spend::Operations)
                     {
@@ -605,7 +675,10 @@ impl CampaignState {
             .iter()
             .enumerate()
             .filter(|(_, s)| !s.removed && s.destroyed_at.is_some())
-            .filter(|(_, s)| s.repair_from.is_some_and(|at| now - at >= s.repair_time()))
+            .filter(|(_, s)| {
+                let time = s.repair_time() * self.power_slow_at(s.object);
+                s.repair_from.is_some_and(|at| now - at >= time)
+            })
             .map(|(k, s)| (k, s.kind))
             .collect();
         let mut done = Vec::new();
@@ -636,6 +709,7 @@ impl CampaignState {
             }
             ev.push(CampaignEvent::Repaired { object });
         }
+        let relief: Vec<f64> = self.places.iter().map(|p| self.repair_relief(p.owner)).collect();
         for k in 0..self.places.len() {
             let p = &self.places[k];
             if p.guns_lost == 0 || !p.guns_repair_at.is_some_and(|t| now >= t) {
@@ -644,9 +718,10 @@ impl CampaignState {
             if !self.pay(p.owner, GUN_COST, Spend::Repairs) {
                 continue;
             }
+            let slow = self.power_slow(self.places[k].owner, self.places[k].x, self.places[k].y);
             let p = &mut self.places[k];
             p.guns_lost -= 1;
-            p.guns_repair_at = (p.guns_lost > 0).then_some(now + REPAIR_GUN);
+            p.guns_repair_at = (p.guns_lost > 0).then_some(now + REPAIR_GUN * slow / relief[k]);
             ev.push(CampaignEvent::GunRepaired { place: k as PlaceId });
         }
         for k in 0..self.places.len() {
@@ -654,12 +729,21 @@ impl CampaignState {
             if p.armour_lost == 0 || !p.armour_repair_at.is_some_and(|t| now >= t) {
                 continue;
             }
-            if !self.pay(p.owner, ARMOUR_COST, Spend::Repairs) {
+            // A vehicle from the reserve (none there: a look again in a while).
+            let owner = p.owner;
+            if self.armour_on() && self.armour_reserve(owner) == 0 {
+                self.places[k].armour_repair_at = Some(now + ARMOUR_WAIT);
                 continue;
             }
+            if !self.pay(owner, ARMOUR_COST, Spend::Repairs) {
+                continue;
+            }
+            self.take_armour(owner, 1);
+            let slow = self.power_slow(owner, self.places[k].x, self.places[k].y);
             let p = &mut self.places[k];
             p.armour_lost -= 1;
-            p.armour_repair_at = (p.armour_lost > 0).then_some(now + REPAIR_ARMOUR);
+            p.armour_repair_at =
+                (p.armour_lost > 0).then_some(now + REPAIR_ARMOUR * slow / relief[k]);
             ev.push(CampaignEvent::ArmourRepaired { place: k as PlaceId });
         }
     }
@@ -668,6 +752,7 @@ impl CampaignState {
     /// replaced.
     fn gun_lost(&mut self, index: u32, view: &WorldView) {
         let Some(a) = view.units.get(index as usize) else { return };
+        self.air_attacked(a, view);
         // A convoy's losses are its own (`run_convoys`).
         if a.convoy != 0 {
             return;
@@ -693,15 +778,43 @@ impl CampaignState {
             .filter(|&(_, d)| d <= AAA_RANGE)
             .min_by_key(|&(_, d)| d);
         if let Some((k, _)) = near {
+            let relief = self.repair_relief(a.side);
             let p = &mut self.places[k];
             if a.vehicle.is_some() {
                 p.armour_lost = p.armour_lost.saturating_add(1);
-                p.armour_repair_at = Some(self.clock + REPAIR_ARMOUR);
+                p.armour_repair_at = Some(self.clock + REPAIR_ARMOUR / relief);
             } else {
                 p.guns_lost = p.guns_lost.saturating_add(1);
-                p.guns_repair_at = Some(self.clock + REPAIR_GUN);
+                p.guns_repair_at = Some(self.clock + REPAIR_GUN / relief);
             }
         }
+    }
+
+    /// Unit `a` was destroyed: with an enemy aircraft close by, its side's place near it is
+    /// under air attack.
+    fn air_attacked(&mut self, a: &crate::GroundView, view: &WorldView) {
+        let side = a.side;
+        let from_air = view
+            .flights
+            .iter()
+            .any(|f| f.side == side.enemy() && dist(f.x - a.x, f.y - a.y) <= AIR_ATTACK_RANGE);
+        if !from_air || side == Side::Neutral {
+            return;
+        }
+        let now = self.clock;
+        let Some(p) = self
+            .places
+            .iter_mut()
+            .filter(|p| p.owner == side && dist(p.x - a.x, p.y - a.y) <= AIR_ATTACK_PLACE)
+            .min_by_key(|p| dist(p.x - a.x, p.y - a.y))
+        else {
+            return;
+        };
+        if p.air_struck_at.is_none_or(|t| now - t > PRESSURE_MEMORY) {
+            p.air_hits = 0;
+        }
+        p.air_hits = p.air_hits.saturating_add(1);
+        p.air_struck_at = Some(now);
     }
 
     pub(crate) fn expire_intel(&mut self, ev: &mut Vec<CampaignEvent>) {
@@ -732,6 +845,8 @@ impl CampaignState {
         // players.
         let awacs = self.awacs.as_ref().filter(|a| a.side == Side::Red).map(|a| (a.x, a.y));
         let every = self.paced(if awacs.is_some() { PATROL_EVERY / 2.0 } else { PATROL_EVERY });
+        // (Fewer without its headquarters.)
+        let every = if self.hq_slow(Side::Red) > 1.0 { every * HQ_PATROL_SLOW } else { every };
         if now - self.patrol_at < every || red >= max {
             return;
         }
@@ -812,9 +927,9 @@ impl CampaignState {
         });
     }
 
-    /// A friendly airfield with enemy aircraft close scrambles a CAP of one or two fighters
-    /// (two against two or more); none while its CAP flies, nor for a while after one of its
-    /// fighters was shot down.
+    /// A friendly airfield with enemy aircraft close to it, or to a friendly place whose units
+    /// they are killing, scrambles a CAP of one or two fighters (two against two or more);
+    /// none while its CAP flies, nor for a while after one of its fighters was shot down.
     pub(crate) fn friendly_cap(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         let now = self.clock;
         // Fighters gone from the air without landing: shot down (the simulation reports that a
@@ -830,22 +945,42 @@ impl CampaignState {
             self.cap_report(tag, true);
         }
         self.cap_lockout.retain(|l| l.1 > now);
-        for base in self.bases(Side::Blue) {
+        // What the CAPs guard: each airfield itself, and the places whose units enemy aircraft
+        // are killing (from the nearest airfield in reach).
+        let bases = self.bases(Side::Blue);
+        let mut guard: Vec<(ObjectId, i32, i32)> =
+            bases.iter().filter_map(|&b| self.site(b).map(|s| (b, s.x, s.y))).collect();
+        for p in self.places.iter().filter(|p| p.owner == Side::Blue) {
+            if p.air_struck_at.is_none_or(|t| now - t > PRESSURE_MEMORY) {
+                continue;
+            }
+            let nearest = bases
+                .iter()
+                .filter_map(|&b| self.site(b).map(|s| (b, dist(s.x - p.x, s.y - p.y))))
+                .filter(|&(_, d)| d <= AI_CAP_REACH)
+                .min_by_key(|&(_, d)| d);
+            if let Some((b, _)) = nearest {
+                guard.push((b, p.x, p.y));
+            }
+        }
+        for (base, gx, gy) in guard {
             if self.caps.iter().any(|c| c.base == base)
                 || self.cap_lockout.iter().any(|l| l.0 == base)
             {
                 continue;
             }
-            let Some(s) = self.site(base) else { continue };
-            let (bx, by, name) = (s.x, s.y, s.name.clone());
+            let Some(name) = self.site(base).map(|s| s.name.clone()) else { continue };
             let threats: Vec<(i32, i32, i32)> = view
                 .flights
                 .iter()
                 .filter(|f| f.side == Side::Red)
-                .map(|f| (f.x, f.y, dist(f.x - bx, f.y - by)))
+                .map(|f| (f.x, f.y, dist(f.x - gx, f.y - gy)))
                 .filter(|t| t.2 <= AI_CAP_TRIGGER)
                 .collect();
             let Some(&(tx, ty, d)) = threats.iter().min_by_key(|t| t.2) else { continue };
+            if !self.scramble_ready(base) {
+                continue;
+            }
             let n = if threats.len() >= 2 { 2 } else { 1 };
             // As many as the airfields have left and the materiel pays for.
             let n = n.min(self.blue.fighters as usize);
@@ -853,10 +988,10 @@ impl CampaignState {
                 continue;
             }
             self.take_fighters(Side::Blue, n as u32);
-            // The orbit: out from the airfield towards the threat.
+            // The orbit: out from what it guards towards the threat.
             let r = AI_CAP_STATION.min(d);
             let d = d.max(1);
-            let (x, y) = (bx + (tx - bx) * r / d, by + (ty - by) * r / d);
+            let (x, y) = (gx + (tx - gx) * r / d, gy + (ty - gy) * r / d);
             let tags: Vec<u32> = (0..n).map(|_| self.id()).collect();
             for &tag in &tags {
                 let task = FighterTask::Cap;
@@ -972,12 +1107,13 @@ impl CampaignState {
         if self.operation_insertion(view, ev) {
             return;
         }
-        if self.clock - self.auto_insert_at < AUTO_INSERT_EVERY {
+        if self.clock - self.auto_insert_at < AUTO_INSERT_EVERY * self.hq_slow(Side::Blue) {
             return;
         }
         let candidate = self.front(Side::Blue).into_iter().find(|&p| {
             let q = &self.places[p as usize];
             !self.active_insertion(p)
+                && !self.garrison_holds(p, view)
                 && self.threat_of(p, Some(view)) <= AUTO_INSERT_THREAT
                 && self.insertion_base(Side::Blue, q.x, q.y).is_some()
         });
@@ -995,6 +1131,7 @@ impl CampaignState {
             let q = &self.places[p as usize];
             self.operation_on(p, &front).is_some_and(|o| o.ready())
                 && !self.active_insertion(p)
+                && !self.garrison_holds(p, view)
                 && self.failed_lately(Side::Blue, p) == 0
                 && self.threat_of(p, Some(view)) <= OPERATION_THREAT
                 && self.insertion_base(Side::Blue, q.x, q.y).is_some()
@@ -1014,7 +1151,7 @@ impl CampaignState {
     pub(crate) fn enemy_offensive(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         let skill = (self.setup.opponents as usize).min(3);
         let now = self.clock;
-        let insert_every = self.paced(ENEMY_INSERT_EVERY[skill]);
+        let insert_every = self.offensive_paced(ENEMY_INSERT_EVERY[skill]);
         if now - self.enemy_insert_at >= insert_every {
             self.credit_cap_cover();
             // One of the weakest places for what it is worth (an airfield and a city weigh
@@ -1027,6 +1164,8 @@ impl CampaignState {
                     self.insertion_base(Side::Red, p.x, p.y).is_some()
                 })
                 .filter(|&p| !self.active_insertion(p))
+                // Its garrison gone: troops landing among the guns and armour take nothing.
+                .filter(|&p| !self.garrison_holds(p, view))
                 .filter(|&p| !self.capped(p))
                 .map(|p| {
                     let cost = self.threat_of(p, Some(view)) + SAM_THREAT * self.failed_at(p);
@@ -1046,7 +1185,7 @@ impl CampaignState {
                 _ => self.enemy_insert_at = now - insert_every + 60.0,
             }
         }
-        let raid_every = self.paced(RAID_EVERY[skill]);
+        let raid_every = self.offensive_paced(RAID_EVERY[skill]);
         if now - self.raid_at >= raid_every {
             self.credit_cap_cover();
             let ready = self.forces(Side::Red).fighters as usize >= RAID_AIRCRAFT + RAID_ESCORTS
@@ -1101,6 +1240,7 @@ impl CampaignState {
     ) {
         let now = self.clock;
         let id = self.id();
+        let lead = RAID_LEAD * self.power_slow_at(from);
         self.raids.push(Raid {
             id,
             due: Vec::new(),
@@ -1110,7 +1250,7 @@ impl CampaignState {
             from,
             aircraft: Vec::new(),
             alive: Vec::new(),
-            state: RaidState::Pending { launch_at: now + RAID_LEAD },
+            state: RaidState::Pending { launch_at: now + lead },
             ended: None,
             escorted: false,
             drones: false,
@@ -1119,7 +1259,7 @@ impl CampaignState {
             feint,
         });
         let name = self.places[place as usize].name.clone();
-        let mins = (RAID_LEAD / 60.0).round() as i64;
+        let mins = (lead / 60.0).round() as i64;
         let site = sam.and_then(|s| s.site).and_then(|d| self.deployment(d));
         let text = match site {
             Some(d) => text!("cl-infra-intel", site = d.label(), mins = mins),
@@ -1133,7 +1273,7 @@ impl CampaignState {
     /// A site the players built for an enemy raid: its unit standing, an enemy base in reach,
     /// no raid on it yet (the friendly place nearest it, the base, the unit).
     fn site_raid_target(&self, view: &WorldView) -> Option<(PlaceId, ObjectId, SamTarget)> {
-        self.deployments.iter().filter(|d| d.built).find_map(|d| {
+        self.deployments.iter().filter(|d| d.built && d.side() == Side::Blue).find_map(|d| {
             let (x, y) = d.unit_at();
             let aaa = view
                 .units
@@ -1311,8 +1451,17 @@ impl CampaignState {
                 self.end_raid(k, RaidState::CalledOff);
                 continue;
             };
-            // Drones are no fighters; strike aircraft come out of the side's.
-            let n = if drones { DRONE_WAVE } else { RAID_AIRCRAFT };
+            // Drones are no fighters (they come out of the base's stock of Gerans); strike
+            // aircraft come out of the side's.
+            let n = if drones {
+                self.draw(from, crate::Munition::Geran, DRONE_WAVE as u32) as usize
+            } else {
+                RAID_AIRCRAFT
+            };
+            if n == 0 {
+                self.end_raid(k, RaidState::CalledOff);
+                continue;
+            }
             if !drones && !self.take_fighters(side, n as u32) {
                 self.end_raid(k, RaidState::CalledOff);
                 continue;
@@ -1546,7 +1695,9 @@ impl CampaignState {
         view.units
             .iter()
             .enumerate()
-            .filter(move |(_, a)| a.alive && a.side == side && dist(a.x - x, a.y - y) <= r)
+            .filter(move |(_, a)| {
+                a.alive && a.side == side && a.facility.is_none() && dist(a.x - x, a.y - y) <= r
+            })
             .map(|(k, _)| k as u32)
     }
 
@@ -1654,6 +1805,10 @@ impl CampaignState {
         // Air defence units waiting for a new stockpile.
         for (title, objective, x, y) in self.supply_offers() {
             add(self, MissionKind::Resupply, title, objective, x, y, 0);
+        }
+        // The enemy's TELs out to fire.
+        for (title, objective, x, y) in self.tel_hunts() {
+            add(self, MissionKind::Cas, title, objective, x, y, 1);
         }
         // The cargo of the new air defence sites.
         for (title, objective, x, y) in self.logistics_offers() {
@@ -1780,6 +1935,10 @@ impl CampaignState {
                 threat,
             );
         }
+        // The enemy's strategic facilities.
+        for (title, objective, x, y, threat) in self.facility_offers(side, view) {
+            add(self, MissionKind::Interdiction, title, objective, x, y, threat);
+        }
         // The armour columns: the enemy's to stop, ours to clear the way for.
         let moving: Vec<u32> = self.convoys.iter().filter(|v| v.active()).map(|v| v.id).collect();
         for v in self.convoys.clone().into_iter().filter(Convoy::active) {
@@ -1811,6 +1970,7 @@ impl CampaignState {
                         let u = &view.units[k as usize];
                         u.alive
                             && u.side == v.side.enemy()
+                            && u.facility.is_none()
                             && !moving.contains(&u.convoy)
                             && dist(u.x - px, u.y - py) <= GARRISON_RADIUS
                     })
@@ -1871,6 +2031,44 @@ impl CampaignState {
                 y,
                 0,
             );
+        }
+        // A submarine reported closing on a friendly carrier group: the Seahawks' hunt.
+        let carriers: Vec<(ObjectId, i32, i32)> = self
+            .sites
+            .iter()
+            .filter(|s| s.kind == SiteKind::Carrier && s.side == side && s.alive())
+            .map(|s| (s.object, s.x, s.y))
+            .collect();
+        for &(carrier, x, y) in carriers.iter().take(1) {
+            add(self, MissionKind::Asw, text!("cb-asw"), Objective::Asw { carrier }, x, y, 0);
+            // Attack boats reported racing in at it: the gunships' work (its own Phalanx
+            // mounts stop only so many).
+            let o = Objective::FleetDefence { carrier };
+            add(self, MissionKind::FleetDefence, text!("cb-fleet-defence"), o, x, y, 0);
+        }
+        // Without a carrier, a narrow sea's: a submarine slipping out past the line between
+        // two friendly bases on its shores.
+        if carriers.is_empty() {
+            for &(code, a, b) in ASW_BARRIERS {
+                if self.setup.theater_code != code {
+                    continue;
+                }
+                let base = |n: &str| {
+                    self.sites
+                        .iter()
+                        .find(|s| s.kind == SiteKind::Airfield && s.name == n && s.alive())
+                        .filter(|s| self.owner(s.object) == Some(side))
+                        .map(|s| (s.object, s.x, s.y))
+                };
+                let (Some(a), Some(b)) = (base(a), base(b)) else { continue };
+                let title = text!(
+                    "cb-asw-barrier",
+                    a = self.site(a.0).map_or(String::new(), |s| s.name.clone()),
+                    b = self.site(b.0).map_or(String::new(), |s| s.name.clone())
+                );
+                let objective = Objective::Barrier { a: a.0, b: b.0 };
+                add(self, MissionKind::Asw, title, objective, (a.1 + b.1) / 2, (a.2 + b.2) / 2, 0);
+            }
         }
         // CAP: where enemy fighters are near friendly places or insertions, else over the
         // friendly place nearest the front.
@@ -1933,6 +2131,10 @@ impl CampaignState {
                 | MissionKind::Awacs
                 | MissionKind::Resupply => 0,
                 MissionKind::Escort | MissionKind::Logistics | MissionKind::Airlift => 1,
+                // The carrier group's only hunt, for the only aircraft that flies it.
+                MissionKind::Asw => 1,
+                // The carrier group's own defence against the attack boats.
+                MissionKind::FleetDefence => 2,
                 MissionKind::Interdiction => 2,
                 MissionKind::Cap | MissionKind::AntiShip => 3,
                 _ => 4 + front_index(&front, &o.objective),
@@ -2006,5 +2208,9 @@ fn objective_key(o: &Objective) -> (u8, i64) {
         Objective::Support { convoy, .. } => (17, convoy as i64),
         Objective::Cargo { tag } => (18, tag as i64),
         Objective::Airlift { run } => (19, run as i64),
+        Objective::Asw { carrier } => (20, carrier as i64),
+        Objective::Barrier { a, b } => (21, (a as i64) << 16 | b as i64),
+        Objective::FleetDefence { carrier } => (22, carrier as i64),
+        Objective::Facility { facility, .. } => (23, facility as i64),
     }
 }

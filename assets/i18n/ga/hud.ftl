@@ -3,6 +3,8 @@
 # féin (CCIP, THR, KM, MAX...) i mBéarla.
 
 hud-no-ejection-seat = GAN SUÍOCHÁN EJECT
+hud-catapult-power = LÁNCHUMHACHT DON LAINSEÁIL
+hud-catapult-wait = AG FANACHT AR AN GCATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } bainte amach
 hud-select-camera = ROGHNAIGH AN CHAMERA
 hud-open-bay = OSCAIL AN BHAIE
@@ -12,6 +14,7 @@ hud-target-in-view = SPRIOC I RADHARC
 hud-aim-at-target = DIRIGH AR AN SPRIOC
 hud-photo = GRIANGHRAF { $state }
 hud-rearmed = Athairmthe agus athbhreoslaithe
+hud-observing = Ag breathnú - críochnaigh an misean ón roghchlár
 hud-landed-rearm = Tuirlingthe - athairm nó cuir deireadh leis an eitilt
 hud-divert-accept = Atreorú: { $title } - { $key } le glacadh leis
 hud-objective-achieved = Cuspóir bainte amach
@@ -26,7 +29,6 @@ end-kills = Scriosadh: { $air } aerárthach, { $ground } sprioc talún
 end-time = Fad na misean: { $time }
 end-damage = Damáiste: { $hits } buille
 end-training = Misean traenála
-end-press-any-key = Brúigh eochair ar bith
 
 ## Painéal an phíolóta a scaoileadh anuas
 
@@ -52,3 +54,12 @@ st-select-track = Roghnaigh rian ar dtús
 hud-auto-hover = FLOSCADH UATHOIBRÍOCH
 hud-hover-too-fast = RÓ-MHAITH LE FLOSCADH (OS CIONN { $knots } KT)
 csar-abort = CEALAIGH
+radio-wing-title = SCIATHÁNAÍ
+radio-wing-engage = Ionsaigh mo sprioc
+radio-wing-sams = Ionsaigh na SAManna
+radio-wing-cover = Clúdaigh mé
+radio-wing-rejoin = Tar ar ais
+radio-wing-rtb = Ar ais chuig an mbonn
+radio-wing-trail = I líne i mo dhiaidh
+radio-wing-spread = Le m'ais
+radio-wing-callsign = A Dó

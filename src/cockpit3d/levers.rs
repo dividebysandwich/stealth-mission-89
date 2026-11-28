@@ -63,9 +63,13 @@ pub struct CockpitAnchors {
     pub stick_pivot: Vec3,
     /// The stick's grip centre above the pivot.
     pub grip_height: f32,
+    /// The stick senses the controller's tilt wherever it stands (the model's `tilt`: the
+    /// F-14 RIO's hand controller on its pedestal on the centre line), not the hand's position.
+    pub tilt_stick: bool,
     pub throttle_idle: Vec3,
     pub throttle_full: Vec3,
-    /// The collective's pivot (none: the throttle slides along its rail).
+    /// The pivot of a collective or of a throttle swinging on its quadrant (none: the throttle
+    /// slides along its rail).
     pub throttle_pivot: Option<Vec3>,
     /// A V/STOL type's nozzle lever: its knob forward (nozzles aft, the `nozzle` object) and
     /// pulled back to the braking stop (the `nozzle_down` anchor), swinging about its pivot
@@ -90,6 +94,7 @@ impl Default for CockpitAnchors {
         Self {
             stick_pivot: Vec3::new(0.40, -0.48, -0.22),
             grip_height: GRIP_HEIGHT,
+            tilt_stick: false,
             throttle_idle: Vec3::new(-0.40, -0.40, -0.12),
             throttle_full: Vec3::new(-0.40, -0.40, -0.30),
             throttle_pivot: None,
@@ -192,6 +197,9 @@ const NOZZLE_NOTCH: f32 = 10.0 / NOZZLE_TRAVEL_DEG;
 
 /// Reach for grabbing (metres from the grip centre).
 const GRAB_REACH: f32 = 0.10;
+/// Where a cockpit without a throttle has it (the F-14 RIO's): out of every hand's reach, left
+/// of the stick (a throttle right of it would give the stick to the left hand).
+pub(super) const NO_THROTTLE: Vec3 = Vec3::new(-1.0e4, 0.0, 0.0);
 
 #[derive(Component)]
 pub(super) struct Stick;
@@ -253,6 +261,8 @@ fn ab_shake(ab: f32, t: f32) -> f32 {
 
 /// The stall buffet's depth (`shake::stall_buffet`) at which the stick's rumble is full.
 const BUFFET_DEEP: f32 = 2.0;
+/// A missile's wake (`trails::WakeTurbulence` 1) rattles the hands as a buffet this deep.
+const WAKE_DEPTH: f32 = 2.0;
 /// Knock length (s) and the gap between knocks (s, shortening as the stall deepens).
 const BUFFET_KNOCK: (f32, f32) = (0.03, 0.09);
 const BUFFET_GAP: (f32, f32) = (0.05, 0.35);
@@ -388,8 +398,11 @@ fn stick_angles_moved(p0: Vec3, p: Vec3) -> (f32, f32) {
 }
 
 /// How much the hand's position (rather than the controller's tilt) moves a stick: fully a
-/// centre stick, a side stick by its length.
-fn stick_follow(pivot: Vec3, grip_height: f32) -> f32 {
+/// centre stick, a side stick by its length; a `tilt` sensing one not at all.
+fn stick_follow(pivot: Vec3, grip_height: f32, tilt: bool) -> f32 {
+    if tilt {
+        return 0.0;
+    }
     if pivot.x.abs() < CENTRE_STICK {
         return 1.0;
     }
@@ -397,8 +410,8 @@ fn stick_follow(pivot: Vec3, grip_height: f32) -> f32 {
 }
 
 /// A stick's full deflection (radians): a centre stick's by its grip's travel.
-fn stick_tilt(pivot: Vec3, grip_height: f32) -> f32 {
-    if pivot.x.abs() < CENTRE_STICK {
+fn stick_tilt(pivot: Vec3, grip_height: f32, tilt: bool) -> f32 {
+    if !tilt && pivot.x.abs() < CENTRE_STICK {
         return (CENTRE_STICK_TRAVEL / grip_height.max(0.01)).atan().min(STICK_TILT);
     }
     STICK_TILT
@@ -431,9 +444,10 @@ pub(super) fn grab_levers(
     (block, console): (Res<crate::input::InputBlock>, Res<crate::input::ConsoleStick>),
     console_throttle: Res<crate::input::ConsoleThrottle>,
     anchors: Res<CockpitAnchors>,
-    (hide, manning): (
+    (hide, manning, wake): (
         Option<Res<crate::camera::HideOwnAircraft>>,
         Option<Res<crate::station::Manning>>,
+        Option<Res<crate::trails::WakeTurbulence>>,
     ),
     k: Res<FlightConstants>,
     time: Res<Time>,
@@ -572,9 +586,9 @@ pub(super) fn grab_levers(
         let delta = sh.grip.rotation * g.rot0.inverse();
         let (tp, tr) = stick_angles(delta);
         let (mp, mr) = stick_angles_moved(g.p0, sh.grip.translation - anchors.stick_pivot);
-        let w = stick_follow(anchors.stick_pivot, anchors.grip_height);
+        let w = stick_follow(anchors.stick_pivot, anchors.grip_height, anchors.tilt_stick);
         let (p, r) = (tp + (mp - tp) * w, tr + (mr - tr) * w);
-        let tilt = stick_tilt(anchors.stick_pivot, anchors.grip_height);
+        let tilt = stick_tilt(anchors.stick_pivot, anchors.grip_height, anchors.tilt_stick);
         controls.pitch = (p / tilt).clamp(-1.0, 1.0);
         controls.roll = (r / tilt).clamp(-1.0, 1.0);
         // Twisting clockwise (seen from above) = nose right.
@@ -661,9 +675,10 @@ pub(super) fn grab_levers(
         if (t >= 1.0 && before < 1.0) || (t <= 0.0 && before > 0.0) {
             th.haptic = th.haptic.max(0.5);
         }
-        // Hysteresis so hand jitter on a detent doesn't buzz. A collective has none.
+        // Hysteresis so hand jitter on a detent doesn't buzz. A collective has none, nor the
+        // transports' levers; an afterburning type's pivoting throttle (the F-14's) does.
         let pos = t * THROTTLE_NOTCHES;
-        if anchors.throttle_pivot.is_none()
+        if (ab || anchors.throttle_pivot.is_none())
             && (pos >= (g.notch + 1) as f32 + 0.1 || pos < g.notch as f32 - 0.1)
         {
             g.notch = pos.floor() as i32;
@@ -683,17 +698,20 @@ pub(super) fn grab_levers(
             *t += time.delta_secs();
         }
     }
-    // The stall buffet shakes the hand on the stick.
+    // The stall buffet shakes the hand on the stick; a missile's wake rattles the whole
+    // airframe, both hands whatever they hold.
     let depth = aircraft
         .single()
         .ok()
         .filter(|a| a.ended.is_none() && (grabs.stick.is_some() || grabs.yoke_other.is_some()))
         .map_or(0.0, crate::shake::stall_buffet);
+    let wake = wake.map_or(0.0, |w| w.0);
+    let depth = depth.max(WAKE_DEPTH * wake);
     let buffet = stall_rumble(depth, time.delta_secs(), &mut grabs.buffet, rand::random::<f32>);
-    if grabs.stick.is_some() {
+    if grabs.stick.is_some() || wake > 0.0 {
         sh.haptic = sh.haptic.max(buffet);
     }
-    if grabs.yoke_other.is_some() {
+    if grabs.yoke_other.is_some() || wake > 0.0 {
         th.haptic = th.haptic.max(buffet);
     }
     let shake = aircraft
@@ -739,9 +757,7 @@ pub(super) fn grab_levers(
         for m in
             config.vr_buttons.iter().filter(|m| m.hand == side && !config.vr_grabs(side, m.input))
         {
-            if at_console
-                && side == VrHand::Left
-                && m.target != ButtonTarget::Action(Action::Menu)
+            if at_console && side == VrHand::Left && m.target != ButtonTarget::Action(Action::Menu)
             {
                 continue;
             }
@@ -805,6 +821,12 @@ pub(super) fn grab_levers(
                 ButtonTarget::Action(a) if a.trim_direction().is_some() => {
                     if held && !block.0 {
                         controls.trim += a.trim_direction().unwrap_or_default();
+                    }
+                }
+                ButtonTarget::Action(a) if a.antenna_direction().is_some() => {
+                    if held && !block.0 {
+                        let d = a.antenna_direction().unwrap_or_default();
+                        controls.antenna_rate = (controls.antenna_rate + d).clamp(-1.0, 1.0);
                     }
                 }
                 ButtonTarget::Action(a) if pressed && (!block.0 || a == Action::Menu) => {
@@ -884,6 +906,7 @@ pub(super) fn animate_levers(
     >,
     anchors: Res<CockpitAnchors>,
     k: Res<FlightConstants>,
+    gunner: Res<crate::gunner::GunnerState>,
 ) {
     let (column, turn) = yoke_pose(&anchors, controls.pitch, controls.roll);
     if let Ok(mut tf) = yoke.single_mut() {
@@ -893,10 +916,16 @@ pub(super) fn animate_levers(
         tf.rotation = turn;
     }
     if let Ok(mut tf) = stick.single_mut() {
-        let tilt = stick_tilt(anchors.stick_pivot, anchors.grip_height);
-        tf.rotation = Quat::from_rotation_x(controls.pitch * tilt)
-            * Quat::from_rotation_z(-controls.roll * tilt)
-            * Quat::from_rotation_y(-controls.yaw * STICK_TWIST);
+        let tilt = stick_tilt(anchors.stick_pivot, anchors.grip_height, anchors.tilt_stick);
+        // A gunner's cockpit's stick (the A-6's slew stick) as his hand has it: it slews the
+        // pod, the AI flies.
+        let (pitch, roll, yaw) = match gunner.stick {
+            Some(s) => (s.y.clamp(-1.0, 1.0), s.x.clamp(-1.0, 1.0), 0.0),
+            None => (controls.pitch, controls.roll, controls.yaw),
+        };
+        tf.rotation = Quat::from_rotation_x(pitch * tilt)
+            * Quat::from_rotation_z(-roll * tilt)
+            * Quat::from_rotation_y(-yaw * STICK_TWIST);
     }
     if let (Ok(mut tf), Ok(a)) = (throttle.single_mut(), aircraft.single()) {
         let t = controls.throttle.or(console_throttle.0).unwrap_or(a.lever(k.afterburner()));
@@ -1031,6 +1060,50 @@ mod tests {
         assert!(app.world().resource::<FlightControls>().throttle.is_some());
     }
 
+    /// The F-14 RIO's hand controller on its pedestal (no throttle in his cockpit): the right
+    /// hand takes it and tilting the controller moves it.
+    #[test]
+    fn the_rios_hand_controller_takes_the_right_hand() {
+        use crate::input::{ConsoleStick, ConsoleThrottle, InputBlock};
+        let pivot = Vec3::new(0.0, -0.698, -0.315);
+        let anchors = CockpitAnchors {
+            stick_pivot: pivot,
+            grip_height: 0.057,
+            tilt_stick: true,
+            throttle_idle: NO_THROTTLE,
+            throttle_full: NO_THROTTLE,
+            ..default()
+        };
+        assert!(!anchors.throttle_right());
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_message::<ActionEvent>()
+            .insert_resource(anchors)
+            .insert_resource(InputConfig::default())
+            .insert_resource(FlightConstants::default())
+            .init_resource::<Hands>()
+            .init_resource::<FlightControls>()
+            .init_resource::<InputBlock>()
+            .init_resource::<ConsoleStick>()
+            .init_resource::<ConsoleThrottle>()
+            .add_systems(Update, grab_levers);
+        let grip = Transform::from_translation(pivot + Vec3::Y * 0.057);
+        let set = |app: &mut App, grip: Transform| {
+            let h = &mut app.world_mut().resource_mut::<Hands>().hands[1];
+            h.active = true;
+            h.grab = true;
+            h.grip = grip;
+        };
+        set(&mut app, grip);
+        app.update();
+        assert!(app.world().resource::<Hands>().hands[1].lever, "the right hand holds it");
+        // Tilted back (the top of the controller towards the seat): pitch up.
+        set(&mut app, grip.with_rotation(Quat::from_rotation_x(0.2)));
+        app.update();
+        let pitch = app.world().resource::<FlightControls>().pitch;
+        assert!(pitch > 0.3, "pitch {pitch}");
+    }
+
     /// The stall buffet: nothing outside it, knocks with gaps at its edge, and on average harder
     /// and more often the deeper the stall.
     #[test]
@@ -1105,11 +1178,11 @@ mod tests {
     #[test]
     fn centre_stick_follows_the_hand() {
         let side = Vec3::new(0.28, -0.66, -0.22);
-        assert_eq!(stick_follow(side, 0.11), 0.0);
-        assert_eq!(stick_follow(side, 0.59), 1.0);
+        assert_eq!(stick_follow(side, 0.11, false), 0.0);
+        assert_eq!(stick_follow(side, 0.59, false), 1.0);
         let centre = Vec3::new(0.0, -0.99, -0.32);
         for height in [0.39, 0.59] {
-            assert_eq!(stick_follow(centre, height), 1.0, "{height}");
+            assert_eq!(stick_follow(centre, height, false), 1.0, "{height}");
         }
         let height = 0.39;
         let p0 = Vec3::Y * height;
@@ -1121,7 +1194,11 @@ mod tests {
         assert!(roll > 0.0, "hand right = roll right");
         // Full deflection with the grip 8 cm off centre; a side stick keeps its throw.
         let (pitch, _) = stick_angles_moved(p0, p0 + Vec3::new(0.0, 0.0, CENTRE_STICK_TRAVEL));
-        assert!((pitch / stick_tilt(centre, height) - 1.0).abs() < 0.05, "{pitch}");
-        assert_eq!(stick_tilt(side, 0.11), STICK_TILT);
+        assert!((pitch / stick_tilt(centre, height, false) - 1.0).abs() < 0.05, "{pitch}");
+        assert_eq!(stick_tilt(side, 0.11, false), STICK_TILT);
+        // A tilt sensing stick on the centre line (the F-14 RIO's hand controller) goes by the
+        // controller's tilt with the full throw.
+        assert_eq!(stick_follow(centre, 0.10, true), 0.0);
+        assert_eq!(stick_tilt(centre, 0.10, true), STICK_TILT);
     }
 }

@@ -3,6 +3,8 @@
 # tal-avjonika nnifisha (CCIP, THR, KM, MAX...) jibqa' bl-Ingliż.
 
 hud-no-ejection-seat = L-EBDA SEDJA TAL-EJEZZJONI
+hud-catapult-power = QAWWA SĦIĦA GĦAT-TLUQ
+hud-catapult-wait = STENNA GĦALL-KATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } intlaħaq
 hud-select-camera = AGĦŻEL IL-KAMERA
 hud-open-bay = IFTAĦ IL-BAY
@@ -12,6 +14,7 @@ hud-target-in-view = MIRA FIL-VIST
 hud-aim-at-target = IMMIRA LEJN IL-MIRA
 hud-photo = RITRATT { $state }
 hud-rearmed = Armat mill-ġdid u mimli bil-fuel
+hud-observing = Qed tosserva - temm il-missjoni mill-menu
 hud-landed-rearm = Inżilt - erġa' armi jew għalaq it-titjira
 hud-divert-accept = Devjazzjoni: { $title } - { $key } biex taċċetta
 hud-objective-achieved = Għan milħuq
@@ -26,7 +29,6 @@ end-kills = Qtil: { $air } inġenji tal-ajru, { $ground } miri fl-art
 end-time = Ħin tal-missjoni { $time }
 end-damage = Ħsara: { $hits } daqqiet
 end-training = Missjoni ta' taħriġ
-end-press-any-key = Agħfas kwalunkwe buttuna
 
 ## Il-pannell tal-pilota mwaqqa'
 
@@ -52,3 +54,12 @@ st-select-track = Agħżel track l-ewwel
 hud-auto-hover = IMMUNTAR AWTOMATIKU
 hud-hover-too-fast = QUIX WISQ MIN-NAĦA GĦALL-IMMUNTAR (FUQ { $knots } KT)
 csar-abort = ABORTA
+radio-wing-title = WINGMAN
+radio-wing-engage = Attakka l-mira tiegħi
+radio-wing-sams = Attakka s-SAM
+radio-wing-cover = Kopri lili
+radio-wing-rejoin = Erġa' ingħaqad
+radio-wing-rtb = Lura lejn il-bażi
+radio-wing-trail = Wara xulxin
+radio-wing-spread = Ħdejja
+radio-wing-callsign = Tnejn

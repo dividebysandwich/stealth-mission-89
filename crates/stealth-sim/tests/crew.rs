@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use stealth_mission::{GameData, MissionKind, MissionSettings, Seed};
 use stealth_sim::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP};
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat};
+use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPanel, SharedPod};
 use stealth_sim::*;
 
 struct Data {
@@ -308,6 +308,56 @@ fn the_apache_gunner_fires_the_chin_gun_along_his_sight() {
     assert!(!r.is_empty() && r.iter().all(|&(e, n)| n > 0 && e.abs() < n / 4), "north: {r:?}");
 }
 
+/// The gunner's chin gun follows his helmet sight (north) unless he slaves it to his TADS
+/// (west, at the BMP).
+#[test]
+fn the_apache_gunner_slaves_the_chin_gun_to_his_helmet_or_his_tads() {
+    for (gun_pod, north) in [(false, true), (true, false)] {
+        let (mut sim, at) = apache();
+        sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+        let aim = GunnerAim {
+            pod: Some(tads_on(at)),
+            helmet: Some(PodAim { heading: 0, pitch: -0x100, ground: None }),
+            gun_pod,
+            trigger: true,
+            ..Default::default()
+        };
+        sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+        for _ in 0..5 {
+            sim.step_pilots(&[(0, hover(at, false))], 15);
+        }
+        let r = rounds(&sim);
+        let ok = if north {
+            r.iter().all(|&(e, n)| n > 0 && e.abs() < n / 4)
+        } else {
+            r.iter().all(|&(e, n)| e < 0 && n.abs() < -e / 4)
+        };
+        assert!(!r.is_empty() && ok, "gun_pod {gun_pod}: {r:?}");
+    }
+}
+
+/// The crew's pod is one: whoever of the two moved it last has it, the other's client is told
+/// (a stranger's is ignored), and a new gunner starts with none moved.
+#[test]
+fn the_crew_shares_the_pod_moved_last() {
+    let (mut sim, _) = apache();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_pod, None);
+    let pod =
+        SharedPod { by: 9, heading: 0x4000, pitch: -0x200, at: Some((1000, 2000)), track: None };
+    sim.crew_command(0, CrewCmd::Pod(pod)).unwrap();
+    let seen = sim.crew_view(1).unwrap().shared_pod.expect("the pilot's pod");
+    assert_eq!(seen, SharedPod { by: 0, ..pod });
+    sim.crew_command(1, CrewCmd::Pod(SharedPod { heading: 0xC000, ..pod })).unwrap();
+    let seen = sim.crew_view(0).unwrap().shared_pod.expect("the gunner's pod");
+    assert_eq!((seen.by, seen.heading), (1, 0xC000));
+    sim.crew_command(2, CrewCmd::Pod(pod)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_pod.map(|p| p.by), Some(1));
+    sim.crew_command(1, CrewCmd::Leave).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_pod, None);
+}
+
 /// The gunner's Hellfire goes from the station he selected (the pilot's Stingers stay
 /// selected) and flies to his TADS's spot.
 #[test]
@@ -414,4 +464,231 @@ fn the_kiowa_gunner_fires_a_hellfire_at_his_spot() {
     }
     let (x, y) = hit.expect("the Hellfire hit");
     assert!((x - at.0).abs() <= 8 && (y - at.1).abs() <= 8, "hit {x},{y}, spot {at:?}");
+}
+
+/// A campaign world as [`apache`] with pilot 0 in an RAH-66 instead, Hellfires on the left bay
+/// door and Stingers on the right, hovering as the AH-64 does. Returns the BMP's map point.
+fn comanche() -> (Sim, (i32, i32)) {
+    let (mut sim, at) = apache();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe =
+        Airframe { helicopter: true, gunship: true, comanche: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.set_pilot_loadout(0, &[(20, 3), (21, 6)], 0);
+    sim.step_pilots(&[(0, hover(at, false))], 15);
+    (sim, at)
+}
+
+#[test]
+fn the_comanche_has_a_gunner_seat() {
+    let (mut sim, _) = comanche();
+    assert!(sim.gunner_seat_free(0));
+    sim.crew_command(0, CrewCmd::Seat(Seat::Gunner)).unwrap();
+    assert_eq!(sim.owner_seat(0), Seat::Gunner);
+    sim.crew_command(0, CrewCmd::Seat(Seat::Pilot)).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let v = sim.crew_view(1).expect("the gunner's view");
+    assert_eq!(v.stores[0], (20, 3));
+    assert_eq!(v.stores[1], (21, 6));
+    assert!(v.gun_ammo > 0);
+}
+
+/// The RAH-66's gunner's trigger fires the chin gun along his sight (west, at the BMP) while
+/// the pilot's helmet looks north.
+#[test]
+fn the_comanche_gunner_fires_the_chin_gun_along_his_sight() {
+    let (mut sim, at) = comanche();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    let aim = GunnerAim { pod: Some(tads_on(at)), trigger: true, ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    let ammo = sim.gun_ammo();
+    for _ in 0..5 {
+        sim.step_pilots(&[(0, hover(at, false))], 15);
+    }
+    assert!(sim.gun_ammo() < ammo, "the gunner fired");
+    let r = rounds(&sim);
+    assert!(!r.is_empty() && r.iter().all(|&(e, n)| e < 0 && n.abs() < -e / 4), "west: {r:?}");
+}
+
+/// The RAH-66's gunner's Hellfire leaves the bay (its doors opening for it) and flies to his
+/// sight's spot.
+#[test]
+fn the_comanche_gunner_fires_a_hellfire_at_his_spot() {
+    let (mut sim, at) = comanche();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    let aim = GunnerAim { pod: Some(tads_on(at)), station: Some(0), ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    sim.step_pilots(&[(0, hover(at, false))], 15);
+    let mut hit = None;
+    for k in 0..15 * 30 {
+        // The release is held until the doors are open.
+        if sim.pilot_bays(0)[0].1 == 3 && k % 5 == 0 {
+            sim.crew_command(1, CrewCmd::Fire { station: 0 }).unwrap();
+        }
+        for e in sim.step_pilots(&[(0, hover(at, false))], 15) {
+            if let SimEvent::Explosion { x, y, .. } = e.event {
+                hit.get_or_insert((x, y));
+            }
+        }
+        if hit.is_some() {
+            break;
+        }
+    }
+    assert_eq!(sim.pilot_bays(0)[0], (20, 2), "one Hellfire away");
+    let (x, y) = hit.expect("the Hellfire hit");
+    assert!((x - at.0).abs() <= 8 && (y - at.1).abs() <= 8, "hit {x},{y}, spot {at:?}");
+}
+
+/// The EA-18G has an electronic warfare officer's seat; his JAM page sets the owner's pods
+/// (the pilot's own trigger untouched), and the owner may sit there himself.
+#[test]
+fn the_growlers_ewo_sets_its_pods() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe =
+        Airframe { external_stores: true, hornet: true, growler: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.set_pilot_loadout(0, &[(jamming::ALQ99_WEAPON, 1), (2, 1)], 0);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert!(sim.gunner_seat_free(0));
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let jam = jamming::JamInput { on: true, pods: [Some(jamming::JamTarget::Site(5)), None, None] };
+    sim.crew_command(1, CrewCmd::Aim(GunnerAim { jam: Some(jam), ..Default::default() })).unwrap();
+    sim.step_pilots(&[(0, orbit(at, true))], 15);
+    assert_eq!(sim.pilot_input(0).jam, Some(jam), "the EWO's settings on the owner's pods");
+    assert!(sim.pilot_input(0).cmd.trigger, "the pilot keeps his trigger");
+}
+
+/// The A-6 has a bombardier/navigator's seat: he lays the pod and designates, the pilot keeps
+/// his trigger (the bombardier's does nothing), and the owner may sit there himself.
+#[test]
+fn the_intruders_bombardier_lays_its_pod() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe = Airframe { external_stores: true, intruder: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert!(sim.gunner_seat_free(0));
+    // The owner in the right seat himself, and back.
+    sim.crew_command(0, CrewCmd::Seat(Seat::Gunner)).unwrap();
+    assert_eq!(sim.owner_seat(0), Seat::Gunner);
+    assert!(!sim.gunner_seat_free(0));
+    sim.crew_command(0, CrewCmd::Seat(Seat::Pilot)).unwrap();
+    // Another player in it: his pod is the aircraft's, his trigger is not.
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let pod = pod_on(at, 40);
+    let aim = GunnerAim { pod: Some(pod), trigger: true, ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert_eq!(sim.pilot_input(0).pod, Some(pod), "the bombardier's pod");
+    assert!(!sim.pilot_input(0).cmd.trigger, "his trigger fires nothing");
+    sim.step_pilots(&[(0, orbit(at, true))], 15);
+    assert!(sim.pilot_input(0).cmd.trigger, "the pilot keeps his trigger");
+    // One panel for both seats: as the one who moved a control last has it; a stranger's is
+    // ignored, and a new crew starts with none.
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, None);
+    let panel = SharedPanel { by: 9, bits: [7; 16] };
+    sim.crew_command(1, CrewCmd::Panel(panel)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(SharedPanel { by: 1, ..panel }));
+    sim.crew_command(0, CrewCmd::Panel(SharedPanel { by: 0, bits: [3; 16] })).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_panel.map(|p| (p.by, p.bits[0])), Some((0, 3)));
+    sim.crew_command(2, CrewCmd::Panel(panel)).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_panel.map(|p| p.by), Some(0));
+    sim.crew_command(1, CrewCmd::Leave).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, None);
+}
+
+/// The F-14 has a radar intercept officer's seat: the pilot keeps his trigger (the RIO's
+/// LAUNCH comes to the pilot's client through the crew's panel), the RIO's pod is the
+/// aircraft's, and the owner may sit in the back himself.
+#[test]
+fn the_tomcats_rio_shares_the_panel() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe = Airframe { external_stores: true, tomcat: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert!(sim.gunner_seat_free(0));
+    sim.crew_command(0, CrewCmd::Seat(Seat::Gunner)).unwrap();
+    assert_eq!(sim.owner_seat(0), Seat::Gunner);
+    sim.crew_command(0, CrewCmd::Seat(Seat::Pilot)).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let pod = pod_on(at, 40);
+    let aim = GunnerAim { pod: Some(pod), trigger: true, ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert_eq!(sim.pilot_input(0).pod, Some(pod), "the RIO's pod");
+    assert!(!sim.pilot_input(0).cmd.trigger, "his trigger fires nothing");
+    sim.step_pilots(&[(0, orbit(at, true))], 15);
+    assert!(sim.pilot_input(0).cmd.trigger, "the pilot keeps his trigger");
+    let panel = SharedPanel { by: 1, bits: [5; 16] };
+    sim.crew_command(1, CrewCmd::Panel(panel)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(panel), "the RIO's panel");
+}
+
+#[test]
+fn the_gunner_releases_the_flares_and_hears_the_cockpit() {
+    let (mut sim, at) = crewed();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    let (flares, chaff, _) = sim.crew_view(1).expect("crew view").countermeasures;
+    assert!(flares > 0 && chaff > 0);
+    sim.crew_command(1, CrewCmd::Dispense { flare: true, chaff: true }).unwrap();
+    let events = sim.step_pilots(&[(0, orbit(at, false))], 15);
+    let (f, c, _) = sim.crew_view(1).unwrap().countermeasures;
+    assert_eq!((f, c), (flares - 1, chaff - 1), "the gunner's release");
+    // The pilot's cockpit sounds (the release's) are his gunner's too.
+    let heard = |k: u8| {
+        events.iter().filter(|e| e.pilot == k && matches!(e.event, SimEvent::Sound { .. })).count()
+    };
+    assert!(heard(0) > 0);
+    assert_eq!(heard(1), heard(0));
+}
+
+/// The crew is told of the aircraft's alarms: its lights, damage and stall.
+#[test]
+fn the_crew_sees_the_aircrafts_warnings() {
+    let (mut sim, at) = crewed();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    let stalled = PlayerState { stalled: true, ..orbit(at, false) };
+    sim.step_pilots(&[(0, stalled)], 15);
+    let v = sim.crew_view(1).expect("crew view");
+    assert!(v.stalled);
+    assert_eq!(v.lights, sim.crew_view(0).unwrap().lights);
+    assert_eq!(v.seeker, None, "no Sidewinders aboard");
+}
+
+/// The MH-60R's sensor operator, in the cabin, hears none of the pilot's cockpit sounds.
+#[test]
+fn the_seahawks_operator_hears_no_cockpit_sounds() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe =
+        Airframe { external_stores: true, helicopter: true, seahawk: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    let mut flares = orbit(at, false);
+    flares.cmd.flare = true;
+    let events = sim.step_pilots(&[(0, flares)], 15);
+    let heard = |k: u8| {
+        events.iter().filter(|e| e.pilot == k && matches!(e.event, SimEvent::Sound { .. })).count()
+    };
+    assert!(heard(0) > 0);
+    assert_eq!(heard(1), 0);
 }

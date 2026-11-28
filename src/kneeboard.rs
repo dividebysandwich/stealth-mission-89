@@ -217,7 +217,7 @@ fn spawn(
     mut commands: Commands,
     roots: Query<Entity, With<CockpitRoot>>,
     boards: Query<&CanvasTexture, With<Board>>,
-    overlays: Query<(), With<Overlay>>,
+    mut overlays: Query<&mut ImageNode, With<Overlay>>,
     settings: Res<Settings>,
     mut kb: ResMut<Kneeboard>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -263,6 +263,12 @@ fn spawn(
             image
         }
     };
+    // A rebuilt cockpit (another seat) has a new board: the overlay shows its picture.
+    for mut node in &mut overlays {
+        if node.image != image {
+            node.image = image.clone();
+        }
+    }
     if !settings.vr && overlays.is_empty() {
         let holder = commands
             .spawn((
@@ -374,6 +380,7 @@ fn tab_at(p: Vec2) -> Option<usize> {
 /// Tabs: the mouse on the overlay or the board, VR fingertips on the board. The key guide
 /// scrolls with the wheel over it (not while looking around: that zooms) and the VR thumbsticks.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
 fn interact(
     mut kb: ResMut<Kneeboard>,
     pointer: Res<crate::input::FlightControls>,
@@ -707,11 +714,14 @@ fn draw(
                 GREEN,
                 orders.done[0],
             );
-            w.objective(
-                &ts!("kb-secondary", objective = b.secondary_objective.as_str()),
-                WHITE,
-                orders.done[1],
-            );
+            // A free flight has no secondary objective.
+            if !b.secondary_objective.is_empty() {
+                w.objective(
+                    &ts!("kb-secondary", objective = b.secondary_objective.as_str()),
+                    WHITE,
+                    orders.done[1],
+                );
+            }
             w.heading(ts!("kb-times"));
             w.para(&b.depart_line, WHITE);
             w.para(&b.land_line, WHITE);
@@ -722,6 +732,9 @@ fn draw(
             w.heading(ts!("kb-conditions"));
             if !b.weather_line.is_empty() {
                 w.para(&b.weather_line, WHITE);
+            }
+            if !b.wind_line.is_empty() {
+                w.para(&b.wind_line, WHITE);
             }
             let phase = sky.phase_at(now / 3600.0);
             w.para(
@@ -740,8 +753,10 @@ fn draw(
                 _ => b.armament.join(", "),
             };
             w.para(&stores, WHITE);
-            w.heading(ts!("kb-roe"));
-            w.para(&b.roe_text, GREY);
+            if !b.roe_text.is_empty() {
+                w.heading(ts!("kb-roe"));
+                w.para(&b.roe_text, GREY);
+            }
         }
         Page::Route => {
             let mut y = TABS + 40.0;
@@ -931,8 +946,15 @@ fn draw(
                     col,
                     Align::Left,
                 );
+                // A ground target's grid coordinates, as the A-6's keyboard takes them.
+                if !crate::recon::airborne(tgt) {
+                    let grid = crate::intruder::grid_of(tgt.position.x, tgt.position.y);
+                    let text = crate::intruder::grid_text(grid);
+                    let y = (top + ph) as f32 + 46.0;
+                    stroke_text_at(c, x as f32, y, &text, 18.0, 2.4, WHITE, Align::Left);
+                }
             }
-            let top = top + ph + 44;
+            let top = top + ph + 70;
             if crate::recon::airborne(t) {
                 let mut w = Writer { c, y: top as f32 + 10.0 };
                 w.heading(ts!("kb-airborne-target"));
@@ -954,9 +976,6 @@ fn draw(
                 let y = (top + h) as f32 + 30.0;
                 c.stroke(Vec2::new(28.0, y), Vec2::new(28.0 + km, y), 3.0, WHITE);
                 stroke_text_at(c, 40.0 + km, y, "2 KM", 18.0, 2.4, WHITE, Align::Left);
-                let p = m.waypoints[1];
-                let grid = format!("GRID {:03}.{:03}", p.x / 64, (0x8000 - p.y) / 64);
-                stroke_text_at(c, W as f32 - 28.0, y, &grid, 18.0, 2.4, GREY, Align::Right);
                 let mut w = Writer { c, y: y + 40.0 };
                 w.para(&b.primary_summary, GREY);
             }

@@ -7,7 +7,11 @@
 //!   looking past him at the drone), `side`, `high`, `missile` (behind the player's missile,
 //!   else `behind`), `drone` (past the drone, looking back over it at the player), `follow`
 //!   (behind the drone on its own heading and above it, looking at it; the drone a town's
-//!   searchlight follows rather than drone `k` while there is one).
+//!   searchlight follows rather than drone `k` while there is one), `fleet` (from behind
+//!   the first Phalanx mount of the fleet, looking at the nearest threat at sea: a
+//!   sea-skimmer, an attack boat, else out from the ship); a negative distance looks back at
+//!   the mount from out over the water; `para` (beside the paratroopers in the air, else
+//!   on the ground, looking at them).
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
@@ -102,6 +106,65 @@ fn stage_camera(
         view.view = View::Chase;
     }
     let sim = &combat.sim;
+    if mode == "para" {
+        // The paratroopers in the air (else on the ground): from beside them, looking at them.
+        let j = &sim.paradrop().jumpers;
+        let up: Vec<_> = j.iter().filter(|j| j.landed.is_none()).collect();
+        let pick: Vec<_> = if up.is_empty() { j.iter().collect() } else { up };
+        if pick.is_empty() {
+            return;
+        }
+        let n = pick.len() as f64;
+        let c = pick.iter().fold([0.0; 3], |a, j| [a[0] + j.p[0], a[1] + j.p[1], a[2] + j.p[2]]);
+        let at = crate::sim_render::metres_point([c[0] / n, c[1] / n, c[2] / n]);
+        let eye = at + DVec3::new(dist as f64, height as f64, dist as f64 * 0.3);
+        let world_rot =
+            Transform::from_translation(eye.as_vec3()).looking_at(at.as_vec3(), Vec3::Y).rotation;
+        let local = a.orientation.inverse();
+        *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
+            .with_rotation(local * world_rot);
+        *cam = Transform::IDENTITY;
+        return;
+    }
+    if mode == "fleet" {
+        let Some(mount) = sim.naval().mounts.first() else { return };
+        let at = crate::sim_render::metres_point(mount.at);
+        let boat = sim
+            .units()
+            .iter()
+            .filter(|u| u.kind == stealth_sim::aaa::GroundKind::Usv && !u.destroyed)
+            .map(|u| crate::sim_render::metres_point(u.metres()));
+        let missile = sim
+            .active_projectiles()
+            .into_iter()
+            .filter(|(s, m, _, _)| *s < 8 && m.sea.is_some())
+            .map(|(_, m, _, _)| {
+                crate::sim_render::map_point(m.x as f64 + 0.5, m.y as f64 + 0.5, m.alt as f64)
+            });
+        let threat = missile
+            .chain(boat)
+            .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
+            .unwrap_or(at + DVec3::NEG_Z * 1000.0);
+        let ax = (threat - at).with_y(0.0).try_normalize().unwrap_or(DVec3::NEG_Z);
+        let (d, h) = (dist as f64, height as f64);
+        let side = ax.cross(DVec3::Y);
+        let (eye, look) = if d < 0.0 {
+            // From outboard over the water, looking back at the mount on the ship's side.
+            let out = DVec3::new(mount.out.sin() as f64, 0.0, -mount.out.cos() as f64);
+            let along = out.cross(DVec3::Y);
+            (at - out * d + along * (d * 0.5) + DVec3::Y * h, at)
+        } else {
+            let eye = at - ax * d + side * (d * 0.6) + DVec3::Y * h;
+            (eye, at.lerp(threat, 0.5_f64.min(60.0 / threat.distance(at).max(1.0))))
+        };
+        let world_rot =
+            Transform::from_translation(eye.as_vec3()).looking_at(look.as_vec3(), Vec3::Y).rotation;
+        let local = a.orientation.inverse();
+        *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
+            .with_rotation(local * world_rot);
+        *cam = Transform::IDENTITY;
+        return;
+    }
     let lit = barrage.lit_drone().filter(|_| mode == "follow");
     let Some(i) = lit.or_else(|| chased_unit(&mission.0)) else { return };
     let Some(u) = sim.flights().get(i) else { return };

@@ -26,6 +26,21 @@ pub struct Effects {
     pub mist: bool,
     /// The clouds' shadows on the ground (palette.wgsl).
     pub cloud_shadows: bool,
+    /// Surface detail on the flat ground up close: crop rows on the fields, tufts on the
+    /// grass, grain on concrete and tarmac (palette.wgsl `ground_detail`).
+    pub ground_detail: bool,
+    /// Modern shading: towns' lights at night as soft points of light, denser and brighter
+    /// towards the centres, and lit windows on the tall buildings (palette.wgsl `PALETTE_CITY`).
+    pub city_lights: bool,
+    /// Modern shading: the sky and the sun's or moon's glint mirrored in glass (canopies,
+    /// windows; palette.wgsl `glass_reflection`).
+    pub glass: bool,
+    /// Modern shading: the sky mirrored in the sea and the lakes, rippled by waves, the sun's
+    /// and the moon's light sparkling on them (palette.wgsl `water_reflection`).
+    pub water: bool,
+    /// Modern shading: the open sea's waves simulated (an FFT ocean of the wind's spectrum,
+    /// `ocean`), rising in a mesh round the viewpoint; off: the reflections' rippled flat sea.
+    pub ocean: bool,
     /// Shafts of sunlight through the gaps of a broken deck (sunbeams.rs).
     pub sunbeams: bool,
     /// Wingtip vortices pulling hard, rotor downwash dust and spray (trails.rs, explosions.rs).
@@ -75,13 +90,18 @@ impl Effects {
 /// The sizes of a pixelize block the player can choose (screen pixels).
 pub const PIXEL_BLOCKS: std::ops::RangeInclusive<u32> = 2..=5;
 
-/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows and vapour start off.
+/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour and the ground's
+/// detail start off (the reflections only on Android: `REFLECTIONS_OFF`).
 /// Compiled into the world shader mist and cloud shadows cost its GPU (Adreno 750) about 1.4
 /// and 2.4 ms a frame in VR, even with no mist or clouds about; a helicopter's downwash dust
 /// near the ground about 1.7 ms; enough to drop the frame rate from 72 to 36 fps. Also the
 /// Android app's: phone GPUs are weaker still.
 pub const HEAVY_EFFECTS_OFF: bool =
     cfg!(any(all(target_arch = "aarch64", target_os = "linux"), target_os = "android"));
+
+/// The Android app's: glass and water reflections start off (the Steam Frame runs them at its
+/// frame rate; phone GPUs are weaker).
+pub const REFLECTIONS_OFF: bool = cfg!(target_os = "android");
 
 impl Default for Effects {
     fn default() -> Self {
@@ -94,6 +114,11 @@ impl Default for Effects {
             snow: true,
             mist: !HEAVY_EFFECTS_OFF,
             cloud_shadows: !HEAVY_EFFECTS_OFF,
+            ground_detail: !HEAVY_EFFECTS_OFF,
+            city_lights: true,
+            glass: !REFLECTIONS_OFF,
+            water: !REFLECTIONS_OFF,
+            ocean: !HEAVY_EFFECTS_OFF,
             sunbeams: true,
             vapour: !HEAVY_EFFECTS_OFF,
             night_sky: true,
@@ -119,6 +144,11 @@ pub enum Effect {
     Snow,
     Mist,
     CloudShadows,
+    GroundDetail,
+    CityLights,
+    Glass,
+    Water,
+    Ocean,
     Sunbeams,
     Vapour,
     NightSky,
@@ -131,7 +161,7 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 17] = [
+    pub const ALL: [Effect; 22] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
@@ -140,6 +170,11 @@ impl Effect {
         Effect::Snow,
         Effect::Mist,
         Effect::CloudShadows,
+        Effect::GroundDetail,
+        Effect::CityLights,
+        Effect::Glass,
+        Effect::Water,
+        Effect::Ocean,
         Effect::Sunbeams,
         Effect::Vapour,
         Effect::NightSky,
@@ -162,6 +197,11 @@ impl Effect {
             Effect::Snow => "snow",
             Effect::Mist => "mist",
             Effect::CloudShadows => "cloud-shadows",
+            Effect::GroundDetail => "ground-detail",
+            Effect::CityLights => "city-lights",
+            Effect::Glass => "glass",
+            Effect::Water => "water",
+            Effect::Ocean => "ocean-waves",
             Effect::Sunbeams => "sunbeams",
             Effect::Vapour => "vapour",
             Effect::NightSky => "night-sky",
@@ -199,6 +239,11 @@ impl Effect {
             Effect::Snow => e.snow,
             Effect::Mist => e.mist,
             Effect::CloudShadows => e.cloud_shadows,
+            Effect::GroundDetail => e.ground_detail,
+            Effect::CityLights => e.city_lights,
+            Effect::Glass => e.glass,
+            Effect::Water => e.water,
+            Effect::Ocean => e.ocean,
             Effect::Sunbeams => e.sunbeams,
             Effect::Vapour => e.vapour,
             Effect::NightSky => e.night_sky,
@@ -221,6 +266,11 @@ impl Effect {
             Effect::Snow => e.snow = on,
             Effect::Mist => e.mist = on,
             Effect::CloudShadows => e.cloud_shadows = on,
+            Effect::GroundDetail => e.ground_detail = on,
+            Effect::CityLights => e.city_lights = on,
+            Effect::Glass => e.glass = on,
+            Effect::Water => e.water = on,
+            Effect::Ocean => e.ocean = on,
             Effect::Sunbeams => e.sunbeams = on,
             Effect::Vapour => e.vapour = on,
             Effect::NightSky => e.night_sky = on,
@@ -307,5 +357,13 @@ mod tests {
         let e = Effects::parse("pixelize,sharp-hud,sharp-gauges");
         assert!(e.sharp(ViewPart::Hud) && e.sharp(ViewPart::Gauges) && !e.sharp(ViewPart::Cockpit));
         assert!(!Effects::default().sharp(ViewPart::Hud));
+        assert_eq!(Effects::default().ground_detail, !HEAVY_EFFECTS_OFF);
+        assert!(!Effects::parse("-ground-detail").ground_detail);
+        assert!(Effects::default().city_lights);
+        assert!(!Effects::parse("-city-lights").city_lights);
+        assert_eq!(Effects::default().glass, !REFLECTIONS_OFF);
+        assert!(Effects::parse("none,glass").glass);
+        assert_eq!(Effects::default().water, !REFLECTIONS_OFF);
+        assert!(!Effects::parse("-water").water);
     }
 }

@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Itä-Ukraina, Krim ja Etelä-Venäjä
         Rintamalinja Harkovasta Hersoniin palaa
         Avointa viljelysmaata, rintaman raunioituneita kaupunkeja
+theater-gulf_of_finland = Suomenlahti (2027)
+    .facts =
+        Etelä-Suomi, Viro ja Pietarin alue
+        Sota syttyy Suomen ja Viron rajoilla
+        Havumetsää, järviä ja harmaa pohjoinen meri
+theater-suwalki = Suwałkin käytävä (2027)
+    .facts =
+        Kaliningrad, Koillis-Puola, Liettua ja Länsi-Valko-Venäjä
+        Venäjän pihtiliike sulkeutuu Suwałkin käytävän ympärille
+        Järviä, metsiä ja peltoja
 
 ## Tilanteet (toimintasäännöt)
 
@@ -92,7 +102,7 @@ kind-air-training = Ilmataisteluharjoitus
         Opettele siepaukset ja ohjukset
 kind-drone-defense = Dronetorjunta
     .facts =
-        Vain Ukraina
+        Vain Ukraina, Suomenlahti ja Suwałkin käytävä
         Pysäytä Geran-hyökkäysdronejen aalto ennen kuin se osuu kaupunkiin tai ydinvoimalaan
         Pommita sen jälkeen niiden laukaisupaikka
 
@@ -114,6 +124,63 @@ opponents-3 = Eliitti
     .facts =
         Vihollisen parhaat lentäjät ja SAM-miehistöt
         Vaikein taso
+opponents-free = Vapaa lento
+    .facts =
+        Ei vihollisjoukkoja, vain omia koneita
+        Lennä reitti satunnaisten paikkojen yli tai minne haluat
+section-air-defences = Ilmatorjunta
+air-defences-none = Ei mitään
+    .facts =
+        Ei SAM-asemia eikä tykkejä
+        Vain vihollisen hävittäjät ovat uhka
+air-defences-low = Kevyt
+    .facts =
+        Noin puolet SAM-asemista, vanhempia tyyppejä
+        Puolet tykeistä
+air-defences-normal = Normaali
+    .facts =
+        Tilanteen ja vastustajien mukaan
+        Oletustaso
+air-defences-high = Raskas
+    .facts =
+        Kaikki SAM-asemat miehitetty, uudempia tyyppejä
+        Kaksi kertaa enemmän tykkejä
+section-enemy-aircraft = Vihollisen koneet
+enemy-aircraft-none = Ei mitään
+    .facts =
+        Ei vihollisen hävittäjiä
+        Ilmatehtävän maali lentää silti
+enemy-aircraft-low = Vähän
+    .facts =
+        Puolet partioista
+        Enintään kaksi hälytyslähtöä
+enemy-aircraft-normal = Normaali
+    .facts =
+        Tilanteen ja vastustajien mukaan
+        Oletustaso
+enemy-aircraft-high = Paljon
+    .facts =
+        Toinen partio jokaisen viereen
+        Hälytyslähtöjä kaksi kertaa useammin
+section-support = Tuki
+support-none = Ei mitään
+    .facts =
+        Lennät yksin
+support-wingman = Siipimies
+    .facts =
+        Tekoälysiipimies omalla konetyypilläsi
+        Tottelee radiokäskyjäsi
+support-sead = SEAD-osasto
+    .facts =
+        F-16:t nousevat ennen sinua
+        HARM-ohjukset reittisi SAM-asemiin
+support-both = Siipimies + SEAD
+    .facts =
+        Tekoälysiipimies ja F-16:t edelläsi
+        HARM-ohjukset reittisi SAM-asemiin
+ff-title = Vapaa lento
+ff-summary = Vihollisjoukkoja ei ole missään: vain omia koneita ja yksiköitä. Lennä minne haluat.
+ff-objective = Ehdotettu reitti: { $route }, sitten takaisin kohteeseen { $base }.
 
 ## Sää
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Monitoimihävittäjä
         Mach 2 -luokka, 9 g, nopea kallistus
         F-16-ohjaamo RWR:llä
+aircraft-f22 =
+    .facts =
+        Häivetekniikkaa käyttävä ilmaherruushävittäjä
+        Mach 2 -luokka, superristeily, 9 g
+        Sisäiset asekuilut, työntövoiman suuntaus
+aircraft-fa18e =
+    .facts =
+        Monitoimihävittäjä, lentotukialuksilta
+        Mach 1,6 – 7,5 g
+        Lasiohjaamo, kosketusnäyttö-UFC
+aircraft-ea18g =
+    .facts =
+        Elektroninen hyökkäys, lentotukialuksilta
+        Häiritsee vihollisen tutkia iskun tieltä
+        Kaksi istuinta: lentäjä ja elektronisen sodankäynnin upseeri
+aircraft-f14 =
+    .facts =
+        Lentotukialuksen laivastonpuolustushävittäjä, kaksi miehistön jäsentä peräkkäin
+        Mach 1,9, kääntösiivet, Phoenix-ohjukset
+        Analoginen ohjaamo, RIO:n tutkanäytöt
+aircraft-a6 =
+    .facts =
+        Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain
+        Aliääninen, 6,5 g, ei jälkipoltinta
+        Analoginen ohjaamo: VDI ja tutkanäytöt
 aircraft-tornado =
     .facts =
         Matalalento-iskukone
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Taisteluhelikopteri, kaksipaikkainen
         Tornitykki, Hellfire- ja Stinger-ohjuksia
         Toinen pelaaja voi lentää ampujana
+aircraft-mh60r =
+    .facts =
+        Sukellusveneentorjuntahelikopteri, lentotukialuksilta
+        Kaikuluotainpoijut, upotettava kaikuluotain, MAD, Mk 54
+        Toinen pelaaja voi toimia sensorioperaattorina
 
 ## Osiot ja ryhmät
 
@@ -331,30 +428,14 @@ menu-download = LATAA
         Työpöytäpeli Windowsille, Linuxille ja macOS:lle
         VR:llä ja moninpelillä
         Steam Deck ja Steam Frame: Linuxin AppImage
-web-play = PELAA SELAIMESSA
-    .facts = Tässä ja nyt, mitään ei tarvitse asentaa
-web-download-platforms = Windows, Linux ja macOS, Steam Deck ja Steam Frame
-web-download-version = Miksi ladata?
-web-gives-vr = VR
-    .why = Lennä VR:ssä millä tahansa OpenXR-yhteensopivalla laitteella ja Steam Framella
-web-gives-hotas = HOTAS
-    .why = Täysi tuki peliohjaimille, ohjaussauvoille, tehonsäätimille ja polkimille
-web-gives-multiplayer = Parempi moninpeli
-    .why = Suora UDP-yhteys palvelimiin pienemmällä viiveellä
-web-gives-server = Isännöi oma palvelin
-    .why = Isännöi yhteistyökampanja tai aja dedikoitua palvelinta
-web-gives-head-tracking = Pään seuranta
-    .why = TrackIR-tyyliset seurantalaitteet OpenTrackin kautta
-web-gives-tacview = Tacview
-    .why = Lentotallenteet ja reaaliaikainen telemetria
-web-gives-keep = Pysyy sinulla
-    .why = Vaikka verkkosivusto menisi alas, oma kopiosi säilyy
 menu-discord = DISCORD
     .facts =
         Lennä yhdessä, ilmoita virheistä ja jaa tehtäviä
         Seuraa kehitystä
 menu-quit = LOPETA
     .facts = Poistu työpöydälle
+menu-quit-confirm = LOPETETAANKO PELI?
+    .text = Takaisin työpöydälle.
 menu-version = VERSIO { $version }
 
 ## Yksittäisen tehtävän näyttö
@@ -426,8 +507,6 @@ menu-terrain = Maasto
         Maaston korkeus
         Klassinen: alkuperäisen pelin tasainen maa (vuoret pysyvät)
         Realistinen: aaltoilevat kukkulat ja korkeammat ylängöt; maayksiköt, SAM-paikat ja lentäjät voivat piiloutua niiden taakse
-web-github = GITHUB
-    .facts = Lähdekoodi
 aircraft-oh58 =
     .facts =
         Aseistettu tiedustelukopteri, ketterä
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Sivulle ampuva tykkikone
         40 mm:n ja 105 mm:n tykit suunnataan säiliöllä
         Kierrä vasemmalle saadaksesi tykit maaliin
+
+menu-wind = Tuuli
+wind-random = Satunnainen
+    .facts =
+        Sään mukaan: ukkoset puhaltavat kovimmin
+        Vaihtuu joka tehtävässä
+wind-calm = Tyyni
+    .facts =
+        0-3 kt
+        Tyyni ilma, peilityyni meri
+wind-light = Heikko
+    .facts =
+        5-10 kt
+        Pieniä aaltoja
+wind-moderate = Kohtalainen
+    .facts =
+        12-18 kt, puuskissa 25 kt
+        Vaahtopäitä, alukset keinuvat hieman
+wind-strong = Navakka
+    .facts =
+        20-30 kt, puuskissa 45 kt
+        Turbulenssia matalalla, kova merenkäynti
+wind-gale = Myrsky
+    .facts =
+        32-45 kt, puuskissa 65 kt
+        Kova turbulenssi, korkea merenkäynti, liikkuvat lentotukialusten kannet

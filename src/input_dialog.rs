@@ -14,8 +14,8 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 
 use crate::hotas::{
-    AxisControl, ButtonTarget, Device, Hotas, InputConfig, MouseInput, Source, VrGrab, VrHand,
-    VrInput, action_name, default_vr_buttons,
+    AxisControl, AxisMapping, ButtonTarget, Device, Hotas, InputConfig, MouseInput, Slot, Source,
+    VrGrab, VrHand, VrInput, action_name, default_vr_buttons,
 };
 use crate::input::{Action, Mods, default_key_mappings};
 use crate::key_guide::{SEARCH_MAX, caret_shown, holds, search_query};
@@ -35,12 +35,24 @@ pub struct InputDialog {
     /// The row a pressed key or joystick button jumped to (highlighted), and whether it is still
     /// to be scrolled into view.
     jump: Option<(ButtonTarget, bool)>,
+    /// UNDO: the mapping before the last binding or reset, and after it (UNDO is offered while
+    /// nothing else changed it).
+    undo: Option<(InputConfig, InputConfig)>,
+    /// The axes' spikes seen while capturing (`Capture::poll`), kept while the game runs: a
+    /// jittery sensor stays out of the next captures too.
+    spikes: HashMap<AxisId, u8>,
 }
 
 impl InputDialog {
     /// `--open-input`: start with the dialog open (screenshots).
     pub fn from_args() -> Self {
         Self { open: std::env::args().any(|a| a == "--open-input"), ..default() }
+    }
+
+    /// Waiting for a key or a joystick input to bind: the gamepad doesn't navigate the menus
+    /// meanwhile (`menu_nav.rs`), so that its B (Esc there) binds rather than cancels.
+    pub fn capturing(&self) -> bool {
+        self.open && self.capture.is_some()
     }
 
     /// Closes the dialog, dropping a capture, the status and the search.
@@ -50,6 +62,17 @@ impl InputDialog {
         self.status = None;
         self.search.clear();
         self.jump = None;
+        self.undo = None;
+    }
+
+    /// The status of a binding made: what was bound to what, and what lost the input to it.
+    fn bound(&mut self, what: Binding, input: &str, lost: Vec<String>) {
+        let mut text = format!("{} -> {}", what.name().to_uppercase(), input);
+        if !lost.is_empty() {
+            text.push_str("  ");
+            text.push_str(&t!("input-was", what = lost.join(", ").to_uppercase()));
+        }
+        self.status = Some(text);
     }
 
     /// Jumps to the row a key or joystick button pressed this frame is bound to (none while a
@@ -69,7 +92,7 @@ impl InputDialog {
             (target.map(|m| m.target), crate::input::key_label(mods, key))
         });
         let button = || {
-            if let Some(m) = config.buttons.iter().find(|m| hotas.just_pressed(&m.device, m.source))
+            if let Some(m) = hotas.buttons(config).find(|m| hotas.just_pressed(&m.device, m.source))
             {
                 return Some((Some(m.target), binding_label(&m.device, &m.source.label())));
             }
@@ -126,17 +149,47 @@ enum Found {
     Button(Source),
 }
 
+/// How long (seconds) an axis must stay past half way to bind, so that a sensor's spike does not.
+const AXIS_HOLD_S: f64 = 0.06;
+/// How far (of the -1..1 range) an axis must move from where it rested to bind as a button (an
+/// axis pushed one way, a hat), and on an axis's row: less there, as some slew mini-sticks
+/// only reach part of their range until calibrated. Once past, it counts until back under
+/// half of that, so a stick held near the mark does not flicker in and out (and pass for a
+/// jittery sensor).
+const PAST_BUTTON: f32 = 0.5;
+const PAST_AXIS: f32 = 0.3;
+/// Spikes (past half way and back sooner than `AXIS_HOLD_S`) after which an axis is taken for a
+/// jittery sensor and no longer binds while the game runs.
+const NOISY_SPIKES: u8 = 3;
+
+/// A device's axis: its device key and code.
+type AxisId = (String, u32);
+
 /// Waiting for a device input to bind; the state when it started is the baseline, so axes
 /// resting off centre (throttles) and buttons already held don't bind.
 struct Capture {
     what: Binding,
-    axes: HashMap<(String, u32), f32>,
+    axes: HashMap<AxisId, f32>,
     buttons: HashSet<(String, u32)>,
+    /// Axes past half way from their baseline: since when (seconds) and on which side.
+    past: HashMap<AxisId, (f64, bool)>,
+    /// Axes that just turned out jittery (`NOISY_SPIKES`), to tell the player.
+    ignored: Vec<AxisId>,
+    /// The second button of an axis row's pair (`AxisControl::buttons`) being bound: the row,
+    /// and the mapping before its first (what UNDO puts back).
+    pair: Option<(AxisControl, InputConfig)>,
 }
 
 impl Capture {
     fn new<'a>(what: Binding, devices: impl IntoIterator<Item = &'a Device>) -> Self {
-        let mut c = Self { what, axes: HashMap::new(), buttons: HashSet::new() };
+        let mut c = Self {
+            what,
+            axes: HashMap::new(),
+            buttons: HashSet::new(),
+            past: HashMap::new(),
+            ignored: Vec::new(),
+            pair: None,
+        };
         for d in devices {
             c.axes.extend(d.axes.iter().map(|(code, v)| ((d.key.clone(), *code), *v)));
             c.buttons.extend(d.buttons.iter().map(|code| (d.key.clone(), *code)));
@@ -144,21 +197,35 @@ impl Capture {
         c
     }
 
-    /// The first input that moved since the capture started.
+    /// The first input that moved since the capture started, at `now` (seconds): a button as
+    /// soon as pressed, an axis once held past half way for `AXIS_HOLD_S`. `spikes` counts each
+    /// axis's shorter excursions; one with `NOISY_SPIKES` of them is left out. An axis's row
+    /// takes a digital button or a hat direction too (as its pair of buttons).
     fn poll<'a>(
         &mut self,
         devices: impl IntoIterator<Item = &'a Device>,
+        now: f64,
+        spikes: &mut HashMap<AxisId, u8>,
     ) -> Option<(String, Found)> {
         let mut found = None;
+        let past = if matches!(self.what, Binding::Axis(_)) { PAST_AXIS } else { PAST_BUTTON };
         for d in devices {
             // Buttons held at the start count again once released.
             self.buttons.retain(|(n, c)| *n != d.key || d.buttons.contains(c));
-            for &code in &d.buttons {
-                if matches!(self.what, Binding::Button(_))
-                    && !self.buttons.contains(&(d.key.clone(), code))
-                {
+            // Pressed since the last frame too: a switch's short pulse.
+            for code in d.down() {
+                // An analog trigger binds to an axis's row as the axis. A key's row takes a
+                // joystick button too (bound as the action's joystick button).
+                let takes = match self.what {
+                    Binding::Button(_) | Binding::Key(_) => true,
+                    Binding::Axis(_) => !d.button_axes.contains(&code),
+                };
+                if takes && !self.buttons.contains(&(d.key.clone(), code)) {
                     found = found.or(Some((d.key.clone(), Found::Button(Source::Button(code)))));
                 }
+            }
+            if matches!(self.what, Binding::Key(_)) {
+                continue;
             }
             for (&code, &v) in &d.axes {
                 // Analog triggers already have a button above. Their resting value is -1:
@@ -166,15 +233,44 @@ impl Capture {
                 if matches!(self.what, Binding::Button(_)) && d.button_axes.contains(&code) {
                     continue;
                 }
+                let id = (d.key.clone(), code);
+                if spikes.get(&id).is_some_and(|&n| n >= NOISY_SPIKES) {
+                    continue;
+                }
                 // An axis seen for the first time is its own baseline.
-                let base = *self.axes.entry((d.key.clone(), code)).or_insert(v);
-                if (v - base).abs() > 0.5 {
+                let base = *self.axes.entry(id.clone()).or_insert(v);
+                let reach = if self.past.contains_key(&id) { past * 0.5 } else { past };
+                let side = ((v - base).abs() > reach).then_some(v > base);
+                let held = match (side, self.past.get(&id).copied()) {
+                    (Some(side), Some((since, was))) if side == was => now - since >= AXIS_HOLD_S,
+                    (Some(side), past) => {
+                        // Across to the other side at once: a spike too.
+                        if past.is_some() {
+                            self.spike(&id, spikes);
+                        }
+                        self.past.insert(id, (now, side));
+                        false
+                    }
+                    (None, Some((since, _))) => {
+                        self.past.remove(&id);
+                        if now - since < AXIS_HOLD_S {
+                            self.spike(&id, spikes);
+                        }
+                        false
+                    }
+                    (None, None) => false,
+                };
+                if held {
+                    let hat = crate::hotas_profiles::is_hat(code);
                     let input = match self.what {
-                        Binding::Axis(_) => Found::Axis(code),
-                        Binding::Button(_) if v > 0.5 => Found::Button(Source::AxisPositive(code)),
-                        Binding::Button(_) if v < -0.5 => Found::Button(Source::AxisNegative(code)),
-                        Binding::Button(_) => continue,
-                        Binding::Key(_) => continue,
+                        Binding::Axis(_) if !hat => Found::Axis(code),
+                        Binding::Axis(_) | Binding::Button(_) if v > PAST_BUTTON => {
+                            Found::Button(Source::AxisPositive(code))
+                        }
+                        Binding::Axis(_) | Binding::Button(_) if v < -PAST_BUTTON => {
+                            Found::Button(Source::AxisNegative(code))
+                        }
+                        _ => continue,
                     };
                     found = found.or(Some((d.key.clone(), input)));
                 }
@@ -182,11 +278,52 @@ impl Capture {
         }
         found
     }
+
+    /// Counts a spike of an axis, noting it once it makes the axis jittery.
+    fn spike(&mut self, id: &AxisId, spikes: &mut HashMap<AxisId, u8>) {
+        let n = spikes.entry(id.clone()).or_default();
+        *n = n.saturating_add(1);
+        if *n == NOISY_SPIKES {
+            self.past.remove(id);
+            self.ignored.push(id.clone());
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Polls a capture at `t` seconds with no spikes seen before.
+    fn poll(c: &mut Capture, d: &Device, t: f64) -> Option<(String, Found)> {
+        c.poll([d], t, &mut HashMap::new())
+    }
+
+    /// Polls a capture as the input is moved and then held long enough to bind.
+    fn poll_held(c: &mut Capture, d: &Device) -> Option<(String, Found)> {
+        poll(c, d, 0.0).or_else(|| poll(c, d, AXIS_HOLD_S))
+    }
+
+    /// A key or mouse button bound to another action names the action that had it.
+    #[test]
+    fn a_binding_names_what_lost_its_input() {
+        let config = InputConfig::default();
+        let hotas = Hotas::empty();
+        let roll_left = ButtonTarget::Action(Action::RollLeft);
+        let brakes = Binding::Key(ButtonTarget::Action(Action::Brakes));
+        let lost = losing(&config, &hotas, brakes, Taking::Key(Mods::None, KeyCode::ArrowLeft));
+        assert_eq!(lost, vec![Binding::Key(roll_left).name()]);
+        // Its own key again: nothing lost.
+        let lost = losing(
+            &config,
+            &hotas,
+            Binding::Key(roll_left),
+            Taking::Key(Mods::None, KeyCode::ArrowLeft),
+        );
+        assert!(lost.is_empty());
+        let lost = losing(&config, &hotas, brakes, Taking::Mouse(MouseInput::Right));
+        assert_eq!(lost.len(), 1);
+    }
 
     #[test]
     fn trigger_can_be_bound_again_after_release() {
@@ -198,32 +335,85 @@ mod tests {
             let mut capture = Capture::new(what, [&d]);
             d.button_changed(code, 1.0, true);
             assert!(matches!(
-                capture.poll([&d]),
+                poll(&mut capture, &d, 0.0),
                 Some((_, Found::Button(Source::Button(c)))) if c == code
             ));
 
             // Start another capture while still holding the trigger from the first binding.
+            d.next_frame();
             let mut capture = Capture::new(what, [&d]);
-            assert!(capture.poll([&d]).is_none());
+            assert!(poll_held(&mut capture, &d).is_none());
             d.button_changed(code, 0.0, true);
-            assert!(capture.poll([&d]).is_none(), "release is not an axis-negative binding");
+            assert!(
+                poll_held(&mut capture, &d).is_none(),
+                "release is not an axis-negative binding"
+            );
             d.button_changed(code, 1.0, true);
             assert!(matches!(
-                capture.poll([&d]),
+                poll(&mut capture, &d, 1.0),
                 Some((_, Found::Button(Source::Button(c)))) if c == code
             ));
         }
     }
 
+    /// An axis's row binds an analog trigger as the axis, even pulled all the way at once, and a
+    /// digital button as the first of its pair of buttons.
     #[test]
-    fn axis_capture_accepts_triggers_but_not_digital_buttons() {
+    fn axis_capture_takes_triggers_as_axes_and_buttons_as_a_pair() {
         let mut d = Device::default();
         d.button_changed(2, 0.0, true);
         let mut capture = Capture::new(Binding::Axis(AxisControl::Throttle), [&d]);
+        d.button_changed(2, 1.0, true);
+        assert!(matches!(poll_held(&mut capture, &d), Some((_, Found::Axis(2)))));
+        let mut capture = Capture::new(Binding::Axis(AxisControl::TgpZoom), [&d]);
         d.button_changed(10, 1.0, false);
-        assert!(capture.poll([&d]).is_none());
-        d.button_changed(2, 0.5, true);
-        assert!(matches!(capture.poll([&d]), Some((_, Found::Axis(2)))));
+        assert!(matches!(
+            poll(&mut capture, &d, 0.0),
+            Some((_, Found::Button(Source::Button(10))))
+        ));
+    }
+
+    /// A button pressed on the TGP zoom's row takes over from the (jittery) axis bound there
+    /// as zoom in, the next button pressed as zoom out; UNDO puts the axis back.
+    #[test]
+    fn axis_row_binds_a_pair_of_buttons() {
+        let mut config = InputConfig::default();
+        config.bind_axis(AxisControl::TgpZoom, "Throttle".into(), 7);
+        let original = config.clone();
+        let hotas = Hotas::empty();
+        let mut d = Device::default();
+        d.key = "Throttle".into();
+        let mut cap = Capture::new(Binding::Axis(AxisControl::TgpZoom), [&d]);
+        let made =
+            bind_found(&mut config, &hotas, &mut cap, "Throttle", Found::Button(Source::Button(3)));
+        let zoom_in = ButtonTarget::Action(Action::CameraZoomIn);
+        let zoom_out = ButtonTarget::Action(Action::CameraZoomOut);
+        assert!(made.what == Binding::Button(zoom_in));
+        assert!(config.axes.iter().all(|m| m.control != AxisControl::TgpZoom));
+        assert_eq!(config.button(zoom_in).map(|m| m.source), Some(Source::Button(3)));
+        let mut cap = made.next.expect("the second button");
+        assert!(cap.what == Binding::Button(zoom_out));
+        let made =
+            bind_found(&mut config, &hotas, &mut cap, "Throttle", Found::Button(Source::Button(4)));
+        assert!(made.next.is_none());
+        assert_eq!(config.button(zoom_out).map(|m| m.source), Some(Source::Button(4)));
+        assert_eq!(made.before, original);
+    }
+
+    /// A hat pushed on an axis's row binds as buttons (both its directions), not as an axis.
+    #[test]
+    fn hat_on_an_axis_row_binds_buttons() {
+        use crate::hotas_profiles::{Dir, In, PLATFORM};
+        let Some(Source::AxisNegative(code)) = PLATFORM.and_then(|p| p.source(In::Hat(0, Dir::Up)))
+        else {
+            return;
+        };
+        let mut d = Device::default();
+        d.axes.insert(code, 0.0);
+        let mut capture = Capture::new(Binding::Axis(AxisControl::ViewZoom), [&d]);
+        d.axes.insert(code, -1.0);
+        let found = poll_held(&mut capture, &d);
+        assert!(matches!(found, Some((_, Found::Button(Source::AxisNegative(c)))) if c == code));
     }
 
     #[test]
@@ -236,10 +426,206 @@ mod tests {
             d.axes.insert(42, value);
             let expected =
                 if value > 0.0 { Source::AxisPositive(42) } else { Source::AxisNegative(42) };
-            assert!(matches!(button.poll([&d]), Some((_, Found::Button(s))) if s == expected));
-            assert!(matches!(axis.poll([&d]), Some((_, Found::Axis(42)))));
+            assert!(
+                matches!(poll_held(&mut button, &d), Some((_, Found::Button(s))) if s == expected)
+            );
+            assert!(matches!(poll_held(&mut axis, &d), Some((_, Found::Axis(42)))));
         }
     }
+
+    /// A switch's pulse (pressed and released before the next frame) binds; so does a joystick
+    /// button pressed while a key's row waits (as the action's joystick button).
+    #[test]
+    fn a_pulse_and_a_button_on_a_key_row_bind() {
+        let mut config = InputConfig::default();
+        let hotas = Hotas::empty();
+        let mut d = Device::default();
+        d.key = "Throttle".into();
+        let target = ButtonTarget::Action(Action::Brakes);
+        for what in [Binding::Button(target), Binding::Key(target)] {
+            d.next_frame();
+            let mut cap = Capture::new(what, [&d]);
+            d.button_changed(9, 1.0, false);
+            d.button_changed(9, 0.0, false);
+            let Some((device, input)) = poll(&mut cap, &d, 0.0) else { panic!("no press") };
+            let made = bind_found(&mut config, &hotas, &mut cap, &device, input);
+            assert!(made.what == Binding::Button(target));
+            assert_eq!(config.button(target).map(|m| m.source), Some(Source::Button(9)));
+            config.buttons.clear();
+        }
+    }
+
+    /// A mini-stick that reaches only part of its range binds on an axis's row, and one held
+    /// near the mark is not taken for a jittery sensor.
+    #[test]
+    fn a_short_slew_stick_binds() {
+        let mut d = Device::default();
+        d.axes.insert(3, 0.0);
+        let mut spikes = HashMap::new();
+        let mut cap = Capture::new(Binding::Axis(AxisControl::SlewX), [&d]);
+        let mut t = 0.0;
+        for v in [0.32, 0.27, 0.31, 0.26, 0.33, 0.28] {
+            d.axes.insert(3, v);
+            assert!(cap.poll([&d], t, &mut spikes).is_none());
+            t += 0.01;
+        }
+        assert!(spikes.is_empty());
+        let found = cap.poll([&d], t + AXIS_HOLD_S, &mut spikes);
+        assert!(matches!(found, Some((_, Found::Axis(3)))));
+    }
+
+    /// A sensor's spike past half way does not bind; a jittery axis is left out after a few,
+    /// so the axis the player then moves binds.
+    #[test]
+    fn jittery_axis_does_not_bind() {
+        let mut d = Device::default();
+        d.axes.insert(5, 0.0);
+        d.axes.insert(1, 0.0);
+        let mut spikes = HashMap::new();
+        let mut capture = Capture::new(Binding::Axis(AxisControl::TgpZoom), [&d]);
+        let mut t = 0.0;
+        for _ in 0..NOISY_SPIKES {
+            d.axes.insert(5, 0.9);
+            assert!(capture.poll([&d], t, &mut spikes).is_none());
+            t += 0.01;
+            d.axes.insert(5, 0.0);
+            assert!(capture.poll([&d], t, &mut spikes).is_none());
+            t += 0.01;
+        }
+        assert_eq!(capture.ignored, vec![(String::new(), 5)]);
+        // It now stays past half way, and so does the axis the player moves: that one binds.
+        d.axes.insert(5, 0.9);
+        d.axes.insert(1, -1.0);
+        assert!(capture.poll([&d], t, &mut spikes).is_none());
+        let found = capture.poll([&d], t + 2.0 * AXIS_HOLD_S, &mut spikes);
+        assert!(matches!(found, Some((_, Found::Axis(1)))));
+        // A later capture leaves it out from the start.
+        let mut capture = Capture::new(Binding::Button(ButtonTarget::Gun), [&d]);
+        d.axes.insert(5, -0.9);
+        assert!(capture.poll([&d], 0.0, &mut spikes).is_none());
+        assert!(capture.poll([&d], 1.0, &mut spikes).is_none());
+    }
+}
+
+/// The input a binding takes, to name what else had it.
+enum Taking<'a> {
+    Key(Mods, KeyCode),
+    Mouse(MouseInput),
+    Axis(&'a str, u32),
+    Button(&'a str, Source),
+}
+
+/// The other controls and targets that lose the input to `what` (the built-in layouts' too):
+/// their names, each once.
+fn losing(config: &InputConfig, hotas: &Hotas, what: Binding, input: Taking) -> Vec<String> {
+    let target = match what {
+        Binding::Axis(_) => None,
+        Binding::Button(t) | Binding::Key(t) => Some(t),
+    };
+    let other = |t: ButtonTarget| (Some(t) != target).then(|| Binding::Key(t).name());
+    let mut names: Vec<String> = match input {
+        Taking::Key(mods, key) => config
+            .keys
+            .iter()
+            .filter(|m| m.mods == mods && m.key == key)
+            .filter_map(|m| other(m.target))
+            .collect(),
+        Taking::Mouse(button) => config
+            .mouse
+            .iter()
+            .filter(|m| m.button == button)
+            .filter_map(|m| other(m.target))
+            .collect(),
+        Taking::Axis(device, code) => hotas
+            .axes(config)
+            .filter(|m| m.device == device && m.code == code)
+            .filter(|m| what != Binding::Axis(m.control))
+            .map(|m| m.control.name().to_string())
+            .collect(),
+        Taking::Button(device, source) => hotas
+            .buttons(config)
+            .filter(|m| m.device == device && m.source == source)
+            .filter_map(|m| other(m.target))
+            .collect(),
+    };
+    names.dedup();
+    names
+}
+
+/// Takes the axis away from an axis's row (the built-in layout's too), as its pair of buttons
+/// takes over.
+fn clear_axis(config: &mut InputConfig, hotas: &Hotas, control: AxisControl) {
+    let builtin = hotas.default_axis(config, control).is_some();
+    config.axes.retain(|m| m.control != control);
+    if builtin && !config.cleared_defaults.contains(&Slot::Axis(control)) {
+        config.cleared_defaults.push(Slot::Axis(control));
+    }
+}
+
+/// A binding made from a capture's input: what it bound (for the status), the input's label,
+/// what lost the input, the mapping before (UNDO's), and the capture to go on with (an axis
+/// row's second button).
+struct Made {
+    what: Binding,
+    label: String,
+    lost: Vec<String>,
+    before: InputConfig,
+    next: Option<Capture>,
+}
+
+/// Binds the input a capture found on `device`.
+fn bind_found(
+    config: &mut InputConfig,
+    hotas: &Hotas,
+    cap: &mut Capture,
+    device: &str,
+    input: Found,
+) -> Made {
+    let what = cap.what;
+    let mut next = None;
+    let before = cap.pair.take().map_or_else(|| config.clone(), |(_, before)| before);
+    let (what, label, lost) = match (what, input) {
+        (Binding::Axis(control), Found::Axis(code)) => {
+            let lost = losing(config, hotas, what, Taking::Axis(device, code));
+            config.bind_axis(control, device.to_string(), code);
+            (what, t!("input-axis", n = code & 0xffff).to_string(), lost)
+        }
+        // A button on an axis's row: the first of its pair, instead of the axis; a hat's
+        // other direction the second, else the next button pressed.
+        (Binding::Axis(control), Found::Button(source)) => {
+            let (first, second) = control.buttons();
+            let (first, second) = (ButtonTarget::Action(first), ButtonTarget::Action(second));
+            let mut lost =
+                losing(config, hotas, Binding::Button(first), Taking::Button(device, source));
+            clear_axis(config, hotas, control);
+            config.bind_button(first, device.to_string(), source);
+            let shown = match source.opposite() {
+                Some(other) => {
+                    let taking = Taking::Button(device, other);
+                    lost.extend(losing(config, hotas, Binding::Button(second), taking));
+                    config.bind_button(second, device.to_string(), other);
+                    (what, format!("{} / {}", source.label(), other.label()))
+                }
+                None => {
+                    let mut cap = Capture::new(Binding::Button(second), hotas.devices());
+                    cap.pair = Some((control, before.clone()));
+                    next = Some(cap);
+                    (Binding::Button(first), source.label())
+                }
+            };
+            let pair = [Binding::Key(first).name(), Binding::Key(second).name()];
+            lost.retain(|l| !pair.contains(l));
+            (shown.0, shown.1, lost)
+        }
+        (Binding::Button(target) | Binding::Key(target), Found::Button(source)) => {
+            let what = Binding::Button(target);
+            let lost = losing(config, hotas, what, Taking::Button(device, source));
+            config.bind_button(target, device.to_string(), source);
+            (what, source.label(), lost)
+        }
+        _ => unreachable!("capture only reports inputs of its binding's kind"),
+    };
+    Made { what, label, lost, before, next }
 }
 
 /// "Device: Axis 1", the device name shortened but its ids and number kept.
@@ -251,7 +637,7 @@ fn binding_label(device: &str, source: &str) -> String {
 
 /// A binding in the dialog's rows: the device's name cut short (without its USB ids), the whole
 /// `binding_label` on hover, so that a long name doesn't push the row's buttons off the window.
-fn binding_cell(ui: &mut egui::Ui, device: &str, source: &str) -> egui::Response {
+fn binding_cell(ui: &mut egui::Ui, device: &str, source: &str, builtin: bool) -> egui::Response {
     /// Characters of the device's name shown.
     const NAME: usize = 16;
     let name = device.rfind(" [").map_or(device, |i| &device[..i]);
@@ -260,7 +646,98 @@ fn binding_cell(ui: &mut egui::Ui, device: &str, source: &str) -> egui::Response
     } else {
         name.to_string()
     };
-    ui.label(format!("{short}: {source}")).on_hover_text(binding_label(device, source))
+    let text = egui::RichText::new(format!("{short}: {source}"));
+    if builtin {
+        ui.label(text.color(GREEN)).on_hover_text(format!(
+            "{}\n{}",
+            binding_label(device, source),
+            t!("input-builtin")
+        ))
+    } else {
+        ui.label(text).on_hover_text(binding_label(device, source))
+    }
+}
+
+/// An axis row's binding, invert, dead zone and value cells (`builtin`: the built-in layout's,
+/// drawn as such).
+fn axis_cells(ui: &mut egui::Ui, m: &mut AxisMapping, hotas: &Hotas, builtin: bool) {
+    binding_cell(ui, &m.device, &t!("input-axis", n = m.code & 0xffff), builtin);
+    ui.checkbox(&mut m.invert, t!("input-invert"));
+    if m.control.lever() {
+        ui.label("");
+    } else {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = 70.0;
+            ui.add(egui::Slider::new(&mut m.deadzone, 0.0..=0.5).fixed_decimals(2))
+                .on_hover_text(t!("input-dead-zone"));
+            curve_menu(ui, m, hotas);
+        });
+    }
+    let v = hotas.axis(&m.device, m.code).map(|raw| m.output(raw));
+    let fill = match (m.control, v) {
+        (_, None) => 0.0,
+        (AxisControl::Throttle | AxisControl::Nozzle, Some(v)) => v,
+        (_, Some(v)) => (v + 1.0) / 2.0,
+    };
+    let text = v.map_or(t!("input-move-it").to_string(), |v| format!("{v:+.2}"));
+    ui.add(egui::ProgressBar::new(fill).desired_width(90.0).text(text));
+}
+
+/// CURVE beside a stick axis's dead zone: its response curve and saturation, with the curve
+/// drawn and the axis's place on it.
+fn curve_menu(ui: &mut egui::Ui, m: &mut AxisMapping, hotas: &Hotas) {
+    let shaped = m.expo > 0.0 || m.saturation < 1.0;
+    let label =
+        if shaped { format!("{} *", t!("input-curve")) } else { t!("input-curve").to_string() };
+    let body = |ui: &mut egui::Ui| {
+        ui.set_min_width(240.0);
+        ui.spacing_mut().slider_width = 150.0;
+        let range = crate::hotas::EXPO_RANGE;
+        let mut expo = m.expo * 100.0;
+        let slider = egui::Slider::new(&mut expo, range.start() * 100.0..=range.end() * 100.0)
+            .step_by(5.0)
+            .fixed_decimals(0)
+            .suffix("%")
+            .text(t!("input-expo"));
+        if ui.add(slider).on_hover_text(t!("input-expo.facts")).changed() {
+            m.expo = expo / 100.0;
+        }
+        let range = crate::hotas::SATURATION_RANGE;
+        let mut sat = m.saturation * 100.0;
+        let slider = egui::Slider::new(&mut sat, range.start() * 100.0..=range.end() * 100.0)
+            .step_by(5.0)
+            .fixed_decimals(0)
+            .suffix("%")
+            .text(t!("input-saturation"));
+        if ui.add(slider).on_hover_text(t!("input-saturation.facts")).changed() {
+            m.saturation = sat / 100.0;
+        }
+        // The curve over the travel from the centre (both halves alike), the axis on it.
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(240.0, 120.0), egui::Sense::hover());
+        let p = ui.painter_at(rect);
+        p.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, DIM), egui::StrokeKind::Inside);
+        let at = |x: f32, y: f32| {
+            egui::pos2(rect.left() + x * rect.width(), rect.bottom() - y * rect.height())
+        };
+        p.line_segment(
+            [at(0.0, 0.0), at(1.0, 1.0)],
+            egui::Stroke::new(1.0, DIM.gamma_multiply(0.5)),
+        );
+        let mut straight = m.clone();
+        straight.invert = false;
+        let points: Vec<egui::Pos2> =
+            (0..=48).map(|i| i as f32 / 48.0).map(|x| at(x, straight.output(x))).collect();
+        p.add(egui::Shape::line(points, egui::Stroke::new(2.0, GREEN)));
+        if let Some(raw) = hotas.axis(&m.device, m.code) {
+            let x = if m.invert { -raw } else { raw };
+            p.circle_filled(at(x.abs().min(1.0), m.output(raw).abs()), 4.0, AMBER);
+        }
+        ui.ctx().request_repaint();
+        if shaped && ui.button(icon_text(ui, icon::RESET, t!("input-curve-straight"))).clicked() {
+            (m.expo, m.saturation) = (0.0, 1.0);
+        }
+    };
+    ui.menu_button(label, body);
 }
 
 /// Modifier keys, which only count together with another key.
@@ -332,35 +809,32 @@ pub fn show(
         if escape {
             dialog.capture = None;
             dialog.status = None;
-        } else if let Binding::Key(target) = cap.what {
-            if let Some((mods, key)) = pressed_key(keys) {
-                config.bind_key(target, mods, key);
-                dialog.status = Some(format!(
-                    "{} -> {}",
-                    cap.what.name().to_uppercase(),
-                    crate::input::key_label(mods, key)
-                ));
-                dialog.capture = None;
-            }
-        } else if let Some((device, input)) = cap.poll(hotas.devices()) {
+        } else if let Binding::Key(target) = cap.what
+            && let Some((mods, key)) = pressed_key(keys)
+        {
             let what = cap.what;
-            let label = match (what, input) {
-                (Binding::Axis(control), Found::Axis(code)) => {
-                    config.bind_axis(control, device.clone(), code);
-                    t!("input-axis", n = code & 0xffff)
-                }
-                (Binding::Button(target), Found::Button(source)) => {
-                    config.bind_button(target, device.clone(), source);
-                    source.label()
-                }
-                _ => unreachable!("capture only reports inputs of its binding's kind"),
-            };
-            dialog.status = Some(format!(
-                "{} -> {}",
-                what.name().to_uppercase(),
-                binding_label(&device, &label)
-            ));
+            let lost = losing(config, hotas, what, Taking::Key(mods, key));
+            let before = config.clone();
+            config.bind_key(target, mods, key);
+            dialog.undo = Some((before, config.clone()));
+            dialog.bound(what, &crate::input::key_label(mods, key), lost);
             dialog.capture = None;
+        } else if let Some((device, input)) = {
+            let found = cap.poll(hotas.devices(), ctx.input(|i| i.time), &mut dialog.spikes);
+            if let Some((device, code)) = cap.ignored.pop() {
+                warn!("input binding: axis {code:#x} of {device} is jittery, left out");
+                dialog.status = Some(t!(
+                    "input-noisy-axis",
+                    axis = binding_label(&device, &t!("input-axis", n = code & 0xffff))
+                ));
+            }
+            found
+        } {
+            let made = bind_found(config, hotas, cap, &device, input);
+            info!("input binding: {} <- {device}: {}", made.what.name(), made.label);
+            dialog.undo = Some((made.before, config.clone()));
+            dialog.bound(made.what, &binding_label(&device, &made.label), made.lost);
+            dialog.capture = made.next;
         }
         // Keep polling while nothing else redraws the window.
         ctx.request_repaint();
@@ -368,9 +842,8 @@ pub fn show(
     dialog.jump_to_pressed(ctx, config, hotas, keys);
 
     let value = |control| {
-        config
-            .axes
-            .iter()
+        hotas
+            .axes(config)
             .find(|m| m.control == control)
             .and_then(|m| hotas.axis(&m.device, m.code).map(|raw| m.output(raw)))
     };
@@ -393,7 +866,8 @@ pub fn show(
         .resizable(false)
         .title_bar(false)
         .fixed_size(egui::vec2(
-            (screen.width() - 80.0).clamp(560.0, 980.0),
+            // The screen's width, but not so wide that the rows' cells drift apart.
+            (screen.width() - 80.0).clamp(560.0, 1400.0),
             (screen.height() - 120.0).max(300.0),
         ));
     crate::menu::Panel::new(t!("input-title")).note(t!("input-note")).window(window, ctx, |ui| {
@@ -439,10 +913,41 @@ pub fn show(
                     }
                     ui.checkbox(&mut config.gamepad_defaults, t!("input-gamepad"))
                         .on_hover_text(t!("input-gamepad.facts"));
-                    match &dialog.status {
-                        Some(text) => ui.colored_label(AMBER, text),
-                        None => ui.label(egui::RichText::new(t!("input-help")).color(DIM)),
-                    };
+                    ui.checkbox(&mut config.device_defaults, t!("input-device-defaults"))
+                        .on_hover_text(t!("input-device-defaults.facts"));
+                    if crate::ffb::SUPPORTED && hotas.ffb_base().is_some() {
+                        let mut percent = config.ffb_strength * 100.0;
+                        ui.horizontal(|ui| {
+                            ui.label(t!("input-ffb"));
+                            let slider = egui::Slider::new(&mut percent, 0.0..=100.0)
+                                .step_by(5.0)
+                                .fixed_decimals(0)
+                                .suffix("%");
+                            if ui.add(slider).on_hover_text(t!("input-ffb.facts")).changed() {
+                                config.ffb_strength = percent / 100.0;
+                            }
+                        });
+                    }
+                    // UNDO while the mapping is as the last binding or reset left it.
+                    if dialog.undo.as_ref().is_some_and(|(_, after)| after != &*config) {
+                        dialog.undo = None;
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        match &dialog.status {
+                            Some(text) => ui.colored_label(AMBER, text),
+                            None => ui.label(egui::RichText::new(t!("input-help")).color(DIM)),
+                        };
+                        if dialog.undo.is_some()
+                            && ui
+                                .button(icon_text(ui, icon::RESET, t!("input-undo")))
+                                .on_hover_text(t!("input-undo.facts"))
+                                .clicked()
+                            && let Some((before, _)) = dialog.undo.take()
+                        {
+                            *config = before;
+                            dialog.status = None;
+                        }
+                    });
                     ui.label(egui::RichText::new(t!("input-preview-help")).color(DIM).small());
                 });
                 preview(ui, stick);
@@ -469,57 +974,100 @@ pub fn show(
                         for &control in &axes {
                             let what = Binding::Axis(control);
                             ui.label(control.name());
-                            let capturing = dialog.capture.as_ref().is_some_and(|c| c.what == what);
-                            let mapping = config.axes.iter_mut().find(|m| m.control == control);
-                            match mapping {
-                                Some(m) => {
-                                    binding_cell(
-                                        ui,
-                                        &m.device,
-                                        &t!("input-axis", n = m.code & 0xffff),
-                                    );
-                                    ui.checkbox(&mut m.invert, t!("input-invert"));
-                                    if control.lever() {
-                                        ui.label("");
-                                    } else {
-                                        ui.scope(|ui| {
-                                            ui.spacing_mut().slider_width = 70.0;
-                                            ui.add(
-                                                egui::Slider::new(&mut m.deadzone, 0.0..=0.5)
-                                                    .fixed_decimals(2),
-                                            )
-                                            .on_hover_text(t!("input-dead-zone"));
-                                        });
-                                    }
-                                    let v = hotas.axis(&m.device, m.code).map(|raw| m.output(raw));
-                                    let fill = match (control, v) {
-                                        (_, None) => 0.0,
-                                        (AxisControl::Throttle | AxisControl::Nozzle, Some(v)) => v,
-                                        (_, Some(v)) => (v + 1.0) / 2.0,
-                                    };
-                                    let text = v.map_or(t!("input-move-it").to_string(), |v| {
-                                        format!("{v:+.2}")
-                                    });
-                                    ui.add(
-                                        egui::ProgressBar::new(fill).desired_width(90.0).text(text),
-                                    );
+                            let (first, second) = control.buttons();
+                            let pair = [ButtonTarget::Action(first), ButtonTarget::Action(second)];
+                            // Waiting for an axis or the first button, or for the second.
+                            let prompt = match &dialog.capture {
+                                Some(c) if c.what == what => Some(t!(
+                                    "input-axis-or-button",
+                                    action = action_name(first).to_uppercase()
+                                )),
+                                Some(Capture { pair: Some((row, _)), .. }) if *row == control => {
+                                    Some(t!(
+                                        "input-button-for",
+                                        action = action_name(second).to_uppercase()
+                                    ))
                                 }
-                                None => {
-                                    ui.label(
-                                        egui::RichText::new(if capturing {
-                                            t!("input-move-axis")
-                                        } else {
-                                            "-"
-                                        })
-                                        .color(DIM),
-                                    );
+                                _ => None,
+                            };
+                            let capturing = prompt.is_some();
+                            let builtin = hotas.default_axis(config, control).cloned();
+                            let axis = config.axes.iter().any(|m| m.control == control)
+                                || builtin.is_some();
+                            // The pair of buttons, shown while no axis is bound.
+                            let buttons = pair.map(|t| {
+                                config.button(t).map(|m| (m.clone(), false)).or_else(|| {
+                                    hotas.default_button(config, t).map(|m| (m.clone(), true))
+                                })
+                            });
+                            let mapping = config.axes.iter_mut().find(|m| m.control == control);
+                            match (prompt, mapping, builtin) {
+                                (Some(prompt), _, _) => {
+                                    ui.label(egui::RichText::new(prompt).color(DIM));
+                                    ui.label("");
+                                    ui.label("");
+                                    ui.label("");
+                                }
+                                (None, Some(m), _) => axis_cells(ui, m, hotas, false),
+                                // The built-in layout's: changing its invert or dead zone makes
+                                // it the player's.
+                                (None, None, Some(mut m)) => {
+                                    let before = m.clone();
+                                    axis_cells(ui, &mut m, hotas, true);
+                                    if m != before {
+                                        config.axes.push(m);
+                                    }
+                                }
+                                (None, None, None) => {
+                                    let bound: Vec<&(crate::hotas::ButtonMapping, bool)> =
+                                        buttons.iter().flatten().collect();
+                                    match bound.first() {
+                                        Some((m, _)) => {
+                                            let text = buttons
+                                                .iter()
+                                                .map(|b| {
+                                                    b.as_ref().map_or("-".to_string(), |(m, _)| {
+                                                        m.source.label()
+                                                    })
+                                                })
+                                                .collect::<Vec<_>>()
+                                                .join(" / ");
+                                            let builtin = bound.iter().all(|(_, b)| *b);
+                                            binding_cell(ui, &m.device, &text, builtin)
+                                                .on_hover_text(format!(
+                                                    "{} / {}",
+                                                    action_name(first),
+                                                    action_name(second)
+                                                ));
+                                        }
+                                        None => {
+                                            ui.label(egui::RichText::new("-").color(DIM));
+                                        }
+                                    }
                                     ui.label("");
                                     ui.label("");
                                     ui.label("");
                                 }
                             }
+                            // CLEAR takes what the row shows: the axis, else its buttons.
                             row_buttons(ui, what, capturing, &mut start, || {
-                                config.axes.retain(|m| m.control != control)
+                                if config.axes.iter().any(|m| m.control == control) {
+                                    config.axes.retain(|m| m.control != control);
+                                } else if axis {
+                                    config.cleared_defaults.push(Slot::Axis(control));
+                                } else {
+                                    for (t, b) in pair.into_iter().zip(&buttons) {
+                                        match b {
+                                            Some((_, false)) => {
+                                                config.buttons.retain(|m| m.target != t)
+                                            }
+                                            Some((_, true)) => {
+                                                config.cleared_defaults.push(Slot::Button(t))
+                                            }
+                                            None => {}
+                                        }
+                                    }
+                                }
                             });
                             ui.end_row();
                         }
@@ -568,9 +1116,20 @@ pub fn show(
                                 (false, true) => "-".to_string(),
                                 (false, false) => labels.join(", "),
                             };
-                            ui.label(egui::RichText::new(text).color(
-                                if labels.is_empty() || capturing_key { DIM } else { BRIGHT },
-                            ));
+                            // Many keys are cut short (all on hover) rather than widening
+                            // the rows past the window.
+                            let full = text.clone();
+                            ui.scope(|ui| {
+                                ui.set_max_width(KEYS_WIDTH);
+                                let label = egui::Label::new(egui::RichText::new(text).color(
+                                    if labels.is_empty() || capturing_key { DIM } else { BRIGHT },
+                                ))
+                                .truncate();
+                                let label = ui.add(label);
+                                if labels.len() > 1 {
+                                    label.on_hover_text(full);
+                                }
+                            });
                             ui.horizontal(|ui| {
                                 let add = egui::Button::new(if capturing_key {
                                     t!("input-waiting")
@@ -588,12 +1147,11 @@ pub fn show(
                                     && add.hovered()
                                     && let Some(button) = pressed_mouse(ui)
                                 {
+                                    let lost = losing(config, hotas, key, Taking::Mouse(button));
+                                    let before = config.clone();
                                     config.bind_mouse(target, button);
-                                    dialog.status = Some(format!(
-                                        "{} -> {}",
-                                        key.name().to_uppercase(),
-                                        button.label()
-                                    ));
+                                    dialog.undo = Some((before, config.clone()));
+                                    dialog.bound(key, &button.label(), lost);
                                     dialog.capture = None;
                                 }
                                 if ui
@@ -606,8 +1164,14 @@ pub fn show(
                             });
                             let what = Binding::Button(target);
                             let capturing = dialog.capture.as_ref().is_some_and(|c| c.what == what);
-                            match config.button(target) {
-                                Some(m) => binding_cell(ui, &m.device, &m.source.label()),
+                            let builtin = hotas.default_button(config, target);
+                            match config.button(target).or(builtin) {
+                                Some(m) => binding_cell(
+                                    ui,
+                                    &m.device,
+                                    &m.source.label(),
+                                    builtin.is_some(),
+                                ),
                                 None => ui.label(
                                     egui::RichText::new(if capturing {
                                         t!("input-press-button")
@@ -618,7 +1182,11 @@ pub fn show(
                                 ),
                             };
                             let buttons = row_buttons(ui, what, capturing, &mut start, || {
-                                config.buttons.retain(|m| m.target != target)
+                                if config.button(target).is_some() {
+                                    config.buttons.retain(|m| m.target != target);
+                                } else {
+                                    config.cleared_defaults.push(Slot::Button(target));
+                                }
                             });
                             if let Some((jumped, scroll)) = &mut dialog.jump
                                 && *jumped == target
@@ -652,16 +1220,40 @@ pub fn show(
                     .on_hover_text(t!("input-default-keys.facts"))
                     .clicked()
                 {
+                    let before = config.clone();
                     config.keys = default_key_mappings();
                     config.mouse = crate::hotas::default_mouse_mappings();
+                    dialog.undo = Some((before, config.clone()));
+                    dialog.status = Some(t!("input-default-keys-done").to_string());
+                }
+                // The joysticks' own bindings go, the built-in layouts of known devices are back.
+                if ui
+                    .add(big_button(t!("input-default-joystick")).icon(icon::RESET))
+                    .on_hover_text(t!("input-default-joystick.facts"))
+                    .clicked()
+                {
+                    let before = config.clone();
+                    config.axes.clear();
+                    config.buttons.clear();
+                    config.device_defaults = true;
+                    config.gamepad_defaults = true;
+                    config.cleared_defaults.clear();
+                    dialog.undo = Some((before, config.clone()));
+                    dialog.status = Some(t!("input-default-joystick-done").to_string());
                 }
                 if ui
                     .add(big_button(t!("input-clear-all")).icon(icon::CLEAR))
                     .on_hover_text(t!("input-clear-all.facts"))
                     .clicked()
                 {
+                    let before = config.clone();
                     config.axes.clear();
                     config.buttons.clear();
+                    // The built-in layouts too (the checkbox brings them back).
+                    config.device_defaults = false;
+                    config.cleared_defaults.clear();
+                    dialog.undo = Some((before, config.clone()));
+                    dialog.status = Some(t!("input-clear-all-done").to_string());
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
@@ -679,6 +1271,16 @@ pub fn show(
     if let Some(what) = start {
         dialog.status = None;
         dialog.jump = None;
+        // What the capture starts from, for the log a player's report comes with.
+        for d in hotas.devices() {
+            info!(
+                "input binding: {} waits; {}: {} axes, buttons held {:?}",
+                what.name(),
+                d.key,
+                d.axes.len(),
+                d.buttons
+            );
+        }
         dialog.capture = Some(Capture::new(what, hotas.devices()));
     }
     if dialog.saved.as_ref() != Some(config) {
@@ -802,10 +1404,12 @@ fn vr_targets() -> Vec<ButtonTarget> {
         .into_iter()
         .flat_map(|(_, targets)| targets)
         .filter(|t| {
-            // The head looks around in VR, the fingertips press the controls.
+            // The head looks around in VR, the fingertips press the controls, the thumbsticks
+            // slew.
             !matches!(t, ButtonTarget::Action(a)
                 if a.stick_direction().is_some()
                     || a.look_direction().is_some()
+                    || a.slew_direction().is_some()
                     || matches!(a, Action::MouseLook | Action::ClickControl))
         })
         .collect()
@@ -936,6 +1540,9 @@ struct Stick {
     /// None: no throttle axis (or it hasn't moved yet).
     throttle: Option<f32>,
 }
+
+/// The widest the keyboard column of the button rows gets (points).
+const KEYS_WIDTH: f32 = 260.0;
 
 const PREVIEW: egui::Vec2 = egui::vec2(300.0, 190.0);
 

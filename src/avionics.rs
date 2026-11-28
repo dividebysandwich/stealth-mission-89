@@ -61,6 +61,13 @@ impl Plugin for AvionicsPlugin {
                     .after(crate::combat::CombatSystems)
                     .before(crate::trackcam::update_camera)
                     .run_if(in_state(crate::settings::AppState::Flight)),
+            )
+            .add_systems(
+                Update,
+                (crate::slam_page::update, crate::jam_page::update)
+                    .after(crate::combat::CombatSystems)
+                    .before(crate::trackcam::update_camera)
+                    .run_if(in_state(crate::settings::AppState::Flight)),
             );
     }
 }
@@ -85,6 +92,25 @@ pub enum Format {
     Rcs,
     /// The cargo jet's hold and ramp, and the airdrop (`crate::cargo_page`).
     Cgo,
+    /// The MH-60R's magnetic anomaly detector: its trace (`crate::asw::mad`).
+    Mad,
+    /// The F/A-18E's SLAM-ER channels and seeker picture (`crate::slam_page`).
+    Slam,
+    /// The EA-18G's jammer pods (`crate::jam_page`).
+    Jam,
+    /// The Tornado's terrain page: the terrain following radar's picture of what lies ahead
+    /// over the route's vertical profile (`crate::tf_page`).
+    Tf,
+}
+
+/// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
+/// dipping sonar down or up, the trace's gain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AswOsb {
+    Mad,
+    Mark,
+    Dip,
+    Gain(i8),
 }
 
 /// The formats on the bottom bezel buttons, left to right.
@@ -103,6 +129,13 @@ pub const RADAR_FORMATS: [Format; 5] =
 pub const FOURTH_FORMATS: [Format; 5] =
     [Format::Eng, Format::Hsi, Format::Hsd, Format::Map, Format::Sms];
 
+/// The Tornado's back seat's centre display and the small one under it: the terrain page and
+/// the map on the first, the stores on the second.
+pub const TORNADO_THIRD_FORMATS: [Format; 5] =
+    [Format::Tf, Format::Map, Format::Hsi, Format::Hsd, Format::Sms];
+pub const TORNADO_FOURTH_FORMATS: [Format; 5] =
+    [Format::Sms, Format::Eng, Format::Hsi, Format::Map, Format::Hsd];
+
 /// The cargo jet's rows: the cargo page instead of the HARM display, the centre MFD's first.
 pub const CARGO_FORMATS: [Format; 5] =
     [Format::Hsd, Format::Cgo, Format::Tgp, Format::Map, Format::Sms];
@@ -115,7 +148,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 11] = [
+pub const ALL_FORMATS: [Format; 15] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -127,6 +160,10 @@ pub const ALL_FORMATS: [Format; 11] = [
     Format::Eng,
     Format::Rcs,
     Format::Cgo,
+    Format::Mad,
+    Format::Slam,
+    Format::Jam,
+    Format::Tf,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -158,6 +195,10 @@ impl Format {
             Format::Eng => "ENG",
             Format::Rcs => "RCS",
             Format::Cgo => "CGO",
+            Format::Mad => "MAD",
+            Format::Slam => "SLAM",
+            Format::Jam => "JAM",
+            Format::Tf => "TF",
         }
     }
 
@@ -168,7 +209,10 @@ impl Format {
 
     /// Formats with a cursor (or a pod) the slew controls move.
     pub fn soi_capable(self) -> bool {
-        matches!(self, Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr)
+        matches!(
+            self,
+            Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr | Format::Slam
+        )
     }
 
     /// The key that brings the format up (script `press=` lookups).
@@ -181,7 +225,11 @@ impl Format {
             | Format::Fcr
             | Format::Eng
             | Format::Rcs
-            | Format::Cgo => Action::Maps,
+            | Format::Cgo
+            | Format::Mad
+            | Format::Slam
+            | Format::Jam
+            | Format::Tf => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -216,14 +264,57 @@ pub const FCR_AZ_DEG: [f32; 3] = [60.0, 30.0, 10.0];
 const FCR_AZ_LABELS: [&str; 3] = ["A6", "A3", "A1"];
 pub const FCR_BARS: [u8; 3] = [4, 2, 1];
 const FCR_BAR_LABELS: [&str; 3] = ["4B", "2B", "1B"];
-/// The A-A radar's antenna elevation over the horizon: steps of `FCR_EL_STEP` degrees, at most
-/// `FCR_EL_MAX` steps up or down.
+/// The A-A radar's antenna elevation over the horizon (degrees): the EL buttons step it
+/// `FCR_EL_STEP`, the antenna keys move it `FCR_EL_RATE` a second, an axis sets it; at most
+/// `FCR_EL_MAX` up or down (the gimbals).
 pub const FCR_EL_STEP: f32 = 2.0;
-const FCR_EL_MAX: i8 = 10;
-const FCR_EL_LABELS: [&str; 21] = [
-    "-20", "-18", "-16", "-14", "-12", "-10", "-8", "-6", "-4", "-2", "0", "+2", "+4", "+6", "+8",
-    "+10", "+12", "+14", "+16", "+18", "+20",
-];
+pub const FCR_EL_MAX: f32 = 60.0;
+pub const FCR_EL_RATE: f32 = 10.0;
+/// The antenna elevation's readouts, whole degrees from -`FCR_EL_MAX` to +`FCR_EL_MAX`.
+static FCR_EL_LABELS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+    let max = FCR_EL_MAX as i32;
+    (-max..=max).map(|d| if d > 0 { format!("+{d}") } else { d.to_string() }).collect()
+});
+
+/// The antenna elevation's readout for `el` degrees.
+fn fcr_el_label(el: f32) -> &'static str {
+    let max = FCR_EL_MAX as i32;
+    &FCR_EL_LABELS[((el.round() as i32).clamp(-max, max) + max) as usize]
+}
+
+/// The antenna elevation after an EL button press (`d` up or down): the next whole step that
+/// way (on the steps again after a key or an axis left it between two).
+pub fn fcr_el_step(el: f32, d: i8) -> f32 {
+    let k = el / FCR_EL_STEP;
+    let next = if d > 0 { (k + 1e-3).floor() + 1.0 } else { (k - 1e-3).ceil() - 1.0 };
+    (next * FCR_EL_STEP).clamp(-FCR_EL_MAX, FCR_EL_MAX)
+}
+
+/// The ground map's synthetic aperture mode: a detailed picture of the patch of ground the
+/// cursor was on when it was switched on (`crate::ground_radar::SarPicture`), at one of three
+/// zoom levels; painted again from where the aircraft is now each time it is done, and moved
+/// to the ground lock when that changes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sar {
+    /// 1..=3: the patch `SAR_SIDES_M` across, painted in `SAR_SECONDS`.
+    pub level: u8,
+    /// The patch's middle (wu east, north) and the bearing up its picture (radians clockwise
+    /// from north: the radar's line of sight when its picture was started); None until the
+    /// radar has placed it (`ground_radar::sweep`).
+    pub at: Option<(DVec2, f64)>,
+    /// The ground lock as the radar last saw it (wu east, north): a new one moves the patch.
+    pub lock: Option<DVec2>,
+}
+
+/// The SAR patch's side (metres) and the seconds its picture takes to paint (and is painted
+/// again after), by zoom level; its side on the display (pixels). The closest level's cells are
+/// under 3 m: single vehicles show.
+pub const SAR_SIDES_M: [f64; 3] = [1600.0, 800.0, 400.0];
+pub const SAR_SECONDS: [f32; 3] = [1.0, 2.0, 4.0];
+pub const SAR_SIDE_PX: f32 = 140.0;
+/// The ground lock further than this (metres) from where it was a frame ago is another lock,
+/// not the tracked vehicle moving.
+const SAR_LOCK_JUMP_M: f64 = 30.0;
 
 #[derive(Debug, Clone)]
 pub struct AvionicsState {
@@ -263,21 +354,37 @@ pub struct AvionicsState {
     pub rcs: bool,
     /// The aircraft is the cargo jet (the CGO format).
     pub cargo: bool,
+    /// HARMs and SLAM-ERs are among the stores loaded (fired or not): their formats are offered
+    /// only then (`offered`).
+    pub harm_loaded: bool,
+    pub slam_loaded: bool,
+    /// Jammer pods are loaded (the JAM page).
+    pub jam_loaded: bool,
     /// The aircraft flown: its own engine instruments on the ENG format (`eng_page`).
     pub aircraft: crate::aircraft::AircraftKind,
+    /// The SLAM-ER page's channels (`crate::slam_page`).
+    pub slam: crate::slam_page::SlamPage,
+    /// The JAM page's pods (`crate::jam_page`).
+    pub jam: crate::jam_page::JamPage,
+    /// The MAD page: the trace's gain step, the towed body out, the dipping sonar down (`asw`).
+    pub mad_gain: u8,
+    pub mad_out: bool,
+    pub dip_down: bool,
     pub gm_range: usize,
     /// The radar in standby: not transmitting (either format).
     pub radar_standby: bool,
+    /// The ground map's SAR mode (None: the ordinary ground map).
+    pub sar: Option<Sar>,
     /// The ground map's cursor (display pixels) and the view it was last placed in (it stays
     /// on its ground point).
     pub gm_cursor: Vec2,
     gm_view: Option<HsdView>,
     /// The A-A radar's range, scan width and bars (indices into `FCR_RANGES_NM`, `FCR_AZ_DEG`,
-    /// `FCR_BARS`), antenna elevation (`FCR_EL_STEP` steps) and cursor (display pixels).
+    /// `FCR_BARS`), antenna elevation (degrees over the horizon) and cursor (display pixels).
     pub fcr_range: usize,
     pub fcr_az: usize,
     pub fcr_bars: usize,
-    pub fcr_el: i8,
+    pub fcr_el: f32,
     pub fcr_cursor: Vec2,
     /// The RCS page's range (index into `RCS_RANGES`).
     pub rcs_range: usize,
@@ -334,12 +441,15 @@ pub struct TgpState {
     clear: bool,
     /// CZ pressed: the pod is to hold the current steerpoint (`update_pod`, which has the route).
     cz: bool,
-    /// The vehicle (`Sim::units` index) the point track follows.
+    /// The gun or vehicle (`Sim::units` index) the point track follows.
     pub track: Option<usize>,
+    /// The player moved it this frame (slewed, locked, sent to a steerpoint or to the helmet
+    /// sight): a crew's other seat follows the pod as he has it (`gunner::share_pod`).
+    pub moved: bool,
 }
 
 impl TgpMode {
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             TgpMode::Slaved => "SLV",
             TgpMode::Area(_) => "AREA",
@@ -601,15 +711,24 @@ impl Default for AvionicsState {
             radar: false,
             rcs: false,
             cargo: false,
+            harm_loaded: true,
+            slam_loaded: false,
+            jam_loaded: false,
+            slam: default(),
+            jam: default(),
+            mad_gain: 1,
+            mad_out: false,
+            dip_down: false,
             aircraft: Default::default(),
             gm_range: 2,
             radar_standby: false,
+            sar: None,
             gm_cursor: centre - Vec2::Y * 20.0,
             gm_view: None,
             fcr_range: 2,
             fcr_az: 0,
             fcr_bars: 0,
-            fcr_el: 0,
+            fcr_el: 0.0,
             fcr_cursor: centre,
             rcs_range: 0,
             master: None,
@@ -688,29 +807,96 @@ impl AvionicsState {
         FCR_RANGES_NM[self.fcr_range.min(FCR_RANGES_NM.len() - 1)] * 1852.0
     }
 
-    /// The A-A radar's scan: its half width, bars and antenna elevation (radians).
+    /// The A-A radar's scan: its half width, bars and antenna elevation (radians; the top and
+    /// bottom bars kept inside the gimbals).
     pub fn fcr_scan(&self) -> crate::aa_radar::Scan {
+        use crate::aa_radar::{BAR_SPACING, GIMBAL};
+        let bars = FCR_BARS[self.fcr_bars.min(FCR_BARS.len() - 1)];
+        let reach = GIMBAL - (bars.max(1) - 1) as f32 / 2.0 * BAR_SPACING;
         crate::aa_radar::Scan {
             az_half: FCR_AZ_DEG[self.fcr_az.min(FCR_AZ_DEG.len() - 1)].to_radians(),
-            bars: FCR_BARS[self.fcr_bars.min(FCR_BARS.len() - 1)],
-            elevation: (self.fcr_el as f32 * FCR_EL_STEP).to_radians(),
+            bars,
+            elevation: self.fcr_el.to_radians().clamp(-reach, reach),
         }
+    }
+
+    /// Moves the A-A radar's antenna: to `axis` (-1..1 the whole range) when an antenna axis
+    /// moved, then `rate` (-1..1, the antenna keys held) of `FCR_EL_RATE` for `dt` seconds.
+    pub fn move_antenna(&mut self, axis: Option<f32>, rate: f32, dt: f32) {
+        if let Some(v) = axis {
+            self.fcr_el = v.clamp(-1.0, 1.0) * FCR_EL_MAX;
+        }
+        self.fcr_el = (self.fcr_el + rate * FCR_EL_RATE * dt).clamp(-FCR_EL_MAX, FCR_EL_MAX);
     }
 
     /// The formats on an MFD's bottom bezel buttons.
     pub fn formats(&self, side: MfdSide) -> [Format; 5] {
-        self.rows[index(side)].unwrap_or_else(|| formats(side, self.radar, self.cargo))
+        self.rows[index(side)].unwrap_or_else(|| {
+            let mut row = formats(side, self.radar, self.cargo);
+            // The F/A-18E's right DDI: the SLAM-ER page instead of the map.
+            if side == MfdSide::Right && self.offered(Format::Slam) {
+                row[3] = Format::Slam;
+            }
+            // The EA-18G's: the JAM page there, and first on the big centre display.
+            if side == MfdSide::Right && self.offered(Format::Jam) {
+                row[3] = Format::Jam;
+            }
+            if side == MfdSide::Third && self.offered(Format::Jam) {
+                row[0] = Format::Jam;
+            }
+            // The Tornado's: the terrain page instead of the pod's on the pilot's display
+            // (the left MFD; the back seat has the pod on his right one), first on the back
+            // seat's centre display, the stores first on his small one.
+            if self.has(Format::Tf) {
+                match side {
+                    MfdSide::Left => row[3] = Format::Tf,
+                    MfdSide::Third => row = TORNADO_THIRD_FORMATS,
+                    MfdSide::Fourth => row = TORNADO_FOURTH_FORMATS,
+                    MfdSide::Right => {}
+                }
+            }
+            row
+        })
     }
 
     /// The formats the format menu offers: all of them, the radar's with the radar only, the
-    /// RCS page on the stealth types only.
+    /// RCS page on the stealth types only, the weapons' pages with those weapons loaded.
     pub fn available(&self) -> impl Iterator<Item = Format> + '_ {
-        ALL_FORMATS.into_iter().filter(|&f| self.has(f))
+        ALL_FORMATS.into_iter().filter(|&f| self.offered(f))
+    }
+
+    /// The aircraft has format `f` and it applies to the stores loaded: the HARM display with
+    /// HARMs or Sidearms, the SLAM page with SLAM-ERs. A bottom button with a format not offered is blank.
+    pub fn offered(&self, f: Format) -> bool {
+        self.has(f)
+            && (f != Format::Harm || self.harm_loaded)
+            && (f != Format::Slam || self.slam_loaded)
+            && (f != Format::Jam || self.jam_loaded)
+    }
+
+    /// The stores loaded changed (a new flight, a rearm): the weapons' formats come and go as
+    /// with `set_radar`, the rows keeping their buttons (blank while not offered).
+    pub fn set_stores(&mut self, harm: bool, slam: bool, jam: bool) {
+        let old = self.clone();
+        self.harm_loaded = harm;
+        self.slam_loaded = slam;
+        self.jam_loaded = jam;
+        self.refit(&old);
+        // The jammer pods aboard: the JAM page up on the centre display.
+        if jam && !old.jam_loaded && self.mfds > 2 && self.shown(Format::Jam).is_none() {
+            self.formats[index(MfdSide::Third)] = Format::Jam;
+        }
     }
 
     /// The aircraft has format `f`.
     pub fn has(&self, f: Format) -> bool {
-        (!f.radar() || self.radar) && (f != Format::Rcs || self.rcs) && (f != Format::Cgo || self.cargo)
+        (!f.radar() || self.radar)
+            && (f != Format::Rcs || self.rcs)
+            && (f != Format::Cgo || self.cargo)
+            && (f != Format::Mad || self.aircraft.seahawk())
+            && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
+            && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
+            && (f != Format::Tf || self.aircraft == crate::aircraft::AircraftKind::Tornado)
     }
 
     /// F3: the left MFD's next map format (HSD, MAP, HARM, FCR, GM) along its bottom row, one
@@ -722,6 +908,7 @@ impl AvionicsState {
         let at = row.iter().position(|&f| f == now).unwrap_or(row.len() - 1);
         (1..=row.len()).map(|k| row[(at + k) % row.len()]).find(|&f| {
             matches!(f, Format::Hsd | Format::Map | Format::Harm | Format::Gm | Format::Fcr)
+                && self.offered(f)
                 && f != now
                 && self.shown(f).is_none_or(|s| s == MfdSide::Left)
         })
@@ -780,6 +967,24 @@ impl AvionicsState {
 
     /// The AC-130's displays at the start: the targeting pod (its guns' sight) on the left
     /// centre MFD, the SOI, the HSD on the right.
+    /// The MH-60R: the MAD page instead of the HARM display on the right MFD, up there.
+    pub fn seahawk_start(&mut self) {
+        self.rows[index(MfdSide::Right)] =
+            Some([Format::Hsd, Format::Mad, Format::Tgp, Format::Map, Format::Sms]);
+        self.formats[1] = Format::Mad;
+        self.menu = [None; 4];
+        self.fix_soi();
+    }
+
+    /// The Tornado's displays at the start: the HSD before the pilot (his one display, the back
+    /// seat's left), the pod on the back seat's right display, the terrain page on his centre
+    /// one and the stores on the small one.
+    pub fn tornado_start(&mut self) {
+        self.formats = [Format::Hsd, Format::Tgp, Format::Tf, Format::Sms];
+        self.menu = [None; 4];
+        self.fix_soi();
+    }
+
     pub fn gunship_start(&mut self) {
         self.formats[0] = Format::Tgp;
         self.formats[1] = Format::Hsd;
@@ -793,11 +998,11 @@ impl AvionicsState {
     fn refit(&mut self, old: &AvionicsState) {
         self.keep_rows(old);
         for &side in self.sides() {
-            if !self.has(self.format(side)) {
+            if !self.offered(self.format(side)) {
                 let g = std::iter::once(Format::Harm)
                     .chain(self.formats(side))
                     .chain(self.available())
-                    .find(|&g| self.shown(g).is_none())
+                    .find(|&g| self.offered(g) && self.shown(g).is_none())
                     .unwrap_or(Format::Map);
                 self.formats[index(side)] = g;
             }
@@ -868,6 +1073,8 @@ impl AvionicsState {
         match self.mfds {
             4 => &[MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth],
             3 => &[MfdSide::Left, MfdSide::Right, MfdSide::Third],
+            // The Tornado pilot's one head-down display.
+            1 => &[MfdSide::Left],
             _ => &[MfdSide::Left, MfdSide::Right],
         }
     }
@@ -877,7 +1084,7 @@ impl AvionicsState {
         self.sides().iter().copied().find(|&s| self.format(s) == f)
     }
 
-    /// The cockpit's MFD count (2..=4). The third and fourth MFDs come up on their bottom row's
+    /// The cockpit's MFD count (2..=4; 1: the left one only). The third and fourth MFDs come up on their bottom row's
     /// first format (the HSI, the engines), or the first one no MFD left of them shows.
     pub fn set_mfds(&mut self, mfds: usize) {
         self.mfds = mfds;
@@ -888,7 +1095,7 @@ impl AvionicsState {
                 .formats(side)
                 .into_iter()
                 .chain(self.available())
-                .find(|f| !shown[..i].contains(f))
+                .find(|f| self.offered(*f) && !shown[..i].contains(f))
                 .unwrap_or(Format::Map);
             self.formats[i] = f;
         }
@@ -920,10 +1127,12 @@ impl AvionicsState {
         self.fix_soi();
     }
 
-    /// Shows a format, on the right MFD unless it is up already.
+    /// Shows a format, on the right MFD (the only one where there is no other) unless it is up
+    /// already.
     pub fn show(&mut self, f: Format) {
         if self.shown(f).is_none() {
-            self.select(MfdSide::Right, f);
+            let side = if self.mfds == 1 { MfdSide::Left } else { MfdSide::Right };
+            self.select(side, f);
         }
     }
 
@@ -949,6 +1158,13 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         // (pressed on the menu, back to the format).
         MfdCmd::Row(side, k) => {
             let f = av.formats(side)[k as usize];
+            // An unused (blank) button: the format menu, to put a format on it (pressed on its
+            // menu, the menu closes).
+            if !av.offered(f) {
+                let i = index(side);
+                av.menu[i] = if av.menu[i] == Some(k) { None } else { Some(k) };
+                return;
+            }
             match av.menu(side) {
                 Some(m) if m == k => av.menu[index(side)] = None,
                 None if av.format(side) == f => av.menu[index(side)] = Some(k),
@@ -1003,6 +1219,15 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 (av.gm_range as i32 + d as i32).clamp(0, GM_RANGES.len() as i32 - 1) as usize
         }
         MfdCmd::RadarStandby => av.radar_standby = !av.radar_standby,
+        // SAR: on at the cursor, then its two closer zoom levels, then the ground map again.
+        MfdCmd::GmSar => {
+            av.sar = match av.sar {
+                None => Some(Sar { level: 1, at: None, lock: None }),
+                Some(s) if s.level < 3 => Some(Sar { level: s.level + 1, ..s }),
+                Some(_) => None,
+            };
+            av.gm_view = None;
+        }
         MfdCmd::FcrRange(d) => {
             av.fcr_range =
                 (av.fcr_range as i32 + d as i32).clamp(0, FCR_RANGES_NM.len() as i32 - 1) as usize
@@ -1013,7 +1238,7 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         }
         MfdCmd::FcrAz => av.fcr_az = (av.fcr_az + 1) % FCR_AZ_DEG.len(),
         MfdCmd::FcrBars => av.fcr_bars = (av.fcr_bars + 1) % FCR_BARS.len(),
-        MfdCmd::FcrElevation(d) => av.fcr_el = (av.fcr_el + d).clamp(-FCR_EL_MAX, FCR_EL_MAX),
+        MfdCmd::FcrElevation(d) => av.fcr_el = fcr_el_step(av.fcr_el, d),
         MfdCmd::MapZoom(d) => {
             state.map_zoom = (state.map_zoom + d as i32).clamp(2, state.max_map_zoom());
             raster.invalidate();
@@ -1048,6 +1273,13 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         MfdCmd::Ripple(d) => {
             av.ripple = (av.ripple as i32 + d as i32).clamp(1, RIPPLE_MAX as i32) as u8;
         }
+        MfdCmd::Asw(AswOsb::Gain(d)) => {
+            av.mad_gain = (av.mad_gain as i32 + d as i32).clamp(0, 3) as u8;
+        }
+        // The rest are the crew's sensor commands (`asw::mad::osb`).
+        MfdCmd::Asw(_) => {}
+        MfdCmd::Slam(o) => av.slam.apply(o),
+        MfdCmd::Jam(o) => av.jam.apply(o),
         MfdCmd::Burst(d) => {
             av.burst = (av.burst as i32 + d as i32).clamp(0, BURST_FT.len() as i32 - 1) as usize;
         }
@@ -1129,6 +1361,12 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         let k = slot - 5;
         let g = av.formats(side)[k as usize];
         let lit = menu.map_or(f == g, |m| m == k);
+        // A format not offered (a weapon's page without that weapon, or none on this
+        // aircraft): an unlabelled button that opens the format menu to put a format on it
+        // (lit while its menu is open).
+        if !av.offered(g) {
+            return Some(("", Cmd(MfdCmd::Row(side, k)), menu == Some(k)));
+        }
         return Some((g.label(), Cmd(MfdCmd::Row(side, k)), lit));
     }
     // The format menu: every format down the sides (the one on the button it came from lit).
@@ -1158,6 +1396,16 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
             Cmd(MfdCmd::RadarStandby),
             av.radar_standby,
         ),
+        (Format::Gm, 10) => (
+            match av.sar.map(|s| s.level) {
+                None => "SAR",
+                Some(1) => "SAR1",
+                Some(2) => "SAR2",
+                Some(_) => "SAR3",
+            },
+            Cmd(MfdCmd::GmSar),
+            av.sar.is_some(),
+        ),
         (Format::Gm, 1) => ("RNG-", Cmd(MfdCmd::GmRange(-1)), false),
         (Format::Gm, 2) => (GM_RANGE_LABELS[av.gm_range], Readout, false),
         (Format::Gm, 3) => ("RNG+", Cmd(MfdCmd::GmRange(1)), false),
@@ -1175,11 +1423,16 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         (Format::Fcr, 13) => (FCR_AZ_LABELS[av.fcr_az], Cmd(MfdCmd::FcrAz), false),
         (Format::Fcr, 14) => (FCR_BAR_LABELS[av.fcr_bars], Cmd(MfdCmd::FcrBars), false),
         (Format::Fcr, 15) => ("EL+", Cmd(MfdCmd::FcrElevation(1)), false),
-        (Format::Fcr, 16) => (FCR_EL_LABELS[(av.fcr_el + FCR_EL_MAX) as usize], Readout, false),
+        (Format::Fcr, 16) => (fcr_el_label(av.fcr_el), Readout, false),
         (Format::Fcr, 17) => ("EL-", Cmd(MfdCmd::FcrElevation(-1)), false),
         (Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr, 4) => soi,
         // The cargo page: the ramp up or down (the bay doors' key).
         (Format::Cgo, 0) => ("RAMP", OsbFn::Action(crate::input::Action::BayDoors), false),
+        (Format::Mad, 0) => ("MAD", Cmd(MfdCmd::Asw(AswOsb::Mad)), av.mad_out),
+        (Format::Mad, 1) => ("MARK", Cmd(MfdCmd::Asw(AswOsb::Mark)), false),
+        (Format::Mad, 2) => ("DIP", Cmd(MfdCmd::Asw(AswOsb::Dip)), av.dip_down),
+        (Format::Mad, 3) => ("GN-", Cmd(MfdCmd::Asw(AswOsb::Gain(-1))), false),
+        (Format::Mad, 4) => ("GN+", Cmd(MfdCmd::Asw(AswOsb::Gain(1))), false),
         (Format::Rcs, 1) => ("RNG-", Cmd(MfdCmd::RcsRange(-1)), false),
         (Format::Rcs, 2) => (RCS_RANGE_LABELS[av.rcs_range], Readout, false),
         (Format::Rcs, 3) => ("RNG+", Cmd(MfdCmd::RcsRange(1)), false),
@@ -1226,6 +1479,8 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
             (SPACING_LABELS[av.ripple_spacing.min(SPACING_LABELS.len() - 1)], Readout, false)
         }
         (Format::Sms, 17) if !av.sms_ord => ("SPC-", Cmd(MfdCmd::RippleSpacing(-1)), false),
+        (Format::Slam, _) => return crate::slam_page::osb(slot, s),
+        (Format::Jam, _) => return crate::jam_page::osb(slot, s),
         (Format::Hsi, 0) => ("WP-", Action(A::LastWaypoint), false),
         (Format::Hsi, 1) => ("WP+", Action(A::NextWaypoint), false),
         _ => return None,
@@ -1251,8 +1506,40 @@ const YELLOW: u8 = 17;
 const AMBER: u8 = 18;
 const DEEP_RED: u8 = 16;
 
-/// Draws an MFD with the modern avionics.
+/// How far down (canvas pixels) a screen taller than the `HIRES` canvas (the F-117A's square
+/// side MFDs) shows the page: in its middle, at its own shape.
+pub fn tall_offset(h: usize) -> usize {
+    h.saturating_sub(HIRES.1) / 2
+}
+
+/// Draws an MFD with the modern avionics. On a taller screen the page is drawn at the `HIRES`
+/// shape in its middle (everything on it works in `HIRES` pixels), the bezel labels along the
+/// whole screen's edges, next to their buttons.
 pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
+    let off = tall_offset(c.h);
+    if off == 0 {
+        draw_page(p, side, c, art, fonts, true);
+        return;
+    }
+    let mut page = Canvas::scaled(c.w, HIRES.1, c.scale);
+    draw_page(p, side, &mut page, art, fonts, false);
+    c.clear(if p.camera_see_through(side) { 0 } else { BLACK });
+    c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, off as i32);
+    draw_labels(c, side, &p.state);
+    if p.state.av.soi_format() == Some(p.state.av.format(side)) && p.state.av.menu(side).is_none() {
+        c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
+    }
+}
+
+/// Draws a format's page, with its bezel labels and the SOI frame when `edges`.
+fn draw_page(
+    p: &MfdParams,
+    side: MfdSide,
+    c: &mut Canvas,
+    art: &CockpitArt,
+    fonts: &Fonts,
+    edges: bool,
+) {
     let s = &p.state;
     let av = &s.av;
     let f = av.format(side);
@@ -1261,7 +1548,9 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
     // The format menu: just the formats along the sides.
     if av.menu(side).is_some() {
         c.clear(BLACK);
-        draw_labels(c, side, s);
+        if edges {
+            draw_labels(c, side, s);
+        }
         return;
     }
     match f {
@@ -1272,7 +1561,11 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
         Format::Fcr => draw_fcr(p, c, ac, soi),
         Format::Hsi => draw_hsi_page(p, c, fonts),
         Format::Rcs => draw_rcs_page(p, c),
+        Format::Mad => crate::asw::mad::draw(c, &p.mad, p.state.av.mad_gain),
         Format::Cgo => crate::cargo_page::draw(c, p.cues.drop.as_ref(), crate::hud::blink(&p.time)),
+        Format::Slam => crate::slam_page::draw(p, c, p.camera_see_through(side)),
+        Format::Jam => crate::jam_page::draw(p, c),
+        Format::Tf => crate::tf_page::draw(p, c),
         Format::Sms if !av.sms_ord => draw_sms(p, c),
         _ => {
             // The classic pages, between the label bands.
@@ -1307,10 +1600,29 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
             }
         }
     }
-    draw_labels(c, side, s);
-    if soi {
-        c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
+    if let Some(notice) = &s.weapon_notice {
+        draw_notice(c, notice);
     }
+    if edges {
+        draw_labels(c, side, s);
+        if soi {
+            c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
+        }
+    }
+}
+
+/// A short notice across a page's lower part (the Tornado's: the weapon just selected) in a
+/// black box with a frame, over whatever the page shows.
+fn draw_notice(c: &mut Canvas, text: &str) {
+    let (w, h) = (c.w as f32, c.h as f32);
+    let th = 9.0;
+    let width = crate::font::stroke_width(text, th) + 2.0 * th;
+    let mid = Vec2::new(w / 2.0, 0.70 * h);
+    let (x0, y0) = ((mid.x - width / 2.0).round() as i32, (mid.y - th).round() as i32);
+    let (bw, bh) = (width.round() as i32, (2.0 * th).round() as i32);
+    c.fill_rect(x0, y0, bw, bh, BLACK);
+    c.rect(x0, y0, bw, bh, WHITE);
+    crate::font::stroke_text_at(c, mid.x, mid.y, text, th, 1.2, WHITE, crate::font::Align::Centre);
 }
 
 /// Glyph height of the bezel labels (the stroke font, sharp at the canvas' resolution).
@@ -1326,7 +1638,12 @@ fn draw_labels(c: &mut Canvas, side: MfdSide, s: &MfdState) {
         let Some((label, _, lit)) = osb(side, slot, s) else { continue };
         let (edge, k) = crate::mfd::osb_edge(slot);
         let k = k as i32;
-        let w = crate::font::stroke_width(label, LABEL_GLYPH).ceil() as i32;
+        // (An unassigned bottom button's lit box marks the one the format menu is for.)
+        let w = if label.is_empty() {
+            h
+        } else {
+            crate::font::stroke_width(label, LABEL_GLYPH).ceil() as i32
+        };
         // Vertical middles: of the label bands, and of the side buttons (clear of the bands).
         let row = ((c.h as i32 * (2 * k + 1)) / 10)
             .clamp(BAND + 2 + h / 2, c.h as i32 - BAND - 2 - h / 2);
@@ -1699,7 +2016,8 @@ pub fn draw_hsi_page(p: &MfdParams, c: &mut Canvas, fonts: &Fonts) {
     // Readouts: a caption over each value, left and right of the rose.
     let km = steer.map(|w| ((w - own).length() * WU / 1000.0) as f32);
     let t = p.clock.start_seconds + p.clock.elapsed.unwrap_or(a.time);
-    let ms = a.knots() * 0.5144;
+    // The ground speed: the ETA goes by it.
+    let ms = a.ground_knots() * 0.5144;
     let deg = |b: Option<f32>| {
         b.map_or("---".to_string(), |b| {
             format!("{:03}", (b.to_degrees().rem_euclid(360.0).round() as i32) % 360)
@@ -1721,9 +2039,28 @@ pub fn draw_hsi_page(p: &MfdParams, c: &mut Canvas, fonts: &Fonts) {
             }),
         ),
     ];
-    let right = [("BRG", deg(bearing)), ("CRS", deg(course)), ("GS", format!("{:.0}", a.knots()))];
-    for (row, ((lc, lv), (rc, rv))) in left.iter().zip(&right).enumerate() {
-        let y = BAND + 8 + row as i32 * 46;
+    let right =
+        [("BRG", deg(bearing)), ("CRS", deg(course)), ("GS", format!("{:.0}", a.ground_knots()))];
+    // Below: the wind (mean, at the aircraft's height) and the true airspeed.
+    let wind = p.weather.as_ref().map_or("---".to_string(), |w| {
+        let air =
+            w.mean_air(a.altitude - a.ground_altitude) + Vec3::new(w.outflow.x, 0.0, -w.outflow.y);
+        let kt = air.xz().length() / crate::wind::KNOT_MS;
+        if kt < 2.0 {
+            "CALM".to_string()
+        } else {
+            // From: opposite to where the air goes (east x, north -z).
+            let from = (-air.x).atan2(air.z).to_degrees().rem_euclid(360.0).round() as i32 % 360;
+            format!("{from:03}/{kt:.0}")
+        }
+    });
+    let bottom = [(("WND", wind), ("TAS", format!("{:.0}", a.knots())))];
+    // Four rows down each side, spread over the page's height.
+    let (top, last) = (BAND + 8, c.h as i32 - BAND - 8 - 24);
+    let step = ((last - top) / 3).min(46);
+    let rows = left.iter().zip(&right).chain(bottom.iter().map(|(l, r)| (l, r)));
+    for (row, ((lc, lv), (rc, rv))) in rows.enumerate() {
+        let y = top + row as i32 * step;
         for (x, caption, value, align_right) in [(4, lc, lv, false), (c.w as i32 - 4, rc, rv, true)]
         {
             for (dy, text, colour) in [(0, caption.to_string(), GREY), (12, value.clone(), GREEN)] {
@@ -1827,9 +2164,67 @@ pub fn hsd_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Optio
 /// The ground map's view for the aircraft (None without one).
 pub fn gm_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Option<HsdView> {
     let (a, pos) = ac?;
+    if let Some(view) = av.sar_view() {
+        return Some(view);
+    }
     let (e, n, _) = bevy_to_wu(pos.0);
     let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
     Some(HsdView::wedge(DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km(), size))
+}
+
+impl AvionicsState {
+    /// The SAR picture's view, once the radar has placed its patch: the patch's middle in the
+    /// middle of the display, the radar's line of sight up, `SAR_SIDE_PX` across (`radius`:
+    /// half its side).
+    pub fn sar_view(&self) -> Option<HsdView> {
+        let sar = self.sar?;
+        let (centre, heading) = sar.at?;
+        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        Some(HsdView {
+            own: centre,
+            heading,
+            origin: Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0),
+            scale: SAR_SIDE_PX as f64 / (side / WU),
+            radius: SAR_SIDE_PX / 2.0,
+        })
+    }
+
+    /// The radar places the SAR patch just switched on: on the ground under the cursor, the
+    /// line of sight from the aircraft (`own`, wu) up; the cursor goes to its middle. `lock`
+    /// is the ground lock there is already.
+    pub fn place_sar(&mut self, own: DVec2, wedge: HsdView, lock: Option<DVec2>) {
+        let Some(sar) = self.sar.as_mut().filter(|s| s.at.is_none()) else { return };
+        let centre = wedge.to_world(self.gm_cursor);
+        let d = centre - own;
+        sar.at = Some((centre, d.x.atan2(d.y)));
+        sar.lock = lock;
+        self.gm_cursor = Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0);
+        self.gm_view = None;
+    }
+
+    /// The SAR patch follows the ground lock (`lock`, wu) and the aircraft (`own`, wu): a new
+    /// lock (not the one there was a little further on, a vehicle's) moves the patch's middle
+    /// to it at once; when the picture is `done`, the next one is of the lock (if there is
+    /// one) as seen from where the aircraft is now. True if a new picture is to be started.
+    pub fn follow_sar(&mut self, own: DVec2, lock: Option<DVec2>, done: bool) -> bool {
+        let Some(sar) = self.sar.as_mut() else { return false };
+        let Some((centre, heading)) = sar.at else { return false };
+        let new = match (lock, sar.lock) {
+            (Some(now), Some(was)) => now.distance(was) * WU > SAR_LOCK_JUMP_M,
+            (Some(_), None) => true,
+            _ => false,
+        };
+        sar.lock = lock;
+        if !new && !done {
+            return false;
+        }
+        let centre = lock.unwrap_or(centre);
+        let d = centre - own;
+        // (Right over it there is no line of sight to turn the picture to.)
+        let heading = if d.length() * WU > 50.0 { d.x.atan2(d.y) } else { heading };
+        sar.at = Some((centre, heading));
+        true
+    }
 }
 
 /// The HARM display's scope: centre and radius.
@@ -1866,6 +2261,41 @@ fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, so
     c.clear(0);
     let o = view.origin;
     let r = view.radius;
+    if let Some(sar) = av.sar.filter(|_| av.sar_view().is_some()) {
+        // The SAR picture (`gm_backdrop`'s) in its frame: its size and how far it is painted
+        // over it, north's mark in its corner.
+        c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        let size = if side < 1000.0 {
+            format!("SAR {side:.0} M")
+        } else {
+            format!("SAR {:.1} KM", side / 1000.0)
+        };
+        // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
+        let top = o.y - r + 6.0;
+        stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+        match radar.sar_progress().filter(|_| radar.on) {
+            Some(k) if k < 1.0 => {
+                let pct = format!("PAINT {:.0}", k * 100.0);
+                stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            }
+            Some(_) => {}
+            None => {
+                let label = if av.radar_standby { "STBY" } else { "NO RAD" };
+                stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
+            }
+        }
+        let n = o + Vec2::new(r + 12.0, -r + 14.0);
+        let d = view.dir(0.0);
+        c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
+        let side_ = Vec2::new(-d.y, d.x);
+        c.triangle([n + d * 8.0, n + d * 3.0 + side_ * 3.0, n + d * 3.0 - side_ * 3.0], GREEN);
+        gm_symbols(p, c, view);
+        if soi {
+            draw_cursor(c, av.gm_cursor);
+        }
+        return;
+    }
     let half = crate::ground_radar::SCAN_HALF;
     let at = |az: f32, k: f32| o + Vec2::new(az.sin(), -az.cos()) * r * k;
     // The arcs are drawn from the display's +x axis, clockwise (y down).
@@ -1912,8 +2342,13 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let (o, r) = (view.origin, view.radius);
     let half = crate::ground_radar::SCAN_HALF;
     // The steerpoints (the current one ringed).
+    // (The SAR picture's square, else the scope's wedge.)
+    let sar = av.sar_view().is_some();
     let in_scope = |q: Vec2| {
         let d = q - o;
+        if sar {
+            return d.x.abs() <= r && d.y.abs() <= r;
+        }
         d.length() <= r && d.y < 0.0 && d.x.abs() <= -d.y * half.tan()
     };
     for (i, w) in p.waypoints.points.iter().enumerate() {
@@ -1952,7 +2387,12 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
     }
     // Own aircraft at the apex.
-    c.triangle([o + Vec2::new(0.0, -5.0), o + Vec2::new(-4.0, 3.0), o + Vec2::new(4.0, 3.0)], CYAN);
+    if !sar {
+        c.triangle(
+            [o + Vec2::new(0.0, -5.0), o + Vec2::new(-4.0, 3.0), o + Vec2::new(4.0, 3.0)],
+            CYAN,
+        );
+    }
 }
 
 /// The A-A radar's B-scope: its top left and bottom right corners on the display (azimuth
@@ -2069,9 +2509,17 @@ fn draw_fcr(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
         let (low, high) = scan.coverage();
         let alt = |el: f32| ((pos.0.y as f32 + r * el.tan()) * FT / 1000.0).round() as i32;
         let at = cursor + Vec2::new(6.0, 0.0);
-        stroke_text_at(c, at.x, at.y - 5.0, &alt(high).to_string(), 6.0, 1.0, WHITE, Align::Left);
-        stroke_text_at(c, at.x, at.y + 5.0, &alt(low).to_string(), 6.0, 1.0, WHITE, Align::Left);
+        for (kft, dy) in [(alt(high), -5.0), (alt(low), 5.0)] {
+            let colour = cover_colour(kft);
+            stroke_text_at(c, at.x, at.y + dy, &kft.to_string(), 6.0, 1.0, colour, Align::Left);
+        }
     }
+}
+
+/// The colour of an altitude the scan covers at the cursor (thousands of feet): red below
+/// sea level.
+fn cover_colour(kft: i32) -> u8 {
+    if kft < 0 { RED } else { WHITE }
 }
 
 /// The A-A radar's search bricks (old ones dimmer, friendly ones green) and the locked
@@ -2084,6 +2532,19 @@ fn fcr_contacts(
     at: impl Fn(f32, f32) -> Vec2,
 ) {
     use crate::aa_radar::GIMBAL;
+    // Jammers' strobes: a dashed line up their bearing, JAM over it.
+    for s in &radar.strobes {
+        if s.az.abs() > GIMBAL {
+            continue;
+        }
+        let colour = if s.age > radar.frame { GREY } else { WHITE };
+        for k in 0..14 {
+            let (a, b) = (k as f32 / 14.0, (k as f32 + 0.55) / 14.0);
+            c.stroke(at(s.az, a), at(s.az, b), 1.2, colour);
+        }
+        let top = at(s.az, 1.0);
+        stroke_text_at(c, top.x, top.y + 9.0, "JAM", 6.0, 1.0, colour, Align::Centre);
+    }
     for b in &radar.bricks {
         let k = b.range / range;
         if k > 1.0 || b.az.abs() > GIMBAL {
@@ -2125,6 +2586,17 @@ pub fn gm_backdrop(
     }
     let view = gm_view(av, p.aircraft.single().ok())?;
     let radar = p.radar.as_deref()?;
+    // On a taller screen: the page's picture in its middle (`tall_offset`).
+    let page_h = (HIRES.1 as f32 * scale).round() as usize;
+    if ph > page_h {
+        let page = gm_backdrop(p, side, None, pw, page_h, scale)?;
+        let off =
+            (tall_offset((ph as f32 / scale).round() as usize) as f32 * scale).round() as usize;
+        let mut rgba = vec![0; pw * ph * 4];
+        let row = pw * 4;
+        rgba[off * row..(off + page_h) * row].copy_from_slice(&page.rgba);
+        return Some(std::sync::Arc::new(crate::canvas::Picture { w: pw, h: ph, rgba }));
+    }
     let mut pic = prev.filter(|pic| pic.w == pw && pic.h == ph).unwrap_or_else(|| {
         std::sync::Arc::new(crate::canvas::Picture { w: pw, h: ph, rgba: vec![0; pw * ph * 4] })
     });
@@ -2139,6 +2611,10 @@ pub fn gm_backdrop(
             std::sync::Arc::get_mut(&mut pic).unwrap()
         }
     };
+    if av.sar_view().is_some() {
+        radar.draw_sar(&view, scale, pic_mut);
+        return Some(pic);
+    }
     radar.draw(&view, scale, pic_mut);
     // The zoomed window's picture, inside its frame.
     if av.soi_format() == Some(Format::Gm) && av.zoom_window() {
@@ -2212,8 +2688,8 @@ fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                 }
             }
             ContactKind::Ship => {
-                // A hull with its superstructure.
-                let colour = if k.friendly { GREEN } else { RED };
+                // A hull with its superstructure, friendly ones blue.
+                let colour = if k.friendly { BLUE } else { RED };
                 c.polyline(
                     &[
                         q + Vec2::new(-7.0, -1.0),
@@ -2675,14 +3151,14 @@ pub struct Unlock;
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PodDesignate(pub i32, pub i32);
 
-/// The targeting pod locks this ground unit (a vehicle it tracks; `Sim::units` index).
+/// The targeting pod locks this ground unit (a gun or vehicle it tracks; `Sim::units` index).
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PodTrack(pub usize);
 
 /// The targeting pod: slewed as the SOI, tracking; "lock cursor target" locks the ground point
 /// it holds (then it follows the lock).
 #[allow(clippy::too_many_arguments)]
-fn update_pod(
+pub(crate) fn update_pod(
     time: Res<Time>,
     controls: Res<FlightControls>,
     mut actions: MessageReader<ActionEvent>,
@@ -2700,18 +3176,18 @@ fn update_pod(
     mut locks: MessageWriter<LockRequest>,
     (waypoints, theater): (Res<crate::hud::Waypoints>, Option<Res<crate::world::Theater>>),
 ) {
-    let (mut lock, mut clear) = (false, false);
+    let (mut lock, mut clear, mut to_helmet) = (false, false, false);
     for ActionEvent(a) in actions.read() {
         lock |= *a == Action::LockCursor;
         clear |= *a == Action::ClearTarget;
+        to_helmet |= *a == Action::PodToHelmet;
     }
+    state.av.tgp.moved = false;
     let Ok((a, pos)) = aircraft.single() else { return };
     // The helmet sight, with a helmet-mounted display: the gunship's slaved pod follows it
     // whether its page is up or not (the page shows what it looks at), the Sidewinder seeker
-    // too.
-    // (Not in a gunner's cockpit: the AH-64's gunner lays the gun with the TADS.)
-    let helmet =
-        settings.aircraft.spec().hmd != crate::aircraft::Hmd::None && !settings.gunner_cockpit;
+    // too; a gunner's seat's as the pilot's (his turret gun slaved to it, or to the pod).
+    let helmet = settings.aircraft.spec().hmd != crate::aircraft::Hmd::None;
     let sight = helmet_sight(&eyes, view.view).filter(|_| helmet);
     let body = sight.map(|d| {
         let d = a.orientation.inverse() * d;
@@ -2734,23 +3210,24 @@ fn update_pod(
     }
     let shown = state.camera_shown();
     let looking = if turret {
-        slaved_sight(combat.as_deref(), origin)
+        slaved_sight(combat.as_deref(), origin, theater.as_deref())
             .or(state.av.helmet)
             .or_else(|| Some(a.orientation * pod_dir(0.0, -0.05)))
     } else {
         camera.single().ok().filter(|_| shown && info.live).map(|t| t.forward().as_vec3())
     };
-    // The flat world or the deck under the aircraft, and the hills.
-    let ground = Terrain {
-        y: crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y,
-        hills: theater.map(|t| t.hills.clone()).unwrap_or_default(),
-    };
-    // Over the hills the aircraft's own ground is theirs: the plane under them is the flat world.
-    let ground = if ground.hills.ground_m(pos.0.x, -pos.0.z) > 0.0 {
-        Terrain { y: 0.0, ..ground }
-    } else {
-        ground
-    };
+    let ground = pod_terrain(a, pos.0, theater.as_deref());
+    // The pod to where the helmet sight looks, as if slewed there (it settles into a point
+    // track, onto a unit there).
+    if to_helmet && let Some(d) = state.av.helmet {
+        let tgp = &mut state.av.tgp;
+        tgp.mode = TgpMode::Area(
+            ground_hit(origin, d, &ground).unwrap_or(origin + d.as_dvec3() * POD_SKY),
+        );
+        tgp.track = None;
+        tgp.idle = 0.0;
+        tgp.moved = true;
+    }
     // CZ: point track on the current steerpoint, the pod the SOI to slew on from there.
     let mut cz = false;
     if std::mem::take(&mut state.av.tgp.cz)
@@ -2784,7 +3261,8 @@ fn update_pod(
         Vec2::ZERO
     };
     let tgp = &mut state.av.tgp;
-    // A point track on a vehicle follows it, until slewed off or it is gone.
+    tgp.moved |= cz || slew.length() > 0.05 || (lock && soi) || (clear && !turret);
+    // A point track on a unit follows it, until slewed off or it is gone.
     if let Some(k) = tgp.track {
         let at = combat.as_deref().and_then(|c| vehicle_at(c, k, &ground));
         match (tgp.mode, at) {
@@ -2795,7 +3273,7 @@ fn update_pod(
     let slewed = matches!(tgp.mode, TgpMode::Area(_));
     let los = pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground);
     // Settled near a unit, or CZ'd onto a steerpoint on one: the pod snaps onto it, locked as
-    // by the lock key (a gun, which cannot be locked, held in point track).
+    // by the lock key (a gun or vehicle held in point track, the simulation's point on it).
     if (slewed || cz)
         && let TgpMode::Point(p) = tgp.mode
         && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, p, &ground))
@@ -2813,8 +3291,9 @@ fn update_pod(
             }
             Snap::Gun(k, at) => {
                 tgp.mode = TgpMode::Point(at);
-                let vehicle = combat.as_deref().is_some_and(|c| c.sim.units()[k].fine.is_some());
-                tgp.track = vehicle.then_some(k);
+                tgp.track = Some(k);
+                hud.mode = HudMode::Gnd;
+                track.write(PodTrack(k));
             }
         }
     }
@@ -2822,7 +3301,7 @@ fn update_pod(
     tgp.los = pod_direction(tgp, a.orientation, origin).or(looking).filter(|_| shown || turret);
     if lock && soi && tgp.mode != TgpMode::Slaved {
         match los {
-            // A vehicle: the simulation's point follows it.
+            // A gun or vehicle: the simulation's point follows it.
             Some(_) if tgp.track.is_some() => {
                 track.write(PodTrack(tgp.track.take().unwrap()));
                 hud.mode = HudMode::Gnd;
@@ -2842,6 +3321,36 @@ fn update_pod(
     }
 }
 
+/// The ground the pod looks at round the aircraft at `pos`: the flat world or the deck under
+/// it, and the hills.
+pub fn pod_terrain(a: &Aircraft, pos: DVec3, theater: Option<&crate::world::Theater>) -> Terrain {
+    let ground = Terrain {
+        y: crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y,
+        hills: theater.map(|t| t.hills.clone()).unwrap_or_default(),
+    };
+    // Over the hills the aircraft's own ground is theirs: the plane under them is the flat world.
+    if ground.hills.ground_m(pos.x, -pos.z) > 0.0 { Terrain { y: 0.0, ..ground } } else { ground }
+}
+
+/// The pod follows the one another crew member has (`gunner::follow_pod`): its line of sight
+/// `dir` (world), the ground point it holds and the unit it tracks.
+pub fn follow_pod(
+    tgp: &mut TgpState,
+    origin: DVec3,
+    dir: Vec3,
+    at: Option<DVec3>,
+    track: Option<usize>,
+    ground: &Terrain,
+) {
+    tgp.mode = match at {
+        Some(p) => TgpMode::Point(ground.on(p)),
+        // Above the horizon: a point far out on the line of sight (not a ground point).
+        None => TgpMode::Area(origin + dir.as_dvec3() * POD_SKY),
+    };
+    tgp.track = track.filter(|_| at.is_some());
+    tgp.idle = 0.0;
+}
+
 /// How near a unit the settled pod snaps onto it (metres, across the ground).
 const POD_SNAP: f64 = 30.0;
 
@@ -2851,14 +3360,15 @@ enum Snap {
     Object(usize),
     /// A theater tile object at this map point, designated.
     Tile(i32, i32),
-    /// An air defence gun or a vehicle (`Sim::units` index): a point track on it.
+    /// An air defence gun or a vehicle (`Sim::units` index): locked, in point track.
     Gun(usize, DVec3),
 }
 
-/// Where vehicle `k` is now (Bevy world, on the ground), None once destroyed.
+/// Where gun or vehicle `k` is now (Bevy world, on the ground), None once destroyed.
 fn vehicle_at(c: &crate::combat::Combat, k: usize, ground: &Terrain) -> Option<DVec3> {
     let u = c.sim.units().get(k).filter(|u| !u.destroyed)?;
-    let (x, y) = u.map_xy();
+    // A gun stands in the middle of its map unit (as drawn).
+    let (x, y) = if u.fine.is_some() { u.map_xy() } else { (u.x as f64 + 0.5, u.y as f64 + 0.5) };
     Some(ground.on(crate::sim_render::map_point(x, y, 0.0)))
 }
 
@@ -2870,15 +3380,15 @@ fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -> Option<Sn
         ground.on(crate::world::wu_to_bevy(e + 16.0, n - 16.0, 0.0))
     };
     let flat = |q: DVec3| DVec2::new(q.x - p.x, q.z - p.z).length();
-    let objects = c.sim.objects().iter().enumerate().skip(3);
+    // Not scratch object 0 (the designated ground point); objects 1 and 2 are the mission's
+    // own targets where it places them (a tank column, say).
+    let objects = c.sim.objects().iter().enumerate().skip(1);
     let objects = objects
+        .filter(|&(i, o)| i >= 3 || (o.x, o.y) != (0, 0))
         .filter(|(_, o)| o.flags & (oflags::DESTROYED | oflags::AIRFIELD) == 0)
         .map(|(i, o)| (Snap::Object(i), centre(o.x, o.y)));
-    let guns = c.sim.units().iter().enumerate().filter(|(_, u)| !u.destroyed).map(|(k, u)| {
-        let at = vehicle_at(c, k, ground).filter(|_| u.fine.is_some());
-        let at = at.unwrap_or_else(|| centre(u.x, u.y));
-        (Snap::Gun(k, at), at)
-    });
+    let guns = (0..c.sim.units().len())
+        .filter_map(|k| vehicle_at(c, k, ground).map(|at| (Snap::Gun(k, at), at)));
     let (e, n, _) = bevy_to_wu(p);
     let tile = c.sim.target_tile_near(e as i32, n as i32).map(|(x, y)| {
         let at = crate::world::wu_to_bevy(x as f64, y as f64, 0.0);
@@ -2923,14 +3433,22 @@ fn draw_side_gun_scope(
     };
     c.frame(Vec2::new(x0, y0), Vec2::new(x0 + w, y0 + h), 1.0, col);
     let (az, dep) = stealth_sim::gunship::GIMBAL_EL;
-    let (lim, lo, hi) =
-        (stealth_sim::gunship::GIMBAL_AZ.to_degrees() as f32, az.to_degrees() as f32, dep.to_degrees() as f32);
+    let (lim, lo, hi) = (
+        stealth_sim::gunship::GIMBAL_AZ.to_degrees() as f32,
+        az.to_degrees() as f32,
+        dep.to_degrees() as f32,
+    );
     let bears = if g.in_gimbal { GREEN } else { col };
     c.frame(at(lim, lo), at(-lim, hi), 1.5, bears);
     // The wing's line, dashed down the middle.
     let mut y = y0;
     while y < y0 + h {
-        c.stroke(Vec2::new(x0 + w / 2.0, y), Vec2::new(x0 + w / 2.0, (y + 3.0).min(y0 + h)), 1.0, col);
+        c.stroke(
+            Vec2::new(x0 + w / 2.0, y),
+            Vec2::new(x0 + w / 2.0, (y + 3.0).min(y0 + h)),
+            1.0,
+            col,
+        );
         y += 6.0;
     }
     if let (Some(los), Ok((a, _))) = (p.state.av.tgp.los, p.aircraft.single()) {
@@ -2962,13 +3480,19 @@ fn draw_side_gun_scope(
 }
 
 /// Where the gunship's slaved pod looks: at the lock (else the helmet sight).
-fn slaved_sight(combat: Option<&crate::combat::Combat>, eye: DVec3) -> Option<Vec3> {
+fn slaved_sight(
+    combat: Option<&crate::combat::Combat>,
+    eye: DVec3,
+    theater: Option<&crate::world::Theater>,
+) -> Option<Vec3> {
     // As the tracking camera: the ground lock, else the aircraft or pilot locked.
     combat.and_then(|c| {
         let (sim, t) = (&c.sim, c.sim.targeting());
         let at = if let Some(o) = t.ground.and_then(|g| sim.objects().get(g)) {
             let (e, n) = crate::combat::map_wu(o.x, o.y);
-            crate::world::wu_to_bevy(e + 16.0, n - 16.0, 0.0)
+            // On the rolling hills there.
+            let p = crate::world::wu_to_bevy(e + 16.0, n - 16.0, 0.0);
+            theater.map_or(p, |t| crate::sim_render::on_ground(&t.hills, p))
         } else if let Some((i, u)) = t.air.and_then(|i| sim.flights().get(i).map(|u| (i, *u))) {
             let (e, n, z) = crate::combat::unit_position(c.prev_flights.get(i), &u, c.alpha);
             crate::world::wu_to_bevy(e, n, z)
@@ -3068,6 +3592,10 @@ fn slew_and_lock(
         .soi_format()
         .filter(|f| matches!(f, Format::Hsd | Format::Harm | Format::Gm | Format::Fcr));
     let av = &mut state.av;
+    // The antenna elevation knob (keys, buttons, an axis), whatever format is up.
+    if av.radar && (controls.antenna.is_some() || controls.antenna_rate != 0.0) {
+        av.move_antenna(controls.antenna, controls.antenna_rate, time.delta_secs());
+    }
     // Holding the lock shows the zoomed window and slews finely; letting go locks again, now
     // picking only what is right under the cursor in the window.
     let zoomed = av.zoom_window();
@@ -3097,7 +3625,8 @@ fn slew_and_lock(
     if f == Format::Hsd && !zoomed && hsd_edge_zoom(av, delta.y, lo, hi, |av| hsd_view(av, ac)) {
         view = hsd_view(av, ac);
     }
-    if f == Format::Gm {
+    // (The SAR picture has no range to step.)
+    if f == Format::Gm && av.sar.is_none() {
         let mut range = av.gm_range;
         let (mut cursor, mut placed) = (av.gm_cursor, av.gm_view);
         let size = GM_RANGES.len();
@@ -3566,6 +4095,36 @@ mod tests {
         assert_eq!(next.formats(MfdSide::Left), s.av.formats(MfdSide::Left));
     }
 
+    /// An unused bottom button (its format not offered, as the HARM display on the MH-60R
+    /// without HARMs) is blank but opens the format menu, and a pick goes onto it.
+    #[test]
+    fn unused_bottom_button_takes_a_format() {
+        let mut s = MfdState { modern: true, ..default() };
+        s.av.set_stores(false, false, false);
+        let mut raster = MapRaster::default();
+        let press = |s: &mut MfdState, raster: &mut MapRaster, slot| {
+            let Some((_, OsbFn::Cmd(cmd), _)) = osb(MfdSide::Left, slot, s) else { panic!() };
+            apply(s, raster, cmd);
+        };
+        // The second button (HARM) is blank, unlit; pressed, the menu is for it and it's lit.
+        assert_eq!(osb(MfdSide::Left, 6, &s).map(|o| (o.0, o.2)), Some(("", false)));
+        press(&mut s, &mut raster, 6);
+        assert_eq!(s.av.menu(MfdSide::Left), Some(1));
+        assert_eq!(osb(MfdSide::Left, 6, &s).map(|o| (o.0, o.2)), Some(("", true)));
+        // Pressed again: the menu closes, the format stays.
+        press(&mut s, &mut raster, 6);
+        assert_eq!(s.av.menu(MfdSide::Left), None);
+        assert_eq!(s.av.format(MfdSide::Left), Format::Hsd);
+        // ENG from the menu: on the button and up.
+        press(&mut s, &mut raster, 6);
+        let eng =
+            (10..20).find(|&k| osb(MfdSide::Left, k, &s).is_some_and(|o| o.0 == "ENG")).unwrap();
+        press(&mut s, &mut raster, eng);
+        assert_eq!(s.av.formats(MfdSide::Left)[1], Format::Eng);
+        assert_eq!(s.av.format(MfdSide::Left), Format::Eng);
+        assert_eq!(osb(MfdSide::Left, 6, &s).map(|o| o.0), Some("ENG"));
+    }
+
     /// The cargo jet starts on the HSD, the HSI, the engines and the cargo page, left to right
     /// (its fourth MFD sits left of the third), and keeps them in NAV; only it has the cargo page.
     #[test]
@@ -3582,6 +4141,39 @@ mod tests {
         assert!(av.available().any(|f| f == Format::Cgo));
         av.set_cargo(false);
         assert!(order.iter().all(|&s| av.format(s) != Format::Cgo));
+    }
+
+    /// The HARM display and the SLAM page are offered only with their weapons loaded: their
+    /// bottom buttons go blank, the menu leaves them out and an MFD showing one moves off it.
+    #[test]
+    fn weapon_pages_only_with_their_weapons() {
+        let label = |av: &AvionicsState, side, k: u8| {
+            let s = MfdState { av: av.clone(), ..Default::default() };
+            osb(side, 5 + k, &s).map(|o| o.0)
+        };
+        let mut av = AvionicsState::default();
+        av.select(MfdSide::Right, Format::Harm);
+        assert_eq!(label(&av, MfdSide::Left, 1), Some("HARM"));
+        av.set_stores(false, false, false);
+        assert_ne!(av.format(MfdSide::Right), Format::Harm);
+        assert_eq!(label(&av, MfdSide::Left, 1), Some(""));
+        assert!(av.available().all(|f| f != Format::Harm));
+        assert_ne!(av.next_left_format(), Some(Format::Harm));
+        av.set_stores(true, false, false);
+        assert!(av.available().any(|f| f == Format::Harm));
+
+        // The F/A-18E: the SLAM page on the right DDI's row with SLAM-ERs, else the map.
+        let mut av = AvionicsState { aircraft: crate::aircraft::AircraftKind::FA18E, ..default() };
+        av.set_stores(true, false, false);
+        assert_eq!(av.formats(MfdSide::Right)[3], Format::Map);
+        assert!(av.available().all(|f| f != Format::Slam));
+        av.set_stores(true, true, false);
+        assert_eq!(av.formats(MfdSide::Right)[3], Format::Slam);
+        assert!(av.available().any(|f| f == Format::Slam));
+        // Not on another aircraft, loaded or not.
+        let mut av = AvionicsState::default();
+        av.set_stores(true, true, false);
+        assert!(!av.offered(Format::Slam));
     }
 
     /// The RCS page is in the stealth types' format menus (with or without a radar: the menu's
@@ -3702,6 +4294,36 @@ mod tests {
 
     /// The A-A radar's cursor pushed down past the scope's bottom steps the range in once per
     /// push (not on down to the shortest while held), and past its sides the scan's width.
+    /// The antenna elevation: an axis sets it over the gimbals, the keys move it, the EL
+    /// buttons step back onto the 2 degree steps; the bars stay inside the gimbals.
+    #[test]
+    fn fcr_antenna_elevation_controls() {
+        use crate::aa_radar::{BAR_SPACING, GIMBAL};
+        let mut av = AvionicsState { radar: true, ..Default::default() };
+        av.move_antenna(Some(0.5), 0.0, 0.1);
+        assert_eq!(av.fcr_el, 30.0);
+        assert_eq!(fcr_el_label(av.fcr_el), "+30");
+        av.move_antenna(None, -1.0, 0.5);
+        assert_eq!(av.fcr_el, 30.0 - FCR_EL_RATE * 0.5);
+        av.fcr_el = 3.3;
+        assert_eq!(fcr_el_step(av.fcr_el, 1), 4.0);
+        assert_eq!(fcr_el_step(av.fcr_el, -1), 2.0);
+        assert_eq!(fcr_el_step(4.0, 1), 6.0);
+        assert_eq!(fcr_el_step(-4.0, -1), -6.0);
+        assert_eq!(fcr_el_step(FCR_EL_MAX, 1), FCR_EL_MAX);
+        assert_eq!(fcr_el_label(-0.4), "0");
+        assert_eq!(fcr_el_label(-12.0), "-12");
+        av.move_antenna(Some(-1.0), -1.0, 1.0);
+        assert_eq!(av.fcr_el, -FCR_EL_MAX);
+        // 4 bars at the bottom: the lowest bar on the gimbal limit.
+        let scan = av.fcr_scan();
+        let low = scan.bar_elevation(scan.bars - 1);
+        assert!((low + GIMBAL).abs() < 1e-5, "{low}");
+        assert!((scan.elevation + GIMBAL - 1.5 * BAR_SPACING).abs() < 1e-5);
+        // Altitudes below sea level at the cursor are red.
+        assert_eq!((cover_colour(-1), cover_colour(0), cover_colour(20)), (RED, WHITE, WHITE));
+    }
+
     #[test]
     fn fcr_cursor_edges_step_range_and_azimuth() {
         let (lo, hi) = fcr_scope();
@@ -3726,6 +4348,32 @@ mod tests {
         av.fcr_cursor.y = lo.y;
         fcr_slew(&mut av, Vec2::new(0.0, -2.0));
         assert_eq!(av.fcr_range, 3);
+    }
+
+    /// The SAR patch moves to a new ground lock at once, follows a tracked vehicle's and turns
+    /// to the aircraft's line of sight only when its picture is done.
+    #[test]
+    fn sar_follows_the_lock() {
+        let mut av = AvionicsState::default();
+        let centre = DVec2::new(1000.0, 20_000.0);
+        av.sar = Some(Sar { level: 3, at: Some((centre, 0.0)), lock: None });
+        let own = DVec2::new(1000.0, 0.0);
+        assert!(!av.follow_sar(own, None, false));
+        // A lock: the patch's middle.
+        let lock = DVec2::new(1400.0, 20_300.0);
+        assert!(av.follow_sar(own, Some(lock), false));
+        let (c, heading) = av.sar.unwrap().at.unwrap();
+        assert_eq!(c, lock);
+        assert!((heading - (400.0f64).atan2(20_300.0)).abs() < 1e-9);
+        // The vehicle it follows moves on: the next picture's.
+        let on = lock + DVec2::new(10.0, 0.0);
+        assert!(!av.follow_sar(own, Some(on), false));
+        assert_eq!(av.sar.unwrap().at.unwrap().0, lock);
+        assert!(av.follow_sar(own, Some(on), true));
+        assert_eq!(av.sar.unwrap().at.unwrap().0, on);
+        // Unlocked, it stays there, seen from where the aircraft is by then.
+        assert!(av.follow_sar(DVec2::new(on.x, 0.0), None, true));
+        assert_eq!(av.sar.unwrap().at.unwrap(), (on, 0.0));
     }
 
     /// The ground map's cursor zooms at the edges as the HSD's does, staying on its ground
@@ -4327,6 +4975,7 @@ mod tests {
             threat: None,
             seen: true,
             own: false,
+            jammer: false,
         };
         let contacts = Contacts {
             list: vec![
@@ -4355,6 +5004,7 @@ mod tests {
             threat: None,
             seen: true,
             own: false,
+            jammer: false,
         };
         let contacts =
             Contacts { list: vec![at(1000.0, true, 1), at(1100.0, false, 2)], ..default() };

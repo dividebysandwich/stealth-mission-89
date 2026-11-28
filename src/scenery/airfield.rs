@@ -85,30 +85,40 @@ pub struct PapiSite {
     pub toward: DVec2,
     /// Half width of the view at the aim point (metres).
     pub half_width: f64,
+    /// A friendly (or neutral) field's: only these guide the ILS (`mark_friendly_runways`).
+    pub friendly: bool,
 }
 
 /// Glide path of the PAPIs (and the HUD's ILS glideslope), degrees.
 pub const GLIDE_PATH_DEG: f64 = 3.0;
 
-/// The runway end an aircraft at `ac` (ground metres) heading `heading` (radians from north) is
-/// approaching: ahead, within 25 km and the approach cone; with the distance to its aim point
-/// along the centreline and the offset from the centreline (metres, positive = right of it
-/// seen from the approach).
+/// How far out the ILS picks up a runway end (metres along the centreline), and the half
+/// angle of its approach cone (the localizer's coverage) as the tangent.
+pub const ILS_RANGE_M: f64 = 37_000.0;
+const ILS_CONE: f64 = 0.7;
+
+/// The friendly runway end an aircraft at `ac` (ground metres) heading `heading` (radians from
+/// north) is approaching: in front of the threshold within 20 nmi (`ILS_RANGE_M`), inside the
+/// 35 degree approach cone and flying towards it (within 90 degrees of the landing direction),
+/// the nearest and best lined up one; with the distance to its aim point along the centreline
+/// and the offset from the centreline (metres, positive = right of it seen from the approach).
+/// Nothing needs to be targeted: any friendly field's runway on the way in will do.
 pub fn approach_to(sites: &[PapiSite], ac: DVec2, heading: f32) -> Option<(&PapiSite, f64, f64)> {
     let forward = DVec2::new(heading.sin() as f64, heading.cos() as f64);
     sites
         .iter()
+        .filter(|s| s.friendly)
         .filter_map(|s| {
             let rel = ac - s.aim;
             let along = rel.dot(s.toward);
             // Flying along -toward, its right is toward.perp() (perp turns left).
             let lateral = rel.dot(s.toward.perp());
-            let ok = (100.0..25_000.0).contains(&along)
-                && lateral.abs() < along * 0.4 + 400.0
-                && forward.dot(-s.toward) > 0.5;
+            let ok = (100.0..ILS_RANGE_M).contains(&along)
+                && lateral.abs() < along * ILS_CONE + 600.0
+                && forward.dot(-s.toward) > 0.0;
             ok.then_some((s, along, lateral))
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .min_by(|a, b| (a.1 + 2.0 * a.2.abs()).total_cmp(&(b.1 + 2.0 * b.2.abs())))
 }
 
 pub fn papi_sites(a: &Airfield) -> Vec<PapiSite> {
@@ -119,7 +129,7 @@ pub fn papi_sites(a: &Airfield) -> Vec<PapiSite> {
             let aim = ax.at(p.end * (a.runway.half_len - PAPI_IN), 0.0);
             let outer =
                 p.units.iter().map(|u| (*u - a.runway.c).dot(ax.v).abs()).fold(0.0, f64::max);
-            PapiSite { aim, toward: ax.u * p.end, half_width: outer * 1.1 + 10.0 }
+            PapiSite { aim, toward: ax.u * p.end, half_width: outer * 1.1 + 10.0, friendly: true }
         })
         .collect()
 }
@@ -549,6 +559,8 @@ pub fn build(a: &Airfield) -> Geom {
         }
     }
 
+    rubber(&mut g, &f, &ax, l);
+
     // Runway edge lights, thresholds and ends.
     let mut u = -l;
     while u <= l + 0.1 {
@@ -588,8 +600,8 @@ pub fn build(a: &Airfield) -> Geom {
         helipad(&mut g, &f, c, d);
     }
     for &p in &a.floods {
-        g.line(STRUCTURE, f.at(p, 0.0), f.at(p, 22.0));
-        g.lamp(FLOOD, f.at(p, 22.3));
+        flood_mast(&mut g, f.at(p, 0.0));
+        g.lamp(FLOOD, f.at(p, 21.7));
         g.lamp(RED, f.at(p, 23.0));
     }
     for b in &a.buildings {
@@ -597,6 +609,73 @@ pub fn build(a: &Airfield) -> Geom {
     }
     g
 }
+
+/// An apron floodlight mast standing at `foot`: a square steel pole, thinner above, under
+/// a lamp frame (a bare line read as a scratch across the sky by day).
+fn flood_mast(g: &mut Geom, foot: Vec3) {
+    let square = |r: f32| super::geom::ring(foot, r, 4, std::f32::consts::FRAC_PI_4);
+    g.walls(STRUCTURE, &square(0.32), 0.0, 12.0);
+    g.block(STRUCTURE, STRUCTURE, &square(0.22), 12.0, 21.0);
+    // The frame the lamps hang on, with its top rail.
+    g.block(STRUCTURE, STRUCTURE, &rect(foot, Vec2::X, 2.6, 0.5), 21.0, 22.4);
+    g.block(STRUCTURE, STRUCTURE, &square(0.12), 22.4, 22.9);
+}
+
+/// Rubber deposits: the dark streaks the tyres leave where they spin up on touchdown, in the
+/// touchdown zone of each landing direction: thinner and fewer further from the threshold,
+/// along the main gear tracks of the types landing there. Above the asphalt, under the
+/// markings and a destroyed runway's craters.
+fn rubber(g: &mut Geom, f: &Frame, ax: &Axes, l: f64) {
+    let mut rng =
+        Rng::new(super::network::hash(0x7B1E, ax.c.x.round() as i64, ax.c.y.round() as i64, 0));
+    for end in [-1.0, 1.0] {
+        // The worn bands first (faint, broad), then the streaks over them.
+        for (count, colour) in RUBBER_KINDS {
+            let mut n = 0;
+            while n < count {
+                // From the threshold (metres): most around the aiming point.
+                let d = rng.range(RUBBER_FROM, RUBBER_TO);
+                let far = (d - RUBBER_FROM) / (RUBBER_TO - RUBBER_FROM);
+                if rng.f() > 1.0 - far * 0.85 {
+                    continue;
+                }
+                n += 1;
+                let wear = colour == RUBBER_WEAR;
+                // Across: the main gear tracks either side of the centreline, scattered.
+                let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
+                let v = side * rng.range(RUBBER_TRACK.0, RUBBER_TRACK.1);
+                let len = rng.range(15.0, 70.0) * (1.0 - far * 0.5) * if wear { 2.0 } else { 1.0 };
+                let half = if wear { rng.range(1.0, 3.0) } else { rng.range(0.1, 0.3) };
+                let skew = rng.range(-0.01, 0.01);
+                // Along the landing direction (towards the runway's middle).
+                let u0 = end * (l - d);
+                let u1 = u0 - end * len;
+                let (v0, v1) = (v, v + skew * len);
+                g.ground(
+                    colour,
+                    &[
+                        ax.at(u0, v0 - half),
+                        ax.at(u1, v1 - half),
+                        ax.at(u1, v1 + half),
+                        ax.at(u0, v0 + half),
+                    ]
+                    .map(|p| f.at(p, if wear { RUBBER_Y } else { RUBBER_Y + 0.02 })),
+                );
+            }
+        }
+    }
+}
+
+/// Rubber deposits: per landing direction the worn patches and the streaks (count, colour: the
+/// asphalt's darker neighbour, dark blue-greys as dark in every theater), their spread from the
+/// threshold and off the centreline (metres; the markings are drawn for a runway this wide) and
+/// height (metres: over the asphalt, under the markings).
+const RUBBER_WEAR: u8 = 0xEF;
+const RUBBER_KINDS: [(usize, u8); 3] = [(110, RUBBER_WEAR), (40, 0x4E), (16, 0x4F)];
+const RUBBER_FROM: f64 = 140.0;
+const RUBBER_TO: f64 = 700.0;
+const RUBBER_TRACK: (f64, f64) = (2.0, 20.0);
+const RUBBER_Y: f32 = 0.6;
 
 /// A helipad at `c` (metres east, north) facing `d`: square pad, white H and touchdown circle,
 /// green perimeter lights (an airfield's, or a new air defence site's in the field).
@@ -698,5 +777,40 @@ fn approach(g: &mut Geom, f: &Frame, ax: &Axes, end: f64, l: f64, w: f64) {
             k += 1;
         }
         d += BARRETTE;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A north-south runway's southern end (landing northwards) at the origin.
+    fn south_end(friendly: bool) -> PapiSite {
+        PapiSite { aim: DVec2::ZERO, toward: DVec2::NEG_Y, half_width: 40.0, friendly }
+    }
+
+    /// The ILS takes a friendly runway end ahead from 20 nmi out and well off the centreline,
+    /// flying roughly towards it, without anything targeted; never an enemy field's, nor one
+    /// behind or flown away from.
+    #[test]
+    fn ils_finds_a_friendly_runway_on_the_way_in() {
+        let north = 0.0f32;
+        let sites = [south_end(true)];
+        // 30 km out on the centreline, and 15 km out 6 km to the side heading 60 degrees off.
+        assert!(approach_to(&sites, DVec2::new(0.0, -30_000.0), north).is_some());
+        let (_, along, lateral) =
+            approach_to(&sites, DVec2::new(-6_000.0, -15_000.0), 60f32.to_radians()).unwrap();
+        assert!((along - 15_000.0).abs() < 1.0 && (lateral + 6_000.0).abs() < 1.0);
+        // Too far, past the threshold, or flying away.
+        assert!(approach_to(&sites, DVec2::new(0.0, -40_000.0), north).is_none());
+        assert!(approach_to(&sites, DVec2::new(0.0, 500.0), north).is_none());
+        assert!(approach_to(&sites, DVec2::new(0.0, -10_000.0), std::f32::consts::PI).is_none());
+        // An enemy field's runway: nothing.
+        assert!(approach_to(&[south_end(false)], DVec2::new(0.0, -10_000.0), north).is_none());
+        // Two fields ahead: the one lined up wins over a nearer one far off to the side.
+        let side = PapiSite { aim: DVec2::new(5_000.0, -4_000.0), ..south_end(true) };
+        let sites = [side, south_end(true)];
+        let (s, _, _) = approach_to(&sites, DVec2::new(0.0, -12_000.0), north).unwrap();
+        assert_eq!(s.aim, DVec2::ZERO);
     }
 }

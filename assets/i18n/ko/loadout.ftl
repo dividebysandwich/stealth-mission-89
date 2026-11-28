@@ -3,6 +3,7 @@
 loadout-none = 없음
 loadout-briefed = 브리핑대로
     .facts = 임무가 브리핑된 때의 무장
+loadout-own = 직접 고른 무장: 이 기체로 같은 종류의 다음 임무에서도 다시 사용됩니다. { loadout-briefed }로 임무 무장으로 돌아갑니다.
 loadout-clear = 비우기
     .facts = 모든 하드포인트를 비웁니다
 loadout-done = 완료
@@ -14,6 +15,9 @@ loadout-out-of-stock = 이 임무에는 재고 없음
 loadout-mirror = 양쪽 동일
     .facts = { $station }에도 탑재합니다
 loadout-stores = 무장
+loadout-realistic-f117 = 사실적인 F-117A 무장
+loadout-stations = 스테이션
+loadout-click-drawing = 또는 그림에서 스테이션을 클릭
 loadout-needs-equipment = 임무에 카메라나 특수 장비가 필요합니다
 
 ## 각 무기의 용도 (무기 유형 0~20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = 왼쪽 측면 베이(사이드와인더)
 hardpoint-f22-left-main-bay = 주 베이, 왼쪽 절반
 hardpoint-f22-right-main-bay = 주 베이, 오른쪽 절반
 hardpoint-f22-right-side-bay = 오른쪽 측면 베이(사이드와인더)
+hardpoint-fa18e-8-right-inner-wing = 스테이션 8, 오른쪽 안쪽 날개
+hardpoint-fa18e-10-right-outer-wing = 스테이션 10, 오른쪽 바깥 날개
+hardpoint-fa18e-11-right-wingtip = 스테이션 11, 오른쪽 날개 끝
+hardpoint-a6-1-left-outer-wing = 스테이션 1, 왼쪽 바깥 날개
+hardpoint-a6-2-left-inner-wing = 스테이션 2, 왼쪽 안쪽 날개
+hardpoint-a6-4-right-inner-wing = 스테이션 4, 오른쪽 안쪽 날개
+hardpoint-a6-5-right-outer-wing = 스테이션 5, 오른쪽 바깥 날개
+hardpoint-f14-1a-left-shoulder = 스테이션 1A, 왼쪽 숄더 레일
+hardpoint-f14-1b-left-glove = 스테이션 1B, 왼쪽 글러브 파일런
+hardpoint-f14-2-left-nacelle = 스테이션 2, 왼쪽 나셀
+hardpoint-f14-3-left-front-tunnel = 스테이션 3, 앞쪽 터널, 왼쪽
+hardpoint-f14-4-left-rear-tunnel = 스테이션 4, 뒤쪽 터널, 왼쪽
+hardpoint-f14-5-right-rear-tunnel = 스테이션 5, 뒤쪽 터널, 오른쪽
+hardpoint-f14-6-right-front-tunnel = 스테이션 6, 앞쪽 터널, 오른쪽
+hardpoint-f14-7-right-nacelle = 스테이션 7, 오른쪽 나셀
+hardpoint-f14-8b-right-glove = 스테이션 8B, 오른쪽 글러브 파일런
+hardpoint-f14-8a-right-shoulder = 스테이션 8A, 오른쪽 숄더 레일
 hardpoint-c5-hold = 화물칸 (공중 투하 팔레트)
+hardpoint-ch47-cabin = 객실 (공수부대)
 weapon-role-21 = 공대공, 적외선 유도, 매우 짧은 사거리
 employment-21 = 사거리: 1-6 km, 정면에서는 더 멀리
 loadout-none-in-stock = (재고 없음)
@@ -162,9 +184,74 @@ loadout-empties = 적재할 때 스테이션 { $stations }을(를) 비웁니다
 loadout-empties-two = 적재할 때 스테이션 { $first }와(과) { $second }을(를) 비웁니다
 hardpoint-oh58-left-pylon = 왼쪽 무장 파일론
 hardpoint-oh58-right-pylon = 오른쪽 무장 파일론
+hardpoint-mh60r-left-outer = 왼쪽 바깥 스테이션 (헬파이어 발사기)
+hardpoint-mh60r-left-inner = 왼쪽 안쪽 스테이션
+hardpoint-mh60r-right-inner = 오른쪽 안쪽 스테이션
 weapon-role-22 = 기관총 포드: 기관포처럼 기수 방향으로 발사합니다
 employment-22 = 사거리: 최대 1.5 km, 포드당 500발
 weapon-role-23 = 센서 신관 무기: 40 개의 스키트가 아래 차량을 향해 발사됩니다
 employment-23 =
     투하 시 표적 포드로 지정한 지점으로 유도
     투하: SMS 페이지에서 설정한 산개 고도 이상 (500-3,000 ft)
+weapon-role-24 = 경어뢰: 낙하산으로 강하해 수중을 탐색하고 잠수함을 추적
+employment-24 =
+    센서 운용사의 WPN 페이지에서 설정: 방위, 기동 지연, 탐색 패턴
+    투하: 수면 위, 300 ft 및 100 kt 이하
+weapon-role-25 = 원거리 지상 공격 미사일: 표적까지 순항한 뒤 조종사가 탐색기 영상을 보며 유도한다
+employment-25 =
+    SLAM 페이지에서 설정: 순항 고도, 탐색기 작동 거리, 주 표적 또는 보조 표적
+    사거리: 최대 250 km, 동시에 4발 비행
+weapon-role-26 = 활공 폭탄: 지정 지점까지 활공하며 투하 고도와 속도에 따라 사거리가 늘어남
+employment-26 =
+    포드 지점이나 지상 고정을, 없으면 주 목표를 겨냥
+    사거리: 저공 약 20 km, 고공에서 최대 130 km. 방공망에 격추될 수 있음
+weapon-role-27 = 공중 발사 기만체: 항공기 신호로 방공망에 날아들어 미사일을 끌어들임
+employment-27 =
+    지정 지점까지 날아간 뒤 최대 10분간 직진
+    목표에는 무해
+weapon-role-28 = 공수부대: 점령할 지점 상공에서 투하하는 1개 조
+employment-28 =
+    C-5의 문(2개 조)이나 CH-47의 램프(1개 조)로 강하 지역 상공에서
+    지상 500~1500 ft, 150 kt 미만에서 강하. 조의 대부분이 지역에 착지해야 함
+weapon-role-29 = 전술 재밍 포드: 재밍한 레이더를 번스루 거리까지 줄인다
+employment-29 =
+    JAM 페이지에서 설정: 포드마다 레이더나 섹터, 켜기/끄기
+    재밍하면 더 먼 곳에서 탐지된다
+weapon-role-30 = 비행장 공격 디스펜서: 활주로 파괴 자탄과 대전차 지뢰를 낙하산에 매달아 500 m 띠 모양으로 살포
+employment-30 =
+    파일런에 남아 2초 동안 살포합니다. 목표 위를 낮게 수평 비행하십시오
+    지면 위 1000 ft 이하에서. 크레이터 세 개면 활주로가 폐쇄되고, 지뢰는 차량을 기다립니다
+weapon-role-31 = 포드에 탑재된 무유도 70 mm 로켓: 2발씩 또는 연사로 차량과 노출된 병력을 공격
+employment-31 =
+    로켓 조준선(CCIP)으로 조준: 지금 발사한 로켓의 탄착점을 보여 준다
+    누르면 2발, 누르고 있으면 연사. 4 km 이내 얕은 강하에서 가장 좋다
+weapon-role-32 = 레이저 유도 70 mm 로켓: 각 로켓이 표적 포드의 레이저 점으로 향한다
+employment-32 =
+    표적 포드를 표적에 맞추고 기수 방향으로 발사하면 로켓이 레이저 점으로 선회한다
+    최대 6 km. 명중할 때까지 포드를 표적에 유지할 것
+weapon-role-33 = 1000 lb 자유낙하 폭탄
+weapon-role-34 = 2000 lb 자유낙하 폭탄
+weapon-role-35 = 대레이더 미사일: 레이더와 SAM 사이트, 단거리
+employment-35 =
+    사거리: 9-20 km
+    발사: 3,000-10,000 ft
+weapon-role-36 = 포드에 탑재된 무유도 127 mm 로켓: 2발씩 또는 연사로 차량과 노출된 병력을 공격
+employment-36 =
+    로켓 조준선(CCIP)으로 조준: 지금 발사한 로켓의 탄착점을 보여 준다
+    누르면 2발, 누르고 있으면 연사. 6 km 이내 얕은 강하에서 가장 좋다
+weapon-role-37 = 사이드와인더 기반 대레이더 미사일: 레이더와 SAM 사이트, 헬기나 저고도에서
+employment-37 =
+    사거리: 1-10 km
+    1,000 ft 아래에서 쏘면 솟구쳤다가 레이더 위에서 내리꽂는다
+# AIM-54C Phoenix
+weapon-role-38 = 공대공, 레이더 유도, 장거리: 최대 6개 표적 동시
+employment-38 =
+    사거리: 2-76 km, 정면 교전 시 더 멀리
+    레이더가 항적으로 유도, 10해리부터 자체 탐색기 (PH ACT: 레일에서부터)
+# AIM-7M Sparrow
+weapon-role-39 = 공대공, 반능동 레이더 유도, 중거리
+employment-39 =
+    사거리: 1-31 km, 정면 교전 시 더 멀리
+    명중할 때까지 레이더의 단일 표적 추적 유지
+loadout-wingman = 윙맨
+    .facts = 같은 기체와 무장의 AI 윙맨이 이륙 후 합류한다. 무선 메뉴(\)로 명령한다

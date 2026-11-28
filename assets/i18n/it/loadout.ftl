@@ -3,6 +3,7 @@
 loadout-none = Nessuno
 loadout-briefed = BRIEFING
     .facts = I carichi previsti dal briefing della missione
+loadout-own = Il tuo armamento: torna nelle prossime missioni di questo tipo con questo aereo. { loadout-briefed } ripristina quello della missione.
 loadout-clear = SVUOTARE
     .facts = Tutti i punti di aggancio vuoti
 loadout-done = FATTO
@@ -14,6 +15,9 @@ loadout-out-of-stock = Nessuno in dotazione per questa missione
 loadout-mirror = Uguale su entrambi i lati
     .facts = Carica anche { $station }
 loadout-stores = Carichi
+loadout-realistic-f117 = Armamento realistico dell'F-117A
+loadout-stations = Piloni
+loadout-click-drawing = Oppure fai clic su un pilone nel disegno
 loadout-needs-equipment = La missione richiede la sua telecamera o il suo equipaggiamento speciale
 
 ## A che cosa serve ogni arma (tipi di arma da 0 a 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Vano laterale sinistro (Sidewinder)
 hardpoint-f22-left-main-bay = Vano principale, metà sinistra
 hardpoint-f22-right-main-bay = Vano principale, metà destra
 hardpoint-f22-right-side-bay = Vano laterale destro (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stazione 8, ala destra interna
+hardpoint-fa18e-10-right-outer-wing = Stazione 10, ala destra esterna
+hardpoint-fa18e-11-right-wingtip = Stazione 11, estremità alare destra
+hardpoint-a6-1-left-outer-wing = Stazione 1, ala sinistra esterna
+hardpoint-a6-2-left-inner-wing = Stazione 2, ala sinistra interna
+hardpoint-a6-4-right-inner-wing = Stazione 4, ala destra interna
+hardpoint-a6-5-right-outer-wing = Stazione 5, ala destra esterna
+hardpoint-f14-1a-left-shoulder = Stazione 1A, rotaia di spalla sinistra
+hardpoint-f14-1b-left-glove = Stazione 1B, pilone della radice alare sinistro
+hardpoint-f14-2-left-nacelle = Stazione 2, gondola sinistra
+hardpoint-f14-3-left-front-tunnel = Stazione 3, tunnel anteriore, sinistra
+hardpoint-f14-4-left-rear-tunnel = Stazione 4, tunnel posteriore, sinistra
+hardpoint-f14-5-right-rear-tunnel = Stazione 5, tunnel posteriore, destra
+hardpoint-f14-6-right-front-tunnel = Stazione 6, tunnel anteriore, destra
+hardpoint-f14-7-right-nacelle = Stazione 7, gondola destra
+hardpoint-f14-8b-right-glove = Stazione 8B, pilone della radice alare destro
+hardpoint-f14-8a-right-shoulder = Stazione 8A, rotaia di spalla destra
 hardpoint-c5-hold = Stiva (pallet da aviolancio)
+hardpoint-ch47-cabin = Cabina (paracadutisti)
 weapon-role-21 = Aria-aria, guida a infrarossi, gittata molto breve
 employment-21 = Gittata: 1-6 km, maggiore in frontale
 loadout-none-in-stock = (esaurito)
@@ -162,9 +184,74 @@ loadout-empties = Svuota la stazione { $stations } quando è caricato
 loadout-empties-two = Svuota le stazioni { $first } e { $second } quando è caricato
 hardpoint-oh58-left-pylon = Pilone armi sinistro
 hardpoint-oh58-right-pylon = Pilone armi destro
+hardpoint-mh60r-left-outer = Stazione esterna sinistra (lanciatore Hellfire)
+hardpoint-mh60r-left-inner = Stazione interna sinistra
+hardpoint-mh60r-right-inner = Stazione interna destra
 weapon-role-22 = Contenitore mitragliatrice: spara come il cannone, lungo il muso
 employment-22 = Gittata: fino a 1,5 km, 500 colpi per contenitore
 weapon-role-23 = Arma a spoletta sensoriale: quaranta skeet sparano verso il basso sui veicoli
 employment-23 =
     Guidata al punto marcato con il pod di puntamento al rilascio
     Rilascio: sopra la quota di apertura impostata nella pagina SMS (500-3.000 ft)
+weapon-role-24 = Siluro leggero: scende col paracadute, cerca sott'acqua e si dirige su un sommergibile
+employment-24 =
+    Programmato sulla pagina WPN dell'operatore sensori: rotta, ritardo di attivazione, schema di ricerca
+    Sgancio: sull'acqua, sotto 300 ft e 100 kt
+weapon-role-25 = Missile da attacco al suolo a distanza: vola fino al bersaglio, poi il pilota lo guida con l'immagine del suo sensore
+employment-25 =
+    Programmato sulla pagina SLAM: quota di crociera, distanza del sensore, bersaglio primario o secondario
+    Portata: fino a 250 km, quattro in volo alla volta
+weapon-role-26 = Bomba planante: plana fino al punto designato, la gittata cresce con quota e velocità di sgancio
+employment-26 =
+    Puntata sul punto del pod o sull'aggancio a terra, altrimenti sul bersaglio primario
+    Gittata: circa 20 km a bassa quota, fino a 130 km da alta quota; la difesa aerea può abbatterla
+weapon-role-27 = Esca aviolanciata: mostra alla difesa aerea la firma di un aereo e ne attira i missili
+employment-27 =
+    Vola fino al punto designato, poi dritto per al massimo 10 minuti
+    Innocua per i bersagli
+weapon-role-28 = Paracadutisti: uno stick di soldati da lanciare su un luogo che conquistano
+employment-28 =
+    Dalle porte del C-5 (due stick) o dalla rampa del CH-47 (uno stick) sopra la zona di lancio
+    Lancio tra 500 e 1500 ft dal suolo, sotto 150 kt; la maggior parte dello stick deve atterrare nella zona
+weapon-role-29 = Pod di disturbo tattico: riduce i radar disturbati alla loro portata di bruciatura
+employment-29 =
+    Impostato sulla pagina JAM: un radar o un settore per pod, acceso o spento
+    Disturbare ti rende visibile da più lontano
+weapon-role-30 = Dispenser d'attacco agli aeroporti: semina bombette da cratere e mine anticarro con paracadute su una striscia di 500 m
+employment-30 =
+    Resta sul pilone e rilascia per due secondi; vola livellato e basso sull'obiettivo
+    Da non più di 1000 ft dal suolo; tre crateri chiudono una pista, le mine aspettano i veicoli
+weapon-role-31 = Razzi da 70 mm non guidati in lanciatore: a coppie o a raffica contro veicoli e truppe allo scoperto
+employment-31 =
+    Mirare con il reticolo razzi (CCIP): mostra dove cade un razzo sparato ora
+    Premere per una coppia, tenere premuto per una raffica; meglio in leggera picchiata entro 4 km
+weapon-role-32 = Razzi da 70 mm a guida laser: ognuno punta sul punto laser del pod di designazione
+employment-32 =
+    Puntare il pod sul bersaglio e sparare lungo il muso; virano verso il punto
+    Fino a 6 km; tenere il pod sul bersaglio fino all'impatto
+weapon-role-33 = Bomba a caduta libera da 1000 lb
+weapon-role-34 = Bomba a caduta libera da 2000 lb
+weapon-role-35 = Missile antiradiazione: radar e siti SAM, a corto raggio
+employment-35 =
+    Portata: 9-20 km
+    Lancio: 3.000-10.000 ft
+weapon-role-36 = Razzi da 127 mm non guidati in lanciatore: a coppie o a raffica contro veicoli e truppe allo scoperto
+employment-36 =
+    Mirare con il reticolo razzi (CCIP): mostra dove cade un razzo sparato ora
+    Premere per una coppia, tenere premuto per una raffica; meglio in leggera picchiata entro 6 km
+weapon-role-37 = Missile antiradiazione derivato dal Sidewinder: radar e siti SAM, da elicottero o a bassa quota
+employment-37 =
+    Portata: 1-10 km
+    Sotto i 1.000 ft cabra e si tuffa sul radar dall'alto
+# AIM-54C Phoenix
+weapon-role-38 = Aria-aria, guida radar, lungo raggio: fino a sei bersagli insieme
+employment-38 =
+    Portata: 2-76 km, di più frontalmente
+    Il radar lo guida sulla sua traccia; il suo autocercante da 10 nmi (PH ACT: dalla rotaia)
+# AIM-7M Sparrow
+weapon-role-39 = Aria-aria, guida radar semiattiva, medio raggio
+employment-39 =
+    Portata: 1-31 km, di più frontalmente
+    Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
+loadout-wingman = GREGARIO
+    .facts = Un gregario IA sullo stesso aereo con lo stesso armamento ti raggiunge in volo; il menu radio (\) gli dà gli ordini

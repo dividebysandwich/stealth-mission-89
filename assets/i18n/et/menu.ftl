@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Ida-Ukraina, Krimm ja Lõuna-Venemaa
         Rindejoon Harkivist Hersonini põleb
         Avatud põllumaa, rindel varemetes linnad
+theater-gulf_of_finland = Soome laht (2027)
+    .facts =
+        Lõuna-Soome, Eesti ja Peterburi piirkond
+        Soome ja Eesti piiril puhkeb sõda
+        Okasmetsad, järved ja hall põhjameri
+theater-suwalki = Suwałki koridor (2027)
+    .facts =
+        Kaliningrad, Kirde-Poola, Leedu ja Lääne-Valgevene
+        Venemaa haardetangid sulguvad Suwałki koridori ümber
+        Järved, metsad ja põllumaa
 
 ## Olukorrad (kokkupuute reeglid)
 
@@ -92,7 +102,7 @@ kind-air-training = Õhutreening
         Õpi pealtkuulamisi ja rakette
 kind-drone-defense = Droonitõrje
     .facts =
-        Ainult Ukraina
+        Ainult Ukraina, Soome laht ja Suwałki koridor
         Peata Geran rünnakudroonide laine enne, kui see tabab linna või tuumajaama
         Seejärel pommita nende stardikohta
 
@@ -114,6 +124,63 @@ opponents-3 = Eliit
     .facts =
         Vaenlase parimad piloodid ja SAM-meeskonnad
         Kõige raskem raskusaste
+opponents-free = Vaba lend
+    .facts =
+        Vaenlase vägesid pole, ainult omad lennukid
+        Lenda marsruut juhuslike kohtade kohal või kuhu soovid
+section-air-defences = Õhutõrje
+air-defences-none = Puudub
+    .facts =
+        SAM-positsioone ega kahureid pole
+        Ohtlikud on ainult vaenlase hävitajad
+air-defences-low = Kerge
+    .facts =
+        Umbes pooled SAM-positsioonid, vanemad tüübid
+        Pooled kahurid
+air-defences-normal = Tavaline
+    .facts =
+        Olukorra ja vastaste järgi
+        Vaikimisi raskusaste
+air-defences-high = Raske
+    .facts =
+        Kõik SAM-positsioonid mehitatud, uuemad tüübid
+        Kaks korda rohkem kahureid
+section-enemy-aircraft = Vaenlase lennukid
+enemy-aircraft-none = Puudub
+    .facts =
+        Vaenlase hävitajaid pole
+        Õhumissiooni sihtmärk lendab ikkagi
+enemy-aircraft-low = Vähe
+    .facts =
+        Pooled patrullid
+        Kõige rohkem kaks häirestarti
+enemy-aircraft-normal = Tavaline
+    .facts =
+        Olukorra ja vastaste järgi
+        Vaikimisi raskusaste
+enemy-aircraft-high = Palju
+    .facts =
+        Teine patrull iga patrulli kõrval
+        Häirestardid kaks korda sagedamini
+section-support = Toetus
+support-none = Puudub
+    .facts =
+        Lendad üksi
+support-wingman = Tiivamees
+    .facts =
+        TI-tiivamees sinu lennukitüübiga
+        Täidab sinu raadiokäske
+support-sead = SEAD-üksus
+    .facts =
+        F-16-d stardivad sinu ees
+        HARM-id sinu marsruudi SAM-positsioonidele
+support-both = Tiivamees + SEAD
+    .facts =
+        TI-tiivamees ja F-16-d sinu ees
+        HARM-id sinu marsruudi SAM-positsioonidele
+ff-title = Vaba lend
+ff-summary = Vaenlase vägesid pole kusagil: ainult omad lennukid ja üksused. Lenda kuhu soovid.
+ff-objective = Soovitatud marsruut: { $route }, siis tagasi { $base }.
 
 ## Ilm
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Mitmeotstarbeline hävitaja
         Mach 2 klass, 9 g, kiire rull
         F-16 cockpit RWR-iga
+aircraft-f22 =
+    .facts =
+        Varjatud õhuülekaalu hävitaja
+        Mach 2 klass, ülehelikiirusel ilma järelpõletita, 9 g
+        Sisemised relvaruumid, veojõuvektori juhtimine
+aircraft-fa18e =
+    .facts =
+        Mitmeotstarbeline hävitaja, lennukikandjatelt
+        Mach 1,6 – 7,5 g
+        Klaaskokpit, puutetundlik UFC
+aircraft-ea18g =
+    .facts =
+        Elektrooniline rünnak, lennukikandjatelt
+        Segab rünnaku eel vaenlase radareid
+        Kaks istet: piloot ja elektroonilise sõjapidamise ohvitser
+aircraft-f14 =
+    .facts =
+        Lennukikandja laevastikukaitse hävitaja, kaks meeskonnaliiget järjestikku
+        Mach 1,9, muutuva noolsusega tiivad, Phoenixi raketid
+        Analoogkokpit, RIO radariekraanid
+aircraft-a6 =
+    .facts =
+        Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti
+        Alahelikiirus, 6,5 g, järelpõletita
+        Analoog-cockpit: VDI ja radariekraanid
 aircraft-tornado =
     .facts =
         Madallennu ründelennuk
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Ründekopter, kahekohaline
         Tornikahur, Hellfire'id, Stingerid
         Teine mängija saab lennata laskurina
+aircraft-mh60r =
+    .facts =
+        Allveelaevavastane kopter, lennukikandjatelt
+        Sonopoid, süvasonar, MAD, Mk 54
+        Teine mängija võib olla sensorioperaator
 
 ## Jaotised ja rühmad
 
@@ -331,30 +428,14 @@ menu-download = LAADI ALLA
         Töölauamäng Windowsile, Linuxile ja macOS-ile
         VR-i ja mitmikmänguga
         Steam Deck ja Steam Frame: Linuxi AppImage
-web-play = MÄNGI BRAUSERIS
-    .facts = Just siin, midagi pole vaja paigaldada
-web-download-platforms = Windows, Linux ja macOS, Steam Deck ja Steam Frame
-web-download-version = Miks alla laadida?
-web-gives-vr = VR
-    .why = Lenda VR-is mis tahes OpenXR-iga ühilduva peakomplekti ja Steam Frame'iga
-web-gives-hotas = HOTAS
-    .why = Täielik tugi gamepad'idele, joystick'idele, gaasihoobadele ja pedaalidele
-web-gives-multiplayer = Parem mitmikmäng
-    .why = Otsene UDP-ühendus serveritega väiksema viivituse jaoks
-web-gives-server = Oma server
-    .why = Korralda koostöökampaania või käivita dedikeeritud server
-web-gives-head-tracking = Pea jälgimine
-    .why = TrackIR-tüüpi jälgijad OpenTracki kaudu
-web-gives-tacview = Tacview
-    .why = Lennusalvestised ja reaalaja telemeetria
-web-gives-keep = Jääb sulle
-    .why = Kui veebileht kaob, on sul oma koopia alles
 menu-discord = DISCORD
     .facts =
         Lenda koos, teata vigadest ja jaga missioone
         Jälgi arendust
 menu-quit = VÄLJU
     .facts = Välju töölauale
+menu-quit-confirm = LÕPETADA MÄNG?
+    .text = Tagasi töölauale.
 menu-version = VERSIOON { $version }
 
 ## Üksikmissiooni ekraan
@@ -426,8 +507,6 @@ menu-terrain = Maastik
         Maastiku reljeef
         Klassikaline: algse mängu lame maa (mäed jäävad)
         Realistlik: lainjad künkad ja kõrgemad kõrgendikud; maaüksused, SAM-kohad ja piloodid võivad nende taha peituda
-web-github = GITHUB
-    .facts = Lähtekood
 aircraft-oh58 =
     .facts =
         Relvastatud luurehelikopter, väle
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Küljelt tulistav suurtükilennuk
         40 mm ja 105 mm kahurid, suunatud konteineriga
         Tiirle vasakule, et kahurid ulatuksid
+
+menu-wind = Tuul
+wind-random = Juhuslik
+    .facts =
+        Vastab ilmale: äikesetormid puhuvad kõige tugevamalt
+        Muutub iga uue missiooniga
+wind-calm = Tuulevaikus
+    .facts =
+        0-3 kt
+        Rahulik õhk, peegelsile meri
+wind-light = Nõrk
+    .facts =
+        5-10 kt
+        Väikesed lained
+wind-moderate = Mõõdukas
+    .facts =
+        12-18 kt, puhangud kuni 25 kt
+        Valged vahupead, laevad õõtsuvad veidi
+wind-strong = Tugev
+    .facts =
+        20-30 kt, puhangud kuni 45 kt
+        Turbulents madalal, tormine meri
+wind-gale = Torm
+    .facts =
+        32-45 kt, puhangud kuni 65 kt
+        Tugev turbulents, kõrge laine, liikuvad lennukikandja tekid

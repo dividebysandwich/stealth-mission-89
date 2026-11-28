@@ -39,6 +39,8 @@ options-keep-time-accel = Zeitraffer beibehalten
         Nur die TIME-Taste und Shift + Z / Shift + X ändern ihn
 options-tooltips = Cockpit-Tooltips
     .facts = Was ein Bedienelement oder Display des Cockpits ist, unter der Maus oder einer VR-Fingerspitze
+options-kill-cam = Abschusskamera
+    .facts = Ein paar Sekunden dessen, was deine Waffe zerstört hat (nicht tief, mit einer Rakete im Anflug oder in VR)
 options-player-labels = Spielernamen
     .facts = Mehrspieler: die Namen der anderen Piloten über ihren Flugzeugen, egal wie weit entfernt
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Kantenglättung (MSAA)
     .facts =
         Glatte Kanten: 4x MSAA, 2x in VR (kostet GPU-Zeit)
         Aus: harte Pixelkanten
+options-section-display = Anzeige
+options-fullscreen = Vollbild
+    .facts = Das Fenster füllt den Bildschirm (auch Alt Enter oder F11)
+options-vsync = Vertikale Synchronisation
+    .facts = Bilder warten auf den Bildaufbau des Bildschirms: kein Tearing. Aus: so viele Bilder, wie der Rechner zeichnet
+options-fps-cap = Bildratenbegrenzung
+    .facts = Höchstens so viele Bilder pro Sekunde: weniger Strom, Wärme und Lüfterlärm (Laptops)
+options-fps-cap-off = Aus
+options-fps-cap-vr = In VR bestimmt das Headset die Bildrate
+options-ui-scale = Menügröße
+    .facts = Größe der Menüs und Fenster, soweit der Bildschirm Platz hat. 100 %: ihre eigene Größe
+options-preset = Voreinstellung
+options-preset-low = Niedrig
+    .facts = Klassische Schattierung, einfache Wolken, keine teuren Effekte: für langsame Rechner
+options-preset-medium = Mittel
+    .facts = Moderne Schattierung, mittlere Wolken, ohne Kantenglättung, Dunst und Wolkenschatten
+options-preset-high = Hoch
+    .facts = Die Einstellungen eines neuen Spielers: moderne Schattierung, Kantenglättung, Effekte an
+options-preset-ultra = Ultra
+    .facts = Alles an: Schatten, Punktlichter, die besten Wolken und alle Effekte, 15 km Landschaft
+options-preset-custom = (eigene)
+options-detect = ERMITTELN
+    .facts = Misst die Bildrate dieses Rechners ab Hoch und senkt die Details, bis das Menü flüssig läuft (einige Sekunden)
+options-reset = REITER ZURÜCKSETZEN
+    .facts = Die Einstellungen dieses Reiters zurück auf die Standardwerte (fragt vorher)
+options-reset-confirm = { $tab } ZURÜCKSETZEN?
+    .text = Diese Einstellungen gehen auf die eines neuen Spielers zurück. Sprache, Stimmen und Tastenbelegung bleiben.
 options-auto-detail = Automatische Szenerie-Details (VR)
     .facts =
         Im Headset schrumpft die Reichweite von Städten, Wäldern und Feldern, solange Bilder zu spät kommen, und wächst wieder, wenn Zeit übrig ist
@@ -97,15 +126,23 @@ options-sun-moon = Sonne und Mond
     .facts =
         Tagsüber die Sonne am Himmel, nachts Mond und Sterne
         Der Mond zeigt die Phase der Mission
+options-scenery-distance = Landschaftsreichweite
+    .facts = Entfernte Ortschaften: 7–30 km; Felder: 24–30 km. Baumreichweiten bleiben unverändert. Automatische VR-Details können die Landschaftsreichweite verkürzen.
+options-city-light-distance = Stadtlichtreichweite
+    .facts = Straßenlampen, Fenster und Gebäudewarnlichter, unabhängig von der Landschaftsreichweite. Das Wetter kann die Sicht begrenzen.
 options-cloud-quality = Wolken
 cloud-quality-auto = Auto
     .facts = Niedrig in VR, hoch am Bildschirm
+cloud-quality-billboard = Billboard
+    .facts = Flache, dem Auge zugewandte Wolkenballen statt Volumenwolken (am schnellsten)
 cloud-quality-low = Niedrig
     .facts = Grobe Wolken in einem Drittel der Auflösung (am schnellsten)
 cloud-quality-medium = Mittel
     .facts = Halbe Auflösung, feinere Details
 cloud-quality-high = Hoch
     .facts = Volle Auflösung, feinste Details und Eigenschatten (kostet GPU-Zeit)
+cloud-quality-ultra = Ultra
+    .facts = Wolkendecke, Haufen- und Gewitterwolken als durchfliegbare Volumen (am teuersten für die GPU)
 
 ## TON
 
@@ -184,6 +221,28 @@ effect-mist = Bodennebel
         Dünn in den Wüsten, keiner bei Sturm
 effect-cloud-shadows = Wolkenschatten
     .facts = Moderne Shader: die Schatten der Wolken auf dem Boden darunter
+effect-ground-detail = Bodendetails
+    .facts =
+        Moderne Shader: der flache Boden zeigt aus der Nähe seine Oberfläche
+        Saatreihen auf den Feldern, Büschel im Gras, Körnung auf Beton und Asphalt
+effect-city-lights = Stadtlichter
+    .facts =
+        Moderne Shader: Städte funkeln nachts mit weichen Lichtern, am dichtesten im Zentrum
+        Hohe Gebäude zeigen beleuchtete Fenster
+effect-glass = Glasspiegelungen
+    .facts =
+        Moderne Shader: Glas spiegelt den Himmel
+        Kanzeln, Fenster und Glastürme fangen das Glitzern von Sonne und Mond ein
+effect-water = Wasserspiegelungen
+    .facts =
+        Moderne Shader: Meer und Seen spiegeln den Himmel in ihren Wellen
+        Das Licht von Sonne und Mond glitzert auf dem Wasser
+        In ruhigem Wasser spiegeln sich bei flachem Blickwinkel auch Schiffe, Küste und Flugzeuge (Desktop)
+effect-ocean-waves = Simulierter Ozean
+    .facts =
+        Mit Wasserspiegelungen: die Wellen der offenen See aus dem Windspektrum simuliert
+        Echte Dünung um das Flugzeug, Schiffe und Träger reiten darauf
+        Aus: die leichtere gekräuselte See, für Steam Frame und Handys
 effect-vapour = Kondensstreifen und Abwind
     .facts =
         Bei harten Manövern Kondensstreifen an den Flügelspitzen
@@ -237,6 +296,7 @@ language-offer-question = Browsersprache: { $language }. Das Spiel in dieser Spr
 language-offer-yes = Ja
 language-offer-no = Nein
 language-offer-never = Nicht mehr fragen
+detail-benchmark-lowered = Grafikdetails wurden an die Bildrate dieses Geräts angepasst und verringert. Unter OPTIONEN > GRAFIK lassen sie sich wieder erhöhen.
 effect-sunbeams = Sonnenstrahlen
     .facts = Lichtbündel der Sonne durch die Lücken einer aufgelockerten Wolkendecke
 options-msaa-forced = Aus, solange Pixelierung (Retro) an ist
@@ -246,6 +306,8 @@ options-volume-atc = ATC-Stimme
     .facts = Die gesprochenen ATC-Aufrufe, als Teil der Funklautstärke
 options-volume-music = Musik
     .facts = Die Musik des Hauptmenüs
+options-radio-ducking = Funk-Absenkung
+    .facts = Wie weit Triebwerk und Effekte leiser werden, solange eine Stimme im Funk spricht (ATC, Rottenflieger, andere Spieler). 0 %: gar nicht
 options-section-atc = Gesprochener ATC
 options-section-radio = Koop-Funk
 options-push-to-talk = Push-to-Talk
@@ -272,6 +334,7 @@ options-atc = Flugverkehrskontrolle
     .facts =
         Funkrufe von Turm, Anflug und GCA auf den eigenen Flugplätzen
         Starterlaubnis, Overhead-Break und ein Talkdown bei tiefen Wolken oder schlechter Sicht
+        Der Landesignaloffizier des Flugzeugträgers: Ball-Ruf, Korrekturen und Wave-off
 options-pixel-block = Blockgröße der Pixelierung
     .facts = Die Seitenlänge eines Blocks in Bildschirmpixeln (2: fein, 5: grob)
 effect-pixelize = Pixelierung

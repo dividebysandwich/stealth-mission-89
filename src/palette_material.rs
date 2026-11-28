@@ -40,9 +40,21 @@ pub const FLAG_NIGHT_DIM: u32 = 64;
 /// Polygon in a water colour (sea and lakes): a faint grid of dots low over it shows the
 /// height (the shader's `water_dots`).
 pub const FLAG_WATER: u32 = 256;
-/// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): bright in the FLIR
-/// picture, everything else cold.
+/// The waves' mesh round the viewpoint (`ocean::grid`): placed and displaced by the vertex
+/// shader (`OCEAN_GRID`).
+pub const FLAG_OCEAN: u32 = 512;
+/// With `FLAG_DOT`: the towns' glowing lamps (`Effects::city_lights`): soft points whose size
+/// and brightness fall off with the distance, added to what is behind them (premultiplied,
+/// alpha 0), so they need no drawing order. Their dot batch carries a packed word per lamp
+/// (`dots::glow_word`).
+pub const FLAG_GLOW: u32 = 1024;
+/// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
+/// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;
+/// With `TAG_WARM`: hot, near white in the FLIR picture (aircraft, vehicles, guns and MANPADS
+/// teams, missiles, fires), so they stand out from the merely warm buildings round them. Not
+/// with `TAG_SMOKE`, `TAG_DOT_SPOT` or `TAG_DOT`, whose bits 16.. carry other things.
+pub const TAG_HOT: u32 = 1 << 17;
 /// Mesh tag bit of dim dot lights (runway edge, threshold and taxiway lamps): they fade out at
 /// a shorter range than the others (the shader's `DOT_NEAR`).
 pub const TAG_DOT_NEAR: u32 = 1 << 12;
@@ -149,6 +161,51 @@ macro_rules! globals_bind_group {
                             grid.texture_view.clone(),
                         ),
                     ));
+                    // The ocean's textures (`ocean`): 3 and 4 the cascades, 5 their sampler
+                    // (repeating), 6 the open water mask, 7 its sampler.
+                    let get = |h: &bevy::prelude::Handle<bevy::prelude::Image>| {
+                        images.get(h).ok_or(AsBindGroupError::RetryNextUpdate)
+                    };
+                    let disp = get(&$crate::ocean::OCEAN_DISP)?;
+                    let deriv = get(&$crate::ocean::OCEAN_DERIV)?;
+                    let mask = get(&$crate::ocean::OCEAN_MASK)?;
+                    bindings.extend([
+                        (
+                            3,
+                            OwnedBindingResource::TextureView(
+                                TextureViewDimension::D2Array,
+                                disp.texture_view.clone(),
+                            ),
+                        ),
+                        (
+                            4,
+                            OwnedBindingResource::TextureView(
+                                TextureViewDimension::D2Array,
+                                deriv.texture_view.clone(),
+                            ),
+                        ),
+                        (
+                            5,
+                            OwnedBindingResource::Sampler(
+                                SamplerBindingType::Filtering,
+                                disp.sampler.clone(),
+                            ),
+                        ),
+                        (
+                            6,
+                            OwnedBindingResource::TextureView(
+                                TextureViewDimension::D2,
+                                mask.texture_view.clone(),
+                            ),
+                        ),
+                        (
+                            7,
+                            OwnedBindingResource::Sampler(
+                                SamplerBindingType::Filtering,
+                                mask.sampler.clone(),
+                            ),
+                        ),
+                    ]);
                 }
                 Ok(UnpreparedBindGroup { bindings: BindingResources(bindings) })
             }
@@ -193,6 +250,29 @@ macro_rules! globals_bind_group {
                         },
                         count: None,
                     });
+                    let texture = |binding, view_dimension| BindGroupLayoutEntry {
+                        binding,
+                        visibility: ShaderStages::VERTEX_FRAGMENT,
+                        ty: BindingType::Texture {
+                            sample_type: TextureSampleType::Float { filterable: true },
+                            view_dimension,
+                            multisampled: false,
+                        },
+                        count: None,
+                    };
+                    let sampler = |binding| BindGroupLayoutEntry {
+                        binding,
+                        visibility: ShaderStages::VERTEX_FRAGMENT,
+                        ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                        count: None,
+                    };
+                    entries.extend([
+                        texture(3, TextureViewDimension::D2Array),
+                        texture(4, TextureViewDimension::D2Array),
+                        sampler(5),
+                        texture(6, TextureViewDimension::D2),
+                        sampler(7),
+                    ]);
                 }
                 entries
             }
@@ -216,11 +296,14 @@ pub struct PaletteKey {
 const KIND_OBJECT: u8 = 0;
 const KIND_BACKGROUND: u8 = 1;
 const KIND_CLOUD: u8 = 2;
+const KIND_OCEAN: u8 = 3;
 
 impl From<&PaletteMaterial> for PaletteKey {
     fn from(m: &PaletteMaterial) -> Self {
         let f = m.params.flags;
-        let kind = if f & FLAG_CLOUD != 0 {
+        let kind = if f & FLAG_OCEAN != 0 {
+            KIND_OCEAN
+        } else if f & FLAG_CLOUD != 0 {
             KIND_CLOUD
         } else if f & FLAG_BACKGROUND != 0 {
             KIND_BACKGROUND
@@ -243,7 +326,9 @@ impl Material for PaletteMaterial {
     // The prepass pipeline is only used for the shadow maps (no camera has a depth prepass):
     // world geometry casts sun shadows when the shadows option is on.
     fn alpha_mode(&self) -> AlphaMode {
-        if self.params.flags & (FLAG_CLOUD_SOFT | FLAG_DOT) != 0 {
+        if self.params.flags & FLAG_GLOW != 0 {
+            AlphaMode::Add
+        } else if self.params.flags & (FLAG_CLOUD_SOFT | FLAG_DOT) != 0 {
             AlphaMode::Blend
         } else if self.params.flags & FLAG_CLOUD_COVERAGE != 0 {
             AlphaMode::AlphaToCoverage
@@ -278,6 +363,7 @@ impl Material for PaletteMaterial {
             match key.bind_group_data.kind {
                 KIND_BACKGROUND => fragment.shader_defs.push("PALETTE_BACKGROUND".into()),
                 KIND_CLOUD => fragment.shader_defs.push("PALETTE_CLOUD".into()),
+                KIND_OCEAN => fragment.shader_defs.push("OCEAN_GRID".into()),
                 _ => {}
             }
             // Each option compiled in only when it is on (the local light loop's registers slow
@@ -304,6 +390,9 @@ impl Material for PaletteMaterial {
         // Only positions are used (models have no normals or UVs). Batched dot lights (scenery
         // lamps) also carry each vertex's quad corner as UV.
         let mut attributes = vec![Mesh::ATTRIBUTE_POSITION.at_shader_location(0)];
+        if key.bind_group_data.kind == KIND_OCEAN {
+            descriptor.vertex.shader_defs.push("OCEAN_GRID".into());
+        }
         if layout.0.contains(Mesh::ATTRIBUTE_UV_0) {
             attributes.push(Mesh::ATTRIBUTE_UV_0.at_shader_location(1));
             descriptor.vertex.shader_defs.push("DOT_BATCH".into());
@@ -390,7 +479,10 @@ pub struct Globals {
     pub shadow_cascades: [Mat4; 4],
     pub shadow_texel: Vec4,
     pub shadow_light: Vec4,
-    /// Storm haze under an overcast: strength 0..1 (x), visibility in metres (y).
+    /// Storm haze under an overcast: strength 0..1 (x), visibility in metres (y); the deck
+    /// drawn by the layered clouds (z, `WeatherState::deck_volumetric`); the range (metres) of
+    /// the aircraft's spotting dots and lights in the tracking camera's picture (w, 0: the shader's
+    /// `DOT_RANGE`; `station::SPOT_RANGE` at an air defence console).
     pub storm_haze: Vec4,
     /// Combat flash (flashes.rs) as a point light: position (xyz) and intensity (w), linear
     /// colour (xyz) and reach in metres (w).
@@ -416,6 +508,34 @@ pub struct Globals {
     /// The stars: the columns of the rotation from Bevy's frame to the star catalogue's
     /// (`stars::frame`).
     pub star_frame: [Vec4; 3],
+    /// The sea (`weather::WeatherState::sea`): sea state 0..8 (x), downwind direction in the
+    /// Bevy x / z plane (y, z), whitecaps 0..1 (w).
+    pub sea: Vec4,
+    /// The simulated ocean (`ocean::Ocean::globals`): on (x), the waves' rise in the mesh
+    /// (y), the mesh drawn (z); the open water mask's corner (x, z from the floating origin),
+    /// span (z) and whether there is one (w); each mesh level's centre, two a vec4.
+    pub ocean: Vec4,
+    pub ocean_mask: Vec4,
+    pub ocean_levels: [Vec4; 4],
+    /// Aircraft stirring the water (`rotor_blur::Downwash`, with the ocean-waves effect): each
+    /// rotor's hub or jet's centre (xyz, the render world) and radius or half span (w; 0:
+    /// none), and its velocity (xyz, m/s; w 1 for a rotor).
+    pub downwash: [Vec4; 2],
+    pub wash_vel: [Vec4; 2],
+    /// The ground detail (`FX_DETAIL`): x 1 when drawn, yz the floating origin's x and z modulo
+    /// `DETAIL_PERIOD`.
+    /// The towns' lights (`FX_CITY`): x the lit windows' strength 0..1 (0: none), y the range
+    /// (metres) inside which the buildings' walls show their windows, so the window lamps of
+    /// the lights tier only show beyond it; z 1 while the walls show their windows (their
+    /// panes by day).
+    pub city: Vec4,
+    /// The floating origin (xyz, metres): the windows' pattern stays put on the walls.
+    pub city_origin: Vec4,
+    pub ground_detail: Vec4,
+    /// Reflections (`FX_GLASS`, `FX_WATER`): x 1 on glass, y 1 on water; zw the main view's
+    /// size while its water mirrors the picture (water_ssr.rs; 0 when not). Must stay the last
+    /// field (glvr reads it from the end of the bytes).
+    pub reflections: Vec4,
 }
 
 /// Lighting flags in `Globals.ambient.w`.
@@ -439,8 +559,22 @@ pub const FX_STARS: u32 = 64;
 pub const FX_STRATUS: u32 = 128;
 /// Modern shading (`Settings::modern_shading`).
 pub const FX_MODERN: u32 = 256;
+/// The flat ground's surface detail up close (`Effects::ground_detail`, modern shading).
+pub const FX_DETAIL: u32 = 512;
+/// The sky and the sun mirrored in glass: canopies and windows (`Effects::glass`, modern
+/// shading).
+pub const FX_GLASS: u32 = 1024;
+/// The sky mirrored in the water, waves and the sun's sparkle (`Effects::water`, modern
+/// shading).
+pub const FX_WATER: u32 = 2048;
+/// The simulated open sea (`Effects::ocean`, with the water's reflections): its slopes and
+/// foam on the water, the flat sea dropped under the waves' mesh.
+pub const FX_OCEAN: u32 = 4096;
+/// The towns' lights (`Effects::city_lights`, modern shading): lit windows on the buildings'
+/// walls (`WORD_WINDOWS`).
+pub const FX_CITY: u32 = 8192;
 pub const SKY_VARIANTS: [u32; 4] = [0, FX_STARS, FX_STRATUS, FX_STARS | FX_STRATUS];
-const FX_DEFS: [(u32, &str); 9] = [
+const FX_DEFS: [(u32, &str); 14] = [
     (FX_MIST, "PALETTE_MIST"),
     (FX_CLOUD_SHADOWS, "PALETTE_CLOUD_SHADOWS"),
     (FX_BURST, "PALETTE_BURST"),
@@ -450,7 +584,23 @@ const FX_DEFS: [(u32, &str); 9] = [
     (FX_STARS, "PALETTE_STARS"),
     (FX_STRATUS, "PALETTE_STRATUS"),
     (FX_MODERN, "PALETTE_MODERN"),
+    (FX_DETAIL, "PALETTE_DETAIL"),
+    (FX_GLASS, "PALETTE_GLASS"),
+    (FX_WATER, "PALETTE_WATER"),
+    (FX_OCEAN, "PALETTE_OCEAN"),
+    (FX_CITY, "PALETTE_CITY"),
 ];
+
+/// Whether material `m` draws with the palette whose globals are `globals`. A new theater's
+/// palette has new globals: a material cached with the old ones keeps its colours frozen (and
+/// keeps the old palette's buffer alive), so caches drop it and make it again.
+pub fn current(
+    materials: &Assets<PaletteMaterial>,
+    m: &Handle<PaletteMaterial>,
+    globals: &Handle<ShaderBuffer>,
+) -> bool {
+    materials.get(m).is_some_and(|m| m.globals.id() == globals.id())
+}
 
 /// The background's variant for the sky now (`FX_STARS`, `FX_STRATUS`).
 pub fn sky_bits(sky: &crate::sky::Sky, weather: &crate::weather::WeatherState) -> u32 {
@@ -469,10 +619,45 @@ pub fn fx_bits(settings: &crate::settings::Settings, theater: &str) -> u32 {
         | bit(e.cloud_shadows && modern, FX_CLOUD_SHADOWS)
         | bit(e.flashes, FX_BURST)
         | bit(e.night_sky, FX_SKY)
-        | bit(crate::weather::dry_theater(theater), FX_SAND)
+        | bit(crate::weather::dry_theater(theater) && !ground_detail(settings), FX_SAND)
         | bit(retro.x + retro.y > 0.0, FX_RETRO)
         | bit(modern, FX_MODERN)
+        | bit(ground_detail(settings), FX_DETAIL)
+        | bit(glass(settings), FX_GLASS)
+        | bit(water(settings), FX_WATER)
+        | bit(ocean(settings), FX_OCEAN)
+        | bit(city_lights(settings), FX_CITY)
 }
+
+/// The water mirrors the sky (`Effects::water`, modern shading only).
+pub fn water(settings: &crate::settings::Settings) -> bool {
+    settings.effects.water && settings.modern_shading
+}
+
+/// The open sea's waves are simulated (`Effects::ocean`, with the water's reflections).
+pub fn ocean(settings: &crate::settings::Settings) -> bool {
+    settings.effects.ocean && water(settings)
+}
+
+/// Glass mirrors the sky (`Effects::glass`, modern shading only).
+pub fn glass(settings: &crate::settings::Settings) -> bool {
+    settings.effects.glass && settings.modern_shading
+}
+
+/// The flat ground's surface detail is drawn (`Effects::ground_detail`, modern shading only).
+pub fn ground_detail(settings: &crate::settings::Settings) -> bool {
+    settings.effects.ground_detail && settings.modern_shading
+}
+
+/// The towns' lights glow and the walls show their windows (`Effects::city_lights`, modern
+/// shading only).
+pub fn city_lights(settings: &crate::settings::Settings) -> bool {
+    settings.effects.city_lights && settings.modern_shading
+}
+
+/// Period (metres) of the ground detail's patterns: `Globals::ground_detail` carries the
+/// floating origin modulo this, so the patterns stay put when the origin moves.
+pub const DETAIL_PERIOD: f64 = 1024.0;
 
 fn bit(on: bool, bit: u32) -> u32 {
     if on { bit } else { 0 }
@@ -521,6 +706,16 @@ impl Default for Globals {
             shadow_cells: [Vec4::ZERO; crate::weather::SHADOW_GRID * crate::weather::SHADOW_GRID],
             shadow_clouds: [Vec4::ZERO; crate::weather::SHADOW_CLOUDS],
             star_frame: [Vec4::ZERO; 3],
+            sea: Vec4::new(2.0, 0.8, 0.6, 0.0),
+            ocean: Vec4::ZERO,
+            ocean_mask: Vec4::ZERO,
+            ocean_levels: [Vec4::ZERO; 4],
+            downwash: [Vec4::ZERO; 2],
+            wash_vel: [Vec4::ZERO; 2],
+            city: Vec4::ZERO,
+            city_origin: Vec4::ZERO,
+            ground_detail: Vec4::ZERO,
+            reflections: Vec4::ZERO,
         }
     }
 }
@@ -559,6 +754,21 @@ pub const TAG_DOT_FAR: u32 = 1 << 31;
 /// classic look too, which otherwise draws faces in their flat colours. Not with `TAG_SMOKE`,
 /// `TAG_DOT_SPOT` or `TAG_DOT`.
 pub const TAG_HILLS: u32 = 1 << 16;
+/// Bits of a per-vertex colour word: a field's crop rows run east-west (`WORD_FURROW_X`) or
+/// north-south (`WORD_FURROW_Z`), for the ground detail (`scenery::geom::FURROW_X`). With
+/// `WORD_WINDOWS`, `WORD_FURROW_X` marks a house's few windows (`scenery::geom::FEW_WINDOWS`).
+pub const WORD_FURROW_X: u32 = 1 << 17;
+pub const WORD_FURROW_Z: u32 = 1 << 18;
+/// Bit of a per-vertex colour word: the scenery's ground (laid on the hills too), which takes
+/// the ground detail at any height (elsewhere only the hills and what lies at the flat world's
+/// level take it, not a ship's deck).
+pub const WORD_GROUND: u32 = 1 << 19;
+/// Bit of a per-vertex colour word: a building's wall with windows, lit at night
+/// (`FX_CITY`; `scenery::geom::WINDOWS`).
+pub const WORD_WINDOWS: u32 = 1 << 20;
+/// With `WORD_WINDOWS`: the wall's outward direction from this bit up
+/// (`scenery::geom::WALL_ANGLES` steps of the angle from x towards z).
+pub const WORD_WALL_ANGLE: u32 = 21;
 /// Bit of a per-vertex colour word (`ATTRIBUTE_PALETTE_WORD`, above the word itself): the
 /// vertex is lit as flat ground whatever its face's slope (the hills' skirts, which only show in
 /// the cracks between their chunks, in their chunk's mesh).

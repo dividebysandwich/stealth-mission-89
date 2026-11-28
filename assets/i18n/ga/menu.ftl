@@ -50,6 +50,16 @@ theater-ukraine = An Úcráin (2026)
         Oirthear na hÚcráine, an Chrimé agus deisceart na Rúise
         Tá líne an chatha trí thine ó Kharkiv go Kherson
         Talamh feirme oscailte, bailte millte ar an líne tosaigh
+theater-gulf_of_finland = Murascaill na Fionlainne (2027)
+    .facts =
+        Deisceart na Fionlainne, an Eastóin agus réigiún Shan Peadarsburg
+        Briseann cogadh amach ar theorainneacha na Fionlainne agus na hEastóine
+        Foraois bhoreach, lochanna agus farraige liath thuaisceartach
+theater-suwalki = Bearna Suwałki (2027)
+    .facts =
+        Kaliningrad, oirthuaisceart na Polainne, an Liotuáin agus iarthar na Bealarúise
+        Dúnann teanchair na Rúise ar Bhearna Suwałki
+        Lochanna, foraoisí agus talamh feirme
 
 ## Cásanna (rialacha rannpháirtíochta)
 
@@ -92,7 +102,7 @@ kind-air-training = Oiliúint aer-go-haer
         Foghlaim faoi scoitheadh agus diúracáin
 kind-drone-defense = Cosaint in aghaidh drón
     .facts =
-        An Úcráin amháin
+        An Úcráin, Murascaill na Fionlainne agus Bearna Suwałki amháin
         Stop tonn de drón ionsaithe Geran sula mbuaileann sé cathair nó stáisiún núicléach
         Ansin buamáil a láithreán lainseála
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Na píolótaí agus na criúnna SAM naimhdeacha is fearr
         An socrú is deacra
+opponents-free = Saoreitilt
+    .facts =
+        Gan fórsaí namhaid, aerárthaí cairdiúla amháin
+        Eitil bealach thar áiteanna randamacha, nó áit ar bith is mian leat
+section-air-defences = Aerchosaint
+air-defences-none = Dada
+    .facts =
+        Gan láithreáin SAM ná gunnaí
+        Níl ach trodaithe namhaid ina mbagairt
+air-defences-low = Éadrom
+    .facts =
+        Thart ar leath na láithreán SAM, cineálacha níos sine
+        Leath na ngunnaí
+air-defences-normal = Gnáth
+    .facts =
+        De réir an staid agus na naimhde
+        An socrú réamhshocraithe
+air-defences-high = Trom
+    .facts =
+        Gach láithreán SAM i bhfeidhm, cineálacha níos nuaí
+        Dhá oiread gunnaí
+section-enemy-aircraft = Aerárthaí namhaid
+enemy-aircraft-none = Dada
+    .facts =
+        Gan trodaithe namhaid
+        Bíonn sprioc misin aeir ag eitilt fós
+enemy-aircraft-low = Beagán
+    .facts =
+        Leath na bpatról
+        Dhá éirí aláraim ar a mhéad
+enemy-aircraft-normal = Gnáth
+    .facts =
+        De réir an staid agus na naimhde
+        An socrú réamhshocraithe
+enemy-aircraft-high = Go leor
+    .facts =
+        Dara patról in aice le gach ceann
+        Éirí aláraim dhá uair chomh minic
+section-support = Tacaíocht
+support-none = Dada
+    .facts =
+        Eitlíonn tú i d'aonar
+support-wingman = Sciathánaí
+    .facts =
+        Sciathánaí IS i do chineál aerárthaigh
+        Glacann sé le d'orduithe raidió
+support-sead = Pacáiste SEAD
+    .facts =
+        Éiríonn F-16anna romhat
+        HARManna ar láithreáin SAM ar do bhealach
+support-both = Sciathánaí + SEAD
+    .facts =
+        Sciathánaí IS, agus F-16anna romhat
+        HARManna ar láithreáin SAM ar do bhealach
+ff-title = Saoreitilt
+ff-summary = Níl fórsaí namhaid in áit ar bith: aerárthaí agus aonaid chairdiúla amháin. Eitil áit ar bith is mian leat.
+ff-objective = Bealach molta: { $route }, ansin ar ais go { $base }.
 
 ## Aimsir
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Trodaire il-róil
         Aicme Mach 2, 9 g, rolladh tapa
         Cockpit F-16 le RWR
+aircraft-f22 =
+    .facts =
+        Trodaire sárcheannais aeir stealth
+        Aicme Mach 2, sár-thaisteal, 9 g
+        Bánna inmheánacha arm, sá veicteoireach
+aircraft-fa18e =
+    .facts =
+        Trodaire il-róil, ó na hiompróirí
+        Mach 1.6, 7.5 g
+        Cockpit gloine, UFC tadhaill
+aircraft-ea18g =
+    .facts =
+        Ionsaí leictreonach, ó na hiompróirí
+        Cuireann sé isteach ar radair an namhad don ruathar
+        Dhá shuíochán: píolóta agus oifigeach cogaíochta leictreonaí
+aircraft-f14 =
+    .facts =
+        Trodaire iompróra chun an cabhlach a chosaint, beirt foirne i ndiaidh a chéile
+        Mach 1.9, sciatháin luascacha, diúracáin Phoenix
+        Cockpit analógach, scáileáin radair an RIO
+aircraft-a6 =
+    .facts =
+        Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh
+        Fodhuaineach, 6.5 g, gan iardhóire
+        Cockpit analógach: VDI agus scáileáin radair
 aircraft-tornado =
     .facts =
         Aerárthach ionsaithe ísealairde
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Héileacaptar ionsaithe, dhá shuíochán
         Gunna túrláin, Hellfire, Stinger
         Is féidir le dara imreoir eitilt mar ghunnadóir
+aircraft-mh60r =
+    .facts =
+        Héileacaptar frithfhomhuirí, ó na hiompróirí
+        Baoithe sonair, sonar tumtha, MAD, Mk 54
+        Is féidir le dara himreoir a bheith ina oibreoir braiteoirí
 
 ## Rannáin agus grúpaí
 
@@ -331,30 +428,14 @@ menu-download = ÍOSLÓDÁIL
         An cluiche deisce do Windows, Linux agus macOS
         Le VR agus illúinteoir
         Steam Deck agus Steam Frame: an AppImage Linux
-web-play = IMIR SAN BHRABHSÁLAÍ
-    .facts = Anseo díreach, gan aon rud le suiteáil
-web-download-platforms = Windows, Linux agus macOS, Steam Deck agus Steam Frame
-web-download-version = Cén fáth íoslódáil?
-web-gives-vr = VR
-    .why = Eitil i VR le haon cheannsraith atá comhoiriúnach le OpenXR agus an Steam Frame
-web-gives-hotas = HOTAS
-    .why = Tacaíocht iomlán do gamepads, joysticks, throttles agus pedals
-web-gives-multiplayer = Illúinteoir níos fearr
-    .why = Nasc díreach UDP le freastalaithe le haga moille níos lú
-web-gives-server = Óstáil do fhreastalaí féin
-    .why = Óstáil togra comhoibríoch, nó reáchtáil freastalaí tiomnaithe
-web-gives-head-tracking = Rianú cinn
-    .why = Rianairí cosúil le TrackIR trí OpenTrack
-web-gives-tacview = Tacview
-    .why = Taifid eitilte agus telemetry fíor-ama
-web-gives-keep = Leatsa go deo
-    .why = Má thiteann an suíomh gréasáin, tá do chóip féin agat fós
 menu-discord = DISCORD
     .facts =
         Eitil le chéile, tuairiscigh fabhtanna agus roinn misin
         Lean an fhorbairt
 menu-quit = SCAOIL
     .facts = Imeacht go dtí an deasc
+menu-quit-confirm = SCOIR AN CLUICHE?
+    .text = Ar ais chuig an deasc.
 menu-version = LEAGAN { $version }
 
 ## Scáileán na misean aonair
@@ -426,8 +507,6 @@ menu-terrain = Tír-raon
         Airde an tír-raoin
         Clasaiceach: talamh réidh an bhunchluiche (fanann na sléibhte)
         Réalaíoch: cnoic thonnacha agus tailte arda níos airde; is féidir le haonaid talún, suíomhanna SAM agus píolótaí dul i bhfolach taobh thiar díobh
-web-github = GITHUB
-    .facts = An cód foinse
 aircraft-oh58 =
     .facts =
         Héileacaptar taiscéalaíochta armtha, bríomhar
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Gunnaí-eitleán a lámhann ar an taobh
         Gunnaí 40 mm agus 105 mm dírithe leis an bpod
         Eitil fithis ar chlé chun na gunnaí a dhíriú
+
+menu-wind = Gaoth
+wind-random = Randamach
+    .facts =
+        De réir na haimsire: is iad na stoirmeacha is láidre
+        Athraíonn sé le gach misean nua
+wind-calm = Ciúin
+    .facts =
+        0-3 kt
+        Aer socair, farraige ina léinseach
+wind-light = Éadrom
+    .facts =
+        5-10 kt
+        Tonnta beaga
+wind-moderate = Measartha
+    .facts =
+        12-18 kt, séideáin suas le 25 kt
+        Caiple bána, luascann na longa beagán
+wind-strong = Láidir
+    .facts =
+        20-30 kt, séideáin suas le 45 kt
+        Suaiteacht íseal, farraige garbh
+wind-gale = Gála
+    .facts =
+        32-45 kt, séideáin suas le 65 kt
+        Suaiteacht dhian, farraige ard, deiceanna iompróirí ag bogadh

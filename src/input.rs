@@ -12,6 +12,7 @@ impl Plugin for InputPlugin {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ConsoleThrottle>()
             .add_message::<ActionEvent>()
@@ -29,6 +30,22 @@ impl Plugin for InputPlugin {
 /// While set (the in-flight menu is open), keys, buttons and sticks only open and close the menu.
 #[derive(Resource, Default)]
 pub struct InputBlock(pub bool);
+
+/// While set (the radio menu is open), the digit keys pick its calls (`radio_menu.rs`) and do
+/// nothing else.
+#[derive(Resource, Default)]
+pub struct RadioCapture(pub bool);
+
+/// The keys the radio menu's calls are on.
+pub const RADIO_KEYS: [KeyCode; 7] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
+    KeyCode::Digit7,
+];
 
 /// At an air defence console (the input blocked): the stick and the gun and fire triggers still
 /// pass, they slew and fire its gun (`station`).
@@ -57,6 +74,11 @@ pub enum Action {
     NozzleAft,
     NozzleHover,
     NozzleFullAft,
+    /// A swing wing's sweep handle (the F-14's): a step back or forward of the schedule, or
+    /// back to AUTO.
+    WingSweepAft,
+    WingSweepForward,
+    WingSweepAuto,
     SelectWeapon,
     FireWeapon,
     Flare,
@@ -122,6 +144,13 @@ pub enum Action {
     ViewInverseTactical,
     /// The free camera, moved with the keys and turned with the mouse (`camera::FreeView`).
     ViewFree,
+    /// The observer camera round the nearest aircraft, missile or vehicle, then the next
+    /// (`camera::ObserveCam`).
+    ViewObserve,
+    /// The cockpit view's head turned after the locked target (`ViewState::padlock`).
+    ViewPadlock,
+    /// A camera set ahead of the aircraft's path that watches it fly past (`camera::FlyBy`).
+    ViewFlyBy,
     Zoom,
     Unzoom,
     /// The main view's zoom (held, not a discrete action), as the mouse wheel with the right
@@ -160,11 +189,15 @@ pub enum Action {
     Resupply,
     /// Campaign: take the urgent mission the AWACS diverts the pilot to.
     AcceptTasking,
+    /// The radio menu: calls to the AI wingman (`radio_menu.rs`).
+    RadioMenu,
     DayNight,
     /// Modern avionics: lock what is under the sensor of interest's cursor.
     LockCursor,
     /// Modern avionics: the sensor of interest moves to the other MFD.
     SwapSoi,
+    /// The targeting pod to where the helmet sight looks (then it settles there as if slewed).
+    PodToHelmet,
     /// Kneeboard: desktop, shows it over the view and turns its pages; VR, shows or hides the
     /// board on the thigh.
     Kneeboard,
@@ -180,6 +213,16 @@ pub enum Action {
     /// Tracking camera / targeting pod zoom.
     CameraZoomIn,
     CameraZoomOut,
+    /// Modern avionics: moves the sensor of interest's cursor (held, not a discrete action;
+    /// the numeric keypad by default, its diagonals bound to two of them).
+    SlewLeft,
+    SlewRight,
+    SlewUp,
+    SlewDown,
+    /// Modern avionics: the A-A radar's antenna elevation knob turned up or down (held, not a
+    /// discrete action).
+    AntennaUp,
+    AntennaDown,
     /// Keyboard stick (held, not a discrete action): the arrow keys.
     PitchDown,
     PitchUp,
@@ -223,6 +266,28 @@ impl Action {
             Action::PanRight => Some(Vec2::new(1.0, 0.0)),
             Action::PanUp => Some(Vec2::new(0.0, 1.0)),
             Action::PanDown => Some(Vec2::new(0.0, -1.0)),
+            _ => None,
+        }
+    }
+
+    /// The direction (x right, y up) a held cursor slew action moves the cursor; None for the
+    /// others.
+    pub fn slew_direction(self) -> Option<Vec2> {
+        match self {
+            Action::SlewLeft => Some(Vec2::new(-1.0, 0.0)),
+            Action::SlewRight => Some(Vec2::new(1.0, 0.0)),
+            Action::SlewUp => Some(Vec2::new(0.0, 1.0)),
+            Action::SlewDown => Some(Vec2::new(0.0, -1.0)),
+            _ => None,
+        }
+    }
+
+    /// The way a held antenna elevation action turns the knob (1 up, -1 down); None for the
+    /// others.
+    pub fn antenna_direction(self) -> Option<f32> {
+        match self {
+            Action::AntennaUp => Some(1.0),
+            Action::AntennaDown => Some(-1.0),
             _ => None,
         }
     }
@@ -343,6 +408,9 @@ pub struct FlightControls {
     pub collective_rate: f32,
     /// At a console: the throttle keys held, -1 (back) .. 1 (forward) (a drone flown by hand).
     pub console_throttle: f32,
+    /// At a console: the slew keys (the numeric keypad) and axes, -1..1 (x right, y up): a
+    /// drone's TGP (`slew` stays still there, for the parked aircraft's avionics).
+    pub console_slew: Vec2,
     /// Fixed wing: the throttle moving while a throttle key is held past `THROTTLE_HOLD_S`, -1
     /// (down) .. 1 (up); a press alone steps it (`Action::ThrottleUp`/`Down`).
     pub throttle_rate: f32,
@@ -357,6 +425,10 @@ pub struct FlightControls {
     pub fire: bool,
     /// Sensor/cursor slew, -1..1 (x right, y up): moves the sensor of interest's cursor.
     pub slew: Vec2,
+    /// The A-A radar's antenna elevation: an antenna axis's position -1..1 (the whole range)
+    /// when it moved this frame, else None; the antenna keys and buttons held, -1 (down) .. 1.
+    pub antenna: Option<f32>,
+    pub antenna_rate: f32,
     /// "Lock cursor target" held (held on the HSD or HARM display: a zoomed view to aim with).
     pub mark: bool,
     /// The radio's push-to-talk held (coop, `voice`).
@@ -415,10 +487,28 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::KeyR, NozzleAft),
         (Shift, K::KeyF, NozzleHover),
         (Shift, K::KeyR, NozzleFullAft),
+        // Remake: the wing sweep handle (F-14), beside the nozzle lever.
+        (Alt, K::KeyG, WingSweepAft),
+        (Alt, K::KeyF, WingSweepForward),
+        (Alt, K::KeyH, WingSweepAuto),
         (None, K::Space, SelectWeapon),
         (None, K::Enter, FireWeapon),
         (None, K::NumpadEnter, LockCursor),
+        // The cursor slew: the keypad's arrows, its diagonals both of theirs.
+        (None, K::Numpad4, SlewLeft),
+        (None, K::Numpad7, SlewLeft),
+        (None, K::Numpad1, SlewLeft),
+        (None, K::Numpad6, SlewRight),
+        (None, K::Numpad9, SlewRight),
+        (None, K::Numpad3, SlewRight),
+        (None, K::Numpad8, SlewUp),
+        (None, K::Numpad7, SlewUp),
+        (None, K::Numpad9, SlewUp),
+        (None, K::Numpad2, SlewDown),
+        (None, K::Numpad1, SlewDown),
+        (None, K::Numpad3, SlewDown),
         (Alt, K::KeyS, SwapSoi),
+        (None, K::KeyL, PodToHelmet),
         (None, K::BracketRight, CameraZoomIn),
         (None, K::BracketLeft, CameraZoomOut),
         (None, K::Digit1, Flare),
@@ -460,6 +550,8 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Shift, K::F8, ResetWaypoint),
         (None, K::PageUp, LastWaypoint),
         (None, K::PageDown, NextWaypoint),
+        (Alt, K::PageUp, AntennaUp),
+        (Alt, K::PageDown, AntennaDown),
         (None, K::Insert, StickSensitivity),
         (None, K::F1, ViewCockpit),
         (Shift, K::Slash, LookAhead),
@@ -473,6 +565,9 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Shift, K::F5, ViewTactical),
         (Shift, K::F6, ViewInverseTactical),
         (Shift, K::F7, ViewFree),
+        (Shift, K::F9, ViewObserve),
+        (Shift, K::KeyP, ViewPadlock),
+        (Shift, K::F12, ViewFlyBy),
         (None, K::KeyZ, Zoom),
         (None, K::KeyX, Unzoom),
         (None, K::NumpadMultiply, ViewZoomIn),
@@ -492,6 +587,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Alt, K::KeyT, Training),
         (Alt, K::KeyR, Resupply),
         (Alt, K::KeyA, AcceptTasking),
+        (None, K::Backslash, RadioMenu),
         (Alt, K::KeyN, DayNight),
         (None, K::KeyK, Kneeboard),
         (None, K::KeyY, Chat),
@@ -519,18 +615,41 @@ impl Default for VirtualStick {
 /// Double-tap window: 5 BIOS ticks.
 const DOUBLE_TAP_S: f64 = 5.0 / 18.2;
 
-/// Keyboard sensor/cursor slew (fixed): the numeric keypad.
-pub(crate) const SLEW_KEYS: &[(KeyCode, f32, f32)] = &[
-    // (key, x, y); up = cursor up.
-    (KeyCode::Numpad8, 0.0, 1.0),
-    (KeyCode::Numpad2, 0.0, -1.0),
-    (KeyCode::Numpad4, -1.0, 0.0),
-    (KeyCode::Numpad6, 1.0, 0.0),
-    (KeyCode::Numpad7, -1.0, 1.0),
-    (KeyCode::Numpad9, 1.0, 1.0),
-    (KeyCode::Numpad1, -1.0, -1.0),
-    (KeyCode::Numpad3, 1.0, -1.0),
-];
+/// The modifier held on the keyboard (Alt wins over Shift).
+pub fn held_mods(keys: &ButtonInput<KeyCode>) -> Mods {
+    if keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]) {
+        Mods::Alt
+    } else if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+        Mods::Shift
+    } else {
+        Mods::None
+    }
+}
+
+/// The cursor slew of the keys held that are bound to the slew actions with the modifier held,
+/// -1..1 (x right, y up); `diagonals` false leaves out a key bound to two directions (a keypad
+/// diagonal).
+pub fn key_slew(
+    config: &crate::hotas::InputConfig,
+    keys: &ButtonInput<KeyCode>,
+    diagonals: bool,
+) -> Vec2 {
+    let mods = held_mods(keys);
+    let direction = |m: &crate::hotas::KeyMapping| match m.target {
+        crate::hotas::ButtonTarget::Action(a) if m.mods == mods => a.slew_direction(),
+        _ => None,
+    };
+    let mut slew = Vec2::ZERO;
+    for m in config.keys.iter().filter(|m| keys.pressed(m.key)) {
+        let Some(d) = direction(m) else { continue };
+        let single =
+            || config.keys.iter().filter(|o| o.key == m.key && direction(o).is_some()).count() == 1;
+        if diagonals || single() {
+            slew += d;
+        }
+    }
+    slew.clamp(Vec2::splat(-1.0), Vec2::ONE)
+}
 
 /// How long a throttle key is held before the throttle moves on its own (seconds).
 const THROTTLE_HOLD_S: f64 = 0.3;
@@ -543,29 +662,25 @@ fn read_keyboard(
     mut stick: ResMut<VirtualStick>,
     mut controls: ResMut<FlightControls>,
     mut actions: MessageWriter<ActionEvent>,
-    (block, console): (Res<InputBlock>, Res<ConsoleStick>),
+    (block, console, radio): (Res<InputBlock>, Res<ConsoleStick>, Res<RadioCapture>),
     view: Option<Res<crate::camera::ViewState>>,
     mut throttle_since: Local<Option<f64>>,
     mut nozzle_since: Local<Option<f64>>,
 ) {
-    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
-    let alt = keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]);
-    let mods = if alt {
-        Mods::Alt
-    } else if shift {
-        Mods::Shift
-    } else {
-        Mods::None
-    };
+    let mods = held_mods(&keys);
     // The free view's movement keys move it, not the aircraft (with Alt they still do).
     let free = view.is_some_and(|v| v.view == crate::camera::View::Free) && mods != Mods::Alt;
     let camera_key = |k: KeyCode| free && crate::camera::FREE_KEYS.contains(&k);
     for m in &config.keys {
         let crate::hotas::ButtonTarget::Action(action) = m.target else { continue };
-        // The stick keys are held, read below. The menu and recording keys work in the menu.
+        // The stick and slew keys are held, read below. The menu and recording keys work in
+        // the menu.
         if (block.0 && !matches!(action, Action::Menu | Action::RecordGif))
             || action.stick_direction().is_some()
+            || action.slew_direction().is_some()
+            || action.antenna_direction().is_some()
             || camera_key(m.key)
+            || (radio.0 && RADIO_KEYS.contains(&m.key))
         {
             continue;
         }
@@ -607,6 +722,7 @@ fn read_keyboard(
         *nozzle_since = None;
         controls.trim = Vec2::ZERO;
         controls.slew = Vec2::ZERO;
+        controls.console_slew = Vec2::ZERO;
         controls.view_zoom = 0.0;
         controls.look = Vec2::ZERO;
         return;
@@ -694,19 +810,26 @@ fn read_keyboard(
         })
         .sum::<Vec2>()
         .clamp(Vec2::splat(-1.0), Vec2::ONE);
-    let mut slew = Vec2::ZERO;
-    if mods == Mods::None {
-        for &(key, x, y) in SLEW_KEYS {
-            if keys.pressed(key) {
-                slew += Vec2::new(x, y);
-            }
-        }
-    }
-    controls.slew = slew.clamp(Vec2::splat(-1.0), Vec2::ONE);
+    controls.slew = key_slew(&config, &keys, true);
+    controls.console_slew = Vec2::ZERO;
+    // The antenna keys with the modifier they were bound with (plain PageUp/PageDown step the
+    // waypoints).
+    controls.antenna = None;
+    controls.antenna_rate = config
+        .keys
+        .iter()
+        .filter_map(|m| {
+            let crate::hotas::ButtonTarget::Action(a) = m.target else { return None };
+            let d = a.antenna_direction()?;
+            (m.mods == mods && keys.pressed(m.key)).then_some(d)
+        })
+        .sum::<f32>()
+        .clamp(-1.0, 1.0);
     if block.0 {
-        // At a console: only the stick, the rudder and the triggers and the throttle keys (a
-        // drone's).
+        // At a console: only the stick, the rudder and the triggers and the throttle and slew
+        // keys (a drone's).
         controls.console_throttle = controls.collective_rate;
+        controls.console_slew = controls.slew;
         controls.mark = false;
         controls.collective_rate = 0.0;
         controls.throttle_rate = 0.0;
@@ -716,6 +839,7 @@ fn read_keyboard(
         controls.trim = Vec2::ZERO;
         controls.slew = Vec2::ZERO;
         controls.look = Vec2::ZERO;
+        controls.antenna_rate = 0.0;
     }
 }
 
@@ -760,12 +884,16 @@ pub fn stronger(current: f32, v: f32) -> f32 {
     if v.abs() > current.abs() { v } else { current }
 }
 
-/// Gamepad: left stick = stick, right stick X = rudder, triggers = throttle (a helicopter's
-/// collective, moving as far as they are pulled), A = fire, B = gun, Start = the menu (unless
-/// turned off in the input mapping). An input the mapping binds does only what it is bound to:
+/// Gamepad (every controller SDL's database maps: Xbox, PlayStation, Switch Pro, 8BitDo...):
+/// left stick = stick, right stick X = rudder, triggers = throttle (a helicopter's collective,
+/// moving as far as they are pulled), A = fire, B = gun, Y = next weapon, X = bay doors, Back /
+/// Select = gear, the stick clicks = flare (left) and chaff (right), the D-pad targets as the
+/// right VR thumbstick (up: nearest, down: drop the locks, right: next, left: designate), Start =
+/// the menu (unless turned off in the input mapping). An input the mapping binds does only what it is bound to:
 /// a joystick's button the gamepad mapping calls Start (often button 9) can be bound to anything.
+/// A joystick, HOTAS part or pedals (`hotas::Joystick`) gets none of this layout.
 fn read_gamepad(
-    gamepads: Query<(&Gamepad, Option<&Name>)>,
+    gamepads: Query<(&Gamepad, Option<&Name>), Without<crate::hotas::Joystick>>,
     (config, hotas): (Res<crate::hotas::InputConfig>, Res<crate::hotas::Hotas>),
     mut controls: ResMut<FlightControls>,
     mut actions: MessageWriter<ActionEvent>,
@@ -829,6 +957,13 @@ fn read_gamepad(
             (GamepadButton::LeftTrigger, Action::ThrottleDown),
             (GamepadButton::North, Action::SelectWeapon),
             (GamepadButton::West, Action::BayDoors),
+            (GamepadButton::Select, Action::Gear),
+            (GamepadButton::LeftThumb, Action::Flare),
+            (GamepadButton::RightThumb, Action::Chaff),
+            (GamepadButton::DPadUp, Action::NearestTarget),
+            (GamepadButton::DPadDown, Action::ClearTarget),
+            (GamepadButton::DPadRight, Action::SelectTarget),
+            (GamepadButton::DPadLeft, Action::DesignateTarget),
         ] {
             if pad.just_pressed(b) && free(GamepadInput::Button(b)) {
                 actions.write(ActionEvent(a));
@@ -849,6 +984,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -881,6 +1017,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .insert_resource(InputBlock(true))
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -889,7 +1026,7 @@ mod tests {
             .add_systems(Update, read_keyboard);
         let press = |app: &mut App| {
             let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-            for k in [KeyCode::ArrowRight, KeyCode::Enter, KeyCode::Equal] {
+            for k in [KeyCode::ArrowRight, KeyCode::Enter, KeyCode::Equal, KeyCode::Numpad8] {
                 keys.press(k);
             }
             app.update();
@@ -897,11 +1034,14 @@ mod tests {
         };
         let c = press(&mut app);
         assert!(c.roll == 0.0 && !c.fire, "blocked: {c:?}");
+        assert_eq!(c.console_slew, Vec2::ZERO, "blocked: {c:?}");
         app.world_mut().resource_mut::<ConsoleStick>().0 = true;
         app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
         let c = press(&mut app);
         assert!(c.roll > 0.5 && c.fire, "at a console: {c:?}");
         assert_eq!(c.collective_rate, 0.0, "no throttle");
+        // The keypad slews a drone's TGP, not the parked aircraft's sensors.
+        assert_eq!((c.console_slew, c.slew), (Vec2::Y, Vec2::ZERO), "slew: {c:?}");
         let events = app.world().resource::<Messages<ActionEvent>>();
         assert!(events.iter_current_update_messages().next().is_none(), "no actions");
     }
@@ -913,6 +1053,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -942,6 +1083,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .insert_resource(InputBlock(true))
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -954,6 +1096,28 @@ mod tests {
         app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(KeyCode::CapsLock);
         app.update();
         assert!(!app.world().resource::<FlightControls>().talk);
+    }
+
+    /// The keypad slews the cursor (its diagonals both ways) through bindable actions: a key
+    /// bound to one slews, and the keypad key it replaces no longer does.
+    #[test]
+    fn slew_keys_are_bindable() {
+        use crate::hotas::{ButtonTarget, InputConfig};
+        let mut config = InputConfig::default();
+        let mut keys = ButtonInput::<KeyCode>::default();
+        keys.press(KeyCode::Numpad7);
+        assert_eq!(key_slew(&config, &keys, true), Vec2::new(-1.0, 1.0));
+        assert_eq!(key_slew(&config, &keys, false), Vec2::ZERO, "a diagonal");
+        keys.press(KeyCode::Numpad6);
+        assert_eq!(key_slew(&config, &keys, false), Vec2::X);
+        config.bind_key(ButtonTarget::Action(Action::SlewLeft), Mods::None, KeyCode::KeyJ);
+        config.bind_key(ButtonTarget::Action(Action::Brakes), Mods::None, KeyCode::Numpad6);
+        let mut keys = ButtonInput::<KeyCode>::default();
+        keys.press(KeyCode::KeyJ);
+        keys.press(KeyCode::Numpad6);
+        assert_eq!(key_slew(&config, &keys, true), Vec2::NEG_X);
+        keys.press(KeyCode::ShiftLeft);
+        assert_eq!(key_slew(&config, &keys, true), Vec2::ZERO, "bound without Shift");
     }
 
     /// The view pan actions have no key by default; a key bound to one looks that way while
@@ -970,6 +1134,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -988,6 +1153,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<FlightControls>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<MouseButton>>()
             .insert_resource(config)
@@ -1044,6 +1210,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .insert_resource(InputBlock(true))
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()
@@ -1096,6 +1263,7 @@ mod tests {
         app.init_resource::<FlightControls>()
             .init_resource::<VirtualStick>()
             .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Real>>()

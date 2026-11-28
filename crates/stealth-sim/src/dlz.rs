@@ -27,11 +27,14 @@ const SEEKER_CONE: i32 = 0x1000;
 const HELLFIRE_SEARCH: i32 = 0x200;
 /// Map units ahead per unit of lock range within which the LOCK oval locks on: ground and air
 /// (lock_oval).
-const GROUND_LOCK: f64 = 56.0;
+pub(crate) const GROUND_LOCK: f64 = 56.0;
 const AIR_LOCK: i32 = 64;
 /// Air-to-air: farthest range searched, the farthest the radar locks on from (select_air; a
 /// missile fired head-on at a fast target reaches well beyond the oval's lock range).
 const AIR_SEARCH: i32 = 0x12C0;
+/// The Phoenix's: the AWG-9 tracks far beyond, and the Phoenix reaches some 150 km (map units,
+/// about 176 km).
+const PHOENIX_SEARCH: i32 = 0x2C00;
 /// Map units an aircraft target draws away from a missile's closest approach before the
 /// missile counts as beaten (more than the rounding of the positions).
 const DRAWING_AWAY: i32 = 4;
@@ -47,6 +50,9 @@ struct Track {
     p: [f64; 3],
     v: [f64; 3],
     alt: i32,
+    /// The ground the missile flies over (altitude units: the rolling hills at a ground
+    /// target, the flat world against an aircraft).
+    ground: i32,
 }
 
 /// Launch zone against the locked target (ground ranges in map units).
@@ -85,7 +91,8 @@ impl Sim {
     /// air-to-air one against the air lock in AIR mode; None without one, or when the missile
     /// can do nothing to the target.
     pub fn launch_zone(&self) -> Option<LaunchZone> {
-        if self.pl.gun_selected {
+        // The rockets are aimed by their CCIP reticle, not a launch zone.
+        if self.pl.gun_selected || crate::rockets::rocket_weapon(self.selected_weapon().0) {
             return None;
         }
         match self.pl.hud_mode {
@@ -100,8 +107,20 @@ impl Sim {
         let spec = self.selected_spec();
         let mt = self.missile(spec);
         let cls = mt.class as i32;
-        if count <= 0 || !matches!(cls, 4..=6) {
+        if count <= 0 || !matches!(cls, 4..=6) || spec == MALD_SPEC {
             return None;
+        }
+        // The JSOW glides to its aim point from its glide reach down to its shortest release.
+        if spec == JSOW_SPEC {
+            let (range, reach) = self.jsow_reach()?;
+            let reach = (reach / 32.0) as i32;
+            return Some(LaunchZone {
+                range: (range / 32.0) as i32,
+                lock_max: reach,
+                zone: Some(((crate::standoff::MIN_RANGE / 32.0) as i32, reach)),
+                no_escape: None,
+                at_lock: true,
+            });
         }
         let lock = usize::try_from(self.pl.gnd_lock).ok().filter(|&g| g < self.objects.len());
         // The pod's ground point, unless it rests on the lock.
@@ -138,12 +157,14 @@ impl Sim {
         let zone = if lock_max < 1 || d < 1.0 {
             None
         } else {
+            // On the ground at the target (the rolling hills there).
+            let ground = self.hill_alt(tx, ty);
             let at = |r: i32| {
                 let k = r as f64 / d;
                 let tx = self.pl.p.mx + (dx * k).round() as i32;
                 let ty = self.pl.p.my + (dy * k).round() as i32;
-                let p = [tx as f64 * 32.0 + 16.0, ty as f64 * 32.0 + 16.0, 0.0];
-                self.reaches(w, spec, Track { p, v: [0.0; 3], alt: 0 }, false)
+                let p = [tx as f64 * 32.0 + 16.0, ty as f64 * 32.0 + 16.0, ground as f64];
+                self.reaches(w, spec, Track { p, v: [0.0; 3], alt: ground, ground }, false)
             };
             find_zone(lock_max, 0, at)
         };
@@ -185,7 +206,7 @@ impl Sim {
         let (ux, uy) = (dx / 32.0 / d, dy / 32.0 / d);
         let hits = |r: i32, v: [f64; 3]| {
             let p = [me[0] + ux * r as f64 * 32.0, me[1] + uy * r as f64 * 32.0, tg.p[2]];
-            self.reaches(w, spec, Track { p, v, alt }, true)
+            self.reaches(w, spec, Track { p, v, alt, ground: 0 }, true)
         };
         // A missile passing just outside its fuse radius misses from a range here and there
         // all through the zone, a different one with every change of the geometry: a miss
@@ -195,7 +216,8 @@ impl Sim {
             let d = (r / NEAR_MISS_SPREAD).max(NEAR_MISS_MIN);
             hits(r, v) || (hits(r - d, v) && hits(r + d, v))
         };
-        let zone = find_zone(AIR_SEARCH, 1, |r| at(r, tg.v));
+        let search = if spec == PHOENIX_SPEC { PHOENIX_SEARCH } else { AIR_SEARCH };
+        let zone = find_zone(search, 1, |r| at(r, tg.v));
         // Turning tail: away from the launch at its speed.
         let vh = tg.v[0].hypot(tg.v[1]);
         let away = [ux * vh, uy * vh, tg.v[2]];
@@ -212,6 +234,7 @@ impl Sim {
         let hellfire = spec == HELLFIRE_SPEC;
         let bay = self.firing_station(w);
         self.drop_clear(&mut m, bay);
+        self.popup_launch(&mut m, !air);
         let (pos, vel) = self.store_motion(bay, m.drop > 0);
         if hellfire && !guided {
             // It pitches onto the spot as it leaves the rail (`fire_missile`).
@@ -270,7 +293,8 @@ impl Sim {
             if guided {
                 let target = seen.then_some(Target { p, v: track.v });
                 let guide = target.filter(|_| aim != 0);
-                match guidance::flight_step(&mut m, vmax, radius, fs, guide, target, 0.0) {
+                let ground = track.ground as f64;
+                match guidance::flight_step(&mut m, vmax, radius, fs, guide, target, ground) {
                     Step::Fused => return true,
                     Step::Flying => {}
                     Step::Ground => return false,
@@ -281,7 +305,7 @@ impl Sim {
                 if self.classic_step(&mut m, false, seen, aim, r, talt) {
                     return true;
                 }
-                if m.alt < 0 {
+                if m.alt < track.ground {
                     return false;
                 }
             }

@@ -50,6 +50,16 @@ theater-ukraine = Ukrajna (2026)
         Kelet-Ukrajna, a Krím és Dél-Oroszország
         A frontvonal Harkivtól Herszonig ég
         Nyílt szántóföldek, romos városok a fronton
+theater-gulf_of_finland = Finn-öböl (2027)
+    .facts =
+        Dél-Finnország, Észtország és Szentpétervár környéke
+        Kitör a háború a finn és az észt határon
+        Tajga, tavak és szürke északi tenger
+theater-suwalki = Suwałki-folyosó (2027)
+    .facts =
+        Kalinyingrád, Északkelet-Lengyelország, Litvánia és Nyugat-Fehéroroszország
+        Az orosz harapófogó bezárul a Suwałki-folyosó körül
+        Tavak, erdők és szántóföldek
 
 ## Helyzetek (bevetési szabályok)
 
@@ -92,7 +102,7 @@ kind-air-training = Légiharc-gyakorlat
         Az elfogás és a rakéták megtanulása
 kind-drone-defense = Drónvédelem
     .facts =
-        Csak Ukrajnában
+        Csak Ukrajna, Finn-öböl és Suwałki-folyosó
         Geran csapásmérő drónok hullámának megállítása, mielőtt várost vagy atomerőművet érne
         Majd a kilövőhelyük bombázása
 
@@ -114,6 +124,63 @@ opponents-3 = Elit
     .facts =
         A legjobb ellenséges pilóták és SAM-kezelők
         A legnehezebb fokozat
+opponents-free = Szabad repülés
+    .facts =
+        Nincsenek ellenséges erők, csak baráti gépek
+        Repülj egy útvonalat véletlen helyek fölött, vagy bárhová
+section-air-defences = Légvédelem
+air-defences-none = Nincs
+    .facts =
+        Nincs SAM-állás és légvédelmi löveg
+        Csak ellenséges vadászok fenyegetnek
+air-defences-low = Gyenge
+    .facts =
+        A SAM-állások mintegy fele, régebbi típusok
+        Feleannyi löveg
+air-defences-normal = Normál
+    .facts =
+        A helyzet és az ellenfelek szerint
+        Alapértelmezett fokozat
+air-defences-high = Erős
+    .facts =
+        Minden SAM-állás működik, újabb típusok
+        Kétszer annyi löveg
+section-enemy-aircraft = Ellenséges gépek
+enemy-aircraft-none = Nincs
+    .facts =
+        Nincsenek ellenséges vadászok
+        A légi küldetés célpontja így is repül
+enemy-aircraft-low = Kevés
+    .facts =
+        Feleannyi járőr
+        Legfeljebb két riasztásos felszállás
+enemy-aircraft-normal = Normál
+    .facts =
+        A helyzet és az ellenfelek szerint
+        Alapértelmezett fokozat
+enemy-aircraft-high = Sok
+    .facts =
+        Egy második járőr mindegyik mellett
+        Kétszer gyakoribb riasztásos felszállások
+section-support = Támogatás
+support-none = Nincs
+    .facts =
+        Egyedül repülsz
+support-wingman = Kísérő
+    .facts =
+        MI-kísérő a te géptípusodban
+        Teljesíti a rádióparancsaidat
+support-sead = SEAD-kötelék
+    .facts =
+        F-16-osok szállnak fel előtted
+        HARM-ok az útvonalad SAM-állásaira
+support-both = Kísérő + SEAD
+    .facts =
+        MI-kísérő, és F-16-osok előtted
+        HARM-ok az útvonalad SAM-állásaira
+ff-title = Szabad repülés
+ff-summary = Sehol nincsenek ellenséges erők: csak baráti repülőgépek és egységek. Repülj, amerre kedved tartja.
+ff-objective = Javasolt útvonal: { $route }, majd vissza ide: { $base }.
 
 ## Időjárás
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Sokoldalú vadászgép
         Mach 2 kategória, 9 g, gyors orsózás
         F-16 pilótafülke RWR-rel
+aircraft-f22 =
+    .facts =
+        Lopakodó légifölény-vadászgép
+        Mach 2 kategória, szuperszonikus utazósebesség, 9 g
+        Belső fegyverterek, tolóerő-vektorálás
+aircraft-fa18e =
+    .facts =
+        Sokoldalú vadászgép, a repülőgép-hordozókról
+        Mach 1,6 – 7,5 g
+        Üvegpilótafülke, érintőképernyős UFC
+aircraft-ea18g =
+    .facts =
+        Elektronikus támadás, a repülőgép-hordozókról
+        Zavarja az ellenség radarjait a csapás előtt
+        Két ülés: pilóta és elektronikai hadviselési tiszt
+aircraft-f14 =
+    .facts =
+        Hordozóalapú flottavédelmi vadászgép, két fős személyzet egymás mögött
+        1,9 Mach, változtatható nyilazású szárny, Phoenix rakéták
+        Analóg pilótafülke, a RIO radarképernyői
+aircraft-a6 =
+    .facts =
+        Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett
+        Szubszonikus, 6,5 g, utánégető nélkül
+        Analóg pilótafülke: VDI és radarernyők
 aircraft-tornado =
     .facts =
         Kis magasságú csapásmérő repülőgép
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Kétüléses támadóhelikopter
         Forgótornyos gépágyú, Hellfire-ok, Stingerek
         Egy második játékos fegyverkezelőként repülhet
+aircraft-mh60r =
+    .facts =
+        Tengeralattjáró-elhárító helikopter, a repülőgép-hordozókról
+        Hidroakusztikus bóják, merülőszonár, MAD, Mk 54
+        Egy második játékos lehet a szenzorkezelő
 
 ## Szakaszok és csoportok
 
@@ -331,30 +428,14 @@ menu-download = LETÖLTÉS
         Az asztali játék Windowsra, Linuxra és macOS-re
         VR-rel és többjátékos móddal
         Steam Deck és Steam Frame: a Linux AppImage
-web-play = JÁTÉK A BÖNGÉSZŐBEN
-    .facts = Itt helyben, semmit sem kell telepíteni
-web-download-platforms = Windows, Linux és macOS, Steam Deck és Steam Frame
-web-download-version = Miért érdemes letölteni?
-web-gives-vr = VR
-    .why = Repüljön VR-ban bármely OpenXR-kompatibilis headsettel és a Steam Frame-mel
-web-gives-hotas = HOTAS
-    .why = Teljes támogatás játékvezérlőkhöz, joystickokhoz, gázkarokhoz és pedálokhoz
-web-gives-multiplayer = Jobb többjátékos mód
-    .why = Közvetlen UDP-kapcsolat a szerverekhez, kisebb késleltetéssel
-web-gives-server = Saját szerver hosztolása
-    .why = Kooperatív kampány hosztolása, vagy dedikált szerver futtatása
-web-gives-head-tracking = Fejkövetés
-    .why = TrackIR-típusú követők az OpenTracken keresztül
-web-gives-tacview = Tacview
-    .why = Repülésfelvételek és valós idejű telemetria
-web-gives-keep = Örökre az Öné
-    .why = Ha a weboldal leáll, megvan a saját példánya
 menu-discord = DISCORD
     .facts =
         Repüljenek együtt, jelentsék a hibákat és osszák meg a küldetéseket
         Kövesse a fejlesztést
 menu-quit = KILÉPÉS
     .facts = Kilépés az asztalra
+menu-quit-confirm = KILÉPSZ A JÁTÉKBÓL?
+    .text = Vissza az asztalra.
 menu-version = VERZIÓ { $version }
 
 ## Egyedi küldetés képernyő
@@ -426,8 +507,6 @@ menu-terrain = Terep
         Terepdomborzat
         Klasszikus: az eredeti játék sík talaja (a hegyek maradnak)
         Valósághű: hullámos dombok és magasabb fennsíkok; a földi egységek, a SAM-állások és a pilóták elbújhatnak mögöttük
-web-github = GITHUB
-    .facts = A forráskód
 aircraft-oh58 =
     .facts =
         Fegyveres felderítő helikopter, fürge
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Oldalra tüzelő tűztámogató repülőgép
         40 mm-es és 105 mm-es ágyúk a konténerrel célozva
         Körözzön balra, hogy az ágyúk célba érjenek
+
+menu-wind = Szél
+wind-random = Véletlen
+    .facts =
+        Az időjáráshoz illik: a zivatarok fújnak a legerősebben
+        Minden új küldetéssel változik
+wind-calm = Szélcsend
+    .facts =
+        0-3 kt
+        Nyugodt levegő, tükörsima tenger
+wind-light = Gyenge
+    .facts =
+        5-10 kt
+        Kis hullámok
+wind-moderate = Mérsékelt
+    .facts =
+        12-18 kt, széllökések 25 kt
+        Tajtékos hullámok, a hajók kissé dülöngélnek
+wind-strong = Erős
+    .facts =
+        20-30 kt, széllökések 45 kt
+        Turbulencia alacsonyan, háborgó tenger
+wind-gale = Viharos
+    .facts =
+        32-45 kt, széllökések 65 kt
+        Erős turbulencia, magas hullámok, mozgó repülőgép-hordozó fedélzetek

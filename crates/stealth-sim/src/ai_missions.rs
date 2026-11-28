@@ -22,6 +22,14 @@ pub const RAH66: i32 = 41;
 pub const OH58: i32 = 42;
 pub const CH47: i32 = 43;
 pub const AH64: i32 = 44;
+pub const FA18E: i32 = 46;
+pub const EA18G: i32 = 47;
+/// The MH-60R Seahawk (appended after the strike missiles).
+pub const MH60R: i32 = 52;
+/// The A-6 Intruder: an AI type from the start (units.ron), flown by players too.
+pub const A6: i32 = 24;
+/// The F-14B Tomcat: the blue F-14 (units.ron `f14_blue`), flown by players too.
+pub const F14: i32 = 12;
 
 /// The other side's ground units this close to a CAS flight's point are its targets (map
 /// units, 5 km).
@@ -29,7 +37,7 @@ const CAS_RADIUS: i32 = 0x140;
 /// A recon flight photographs its object this close (map units, 1.5 km).
 const RECON_RANGE: i32 = 0x60;
 /// Knots in metres a second.
-const KNOT: f64 = 0.514_444;
+pub(crate) const KNOT: f64 = 0.514_444;
 
 /// What an AI flight of a mission goes for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,6 +112,9 @@ fn flight(
         pass_wait: 0,
         hunt: None,
         iron: false,
+        wing: None,
+        missile: None,
+        salvo: None,
     }
 }
 
@@ -144,7 +155,7 @@ impl Sim {
     }
 
     /// The record of an aircraft of type `spec` flying `task` from base `from`.
-    fn mission_flight(
+    pub(crate) fn mission_flight(
         &self,
         spec: i32,
         task: AiTask,
@@ -290,7 +301,10 @@ impl Sim {
         (0..self.units.len())
             .filter(|&k| {
                 let u = &self.units[k];
-                !u.destroyed && c.aaa_blue.get(k).copied().unwrap_or(false) != blue
+                // (Rockets do nothing to a facility's building.)
+                !u.destroyed
+                    && !u.kind.structure()
+                    && c.aaa_blue.get(k).copied().unwrap_or(false) != blue
             })
             .map(|k| (k, approx(self.units[k].x - x, self.units[k].y - y)))
             .filter(|&(_, d)| d < CAS_RADIUS)

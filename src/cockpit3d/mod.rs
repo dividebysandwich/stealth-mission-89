@@ -18,13 +18,16 @@
 //!
 //! VR input arrives through `Hands` (filled by the XR module, in the cockpit frame).
 
+mod a6_layout;
 mod controls;
 mod displays;
+mod f14_layout;
 pub(crate) mod hud_glass;
 pub mod layout;
 pub mod levers;
 mod model;
 mod pick;
+pub mod scene;
 mod shading;
 pub mod tooltips;
 mod tutorial;
@@ -43,12 +46,19 @@ use crate::flight::Player;
 use crate::input::{Action, ActionEvent};
 use crate::settings::{AppState, Settings};
 
-pub use controls::{ConsoleButton, ConsolePanel, DragPhase, PressControl, ScreenClick, ScreenDrag};
+pub use controls::{
+    ConsoleButton, ConsolePanel, DragPhase, PanelKey, PanelKeys, PanelOut, PressControl,
+    ScreenClick, ScreenDrag,
+};
 pub use displays::{
     BOARD_CANVAS, ConsoleCanvas, ConsoleScreen, EO_CANVAS, FEED_CANVAS, INFO_CANVAS, MAP_CANVAS,
     SCOPE_CANVAS,
 };
 pub use layout::ConsoleKey;
+/// The cockpit and console models (loaded at the start; the browser's loading screen counts
+/// them).
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub type CockpitModelsPub = model::CockpitModels;
 pub use pick::Solid;
 pub use tooltips::Tip;
 
@@ -81,6 +91,7 @@ impl Plugin for Cockpit3dPlugin {
         .add_message::<ScreenDrag>()
         .add_systems(Startup, (setup_materials, initial_look, model::load_models))
         .add_systems(OnEnter(AppState::Flight), (tooltips::spawn_box, tutorial::spawn_overlay))
+        .add_systems(PostUpdate, hud_glass::ink_depth)
         .add_systems(
             Update,
             (
@@ -89,6 +100,7 @@ impl Plugin for Cockpit3dPlugin {
                 follow_eye,
                 sync_materials,
                 sync_shading,
+                panel_light,
                 cockpit_visibility,
                 console_stick,
                 pick::forget_shapes,
@@ -128,7 +140,16 @@ impl Plugin for Cockpit3dPlugin {
                 .before(TransformSystems::Propagate)
                 .run_if(in_state(AppState::Flight)),
         )
-        .add_systems(OnExit(AppState::Flight), release_cursor);
+        .add_systems(OnExit(AppState::Flight), release_cursor)
+        // The menu's scene cockpits: their lamps, buttons and labels (the scenes draw their
+        // screens over it after).
+        .add_systems(
+            Update,
+            displays::update_displays
+                .before(crate::menu_scene::ShotSet)
+                .run_if(resource_exists::<crate::menu_scene::MenuScene>)
+                .run_if(in_state(AppState::Menu)),
+        );
     }
 }
 
@@ -140,12 +161,20 @@ pub struct HandsUpdate;
 #[derive(Resource, Default)]
 pub struct Hands {
     pub hands: [Hand; 2],
+    /// `Hotas::flown` when the hands last looked (`park_idle_hands`).
+    pub flown_seen: u32,
 }
 
 pub const BUTTON_PRIMARY: u8 = 1; // A / X
 pub const BUTTON_SECONDARY: u8 = 2; // B / Y
 pub const BUTTON_THUMB: u8 = 4; // thumbstick click
+/// The menu button: the left hand's recentres, the right hand's opens the flight menu.
 pub const BUTTON_MENU: u8 = 8;
+/// The OpenXR extension with the Steam Frame controller's own interaction profile (its right
+/// hand's menu button is in no other profile), nul-terminated as `openxr::ExtensionSet::other`
+/// holds it, and that profile.
+pub const FRAME_CONTROLLER_EXT: &[u8] = b"XR_VALVE_frame_controller_interaction\0";
+pub const FRAME_CONTROLLER_PROFILE: &str = "/interaction_profiles/valve/frame_controller";
 /// Thumbstick pushed up / down / left / right.
 pub const BUTTON_STICK_UP: u8 = 16;
 pub const BUTTON_STICK_DOWN: u8 = 32;
@@ -189,6 +218,15 @@ pub struct Hand {
     /// The thumbstick scrolls the kneeboard's key guide: it neither slews nor presses its
     /// mapped stick directions.
     pub scrolling: bool,
+    /// The grip pose in the tracking space while the runtime really tracks it (not a pose it
+    /// only extrapolates or pins to the head): set by the VR backends for `park_idle_hands`.
+    pub tracked: Option<Transform>,
+    /// Put down while the HOTAS flies: hidden and its inputs ignored until its grip is
+    /// pressed or its trigger pulled (`park_idle_hands`).
+    pub parked: bool,
+    /// Seconds without input or movement, and the tracked pose it was last still at.
+    pub idle: f32,
+    pub rest: Option<Transform>,
 }
 
 impl Hand {
@@ -201,6 +239,15 @@ impl Hand {
     pub fn trigger_pulled(&self) -> bool {
         self.trigger > 0.7 && self.prev_trigger <= 0.7
     }
+    /// Parked: hidden, its inputs dropped (but the menu button: recentring, the flight menu).
+    fn put_away(&mut self) {
+        self.active = false;
+        self.aim_raw = None;
+        self.squeeze = 0.0;
+        self.trigger = 0.0;
+        self.buttons &= BUTTON_MENU;
+        self.thumb = Vec2::ZERO;
+    }
     /// The grip as a button: (held, just pressed).
     pub fn grip_button(&self) -> (bool, bool) {
         (self.squeeze > GRIP_PRESS, self.squeeze > GRIP_PRESS && self.prev_squeeze <= GRIP_PRESS)
@@ -210,6 +257,67 @@ impl Hand {
 /// The grip counts as pressed past this, and a held grab lets go below `GRIP_RELEASE`.
 const GRIP_PRESS: f32 = 0.6;
 const GRIP_RELEASE: f32 = 0.4;
+
+/// A controller untouched this long (s) is put away when the HOTAS stick or throttle moves.
+const PARK_IDLE: f32 = 2.0;
+/// Moving more than this from where it lay (m, rad) is using it.
+const PARK_STILL_M: f32 = 0.02;
+const PARK_STILL_RAD: f32 = 0.1;
+
+/// Puts the controllers the player has put down away when he flies with the HOTAS (the VR
+/// backends, after reading the controllers and before `update_grabs`): a hand without input
+/// or tracked movement for `PARK_IDLE` is parked when the stick or the throttle moves
+/// (`flown`, `Hotas::flown`), as a controller that sleeps would otherwise float in front of
+/// the face (the runtime pins it to the head). A parked hand is hidden and does nothing
+/// until its grip is pressed or its trigger pulled (that press only wakes it). Only in a
+/// cockpit view: the menus' pointers stay.
+pub fn park_idle_hands(hands: &mut Hands, flown: u32, dt: f32, cockpit_view: bool) {
+    let flew = std::mem::replace(&mut hands.flown_seen, flown) != flown;
+    for hand in &mut hands.hands {
+        if !cockpit_view {
+            hand.parked = false;
+        }
+        if hand.parked {
+            if hand.grip_button().1 || hand.trigger_pulled() {
+                // Awake, without the press acting: only the held grip grabs.
+                hand.parked = false;
+                hand.prev_squeeze = hand.squeeze;
+                hand.prev_trigger = hand.trigger;
+                hand.prev_buttons = hand.buttons;
+                hand.idle = 0.0;
+                hand.rest = hand.tracked;
+            } else {
+                hand.put_away();
+                continue;
+            }
+        }
+        let used = hand.grab
+            || hand.squeeze > 0.2
+            || hand.trigger > 0.2
+            || hand.buttons != 0
+            || hand.thumb.length() > 0.3;
+        let moved = match (hand.tracked, hand.rest) {
+            (Some(t), Some(r)) => {
+                t.translation.distance(r.translation) > PARK_STILL_M
+                    || t.rotation.angle_between(r.rotation) > PARK_STILL_RAD
+            }
+            (Some(_), None) => true,
+            _ => false,
+        };
+        if used || moved {
+            hand.idle = 0.0;
+            if hand.tracked.is_some() {
+                hand.rest = hand.tracked;
+            }
+        } else {
+            hand.idle += dt;
+        }
+        if flew && cockpit_view && hand.idle >= PARK_IDLE {
+            hand.parked = true;
+            hand.put_away();
+        }
+    }
+}
 
 /// Sets `Hand::grab` from the hands' grab inputs (the VR backends, after reading the
 /// controllers): held, or toggled by a press (and let go when the grab took nothing).
@@ -266,6 +374,12 @@ fn choice(
     if let Some(m) = manning.filter(|m| m.console()) {
         let drop = if settings.vr { VR_CONSOLE_DROP } else { 0.0 };
         let eye = settings.cockpit_origin() - Vec3::Y * drop;
+        // The MH-60R's sensor operator: its cabin console at his own eye.
+        if m.asw()
+            && let Some(c) = settings.aircraft.spec().console.as_ref()
+        {
+            return (layout::PanelStyle::Modern, c.model, eye, CONSOLE_MODEL_SCALE);
+        }
         let model = if m.drones() {
             DRONE_CONSOLE_MODEL
         } else if m.gunner() {
@@ -317,6 +431,9 @@ fn respawn_on_style_change(
 #[derive(Resource)]
 pub struct CockpitMaterials {
     pub panel_grey: Handle<CockpitMaterial>,
+    /// A lighter panel face (the F-117A's), as light as that only by day: it darkens to the
+    /// panel grey as the daylight goes (`panel_light`).
+    pub panel_light: Handle<CockpitMaterial>,
     pub dark: Handle<CockpitMaterial>,
     pub black: Handle<CockpitMaterial>,
     pub frame: Handle<CockpitMaterial>,
@@ -346,6 +463,7 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
         ))
     };
     let panel_grey = m(Color::srgb(0.20, 0.22, 0.24), 0.8, 0.0);
+    let panel_light = m(PANEL_LIGHT_DAY.into(), 0.8, 0.0);
     let dark = m(Color::srgb(0.09, 0.10, 0.11), 0.85, 0.0);
     let black = m(Color::srgb(0.02, 0.02, 0.02), 0.9, 0.0);
     let frame = m(Color::srgb(0.13, 0.14, 0.15), 0.7, 0.2);
@@ -372,6 +490,7 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
     }));
     commands.insert_resource(CockpitMaterials {
         panel_grey,
+        panel_light,
         dark,
         black,
         frame,
@@ -417,6 +536,7 @@ fn sync_materials(
 
 /// Every cockpit material's shader variant follows its `unlit` and the lighting options, and
 /// its darkness the night's (also materials created later).
+#[allow(clippy::too_many_arguments)]
 fn sync_shading(
     settings: Res<Settings>,
     sky: Res<crate::sky::Sky>,
@@ -426,7 +546,10 @@ fn sync_shading(
     mut materials: ResMut<Assets<CockpitMaterial>>,
     bursts: Res<crate::flashes::Bursts>,
     warnings: Option<Res<crate::panel::Warnings>>,
+    mfd: Option<Res<crate::mfd::MfdState>>,
 ) {
+    // The F-14's FLIR picture black hot: its grey picture inverted.
+    let invert = mfd.is_some_and(|m| m.black_hot && m.flir_on());
     // Bevy's full lighting (the clustered point light loop) only for local lights: on the
     // Steam Frame it costs about 10 ms of GPU time.
     let full = settings.local_lights;
@@ -467,7 +590,8 @@ fn sync_shading(
     // Pixelize: the parts it leaves sharp.
     let sharp_of = |m: &CockpitMaterial| {
         let sharp = m.extension.part.is_some_and(|p| crate::palette::pixel_sharp(&settings, p));
-        Vec4::new(sharp as u32 as f32, 0.0, 0.0, 0.0)
+        let mono = if m.extension.mono { 1.0 + invert as u32 as f32 } else { 0.0 };
+        Vec4::new(sharp as u32 as f32, mono, 0.0, 0.0)
     };
     let flood_of = |m: &CockpitMaterial| if m.extension.bright { Vec4::ZERO } else { flood };
     let stale: Vec<_> = materials
@@ -495,6 +619,31 @@ fn sync_shading(
             m.extension.retro = retro;
             m.extension.sharp = sharp_of(&m);
         }
+    }
+}
+
+/// The lighter panel face's colour by day (linear: about sRGB 0.30 / 0.32 / 0.34, the F-117A's
+/// panel deep in the shade of its glare shield), and at night (the panel grey's).
+const PANEL_LIGHT_DAY: LinearRgba = LinearRgba::rgb(0.073, 0.084, 0.095);
+const PANEL_LIGHT_NIGHT: LinearRgba = LinearRgba::rgb(0.0331, 0.0397, 0.0470);
+/// The daylight from which the face is fully light, and below which it is the panel grey.
+const PANEL_LIGHT_DAYLIGHT: (f32, f32) = (0.15, 0.6);
+
+/// The lighter panel face darkens with the daylight (in 1/16 steps: a change re-uploads the
+/// material): lit only by the ambient light and the flood light at night, it stood out much
+/// lighter than the rest of the cockpit.
+fn panel_light(
+    lighting: Res<crate::lighting::LightingState>,
+    mats: Res<CockpitMaterials>,
+    mut materials: ResMut<Assets<CockpitMaterial>>,
+) {
+    let (lo, hi) = PANEL_LIGHT_DAYLIGHT;
+    let t = q16(((lighting.daylight - lo) / (hi - lo)).clamp(0.0, 1.0));
+    let colour: Color = PANEL_LIGHT_NIGHT.mix(&PANEL_LIGHT_DAY, t).into();
+    if materials.get(&mats.panel_light).is_some_and(|m| m.base.base_color != colour)
+        && let Some(mut m) = materials.get_mut(&mats.panel_light)
+    {
+        m.base.base_color = colour;
     }
 }
 
@@ -563,12 +712,22 @@ fn cockpit_visibility(
 }
 
 /// At an air defence console the hand controller slews a Gepard's gun (a Patriot's has none), at
-/// a drone command center it flies the drone or slews its camera.
+/// a drone command center it flies the drone or slews its camera; in a gunner's cockpit the
+/// stick slews the pod.
 fn console_stick(
     manning: Option<Res<crate::station::Manning>>,
     mut q: Query<(Ref<levers::Stick>, &mut Visibility, &mut tooltips::Tip)>,
 ) {
-    let Some(m) = manning.filter(|m| m.console()) else { return };
+    let Some(m) = manning else { return };
+    // A gunner's cockpit's stick slews the pod (the A-6's slew stick).
+    if m.cockpit() {
+        for (stick, _, mut tip) in &mut q {
+            if stick.is_added() {
+                *tip = tooltips::slew_stick_tip();
+            }
+        }
+        return;
+    }
     for (stick, mut v, mut tip) in &mut q {
         v.set_if_neq(if m.gepard() || m.drones() || m.gunner() {
             Visibility::Inherited
@@ -953,5 +1112,73 @@ mod grab_tests {
         assert!(frame(&mut hands, &config, 0.0, BUTTON_THUMB, false));
         assert!(frame(&mut hands, &config, 0.0, BUTTON_THUMB, true));
         assert!(!frame(&mut hands, &config, 0.0, 0, true));
+    }
+}
+
+#[cfg(test)]
+mod park_tests {
+    use super::*;
+
+    /// One frame of the left hand lying still (or squeezed / pulled), the HOTAS moved `flown`
+    /// times in all, 0.5 s later.
+    fn frame(hands: &mut Hands, flown: u32, squeeze: f32, trigger: f32, at: Vec3) -> bool {
+        let h = &mut hands.hands[0];
+        h.prev_squeeze = h.squeeze;
+        h.prev_trigger = h.trigger;
+        h.prev_buttons = h.buttons;
+        h.squeeze = squeeze;
+        h.trigger = trigger;
+        h.active = true;
+        h.tracked = Some(Transform::from_translation(at));
+        park_idle_hands(hands, flown, 0.5, true);
+        hands.hands[0].parked
+    }
+
+    #[test]
+    fn idle_hand_parks_when_flying_and_grip_wakes_it() {
+        let mut hands = Hands::default();
+        // Flying at once: the hand was just in use (first seen).
+        assert!(!frame(&mut hands, 1, 0.0, 0.0, Vec3::ZERO));
+        for _ in 0..4 {
+            assert!(!frame(&mut hands, 1, 0.0, 0.0, Vec3::ZERO), "no HOTAS move");
+        }
+        assert!(frame(&mut hands, 2, 0.0, 0.0, Vec3::ZERO), "still for 2 s, stick moved");
+        assert!(!hands.hands[0].active);
+        // Moving the parked controller does not wake it; its grip does, without acting.
+        assert!(frame(&mut hands, 3, 0.0, 0.0, Vec3::X));
+        assert!(!frame(&mut hands, 3, 0.8, 0.0, Vec3::X));
+        assert!(hands.hands[0].active);
+        assert!(!hands.hands[0].grip_button().1, "the waking press is consumed");
+    }
+
+    #[test]
+    fn hand_in_use_stays() {
+        let mut hands = Hands::default();
+        for i in 0..10 {
+            // Held: it drifts a few centimetres.
+            let at = Vec3::new(0.03 * (i % 2) as f32, 0.0, 0.0);
+            assert!(!frame(&mut hands, i, 0.0, 0.0, at));
+        }
+        // Lying still but the trigger held.
+        for i in 10..20 {
+            assert!(!frame(&mut hands, i, 0.0, 0.5, Vec3::ZERO));
+        }
+    }
+
+    #[test]
+    fn trigger_wakes_and_menus_unpark() {
+        let mut hands = Hands::default();
+        for i in 0..6 {
+            frame(&mut hands, i, 0.0, 0.0, Vec3::ZERO);
+        }
+        assert!(hands.hands[0].parked);
+        assert!(!frame(&mut hands, 6, 0.0, 0.9, Vec3::ZERO));
+        assert!(!hands.hands[0].trigger_pulled());
+        for i in 7..13 {
+            frame(&mut hands, i, 0.0, 0.0, Vec3::ZERO);
+        }
+        assert!(hands.hands[0].parked);
+        park_idle_hands(&mut hands, 13, 0.5, false);
+        assert!(!hands.hands[0].parked, "out of the cockpit the pointers come back");
     }
 }

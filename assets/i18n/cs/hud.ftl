@@ -3,6 +3,8 @@
 # vlastní výrazy avioniky (CCIP, THR, KM, MAX...) zůstávají anglicky.
 
 hud-no-ejection-seat = ŽÁDNÉ VYSTŘELOVACÍ SEDADLO
+hud-catapult-power = PLNÝ VÝKON KE STARTU
+hud-catapult-wait = ČEKÁNÍ NA KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } dosažen
 hud-select-camera = VYBERTE KAMERU
 hud-open-bay = OTEVŘETE ŠACHTU
@@ -12,6 +14,7 @@ hud-target-in-view = CÍL V ZÁBĚRU
 hud-aim-at-target = NAMIŘTE NA CÍL
 hud-photo = FOTO { $state }
 hud-rearmed = Přezbrojeno a natankováno
+hud-observing = Pozorování - misi ukončíte z menu
 hud-landed-rearm = Přistáno - přezbrojte nebo ukončete bojový let
 hud-divert-accept = Přesměrování: { $title } - { $key } pro přijetí
 hud-objective-achieved = Cíl splněn
@@ -26,7 +29,6 @@ end-kills = Sestřely: { $air } letadel, { $ground } pozemních cílů
 end-time = Čas mise { $time }
 end-damage = Poškození: { $hits } zásahů
 end-training = Cvičná mise
-end-press-any-key = Stiskněte libovolnou klávesu
 
 ## Panel sestřeleného pilota
 
@@ -52,3 +54,12 @@ st-select-track = Nejprve vyberte stopu
 hud-auto-hover = AUTOMATICKÉ VISENÍ
 hud-hover-too-fast = PŘÍLIŠ RYCHLE NA VISENÍ (NAD { $knots } KT)
 csar-abort = PŘERUŠIT
+radio-wing-title = WINGMAN
+radio-wing-engage = Napadni můj cíl
+radio-wing-sams = Napadni SAM
+radio-wing-cover = Kryj mě
+radio-wing-rejoin = Připoj se
+radio-wing-rtb = Návrat na základnu
+radio-wing-trail = Za mnou
+radio-wing-spread = Vedle mě
+radio-wing-callsign = Dvojka

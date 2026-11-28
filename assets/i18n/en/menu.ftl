@@ -50,6 +50,16 @@ theater-ukraine = Ukraine (2026)
         Eastern Ukraine, Crimea and southern Russia
         Front line from Kharkiv to Kherson burns
         Open farmland, ruined towns at the front
+theater-gulf_of_finland = Gulf of Finland (2027)
+    .facts =
+        Southern Finland, Estonia and the St Petersburg region
+        War breaks out on the Finnish and Estonian borders
+        Boreal forest, lakes and a grey northern sea
+theater-suwalki = Suwałki Gap (2027)
+    .facts =
+        Kaliningrad, north-east Poland, Lithuania and western Belarus
+        Russian pincers close on the Suwałki Gap
+        Lakes, forests and farmland
 
 ## Situations (rules of engagement)
 
@@ -92,7 +102,7 @@ kind-air-training = Air training
         Learn intercepts and missiles
 kind-drone-defense = Drone defense
     .facts =
-        Ukraine only
+        Ukraine, Gulf of Finland and Suwałki Gap only
         Stop a wave of Geran attack drones before it hits a city or a nuclear plant
         Then bomb their launch site
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Best enemy pilots and SAM crews
         Hardest setting
+opponents-free = Free flight
+    .facts =
+        No enemy forces, only friendly aircraft
+        Fly a route over random places, or anywhere you like
+section-air-defences = Air defences
+air-defences-none = None
+    .facts =
+        No SAM sites or guns
+        Only enemy fighters threaten you
+air-defences-low = Light
+    .facts =
+        About half the SAM sites, older types
+        Half the guns
+air-defences-normal = Normal
+    .facts =
+        Set by the situation and opponents
+        Default setting
+air-defences-high = Heavy
+    .facts =
+        Every SAM site manned, newer types
+        Twice the guns
+section-enemy-aircraft = Enemy aircraft
+enemy-aircraft-none = None
+    .facts =
+        No enemy fighters
+        An air mission's target still flies
+enemy-aircraft-low = Few
+    .facts =
+        Half the patrols
+        Bases scramble twice at most
+enemy-aircraft-normal = Normal
+    .facts =
+        Set by the situation and opponents
+        Default setting
+enemy-aircraft-high = Many
+    .facts =
+        A second patrol beside each
+        Bases scramble twice as often
+section-support = Support
+support-none = None
+    .facts =
+        You fly alone
+support-wingman = Wingman
+    .facts =
+        An AI wingman in your aircraft type
+        Takes your radio calls
+support-sead = SEAD package
+    .facts =
+        F-16s take off ahead of you
+        HARMs at the SAM sites on your route
+support-both = Wingman + SEAD
+    .facts =
+        An AI wingman, and F-16s ahead of you
+        HARMs at the SAM sites on your route
+ff-title = Free Flight
+ff-summary = No enemy forces anywhere: only friendly aircraft and units. Fly wherever you like.
+ff-objective = Suggested route: { $route }, then back to { $base }.
 
 ## Weather
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Multirole fighter
         Mach 2 class, 9 g, quick roll
         F-16 cockpit with RWR
+aircraft-f22 =
+    .facts =
+        Stealth air superiority fighter
+        Mach 2 class, supercruise, 9 g
+        Internal weapons bays, thrust vectoring
+aircraft-fa18e =
+    .facts =
+        Multirole fighter, from the carriers
+        Mach 1.6, 7.5 g
+        Glass cockpit, touchscreen UFC
+aircraft-ea18g =
+    .facts =
+        Electronic attack, from the carriers
+        Jams the enemy's radars for the strike
+        Two seats: pilot and electronic warfare officer
+aircraft-f14 =
+    .facts =
+        Carrier fleet defence fighter, two crew in tandem
+        Mach 1.9, swing wings, Phoenix missiles
+        Analog cockpit, the RIO's radar scopes
+aircraft-a6 =
+    .facts =
+        Carrier all-weather attack aircraft, two crew side by side
+        Subsonic, 6.5 g, no afterburner
+        Analog cockpit: VDI and radar scopes
 aircraft-tornado =
     .facts =
         Low-level strike aircraft
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Attack helicopter, two seats
         Turret gun, Hellfires, Stingers
         A second player can fly as gunner
+aircraft-mh60r =
+    .facts =
+        Anti-submarine helicopter, from the carriers
+        Sonobuoys, dipping sonar, MAD, Mk 54
+        A second player can be the sensor operator
 
 ## Sections and groups
 
@@ -342,32 +439,14 @@ menu-download = DOWNLOAD
         The desktop game for Windows, Linux and macOS
         With VR and multiplayer
         Steam Deck and Steam Frame: the Linux AppImage
-web-play = PLAY IN BROWSER
-    .facts = Right here, nothing to install
-web-download-platforms = Windows, Linux and macOS, Steam Deck and Steam Frame
-web-download-version = Why download?
-web-github = GITHUB
-    .facts = The source code
-web-gives-vr = VR
-    .why = Fly in VR on any OpenXR-compatible headset and the Steam Frame
-web-gives-hotas = HOTAS
-    .why = Full support for gamepads, joysticks, throttles and pedals
-web-gives-multiplayer = Better multiplayer
-    .why = Direct UDP connection to servers for less lag
-web-gives-server = Host your own server
-    .why = Host a coop campaign, or run a dedicated server
-web-gives-head-tracking = Head tracking
-    .why = TrackIR-style trackers through OpenTrack
-web-gives-tacview = Tacview
-    .why = Flight recordings and real-time telemetry
-web-gives-keep = Yours to keep
-    .why = If the website goes down you still have your own copy
 menu-discord = DISCORD
     .facts =
         Fly together, report bugs and share missions
         Follow development
 menu-quit = QUIT
     .facts = Exit to the desktop
+menu-quit-confirm = QUIT THE GAME?
+    .text = Back to the desktop.
 menu-version = VERSION { $version }
 
 ## Single mission screen
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Side-firing gunship
         40 mm and 105 mm guns aimed with the pod
         Orbit left to bring the guns to bear
+
+menu-wind = Wind
+wind-random = Random
+    .facts =
+        Fits the weather: storms blow hardest
+        Changes with each new mission
+wind-calm = Calm
+    .facts =
+        0-3 kt
+        Smooth air, glassy sea
+wind-light = Light
+    .facts =
+        5-10 kt
+        Small waves
+wind-moderate = Moderate
+    .facts =
+        12-18 kt, gusts to 25 kt
+        Whitecaps, ships roll a little
+wind-strong = Strong
+    .facts =
+        20-30 kt, gusts to 45 kt
+        Turbulence low down, rough sea
+wind-gale = Gale
+    .facts =
+        32-45 kt, gusts to 65 kt
+        Severe turbulence, high sea, moving carrier decks

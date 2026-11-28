@@ -1,10 +1,10 @@
 # Builds the OH-58D cockpit masters (assets-src/blend/cockpit_oh58.blend, the pilot's, and
 # cockpit_oh58_cpg.blend, the copilot/gunner's) from the panel layout, after the OH-58D Kiowa
 # Warrior's cockpit, with parts of the F-117A's modern cockpit and the UH-60's collective:
-#   blender -b assets-src/blend/cockpit_modern.blend --python-exit-code 1 \
+#   blender -b assets-src/blend/cockpit_base.blend --python-exit-code 1 \
 #       --python tools/models/build_cockpit_oh58.py -- \
 #       assets-src/blend/cockpit_oh58_layout.json assets-src/blend/cockpit_oh58.blend
-#   blender -b assets-src/blend/cockpit_modern.blend --python-exit-code 1 \
+#   blender -b assets-src/blend/cockpit_base.blend --python-exit-code 1 \
 #       --python tools/models/build_cockpit_oh58.py -- \
 #       assets-src/blend/cockpit_oh58_cpg_layout.json assets-src/blend/cockpit_oh58_cpg.blend --seat left
 # then tools/models/export.sh cockpit_oh58 and cockpit_oh58_cpg. The layout JSONs are written by
@@ -14,7 +14,7 @@
 # centre line to the right, the working cyclic and collective at the left seat, the pilot's seat
 # with a stub cyclic on the right.
 #
-# Life size, as the UH-60's (tools/models/build_cockpit_uh60.py, which this follows; the pilot in
+# Life size, as the UH-60's (tools/models/build_cockpit_mh60r.py, which this follows; the pilot in
 # the right seat). Kept from the F-117A's cockpit: the seat with the ejection handle (no ejection:
 # the handle stays), the stick (a centre cyclic on a shaft from the floor between the knees), the
 # throttle (the UH-60's collective on its arm from a pivot left of the seat), the five target

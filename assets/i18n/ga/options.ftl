@@ -39,6 +39,8 @@ options-keep-time-accel = Coinnigh luasghéarú ama
         Ní athraíonn ach an cnaipe TIME agus Shift + Z / Shift + X é
 options-tooltips = Leideanna uirlise an chockpit
     .facts = Cad is rialú nó scáileán cockpit ann, faoin luch nó faoi bharr méire i VR
+options-kill-cam = Ceamara scriosta
+    .facts = Cúpla soicind den rud a scrios d'arm (ní íseal, le diúracán chugat ná i VR)
 options-player-labels = Ainmneacha imreoirí
     .facts = Ilimreoir: ainmneacha na bpíolótaí eile os cionn a n-aerárthaí, is cuma cé chomh fada uait
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Frith-ailiasú (MSAA)
     .facts =
         Imill mhíne: MSAA 4x, 2x i VR (cosnaíonn sé am GPU)
         As: imill chrua picteilíní
+options-section-display = Taispeáint
+options-fullscreen = Lánscáileán
+    .facts = Líonann an fhuinneog an scáileán (Alt Enter nó F11 freisin)
+options-vsync = Sioncrónú ingearach
+    .facts = Fanann frámaí le hathnuachan an scáileáin: gan stróiceadh. As: an oiread frámaí agus a tharraingíonn an ríomhaire
+options-fps-cap = Teorainn ráta frámaí
+    .facts = Uasmhéid frámaí sa soicind: níos lú cumhachta, teasa agus torainn (ríomhairí glúine)
+options-fps-cap-off = As
+options-fps-cap-vr = I VR socraíonn an cloigeann an ráta frámaí
+options-ui-scale = Méid na roghchlár
+    .facts = Méid na roghchlár agus na bhfuinneog, a mhéid a bhfuil spás ar an scáileán. 100%: a méid féin
+options-preset = Réamhshocrú
+options-preset-low = Íseal
+    .facts = Scáthú clasaiceach, scamaill shimplí, gan éifeachtaí costasacha: do ríomhairí malla
+options-preset-medium = Meánach
+    .facts = Scáthú nua-aimseartha, scamaill mheánacha, gan frithailiasáil, ceo ná scáthanna scamall
+options-preset-high = Ard
+    .facts = Socruithe imreora nua: scáthú nua-aimseartha, frithailiasáil, éifeachtaí air
+options-preset-ultra = Ultra
+    .facts = Gach rud air: scáthanna, soilse pointe, na scamaill is fearr agus gach éifeacht, 15 km de radharc tíre
+options-preset-custom = (do chuid féin)
+options-detect = BRAITH
+    .facts = Tomhaiseann sé ráta frámaí an ríomhaire ó Ard agus íslíonn sé an mionsonra go dtí go ritheann an roghchlár go réidh (cúpla soicind)
+options-reset = ATHSHOCRAIGH AN CLUAISÍN
+    .facts = Socruithe an chluaisín seo ar ais go dtí na réamhshocruithe (fiafraíonn sé ar dtús)
+options-reset-confirm = ATHSHOCRAIGH { $tab }?
+    .text = Téann na socruithe seo ar ais go dtí socruithe imreora nua. Fanann an teanga, na guthanna agus na heochracha.
 options-auto-detail = Mionsonraí uathoibríocha na tírdhreacha (VR)
     .facts =
         Sa cheannsraith, laghdaíonn raon na mbailte, na foraoisí agus na bpáirceanna nuair a bhíonn fráma déanach agus fásann sé ar ais nuair a bhíonn am le spáráil
@@ -97,15 +126,23 @@ options-sun-moon = An ghrian agus an ghealach
     .facts =
         An ghrian sa spéir sa lá, an ghealach agus na réaltaí san oíche
         Taispeánann an ghealach céim an mhisin
+options-scenery-distance = Fad an tírdhreacha
+    .facts = Bailte i gcéin: 7–30 km; páirceanna: 24–30 km. Ní athraíonn faid na gcrann. Féadfaidh sonraí uathoibríocha VR faid an tírdhreacha a laghdú.
+options-city-light-distance = Fad shoilse na cathrach
+    .facts = Lampaí sráide, fuinneoga agus soilse rabhaidh foirgneamh, neamhspleách ar fhad an tírdhreacha. Féadfaidh an aimsir an infheictheacht a theorannú.
 options-cloud-quality = Scamaill
 cloud-quality-auto = Uathoibríoch
     .facts = Íseal i VR, ard ar an scáileán
+cloud-quality-billboard = Clár fógraí
+    .facts = Scamaill chothroma dírithe ar an tsúil in ionad scamall toirtiúil (is tapúla)
 cloud-quality-low = Íseal
     .facts = Scamaill gharbha ag trian den taifeach (is tapúla)
 cloud-quality-medium = Meánach
     .facts = Leath den taifeach, mionsonraí níos mine
 cloud-quality-high = Ard
     .facts = Taifeach iomlán, na mionsonraí is mine agus féinscáth (cosnaíonn sé am GPU)
+cloud-quality-ultra = Ultra
+    .facts = Brat scamall, carnáin agus stoirmeacha mar thoirteanna a eitlíonn tú tríd (is mó am GPU)
 
 ## FUAIM
 
@@ -184,6 +221,28 @@ effect-mist = Ceo talún
         Tanaí sna fásaigh, ceann ar bith i stoirmeacha
 effect-cloud-shadows = Scáthanna scamall
     .facts = Scáthaitheoirí nua-aimseartha: scáthanna na scamall ar an talamh thíos
+effect-ground-detail = Mionsonraí na talún
+    .facts =
+        Scáthóirí nua-aimseartha: taispeánann an talamh cothrom a dhromchla in aice láimhe
+        Sraitheanna barr ar na páirceanna, tomóga san fhéar, gráinne ar choincréit agus ar tharramhacadam
+effect-city-lights = Soilse na cathrach
+    .facts =
+        Scáthóirí nua-aimseartha: san oíche glioscarnaíonn na bailte le soilse boga, is dlúithe i lár baile
+        Taispeánann foirgnimh arda fuinneoga lasta
+effect-glass = Frithchaitheamh gloine
+    .facts =
+        Scáthóirí nua-aimseartha: léiríonn an ghloine an spéir
+        Ceannbhrait, fuinneoga agus túir ghloine ag breith ar loinnir na gréine agus na gealaí
+effect-water = Frithchaitheamh uisce
+    .facts =
+        Scáthóirí nua-aimseartha: léiríonn an fharraige agus na lochanna an spéir ina dtonnta
+        Glioscarnach sholas na gréine agus na gealaí ar an uisce
+        In uisce ciúin a fheictear ag uillinn íseal, frithchaitear na longa, an cósta agus na haerárthaí freisin (ríomhaire)
+effect-ocean-waves = Aigéan insamhalta
+    .facts =
+        Le frithchaitheamh uisce: tonnta na farraige móire insamhalta ó speictream na gaoithe
+        Fíor-mhaidhmeanna timpeall an aerárthaigh, marcaíonn longa agus iompróirí orthu
+        As: an fharraige chatach níos éadroime, don Steam Frame agus fóin
 effect-vapour = Gal agus sruth rótair
     .facts =
         Le hainlithe géara, rianta gaile ó bharr na sciathán
@@ -237,6 +296,7 @@ language-offer-question = Teanga an bhrabhsálaí: { $language }. An bhfuil tú 
 language-offer-yes = Tá
 language-offer-no = Níl
 language-offer-never = Ná fiafraigh arís
+detail-benchmark-lowered = Laghdaíodh mionsonraí na ngrafaicí chun ráta frámaí an ghléis seo a oiriúnú. Is féidir iad a ardú arís i ROGHANNA > GRAFAICÍ.
 effect-sunbeams = Gathanna gréine
     .facts = Bíoga solais gréine trí bhearnaí scamallachta briste
 options-msaa-forced = As cé go bhfuil an pixealú (retro) air
@@ -246,6 +306,8 @@ options-volume-atc = Guth ATC
     .facts = Glaonna labhartha ATC, mar chuid d'airde an raidió
 options-volume-music = Ceol
     .facts = Ceol an phríomh-roghchláir
+options-radio-ducking = Ísliú don raidió
+    .facts = An méid a íslítear an t-inneall agus na héifeachtaí fad atá guth ar an raidió (ATC, comhphíolóta, imreoirí eile). 0%: ní íslítear
 options-section-atc = ATC labhartha
 options-section-radio = Raidió coop
 options-push-to-talk = Brúigh agus labhair
@@ -272,6 +334,7 @@ options-atc = Rialú tráchta aeir
     .facts =
         Glaonna raidió an túir, na gcóngaracha agus GCA ag aerpháirceanna cairdiúla
         Cead éirí de thalamh, overhead break agus talkdown i scamall íseal nó drochfheiceálacht
+        Oifigeach comharthaí tuirlingthe an iompróra: glao ball, ceartúcháin agus wave-off
 options-pixel-block = Méid bloic an phixealaithe
     .facts = Taobh bloic, i bpixil scáileáin (2: mín, 5: garbh)
 effect-pixelize = Pixealú

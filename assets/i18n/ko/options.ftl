@@ -39,6 +39,8 @@ options-keep-time-accel = 시간 가속 유지
         TIME 버튼과 Shift + Z / Shift + X로만 바꿀 수 있습니다
 options-tooltips = 조종석 툴팁
     .facts = 마우스 아래 또는 VR 손끝에 있는 조종석 조작부나 디스플레이가 무엇인지 표시합니다
+options-kill-cam = 격추 카메라
+    .facts = 무기가 파괴한 것을 몇 초 보여 줍니다 (저공, 미사일 접근 중, VR에서는 안 함)
 options-player-labels = 플레이어 이름
     .facts = 멀티플레이: 다른 조종사의 이름을 기체 위에 표시, 거리와 관계없이
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = 안티앨리어싱 (MSAA)
     .facts =
         가장자리를 부드럽게: 4x MSAA, VR에서는 2x (GPU 부하 증가)
         끔: 거친 픽셀 가장자리
+options-section-display = 화면
+options-fullscreen = 전체 화면
+    .facts = 창이 화면을 가득 채웁니다 (Alt Enter 또는 F11로도 전환)
+options-vsync = 수직 동기화
+    .facts = 프레임이 화면 갱신을 기다립니다: 화면 찢어짐 없음. 끄면 컴퓨터가 그리는 만큼의 프레임
+options-fps-cap = 프레임 속도 제한
+    .facts = 초당 최대 프레임 수: 전력, 열, 팬 소음이 줄어듭니다 (노트북)
+options-fps-cap-off = 끔
+options-fps-cap-vr = VR에서는 헤드셋이 프레임 속도를 정합니다
+options-ui-scale = 메뉴 크기
+    .facts = 화면에 들어가는 범위에서 메뉴와 창의 크기. 100%: 원래 크기
+options-preset = 프리셋
+options-preset-low = 낮음
+    .facts = 클래식 셰이딩, 단순한 구름, 무거운 효과 없음: 느린 컴퓨터용
+options-preset-medium = 중간
+    .facts = 모던 셰이딩, 중간 구름, 안티앨리어싱·안개·구름 그림자 없음
+options-preset-high = 높음
+    .facts = 새 플레이어의 설정: 모던 셰이딩, 안티앨리어싱, 효과 켜짐
+options-preset-ultra = 울트라
+    .facts = 모두 켜짐: 그림자, 점광원, 최고의 구름과 모든 효과, 15 km 풍경
+options-preset-custom = (사용자 지정)
+options-detect = 감지
+    .facts = 높음에서 시작해 이 컴퓨터의 프레임 속도를 재고, 메뉴가 부드러워질 때까지 디테일을 낮춥니다 (몇 초)
+options-reset = 탭 초기화
+    .facts = 이 탭의 설정을 기본값으로 되돌립니다 (먼저 확인)
+options-reset-confirm = { $tab } 초기화합니까?
+    .text = 이 설정은 새 플레이어의 상태로 돌아갑니다. 언어, 음성, 키 설정은 그대로입니다.
 options-auto-detail = 지형 디테일 자동 (VR)
     .facts =
         헤드셋에서 프레임이 늦어지면 마을, 숲, 들판의 표시 거리가 줄고 여유가 생기면 다시 늘어납니다
@@ -97,15 +126,23 @@ options-sun-moon = 태양과 달
     .facts =
         낮에는 하늘의 태양, 밤에는 달과 별
         달은 임무의 위상을 보여줍니다
+options-scenery-distance = 풍경 표시 거리
+    .facts = 먼 도시: 7–30 km, 농경지: 24–30 km. 나무 표시 거리는 바뀌지 않습니다. VR 자동 세부 설정이 풍경 표시 거리를 줄일 수 있습니다.
+options-city-light-distance = 도시 조명 표시 거리
+    .facts = 가로등, 창문, 건물 경고등의 거리로, 풍경 표시 거리와 독립적입니다. 날씨에 따라 시야가 제한될 수 있습니다.
 options-cloud-quality = 구름
 cloud-quality-auto = 자동
     .facts = VR에서는 낮음, 화면에서는 높음
+cloud-quality-billboard = 빌보드
+    .facts = 입체 구름 대신 시점을 향한 평면 구름 (가장 빠름)
 cloud-quality-low = 낮음
     .facts = 3분의 1 해상도의 거친 구름 (가장 빠름)
 cloud-quality-medium = 중간
     .facts = 절반 해상도, 더 세밀함
 cloud-quality-high = 높음
     .facts = 전체 해상도, 가장 세밀한 표현과 자체 그림자 (GPU 시간 소모)
+cloud-quality-ultra = 울트라
+    .facts = 구름층, 적운과 뇌우를 통과할 수 있는 볼륨으로 표현 (GPU 시간 가장 많이 소모)
 
 ## 사운드
 
@@ -184,6 +221,28 @@ effect-mist = 지면 안개
         사막에서는 옅고 폭풍 속에서는 없습니다
 effect-cloud-shadows = 구름 그림자
     .facts = 최신 셰이더: 아래 지면에 드리운 구름 그림자
+effect-ground-detail = 지면 세부
+    .facts =
+        최신 셰이더: 평평한 지면의 표면이 가까이에서 보입니다
+        밭의 작물 줄, 풀밭의 풀포기, 콘크리트와 아스팔트의 결
+effect-city-lights = 도시 불빛
+    .facts =
+        최신 셰이더: 밤에 도시가 부드러운 불빛으로 반짝이며 중심일수록 조밀하다
+        고층 건물의 창문에 불이 켜진다
+effect-glass = 유리 반사
+    .facts =
+        최신 셰이더: 유리에 하늘이 비친다
+        캐노피, 창문, 유리 빌딩에 해와 달빛이 반짝인다
+effect-water = 수면 반사
+    .facts =
+        최신 셰이더: 바다와 호수의 물결에 하늘이 비친다
+        해와 달빛이 물 위에서 반짝인다
+        잔잔한 수면을 낮은 각도로 보면 배와 해안, 항공기도 비친다 (데스크톱)
+effect-ocean-waves = 해양 시뮬레이션
+    .facts =
+        수면 반사와 함께: 바람 스펙트럼으로 먼바다의 파도를 시뮬레이션
+        기체 주변에 실제 너울, 함선과 항공모함이 그 위에서 흔들림
+        끄기: Steam Frame과 휴대폰용 가벼운 잔물결 바다
 effect-vapour = 수증기와 하강풍
     .facts =
         급기동 시 날개 끝에서 수증기 흔적
@@ -237,6 +296,7 @@ language-offer-question = 브라우저 언어: { $language }. 이 언어로 플�
 language-offer-yes = 예
 language-offer-no = 아니요
 language-offer-never = 다시 묻지 않기
+detail-benchmark-lowered = 이 기기의 프레임 속도에 맞게 그래픽 세부 수준을 낮췄습니다. 옵션 > 그래픽에서 다시 높일 수 있습니다.
 effect-sunbeams = 햇살
     .facts = 찢어진 구름 틈 사이로 쏟아지는 햇살 다발
 options-msaa-forced = 픽셀화(레트로)가 켜져 있는 동안은 꺼짐
@@ -246,6 +306,8 @@ options-volume-atc = ATC 음성
     .facts = 음성 ATC 호출, 무선 음량의 일부입니다
 options-volume-music = 음악
     .facts = 메인 메뉴 음악
+options-radio-ducking = 무선 시 음량 낮춤
+    .facts = 무선에서 목소리가 나오는 동안 (ATC, 윙맨, 다른 플레이어) 엔진과 효과음을 얼마나 낮출지. 0%: 낮추지 않음
 options-section-atc = 음성 ATC
 options-section-radio = 협동 무선
 options-push-to-talk = 눌러서 말하기
@@ -272,6 +334,7 @@ options-atc = 항공 교통 관제
     .facts =
         아군 비행장의 관제탑, 접근, GCA 무선 호출
         이륙 허가, 오버헤드 브레이크, 낮은 구름이나 나쁜 시정에서의 토크다운
+        항공모함 착함 신호 장교: 볼 콜, 수정 지시, 웨이브오프
 options-pixel-block = 픽셀화 블록 크기
     .facts = 블록 한 변의 크기, 화면 픽셀 단위 (2: 세밀, 5: 거칠게)
 effect-pixelize = 픽셀화

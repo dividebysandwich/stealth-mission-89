@@ -50,6 +50,16 @@ theater-ukraine = ウクライナ（2026）
         東ウクライナ、クリミア、ロシア南部
         ハルキウからヘルソンまでの前線が燃えている
         広がる農地と、前線の廃墟の町
+theater-gulf_of_finland = フィンランド湾（2027）
+    .facts =
+        南フィンランド、エストニア、サンクトペテルブルク地域
+        フィンランドとエストニアの国境で戦争が勃発
+        北方林と湖、灰色の北の海
+theater-suwalki = スヴァウキ・ギャップ（2027）
+    .facts =
+        カリーニングラード、ポーランド北東部、リトアニア、ベラルーシ西部
+        ロシア軍の挟撃がスヴァウキ・ギャップに迫る
+        湖と森と農地
 
 ## Situations (rules of engagement)
 
@@ -92,7 +102,7 @@ kind-air-training = 空戦訓練
         迎撃とミサイルを学ぶ
 kind-drone-defense = ドローン防衛
     .facts =
-        ウクライナ専用
+        ウクライナ、フィンランド湾、スヴァウキ・ギャップ専用
         ゲラン攻撃ドローンの波が都市や原子力発電所に到達する前に阻止
         その後、発射拠点を爆撃
 
@@ -114,6 +124,63 @@ opponents-3 = エリート
     .facts =
         最強の敵パイロットと SAM クルー
         最も難しい設定
+opponents-free = フリーフライト
+    .facts =
+        敵はいない、味方機のみ
+        ランダムな地点を巡るルート、または好きな場所へ
+section-air-defences = 防空
+air-defences-none = なし
+    .facts =
+        SAMサイトも対空砲もなし
+        脅威は敵戦闘機のみ
+air-defences-low = 少ない
+    .facts =
+        SAMサイトは約半分、旧式
+        対空砲は半分
+air-defences-normal = 通常
+    .facts =
+        状況と敵の練度による
+        既定の設定
+air-defences-high = 多い
+    .facts =
+        全SAMサイトが稼働、新型
+        対空砲は2倍
+section-enemy-aircraft = 敵機
+enemy-aircraft-none = なし
+    .facts =
+        敵戦闘機なし
+        航空任務の目標機は飛行する
+enemy-aircraft-low = 少数
+    .facts =
+        哨戒機は半分
+        緊急発進は最大2回
+enemy-aircraft-normal = 通常
+    .facts =
+        状況と敵の練度による
+        既定の設定
+enemy-aircraft-high = 多数
+    .facts =
+        各哨戒にもう1隊
+        緊急発進が2倍の頻度
+section-support = 支援
+support-none = なし
+    .facts =
+        単機で飛行
+support-wingman = 僚機
+    .facts =
+        自機と同型のAI僚機
+        無線指示に従う
+support-sead = SEAD編隊
+    .facts =
+        F-16が先に離陸
+        経路上のSAMサイトにHARMを発射
+support-both = 僚機 + SEAD
+    .facts =
+        AI僚機と先行するF-16
+        経路上のSAMサイトにHARMを発射
+ff-title = フリーフライト
+ff-summary = 敵はどこにもいない。味方の航空機と部隊のみ。好きな所へ飛ぼう。
+ff-objective = 推奨ルート：{ $route }、その後 { $base } へ帰投。
 
 ## Weather
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         多用途戦闘機
         マッハ 2 級、9 g、素早いロール
         RWR 付きの F-16 コックピット
+aircraft-f22 =
+    .facts =
+        ステルス制空戦闘機
+        マッハ 2 級、スーパークルーズ、9 g
+        機内兵器倉、推力偏向
+aircraft-fa18e =
+    .facts =
+        多用途戦闘機、空母から発艦
+        マッハ 1.6、7.5 g
+        グラスコックピット、タッチスクリーン UFC
+aircraft-ea18g =
+    .facts =
+        電子攻撃機、空母から
+        攻撃のために敵レーダーを妨害する
+        複座: パイロットと電子戦士官
+aircraft-f14 =
+    .facts =
+        空母搭載の艦隊防空戦闘機、タンデム複座
+        マッハ 1.9、可変後退翼、フェニックスミサイル
+        アナログコックピット、RIO のレーダースコープ
+aircraft-a6 =
+    .facts =
+        全天候艦上攻撃機、並列複座
+        亜音速、6.5 g、アフターバーナーなし
+        アナログコックピット: VDI とレーダースコープ
 aircraft-tornado =
     .facts =
         低空侵攻攻撃機
@@ -226,6 +318,11 @@ aircraft-ah64 =
         攻撃ヘリコプター、2席
         ターレット機関砲、ヘルファイア、スティンガー
         2人目のプレイヤーが射手として搭乗可能
+aircraft-mh60r =
+    .facts =
+        対潜ヘリコプター、空母から発艦
+        ソノブイ、吊下式ソナー、MAD、Mk 54
+        2人目のプレイヤーがセンサー員として搭乗可能
 
 ## Sections and groups
 
@@ -331,30 +428,14 @@ menu-download = ダウンロード
         Windows、Linux、macOS 向けのデスクトップ版
         VR とマルチプレイヤー対応
         Steam Deck と Steam Frame：Linux AppImage
-web-play = ブラウザでプレイ
-    .facts = ここですぐに、インストール不要
-web-download-platforms = Windows、Linux、macOS、Steam Deck、Steam Frame
-web-download-version = ダウンロードする理由
-web-gives-vr = VR
-    .why = OpenXR 対応のヘッドセットと Steam Frame で VR 飛行
-web-gives-hotas = HOTAS
-    .why = ゲームパッド、ジョイスティック、スロットル、ペダルを完全サポート
-web-gives-multiplayer = より良いマルチプレイヤー
-    .why = サーバーへの UDP 直接接続でラグが少ない
-web-gives-server = 自分のサーバーをホスト
-    .why = 協力キャンペーンをホスト、または専用サーバーを運用
-web-gives-head-tracking = ヘッドトラッキング
-    .why = OpenTrack 経由で TrackIR 型のトラッカーに対応
-web-gives-tacview = Tacview
-    .why = 飛行の記録とリアルタイムテレメトリ
-web-gives-keep = 手元に残せます
-    .why = ウェブサイトが落ちても、自分のコピーが残ります
 menu-discord = DISCORD
     .facts =
         一緒に飛び、バグを報告し、ミッションを共有
         開発の最新情報
 menu-quit = 終了
     .facts = デスクトップに戻ります
+menu-quit-confirm = ゲームを終了しますか?
+    .text = デスクトップに戻ります。
 menu-version = バージョン { $version }
 
 ## Single mission screen
@@ -426,8 +507,6 @@ menu-terrain = 地形
         地形の起伏
         クラシック：元のゲームの平坦な地面です (山は残ります)
         リアル：起伏のある丘と高地。地上部隊、SAMサイト、パイロットは背後に隠れられます
-web-github = GITHUB
-    .facts = ソースコード
 aircraft-oh58 =
     .facts =
         武装偵察ヘリコプター、機敏
@@ -448,3 +527,29 @@ aircraft-ac130 =
         側方射撃ガンシップ
         ポッドで照準する40mm砲と105mm砲
         左旋回で周回して砲を向ける
+
+menu-wind = 風
+wind-random = ランダム
+    .facts =
+        天候に応じて: 嵐が最も強く吹きます
+        新しいミッションごとに変わります
+wind-calm = 静穏
+    .facts =
+        0-3 kt
+        穏やかな大気、鏡のような海
+wind-light = 弱い
+    .facts =
+        5-10 kt
+        小さな波
+wind-moderate = 中程度
+    .facts =
+        12-18 kt, 突風最大 25 kt
+        白波、艦船がわずかに揺れる
+wind-strong = 強い
+    .facts =
+        20-30 kt, 突風最大 45 kt
+        低空で乱気流、荒れた海
+wind-gale = 暴風
+    .facts =
+        32-45 kt, 突風最大 65 kt
+        激しい乱気流、高い波、空母の甲板が揺れる

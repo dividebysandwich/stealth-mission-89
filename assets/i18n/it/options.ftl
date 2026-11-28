@@ -39,6 +39,8 @@ options-keep-time-accel = Mantieni l'accelerazione del tempo
         Solo il pulsante TIME e Shift + Z / Shift + X la cambiano
 options-tooltips = Tooltip del cockpit
     .facts = Che cos'è un comando o un display del cockpit, sotto il mouse o un dito in VR
+options-kill-cam = Telecamera abbattimento
+    .facts = Qualche secondo di ciò che la tua arma ha distrutto (non a bassa quota, con un missile in arrivo né in VR)
 options-player-labels = Nomi dei giocatori
     .facts = Multigiocatore: i nomi degli altri piloti sopra i loro aerei, a qualsiasi distanza
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Antialiasing (MSAA)
     .facts =
         Bordi smussati: MSAA 4x, 2x in VR (costa tempo GPU)
         Disattivo: bordi dei pixel netti
+options-section-display = Schermo
+options-fullscreen = Schermo intero
+    .facts = La finestra riempie lo schermo (anche Alt Invio o F11)
+options-vsync = Sincronizzazione verticale
+    .facts = I fotogrammi attendono l'aggiornamento dello schermo: niente tearing. Disattivata: tutti i fotogrammi che il computer disegna
+options-fps-cap = Limite fotogrammi
+    .facts = Al massimo tanti fotogrammi al secondo: meno consumi, calore e rumore (portatili)
+options-fps-cap-off = Disattivato
+options-fps-cap-vr = In VR il visore decide i fotogrammi
+options-ui-scale = Dimensione dei menu
+    .facts = La dimensione di menu e finestre, finché lo schermo ha spazio. 100%: la loro dimensione
+options-preset = Preimpostazione
+options-preset-low = Basso
+    .facts = Ombreggiatura classica, nuvole semplici, nessun effetto costoso: per computer lenti
+options-preset-medium = Medio
+    .facts = Ombreggiatura moderna, nuvole medie, senza antialiasing, foschia né ombre delle nuvole
+options-preset-high = Alto
+    .facts = Le impostazioni di un nuovo giocatore: ombreggiatura moderna, antialiasing, effetti attivi
+options-preset-ultra = Ultra
+    .facts = Tutto attivo: ombre, luci puntiformi, le nuvole migliori e tutti gli effetti, 15 km di paesaggio
+options-preset-custom = (personalizzato)
+options-detect = RILEVA
+    .facts = Misura i fotogrammi di questo computer da Alto e abbassa il dettaglio finché il menu non è fluido (qualche secondo)
+options-reset = RIPRISTINA SCHEDA
+    .facts = Le impostazioni di questa scheda tornano ai valori predefiniti (chiede prima)
+options-reset-confirm = RIPRISTINARE { $tab }?
+    .text = Queste impostazioni tornano a quelle di un nuovo giocatore. Lingua, voci e tasti restano.
 options-auto-detail = Dettaglio automatico dello scenario (VR)
     .facts =
         Nel visore, la distanza di città, boschi e campi si riduce quando i fotogrammi sono in ritardo e torna a crescere quando avanza tempo
@@ -97,15 +126,23 @@ options-sun-moon = Sole e luna
     .facts =
         Il sole nel cielo di giorno, la luna e le stelle di notte
         La luna mostra la fase della missione
+options-scenery-distance = Distanza dello scenario
+    .facts = Centri abitati lontani: 7–30 km; campi: 24–30 km. Le distanze degli alberi restano invariate. Il dettaglio automatico in VR può ridurre le distanze dello scenario.
+options-city-light-distance = Distanza delle luci urbane
+    .facts = Lampioni, finestre e luci di segnalazione degli edifici, indipendenti dalla distanza dello scenario. Il meteo può limitare la visibilità.
 options-cloud-quality = Nuvole
 cloud-quality-auto = Auto
     .facts = Bassa in VR, alta sullo schermo
+cloud-quality-billboard = Billboard
+    .facts = Sbuffi piatti rivolti all'occhio invece delle nuvole volumetriche (il più veloce)
 cloud-quality-low = Bassa
     .facts = Nuvole grossolane a un terzo della risoluzione (la più veloce)
 cloud-quality-medium = Media
     .facts = Metà della risoluzione, dettagli più fini
 cloud-quality-high = Alta
     .facts = Risoluzione piena, massimo dettaglio e ombra propria (costa tempo GPU)
+cloud-quality-ultra = Ultra
+    .facts = Strato nuvoloso, cumuli e temporali come volumi da attraversare (il più costoso per la GPU)
 
 ## AUDIO
 
@@ -184,6 +221,28 @@ effect-mist = Foschia al suolo
         Rada nei deserti, assente con i temporali
 effect-cloud-shadows = Ombre delle nuvole
     .facts = Shader moderni: le ombre delle nuvole sul terreno sottostante
+effect-ground-detail = Dettaglio del terreno
+    .facts =
+        Shader moderni: il terreno piatto mostra da vicino la sua superficie
+        File di coltura nei campi, ciuffi nell'erba, grana su cemento e asfalto
+effect-city-lights = Luci delle città
+    .facts =
+        Shader moderni: di notte le città brillano di luci soffuse, più fitte nei centri
+        Gli edifici alti mostrano finestre illuminate
+effect-glass = Riflessi sul vetro
+    .facts =
+        Shader moderni: il vetro riflette il cielo
+        Tettucci, finestre e torri di vetro colgono il bagliore del sole e della luna
+effect-water = Riflessi sull'acqua
+    .facts =
+        Shader moderni: il mare e i laghi riflettono il cielo nelle onde
+        La luce del sole e della luna scintilla sull'acqua
+        Nell'acqua calma vista con un angolo radente si specchiano anche navi, costa e aerei (desktop)
+effect-ocean-waves = Oceano simulato
+    .facts =
+        Con i riflessi dell'acqua: le onde del mare aperto simulate dallo spettro del vento
+        Vero moto ondoso attorno all'aereo, navi e portaerei lo seguono
+        Disattivato: il mare increspato più leggero, per Steam Frame e telefoni
 effect-vapour = Vapore e flusso del rotore
     .facts =
         Nelle virate strette, scie di vapore dalle estremità alari
@@ -237,6 +296,7 @@ language-offer-question = Lingua del browser: { $language }. Giocare in questa l
 language-offer-yes = Sì
 language-offer-no = No
 language-offer-never = Non chiedere più
+detail-benchmark-lowered = Il dettaglio grafico è stato ridotto per adattarsi al frame rate di questo dispositivo. OPZIONI > GRAFICA consente di aumentarlo di nuovo.
 effect-sunbeams = Raggi di sole
     .facts = Fasci di luce solare tra i varchi di una copertura nuvolosa frammentata
 options-msaa-forced = Disattivata finché la pixelizzazione (retro) è attiva
@@ -246,6 +306,8 @@ options-volume-atc = Voce ATC
     .facts = Le chiamate ATC parlate, come parte del volume della radio
 options-volume-music = Musica
     .facts = La musica del menu principale
+options-radio-ducking = Attenuazione radio
+    .facts = Quanto si abbassano motore ed effetti mentre una voce parla alla radio (ATC, gregario, altri giocatori). 0%: per niente
 options-section-atc = ATC parlato
 options-section-radio = Radio coop
 options-push-to-talk = Premi per parlare
@@ -272,6 +334,7 @@ options-atc = Controllo del traffico aereo
     .facts =
         Chiamate radio di torre, avvicinamento e GCA negli aeroporti amici
         Autorizzazione al decollo, break in sovrappasso e un talkdown con nuvole basse o scarsa visibilità
+        L'ufficiale di appontaggio della portaerei: chiamata della palla, correzioni e wave-off
 options-pixel-block = Dimensione dei blocchi della pixelizzazione
     .facts = Il lato di un blocco, in pixel dello schermo (2: fine, 5: grossolano)
 effect-pixelize = Pixelizzazione

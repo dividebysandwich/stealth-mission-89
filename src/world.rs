@@ -13,6 +13,7 @@
 
 use std::collections::HashMap;
 
+use bevy::gltf::Gltf;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -52,16 +53,53 @@ pub(crate) fn insert_theater(
 
 /// Model file and index for each tile shape (the shape handle table): theater models, then the
 /// mission's special target models (special_targets.glb) appended after them, plus Desert Storm's two
-/// fixed PHOTO substitutions.
+/// fixed PHOTO substitutions. A theater model that refers to another file's (`models::model_ref`:
+/// the carriers) is that model once followed (`follow`).
 #[derive(Resource, Clone, Default)]
 pub struct ShapeHandles {
     pub models: Vec<(String, u16)>,
+    followed: bool,
 }
 
 impl ShapeHandles {
-    /// The theater's own shapes, without a mission's substitutions (the map pictures).
-    pub fn for_map(theater: &Theater) -> Self {
-        Self::new(theater, None, &mut TileOverrides::default())
+    /// The theater's own shapes, without a mission's substitutions (the map pictures), followed
+    /// to the models they refer to (the files loaded: `ModelLibrary::load_with_refs`).
+    pub fn for_map(
+        theater: &Theater,
+        assets: &ModelAssets,
+        files: &HashMap<String, Handle<Gltf>>,
+    ) -> Self {
+        let mut handles = Self::new(theater, None, &mut TileOverrides::default());
+        handles.follow(&theater.id, assets, files);
+        handles
+    }
+
+    /// The theater's models that refer to another file's model are drawn by that one: true once
+    /// done (the theater's file loaded).
+    pub fn follow(
+        &mut self,
+        id: &str,
+        assets: &ModelAssets,
+        files: &HashMap<String, Handle<Gltf>>,
+    ) -> bool {
+        if self.followed {
+            return true;
+        }
+        let Some(g) = files.get(id).and_then(|h| assets.gltfs.get(h)) else { return false };
+        for m in self.models.iter_mut().filter(|m| m.0 == id) {
+            let name = format!("{id}_{:03}", m.1);
+            let node = g.named_nodes.get(name.as_str()).and_then(|n| assets.nodes.get(n));
+            if let Some(r) = node.and_then(crate::models::model_ref) {
+                *m = r;
+            }
+        }
+        self.followed = true;
+        true
+    }
+
+    /// Whether the models referred to are followed (`follow`).
+    pub fn followed(&self) -> bool {
+        self.followed
     }
 
     fn new(
@@ -93,7 +131,7 @@ impl ShapeHandles {
                 }
             }
         }
-        Self { models }
+        Self { models, followed: false }
     }
 
     pub fn model(&self, shape: usize) -> Option<(&str, String)> {
@@ -103,12 +141,19 @@ impl ShapeHandles {
 }
 
 pub(crate) fn unload_theater(mut commands: Commands, mut streamed: ResMut<StreamedCells>) {
-    for (_, (_, entities)) in streamed.cells.drain() {
-        for e in entities {
-            commands.entity(e).try_despawn();
+    streamed.despawn_all(&mut commands);
+    commands.remove_resource::<Theater>();
+}
+
+impl StreamedCells {
+    /// Every streamed cell's objects go.
+    pub(crate) fn despawn_all(&mut self, commands: &mut Commands) {
+        for (_, (_, entities)) in self.cells.drain() {
+            for e in entities {
+                commands.entity(e).try_despawn();
+            }
         }
     }
-    commands.remove_resource::<Theater>();
 }
 
 /// A ship among the theater's tile objects.
@@ -184,6 +229,10 @@ pub fn geo_origin(id: &str) -> (f64, f64) {
         "persian_gulf" => (48.67, 26.48),
         // Dzhankoi.
         "ukraine" => (32.51, 44.78),
+        // Helsinki-Vantaa.
+        "gulf_of_finland" => (22.73, 57.56),
+        // Kaunas.
+        "suwalki" => (19.54, 52.15),
         // Gia Lam (Hanoi).
         "vietnam" => (101.84, 17.04),
         _ => (10.0, 45.0),
@@ -287,9 +336,15 @@ pub struct Theater {
     /// Remake theaters: the real towns for the scenery layout.
     #[serde(default)]
     pub towns: Vec<TownSite>,
+    /// Remake theaters with supply roads: the roads (drawn as highways, trucks on them).
+    #[serde(default)]
+    pub roads: stealth_mission::roads::RoadNet,
     /// The rolling hills (`assets/theaters/<id>.hills`, read beside the theater).
     #[serde(skip)]
     pub hills: stealth_sim::hills::Hills,
+    /// The carriers' decks (`sea::Deck::find`).
+    #[serde(skip)]
+    pub decks: Vec<crate::sea::Deck>,
 }
 
 /// A town of a remake theater: centre (metres east, north), radius (metres), size class
@@ -308,6 +363,7 @@ impl Theater {
     pub fn load(id: &str) -> Theater {
         let mut t: Theater = crate::asset_path::load_ron(&format!("theaters/{id}.ron"));
         t.hills = stealth_host::theater::hills(id);
+        t.decks = crate::sea::Deck::find(&t);
         t
     }
 
@@ -340,6 +396,7 @@ impl Theater {
                 .iter()
                 .map(|t| stealth_sim::Town::from_metres(t.x, t.y, t.r))
                 .collect(),
+            roads: self.roads.clone(),
             relief: stealth_host::theater::relief(&self.id),
             hills: self.hills.clone(),
             helipads: stealth_host::theater::helipads(&self.id),
@@ -461,15 +518,17 @@ pub(crate) struct StreamedCells {
 fn recenter_origin(
     mut origin: ResMut<FloatingOrigin>,
     anchor: Query<&WorldPos, With<WorldAnchor>>,
+    sites: Res<StreamSites>,
 ) {
     let Ok(p) = anchor.single() else { return };
-    // Re-centre when the anchor is more than 2 km away from the origin.
-    if (p.0 - origin.origin).length() > 2000.0 {
-        origin.origin = DVec3::new(p.0.x.round(), 0.0, p.0.z.round());
+    let p = sites.eye(p.0);
+    // Re-centre when the viewpoint is more than 2 km away from the origin.
+    if (p - origin.origin).length() > 2000.0 {
+        origin.origin = DVec3::new(p.x.round(), 0.0, p.z.round());
     }
 }
 
-fn apply_world_positions(
+pub(crate) fn apply_world_positions(
     origin: Res<FloatingOrigin>,
     mut q: Query<(Ref<WorldPos>, &mut Transform)>,
 ) {
@@ -488,10 +547,28 @@ pub struct StreamSites {
     pub points: Vec<DVec3>,
     /// A unit watched from close by (the campaign's unit view), streamed while watched.
     pub follow: Option<DVec3>,
-    /// The ground point the tracking camera (targeting pod) looks at, streamed while it does.
-    pub pod: Option<DVec3>,
+    /// The ground point the tracking camera (targeting pod) looks at and the ground round it
+    /// its picture shows, streamed while it does (`trackcam::stream_footprint`).
+    pub pod: Vec<DVec3>,
+    /// The free view's camera (`camera::FreeView`) while it is out: the world streams round it
+    /// as round the anchor, and round the anchor as round a site.
+    pub view: Option<DVec3>,
     /// The tile objects around `points` are spawned.
     pub streamed: bool,
+}
+
+impl StreamSites {
+    /// The viewpoint the world streams round: the free view's camera, else the anchor.
+    pub fn eye(&self, anchor: DVec3) -> DVec3 {
+        self.view.unwrap_or(anchor)
+    }
+
+    /// The places streamed besides the viewpoint (the anchor among them while the free view
+    /// is out).
+    pub fn others(&self, anchor: DVec3) -> impl Iterator<Item = DVec3> + '_ {
+        let points = self.points.iter().chain(&self.follow).chain(&self.pod).copied();
+        points.chain(self.view.map(|_| anchor))
+    }
 }
 
 /// Spawns/despawns tile objects around the anchor and the stream sites, per LOD level.
@@ -505,20 +582,26 @@ fn stream_tiles(
     anchor: Query<&WorldPos, With<WorldAnchor>>,
     mut streamed: ResMut<StreamedCells>,
     mut overrides: ResMut<TileOverrides>,
-    handles: Res<ShapeHandles>,
+    mut handles: ResMut<ShapeHandles>,
     mut sites: ResMut<StreamSites>,
     mut raised: Local<HashMap<(bool, u8), Option<f32>>>,
 ) {
     let Ok(anchor) = anchor.single() else { return };
-    let file = library.load(&server, &theater.id);
     let photo = library.load(&server, "special_targets");
     if assets.gltfs.get(&photo).is_none() || !assets.terrain.ready(&theater.id) {
         return; // models still loading or being refined (terrain.rs)
     }
+    // The models the theater's refer to (the carriers').
+    if !handles.followed()
+        && !(library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &theater.id)
+            && handles.follow(&theater.id, &assets, &library.files))
+    {
+        return;
+    }
     // Cells wanted: (lod, col, row) -> ships only (beyond the level's own radius).
     let mut wanted: HashMap<(usize, i32, i32), bool> = HashMap::new();
-    let eyes = std::iter::once((anchor.0, true))
-        .chain(sites.points.iter().chain(&sites.follow).chain(&sites.pod).map(|&p| (p, false)));
+    let eyes = std::iter::once((sites.eye(anchor.0), true))
+        .chain(sites.others(anchor.0).map(|p| (p, false)));
     for (eye, ships) in eyes {
         let (east, north, _) = bevy_to_wu(eye);
         for lod in 1..=4usize {
@@ -571,7 +654,10 @@ fn stream_tiles(
         let centre = |c: i32| (c as f64 * 4096.0 + 2048.0) * unit;
         let mut entities = Vec::new();
         for (k, o) in objects.iter().enumerate() {
-            let ship = theater.is_ship_shape(o.shape);
+            // A carrier's model rides the sea with its deck, whatever its class.
+            let carrier =
+                theater.decks.iter().position(|d| d.tile == Some((lod, col, row, k as u16)));
+            let ship = theater.is_ship_shape(o.shape) || carrier.is_some();
             if ships_only && !ship {
                 continue;
             }
@@ -582,7 +668,7 @@ fn stream_tiles(
                 None => (o.shape, false),
             };
             let Some((model_file, name)) = handles.model(shape as usize) else { continue };
-            let gltf = if model_file == "special_targets" { &photo } else { &file };
+            let Some(gltf) = library.files.get(model_file) else { continue };
             let Some(e) = assets.spawn(&mut commands, gltf, &name, lod as u32, false) else {
                 continue;
             };
@@ -603,16 +689,20 @@ fn stream_tiles(
             }
             // Objects stand on the rolling hills (their ground overlays are drawn on them by
             // the scenery's `skin`); mountains rise from the flat world.
-            if !theater.hills.is_flat() && lod <= 2 {
+            // Flat ground overlays stay in the flat world, hidden where the skin covers them.
+            if !theater.hills.is_flat() {
                 let special = model_file == "special_targets";
                 let size = *raised
                     .entry((special, shape))
                     .or_insert_with(|| assets.raised_size(gltf, &name));
                 let unit_m = (unit * WU) as f32 * crate::models::tile_model_scale(&name, unit);
-                if size.is_some_and(|s| s * unit_m < HILLS_RIGID_MAX_M) {
+                if lod <= 2 && size.is_some_and(|s| s * unit_m < HILLS_RIGID_MAX_M) {
                     let (east, north, _) = bevy_to_wu(pos);
                     pos.y += theater.hills.ground_m(east * WU, north * WU) as f64;
                     commands.entity(e).insert(OnHills);
+                }
+                if size.is_none() && o.z == 0 && !ship {
+                    commands.entity(e).insert(crate::scenery::FlatGround::default());
                 }
             }
             commands.entity(e).insert((
@@ -626,6 +716,22 @@ fn stream_tiles(
             ));
             if ship {
                 commands.entity(e).insert(crate::models::LodBias(SHIP_LOD_BIAS));
+                // It rides the sea: a carrier as its deck moves for the flight model, any
+                // other ship by its length.
+                let (east, north, _) = bevy_to_wu(pos);
+                let motion = match carrier {
+                    Some(i) => crate::sea::Ship::new(
+                        crate::sea::CARRIER_LEN_M,
+                        theater.decks[i].seed,
+                        Some(i),
+                    ),
+                    None => {
+                        let unit_m = crate::models::tile_model_scale(&name, unit);
+                        let len = assets.raised_size(gltf, &name).map_or(60.0, |s| s * unit_m);
+                        crate::sea::Ship::new(len.max(10.0), crate::sea::seed_at(east, north), None)
+                    }
+                };
+                commands.entity(e).insert(motion);
             }
             entities.push(e);
         }

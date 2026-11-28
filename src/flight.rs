@@ -17,6 +17,8 @@ use crate::input::{Action, ActionEvent, FlightControls};
 use crate::settings::{Settings, SetupSet};
 use crate::world::{Theater, WU, WorldPos, bevy_to_wu, wu_to_bevy};
 
+pub mod arrest;
+pub mod catapult;
 pub mod heli;
 pub mod modern;
 pub mod terrain_follow;
@@ -84,6 +86,9 @@ pub struct SimTables {
 
 /// Highest load factor a bank alone asks for (sixteenths of a g).
 const MAX_BANK_GEE: f32 = 9.0 * 16.0;
+/// One knot in the flight models' world units per second (velocity units are knots * 27, and
+/// a speed of `velocity / 16` wu/s).
+pub const KNOT_WU: f32 = 27.0 / 16.0;
 
 impl SimTables {
     pub fn load() -> Self {
@@ -209,6 +214,43 @@ impl FlightConstants {
         }
     }
 
+    /// F/A-18E: slower than the F-16 (Mach 1.6), 7.5 g, a slower roll, 14,400 lb of fuel for its
+    /// two F414s.
+    pub fn fa18e() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 6.8,
+            max_knots: 1050.0,
+            stall_knots: 110.0,
+            fuel_div: 750.0,
+            fuel: 14400.0,
+            bingo: 2500.0,
+            max_gees: 120.0,
+            roll_rate: 1.4,
+            aero: modern::Aero::FA18E,
+            ..default()
+        }
+    }
+
+    /// F-14B Tomcat: Mach 1.2 low down and about Mach 1.9 high up with the afterburners, a
+    /// slow approach with its wings forward and its flaps out, 6.5-7 g, 16,200 lb of fuel for
+    /// its two F110s; its wings sweep back with the Mach number.
+    pub fn f14b() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.0,
+            max_knots: 1200.0,
+            stall_knots: 120.0,
+            fuel_div: 900.0,
+            fuel: 16200.0,
+            bingo: 3000.0,
+            max_gees: 120.0,
+            roll_rate: 1.2,
+            aero: modern::Aero::F14B,
+            ..default()
+        }
+    }
+
     /// Tornado IDS: as the F-16's, a little slower to roll and pull, 11,000 lb of fuel; the
     /// autopilot follows the terrain.
     pub fn tornado() -> Self {
@@ -241,6 +283,25 @@ impl FlightConstants {
             max_gees: 117.0,
             roll_rate: 1.2,
             aero: modern::Aero::A10,
+            ..default()
+        }
+    }
+
+    /// A-6C Intruder: subsonic (the classic model's top speed about 520 kt with full tanks, 580
+    /// kt at most), 6.5 g, a slow roll, 15,800 lb of fuel for its two J52 turbojets; the
+    /// autopilot follows the terrain.
+    pub fn a6() -> Self {
+        Self {
+            thrust_to_knots: 8.0,
+            max_knots: 580.0,
+            stall_knots: 110.0,
+            fuel_div: 750.0,
+            fuel: 15800.0,
+            bingo: 3000.0,
+            max_gees: 104.0,
+            roll_rate: 1.2,
+            aero: modern::Aero::A6,
+            terrain_following: true,
             ..default()
         }
     }
@@ -320,6 +381,11 @@ impl FlightConstants {
         Self { fuel: 750.0, bingo: 150.0, heli: Some(heli::Rotor::OH58), ..default() }
     }
 
+    /// MH-60R: the helicopter model; 4000 lb of fuel (with the cabin tank), bingo 600.
+    pub fn mh60r() -> Self {
+        Self { fuel: 4000.0, bingo: 600.0, heli: Some(heli::Rotor::MH60R), ..default() }
+    }
+
     /// AH-64D: the helicopter model; 2500 lb of fuel, bingo 400.
     pub fn ah64() -> Self {
         Self { fuel: 2500.0, bingo: 400.0, heli: Some(heli::Rotor::AH64), ..default() }
@@ -395,6 +461,11 @@ pub struct Aircraft {
     /// A swing wing's position (`modern::SwingWing`): 0 fully forward .. 1 fully back.
     #[serde(default)]
     pub wing_sweep: f32,
+    /// The wing sweep handle out of AUTO (the sweep keys): the wing sweeps back to this (0..1)
+    /// or further where the schedule wants it further back, never forward of the schedule.
+    /// None: AUTO.
+    #[serde(default)]
+    pub sweep_command: Option<f32>,
     /// A V/STOL type's nozzle lever (0 forward: the nozzles aft .. 1 pulled back to the braking
     /// stop, `modern::Vtol::max_nozzle`), and the nozzles' angle down from aft following it (rad).
     #[serde(default)]
@@ -411,6 +482,12 @@ pub struct Aircraft {
     /// The ground under the aircraft is a carrier's deck.
     #[serde(default)]
     pub over_deck: bool,
+    /// On a carrier's catapult, held for the launch or thrown off by it (`catapult`).
+    #[serde(default)]
+    pub catapult: Option<catapult::CatLaunch>,
+    /// Landed on a carrier: caught by a wire, pulled to a stop (`arrest`).
+    #[serde(default)]
+    pub trap: Option<arrest::Trap>,
     /// wu per second along the flight path.
     pub climb_rate: f32,
     /// 1/16 g
@@ -468,6 +545,17 @@ pub struct Aircraft {
     #[serde(default)]
     detent_push: f32,
     stopped_timer: f32,
+    /// The air's velocity where the aircraft is (wu/s, Bevy frame: x east, y up, -z north):
+    /// the wind with its gusts and turbulence (`wind::update_air`). The flight models fly
+    /// through it; `velocity` is the speed through the air.
+    #[serde(skip)]
+    pub wind: Vec3,
+    /// Velocity over the ground (wu/s, Bevy frame).
+    #[serde(skip)]
+    pub ground_vel: Vec3,
+    /// The carriers' decks' motion this frame (`sea::Decks`, by `Theater::decks`).
+    #[serde(skip)]
+    pub decks: Vec<stealth_mission::wind::ShipMotion>,
     /// Modern model state (unused by the classic one).
     modern: modern::State,
     /// Helicopter model state.
@@ -512,12 +600,15 @@ impl Aircraft {
             set_afterburner: None,
             afterburner: 0.0,
             wing_sweep: 0.0,
+            sweep_command: None,
             nozzle_lever: 0.0,
             nozzle: 0.0,
             altitude: 0.0,
             ground_altitude: 0.0,
             ground_slope: (0.0, 0.0),
             over_deck: false,
+            catapult: None,
+            trap: None,
             climb_rate: 0.0,
             gees: 16.0,
             stall_speed: 0.0,
@@ -548,9 +639,17 @@ impl Aircraft {
             detent_push: 0.0,
             stopped_timer: 0.0,
             fpm: 0.0,
+            wind: Vec3::ZERO,
+            ground_vel: Vec3::ZERO,
+            decks: Vec::new(),
             modern: modern::State::default(),
             heli: heli::State::turning(),
         }
+    }
+
+    /// Speed over the ground (knots).
+    pub fn ground_knots(&self) -> f32 {
+        Vec2::new(self.ground_vel.x, self.ground_vel.z).length() / KNOT_WU
     }
 
     /// Rotor speed (1 = 100%; helicopters).
@@ -630,6 +729,14 @@ impl Aircraft {
         self.autopilot() && self.tf_gamma.is_some()
     }
 
+    /// The angle of attack (deg) in the modern flight model (None in the classic one, whose
+    /// flight path is the nose lowered by its trim).
+    pub fn angle_of_attack(&self) -> Option<f32> {
+        self.modern.velocity()?;
+        let body = self.orientation.inverse() * self.path_dir();
+        Some((-body.y).atan2(-body.z).to_degrees())
+    }
+
     /// Direction of flight (Bevy frame, unit vector): the modern model's velocity, or for the
     /// classic model the nose lowered by the angle of attack trim.
     pub fn path_dir(&self) -> Vec3 {
@@ -699,6 +806,30 @@ pub fn crew_autopilot(a: &mut Aircraft, k: &FlightConstants) -> bool {
         heli::engage_autopilot(a, r);
     }
     a.autopilot()
+}
+
+/// The AI leaves a helicopter's auto-hover and flies on to the waypoint on the autopilot (the
+/// MH-60R's operator no longer wants the hover).
+pub fn crew_fly_on(a: &mut Aircraft, k: &FlightConstants) {
+    let Some(r) = &k.heli else { return };
+    if a.auto_hover() && !a.damage.autopilot_failed {
+        heli::engage_autopilot(a, r);
+    }
+}
+
+/// The AI brings a helicopter to a low hover where it is (the MH-60R about to dip its sonar):
+/// it slows down on the autopilot, hovers once slow enough, and holds `height` (world units)
+/// over the ground or the sea. True once it hovers there.
+pub fn crew_low_hover(a: &mut Aircraft, k: &FlightConstants, height: f32) -> bool {
+    let Some(r) = &k.heli else { return false };
+    if a.on_ground || a.ended.is_some() || a.damage.autopilot_failed {
+        return false;
+    }
+    if !a.auto_hover() && !heli::engage_hover(a) {
+        heli::slow_down(a, r);
+    }
+    a.autopilot_alt = view_z(a.ground_altitude + height).max(1.0);
+    a.auto_hover() && (a.altitude - a.ground_altitude - height).abs() < 8.0 && a.knots() < 4.0
 }
 
 fn handle_actions(
@@ -780,6 +911,19 @@ fn handle_actions(
                 }
             }
             Action::Flaps => a.flaps = !a.flaps,
+            // A swing wing's sweep handle: back or forward a step (a quarter of the travel; never
+            // forward of where the schedule puts it), or back to AUTO.
+            Action::WingSweepAft if k.aero.swing_wing.is_some() => {
+                let from = a.sweep_command.unwrap_or(0.0).max(a.wing_sweep);
+                a.sweep_command =
+                    Some(((from / SWEEP_STEP).floor() + 1.0).min(1.0 / SWEEP_STEP) * SWEEP_STEP);
+            }
+            Action::WingSweepForward if k.aero.swing_wing.is_some() => {
+                if let Some(c) = a.sweep_command {
+                    a.sweep_command = Some(((c / SWEEP_STEP).ceil() - 1.0).max(0.0) * SWEEP_STEP);
+                }
+            }
+            Action::WingSweepAuto => a.sweep_command = None,
             Action::TrimReset => a.stick_trim = Vec2::ZERO,
             Action::Brakes => a.brakes = !a.brakes,
             // Bay doors (8) are run by the combat simulation, which mirrors them into `bay_open`.
@@ -793,6 +937,9 @@ fn handle_actions(
         }
     }
 }
+
+/// A step of the wing sweep handle (of the travel: 12 degrees of the F-14's 48).
+const SWEEP_STEP: f32 = 0.25;
 
 /// Largest trim (fractions of full stick), and how fast the trim switch moves it (per second).
 const TRIM_MAX: f32 = 0.6;
@@ -808,6 +955,14 @@ impl Aircraft {
         self.heli = heli::State::default();
     }
 
+    /// Flies on after the mission's end (carried on, rearmed): ended again by a new landing once
+    /// it has flown, or a crash.
+    pub fn fly_on(&mut self) {
+        self.ended = None;
+        self.has_flown = false;
+        self.stopped_timer = 0.0;
+    }
+
     /// Moves a swing wing towards where its schedule puts it for the Mach number (the classic
     /// model's as well, which only draws it).
     fn sweep_wing(&mut self, k: &FlightConstants, dt: f32) {
@@ -816,7 +971,8 @@ impl Aircraft {
             return;
         }
         let (_, sound) = modern::atmosphere(self.altitude);
-        let target = w.scheduled(self.velocity / 16.0 / sound, self.flaps);
+        let auto = w.scheduled(self.velocity / 16.0 / sound, self.flaps);
+        let target = self.sweep_command.map_or(auto, |c| c.max(auto));
         let step = dt / w.travel;
         self.wing_sweep += (target - self.wing_sweep).clamp(-step, step);
     }
@@ -874,7 +1030,7 @@ fn step_flight(
     // `gunner::crew_autopilot`.)
     let mut parked = FlightControls::default();
     if manning.as_deref().is_some_and(|m| m.gunner()) && k.heli.is_none() {
-        parked.throttle = Some(gunner.orbit_throttle);
+        parked.throttle = gunner.orbit_throttle;
     }
     let controls = if manning.is_some() { &parked } else { &*controls };
     // Sub-steps (at most 1/60 s classic, 1/120 s modern) keep accelerated test runs accurate.
@@ -1052,6 +1208,15 @@ fn step_one(
             }
         }
         a.velocity = a.velocity.max(0.0);
+        // On a carrier's catapult: held, then thrown off.
+        let launch = if air { None } else { a.catapult_speed(dt) };
+        if let Some(v) = launch {
+            a.velocity = v;
+        }
+        // Landed on one: the wire pulls it to a stop.
+        if let Some(v) = a.wire_speed(dt) {
+            a.velocity = v;
+        }
 
         // --- rotation
         let mut yaw = (roll.sin() * a.gees * 16.0 * 128.0) / ((a.velocity / 256.0).floor() + 32.0)
@@ -1063,8 +1228,11 @@ fn step_one(
             // Nosewheel steering: by the stick (classic), or by the rudder.
             yaw = if rudder != 0.0 { rudder * 8064.0 } else { roll_input * 64.0 };
             roll_input = 0.0;
-            if a.knots() < cs {
+            if a.knots() < cs || launch.is_some() {
                 pitch_input = 0.0;
+            }
+            if launch.is_some() {
+                yaw = 0.0;
             }
         }
         let d_roll = bam(roll_input * 128.0 * dt);
@@ -1094,11 +1262,18 @@ fn step_one(
         let (head2, pitch2, roll2) = a.euler();
         let prev_alt = a.altitude;
         a.climb_rate = a.velocity / 16.0 * (pitch2 - bam(a.trim)).sin();
-        a.altitude += a.climb_rate * dt;
+        // The catapult holds it on the deck.
+        if launch.is_some() {
+            a.climb_rate = 0.0;
+        }
         let horiz = pitch2.cos() * a.velocity / 16.0;
+        // The air mass carries the aircraft along (the classic speed is through the air).
+        let wind = if a.on_ground { Vec3::ZERO } else { a.wind };
+        a.ground_vel = Vec3::new(horiz * head2.sin(), a.climb_rate, -horiz * head2.cos()) + wind;
+        a.altitude += (a.climb_rate + wind.y) * dt;
         let (mut east, mut north, _) = bevy_to_wu(pos.0);
-        east += (horiz * head2.sin() * dt) as f64;
-        north += (horiz * head2.cos() * dt) as f64;
+        east += (a.ground_vel.x * dt) as f64;
+        north += (-a.ground_vel.z * dt) as f64;
 
         ground_contact(a, k, false, roll2, prev_alt, east, north, theater, dt);
 
@@ -1236,6 +1411,12 @@ fn ground_contact(
         .map(|t| landing_corridor(t, east, north, k.landing, heli || vertical))
         .unwrap_or((false, 0.0));
     a.in_landing_corridor = corridor;
+    // A carrier's deck rides the sea: its height and tilt here now, and how fast it rises.
+    let deck = (ground > 0.0)
+        .then(|| theater.and_then(|t| crate::sea::deck_at(&t.decks, east, north)))
+        .flatten()
+        .map(|(i, d)| d.surface(&a.decks.get(i).copied().unwrap_or_default(), east, north));
+    let (ground, deck_rate) = deck.map_or((ground, 0.0), |(h, rate, _)| (h, rate));
     // The rolling hills (flat at the airfields and the sea).
     let hills = theater.map(|t| &t.hills).filter(|h| !h.is_flat());
     let (e_m, n_m) = (east * WU, north * WU);
@@ -1252,16 +1433,44 @@ fn ground_contact(
         let fwd = Vec2::new(f.x, -f.z).normalize_or(Vec2::Y);
         (rise(fwd.x as f64, fwd.y as f64).atan(), -rise(fwd.y as f64, -fwd.x as f64).atan())
     });
+    if let Some((_, _, tilt)) = deck {
+        let (heading, _, _) = a.euler();
+        a.ground_slope = crate::sea::slope_for_heading(tilt, heading);
+        // Resting on the deck as it sinks away: it stays on it.
+        if a.on_ground
+            && a.climb_rate <= deck_rate.max(0.0)
+            && a.altitude - a.ground_altitude < crate::sea::DECK_STICK_WU
+        {
+            a.altitude = a.ground_altitude;
+        }
+    }
     a.altitude = a.altitude.clamp(a.ground_altitude, 60000.0);
     let on_ground_now = a.altitude <= a.ground_altitude;
-    if on_ground_now && prev_alt > a.ground_altitude && !heli {
+    if on_ground_now && prev_alt > a.ground_altitude && !heli && !a.on_ground {
+        // The sink onto a moving deck is judged against the deck.
+        let climb = a.climb_rate;
+        a.climb_rate -= deck_rate;
         touchdown(a, roll, k.landing as f32, vertical);
+        a.climb_rate = climb;
+        // On a carrier's deck a wire catches every landing (not a V/STOL type's).
+        if a.over_deck && a.ended.is_none() && a.trap.is_none() && k.aero.vtol.is_none() {
+            let carrier = theater.and_then(|t| catapult::carrier_at(&t.world, east, north));
+            if let Some(o) = carrier.and_then(|i| theater.map(|t| &t.world.objects[i])) {
+                let track = (a.ground_vel.x as f64).atan2(-a.ground_vel.z as f64);
+                let speed = a.ground_knots() * 27.0;
+                let t = arrest::Trap::catch(speed, east, north, track, (o.x as i32, o.y as i32));
+                let stop_m = t.stop as f64 * WU;
+                info!("trap: caught at {:.0} kt, stopping in {stop_m:.0} m", a.ground_knots());
+                a.trap = Some(t);
+            }
+        }
     }
     if on_ground_now {
         a.climb_rate = 0.0;
-        if !a.in_landing_corridor && a.knots() > 50.0 && (k.landing != 0 || a.damage.fragile) {
+        if !a.in_landing_corridor && a.ground_knots() > 50.0 && (k.landing != 0 || a.damage.fragile)
+        {
             a.ended = Some(FlightEnd::Crash);
-            info!("crash: ground contact outside a runway at {:.0} kt", a.knots());
+            info!("crash: ground contact outside a runway at {:.0} kt", a.ground_knots());
         }
     } else {
         a.has_flown = true;
@@ -1269,7 +1478,7 @@ fn ground_contact(
     a.on_ground = on_ground_now;
 
     // Stopped on a friendly runway after flying: "Safe Landing" ends the mission.
-    if a.on_ground && a.in_landing_corridor && a.has_flown && a.knots() <= 1.0 {
+    if a.on_ground && a.in_landing_corridor && a.has_flown && a.ground_knots() <= 1.0 {
         a.stopped_timer += dt;
         if a.stopped_timer > 2.0 && a.ended.is_none() {
             a.ended = Some(FlightEnd::Landed);
@@ -1295,7 +1504,10 @@ fn touchdown(a: &mut Aircraft, roll: f32, l: f32, anywhere: bool) {
 }
 
 /// (in corridor, ground altitude): runway box around friendly bases (flags 0x500, not 0x800):
-/// |dx| <= 5, |dy| <= 64 map units (+4/+8 on easy); carriers 8 x 30 at deck height 128. A
+/// |dx| <= 5, |dy| <= 64 map units (+4/+8 on easy); carriers `catapult::LANDING_BOX` at
+/// `catapult::DECK_WU` (the
+/// deck's motion on the sea, a few feet, is `sea::Deck`'s; the simulation's objectives judge
+/// the flat deck, well within their tolerances). A
 /// helicopter's is the whole airfield, |dx| <= 16 (the sim's `objectives`, keep in step).
 fn landing_corridor(t: &Theater, east: f64, north: f64, landing: u8, heli: bool) -> (bool, f32) {
     let (mx, my) = (east / 32.0, 32768.0 - north / 32.0);
@@ -1306,15 +1518,20 @@ fn landing_corridor(t: &Theater, east: f64, north: f64, landing: u8, heli: bool)
             continue;
         }
         let carrier = flags & 0x200 != 0;
+        let (ex, ey) = if carrier && landing == 1 {
+            stealth_sim::catapult::LANDING_BOX_EASY
+        } else {
+            (ex, ey)
+        };
         let (bx, by) = if carrier {
-            (8.0, 30.0)
+            stealth_sim::catapult::LANDING_BOX
         } else if heli {
             (HELI_BASE_HALF_WIDTH, 64.0)
         } else {
             (5.0, 64.0)
         };
         if (mx - o.x as f64).abs() <= bx + ex && (my - o.y as f64).abs() <= by + ey {
-            return (true, if carrier { 128.0 } else { 0.0 });
+            return (true, if carrier { crate::sea::DECK_WU } else { 0.0 });
         }
     }
     (false, 0.0)
@@ -1389,6 +1606,53 @@ mod tests {
         a.autopilot_alt = a.view_z();
         a.waypoint_bearing = 0.0;
         a
+    }
+
+    /// A headwind shortens the take-off run (the wings meet the air sooner).
+    #[test]
+    fn headwind_shortens_the_takeoff() {
+        let k = FlightConstants { landing: 0, ..FlightConstants::f16() };
+        let lift_off = |head_kt: f32| {
+            let mut a = Aircraft::new_on_runway(k.fuel);
+            // Nose north (-Z): a headwind blows southwards.
+            a.wind = Vec3::new(0.0, 0.0, head_kt * KNOT_WU);
+            let mut at = None;
+            fly_with(k.clone(), false, a, 90.0, |a, c| {
+                c.throttle = Some(1.0);
+                c.pitch = if a.knots() > 130.0 && a.euler().1 < 0.2 { 0.5 } else { 0.0 };
+                if !a.on_ground && at.is_none() {
+                    at = Some((a.time, a.ground_knots()));
+                }
+            });
+            at.expect("lifted off")
+        };
+        let (still, gs_still) = lift_off(0.0);
+        let (windy, gs_windy) = lift_off(25.0);
+        println!(
+            "lift off: still air {still:.1} s at {gs_still:.0} kt, 25 kt headwind {windy:.1} s at {gs_windy:.0} kt"
+        );
+        assert!(windy < still * 0.95, "{windy} vs {still}");
+        assert!(gs_windy < gs_still - 15.0, "{gs_windy} vs {gs_still}");
+    }
+
+    /// A crosswind drifts both models downwind; the airspeed stays what the engine gives.
+    #[test]
+    fn crosswind_drifts_the_aircraft() {
+        for classic in [false, true] {
+            let mut a = level(airborne(5000.0, 350.0, 70.0));
+            let (still, _) = fly(classic, a.clone(), 30.0, 1, |_, _| {});
+            // From the west: blowing east.
+            a.wind = Vec3::new(30.0 * KNOT_WU, 0.0, 0.0);
+            let (b, _) = fly(classic, a, 30.0, 1, |_, _| {});
+            let drift = b.ground_vel.x / KNOT_WU;
+            println!(
+                "classic {classic}: drift {drift:.1} kt, {:.0} kt vs {:.0} kt",
+                b.knots(),
+                still.knots()
+            );
+            assert!((drift - 30.0).abs() < 6.0, "classic {classic}: drift {drift}");
+            assert!((b.knots() - still.knots()).abs() < 10.0, "classic {classic}");
+        }
     }
 
     /// The autopilot holds a low altitude (both models; the classic one's sits some 50 ft under
@@ -1545,6 +1809,41 @@ mod tests {
         assert!((340.0..420.0).contains(&c.knots()), "classic {}", c.knots());
     }
 
+    /// A-6C (modern): about 560 kt low down at full throttle, subsonic at altitude, no
+    /// afterburner; a slow approach with its slats and flaps down; 6.5 g.
+    #[test]
+    fn a6_performance() {
+        let k = FlightConstants::a6;
+        assert!(!k().afterburner() && k().terrain_following);
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 450.0, 100.0), 240.0);
+        println!("A-6: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((520.0..600.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(airborne(36000.0, 420.0, 100.0), 400.0);
+        let mach = a.knots() / 573.6;
+        println!("A-6: max speed at 36000 ft: {:.0} kt (Mach {mach:.2})", a.knots());
+        assert!((0.70..0.90).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("A-6: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((90.0..115.0).contains(&flaps), "flaps {flaps}");
+        assert!(flaps < clean - 15.0, "clean {clean}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("A-6: peak load {peak:.1} g");
+        assert!((6.0..6.6).contains(&peak), "peak {peak}");
+        // The classic model's top speed.
+        let c = fly_with(k(), true, level(airborne(1000.0, 450.0, 100.0)), 120.0, |_, _| {}).0;
+        println!("A-6 classic: max speed {:.0} kt", c.knots());
+        assert!((520.0..600.0).contains(&c.knots()), "classic {}", c.knots());
+    }
+
     /// C-5 Galaxy (always the modern model): about Mach 0.8 at altitude, its cruise; a 1 g
     /// stall near 115 kt with the flaps at its starting weight; off the ground well within the
     /// runway at full throttle with the flaps; 2.5 g.
@@ -1697,6 +1996,45 @@ mod tests {
         });
         println!("F-22 modern: peak load {peak:.1} g");
         assert!((7.6..9.05).contains(&peak), "peak {peak}");
+    }
+
+    /// F/A-18E: subsonic without the afterburner, about Mach 1.1 low down and Mach 1.6 high up
+    /// with it; a slow approach with the flaps down; 7.5 g.
+    #[test]
+    fn fa18e_performance() {
+        let k = FlightConstants::fa18e;
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F/A-18E modern: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((560.0..660.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(airborne(36000.0, 500.0, 100.0), 400.0);
+        println!("F/A-18E modern: dry max speed at 36000 ft: {:.0} kt", a.knots());
+        assert!((480.0..600.0).contains(&a.knots()), "dry at altitude {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 600.0, 100.0)), 240.0);
+        println!("F/A-18E modern: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((660.0..780.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(36000.0, 700.0, 100.0)), 300.0);
+        println!(
+            "F/A-18E modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((850.0..1000.0).contains(&a.knots()), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F/A-18E: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((90.0..125.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F/A-18E modern: peak load {peak:.1} g");
+        // (It bleeds speed fast in a full pull: short of its 7.5 g limit in 5 s from 500 kt.)
+        assert!((6.5..7.6).contains(&peak), "peak {peak}");
     }
 
     /// F-16: Mach 1.2 class at sea level, past 1050 kt at 36000 ft (modern) with the afterburner,
@@ -1891,6 +2229,65 @@ mod tests {
         // The classic model draws them too.
         let (c, _) = fly_with(k(), true, level(airborne(5000.0, 600.0, 100.0)), 10.0, |_, _| {});
         assert!(c.wing_sweep > 0.95, "classic: {}", c.wing_sweep);
+    }
+
+    /// F-14B (modern): Mach 1.2 class low down and about Mach 1.9 high up with the
+    /// afterburners, subsonic without; a slow approach with the wings forward and the flaps
+    /// out; 6.5-7 g.
+    #[test]
+    fn f14b_performance() {
+        let k = FlightConstants::f14b;
+        assert!(k().afterburner() && k().aero.swing_wing.is_some());
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-14B: dry max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        assert!((560.0..680.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-14B: max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        assert!((720.0..820.0).contains(&a.knots()), "sea level {}", a.knots());
+        assert!(a.wing_sweep > 0.99, "swept back {}", a.wing_sweep);
+        let a = run(reheat(airborne(36000.0, 800.0, 100.0)), 300.0);
+        let mach = a.knots() / 573.6;
+        println!(
+            "F-14B: max speed at 36000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((1.75..2.05).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-14B: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((95.0..125.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 450.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-14B: peak load {peak:.1} g");
+        assert!((6.3..7.1).contains(&peak), "peak {peak}");
+    }
+
+    /// The F-14's wing sweep handle: out of AUTO it holds the wing back, never forward of the
+    /// schedule; back in AUTO the schedule has it again.
+    #[test]
+    fn f14_sweep_handle() {
+        let k = FlightConstants::f14b;
+        let mut a = airborne(5000.0, 300.0, 70.0);
+        a.sweep_command = Some(1.0);
+        let (a, _) = fly_with(k(), false, level(a), 10.0, |_, _| {});
+        assert!(a.wing_sweep > 0.99, "held back slow: {}", a.wing_sweep);
+        let mut b = a.clone();
+        b.sweep_command = None;
+        let (b, _) = fly_with(k(), false, level(b), 10.0, |_, _| {});
+        assert_eq!(b.wing_sweep, 0.0, "AUTO slow");
+        // Fast, a forward command does not bring it forward of the schedule.
+        let mut c = reheat(airborne(20000.0, 650.0, 100.0));
+        c.sweep_command = Some(0.0);
+        let (c, _) = fly_with(k(), false, level(c), 10.0, |_, _| {});
+        assert!(c.wing_sweep > 0.95, "schedule wins: {}", c.wing_sweep);
     }
 
     #[test]
@@ -2194,6 +2591,26 @@ mod tests {
         println!("AV-8B lift-off: STO {sto:?}, nozzles aft {conventional:?} (ft, kt)");
         let (sto, conventional) = (sto.unwrap(), conventional.unwrap());
         assert!(sto.0 < conventional.0 * 0.7, "STO {sto:?} conventional {conventional:?}");
+    }
+
+    /// Jet-borne with the auto trim on and the stick released (the nozzles down, holding the
+    /// height with the throttle), the trim stays where it was: the reaction controls hold the
+    /// attitude, and a trim run to its stop meanwhile pitched the nose up once on the wing.
+    #[test]
+    fn av8b_jet_borne_flight_leaves_the_trim_alone() {
+        let k = FlightConstants { landing: 0, ..FlightConstants::av8b() };
+        let mut a = harrier(airborne(1500.0, 100.0, 90.0));
+        a.auto_trim = true;
+        a.nozzle_lever = 70.0 / 98.5;
+        a.nozzle = 70f32.to_radians();
+        let mut most = 0.0f32;
+        fly_with(k, false, a, 60.0, |a, c| {
+            c.throttle = Some(hover_throttle(a, 1500.0));
+            c.nozzle = Some(70.0 / 98.5);
+            most = most.max(a.stick_trim.y.abs());
+        });
+        println!("AV-8B jet-borne for 60 s: the trim moved at most {most:.3}");
+        assert!(most < 0.05, "the trim ran to {most:.3}");
     }
 
     /// The transition from the hover: the nozzles going aft over 15 s at full throttle, the

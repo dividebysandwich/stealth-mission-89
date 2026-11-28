@@ -25,9 +25,11 @@ navigation lights (`_s12v1`) and red beacons (`_s20v1`). Levels 0 and 1 also hav
   (`_part4`, slot 31), both about the turret's pivot, square to the fuselage;
 - the TADS turret turning in azimuth (`_part5`, slot 9);
 - the stores on the four wing pylons, slots 21 (left outer), 22 (left inner), 23 (right inner),
-  24 (right outer): 0 nothing, 1 an empty M299 launcher, 2..5 the launcher with 1..4 Hellfires;
+  24 (right outer): 0 nothing, 1 an empty M299 launcher, 2..5 the launcher with 1..4 Hellfires,
+  6 an M261 pod of nineteen 70 mm rockets;
 - the wingtip Stinger launchers, slots 26 (left) and 27 (right): 0 nothing, 1 the empty
-  launcher, 2..3 the launcher with 1..2 Stingers.
+  launcher, 2..3 the launcher with 1..2 Stingers, 4 a Sidearm's empty rail, 5 the rail with its
+  Sidearm (stores.py's Sidewinder).
 Dark olive drab. Built in metres and scaled to aircraft units (K per metre). Model space: x right,
 y forward, z up.
 """
@@ -45,6 +47,7 @@ sys.path.insert(0, HERE)
 
 import heli  # noqa: E402
 import mklib  # noqa: E402
+import stores  # noqa: E402
 from mklib import Geo, Ramp, area, cut, frustum, v3  # noqa: E402
 
 NAME = "aircraft_077"
@@ -482,6 +485,28 @@ def m299(x, count, level):
     return g
 
 
+# The M261's nineteen tubes: one in the middle, six round it, twelve round those.
+M261_TUBES = ([(0.0, 0.0)] + [(0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a))) for a in range(0, 360, 60)]
+              + [(0.150 * math.cos(math.radians(a)), 0.150 * math.sin(math.radians(a))) for a in range(15, 360, 30)])
+
+
+def m261(x, level):
+    """An M261 pod of nineteen 70 mm rockets under the pylon at `x` (drawing frame): its short
+    hanger, the fat tube bundle with the tube mouths dark on both faces."""
+    g = Geo()
+    r = 0.20
+    z = PYLON_FOOT - 0.06 - r
+    front, back = HELLFIRE_NOSE - 0.05, HELLFIRE_NOSE - 1.65
+    g.add(mklib.block(x - 0.05, x + 0.05, back + 0.55, front - 0.55, z + r - 0.02, PYLON_FOOT, METAL))
+    n = 14 if level == 0 else 8
+    g.add(frustum((x, front, z), (x, back, z), r, r, STORE, n=n))
+    if level == 0:
+        for y in (front + 0.002, back - 0.002):
+            for dx, dz in M261_TUBES:
+                g.add(frustum((x + dx, y + 0.001, z + dz), (x + dx, y, z + dz), 0.034, 0.034, DARK, n=6))
+    return g
+
+
 STINGER_Z = WING_Z - 0.22
 
 
@@ -500,6 +525,27 @@ def atas(x, count, level):
         g.add(frustum((xt, y0, STINGER_Z), (xt, y0 - 1.52, STINGER_Z), 0.065, 0.065, STORE, n=n))
         if level == 0:
             g.add(frustum((xt, y0 + 0.01, STINGER_Z), (xt, y0, STINGER_Z), 0.055, 0.055, DARK, n=n))
+    return g
+
+
+# A Sidearm's rail under the wingtip: its top just under the tip, its middle at mid chord.
+SIDEARM_TOP = WING_Z - 0.07
+SIDEARM_Y = WING_LE - WING_CHORD / 2
+
+
+def sidearm(x, loaded, level):
+    """The wingtip's LAU-7 rail (`x` the tip, drawing frame) and, `loaded`, the AGM-122 Sidearm
+    on it: stores.py's rail and Sidewinder (the low detail level a plain body)."""
+    rail = stores.rail_launcher()
+    at = Vector((x, SIDEARM_Y, SIDEARM_TOP))
+    g = rail.body.transformed(lambda p: p + at)
+    if loaded:
+        lug = at + Vector(rail.mounts[0][0])
+        if level == 0:
+            g.add(stores.aim9().body.transformed(lambda p: p + lug))
+        else:
+            r = stores.RADIUS[0]
+            g.add(frustum((lug.x, lug.y + 1.43, lug.z - r), (lug.x, lug.y - 1.43, lug.z - r), r, r, STORE, n=4))
     return g
 
 
@@ -696,9 +742,12 @@ def build():
             for slot, px in ((21, -PYLONS[1]), (22, -PYLONS[0]), (23, PYLONS[0]), (24, PYLONS[1])):
                 for count in range(5):
                     group(lod, [(slot, count + 1)], placed(m299(px, count, level)))
+                group(lod, [(slot, 6)], placed(m261(px, level)))
             for slot, x in ((26, -WING_TIP), (27, WING_TIP)):
                 for count in range(3):
                     group(lod, [(slot, count + 1)], placed(atas(x, count, level)))
+                for loaded in (False, True):
+                    group(lod, [(slot, 4 + loaded)], placed(sidearm(x, loaded, level)))
         print(f"{lod.name}: {faces} faces, radius {radius}")
     print(f"tilt {math.degrees(TILT):.2f} deg, hub {tuple(round(c / K, 3) for c in hub)} m, "
           f"tail hub {tuple(round(c / K, 3) for c in tail_hub)} m, gun pivot {tuple(round(c, 3) for c in place(GUN_PIVOT))} m, "

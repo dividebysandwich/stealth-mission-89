@@ -3,6 +3,8 @@
 # avioniikan omat sanat (CCIP, THR, KM, MAX...) pysyvät englanniksi.
 
 hud-no-ejection-seat = EI KATAPULTTI-ISTUINTA
+hud-catapult-power = TÄYSI TEHO LAUKAISUUN
+hud-catapult-wait = ODOTTAA KATAPULTTIA
 hud-waypoint-reached = Reittipiste { $waypoint } saavutettu
 hud-select-camera = VALITSE KAMERA
 hud-open-bay = AVAA RUUMA
@@ -12,6 +14,7 @@ hud-target-in-view = KOHDE NÄKYVISSÄ
 hud-aim-at-target = TÄHTÄÄ KOHTEESEEN
 hud-photo = KUVA { $state }
 hud-rearmed = Aseistettu ja tankattu
+hud-observing = Tarkkailu - lopeta tehtävä valikosta
 hud-landed-rearm = Laskeuduttu - aseista tai päätä lento
 hud-divert-accept = Uudelleenohjaus: { $title } - { $key } hyväksyy
 hud-objective-achieved = Tavoite saavutettu
@@ -26,7 +29,6 @@ end-kills = Tuhotut: koneita { $air }, maakohteita { $ground }
 end-time = Tehtävän kesto { $time }
 end-damage = Vauriot: osumia { $hits }
 end-training = Harjoitustehtävä
-end-press-any-key = Paina mitä tahansa näppäintä
 
 ## Alasammutun lentäjän paneeli
 
@@ -52,3 +54,12 @@ st-select-track = Valitse ensin kohde
 hud-auto-hover = AUTOMAATTILEVITAATIO
 hud-hover-too-fast = LIIAN NOPEA LEVITAATIOON (YLI { $knots } KT)
 csar-abort = KESKEYTÄ
+radio-wing-title = SIIPIMIES
+radio-wing-engage = Hyökkää maaliini
+radio-wing-sams = Hyökkää SAM-asemiin
+radio-wing-cover = Suojaa minua
+radio-wing-rejoin = Liity takaisin
+radio-wing-rtb = Palaa tukikohtaan
+radio-wing-trail = Jonoon
+radio-wing-spread = Rinnalle
+radio-wing-callsign = Kakkonen

@@ -50,6 +50,16 @@ theater-ukraine = Ukraine (2026)
         Østukraine, Krim og det sydlige Rusland
         Frontlinjen brænder fra Kharkiv til Kherson
         Åbne marker, ødelagte byer ved fronten
+theater-gulf_of_finland = Den Finske Bugt (2027)
+    .facts =
+        Sydfinland, Estland og området omkring Sankt Petersborg
+        Krigen bryder ud ved den finske og estiske grænse
+        Nåleskov, søer og et gråt nordligt hav
+theater-suwalki = Suwałki-korridoren (2027)
+    .facts =
+        Kaliningrad, det nordøstlige Polen, Litauen og det vestlige Hviderusland
+        Russiske knibtangsangreb lukker sig om Suwałki-korridoren
+        Søer, skove og landbrugsland
 
 ## Situationer (engagementsregler)
 
@@ -92,7 +102,7 @@ kind-air-training = Lufttræning
         Lær opfangning og missiler
 kind-drone-defense = Droneforsvar
     .facts =
-        Kun Ukraine
+        Kun Ukraine, Den Finske Bugt og Suwałki-korridoren
         Stop en bølge af Geran-angrebsdroner, før den rammer en by eller et atomkraftværk
         Bombér derefter deres affyringsplads
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Fjendens bedste piloter og SAM-besætninger
         Sværeste indstilling
+opponents-free = Fri flyvning
+    .facts =
+        Ingen fjendtlige styrker, kun venlige fly
+        Flyv en rute over tilfældige steder, eller hvorhen du vil
+section-air-defences = Luftforsvar
+air-defences-none = Intet
+    .facts =
+        Ingen SAM-stillinger eller kanoner
+        Kun fjendtlige jagere er en trussel
+air-defences-low = Let
+    .facts =
+        Omkring halvdelen af SAM-stillingerne, ældre typer
+        Halvt så mange kanoner
+air-defences-normal = Normalt
+    .facts =
+        Som situationen og modstanderne giver
+        Standardindstilling
+air-defences-high = Tungt
+    .facts =
+        Alle SAM-stillinger bemandet, nyere typer
+        Dobbelt så mange kanoner
+section-enemy-aircraft = Fjendtlige fly
+enemy-aircraft-none = Intet
+    .facts =
+        Ingen fjendtlige jagere
+        Målet for en luftmission flyver stadig
+enemy-aircraft-low = Få
+    .facts =
+        Halvt så mange patruljer
+        Højst to alarmstarter
+enemy-aircraft-normal = Normalt
+    .facts =
+        Som situationen og modstanderne giver
+        Standardindstilling
+enemy-aircraft-high = Mange
+    .facts =
+        En ekstra patrulje ved siden af hver
+        Dobbelt så hyppige alarmstarter
+section-support = Støtte
+support-none = Intet
+    .facts =
+        Du flyver alene
+support-wingman = Wingman
+    .facts =
+        En AI-wingman i din flytype
+        Følger dine radioordrer
+support-sead = SEAD-pakke
+    .facts =
+        F-16'er letter før dig
+        HARM mod SAM-stillingerne på din rute
+support-both = Wingman + SEAD
+    .facts =
+        En AI-wingman, og F-16'er foran dig
+        HARM mod SAM-stillingerne på din rute
+ff-title = Fri flyvning
+ff-summary = Ingen fjendtlige styrker nogen steder: kun venlige fly og enheder. Flyv hvorhen du vil.
+ff-objective = Foreslået rute: { $route }, derefter tilbage til { $base }.
 
 ## Vejr
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Multirolle-jager
         Mach 2-klassen, 9 g, hurtig rulning
         F-16-cockpit med RWR
+aircraft-f22 =
+    .facts =
+        Stealth-luftoverlegenhedsjager
+        Mach 2-klassen, supercruise, 9 g
+        Indvendige våbenrum, vektoriseret tryk
+aircraft-fa18e =
+    .facts =
+        Multirolle-jager, fra hangarskibene
+        Mach 1,6 – 7,5 g
+        Glascockpit, berøringsskærm-UFC
+aircraft-ea18g =
+    .facts =
+        Elektronisk angreb, fra hangarskibene
+        Forstyrrer fjendens radarer for angrebet
+        To sæder: pilot og officer for elektronisk krigsførelse
+aircraft-f14 =
+    .facts =
+        Hangarskibsjager til flådeforsvar, to besætningsmedlemmer i tandem
+        Mach 1,9, svingvinger, Phoenix-missiler
+        Analogt cockpit, RIO'ens radarskærme
+aircraft-a6 =
+    .facts =
+        Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side
+        Subsonisk, 6,5 g, ingen efterbrænder
+        Analogt cockpit: VDI og radarskærme
 aircraft-tornado =
     .facts =
         Angrebsfly til lav højde
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Angrebshelikopter, tosædet
         Tårnkanon, Hellfire, Stinger
         En anden spiller kan flyve som skytte
+aircraft-mh60r =
+    .facts =
+        Antiubådshelikopter, fra hangarskibene
+        Sonarbøjer, dyppesonar, MAD, Mk 54
+        En anden spiller kan være sensoroperatør
 
 ## Sektioner og grupper
 
@@ -331,30 +428,14 @@ menu-download = DOWNLOAD
         Computerspillet til Windows, Linux og macOS
         Med VR og multiplayer
         Steam Deck og Steam Frame: Linux-AppImage
-web-play = SPIL I BROWSEREN
-    .facts = Lige her, ingen installation
-web-download-platforms = Windows, Linux og macOS, Steam Deck og Steam Frame
-web-download-version = Hvorfor hente?
-web-gives-vr = VR
-    .why = Flyv i VR med et vilkårligt OpenXR-kompatibelt headset og Steam Frame
-web-gives-hotas = HOTAS
-    .why = Fuld understøttelse af gamepads, joysticks, gashåndtag og pedaler
-web-gives-multiplayer = Bedre multiplayer
-    .why = Direkte UDP-forbindelse til servere for mindre lag
-web-gives-server = Kør din egen server
-    .why = Vær vært for en coop-kampagne, eller kør en dedikeret server
-web-gives-head-tracking = Head tracking
-    .why = Trackere i TrackIR-stil via OpenTrack
-web-gives-tacview = Tacview
-    .why = Flyoptagelser og telemetri i realtid
-web-gives-keep = Din for altid
-    .why = Hvis hjemmesiden forsvinder, har du stadig din egen kopi
 menu-discord = DISCORD
     .facts =
         Flyv sammen, rapportér fejl og del missioner
         Følg udviklingen
 menu-quit = AFSLUT
     .facts = Tilbage til skrivebordet
+menu-quit-confirm = AFSLUT SPILLET?
+    .text = Tilbage til skrivebordet.
 menu-version = VERSION { $version }
 
 ## Skærm for enkeltmission
@@ -426,8 +507,6 @@ menu-terrain = Terræn
         Terrænhøjde
         Klassisk: den flade jord i det oprindelige spil (bjergene bliver)
         Realistisk: bølgende bakker og højere højland; jordenheder, SAM-steder og piloter kan gemme sig bag dem
-web-github = GITHUB
-    .facts = Kildekoden
 aircraft-oh58 =
     .facts =
         Bevæbnet rekognosceringshelikopter, adræt
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Sidefyrende gunship
         40 mm- og 105 mm-kanoner rettet med poden
         Kreds til venstre for at få kanonerne på målet
+
+menu-wind = Vind
+wind-random = Tilfældig
+    .facts =
+        Passer til vejret: tordenvejr blæser hårdest
+        Skifter med hver ny mission
+wind-calm = Stille
+    .facts =
+        0-3 kt
+        Rolig luft, blikstille hav
+wind-light = Svag
+    .facts =
+        5-10 kt
+        Små bølger
+wind-moderate = Jævn
+    .facts =
+        12-18 kt, vindstød til 25 kt
+        Skumtoppe, skibe ruller lidt
+wind-strong = Kraftig
+    .facts =
+        20-30 kt, vindstød til 45 kt
+        Turbulens lavt nede, uroligt hav
+wind-gale = Storm
+    .facts =
+        32-45 kt, vindstød til 65 kt
+        Kraftig turbulens, høj sø, hangarskibsdæk i bevægelse

@@ -16,6 +16,9 @@ pub mod oflags {
     pub const FRIENDLY: i32 = 0x0400;
     pub const DISABLED: i32 = 0x0800;
     pub const RADAR_ID: i32 = 0x1000;
+    /// A campaign's SAM site without power and fuel (its power plant and fuel depot
+    /// destroyed): it neither tracks nor fires.
+    pub const OFFLINE: i32 = 0x4000;
 }
 
 /// Flight-unit flags.
@@ -121,9 +124,13 @@ pub struct FlightUnit {
     /// AI mode of the last frame (1 intercept, 2 RTB, 3 patrol; 0 inactive). Not in the classic
     /// record.
     pub mode: i32,
+    /// Its launch from a carrier's catapult (`catapult::AiLaunch`; 0 none). Not in the classic
+    /// record.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub cat: i32,
 }
 
-/// Projectile. Slots 0..7 enemy, 8..11 player.
+/// Projectile. Slots 0..7 enemy, 8..13 player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Projectile {
     pub x: i32,
@@ -175,6 +182,55 @@ pub struct Projectile {
     pub cm_rolled: u8,
     #[serde(default, skip_serializing_if = "no_drop")]
     pub cm_fooled: u8,
+    /// A SLAM-ER: its channel, program and terminal guidance (`crate::slam`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slam: Option<crate::slam::SlamGuide>,
+    /// A JSOW or a MALD: its flight (`crate::standoff`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glide: Option<crate::standoff::Glide>,
+    /// An enemy missile fired at one of its pilot's stand-off weapons: that weapon's slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intercept: Option<u8>,
+    /// A Phoenix before its own seeker is on: guided to its target by the launcher's radar
+    /// ([`Midcourse`]). None once it is active (or for any other missile).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub midcourse: Option<Midcourse>,
+    /// A submarine's sea-skimmer at a ship (`crate::naval`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea: Option<crate::naval::SeaGuide>,
+    /// A Sidearm fired low: its pop-up program ([`Popup`]).
+    #[serde(default, skip_serializing_if = "Popup::is_off")]
+    pub popup: Popup,
+}
+
+/// A Phoenix's midcourse guidance: the launcher's radar tracks its target and tells it where
+/// the target is (`PlayerState::support`); once that track is lost it flies on to where the
+/// target was last. Within [`PHOENIX_ACTIVE`] of that its own radar seeker comes on and it is
+/// on its own (`crate::missiles`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Midcourse {
+    /// Where the target was last seen by the launcher's radar (wu: east, south, and the
+    /// altitude it is drawn at, as [`crate::guidance::Target`]).
+    pub at: (i32, i32, i32),
+}
+
+/// The Sidearm's pop-up program: fired low at a radar it climbs away from the ground, then
+/// pushes over and dives on the radar from above (`crate::guidance`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Popup {
+    /// None, or the program is over: it homes as any other missile.
+    #[default]
+    Off,
+    /// Climbing toward the radar.
+    Climb,
+    /// Pushing over onto it, until its seeker looks at it again.
+    Dive,
+}
+
+impl Popup {
+    pub fn is_off(&self) -> bool {
+        *self == Popup::Off
+    }
 }
 
 fn no_burst(b: &u16) -> bool {
@@ -424,6 +480,10 @@ pub enum HudMode {
 pub struct Commands {
     /// Enter / joystick button 1 (fire the selected weapon, camera shutter). Holding repeats every 4 frames.
     pub fire: bool,
+    /// The back seat's camera button (the F-14 RIO's, the A-6 B/N's): a frame from the camera
+    /// aboard, whatever weapon is selected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub photo: bool,
     /// Backspace / button 0 held: cannon.
     pub gun: bool,
     /// The fire button held: fires the cannon when it is selected.
@@ -547,6 +607,14 @@ pub struct PlayerState {
     /// A V/STOL type's nozzle angle down from aft (degrees), drawn on its model for the others.
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub nozzle: u8,
+    /// A swing wing's sweep (0 fully forward .. 255 fully back), drawn on its model for the
+    /// others (the F-14's: its pilot may sweep it back by hand).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub sweep: u8,
+    /// On a carrier's catapult: the catapult and the launch's phase (`catapult::report`; 0
+    /// none). The start state names the catapult it starts on.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub catapult: u8,
     /// Realistic avionics: the stores are used in their HUD mode only (air-to-air missiles
     /// in AIR, the other weapons in GND, the cannon in either; the camera and the tanks in
     /// every mode). Space steps through those of the mode, a mode change picks one of its own
@@ -562,11 +630,41 @@ pub struct PlayerState {
     /// lift.
     #[serde(default, skip_serializing_if = "is_zero_engine")]
     pub engine: [u8; 3],
+    /// The SLAM-ER page (`crate::slam`): the channel selected, each channel's program and the
+    /// slew steering the selected missile once its seeker is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slam: Option<crate::slam::SlamInput>,
+    /// The JAM page (`crate::jamming`): the EA-18G's transmitters and its pods' targets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jam: Option<crate::jamming::JamInput>,
+    /// The flight model is stalled (the stall horn), for the crew.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stalled: bool,
+    /// The air-to-air radar's tracks that guide its semi-active and data-linked missiles (the
+    /// F-14's AWG-9: its track-while-scan tracks and its single target track): flight indices,
+    /// and other pilots' ids. The air lock always counts as one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub support: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub support_pilots: Vec<u8>,
+    /// The target the next air-to-air missile goes for where it is not the air lock (the F-14's
+    /// next track to shoot at in track-while-scan): a flight index, or another pilot's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch_unit: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch_pilot: Option<u8>,
+    /// A Phoenix fired now goes active off the rail (the F-14 RIO's PH ACT switch).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ph_active: bool,
     pub cmd: Commands,
 }
 
 fn is_zero_engine(v: &[u8; 3]) -> bool {
     *v == [0; 3]
+}
+
+fn is_zero_i32(v: &i32) -> bool {
+    *v == 0
 }
 
 fn is_zero(v: &u16) -> bool {
@@ -599,6 +697,37 @@ pub const CBU105_SPEC: i32 = 49;
 pub const CBU105_WEAPON: i32 = 23;
 /// The CBU-105's burst altitude unless the SMS page sets another (ft above the ground).
 pub const SFW_DEFAULT_BURST_FT: u16 = 1500;
+/// The HARM's weapon type.
+pub const HARM_WEAPON: i32 = 2;
+/// The 1,000 lb Mk 83's and the 2,000 lb Mk 84's weapon types (they fall like the Mk 82).
+pub const MK83_WEAPON: i32 = 33;
+pub const MK84_WEAPON: i32 = 34;
+/// The AGM-45 Shrike's missile table entry and weapon type.
+pub const SHRIKE_SPEC: i32 = 58;
+pub const SHRIKE_WEAPON: i32 = 35;
+/// The AGM-122 Sidearm's missile table entry and weapon type: an anti-radiation missile that
+/// pops up when fired low ([`Projectile::popup`]).
+pub const SIDEARM_SPEC: i32 = 60;
+pub const SIDEARM_WEAPON: i32 = 37;
+/// The SLAM-ER's missile table entry and weapon type (`crate::slam`).
+pub const SLAMER_SPEC: i32 = 52;
+pub const SLAMER_WEAPON: i32 = 25;
+/// The JSOW's and the MALD's missile table entries and weapon types (`crate::standoff`).
+pub const JSOW_SPEC: i32 = 53;
+pub const JSOW_WEAPON: i32 = 26;
+pub const MALD_SPEC: i32 = 54;
+pub const MALD_WEAPON: i32 = 27;
+/// The AIM-54C Phoenix's missile table entry and weapon type: guided by the launcher's radar
+/// to its target ([`Midcourse`]), then by its own radar seeker within [`PHOENIX_ACTIVE`].
+pub const PHOENIX_SPEC: i32 = 61;
+pub const PHOENIX_WEAPON: i32 = 38;
+/// How far from its target (map units, 10 nmi) the Phoenix's own seeker comes on, and how far
+/// that seeker sees an aircraft (map units, the same).
+pub const PHOENIX_ACTIVE: i32 = 1186;
+/// The AIM-7M Sparrow's missile table entry and weapon type: semi-active, it homes on its
+/// target only while the launcher's radar holds it in a single target track (the air lock).
+pub const SPARROW_SPEC: i32 = 62;
+pub const SPARROW_WEAPON: i32 = 39;
 /// The AIM-9's and the air-launched Stinger's missile table entries.
 pub const AIM9_SPEC: i32 = 23;
 pub const STINGER_SPEC: i32 = 48;
@@ -615,6 +744,9 @@ pub const HELLFIRE_SPOT_RADIUS: i32 = 6;
 /// An object this close to a point designated with the targeting pod (map units) is locked;
 /// farther, the point itself.
 pub const DESIGNATE_RADIUS: i32 = 8;
+/// The emitting radar this close to a point or object locked with the targeting pod (map
+/// units, about a kilometre) is the one the Shrike goes for.
+pub const SHRIKE_SPOT_RADIUS: i32 = 64;
 /// How far off its heading the Hellfire's seeker sees the spot (BAM, 45 degrees).
 pub const HELLFIRE_SEEKER: i32 = 0x2000;
 
@@ -666,6 +798,23 @@ pub struct Airframe {
     /// differs from the AH-1Z's; it has a gunner's seat ([`crate::crew`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub apache: bool,
+    /// The MH-60R Seahawk (a helicopter): anti-submarine warfare ([`crate::asw`]), a sensor
+    /// operator's console ([`crate::crew`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seahawk: bool,
+    /// The F/A-18E Super Hornet (external stores, as the F-16).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hornet: bool,
+    /// The EA-18G Growler (with `hornet`): its ALQ-99 pods jam the enemy's radars
+    /// ([`crate::jamming`]), an electronic warfare officer's seat behind the pilot.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub growler: bool,
+    /// The A-6 Intruder (external stores, as the F-16): no cannon.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub intruder: bool,
+    /// The F-14B Tomcat (external stores, as the F-16): its wings swing back with its speed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tomcat: bool,
 }
 
 /// Landing option.
@@ -737,6 +886,22 @@ pub struct SimOptions {
     /// The aircraft is the AH-64 Apache: seen as one by the other pilots, a gunner's seat.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub apache: bool,
+    /// The aircraft is the MH-60R Seahawk.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seahawk: bool,
+    /// The aircraft is the F/A-18E Super Hornet: seen as one by the other pilots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hornet: bool,
+    /// The aircraft is the EA-18G Growler (with `hornet`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub growler: bool,
+    /// The aircraft is the A-6 Intruder: seen as one by the other pilots, no cannon.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub intruder: bool,
+    /// The aircraft is the F-14B Tomcat: seen as one by the other pilots, its wings swept as
+    /// it sweeps them ([`PlayerState::sweep`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tomcat: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -790,6 +955,11 @@ impl Default for SimOptions {
             galaxy: false,
             spectre: false,
             apache: false,
+            seahawk: false,
+            hornet: false,
+            growler: false,
+            intruder: false,
+            tomcat: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,
@@ -881,6 +1051,8 @@ pub enum Launcher {
     Player,
     /// A MANPADS team (`Sim::units` index).
     Manpads(usize),
+    /// A submarine (its id): its sea-skimmers, its MANPADS when it has surfaced.
+    Sub(u16),
 }
 
 /// Radar warning receiver tones.
@@ -952,6 +1124,13 @@ pub enum SimEvent {
         from: [i32; 3],
         vel: [i32; 3],
     },
+    /// The submarine hunt ([`crate::asw`]): something hit the sea at `at` (decimetres east,
+    /// north): kind 0 a sonobuoy, 1 a torpedo, 2 a submarine sunk (its plume), 3 a ship
+    /// torpedoed, 4 a submarine's missile breaking the surface.
+    AswSplash {
+        at: [i32; 2],
+        kind: u8,
+    },
     /// A side gun's shell came down at `at` (decimetres east, north, up); `armour`: on a
     /// vehicle or a gun.
     SideShellImpact {
@@ -981,6 +1160,18 @@ pub enum SimEvent {
     SignalFlare {
         x: i32,
         y: i32,
+    },
+    /// The air defences shot down one of the active pilot's stand-off weapons (JSOW, MALD) at
+    /// map position x, y and altitude alt (viewZ).
+    WeaponShotDown {
+        spec: i32,
+        x: i32,
+        y: i32,
+        alt: i32,
+    },
+    /// A ship's Phalanx mount (`Sim::naval` index) opened fire.
+    CiwsFiring {
+        mount: u8,
     },
     /// An attack drone reached its target (map position).
     DroneImpact {
@@ -1034,6 +1225,18 @@ pub enum SimEvent {
         #[serde(default)]
         radar: Option<usize>,
     },
+    /// Campaign: supply convoy `tag` is over: it reached its base with `trucks` trucks still
+    /// running (0: all lost, or it turned back) and left the world.
+    SupplyConvoyArrived {
+        tag: u32,
+        trucks: u8,
+    },
+    /// Campaign: `trucks` trucks of supply convoy `tag` turned back at a cut road (their loads
+    /// go back) and left the world.
+    SupplyTurnedBack {
+        tag: u32,
+        trucks: u8,
+    },
     /// A low-level air defence unit was destroyed (`Sim::units` index).
     AaaDestroyed {
         unit: usize,
@@ -1071,6 +1274,53 @@ pub enum SimEvent {
         y: i32,
         alt: i32,
     },
+    /// A JP233 submunition went off (fine units like [`BombFall`]: x east, y south, ft up):
+    /// a cratering bomblet (`crater`) or a mine; `kill`: it destroyed something.
+    Jp233Burst {
+        at: (i32, i32, i32),
+        crater: bool,
+        kill: bool,
+    },
+    /// A TEL (or launcher) is at its firing point (`Sim::units` index).
+    LauncherArrived {
+        unit: usize,
+    },
+    /// Missiles left a launcher or a bomber (its campaign tag; theirs follow it), from (x, y)
+    /// map units.
+    StrikeMissilesAway {
+        tag: u32,
+        count: u8,
+        x: i32,
+        y: i32,
+        blue: bool,
+    },
+    /// A strike missile (its campaign tag) went off at (x, y), destroying `kills` things.
+    StrikeMissileImpact {
+        tag: u32,
+        x: i32,
+        y: i32,
+        kills: u8,
+    },
+    /// The active pilot's AI wingman answers his radio call.
+    WingReply {
+        reply: crate::wingman::WingReply,
+    },
+    /// A rocket left its tube (fine units like [`Jp233Burst`]); `guided`: an APKWS, `zuni`:
+    /// a 5 in Zuni (else a 70 mm one).
+    RocketFired {
+        at: (i32, i32, i32),
+        guided: bool,
+        #[serde(default)]
+        zuni: bool,
+    },
+    /// A rocket's warhead went off (fine units); `kill`: it destroyed something, `zuni`: a
+    /// Zuni's bigger one.
+    RocketBurst {
+        at: (i32, i32, i32),
+        kill: bool,
+        #[serde(default)]
+        zuni: bool,
+    },
     /// Campaign: an aircraft the campaign launched landed (map position).
     CampaignFlightLanded {
         unit: usize,
@@ -1089,6 +1339,10 @@ pub enum SimEvent {
     /// Campaign: a recon aircraft the campaign launched photographed its object.
     CampaignPhotographed {
         unit: usize,
+        tag: u32,
+    },
+    /// Campaign: the submarine an AI flight's helicopters hunted (one of them `tag`) was sunk.
+    CampaignSubSunk {
         tag: u32,
     },
 }

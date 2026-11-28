@@ -71,12 +71,30 @@ pub struct RemotePilot {
     pub spectre: bool,
     /// The AH-64 Apache (with `gunship`).
     pub apache: bool,
+    /// The MH-60R Seahawk (with `helicopter`).
+    pub seahawk: bool,
+    /// The F/A-18E.
+    pub hornet: bool,
+    /// The EA-18G Growler (with `hornet`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub growler: bool,
+    /// The A-6 Intruder (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub intruder: bool,
+    /// The F-14B Tomcat (with `external_stores`), and its wings' sweep (0 forward .. 255 back).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tomcat: bool,
+    #[serde(default)]
+    pub sweep: u8,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
     pub burning: bool,
     /// Damage smoke: 0 none, 1 light, 2 heavy (badly hit), 3 on fire.
     pub smoke: u8,
+    /// On a carrier's catapult: the catapult and the launch's phase (`catapult::report`; 0
+    /// none).
+    pub catapult: u8,
     /// Ejected: the parachute (map x, map y, alt).
     pub chute: Option<(i32, i32, i32)>,
     /// His weapons in flight: slot, projectile record.
@@ -91,7 +109,9 @@ pub struct RemotePilot {
 /// A-10, RAH-66, AV-8B, OH-58D, CH-47),
 /// bay doors, parachute, missiles by slot, the live countermeasures by slot, the turret's aim,
 /// the nozzle angle, the OH-58D's pylons (left in the low four bits), a jet's stores, more
-/// aircraft types (bit 0 the F-22A, bit 1 the C-5, bit 2 the AC-130, bit 3 the AH-64).
+/// aircraft types (bit 0 the F-22A, bit 1 the C-5, bit 2 the AC-130, bit 3 the AH-64, bit 4
+/// the MH-60R, bit 5 the F/A-18E, bit 6 the EA-18G, bit 7 the A-6), the catapult launch, still
+/// more aircraft types (bit 0 the F-14B), a swing wing's sweep.
 
 #[derive(Serialize, Deserialize)]
 struct RemoteWire(
@@ -106,6 +126,9 @@ struct RemoteWire(
     #[serde(default)] u8,
     #[serde(default)] u8,
     #[serde(default)] Vec<(u8, u8)>,
+    #[serde(default)] u8,
+    #[serde(default)] u8,
+    #[serde(default)] u8,
     #[serde(default)] u8,
 );
 
@@ -144,7 +167,17 @@ impl From<RemotePilot> for RemoteWire {
             p.nozzle,
             p.pylons[0].min(15) | p.pylons[1].min(15) << 4,
             p.stores,
-            p.raptor as u8 | (p.galaxy as u8) << 1 | (p.spectre as u8) << 2 | (p.apache as u8) << 3,
+            p.raptor as u8
+                | (p.galaxy as u8) << 1
+                | (p.spectre as u8) << 2
+                | (p.apache as u8) << 3
+                | (p.seahawk as u8) << 4
+                | (p.hornet as u8) << 5
+                | (p.growler as u8) << 6
+                | (p.intruder as u8) << 7,
+            p.catapult,
+            p.tomcat as u8,
+            p.sweep,
         )
     }
 }
@@ -164,6 +197,9 @@ impl From<RemoteWire> for RemotePilot {
             pylons,
             stores,
             kinds,
+            catapult,
+            kinds2,
+            sweep,
         ) = w;
         let [wx, wy, mx, my, alt, view_z, heading, pitch, roll, velocity, knots, climb] = v;
         let bit = |k: u8| flags & (1 << k) != 0;
@@ -214,7 +250,14 @@ impl From<RemoteWire> for RemotePilot {
             galaxy: kinds & 2 != 0,
             spectre: kinds & 4 != 0,
             apache: kinds & 8 != 0,
+            seahawk: kinds & 16 != 0,
+            hornet: kinds & 32 != 0,
+            growler: kinds & 64 != 0,
+            intruder: kinds & 128 != 0,
+            tomcat: kinds2 & 1 != 0,
+            sweep,
             gun_aim,
+            catapult,
             chute,
             missiles,
             cms,
@@ -253,6 +296,21 @@ pub struct WorldFast {
     /// The CBU-105s' submunitions and skeets on their way down.
     #[serde(default, skip_serializing_if = "crate::sfw::Sfw::is_empty")]
     pub sfw: crate::sfw::Sfw,
+    /// The submarine hunt as the crews see it (no submarines).
+    #[serde(default, skip_serializing_if = "crate::asw::Asw::is_empty")]
+    pub asw: crate::asw::Asw,
+    /// The fleet's close-in defence: its mounts and their tracers.
+    #[serde(default, skip_serializing_if = "crate::naval::Naval::is_empty")]
+    pub naval: crate::naval::Naval,
+    /// The paratroopers in the air and on the ground.
+    #[serde(default, skip_serializing_if = "crate::paradrop::Paradrop::is_empty")]
+    pub paradrop: crate::paradrop::Paradrop,
+    /// The JP233s at work, their submunitions in the air and mines on the ground.
+    #[serde(default, skip_serializing_if = "crate::jp233::Jp233::is_empty")]
+    pub jp233: crate::jp233::Jp233,
+    /// The 70 mm rockets in flight.
+    #[serde(default, skip_serializing_if = "crate::rockets::Rockets::is_empty")]
+    pub rockets: crate::rockets::Rockets,
     pub pilots: Vec<RemotePilot>,
     /// Every pilot in the world; those not in `pilots` this time are as they were.
     #[serde(default)]
@@ -353,10 +411,11 @@ impl Sim {
                 .units
                 .iter()
                 .enumerate()
-                // A manned one too: its turret slewed by hand.
+                // A manned one too: its turret slewed by hand; a missile launcher's erector.
                 .filter(|&(i, u)| {
                     !u.destroyed
                         && (u.tracking
+                            || u.kind.missile_launcher()
                             || u.burst > 0
                             || self.manned_by(i).is_some()
                             || u.kind.mobile() && self.ground_busy(i))
@@ -370,6 +429,11 @@ impl Sim {
             ai_missiles: self.ai_missiles().to_vec(),
             ai_cms: self.ai_countermeasures().map(|(i, k, c)| (i as u16, k as u8, c)).collect(),
             sfw: self.sfw.for_clients(),
+            asw: self.asw.for_clients(),
+            naval: self.naval.clone(),
+            paradrop: self.paradrop.clone(),
+            jp233: self.jp233.for_clients(),
+            rockets: self.rockets.clone(),
             pilots: self.remote_pilots(),
             present: Vec::new(),
         }
@@ -404,9 +468,10 @@ impl Sim {
                     comanche: p.comanche,
                     harrier: p.harrier,
                     nozzle: if p.harrier { p.last_input.nozzle } else { 0 },
+                    catapult: p.last_input.catapult,
                     kiowa: p.kiowa,
                     pylons: if p.kiowa { self.pylon_looks(&p.bays) } else { [0; 2] },
-                    stores: if p.external_stores && (!p.helicopter || p.apache) {
+                    stores: if p.external_stores && (!p.helicopter || p.apache || p.seahawk) {
                         p.bays
                             .iter()
                             .map(|&(w, n)| (u8::try_from(w).unwrap_or(255), n.clamp(0, 255) as u8))
@@ -419,6 +484,12 @@ impl Sim {
                     galaxy: p.galaxy,
                     spectre: p.spectre,
                     apache: p.apache,
+                    seahawk: p.seahawk,
+                    hornet: p.hornet,
+                    growler: p.growler,
+                    intruder: p.intruder,
+                    tomcat: p.tomcat,
+                    sweep: if p.tomcat { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,
                     burning: p.fire_frames > 0 || p.breakup_frames > 0,
@@ -613,9 +684,7 @@ impl Sim {
                 self.flight_pilot[i as usize] = k;
             }
         }
-        for s in 0..ENEMY_SLOTS {
-            self.proj[s] = Projectile::default();
-        }
+        self.proj[..ENEMY_SLOTS].fill(Projectile::default());
         for &(s, m, k) in &w.enemy {
             if (s as usize) < ENEMY_SLOTS {
                 self.proj[s as usize] = m;
@@ -657,6 +726,11 @@ impl Sim {
             }
         }
         self.sfw = w.sfw.clone();
+        self.asw = w.asw.clone();
+        self.naval = w.naval.clone();
+        self.paradrop = w.paradrop.clone();
+        self.jp233 = w.jp233.clone();
+        self.rockets = w.rockets.clone();
         for a in &mut self.ai_flight {
             a.cms = Default::default();
         }
@@ -758,6 +832,7 @@ impl Sim {
             self.tile_damage = t.clone();
         }
         self.aaa_shells.extend_from_slice(&w.shells);
+        self.level_structures();
     }
 
     /// The pilot's own state from the host; his flight model's part stays the client's.

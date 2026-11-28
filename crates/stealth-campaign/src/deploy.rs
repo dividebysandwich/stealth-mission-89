@@ -17,6 +17,9 @@ pub fn footprint(kind: DefenceKind) -> i32 {
         DefenceKind::Patriot => DEPLOY_FOOTPRINT_PATRIOT,
         DefenceKind::Drones => DEPLOY_FOOTPRINT_DRONES,
         DefenceKind::Nasams => DEPLOY_FOOTPRINT_NASAMS,
+        DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite => {
+            DEPLOY_FOOTPRINT_NASAMS
+        }
     }
 }
 
@@ -32,6 +35,8 @@ pub fn loads(kind: DefenceKind) -> u8 {
         DefenceKind::Patriot => DEPLOY_LOADS_PATRIOT,
         DefenceKind::Drones => DEPLOY_LOADS_DRONES,
         DefenceKind::Nasams => DEPLOY_LOADS_NASAMS,
+        DefenceKind::Fp7Site | DefenceKind::FlamingoSite => DEPLOY_LOADS_LAUNCH_SITE,
+        DefenceKind::IskanderSite => DEPLOY_LOADS_ISKANDER_SITE,
     }
 }
 
@@ -46,13 +51,15 @@ impl CampaignState {
         kind: DefenceKind,
         aaa: &[GroundView],
     ) -> Option<String> {
+        let side = kind.side();
         if self.outcome.is_some() {
             return Some("The war is over".into());
         }
         if !(0x200..0x7E00).contains(&x) || !(0x200..0x7E00).contains(&y) {
             return Some("Too close to the edge of the map".into());
         }
-        let open = self.deployments.iter().filter(|d| !d.built).count();
+        // (The war's own launch sites do not count against the players'.)
+        let open = self.deployments.iter().filter(|d| !d.built && !d.kind.launch_site()).count();
         if open >= DEPLOY_OPEN_MAX {
             return Some(format!("{DEPLOY_OPEN_MAX} sites are waiting for their cargo already"));
         }
@@ -70,7 +77,7 @@ impl CampaignState {
         }
         let near = |px: i32, py: i32, d: i32| dist(px - x, py - y) < d;
         let nearest = self.places.iter().min_by_key(|p| dist(p.x - x, p.y - y));
-        if nearest.is_none_or(|p| p.owner != Side::Blue) {
+        if nearest.is_none_or(|p| p.owner != side) {
             return Some("Not in friendly territory".into());
         }
         if let Some(p) = self.places.iter().find(|p| near(p.x, p.y, DEPLOY_PLACE_CLEAR + foot)) {
@@ -91,7 +98,7 @@ impl CampaignState {
         if self.deployments.iter().any(|d| near(d.x, d.y, footprint(d.kind) + foot)) {
             return Some("Too close to another new site".into());
         }
-        if self.supply_base(x, y).is_none() {
+        if self.supply_base_for(side, x, y).is_none() {
             return Some("No friendly airfield to fly the cargo from".into());
         }
         None
@@ -109,32 +116,7 @@ impl CampaignState {
         if let Some(why) = self.deploy_refusal(x, y, kind, &[]) {
             return Err(Text::raw(why));
         }
-        let name = self
-            .places
-            .iter()
-            .min_by_key(|p| dist(p.x - x, p.y - y))
-            .map_or(String::new(), |p| p.name.clone());
-        let id = self.id();
-        let now = self.clock;
-        let loads = loads(kind);
-        let d = Deployment {
-            id,
-            x,
-            y,
-            kind,
-            name,
-            by: Some(player),
-            posted: now,
-            expires: now + DEPLOY_TIMEOUT,
-            loads,
-            delivered: Vec::new(),
-            ai: Vec::new(),
-            open_since: now,
-            built: false,
-            seen: false,
-            base: self.supply_base(x, y),
-            crates: vec![CrateState::AtBase; loads as usize],
-        };
+        let d = self.new_deployment(x, y, kind, Some(player));
         let who = self.player_name(player).unwrap_or("A pilot");
         let loads = if d.loads == 1 { "1 load".to_string() } else { format!("{} loads", d.loads) };
         let text =
@@ -143,6 +125,112 @@ impl CampaignState {
         self.note(text.clone());
         self.board_at = f64::MIN;
         Ok(vec![CampaignEvent::Message(text)])
+    }
+
+    /// The friendly command's own air defence: at the place its units are being lost to enemy
+    /// aircraft (`Place::air_hits`), with no missile battery or new site near it, while
+    /// materiel is plentiful, it pays for a new Gepard (a NASAMS battery when there is more)
+    /// whose cargo goes on the board like a player's designation.
+    pub(crate) fn auto_air_defence(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
+        let materiel = self.blue.materiel;
+        if !self.ai_missions_on() || materiel < AUTO_SITE_MATERIEL {
+            return;
+        }
+        let air_defence = |k: DefenceKind| {
+            matches!(k, DefenceKind::Gepard | DefenceKind::Nasams | DefenceKind::Patriot)
+        };
+        let own = self
+            .deployments
+            .iter()
+            .filter(|d| d.by.is_none() && d.side() == Side::Blue && air_defence(d.kind))
+            .count();
+        let open = self.deployments.iter().filter(|d| !d.built && !d.kind.launch_site()).count();
+        if own >= AUTO_SITES_MAX || open + 1 >= DEPLOY_OPEN_MAX {
+            return;
+        }
+        let now = self.clock;
+        let covered = |s: &Self, x: i32, y: i32| {
+            s.deployments
+                .iter()
+                .filter(|d| d.side() == Side::Blue && air_defence(d.kind))
+                .any(|d| dist(d.x - x, d.y - y) <= AUTO_SITE_COVER)
+                || s.patriot_sites().iter().any(|p| dist(p.1 - x, p.2 - y) <= AUTO_SITE_COVER)
+        };
+        // The place hit hardest.
+        let Some(place) = self
+            .places
+            .iter()
+            .filter(|p| p.owner == Side::Blue && p.air_hits >= AUTO_SITE_HITS)
+            .filter(|p| p.air_struck_at.is_some_and(|t| now - t <= PRESSURE_MEMORY))
+            .filter(|p| !covered(self, p.x, p.y))
+            .max_by_key(|p| p.air_hits)
+            .map(|p| (p.x, p.y))
+        else {
+            return;
+        };
+        let (kind, cost) = if materiel >= AUTO_SITE_NASAMS_MATERIEL {
+            (DefenceKind::Nasams, AUTO_SITE_COST_NASAMS)
+        } else {
+            (DefenceKind::Gepard, AUTO_SITE_COST_GEPARD)
+        };
+        // A spot round the place, its nearest free one.
+        let foot = footprint(kind);
+        let spot = ((DEPLOY_PLACE_CLEAR + foot + 8)..AUTO_SITE_COVER / 2)
+            .step_by(16)
+            .flat_map(|r| (0..16).map(move |k| (r, k)))
+            .map(|(r, k)| {
+                let t = k as f64 / 16.0 * std::f64::consts::TAU;
+                (place.0 + (t.cos() * r as f64) as i32, place.1 + (t.sin() * r as f64) as i32)
+            })
+            .find(|&(x, y)| self.deploy_refusal(x, y, kind, &view.units).is_none());
+        let Some((x, y)) = spot else { return };
+        if !self.pay(Side::Blue, cost, Spend::Operations) {
+            return;
+        }
+        let d = self.new_deployment(x, y, kind, None);
+        let text = text!("cl-ai-site-ordered", site = d.label());
+        self.deployments.push(d);
+        self.note(text.clone());
+        self.board_at = f64::MIN;
+        ev.push(CampaignEvent::Message(text));
+    }
+
+    /// A new site at (x, y) waiting for its cargo (designated by `by`, else by its side's
+    /// command).
+    pub(crate) fn new_deployment(
+        &mut self,
+        x: i32,
+        y: i32,
+        kind: DefenceKind,
+        by: Option<PlayerId>,
+    ) -> Deployment {
+        let name = self
+            .places
+            .iter()
+            .min_by_key(|p| dist(p.x - x, p.y - y))
+            .map_or(String::new(), |p| p.name.clone());
+        let id = self.id();
+        let now = self.clock;
+        let loads = loads(kind);
+        Deployment {
+            id,
+            x,
+            y,
+            kind,
+            name,
+            by,
+            posted: now,
+            expires: now + DEPLOY_TIMEOUT,
+            loads,
+            delivered: Vec::new(),
+            ai: Vec::new(),
+            open_since: now,
+            built: false,
+            seen: false,
+            base: self.supply_base_for(kind.side(), x, y),
+            crates: vec![CrateState::AtBase; loads as usize],
+            unit: None,
+        }
     }
 
     /// A player fast-tracks new site `id`: the friendly side pays for the loads not in yet, the
@@ -155,7 +243,10 @@ impl CampaignState {
         if self.outcome.is_some() {
             return Err(text!("ce-war-over"));
         }
-        let d = self.deployment(id).filter(|d| !d.built).ok_or_else(|| text!("ce-site-gone"))?;
+        let d = self
+            .deployment(id)
+            .filter(|d| !d.built && d.side() == Side::Blue)
+            .ok_or_else(|| text!("ce-site-gone"))?;
         let cost = fast_track_cost(d);
         if !self.pay(Side::Blue, cost, Spend::Operations) {
             return Err(text!("ce-no-materiel"));
@@ -218,17 +309,23 @@ impl CampaignState {
         }
         for k in (0..self.deployments.len()).rev() {
             let d = &self.deployments[k];
+            let side = d.side();
             if d.built {
                 let (ux, uy) = d.unit_at();
                 let r = footprint(d.kind);
-                let up = self.guns_within(view, ux, uy, Side::Blue, r).next().is_some();
+                let up = self.guns_within(view, ux, uy, side, r).next().is_some();
                 if up && !d.seen {
                     self.deployments[k].seen = true;
                 } else if !up && d.seen {
                     let d = self.deployments.remove(k);
-                    let text = text!("cl-site-destroyed", site = d.label());
+                    let text = if side == Side::Blue {
+                        text!("cl-site-destroyed", site = d.label())
+                    } else {
+                        text!("cl-red-launch-site-destroyed", place = d.name.as_str())
+                    };
                     self.note(text.clone());
                     ev.push(CampaignEvent::Message(text));
+                    self.board_at = f64::MIN;
                 }
                 continue;
             }
@@ -239,12 +336,14 @@ impl CampaignState {
                     ev.push(CampaignEvent::Recall { tag });
                 }
                 self.board_at = f64::MIN;
-                let text = Text::raw(format!(
-                    "The {} was not supplied in time: helipad removed",
-                    d.title()
-                ));
-                self.note(text.clone());
-                ev.push(CampaignEvent::Message(text));
+                if side == Side::Blue {
+                    let text = Text::raw(format!(
+                        "The {} was not supplied in time: helipad removed",
+                        d.title()
+                    ));
+                    self.note(text.clone());
+                    ev.push(CampaignEvent::Message(text));
+                }
                 continue;
             }
             let id = d.id;
@@ -253,23 +352,35 @@ impl CampaignState {
                 self.deployments[k].open_since = now;
                 continue;
             };
-            if now - d.open_since < DEPLOY_AI_WAIT {
+            // The enemy's loads all go by helicopter, one after the other.
+            let wait = if side == Side::Blue { DEPLOY_AI_WAIT } else { RED_CARGO_GAP };
+            if now - d.open_since < wait {
                 continue;
             }
             let (x, y) = (d.x, d.y);
-            let Some(from) = self.supply_base(x, y) else { continue };
+            let Some(from) = d.base.or_else(|| self.supply_base_for(side, x, y)) else { continue };
+            // The friendly side's: gunships first past enemy guns, not by a SAM site for a while.
+            let waited = now - d.open_since - wait;
+            if side == Side::Blue && !self.helo_may_go((id, leg), from, (x, y), waited, view) {
+                continue;
+            }
             let tag = self.id();
             let d = &mut self.deployments[k];
             d.ai.push((leg, tag));
             d.open_since = now;
-            let title = d.title();
-            let base = self.site(from).map_or(String::new(), |s| s.name.clone());
-            let text =
-                Text::raw(format!("A UH-60 takes a load of cargo for the {title} from {base}"));
-            self.note(text.clone());
+            if side == Side::Blue {
+                let title = d.title();
+                let base = self.site(from).map_or(String::new(), |s| s.name.clone());
+                let text =
+                    Text::raw(format!("A UH-60 takes a load of cargo for the {title} from {base}"));
+                self.note(text.clone());
+                ev.push(CampaignEvent::Message(text));
+            }
             self.board_at = f64::MIN;
-            ev.push(CampaignEvent::Message(text));
-            ev.push(CampaignEvent::CargoLaunched { id, from, x, y, tag });
+            ev.push(CampaignEvent::CargoLaunched { id, from, x, y, tag, side });
+            if side == Side::Blue {
+                self.escort_helo(tag, from, (x, y), view, ev);
+            }
         }
     }
 
@@ -282,9 +393,12 @@ impl CampaignState {
             _ => return,
         };
         let now = self.clock;
-        let Some(d) = self.deployments.iter_mut().find(|d| d.ai.iter().any(|a| a.1 == tag)) else {
+        if !self.deployments.iter().any(|d| d.ai.iter().any(|a| a.1 == tag)) {
             return;
-        };
+        }
+        self.helo_done(tag, ev);
+        let d =
+            self.deployments.iter_mut().find(|d| d.ai.iter().any(|a| a.1 == tag)).expect("found");
         let k = d.ai.iter().position(|a| a.1 == tag).expect("found");
         let (leg, _) = d.ai.remove(k);
         let id = d.id;
@@ -294,6 +408,11 @@ impl CampaignState {
             return;
         }
         d.open_since = now;
+        // (The enemy sends the next one after a while.)
+        if d.side() == Side::Red {
+            self.board_at = f64::MIN;
+            return;
+        }
         let text =
             Text::raw(format!("Cargo helicopter for the {} lost - back on the board", d.title()));
         self.note(text.clone());
@@ -330,6 +449,10 @@ impl CampaignState {
         }
         d.ai.retain(|a| a.0 != leg);
         let (done, loads) = (d.delivered.len(), d.loads as usize);
+        let side = d.side();
+        if done < loads && side == Side::Red {
+            return;
+        }
         if done < loads {
             let text =
                 Text::raw(format!("Cargo {done} of {loads} for the {} delivered{who}", d.title()));
@@ -343,7 +466,11 @@ impl CampaignState {
         for (_, tag) in std::mem::take(&mut d.ai) {
             ev.push(CampaignEvent::Recall { tag });
         }
-        let text = Text::raw(format!("The {title} is supplied{who} and ready for action"));
+        let text = if side == Side::Blue {
+            Text::raw(format!("The {title} is supplied{who} and ready for action"))
+        } else {
+            text!("cl-red-launch-site-built", place = d.name.as_str())
+        };
         self.note(text.clone());
         ev.push(CampaignEvent::Message(text));
         ev.push(CampaignEvent::SiteBuilt { id, x, y, kind });
@@ -359,7 +486,8 @@ impl CampaignState {
         leg: u8,
         view: &WorldView,
     ) -> Option<String> {
-        let Some(d) = self.deployment(id).filter(|d| leg < d.loads) else {
+        let Some(d) = self.deployment(id).filter(|d| leg < d.loads && d.side() == Side::Blue)
+        else {
             return Some("No such cargo".into());
         };
         if !d.crate_waiting(leg) {
@@ -392,7 +520,11 @@ impl CampaignState {
         id: u32,
         leg: u8,
     ) -> Result<Vec<CampaignEvent>, Text> {
-        let Some(d) = self.deployments.iter_mut().find(|d| d.id == id && leg < d.loads) else {
+        let Some(d) = self
+            .deployments
+            .iter_mut()
+            .find(|d| d.id == id && leg < d.loads && d.side() == Side::Blue)
+        else {
             return Err(Text::raw("No such cargo"));
         };
         if !d.crate_waiting(leg) {
@@ -441,7 +573,7 @@ impl CampaignState {
     pub(crate) fn logistics_offers(&self) -> Vec<(Text, Objective, i32, i32)> {
         self.deployments
             .iter()
-            .filter(|d| !d.built)
+            .filter(|d| !d.built && d.side() == Side::Blue)
             .flat_map(|d| {
                 d.open_legs().map(move |leg| {
                     (

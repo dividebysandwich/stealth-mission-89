@@ -47,6 +47,21 @@ layout(std140) uniform Globals {
     vec4 shadow_clouds[112];
     // The stars' frame (palette.wgsl).
     vec4 star_frame[3];
+    // The sea (palette.wgsl).
+    vec4 sea;
+    // The simulated ocean (palette.wgsl `ocean`, `ocean_mask`, `ocean_levels`).
+    vec4 ocean;
+    vec4 ocean_mask;
+    vec4 ocean_levels[4];
+    // Aircraft stirring the water (palette.wgsl `downwash`, `wash_vel`).
+    vec4 downwash[2];
+    vec4 wash_vel[2];
+    // The towns' lights (palette.wgsl `city`, `city_origin`).
+    vec4 city;
+    vec4 city_origin;
+    vec4 ground_detail;
+    // Reflections (the `REFLECT` variants): x 1 on glass, y 1 on water.
+    vec4 reflections;
 } g;
 
 uniform mat4 u_view_proj[2];
@@ -59,6 +74,31 @@ uniform uint u_flags;
 uniform vec2 u_viewport;
 uniform float u_proj_y[2];
 uniform uint u_dot_colour;
+// The ocean (palette.wgsl `ocean_disp`, `ocean_deriv`, `ocean_mask`).
+uniform sampler2DArray u_ocean_disp;
+uniform sampler2DArray u_ocean_deriv;
+uniform sampler2D u_ocean_mask;
+const uint FLAG_OCEAN = 512u;
+const vec3 OCEAN_LENGTHS = vec3(640.0, 80.0, 10.0);
+const float OCEAN_CELL0 = 0.5;
+const float OCEAN_HALF = 32.0;
+const uint OCEAN_LEVELS = 8u;
+
+vec2 ocean_level_centre(uint l) {
+    vec4 v = g.ocean_levels[l >> 1u];
+    return (l & 1u) == 0u ? v.xy : v.zw;
+}
+
+vec2 ocean_mask_at(vec2 p) {
+    if (g.ocean_mask.w == 0.0) {
+        return vec2(0.0);
+    }
+    vec2 uv = (p - g.ocean_mask.xy) / g.ocean_mask.z;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+        return vec2(0.0);
+    }
+    return textureLod(u_ocean_mask, uv, 0.0).rg;
+}
 
 const uint MAX_LOCAL_LIGHTS = 32u;
 const uint LIGHT_SHADOWS = 1u;
@@ -67,12 +107,15 @@ const uint LIGHT_MOON_KEY = 4u;
 const uint TAG_SMOKE = 8192u;
 const uint TAG_SMOKE_FIRE = 16384u;
 const uint TAG_WARM = 2048u;
+const uint TAG_HOT = 131072u;
 const uint TAG_DOT_NEAR = 4096u;
 const uint TAG_DOT_SPOT = 32768u;
 const uint TAG_DOT_FAR = 2147483648u;
 const uint TAG_VERTEX_HAZE = 1073741824u;
 const uint TAG_HILLS = 65536u;
 const uint WORD_FLAT_LIT = 65536u;
+// palette.wgsl `FLAG_GLOW`: the towns' glowing lamps.
+const uint FLAG_GLOW = 1024u;
 const float DOT_FAR_MIN = 3000.0;
 const float AIRCRAFT_NIGHT = 0.95;
 const uint CLOUD_RAMP = 0xE0u;
@@ -100,10 +143,46 @@ layout(location = 8) in uint a_tag;
 layout(location = 9) in uint a_word;
 flat out uint v_word;
 out vec3 v_world;
+// The waves' mesh (palette.wgsl `VertexOutput::ocean`).
+out vec4 v_ocean;
+
+// palette.wgsl `ocean_vertex`.
+vec4 ocean_vertex(vec3 cell) {
+    uint l = uint(cell.y + 0.5);
+    float s = OCEAN_CELL0 * exp2(float(l));
+    vec2 c = ocean_level_centre(l);
+    float edge = max(abs(cell.x), abs(cell.z)) / OCEAN_HALF;
+    vec2 p = c + cell.xz * s;
+    float foot = s;
+    if (l + 1u < OCEAN_LEVELS) {
+        float k = clamp((edge - 0.75) / 0.2, 0.0, 1.0);
+        vec2 gr = cell.xz * 0.5;
+        p -= (gr - floor(gr)) * 2.0 * s * k;
+        foot = s * (1.0 + k);
+    }
+    float rise = ocean_mask_at(p).y * g.ocean.y;
+    if (l + 1u == OCEAN_LEVELS) {
+        rise *= 1.0 - smoothstep(0.8, 1.0, edge);
+    }
+    vec2 w = p + g.noise.xy;
+    float n = float(textureSize(u_ocean_disp, 0).x);
+    vec3 d = vec3(0.0);
+    for (uint i = 0u; i < 3u; i++) {
+        float len = OCEAN_LENGTHS[i];
+        float lod = log2(max(foot * n / len, 1.0));
+        d += textureLod(u_ocean_disp, vec3(w / len, float(i)), lod).xyz;
+    }
+    d *= rise;
+    v_ocean = vec4(p, float(l), rise);
+    return vec4(p.x + d.x, d.y, p.y + d.z, 1.0);
+}
 flat out uint v_fog;
 flat out float v_fog_f;
 // Bit 0: warm object or dot light (FLIR); bit 1: aircraft; bit 2: spotting dot; bit 3: the
-// hills' ground; bit 4: lit as flat ground (the hills' skirts).
+// hills' ground; bit 4: lit as flat ground (the hills' skirts); bit 5: hot (FLIR: a unit, a
+// fire or a dot light); bits 6 and 7: a field's crop rows run along x or along z (DETAIL); bit
+// 8: the scenery's ground (WORD_GROUND); bit 9: a wall with windows (WORD_WINDOWS; with bit 6
+// a house's few).
 flat out uint v_warm;
 #ifdef CLOUD
 // Smoke volumes, in the plume's local space (unit radius, y 0..1): position (w: noise offset),
@@ -121,6 +200,44 @@ const float DOT_VIS_FACTOR = 1.5;
 const float DOT_NEAR = 0.4;
 const float SPOT_PIXELS = 12.0;
 
+#ifdef DOT
+// palette.wgsl `glow_lamp`.
+const float GLOW_PIXELS = 2.4;
+const float GLOW_REF = 1500.0;
+const float GLOW_MIN = 1.2;
+const float GLOW_GAIN = 2.0;
+const float GLOW_MAX = 7.0;
+const float GLOW_QUAD = 2.2;
+const float GLOW_RANGE_DIM = 0.3;
+const float GLOW_WINDOW_FADE = 500.0;
+
+vec2 glow_lamp(uint word, float dist, float focal) {
+    float level = float((word >> 8u) & 15u) / 15.0;
+    uint kind = (word >> 12u) & 3u;
+    uint seed = word >> 18u;
+    float b = GLOW_GAIN * (0.25 + 0.75 * level);
+    float scale = min(u_viewport.y / 1080.0, focal / 935.0);
+    float core = GLOW_PIXELS * scale * sqrt((0.25 + 0.75 * level) * GLOW_REF / max(dist, 30.0));
+    float least = GLOW_MIN * max(scale, 0.75);
+    if (core < least) {
+        b *= core / least;
+        core = least;
+    }
+    core = min(core, GLOW_MAX * scale);
+    float range = DOT_RANGE * (GLOW_RANGE_DIM + (1.0 - GLOW_RANGE_DIM) * level);
+    if (g.weather.z > 0.0) {
+        range = min(range, g.weather.z * DOT_VIS_FACTOR);
+    }
+    b *= 1.0 - smoothstep(range * 0.6, range, dist);
+    if (kind == 1u) {
+        b *= smoothstep(g.city.y, g.city.y + GLOW_WINDOW_FADE, dist);
+    }
+    float twinkle = sin(g.dots.y * (2.0 + float(seed & 7u)) + float(seed)) * smoothstep(3000.0, 9000.0, dist);
+    b *= 1.0 + 0.25 * twinkle;
+    return vec2(core * GLOW_QUAD, b);
+}
+#endif
+
 float level_unit(uint code) {
     switch (code) {
         case 0u: return 0.5;
@@ -135,6 +252,10 @@ float level_unit(uint code) {
 void main() {
     vec3 eye = u_eye[VIEW];
     vec4 world = a_model * vec4(a_position, 1.0);
+    v_ocean = vec4(0.0);
+    if ((u_flags & FLAG_OCEAN) != 0u) {
+        world = ocean_vertex(a_position);
+    }
     v_world = world.xyz;
     gl_Position = u_view_proj[VIEW] * world;
     v_word = u_word == WORD_PER_VERTEX ? a_word & 0xFFFFu : u_word;
@@ -142,7 +263,11 @@ void main() {
     v_warm = ((tag & (TAG_WARM | 128u)) != 0u ? 1u : 0u) | (((tag & 7u) == 5u) ? 2u : 0u)
         | ((tag & (TAG_DOT_SPOT | 128u)) == (TAG_DOT_SPOT | 128u) ? 4u : 0u)
         | ((tag & (TAG_HILLS | TAG_SMOKE | TAG_DOT_SPOT | 128u)) == TAG_HILLS ? 8u : 0u)
-        | (u_word == WORD_PER_VERTEX && (a_word & WORD_FLAT_LIT) != 0u ? 16u : 0u);
+        | (u_word == WORD_PER_VERTEX && (a_word & WORD_FLAT_LIT) != 0u ? 16u : 0u)
+        | (u_word == WORD_PER_VERTEX ? ((a_word >> 17u) & 15u) << 6u : 0u)
+        | (u_word == WORD_PER_VERTEX ? ((a_word >> 21u) & 0x7FFu) << 16u : 0u)
+        | ((tag & 128u) != 0u
+            || (tag & (TAG_WARM | TAG_HOT | TAG_SMOKE | TAG_DOT_SPOT)) == (TAG_WARM | TAG_HOT) ? 32u : 0u);
 #ifdef CLOUD
     v_puff_pos = vec4(0.0);
     v_puff_eye = vec4(0.0);
@@ -185,7 +310,14 @@ void main() {
         uint tenths = (tag >> 24u) & 0x7Fu;
         px = tenths != 0u ? px * float(tenths) / 10.0 : px * float(((tag >> 8u) & 7u) + 1u);
         bool bright = (tag & 7u) == 5u || tenths > 10u || ((tag >> 8u) & 7u) != 0u;
-        if (g.light_info.z > 1.5 && bright && !spot) {
+        // Glowing lamps: their own size, and their brightness for the fragment (negative).
+        bool glowing = (u_flags & FLAG_GLOW) != 0u;
+        if (glowing) {
+            vec2 lamp = glow_lamp(a_colour, distance(center, eye), 0.5 * vp.y * py);
+            px = lamp.x;
+            v_dot_uv.z = -lamp.y;
+        }
+        if (g.light_info.z > 1.5 && bright && !spot && !glowing) {
             px *= NVG_HALO;
             v_dot_uv.z = NVG_HALO;
         }
@@ -201,7 +333,7 @@ void main() {
         float span = spot_m * 0.5 * vp.y * py / max(clip.w, 0.01);
         float dist = distance(center, eye);
         bool near = (tag & TAG_DOT_FAR) != 0u && dist < DOT_FAR_MIN;
-        if (dist > range || near || (spot && span > SPOT_PIXELS)) {
+        if (dist > range || near || (spot && span > SPOT_PIXELS) || (glowing && v_dot_uv.z > -1e-3)) {
             // Out of range: a degenerate quad outside the clip volume.
             gl_Position = vec4(0.0, 0.0, -1.0, 1.0);
         }
@@ -235,6 +367,7 @@ in vec3 v_dot_uv;
 #endif
 flat in uint v_word;
 in vec3 v_world;
+in vec4 v_ocean;
 flat in uint v_fog;
 flat in float v_fog_f;
 flat in uint v_warm;
@@ -883,12 +1016,18 @@ bool flir_view() {
     return g.params.z != 0.0 && all(lessThan(abs(u_viewport - g.dots.zw), vec2(0.5)));
 }
 
+// The warm buildings' level (before the shade's share), and the most haze takes of the hot.
+const float FLIR_WARM = 0.5;
+const float FLIR_HOT_HAZE = 0.4;
+
 vec3 flir(vec3 rgb) {
     float s = sqrt(dot(rgb, vec3(0.2126, 0.7152, 0.0722)));
     float cold = 0.3 + 0.25 * s;
     float v = cold;
-    if ((v_warm & 1u) != 0u) {
-        v = mix(0.85 + 0.15 * s, cold, clamp(v_fog_f / 24.0, 0.0, 0.6));
+    if ((v_warm & 32u) != 0u) {
+        v = mix(0.95 + 0.05 * s, cold, clamp(v_fog_f / 24.0, 0.0, FLIR_HOT_HAZE));
+    } else if ((v_warm & 1u) != 0u) {
+        v = mix(FLIR_WARM + 0.12 * s, cold, clamp(v_fog_f / 24.0, 0.0, 0.6));
     }
     return vec3(pow(v, 2.2));
 }
@@ -1084,6 +1223,506 @@ vec3 sand_dots(vec3 rgb, vec2 xz, float foot, vec2 gdx, vec2 gdy, bool modern) {
     return mix(rgb, tone, s.x);
 }
 
+#ifdef DETAIL
+// palette.wgsl `ground_detail` (the `DETAIL` variants: `Effects::ground_detail`).
+const float DETAIL_PERIOD = 1024.0;
+const float DETAIL_FOOT = 2.0;
+const float FURROW_M = 0.8;
+const float TRAMLINE_M = 32.0;
+const float DETAIL_SHADE_MIN = 0.7;
+const float DETAIL_SHADE_MAX = 1.3;
+
+vec3 detail_noise(vec2 p, float cell, uint seed) {
+    int n = int(DETAIL_PERIOD / cell) - 1;
+    vec2 q = p / cell;
+    vec2 f = floor(q);
+    ivec2 i = ivec2(f);
+    vec2 t = q - f;
+    vec2 u = t * t * (3.0 - 2.0 * t);
+    vec2 du = 6.0 * t * (1.0 - t);
+    float a = value_hash(i.x & n, i.y & n, seed);
+    float b = value_hash((i.x + 1) & n, i.y & n, seed);
+    float c = value_hash(i.x & n, (i.y + 1) & n, seed);
+    float d = value_hash((i.x + 1) & n, (i.y + 1) & n, seed);
+    float k = a - b - c + d;
+    float v = a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y;
+    return vec3(v, vec2(du.x * (b - a + k * u.y), du.y * (c - a + k * u.x)) / cell);
+}
+
+float detail_fade(float size, float foot) {
+    return 1.0 - smoothstep(size * 0.2, size * 0.5, foot);
+}
+
+float detail_stripe(float d, float half_w, float foot) {
+    return clamp((half_w - d) / max(foot, 1e-3) + 0.5, 0.0, 1.0);
+}
+
+vec3 ground_detail(vec3 rgb, vec3 world, float foot, uint rows) {
+    if (foot >= DETAIL_FOOT || g.ground_detail.x == 0.0) {
+        return rgb;
+    }
+    vec2 p = world.xz + g.ground_detail.yz;
+    float top = max(rgb.r, max(rgb.g, rgb.b));
+    float spread = top - min(rgb.r, min(rgb.g, rgb.b));
+    float tone = 1.0;
+    vec2 slope = vec2(0.0);
+    if (rows != 0u) {
+        float across = rows == 1u ? p.y : p.x;
+        vec2 axis = rows == 1u ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+        float bend = detail_noise(p, 8.0, 7u).x;
+        float ph = (across + (bend - 0.5) * 0.3) * 6.28318531 / FURROW_M;
+        float w = detail_fade(FURROW_M, foot);
+        slope = axis * 0.07 * 6.28318531 / FURROW_M * cos(ph) * w;
+        tone = 1.0 + 0.1 * sin(ph) * w;
+        tone *= 1.0 + 0.18 * (detail_noise(p, 2.0, 11u).x - 0.5) * detail_fade(2.0, foot);
+        float t = abs(fract(across / TRAMLINE_M) - 0.5) * TRAMLINE_M;
+        tone *= 1.0 - 0.25 * detail_stripe(abs(t - 0.9), 0.25, foot) * detail_fade(4.0, foot);
+    } else if (spread < 0.12 * top) {
+        vec3 gr = detail_noise(p, 0.125, 13u);
+        float w = detail_fade(0.125, foot);
+        float stones = top < 0.15 ? 0.3 : 0.12;
+        tone = 1.0 + stones * (gr.x - 0.5) * w
+            + 0.08 * (detail_noise(p, 0.5, 23u).x - 0.5) * detail_fade(0.5, foot)
+            + 0.1 * (detail_noise(p, 2.0, 17u).x - 0.5) * detail_fade(2.0, foot)
+            + 0.06 * (detail_noise(p, 16.0, 19u).x - 0.5) * detail_fade(16.0, foot);
+        slope = gr.yz * 0.01 * w;
+    } else {
+        bool green = rgb.g >= rgb.r;
+        float small = green ? 0.5 : 0.25;
+        vec3 n1 = detail_noise(p, small, 3u);
+        vec3 n2 = detail_noise(p, small * 4.0, 5u);
+        float w1 = detail_fade(small, foot);
+        float w2 = detail_fade(small * 4.0, foot);
+        slope = n1.yz * small * 0.25 * w1 + n2.yz * small * 0.6 * w2;
+        tone = 1.0 + 0.2 * (n1.x - 0.5) * w1 + 0.16 * (n2.x - 0.5) * w2
+            + 0.12 * (detail_noise(p, 8.0, 9u).x - 0.5) * detail_fade(8.0, foot);
+    }
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    vec3 key = g.sun.w >= g.moon.w ? g.sun.xyz : g.moon.xyz;
+    vec2 h = key.xz;
+    if (length(h) < 1e-3) { h = vec2(-1.0, -1.0); }
+    h = normalize(h) * sqrt(1.0 - HILL_LIGHT_UP * HILL_LIGHT_UP);
+    float lit_k = dot(n, vec3(h.x, HILL_LIGHT_UP, h.y)) / HILL_LIGHT_UP;
+    return rgb * max(tone, 0.0) * clamp(lit_k, DETAIL_SHADE_MIN, DETAIL_SHADE_MAX);
+}
+#endif
+
+#ifdef REFLECT
+// palette.wgsl `mirrored_sky`, `glint`, `glass_reflection`, `water_reflection` (the `REFLECT`
+// variants, compiled while a reflection is on: `Effects::glass`, `Effects::water`).
+vec3 mirrored_sky(vec3 r) {
+    vec3 b = band_f(vec3(r.x, max(r.y, 0.0), r.z));
+    uint k = uint(b.y);
+    vec3 c = mix(pal(uint(b.x) + k), pal(uint(b.x) + min(k + 1u, 15u)), b.z);
+    return c * (1.0 - night_dark());
+}
+
+vec3 glint(vec3 r, float sharp) {
+    vec3 s = pow(max(dot(r, g.sun.xyz), 0.0), sharp) * g.sun.w * sun_colour(g.sun.y);
+    vec3 m = pow(max(dot(r, g.moon.xyz), 0.0), sharp) * g.moon.w * MOON_TINT;
+    return s + m;
+}
+
+const float GLASS_F0 = 0.3;
+const float GLASS_GLINT = 4.0;
+const float GLASS_SHEEN = 0.35;
+
+vec3 glass_reflection(vec3 rgb, vec3 face, vec3 dir, float dark) {
+    vec3 n = normalize(face);
+    if (dot(n, dir) > 0.0) { n = -n; }
+    vec3 v = normalize(dir);
+    vec3 r = reflect(v, n);
+    float f = GLASS_F0 + (1.0 - GLASS_F0) * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0);
+    vec3 shine = glint(r, 600.0) * GLASS_GLINT + glint(r, 40.0) * GLASS_SHEEN;
+    return mix(rgb, mirrored_sky(r), f) + shine * (1.0 - dark);
+}
+
+const float WATER_F0 = 0.02;
+const float WATER_MIRROR = 0.85;
+const float WATER_PATH = 1.6;
+const float WATER_SPARKLE = 7.0;
+const float WATER_GLITTER = 3.5;
+const float WATER_CALM = 0.45;
+const float WATER_ROUGH = 1.5;
+const float WATER_TINT = 0.18;
+
+vec2 water_wave(vec2 p, float t, vec2 d, float len, float slope, float foot) {
+    float k = TAU / len;
+    float phase = k * (dot(d, p) - sqrt(9.81 / k) * t);
+    return d * slope * cos(phase) * (1.0 - smoothstep(0.08 * len, 0.4 * len, foot));
+}
+
+float water_group(vec2 p, float t, float len, uint i) {
+    vec2 q = p / (len * 5.0) + vec2(float(i) * 31.7 + t * 0.03, float(i) * 17.1 - t * 0.02);
+    return 0.3 + 1.4 * value_noise(q, 11u + i);
+}
+
+// palette.wgsl `sea_slope`, `sea_length`, `sea_dir`.
+float sea_slope() {
+    float s = g.sea.x;
+    return s < 3.0 ? 0.35 + 0.65 * s / 3.0 : 1.0 + (s - 3.0) * 0.28;
+}
+
+float sea_length() {
+    return 1.0 + max(g.sea.x - 3.0, 0.0) * 0.35;
+}
+
+vec2 sea_dir(vec2 d) {
+    vec2 wd = g.sea.yz;
+    vec2 rot = vec2(wd.x * 0.8 + wd.y * 0.6, wd.y * 0.8 - wd.x * 0.6);
+    vec2 r = vec2(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
+    return normalize(mix(r, wd, 0.6 * smoothstep(1.0, 5.0, g.sea.x)) + vec2(1e-4, 0.0));
+}
+
+vec3 water_normal(vec2 p, float t, float foot, float rough) {
+    vec2 q = p / 48.0 + vec2(t * 0.03, -t * 0.02);
+    vec2 w = p + (vec2(value_noise(q, 3u), value_noise(q + 17.3, 5u)) - 0.5) * 14.0;
+    float l = sea_length();
+    vec2 s = water_wave(w, t, sea_dir(vec2(0.8, 0.6)), 64.0 * l, 0.045 * water_group(p, t, 64.0 * l, 0u), foot);
+    s += water_wave(w, t, sea_dir(vec2(-0.6, 0.8)), 40.0 * l, 0.05 * water_group(p, t, 40.0 * l, 1u), foot);
+    s += water_wave(w, t, sea_dir(vec2(0.96, -0.28)), 20.0 * sqrt(l), 0.06 * water_group(p, t, 20.0, 2u), foot);
+    s += water_wave(w, t, sea_dir(vec2(-0.28, -0.96)), 12.8, 0.07 * water_group(p, t, 12.8, 3u), foot);
+    s += water_wave(w, t, sea_dir(vec2(0.6, -0.8)), 5.12, 0.08 * water_group(p, t, 5.12, 4u), foot);
+    s += water_wave(w, t, sea_dir(vec2(-0.92, 0.39)), 2.5, 0.09 * water_group(p, t, 2.5, 5u), foot);
+    vec2 r = p / 3.0 + vec2(t * 0.2, t * 0.13);
+    float r0 = value_noise(r, 7u);
+    vec2 ripple = vec2(value_noise(r + vec2(0.15, 0.0), 7u) - r0, value_noise(r + vec2(0.0, 0.15), 7u) - r0);
+    s += ripple * 0.5 * (1.0 - smoothstep(0.3, 1.5, foot));
+    s *= rough * sea_slope();
+    return normalize(vec3(-s.x, 1.0, -s.y));
+}
+
+// palette.wgsl `whitecaps`.
+vec3 foam_white();
+
+vec3 whitecaps(vec3 rgb, vec2 p, float t, float foot) {
+    float caps = g.sea.w;
+    if (caps <= 0.0) {
+        return rgb;
+    }
+    vec2 wd = g.sea.yz;
+    float speed = 2.0 + 3.0 * g.sea.x;
+    vec2 q = vec2(dot(p, wd) - t * speed, dot(p, vec2(-wd.y, wd.x)));
+    float n = value_noise(q / vec2(3.0, 9.0), 23u) * 0.6
+        + value_noise(q / vec2(1.2, 3.5) + vec2(t * 0.4, 0.0), 29u) * 0.4;
+    float life = value_noise(q / 40.0 + vec2(t * 0.05, 0.0), 31u);
+    float thr = 1.0 - 0.32 * caps * (0.4 + 0.6 * life);
+    float near_ = smoothstep(thr, thr + 0.06, n);
+    float mean = 0.18 * caps * caps;
+    float foam = mix(near_, mean, smoothstep(0.3, 1.5, foot));
+    return mix(rgb, foam_white(), foam);
+}
+
+// palette.wgsl `foam_white`, `ocean_foam`, `ocean_lod`, `ocean_surface`.
+vec3 foam_white() {
+    vec3 sky = mirrored_sky(vec3(0.0, 1.0, 0.0));
+    return vec3(min(dot(sky, vec3(0.3, 0.59, 0.11)) * 2.4, 0.92));
+}
+
+float ocean_foam(float foam, vec2 p, float t, float foot) {
+    vec2 wd = g.sea.yz;
+    vec2 q = vec2(dot(p, wd) - t * 0.6, dot(p, vec2(-wd.y, wd.x)));
+    float n = value_noise(q / vec2(2.5, 0.9), 37u) * 0.65 + value_noise(q / 0.45, 41u) * 0.35;
+    float fine = smoothstep(0.0, 0.18, foam - (1.0 - n) * 0.75);
+    float mean = smoothstep(0.05, 0.9, foam) * 0.55;
+    return mix(fine, mean, smoothstep(0.15, 0.6, foot));
+}
+
+float ocean_lod(float foot, float len) {
+    float n = float(textureSize(u_ocean_deriv, 0).x);
+    return log2(max(foot * n / len, 1.0));
+}
+
+vec4 ocean_surface(vec2 p, float foot) {
+    vec2 w = p + g.noise.xy;
+    vec4 d = vec4(0.0);
+    float foam = 0.0;
+    for (uint c = 0u; c < 3u; c++) {
+        float len = OCEAN_LENGTHS[c];
+        float lod = ocean_lod(foot, len);
+        d += textureLod(u_ocean_deriv, vec3(w / len, float(c)), lod);
+        if (c < 2u) {
+            foam += textureLod(u_ocean_disp, vec3(w / len, float(c)), lod).w;
+        }
+    }
+    float rise = 1.0;
+    if (g.ocean_mask.w != 0.0) {
+        vec2 uv = (p - g.ocean_mask.xy) / g.ocean_mask.z;
+        if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+            rise = textureLod(u_ocean_mask, uv, 0.0).g;
+        }
+    }
+    vec2 slope = vec2(d.x / max(1.0 + d.z, 0.2), d.y / max(1.0 + d.w, 0.2)) * rise;
+    return vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), clamp(foam * rise, 0.0, 1.0));
+}
+
+float water_patches(vec2 p, float t) {
+    float a = perlin(vec3(p.x / 640.0, t * 0.004, p.y / 640.0), int(NOISE_PERIOD / 640.0));
+    float b = perlin(vec3(p.x / 2560.0, t * 0.002 + 7.3, p.y / 2560.0), int(NOISE_PERIOD / 2560.0));
+    return clamp(0.6 * a + 0.8 * b, -1.0, 1.0);
+}
+
+vec2 water_hash(vec3 p) {
+    return fract(sin(vec2(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)))) * 43758.5453);
+}
+
+const float SPARKLE_LIFE = 3.0;
+const float GLITTER_CYCLE = 5.0;
+const float GLITTER_NEAR = 800.0;
+const float GLITTER_FAR = 4000.0;
+
+vec2 water_cell(vec2 c) {
+    return c - 4096.0 * floor(c / 4096.0);
+}
+
+float water_sparkle(vec2 p, vec3 v, vec3 n, vec3 l, float foot, float t) {
+    float cell = exp2(ceil(log2(max(foot * 2.0, 0.01))));
+    vec2 c = water_cell(floor(p / cell));
+    float age = t / SPARKLE_LIFE + water_hash(vec3(c, 41.0)).x;
+    vec2 h = water_hash(vec3(c, floor(age)));
+    vec2 tilt = (h - 0.5) * 0.35;
+    vec3 r = reflect(v, normalize(n + vec3(tilt.x, 0.0, tilt.y)));
+    float fade = sin(PI * fract(age));
+    float strength = 0.35 + 0.65 * water_hash(vec3(c, floor(age) + 0.5)).x;
+    return smoothstep(0.996, 0.9995, dot(r, l)) * fade * fade * strength;
+}
+
+float water_glitter(vec2 p, vec3 r, vec3 l, float across, float t, float rough) {
+    float cell = exp2(ceil(log2(max(across * 3.0, 0.01))));
+    vec2 k = floor(p / cell);
+    vec2 c = water_cell(k);
+    float age = t / GLITTER_CYCLE + water_hash(vec3(c, 17.0)).x;
+    float life = floor(age);
+    vec2 h = water_hash(vec3(c, life + 0.25));
+    vec2 at = (k + 0.25 + 0.5 * water_hash(vec3(c, life + 0.75))) * cell;
+    float dot_ = 1.0 - smoothstep(0.2 * cell, 0.4 * cell, distance(p, at));
+    float shown = sin(PI * clamp(2.0 * fract(age), 0.0, 1.0));
+    float toward = max(dot(r, l), 0.0);
+    float density = (0.012 + 0.05 * toward * toward) * rough;
+    float on = (h.y < density ? 1.0 : 0.0) * dot_;
+    float strength = 0.3 + 0.7 * fract(h.x * 13.0);
+    return on * shown * shown * strength * (0.35 + 0.65 * toward) * smoothstep(-0.02, 0.1, l.y);
+}
+
+// palette.wgsl `water_light`: no sun shadow maps here, the cloud shadows only.
+vec2 water_light(vec3 world) {
+    return vec2(clamp(1.0 - 4.0 * (1.0 - cloud_shadow(world)), 0.0, 1.0), 1.0);
+}
+
+// palette.wgsl `downwash`, `hover_wash`, `wake`.
+const float WASH_REACH = 5.0;
+const float WAKE_SECONDS = 3.0;
+const float WAKE_SPREAD = 7.0;
+
+vec3 hover_wash(vec2 off, float r, float s, float strength, float t, float foot) {
+    float d = length(off);
+    float reach = r * (1.6 + 1.8 * s);
+    if (d >= reach) { return vec3(0.0); }
+    vec2 dir = off / max(d, 1e-3);
+    float env = smoothstep(0.1 * r, 0.9 * r, d) * (1.0 - smoothstep(0.45 * reach, reach, d));
+    float gust = value_noise((off - dir * t * 4.0) / 3.0, 43u);
+    float k1 = TAU / 0.9;
+    float k2 = TAU / 2.4;
+    float fade1 = 1.0 - smoothstep(0.08 * 0.9, 0.4 * 0.9, foot);
+    float fade2 = 1.0 - smoothstep(0.08 * 2.4, 0.4 * 2.4, foot);
+    float arcs = value_noise(dir * 3.5 + vec2(d / 4.0 - t * 1.2, 0.0), 59u);
+    float rings = (0.16 * cos(k1 * (d - 3.0 * t) + gust * 6.0) * fade1
+        + 0.12 * cos(k2 * (d - 4.5 * t) + gust * 4.0) * fade2) * (0.2 + 1.6 * arcs * arcs);
+    vec2 q = (off - dir * t * 3.0) / 0.7;
+    float q0 = value_noise(q, 47u);
+    vec2 chop = vec2(value_noise(q + vec2(0.2, 0.0), 47u) - q0, value_noise(q + vec2(0.0, 0.2), 47u) - q0)
+        * 4.0 * fade1;
+    float k = env * strength * (0.4 + 1.2 * gust);
+    vec2 slope = dir * rings * k + chop * k;
+    float fine = value_noise((off - dir * t * 6.0) / 0.5, 53u);
+    float near = smoothstep(0.75, 0.95, gust * 0.6 + fine * 0.6);
+    float spray = mix(near, 0.25, smoothstep(0.2, 1.0, foot)) * env * strength * strength * 0.8;
+    return vec3(slope, spray);
+}
+
+vec3 wake(vec2 off, vec2 p, vec2 fwd, float speed, float r, float strength, float t, float foot) {
+    vec2 side = vec2(-fwd.y, fwd.x);
+    float behind = -dot(off, fwd);
+    float across = dot(off, side);
+    float lat = abs(across);
+    float age = behind / speed;
+    float width = r * 0.8 + WAKE_SPREAD * max(age, 0.0);
+    if (behind < -0.5 * r || age > WAKE_SECONDS || lat >= width) { return vec3(0.0); }
+    float env = smoothstep(-0.5 * r, 0.3 * r, behind) * pow(1.0 - age / WAKE_SECONDS, 1.5)
+        * (1.0 - smoothstep(0.35 * width, width, lat));
+    float fade1 = 1.0 - smoothstep(0.08 * 0.9, 0.4 * 0.9, foot);
+    float fade2 = 1.0 - smoothstep(0.08 * 2.4, 0.4 * 2.4, foot);
+    float gust = value_noise(p / 3.0 + vec2(t * 0.9, -t * 0.6), 43u);
+    float rings = (0.16 * cos(TAU / 0.9 * (lat - 3.0 * age) + gust * 6.0) * fade1
+        + 0.12 * cos(TAU / 2.4 * (lat - 4.5 * age) + gust * 4.0) * fade2) * (0.4 + gust);
+    vec2 q = p / 0.7 + vec2(t * 1.7, -t * 1.3);
+    float q0 = value_noise(q, 47u);
+    vec2 chop = vec2(value_noise(q + vec2(0.2, 0.0), 47u) - q0, value_noise(q + vec2(0.0, 0.2), 47u) - q0)
+        * 4.0 * fade1;
+    float k = env * strength * (0.5 + gust);
+    vec2 slope = side * sign(across) * rings * k + chop * k;
+    float fine = value_noise(p / 0.5 + vec2(0.0, t * 2.0), 53u) * 0.6
+        + value_noise(vec2(p.x + p.y, p.x - p.y) / 0.3 + vec2(t * 3.0, 0.0), 61u) * 0.4;
+    float core = (1.0 - smoothstep(0.0, 0.6 * width, lat)) * (1.0 - smoothstep(0.0, 1.2, age));
+    float near = smoothstep(0.6, 0.9, gust * 0.5 + fine * 0.7) + 0.25;
+    float spray = mix(near, 0.4, smoothstep(0.2, 1.0, foot)) * core * env * strength * strength;
+    return vec3(slope, spray);
+}
+
+vec3 downwash(vec3 world, vec2 p, float t, float foot) {
+    vec3 outv = vec3(0.0);
+    for (uint i = 0u; i < 2u; i++) {
+        vec4 w = g.downwash[i];
+        vec4 wv = g.wash_vel[i];
+        float r = w.w;
+        float h = w.y - world.y;
+        float s = 1.0 - h / (WASH_REACH * max(r, 1e-3));
+        if (r <= 0.0 || h <= 0.0 || s <= 0.0) { continue; }
+        float strength = s * sqrt(s);
+        vec2 off = world.xz - w.xz;
+        float speed = length(wv.xz);
+        float ring = wv.w > 0.5 ? 1.0 - smoothstep(8.0, 25.0, speed) : 0.0;
+        float trail = smoothstep(4.0, 15.0, speed);
+        if (ring > 0.0) { outv += hover_wash(off, r, s, strength, t, foot) * ring; }
+        if (trail > 0.0) { outv += wake(off, p, wv.xz / max(speed, 1e-3), speed, r, strength, t, foot) * trail; }
+    }
+    return vec3(outv.xy, min(outv.z, 0.85));
+}
+
+vec3 water_reflection(vec3 rgb, vec3 world, vec2 wave, vec3 dir, float foot, float across, float dark) {
+    vec3 v = normalize(dir);
+    vec2 p = world.xz + g.noise.xy;
+    float t = g.dots.y;
+    float m = water_patches(p, t);
+    float calm = mix(WATER_CALM, WATER_ROUGH * 0.8, smoothstep(2.0, 6.0, g.sea.x));
+    float rough = calm + (WATER_ROUGH - calm) * smoothstep(-0.6, 0.6, m);
+    vec3 n;
+    float foam = -1.0;
+    if (g.ocean.x > 0.5) {
+        vec4 o = ocean_surface(wave, foot);
+        n = o.xyz;
+        foam = o.w;
+    } else {
+        n = water_normal(p, t, foot, rough);
+    }
+    vec3 wash = downwash(world, p, t, foot);
+    n = normalize(n + vec3(-wash.x, 0.0, -wash.y));
+    vec3 r = reflect(v, n);
+    r.y = abs(r.y);
+    float f = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0);
+    float mirror = f * WATER_MIRROR * (0.8 + 0.4 * smoothstep(-0.6, 0.6, m));
+    vec3 c = mix(rgb * (1.0 + WATER_TINT * m), mirrored_sky(r), mirror);
+    vec2 lights = water_light(world);
+    float far = 1.0 - smoothstep(GLITTER_NEAR, GLITTER_FAR, length(dir));
+    float sun_hl = pow(max(dot(r, g.sun.xyz), 0.0), 250.0) * WATER_PATH
+        + water_sparkle(p, v, n, g.sun.xyz, foot, t) * WATER_SPARKLE
+        + water_glitter(p, r, g.sun.xyz, across, t, rough) * WATER_GLITTER * far;
+    float moon_hl = pow(max(dot(r, g.moon.xyz), 0.0), 250.0) * WATER_PATH
+        + water_sparkle(p, v, n, g.moon.xyz, foot, t) * WATER_SPARKLE
+        + water_glitter(p, r, g.moon.xyz, across, t, rough) * WATER_GLITTER * far;
+    c += (sun_hl * g.sun.w * sun_colour(g.sun.y) * lights.x
+        + moon_hl * g.moon.w * MOON_TINT * lights.y) * (1.0 - dark);
+    c = mix(c, foam_white(), wash.z);
+    if (foam >= 0.0) {
+        return mix(c, foam_white(), ocean_foam(foam, wave + g.noise.xy, t, foot));
+    }
+    return whitecaps(c, p, t, foot);
+}
+#endif
+
+#ifdef DOT
+// palette.wgsl `glow_colour`.
+const float GLOW_FALLOFF = 4.5;
+
+vec3 glow_colour(uint word, vec3 palette) {
+    switch ((word >> 14u) & 15u) {
+        case 1u: return mix(vec3(1.0, 0.5, 0.12), vec3(1.0, 0.74, 0.3), float((word >> 18u) & 15u) / 15.0);
+        case 2u: return vec3(0.85, 0.9, 1.0);
+        case 3u: return vec3(0.6, 1.0, 0.85);
+        case 4u: return mix(vec3(1.0, 0.58, 0.24), vec3(1.0, 0.78, 0.45), float((word >> 22u) & 7u) / 7.0);
+        case 5u: return vec3(0.75, 0.85, 1.0);
+        case 6u: return vec3(0.25, 1.0, 0.35);
+        case 7u: return vec3(0.3, 0.45, 1.0);
+        case 8u: return vec3(0.72, 0.35, 1.0);
+        default: return palette;
+    }
+}
+#else
+// palette.wgsl `city_windows`.
+const float WIN_STOREY = 3.0;
+const float WIN_BAY = 3.2;
+const float WIN_HOUSE_BAY = 4.8;
+const float WIN_CURTAIN_BAY = 1.6;
+const uint WIN_FLATS = 0u;
+const uint WIN_HOUSE = 1u;
+const uint WIN_CURTAIN = 2u;
+const vec2 WIN_HALF = vec2(0.4, 0.33);
+const vec2 WIN_HOUSE_HALF = vec2(0.17, 0.25);
+const vec2 WIN_CURTAIN_HALF = vec2(0.46, 0.36);
+const float WIN_CURTAIN_RUN = 9.0;
+const float WIN_CURTAIN_SILL = 0.56;
+const vec2 WIN_CURTAIN_LIT = vec2(0.25, 0.75);
+const float WIN_CURTAIN_COOL = 0.65;
+const float WIN_RUN = 4.0;
+const float WIN_SILL = 0.5;
+const vec2 WIN_LIT = vec2(0.2, 0.65);
+const vec2 WIN_HOUSE_LIT = vec2(0.1, 0.45);
+const float WIN_PATCH = 5.0;
+const float WIN_WALL_BIN = 40.0;
+const vec3 WIN_WARM = vec3(1.0, 0.62, 0.28);
+const vec3 WIN_COOL = vec3(0.7, 0.82, 1.0);
+const float WIN_COOL_SHARE = 0.3;
+const float WIN_GLOW = 1.1;
+const float WIN_FAR = 0.12;
+const vec3 WIN_PANE = vec3(0.025, 0.07, 0.22);
+const vec3 WIN_TINT = vec3(0.45, 0.65, 1.0);
+const vec3 WIN_CURTAIN_PANE = vec3(0.02, 0.09, 0.12);
+const vec3 WIN_CURTAIN_TINT = vec3(0.4, 0.68, 0.8);
+const float WIN_PANE_FAR = 0.6;
+
+const float WALL_ANGLES = 2048.0;
+
+vec4 city_windows(vec3 world, vec3 face, uint angle, uint style) {
+    if (abs(normalize(face).y) > 0.3) {
+        return vec4(0.0);
+    }
+    bool few = style == WIN_HOUSE;
+    bool curtain = style == WIN_CURTAIN;
+    float bay = curtain ? WIN_CURTAIN_BAY : few ? WIN_HOUSE_BAY : WIN_BAY;
+    vec2 hw = curtain ? WIN_CURTAIN_HALF : few ? WIN_HOUSE_HALF : WIN_HALF;
+    vec2 lit_share = curtain ? WIN_CURTAIN_LIT : few ? WIN_HOUSE_LIT : WIN_LIT;
+    float run_bays = curtain ? WIN_CURTAIN_RUN : few ? 1.0 : WIN_RUN;
+    float sill = curtain ? WIN_CURTAIN_SILL : WIN_SILL;
+    float cool = curtain ? WIN_CURTAIN_COOL : WIN_COOL_SHARE;
+    vec3 p = world + g.city_origin.xyz;
+    float a = float(angle) / WALL_ANGLES * 6.2831853;
+    vec2 nh = vec2(cos(a), sin(a));
+    vec2 t = vec2(-nh.y, nh.x);
+    vec2 cell = vec2(dot(p.xz, t) / bay, p.y / WIN_STOREY);
+    ivec2 ci = ivec2(floor(cell));
+    uint wall = uint(int(floor(dot(p.xz, nh) / WIN_WALL_BIN)) + 0x4000) * 4u + uint(dot(nh, vec2(1.0, 2.0)) + 3.0);
+    ivec2 patch_ = ivec2(floor(cell / WIN_PATCH));
+    float share = mix(lit_share.x, lit_share.y, value_hash(patch_.x, patch_.y, wall ^ 0x51u));
+    int stagger = int(value_hash(0, ci.y, wall ^ 0x3Cu) * run_bays);
+    int run = int(floor(float(ci.x + stagger) / run_bays));
+    float h = value_hash(run, ci.y, wall);
+    float h2 = value_hash(ci.y, run, wall ^ 0xA7u);
+    float lit = h < share ? 1.0 : 0.0;
+    vec3 tint = (h2 < cool ? WIN_COOL : WIN_WARM) * (0.5 + 0.5 * fract(h2 * 7.0));
+    vec2 aa = max(fwidth(cell), vec2(1e-4));
+    vec2 off = abs(fract(cell) - vec2(0.5, sill));
+    vec2 k = smoothstep(vec2(0.6), vec2(1.5), aa);
+    vec2 inside = vec2(
+        1.0 - smoothstep(hw.x - aa.x, hw.x + aa.x, off.x),
+        1.0 - smoothstep(hw.y - aa.y, hw.y + aa.y, off.y));
+    vec2 cover = mix(inside, 2.0 * hw, k);
+    float far = max(k.x, k.y);
+    vec3 light = mix(lit * tint, share * mix(WIN_WARM, WIN_COOL, cool) * 0.75 * WIN_FAR, far);
+    float pane = mix(1.0, WIN_PANE_FAR, far);
+    return vec4(light * WIN_GLOW / pane, cover.x * cover.y * pane);
+}
+#endif
+
 vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     vec3 dir = v_world - eye_pos();
     bool modern = g.params.w != 0.0;
@@ -1129,6 +1768,11 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     if (g.sky_fx.w != 0.0 && dir.y < 0.0 && eye.y > 0.0) {
         bg = sand_dots(bg, eye.xz + dir.xz * (eye.y / -dir.y), foot, gdx, gdy, modern);
     }
+#ifdef DETAIL
+    if (dir.y < 0.0 && eye.y > 0.0) {
+        bg = ground_detail(bg, eye + dir * (eye.y / -dir.y), foot, 0u);
+    }
+#endif
     bool ground_lit = false;
 #ifdef LIT
     uint flags = uint(g.ambient.w);
@@ -1190,7 +1834,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     uint hi = (v_word >> 8u) & 0xFFu;
     uint lo = v_word & 0xFFu;
 #ifdef DOT
-    lo = v_dot_colour;
+    lo = v_dot_colour & 0xFFu;
 #endif
     if ((uint(g.light_info.w) & 4u) != 0u) {
         return vec4(pal(haze(lo, v_fog)), 1.0);
@@ -1222,9 +1866,17 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     } else {
         rgb = modern ? (pal(lo) + pal(hi)) * 0.5 : pal(((px.x + px.y) & 1u) == 1u ? hi : lo);
     }
-    if ((u_flags & FLAG_WATER) != 0u) {
+    // The water's dots, the low-power stand-in for its reflections (`REFLECT`).
+    if ((u_flags & FLAG_WATER) != 0u && g.reflections.y == 0.0) {
         rgb = water_dots(rgb, v_world, face, foot, gdx, gdy, modern);
     }
+#ifdef DETAIL
+    if (!is_line && (v_warm & 39u) == 0u && (u_flags & FLAG_WATER) == 0u
+        && ((v_warm & 264u) != 0u || v_world.y < 1.0)
+        && abs(normalize(face).y) > 0.8) {
+        rgb = ground_detail(rgb, v_world, foot, (v_warm >> 6u) & 3u);
+    }
+#endif
     if (!is_line && (v_warm & 8u) != 0u) {
         rgb = rgb * hill_shade(face, dir);
     }
@@ -1248,12 +1900,46 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         }
         rgb = rgb * (1.0 - dark);
     }
+#ifdef REFLECT
+    if (g.reflections.x != 0.0 && !is_line && hi == 0xFFu && (lo == 0x90u || lo == 0x91u)) {
+        rgb = glass_reflection(rgb, face, dir, dark);
+    }
+    if (g.reflections.y != 0.0 && !is_line && (u_flags & FLAG_WATER) != 0u) {
+        vec2 wave = (u_flags & FLAG_OCEAN) != 0u ? v_ocean.xy : v_world.xz;
+        rgb = water_reflection(rgb, v_world, wave, dir, foot, min(length(gdx), length(gdy)), dark);
+    }
+#endif
+#ifndef DOT
+    if (!is_line && (v_warm & 512u) != 0u && g.city.z > 0.0 && !recon_view()) {
+        bool glass = hi == 0xFFu && (lo == 0x90u || lo == 0x91u);
+        uint style = glass ? WIN_CURTAIN : (v_warm & 64u) != 0u ? WIN_HOUSE : WIN_FLATS;
+        vec4 win = city_windows(v_world, face, (v_warm >> 16u) & 0x7FFu, style);
+        // Blue panes mirroring the sky (palette.wgsl), the curtain walls' darker and greener.
+        vec3 pane = (glass ? WIN_CURTAIN_PANE : WIN_PANE) * shade(face, dir) * (1.0 - dark);
+#ifdef REFLECT
+        if (g.reflections.x != 0.0) {
+            pane = glass_reflection(pane, face, dir, dark) * (glass ? WIN_CURTAIN_TINT : WIN_TINT);
+        }
+#endif
+        rgb = mix(rgb, pane, win.a);
+        rgb += win.rgb * win.a * g.city.x;
+    }
+#endif
     float dl = length(dir);
     if (!is_line) {
         rgb = ground_mist(rgb * cloud_shadow(v_world), v_world, dl);
     }
     float alpha = 1.0;
 #ifdef DOT
+    // A glowing lamp (palette.wgsl): its light through the storm haze and the whiteout, its
+    // falloff as a negative alpha for `main` to scale it by.
+    if (v_dot_uv.z < 0.0) {
+        vec3 nd = dir / max(dl, 1e-3);
+        vec3 c = glow_colour(v_dot_colour, rgb);
+        vec3 seen = whiteout(storm_haze(c, nd, dl), dl) - whiteout(storm_haze(vec3(0.0), nd, dl), dl);
+        float r2 = dot(v_dot_uv.xy, v_dot_uv.xy);
+        return vec4(max(seen, vec3(0.0)), min(-exp(-GLOW_FALLOFF * r2) * -v_dot_uv.z, -1e-6));
+    }
     if (v_dot_uv.z > 1.0) {
         float r = (length(v_dot_uv.xy) * v_dot_uv.z - 1.0) / (v_dot_uv.z - 1.0);
         float k = clamp(1.0 - r, 0.0, 1.0);
@@ -1270,6 +1956,28 @@ void main() {
     float foot = length(fwidth(v_world));
     vec2 gdx = dFdx(v_world.xz);
     vec2 gdy = dFdy(v_world.xz);
+    // The waves' mesh only over the open water and not where the finer level is (reaching one
+    // of its cells into it: multisampling drops a fragment's samples by the pixel's centre);
+    // the flat sea not under the mesh (palette.wgsl `fragment`).
+    if ((u_flags & FLAG_OCEAN) != 0u) {
+        if (ocean_mask_at(v_ocean.xy).x < 0.5) {
+            discard;
+        }
+        uint level = uint(v_ocean.z + 0.5);
+        if (level > 0u) {
+            float half_ = (OCEAN_HALF - 1.0) * OCEAN_CELL0 * exp2(float(level - 1u));
+            if (all(lessThan(abs(v_ocean.xy - ocean_level_centre(level - 1u)), vec2(half_)))) {
+                discard;
+            }
+        }
+    } else if ((u_flags & FLAG_WATER) != 0u && g.ocean.z > 0.5) {
+        uint last = OCEAN_LEVELS - 1u;
+        float half_ = (OCEAN_HALF - 0.5) * OCEAN_CELL0 * exp2(float(last));
+        vec2 p = v_world.xz;
+        if (all(lessThan(abs(p - ocean_level_centre(last)), vec2(half_))) && ocean_mask_at(p).x >= 0.5) {
+            discard;
+        }
+    }
 #ifdef BACKGROUND
     // The background sphere: the ground plane (y = 0) where the view ray meets it (the
     // desert's specks).
@@ -1292,10 +2000,15 @@ void main() {
         }
 #endif
         vec4 c = shade_fragment(face, sky_px, foot, gdx, gdy);
-        o_colour = vec4(flir(c.rgb), c.a);
+        o_colour = c.a < 0.0 ? vec4(flir(c.rgb) * -c.a, 0.0) : vec4(flir(c.rgb), c.a);
         return;
     }
     vec4 c = shade_fragment(face, sky_px, foot, gdx, gdy);
+    // A glowing lamp: premultiplied by its falloff, alpha 0, added to what is behind it.
+    if (c.a < 0.0) {
+        o_colour = vec4(retro(nvg(c.rgb), gl_FragCoord.xy) * -c.a, 0.0);
+        return;
+    }
     vec3 glare = sun_glare(v_world - eye_pos());
     o_colour = vec4(retro(nvg(c.rgb + glare * c.a), gl_FragCoord.xy), c.a);
 }

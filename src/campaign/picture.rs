@@ -6,7 +6,7 @@
 use bevy_egui::egui;
 use stealth_campaign::{CampaignState, Side, SiteKind};
 use stealth_i18n::t;
-use stealth_sim::aaa::{GroundKind, SamBattery};
+use stealth_sim::aaa::{GroundKind, M_PER_MAP, SamBattery};
 use stealth_sim::{AircraftKind, Sim, fflags, oflags};
 
 use super::unit_view::UnitRef;
@@ -65,6 +65,8 @@ pub struct Defence {
     pub kind: GroundKind,
     /// The player at its console.
     pub manned: Option<u8>,
+    /// Its supplies cut (`stealth_sim::aaa::CUT_POWER`, `CUT_FUEL`).
+    pub cut: u8,
 }
 
 /// A tank or an infantry fighting vehicle, friendly or seen.
@@ -80,6 +82,74 @@ pub struct Vehicle {
     pub heading: Option<f32>,
 }
 
+/// A strategic facility of either side (the enemy's are known: they are watched from afar).
+#[derive(Clone)]
+pub struct FacilityMark {
+    pub kind: stealth_campaign::FacilityKind,
+    pub x: i32,
+    pub y: i32,
+    pub blue: bool,
+    /// Seconds until it is rebuilt (None: it stands).
+    pub back_in: Option<f64>,
+    /// Its place's name.
+    pub place: String,
+}
+
+/// A supply convoy on the road: its vehicles (head first) and its way still to drive to the
+/// base (map units).
+pub struct SupplyConvoy {
+    pub vehicles: Vec<Vehicle>,
+    pub route: Vec<(i32, i32)>,
+}
+
+/// Map units (x east, y south) of a point in metres.
+fn map_of(e: f64, n: f64) -> (i32, i32) {
+    ((e / M_PER_MAP) as i32, 0x8000 - (n / M_PER_MAP) as i32)
+}
+
+/// The supply convoys of the simulation, with their ways on from their heads.
+pub fn supply_convoys(sim: &Sim) -> Vec<SupplyConvoy> {
+    sim.convoys()
+        .iter()
+        .filter(|c| c.supply)
+        .filter_map(|c| {
+            let vehicles: Vec<Vehicle> = c
+                .units
+                .iter()
+                .map(|&k| k as usize)
+                .filter(|&k| sim.units().get(k).is_some_and(|u| !u.destroyed))
+                .map(|k| {
+                    let u = sim.units()[k];
+                    Vehicle {
+                        index: k,
+                        x: u.x,
+                        y: u.y,
+                        kind: u.kind,
+                        blue: sim.aaa_blue(k),
+                        heading: u.fine.map(|f| f.heading),
+                    }
+                })
+                .collect();
+            let head = sim.units()
+                [*c.units.iter().find(|&&k| !sim.units()[k as usize].destroyed)? as usize];
+            let m = head.metres();
+            // The route from the point nearest the head on.
+            let next = c
+                .route
+                .iter()
+                .enumerate()
+                .min_by(|a, b| {
+                    let d = |p: &[f64; 2]| (p[0] - m[0]).hypot(p[1] - m[1]);
+                    d(a.1).total_cmp(&d(b.1))
+                })
+                .map_or(0, |(i, _)| i);
+            let mut route = vec![(head.x, head.y)];
+            route.extend(c.route[next..].iter().map(|p| map_of(p[0], p[1])));
+            Some(SupplyConvoy { vehicles, route })
+        })
+        .collect()
+}
+
 #[derive(Default)]
 pub struct Picture {
     pub friendly: Vec<Aircraft>,
@@ -91,11 +161,17 @@ pub struct Picture {
     pub armour: Vec<Vehicle>,
     /// The friendly convoys' ways still to drive (map units), to the place they attack.
     pub columns: Vec<Vec<(i32, i32)>>,
+    /// The enemy's supply convoys on the roads (always known: the roads are watched).
+    pub supply: Vec<SupplyConvoy>,
+    /// The supply roads cut: where their bridges came down (map units).
+    pub cuts: Vec<(i32, i32)>,
+    /// The strategic facilities.
+    pub facilities: Vec<FacilityMark>,
     /// The player in the air.
     pub player: Option<(i32, i32)>,
 }
 
-fn near(ax: i32, ay: i32, bx: i32, by: i32, r: i32) -> bool {
+pub fn near(ax: i32, ay: i32, bx: i32, by: i32, r: i32) -> bool {
     stealth_campaign::dist(ax - bx, ay - by) < r
 }
 
@@ -212,9 +288,14 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
         if u.destroyed {
             continue;
         }
+        // A supply convoy's vehicles: drawn with their convoy; the strategic facilities from the
+        // campaign's list.
+        if u.kind.supply() || u.kind.structure() {
+            continue;
+        }
         // Armour, and the guns with a convoy: the enemy's only while seen.
         let moving = sim.unit_moving(k);
-        if u.kind.armour() || moving && u.kind == GroundKind::Zsu {
+        if u.kind.armour() || moving && matches!(u.kind, GroundKind::Zsu | GroundKind::Zsu572) {
             let blue = sim.aaa_blue(k);
             if blue || sim.unit_seen_by(k, true) {
                 let heading = moving.then(|| u.fine.map(|f| f.heading)).flatten();
@@ -243,7 +324,8 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
                     | GroundKind::DroneCenter
             ) {
                 let manned = sim.manned_by(k);
-                pic.defences.push(Defence { index: k, x: u.x, y: u.y, kind: u.kind, manned });
+                let cut = u.cut;
+                pic.defences.push(Defence { index: k, x: u.x, y: u.y, kind: u.kind, manned, cut });
             }
             continue;
         }
@@ -257,7 +339,88 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
     for v in state.convoys.iter().filter(|v| v.side == Side::Blue && v.active()) {
         pic.columns.push(v.route_left());
     }
+    pic.supply = supply_convoys(sim);
+    if let Some(net) = sim.road_net() {
+        pic.cuts = state
+            .cut_roads
+            .iter()
+            .filter_map(|&k| net.edges.get(k)?.arch)
+            .map(|(x, y, _)| map_of(x, y))
+            .collect();
+    }
+    pic.facilities = state
+        .facilities
+        .iter()
+        .filter_map(|f| {
+            let side = state.facility_side(f);
+            (side != Side::Neutral).then(|| FacilityMark {
+                kind: f.kind,
+                x: f.x,
+                y: f.y,
+                blue: side == Side::Blue,
+                back_in: f.back_at.map(|t| (t - state.clock).max(0.0)),
+                place: f
+                    .place
+                    .and_then(|p| state.place(p))
+                    .map_or(String::new(), |p| p.name.clone()),
+            })
+        })
+        .collect();
     pic
+}
+
+/// A strategic facility's symbol (an APP-6 installation), faded and crossed out while it is
+/// destroyed.
+pub(super) fn facility(painter: &egui::Painter, p: egui::Pos2, f: &FacilityMark, k: f32) {
+    use stealth_campaign::FacilityKind as F;
+    let icon = match f.kind {
+        F::AmmoStorage => Icon::Ammunition,
+        F::FuelDepot => Icon::Fuel,
+        F::PowerPlant => Icon::Power,
+        F::DroneFactory | F::TankFactory => Icon::Production,
+        F::Headquarters => Icon::Headquarters,
+    };
+    let aff = if f.blue { Affiliation::Friend } else { Affiliation::Hostile };
+    let alpha = if f.back_in.is_some() { 0.45 } else { 1.0 };
+    Symbol::new(aff, Dimension::Installation, icon).draw(painter, p, k, alpha);
+    // The drone factory: the drone's V over its roof.
+    if f.kind == F::DroneFactory {
+        let ink = egui::Stroke::new((1.2 * k).max(0.8), egui::Color32::BLACK.gamma_multiply(alpha));
+        let at = |x: f32, y: f32| p + egui::vec2(x, y) * k;
+        painter.add(egui::Shape::line(vec![at(-2.0, -1.5), at(0.0, 0.0), at(2.0, -1.5)], ink));
+    }
+    if f.back_in.is_some() {
+        let stroke = egui::Stroke::new(2.0 * k.max(1.0), MISSILE_RED);
+        let d = 6.0 * k;
+        painter.line_segment([p + egui::vec2(-d, -d), p + egui::vec2(d, d)], stroke);
+        painter.line_segment([p + egui::vec2(-d, d), p + egui::vec2(d, -d)], stroke);
+    }
+}
+
+/// A supply truck (a box over two wheels) or a technical (a box with a gun's stroke); APP-6: a
+/// supply unit or an air defence gun, `k` its size.
+pub(super) fn truck(painter: &egui::Painter, p: egui::Pos2, v: &Vehicle, k: f32) {
+    if app6() {
+        let side = if v.blue { Affiliation::Friend } else { Affiliation::Hostile };
+        let icon = if v.kind.truck() { Icon::Supply } else { Icon::AirDefenceGun };
+        let mut sym = Symbol::new(side, Dimension::Ground, icon);
+        if let Some(h) = v.heading {
+            sym = sym.heading(h);
+        }
+        sym.draw(painter, p, k, 1.0);
+        return;
+    }
+    let col = if v.blue { FRIENDLY_BLUE } else { MISSILE_RED };
+    let stroke = egui::Stroke::new(1.2, col);
+    let r = egui::Rect::from_center_size(p - egui::vec2(0.0, 1.0), egui::vec2(7.0, 4.0));
+    painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
+    if v.kind.truck() {
+        painter.circle_filled(p + egui::vec2(-2.0, 2.5), 1.2, col);
+        painter.circle_filled(p + egui::vec2(2.0, 2.5), 1.2, col);
+    } else {
+        painter.line_segment([p + egui::vec2(0.0, -3.0), p + egui::vec2(3.0, -6.0)], stroke);
+        painter.rect_filled(r, 0.0, col);
+    }
 }
 
 /// A tank or an infantry fighting vehicle: a filled box (crossed for the infantry), its
@@ -381,6 +544,37 @@ pub fn draw(
             painter.circle_stroke(c, map_draw::halo(9.0) * k, egui::Stroke::new(1.5, GREEN));
             tip.line(t!("mt-manned"));
         }
+        match d.cut {
+            0 => {}
+            3 => {
+                tip.line(t!("mt-offline"));
+            }
+            1 => {
+                tip.line(t!("mt-no-power"));
+            }
+            _ => {
+                tip.line(t!("mt-no-fuel"));
+            }
+        }
+    }
+    if layers.shows(Layer::Facilities) {
+        for f in &pic.facilities {
+            let c = at(f.x, f.y);
+            let mark = f.clone();
+            scaled(c, &|p, c| facility(p, c, &mark, 0.8));
+            let colour = if f.blue { FRIENDLY_BLUE } else { MISSILE_RED };
+            let tip = tips.add(c, t!(f.kind.name_id()), &f.place, colour);
+            let mark = f.clone();
+            tip.symbol(move |p, c| facility(p, c, &mark, 0.8));
+            match f.back_in {
+                Some(s) => {
+                    tip.line(t!("mt-facility-down", mins = (s / 60.0).ceil() as i64));
+                }
+                None => {
+                    tip.line(t!("mt-facility-up"));
+                }
+            }
+        }
     }
     for s in pic.sams.iter().filter(|s| layers.shows_type(&s.name)) {
         let c = at(s.x, s.y);
@@ -436,6 +630,35 @@ pub fn draw(
             if !v.blue {
                 tip.line(t!("mt-in-sight"));
             }
+        }
+    }
+    if layers.shows(Layer::Supply) {
+        // The enemy's supply convoys: their way on to the base, faint, and their vehicles.
+        for s in &pic.supply {
+            let faint = egui::Stroke::new(1.0, MISSILE_RED.gamma_multiply(0.45));
+            let pts: Vec<egui::Pos2> = s.route.iter().map(|&(x, y)| at(x, y)).collect();
+            painter.extend(egui::Shape::dashed_line(&pts, faint, 3.0, 3.0));
+            for v in &s.vehicles {
+                let p = at(v.x, v.y);
+                let ink = lit(UnitRef::Aaa(v.index));
+                scaled(p, &|pa, p| map_draw::marked(pa, ink, || truck(pa, p, v, 0.6)));
+                let kind =
+                    if v.kind.truck() { t!("mt-enemy-truck") } else { t!("mt-enemy-technical") };
+                let colour = if v.blue { FRIENDLY_BLUE } else { MISSILE_RED };
+                let v = *v;
+                tips.add(p, kind, v.kind.name(), colour).symbol(move |p, c| truck(p, c, &v, 0.6));
+            }
+        }
+    }
+    if layers.shows(Layer::Supply) {
+        // A cut road: a red cross over its bridge.
+        for &(x, y) in &pic.cuts {
+            let c = at(x, y);
+            let stroke = egui::Stroke::new(2.5 * k.max(1.0), MISSILE_RED);
+            let d = 6.0 * k.max(1.0);
+            painter.line_segment([c + egui::vec2(-d, -d), c + egui::vec2(d, d)], stroke);
+            painter.line_segment([c + egui::vec2(-d, d), c + egui::vec2(d, -d)], stroke);
+            tips.add(c, t!("mt-road-cut"), "", MISSILE_RED);
         }
     }
     for g in &pic.guns {
@@ -639,6 +862,26 @@ pub fn legend(ui: &mut egui::Ui, layers: &mut MapLayers, pic: Option<&Picture>) 
         vehicle(p, c0 - egui::vec2(dx, 0.0), &tank(true), k);
         vehicle(p, c0 + egui::vec2(dx, 0.0), &ifv(false), k);
     });
+    layers.legend(ui, Layer::Facilities, t!("pic-facilities"), |p, c0| {
+        let mark = |kind, blue| FacilityMark {
+            kind,
+            x: 0,
+            y: 0,
+            blue,
+            back_in: None,
+            place: String::new(),
+        };
+        let (blue, red) = (
+            mark(stealth_campaign::FacilityKind::PowerPlant, true),
+            mark(stealth_campaign::FacilityKind::Headquarters, false),
+        );
+        facility(p, c0 - egui::vec2(7.5, 0.0), &blue, 0.6);
+        facility(p, c0 + egui::vec2(7.5, 0.0), &red, 0.6);
+    });
+    let lorry = Vehicle { kind: GroundKind::ArmyTruck, ..tank(false) };
+    layers.legend(ui, Layer::Supply, t!("pic-supply"), |p, c0| {
+        truck(p, c0, &lorry, if app6() { 0.65 } else { 1.0 });
+    });
     layers.legend(ui, Layer::Guns, t!("pic-guns-known"), |p, c0| {
         if app6() {
             gun(p, c0 - egui::vec2(7.5, 0.0), GroundKind::Zsu, 0.65);
@@ -693,7 +936,7 @@ pub fn pick(
     for g in &pic.guns {
         consider(screen(g.x, g.y), UnitRef::Aaa(g.index), g.kind.name().to_string());
     }
-    for v in &pic.armour {
+    for v in pic.armour.iter().chain(pic.supply.iter().flat_map(|s| &s.vehicles)) {
         consider(screen(v.x, v.y), UnitRef::Aaa(v.index), v.kind.name().to_string());
     }
     for d in &pic.defences {

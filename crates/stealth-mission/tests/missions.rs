@@ -78,10 +78,13 @@ fn random_missions_do_not_panic() {
                 pilot: "Capt. Test".into(),
                 weather: if i % 3 == 0 { None } else { Some(stealth_mission::Sky::Clear) },
                 cloud_cover: None,
+                wind: None,
                 start_hour: None,
                 moon: None,
                 helicopter: i % 4 == 1,
                 land_bases: false,
+                free_flight: false,
+                ..Default::default()
             };
             let seed = if i % 2 == 0 { Seed::Srand(next() as u16) } else { Seed::Holdrand(next()) };
             let m = generate(data, &s, seed).unwrap_or_else(|e| panic!("{s:?} {seed:?}: {e}"));
@@ -135,7 +138,7 @@ fn helicopter_missions_are_short() {
     let km = |a: MapPoint, b: MapPoint| {
         (((a.x - b.x) as f64).powi(2) + ((a.y - b.y) as f64).powi(2)).sqrt() * 15.625 / 1000.0
     };
-    for theater in 0..data.theaters.len() {
+    for (theater, name) in THEATER_NAMES.iter().enumerate().take(data.theaters.len()) {
         let mut longest: f64 = 0.0;
         let (mut n, mut forward, mut total) = (0, 0, 0.0);
         for seed in 0..40u16 {
@@ -168,7 +171,7 @@ fn helicopter_missions_are_short() {
         }
         eprintln!(
             "{}: mean {:.0} km, longest {longest:.0} km, forward {forward}/{n}",
-            THEATER_NAMES[theater],
+            name,
             total / n as f64
         );
         all += total / n as f64;

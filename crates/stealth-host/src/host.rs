@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use stealth_campaign::weather::Forecast;
 use stealth_campaign::{
     AiAirframe, Aircraft, CampaignEvent, CampaignSetup, CampaignState, Command, DefenceKind,
-    DefenceStock, FighterTask, Objective, PlaceId, PlayerId, Report, RoutePoint, Side, Sortie,
-    SortieEnd, SortieRecord,
+    DefenceStock, FighterTask, LeftCargo, Objective, PlaceId, PlayerId, Report, RoutePoint, Side,
+    Sortie, SortieEnd, SortieRecord,
 };
 use stealth_i18n::{Text, text};
 use stealth_mission::{GameData, Mission};
@@ -25,6 +25,11 @@ use crate::rules::Rules;
 
 /// Seconds between the friendly aircraft's looks for enemy radars.
 const SPOT_EVERY: f64 = 1.0;
+/// A destroyed tile object this close (m) to a supply road's bridge span is that span; the
+/// vehicles this close to its middle (m) go down with it (half the Kerch arch's 227 m, and a
+/// little).
+const ROAD_ARCH_MATCH: f64 = 100.0;
+const ROAD_ARCH_FALL: f64 = 130.0;
 /// The take-off formation of coop players on a runway (world units, ~0.49 m): the step back
 /// between the rows and the columns' offset left and right of the centre line.
 const STEP_BACK: i32 = 0x80;
@@ -71,6 +76,9 @@ pub enum HostEvent {
 pub struct Stores {
     pub stations: Vec<(i32, i32)>,
     pub select: usize,
+    /// The real F-117A's loadout (two bays, no cannon): taking an F-117A sortie only.
+    #[serde(default)]
+    pub realistic: bool,
 }
 
 pub struct Host {
@@ -95,6 +103,17 @@ pub struct Host {
     landed: Vec<(PlayerId, u16)>,
     /// The ground munition each AI strike aircraft (campaign tag) took off with.
     pub(crate) ground_loads: Vec<(u32, stealth_campaign::Munition)>,
+    /// The missile strikes' launchers in the simulation (strike id, ground unit).
+    launchers: Vec<(u32, usize)>,
+    /// Reports the host's own calls raised, handed to the campaign with the next tick's.
+    pending: Vec<Report>,
+    /// The strategic facilities' buildings in the simulation (facility id, ground unit).
+    pub(crate) facility_units: Vec<(u32, usize)>,
+    /// The areas without fuel the simulation was given, the seconds since the air defence's
+    /// power and fuel were looked at, and whether a facility changed meanwhile.
+    pub(crate) dry: Vec<stealth_sim::ground::DryArea>,
+    pub(crate) grid_timer: f64,
+    pub(crate) grid_due: bool,
 }
 
 impl Host {
@@ -138,6 +157,12 @@ impl Host {
             magazine_timer: 0.0,
             landed: Vec::new(),
             ground_loads: Vec::new(),
+            launchers: Vec::new(),
+            pending: Vec::new(),
+            facility_units: Vec::new(),
+            dry: Vec::new(),
+            grid_timer: 0.0,
+            grid_due: true,
         }
     }
 
@@ -146,9 +171,27 @@ impl Host {
         self.landed.iter().find(|l| l.0 == player).map(|l| l.1)
     }
 
+    /// The supply road a destroyed tile object cuts: a bridge's span on it came down (its
+    /// trucks on the span go down with it, those still to cross it turn back).
+    fn road_cut_by(&self, sim: &mut Sim, t: &stealth_sim::TileDamage) -> Option<usize> {
+        if t.shape & 0x100 == 0 {
+            return None;
+        }
+        let net = self.state.road_net()?;
+        let at = sim.tile_metres(t)?;
+        let edge = net.arch_near((t.shape & 0xFF) as u8, at[0], at[1], ROAD_ARCH_MATCH)?;
+        let (x, y, _) = net.edges[edge].arch?;
+        sim.cut_supply([x, y], ROAD_ARCH_FALL);
+        Some(edge)
+    }
+
     /// The simulation for this campaign (the host's; a client's mirror is built the same way).
     pub fn new_sim(&self, data: &stealth_sim::SimData) -> Sim {
-        Sim::with_options(data, &self.mission, self.rules.sim_options())
+        let water = match self.state.terrain.0.clone() {
+            Some(t) => stealth_sim::aaa::Water::new(move |x, y| t.is_water(x, y)),
+            None => Default::default(),
+        };
+        Sim::with_water(data, &self.mission, self.rules.sim_options(), water)
     }
 
     /// The simulation is made to match the campaign (once, on the first frame).
@@ -166,6 +209,7 @@ impl Host {
         for &o in &world.intel {
             sim.set_intel(o as usize, true);
         }
+        sim.set_blue_garrison(self.state.garrison_extra());
         for p in &self.state.places {
             if p.owner != Side::Neutral {
                 let blue = p.owner == Side::Blue;
@@ -175,9 +219,18 @@ impl Host {
                 sim.wreck_armour(p.x, p.y, blue, p.armour_lost as usize);
             }
         }
+        self.place_facilities(sim);
+        // The supply roads' bridges brought down earlier stay down.
+        if let Some(net) = self.state.road_net() {
+            for &k in &self.state.cut_roads {
+                if let Some((x, y, shape)) = net.edges.get(k).and_then(|e| e.arch) {
+                    sim.wreck_tile_at(shape, [x, y]);
+                }
+            }
+        }
         // The convoys go on from where they were; those that stopped stand there.
         for (id, side, units, route, moving) in self.state.convoys_to_place() {
-            sim.spawn_convoy(id, side == Side::Blue, &glue::convoy_kinds(side, &units), &route);
+            sim.spawn_convoy(id, side == Side::Blue, &glue::convoy_kinds(id, side, &units), &route);
             if !moving {
                 sim.end_convoy(id);
             }
@@ -187,9 +240,20 @@ impl Host {
             sim.place_battery(b.x, b.y);
         }
         // The new sites the players supplied stand again.
-        for d in self.state.deployments.iter().filter(|d| d.built) {
-            let (x, y) = d.unit_at();
-            glue::place_site(sim, d.kind, x, y);
+        let built: Vec<(u32, stealth_campaign::DefenceKind, (i32, i32))> = self
+            .state
+            .deployments
+            .iter()
+            .filter(|d| d.built)
+            .map(|d| (d.id, d.kind, d.unit_at()))
+            .collect();
+        for (id, kind, (x, y)) in built {
+            // A launch site's launcher fires as its strikes say (by the site's id).
+            if let Some(unit) = glue::place_site(sim, kind, x, y) {
+                self.launchers.retain(|l| l.0 != id);
+                self.launchers.push((id, unit));
+                self.pending.push(Report::LauncherPlaced { strike: id, unit: unit as u32 });
+            }
         }
         let stocks: Vec<SavedStock> = self
             .state
@@ -202,6 +266,7 @@ impl Host {
                 stock: s.stock,
                 stock2: s.stock2,
                 stock3: s.stock3,
+                stock4: s.stock4,
             })
             .collect();
         sim.restore_stocks(&stocks);
@@ -262,12 +327,31 @@ impl Host {
         {
             return Err(why);
         }
-        let events = self.state.apply(player, Command::TakeMission { offer, base, aircraft })?;
+        let realistic = stores.as_ref().is_some_and(|s| s.realistic);
+        let events =
+            self.state.apply(player, Command::TakeMission { offer, base, aircraft, realistic })?;
         // Off to fly: his console is unmanned.
         sim.leave_station(player.0);
         let out = self.apply(sim, events);
         self.load_stores(sim, &out, stores, true);
         Ok(out)
+    }
+
+    /// The player who just took a mission takes an AI wingman of his aircraft along: its
+    /// stores (his, again) come out of his base's stock, and it joins him once he is up.
+    pub fn take_wingman(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        aircraft: Aircraft,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let Some(base) = self.state.sortie(player).map(|s| s.base) else {
+            return Err(stealth_i18n::text!("cl-wingman-no-sortie"));
+        };
+        let mut stores = sim.pilot_bays(player.0);
+        self.draw_stores(base, &mut stores);
+        sim.request_wingman_with(player.0, glue::ai_spec(aircraft), stores);
+        Ok(Vec::new())
     }
 
     /// The stores of the sorties started in `out`: `stores`, else the mission's bays (out of
@@ -290,10 +374,11 @@ impl Host {
                                 .loadout
                                 .bays
                                 .iter()
-                                .take(m.loadout.usable_bays as usize)
+                                .take(m.loadout.usable_bays)
                                 .map(|b| (b.weapon as i32, b.count as i32))
                                 .collect(),
                             select: 0,
+                            realistic: sortie.realistic,
                         }
                     }
                 };
@@ -438,7 +523,8 @@ impl Host {
         if !sim.takeable(tag) {
             return Err(text!("ce-no-ai-aircraft"));
         }
-        if seat == Seat::Gunner && !self.state.ai_mission_of_tag(tag).is_some_and(|m| m.gunner_seat())
+        if seat == Seat::Gunner
+            && !self.state.ai_mission_of_tag(tag).is_some_and(|m| m.gunner_seat())
         {
             return Err(text!("crew-no-such-seat"));
         }
@@ -591,6 +677,10 @@ impl Host {
                 d.stock3.get(k).copied().unwrap_or(0),
                 stealth_sim::station::initial_stock3(u.kind),
             )
+            && full(
+                d.stock4.get(k).copied().unwrap_or(0),
+                stealth_sim::station::initial_stock4(u.kind),
+            )
         {
             return Err(text!("ce-stockpile-full"));
         }
@@ -618,7 +708,10 @@ impl Host {
                             empty(&d.stock)
                         }
                         GroundKind::DroneCenter => {
-                            empty(&d.stock) || empty(&d.stock2) || empty(&d.stock3)
+                            empty(&d.stock)
+                                || empty(&d.stock2)
+                                || empty(&d.stock3)
+                                || empty(&d.stock4)
                         }
                         _ => false,
                     }
@@ -651,6 +744,7 @@ impl Host {
                     stock: s.stock,
                     stock2: s.stock2,
                     stock3: s.stock3,
+                    stock4: s.stock4,
                 })
             })
             .collect();
@@ -678,10 +772,30 @@ impl Host {
     /// last one.
     pub fn tick(&mut self, sim: &mut Sim, dt: f64, events: &[PilotEvent]) -> Vec<HostEvent> {
         let mut out = Vec::new();
-        let mut reports = Vec::new();
+        let mut reports = std::mem::take(&mut self.pending);
         let mut ended = Vec::new();
         for e in events {
             let player = PlayerId(e.pilot);
+            // The missile strikes' launchers and missiles.
+            match e.event {
+                SimEvent::LauncherArrived { unit } => {
+                    if let Some(&(strike, _)) = self.launchers.iter().find(|l| l.1 == unit) {
+                        reports.push(Report::LauncherArrived { strike });
+                    }
+                }
+                SimEvent::AaaDestroyed { unit, .. } => {
+                    if let Some(&(strike, _)) = self.launchers.iter().find(|l| l.1 == unit) {
+                        reports.push(Report::LauncherLost { strike });
+                    }
+                }
+                SimEvent::StrikeMissilesAway { tag, .. } => {
+                    reports.push(Report::MissilesAway { tag })
+                }
+                SimEvent::StrikeMissileImpact { tag, kills, .. } => {
+                    reports.push(Report::MissileImpact { tag, kills })
+                }
+                _ => {}
+            }
             match e.event {
                 SimEvent::GroundDestroyed { object, by, .. } if object > 2 => {
                     reports.push(Report::ObjectDestroyed {
@@ -709,14 +823,36 @@ impl Host {
                 SimEvent::CampaignPhotographed { tag, .. } => {
                     reports.push(Report::Photographed { tag })
                 }
+                SimEvent::CampaignSubSunk { tag } => reports.push(Report::AiSubSunk { tag }),
                 SimEvent::CampaignFlightDelivered { tag, .. } => {
                     reports.push(Report::SupplyDelivered { tag })
                 }
+                SimEvent::SupplyConvoyArrived { tag, trucks } => {
+                    reports.push(Report::SupplyConvoyArrived { tag, trucks })
+                }
+                SimEvent::SupplyTurnedBack { tag, trucks } => {
+                    reports.push(Report::SupplyTurnedBack { tag, trucks })
+                }
+                SimEvent::TileDestroyed(t) => {
+                    if let Some(edge) = self.road_cut_by(sim, &t) {
+                        reports.push(Report::RoadCut { edge });
+                    }
+                }
                 SimEvent::ObjectiveDone { primary: true } => {
-                    if let Some(Objective::Recon { object, .. }) =
-                        self.state.sortie(player).map(|s| &s.offer.objective)
-                    {
-                        reports.push(Report::PhotoTaken { player, object: *object });
+                    match self.state.sortie(player).map(|s| &s.offer.objective) {
+                        Some(Objective::Recon { object, .. }) => {
+                            reports.push(Report::PhotoTaken { player, object: *object });
+                        }
+                        Some(Objective::Asw { .. } | Objective::Barrier { .. }) => {
+                            reports.push(Report::SubSunk { player })
+                        }
+                        Some(Objective::FleetDefence { .. }) => {
+                            reports.push(Report::RaidBeaten { player })
+                        }
+                        Some(Objective::Insertion { .. }) => {
+                            reports.push(Report::TroopsDropped { player })
+                        }
+                        _ => {}
                     }
                 }
                 SimEvent::AaaDestroyed { unit, by } => {
@@ -741,9 +877,12 @@ impl Host {
         }
         self.return_landed(sim);
         self.refill_magazines(sim, dt);
-        let view = glue::world_view(sim);
+        let mut view = glue::world_view(sim);
+        self.tag_facilities(&mut view);
         let events = self.state.tick(dt, &view, &reports);
         out.extend(self.apply(sim, events));
+        let due = std::mem::take(&mut self.grid_due);
+        self.apply_grid(sim, dt, due);
         let events = self.out_of_stock(sim);
         out.extend(self.apply(sim, events));
         for (player, e) in ended {
@@ -801,7 +940,50 @@ impl Host {
     fn apply(&mut self, sim: &mut Sim, events: Vec<CampaignEvent>) -> Vec<HostEvent> {
         let mut out = Vec::new();
         for e in events {
+            self.facility_event(sim, &e);
             match &e {
+                CampaignEvent::LauncherDeploy { strike, missile, from, to, blue, fixed } => {
+                    // A launch site's launcher still loaded fires this salvo.
+                    let loaded = *fixed
+                        && self
+                            .launchers
+                            .iter()
+                            .find(|l| l.0 == *strike)
+                            .is_some_and(|&(_, u)| sim.launcher_loaded(u));
+                    if !loaded {
+                        let kind = glue::launcher_kind(*missile);
+                        let unit = sim.spawn_launcher(kind, *from, *to, *blue, *fixed);
+                        self.launchers.retain(|l| l.0 != *strike);
+                        self.launchers.push((*strike, unit));
+                        self.pending
+                            .push(Report::LauncherPlaced { strike: *strike, unit: unit as u32 });
+                    }
+                }
+                CampaignEvent::LauncherFire { strike, missile, aims, tag } => {
+                    let aims: Vec<((i32, i32), Option<usize>)> =
+                        aims.iter().map(|&(p, o)| (p, o.map(usize::from))).collect();
+                    let unit = self.launchers.iter().find(|l| l.0 == *strike).map(|l| l.1);
+                    let fired = unit.map_or(0, |u| {
+                        sim.fire_launcher(u, glue::sim_missile(*missile), &aims, *tag)
+                    });
+                    if fired == 0 {
+                        self.pending.push(Report::LauncherLost { strike: *strike });
+                    }
+                }
+                CampaignEvent::CarrierLaunched { missile, base, launch, aims, tag, .. } => {
+                    let mut salvo = stealth_sim::strike_missiles::Salvo {
+                        kind: glue::sim_missile(*missile),
+                        count: aims.len().min(6) as u8,
+                        tag: *tag,
+                        ..Default::default()
+                    };
+                    for (k, &(p, o)) in aims.iter().take(6).enumerate() {
+                        salvo.aims[k] = p;
+                        salvo.objects[k] = o;
+                    }
+                    let blue = salvo.kind.blue();
+                    sim.spawn_missile_carrier(*base as usize, *launch, salvo, blue);
+                }
                 CampaignEvent::InsertionLaunched { from, target, tags, side, .. } => {
                     let blue = *side == Side::Blue;
                     for (n, &tag) in tags.iter().enumerate() {
@@ -830,7 +1012,7 @@ impl Host {
                     sim.spawn_awacs(*from as usize, *x, *y, *tag, *side == Side::Blue);
                 }
                 CampaignEvent::Recall { tag } => sim.recall_flight(*tag),
-                CampaignEvent::AiMissionLaunched { side, from, airframe, target, tags, .. } => {
+                CampaignEvent::AiMissionLaunched { id, side, from, airframe, target, tags } => {
                     let from = *from as usize;
                     let spec = match *airframe {
                         AiAirframe::Blue(a) => glue::ai_spec(a),
@@ -844,6 +1026,14 @@ impl Host {
                         let i = sim.spawn_ai_mission(from, spec, task, tag, *side == Side::Blue);
                         sim.set_cas_units(tag, &glue::cas_units(&self.state, tag));
                         self.arm_from_stock(sim, i, *side, from as u16);
+                        // An ASW mission: its own submarine to hunt.
+                        if let Some(hunt) = self
+                            .state
+                            .ai_mission_of_tag(tag)
+                            .and_then(|m| glue::hunt_target(&self.state, &m.offer.objective))
+                        {
+                            sim.start_ai_hunt(*id, tag, hunt, *id);
+                        }
                     }
                 }
                 CampaignEvent::ControlLeft { player, tag, aircraft, from, target, home } => {
@@ -852,18 +1042,42 @@ impl Host {
                     sim.hand_over(player.0, *tag, spec, task, *from as usize, *home, true);
                     sim.set_cas_units(*tag, &glue::cas_units(&self.state, *tag));
                 }
+                CampaignEvent::CargoLeft { player, tag, aircraft, from, cargo, hooked } => {
+                    let from = *from as usize;
+                    let (pickup, drop, unit) = match *cargo {
+                        LeftCargo::Site { id, x, y, .. } => {
+                            let (pickup, drop) =
+                                crate::cargo::cargo_run(sim, &self.state, id, *tag, x, y);
+                            (pickup, drop, stealth_sim::supply::NO_UNIT)
+                        }
+                        LeftCargo::Resupply { aaa } => {
+                            (None, sim.supply_drop(from, aaa as usize), aaa as u16)
+                        }
+                    };
+                    let pickup = pickup.filter(|_| !*hooked);
+                    let spec = glue::ai_spec(*aircraft);
+                    sim.hand_over_supply(player.0, *tag, spec, from, unit, pickup, drop, *hooked);
+                }
                 CampaignEvent::SupplyLaunched { from, aaa, tag, .. } => {
                     let (at, _) = crate::cargo::supply_crate(sim, *from as usize, *tag);
                     let pickup = Some(crate::cargo::world_units(at));
                     sim.spawn_supply(*from as usize, *aaa as usize, pickup, *tag);
                 }
                 CampaignEvent::Restocked { aaa } => self.restock_from_base(sim, *aaa as usize),
-                CampaignEvent::CargoLaunched { id, from, x, y, tag } => {
+                CampaignEvent::CargoLaunched { id, from, x, y, tag, side } => {
                     let (pickup, drop) =
                         crate::cargo::cargo_run(sim, &self.state, *id, *tag, *x, *y);
-                    sim.spawn_cargo(*from as usize, pickup, drop, *tag);
+                    let blue = *side == Side::Blue;
+                    sim.spawn_cargo_for(*from as usize, pickup, drop, *tag, blue);
                 }
-                CampaignEvent::SiteBuilt { x, y, kind, .. } => glue::place_site(sim, *kind, *x, *y),
+                CampaignEvent::SiteBuilt { id, x, y, kind } => {
+                    if let Some(unit) = glue::place_site(sim, *kind, *x, *y) {
+                        self.launchers.retain(|l| l.0 != *id);
+                        self.launchers.push((*id, unit));
+                        self.pending
+                            .push(Report::LauncherPlaced { strike: *id, unit: unit as u32 });
+                    }
+                }
                 CampaignEvent::BatteryDeployed { x, y, .. } => sim.place_battery(*x, *y),
                 CampaignEvent::GunRepaired { place } => {
                     if let Some(p) = self.state.place(*place) {
@@ -876,10 +1090,21 @@ impl Host {
                     }
                 }
                 CampaignEvent::ConvoyLaunched { id, side, units, route } => {
-                    let kinds = glue::convoy_kinds(*side, units);
+                    let kinds = glue::convoy_kinds(*id, *side, units);
                     sim.spawn_convoy(*id, *side == Side::Blue, &kinds, route);
                 }
                 CampaignEvent::ConvoyEnded { id } => sim.end_convoy(*id),
+                CampaignEvent::SupplyConvoyLaunched { side, tag, units, route, .. } => {
+                    let kinds = glue::convoy_kinds(*tag, *side, units);
+                    // Test aid: `SM89_SUPPLY_ALONG=<m>` starts them that far along the road
+                    // (each one 900 m short of the last, as they would have driven).
+                    let ahead = sim.convoys().iter().filter(|c| c.supply).count() as f64;
+                    let along = std::env::var("SM89_SUPPLY_ALONG")
+                        .ok()
+                        .and_then(|v| v.parse::<f64>().ok())
+                        .map_or(0.0, |m| (m - ahead * 900.0).max(0.0));
+                    sim.spawn_supply_convoy(*tag, *side == Side::Blue, &kinds, route, along);
+                }
                 CampaignEvent::PlaceCaptured { place, side, members, removed } => {
                     let blue = *side == Side::Blue;
                     for &m in members {
@@ -892,6 +1117,8 @@ impl Host {
                     if let Some(p) = self.state.place(*place) {
                         sim.convoys_hand_over(p.x, p.y, blue);
                         sim.place_defences(p.x, p.y, p.airfield.is_some(), blue);
+                        // The armour its reserve could not give.
+                        sim.wreck_armour(p.x, p.y, blue, p.armour_lost as usize);
                     }
                     // A battery at a place the enemy took is gone with its other defences.
                     if !blue {
@@ -929,7 +1156,7 @@ impl Host {
                 }
                 // He flies on from where the AI's aircraft was.
                 CampaignEvent::ControlTaken { player, tag, sortie } => {
-                    let airframe = self.rules.airframe(sortie.aircraft);
+                    let airframe = self.rules.sortie_airframe(sortie);
                     let objective = glue::sim_objective(sortie);
                     let base = sortie.base as usize;
                     let Some(start) = sim.take_control(player.0, *tag, base, objective, airframe)
@@ -961,9 +1188,31 @@ impl Host {
                 }
                 CampaignEvent::SortieStarted { player, sortie } => {
                     let base = sortie.base as usize;
-                    let airframe = self.rules.airframe(sortie.aircraft);
+                    let airframe = self.rules.sortie_airframe(sortie);
                     let mut start =
                         sim.respawn_pilot(player.0, base, glue::sim_objective(sortie), airframe);
+                    // Hunting a submarine: his own, closing on the carrier's group or making for
+                    // the barrier.
+                    if let Some(hunt) = glue::hunt_target(&self.state, &sortie.offer.objective) {
+                        sim.start_hunt_for(player.0, hunt, sortie.offer.id);
+                    }
+                    // An insertion: its place's centre is the drop zone of his paratroopers.
+                    if let Objective::Insertion { .. } = sortie.offer.objective
+                        && let Some(t) = sortie
+                            .progress
+                            .insertion
+                            .and_then(|i| self.state.insertion(i))
+                            .map(|i| i.target)
+                    {
+                        sim.set_pilot_target(
+                            player.0,
+                            Some((stealth_sim::paradrop::PARA_MISSION, t as usize)),
+                        );
+                    }
+                    // Defending the fleet: his own swarm of attack boats racing in at it.
+                    if let Objective::FleetDefence { carrier } = sortie.offer.objective {
+                        sim.start_raid_for(player.0, carrier as usize, sortie.offer.id);
+                    }
                     // Flying a cargo run: hunted and escorted as its AI aircraft would be.
                     if let Objective::Airlift { run } = sortie.offer.objective {
                         let tag = self.state.cargo_runs.iter().find(|r| r.id == run).map(|r| r.tag);
@@ -973,10 +1222,14 @@ impl Host {
                     // the runway, the first free place.
                     let carrier =
                         sim.objects().get(base).is_some_and(|o| o.flags & oflags::CARRIER != 0);
-                    if !carrier {
+                    if carrier {
+                        // On a carrier: a free catapult.
+                        let (x, y, heading, catapult) = sim.catapult_start(base, player.0);
+                        start = PlayerState { x, y, heading: heading as u16, catapult, ..start };
+                    } else {
                         start = formation_place(sim, player.0, &start);
-                        sim.set_pilot_input(player.0, &start);
                     }
+                    sim.set_pilot_input(player.0, &start);
                     out.push(HostEvent::SortieStarted {
                         player: *player,
                         sortie: sortie.clone(),
@@ -1007,7 +1260,7 @@ pub fn formation(k: usize) -> (i32, i32) {
         return (lead, 0);
     }
     let row = (k as i32 + 1) / 2;
-    let right = k % 2 == 0;
+    let right = k.is_multiple_of(2);
     let along = lead - row * STEP_BACK - if right { STEP_BACK / 3 } else { 0 };
     (along, if right { STEP_SIDE } else { -STEP_SIDE })
 }

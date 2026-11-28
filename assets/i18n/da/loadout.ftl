@@ -3,6 +3,7 @@
 loadout-none = Ingen
 loadout-briefed = BRIEFING
     .facts = Den last, missionen blev briefet med
+loadout-own = Din egen bevæbning: den kommer igen på de næste missioner af denne slags med dette fly. { loadout-briefed } giver missionens tilbage.
 loadout-clear = RYD
     .facts = Alle våbenpunkter tomme
 loadout-done = OK
@@ -14,6 +15,9 @@ loadout-out-of-stock = Ingen på lager til denne mission
 loadout-mirror = Ens på begge sider
     .facts = Lader også { $station }
 loadout-stores = Last
+loadout-realistic-f117 = Realistisk F-117A-bevæbning
+loadout-stations = Ophæng
+loadout-click-drawing = Eller klik på et ophæng på tegningen
 loadout-needs-equipment = Missionen kræver sit kamera eller sit specialudstyr
 
 ## Hvad hvert våben bruges til
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Venstre sideskakt (Sidewinder)
 hardpoint-f22-left-main-bay = Hovedskakt, venstre halvdel
 hardpoint-f22-right-main-bay = Hovedskakt, højre halvdel
 hardpoint-f22-right-side-bay = Højre sideskakt (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, højre indre vinge
+hardpoint-fa18e-10-right-outer-wing = Station 10, højre ydre vinge
+hardpoint-fa18e-11-right-wingtip = Station 11, højre vingespids
+hardpoint-a6-1-left-outer-wing = Station 1, venstre ydre vinge
+hardpoint-a6-2-left-inner-wing = Station 2, venstre indre vinge
+hardpoint-a6-4-right-inner-wing = Station 4, højre indre vinge
+hardpoint-a6-5-right-outer-wing = Station 5, højre ydre vinge
+hardpoint-f14-1a-left-shoulder = Station 1A, venstre skulderskinne
+hardpoint-f14-1b-left-glove = Station 1B, venstre vingerodspylon
+hardpoint-f14-2-left-nacelle = Station 2, venstre motorgondol
+hardpoint-f14-3-left-front-tunnel = Station 3, forreste tunnel, venstre
+hardpoint-f14-4-left-rear-tunnel = Station 4, bagerste tunnel, venstre
+hardpoint-f14-5-right-rear-tunnel = Station 5, bagerste tunnel, højre
+hardpoint-f14-6-right-front-tunnel = Station 6, forreste tunnel, højre
+hardpoint-f14-7-right-nacelle = Station 7, højre motorgondol
+hardpoint-f14-8b-right-glove = Station 8B, højre vingerodspylon
+hardpoint-f14-8a-right-shoulder = Station 8A, højre skulderskinne
 hardpoint-c5-hold = Lastrum (nedkastningspaller)
+hardpoint-ch47-cabin = Kabine (faldskærmstropper)
 weapon-role-21 = Luft-luft, infrarød målsøgning, meget kort rækkevidde
 employment-21 = Rækkevidde: 1-6 km, længere forfra
 loadout-none-in-stock = (ikke på lager)
@@ -162,9 +184,74 @@ loadout-empties = Tømmer station { $stations } ved lastning
 loadout-empties-two = Tømmer stationerne { $first } og { $second } ved lastning
 hardpoint-oh58-left-pylon = Venstre våbenpylon
 hardpoint-oh58-right-pylon = Højre våbenpylon
+hardpoint-mh60r-left-outer = Venstre yderstation (Hellfire-affyringsrampe)
+hardpoint-mh60r-left-inner = Venstre inderstation
+hardpoint-mh60r-right-inner = Højre inderstation
 weapon-role-22 = Maskingeværbeholder: affyres som kanonen, langs næsen
 employment-22 = Rækkevidde: op til 1,5 km, 500 skud pr. beholder
 weapon-role-23 = Sensorudløst våben: fyrre skeets skyder ned mod køretøjerne under mønsteret
 employment-23 =
     Styres mod punktet, der var markeret med sigtepoden ved udløsningen
     Udløsning: over åbningshøjden sat på SMS-siden (500-3.000 ft)
+weapon-role-24 = Let torpedo: falder i faldskærm, søger under vandet og målsøger en ubåd
+employment-24 =
+    Programmeres på sensoroperatørens WPN-side: kurs, aktiveringsforsinkelse, søgemønster
+    Udløsning: over vand, under 300 ft og 100 kt
+weapon-role-25 = Stand-off-missil mod landmål: flyver til målet, hvorefter piloten styrer det efter søgerens billede
+employment-25 =
+    Programmeres på SLAM-siden: marchhøjde, søgerafstand, primært eller sekundært mål
+    Rækkevidde: op til 250 km, fire i luften ad gangen
+weapon-role-26 = Glidebombe: glider til det udpegede punkt; rækkevidden vokser med udløsningshøjde og fart
+employment-26 =
+    Rettet mod podens punkt eller jordlåsningen, ellers det primære mål
+    Rækkevidde: omkring 20 km lavt, op til 130 km fra stor højde; luftforsvaret kan skyde den ned
+weapon-role-27 = Luftaffyret lokkemiddel: flyver med et flys signatur ind i luftforsvaret og trækker dets missiler til sig
+employment-27 =
+    Flyver til det udpegede punkt og derefter ligeud i op til 10 minutter
+    Ufarlig for mål
+weapon-role-28 = Faldskærmstropper: en stick soldater, der springer over et sted, de indtager
+employment-28 =
+    Ud af C-5'ens døre (to sticks) eller CH-47'ens rampe (én stick) over springzonen
+    Spring mellem 500 og 1500 ft over jorden, under 150 kt; det meste af en stick skal lande i zonen
+weapon-role-29 = Taktisk støjsenderpod: skærer de forstyrrede radarer ned til deres gennembrændingsafstand
+employment-29 =
+    Indstilles på JAM-siden: én radar eller sektor pr. pod, tænd eller sluk
+    Støjsending gør dig synlig længere væk fra
+weapon-role-30 = Beholder til angreb på flyvepladser: lægger kraterbomber og panserminer i faldskærme langs en 500 m stribe
+employment-30 =
+    Bliver på pylonen og kaster i to sekunder; flyv vandret og lavt over målet
+    Fra højst 1000 ft over jorden; tre kratere lukker en bane, minerne venter på køretøjer
+weapon-role-31 = Ustyrede 70 mm-raketter i en kapsel: par eller salver mod køretøjer og tropper i det åbne
+employment-31 =
+    Sigt med raketsigtet (CCIP): det viser, hvor en raket affyret nu rammer
+    Tryk for et par, hold for en salve; bedst fra et fladt dyk inden for 4 km
+weapon-role-32 = Laserstyrede 70 mm-raketter: hver styrer mod målbelysningskapslens laserplet
+employment-32 =
+    Sæt målkapslen på målet og skyd langs næsen; de drejer ind mod pletten
+    Op til 6 km; hold kapslen på målet, til de rammer
+weapon-role-33 = Frit faldende bombe på 1000 lb
+weapon-role-34 = Frit faldende bombe på 2000 lb
+weapon-role-35 = Antiradarmissil: radarer og SAM-stillinger, på kort afstand
+employment-35 =
+    Rækkevidde: 9-20 km
+    Affyring: 3.000-10.000 ft
+weapon-role-36 = Ustyrede 127 mm-raketter i en kapsel: par eller salver mod køretøjer og tropper i det åbne
+employment-36 =
+    Sigt med raketsigtet (CCIP): det viser, hvor en raket affyret nu rammer
+    Tryk for et par, hold for en salve; bedst fra et fladt dyk inden for 6 km
+weapon-role-37 = Antiradarmissil bygget på Sidewinder: radarer og SAM-stillinger, fra helikopter eller lav højde
+employment-37 =
+    Rækkevidde: 1-10 km
+    Under 1.000 ft stiger den op og dykker ned på radaren ovenfra
+# AIM-54C Phoenix
+weapon-role-38 = Luft-til-luft, radarstyret, lang rækkevidde: op til seks mål på én gang
+employment-38 =
+    Rækkevidde: 2-76 km, længere forfra
+    Radaren styrer den på dens spor; dens egen målsøger fra 10 sømil (PH ACT: fra skinnen)
+# AIM-7M Sparrow
+weapon-role-39 = Luft-til-luft, semiaktiv radarmålsøgning, mellemlang rækkevidde
+employment-39 =
+    Rækkevidde: 1-31 km, længere forfra
+    Hold radarens enkeltmålsfølgning, til den rammer
+loadout-wingman = WINGMAN
+    .facts = En AI-wingman i samme fly med samme bevæbning slutter sig til dig i luften; radiomenuen (\) giver den ordrer

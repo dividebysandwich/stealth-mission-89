@@ -157,6 +157,8 @@ pub enum Role {
     /// Reconnaissance: flies low to its goal, photographs the object there (`strike` until
     /// then) and flies home.
     Recon,
+    /// A ballistic or cruise missile at a ground target (`strike_missiles.rs` flies it).
+    Missile,
 }
 
 /// An aircraft the campaign launched.
@@ -232,6 +234,15 @@ pub struct CampaignFlight {
     /// A strike aircraft out of guided weapons: it drops iron bombs, flying over its target.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub iron: bool,
+    /// A pilot's wingman ([`crate::wingman`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wing: Option<crate::wingman::Wing>,
+    /// A missile's flight ([`crate::strike_missiles`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missile: Option<crate::strike_missiles::StrikeMissile>,
+    /// A bomber's missiles, fired at its goal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salvo: Option<crate::strike_missiles::Salvo>,
 }
 
 impl CampaignFlight {
@@ -340,6 +351,10 @@ pub struct CampaignSim {
     pub(crate) site_rounds: Vec<i32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) gun_rounds: Vec<i32>,
+    /// Tanks and MANPADS teams each friendly place has beyond its usual garrison (an
+    /// outnumbered friendly side's, `Sim::set_blue_garrison`).
+    #[serde(default)]
+    pub(crate) blue_garrison: u8,
 }
 
 /// Metres (east, north, up) of a flight unit.
@@ -410,6 +425,7 @@ impl Sim {
             magazines: false,
             site_rounds: Vec::new(),
             gun_rounds: Vec::new(),
+            blue_garrison: 0,
         }
     }
 
@@ -461,7 +477,7 @@ impl Sim {
     }
 
     /// The active pilot leaves the world: what was after him is called off.
-    fn leave_world(&mut self) {
+    pub(crate) fn leave_world(&mut self) {
         let me = self.pl.id;
         self.pl.absent = true;
         let alone = self.present().is_empty();
@@ -574,6 +590,11 @@ impl Sim {
             galaxy: self.pl.galaxy,
             spectre: self.pl.spectre,
             apache: self.pl.apache,
+            seahawk: self.pl.seahawk,
+            hornet: self.pl.hornet,
+            growler: self.pl.growler,
+            intruder: self.pl.intruder,
+            tomcat: self.pl.tomcat,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -602,6 +623,11 @@ impl Sim {
             galaxy,
             spectre,
             apache,
+            seahawk,
+            hornet,
+            growler,
+            intruder,
+            tomcat,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -628,6 +654,11 @@ impl Sim {
         self.pl.galaxy = galaxy;
         self.pl.spectre = spectre;
         self.pl.apache = apache;
+        self.pl.seahawk = seahawk;
+        self.pl.hornet = hornet;
+        self.pl.growler = growler;
+        self.pl.intruder = intruder;
+        self.pl.tomcat = tomcat;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;
@@ -640,7 +671,12 @@ impl Sim {
         self.pl.gun_ammo = gun;
         self.pl.load_side_guns();
         self.pl.gun_firing = false;
-        self.pl.pflags &= pflags::BAY_OPEN;
+        // Bay jets start with their doors shut, whatever the last sortie left them at.
+        self.pl.pflags = 0;
+        self.pl.bay_req = false;
+        self.pl.bay_pending = false;
+        self.pl.bay_close = 0;
+        self.pl.door_anim = 0;
         if external_stores {
             self.pl.bay_req = true;
             self.pl.door_anim = 2;
@@ -799,8 +835,17 @@ impl Sim {
     /// of `SimOptions::air_defence`; friendly ones Gepards at airfields (a player can man them)
     /// and Stinger teams. Replaces the other side's guns there, in the wrecks' slots (the list
     /// does not grow with every capture until it is full and new units are cut off).
+    /// Campaign: each friendly place's garrison gets `extra` more tanks and MANPADS teams from
+    /// now on (its side outnumbered in the theater).
+    pub fn set_blue_garrison(&mut self, extra: u8) {
+        if let Some(c) = self.campaign.as_mut() {
+            c.blue_garrison = extra;
+        }
+    }
+
     pub fn place_defences(&mut self, x: i32, y: i32, airfield: bool, blue: bool) {
         let Some(mut c) = self.campaign.take() else { return };
+        let extra = if blue { c.blue_garrison as usize } else { 0 };
         let mut rng = c.rng;
         c.aaa_blue.resize(self.units.len(), false);
         c.aaa_target.resize(self.units.len(), None);
@@ -833,13 +878,13 @@ impl Sim {
         // A town's defenders round its edge, else round the place.
         let town = self.town_ring(x, y);
         let around = |lo, hi| town.unwrap_or((x, y, lo, hi));
-        let mut add = |rng: &mut Rng, kind, x: i32, y: i32, lo: i32, hi: i32| {
-            let t = rng.random(0x4000) as f64 * 4.0 / 65536.0 * std::f64::consts::TAU;
-            let r = (lo + rng.random(hi - lo)) as f64;
+        let water = self.water.clone();
+        let mut put = |kind, spot: Option<(i32, i32, f64)>| {
+            let Some((x, y, t)) = spot else { return };
             let mut unit = GroundUnit {
                 kind,
-                x: (x + (t.sin() * r) as i32).clamp(0x40, 0x7FC0),
-                y: (y - (t.cos() * r) as i32).clamp(0x40, 0x7FC0),
+                x,
+                y,
                 destroyed: false,
                 tracking: false,
                 aim_az: t as f32,
@@ -849,6 +894,7 @@ impl Sim {
                 rounds: if kind == GroundKind::Gepard { crate::station::GEPARD_ROUNDS } else { 0 },
                 fine: None,
                 gone: false,
+                cut: 0,
             };
             // Armour faces out, its gun level.
             if kind.armour() {
@@ -877,45 +923,58 @@ impl Sim {
                 None => {}
             }
         };
+        let spot = |rng: &mut Rng, x: i32, y: i32, lo: i32, hi: i32| {
+            crate::aaa::ring_spot(rng, &water, (x, y), lo, hi)
+        };
+        // A town's MANPADS and guns together in a sandbagged position on its edge.
+        let mut position = crate::aaa::Positions::default();
         match (blue, airfield) {
             (false, true) => {
                 for _ in 0..1 + rng.random(war + 1) {
-                    add(&mut rng, GroundKind::Zsu, x, y, 26, 90);
+                    put(GroundKind::Zsu, spot(&mut rng, x, y, 26, 90));
                 }
                 if war > 0 {
                     let (bx, by) = (x + rng.random(120) - 60, y + rng.random(120) - 60);
+                    let kind = crate::aaa::flak_battery(bx, by);
                     for _ in 0..2 + rng.random(3) {
-                        add(&mut rng, GroundKind::S60, bx, by, 3, 8);
+                        put(kind, spot(&mut rng, bx, by, 3, 8));
                     }
                 }
-                add(&mut rng, GroundKind::Manpads, x, y, 15, 80);
+                put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
             }
             (false, false) => {
                 let (tx, ty, lo, hi) = around(15, 80);
                 for _ in 0..1 + rng.random(war + 1) {
-                    add(&mut rng, GroundKind::Manpads, tx, ty, lo, hi);
+                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    put(GroundKind::Manpads, cell);
                 }
                 if rng.random(3) < war {
-                    let (tx, ty, lo, hi) = around(20, 70);
-                    add(&mut rng, GroundKind::Zsu, tx, ty, lo, hi);
+                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    put(GroundKind::Zsu, cell);
                 }
             }
             (true, true) => {
                 for _ in 0..2 {
-                    add(&mut rng, GroundKind::Gepard, x, y, 26, 90);
-                    add(&mut rng, GroundKind::Manpads, x, y, 15, 80);
+                    put(GroundKind::Gepard, spot(&mut rng, x, y, 26, 90));
+                    put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
                 }
             }
             (true, false) => {
                 let (tx, ty, lo, hi) = around(15, 60);
-                add(&mut rng, GroundKind::Manpads, tx, ty, lo, hi);
+                let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                put(GroundKind::Manpads, cell);
             }
         }
-        // The garrison: two tanks (three at an airfield) and an infantry fighting vehicle.
+        // The garrison: two tanks (three at an airfield) and an infantry fighting vehicle, and
+        // an outnumbered side's more tanks and MANPADS teams.
         let (tank, ifv) = garrison_kinds(blue);
         let (tx, ty, lo, hi) = around(25, 80);
         for kind in [tank, tank, ifv].into_iter().chain(airfield.then_some(tank)) {
-            add(&mut rng, kind, tx, ty, lo, hi);
+            put(kind, spot(&mut rng, tx, ty, lo, hi));
+        }
+        for _ in 0..extra {
+            put(tank, spot(&mut rng, tx, ty, lo, hi));
+            put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
         }
         c.rng = rng;
         c.aaa_target.resize(self.units.len(), None);
@@ -958,13 +1017,15 @@ impl Sim {
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() + 7 <= MAX_UNITS {
             let mut rng = c.rng;
+            let water = self.water.clone();
             let mut add = |rng: &mut Rng, kind, x: i32, y: i32, lo: i32, hi: i32| {
-                let t = rng.random(0x4000) as f64 * 4.0 / 65536.0 * std::f64::consts::TAU;
-                let r = (lo + rng.random(hi - lo)) as f64;
+                let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, (x, y), lo, hi) else {
+                    return;
+                };
                 self.units.push(GroundUnit {
                     kind,
-                    x: (x + (t.sin() * r) as i32).clamp(0x40, 0x7FC0),
-                    y: (y - (t.cos() * r) as i32).clamp(0x40, 0x7FC0),
+                    x,
+                    y,
                     aim_az: t as f32,
                     aim_el: 0.3,
                     ..Default::default()
@@ -974,8 +1035,9 @@ impl Sim {
                 add(&mut rng, GroundKind::Zsu, x, y, 10, 50);
             }
             let (bx, by) = (x + rng.random(60) - 30, y + rng.random(60) - 30);
+            let kind = crate::aaa::flak_battery(bx, by);
             for _ in 0..2 + rng.random(2) {
-                add(&mut rng, GroundKind::S60, bx, by, 3, 8);
+                add(&mut rng, kind, bx, by, 3, 8);
             }
             add(&mut rng, GroundKind::Manpads, x, y, 15, 60);
             c.aaa_blue.resize(self.units.len(), false);
@@ -1158,6 +1220,107 @@ impl Sim {
         }
     }
 
+    /// Campaign: a strategic facility's building of `kind` (a [`GroundKind::structure`]) of a
+    /// side at (x, y), facing `heading` (rad, clockwise from north); its unit, None when the
+    /// world is full.
+    pub fn place_structure(
+        &mut self,
+        kind: GroundKind,
+        x: i32,
+        y: i32,
+        blue: bool,
+        heading: f32,
+    ) -> Option<usize> {
+        if !kind.structure() || self.units.len() >= MAX_UNITS {
+            return None;
+        }
+        let c = self.campaign.as_mut()?;
+        c.aaa_blue.resize(self.units.len(), false);
+        self.units.push(GroundUnit {
+            kind,
+            x: x.clamp(0x40, 0x7FC0),
+            y: y.clamp(0x40, 0x7FC0),
+            aim_az: heading,
+            ..Default::default()
+        });
+        c.aaa_blue.push(blue);
+        c.aaa_target.resize(self.units.len(), None);
+        if self.aaa_rng.is_none() {
+            self.aaa_rng = Some(Rng::new(self.rng.hold ^ 0x5EAD_AAA0));
+        }
+        self.level_structures();
+        Some(self.units.len() - 1)
+    }
+
+    /// Campaign: strategic facility `k`'s building stands again (rebuilt), or lies in ruins.
+    pub fn set_structure_destroyed(&mut self, k: usize, destroyed: bool) {
+        if let Some(u) = self.units.get_mut(k).filter(|u| u.kind.structure()) {
+            u.destroyed = destroyed;
+        }
+    }
+
+    /// Campaign: strategic facility `k`'s building is to be built again at (x, y) (its place
+    /// was overrun): it stands there in ruins until it is rebuilt.
+    pub fn move_structure(&mut self, k: usize, x: i32, y: i32) {
+        if let Some(u) = self.units.get_mut(k).filter(|u| u.kind.structure()) {
+            u.x = x.clamp(0x40, 0x7FC0);
+            u.y = y.clamp(0x40, 0x7FC0);
+            u.destroyed = true;
+        }
+        self.level_structures();
+    }
+
+    /// Campaign: unit `k` changes sides (a facility of a place taken).
+    pub fn set_unit_side(&mut self, k: usize, blue: bool) {
+        if let Some(c) = self.campaign.as_mut()
+            && k < self.units.len()
+        {
+            c.aaa_blue.resize(self.units.len(), false);
+            c.aaa_blue[k] = blue;
+        }
+    }
+
+    /// Campaign: air defence unit `k`'s supplies cut ([`crate::aaa::CUT_POWER`],
+    /// [`crate::aaa::CUT_FUEL`]); with both cut it is offline, and its crew (a player) leaves.
+    pub fn set_unit_cut(&mut self, k: usize, cut: u8) {
+        if let Some(u) = self.units.get_mut(k) {
+            u.cut = cut;
+            if u.offline() {
+                u.burst = 0;
+                u.tracking = false;
+            }
+        }
+    }
+
+    /// Campaign: SAM site `i` (a world object) without power and fuel, or back on line.
+    pub fn set_site_offline(&mut self, i: usize, offline: bool) {
+        if let Some(o) = self.objects.get_mut(i) {
+            if offline {
+                o.flags |= oflags::OFFLINE;
+                o.flags &= !(oflags::TRACKING | oflags::PAINTED);
+            } else {
+                o.flags &= !oflags::OFFLINE;
+            }
+        }
+    }
+
+    /// Campaign: the areas whose fuel depot is destroyed (a side's vehicles there stop).
+    pub fn set_dry_areas(&mut self, dry: Vec<crate::ground::DryArea>) {
+        if let Some(c) = self.campaign.as_mut() {
+            c.ground.dry = dry;
+        }
+    }
+
+    /// Campaign: a strike aircraft of a side takes off from base `from` to bomb ground unit
+    /// `k` (a facility's building), then flies home and lands.
+    pub fn spawn_unit_strike(&mut self, from: usize, k: usize, tag: u32, blue: bool) -> usize {
+        let i = self.spawn_sead(from, k, tag, blue);
+        if let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) {
+            f.iron = true;
+        }
+        i
+    }
+
     /// Campaign: SAM site `i` fired at an aircraft lately (it gave itself away).
     pub fn site_engaging(&self, i: usize) -> bool {
         self.campaign.as_ref().is_some_and(|c| c.site_cool.get(i).is_some_and(|&t| t > 0))
@@ -1256,6 +1419,9 @@ impl Sim {
             pass_wait: 0,
             hunt: None,
             iron: false,
+            wing: None,
+            missile: None,
+            salvo: None,
         });
         self.emit(SimEvent::AircraftTakeoff { unit: i, base: from });
         i
@@ -1351,6 +1517,9 @@ impl Sim {
             pass_wait: 0,
             hunt: None,
             iron: false,
+            wing: None,
+            missile: None,
+            salvo: None,
         });
         i
     }
@@ -1372,7 +1541,7 @@ impl Sim {
         }
     }
 
-    fn spawn_strike(
+    pub(crate) fn spawn_strike(
         &mut self,
         from: usize,
         target: usize,
@@ -1397,6 +1566,7 @@ impl Sim {
             u.speed = t;
             u.alt = DRONE_ALT;
             u.flags &= !fflags::TAKEOFF;
+            u.cat = 0;
         }
         let t = self.objects.get(target).map_or((0, 0), |o| (o.x, o.y));
         let base = self.objects.get(from).map_or(t, |o| (o.x, o.y));
@@ -1429,6 +1599,9 @@ impl Sim {
             pass_wait: 0,
             hunt: None,
             iron: false,
+            wing: None,
+            missile: None,
+            salvo: None,
         });
         i
     }
@@ -1492,6 +1665,9 @@ impl Sim {
             pass_wait: 0,
             hunt: None,
             iron: false,
+            wing: None,
+            missile: None,
+            salvo: None,
         });
         i
     }
@@ -1535,7 +1711,7 @@ impl Sim {
             let (ex, ey) = ((dx * c - dy * s) / d, (dx * s + dy * c) / d);
             return Some((gx + (ex * out) as i32, gy + (ey * out) as i32));
         }
-        if matches!(f.role, Role::Strike | Role::Recon) {
+        if matches!(f.role, Role::Strike | Role::Recon) || f.wing.is_some() {
             return Some((gx, gy));
         }
         if approx(u.x - gx, u.y - gy) > 0x200 {
@@ -1610,6 +1786,8 @@ impl Sim {
         if self.frame % fs == 0 {
             self.campaign_acquire();
         }
+        self.update_wingmen();
+        self.update_strike_missiles();
         self.update_stations();
         self.update_uavs();
         self.update_ground();
@@ -1671,6 +1849,11 @@ impl Sim {
             }
         };
         let weapons: Vec<(i32, i32)> = (0..self.objects.len()).map(|t| weapon(self, t)).collect();
+        // A wingman fires its lead's kind of anti-radiation missile (`Wing::arm`) from its reach.
+        let arms: Vec<(i32, i32)> = [SHRIKE_SPEC, SIDEARM_SPEC]
+            .into_iter()
+            .map(|spec| (spec, (self.missile(spec).lock_range as i32) << 6))
+            .collect();
         let c = self.campaign.as_mut().expect("campaign");
         let (mut shots, mut cas) = (Vec::new(), Vec::new());
         for (i, slot) in c.flights.iter_mut().enumerate() {
@@ -1704,6 +1887,12 @@ impl Sim {
                 (ROCKETS, ROCKET_RELEASE)
             } else {
                 weapons.get(target as usize).copied().unwrap_or((ROCKETS, ROCKET_RELEASE))
+            };
+            let (spec, release) = match f.wing.map(|w| w.arm) {
+                Some(arm) if spec == HARM => {
+                    arms.iter().copied().find(|a| a.0 == arm).unwrap_or((spec, release))
+                }
+                _ => (spec, release),
             };
             if approx(u.x - f.goal.0, u.y - f.goal.1) < release {
                 if f.strike_unit {
@@ -1759,7 +1948,9 @@ impl Sim {
         // How close a SAM site engages each low flyer: helicopters, strike aircraft in and out.
         let low: Vec<Option<i32>> = (0..self.flights.len())
             .map(|i| {
-                if self.aircraft_kind(self.flights[i].spec) == AircraftKind::Helicopter {
+                if self.aircraft_kind(self.flights[i].spec) == AircraftKind::Helicopter
+                    || self.cruise_missile(i)
+                {
                     Some(HELO_SAM_REACH)
                 } else if self.flights[i].spec == crate::ai_missions::TORNADO
                     || self.campaign_flight(i).is_some_and(|f| {
@@ -1780,19 +1971,46 @@ impl Sim {
             .map(|i| self.campaign_flight(i).is_some_and(|f| f.role == Role::Uav))
             .collect();
         let drone_reach = (crate::uav::DETECT_RANGE / M_PER_MAP) as i32;
+        // Missiles: a ballistic one only a long range SAM engages; a cruise missile is seen late.
+        let ballistic: Vec<bool> =
+            (0..self.flights.len()).map(|i| self.ballistic_missile(i)).collect();
+        let cruise: Vec<bool> = (0..self.flights.len()).map(|i| self.cruise_missile(i)).collect();
+        let cruise_reach = (crate::strike_missiles::CRUISE_DETECT_M / M_PER_MAP) as i32;
         // Stealthy aircraft: radars find them this much closer (percent).
         let stealth: Vec<i32> =
             self.flights.iter().map(|u| self.ac_type(u.spec).stealth as i32).collect();
+        // Sites a Growler jams: they find the friendly aircraft only much closer.
+        let jammed: Vec<bool> = (0..self.ground_units).map(|i| self.site_jammed(i)).collect();
+        // How far a gun crew or MANPADS team spots each helicopter by eye (m): closer the lower
+        // it flies over the ground, as against the player's.
+        let light_km = self.visual_light_km();
+        let haze_km = if self.weather.any() { self.weather.vis_km } else { 0 };
+        let heli_spot: Vec<Option<f64>> = (0..self.flights.len())
+            .map(|i| {
+                let u = &self.flights[i];
+                (self.aircraft_kind(u.spec) == AircraftKind::Helicopter).then(|| {
+                    let ground = self
+                        .tiles
+                        .as_ref()
+                        .map_or(0, |t| t.relief.ground(u.x, u.y).max(t.hills.ground_alt(u.x, u.y)));
+                    let ft = ((u.alt - ground) as f64 * M_PER_WU / 0.3048) as i32;
+                    let rah66 = u.spec == crate::ai_missions::RAH66;
+                    crate::aaa::heli_spot_m(light_km, ft, rah66, haze_km, false)
+                })
+            })
+            .collect();
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
         // The nearest aircraft of a side in reach (`low` for a SAM radar's low flyers).
-        let near = |x: i32, y: i32, blue: bool, reach: i32, sam: bool, min_alt: f64| {
+        let near = |x: i32, y: i32, blue: bool, reach: i32, sam: bool, min_alt: f64, tbm: bool| {
             (0..sides.len())
                 .filter(|&j| sides[j] == Some(blue) && pos[j][2] > min_alt)
+                .filter(|&j| tbm || !ballistic[j])
                 .map(|j| (j, approx(xy[j].0 - x, xy[j].1 - y)))
                 .filter(|&(j, d)| {
                     let reach = if sam { reach * stealth[j] / 100 } else { reach };
                     let reach = if unseen[j] { reach.min(drone_reach) } else { reach };
+                    let reach = if cruise[j] { reach.min(cruise_reach) } else { reach };
                     d < low[j].filter(|_| sam).map_or(reach, |l| reach.min(l))
                 })
                 .min_by_key(|&(_, d)| d)
@@ -1806,7 +2024,9 @@ impl Sim {
             let o = self.objects[i];
             c.site_cool[i] = (c.site_cool[i] - fs).max(0);
             if o.unit_type == 0
-                || o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) != 0
+                || o.flags
+                    & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL | oflags::OFFLINE)
+                    != 0
                 || c.site_cool[i] > 0
                 || (c.magazines && c.site_rounds.get(i).is_some_and(|&n| n <= 0))
             {
@@ -1815,7 +2035,9 @@ impl Sim {
             let spec = self.site_missile(o.unit_type);
             let lock = (self.missile(spec).lock_range as i32) << 6;
             let reach = lock * if c.intel[i] { INTEL_DETECTION } else { 10 } / 10;
-            let Some((j, d)) = near(o.x, o.y, true, reach, true, 15.0) else {
+            let reach = if jammed[i] { reach * crate::jamming::JAM_SCORE_PCT / 100 } else { reach };
+            let tbm = crate::munitions::long_range_sam(spec);
+            let Some((j, d)) = near(o.x, o.y, true, reach, true, 15.0, tbm) else {
                 continue;
             };
             if d > horizon(pos[j][2]) || rng.random(100) > 40 + 15 * self.diff {
@@ -1846,6 +2068,7 @@ impl Sim {
         for k in 0..self.units.len() * ground_fire as usize {
             let u = self.units[k];
             let blue = c.aaa_blue[k];
+            let had = c.aaa_target[k];
             c.aaa_target[k] = None;
             // The missile teams reload here (the classic air defence only does it while it
             // fights a player). Launchers are refilled from their battery's stockpile
@@ -1855,6 +2078,8 @@ impl Sim {
                 a.cooldown = (a.cooldown - fs).max(0);
             }
             if u.destroyed
+                || u.offline()
+                || u.kind.structure()
                 || (!blue && u.tracking)
                 || u.kind.battery_launcher().is_some()
                 || u.kind == GroundKind::DroneCenter
@@ -1866,7 +2091,8 @@ impl Sim {
                 continue;
             }
             if let Some(b) = u.kind.battery_radar() {
-                let track = near(u.x, u.y, !blue, b.reach(), true, PATRIOT_FLOOR)
+                let tbm = b == crate::aaa::SamBattery::Patriot;
+                let track = near(u.x, u.y, !blue, b.reach(), true, PATRIOT_FLOOR, tbm)
                     .filter(|&(j, d)| d <= horizon(pos[j][2]));
                 c.aaa_target[k] = track.map(|t| t.0);
                 let a = &mut self.units[k];
@@ -1877,9 +2103,42 @@ impl Sim {
                 }
                 continue;
             }
+            if u.kind == GroundKind::Technical {
+                // Drones only, by slant range, down to the ground (an FP-2 diving at a truck).
+                let me = u.metres_on(&hills);
+                c.aaa_target[k] = (0..sides.len())
+                    .filter(|&j| sides[j] == Some(!blue) && unseen[j] && pos[j][2] > me[2] + 3.0)
+                    .map(|j| (j, len(sub(pos[j], me))))
+                    .filter(|&(_, d)| d < TECHNICAL_REACH)
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(j, _)| j);
+                continue;
+            }
             let (_, reach, ceiling) = gun_envelope(u.kind);
             let reach = (reach / M_PER_MAP) as i32;
-            let Some((j, _)) = near(u.x, u.y, !blue, reach, false, 15.0) else {
+            // The nearest in reach the crew sees: a helicopter only within its spotting range
+            // (kept a little further once tracked) and over the hills between.
+            let mut best: Option<(usize, i32)> = None;
+            for j in 0..sides.len() {
+                if sides[j] != Some(!blue) || pos[j][2] <= 15.0 || ballistic[j] {
+                    continue;
+                }
+                let d = approx(xy[j].0 - u.x, xy[j].1 - u.y);
+                let r = if unseen[j] { reach.min(drone_reach) } else { reach };
+                let r = if cruise[j] { r.min(cruise_reach) } else { r };
+                if d >= r || best.is_some_and(|b| b.1 <= d) {
+                    continue;
+                }
+                if let Some(spot) = heli_spot[j] {
+                    let spot = if had == Some(j) { spot * crate::aaa::HELI_KEEP } else { spot };
+                    let to = (xy[j].0, xy[j].1, self.flights[j].alt);
+                    if d as f64 * M_PER_MAP >= spot || !self.sight_from_ground(u.x, u.y, to) {
+                        continue;
+                    }
+                }
+                best = Some((j, d));
+            }
+            let Some((j, _)) = best else {
                 continue;
             };
             if pos[j][2] > ceiling {
@@ -1904,7 +2163,9 @@ impl Sim {
         // Missile battery launchers fire on their battery radar's track.
         for k in 0..self.units.len() * ground_fire as usize {
             let u = self.units[k];
-            let Some(b) = u.kind.battery_launcher().filter(|_| !u.destroyed) else { continue };
+            let Some(b) = u.kind.battery_launcher().filter(|_| !u.destroyed && !u.offline()) else {
+                continue;
+            };
             let blue = c.aaa_blue[k];
             let track = (0..self.units.len()).find_map(|r| {
                 let radar = self.units[r];
@@ -1959,7 +2220,7 @@ impl Sim {
             if striker {
                 let armed = f.loadout.missiles() > 0 || self.ai_has_gun(u.spec);
                 f.target = (0..sides.len())
-                    .filter(|&j| sides[j] == Some(!f.blue) && pos[j][2] > 0.0)
+                    .filter(|&j| sides[j] == Some(!f.blue) && pos[j][2] > 0.0 && !ballistic[j])
                     .map(|j| (j, approx(xy[j].0 - u.x, xy[j].1 - u.y)))
                     .filter(|&(_, d)| d < WATCH)
                     .min_by_key(|&(_, d)| d)
@@ -1986,20 +2247,40 @@ impl Sim {
                 let cap = f.task == FighterTask::Cap;
                 let (ax, ay) = f.anchor;
                 let leashed = cap && approx(u.x - ax, u.y - ay) > CAP_LEASH;
+                // A wingman: the enemies round its lead, the one it was told to engage first.
+                let wing = f.wing.map(|w| self.wing_bubble(&w));
                 // An escort keeps to the enemies near what it escorts (its goal follows it).
                 let escort = f.blue && f.hunt.is_some();
                 let (gx, gy) = f.goal;
                 let in_bubble = |j: usize| {
                     (!cap || approx(xy[j].0 - ax, xy[j].1 - ay) < CAP_BUBBLE)
                         && (!escort || approx(xy[j].0 - gx, xy[j].1 - gy) < ESCORT_BUBBLE)
+                        && wing
+                            .is_none_or(|((wx, wy), r, _)| approx(xy[j].0 - wx, xy[j].1 - wy) < r)
                 };
                 f.target = (0..sides.len())
-                    .filter(|&j| !leashed && sides[j] == Some(!f.blue) && pos[j][2] > 0.0)
+                    .filter(|&j| {
+                        !leashed && sides[j] == Some(!f.blue) && pos[j][2] > 0.0 && !ballistic[j]
+                    })
                     .filter(|&j| in_bubble(j))
                     .map(|j| (j, approx(xy[j].0 - u.x, xy[j].1 - u.y)))
                     .filter(|&(j, d)| d < FIGHTER_SEARCH * stealth[j] / 100)
                     .min_by_key(|&(_, d)| d)
                     .map(|t| t.0);
+                if let Some((_, _, Some(j))) = wing {
+                    f.target = Some(j);
+                }
+                // A helicopter wingman: only what comes close (or it was told to engage), and
+                // only with missiles to fire.
+                if f.wing.is_some() && self.aircraft_kind(u.spec) == AircraftKind::Helicopter {
+                    let told = wing.and_then(|w| w.2);
+                    f.target = f.target.filter(|&j| {
+                        f.loadout.missiles() > 0
+                            && (Some(j) == told
+                                || approx(xy[j].0 - u.x, xy[j].1 - u.y)
+                                    < crate::wingman::HELI_AIR_REACH)
+                    });
+                }
                 if cap {
                     let landing = u.flags & (fflags::FINAL | fflags::ROLLOUT) != 0;
                     if f.target.is_some() {
@@ -2119,7 +2400,12 @@ impl Sim {
             // A Gepard fires what it has (its refill comes from the stockpile), an enemy gun
             // what its magazine holds.
             let gepard = u.kind == GroundKind::Gepard;
-            let dry = c.magazines && !gepard && c.gun_rounds.get(k).is_some_and(|&n| n <= 0);
+            // A technical's machine gun has the convoy's ammunition boxes (no magazine).
+            let technical = u.kind == GroundKind::Technical;
+            let dry = c.magazines
+                && !gepard
+                && !technical
+                && c.gun_rounds.get(k).is_some_and(|&n| n <= 0);
             if (gepard && u.rounds <= 0) || dry {
                 u.burst = 0;
                 continue;
@@ -2143,16 +2429,17 @@ impl Sim {
             if u.burst == 0 {
                 u.cooldown = fs * 2 + rng.random(fs * 3);
             }
-            let flak = u.kind == GroundKind::S60;
+            let flak = u.kind.flak();
             if (flak && u.burst % fs != 0) || (!flak && u.burst & 1 != 0) {
                 continue;
             }
-            let sigma = 0.008 * skill;
+            let sigma = 0.008 * skill * if technical { TECHNICAL_SPREAD } else { 1.0 };
             let (a, e) = (az + jitter(&mut rng) * sigma, el + jitter(&mut rng) * sigma);
             let dir = [a.sin() * e.cos(), a.cos() * e.cos(), e.sin()];
             let ttl = if flak { time } else { reach * 1.3 / v0 };
             if gepard {
                 u.rounds = (u.rounds - 2).max(0);
+            } else if technical {
             } else if c.magazines
                 && let Some(n) = c.gun_rounds.get_mut(k)
             {
@@ -2481,7 +2768,7 @@ impl Sim {
     }
 
     /// A SEAD aircraft's anti-radiation missile destroyed air defence unit `k`.
-    fn aaa_struck(&mut self, k: usize) {
+    pub(crate) fn aaa_struck(&mut self, k: usize) {
         let Some(a) = self.units.get(k).copied().filter(|a| !a.destroyed) else { return };
         let u = &mut self.units[k];
         u.destroyed = true;
@@ -2530,6 +2817,9 @@ impl Sim {
         }
         self.update_aircraft(&[]);
         self.update_campaign();
+        // The AI's submarine hunts go on with nobody in the air.
+        self.update_asw(&[]);
+        self.update_naval();
         self.update_effects();
         self.tick_frames += 1;
         if self.tick_frames >= self.fs {
@@ -2576,12 +2866,18 @@ pub fn garrison_kinds(blue: bool) -> (GroundKind, GroundKind) {
 fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
     match kind {
         GroundKind::Zsu => (970.0, 2500.0, 2000.0),
-        GroundKind::S60 => (1000.0, 6000.0, 4500.0),
+        GroundKind::S60 | GroundKind::Zsu572 => (1000.0, 6000.0, 4500.0),
         GroundKind::Manpads => (0.0, 5000.0, 3500.0),
         GroundKind::Gepard => (1175.0, 3500.0, 3000.0),
+        GroundKind::Technical => (840.0, TECHNICAL_REACH, 500.0),
         _ => (0.0, 0.0, 0.0),
     }
 }
+
+/// A supply convoy's technical: its heavy machine gun fires at drones (only) this close (m,
+/// slant range), this many times less accurately than an air defence gun.
+pub const TECHNICAL_REACH: f64 = 600.0;
+const TECHNICAL_SPREAD: f64 = 4.0;
 
 /// How far a gun or a MANPADS team engages (map units).
 pub fn gun_reach(kind: GroundKind) -> f32 {

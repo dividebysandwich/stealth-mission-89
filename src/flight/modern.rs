@@ -401,6 +401,110 @@ impl Aero {
         vtol: None,
     };
 
+    /// The F/A-18E: two F414s (about 26,000 lbf dry, 44,000 lbf with the afterburners) on
+    /// 47,000 lb, 500 ft^2 of wing with big leading edge extensions, so it flies to a high angle
+    /// of attack and comes aboard slowly with its flaps down; draggy through the transonic
+    /// (its stores hang canted), Mach 1.6 at most, 7.5 g.
+    pub const FA18E: Aero = Aero {
+        wing_loading: 100.0,
+        dry_weight: 32_000.0,
+        ref_weight: 47_000.0,
+        thrust_ratio: 0.55,
+        ab_thrust_ratio: 0.94,
+        ab_thrust_mach: 0.5,
+        thrust_mach: 0.0,
+        cl_alpha: 4.4,
+        alpha_stall: 0.62,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.55,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.38,
+        alpha_flaps: 0.04,
+        cd0: 0.024,
+        cd_k: 0.12,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.05,
+        cd_speed_brake: 0.10,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.82,
+            peak_mach: 1.1,
+            peak: 0.048,
+            supersonic: 0.027,
+        },
+        n_max: 7.5,
+        n_min: -3.0,
+        roll_rate: 3.5,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    /// F-14B Tomcat: two F110-GE-400s (16,600 lb dry, 27,000 lb in afterburner each) against
+    /// 56,000 lb with full internal fuel (16,200 lb), a big high aspect ratio wing forward
+    /// (565 ft^2, 99 lb/ft^2) with slats and full-span flaps: slow on the approach, Mach 1.2 low
+    /// down and about Mach 1.9 high up; swept back the wing loses lift slope and its wave drag
+    /// comes later and lower. The sweep's angles are the model's leading edge's (21.6 to 70.5,
+    /// in line with the glove's: tools/models/aircraft.py `F14_PIVOT`), the real wing's 20 to 68.
+    pub const F14B: Aero = Aero {
+        wing_loading: 99.0,
+        dry_weight: 43_700.0,
+        ref_weight: 56_000.0,
+        thrust_ratio: 0.56,
+        ab_thrust_ratio: 0.96,
+        ab_thrust_mach: 0.6,
+        thrust_mach: 0.0,
+        cl_alpha: 4.8,
+        alpha_stall: 0.58,
+        alpha_stall_neg: -0.28,
+        alpha_limit: 0.52,
+        alpha_limit_neg: -0.22,
+        cl_flaps: 0.45,
+        alpha_flaps: 0.04,
+        cd0: 0.023,
+        cd_k: 0.085,
+        cd_sep: 0.5,
+        cl_sep: 1.1,
+        cd_gear: 0.025,
+        cd_flaps: 0.06,
+        cd_speed_brake: 0.12,
+        cd_bay: 0.0,
+        cd_idle: 0.024,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.78,
+            peak_mach: 1.05,
+            peak: 0.06,
+            supersonic: 0.04,
+        },
+        // The design limit; flown it reaches about 6.5-7 g (it bleeds speed in a full pull).
+        n_max: 7.5,
+        n_min: -3.0,
+        roll_rate: 2.8,
+        pitch_rate_max: 0.75,
+        push_rate: 0.6,
+        yaw_rate_max: 0.5,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: Some(SwingWing {
+            forward: 21.6 * std::f32::consts::PI / 180.0,
+            back: 70.5 * std::f32::consts::PI / 180.0,
+            mach: (0.6, 0.95),
+            travel: 7.0,
+            cl_alpha: 3.0,
+            cd_k: 0.22,
+            drag_rise_later: 0.10,
+            wave_drag: 0.55,
+        }),
+        vtol: None,
+    };
+
     pub const TORNADO: Aero = Aero {
         wing_loading: 147.0,
         dry_weight: 31_000.0,
@@ -488,6 +592,50 @@ impl Aero {
         n_max: 7.3,
         n_min: -3.0,
         roll_rate: 1.9,
+        pitch_rate_max: 0.5,
+        push_rate: 0.6,
+        yaw_rate_max: 0.5,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    /// A-6C Intruder: two J52-P-8 turbojets (17,400 lb static) against 43,000 lb with full
+    /// internal fuel (15,800 lb), a big moderately swept wing (529 ft^2, 81 lb/ft^2) with
+    /// full-span slats and flaps, draggy under load with its pylons: about 560 kt low down,
+    /// Mach 0.9 at altitude, a slow approach, 6.5 g, no afterburner.
+    pub const A6: Aero = Aero {
+        wing_loading: 81.0,
+        dry_weight: 27_200.0,
+        ref_weight: 43_000.0,
+        thrust_ratio: 0.405,
+        ab_thrust_ratio: 0.0,
+        ab_thrust_mach: 0.0,
+        // Turbojets, but in a blunt airframe: the installed thrust falls off with speed (it
+        // stands for the drag rise of the thick wing and the stores at high subsonic speed).
+        thrust_mach: -0.5,
+        cl_alpha: 4.5,
+        alpha_stall: 0.30,
+        alpha_stall_neg: -0.20,
+        alpha_limit: 0.27,
+        alpha_limit_neg: -0.18,
+        cl_flaps: 0.8,
+        alpha_flaps: 0.04,
+        cd0: 0.0168,
+        cd_k: 0.13,
+        cd_sep: 0.5,
+        cl_sep: 1.0,
+        cd_gear: 0.02,
+        cd_flaps: 0.06,
+        // The wingtips split open as speed brakes.
+        cd_speed_brake: 0.12,
+        cd_bay: 0.0,
+        cd_idle: 0.02,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Subsonic,
+        n_max: 6.5,
+        n_min: -2.4,
+        roll_rate: 2.2,
         pitch_rate_max: 0.5,
         push_rate: 0.6,
         yaw_rate_max: 0.5,
@@ -704,8 +852,6 @@ const ROLL_FRICTION: f32 = 0.02;
 const WHEEL_BRAKES: f32 = 1.0;
 const ROTATE_RATE: f32 = 0.15;
 const MAX_GROUND_PITCH: f32 = 0.22;
-/// Carrier catapult and arresting wire (g).
-const CATAPULT: f32 = 2.5;
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct State {
@@ -752,6 +898,12 @@ pub(crate) fn atmosphere(h: f32) -> (f32, f32) {
     } else {
         (0.2971 * (-(h - 36089.0) / 20806.0).exp(), 1116.4 * 0.7519f32.sqrt())
     }
+}
+
+/// The pitch and roll (rad) of a carrier's deck under the aircraft along its heading (none on
+/// land, where the modern model rolls level).
+fn deck_slope(a: &Aircraft) -> (f32, f32) {
+    if a.over_deck { a.ground_slope } else { (0.0, 0.0) }
 }
 
 /// Pitch at rest on the gear (rad): level, or a V/STOL type's nose up on its short main gear.
@@ -889,18 +1041,20 @@ pub(super) fn step(
 
     engine(a, controls, k, dt);
 
-    // --- air data
+    // --- air data: the aircraft flies through the moving air (`vel` is over the ground).
     let mut vel = a.modern.vel;
     let mut rates = a.modern.rates;
-    let speed = vel.length();
-    let vhat = if speed > 1.0 { vel / speed } else { a.orientation * Vec3::NEG_Z };
+    let wind = if air { a.wind } else { Vec3::new(a.wind.x, 0.0, a.wind.z) };
+    let v_air = vel - wind;
+    let speed = v_air.length();
+    let vhat = if speed > 1.0 { v_air / speed } else { a.orientation * Vec3::NEG_Z };
     let (sigma, sound) = atmosphere(a.altitude);
     let qbar = 0.5 * RHO0 * sigma * speed * speed;
     let mass = (ae.dry_weight + a.fuel) / ae.ref_weight;
     let fwd = a.orientation * Vec3::NEG_Z;
     let up = a.orientation * Vec3::Y;
     let right = a.orientation * Vec3::X;
-    let vb = a.orientation.inverse() * vel;
+    let vb = a.orientation.inverse() * v_air;
     let (alpha, beta) =
         if speed > 1.0 { ((-vb.y).atan2(-vb.z), vb.x.atan2(-vb.z)) } else { (pitch, 0.0) };
     let gamma = vhat.y.clamp(-1.0, 1.0).asin();
@@ -953,7 +1107,7 @@ pub(super) fn step(
         * G;
     accel.y -= G;
     if let Some(v) = &ae.vtol {
-        accel -= vel * v.momentum_drag * (a.thrust / 100.0).clamp(0.0, 1.0) * jet;
+        accel -= v_air * v.momentum_drag * (a.thrust / 100.0).clamp(0.0, 1.0) * jet;
     }
 
     // Stall speed at the current load (velocity units) for the warnings.
@@ -1004,12 +1158,14 @@ pub(super) fn step(
         let (roll_fault, pitch_fault) = a.damage.control_bias(a.time);
         let (roll_fault, pitch_fault) = (roll_fault + a.stick_trim.x, pitch_fault + a.stick_trim.y);
         // Auto trim: the held flight path's error is trimmed out (what the path hold alone
-        // leaves against a pitch bias), and with the stick released the roll bias.
+        // leaves against a pitch bias), and with the stick released the roll bias. Not while
+        // jet-borne: the reaction controls hold the attitude there and the path follows the
+        // nozzles, so the trim would run to its stop and pitch the nose up once on the wing.
         if a.auto_trim && !a.autopilot() {
             let pitch_trim = a.modern.hold.map_or(0.0, |g0| (g0 - gamma) * TRIM_PATH_GAIN);
             let roll_free = stick_released(controls).0;
             let roll_trim = if roll_free { -roll_fault * TRIM_ROLL_GAIN } else { 0.0 };
-            a.move_trim(Vec2::new(roll_trim, pitch_trim) * dt);
+            a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
         }
         if a.autopilot() {
             // Bank toward the waypoint bearing (at most 30 degrees), hold the altitude.
@@ -1112,20 +1268,13 @@ pub(super) fn step(
         // --- ground roll along the nose, lift unloading the wheels
         let flat = Vec3::new(heading.sin(), 0.0, -heading.cos());
         let mut along = vel.dot(flat);
+        // The headwind along the nose: the air the wings meet on the roll.
+        let headwind = -wind.dot(flat);
         // Lift and the nozzles' thrust unload the wheels.
         let weight_on_wheels = (1.0 - n_lift * pitch.cos() - thrust * thrust_dir.y).max(0.0);
         let mut decel = ROLL_FRICTION * weight_on_wheels;
         if a.brakes {
             decel += WHEEL_BRAKES * weight_on_wheels;
-        }
-        // Carrier deck: the catapult launches at full throttle, the wire stops a landing (not a
-        // V/STOL type's, which takes off short and lands vertically).
-        if a.over_deck && ae.vtol.is_none() {
-            if !a.has_flown && a.thrust >= 90.0 {
-                decel -= CATAPULT;
-            } else if a.has_flown && a.thrust <= 50.0 {
-                decel += CATAPULT;
-            }
         }
         let drive = thrust * thrust_dir.dot(flat) - per_cl * cd;
         along += (drive * G - decel * G * along.signum()) * dt;
@@ -1133,20 +1282,37 @@ pub(super) fn step(
             along = along.max(0.0) * 0.5;
         }
         along = along.max(0.0);
+        // On a carrier's catapult: held back, then thrown down the track (`catapult`).
+        let launch = if ae.vtol.is_none() { a.catapult_speed(dt) } else { None };
+        if let Some(v) = launch {
+            along = v / 16.0;
+        }
+        // Landed on one: the wire pulls it to a stop, whatever the throttle.
+        if let Some(v) = a.wire_speed(dt) {
+            along = v / 16.0;
+        }
         // Rotation above 0.8 of the 1 g stall speed, nose down again when released.
         let vs = a.stall_speed / 16.0 / load.sqrt();
         let mut new_pitch = pitch;
         let pull = controls.pitch.clamp(-1.0, 1.0);
-        if along > 0.8 * vs && pull > 0.05 {
+        if along + headwind > 0.8 * vs && pull > 0.05 && launch.is_none() {
             new_pitch += pull * ae.rotate_rate * dt;
         } else {
             new_pitch -= ae.rotate_rate * 0.7 * dt;
         }
-        let new_pitch = new_pitch.clamp(ground_pitch(ae), MAX_GROUND_PITCH);
+        // A carrier's deck tilts with the sea, the aircraft with it.
+        let (sp, sr) = deck_slope(a);
+        let new_pitch = new_pitch.clamp(ground_pitch(ae) + sp, MAX_GROUND_PITCH + sp);
         // Nosewheel steering by the rudder, else the stick; less authority with speed.
-        let steer = if rudder != 0.0 { rudder } else { roll_stick };
+        let steer = if launch.is_some() {
+            0.0
+        } else if rudder != 0.0 {
+            rudder
+        } else {
+            roll_stick
+        };
         let yaw_rate = steer * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6);
-        a.orientation = Aircraft::from_euler(heading + yaw_rate * dt, new_pitch, 0.0);
+        a.orientation = Aircraft::from_euler(heading + yaw_rate * dt, new_pitch, sr);
         // Lift off once the lift and the nozzles' thrust exceed the weight.
         let climb = ((n_lift * new_pitch.cos() + thrust * thrust_dir.y - 1.0) * G).max(0.0) * dt;
         vel = flat * along + Vec3::Y * climb;
@@ -1170,21 +1336,31 @@ pub(super) fn step(
     ground_contact(a, k, false, roll_now, prev_alt, east, north, theater, dt);
     if a.on_ground {
         vel.y = 0.0;
-        if prev_alt > a.ground_altitude {
-            // Touchdown: wings level, the nose stays up until the speed drops.
+        if air && prev_alt > a.ground_altitude {
+            // Touchdown: wings level (with a moving deck), the nose stays up until the speed
+            // drops.
             let (h, p, _) = a.euler();
+            let (sp, sr) = deck_slope(a);
             a.orientation =
-                Aircraft::from_euler(h, p.clamp(ground_pitch(ae), MAX_GROUND_PITCH), 0.0);
+                Aircraft::from_euler(h, p.clamp(ground_pitch(ae) + sp, MAX_GROUND_PITCH + sp), sr);
             let flat = Vec3::new(h.sin(), 0.0, -h.cos());
             vel = flat * vel.dot(flat).max(0.0);
         }
     }
     a.modern.vel = vel;
     a.modern.rates = rates;
-    let speed = vel.length();
+    a.ground_vel = vel;
+    // Speed through the air (on the ground, along the nose: the wheels hold it sideways).
+    let v_air = if a.on_ground {
+        let flat = (a.orientation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
+        flat * (vel - wind).dot(flat).max(0.0)
+    } else {
+        vel - wind
+    };
+    let speed = v_air.length();
     a.velocity = speed * 16.0;
     // Angle of attack as the flight path marker offset, the classic trim and lift.
-    let vb = a.orientation.inverse() * vel;
+    let vb = a.orientation.inverse() * v_air;
     let alpha = if speed > 1.0 && !a.on_ground { (-vb.y).atan2(-vb.z) } else { 0.0 };
     a.fpm = to_bam(alpha);
     a.trim = a.fpm * roll_now.cos();

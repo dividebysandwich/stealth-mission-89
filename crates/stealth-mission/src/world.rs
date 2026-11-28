@@ -154,6 +154,9 @@ pub struct TheaterData {
     /// World objects the enemy launches attack drones from (remake theaters).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub launch_sites: Vec<i16>,
+    /// The supply roads (theaters with them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roads: Option<crate::roads::RoadNet>,
     pub world: MissionWorld,
     /// Terrain tile grids: g4 (4x4), g3 (16x16), g2/g1/g0 (32 blocks of 4x4).
     pub(crate) g: [Vec<u8>; 5],
@@ -249,6 +252,7 @@ impl TheaterData {
     /// theater (row 0 at the north edge, map y south), drawn triangle by triangle: much faster
     /// than asking cell by cell.
     pub fn water_grid(&self, dim: usize) -> Vec<bool> {
+        #[allow(clippy::type_complexity)]
         let mut top: Vec<Option<((usize, usize, usize), bool)>> = vec![None; dim * dim];
         if self.ground.is_empty() {
             return vec![false; dim * dim];

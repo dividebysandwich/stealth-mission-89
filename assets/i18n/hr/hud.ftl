@@ -3,6 +3,8 @@
 # KM, MAX...) ostaju na engleskom.
 
 hud-no-ejection-seat = NEMA IZBACIVOG SJEDALA
+hud-catapult-power = PUNA SNAGA ZA LANSIRANJE
+hud-catapult-wait = ČEKANJE NA KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } dosegnut
 hud-select-camera = ODABERITE KAMERU
 hud-open-bay = OTVORITE SPREMNIK
@@ -12,6 +14,7 @@ hud-target-in-view = CILJ U VIDU
 hud-aim-at-target = ZAUZMITE CILJ
 hud-photo = FOTO { $state }
 hud-rearmed = Naoružan i napunjen gorivom
+hud-observing = Promatranje - misiju završite iz izbornika
 hud-landed-rearm = Sletjeli ste - naoružajte se ili završite borbeni let
 hud-divert-accept = Preusmjeravanje: { $title } - { $key } za prihvat
 hud-objective-achieved = Cilj postignut
@@ -26,7 +29,6 @@ end-kills = Uništeno: zrakoplova { $air }, ciljeva na tlu { $ground }
 end-time = Trajanje misije { $time }
 end-damage = Oštećenja: pogodaka { $hits }
 end-training = Vježbovna misija
-end-press-any-key = Pritisnite bilo koju tipku
 
 ## Ploča oborenog pilota
 
@@ -52,3 +54,12 @@ st-select-track = Prvo odaberite trag
 hud-auto-hover = AUTOMATSKO LEBDENJE
 hud-hover-too-fast = PREBRZO ZA LEBDENJE (IZNAD { $knots } KT)
 csar-abort = PREKINI
+radio-wing-title = PRATITELJ
+radio-wing-engage = Napadni moj cilj
+radio-wing-sams = Napadni SAM
+radio-wing-cover = Pokrij me
+radio-wing-rejoin = Priključi se
+radio-wing-rtb = Povratak u bazu
+radio-wing-trail = U koloni
+radio-wing-spread = Uz mene
+radio-wing-callsign = Dvojka

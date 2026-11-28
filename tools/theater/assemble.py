@@ -25,6 +25,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools", "models"))
 
 import common  # noqa: E402
+import jsonfmt  # noqa: E402
+import kerch  # noqa: E402
 from glbio import append, read, subset, write  # noqa: E402
 
 geo = common.load(sys.argv[1])
@@ -32,7 +34,7 @@ geo = common.load(sys.argv[1])
 UNIT_WU = {1: 1, 2: 4, 3: 16, 4: 64}
 MOUNTAIN_BASE = 110  # models.py's mountain ranges
 THEATER_IDS = ["libya", "persian_gulf", "north_cape", "central_europe", "vietnam", "middle_east", "desert_storm", "cuba",
-               "korea", "ukraine"]
+               "korea", "ukraine", "gulf_of_finland", "suwalki"]
 DIM = {1: 256, 2: 64, 3: 16}
 
 LIBRARY = json.load(open(os.path.join(HERE, "libraries", geo.LIBRARY + ".json")))
@@ -54,6 +56,10 @@ CARRIER = K("carrier")
 
 # Room on land all round an object (metres): its footprint and the shore's refinement.
 DRY_MARGIN = 150
+# Half extents of an airfield, the runway and its aprons (metres east, north; runways run
+# north-south).
+FIELD_HALF = (700, 1300)
+ROAD_STEP = 150.0  # metres between a supply road's points at most
 
 # Layouts of a LOD1 cell (2 km square): (metres east, metres north of the cell centre, kind).
 # The first entry of a site is its main object (the SAM sites' radar).
@@ -146,6 +152,23 @@ SAM_TYPES = [RADARS.index(r) for r in geo.SAM_RADARS]
 MOBILE_SAM_TYPES = [RADARS.index(r) for r in geo.MOBILE_SAM_RADARS]
 BOAT_TYPES = [RADARS.index(r) for r in geo.BOAT_RADARS]
 OTH_TYPE = RADARS.index("oth")
+# SAM systems with models of their own (when the library has them): the kinds a site of that
+# radar type places instead of the generic radar, fixed site launchers and mobile launchers.
+SITE_KINDS = {
+    "sa17": {"sam_radar": "sa17_radar", "sa_missile": "sa17_launcher", "mobile_sam": "sa17_launcher"},
+    "sa22": {"sam_radar": "sa22_radar", "sa_missile": "sa22_unit", "mobile_sam": "sa22_unit"},
+    "sa15": {"sam_radar": "sa15_radar"},
+}
+
+
+def site_kinds(unit_type):
+    """The kinds a SAM site of radar type `unit_type` places instead of the generic ones."""
+    return {k: v for k, v in SITE_KINDS.get(RADARS[unit_type], {}).items() if K(v) is not None}
+
+
+def radar_shape(unit_type):
+    """The model of a SAM site's radar (its world object)."""
+    return K(site_kinds(unit_type).get("sam_radar", "sam_radar"))
 
 
 def wu(x_m):
@@ -193,14 +216,15 @@ class Layout:
         u = UNIT_WU[lod]
         return (c * 4096 + 2048) * u * geo.WU, (r * 4096 + 2048) * u * geo.WU
 
-    def template(self, name, c1, r1, main=True):
+    def template(self, name, c1, r1, main=True, kinds=None):
         """A LOD1 template in cell (c1, r1); returns the placements by shape. Kinds the
         theater has no model for are left out, and so are the objects that would stand in
-        water (but not the main one if `main`); models of a coarser level go on that level."""
+        water (but not the main one if `main`); models of a coarser level go on that level.
+        `kinds` replaces some of its kinds (a SAM system's own models)."""
         out = []
         cx, cy = self.centre_m(1, c1, r1)
         for k, (dx, dy, kind) in enumerate(TEMPLATES[name]):
-            shape = K(kind)
+            shape = K((kinds or {}).get(kind, kind))
             if shape is None or ((k > 0 or not main) and not self.dry(cx + dx, cy + dy)):
                 continue
             if LEVEL.get(shape, 1) == 1:
@@ -246,12 +270,15 @@ class Layout:
         self.launch = []  # (name, placement)
         self.neutral_bases = []
         self.fields = []  # runway centres (metres)
+        self.field_of = {}  # airbase name -> runway centre (metres)
         self.airstrips = []
         self.carriers = []
         self.airbases()
         self.npps()
         self.towns()
         self.sites()
+        self.kerch_bridge()
+        self.road_net = self.roads()
         self.city_sams()
         self.launch_sites()
         self.objects()
@@ -266,7 +293,7 @@ class Layout:
             if not (2048 <= x < geo.THEATER_M - 2048 and 2048 <= y < geo.THEATER_M - 2048):
                 print("airbase beyond the theater's edge:", name)
                 continue
-            c1, r1 = self.cell(1, x, y)
+            c1, r1 = self.field_cell(name, x, y)
             c2, r2 = c1 >> 2, r1 >> 2
             # Runway centred on the LOD1 cell, the model on the LOD2 level.
             cx, cy = (c1 * 4096 + 2048), (r1 * 4096 + 2048)
@@ -274,6 +301,7 @@ class Layout:
             oy2 = (cy - (r2 * 4096 + 2048) * 4) // 4
             t = self.put_at_cell(2, c2, r2, ox2, oy2, BASE)
             self.fields.append(self.centre_m(1, c1, r1))
+            self.field_of[name] = self.centre_m(1, c1, r1)
             self.template("base_support_blue" if friendly else "base_support", c1, r1)
             if friendly is None:
                 self.neutral_bases.append((name, t))
@@ -288,8 +316,9 @@ class Layout:
                 if cell is None:
                     print("no room for the SAM site of", name)
                     continue
-                radar = self.template("sam", *cell)[0][1]
-                self.ground_units.append((name, radar, self.rng.choice(SAM_TYPES), 0))
+                ut = self.rng.choice(SAM_TYPES)
+                radar = self.template("sam", *cell, kinds=site_kinds(ut))[0][1]
+                self.ground_units.append((name, radar, ut, 0))
 
         for name, lon, lat, friendly in geo.AIRSTRIPS:
             x, y = geo.ll(lon, lat)
@@ -348,9 +377,37 @@ class Layout:
                     if self.land(px, py):
                         self.put(1, px, py, 103)
 
+    def field_dry(self, c1, r1):
+        """Whether an airfield centred on LOD1 cell (c1, r1) stays clear of all water."""
+        cx, cy = self.centre_m(1, c1, r1)
+        hx, hy = FIELD_HALF[0] + DRY_MARGIN, FIELD_HALF[1] + DRY_MARGIN
+        nx, ny = math.ceil(hx / 100), math.ceil(hy / 100)
+        return all(self.land(cx + hx * i / nx, cy + hy * j / ny)
+                   for i in range(-nx, nx + 1) for j in range(-ny, ny + 1))
+
+    def field_cell(self, name, x, y):
+        """LOD1 cell for an airfield: the one under it, or the nearest one within 12 km whose
+        field is all on dry land (coastal and riverside bases)."""
+        c1, r1 = self.cell(1, x, y)
+        if self.field_dry(c1, r1):
+            return c1, r1
+        best = None
+        for dc in range(-6, 7):
+            for dr in range(-6, 7):
+                cx, cy = self.centre_m(1, c1 + dc, r1 + dr)
+                d = math.hypot(cx - x, cy - y)
+                if d < 12_000 and (best is None or d < best[0]) and self.field_dry(c1 + dc, r1 + dr):
+                    best = (d, c1 + dc, r1 + dr)
+        if best is None:
+            print("airbase on water, no dry ground near:", name)
+            return c1, r1
+        print("airbase %s moved %.1f km off the water" % (name, best[0] / 1000))
+        return best[1], best[2]
+
     def on_field(self, x, y, margin=0.0):
         """Within an airfield: the runway and its aprons (runways run north-south)."""
-        return any(abs(x - fx) < 700 + margin and abs(y - fy) < 1300 + margin for fx, fy in self.fields)
+        return any(abs(x - fx) < FIELD_HALF[0] + margin and abs(y - fy) < FIELD_HALF[1] + margin
+                   for fx, fy in self.fields)
 
     def ashore(self, x, y):
         """The point, or the nearest dry land within 4 km (a town on its river or coast)."""
@@ -391,13 +448,125 @@ class Layout:
             if cell is None:
                 print("no room for", kind, name)
                 continue
-            placed = self.template(kind, *cell)
+            # A mobile SAM battery (its radar in the middle): its type, its models.
+            ut = self.rng.choice(MOBILE_SAM_TYPES) if TEMPLATES[kind][0][2] == "sam_radar" else None
+            placed = self.template(kind, *cell, kinds=site_kinds(ut) if ut is not None else None)
             for shape, t in placed:
-                if shape == SAM_RADAR:
-                    # Mobile SAMs: SA-17 (Buk-M2) or SA-15 (Tor-M2).
-                    self.ground_units.append((name, t, self.rng.choice(MOBILE_SAM_TYPES), 0))
+                if ut is not None and shape == radar_shape(ut):
+                    self.ground_units.append((name, t, ut, 0))
                 if shape == OTH:
                     self.ground_units.append((name, t, OTH_TYPE, 0))
+
+    def kerch_bridge(self):
+        """The Crimean bridge's arches and viaduct segments (models.py), each at its snapped
+        LOD2 origin."""
+        if "kerch_bridge" not in geo.EXTRA_MODELS:
+            return
+        for shape, _, _, (x, y) in kerch.Bridge(geo).pieces():
+            self.put(kerch.LEVEL, x, y, shape)
+
+    def roads(self):
+        """The supply roads (`ROADS` of the region): {"nodes": [(name, x, y)], "edges": [(a, b,
+        name, bridge, [(x, y, z)])]}, metres; z is the bridge's deck over the sea (0 on land).
+        Spurs join the `ROAD_BASES` airfields to the nearest point of a road (that edge is split
+        there); points every `ROAD_STEP` metres at most."""
+        if not getattr(geo, "ROADS", None):
+            return None
+        nodes, edges = [], []
+        index = {}
+
+        def node(name, x, y):
+            index[name] = len(nodes)
+            nodes.append((name, x, y))
+            return index[name]
+
+        for name, (lon, lat) in geo.ROAD_NODES.items():
+            node(name, *geo.ll(lon, lat))
+        bridge = kerch.Bridge(geo) if "kerch_bridge" in geo.EXTRA_MODELS else None
+        for road, items in geo.ROADS:
+            a, pts = None, []
+            k = 0
+            while k < len(items):
+                item = items[k]
+                if item == "Kerch bridge":
+                    # The deck from its east end to its west end (the roads come from the east).
+                    # From the foot of the east embankment to the foot of the west one.
+                    n = kerch.ROAD[0]
+                    s_e, s_w = bridge.length + kerch.RAMP, -kerch.RAMP
+                    e = node("Kerch bridge E", *bridge.point(s_e, n))
+                    w = node("Kerch bridge W", *bridge.point(s_w, n))
+                    pts.append((*bridge.point(s_e, n), 0.0))
+                    edges.append((a, e, road, False, pts))
+
+                    def deck_z(s):
+                        if s < 0.0:
+                            return bridge.deck(0.0) * (1 + s / kerch.RAMP)
+                        if s > bridge.length:
+                            return bridge.deck(bridge.length) * (1 - (s - bridge.length) / kerch.RAMP)
+                        return bridge.deck(s)
+
+                    steps = max(1, math.ceil((s_e - s_w) / ROAD_STEP))
+                    along = [s_e + (s_w - s_e) * j / steps for j in range(steps + 1)]
+                    # (The ends of the decks themselves, where the slope changes.)
+                    along = sorted(set(along + [0.0, bridge.length]), reverse=True)
+                    deck = [(*bridge.point(s, n), deck_z(s)) for s in along]
+                    # The road arch (its own model, a target): a road cut while it is down.
+                    edges.append((e, w, road, {"arch": bridge.point(kerch.ARCH_S, n), "shape": kerch.ROAD_ARCH}, deck))
+                    a, pts = w, [(*bridge.point(s_w, n), 0.0)]
+                elif isinstance(item, str):
+                    i = index[item]
+                    pts.append((nodes[i][1], nodes[i][2], 0.0))
+                    if a is not None:
+                        edges.append((a, i, road, False, pts))
+                    a, pts = i, [(nodes[i][1], nodes[i][2], 0.0)]
+                else:
+                    pts.append((*geo.ll(*item), 0.0))
+                k += 1
+        # Spurs to the airfields: from the road's nearest point to beside the runway.
+        for base in getattr(geo, "ROAD_BASES", []):
+            if base not in self.field_of:
+                print("road base without a field:", base)
+                continue
+            fx, fy = self.field_of[base]
+            best = None
+            for ei, (a, b, road, br, pts) in enumerate(edges):
+                if br:
+                    continue
+                for j in range(len(pts) - 1):
+                    (ax, ay, _), (bx, by, _) = pts[j], pts[j + 1]
+                    dx, dy = bx - ax, by - ay
+                    t = max(0.0, min(1.0, ((fx - ax) * dx + (fy - ay) * dy) / max(dx * dx + dy * dy, 1e-9)))
+                    px, py = ax + dx * t, ay + dy * t
+                    d = math.hypot(fx - px, fy - py)
+                    if best is None or d < best[0]:
+                        best = (d, ei, j, t, px, py)
+            d, ei, j, t, px, py = best
+            a, b, road, br, pts = edges[ei]
+            if t <= 0.0 and j == 0:
+                junction = a
+            elif t >= 1.0 and j == len(pts) - 2:
+                junction = b
+            else:
+                junction = node(base + " junction", px, py)
+                edges[ei] = (a, junction, road, br, pts[:j + 1] + [(px, py, 0.0)])
+                edges.append((junction, b, road, br, [(px, py, 0.0)] + pts[j + 1:]))
+            # The spur ends beside the runway, on the road's side of the field.
+            side = 1.0 if px > fx else -1.0
+            ex, ey = fx + side * (FIELD_HALF[0] + 200.0), fy + max(-FIELD_HALF[1], min(FIELD_HALF[1], py - fy)) * 0.5
+            end = node(base + " base", ex, ey)
+            edges.append((junction, end, base + " spur", False, [(px, py, 0.0), (ex, ey, 0.0)]))
+        out_edges = []
+        for a, b, road, br, pts in edges:
+            fine = [pts[0]]
+            for p, q in zip(pts, pts[1:]):
+                n = max(1, math.ceil(math.hypot(q[0] - p[0], q[1] - p[1]) / ROAD_STEP))
+                fine += [(p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n, p[2] + (q[2] - p[2]) * j / n)
+                         for j in range(1, n + 1)]
+            wet = sum(1 for x, y, z in fine if z == 0.0 and not self.land(x, y))
+            if wet > 3:
+                print("road %s: %d points in water" % (road, wet))
+            out_edges.append((a, b, road, br, fine))
+        return {"nodes": nodes, "edges": out_edges, "entries": [index[n] for n in getattr(geo, "ROAD_ENTRIES", [])]}
 
     def launch_sites(self):
         for name, lon, lat in geo.LAUNCH_SITES:
@@ -416,8 +585,9 @@ class Layout:
                 px, py = x + math.cos(ang) * (t[4] + 4000), y + math.sin(ang) * (t[4] + 4000)
                 cell = self.site_cell(px, py, "sam")
                 if cell:
-                    radar = self.template("sam", *cell)[0][1]
-                    self.ground_units.append((name, radar, self.rng.choice(SAM_TYPES), 0))
+                    ut = self.rng.choice(SAM_TYPES)
+                    radar = self.template("sam", *cell, kinds=site_kinds(ut))[0][1]
+                    self.ground_units.append((name, radar, ut, 0))
                     break
 
     def on_river(self, x, y):
@@ -615,13 +785,18 @@ def flights():
 
 def build_world(lay):
     models = {m["index"]: m for m in LIBRARY["models"]}
-    fixed = {i: m["name"] for i, m in models.items()}
+    # (The modern SAM models go unnamed: their names would crowd towns out of the name table.)
+    fixed = {i: m["name"] for i, m in models.items() if not m.get("unnamed")}
     # The names of the special target models standing in for a target.
     fixed.update({92: "Special Object 1", 93: "Special Object 2"})
+    # The Crimean bridge's arches are bridges to strike, like the library's (by role: their
+    # names would crowd towns out of the name table).
+    arches = [kerch.ROAD_ARCH, kerch.RAIL_ARCH] if "kerch_bridge" in geo.EXTRA_MODELS else []
     names = [""] * 128
     for i, n in fixed.items():
         names[i] = n
-    free = [i for i in range(1, 128) if i not in fixed]
+    # (A shape's slot names it, so the unnamed models' slots stay empty.)
+    free = [i for i in range(1, 128) if i not in models and i not in fixed and i not in arches]
     index = {}
 
     def name_id(n):
@@ -638,7 +813,7 @@ def build_world(lay):
                     object_idx=shape)
 
     for name, t, ut, fl in lay.ground_units:
-        objects.append(obj(name, t, ut, fl, OTH if ut == OTH_TYPE else SAM_RADAR))
+        objects.append(obj(name, t, ut, fl, OTH if ut == OTH_TYPE else radar_shape(ut)))
     for t, ut, shape in lay.boat_units:
         objects.append(obj("", t, ut, 8, shape))
     guc = len(objects)
@@ -689,6 +864,8 @@ def build_world(lay):
     print("world: %d objects (%d ground units, world object count %d), names %d bytes" % (len(objects), guc, woc, size()))
     roles = [models[i]["role"] if i in models else None for i in range(128)]
     shape_class = [models[i]["class"] if i in models else 0 for i in range(128)]
+    for a in arches:
+        roles[a], shape_class[a] = "Bridge", kerch.ARCH_CLASS
     world = dict(land_rubble=geo.LAND_RUBBLE, water_rubble=LIBRARY["water_rubble"], ground_unit_count=guc,
                  world_object_count=woc, objects=objects, flights=flights(), shape_class=shape_class, roles=roles,
                  names=names)
@@ -757,6 +934,18 @@ def write_ron(lay, grids, world, model_count, model_attr):
         % (o["name"], o["x"], o["y"], o["unit_type"], o["flags"], o["occupant_type"], o["patrol_count"], o["object_idx"])
         for o in world["objects"])
     front = ", ".join("(%.1f, %.1f, %.2f)" % p for p in geo.front_m())
+    roads = ""
+    if lay.road_net:
+        net = lay.road_net
+        nodes = ", ".join("(name: %s, x: %.1f, y: %.1f)" % (ron_str(n), x, y) for n, x, y in net["nodes"])
+        edges = ",\n            ".join(
+            "(a: %d, b: %d, name: %s, bridge: %s,%s pts: [%s])" % (
+                a, b, ron_str(name), "true" if br else "false",
+                " arch: Some((%.1f, %.1f, %d))," % (*br["arch"], br["shape"]) if br else "",
+                ", ".join("(%.1f, %.1f, %.1f)" % p for p in pts))
+            for a, b, name, br, pts in net["edges"])
+        roads = "\n    roads: (\n        nodes: [%s],\n        edges: [\n            %s\n        ],\n        entries: %s,\n    )," % (
+            nodes, edges, ron_list(net["entries"]))
     towns = ",\n        ".join(
         "(name: %s, x: %.1f, y: %.1f, r: %.1f, kind: %d, ruined: %.2f)" % (ron_str(n), x, y, r, k, ru)
         for n, x, y, r, k, ru in lay.town_sites)
@@ -786,7 +975,7 @@ def write_ron(lay, grids, world, model_count, model_attr):
     front: [{front}],
     towns: [
         {towns}
-    ],
+    ],{roads}
 )
 """
     open(os.path.join(ROOT, "assets", "theaters", geo.ID + ".ron"), "w").write(text)
@@ -814,7 +1003,7 @@ def training(world):
             for k, v in spec.items()}
 
 
-def write_json(grids, world, launch):
+def write_json(grids, world, launch, road_net=None):
     td = {
         "launch_sites": launch,
         "date": list(geo.DATE),
@@ -822,13 +1011,18 @@ def write_json(grids, world, launch):
         "squadrons": geo.SQUADRONS,
         **{k: v for k, v in (("training", training(world)), ("closed_bases", [world["names"].index(n) for n in getattr(geo, "CLOSED_BASES", [])]),
                              ("patrol_fighter", getattr(geo, "PATROL_FIGHTER", None))) if v},
+        **({"roads": {
+            "nodes": [{"name": n, "x": round(x, 1), "y": round(y, 1)} for n, x, y in road_net["nodes"]],
+            "edges": [{"a": a, "b": b, "name": name, "bridge": bool(br), "pts": [[round(v, 1) for v in p] for p in pts],
+                       **({"arch": [round(br["arch"][0], 1), round(br["arch"][1], 1), br["shape"]]} if br else {})}
+                      for a, b, name, br, pts in road_net["edges"]],
+            "entries": road_net["entries"]}} if road_net else {}),
         "world": world,
         "g": [[0] * 512, grids["lod1"], grids["lod2"], grids["lod3"], grids["inner4"]],
         "tiles": [[[list(o) for o in t] for t in lv] for lv in grids["tiles"]],
         "grid_size": [1024, 256, 64, 16, 4],
     }
-    with open(os.path.join(ROOT, "assets", "mission", "theaters", geo.ID + ".json"), "w") as f:
-        json.dump(td, f, separators=(",", ":"))
+    jsonfmt.write(os.path.join(ROOT, "assets", "mission", "theaters", geo.ID + ".json"), td)
 
 
 def main():
@@ -841,7 +1035,7 @@ def main():
     world["grid"] = lay.territory()
     model_count, model_attr = merge_models(new_glb, meta)
     write_ron(lay, grids, world, model_count, model_attr)
-    write_json(grids, world, launch)
+    write_json(grids, world, launch, lay.road_net)
     if hasattr(geo, "palette"):
         geo.palette(ROOT)
     # The simulation reads a rebuilt classic theater's tiles from its theater file.

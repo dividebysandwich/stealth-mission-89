@@ -39,6 +39,8 @@ options-keep-time-accel = Żomm l-aċċelerazzjoni tal-ħin
         Biss il-buttuna TIME u Shift + Z / Shift + X ibiddluha
 options-tooltips = Tooltips tal-kokpit
     .facts = X'inhi kontroll jew display tal-kokpit, taħt il-maws jew ras is-swaba' f'VR
+options-kill-cam = Kamera tal-qerda
+    .facts = Ftit sekondi ta' dak li qered l-arma tiegħek (mhux baxx, b'missila lejk, jew fil-VR)
 options-player-labels = Ismijiet tal-plejers
     .facts = Multiplayer: l-ismijiet tal-piloti l-oħra fuq l-ajruplani tagħhom, kemm jekk ikunu 'l bogħod
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Truf lixxi: 4x MSAA, 2x f'VR (jiswa ħin tal-GPU)
         Off: truf tal-pixels iebsin
+options-section-display = Wiri
+options-fullscreen = Skrin sħiħ
+    .facts = It-tieqa timla l-iskrin (ukoll Alt Enter jew F11)
+options-vsync = Sinkronizzazzjoni vertikali
+    .facts = Il-frejms jistennew l-aġġornament tal-iskrin: ebda tiċrit. Mitfi: daqs kemm frejms jpinġi l-kompjuter
+options-fps-cap = Limitu tar-rata tal-frejms
+    .facts = L-aktar frejms kull sekonda: inqas enerġija, sħana u storbju (laptops)
+options-fps-cap-off = Mitfi
+options-fps-cap-vr = Fil-VR il-headset jiddeċiedi r-rata tal-frejms
+options-ui-scale = Daqs tal-menus
+    .facts = Id-daqs tal-menus u t-twieqi, sakemm l-iskrin għandu spazju. 100%: id-daqs tagħhom
+options-preset = Preset
+options-preset-low = Baxx
+    .facts = Dellijiet klassiċi, sħab sempliċi, l-ebda effett tqil: għal kompjuters bil-mod
+options-preset-medium = Medju
+    .facts = Dellijiet moderni, sħab medju, mingħajr anti-aliasing, ċpar jew dellijiet tas-sħab
+options-preset-high = Għoli
+    .facts = Is-settings ta' plejer ġdid: dellijiet moderni, anti-aliasing, l-effetti mixgħula
+options-preset-ultra = Ultra
+    .facts = Kollox mixgħul: dellijiet, dwal tal-punt, l-aqwa sħab u kull effett, 15 km xenarju
+options-preset-custom = (tiegħek)
+options-detect = SIB
+    .facts = Ikejjel ir-rata tal-frejms minn Għoli u jbaxxi d-dettall sakemm il-menu jimxi bla xkiel (ftit sekondi)
+options-reset = IRRISETTJA T-TAB
+    .facts = Is-settings ta' dan it-tab lura għal dawk standard (jistaqsi l-ewwel)
+options-reset-confirm = IRRISETTJA { $tab }?
+    .text = Dawn is-settings jerġgħu lura għal ta' plejer ġdid. Il-lingwa, il-vuċijiet u ċ-ċwievet jibqgħu.
 options-auto-detail = Detall awtomatiku tax-xena (VR)
     .facts =
         Fil-headset, il-medda tal-bliet, tal-foresti u tal-għelieqi tonqos meta l-frames jagħmlu dewmien u terġa' tikber meta jkun hemm ħin żejjed
@@ -97,15 +126,23 @@ options-sun-moon = Xemx u qamar
     .facts =
         Ix-xemx fis-sema bin-nhar, il-qamar u l-istilel bil-lejl
         Il-qamar juri l-fażi tal-missjoni
+options-scenery-distance = Distanza tal-pajsaġġ
+    .facts = Bliet imbiegħda: 7–30 km; għelieqi: 24–30 km. Id-distanzi tas-siġar ma jinbidlux. Id-dettall awtomatiku tal-VR jista’ jqassar id-distanzi tal-pajsaġġ.
+options-city-light-distance = Distanza tad-dwal tal-belt
+    .facts = Lampi tat-toroq, twieqi u dwal ta’ twissija tal-bini, indipendenti mid-distanza tal-pajsaġġ. It-temp jista’ jillimita l-viżibbiltà.
 options-cloud-quality = Sħab
 cloud-quality-auto = Awtomatiku
     .facts = Baxx fil-VR, għoli fuq l-iskrin
+cloud-quality-billboard = Billboard
+    .facts = Sħab ċatt iħares lejn l-għajn minflok sħab volumetriku (l-aktar mgħaġġel)
 cloud-quality-low = Baxx
     .facts = Sħab mhux raffinat f'terz tar-riżoluzzjoni (l-aktar mgħaġġel)
 cloud-quality-medium = Medju
     .facts = Nofs ir-riżoluzzjoni, dettall aktar fin
 cloud-quality-high = Għoli
     .facts = Riżoluzzjoni sħiħa, l-iżjed dettall fin u dell proprju (jiswa ħin tal-GPU)
+cloud-quality-ultra = Ultra
+    .facts = Saff ta’ sħab, kumulus u maltempati bħala volumi li ttir minnhom (jiswa l-aktar ħin tal-GPU)
 
 ## ŻUNA
 
@@ -184,6 +221,28 @@ effect-mist = Ċpar mal-art
         Irqiq fid-deżerti, xejn fit-tempesti
 effect-cloud-shadows = Dellijiet tas-sħab
     .facts = Shaders moderni: id-dellijiet tas-sħab fuq l-art taħt
+effect-ground-detail = Dettall tal-art
+    .facts =
+        Shaders moderni: l-art ċatta turi l-wiċċ tagħha mill-qrib
+        Ringieli ta' uċuħ fl-għelieqi, ċmieren fil-ħaxix, ħbub fuq il-konkrit u l-asfalt
+effect-city-lights = Dwal tal-belt
+    .facts =
+        Shaders moderni: bil-lejl il-bliet jleqqu b'dwal rotob, l-aktar fitti fiċ-ċentri
+        Il-bini għoli juri twieqi mixgħula
+effect-glass = Riflessjonijiet fil-ħġieġ
+    .facts =
+        Shaders moderni: il-ħġieġ jirrifletti s-sema
+        Kanopji, twieqi u torrijiet tal-ħġieġ jaqbdu d-dija tax-xemx u tal-qamar
+effect-water = Riflessjonijiet fl-ilma
+    .facts =
+        Shaders moderni: il-baħar u l-lagi jirriflettu s-sema fil-mewġ
+        Id-dawl tax-xemx u tal-qamar jilma fuq l-ilma
+        Fl-ilma kalm meta tarah b'angolu baxx, jirriflettu fih ukoll il-vapuri, ix-xatt u l-ajruplani (desktop)
+effect-ocean-waves = Oċean simulat
+    .facts =
+        Bir-riflessi fl-ilma: il-mewġ tal-baħar miftuħ simulat mill-ispettru tar-riħ
+        Mewġ veru madwar l-ajruplan, bastimenti u trasportaturi jitbandlu fuqu
+        Mitfi: il-baħar imqanfed eħfef, għal Steam Frame u telefowns
 effect-vapour = Fwar u fluss tar-rotor
     .facts =
         F'manuvri ħorox, linji ta' fwar mill-ponot tal-ġwienaħ
@@ -237,6 +296,7 @@ language-offer-question = Il-lingwa tal-browser: { $language }. Tixtieq tilgħab
 language-offer-yes = Iva
 language-offer-no = Le
 language-offer-never = Tistaqsinix aktar
+detail-benchmark-lowered = Id-dettall tal-grafika tnaqqas biex jaqbel mar-rata tal-frames ta' dan l-apparat. OPZJONIJIET > GRAFIKA jistgħu jerġgħu jgħolluh.
 effect-sunbeams = Raġġi tax-xemx
     .facts = Raġġi tad-dawl tax-xemx mill-ftuħ ta' sħab maqsum
 options-msaa-forced = Mitfi sakemm il-pixelizzazzjoni (retro) tkun mixgħula
@@ -246,6 +306,8 @@ options-volume-atc = Ħoss tal-ATC
     .facts = It-telefonati mitkellma tal-ATC, bħala parti mill-volum tar-radju
 options-volume-music = Mużika
     .facts = Il-mużika tal-menu prinċipali
+options-radio-ducking = Ttaffi għar-radju
+    .facts = Kemm jitbaxxew il-magna u l-effetti waqt li leħen ikun fuq ir-radju (ATC, wingman, plejers oħra). 0%: xejn
 options-section-atc = ATC mitkellem
 options-section-radio = Radju coop
 options-push-to-talk = Agħfas u kellem
@@ -272,6 +334,7 @@ options-atc = Kontroll tat-traffiku tal-ajru
     .facts =
         Telefonati tar-radju tat-torri, tal-approċċ u tal-GCA fl-ajrudromi alleati
         Awtorizzazzjoni tat-tlugħ, overhead break u talkdown f'sħab baxx jew viżibilità ħażina
+        L-uffiċjal tas-sinjali tal-inżul tal-ġarrier: sejħa tal-ball, korrezzjonijiet u wave-off
 options-pixel-block = Daqs tal-blokka tal-pixelizzazzjoni
     .facts = Il-ġenb ta' blokka, f'pixels tal-iskrin (2: fin, 5: oħxon)
 effect-pixelize = Pixelizzazzjoni

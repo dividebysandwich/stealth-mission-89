@@ -267,6 +267,7 @@ fn a_launcher_refills_from_the_stockpile_in_real_time() {
         stock: 2,
         stock2: 0,
         stock3: 0,
+        stock4: 0,
     }]);
     let l2 = sim.battery_launchers(radar)[1];
     sim.units_mut()[l2].rounds = 0;
@@ -636,6 +637,7 @@ fn no_nasams_reload_without_the_missiles_for_it() {
         stock: 8,
         stock2: 0,
         stock3: 0,
+        stock4: 0,
     }]);
     let l = sim.battery_launchers(radar);
     for &k in &l {
@@ -672,4 +674,17 @@ fn no_nasams_shot_beyond_40_km() {
     sim.station_command(ME, StationCmd::Lock(Some(f as u16))).unwrap();
     let e = sim.station_command(ME, StationCmd::Fire { launcher: None }).unwrap_err();
     assert!(e.tr_in(stealth_i18n::Language::En).contains("range"), "{e}");
+}
+
+/// A battery without power and fuel cannot be manned; its crew (a player) is sent off.
+#[test]
+fn an_offline_battery_cannot_be_manned() {
+    let (mut sim, radar, _) = battery();
+    sim.station_command(ME, StationCmd::Man { unit: radar as u16 }).unwrap();
+    sim.set_unit_cut(radar, stealth_sim::aaa::CUT_POWER | stealth_sim::aaa::CUT_FUEL);
+    run(&mut sim, 1);
+    assert_eq!(sim.station_of(ME), None);
+    assert!(sim.station_command(ME, StationCmd::Man { unit: radar as u16 }).is_err());
+    sim.set_unit_cut(radar, stealth_sim::aaa::CUT_FUEL);
+    sim.station_command(ME, StationCmd::Man { unit: radar as u16 }).unwrap();
 }

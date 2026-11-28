@@ -29,6 +29,10 @@ pub const CLEARANCE: f32 = 65.0 * WU as f32;
 /// Look-ahead: this much flight time, at least `MIN_AHEAD` metres.
 const AHEAD_SECS: f32 = 20.0;
 const MIN_AHEAD: f32 = 3000.0;
+/// Slower than this (knots), or with the gear down, the autopilot climbs over the terrain but
+/// does not dive down to the clearance: just off the runway the steepest dive is more than the
+/// wing can pull out of.
+const DESCENT_LEAST_KNOTS: f32 = 250.0;
 /// Sample spacing (metres) at the aircraft, growing with the distance.
 const SPACING: f32 = 20.0;
 const SPACING_GROWTH: f32 = 0.02;
@@ -181,7 +185,7 @@ pub(super) fn scan(
         least = (least.0.max(ground - slope * d), least.1.max(top - slope * d));
         profile.push((d, top - here.y));
         // On along the curving track (a positive angle turns right, north to east).
-        let left = to_go - turned;
+        let left = (to_go - turned).max(0.0);
         let turn = (turn_rate * step / speed).clamp(-left, left);
         turned += turn.abs();
         dir = Vec2::from_angle(turn).rotate(dir);
@@ -195,8 +199,13 @@ pub(super) fn scan(
     if !k.terrain_following {
         return;
     }
-    let gamma = command(&profile, speed);
-    if following {
+    let mut gamma = command(&profile, speed);
+    if a.gear_down || a.knots() < DESCENT_LEAST_KNOTS {
+        gamma = gamma.max(0.0);
+    }
+    // (Not while the AI pilot flies his own heading for the other seat, a bombing run:
+    // `bomb_run` has him hold an altitude the bombs can be dropped from.)
+    if following && a.orbit.is_none() {
         a.tf_gamma = Some(gamma);
     }
     // The beam sees what no nearer return hides: a return above the steepest sight line so far

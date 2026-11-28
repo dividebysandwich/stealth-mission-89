@@ -39,6 +39,8 @@ options-keep-time-accel = Zadrži ubrzanje vremena
         Mijenjaju ga samo tipka TIME i Shift + Z / Shift + X
 options-tooltips = Tooltipi kokpita
     .facts = Što je pojedina komanda ili zaslon u kokpitu, pod mišem ili vrhom prsta u VR-u
+options-kill-cam = Kamera pogotka
+    .facts = Nekoliko sekundi onoga što je vaše oružje uništilo (ne nisko, s projektilom prema vama ni u VR-u)
 options-player-labels = Imena igrača
     .facts = Više igrača: imena drugih pilota iznad njihovih zrakoplova, na bilo kojoj udaljenosti
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Izglađivanje rubova (MSAA)
     .facts =
         Glatki rubovi: 4x MSAA, 2x u VR-u (troši GPU)
         Isključeno: oštri rubovi piksela
+options-section-display = Prikaz
+options-fullscreen = Cijeli zaslon
+    .facts = Prozor ispunjava zaslon (također Alt Enter ili F11)
+options-vsync = Vertikalna sinkronizacija
+    .facts = Sličice čekaju osvježavanje zaslona: bez kidanja. Isključeno: onoliko sličica koliko računalo iscrta
+options-fps-cap = Ograničenje broja sličica
+    .facts = Najviše sličica u sekundi: manje energije, topline i buke ventilatora (prijenosnici)
+options-fps-cap-off = Isključeno
+options-fps-cap-vr = U VR-u broj sličica određuje naglavni uređaj
+options-ui-scale = Veličina izbornika
+    .facts = Veličina izbornika i prozora, koliko zaslon dopušta. 100 %: njihova vlastita veličina
+options-preset = Predložak
+options-preset-low = Nisko
+    .facts = Klasično sjenčanje, jednostavni oblaci, bez zahtjevnih efekata: za spora računala
+options-preset-medium = Srednje
+    .facts = Moderno sjenčanje, srednji oblaci, bez zaglađivanja, magle i sjena oblaka
+options-preset-high = Visoko
+    .facts = Postavke novog igrača: moderno sjenčanje, zaglađivanje, efekti uključeni
+options-preset-ultra = Ultra
+    .facts = Sve uključeno: sjene, točkasta svjetla, najbolji oblaci i svi efekti, 15 km krajolika
+options-preset-custom = (vlastito)
+options-detect = OTKRIJ
+    .facts = Mjeri broj sličica od Visoko i smanjuje detalje dok izbornik ne radi glatko (nekoliko sekundi)
+options-reset = VRATI KARTICU
+    .facts = Postavke ove kartice vraćaju se na zadane (prvo pita)
+options-reset-confirm = VRATITI { $tab }?
+    .text = Ove postavke vraćaju se na one novog igrača. Jezik, glasovi i tipke ostaju.
 options-auto-detail = Automatski detalji okoliša (VR)
     .facts =
         U headsetu se domet gradova, šuma i polja smanjuje dok sličice kasne i vraća kad ima viška vremena
@@ -97,15 +126,23 @@ options-sun-moon = Sunce i Mjesec
     .facts =
         Sunce na nebu danju, Mjesec i zvijezde noću
         Mjesec prikazuje mijenu misije
+options-scenery-distance = Udaljenost krajolika
+    .facts = Udaljena naselja: 7–30 km; polja: 24–30 km. Udaljenosti stabala ostaju nepromijenjene. Automatska razina detalja u VR-u može smanjiti udaljenosti krajolika.
+options-city-light-distance = Udaljenost gradskih svjetala
+    .facts = Ulične svjetiljke, prozori i upozoravajuća svjetla zgrada, neovisno o udaljenosti krajolika. Vrijeme može ograničiti vidljivost.
 options-cloud-quality = Oblaci
 cloud-quality-auto = Auto
     .facts = Niska u VR-u, visoka na zaslonu
+cloud-quality-billboard = Billboard
+    .facts = Ravni oblačići okrenuti oku umjesto volumetrijskih oblaka (najbrže)
 cloud-quality-low = Niska
     .facts = Grubi oblaci u trećini razlučivosti (najbrže)
 cloud-quality-medium = Srednja
     .facts = Pola razlučivosti, finiji detalji
 cloud-quality-high = Visoka
     .facts = Puna razlučivost, najfiniji detalji i vlastita sjena (troši vrijeme GPU-a)
+cloud-quality-ultra = Ultra
+    .facts = Naoblaka, kumulusi i olujni oblaci kao volumeni kroz koje se leti (najskuplje za GPU)
 
 ## ZVUK
 
@@ -184,6 +221,28 @@ effect-mist = Prizemna magla
         Rijetka u pustinjama, nema je u olujama
 effect-cloud-shadows = Sjene oblaka
     .facts = Moderni shaderi: sjene oblaka na tlu ispod
+effect-ground-detail = Detalji tla
+    .facts =
+        Moderni shaderi: ravno tlo izbliza pokazuje svoju površinu
+        Redovi usjeva na poljima, busenovi u travi, zrnatost betona i asfalta
+effect-city-lights = Gradska svjetla
+    .facts =
+        Moderni shaderi: gradovi noću svjetlucaju mekim svjetlima, najgušće u središtima
+        Visoke zgrade imaju osvijetljene prozore
+effect-glass = Odsjaji u staklu
+    .facts =
+        Moderni shaderi: staklo zrcali nebo
+        Kabine, prozori i stakleni tornjevi hvataju odsjaj sunca i mjeseca
+effect-water = Odsjaji na vodi
+    .facts =
+        Moderni shaderi: more i jezera zrcale nebo u valovima
+        Svjetlost sunca i mjeseca svjetluca na vodi
+        U mirnoj vodi gledanoj pod niskim kutom zrcale se i brodovi, obala i zrakoplovi (računalo)
+effect-ocean-waves = Simulirani ocean
+    .facts =
+        S odrazima na vodi: valovi otvorenog mora simulirani iz spektra vjetra
+        Pravo valovanje oko zrakoplova, brodovi i nosači se ljuljaju na njemu
+        Isključeno: lakše namreškano more za Steam Frame i telefone
 effect-vapour = Para i struja rotora
     .facts =
         Pri oštrim manevrima tragovi pare s vrhova krila
@@ -237,6 +296,7 @@ language-offer-question = Jezik preglednika: { $language }. Želite li igrati na
 language-offer-yes = Da
 language-offer-no = Ne
 language-offer-never = Ne pitaj ponovno
+detail-benchmark-lowered = Razina grafičkih detalja smanjena je prema broju sličica u sekundi ovog uređaja. U OPCIJE > GRAFIKA može se ponovno povećati.
 effect-sunbeams = Sunčeve zrake
     .facts = Snopovi sunčeve svjetlosti kroz procjepe razderane naoblake
 options-msaa-forced = Isključeno dok je pikselizacija (retro) uključena
@@ -246,6 +306,8 @@ options-volume-atc = Glas ATC
     .facts = Izgovoreni pozivi ATC-a, kao dio glasnoće radija
 options-volume-music = Glazba
     .facts = Glazba glavnog izbornika
+options-radio-ducking = Stišavanje uz radio
+    .facts = Koliko se motor i efekti stišaju dok glas govori na radiju (ATC, pratilac, drugi igrači). 0 %: nimalo
 options-section-atc = Izgovoreni ATC
 options-section-radio = Koop radio
 options-push-to-talk = Pritisni i govori
@@ -272,6 +334,7 @@ options-atc = Kontrola zračnog prometa
     .facts =
         Radijski pozivi tornja, prilaza i GCA-a na savezničkim zračnim lukama
         Dopuštenje za polijetanje, overhead break i talkdown pri niskoj oblačnosti ili lošoj vidljivosti
+        Časnik za slijetanje na nosaču: poziv „ball“, ispravci i wave-off
 options-pixel-block = Veličina bloka pikselizacije
     .facts = Stranica bloka u pikselima zaslona (2: fino, 5: grubo)
 effect-pixelize = Pikselizacija

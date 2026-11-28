@@ -3,6 +3,8 @@
 # saját szavai (CCIP, THR, KM, MAX...) angolul maradnak.
 
 hud-no-ejection-seat = NINCS KATAPULTÜLÉS
+hud-catapult-power = TELJES TOLÓERŐ AZ INDÍTÁSHOZ
+hud-catapult-wait = VÁRAKOZÁS A KATAPULTRA
 hud-waypoint-reached = Útpont { $waypoint } elérve
 hud-select-camera = VÁLASSZ KAMERÁT
 hud-open-bay = NYISD KI A REKESZT
@@ -12,6 +14,7 @@ hud-target-in-view = CÉLPONT LÁTHATÓ
 hud-aim-at-target = CÉLOZD A CÉLPONTOT
 hud-photo = FÉNYKÉP { $state }
 hud-rearmed = Újrafegyverezve és feltankolva
+hud-observing = Megfigyelés - a küldetést a menüben fejezheted be
 hud-landed-rearm = Leszállt - fegyverezz újra, vagy fejezd be a bevetést
 hud-divert-accept = Átirányítás: { $title } - { $key } az elfogadáshoz
 hud-objective-achieved = Cél teljesítve
@@ -26,7 +29,6 @@ end-kills = Lelövések: { $air } gép, { $ground } földi célpont
 end-time = Küldetési idő: { $time }
 end-damage = Sérülés: { $hits } találat
 end-training = Gyakorló küldetés
-end-press-any-key = Nyomj meg egy gombot
 
 ## A lelőtt pilóta panelje
 
@@ -52,3 +54,12 @@ st-select-track = Előbb válassz egy követett célt
 hud-auto-hover = AUTOMATA LEBEGÉS
 hud-hover-too-fast = TÚL GYORS A LEBEGÉSHEZ ({ $knots } KT FELETT)
 csar-abort = MEGSZAKÍTÁS
+radio-wing-title = KÍSÉRŐ
+radio-wing-engage = Támadd a célomat
+radio-wing-sams = Támadd a SAM-okat
+radio-wing-cover = Fedezz
+radio-wing-rejoin = Csatlakozz
+radio-wing-rtb = Vissza a bázisra
+radio-wing-trail = Mögöttem
+radio-wing-spread = Mellettem
+radio-wing-callsign = Kettes

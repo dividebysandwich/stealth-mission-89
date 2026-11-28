@@ -7,6 +7,8 @@
 
 use std::collections::HashMap;
 
+use bevy::camera::primitives::Aabb;
+use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::NotShadowCaster;
 use bevy::math::{DVec2, DVec3};
 use bevy::mesh::{MeshTag, PrimitiveTopology};
@@ -37,6 +39,8 @@ const LIFT: f32 = 0.05;
 /// least this, and this share of the grid's spacing (coarser grids cut the hilltops lower).
 const SKIRT: f32 = 6.0;
 const SKIRT_PER_STEP: f32 = 0.4;
+/// The hills are drawn this far round a stream site (metres): out to the second grid level.
+const SITE_RANGE: f64 = 8000.0;
 /// Chunks being built at once.
 const BUILDING: usize = 4;
 /// Size of the buckets the polygons are sorted into (metres).
@@ -57,6 +61,10 @@ type Building = (Kind, Task<Option<ChunkMesh>>);
 pub struct Skin {
     chunks: HashMap<Key, (Kind, Entity)>,
     building: HashMap<Key, Building>,
+    /// The hills the chunks are built on (`Scenery::hills_gen`), and the chunks built on
+    /// earlier ones (they stay until built again).
+    hills_gen: u32,
+    stale: std::collections::HashSet<Key>,
 }
 
 /// A chunk's triangles, its skirts' too (chunk-local Bevy positions), and their model colours
@@ -67,13 +75,14 @@ pub struct ChunkMesh {
 }
 
 /// The colour of the open ground: the ground gradient the flat world shows there (the
-/// background's).
-const GROUND: u16 = 0x100;
+/// background's). (Above the flat polygons' colours with their detail bits, `geom::FURROW_X`;
+/// the skin is the hills' ground, `TAG_HILLS`, without `geom::GROUND`.)
+const GROUND: u16 = 0x8000;
 /// Its colour word: OR with nothing.
 const GROUND_WORD: u32 = 0xFD00;
 /// The skirts' colour: the open ground's, lit as flat ground whatever the face (they only show
 /// in the cracks, as ground).
-const SKIRT_COLOUR: u16 = 0x101;
+const SKIRT_COLOUR: u16 = 0x8001;
 
 /// The model colours of a chunk's vertices, for their words to follow the palette's remap.
 #[derive(Component)]
@@ -85,7 +94,7 @@ fn words(palette: &Palette, colours: &[u16]) -> Vec<u32> {
         .map(|&c| match c {
             GROUND => GROUND_WORD,
             SKIRT_COLOUR => GROUND_WORD | WORD_FLAT_LIT,
-            c => palette.word(c as u8) as u32,
+            c => palette.word(c as u8) as u32 | super::geom::detail_word(c as u32),
         })
         .collect()
 }
@@ -116,26 +125,43 @@ fn chunk_min(bx: i32, by: i32) -> DVec2 {
     DVec2::new(bx as f64, by as f64) * CHUNK
 }
 
-/// The chunks to draw around `eye` (metres east, north) out to `range`, by the grid level of
-/// their nearest point: a `SPAN[0]` chunk near, bigger ones further out. With what they are
-/// built as (`fields`: a `CHUNK` block has the farmland's fields) and their distance.
+/// The chunks to draw around the `eyes` (metres east, north), each out to its range, by the
+/// grid level of their point nearest an eye: a `SPAN[0]` chunk near, bigger ones further out.
+/// With what they are built as (`fields`: a `CHUNK` block has the farmland's fields) and their
+/// distance.
 fn chunks_around(
-    eye: DVec2,
-    range: f64,
+    eyes: &[(DVec2, f64)],
     hills: &stealth_sim::hills::Hills,
     fields: impl Fn(i32, i32) -> bool,
 ) -> HashMap<Key, (Kind, f64)> {
     let top = SPAN[SPAN.len() - 1];
     let side = CHUNK * top as f64;
-    let (lo, hi) =
-        (((eye - range) / side).floor().as_ivec2(), ((eye + range) / side).floor().as_ivec2());
-    let mut todo: Vec<Key> =
-        (lo.y..=hi.y).flat_map(|y| (lo.x..=hi.x).map(move |x| (x * top, y * top, top))).collect();
+    let mut todo: Vec<Key> = Vec::new();
+    for &(eye, range) in eyes {
+        let (lo, hi) =
+            (((eye - range) / side).floor().as_ivec2(), ((eye + range) / side).floor().as_ivec2());
+        for y in lo.y..=hi.y {
+            for x in lo.x..=hi.x {
+                let k = (x * top, y * top, top);
+                if !todo.contains(&k) {
+                    todo.push(k);
+                }
+            }
+        }
+    }
     let mut out = HashMap::new();
     while let Some((bx, by, span)) = todo.pop() {
         let min = chunk_min(bx, by);
         let size = CHUNK * span as f64;
-        let d = eye.clamp(min, min + size).distance(eye);
+        let Some(d) = eyes
+            .iter()
+            .map(|&(eye, range)| (eye.clamp(min, min + size).distance(eye), range))
+            .filter(|&(d, range)| d < range)
+            .map(|(d, _)| d)
+            .reduce(f64::min)
+        else {
+            continue;
+        };
         let Some(l) = level(d) else { continue };
         if span > SPAN[l] {
             let h = span / 2;
@@ -167,8 +193,10 @@ pub(super) fn stream_skin(
     scenery: Res<Scenery>,
     palette: Res<Palette>,
     anchor: Query<&WorldPos, With<WorldAnchor>>,
+    sites: Res<crate::world::StreamSites>,
     detail: Res<DetailLevel>,
     budget: Res<budget::SceneryBudget>,
+    settings: Res<crate::settings::Settings>,
     mut skin: ResMut<Skin>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
@@ -177,19 +205,37 @@ pub(super) fn stream_skin(
         return;
     }
     let Ok(anchor) = anchor.single() else { return };
-    let (east, north, _) = bevy_to_wu(anchor.0);
-    let eye = DVec2::new(east, north) * WU;
-    let range = STEPS[STEPS.len() - 1].0;
+    // New hills (a strategic facility's level grounds): every chunk is built again.
+    if skin.hills_gen != scenery.hills_gen {
+        skin.hills_gen = scenery.hills_gen;
+        let keys: Vec<Key> = skin.chunks.keys().copied().collect();
+        skin.stale.extend(keys);
+        skin.building.clear();
+    }
+    let ground = |p: DVec3| {
+        let (east, north, _) = bevy_to_wu(p);
+        DVec2::new(east, north) * WU
+    };
+    // Around the viewpoint out to the hills' range; around the places streamed in for a
+    // camera looking at them from afar (`StreamSites`) as finely as near the viewpoint.
+    let eyes: Vec<(DVec2, f64)> =
+        std::iter::once((ground(sites.eye(anchor.0)), STEPS[STEPS.len() - 1].0))
+            .chain(sites.others(anchor.0).map(|p| (ground(p), SITE_RANGE)))
+            .collect();
     // The farmland as `stream_blocks` lays it (its fields under the hills are drawn here): in
     // the blocks whose centre is in its range (by the same measure, so the flat fields and
     // the hills' agree).
     let farmland = detail.0 >= 2 && scenery.style.as_ref().is_some_and(|s| s.farmland.is_some());
-    let fields_r = budget.ranges().radius(Tier::Fields);
+    let fields_r = budget.scenery_ranges(&settings).radius(Tier::Fields);
     debug_assert_eq!(CHUNK, FIELD_BLOCK);
     // Chunks wanted: what they are built as and their distance.
-    let wanted = chunks_around(eye, range, hills, |bx, by| {
+    let wanted = chunks_around(&eyes, hills, |bx, by| {
         let c = chunk_min(bx, by) + CHUNK * 0.5;
-        farmland && c.distance(eye) < fields_r + CHUNK * 0.5
+        // As `stream_blocks` lays them: out to the fields' range, round a site within its radius.
+        let near = |eye: DVec2, r: f64| c.distance(eye) < r + CHUNK * 0.5;
+        farmland
+            && (near(eyes[0].0, fields_r)
+                || eyes[1..].iter().any(|e| near(e.0, fields_r.min(super::SITE_RADIUS))))
     });
     // Finished builds replace their chunk's mesh.
     let done: Vec<Key> =
@@ -200,6 +246,7 @@ pub(super) fn stream_skin(
         if let Some((_, old)) = skin.chunks.remove(&key) {
             commands.entity(old).try_despawn();
         }
+        skin.stale.remove(&key);
         if wanted.get(&key).is_none_or(|w| w.0 != kind) {
             continue;
         }
@@ -240,12 +287,15 @@ pub(super) fn stream_skin(
         }
         keep
     });
+    let Skin { chunks, stale, .. } = &mut *skin;
+    stale.retain(|k| chunks.contains_key(k));
     skin.building.retain(|k, (kind, _)| wanted.get(k).is_some_and(|w| w.0 == *kind));
     // Start the nearest builds missing.
     let mut todo: Vec<_> = wanted
         .iter()
         .filter(|(k, (kind, _))| {
-            skin.chunks.get(k).is_none_or(|c| c.0 != *kind) && !skin.building.contains_key(k)
+            (skin.chunks.get(k).is_none_or(|c| c.0 != *kind) || skin.stale.contains(k))
+                && !skin.building.contains_key(k)
         })
         .map(|(&k, &(kind, d))| (d, k, kind))
         .collect();
@@ -263,11 +313,156 @@ pub(super) fn stream_skin(
 #[derive(Component)]
 pub struct SkinChunk;
 
+/// Flat ground of the flat world (a theater ground overlay, a block's farmland fields): hidden
+/// while the hills' skin is drawn over all of it, where it would only be drawn under the hills.
+#[derive(Component, Default)]
+pub struct FlatGround {
+    /// Its ground (metres east, north: min, max), once its meshes' bounds are known.
+    area: Option<[DVec2; 2]>,
+    cover: Cover,
+}
+
+/// How the hills cover a `FlatGround`.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+enum Cover {
+    /// Not looked at yet.
+    #[default]
+    Unknown,
+    /// Not all of it.
+    Never,
+    /// All of it while the `CHUNK` blocks it lies on are drawn on grid levels up to `level`
+    /// (the coarser grids' triangles reach further out to the ground between the hills).
+    Under { level: usize, blocks: [IVec2; 2] },
+}
+
+/// Bigger flat ground is never all under the hills (theater-wide overlays).
+const COVER_MAX_M: f64 = 16_000.0;
+/// Time spent a frame checking flat ground against the hills.
+const COVER_TIME: std::time::Duration = std::time::Duration::from_micros(1500);
+
+/// Whether the hills rise above the flat world at every point of the finest grid in a
+/// rectangle (metres east, north), so every skin triangle with a corner in it is drawn.
+fn rises_over(hills: &stealth_sim::hills::Hills, lo: DVec2, hi: DVec2) -> bool {
+    let (i0, j0) = ((lo / GRID_M).floor().as_ivec2().x, (lo / GRID_M).floor().as_ivec2().y);
+    let (i1, j1) = ((hi / GRID_M).ceil().as_ivec2().x, (hi / GRID_M).ceil().as_ivec2().y);
+    (j0..=j1).all(|j| (i0..=i1).all(|i| hills.height_m(i as f64 * GRID_M, j as f64 * GRID_M) > 0.0))
+}
+
+/// How the hills cover flat ground over a rectangle (metres east, north).
+fn cover(hills: &stealth_sim::hills::Hills, [lo, hi]: [DVec2; 2]) -> Cover {
+    if (hi - lo).max_element() > COVER_MAX_M || !hills.any_in(lo.x, lo.y, 0.0) {
+        return Cover::Never;
+    }
+    // A point's triangle on a grid has its corners within a grid step of it.
+    let mut level = None;
+    for (l, &(_, step)) in STEPS.iter().enumerate() {
+        if !rises_over(hills, lo - step, hi + step) {
+            break;
+        }
+        level = Some(l);
+    }
+    match level {
+        None => Cover::Never,
+        Some(level) => Cover::Under {
+            level,
+            blocks: [(lo / CHUNK).floor().as_ivec2(), (hi / CHUNK).floor().as_ivec2()],
+        },
+    }
+}
+
+/// The grid level of the skin chunk drawn over a `CHUNK` block, if any.
+fn drawn_at(skin: &Skin, bx: i32, by: i32) -> Option<usize> {
+    let mut spans = SPAN.to_vec();
+    spans.dedup();
+    spans.into_iter().find_map(|span| {
+        let key = (bx - bx.rem_euclid(span), by - by.rem_euclid(span), span);
+        skin.chunks.get(&key).map(|((l, _), _)| *l)
+    })
+}
+
+/// A mesh's bounds (once worked out) and where it is.
+type MeshBounds = (Option<&'static Aabb>, &'static GlobalTransform);
+
+/// The ground of new `FlatGround` from its meshes' bounds (after the transforms are
+/// propagated, so they are this frame's).
+pub(super) fn measure_flat_ground(
+    origin: Res<crate::world::FloatingOrigin>,
+    mut flats: Query<(Entity, &mut FlatGround)>,
+    children: Query<&Children>,
+    meshes: Query<MeshBounds, (With<Mesh3d>, Without<NoFrustumCulling>)>,
+) {
+    for (e, mut f) in &mut flats {
+        if f.area.is_some() {
+            continue;
+        }
+        let (mut lo, mut hi) = (DVec2::MAX, DVec2::MIN);
+        let mut ready = true;
+        for d in std::iter::once(e).chain(children.iter_descendants(e)) {
+            let Ok((aabb, gt)) = meshes.get(d) else { continue };
+            let Some(aabb) = aabb else {
+                ready = false;
+                break;
+            };
+            let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
+            for k in 0..8 {
+                let s = Vec3::new(
+                    if k & 1 == 0 { -1.0 } else { 1.0 },
+                    if k & 2 == 0 { -1.0 } else { 1.0 },
+                    if k & 4 == 0 { -1.0 } else { 1.0 },
+                );
+                let p = gt.transform_point(c + h * s).as_dvec3() + origin.origin;
+                let w = DVec2::new(p.x, -p.z);
+                (lo, hi) = (lo.min(w), hi.max(w));
+            }
+        }
+        if !ready {
+            continue;
+        }
+        if lo.x > hi.x {
+            f.cover = Cover::Never;
+            f.area = Some([DVec2::ZERO; 2]);
+        } else {
+            f.area = Some([lo, hi]);
+        }
+    }
+}
+
+/// Hides the flat ground the skin is drawn over, shows it again where it is not.
+pub(super) fn hide_covered_ground(
+    scenery: Res<Scenery>,
+    skin: Res<Skin>,
+    mut flats: Query<(&mut FlatGround, &mut Visibility)>,
+) {
+    let hills = &scenery.hills;
+    // New hills (the level pads came): check everything again.
+    let fresh = scenery.is_changed();
+    let start = bevy::platform::time::Instant::now();
+    for (mut f, mut vis) in &mut flats {
+        if fresh && f.cover != Cover::Unknown && f.area.is_some_and(|a| a[0] != a[1]) {
+            f.cover = Cover::Unknown;
+        }
+        if f.cover == Cover::Unknown
+            && let Some(area) = f.area
+            && start.elapsed() < COVER_TIME
+        {
+            f.cover = if hills.is_flat() { Cover::Never } else { cover(hills, area) };
+        }
+        let hide = match f.cover {
+            Cover::Under { level, blocks: [lo, hi] } => (lo.y..=hi.y).all(|by| {
+                (lo.x..=hi.x).all(|bx| drawn_at(&skin, bx, by).is_some_and(|l| l <= level))
+            }),
+            _ => false,
+        };
+        vis.set_if_neq(if hide { Visibility::Hidden } else { Visibility::Inherited });
+    }
+}
+
 pub(super) fn cleanup(mut commands: Commands, mut skin: ResMut<Skin>) {
     for (_, (_, e)) in skin.chunks.drain() {
         commands.entity(e).try_despawn();
     }
     skin.building.clear();
+    skin.stale.clear();
 }
 
 /// Twice the signed area of a polygon.
@@ -300,11 +495,11 @@ fn clip(poly: &[Vec2], tri: [Vec2; 3]) -> Vec<Vec2> {
 }
 
 /// A flat ground polygon chunk-local (metres east, north of its corner), the height its flat
-/// copy is drawn at (its painter's order) and its colour.
+/// copy is drawn at (its painter's order) and its colour (with its detail bits).
 struct Flat {
     p: [Vec2; 3],
     lift: f32,
-    colour: u8,
+    colour: u16,
 }
 
 /// A chunk's mesh on a grid of `step` metres, with the farmland's fields if `fields` (None
@@ -337,7 +532,7 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
             // Its height as drawn: its object's lift and its own in the model.
             let lift =
                 ((4 - lod) as f64 * LAYER_STEP_M * 8.0 + k as f64 * LAYER_STEP_M) as f32 + o.y;
-            Flat { p: o.p.map(|v| (v.as_dvec2() - min).as_vec2()), lift, colour: o.colour }
+            Flat { p: o.p.map(|v| (v.as_dvec2() - min).as_vec2()), lift, colour: o.colour as u16 }
         })
         .collect();
     if fields != 0 {
@@ -367,7 +562,7 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
                     && (dy - b / span).abs() <= 1
             })
         }) {
-            let g = content::build(sc, bx + dx, by + dy, Tier::Fields, 1.0);
+            let g = content::build(sc, bx + dx, by + dy, Tier::Fields, 1.0, 1.0);
             let off = Vec2::new(dx as f32 + 0.5, dy as f32 + 0.5) * size;
             for (&colour, tris) in &g.flat {
                 for t in tris.as_chunks::<3>().0 {
@@ -453,7 +648,7 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
                         p.reverse();
                     }
                     covered = a.abs() >= full;
-                    layers.push((p, flats[id as usize].colour as u16));
+                    layers.push((p, flats[id as usize].colour));
                     if covered {
                         break;
                     }
@@ -509,7 +704,7 @@ mod tests {
         let hills = stealth_sim::hills::Hills::from_bytes(vec![255; 1024 * 1024]).unwrap();
         let eye = DVec2::new(250_000.0, 260_000.0);
         let range = STEPS[STEPS.len() - 1].0;
-        let chunks = chunks_around(eye, range, &hills, |_, _| true);
+        let chunks = chunks_around(&[(eye, range)], &hills, |_, _| true);
         let keys: Vec<Key> = chunks.keys().copied().collect();
         for (i, a) in keys.iter().enumerate() {
             for b in &keys[i + 1..] {
@@ -530,6 +725,65 @@ mod tests {
         }
         // Far fewer than a 4 km chunk each.
         assert!(chunks.len() * 3 < area as usize, "{} chunks", chunks.len());
+    }
+
+    /// A stream site far from the viewpoint gets the finest grid round it, as the viewpoint
+    /// does, and the chunks still don't overlap.
+    #[test]
+    fn site_gets_fine_chunks() {
+        let hills = stealth_sim::hills::Hills::from_bytes(vec![255; 1024 * 1024]).unwrap();
+        let eye = DVec2::new(250_000.0, 260_000.0);
+        let site = eye + DVec2::new(24_000.0, 0.0);
+        let at = |chunks: &HashMap<Key, (Kind, f64)>, p: DVec2| {
+            let b = (p / CHUNK).floor().as_ivec2();
+            chunks
+                .iter()
+                .find(|(k, _)| b.x >= k.0 && b.x < k.0 + k.2 && b.y >= k.1 && b.y < k.1 + k.2)
+                .map(|(_, ((l, _), _))| *l)
+        };
+        let range = STEPS[STEPS.len() - 1].0;
+        let alone = chunks_around(&[(eye, range)], &hills, |_, _| false);
+        assert_eq!(at(&alone, site), Some(3));
+        let both = chunks_around(&[(eye, range), (site, SITE_RANGE)], &hills, |_, _| false);
+        assert_eq!(at(&both, site), Some(0));
+        assert_eq!(at(&both, eye), Some(0));
+        let keys: Vec<Key> = both.keys().copied().collect();
+        for (i, a) in keys.iter().enumerate() {
+            for b in &keys[i + 1..] {
+                let apart =
+                    a.0 + a.2 <= b.0 || b.0 + b.2 <= a.0 || a.1 + a.2 <= b.1 || b.1 + b.2 <= a.1;
+                assert!(apart, "{a:?} {b:?}");
+            }
+        }
+    }
+
+    /// Flat ground all under full hills is covered on every grid level; next to flat ground
+    /// between the hills it is not.
+    #[test]
+    fn flat_ground_under_the_hills() {
+        let hills = stealth_sim::hills::Hills::from_bytes(vec![255; 1024 * 1024]).unwrap();
+        // Find a spot where the hills rise everywhere around, and one at their foot.
+        let (mut under, mut foot) = (None, None);
+        for k in 0..400 {
+            let p = DVec2::new(200_000.0 + k as f64 * 1000.0, 250_000.0);
+            let area = [p, p + 300.0];
+            match cover(&hills, area) {
+                Cover::Under { level, .. } if level == STEPS.len() - 1 => under = Some(area),
+                Cover::Never => foot = Some(area),
+                _ => {}
+            }
+        }
+        let under = under.expect("a spot under the hills");
+        assert!(foot.is_some(), "a spot at the hills' foot");
+        let Cover::Under { blocks, .. } = cover(&hills, under) else { unreachable!() };
+        assert_eq!(blocks[0], (under[0] / CHUNK).floor().as_ivec2());
+        // Drawn only while a skin chunk is there.
+        let mut skin = Skin::default();
+        assert_eq!(drawn_at(&skin, blocks[0].x, blocks[0].y), None);
+        let b = blocks[0];
+        let key = (b.x - b.x.rem_euclid(2), b.y - b.y.rem_euclid(2), 2);
+        skin.chunks.insert(key, ((2, 0), Entity::PLACEHOLDER));
+        assert_eq!(drawn_at(&skin, b.x, b.y), Some(2));
     }
 
     #[test]

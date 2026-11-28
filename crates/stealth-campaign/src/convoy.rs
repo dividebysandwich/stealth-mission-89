@@ -18,6 +18,11 @@ pub enum ConvoyUnit {
     Carrier,
     /// ZSU-23-4, Gepard: covers the column against aircraft.
     Escort,
+    /// A supply convoy's civilian box truck, army truck, and the pickup with a machine gun
+    /// that escorts them (`roads.rs`).
+    CivTruck,
+    ArmyTruck,
+    Technical,
 }
 
 /// A convoy's column, head first: the air defence gun in the middle.
@@ -254,8 +259,11 @@ impl CampaignState {
             return;
         }
         let skill = (self.setup.opponents as usize).min(3);
-        let every =
-            if side == Side::Blue { CONVOY_EVERY } else { self.paced(ENEMY_CONVOY_EVERY[skill]) };
+        let every = if side == Side::Blue {
+            CONVOY_EVERY * self.hq_slow(side)
+        } else {
+            self.offensive_paced(ENEMY_CONVOY_EVERY[skill])
+        };
         if self.clock - self.convoy_at[index(side)] < every {
             return;
         }
@@ -264,7 +272,8 @@ impl CampaignState {
         let Some(grid) = self.terrain.ground() else { return };
         let mut pairs: Vec<(i32, PlaceId, PlaceId)> = Vec::new();
         for (a, pa) in self.places.iter().enumerate() {
-            if pa.owner != side {
+            // (None sets off from where there is no fuel.)
+            if pa.owner != side || self.dry(side, pa.x, pa.y) {
                 continue;
             }
             for (b, pb) in self.places.iter().enumerate() {
@@ -287,9 +296,22 @@ impl CampaignState {
             }
         }
         let Some((from, place, route)) = found else { return };
+        // Its tanks and infantry fighting vehicles come out of the side's reserve.
+        let armour = COLUMN.iter().filter(|u| matches!(u, ConvoyUnit::Tank | ConvoyUnit::Carrier));
+        let armour = armour.count() as u32;
+        if self.armour_on() && self.armour_reserve(side) < armour {
+            if side == Side::Blue && !std::mem::replace(&mut self.armour_short[0], true) {
+                let t = text!("cl-convoy-no-armour");
+                self.note(t.clone());
+                ev.push(CampaignEvent::Message(t));
+            }
+            return;
+        }
         if !self.pay(side, CONVOY_COST, Spend::Operations) {
             return;
         }
+        self.take_armour(side, armour);
+        self.armour_short[index(side)] = false;
         let id = self.id();
         let at = route[0];
         self.convoys.push(Convoy {
@@ -321,6 +343,7 @@ impl CampaignState {
 
     /// The convoys to put in a new simulation (after a load): those on their way, from where
     /// they were, and the vehicles of those that stopped short of a place to stand there.
+    #[allow(clippy::type_complexity)]
     pub fn convoys_to_place(&self) -> Vec<(u32, Side, Vec<ConvoyUnit>, Vec<(i32, i32)>, bool)> {
         self.convoys
             .iter()

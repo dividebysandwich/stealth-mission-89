@@ -50,6 +50,16 @@ theater-ukraine = Ucrânia (2026)
         Leste da Ucrânia, Crimeia e sul da Rússia
         A linha de frente arde de Kharkiv a Kherson
         Campos abertos, cidades em ruínas na frente
+theater-gulf_of_finland = Golfo da Finlândia (2027)
+    .facts =
+        Sul da Finlândia, Estônia e a região de São Petersburgo
+        A guerra eclode nas fronteiras da Finlândia e da Estônia
+        Floresta boreal, lagos e um mar cinzento do norte
+theater-suwalki = Corredor de Suwałki (2027)
+    .facts =
+        Kaliningrado, nordeste da Polônia, Lituânia e oeste de Belarus
+        Pinças russas se fecham sobre o corredor de Suwałki
+        Lagos, florestas e terras agrícolas
 
 ## Situações (regras de engajamento)
 
@@ -92,7 +102,7 @@ kind-air-training = Treino ar-ar
         Aprender interceptações e mísseis
 kind-drone-defense = Defesa antidrone
     .facts =
-        Só na Ucrânia
+        Somente Ucrânia, Golfo da Finlândia e corredor de Suwałki
         Deter uma onda de drones de ataque Geran antes que atinja uma cidade ou uma usina nuclear
         Depois bombardear o local de lançamento
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Os melhores pilotos e operadores de SAM inimigos
         Nível mais difícil
+opponents-free = Voo livre
+    .facts =
+        Sem forças inimigas, só aeronaves aliadas
+        Voe uma rota sobre lugares aleatórios, ou para onde quiser
+section-air-defences = Defesa aérea
+air-defences-none = Nenhuma
+    .facts =
+        Nenhum sítio SAM nem canhões
+        Só os caças inimigos são ameaça
+air-defences-low = Leve
+    .facts =
+        Cerca de metade dos sítios SAM, tipos mais antigos
+        Metade dos canhões
+air-defences-normal = Normal
+    .facts =
+        Conforme a situação e os adversários
+        Nível padrão
+air-defences-high = Pesada
+    .facts =
+        Todos os sítios SAM ativos, tipos mais novos
+        O dobro de canhões
+section-enemy-aircraft = Aeronaves inimigas
+enemy-aircraft-none = Nenhuma
+    .facts =
+        Nenhum caça inimigo
+        O alvo de uma missão aérea ainda voa
+enemy-aircraft-low = Poucas
+    .facts =
+        Metade das patrulhas
+        No máximo duas decolagens de alerta
+enemy-aircraft-normal = Normal
+    .facts =
+        Conforme a situação e os adversários
+        Nível padrão
+enemy-aircraft-high = Muitas
+    .facts =
+        Uma segunda patrulha ao lado de cada uma
+        Decolagens de alerta duas vezes mais frequentes
+section-support = Apoio
+support-none = Nenhuma
+    .facts =
+        Você voa sozinho
+support-wingman = Ala
+    .facts =
+        Um ala de IA no seu tipo de aeronave
+        Atende às suas ordens de rádio
+support-sead = Pacote SEAD
+    .facts =
+        F-16 decolam antes de você
+        HARMs nos sítios SAM da sua rota
+support-both = Ala + SEAD
+    .facts =
+        Um ala de IA, e F-16 à sua frente
+        HARMs nos sítios SAM da sua rota
+ff-title = Voo livre
+ff-summary = Nenhuma força inimiga em lugar algum: só aeronaves e unidades aliadas. Voe para onde quiser.
+ff-objective = Rota sugerida: { $route }, depois volte para { $base }.
 
 ## Meteorologia
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Caça multifunção
         Classe Mach 2, 9 g, rolamento rápido
         Cockpit de F-16 com RWR
+aircraft-f22 =
+    .facts =
+        Caça furtivo de superioridade aérea
+        Classe Mach 2, supercruzeiro, 9 g
+        Compartimentos internos de armas, empuxo vetorado
+aircraft-fa18e =
+    .facts =
+        Caça multifunção, a partir dos porta-aviões
+        Mach 1,6 – 7,5 g
+        Cabine digital, UFC sensível ao toque
+aircraft-ea18g =
+    .facts =
+        Ataque eletrônico, dos porta-aviões
+        Interfere nos radares inimigos para o ataque
+        Dois assentos: piloto e oficial de guerra eletrônica
+aircraft-f14 =
+    .facts =
+        Caça embarcado de defesa da frota, dois tripulantes em tandem
+        Mach 1,9, asas de geometria variável, mísseis Phoenix
+        Cabine analógica, as telas de radar do RIO
+aircraft-a6 =
+    .facts =
+        Aeronave de ataque embarcada para qualquer tempo, dois tripulantes lado a lado
+        Subsônica, 6,5 g, sem pós-combustor
+        Cockpit analógico: VDI e telas de radar
 aircraft-tornado =
     .facts =
         Aeronave de ataque em baixa altitude
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Helicóptero de ataque biposto
         Canhão em torreta, Hellfire, Stinger
         Um segundo jogador pode voar como artilheiro
+aircraft-mh60r =
+    .facts =
+        Helicóptero antissubmarino, a partir dos porta-aviões
+        Sonoboias, sonar de imersão, MAD, Mk 54
+        Um segundo jogador pode ser o operador de sensores
 
 ## Seções e grupos
 
@@ -331,30 +428,14 @@ menu-download = BAIXAR
         O jogo para desktop Windows, Linux e macOS
         Com VR e multijogador
         Steam Deck e Steam Frame: a AppImage para Linux
-web-play = JOGAR NO NAVEGADOR
-    .facts = Aqui mesmo, sem instalar nada
-web-download-platforms = Windows, Linux e macOS, Steam Deck e Steam Frame
-web-download-version = Por que baixar?
-web-gives-vr = VR
-    .why = Voe em VR com qualquer headset compatível com OpenXR e o Steam Frame
-web-gives-hotas = HOTAS
-    .why = Suporte completo a gamepads, joysticks, manetes e pedais
-web-gives-multiplayer = Multijogador melhor
-    .why = Conexão UDP direta com os servidores, com menos lag
-web-gives-server = Hospede seu servidor
-    .why = Hospede uma campanha cooperativa ou rode um servidor dedicado
-web-gives-head-tracking = Head tracking
-    .why = Rastreadores no estilo TrackIR via OpenTrack
-web-gives-tacview = Tacview
-    .why = Gravações de voo e telemetria em tempo real
-web-gives-keep = Seu para sempre
-    .why = Se o site sair do ar, você continua com a sua própria cópia
 menu-discord = DISCORD
     .facts =
         Voe com outros pilotos, relate bugs e compartilhe missões
         Acompanhe o desenvolvimento
 menu-quit = SAIR
     .facts = Voltar à área de trabalho
+menu-quit-confirm = SAIR DO JOGO?
+    .text = Voltar para a área de trabalho.
 menu-version = VERSÃO { $version }
 
 ## Tela de missão avulsa
@@ -426,8 +507,6 @@ menu-terrain = Terreno
         Relevo do terreno
         Clássico: o chão plano do jogo original (as montanhas ficam)
         Realista: colinas onduladas e planaltos mais altos; unidades terrestres, locais SAM e pilotos podem se esconder atrás deles
-web-github = GITHUB
-    .facts = O código-fonte
 aircraft-oh58 =
     .facts =
         Helicóptero de reconhecimento armado, ágil
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Canhoneira de tiro lateral
         Canhões de 40 mm e 105 mm apontados pelo pod
         Orbite pela esquerda para apontar os canhões
+
+menu-wind = Vento
+wind-random = Aleatório
+    .facts =
+        Conforme o tempo: tempestades sopram mais forte
+        Muda a cada nova missão
+wind-calm = Calmo
+    .facts =
+        0-3 kt
+        Ar calmo, mar espelhado
+wind-light = Fraco
+    .facts =
+        5-10 kt
+        Ondas pequenas
+wind-moderate = Moderado
+    .facts =
+        12-18 kt, rajadas de até 25 kt
+        Carneirinhos, os navios balançam um pouco
+wind-strong = Forte
+    .facts =
+        20-30 kt, rajadas de até 45 kt
+        Turbulência em baixa altitude, mar agitado
+wind-gale = Ventania
+    .facts =
+        32-45 kt, rajadas de até 65 kt
+        Turbulência severa, mar grosso, conveses de porta-aviões em movimento

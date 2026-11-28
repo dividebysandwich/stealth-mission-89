@@ -22,23 +22,23 @@ pub const HEIGHT: usize = 800;
 /// Boresight (canvas pixels) and pixels per unit of the tangent plane.
 pub const CX: f32 = 640.0;
 pub const CY: f32 = 280.0;
-/// The F-117A's pixels per unit (its combiner's size).
+/// Pixels per unit of a large combiner (`AircraftSpec::hud_scale`: the aircraft that use it).
 pub const SCALE: f32 = 1024.0;
 
 /// Ink (any colour but the transparent 0; the glass draws all ink in HUD green).
-const INK: u8 = 15;
+pub(super) const INK: u8 = 15;
 /// Pen widths and text heights (pixels).
-const PEN: f32 = 2.4;
-const THIN: f32 = 1.8;
-const TEXT: f32 = 15.0;
-const SMALL: f32 = 12.0;
+pub(super) const PEN: f32 = 2.4;
+pub(super) const THIN: f32 = 1.8;
+pub(super) const TEXT: f32 = 15.0;
+pub(super) const SMALL: f32 = 12.0;
 /// Area symbols are kept inside (the F-117A's combiner is roughly x 182..1098, y 14..483; its
 /// lower edge is seen over the glare shield, so the field reaches a little past it). Its lower
 /// edge is the combiner glass's (`HudFrame::field_bottom`, `field`).
-const FIELD: (Vec2, Vec2) = (Vec2::new(250.0, 75.0), Vec2::new(1030.0, 490.0));
+pub(super) const FIELD: (Vec2, Vec2) = (Vec2::new(250.0, 75.0), Vec2::new(1030.0, 490.0));
 /// The field's lowest bottom row (over the readouts' top row) and its gap to the canvas edge.
-const FIELD_LOWEST: f32 = 400.0;
-const FIELD_MARGIN: f32 = 12.0;
+pub(super) const FIELD_LOWEST: f32 = 400.0;
+pub(super) const FIELD_MARGIN: f32 = 12.0;
 
 /// The field of this frame: down to the combiner glass's lower edge.
 pub fn field(f: &HudFrame) -> (Vec2, Vec2) {
@@ -60,15 +60,15 @@ pub fn project(d: Vec3, scale: f32) -> Option<Vec2> {
     (z > 1e-3).then(|| Vec2::new(CX + scale * d.x / z, CY - scale * d.y / z))
 }
 
-fn inside(field: (Vec2, Vec2), p: Vec2) -> bool {
+pub(super) fn inside(field: (Vec2, Vec2), p: Vec2) -> bool {
     p.cmpge(field.0).all() && p.cmple(field.1).all()
 }
 
-fn text(c: &mut Canvas, x: f32, y: f32, s: &str, align: Align) {
+pub(super) fn text(c: &mut Canvas, x: f32, y: f32, s: &str, align: Align) {
     stroke_text_at(c, x, y, s, TEXT, PEN * 0.85, INK, align);
 }
 
-fn small(c: &mut Canvas, x: f32, y: f32, s: &str, align: Align) {
+pub(super) fn small(c: &mut Canvas, x: f32, y: f32, s: &str, align: Align) {
     stroke_text_at(c, x, y, s, SMALL, THIN, INK, align);
 }
 
@@ -89,7 +89,7 @@ pub(crate) fn boxed(c: &mut Canvas, x: f32, y: f32, s: &str, min_chars: usize, a
     );
 }
 
-fn diamond(c: &mut Canvas, p: Vec2, r: f32) {
+pub(super) fn diamond(c: &mut Canvas, p: Vec2, r: f32) {
     c.polyline(
         &[
             p + Vec2::new(0.0, -r),
@@ -106,7 +106,7 @@ fn diamond(c: &mut Canvas, p: Vec2, r: f32) {
 /// Where a cue in direction `d` (aircraft frame) is drawn: where it is seen, else (`true`) at
 /// the edge of the area inside the tapes, clear of the speed and altitude boxes and above the
 /// readouts, in its direction.
-fn kept_in_field(d: Vec3, f: &HudFrame, r: f32) -> Option<(Vec2, bool)> {
+pub(super) fn kept_in_field(d: Vec3, f: &HudFrame, r: f32) -> Option<(Vec2, bool)> {
     let p = project(d, f.scale);
     if let Some(p) = p.filter(|&p| inside(field(f), p)) {
         return Some((p, false));
@@ -123,7 +123,7 @@ fn kept_in_field(d: Vec3, f: &HudFrame, r: f32) -> Option<(Vec2, bool)> {
     Some((centre + dir * t, true))
 }
 
-fn cross_out(c: &mut Canvas, q: Vec2, r: f32) {
+pub(super) fn cross_out(c: &mut Canvas, q: Vec2, r: f32) {
     let k = r * 0.7;
     c.stroke(q + Vec2::new(-k, -k), q + Vec2::new(k, k), THIN, INK);
     c.stroke(q + Vec2::new(-k, k), q + Vec2::new(k, -k), THIN, INK);
@@ -131,7 +131,7 @@ fn cross_out(c: &mut Canvas, q: Vec2, r: f32) {
 
 /// The steerpoint diamond (direction in the aircraft frame); off the field it waits at the
 /// field's edge in the steerpoint's direction, crossed out.
-fn steerpoint_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
+pub(super) fn steerpoint_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
     const R: f32 = 9.0;
     let Some((q, off)) = kept_in_field(d, f, R) else { return };
     diamond(c, q, R);
@@ -142,7 +142,7 @@ fn steerpoint_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
 
 /// Where the targeting pod looks: a small circle with a dot; off the field at its edge,
 /// crossed out.
-fn pod_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
+pub(super) fn pod_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
     const R: f32 = 8.0;
     let Some((q, off)) = kept_in_field(d, f, R) else { return };
     c.ring(q, R, THIN, INK);
@@ -154,7 +154,7 @@ fn pod_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
 }
 
 /// Screen directions of the horizon (to the right) and of world "down", from the attitude.
-fn horizon_axes(f: &HudFrame) -> (Vec2, Vec2) {
+pub(super) fn horizon_axes(f: &HudFrame) -> (Vec2, Vec2) {
     let inv = f.orientation.inverse();
     let fwd = f.orientation * Vec3::NEG_Z;
     let level = Vec3::new(fwd.x, 0.0, fwd.z).try_normalize().unwrap_or(Vec3::NEG_Z);
@@ -171,7 +171,7 @@ fn horizon_axes(f: &HudFrame) -> (Vec2, Vec2) {
     (h, Vec2::new(-h.y, h.x))
 }
 
-fn euler(f: &HudFrame) -> (f32, f32, f32) {
+pub(super) fn euler(f: &HudFrame) -> (f32, f32, f32) {
     let o = f.orientation;
     let fw = o * Vec3::NEG_Z;
     let r = o * Vec3::X;
@@ -211,7 +211,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         fpm
     };
     if !hover {
-        flight_path_marker(c, fpm, h, down, caged);
+        flight_path_marker(c, fpm, caged);
     }
     // Gun cross at the boresight.
     for d in [Vec2::X, Vec2::Y] {
@@ -321,6 +321,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         side_guns(c, f, g);
     }
     gun_sight(c, f);
+    rocket_sight(c, f);
     if let Some((loc, gs)) = f.ils {
         ils_bars(c, fpm, h, down, loc, gs);
     }
@@ -344,7 +345,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
 }
 
 /// Upper left: load factor, Mach, maximum load factor.
-fn load_and_mach(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn load_and_mach(c: &mut Canvas, f: &HudFrame) {
     let g = f.gees as f32 / 16.0;
     text(c, 300.0, 100.0, &format!("{g:.1}"), Align::Left);
     let mach = if f.mach < 1.0 {
@@ -357,14 +358,14 @@ fn load_and_mach(c: &mut Canvas, f: &HudFrame) {
 }
 
 /// Below this airspeed a helicopter's HUD shows the hover drift vector, not the flight path.
-const HOVER_KNOTS: i32 = 40;
+pub(super) const HOVER_KNOTS: i32 = 40;
 /// Drift vector: pixels per knot, from its circle below the boresight.
-const DRIFT_SCALE: f32 = 4.0;
-const DRIFT_CENTRE: Vec2 = Vec2::new(CX, CY + 110.0);
+pub(super) const DRIFT_SCALE: f32 = 4.0;
+pub(super) const DRIFT_CENTRE: Vec2 = Vec2::new(CX, CY + 110.0);
 
 /// A helicopter's readouts: torque and rotor speed (upper left), the radar altitude (under the
 /// altitude scale) and, slow, the drift over the ground from a circle below the boresight.
-fn helicopter(c: &mut Canvas, f: &HudFrame, h: &super::HeliHud) {
+pub(super) fn helicopter(c: &mut Canvas, f: &HudFrame, h: &super::HeliHud) {
     text(c, 300.0, 100.0, &format!("TRQ {:.0}", h.torque), Align::Left);
     text(c, 300.0, 126.0, &format!("NR {:.0}", h.rotor), Align::Left);
     if h.rotor < 95.0 && f.blink {
@@ -376,7 +377,7 @@ fn helicopter(c: &mut Canvas, f: &HudFrame, h: &super::HeliHud) {
 }
 
 /// The drift over the ground (knots, x right, y ahead) from a circle below the boresight.
-fn drift_vector(c: &mut Canvas, drift: Vec2, field: (Vec2, Vec2)) {
+pub(super) fn drift_vector(c: &mut Canvas, drift: Vec2, field: (Vec2, Vec2)) {
     c.ring(DRIFT_CENTRE, 6.0, PEN, INK);
     let end = (DRIFT_CENTRE + Vec2::new(drift.x, -drift.y) * DRIFT_SCALE).clamp(field.0, field.1);
     if end.distance(DRIFT_CENTRE) > 8.0 {
@@ -386,13 +387,13 @@ fn drift_vector(c: &mut Canvas, drift: Vec2, field: (Vec2, Vec2)) {
 }
 
 /// Nozzle angle (degrees) past which a V/STOL type's HUD shows the hover symbology when slow.
-const HOVER_NOZZLE: f32 = 20.0;
+pub(super) const HOVER_NOZZLE: f32 = 20.0;
 /// The nozzle readout under the load factor and Mach: "NOZ 84" and beside it the nozzle as
 /// seen from the left, its pivot and the exit pointing aft (left) at 0, down at 90.
-const NOZZLE_AT: Vec2 = Vec2::new(300.0, 178.0);
-const NOZZLE_GLYPH: Vec2 = Vec2::new(410.0, 172.0);
+pub(super) const NOZZLE_AT: Vec2 = Vec2::new(300.0, 178.0);
+pub(super) const NOZZLE_GLYPH: Vec2 = Vec2::new(410.0, 172.0);
 
-fn nozzle(c: &mut Canvas, v: &super::VtolHud) {
+pub(super) fn nozzle(c: &mut Canvas, v: &super::VtolHud) {
     let deg = v.nozzle.round().clamp(0.0, 99.0);
     text(c, NOZZLE_AT.x, NOZZLE_AT.y, &format!("NOZ {deg:.0}"), Align::Left);
     let a = deg.to_radians();
@@ -403,7 +404,10 @@ fn nozzle(c: &mut Canvas, v: &super::VtolHud) {
     c.stroke(NOZZLE_GLYPH + Vec2::new(0.0, 24.0), NOZZLE_GLYPH + Vec2::new(0.0, 28.0), THIN, INK);
 }
 
-fn flight_path_marker(c: &mut Canvas, p: Vec2, h: Vec2, down: Vec2, caged: bool) {
+/// Drawn in the HUD's own frame, as on a real HUD: its wings stay parallel to the aircraft's
+/// and bank with it against the rolling ladder.
+pub(super) fn flight_path_marker(c: &mut Canvas, p: Vec2, caged: bool) {
+    let (h, down) = (Vec2::X, Vec2::Y);
     let r = 9.0;
     c.ring(p, r, PEN, INK);
     c.stroke(p + h * r, p + h * (r + 17.0), PEN, INK);
@@ -417,7 +421,7 @@ fn flight_path_marker(c: &mut Canvas, p: Vec2, h: Vec2, down: Vec2, caged: bool)
 
 /// Pitch ladder centred on the flight path: a rung every 5 degrees, solid above the horizon
 /// with tips pointing down to it, dashed below with tips up; the horizon line is longer.
-fn pitch_ladder(c: &mut Canvas, f: &HudFrame, fpm: Vec2, h: Vec2, down: Vec2) {
+pub(super) fn pitch_ladder(c: &mut Canvas, f: &HudFrame, fpm: Vec2, h: Vec2, down: Vec2) {
     let inv = f.orientation.inverse();
     let track = Vec3::new(f.path_dir.x, 0.0, f.path_dir.z)
         .try_normalize()
@@ -469,7 +473,7 @@ fn pitch_ladder(c: &mut Canvas, f: &HudFrame, fpm: Vec2, h: Vec2, down: Vec2) {
 
 /// Airspeed scale (left): 2 pixels per knot, ticks every 10 kt, labels every 50 kt, and the
 /// boxed readout inside the scale.
-fn airspeed(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn airspeed(c: &mut Canvas, f: &HudFrame) {
     let kt = f.knots.max(0) as f32;
     let (x, half) = (300.0, 120.0);
     if f.state.declutter == 0 {
@@ -510,7 +514,7 @@ pub(crate) fn altitude_text(alt: f32) -> String {
 /// Altitude scale (right): 0.2 pixels per foot, ticks every 100 ft, labels every 500 ft
 /// ("12,5" = 12,500), the boxed readout and the radar altitude below it when low, "TF" under
 /// that while the autopilot follows the terrain.
-fn altitude(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
     let alt = f.alt.max(0) as f32;
     let (x, half) = (980.0, 120.0);
     if f.state.declutter == 0 {
@@ -561,7 +565,7 @@ fn altitude(c: &mut Canvas, f: &HudFrame) {
 }
 
 /// Heading tape along the top: 6 pixels per degree, labels every 10 degrees in tens.
-fn heading(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn heading(c: &mut Canvas, f: &HudFrame) {
     let hdg = f.heading as f32 / 65536.0 * 360.0;
     let (y, half) = (58.0, 170.0);
     if f.state.declutter == 2 {
@@ -594,7 +598,7 @@ fn heading(c: &mut Canvas, f: &HudFrame) {
 
 /// Bank angle scale under the boresight: ticks at 10, 20, 30 and 45 degrees each way and a
 /// pointer that stays towards the ground.
-fn bank_scale(c: &mut Canvas, down: Vec2, f: &HudFrame) {
+pub(super) fn bank_scale(c: &mut Canvas, down: Vec2, f: &HudFrame) {
     let centre = Vec2::new(CX, CY);
     let r = 165.0;
     for deg in [0.0f32, 10.0, 20.0, 30.0, 45.0] {
@@ -619,7 +623,7 @@ pub const APPROACH_AOA: f32 = 10.0;
 
 /// Approach angle-of-attack bracket left of the flight path marker (gear down): centred on
 /// the marker at the approach angle of attack, marker high in the bracket = fast.
-fn aoa_bracket(c: &mut Canvas, fpm: Vec2, aoa: f32) {
+pub(super) fn aoa_bracket(c: &mut Canvas, fpm: Vec2, aoa: f32) {
     let x = fpm.x - 48.0;
     let y = fpm.y - (aoa - APPROACH_AOA) * 8.0;
     let half = 18.0;
@@ -637,7 +641,7 @@ fn aoa_bracket(c: &mut Canvas, fpm: Vec2, aoa: f32) {
 
 /// AA: target designator box with the missile diamond when locked, SHOOT cue in range,
 /// allowable steering error circle, launch zone scale and the gun pipper.
-fn air_to_air(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn air_to_air(c: &mut Canvas, f: &HudFrame) {
     let fld = field(f);
     let cues = &f.cues;
     let target = cues.target_dir.and_then(|d| project(d, f.scale));
@@ -655,6 +659,30 @@ fn air_to_air(c: &mut Canvas, f: &HudFrame) {
         if let Some(r) = f.target_range_km {
             small(c, q.x, q.y + s + 16.0, &format!("{r:.1}"), Align::Centre);
         }
+        // The F-14's single target track: the closing speed under the range.
+        if let Some(v) = f.tomcat.as_ref().and_then(|t| t.closure) {
+            small(c, q.x, q.y + s + 32.0, &format!("VC {v:+.0}"), Align::Centre);
+        }
+    }
+    // The F-14 in track while scan with nothing locked: the track the next Phoenix goes for, a
+    // circle with its number over it and its range under it (crossed out at the field's edge).
+    let track =
+        f.tomcat.as_ref().and_then(|t| t.next).filter(|_| target.is_none()).and_then(
+            |(d, km, n)| project(f.orientation.inverse() * d, f.scale).map(|p| (p, km, n)),
+        );
+    if let Some((p, km, n)) = track {
+        let q = p.clamp(fld.0, fld.1);
+        let r = 16.0;
+        c.ring(q, r, PEN, INK);
+        if q != p {
+            cross_out(c, q, r);
+        }
+        small(c, q.x, q.y - r - 12.0, &format!("{n}"), Align::Centre);
+        small(c, q.x, q.y + r + 14.0, &format!("{km:.1}"), Align::Centre);
+    }
+    let target = target.or(track.map(|t| t.0));
+    if let Some(t) = &f.tomcat {
+        tomcat(c, f, t);
     }
     if f.weapon_air_to_air {
         // Allowable steering error circle and the steering dot towards the target.
@@ -681,21 +709,61 @@ fn air_to_air(c: &mut Canvas, f: &HudFrame) {
     }
 }
 
+/// The F-14's radar on the glass: its mode under the weapons at the lower left, an ACM mode's
+/// scan against the nose (the boresight beam's circle, a vertical scan's strip as far as the
+/// field shows it), and at the lower right the radar missiles in flight with the soonest one's
+/// seconds to go (ACT: to its seeker coming on; TTI: to impact).
+pub(super) fn tomcat(c: &mut Canvas, f: &HudFrame, t: &super::TomcatHud) {
+    text(c, 270.0, 470.0, t.mode, Align::Left);
+    acm_scan(c, f, t);
+    let soonest = t.in_flight.iter().copied().min_by(|a, b| a.abs().total_cmp(&b.abs()));
+    if let Some(s) = soonest {
+        let word = if s < 0.0 { "ACT" } else { "TTI" };
+        let line = format!("{} {word} {:.0}", t.in_flight.len(), s.abs().min(999.0));
+        text(c, 1010.0, 470.0, &line, Align::Right);
+    }
+}
+
+/// An ACM mode's scan against the nose.
+pub(super) fn acm_scan(c: &mut Canvas, f: &HudFrame, t: &super::TomcatHud) {
+    let fld = field(f);
+    match t.acm {
+        Some(super::AcmScan::Boresight(half)) => {
+            c.ring(Vec2::new(CX, CY), half.tan() * f.scale, THIN, INK);
+        }
+        Some(super::AcmScan::Vertical(half, low, high)) => {
+            let w = half.tan() * f.scale;
+            let y = |el: f32| (CY - el.tan() * f.scale).clamp(fld.0.y, fld.1.y);
+            let (top, bottom) = (y(high), y(low));
+            for x in [CX - w, CX + w] {
+                c.stroke(Vec2::new(x, top), Vec2::new(x, bottom), THIN, INK);
+            }
+            // The ends the field shows are closed.
+            for (el, yy) in [(high, top), (low, bottom)] {
+                if (CY - el.tan() * f.scale - yy).abs() < 0.5 {
+                    c.stroke(Vec2::new(CX - w, yy), Vec2::new(CX + w, yy), THIN, INK);
+                }
+            }
+        }
+        Some(super::AcmScan::Wide) | None => {}
+    }
+}
+
 /// ILS deviations at full scale (degrees): localizer and glideslope.
-const ILS_FULL_SCALE: (f32, f32) = (2.5, 0.7);
+pub(super) const ILS_FULL_SCALE: (f32, f32) = (2.5, 0.7);
 /// Bar offset at full scale, bar half length, and the ladder ticks on each bar: their distance
 /// from its middle and half length (pixels; the F-16's bars are about 5.5 flight path marker
 /// radii long either side, ticks at 60 %).
-const ILS_DEFLECTION: f32 = 60.0;
-const ILS_BAR: f32 = 50.0;
-const ILS_TICK: (f32, f32) = (30.0, 7.0);
+pub(super) const ILS_DEFLECTION: f32 = 60.0;
+pub(super) const ILS_BAR: f32 = 50.0;
+pub(super) const ILS_TICK: (f32, f32) = (30.0, 7.0);
 /// How far the ILS bars and the AOA bracket reach below the flight path marker (pixels).
-const ILS_REACH: f32 = ILS_DEFLECTION + ILS_TICK.1 + 4.0;
+pub(super) const ILS_REACH: f32 = ILS_DEFLECTION + ILS_TICK.1 + 4.0;
 
 /// ILS steering, as the F-16's: the localizer deviation bar (upright) and the glideslope
 /// deviation bar (level), each with two short ladder ticks, referenced to the flight path
 /// marker. Fly the marker to where they cross; each stops at full-scale deflection.
-fn ils_bars(c: &mut Canvas, fpm: Vec2, h: Vec2, down: Vec2, loc: f32, gs: f32) {
+pub(super) fn ils_bars(c: &mut Canvas, fpm: Vec2, h: Vec2, down: Vec2, loc: f32, gs: f32) {
     // Right of the centreline: the course is left. Above the glide path: it is below.
     let x = -(loc / ILS_FULL_SCALE.0).clamp(-1.0, 1.0) * ILS_DEFLECTION;
     let y = (gs / ILS_FULL_SCALE.1).clamp(-1.0, 1.0) * ILS_DEFLECTION;
@@ -711,7 +779,7 @@ fn ils_bars(c: &mut Canvas, fpm: Vec2, h: Vec2, down: Vec2, loc: f32, gs: f32) {
 /// Gun selected: the pipper (where the target has to be for the rounds fired now to hit it),
 /// with a locked target's range as an arc unwinding from 12 o'clock (a full circle is
 /// 12,000 ft), the range in km under it and SHOOT within the gun's range.
-fn gun_sight(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn gun_sight(c: &mut Canvas, f: &HudFrame) {
     let fld = field(f);
     let Some(g) = f.cues.gun else { return };
     let Some(p) = project(g.dir, f.scale) else { return };
@@ -737,9 +805,40 @@ fn gun_sight(c: &mut Canvas, f: &HudFrame) {
     }
 }
 
+/// Rockets selected: the CCIP rocket reticle (where a rocket fired now lands): a ring with four
+/// ticks round a dot, the slant range in km under it, the time of flight over it; IN RNG
+/// blinks within the rockets' effective range.
+pub(super) fn rocket_sight(c: &mut Canvas, f: &HudFrame) {
+    let fld = field(f);
+    let Some(g) = f.cues.rocket else { return };
+    let Some(p) = project(g.dir, f.scale) else { return };
+    let q = p.clamp(fld.0, fld.1);
+    let r = 22.0;
+    rocket_reticle(c, q, r, q != p && f.blink);
+    small(c, q.x, q.y + r + 22.0, &format!("{:.1}", g.range_m / 1000.0), Align::Centre);
+    small(c, q.x, q.y - r - 14.0, &format!("{:.1}s", g.tof), Align::Centre);
+    if g.in_range && f.blink {
+        small(c, q.x + r + 12.0, q.y + 5.0, "IN RNG", Align::Left);
+    }
+}
+
+/// The rocket reticle at `q` (radius `r`): a ring, its four ticks pointing out and the centre
+/// dot; `crossed` when it waits at the field's edge.
+pub(crate) fn rocket_reticle(c: &mut Canvas, q: Vec2, r: f32, crossed: bool) {
+    c.ring(q, r, PEN, INK);
+    c.ring(q, 1.5, PEN * 1.4, INK);
+    for d in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
+        c.stroke(q + d * r, q + d * (r + 9.0), PEN, INK);
+    }
+    if crossed {
+        c.stroke(q - Vec2::splat(r * 0.7), q + Vec2::splat(r * 0.7), THIN, INK);
+        c.stroke(q + Vec2::new(-r * 0.7, r * 0.7), q + Vec2::new(r * 0.7, -r * 0.7), THIN, INK);
+    }
+}
+
 /// Launch zone right of the boresight without a locked target's zone: the weapon's nominal
 /// maximum and minimum range and the target range caret.
-fn launch_zone(c: &mut Canvas, f: &HudFrame) {
+pub(super) fn launch_zone(c: &mut Canvas, f: &HudFrame) {
     let Some(rmax) = f.weapon_range_km.filter(|r| *r > 0.0) else { return };
     let (x, top, bottom) = (880.0, CY - 100.0, CY + 100.0);
     let full = rmax * 1.25;
@@ -767,7 +866,7 @@ fn launch_zone(c: &mut Canvas, f: &HudFrame) {
 /// line from the shortest range up to the longest with ticks at both ends, the no-escape part
 /// a box on it (AA), and the target range caret left of it. The line fills the scale unless
 /// the target is out of range: then it shrinks to leave the caret above it.
-fn dynamic_launch_zone(c: &mut Canvas, z: &super::LaunchZoneCue) {
+pub(super) fn dynamic_launch_zone(c: &mut Canvas, z: &super::LaunchZoneCue) {
     let Some((lo, hi)) = z.zone_km else { return };
     let (x, top, bottom) = (820.0, CY - 100.0, CY + 100.0);
     let full = hi.max(z.range_km * 1.1).max(0.1);
@@ -795,7 +894,7 @@ fn dynamic_launch_zone(c: &mut Canvas, z: &super::LaunchZoneCue) {
 }
 
 /// "m:ss" of seconds (0 and up).
-fn min_sec(secs: f32) -> String {
+pub(super) fn min_sec(secs: f32) -> String {
     let s = secs.max(0.0).round() as i32;
     format!("{}:{:02}", s / 60, s % 60)
 }
@@ -803,7 +902,7 @@ fn min_sec(secs: f32) -> String {
 /// Bomb readouts in the lower right: the slant range (nautical miles, F) to the impact point
 /// (CCIP) or the target (CCRP), the time to release (CCRP, REL) and the bomb's time of fall
 /// (TOF).
-fn bomb_readouts(c: &mut Canvas, b: &super::BombCue) {
+pub(super) fn bomb_readouts(c: &mut Canvas, b: &super::BombCue) {
     let range = b.range_m.map_or("F---.-".to_string(), |m| format!("F{:05.1}", m / 1852.0));
     text(c, 1010.0, 392.0, &range, Align::Right);
     if b.ccrp {
@@ -821,7 +920,7 @@ fn bomb_readouts(c: &mut Canvas, b: &super::BombCue) {
 
 /// The CBU-105's release data: its burst altitude, and below it ALT LOW, else whether one
 /// released now reaches the marked point.
-fn sfw_readouts(c: &mut Canvas, s: &stealth_sim::sfw::SfwSolution) {
+pub(super) fn sfw_readouts(c: &mut Canvas, s: &stealth_sim::sfw::SfwSolution) {
     text(c, 1010.0, 392.0, &format!("BA {}", s.burst_ft), Align::Right);
     let state = match s.in_range {
         _ if s.low => "ALT LOW",
@@ -834,7 +933,7 @@ fn sfw_readouts(c: &mut Canvas, s: &stealth_sim::sfw::SfwSolution) {
 
 /// The airdrop's readouts in the lower right: the drop zone's range, the time to the release
 /// point, the pallets' time of fall, the pallets left.
-fn drop_readouts(c: &mut Canvas, d: &super::DropCue) {
+pub(super) fn drop_readouts(c: &mut Canvas, d: &super::DropCue) {
     text(c, 1010.0, 366.0, &format!("PLT {}", d.pallets), Align::Right);
     text(c, 1010.0, 392.0, &format!("DZ {:.1}", d.zone_km.unwrap_or(0.0)), Align::Right);
     let rel = match d.release_secs {
@@ -847,7 +946,7 @@ fn drop_readouts(c: &mut Canvas, d: &super::DropCue) {
 }
 
 /// Seconds before the release point the jump light's warnings come up (the ramp still up).
-const DROP_WARN_SECS: f32 = 30.0;
+pub(super) const DROP_WARN_SECS: f32 = 30.0;
 
 /// The airdrop (the C-5, in every HUD mode): the drop zone's diamond with its range, the
 /// azimuth steering line through it with the release cue sliding down to the flight path marker
@@ -859,7 +958,7 @@ const DROP_WARN_SECS: f32 = 30.0;
 /// The AC-130's guns, low on the left of the field: the gun and its rounds, then whether it
 /// bears on where the pod looks (its slant range in nautical miles when it does; GIMBAL when the
 /// orbit doesn't bring it to bear, NO TGP without the pod).
-fn side_guns(c: &mut Canvas, f: &HudFrame, g: super::SideGunCue) {
+pub(super) fn side_guns(c: &mut Canvas, f: &HudFrame, g: super::SideGunCue) {
     let fld = field(f);
     let (x, y) = (fld.0.x + 20.0, fld.1.y - 70.0);
     let gun = stealth_sim::gunship::gun_name(g.gun as usize);
@@ -874,7 +973,7 @@ fn side_guns(c: &mut Canvas, f: &HudFrame, g: super::SideGunCue) {
     small(c, x, y + 24.0, &status, Align::Left);
 }
 
-fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Vec2) {
+pub(super) fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Vec2) {
     let fld = field(f);
     let light = Vec2::new(CX, fpm.y.min(fld.1.y) - 64.0).max(Vec2::new(CX, fld.0.y + 20.0));
     let Some(zone) = d.zone_dir.filter(|_| d.pallets > 0) else {
@@ -888,7 +987,13 @@ fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Ve
         let q = p.clamp(fld.0, fld.1);
         let r = 14.0;
         c.polyline(
-            &[q + Vec2::new(0.0, -r), q + Vec2::new(r, 0.0), q + Vec2::new(0.0, r), q + Vec2::new(-r, 0.0), q + Vec2::new(0.0, -r)],
+            &[
+                q + Vec2::new(0.0, -r),
+                q + Vec2::new(r, 0.0),
+                q + Vec2::new(0.0, r),
+                q + Vec2::new(-r, 0.0),
+                q + Vec2::new(0.0, -r),
+            ],
             PEN,
             INK,
         );
@@ -914,7 +1019,8 @@ fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Ve
         }
     }
     // Where a pallet released now comes down.
-    if let Some(p) = d.impact_dir.and_then(|dir| project(dir, f.scale)).filter(|&p| inside(fld, p)) {
+    if let Some(p) = d.impact_dir.and_then(|dir| project(dir, f.scale)).filter(|&p| inside(fld, p))
+    {
         c.ring(p, 8.0, PEN, INK);
         c.stroke(p - Vec2::X * 4.0, p + Vec2::X * 4.0, THIN, INK);
         c.stroke(p - Vec2::Y * 4.0, p + Vec2::Y * 4.0, THIN, INK);
@@ -923,7 +1029,13 @@ fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Ve
     let soon = d.release_secs.is_some_and(|s| s < DROP_WARN_SECS);
     let msg = if d.green() {
         let at = d.release_secs.is_some_and(|s| s.abs() < 1.5);
-        if at && f.blink { Some("DROP") } else if at { None } else { Some("GREEN LIGHT") }
+        if at && f.blink {
+            Some("DROP")
+        } else if at {
+            None
+        } else {
+            Some("GREEN LIGHT")
+        }
     } else if d.ramp > 0.0 && d.ramp < 1.0 {
         Some("RAMP MOVING")
     } else if d.ramp <= 0.0 && soon {
@@ -937,10 +1049,10 @@ fn airdrop(c: &mut Canvas, f: &HudFrame, d: &super::DropCue, fpm: Vec2, down: Ve
 }
 
 /// Pixels per second to the release the CCRP solution cue sits above the flight path marker.
-const SOLUTION_PX_PER_S: f32 = 10.0;
+pub(super) const SOLUTION_PX_PER_S: f32 = 10.0;
 
 /// The part of the line through `p` along `d` inside the field.
-fn field_line(field: (Vec2, Vec2), p: Vec2, d: Vec2) -> Option<(Vec2, Vec2)> {
+pub(super) fn field_line(field: (Vec2, Vec2), p: Vec2, d: Vec2) -> Option<(Vec2, Vec2)> {
     let (mut t0, mut t1) = (-1e4f32, 1e4f32);
     for a in 0..2 {
         let (lo, hi, o, v) = (field.0[a], field.1[a], p[a], d[a]);
@@ -957,15 +1069,21 @@ fn field_line(field: (Vec2, Vec2), p: Vec2, d: Vec2) -> Option<(Vec2, Vec2)> {
     (t0 < t1).then(|| (p + d * t0, p + d * t1))
 }
 
-/// AG, F-16 style: the target designator box; with a free-fall or retarded bomb in CCIP the
-/// pipper on the bomb fall line from the flight path marker (a delay cue across the line while
-/// the impact point is below the field), in CCRP the azimuth steering line through the target
-/// with the solution cue sliding down it to the flight path marker (the bomb goes when the
-/// cue reaches the marker with the button held); for the guided release (flight-path guide)
-/// the steering line with the release cue.
-fn air_to_ground(c: &mut Canvas, f: &HudFrame, fpm: Vec2, down: Vec2) {
+/// AG, F-16 style: the Sidearm's seeker circle; the target designator box; with a free-fall or
+/// retarded bomb in CCIP the pipper on the bomb fall line from the flight path marker (a delay
+/// cue across the line while the impact point is below the field), in CCRP the azimuth steering
+/// line through the target with the solution cue sliding down it to the flight path marker (the
+/// bomb goes when the cue reaches the marker with the button held); for the guided release
+/// (flight-path guide) the steering line with the release cue.
+pub(super) fn air_to_ground(c: &mut Canvas, f: &HudFrame, fpm: Vec2, down: Vec2) {
     let fld = field(f);
     let cues = &f.cues;
+    // The Sidearm's seeker circle, where it looks (the boresight, or the helmet sight).
+    if let Some(p) =
+        cues.sidearm_seeker.and_then(|d| project(d, f.scale)).filter(|&p| inside(fld, p))
+    {
+        c.ring(p, f.scale * (stealth_sim::HELMET_SEEKER as f32).tan(), PEN, INK);
+    }
     if let Some(p) = cues.target_dir.and_then(|d| project(d, f.scale)) {
         let q = p.clamp(fld.0, fld.1);
         let s = 16.0;
@@ -1083,6 +1201,73 @@ mod tests {
             target_range_km: Some(5.0),
             ..Default::default()
         }
+    }
+
+    /// The F-14 in AA: the next Phoenix's track is circled where it is, an ACM scan and the
+    /// missiles' time to go are drawn, and none of it shows in NAV.
+    #[test]
+    fn tomcat_cues_show_in_air_to_air() {
+        use crate::hud::{AcmScan, TomcatHud};
+        let ink = |f: &HudFrame| {
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            draw(&mut c, f);
+            c.px
+        };
+        let at = |px: &[u8], p: Vec2, r: i32| {
+            (-r..=r).any(|dy| {
+                (-r..=r).any(|dx| {
+                    px[(p.y as i32 + dy) as usize * WIDTH + (p.x as i32 + dx) as usize] != 0
+                })
+            })
+        };
+        let plain = ink(&frame(HudMode::Air));
+        let dir = Vec3::new(0.1, 0.05, -1.0);
+        let cue = TomcatHud {
+            mode: "TWS AUTO",
+            next: Some((dir, 74.0, 3)),
+            in_flight: vec![-12.0, 40.0],
+            ..Default::default()
+        };
+        let mut f = frame(HudMode::Air);
+        f.tomcat = Some(cue.clone());
+        let tws = ink(&f);
+        assert_ne!(tws, plain);
+        // The track's circle: ink on its rim, where the plain HUD has none.
+        let p = project(dir, SCALE).unwrap() + Vec2::X * 16.0;
+        assert!(at(&tws, p, 2) && !at(&plain, p, 2));
+        // The boresight beam's circle and a vertical scan's strip.
+        f.tomcat = Some(TomcatHud { acm: Some(AcmScan::Boresight(0.04)), ..cue.clone() });
+        let rim = Vec2::new(CX + 0.04f32.tan() * SCALE, CY);
+        assert!(at(&ink(&f), rim, 3));
+        f.tomcat = Some(TomcatHud { acm: Some(AcmScan::Vertical(0.06, 0.05, 0.9)), ..cue.clone() });
+        let strip = Vec2::new(CX + 0.06f32.tan() * SCALE, CY - 120.0);
+        assert!(at(&ink(&f), strip, 2) && !at(&tws, strip, 2));
+        // Nothing of it in NAV.
+        let mut nav = frame(HudMode::Nav);
+        let before = ink(&nav);
+        nav.tomcat = Some(cue);
+        assert_eq!(ink(&nav), before);
+    }
+
+    /// Sidearms selected in AG: the seeker's circle where it looks, its size the seeker's view.
+    #[test]
+    fn draws_the_sidearm_seeker_circle() {
+        let ink = |f: &HudFrame, x0: f32, x1: f32| {
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            draw(&mut c, f);
+            (0..HEIGHT)
+                .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                .filter(|&(x, y)| (x0..x1).contains(&(x as f32)) && c.px[y * WIDTH + x] != 0)
+                .count()
+        };
+        let mut f = frame(HudMode::Gnd);
+        let d = Vec3::new(0.15, 0.05, -1.0);
+        let p = project(d, f.scale).unwrap();
+        let r = f.scale * (stealth_sim::HELMET_SEEKER as f32).tan();
+        let around = |f: &HudFrame| ink(f, p.x - r - 4.0, p.x + r + 4.0);
+        let without = around(&f);
+        f.cues.sidearm_seeker = Some(d);
+        assert!(around(&f) > without + (3.0 * r) as usize, "{without} {}", around(&f));
     }
 
     #[test]

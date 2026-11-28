@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Rytų Ukraina, Krymas ir pietų Rusija
         Fronto linija nuo Charkivo iki Chersono liepsnoja
         Atviri laukai, subombarduoti miestai prie fronto
+theater-gulf_of_finland = Suomijos įlanka (2027)
+    .facts =
+        Pietų Suomija, Estija ir Sankt Peterburgo regionas
+        Prie Suomijos ir Estijos sienų prasideda karas
+        Spygliuočių miškai, ežerai ir pilka šiaurės jūra
+theater-suwalki = Suvalkų koridorius (2027)
+    .facts =
+        Karaliaučius, šiaurės rytų Lenkija, Lietuva ir vakarų Baltarusija
+        Rusijos replės užsiveria aplink Suvalkų koridorių
+        Ežerai, miškai ir dirbami laukai
 
 ## Situacijos (kovos veiksmų taisyklės)
 
@@ -92,7 +102,7 @@ kind-air-training = Oro kovos treniruotė
         Išmokite perėmimų ir raketų
 kind-drone-defense = Dronų gynyba
     .facts =
-        Tik Ukrainoje
+        Tik Ukraina, Suomijos įlanka ir Suvalkų koridorius
         Sustabdykite Geran atakos dronų bangą, kol ji nepasiekė miesto ar atominės elektrinės
         Paskui subombarduokite jų paleidimo vietą
 
@@ -114,6 +124,63 @@ opponents-3 = Elitas
     .facts =
         Geriausi priešo lakūnai ir SAM įgulos
         Sunkiausias nustatymas
+opponents-free = Laisvas skrydis
+    .facts =
+        Jokių priešo pajėgų, tik savi lėktuvai
+        Skriskite maršrutu virš atsitiktinių vietų arba kur norite
+section-air-defences = Priešlėktuvinė gynyba
+air-defences-none = Nėra
+    .facts =
+        Jokių SAM pozicijų ir pabūklų
+        Pavojingi tik priešo naikintuvai
+air-defences-low = Silpna
+    .facts =
+        Maždaug pusė SAM pozicijų, senesni tipai
+        Perpus mažiau pabūklų
+air-defences-normal = Įprasta
+    .facts =
+        Pagal padėtį ir priešininkus
+        Numatytasis nustatymas
+air-defences-high = Stipri
+    .facts =
+        Visos SAM pozicijos veikia, naujesni tipai
+        Dvigubai daugiau pabūklų
+section-enemy-aircraft = Priešo lėktuvai
+enemy-aircraft-none = Nėra
+    .facts =
+        Jokių priešo naikintuvų
+        Oro užduoties taikinys vis tiek skrenda
+enemy-aircraft-low = Mažai
+    .facts =
+        Perpus mažiau patrulių
+        Ne daugiau kaip du kilimai pagal aliarmą
+enemy-aircraft-normal = Įprasta
+    .facts =
+        Pagal padėtį ir priešininkus
+        Numatytasis nustatymas
+enemy-aircraft-high = Daug
+    .facts =
+        Antras patrulis šalia kiekvieno
+        Kilimai pagal aliarmą dvigubai dažniau
+section-support = Parama
+support-none = Nėra
+    .facts =
+        Skrendate vieni
+support-wingman = Sparnininkas
+    .facts =
+        DI sparnininkas jūsų lėktuvo tipu
+        Vykdo jūsų radijo komandas
+support-sead = SEAD grupė
+    .facts =
+        F-16 pakyla prieš jus
+        HARM į SAM pozicijas jūsų maršrute
+support-both = Sparnininkas + SEAD
+    .facts =
+        DI sparnininkas ir F-16 priekyje
+        HARM į SAM pozicijas jūsų maršrute
+ff-title = Laisvas skrydis
+ff-summary = Niekur nėra priešo pajėgų: tik savi lėktuvai ir daliniai. Skriskite kur norite.
+ff-objective = Siūlomas maršrutas: { $route }, tada atgal į { $base }.
 
 ## Oras
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Daugiafunkcis naikintuvas
         Mach 2 klasės, 9 g, greitas posvyris
         F-16 kabina su RWR
+aircraft-f22 =
+    .facts =
+        Nematomas oro pranašumo naikintuvas
+        Mach 2 klasės, viršgarsinis kreiseris, 9 g
+        Vidiniai ginklų skyriai, traukos vektoriaus valdymas
+aircraft-fa18e =
+    .facts =
+        Daugiafunkcis naikintuvas, iš lėktuvnešių
+        Mach 1,6 – 7,5 g
+        Stiklinė kabina, jutiklinis UFC
+aircraft-ea18g =
+    .facts =
+        Elektroninė ataka, iš lėktuvnešių
+        Trukdo priešo radarams prieš smūgį
+        Dvi vietos: pilotas ir elektroninės kovos karininkas
+aircraft-f14 =
+    .facts =
+        Lėktuvnešio laivyno gynybos naikintuvas, dviejų narių įgula vienas už kito
+        Mach 1,9, kintamo strėliškumo sparnai, Phoenix raketos
+        Analoginė kabina, RIO radaro ekranai
+aircraft-a6 =
+    .facts =
+        Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta
+        Ikigarsinis, 6,5 g, be forsažo
+        Analoginė kabina: VDI ir radaro ekranai
 aircraft-tornado =
     .facts =
         Žemo aukščio smūgio orlaivis
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Dvivietis atakos sraigtasparnis
         Bokšteliu valdoma patranka, Hellfire, Stinger
         Antras žaidėjas gali skristi kaip šaulys
+aircraft-mh60r =
+    .facts =
+        Priešpovandeninis sraigtasparnis, iš lėktuvnešių
+        Sonariniai plūdurai, nuleidžiamas sonaras, MAD, Mk 54
+        Antras žaidėjas gali būti jutiklių operatorius
 
 ## Skyriai ir grupės
 
@@ -331,30 +428,14 @@ menu-download = ATSISIŲSTI
         Kompiuterinis žaidimas Windows, Linux ir macOS
         Su VR ir daugiavičiu žaidimu
         Steam Deck ir Steam Frame: Linux AppImage
-web-play = ŽAISTI NARŠYKLĖJE
-    .facts = Čia pat, nieko diegti nereikia
-web-download-platforms = Windows, Linux ir macOS, Steam Deck ir Steam Frame
-web-download-version = Kodėl atsisiųsti?
-web-gives-vr = VR
-    .why = Skraidykite VR su bet kokia OpenXR suderinama ausine ir Steam Frame
-web-gives-hotas = HOTAS
-    .why = Visiškas gamepad, joystick, throttle ir pedalų palaikymas
-web-gives-multiplayer = Geresnis daugiavietis žaidimas
-    .why = Tiesioginis UDP ryšys su serveriais, mažesnis vėlinimas
-web-gives-server = Savas serveris
-    .why = Sukurkite coop kampaniją arba paleiskite dedikuotą serverį
-web-gives-head-tracking = Galvos sekimas
-    .why = TrackIR tipo sekikliai per OpenTrack
-web-gives-tacview = Tacview
-    .why = Skrydžių įrašai ir telemetrija realiuoju laiku
-web-gives-keep = Lieka jums
-    .why = Jei svetainė išsijungtų, vis tiek turėsite savo kopiją
 menu-discord = DISCORD
     .facts =
         Skraidykite kartu, praneškite apie klaidas ir dalinkitės misijomis
         Sekite kūrimo eigą
 menu-quit = IŠEITI
     .facts = Išeiti į darbalaukį
+menu-quit-confirm = IŠEITI IŠ ŽAIDIMO?
+    .text = Grįžti į darbalaukį.
 menu-version = VERSIJA { $version }
 
 ## Pavienės misijos ekranas
@@ -426,8 +507,6 @@ menu-terrain = Reljefas
         Vietovės reljefas
         Klasikinis: pradinio žaidimo plokščia žemė (kalnai lieka)
         Realistinis: banguotos kalvos ir aukštesnės aukštumos; antžeminiai daliniai, SAM vietos ir pilotai gali už jų pasislėpti
-web-github = GITHUB
-    .facts = Šaltinio kodas
 aircraft-oh58 =
     .facts =
         Ginkluotas žvalgybos sraigtasparnis, vikrus
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Į šoną šaudantis ugnies paramos lėktuvas
         40 mm ir 105 mm pabūklai, taikomi konteineriu
         Skriskite ratu į kairę, kad pabūklai pasiektų
+
+menu-wind = Vėjas
+wind-random = Atsitiktinis
+    .facts =
+        Pagal orą: perkūnija pučia stipriausiai
+        Keičiasi su kiekviena nauja misija
+wind-calm = Štilis
+    .facts =
+        0-3 kt
+        Rami oro masė, lygi kaip veidrodis jūra
+wind-light = Silpnas
+    .facts =
+        5-10 kt
+        Nedidelės bangos
+wind-moderate = Vidutinis
+    .facts =
+        12-18 kt, gūsiai iki 25 kt
+        Baltos keteros, laivai šiek tiek supasi
+wind-strong = Stiprus
+    .facts =
+        20-30 kt, gūsiai iki 45 kt
+        Turbulencija žemai, banguota jūra
+wind-gale = Audra
+    .facts =
+        32-45 kt, gūsiai iki 65 kt
+        Stipri turbulencija, aukštos bangos, judantys lėktuvnešių deniai

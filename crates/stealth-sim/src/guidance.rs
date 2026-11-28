@@ -81,12 +81,21 @@ pub fn profile(spec: i32) -> Option<Profile> {
         22 => rocket(8.0, 3.0, 35.0), // AIM-120
         23 | 32 => Profile { drag: AIM9_DRAG, ..rocket(5.0, 2.0, 35.0) }, // AIM-9
         24 => rocket(6.0, 3.0, 20.0), // HARM
+        // Shrike: a short burn and little pull, so it reaches well under half as far.
+        SHRIKE_SPEC => rocket(3.5, 2.0, 12.0),
+        // Sidearm: the AIM-9C's airframe and motor, slowing as fast as a Sidewinder once burnt
+        // out.
+        SIDEARM_SPEC => Profile { drag: AIM9_DRAG, ..rocket(5.0, 2.0, 35.0) },
         25 => cruise(1e9, 10.0),      // Penguin: a sustainer the whole way
         26 => cruise(3.0, 10.0),      // Harpoon: booster, then its turbojet
         27 => rocket(4.0, 1.0, 15.0), // Maverick
         // Hellfire: light and blunt, it slows fast once burnt out (some 7 km from low down).
         47 => Profile { drag: 12.0, ..rocket(2.5, 1.0, 20.0) },
-        31 => rocket(15.0, 4.0, 25.0),   // AIM-7
+        31 => rocket(15.0, 4.0, 25.0),           // AIM-7
+        SPARROW_SPEC => rocket(15.0, 4.0, 25.0), // AIM-7M, the F-14's
+        // Phoenix: a long-burning motor in a big, low-drag airframe, little pull; lofted high
+        // it coasts down onto targets far beyond an AMRAAM's reach.
+        PHOENIX_SPEC => Profile { drag: PHOENIX_DRAG, ..rocket(PHOENIX_BURN, 6.0, 18.0) },
         41 => vertical(15.0, 4.0, 25.0), // SA-21
         43 => rocket(2.0, 2.0, 30.0),    // SA-22: a booster, then the dart glides
         44 => vertical(5.0, 2.0, 30.0),  // SA-15
@@ -127,9 +136,31 @@ const PAC3_DRAG: f64 = 1.38;
 const NASAMS_BURN: f64 = 8.0;
 const NASAMS_DRAG: f64 = 3.6;
 const NASAMS_STALL: f64 = 800.0;
+/// Phoenix: motor burn (s), drag as a multiple of [`DRAG`], the widest loft angle (radians)
+/// and how long it flies at most (s).
+const PHOENIX_BURN: f64 = 20.0;
+const PHOENIX_DRAG: f64 = 0.55;
+const PHOENIX_LOFT: f64 = 0.85;
+pub(crate) const PHOENIX_SECS: i32 = 200;
 /// AIM-9: drag as a multiple of [`DRAG`]. A small, finned airframe: burnt out it slows fast,
 /// some 18 km head-on from medium altitude, well under half that chasing a target's tail.
 const AIM9_DRAG: f64 = 12.0;
+
+/// The Sidearm's pop-up program ([`Popup`]): fired less than `POPUP_BELOW` ft above the ground
+/// at a radar, it climbs toward it at up to `POPUP_CLIMB` (radians). It pushes over once
+/// turning down to the radar at its full pull would take `POPUP_PUSHOVER` of the time left to
+/// it, once it is `POPUP_TOP` ft above the radar, or, burnt out, has slowed below `POPUP_SLOW`
+/// (wu/s). Then it comes over onto the radar in an arc of steady turn (proportional navigation
+/// with a gain of `POPUP_ARC`: at the push-over that is its full pull), which comes down as
+/// much steeper than the line of sight as it went up above it, and homes as any other missile
+/// once its seeker looks at the radar again. The farther the radar, the higher it climbs and
+/// the steeper it dives: some 30 degrees from 5 km, 45 from 9 km.
+pub const POPUP_BELOW: i32 = 1000;
+pub(crate) const POPUP_CLIMB: f64 = 0.8;
+pub(crate) const POPUP_PUSHOVER: f64 = 0.5;
+pub(crate) const POPUP_TOP: f64 = 6000.0;
+const POPUP_SLOW: f64 = 1200.0;
+const POPUP_ARC: f64 = 2.0;
 
 /// Navigation constant.
 const PN_GAIN: f64 = 4.0;
@@ -266,10 +297,11 @@ impl Sim {
         }
     }
 
-    /// A world object (on the ground) as a target.
+    /// A world object (on the ground, the rolling hills there) as a target.
     pub(crate) fn object_target(&self, i: i32) -> Target {
         let o = self.obj(i);
-        Target { p: [o.x as f64 * 32.0 + 16.0, o.y as f64 * 32.0 + 16.0, 0.0], v: [0.0; 3] }
+        let z = self.hill_alt(o.x, o.y) as f64;
+        Target { p: [o.x as f64 * 32.0 + 16.0, o.y as f64 * 32.0 + 16.0, z], v: [0.0; 3] }
     }
 
     /// Starts the realistic flight of the missile just put in slot `s` at `pos` (wu: east,
@@ -297,7 +329,7 @@ impl Sim {
         let range = r[0].hypot(r[1]);
         let elev = r[2].atan2(range);
         // The lock range in world units (lock range x 32 map units).
-        let loft = loft_angle(range, elev, self.reach(spec));
+        let loft = loft_angle(range, elev, self.reach(spec), LOFT_MAX);
         let up = if prof.vertical { 1.5 } else { (elev + RAIL_ABOVE).max(RAIL_LOWEST).max(loft) };
         let h = self.proj[s].heading;
         let dir = direction(h, (up.min(1.5) * BAM) as i32);
@@ -317,11 +349,17 @@ impl Sim {
     /// a loft, the missile climbing at the angle for the range before diving on the target (a
     /// pull up before firing leaves it less to turn).
     pub(crate) fn loft_launch(&self, pm: &mut Projectile, tgt: V3) {
-        let Some(f) = pm.flight.as_mut().filter(|_| pm.spec == 22) else { return };
+        let widest = match pm.spec {
+            22 => LOFT_MAX,
+            // The Phoenix climbs higher still.
+            PHOENIX_SPEC => PHOENIX_LOFT,
+            _ => return,
+        };
+        let Some(f) = pm.flight.as_mut() else { return };
         let fine = ROUND_FINE as f64;
         let r = sub(tgt, [f.x as f64 / fine, f.y as f64 / fine, f.alt as f64 / fine]);
         let range = r[0].hypot(r[1]);
-        f.loft = (loft_angle(range, r[2].atan2(range), self.reach(pm.spec)) * BAM) as i32;
+        f.loft = (loft_angle(range, r[2].atan2(range), self.reach(pm.spec), widest) * BAM) as i32;
     }
 
     /// One frame of a realistic flight: steers for `guide` (when the seeker has its target),
@@ -375,9 +413,9 @@ pub(crate) fn launch_ai(spec: i32, pos: V3, dir: V3, fs: i32) -> Projectile {
 /// The loft angle (radians) against a target `range` wu away and `elev` radians above, for a
 /// missile with lock range `reach` (wu): none close in, growing with the range. Not worth it
 /// against a target above the loft path.
-fn loft_angle(range: f64, elev: f64, reach: f64) -> f64 {
+fn loft_angle(range: f64, elev: f64, reach: f64, widest: f64) -> f64 {
     let share = ((range / reach.max(1.0) - LOFT_FROM) / (1.0 - LOFT_FROM)).clamp(0.0, 1.0);
-    let loft = if share > 0.0 { 0.25 + (LOFT_MAX - 0.25) * share } else { 0.0 };
+    let loft = if share > 0.0 { 0.25 + (widest - 0.25) * share } else { 0.0 };
     if elev > loft * 0.5 { 0.0 } else { loft }
 }
 
@@ -475,13 +513,41 @@ pub(crate) fn flight_step(
         }
         let r = sub(tg.p, p);
         let off = dot(r, vh) / len(r).max(1.0);
-        f.lost |= f.seen && off < GIMBAL_COS && f.loft == 0;
+        f.lost |= f.seen && off < GIMBAL_COS && f.loft == 0 && pm.popup.is_off();
         f.seen |= off > ACQUIRE_COS;
         !f.lost
     });
     if !straight && let Some(tg) = guide {
         let r = sub(tg.p, p);
-        if f.loft != 0 {
+        if pm.popup == Popup::Climb {
+            // Up and toward the radar, until it is time to push over: turning down to it at
+            // the speed it is boosting to.
+            let range = r[0].hypot(r[1]);
+            let fast = if burnt < prof.burn { speed.max(vmax) } else { speed };
+            let a_fast =
+                prof.g * GRAVITY * (sigma * (fast / FULL_LIFT_SPEED).powi(2)).clamp(MIN_LIFT, 1.0);
+            let down = vh[2].clamp(-1.0, 1.0).asin() - r[2].atan2(range);
+            let turn = down.max(0.0) * fast / a_fast;
+            let spent = burnt > prof.burn && speed < POPUP_SLOW;
+            if range < 1.0 || turn > POPUP_PUSHOVER * len(r) / fast || -r[2] >= POPUP_TOP || spent {
+                pm.popup = Popup::Dive;
+            } else {
+                let (c, s) = (POPUP_CLIMB.cos(), POPUP_CLIMB.sin());
+                let want = [r[0] / range * c, r[1] / range * c, s];
+                cmd = add(cmd, mul(across(want, vh), speed * LOFT_GAIN));
+            }
+        }
+        if pm.popup == Popup::Dive {
+            // Over onto it in an arc of steady turn, until the seeker looks at it.
+            let los = mul(r, 1.0 / len(r).max(1.0));
+            if dot(los, vh) > ACQUIRE_COS {
+                pm.popup = Popup::Off;
+            } else {
+                let omega = mul(cross(r, sub(tg.v, v)), 1.0 / dot(r, r).max(1.0));
+                cmd = add(cmd, mul(cross(omega, v), POPUP_ARC));
+            }
+        }
+        if pm.popup.is_off() && f.loft != 0 {
             let loft = f.loft as f64 / BAM;
             let range = r[0].hypot(r[1]);
             let elev = r[2].atan2(range);
@@ -501,7 +567,7 @@ pub(crate) fn flight_step(
                 cmd = add(cmd, mul(across(want, vh), speed * LOFT_GAIN));
             }
         }
-        if f.loft == 0 {
+        if pm.popup.is_off() && f.loft == 0 {
             // Pure proportional navigation: the velocity turns N times as fast as the line
             // of sight.
             let omega = mul(cross(r, sub(tg.v, v)), 1.0 / dot(r, r).max(1.0));

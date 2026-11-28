@@ -2,6 +2,8 @@
 # accenter; avionikens egna ord (CCIP, THR, KM, MAX...) förblir engelska.
 
 hud-no-ejection-seat = INGEN KATAPULTSTOL
+hud-catapult-power = FULL KRAFT FÖR START
+hud-catapult-wait = VÄNTAR PÅ KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } nådd
 hud-select-camera = VÄLJ KAMERA
 hud-open-bay = ÖPPNA UTRYMMET
@@ -11,6 +13,7 @@ hud-target-in-view = MÅL I SIKTE
 hud-aim-at-target = RIKTA MOT MÅL
 hud-photo = FOTO { $state }
 hud-rearmed = Ombeväpnad och tankad
+hud-observing = Observerar - avsluta uppdraget från menyn
 hud-landed-rearm = Landad - beväpna om eller avsluta flygningen
 hud-divert-accept = Omdirigering: { $title } - { $key } för att acceptera
 hud-objective-achieved = Målet uppnått
@@ -25,7 +28,6 @@ end-kills = Nedskjutningar: { $air } flygplan, { $ground } markmål
 end-time = Uppdragstid { $time }
 end-damage = Skador: { $hits } träffar
 end-training = Övningsuppdrag
-end-press-any-key = Tryck på valfri tangent
 
 ## Panelen för nedskjuten pilot
 
@@ -51,3 +53,12 @@ st-select-track = Välj ett spår först
 hud-auto-hover = AUTOSVÄVNING
 hud-hover-too-fast = FÖR SNABBT FÖR SVÄVNING (ÖVER { $knots } KT)
 csar-abort = AVBRYT
+radio-wing-title = ROTEKAMRAT
+radio-wing-engage = Anfall mitt mål
+radio-wing-sams = Anfall SAM
+radio-wing-cover = Skydda mig
+radio-wing-rejoin = Anslut
+radio-wing-rtb = Återvänd till basen
+radio-wing-trail = I rad
+radio-wing-spread = Bredvid
+radio-wing-callsign = Två

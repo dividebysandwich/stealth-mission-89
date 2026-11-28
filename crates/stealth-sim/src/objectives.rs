@@ -67,7 +67,7 @@ impl Sim {
     /// End the mission with `outcome` (ignored once ended, or after ejection unless 0 or 8,
     /// captured).
     pub(crate) fn finalize(&mut self, outcome: u8) {
-        if self.ended.is_some() || (self.pl.eject != 0 && outcome != 0 && outcome != 8) {
+        if self.halted() || (self.pl.eject != 0 && outcome != 0 && outcome != 8) {
             return;
         }
         if outcome == 0 && self.pl.eject == 0 {
@@ -97,12 +97,16 @@ impl Sim {
         };
         self.log_event(8, 0);
         self.ended = Some(e);
+        self.going_on = false;
         self.emit(SimEvent::MissionEnd(e));
     }
 
-    /// End the mission from outside (Alt-Q = 7: nothing written).
+    /// End the mission from outside (Alt-Q = 7: nothing written). Carried on after an end, that
+    /// end stands unless the aircraft has flown again since (an abort then).
     pub fn quit(&mut self) {
-        if self.ended.is_none() {
+        let flown_on = self.going_on && !self.pl.absent && self.pl.armed_landing != 0;
+        self.going_on = false;
+        if self.ended.is_none() || flown_on {
             let e = MissionEnd {
                 outcome: 7,
                 landing_type: self.pl.landing_type,
@@ -210,7 +214,8 @@ impl Sim {
         if self.pl.nearest_base >= 0 && (self.pl.nearest_base_dist < 0x200 || self.pl.on_ground) {
             let carrier = b.flags & oflags::CARRIER != 0;
             let (mut hw, mut hl) = if carrier {
-                (0x100, 0x3C0)
+                let (w, l) = crate::catapult::LANDING_BOX;
+                ((w * 32.0) as i32, (l * 32.0) as i32)
             } else {
                 // A slow Harrier lands vertically: as a helicopter does.
                 let vertical = self.pl.harrier && ps.velocity <= VTOL_LANDING_KNOTS * 27;
@@ -218,11 +223,17 @@ impl Sim {
                 (hw, if b.flags & oflags::DISABLED != 0 { 0x400 } else { 0x800 })
             };
             if carrier {
-                ground_alt = 0x80;
+                ground_alt = crate::catapult::DECK_ALT;
             }
             if self.opts.landing == LandingMode::Easy {
-                hw += 0x80;
-                hl += 0x100;
+                let (w, l) = if carrier {
+                    let (w, l) = crate::catapult::LANDING_BOX_EASY;
+                    ((w * 32.0) as i32, (l * 32.0) as i32)
+                } else {
+                    (0x80, 0x100)
+                };
+                hw += w;
+                hl += l;
             }
             self.pl.corridor = s16(self.pl.p.mx - b.x).abs() <= hw >> 5
                 && s16(self.pl.p.my - b.y).abs() <= hl >> 5;

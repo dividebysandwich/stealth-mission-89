@@ -50,6 +50,16 @@ theater-ukraine = Ukrajna (2026)
         L-Ukrajna tal-Lvant, il-Krimea u n-nofsinhar tar-Russja
         Il-linja tal-quddiem minn Kharkiv sa Kherson qed taħraq
         Għelieqi miftuħa, bliet imħarbta fuq il-front
+theater-gulf_of_finland = Il-Golf tal-Finlandja (2027)
+    .facts =
+        In-Nofsinhar tal-Finlandja, l-Estonja u r-reġjun ta' San Pietruburgu
+        Il-gwerra tfaqqa' fuq il-fruntieri tal-Finlandja u l-Estonja
+        Foresta boreali, lagi u baħar griż tat-tramuntana
+theater-suwalki = Il-Passaġġ ta' Suwałki (2027)
+    .facts =
+        Kaliningrad, il-grigal tal-Polonja, il-Litwanja u l-punent tal-Belarussja
+        It-tnalji Russi jingħalqu fuq il-Passaġġ ta' Suwałki
+        Lagi, foresti u art agrikola
 
 ## Sitwazzjonijiet (regoli tal-ingaġġ)
 
@@ -92,7 +102,7 @@ kind-air-training = Taħriġ ajru-ajru
         Tgħallem l-intercepts u l-missili
 kind-drone-defense = Difiża mid-drones
     .facts =
-        Ukrajna biss
+        L-Ukrajna, il-Golf tal-Finlandja u l-Passaġġ ta' Suwałki biss
         Waqqaf mewġa ta' drones tal-attakk Geran qabel ma jolqtu belt jew impjant nukleari
         Imbagħad ibbombarda s-sit tat-tnedija tagħhom
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         L-aqwa piloti u ekwipaġġi SAM tal-għadu
         L-aktar issettjar diffiċli
+opponents-free = Titjira ħielsa
+    .facts =
+        L-ebda forza għadwa, ajruplani ħbieb biss
+        Ittajjar rotta fuq postijiet każwali, jew kull fejn trid
+section-air-defences = Difiża tal-ajru
+air-defences-none = Xejn
+    .facts =
+        L-ebda sit SAM jew kanuni
+        Il-ġellieda tal-għadu biss huma theddida
+air-defences-low = Ħafifa
+    .facts =
+        Madwar nofs is-siti SAM, tipi eqdem
+        Nofs il-kanuni
+air-defences-normal = Normali
+    .facts =
+        Skont is-sitwazzjoni u l-avversarji
+        Issettjar predefinit
+air-defences-high = Tqila
+    .facts =
+        Is-siti SAM kollha attivi, tipi ġodda
+        Id-doppju tal-kanuni
+section-enemy-aircraft = Ajruplani tal-għadu
+enemy-aircraft-none = Xejn
+    .facts =
+        L-ebda ġellied tal-għadu
+        Il-mira ta' missjoni tal-ajru xorta ttir
+enemy-aircraft-low = Ftit
+    .facts =
+        Nofs il-pattulji
+        L-iktar żewġ tluq ta' allarm
+enemy-aircraft-normal = Normali
+    .facts =
+        Skont is-sitwazzjoni u l-avversarji
+        Issettjar predefinit
+enemy-aircraft-high = Ħafna
+    .facts =
+        It-tieni pattulja ħdejn kull waħda
+        Tluq ta' allarm darbtejn aktar spiss
+section-support = Appoġġ
+support-none = Xejn
+    .facts =
+        Ittir waħdek
+support-wingman = Wingman
+    .facts =
+        Wingman IA fit-tip tal-ajruplan tiegħek
+        Jobdi l-ordnijiet tar-radju tiegħek
+support-sead = Pakkett SEAD
+    .facts =
+        F-16 jitilqu qablek
+        HARM fuq is-siti SAM fir-rotta tiegħek
+support-both = Wingman + SEAD
+    .facts =
+        Wingman IA, u F-16 quddiemek
+        HARM fuq is-siti SAM fir-rotta tiegħek
+ff-title = Titjira Ħielsa
+ff-summary = L-ebda forza għadwa mkien: ajruplani u unitajiet ħbieb biss. Ittajjar fejn trid.
+ff-objective = Rotta proposta: { $route }, imbagħad lura lejn { $base }.
 
 ## Temp
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Ġellied multirole
         Klassi Mach 2, 9 g, roll veloċi
         Kokpit F-16 bl-RWR
+aircraft-f22 =
+    .facts =
+        Ġellied stealth għas-superjorità tal-ajru
+        Klassi Mach 2, supercruise, 9 g
+        Kompartimenti interni tal-armi, thrust vectoring
+aircraft-fa18e =
+    .facts =
+        Ġellied multirole, mill-ġarrieri tal-ajruplani
+        Mach 1.6, 7.5 g
+        Cockpit tal-ħġieġ, UFC bil-mess
+aircraft-ea18g =
+    .facts =
+        Attakk elettroniku, mill-ġarriera
+        Jxekkel ir-radars tal-għadu għall-attakk
+        Żewġ sedili: pilota u uffiċjal tal-gwerra elettronika
+aircraft-f14 =
+    .facts =
+        Ġlied tal-ġarrier għad-difiża tal-flotta, żewġ membri tal-ekwipaġġ wieħed wara l-ieħor
+        Mach 1.9, ġwienaħ li jitbandlu, missili Phoenix
+        Cockpit analogu, l-iskrins tar-radar tar-RIO
+aircraft-a6 =
+    .facts =
+        Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin
+        Subsoniku, 6.5 g, mingħajr afterburner
+        Kokpit analogu: VDI u skrins tar-radar
 aircraft-tornado =
     .facts =
         Ajruplan ta' strike f'altitudni baxxa
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Ħelikopter tal-attakk b'żewġ siġġijiet
         Kanun fuq turret, Hellfires, Stingers
         Plejer ieħor jista' jtir bħala gunner
+aircraft-mh60r =
+    .facts =
+        Ħelikopter kontra s-sottomarini, mill-ġarrieri tal-ajruplani
+        Sonobuoys, sonar mgħaddas, MAD, Mk 54
+        It-tieni plejer jista' jkun l-operatur tas-sensuri
 
 ## Sezzjonijiet u gruppi
 
@@ -331,30 +428,14 @@ menu-download = NIŻŻEL
         Il-logħba desktop għal Windows, Linux u macOS
         Bil-VR u l-multiplayer
         Steam Deck u Steam Frame: l-AppImage għal Linux
-web-play = LAGĦAB FIL-BROWSER
-    .facts = Hawn stess, xejn x'tinstalla
-web-download-platforms = Windows, Linux u macOS, Steam Deck u Steam Frame
-web-download-version = Għala tniżżel?
-web-gives-vr = VR
-    .why = Itir f'VR fuq kwalunkwe headset kompatibbli ma' OpenXR u s-Steam Frame
-web-gives-hotas = HOTAS
-    .why = Appoġġ sħiħ għall-gamepads, joysticks, throttles u pedali
-web-gives-multiplayer = Multiplayer aħjar
-    .why = Konnessjoni UDP diretta mas-servers għal inqas lag
-web-gives-server = Oħloq server tiegħek
-    .why = Oħloq kampanja coop, jew mexxi server dedikat
-web-gives-head-tracking = Traċċar tar-ras
-    .why = Trackers stil TrackIR permezz ta' OpenTrack
-web-gives-tacview = Tacview
-    .why = Reġistrazzjonijiet tat-titjir u telemetrija fil-ħin reali
-web-gives-keep = Tiegħek għal dejjem
-    .why = Jekk is-sit jaqa' xorta jibqagħlek il-kopja tiegħek
 menu-discord = DISCORD
     .facts =
         Ittajjru flimkien, irrapporta bugs u aqsam missjonijiet
         Segwi l-iżvilupp
 menu-quit = OĦROĠ
     .facts = Oħroġ lejn id-desktop
+menu-quit-confirm = OĦROĠ MIL-LOGĦBA?
+    .text = Lura għad-desktop.
 menu-version = VERŻJONI { $version }
 
 ## Skrin tal-missjoni waħda
@@ -426,8 +507,6 @@ menu-terrain = Art
         Rilief tal-art
         Klassiku: l-art ċatta tal-logħba oriġinali (il-muntanji jibqgħu)
         Realistiku: għoljiet mewġin u plateaux ogħla; l-unitajiet fuq l-art, is-siti SAM u l-piloti jistgħu jistaħbew warajhom
-web-github = GITHUB
-    .facts = Il-kodiċi tas-sors
 aircraft-oh58 =
     .facts =
         Ħelikopter tal-iskoperta armat, aġli
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Ajruplan tal-kanuni li jispara mill-ġenb
         Kanuni ta' 40 mm u 105 mm immirati bil-pod
         Dur lejn ix-xellug biex il-kanuni jilħqu
+
+menu-wind = Riħ
+wind-random = Każwali
+    .facts =
+        Skont it-temp: il-maltempati jonfħu l-aktar
+        Jinbidel ma' kull missjoni ġdida
+wind-calm = Kalma
+    .facts =
+        0-3 kt
+        Arja kalma, baħar żejt
+wind-light = Ħafif
+    .facts =
+        5-10 kt
+        Mewġ żgħir
+wind-moderate = Moderat
+    .facts =
+        12-18 kt, buffi sa 25 kt
+        Ragħwa bajda, il-bastimenti jitbandlu ftit
+wind-strong = Qawwi
+    .facts =
+        20-30 kt, buffi sa 45 kt
+        Turbulenza baxxa, baħar imqalleb
+wind-gale = Maltempata
+    .facts =
+        32-45 kt, buffi sa 65 kt
+        Turbulenza qawwija, baħar għoli, gverti ta' trasportaturi tal-ajruplani jiċċaqilqu

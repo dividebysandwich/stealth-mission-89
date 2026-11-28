@@ -132,10 +132,8 @@ pub fn buttons(ui: &DroneUi, uavs: &[Uav]) -> Vec<(Button, [f32; 4], &'static st
         None => out.push((Button::NewDrone, [4.0, 208.0, SIDEBAR - 8.0, 26.0], "NEW DRONE", true)),
         Some(p) => {
             let w = (SIDEBAR - 12.0) / 2.0;
-            let kw = (SIDEBAR - 16.0) / 3.0;
-            for (k, kind) in
-                [UavKind::Stork, UavKind::Fp2, UavKind::Interceptor].into_iter().enumerate()
-            {
+            let kw = (SIDEBAR - 20.0) / 4.0;
+            for (k, kind) in UavKind::ALL.into_iter().enumerate() {
                 let on = p.kind != kind;
                 let at = [4.0 + k as f32 * (kw + 4.0), 150.0, kw, 22.0];
                 out.push((Button::Kind(kind), at, kind.short(), on));
@@ -191,6 +189,8 @@ pub struct Contact {
     pub y: i32,
     pub name: String,
     pub drones: bool,
+    /// A supply convoy's vehicle (a truck, a technical): on the move.
+    pub vehicle: Option<GroundKind>,
 }
 
 /// The enemy air defences known: those the drones found, and the SAM sites and guns the
@@ -206,25 +206,56 @@ pub fn contacts(sim: &Sim, campaign: Option<&crate::campaign::ActiveCampaign>) -
                 Seen::Aaa(k) => sim.units().get(k as usize)?.kind.name().to_string(),
                 Seen::Object(o) => sim.threat_name(sim.objects().get(o as usize)?.unit_type).into(),
             };
-            Some(Contact { x, y, name, drones: true })
+            Some(Contact { x, y, name, drones: true, vehicle: None })
         })
         .collect();
     if let Some(c) = campaign {
         let pic = crate::campaign::picture::picture(c.state(), sim);
         for s in &pic.sams {
             if !out.iter().any(|o| (o.x, o.y) == (s.x, s.y)) {
-                out.push(Contact { x: s.x, y: s.y, name: s.name.clone(), drones: false });
+                out.push(Contact {
+                    x: s.x,
+                    y: s.y,
+                    name: s.name.clone(),
+                    drones: false,
+                    vehicle: None,
+                });
             }
         }
         for g in &pic.guns {
             if !out.iter().any(|o| (o.x, o.y) == (g.x, g.y)) {
-                out.push(Contact { x: g.x, y: g.y, name: g.kind.name().into(), drones: false });
+                out.push(Contact {
+                    x: g.x,
+                    y: g.y,
+                    name: g.kind.name().into(),
+                    drones: false,
+                    vehicle: None,
+                });
             }
         }
         for v in pic.armour.iter().filter(|v| !v.blue) {
             if !out.iter().any(|o| (o.x, o.y) == (v.x, v.y)) {
-                out.push(Contact { x: v.x, y: v.y, name: v.kind.name().into(), drones: false });
+                out.push(Contact {
+                    x: v.x,
+                    y: v.y,
+                    name: v.kind.name().into(),
+                    drones: false,
+                    vehicle: None,
+                });
             }
+        }
+    }
+    // The enemy's supply convoys on the roads (always known).
+    for s in crate::campaign::picture::supply_convoys(sim) {
+        out.retain(|o| !s.vehicles.iter().any(|v| (o.x, o.y) == (v.x, v.y)));
+        for v in s.vehicles.iter().filter(|v| !v.blue) {
+            out.push(Contact {
+                x: v.x,
+                y: v.y,
+                name: v.kind.name().to_uppercase(),
+                drones: false,
+                vehicle: Some(v.kind),
+            });
         }
     }
     out
@@ -260,6 +291,7 @@ const CONTOUR: u8 = DARK;
 const CONTOUR_MAJOR: u8 = GREY;
 
 /// Makes the map's details once the flight's scenery is laid out (it shares the layout).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn detail(
     mut commands: Commands,
     manning: Option<Res<Manning>>,
@@ -359,9 +391,35 @@ pub(super) fn draw(
             cv.ring(p, 2.5, 1.0, BLUE);
         }
     }
-    // The enemy air defences known: a red diamond, its type.
+    // The enemy's supply convoys' way on, dotted.
+    for s in crate::campaign::picture::supply_convoys(sim)
+        .iter()
+        .filter(|s| s.vehicles.iter().any(|v| !v.blue))
+    {
+        let pts: Vec<Vec2> =
+            s.route.iter().map(|&(x, y)| to_screen(&ui, x as f64 + 0.5, y as f64 + 0.5)).collect();
+        for w in pts.windows(2).step_by(2) {
+            cv.stroke(w[0], w[1], 0.8, GREY);
+        }
+    }
+    // The enemy air defences known: a red diamond, its type; a supply convoy's truck a box on
+    // wheels, its technical a filled box.
     for k in &contacts {
         let p = to_screen(&ui, k.x as f64 + 0.5, k.y as f64 + 0.5);
+        if let Some(kind) = k.vehicle {
+            if kind.truck() {
+                cv.frame(p + Vec2::new(-3.5, -3.0), p + Vec2::new(3.5, 1.0), 1.0, RED);
+                cv.circle(p.x - 2.0, p.y + 2.5, 1.1, RED);
+                cv.circle(p.x + 2.0, p.y + 2.5, 1.1, RED);
+            } else {
+                cv.fill_rect(p.x as i32 - 3, p.y as i32 - 2, 7, 4, RED);
+                cv.stroke(p + Vec2::new(0.0, -2.0), p + Vec2::new(3.0, -5.0), 1.0, RED);
+            }
+            if ui.zoom <= 2 {
+                stroke_text_at(cv, p.x + 6.0, p.y - 4.0, &k.name, 5.0, 0.8, RED, Align::Left);
+            }
+            continue;
+        }
         let s = 5.0;
         let pts = [
             p + Vec2::new(0.0, -s),
@@ -724,8 +782,8 @@ fn waypoint(cv: &mut Canvas, ui: &DroneUi, q: Vec2, w: &UavWp, kind: UavKind, co
 }
 
 /// A drone: an arrowhead along its heading (a surveillance drone's open, an attack drone's
-/// filled, an interceptor's a slim dart with a cross bar).
-fn drone(cv: &mut Canvas, p: Vec2, heading: f32, kind: UavKind, col: u8) {
+/// filled, an interceptor's a slim dart with a cross bar, an X-12's a slim delta with a tail).
+pub(super) fn drone(cv: &mut Canvas, p: Vec2, heading: f32, kind: UavKind, col: u8) {
     let f = Vec2::new(heading.sin(), -heading.cos());
     let r = Vec2::new(-f.y, f.x);
     let (a, b, c) = (p + f * 7.0, p - f * 4.0 + r * 4.5, p - f * 4.0 - r * 4.5);
@@ -735,6 +793,11 @@ fn drone(cv: &mut Canvas, p: Vec2, heading: f32, kind: UavKind, col: u8) {
         UavKind::Interceptor => {
             cv.triangle([a, p - f * 4.0 + r * 2.5, p - f * 4.0 - r * 2.5], col);
             cv.stroke(p - f * 2.0 + r * 5.0, p - f * 2.0 - r * 5.0, 1.2, col);
+        }
+        UavKind::X12 => {
+            let tail = p - f * 3.0;
+            cv.polyline(&[p + f * 8.0, tail + r * 5.0, tail - r * 5.0, p + f * 8.0], 1.2, col);
+            cv.stroke(p, p - f * 6.0, 1.2, col);
         }
     }
 }
@@ -781,7 +844,7 @@ fn aircraft(cv: &mut Canvas, sim: &Sim, ui: &DroneUi) {
 /// The list: the drones in the air (or the launch being planned), the stock and the rail.
 fn sidebar(cv: &mut Canvas, sim: &Sim, m: &Manning, ui: &DroneUi, uavs: &[Uav]) {
     cv.stroke(Vec2::new(SIDEBAR, 0.0), Vec2::new(SIDEBAR, CANVAS.1 as f32), 1.0, DARK);
-    let [stork, fp2, int] = sim.uav_stock(m.unit);
+    let [stork, fp2, int, x12] = sim.uav_stock(m.unit);
     let n = uavs.len();
     let max = stealth_sim::uav::MAX_AIRBORNE;
     stroke_text_at(cv, 6.0, 9.0, &format!("DRONES {n}/{max}"), 7.0, 1.0, WHITE, Align::Left);
@@ -789,8 +852,8 @@ fn sidebar(cv: &mut Canvas, sim: &Sim, m: &Manning, ui: &DroneUi, uavs: &[Uav]) 
     let (rail, col) =
         if wait > 0 { (format!("RAIL {wait} S"), YELLOW) } else { ("RAIL RDY".into(), GREEN) };
     stroke_text_at(cv, SIDEBAR - 6.0, 9.0, &rail, 5.0, 0.8, col, Align::Right);
-    let stock = format!("STOCK STK {stork} FP2 {fp2} INT {int}");
-    let col = if stork + fp2 + int > 0 { GREY } else { RED };
+    let stock = format!("STOCK STK {stork} FP2 {fp2} INT {int} X12 {x12}");
+    let col = if stork + fp2 + int + x12 > 0 { GREY } else { RED };
     stroke_text_at(cv, 6.0, 23.0, &stock, 5.0, 0.8, col, Align::Left);
     if let Some(p) = &ui.plan {
         plan(cv, p);
@@ -876,7 +939,7 @@ fn plan(cv: &mut Canvas, p: &super::Plan) {
     let hint = match p.kind {
         UavKind::Stork => ["END ON A LOITER POINT", ""],
         UavKind::Fp2 => ["END ON A TERMINATE POINT", "(OR LOITER: SURVEY)"],
-        UavKind::Interceptor => ["LOITER IN THEIR PATH", "AT THEIR HEIGHT (ALT+/-)"],
+        UavKind::Interceptor | UavKind::X12 => ["LOITER IN THEIR PATH", "AT THEIR HEIGHT (ALT+/-)"],
     };
     for (i, l) in hint.iter().enumerate() {
         stroke_text_at(cv, 6.0, ROW_Y + 72.0 + i as f32 * 12.0, l, 5.0, 0.8, GREY, Align::Left);

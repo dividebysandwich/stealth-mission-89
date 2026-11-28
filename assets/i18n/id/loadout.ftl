@@ -3,6 +3,7 @@
 loadout-none = Tidak ada
 loadout-briefed = BRIEFING
     .facts = Persenjataan yang direncanakan dalam briefing misi
+loadout-own = Persenjataan Anda sendiri: akan kembali pada misi berikutnya jenis ini dengan pesawat ini. { loadout-briefed } mengembalikan milik misi.
 loadout-clear = KOSONGKAN
     .facts = Semua hardpoint kosong
 loadout-done = SELESAI
@@ -14,6 +15,9 @@ loadout-out-of-stock = Tidak ada stok untuk misi ini
 loadout-mirror = Sama di kedua sisi
     .facts = Memuat { $station } juga
 loadout-stores = Persenjataan
+loadout-realistic-f117 = Persenjataan F-117A realistis
+loadout-stations = Stasiun
+loadout-click-drawing = Atau klik stasiun pada gambar
 loadout-needs-equipment = Misi membutuhkan kamera atau peralatan khusus
 
 ## Kegunaan tiap senjata (jenis senjata 0 sampai 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Bay samping kiri (Sidewinder)
 hardpoint-f22-left-main-bay = Bay utama, bagian kiri
 hardpoint-f22-right-main-bay = Bay utama, bagian kanan
 hardpoint-f22-right-side-bay = Bay samping kanan (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, sayap kanan dalam
+hardpoint-fa18e-10-right-outer-wing = Station 10, sayap kanan luar
+hardpoint-fa18e-11-right-wingtip = Station 11, ujung sayap kanan
+hardpoint-a6-1-left-outer-wing = Station 1, sayap kiri luar
+hardpoint-a6-2-left-inner-wing = Station 2, sayap kiri dalam
+hardpoint-a6-4-right-inner-wing = Station 4, sayap kanan dalam
+hardpoint-a6-5-right-outer-wing = Station 5, sayap kanan luar
+hardpoint-f14-1a-left-shoulder = Station 1A, rel bahu kiri
+hardpoint-f14-1b-left-glove = Station 1B, pilon pangkal sayap kiri
+hardpoint-f14-2-left-nacelle = Station 2, nacelle kiri
+hardpoint-f14-3-left-front-tunnel = Station 3, terowongan depan, kiri
+hardpoint-f14-4-left-rear-tunnel = Station 4, terowongan belakang, kiri
+hardpoint-f14-5-right-rear-tunnel = Station 5, terowongan belakang, kanan
+hardpoint-f14-6-right-front-tunnel = Station 6, terowongan depan, kanan
+hardpoint-f14-7-right-nacelle = Station 7, nacelle kanan
+hardpoint-f14-8b-right-glove = Station 8B, pilon pangkal sayap kanan
+hardpoint-f14-8a-right-shoulder = Station 8A, rel bahu kanan
 hardpoint-c5-hold = Ruang kargo (palet jatuhan udara)
+hardpoint-ch47-cabin = Kabin (pasukan payung)
 weapon-role-21 = Udara-ke-udara, pengarah inframerah, jangkauan sangat pendek
 employment-21 = Jangkauan: 1-6 km, lebih jauh dari depan
 loadout-none-in-stock = (stok habis)
@@ -162,9 +184,74 @@ loadout-empties = Mengosongkan stasiun { $stations } saat dimuat
 loadout-empties-two = Mengosongkan stasiun { $first } dan { $second } saat dimuat
 hardpoint-oh58-left-pylon = Pilon senjata kiri
 hardpoint-oh58-right-pylon = Pilon senjata kanan
+hardpoint-mh60r-left-outer = Stasiun luar kiri (peluncur Hellfire)
+hardpoint-mh60r-left-inner = Stasiun dalam kiri
+hardpoint-mh60r-right-inner = Stasiun dalam kanan
 weapon-role-22 = Pod senapan mesin: ditembakkan seperti meriam, searah hidung
 employment-22 = Jangkauan: hingga 1,5 km, 500 peluru per pod
 weapon-role-23 = Senjata pemicu sensor: empat puluh skeet menembak ke bawah ke kendaraan
 employment-23 =
     Dipandu ke titik yang ditandai pod penargetan saat dilepas
     Pelepasan: di atas ketinggian ledak di halaman SMS (500-3.000 ft)
+weapon-role-24 = Torpedo ringan: turun dengan parasut, mencari di bawah air dan mengarah ke kapal selam
+employment-24 =
+    Diprogram di halaman WPN operator sensor: arah, jeda aktivasi, pola pencarian
+    Pelepasan: di atas air, di bawah 300 ft dan 100 kt
+weapon-role-25 = Rudal serang darat jarak jauh: terbang ke sasarannya, lalu pilot mengarahkannya lewat gambar pencarinya
+employment-25 =
+    Diprogram di halaman SLAM: ketinggian jelajah, jarak pencari aktif, sasaran utama atau sekunder
+    Jangkauan: hingga 250 km, empat di udara sekaligus
+weapon-role-26 = Bom luncur: meluncur ke titik yang ditentukan; jangkauannya bertambah dengan ketinggian dan kecepatan pelepasan
+employment-26 =
+    Diarahkan ke titik pod atau kuncian darat, jika tidak ke sasaran utama
+    Jangkauan: sekitar 20 km rendah, hingga 130 km dari ketinggian; pertahanan udara bisa menembaknya jatuh
+weapon-role-27 = Umpan yang diluncurkan dari udara: terbang dengan jejak pesawat ke pertahanan udara dan menarik rudalnya
+employment-27 =
+    Terbang ke titik yang ditentukan, lalu lurus hingga 10 menit
+    Tidak berbahaya bagi sasaran
+weapon-role-28 = Pasukan payung: satu regu prajurit yang diterjunkan di atas tempat yang mereka rebut
+employment-28 =
+    Dari pintu C-5 (dua regu) atau rampa CH-47 (satu regu) di atas zona penerjunan
+    Terjun antara 500 dan 1500 ft di atas tanah, di bawah 150 kt; sebagian besar regu harus mendarat di zona
+weapon-role-29 = Pod pengacau taktis: memangkas radar yang dikacau hingga jarak tembus-bakarnya
+employment-29 =
+    Diatur di halaman JAM: satu radar atau sektor per pod, nyala atau mati
+    Mengacau membuatmu terlihat dari lebih jauh
+weapon-role-30 = Dispenser serang lapangan udara: menebar bom kecil pembuat kawah dan ranjau antitank berparasut di jalur 500 m
+employment-30 =
+    Tetap di pylon dan menebar selama dua detik; terbang datar dan rendah di atas sasaran
+    Dari ketinggian paling tinggi 1000 ft di atas tanah; tiga kawah menutup landasan, ranjau menunggu kendaraan
+weapon-role-31 = Roket 70 mm tanpa pemandu dalam pod: berpasangan atau beruntun melawan kendaraan dan pasukan di tempat terbuka
+employment-31 =
+    Bidik dengan retikel roket (CCIP): menunjukkan tempat roket yang ditembakkan sekarang jatuh
+    Tekan untuk sepasang, tahan untuk tembakan beruntun; terbaik dari menukik landai dalam 4 km
+weapon-role-32 = Roket 70 mm berpemandu laser: masing-masing mengarah ke titik laser pod penjejak sasaran
+employment-32 =
+    Arahkan pod penjejak ke sasaran dan tembak searah hidung; roket berbelok ke titik itu
+    Hingga 6 km; tahan pod pada sasaran sampai mengenai
+weapon-role-33 = Bom jatuh bebas 1000 lb
+weapon-role-34 = Bom jatuh bebas 2000 lb
+weapon-role-35 = Rudal anti-radiasi: radar dan situs SAM, pada jarak dekat
+employment-35 =
+    Jangkauan: 9-20 km
+    Peluncuran: 3.000-10.000 ft
+weapon-role-36 = Roket 127 mm tanpa pemandu dalam pod: berpasangan atau beruntun melawan kendaraan dan pasukan di tempat terbuka
+employment-36 =
+    Bidik dengan retikel roket (CCIP): menunjukkan tempat roket yang ditembakkan sekarang jatuh
+    Tekan untuk sepasang, tahan untuk tembakan beruntun; terbaik dari menukik landai dalam 6 km
+weapon-role-37 = Rudal anti-radiasi dari Sidewinder: radar dan situs SAM, dari helikopter atau ketinggian rendah
+employment-37 =
+    Jangkauan: 1-10 km
+    Di bawah 1.000 ft ia menanjak lalu menukik ke radar dari atas
+# AIM-54C Phoenix
+weapon-role-38 = Udara-ke-udara, dipandu radar, jarak jauh: hingga enam sasaran sekaligus
+employment-38 =
+    Jangkauan: 2-76 km, lebih jauh dari depan
+    Radar memandunya di jejaknya; pencarinya sendiri dari 10 nmi (PH ACT: sejak lepas rel)
+# AIM-7M Sparrow
+weapon-role-39 = Udara-ke-udara, pemandu radar semi-aktif, jarak menengah
+employment-39 =
+    Jangkauan: 1-31 km, lebih jauh dari depan
+    Pertahankan pelacakan sasaran tunggal radar sampai kena
+loadout-wingman = WINGMAN
+    .facts = Wingman AI dengan pesawat dan persenjataan yang sama bergabung di udara; menu radio (\) memberinya perintah

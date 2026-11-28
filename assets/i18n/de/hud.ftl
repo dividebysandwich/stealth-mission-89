@@ -3,6 +3,8 @@
 # Wörter der Avionik (CCIP, THR, KM, MAX...) bleiben englisch.
 
 hud-no-ejection-seat = KEIN SCHLEUDERSITZ
+hud-catapult-power = VOLLGAS ZUM START
+hud-catapult-wait = WARTEN AUF KATAPULT
 hud-waypoint-reached = Wegpunkt { $waypoint } erreicht
 hud-select-camera = KAMERA WÄHLEN
 hud-open-bay = SCHACHT ÖFFNEN
@@ -12,6 +14,7 @@ hud-target-in-view = ZIEL IM BILD
 hud-aim-at-target = ZIEL ANVISIEREN
 hud-photo = FOTO { $state }
 hud-rearmed = Aufmunitioniert und betankt
+hud-observing = Beobachter - Mission im Menü beenden
 hud-landed-rearm = Gelandet - aufmunitionieren oder Einsatz beenden
 hud-divert-accept = Umleitung: { $title } - { $key } zum Annehmen
 hud-objective-achieved = Ziel erreicht
@@ -26,7 +29,6 @@ end-kills = Abschüsse: { $air } Flugzeuge, { $ground } Bodenziele
 end-time = Missionszeit { $time }
 end-damage = Schaden: { $hits } Treffer
 end-training = Übungsmission
-end-press-any-key = Beliebige Taste drücken
 
 ## Die Anzeige des abgeschossenen Piloten
 
@@ -52,3 +54,12 @@ st-select-track = Zuerst eine Spur wählen
 hud-auto-hover = AUTO-SCHWEBEN
 hud-hover-too-fast = ZU SCHNELL ZUM SCHWEBEN (ÜBER { $knots } KT)
 csar-abort = ABBRUCH
+radio-wing-title = ROTTENFLIEGER
+radio-wing-engage = Mein Ziel angreifen
+radio-wing-sams = SAMs angreifen
+radio-wing-cover = Gib mir Deckung
+radio-wing-rejoin = Aufschließen
+radio-wing-rtb = Zurück zur Basis
+radio-wing-trail = Hintereinander
+radio-wing-spread = Nebeneinander
+radio-wing-callsign = Zwei

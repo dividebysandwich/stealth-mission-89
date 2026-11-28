@@ -1,7 +1,9 @@
 pub mod aaa;
 pub mod ai_loadout;
+pub mod asw;
 pub mod ballistics;
 pub mod campaign;
+pub mod catapult;
 pub mod claims;
 pub mod data;
 pub mod math;
@@ -17,21 +19,31 @@ pub mod csar;
 mod damage;
 pub mod dlz;
 pub mod drones;
+mod enemy_air;
 pub mod ground;
-pub mod gunship;
 pub mod guidance;
+pub mod gunship;
 pub use stealth_mission::hills;
+pub mod jamming;
+pub mod jp233;
 pub mod lights;
 mod missiles;
 pub mod munitions;
+pub mod naval;
 pub mod net;
 mod objectives;
+pub mod paradrop;
 mod pilot;
 mod radar;
 pub mod relief;
+pub mod rockets;
 pub mod score;
+pub mod sead;
 pub mod sfw;
+pub mod slam;
+pub mod standoff;
 pub mod station;
+pub mod strike_missiles;
 pub mod supply;
 mod targeting;
 pub mod terrain_follow;
@@ -39,12 +51,15 @@ mod tiles;
 pub mod uav;
 mod weapons;
 mod weather;
+mod wing_ground;
+pub mod wingman;
 
 pub use data::{
     AircraftKind, AircraftType, MissileType, Runway, SimData, TheaterTiles, ThreatType, Town,
     WeaponType,
 };
 pub use pilot::{Pilot, PilotEvent};
+pub use radar::jammer_type;
 pub use radar::{
     DetectCtx, F22_RCS, F117_RCS, LOW_LEVEL_FT, MAST, Pose, RADAR_EMV, TORNADO_LOW_LEVEL_FT,
     aspect_factor, aspect_lobes, comanche_signature, detect, emv,
@@ -57,8 +72,9 @@ use math::{s16, view_z};
 use serde::{Deserialize, Serialize};
 use stealth_mission::Mission;
 
-/// Number of projectile slots (0..7 enemy, 8..11 the active pilot's).
-pub const N_PROJ: usize = 12;
+/// Number of projectile slots (0..7 enemy, 8..13 the active pilot's: six, for an F-14's
+/// Phoenix salvo).
+pub const N_PROJ: usize = 14;
 /// Enemy missile slots (shared by all the pilots they go for) and each pilot's own.
 pub const ENEMY_SLOTS: usize = 8;
 pub const PILOT_SLOTS: usize = N_PROJ - ENEMY_SLOTS;
@@ -104,6 +120,13 @@ pub struct Sim {
     pub(crate) maneuver: Vec<i16>,
     pub(crate) trig: math::Trig,
     pub(crate) tiles: Option<TheaterTiles>,
+    /// Where the ground units cannot stand (the host's terrain; not sent, not saved).
+    #[serde(skip)]
+    pub(crate) water: aaa::Water,
+    /// The strategic facilities' grounds the hills are level under (metres east, north,
+    /// radius: `level_structures`; not sent, not saved).
+    #[serde(skip)]
+    pub(crate) levelled: Vec<(f64, f64, f64)>,
     pub opts: SimOptions,
 
     // ---- mission settings ----
@@ -188,6 +211,12 @@ pub struct Sim {
     /// escort can take on), None unlimited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) scrambles_left: Option<u8>,
+    /// A single mission's choice of enemy aircraft ([`enemy_air`]).
+    #[serde(default, skip_serializing_if = "stealth_mission::Amount::is_normal")]
+    pub(crate) enemy_aircraft: stealth_mission::Amount,
+    /// A single mission's SEAD package still to take off ([`sead`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sead: Option<sead::SeadPackage>,
     pub(crate) proj: [Projectile; N_PROJ],
     pub(crate) bullets: Vec<Bullet>,
     /// Number of player gun-round slots (enemy rounds follow them).
@@ -250,6 +279,34 @@ pub struct Sim {
     /// The CBU-105s' submunitions and skeets on their way down.
     #[serde(default, skip_serializing_if = "sfw::Sfw::is_empty")]
     pub(crate) sfw: sfw::Sfw,
+    /// The submarine hunt: the submarines, sonobuoys, sonars, torpedoes, the Seahawk crews'
+    /// pictures ([`asw`]).
+    #[serde(default, skip_serializing_if = "asw::Asw::is_empty")]
+    pub(crate) asw: asw::Asw,
+    /// The fleet's close-in defence and the sea-skimmers it fights ([`naval`]).
+    #[serde(default, skip_serializing_if = "naval::Naval::is_empty")]
+    pub(crate) naval: naval::Naval,
+    /// Paratroopers in the air and on the ground ([`paradrop`]).
+    #[serde(default, skip_serializing_if = "paradrop::Paradrop::is_empty")]
+    pub(crate) paradrop: paradrop::Paradrop,
+    /// The JP233s at work, their submunitions and mines ([`jp233`]).
+    #[serde(default, skip_serializing_if = "jp233::Jp233::is_empty")]
+    pub(crate) jp233: jp233::Jp233,
+    /// The 70 mm rockets in flight ([`rockets`]).
+    #[serde(default, skip_serializing_if = "rockets::Rockets::is_empty")]
+    pub(crate) rockets: rockets::Rockets,
+    /// Wingmen waiting for their leads to get up ([`wingman`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) pending_wing: Vec<wingman::PendingWing>,
+    /// The tracks of the leads whose wingmen fly them (on the ground, landing).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) wing_paths: Vec<wing_ground::WingPath>,
+    /// The wingmen's answers given between steps (pilot, answer), handed over with the next.
+    #[serde(skip)]
+    pub(crate) wing_replies: Vec<(u8, wingman::WingReply)>,
+    /// The TELs on their way to their firing points ([`strike_missiles`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) launchers: Vec<strike_missiles::Launcher>,
     /// Apron parking spots for the parked base traffic: world x, y and heading;
     /// empty = parked on the base object (classic).
     #[serde(default)]
@@ -265,6 +322,10 @@ pub struct Sim {
 
     // ---- objectives / end ----
     pub(crate) ended: Option<MissionEnd>,
+    /// The player carries on after the end (`carry_on`): `ended` stays the mission's result
+    /// while the world goes on, until a new end replaces it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) going_on: bool,
     /// Clouds (clear = classic behaviour).
     #[serde(default)]
     pub(crate) weather: stealth_mission::Weather,
@@ -296,6 +357,7 @@ pub struct Sim {
     /// A host's: where the flight units were in the last steps, and the clients' reports of
     /// gun hits for the next step (`claims`).
     #[serde(skip)]
+    #[allow(clippy::type_complexity)]
     pub(crate) flight_history: std::collections::VecDeque<(u32, Vec<(i32, i32, i32)>)>,
     #[serde(skip)]
     pub(crate) pending_claims: Vec<(u8, claims::GunHit)>,
@@ -340,6 +402,12 @@ impl Sim {
     }
 
     pub fn with_options(data: &SimData, m: &Mission, opts: SimOptions) -> Self {
+        Self::with_water(data, m, opts, aaa::Water::default())
+    }
+
+    /// As [`Self::with_options`], with the theater's water: no air defence unit or vehicle is
+    /// placed in it.
+    pub fn with_water(data: &SimData, m: &Mission, opts: SimOptions, water: aaa::Water) -> Self {
         let s = &m.settings;
         let w = &m.world;
         let objects: Vec<GroundObject> = w
@@ -377,6 +445,7 @@ impl Sim {
                 reserved: f.reserved[1] as i32,
                 heat: f.reserved[2] as i32,
                 mode: 0,
+                cat: 0,
             })
             .collect();
         let lockheed = s.plane == stealth_mission::Plane::Lockheed;
@@ -399,6 +468,11 @@ impl Sim {
         let galaxy = opts.galaxy;
         let spectre = opts.spectre;
         let apache = opts.apache;
+        let seahawk = opts.seahawk;
+        let hornet = opts.hornet;
+        let growler = opts.growler;
+        let intruder = opts.intruder;
+        let tomcat = opts.tomcat;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -408,6 +482,7 @@ impl Sim {
             maneuver: data.maneuver.clone(),
             trig: data.trig.clone(),
             tiles: data.theaters.get(theater).cloned(),
+            water,
             opts,
             diff: s.opponents.min(3) as i32,
             roe: s.roe.min(2) as i32,
@@ -449,6 +524,11 @@ impl Sim {
                 galaxy,
                 spectre,
                 apache,
+                seahawk,
+                hornet,
+                growler,
+                intruder,
+                tomcat,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],
@@ -493,6 +573,7 @@ impl Sim {
                 prev_fire: false,
                 ccrp_last: None,
                 ripple: None,
+                rocket_ripple: 0,
                 prev_hud_mode: HudMode::Nav,
                 hud_mode: HudMode::Nav,
                 camera_mfd: false,
@@ -520,7 +601,9 @@ impl Sim {
                 launches: 0,
                 air_lock: -1,
                 pilot_lock: None,
+                launch: (None, None, false),
                 helmet_seeker: None,
+                sidearm_seeker: None,
                 gnd_lock: -1,
                 targeting: TargetingState::default(),
                 gnd_cooldown: 0,
@@ -558,6 +641,9 @@ impl Sim {
                 crew_cmd: Commands::default(),
                 crew_fire: None,
                 crew_gun: false,
+                crew_sight: None,
+                crew_pod: None,
+                crew_panel: None,
                 crew_launch: None,
                 crew_rounds: Vec::new(),
             },
@@ -576,6 +662,8 @@ impl Sim {
             escort_leader: m.escort as i32,
             quiet: m.quiet,
             scrambles_left: (m.escorts > 0).then_some(m.escorts),
+            enemy_aircraft: stealth_mission::Amount::Normal,
+            sead: None,
             proj: [Projectile::default(); N_PROJ],
             bullets: Vec::new(),
             n_bullets: 0,
@@ -598,6 +686,7 @@ impl Sim {
             destroyed_at: Vec::new(),
             visual_light: None,
             units: Vec::new(),
+            levelled: Vec::new(),
             aaa_shells: Vec::new(),
             shell_impacts: Vec::new(),
             aaa_rng: None,
@@ -605,6 +694,15 @@ impl Sim {
             side_gun_wear: Vec::new(),
             column: None,
             sfw: sfw::Sfw::default(),
+            asw: asw::Asw::default(),
+            naval: naval::Naval::default(),
+            paradrop: paradrop::Paradrop::default(),
+            jp233: jp233::Jp233::default(),
+            rockets: rockets::Rockets::default(),
+            pending_wing: Vec::new(),
+            wing_paths: Vec::new(),
+            wing_replies: Vec::new(),
+            launchers: Vec::new(),
             drones: m.drones.as_ref().map(|d| drones::Drones {
                 defend: d.defend,
                 target: d.target as i32,
@@ -619,6 +717,7 @@ impl Sim {
             acq_range: 0,
             acq_aim: 0,
             ended: None,
+            going_on: false,
             events: Vec::new(),
             event_pilot: Vec::new(),
             event_credit: Vec::new(),
@@ -657,7 +756,7 @@ impl Sim {
         if sim.opts.campaign {
             let st = data.stores_init.map(|v| v as i32);
             sim.init_campaign(st, data.gun_ammo_init as i32);
-        } else if sim.opts.air_defence {
+        } else if sim.opts.air_defence && m.settings.air_defences != stealth_mission::Amount::None {
             sim.place_aaa(m);
         }
         if sim.quiet && !sim.opts.campaign {
@@ -669,12 +768,26 @@ impl Sim {
             }
             sim.escort_leader = -1;
         }
+        if !sim.quiet {
+            sim.set_enemy_aircraft(m.settings.enemy_aircraft, m.rng.holdrand_exit);
+        }
         if m.escorts > 0 {
             let st = data.stores_init.map(|v| v as i32);
             sim.launch_escorts(m.escorts, st, data.gun_ammo_init as i32);
         }
+        if m.settings.sead && !m.settings.free_flight {
+            let st = data.stores_init.map(|v| v as i32);
+            sim.plan_sead(m, st, data.gun_ammo_init as i32);
+        }
         if !sim.opts.campaign {
             sim.column = gunship::MissionColumn::of(m);
+            if let Some(s) = asw::AswSetup::of(m) {
+                sim.start_asw(&s);
+            }
+        }
+        // The fleet's Phalanx mounts stand from the start (seen before any threat).
+        if !sim.fleet().is_empty() {
+            sim.arm_fleet();
         }
         let st = sim.start_state();
         sim.ingest(&st);
@@ -692,6 +805,11 @@ impl Sim {
         self.start_state_at(b)
     }
 
+    /// Which way the theater's runways and carriers point: 1 north, -1 south.
+    pub fn ns(&self) -> i32 {
+        self.ns
+    }
+
     /// The start state on the runway (or carrier deck) of base object `b`.
     pub fn start_state_at(&self, b: usize) -> PlayerState {
         let o = self.objects.get(b).copied().unwrap_or_default();
@@ -700,17 +818,19 @@ impl Sim {
         let mut y = (0x8000 - o.y) << 5;
         let mut heading = if t == 1 { 0 } else { 0x8000 };
         let carrier = o.flags & oflags::CARRIER != 0;
+        let mut catapult = 0;
         if carrier {
-            x -= t << 7;
-            heading += 0x400;
+            // On a free catapult, held back for the launch (queued behind one when none is).
+            (x, y, heading, catapult) = self.catapult_start(b, self.pl.id);
         } else {
             y -= t * 0x708;
         }
         PlayerState {
             x,
             y,
-            altitude: if carrier { 0x80 } else { 0 },
+            altitude: if carrier { catapult::DECK_ALT as u16 } else { 0 },
             heading: heading as u16,
+            catapult,
             on_ground: true,
             fuel: 10000,
             hud_visible: true,
@@ -806,6 +926,11 @@ impl Sim {
         self.shape_class.get((o.shape & 0x7F) as usize).map_or(0, |&b| (b & 0xF) as i32)
     }
 
+    /// Weapon category of object `i` (assets/sim/units.ron's target classes: 1 a runway).
+    pub fn object_category(&self, i: usize) -> i32 {
+        self.category(i as i32)
+    }
+
     /// Effectiveness of weapon `w` against object `obj`.
     pub(crate) fn compat(&self, w: i32, obj: i32) -> i32 {
         let cat = self.category(obj);
@@ -861,6 +986,7 @@ impl Sim {
 
     /// Copy the flight model's state into the per-frame player view and flags.
     pub(crate) fn ingest(&mut self, ps: &PlayerState) {
+        self.pl.launch = (ps.launch_unit, ps.launch_pilot, ps.ph_active);
         let alt = ps.altitude as i32;
         self.pl.p = PlayerView {
             wx: ps.x,
@@ -920,7 +1046,12 @@ impl Sim {
         self.events.clear();
         self.event_pilot.clear();
         self.event_credit.clear();
-        if self.ended.is_some() {
+        for (pilot, reply) in std::mem::take(&mut self.wing_replies) {
+            self.events.push(SimEvent::WingReply { reply });
+            self.event_pilot.push(pilot);
+            self.event_credit.push(None);
+        }
+        if self.halted() {
             return Vec::new();
         }
         if fs as i32 != self.fs {
@@ -983,12 +1114,18 @@ impl Sim {
             self.update_aaa(&present);
         }
         self.update_aircraft(&present);
+        self.update_sead();
         if self.campaign.is_some() {
             self.activate(first);
             self.update_campaign();
         }
         self.update_missiles(&present);
         self.update_sfw();
+        self.update_asw(&present);
+        self.update_naval();
+        self.update_paradrop(&present);
+        self.update_jp233(&present);
+        self.update_rockets(&present);
         for &k in &present {
             self.activate(k);
             self.update_cm_timers();
@@ -1008,6 +1145,7 @@ impl Sim {
         if self.aaa_rng.is_some() {
             self.aaa_damage();
         }
+        self.sea_strikes();
         for &k in &present {
             self.activate(k);
             self.update_light_timers();
@@ -1053,11 +1191,27 @@ impl Sim {
     pub fn take_pilot_events(&mut self) -> Vec<PilotEvent> {
         let pilots = std::mem::take(&mut self.event_pilot);
         self.event_credit.clear();
-        std::mem::take(&mut self.events)
+        let mut out: Vec<PilotEvent> = std::mem::take(&mut self.events)
             .into_iter()
             .enumerate()
             .map(|(i, event)| PilotEvent { pilot: pilots.get(i).copied().unwrap_or(0), event })
-            .collect()
+            .collect();
+        // Another player in an aircraft's crew hears what its pilot hears: the cockpit's
+        // sounds and the radar warning tones (the owner's private events); not the MH-60R's
+        // sensor operator, in the cabin behind.
+        if !self.mirror && self.crews().iter().any(|c| c.gunner.is_some()) {
+            let shared: Vec<PilotEvent> = out
+                .iter()
+                .filter(|e| matches!(e.event, SimEvent::Sound { .. } | SimEvent::Rwr(_)))
+                .filter(|e| !self.pilot_ref(e.pilot as usize).seahawk)
+                .filter_map(|e| {
+                    let g = self.gunner_of(e.pilot).filter(|&g| g != e.pilot)?;
+                    Some(PilotEvent { pilot: g, event: e.event.clone() })
+                })
+                .collect();
+            out.extend(shared);
+        }
+        out
     }
 
     // ---------------------------------------------------------------- accessors
@@ -1081,6 +1235,11 @@ impl Sim {
     /// MAP radar arc of the sweep being displayed.
     pub fn radar_arc(&self) -> Option<RadarArc> {
         self.pl.arc
+    }
+
+    /// The local pilot's id (`SimEvent`s' `by`).
+    pub fn pilot_id(&self) -> u8 {
+        self.pl.id
     }
 
     /// Missile launches against the player.
@@ -1128,9 +1287,7 @@ impl Sim {
 
     /// The theater made flat: no rolling hills (test set-ups that move things anywhere).
     pub fn flatten_hills(&mut self) {
-        if let Some(t) = self.tiles.as_mut() {
-            t.hills = Default::default();
-        }
+        self.set_hills(Default::default());
     }
 
     /// Other rolling hills for the theater (test set-ups).
@@ -1138,6 +1295,35 @@ impl Sim {
         if let Some(t) = self.tiles.as_mut() {
             t.hills = hills;
         }
+        self.levelled.clear();
+        self.level_structures();
+    }
+
+    /// The grounds of the strategic facilities' buildings (standing or in ruins): metres east,
+    /// north and the radius.
+    pub fn structure_grounds(&self) -> Vec<(f64, f64, f64)> {
+        self.units
+            .iter()
+            .filter_map(|u| {
+                let r = u.kind.grounds_m()?;
+                let [e, n, _] = u.metres();
+                Some((e, n, r))
+            })
+            .collect()
+    }
+
+    /// The hills are level under the strategic facilities' grounds (as the scenery draws them:
+    /// the buildings stand on their ground, and what hits them comes down on it). Again when
+    /// the facilities stand somewhere else.
+    pub fn level_structures(&mut self) {
+        let grounds = self.structure_grounds();
+        if grounds == self.levelled {
+            return;
+        }
+        if let Some(t) = self.tiles.as_mut() {
+            t.hills = t.hills.with_pads(&grounds);
+        }
+        self.levelled = grounds;
     }
 
     /// The theater's rolling hills (flat without).
@@ -1157,6 +1343,8 @@ impl Sim {
             t.relief = f.relief.clone();
             t.hills = f.hills.clone();
         }
+        self.levelled.clear();
+        self.level_structures();
     }
 
     pub fn flights(&self) -> &[FlightUnit] {
@@ -1229,12 +1417,14 @@ impl Sim {
         self.pl.gun_firing
     }
 
-    /// The aircraft has a cannon (the real F-117A and the transport helicopter have none), or
+    /// The aircraft has a cannon (the real F-117A, the A-6 and the transport helicopter have
+    /// none), or
     /// a helicopter without a turret a machine gun pod on a pylon.
     pub fn has_gun(&self) -> bool {
         !self.pl.lockheed
             && !self.pl.galaxy
             && !self.pl.spectre
+            && !self.pl.intruder
             && (!self.pl.helicopter
                 || self.pl.gunship
                 || self.pl.bays.iter().any(|b| self.gun_pod(b.0)))
@@ -1242,12 +1432,17 @@ impl Sim {
 
     /// Weapon type `w` is fired as the cannon (a machine gun pod), not from its station.
     pub fn gun_pod(&self, w: i32) -> bool {
-        w >= 0 && self.weapon_types.get(w as usize).is_some_and(|t| t.spec == 0)
+        // (The paratroopers and the jammer pods fire nothing either: they are not guns.)
+        w >= 0
+            && w != paradrop::PARA_WEAPON
+            && w != jp233::JP233_WEAPON
+            && w != jamming::ALQ99_WEAPON
+            && self.weapon_types.get(w as usize).is_some_and(|t| t.spec == 0)
     }
 
     /// The OH-58D's left and right weapons pylon as its model shows them (state slots 26 and
     /// 27, `bays` its two stations): 0 none, else the store (1 Hellfires, 2 Stingers, 3 a gun
-    /// pod) plus 4 for each of the two missiles fired.
+    /// pod, 4 a rocket pod) plus 4 for each of the two missiles fired.
     pub fn pylon_looks(&self, bays: &[(i32, i32)]) -> [u8; 2] {
         let look = |b: Option<&(i32, i32)>| {
             let &(w, n) = b?;
@@ -1255,6 +1450,7 @@ impl Sim {
             let fired = 4 * (2 - n.clamp(0, 2)) as u8;
             match spec {
                 0 => Some(3),
+                rockets::HYDRA_SPEC | rockets::APKWS_SPEC => Some(4),
                 HELLFIRE_SPEC => Some(1 + fired),
                 STINGER_SPEC => Some(2 + fired),
                 _ => None,
@@ -1393,10 +1589,21 @@ impl Sim {
         self.pl.helmet_seeker
     }
 
-    /// Whether the helmet seeker looks at a lock made on purpose (the HSD cursor, the nearest
-    /// target) rather than along the helmet sight.
+    /// Whether the helmet seeker looks at a lock made on purpose (the HSD cursor, the HARM
+    /// display, the nearest target) rather than along the helmet sight.
     pub fn helmet_seeker_held(&self) -> bool {
-        self.pl.helmet_seeker.is_some() && self.pl.target_hold && self.air_lock_point().is_some()
+        self.pl.helmet_seeker.is_some()
+            && self.pl.target_hold
+            && (self.air_lock_point().is_some()
+                || (self.pl.sidearm_seeker.is_some() && self.valid_gnd().is_some()))
+    }
+
+    /// Where the Sidearm's seeker looks in its visual mode (unit vector east, north, up): with
+    /// Sidearms selected in GND, along the helmet sight (then [`Self::helmet_seeker`] too) or
+    /// the HUD's boresight, locking the radar on the air nearest the middle of its circle
+    /// (`HELMET_SEEKER`); None otherwise.
+    pub fn sidearm_seeker(&self) -> Option<[f64; 3]> {
+        self.pl.sidearm_seeker
     }
 
     /// The right MFD should show the Maverick seeker of this slot.
@@ -1485,6 +1692,55 @@ impl Sim {
         self.ended
     }
 
+    /// The mission has ended and the world stands still (not carried on, `carry_on`).
+    pub fn halted(&self) -> bool {
+        self.ended.is_some() && !self.going_on
+    }
+
+    /// The player carries on after the mission's end (`carry_on`).
+    pub fn carried_on(&self) -> bool {
+        self.ended.is_some() && self.going_on
+    }
+
+    /// A single mission goes on after its end: the end stays its result until a new one (the
+    /// next landing, a crash) replaces it. `observe`: the aircraft is lost and the player only
+    /// watches, absent from the world, as a campaign's between sorties.
+    pub fn carry_on(&mut self, observe: bool) {
+        if self.ended.is_none() || self.opts.campaign {
+            return;
+        }
+        self.going_on = true;
+        // A new landing counts once the aircraft has flown again.
+        self.pl.armed_landing = 0;
+        if observe {
+            self.leave_world();
+        }
+    }
+
+    /// A single mission carried on after a landing: the aircraft standing on the base is
+    /// rearmed with `stations`, refuelled and repaired, its countermeasures and gun as at the
+    /// start (`stores`, `gun`).
+    pub fn rearm_landed(
+        &mut self,
+        stations: &[(i32, i32)],
+        select: usize,
+        stores: [i32; 4],
+        gun: i32,
+    ) {
+        self.pl.stores = stores;
+        self.pl.gun_ammo = gun;
+        self.pl.load_side_guns();
+        self.pl.damage = 0;
+        self.pl.hits = 2;
+        self.pl.control_fault = ControlFault::default();
+        self.pl.fire_frames = 0;
+        self.pl.breakup_frames = 0;
+        self.set_loadout(stations);
+        self.select_bay(select);
+        self.pl.armed_landing = 0;
+        self.emit(SimEvent::Resupplied);
+    }
+
     /// Theater alarm timer (frames) and whether it is fresh (< 50 s old).
     pub fn alarm_state(&self) -> (i32, bool) {
         (self.alarm_timer, self.alarm_timer > self.alarm_recent())
@@ -1523,11 +1779,15 @@ impl Sim {
     /// night (classic), or with a light level from 2 km on a moonless night to 8 by day;
     /// halved in a storm.
     pub fn visual_range(&self) -> i32 {
-        let base = match self.visual_light {
+        self.visual_light_km() >> self.visual_shift()
+    }
+
+    /// [`Sim::visual_range`] in a clear sky: the light alone.
+    pub(crate) fn visual_light_km(&self) -> i32 {
+        match self.visual_light {
             None => 8 >> self.night as i32,
             Some(l) => 2 + l as i32 * 6 / 255,
-        };
-        base >> self.visual_shift()
+        }
     }
 
     pub fn player(&self) -> PlayerView {

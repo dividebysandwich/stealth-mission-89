@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Östra Ukraina, Krim och södra Ryssland
         Frontlinjen brinner från Charkiv till Cherson
         Öppen jordbruksmark, förstörda städer vid fronten
+theater-gulf_of_finland = Finska viken (2027)
+    .facts =
+        Södra Finland, Estland och Sankt Petersburg-regionen
+        Kriget bryter ut vid den finska och estniska gränsen
+        Barrskog, sjöar och ett grått nordligt hav
+theater-suwalki = Suwałkikorridoren (2027)
+    .facts =
+        Kaliningrad, nordöstra Polen, Litauen och västra Belarus
+        Ryska tångrörelser sluts kring Suwałkikorridoren
+        Sjöar, skogar och åkermark
 
 ## Lägen (insatsregler)
 
@@ -92,7 +102,7 @@ kind-air-training = Luftstridsövning
         Lär dig avfångning och robotar
 kind-drone-defense = Drönarförsvar
     .facts =
-        Endast Ukraina
+        Endast Ukraina, Finska viken och Suwałkikorridoren
         Stoppa en våg av Geran-attackdrönare innan den når en stad eller ett kärnkraftverk
         Bomba sedan deras utskjutningsplats
 
@@ -114,6 +124,63 @@ opponents-3 = Elit
     .facts =
         Fiendens bästa piloter och SAM-besättningar
         Svåraste nivån
+opponents-free = Fri flygning
+    .facts =
+        Inga fientliga styrkor, bara egna flygplan
+        Flyg en rutt över slumpvisa platser, eller vart du vill
+section-air-defences = Luftvärn
+air-defences-none = Inget
+    .facts =
+        Inga SAM-platser eller kanoner
+        Bara fientliga jaktplan är ett hot
+air-defences-low = Lätt
+    .facts =
+        Ungefär hälften av SAM-platserna, äldre typer
+        Hälften av kanonerna
+air-defences-normal = Normalt
+    .facts =
+        Som läget och motståndarna ger
+        Standardnivå
+air-defences-high = Tungt
+    .facts =
+        Varje SAM-plats bemannad, nyare typer
+        Dubbelt så många kanoner
+section-enemy-aircraft = Fientliga flygplan
+enemy-aircraft-none = Inget
+    .facts =
+        Inga fientliga jaktplan
+        Målet för ett luftuppdrag flyger ändå
+enemy-aircraft-low = Få
+    .facts =
+        Hälften av patrullerna
+        Högst två larmstarter
+enemy-aircraft-normal = Normalt
+    .facts =
+        Som läget och motståndarna ger
+        Standardnivå
+enemy-aircraft-high = Många
+    .facts =
+        En andra patrull bredvid varje
+        Dubbelt så täta larmstarter
+section-support = Understöd
+support-none = Inget
+    .facts =
+        Du flyger ensam
+support-wingman = Rotekamrat
+    .facts =
+        En AI-rotekamrat i din flygplanstyp
+        Lyder dina radioorder
+support-sead = SEAD-paket
+    .facts =
+        F-16 startar före dig
+        HARM mot SAM-platserna längs din rutt
+support-both = Rotekamrat + SEAD
+    .facts =
+        En AI-rotekamrat, och F-16 före dig
+        HARM mot SAM-platserna längs din rutt
+ff-title = Fri flygning
+ff-summary = Inga fientliga styrkor någonstans: bara egna flygplan och förband. Flyg vart du vill.
+ff-objective = Föreslagen rutt: { $route }, sedan tillbaka till { $base }.
 
 ## Väder
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Mångsidigt jaktflygplan
         Mach 2-klass, 9 g, snabb rullning
         F-16-cockpit med RWR
+aircraft-f22 =
+    .facts =
+        Smygande luftöverlägsenhetsjaktplan
+        Mach 2-klass, supercruise, 9 g
+        Interna vapenrum, styrbar dragkraft
+aircraft-fa18e =
+    .facts =
+        Mångsidigt jaktflygplan, från hangarfartygen
+        Mach 1,6 – 7,5 g
+        Glascockpit, pekskärms-UFC
+aircraft-ea18g =
+    .facts =
+        Elektronisk attack, från hangarfartygen
+        Stör fiendens radar inför anfallet
+        Två säten: pilot och telekrigsofficer
+aircraft-f14 =
+    .facts =
+        Hangarfartygsbaserat flottförsvarsjaktplan, två besättningsmän i tandem
+        Mach 1,9, svängvingar, Phoenix-robotar
+        Analog cockpit, RIO:ns radarskärmar
+aircraft-a6 =
+    .facts =
+        Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida
+        Underljud, 6,5 g, ingen efterbrännkammare
+        Analog cockpit: VDI och radarskärmar
 aircraft-tornado =
     .facts =
         Attackflygplan för låg höjd
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Tvåsitsig attackhelikopter
         Kanon i torn, Hellfire, Stinger
         En andra spelare kan flyga som skytt
+aircraft-mh60r =
+    .facts =
+        Ubåtsjakthelikopter, från hangarfartygen
+        Sonarbojar, doppsonar, MAD, Mk 54
+        En andra spelare kan vara sensoroperatör
 
 ## Sektioner och grupper
 
@@ -331,30 +428,14 @@ menu-download = LADDA NER
         Skrivbordsspelet för Windows, Linux och macOS
         Med VR och flerspelare
         Steam Deck och Steam Frame: Linux-AppImage
-web-play = SPELA I WEBBLÄSAREN
-    .facts = Precis här, inget att installera
-web-download-platforms = Windows, Linux och macOS, Steam Deck och Steam Frame
-web-download-version = Varför ladda ner?
-web-gives-vr = VR
-    .why = Flyg i VR med valfritt OpenXR-kompatibelt headset och Steam Frame
-web-gives-hotas = HOTAS
-    .why = Fullt stöd för handkontroller, joysticks, gasreglage och pedaler
-web-gives-multiplayer = Bättre flerspelare
-    .why = Direkt UDP-anslutning till servrar för mindre fördröjning
-web-gives-server = Var värd för din egen server
-    .why = Var värd för en samarbetskampanj, eller kör en dedikerad server
-web-gives-head-tracking = Head tracking
-    .why = Trackers av TrackIR-typ via OpenTrack
-web-gives-tacview = Tacview
-    .why = Flyginspelningar och telemetri i realtid
-web-gives-keep = Din att behålla
-    .why = Om webbplatsen försvinner har du fortfarande din egen kopia
 menu-discord = DISCORD
     .facts =
         Flyg tillsammans, rapportera buggar och dela uppdrag
         Följ utvecklingen
 menu-quit = AVSLUTA
     .facts = Tillbaka till skrivbordet
+menu-quit-confirm = AVSLUTA SPELET?
+    .text = Tillbaka till skrivbordet.
 menu-version = VERSION { $version }
 
 ## Skärmen för enstaka uppdrag
@@ -426,8 +507,6 @@ menu-terrain = Terräng
         Terränghöjd
         Klassisk: den platta marken i originalspelet (bergen finns kvar)
         Realistisk: böljande kullar och högre högland; markenheter, SAM-platser och piloter kan gömma sig bakom dem
-web-github = GITHUB
-    .facts = Källkoden
 aircraft-oh58 =
     .facts =
         Beväpnad spaningshelikopter, kvick
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Sidoskjutande attackflygplan
         40 mm- och 105 mm-kanoner riktade med kapseln
         Cirkla vänster för att få kanonerna på målet
+
+menu-wind = Vind
+wind-random = Slumpmässig
+    .facts =
+        Passar vädret: åskväder blåser hårdast
+        Ändras med varje nytt uppdrag
+wind-calm = Stiltje
+    .facts =
+        0-3 kt
+        Lugn luft, spegelblank sjö
+wind-light = Svag
+    .facts =
+        5-10 kt
+        Små vågor
+wind-moderate = Måttlig
+    .facts =
+        12-18 kt, byar upp till 25 kt
+        Vita gäss, fartygen rullar lite
+wind-strong = Hård
+    .facts =
+        20-30 kt, byar upp till 45 kt
+        Turbulens på låg höjd, grov sjö
+wind-gale = Storm
+    .facts =
+        32-45 kt, byar upp till 65 kt
+        Svår turbulens, hög sjö, rörliga hangarfartygsdäck

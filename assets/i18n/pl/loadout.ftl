@@ -3,6 +3,7 @@
 loadout-none = Brak
 loadout-briefed = Z ODPRAWY
     .facts = Podwieszenia przewidziane w odprawie misji
+loadout-own = Twoje własne uzbrojenie: wróci w kolejnych misjach tego rodzaju na tym samolocie. { loadout-briefed } przywraca uzbrojenie misji.
 loadout-clear = OPRÓŻNIĆ
     .facts = Wszystkie punkty podwieszenia puste
 loadout-done = GOTOWE
@@ -14,6 +15,9 @@ loadout-out-of-stock = Brak w zapasie na tę misję
 loadout-mirror = Tak samo po obu stronach
     .facts = Ładuje również: { $station }
 loadout-stores = Podwieszenia
+loadout-realistic-f117 = Realistyczne uzbrojenie F-117A
+loadout-stations = Węzły podwieszeń
+loadout-click-drawing = Lub kliknij węzeł na rysunku
 loadout-needs-equipment = Misja wymaga swojej kamery lub wyposażenia specjalnego
 
 ## Do czego służy każda broń
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Lewa komora boczna (Sidewinder)
 hardpoint-f22-left-main-bay = Komora główna, lewa połowa
 hardpoint-f22-right-main-bay = Komora główna, prawa połowa
 hardpoint-f22-right-side-bay = Prawa komora boczna (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stacja 8, prawe skrzydło wewnętrzna
+hardpoint-fa18e-10-right-outer-wing = Stacja 10, prawe skrzydło zewnętrzna
+hardpoint-fa18e-11-right-wingtip = Stacja 11, koniec prawego skrzydła
+hardpoint-a6-1-left-outer-wing = Stacja 1, lewe skrzydło zewnętrzna
+hardpoint-a6-2-left-inner-wing = Stacja 2, lewe skrzydło wewnętrzna
+hardpoint-a6-4-right-inner-wing = Stacja 4, prawe skrzydło wewnętrzna
+hardpoint-a6-5-right-outer-wing = Stacja 5, prawe skrzydło zewnętrzna
+hardpoint-f14-1a-left-shoulder = Stacja 1A, lewa szyna barkowa
+hardpoint-f14-1b-left-glove = Stacja 1B, lewy pylon nasady skrzydła
+hardpoint-f14-2-left-nacelle = Stacja 2, lewa gondola silnika
+hardpoint-f14-3-left-front-tunnel = Stacja 3, przedni tunel, lewa strona
+hardpoint-f14-4-left-rear-tunnel = Stacja 4, tylny tunel, lewa strona
+hardpoint-f14-5-right-rear-tunnel = Stacja 5, tylny tunel, prawa strona
+hardpoint-f14-6-right-front-tunnel = Stacja 6, przedni tunel, prawa strona
+hardpoint-f14-7-right-nacelle = Stacja 7, prawa gondola silnika
+hardpoint-f14-8b-right-glove = Stacja 8B, prawy pylon nasady skrzydła
+hardpoint-f14-8a-right-shoulder = Stacja 8A, prawa szyna barkowa
 hardpoint-c5-hold = Ładownia (palety zrzutowe)
+hardpoint-ch47-cabin = Kabina (spadochroniarze)
 weapon-role-21 = Powietrze-powietrze, naprowadzanie na podczerwień, bardzo krótki zasięg
 employment-21 = Zasięg: 1-6 km, większy czołowo
 loadout-none-in-stock = (brak w magazynie)
@@ -162,9 +184,74 @@ loadout-empties = Opróżnia stację { $stations } po załadowaniu
 loadout-empties-two = Opróżnia stacje { $first } i { $second } po załadowaniu
 hardpoint-oh58-left-pylon = Lewy pylon uzbrojenia
 hardpoint-oh58-right-pylon = Prawy pylon uzbrojenia
+hardpoint-mh60r-left-outer = Lewy zewnętrzny węzeł (wyrzutnia Hellfire)
+hardpoint-mh60r-left-inner = Lewy wewnętrzny węzeł
+hardpoint-mh60r-right-inner = Prawy wewnętrzny węzeł
 weapon-role-22 = Gondola karabinu maszynowego: strzela jak działko, wzdłuż dziobu
 employment-22 = Zasięg: do 1,5 km, 500 nabojów w gondoli
 weapon-role-23 = Broń z zapalnikiem sensorowym: czterdzieści skeetów strzela w dół w pojazdy
 employment-23 =
     Naprowadzana na punkt oznaczony zasobnikiem celowniczym przy zrzucie
     Zrzut: powyżej wysokości otwarcia ustawionej na stronie SMS (500-3000 ft)
+weapon-role-24 = Lekka torpeda: opada na spadochronie, szuka pod wodą i naprowadza się na okręt podwodny
+employment-24 =
+    Programowana na stronie WPN operatora sensorów: kurs, opóźnienie aktywacji, wzór poszukiwania
+    Zrzut: nad wodą, poniżej 300 ft i 100 kt
+weapon-role-25 = Pocisk do atakowania celów naziemnych z dystansu: leci do celu, a potem pilot naprowadza go według obrazu z głowicy
+employment-25 =
+    Programowany na stronie SLAM: wysokość przelotowa, odległość włączenia głowicy, cel główny lub zapasowy
+    Zasięg: do 250 km, cztery w locie jednocześnie
+weapon-role-26 = Bomba szybująca: szybuje do wskazanego punktu; zasięg rośnie z wysokością i prędkością zrzutu
+employment-26 =
+    Celuje w punkt zasobnika lub namiar naziemny, inaczej w cel główny
+    Zasięg: ok. 20 km nisko, do 130 km z dużej wysokości; obrona przeciwlotnicza może ją zestrzelić
+weapon-role-27 = Wabik zrzucany z powietrza: wlatuje w obronę przeciwlotniczą z sygnaturą samolotu i ściąga jej pociski
+employment-27 =
+    Leci do wskazanego punktu, potem prosto do 10 minut
+    Nieszkodliwy dla celów
+weapon-role-28 = Spadochroniarze: grupa żołnierzy zrzucana nad miejscem, które zajmą
+employment-28 =
+    Przez drzwi C-5 (dwie grupy) lub rampę CH-47 (jedna grupa) nad strefą zrzutu
+    Skok od 500 do 1500 ft nad ziemią, poniżej 150 kt; większość grupy musi wylądować w strefie
+weapon-role-29 = Taktyczny zasobnik zakłóceń: ogranicza zakłócane radary do ich zasięgu przebicia
+employment-29 =
+    Ustawiany na stronie JAM: radar lub sektor dla każdego zasobnika, wł. lub wył.
+    Zakłócanie sprawia, że widać cię z większej odległości
+weapon-role-30 = Zasobnik do ataku na lotniska: rozrzuca na spadochronikach bombki kraterujące i miny przeciwpancerne w pasie 500 m
+employment-30 =
+    Zostaje na pylonie i wyrzuca przez dwie sekundy; leć poziomo i nisko nad celem
+    Z wysokości nie większej niż 1000 ft nad ziemią; trzy kratery zamykają pas, miny czekają na pojazdy
+weapon-role-31 = Niekierowane rakiety 70 mm w wyrzutni: parami lub salwami przeciw pojazdom i piechocie w terenie odkrytym
+employment-31 =
+    Celuj celownikiem rakietowym (CCIP): pokazuje, gdzie spadnie rakieta odpalona teraz
+    Naciśnij, by odpalić parę, przytrzymaj dla salwy; najlepiej z płytkiego nurkowania z mniej niż 4 km
+weapon-role-32 = Rakiety 70 mm naprowadzane laserowo: każda leci na plamkę lasera zasobnika celowniczego
+employment-32 =
+    Nakieruj zasobnik na cel i strzelaj wzdłuż nosa; skręcą na plamkę
+    Do 6 km; trzymaj zasobnik na celu aż do trafienia
+weapon-role-33 = Bomba swobodnie spadająca 1000 lb
+weapon-role-34 = Bomba swobodnie spadająca 2000 lb
+weapon-role-35 = Pocisk przeciwradarowy: radary i stanowiska SAM, na małą odległość
+employment-35 =
+    Zasięg: 9-20 km
+    Odpalenie: 3 000-10 000 ft
+weapon-role-36 = Niekierowane rakiety 127 mm w wyrzutni: parami lub salwami przeciw pojazdom i piechocie w terenie odkrytym
+employment-36 =
+    Celuj celownikiem rakietowym (CCIP): pokazuje, gdzie spadnie rakieta odpalona teraz
+    Naciśnij, by odpalić parę, przytrzymaj dla salwy; najlepiej z płytkiego nurkowania z mniej niż 6 km
+weapon-role-37 = Pocisk przeciwradarowy z Sidewindera: radary i stanowiska SAM, ze śmigłowca lub z niska
+employment-37 =
+    Zasięg: 1-10 km
+    Poniżej 1 000 ft wznosi się i nurkuje na radar z góry
+# AIM-54C Phoenix
+weapon-role-38 = Powietrze-powietrze, naprowadzany radarowo, duży zasięg: do sześciu celów naraz
+employment-38 =
+    Zasięg: 2-76 km, większy przy ataku z przedniej półsfery
+    Radar prowadzi go po jego śladzie; własna głowica od 10 Mm (PH ACT: od szyny)
+# AIM-7M Sparrow
+weapon-role-39 = Powietrze-powietrze, półaktywne naprowadzanie radarowe, średni zasięg
+employment-39 =
+    Zasięg: 1-31 km, większy przy ataku z przedniej półsfery
+    Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
+loadout-wingman = SKRZYDŁOWY
+    .facts = Skrzydłowy SI w tym samym samolocie i z tym samym uzbrojeniem dołącza w powietrzu; menu radiowe (\) wydaje mu rozkazy

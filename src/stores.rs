@@ -21,13 +21,18 @@ use crate::world::WorldPos;
 /// Seconds a store that has left is drawn going over from its rail to its flight path.
 const RELEASE_BLEND: f32 = 0.5;
 /// State slot hiding the AI's own wingtip Sidewinders on the flyable F-16 (its stores are hung
-/// here instead); 1 on the own aircraft.
+/// here instead) and showing the flown A-6's TRIM pod; 1 on the own aircraft.
 pub const STORES_SLOT: usize = 28;
 /// The camera pod's and the fuel tank's weapon types: never released.
 const CAMERA: i32 = 16;
 const FUEL_TANK: i32 = 17;
+/// The JP233 dispenser's: it stays on its pylon, empty, after dispensing.
+const JP233: i32 = stealth_sim::jp233::JP233_WEAPON;
 /// State slot showing a missile's motor flame (`_s14v1`).
 const MOTOR_SLOT: usize = 14;
+/// A SLAM-ER's wings: folded on the pylon (0), open once it has dropped clear (1)
+/// (tools/models/stores.py `WINGS_SLOT`).
+const WINGS_SLOT: usize = 15;
 
 #[derive(Deserialize)]
 struct Table {
@@ -137,6 +142,7 @@ impl StoreLoads {
 /// What a model has hung: per station, the weapon type, its rounds' and its rack's entities.
 #[derive(Component, Default)]
 pub struct Hung {
+    #[allow(clippy::type_complexity)]
     stations: Vec<Option<(i32, Vec<Entity>, Option<Entity>)>>,
     /// Frames spent looking for a station's node not spawned yet.
     waited: u32,
@@ -177,6 +183,7 @@ fn own_loads(
 
 /// The stores hung on the models as loaded, each round shown while it is still on its station.
 #[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn hang_stores(
     mut commands: Commands,
     mut library: ResMut<ModelLibrary>,
@@ -245,9 +252,10 @@ fn hang_stores(
                 let rack = load.rack.and_then(|m| spawn(m, st.at, st.roll));
                 hung.stations[k] = Some((w, rounds, rack));
             }
-            // The rounds still there: the first `left` of them (the camera pod and a tank used
-            // up stay on).
-            let stays = matches!(w, CAMERA | FUEL_TANK);
+            // The rounds still there: the first `left` of them (the camera pod, a tank used up,
+            // an empty JP233 and a rocket pod, a round its rockets, stay on).
+            let stays =
+                matches!(w, CAMERA | FUEL_TANK | JP233) || stealth_sim::rockets::rocket_weapon(w);
             if let Some((_, rounds, _)) = &hung.stations[k] {
                 for (i, &e) in rounds.iter().enumerate() {
                     if let Ok(mut v) = shown.get_mut(e) {
@@ -265,6 +273,7 @@ fn hang_stores(
 
 /// Where each station's next store hangs on the own aircraft (from the model as last drawn),
 /// for the simulation to launch it from there.
+#[allow(clippy::type_complexity)]
 fn aim_hardpoints(
     mut combat: ResMut<Combat>,
     settings: Res<crate::settings::Settings>,
@@ -282,11 +291,11 @@ fn aim_hardpoints(
     for (k, st) in stations.iter().enumerate() {
         let Some(point) = points.get_mut(st.station) else { continue };
         let left = bays[st.station].1;
-        let next = hung
-            .stations
-            .get(k)
-            .and_then(|h| h.as_ref())
-            .and_then(|(_, r, _)| rounds.get(*r.get(usize::try_from(left - 1).ok()?)?).ok());
+        let next = hung.stations.get(k).and_then(|h| h.as_ref()).and_then(|(_, r, _)| {
+            // A rocket pod's rockets all leave its one store.
+            let i = usize::try_from(left - 1).ok()?.min(r.len().checked_sub(1)?);
+            rounds.get(*r.get(i)?).ok()
+        });
         let p = next.map_or(gltf(st.at), |g| to_model.transform_point3(g.translation()));
         *point = [p.x * s, -p.z * s, p.y * s + lift];
     }
@@ -349,6 +358,10 @@ fn release_stores(
             let v = (crate::trails::is_missile(m.spec) && m.motor_visible()) as i16;
             if state.0[MOTOR_SLOT] != v {
                 state.0[MOTOR_SLOT] = v;
+            }
+            let wings = ((m.slam.is_some() || m.glide.is_some()) && m.drop == 0) as i16;
+            if state.0[WINGS_SLOT] != wings {
+                state.0[WINGS_SLOT] = wings;
             }
         }
         if seen.get(&key) != Some(&e) {
@@ -422,9 +435,16 @@ mod tests {
     /// (tools/models/aircraft.py rebuilt after a change to src/loadout.rs).
     #[test]
     fn every_station_hangs_its_stores() {
-        for kind in
-            [AircraftKind::F16, AircraftKind::Tornado, AircraftKind::A10, AircraftKind::AV8B]
-        {
+        for kind in [
+            AircraftKind::F16,
+            AircraftKind::FA18E,
+            AircraftKind::EA18G,
+            AircraftKind::A6,
+            AircraftKind::F14,
+            AircraftKind::Tornado,
+            AircraftKind::A10,
+            AircraftKind::AV8B,
+        ] {
             let hung = stations(kind.spec().model).unwrap_or_else(|| panic!("{kind:?}"));
             let lay = crate::loadout::layout(kind, false);
             assert_eq!(hung.len(), lay.hardpoints.len(), "{kind:?}");
@@ -432,7 +452,9 @@ mod tests {
                 assert_eq!(st.station, i, "{kind:?}");
                 for w in h.loads {
                     let load = st.loads.get(w).unwrap_or_else(|| panic!("{kind:?} {} {w}", h.name));
-                    assert_eq!(load.rounds.len(), h.rounds(*w) as usize, "{kind:?} {} {w}", h.name);
+                    // A rocket pod is hung as one store.
+                    let n = if crate::loadout::rocket_pod(*w) { 1 } else { h.rounds(*w) };
+                    assert_eq!(load.rounds.len(), n as usize, "{kind:?} {} {w}", h.name);
                     assert!(weapon_model(*w as i32).is_some());
                 }
             }

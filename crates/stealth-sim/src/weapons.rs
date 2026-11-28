@@ -146,9 +146,10 @@ impl Sim {
         }
         if let Some((x, y)) = c.designate_at {
             self.pl.spi_unit = None;
-            // The object there (a world object, else a scenery tile), else the plain ground
-            // (scratch object 0).
-            let world = (3..self.objects.len())
+            // The object there (a world object, the mission's placed targets 1 and 2 among
+            // them, else a scenery tile), else the plain ground (scratch object 0).
+            let world = (1..self.objects.len())
+                .filter(|&i| i >= 3 || (self.objects[i].x, self.objects[i].y) != (0, 0))
                 .filter(|&i| self.objects[i].flags & oflags::DESTROYED == 0)
                 .map(|i| (i as i32, approx(self.objects[i].x - x, self.objects[i].y - y)))
                 .filter(|&(_, d)| d <= DESIGNATE_RADIUS)
@@ -213,6 +214,9 @@ impl Sim {
         if w == crate::SPECIAL_EQUIPMENT {
             return None;
         }
+        if w == crate::jp233::JP233_WEAPON {
+            return Some(HudMode::Gnd);
+        }
         let spec = self.weapon_types.get(usize::try_from(w).ok()?)?.spec as i32;
         if spec <= 0 {
             return None;
@@ -274,8 +278,12 @@ impl Sim {
         // Entries: the first station of each weapon, then the cannon (index n).
         let n = self.pl.bays.len();
         // Gun pods are the cannon's entry, not stations of their own.
+        // The jammer pods are not selected: they are worked on the JAM page.
         let first_of = |b: &[(i32, i32)], i: usize| {
-            b[i].0 >= 0 && !self.gun_pod(b[i].0) && !b[..i].iter().any(|o| o.0 == b[i].0)
+            b[i].0 >= 0
+                && !self.gun_pod(b[i].0)
+                && b[i].0 != crate::jamming::ALQ99_WEAPON
+                && !b[..i].iter().any(|o| o.0 == b[i].0)
         };
         let cur = if self.pl.gun_selected { n } else { self.pl.cur_bay };
         let cur_w =
@@ -438,17 +446,34 @@ impl Sim {
                 self.pl.ripple = Some(r);
             }
         }
+        // Rockets: the next pair while the trigger stays held.
+        self.ripple_rockets(ps.cmd.trigger);
         let rippling = self.pl.ripple.is_some();
         let in_mode = self.selection_in_mode(ps);
         if ps.cmd.fire && self.pl.fire_cooldown == 0 && self.pl.eject == 0 && !rippling {
             if !in_mode {
                 self.mode_msg();
                 self.pl.fire_cooldown = 4;
+            } else if !ccrp && self.selected_weapon().0 == crate::paradrop::PARA_WEAPON {
+                self.release_stick();
+                self.pl.fire_cooldown = 4;
+            } else if self.selected_weapon().0 == crate::jp233::JP233_WEAPON {
+                self.release_jp233();
+                self.pl.fire_cooldown = 4;
+            } else if crate::rockets::rocket_weapon(self.selected_weapon().0) {
+                if self.pl.rocket_ripple == 0 {
+                    self.fire_rockets();
+                }
+                self.pl.fire_cooldown = 4;
             } else if !ccrp {
                 if bomb {
                     self.release_bombs(ps);
                 } else if self.selected_spec() == CBU105_SPEC {
                     self.release_sfw(ps);
+                } else if self.selected_spec() == SLAMER_SPEC {
+                    self.release_slam(ps);
+                } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC) {
+                    self.release_standoff(ps);
                 } else {
                     self.fire_missile();
                 }
@@ -586,7 +611,7 @@ impl Sim {
     }
 
     /// Release the selected store.
-    fn fire_missile(&mut self) {
+    pub(crate) fn fire_missile(&mut self) {
         let (w, count) = self.selected_weapon();
         if count <= 0 {
             return;
@@ -633,6 +658,18 @@ impl Sim {
             self.msg(text!("sim-insufficient-altitude"));
             return;
         }
+        // The Mk 54 goes to the submarine hunt's torpedoes, over the sea, low and slow.
+        if w == crate::asw::MK54_WEAPON {
+            if let Err(t) = self.torpedo_release_check() {
+                self.sound(0x20, 1);
+                self.msg(t);
+                return;
+            }
+            self.pl.bays[bay].1 -= 1;
+            self.log_event(4, bay as i32);
+            self.drop_torpedo();
+            return;
+        }
         if spec == -2 {
             self.pl.bays[bay].1 -= 1;
             self.emit(SimEvent::FuelTransfer { lbs: 0x76C });
@@ -640,11 +677,12 @@ impl Sim {
             return;
         }
         // A free slot, else one of a missile spent and falling: a missile that missed glides
-        // on for a long while and would hold the slot. With none the store stays on.
-        let free = (8..12)
-            .rev()
-            .find(|&i| self.proj[i].ttl == 0)
-            .or_else(|| (8..12).rev().find(|&i| self.proj[i].flight.is_some_and(|f| f.stalled)));
+        // on for a long while and would hold the slot. With none the store stays on. The four
+        // slots of old first (from the top down), then the two more a Phoenix salvo takes.
+        let order = [11, 10, 9, 8, 13, 12];
+        let free = order.into_iter().find(|&i| self.proj[i].ttl == 0).or_else(|| {
+            order.into_iter().find(|&i| self.proj[i].flight.is_some_and(|f| f.stalled))
+        });
         let Some(slot) = free else { return };
         self.pl.bays[bay].1 -= 1;
         self.log_event(4, bay as i32);
@@ -667,8 +705,13 @@ impl Sim {
             if pr.target >= 0 && pr.tgt_x >= 0 && !self.guided(spec) {
                 let o = self.obj(pr.target);
                 let (pos, _) = self.launch_motion();
-                let to =
-                    [o.x as f64 * 32.0 + 16.0 - pos[0], o.y as f64 * 32.0 + 16.0 - pos[1], -pos[2]];
+                // On the ground there (the rolling hills).
+                let z = self.hill_alt(o.x, o.y) as f64;
+                let to = [
+                    o.x as f64 * 32.0 + 16.0 - pos[0],
+                    o.y as f64 * 32.0 + 16.0 - pos[1],
+                    z - pos[2],
+                ];
                 (pr.heading, pr.pitch) = crate::guidance::heading_pitch(to);
             }
         } else if gl >= 0 && (gl as usize) < self.objects.len() {
@@ -686,6 +729,8 @@ impl Sim {
                 pr.target = -1;
             }
         }
+        let at_radar = pr.target > 0;
+        self.popup_launch(&mut pr, at_radar);
         if self.fall_drag(spec).is_some() {
             // Free-fall and retarded bombs (and, fixed, supply pods; under realistic guidance
             // the laser-guided ones) fall ballistically. Classic flew free-fall and guided bombs
@@ -715,13 +760,39 @@ impl Sim {
             pr.ttl = 0x7FFF;
         }
         self.proj[slot] = pr;
-        // An air-to-air missile fired with another pilot locked goes for him.
+        // An air-to-air missile fired with another pilot locked goes for him (or the pilot the
+        // F-14's track-while-scan shoots at next).
+        let (launch_unit, launch_pilot, ph_active) = self.pl.launch;
+        // The track-while-scan's next shot is the radar missiles': a Sidewinder goes for what
+        // its own seeker is locked on.
+        let radar_guided = matches!(spec, PHOENIX_SPEC | SPARROW_SPEC);
+        let (launch_unit, launch_pilot) =
+            if radar_guided { (launch_unit, launch_pilot) } else { (None, None) };
         if mt.class == 7 {
-            self.proj[slot].target_pilot = self.pl.pilot_lock.filter(|&k| self.pilot_airborne(k));
+            self.proj[slot].target_pilot =
+                launch_pilot.or(self.pl.pilot_lock).filter(|&k| self.pilot_airborne(k));
+        }
+        // The radar's target: the air lock, or the track the F-14's track-while-scan shoots at
+        // next.
+        let lock = launch_unit.map_or(self.pl.air_lock, |j| j as i32);
+        if radar_guided {
+            if lock >= 0 && (lock as usize) < self.flights.len() {
+                self.proj[slot].target = lock;
+            }
+            // The Phoenix: midcourse guidance by the radar to its target, unless fired active
+            // (PH ACT) or at no target at all.
+            if spec == PHOENIX_SPEC && !ph_active {
+                let m = self.proj[slot];
+                let at = match m.target_pilot {
+                    Some(k) => Some(self.pilot_target(k)),
+                    None => (m.target >= 0).then(|| self.unit_target(m.target as usize)),
+                };
+                self.proj[slot].midcourse =
+                    at.map(|tg| Midcourse { at: (tg.p[0] as i32, tg.p[1] as i32, tg.p[2] as i32) });
+            }
         }
         if self.guided(spec) {
             // An air-to-air missile goes for the radar's target.
-            let lock = self.pl.air_lock;
             if mt.class == 7 && lock >= 0 && (lock as usize) < self.flights.len() {
                 self.proj[slot].target = lock;
             }
@@ -740,6 +811,10 @@ impl Sim {
                 let mut m = self.proj[slot];
                 self.loft_launch(&mut m, tg.p);
                 self.proj[slot] = m;
+            }
+            // The Phoenix's long flight.
+            if spec == PHOENIX_SPEC {
+                self.proj[slot].ttl = crate::guidance::PHOENIX_SECS * self.fs;
             }
         }
         self.pl.last_missile_slot = slot as i32;
@@ -781,11 +856,29 @@ impl Sim {
             burst_ft: 0,
             cm_rolled: 0,
             cm_fooled: 0,
+            slam: None,
+            glide: None,
+            intercept: None,
+            sea: None,
+            midcourse: None,
+            popup: Popup::Off,
         };
         if matches!(spec, 28 | 29 | 30 | 38 | CBU105_SPEC) {
             pr.speed >>= 1;
         }
         pr
+    }
+
+    /// Missile `pr` leaving now at a radar (`at_radar`): a Sidearm fired low runs its pop-up
+    /// program (`guidance::POPUP_BELOW`), and flies longer for it.
+    pub(crate) fn popup_launch(&self, pr: &mut Projectile, at_radar: bool) {
+        if pr.weapon == SIDEARM_WEAPON
+            && at_radar
+            && self.pl.p.height < crate::guidance::POPUP_BELOW
+        {
+            pr.popup = Popup::Climb;
+            pr.ttl += pr.ttl / 2;
+        }
     }
 
     /// The station store `w` leaves from next: the one with the most left (pairs of pylons
@@ -854,7 +947,7 @@ impl Sim {
     }
 
     /// Where station `bay`'s stores hang now (wu: east, south, true altitude), if known.
-    fn station_point(&self, bay: usize) -> Option<[f64; 3]> {
+    pub(crate) fn station_point(&self, bay: usize) -> Option<[f64; 3]> {
         let o = self.pl.hardpoints.get(bay)?.map(|m| m as f64 / WU_METRES);
         let p = &self.pl.p;
         let d = body_to_world(p.heading, p.pitch, p.roll, o);
@@ -949,9 +1042,15 @@ impl Sim {
     /// Where the active pilot's turret points: an attack helicopter's follows the helmet sight
     /// or the targeting pod (`gun_pod`) as far as it turns (None: a fixed cannon, or no sight,
     /// along the nose).
-    /// The AH-64's gunner fires it along his own sight (the pod).
+    /// The AH-64's gunner fires it along his own sight (his pod or his helmet sight).
     pub(crate) fn turret_aim(&self, ps: &PlayerState) -> Option<(i32, i32)> {
-        let sight = if self.pl.gun_pod || self.pl.crew_gun { ps.pod } else { ps.helmet.or(ps.pod) };
+        let sight = if self.pl.crew_gun {
+            self.pl.crew_sight.or(ps.pod)
+        } else if self.pl.gun_pod {
+            ps.pod
+        } else {
+            ps.helmet.or(ps.pod)
+        };
         let pod = sight.filter(|_| self.pl.gunship)?;
         let p = &self.pl.p;
         let az = s16(pod.heading as i32 - p.heading).clamp(-TURRET_AZIMUTH, TURRET_AZIMUTH);
@@ -1192,6 +1291,17 @@ impl Sim {
                 self.emit(SimEvent::Explosion { x: tx, y: ty, alt: 0, kind: 0x10 });
             }
         }
+    }
+}
+
+/// How much farther than a 500 lb bomb's the blast of store `w` destroys vehicles (None: no
+/// farther): the Mk 83's and the Mk 84's, by the cube root of their explosive filling (202
+/// and 429 kg against the Mk 82's 87 kg).
+pub(crate) fn blast_scale(w: i32) -> Option<f64> {
+    match w {
+        MK83_WEAPON => Some(1.3),
+        MK84_WEAPON => Some(1.7),
+        _ => None,
     }
 }
 

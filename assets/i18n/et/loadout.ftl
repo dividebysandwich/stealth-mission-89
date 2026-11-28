@@ -3,6 +3,7 @@
 loadout-none = Puudub
 loadout-briefed = BRIIFING
     .facts = Varustus, millega missioon briifiti
+loadout-own = Sinu enda relvastus: see tuleb tagasi selle lennukiga järgmistel seda tüüpi missioonidel. { loadout-briefed } taastab missiooni oma.
 loadout-clear = TÜHJENDA
     .facts = Kõik relvapunktid tühjad
 loadout-done = VALMIS
@@ -14,6 +15,9 @@ loadout-out-of-stock = Selle missiooni jaoks pole varusid
 loadout-mirror = Sama mõlemal küljel
     .facts = Laadib ka: { $station }
 loadout-stores = Stores
+loadout-realistic-f117 = Realistlik F-117A relvastus
+loadout-stations = Riputuspunktid
+loadout-click-drawing = Või klõpsake riputuspunktil joonisel
 loadout-needs-equipment = Missioon vajab oma kaamerat või erivarustust
 
 ## Mille jaoks iga relv on (relvatüübid 0 kuni 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Vasak külgmine relvaruum (Sidewinder)
 hardpoint-f22-left-main-bay = Peamine relvaruum, vasak pool
 hardpoint-f22-right-main-bay = Peamine relvaruum, parem pool
 hardpoint-f22-right-side-bay = Parem külgmine relvaruum (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, parem siseosa tiib
+hardpoint-fa18e-10-right-outer-wing = Station 10, parem välistiib
+hardpoint-fa18e-11-right-wingtip = Station 11, parem tiivaots
+hardpoint-a6-1-left-outer-wing = Station 1, vasak välistiib
+hardpoint-a6-2-left-inner-wing = Station 2, vasak siseosa tiib
+hardpoint-a6-4-right-inner-wing = Station 4, parem siseosa tiib
+hardpoint-a6-5-right-outer-wing = Station 5, parem välistiib
+hardpoint-f14-1a-left-shoulder = Station 1A, vasak õlarööbas
+hardpoint-f14-1b-left-glove = Station 1B, vasak tiivajuure pülon
+hardpoint-f14-2-left-nacelle = Station 2, vasak mootorigondel
+hardpoint-f14-3-left-front-tunnel = Station 3, eesmine tunnel, vasak
+hardpoint-f14-4-left-rear-tunnel = Station 4, tagumine tunnel, vasak
+hardpoint-f14-5-right-rear-tunnel = Station 5, tagumine tunnel, parem
+hardpoint-f14-6-right-front-tunnel = Station 6, eesmine tunnel, parem
+hardpoint-f14-7-right-nacelle = Station 7, parem mootorigondel
+hardpoint-f14-8b-right-glove = Station 8B, parem tiivajuure pülon
+hardpoint-f14-8a-right-shoulder = Station 8A, parem õlarööbas
 hardpoint-c5-hold = Lastiruum (heiteaalused)
+hardpoint-ch47-cabin = Kabiin (langevarjurid)
 weapon-role-21 = Õhk-õhk, infrapunajuhtimine, väga lühike ulatus
 employment-21 = Ulatus: 1-6 km, eestpoolt suurem
 loadout-none-in-stock = (laos puudub)
@@ -162,9 +184,74 @@ loadout-empties = Tühjendab jaama { $stations } laadimisel
 loadout-empties-two = Tühjendab jaamad { $first } ja { $second } laadimisel
 hardpoint-oh58-left-pylon = Vasak relvakandur
 hardpoint-oh58-right-pylon = Parem relvakandur
+hardpoint-mh60r-left-outer = Vasak välimine riputuspunkt (Hellfire'i kanderakett)
+hardpoint-mh60r-left-inner = Vasak sisemine riputuspunkt
+hardpoint-mh60r-right-inner = Parem sisemine riputuspunkt
 weapon-role-22 = Kuulipildujakonteiner: tulistab nagu kahur, nina suunas
 employment-22 = Ulatus: kuni 1,5 km, 500 padrunit konteineris
 weapon-role-23 = Sensorsüütega relv: nelikümmend skeet’i tulistavad all olevaid sõidukeid
 employment-23 =
     Juhitakse vabastamisel sihtimiskonteineriga märgitud punkti
     Vabastamine: üle SMS-lehel seatud avanemiskõrguse (500-3000 ft)
+weapon-role-24 = Kerge torpeedo: laskub langevarjuga, otsib vee all ja sihib allveelaeva
+employment-24 =
+    Programmeeritakse sensorioperaatori WPN-lehel: kurss, aktiveerimise viivitus, otsingumuster
+    Vabastamine: vee kohal, alla 300 ft ja 100 kt
+weapon-role-25 = Kaugrünnaku rakett maapealsete sihtmärkide vastu: lendab sihtmärgini, seejärel juhib piloot seda otsija pildi järgi
+employment-25 =
+    Programmeeritakse SLAM-lehel: lennukõrgus, otsija sisselülitamise kaugus, esmane või teisene sihtmärk
+    Laskekaugus: kuni 250 km, neli korraga õhus
+weapon-role-26 = Liugpomm: liugleb määratud punkti; ulatus kasvab heitekõrguse ja kiirusega
+employment-26 =
+    Sihitakse kaabi punktile või maalukustusele, muidu põhisihtmärgile
+    Ulatus: umbes 20 km madalalt, kuni 130 km kõrgelt; õhutõrje võib selle alla tulistada
+weapon-role-27 = Õhust lastav peibutis: lendab lennuki signatuuriga õhutõrjesse ja tõmbab endale selle raketid
+employment-27 =
+    Lendab määratud punkti ja siis otse edasi kuni 10 minutit
+    Sihtmärkidele kahjutu
+weapon-role-28 = Langevarjurid: rühm sõdureid, kes hüppavad paiga kohale ja vallutavad selle
+employment-28 =
+    C-5 ustest (kaks rühma) või CH-47 rambilt (üks rühm) hüppeala kohal
+    Hüpe 500–1500 ft maapinnast, alla 150 kt; suurem osa rühmast peab maanduma alale
+weapon-role-29 = Taktikaline segajakonteiner: lühendab segatud radarite ulatuse läbipõlemiskauguseni
+employment-29 =
+    Seatakse JAM-lehel: iga konteineri jaoks radar või sektor, sees või väljas
+    Segamine teeb sind kaugemalt nähtavaks
+weapon-role-30 = Lennuvälja ründekonteiner: külvab langevarjudel kraatripommikesi ja tankitõrjemiine 500 m ribale
+employment-30 =
+    Jääb pülooni külge ja heidab kaks sekundit; lenda horisontaalselt ja madalalt üle sihtmärgi
+    Kõige rohkem 1000 ft kõrguselt maapinnast; kolm kraatrit sulgevad raja, miinid ootavad sõidukeid
+weapon-role-31 = Juhitamata 70 mm raketid konteineris: paaride või seeriatena sõidukite ja lagedal olevate vägede vastu
+employment-31 =
+    Sihi raketisihikuga (CCIP): see näitab, kuhu praegu tulistatud rakett langeb
+    Vajuta paari jaoks, hoia seeria jaoks; parim laugest sööstust alla 4 km
+weapon-role-32 = Laserjuhitavad 70 mm raketid: igaüks suundub sihtimiskonteineri laserpunktile
+employment-32 =
+    Suuna sihtimiskonteiner sihtmärgile ja tulista nina suunas; need pööravad punktile
+    Kuni 6 km; hoia konteinerit sihtmärgil tabamuseni
+weapon-role-33 = 1000 naelane vabalt kukkuv pomm
+weapon-role-34 = 2000 naelane vabalt kukkuv pomm
+weapon-role-35 = Radarivastane rakett: radarid ja SAM-kohad, lühikeselt kauguselt
+employment-35 =
+    Kaugus: 9-20 km
+    Laskmine: 3 000-10 000 ft
+weapon-role-36 = Juhitamata 127 mm raketid konteineris: paaride või seeriatena sõidukite ja lagedal olevate vägede vastu
+employment-36 =
+    Sihi raketisihikuga (CCIP): see näitab, kuhu praegu tulistatud rakett langeb
+    Vajuta paari jaoks, hoia seeria jaoks; parim laugest sööstust alla 6 km
+weapon-role-37 = Sidewinderist tehtud radarivastane rakett: radarid ja SAM-kohad, kopterilt või madalalt
+employment-37 =
+    Kaugus: 1-10 km
+    Alla 1 000 ft tõuseb üles ja sukeldub radarile ülalt
+# AIM-54C Phoenix
+weapon-role-38 = Õhk-õhk, radarjuhitav, suur laskekaugus: kuni kuus sihtmärki korraga
+employment-38 =
+    Kaugus: 2-76 km, kaugemale otse vastu
+    Radar juhib seda tema jäljel; oma otsija alates 10 meremiilist (PH ACT: kohe rööpalt)
+# AIM-7M Sparrow
+weapon-role-39 = Õhk-õhk, poolaktiivne radarjuhtimine, keskmine laskekaugus
+employment-39 =
+    Kaugus: 1-31 km, kaugemale otse vastu
+    Hoidke radari ühe sihtmärgi jälgimist tabamuseni
+loadout-wingman = TIIVAMEES
+    .facts = Sama lennuki ja relvastusega tehisintellektiga tiivamees liitub õhus; raadiomenüü (\) annab talle käske

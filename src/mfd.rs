@@ -143,6 +143,20 @@ pub struct MfdState {
     /// Modern avionics: the MFDs show `av`'s formats.
     pub modern: bool,
     pub av: crate::avionics::AvionicsState,
+    /// The F-14's LANTIRN picture is up on a display of this cockpit (None: not an F-14).
+    pub tomcat_tv: Option<bool>,
+    /// The weapon just selected, named on the Tornado's displays for a moment (`tornado`).
+    pub weapon_notice: Option<String>,
+    /// The F-14's TCS (the television camera under its nose) is the picture: where it is on
+    /// the aircraft (aircraft frame), where it looks (world) and its zoom step.
+    pub tcs: Option<(Vec3, Vec3, u8)>,
+    /// The F-14's FLIR picture is shown black hot (the cockpit's screens invert it).
+    pub black_hot: bool,
+    /// The A-6's armament panel (`intruder::computer`): its release switch and interval
+    /// counter set the stick of bombs (bombs a release, feet between them) instead of the
+    /// weapons page, and its master arm switch holds the trigger while it is off.
+    pub panel_ripple: Option<(u8, u16)>,
+    pub master_safe: bool,
     /// Bombing mode CCRP (else CCIP), mirrored from the HUD for the weapons page's button.
     pub ccrp: bool,
     /// The HUD is in A-A, mirrored from the HUD (the targeting pod's CZ is off).
@@ -159,6 +173,8 @@ pub struct MfdState {
 impl Default for MfdState {
     fn default() -> Self {
         Self {
+            panel_ripple: None,
+            master_safe: false,
             left: LeftMfd::Map,
             right: RightMfd::Ord,
             map_zoom: 2,
@@ -172,6 +188,10 @@ impl Default for MfdState {
             cam_zoom: None,
             modern: false,
             av: default(),
+            tomcat_tv: None,
+            weapon_notice: None,
+            tcs: None,
+            black_hot: false,
             ccrp: false,
             air: false,
             ground: false,
@@ -189,11 +209,41 @@ impl MfdState {
     /// The tracking camera page is up (classic: the right MFD's camera page; modern: the
     /// targeting pod on either MFD).
     pub fn camera_shown(&self) -> bool {
+        // The F-14's: while its TID or VDI shows the LANTIRN's picture (`tomcat::avionics`).
+        if let Some(tv) = self.tomcat_tv {
+            return tv;
+        }
         if self.modern {
-            self.av.shown(crate::avionics::Format::Tgp).is_some()
+            self.slam_picture() || self.av.shown(crate::avionics::Format::Tgp).is_some()
         } else {
             self.right == RightMfd::Camera
         }
+    }
+
+    /// A SLAM-ER's seeker picture is up: the SLAM page shown, the selected missile's seeker on.
+    pub fn slam_picture(&self) -> bool {
+        self.modern
+            && self.av.shown(crate::avionics::Format::Slam).is_some()
+            && self.av.slam.picture().is_some()
+    }
+
+    /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's seeker (always).
+    pub fn flir_on(&self) -> bool {
+        // (The F-14's TCS is a television camera.)
+        (self.flir && self.tcs.is_none()) || self.slam_picture()
+    }
+
+    /// The SLAM-ER page's report to the simulation (the F/A-18E with the modern avionics).
+    pub fn slam_input(&self) -> Option<stealth_sim::slam::SlamInput> {
+        (self.modern && self.av.offered(crate::avionics::Format::Slam))
+            .then(|| self.av.slam.input())
+    }
+
+    /// The JAM page's report to the simulation (the EA-18G with the modern avionics), the
+    /// aircraft heading `heading` (BAM).
+    pub fn jam_input(&self, heading: u16) -> Option<stealth_sim::jamming::JamInput> {
+        (self.modern && self.av.offered(crate::avionics::Format::Jam))
+            .then(|| self.av.jam.input(heading))
     }
 
     /// The moving map is up (classic: the left MFD's map; modern: the MAP format).
@@ -208,7 +258,9 @@ impl MfdState {
     /// The SMS page's ripple for the simulation: bombs per release and their spacing (ft);
     /// (0, 0) for single bombs and with the classic avionics.
     pub fn ripple(&self) -> (u8, u16) {
-        if self.modern && self.av.ripple > 1 {
+        if let Some(r) = self.panel_ripple {
+            r
+        } else if self.modern && self.av.ripple > 1 {
             (self.av.ripple, self.av.ripple_ft())
         } else {
             (0, 0)
@@ -224,8 +276,13 @@ impl MfdState {
     /// The tracking camera page is on this MFD (not covered by its format menu).
     pub fn camera_on(&self, side: MfdSide) -> bool {
         if self.modern {
-            self.av.shown(crate::avionics::Format::Tgp) == Some(side)
-                && self.av.menu(side).is_none()
+            // A SLAM-ER's seeker picture takes the camera from the pod.
+            let page = if self.slam_picture() {
+                crate::avionics::Format::Slam
+            } else {
+                crate::avionics::Format::Tgp
+            };
+            self.av.shown(page) == Some(side) && self.av.menu(side).is_none()
         } else {
             side == MfdSide::Right && self.right == RightMfd::Camera
         }
@@ -261,6 +318,8 @@ pub enum MfdCmd {
     GmRange(i8),
     /// The radar to standby and back.
     RadarStandby,
+    /// The ground map's SAR mode: on at the cursor, its next zoom level, off after the third.
+    GmSar,
     /// The A-A radar's range a step out (+) or in (-).
     FcrRange(i8),
     /// The RCS page's range a step out (+) or in (-), from AUTO.
@@ -290,6 +349,12 @@ pub enum MfdCmd {
     TgpSlave,
     /// Targeting pod cursor zero: point track on the current steerpoint.
     TgpCz,
+    /// The MAD page's buttons (the MH-60R).
+    Asw(crate::avionics::AswOsb),
+    /// The SLAM page's buttons (the F/A-18E).
+    Slam(crate::slam_page::SlamOsb),
+    /// The JAM page's buttons (the EA-18G).
+    Jam(crate::jam_page::JamOsb),
     /// WAY page: nudges the selected waypoint one step over the map (screen x right, y up), as
     /// the keypad does (`edit_waypoints`).
     WaypointNudge(i8, i8),
@@ -448,7 +513,7 @@ pub fn cam_zoom(state: &mut MfdState, cmd: MfdCmd, auto: u8) {
 /// The key action that does the same as a display command (script `press=` lookups).
 pub fn cmd_action(cmd: MfdCmd) -> Action {
     match cmd {
-        MfdCmd::LeftPage(_) => Action::Maps,
+        MfdCmd::LeftPage(_) | MfdCmd::Asw(_) => Action::Maps,
         MfdCmd::RightPage(RightMfd::Camera) | MfdCmd::Cam(CamDir::Ahead) => Action::CamAhead,
         MfdCmd::Cam(CamDir::Right) => Action::CamRight,
         MfdCmd::Cam(CamDir::Rear) => Action::CamRear,
@@ -478,6 +543,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::HsdCentre
         | MfdCmd::HarmFilter
         | MfdCmd::RadarStandby
+        | MfdCmd::GmSar
         | MfdCmd::FcrAz
         | MfdCmd::FcrBars
         | MfdCmd::FcrElevation(_) => Action::Maps,
@@ -499,6 +565,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }
+        MfdCmd::Slam(_) | MfdCmd::Jam(_) => Action::Ordnance,
     }
 }
 
@@ -731,6 +798,8 @@ pub struct Contact {
     pub seen: bool,
     /// The player's own weapon in flight (blue on the HSD).
     pub own: bool,
+    /// An enemy aircraft with a self-protection jammer (`stealth_sim::radar::jammer_type`).
+    pub jammer: bool,
 }
 
 /// A radar's threat ring on the HSD.
@@ -797,6 +866,12 @@ fn reset_mfd(
     if settings.aircraft.spectre() {
         av.gunship_start();
     }
+    if settings.aircraft.seahawk() {
+        av.seahawk_start();
+    }
+    if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+        av.tornado_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -809,6 +884,10 @@ fn reset_mfd(
     raster.geometry_theater.clear();
 }
 
+/// The weapons that bring the HARM display: the HARM and the Sidearm, which home on the radars
+/// it shows (and lock them from it).
+const HARM_PAGE_WEAPONS: [i32; 2] = [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON];
+
 #[allow(clippy::too_many_arguments)]
 fn mfd_keys(
     mut actions: MessageReader<ActionEvent>,
@@ -820,6 +899,7 @@ fn mfd_keys(
     hud: Res<crate::hud::HudState>,
     stores: Res<crate::hud::Stores>,
     mut zoom_axis: MessageReader<crate::hotas::TgpZoomAxis>,
+    combat: Option<Res<crate::combat::Combat>>,
 ) {
     let auto_zoom = cam.zoom.saturating_sub(1);
     // The TGP zoom axis sets the zoom step outright.
@@ -859,8 +939,22 @@ fn mfd_keys(
     if state.av.cargo != cargo {
         state.av.set_cargo(cargo);
     }
+    // The weapons' pages come with those weapons loaded (fired or not).
+    let loaded = |w| stores.bays.iter().any(|b| b.weapon == w);
+    let harm = HARM_PAGE_WEAPONS.into_iter().any(loaded);
+    let slam = loaded(stealth_sim::SLAMER_WEAPON);
+    let jam = crate::jam_page::pods_aboard(&stores, combat.as_deref()) > 0;
+    if (state.av.harm_loaded, state.av.slam_loaded, state.av.jam_loaded) != (harm, slam, jam) {
+        state.av.set_stores(harm, slam, jam);
+    }
     if state.av.aircraft != settings.aircraft {
         state.av.aircraft = settings.aircraft;
+        if settings.aircraft.seahawk() {
+            state.av.seahawk_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+            state.av.tornado_start();
+        }
     }
     let mfds = settings.cockpit().0.mfd_count();
     if state.av.mfds != mfds {
@@ -982,13 +1076,14 @@ fn move_waypoint(wps: &mut Waypoints, state: &MfdState, heading: f64, d: Vec2, p
 /// F8, the WAY page in edit mode: the keypad moves the selected waypoint over the map (the
 /// course line follows it); the mode ends when the page is left. With the modern avionics F8
 /// makes the page the SOI, and the keys move the waypoint only while it is.
+#[allow(clippy::too_many_arguments)]
 fn edit_waypoints(
     mut actions: MessageReader<ActionEvent>,
     mut commands: MessageReader<MfdCommand>,
     mut state: ResMut<MfdState>,
     controls: Res<crate::input::FlightControls>,
     block: Res<crate::input::InputBlock>,
-    keys: Res<ButtonInput<KeyCode>>,
+    (keys, config): (Res<ButtonInput<KeyCode>>, Res<crate::hotas::InputConfig>),
     time: Res<Time>,
     aircraft: Query<&Aircraft, With<Player>>,
     mut wps: ResMut<Waypoints>,
@@ -1025,17 +1120,11 @@ fn edit_waypoints(
             wps.current = (wps.current + 1) % n;
         }
     }
-    let keypad = |keep: fn(Vec2) -> bool| {
-        crate::input::SLEW_KEYS
-            .iter()
-            .filter(|(k, x, y)| keys.pressed(*k) && keep(Vec2::new(*x, *y)))
-            .fold(Vec2::ZERO, |a, (_, x, y)| a + Vec2::new(*x, *y))
-            .clamp(Vec2::splat(-1.0), Vec2::ONE)
-    };
     if controls.slew == Vec2::ZERO {
         return;
     }
-    let slew = controls.slew - keypad(|_| true) + keypad(|d| d.x == 0.0 || d.y == 0.0);
+    let keypad = |diagonals| crate::input::key_slew(&config, &keys, diagonals);
+    let slew = controls.slew - keypad(true) + keypad(false);
     if slew == Vec2::ZERO {
         return;
     }
@@ -1248,12 +1337,12 @@ impl GeometrySource<'_> {
                 };
                 match data.primitive_topology() {
                     PrimitiveTopology::TriangleList => {
-                        for t in idx.chunks_exact(3) {
+                        for t in idx.as_chunks::<3>().0 {
                             out.push((vec![pos[t[0]], pos[t[1]], pos[t[2]]], colour));
                         }
                     }
                     PrimitiveTopology::LineList => {
-                        for l in idx.chunks_exact(2) {
+                        for l in idx.as_chunks::<2>().0 {
                             lines.push((pos[l[0]], pos[l[1]], colour));
                         }
                     }
@@ -1267,32 +1356,45 @@ impl GeometrySource<'_> {
     }
 }
 
-/// Flat map geometry of a theater's models (`<id>_NNN` nodes of its loaded glTF file).
+/// Flat map geometry of a theater's models (`<id>_NNN` nodes of its glTF file, or the models they
+/// refer to: `models::model_ref`), once the files are loaded (`ModelLibrary::load_with_refs`).
 pub(crate) fn map_models(
     id: &str,
-    g: &Gltf,
+    files: &HashMap<String, Handle<Gltf>>,
+    gltfs: &Assets<Gltf>,
     nodes: &Assets<GltfNode>,
     meshes: &Assets<GltfMesh>,
     mesh_data: &Assets<Mesh>,
-) -> HashMap<u8, MapModel> {
-    let src = GeometrySource {
-        nodes,
-        meshes,
-        mesh_data,
-        material_names: g.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())).collect(),
-    };
-    let mut models = HashMap::new();
+) -> Option<HashMap<u8, MapModel>> {
+    let g = gltfs.get(files.get(id)?)?;
+    let mut material_names: HashMap<AssetId<GltfMaterial>, String> =
+        g.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())).collect();
+    let mut shapes = Vec::new();
     for shape in 0..=255u8 {
         let name = format!("{}_{:03}", id, shape);
         let Some(handle) = g.named_nodes.get(name.as_str()) else { continue };
-        let attr = nodes
-            .get(handle)
+        let node = nodes.get(handle);
+        let attr = node
             .and_then(|n| n.extras.as_ref())
             .and_then(|x| serde_json::from_str::<serde_json::Value>(&x.value).ok())
             .and_then(|v| v["attr"].as_u64())
             .unwrap_or(0) as u8;
+        let handle = match node.and_then(crate::models::model_ref) {
+            Some((file, number)) => {
+                let r = gltfs.get(files.get(&file)?)?;
+                material_names
+                    .extend(r.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())));
+                r.named_nodes.get(format!("{file}_{number:03}").as_str())?.clone()
+            }
+            None => handle.clone(),
+        };
+        shapes.push((shape, attr, handle));
+    }
+    let src = GeometrySource { nodes, meshes, mesh_data, material_names };
+    let mut models = HashMap::new();
+    for (shape, attr, handle) in shapes {
         let (mut tris, mut lines) = (Vec::new(), Vec::new());
-        src.collect(handle, Mat4::IDENTITY, &mut tris, &mut lines);
+        src.collect(&handle, Mat4::IDENTITY, &mut tris, &mut lines);
         // Painter's order: coplanar primitives were lifted along their normal by list position.
         tris.sort_by(|a, b| {
             let h = |t: &Vec<Vec3>| t.iter().map(|p| p.y).sum::<f32>();
@@ -1311,7 +1413,7 @@ pub(crate) fn map_models(
             },
         );
     }
-    models
+    Some(models)
 }
 
 /// Extracts the map geometry of the theater models once they are loaded.
@@ -1330,11 +1432,11 @@ fn build_map_geometry(
     if raster.geometry_theater == theater.id || !terrain.ready(&theater.id) {
         return;
     }
-    let Some(g) = library.files.get(&theater.id).and_then(|h| gltfs.get(h)) else { return };
-    let models = map_models(&theater.id, g, &nodes, &meshes, &mesh_data);
-    if models.is_empty() {
+    let Some(models) = map_models(&theater.id, &library.files, &gltfs, &nodes, &meshes, &mesh_data)
+        .filter(|m| !m.is_empty())
+    else {
         return;
-    }
+    };
     raster.models = models;
     raster.geometry_theater = theater.id.clone();
     raster.valid = false;
@@ -1573,6 +1675,10 @@ pub struct MfdParams<'w, 's> {
     /// The cargo jet's hold, ramp and airdrop (the CGO page).
     pub cues: Res<'w, crate::hud::HudCues>,
     pub threats: Res<'w, crate::mpd::ThreatHistory>,
+    /// The wind (the HSI page's readout).
+    pub weather: Option<Res<'w, crate::weather::WeatherState>>,
+    /// The MAD's trace (the MH-60R's MAD page).
+    pub mad: Res<'w, crate::asw::mad::MadTrace>,
 }
 
 /// MFD text helper: x = 4*col, y = 6*row in the display.
@@ -1863,7 +1969,7 @@ impl MfdParams<'_, '_> {
                 }
                 ContactKind::GroundRadar => tac_icon(c, TacIcon::Radar, x, y, k > 1),
                 ContactKind::Ship => {
-                    let colour = if ct.friendly { 10 } else { 41 };
+                    let colour = if ct.friendly { 9 } else { 41 };
                     c.hline(x - 2 * k, x + 2 * k, y, colour);
                     c.hline(x - k, x + k, y - 1, colour);
                 }
@@ -1986,7 +2092,7 @@ impl MfdParams<'_, '_> {
 
     /// Black text with FLIR (colour 5: black in every flight palette, 0 is see-through).
     pub(crate) fn camera_text_colour(&self) -> u8 {
-        if self.state.flir { 5 } else { crate::hud::HUD_COLOURS.0 }
+        if self.state.flir_on() { 5 } else { crate::hud::HUD_COLOURS.0 }
     }
 
     /// Clock time shown on the WAY page.
@@ -2577,6 +2683,45 @@ fn tac_icon(c: &mut Canvas, icon: TacIcon, x: i32, y: i32, hires: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The HARM display comes with HARMs or Sidearms aboard (an AH-64 with Sidearms on its
+    /// wingtips), and goes with neither.
+    #[test]
+    fn sidearms_bring_the_harm_display() {
+        use crate::avionics::Format;
+        let mut settings = crate::settings::Settings::from_args();
+        settings.aircraft = crate::aircraft::AircraftKind::AH64;
+        settings.classic_avionics = false;
+        let bay =
+            |weapon| crate::hud::Bay { weapon, ..crate::hud::Stores::default().bays[0].clone() };
+        let mut app = App::new();
+        app.add_message::<ActionEvent>()
+            .add_message::<MfdCommand>()
+            .add_message::<crate::hotas::TgpZoomAxis>()
+            .insert_resource(MfdState { modern: true, ..default() })
+            .insert_resource(MapRaster::default())
+            .insert_resource(settings)
+            .insert_resource(TrackCam::default())
+            .insert_resource(crate::hud::HudState::default())
+            .add_systems(Update, mfd_keys);
+        let hellfire = crate::loadout::HELLFIRE as i32;
+        for (weapons, harm) in [
+            (vec![stealth_sim::SIDEARM_WEAPON, hellfire], true),
+            (vec![hellfire], false),
+            (vec![stealth_sim::HARM_WEAPON], true),
+        ] {
+            let bays = weapons.into_iter().map(bay).collect();
+            app.insert_resource(crate::hud::Stores { bays, ..default() });
+            app.update();
+            let av = &app.world().resource::<MfdState>().av;
+            assert_eq!(
+                av.available().any(|f| f == Format::Harm),
+                harm,
+                "{:?}",
+                av.available().collect::<Vec<_>>()
+            );
+        }
+    }
 
     /// Every zoom key pair zooms the sensor of interest: the HSD's range or the targeting pod;
     /// without one (classic avionics, HARM) each keeps its own target.

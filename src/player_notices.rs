@@ -103,6 +103,8 @@ pub struct PlayerNotices {
     /// The coop radio: who is talking, or this player transmitting (a line under the
     /// messages, keeping the panel up).
     pub radio: Option<String>,
+    /// The radio menu while it is open (`radio_menu.rs`): its lines, keeping the panel up.
+    pub menu: Vec<String>,
 }
 
 impl PlayerNotices {
@@ -268,6 +270,7 @@ struct Back;
 /// The panel next to the HUD glass's lower right corner, upright and facing back (level on
 /// the screen), its bottom level with the glass's.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
 fn cockpit_panel(
     mut commands: Commands,
     notices: Res<PlayerNotices>,
@@ -334,7 +337,7 @@ fn cockpit_panel(
     }
     let shown = notices.shown();
     let typing = notices.typing.is_some();
-    if shown.is_empty() && !typing && notices.radio.is_none() {
+    if shown.is_empty() && !typing && notices.radio.is_none() && notices.menu.is_empty() {
         *up = 0.0;
         for (_, _, mut v, _) in &mut panels {
             v.set_if_neq(Visibility::Hidden);
@@ -398,6 +401,7 @@ const NO_GLASS_CORNER: Vec3 = Vec3::new(0.06, -0.21, -0.70);
 
 /// Draws the panel's lines and places it right of the glass's lower right corner `c`.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
 fn place_panel(
     c: Vec3,
     notices: &PlayerNotices,
@@ -420,7 +424,7 @@ fn place_panel(
 ) {
     // The field's text with a blinking cursor.
     let field = notices.typing.as_ref().map(|t| {
-        let blink = (time.elapsed_secs() * 2.0) as u32 % 2 == 0;
+        let blink = ((time.elapsed_secs() * 2.0) as u32).is_multiple_of(2);
         format!("{t}{}", if blink { "_" } else { " " })
     });
     let mut lines = lines(shown);
@@ -428,6 +432,9 @@ fn place_panel(
         for text in wrap(radio, line_chars()) {
             lines.push(Line { text, name: 0, name_ink: OWN, ink: OWN });
         }
+    }
+    for text in &notices.menu {
+        lines.push(Line { text: text.clone(), name: 0, name_ink: NEWS, ink: NEWS });
     }
     let want = (lines, field);
     let mut height = PITCH;
@@ -449,7 +456,7 @@ fn place_panel(
         let at = centre * (1.0 - forward);
         Transform::from_translation(at).with_scale(size.extend(1.0) * PULL * (1.0 - forward))
     };
-    let a = alpha(up, shown, typing || notices.radio.is_some());
+    let a = alpha(up, shown, typing || notices.radio.is_some() || !notices.menu.is_empty());
     for (_, mut tf, mut v, m) in panels.iter_mut() {
         *tf = place(0.005);
         v.set_if_neq(Visibility::Inherited);

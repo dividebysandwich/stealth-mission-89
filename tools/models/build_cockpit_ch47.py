@@ -1,12 +1,12 @@
 # Builds the CH-47F cockpit master (assets-src/blend/cockpit_ch47.blend) from the panel layout,
 # after the CH-47F's cockpit, with parts of the F-117A's modern cockpit and the UH-60's collective:
-#   blender -b assets-src/blend/cockpit_modern.blend --python-exit-code 1 \
+#   blender -b assets-src/blend/cockpit_base.blend --python-exit-code 1 \
 #       --python tools/models/build_cockpit_ch47.py -- \
 #       assets-src/blend/cockpit_ch47_layout.json assets-src/blend/cockpit_ch47.blend
 # then tools/models/export.sh cockpit_ch47. The layout JSON is written by
 # `UPDATE_LAYOUT=1 cargo test layout_files` from `PanelLayout::ch47` (src/cockpit3d/layout.rs).
 #
-# Life size, as the UH-60's (tools/models/build_cockpit_uh60.py, which this follows). Kept from
+# Life size, as the UH-60's (tools/models/build_cockpit_mh60r.py, which this follows). Kept from
 # the F-117A's cockpit, with their materials, labels and control properties: the seat with the
 # ejection handle, the stick (a centre cyclic on a shaft from the floor), the throttle (the
 # collective, the UH-60's grip on an arm from a pivot behind it left of the seat, swinging up),

@@ -3,6 +3,7 @@
 loadout-none = Nėra
 loadout-briefed = INSTRUKTAŽAS
     .facts = Krovinys, su kuriuo misija buvo suplanuota instruktaže
+loadout-own = Jūsų pačių ginkluotė: ji vėl bus kituose tokio tipo misijose su šiuo orlaiviu. { loadout-briefed } grąžina misijos ginkluotę.
 loadout-clear = IŠVALYTI
     .facts = Visi pakabos taškai tušti
 loadout-done = GERAI
@@ -14,6 +15,9 @@ loadout-out-of-stock = Šiai misijai atsargų nėra
 loadout-mirror = Vienodai abiejose pusėse
     .facts = Pakrauna ir { $station }
 loadout-stores = Krovinys
+loadout-realistic-f117 = Realistiška F-117A ginkluotė
+loadout-stations = Pakabinimo taškai
+loadout-click-drawing = Arba spustelėkite tašką brėžinyje
 loadout-needs-equipment = Misijai reikia jos kameros arba specialios įrangos
 
 ## Kam skirtas kiekvienas ginklas (ginklų tipai nuo 0 iki 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Kairysis šoninis skyrius (Sidewinder)
 hardpoint-f22-left-main-bay = Pagrindinis skyrius, kairioji pusė
 hardpoint-f22-right-main-bay = Pagrindinis skyrius, dešinioji pusė
 hardpoint-f22-right-side-bay = Dešinysis šoninis skyrius (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stotis 8, dešinysis vidinis sparnas
+hardpoint-fa18e-10-right-outer-wing = Stotis 10, dešinysis išorinis sparnas
+hardpoint-fa18e-11-right-wingtip = Stotis 11, dešinysis sparno galas
+hardpoint-a6-1-left-outer-wing = Stotis 1, kairysis išorinis sparnas
+hardpoint-a6-2-left-inner-wing = Stotis 2, kairysis vidinis sparnas
+hardpoint-a6-4-right-inner-wing = Stotis 4, dešinysis vidinis sparnas
+hardpoint-a6-5-right-outer-wing = Stotis 5, dešinysis išorinis sparnas
+hardpoint-f14-1a-left-shoulder = Stotis 1A, kairysis peties bėgis
+hardpoint-f14-1b-left-glove = Stotis 1B, kairysis sparno šaknies pilonas
+hardpoint-f14-2-left-nacelle = Stotis 2, kairioji variklio gondola
+hardpoint-f14-3-left-front-tunnel = Stotis 3, priekinis tunelis, kairė
+hardpoint-f14-4-left-rear-tunnel = Stotis 4, galinis tunelis, kairė
+hardpoint-f14-5-right-rear-tunnel = Stotis 5, galinis tunelis, dešinė
+hardpoint-f14-6-right-front-tunnel = Stotis 6, priekinis tunelis, dešinė
+hardpoint-f14-7-right-nacelle = Stotis 7, dešinioji variklio gondola
+hardpoint-f14-8b-right-glove = Stotis 8B, dešinysis sparno šaknies pilonas
+hardpoint-f14-8a-right-shoulder = Stotis 8A, dešinysis peties bėgis
 hardpoint-c5-hold = Krovinių skyrius (numetami padėklai)
+hardpoint-ch47-cabin = Salonas (parašiutininkai)
 weapon-role-21 = Oras-oras, infraraudonųjų spindulių vedimas, labai trumpas nuotolis
 employment-21 = Nuotolis: 1-6 km, didesnis iš priekio
 loadout-none-in-stock = (nėra sandėlyje)
@@ -162,9 +184,74 @@ loadout-empties = Ištuština stotį { $stations } pakraunant
 loadout-empties-two = Ištuština stotis { $first } ir { $second } pakraunant
 hardpoint-oh58-left-pylon = Kairysis ginkluotės pilonas
 hardpoint-oh58-right-pylon = Dešinysis ginkluotės pilonas
+hardpoint-mh60r-left-outer = Kairysis išorinis pakabinimo taškas (Hellfire paleidimo įrenginys)
+hardpoint-mh60r-left-inner = Kairysis vidinis pakabinimo taškas
+hardpoint-mh60r-right-inner = Dešinysis vidinis pakabinimo taškas
 weapon-role-22 = Kulkosvaidžio konteineris: šaudo kaip patranka, išilgai nosies
 employment-22 = Nuotolis: iki 1,5 km, 500 šovinių konteineryje
 weapon-role-23 = Jutikliniu sprogdikliu valdomas ginklas: keturiasdešimt skeet šauna į apačioje esančias mašinas
 employment-23 =
     Nukreipiamas į tašką, pažymėtą taikymo konteineriu numetimo metu
     Numetimas: virš SMS puslapyje nustatyto atsidarymo aukščio (500-3 000 ft)
+weapon-role-24 = Lengvoji torpeda: leidžiasi parašiutu, ieško po vandeniu ir nusitaiko į povandeninį laivą
+employment-24 =
+    Programuojama jutiklių operatoriaus WPN puslapyje: kursas, aktyvinimo delsa, paieškos schema
+    Numetimas: virš vandens, žemiau 300 ft ir 100 kt
+weapon-role-25 = Tolimo nuotolio raketa prieš antžeminius taikinius: skrenda iki taikinio, o tada pilotas ją valdo pagal ieškiklio vaizdą
+employment-25 =
+    Programuojama SLAM puslapyje: skrydžio aukštis, ieškiklio įjungimo nuotolis, pagrindinis ar atsarginis taikinys
+    Nuotolis: iki 250 km, keturios ore vienu metu
+weapon-role-26 = Sklandanti bomba: sklendžia į nurodytą tašką; nuotolis auga su numetimo aukščiu ir greičiu
+employment-26 =
+    Taikoma į konteinerio tašką arba žemės užrakinimą, kitaip į pagrindinį taikinį
+    Nuotolis: apie 20 km žemai, iki 130 km iš aukštai; oro gynyba gali ją numušti
+weapon-role-27 = Iš oro paleidžiamas masalas: skrenda su lėktuvo signatūra į oro gynybą ir pritraukia jos raketas
+employment-27 =
+    Skrenda į nurodytą tašką, tada tiesiai iki 10 minučių
+    Taikiniams nepavojingas
+weapon-role-28 = Parašiutininkai: karių grupė, išmetama virš vietovės, kurią jie užima
+employment-28 =
+    Pro C-5 duris (dvi grupės) arba CH-47 rampą (viena grupė) virš išmetimo zonos
+    Šuolis 500–1500 ft virš žemės, lėčiau nei 150 kt; dauguma grupės turi nusileisti zonoje
+weapon-role-29 = Taktinis trukdžių konteineris: sumažina trukdomų radarų nuotolį iki prasiveržimo nuotolio
+employment-29 =
+    Nustatomas JAM puslapyje: kiekvienam konteineriui radaras ar sektorius, įjungta ar išjungta
+    Trukdymas daro tave matomą iš toliau
+weapon-role-30 = Aerodromų atakos konteineris: parašiutais išbarsto kraterius darančias bombeles ir prieštankines minas 500 m juosta
+employment-30 =
+    Lieka ant pilono ir barsto dvi sekundes; skriskite horizontaliai ir žemai virš taikinio
+    Ne aukščiau kaip 1000 ft virš žemės; trys krateriai uždaro taką, minos laukia transporto priemonių
+weapon-role-31 = Nevaldomos 70 mm raketos konteineryje: poromis ar serijomis prieš transporto priemones ir atvirus karius
+employment-31 =
+    Taikykitės raketų taikikliu (CCIP): jis rodo, kur nukris dabar paleista raketa
+    Paspauskite porai, laikykite serijai; geriausia iš nuožulnaus pikiravimo iki 4 km
+weapon-role-32 = Lazeriu valdomos 70 mm raketos: kiekviena skrenda į taikymo konteinerio lazerio tašką
+employment-32 =
+    Nukreipkite konteinerį į taikinį ir šaukite pagal nosį; jos pasisuka į tašką
+    Iki 6 km; laikykite konteinerį ant taikinio iki pataikymo
+weapon-role-33 = 1000 lb laisvai krintanti bomba
+weapon-role-34 = 2000 lb laisvai krintanti bomba
+weapon-role-35 = Priešradarinė raketa: radarai ir SAM objektai, mažu nuotoliu
+employment-35 =
+    Nuotolis: 9-20 km
+    Paleidimas: 3 000-10 000 ft
+weapon-role-36 = Nevaldomos 127 mm raketos konteineryje: poromis ar serijomis prieš transporto priemones ir atvirus karius
+employment-36 =
+    Taikykitės raketų taikikliu (CCIP): jis rodo, kur nukris dabar paleista raketa
+    Paspauskite porai, laikykite serijai; geriausia iš nuožulnaus pikiravimo iki 6 km
+weapon-role-37 = Iš Sidewinder padaryta priešradarinė raketa: radarai ir SAM objektai, iš sraigtasparnio ar žemai
+employment-37 =
+    Nuotolis: 1-10 km
+    Žemiau 1 000 ft ji pakyla ir smenga į radarą iš viršaus
+# AIM-54C Phoenix
+weapon-role-38 = Oras-oras, radaru valdoma, didelis nuotolis: iki šešių taikinių vienu metu
+employment-38 =
+    Nuotolis: 2-76 km, toliau iš priekio
+    Radaras ją veda jos pėdsaku; savo galvutė nuo 10 jūrmylių (PH ACT: nuo bėgio)
+# AIM-7M Sparrow
+weapon-role-39 = Oras-oras, pusiau aktyvus radaro vedimas, vidutinis nuotolis
+employment-39 =
+    Nuotolis: 1-31 km, toliau iš priekio
+    Laikykite radaro vieno taikinio sekimą iki pataikymo
+loadout-wingman = SPARNININKAS
+    .facts = DI sparnininkas tuo pačiu orlaiviu su ta pačia ginkluote prisijungia ore; radijo meniu (\) duoda jam įsakymus

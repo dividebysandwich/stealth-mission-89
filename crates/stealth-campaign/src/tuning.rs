@@ -11,12 +11,13 @@ pub const FRONT_RANGE: i32 = 0x2600;
 pub const FRONT_PLACES: usize = 3;
 /// Offers on the board at most.
 pub const BOARD_SIZE: usize = 12;
-/// Coop scaling: the enemy's tempo for n players is n^CREW_EXPONENT (1.5 for two, 1.9 for
-/// three, 2.3 for four), at most CREW_SCALE_MAX. The count it follows rises by one player in
-/// CREW_RISE seconds, falls by one in CREW_FALL. Each player beyond the first adds CREW_OFFERS
-/// to the board, CREW_OFFERS_MAX at most.
-pub const CREW_EXPONENT: f64 = 0.6;
-pub const CREW_SCALE_MAX: f64 = 4.0;
+/// Coop scaling: up to CREW_FREE players the enemy keeps its tempo (the players push it back);
+/// beyond, it grows with the crew, n / CREW_FREE (1.5 for twelve, 2 for sixteen), at most
+/// CREW_SCALE_MAX. The count it follows rises by one player in CREW_RISE seconds, falls by one
+/// in CREW_FALL. Each player beyond the first adds CREW_OFFERS to the board, CREW_OFFERS_MAX at
+/// most.
+pub const CREW_FREE: f64 = 8.0;
+pub const CREW_SCALE_MAX: f64 = 3.0;
 pub const CREW_RISE: f64 = 3.0 * 60.0;
 pub const CREW_FALL: f64 = 10.0 * 60.0;
 pub const CREW_OFFERS: usize = 2;
@@ -107,6 +108,9 @@ pub const SCRAMBLE_RANGE: i32 = 0x1400;
 pub const AI_CAP_TRIGGER: i32 = 0xA00;
 pub const AI_CAP_STATION: i32 = 0x200;
 pub const AI_CAP_RESPAWN: f64 = 5.0 * 60.0;
+/// A place under air attack (`Place::air_hits`) is guarded by the CAP of the nearest airfield
+/// within this distance of it (120 km).
+pub const AI_CAP_REACH: i32 = 0x1E00;
 /// Patriot batteries defend friendly airfields at least this far behind the front (60 km), at
 /// most this many (plus one per ROE level), standing this far from the airfield (4-6 km).
 pub const PATRIOT_REAR: i32 = 0xF00;
@@ -124,6 +128,10 @@ pub const ENEMY_INSERTION_LEAD: f64 = 300.0;
 /// aircraft, announced this long before they take off, from a base at most this far from the
 /// target (300 km).
 pub const RAID_EVERY: [f64; 4] = [60.0 * 60.0, 40.0 * 60.0, 28.0 * 60.0, 18.0 * 60.0];
+/// However many players, the enemy's operations of a kind come no closer together (s): with
+/// the strategic facilities to strike as well, a crew's pace of three would otherwise bring a
+/// raid every six minutes.
+pub const OFFENSIVE_FLOOR: f64 = 10.0 * 60.0;
 pub const RAID_AIRCRAFT: usize = 2;
 /// Fighters escorting a raid: they take off this long before the strike aircraft and draw
 /// the defenders' CAP.
@@ -177,6 +185,25 @@ pub const MATERIEL_MAX: f64 = 400.0;
 pub const INCOME_BASE: f64 = 20.0;
 pub const INCOME_PLACE: f64 = 1.0;
 pub const INCOME_CITY: f64 = 5.0;
+/// The friendly side's income (its AI flies the war the players do not) is this many times
+/// more with up to BLUE_FEW_PLAYERS_FULL players on, the bonus shrinking to nothing with
+/// BLUE_FEW_PLAYERS_UNTIL (on top of the players' tempo, which it follows like the enemy's).
+pub const BLUE_FEW_PLAYERS: f64 = 1.5;
+pub const BLUE_FEW_PLAYERS_FULL: f64 = 2.0;
+pub const BLUE_FEW_PLAYERS_UNTIL: f64 = 4.0;
+/// A theater that starts the friendly side outnumbered (the enemy's places and cities weighed
+/// as income against its own, beyond UNDERDOG_EVEN times as many) helps it by the ratio to the
+/// power UNDERDOG_EXP, at most UNDERDOG_MAX: its income, its fighters and their purchases, and
+/// the enemy's offensive slower by the root. Losing ground helps it again: COMEBACK for all its
+/// places lost (in proportion), at most COMEBACK_MAX, on its income, its offensive and repairs.
+pub const UNDERDOG_EVEN: f64 = 1.25;
+pub const UNDERDOG_EXP: f64 = 0.5;
+pub const UNDERDOG_MAX: f64 = 2.5;
+/// Each friendly place's garrison has this many more tanks and MANPADS teams for every step of
+/// that beyond 1 (rounded down).
+pub const UNDERDOG_GARRISON: f64 = 1.4;
+pub const COMEBACK: f64 = 2.5;
+pub const COMEBACK_MAX: f64 = 2.0;
 /// A destroyed city costs its side this much at once (stores and factories gone).
 pub const CITY_LOSS: f64 = 30.0;
 /// What the AI pays: repairs by kind of site, a gun or MANPADS team, a fighter sortie (patrol,
@@ -280,12 +307,12 @@ pub const GUN_GROUND: i32 = 6;
 
 /// Drone waves (the Ukraine theater): this often by the opponents' skill, this many drones,
 /// announced this long before launch, at a target this far from their base at most (300 km),
-/// at this cost.
+/// at this cost (its Gerans come out of its base's stock besides).
 pub const DRONES_EVERY: [f64; 4] = [80.0 * 60.0, 55.0 * 60.0, 40.0 * 60.0, 30.0 * 60.0];
 pub const DRONE_WAVE: usize = 6;
 pub const DRONE_LEAD: f64 = 180.0;
 pub const DRONE_RANGE: i32 = 0x4B00;
-pub const DRONE_COST: f64 = 12.0;
+pub const DRONE_COST: f64 = 6.0;
 
 /// Resupply: an AI helicopter flies a request nobody has taken for this long (s), and a
 /// player's drop takes this long hovering at the unit (s).
@@ -302,6 +329,34 @@ pub const DEPLOY_LOADS_NASAMS: u8 = 2;
 pub const DEPLOY_TIMEOUT: f64 = 24.0 * 3600.0;
 pub const DEPLOY_OPEN_MAX: usize = 3;
 pub const DEPLOY_AI_WAIT: f64 = 30.0 * 60.0;
+/// A unit destroyed with an enemy aircraft this close (map units, 8 km) was hit from the air,
+/// and so was its side's place within this distance of it (12 km).
+pub const AIR_ATTACK_RANGE: i32 = 0x200;
+pub const AIR_ATTACK_PLACE: i32 = 0x300;
+/// The friendly command orders air defence sites of its own where enemy aircraft keep killing
+/// its units: at a place that lost this many in a row to air attack, while it has this much
+/// materiel (a NASAMS battery from the second amount on, a Gepard below) and pays the site's
+/// cost; none within this distance (map units, 12 km) of another friendly missile battery or
+/// new site, at most this many of its own standing or waiting, and always leaving the players
+/// room to designate one.
+pub const AUTO_SITE_HITS: u8 = 3;
+pub const AUTO_SITE_MATERIEL: f64 = 100.0;
+pub const AUTO_SITE_NASAMS_MATERIEL: f64 = 200.0;
+pub const AUTO_SITE_COST_GEPARD: f64 = 20.0;
+pub const AUTO_SITE_COST_NASAMS: f64 = 40.0;
+pub const AUTO_SITE_COVER: i32 = 0x300;
+pub const AUTO_SITES_MAX: usize = 4;
+/// Cover for the friendly side's supply and cargo helicopters (`protect.rs`): enemy guns and
+/// MANPADS this close to the way there (map units, 6 km: an S-60's reach) send a pair of
+/// gunships ahead, the helicopter following this long after them (s); a live enemy SAM site
+/// this close to the way (8 km: its reach at helicopters) holds it, and so do guns with no
+/// gunships to send, at most this long (s); enemy fighters about the way send this many
+/// fighters to fly with it.
+pub const HELO_GUN_CLEAR: i32 = 0x180;
+pub const HELO_SAM_CLEAR: i32 = 0x200;
+pub const HELO_COVER_LEAD: f64 = 4.0 * 60.0;
+pub const HELO_HOLD_MAX: f64 = 30.0 * 60.0;
+pub const HELO_ESCORTS: usize = 2;
 /// Materiel a load of cargo not in yet costs when a player fast-tracks a site's construction.
 pub const DEPLOY_FAST_TRACK_COST: f64 = 20.0;
 /// Map units: the unit stands this far north of its helipad; a Gepard's, a Patriot battery's
@@ -351,11 +406,20 @@ pub const CONVOY_INSERTION_WAIT: f64 = 30.0 * 60.0;
 pub const AI_MISSION_WAIT: f64 = 5.0 * 60.0;
 pub const AI_MISSIONS_MAX: usize = 4;
 pub const AI_MISSION_COST: f64 = 10.0;
+/// Close air support offers on the enemy's board at most (on friendly places and convoys).
+pub const RED_CAS_OFFERS: usize = 2;
 /// Aircraft of a flight: a recon flies alone, every other mission a pair.
 pub const AI_RECON_AIRCRAFT: usize = 1;
 pub const AI_FLIGHT_AIRCRAFT: usize = 2;
-/// The helicopters go for targets this close to their base (40 km).
+/// The helicopters go for targets this close to their base (40 km), and this far (80 km) while
+/// the friendly fighters are out.
 pub const AI_HELO_RANGE: i32 = 0xA00;
+pub const AI_HELO_REACH: i32 = 0x1400;
+/// Below this many fighters the friendly side buys fighters before helicopters (its air cover).
+pub const BLUE_FIGHTER_FLOOR: u32 = 6;
+/// An offer whose last AI flight was shot down to the last aircraft for nothing waits this
+/// long (s) before the AI tries it again.
+pub const AI_FAILED_WAIT: f64 = 60.0 * 60.0;
 /// A heavy air defence (the offer's threat: a SAM site weighs `SAM_THREAT`, a gun 1), and
 /// heavy fighter opposition (enemy aircraft in the air within `AIR_THREAT_RANGE`, 64 km).
 pub const HEAVY_SAM_THREAT: i32 = 2 * SAM_THREAT;
@@ -396,6 +460,24 @@ pub const CARGO_ROUTE_CLEAR: i32 = 0xA00;
 /// A cargo aircraft that comes down this close to a base of its side (map units, ~8 km)
 /// delivers there.
 pub const CARGO_LAND_RADIUS: i32 = 0x200;
+/// Supply by road (`roads.rs`): a base within this many metres of a road's spur end is
+/// supplied by truck; up to this many convoys on the road to it at once, a new one at least
+/// this long (s) after the last and this long (s) before it sets off, when something there
+/// (with what is coming) is below this share of a full stock. A convoy has this many trucks,
+/// and a pickup with a machine gun at this chance.
+pub const ROAD_BASE_REACH: f64 = 4000.0;
+pub const SUPPLY_CONVOYS_MAX: usize = 3;
+pub const SUPPLY_SPACING: f64 = 15.0 * 60.0;
+pub const SUPPLY_WAIT: f64 = 5.0 * 60.0;
+pub const SUPPLY_LOW: f64 = 0.6;
+pub const SUPPLY_TRUCKS: usize = 3;
+pub const TECHNICAL_CHANCE: f64 = 0.5;
+/// Supply convoys set off at least this long (s) after each other, so that those to bases
+/// along the same road do not drive in each other.
+pub const SUPPLY_GAP_S: f64 = 45.0;
+/// The enemy's fleet of supply trucks, and how many new ones an hour make up for those lost.
+pub const TRUCK_FLEET: usize = 36;
+pub const TRUCK_REPLACE: f64 = 0.5;
 /// The production base keeps up to this many times a base's full stock.
 pub const PRODUCTION_CAP: f64 = 3.0;
 /// The enemy's SAM sites and guns refill their magazines this often (s), from the bases with
@@ -411,3 +493,134 @@ pub const SAM_LONG_PER_SITE_HOUR: f64 = 1.5;
 pub const SAM_MEDIUM_PER_SITE_HOUR: f64 = 1.5;
 pub const SAM_SHORT_PER_SITE_HOUR: f64 = 2.0;
 pub const AAA_PER_GUN_HOUR: f64 = 300.0;
+
+// --- Missile strikes (missile_strikes.rs) ---
+
+/// Reach of the Iskander (450 km), the FP-7 (200 km) and the cruise missiles (1500 km), map
+/// units.
+pub const ISKANDER_RANGE: i32 = 28_800;
+pub const FP7_RANGE: i32 = 12_800;
+pub const CRUISE_RANGE: i32 = 96_000;
+/// Campaign seconds between the enemy's Iskander strikes and Kh-101 strikes, by its skill.
+pub const ISKANDER_EVERY: [f64; 4] = [5.0 * 3600.0, 4.0 * 3600.0, 3.0 * 3600.0, 2.5 * 3600.0];
+pub const KH101_EVERY: [f64; 4] = [7.0 * 3600.0, 5.5 * 3600.0, 4.5 * 3600.0, 3.5 * 3600.0];
+/// What a strike costs the enemy's operations.
+pub const MISSILE_STRIKE_COST: f64 = 15.0;
+/// A TEL drives this far out of its base (map units, 8 km) and sets up for this long (s); a
+/// friendly launch site gets ready for this long.
+pub const TEL_DRIVE: i32 = 512;
+pub const TEL_PREPARE: f64 = 12.0 * 60.0;
+pub const SITE_PREPARE: f64 = 15.0 * 60.0;
+/// A launcher told to fire raises its erector first (s, about as the simulation does).
+pub const LAUNCHER_ERECT_SECS: f64 = 25.0;
+/// Missiles a TEL fires, and a Tu-95 (which launches a quarter of the way from its base).
+pub const ISKANDER_SALVO: u8 = 2;
+pub const KH101_SALVO: u8 = 6;
+pub const KH101_LAUNCH_FRAC: f64 = 0.25;
+/// Ended strikes kept (for the log).
+pub const MISSILE_STRIKES_KEPT: usize = 20;
+/// The friendly launch sites: the cargo loads one needs, how far (map units, 15 km) from any
+/// airfield its spot is picked, how often (campaign s) a new one may be posted, and the rest
+/// between a site's salvos.
+pub const DEPLOY_LOADS_LAUNCH_SITE: u8 = 2;
+pub const LAUNCH_SITE_AIRFIELD_CLEAR: i32 = 960;
+pub const LAUNCH_SITE_EVERY: f64 = 2.0 * 3600.0;
+pub const LAUNCH_SITE_REST: f64 = 40.0 * 60.0;
+/// Missiles a friendly launch site fires in a salvo: FP-7s, Flamingos.
+pub const FP7_SALVO: u8 = 2;
+pub const FLAMINGO_SALVO: u8 = 1;
+/// The enemy's Iskander sites: the cargo loads one needs (each flown in by a Mi-24, this long
+/// after the last one left or was lost, campaign s).
+pub const DEPLOY_LOADS_ISKANDER_SITE: u8 = 3;
+pub const RED_CARGO_GAP: f64 = 10.0 * 60.0;
+
+// ------------------------------------------------------------------- strategic facilities
+
+/// In-game days each kind of facility is out of action once destroyed (`facilities.rs`).
+pub const FACTORY_DAYS: f64 = 3.0;
+pub const HEADQUARTERS_DAYS: f64 = 2.0;
+pub const POWER_PLANT_DAYS: f64 = 2.0;
+pub const FUEL_DEPOT_DAYS: f64 = 1.0;
+pub const AMMO_STORAGE_DAYS: f64 = 1.0;
+/// The sky's clock ratio an in-game day is measured with, at least and at most: a campaign with
+/// the sky at real time (1) or stopped (0) still repairs its facilities within hours, not days.
+pub const FACILITY_SKY_MIN: f64 = 6.0;
+pub const FACILITY_SKY_MAX: f64 = 96.0;
+/// How far from its anchor (map units) each kind is built: the factories and the headquarters
+/// from the side's rearmost place, an ammo storage from its airfield, a fuel depot from its
+/// city, a power plant from the place it is built at.
+pub const FACTORY_FROM: (i32, i32) = (0x200, 0x500);
+pub const AMMO_STORAGE_FROM: (i32, i32) = (0x50, 0x90);
+pub const FUEL_DEPOT_FROM: (i32, i32) = (0x100, 0x180);
+pub const POWER_PLANT_FROM: (i32, i32) = (0x180, 0x280);
+/// Fuel depots a side has at most (one at each of its cities), and its power plants: one for
+/// every `PLACES_PER_POWER_PLANT` places, at least and at most.
+pub const FUEL_DEPOTS_MAX: usize = 6;
+pub const PLACES_PER_POWER_PLANT: usize = 4;
+pub const POWER_PLANTS: (usize, usize) = (2, 3);
+
+// ------------------------------------------------------------------------- drone production
+
+/// A drone command center's full load of Storks, FP-2s, interceptors and X-12s (the
+/// simulation's `station::*_STOCK`), and what the friendly production base makes of each an
+/// hour while the drone factory stands.
+pub const DRONE_CENTER_STOCK: [u32; 4] = [4, 8, 6, 4];
+pub const DRONES_PER_HOUR: [f64; 4] = [1.0, 3.0, 2.0, 1.0];
+/// The enemy's Gerans: a base's full stock (one wave), and what its production base makes an
+/// hour by skill (a little more than its waves use).
+pub const GERAN_FULL: f64 = 6.0;
+pub const GERAN_PER_HOUR: [f64; 4] = [6.0, 8.0, 11.0, 14.0];
+
+// ------------------------------------------------------------------------- armour production
+
+/// The armour reserve: what a side starts with and keeps at most, what its tank factory makes
+/// an hour (the enemy's by skill), and how long a garrison waits for a vehicle (s) when there
+/// is none. (At six an hour the friendly reserve ran dry on the long fronts, Ukraine's, the
+/// North Cape's and the Middle East's, and the enemy took its places with nobody flying.)
+pub const ARMOUR_RESERVE_START: f64 = 18.0;
+pub const ARMOUR_RESERVE_MAX: f64 = 30.0;
+pub const ARMOUR_PER_HOUR: f64 = 10.0;
+pub const ENEMY_ARMOUR_PER_HOUR: [f64; 4] = [4.0, 6.0, 8.0, 10.0];
+pub const ARMOUR_WAIT: f64 = 60.0;
+/// The tanks and infantry fighting vehicles of a place's garrison (the simulation's
+/// `place_defences`): a place taken gets them out of its new owner's reserve.
+pub const GARRISON_ARMOUR: u8 = 3;
+
+// ------------------------------------------------------------------------- power and fuel
+
+/// Without power (its power plant destroyed) a region's repairs and launches take this many
+/// times as long, and its fighters scramble this much later (s).
+pub const POWER_SLOW: f64 = 1.5;
+pub const POWER_SCRAMBLE_DELAY: f64 = 60.0;
+/// The area (map units, 16 km) about a destroyed fuel depot and the places it supplied where a
+/// side's vehicles stand still.
+pub const FUEL_AREA: i32 = 0x400;
+
+// ------------------------------------------------------------------------- headquarters
+
+/// A side whose headquarters is destroyed: its operations come this many times as far apart,
+/// its fighters scramble this much later (s), its enemy's patrols this many times as far apart,
+/// and it gets this share of its materiel.
+pub const HQ_SLOWDOWN: f64 = 2.0;
+pub const HQ_SCRAMBLE_DELAY: f64 = 120.0;
+pub const HQ_PATROL_SLOW: f64 = 1.5;
+pub const HQ_INCOME: f64 = 0.5;
+
+// ------------------------------------------------------------------- strikes on facilities
+
+/// Offers on the other side's facilities a board has (and one more for every so many players
+/// beyond the first), and how long (s) after its rebuilding a facility is left alone.
+pub const FACILITY_OFFERS: usize = 2;
+pub const FACILITY_OFFERS_PER: usize = 2;
+pub const FACILITY_GRACE: f64 = 30.0 * 60.0;
+/// The enemy's board offers its strike aircraft the friendly facilities this long (s, by its
+/// skill) after it last destroyed one, and first this long into the war (at the crew's pace and
+/// longer for an outnumbered friendly side: `offensive_paced`): left to themselves, its flights
+/// kept a friendly headquarters down most of the time and its war came apart.
+pub const RED_FACILITY_EVERY: [f64; 4] = [150.0 * 60.0, 100.0 * 60.0, 75.0 * 60.0, 50.0 * 60.0];
+/// One enemy missile strike in so many goes for a friendly strategic facility in reach.
+pub const FACILITY_STRIKE_ONE_IN: i32 = 3;
+/// A headquarters moves back once the other side holds a place this near (map units, 40 km);
+/// the friendly side has none when the enemy starts this many times as strong.
+pub const HQ_FRONT_CLEAR: i32 = 0xA00;
+pub const HQ_OMIT_RATIO: f64 = 3.0;

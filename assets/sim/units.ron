@@ -91,6 +91,21 @@
         (id: "oh58", name: "OH-58D", nato: "Kiowa", kmh: 222, radius_km: 210, agility: 2, radar: "none", model: 48, kind: Helicopter),
         (id: "ch47", name: "CH-47F", nato: "Chinook", kmh: 315, radius_km: 370, agility: 1, radar: "none", model: 49, kind: Helicopter),
         (id: "ah64", name: "AH-64D", nato: "Apache", kmh: 293, radius_km: 240, agility: 2, radar: "none", model: 77, kind: Helicopter),
+        // The drone command center's X-12 jet interceptor (appended: the types are numbered in order).
+        (id: "x12", name: "X-12", nato: "X-12", kmh: 700, radius_km: 63, agility: 4, radar: "none", model: 106, kind: Drone),
+        // The F/A-18E Super Hornet, a player's aircraft (appended).
+        (id: "fa18e", name: "F/A-18E", nato: "Super Hornet", mach: 1.6, radius_km: 720, agility: 5, radar: "friendly", model: 79),
+        // The EA-18G Growler: the F/A-18E's electronic attack two-seater (jamming.rs).
+        (id: "ea18g", name: "EA-18G", nato: "Growler", mach: 1.6, radius_km: 720, agility: 5, radar: "friendly", model: 81),
+        // Ground attack missiles, flown by strike_missiles.rs (appended): the enemy's Iskander
+        // ballistic and Kh-101 cruise missiles, the friendly FP-7 ballistic and Flamingo cruise
+        // missiles.
+        (id: "iskander", name: "Iskander", nato: "SS-26 Stone", mach: 3.0, radius_km: 500, agility: 1, radar: "none", model: 87, kind: Drone),
+        (id: "kh101", name: "Kh-101", nato: "Kh-101", kmh: 800, radius_km: 2500, agility: 1, radar: "none", model: 88, kind: Drone),
+        (id: "fp7", name: "FP-7", nato: "FP-7", mach: 3.0, radius_km: 200, agility: 1, radar: "none", model: 89, kind: Drone),
+        (id: "flamingo", name: "Flamingo", nato: "FP-5", kmh: 900, radius_km: 3000, agility: 1, radar: "none", model: 90, kind: Drone),
+        // The MH-60R Seahawk, a player's aircraft, flown by the AI on anti-submarine missions (appended).
+        (id: "mh60r", name: "MH-60R", nato: "Seahawk", kmh: 270, radius_km: 280, agility: 1, radar: "none", model: 78, kind: Helicopter),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,
@@ -153,6 +168,37 @@
         (id: "aa11", name: "AA-11", family: Air, range_km: 30, mach: 2.5, g: 60, seeker: Ir, model: 15),
         // NASAMS: the AIM-120 fired from the friendly campaign batteries' ground launchers.
         (id: "aim120_sl", name: "AIM-120 NASAMS", family: Sam, range_km: 40, mach: 4.0, g: 40, seeker: TrackViaMissile, model: 15),
+        // The SLAM-ER: cruises to its programmed target, then the pilot steers it by its
+        // seeker's picture (slam.rs flies it).
+        (id: "slamer", name: "SLAM-ER", family: Ground, range_km: 250, mach: 0.8, g: 6, seeker: Optical, model: 15),
+        // The JSOW: an unpowered glide bomb flown by standoff.rs to the point it was released
+        // at; its range comes from the release height and speed. Air defences can shoot it down.
+        (id: "jsow", name: "JSOW", family: Ground, range_km: 120, mach: 0.8, g: 3, seeker: Optical, model: 12),
+        // The MALD: a small jet decoy that flies a fighter's signature into the air defences
+        // (standoff.rs) and draws their missiles.
+        (id: "mald", name: "MALD", family: Ground, range_km: 900, mach: 0.8, g: 4, seeker: Optical, model: 15),
+        // The enemy submarines' sea-skimming anti-ship missile, flown by naval.rs.
+        (id: "3m54", name: "3M-54", family: Ground, range_km: 60, mach: 0.8, g: 6, seeker: AntiShip, model: 15),
+        // The 70 mm rockets: the unguided Hydra 70 and the laser-guided APKWS, flown by
+        // rockets.rs (not by the missile code).
+        (id: "hydra70", name: "Hydra 70", family: Ground, range_km: 6, mach: 2.0, g: 1, seeker: Optical, model: 15),
+        (id: "apkws", name: "APKWS", family: Ground, range_km: 8, mach: 2.0, g: 20, seeker: Optical, model: 15),
+        // The AGM-45 Shrike, the A-6's early anti-radiation missile: flown like the HARM, with
+        // some 40% of its reach, slower and less agile.
+        (id: "shrike", name: "Shrike", family: Ground, range_km: 54, mach: 2.0, g: 6, seeker: AntiRadiation, model: 1),
+        // The 5 in Zuni rocket, unguided, flown by rockets.rs like the Hydra 70.
+        (id: "zuni", name: "Zuni", family: Ground, range_km: 8, mach: 2.1, g: 1, seeker: Optical, model: 15),
+        // The AGM-122 Sidearm, the helicopters' and the Harrier's anti-radiation missile: an
+        // AIM-9C airframe with a passive radar seeker, a short reach (about half the Shrike's)
+        // and a small warhead. Fired low it pops up and dives on the radar (guidance.rs).
+        (id: "sidearm", name: "Sidearm", family: Ground, range_km: 20, mach: 2.3, g: 35, seeker: AntiRadiation, model: 1),
+        // The F-14's AIM-54C Phoenix: guided by the AWG-9 to its target (each of six on its own
+        // track-while-scan track), then by its own radar seeker from 10 nmi; a long-burning
+        // motor and a high loft (guidance.rs), some 150 km head-on from high up.
+        (id: "aim54", name: "AIM-54", family: Air, range_km: 160, mach: 5.0, g: 18, seeker: PlayerAam, model: 1),
+        // The F-14's AIM-7M Sparrow: semi-active, it needs the radar's single target track all
+        // the way.
+        (id: "aim7m", name: "AIM-7M", family: Air, range_km: 60, mach: 4.0, g: 25, seeker: PlayerAam, model: 1),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well
@@ -212,6 +258,63 @@
         // Sensor fuzed weapon: ten BLU-108s on chutes, four skeets each firing down at vehicles.
         (id: "cbu105", short: "CBU-105", long: "SFW", missile: "cbu105", picture: 6, bay: 2,
             effect: {"aircraft": 6, "depot": 2, "launcher": 6, "radar": 5, "small_ship": 2, "armour": 8}),
+        // The MH-60R's lightweight torpedo: falls on its chute like a retarded bomb, then runs
+        // and homes under water (asw.rs); harmless to anything on land.
+        (id: "mk54", short: "Mk 54", long: "Torpedo", missile: "retarded", picture: 12, bay: 1),
+        // The F/A-18E's stand-off missile, steered onto its target by the pilot (slam.rs).
+        (id: "slamer", short: "AGM-84H", long: "SLAM-ER", missile: "slamer", picture: 12, bay: 1,
+            effect: {"shelter": 6, "aircraft": 7, "building": 7, "bridge": 6, "bunker": 6, "depot": 7, "launcher": 7,
+                     "radar": 8, "rig": 7, "industry": 7, "pen": 3, "small_ship": 8, "large_ship": 6, "armour": 6}),
+        // The AGM-154C JSOW: glides to the point it was released at, unitary penetrating warhead.
+        (id: "jsow", short: "AGM-154C", long: "JSOW", missile: "jsow", picture: 1, bay: 1,
+            effect: {"shelter": 7, "aircraft": 6, "building": 7, "bridge": 6, "bunker": 7, "depot": 7, "launcher": 6,
+                     "radar": 7, "rig": 6, "industry": 7, "pen": 5, "small_ship": 5, "large_ship": 3, "armour": 4}),
+        // The ADM-160 MALD decoy: harmless, it draws the air defences' missiles.
+        (id: "mald", short: "ADM-160", long: "MALD", missile: "mald", picture: 12, bay: 1),
+        // Paratroopers: a stick a round, out of the C-5's or the CH-47's rear (paradrop.rs).
+        (id: "para", short: "PARA", long: "Paratroopers", missile: "none", picture: 5, bay: 1),
+        // The EA-18G's AN/ALQ-99 tactical jamming pod: it jams the radars the pods are set on
+        // (jamming.rs) and is never released.
+        (id: "alq99", short: "ALQ-99", long: "Jammer pod", missile: "none", picture: 15, bay: 1),
+        // The Tornado's JP233 airfield attack dispenser: stays on the pylon throwing out its
+        // runway cratering bomblets and area denial mines on chutes along a strip (jp233.rs).
+        (id: "jp233", short: "JP233", long: "JP233", missile: "none", picture: 6, bay: 1,
+            effect: {"shelter": 1, "runway": 8, "aircraft": 7, "building": 2, "depot": 4, "launcher": 6,
+                     "radar": 5, "industry": 1, "small_ship": 1, "armour": 6}),
+        // 70 mm rocket pods (rockets.rs): the unguided Hydra 70 and the laser-guided APKWS,
+        // M151 high explosive warheads; a round is a rocket.
+        (id: "hydra", short: "M151", long: "Hydra 70", missile: "hydra70", picture: 16, bay: 7,
+            effect: {"aircraft": 5, "building": 2, "depot": 3, "launcher": 5, "radar": 5, "small_ship": 3,
+                     "armour": 3}),
+        (id: "apkws", short: "APKWS", long: "APKWS", missile: "apkws", picture: 16, bay: 7,
+            effect: {"aircraft": 6, "building": 2, "depot": 3, "launcher": 6, "radar": 6, "small_ship": 4,
+                     "armour": 4}),
+        // The 1,000 lb Mk 83 and the 2,000 lb Mk 84 low drag general purpose bombs: they fall
+        // like the Mk 82, with a wider blast (the reach against a target grows with its figure
+        // here; against vehicles weapons.rs `blast_scale`).
+        (id: "mk83", short: "Mk 83", long: "LDGP", missile: "freefall", picture: 11, bay: 2,
+            effect: {"shelter": 2, "runway": 3, "aircraft": 5, "building": 6, "bridge": 4, "bunker": 3, "depot": 5,
+                     "launcher": 4, "radar": 5, "rig": 4, "industry": 5, "small_ship": 3, "large_ship": 1, "armour": 3}),
+        (id: "mk84", short: "Mk 84", long: "LDGP", missile: "freefall", picture: 11, bay: 1,
+            effect: {"shelter": 3, "runway": 4, "aircraft": 6, "building": 7, "bridge": 5, "bunker": 4, "depot": 6,
+                     "launcher": 5, "radar": 6, "rig": 5, "industry": 6, "pen": 1, "small_ship": 4, "large_ship": 2,
+                     "armour": 4}),
+        // The AGM-45 Shrike: an anti-radiation missile with a small fragmentation warhead, of
+        // little use against anything but a radar.
+        (id: "shrike", short: "AGM-45", long: "Shrike", missile: "shrike", picture: 7, bay: 1,
+            effect: {"radar": 4, "small_ship": 1, "large_ship": 1}),
+        // 5 in Zuni rockets in the four-tube LAU-10 pod (rockets.rs): unguided, heavier and
+        // longer ranged than the Hydra 70; a round is a rocket.
+        (id: "zuni", short: "LAU-10", long: "Zuni", missile: "zuni", picture: 16, bay: 4,
+            effect: {"shelter": 1, "aircraft": 6, "building": 4, "bridge": 1, "depot": 5, "launcher": 6, "radar": 6,
+                     "rig": 2, "industry": 3, "small_ship": 5, "large_ship": 1, "armour": 5}),
+        // The AGM-122 Sidearm: a Sidewinder turned anti-radiation missile (the Sidewinder's
+        // picture), its small blast fragmentation warhead of use against a radar only.
+        (id: "sidearm", short: "AGM-122", long: "Sidearm", missile: "sidearm", picture: 0, bay: 2,
+            effect: {"radar": 4}),
+        // The F-14's long-range and medium-range air-to-air missiles (the AMRAAM's picture).
+        (id: "aim54", short: "AIM-54C", long: "Phoenix", missile: "aim54", picture: 3, bay: 1),
+        (id: "aim7m", short: "AIM-7M", long: "Sparrow", missile: "aim7m", picture: 3, bay: 2),
     ],
     // What the player carries besides the stores: the dispensers' flares, chaff and towed
     // decoys, and the cannon's rounds (an F-16's ALE-40 and M61).

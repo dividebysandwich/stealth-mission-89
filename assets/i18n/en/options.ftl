@@ -39,6 +39,8 @@ options-keep-time-accel = Keep time acceleration
         Only the TIME button and Shift + Z / Shift + X change it
 options-tooltips = Cockpit tooltips
     .facts = What a cockpit control or display is, under the mouse or a VR fingertip
+options-kill-cam = Kill camera
+    .facts = A few seconds of what your weapon destroyed (not low, with a missile at you, nor in VR)
 options-player-labels = Player labels
     .facts = Multiplayer: the other pilots' names over their aircraft, however far away
 options-label-size =
@@ -90,6 +92,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Smooth edges: 4x MSAA, 2x in VR (costs GPU time)
         Off: hard pixel edges
+options-section-display = Display
+options-fullscreen = Fullscreen
+    .facts = The window fills the screen (also Alt Enter or F11)
+options-vsync = Vertical sync
+    .facts = Frames wait for the screen's refresh: no tearing. Off: as many frames as the computer draws
+options-fps-cap = Frame rate limit
+    .facts = The most frames a second: less power, heat and fan noise (laptops)
+options-fps-cap-off = Off
+options-fps-cap-vr = In VR the headset sets the frame rate
+options-ui-scale = Menu size
+    .facts = The size of the menus and windows, as far as the screen has room. 100%: their own size
+options-preset = Preset
+options-preset-low = Low
+    .facts = Classic shading, simple clouds, no costly effects: for slow computers
+options-preset-medium = Medium
+    .facts = Modern shading, medium clouds, no anti-aliasing, mist or cloud shadows
+options-preset-high = High
+    .facts = A new player's settings: modern shading, anti-aliasing, the effects on
+options-preset-ultra = Ultra
+    .facts = Everything on: shadows, point lights, the best clouds and every effect, 15 km of scenery
+options-preset-custom = (your own)
+options-detect = DETECT
+    .facts = Measures this computer's frame rate from High and lowers the detail until the menu runs smoothly (a few seconds)
+options-reset = RESET TAB
+    .facts = This tab's settings back to their defaults (asks first)
+options-reset-confirm = RESET { $tab }?
+    .text = These settings go back to what a new player has. The language, voices and key bindings stay.
 options-auto-detail = Automatic scenery detail (VR)
     .facts =
         In the headset, the range of towns, forests and fields shrinks while frames run late and grows back when there is time to spare
@@ -98,15 +127,23 @@ options-sun-moon = Sun and moon
     .facts =
         The sun in the sky by day, the moon and the stars by night
         The moon shows the mission's phase
+options-scenery-distance = Scenery distance
+    .facts = Distant towns: 7–30 km; farmland: 24–30 km. Tree ranges stay unchanged. Automatic VR detail may shorten scenery ranges.
+options-city-light-distance = City-light distance
+    .facts = Street lamps, windows and building beacons, independent of scenery distance. Weather may limit visibility.
 options-cloud-quality = Clouds
 cloud-quality-auto = Auto
     .facts = Low in VR, high on the screen
+cloud-quality-billboard = Billboard
+    .facts = Flat puffs facing the eye instead of volumetric clouds (fastest; the Steam Frame's default)
 cloud-quality-low = Low
     .facts = Coarse clouds at a third of the resolution (fastest)
 cloud-quality-medium = Medium
     .facts = Half the resolution, finer detail
 cloud-quality-high = High
     .facts = Full resolution, finest detail and self shadow (costs GPU time)
+cloud-quality-ultra = Ultra
+    .facts = Overcast deck, cumulus and thunderstorms as volumes you fly through (costs the most GPU time)
 
 ## SOUND
 
@@ -127,6 +164,8 @@ options-volume-atc = ATC voice
     .facts = The spoken ATC calls, as a part of the radio's volume
 options-volume-music = Music
     .facts = The main menu's music
+options-radio-ducking = Radio ducking
+    .facts = How far the engine and the effects go down while a voice is on the radio (ATC, wingman, other players). 0%: not at all
 options-section-rwr-tones = Radar warning tones
 options-section-atc = Spoken ATC
 options-section-radio = Coop radio
@@ -216,6 +255,28 @@ effect-mist = Ground mist
 effect-cloud-shadows = Cloud shadows
     .facts =
         Modern shaders: the clouds' shadows on the ground below
+effect-ground-detail = Ground detail
+    .facts =
+        Modern shaders: the flat ground shows its surface up close
+        Crop rows on the fields, tufts on the grass, grain on concrete and tarmac
+effect-city-lights = City lights
+    .facts =
+        Modern shaders: towns at night glitter with soft lights, densest in the centres
+        Tall buildings show lit windows
+effect-glass = Glass reflections
+    .facts =
+        Modern shaders: glass mirrors the sky
+        Canopies, windows and glass towers catch the sun's and the moon's glint
+effect-water = Water reflections
+    .facts =
+        Modern shaders: the sea and the lakes mirror the sky in their waves
+        The sun's and the moon's light sparkles on the water
+        On calm water seen at a flat angle the ships, the shore and aircraft mirror in it too (desktop)
+effect-ocean-waves = Simulated ocean
+    .facts =
+        With water reflections: the open sea's waves simulated from the wind's spectrum
+        Real swells rise round the aircraft, ships and carriers ride them
+        Off: the lighter rippled sea, for the Steam Frame and phones
 effect-vapour = Vapour and downwash
     .facts =
         Pulling hard, vapour trails from the wingtips
@@ -235,6 +296,7 @@ options-atc = Air traffic control
     .facts =
         Tower, approach and GCA radio calls at the friendly airfields
         Takeoff clearance, overhead break, and a talkdown in low cloud or poor visibility
+        The carrier's landing signal officer: ball call, corrections and wave-offs
 options-pixel-block = Pixelize block size
     .facts = The side of a block, in screen pixels (2: fine, 5: coarse)
 effect-pixelize = Pixelize
@@ -293,6 +355,7 @@ language-offer-question = Browser language: { $language }. Play the game in this
 language-offer-yes = Yes
 language-offer-no = No
 language-offer-never = Do not ask again
+detail-benchmark-lowered = Graphics detail lowered to suit this device's frame rate. OPTIONS > GRAPHICS can raise it again.
 effect-sunbeams = Sunbeams
     .facts =
         Shafts of sunlight through the gaps of a broken overcast

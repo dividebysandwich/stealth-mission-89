@@ -39,6 +39,8 @@ options-keep-time-accel = Zachovat zrychlení času
         Změní ho jen tlačítko TIME a Shift + Z / Shift + X
 options-tooltips = Tooltipy kokpitu
     .facts = Co je ovladač nebo displej kokpitu, pod myší nebo špičkou prstu ve VR
+options-kill-cam = Kamera zásahu
+    .facts = Několik sekund toho, co vaše zbraň zničila (ne nízko, s raketou na vás ani ve VR)
 options-player-labels = Jména hráčů
     .facts = Hra více hráčů: jména ostatních pilotů nad jejich letadly, na jakoukoli vzdálenost
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Vyhlazování hran (MSAA)
     .facts =
         Hladké hrany: 4x MSAA, ve VR 2x (zatěžuje GPU)
         Vypnuto: ostré hrany pixelů
+options-section-display = Zobrazení
+options-fullscreen = Celá obrazovka
+    .facts = Okno vyplní obrazovku (také Alt Enter nebo F11)
+options-vsync = Vertikální synchronizace
+    .facts = Snímky čekají na obnovení obrazovky: bez trhání. Vypnuto: tolik snímků, kolik počítač vykreslí
+options-fps-cap = Omezení snímkové frekvence
+    .facts = Nejvýše snímků za sekundu: méně energie, tepla a hluku ventilátoru (notebooky)
+options-fps-cap-off = Vypnuto
+options-fps-cap-vr = Ve VR určuje snímkovou frekvenci headset
+options-ui-scale = Velikost nabídek
+    .facts = Velikost nabídek a oken, pokud má obrazovka místo. 100 %: jejich vlastní velikost
+options-preset = Předvolba
+options-preset-low = Nízké
+    .facts = Klasické stínování, jednoduché mraky, bez náročných efektů: pro pomalé počítače
+options-preset-medium = Střední
+    .facts = Moderní stínování, střední mraky, bez vyhlazování, mlhy a stínů mraků
+options-preset-high = Vysoké
+    .facts = Nastavení nového hráče: moderní stínování, vyhlazování, efekty zapnuté
+options-preset-ultra = Ultra
+    .facts = Vše zapnuto: stíny, bodová světla, nejlepší mraky a všechny efekty, 15 km krajiny
+options-preset-custom = (vlastní)
+options-detect = ZJISTIT
+    .facts = Změří snímkovou frekvenci od Vysokých a sníží detaily, dokud nabídka nepoběží plynule (pár sekund)
+options-reset = OBNOVIT KARTU
+    .facts = Nastavení této karty zpět na výchozí (nejdřív se zeptá)
+options-reset-confirm = OBNOVIT { $tab }?
+    .text = Tato nastavení se vrátí na stav nového hráče. Jazyk, hlasy a klávesy zůstanou.
 options-auto-detail = Automatický detail krajiny (VR)
     .facts =
         V headsetu se dohled měst, lesů a polí zkracuje, když snímky zaostávají, a vrací se, když je čas nazbyt
@@ -97,15 +126,23 @@ options-sun-moon = Slunce a měsíc
     .facts =
         Ve dne slunce na obloze, v noci měsíc a hvězdy
         Měsíc ukazuje fázi podle mise
+options-scenery-distance = Vzdálenost scenérie
+    .facts = Vzdálená sídla: 7–30 km; pole: 24–30 km. Vzdálenosti stromů se nemění. Automatické detaily ve VR mohou zkrátit vzdálenosti scenérie.
+options-city-light-distance = Vzdálenost městských světel
+    .facts = Pouliční lampy, okna a výstražná světla budov nezávisle na vzdálenosti scenérie. Počasí může omezit viditelnost.
 options-cloud-quality = Mraky
 cloud-quality-auto = Auto
     .facts = Nízká ve VR, vysoká na obrazovce
+cloud-quality-billboard = Billboardy
+    .facts = Ploché obláčky natočené k oku místo objemových mraků (nejrychlejší)
 cloud-quality-low = Nízká
     .facts = Hrubé mraky v třetinovém rozlišení (nejrychlejší)
 cloud-quality-medium = Střední
     .facts = Poloviční rozlišení, jemnější detaily
 cloud-quality-high = Vysoká
     .facts = Plné rozlišení, nejjemnější detaily a vlastní stín (stojí čas GPU)
+cloud-quality-ultra = Ultra
+    .facts = Oblačná vrstva, kupy i bouřkové oblaky jako objemy, kterými lze proletět (nejnáročnější na GPU)
 
 ## ZVUK
 
@@ -184,6 +221,28 @@ effect-mist = Přízemní mlha
         Řídká v pouštích, žádná za bouře
 effect-cloud-shadows = Stíny mraků
     .facts = Moderní shadery: stíny mraků na zemi pod nimi
+effect-ground-detail = Detail terénu
+    .facts =
+        Moderní shadery: rovná zem zblízka ukazuje svůj povrch
+        Řádky plodin na polích, trsy v trávě, zrnitost betonu a asfaltu
+effect-city-lights = Světla měst
+    .facts =
+        Moderní shadery: města v noci třpytí měkkými světly, nejhustěji v centrech
+        Vysoké budovy mají rozsvícená okna
+effect-glass = Odrazy ve skle
+    .facts =
+        Moderní shadery: sklo zrcadlí oblohu
+        Překryty kabin, okna a skleněné věže zachytí odlesk slunce a měsíce
+effect-water = Odrazy na vodě
+    .facts =
+        Moderní shadery: moře a jezera zrcadlí oblohu ve vlnách
+        Světlo slunce a měsíce se třpytí na vodě
+        V klidné vodě při pohledu pod nízkým úhlem se zrcadlí i lodě, pobřeží a letadla (počítač)
+effect-ocean-waves = Simulovaný oceán
+    .facts =
+        S odrazy na vodě: vlny otevřeného moře simulované ze spektra větru
+        Skutečné vlnobití kolem letadla, lodě a letadlové lodě se na něm houpou
+        Vypnuto: lehčí zčeřené moře pro Steam Frame a telefony
 effect-vapour = Pára a proud od rotoru
     .facts =
         Při ostrých manévrech stopy páry z konců křídel
@@ -237,6 +296,7 @@ language-offer-question = Jazyk prohlížeče: { $language }. Chcete hrát v tom
 language-offer-yes = Ano
 language-offer-no = Ne
 language-offer-never = Znovu se neptat
+detail-benchmark-lowered = Detaily grafiky byly sníženy podle snímkové frekvence tohoto zařízení. V nabídce NASTAVENÍ > GRAFIKA je lze opět zvýšit.
 effect-sunbeams = Sluneční paprsky
     .facts = Svazky slunečního světla skrz mezery v rozbité oblačnosti
 options-msaa-forced = Vypnuto, dokud je pixelizace (retro) zapnutá
@@ -246,6 +306,8 @@ options-volume-atc = Hlas ATC
     .facts = Mluvené výzvy ATC, jako součást hlasitosti rádia
 options-volume-music = Hudba
     .facts = Hudba hlavní nabídky
+options-radio-ducking = Ztlumení při rádiu
+    .facts = Jak moc se ztiší motor a efekty, když v rádiu mluví hlas (ATC, wingman, ostatní hráči). 0 %: vůbec
 options-section-atc = Mluvený ATC
 options-section-radio = Koop rádio
 options-push-to-talk = Stiskni a mluv
@@ -272,6 +334,7 @@ options-atc = Řízení letového provozu
     .facts =
         Rádiové výzvy věže, přiblížení a GCA na spojeneckých letištích
         Povolení ke vzletu, overhead break a talkdown při nízké oblačnosti či špatné viditelnosti
+        Přistávací důstojník letadlové lodi: hlášení „ball“, opravy a příkaz k průletu
 options-pixel-block = Velikost bloku pixelizace
     .facts = Strana bloku v pixelech obrazovky (2: jemný, 5: hrubý)
 effect-pixelize = Pixelizace

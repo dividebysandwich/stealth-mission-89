@@ -3,6 +3,7 @@
 loadout-none = Nema
 loadout-briefed = BRIEFING
     .facts = Teret predviđen briefingom misije
+loadout-own = Vaše vlastito naoružanje: vraća se u sljedećim misijama ove vrste s ovim zrakoplovom. { loadout-briefed } vraća naoružanje misije.
 loadout-clear = ISPRAZNI
     .facts = Svi nosači prazni
 loadout-done = GOTOVO
@@ -14,6 +15,9 @@ loadout-out-of-stock = Nema zaliha za ovu misiju
 loadout-mirror = Isto na obje strane
     .facts = Puni i { $station }
 loadout-stores = Teret
+loadout-realistic-f117 = Realistično naoružanje F-117A
+loadout-stations = Nosači
+loadout-click-drawing = Ili kliknite nosač na crtežu
 loadout-needs-equipment = Misija treba svoju kameru ili posebnu opremu
 
 ## Čemu služi koje oružje (vrste oružja 0 do 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Lijevi bočni odjeljak (Sidewinder)
 hardpoint-f22-left-main-bay = Glavni odjeljak, lijeva polovica
 hardpoint-f22-right-main-bay = Glavni odjeljak, desna polovica
 hardpoint-f22-right-side-bay = Desni bočni odjeljak (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Nosač 8, desno unutarnje krilo
+hardpoint-fa18e-10-right-outer-wing = Nosač 10, desno vanjsko krilo
+hardpoint-fa18e-11-right-wingtip = Nosač 11, vrh desnog krila
+hardpoint-a6-1-left-outer-wing = Nosač 1, lijevo vanjsko krilo
+hardpoint-a6-2-left-inner-wing = Nosač 2, lijevo unutarnje krilo
+hardpoint-a6-4-right-inner-wing = Nosač 4, desno unutarnje krilo
+hardpoint-a6-5-right-outer-wing = Nosač 5, desno vanjsko krilo
+hardpoint-f14-1a-left-shoulder = Nosač 1A, lijeva bočna tračnica
+hardpoint-f14-1b-left-glove = Nosač 1B, lijevi pilon korijena krila
+hardpoint-f14-2-left-nacelle = Nosač 2, lijeva gondola motora
+hardpoint-f14-3-left-front-tunnel = Nosač 3, prednji tunel, lijevo
+hardpoint-f14-4-left-rear-tunnel = Nosač 4, stražnji tunel, lijevo
+hardpoint-f14-5-right-rear-tunnel = Nosač 5, stražnji tunel, desno
+hardpoint-f14-6-right-front-tunnel = Nosač 6, prednji tunel, desno
+hardpoint-f14-7-right-nacelle = Nosač 7, desna gondola motora
+hardpoint-f14-8b-right-glove = Nosač 8B, desni pilon korijena krila
+hardpoint-f14-8a-right-shoulder = Nosač 8A, desna bočna tračnica
 hardpoint-c5-hold = Teretni prostor (palete za izbacivanje)
+hardpoint-ch47-cabin = Kabina (padobranci)
 weapon-role-21 = Zrak-zrak, infracrveno navođenje, vrlo kratak domet
 employment-21 = Domet: 1-6 km, veći sprijeda
 loadout-none-in-stock = (nema na zalihi)
@@ -162,9 +184,74 @@ loadout-empties = Prazni postaju { $stations } pri utovaru
 loadout-empties-two = Prazni postaje { $first } i { $second } pri utovaru
 hardpoint-oh58-left-pylon = Lijevi nosač oružja
 hardpoint-oh58-right-pylon = Desni nosač oružja
+hardpoint-mh60r-left-outer = Lijevi vanjski nosač (lanser Hellfire)
+hardpoint-mh60r-left-inner = Lijevi unutarnji nosač
+hardpoint-mh60r-right-inner = Desni unutarnji nosač
 weapon-role-22 = Kontejner s mitraljezom: puca kao top, uzduž nosa
 employment-22 = Domet: do 1,5 km, 500 metaka po kontejneru
 weapon-role-23 = Oružje sa senzorskim upaljačem: četrdeset skeetova puca prema vozilima ispod
 employment-23 =
     Navodi se na točku označenu ciljničkim kontejnerom pri odbacivanju
     Odbacivanje: iznad visine otvaranja zadane na stranici SMS (500-3.000 ft)
+weapon-role-24 = Lako torpedo: spušta se padobranom, traži pod vodom i navodi se na podmornicu
+employment-24 =
+    Programira se na stranici WPN operatera senzora: kurs, kašnjenje aktivacije, obrazac pretraživanja
+    Ispuštanje: iznad vode, ispod 300 ft i 100 kt
+weapon-role-25 = Projektil za napad na kopnene ciljeve s udaljenosti: leti do cilja, a zatim ga pilot navodi prema slici tražila
+employment-25 =
+    Programira se na stranici SLAM: visina krstarenja, udaljenost uključivanja tražila, glavni ili sporedni cilj
+    Domet: do 250 km, četiri istodobno u zraku
+weapon-role-26 = Klizna bomba: klizi do označene točke; domet raste s visinom i brzinom odbacivanja
+employment-26 =
+    Cilja točku kontejnera ili zemaljsko zaključavanje, inače primarni cilj
+    Domet: oko 20 km nisko, do 130 km s visine; protuzračna obrana može je oboriti
+weapon-role-27 = Mamac lansiran iz zraka: s potpisom zrakoplova uleti u protuzračnu obranu i privuče njene projektile
+employment-27 =
+    Leti do označene točke, zatim ravno do 10 minuta
+    Bezopasan za ciljeve
+weapon-role-28 = Padobranci: skupina vojnika za desant nad mjestom koje zauzimaju
+employment-28 =
+    Kroz vrata C-5 (dvije skupine) ili rampu CH-47 (jedna skupina) iznad zone desanta
+    Skok između 500 i 1500 ft iznad tla, ispod 150 kt; većina skupine mora sletjeti u zonu
+weapon-role-29 = Taktički kontejner za ometanje: svodi ometane radare na njihov domet probijanja
+employment-29 =
+    Postavlja se na stranici JAM: za svaki kontejner radar ili sektor, uključeno ili isključeno
+    Ometanje te čini vidljivim s veće udaljenosti
+weapon-role-30 = Spremnik za napad na aerodrome: polaže bombice za kratere i protuoklopne mine na padobranima duž pojasa od 500 m
+employment-30 =
+    Ostaje na nosaču i izbacuje dvije sekunde; letite vodoravno i nisko iznad cilja
+    S najviše 1000 ft iznad tla; tri kratera zatvaraju stazu, mine čekaju vozila
+weapon-role-31 = Nevođene rakete od 70 mm u lanseru: u parovima ili salvama protiv vozila i vojnika na otvorenom
+employment-31 =
+    Ciljajte raketnim ciljnikom (CCIP): pokazuje gdje pada raketa ispaljena sada
+    Pritisnite za par, držite za salvu; najbolje iz plitkog obrušavanja unutar 4 km
+weapon-role-32 = Laserski vođene rakete od 70 mm: svaka leti prema laserskoj točki ciljničkog kontejnera
+employment-32 =
+    Usmjerite ciljnički kontejner na cilj i pucajte duž nosa; skreću prema točki
+    Do 6 km; držite kontejner na cilju do pogotka
+weapon-role-33 = Bomba slobodnog pada od 1000 lb
+weapon-role-34 = Bomba slobodnog pada od 2000 lb
+weapon-role-35 = Proturadarski projektil: radari i SAM položaji, na kratkoj udaljenosti
+employment-35 =
+    Domet: 9-20 km
+    Lansiranje: 3.000-10.000 ft
+weapon-role-36 = Nevođene rakete od 127 mm u lanseru: u parovima ili salvama protiv vozila i vojnika na otvorenom
+employment-36 =
+    Ciljajte raketnim ciljnikom (CCIP): pokazuje gdje pada raketa ispaljena sada
+    Pritisnite za par, držite za salvu; najbolje iz plitkog obrušavanja unutar 6 km
+weapon-role-37 = Proturadarski projektil od Sidewindera: radari i SAM položaji, iz helikoptera ili s male visine
+employment-37 =
+    Domet: 1-10 km
+    Ispod 1.000 ft se uspne i obruši na radar odozgo
+# AIM-54C Phoenix
+weapon-role-38 = Zrak-zrak, radarski vođen, veliki domet: do šest ciljeva odjednom
+employment-38 =
+    Domet: 2-76 km, dalje čeono
+    Radar ga vodi po njegovom tragu; vlastita glava od 10 nmi (PH ACT: odmah s tračnice)
+# AIM-7M Sparrow
+weapon-role-39 = Zrak-zrak, poluaktivno radarsko samonavođenje, srednji domet
+employment-39 =
+    Domet: 1-31 km, dalje čeono
+    Držite radarsko praćenje jednog cilja do pogotka
+loadout-wingman = PRATITELJ
+    .facts = UI pratitelj u istom zrakoplovu s istim naoružanjem pridružuje vam se u zraku; radijski izbornik (\) mu daje zapovijedi

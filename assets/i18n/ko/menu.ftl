@@ -50,6 +50,16 @@ theater-ukraine = 우크라이나 (2026)
         우크라이나 동부, 크림 반도와 러시아 남부
         하르키우에서 헤르손까지 전선이 불타고 있음
         탁 트인 농경지, 전선의 폐허가 된 마을
+theater-gulf_of_finland = 핀란드만 (2027)
+    .facts =
+        핀란드 남부, 에스토니아, 상트페테르부르크 지역
+        핀란드와 에스토니아 국경에서 전쟁이 발발
+        북방림, 호수, 회색빛 북쪽 바다
+theater-suwalki = 수바우키 회랑 (2027)
+    .facts =
+        칼리닌그라드, 폴란드 북동부, 리투아니아, 벨라루스 서부
+        러시아군의 협공이 수바우키 회랑을 조여 온다
+        호수, 숲, 농지
 
 ## 상황 (교전 규칙)
 
@@ -92,7 +102,7 @@ kind-air-training = 공중전 훈련
         요격과 미사일 익히기
 kind-drone-defense = 드론 방어
     .facts =
-        우크라이나 전용
+        우크라이나, 핀란드만, 수바우키 회랑 전용
         도시나 원자력 발전소를 타격하기 전에 게란 공격 드론 무리를 저지
         이후 발사 기지를 폭격
 
@@ -114,6 +124,63 @@ opponents-3 = 엘리트
     .facts =
         최고의 적 조종사와 SAM 승무원
         가장 어려운 설정
+opponents-free = 자유 비행
+    .facts =
+        적 없음, 아군 항공기만
+        무작위 지점을 도는 경로, 또는 원하는 곳으로
+section-air-defences = 방공
+air-defences-none = 없음
+    .facts =
+        SAM 기지와 대공포 없음
+        위협은 적 전투기뿐
+air-defences-low = 약함
+    .facts =
+        SAM 기지 약 절반, 구형
+        대공포 절반
+air-defences-normal = 보통
+    .facts =
+        상황과 적 수준에 따름
+        기본 설정
+air-defences-high = 강함
+    .facts =
+        모든 SAM 기지 가동, 신형
+        대공포 두 배
+section-enemy-aircraft = 적기
+enemy-aircraft-none = 없음
+    .facts =
+        적 전투기 없음
+        공중 임무의 목표기는 비행함
+enemy-aircraft-low = 적음
+    .facts =
+        초계 절반
+        긴급 출격 최대 2회
+enemy-aircraft-normal = 보통
+    .facts =
+        상황과 적 수준에 따름
+        기본 설정
+enemy-aircraft-high = 많음
+    .facts =
+        초계마다 한 편대 더
+        긴급 출격 두 배로 잦음
+section-support = 지원
+support-none = 없음
+    .facts =
+        단독 비행
+support-wingman = 윙맨
+    .facts =
+        같은 기종의 AI 윙맨
+        무전 지시를 따름
+support-sead = SEAD 편대
+    .facts =
+        F-16이 먼저 이륙
+        경로상의 SAM 기지에 HARM 발사
+support-both = 윙맨 + SEAD
+    .facts =
+        AI 윙맨과 앞서가는 F-16
+        경로상의 SAM 기지에 HARM 발사
+ff-title = 자유 비행
+ff-summary = 어디에도 적이 없습니다. 아군 항공기와 부대만 있습니다. 원하는 곳으로 비행하십시오.
+ff-objective = 추천 경로: { $route }, 그 후 { $base }(으)로 귀환.
 
 ## 날씨
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         다목적 전투기
         마하 2급, 9 g, 빠른 롤
         RWR이 있는 F-16 조종석
+aircraft-f22 =
+    .facts =
+        스텔스 제공 전투기
+        마하 2급, 초음속 순항, 9 g
+        내부 무장창, 추력 편향
+aircraft-fa18e =
+    .facts =
+        다목적 전투기, 항공모함에서 출격
+        마하 1.6, 7.5 g
+        글라스 콕핏, 터치스크린 UFC
+aircraft-ea18g =
+    .facts =
+        전자공격기, 항공모함에서
+        공격을 위해 적 레이더를 재밍한다
+        복좌: 조종사와 전자전 장교
+aircraft-f14 =
+    .facts =
+        항공모함 함대 방공 전투기, 탠덤 복좌
+        마하 1.9, 가변익, 피닉스 미사일
+        아날로그 조종석, RIO의 레이더 스코프
+aircraft-a6 =
+    .facts =
+        항공모함 전천후 공격기, 병렬 복좌
+        아음속, 6.5 g, 애프터버너 없음
+        아날로그 조종석: VDI와 레이더 스코프
 aircraft-tornado =
     .facts =
         저고도 타격기
@@ -226,6 +318,11 @@ aircraft-ah64 =
         공격 헬리콥터, 2인승
         터릿 기관포, 헬파이어, 스팅어
         두 번째 플레이어가 사수로 탑승 가능
+aircraft-mh60r =
+    .facts =
+        대잠 헬리콥터, 항공모함에서 출격
+        소노부이, 디핑 소나, MAD, Mk 54
+        두 번째 플레이어가 센서 운용사가 될 수 있음
 
 ## 구역과 그룹
 
@@ -331,30 +428,14 @@ menu-download = 다운로드
         Windows, Linux, macOS용 데스크톱 게임
         VR과 멀티플레이어 지원
         Steam Deck과 Steam Frame: Linux AppImage
-web-play = 브라우저에서 플레이
-    .facts = 바로 여기서, 설치 필요 없음
-web-download-platforms = Windows, Linux, macOS, Steam Deck, Steam Frame
-web-download-version = 왜 내려받나요?
-web-gives-vr = VR
-    .why = OpenXR 호환 헤드셋과 Steam Frame에서 VR로 비행
-web-gives-hotas = HOTAS
-    .why = 게임패드, 조이스틱, 스로틀, 페달 완전 지원
-web-gives-multiplayer = 더 나은 멀티플레이어
-    .why = 서버에 직접 UDP 연결로 지연 감소
-web-gives-server = 나만의 서버 호스팅
-    .why = 협동 캠페인을 호스팅하거나 전용 서버 운영
-web-gives-head-tracking = 헤드 트래킹
-    .why = OpenTrack을 통한 TrackIR 방식 트래커
-web-gives-tacview = Tacview
-    .why = 비행 기록과 실시간 텔레메트리
-web-gives-keep = 영구 보관
-    .why = 웹사이트가 닫혀도 내 사본이 남아 있음
 menu-discord = DISCORD
     .facts =
         함께 비행하고, 버그를 제보하고, 임무를 공유
         개발 소식 팔로우
 menu-quit = 종료
     .facts = 바탕 화면으로 나가기
+menu-quit-confirm = 게임을 종료합니까?
+    .text = 바탕 화면으로 돌아갑니다.
 menu-version = 버전 { $version }
 
 ## 단일 임무 화면
@@ -426,8 +507,6 @@ menu-terrain = 지형
         지형 고도
         클래식: 원작 게임의 평평한 지면입니다 (산은 그대로)
         사실적: 완만한 언덕과 높은 고원. 지상 부대, SAM 기지, 조종사가 그 뒤에 숨을 수 있습니다
-web-github = GITHUB
-    .facts = 소스 코드
 aircraft-oh58 =
     .facts =
         무장 정찰 헬리콥터, 민첩함
@@ -448,3 +527,29 @@ aircraft-ac130 =
         측면 사격 건십
         포드로 조준하는 40mm 및 105mm 포
         좌선회 궤도로 포를 겨눔
+
+menu-wind = 바람
+wind-random = 무작위
+    .facts =
+        날씨에 따라: 폭풍우가 가장 세게 붑니다
+        새 임무마다 바뀝니다
+wind-calm = 무풍
+    .facts =
+        0-3 kt
+        잔잔한 공기, 거울 같은 바다
+wind-light = 약함
+    .facts =
+        5-10 kt
+        작은 파도
+wind-moderate = 보통
+    .facts =
+        12-18 kt, 돌풍 최대 25 kt
+        흰 파도, 함선이 약간 흔들림
+wind-strong = 강함
+    .facts =
+        20-30 kt, 돌풍 최대 45 kt
+        저고도 난기류, 거친 바다
+wind-gale = 폭풍
+    .facts =
+        32-45 kt, 돌풍 최대 65 kt
+        심한 난기류, 높은 파도, 흔들리는 항공모함 갑판

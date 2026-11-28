@@ -16,12 +16,12 @@ use bevy::math::DVec3;
 use bevy::mesh::MeshTag;
 use bevy::prelude::*;
 use bevy_fast_clouds::{
-    CloudRenderSettings, CloudShading, CloudSphere, CloudSystems, CloudVolume, FastCloudsPlugin,
-    LodPolicy, WaveletVolume,
+    CloudDeck, CloudMode, CloudRenderSettings, CloudShading, CloudSphere, CloudSystems,
+    CloudVolume, ConvectiveCloud, FastCloudsPlugin, LayeredClouds, LodPolicy, WaveletVolume,
 };
 use stealth_campaign::weather::{FADE, Forecast, Now, cloud_fade};
 use stealth_mission::Weather;
-use stealth_mission::weather::{CELL, Cloud, CloudKind, Layer, STORM_CELL};
+use stealth_mission::weather::{CELL, Cloud, CloudKind, Layer, STORM_CELL, STRATUS_OCTAVES};
 
 use crate::camera::EyeCamera;
 use crate::camera::OffscreenCamera;
@@ -33,6 +33,8 @@ use crate::palette_material::{
 use crate::settings::{AppState, SetupSet};
 use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
 
+mod billboard;
+
 pub struct WeatherPlugin;
 
 impl Plugin for WeatherPlugin {
@@ -42,9 +44,19 @@ impl Plugin for WeatherPlugin {
             FastCloudsPlugin,
         ))
         .init_resource::<WeatherState>()
+        .init_resource::<billboard::Billboards>()
         .insert_resource(lod_policy())
         .add_systems(OnEnter(AppState::Flight), setup_weather.in_set(SetupSet::Spawn))
-        .add_systems(OnExit(AppState::Flight), teardown_weather)
+        .add_systems(OnExit(AppState::Flight), (teardown_weather, billboard::reset))
+        // The menu's scenes show a weather of theirs (`SceneWeather`).
+        .add_systems(OnExit(AppState::Menu), (teardown_weather, billboard::reset))
+        .add_systems(
+            Update,
+            scene_weather
+                .run_if(resource_exists::<SceneWeather>)
+                .run_if(resource_exists::<Palette>)
+                .run_if(in_state(AppState::Menu)),
+        )
         .add_systems(
             Update,
             turbulence
@@ -61,20 +73,22 @@ impl Plugin for WeatherPlugin {
                 stream_clouds,
                 fade_clouds,
                 cloud_shadows,
+                layered_clouds,
                 lightning,
                 rain,
             )
                 .chain()
                 .after(bevy::transform::TransformSystems::Propagate)
                 .before(crate::lighting::LightingSystems)
-                .run_if(in_state(AppState::Flight)),
+                .run_if(crate::settings::world_shown),
         )
         .add_systems(
             PostUpdate,
-            shade_clouds
+            (shade_clouds, billboard::hide_volumes, billboard::draw_billboards)
+                .chain()
                 .after(crate::lighting::LightingSystems)
                 .before(CloudSystems)
-                .run_if(in_state(AppState::Flight)),
+                .run_if(crate::settings::world_shown),
         );
     }
 }
@@ -113,6 +127,17 @@ pub struct WeatherState {
     gloom: f32,
     /// Under (or in) a storm cell: rain, turbulence, close lightning.
     pub under_storm: bool,
+    /// The mean wind (the mission's, or the campaign's now).
+    pub wind: stealth_mission::Wind,
+    /// Sea state 0..8 (`stealth_mission::wind::sea_state`, following the wind in a campaign).
+    pub sea: f32,
+    /// The air's velocity at the player (m/s, Bevy frame): the wind at its height with gusts,
+    /// storm outflow and turbulence (`crate::wind::update_air`).
+    pub air: Vec3,
+    /// Turbulence felt by the player, 0 (smooth) .. 1 (severe) and more.
+    pub turb: f32,
+    /// Storm cells' outflow at the player (m/s, east and north components).
+    pub outflow: Vec2,
     /// 0 clear air .. 1 inside a cloud (eased).
     pub whiteout: f32,
     /// Lightning flash brightness.
@@ -141,9 +166,25 @@ pub struct WeatherState {
     puffs: HashMap<CloudKey, Streamed>,
     /// Where and with which layers the clouds were last streamed.
     streamed: Option<((i32, i32), Layer, Layer)>,
+    /// The deck is drawn by the layered clouds (`CloudQuality::Ultra`), not by its planes and
+    /// the sky.
+    pub deck_volumetric: bool,
 }
 
 impl WeatherState {
+    /// `Globals::sea`: the sea state, the downwind direction (Bevy x, z) and the whitecaps.
+    pub fn sea_globals(&self) -> Vec4 {
+        let (e, n) = self.wind.velocity();
+        // Calm: the waves keep a direction all the same.
+        let d = Vec2::new(e, -n).try_normalize().unwrap_or(Vec2::new(0.8, 0.6));
+        Vec4::new(self.sea, d.x, d.y, smoothstep(2.0, 5.5, self.sea))
+    }
+
+    /// How built up the storm cells are, 0..1.
+    pub(crate) fn storm_built(&self) -> f32 {
+        self.storm
+    }
+
     /// It rains around the eye: under storm cells, and under the storm preset's stratus.
     pub fn raining(&self) -> bool {
         self.under_storm || (self.weather.has_storms() && self.storm > 0.5 && self.shade > 0.5)
@@ -157,8 +198,14 @@ impl WeatherState {
 
     /// Shader `storm_haze`: in a storm, haze in the air under the deck as thick as the deck
     /// covers the sky (x), reaching the visibility in metres (y).
+    /// z: 1 while the layered clouds draw the deck (the sky leaves it out).
     pub fn storm_haze(&self) -> Vec4 {
-        Vec4::new(self.storm * self.cover[1] / 100.0, (self.vis_km * 1000.0).max(1000.0), 0.0, 0.0)
+        Vec4::new(
+            self.storm * self.cover[1] / 100.0,
+            (self.vis_km * 1000.0).max(1000.0),
+            self.deck_volumetric as u32 as f32,
+            0.0,
+        )
     }
 
     /// `Globals::atmos`: ground mist (`Effects::mist`; strength, depth and the ground it lies on,
@@ -290,8 +337,8 @@ impl Rng {
 #[derive(Component)]
 struct CloudEntity;
 
-/// A cloud of the field: its kind, layer seed and grid square.
-type CloudKey = (CloudKind, u32, i32, i32);
+/// A cloud of the field: its kind, layer seed, grid square and slot in it.
+type CloudKey = (CloudKind, u32, i32, i32, u8);
 /// A streamed cloud: its entity, centre (map units) and rank.
 type Streamed = (Entity, (i32, i32), u8);
 
@@ -404,7 +451,75 @@ fn setup_weather(
     settings: Res<crate::settings::Settings>,
     mut state: ResMut<WeatherState>,
 ) {
-    let weather = mission.map(|m| m.0.weather).unwrap_or_default();
+    let weather = mission.as_ref().map(|m| m.0.weather).unwrap_or_default();
+    let wind = mission.as_ref().map(|m| m.0.wind).unwrap_or_default();
+    let assets = (&mut *meshes, &mut *materials);
+    start(
+        &mut commands,
+        weather,
+        wind,
+        campaign.as_deref(),
+        &palette,
+        assets,
+        &settings,
+        &mut state,
+    );
+}
+
+/// The weather shown behind the menu (`menu_scene`): set it to change the clouds.
+#[derive(Resource, Clone, Copy, PartialEq)]
+pub struct SceneWeather(pub Weather);
+
+/// The menu scene's weather, laid out again when it changes.
+#[allow(clippy::too_many_arguments)]
+fn scene_weather(
+    mut commands: Commands,
+    want: Res<SceneWeather>,
+    palette: Res<Palette>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<PaletteMaterial>>,
+    settings: Res<crate::settings::Settings>,
+    mut state: ResMut<WeatherState>,
+    clouds: Query<Entity, With<CloudEntity>>,
+    mut billboards: ResMut<billboard::Billboards>,
+) {
+    if !want.is_changed() && !palette.is_changed() {
+        return;
+    }
+    for e in &clouds {
+        commands.entity(e).try_despawn();
+    }
+    *billboards = billboard::Billboards::default();
+    let assets = (&mut *meshes, &mut *materials);
+    let calm = stealth_mission::Wind::default();
+    start(&mut commands, want.0, calm, None, &palette, assets, &settings, &mut state);
+}
+
+/// Lays out a weather's clouds (a campaign's changing one from its forecast).
+#[allow(clippy::too_many_arguments)]
+fn start(
+    commands: &mut Commands,
+    weather: Weather,
+    mission_wind: stealth_mission::Wind,
+    campaign: Option<&crate::campaign::ActiveCampaign>,
+    palette: &Palette,
+    (meshes, materials): (&mut Assets<Mesh>, &mut Assets<PaletteMaterial>),
+    settings: &crate::settings::Settings,
+    state: &mut WeatherState,
+) {
+    let mut forecast = campaign.and_then(|c| Forecast::new(&c.state().setup));
+    // A campaign under a clear sky has a steady wind; the changing weather's comes with it.
+    let (wind, sea) = match (&campaign, forecast.as_mut()) {
+        (Some(c), Some(f)) => {
+            let now = f.at(c.state().clock);
+            (now.wind, now.sea)
+        }
+        (Some(c), None) => {
+            let w = stealth_campaign::weather::steady_wind(&c.state().setup);
+            (w, stealth_mission::wind::sea_state(w.kt))
+        }
+        _ => (mission_wind, stealth_mission::wind::sea_state(mission_wind.kt)),
+    };
     // Stratus sheets are cut out by their coverage field: alpha to coverage with MSAA, a
     // dithered screen door otherwise.
     let coverage = if settings.msaa { FLAG_CLOUD_COVERAGE } else { 0 };
@@ -421,7 +536,9 @@ fn setup_weather(
     let l = weather.stratus;
     *state = WeatherState {
         weather,
-        forecast: campaign.and_then(|c| Forecast::new(&c.state().setup)),
+        forecast,
+        wind,
+        sea,
         cover: [weather.cumulus, l, weather.cumulonimbus].map(|l| l.cover as f32),
         stratus_threshold: weather.stratus_threshold as f32 / 65535.0,
         storm: weather.has_storms() as u32 as f32,
@@ -431,6 +548,10 @@ fn setup_weather(
         next_flash: if test_strike.is_some() { 2.0 } else { 3.0 },
         ..default()
     };
+    info!(
+        "wind: {:.0} kt from {:.0}, gusts {:.0}, sea state {:.1}",
+        wind.kt, wind.from_deg, wind.gust_kt, state.sea
+    );
     if !l.present() && state.forecast.is_none() {
         info!("weather: {}", weather.describe());
         return;
@@ -493,6 +614,8 @@ fn update_weather(
     let now = f.at(c.state().clock);
     state.set(now);
     state.now = Some(now);
+    state.wind = now.wind;
+    state.sea = now.sea;
     if now.weather.sky != before {
         info!("weather: {}", now.weather.describe());
     }
@@ -597,10 +720,10 @@ fn stream_clouds(
     }
     state.streamed = Some(((x, y), w.cumulus, w.cumulonimbus));
     let keep = (DRAW_RADIUS + STORM_CELL) as i64;
-    state.puffs.retain(|&(kind, seed, gx, gy), (e, (cx, cy), _)| {
+    state.puffs.retain(|&(kind, seed, gx, gy, slot), (e, (cx, cy), _)| {
         let (dx, dy) = ((*cx - x) as i64, (*cy - y) as i64);
         let near = dx * dx + dy * dy <= keep * keep;
-        let still = w.layer_seed(kind) == seed && w.cloud(kind, gx, gy).is_some();
+        let still = w.layer_seed(kind) == seed && w.cloud_slot(kind, gx, gy, slot).is_some();
         if !(near && still) {
             commands.entity(*e).try_despawn();
         }
@@ -608,13 +731,14 @@ fn stream_clouds(
     });
     let new: Vec<Cloud> = w
         .clouds_near(x, y, DRAW_RADIUS)
-        .filter(|c| !state.puffs.contains_key(&(c.kind, w.layer_seed(c.kind), c.gx, c.gy)))
+        .filter(|c| !state.puffs.contains_key(&(c.kind, w.layer_seed(c.kind), c.gx, c.gy, c.slot)))
         .collect();
     for c in new {
         let h = hash(
             ((w.layer_seed(c.kind) as u64) << 32)
                 ^ ((c.gx as u16 as u64) << 16)
                 ^ c.gy as u16 as u64
+                ^ (c.slot as u64) << 56
                 ^ 0xC10D,
         );
         let r_m = c.r as f32 * 32.0 * WU as f32;
@@ -629,7 +753,7 @@ fn stream_clouds(
         let e = commands
             .spawn((
                 CloudEntity,
-                CloudShade { r: r_m, storm: c.kind == CloudKind::Cumulonimbus },
+                CloudShade { r: r_m, h: h_m, storm: c.kind == CloudKind::Cumulonimbus },
                 CloudVolume::new(volumes.add(volume))
                     .with_core(1.0)
                     .with_fill(state.fade(c.kind, c.rank))
@@ -641,14 +765,19 @@ fn stream_clouds(
                 Visibility::default(),
             ))
             .id();
-        state.puffs.insert((c.kind, w.layer_seed(c.kind), c.gx, c.gy), (e, (c.x, c.y), c.rank));
+        state
+            .puffs
+            .insert((c.kind, w.layer_seed(c.kind), c.gx, c.gy, c.slot), (e, (c.x, c.y), c.rank));
     }
 }
 
-/// A cumulus or cumulonimbus's radius (m), for its shadow (`Effects::cloud_shadows`).
+/// A cumulus or cumulonimbus's radius (m), for its shadow (`Effects::cloud_shadows`); marks
+/// the streamed clouds.
 #[derive(Component)]
 struct CloudShade {
     r: f32,
+    /// Height (m), for the layered clouds.
+    h: f32,
     storm: bool,
 }
 
@@ -842,14 +971,16 @@ fn shade_clouds(
     // The night palette's cloud ramp is all but black: by night the clouds are lit by the
     // moon and the sky instead, tops brighter than the sky behind them, bases darker.
     let night = 1.0 - lighting.daylight.clamp(0.0, 1.0);
+    let (sun_color, warmth) = sun_lit_color(linear(CLOUD_RAMP), sky.sun.y, sky.on && !nvg);
     let sky = linear(NIGHT_SKY);
     // Moonlight is greyer than the sky.
     let sky = sky.lerp(Vec3::splat(sky.dot(Vec3::new(0.2126, 0.7152, 0.0722))), 0.5);
+    let moonlit = |k: f32| (sky * (1.8 - 1.3 * k) + Vec3::splat(0.004 * (1.0 - k))) * night;
+    let moonlit_top = moonlit(0.0);
     *shading = CloudShading {
         sun_dir: lighting.sun.truncate(),
         ramp: std::array::from_fn(|i| {
-            let k = i as f32 / 15.0;
-            let moonlit = (sky * (1.8 - 1.3 * k) + Vec3::splat(0.004 * (1.0 - k))) * night;
+            let moonlit = moonlit(i as f32 / 15.0);
             // Grey days (`whiteout` in palette.wgsl).
             let c = linear(CLOUD_RAMP + i as u8).max(moonlit) * (1.0 - 0.3 * state.gloom) * lit;
             tint(c).extend(1.0)
@@ -861,19 +992,26 @@ fn shade_clouds(
         line_color,
         // Inside a cloud everything fades into it (`whiteout` in palette.wgsl).
         fog: tint(linear(CLOUD_RAMP + 2) * lit).extend(state.whiteout),
+        sun_color: tint(sun_color.max(moonlit_top) * (1.0 - 0.3 * state.gloom) * lit)
+            .extend(warmth),
     };
     let q = settings.cloud_quality.level(settings.vr);
     let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
+    // Ultra: the layered clouds march more steps at half resolution.
+    let layered = layered_on(&settings);
+    let (steps, scale) =
+        if layered { (LAYERED_STEPS, LAYERED_SCALE) } else { (q.step_count, q.resolution_scale) };
     let want = CloudRenderSettings {
+        mode: if layered { CloudMode::Layered } else { CloudMode::Wavelet },
         j_cap: env("SM89_CLOUD_JCAP").unwrap_or(q.j_cap),
         h_cap: q.h_cap,
-        step_count: env("SM89_CLOUD_STEPS").unwrap_or(q.step_count),
+        step_count: env("SM89_CLOUD_STEPS").unwrap_or(steps),
         max_march_span: 30_000.0,
         interior_span: 3_000.0,
         sigma_t: 0.02,
         dither: !settings.modern_shading,
         sun_shadow: env("SM89_CLOUD_SHADOW").map_or(q.sun_shadow, |v| v != 0),
-        resolution_scale: env("SM89_CLOUD_SCALE").unwrap_or(q.resolution_scale),
+        resolution_scale: env("SM89_CLOUD_SCALE").unwrap_or(scale),
         ..default()
     };
     if *render != want {
@@ -881,15 +1019,139 @@ fn shade_clouds(
     }
 }
 
-/// How finely the volumetric clouds are drawn (`Settings::cloud_quality`, OPTIONS).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+/// Brightest channel of the sunset colour on the clouds (`sun_lit_color`).
+const WARM_MAX: f32 = 1.0;
+
+/// The clouds' sunlit side (`CloudShading::sun_color`): the palette's sunlit cloud grey in the
+/// sun's colour (`sun_colour` in palette.wgsl), its brightness kept and a little raised, from
+/// warm white up high to orange as the sun sets and pink below the horizon, fading out once
+/// it is well below. `h` is the sun's true elevation (sine; the light's is clamped); `on`: continuous time of day (the classic
+/// palettes have no sunset). Also returns the warmth 0..1.
+fn sun_lit_color(sunlit: Vec3, h: f32, on: bool) -> (Vec3, f32) {
+    let w = if on { (1.0 - smoothstep(0.12, 0.45, h)) * smoothstep(-0.2, -0.11, h) } else { 0.0 };
+    if w <= 0.0 {
+        return (sunlit, 0.0);
+    }
+    let lum = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+    // Below the horizon the afterglow on the clouds' undersides turns pink.
+    let low =
+        Vec3::new(1.0, 0.25, 0.28).lerp(Vec3::new(1.0, 0.38, 0.06), smoothstep(-0.13, -0.06, h));
+    let sun = low.lerp(Vec3::new(1.0, 0.93, 0.78), smoothstep(-0.06, 0.3, h));
+    // Brightest and deepest as the sun goes down (seen from the air the horizon dips: the
+    // disc meets it at about -0.06).
+    let near = 1.0 - smoothstep(0.0, 0.12, (h + 0.06).abs());
+    // The palette's cloud grey is already dimming for dusk then: hold a floor so the glow
+    // peaks at the horizon instead of fading with it.
+    let bright = lum(sunlit).max(0.22 * near);
+    let warm = sun * (bright / lum(sun)) * (1.0 + 0.6 * w + 1.4 * near);
+    // Past 1 the channels clip one by one and the colour washes out to white: scale it down
+    // as a whole instead (a bright palette's grey times the boost is well past 1).
+    let warm = warm * (WARM_MAX / warm.max_element().max(WARM_MAX));
+    (sunlit.lerp(warm, w), w)
+}
+
+/// Ultra's layered clouds: most primary march steps and view pixels per marched pixel.
+const LAYERED_STEPS: u32 = 64;
+const LAYERED_SCALE: u32 = 2;
+
+/// `--gl-vr`: the headset drawn by glvr, which has only the hull march.
+fn gl_vr() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::args().any(|a| a == "--gl-vr"))
+}
+
+/// Ultra draws the layered clouds (Bevy's renderer, modern shading) once their noise textures
+/// are made; until then, and with glvr or classic shading, the hull march as on High.
+pub fn layered_on(settings: &crate::settings::Settings) -> bool {
+    if settings.cloud_quality != CloudQuality::Ultra || !settings.modern_shading || gl_vr() {
+        return false;
+    }
+    bevy_fast_clouds::layered::noise::start();
+    bevy_fast_clouds::layered::noise::ready()
+}
+
+/// The layered clouds' deck and convective clouds (`CloudQuality::Ultra`): the streamed
+/// clouds and the stratus layer as the simulation has them. The deck's planes are hidden
+/// meanwhile, and the sky leaves the deck out (`WeatherState::deck_volumetric`).
+#[allow(clippy::too_many_arguments)]
+fn layered_clouds(
+    settings: Res<crate::settings::Settings>,
+    origin: Res<FloatingOrigin>,
+    time: Res<Time>,
+    clouds: Query<(&WorldPos, &CloudShade, &CloudVolume)>,
+    mut decks: Query<&mut Visibility, With<DeckPlane>>,
+    mut layered: ResMut<LayeredClouds>,
+    mut state: ResMut<WeatherState>,
+) {
+    let on = layered_on(&settings) && clouds_enabled();
+    state.deck_volumetric = on && state.cover[1] > 0.0;
+    let want = if on { Visibility::Hidden } else { Visibility::Inherited };
+    for mut v in &mut decks {
+        v.set_if_neq(want);
+    }
+    if !on {
+        layered.clouds.clear();
+        layered.deck = None;
+        return;
+    }
+    let w = state.weather;
+    let l = w.stratus;
+    layered.origin = origin.origin;
+    layered.deck = (state.cover[1] > 0.0).then(|| CloudDeck {
+        base: (l.base_ft as f64 * WU) as f32,
+        top: (l.top_ft as f64 * WU) as f32,
+        threshold: state.stratus_threshold,
+        seed: w.layer_seed(CloudKind::Stratus) & 0xFFFF,
+        unit: (32.0 * WU) as f32,
+        octaves: STRATUS_OCTAVES,
+        mean_cover: state.cover[1] / 100.0,
+    });
+    layered.clouds = clouds
+        .iter()
+        .map(|(p, s, v)| ConvectiveCloud {
+            base: p.0,
+            radius: s.r,
+            height: s.h,
+            storm: s.storm,
+            fill: v.fill,
+        })
+        .collect();
+    layered.darken = darken(&state, CloudKind::Cumulus);
+    layered.storm_darken = STORM_DARKEN;
+    layered.cumulus_cover = state.cover[0] / 100.0;
+    let cu = w.cumulus;
+    layered.cumulus_layer = (cu.present() && state.cover[0] > 0.0)
+        .then_some(((cu.base_ft as f64 * WU) as f32, (cu.top_ft as f64 * WU) as f32));
+    // The clouds' texture drifts at a quarter of the wind (knots to m/s; east +x, north -z).
+    let (e, n) = state.wind.velocity();
+    // Anvils lean downwind (a calm day: still a direction).
+    layered.wind_dir = Vec2::new(e, -n).try_normalize().unwrap_or(Vec2::new(0.8, 0.6));
+    let drift = layered.drift - Vec2::new(e, -n) * 0.514 * 0.25 * time.delta_secs();
+    let period = bevy_fast_clouds::layered::NOISE_PERIOD as f32;
+    layered.drift = Vec2::new(drift.x.rem_euclid(period), drift.y.rem_euclid(period));
+}
+
+/// How the clouds are drawn (`Settings::cloud_quality`, OPTIONS): as billboards, how finely
+/// the volumetric clouds are marched, or (Ultra) as one layered sky with the deck.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CloudQuality {
     /// Low in VR, high on the screen.
-    #[default]
     Auto,
+    /// Camera-facing puffs instead of the volumetric clouds (`billboard_clouds.rs`): the
+    /// Steam Frame's default.
+    Billboard,
     Low,
     Medium,
     High,
+    /// The layered clouds: the deck, cumulus and cumulonimbus marched as one sky
+    /// (`bevy_fast_clouds::layered`); High's hull march where those can't draw.
+    Ultra,
+}
+
+impl Default for CloudQuality {
+    fn default() -> Self {
+        if crate::effects::HEAVY_EFFECTS_OFF { CloudQuality::Billboard } else { CloudQuality::Auto }
+    }
 }
 
 /// A cloud quality's march: finest wavelet scales, march steps, the self shadow and view pixels
@@ -903,15 +1165,33 @@ pub struct CloudLevel {
 }
 
 impl CloudQuality {
-    pub const ALL: [CloudQuality; 4] =
-        [CloudQuality::Auto, CloudQuality::Low, CloudQuality::Medium, CloudQuality::High];
+    pub const ALL: [CloudQuality; 6] = [
+        CloudQuality::Auto,
+        CloudQuality::Billboard,
+        CloudQuality::Low,
+        CloudQuality::Medium,
+        CloudQuality::High,
+        CloudQuality::Ultra,
+    ];
+
+    /// `--clouds <name>`: auto, billboard, low, medium, high or ultra.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|q| q.id().strip_prefix("cloud-quality-") == Some(name))
+    }
+
+    /// Billboard puffs instead of the volumetric clouds.
+    pub fn billboard(self) -> bool {
+        self == CloudQuality::Billboard
+    }
 
     fn id(self) -> &'static str {
         match self {
             CloudQuality::Auto => "cloud-quality-auto",
+            CloudQuality::Billboard => "cloud-quality-billboard",
             CloudQuality::Low => "cloud-quality-low",
             CloudQuality::Medium => "cloud-quality-medium",
             CloudQuality::High => "cloud-quality-high",
+            CloudQuality::Ultra => "cloud-quality-ultra",
         }
     }
 
@@ -931,7 +1211,7 @@ impl CloudQuality {
             CloudQuality::Auto => {
                 (if vr { CloudQuality::Low } else { CloudQuality::High }).level(vr)
             }
-            CloudQuality::Low => CloudLevel {
+            CloudQuality::Low | CloudQuality::Billboard => CloudLevel {
                 j_cap: 1,
                 h_cap: 2,
                 step_count: 6,
@@ -945,7 +1225,7 @@ impl CloudQuality {
                 sun_shadow: false,
                 resolution_scale: 2,
             },
-            CloudQuality::High => CloudLevel {
+            CloudQuality::High | CloudQuality::Ultra => CloudLevel {
                 j_cap: 3,
                 h_cap: 4,
                 step_count: 16,
@@ -957,7 +1237,7 @@ impl CloudQuality {
 }
 
 /// `nvg` in palette.wgsl without the grain: a colour as the night vision goggles show it.
-fn nvg_color(rgb: Vec3, daylight: f32) -> Vec3 {
+pub(crate) fn nvg_color(rgb: Vec3, daylight: f32) -> Vec3 {
     let lum = rgb.dot(Vec3::new(0.2126, 0.7152, 0.0722));
     let gain = 14.0 + (2.5 - 14.0) * daylight.clamp(0.0, 1.0);
     let v = (1.0 - (-lum * gain).exp()).sqrt();
@@ -1376,9 +1656,12 @@ fn rain(
             .collect();
         state.drops = drops;
     }
-    // Wind relative to the eye: rain falls at 9 m/s, snow drifts down.
+    // Wind relative to the eye: rain falls at 9 m/s, snow drifts down, both blown along by the
+    // wind at the eye's height (and a storm's outflow).
     let fall = if snow { SNOW_FALL } else { 9.0 };
-    let wind = Vec3::new(0.0, -fall, 0.0) - eye_vel;
+    let agl = state.eye_ft - state.mist_ground.unwrap_or(0.0) / WU as f32;
+    let air = state.mean_air(agl) + Vec3::new(state.outflow.x, 0.0, -state.outflow.y);
+    let wind = Vec3::new(0.0, -fall, 0.0) + air - eye_vel;
     let (streak, width) = if snow {
         (wind * 0.004 + wind.normalize_or_zero() * 0.05, 0.02)
     } else {
@@ -1452,18 +1735,17 @@ fn rain(
     }
 }
 
-/// Storm turbulence: smooth buffeting of the player's attitude inside storm cells (and,
-/// weaker, under them).
+/// Turbulence's buffeting of the player's attitude (on top of the gusts the flight models fly
+/// through, `crate::wind`): strongest inside storm cells.
 fn turbulence(
     time: Res<Time>,
     state: Res<WeatherState>,
     mut q: Query<&mut crate::flight::Aircraft, With<crate::flight::Player>>,
 ) {
-    if !state.under_storm {
+    if state.turb < 0.02 {
         return;
     }
-    // Inside the cell's cloud, or (weaker) under it.
-    let strength = if state.whiteout > 0.5 { 1.0 } else { 0.35 };
+    let strength = state.turb.min(1.2);
     let t = time.elapsed_secs();
     let dt = time.delta_secs();
     let s = (state.weather.seed % 97) as f32;

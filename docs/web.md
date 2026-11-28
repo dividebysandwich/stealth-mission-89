@@ -43,8 +43,10 @@ and site. Clearing the site's data deletes them.
 - the command line options
 - the `SM89_*` environment variables
 
-The first screen asks whether to play in the browser or download, beside a list of what the
-download adds. The main menu shows DOWNLOAD instead of QUIT. It opens `web/download.html`,
+The first screen, plain HTML in `web/index.html`, asks whether to play in the browser or download,
+beside a list of what the download adds. The game only downloads after PLAY IN BROWSER (`?play`
+skips the choice): `web/loader.js` waits for it, and `pattern_preload` in `Trunk.toml` keeps
+Trunk from preloading the wasm. The main menu shows DOWNLOAD instead of QUIT. It opens `web/download.html`,
 which offers the desktop releases. The page links to the GitHub release of the version in
 `Cargo.toml`, which a Trunk hook writes to `version.js` at build time. So a build of a version
 that has no release yet links to files that don't exist yet.
@@ -97,6 +99,12 @@ What WebGL2 lacks, and what the game does there:
 - **Networking.** The coop transport sends through `stealth_net::transport::Datagrams`: a UDP
   socket on the desktop, a WebSocket to the relay in the browser (`stealth-net/src/websocket.rs`).
   The server list comes from the browser's `fetch`. `Instant` in `stealth-net` is `web_time`'s.
+- **Joysticks.** gilrs reads the browser's Gamepad API, so gamepads, sticks, throttles and pedals
+  bind as on the desktop. A browser shows a device to the page only after one of its buttons is
+  pressed while the page is open. Chrome shows up to four devices. Devices are named without the
+  USB ids that Chrome and Firefox add to the name (`hotas::web_name`), so a mapping fits the
+  device in either browser. The browser backend gives every input axis info: there, a button
+  event is never analog, and analog triggers arrive as axes.
 
 ## Multiplayer in the browser
 

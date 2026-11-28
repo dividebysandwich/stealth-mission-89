@@ -3,6 +3,7 @@
 loadout-none = Niciuna
 loadout-briefed = BRIEFING
     .facts = Încărcăturile cu care a fost planificată misiunea
+loadout-own = Armamentul tău: revine la următoarele misiuni de acest fel cu acest avion. { loadout-briefed } readuce armamentul misiunii.
 loadout-clear = GOLEȘTE
     .facts = Toate punctele de armare goale
 loadout-done = GATA
@@ -14,6 +15,9 @@ loadout-out-of-stock = Niciuna în stoc pentru această misiune
 loadout-mirror = La fel pe ambele părți
     .facts = Încarcă și { $station }
 loadout-stores = Încărcături
+loadout-realistic-f117 = Armament realist F-117A
+loadout-stations = Puncte de acroșare
+loadout-click-drawing = Sau faceți clic pe un punct pe desen
 loadout-needs-equipment = Misiunea are nevoie de camera sau de echipamentul ei special
 
 ## La ce folosește fiecare armă (tipurile de armă 0 până la 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Compartiment lateral stânga (Sidewinder)
 hardpoint-f22-left-main-bay = Compartiment principal, jumătatea stângă
 hardpoint-f22-right-main-bay = Compartiment principal, jumătatea dreaptă
 hardpoint-f22-right-side-bay = Compartiment lateral dreapta (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stația 8, aripa dreaptă interioară
+hardpoint-fa18e-10-right-outer-wing = Stația 10, aripa dreaptă exterioară
+hardpoint-fa18e-11-right-wingtip = Stația 11, vârf de aripă dreapta
+hardpoint-a6-1-left-outer-wing = Stația 1, aripa stângă exterioară
+hardpoint-a6-2-left-inner-wing = Stația 2, aripa stângă interioară
+hardpoint-a6-4-right-inner-wing = Stația 4, aripa dreaptă interioară
+hardpoint-a6-5-right-outer-wing = Stația 5, aripa dreaptă exterioară
+hardpoint-f14-1a-left-shoulder = Stația 1A, șina de umăr stângă
+hardpoint-f14-1b-left-glove = Stația 1B, pilonul stâng al rădăcinii aripii
+hardpoint-f14-2-left-nacelle = Stația 2, nacela stângă
+hardpoint-f14-3-left-front-tunnel = Stația 3, tunelul din față, stânga
+hardpoint-f14-4-left-rear-tunnel = Stația 4, tunelul din spate, stânga
+hardpoint-f14-5-right-rear-tunnel = Stația 5, tunelul din spate, dreapta
+hardpoint-f14-6-right-front-tunnel = Stația 6, tunelul din față, dreapta
+hardpoint-f14-7-right-nacelle = Stația 7, nacela dreaptă
+hardpoint-f14-8b-right-glove = Stația 8B, pilonul drept al rădăcinii aripii
+hardpoint-f14-8a-right-shoulder = Stația 8A, șina de umăr dreaptă
 hardpoint-c5-hold = Cală de marfă (paleți pentru parașutare)
+hardpoint-ch47-cabin = Cabină (parașutiști)
 weapon-role-21 = Aer-aer, ghidare în infraroșu, rază foarte scurtă
 employment-21 = Rază: 1-6 km, mai mare frontal
 loadout-none-in-stock = (fără stoc)
@@ -162,9 +184,74 @@ loadout-empties = Golește stația { $stations } la încărcare
 loadout-empties-two = Golește stațiile { $first } și { $second } la încărcare
 hardpoint-oh58-left-pylon = Pilon de armament stâng
 hardpoint-oh58-right-pylon = Pilon de armament drept
+hardpoint-mh60r-left-outer = Stația exterioară stângă (lansator Hellfire)
+hardpoint-mh60r-left-inner = Stația interioară stângă
+hardpoint-mh60r-right-inner = Stația interioară dreaptă
 weapon-role-22 = Container cu mitralieră: trage ca tunul, de-a lungul nasului
 employment-22 = Rază: până la 1,5 km, 500 de cartușe pe container
 weapon-role-23 = Armă cu focos senzorial: patruzeci de skeet trag în jos asupra vehiculelor
 employment-23 =
     Ghidată spre punctul marcat cu containerul de ochire la lansare
     Lansare: deasupra altitudinii de deschidere setate pe pagina SMS (500-3.000 ft)
+weapon-role-24 = Torpilă ușoară: coboară cu parașuta, caută sub apă și se ghidează spre un submarin
+employment-24 =
+    Programată pe pagina WPN a operatorului de senzori: direcție, întârziere de activare, model de căutare
+    Lansare: deasupra apei, sub 300 ft și 100 kt
+weapon-role-25 = Rachetă de atac la sol de la distanță: zboară până la țintă, apoi pilotul o ghidează după imaginea capului de căutare
+employment-25 =
+    Programată pe pagina SLAM: altitudinea de croazieră, distanța capului de căutare, ținta principală sau secundară
+    Bătaie: până la 250 km, patru în zbor în același timp
+weapon-role-26 = Bombă planantă: planează până la punctul desemnat; raza crește cu înălțimea și viteza de lansare
+employment-26 =
+    Țintește punctul containerului sau fixarea la sol, altfel ținta principală
+    Rază: circa 20 km la joasă înălțime, până la 130 km de sus; apărarea antiaeriană o poate doborî
+weapon-role-27 = Momeală lansată din aer: zboară cu semnătura unui avion în apărarea antiaeriană și îi atrage rachetele
+employment-27 =
+    Zboară până la punctul desemnat, apoi drept înainte până la 10 minute
+    Inofensivă pentru ținte
+weapon-role-28 = Parașutiști: o grupă de soldați lansați deasupra unui loc pe care îl cuceresc
+employment-28 =
+    Prin ușile C-5 (două grupe) sau pe rampa CH-47 (o grupă) deasupra zonei de lansare
+    Salt între 500 și 1500 ft deasupra solului, sub 150 kt; majoritatea grupei trebuie să aterizeze în zonă
+weapon-role-29 = Container de bruiaj tactic: reduce radarele bruiate la raza lor de străpungere
+employment-29 =
+    Setat pe pagina JAM: un radar sau un sector pentru fiecare container, pornit sau oprit
+    Bruiajul te face vizibil de mai departe
+weapon-role-30 = Dispenser de atac al aerodromurilor: împrăștie bombițe de craterizare și mine antitanc cu parașute pe o fâșie de 500 m
+employment-30 =
+    Rămâne pe pilon și lansează timp de două secunde; zboară orizontal și jos deasupra țintei
+    De la cel mult 1000 ft deasupra solului; trei cratere închid o pistă, minele așteaptă vehiculele
+weapon-role-31 = Rachete nedirijate de 70 mm în container: în perechi sau în salve contra vehiculelor și trupelor la vedere
+employment-31 =
+    Țintiți cu reticulul pentru rachete (CCIP): arată unde cade o rachetă lansată acum
+    Apăsați pentru o pereche, țineți pentru o salvă; cel mai bine dintr-un picaj ușor sub 4 km
+weapon-role-32 = Rachete de 70 mm dirijate laser: fiecare se îndreaptă spre punctul laser al containerului de desemnare
+employment-32 =
+    Îndreptați containerul de desemnare spre țintă și trageți în axa botului; virează spre punct
+    Până la 6 km; țineți containerul pe țintă până la impact
+weapon-role-33 = Bombă cu cădere liberă de 1000 lb
+weapon-role-34 = Bombă cu cădere liberă de 2000 lb
+weapon-role-35 = Rachetă antiradiație: radare și situri SAM, la distanță mică
+employment-35 =
+    Distanță: 9-20 km
+    Lansare: 3 000-10 000 ft
+weapon-role-36 = Rachete nedirijate de 127 mm în container: în perechi sau în salve contra vehiculelor și trupelor la vedere
+employment-36 =
+    Țintiți cu reticulul pentru rachete (CCIP): arată unde cade o rachetă lansată acum
+    Apăsați pentru o pereche, țineți pentru o salvă; cel mai bine dintr-un picaj ușor sub 6 km
+weapon-role-37 = Rachetă antiradiație din Sidewinder: radare și situri SAM, din elicopter sau de la joasă înălțime
+employment-37 =
+    Distanță: 1-10 km
+    Sub 1 000 ft urcă și plonjează pe radar de sus
+# AIM-54C Phoenix
+weapon-role-38 = Aer-aer, ghidat radar, rază lungă: până la șase ținte deodată
+employment-38 =
+    Distanță: 2-76 km, mai mare din față
+    Radarul îl ghidează pe urma sa; propriul cap de căutare de la 10 nmi (PH ACT: de pe șină)
+# AIM-7M Sparrow
+weapon-role-39 = Aer-aer, ghidare radar semiactivă, rază medie
+employment-39 =
+    Distanță: 1-31 km, mai mare din față
+    Păstrați urmărirea radar a unei singure ținte până la impact
+loadout-wingman = COECHIPIER
+    .facts = Un coechipier IA în același avion și cu același armament ți se alătură în aer; meniul radio (\) îi dă ordine

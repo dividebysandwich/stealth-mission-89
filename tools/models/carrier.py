@@ -1,23 +1,32 @@
-"""Builds the aircraft carrier (a Nimitz-class ship) into every theater master that has one, and
-saves them:
+"""Builds the aircraft carrier (a Nimitz-class ship) once, into its own model file
+assets/models/carrier.glb, and makes each theater master's carrier a reference to it:
 
-    blender -b --python-exit-code 1 --python tools/models/carrier.py
-    tools/models/export.sh libya persian_gulf desert_storm middle_east north_cape vietnam cuba korea
+    blender -b --python-exit-code 1 --python tools/models/carrier.py [-- theater...]
 
-From the top view of the game's original carrier and a Nimitz-class plan: the flight deck with
-the angled landing deck and its ramp jutting out to port,
-the bow and waist catapults, four deck-edge elevators, the island on the starboard side with its
-bridge windows and mast, the hull flaring out to the deck. The ship is drawn at the game's carrier
-size, not its real one (333 m long): the hull is 480 model units long with the flight deck 32 up,
-which is what landing on it, its deck altitude and the take-off spawn expect (src/flight.rs
-`landing_corridor`, crates/stealth-mission generator).
+then splices each referring node into its theater file (never export the theater masters whole,
+the theater builder's output would be lost):
 
-Each carrier node keeps its name, its root's `attr` and the way it faces (bow along +y or -y),
-and gets one detail level drawn at every distance. Children of the detail level:
-the wake behind the stern (`_lines_pal_057`), the red mast lights, `_s10v1` the deck lights
-(lights on), `_s11v0` / `_s11v1` the deck markings by day and lit at night. The collision
-hull (`planes`) is the convex hull of the ship below the flight deck, in the glTF frame the game
-tests the pilot's eye in (Q14 normals, inside when n.p + d < 0).
+    blender -b assets-src/blend/<theater>.blend --python-exit-code 1 --python tools/models/export.py -- /tmp/<theater>.glb
+    python3 tools/models/splice_model.py <theater> <NNN> /tmp/<theater>.glb
+
+The ship is "USS Nimitz class aircraft carrier" by Larcenie Grant (CC BY 4.0,
+https://skfb.ly/pvWrZ), converted to assets-src/blend/nimitz.blend by tools/models/nimitz.py in
+full detail above the waterline, with the deck's painted lines and the light fixtures. It is
+drawn at the game's carrier size, about 1.5 times its real one: 256 model units bow to stern
+with the flight deck 17 up, which is what landing on it, its deck altitude and the take-off
+spawn expect (stealth_sim::catapult `WU_PER_M`, `DECK_WU` and `LANDING_BOX`). Lengths and
+breadths scale alike (`U` units per metre); heights scale by `H` up to the flight deck (its
+height above the water fixed at 17) and by `U` above it, so the island keeps its proportions.
+
+carrier.glb holds two models: `carrier_000` with the bow north (+y) and `carrier_001` the same
+meshes turned about (its detail level's node turned half round). A theater's carrier node keeps
+its name and its root's `attr`, loses its children and gets `ref`, the name of the model drawn
+for it (the game's `world::ShapeHandles` follows it). Each model has one detail level drawn at
+every distance (the ship and a dark hangar inside it). Children of the detail level: the wake
+behind the stern (`_lines_pal_057`), the red masthead light, `_s10v1` the deck and island lights
+(lights on), `_s11v0` / `_s11v1` the deck's painted lines by day and lit at night. The collision
+hull (`planes`) is the convex hull of the ship up to the flight deck, in the detail level's glTF
+frame the game tests the pilot's eye in (Q14 normals, inside when n.p + d < 0).
 """
 
 import math
@@ -36,197 +45,211 @@ import heli  # noqa: E402
 import mklib  # noqa: E402
 from mklib import Geo, Ramp  # noqa: E402
 
-# The carrier nodes per theater master (both former carrier models of each theater).
+SOURCE = os.path.join(ROOT, "assets-src", "blend", "nimitz.blend")
+
+OUT = os.path.join(ROOT, "assets", "models", "carrier.glb")
+# The models of carrier.glb by the way the bow points (+1 north, -1 south).
+MODELS = {1: "carrier_000", -1: "carrier_001"}
+ATTR = 165  # the classic carriers' attribute byte
+
+# The carrier nodes per theater master (both former carrier models of each theater; the Cuba and
+# Korea files ship only 075) and the way their ships face (the former models' bows).
 CARRIERS = {
-    "libya": ["libya_063", "libya_087"],
-    "persian_gulf": ["persian_gulf_073", "persian_gulf_087"],
-    "desert_storm": ["desert_storm_073", "desert_storm_087"],
-    "middle_east": ["middle_east_073", "middle_east_087"],
-    "north_cape": ["north_cape_061", "north_cape_072"],
-    "vietnam": ["vietnam_075", "vietnam_090"],
-    "cuba": ["cuba_075", "cuba_090"],
-    "korea": ["korea_075", "korea_090"],
+    "libya": (-1, ["libya_063", "libya_087"]),
+    "persian_gulf": (1, ["persian_gulf_073", "persian_gulf_087"]),
+    "desert_storm": (1, ["desert_storm_073", "desert_storm_087"]),
+    "middle_east": (1, ["middle_east_073", "middle_east_087"]),
+    "north_cape": (-1, ["north_cape_061", "north_cape_072"]),
+    "vietnam": (-1, ["vietnam_075", "vietnam_090"]),
+    "cuba": (-1, ["cuba_075", "cuba_090"]),
+    "korea": (1, ["korea_075", "korea_090"]),
 }
 
-LENGTH = 333.0  # m, bow to stern
-U = 480.0 / LENGTH  # model units per metre along the ship
-DECK, DECK_UNDER, HULL_TOP = 32.0, 28.0, 28.0
-H = DECK / 18.5  # model units per metre upwards (the deck stands 18.5 m above the water)
-
+LENGTH_UNITS = 256.0
+LENGTH_M = 304.0  # nimitz.blend's bow to stern (m): LENGTH_UNITS for it (catapult::WU_PER_M)
+DECK = 17.0  # flight deck height (model units)
+DECK_M = 17.17  # its height above the waterline in nimitz.blend (m)
 MAX_DIST = 32769
-RADIUS = 514
 
-HULL = Ramp(226, 233)
-DECK_PAINT = 236
-DECK_EDGE = Ramp(230, 236)
-ISLAND = Ramp(225, 232)
-GLASS = Ramp(144, 145)
-ELEVATOR = 234
+# Paint roles of nimitz.blend (its materials' colour bytes) -> paints.
+PAINTS = {
+    226: Ramp(225, 232),  # hull and island haze grey
+    230: Ramp(229, 235),  # mid grey: fittings, doors
+    236: Ramp(236, 238),  # flight deck
+    239: 239,  # black
+    219: Ramp(218, 222),  # red antifouling
+    224: Ramp(224, 227),  # white
+    199: Ramp(199, 201),  # yellow
+    150: 150,  # window glass: the classic window colour (dark by day, amber at night)
+}
+# The deck's painted lines by day, and lit at night (the palette's ramps go dark at night; these
+# fixed colours do not). The hull-grey paint (the stern's round-down, the bow catapults) and black
+# are left out at night.
+MARK_DAY = {224: 224, 226: 226, 230: 230, 199: 199, 219: 215, 239: 239}
+MARK_NIGHT = {224: 7, 230: 7, 199: 19, 219: 13}
+BLACK_ROLE, HULL_ROLE = 239, 226
 WAKE = 57
-RED = 146
-LIGHT = 148
-# Deck markings by day and lit at night: centre lines, and the foul lines and catapults.
-MARK_DAY, MARK_DAY2 = 230, 203
-MARK_NIGHT, MARK_NIGHT2 = 7, 19
+RED = 146  # masthead lights, always lit
+LIGHT = 148  # deck and island lights
+# The hangar inside the hull (m: half breadth, from and to aft-fore, from and to up): the source's
+# hangar walls face away from the openings (the renderer culls back faces), so a dark box inside
+# them is what shows through the elevator openings.
+HANGAR = (15.5, -128.0, 48.0, 5.0, 16.6)
+HANGAR_PAINT = Ramp(236, 239)
 
-# Deck outline (m aft of the bow, m to starboard), starboard side then port side, bow to stern:
-# a square bow, the angled deck's ramp jutting out to port a third of the way aft, the straight
-# sides and the slanted stern.
-DECK_STBD = [(0, 17), (71, 25), (103, 40), (268, 40), (319, 24)]
-DECK_PORT = [(0, -17), (85, -25), (103, -50), (148, -40), (268, -40), (333, -24)]
-# The hull at the waterline and under the deck: (m aft, half beam m), symmetric.
-WATERLINE = [(4, 0), (22, 9), (65, 18), (110, 22), (230, 22), (290, 17), (318, 12)]
-HULL_UNDER = [(1, 0), (20, 14), (75, 24), (110, 34), (260, 34), (300, 22), (325, 12)]
-# Elevators: (m aft from, to, m from, to across).
-ELEVATORS = [(120, 140, 28, 39), (160, 180, 28, 39), (240, 260, 28, 39), (160, 180, -40, -29)]
-# Catapults: (m aft, m across) start and end.
-CATAPULTS = [((8, -8), (90, -11)), ((8, 8), (90, 10)), ((110, -34), (185, -36)), ((115, -22), (190, -26))]
-# The angled deck's centre line and its edges (landing area), stern to forward end.
-LANDING = ((322, -2), (140, -32))
+class Frame:
+    """nimitz.blend's metres (bow +y, starboard +x, waterline z 0) to model units."""
+
+    def __init__(self):
+        self.u = LENGTH_UNITS / LENGTH_M
+        self.h = DECK / DECK_M
+
+    def __call__(self, p):
+        z = p.z * self.h if p.z <= DECK_M else DECK + (p.z - DECK_M) * self.u
+        return Vector((p.x * self.u, p.y * self.u, z))
 
 
-def _parallel(line, offset):
-    """`line` moved `offset` m to the ship's starboard (negative: to port)."""
-    (s0, x0), (s1, x1) = line
-    ds, dx = s1 - s0, x1 - x0
-    n = math.hypot(ds, dx)
-    ps, px = dx / n, -ds / n  # to starboard for a line running forward
-    return ((s0 + ps * offset, x0 + px * offset), (s1 + ps * offset, x1 + px * offset))
+def load():
+    """The source objects (appended from nimitz.blend): {name: object}."""
+    with bpy.data.libraries.load(SOURCE) as (src, dst):
+        dst.objects = [n for n in src.objects if n.startswith("nimitz")]
+    return {ob.name: ob for ob in dst.objects}
 
 
-# The landing area's edges, parallel to its centre line.
-FOUL_PORT = _parallel(LANDING, -9.0)
-FOUL_STBD = _parallel(LANDING, 9.0)
-ISLAND_AT = (193, 228, 31, 39)  # m aft from, to, m across from, to
-
-
-def P(s, x, z):
-    """A point: s m aft of the bow, x m to starboard, z model units up."""
-    return Vector((x * U, 240.0 - s * U, z))
-
-
-def ring(points, z, half=None):
-    """Points of an outline at height z; with `half`, a symmetric half outline mirrored."""
-    if half is not None:
-        right = [P(s, b, z) for s, b in half]
-        left = [P(s, -b, z) for s, b in reversed(half) if b > 0]
-        return right + left
-    return [P(s, x, z) for s, x in points]
-
-
-def deck_outline(z):
-    return ring(DECK_STBD + list(reversed(DECK_PORT)), z)
-
-
-def ship():
+def faces(ob, frame, paints, lift=0.0, skip=None):
+    """Geo of a source mesh's faces, each painted by its material's role (but those `skip`
+    takes: role, middle (m))."""
     g = Geo()
-    centre = P(160, 0, 14)
-    # Hull: from the waterline flaring out to under the deck, a transom at the stern.
-    lo = ring(None, 0.0, WATERLINE)
-    hi = ring(None, HULL_TOP, HULL_UNDER)
-    n = len(lo)
-    for i in range(n):
-        j = (i + 1) % n
-        if (i, j) == (len(WATERLINE) - 1, len(WATERLINE)):
-            g.face([lo[i], lo[j], hi[j], hi[i]], HULL.hi, centre)
+    me = ob.data
+    roles = [int(m.name[4:7]) for m in me.materials]
+    for p in me.polygons:
+        paint = paints.get(roles[p.material_index])
+        if paint is None or (skip and skip(roles[p.material_index], p.center)):
             continue
-        g.face([lo[i], lo[j], hi[j], hi[i]], HULL, centre)
-    # The flight deck: a slab overhanging the hull, its edges and underside.
-    top, under = deck_outline(DECK), deck_outline(DECK_UNDER)
-    g.face(top, DECK_PAINT, centre)
-    g.face(under, HULL.hi, P(160, 0, 40))
-    for i in range(len(top)):
-        j = (i + 1) % len(top)
-        g.face([under[i], under[j], top[j], top[i]], DECK_EDGE, centre)
-    # Elevators, a shade lighter, a hair above the deck.
-    for s0, s1, x0, x1 in ELEVATORS:
-        g.face([P(s0, x0, DECK + 0.05), P(s0, x1, DECK + 0.05), P(s1, x1, DECK + 0.05), P(s1, x0, DECK + 0.05)],
-               ELEVATOR, centre)
-    island(g)
+        pts = [frame(me.vertices[i].co) + Vector((0, 0, lift)) for i in p.vertices]
+        g.face(pts, paint)
     return g
 
 
-def island(g):
-    """The island: a base block, the bridge levels with their window bands, the mast."""
-    s0, s1, x0, x1 = ISLAND_AT
-    levels = [(s0, s1, x0, x1, 0, 9), (s0 + 4, s1 - 2, x0 + 1, x1 - 0.5, 9, 15),
-              (s0 + 6, s1 - 6, x0 + 1.5, x1 - 1, 15, 19)]
-    for a, b, c, d, z0, z1 in levels:
-        z0, z1 = DECK + z0 * H, DECK + z1 * H
-        box = [[P(a, c, z0), P(a, d, z0), P(a, d, z1), P(a, c, z1)],
-               [P(a, d, z0), P(b, d, z0), P(b, d, z1), P(a, d, z1)],
-               [P(b, d, z0), P(b, c, z0), P(b, c, z1), P(b, d, z1)],
-               [P(b, c, z0), P(a, c, z0), P(a, c, z1), P(b, c, z1)],
-               [P(a, c, z1), P(a, d, z1), P(b, d, z1), P(b, c, z1)]]
-        mid = P((a + b) / 2, (c + d) / 2, (z0 + z1) / 2)
-        for f in box:
-            g.face(f, ISLAND, mid)
-        # A window band round the top of each level.
-        w0, w1 = z1 - (z1 - z0) * 0.35, z1 - (z1 - z0) * 0.12
-        lift = 0.06
-        for (p, q) in (((a, c), (a, d)), ((a, d), (b, d)), ((b, c), (a, c))):
-            pa, pb = P(p[0], p[1], 0), P(q[0], q[1], 0)
-            out = (pa + pb) / 2 - P((a + b) / 2, (c + d) / 2, 0)
-            out = out.normalized() * lift
-            band = [Vector((pa.x, pa.y, w0)) + out, Vector((pb.x, pb.y, w0)) + out,
-                    Vector((pb.x, pb.y, w1)) + out, Vector((pa.x, pa.y, w1)) + out]
-            g.face(band, GLASS, mid)
-    # Mast with its yard and radar.
-    top = DECK + 19 * H
-    m = P((s0 + s1) / 2 + 2, (x0 + x1) / 2, top)
-    g.line(m, m + Vector((0, 0, 14 * H)), ISLAND.hi)
-    g.line(m + Vector((-5, 0, 10 * H)), m + Vector((5, 0, 10 * H)), ISLAND.hi)
-    g.face2([m + Vector((-4, -1, 5 * H)), m + Vector((4, -1, 5 * H)), m + Vector((4, -1, 8 * H)), m + Vector((-4, -1, 8 * H))],
-            ISLAND)
+def hangar(frame):
+    x, y0, y1, z0, z1 = HANGAR
+    return mklib.block(-x, x, y0, y1, z0, z1, HANGAR_PAINT).transformed(frame)
 
 
-def markings(day):
-    """Deck lines: the landing area's centre line, its foul lines and the catapult tracks."""
+# The angled deck's painted lines the landing lights follow: a rough centre line (m, stern end
+# and forward end) and the lines' offsets from it (m to starboard: the port foul line, the
+# centre line, the starboard foul line). `landing_lines` fits each to the paint.
+LANDING_AXIS = (Vector((4.5, -148.0)), Vector((-27.0, 55.0)))
+LANDING_OFFSETS = (-8.5, 1.0, 11.5)
+LIGHTS_PER_LINE = 16
+
+
+def landing_lines(marks):
+    """The landing area's painted lines (stern end, forward end; m, at the deck), fitted to the
+    deck's paint: each line's mean offset from the rough axis, over the length it is painted."""
+    a, b = LANDING_AXIS
+    along = (b - a).normalized()
+    side = Vector((along.y, -along.x))  # to starboard
+    pts = [(marks.matrix_world @ v.co).xy for v in marks.data.vertices]
+    lines = []
+    for off in LANDING_OFFSETS:
+        near = [((p - a).dot(along), (p - a).dot(side)) for p in pts]
+        near = [(t, o) for t, o in near if abs(o - off) < 2.0 and t > -10.0]
+        o = sum(o for _, o in near) / len(near)
+        t0, t1 = min(t for t, _ in near), max(t for t, _ in near)
+        ends = [a + along * t + side * o for t in (t0 + 2.0, t1 - 2.0)]
+        lines.append(tuple(Vector((e.x, e.y, DECK_M)) for e in ends))
+    return lines
+
+
+# The catapults' tracks (m: the shuttle's start, the track's forward end): the bow's two where
+# the source paints them (both starting 16.5 m further forward: the starboard one's jet blast
+# deflector clears the elevator aft of it), the waist's two along the angled deck (the source
+# paints only the bow's). Keep in step with stealth_sim::catapult's `TRACKS`. Each is a dark
+# groove between steel strips, all four alike: the source's own paint of the bow's two
+# (`SOURCE_TRACKS`) is left out (`source_track`).
+CATAPULTS = (
+    ((15.2, 44.6), (5.8, 148.0)),
+    ((-5.1, 44.2), (-5.1, 148.0)),
+    ((-9.3, -33.4), (-22.3, 50.6)),
+    ((-17.6, -44.9), (-30.6, 39.1)),
+)
+# (offset to starboard, half width, paint role) of a track's strips (m).
+TRACK_STRIPS = ((0.0, 0.2, BLACK_ROLE), (-0.36, 0.16, HULL_ROLE), (0.36, 0.16, HULL_ROLE))
+# The tracks at night: the grey and black ramps go darker than the deck then, these fixed
+# colours (black, the dim grey) keep the groove and its steel strips apart from it.
+TRACK_NIGHT = {BLACK_ROLE: 0, HULL_ROLE: 8}
+# The source's own bow tracks (its hull-grey paint this close to theirs, m) give way to these.
+SOURCE_TRACKS = (((16.7, 28.2), (5.8, 148.0)), ((-5.1, 27.7), (-5.1, 148.0)))
+SOURCE_TRACK_M = 1.5
+
+
+def source_track(role, c):
+    """Whether a deck mark (its role, middle) is the source's paint of a bow catapult's track."""
+    if role != HULL_ROLE:
+        return False
+    for a, b in SOURCE_TRACKS:
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        t = max(0.0, min(1.0, (c.xy - a).dot(d) / d.length_squared))
+        if (a + d * t - c.xy).length < SOURCE_TRACK_M:
+            return True
+    return False
+
+
+def catapult_tracks(frame, paints, lift):
+    """The catapults' tracks, as the deck's marks (`paints`: the day's or the
+    night's colours of the roles; a role without one is not painted)."""
     g = Geo()
-    a, b = (MARK_DAY, MARK_DAY2) if day else (MARK_NIGHT, MARK_NIGHT2)
-    z = DECK + 0.08
-    g.line(P(*LANDING[0], z), P(*LANDING[1], z), a)
-    g.line(P(0, 0, z), P(140, 0, z), a)
-    for p, q in (FOUL_PORT, FOUL_STBD) + tuple(CATAPULTS):
-        g.line(P(*p, z), P(*q, z), b)
-    for s0, s1, x0, x1 in ELEVATORS:
-        for p, q in (((s0, x0), (s1, x0)), ((s0, x1), (s1, x1)), ((s0, x0), (s0, x1)), ((s1, x0), (s1, x1))):
-            g.line(P(*p, z), P(*q, z), b)
+    for a, b in CATAPULTS:
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        n = Vector((d.y, -d.x))
+        for off, w, role in TRACK_STRIPS:
+            paint = paints.get(role)
+            if paint is None:
+                continue
+            pts = [a + n * (off - w), a + n * (off + w), b + n * (off + w), b + n * (off - w)]
+            pts = [frame(Vector((p.x, p.y, DECK_M))) + Vector((0, 0, lift)) for p in pts]
+            below = sum(pts, Vector()) / 4 - Vector((0, 0, 1))
+            g.face(pts, paint, below)
     return g
 
 
-def deck_lights():
+def deck_lights(frame, marks):
     pts = []
-    z = DECK + 0.1
-    for (p, q) in (LANDING, FOUL_PORT, FOUL_STBD):
-        for k in range(16):
-            t = k / 15
-            pts.append(P(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z))
+    for p, q in landing_lines(marks):
+        for k in range(LIGHTS_PER_LINE):
+            pts.append(frame(p.lerp(q, k / (LIGHTS_PER_LINE - 1))) + Vector((0, 0, 0.1)))
     return pts
 
 
-def wake():
+def wake(stern):
+    """The wake behind the stern (drawn for a 480 unit ship, scaled to this one)."""
+    k = LENGTH_UNITS / 480.0
     g = Geo()
     for sx in (-1, 1):
-        g.line(P(328, sx * 12, 0.0), P(328 + 190, sx * 34, 0.0), WAKE)
-        g.line(P(328, sx * 6, 0.0), P(328 + 150, sx * 14, 0.0), WAKE)
+        g.line((sx * 17 * k, stern, 0.0), (sx * 49 * k, stern - 270 * k, 0.0), WAKE)
+        g.line((sx * 9 * k, stern, 0.0), (sx * 20 * k, stern - 215 * k, 0.0), WAKE)
     return g
 
 
-def planes(geo, flip):
-    """Collision planes of the ship below the flight deck (glTF frame: x, z up, -y)."""
+def planes(geo):
+    """Collision planes of the ship up to the flight deck (glTF frame: x, z up, -y)."""
     bm = bmesh.new()
     for pts, _ in geo.faces:
         for p in pts:
             if p.z <= DECK + 0.01:
-                q = flip(p)
-                bm.verts.new((q.x, q.z, -q.y))
+                bm.verts.new((p.x, p.z, -p.y))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.5)
     bmesh.ops.convex_hull(bm, input=bm.verts)
+    # Merge the hull's nearly coplanar facets: a few dozen planes are enough.
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(6.0), verts=bm.verts, edges=bm.edges)
     bm.faces.ensure_lookup_table()
     out, seen = [], set()
     for f in bm.faces:
         n = f.normal.normalized()
-        d = -n.dot(f.verts[0].co)
+        d = -n.dot(f.calc_center_median())
         key = tuple(round(v, 3) for v in (*n, d / 100))
         if key in seen:
             continue
@@ -236,53 +259,106 @@ def planes(geo, flip):
     return out
 
 
-def orientation(lod):
-    """+1 if the old model's bow points along +y (its wake trails to -y), else -1."""
-    ys = []
-    for ob in [lod] + list(lod.children_recursive):
-        if ob.type == "MESH":
-            ys += [(ob.matrix_world @ v.co).y for v in ob.data.vertices]
-    return 1 if min(ys) < -300 else -1
+def group(lod, name, conds):
+    g = bpy.data.objects.new(name, None)
+    g["conds"] = conds
+    for col in lod.users_collection:
+        col.objects.link(g)
+    g.parent = lod
+    return g
 
 
-def build(blend):
-    mklib.load_palette(os.path.join(ROOT, "assets", "palettes", f"tod_{blend}.ron"))
+def turned(root, name):
+    """A copy of the model `root` named `name`, sharing its meshes, its detail level turned half
+    round (the bow the other way)."""
+
+    def copy(ob, parent):
+        c = ob.copy()
+        c.name = name + ob.name[len(root.name):]
+        for col in ob.users_collection:
+            col.objects.link(c)
+        c.parent = parent
+        for k in list(ob.children):
+            if k is not c:
+                copy(k, c)
+        return c
+
+    new = copy(root, None)
+    for lod in new.children:
+        lod.rotation_euler.z = math.pi
+    return new
+
+
+def build_models():
+    """The ship, both ways round, in carrier.glb."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    # The colours of the materials as seen in Blender; the game paints by colour index.
+    mklib.load_palette(os.path.join(ROOT, "assets", "palettes", "tod_cuba.ron"))
+    src = load()
+    body, marks = src["nimitz"], src["nimitz_marks"]
+    frame = Frame()
+    ship = faces(body, frame, PAINTS)
+    ship.add(hangar(frame))
+    day = faces(marks, frame, MARK_DAY, 0.06, source_track).add(catapult_tracks(frame, MARK_DAY, 0.1))
+    night = faces(marks, frame, MARK_NIGHT, 0.06, source_track).add(catapult_tracks(frame, TRACK_NIGHT, 0.1))
+    lights = {LIGHT: deck_lights(frame, marks)}
+    for name, ob in src.items():
+        if name.startswith("nimitz_lights_"):
+            lights.setdefault(int(name[-3:]), []).extend(frame(v.co) for v in ob.data.vertices)
+    # The red light on the masthead (burning by day too): the ship's highest point.
+    masthead = [max((p for f, _ in ship.faces for p in f), key=lambda p: p.z) + Vector((0, 0, 0.5))]
+    stern = min(p.y for f, _ in ship.faces for p in f)
+    trail = wake(stern)
+    radius = math.ceil(max(heli.radius(ship), max(Vector(p).length for segs in trail.lines.values() for s in segs for p in s)))
+    for ob in src.values():
+        bpy.data.objects.remove(ob)
+
+    root = bpy.data.objects.new(MODELS[1], None)
+    bpy.context.scene.collection.objects.link(root)
+    root["attr"] = ATTR
+    root["lod_dists"] = [MAX_DIST]
+    # One detail level, drawn at every distance.
+    lod = heli.mesh_with_lines(root, f"{root.name}_lod0", ship)
+    lod["max_dist"] = MAX_DIST
+    lod["radius"] = radius
+    lod["planes"] = planes(ship)
+    for c, segs in trail.lines.items():
+        ln = f"{lod.name}_lines_pal_{c:03}"
+        mklib.link_child(lod, ln, mklib.lines_mesh(ln, segs, c))
+    dn = f"{lod.name}_dots_pal_{RED:03}"
+    mklib.link_child(lod, dn, mklib.points_mesh(dn, masthead, RED))
+    heli.lights(lod, 10, lights)
+    for value, geo in ((0, day), (1, night)):
+        g = group(lod, f"{lod.name}_s11v{value}", [[11, value]])
+        mn = f"{g.name}_marks"
+        mklib.link_child(g, mn, mklib.faces_mesh(mn, geo))
+    turned(root, MODELS[-1])
+    print(f"{OUT}: {len(ship.faces)} faces, {len(day.faces)} marks, {len(lod['planes'])} planes, radius {radius}")
+    bpy.ops.export_scene.gltf(
+        filepath=OUT, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,
+        export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,
+        use_mesh_edges=True, use_mesh_vertices=True,
+    )
+
+
+def refer(blend):
+    """The theater master's carriers become references to carrier.glb's models."""
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "assets-src", "blend", f"{blend}.blend"))
-    for name in CARRIERS[blend]:
+    bow, names = CARRIERS[blend]
+    for name in names:
         root = bpy.data.objects[name]
-        lod = bpy.data.objects[f"{name}_lod0"]
-        bow = orientation(lod)
-        flip = (lambda p: p) if bow > 0 else (lambda p: Vector((-p.x, -p.y, p.z)))
-        # One detail level, drawn at every distance.
         for c in list(root.children):
             mklib.delete_tree(c)
-        root["lod_dists"] = [MAX_DIST]
-        keep = {"max_dist": MAX_DIST, "radius": RADIUS}
-        geo = ship().transformed(flip)
-        lod = heli.mesh_with_lines(root, f"{name}_lod0", geo)
-        for k, v in keep.items():
-            lod[k] = v
-        lod["planes"] = planes(ship(), flip)
-        w = wake().transformed(flip)
-        for c, segs in w.lines.items():
-            ln = f"{lod.name}_lines_pal_{c:03}"
-            mklib.link_child(lod, ln, mklib.lines_mesh(ln, segs, c))
-        mast = flip(P((ISLAND_AT[0] + ISLAND_AT[1]) / 2 + 2, (ISLAND_AT[2] + ISLAND_AT[3]) / 2, DECK + 33 * H))
-        dn = f"{lod.name}_dots_pal_{RED:03}"
-        mklib.link_child(lod, dn, mklib.points_mesh(dn, [mast], RED))
-        heli.lights(lod, 10, {LIGHT: [flip(p) for p in deck_lights()]})
-        for value, day in ((0, True), (1, False)):
-            group = bpy.data.objects.new(f"{lod.name}_s11v{value}", None)
-            group["conds"] = [[11, value]]
-            for col in lod.users_collection:
-                col.objects.link(group)
-            group.parent = lod
-            for c, segs in markings(day).transformed(flip).lines.items():
-                ln = f"{group.name}_lines_pal_{c:03}"
-                mklib.link_child(group, ln, mklib.lines_mesh(ln, segs, c))
-        print(f"{name}: bow {'+' if bow > 0 else '-'}y, {len(geo.faces)} faces, {len(lod['planes'])} planes")
+        if "lod_dists" in root:
+            del root["lod_dists"]
+        root["ref"] = MODELS[bow]
+        print(f"{name}: {MODELS[bow]}")
+    for m in list(bpy.data.materials):
+        if m.users == 0 and not m.name.startswith("pal_"):
+            bpy.data.materials.remove(m)
     bpy.ops.wm.save_mainfile()
 
 
-for blend in CARRIERS:
-    build(blend)
+build_models()
+for blend in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else CARRIERS:
+    refer(blend)

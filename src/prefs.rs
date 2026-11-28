@@ -42,12 +42,19 @@ pub struct Prefs {
     pub roe: u8,
     pub kind: MissionKind,
     pub opponents: u8,
+    /// Single missions: free flight (no enemy).
+    pub free_flight: bool,
+    /// Single missions: the enemy's air defences and fighters, a SEAD package.
+    pub air_defences: stealth_mission::Amount,
+    pub enemy_aircraft: stealth_mission::Amount,
+    pub sead: bool,
     pub lockheed: bool,
     pub friendly_fire: bool,
     pub airframe_losses: bool,
     pub ai_missions: bool,
     pub weather: Option<Sky>,
     pub cloud_cover: Option<u8>,
+    pub wind: Option<stealth_mission::WindLevel>,
     pub start_hour: Option<u8>,
     pub moon: Option<u8>,
     pub no_crashes: bool,
@@ -58,6 +65,8 @@ pub struct Prefs {
     pub realistic_terrain: bool,
     pub realistic_ai_flight: bool,
     pub tacview: bool,
+    /// An AI wingman comes along on single, career and campaign missions.
+    pub wingman: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
@@ -68,6 +77,8 @@ pub struct Prefs {
     pub local_lights: bool,
     pub cloud_quality: crate::weather::CloudQuality,
     pub vr_auto_detail: bool,
+    pub scenery_distance: f32,
+    pub city_light_distance: f32,
     pub continuous_time: bool,
     #[serde(default)]
     pub sun_moon: bool,
@@ -117,17 +128,22 @@ pub struct Prefs {
     pub language: Option<stealth_i18n::Language>,
     pub effects: crate::effects::Effects,
     /// 0: saved before the Steam Frame's default effects (`Effects::HEAVY_EFFECTS_OFF`), 1:
-    /// after.
+    /// after, 2: after its default billboard clouds, 3: after its reflections were turned on.
     #[serde(default)]
     pub effects_version: u32,
     pub gif_scale: u8,
     pub gif_fps: u8,
     pub hmd_mode: crate::hmd::HmdMode,
     pub hud_colour: crate::cockpit3d::hud_glass::HudColour,
+    pub vsync: bool,
+    pub fps_cap: u16,
+    pub ui_scale: f32,
+    pub radio_ducking: f32,
+    pub kill_cam: bool,
 }
 
 const VR_SCALE_VERSION: u32 = 2;
-const EFFECTS_VERSION: u32 = 1;
+const EFFECTS_VERSION: u32 = 3;
 
 impl Default for Prefs {
     fn default() -> Self {
@@ -137,12 +153,17 @@ impl Default for Prefs {
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
+            free_flight: menu.free_flight,
+            air_defences: menu.air_defences,
+            enemy_aircraft: menu.enemy_aircraft,
+            sead: menu.sead,
             lockheed: menu.lockheed,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
             weather: menu.weather,
             cloud_cover: menu.cloud_cover,
+            wind: menu.wind,
             start_hour: menu.start_hour,
             moon: menu.moon,
             no_crashes: false,
@@ -153,6 +174,7 @@ impl Default for Prefs {
             realistic_terrain: true,
             realistic_ai_flight: true,
             tacview: false,
+            wingman: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
@@ -165,6 +187,8 @@ impl Default for Prefs {
             local_lights: false,
             cloud_quality: Default::default(),
             vr_auto_detail: true,
+            scenery_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
+            city_light_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
             continuous_time: true,
             sun_moon: true,
             classic_cockpit: false,
@@ -211,6 +235,11 @@ impl Default for Prefs {
             gif_fps: crate::gif_recorder::DEFAULT_FRAME_RATE,
             hmd_mode: Default::default(),
             hud_colour: Default::default(),
+            vsync: true,
+            fps_cap: 0,
+            ui_scale: 1.0,
+            radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
+            kill_cam: false,
         }
     }
 }
@@ -231,14 +260,28 @@ impl Prefs {
             self.vr_cockpit_scale = DEFAULT_VR_COCKPIT_SCALE;
             self.vr_scale_version = VR_SCALE_VERSION;
         }
-        if self.effects_version < EFFECTS_VERSION {
-            if crate::effects::HEAVY_EFFECTS_OFF {
-                self.effects.mist = false;
-                self.effects.cloud_shadows = false;
-                self.effects.vapour = false;
-            }
-            self.effects_version = EFFECTS_VERSION;
+        if self.effects_version < 1 && crate::effects::HEAVY_EFFECTS_OFF {
+            self.effects.mist = false;
+            self.effects.cloud_shadows = false;
+            self.effects.vapour = false;
         }
+        // The billboard clouds, the Steam Frame's own default since version 2.
+        if self.effects_version < 2
+            && crate::effects::HEAVY_EFFECTS_OFF
+            && self.cloud_quality == crate::weather::CloudQuality::Auto
+        {
+            self.cloud_quality = crate::weather::CloudQuality::Billboard;
+        }
+        // The reflections, on by default on the Steam Frame since version 3 (saved off as its
+        // earlier default).
+        if self.effects_version < 3
+            && crate::effects::HEAVY_EFFECTS_OFF
+            && !crate::effects::REFLECTIONS_OFF
+        {
+            self.effects.glass = true;
+            self.effects.water = true;
+        }
+        self.effects_version = EFFECTS_VERSION;
     }
 
     pub fn from_state(menu: &MenuState, s: &Settings) -> Self {
@@ -247,12 +290,17 @@ impl Prefs {
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
+            free_flight: menu.free_flight,
+            air_defences: menu.air_defences,
+            enemy_aircraft: menu.enemy_aircraft,
+            sead: menu.sead,
             lockheed: menu.lockheed,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
             weather: menu.weather,
             cloud_cover: menu.cloud_cover,
+            wind: menu.wind,
             start_hour: menu.start_hour,
             moon: menu.moon,
             no_crashes: s.no_crashes,
@@ -263,6 +311,7 @@ impl Prefs {
             realistic_terrain: s.realistic_terrain,
             realistic_ai_flight: s.realistic_ai_flight,
             tacview: s.tacview,
+            wingman: s.wingman,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
@@ -273,6 +322,8 @@ impl Prefs {
             local_lights: s.local_lights,
             cloud_quality: s.cloud_quality,
             vr_auto_detail: s.vr_auto_detail,
+            scenery_distance: s.scenery_distance,
+            city_light_distance: s.city_light_distance,
             continuous_time: s.continuous_time,
             sun_moon: s.sun_moon,
             classic_cockpit: s.classic_cockpit,
@@ -319,6 +370,11 @@ impl Prefs {
             gif_fps: s.gif_fps,
             hmd_mode: s.hmd_mode,
             hud_colour: s.hud_colour,
+            vsync: s.vsync,
+            fps_cap: s.fps_cap,
+            ui_scale: s.ui_scale,
+            radio_ducking: s.radio_ducking,
+            kill_cam: s.kill_cam,
         }
     }
 
@@ -328,12 +384,16 @@ impl Prefs {
         menu.roe = self.roe.min(2);
         menu.kind = self.kind;
         menu.opponents = self.opponents.min(3);
+        menu.free_flight = self.free_flight;
+        (menu.air_defences, menu.enemy_aircraft, menu.sead) =
+            (self.air_defences, self.enemy_aircraft, self.sead);
         menu.lockheed = self.lockheed;
         menu.friendly_fire = self.friendly_fire;
         menu.airframe_losses = self.airframe_losses;
         menu.ai_missions = self.ai_missions;
         menu.weather = self.weather;
         menu.cloud_cover = self.cloud_cover.map(|c| c.min(100));
+        menu.wind = self.wind;
         menu.start_hour = self.start_hour.map(|h| h.min(23));
         menu.moon = self.moon.map(|m| m % 8);
         menu.player_name = self.player_name.clone();
@@ -355,6 +415,7 @@ impl Prefs {
         s.realistic_ai_flight &= self.realistic_ai_flight;
         s.realistic_damage |= self.realistic_damage;
         s.tacview |= self.tacview;
+        s.wingman |= self.wingman;
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
@@ -363,8 +424,14 @@ impl Prefs {
         s.msaa &= self.msaa;
         s.shadows |= self.shadows;
         s.local_lights |= self.local_lights;
-        s.cloud_quality = self.cloud_quality;
+        if !std::env::args().any(|a| a == "--clouds") {
+            s.cloud_quality = self.cloud_quality;
+        }
         s.vr_auto_detail &= self.vr_auto_detail;
+        let distances = crate::settings::SCENERY_DISTANCE_RANGE;
+        s.scenery_distance = self.scenery_distance.clamp(*distances.start(), *distances.end());
+        s.city_light_distance =
+            self.city_light_distance.clamp(*distances.start(), *distances.end());
         s.continuous_time |= self.continuous_time;
         s.sun_moon |= self.sun_moon;
         s.classic_cockpit |= self.classic_cockpit;
@@ -410,6 +477,16 @@ impl Prefs {
         s.gif_fps = self.gif_fps.clamp(1, 50);
         s.hmd_mode = self.hmd_mode;
         s.hud_colour = self.hud_colour;
+        // --novsync stays off.
+        s.vsync &= self.vsync;
+        if !std::env::args().any(|a| a == "--fps-cap") {
+            s.fps_cap =
+                if crate::settings::FPS_CAPS.contains(&self.fps_cap) { self.fps_cap } else { 0 };
+        }
+        let scales = crate::settings::UI_SCALE_RANGE;
+        s.ui_scale = self.ui_scale.clamp(*scales.start(), *scales.end());
+        s.radio_ducking = self.radio_ducking.clamp(0.0, 1.0);
+        s.kill_cam |= self.kill_cam;
         if !std::env::args().any(|a| a == "--effects") {
             s.effects = self.effects;
         }
@@ -432,6 +509,8 @@ impl Prefs {
         self.local_lights = s.local_lights;
         self.cloud_quality = s.cloud_quality;
         self.vr_auto_detail = s.vr_auto_detail;
+        self.scenery_distance = s.scenery_distance;
+        self.city_light_distance = s.city_light_distance;
         self.continuous_time = s.continuous_time;
         self.sun_moon = s.sun_moon;
         self.classic_cockpit = s.classic_cockpit;
@@ -458,6 +537,7 @@ impl Prefs {
         self.atc_vary_station = s.atc_vary_station;
         self.vr_cockpit_scale = s.vr_cockpit_scale;
         self.tacview = s.tacview;
+        self.wingman = s.wingman;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
@@ -475,6 +555,11 @@ impl Prefs {
         self.gif_fps = s.gif_fps;
         self.hmd_mode = s.hmd_mode;
         self.hud_colour = s.hud_colour;
+        self.vsync = s.vsync;
+        self.fps_cap = s.fps_cap;
+        self.ui_scale = s.ui_scale;
+        self.radio_ducking = s.radio_ducking;
+        self.kill_cam = s.kill_cam;
     }
 
     /// The OPTIONS menus' settings of `s`, to compare.
@@ -544,6 +629,8 @@ mod tests {
         s.rwr_volume = 0.5;
         s.rwr_tones = crate::sound::RwrTones::Detect;
         s.classic_hud = true;
+        s.scenery_distance = 18_000.0;
+        s.city_light_distance = 30_000.0;
         let p: Prefs =
             serde_json::from_str(&serde_json::to_string(&Prefs::options(&s)).unwrap()).unwrap();
         let mut back = Settings::from_args();
@@ -552,6 +639,17 @@ mod tests {
         let old: Prefs = serde_json::from_str("{}").unwrap();
         assert_eq!((old.master_volume, old.engine_low_pass), (1.0, true));
         assert_eq!((old.rwr_volume, old.rwr_tones), (1.0, crate::sound::RwrTones::All));
+        assert_eq!((old.scenery_distance, old.city_light_distance), (7000.0, 7000.0));
+    }
+
+    #[test]
+    fn scenery_distances_are_clamped_when_loaded() {
+        let p: Prefs =
+            serde_json::from_str(r#"{"scenery_distance": 1000000, "city_light_distance": -1}"#)
+                .unwrap();
+        let mut s = Settings::from_args();
+        p.apply(&mut MenuState::default(), &mut s);
+        assert_eq!((s.scenery_distance, s.city_light_distance), (30_000.0, 7000.0));
     }
 
     #[test]

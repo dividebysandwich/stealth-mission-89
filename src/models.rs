@@ -11,7 +11,7 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
 use bevy::prelude::*;
 
 use crate::palette::{Palette, index_from_name};
-use crate::palette_material::{LEVEL_AIRCRAFT, PaletteMaterial, TAG_WARM, mesh_tag};
+use crate::palette_material::{LEVEL_AIRCRAFT, PaletteMaterial, TAG_HOT, TAG_WARM, mesh_tag};
 use bevy::mesh::MeshTag;
 
 /// Largest tile object counted as warm in the FLIR picture (metres across / high): buildings
@@ -27,7 +27,7 @@ impl Plugin for ModelsPlugin {
             .init_resource::<ModelGlobals>()
             .add_systems(
                 PostUpdate,
-                (update_camera_distance, apply_model_state)
+                (update_camera_distance, apply_model_state, lower_runway_marks)
                     .chain()
                     .before(bevy::transform::TransformSystems::Propagate),
             )
@@ -41,14 +41,8 @@ impl Plugin for ModelsPlugin {
 /// 17 = rotor angle, 18/19/20 = aircraft anti-collision lights lit (`sim_render::anticollision`),
 /// 21/22 = a swing wing's right and left outer wing swept back (`aircraft::WING_SLOTS`).
 /// Angles use a 16-bit binary angle (0x10000 = 360 degrees).
-#[derive(Component, Debug, Clone)]
+#[derive(Component, Debug, Clone, Default)]
 pub struct ModelState(pub [i16; 32]);
-
-impl Default for ModelState {
-    fn default() -> Self {
-        Self([0; 32])
-    }
-}
 
 /// Global state slot values added to every model's own slots: the continuously turning angles
 /// of slots 15/16 (radar antennas) and 17 (rotors), driven in flight.
@@ -221,6 +215,46 @@ pub struct CondNode {
     pub conds: Vec<(usize, i16)>,
 }
 
+/// An airbase's runway markings (the `_s11v0` day and `_s11v1` night layers of its two finest
+/// levels, tools/models/runway_marks.py): drawn `MARKS_Y` model units over the asphalt to stay clear
+/// of it from afar, they are lowered to just above it as the camera comes close, so they lie
+/// on the runway instead of floating over it. Their footprint (model x, z).
+#[derive(Component)]
+pub struct RunwayMarks {
+    min: Vec2,
+    max: Vec2,
+}
+
+/// The markings' height in the model and the one they are lowered to (model units; the asphalt
+/// is at 0 to 0.06).
+const MARKS_Y: f32 = 0.45;
+const MARKS_LOW_Y: f32 = 0.08;
+/// Within this distance (metres) of the markings they are fully lowered, beyond the second
+/// fully raised.
+const MARKS_NEAR_M: f32 = 300.0;
+const MARKS_FAR_M: f32 = 1500.0;
+
+/// Moves the runway markings down near the camera (`RunwayMarks`).
+fn lower_runway_marks(
+    cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
+    mut marks: Query<(&RunwayMarks, &GlobalTransform, &mut Transform)>,
+) {
+    let Some((_, cam)) = cameras.iter().find(|(c, _)| c.is_active) else { return };
+    let cam = cam.translation();
+    for (m, gt, mut tf) in &mut marks {
+        // The camera in the model's frame (the node's own offset taken back out).
+        let p = gt.affine().inverse().transform_point3(cam) + tf.translation;
+        let outside = (m.min - p.xz()).max(p.xz() - m.max).max(Vec2::ZERO);
+        let scale = gt.affine().matrix3.x_axis.length();
+        let dist = outside.extend(p.y - MARKS_Y).length() * scale;
+        let raised = ((dist - MARKS_NEAR_M) / (MARKS_FAR_M - MARKS_NEAR_M)).clamp(0.0, 1.0);
+        let y = (MARKS_LOW_Y - MARKS_Y) * (1.0 - raised);
+        if (tf.translation.y - y).abs() > 1e-4 {
+            tf.translation.y = y;
+        }
+    }
+}
+
 /// Sub-object rotated by a state slot angle around its pivot (the node origin).
 #[derive(Component)]
 pub struct ArticulatedPart {
@@ -284,6 +318,7 @@ fn parse_conds(name: &str) -> Vec<(usize, i16)> {
 /// targets get the detail of their on-screen size instead of disappearing past the last level.
 /// The recon cameras and the campaign's unit view share the tracking camera's levels: the
 /// nearest of them counts.
+#[allow(clippy::type_complexity)]
 fn update_camera_distance(
     cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
     track: Query<(&Camera, &GlobalTransform), With<crate::trackcam::TrackCamera>>,
@@ -292,13 +327,18 @@ fn update_camera_distance(
         Or<(With<crate::recon::ReconCamera>, With<crate::campaign::UnitCamera>)>,
     >,
     track_info: Option<Res<crate::mfd::TrackCam>>,
+    console: Option<Res<crate::station::ConsoleEo>>,
     mut models: Query<(&GlobalTransform, &mut CameraDistance)>,
 ) {
     let Some((_, cam)) = cameras.iter().find(|(c, _)| c.is_active) else { return };
     let cam = cam.translation();
-    let zoomed = track.iter().find(|(c, _)| c.is_active).zip(track_info).map(|((_, t), info)| {
-        (t.translation(), crate::mfd::cam_magnification(info.zoom.saturating_sub(1)))
-    });
+    // A console's camera (a mast's, a drone's) has its own zoom step.
+    let zoom = console.map(|c| c.zoom).or(track_info.map(|i| i.zoom.saturating_sub(1)));
+    let zoomed = track
+        .iter()
+        .find(|(c, _)| c.is_active)
+        .zip(zoom)
+        .map(|((_, t), z)| (t.translation(), crate::mfd::cam_magnification(z)));
     let views: Vec<(Vec3, f32)> = zoomed
         .into_iter()
         .chain(recon.iter().filter(|(c, _)| c.is_active).map(|(_, t)| (t.translation(), 1.0)))
@@ -320,8 +360,84 @@ pub fn tile_model_scale(name: &str, unit: f64) -> f32 {
     if TILE_HELICOPTERS.contains(&name) {
         crate::player::AIRCRAFT_MODEL_SCALE as f32
     } else {
-        (unit * crate::world::WU) as f32
+        (unit * crate::world::WU) as f32 * real_scale(name)
     }
+}
+
+/// The classic library's vehicles, tall buildings and ships are drawn several times their real
+/// size (a 50 m tank, a 470 m destroyer); next to the trees, aircraft and the remake's own models
+/// (all true to scale, the SAM sites among them: tools/models/sam_sites.py) these factors shrink
+/// them to about real size.
+/// Render only: the sim's hit tests go by map distances. Per library (shape ids differ between
+/// libraries): (shape, factor).
+const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
+    // houses, houses2, patrol boat, windmill, tank
+    ("central_europe", &[(26, 0.5), (27, 0.5), (53, 0.32), (65, 0.45), (77, 0.2)]),
+    // destroyer, town, tanker, missile boat, trawler
+    ("cuba", &[(18, 0.32), (26, 0.5), (49, 0.66), (53, 0.32), (76, 0.25)]),
+    // mobile Scud, destroyer, missile boat, Rep. Guards (tank)
+    ("desert_storm", &[(20, 0.2), (76, 0.32), (92, 0.32), (96, 0.2)]),
+    // destroyer, town, missile boat, armed fishing boat, T-72s
+    ("korea", &[(18, 0.32), (26, 0.5), (53, 0.32), (76, 0.25), (98, 0.2)]),
+    // oil tanker, village, missile boat, destroyer, missile, tank
+    ("libya", &[(23, 0.66), (39, 0.5), (54, 0.32), (69, 0.32), (75, 0.35), (77, 0.2)]),
+    // destroyer
+    ("middle_east", &[(76, 0.32)]),
+    // destroyer, Typhoon, Krivak
+    ("north_cape", &[(64, 0.32), (75, 0.7), (77, 0.65)]),
+    // oil tanker, village, missile boat, destroyer, Aegis cruiser
+    ("persian_gulf", &[(25, 0.66), (40, 0.5), (69, 0.32), (76, 0.32), (89, 0.37)]),
+    // destroyer, town, missile boat
+    ("vietnam", &[(18, 0.32), (26, 0.5), (53, 0.32)]),
+];
+
+/// The red SAM sites' tile models per library (tools/theater/libraries `sa_missile`,
+/// `sam_radar`, `mobile_sam`, and Central Europe's SA-15/17/22 models): their intact vehicles
+/// (`_s1v0`) are hot in the FLIR picture like the units, not just warm like the buildings round
+/// them.
+const HOT_TILES: &[(&str, &[u16])] = &[
+    ("central_europe", &[33, 38, 76, 83, 87, 88, 89, 90]),
+    ("cuba", &[33, 38]),
+    ("desert_storm", &[47, 52]),
+    ("korea", &[33, 38]),
+    ("libya", &[44, 49, 76]),
+    ("middle_east", &[47, 52]),
+    ("north_cape", &[31, 36]),
+    ("persian_gulf", &[47, 52]),
+    ("vietnam", &[33, 38]),
+];
+
+/// Whether a tile model's mesh node (`<theater>_<shape>_lod<k>_s1v0...`) is a SAM site's intact
+/// vehicle (hot in the FLIR picture).
+fn hot_tile_mesh(name: &str) -> bool {
+    let Some((model, rest)) = name.split_once("_lod") else { return false };
+    if !rest.contains("_s1v0") {
+        return false;
+    }
+    let Some((theater, shape)) = model.rsplit_once('_') else { return false };
+    let Ok(shape) = shape.parse::<u16>() else { return false };
+    let library = library_of(theater);
+    HOT_TILES.iter().any(|(l, s)| *l == library && s.contains(&shape))
+}
+
+/// The classic model library a theater's tile models come from (tools/theater/regions).
+fn library_of(theater: &str) -> &str {
+    match theater {
+        "ukraine" | "suwalki" | "gulf_of_finland" => "central_europe",
+        t => t,
+    }
+}
+
+/// Real-size factor of a tile model named `<theater>_<shape>` (1 for the rest).
+fn real_scale(name: &str) -> f32 {
+    let Some((theater, shape)) = name.rsplit_once('_') else { return 1.0 };
+    let Ok(shape) = shape.parse::<u16>() else { return 1.0 };
+    let library = library_of(theater);
+    REAL_SCALE
+        .iter()
+        .find(|(l, _)| *l == library)
+        .and_then(|(_, f)| f.iter().find(|(s, _)| *s == shape))
+        .map_or(1.0, |&(_, f)| f)
 }
 
 /// Range multiplier for a model's last (coarsest) detail level.
@@ -340,6 +456,7 @@ pub struct LodRange(pub f32);
 #[derive(Component, Clone, Copy)]
 pub struct LodBias(pub f32);
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn apply_model_state(
     roots: Query<(&ModelState, &CameraDistance, Option<&LodRange>, Option<&LodBias>)>,
     mut lods: Query<
@@ -426,6 +543,30 @@ impl ModelLibrary {
             .or_insert_with(|| server.load(format!("models/{stem}.glb")))
             .clone()
     }
+
+    /// Loads a file and the files its models refer to (`model_ref`): true once all are loaded.
+    pub fn load_with_refs(
+        &mut self,
+        server: &AssetServer,
+        gltfs: &Assets<Gltf>,
+        nodes: &Assets<GltfNode>,
+        stem: &str,
+    ) -> bool {
+        let Some(g) = gltfs.get(&self.load(server, stem)) else { return false };
+        let files: std::collections::BTreeSet<String> =
+            g.named_nodes.values().filter_map(|n| model_ref(nodes.get(n)?)).map(|r| r.0).collect();
+        files.iter().all(|f| gltfs.get(&self.load(server, f)).is_some())
+    }
+}
+
+/// The model drawn for a model of a file that refers to another file's, by its root node's
+/// `ref` extra (a model name `<file>_<NNN>`: every theater's carriers are carrier.glb's ship,
+/// tools/models/carrier.py): (file, number).
+pub fn model_ref(node: &GltfNode) -> Option<(String, u16)> {
+    let extras = node.extras.as_ref().filter(|x| x.value.contains("\"ref\""))?;
+    let v: serde_json::Value = serde_json::from_str(&extras.value).ok()?;
+    let (file, number) = v["ref"].as_str()?.rsplit_once('_')?;
+    Some((file.to_string(), number.parse().ok()?))
 }
 
 /// Everything needed to instantiate glTF nodes.
@@ -585,6 +726,12 @@ impl ModelAssets<'_> {
         if !conds.is_empty() && !name.contains("_pal_") {
             e.insert(CondNode { root, conds });
         }
+        if (name.ends_with("_s11v0") || name.ends_with("_s11v1"))
+            && (name.contains("_lod0_") || name.contains("_lod1_"))
+            && let Some(marks) = self.runway_marks(handle)
+        {
+            e.insert(marks);
+        }
 
         if let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m)) {
             let node_color = index_from_name(name);
@@ -622,7 +769,15 @@ impl ModelAssets<'_> {
                         self.palette.material(color)
                     };
                     let (flat, warm) = self.shape_class(&prim.mesh, tag.0 & 7);
-                    let child_tag = if warm { MeshTag(tag.0 | TAG_WARM) } else { tag.clone() };
+                    // Units (and the SAM sites' vehicles) are hot in the FLIR picture, but not
+                    // their `_cold` parts (the sandbag wall round a defensive position).
+                    let hot = tag.0 & 7 == LEVEL_AIRCRAFT || hot_tile_mesh(name);
+                    let child_tag = match (warm, hot) {
+                        _ if name.ends_with("_cold") => tag.clone(),
+                        (true, true) => MeshTag(tag.0 | TAG_WARM | TAG_HOT),
+                        (true, false) => MeshTag(tag.0 | TAG_WARM),
+                        (false, _) => tag.clone(),
+                    };
                     let child = commands
                         .spawn((Mesh3d(prim.mesh.clone()), MeshMaterial3d(material), child_tag))
                         .id();
@@ -790,6 +945,28 @@ impl ModelAssets<'_> {
         (lo.x <= hi.x).then(|| (hi - lo).max_element())
     }
 
+    /// A node whose geometry (its own and its children's) lies flat at the runway markings'
+    /// height: the markings and their footprint.
+    fn runway_marks(&self, handle: &Handle<GltfNode>) -> Option<RunwayMarks> {
+        let mut pts = Vec::new();
+        let mut stack = vec![handle.clone()];
+        while let Some(h) = stack.pop() {
+            let Some(node) = self.nodes.get(&h) else { continue };
+            if let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m)) {
+                for prim in &mesh.primitives {
+                    pts.extend(self.positions(&prim.mesh));
+                }
+            }
+            stack.extend(node.children.iter().cloned());
+        }
+        if pts.is_empty() || pts.iter().any(|p| (p.y - MARKS_Y).abs() > 1e-3) {
+            return None;
+        }
+        let min = pts.iter().fold(Vec2::MAX, |a, p| a.min(p.xz()));
+        let max = pts.iter().fold(Vec2::MIN, |a, p| a.max(p.xz()));
+        Some(RunwayMarks { min, max })
+    }
+
     fn positions(&self, mesh: &Handle<Mesh>) -> Vec<Vec3> {
         let Some(m) = self.mesh_data.get(mesh) else { return vec![] };
         match m.attribute(Mesh::ATTRIBUTE_POSITION) {
@@ -839,6 +1016,34 @@ pub fn triangle_mesh(tris: &[[Vec3; 3]]) -> Mesh {
 mod tests {
     use super::CollisionHull;
 
+    #[test]
+    fn real_scale_goes_by_library() {
+        use super::real_scale;
+        // The tank of Central Europe's library, also in the theaters built from it.
+        assert_eq!(real_scale("central_europe_077"), 0.2);
+        assert_eq!(real_scale("ukraine_077"), 0.2);
+        // Shape 76 is a mobile SAM there, a trawler in Cuba's library.
+        assert_eq!(real_scale("cuba_076"), 0.25);
+        // Hangars, control towers, the region's own models and special targets keep their size.
+        assert_eq!(real_scale("central_europe_040"), 1.0);
+        assert_eq!(real_scale("central_europe_039"), 1.0);
+        assert_eq!(real_scale("ukraine_110"), 1.0);
+        assert_eq!(real_scale("special_targets_013"), 1.0);
+    }
+
+    #[test]
+    fn sam_site_vehicles_are_hot() {
+        use super::hot_tile_mesh;
+        assert!(hot_tile_mesh("ukraine_033_lod0_s1v0"));
+        assert!(hot_tile_mesh("central_europe_038_lod1_s1v0_part1"));
+        assert!(hot_tile_mesh("persian_gulf_052_lod0_s1v0_lines_pal_239"));
+        // The revetment, the wreck, other libraries' shapes and other models stay warm.
+        assert!(!hot_tile_mesh("cuba_033_lod0"));
+        assert!(!hot_tile_mesh("cuba_033_lod0_s1v1"));
+        assert!(!hot_tile_mesh("north_cape_033_lod0_s1v0"));
+        assert!(!hot_tile_mesh("central_europe_040_lod0_s1v0"));
+    }
+
     /// Plane hulls from the CE models: inside a mountain range collides, above it doesn't, and
     /// flat airbase surfaces never contain points above the ground.
     #[test]
@@ -881,5 +1086,36 @@ mod tests {
         assert!(top > 10.0 && top < 400.0, "{top}");
         assert!(mountain.contains(up * (top - 1.0)) && !mountain.contains(up * (top + 1.0)));
         assert_eq!(mountain.top(bevy::math::Vec3::new(1e5, 0.0, 0.0), up), None);
+    }
+
+    /// The JSON part of a model file (None without the assets).
+    fn glb_json(stem: &str) -> Option<serde_json::Value> {
+        let data = std::fs::read(crate::asset_path::asset(&format!("models/{stem}.glb"))).ok()?;
+        let n = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        serde_json::from_slice(&data[20..20 + n]).ok()
+    }
+
+    /// Every model that refers to another file's (the theaters' carriers) has nothing of its own
+    /// and names a model there.
+    #[test]
+    fn model_refs_name_models() {
+        let mut refs = 0;
+        for id in stealth_host::theater::THEATERS.iter().map(|t| t.0) {
+            let Some(j) = glb_json(id) else { return };
+            for node in j["nodes"].as_array().unwrap() {
+                let Some(r) = node["extras"]["ref"].as_str() else { continue };
+                let name = node["name"].as_str().unwrap();
+                assert!(node.get("children").is_none() && node.get("mesh").is_none(), "{name}");
+                let (file, _) = r.rsplit_once('_').unwrap();
+                let target = glb_json(file).unwrap_or_else(|| panic!("{name}: no {file}.glb"));
+                let model = target["nodes"].as_array().unwrap().iter().find(|n| n["name"] == r);
+                let model = model.unwrap_or_else(|| panic!("{name}: no {r}"));
+                assert!(model["children"].as_array().is_some_and(|c| !c.is_empty()), "{r}");
+                assert_eq!(node["extras"]["attr"], model["extras"]["attr"], "{name}");
+                refs += 1;
+            }
+        }
+        // The carriers: two each in six theaters, one in Cuba's and Korea's.
+        assert_eq!(refs, 14);
     }
 }

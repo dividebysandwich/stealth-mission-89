@@ -1,6 +1,7 @@
 //! Automatic scenery detail in VR: a governor watches the frame times against the headset's
 //! frame rate and steps a scenery budget level, which shortens the scenery's streaming ranges,
-//! thins the distant towns and shortens the models' detail level ranges. Graphics settings stay
+//! thins the distant towns and the crossed distant trees and shortens the models' detail level
+//! ranges. Graphics settings stay
 //! as chosen; the scenery gives way so they run at the headset's rate.
 //!
 //! The rate is learnt from the frames (the best two-second average, at least `MIN_HZ`):
@@ -29,9 +30,15 @@ pub struct Ranges {
     far: f64,
     distant: f64,
     fields: f64,
+    lights: f64,
     pub lod: f32,
     /// Share of the houses the town tier draws.
     pub houses: f64,
+    /// Share of its trees the crossed distant tree tier draws (`content::DISTANT_TREES` of
+    /// them at full detail).
+    pub trees: f64,
+    /// Share of the towns' glowing lamps the lights tier draws (`Effects::city_lights`).
+    pub glow: f64,
 }
 
 impl Ranges {
@@ -43,6 +50,7 @@ impl Ranges {
             Tier::Far => self.far,
             Tier::Distant => self.distant,
             Tier::Fields => self.fields,
+            Tier::Lights => self.lights,
         }
     }
 }
@@ -54,10 +62,13 @@ const FULL: Ranges = Ranges {
     town: 7000.0,
     detail: 1000.0,
     far: 2000.0,
-    distant: 4000.0,
+    distant: 6000.0,
     fields: 24_000.0,
+    lights: 7000.0,
     lod: 1.0,
     houses: 1.0,
+    trees: 1.0,
+    glow: 1.0,
 };
 const LEAST: Ranges = Ranges {
     main: 500.0,
@@ -66,22 +77,33 @@ const LEAST: Ranges = Ranges {
     far: 800.0,
     distant: 1600.0,
     fields: 10_000.0,
+    lights: 3000.0,
     lod: 0.4,
     houses: 0.3,
+    trees: 0.5,
+    glow: 0.35,
 };
 
 pub fn ranges(level: u8) -> Ranges {
+    interpolate(level, FULL)
+}
+
+fn interpolate(level: u8, full: Ranges) -> Ranges {
     let t = level.min(MAX) as f64 / MAX as f64;
     let mix = |a: f64, b: f64| a * (b / a).powf(t);
     Ranges {
-        main: mix(FULL.main, LEAST.main),
-        town: mix(FULL.town, LEAST.town),
-        detail: mix(FULL.detail, LEAST.detail),
-        far: mix(FULL.far, LEAST.far),
-        distant: mix(FULL.distant, LEAST.distant),
-        fields: mix(FULL.fields, LEAST.fields),
-        lod: mix(FULL.lod as f64, LEAST.lod as f64) as f32,
-        houses: mix(FULL.houses, LEAST.houses),
+        main: mix(full.main, LEAST.main),
+        town: mix(full.town, LEAST.town),
+        detail: mix(full.detail, LEAST.detail),
+        far: mix(full.far, LEAST.far),
+        distant: mix(full.distant, LEAST.distant),
+        fields: mix(full.fields, LEAST.fields),
+        // City lights have their own range, cut back with the towns' when the frame rate drops.
+        lights: mix(full.lights, LEAST.lights),
+        lod: mix(full.lod as f64, LEAST.lod as f64) as f32,
+        houses: mix(full.houses, LEAST.houses),
+        trees: mix(full.trees, LEAST.trees),
+        glow: mix(full.glow, LEAST.glow),
     }
 }
 
@@ -94,6 +116,31 @@ pub struct SceneryBudget {
 impl SceneryBudget {
     pub fn ranges(&self) -> Ranges {
         ranges(self.level)
+    }
+
+    /// The selected town and farmland ranges are the VR governor's full-detail ceiling. The
+    /// detailed buildings, the tree tiers (the cone trees' ranges and the crossed distant
+    /// trees' range and share) and the model LODs follow the governor's level alone.
+    pub fn scenery_ranges(&self, settings: &Settings) -> Ranges {
+        let range = crate::settings::SCENERY_DISTANCE_RANGE;
+        let town = settings.scenery_distance.clamp(*range.start(), *range.end()) as f64;
+        let t = (town - FULL.town) / (*range.end() as f64 - FULL.town);
+        interpolate(
+            self.level,
+            Ranges {
+                town,
+                fields: FULL.fields + t * (30_000.0 - FULL.fields),
+                lights: settings.city_light_distance.clamp(*range.start(), *range.end()) as f64,
+                ..FULL
+            },
+        )
+    }
+}
+
+impl SceneryBudget {
+    /// How far the towns' buildings are drawn (the main and town tiers), metres.
+    pub fn town_radius(&self, settings: &Settings) -> f64 {
+        self.scenery_ranges(settings).radius(Tier::Town)
     }
 }
 
@@ -306,6 +353,58 @@ fn govern(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_distances_are_independent_and_preserve_other_detail() {
+        let mut settings = Settings::from_args();
+        settings.scenery_distance = 7000.0;
+        settings.city_light_distance = 7000.0;
+        for level in 0..=MAX {
+            let budget = SceneryBudget { level };
+            let base = budget.ranges();
+            assert_eq!(budget.scenery_ranges(&settings), base);
+            settings.scenery_distance = 30_000.0;
+            let extended = budget.scenery_ranges(&settings);
+            assert!(extended.town >= base.town && extended.fields >= base.fields);
+            assert_eq!(Ranges { town: base.town, fields: base.fields, ..extended }, base);
+            if level == 0 {
+                assert_eq!((extended.town, extended.fields), (30_000.0, 30_000.0));
+            } else if level == MAX {
+                assert!((extended.town - LEAST.town).abs() < 1e-6);
+                assert!((extended.fields - LEAST.fields).abs() < 1e-6);
+            }
+            settings.city_light_distance = 30_000.0;
+            let lit = budget.scenery_ranges(&settings);
+            assert_eq!(Ranges { lights: extended.lights, ..lit }, extended);
+            assert!(lit.lights >= extended.lights);
+            if level == 0 {
+                assert_eq!(lit.lights, 30_000.0);
+            } else if level == MAX {
+                assert!((lit.lights - LEAST.lights).abs() < 1e-6);
+            }
+            settings.scenery_distance = 7000.0;
+            assert_eq!(budget.scenery_ranges(&settings), Ranges { lights: lit.lights, ..base });
+            settings.city_light_distance = 7000.0;
+        }
+        settings.scenery_distance = 18_500.0;
+        let middle = SceneryBudget::default().scenery_ranges(&settings);
+        assert_eq!((middle.town, middle.fields), (18_500.0, 27_000.0));
+    }
+
+    #[test]
+    fn trees_give_way_with_the_level() {
+        for level in 1..=MAX {
+            let (a, b) = (ranges(level - 1), ranges(level));
+            for tier in [Tier::Detail, Tier::Far, Tier::Distant] {
+                assert!(b.radius(tier) < a.radius(tier));
+            }
+            assert!(b.trees < a.trees);
+        }
+        assert_eq!((ranges(0).radius(Tier::Distant), ranges(0).trees), (6000.0, 1.0));
+        let least = ranges(MAX);
+        assert!((least.radius(Tier::Distant) - 1600.0).abs() < 1e-6);
+        assert!((least.trees - 0.5).abs() < 1e-9);
+    }
 
     const P: f32 = 1.0 / 72.0;
 

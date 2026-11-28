@@ -3,6 +3,7 @@
 loadout-none = なし
 loadout-briefed = ブリーフィング通り
     .facts = ミッションがブリーフィングされた時の兵装
+loadout-own = あなた独自の兵装: この機体での同じ種類の次のミッションでも使われます。{ loadout-briefed } でミッションの兵装に戻ります。
 loadout-clear = クリア
     .facts = すべてのハードポイントを空にします
 loadout-done = 完了
@@ -14,6 +15,9 @@ loadout-out-of-stock = このミッションでは在庫なし
 loadout-mirror = 左右同じ
     .facts = { $station } にも搭載します
 loadout-stores = 兵装
+loadout-realistic-f117 = リアルなF-117A兵装
+loadout-stations = ステーション
+loadout-click-drawing = または図のステーションをクリック
 loadout-needs-equipment = ミッションにはカメラまたは特殊装備が必要です
 
 ## What each weapon is for (weapon types 0 to 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = 左サイドベイ（サイドワインダー）
 hardpoint-f22-left-main-bay = メインベイ左半分
 hardpoint-f22-right-main-bay = メインベイ右半分
 hardpoint-f22-right-side-bay = 右サイドベイ（サイドワインダー）
+hardpoint-fa18e-8-right-inner-wing = ステーション 8、右翼内側
+hardpoint-fa18e-10-right-outer-wing = ステーション 10、右翼外側
+hardpoint-fa18e-11-right-wingtip = ステーション 11、右翼端
+hardpoint-a6-1-left-outer-wing = ステーション 1、左翼外側
+hardpoint-a6-2-left-inner-wing = ステーション 2、左翼内側
+hardpoint-a6-4-right-inner-wing = ステーション 4、右翼内側
+hardpoint-a6-5-right-outer-wing = ステーション 5、右翼外側
+hardpoint-f14-1a-left-shoulder = ステーション 1A、左ショルダーレール
+hardpoint-f14-1b-left-glove = ステーション 1B、左グローブパイロン
+hardpoint-f14-2-left-nacelle = ステーション 2、左ナセル
+hardpoint-f14-3-left-front-tunnel = ステーション 3、前部トンネル、左
+hardpoint-f14-4-left-rear-tunnel = ステーション 4、後部トンネル、左
+hardpoint-f14-5-right-rear-tunnel = ステーション 5、後部トンネル、右
+hardpoint-f14-6-right-front-tunnel = ステーション 6、前部トンネル、右
+hardpoint-f14-7-right-nacelle = ステーション 7、右ナセル
+hardpoint-f14-8b-right-glove = ステーション 8B、右グローブパイロン
+hardpoint-f14-8a-right-shoulder = ステーション 8A、右ショルダーレール
 hardpoint-c5-hold = 貨物室 (空中投下パレット)
+hardpoint-ch47-cabin = キャビン (空挺部隊)
 weapon-role-21 = 空対空、赤外線誘導、非常に短射程
 employment-21 = 射程：1-6 km、正面からはさらに遠く
 loadout-none-in-stock = (在庫なし)
@@ -162,9 +184,74 @@ loadout-empties = 搭載時にステーション { $stations } を空にしま�
 loadout-empties-two = 搭載時にステーション { $first } と { $second } を空にします
 hardpoint-oh58-left-pylon = 左兵装パイロン
 hardpoint-oh58-right-pylon = 右兵装パイロン
+hardpoint-mh60r-left-outer = 左外側ステーション（ヘルファイア発射機）
+hardpoint-mh60r-left-inner = 左内側ステーション
+hardpoint-mh60r-right-inner = 右内側ステーション
 weapon-role-22 = 機関銃ポッド：機関砲と同様に機首方向へ発射します
 employment-22 = 射程：最大 1.5 km、ポッドあたり 500 発
 weapon-role-23 = センサー信管兵器：40 個のスキートが下方の車両を撃ちます
 employment-23 =
     投下時に照準ポッドで指示した地点へ誘導
     投下：SMS ページで設定した散布高度以上 (500-3,000 ft)
+weapon-role-24 = 短魚雷：パラシュートで降下し、水中を捜索して潜水艦にホーミング
+employment-24 =
+    センサー員のWPNページで設定：針路、起動遅延、捜索パターン
+    投下：水上、300 ft・100 kt以下
+weapon-role-25 = スタンドオフ対地ミサイル: 目標まで巡航し、その後パイロットがシーカー映像を見ながら誘導する
+employment-25 =
+    SLAMページで設定: 巡航高度、シーカー起動距離、主目標または副目標
+    射程: 最大250 km、同時に4発まで飛行
+weapon-role-26 = 滑空爆弾: 指定地点まで滑空する。射程は投下高度と速度で伸びる
+employment-26 =
+    ポッドの地点か地上ロックを狙う。なければ主目標
+    射程: 低空で約20 km、高空から最大130 km。防空網に撃墜されることがある
+weapon-role-27 = 空中発射デコイ: 航空機の信号を示して防空網に飛び込み、ミサイルを引きつける
+employment-27 =
+    指定地点まで飛び、その後最大10分間まっすぐ飛ぶ
+    目標には無害
+weapon-role-28 = 空挺部隊: 奪取する地点の上空で降下させる一個班
+employment-28 =
+    C-5 の扉 (二個班) か CH-47 のランプ (一個班) から降下地域の上空で
+    対地 500〜1500 ft、150 kt 未満で降下。班の大半が降下地域に着地すること
+weapon-role-29 = 戦術妨害ポッド: 妨害したレーダーをバーンスルー距離まで縮める
+employment-29 =
+    JAM ページで設定: ポッドごとにレーダーかセクター、オン/オフ
+    妨害すると遠くから探知される
+weapon-role-30 = 飛行場攻撃ディスペンサー: 滑走路破壊子弾と対戦車地雷をパラシュートで長さ500 mの帯状に散布
+employment-30 =
+    パイロンに付いたまま2秒間散布する。目標上空を低く水平に飛ぶこと
+    対地1000 ft以下から。3つのクレーターで滑走路は閉鎖、地雷は車両を待ち受ける
+weapon-role-31 = ポッド搭載の無誘導70 mmロケット: 2発ずつまたは連射で車両や暴露した兵員を攻撃
+employment-31 =
+    ロケット照準(CCIP)で狙う: 今発射したロケットの着弾点を示す
+    押すと2発、押し続けると連射。4 km以内の浅い降下からが最適
+weapon-role-32 = レーザー誘導70 mmロケット: 各弾が照準ポッドのレーザースポットへ向かう
+employment-32 =
+    照準ポッドを目標に向け、機首方向に発射する。ロケットはスポットへ旋回する
+    最大6 km。命中までポッドを目標に向け続けること
+weapon-role-33 = 1000 lb 自由落下爆弾
+weapon-role-34 = 2000 lb 自由落下爆弾
+weapon-role-35 = 対レーダーミサイル：レーダーと SAM サイト、短射程
+employment-35 =
+    射程：9-20 km
+    発射：3,000-10,000 ft
+weapon-role-36 = ポッド搭載の無誘導127 mmロケット: 2発ずつまたは連射で車両や暴露した兵員を攻撃
+employment-36 =
+    ロケット照準(CCIP)で狙う: 今発射したロケットの着弾点を示す
+    押すと2発、押し続けると連射。6 km以内の浅い降下からが最適
+weapon-role-37 = サイドワインダー改造の対レーダーミサイル：レーダーと SAM サイト、ヘリや低空から
+employment-37 =
+    射程：1-10 km
+    1,000 ft 未満で発射すると上昇し、レーダーへ真上から突入する
+# AIM-54C Phoenix
+weapon-role-38 = 空対空、レーダー誘導、長射程：最大 6 目標同時
+employment-38 =
+    射程：2-76 km、正面ならさらに遠く
+    レーダーが航跡で誘導、10 海里から自らのシーカー（PH ACT：レールから）
+# AIM-7M Sparrow
+weapon-role-39 = 空対空、セミアクティブレーダーホーミング、中射程
+employment-39 =
+    射程：1-31 km、正面ならさらに遠く
+    命中までレーダーの単一目標追尾を維持
+loadout-wingman = 僚機
+    .facts = 同じ機体と兵装のAI僚機が離陸後に合流する。無線メニュー(\)で指示を出す

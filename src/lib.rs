@@ -4,6 +4,8 @@
 pub const WEBGL2: bool = cfg!(all(target_arch = "wasm32", not(feature = "webgpu")));
 
 mod aa_radar;
+mod awg9;
+mod f14_scopes;
 mod afterburner_flame;
 mod aircraft;
 mod aircraft_preview;
@@ -14,6 +16,7 @@ mod android_gamepad;
 mod android_keyboard;
 mod app6;
 mod asset_path;
+mod asw;
 mod atc;
 mod autoshot;
 mod avionics;
@@ -23,6 +26,9 @@ mod camera;
 mod campaign;
 mod canvas;
 mod career;
+mod cargo_page;
+mod blast_deflectors;
+mod catapult_crew;
 mod chat;
 mod cockpit;
 mod cockpit3d;
@@ -32,11 +38,12 @@ mod csar_view;
 mod debrief;
 #[cfg(not(target_arch = "wasm32"))]
 mod dedicated;
+mod detail_benchmark;
 mod dots;
 mod effects;
-mod cargo_page;
 mod eng_page;
 mod explosions;
+mod ffb;
 mod fires;
 mod flashes;
 mod flight;
@@ -49,16 +56,21 @@ mod gif_recorder;
 mod glvr;
 mod goggles;
 mod ground_fire;
-mod gunner;
 mod ground_radar;
+mod bomb_run;
+mod gunner;
 mod headtrack;
 mod help;
 mod hmd;
 mod hotas;
+mod hotas_profiles;
 mod hud;
 mod i18n;
 mod input;
 mod input_dialog;
+mod intruder;
+mod jam_page;
+mod jp233;
 mod key_guide;
 mod keyboard_layout;
 mod kneeboard;
@@ -66,22 +78,33 @@ mod landing_lights;
 mod layout;
 mod lighting;
 mod lightning;
+mod loading;
 mod loadout;
+#[cfg(not(target_arch = "wasm32"))]
+mod log_file;
+mod lso;
 mod map_draw;
+mod meatball;
+#[cfg(all(feature = "dev", target_os = "linux", target_env = "gnu"))]
+mod memory;
 mod menu;
+mod menu_nav;
 mod menu_scene;
 mod mfd;
 mod mission;
 mod models;
 mod mpd;
 mod multiplayer_menu;
+mod naval;
 mod net;
 mod net_interp;
 #[cfg(any(target_os = "linux", windows))]
 mod no_gpu;
+mod ocean;
 mod options;
 mod palette;
 mod palette_material;
+mod pallet_chute;
 mod panel;
 mod pixelize;
 mod planner;
@@ -90,19 +113,25 @@ mod player_labels;
 mod player_notices;
 mod prefs;
 mod profile;
+mod radio_menu;
 mod recon;
 mod recorder;
+mod restart;
+mod rockets;
 mod rotor_blur;
 mod rwr;
 mod savegame;
 mod scenery;
+mod scorch;
 mod script;
+mod sea;
 mod settings;
 mod sfw;
 mod shake;
 mod side_guns;
 mod sim_render;
 mod sky;
+mod slam_page;
 mod sling;
 mod sound;
 mod stage;
@@ -114,7 +143,10 @@ mod tacview;
 mod tacview_real_time;
 mod terrain;
 mod text_entry;
+mod tf_page;
 mod tfr;
+mod tomcat;
+mod tornado;
 mod touch;
 mod trackcam;
 mod trails;
@@ -125,9 +157,13 @@ mod voice;
 mod voice_dialog;
 #[cfg(feature = "xr")]
 mod vr_menu;
+mod water_ssr;
 mod weather;
+#[cfg(target_arch = "wasm32")]
+mod web_loading;
 #[cfg(windows)]
 mod win_console;
+mod wind;
 mod world;
 #[cfg(feature = "xr")]
 mod xr;
@@ -165,6 +201,16 @@ fn add_gl_vr(app: &mut App, plugins: bevy::app::PluginGroupBuilder, _: String) {
     app.add_plugins(plugins);
 }
 
+/// `LogPlugin::custom_layer`: the log file (`log_file`) and, when profiling, the span timer.
+fn log_layers(app: &mut App) -> Option<bevy::log::BoxedLayer> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let file = log_file::layer();
+    #[cfg(target_arch = "wasm32")]
+    let file = None;
+    let layers: Vec<_> = [profile::log_layer(app), file].into_iter().flatten().collect();
+    (!layers.is_empty()).then(|| Box::new(layers) as bevy::log::BoxedLayer)
+}
+
 pub fn run() {
     // `--gl-vr`: the headset drawn with glvr's OpenGL renderer. Foveation is asked for first,
     // before any thread starts.
@@ -182,8 +228,13 @@ pub fn run() {
     if gl_vr.is_none() {
         no_gpu::exit_if_missing();
     }
+    // The log file; started from a launcher, the standard output and error go there too.
     #[cfg(windows)]
-    win_console::leave_explorer_console();
+    let launched = win_console::leave_explorer_console();
+    #[cfg(not(any(windows, target_arch = "wasm32")))]
+    let launched = log_file::asked_to_redirect();
+    #[cfg(not(target_arch = "wasm32"))]
+    log_file::start(launched);
     let mut settings = Settings::from_args();
     // The game in VR (its VR tuning, the hands) with glvr's session instead of Bevy's.
     settings.vr |= gl_vr.is_some();
@@ -191,6 +242,9 @@ pub fn run() {
     let mut menu_state = menu::MenuState::default();
     if settings.initial_state == settings::AppState::Menu {
         prefs::Prefs::load().apply(&mut menu_state, &mut settings);
+        if !settings.vr {
+            detail_benchmark::first_settings(&mut settings);
+        }
     } else if settings::language_arg().is_none()
         && let Some(l) = prefs::Prefs::load().language
     {
@@ -248,7 +302,9 @@ pub fn run() {
         })
         .set(bevy::log::LogPlugin {
             filter: format!("{}{}", bevy::log::DEFAULT_FILTER, profile::log_filter()),
-            custom_layer: profile::log_layer,
+            custom_layer: log_layers,
+            #[cfg(not(target_arch = "wasm32"))]
+            fmt_layer: log_file::console_layer,
             ..default()
         });
     // --vr: OpenXR replaces the render plugin (the window stays for the menu / mirror).
@@ -271,7 +327,16 @@ pub fn run() {
         }
         app.add_plugins(plugins);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(path) = log_file::path() {
+        info!("log file: {}", path.display());
+    }
     app.add_plugins(crash_log::CrashLogPlugin);
+    // The render world's pipeline count, and the desktop's loading screen over a flight's start.
+    app.add_plugins(loading::LoadingPlugin);
+    // The browser's loading screen until the menu's first scene is up.
+    #[cfg(target_arch = "wasm32")]
+    app.add_plugins(web_loading::WebLoadingPlugin);
     app.insert_state(settings.initial_state)
         .insert_resource(settings.clone())
         .insert_resource(menu_state)
@@ -315,7 +380,11 @@ pub fn run() {
             avionics::AvionicsPlugin,
             ground_radar::GroundRadarPlugin,
             aa_radar::AaRadarPlugin,
+            awg9::Awg9Plugin,
             panel::PanelPlugin,
+            intruder::IntruderPlugin,
+            tomcat::TomcatPlugin,
+            tornado::TornadoPlugin,
         ))
         .add_plugins((
             combat::CombatPlugin,
@@ -325,6 +394,7 @@ pub fn run() {
             trackcam::TrackCamPlugin,
             trails::TrailsPlugin,
             rotor_blur::RotorBlurPlugin,
+            water_ssr::WaterSsrPlugin,
             afterburner_flame::AfterburnerFlamePlugin,
             landing_lights::LandingLightsPlugin,
             explosions::ExplosionsPlugin,
@@ -336,6 +406,7 @@ pub fn run() {
         // The atmosphere effects (effects.rs).
         .add_plugins((
             shake::ShakePlugin,
+            ffb::FfbPlugin,
             flashes::FlashesPlugin,
             barrage::BarragePlugin,
             goggles::GogglesPlugin,
@@ -350,8 +421,19 @@ pub fn run() {
             scenery::SceneryPlugin,
             sling::SlingPlugin,
             weather::WeatherPlugin,
+            wind::WindPlugin,
+            sea::SeaPlugin,
+            catapult_crew::CatapultCrewPlugin,
+            ocean::OceanPlugin,
             station::StationPlugin,
             gunner::GunnerPlugin,
+            asw::AswPlugin,
+            naval::NavalPlugin,
+        ))
+        .add_plugins((
+            radio_menu::RadioMenuPlugin,
+            bomb_run::BombRunPlugin,
+            blast_deflectors::BlastDeflectorPlugin,
         ))
         .add_plugins((
             fires::FiresPlugin,
@@ -366,9 +448,13 @@ pub fn run() {
             multiplayer_menu::MultiplayerMenuPlugin,
             savegame::SaveGamePlugin,
             atc::AtcPlugin,
+            lso::LsoPlugin,
+            meatball::MeatballPlugin,
             voice::VoicePlugin,
         ))
-        .add_plugins(tts::TtsPlugin);
+        .add_plugins((tts::TtsPlugin, restart::RestartPlugin, menu_nav::MenuNavPlugin))
+        // The browser's first visit: graphics detail for its frame rate.
+        .add_plugins(detail_benchmark::DetailBenchmarkPlugin);
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(voice_dialog::VoiceDialogPlugin);
     if touch::enabled(&settings) {
@@ -403,6 +489,11 @@ pub fn run() {
     // SM89_PROFILE: timings in the log (see profile.rs).
     if let Some(p) = profile::config() {
         app.add_plugins(profile::ProfilePlugin(p));
+    }
+    #[cfg(all(feature = "dev", target_os = "linux", target_env = "gnu"))]
+    app.add_plugins(memory::MemoryPlugin);
+    if let Some(every) = profile::assets_interval() {
+        app.add_plugins(profile::AssetsLogPlugin(every));
     }
     if let Some(shot) = autoshot::from_args() {
         app.add_plugins(shot);

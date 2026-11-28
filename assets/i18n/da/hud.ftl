@@ -3,6 +3,8 @@
 # avionikkens egne ord (CCIP, THR, KM, MAX...) forbliver på engelsk.
 
 hud-no-ejection-seat = INTET UDSKYDNINGSSÆDE
+hud-catapult-power = FULD KRAFT TIL START
+hud-catapult-wait = VENTER PÅ KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } nået
 hud-select-camera = VÆLG KAMERA
 hud-open-bay = ÅBN BOMBERUM
@@ -12,6 +14,7 @@ hud-target-in-view = MÅL I SYNE
 hud-aim-at-target = SIG PÅ MÅL
 hud-photo = FOTO { $state }
 hud-rearmed = Genbevæbnet og tanket op
+hud-observing = Observerer - afslut missionen fra menuen
 hud-landed-rearm = Landet - genbevæbn eller afslut flyvningen
 hud-divert-accept = Omdirigering: { $title } - { $key } for at acceptere
 hud-objective-achieved = Mål nået
@@ -26,7 +29,6 @@ end-kills = Nedskydninger: { $air } fly, { $ground } jordmål
 end-time = Missionstid { $time }
 end-damage = Skade: { $hits } træffere
 end-training = Træningsmission
-end-press-any-key = Tryk på en vilkårlig tast
 
 ## Den nedskudte pilots panel
 
@@ -52,3 +54,12 @@ st-select-track = Vælg først et spor
 hud-auto-hover = AUTOSVÆV
 hud-hover-too-fast = FOR HURTIGT TIL SVÆV (OVER { $knots } KT)
 csar-abort = AFBRYD
+radio-wing-title = WINGMAN
+radio-wing-engage = Angrib mit mål
+radio-wing-sams = Angrib SAM
+radio-wing-cover = Dæk mig
+radio-wing-rejoin = Slut op
+radio-wing-rtb = Retur til basen
+radio-wing-trail = På række
+radio-wing-spread = Side om side
+radio-wing-callsign = To

@@ -32,6 +32,8 @@ pub struct OptionsWindow {
     /// The VOICES dialog is open over it (`voice_dialog.rs`).
     pub voices: bool,
     tab: Tab,
+    /// RESET TAB was clicked: asking first.
+    confirm_reset: bool,
 }
 
 impl OptionsWindow {
@@ -61,6 +63,11 @@ enum Tab {
 }
 
 impl Tab {
+    /// Its title's message.
+    fn title_id(self) -> &'static str {
+        Tab::ALL.iter().find(|t| t.0 == self).map_or("options-tab-game", |t| t.2)
+    }
+
     /// The tab, its `--open-options` name and its title's message.
     const ALL: [(Tab, &'static str, &'static str); 4] = [
         (Tab::Game, "GAME", "options-tab-game"),
@@ -91,7 +98,25 @@ pub fn options_ui(
     if !w.open || dialog.open || w.voices {
         return;
     }
-    let mut back = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    // RESET TAB asks first (Esc answers it, not BACK).
+    if w.confirm_reset {
+        let title = t!("options-reset-confirm", tab = t!(w.tab.title_id()));
+        let answer = crate::menu::confirm_popup(
+            ctx,
+            "Reset the options",
+            &title,
+            t!("options-reset-confirm.text"),
+            (t!("options-reset"), icon::RESET),
+        );
+        if let Some(yes) = answer {
+            w.confirm_reset = false;
+            if yes {
+                reset_tab(w.tab, settings.bypass_change_detection(), &defaults());
+                settings.set_changed();
+            }
+        }
+    }
+    let mut back = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !w.confirm_reset;
     Panel::new(t!("options-title")).window(screen_window(ctx, "Options", SIZE), ctx, |ui| {
         ui.horizontal(|ui| {
             for (tab, _, name) in Tab::ALL {
@@ -105,15 +130,93 @@ pub fn options_ui(
             ui.add_space(4.0);
             footer_rule(ui);
             ui.label(egui::RichText::new(t!("options-footer")).small().color(DIM));
-            if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
+            ui.horizontal(|ui| {
+                if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
+                    .clicked()
+                {
+                    back = true;
+                }
+                if facts(
+                    ui.add(big_button(t!("options-reset")).icon(icon::RESET)),
+                    t_lines!("options-reset.facts"),
+                )
                 .clicked()
-            {
-                back = true;
-            }
+                {
+                    w.confirm_reset = true;
+                }
+            });
         });
     });
     if back {
         w.open = false;
+    }
+}
+
+/// The settings as a new player has them (the command line's flags kept).
+fn defaults() -> Settings {
+    let mut d = Settings::from_args();
+    crate::prefs::Prefs::default().apply(&mut crate::menu::MenuState::default(), &mut d);
+    d
+}
+
+/// A tab's settings back to `d`'s: the language, the window's mode, the voices and the
+/// microphone stay as they are, the key bindings have their own.
+fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
+    match tab {
+        Tab::Game => {
+            s.classic_cockpit = d.classic_cockpit;
+            s.classic_hud = d.classic_hud;
+            s.classic_avionics = d.classic_avionics;
+            s.classic_flight = d.classic_flight;
+            s.auto_trim = d.auto_trim;
+            s.keep_time_accel = d.keep_time_accel;
+            s.tooltips = d.tooltips;
+            s.kill_cam = d.kill_cam;
+            s.atc = d.atc;
+            s.player_labels = d.player_labels;
+            s.player_label_size = d.player_label_size;
+            s.seat_height = d.seat_height;
+            s.vr_cockpit_scale = d.vr_cockpit_scale;
+            s.tacview = d.tacview;
+            s.tacview_real_time = d.tacview_real_time;
+            s.gif_scale = d.gif_scale;
+            s.gif_fps = d.gif_fps;
+        }
+        Tab::Graphics => {
+            s.vsync = d.vsync;
+            s.fps_cap = d.fps_cap;
+            s.ui_scale = d.ui_scale;
+            s.modern_shading = d.modern_shading;
+            s.msaa = d.msaa;
+            s.shadows = d.shadows;
+            s.local_lights = d.local_lights;
+            s.continuous_time = d.continuous_time;
+            s.sun_moon = d.sun_moon;
+            s.vr_auto_detail = d.vr_auto_detail;
+            s.cloud_quality = d.cloud_quality;
+            s.scenery_distance = d.scenery_distance;
+            s.city_light_distance = d.city_light_distance;
+            s.effects = d.effects;
+        }
+        Tab::Sound => {
+            s.master_volume = d.master_volume;
+            s.engine_volume = d.engine_volume;
+            s.effects_volume = d.effects_volume;
+            s.warning_volume = d.warning_volume;
+            s.rwr_volume = d.rwr_volume;
+            s.voice_volume = d.voice_volume;
+            s.atc_volume = d.atc_volume;
+            s.music_volume = d.music_volume;
+            s.radio_ducking = d.radio_ducking;
+            s.rwr_tones = d.rwr_tones;
+            s.engine_low_pass = d.engine_low_pass;
+            s.voice = d.voice;
+            s.mic_gain = d.mic_gain;
+        }
+        Tab::Controls => {
+            s.head_tracking = d.head_tracking;
+            s.tracking_mouse_look = d.tracking_mouse_look;
+        }
     }
 }
 
@@ -222,6 +325,11 @@ fn flying_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
         t_lines!("options-tooltips.facts"),
     )
     .changed();
+    toggled |= facts(
+        ui.checkbox(&mut s.kill_cam, t!("options-kill-cam")),
+        t_lines!("options-kill-cam.facts"),
+    )
+    .changed();
     toggled |=
         facts(ui.checkbox(&mut s.atc, t!("options-atc")), t_lines!("options-atc.facts")).changed();
     toggled |= facts(
@@ -315,10 +423,102 @@ fn gif_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     }
 }
 
+/// The window: fullscreen, vertical sync, the frame rate limit (the desktop's), and the menus'
+/// size: true if one changed.
+fn display_options(ui: &mut egui::Ui, s: &mut Settings) -> bool {
+    section(ui, t!("options-section-display"));
+    let mut toggled = false;
+    if crate::fullscreen::DISPLAY_OPTIONS {
+        toggled |= facts(
+            ui.checkbox(&mut s.fullscreen, t!("options-fullscreen")),
+            t_lines!("options-fullscreen.facts"),
+        )
+        .changed();
+        let forced = std::env::args().any(|a| a == "--novsync");
+        let check = ui.add_enabled(!forced, egui::Checkbox::new(&mut s.vsync, t!("options-vsync")));
+        toggled |= facts(check, t_lines!("options-vsync.facts")).changed();
+        let name = |cap: u16| {
+            if cap == 0 { t!("options-fps-cap-off").to_string() } else { format!("{cap} fps") }
+        };
+        ui.horizontal(|ui| {
+            ui.label(t!("options-fps-cap"));
+            let before = s.fps_cap;
+            let combo = egui::ComboBox::from_id_salt("fps_cap")
+                .selected_text(name(s.fps_cap))
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    for cap in crate::settings::FPS_CAPS {
+                        ui.selectable_value(&mut s.fps_cap, cap, name(cap));
+                    }
+                });
+            let resp = if s.vr {
+                combo.response.on_hover_text(t!("options-fps-cap-vr"))
+            } else {
+                facts(combo.response, t_lines!("options-fps-cap.facts"))
+            };
+            let _ = resp;
+            toggled |= s.fps_cap != before;
+        });
+    }
+    let range = crate::settings::UI_SCALE_RANGE;
+    let mut percent = s.ui_scale * 100.0;
+    let slider = egui::Slider::new(&mut percent, range.start() * 100.0..=range.end() * 100.0)
+        .step_by(5.0)
+        .fixed_decimals(0)
+        .suffix("%")
+        .text(t!("options-ui-scale"));
+    // Applied once the slider is let go: the window would shrink under the pointer.
+    let resp = facts(ui.add(slider), t_lines!("options-ui-scale.facts"));
+    if resp.changed() {
+        s.ui_scale = percent / 100.0;
+    }
+    if resp.drag_stopped() || (resp.changed() && !resp.dragged()) {
+        toggled = true;
+    }
+    toggled
+}
+
+/// The detail presets (the one the settings are lit, CUSTOM else) and DETECT: true if one was
+/// chosen.
+fn preset_options(ui: &mut egui::Ui, s: &mut Settings) -> bool {
+    use crate::detail_benchmark::Preset;
+    let now = Preset::of(s);
+    let mut chosen = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t!("options-preset"));
+        for p in Preset::ALL {
+            let button = egui::Button::selectable(now == Some(p), t!(p.name_id()));
+            if facts(ui.add(button), t_lines!(&format!("{}.facts", p.name_id()))).clicked() {
+                chosen = Some(p);
+            }
+        }
+        if now.is_none() {
+            ui.label(egui::RichText::new(t!("options-preset-custom")).color(DIM));
+        }
+        // On the desktop: the benchmark stepping down from HIGH, behind its screen.
+        if crate::fullscreen::DISPLAY_OPTIONS
+            && !s.vr
+            && facts(
+                ui.button(crate::menu::icon_text(ui, icon::REFRESH, t!("options-detect"))),
+                t_lines!("options-detect.facts"),
+            )
+            .clicked()
+        {
+            crate::detail_benchmark::request();
+        }
+    });
+    if let Some(p) = chosen {
+        p.apply(s);
+    }
+    chosen.is_some()
+}
+
 fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
-    section(ui, t!("options-section-rendering"));
     let s = settings.bypass_change_detection();
-    let mut toggled = switches(
+    let mut toggled = display_options(ui, s);
+    section(ui, t!("options-section-rendering"));
+    toggled |= preset_options(ui, s);
+    toggled |= switches(
         ui,
         [
             (&mut s.modern_shading, "options-shaders"),
@@ -362,6 +562,22 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
         });
     });
     toggled |= s.cloud_quality != clouds;
+    for (distance, id) in [
+        (&mut s.scenery_distance, "options-scenery-distance"),
+        (&mut s.city_light_distance, "options-city-light-distance"),
+    ] {
+        let range = crate::settings::SCENERY_DISTANCE_RANGE;
+        let mut km = *distance / 1000.0;
+        let slider = egui::Slider::new(&mut km, range.start() / 1000.0..=range.end() / 1000.0)
+            .step_by(1.0)
+            .fixed_decimals(0)
+            .suffix(" km")
+            .text(t!(id));
+        if facts(ui.add(slider), t_lines!(&format!("{id}.facts"))).changed() {
+            *distance = km * 1000.0;
+            toggled = true;
+        }
+    }
     // The classic time of day can still show the sun and the moon.
     if !s.continuous_time {
         ui.indent("sun_moon", |ui| {
@@ -463,6 +679,7 @@ fn sound_options(ui: &mut egui::Ui, settings: &mut SettingsMut, voices: &mut boo
         (&mut s.voice_volume, "options-volume-radio"),
         (&mut s.atc_volume, "options-volume-atc"),
         (&mut s.music_volume, "options-volume-music"),
+        (&mut s.radio_ducking, "options-radio-ducking"),
     ];
     // The names padded to the longest (the font is monospace).
     let pad = volumes.iter().map(|(_, id)| t!(id).chars().count()).max().unwrap_or(0) + 1;
@@ -633,5 +850,29 @@ fn control_options(
             Some(src) => ui.colored_label(GREEN, t!("options-tracking", source = src.name())),
             None => ui.colored_label(AMBER, t!("options-no-tracker")),
         };
+    }
+}
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+
+    /// RESET TAB puts back only its own tab's settings.
+    #[test]
+    fn a_tab_resets_only_its_settings() {
+        let d = defaults();
+        let mut s = d.clone();
+        s.shadows = !d.shadows;
+        s.fps_cap = 60;
+        s.engine_volume = 0.2;
+        s.classic_hud = !d.classic_hud;
+        reset_tab(Tab::Graphics, &mut s, &d);
+        assert_eq!((s.shadows, s.fps_cap), (d.shadows, d.fps_cap));
+        assert_eq!(s.engine_volume, 0.2);
+        assert_eq!(s.classic_hud, !d.classic_hud);
+        reset_tab(Tab::Sound, &mut s, &d);
+        reset_tab(Tab::Game, &mut s, &d);
+        assert_eq!(s.engine_volume, d.engine_volume);
+        assert_eq!(s.classic_hud, d.classic_hud);
     }
 }

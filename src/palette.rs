@@ -462,11 +462,19 @@ fn msaa_override() -> Option<Msaa> {
     })
 }
 
+/// The cameras that take the MSAA option: the main views and the menu scenes' pod cameras.
+type MsaaCameras = (
+    With<Camera3d>,
+    Or<(Without<crate::camera::OffscreenCamera>, With<crate::menu_scene::pod::PodCamera>)>,
+);
+
 /// The MSAA option: 4x MSAA, 2x in VR (4x cost the Steam Frame 2 ms per frame, over its 72 Hz
-/// budget). None on WebGL2, nor with the pixelize look.
+/// budget). None on WebGL2, nor with the pixelize look. The menu scenes' pod cameras (their
+/// screens' pictures) follow it too: with the main camera's MSAA they draw with its pipelines,
+/// not a second set (each a stall the first time in the browser).
 fn apply_msaa(
     settings: Res<Settings>,
-    mut cams: Query<&mut Msaa, (With<Camera3d>, Without<crate::camera::OffscreenCamera>)>,
+    mut cams: Query<&mut Msaa, MsaaCameras>,
     added: Query<(), Added<Camera3d>>,
 ) {
     if !settings.is_changed() && added.is_empty() {
@@ -490,6 +498,11 @@ fn apply_msaa(
 pub(crate) const SKY_RING: [f32; 16] =
     [0., 2., 3., 4., 6., 8., 11., 15., 20., 27., 36., 48., 64., 87., 119., 164.];
 
+/// Daylight (`LightingState::daylight`) below which the lit windows brighten towards full,
+/// and the least share they show at once the lamps are on.
+const CITY_DUSK: f32 = 0.4;
+const CITY_DUSK_LEAST: f32 = 0.35;
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_globals(
     palette: Res<Palette>,
@@ -500,18 +513,29 @@ fn update_globals(
     origin: Res<crate::world::FloatingOrigin>,
     hud: Option<Res<crate::hud::HudState>>,
     mfd: Option<Res<crate::mfd::MfdState>>,
-    (trackcam, wide, console, unit_view): (
+    (trackcam, wide, console, manning, unit_view, scene_flir): (
         Option<Res<crate::trackcam::TrackCamImage>>,
         Option<Res<crate::trackcam::TrackCamWide>>,
         Option<Res<crate::station::ConsoleEo>>,
+        Option<Res<crate::station::Manning>>,
         Option<Res<crate::campaign::UnitView>>,
+        Option<Res<crate::menu_scene::SceneFlir>>,
     ),
     images: Res<Assets<Image>>,
     time: Res<Time>,
     sky: Res<crate::sky::Sky>,
     (shadow_lights, world_cameras): (ShadowLights, WorldCameras),
-    bursts: Res<crate::flashes::Bursts>,
-    theater: Option<Res<crate::world::Theater>>,
+    (bursts, ocean, downwash, window, mirrors): (
+        Res<crate::flashes::Bursts>,
+        Res<crate::ocean::Ocean>,
+        Option<Res<crate::rotor_blur::Downwash>>,
+        Query<&Window, With<bevy::window::PrimaryWindow>>,
+        Query<(), With<crate::water_ssr::WaterMirror>>,
+    ),
+    (theater, budget): (
+        Option<Res<crate::world::Theater>>,
+        Option<Res<crate::scenery::budget::SceneryBudget>>,
+    ),
     mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
     let Some(mut buf) = buffers.get_mut(&palette.globals) else { return };
@@ -530,7 +554,7 @@ fn update_globals(
         *v = (alt / ((16 - k as i32) * 32) - alt / 512) as f32;
     }
     g.ground_g = pack16(ground);
-    let flir = mfd.is_some_and(|m| m.flir);
+    let flir = mfd.is_some_and(|m| m.flir_on());
     g.params = Vec4::new(
         1.0,
         crate::world::WU as f32,
@@ -555,7 +579,7 @@ fn update_globals(
     g.dots.x = if settings.vr { crate::dots::XR_ANGLE } else { 0.0 };
     g.dots.y = time.elapsed_secs_wrapped() % 3600.0;
     // The tracking camera's picture (the FLIR view): the drone command center's wide one there.
-    let shown = match (console.is_some_and(|c| c.wide), wide) {
+    let shown = match (console.as_ref().is_some_and(|c| c.wide), wide) {
         (true, Some(w)) => Some(w.0.clone()),
         _ => trackcam.map(|t| t.0.clone()),
     };
@@ -569,6 +593,11 @@ fn update_globals(
         (g.dots.z, g.dots.w) =
             (crate::campaign::unit_view::W as f32, crate::campaign::unit_view::H as f32);
     }
+    // A menu scene's console camera in FLIR (`menu_scene`).
+    if let Some((w, h)) = scene_flir.and_then(|f| f.0) {
+        g.params.z = 1.0;
+        (g.dots.z, g.dots.w) = (w as f32, h as f32);
+    }
     for (i, (p, c)) in lighting.lights.iter().enumerate() {
         g.local_lights[2 * i] = *p;
         g.local_lights[2 * i + 1] = *c;
@@ -576,6 +605,10 @@ fn update_globals(
     (g.clouds, g.weather, g.noise, g.stratus) = weather.globals(origin.origin);
     (g.bolt_a, g.bolt_b) = weather.bolt_light(origin.origin);
     g.storm_haze = weather.storm_haze();
+    // An air defence console's camera (Gepard, NASAMS, Patriot) shows aircraft as dots far out.
+    if console.is_some() && manning.is_some_and(|m| !m.drones() && !m.gunner()) {
+        g.storm_haze.w = crate::station::SPOT_RANGE;
+    }
     (g.burst, g.burst_colour) = bursts.globals(origin.origin);
     let theater = theater.as_ref().map_or("", |t| t.id.as_str());
     g.atmos = weather.atmos(&settings, theater, lighting.daylight, lighting.moonlit);
@@ -583,12 +616,48 @@ fn update_globals(
     (g.shadow_grid, g.shadow_far) = (sh.grid, sh.far);
     (g.shadow_cells, g.shadow_clouds) = (sh.cells, sh.clouds);
     g.retro = retro(&settings);
+    let period = crate::palette_material::DETAIL_PERIOD;
+    g.ground_detail = Vec4::new(
+        crate::palette_material::ground_detail(&settings) as u32 as f32,
+        origin.origin.x.rem_euclid(period) as f32,
+        origin.origin.z.rem_euclid(period) as f32,
+        0.0,
+    );
+    if crate::palette_material::city_lights(&settings) {
+        // The windows come on with the lamps, brightening as the dusk deepens.
+        let night = (palette.lights_on() as u32 as f32)
+            * ((CITY_DUSK - lighting.daylight) / CITY_DUSK).clamp(CITY_DUSK_LEAST, 1.0);
+        let near = budget.as_ref().map_or(0.0, |b| b.town_radius(&settings) as f32);
+        g.city = Vec4::new(night, near, 1.0, 0.0);
+        g.city_origin = origin.origin.as_vec3().extend(0.0);
+    } else {
+        g.city = Vec4::ZERO;
+    }
+    g.sea = weather.sea_globals();
+    (g.ocean, g.ocean_mask, g.ocean_levels) = ocean.globals(origin.origin);
+    g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.slots);
+    g.wash_vel = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.vel);
+    let on = |b: bool| b as u32 as f32;
+    // The main view's size while its water mirrors the picture (water_ssr.rs).
+    let mirror = window
+        .single()
+        .ok()
+        .filter(|_| crate::water_ssr::active(&settings) && !mirrors.is_empty())
+        .map_or(Vec2::ZERO, |w| Vec2::new(w.physical_width() as f32, w.physical_height() as f32));
+    g.reflections = Vec4::new(
+        on(crate::palette_material::glass(&settings)),
+        on(crate::palette_material::water(&settings)),
+        mirror.x,
+        mirror.y,
+    );
     // The northern lights over the North Cape.
     if settings.effects.night_sky {
         g.sky_fx = Vec4::new((theater == "north_cape") as u32 as f32, 1.0, 1.0, 0.0);
     }
-    // Specks on the open desert to judge the height by, as over water.
-    g.sky_fx.w = crate::weather::dry_theater(theater) as u32 as f32;
+    // Specks on the open desert to judge the height by, as over water (not with the ground
+    // detail, whose grain does that job).
+    g.sky_fx.w = (crate::weather::dry_theater(theater)
+        && !crate::palette_material::ground_detail(&settings)) as u32 as f32;
     if sky.on || sky.classic_bodies {
         g.sky_sun = sky.sun.extend(1.0);
         g.sky_moon = sky.moon.extend(sky.stars);

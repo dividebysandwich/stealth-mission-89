@@ -50,6 +50,16 @@ theater-ukraine = Ukrajina (2026)
         Vzhodna Ukrajina, Krim in južna Rusija
         Frontna črta od Harkova do Hersona gori
         Odprta kmetijska zemljišča, porušena mesta ob fronti
+theater-gulf_of_finland = Finski zaliv (2027)
+    .facts =
+        Južna Finska, Estonija in območje Sankt Peterburga
+        Na finski in estonski meji izbruhne vojna
+        Tajga, jezera in sivo severno morje
+theater-suwalki = Suwałški koridor (2027)
+    .facts =
+        Kaliningrad, severovzhodna Poljska, Litva in zahodna Belorusija
+        Ruske klešče se zapirajo okoli suwałškega koridorja
+        Jezera, gozdovi in obdelovalna zemlja
 
 ## Razmere (pravila spopada)
 
@@ -92,7 +102,7 @@ kind-air-training = Vadba zrak-zrak
         Spoznajte prestrezanje in izstrelke
 kind-drone-defense = Obramba pred droni
     .facts =
-        Samo Ukrajina
+        Samo Ukrajina, Finski zaliv in suwałški koridor
         Ustavite val napadalnih dronov Geran, preden zadane mesto ali jedrsko elektrarno
         Nato bombardirajte njihovo izstrelišče
 
@@ -114,6 +124,63 @@ opponents-3 = Elita
     .facts =
         Najboljši sovražni piloti in posadke SAM
         Najtežja stopnja
+opponents-free = Prosti let
+    .facts =
+        Brez sovražnih sil, le prijateljska letala
+        Letite po poti nad naključnimi kraji ali kamor želite
+section-air-defences = Protizračna obramba
+air-defences-none = Brez
+    .facts =
+        Brez položajev SAM in topov
+        Nevarni so le sovražni lovci
+air-defences-low = Šibka
+    .facts =
+        Približno polovica položajev SAM, starejši tipi
+        Polovica topov
+air-defences-normal = Običajna
+    .facts =
+        Glede na razmere in nasprotnike
+        Privzeta stopnja
+air-defences-high = Močna
+    .facts =
+        Vsi položaji SAM zasedeni, novejši tipi
+        Dvakrat več topov
+section-enemy-aircraft = Sovražna letala
+enemy-aircraft-none = Brez
+    .facts =
+        Brez sovražnih lovcev
+        Cilj zračne naloge vseeno leti
+enemy-aircraft-low = Malo
+    .facts =
+        Polovica patrulj
+        Največ dva alarmna vzleta
+enemy-aircraft-normal = Običajna
+    .facts =
+        Glede na razmere in nasprotnike
+        Privzeta stopnja
+enemy-aircraft-high = Veliko
+    .facts =
+        Druga patrulja ob vsaki
+        Alarmni vzleti dvakrat pogosteje
+section-support = Podpora
+support-none = Brez
+    .facts =
+        Letite sami
+support-wingman = Krilni pilot
+    .facts =
+        Krilni pilot UI v vašem tipu letala
+        Izvaja vaše radijske ukaze
+support-sead = Paket SEAD
+    .facts =
+        F-16 vzletijo pred vami
+        HARM-i na položaje SAM na vaši poti
+support-both = Krilni pilot + SEAD
+    .facts =
+        Krilni pilot UI in F-16 pred vami
+        HARM-i na položaje SAM na vaši poti
+ff-title = Prosti let
+ff-summary = Nikjer ni sovražnih sil: le prijateljska letala in enote. Letite, kamor želite.
+ff-objective = Predlagana pot: { $route }, nato nazaj v { $base }.
 
 ## Vreme
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Večnamenski lovec
         Razred Mach 2, 9 g, hitro kotaljenje
         Kabina F-16 z RWR
+aircraft-f22 =
+    .facts =
+        Nevidni lovec za prevlado v zraku
+        Razred Mach 2, nadzvočno križarjenje, 9 g
+        Notranji prostori za orožje, usmerjanje potiska
+aircraft-fa18e =
+    .facts =
+        Večnamenski lovec, z letalonosilk
+        Mach 1,6 – 7,5 g
+        Stekleni kokpit, UFC na dotik
+aircraft-ea18g =
+    .facts =
+        Elektronski napad, z letalonosilk
+        Moti sovražne radarje za napad
+        Dva sedeža: pilot in častnik za elektronsko bojevanje
+aircraft-f14 =
+    .facts =
+        Palubni lovec za obrambo flote, dva člana posadke v tandemu
+        Mach 1,9, krila s spremenljivo geometrijo, izstrelki Phoenix
+        Analogni kokpit, radarski zasloni RIO
+aircraft-a6 =
+    .facts =
+        Palubno jurišno letalo za vse vremenske razmere, dva člana posadke drug ob drugem
+        Podzvočno, 6,5 g, brez dodatnega zgorevanja
+        Analogna kabina: VDI in radarski zasloni
 aircraft-tornado =
     .facts =
         Jurišno letalo za nizko letenje
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Dvosedežni bojni helikopter
         Topovska kupola, Hellfire, Stinger
         Drugi igralec lahko leti kot strelec
+aircraft-mh60r =
+    .facts =
+        Protipodmorniški helikopter, z letalonosilk
+        Sonarne boje, potopni sonar, MAD, Mk 54
+        Drugi igralec je lahko operater senzorjev
 
 ## Razdelki in skupine
 
@@ -331,30 +428,14 @@ menu-download = PRENOS
         Namizna igra za Windows, Linux in macOS
         Z VR in večigralskim načinom
         Steam Deck in Steam Frame: Linux AppImage
-web-play = IGRAJ V BRSKALNIKU
-    .facts = Kar tukaj, brez namestitve
-web-download-platforms = Windows, Linux in macOS, Steam Deck in Steam Frame
-web-download-version = Zakaj prenesti?
-web-gives-vr = VR
-    .why = Letite v VR z vsemi očali, združljivimi z OpenXR, in s Steam Frame
-web-gives-hotas = HOTAS
-    .why = Polna podpora za igralne ploščke, joysticke, ročice plina in pedale
-web-gives-multiplayer = Boljši večigralski način
-    .why = Neposredna povezava UDP s strežniki za manj zakasnitve
-web-gives-server = Gostite svoj strežnik
-    .why = Gostite kampanjo za sodelovanje ali zaženite namenski strežnik
-web-gives-head-tracking = Sledenje glavi
-    .why = Sledilniki v slogu TrackIR prek OpenTrack
-web-gives-tacview = Tacview
-    .why = Posnetki letov in telemetrija v realnem času
-web-gives-keep = Vaše za vedno
-    .why = Če spletno mesto preneha delovati, imate še vedno svojo kopijo
 menu-discord = DISCORD
     .facts =
         Letite skupaj, prijavite napake in delite misije
         Spremljajte razvoj
 menu-quit = IZHOD
     .facts = Izhod na namizje
+menu-quit-confirm = ZAPUSTITI IGRO?
+    .text = Nazaj na namizje.
 menu-version = RAZLIČICA { $version }
 
 ## Zaslon posamezne misije
@@ -426,8 +507,6 @@ menu-terrain = Teren
         Relief terena
         Klasičen: ravna tla izvirne igre (gore ostanejo)
         Realističen: valoviti griči in višje planote; kopenske enote, mesta SAM in piloti se lahko skrijejo za njimi
-web-github = GITHUB
-    .facts = Izvorna koda
 aircraft-oh58 =
     .facts =
         Oboroženi izvidniški helikopter, okreten
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Bočno strelsko ognjeno letalo
         Topova 40 mm in 105 mm, merjena s kontejnerjem
         Krožite levo, da topovi dosežejo cilj
+
+menu-wind = Veter
+wind-random = Naključno
+    .facts =
+        Glede na vreme: nevihte pihajo najmočneje
+        Spremeni se z vsako novo misijo
+wind-calm = Brezvetrje
+    .facts =
+        0-3 kt
+        Mirn zrak, gladko morje
+wind-light = Šibek
+    .facts =
+        5-10 kt
+        Majhni valovi
+wind-moderate = Zmeren
+    .facts =
+        12-18 kt, sunki do 25 kt
+        Bele penaste krone, ladje se rahlo zibljejo
+wind-strong = Močan
+    .facts =
+        20-30 kt, sunki do 45 kt
+        Turbulenca nizko, razburkano morje
+wind-gale = Vihar
+    .facts =
+        32-45 kt, sunki do 65 kt
+        Močna turbulenca, visoki valovi, premikajoče se palube letalonosilk

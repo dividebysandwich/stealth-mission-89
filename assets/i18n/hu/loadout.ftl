@@ -3,6 +3,7 @@
 loadout-none = Nincs
 loadout-briefed = BRIEFING
     .facts = A küldetés briefingje szerinti felszerelés
+loadout-own = A saját fegyverzeted: ezzel a géppel az ilyen típusú következő küldetéseken újra ez lesz. A { loadout-briefed } visszaadja a küldetésé.
 loadout-clear = ÜRÍTÉS
     .facts = Minden fegyverfüggesztő üres
 loadout-done = KÉSZ
@@ -14,6 +15,9 @@ loadout-out-of-stock = Nincs készleten ehhez a küldetéshez
 loadout-mirror = Mindkét oldalon ugyanaz
     .facts = Ide is tölt: { $station }
 loadout-stores = Felszerelés
+loadout-realistic-f117 = Valósághű F-117A fegyverzet
+loadout-stations = Felfüggesztési pontok
+loadout-click-drawing = Vagy kattintson egy pontra a rajzon
 loadout-needs-equipment = A küldetéshez kamera vagy különleges felszerelés kell
 
 ## Mire való az egyes fegyver (0-20. fegyvertípus)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Bal oldalsó fegyverterem (Sidewinder)
 hardpoint-f22-left-main-bay = Fő fegyverterem, bal fele
 hardpoint-f22-right-main-bay = Fő fegyverterem, jobb fele
 hardpoint-f22-right-side-bay = Jobb oldalsó fegyverterem (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = 8. állomás, jobb belső szárny
+hardpoint-fa18e-10-right-outer-wing = 10. állomás, jobb külső szárny
+hardpoint-fa18e-11-right-wingtip = 11. állomás, jobb szárnyvég
+hardpoint-a6-1-left-outer-wing = 1. állomás, bal külső szárny
+hardpoint-a6-2-left-inner-wing = 2. állomás, bal belső szárny
+hardpoint-a6-4-right-inner-wing = 4. állomás, jobb belső szárny
+hardpoint-a6-5-right-outer-wing = 5. állomás, jobb külső szárny
+hardpoint-f14-1a-left-shoulder = 1A. állomás, bal vállsín
+hardpoint-f14-1b-left-glove = 1B. állomás, bal szárnytőpilon
+hardpoint-f14-2-left-nacelle = 2. állomás, bal hajtóműgondola
+hardpoint-f14-3-left-front-tunnel = 3. állomás, elülső alagút, bal
+hardpoint-f14-4-left-rear-tunnel = 4. állomás, hátsó alagút, bal
+hardpoint-f14-5-right-rear-tunnel = 5. állomás, hátsó alagút, jobb
+hardpoint-f14-6-right-front-tunnel = 6. állomás, elülső alagút, jobb
+hardpoint-f14-7-right-nacelle = 7. állomás, jobb hajtóműgondola
+hardpoint-f14-8b-right-glove = 8B. állomás, jobb szárnytőpilon
+hardpoint-f14-8a-right-shoulder = 8A. állomás, jobb vállsín
 hardpoint-c5-hold = Raktér (ledobható raklapok)
+hardpoint-ch47-cabin = Utastér (ejtőernyősök)
 weapon-role-21 = Levegő-levegő, infravörös önirányítás, nagyon rövid hatótáv
 employment-21 = Hatótáv: 1-6 km, szemből nagyobb
 loadout-none-in-stock = (nincs készleten)
@@ -162,9 +184,74 @@ loadout-empties = Kiüríti a(z) { $stations }. állomást töltéskor
 loadout-empties-two = Kiüríti a(z) { $first }. és { $second }. állomást töltéskor
 hardpoint-oh58-left-pylon = Bal fegyvertartó
 hardpoint-oh58-right-pylon = Jobb fegyvertartó
+hardpoint-mh60r-left-outer = Bal külső felfüggesztési pont (Hellfire-indító)
+hardpoint-mh60r-left-inner = Bal belső felfüggesztési pont
+hardpoint-mh60r-right-inner = Jobb belső felfüggesztési pont
 weapon-role-22 = Géppuskatároló: úgy tüzel, mint az ágyú, az orr irányában
 employment-22 = Hatótáv: legfeljebb 1,5 km, 500 lőszer tárolónként
 weapon-role-23 = Szenzoros gyújtású fegyver: negyven skeet lő le az alatta lévő járművekre
 employment-23 =
     A kioldáskor a célzókonténerrel megjelölt pontra vezérelt
     Kioldás: az SMS-oldalon beállított nyitási magasság felett (500-3000 ft)
+weapon-role-24 = Könnyű torpedó: ejtőernyővel ereszkedik, a víz alatt keres, és tengeralattjáróra rávezérel
+employment-24 =
+    A szenzorkezelő WPN oldalán programozható: irány, élesítési késleltetés, keresési minta
+    Oldás: víz felett, 300 ft és 100 kt alatt
+weapon-role-25 = Távolról indítható földi célok elleni rakéta: a célig repül, majd a pilóta a keresőfej képe alapján irányítja
+employment-25 =
+    A SLAM oldalon programozható: utazómagasság, a keresőfej bekapcsolási távolsága, elsődleges vagy másodlagos cél
+    Hatótáv: legfeljebb 250 km, egyszerre négy lehet a levegőben
+weapon-role-26 = Siklóbomba: a kijelölt pontig siklik; hatótávja a kioldási magassággal és sebességgel nő
+employment-26 =
+    A konténer pontjára vagy a földi rávezetésre céloz, különben az elsődleges célra
+    Hatótáv: alacsonyan kb. 20 km, magasról akár 130 km; a légvédelem lelőheti
+weapon-role-27 = Levegőből indított csali: repülőgép jelével repül a légvédelembe, és magára vonja a rakétáit
+employment-27 =
+    A kijelölt pontig repül, majd egyenesen tovább legfeljebb 10 percig
+    A célokra ártalmatlan
+weapon-role-28 = Ejtőernyősök: katonák egy csoportja, akiket egy elfoglalandó hely fölé dobnak le
+employment-28 =
+    A C-5 ajtain (két csoport) vagy a CH-47 rámpáján (egy csoport) az ugrózóna fölött
+    Ugrás 500 és 1500 ft között a föld fölött, 150 kt alatt; a csoport nagyobb részének a zónában kell földet érnie
+weapon-role-29 = Taktikai zavarókonténer: a zavart radarokat az átégési távolságukra szűkíti
+employment-29 =
+    A JAM oldalon állítható: konténerenként egy radar vagy szektor, be vagy ki
+    A zavarás messzebbről láthatóvá tesz
+weapon-role-30 = Repülőtér-támadó konténer: ejtőernyős kráterező bombácskákat és páncéltörő aknákat szór egy 500 m-es sávba
+employment-30 =
+    A függesztőn marad és két másodpercig szór; repülj vízszintesen és alacsonyan a cél fölött
+    Legfeljebb 1000 ft-ről a talaj fölött; három kráter lezár egy kifutót, az aknák járművekre várnak
+weapon-role-31 = Irányítatlan 70 mm-es rakéták konténerben: párban vagy sorozatban járművek és nyílt terepen lévő csapatok ellen
+employment-31 =
+    Célozzon a rakétairányzékkal (CCIP): megmutatja, hová csapódik a most indított rakéta
+    Nyomja meg egy párért, tartsa lenyomva sorozatért; legjobb enyhe zuhanásból 4 km-en belül
+weapon-role-32 = Lézerirányítású 70 mm-es rakéták: mindegyik a célzókonténer lézerfoltjára tart
+employment-32 =
+    Állítsa a célzókonténert a célra, és lőjön az orr irányába; a folt felé fordulnak
+    Legfeljebb 6 km; tartsa a konténert a célon a becsapódásig
+weapon-role-33 = 1000 lb-s szabadon eső bomba
+weapon-role-34 = 2000 lb-s szabadon eső bomba
+weapon-role-35 = Radarelhárító rakéta: radarok és SAM-állások, kis távolságról
+employment-35 =
+    Hatótávolság: 9-20 km
+    Kilövés: 3 000-10 000 ft
+weapon-role-36 = Irányítatlan 127 mm-es rakéták konténerben: párban vagy sorozatban járművek és nyílt terepen lévő csapatok ellen
+employment-36 =
+    Célozzon a rakétairányzékkal (CCIP): megmutatja, hová csapódik a most indított rakéta
+    Nyomja meg egy párért, tartsa lenyomva sorozatért; legjobb enyhe zuhanásból 6 km-en belül
+weapon-role-37 = Sidewinderből készült radarelhárító rakéta: radarok és SAM-állások, helikopterről vagy alacsonyról
+employment-37 =
+    Hatótávolság: 1-10 km
+    1 000 ft alatt felemelkedik, és felülről zuhan a radarra
+# AIM-54C Phoenix
+weapon-role-38 = Levegő-levegő, radarirányítású, nagy hatótávolság: egyszerre akár hat célra
+employment-38 =
+    Hatótávolság: 2-76 km, szemből nagyobb
+    A radar a nyomvonalán vezeti; saját keresőfeje 10 tengeri mérföldtől (PH ACT: már a sínről)
+# AIM-7M Sparrow
+weapon-role-39 = Levegő-levegő, félaktív radaros önirányítás, közepes hatótávolság
+employment-39 =
+    Hatótávolság: 1-31 km, szemből nagyobb
+    Tartsa a radar egycélos követését a találatig
+loadout-wingman = KÍSÉRŐ
+    .facts = Egy MI kísérő ugyanazzal a géppel és fegyverzettel a levegőben csatlakozik; a rádiómenü (\) adja ki a parancsait

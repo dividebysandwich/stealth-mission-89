@@ -50,6 +50,19 @@ pub enum Aircraft {
     AC130,
     /// The AH-64 Apache: an attack helicopter with a gunner's seat (multi-crew).
     AH64,
+    /// The MH-60R Seahawk: the anti-submarine helicopter, from the carriers, with a sensor
+    /// operator's console (multi-crew).
+    MH60R,
+    /// The F/A-18E Super Hornet: the carriers' multirole jet, stores on its wings.
+    FA18E,
+    /// The EA-18G Growler: the Super Hornet's jamming two-seater, an electronic warfare
+    /// officer's seat behind the pilot (multi-crew).
+    EA18G,
+    /// The A-6C Intruder: the carriers' all-weather attack aircraft, stores on its wings.
+    A6,
+    /// The F-14B Tomcat: the carriers' long-range fighter with its swing wings, the Phoenix
+    /// and, as the "Bombcat", the LANTIRN pod and bombs.
+    F14,
 }
 
 impl Aircraft {
@@ -69,6 +82,11 @@ impl Aircraft {
             Aircraft::C5 => "C-5",
             Aircraft::AC130 => "AC-130",
             Aircraft::AH64 => "AH-64D",
+            Aircraft::MH60R => "MH-60R",
+            Aircraft::FA18E => "F/A-18E",
+            Aircraft::EA18G => "EA-18G",
+            Aircraft::A6 => "A-6C",
+            Aircraft::F14 => "F-14B",
         }
     }
 
@@ -81,6 +99,7 @@ impl Aircraft {
                 | Aircraft::OH58
                 | Aircraft::CH47
                 | Aircraft::AH64
+                | Aircraft::MH60R
         )
     }
 
@@ -95,9 +114,20 @@ impl Aircraft {
     }
 
     /// It has a gunner's seat another player can sit in (multi-crew): the AC-130's console,
-    /// the AH-64's front cockpit, the OH-58D's left seat.
+    /// the AH-64's front cockpit, the OH-58D's left seat, the RAH-66's rear one.
     pub fn gunner_seat(self) -> bool {
-        matches!(self, Aircraft::AC130 | Aircraft::AH64 | Aircraft::OH58)
+        matches!(
+            self,
+            Aircraft::AC130
+                | Aircraft::AH64
+                | Aircraft::OH58
+                | Aircraft::RAH66
+                | Aircraft::MH60R
+                | Aircraft::EA18G
+                | Aircraft::A6
+                | Aircraft::F14
+                | Aircraft::Tornado
+        )
     }
 
     /// The cargo jet: flies the munitions between the airbases and nothing else.
@@ -172,8 +202,17 @@ impl Site {
     }
 }
 
-fn is_zero(v: &u8) -> bool {
+pub(crate) fn is_zero(v: &u8) -> bool {
     *v == 0
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+/// The armour reserve a campaign starts with (an older save: its reserve as it is now).
+fn armour_start() -> [f64; 2] {
+    [ARMOUR_RESERVE_START; 2]
 }
 
 /// A city and its airfield (same name, close together): what the sides fight over.
@@ -209,6 +248,16 @@ pub struct Place {
     /// at a friendly place: its strikes may follow).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_intel_until: Option<f64>,
+    /// When it last changed hands (campaign time): the map marks it taken or lost for a while.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captured_at: Option<f64>,
+    /// When the other side's aircraft last destroyed one of its units, and how many they
+    /// destroyed in a row, each within `PRESSURE_MEMORY` of the last: its owner sends air
+    /// cover and builds air defences there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_struck_at: Option<f64>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub air_hits: u8,
 }
 
 impl Place {
@@ -250,6 +299,10 @@ pub enum MissionKind {
     /// Fly a cargo run of munitions from the production base to a base out of them, in the
     /// cargo jet (instead of the AI's).
     Airlift,
+    /// Hunt the enemy submarine reported closing on a friendly carrier group (the MH-60R).
+    Asw,
+    /// Stop a swarm of unmanned attack boats racing in at a friendly carrier group.
+    FleetDefence,
 }
 
 impl MissionKind {
@@ -271,6 +324,8 @@ impl MissionKind {
             MissionKind::Resupply => "RESUPPLY",
             MissionKind::Logistics => "LOGISTICS",
             MissionKind::Airlift => "AIRLIFT",
+            MissionKind::Asw => "ASW",
+            MissionKind::FleetDefence => "FLEET-DEF",
         }
     }
 
@@ -283,14 +338,27 @@ impl MissionKind {
     /// cargo helicopters, which fly nothing but them and (the troop helicopter) rescues (it
     /// picks the pilot up, the others cover it). The gunship flies the rest.
     pub fn flyable_by(self, aircraft: Aircraft) -> bool {
-        if aircraft.airlifter() || self == MissionKind::Airlift {
-            return aircraft.airlifter() && self == MissionKind::Airlift;
+        if self == MissionKind::Airlift {
+            return aircraft.airlifter();
+        }
+        // The cargo jet also drops paratroopers to take a place.
+        if aircraft.airlifter() {
+            return self == MissionKind::Insertion;
         }
         if aircraft.spectre() {
-            return self == MissionKind::Cas;
+            return matches!(self, MissionKind::Cas | MissionKind::FleetDefence);
+        }
+        // The Seahawk hunts submarines, and nothing else does (it also fights attack boats
+        // with its Hellfires).
+        if aircraft == Aircraft::MH60R {
+            return matches!(self, MissionKind::Asw | MissionKind::FleetDefence);
+        }
+        if self == MissionKind::Asw {
+            return false;
         }
         match self {
-            MissionKind::Insertion => aircraft.transport(),
+            // The UH-60 lands its troops; the CH-47 lands them or drops paratroopers.
+            MissionKind::Insertion => aircraft.transport() || aircraft == Aircraft::CH47,
             MissionKind::Resupply | MissionKind::Logistics => aircraft.cargo(),
             MissionKind::Csar => aircraft != Aircraft::CH47,
             _ => !aircraft.cargo(),
@@ -305,17 +373,26 @@ impl MissionKind {
     pub fn suited(self) -> &'static [Aircraft] {
         use Aircraft::*;
         match self {
-            MissionKind::Recon | MissionKind::Strike => &[F117, F16, Tornado, A10, AV8B, F22],
-            MissionKind::AntiShip => &[F117, F16, Tornado, F22],
-            MissionKind::Interdiction => &[F117, Tornado, F16, A10, F22],
-            MissionKind::Sead => &[F16, Tornado, F117, F22],
-            MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => &[F16, F22],
-            MissionKind::Intercept => &[F16, F22, AH1Z, AH64, RAH66, OH58],
-            MissionKind::Cas => &[A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, Tornado, F117],
-            MissionKind::Escort => &[AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, A10],
-            MissionKind::Insertion | MissionKind::Csar => &[UH60],
+            MissionKind::Recon | MissionKind::Strike => {
+                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14]
+            }
+            MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6],
+            MissionKind::Interdiction => &[F117, Tornado, F16, A10, F22, FA18E, A6, F14],
+            MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6],
+            MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => &[F16, F22, FA18E, F14],
+            MissionKind::Intercept => &[F16, F22, FA18E, F14, AH1Z, AH64, RAH66, OH58],
+            MissionKind::Cas => {
+                &[A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6]
+            }
+            MissionKind::Escort => {
+                &[AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14]
+            }
+            MissionKind::Insertion => &[UH60, CH47, C5],
+            MissionKind::Csar => &[UH60],
             MissionKind::Resupply | MissionKind::Logistics => &[UH60, CH47],
             MissionKind::Airlift => &[C5],
+            MissionKind::Asw => &[MH60R],
+            MissionKind::FleetDefence => &[AH64, AH1Z, MH60R, OH58, RAH66, AC130, A10, FA18E, AV8B],
         }
     }
 
@@ -334,6 +411,10 @@ impl MissionKind {
             text!("ce-ac130-only")
         } else if self == MissionKind::Airlift {
             text!("ce-airlift-c5")
+        } else if aircraft == Aircraft::MH60R {
+            text!("ce-mh60r-only")
+        } else if self == MissionKind::Asw {
+            text!("ce-asw-mh60r")
         } else if aircraft == Aircraft::CH47 {
             text!("ce-ch47-only")
         } else if aircraft.transport() {
@@ -362,7 +443,9 @@ impl MissionKind {
             | MissionKind::Intercept
             | MissionKind::Defend
             | MissionKind::Csar
-            | MissionKind::Insertion => 150,
+            | MissionKind::Insertion
+            | MissionKind::Asw
+            | MissionKind::FleetDefence => 150,
             MissionKind::Interdiction => 200,
             MissionKind::Awacs => 250,
         }
@@ -394,6 +477,21 @@ pub enum Objective {
     },
     AntiShip {
         ship: ObjectId,
+    },
+    /// Sink the submarine closing on this friendly carrier's group.
+    Asw {
+        carrier: ObjectId,
+    },
+    /// Sink the attack boats racing in at this friendly carrier's group before one reaches a
+    /// ship.
+    FleetDefence {
+        carrier: ObjectId,
+    },
+    /// Sink the submarine slipping out past the line between these two friendly bases (a
+    /// narrow sea's: `stealth_mission::asw::BARRIERS`).
+    Barrier {
+        a: ObjectId,
+        b: ObjectId,
     },
     /// Hold the air over a point.
     Cap {
@@ -465,6 +563,11 @@ pub enum Objective {
     /// base, land its load at the base it is for.
     Airlift {
         run: u32,
+    },
+    /// Destroy one of the other side's strategic facilities (its building: unit index).
+    Facility {
+        facility: u32,
+        aaa: Vec<u32>,
     },
 }
 
@@ -577,6 +680,12 @@ pub struct Progress {
     /// Seconds on station (CAP).
     pub on_station: f64,
     pub photo: bool,
+    /// The submarine he hunted is sunk (ASW).
+    #[serde(default)]
+    pub sub_sunk: bool,
+    /// The attack boats he fought are all sunk, none reached a ship (fleet defence).
+    #[serde(default)]
+    pub raid_beaten: bool,
     /// Objective achieved (stays achieved).
     pub achieved: bool,
     /// Friendly aircraft lost in the CAP area, and enemy aircraft the pilot shot down there.
@@ -606,6 +715,9 @@ pub struct Progress {
     /// brought home.
     #[serde(default)]
     pub heli: bool,
+    /// His paratroopers came down in the drop zone (an insertion flown by the C-5 or CH-47).
+    #[serde(default)]
+    pub dropped: bool,
     #[serde(default)]
     pub insertion: Option<u32>,
     #[serde(default)]
@@ -649,6 +761,9 @@ pub struct Sortie {
     /// The other players who sat at his aircraft's gunner's console (or flew it before him).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crew: Vec<PlayerId>,
+    /// The F-117A as it was (two bays, no cannon), chosen for this sortie in its briefing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub realistic: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1005,6 +1120,10 @@ pub struct CampaignState {
     pub caps: Vec<CapFlight>,
     #[serde(default)]
     pub cap_lockout: Vec<(ObjectId, f64)>,
+    /// The bases that saw a threat lately, when first and last (their fighters scramble a
+    /// while after, `scramble_ready`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scramble_alert: Vec<(ObjectId, f64, f64)>,
     /// The enemy's raids, and when its last offensive insertion and raid were ordered.
     #[serde(default)]
     pub raids: Vec<Raid>,
@@ -1022,6 +1141,14 @@ pub struct CampaignState {
     /// The players flying the war, for the enemy's tempo (`crew`).
     #[serde(default)]
     pub crew: crate::Crew,
+    /// The sides as they started the war (`balance`; an older save measures them on load).
+    #[serde(default)]
+    pub start: crate::StartBalance,
+    /// Gunships gone ahead of friendly helicopter runs, fighters flying with them (`protect`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helo_cover: Vec<crate::HeloCover>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub helo_escorts: Vec<crate::HeloEscort>,
     /// What moved the front lately (`momentum`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub war_log: Vec<crate::WarEvent>,
@@ -1054,6 +1181,17 @@ pub struct CampaignState {
     /// When the last drone wave was ordered.
     #[serde(default)]
     pub drones_at: f64,
+    /// The missile strikes (`missile_strikes.rs`), and when the enemy last ordered an Iskander
+    /// and a Kh-101 strike.
+    #[serde(default)]
+    pub missile_strikes: Vec<crate::missile_strikes::MissileStrike>,
+    #[serde(default)]
+    pub iskander_at: f64,
+    #[serde(default)]
+    pub kh101_at: f64,
+    /// When the friendly side last posted a launch site.
+    #[serde(default)]
+    pub launch_site_at: f64,
     /// The enemy's forward batteries, and when it last looked into pushing one forward.
     #[serde(default)]
     pub batteries: Vec<Battery>,
@@ -1074,6 +1212,13 @@ pub struct CampaignState {
     pub convoys: Vec<crate::Convoy>,
     #[serde(default)]
     pub convoy_at: [f64; 2],
+    /// Each side's armour reserve (blue, red): the tanks and infantry fighting vehicles its
+    /// tank factory makes, for its convoys and its garrisons' losses (`facilities.rs`); and
+    /// whether the players were told it ran short.
+    #[serde(default = "armour_start")]
+    pub armour: [f64; 2],
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub armour_short: [bool; 2],
     /// The AI flights flying missions of a side's board (`ai_missions`), and the enemy's own
     /// board (nobody sees it; its AI flies it).
     #[serde(default)]
@@ -1101,6 +1246,15 @@ pub struct CampaignState {
     /// Bases whose cargo aircraft was shot down, and until when none flies there again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cargo_cooldown: Vec<(ObjectId, f64)>,
+    /// The supply roads cut (`RoadNet` edges: a bridge's span brought down, for good).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cut_roads: Vec<usize>,
+    /// The enemy's supply trucks.
+    #[serde(default, skip_serializing_if = "crate::roads::TruckFleet::is_default")]
+    pub trucks: crate::roads::TruckFleet,
+    /// The supply convoys' record.
+    #[serde(default, skip_serializing_if = "crate::roads::SupplyLog::is_empty")]
+    pub supply_log: crate::roads::SupplyLog,
     /// The enemy SAM sites' magazines not full (object, missiles; the simulation's, kept over
     /// a save).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1117,12 +1271,19 @@ pub struct CampaignState {
     /// drawn from the bases, put back unused, and asked for when the base had none.
     #[serde(skip)]
     pub munition_log: std::collections::BTreeMap<crate::Munition, [u64; 3]>,
+    /// The sides' strategic facilities (placed by the host, `facilities.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facilities: Vec<crate::Facility>,
+    /// Campaign time the enemy last destroyed a friendly facility (`RED_FACILITY_EVERY`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub red_facility_at: Option<f64>,
     #[serde(skip)]
     pub terrain: Terrain,
 }
 
 /// What a friendly site the players build and man is: a Gepard, a Patriot battery, a drone
-/// command center or a NASAMS battery.
+/// command center or a NASAMS battery; or a missile launch site (an FP-7's, a Flamingo's) the
+/// war builds at its own spots (`missile_strikes.rs`), which fires by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 pub enum DefenceKind {
     #[default]
@@ -1130,6 +1291,10 @@ pub enum DefenceKind {
     Patriot,
     Drones,
     Nasams,
+    Fp7Site,
+    FlamingoSite,
+    /// The enemy's Iskander brigade site: its TELs drive out from there to fire.
+    IskanderSite,
 }
 
 impl DefenceKind {
@@ -1140,6 +1305,9 @@ impl DefenceKind {
             DefenceKind::Patriot => "Patriot battery",
             DefenceKind::Drones => "drone command center",
             DefenceKind::Nasams => "NASAMS battery",
+            DefenceKind::Fp7Site => "FP-7 launch site",
+            DefenceKind::FlamingoSite => "Flamingo launch site",
+            DefenceKind::IskanderSite => "Iskander site",
         }
     }
 
@@ -1150,6 +1318,30 @@ impl DefenceKind {
             DefenceKind::Patriot => "Patriot",
             DefenceKind::Drones => "Drones",
             DefenceKind::Nasams => "NASAMS",
+            DefenceKind::Fp7Site => "FP-7",
+            DefenceKind::FlamingoSite => "Flamingo",
+            DefenceKind::IskanderSite => "Iskander",
+        }
+    }
+
+    /// A missile launch site (it is not manned, it fires by itself; the war builds it).
+    pub fn launch_site(self) -> bool {
+        matches!(self, DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite)
+    }
+
+    /// The side whose site it is (the enemy builds only its Iskander sites).
+    pub fn side(self) -> Side {
+        if self == DefenceKind::IskanderSite { Side::Red } else { Side::Blue }
+    }
+
+    /// The missile a launch site fires.
+    pub fn launch_missile(self) -> Option<crate::missile_strikes::StrikeMissile> {
+        use crate::missile_strikes::StrikeMissile;
+        match self {
+            DefenceKind::Fp7Site => Some(StrikeMissile::Fp7),
+            DefenceKind::FlamingoSite => Some(StrikeMissile::Flamingo),
+            DefenceKind::IskanderSite => Some(StrikeMissile::Iskander),
+            _ => None,
         }
     }
 }
@@ -1163,6 +1355,9 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Patriot,
             Drones,
             Nasams,
+            Fp7Site,
+            FlamingoSite,
+            IskanderSite,
         }
         #[derive(Deserialize)]
         #[serde(untagged)]
@@ -1175,13 +1370,16 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Either::Patriot(false) | Either::Kind(Named::Gepard) => DefenceKind::Gepard,
             Either::Kind(Named::Drones) => DefenceKind::Drones,
             Either::Kind(Named::Nasams) => DefenceKind::Nasams,
+            Either::Kind(Named::Fp7Site) => DefenceKind::Fp7Site,
+            Either::Kind(Named::FlamingoSite) => DefenceKind::FlamingoSite,
+            Either::Kind(Named::IskanderSite) => DefenceKind::IskanderSite,
         })
     }
 }
 
 /// A friendly air defence unit's stockpile: where (map units), what it is, how much
 /// (missiles, rounds; a drone command center's surveillance drones, its attack drones in
-/// `stock2` and its interceptors in `stock3`).
+/// `stock2`, its interceptors in `stock3` and its X-12s in `stock4`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DefenceStock {
     pub x: i32,
@@ -1194,6 +1392,9 @@ pub struct DefenceStock {
     /// -1: saved before the interceptors (the center keeps its stockpile).
     #[serde(default = "unsaved")]
     pub stock3: i32,
+    /// -1: saved before the X-12s.
+    #[serde(default = "unsaved")]
+    pub stock4: i32,
 }
 
 fn unsaved() -> i32 {
@@ -1242,6 +1443,9 @@ impl SupplyRequest {
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
             DefenceKind::Nasams => "cl-supply-nasams",
+            DefenceKind::Fp7Site => "cl-supply-fp7",
+            DefenceKind::FlamingoSite => "cl-supply-flamingo",
+            DefenceKind::IskanderSite => "cl-supply-iskander",
         };
         text!(id, place = self.name.as_str())
     }
@@ -1280,6 +1484,9 @@ pub struct Deployment {
     pub base: Option<ObjectId>,
     #[serde(default)]
     pub crates: Vec<CrateState>,
+    /// Its unit in the simulation once it stands (an enemy Iskander site's parked TEL).
+    #[serde(default)]
+    pub unit: Option<u32>,
 }
 
 /// Where a load of cargo for a new site is: in a crate beside the runway of its base, slung
@@ -1306,6 +1513,9 @@ impl Deployment {
             DefenceKind::Patriot => "Patriot site",
             DefenceKind::Drones => "Drone command center",
             DefenceKind::Nasams => "NASAMS site",
+            DefenceKind::Fp7Site => "FP-7 launch site",
+            DefenceKind::FlamingoSite => "Flamingo launch site",
+            DefenceKind::IskanderSite => "Iskander site",
         };
         format!("{what} near {}", self.name)
     }
@@ -1317,8 +1527,16 @@ impl Deployment {
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
             DefenceKind::Nasams => "cl-supply-nasams",
+            DefenceKind::Fp7Site => "cl-supply-fp7",
+            DefenceKind::FlamingoSite => "cl-supply-flamingo",
+            DefenceKind::IskanderSite => "cl-supply-iskander",
         };
         text!(id, place = self.name.as_str())
+    }
+
+    /// The side building it.
+    pub fn side(&self) -> Side {
+        self.kind.side()
     }
 
     /// Where its unit stands (map units): beside the helipad.
@@ -1421,6 +1639,17 @@ impl Terrain {
         let m = THEATER_M / 32768.0;
         let (e, n) = (x as f64 * m, THEATER_M - y as f64 * m);
         self.3.slope_within(e, n, r as f64 * m) > SITE_SLOPE
+    }
+
+    /// The same terrain without the theater's supply roads (its enemy bases supplied by air:
+    /// a comparison for the balance of supply by road).
+    pub fn without_roads(&self) -> Self {
+        let world = self.0.as_ref().map(|t| {
+            let mut t = (**t).clone();
+            t.roads = None;
+            std::sync::Arc::new(t)
+        });
+        Self(world, self.1.clone(), Default::default(), self.3.clone())
     }
 
     /// Water at a map point; None without the theater's terrain.
@@ -1557,11 +1786,14 @@ impl CampaignState {
                         defences: Vec::new(),
                         intel_until: None,
                         struck_at: None,
+                        air_struck_at: None,
+                        air_hits: 0,
                         guns_lost: 0,
                         armour_lost: 0,
                         armour_repair_at: None,
                         guns_repair_at: None,
                         red_intel_until: None,
+                        captured_at: None,
                     });
                     places.len() - 1
                 }
@@ -1610,12 +1842,16 @@ impl CampaignState {
             patrols: Vec::new(),
             caps: Vec::new(),
             cap_lockout: Vec::new(),
+            scramble_alert: Vec::new(),
             raids: Vec::new(),
             enemy_insert_at: 0.0,
             raid_at: 0.0,
             sead_at: f64::MIN,
             patriots_lost: Vec::new(),
             crew: crate::Crew::default(),
+            start: Default::default(),
+            helo_cover: Vec::new(),
+            helo_escorts: Vec::new(),
             war_log: Vec::new(),
             outcome: None,
             blue: Forces::start(FIGHTERS_START),
@@ -1628,6 +1864,10 @@ impl CampaignState {
             awacs_at: 0.0,
             awacs_down: Vec::new(),
             drones_at: 0.0,
+            missile_strikes: Vec::new(),
+            iskander_at: 0.0,
+            kh101_at: 0.0,
+            launch_site_at: 0.0,
             batteries: Vec::new(),
             battery_at: f64::MIN,
             defence_stock: Vec::new(),
@@ -1635,6 +1875,8 @@ impl CampaignState {
             deployments: Vec::new(),
             convoys: Vec::new(),
             convoy_at: [0.0; 2],
+            armour: armour_start(),
+            armour_short: [false; 2],
             ai_missions: Vec::new(),
             red_board: Vec::new(),
             runway_at: [0.0; 2],
@@ -1642,14 +1884,22 @@ impl CampaignState {
             production: [None; 2],
             production_target: [None; 2],
             cargo_runs: Vec::new(),
+            cut_roads: Vec::new(),
+            supply_log: Default::default(),
+            trucks: Default::default(),
             cargo_lost: Vec::new(),
             cargo_cooldown: Vec::new(),
             site_magazines: Vec::new(),
             site_demand: Default::default(),
             ai_rush: Vec::new(),
             munition_log: Default::default(),
+            facilities: Vec::new(),
+            red_facility_at: None,
             terrain: Terrain::default(),
         };
+        c.start = c.measure_start();
+        // An outnumbered friendly side starts with more fighters.
+        c.blue.fighters = c.fighters_start(Side::Blue);
         c.note(text!("cl-campaign-started"));
         c
     }

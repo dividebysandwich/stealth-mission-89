@@ -52,7 +52,11 @@ impl CampaignState {
             None => {
                 let id = match kind {
                     DefenceKind::Gepard => "cl-resupply-out-of-rounds",
-                    DefenceKind::Patriot | DefenceKind::Nasams => "cl-resupply-out-of-missiles",
+                    DefenceKind::Patriot
+                    | DefenceKind::Nasams
+                    | DefenceKind::Fp7Site
+                    | DefenceKind::FlamingoSite
+                    | DefenceKind::IskanderSite => "cl-resupply-out-of-missiles",
                     DefenceKind::Drones => "cl-resupply-out-of-drones",
                 };
                 text!(id, unit = r.title())
@@ -85,8 +89,13 @@ impl CampaignState {
     /// The friendly airfield a resupply for (x, y) is flown from: the nearest intact one, else
     /// the nearest base.
     pub fn supply_base(&self, x: i32, y: i32) -> Option<ObjectId> {
+        self.supply_base_for(Side::Blue, x, y)
+    }
+
+    /// A side's airfield nearest a point (map units), else its nearest base.
+    pub fn supply_base_for(&self, side: Side, x: i32, y: i32) -> Option<ObjectId> {
         let near = |b: &ObjectId| self.site(*b).map_or(i32::MAX, |s| dist(s.x - x, s.y - y));
-        let bases = self.bases(Side::Blue);
+        let bases = self.bases(side);
         bases
             .iter()
             .copied()
@@ -133,11 +142,15 @@ impl CampaignState {
             if now - since < SUPPLY_AI_WAIT {
                 continue;
             }
-            let (x, y) = (r.x, r.y);
+            let (x, y, id) = (r.x, r.y, r.id);
             let Some(from) = self.supply_base(x, y) else {
                 self.supply_requests[k].state = SupplyState::Open { since: now };
                 continue;
             };
+            // Gunships first past enemy guns; not into a SAM site's reach for a while.
+            if !self.helo_may_go((id, 0), from, (x, y), now - since - SUPPLY_AI_WAIT, view) {
+                continue;
+            }
             let tag = self.id();
             let r = &mut self.supply_requests[k];
             r.state = SupplyState::Ai { tag };
@@ -148,6 +161,7 @@ impl CampaignState {
             self.board_at = f64::MIN;
             ev.push(CampaignEvent::Message(text));
             ev.push(CampaignEvent::SupplyLaunched { id, from, aaa, tag });
+            self.escort_helo(tag, from, (x, y), view, ev);
         }
     }
 
@@ -166,6 +180,7 @@ impl CampaignState {
         else {
             return;
         };
+        self.helo_done(tag, ev);
         if delivered {
             let id = self.supply_requests[k].id;
             self.resupplied(id, None, ev);

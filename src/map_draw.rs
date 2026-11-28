@@ -39,11 +39,11 @@ pub struct MapView {
 }
 
 impl MapView {
-    pub fn to_screen(&self, x: f32, y: f32) -> egui::Pos2 {
+    pub fn to_screen(self, x: f32, y: f32) -> egui::Pos2 {
         self.rect.center() + (egui::vec2(x, y) - self.centre) / self.scale
     }
 
-    pub fn to_map(&self, p: egui::Pos2) -> egui::Vec2 {
+    pub fn to_map(self, p: egui::Pos2) -> egui::Vec2 {
         self.centre + (p - self.rect.center()) * self.scale
     }
 
@@ -642,12 +642,24 @@ pub enum Layer {
     Guns,
     /// Tanks and infantry fighting vehicles, and the friendly columns' routes.
     Armour,
+    /// The enemy's supply convoys on the roads (trucks, their technicals) and their way on.
+    Supply,
+    /// The campaign's strategic facilities (factories, headquarters, power plants, fuel
+    /// depots, ammo storages).
+    Facilities,
     PulseRadar,
     DopplerRadar,
     MissileRange,
     /// Where a unit opens fire.
     EngagementRange,
     Drones,
+    /// The campaign's mission markers: the board's offers at their objectives.
+    Missions,
+    /// The friendly air defence sites' reach, filled, with their tags (P1, G2 ..).
+    DefenceReach,
+    /// The campaign's front: the contested band between the sides, its line, and the places
+    /// taken or lost lately.
+    Front,
     Clouds,
     /// Rain or snow.
     Precipitation,

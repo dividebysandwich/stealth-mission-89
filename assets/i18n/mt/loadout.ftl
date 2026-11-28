@@ -3,6 +3,7 @@
 loadout-none = L-ebda
 loadout-briefed = BRIEFING
     .facts = L-istores li bihom ġiet immirata l-missjoni
+loadout-own = L-armi tiegħek: jerġgħu jiġu fil-missjonijiet li jmiss ta' dan it-tip b'dan l-ajruplan. { loadout-briefed } iġib lura dawk tal-missjoni.
 loadout-clear = SPAĊĊA
     .facts = Kull hardpoint vojt
 loadout-done = OK
@@ -14,6 +15,9 @@ loadout-out-of-stock = L-ebda stokk għal din il-missjoni
 loadout-mirror = L-istess fuq iż-żewġ naħat
     .facts = Jgħabbi { $station } ukoll
 loadout-stores = Armi u tagħbija
+loadout-realistic-f117 = Armamenti realistiċi tal-F-117A
+loadout-stations = Stazzjonijiet
+loadout-click-drawing = Jew ikklikkja fuq stazzjon fid-disinn
 loadout-needs-equipment = Il-missjoni teħtieġ il-kamera jew tagħmir speċjali tagħha
 
 ## Għal xiex hi kull arma (tipi ta' armi 0 sa 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Bay tal-ġenb tax-xellug (Sidewinder)
 hardpoint-f22-left-main-bay = Bay ewlieni, nofs tax-xellug
 hardpoint-f22-right-main-bay = Bay ewlieni, nofs tal-lemin
 hardpoint-f22-right-side-bay = Bay tal-ġenb tal-lemin (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stazzjon 8, ġewnaħ ta' ġewwa tal-lemin
+hardpoint-fa18e-10-right-outer-wing = Stazzjon 10, ġewnaħ ta' barra tal-lemin
+hardpoint-fa18e-11-right-wingtip = Stazzjon 11, ras il-ġewnaħ tal-lemin
+hardpoint-a6-1-left-outer-wing = Stazzjon 1, ġewnaħ ta' barra tax-xellug
+hardpoint-a6-2-left-inner-wing = Stazzjon 2, ġewnaħ ta' ġewwa tax-xellug
+hardpoint-a6-4-right-inner-wing = Stazzjon 4, ġewnaħ ta' ġewwa tal-lemin
+hardpoint-a6-5-right-outer-wing = Stazzjon 5, ġewnaħ ta' barra tal-lemin
+hardpoint-f14-1a-left-shoulder = Stazzjon 1A, linja tal-ispalla tax-xellug
+hardpoint-f14-1b-left-glove = Stazzjon 1B, pilun tal-għerq tal-ġewnaħ tax-xellug
+hardpoint-f14-2-left-nacelle = Stazzjon 2, nacelle tax-xellug
+hardpoint-f14-3-left-front-tunnel = Stazzjon 3, mina ta' quddiem, xellug
+hardpoint-f14-4-left-rear-tunnel = Stazzjon 4, mina ta' wara, xellug
+hardpoint-f14-5-right-rear-tunnel = Stazzjon 5, mina ta' wara, lemin
+hardpoint-f14-6-right-front-tunnel = Stazzjon 6, mina ta' quddiem, lemin
+hardpoint-f14-7-right-nacelle = Stazzjon 7, nacelle tal-lemin
+hardpoint-f14-8b-right-glove = Stazzjon 8B, pilun tal-għerq tal-ġewnaħ tal-lemin
+hardpoint-f14-8a-right-shoulder = Stazzjon 8A, linja tal-ispalla tal-lemin
 hardpoint-c5-hold = Stiva tal-merkanzija (pallets għall-waqgħa mill-ajru)
+hardpoint-ch47-cabin = Kabina (paraxutisti)
 weapon-role-21 = Arja-arja, gwida infraħamra, firxa qasira ħafna
 employment-21 = Firxa: 1-6 km, akbar minn quddiem
 loadout-none-in-stock = (m'hemmx stokk)
@@ -162,9 +184,74 @@ loadout-empties = Jiżvojta l-istazzjon { $stations } meta jitgħabba
 loadout-empties-two = Jiżvojta l-istazzjonijiet { $first } u { $second } meta jitgħabba
 hardpoint-oh58-left-pylon = Pylon tal-armi tax-xellug
 hardpoint-oh58-right-pylon = Pylon tal-armi tal-lemin
+hardpoint-mh60r-left-outer = Stazzjon ta' barra tax-xellug (lanċjatur Hellfire)
+hardpoint-mh60r-left-inner = Stazzjon ta' ġewwa tax-xellug
+hardpoint-mh60r-right-inner = Stazzjon ta' ġewwa tal-lemin
 weapon-role-22 = Kontenitur tal-magna gun: jispara bħall-kannun, tul il-mnieħer
 employment-22 = Firxa: sa 1.5 km, 500 rawnd għal kull kontenitur
 weapon-role-23 = Arma b'sensur tal-isplużjoni: erbgħin skeet jisparaw 'l isfel fuq il-vetturi
 employment-23 =
     Iggwidata lejn il-punt immarkat bil-pod tal-immirar meta tinħeles
     Ħelsien: 'il fuq mill-altitudni tal-ftuħ fuq il-paġna SMS (500-3,000 ft)
+weapon-role-24 = Torpidow ħafif: jinżel bil-paraxut, ifittex taħt l-ilma u jimmira lejn sottomarin
+employment-24 =
+    Ipprogrammat fil-paġna WPN tal-operatur tas-sensuri: direzzjoni, dewmien tal-attivazzjoni, mudell tat-tfittxija
+    Rilaxx: fuq l-ilma, taħt 300 ft u 100 kt
+weapon-role-25 = Missila ta' attakk fuq l-art mill-bogħod: ittir sal-mira, imbagħad il-pilota jidderiġiha bl-istampa tas-sensor tagħha
+employment-25 =
+    Ipprogrammata fil-paġna SLAM: altitudni tal-kruċiera, distanza tas-sensor, mira primarja jew sekondarja
+    Firxa: sa 250 km, erbgħa fl-ajru f'daqqa
+weapon-role-26 = Bomba li tiżżerżaq: tiżżerżaq sal-punt magħżul; il-firxa tikber mal-għoli u l-veloċità tar-rilaxx
+employment-26 =
+    Immirata lejn il-punt tal-pod jew is-sakkatura fl-art, inkella l-mira primarja
+    Firxa: madwar 20 km baxx, sa 130 km minn għoli; id-difiża tal-ajru tista' twaqqagħha
+weapon-role-27 = Lixka mniedja mill-ajru: ittir bil-firma ta' ajruplan fid-difiża tal-ajru u tiġbed il-missili tagħha
+employment-27 =
+    Ittir sal-punt magħżul, imbagħad dritt sa 10 minuti
+    Ma tagħmel l-ebda ħsara lill-miri
+weapon-role-28 = Paraxutisti: grupp ta' suldati li jinżlu fuq post li jieħdu
+employment-28 =
+    Mill-bibien tas-C-5 (żewġ gruppi) jew mir-rampa tas-CH-47 (grupp wieħed) fuq iż-żona tal-qabża
+    Aqbeż bejn 500 u 1500 ft fuq l-art, taħt 150 kt; il-biċċa l-kbira tal-grupp trid tinżel fiż-żona
+weapon-role-29 = Pod tattiku tal-ixkil: inaqqas ir-radars ixxekklin sal-firxa tal-ħruq tagħhom
+employment-29 =
+    Issettjat fil-paġna JAM: radar jew settur għal kull pod, mixgħul jew mitfi
+    L-ixkil jagħmlek viżibbli minn aktar 'il bogħod
+weapon-role-30 = Dispenser għall-attakk fuq ajruporti: iqiegħed bombi żgħar tal-krater u mini kontra l-armatura b'paraxut tul strixxa ta' 500 m
+employment-30 =
+    Jibqa' fuq il-pilun u jitfa' għal żewġ sekondi; tir livell u baxx fuq il-mira
+    Minn mhux aktar minn 1000 ft 'il fuq mill-art; tliet krateri jagħlqu runway, il-mini jistennew il-vetturi
+weapon-role-31 = Rokits mhux iggwidati ta' 70 mm f'pod: f'pari jew f'raffiki kontra vetturi u truppi fil-miftuħ
+employment-31 =
+    Immira bir-retikolu tar-rokits (CCIP): juri fejn jaqa' rokit sparat issa
+    Agħfas għal par, żomm għal raffika; l-aħjar minn għadsa baxxa fi ħdan 4 km
+weapon-role-32 = Rokits ta' 70 mm iggwidati bil-lejżer: kull wieħed imur għat-tikka tal-lejżer tal-pod tal-immirar
+employment-32 =
+    Poġġi l-pod tal-immirar fuq il-mira u spara mal-imnieħer; idawru lejn it-tikka
+    Sa 6 km; żomm il-pod fuq il-mira sakemm jolqtu
+weapon-role-33 = Bomba ta' waqgħa ħielsa ta' 1000 lb
+weapon-role-34 = Bomba ta' waqgħa ħielsa ta' 2000 lb
+weapon-role-35 = Missila kontra r-radar: radars u siti SAM, f'firxa qasira
+employment-35 =
+    Firxa: 9-20 km
+    Tnedija: 3,000-10,000 ft
+weapon-role-36 = Rokits mhux iggwidati ta' 127 mm f'pod: f'pari jew f'raffiki kontra vetturi u truppi fil-miftuħ
+employment-36 =
+    Immira bir-retikolu tar-rokits (CCIP): juri fejn jaqa' rokit sparat issa
+    Agħfas għal par, żomm għal raffika; l-aħjar minn għadsa baxxa fi ħdan 6 km
+weapon-role-37 = Missila kontra r-radar mibnija minn Sidewinder: radars u siti SAM, minn ħelikopter jew baxx
+employment-37 =
+    Firxa: 1-10 km
+    Taħt 1,000 ft titla' 'l fuq u tiġi fuq ir-radar minn fuq
+# AIM-54C Phoenix
+weapon-role-38 = Ajru-ajru, iggwidat bir-radar, firxa twila: sa sitt miri f'daqqa
+employment-38 =
+    Firxa: 2-76 km, aktar bogħod head-on
+    Ir-radar jiggwidah fuq it-traċċa tiegħu; is-seeker tiegħu stess minn 10 nmi (PH ACT: mill-linja)
+# AIM-7M Sparrow
+weapon-role-39 = Ajru-ajru, homing bir-radar semi-attiv, firxa medja
+employment-39 =
+    Firxa: 1-31 km, aktar bogħod head-on
+    Żomm it-traċċar ta' mira waħda tar-radar sakemm jolqot
+loadout-wingman = WINGMAN
+    .facts = Wingman tal-IA fl-istess ajruplan bl-istess armi jingħaqad miegħek fl-ajru; il-menu tar-radju (\) jagħtih l-ordnijiet

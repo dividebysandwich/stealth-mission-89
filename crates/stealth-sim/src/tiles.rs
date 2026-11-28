@@ -136,10 +136,8 @@ impl Sim {
         let Some(t) = res else { return -1 };
         let (mx, my) = t.map_pos();
         let (mx, my) = (mx & 0xFFFF, my & 0xFFFF);
-        for i in 1..self.objects.len() {
-            if self.objects[i].x == mx && self.objects[i].y == my {
-                return i as i32;
-            }
+        if let Some(i) = self.objects.iter().skip(1).position(|o| o.x == mx && o.y == my) {
+            return i as i32 + 1;
         }
         if let Some(o) = self.objects.get_mut(0) {
             o.x = mx;
@@ -182,6 +180,43 @@ impl Sim {
             (o.shape & 0xFF) | 0x100
         } else {
             self.rubble_for(self.is_water(i)) | 0x100
+        }
+    }
+
+    /// Where tile object `t` stands (metres east, north).
+    pub fn tile_metres(&self, t: &TileDamage) -> Option<[f64; 2]> {
+        let tiles = self.tiles.as_ref()?;
+        let lv = t.level as usize;
+        let cell = tiles.cell(lv, t.col, t.row);
+        let &(ox, oy, _) = tiles.objects_of(lv, cell).get(t.index as usize)?;
+        // World units per level unit: LOD1 1, LOD2 4.
+        let u = if lv == 1 { 1.0 } else { 4.0 };
+        let wu = crate::aaa::M_PER_MAP / 32.0;
+        let east = ((t.col * 4096 + 2048) as f64 + ox as f64) * u * wu;
+        let north = ((t.row * 4096 + 2048) as f64 + oy as f64) * u * wu;
+        Some([east, north])
+    }
+
+    /// Campaign: the tile object of shape `shape` nearest `at` (metres east, north), if within
+    /// 100 m of it, is wrecked (it came down earlier in the campaign).
+    pub fn wreck_tile_at(&mut self, shape: u8, at: [f64; 2]) {
+        let wu = crate::aaa::M_PER_MAP / 32.0;
+        let (x, y) = ((at[0] / wu) as i32, (at[1] / wu) as i32);
+        let Some(hit) = self.find_nearest_tile(x, y) else { return };
+        let Some(p) = self.tile_metres(&TileDamage {
+            level: hit.level,
+            index: hit.index,
+            col: hit.col,
+            row: hit.row,
+            shape: 0,
+        }) else {
+            return;
+        };
+        if hit.base_shape == shape as i32
+            && !hit.damaged
+            && (p[0] - at[0]).hypot(p[1] - at[1]) < 100.0
+        {
+            self.set_tile_shape(hit, shape as i32 | 0x100);
         }
     }
 

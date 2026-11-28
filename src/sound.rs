@@ -7,7 +7,11 @@
 //!   Gear, bay doors, the error buzz and speech bypass the level.
 //! - Samples are optional: `sfx_NN_*` / `speech_NN_*` (.flac) register under id NN, and a
 //!   requested id with no sample stays silent, so speech can be added later by dropping files in.
-//! - Radar warning tones come from `sounds/rwr/` (ids 100 and up).
+//! - Radar warning tones come from `sounds/rwr/` (ids 100 and up); none at a gunner's console
+//!   (the AC-130's, the MH-60R's sensor station).
+//! - A crew member in another's aircraft hears its pilot's cockpit sounds and radar warning
+//!   tones (the server sends him the pilot's), its stall horn, fire siren and Sidewinder seeker
+//!   (from his `CrewView`); the MH-60R's sensor operator, in the cabin, only its fire siren.
 //! - The cannon (sound 6) holds a loop of its burst while it fires and plays the burst's decay
 //!   when it stops (`cannon_loop.flac`, `cannon_tail.flac`; the AH-64's 30 mm chain gun
 //!   `cannon30_loop.flac`, `cannon30_tail.flac`).
@@ -44,15 +48,17 @@
 //! - The other aircraft are heard around, the AI's and the other players': jets and the Geran-3
 //!   (`jet.flac`, a recording), the propeller-driven Geran-2 (`engine.flac`, a recording),
 //!   helicopters (`helicopter.flac`, a CH-47 `chinook.flac`) and a drone command center's quadrotor interceptors
-//!   (`interceptor.flac`, as at 20% throttle, its motors two octaves up at full throttle),
+//!   (`interceptor.flac`, as at 20% throttle, its motors two octaves up at full throttle) and
+//!   X-12s (`x12.flac`, a small turbojet's whine at cruise),
 //!   placed by direction with stereo
 //!   panning that follows the head, fading with distance, with a Doppler shift. Only at
 //!   level 3.
 //! - A SAM site's launch (`launch.flac`, a recording) is heard near the site, placed and fading
 //!   like the aircraft, arriving at the speed of sound.
 //! - At an air defence console the shelter's own sounds play (`station::sound`).
-//! - With Sidewinders selected in the air-to-air HUD mode, the seeker growls (cut from a
-//!   recording of the real tones by tools/cut_sidewinder_tones.py): the low growl
+//! - With Sidewinders selected in the air-to-air HUD mode (Sidearms in air-to-ground), the
+//!   seeker growls (cut from a recording of the real tones by tools/cut_sidewinder_tones.py):
+//!   the low growl
 //!   (`aim9_growl.flac`) with nothing in its view, the higher one (`aim9_seen.flac`) with the
 //!   locked target in the seeker (the LOCK oval), and the steady lock tone (`aim9_tone.flac`)
 //!   once the target is in range.
@@ -76,6 +82,8 @@ use crate::world::{FloatingOrigin, WorldPos, wu_to_bevy};
 mod ambient;
 pub(crate) mod muffle;
 mod music;
+#[cfg_attr(not(target_arch = "wasm32"), allow(unused_imports))]
+pub use music::MusicHold;
 
 use muffle::{Muffler, Pitch};
 
@@ -86,6 +94,7 @@ impl Plugin for SoundPlugin {
         app.add_message::<PlaySound>()
             .add_message::<Thunder>()
             .add_message::<GunReport>()
+            .add_message::<CiwsReport>()
             .add_message::<ShellBurst>()
             .init_resource::<SoundLevel>()
             .init_resource::<Alarms>()
@@ -93,10 +102,11 @@ impl Plugin for SoundPlugin {
             .init_resource::<ambient::Ambience>()
             .add_audio_source::<muffle::Muffled>()
             .add_systems(Startup, (load_bank, ambient::load))
+            .init_resource::<music::MusicHold>()
             .add_systems(Update, (muffle::preload, music::follow))
             .add_systems(Update, music::start.run_if(in_state(AppState::Menu)))
             .add_systems(OnExit(AppState::Menu), music::leave)
-            .add_systems(OnEnter(AppState::Flight), (muffle::reset, ambient::reset))
+            .add_systems(OnEnter(AppState::Flight), (muffle::reset, ambient::reset, reset_duck))
             .add_systems(
                 Update,
                 (
@@ -113,18 +123,19 @@ impl Plugin for SoundPlugin {
                     thunder,
                     ambient::ambience,
                     remix,
+                    duck_under_radio,
                 )
                     .chain()
                     .run_if(in_state(AppState::Flight)),
             )
             .add_systems(
                 Update,
-                (follow_head, distant_aircraft, sam_launches, gun_reports)
+                (follow_head, distant_aircraft, sam_launches, gun_reports, ciws_reports)
                     .chain()
                     .after(CombatSystems)
                     .run_if(in_state(AppState::Flight)),
             )
-            .add_systems(OnExit(AppState::Flight), stop_all);
+            .add_systems(OnExit(AppState::Flight), (stop_all, reset_duck));
     }
 }
 
@@ -142,6 +153,12 @@ pub const DIRECT: u8 = 255;
 pub struct GunReport {
     pub at: bevy::math::DVec3,
     pub calibre: crate::explosions::Calibre,
+}
+
+/// A ship's Phalanx mount at `at` (Bevy world) firing a second's burst.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct CiwsReport {
+    pub at: bevy::math::DVec3,
 }
 
 /// A gunship's shell burst at `at` (Bevy world): the 105 mm's blast (explosion1-3.ogg), the
@@ -262,6 +279,52 @@ impl Default for SoundLevel {
     }
 }
 
+/// How far the engine and the effects go down under the radio by default.
+pub const DEFAULT_RADIO_DUCKING: f32 = 0.5;
+/// Seconds the ducking takes to go down when a voice starts, and back up after it.
+const DUCK_ATTACK: f32 = 0.2;
+const DUCK_RELEASE: f32 = 0.6;
+
+/// The engine's and the effects' gain under the radio (`f32` bits): 1 while nobody speaks.
+static DUCK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+
+/// Full volume again (a flight left while the radio spoke).
+fn reset_duck() {
+    DUCK.store(1.0f32.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn duck() -> f32 {
+    f32::from_bits(DUCK.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// The engine and the effects step aside while a voice is on the radio (the spoken ATC, a
+/// wingman, a coop player): down to `1 - Settings::radio_ducking` quickly, back up slowly.
+fn duck_under_radio(
+    voice: Res<crate::voice::Voice>,
+    settings: Res<crate::settings::Settings>,
+    time: Res<Time<Real>>,
+    mut q: Query<(&Mixed, &mut AudioSink)>,
+) {
+    let depth = settings.radio_ducking.clamp(0.0, 1.0);
+    let speaking = !voice.mix().talking().is_empty();
+    let target = if speaking { 1.0 - depth } else { 1.0 };
+    let now = duck();
+    // The whole depth in the attack's or the release's time.
+    let rate = depth.max(0.05) / if target < now { DUCK_ATTACK } else { DUCK_RELEASE };
+    let step = time.delta_secs() * rate;
+    let next = if target < now { (now - step).max(target) } else { (now + step).min(target) };
+    if (next - now).abs() < 1e-4 {
+        return;
+    }
+    DUCK.store(next.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    // The sounds at a fixed volume follow (the others set theirs every frame).
+    for (m, mut sink) in &mut q {
+        if matches!(m.0, Channel::Engine | Channel::Effects) {
+            sink.set_volume(Volume::Linear(m.1 * m.0.gain(&settings)));
+        }
+    }
+}
+
 /// What a sound is, for its volume (`Settings::*_volume`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Channel {
@@ -286,12 +349,13 @@ impl Channel {
         }
     }
 
-    /// The channel's volume: the master volume times its own.
+    /// The channel's volume: the master volume times its own (the engine's and the effects'
+    /// lowered while the radio speaks).
     pub fn gain(self, s: &crate::settings::Settings) -> f32 {
         s.master_volume
             * match self {
-                Channel::Engine => s.engine_volume,
-                Channel::Effects => s.effects_volume,
+                Channel::Engine => s.engine_volume * duck(),
+                Channel::Effects => s.effects_volume * duck(),
                 Channel::Warnings => s.warning_volume,
                 Channel::Rwr => s.warning_volume * s.rwr_volume,
                 Channel::Voice => s.voice_volume,
@@ -399,6 +463,9 @@ const HELICOPTER_VOLUME: f32 = 0.8;
 const QUAD_RANGE: f32 = 2_000.0;
 const QUAD_REF: f32 = 60.0;
 const QUAD_VOLUME: f32 = 0.7;
+const MICROJET_RANGE: f32 = 4_000.0;
+const MICROJET_REF: f32 = 120.0;
+const MICROJET_VOLUME: f32 = 0.8;
 const DISTANT_MAX: usize = 6;
 /// A SAM launch: heard up to this range (m), at full volume within the reference distance (m).
 const LAUNCH_RANGE: f32 = 10_000.0;
@@ -444,7 +511,7 @@ struct SoundBank {
     /// The AH-64's 30 mm chain gun's loop and tail.
     cannon30: Option<(Handle<AudioSource>, Handle<AudioSource>)>,
     /// The other aircraft's loops, by `Engine`.
-    distant: [Option<Handle<AudioSource>>; 5],
+    distant: [Option<Handle<AudioSource>>; 6],
     launch: Option<Handle<AudioSource>>,
     /// The vehicles' guns, near and far: the tank's, the autocannon's.
     guns: [Option<(Handle<AudioSource>, Handle<AudioSource>)>; 2],
@@ -462,6 +529,8 @@ struct SoundBank {
     side_guns: [Option<Handle<AudioSource>>; 2],
     /// The 105 mm's shells bursting (explosion1-3.ogg).
     booms: Vec<Handle<AudioSource>>,
+    /// A ship's Phalanx firing (a second's burst).
+    phalanx: Option<Handle<AudioSource>>,
 }
 
 /// A playing one-shot sound (one instance per id at a time, like the single-voice driver, but
@@ -493,6 +562,8 @@ enum Engine {
     Quad,
     /// A tandem-rotor helicopter (the CH-47).
     Tandem,
+    /// A drone command center's X-12, its small turbojet.
+    MicroJet,
 }
 
 impl Engine {
@@ -505,12 +576,13 @@ impl Engine {
                 (HELICOPTER_RANGE, HELICOPTER_REF, HELICOPTER_VOLUME)
             }
             Engine::Quad => (QUAD_RANGE, QUAD_REF, QUAD_VOLUME),
+            Engine::MicroJet => (MICROJET_RANGE, MICROJET_REF, MICROJET_VOLUME),
         }
     }
 }
 
-const DISTANT_FILES: [&str; 5] =
-    ["jet.flac", "engine.flac", "helicopter.flac", "interceptor.flac", "chinook.flac"];
+const DISTANT_FILES: [&str; 6] =
+    ["jet.flac", "engine.flac", "helicopter.flac", "interceptor.flac", "chinook.flac", "x12.flac"];
 
 /// Another aircraft heard: an AI flight unit or another player.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -668,6 +740,7 @@ fn load_bank(mut commands: Commands, server: Res<AssetServer>) {
     bank.afterburner = optional("afterburner.flac");
     bank.aim9 = AIM9_FILES.map(optional);
     bank.side_guns = [optional("40mm.ogg"), optional("105mm.ogg")];
+    bank.phalanx = optional("phalanx.flac");
     bank.booms = ["explosion1.ogg", "explosion2.ogg", "explosion3.ogg"]
         .into_iter()
         .filter_map(optional)
@@ -678,7 +751,16 @@ fn load_bank(mut commands: Commands, server: Res<AssetServer>) {
 /// The view is one of the external cameras (not the cockpit, nor the ejected pilot's eyes).
 fn external(view: Option<&ViewState>) -> bool {
     view.is_some_and(|v| {
-        matches!(v.view, View::Chase | View::Side | View::Tactical | View::Weapon | View::Free)
+        matches!(
+            v.view,
+            View::Chase
+                | View::Side
+                | View::Tactical
+                | View::Weapon
+                | View::Free
+                | View::Observe
+                | View::FlyBy
+        )
     })
 }
 
@@ -738,6 +820,26 @@ fn thunder(
 struct ThunderClap;
 
 /// The pilot has ejected.
+/// In another's aircraft (his crew): what the crew is told of it. None in the MH-60R's cabin,
+/// where its sensor operator hears none of the cockpit's alarms but the fire siren
+/// (`fire_siren` takes the view itself).
+fn crew_alarms(
+    combat: Option<&crate::combat::Combat>,
+    manning: Option<&crate::station::Manning>,
+) -> Option<stealth_sim::crew::CrewView> {
+    if manning.is_some_and(|m| m.asw()) {
+        return None;
+    }
+    ridden_view(combat)
+}
+
+/// What a crew member in another's aircraft is told of it (None in his own or alone).
+fn ridden_view(combat: Option<&crate::combat::Combat>) -> Option<stealth_sim::crew::CrewView> {
+    let c = combat?;
+    let me = c.sim.active_pilot();
+    c.sim.crew_view(me).filter(|v| v.owner != me)
+}
+
 fn has_ejected(combat: Option<&crate::combat::Combat>) -> bool {
     combat.is_some_and(|c| c.sim.chute().is_some())
 }
@@ -757,9 +859,18 @@ fn play_sounds(
     real: Res<Time<Real>>,
     settings: Res<crate::settings::Settings>,
     view: Option<Res<ViewState>>,
+    manning: Option<Res<crate::station::Manning>>,
     mut muffler: Muffler,
 ) {
     let now = real.elapsed_secs_f64();
+    // At a gunner's console (the AC-130's, the MH-60R's sensor station) no radar warning or
+    // missile launch tones: they are the pilot's. A gunner's cockpit (AH-64, OH-58D) hears them.
+    let no_rwr = manning.as_deref().is_some_and(|m| m.gunner() && !m.cockpit());
+    if no_rwr {
+        for (e, _) in playing.iter().filter(|(_, p)| RWR_IDS.contains(&p.0)) {
+            commands.entity(e).despawn();
+        }
+    }
     for ActionEvent(a) in actions.read() {
         match a {
             Action::Volume => {
@@ -807,7 +918,8 @@ fn play_sounds(
         if outside && cockpit_only(r.id) {
             continue;
         }
-        if RWR_IDS.contains(&r.id) && !rwr_sounds(settings.rwr_tones, r.id, now, &mut last_detected)
+        if RWR_IDS.contains(&r.id)
+            && (no_rwr || !rwr_sounds(settings.rwr_tones, r.id, now, &mut last_detected))
         {
             continue;
         }
@@ -917,6 +1029,7 @@ fn flight_sounds(
     mut said_land: Local<bool>,
     mut been_away: Local<bool>,
     settings: Res<crate::settings::Settings>,
+    (combat, manning): (Option<Res<crate::combat::Combat>>, Option<Res<crate::station::Manning>>),
 ) {
     let Ok((a, pos)) = player.single() else { return };
     let helicopter = settings.aircraft.spec().helicopter;
@@ -941,8 +1054,10 @@ fn flight_sounds(
     if a.on_ground && !was_on_ground && (a.in_landing_corridor || helicopter) {
         out.write(PlaySound { id: 10, priority: 2 });
     }
-    // Stall horn while stalled (repeated every frame).
-    if !a.on_ground && a.velocity < a.stall_speed {
+    // Stall horn while stalled (repeated every frame); in another's aircraft while it is.
+    let crew_stalled =
+        crew_alarms(combat.as_deref(), manning.as_deref()).is_some_and(|v| v.stalled);
+    if (!a.on_ground && a.velocity < a.stall_speed) || crew_stalled {
         out.write(PlaySound { id: 14, priority: 1 });
     }
     // "Cleared for takeoff" about 2 s into the mission; "Cleared to land" once on approach.
@@ -1217,9 +1332,12 @@ fn fire_siren(
     settings: Res<crate::settings::Settings>,
     view: Option<Res<ViewState>>,
 ) {
-    let on_fire = combat
-        .as_deref()
-        .is_some_and(|c| c.sim.damage_effects().bits & stealth_sim::dmg::FIRE != 0);
+    // In another's aircraft (the MH-60R's cabin too): its fire.
+    let ridden = ridden_view(combat.as_deref());
+    let on_fire = combat.as_deref().is_some_and(|c| {
+        let bits = ridden.map_or(c.sim.damage_effects().bits, |v| v.damage);
+        bits & stealth_sim::dmg::FIRE != 0
+    });
     // The master caution silences this fire only.
     if !on_fire && alarms.fire_silenced {
         alarms.fire_silenced = false;
@@ -1227,7 +1345,9 @@ fn fire_siren(
     // Out of the aircraft: ejected, or (campaign) back at the board with the damage of the
     // sortie still on record until the next one.
     let burning = on_fire
-        && combat.as_deref().is_some_and(|c| c.end.is_none() && !c.sim.player_absent())
+        && combat
+            .as_deref()
+            .is_some_and(|c| c.end.is_none() && (!c.sim.player_absent() || ridden.is_some()))
         && !alarms.fire_silenced
         && !has_ejected(combat.as_deref())
         && player.single().is_ok_and(|a| a.ended.is_none())
@@ -1255,7 +1375,7 @@ fn fire_siren(
 }
 
 /// The Sidewinder seeker's growl and lock tone, while Sidewinders are selected in the air-to-air
-/// HUD mode (held while the flight is paused).
+/// HUD mode, or Sidearms in the air-to-ground one (held while the flight is paused).
 #[allow(clippy::too_many_arguments)]
 fn sidewinder_tones(
     mut commands: Commands,
@@ -1270,29 +1390,42 @@ fn sidewinder_tones(
     mut held: Local<((bool, bool), f32)>,
     settings: Res<crate::settings::Settings>,
     view: Option<Res<ViewState>>,
+    manning: Option<Res<crate::station::Manning>>,
 ) {
     let outside = external(view.as_deref());
-    // None: silent; Some(false): growl; Some(true): lock tone.
-    let state = combat.as_deref().and_then(|c| {
-        let sim = &c.sim;
-        let (groups, cur) = sim.weapon_groups();
-        let (w, rounds) = *groups.get(cur?)?;
-        let aim9 = sim
-            .weapon_types()
-            .get(w.max(0) as usize)
-            .is_some_and(|t| stealth_sim::ir_aam(t.spec as i32));
-        let on = aim9
-            && rounds > 0
-            && !sim.gun_selected()
-            && hud.mode == crate::hud::HudMode::Air
-            && c.end.is_none()
-            && !sim.player_absent()
-            && !has_ejected(Some(c))
-            && player.single().is_ok_and(|a| a.ended.is_none())
-            && !outside
-            && level.0 > 0;
-        let t = sim.targeting();
-        on.then_some((t.lock_valid, t.lock_valid && t.in_range))
+    // In another's aircraft: its pilot's seeker, as the crew is told.
+    let crew = manning.as_deref().is_some_and(|m| m.remote_gunner()).then(|| {
+        crew_alarms(combat.as_deref(), manning.as_deref()).and_then(|v| v.seeker).filter(|_| {
+            combat.as_deref().is_some_and(|c| c.end.is_none()) && !outside && level.0 > 0
+        })
+    });
+    // None: silent; else (seen, locked).
+    let state = crew.unwrap_or_else(|| {
+        combat.as_deref().and_then(|c| {
+            let sim = &c.sim;
+            let (groups, cur) = sim.weapon_groups();
+            let (w, rounds) = *groups.get(cur?)?;
+            let aim9 = sim
+                .weapon_types()
+                .get(w.max(0) as usize)
+                .is_some_and(|t| stealth_sim::ir_aam(t.spec as i32));
+            // The Sidearm's seeker in its visual mode growls at the radars as the Sidewinder's at
+            // the aircraft.
+            let sidearm = w == stealth_sim::SIDEARM_WEAPON;
+            let mode = if sidearm { crate::hud::HudMode::Gnd } else { crate::hud::HudMode::Air };
+            let on = (aim9 || sidearm)
+                && rounds > 0
+                && !sim.gun_selected()
+                && hud.mode == mode
+                && c.end.is_none()
+                && !sim.player_absent()
+                && !has_ejected(Some(c))
+                && player.single().is_ok_and(|a| a.ended.is_none())
+                && !outside
+                && level.0 > 0;
+            let t = sim.targeting();
+            on.then_some((t.lock_valid, t.lock_valid && t.in_range))
+        })
     });
     let Some(now) = state else {
         *held = default();
@@ -1389,6 +1522,7 @@ fn distant_aircraft(
         .filter_map(|(i, u, _)| {
             let quad =
                 sim.uav_of_flight(i).filter(|d| d.kind == stealth_sim::uav::UavKind::Interceptor);
+            let x12 = sim.uav_of_flight(i).filter(|d| d.kind == stealth_sim::uav::UavKind::X12);
             let engine = match sim.aircraft_kind(u.spec) {
                 AircraftKind::Plane => Engine::Jet,
                 AircraftKind::Helicopter => Engine::Helicopter,
@@ -1396,6 +1530,7 @@ fn distant_aircraft(
                     Engine::Jet
                 }
                 AircraftKind::Drone if quad.is_some() => Engine::Quad,
+                AircraftKind::Drone if x12.is_some() => Engine::MicroJet,
                 AircraftKind::Drone => Engine::Propeller,
             };
             // An interceptor's motors spin up with the throttle (the loop is at its hover
@@ -1406,7 +1541,16 @@ fn distant_aircraft(
                     let hover = d.kind.perf().hover;
                     4f32.powf(((d.throttle() - hover) / (1.0 - hover)) as f32)
                 }
-                None => 1.0,
+                // An X-12's turbojet (the loop is at cruise) winds up a fifth with the throttle,
+                // and flames out with its tank empty.
+                None => match x12 {
+                    Some(d) if d.battery <= 0.0 => return None,
+                    Some(d) => {
+                        let cruise = d.kind.perf().level_throttle(d.kind.perf().cruise);
+                        1.0 + 0.25 * (d.throttle() - cruise) as f32
+                    }
+                    None => 1.0,
+                },
             };
             let (east, north, alt) = unit_position(combat.prev_flights.get(i), &u, combat.alpha);
             in_range(Heard::Unit(i), engine, wu_to_bevy(east, north, alt), rev)
@@ -1697,6 +1841,48 @@ fn gun_reports(
             },
             WorldPos(p),
             Transform::from_translation((p - origin.origin).as_vec3()),
+            GunSound,
+        ));
+    }
+}
+
+/// A ship's Phalanx: heard up to this range (m), at full volume within the reference distance.
+const PHALANX: (f32, f32, f32) = (8_000.0, 60.0, 1.0);
+
+/// The ships' Phalanx mounts firing, each burst heard from where it fires.
+fn ciws_reports(
+    mut commands: Commands,
+    mut fired: MessageReader<CiwsReport>,
+    bank: Option<Res<SoundBank>>,
+    level: Res<SoundLevel>,
+    origin: Res<FloatingOrigin>,
+    eye: Query<&GlobalTransform, With<EyeCamera>>,
+    settings: Res<crate::settings::Settings>,
+    mut muffler: Muffler,
+) {
+    let (Some(bank), Ok(eye_tf)) = (bank.filter(|_| level.0 >= 1), eye.single()) else {
+        fired.clear();
+        return;
+    };
+    let ear = origin.origin + eye_tf.translation().as_dvec3();
+    for c in fired.read() {
+        let dist = (c.at - ear).length() as f32;
+        if dist > PHALANX.0 {
+            continue;
+        }
+        let Some(muffled) = bank.phalanx.as_ref().and_then(|s| muffler.once(s)) else { continue };
+        commands.spawn((
+            AudioPlayer(muffled),
+            PlaybackSettings {
+                volume: Volume::Linear(
+                    heard_volume(PHALANX, dist) * Channel::Effects.gain(&settings),
+                ),
+                spatial: true,
+                spatial_scale: Some(SpatialScale::new(1.0 / PHALANX.0)),
+                ..PlaybackSettings::DESPAWN
+            },
+            WorldPos(c.at),
+            Transform::from_translation((c.at - origin.origin).as_vec3()),
             GunSound,
         ));
     }

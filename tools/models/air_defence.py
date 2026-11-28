@@ -1,6 +1,8 @@
 """Builds the remake's ground units in Blender: the low-level air defences (ZSU-23-4 Shilka, S-60 gun,
-MANPADS team, and the friendly Patriot launcher and radar, the Gepard, the drone command center and
-the NASAMS launcher and Sentinel radar)
+MANPADS team, ZSU-57-2 (a contributed model, assets-src/blend/zsu572.blend), and the friendly
+Patriot launcher and radar, the Gepard, the drone command center and the NASAMS launcher and
+Sentinel radar, and a carrier's catapult officer and jet blast deflector)
+and the campaign's strategic facilities (tools/models/facilities.py: models 137 to 142)
 and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley for the blue), for
 the air defence option and the campaign (crates/stealth-sim/src/aaa.rs):
 
@@ -21,12 +23,15 @@ import os
 import sys
 
 import bpy
+from bpy_extras import anim_utils
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
+import facilities  # noqa: E402
 import mklib  # noqa: E402
+import stores  # noqa: E402
 from mklib import Geo, Ramp, block, frustum, wheel  # noqa: E402
 
 # Model numbers (after the drones' 100 and 101).
@@ -43,6 +48,34 @@ BRADLEY = 119
 BMP2 = 120
 NASAMS_LN = 121
 NASAMS_RADAR = 122
+# Sandbag wall round a defensive position (not a unit: drawn round dug-in guns and MANPADS).
+POSITION = 123
+# A carrier's catapult officer, the "shooter" (not a unit: drawn beside each catapult).
+SHOOTER = 124
+# The fleet's war (crates/stealth-sim/src/naval.rs): a ship's Phalanx mount, the enemy's
+# unmanned attack boat, a submarine up on the surface.
+PHALANX = 125
+USV = 126
+SUBMARINE = 127
+# A paratrooper (crates/stealth-sim/src/paradrop.rs): hanging under his chute, then standing.
+PARATROOPER = 128
+# The missile launchers (crates/stealth-sim/src/strike_missiles.rs): the enemy's Iskander TEL,
+# the friendly FP-7 and Flamingo launchers.
+ISKANDER_TEL = 129
+FP7_LN = 130
+FLAMINGO_LN = 131
+# The enemy's supply trucks on the roads (crates/stealth-sim/src/ground.rs supply convoys): a
+# civilian box truck, an army cargo truck, and the pickup with a machine gun that escorts them.
+CIV_TRUCK = 132
+ARMY_TRUCK = 133
+TECHNICAL = 134
+# The ZSU-57-2: twin 57 mm guns on a tracked hull, in the S-60 batteries and the enemy's columns.
+ZSU572 = 135
+# The Phalanx mount on its pedestal alone: on a carrier, its sponsons are the ship's.
+PHALANX_DECK = 136
+# A carrier's jet blast deflector (not a unit: drawn behind each catapult; models 137 to 142
+# are the facilities').
+DEFLECTOR = 143
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -63,7 +96,13 @@ NATO_DARK = Ramp(0xAC, 0xAF)
 LENS = 0xDF
 HOLE = 0x00
 
+# Civilian paint: a blue cab, a white box, a white pickup.
+CAB_BLUE = Ramp(0xF5, 0xFC)
+VAN_WHITE = Ramp(0xE0, 0xE6)
+
 TURRET_SLOT, GUN_SLOT, RADAR_SLOT = 21, 22, 16
+# The shooter's pose (`_s23vN`) and his signalling hand's circling (slot 24: the frame).
+POSE_SLOT, HAND_SLOT = 23, 24
 
 
 def empty(name, parent=None, loc=(0, 0, 0)):
@@ -292,6 +331,27 @@ def manpads():
     shooter = part("aaa_112_lod0_s1v0_part1", soldier(True), intact, (0.3, 0.2, 0), TURRET_SLOT, 0)
     part("aaa_112_lod0_s1v0_part2", launcher(), shooter, (0.16, -0.05, 1.32), GUN_SLOT, 1)
     mesh_obj("aaa_112_lod0_s1v1", manpads_position(True), lod0)
+
+
+# ---------------------------------------------------------------------------- defensive position
+
+
+def position():
+    """A sandbag wall 10 m round, chest high, its foot buried (for sloping ground),
+    open to the rear for a way in. The client scales it across to fit the units inside; `_cold`:
+    not warm in the FLIR picture like the units."""
+    root, lod0, _ = levels(POSITION, 32769, far_level=False)
+    lod0["radius"] = int(11 * K)
+    g = sandbag_ring(10.0, 1.9, 40, gap=0.35, z0=-0.8)
+    # A top course of lighter bags, so the wall's line shows from above.
+    top = Geo()
+    for k in range(40):
+        a = 2 * math.pi * (k + 0.5) / 40
+        if abs(math.atan2(math.sin(a), math.cos(a))) < 0.175:
+            continue
+        top.add(block(-0.75, 0.75, -0.35, 0.35, 1.05, 1.3, Ramp(0xA1, 0xA2)).rotated_z(-a)
+                .transformed(lambda p, a=a: p + mklib.v3((9.7 * math.sin(a), 9.7 * math.cos(a), 0))))
+    mesh_obj("aaa_123_lod0_cold", g.add(top), lod0)
 
 
 # ------------------------------------------------------------------------------ Patriot launcher
@@ -1155,7 +1215,798 @@ def nasams_radar():
     far(lod1, "aaa_122", [(-1.0, 1.0, -1.8, 1.6, 0.4, 1.4), (-1.2, 1.2, -0.4, 0.4, 1.9, 3.6)])
 
 
+# ------------------------------------------------------------------------------------- shooter
+
+JERSEY = Ramp(199, 202)
+TROUSERS = Ramp(0xA1, 0xA4)
+CRANIAL = Ramp(0xA9, 0xAD)
+GOGGLES = 0xED
+GLOVES = Ramp(0xC3, 0xC6)
+BOOTS = Ramp(0xEC, 0xEF)
+
+
+def limb(a, b, r, paint, r1=None):
+    return frustum(a, b, r, r if r1 is None else r1, paint, n=5)
+
+
+def head(neck, top):
+    """Neck, head, the cranial helmet and goggles, from the neck's base up to the crown (the
+    face towards +y)."""
+    neck, top = mklib.v3(neck), mklib.v3(top)
+    up = (top - neck).normalized()
+    at = lambda d: neck + up * d  # noqa: E731
+    g = Geo()
+    g.add(limb(at(0.0), at(0.08), 0.06, SKIN))
+    g.add(frustum(at(0.08), at(0.27), 0.1, 0.09, SKIN, n=6))
+    g.add(frustum(at(0.19), at(0.31), 0.125, 0.09, CRANIAL, n=6))
+    # Goggles pushed up on the helmet's front, ear defenders at the sides.
+    eye = at(0.22)
+    g.add(block(eye.x - 0.07, eye.x + 0.07, eye.y + 0.08, eye.y + 0.12, eye.z - 0.02, eye.z + 0.03, GOGGLES))
+    for sx in (-1, 1):
+        e = at(0.17)
+        g.add(block(e.x + sx * 0.1 - 0.03, e.x + sx * 0.1 + 0.03, e.y - 0.04, e.y + 0.04, e.z - 0.05, e.z + 0.04, CRANIAL))
+    return g
+
+
+def hand(at, paint=GLOVES, s=0.05):
+    at = mklib.v3(at)
+    return block(at.x - s, at.x + s, at.y - s, at.y + s, at.z - s, at.z + s, paint)
+
+
+def standing_legs():
+    g = Geo()
+    for sx in (-1, 1):
+        x = sx * 0.12
+        g.add(limb((x, 0, 0.1), (x, 0, 0.97), 0.08, TROUSERS, 0.09))
+        g.add(block(x - 0.06, x + 0.06, -0.08, 0.16, 0.0, 0.11, BOOTS))
+    return g
+
+
+def standing_body():
+    """Legs, torso and head, upright, facing +y (the arms are the poses')."""
+    g = standing_legs()
+    g.add(block(-0.21, 0.21, -0.12, 0.12, 0.95, 1.48, JERSEY, taper=0.03))
+    g.add(head((0, 0, 1.48), (0, 0, 1.8)))
+    return g
+
+
+def shooter_idle():
+    g = standing_body()
+    for sx in (-1, 1):
+        g.add(limb((sx * 0.25, 0, 1.43), (sx * 0.29, 0.03, 0.88), 0.055, JERSEY))
+        g.add(hand((sx * 0.29, 0.03, 0.84)))
+    return g
+
+
+# The run-up signal: the right arm up, its hand (the elbow still) circling the two fingers
+# held up over the head.
+ELBOW = (0.36, 0.06, 1.68)
+
+
+def shooter_runup():
+    g = standing_body()
+    g.add(limb((-0.25, 0, 1.43), (-0.29, 0.03, 0.88), 0.055, JERSEY))
+    g.add(hand((-0.29, 0.03, 0.84)))
+    g.add(limb((0.25, 0, 1.43), ELBOW, 0.055, JERSEY))
+    return g
+
+
+def runup_forearm():
+    """The forearm from the elbow (the origin) straight up along +z, two fingers up; the rig
+    (`runup_frames`) swings it."""
+    g = Geo()
+    g.add(limb((0, 0, 0), (0, 0, FOREARM), 0.05, JERSEY, 0.045))
+    g.add(hand((0, 0, FOREARM + 0.04), s=0.045))
+    for dx in (-0.02, 0.025):
+        g.add(block(dx - 0.012, dx + 0.012, -0.012, 0.012, FOREARM + 0.07, FOREARM + 0.16, GLOVES))
+    return g
+
+
+# The hand's circle: frames baked (`_s23v1_s24vN`, slot 24 the frame), its radius over the
+# elbow and the forearm's length (m).
+HAND_FRAMES = 16
+HAND_CIRCLE = 0.1
+FOREARM = 0.26
+
+
+def runup_frames(name, parent):
+    """The run-up signal animated in Blender: an empty goes round a circle over the elbow
+    (Follow Path, one turn in HAND_FRAMES frames) and the forearm, pivoting at the elbow, keeps
+    pointing at it (Damped Track: a swing without twist, so the hand circles, fingers up and
+    palm forward, while the elbow stays put). Each frame is baked into a mesh of its own beside
+    the elbow (the engine has no skeletal or keyed animation), shown by slot 24's value; the rig
+    is removed again."""
+    scene = bpy.context.scene
+    elbow = mklib.v3(ELBOW)
+    top = elbow + mklib.v3((0, 0, math.sqrt(FOREARM ** 2 - HAND_CIRCLE ** 2)))
+    curve = bpy.data.curves.new(name + "_rig_circle", "CURVE")
+    curve.dimensions = "3D"
+    curve.path_duration = HAND_FRAMES
+    spline = curve.splines.new("NURBS")
+    pts = 8
+    spline.points.add(pts - 1)
+    for k, p in enumerate(spline.points):
+        a = 2 * math.pi * k / pts
+        r = HAND_CIRCLE / math.cos(math.pi / pts)  # a closed NURBS runs inside its points
+        p.co = (r * math.cos(a) * K, r * math.sin(a) * K, 0.0, 1.0)
+    spline.use_cyclic_u = True
+    spline.order_u = 4
+    circle = bpy.data.objects.new(name + "_rig_circle", curve)
+    scene.collection.objects.link(circle)
+    circle.parent = parent
+    circle.location = tuple(c * K for c in top)
+    target = bpy.data.objects.new(name + "_rig_hand", None)
+    scene.collection.objects.link(target)
+    follow = target.constraints.new("FOLLOW_PATH")
+    follow.target = circle
+    follow.use_fixed_location = True
+    follow.offset_factor = 0.0
+    follow.keyframe_insert("offset_factor", frame=0)
+    follow.offset_factor = 1.0
+    follow.keyframe_insert("offset_factor", frame=HAND_FRAMES)
+    anim = target.animation_data
+    for fc in anim_utils.action_get_channelbag_for_slot(anim.action, anim.action_slot).fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"  # an even pace
+    forearm = mesh_obj(name + "_rig_forearm", runup_forearm(), parent, ELBOW)
+    track = forearm.constraints.new("DAMPED_TRACK")
+    track.target = target
+    track.track_axis = "TRACK_Z"
+    frames = []
+    for f in range(HAND_FRAMES):
+        scene.frame_set(f)
+        bpy.context.view_layer.update()
+        local = parent.matrix_world.inverted() @ forearm.matrix_world
+        me = forearm.data.copy()
+        me.transform(local)
+        me.name = "%s_s24v%d" % (name, f)
+        ob = bpy.data.objects.new(me.name, me)
+        scene.collection.objects.link(ob)
+        ob.parent = parent
+        frames.append(ob)
+    scene.frame_set(0)
+    mesh = forearm.data
+    for ob in (forearm, target, circle):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+    bpy.data.curves.remove(curve)
+    return frames
+
+
+def shooter_lunge():
+    """The launch signal: down in a deep lunge towards the bow (+x), the right arm pointing
+    along the deck at it, the left hand behind the back."""
+    g = Geo()
+    hip_r, hip_l = (0.22, 0.0, 0.62), (0.02, 0.0, 0.62)
+    knee_r, foot_r = (0.68, 0.06, 0.52), (0.78, 0.04, 0.06)
+    knee_l, foot_l = (-0.32, -0.02, 0.32), (-0.72, -0.04, 0.06)
+    for hip, knee, foot in ((hip_r, knee_r, foot_r), (hip_l, knee_l, foot_l)):
+        g.add(limb(hip, knee, 0.09, TROUSERS, 0.085))
+        g.add(limb(knee, foot, 0.08, TROUSERS))
+    g.add(block(0.72, 0.9, -0.04, 0.2, 0.0, 0.11, BOOTS))
+    g.add(block(-0.82, -0.64, -0.12, 0.08, 0.0, 0.1, BOOTS))
+    pelvis, chest = (0.12, 0.0, 0.66), (0.5, 0.06, 1.1)
+    g.add(frustum(pelvis, chest, 0.17, 0.2, JERSEY, n=6, r0b=0.12, r1b=0.13))
+    neck = (0.55, 0.07, 1.2)
+    g.add(head(neck, (0.72, 0.1, 1.48)))
+    # Right arm out at the bow, the hand flat; left arm bent behind the back.
+    sh_r, sh_l = (0.55, -0.14, 1.12), (0.45, 0.22, 1.08)
+    g.add(limb(sh_r, (1.28, -0.1, 0.88), 0.055, JERSEY, 0.045))
+    g.add(block(1.26, 1.42, -0.15, -0.05, 0.85, 0.9, GLOVES))
+    g.add(limb(sh_l, (0.3, 0.2, 0.86), 0.055, JERSEY))
+    g.add(limb((0.3, 0.2, 0.86), (0.12, -0.1, 0.82), 0.05, JERSEY))
+    g.add(hand((0.1, -0.13, 0.82)))
+    return g
+
+
+def shooter():
+    """The shooter stands at the origin facing +y (the aircraft): idle (`_s23v0`), giving the
+    run-up signal (`_s23v1`, the hand circling: forearm frame N on slot 24, `_s24vN`), lunging for the launch towards +x
+    (`_s23v2`) or -x (`_s23v3`)."""
+    name = "aaa_%03d" % SHOOTER
+    root, lod0, _ = levels(SHOOTER, 4000, far_level=False)
+    lod0["radius"] = int(2 * K)
+    mesh_obj(name + "_lod0_s23v0", shooter_idle(), lod0)
+    runup = mesh_obj(name + "_lod0_s23v1", shooter_runup(), lod0)
+    runup_frames(name + "_lod0_s23v1", runup)
+    mesh_obj(name + "_lod0_s23v2", shooter_lunge(), lod0)
+    mesh_obj(name + "_lod0_s23v3", shooter_lunge().mirrored(), lod0)
+
+
+# A jet blast deflector (m; src/blast_deflectors.rs keeps the same): the panel's breadth (six
+# water-cooled modules), its length from the hinge and its thickness; the hinge (the forward
+# edge of the panel's back, so nothing of it sinks into the deck as it rises) over the deck;
+# the rams' pivots: on the pit's floor (y, z from the hinge's foot) and on the panel's back (y
+# along the panel from the hinge); the rams' cylinders and rods.
+JBD_BREADTH, JBD_LENGTH, JBD_THICK = 10.8, 4.2, 0.2
+JBD_HINGE_Z = 0.06
+JBD_RAM_BASE = (-3.9, -0.5)
+JBD_RAM_TOP = (-2.4, 0.0)
+JBD_CYLINDER, JBD_ROD = 1.6, 2.2
+JBD_MODULES, JBD_ROWS = 6, 4
+JBD_PANEL = Ramp(229, 235)
+JBD_SOOT = Ramp(233, 237)
+JBD_PIT = Ramp(236, 239)
+JBD_YELLOW = Ramp(199, 201)
+JBD_ROD_PAINT = Ramp(224, 227)
+DEFLECTOR_SLOTS = (21, 22, 23)
+
+
+def deflector_pit():
+    """The pit in the deck the panel lies in: its dark floor, a yellow border round it."""
+    hw, ln, b = JBD_BREADTH / 2, JBD_LENGTH, 0.25
+    g = Geo()
+    g.add(block(-hw, hw, -ln, 0.0, 0.0, 0.05, JBD_PIT))
+    for x0, x1, y0, y1 in ((-hw - b, hw + b, -ln - b, -ln), (-hw - b, hw + b, 0.0, b),
+                           (-hw - b, -hw, -ln, 0.0), (hw, hw + b, -ln, 0.0)):
+        g.add(block(x0, x1, y0, y1, 0.0, 0.06, JBD_YELLOW))
+    return g
+
+
+def deflector_panel():
+    """The panel from its hinge (the origin, on its back) aft along -y, its face (the face the
+    jet's blast meets once raised) up at z JBD_THICK: water-cooled tiles on a dark frame, the
+    far row sooty; ribs and the rams' brackets on its back."""
+    hw, ln, t = JBD_BREADTH / 2, JBD_LENGTH, JBD_THICK
+    g = Geo()
+    g.add(block(-hw, hw, -ln, 0.0, 0.0, t - 0.02, JBD_PIT))
+    w, h, gap = JBD_BREADTH / JBD_MODULES, ln / JBD_ROWS, 0.05
+    for i in range(JBD_MODULES):
+        for j in range(JBD_ROWS):
+            x0, y1 = -hw + i * w, -j * h
+            paint = JBD_SOOT if j == JBD_ROWS - 1 else JBD_PANEL
+            g.add(block(x0 + gap, x0 + w - gap, y1 - h + gap, y1 - gap, t - 0.04, t, paint))
+    for i in range(JBD_MODULES + 1):
+        x = -hw + i * w
+        g.add(block(x - 0.06, x + 0.06, -ln + 0.1, -0.25, -0.12, 0.0, JBD_PIT))
+    for x in deflector_ram_xs():
+        y, z = JBD_RAM_TOP
+        g.add(block(x - 0.18, x + 0.18, y - 0.15, y + 0.15, z - 0.15, z, STEEL))
+    return g
+
+
+def deflector_ram_xs():
+    """The rams across the panel: one under each module."""
+    w = JBD_BREADTH / JBD_MODULES
+    return [-JBD_BREADTH / 2 + (i + 0.5) * w for i in range(JBD_MODULES)]
+
+
+def deflector():
+    """A jet blast deflector, lowered: the pit (`_s1v0`) and the panel hinged at its forward
+    edge (`_part1`, the origin, the aircraft towards +y), raised about x by slot 21; the rams'
+    cylinders pivoting on the pit's floor (`_part2`, slot 22) and their rods on the panel's back
+    (`_part3`, a child of the panel, slot 23), both laid along the panel at rest (+y and -y);
+    src/blast_deflectors.rs turns them."""
+    name = "aaa_%03d" % DEFLECTOR
+    root, lod0, _ = levels(DEFLECTOR, 16000, far_level=False)
+    pit = mesh_obj(name + "_lod0_s1v0", deflector_pit(), lod0)
+    panel_slot, cylinder_slot, rod_slot = DEFLECTOR_SLOTS
+    panel = part(name + "_lod0_s1v0_part1", deflector_panel(), pit, (0.0, 0.0, JBD_HINGE_Z), panel_slot, 1)
+    cylinders, rods = Geo(), Geo()
+    for x in deflector_ram_xs():
+        cylinders.add(frustum((x, 0.0, 0.0), (x, JBD_CYLINDER, 0.0), 0.13, 0.13, STEEL, n=8))
+        rods.add(frustum((x, 0.0, 0.0), (x, -JBD_ROD, 0.0), 0.07, 0.07, JBD_ROD_PAINT, n=6))
+    by, bz = JBD_RAM_BASE
+    part(name + "_lod0_s1v0_part2", cylinders, pit, (0.0, by, bz), cylinder_slot, 1)
+    ty, tz = JBD_RAM_TOP
+    part(name + "_lod0_s1v0_part3", rods, panel, (0.0, ty, tz), rod_slot, 1)
+
+
+# ------------------------------------------------------------------------------------- naval
+
+HAZE = Ramp(0xE3, 0xE8)
+HAZE_LIGHT = Ramp(0xE3, 0xE5)
+HAZE_DARK = Ramp(0xE6, 0xEA)
+HULL_BLACK = Ramp(0xEC, 0xEF)
+
+
+def phalanx_base(paint=HAZE, under=HAZE_DARK):
+    """The Mk 15 mount's pedestal and training base (pivot at its top) on its sponson: a deck
+    jutting out from the ship's side (+y out, reaching y -13 inboard so it meets a hull that
+    falls back under an overhanging flight deck; what is left over hides in the hull),
+    rounded at its outer end, with a rail round it, on a gusset tapering out from the hull."""
+    g = Geo()
+    # The platform: a slab, half round out board.
+    n = 14
+    outline = [(-2.6, -13.0), (2.6, -13.0)]
+    outline += [(2.6 * math.cos(math.pi * k / n), 2.6 * math.sin(math.pi * k / n)) for k in range(n + 1)]
+    outline = outline[:2] + outline[3:-1] + [(-2.6, 0.0)]
+    top = [(x, y, 0.0) for x, y in outline]
+    bottom = [(x, y, -0.35) for x, y in outline]
+    g.face2(top, paint)
+    g.face2(bottom, under)
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        g.face2([(a[0], a[1], -0.35), (b[0], b[1], -0.35), (b[0], b[1], 0.0), (a[0], a[1], 0.0)], paint)
+    # A low coaming round the outer edge.
+    for k in range(n):
+        a0, a1 = math.pi * k / n, math.pi * (k + 1) / n
+        p0 = (2.55 * math.cos(a0), 2.55 * math.sin(a0))
+        p1 = (2.55 * math.cos(a1), 2.55 * math.sin(a1))
+        g.face2([(p0[0], p0[1], 0.0), (p1[0], p1[1], 0.0), (p1[0], p1[1], 0.5), (p0[0], p0[1], 0.5)], paint)
+    # The gusset under it: deep against the hull, tapering to nothing under the gun.
+    for x in (-1.6, 1.6):
+        g.face2([(x, -13.0, -0.35), (x, 1.0, -0.35), (x, -13.0, -4.5)], under)
+    g.face2([(-1.6, 1.0, -0.35), (1.6, 1.0, -0.35), (1.6, -13.0, -4.5), (-1.6, -13.0, -4.5)], under)
+    g.add(phalanx_pedestal(paint))
+    return g
+
+
+def phalanx_pedestal(paint=HAZE):
+    """The Mk 15 mount's pedestal and training base (from the deck at 0 to its top at 1.15)."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.9), 0.75, 0.7, paint, n=12))
+    g.add(frustum((0, 0, 0.9), (0, 0, 1.15), 0.95, 0.95, paint, n=12))
+    return g
+
+
+def phalanx_turret(paint=HAZE):
+    """The carriage on the training base: the two arms the gun's cradle swings between and the
+    ammunition drum's housing behind (pivot at the base's top)."""
+    g = Geo()
+    g.add(block(-0.75, 0.75, -0.7, 0.5, 0.0, 0.5, paint))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.62 - 0.12, sx * 0.62 + 0.12, -0.35, 0.45, 0.5, 1.55, paint))
+    return g
+
+
+def phalanx_gun(paint=HAZE, light=HAZE_LIGHT):
+    """The elevating part about its trunnions: the white radome on its stalk (the "R2-D2"
+    dome), the drum under it, the six M61 barrels in their shroud with the muzzle clamp."""
+    g = Geo()
+    # Drum and gun body.
+    g.add(frustum((0, -1.3, -0.15), (0, 0.4, -0.15), 0.42, 0.42, paint, n=10))
+    # Barrels (a shroud with the clamp at the muzzle).
+    g.add(frustum((0, 0.4, -0.15), (0, 2.1, -0.15), 0.14, 0.12, STEEL, n=6))
+    g.add(frustum((0, 2.0, -0.15), (0, 2.12, -0.15), 0.17, 0.17, STEEL, n=6))
+    # The radome: a cylinder with a domed top, on a stalk above the gun.
+    g.add(block(-0.12, 0.12, -0.5, 0.0, 0.25, 0.75, paint))
+    g.add(frustum((0, -0.3, 0.75), (0, -0.3, 2.0), 0.62, 0.62, light, n=12))
+    g.add(frustum((0, -0.3, 2.0), (0, -0.3, 2.35), 0.62, 0.42, light, n=12))
+    g.add(frustum((0, -0.3, 2.35), (0, -0.3, 2.5), 0.42, 0.05, light, n=12))
+    return g
+
+
+def phalanx(index=PHALANX, base_geo=phalanx_base):
+    """The Phalanx on its own sponson (an escort's), or (`phalanx_deck`) on its pedestal alone."""
+    root, lod0, _ = levels(index, 32769, far_level=False)
+    name = "aaa_%03d_lod0" % index
+    base = mesh_obj(name + "_s1v0", base_geo(), lod0)
+    turret = part(name + "_s1v0_part1", phalanx_turret(), base, (0, 0, 1.15), TURRET_SLOT, 0)
+    part(name + "_s1v0_part2", phalanx_gun(), turret, (0, 0.0, 1.15), GUN_SLOT, 1)
+    mesh_obj(name + "_s1v1", base_geo(BURNT), lod0)
+
+
+def phalanx_deck():
+    """The Phalanx on a carrier's sponson (the ship draws the sponson)."""
+    phalanx(PHALANX_DECK, phalanx_pedestal)
+
+
+def usv_hull(paint=HULL_BLACK, deck=OLIVE_DARK):
+    """A Sea Baby style attack boat (about 6 m by 2 m): a low hard-chined hull riding at the
+    waterline, its sharp bow, the flat deck with the sensor and antenna mast aft of the bow."""
+    g = Geo()
+    # Plan half widths and heights along the hull (y from the stern 0 to the bow).
+    stations = [(-3.0, 0.0, 0.9, 0.35), (-1.5, 0.0, 1.0, 0.4), (0.8, 0.0, 0.95, 0.4),
+                (2.2, 0.05, 0.55, 0.32), (3.1, 0.15, 0.05, 0.2)]
+    g.add(mklib.loft([(y, z, hw, hh) for y, z, hw, hh in stations], paint, n=8, power=6.0))
+    # Deck hatch and the mast with its camera ball and antenna.
+    g.add(block(-0.45, 0.45, -1.8, 0.4, 0.38, 0.48, deck))
+    g.add(block(-0.08, 0.08, 0.8, 0.95, 0.35, 1.25, deck))
+    g.add(frustum((0, 0.88, 1.25), (0, 0.88, 1.4), 0.12, 0.12, GLASS, n=6))
+    g.add(frustum((0.25, -2.2, 0.4), (0.25, -2.2, 1.6), 0.02, 0.01, STEEL, n=4))
+    return g
+
+
+def usv():
+    root, lod0, _ = levels(USV, 32769, far_level=False)
+    mesh_obj("aaa_126_lod0_s1v0", usv_hull(), lod0)
+    # Sunk: only some burnt wreckage awash.
+    w = Geo()
+    w.add(block(-0.6, 0.5, -1.5, 0.8, -0.2, 0.1, BURNT))
+    w.add(block(-0.3, 0.4, 1.0, 1.6, -0.2, 0.05, BURNT).rotated_z(0.4))
+    mesh_obj("aaa_126_lod0_s1v1", w, lod0)
+
+
+def submarine():
+    """A diesel attack submarine (Kilo class, 73 m by 10 m) on the surface: the round hull
+    awash with its casing deck a metre or two out of the water, the fin amidships forward with
+    its masts, the X-free cruciform tail's upper rudder (model origin at the waterline)."""
+    root, lod0, _ = levels(SUBMARINE, 32769, far_level=False)
+    lod0["radius"] = int(40 * K)
+    g = Geo()
+    hull = [(-36.5, -2.0, 0.6, 0.6), (-33.0, -2.2, 2.6, 2.6), (-24.0, -2.4, 4.6, 4.6),
+            (20.0, -2.4, 4.9, 4.9), (31.0, -2.4, 4.4, 4.2), (35.5, -2.6, 2.4, 2.2),
+            (36.6, -2.8, 0.5, 0.5)]
+    g.add(mklib.loft(hull, HULL_BLACK, n=14))
+    # The casing deck along the top.
+    g.add(block(-1.2, 1.2, -28.0, 30.0, 2.3, 2.6, HULL_BLACK))
+    # The fin, its rounded front, the masts above it.
+    g.add(mklib.loft([(0.0, 2.6, 0.2, 0.1), (1.0, 2.6, 1.0, 0.1), (3.0, 2.6, 1.4, 0.1),
+                      (10.0, 2.6, 1.2, 0.1)], HULL_BLACK, n=8))
+    g.add(block(-1.3, 1.3, 0.0, 9.5, 2.6, 9.0, HULL_BLACK, taper=0.15, taper_y=0.4))
+    for x, y, h in ((0.0, 6.0, 11.5), (0.3, 4.0, 10.8), (-0.3, 7.2, 10.5)):
+        g.add(frustum((x, y, 9.0), (x, y, h), 0.15, 0.12, STEEL, n=6))
+    # The upper rudder and the stern planes.
+    g.add(block(-0.15, 0.15, -36.0, -31.0, 0.0, 4.5, HULL_BLACK, taper_y=1.5))
+    g.add(block(-5.0, 5.0, -35.5, -32.5, -2.6, -2.3, HULL_BLACK))
+    mesh_obj("aaa_127_lod0", g, lod0)
+
+
+def paratrooper():
+    """A paratrooper standing (his feet at the origin), his reserve chute on his chest and his
+    pack on his back, his rifle slung."""
+    root, lod0, _ = levels(PARATROOPER, 32769, far_level=False)
+    lod0["radius"] = int(2 * K)
+    g = soldier(False)
+    g.add(block(-0.16, 0.16, 0.13, 0.25, 1.15, 1.4, OLIVE_DARK))
+    g.add(block(-0.2, 0.2, -0.33, -0.13, 1.05, 1.5, OLIVE_DARK))
+    g.add(barrel(-0.4, 0.5, 0.025, x=0.24, z=1.2, paint=STEEL).rotated_x(0.0))
+    mesh_obj("aaa_128_lod0", g, lod0)
+
+
 # -------------------------------------------------------------------------------------- common
+
+
+# ----------------------------------------------------------------------- Missile launchers
+# Each lies with its missile(s) along the vehicle, nose forward (+y, towards the cab); the
+# erector (part 2, slot 22) pivots at the missile's tail and raises it upright for launch
+# (the simulation raises it when the launcher is told to fire). The missiles on it are the
+# flight models' (stores.py), each its own child drawn while fewer than its turn have left
+# (slot 25: missiles fired, in this order); their centres match `erector()` in
+# crates/stealth-sim/src/strike_missiles.rs, where each lifts off.
+FIRED_SLOT = 25
+
+
+def erector_missiles(name, parent, store, centres):
+    """The missiles riding the erector `parent` (part `name`): `store`'s body (and its groups
+    shown before the launch) at each of `centres` (m from the pivot, erector down)."""
+    geo = Geo().add(store.body)
+    for slot, value, g in store.groups:
+        if value == 0:
+            geo.add(g)
+    for k, c in enumerate(centres):
+        g = geo.transformed(lambda p, c=c: p + mklib.v3(c))
+        for v in range(k + 1):
+            mesh_obj("%s_m%d%s_s%dv%d" % (name, k, "abcdef"[v], FIRED_SLOT, v), g, parent)
+
+
+ISKANDER_MISSILES = [(-0.55, 3.8, 0.48), (0.55, 3.8, 0.48)]
+FP7_MISSILES = [(-0.62, 4.4, 0.46), (0.62, 4.4, 0.46)]
+FLAMINGO_MISSILES = [(0.0, 6.25, 1.0)]
+
+
+def ballistic_missile(length, r, paint, nose=0.3, fins=True):
+    """A ballistic missile along +y from its tail (y 0): the body, the ogive nose, the tail fins."""
+    g = Geo()
+    body = length * (1.0 - nose)
+    g.add(frustum((0, 0, 0), (0, body, 0), r, r, paint, n=10))
+    g.add(frustum((0, body, 0), (0, body + length * nose * 0.6, 0), r, r * 0.55, paint, n=10, caps=False))
+    g.add(frustum((0, body + length * nose * 0.6, 0), (0, length, 0), r * 0.55, 0.02, paint, n=10, caps=False))
+    if fins:
+        for a in (45, 135, 225, 315):
+            d = mklib.v3((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
+            side = mklib.v3((-d.z, 0, d.x)) * 0.02
+            root0, root1 = d * r, d * r + mklib.v3((0, length * 0.12, 0))
+            tip0, tip1 = d * (r + 0.35), d * (r + 0.35) + mklib.v3((0, length * 0.05, 0))
+            g.add(mklib.hexa([root0 - side, root1 - side, tip1 - side, tip0 - side,
+                              root0 + side, root1 + side, tip1 + side, tip0 + side], OLIVE_DARK))
+    return g
+
+
+def heavy_chassis(length, axles, paint=OLIVE, wheels=RUBBER, cab=True):
+    """A long multi-axle wheeled chassis, cab forward (+y): its deck at 1.5 m."""
+    g = Geo()
+    y0, y1 = -length / 2, length / 2
+    g.add(block(-1.4, 1.4, y0, y1 - 2.4, 1.0, 1.5, paint))
+    g.add(block(-1.3, 1.3, y0, y1, 0.8, 1.05, OLIVE_DARK if paint is OLIVE else paint))
+    if cab:
+        # The two-piece cab split by the engine, its windscreens to the front.
+        for sx in (-1, 1):
+            g.add(block(sx * 0.4, sx * 1.45, y1 - 2.4, y1, 1.0, 2.9, paint, taper=0.06, taper_y=0.15))
+            g.add(block(sx * 0.5, sx * 1.35, y1 + 0.01, y1 + 0.03, 2.0, 2.7, GLASS))
+        g.add(block(-0.4, 0.4, y1 - 2.4, y1 - 0.2, 1.0, 2.3, OLIVE_DARK if paint is OLIVE else paint))
+    for sx in (-1, 1):
+        for y in axles:
+            g.add(wheel((sx * 1.2, y, 0.68), 0.68, 0.5, wheels, n=8))
+        # Jacks lowered at the rear for launch.
+        g.add(block(sx * 1.45 - 0.12, sx * 1.45 + 0.12, y0 + 0.2, y0 + 0.45, 0.0, 1.0, STEEL))
+        g.add(block(sx * 1.45 - 0.3, sx * 1.45 + 0.3, y0 + 0.05, y0 + 0.6, 0.0, 0.06, STEEL))
+    return g
+
+
+def iskander_erector(paint=OLIVE, loaded=True):
+    """The Iskander's erector: the cradle with its two 9M723s side by side, tails at the pivot
+    (the intact one's missiles are its own children)."""
+    g = Geo()
+    g.add(block(-1.15, 1.15, 0.0, 7.4, -0.3, 0.0, OLIVE_DARK if paint is OLIVE else paint))
+    if loaded:
+        for x in (-0.55, 0.55):
+            g.add(ballistic_missile(7.3, 0.46, paint).transformed(lambda p, x=x: p + mklib.v3((x, 0.15, 0.48))))
+    return g
+
+
+def iskander_tel():
+    root, lod0, lod1 = levels(ISKANDER_TEL, 20000)
+    chassis = heavy_chassis(12.7, (-4.9, -3.3, 2.6, 4.2))
+    intact = mesh_obj("aaa_129_lod0_s1v0", chassis, lod0)
+    table = part("aaa_129_lod0_s1v0_part1", Geo(), intact, (0, 0, 1.5), TURRET_SLOT, 0)
+    erector = part("aaa_129_lod0_s1v0_part2", iskander_erector(loaded=False), table, (0, -6.0, 0.4), GUN_SLOT, 1)
+    erector_missiles(erector.name, erector, stores.iskander_9m723(), ISKANDER_MISSILES)
+    w = heavy_chassis(12.7, (-4.9, -3.3, 2.6, 4.2), BURNT, BURNT)
+    w.add(iskander_erector(BURNT).rotated_x(0.08).rotated_z(0.12).transformed(lambda p: p + mklib.v3((0.2, -6.0, 1.9))))
+    mesh_obj("aaa_129_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_129", [(-1.45, 1.45, -6.35, 6.35, 0.3, 1.5), (-1.45, 1.45, 3.95, 6.35, 1.5, 2.9), (-1.15, 1.15, -6.0, 1.4, 1.5, 2.5)])
+
+
+def fp7_erector(paint=OLIVE, loaded=True):
+    """The FP-7's erector: two missiles side by side in its cradle, tails at the pivot (the
+    intact one's missiles are its own children)."""
+    g = Geo()
+    g.add(block(-1.25, 1.25, 0.0, 8.8, -0.3, 0.0, OLIVE_DARK if paint is OLIVE else paint))
+    if loaded:
+        for x in (-0.62, 0.62):
+            g.add(ballistic_missile(8.6, 0.44, paint, nose=0.25).transformed(lambda p, x=x: p + mklib.v3((x, 0.1, 0.46))))
+    return g
+
+
+def fp7_launcher():
+    root, lod0, lod1 = levels(FP7_LN, 20000)
+    chassis = heavy_chassis(11.0, (-4.0, -2.6, 3.4))
+    intact = mesh_obj("aaa_130_lod0_s1v0", chassis, lod0)
+    table = part("aaa_130_lod0_s1v0_part1", Geo(), intact, (0, 0, 1.5), TURRET_SLOT, 0)
+    erector = part("aaa_130_lod0_s1v0_part2", fp7_erector(loaded=False), table, (0, -5.2, 0.4), GUN_SLOT, 1)
+    erector_missiles(erector.name, erector, stores.fp7_missile(), FP7_MISSILES)
+    w = heavy_chassis(11.0, (-4.0, -2.6, 3.4), BURNT, BURNT)
+    w.add(fp7_erector(BURNT).rotated_z(-0.15).transformed(lambda p: p + mklib.v3((-0.3, -5.2, 1.9))))
+    mesh_obj("aaa_130_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_130", [(-1.45, 1.45, -5.5, 5.5, 0.3, 1.5), (-1.45, 1.45, 3.1, 5.5, 1.5, 2.9), (-0.75, 0.75, -5.2, 3.0, 1.5, 2.4)])
+
+
+def flamingo_missile(paint):
+    """The Flamingo (FP-5) along +y from its tail: the round fuselage with its long tapered nose
+    and rounded tail cone, the straight wings, the turbofan nacelle on top of the rear fuselage
+    (tapered at its intake and to its nozzle), two fins angled down under the tail."""
+    g = Geo()
+    L, r = 12.5, 0.6
+    prof = [(0.0, 0.12), (0.25, r * 0.5), (0.7, r * 0.82), (1.4, r), (L - 1.9, r), (L - 1.0, 0.45),
+            (L - 0.35, 0.22), (L, 0.02)]
+    for (ya, ra), (yb, rb) in zip(prof, prof[1:]):
+        g.add(frustum((0, ya, 0), (0, yb, 0), ra, rb, paint, n=10, caps=False))
+    g.add(mklib.wing((0, L / 2 + 1.2, 0), 1.1, (3.0, L / 2 + 0.95, 0), 0.8, paint, t=0.08))
+    nz, nr = r + 0.38, 0.5
+    nac = [(0.6, nr * 0.6), (0.9, nr * 0.72), (1.6, nr), (4.8, nr), (5.4, nr * 0.55)]
+    for (ya, ra), (yb, rb) in zip(nac, nac[1:]):
+        g.add(frustum((0, ya, nz), (0, yb, nz), ra, rb, paint, n=10, caps=False))
+    g.add(frustum((0, 0.6, nz), (0, 0.59, nz), nr * 0.6, nr * 0.6, STEEL, n=10))
+    g.add(block(-0.32, 0.32, 1.5, 4.8, r * 0.6, r + 0.25, paint))
+    for sx in (-1, 1):
+        g.add(mklib.hexa([(sx * 0.3, 0.35, -0.3), (sx * 0.3, 1.5, -0.3), (sx * 0.85, 0.9, -0.85), (sx * 0.85, 0.4, -0.85),
+                          (sx * 0.34, 0.35, -0.26), (sx * 0.34, 1.5, -0.26), (sx * 0.89, 0.9, -0.81), (sx * 0.89, 0.4, -0.81)], paint))
+    # Two fins up and out on the fuselage, mirroring the lower pair.
+    for sx in (-1, 1):
+        g.add(mklib.hexa([(sx * 0.3, 0.35, 0.3), (sx * 0.3, 1.5, 0.3), (sx * 0.85, 0.9, 0.85), (sx * 0.85, 0.4, 0.85),
+                          (sx * 0.34, 0.35, 0.26), (sx * 0.34, 1.5, 0.26), (sx * 0.89, 0.9, 0.81), (sx * 0.89, 0.4, 0.81)], paint))
+    # The rocket booster slung under the rear fuselage for the launch.
+    bz = -(r + 0.34)
+    g.add(frustum((0, 0.5, bz), (0, 3.6, bz), 0.24, 0.3, STEEL, n=10))
+    g.add(frustum((0, 3.6, bz), (0, 3.9, bz), 0.3, 0.05, STEEL, n=10, caps=False))
+    return g
+
+
+def flamingo_body(paint=OLIVE, wheels=RUBBER):
+    """The Flamingo's launcher: a tractor and its semitrailer with the launch rail on it."""
+    g = semitrailer(13.0, paint, wheels).add(tractor(paint, wheels).transformed(lambda p: p + mklib.v3((0, 9.0, 0))))
+    return g
+
+
+def flamingo_rail(paint=OLIVE, loaded=True):
+    """The launch rail with its missile, raised by the erector at its tail (the intact one's
+    missile is its own child)."""
+    g = Geo()
+    g.add(block(-0.5, 0.5, 0.0, 12.0, -0.25, 0.0, OLIVE_DARK if paint is OLIVE else paint))
+    if loaded:
+        g.add(flamingo_missile(paint).transformed(lambda p: p + mklib.v3((0, 0.0, 0.62))))
+    return g
+
+
+def flamingo_launcher():
+    root, lod0, lod1 = levels(FLAMINGO_LN, 20000)
+    intact = mesh_obj("aaa_131_lod0_s1v0", flamingo_body(), lod0)
+    table = part("aaa_131_lod0_s1v0_part1", Geo(), intact, (0, 0, 1.3), TURRET_SLOT, 0)
+    rail = part("aaa_131_lod0_s1v0_part2", flamingo_rail(loaded=False), table, (0, -6.3, 0.3), GUN_SLOT, 1)
+    erector_missiles(rail.name, rail, stores.flamingo_fp5(), FLAMINGO_MISSILES)
+    w = flamingo_body(BURNT, BURNT)
+    w.add(flamingo_rail(BURNT).rotated_z(0.1).transformed(lambda p: p + mklib.v3((0.2, -6.3, 1.6))))
+    mesh_obj("aaa_131_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_131", [(-1.3, 1.3, -6.5, 12.6, 0.3, 1.3), (-1.3, 1.3, 10.6, 12.6, 1.3, 2.9), (-3.0, 3.0, -6.3, 5.7, 1.4, 2.6)])
+
+
+# ---------------------------------------------------------------------------------- supply trucks
+
+
+def truck_chassis(paint, wheels, glass=GLASS, cab_len=1.9, axles=(-2.6, -1.3, 2.4)):
+    """A 6x6 (two rear axles) truck chassis with a forward-control cab at the front (+y),
+    7.6 m long: frame rails at 0.9-1.2 m, the cab from y 1.9 to 3.8 m; all of it in the
+    vehicle's one colour (the tyres, fuel tank and glass aside)."""
+    g = Geo()
+    frame = paint
+    g.add(block(-0.55, 0.55, -3.6, 3.6, 0.85, 1.15, frame))
+    for sx in (-1, 1):
+        for y in axles:
+            g.add(wheel((sx * 1.0, y, 0.55), 0.55, 0.4, wheels, n=8))
+        # Mudguards over the front wheels and a fuel tank under the frame.
+        g.add(block(sx * 1.25 - 0.25 * sx, sx * 1.25, 1.9, 2.9, 1.15, 1.25, frame))
+        g.add(block(min(sx * 0.6, sx * 1.15), max(sx * 0.6, sx * 1.15), 0.2, 1.3, 0.75, 1.15, STEEL))
+    y0, y1 = 3.8 - cab_len, 3.8
+    g.add(block(-1.2, 1.2, y0, y1, 1.15, 2.85, paint, taper=0.06, taper_y=0.08))
+    g.add(block(-1.05, 1.05, y1 - 0.02, y1 + 0.02, 1.95, 2.65, glass))
+    for sx in (-1, 1):
+        g.add(block(sx * 1.2 - 0.02 * sx, sx * 1.21, y1 - 1.0, y1 - 0.15, 1.95, 2.6, glass))
+    # Bumper and the cab's roof deflector.
+    g.add(block(-1.25, 1.25, y1, y1 + 0.2, 0.75, 1.05, frame))
+    return g
+
+
+def box_body(paint=VAN_WHITE, length=5.0):
+    """A closed cargo box on the frame behind the cab."""
+    g = Geo()
+    g.add(block(-1.25, 1.25, -3.6, -3.6 + length, 1.2, 3.6, paint))
+    g.add(block(-1.27, 1.27, -3.62, -3.4, 1.2, 3.62, Ramp(0xE6, 0xEC) if paint is VAN_WHITE else paint))
+    return g
+
+
+def civ_truck_body(cab=CAB_BLUE, box=VAN_WHITE, wheels=RUBBER):
+    return truck_chassis(cab, wheels).add(box_body(box))
+
+
+def civ_truck():
+    root, lod0, lod1 = levels(CIV_TRUCK, 12000)
+    mesh_obj("aaa_132_lod0_s1v0", civ_truck_body(), lod0)
+    w = civ_truck_body(BURNT, BURNT, BURNT)
+    mesh_obj("aaa_132_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_132", [(-1.25, 1.25, -3.6, 1.4, 1.2, 3.6), (-1.2, 1.2, 1.9, 3.8, 0.6, 2.85)], VAN_WHITE)
+
+
+def tarp_body(paint=OLIVE, canvas=KHAKI):
+    """An open cargo bed with drop sides and a canvas tilt over hoops."""
+    g = Geo()
+    g.add(block(-1.25, 1.25, -3.6, 1.6, 1.15, 1.35, paint))
+    for sx in (-1, 1):
+        g.add(block(sx * 1.25 - 0.06 * sx, sx * 1.25, -3.6, 1.6, 1.35, 1.95, paint) if sx > 0 else block(-1.25, -1.19, -3.6, 1.6, 1.35, 1.95, paint))
+    g.add(block(-1.25, 1.25, -3.6, -3.54, 1.35, 1.95, paint))
+    g.add(block(-1.22, 1.22, -3.55, 1.55, 1.95, 3.05, canvas, taper=0.12))
+    return g
+
+
+def army_truck_body(paint=OLIVE, canvas=KHAKI, wheels=RUBBER):
+    """An Ural-type cargo truck: long bonnet ahead of the cab, canvas tilt over the bed."""
+    g = truck_chassis(paint, wheels, cab_len=1.6, axles=(-2.6, -1.3, 2.6))
+    g.add(block(-0.9, 0.9, 3.8, 4.6, 1.0, 1.95, paint, taper=0.1))
+    g.add(tarp_body(paint, canvas))
+    return g
+
+
+def army_truck():
+    root, lod0, lod1 = levels(ARMY_TRUCK, 12000)
+    mesh_obj("aaa_133_lod0_s1v0", army_truck_body(), lod0)
+    mesh_obj("aaa_133_lod0_s1v1", army_truck_body(BURNT, BURNT, BURNT), lod0)
+    far(lod1, "aaa_133", [(-1.25, 1.25, -3.6, 1.6, 1.15, 3.05), (-1.2, 1.2, 2.2, 4.6, 0.6, 2.85)])
+
+
+def pickup_body(paint=VAN_WHITE, wheels=RUBBER, glass=GLASS):
+    """A four-door pickup, 5.3 m long, front at +y, its open bed behind the cab."""
+    g = Geo()
+    g.add(block(-0.9, 0.9, -2.65, 2.65, 0.45, 1.05, paint, taper_y=0.05))
+    g.add(block(-0.85, 0.85, -0.3, 1.3, 1.05, 1.8, paint, taper=0.12, taper_y=0.15))
+    g.add(block(-0.75, 0.75, 1.28, 1.32, 1.1, 1.7, glass))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.86 - 0.02 * sx, sx * 0.87, -0.2, 1.2, 1.15, 1.7, glass))
+        for y in (-1.6, 1.6):
+            g.add(wheel((sx * 0.8, y, 0.38), 0.38, 0.28, wheels, n=8))
+        # The bed's sides.
+        g.add(block(sx * 0.9 - 0.06 * sx, sx * 0.9, -2.65, -0.35, 1.05, 1.35, paint) if sx > 0 else block(-0.9, -0.84, -2.65, -0.35, 1.05, 1.35, paint))
+    g.add(block(-0.9, 0.9, -2.65, -2.59, 1.05, 1.35, paint))
+    g.add(block(-0.95, 0.95, 2.65, 2.78, 0.5, 0.8, paint))
+    return g
+
+
+def dshk_mount(paint=STEEL):
+    """The pintle on the bed: a post with the gunner's shield ring (yaw part)."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.9), 0.08, 0.06, paint, n=6))
+    g.add(block(-0.35, 0.35, 0.15, 0.2, 0.75, 1.15, OLIVE_DARK))
+    return g
+
+
+def dshk_gun(paint=STEEL):
+    """A DShK heavy machine gun, pivot at its trunnions, pointing +y."""
+    g = Geo()
+    g.add(block(-0.1, 0.1, -0.55, 0.35, -0.1, 0.12, paint))
+    g.add(barrel(0.35, 1.45, 0.035, paint=paint))
+    g.add(frustum((0, 1.2, 0), (0, 1.45, 0), 0.06, 0.06, paint, n=6))
+    g.add(block(-0.04, 0.04, -0.75, -0.55, -0.15, 0.05, paint))
+    g.add(block(-0.12, 0.12, -0.15, 0.1, 0.12, 0.3, OLIVE_DARK))
+    return g
+
+
+def technical():
+    root, lod0, lod1 = levels(TECHNICAL, 12000)
+    intact = mesh_obj("aaa_134_lod0_s1v0", pickup_body(), lod0)
+    mount = part("aaa_134_lod0_s1v0_part1", dshk_mount(), intact, (0, -1.5, 1.05), TURRET_SLOT, 0)
+    part("aaa_134_lod0_s1v0_part2", dshk_gun(), mount, (0, 0.0, 1.0), GUN_SLOT, 1)
+    w = pickup_body(BURNT, BURNT, BURNT)
+    w.add(dshk_gun(BURNT).rotated_z(0.6).transformed(lambda p: p + mklib.v3((0.2, -1.6, 1.2))))
+    mesh_obj("aaa_134_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_134", [(-0.9, 0.9, -2.65, 2.65, 0.4, 1.05), (-0.85, 0.85, -0.3, 1.3, 1.05, 1.8)], VAN_WHITE)
+
+
+# ------------------------------------------------------------------------------------ ZSU-57-2
+
+# Contributed model (assets-src/blend/zsu572.blend): the hull, its open-topped turret and the twin
+# guns, modelled at half size with the guns towards -y. Turned round and doubled to metres here.
+ZSU572_BLEND = os.path.join(ROOT, "assets-src", "blend", "zsu572.blend")
+ZSU572_SCALE = 2.0
+# Pivots in the contributed file's frame: the turret ring's centre, the guns' trunnions in the
+# turret's front.
+ZSU572_TURRET = (0.0, 0.0, 0.85)
+ZSU572_TRUNNION = (0.0, -0.35, 1.105)
+
+
+def zsu572_metres(p):
+    """A point of zsu572.blend in this model's metres (nose +y)."""
+    return mklib.v3((-p[0] * ZSU572_SCALE, -p[1] * ZSU572_SCALE, p[2] * ZSU572_SCALE))
+
+
+def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
+    """The contributed hull, turret and guns in metres, each about its pivot (the turret's ring
+    centre, the guns' trunnions); their materials `pal_NNN` take the builder's paints."""
+    names = ["Hull and Tracks", "Turret", "Guns"]
+    paints = {162: paint, 234: steel, 238: rubber}
+    with bpy.data.libraries.load(ZSU572_BLEND) as (src, dst):
+        dst.objects = list(names)
+    obs = {ob.name: ob for ob in dst.objects}
+    # Their world matrices (the hull's scale, the parents') only once they are in a scene.
+    for ob in dst.objects:
+        bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    turret_at, trunnion_at = zsu572_metres(ZSU572_TURRET), zsu572_metres(ZSU572_TRUNNION)
+    out = []
+    for name, pivot in zip(names, (mklib.v3((0, 0, 0)), turret_at, trunnion_at)):
+        ob = obs[name]
+        me = ob.data
+        mats = list(me.materials)
+        g = Geo()
+        for f in me.polygons:
+            pts = [zsu572_metres(ob.matrix_world @ me.vertices[i].co) - pivot for i in f.vertices]
+            # Turning round keeps the winding (a rotation), so the faces still point out.
+            g.face(pts, paints[int(mats[f.material_index].name[4:7])])
+        out.append(g)
+    for ob in dst.objects:
+        me = ob.data
+        bpy.data.objects.remove(ob)
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+    hull, turret, guns = out
+    return hull, turret, guns, turret_at, trunnion_at - turret_at
+
+
+def zsu572():
+    root, lod0, lod1 = levels(ZSU572, 16000)
+    hull, turret, guns, turret_at, trunnion = zsu572_parts()
+    intact = mesh_obj("aaa_135_lod0_s1v0", hull, lod0)
+    t = part("aaa_135_lod0_s1v0_part1", turret, intact, turret_at, TURRET_SLOT, 0)
+    part("aaa_135_lod0_s1v0_part2", guns, t, trunnion, GUN_SLOT, 1)
+    # The wreck: burnt hull, the turret knocked askew, the guns drooping.
+    hull, turret, guns, turret_at, trunnion = zsu572_parts(BURNT, BURNT, BURNT)
+    w = hull
+    w.add(turret.add(guns.rotated_x(-0.12).transformed(lambda p: p + trunnion)).rotated_z(-0.35)
+          .transformed(lambda p: p + turret_at + mklib.v3((0.15, -0.1, -0.08))))
+    mesh_obj("aaa_135_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_135", [(-1.75, 1.75, -3.1, 3.2, 0.2, 1.7), (-1.25, 1.25, -1.5, 1.8, 1.7, 2.75),
+                          (-0.35, 0.35, 1.8, 6.4, 2.1, 2.3)])
 
 
 def levels(index, near, far_level=True):
@@ -1203,6 +2054,22 @@ def main():
     bmp2()
     nasams_launcher()
     nasams_radar()
+    position()
+    shooter()
+    phalanx()
+    usv()
+    submarine()
+    paratrooper()
+    iskander_tel()
+    fp7_launcher()
+    flamingo_launcher()
+    civ_truck()
+    army_truck()
+    technical()
+    zsu572()
+    phalanx_deck()
+    deflector()
+    facilities.build_all(levels, mesh_obj, far, K)
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,
         export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,
@@ -1210,4 +2077,5 @@ def main():
     )
 
 
-main()
+if __name__ == "__main__":
+    main()

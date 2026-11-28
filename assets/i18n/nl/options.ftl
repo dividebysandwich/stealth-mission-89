@@ -39,6 +39,8 @@ options-keep-time-accel = Tijdversnelling behouden
         Alleen de TIME-knop en Shift + Z / Shift + X wijzigen haar
 options-tooltips = Cockpit-tooltips
     .facts = Wat een bedieningselement of display in de cockpit is, onder de muis of een vingertop in VR
+options-kill-cam = Neerschietcamera
+    .facts = Een paar seconden van wat je wapen vernietigde (niet laag, met een raket op je af of in VR)
 options-player-labels = Spelersnamen
     .facts = Multiplayer: de namen van de andere piloten boven hun toestel, op elke afstand
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Gladde randen: 4x MSAA, 2x in VR (kost GPU-tijd)
         Uit: harde pixelranden
+options-section-display = Weergave
+options-fullscreen = Volledig scherm
+    .facts = Het venster vult het scherm (ook Alt Enter of F11)
+options-vsync = Verticale synchronisatie
+    .facts = Beelden wachten op de verversing van het scherm: geen tearing. Uit: zoveel beelden als de computer tekent
+options-fps-cap = Beeldsnelheidslimiet
+    .facts = Hoogstens zoveel beelden per seconde: minder stroom, warmte en ventilatorgeluid (laptops)
+options-fps-cap-off = Uit
+options-fps-cap-vr = In VR bepaalt de headset de beeldsnelheid
+options-ui-scale = Menugrootte
+    .facts = De grootte van menu's en vensters, voor zover het scherm ruimte heeft. 100%: hun eigen grootte
+options-preset = Voorinstelling
+options-preset-low = Laag
+    .facts = Klassieke schaduw, eenvoudige wolken, geen zware effecten: voor trage computers
+options-preset-medium = Middel
+    .facts = Moderne schaduw, middelmatige wolken, zonder anti-aliasing, nevel of wolkenschaduw
+options-preset-high = Hoog
+    .facts = De instellingen van een nieuwe speler: moderne schaduw, anti-aliasing, effecten aan
+options-preset-ultra = Ultra
+    .facts = Alles aan: schaduwen, puntlichten, de beste wolken en alle effecten, 15 km landschap
+options-preset-custom = (eigen)
+options-detect = DETECTEREN
+    .facts = Meet de beeldsnelheid vanaf Hoog en verlaagt het detail tot het menu soepel loopt (enkele seconden)
+options-reset = TABBLAD HERSTELLEN
+    .facts = De instellingen van dit tabblad terug naar de standaard (vraagt eerst)
+options-reset-confirm = { $tab } HERSTELLEN?
+    .text = Deze instellingen gaan terug naar die van een nieuwe speler. Taal, stemmen en toetsen blijven.
 options-auto-detail = Automatisch landschapsdetail (VR)
     .facts =
         In de headset wordt het bereik van steden, bossen en velden kleiner zolang beelden te laat komen en groeit het terug als er tijd over is
@@ -97,15 +126,23 @@ options-sun-moon = Zon en maan
     .facts =
         De zon aan de hemel overdag, de maan en de sterren 's nachts
         De maan toont de fase van de missie
+options-scenery-distance = Landschapsafstand
+    .facts = Verre plaatsen: 7–30 km; akkers: 24–30 km. Boomafstanden blijven ongewijzigd. Automatische VR-details kunnen de landschapsafstanden verkorten.
+options-city-light-distance = Afstand stadslichten
+    .facts = Straatlampen, ramen en waarschuwingslichten op gebouwen, onafhankelijk van de landschapsafstand. Het weer kan het zicht beperken.
 options-cloud-quality = Wolken
 cloud-quality-auto = Auto
     .facts = Laag in VR, hoog op het scherm
+cloud-quality-billboard = Billboard
+    .facts = Platte wolkjes naar het oog gedraaid in plaats van volumetrische wolken (snelst)
 cloud-quality-low = Laag
     .facts = Grove wolken op een derde van de resolutie (snelst)
 cloud-quality-medium = Middel
     .facts = Halve resolutie, fijnere details
 cloud-quality-high = Hoog
     .facts = Volledige resolutie, fijnste details en eigen schaduw (kost GPU-tijd)
+cloud-quality-ultra = Ultra
+    .facts = Wolkendek, stapelwolken en onweersbuien als volumes om doorheen te vliegen (kost de meeste GPU-tijd)
 
 ## GELUID
 
@@ -184,6 +221,28 @@ effect-mist = Grondmist
         Ijl in de woestijnen, geen bij storm
 effect-cloud-shadows = Wolkenschaduwen
     .facts = Moderne shaders: de schaduwen van de wolken op de grond eronder
+effect-ground-detail = Bodemdetail
+    .facts =
+        Moderne shaders: de vlakke grond toont van dichtbij zijn oppervlak
+        Gewasrijen op de akkers, pollen in het gras, korrel op beton en asfalt
+effect-city-lights = Stadslichten
+    .facts =
+        Moderne shaders: steden fonkelen 's nachts met zachte lichtjes, het dichtst in het centrum
+        Hoge gebouwen tonen verlichte ramen
+effect-glass = Weerspiegelingen in glas
+    .facts =
+        Moderne shaders: glas weerspiegelt de lucht
+        Cockpitkappen, ramen en glazen torens vangen de glinstering van zon en maan
+effect-water = Weerspiegelingen in water
+    .facts =
+        Moderne shaders: zee en meren weerspiegelen de lucht in hun golven
+        Het licht van zon en maan schittert op het water
+        In kalm water onder een vlakke hoek weerspiegelen ook schepen, de kust en vliegtuigen (desktop)
+effect-ocean-waves = Gesimuleerde oceaan
+    .facts =
+        Met waterreflecties: de golven van de open zee gesimuleerd uit het windspectrum
+        Echte deining rond het vliegtuig, schepen en vliegdekschepen deinen mee
+        Uit: de lichtere gerimpelde zee, voor de Steam Frame en telefoons
 effect-vapour = Damp en rotorwind
     .facts =
         Bij scherpe manoeuvres dampsporen van de vleugeltippen
@@ -237,6 +296,7 @@ language-offer-question = Taal van de browser: { $language }. Het spel in deze t
 language-offer-yes = Ja
 language-offer-no = Nee
 language-offer-never = Niet meer vragen
+detail-benchmark-lowered = Grafische details zijn verlaagd om bij de framerate van dit apparaat te passen. Via OPTIES > GRAFISCH kun je ze weer verhogen.
 effect-sunbeams = Zonnestralen
     .facts = Bundels zonlicht door de gaten van een gebroken bewolking
 options-msaa-forced = Uit zolang pixeleren (retro) aan staat
@@ -246,6 +306,8 @@ options-volume-atc = ATC-stem
     .facts = De gesproken ATC-oproepen, als deel van het radiovolume
 options-volume-music = Muziek
     .facts = De muziek van het hoofdmenu
+options-radio-ducking = Dempen bij radio
+    .facts = Hoeveel de motor en de effecten zachter worden terwijl er een stem op de radio is (ATC, wingman, andere spelers). 0%: helemaal niet
 options-section-atc = Gesproken ATC
 options-section-radio = Coop-radio
 options-push-to-talk = Push-to-talk
@@ -272,6 +334,7 @@ options-atc = Luchtverkeersleiding
     .facts =
         Radio-oproepen van toren, nadering en GCA op de eigen vliegvelden
         Startvergunning, overhead break en een talkdown bij lage wolken of slecht zicht
+        De landingsofficier van het vliegdekschip: ball-call, correcties en wave-off
 options-pixel-block = Blokgrootte van het pixeleren
     .facts = De zijde van een blok, in schermpixels (2: fijn, 5: grof)
 effect-pixelize = Pixeleren

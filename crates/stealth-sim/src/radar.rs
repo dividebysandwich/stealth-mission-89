@@ -349,6 +349,10 @@ impl Sim {
         } else {
             emv(agl, p.velocity, p.roll, self.pl.pflags, self.diff, self.pl.lockheed)
         };
+        // The Growler's noise is seen from afar.
+        if self.jamming() {
+            self.pl.emv += crate::jamming::JAM_EMV;
+        }
     }
 
     /// The enemy missile slot launcher `i` fires into: its own (`i & 7`), or with more pilots
@@ -393,7 +397,11 @@ impl Sim {
             .objects
             .iter()
             .take(self.ground_units)
-            .filter(|o| o.unit_type != 0 && o.flags & oflags::DESTROYED == 0 && o.alert > 0xC0)
+            .filter(|o| {
+                o.unit_type != 0
+                    && o.flags & (oflags::DESTROYED | oflags::OFFLINE) == 0
+                    && o.alert > 0xC0
+            })
             .count();
         let air = self
             .flights
@@ -433,6 +441,8 @@ impl Sim {
                     self.site_pilot[i] = k as u8;
                     self.activate(k);
                 }
+                // Stand-off weapons first: a MALD draws the site's missile before the pilot can.
+                self.standoff_sweep(i);
                 if self.pl.sweep_anim < 0 {
                     self.site_sweep(i);
                     self.objects[i].flags |= oflags::SWEPT;
@@ -441,6 +451,7 @@ impl Sim {
         }
         for &k in present {
             self.activate(k);
+            self.point_defence();
             self.pl.sweep_anim = s16(self.pl.sweep_anim - 1);
             if self.pl.sweep_anim < 0 {
                 self.pl.egr = None;
@@ -457,8 +468,12 @@ impl Sim {
 
     /// Site `i`'s radar is off the air for now: calm sites take turns, fewer the hotter the
     /// war and after an alarm.
-    fn site_silent(&self, i: usize) -> bool {
+    pub(crate) fn site_silent(&self, i: usize) -> bool {
         let o = self.objects[i];
+        // Without power and fuel (a campaign's), it is off the air.
+        if o.flags & oflags::OFFLINE != 0 {
+            return true;
+        }
         let k = if self.alarm_last < 0x80 { 2 * self.roe + 1 } else { 2 * self.roe + 3 };
         let ph = (-((s16(self.frame) >> 10) * i as i32)) & 7;
         k < ph && o.alert == 0 && o.flags & oflags::NEUTRAL == 0
@@ -496,6 +511,8 @@ impl Sim {
         } else {
             self.detect(o.x, o.y, 0, o.unit_type)
         };
+        // A Growler jamming it: much less of the pilot until he is close.
+        let score = self.jammed_score(i, score);
         let emv = self.pl.emv;
         let doppler = self.threat_type(o.unit_type).is_some_and(|t| t.flags & 1 != 0);
         if score > 0 {
@@ -602,6 +619,12 @@ impl Sim {
             burst_ft: 0,
             cm_rolled: 0,
             cm_fooled: 0,
+            slam: None,
+            glide: None,
+            intercept: None,
+            sea: None,
+            midcourse: None,
+            popup: Popup::Off,
         };
         if self.guided(spec) {
             let tgt = self.player_target().p;
@@ -733,6 +756,12 @@ impl Sim {
             burst_ft: 0,
             cm_rolled: 0,
             cm_fooled: 0,
+            slam: None,
+            glide: None,
+            intercept: None,
+            sea: None,
+            midcourse: None,
+            popup: Popup::Off,
         };
         if self.guided(u.missile) {
             let pos = [u.wx as f64, u.wy as f64, (u.alt - 25) as f64];
@@ -792,7 +821,8 @@ impl Sim {
     /// reach the player, the higher threat tiers and the closer ones.
     pub fn emitters(&self) -> Vec<Emitter> {
         let (px, py) = (self.pl.p.mx, self.pl.p.my);
-        let me = self.pl.id;
+        // A crew member in another's aircraft hears what engages that aircraft: its owner's.
+        let me = self.crew_of(self.pl.id).map_or(self.pl.id, |(owner, _)| owner);
         let launched = |source: EmitterSource| {
             self.proj[..ENEMY_SLOTS].iter().zip(&self.proj_pilot).any(|(m, &k)| {
                 m.ttl != 0
@@ -861,7 +891,9 @@ impl Sim {
         };
         for (i, o) in self.objects.iter().enumerate().take(self.ground_units) {
             if o.unit_type == 0
-                || o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) != 0
+                || o.flags
+                    & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL | oflags::OFFLINE)
+                    != 0
             {
                 continue;
             }
@@ -1187,4 +1219,11 @@ mod tests {
             assert_eq!(detect(sx, sy, salt, typ, Some(th), &c), want);
         }
     }
+}
+
+/// The aircraft types (`units.ron` aircraft rows) that carry a self-protection jammer when they
+/// fly for the enemy: the MiG-29, MiG-31, Su-27, Su-34 and Su-35. A radar sees one only as a
+/// strobe on its bearing, without its range, until it burns through.
+pub fn jammer_type(spec: i32) -> bool {
+    matches!(spec, 2 | 3 | 4 | 31 | 32)
 }

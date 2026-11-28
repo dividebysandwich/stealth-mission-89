@@ -25,6 +25,7 @@ impl CampaignState {
                 let was = f.materiel;
                 f.materiel = ((f.materiel + income).min(MATERIEL_MAX) * 64.0).round() / 64.0;
                 f.ledger.earned += f.materiel - was;
+                self.make_armour(side, elapsed);
             }
         }
         if self.clock - self.resupply_at < RESUPPLY_EVERY {
@@ -33,9 +34,13 @@ impl CampaignState {
         self.resupply_at = self.clock;
         let skill = (self.setup.opponents as usize).min(3);
         for side in [Side::Blue, Side::Red] {
-            let (most_f, most_h) = (2 * self.fighters_start(side), 2 * HELICOPTERS_START);
+            let (most_f, most_h) = self.aircraft_limits(side);
             let (nf, nh) = match side {
-                Side::Blue => (RESUPPLY_FIGHTERS, RESUPPLY_HELICOPTERS),
+                Side::Blue => {
+                    let underdog = self.underdog();
+                    let more = |n: u32| (n as f64 * underdog).round() as u32;
+                    (more(RESUPPLY_FIGHTERS), more(RESUPPLY_HELICOPTERS))
+                }
                 _ => {
                     let pace = self.pace();
                     let more = |n: u32| (n as f64 * pace).round() as u32;
@@ -57,12 +62,21 @@ impl CampaignState {
                 f.ledger.aircraft += cost;
                 true
             };
-            // Helicopters first: the offensive runs on them.
+            // Helicopters first: the offensive runs on them; the friendly side's fighters
+            // first while it is short of them (its air cover).
+            let fighters_first = side == Side::Blue && f.fighters < BLUE_FIGHTER_FLOOR;
+            if fighters_first {
+                for _ in 0..nf {
+                    buy(f, true);
+                }
+            }
             for _ in 0..nh {
                 buy(f, false);
             }
-            for _ in 0..nf {
-                buy(f, true);
+            if !fighters_first {
+                for _ in 0..nf {
+                    buy(f, true);
+                }
             }
             // What the stores hold beyond the reserve goes on aircraft too, helicopters and
             // fighters in turn.
@@ -76,12 +90,76 @@ impl CampaignState {
         }
     }
 
+    /// The armour reserve counts (the facilities stand: a host's campaign).
+    pub fn armour_on(&self) -> bool {
+        !self.facilities.is_empty()
+    }
+
+    /// A side's tanks and infantry fighting vehicles in reserve (whole ones).
+    pub fn armour_reserve(&self, side: Side) -> u32 {
+        self.armour[(side == Side::Red) as usize].max(0.0) as u32
+    }
+
+    /// What a side's tank factory makes an hour while it stands.
+    pub fn armour_rate(&self, side: Side) -> f64 {
+        if !self.factory_works(side, crate::FacilityKind::TankFactory) {
+            return 0.0;
+        }
+        match side {
+            Side::Blue => ARMOUR_PER_HOUR,
+            _ => ENEMY_ARMOUR_PER_HOUR[(self.setup.opponents as usize).min(3)],
+        }
+    }
+
+    /// The tank factory's work of `secs` seconds into the reserve (in 64ths, as the materiel).
+    fn make_armour(&mut self, side: Side, secs: f64) {
+        let rate = self.armour_rate(side);
+        let a = &mut self.armour[(side == Side::Red) as usize];
+        if *a < ARMOUR_RESERVE_MAX {
+            *a = ((*a + rate * secs / 3600.0).min(ARMOUR_RESERVE_MAX) * 64.0).round() / 64.0;
+        }
+    }
+
+    /// Takes `n` vehicles from a side's reserve, if it has them (always, without facilities).
+    pub(crate) fn take_armour(&mut self, side: Side, n: u32) -> bool {
+        if !self.armour_on() {
+            return true;
+        }
+        let a = &mut self.armour[(side == Side::Red) as usize];
+        if *a < n as f64 {
+            return false;
+        }
+        *a -= n as f64;
+        true
+    }
+
     /// Materiel a side gets an hour: a base amount, its places and their intact cities (the
-    /// enemy's more for more players, to pay for its tempo).
+    /// enemy's more for more players, to pay for its tempo; the friendly side's alike, more
+    /// while only one or two players are on to fly its war, and more when it is outnumbered:
+    /// `friendly_relief`).
     pub fn income(&self, side: Side) -> f64 {
         let (places, cities) = self.producers(side);
         let income = INCOME_BASE + INCOME_PLACE * places as f64 + INCOME_CITY * cities as f64;
-        if side == Side::Red { income * self.pace() } else { income }
+        // (Half of it while its headquarters is down.)
+        let income = if self.hq_slow(side) > 1.0 { income * HQ_INCOME } else { income };
+        match side {
+            Side::Red => income * self.pace(),
+            _ => income * self.pace() * self.few_players_bonus() * self.friendly_relief(),
+        }
+    }
+
+    /// The friendly AI's extra income while few players are on: `BLUE_FEW_PLAYERS` with up to
+    /// `BLUE_FEW_PLAYERS_FULL`, gone with `BLUE_FEW_PLAYERS_UNTIL` (1 when the AI does not fly
+    /// the boards).
+    fn few_players_bonus(&self) -> f64 {
+        if !self.ai_missions_on() {
+            return 1.0;
+        }
+        let n = if self.setup.crew_scaling { self.crew.level } else { self.crew.online as f64 };
+        let fade = ((BLUE_FEW_PLAYERS_UNTIL - n)
+            / (BLUE_FEW_PLAYERS_UNTIL - BLUE_FEW_PLAYERS_FULL))
+            .clamp(0.0, 1.0);
+        1.0 + (BLUE_FEW_PLAYERS - 1.0) * fade
     }
 
     /// What a side's income comes from: the places it holds, the intact cities among them.
@@ -95,14 +173,19 @@ impl CampaignState {
         (self.held(side), cities)
     }
 
-    /// The most fighters a side keeps (twice what it started with), and helicopters.
+    /// The most fighters a side keeps (twice what it started with), and helicopters (an
+    /// outnumbered friendly side more of both).
     pub fn aircraft_limits(&self, side: Side) -> (u32, u32) {
-        (2 * self.fighters_start(side), 2 * HELICOPTERS_START)
+        let helicopters = match side {
+            Side::Blue => (HELICOPTERS_START as f64 * self.underdog()).round() as u32,
+            _ => HELICOPTERS_START,
+        };
+        (2 * self.fighters_start(side), 2 * helicopters)
     }
 
-    fn fighters_start(&self, side: Side) -> u32 {
+    pub(crate) fn fighters_start(&self, side: Side) -> u32 {
         match side {
-            Side::Blue => FIGHTERS_START,
+            Side::Blue => (FIGHTERS_START as f64 * self.underdog()).round() as u32,
             _ => FIGHTERS_START + ENEMY_FIGHTERS_PER_SKILL * self.setup.opponents.min(3) as u32,
         }
     }

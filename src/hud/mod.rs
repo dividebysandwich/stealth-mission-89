@@ -13,6 +13,7 @@ use crate::world::{WorldPos, bevy_to_wu};
 
 pub mod classic;
 pub mod modern;
+pub mod vdig;
 
 pub use classic::draw;
 
@@ -130,6 +131,8 @@ pub struct Bay {
     pub range_km: f32,
     /// The CBU-105 (the SMS page sets its burst altitude).
     pub sfw: bool,
+    /// Weapon type (`units.ron` weapons index; -1 unknown).
+    pub weapon: i32,
 }
 
 /// Weapon stores (mirrored from the combat simulation every frame; defaults to a typical load).
@@ -158,6 +161,7 @@ impl Default for Stores {
             air_to_air,
             range_km: 0.0,
             sfw: false,
+            weapon: -1,
         };
         Self {
             bays: vec![
@@ -202,7 +206,18 @@ pub struct Waypoints {
     /// F8: the WAY page is in edit mode (shown in red) and the keypad moves the selected
     /// waypoint over the map. F7 leaves it.
     pub editing: bool,
+    /// The first points are this many tactical ones (the MH-60R operator's route, `asw`):
+    /// reached within `TACTICAL_REACH`, wherever the leg into them starts.
+    pub tactical: usize,
+    /// Of those, the ones a buoy is dropped at: reached within `DROP_REACH`, inside the drop's
+    /// own radius, so the aircraft does not turn away before the buoy goes.
+    pub drop_points: Vec<usize>,
 }
+
+/// Map units within which a tactical waypoint is reached (1 km).
+const TACTICAL_REACH: f64 = 64.0;
+/// Map units within which a tactical waypoint with a buoy drop is reached (some 110 m).
+const DROP_REACH: f64 = 7.0;
 
 impl Waypoints {
     /// The landing base's index among the waypoints.
@@ -220,6 +235,8 @@ impl Waypoints {
             mission_current: 0,
             anchors,
             editing: false,
+            tactical: 0,
+            drop_points: Vec::new(),
         }
     }
 
@@ -268,7 +285,13 @@ pub struct HudCues {
     /// locked target's direction (aircraft frame) and whether it is an aircraft, and a turret
     /// gun's pipper (selected or not), or a fixed gun's while selected.
     pub helmet_lock: Option<(Vec3, bool)>,
+    /// Sidearms selected in AG: where their seeker looks in its visual mode (aircraft frame;
+    /// its circle, `stealth_sim::HELMET_SEEKER` round, on the HUD).
+    pub sidearm_seeker: Option<Vec3>,
     pub turret_gun: Option<GunCue>,
+    /// Rockets selected: the CCIP rocket reticle (on the HUD in AG, on a full helmet display
+    /// in every cockpit view).
+    pub rocket: Option<RocketCue>,
     /// The AH-64's chin gun and TADS as they point (azimuth right and elevation up in the
     /// aircraft frame, rad), for its model.
     pub chin_gun: Option<(f32, f32)>,
@@ -429,6 +452,20 @@ pub struct GunCue {
     pub in_range: bool,
 }
 
+/// Where a rocket fired now lands (`stealth_sim::rockets::impact`).
+#[derive(Debug, Clone, Copy)]
+pub struct RocketCue {
+    /// Direction from the eye (aircraft frame: x right, y up, -z forward).
+    pub dir: Vec3,
+    /// The reticle on the 320x200 screen (classic HUD).
+    pub screen: Option<(i32, i32)>,
+    /// Slant range (m) and time of flight (s) to the impact.
+    pub range_m: f32,
+    pub tof: f32,
+    /// Close enough to hit what is there (the rockets' effective range).
+    pub in_range: bool,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct TargetBox {
     pub x: i32,
@@ -569,6 +606,9 @@ fn waypoint_bearing(pos: &WorldPos, wp: Waypoint) -> u16 {
 /// the route's previous point, the last one for the first) and at least 0x40, so a short route,
 /// such as a logistics sortie's around its base, is not passed all at once.
 fn reach_radius(wps: &Waypoints, i: usize) -> f64 {
+    if i < wps.tactical {
+        return if wps.drop_points.contains(&i) { DROP_REACH } else { TACTICAL_REACH };
+    }
     let n = wps.points.len();
     let (a, b) = (wps.points[(i + n - 1) % n], wps.points[i]);
     ((b.east - a.east).hypot(b.north - a.north) / 32.0 / 2.0).clamp(64.0, 512.0)
@@ -688,6 +728,49 @@ pub struct HudFrame {
     /// A V/STOL type's readouts (`modern`: the nozzle angle, and jet-borne the hover drift
     /// vector at low speed).
     pub vtol: Option<VtolHud>,
+    /// The F-14's radar and missile cues (`modern`'s air-to-air symbols).
+    pub tomcat: Option<TomcatHud>,
+}
+
+/// The F-14's HUD cues from its AWG-9 (`tomcat::avionics` fills them).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TomcatHud {
+    /// The radar's mode as the displays name it.
+    pub mode: &'static str,
+    /// An ACM mode's scan against the nose (drawn on the glass).
+    pub acm: Option<AcmScan>,
+    /// Track while scan: the track the next Phoenix goes for (its direction from the aircraft
+    /// in the world, its range in km and its number).
+    pub next: Option<(Vec3, f32, u16)>,
+    /// A single target track's closing speed (knots).
+    pub closure: Option<f32>,
+    /// Our radar missiles in flight: each one's seconds to go (negative: to its seeker coming
+    /// on, positive: to impact).
+    pub in_flight: Vec<f32>,
+    /// The time of day (seconds), for the Zulu and arrival times.
+    pub clock: f32,
+    /// The altitude (thousands of feet) of the single target track's or the next shot's target.
+    pub target_alt: Option<f32>,
+    /// The DISPLAYS panel's steering mode: the HUD's take-off, cruise, A/A, A/G or landing
+    /// picture.
+    pub steer: crate::tomcat::SteerMode,
+    /// The landing picture's glide slope (degrees under the horizon): the ILS's or, with the
+    /// HUD's AWL knob at ACL, the carrier's.
+    pub glide_deg: f32,
+    /// The DISPLAYS panel's HUD DCLT switch: only the heading scale, the speed, the altitude,
+    /// the horizon and the weapons' symbols.
+    pub declutter: bool,
+}
+
+/// An ACM mode's scan.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AcmScan {
+    /// A beam along the nose of this half width (rad).
+    Boresight(f32),
+    /// A vertical strip of this half width from this elevation to that off the nose (rad).
+    Vertical(f32, f32, f32),
+    /// The wide scan ahead.
+    Wide,
 }
 
 /// A V/STOL type's HUD readouts.
@@ -726,10 +809,11 @@ pub struct HudParams<'w, 's> {
     pub papi: Option<Res<'w, crate::scenery::PapiSites>>,
     pub theater: Option<Res<'w, crate::world::Theater>>,
     pub anchors: Option<Res<'w, crate::cockpit3d::levers::CockpitAnchors>>,
+    pub tomcat: Option<Res<'w, crate::tomcat::avionics::TomcatScene>>,
 }
 
 /// (temperature ratio, speed of sound in ft/s) at an altitude in feet (standard atmosphere).
-fn speed_of_sound(h: f32) -> (f32, f32) {
+pub(crate) fn speed_of_sound(h: f32) -> (f32, f32) {
     let theta = 1.0 - 6.875_6e-6 * h.clamp(0.0, 36089.0);
     (theta, 1116.4 * theta.sqrt())
 }
@@ -761,7 +845,8 @@ impl HudParams<'_, '_> {
             });
             let d = crate::world::wu_to_bevy(wp.east, wp.north, alt) - eye;
             let km = (d.x.hypot(d.z) / 1000.0) as f32;
-            let ms = knots * 0.5144;
+            // Time to go at the speed over the ground.
+            let ms = a.ground_knots() * 0.5144;
             (
                 (self.waypoints.current, km, if ms > 1.0 { km * 1000.0 / ms } else { 0.0 }),
                 d.as_vec3(),
@@ -770,14 +855,26 @@ impl HudParams<'_, '_> {
         let ils =
             self.mfd.as_ref().filter(|m| m.ils).zip(self.papi.as_ref()).and_then(|(_, papi)| {
                 let eye = pos.0 + (a.orientation * self.settings.cockpit_eye()).as_dvec3();
-                let (_, along, lateral) =
+                let (site, along, lateral) =
                     crate::scenery::approach_to(&papi.0, bevy::math::DVec2::new(eye.x, -eye.z), h)?;
                 let loc = lateral.atan2(along).to_degrees();
-                let gs = eye.y.max(0.0).atan2(along).to_degrees() - crate::scenery::GLIDE_PATH_DEG;
+                // The height over the runway (it may stand on a hill).
+                let field = self
+                    .theater
+                    .as_ref()
+                    .map_or(0.0, |t| t.hills.ground_m(site.aim.x, site.aim.y) as f64);
+                let gs = (eye.y - field).max(0.0).atan2(along).to_degrees()
+                    - crate::scenery::GLIDE_PATH_DEG;
                 Some((loc as f32, gs as f32))
             });
+        let tomcat = self
+            .tomcat
+            .as_ref()
+            .filter(|_| self.settings.aircraft == crate::aircraft::AircraftKind::F14)
+            .and_then(|t| t.hud.clone());
         Some(HudFrame {
             ils,
+            tomcat,
             scale: self.settings.hud_scale(),
             field_bottom: self.anchors.as_ref().and_then(|a| a.hud_glass_bottom).and_then(|p| {
                 modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())

@@ -3,6 +3,8 @@
 # sõnad (CCIP, THR, KM, MAX...) jäävad inglise keelde.
 
 hud-no-ejection-seat = KATAPULTISTE PUUDUB
+hud-catapult-power = TÄISVÕIMSUS STARDIKS
+hud-catapult-wait = OOTAB KATAPULTI
 hud-waypoint-reached = Teekonnapunkt { $waypoint } saavutatud
 hud-select-camera = VALI KAAMERA
 hud-open-bay = AVA RELVALUUK
@@ -12,6 +14,7 @@ hud-target-in-view = SIHTMÄRK NÄHTAVAL
 hud-aim-at-target = SIHI SIHTMÄRGILE
 hud-photo = FOTO { $state }
 hud-rearmed = Uuesti relvastatud ja tangitud
+hud-observing = Vaatlemine - lõpeta missioon menüüst
 hud-landed-rearm = Maandutud - relvasta uuesti või lõpeta lend
 hud-divert-accept = Ümbersuunamine: { $title } - { $key } nõustumiseks
 hud-objective-achieved = Eesmärk täidetud
@@ -26,7 +29,6 @@ end-kills = Hävitatud: õhus { $air }, maal { $ground }
 end-time = Missiooni aeg { $time }
 end-damage = Saadud tabamusi: { $hits }
 end-training = Treeningmissioon
-end-press-any-key = Vajuta suvalist klahvi
 
 ## Alla tulistatud piloodi paneel
 
@@ -52,3 +54,12 @@ st-select-track = Vali esmalt jälg
 hud-auto-hover = AUTOMAATNE LIUGLEMINE
 hud-hover-too-fast = LIIGA KIIRE LIUGLEMISEKS (ÜLE { $knots } KT)
 csar-abort = KATKESTA
+radio-wing-title = TIIVAMEES
+radio-wing-engage = Ründa minu sihtmärki
+radio-wing-sams = Ründa SAM-e
+radio-wing-cover = Kata mind
+radio-wing-rejoin = Liitu tagasi
+radio-wing-rtb = Tagasi baasi
+radio-wing-trail = Kolonni
+radio-wing-spread = Kõrvale
+radio-wing-callsign = Kaks

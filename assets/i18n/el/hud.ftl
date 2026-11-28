@@ -3,6 +3,8 @@
 # της αβιονικής (CCIP, THR, KM, MAX...) μένουν στα αγγλικά.
 
 hud-no-ejection-seat = ΧΩΡΙΣ ΚΑΘΙΣΜΑ ΕΚΤΙΝΑΞΗΣ
+hud-catapult-power = ΠΛΗΡΗΣ ΙΣΧΥΣ ΓΙΑ ΕΚΤΟΞΕΥΣΗ
+hud-catapult-wait = ΑΝΑΜΟΝΗ ΓΙΑ ΚΑΤΑΠΕΛΤΗ
 hud-waypoint-reached = Το waypoint { $waypoint } επιτεύχθηκε
 hud-select-camera = ΕΠΙΛΟΓΗ ΚΑΜΕΡΑΣ
 hud-open-bay = ΑΝΟΙΞΤΕ ΤΟ ΚΑΜΠΑΡΤΙΝΟ
@@ -12,6 +14,7 @@ hud-target-in-view = ΣΤΟΧΟΣ ΣΤΟ ΟΠΤΙΚΟ ΠΕΔΙΟ
 hud-aim-at-target = ΣΗΜΑΔΕΨΤΕ ΤΟΝ ΣΤΟΧΟ
 hud-photo = ΦΩΤΟ { $state }
 hud-rearmed = Επανοπλίστηκε και ανεφοδιάστηκε
+hud-observing = Παρατήρηση - τερματίστε την αποστολή από το μενού
 hud-landed-rearm = Προσγειωθήκατε - επανοπλίστε ή τερματίστε την εξόρμηση
 hud-divert-accept = Εκτροπή: { $title } - { $key } για αποδοχή
 hud-objective-achieved = Ο στόχος επιτεύχθηκε
@@ -26,7 +29,6 @@ end-kills = Καταρρίψεις: { $air } αεροσκάφη, { $ground } σ�
 end-time = Διάρκεια αποστολής { $time }
 end-damage = Ζημιές: { $hits } πλήγματα
 end-training = Αποστολή εκπαίδευσης
-end-press-any-key = Πατήστε ένα πλήκτρο
 
 ## Το πάνελ του καταρριφθέντος πιλότου
 
@@ -52,3 +54,12 @@ st-select-track = Επιλέξτε πρώτα ένα ίχνος
 hud-auto-hover = ΑΥΤΟΜΑΤΗ ΑΙΩΡΗΣΗ
 hud-hover-too-fast = ΠΟΛΥ ΓΡΗΓΟΡΑ ΓΙΑ ΑΙΩΡΗΣΗ (ΠΑΝΩ ΑΠΟ { $knots } KT)
 csar-abort = ΔΙΑΚΟΠΗ
+radio-wing-title = ΣΜΗΝΙΑΣ
+radio-wing-engage = Χτύπα τον στόχο μου
+radio-wing-sams = Χτύπα τα SAM
+radio-wing-cover = Κάλυψέ με
+radio-wing-rejoin = Επανένωση
+radio-wing-rtb = Επιστροφή στη βάση
+radio-wing-trail = Σε φάλαγγα
+radio-wing-spread = Δίπλα μου
+radio-wing-callsign = Δύο

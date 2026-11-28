@@ -2,6 +2,8 @@
 # HUD 以无重音大写绘制；航电自带的词（CCIP、THR、KM、MAX...）保持英文。
 
 hud-no-ejection-seat = 无弹射座椅
+hud-catapult-power = 全推力准备弹射
+hud-catapult-wait = 等待弹射器
 hud-waypoint-reached = 已到达航路点 { $waypoint }
 hud-select-camera = 选择摄像机
 hud-open-bay = 打开弹舱
@@ -11,6 +13,7 @@ hud-target-in-view = 目标在视野内
 hud-aim-at-target = 瞄准目标
 hud-photo = 拍照 { $state }
 hud-rearmed = 已重新挂弹并加油
+hud-observing = 观察中 - 从菜单结束任务
 hud-landed-rearm = 已着陆 - 重新挂弹或结束出击
 hud-divert-accept = 改派：{ $title } - 按 { $key } 接受
 hud-objective-achieved = 目标已达成
@@ -25,7 +28,6 @@ end-kills = 击毁：飞机 { $air } 架，地面目标 { $ground } 个
 end-time = 任务时间 { $time }
 end-damage = 受损：被击中 { $hits } 次
 end-training = 训练任务
-end-press-any-key = 按任意键
 
 ## 被击落飞行员的面板
 
@@ -51,3 +53,12 @@ st-select-track = 请先选择一个航迹
 hud-auto-hover = 自动悬停
 hud-hover-too-fast = 速度太快，无法悬停（超过 { $knots } KT）
 csar-abort = 中止
+radio-wing-title = 僚机
+radio-wing-engage = 攻击我的目标
+radio-wing-sams = 攻击防空导弹
+radio-wing-cover = 掩护我
+radio-wing-rejoin = 归队
+radio-wing-rtb = 返回基地
+radio-wing-trail = 纵队
+radio-wing-spread = 横队
+radio-wing-callsign = 二号机

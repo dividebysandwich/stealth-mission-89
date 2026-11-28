@@ -5,7 +5,7 @@ exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
-version = "0.8.7"
+version = "0.15.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
@@ -65,6 +65,8 @@ png = "0.18"
 gilrs = "0.11"
 # SystemTime that works in the browser build too (std's panics there).
 web-time = "1"
+# The ocean's textures in half floats (src/ocean).
+half = "2"
 bevy_mod_openxr = { version = "0.6", optional = true }
 bevy_mod_xr = { version = "0.6", optional = true }
 openxr = { version = "0.21", optional = true }
@@ -99,6 +101,11 @@ sha2 = "0.10"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# The desktop builds' allocator (src/main.rs): glibc's kept the memory freed by the menu scenes'
+# worker threads in its arenas (over 4 GB after ten minutes and climbing; mimalloc stays near 3).
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+mimalloc = { version = "0.1", default-features = false }
+
 # The check for a GPU before Bevy starts, and the window that says there is none
 # (src/no_gpu.rs): on Linux Bevy's GL fallback can't present to a window, on Windows the
 # software renderer (WARP) loses its device within seconds.
@@ -113,6 +120,15 @@ ab_glyph = "0.2"
 winit = "0.30"
 
 [target.'cfg(windows)'.dependencies]
+# Force feedback on FFB joystick bases (src/ffb.rs), as gilrs reads them: Windows.Gaming.Input.
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Gaming_Input",
+    "Gaming_Input_ForceFeedback",
+    "Win32_System_WinRT",
+] }
+windows-numerics = "0.3"
 # Closes the console window of a game started from Explorer (src/win_console.rs); reads the
 # FreeTrack head tracking shared memory (src/headtrack.rs); names joysticks (src/hotas.rs).
 windows-sys = { version = "0.61", features = [
@@ -142,6 +158,10 @@ embed-resource = "3"
 opt-level = 1
 
 [profile.dev.package."*"]
+opt-level = 3
+
+# The layered clouds' noise textures are made at start (a few seconds unoptimized).
+[profile.dev.package.bevy_fast_clouds]
 opt-level = 3
 
 # The browser build (Trunk.toml). Quick to build for now; for a smaller download (about a third

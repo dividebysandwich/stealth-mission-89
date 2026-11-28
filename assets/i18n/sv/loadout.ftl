@@ -3,6 +3,7 @@
 loadout-none = Ingen
 loadout-briefed = BRIEFAD
     .facts = Lasten som uppdraget briefades med
+loadout-own = Din egen beväpning: den kommer igen på nästa uppdrag av det här slaget med det här flygplanet. { loadout-briefed } ger tillbaka uppdragets.
 loadout-clear = RENSA
     .facts = Alla lastpunkter tomma
 loadout-done = KLAR
@@ -14,6 +15,9 @@ loadout-out-of-stock = Inget i lager för det här uppdraget
 loadout-mirror = Samma på båda sidor
     .facts = Lastar även { $station }
 loadout-stores = Last
+loadout-realistic-f117 = Realistisk F-117A-beväpning
+loadout-stations = Stationer
+loadout-click-drawing = Eller klicka på en station på ritningen
 loadout-needs-equipment = Uppdraget kräver sin kamera eller sin specialutrustning
 
 ## Vad varje vapen är till för (vapentyp 0 till 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Vänster sidoutrymme (Sidewinder)
 hardpoint-f22-left-main-bay = Huvudutrymme, vänster halva
 hardpoint-f22-right-main-bay = Huvudutrymme, höger halva
 hardpoint-f22-right-side-bay = Höger sidoutrymme (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, höger innervinge
+hardpoint-fa18e-10-right-outer-wing = Station 10, höger yttervinge
+hardpoint-fa18e-11-right-wingtip = Station 11, höger vingspets
+hardpoint-a6-1-left-outer-wing = Station 1, vänster yttervinge
+hardpoint-a6-2-left-inner-wing = Station 2, vänster innervinge
+hardpoint-a6-4-right-inner-wing = Station 4, höger innervinge
+hardpoint-a6-5-right-outer-wing = Station 5, höger yttervinge
+hardpoint-f14-1a-left-shoulder = Station 1A, vänster axelskena
+hardpoint-f14-1b-left-glove = Station 1B, vänster vingrotspylon
+hardpoint-f14-2-left-nacelle = Station 2, vänster motorgondol
+hardpoint-f14-3-left-front-tunnel = Station 3, främre tunneln, vänster
+hardpoint-f14-4-left-rear-tunnel = Station 4, bakre tunneln, vänster
+hardpoint-f14-5-right-rear-tunnel = Station 5, bakre tunneln, höger
+hardpoint-f14-6-right-front-tunnel = Station 6, främre tunneln, höger
+hardpoint-f14-7-right-nacelle = Station 7, höger motorgondol
+hardpoint-f14-8b-right-glove = Station 8B, höger vingrotspylon
+hardpoint-f14-8a-right-shoulder = Station 8A, höger axelskena
 hardpoint-c5-hold = Lastrum (fällningspallar)
+hardpoint-ch47-cabin = Kabin (fallskärmsjägare)
 weapon-role-21 = Luft-luft, infraröd målsökning, mycket kort räckvidd
 employment-21 = Räckvidd: 1-6 km, längre rakt framifrån
 loadout-none-in-stock = (slut i lager)
@@ -162,9 +184,74 @@ loadout-empties = Tömmer station { $stations } vid lastning
 loadout-empties-two = Tömmer stationerna { $first } och { $second } vid lastning
 hardpoint-oh58-left-pylon = Vänster vapenpylon
 hardpoint-oh58-right-pylon = Höger vapenpylon
+hardpoint-mh60r-left-outer = Vänster yttre balk (Hellfire-lavett)
+hardpoint-mh60r-left-inner = Vänster inre balk
+hardpoint-mh60r-right-inner = Höger inre balk
 weapon-role-22 = Kulsprutebehållare: avfyras som kanonen, längs nosen
 employment-22 = Räckvidd: upp till 1,5 km, 500 skott per behållare
 weapon-role-23 = Sensortänt vapen: fyrtio skeets skjuter ner mot fordonen under mönstret
 employment-23 =
     Styrs mot punkten som märktes med siktkapseln vid fällningen
     Fällning: över öppningshöjden inställd på SMS-sidan (500-3 000 ft)
+weapon-role-24 = Lätt torped: faller i fallskärm, söker under vattnet och målsöker en ubåt
+employment-24 =
+    Programmeras på sensoroperatörens WPN-sida: kurs, aktiveringsfördröjning, sökmönster
+    Fällning: över vatten, under 300 ft och 100 kt
+weapon-role-25 = Avståndsrobot mot markmål: flyger till målet, sedan styr piloten den efter målsökarens bild
+employment-25 =
+    Programmeras på SLAM-sidan: marschhöjd, målsökaravstånd, primärt eller sekundärt mål
+    Räckvidd: upp till 250 km, fyra i luften samtidigt
+weapon-role-26 = Glidbomb: glider till den utpekade punkten; räckvidden växer med fällhöjd och fart
+employment-26 =
+    Riktas mot kapselns punkt eller marklåsningen, annars primärmålet
+    Räckvidd: cirka 20 km lågt, upp till 130 km från hög höjd; luftvärnet kan skjuta ned den
+weapon-role-27 = Luftburet skenmål: flyger med ett flygplans signatur in i luftvärnet och drar till sig dess robotar
+employment-27 =
+    Flyger till den utpekade punkten och sedan rakt fram i upp till 10 minuter
+    Ofarlig för mål
+weapon-role-28 = Fallskärmsjägare: en grupp soldater att släppa över en plats de tar
+employment-28 =
+    Ut genom C-5:ans dörrar (två grupper) eller CH-47:ans ramp (en grupp) över hoppzonen
+    Hopp mellan 500 och 1500 ft över marken, under 150 kt; större delen av gruppen måste landa i zonen
+weapon-role-29 = Taktisk störkapsel: kortar de störda radarstationerna till deras genombränningsavstånd
+employment-29 =
+    Ställs in på JAM-sidan: en radar eller sektor per kapsel, på eller av
+    Störning gör dig synlig på längre håll
+weapon-role-30 = Behållare för attack mot flygfält: lägger kraterbomber och pansarminor i fallskärmar längs en 500 m remsa
+employment-30 =
+    Sitter kvar på pylonen och fäller i två sekunder; flyg plant och lågt över målet
+    Från högst 1000 ft över marken; tre kratrar stänger en bana, minorna väntar på fordon
+weapon-role-31 = Ostyrda 70 mm-raketer i kapsel: par eller salvor mot fordon och trupp i det fria
+employment-31 =
+    Sikta med raketsiktet (CCIP): det visar var en raket som avfyras nu slår ned
+    Tryck för ett par, håll för en salva; bäst från en flack dykning inom 4 km
+weapon-role-32 = Laserstyrda 70 mm-raketer: var och en styr mot målkapselns laserpunkt
+employment-32 =
+    Rikta målkapseln mot målet och skjut längs nosen; de svänger mot punkten
+    Upp till 6 km; håll kapseln på målet tills de träffar
+weapon-role-33 = Fritt fallande bomb på 1000 lb
+weapon-role-34 = Fritt fallande bomb på 2000 lb
+weapon-role-35 = Antiradarrobot: radarer och SAM-ställningar, på kort avstånd
+employment-35 =
+    Räckvidd: 9-20 km
+    Avfyring: 3 000-10 000 ft
+weapon-role-36 = Ostyrda 127 mm-raketer i kapsel: par eller salvor mot fordon och trupp i det fria
+employment-36 =
+    Sikta med raketsiktet (CCIP): det visar var en raket som avfyras nu slår ned
+    Tryck för ett par, håll för en salva; bäst från en flack dykning inom 6 km
+weapon-role-37 = Antiradarrobot byggd på Sidewinder: radarer och SAM-ställningar, från helikopter eller lågt
+employment-37 =
+    Räckvidd: 1-10 km
+    Under 1 000 ft stiger den och dyker på radarn uppifrån
+# AIM-54C Phoenix
+weapon-role-38 = Luft-luft, radarstyrd, lång räckvidd: upp till sex mål på en gång
+employment-38 =
+    Räckvidd: 2-76 km, längre rakt framifrån
+    Radarn styr den på dess spår; dess egen målsökare från 10 nm (PH ACT: från skenan)
+# AIM-7M Sparrow
+weapon-role-39 = Luft-luft, semiaktiv radarmålsökning, medellång räckvidd
+employment-39 =
+    Räckvidd: 1-31 km, längre rakt framifrån
+    Håll radarns enmålsföljning tills den träffar
+loadout-wingman = ROTEKAMRAT
+    .facts = En AI-rotekamrat i samma flygplan med samma beväpning ansluter i luften; radiomenyn (\) ger den order

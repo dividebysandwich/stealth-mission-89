@@ -1,30 +1,41 @@
 pub mod airlift;
-pub mod gunship;
+pub mod asw;
+pub mod defences;
 pub mod drones;
+pub mod free_flight;
 mod generator;
+pub mod gunship;
 pub mod hills;
 pub mod insertion;
 pub mod rng;
+pub mod roads;
 pub mod tables;
 mod text;
 pub mod units;
 pub mod weather;
+pub mod wind;
 pub mod world;
 
 use std::path::Path;
 
+/// The altitude an AI aircraft flies at over a carrier's flight deck (sim units: the deck's 68
+/// plus 12, as over a runway; stealth_sim::catapult `AI_DECK_ALT`).
+pub const CARRIER_AI_ALT: i16 = 80;
+
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use stealth_formats::ALL_THEATERS;
+pub use stealth_formats::{DRONE_THEATERS, drone_theater};
 
 pub use drones::DroneWave;
 pub use rng::MscRand;
 pub use tables::{MissionTables, Objective, PlaneInfo, Roe, Role, Template, WeaponInfo};
 pub use text::{Briefing, Orders, OrdersLine};
 pub use weather::{CloudKind, Layer, Sky, Weather};
+pub use wind::{Wind, WindLevel};
 pub use world::{FlightUnit, MissionWorld, TheaterData, WorldObject};
 
-pub const THEATER_NAMES: [&str; 10] = [
+pub const THEATER_NAMES: [&str; 12] = [
     "Libya",
     "Persian Gulf",
     "North Cape",
@@ -35,6 +46,8 @@ pub const THEATER_NAMES: [&str; 10] = [
     "Cuba",
     "Korea",
     "Ukraine",
+    "Gulf of Finland",
+    "Suwalki Gap",
 ];
 pub const ROE_NAMES: [&str; 3] = ["Cold War", "Limited War", "Conventional War"];
 pub const OPPONENT_NAMES: [&str; 4] = ["Green", "Regular", "Veteran", "Elite"];
@@ -91,6 +104,38 @@ pub enum Plane {
     Lockheed = 1,
 }
 
+/// How much of something the enemy has (a single mission's air defences, its aircraft):
+/// `Normal` is the classic game's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Amount {
+    None,
+    Low,
+    #[default]
+    Normal,
+    High,
+}
+
+impl Amount {
+    pub const ALL: [Amount; 4] = [Self::None, Self::Low, Self::Normal, Self::High];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Low => "low",
+            Self::Normal => "normal",
+            Self::High => "high",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.name().eq_ignore_ascii_case(s))
+    }
+
+    pub fn is_normal(&self) -> bool {
+        *self == Self::Normal
+    }
+}
+
 /// Player choices that feed the generator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MissionSettings {
@@ -112,6 +157,9 @@ pub struct MissionSettings {
     /// Coverage (percent) of the weather's main cloud layer; `None` rolls it.
     #[serde(default)]
     pub cloud_cover: Option<u8>,
+    /// Wind strength; `None` picks one fitting the sky.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind: Option<WindLevel>,
     /// Hour (0-23) the mission starts at; `None`: 06:00-08:00 by day or 18:00-20:00 by night,
     /// rolled from the seed.
     #[serde(default)]
@@ -126,6 +174,22 @@ pub struct MissionSettings {
     /// Takes off and lands on land bases only, never a carrier (the cargo jet).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub land_bases: bool,
+    /// Free flight (single missions): no enemy anywhere, a route over random places
+    /// ([`free_flight`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub free_flight: bool,
+    /// The enemy's SAM sites (and with the realistic air defence its guns): fewer and older,
+    /// or more and newer ([`defences`]).
+    #[serde(default, skip_serializing_if = "Amount::is_normal")]
+    pub air_defences: Amount,
+    /// The enemy's fighters: patrols in the air at the start and how often bases scramble
+    /// more (the simulation's).
+    #[serde(default, skip_serializing_if = "Amount::is_normal")]
+    pub enemy_aircraft: Amount,
+    /// A friendly SEAD package takes off ahead of the player and fires anti-radiation missiles
+    /// at the SAM sites along his route (the simulation's).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sead: bool,
 }
 
 fn clear_sky() -> Option<Sky> {
@@ -144,10 +208,15 @@ impl Default for MissionSettings {
             pilot: "Pilot".into(),
             weather: clear_sky(),
             cloud_cover: None,
+            wind: None,
             start_hour: None,
             moon: None,
             helicopter: false,
             land_bases: false,
+            free_flight: false,
+            air_defences: Amount::Normal,
+            enemy_aircraft: Amount::Normal,
+            sead: false,
         }
     }
 }
@@ -383,6 +452,9 @@ pub struct Mission {
     /// Rolled from its own RNG stream.
     #[serde(default)]
     pub weather: Weather,
+    /// Picked from the weather's seed (not drawn from any RNG stream).
+    #[serde(default)]
+    pub wind: Wind,
     pub time: MissionTime,
     pub fuel_lbs: i16,
     pub loadout: Loadout,
@@ -406,6 +478,9 @@ pub struct Mission {
     /// A gunship mission's enemy column ([`gunship::for_gunship`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column: Option<gunship::Column>,
+    /// An anti-submarine mission's submarines ([`asw::for_asw`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hunt: Option<asw::Hunt>,
 }
 
 fn is_zero(n: &u8) -> bool {
@@ -455,6 +530,8 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     .helicopter(s.helicopter)
     .land_bases(s.land_bases)
     .run();
+    let mut g = g;
+    defences::apply(&mut g.world, s.air_defences, x, &th.world, input.holdrand);
     let mut avail = input.weapon_unavailable;
     avail[0] = lockheed as u8;
     avail[1] = lockheed as u8;
@@ -536,6 +613,8 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     let weather = Weather::roll(input.holdrand, s.theater, s.weather, s.cloud_cover);
     let mut briefing = ctx.briefing(s.sorties, &s.pilot);
     briefing.weather_line = weather.describe();
+    let wind = Wind::roll(s.wind, &weather, s.theater);
+    briefing.wind_line = wind.describe();
     let mut m = Mission {
         settings: s.clone(),
         theater_code: ALL_THEATERS[s.theater].into(),
@@ -569,6 +648,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         escort: g.escort as i16,
         night: g.night,
         weather,
+        wind,
         fuel_lbs: g.fuel as i16,
         loadout: Loadout {
             bays: (0..4)
@@ -589,8 +669,11 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         quiet: false,
         escorts: 0,
         column: None,
+        hunt: None,
     };
-    if s.kind == MissionKind::DroneDefense {
+    if s.free_flight {
+        free_flight::for_free_flight(&mut m, data);
+    } else if s.kind == MissionKind::DroneDefense {
         drones::defend(&mut m, data, th)?;
     } else if s.kind == MissionKind::Strike && !th.launch_sites.is_empty() {
         drones::crossing(&mut m, th);

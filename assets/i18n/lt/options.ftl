@@ -39,6 +39,8 @@ options-keep-time-accel = Išlaikyti laiko spartinimą
         Jį keičia tik mygtukas TIME ir Shift + Z / Shift + X
 options-tooltips = Kabinos paaiškinimai
     .facts = Kas yra kabinos valdiklis ar ekranas, po pele arba VR piršto galiuku
+options-kill-cam = Pataikymo kamera
+    .facts = Kelios sekundės to, ką sunaikino jūsų ginklas (ne žemai, ne kai skrenda raketa į jus ir ne VR)
 options-player-labels = Žaidėjų vardai
     .facts = Daugelio žaidėjų režimas: kitų pilotų vardai virš jų lėktuvų, bet kokiu atstumu
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Glotninimas (MSAA)
     .facts =
         Glotnūs kraštai: 4x MSAA, 2x VR (naudoja GPU laiką)
         Išjungta: aštrūs pikselių kraštai
+options-section-display = Ekranas
+options-fullscreen = Visas ekranas
+    .facts = Langas užpildo ekraną (taip pat Alt Enter arba F11)
+options-vsync = Vertikalioji sinchronizacija
+    .facts = Kadrai laukia ekrano atnaujinimo: be plyšimų. Išjungta: tiek kadrų, kiek kompiuteris nupiešia
+options-fps-cap = Kadrų dažnio riba
+    .facts = Daugiausia kadrų per sekundę: mažiau energijos, šilumos ir triukšmo (nešiojamieji)
+options-fps-cap-off = Išjungta
+options-fps-cap-vr = VR režime kadrų dažnį nustato šalmas
+options-ui-scale = Meniu dydis
+    .facts = Meniu ir langų dydis, kiek leidžia ekranas. 100 %: jų pačių dydis
+options-preset = Šablonas
+options-preset-low = Žemas
+    .facts = Klasikinis šešėliavimas, paprasti debesys, be brangių efektų: lėtiems kompiuteriams
+options-preset-medium = Vidutinis
+    .facts = Modernus šešėliavimas, vidutiniai debesys, be glotninimo, rūko ir debesų šešėlių
+options-preset-high = Aukštas
+    .facts = Naujo žaidėjo nustatymai: modernus šešėliavimas, glotninimas, efektai įjungti
+options-preset-ultra = Ultra
+    .facts = Viskas įjungta: šešėliai, taškiniai šviesos šaltiniai, geriausi debesys ir visi efektai, 15 km kraštovaizdžio
+options-preset-custom = (savo)
+options-detect = APTIKTI
+    .facts = Išmatuoja kompiuterio kadrų dažnį nuo Aukšto ir mažina detalumą, kol meniu veikia sklandžiai (kelios sekundės)
+options-reset = ATKURTI SKIRTUKĄ
+    .facts = Šio skirtuko nustatymai grąžinami į numatytuosius (pirmiausia paklausia)
+options-reset-confirm = ATKURTI { $tab }?
+    .text = Šie nustatymai grįžta į naujo žaidėjo. Kalba, balsai ir klavišai lieka.
 options-auto-detail = Automatinis aplinkos detalumas (VR)
     .facts =
         Ausinėje miestų, miškų ir laukų matomumo atstumas mažėja, kai kadrai vėluoja, ir didėja, kai yra laiko atsargos
@@ -97,15 +126,23 @@ options-sun-moon = Saulė ir Mėnulis
     .facts =
         Saulė danguje dieną, Mėnulis ir žvaigždės naktį
         Mėnulis rodo misijos fazę
+options-scenery-distance = Kraštovaizdžio nuotolis
+    .facts = Tolimos gyvenvietės: 7–30 km; laukai: 24–30 km. Medžių nuotoliai nesikeičia. Automatinis VR detalumas gali sumažinti kraštovaizdžio nuotolius.
+options-city-light-distance = Miesto šviesų nuotolis
+    .facts = Gatvių žibintai, langai ir pastatų įspėjamosios šviesos, nepriklausomai nuo kraštovaizdžio nuotolio. Oras gali riboti matomumą.
 options-cloud-quality = Debesys
 cloud-quality-auto = Auto
     .facts = Žema VR, aukšta ekrane
+cloud-quality-billboard = Plokšti
+    .facts = Į akį atsukti plokšti debesų kamuoliai vietoj tūrinių debesų (greičiausia)
 cloud-quality-low = Žema
     .facts = Šiurkštūs debesys trečdaliu raiškos (greičiausia)
 cloud-quality-medium = Vidutinė
     .facts = Pusė raiškos, smulkesnės detalės
 cloud-quality-high = Aukšta
     .facts = Visa raiška, smulkiausios detalės ir savas šešėlis (naudoja GPU laiką)
+cloud-quality-ultra = Ultra
+    .facts = Debesų sluoksnis, kamuoliniai ir perkūnijos debesys kaip praskrendami tūriai (brangiausia GPU)
 
 ## GARSAS
 
@@ -184,6 +221,28 @@ effect-mist = Žemės rūkas
         Retas dykumose, jokio per audras
 effect-cloud-shadows = Debesų šešėliai
     .facts = Šiuolaikiniai šešėliuokliai: debesų šešėliai žemėje apačioje
+effect-ground-detail = Žemės detalės
+    .facts =
+        Modernūs šešėliuokliai: plokščia žemė iš arti rodo savo paviršių
+        Pasėlių eilės laukuose, kuokštai žolėje, betono ir asfalto grūdėtumas
+effect-city-lights = Miesto šviesos
+    .facts =
+        Modernūs šešėliuokliai: naktį miestai mirga švelniomis šviesomis, tankiausiai centruose
+        Aukštuose pastatuose matyti apšviesti langai
+effect-glass = Atspindžiai stikle
+    .facts =
+        Modernūs šešėliuokliai: stiklas atspindi dangų
+        Kabinų gaubtai, langai ir stikliniai bokštai sužimba saulėje ir mėnulio šviesoje
+effect-water = Atspindžiai vandenyje
+    .facts =
+        Modernūs šešėliuokliai: jūra ir ežerai bangose atspindi dangų
+        Saulės ir mėnulio šviesa žiba vandenyje
+        Ramiame vandenyje, žiūrint mažu kampu, atsispindi ir laivai, krantas bei orlaiviai (kompiuteris)
+effect-ocean-waves = Imituojamas vandenynas
+    .facts =
+        Su vandens atspindžiais: atviros jūros bangos imituojamos pagal vėjo spektrą
+        Tikras bangavimas aplink orlaivį, laivai ir lėktuvnešiai supasi ant jo
+        Išjungta: lengvesnė raibuliuojanti jūra, skirta Steam Frame ir telefonams
 effect-vapour = Garai ir rotoriaus srautas
     .facts =
         Staigiai manevruojant nuo sparnų galų driekiasi garų pėdsakai
@@ -237,6 +296,7 @@ language-offer-question = Naršyklės kalba: { $language }. Ar žaisti šia kalb
 language-offer-yes = Taip
 language-offer-no = Ne
 language-offer-never = Daugiau nebeklausti
+detail-benchmark-lowered = Grafikos detalumas sumažintas pagal šio įrenginio kadrų dažnį. NUSTATYMAI > GRAFIKA galima jį vėl padidinti.
 effect-sunbeams = Saulės spinduliai
     .facts = Saulės šviesos pluoštai pro suplyšusio debesuotumo properšas
 options-msaa-forced = Išjungta, kol pikselizacija (retro) įjungta
@@ -246,6 +306,8 @@ options-volume-atc = ATC balsas
     .facts = Kalbamieji ATC iškvietimai, kaip radijo garsumo dalis
 options-volume-music = Muzika
     .facts = Pagrindinio meniu muzika
+options-radio-ducking = Radijo prislopinimas
+    .facts = Kiek prislopinami variklis ir efektai, kol radiju kalba balsas (ATC, sparnuotis, kiti žaidėjai). 0 %: visai ne
 options-section-atc = Kalbamasis ATC
 options-section-radio = Kooperacinis radijas
 options-push-to-talk = Spausk ir kalbėk
@@ -272,6 +334,7 @@ options-atc = Oro eismo valdymas
     .facts =
         Bokšto, artėjimo ir GCA radijo iškvietimai draugiškuose aerodromuose
         Leidimas kilti, overhead break ir talkdown esant žemiems debesims ar blogam matomumui
+        Lėktuvnešio nusileidimo signalų karininkas: „ball“ iškvietimas, pataisos ir wave-off
 options-pixel-block = Pikselizacijos bloko dydis
     .facts = Bloko kraštinė ekrano pikseliais (2: smulkus, 5: stambus)
 effect-pixelize = Pikselizacija

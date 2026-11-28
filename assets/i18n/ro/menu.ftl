@@ -50,6 +50,16 @@ theater-ukraine = Ucraina (2026)
         Estul Ucrainei, Crimeea și sudul Rusiei
         Linia frontului arde de la Harkov la Herson
         Câmpuri deschise, orașe în ruine pe front
+theater-gulf_of_finland = Golful Finic (2027)
+    .facts =
+        Sudul Finlandei, Estonia și regiunea Sankt Petersburg
+        Războiul izbucnește la granițele Finlandei și Estoniei
+        Taiga, lacuri și o mare nordică cenușie
+theater-suwalki = Coridorul Suwałki (2027)
+    .facts =
+        Kaliningrad, nord-estul Poloniei, Lituania și vestul Belarusului
+        Clești rusești se închid asupra coridorului Suwałki
+        Lacuri, păduri și terenuri agricole
 
 ## Situații (reguli de angajare)
 
@@ -92,7 +102,7 @@ kind-air-training = Antrenament aer-aer
         Învățați interceptările și rachetele
 kind-drone-defense = Apărare antidronă
     .facts =
-        Doar în Ucraina
+        Doar Ucraina, Golful Finic și coridorul Suwałki
         Opriți un val de drone de atac Geran înainte să lovească un oraș sau o centrală nucleară
         Apoi bombardați baza lor de lansare
 
@@ -114,6 +124,63 @@ opponents-3 = Elită
     .facts =
         Cei mai buni piloți inamici și echipaje SAM
         Cea mai grea setare
+opponents-free = Zbor liber
+    .facts =
+        Fără forțe inamice, doar avioane prietene
+        Zburați un traseu peste locuri aleatorii sau oriunde doriți
+section-air-defences = Apărare antiaeriană
+air-defences-none = Deloc
+    .facts =
+        Fără situri SAM sau tunuri
+        Doar avioanele de vânătoare inamice sunt o amenințare
+air-defences-low = Slabă
+    .facts =
+        Cam jumătate din siturile SAM, tipuri mai vechi
+        Jumătate din tunuri
+air-defences-normal = Normală
+    .facts =
+        După situație și adversari
+        Setarea implicită
+air-defences-high = Puternică
+    .facts =
+        Toate siturile SAM active, tipuri mai noi
+        De două ori mai multe tunuri
+section-enemy-aircraft = Avioane inamice
+enemy-aircraft-none = Deloc
+    .facts =
+        Fără avioane de vânătoare inamice
+        Ținta unei misiuni aeriene zboară totuși
+enemy-aircraft-low = Puține
+    .facts =
+        Jumătate din patrule
+        Cel mult două decolări de alarmă
+enemy-aircraft-normal = Normală
+    .facts =
+        După situație și adversari
+        Setarea implicită
+enemy-aircraft-high = Multe
+    .facts =
+        O a doua patrulă lângă fiecare
+        Decolări de alarmă de două ori mai dese
+section-support = Sprijin
+support-none = Deloc
+    .facts =
+        Zbori singur
+support-wingman = Coechipier
+    .facts =
+        Un coechipier IA pe tipul tău de avion
+        Execută ordinele tale radio
+support-sead = Pachet SEAD
+    .facts =
+        F-16 decolează înaintea ta
+        HARM asupra siturilor SAM de pe ruta ta
+support-both = Coechipier + SEAD
+    .facts =
+        Un coechipier IA, și F-16 înaintea ta
+        HARM asupra siturilor SAM de pe ruta ta
+ff-title = Zbor liber
+ff-summary = Nicăieri forțe inamice: doar avioane și unități prietene. Zburați oriunde doriți.
+ff-objective = Traseu sugerat: { $route }, apoi înapoi la { $base }.
 
 ## Vremea
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Avion de vânătoare multirol
         Clasa Mach 2, 9 g, ruliu rapid
         Cockpit F-16 cu RWR
+aircraft-f22 =
+    .facts =
+        Avion de vânătoare stealth de superioritate aeriană
+        Clasa Mach 2, supercroazieră, 9 g
+        Compartimente interne de armament, vectorizarea tracțiunii
+aircraft-fa18e =
+    .facts =
+        Avion de vânătoare multirol, de pe portavioane
+        Mach 1,6 – 7,5 g
+        Cockpit digital, UFC cu ecran tactil
+aircraft-ea18g =
+    .facts =
+        Atac electronic, de pe portavioane
+        Bruiază radarele inamice pentru lovitură
+        Două locuri: pilot și ofițer de război electronic
+aircraft-f14 =
+    .facts =
+        Avion de vânătoare îmbarcat pentru apărarea flotei, doi membri ai echipajului în tandem
+        Mach 1,9, aripi cu geometrie variabilă, rachete Phoenix
+        Carlingă analogică, ecranele radar ale RIO
+aircraft-a6 =
+    .facts =
+        Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături
+        Subsonică, 6,5 g, fără postcombustie
+        Cockpit analogic: VDI și ecrane radar
 aircraft-tornado =
     .facts =
         Aeronavă de lovitură la joasă înălțime
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Elicopter de atac biloc
         Tun în turelă, Hellfire, Stinger
         Un al doilea jucător poate zbura ca trăgător
+aircraft-mh60r =
+    .facts =
+        Elicopter antisubmarin, de pe portavioane
+        Balize sonar, sonar coborât, MAD, Mk 54
+        Un al doilea jucător poate fi operatorul de senzori
 
 ## Secțiuni și grupuri
 
@@ -331,30 +428,14 @@ menu-download = DESCARCĂ
         Jocul pentru desktop, pentru Windows, Linux și macOS
         Cu VR și multiplayer
         Steam Deck și Steam Frame: AppImage pentru Linux
-web-play = JOACĂ ÎN BROWSER
-    .facts = Chiar aici, nimic de instalat
-web-download-platforms = Windows, Linux și macOS, Steam Deck și Steam Frame
-web-download-version = De ce să descărcați?
-web-gives-vr = VR
-    .why = Zburați în VR cu orice cască compatibilă OpenXR și cu Steam Frame
-web-gives-hotas = HOTAS
-    .why = Suport complet pentru gamepaduri, joystickuri, manete de gaze și pedale
-web-gives-multiplayer = Multiplayer mai bun
-    .why = Conexiune UDP directă la servere, pentru mai puțină latență
-web-gives-server = Găzduiți propriul server
-    .why = Găzduiți o campanie cooperativă sau rulați un server dedicat
-web-gives-head-tracking = Urmărirea capului
-    .why = Trackere de tip TrackIR prin OpenTrack
-web-gives-tacview = Tacview
-    .why = Înregistrări de zbor și telemetrie în timp real
-web-gives-keep = Rămâne al dumneavoastră
-    .why = Dacă site-ul dispare, aveți în continuare propria copie
 menu-discord = DISCORD
     .facts =
         Zburați împreună, raportați erori și împărtășiți misiuni
         Urmăriți dezvoltarea
 menu-quit = IEȘIRE
     .facts = Ieșire pe desktop
+menu-quit-confirm = IEȘI DIN JOC?
+    .text = Înapoi la desktop.
 menu-version = VERSIUNEA { $version }
 
 ## Ecranul misiunii simple
@@ -426,8 +507,6 @@ menu-terrain = Teren
         Relieful terenului
         Clasic: solul plat al jocului original (munții rămân)
         Realist: dealuri ondulate și podișuri mai înalte; unitățile terestre, amplasamentele SAM și piloții se pot ascunde în spatele lor
-web-github = GITHUB
-    .facts = Codul sursă
 aircraft-oh58 =
     .facts =
         Elicopter de recunoaștere înarmat, agil
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Avion de foc cu tragere laterală
         Tunuri de 40 mm și 105 mm ochite cu containerul
         Orbitați spre stânga ca tunurile să bată ținta
+
+menu-wind = Vânt
+wind-random = Aleator
+    .facts =
+        După vreme: furtunile bat cel mai tare
+        Se schimbă la fiecare misiune nouă
+wind-calm = Calm
+    .facts =
+        0-3 kt
+        Aer liniștit, mare ca oglinda
+wind-light = Slab
+    .facts =
+        5-10 kt
+        Valuri mici
+wind-moderate = Moderat
+    .facts =
+        12-18 kt, rafale până la 25 kt
+        Creste albe, navele se clatină puțin
+wind-strong = Puternic
+    .facts =
+        20-30 kt, rafale până la 45 kt
+        Turbulență la joasă altitudine, mare agitată
+wind-gale = Furtună
+    .facts =
+        32-45 kt, rafale până la 65 kt
+        Turbulență severă, mare montată, punți de portavion în mișcare

@@ -19,6 +19,7 @@ const TAG_SMOKE: u32 = 8192u;
 const TAG_SMOKE_FIRE: u32 = 16384u;
 // Warm object (palette_material.rs `TAG_WARM`).
 const TAG_WARM: u32 = 2048u;
+const TAG_HOT: u32 = 131072u;
 const TAG_DOT_NEAR: u32 = 4096u;
 // Aircraft spotting dot (palette_material.rs `TAG_DOT_SPOT`).
 const TAG_DOT_SPOT: u32 = 32768u;
@@ -31,6 +32,10 @@ const TAG_HILLS: u32 = 65536u;
 // A vertex lit as flat ground whatever the face (palette_material.rs `WORD_FLAT_LIT`, above its
 // colour word: the hills' skirts).
 const WORD_FLAT_LIT: u32 = 65536u;
+// A glowing lamp's dot batch (palette_material.rs `FLAG_GLOW`, `Effects::city_lights`).
+const FLAG_GLOW: u32 = 1024u;
+// A building's wall with windows lit at night (palette_material.rs `WORD_WINDOWS`).
+const WORD_WINDOWS: u32 = 1048576u;
 const DOT_FAR_MIN: f32 = 3000.0;
 // Share of a moonless night's darkness on aircraft and their spotting dots: barely visible.
 const AIRCRAFT_NIGHT: f32 = 0.95;
@@ -94,7 +99,9 @@ struct Globals {
     shadow_cascades: array<mat4x4<f32>, 4>,
     shadow_texel: vec4<f32>,
     shadow_light: vec4<f32>,
-    // Storm haze under an overcast: strength 0..1 (x), visibility in metres (y).
+    // Storm haze under an overcast: strength 0..1 (x), visibility in metres (y); the range
+    // (metres) of the aircraft's spotting dots and lights in the tracking camera's picture (w,
+    // 0: DOT_RANGE).
     storm_haze: vec4<f32>,
     // Combat flash (flashes.rs) as a point light: position (xyz) and intensity (w), linear
     // colour (xyz) and reach in metres (w).
@@ -120,6 +127,31 @@ struct Globals {
     // The stars: the columns of the rotation from the world's frame to the star catalogue's
     // (stars.rs `frame`).
     star_frame: array<vec4<f32>, 3>,
+    // The sea: sea state 0..8 (x), downwind direction in the world's x / z plane (yz),
+    // whitecaps 0..1 (w).
+    sea: vec4<f32>,
+    // The simulated ocean (ocean.rs `Ocean::globals`): on (x), the waves' rise in the mesh
+    // (y), the mesh drawn (z); the open water mask's corner (xy, from the floating origin),
+    // span (z), present (w); the mesh levels' centres (two a vec4).
+    ocean: vec4<f32>,
+    ocean_mask: vec4<f32>,
+    ocean_levels: array<vec4<f32>, 4>,
+    // Aircraft stirring the water (`downwash`): each rotor's hub or jet's centre (xyz) and
+    // radius or half span (w, 0: none).
+    downwash: array<vec4<f32>, 2>,
+    // Their velocity (xyz, m/s; w 1 for a rotor).
+    wash_vel: array<vec4<f32>, 2>,
+    // The ground detail (`PALETTE_DETAIL`): x 1 when drawn, yz the floating origin's x and z
+    // modulo DETAIL_PERIOD.
+    // The towns' lights (`PALETTE_CITY`): x the lit windows' strength, y the range inside which
+    // the walls show their windows (the window lamps only beyond it).
+    city: vec4<f32>,
+    // The floating origin (xyz): the windows stay put on the walls.
+    city_origin: vec4<f32>,
+    ground_detail: vec4<f32>,
+    // Reflections (`PALETTE_GLASS`, `PALETTE_WATER`): x 1 on glass, y 1 on water; zw the main
+    // view's size while its water mirrors the picture (water_ssr.rs, `mirror_share`).
+    reflections: vec4<f32>,
 };
 
 struct PaletteMaterial {
@@ -175,7 +207,11 @@ struct VertexOutput {
     @location(5) @interpolate(flat) puff_sun: vec3<f32>,
     @location(6) @interpolate(flat) puff_scale: vec3<f32>,
     // Bit 0: warm object or dot light (FLIR); bit 1: aircraft (level code 5); bit 2: spotting
-    // dot; bit 3: the hills' ground; bit 4: lit as flat ground.
+    // dot; bit 3: the hills' ground; bit 4: lit as flat ground; bit 5: hot (a unit, a fire or a
+    // dot light: white in the FLIR picture); bits 6 and 7: a field's crop rows run along x or
+    // along z (the ground detail's furrows); bit 8: the scenery's ground (`WORD_GROUND`); bit 9:
+    // a wall with windows (`WORD_WINDOWS`; with bit 6 a house's few); bits 16..26: its direction
+    // (`WORD_WALL_ANGLE`).
     @location(7) @interpolate(flat) warm: u32,
 #ifdef DOT_COLOUR
     @location(8) @interpolate(flat) dot_colour: u32,
@@ -186,6 +222,10 @@ struct VertexOutput {
 #ifdef DOT_BATCH
     // A dot's quad corner (xy, -1..1) and its size over the lamp's (z: above 1 a goggles halo).
     @location(10) dot_uv: vec3<f32>,
+#endif
+#ifdef OCEAN_GRID
+    // The waves' mesh: the undisplaced point (xy), the level (z), the waves' rise (w).
+    @location(11) ocean: vec4<f32>,
 #endif
 };
 
@@ -210,6 +250,71 @@ const SPOT_PIXELS: f32 = 12.0;
 // bloom: a halo this many times the lamp's size around it.
 const NVG_HALO: f32 = 3.5;
 
+// Glowing lamps (`FLAG_GLOW`): a soft point whose core is GLOW_PIXELS across on a 1080-line
+// screen GLOW_REF metres away for the brightest, shrinking with the square root of the
+// distance (and of the brightness); below GLOW_MIN pixels it stays that size and dims instead
+// (the light of a point too small to see spread over a pixel or two), so the far lamps fade
+// into glitter. The quad reaches GLOW_QUAD times the core for the falloff.
+const GLOW_PIXELS: f32 = 2.4;
+const GLOW_REF: f32 = 1500.0;
+const GLOW_MIN: f32 = 1.2;
+// Lamps outshine what the screen can show: their cores saturate.
+const GLOW_GAIN: f32 = 2.0;
+const GLOW_MAX: f32 = 7.0;
+const GLOW_QUAD: f32 = 2.2;
+const GLOW_FALLOFF: f32 = 4.5;
+// The dimmest lamps (level 0) are seen up to this share of DOT_RANGE.
+const GLOW_RANGE_DIM: f32 = 0.3;
+// Window lamps fade in over this many metres beyond the walls' range (`Globals::city.y`).
+const GLOW_WINDOW_FADE: f32 = 500.0;
+
+// A glowing lamp's quad size in pixels (x) and brightness (y; 0 hidden), from its packed word
+// (dots.rs `glow_word`) and distance; `focal`: this view's focal length in pixels.
+fn glow_lamp(word: u32, dist: f32, focal: f32) -> vec2<f32> {
+    let level = f32((word >> 8u) & 15u) / 15.0;
+    let kind = (word >> 12u) & 3u;
+    let seed = word >> 18u;
+    var b = GLOW_GAIN * (0.25 + 0.75 * level);
+    // Screen pixels at a 60 degree view (the zoomed tracking camera doesn't magnify them; the
+    // headset's eyes see them their angular size).
+    let scale = min(view.viewport.w / 1080.0, focal / 935.0);
+    var core = GLOW_PIXELS * scale * sqrt((0.25 + 0.75 * level) * GLOW_REF / max(dist, 30.0));
+    let least = GLOW_MIN * max(scale, 0.75);
+    if (core < least) {
+        b *= core / least;
+        core = least;
+    }
+    core = min(core, GLOW_MAX * scale);
+    var range = DOT_RANGE * (GLOW_RANGE_DIM + (1.0 - GLOW_RANGE_DIM) * level);
+    if (globals.weather.z > 0.0) {
+        range = min(range, globals.weather.z * DOT_VIS_FACTOR);
+    }
+    b *= 1.0 - smoothstep(range * 0.6, range, dist);
+    if (kind == 1u) {
+        b *= smoothstep(globals.city.y, globals.city.y + GLOW_WINDOW_FADE, dist);
+    }
+    // Far lamps twinkle a little through the air.
+    let twinkle = sin(globals.dots.y * (2.0 + f32(seed & 7u)) + f32(seed)) * smoothstep(3000.0, 9000.0, dist);
+    b *= 1.0 + 0.25 * twinkle;
+    return vec2<f32>(core * GLOW_QUAD, b);
+}
+
+// A glowing lamp's colour (linear): its tint (dots.rs `GlowTint`), else the palette's.
+fn glow_colour(word: u32, palette: vec3<f32>) -> vec3<f32> {
+    switch ((word >> 14u) & 15u) {
+        // Sodium: orange-yellow, each lamp a little more orange or more yellow.
+        case 1u: { return mix(vec3<f32>(1.0, 0.5, 0.12), vec3<f32>(1.0, 0.74, 0.3), f32((word >> 18u) & 15u) / 15.0); }
+        case 2u: { return vec3<f32>(0.85, 0.9, 1.0); }
+        case 3u: { return vec3<f32>(0.6, 1.0, 0.85); }
+        case 4u: { return mix(vec3<f32>(1.0, 0.58, 0.24), vec3<f32>(1.0, 0.78, 0.45), f32((word >> 22u) & 7u) / 7.0); }
+        case 5u: { return vec3<f32>(0.75, 0.85, 1.0); }
+        case 6u: { return vec3<f32>(0.25, 1.0, 0.35); }
+        case 7u: { return vec3<f32>(0.3, 0.45, 1.0); }
+        case 8u: { return vec3<f32>(0.72, 0.35, 1.0); }
+        default: { return palette; }
+    }
+}
+
 // World units per model unit, by level code in the mesh tag (bits 0..2):
 // 0: LOD0 (0.5), 1: LOD1 (1), 2: LOD2 (4), 3: LOD3 (16), 4: LOD4 (64), 5: aircraft (1/8)
 fn level_unit(code: u32) -> f32 {
@@ -227,19 +332,30 @@ fn level_unit(code: u32) -> f32 {
 fn vertex(v: Vertex) -> VertexOutput {
     var out: VertexOutput;
     let world_from_local = mesh_functions::get_world_from_local(v.instance_index);
+#ifdef OCEAN_GRID
+    let placed = ocean_vertex(v.position);
+    let world = placed[0];
+    out.ocean = placed[1];
+#else
     let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0));
+#endif
     out.world_position = world.xyz;
     out.clip_position = position_world_to_clip(world.xyz);
     let tag = mesh_functions::get_tag(v.instance_index);
     out.warm = select(0u, 1u, (tag & (TAG_WARM | 128u)) != 0u) | select(0u, 2u, (tag & 7u) == 5u)
         | select(0u, 4u, (tag & (TAG_DOT_SPOT | 128u)) == (TAG_DOT_SPOT | 128u))
-        | select(0u, 8u, (tag & (TAG_HILLS | TAG_SMOKE | TAG_DOT_SPOT | 128u)) == TAG_HILLS);
+        | select(0u, 8u, (tag & (TAG_HILLS | TAG_SMOKE | TAG_DOT_SPOT | 128u)) == TAG_HILLS)
+        | select(0u, 32u, (tag & 128u) != 0u
+            || (tag & (TAG_WARM | TAG_HOT | TAG_SMOKE | TAG_DOT_SPOT)) == (TAG_WARM | TAG_HOT));
 #ifdef DOT_COLOUR
     out.dot_colour = v.colour;
 #endif
 #ifdef VERTEX_WORD
     out.word = v.word & 0xFFFFu;
     out.warm |= select(0u, 16u, (v.word & WORD_FLAT_LIT) != 0u);
+    out.warm |= ((v.word >> 17u) & 15u) << 6u;
+    // A window wall's direction (`WORD_WALL_ANGLE`) in bits 16..26.
+    out.warm |= ((v.word >> 21u) & 0x7FFu) << 16u;
 #endif
     // Smoke volumes: the view ray and the sun in the plume's local space (inverse of the
     // scaled rotation m = diag(1/s^2) m^T).
@@ -295,13 +411,28 @@ fn vertex(v: Vertex) -> VertexOutput {
         // light would show its whole quad.
         let bright = (tag & 7u) == 5u || tenths > 10u || ((tag >> 8u) & 7u) != 0u;
         let blended = (material.flags & 128u) != 0u;
-        if (globals.light_info.z > 1.5 && bright && blended && !spot) {
+        var glowing = false;
+#ifdef DOT_COLOUR
+        // Glowing lamps: their own size, and their brightness for the fragment (negative).
+        if ((material.flags & FLAG_GLOW) != 0u) {
+            glowing = true;
+            let lamp = glow_lamp(v.colour, distance(center, view.world_position), 0.5 * vp.y * view.clip_from_view[1][1]);
+            px = lamp.x;
+            out.dot_uv.z = -lamp.y;
+        }
+#endif
+        if (globals.light_info.z > 1.5 && bright && blended && !spot && !glowing) {
             px = px * NVG_HALO;
             out.dot_uv.z = NVG_HALO;
         }
         out.world_position = center;
         out.clip_position = clip + vec4<f32>(corner * px * 2.0 / vp * clip.w, 0.0, 0.0);
         var range = DOT_RANGE;
+        // An air defence console's camera makes out aircraft (their spotting dots, their
+        // lights at night) much further away.
+        if ((spot || (tag & 7u) == 5u) && globals.storm_haze.w > 0.0 && all(abs(vp - globals.dots.zw) < vec2<f32>(0.5))) {
+            range = globals.storm_haze.w;
+        }
         if (globals.weather.z > 0.0) {
             range = min(range, globals.weather.z * DOT_VIS_FACTOR);
         }
@@ -311,7 +442,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         let span = spot_m * 0.5 * vp.y * view.clip_from_view[1][1] / max(clip.w, 0.01);
         let dist = distance(center, view.world_position);
         let near = (tag & TAG_DOT_FAR) != 0u && dist < DOT_FAR_MIN;
-        if (dist > range || near || (spot && span > SPOT_PIXELS)) {
+        if (dist > range || near || (spot && span > SPOT_PIXELS) || (glowing && out.dot_uv.z > -1e-3)) {
             // Out of range (or a spotted aircraft close enough to see, or a far-only dot too
             // close): a degenerate quad outside the clip volume.
             out.clip_position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
@@ -753,6 +884,110 @@ const PI: f32 = 3.14159265;
 const TAU: f32 = 6.28318531;
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(2) var star_grid: texture_2d<f32>;
+// The ocean (ocean.rs): the cascades' displacement and foam (Dx, Dy, Dz, foam) and
+// derivatives (dDy/dx, dDy/dz, dDx/dx, dDz/dz), one layer each; the open water round the
+// viewpoint (r: water, g: how high the waves rise).
+@group(#{MATERIAL_BIND_GROUP}) @binding(3) var ocean_disp: texture_2d_array<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(4) var ocean_deriv: texture_2d_array<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(5) var ocean_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(6) var ocean_mask: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(7) var ocean_mask_sampler: sampler;
+
+// The cascades' patches (metres; ocean/spectrum.rs `CASCADE_LENGTHS`) and the waves' mesh
+// (ocean/grid.rs): the finest level's cell, cells from a level's centre to its edge, levels.
+const OCEAN_LENGTHS: vec3<f32> = vec3<f32>(640.0, 80.0, 10.0);
+const OCEAN_CELL0: f32 = 0.5;
+const OCEAN_HALF: f32 = 32.0;
+const OCEAN_LEVELS: u32 = 8u;
+
+fn ocean_level_centre(l: u32) -> vec2<f32> {
+    let v = globals.ocean_levels[l >> 1u];
+    return select(v.zw, v.xy, (l & 1u) == 0u);
+}
+
+// The open water mask at a point (from the floating origin): water (x), the waves' rise (y).
+fn ocean_mask_at(p: vec2<f32>) -> vec2<f32> {
+    if (globals.ocean_mask.w == 0.0) {
+        return vec2<f32>(0.0);
+    }
+    let uv = (p - globals.ocean_mask.xy) / globals.ocean_mask.z;
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        return vec2<f32>(0.0);
+    }
+    return textureSampleLevel(ocean_mask, ocean_mask_sampler, uv, 0.0).rg;
+}
+
+// A cascade's mip level for a footprint of `foot` metres.
+fn ocean_lod(foot: f32, len: f32) -> f32 {
+    let n = f32(textureDimensions(ocean_deriv).x);
+    return log2(max(foot * n / len, 1.0));
+}
+
+// The waves' normal and foam at a point of the flat sea (from the floating origin), seen with
+// a footprint of `foot` metres: the cascades' slopes (the horizontal displacement's
+// stretching taken out), let down near the shore.
+fn ocean_surface(p: vec2<f32>, foot: f32) -> vec4<f32> {
+    let w = p + globals.noise.xy;
+    var d = vec4<f32>(0.0);
+    var foam = 0.0;
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let len = OCEAN_LENGTHS[c];
+        let lod = ocean_lod(foot, len);
+        d += textureSampleLevel(ocean_deriv, ocean_sampler, w / len, c, lod);
+        if (c < 2u) {
+            foam += textureSampleLevel(ocean_disp, ocean_sampler, w / len, c, lod).w;
+        }
+    }
+    var rise = 1.0;
+    if (globals.ocean_mask.w != 0.0) {
+        let uv = (p - globals.ocean_mask.xy) / globals.ocean_mask.z;
+        if (all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0))) {
+            rise = textureSampleLevel(ocean_mask, ocean_mask_sampler, uv, 0.0).g;
+        }
+    }
+    let slope = vec2<f32>(d.x / max(1.0 + d.z, 0.2), d.y / max(1.0 + d.w, 0.2)) * rise;
+    return vec4<f32>(normalize(vec3<f32>(-slope.x, 1.0, -slope.y)), clamp(foam * rise, 0.0, 1.0));
+}
+
+#ifdef OCEAN_GRID
+// The waves' mesh (ocean/grid.rs): a vertex (cell x, level, cell z) round its level's centre,
+// morphed onto the coarser level's grid near the level's edge, displaced by the waves. The
+// undisplaced point (xy), the level (z) and the waves' rise (w) for the fragment.
+fn ocean_vertex(cell: vec3<f32>) -> array<vec4<f32>, 2> {
+    let l = u32(cell.y + 0.5);
+    let s = OCEAN_CELL0 * exp2(f32(l));
+    let c = ocean_level_centre(l);
+    let edge = max(abs(cell.x), abs(cell.z)) / OCEAN_HALF;
+    var p = c + cell.xz * s;
+    // Sampled as finely as the cell, the coarser level's mip at the edge (where the vertices
+    // are the coarser level's): both levels see the same heights there.
+    var foot = s;
+    if (l + 1u < OCEAN_LEVELS) {
+        let k = clamp((edge - 0.75) / 0.2, 0.0, 1.0);
+        let g = cell.xz * 0.5;
+        p -= (g - floor(g)) * 2.0 * s * k;
+        foot = s * (1.0 + k);
+    }
+    var rise = ocean_mask_at(p).y * globals.ocean.y;
+    if (l + 1u == OCEAN_LEVELS) {
+        // The outermost level settles to the flat sea round it.
+        rise *= 1.0 - smoothstep(0.8, 1.0, edge);
+    }
+    let w = p + globals.noise.xy;
+    let n = f32(textureDimensions(ocean_disp).x);
+    var d = vec3<f32>(0.0);
+    for (var i = 0u; i < 3u; i = i + 1u) {
+        let len = OCEAN_LENGTHS[i];
+        let lod = log2(max(foot * n / len, 1.0));
+        d += textureSampleLevel(ocean_disp, ocean_sampler, w / len, i, lod).xyz;
+    }
+    d *= rise;
+    return array<vec4<f32>, 2>(
+        vec4<f32>(p.x + d.x, d.y, p.y + d.z, 1.0),
+        vec4<f32>(p, f32(l), rise),
+    );
+}
+#endif
 
 // Cells in a row of the star grid (stars.rs `row_cells`).
 fn star_row_cells(row: f32) -> f32 {
@@ -1324,8 +1559,9 @@ fn nvg(rgb: vec3<f32>, clip: vec4<f32>) -> vec3<f32> {
 }
 
 // FLIR (tracking camera only, picked by its picture size): a black and white thermal picture
-// with warm objects (mesh tag `TAG_WARM`, dot lights) bright and the scenery dark; haze
-// fades warm objects into the background.
+// with the hot units, fires and dot lights (mesh tag `TAG_HOT`) white, the warm buildings
+// (`TAG_WARM`) a little lighter than the dark scenery, so the units stand out among them;
+// haze fades them into the background (the hot ones less).
 // The targeting pod's or a recon camera's picture: no shadow maps there (lighting.rs
 // `no_offscreen_shadows`).
 fn offscreen_view() -> bool {
@@ -1336,12 +1572,18 @@ fn flir_view() -> bool {
     return globals.params.z != 0.0 && all(abs(view.viewport.zw - globals.dots.zw) < vec2<f32>(0.5));
 }
 
+// The warm buildings' level (before the shade's share), and the most haze takes of the hot.
+const FLIR_WARM: f32 = 0.5;
+const FLIR_HOT_HAZE: f32 = 0.4;
+
 fn flir(rgb: vec3<f32>, warm: u32, fog_f: f32) -> vec3<f32> {
     let s = sqrt(dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722)));
     let cold = 0.3 + 0.25 * s;
     var v = cold;
-    if ((warm & 1u) != 0u) {
-        v = mix(0.85 + 0.15 * s, cold, clamp(fog_f / 24.0, 0.0, 0.6));
+    if ((warm & 32u) != 0u) {
+        v = mix(0.95 + 0.05 * s, cold, clamp(fog_f / 24.0, 0.0, FLIR_HOT_HAZE));
+    } else if ((warm & 1u) != 0u) {
+        v = mix(FLIR_WARM + 0.12 * s, cold, clamp(fog_f / 24.0, 0.0, 0.6));
     }
     return vec3<f32>(pow(v, 2.2));
 }
@@ -1423,6 +1665,536 @@ fn sand_dots(rgb: vec3<f32>, xz: vec2<f32>, deriv: Deriv, modern: bool) -> vec3<
     return mix(rgb, tone, s.x);
 }
 
+// --- Ground detail (`Effects::ground_detail`, `PALETTE_DETAIL`) ------------------------------
+// Flat ground seen up close: crop rows and the sprayer's tramlines on the farmland's fields,
+// tufts on the grass, clods on bare earth, grain on concrete and tarmac. A height pattern lit
+// by the key light (bumps) and a brightness pattern, pinned to the world: `ground_detail.yz` is
+// the floating origin modulo DETAIL_PERIOD, which every pattern's period divides. Each part
+// fades out as it gets too small on screen, and nothing is left beyond DETAIL_FOOT metres a
+// pixel.
+const DETAIL_PERIOD: f32 = 1024.0;
+const DETAIL_FOOT: f32 = 2.0;
+// Spacing of the crop rows and of the tramlines (a pair of wheel tracks 1.8 m apart, 0.5 m
+// wide), metres.
+const FURROW_M: f32 = 0.8;
+const TRAMLINE_M: f32 = 32.0;
+// The bumps' light: the key light's azimuth at the hills' height (`hill_shade`), within these.
+const DETAIL_SHADE_MIN: f32 = 0.7;
+const DETAIL_SHADE_MAX: f32 = 1.3;
+
+// Value noise on cells of `cell` metres (a power of two dividing DETAIL_PERIOD), repeating
+// every DETAIL_PERIOD: its value 0..1 (x) and its slope per metre along x and z (yz).
+fn detail_noise(p: vec2<f32>, cell: f32, seed: u32) -> vec3<f32> {
+    let n = i32(DETAIL_PERIOD / cell) - 1;
+    let q = p / cell;
+    let f = floor(q);
+    let i = vec2<i32>(f);
+    let t = q - f;
+    let u = t * t * (3.0 - 2.0 * t);
+    let du = 6.0 * t * (1.0 - t);
+    let a = value_hash(i.x & n, i.y & n, seed);
+    let b = value_hash((i.x + 1) & n, i.y & n, seed);
+    let c = value_hash(i.x & n, (i.y + 1) & n, seed);
+    let d = value_hash((i.x + 1) & n, (i.y + 1) & n, seed);
+    let k = a - b - c + d;
+    let v = a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y;
+    return vec3<f32>(v, vec2<f32>(du.x * (b - a + k * u.y), du.y * (c - a + k * u.x)) / cell);
+}
+
+// Weight of a pattern of `size` metres at `foot` metres a pixel: whole while it spans five
+// pixels, gone at two.
+fn detail_fade(size: f32, foot: f32) -> f32 {
+    return 1.0 - smoothstep(size * 0.2, size * 0.5, foot);
+}
+
+// A stripe `half` metres either side of its middle, `d` metres away, at `foot` metres a pixel:
+// its share of the pixel.
+fn detail_stripe(d: f32, half: f32, foot: f32) -> f32 {
+    return clamp((half - d) / max(foot, 1e-3) + 0.5, 0.0, 1.0);
+}
+
+// The ground's colour `rgb` at `world` with the detail of its kind: a field's rows (`rows` 1
+// along x, 2 along z), else by the colour: grey is concrete or tarmac, green grass, the rest
+// bare earth. `foot`: metres a pixel.
+fn ground_detail(rgb: vec3<f32>, world: vec3<f32>, foot: f32, rows: u32) -> vec3<f32> {
+    if (foot >= DETAIL_FOOT || globals.ground_detail.x == 0.0) {
+        return rgb;
+    }
+    let p = world.xz + globals.ground_detail.yz;
+    let top = max(rgb.r, max(rgb.g, rgb.b));
+    let spread = top - min(rgb.r, min(rgb.g, rgb.b));
+    var tone = 1.0;
+    var slope = vec2<f32>(0.0);
+    if (rows != 0u) {
+        // Across the rows (x along z, y along x), the rows bending a little.
+        let across = select(p.x, p.y, rows == 1u);
+        let axis = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), rows == 1u);
+        let bend = detail_noise(p, 8.0, 7u).x;
+        let ph = (across + (bend - 0.5) * 0.3) * TAU / FURROW_M;
+        let w = detail_fade(FURROW_M, foot);
+        slope = axis * 0.07 * TAU / FURROW_M * cos(ph) * w;
+        tone = 1.0 + 0.1 * sin(ph) * w;
+        // The crop thicker and thinner along the rows.
+        tone *= 1.0 + 0.18 * (detail_noise(p, 2.0, 11u).x - 0.5) * detail_fade(2.0, foot);
+        let t = abs(fract(across / TRAMLINE_M) - 0.5) * TRAMLINE_M;
+        tone *= 1.0 - 0.25 * detail_stripe(abs(t - 0.9), 0.25, foot) * detail_fade(4.0, foot);
+    } else if (spread < 0.12 * top) {
+        // Concrete (light) or tarmac (dark): fine grain with lighter stones in the dark, and
+        // patches.
+        let g = detail_noise(p, 0.125, 13u);
+        let w = detail_fade(0.125, foot);
+        let stones = select(0.12, 0.3, top < 0.15);
+        tone = 1.0 + stones * (g.x - 0.5) * w
+            + 0.08 * (detail_noise(p, 0.5, 23u).x - 0.5) * detail_fade(0.5, foot)
+            + 0.1 * (detail_noise(p, 2.0, 17u).x - 0.5) * detail_fade(2.0, foot)
+            + 0.06 * (detail_noise(p, 16.0, 19u).x - 0.5) * detail_fade(16.0, foot);
+        slope = g.yz * 0.01 * w;
+    } else {
+        // Grass (tufts) or bare earth (clods): two sizes of bumps and patches.
+        let green = rgb.g >= rgb.r;
+        let small = select(0.25, 0.5, green);
+        let n1 = detail_noise(p, small, 3u);
+        let n2 = detail_noise(p, small * 4.0, 5u);
+        let w1 = detail_fade(small, foot);
+        let w2 = detail_fade(small * 4.0, foot);
+        slope = n1.yz * small * 0.25 * w1 + n2.yz * small * 0.6 * w2;
+        tone = 1.0 + 0.2 * (n1.x - 0.5) * w1 + 0.16 * (n2.x - 0.5) * w2
+            + 0.12 * (detail_noise(p, 8.0, 9u).x - 0.5) * detail_fade(8.0, foot);
+    }
+    let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
+    let key = select(globals.moon.xyz, globals.sun.xyz, globals.sun.w >= globals.moon.w);
+    var h = vec2<f32>(key.x, key.z);
+    if (length(h) < 1e-3) { h = vec2<f32>(-1.0, -1.0); }
+    h = normalize(h) * sqrt(1.0 - HILL_LIGHT_UP * HILL_LIGHT_UP);
+    let lit = dot(n, vec3<f32>(h.x, HILL_LIGHT_UP, h.y)) / HILL_LIGHT_UP;
+    return rgb * max(tone, 0.0) * clamp(lit, DETAIL_SHADE_MIN, DETAIL_SHADE_MAX);
+}
+
+// Reflections (`PALETTE_GLASS`): the sky's bands in a mirrored direction (its lowest band
+// for one turned below the horizon).
+fn mirrored_sky(r: vec3<f32>) -> vec3<f32> {
+    let b = band_f(vec3<f32>(r.x, max(r.y, 0.0), r.z));
+    let k = u32(b.y);
+    let c = mix(pal(u32(b.x) + k), pal(u32(b.x) + min(k + 1u, 15u)), b.z);
+    return c * (1.0 - night_dark());
+}
+
+// The sun's and the moon's glint in a mirrored direction; `sharp`: its Phong exponent.
+fn glint(r: vec3<f32>, sharp: f32) -> vec3<f32> {
+    let s = pow(max(dot(r, globals.sun.xyz), 0.0), sharp) * globals.sun.w * sun_colour(globals.sun.y);
+    let m = pow(max(dot(r, globals.moon.xyz), 0.0), sharp) * globals.moon.w * MOON_TINT;
+    return s + m;
+}
+
+// Glass (canopies, windows: colours 0x90 and 0x91) mirrors the sky, more at a glancing angle
+// (Schlick's Fresnel), and the sun or the moon as a sharp glint.
+const GLASS_F0: f32 = 0.3;
+const GLASS_GLINT: f32 = 4.0;
+const GLASS_SHEEN: f32 = 0.35;
+
+fn glass_reflection(rgb: vec3<f32>, face: vec3<f32>, dir: vec3<f32>, dark: f32) -> vec3<f32> {
+    var n = normalize(face);
+    if (dot(n, dir) > 0.0) { n = -n; }
+    let v = normalize(dir);
+    let r = reflect(v, n);
+    let f = GLASS_F0 + (1.0 - GLASS_F0) * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0);
+    let shine = glint(r, 600.0) * GLASS_GLINT + glint(r, 40.0) * GLASS_SHEEN;
+    return mix(rgb, mirrored_sky(r), f) + shine * (1.0 - dark);
+}
+
+// Water (`PALETTE_WATER`, FLAG_WATER polygons): the sky mirrored in waves, more at a glancing
+// angle, the sun's or the moon's path on them and its sparkle. The wavelengths divide
+// NOISE_PERIOD (the waves are placed by `globals.noise.xy`, the floating origin), so they keep
+// their place when the origin moves; waves under a few pixels fade out.
+const WATER_F0: f32 = 0.02;
+const WATER_MIRROR: f32 = 0.85;
+const WATER_PATH: f32 = 1.6;
+const WATER_SPARKLE: f32 = 7.0;
+const WATER_GLITTER: f32 = 3.5;
+// Wave height in the calmest and the roughest patches (`water_patches`), and their tint.
+const WATER_CALM: f32 = 0.45;
+const WATER_ROUGH: f32 = 1.5;
+const WATER_TINT: f32 = 0.18;
+
+fn water_wave(p: vec2<f32>, t: f32, d: vec2<f32>, len: f32, slope: f32, foot: f32) -> vec2<f32> {
+    let k = TAU / len;
+    // Deep water waves: speed sqrt(g / k).
+    let phase = k * (dot(d, p) - sqrt(9.81 / k) * t);
+    return d * slope * cos(phase) * (1.0 - smoothstep(0.08 * len, 0.4 * len, foot));
+}
+
+// A wave's height in irregular groups: smooth noise over a few of its wavelengths, drifting.
+fn water_group(p: vec2<f32>, t: f32, len: f32, i: u32) -> f32 {
+    let q = p / (len * 5.0) + vec2<f32>(f32(i) * 31.7 + t * 0.03, f32(i) * 17.1 - t * 0.02);
+    return 0.3 + 1.4 * value_noise(q, 11u + i);
+}
+
+// The sea state (globals.sea.x, 0..8): the waves' slope relative to a moderate sea (state 3)...
+fn sea_slope() -> f32 {
+    let s = globals.sea.x;
+    return select(1.0 + (s - 3.0) * 0.28, 0.35 + 0.65 * s / 3.0, s < 3.0);
+}
+
+// ... the long waves' length relative to it ...
+fn sea_length() -> f32 {
+    return 1.0 + max(globals.sea.x - 3.0, 0.0) * 0.35;
+}
+
+// ... and a wave direction turned with the wind (the first wave, (0.8, 0.6), runs downwind),
+// the more of them running downwind the rougher the sea.
+fn sea_dir(d: vec2<f32>) -> vec2<f32> {
+    let wd = globals.sea.yz;
+    let rot = vec2<f32>(wd.x * 0.8 + wd.y * 0.6, wd.y * 0.8 - wd.x * 0.6);
+    let r = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
+    return normalize(mix(r, wd, 0.6 * smoothstep(1.0, 5.0, globals.sea.x)) + vec2<f32>(1e-4, 0.0));
+}
+
+fn water_normal(p: vec2<f32>, t: f32, foot: f32, rough: f32) -> vec3<f32> {
+    // Against a regular lattice of highlights: the waves' positions warped by smooth noise
+    // (48 m cells, drifting), each wave's height in its own groups, a fine noise ripple on top.
+    // The wind turns them and the sea state makes them steeper, the long ones longer.
+    let q = p / 48.0 + vec2<f32>(t * 0.03, -t * 0.02);
+    let w = p + (vec2<f32>(value_noise(q, 3u), value_noise(q + 17.3, 5u)) - 0.5) * 14.0;
+    let l = sea_length();
+    var s = water_wave(w, t, sea_dir(vec2<f32>(0.8, 0.6)), 64.0 * l, 0.045 * water_group(p, t, 64.0 * l, 0u), foot);
+    s += water_wave(w, t, sea_dir(vec2<f32>(-0.6, 0.8)), 40.0 * l, 0.05 * water_group(p, t, 40.0 * l, 1u), foot);
+    s += water_wave(w, t, sea_dir(vec2<f32>(0.96, -0.28)), 20.0 * sqrt(l), 0.06 * water_group(p, t, 20.0, 2u), foot);
+    s += water_wave(w, t, sea_dir(vec2<f32>(-0.28, -0.96)), 12.8, 0.07 * water_group(p, t, 12.8, 3u), foot);
+    s += water_wave(w, t, sea_dir(vec2<f32>(0.6, -0.8)), 5.12, 0.08 * water_group(p, t, 5.12, 4u), foot);
+    s += water_wave(w, t, sea_dir(vec2<f32>(-0.92, 0.39)), 2.5, 0.09 * water_group(p, t, 2.5, 5u), foot);
+    // The ripple: the slope of 3 m value noise, gone under a few pixels.
+    let r = p / 3.0 + vec2<f32>(t * 0.2, t * 0.13);
+    let r0 = value_noise(r, 7u);
+    let ripple = vec2<f32>(value_noise(r + vec2<f32>(0.15, 0.0), 7u) - r0, value_noise(r + vec2<f32>(0.0, 0.15), 7u) - r0);
+    s += ripple * 0.5 * (1.0 - smoothstep(0.3, 1.5, foot));
+    s *= rough * sea_slope();
+    return normalize(vec3<f32>(-s.x, 1.0, -s.y));
+}
+
+// Whitecaps (globals.sea.w 0..1, from about sea state 3): foam on the crests, lines across the
+// wind driven downwind, flaring up and dying away; in the distance the average foam's tint.
+fn whitecaps(rgb: vec3<f32>, p: vec2<f32>, t: f32, foot: f32) -> vec3<f32> {
+    let caps = globals.sea.w;
+    if (caps <= 0.0) {
+        return rgb;
+    }
+    let wd = globals.sea.yz;
+    // Along the wind and across it (metres), drifting downwind.
+    let speed = 2.0 + 3.0 * globals.sea.x;
+    let q = vec2<f32>(dot(p, wd) - t * speed, dot(p, vec2<f32>(-wd.y, wd.x)));
+    let n = value_noise(q / vec2<f32>(3.0, 9.0), 23u) * 0.6
+        + value_noise(q / vec2<f32>(1.2, 3.5) + vec2<f32>(t * 0.4, 0.0), 29u) * 0.4;
+    // Each patch of crests flares up and dies away.
+    let life = value_noise(q / 40.0 + vec2<f32>(t * 0.05, 0.0), 31u);
+    let thr = 1.0 - 0.32 * caps * (0.4 + 0.6 * life);
+    let near = smoothstep(thr, thr + 0.06, n);
+    // Past a few metres a pixel the foam is a mean tint (how much of the sea is white).
+    let mean = 0.18 * caps * caps;
+    let k = smoothstep(0.3, 1.5, foot);
+    let foam = mix(near, mean, k);
+    return mix(rgb, foam_white(), foam);
+}
+
+// How white the simulated sea is: its foam (the cascades' coarse texels) broken up by fine
+// noise drifting with the wind into streaks and bubbles; a mean tint where the noise is too
+// fine to see.
+fn ocean_foam(foam: f32, p: vec2<f32>, t: f32, foot: f32) -> f32 {
+    let wd = globals.sea.yz;
+    let q = vec2<f32>(dot(p, wd) - t * 0.6, dot(p, vec2<f32>(-wd.y, wd.x)));
+    let n = value_noise(q / vec2<f32>(2.5, 0.9), 37u) * 0.65 + value_noise(q / 0.45, 41u) * 0.35;
+    let fine = smoothstep(0.0, 0.18, foam - (1.0 - n) * 0.75);
+    let mean = smoothstep(0.05, 0.9, foam) * 0.55;
+    return mix(fine, mean, smoothstep(0.15, 0.6, foot));
+}
+
+// Foam's colour: white as bright as the sky above.
+fn foam_white() -> vec3<f32> {
+    let sky = mirrored_sky(vec3<f32>(0.0, 1.0, 0.0));
+    return vec3<f32>(min(dot(sky, vec3<f32>(0.3, 0.59, 0.11)) * 2.4, 0.92));
+}
+
+// Low frequency Perlin noise over the water (about -1..1, two octaves of 640 m and 2.56 km
+// cells drifting slowly): calmer and rougher patches, so the waves don't repeat. The cells
+// divide NOISE_PERIOD, so the patches stay put when the floating origin moves.
+fn water_patches(p: vec2<f32>, t: f32) -> f32 {
+    let a = perlin(vec3<f32>(p.x / 640.0, t * 0.004, p.y / 640.0), i32(NOISE_PERIOD / 640.0));
+    let b = perlin(vec3<f32>(p.x / 2560.0, t * 0.002 + 7.3, p.y / 2560.0), i32(NOISE_PERIOD / 2560.0));
+    return clamp(0.6 * a + 0.8 * b, -1.0, 1.0);
+}
+
+fn water_hash(p: vec3<f32>) -> vec2<f32> {
+    let h = fract(sin(vec2<f32>(dot(p, vec3<f32>(127.1, 311.7, 74.7)), dot(p, vec3<f32>(269.5, 183.3, 246.1)))) * 43758.5453);
+    return h;
+}
+
+// Sparkle of a light in direction `l`: facets of about two pixels (in power-of-two sizes),
+// each living `SPARKLE_LIFE` seconds from its own moment, tilted at random for that life, fading
+// in and out (sin²) where it mirrors the light, at its own strength.
+const SPARKLE_LIFE: f32 = 3.0;
+// Glitter: each dot's cycle (seconds); it shows for the first half of it, fading in and out.
+const GLITTER_CYCLE: f32 = 5.0;
+// Glitter fades out between these distances from the eye (metres).
+const GLITTER_NEAR: f32 = 800.0;
+const GLITTER_FAR: f32 = 4000.0;
+
+// A cell's number, kept small for the hash.
+fn water_cell(c: vec2<f32>) -> vec2<f32> {
+    return c - 4096.0 * floor(c / 4096.0);
+}
+
+fn water_sparkle(p: vec2<f32>, v: vec3<f32>, n: vec3<f32>, l: vec3<f32>, foot: f32, t: f32) -> f32 {
+    let cell = exp2(ceil(log2(max(foot * 2.0, 0.01))));
+    let c = water_cell(floor(p / cell));
+    let age = t / SPARKLE_LIFE + water_hash(vec3<f32>(c, 41.0)).x;
+    let h = water_hash(vec3<f32>(c, floor(age)));
+    let tilt = (h - 0.5) * 0.35;
+    let r = reflect(v, normalize(n + vec3<f32>(tilt.x, 0.0, tilt.y)));
+    let fade = sin(PI * fract(age));
+    let strength = 0.35 + 0.65 * water_hash(vec3<f32>(c, floor(age) + 0.5)).x;
+    return smoothstep(0.996, 0.9995, dot(r, l)) * fade * fade * strength;
+}
+
+// Glitter of a light in direction `l` anywhere on the water, not only where its path is:
+// round dots of about two pixels, each showing for half its `GLITTER_CYCLE` from its own moment
+// (fading in and out), at a new place in its cell and its own strength each time, more of
+// them the more they face the light and the rougher the water.
+fn water_glitter(p: vec2<f32>, r: vec3<f32>, l: vec3<f32>, across: f32, t: f32, rough: f32) -> f32 {
+    let cell = exp2(ceil(log2(max(across * 3.0, 0.01))));
+    let k = floor(p / cell);
+    let c = water_cell(k);
+    let age = t / GLITTER_CYCLE + water_hash(vec3<f32>(c, 17.0)).x;
+    let life = floor(age);
+    let h = water_hash(vec3<f32>(c, life + 0.25));
+    let at = (k + 0.25 + 0.5 * water_hash(vec3<f32>(c, life + 0.75))) * cell;
+    let dot_ = 1.0 - smoothstep(0.2 * cell, 0.4 * cell, distance(p, at));
+    let shown = sin(PI * clamp(2.0 * fract(age), 0.0, 1.0));
+    let toward = max(dot(r, l), 0.0);
+    let density = (0.012 + 0.05 * toward * toward) * rough;
+    let on = select(0.0, 1.0, h.y < density) * dot_;
+    let strength = 0.3 + 0.7 * fract(h.x * 13.0);
+    return on * shown * shown * strength * (0.35 + 0.65 * toward) * smoothstep(-0.02, 0.1, l.y);
+}
+
+// How much of the sun (x) and the moon (y) reaches the water at `world`, for its highlights:
+// none in the shadow of vehicles and scenery (the key light's shadow maps, with the shadows
+// option) or of the clouds (with cloud shadows; any real shade hides them).
+fn water_light(world: vec3<f32>) -> vec2<f32> {
+    var key = 1.0;
+    let flags = u32(globals.ambient.w);
+#ifdef PALETTE_SHADOWS
+    if ((flags & LIGHT_SHADOWS) != 0u && globals.shadow.y > 0.0 && !offscreen_view()) {
+        let view_z = (view.view_from_world * vec4<f32>(world, 1.0)).z;
+        key = sun_shadow(world, vec3<f32>(0.0, 1.0, 0.0), view_z, false);
+    }
+#endif
+#ifdef PALETTE_CLOUD_SHADOWS
+    key *= clamp(1.0 - 4.0 * (1.0 - cloud_shadow(world)), 0.0, 1.0);
+#endif
+    return select(vec2<f32>(key, 1.0), vec2<f32>(1.0, key), (flags & LIGHT_MOON_KEY) != 0u);
+}
+
+// The point of flat water under this pixel (`frag`: its framebuffer position), where the view
+// ray meets the plane of `world` (the interpolated position); `world` itself off flat water.
+// The sea's polygons are kilometres across: their interpolated position, a few metres over the
+// water, was off by up to half a metre, differently each frame as the eye moved, and the
+// waves and their glitter shook.
+fn flat_water_point(frag: vec2<f32>, world: vec3<f32>, face: vec3<f32>) -> vec3<f32> {
+    let eye = view.world_position;
+    if (abs(normalize(face).y) < 0.999 || eye.y <= world.y) {
+        return world;
+    }
+    let ndc = vec2<f32>(
+        (frag.x - view.viewport.x) / view.viewport.z * 2.0 - 1.0,
+        1.0 - (frag.y - view.viewport.y) / view.viewport.w * 2.0,
+    );
+    // A point some way along the ray (reversed infinite depth: 0.001 is a thousand near
+    // planes out).
+    let q = view.world_from_clip * vec4<f32>(ndc, 0.001, 1.0);
+    let ray = q.xyz / q.w - eye;
+    if (ray.y >= -1e-6) {
+        return world;
+    }
+    return eye + ray * ((eye.y - world.y) / -ray.y);
+}
+
+// Aircraft low over the water stirring it (`globals.downwash`: a rotor's hub or a jet's
+// centre (xyz) and the rotor's radius or the jet's half span (w; 0: none), `globals.wash_vel`
+// its velocity (xyz) and 1 for a rotor (w); with the ocean-waves effect). Fades out when it is
+// `WASH_REACH` radii up. A rotor in a hover beats the water round under it; on the move, and a
+// jet always, the wash trails behind as a wake. The slope it adds (xy) and the spray's
+// whiteness (z). `p`: the point pinned to the world (from the floating origin).
+const WASH_REACH: f32 = 5.0;
+// How long (s) a wake stays on the water behind, and how fast (m/s) it spreads sideways.
+const WAKE_SECONDS: f32 = 3.0;
+const WAKE_SPREAD: f32 = 7.0;
+
+fn downwash(world: vec3<f32>, p: vec2<f32>, t: f32, foot: f32) -> vec3<f32> {
+    var out = vec3<f32>(0.0);
+    for (var i = 0u; i < 2u; i++) {
+        let w = globals.downwash[i];
+        let wv = globals.wash_vel[i];
+        let r = w.w;
+        let h = w.y - world.y;
+        let s = 1.0 - h / (WASH_REACH * max(r, 1e-3));
+        if (r <= 0.0 || h <= 0.0 || s <= 0.0) {
+            continue;
+        }
+        let strength = s * sqrt(s);
+        let off = world.xz - w.xz;
+        let speed = length(wv.xz);
+        let ring = select(0.0, 1.0 - smoothstep(8.0, 25.0, speed), wv.w > 0.5);
+        let trail = smoothstep(4.0, 15.0, speed);
+        if (ring > 0.0) {
+            out += hover_wash(off, r, s, strength, t, foot) * ring;
+        }
+        if (trail > 0.0) {
+            out += wake(off, p, wv.xz / max(speed, 1e-3), speed, r, strength, t, foot) * trail;
+        }
+    }
+    return vec3<f32>(out.xy, min(out.z, 0.85));
+}
+
+// A rotor hovering: the water roughened round under it, wavelets running out from it in
+// gusts, spray where it hovers low (`off`: from the hub).
+fn hover_wash(off: vec2<f32>, r: f32, s: f32, strength: f32, t: f32, foot: f32) -> vec3<f32> {
+    let d = length(off);
+    // The lower, the farther it spreads.
+    let reach = r * (1.6 + 1.8 * s);
+    if (d >= reach) {
+        return vec3<f32>(0.0);
+    }
+    let dir = off / max(d, 1e-3);
+    // Calmer right under the hub, the most round the tips, dying away outwards.
+    let env = smoothstep(0.1 * r, 0.9 * r, d) * (1.0 - smoothstep(0.45 * reach, reach, d));
+    // Gusts running outwards (the pattern drifts out with the wash).
+    let gust = value_noise((off - dir * t * 4.0) / 3.0, 43u);
+    let k1 = TAU / 0.9;
+    let k2 = TAU / 2.4;
+    let fade1 = 1.0 - smoothstep(0.08 * 0.9, 0.4 * 0.9, foot);
+    let fade2 = 1.0 - smoothstep(0.08 * 2.4, 0.4 * 2.4, foot);
+    // Broken into short arcs round the hub, as the gusts beat it.
+    let arcs = value_noise(dir * 3.5 + vec2<f32>(d / 4.0 - t * 1.2, 0.0), 59u);
+    let rings = (0.16 * cos(k1 * (d - 3.0 * t) + gust * 6.0) * fade1
+        + 0.12 * cos(k2 * (d - 4.5 * t) + gust * 4.0) * fade2) * (0.2 + 1.6 * arcs * arcs);
+    // Chop: the slope of fine noise, wildest close in.
+    let q = (off - dir * t * 3.0) / 0.7;
+    let q0 = value_noise(q, 47u);
+    let chop = vec2<f32>(value_noise(q + vec2<f32>(0.2, 0.0), 47u) - q0, value_noise(q + vec2<f32>(0.0, 0.2), 47u) - q0)
+        * 4.0 * fade1;
+    let k = env * strength * (0.4 + 1.2 * gust);
+    let slope = dir * rings * k + chop * k;
+    // Spray: whitish where the wash beats the water hardest, a mean haze of it far out.
+    let fine = value_noise((off - dir * t * 6.0) / 0.5, 53u);
+    let near = smoothstep(0.75, 0.95, gust * 0.6 + fine * 0.6);
+    let spray = mix(near, 0.25, smoothstep(0.2, 1.0, foot)) * env * strength * strength * 0.8;
+    return vec3<f32>(slope, spray);
+}
+
+// The wake behind something flying on (`fwd` its way, `speed` m/s): a strip of churned water
+// spreading sideways as it ages, wavelets running out from the track, a white streak of spray
+// along it where the wash hits.
+fn wake(off: vec2<f32>, p: vec2<f32>, fwd: vec2<f32>, speed: f32, r: f32, strength: f32, t: f32, foot: f32) -> vec3<f32> {
+    let side = vec2<f32>(-fwd.y, fwd.x);
+    let behind = -dot(off, fwd);
+    let across = dot(off, side);
+    let lat = abs(across);
+    // Seconds since it passed here.
+    let age = behind / speed;
+    let width = r * 0.8 + WAKE_SPREAD * max(age, 0.0);
+    if (behind < -0.5 * r || age > WAKE_SECONDS || lat >= width) {
+        return vec3<f32>(0.0);
+    }
+    let env = smoothstep(-0.5 * r, 0.3 * r, behind) * pow(1.0 - age / WAKE_SECONDS, 1.5)
+        * (1.0 - smoothstep(0.35 * width, width, lat));
+    let fade1 = 1.0 - smoothstep(0.08 * 0.9, 0.4 * 0.9, foot);
+    let fade2 = 1.0 - smoothstep(0.08 * 2.4, 0.4 * 2.4, foot);
+    let gust = value_noise(p / 3.0 + vec2<f32>(t * 0.9, -t * 0.6), 43u);
+    // Wavelets running out sideways from the track since it passed.
+    let rings = (0.16 * cos(TAU / 0.9 * (lat - 3.0 * age) + gust * 6.0) * fade1
+        + 0.12 * cos(TAU / 2.4 * (lat - 4.5 * age) + gust * 4.0) * fade2) * (0.4 + gust);
+    // Chop pinned to the water, churning.
+    let q = p / 0.7 + vec2<f32>(t * 1.7, -t * 1.3);
+    let q0 = value_noise(q, 47u);
+    let chop = vec2<f32>(value_noise(q + vec2<f32>(0.2, 0.0), 47u) - q0, value_noise(q + vec2<f32>(0.0, 0.2), 47u) - q0)
+        * 4.0 * fade1;
+    let k = env * strength * (0.5 + gust);
+    let slope = side * sign(across) * rings * k + chop * k;
+    // Spray: a broken white streak along the track, young.
+    let fine = value_noise(p / 0.5 + vec2<f32>(0.0, t * 2.0), 53u) * 0.6
+        + value_noise(vec2<f32>(p.x + p.y, p.x - p.y) / 0.3 + vec2<f32>(t * 3.0, 0.0), 61u) * 0.4;
+    let core = (1.0 - smoothstep(0.0, 0.6 * width, lat)) * (1.0 - smoothstep(0.0, 1.2, age));
+    let near = smoothstep(0.6, 0.9, gust * 0.5 + fine * 0.7) + 0.25;
+    let spray = mix(near, 0.4, smoothstep(0.2, 1.0, foot)) * core * env * strength * strength;
+    return vec3<f32>(slope, spray);
+}
+
+// The share of the picture the screen space reflection takes on calm water seen at a flat
+// angle (water_ssr.wgsl, after the main passes, reads it from the alpha): as much as the water
+// mirrors there, only in the main view, nothing in a rough sea, looking down at it, or far off
+// in the haze. `v`: the view direction (unit), `d`: the distance.
+fn mirror_share(v: vec3<f32>, d: f32) -> f32 {
+    if (globals.reflections.z <= 0.0 || any(abs(view.viewport.zw - globals.reflections.zw) > vec2<f32>(0.5)) || flir_view()) {
+        return 0.0;
+    }
+    let down = clamp(-v.y, 0.0, 1.0);
+    let f = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - down, 5.0);
+    let calm = 1.0 - smoothstep(1.0, 3.0, globals.sea.x);
+    let flat = 1.0 - smoothstep(0.2, 0.6, down);
+    let near = 1.0 - smoothstep(15000.0, 40000.0, d);
+    return clamp(f * WATER_MIRROR * calm * flat * near, 0.0, 0.95);
+}
+
+// `wave`: the point of the sea (from the floating origin) whose waves light this pixel (the
+// waves' mesh: before its displacement).
+fn water_reflection(rgb: vec3<f32>, world: vec3<f32>, wave: vec2<f32>, dir: vec3<f32>, foot: f32, across: f32, dark: f32) -> vec3<f32> {
+    let v = normalize(dir);
+    let p = world.xz + globals.noise.xy;
+    let t = globals.dots.y;
+    let m = water_patches(p, t);
+    // Fewer calm patches the rougher the sea.
+    let calm = mix(WATER_CALM, WATER_ROUGH * 0.8, smoothstep(2.0, 6.0, globals.sea.x));
+    let rough = calm + (WATER_ROUGH - calm) * smoothstep(-0.6, 0.6, m);
+    // The simulated sea's slopes and foam, else the rippled flat sea's.
+    var n: vec3<f32>;
+    var foam = -1.0;
+#ifdef PALETTE_OCEAN
+    if (globals.ocean.x > 0.5) {
+        let o = ocean_surface(wave, foot);
+        n = o.xyz;
+        foam = o.w;
+    } else {
+        n = water_normal(p, t, foot, rough);
+    }
+#else
+    n = water_normal(p, t, foot, rough);
+#endif
+    let wash = downwash(world, p, t, foot);
+    n = normalize(n + vec3<f32>(-wash.x, 0.0, -wash.y));
+    var r = reflect(v, n);
+    r.y = abs(r.y);
+    let f = WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0);
+    let mirror = f * WATER_MIRROR * (0.8 + 0.4 * smoothstep(-0.6, 0.6, m));
+    var c = mix(rgb * (1.0 + WATER_TINT * m), mirrored_sky(r), mirror);
+    let lights = water_light(world);
+    let sun = globals.sun;
+    let moon = globals.moon;
+    let far = 1.0 - smoothstep(GLITTER_NEAR, GLITTER_FAR, length(dir));
+    // The light's path, its sparkle and the glitter.
+    let sun_hl = pow(max(dot(r, sun.xyz), 0.0), 250.0) * WATER_PATH
+        + water_sparkle(p, v, n, sun.xyz, foot, t) * WATER_SPARKLE
+        + water_glitter(p, r, sun.xyz, across, t, rough) * WATER_GLITTER * far;
+    let moon_hl = pow(max(dot(r, moon.xyz), 0.0), 250.0) * WATER_PATH
+        + water_sparkle(p, v, n, moon.xyz, foot, t) * WATER_SPARKLE
+        + water_glitter(p, r, moon.xyz, across, t, rough) * WATER_GLITTER * far;
+    c += (sun_hl * sun.w * sun_colour(sun.y) * lights.x + moon_hl * moon.w * MOON_TINT * lights.y)
+        * (1.0 - dark);
+    c = mix(c, foam_white(), wash.z);
+    if (foam >= 0.0) {
+        return mix(c, foam_white(), ocean_foam(foam, wave + globals.noise.xy, t, foot));
+    }
+    return whitecaps(c, p, t, foot);
+}
+
 // Screen-space derivatives, taken at the start of `fragment`: WebGPU only allows them in
 // uniform control flow, which a branch or return on a varying ends.
 struct Deriv {
@@ -1436,9 +2208,119 @@ struct Deriv {
     foot: f32,
     ground_dx: vec2<f32>,
     ground_dy: vec2<f32>,
+    // The surface's world position change per pixel across and down the screen.
+    world_dx: vec3<f32>,
+    world_dy: vec3<f32>,
 }
 
 // The colour word: the material's, or the vertex's.
+// The buildings' windows (`PALETTE_CITY`, `WORD_WINDOWS`): a grid of storeys and bays of blue
+// panes mirroring the sky, lit at night each by a hash of its cell (a share that varies over
+// the walls), warm or cool; where the cells are only a pixel or two the wall shows their
+// average instead of shimmering. Styles (`WIN_FLATS`..): the blocks' punched windows; houses
+// (warm bit 6 with the windows' bit 9: `WORD_FURROW_X`) fewer, smaller ones, apart; the
+// glass-clad towers (their colour 0x90) a curtain wall, a ribbon of glass along each storey
+// between narrow mullions over a spandrel band, lit floor by floor in long office runs.
+const WIN_FLATS: u32 = 0u;
+const WIN_HOUSE: u32 = 1u;
+const WIN_CURTAIN: u32 = 2u;
+const WIN_STOREY: f32 = 3.0;
+const WIN_BAY: f32 = 3.2;
+const WIN_HOUSE_BAY: f32 = 4.8;
+const WIN_CURTAIN_BAY: f32 = 1.6;
+// Half the window's width and height in its cell, and its centre's height in the storey.
+const WIN_HALF: vec2<f32> = vec2<f32>(0.4, 0.33);
+const WIN_HOUSE_HALF: vec2<f32> = vec2<f32>(0.17, 0.25);
+const WIN_CURTAIN_HALF: vec2<f32> = vec2<f32>(0.46, 0.36);
+// Bays lit together.
+const WIN_RUN: f32 = 4.0;
+const WIN_CURTAIN_RUN: f32 = 9.0;
+const WIN_SILL: f32 = 0.5;
+const WIN_CURTAIN_SILL: f32 = 0.56;
+// Lit share of the windows: between these by patches of the walls.
+const WIN_LIT: vec2<f32> = vec2<f32>(0.2, 0.65);
+const WIN_HOUSE_LIT: vec2<f32> = vec2<f32>(0.1, 0.45);
+const WIN_CURTAIN_LIT: vec2<f32> = vec2<f32>(0.25, 0.75);
+// The share of cool (office) light: the curtain walls' more.
+const WIN_CURTAIN_COOL: f32 = 0.65;
+// Patches (cells) and the walls' bins along their normal (metres) of the lit share.
+const WIN_PATCH: f32 = 5.0;
+const WIN_WALL_BIN: f32 = 40.0;
+const WIN_WARM: vec3<f32> = vec3<f32>(1.0, 0.62, 0.28);
+const WIN_COOL: vec3<f32> = vec3<f32>(0.7, 0.82, 1.0);
+const WIN_COOL_SHARE: f32 = 0.3;
+const WIN_GLOW: f32 = 1.1;
+// Beyond the windows' resolution the walls glow with this share of their average (dimmer
+// than the true average: a lit wall should read as dark with specks, not as a lamp).
+const WIN_FAR: f32 = 0.12;
+// The panes' own colour (linear) under their reflection, and how much of the wall they cover
+// where they blend into their average.
+const WIN_PANE: vec3<f32> = vec3<f32>(0.025, 0.07, 0.22);
+// The panes' blue tint over what they mirror (mostly the pale horizon).
+const WIN_TINT: vec3<f32> = vec3<f32>(0.45, 0.65, 1.0);
+const WIN_CURTAIN_PANE: vec3<f32> = vec3<f32>(0.02, 0.09, 0.12);
+const WIN_CURTAIN_TINT: vec3<f32> = vec3<f32>(0.4, 0.68, 0.8);
+const WIN_PANE_FAR: f32 = 0.6;
+
+// `angle`: the wall's outward direction in WALL_ANGLES steps from x towards z (the face's
+// direction from the derivatives wobbles from pixel to pixel: far from the theater's origin
+// that scrambled the windows).
+const WALL_ANGLES: f32 = 2048.0;
+
+// The windows at a wall's point: rgb their light at night, a how much of the pixel they cover.
+fn city_windows(world: vec3<f32>, deriv: Deriv, angle: u32, style: u32) -> vec4<f32> {
+    let face = deriv.face;
+    if (abs(normalize(face).y) > 0.3) {
+        return vec4<f32>(0.0);
+    }
+    let few = style == WIN_HOUSE;
+    let curtain = style == WIN_CURTAIN;
+    let bay = select(select(WIN_BAY, WIN_HOUSE_BAY, few), WIN_CURTAIN_BAY, curtain);
+    let half = select(select(WIN_HALF, WIN_HOUSE_HALF, few), WIN_CURTAIN_HALF, curtain);
+    let lit_share = select(select(WIN_LIT, WIN_HOUSE_LIT, few), WIN_CURTAIN_LIT, curtain);
+    let run_bays = select(select(WIN_RUN, 1.0, few), WIN_CURTAIN_RUN, curtain);
+    let sill = select(WIN_SILL, WIN_CURTAIN_SILL, curtain);
+    let cool = select(WIN_COOL_SHARE, WIN_CURTAIN_COOL, curtain);
+    let p = world + globals.city_origin.xyz;
+    let a = f32(angle) / WALL_ANGLES * 6.2831853;
+    let nh = vec2<f32>(cos(a), sin(a));
+    let t = vec2<f32>(-nh.y, nh.x);
+    let cell = vec2<f32>(dot(p.xz, t) / bay, p.y / WIN_STOREY);
+    let ci = vec2<i32>(floor(cell));
+    // Walls of one facing apart: by their distance along the normal.
+    let wall = u32(i32(floor(dot(p.xz, nh) / WIN_WALL_BIN)) + 0x4000) * 4u + u32(dot(nh, vec2<f32>(1.0, 2.0)) + 3.0);
+    let quarter = vec2<i32>(floor(cell / WIN_PATCH));
+    let share = mix(lit_share.x, lit_share.y, value_hash(quarter.x, quarter.y, wall ^ 0x51u));
+    // Lit in runs (an office, a flat) of a few bays sharing their light, staggered storey by
+    // storey, not window by window.
+    let stagger = i32(value_hash(0, ci.y, wall ^ 0x3Cu) * run_bays);
+    let run = i32(floor(f32(ci.x + stagger) / run_bays));
+    let h = value_hash(run, ci.y, wall);
+    let h2 = value_hash(ci.y, run, wall ^ 0xA7u);
+    let lit = select(0.0, 1.0, h < share);
+    let tint = select(WIN_WARM, WIN_COOL, h2 < cool) * (0.5 + 0.5 * fract(h2 * 7.0));
+    // The window's rectangle in its cell, its edges smoothed over a pixel. fwidth(cell) from
+    // the fragment's own derivatives (none here: this runs in non-uniform control flow, which
+    // the browser's WebGPU refuses).
+    let cell_dx = vec2<f32>(dot(deriv.world_dx.xz, t) / bay, deriv.world_dx.y / WIN_STOREY);
+    let cell_dy = vec2<f32>(dot(deriv.world_dy.xz, t) / bay, deriv.world_dy.y / WIN_STOREY);
+    let aa = max(abs(cell_dx) + abs(cell_dy), vec2<f32>(1e-4));
+    let off = abs(fract(cell) - vec2<f32>(0.5, sill));
+    // Each axis averaged on its own where its cells are under a pixel or two: a wall seen
+    // edge on keeps its storeys' bands.
+    let k = smoothstep(vec2<f32>(0.6), vec2<f32>(1.5), aa);
+    let inside = vec2<f32>(
+        1.0 - smoothstep(half.x - aa.x, half.x + aa.x, off.x),
+        1.0 - smoothstep(half.y - aa.y, half.y + aa.y, off.y),
+    );
+    let cover = mix(inside, 2.0 * half, k);
+    let far = max(k.x, k.y);
+    let light = mix(lit * tint, share * mix(WIN_WARM, WIN_COOL, cool) * 0.75 * WIN_FAR, far);
+    // The panes blend into less of the wall's average than their share (the light as before).
+    let pane = mix(1.0, WIN_PANE_FAR, far);
+    return vec4<f32>(light * WIN_GLOW / pane, cover.x * cover.y * pane);
+}
+
 fn colour_word(in: VertexOutput) -> u32 {
 #ifdef VERTEX_WORD
     return in.word;
@@ -1447,10 +2329,21 @@ fn colour_word(in: VertexOutput) -> u32 {
 #endif
 }
 
+// The background sphere's derivatives on the ground plane (y = 0) where the view ray meets it.
+fn background_ground(world: vec3<f32>, deriv: ptr<function, Deriv>) {
+    let ray = world - view.world_position;
+    let ground = view.world_position + ray * (view.world_position.y / max(-ray.y, 1e-4));
+    (*deriv).foot = length(fwidth(ground));
+    (*deriv).ground_dx = dpdx(ground.xz);
+    (*deriv).ground_dy = dpdy(ground.xz);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var deriv: Deriv;
-    deriv.face = cross(dpdx(in.world_position), dpdy(in.world_position));
+    deriv.world_dx = dpdx(in.world_position);
+    deriv.world_dy = dpdy(in.world_position);
+    deriv.face = cross(deriv.world_dx, deriv.world_dy);
     if ((in.warm & 16u) != 0u) {
         deriv.face = vec3<f32>(0.0, 1.0, 0.0);
     }
@@ -1458,15 +2351,41 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     deriv.foot = length(fwidth(in.world_position));
     deriv.ground_dx = dpdx(in.world_position.xz);
     deriv.ground_dy = dpdy(in.world_position.xz);
+#ifdef OCEAN_GRID
+    // The waves' mesh: only over the open water, and not where the finer level inside it is.
+    // A level reaches one of the finer level's cells into it (where the finer level lies on
+    // this level's grid, so the two match): a fragment is dropped for all its samples by its
+    // pixel's centre, and an edge that only just met would leave the samples outside the
+    // finer level uncovered under multisampling (lines of the sky round the levels).
+    if (ocean_mask_at(in.ocean.xy).x < 0.5) {
+        discard;
+    }
+    let level = u32(in.ocean.z + 0.5);
+    if (level > 0u) {
+        let half = (OCEAN_HALF - 1.0) * OCEAN_CELL0 * exp2(f32(level - 1u));
+        if (all(abs(in.ocean.xy - ocean_level_centre(level - 1u)) < vec2<f32>(half))) {
+            discard;
+        }
+    }
+#else ifdef PALETTE_OCEAN
+    // The flat sea under the waves' mesh, reaching half a cell under its flattened edge (the
+    // levels' overlap above).
+    if ((material.flags & FLAG_WATER) != 0u && globals.ocean.z > 0.5) {
+        let last = OCEAN_LEVELS - 1u;
+        let half = (OCEAN_HALF - 0.5) * OCEAN_CELL0 * exp2(f32(last));
+        let p = in.world_position.xz;
+        if (all(abs(p - ocean_level_centre(last)) < vec2<f32>(half)) && ocean_mask_at(p).x >= 0.5) {
+            discard;
+        }
+    }
+#endif
 #ifdef PALETTE_BACKGROUND
 #ifdef PALETTE_SAND
     // The background sphere: the ground plane (y = 0) where the view ray meets it (the
-    // desert's specks).
-    let ray = in.world_position - view.world_position;
-    let ground = view.world_position + ray * (view.world_position.y / max(-ray.y, 1e-4));
-    deriv.foot = length(fwidth(ground));
-    deriv.ground_dx = dpdx(ground.xz);
-    deriv.ground_dy = dpdy(ground.xz);
+    // desert's specks, the ground detail).
+    background_ground(in.world_position, &deriv);
+#else ifdef PALETTE_DETAIL
+    background_ground(in.world_position, &deriv);
 #endif
 #endif
     if ((u32(globals.light_info.w) & 1u) != 0u) {
@@ -1479,9 +2398,21 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             return vec4<f32>(vec3<f32>(pow(select(0.2, 0.35, dir.y < 0.0), 2.2)), 1.0);
         }
         let c = shade_fragment(in, deriv);
+        if (c.a < 0.0) {
+            return vec4<f32>(flir(c.rgb, in.warm, in.fog_f) * -c.a, 0.0);
+        }
         return vec4<f32>(flir(c.rgb, in.warm, in.fog_f), c.a);
     }
     let c = shade_fragment(in, deriv);
+    // A glowing lamp (`FLAG_GLOW`): premultiplied by its falloff, alpha 0, added to what is
+    // behind it.
+    if (c.a < 0.0) {
+#ifdef PALETTE_RETRO
+        return vec4<f32>(retro(nvg(c.rgb, in.clip_position), in.clip_position.xy) * -c.a, 0.0);
+#else
+        return vec4<f32>(nvg(c.rgb, in.clip_position) * -c.a, 0.0);
+#endif
+    }
     let glare = sun_glare(in.world_position - view.world_position);
 #ifdef PALETTE_RETRO
     return vec4<f32>(retro(nvg(c.rgb + glare * c.a, in.clip_position), in.clip_position.xy), c.a);
@@ -1543,6 +2474,11 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             bg = sand_dots(bg, eye.xz + dir.xz * (eye.y / -dir.y), deriv, modern);
         }
 #endif
+#ifdef PALETTE_DETAIL
+        if (dir.y < 0.0 && eye.y > 0.0) {
+            bg = ground_detail(bg, eye + dir * (eye.y / -dir.y), deriv.foot, 0u);
+        }
+#endif
         // Lighting options: the ground gradient is lit like flat ground where the view ray
         // meets the ground plane (y = 0), so it takes shadows and local lights.
         var ground_lit = false;
@@ -1564,7 +2500,8 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         // the ground above it, where the layer's coverage field has cloud. Only in the variant
         // for a sky with a deck (`FX_STRATUS`).
 #ifdef PALETTE_STRATUS
-        if (globals.clouds.z != 0.0) {
+        // Unless the layered clouds draw the deck (`storm_haze.z`).
+        if (globals.clouds.z != 0.0 && globals.storm_haze.z == 0.0) {
             let eye_y = eye.y;
             let nd = normalize(dir);
             var d = -1.0;
@@ -1616,7 +2553,7 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
     let hi = (word >> 8u) & 0xFFu;
     var lo = word & 0xFFu;
 #ifdef DOT_COLOUR
-    lo = in.dot_colour;
+    lo = in.dot_colour & 0xFFu;
 #endif
     if ((u32(globals.light_info.w) & 4u) != 0u) {
         return vec4<f32>(pal(haze(lo, in.fog)), 1.0);
@@ -1660,9 +2597,24 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             rgb = pal(select(lo, hi, ((px.x + px.y) & 1u) == 1u));
         }
     }
+    // The water's dots, the low-power stand-in for its reflections (`PALETTE_WATER`).
+#ifndef PALETTE_WATER
     if ((material.flags & FLAG_WATER) != 0u) {
         rgb = water_dots(rgb, in.world_position, deriv, modern);
+        if (modern && abs(normalize(deriv.face).y) > 0.95) {
+            rgb = whitecaps(rgb, in.world_position.xz + globals.noise.xy, globals.dots.y, deriv.foot);
+        }
     }
+#endif
+#ifdef PALETTE_DETAIL
+    // Flat ground: the hills, the scenery's ground and what lies at the flat world's level (not
+    // a ship's deck); not warm objects, aircraft, dots or water.
+    if (!is_line && (in.warm & 39u) == 0u && (material.flags & FLAG_WATER) == 0u
+        && ((in.warm & 264u) != 0u || in.world_position.y < 1.0)
+        && abs(normalize(deriv.face).y) > 0.8) {
+        rgb = ground_detail(rgb, in.world_position, deriv.foot, (in.warm >> 6u) & 3u);
+    }
+#endif
     if (!is_line && (in.warm & 8u) != 0u) {
         rgb = rgb * hill_shade(deriv.face, dir);
     }
@@ -1687,12 +2639,61 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         }
         rgb = rgb * (1.0 - dark);
     }
+#ifdef PALETTE_GLASS
+    if (!is_line && hi == 0xFFu && (lo == 0x90u || lo == 0x91u)) {
+        rgb = glass_reflection(rgb, deriv.face, dir, dark);
+    }
+#endif
+#ifdef PALETTE_CITY
+    if (!is_line && (in.warm & 512u) != 0u && globals.city.z > 0.0 && !recon_view()) {
+        let glass = hi == 0xFFu && (lo == 0x90u || lo == 0x91u);
+        let style = select(select(WIN_FLATS, WIN_HOUSE, (in.warm & 64u) != 0u), WIN_CURTAIN, glass);
+        let win = city_windows(in.world_position, deriv, (in.warm >> 16u) & 0x7FFu, style);
+        // Blue panes mirroring the sky (the curtain walls' darker and greener than the pale
+        // glass of their spandrels).
+        var pane = select(WIN_PANE, WIN_CURTAIN_PANE, glass) * shade(deriv.face, dir) * (1.0 - dark);
+#ifdef PALETTE_GLASS
+        pane = glass_reflection(pane, deriv.face, dir, dark) * select(WIN_TINT, WIN_CURTAIN_TINT, glass);
+#endif
+        rgb = mix(rgb, pane, win.a);
+        rgb += win.rgb * win.a * globals.city.x;
+    }
+#endif
+#ifdef PALETTE_WATER
+    if (!is_line && (material.flags & FLAG_WATER) != 0u) {
+        let across = min(length(deriv.ground_dx), length(deriv.ground_dy));
+#ifdef OCEAN_GRID
+        let wave = in.ocean.xy;
+        rgb = water_reflection(rgb, in.world_position, wave, dir, deriv.foot, across, dark);
+#else
+        let at = flat_water_point(in.clip_position.xy, in.world_position, deriv.face);
+        rgb = water_reflection(rgb, at, at.xz, at - view.world_position, deriv.foot, across, dark);
+#endif
+    }
+#endif
     let d = length(dir);
     if (!is_line) {
         rgb = atmosphere(rgb, in.world_position, d);
     }
     var alpha = 1.0;
+#ifdef PALETTE_WATER
+    if (!is_line && (material.flags & FLAG_WATER) != 0u) {
+        alpha = 1.0 - mirror_share(dir / max(d, 1e-3), d);
+    }
+#endif
 #ifdef DOT_BATCH
+#ifdef DOT_COLOUR
+    // A glowing lamp: its colour through the storm haze and the whiteout (their light only,
+    // not their veil: it is added to what is behind), and its falloff for `fragment` to scale
+    // it by (as a negative alpha).
+    if (in.dot_uv.z < 0.0) {
+        let nd = dir / max(d, 1e-3);
+        let c = glow_colour(in.dot_colour, rgb);
+        let seen = whiteout(storm_haze(c, nd, d), d) - whiteout(storm_haze(vec3<f32>(0.0), nd, d), d);
+        let r2 = dot(in.dot_uv.xy, in.dot_uv.xy);
+        return vec4<f32>(max(seen, vec3<f32>(0.0)), min(-exp(-GLOW_FALLOFF * r2) * -in.dot_uv.z, -1e-6));
+    }
+#endif
     // A goggles halo: the lamp solid in the middle, its bloom fading out round it.
     if (in.dot_uv.z > 1.0) {
         let r = (length(in.dot_uv.xy) * in.dot_uv.z - 1.0) / (in.dot_uv.z - 1.0);

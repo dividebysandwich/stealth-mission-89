@@ -21,11 +21,12 @@
 //! server's on a client); what the console shows comes from the simulation's state.
 
 mod board;
-mod drone;
+pub(crate) mod drone;
 mod eo;
 mod info;
+pub(crate) mod scene;
 pub(crate) mod scope;
-mod signal;
+pub(crate) mod signal;
 mod sound;
 
 use bevy::math::DVec3;
@@ -41,7 +42,7 @@ use crate::flight::{Aircraft, FlightSystems, Player};
 use crate::settings::AppState;
 use crate::world::WorldPos;
 
-pub use eo::ConsoleEo;
+pub use eo::{ConsoleEo, SPOT_RANGE};
 pub use scope::RADAR_REACH;
 
 pub struct StationPlugin;
@@ -101,6 +102,8 @@ pub enum StationKind {
     Gunner {
         remote: bool,
         cockpit: bool,
+        /// The MH-60R's sensor operator's console (`asw`).
+        asw: bool,
     },
 }
 
@@ -111,6 +114,7 @@ impl Manning {
             StationKind::Battery(b) => b.label(),
             StationKind::Gepard => "GEPARD",
             StationKind::Drones => "DCC",
+            StationKind::Gunner { asw: true, .. } => "SENSOR OPERATOR",
             StationKind::Gunner { .. } => "GUNNER",
         }
     }
@@ -144,6 +148,11 @@ impl Manning {
     /// it flies on).
     pub fn parks(&self) -> bool {
         !matches!(self.kind, StationKind::Gunner { remote: false, .. })
+    }
+
+    /// At the MH-60R's sensor operator's console.
+    pub fn asw(&self) -> bool {
+        matches!(self.kind, StationKind::Gunner { asw: true, .. })
     }
 
     /// In a gunner's cockpit (the AH-64's front seat, the OH-58D's left one): the aircraft's cockpit, not a console.
@@ -242,27 +251,34 @@ fn sync_manning(
         && matches!(phase, None | Some(Phase::Sortie));
     let me = combat.as_deref().map_or(0, |c| c.sim.active_pilot()) as usize;
     // Another's AH-64 or OH-58D: the type of his aircraft as everyone sees it, if it has a
-    // gunner's cockpit.
-    let cockpit_of = |owner: u8| {
+    // gunner's cockpit (or the MH-60R's sensor operator's console).
+    let kind_of = |owner: u8| {
         combat.as_deref().and_then(|c| {
             c.sim
                 .remote_pilots()
                 .iter()
                 .find(|p| p.id == owner)
                 .map(crate::aircraft::AircraftKind::of_remote)
-                .filter(|k| k.spec().gunner_seat.is_some())
         })
     };
+    let cockpit_of = |owner: u8| kind_of(owner).filter(|k| k.spec().gunner_seat.is_some());
+    let seat_of =
+        |owner: u8| kind_of(owner).filter(|k| k.spec().gunner_seat.is_some() || k.seahawk());
     let want = match (phase, combat.as_deref()) {
         (Some(Phase::Crew { owner }), _) => Some(Manning {
             unit: owner as usize,
-            kind: StationKind::Gunner { remote: true, cockpit: cockpit_of(owner).is_some() },
+            kind: StationKind::Gunner {
+                remote: true,
+                cockpit: cockpit_of(owner).is_some(),
+                asw: kind_of(owner).is_some_and(|k| k.seahawk()),
+            },
         }),
         _ if own_gunner => Some(Manning {
             unit: me,
             kind: StationKind::Gunner {
                 remote: false,
                 cockpit: settings.aircraft.spec().gunner_seat.is_some(),
+                asw: settings.aircraft.seahawk(),
             },
         }),
         (Some(Phase::Station { unit }), Some(combat)) => {
@@ -282,6 +298,10 @@ fn sync_manning(
     if settings.gunner_cockpit != cockpit {
         settings.gunner_cockpit = cockpit;
     }
+    let asw = want.is_some_and(|m| m.asw());
+    if settings.asw_console != asw {
+        settings.asw_console = asw;
+    }
     if want == manning.as_deref().copied() {
         return;
     }
@@ -299,7 +319,8 @@ fn sync_manning(
             // In another's AH-64 or OH-58D: its cockpit and model are the player's while he
             // sits there, his own type back after (not when the aircraft becomes his: his
             // sortie's then).
-            let ridden = cockpit_of(m.unit as u8).filter(|_| m.remote_gunner() && m.cockpit());
+            let ridden =
+                seat_of(m.unit as u8).filter(|_| m.remote_gunner() && (m.cockpit() || m.asw()));
             let kind = ridden.map(|k| {
                 let own = ui.parked_kind.unwrap_or(settings.aircraft);
                 settings.aircraft = k;
@@ -355,7 +376,7 @@ fn shelter(combat: &Combat, unit: usize) -> Option<(DVec3, f32)> {
 fn seat_operator(
     manning: Option<Res<Manning>>,
     combat: Option<Res<Combat>>,
-    mut player: Query<(&mut WorldPos, &mut Aircraft), With<Player>>,
+    mut player: Query<(&mut WorldPos, &mut Aircraft, &mut Transform), With<Player>>,
     mut view: ResMut<ViewState>,
     time: Res<Time>,
 ) {
@@ -365,7 +386,7 @@ fn seat_operator(
         return;
     }
     let Some((at, heading)) = shelter(&combat, m.unit) else { return };
-    if let Ok((mut pos, mut a)) = player.single_mut() {
+    if let Ok((mut pos, mut a, _)) = player.single_mut() {
         if pos.0 != at {
             pos.0 = at;
         }
@@ -390,12 +411,14 @@ fn slew_of(v: f32) -> f32 {
 }
 
 /// The hand controller: the flight controls' stick slews a Gepard's turret, a press of its
-/// triggers fires a burst (and never the parked aircraft's weapons).
+/// triggers fires a burst, at the drone command center locks on (and never fires the parked
+/// aircraft's weapons).
 fn hand_controller(
     manning: Option<Res<Manning>>,
     mut c: Option<ResMut<ActiveCampaign>>,
     mut controls: ResMut<crate::input::FlightControls>,
     mut ui: ResMut<ConsoleUi>,
+    mut drones: ResMut<drone::DroneUi>,
 ) {
     // The gunner's console has its own (`gunner`).
     let Some(m) = manning.filter(|m| !m.gunner()) else { return };
@@ -403,6 +426,12 @@ fn hand_controller(
     controls.gun = false;
     controls.fire = false;
     let Some(c) = c.as_deref_mut() else { return };
+    // The drone command center: a press locks the selected interceptor on, or lets go (`drone`).
+    if m.drones() {
+        drones.fire |= trigger && !ui.trigger;
+        ui.trigger = trigger;
+        return;
+    }
     if !m.gepard() {
         return;
     }
@@ -445,8 +474,8 @@ fn vr_console(
     mut actions: MessageWriter<crate::input::ActionEvent>,
 ) {
     use crate::cockpit3d::{
-        BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_STICK_DOWN, BUTTON_STICK_LEFT,
-        BUTTON_STICK_RIGHT, BUTTON_STICK_UP, BUTTON_THUMB,
+        BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_STICK_DOWN, BUTTON_STICK_LEFT, BUTTON_STICK_RIGHT,
+        BUTTON_STICK_UP, BUTTON_THUMB,
     };
     use crate::input::{Action, ActionEvent};
     let Some(m) = manning.filter(|m| !m.drones() && (m.console() || m.gunner())) else { return };
@@ -494,6 +523,10 @@ fn vr_console(
         press(ConsoleKey::Flir);
     }
     if !console {
+        // In a gunner's cockpit the left X sends the pod where the helmet looks.
+        if left.just_pressed(BUTTON_PRIMARY) {
+            actions.write(ActionEvent(Action::PodToHelmet));
+        }
         return;
     }
     if left.just_pressed(BUTTON_THUMB) {
@@ -594,7 +627,17 @@ fn buttons(
             | ConsoleKey::Track
             | ConsoleKey::Slave
             | ConsoleKey::View
-            | ConsoleKey::Gun(_) => {}
+            | ConsoleKey::Gun(_)
+            | ConsoleKey::AswPage(_)
+            | ConsoleKey::Buoy(_)
+            | ConsoleKey::Ping
+            | ConsoleKey::Dip
+            | ConsoleKey::Depth(_)
+            | ConsoleKey::Audio
+            | ConsoleKey::Mad
+            | ConsoleKey::Mark
+            | ConsoleKey::Arm
+            | ConsoleKey::Release => {}
         }
     }
     for click in clicks.read() {
@@ -613,7 +656,11 @@ fn buttons(
                 Some(board::Clicked::Resupply) => send(StationCmd::RequestResupply),
                 None => {}
             },
-            ConsoleScreen::Eo | ConsoleScreen::Info | ConsoleScreen::Map | ConsoleScreen::Feed => {}
+            ConsoleScreen::Eo
+            | ConsoleScreen::Info
+            | ConsoleScreen::Map
+            | ConsoleScreen::Feed
+            | ConsoleScreen::Asw => {}
         }
     }
     // Test aid: `--console-lock` locks the nearest hostile track once there is one (any

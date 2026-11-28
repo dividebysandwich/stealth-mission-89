@@ -2,6 +2,8 @@
 # hoofdletters zonder accenten; de woorden van de avionica (CCIP, THR, KM, MAX...) blijven Engels.
 
 hud-no-ejection-seat = GEEN SCHIETSTOEL
+hud-catapult-power = VOL VERMOGEN VOOR LANCERING
+hud-catapult-wait = WACHTEN OP KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } bereikt
 hud-select-camera = KIES CAMERA
 hud-open-bay = OPEN RUIM
@@ -11,6 +13,7 @@ hud-target-in-view = DOEL IN BEELD
 hud-aim-at-target = RICHT OP DOEL
 hud-photo = FOTO { $state }
 hud-rearmed = Herbewapend en bijgetankt
+hud-observing = Toekijken - beëindig de missie via het menu
 hud-landed-rearm = Geland - herbewapen of beëindig de vlucht
 hud-divert-accept = Omleiding: { $title } - { $key } om te accepteren
 hud-objective-achieved = Doel bereikt
@@ -25,7 +28,6 @@ end-kills = Kills: { $air } toestellen, { $ground } gronddoelen
 end-time = Missieduur { $time }
 end-damage = Schade: { $hits } treffers
 end-training = Trainingsmissie
-end-press-any-key = Druk op een toets
 
 ## Het paneel van de neergehaalde piloot
 
@@ -51,3 +53,12 @@ st-select-track = Kies eerst een track
 hud-auto-hover = AUTO-HOVER
 hud-hover-too-fast = TE SNEL OM TE HOVEREN (BOVEN { $knots } KT)
 csar-abort = AFBREKEN
+radio-wing-title = WINGMAN
+radio-wing-engage = Val mijn doel aan
+radio-wing-sams = Val de SAM's aan
+radio-wing-cover = Dek me
+radio-wing-rejoin = Sluit aan
+radio-wing-rtb = Terug naar de basis
+radio-wing-trail = Achter elkaar
+radio-wing-spread = Naast elkaar
+radio-wing-callsign = Twee

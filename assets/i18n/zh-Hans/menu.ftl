@@ -50,6 +50,16 @@ theater-ukraine = 乌克兰（2026）
         乌克兰东部、克里米亚和俄罗斯南部
         从哈尔科夫到赫尔松的前线燃烧不止
         开阔的农田，前线的城镇满目疮痍
+theater-gulf_of_finland = 芬兰湾（2027）
+    .facts =
+        芬兰南部、爱沙尼亚和圣彼得堡地区
+        芬兰和爱沙尼亚边境爆发战争
+        北方针叶林、湖泊和灰色的北方海洋
+theater-suwalki = 苏瓦乌基走廊（2027）
+    .facts =
+        加里宁格勒、波兰东北部、立陶宛和白俄罗斯西部
+        俄军钳形攻势向苏瓦乌基走廊合拢
+        湖泊、森林和农田
 
 ## 态势（交战规则）
 
@@ -92,7 +102,7 @@ kind-air-training = 空战训练
         学习拦截和导弹
 kind-drone-defense = 无人机防御
     .facts =
-        仅限乌克兰
+        仅限乌克兰、芬兰湾和苏瓦乌基走廊
         在“天竺葵”攻击无人机机群袭击城市或核电站之前将其拦下
         然后轰炸其发射场
 
@@ -114,6 +124,63 @@ opponents-3 = 精英
     .facts =
         最优秀的敌方飞行员和 SAM 机组
         最难的设置
+opponents-free = 自由飞行
+    .facts =
+        没有敌军，只有友军飞机
+        沿随机地点的航线飞行，或随意飞往任何地方
+section-air-defences = 防空
+air-defences-none = 无
+    .facts =
+        没有地空导弹阵地和高炮
+        只有敌方战斗机构成威胁
+air-defences-low = 薄弱
+    .facts =
+        约一半地空导弹阵地，型号较旧
+        高炮减半
+air-defences-normal = 普通
+    .facts =
+        取决于局势和对手
+        默认设置
+air-defences-high = 密集
+    .facts =
+        所有地空导弹阵地启用，型号较新
+        高炮加倍
+section-enemy-aircraft = 敌机
+enemy-aircraft-none = 无
+    .facts =
+        没有敌方战斗机
+        空战任务的目标仍会飞行
+enemy-aircraft-low = 少
+    .facts =
+        巡逻减半
+        最多两次紧急起飞
+enemy-aircraft-normal = 普通
+    .facts =
+        取决于局势和对手
+        默认设置
+enemy-aircraft-high = 多
+    .facts =
+        每支巡逻旁再加一支
+        紧急起飞频率加倍
+section-support = 支援
+support-none = 无
+    .facts =
+        单机飞行
+support-wingman = 僚机
+    .facts =
+        与你同型的 AI 僚机
+        听从你的无线电指令
+support-sead = SEAD 编队
+    .facts =
+        F-16 先于你起飞
+        用 HARM 攻击航线上的地空导弹阵地
+support-both = 僚机 + SEAD
+    .facts =
+        AI 僚机，以及先行的 F-16
+        用 HARM 攻击航线上的地空导弹阵地
+ff-title = 自由飞行
+ff-summary = 任何地方都没有敌军：只有友军飞机和部队。想飞到哪里就飞到哪里。
+ff-objective = 建议航线：{ $route }，然后返回 { $base }。
 
 ## 天气
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         多用途战斗机
         2 马赫级，9 g，滚转迅速
         带 RWR 的 F-16 座舱
+aircraft-f22 =
+    .facts =
+        隐身空优战斗机
+        2 马赫级，超音速巡航，9 g
+        内置弹舱，推力矢量
+aircraft-fa18e =
+    .facts =
+        多用途战斗机，从航母起飞
+        1.6 马赫，7.5 g
+        玻璃座舱，触摸屏 UFC
+aircraft-ea18g =
+    .facts =
+        电子攻击机，从航母起飞
+        为打击干扰敌方雷达
+        双座：飞行员和电子战军官
+aircraft-f14 =
+    .facts =
+        舰载舰队防空战斗机，双人纵列
+        1.9 马赫，可变后掠翼，不死鸟导弹
+        模拟座舱，RIO 的雷达显示器
+aircraft-a6 =
+    .facts =
+        舰载全天候攻击机，双人并列座舱
+        亚音速，6.5 g，无加力
+        模拟座舱：VDI 和雷达显示器
 aircraft-tornado =
     .facts =
         低空突击机
@@ -226,6 +318,11 @@ aircraft-ah64 =
         双座攻击直升机
         炮塔机炮、地狱火、毒刺
         第二名玩家可作为射手搭乘
+aircraft-mh60r =
+    .facts =
+        反潜直升机，从航母起飞
+        声呐浮标、吊放声呐、磁异探测、Mk 54
+        第二名玩家可担任传感器操作员
 
 ## 分区和分组
 
@@ -331,30 +428,14 @@ menu-download = 下载
         适用于 Windows、Linux 和 macOS 的桌面版游戏
         支持 VR 和多人游戏
         Steam Deck 和 Steam Frame：Linux AppImage
-web-play = 在浏览器中游玩
-    .facts = 就在这里，无需安装
-web-download-platforms = Windows、Linux 和 macOS，Steam Deck 和 Steam Frame
-web-download-version = 为什么要下载？
-web-gives-vr = VR
-    .why = 使用任何兼容 OpenXR 的头显和 Steam Frame 以 VR 飞行
-web-gives-hotas = HOTAS
-    .why = 完整支持手柄、摇杆、油门和脚舵
-web-gives-multiplayer = 更好的多人游戏
-    .why = 直接 UDP 连接服务器，延迟更低
-web-gives-server = 自建服务器
-    .why = 创建合作战役，或运行专用服务器
-web-gives-head-tracking = 头部追踪
-    .why = 通过 OpenTrack 支持 TrackIR 类追踪器
-web-gives-tacview = Tacview
-    .why = 飞行记录和实时遥测
-web-gives-keep = 永久保留
-    .why = 即使网站关闭，您仍拥有自己的副本
 menu-discord = DISCORD
     .facts =
         一起飞行、报告错误、分享任务
         关注开发进展
 menu-quit = 退出
     .facts = 退出到桌面
+menu-quit-confirm = 退出游戏?
+    .text = 返回桌面。
 menu-version = 版本 { $version }
 
 ## 单次任务界面
@@ -425,8 +506,6 @@ menu-terrain = 地形
     .facts =
         地形起伏
         经典：原版游戏的平坦地面（山脉保留）¶ 真实：起伏的丘陵和更高的高地；地面单位、SAM 阵地和飞行员可以躲在其后
-web-github = GITHUB
-    .facts = 源代码
 aircraft-oh58 =
     .facts =
         武装侦察直升机，灵活
@@ -447,3 +526,29 @@ aircraft-ac130 =
         侧射炮艇机
         以吊舱瞄准的 40 毫米和 105 毫米火炮
         向左盘旋使火炮指向目标
+
+menu-wind = 风
+wind-random = 随机
+    .facts =
+        随天气而定: 雷暴时风最强
+        每次新任务都会改变
+wind-calm = 静风
+    .facts =
+        0-3 kt
+        空气平稳, 海面如镜
+wind-light = 微风
+    .facts =
+        5-10 kt
+        小浪
+wind-moderate = 和风
+    .facts =
+        12-18 kt, 阵风可达 25 kt
+        白浪, 舰船轻微摇晃
+wind-strong = 强风
+    .facts =
+        20-30 kt, 阵风可达 45 kt
+        低空湍流, 海面汹涌
+wind-gale = 大风
+    .facts =
+        32-45 kt, 阵风可达 65 kt
+        强烈湍流, 巨浪, 航母甲板晃动

@@ -39,6 +39,8 @@ options-keep-time-accel = 保持时间加速
         只有 TIME 按钮和 Shift + Z / Shift + X 能改变它
 options-tooltips = 座舱提示
     .facts = 鼠标或 VR 指尖所指的座舱控件或显示器是什么
+options-kill-cam = 击毁镜头
+    .facts = 你的武器摧毁目标后显示几秒 (低空、有导弹来袭或 VR 中不显示)
 options-player-labels = 玩家名称
     .facts = 多人游戏：其他飞行员的名字显示在其飞机上方，无论多远
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = 抗锯齿（MSAA）
     .facts =
         平滑边缘：4x MSAA，VR 中为 2x（占用 GPU 时间）
         关闭：边缘为生硬的像素
+options-section-display = 显示
+options-fullscreen = 全屏
+    .facts = 窗口占满屏幕 (也可按 Alt Enter 或 F11)
+options-vsync = 垂直同步
+    .facts = 帧等待屏幕刷新: 无撕裂。关闭: 电脑能画多少帧就画多少帧
+options-fps-cap = 帧率上限
+    .facts = 每秒最多帧数: 更省电、更低温、风扇更安静 (笔记本)
+options-fps-cap-off = 关闭
+options-fps-cap-vr = 在 VR 中由头显决定帧率
+options-ui-scale = 菜单大小
+    .facts = 菜单和窗口的大小 (在屏幕容得下的范围内)。100%: 原始大小
+options-preset = 预设
+options-preset-low = 低
+    .facts = 经典着色、简单云层、无高开销效果: 适合慢速电脑
+options-preset-medium = 中
+    .facts = 现代着色、中等云层、无抗锯齿、薄雾和云影
+options-preset-high = 高
+    .facts = 新玩家的设置: 现代着色、抗锯齿、效果开启
+options-preset-ultra = 超高
+    .facts = 全部开启: 阴影、点光源、最佳云层和所有效果、15 km 景物
+options-preset-custom = (自定义)
+options-detect = 检测
+    .facts = 从高开始测量这台电脑的帧率，降低细节直到菜单流畅 (几秒钟)
+options-reset = 重置此页
+    .facts = 此页设置恢复默认 (会先确认)
+options-reset-confirm = 重置{ $tab }?
+    .text = 这些设置会恢复为新玩家的状态。语言、语音和按键绑定保持不变。
 options-auto-detail = 自动场景细节（VR）
     .facts =
         在头显中，帧率不足时城镇、森林和田野的显示范围会缩小，有余力时再恢复
@@ -97,15 +126,23 @@ options-sun-moon = 太阳和月亮
     .facts =
         白天天空中有太阳，夜间有月亮和星星
         月亮显示任务当天的月相
+options-scenery-distance = 景物距离
+    .facts = 远处城镇：7–30公里；农田：24–30公里。树木距离保持不变。VR自动细节可能缩短景物距离。
+options-city-light-distance = 城市灯光距离
+    .facts = 路灯、窗户和建筑警示灯的距离，独立于景物距离。天气可能限制能见度。
 options-cloud-quality = 云
 cloud-quality-auto = 自动
     .facts = VR 中为低，屏幕上为高
+cloud-quality-billboard = 公告板
+    .facts = 以朝向视点的平面云团代替体积云（最快）
 cloud-quality-low = 低
     .facts = 三分之一分辨率的粗糙云（最快）
 cloud-quality-medium = 中
     .facts = 一半分辨率，细节更多
 cloud-quality-high = 高
     .facts = 全分辨率，最细的细节和自身阴影（耗费 GPU 时间）
+cloud-quality-ultra = 极高
+    .facts = 云层、积云和雷暴云以可穿越的体积呈现（耗费最多 GPU 时间）
 
 ## 声音
 
@@ -182,6 +219,28 @@ effect-mist = 地面薄雾
         沙漠中较薄，风暴中没有
 effect-cloud-shadows = 云影
     .facts = 现代着色器：云在下方地面上的阴影
+effect-ground-detail = 地面细节
+    .facts =
+        现代着色器：近处可见平地的表面
+        田里的作物行、草地上的草丛、混凝土和沥青的颗粒
+effect-city-lights = 城市灯光
+    .facts =
+        现代着色器：夜晚城镇闪烁着柔和的灯光，市中心最密集
+        高楼的窗户亮着灯
+effect-glass = 玻璃反射
+    .facts =
+        现代着色器：玻璃映出天空
+        座舱盖、窗户和玻璃大楼闪耀着日光和月光
+effect-water = 水面反射
+    .facts =
+        现代着色器：海洋和湖泊的波浪映出天空
+        日光和月光在水面上闪烁
+        以平缓角度看平静的水面时，船只、海岸和飞机也会倒映其中（桌面版）
+effect-ocean-waves = 海洋模拟
+    .facts =
+        配合水面反射：根据风谱模拟开阔海面的波浪
+        飞机周围出现真实涌浪，舰船和航母随之起伏
+        关闭：较轻量的涟漪海面，适合 Steam Frame 和手机
 effect-vapour = 水汽与下洗气流
     .facts =
         急转弯时翼尖拖出水汽
@@ -235,6 +294,7 @@ language-offer-question = 浏览器语言：{ $language }。要使用该语言�
 language-offer-yes = 是
 language-offer-no = 否
 language-offer-never = 不再询问
+detail-benchmark-lowered = 已根据此设备的帧率降低图形细节。可在“选项 > 图形”中重新调高。
 effect-sunbeams = 阳光
     .facts = 穿过破碎云层缝隙的束状阳光
 options-msaa-forced = 像素化（复古）开启时关闭
@@ -244,6 +304,8 @@ options-volume-atc = ATC 语音
     .facts = 语音 ATC 呼叫，属于无线电音量的一部分
 options-volume-music = 音乐
     .facts = 主菜单音乐
+options-radio-ducking = 无线电时压低
+    .facts = 无线电中有人说话时 (ATC、僚机、其他玩家)，引擎和效果音降低多少。0%: 不降低
 options-section-atc = 语音 ATC
 options-section-radio = 合作无线电
 options-push-to-talk = 按键通话
@@ -270,6 +332,7 @@ options-atc = 空中交通管制
     .facts =
         友军机场的塔台、进近和 GCA 无线电呼叫
         起飞许可、盘旋进场，以及低云或能见度差时的 GCA 引导
+        航母着舰信号官：报告看到光球、修正指令和复飞指令
 options-pixel-block = 像素化块大小
     .facts = 方块边长，以屏幕像素计（2：细，5：粗）
 effect-pixelize = 像素化

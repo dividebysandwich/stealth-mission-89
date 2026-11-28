@@ -482,7 +482,7 @@ fn a_gepard_kill_is_credited_to_the_gun() {
     let enemy = find(&sim, 0x001, Some("Komarno"));
     sim.spawn_striker(enemy, home, 8, false);
     // On its way in (it flies at about 300 m).
-    sim.place_gepard(13900, 28580);
+    sim.place_gepard(13900, 28700);
     let gepard = sim.units().iter().position(|u| u.kind == GroundKind::Gepard);
     for _ in 0..40 * 60 {
         let ev = run(&mut sim, &idle(), 1);
@@ -1214,7 +1214,9 @@ fn place(sim: &mut Sim, i: usize, x: i32, y: i32, alt: i32, heading: i32, speed:
 #[test]
 fn a_pressed_strike_aircraft_fights_off_its_attacker_and_flies_on() {
     use stealth_sim::ai_missions::TORNADO;
-    let (mut sim, i, _) = intercept(TORNADO, 0, (0x900, 0, -0x4000));
+    // (From 0x900 map units an AA-7, which the Tornado only defends against once it is close,
+    // got it.)
+    let (mut sim, i, _) = intercept(TORNADO, 0, (0x800, 0, -0x4000));
     let (mut fought, mut shot_first, mut fighter_lost, mut fired_at_target) =
         (0, None, false, false);
     for _ in 0..15 * 60 {
@@ -1320,3 +1322,617 @@ fn the_cargo_runs_hunters_follow_the_player_flying_it() {
     let side = ((gx - mx).abs() - 0x80).abs();
     assert!(side <= 4 && (gy - my).abs() <= 4, "goal {:?} vs {:?}", (gx, gy), (mx, my));
 }
+
+/// AI jets taking off from a carrier take its four catapults, a fifth queued behind one: each
+/// held there with no speed through the run-up and the shooter's signal, then shot off along
+/// the track at take-off speed, never two on one catapult.
+#[test]
+fn ai_jets_launch_from_the_catapults() {
+    use stealth_sim::catapult::{AiLaunch, Phase};
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    let mut sim =
+        Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & oflags::CARRIER != 0)
+        .expect("a carrier");
+    let to = sim.objects()[find(&sim, 0x001, None)];
+    let units: Vec<usize> = (0..5)
+        .map(|k| sim.spawn_ai_mission(b, F16, AiTask::Patrol(to.x, to.y), 300 + k, true))
+        .collect();
+    let launch = |sim: &Sim, i: usize| AiLaunch::decode(sim.flights()[i].cat);
+    // The bow's catapults first (the landing deck stays free), the waist's for a third and a
+    // fourth.
+    let cats: Vec<usize> = units[..4].iter().map(|&i| launch(&sim, i).unwrap().cat).collect();
+    assert_eq!(cats, [0, 1, 2, 3]);
+    let o = sim.objects()[b];
+    let (_, pn) = stealth_sim::catapult::pivot(o.x, o.y);
+    let ahead = |c: usize| {
+        (sim.catapult(b, c).north - pn)
+            * if sim.catapult(b, c).heading_rad().cos() > 0.0 { 1.0 } else { -1.0 }
+    };
+    assert!(ahead(0) > 0.0 && ahead(1) > 0.0, "the first two on the bow");
+    assert!(ahead(2) < ahead(0) && ahead(3) < ahead(1), "the waist's behind them");
+    assert!(units[..4].iter().all(|&i| launch(&sim, i).unwrap().phase == Phase::Tension));
+    assert_eq!(launch(&sim, units[4]).unwrap().phase, Phase::Wait);
+    let mut phases: Vec<Vec<Phase>> = vec![Vec::new(); 5];
+    let mut left = [false; 5];
+    for _ in 0..15 * 90 {
+        sim.step(&idle(), 15);
+        let mut on = Vec::new();
+        for (k, &i) in units.iter().enumerate() {
+            let u = sim.flights()[i];
+            match launch(&sim, i) {
+                Some(l) => {
+                    if phases[k].last() != Some(&l.phase) {
+                        phases[k].push(l.phase);
+                    }
+                    if matches!(l.phase, Phase::Tension | Phase::Shoot) {
+                        assert_eq!(u.speed, 0, "unit {k} moves on the catapult");
+                        let c = sim.catapult(b, l.cat);
+                        let n = 0x8000 as f64 * 32.0 - u.wy as f64;
+                        assert!(
+                            (u.wx as f64 - c.east).abs() < 2.0 && (n - c.north).abs() < 2.0,
+                            "unit {k} off its catapult"
+                        );
+                        on.push(l.cat);
+                    }
+                }
+                None if !left[k] && !phases[k].is_empty() => {
+                    left[k] = true;
+                    assert!(u.speed >= 150, "unit {k} off the catapult at {}", u.speed);
+                }
+                None => {}
+            }
+        }
+        on.sort();
+        assert!(on.windows(2).all(|w| w[0] != w[1]), "two on a catapult: {on:?}");
+    }
+    for (k, p) in phases.iter().enumerate() {
+        let t = p.iter().position(|p| *p == Phase::Tension).expect("on a catapult");
+        assert_eq!(&p[t..], &[Phase::Tension, Phase::Shoot, Phase::Stroke], "unit {k}: {p:?}");
+        assert!(left[k], "unit {k} never launched");
+        let u = sim.flights()[units[k]];
+        assert!(u.alt > 300, "unit {k} not climbing: {u:?}");
+    }
+    assert_eq!(phases[4][0], Phase::Wait);
+}
+
+/// A campaign simulation of a theater with a friendly carrier (the Persian Gulf).
+fn carrier_campaign() -> Sim {
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() })
+}
+
+#[test]
+fn an_ai_asw_flight_finds_its_submarine_and_torpedoes_it() {
+    use stealth_sim::ai_missions::UH60;
+    let mut sim = carrier_campaign();
+    quiet(&mut sim);
+    let carrier = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0x0200 != 0)
+        .expect("a carrier");
+    let o = sim.objects()[carrier];
+    sim.spawn_ai_mission(carrier, UH60, AiTask::Patrol(o.x, o.y), 71, true);
+    sim.start_ai_hunt(5, 71, stealth_sim::asw::HuntTarget::Carrier(carrier), 9);
+    sim.spawn_ai_mission(carrier, UH60, AiTask::Patrol(o.x, o.y), 72, true);
+    sim.start_ai_hunt(5, 72, stealth_sim::asw::HuntTarget::Carrier(carrier), 9);
+    assert_eq!(sim.asw().subs.len(), 1, "one submarine for the mission");
+    assert_eq!(sim.asw().ai_hunts[0].tags, vec![71, 72]);
+    let mut sunk = None;
+    for t in 0..45 * 60 {
+        if run(&mut sim, &idle(), 1)
+            .iter()
+            .any(|e| matches!(e, SimEvent::CampaignSubSunk { tag: 71 }))
+        {
+            sunk = Some(t);
+            break;
+        }
+    }
+    assert!(
+        sunk.is_some_and(|t| t > 180),
+        "not sunk: {:?} {:?}",
+        sim.asw().ai_hunts,
+        sim.asw().subs
+    );
+    assert!(sim.asw().torpedoes.iter().all(|t| t.owner == stealth_sim::asw::AI_OWNER));
+    // The hunt is over: its helicopters fly home.
+    run(&mut sim, &idle(), 2);
+    assert!(sim.asw().ai_hunts.is_empty());
+    for tag in [71, 72] {
+        if let Some(i) = sim.flight_of_tag(tag) {
+            assert!(sim.flights()[i].flags & fflags::RTB != 0);
+        }
+    }
+}
+
+/// An Iskander from 150 km east of Neuburg comes down on it within its flight time and
+/// destroys it.
+#[test]
+fn an_iskander_hits_its_target() {
+    use stealth_sim::strike_missiles::MissileKind;
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let home = find(&sim, 0x401, Some("Neuburg"));
+    let o = sim.objects()[home];
+    let from = (o.x + 9600, o.y);
+    sim.launch_strike_missile(MissileKind::Iskander, from, None, (o.x, o.y), Some(home), 900);
+    let mut hit = None;
+    for s in 0..200 {
+        for e in run(&mut sim, &idle(), 1) {
+            if let SimEvent::StrikeMissileImpact { tag: 900, kills, .. } = e {
+                hit = Some((s, kills));
+            }
+        }
+        if hit.is_some() {
+            break;
+        }
+    }
+    let (secs, kills) = hit.expect("it never came down");
+    assert!((80..130).contains(&secs), "{secs} s for 150 km");
+    assert!(kills >= 1);
+    assert!(sim.objects()[home].flags & oflags::DESTROYED != 0);
+}
+
+/// Over a NASAMS battery an Iskander is not engaged (it is too high and fast for it); a
+/// Patriot battery fires at it.
+#[test]
+fn only_the_patriot_engages_a_ballistic_missile() {
+    use stealth_sim::strike_missiles::MissileKind;
+    for (patriot, want) in [(false, false), (true, true)] {
+        let (_, mut sim) = campaign();
+        quiet(&mut sim);
+        let home = find(&sim, 0x401, Some("Neuburg"));
+        let o = sim.objects()[home];
+        if patriot {
+            sim.place_patriot(o.x + 0x100, o.y);
+        } else {
+            sim.place_nasams(o.x + 0x100, o.y);
+        }
+        let i = sim.launch_strike_missile(
+            MissileKind::Iskander,
+            (o.x + 9600, o.y),
+            None,
+            (o.x, o.y),
+            Some(home),
+            900,
+        );
+        let mut engaged = false;
+        for _ in 0..200 {
+            let ev = run(&mut sim, &idle(), 1);
+            engaged |= sim.ai_missiles().iter().any(|m| m.target == i && m.ground.is_none());
+            if ev.iter().any(|e| {
+                matches!(
+                    e,
+                    SimEvent::StrikeMissileImpact { tag: 900, .. }
+                        | SimEvent::CampaignFlightDestroyed { tag: 900, .. }
+                )
+            }) {
+                break;
+            }
+        }
+        assert_eq!(engaged, want, "patriot {patriot}");
+    }
+}
+
+/// A Kh-101 cruise missile is engaged by a NASAMS battery at its target.
+#[test]
+fn a_nasams_battery_engages_a_cruise_missile() {
+    use stealth_sim::strike_missiles::MissileKind;
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let home = find(&sim, 0x401, Some("Neuburg"));
+    let o = sim.objects()[home];
+    sim.place_nasams(o.x + 0x80, o.y);
+    let i = sim.launch_strike_missile(
+        MissileKind::Kh101,
+        (o.x + 2500, o.y),
+        Some(300),
+        (o.x, o.y),
+        Some(home),
+        901,
+    );
+    let mut engaged = false;
+    for _ in 0..400 {
+        let ev = run(&mut sim, &idle(), 1);
+        engaged |= sim.ai_missiles().iter().any(|m| m.target == i && m.ground.is_none());
+        if ev.iter().any(|e| {
+            matches!(
+                e,
+                SimEvent::StrikeMissileImpact { tag: 901, .. }
+                    | SimEvent::CampaignFlightDestroyed { tag: 901, .. }
+            )
+        }) {
+            break;
+        }
+    }
+    assert!(engaged, "the NASAMS never fired at it");
+}
+
+/// A Tu-95 flies to its launch point and lets its Kh-101s go, then turns home; an Iskander
+/// TEL drives to its firing point and fires.
+#[test]
+fn a_bomber_and_a_tel_launch_their_missiles() {
+    use stealth_sim::aaa::GroundKind;
+    use stealth_sim::strike_missiles::{MissileKind, Salvo};
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let home = find(&sim, 0x401, Some("Neuburg"));
+    let enemy = find(&sim, 0x001, Some("Komarno"));
+    let (t, e) = (sim.objects()[home], sim.objects()[enemy]);
+    let launch = (e.x + (t.x - e.x) / 8, e.y + (t.y - e.y) / 8);
+    let mut aims = [(0, 0); 6];
+    aims[0] = (t.x, t.y);
+    aims[1] = (t.x + 4, t.y);
+    let salvo =
+        Salvo { kind: MissileKind::Kh101, count: 2, aims, objects: [None; 6], tag: 0x7000_0000 };
+    sim.spawn_missile_carrier(enemy, launch, salvo, false);
+    let mut away = false;
+    for _ in 0..30 * 60 {
+        if run(&mut sim, &idle(), 1)
+            .iter()
+            .any(|e| matches!(e, SimEvent::StrikeMissilesAway { tag: 0x7000_0000, count: 2, .. }))
+        {
+            away = true;
+            break;
+        }
+    }
+    assert!(away, "the bomber never fired");
+    // A TEL 2 km from its firing point.
+    let to = (e.x, e.y - 64);
+    let unit = sim.spawn_launcher(GroundKind::IskanderTel, (e.x, e.y), to, false, false);
+    let mut arrived = false;
+    for _ in 0..400 {
+        if run(&mut sim, &idle(), 1)
+            .iter()
+            .any(|ev| matches!(ev, SimEvent::LauncherArrived { unit: u } if *u == unit))
+        {
+            arrived = true;
+            break;
+        }
+    }
+    assert!(arrived, "the TEL never got there");
+    assert_eq!(sim.launcher_at(unit), Some(to));
+    // It sets up with its erector down; told to fire, it raises its missiles first.
+    assert_eq!(sim.units()[unit].aim_el, 0.0);
+    assert_eq!(sim.units()[unit].rounds, 2);
+    let aims = [((t.x, t.y), Some(home)), ((t.x + 4, t.y), None)];
+    let n = sim.fire_launcher(unit, MissileKind::Iskander, &aims, 0x7100_0000);
+    assert_eq!(n, 2);
+    let ev = run(&mut sim, &idle(), 10);
+    assert!(!ev.iter().any(|e| matches!(e, SimEvent::StrikeMissilesAway { .. })), "erecting");
+    assert!(sim.units()[unit].aim_el > 0.5 && sim.units()[unit].aim_el < 1.0);
+    let ev = run(&mut sim, &idle(), 15);
+    assert!(
+        ev.iter()
+            .any(|e| matches!(e, SimEvent::StrikeMissilesAway { tag: 0x7100_0000, count: 2, .. }))
+    );
+    assert_eq!(sim.units()[unit].rounds, 1, "one left, the other on its way");
+    // The first lifted off the erector: just over the TEL, climbing straight up.
+    let [ue, un, _] = sim.units()[unit].metres();
+    let m = (0..sim.flights().len())
+        .find(|&i| sim.ballistic_missile(i))
+        .map(|i| sim.flights()[i])
+        .expect("a missile up");
+    let (me, mn) = (m.wx as f64 * M_PER_WU, (0x10_0000 - m.wy) as f64 * M_PER_WU);
+    assert!((me - ue).hypot(mn - un) < 40.0, "{} m off the TEL", (me - ue).hypot(mn - un));
+    assert!(m.pitch > 0x3000, "pitch {:#x}", m.pitch);
+    run(&mut sim, &idle(), 10);
+    assert_eq!(sim.units()[unit].rounds, 0);
+    // Empty, it lowers its erector and leaves three minutes on.
+    run(&mut sim, &idle(), 60);
+    assert_eq!(sim.units()[unit].aim_el, 0.0);
+    assert!(!sim.units()[unit].gone);
+    run(&mut sim, &idle(), 130);
+    assert!(sim.units()[unit].gone);
+    assert_eq!(sim.launcher_at(unit), None);
+}
+
+/// Metres per world unit.
+const M_PER_WU: f64 = 15.625 / 32.0;
+
+/// A Flamingo launcher raises its rail to the launch angle; the missile leaves along it on its
+/// booster, slowly at first.
+#[test]
+fn a_flamingo_leaves_its_rail() {
+    use stealth_sim::strike_missiles::MissileKind;
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let home = find(&sim, 0x001, Some("Komarno"));
+    let o = sim.objects()[home];
+    let at = (o.x - 3000, o.y);
+    let unit = sim.spawn_launcher(GroundKind::FlamingoLauncher, at, at, true, true);
+    assert!(sim.launcher_loaded(unit));
+    assert_eq!(
+        sim.fire_launcher(unit, MissileKind::Flamingo, &[((o.x, o.y), Some(home))], 0x7200_0000),
+        1
+    );
+    assert!(!sim.launcher_loaded(unit));
+    let mut up = None;
+    for f in 0..20 * 15 {
+        sim.step(&idle(), 15);
+        if let Some(i) = (0..sim.flights().len()).find(|&i| sim.cruise_missile(i)) {
+            up = Some((i, f));
+            break;
+        }
+    }
+    let (i, _) = up.expect("it left");
+    assert!((sim.units()[unit].aim_el - 0.5).abs() < 0.01);
+    let m = sim.flights()[i];
+    let [ue, un, _] = sim.units()[unit].metres();
+    let (me, mn) = (m.wx as f64 * M_PER_WU, (0x10_0000 - m.wy) as f64 * M_PER_WU);
+    assert!((me - ue).hypot(mn - un) < 15.0, "{} m off the launcher", (me - ue).hypot(mn - un));
+    run(&mut sim, &idle(), 1);
+    let m2 = sim.flights()[i];
+    let moved = ((m2.wx - m.wx) as f64).hypot((m2.wy - m.wy) as f64) * M_PER_WU;
+    assert!(moved > 15.0 && moved < 80.0, "{moved} m in its first second");
+    assert!(m2.alt > m.alt);
+    assert_eq!(sim.units()[unit].rounds, 0);
+}
+
+/// A Flamingo leaves on its rocket booster, which burns out and drops away after ten seconds;
+/// it cruises on its turbofan.
+#[test]
+fn a_flamingo_drops_its_booster() {
+    use stealth_sim::strike_missiles::MissileKind;
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let home = find(&sim, 0x001, Some("Komarno"));
+    let o = sim.objects()[home];
+    let i = sim.launch_strike_missile(
+        MissileKind::Flamingo,
+        (o.x - 3000, o.y),
+        None,
+        (o.x, o.y),
+        Some(home),
+        950,
+    );
+    run(&mut sim, &idle(), 5);
+    assert_eq!(sim.strike_missile_motor(i), Some((true, true)));
+    run(&mut sim, &idle(), 7);
+    assert_eq!(sim.strike_missile_motor(i), Some((false, false)));
+}
+
+/// A jet's wingman on a carrier takes a catapult and holds there until its lead is launched,
+/// then follows him off the deck.
+#[test]
+fn a_wingman_launches_after_its_lead() {
+    use stealth_sim::catapult::{AiLaunch, Phase, from_report, report};
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & oflags::CARRIER != 0)
+        .expect("a carrier");
+    let mut p = sim.start_state_at(b);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, F16);
+    run(&mut sim, &p, 20);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Catapult));
+    let i = sim.wingman_of(me).expect("on deck");
+    let l = AiLaunch::decode(sim.flights()[i].cat).expect("on a catapult");
+    assert_eq!(l.phase, Phase::Tension);
+    let (mine, _) = from_report(p.catapult).unwrap();
+    assert_ne!(l.cat, mine, "on his catapult");
+    // He is launched: it runs up and goes.
+    p.catapult = report(mine, Phase::Stroke);
+    run(&mut sim, &p, 10);
+    let u = sim.flights()[i];
+    assert_eq!(u.cat, 0, "still on the catapult");
+    assert!(u.speed >= 150 && u.flags & fflags::DESTROYED == 0);
+}
+
+#[test]
+fn a_bay_jet_starts_its_sortie_with_the_bays_shut() {
+    let (_, mut sim) = campaign();
+    let base = find(&sim, 0x401, Some("Neuburg"));
+    // A sortie with stores on pylons: seen as an open bay.
+    sim.respawn_pilot(0, base, None, Airframe { external_stores: true, ..Default::default() });
+    assert!(sim.bay_doors_open());
+    // The next in an F-22A: shut, and staying so.
+    sim.respawn_pilot(0, base, None, Airframe { raptor: true, ..Default::default() });
+    assert!(!sim.bay_doors_open());
+    assert_eq!(sim.bay_door_anim(), 0);
+    run(&mut sim, &idle(), 2);
+    assert!(!sim.bay_doors_open() && sim.bay_door_anim() == 0);
+}
+
+/// A MANPADS team spots a helicopter hugging the ground much closer than one up against the
+/// sky: low, 2.4 km off, it is left alone; high, it draws a missile (day or night).
+#[test]
+fn a_low_helicopter_slips_past_the_manpads() {
+    use stealth_sim::aaa::SA14;
+    let fired_at = |height: i32| {
+        let (_, mut sim) = campaign();
+        quiet(&mut sim);
+        let from = find(&sim, 0x401, Some("Neuburg"));
+        let to = find(&sim, 0x001, Some("Tabor"));
+        let t = sim.objects()[to];
+        sim.place_defences(t.x, t.y, false, false);
+        let team = *sim.units().iter().find(|u| u.kind == GroundKind::Manpads).expect("MANPADS");
+        let f = sim.spawn_insertion(from, to, 7, 0);
+        run(&mut sim, &idle(), 30);
+        let (relief, hills) = (sim.relief(), sim.hills());
+        let (x, y) = (team.x + 154, team.y);
+        let alt = relief.ground(x, y).max(hills.ground_alt(x, y)) + height;
+        let mut seen = Vec::new();
+        for _ in 0..90 {
+            let u = &mut sim.flights_mut()[f];
+            (u.x, u.y, u.alt) = (x, y, alt);
+            (u.wx, u.wy) = (x << 5, y << 5);
+            run(&mut sim, &idle(), 1);
+            seen.extend(sim.ai_missiles().iter().map(|m| m.spec));
+        }
+        seen.contains(&SA14)
+    };
+    assert!(!fired_at(40), "a missile at the low helicopter");
+    assert!(fired_at(1200), "none at the high one");
+}
+
+/// An outnumbered friendly side's places hold more tanks and MANPADS teams; the enemy's do not.
+#[test]
+fn an_outnumbered_side_garrisons_its_places_stronger() {
+    let count = |extra: u8, blue: bool| {
+        let (_, mut sim) = campaign();
+        quiet(&mut sim);
+        sim.set_blue_garrison(extra);
+        let to = find(&sim, 0x001, Some("Tabor"));
+        let t = sim.objects()[to];
+        sim.place_defences(t.x, t.y, false, blue);
+        let n = |k: GroundKind| sim.units().iter().filter(|u| u.kind == k && !u.destroyed).count();
+        (n(GroundKind::Leopard2) + n(GroundKind::T90), n(GroundKind::Manpads))
+    };
+    let (tanks, manpads) = count(0, true);
+    assert_eq!(count(2, true), (tanks + 2, manpads + 2));
+    assert_eq!(count(2, false), count(0, false));
+}
+
+/// An enemy raid bombs a friendly facility's building (a unit, not a world object).
+#[test]
+fn an_enemy_strike_bombs_a_facility() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let from = find(&sim, 0x001, Some("Tabor"));
+    let o = sim.objects()[find(&sim, 0x401, Some("Neuburg"))];
+    let k = sim.place_structure(GroundKind::AmmoDepot, o.x + 0x60, o.y, true, 0.0).unwrap();
+    assert!(sim.aaa_blue(k));
+    // A raid of several (an AI's bomb hits now and then: `BOMB_PK`).
+    for tag in 58..64 {
+        sim.spawn_unit_strike(from, k, tag, false);
+    }
+    let mut bombs = false;
+    let mut hit = false;
+    for _ in 0..60 * 60 {
+        // (Spec 30: the AI's iron bombs.)
+        bombs |= sim.ai_missiles().iter().any(|m| m.ground == Some(k) && m.spec == 30);
+        let ev = run(&mut sim, &idle(), 1);
+        if ev.iter().any(|e| matches!(e, SimEvent::AaaDestroyed { unit, .. } if *unit == k)) {
+            hit = true;
+            break;
+        }
+    }
+    assert!(bombs, "no bombs at the building");
+    assert!(hit && sim.units()[k].destroyed, "the building stands");
+    sim.set_structure_destroyed(k, false);
+    assert!(!sim.units()[k].destroyed);
+}
+
+/// A facility's grounds are level on the rolling hills (its building stands on them, what hits
+/// it comes down there), and level again where it is moved to; the hills further off are as
+/// they were.
+#[test]
+fn a_facility_stands_on_level_ground() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    sim.set_hills(hills::Hills::from_bytes(vec![255; hills::DIM * hills::DIM]).unwrap());
+    let bare = sim.hills();
+    let m = stealth_sim::aaa::M_PER_MAP;
+    let at = |x: i32, y: i32| (x as f64 * m, (0x8000 - y) as f64 * m);
+    let spread = |h: &hills::Hills, (e, n): (f64, f64), r: f64| {
+        let pts = (0..16).map(|k| {
+            let t = k as f64 * std::f64::consts::TAU / 16.0;
+            h.ground_m(e + t.cos() * r, n + t.sin() * r)
+        });
+        let (lo, hi) = pts.fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        hi - lo
+    };
+    // The steepest of a few spots.
+    let (x, y) = (0..64)
+        .map(|i| (0x2000 + i * 0x97, 0x3000))
+        .max_by(|a, b| {
+            spread(&bare, at(a.0, a.1), 70.0).total_cmp(&spread(&bare, at(b.0, b.1), 70.0))
+        })
+        .unwrap();
+    assert!(spread(&bare, at(x, y), 70.0) > 3.0, "no slope to stand on");
+    let k = sim.place_structure(GroundKind::FuelDepot, x, y, true, 0.0).unwrap();
+    let r = GroundKind::FuelDepot.grounds_m().unwrap();
+    assert!(spread(&sim.hills(), at(x, y), r) < 0.01, "the depot's grounds slope");
+    let far = at(x + 0x400, y + 0x400);
+    assert_eq!(sim.hills().height_m(far.0, far.1), bare.height_m(far.0, far.1));
+    // Moved: level there, the old grounds as they were.
+    let (x2, y2) = (x + 0x200, y);
+    sim.move_structure(k, x2, y2);
+    assert!(spread(&sim.hills(), at(x2, y2), r) < 0.01, "the new grounds slope");
+    let old = at(x, y);
+    assert_eq!(sim.hills().height_m(old.0 + 30.0, old.1), bare.height_m(old.0 + 30.0, old.1));
+}
+
+/// A Patriot battery without power and fuel is offline: it lets the raider through. With just
+/// its power cut it still fights.
+#[test]
+fn an_offline_battery_holds_its_fire() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let (home, _) = raid(&mut sim);
+    let o = sim.objects()[home];
+    sim.place_patriot(o.x + 0x100, o.y);
+    for k in 0..sim.units().len() {
+        sim.set_unit_cut(k, stealth_sim::aaa::CUT_POWER | stealth_sim::aaa::CUT_FUEL);
+    }
+    let mut seen = Vec::new();
+    assert!(!until_down(&mut sim, 8, 20 * 60, &mut seen));
+    assert!(seen.is_empty(), "{seen:?}");
+    for k in 0..sim.units().len() {
+        sim.set_unit_cut(k, stealth_sim::aaa::CUT_POWER);
+    }
+    assert!(until_down(&mut sim, 8, 40 * 60, &mut seen), "the Patriots never got it");
+}
+
+/// An enemy SAM site without power and fuel lets the helicopters by.
+#[test]
+fn an_offline_sam_site_lets_helicopters_by() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let from = find(&sim, 0x401, Some("Neuburg"));
+    let to = find(&sim, 0x001, Some("Tabor"));
+    let (a, b) = (sim.objects()[from], sim.objects()[to]);
+    let site = &mut sim.objects_mut()[3];
+    site.unit_type = 7;
+    site.x = (a.x + b.x) / 2;
+    site.y = (a.y + b.y) / 2;
+    site.flags = 0;
+    sim.set_site_offline(3, true);
+    for n in 0..4 {
+        sim.spawn_insertion(from, to, 100 + n, n as usize);
+    }
+    for _ in 0..20 * 60 {
+        for e in run(&mut sim, &idle(), 1) {
+            assert!(!matches!(e, SimEvent::CampaignFlightDestroyed { .. }), "{e:?}");
+        }
+    }
+    sim.set_site_offline(3, false);
+    assert_eq!(sim.objects()[3].flags & oflags::OFFLINE, 0);
+}
+
+

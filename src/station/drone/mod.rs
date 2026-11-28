@@ -12,17 +12,20 @@
 //!   set the selected waypoint's height. The map shows the aircraft and drones in the air with
 //!   their heights, to put an interceptor where it will meet one.
 //! * The selected drone's camera (`feed`): in the map's picture in picture, on the main screen
-//!   with MAIN (one camera, `trackcam`: one place at a time). Its TGP: the stick slews it over
-//!   the ground (TRACK holds it on a point, SLAVE puts it back on the next waypoint), brackets
-//!   on the enemy air defences the drone sees. Flown by hand (MAN, the map's MANUAL): the main
-//!   screen shows the view ahead with a flight display, the stick and throttle fly it. An
-//!   interceptor has only the view ahead: it marks the aircraft in front and the one it locked
-//!   on to (the drone then steers itself, the throttle closes in).
+//!   with MAIN (one camera, `trackcam`: one place at a time). Its TGP: the stick and the slew
+//!   keys (the numeric keypad) slew it over the ground (TRACK holds it on a point, SLAVE puts
+//!   it back on the next waypoint), brackets on the enemy air defences the drone sees. Flown by
+//!   hand (MAN, the map's MANUAL, or the stick moved while looking ahead): the main screen
+//!   shows the view ahead with a flight display, the stick and throttle fly it. An
+//!   interceptor has only the view ahead: it marks the aircraft in front; fire locks on to the
+//!   one nearest its flight path marker (the drone then steers itself, the throttle closes
+//!   in), fire again lets go.
 //! * The drone list (`list`, the screen top right): each drone's battery.
 
 mod feed;
 mod list;
 mod map;
+pub(crate) mod scene;
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
@@ -66,6 +69,10 @@ const SLEW: f32 = 0.6;
 const ZOOM_REPEAT: f32 = 0.35;
 /// Seconds between the stick's commands to a drone flown by hand.
 const FLY_PERIOD: f32 = 0.06;
+/// The stick moved this far takes a drone on auto over by hand (the arrow keys move it about
+/// 0.7), again no sooner than `TAKE_OVER_WAIT` (s) while the command goes through.
+const TAKE_OVER: f32 = 0.3;
+const TAKE_OVER_WAIT: f32 = 0.5;
 /// The keyboard's throttle keys move it this fast (of full, a second).
 const THROTTLE_KEYS: f32 = 0.5;
 /// The stick a drone is flown by eases to where it is held this fast (of full, a second): the
@@ -129,6 +136,10 @@ pub struct DroneUi {
     /// The throttle (0..1) for a drone flown by hand.
     pub throttle: f32,
     fly: (f32, [f32; 4]),
+    /// Seconds before the stick may take a drone over again.
+    take_wait: f32,
+    /// The drone last seen flown by hand (its id).
+    by_hand: Option<u16>,
     /// The stick (roll, pitch) and the rudder as eased to where they are held.
     eased: [f32; 3],
     /// A message (a refused command) and how long it shows yet (s).
@@ -141,6 +152,13 @@ pub struct DroneUi {
     /// `--drone-launch`: drones launched, and those selected.
     tested: u8,
     test_picked: Vec<u16>,
+    /// Fire was pressed (`station::hand_controller`): the selected interceptor locks on, or
+    /// lets go of its lock.
+    pub(super) fire: bool,
+    /// A launch sent: the drones in the air then (the new one is selected once it is up).
+    launching: Option<Vec<u16>>,
+    /// The selected drone was lost (the feed shows NO SIGNAL until another is selected).
+    pub lost: bool,
 }
 
 impl Default for DroneUi {
@@ -156,6 +174,8 @@ impl Default for DroneUi {
             cams: Vec::new(),
             throttle: 0.5,
             fly: (0.0, [0.0; 4]),
+            take_wait: 0.0,
+            by_hand: None,
             eased: [0.0; 3],
             note: None,
             placed: false,
@@ -163,6 +183,9 @@ impl Default for DroneUi {
             stick_moved: false,
             tested: 0,
             test_picked: Vec::new(),
+            fire: false,
+            launching: None,
+            lost: false,
         }
     }
 }
@@ -249,8 +272,9 @@ fn expo(v: f32) -> f32 {
     v.signum() * ((1.0 - STICK_EXPO) * a + STICK_EXPO * a * a * a)
 }
 
-/// The stick and the throttle: a drone flown by hand follows them, else the stick slews the
-/// selected drone's camera over the ground.
+/// The stick and the throttle. Looking ahead, the stick flies the drone (one on auto is taken
+/// over by hand when it moves); on the TGP it slews the camera over the ground (a drone flown
+/// by hand meanwhile holds its attitude), as the slew keys (the numeric keypad) always do.
 fn stick(
     manning: Option<Res<Manning>>,
     combat: Option<Res<Combat>>,
@@ -270,12 +294,23 @@ fn stick(
     ui.throttle = (ui.throttle + controls.console_throttle * THROTTLE_KEYS * dt).clamp(0.0, 1.0);
     let uavs = center_uavs(&combat, &m);
     let Some(u) = selected(&ui, &uavs) else { return };
-    let dead = |v: f32| if v.abs() < 0.04 { 0.0 } else { v };
-    let (roll, pitch) = (dead(controls.roll), dead(controls.pitch));
     let forward = forward(&ui, u);
+    ui.take_wait -= dt;
+    let moved = [controls.roll, controls.pitch, controls.yaw].iter().any(|v| v.abs() > TAKE_OVER);
+    if forward && u.mode == UavMode::Auto && moved && ui.take_wait <= 0.0 {
+        ui.take_wait = TAKE_OVER_WAIT;
+        c.actions.push(Action::Station(StationCmd::Manual { uav: u.id, on: true }));
+    }
+    // Just taken over: the throttle goes on where the drone had it (no jump).
+    let by_hand = (u.mode == UavMode::Manual).then_some(u.id);
+    if by_hand.is_some() && ui.by_hand != by_hand {
+        ui.throttle = u.ctrl[2];
+    }
+    ui.by_hand = by_hand;
     if u.mode == UavMode::Manual {
         let step = STICK_EASE * dt;
-        let axes = [controls.roll, controls.pitch, controls.yaw].map(expo);
+        let stick = if forward { [controls.roll, controls.pitch, controls.yaw] } else { [0.0; 3] };
+        let axes = stick.map(expo);
         for (e, v) in ui.eased.iter_mut().zip(axes) {
             *e += (v - *e).clamp(-step, step);
         }
@@ -295,11 +330,18 @@ fn stick(
                 throttle: ui.throttle,
             }));
         }
+    } else {
+        ui.eased = [0.0; 3];
+    }
+    // The TGP: the slew keys and the stick move the point it holds across the picture (finer
+    // zoomed in).
+    if forward {
         return;
     }
-    ui.eased = [0.0; 3];
-    // The TGP: the stick moves the point it holds across the picture (finer zoomed in).
-    if (roll == 0.0 && pitch == 0.0) || forward {
+    let dead = |v: f32| if v.abs() < 0.04 { 0.0 } else { v };
+    let stick = Vec2::new(dead(controls.roll), dead(controls.pitch));
+    let slew = (controls.console_slew + stick).clamp(Vec2::splat(-1.0), Vec2::ONE);
+    if slew == Vec2::ZERO {
         return;
     }
     let id = u.id;
@@ -311,7 +353,7 @@ fn stick(
     let right = DVec2::new(-ahead.y, ahead.x);
     let range = (look - eye).length().max(20.0) + u.pos[2] / M_PER_MAP;
     let k = range * SLEW as f64 / crate::mfd::cam_magnification(cam.zoom) as f64 * dt as f64;
-    let moved = look + (right * roll as f64 + ahead * pitch as f64) * k;
+    let moved = look + (right * slew.x as f64 + ahead * slew.y as f64) * k;
     ui.cam_mut(id).track = Some(moved);
 }
 
@@ -361,6 +403,7 @@ fn input(
     // A drone gone: no longer selected, its camera and edits forgotten.
     if ui.selected.is_some() && selected(&ui, &uavs).is_none() {
         ui.selected = None;
+        ui.lost = true;
         if ui.plan.is_none() {
             ui.wp = None;
         }
@@ -369,6 +412,13 @@ fn input(
     ui.cams.retain(|(id, _)| ids.contains(id));
     if ui.edit.as_ref().is_some_and(|(id, _)| !ids.contains(id)) {
         ui.edit = None;
+    }
+    // The drone just launched is selected (its camera on the main screen).
+    if let Some(before) = &ui.launching
+        && let Some(&id) = ids.iter().find(|id| !before.contains(id))
+    {
+        ui.launching = None;
+        select(&mut ui, &uavs, id, &mut send);
     }
     for ConsoleButton(k) in keys.read() {
         match *k {
@@ -405,6 +455,17 @@ fn input(
                 }
             }
             _ => {}
+        }
+    }
+    // Fire (the keyboard's, the stick's trigger, a gamepad's): the selected interceptor locks
+    // on to the aircraft nearest its flight path marker, or lets go.
+    if std::mem::take(&mut ui.fire) {
+        match selected(&ui, &uavs) {
+            Some(u) if u.kind.hunter() => {
+                send(StationCmd::UavLock { uav: u.id, on: u.lock.is_none() })
+            }
+            Some(_) => {}
+            None => ui.say("Select a drone first"),
         }
     }
     for d in drags.read() {
@@ -539,6 +600,7 @@ fn select(ui: &mut DroneUi, uavs: &[Uav], id: u16, send: &mut impl FnMut(Station
         send(StationCmd::Manual { uav: u.id, on: false });
     }
     ui.selected = Some(id);
+    ui.lost = false;
     ui.wp = None;
     ui.edit = None;
 }
@@ -673,7 +735,7 @@ fn press(
         }
         B::NewDrone => {
             let stock = sim.uav_stock(m.unit);
-            let kind = [UavKind::Stork, UavKind::Fp2, UavKind::Interceptor]
+            let kind = UavKind::ALL
                 .into_iter()
                 .find(|k| stock[k.stock_index()] > 0)
                 .unwrap_or(UavKind::Stork);
@@ -684,7 +746,7 @@ fn press(
         B::Kind(kind) => {
             if let Some(p) = ui.plan.as_mut() {
                 p.kind = kind;
-                // A surveillance drone or an interceptor loiters where an attack drone would
+                // A surveillance drone or a hunter loiters where an attack drone would
                 // terminate.
                 for w in &mut p.route {
                     if kind != UavKind::Fp2 && w.kind == WpKind::Terminate {
@@ -701,6 +763,7 @@ fn press(
                 return;
             }
             send(StationCmd::Launch { kind: p.kind, route: p.route });
+            ui.launching = Some(uavs.iter().map(|u| u.id).collect());
             ui.plan = None;
             ui.wp = None;
         }
@@ -843,6 +906,7 @@ fn test_aid(
         .map(|k| match k {
             "fp2" => UavKind::Fp2,
             "int" => UavKind::Interceptor,
+            "x12" => UavKind::X12,
             _ => UavKind::Stork,
         })
         .collect();
@@ -859,7 +923,7 @@ fn test_aid(
                 .min_by(|a, b| dist((a.x, a.y)).total_cmp(&dist((b.x, b.y))))
         };
         let target = match kind {
-            UavKind::Interceptor => {
+            UavKind::Interceptor | UavKind::X12 => {
                 Some(air().map_or((home.0, home.1 - (3000.0 / M_PER_MAP) as i32), |f| (f.x, f.y)))
             }
             UavKind::Fp2 => sim
@@ -877,12 +941,14 @@ fn test_aid(
         };
         let Some(t) = target else { return };
         let alt = match (kind, air()) {
-            (UavKind::Interceptor, Some(f)) => (f.alt as f64 * crate::world::WU) as f32,
+            (UavKind::Interceptor | UavKind::X12, Some(f)) => {
+                (f.alt as f64 * crate::world::WU) as f32
+            }
             _ => kind.perf().altitude as f32,
         };
         let route = match kind {
             UavKind::Fp2 => vec![UavWp { x: t.0, y: t.1, alt, kind: WpKind::Terminate }],
-            UavKind::Stork | UavKind::Interceptor => {
+            UavKind::Stork | UavKind::Interceptor | UavKind::X12 => {
                 // How much of the way back from the target: 4.5 km of it, an interceptor's
                 // all but 3 km from the center.
                 let d = dist(t).max(1.0);
@@ -914,6 +980,7 @@ fn test_aid(
     {
         ui.test_picked.push(u.id);
         ui.selected = Some(u.id);
+        ui.lost = false;
         let (x, y) = u.map();
         ui.centre = DVec2::new(x as f64, y as f64);
         if std::env::args().any(|a| a == "--drone-manual" || a == "--drone-forward") {

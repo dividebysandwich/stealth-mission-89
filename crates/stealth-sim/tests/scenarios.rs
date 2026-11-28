@@ -545,6 +545,74 @@ fn aim9_shot(d: &Data, weather: Weather) -> bool {
     killed
 }
 
+/// The Crimean bridge's arches (Ukraine models 114 road, 115 rail) are strike targets: the
+/// generator picks them as bridges, and a bomb on one wrecks that arch alone, drawn in its own
+/// wrecked state.
+#[test]
+fn kerch_bridge_arches_are_strike_targets() {
+    let d = data();
+    let arches = [114usize, 115];
+    let mut found = Vec::new();
+    for s in 1..3000u16 {
+        let m = mission(d, 9, s, 0);
+        let t = m.primary.object_index as usize;
+        let shape = m.world.objects[t].shape();
+        if m.primary.mission_type == 2
+            && arches.contains(&shape)
+            && !found.iter().any(|(f, _): &(Mission, u16)| {
+                f.world.objects[f.primary.object_index as usize].shape() == shape
+            })
+        {
+            found.push((m, s));
+            if found.len() == arches.len() {
+                break;
+            }
+        }
+    }
+    assert_eq!(found.len(), arches.len(), "no strikes on both of the Kerch bridge's arches");
+    // The remake theaters' tiles are not in the sim tables (the host adds them).
+    let ron = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/theaters/ukraine.ron"),
+    );
+    let tiles = TheaterTiles::read_ron(&ron.expect("ukraine.ron")).expect("ukraine tiles");
+    let sd = d.sim.with_theater(9, || tiles);
+    for (m, seed) in found {
+        let t = m.primary.object_index as usize;
+        let shape = m.world.objects[t].shape() as i32;
+        let cat = (m.world.shape_class[shape as usize] & 0xF) as i32;
+        let w = [7, 8, 10, 14, 15]
+            .into_iter()
+            .find(|&w| d.sim.compat_cat(w, cat) > 0)
+            .expect("a weapon for bridges");
+        let mut sim = Sim::new(&sd, &m);
+        sim.set_training(true);
+        let o = sim.objects()[t];
+        sim.set_bay(0, w, 2);
+        sim.select_bay(0);
+        let mut p = player_at(o.x, o.y, 500, 0, 0);
+        p.cmd.toggle_bay = true;
+        for _ in 0..4 {
+            sim.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        p.cmd.fire = true;
+        let mut killed = false;
+        let mut wrecks = Vec::new();
+        for _ in 0..15 * 10 {
+            for e in sim.step(&p, 15) {
+                match e {
+                    SimEvent::GroundDestroyed { object, .. } if object == t => killed = true,
+                    SimEvent::TileDestroyed(rec) => wrecks.push(rec.shape),
+                    _ => {}
+                }
+            }
+            p.cmd = Commands::default();
+        }
+        assert!(killed && sim.objectives().primary_done, "seed {seed}: arch {shape} not destroyed");
+        assert_eq!(wrecks, [shape | 0x100], "seed {seed}: only the arch, in its own wreck state");
+    }
+}
+
 /// Retarded bomb dropped straight onto the primary: kill iff compat << 6 / (diff + 2) > distance.
 #[test]
 fn bomb_vs_target_uses_effectiveness_table() {
@@ -766,24 +834,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0xe4c42d76653b6222,
-        0x1c3fcb84f80bfa30,
-        0x134bca4247602e4f,
-        0x88068b2165707817,
-        0xcd276dd882025212,
-        0xc5b78e983d55f096,
-        0x7f11f7d9ab15ba0f,
-        0x5bc6fd3f658fbc52,
-        0x628a115f2c730002,
-        0x97e7952527c7c5cb,
-        0xd2e319e5ab3674ba,
-        0xbfd9008c751fc555,
-        0x9ccfe95278bcdaf3,
-        0xde82fbd0f5accb8c,
-        0xc6b008d981eb59bd,
-        0x6715e4d7d0a3c0a7,
-        0xe3fb71c98c76869d,
-        0xb0e4c10af20480bd,
+        0xc5752eb9af4508c8,
+        0x053073f4da6e55a8,
+        0x231b23dccad3fe8d,
+        0xc41f9019a79897c3,
+        0x54d57b12cf940243,
+        0xf1cba1fd2463a583,
+        0xcc30827233467ec6,
+        0xdd97735445be8c87,
+        0x406f075634ae9efb,
+        0x3c7393511e442b72,
+        0xe4d0e709bfd47e45,
+        0x7a5d03b8dbc378c6,
+        0xbc78411ef587061d,
+        0xf533264e11715c81,
+        0xcd4bfa3ed2b5fcde,
+        0x4e6bc1407bd2f7bb,
+        0x35f71691fa4e0812,
+        0x8f4f7acd72f047ce,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -1758,6 +1826,10 @@ fn visual_range_follows_the_light() {
 }
 
 fn aaa_mission(d: &Data) -> (Mission, Sim) {
+    aaa_mission_with(d, SimOptions::default())
+}
+
+fn aaa_mission_with(d: &Data, opts: SimOptions) -> (Mission, Sim) {
     let s = MissionSettings {
         theater: 3,
         roe: 2,
@@ -1767,14 +1839,24 @@ fn aaa_mission(d: &Data) -> (Mission, Sim) {
         ..Default::default()
     };
     let m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(0x4321)).unwrap();
-    let sim = Sim::with_options(&d.sim, &m, SimOptions { air_defence: true, ..Default::default() });
+    let sim = Sim::with_options(&d.sim, &m, SimOptions { air_defence: true, ..opts });
     (m, sim)
 }
 
 /// One unit of `kind` in a sandbox, the player hovering `north` map units north of it.
 fn aaa_duel(kind: aaa::GroundKind, north: i32, alt: u16, light: u8) -> Vec<SimEvent> {
+    aaa_duel_with(SimOptions::default(), kind, north, alt, light)
+}
+
+fn aaa_duel_with(
+    opts: SimOptions,
+    kind: aaa::GroundKind,
+    north: i32,
+    alt: u16,
+    light: u8,
+) -> Vec<SimEvent> {
     let d = data();
-    let (m, mut sim) = aaa_mission(d);
+    let (m, mut sim) = aaa_mission_with(d, opts);
     let (x, y) = sandbox(&mut sim, &m);
     sim.set_visual_light(Some(light));
     let unit = aaa::GroundUnit {
@@ -1790,6 +1872,7 @@ fn aaa_duel(kind: aaa::GroundKind, north: i32, alt: u16, light: u8) -> Vec<SimEv
         rounds: 0,
         fine: None,
         gone: false,
+        cut: 0,
     };
     *sim.units_mut() = vec![unit];
     let p = player_at(x, y - north, alt, 0x4000, 0);
@@ -1849,6 +1932,16 @@ fn s60_bursts_flak() {
     assert!(ev.iter().any(|e| matches!(e, SimEvent::Flak { .. })));
 }
 
+/// The ZSU-57-2 fires the S-60's shells, two at a time.
+#[test]
+fn zsu572_bursts_flak_in_pairs() {
+    let flak = |k| {
+        aaa_duel(k, 160, 8000, 255).iter().filter(|e| matches!(e, SimEvent::Flak { .. })).count()
+    };
+    let (zsu572, s60) = (flak(aaa::GroundKind::Zsu572), flak(aaa::GroundKind::S60));
+    assert!(zsu572 > s60 * 3 / 2, "ZSU-57-2 {zsu572}, S-60 {s60}");
+}
+
 #[test]
 fn manpads_need_to_see_the_player() {
     let fired = |ev: &[SimEvent]| {
@@ -1858,6 +1951,32 @@ fn manpads_need_to_see_the_player() {
     // 3 km away at 2000 ft: by day the team sees and fires, on a moonless night it does not.
     assert!(fired(&aaa_duel(aaa::GroundKind::Manpads, 192, 2000, 255)));
     assert!(!fired(&aaa_duel(aaa::GroundKind::Manpads, 192, 2000, 0)));
+}
+
+/// The crews spot a helicopter by eye much closer in than a jet, the lower the closer, the
+/// RAH-66 closer still, and closer by night.
+#[test]
+fn low_helicopters_get_close_unseen() {
+    let heli = SimOptions { helicopter: true, ..Default::default() };
+    let comanche = SimOptions { gunship: true, comanche: true, ..heli.clone() };
+    let flak = |ev: &[SimEvent]| ev.iter().any(|e| matches!(e, SimEvent::Flak { .. }));
+    let fired = |ev: &[SimEvent]| {
+        ev.iter()
+            .any(|e| matches!(e, SimEvent::MissileLaunched { launcher: Launcher::Manpads(0), .. }))
+    };
+    let s60 = aaa::GroundKind::S60;
+    // 3 km from an S-60 at 100 ft by day: a jet draws flak, a helicopter not until it climbs.
+    assert!(flak(&aaa_duel(s60, 192, 100, 255)));
+    assert!(!flak(&aaa_duel_with(heli.clone(), s60, 192, 100, 255)));
+    assert!(flak(&aaa_duel_with(heli.clone(), s60, 192, 1000, 255)));
+    // 1.5 km at 50 ft: the helicopter is seen, the RAH-66 not; by night neither.
+    assert!(flak(&aaa_duel_with(heli.clone(), s60, 96, 50, 255)));
+    assert!(!flak(&aaa_duel_with(comanche.clone(), s60, 96, 50, 255)));
+    assert!(!flak(&aaa_duel_with(heli.clone(), s60, 96, 50, 85)));
+    // A MANPADS team 3 km away fires at one up at 2000 ft, not at one down at 100.
+    let manpads = aaa::GroundKind::Manpads;
+    assert!(fired(&aaa_duel_with(heli.clone(), manpads, 192, 2000, 255)));
+    assert!(!fired(&aaa_duel_with(heli, manpads, 192, 100, 255)));
 }
 
 /// The scripted ten-minute flights with the air defences, in every theater.
@@ -1894,6 +2013,7 @@ fn flak_leads_a_moving_target() {
         rounds: 0,
         fine: None,
         gone: false,
+        cut: 0,
     };
     *sim.units_mut() = vec![unit];
     let mut misses = Vec::new();
@@ -1954,6 +2074,59 @@ fn photo_cue_guides_to_the_recon_target() {
     }
     assert!(sim.objectives().primary_done);
     assert_eq!(sim.targeting().photo, None);
+}
+
+/// The F-14's TARPS camera (and the A-6's) has no camera page and needs no lock: every press
+/// takes a frame, and the recon target in the camera's view is photographed.
+#[test]
+fn a_fixed_camera_photographs_without_page_or_lock() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { tomcat: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    sim.set_training(true);
+    let (cx, cy) = sandbox(&mut sim, &m);
+    place_site(&mut sim, 5, 0, cx, cy - 200);
+    sim.target_slots_mut()[0] = TargetSlot { mission_type: 1, object: 5, base: 0, code: 0x12 };
+    let camera = sim.weapon_types().iter().position(|w| w.spec == -1).unwrap();
+    sim.set_bay(0, camera as i32, 1);
+    sim.select_bay(0);
+    let mut p = player_at(cx, cy, 1000, 0, 300);
+    p.cmd.toggle_bay = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    for _ in 0..30 {
+        sim.step(&p, 15);
+    }
+    let mut frames = 0;
+    for _ in 0..3 {
+        p.cmd.fire = true;
+        for e in sim.step(&p, 15) {
+            frames += matches!(e, SimEvent::PhotoTaken { .. }) as i32;
+        }
+        p.cmd.fire = false;
+        for _ in 0..6 {
+            sim.step(&p, 15);
+        }
+    }
+    assert_eq!(frames, 3, "a frame each press, no camera page, no lock");
+    assert!(sim.objectives().primary_done, "the target in view photographed");
+    // The back seat's camera button: a frame whatever is selected (here a Sidewinder), none
+    // without a camera aboard.
+    sim.set_bay(1, 0, 2);
+    sim.select_bay(1);
+    let mut photo = |sim: &mut Sim| {
+        p.cmd = Commands { photo: true, ..Default::default() };
+        let taken = sim.step(&p, 15).iter().any(|e| matches!(e, SimEvent::PhotoTaken { .. }));
+        p.cmd = Commands::default();
+        for _ in 0..6 {
+            sim.step(&p, 15);
+        }
+        taken
+    };
+    assert!(photo(&mut sim), "the camera button with a Sidewinder selected");
+    sim.set_bay(0, 0, 2);
+    assert!(!photo(&mut sim), "no camera aboard");
 }
 
 /// A Maverick fired from 3000 ft at a target `range` map units northeast (classic guidance
@@ -2029,8 +2202,9 @@ fn launch_zone_predicts_maverick_hits() {
 }
 
 /// Anti-ship store `w` (3 Penguin, 4 Harpoon) fired level from 1000 ft at a ship `range` map
-/// units northeast, locked on the display: the launch zone at the shot and whether it hit.
-fn ship_shot(guided: bool, w: i32, range: i32) -> (dlz::LaunchZone, bool) {
+/// units northeast, locked on the display: the launch zone at the shot, whether it hit and
+/// whether the lock was valid as it was fired.
+fn ship_shot(guided: bool, w: i32, range: i32) -> (dlz::LaunchZone, bool, bool) {
     let d = data();
     let (m, mut sim, ship) = (0..8)
         .flat_map(|th| (0..8u16).map(move |k| (th, k)))
@@ -2061,6 +2235,7 @@ fn ship_shot(guided: bool, w: i32, range: i32) -> (dlz::LaunchZone, bool) {
         p.cmd = Commands::default();
     }
     let zone = sim.launch_zone().expect("launch zone");
+    let locked = sim.targeting().lock_valid;
     p.cmd.fire = true;
     let mut hit = false;
     for _ in 0..15 * 240 {
@@ -2071,7 +2246,7 @@ fn ship_shot(guided: bool, w: i32, range: i32) -> (dlz::LaunchZone, bool) {
         }
         p.cmd = Commands::default();
     }
-    (zone, hit)
+    (zone, hit, locked)
 }
 
 #[test]
@@ -2080,15 +2255,21 @@ fn launch_zone_predicts_anti_ship_hits() {
         for w in [3, 4] {
             let mut hits = 0;
             for range in (1..=12).map(|k| k * 100) {
-                let (z, hit) = ship_shot(guided, w, range);
+                let (z, hit, locked) = ship_shot(guided, w, range);
                 assert!(z.at_lock && z.zone.is_some(), "guided {guided} w {w}: {z:?}");
                 assert!((z.range - range).abs() <= range / 10 + 2, "{z:?}");
                 // Classic missiles fired from close in may dive into the water by the ship and
                 // hit it with the blast, which the zone does not count on; at the far edge
                 // (the zone takes the ship as standing still) they may dive in short of it.
+                // Close in, the ship is below the HUD's lock oval of a jet flying level: the
+                // classic lock is not valid and the missile flies on unguided (the zone goes by
+                // the missile's flight alone).
                 let far_edge = z.zone.is_some_and(|(_, hi)| (hi - range).abs() < 40);
+                let unguided = !guided && !locked && !hit;
                 assert!(
-                    z.in_zone() == hit || (!guided && (hit && z.too_close() || far_edge)),
+                    z.in_zone() == hit
+                        || unguided
+                        || (!guided && (hit && z.too_close() || far_edge)),
                     "guided {guided} w {w} range {range}: {z:?} hit {hit}"
                 );
                 hits += hit as i32;
@@ -2485,6 +2666,106 @@ fn hellfire_launch_zone_at_the_spot() {
     }
 }
 
+/// A Hellfire hits a target standing on the rolling hills: it flies at the target where it
+/// stands, not at the flat world under the hill (it used to fly into the hillside short of it).
+/// The launch zone reaches it there too.
+#[test]
+fn hellfire_hits_a_target_on_the_hills() {
+    use stealth_sim::hills::{DIM, Hills};
+    for guided in [false, true] {
+        let (mut sim, mx, my, mut p) = helicopter(true, guided);
+        let hills = Hills::from_bytes(vec![255; DIM * DIM]).unwrap();
+        sim.set_hills(hills.clone());
+        // A target 2-3 km out on a hill at least 50 m up, the hovering helicopter 150 m over
+        // it with the missile's way there clear of the hills.
+        let up = (150.0 / (512_000.0 / 1_048_576.0)) as i32;
+        let clear = |(tx, ty): (i32, i32), hover: i32, g: i32| {
+            (0..=90).all(|k| {
+                let t = k as f64 / 100.0;
+                let x = mx + ((tx - mx) as f64 * t).round() as i32;
+                let y = my + ((ty - my) as f64 * t).round() as i32;
+                let z = (hover - 20) as f64 + (g - hover + 20) as f64 * t;
+                hills.ground_alt(x, y) as f64 + 20.0 <= z
+            })
+        };
+        let (tx, ty, hover) = (0..64)
+            .flat_map(|k| (0..8).map(move |d| (k, d)))
+            .find_map(|(k, d)| {
+                let a = std::f64::consts::TAU * d as f64 / 8.0;
+                let r = 128.0 + k as f64;
+                let (tx, ty) = (mx + (r * a.sin()) as i32, my - (r * a.cos()) as i32);
+                let g = hills.ground_alt(tx, ty);
+                let hover = g.max(hills.ground_alt(mx, my)) + up;
+                (g >= 100 && clear((tx, ty), hover, g)).then_some((tx, ty, hover))
+            })
+            .expect("a target on a hill in the clear");
+        {
+            let o = &mut sim.objects_mut()[5];
+            o.x = tx;
+            o.y = ty;
+            o.flags = 0;
+        }
+        let heading = ((tx - mx) as f64).atan2((my - ty) as f64) / std::f64::consts::TAU * 65536.0;
+        p.heading = (heading.round() as i32 & 0xFFFF) as u16;
+        p.altitude = hover as u16;
+        p.height = (hover - hills.ground_alt(mx, my)) as u16;
+        p.hud_mode = HudMode::Gnd;
+        p.pod = Some(PodAim { heading: p.heading, pitch: -0x100, ground: Some((tx, ty)) });
+        sim.step(&p, 15);
+        let z = sim.launch_zone().expect("a launch zone");
+        assert!(z.in_zone(), "guided {guided}: {z:?}");
+        p.cmd.fire = true;
+        // The hit's burst (kind 0x10) at the target, not a ground impact's (-6) on the way.
+        let mut bursts = Vec::new();
+        for _ in 0..15 * 60 {
+            for e in sim.step(&p, 15) {
+                if let SimEvent::Explosion { x, y, kind, .. } = e {
+                    bursts.push((x - tx, y - ty, kind));
+                }
+            }
+            p.cmd = Commands::default();
+        }
+        assert_eq!(bursts.first(), Some(&(0, 0, 0x10)), "guided {guided}: {bursts:?}");
+    }
+}
+
+/// A classic-guidance Hellfire fired from a low hover hits at short and long range alike, its
+/// launch zone saying so: it used to aim up to a map unit under the target (the height
+/// difference rounded down) and fly into the ground short of it.
+#[test]
+fn classic_hellfire_hits_from_a_low_hover() {
+    for alt in [20u16, 122, 250] {
+        for r in [30, 100, 200, 300] {
+            let (mut sim, mx, my, mut p) = helicopter(true, false);
+            let (tx, ty) = (mx + r, my - r);
+            {
+                let o = &mut sim.objects_mut()[5];
+                o.x = tx;
+                o.y = ty;
+                o.flags = 0;
+            }
+            p.altitude = alt;
+            p.height = alt;
+            p.hud_mode = HudMode::Gnd;
+            p.pod = Some(PodAim { heading: 0x2000, pitch: -0x100, ground: Some((tx, ty)) });
+            sim.step(&p, 15);
+            let z = sim.launch_zone().expect("a launch zone");
+            assert!(z.in_zone(), "{alt} up, {r} out: {z:?}");
+            p.cmd.fire = true;
+            let mut bursts = Vec::new();
+            for _ in 0..15 * 60 {
+                for e in sim.step(&p, 15) {
+                    if let SimEvent::Explosion { x, y, kind, .. } = e {
+                        bursts.push((x - tx, y - ty, kind));
+                    }
+                }
+                p.cmd = Commands::default();
+            }
+            assert_eq!(bursts.first(), Some(&(0, 0, 0x10)), "{alt} up, {r} out: {bursts:?}");
+        }
+    }
+}
+
 /// With realistic guidance a Hellfire leaves the rail along the aircraft's nose and flies on
 /// straight for 1 s before turning onto the spot (it can be lobbed); here 30 degrees off the
 /// nose, in its seeker's view.
@@ -2559,6 +2840,26 @@ fn pod_designates_a_ground_point() {
     p.cmd.designate_at = Some((mx + 303, my - 297));
     sim.step(&p, 15);
     assert_eq!(sim.targeting().ground, Some(o));
+}
+
+/// The mission's own placed target (object 1 or 2, say a column of T-72s) is locked when the
+/// pod designates it, as any other object is, not the plain ground under it.
+#[test]
+fn pod_designates_the_missions_placed_target() {
+    let (mut sim, mx, my, mut p) = helicopter(true, true);
+    {
+        let ob = &mut sim.objects_mut()[1];
+        ob.x = mx + 300;
+        ob.y = my - 300;
+        ob.flags = 0;
+    }
+    p.altitude = 500;
+    p.height = p.altitude;
+    p.hud_mode = HudMode::Gnd;
+    p.pod = Some(PodAim { heading: 0x2000, pitch: -0x100, ground: Some((mx + 302, my - 298)) });
+    p.cmd.designate_at = Some((mx + 302, my - 298));
+    sim.step(&p, 15);
+    assert_eq!(sim.targeting().ground, Some(1));
 }
 
 /// Slewing the pod moves the launch zone's target with it (the SPI): the Hellfire's, and a
@@ -3283,7 +3584,7 @@ struct Evasion {
     cartridges: usize,
 }
 
-/// Fires air-to-air store `w` (0 AIM-9, 1 AIM-120) from 5000 ft at a MiG-29 at 6000 ft about
+/// Fires air-to-air store `w` (0 AIM-9, 1 AIM-120, 39 AIM-7M) from 5000 ft at a MiG-29 at 6000 ft
 /// `range` map units north, coming at the player (or, `tail`, flying away north): what the MiG
 /// did, defending itself (`evade`, with flares and chaff: `cms`) or not.
 fn evasion_shot(w: i32, range: i32, tail: bool, evade: bool, cms: bool, seed: u32) -> Evasion {
@@ -3376,27 +3677,41 @@ fn ai_dives_and_flares_against_a_close_shot() {
     assert!(evading < flying_on, "{evading} of 8 evading shot down, {flying_on} flying on");
 }
 
-/// An AMRAAM fired head-on from 34 km: the MiG cranks off the missile's line to one side,
-/// then the other, and the missile that has to follow kills less often.
+/// An AMRAAM fired head-on from 34 km flies on its launcher's guidance at first: the MiG,
+/// warned of it, flies on at the player. Once its seeker comes on (pitbull, ~18 km) the MiG
+/// beams it at once, and the missile kills less often than one at a MiG flying on. Fired from
+/// inside that range, from behind, it defends at once.
 #[test]
-fn ai_cranks_a_long_shot() {
-    let r = evasion_shot(1, 64 * 34, false, true, false, 1);
-    let (at, first) =
-        r.off.iter().take(12).copied().enumerate().max_by_key(|(_, o)| o.abs()).unwrap();
-    assert!((0x1C00..0x3000).contains(&first.abs()), "crank {first:#x}: {:?}", r.off);
-    // Then it turns back across to crank the other way.
-    assert!(
-        r.off.iter().skip(at).take(6).any(|&o| (o - first) * first.signum() < -0x1000),
-        "never turned back: {:?}",
-        r.off
-    );
+fn ai_holds_on_until_an_amraam_goes_pitbull() {
+    for seed in 1..4 {
+        let r = evasion_shot(1, 64 * 34, false, true, true, seed);
+        assert!(r.off.iter().take(8).all(|o| o.abs() < 0x400), "turned early: {:?}", r.off);
+        assert!(r.off.iter().skip(8).any(|o| o.abs() > 0x3000), "never beamed: {:?}", r.off);
+    }
     let evading = evasion_kills(1, 64 * 34, false, true, true);
     let flying_on = evasion_kills(1, 64 * 34, false, false, false);
     assert!(evading < flying_on, "{evading} of 8 evading shot down, {flying_on} flying on");
-    // From behind it weaves away from it.
+    let r = evasion_shot(1, 64 * 14, true, true, true, 1);
+    assert!(r.dive > 300, "no defensive dive inside pitbull range: {r:?}");
     let evading = evasion_kills(1, 64 * 14, true, true, true);
     let flying_on = evasion_kills(1, 64 * 14, true, false, false);
     assert!(evading < flying_on, "tail: {evading} of 8 evading shot down, {flying_on} flying on");
+}
+
+/// A Sparrow (semi-active: the player's radar guides it all the way) from 20 km: the MiG does
+/// not notch it at once, only once it is close, then dives away with chaff, and lives more
+/// often than one flying on.
+#[test]
+fn ai_defends_late_against_a_sparrow() {
+    const SPARROW: i32 = 39;
+    for seed in 1..4 {
+        let r = evasion_shot(SPARROW, 64 * 20, false, true, true, seed);
+        assert!(r.off.iter().take(3).all(|o| o.abs() < 0x400), "notched early: {:?}", r.off);
+        assert!(r.dive > 300 && r.cartridges > 0, "no defence: {r:?}");
+    }
+    let evading = evasion_kills(SPARROW, 64 * 20, false, true, true);
+    let flying_on = evasion_kills(SPARROW, 64 * 20, false, false, false);
+    assert!(evading < flying_on, "{evading} of 8 evading shot down, {flying_on} flying on");
 }
 
 /// Realistic AI flight over ten minutes of every theater: the jets fly (and land) as before,
@@ -3629,4 +3944,1770 @@ fn cargo_jet_airlifts_are_quiet_or_escorted() {
     assert!(quiet >= 15 && front >= 15, "quiet {quiet} front {front}");
     assert!(escorted * 10 >= checks * 9, "escorted {escorted}/{checks}");
     assert!(hit * 4 <= front, "{hit} of {front} front-line airlifts hit");
+}
+
+/// A SLAM-ER run: an F/A-18E-like jet 20,000 ft up heading north in a sandbox, the mission's
+/// primary target moved `north` map units ahead of it, `rounds` SLAM-ERs on a pylon, channel 0
+/// programmed `prog`. Returns the simulation, the input and the target's map point after the
+/// launch press.
+fn slam_run(
+    north: i32,
+    rounds: i32,
+    prog: slam::SlamProgram,
+) -> (Sim, PlayerState, (i32, i32), Vec<SimEvent>) {
+    let d = data();
+    let (m, mut sim) =
+        aaa_mission_with(d, SimOptions { external_stores: true, ..Default::default() });
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(SLAMER_WEAPON, rounds)]);
+    sim.units_mut().clear();
+    let target = (mx + 10, my - north);
+    let k = sim.target_slots()[0].object as usize;
+    {
+        let o = &mut sim.objects_mut()[k];
+        o.x = target.0;
+        o.y = target.1;
+    }
+    let mut p = player_at(mx, my, 20000, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.slam = Some(slam::SlamInput { sel: 0, prog: [prog; 4], steer: (0, 0) });
+    let mut events = Vec::new();
+    for _ in 0..4 {
+        events.extend(sim.step(&p, 15));
+        p.cmd = Commands::default();
+    }
+    p.cmd.fire = true;
+    events.extend(sim.step(&p, 15));
+    p.cmd = Commands::default();
+    (sim, p, target, events)
+}
+
+/// Fired at the primary target, the SLAM-ER descends to its cruise altitude, stays level, turns
+/// its seeker on at the programmed range and, left alone, snaps onto the target and hits it.
+#[test]
+fn slam_er_cruises_to_its_target_and_snaps_onto_it() {
+    let prog = slam::SlamProgram { flt: 0, seeker_nm: 3, target: 0 };
+    let (mut sim, p, target, _) = slam_run(4000, 1, prog);
+    let fine = ROUND_FINE as f64;
+    let (tx, ty) = (target.0 as f64 * 32.0 + 16.0, target.1 as f64 * 32.0 + 16.0);
+    let mut low = f64::MAX;
+    let mut active_at = None;
+    let mut hit = None;
+    for _ in 0..15 * 400 {
+        let ev = sim.step(&p, 15);
+        let Some((_, m)) = sim.slam_rounds().into_iter().next() else {
+            hit = ev.iter().find_map(|e| match *e {
+                SimEvent::Explosion { x, y, kind: 0x10, .. } => Some((x, y)),
+                _ => None,
+            });
+            break;
+        };
+        assert_eq!(m.roll, 0, "always level");
+        let f = m.flight.unwrap();
+        let (x, y, alt) = (f.x as f64 / fine, f.y as f64 / fine, f.alt as f64 / fine);
+        let g = m.slam.unwrap();
+        if g.active && active_at.is_none() {
+            active_at = Some((x - tx).hypot(y - ty));
+        }
+        if !g.active {
+            low = low.min(alt);
+        }
+    }
+    assert!((450.0..800.0).contains(&low), "cruised down to {low}");
+    let seeker = 3.0 * 1852.0 / WU_METRES;
+    let at = active_at.expect("seeker came on");
+    assert!((at - seeker).abs() < 1000.0, "seeker on {at} wu out, want {seeker}");
+    let (x, y) = hit.expect("hit the ground with a blast");
+    assert!((x - target.0).abs() <= 2 && (y - target.1).abs() <= 2, "{x},{y} vs {target:?}");
+}
+
+/// The pilot's slew turns the missile once its seeker is on: right turns it east.
+#[test]
+fn slam_er_follows_the_slew() {
+    let prog = slam::SlamProgram { flt: 1, seeker_nm: 10, target: 0 };
+    let (mut sim, mut p, _, _) = slam_run(1500, 1, prog);
+    let heading = |sim: &Sim| sim.slam_rounds()[0].1.heading as u16;
+    for _ in 0..15 * 400 {
+        sim.step(&p, 15);
+        if sim.slam_rounds()[0].1.slam.unwrap().active {
+            break;
+        }
+    }
+    let before = heading(&sim);
+    p.slam.as_mut().unwrap().steer = (127, 0);
+    for _ in 0..30 {
+        sim.step(&p, 15);
+    }
+    let turned = heading(&sim).wrapping_sub(before) as i16;
+    // 10 degrees/s for 2 s: about 20 degrees (3640 BAM).
+    assert!((3000..4300).contains(&turned), "turned {turned} BAM");
+    assert_eq!(sim.slam_rounds()[0].1.roll, 0);
+}
+
+/// Four in flight take all the channels: a fifth stays on its pylon.
+#[test]
+fn slam_er_four_channels_at_most() {
+    let prog = slam::SlamProgram::default();
+    let (mut sim, mut p, _, _) = slam_run(1500, 5, prog);
+    let mut events = Vec::new();
+    for _ in 0..4 {
+        for _ in 0..6 {
+            events.extend(sim.step(&p, 15));
+        }
+        p.cmd.fire = true;
+        events.extend(sim.step(&p, 15));
+        p.cmd = Commands::default();
+    }
+    let rounds = sim.slam_rounds();
+    assert_eq!(rounds.len(), 4);
+    let mut chans: Vec<u8> = rounds.iter().map(|r| r.1.slam.unwrap().ch).collect();
+    chans.sort();
+    assert_eq!(chans, [0, 1, 2, 3]);
+    assert!(events.iter().any(|e| is_msg(e, "All SLAM-ER channels in use")));
+}
+
+/// A stand-off weapon run: the jet `alt` ft up heading north at 450 kt in a sandbox, the
+/// mission's primary target moved `north` map units ahead, `rounds` of `weapon` on a pylon and
+/// an SA-2 site at index 3 `site` map units north of the jet (None: no site). Returns the
+/// simulation, the input, the target's map point and the events of the launch press.
+fn standoff_run(
+    weapon: i32,
+    north: i32,
+    alt: u16,
+    site: Option<i32>,
+) -> (Sim, PlayerState, (i32, i32), Vec<SimEvent>) {
+    standoff_run_after(weapon, north, alt, site, 4)
+}
+
+/// `standoff_run`, released after `warm` frames (a different roll of the dice).
+fn standoff_run_after(
+    weapon: i32,
+    north: i32,
+    alt: u16,
+    site: Option<i32>,
+    warm: usize,
+) -> (Sim, PlayerState, (i32, i32), Vec<SimEvent>) {
+    let d = data();
+    let (m, mut sim) =
+        aaa_mission_with(d, SimOptions { external_stores: true, ..Default::default() });
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(weapon, 2)]);
+    sim.units_mut().clear();
+    if let Some(n) = site {
+        place_site(&mut sim, 3, 1, mx + 4, my - n);
+    }
+    let target = (mx + 10, my - north);
+    let k = sim.target_slots()[0].object as usize;
+    {
+        let o = &mut sim.objects_mut()[k];
+        o.x = target.0;
+        o.y = target.1;
+    }
+    let mut p = player_at(mx, my, alt, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    let mut events = Vec::new();
+    for _ in 0..warm {
+        events.extend(sim.step(&p, 15));
+        p.cmd = Commands::default();
+    }
+    p.cmd.fire = true;
+    events.extend(sim.step(&p, 15));
+    p.cmd = Commands::default();
+    (sim, p, target, events)
+}
+
+/// Released high within its reach, the JSOW glides (no motor: it only slows and sinks), dives
+/// onto the primary target and hits it.
+#[test]
+fn jsow_glides_onto_its_target() {
+    let (mut sim, p, target, _) = standoff_run(JSOW_WEAPON, 2500, 25000, None);
+    assert_eq!(sim.standoff_rounds().len(), 1, "released");
+    let (lo, hi) = sim.launch_zone().map(|z| z.zone.unwrap()).unwrap_or((0, 0));
+    assert!(hi == 0 || hi > 2400, "zone {lo}..{hi}");
+    let fine = ROUND_FINE as f64;
+    let mut hit = None;
+    let mut top = f64::MAX;
+    for _ in 0..15 * 600 {
+        let ev = sim.step(&p, 15);
+        let Some((_, m)) = sim.standoff_rounds().into_iter().next() else {
+            hit = ev.iter().find_map(|e| match *e {
+                SimEvent::Explosion { x, y, kind: 0x10, .. } => Some((x, y)),
+                _ => None,
+            });
+            break;
+        };
+        // Never gains energy (height and speed): it has no motor.
+        let f = m.flight.unwrap();
+        let v = [f.vx, f.vy, f.vz].map(|c| c as f64 / fine);
+        let speed2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        let energy = f.alt as f64 / fine + speed2 / (2.0 * 32.174);
+        assert!(energy <= top + 5.0, "energy {energy} up from {top}");
+        top = energy;
+    }
+    let (x, y) = hit.expect("hit the ground with a blast");
+    assert!((x - target.0).abs() <= 3 && (y - target.1).abs() <= 3, "{x},{y} vs {target:?}");
+}
+
+/// Too far for its glide from low down, the JSOW stays on its pylon.
+#[test]
+fn jsow_out_of_reach_stays_on_its_pylon() {
+    let (sim, _, _, ev) = standoff_run(JSOW_WEAPON, 3000, 1500, None);
+    assert!(sim.standoff_rounds().is_empty());
+    assert!(ev.iter().any(|e| is_msg(e, "JSOW: target out of range")), "{ev:?}");
+}
+
+/// A MALD flown over an SA-2 site draws its missiles: the site fires at it (not at the jet far
+/// behind) and in time knocks it down.
+#[test]
+fn sites_fire_at_a_mald_and_shoot_it_down() {
+    let (mut sim, mut p, _, _) = standoff_run(MALD_WEAPON, 6000, 20000, Some(1600));
+    assert_eq!(sim.standoff_rounds().len(), 1, "released");
+    // The jet turns back south, away from the site.
+    p.heading = 0x8000;
+    let mut at_mald = 0;
+    let mut down = false;
+    for _ in 0..15 * 400 {
+        for e in sim.step(&p, 15) {
+            match e {
+                SimEvent::MissileLaunched { slot, launcher: Launcher::Site(3), .. } => {
+                    assert!(sim.projectiles()[slot].intercept.is_some(), "fired at the jet");
+                    at_mald += 1;
+                }
+                SimEvent::WeaponShotDown { spec, .. } => {
+                    assert_eq!(spec, MALD_SPEC);
+                    down = true;
+                }
+                _ => {}
+            }
+        }
+        if down {
+            break;
+        }
+    }
+    assert!(at_mald > 0, "the site never fired at the MALD");
+    assert!(down, "{at_mald} missiles, MALD still flying");
+}
+
+/// A JSOW gliding past an SA-2 site close in is fired at and can be shot down.
+#[test]
+fn sites_shoot_down_some_jsows() {
+    let mut downed = 0;
+    let mut fired = 0;
+    for k in 0..8 {
+        let (mut sim, mut p, _, _) =
+            standoff_run_after(JSOW_WEAPON, 2400, 25000, Some(1700 + k as i32 * 60), 4 + k * 7);
+        p.heading = 0x8000;
+        for _ in 0..15 * 300 {
+            for e in sim.step(&p, 15) {
+                match e {
+                    SimEvent::MissileLaunched { launcher: Launcher::Site(3), .. } => fired += 1,
+                    SimEvent::WeaponShotDown { .. } => downed += 1,
+                    _ => {}
+                }
+            }
+            if sim.standoff_rounds().is_empty() {
+                break;
+            }
+        }
+    }
+    println!("{fired} missiles at JSOWs, {downed} of 8 shot down");
+    assert!(fired > 0 && downed > 0, "{fired} fired, {downed} down");
+}
+
+/// A Maverick fired from 3000 ft at a target `range` map units northeast with a Tor (SA-15)
+/// site at index 3 beside it: the Tor's missiles fired at the Maverick and whether it was shot
+/// down.
+fn maverick_at_a_tor(range: i32) -> (usize, bool) {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(5, 2)]);
+    let t = 5;
+    let diag = (range as f64 / std::f64::consts::SQRT_2).round() as i32;
+    {
+        let o = &mut sim.objects_mut()[t];
+        o.x = mx + diag;
+        o.y = my - diag;
+        o.flags = 0;
+    }
+    place_site(&mut sim, 3, 26, mx + diag + 12, my - diag + 6);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    p.cmd.lock_object = Some(t as u16);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    let locked = (0..96).map(|k| -k * 64).any(|pitch| {
+        p.pitch = pitch as i16;
+        let angle = pitch as f64 * std::f64::consts::TAU / 65536.0;
+        p.climb_rate = (450.0 * 27.0 / 16.0 * angle.sin()).round() as i32;
+        sim.step(&p, 15);
+        sim.targeting().lock_valid
+    });
+    assert!(locked, "no lock from {range}");
+    p.cmd.fire = true;
+    let (mut fired, mut down) = (0, false);
+    for _ in 0..15 * 60 {
+        for e in sim.step(&p, 15) {
+            match e {
+                SimEvent::MissileLaunched { slot, launcher: Launcher::Site(3), .. }
+                    if sim.projectiles()[slot].intercept.is_some() =>
+                {
+                    fired += 1
+                }
+                SimEvent::WeaponShotDown { spec, .. } => {
+                    assert_eq!(spec, 27, "the Maverick");
+                    down = true;
+                }
+                _ => {}
+            }
+        }
+        p.cmd = Commands::default();
+    }
+    (fired, down)
+}
+
+/// The Tor defends against missiles: it fires at Mavericks coming its way and shoots some down.
+#[test]
+fn tor_shoots_down_some_mavericks() {
+    let shots: Vec<_> = (0..6).map(|k| maverick_at_a_tor(180 + k * 25)).collect();
+    println!("{shots:?}");
+    let fired = shots.iter().filter(|s| s.0 > 0).count();
+    let down = shots.iter().filter(|s| s.1).count();
+    assert!(fired >= 4 && down > 0, "{shots:?}");
+}
+
+/// An SA-2 site does not shoot at missiles: only the Tor does.
+#[test]
+fn other_sites_let_mavericks_through() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(5, 2)]);
+    let t = 5;
+    {
+        let o = &mut sim.objects_mut()[t];
+        o.x = mx + 150;
+        o.y = my - 150;
+        o.flags = 0;
+    }
+    place_site(&mut sim, 3, 1, mx + 162, my - 144);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    p.cmd.lock_object = Some(t as u16);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert!((0..96).map(|k| -k * 64).any(|pitch| {
+        p.pitch = pitch as i16;
+        let angle = pitch as f64 * std::f64::consts::TAU / 65536.0;
+        p.climb_rate = (450.0 * 27.0 / 16.0 * angle.sin()).round() as i32;
+        sim.step(&p, 15);
+        sim.targeting().lock_valid
+    }));
+    p.cmd.fire = true;
+    for _ in 0..15 * 60 {
+        for e in sim.step(&p, 15) {
+            if let SimEvent::MissileLaunched { slot, .. } = e {
+                assert!(
+                    sim.projectiles()[slot].intercept.is_none(),
+                    "an SA-2 fired at the Maverick"
+                );
+            }
+        }
+        p.cmd = Commands::default();
+    }
+}
+
+/// A paratroop drop: the C-5 at `ft` over a sandbox at 130 kt heading north, its ramp down, two
+/// sticks aboard, the mission's primary target moved `north` map units ahead as the drop zone.
+/// Returns the simulation, the input, the drop zone and the events of the green light.
+fn para_run(ft: u16, north: i32) -> (Sim, PlayerState, (i32, i32), Vec<SimEvent>) {
+    let d = data();
+    let (m, mut sim) = aaa_mission_with(d, SimOptions { galaxy: true, ..Default::default() });
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(paradrop::PARA_WEAPON, 2)]);
+    sim.units_mut().clear();
+    let dz = (mx, my - north);
+    let k = sim.target_slots()[0].object as usize;
+    {
+        let o = &mut sim.objects_mut()[k];
+        o.x = dz.0;
+        o.y = dz.1;
+    }
+    let id = sim.active_pilot();
+    sim.set_pilot_target(id, Some((paradrop::PARA_MISSION, k)));
+    let mut p = player_at(mx, my, ft, 0, 130);
+    p.cmd.toggle_bay = true;
+    for _ in 0..15 * 12 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    p.cmd.fire = true;
+    let ev = sim.step(&p, 15);
+    p.cmd = Commands::default();
+    (sim, p, dz, ev)
+}
+
+/// Over the drop zone, inside the limits: the stick jumps, the chutes open, they come down in
+/// the zone and take it.
+#[test]
+fn paratroopers_dropped_on_the_zone_take_it() {
+    let (mut sim, p, _, ev) = para_run(1000, 0);
+    assert!(ev.iter().any(|e| is_msg(e, "Green light: go, go, go!")), "{ev:?}");
+    let mut done = false;
+    let mut opened = false;
+    for _ in 0..15 * 240 {
+        for e in sim.step(&p, 15) {
+            done |= matches!(e, SimEvent::ObjectiveDone { primary: true });
+        }
+        opened |= sim.paradrop().jumpers.iter().any(|j| j.open() && j.landed.is_none());
+        if done {
+            break;
+        }
+    }
+    assert!(opened, "no chute opened");
+    assert_eq!(sim.paradrop().jumpers.len(), paradrop::STICK_C5 as usize);
+    assert!(
+        done,
+        "zone not taken: {:?}",
+        sim.paradrop().jumpers.iter().filter(|j| j.landed.is_some()).count()
+    );
+}
+
+/// Too high: the stick stays aboard.
+#[test]
+fn paratroopers_stay_aboard_outside_the_limits() {
+    let (sim, _, _, ev) = para_run(3000, 0);
+    assert!(
+        ev.iter().any(|e| is_msg(e, "Jump limits: 500 to 1500 ft over the ground, below 150 kt")),
+        "{ev:?}"
+    );
+    assert!(sim.paradrop().jumpers.is_empty());
+}
+
+/// The CH-47's stick: its paratroopers are selected (not a gun), and jump in NAV mode too.
+#[test]
+fn the_chinook_drops_its_stick() {
+    let d = data();
+    let opts = SimOptions { helicopter: true, chinook: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_loadout(&[(paradrop::PARA_WEAPON, 1)]);
+    sim.select_bay(0);
+    assert!(!sim.gun_selected());
+    let mut p = player_at(mx, my, 1000, 0, 110);
+    p.mode_weapons = true;
+    sim.step(&p, 15);
+    p.cmd.fire = true;
+    let ev = sim.step(&p, 15);
+    assert!(ev.iter().any(|e| is_msg(e, "Green light: go, go, go!")), "{ev:?}");
+    p.cmd = Commands::default();
+    for _ in 0..15 * 30 {
+        sim.step(&p, 15);
+    }
+    assert_eq!(sim.paradrop().jumpers.len(), paradrop::STICK_CH47 as usize);
+}
+
+/// A Growler with its three pods 19 km from an SA-2: with its transmitters off the site finds
+/// it and fires; jamming the site, it does not (it sees the Growler only inside its
+/// burn-through range), though the Growler's noise raises its EMV.
+#[test]
+fn a_growler_jamming_a_site_keeps_it_blind() {
+    let run = |jam: bool| {
+        let d = data();
+        let m = mission(d, 3, 0x1234, 1);
+        let opts =
+            SimOptions { external_stores: true, hornet: true, growler: true, ..Default::default() };
+        let mut sim = Sim::with_options(&d.sim, &m, opts);
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_loadout(&[
+            (jamming::ALQ99_WEAPON, 1),
+            (jamming::ALQ99_WEAPON, 1),
+            (jamming::ALQ99_WEAPON, 1),
+        ]);
+        place_site(&mut sim, 3, 1, mx, my - 1200);
+        let mut p = player_at(mx, my, 6000, 0x4000, 200);
+        p.jam = Some(jamming::JamInput {
+            on: jam,
+            pods: [Some(jamming::JamTarget::Site(3)), None, None],
+        });
+        let mut launched = false;
+        for _ in 0..15 * 120 {
+            for e in sim.step(&p, 15) {
+                launched |=
+                    matches!(e, SimEvent::MissileLaunched { launcher: Launcher::Site(3), .. });
+            }
+        }
+        (launched, sim.emv(), sim.site_jammed(3))
+    };
+    let (open, quiet_emv, _) = run(false);
+    let (jammed, loud_emv, on) = run(true);
+    assert!(open, "the site never fired at the Growler with its pods off");
+    assert!(on && !jammed, "the jammed site fired");
+    assert!(loud_emv > quiet_emv, "emv {quiet_emv} -> {loud_emv}");
+}
+
+/// One step of a JP233 run: the aircraft flies on north at its speed (the test's input does
+/// not move it by itself).
+fn jp233_step(sim: &mut Sim, p: &mut PlayerState) -> Vec<SimEvent> {
+    let ev = sim.step(p, 15);
+    p.y += (p.velocity as i32 / 16) / 15;
+    ev
+}
+
+/// A JP233 run: the Tornado `alt` ft up at 450 kt heading north over a sandbox, both
+/// dispensers loaded, `units` placed ahead (map offsets from the aircraft), the fire button
+/// pressed `presses` times. Returns the simulation, the input and the events of the presses.
+fn jp233_run(
+    alt: u16,
+    units: &[(aaa::GroundKind, i32, i32)],
+    presses: usize,
+) -> (Sim, PlayerState, (i32, i32), Vec<SimEvent>) {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(jp233::JP233_WEAPON, 1), (jp233::JP233_WEAPON, 1)]);
+    *sim.units_mut() = units
+        .iter()
+        .map(|&(kind, dx, dy)| aaa::GroundUnit {
+            kind,
+            x: mx + dx,
+            y: my + dy,
+            ..Default::default()
+        })
+        .collect();
+    let mut p = player_at(mx, my, alt, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    jp233_step(&mut sim, &mut p);
+    let mut events = Vec::new();
+    for _ in 0..presses {
+        p.cmd.fire = true;
+        events.extend(jp233_step(&mut sim, &mut p));
+        p.cmd = Commands::default();
+        for _ in 0..5 {
+            events.extend(jp233_step(&mut sim, &mut p));
+        }
+    }
+    (sim, p, (mx, my), events)
+}
+
+/// Low over a column of vehicles: both dispensers lay their bomblets and mines along the
+/// strip behind the aircraft, the vehicles under it are destroyed, mines are left lying, and
+/// the empty dispensers are let go.
+#[test]
+fn jp233_lays_its_strip_over_a_column() {
+    use aaa::GroundKind;
+    // A column along the track some 200 to 700 m ahead (a map unit is 15.6 m).
+    let column: Vec<_> = (0..8)
+        .map(|k| (if k % 2 == 0 { GroundKind::Bmp2 } else { GroundKind::T90 }, 0, -13 - 4 * k))
+        .collect();
+    let (mut sim, mut p, _, ev) = jp233_run(200, &column, 2);
+    assert!(ev.iter().any(|e| is_msg(e, "JP233 dispensing")), "{ev:?}");
+    assert_eq!(sim.jp233().runs.len(), 2, "both dispensers at work");
+    let mut most = 0;
+    let mut craters = 0;
+    let mut mine_bursts = 0;
+    for _ in 0..15 * 20 {
+        for e in jp233_step(&mut sim, &mut p) {
+            if let SimEvent::Jp233Burst { crater, .. } = e {
+                if crater { craters += 1 } else { mine_bursts += 1 }
+            }
+        }
+        most = most.max(sim.jp233().bomblets.len());
+    }
+    assert!(sim.jp233().runs.is_empty());
+    assert!(sim.jp233().bomblets.is_empty(), "all down");
+    assert!(most > 100, "{most} in the air at once");
+    assert_eq!(craters, 2 * jp233::CRATERING as usize);
+    assert!(
+        sim.jp233().mines.len() + mine_bursts >= 2 * jp233::MINES as usize - 2,
+        "{} lying, {mine_bursts} gone off",
+        sim.jp233().mines.len()
+    );
+    assert!(sim.bays().0.iter().all(|b| b.1 == 0), "dispensers let go: {:?}", sim.bays().0);
+    let dead = sim.units().iter().filter(|u| u.destroyed).count();
+    assert!(dead >= 4, "{dead} of 8 destroyed");
+}
+
+/// The mines wait: a vehicle driving into the minefield later sets one off.
+#[test]
+fn jp233_mines_wait_for_vehicles() {
+    use aaa::GroundKind;
+    let (mut sim, p, (mx, my), _) = jp233_run(200, &[], 1);
+    for _ in 0..15 * 10 {
+        sim.step(&p, 15);
+    }
+    let lying = sim.jp233().mines.len();
+    assert!(lying > 20, "{lying} mines lying");
+    // A truck parked on a mine.
+    let m = sim.jp233().mines[lying / 2];
+    let (e, n) = (m.p[0] as f64, m.p[1] as f64);
+    let at = ((e / aaa::M_PER_MAP).round() as i32, 0x8000 - (n / aaa::M_PER_MAP).round() as i32);
+    assert!((at.0 - mx).abs() < 20 && (my - at.1) > 0, "mine at {at:?} from {:?}", (mx, my));
+    sim.units_mut().push(aaa::GroundUnit {
+        kind: GroundKind::Bmp2,
+        x: at.0,
+        y: at.1,
+        fine: Some(aaa::Fine { e: m.p[0] + 3.0, n: m.p[1], heading: 0.0 }),
+        ..Default::default()
+    });
+    let mut went_off = false;
+    for _ in 0..15 {
+        for e in sim.step(&p, 15) {
+            went_off |= matches!(e, SimEvent::Jp233Burst { crater: false, .. });
+        }
+    }
+    assert!(went_off, "no mine went off under the vehicle");
+    assert!(sim.jp233().mines.len() < lying);
+}
+
+/// Too high over the ground: it refuses.
+#[test]
+fn jp233_refuses_from_too_high() {
+    let (sim, _, _, ev) = jp233_run(3000, &[], 1);
+    assert!(
+        ev.iter().any(|e| is_msg(e, "JP233: too high (above 1000 ft over the ground)")
+            || is_msg(e, "JP233: too high (above 1,000 ft over the ground)")),
+        "{ev:?}"
+    );
+    assert!(sim.jp233().runs.is_empty() && sim.jp233().bomblets.is_empty());
+    assert!(sim.bays().0.iter().all(|b| b.1 == 1));
+}
+
+/// Along a runway: its craters put it out of action.
+#[test]
+fn jp233_craters_close_a_runway() {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(jp233::JP233_WEAPON, 1)]);
+    sim.units_mut().clear();
+    let metres = |o: &GroundObject| {
+        [(o.x as f64 + 0.5) * aaa::M_PER_MAP, ((0x8000 - o.y) as f64 - 0.5) * aaa::M_PER_MAP]
+    };
+    // A runway with its runway object.
+    let (r, k) = sim
+        .runways()
+        .iter()
+        .find_map(|r| {
+            let k = (1..sim.objects().len()).find(|&k| {
+                let at = metres(&sim.objects()[k]);
+                sim.object_category(k) == 1 && (at[0] - r.c.0).hypot(at[1] - r.c.1) < r.half_len
+            })?;
+            Some((*r, k))
+        })
+        .expect("a runway with its object");
+    // In along it from 600 m short of its middle, 200 ft up.
+    let start = [r.c.0 - r.axis.0 * 600.0, r.c.1 - r.axis.1 * 600.0];
+    let wu = |m: f64| (m / (aaa::M_PER_MAP / 32.0)).round() as i32;
+    let h = r.axis.0.atan2(r.axis.1);
+    let mut p = player_at(0, 0, 200, (h / std::f64::consts::TAU * 65536.0) as i32 as u16, 450);
+    (p.x, p.y) = (wu(start[0]), wu(start[1]));
+    p.hud_mode = HudMode::Gnd;
+    let step = |sim: &mut Sim, p: &mut PlayerState| {
+        let ev = sim.step(p, 15);
+        let d = (p.velocity as f64 / 16.0) / 15.0;
+        p.x += (h.sin() * d).round() as i32;
+        p.y += (h.cos() * d).round() as i32;
+        ev
+    };
+    step(&mut sim, &mut p);
+    p.cmd.fire = true;
+    step(&mut sim, &mut p);
+    p.cmd = Commands::default();
+    let mut destroyed = false;
+    for _ in 0..15 * 20 {
+        for e in step(&mut sim, &mut p) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == k);
+        }
+    }
+    assert!(destroyed, "runway {k} not cratered");
+}
+
+/// A rocket test: hovering `alt` ft up heading north over a sandbox with two pods of weapon
+/// `w`, `units` placed (map offsets from the aircraft). Returns the simulation, the input and
+/// the aircraft's map position.
+fn rocket_range(
+    w: i32,
+    alt: u16,
+    units: &[(aaa::GroundKind, i32, i32)],
+) -> (Sim, PlayerState, (i32, i32)) {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(w, 7), (w, 7)]);
+    *sim.units_mut() = units
+        .iter()
+        .map(|&(kind, dx, dy)| aaa::GroundUnit {
+            kind,
+            x: mx + dx,
+            y: my + dy,
+            ..Default::default()
+        })
+        .collect();
+    let mut p = player_at(mx, my, alt, 0, 0);
+    p.hud_mode = HudMode::Gnd;
+    sim.step(&p, 15);
+    (sim, p, (mx, my))
+}
+
+/// Steps until the rockets in flight are down: the bursts (m east, north) and the events.
+fn rockets_down(sim: &mut Sim, p: &mut PlayerState) -> (Vec<[f64; 2]>, Vec<SimEvent>) {
+    let mut bursts = Vec::new();
+    let mut events = Vec::new();
+    for _ in 0..15 * 30 {
+        for e in sim.step(p, 15) {
+            if let SimEvent::RocketBurst { at, .. } = e {
+                let f = stealth_sim::ROUND_FINE as f64 * 32.0;
+                let m = aaa::M_PER_MAP;
+                bursts.push([at.0 as f64 / f * m, (0x8000 as f64 - at.1 as f64 / f) * m]);
+            }
+            events.push(e);
+        }
+        if sim.rockets().is_empty() && !bursts.is_empty() {
+            break;
+        }
+    }
+    (bursts, events)
+}
+
+/// A press fires a pair of unguided rockets, one off each pod, and they come down by the CCIP
+/// reticle's point (in a 10 degree dive: at a grazing angle their scatter spreads far along).
+#[test]
+fn hydra_pair_lands_at_the_ccip_point() {
+    use stealth_sim::rockets;
+    let (mut sim, mut p, _) = rocket_range(rockets::HYDRA_WEAPON, 1000, &[]);
+    p.pitch = -0x0700;
+    sim.step(&p, 15);
+    let (ccip, tof) = sim.rocket_ccip().expect("a CCIP point");
+    assert!(tof > 1.0, "time of flight {tof}");
+    p.cmd.fire = true;
+    p.cmd.trigger = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    assert_eq!(sim.bays().0.iter().map(|b| b.1).collect::<Vec<_>>(), vec![6, 6], "a pair");
+    let (bursts, _) = rockets_down(&mut sim, &mut p);
+    assert_eq!(bursts.len(), 2);
+    for b in bursts {
+        let miss = (b[0] - ccip[0]).hypot(b[1] - ccip[1]);
+        assert!(miss < 60.0, "{miss:.0} m from the CCIP point {ccip:?}: {b:?}");
+    }
+}
+
+/// A salvo of Zunis from two four-tube pods, aimed with the reticle in a 10 degree dive: all
+/// eight come down round the CCIP point and destroy the truck standing there.
+#[test]
+fn zuni_salvo_hits_a_ground_target() {
+    use stealth_sim::rockets;
+    let (mut sim, mut p, _) = rocket_range(rockets::ZUNI_WEAPON, 1000, &[]);
+    sim.set_loadout(&[(rockets::ZUNI_WEAPON, 4), (rockets::ZUNI_WEAPON, 4)]);
+    p.pitch = -0x0700;
+    sim.step(&p, 15);
+    let ccip = sim.rocket_ccip().expect("a CCIP point").0;
+    let m = aaa::M_PER_MAP;
+    *sim.units_mut() = vec![aaa::GroundUnit {
+        kind: aaa::GroundKind::ArmyTruck,
+        x: (ccip[0] / m).round() as i32,
+        y: (0x8000 as f64 - ccip[1] / m).round() as i32,
+        ..Default::default()
+    }];
+    // The trigger held: a pair every quarter second until the pods are empty.
+    p.cmd.fire = true;
+    p.cmd.trigger = true;
+    sim.step(&p, 15);
+    p.cmd.fire = false;
+    for _ in 0..15 {
+        sim.step(&p, 15);
+    }
+    p.cmd = Commands::default();
+    assert_eq!(sim.bays().0.iter().map(|b| b.1).collect::<Vec<_>>(), vec![0, 0]);
+    let (bursts, events) = rockets_down(&mut sim, &mut p);
+    assert_eq!(bursts.len(), 8);
+    for b in &bursts {
+        let miss = (b[0] - ccip[0]).hypot(b[1] - ccip[1]);
+        assert!(miss < 60.0, "{miss:.0} m from the CCIP point {ccip:?}: {b:?}");
+    }
+    assert!(sim.units()[0].destroyed, "{events:?}");
+    let killing = |e: &SimEvent| matches!(e, SimEvent::RocketBurst { zuni: true, kill: true, .. });
+    assert!(events.iter().any(killing));
+}
+
+/// Holding the trigger ripples a pair every quarter second until it is let go.
+#[test]
+fn hydra_ripples_while_the_trigger_is_held() {
+    use stealth_sim::rockets;
+    let (mut sim, mut p, _) = rocket_range(rockets::HYDRA_WEAPON, 300, &[]);
+    p.cmd.fire = true;
+    p.cmd.trigger = true;
+    sim.step(&p, 15);
+    p.cmd.fire = false;
+    // Held for a second: three more pairs.
+    for _ in 0..15 {
+        sim.step(&p, 15);
+    }
+    p.cmd = Commands::default();
+    for _ in 0..15 {
+        sim.step(&p, 15);
+    }
+    let left: i32 = sim.bays().0.iter().map(|b| b.1).sum();
+    assert_eq!(left, 14 - 8, "{:?}", sim.bays().0);
+}
+
+/// An APKWS fired along the nose turns onto the targeting pod's laser spot on a vehicle off
+/// to the side and destroys it.
+#[test]
+fn apkws_homes_on_the_laser_spot() {
+    use aaa::GroundKind;
+    use stealth_sim::rockets;
+    // A vehicle 1 km ahead, 150 m to the right.
+    let (mut sim, mut p, (mx, my)) =
+        rocket_range(rockets::APKWS_WEAPON, 300, &[(GroundKind::Bmp2, 10, -64)]);
+    p.pod = Some(PodAim { heading: 0, pitch: 0, ground: Some((mx + 10, my - 64)) });
+    p.cmd.fire = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    let (bursts, events) = rockets_down(&mut sim, &mut p);
+    assert_eq!(bursts.len(), 2);
+    let [e, n] = stealth_sim::asw::map_metres((mx + 10, my - 64));
+    for b in &bursts {
+        let miss = (b[0] - e).hypot(b[1] - n);
+        assert!(miss < 6.0, "{miss:.1} m off the spot");
+    }
+    assert!(sim.units()[0].destroyed, "{events:?}");
+}
+
+/// One step of a wingman test: the lead flies on at its speed along its heading (the test's
+/// input does not move it by itself).
+fn wing_step(sim: &mut Sim, p: &mut PlayerState) -> Vec<SimEvent> {
+    let ev = sim.step(p, 15);
+    let h = p.heading as f64 * std::f64::consts::TAU / 65536.0;
+    let d = (p.velocity as f64 / 16.0) / 15.0;
+    p.x += (h.sin() * d).round() as i32;
+    p.y += (h.cos() * d).round() as i32;
+    ev
+}
+
+/// The wingman's distance from its lead (m) along his track (+ ahead) and to his right.
+fn wing_offset(sim: &Sim, p: &PlayerState) -> (f64, f64) {
+    let i = sim.wingman_of(sim.active_pilot()).expect("a wingman");
+    let u = sim.flights()[i];
+    let (e, s) = (u.wx as f64 - p.x as f64, u.wy as f64 - (0x10_0000 - p.y) as f64);
+    let h = p.heading as f64 * std::f64::consts::TAU / 65536.0;
+    let m = aaa::M_PER_MAP / 32.0;
+    ((e * h.sin() - s * h.cos()) * m, (e * h.cos() + s * h.sin()) * m)
+}
+
+/// A wingman (an F-16) joins its lead once he is up and flies spread on his right; told
+/// to go trail it drops back behind him; told home it leaves him.
+#[test]
+fn a_wingman_joins_and_flies_formation() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    assert!(sim.wingman_pending(me));
+    wing_step(&mut sim, &mut p);
+    assert!(sim.wingman_of(me).is_some(), "joined");
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(
+        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        "spread {along:.0} {right:.0}"
+    );
+    assert_eq!(sim.wing_command(me, WingCmd::Trail), WingReply::Copy);
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(
+        (-1400.0..-1000.0).contains(&along) && right.abs() < 200.0,
+        "trail {along:.0} {right:.0}"
+    );
+    // Nothing locked: nothing to engage; no HARM: no SAMs.
+    assert_eq!(sim.wing_command(me, WingCmd::Engage), WingReply::NoTarget);
+    assert_eq!(sim.wing_command(me, WingCmd::Sams), WingReply::NoHarm);
+    assert_eq!(sim.wing_command(me, WingCmd::Rtb), WingReply::Copy);
+    for _ in 0..15 * 30 {
+        wing_step(&mut sim, &mut p);
+    }
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.hypot(right) > 3000.0, "still with him: {along:.0} {right:.0}");
+}
+
+/// A wingman with HARMs fires one at the SAM site its lead calls it on, then rejoins.
+#[test]
+fn a_wingman_fires_a_harm_at_a_sam_site() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    // A SAM site 25 km ahead (east).
+    place_site(&mut sim, 5, 4, mx + 1600, my);
+    sim.set_loadout(&[(2, 1), (2, 1), (0, 1), (0, 1)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 8000, 0x4000, 400);
+    for _ in 0..15 * 10 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing(me).map(|w| w.harms), Some(2));
+    assert_eq!(sim.wing_command(me, WingCmd::Sams), WingReply::Engaging);
+    let mut fired = false;
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+        fired |= sim.wing(me).is_some_and(|w| w.harms == 1);
+        if fired {
+            break;
+        }
+    }
+    assert!(fired, "no HARM fired: {:?}", sim.wing(me));
+    assert_eq!(sim.wing(me).map(|w| w.order), Some(stealth_sim::wingman::WingOrder::Formation));
+}
+
+/// A wingman with Shrikes (another anti-radiation missile) fires one of them at the SAM site
+/// ahead it is called on: the most valuable radar ahead (an SA-10 farther off), not a closer
+/// SA-8 behind its lead nor a closer, lesser SA-8 ahead.
+#[test]
+fn a_wingman_fires_a_shrike_at_the_best_sam_ahead() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    // An SA-8 6 km behind (west), another 9 km ahead off the nose, an SA-10 25 km ahead (east).
+    place_site(&mut sim, 5, 3, mx - 400, my);
+    place_site(&mut sim, 6, 3, mx + 600, my + 100);
+    place_site(&mut sim, 7, 4, mx + 1600, my);
+    sim.set_loadout(&[(SHRIKE_WEAPON, 1), (SHRIKE_WEAPON, 1), (0, 1), (0, 1)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 8000, 0x4000, 400);
+    for _ in 0..15 * 10 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing(me).map(|w| w.harms), Some(2));
+    assert_eq!(sim.wing_command(me, WingCmd::Sams), WingReply::Engaging);
+    let mut shot = None;
+    for _ in 0..15 * 90 {
+        wing_step(&mut sim, &mut p);
+        shot = shot.or_else(|| sim.ai_missiles().iter().find(|m| m.ground.is_some()).copied());
+        if shot.is_some() {
+            break;
+        }
+    }
+    let shot = shot.expect("no missile fired");
+    assert_eq!((shot.spec, shot.ground), (SHRIKE_SPEC, Some(7)));
+    assert_eq!(sim.wing(me).map(|w| w.harms), Some(1));
+}
+
+/// A wingman without anti-radiation missiles can't take SAMs; with Sidearms only (a
+/// helicopter's) it can.
+#[test]
+fn a_wingman_counts_sidearms_as_anti_radiation_missiles() {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_loadout(&[(SIDEARM_WEAPON, 2), (0, 1)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 8000, 0x4000, 400);
+    wing_step(&mut sim, &mut p);
+    let w = sim.wing(me).expect("joined");
+    assert_eq!((w.harms, w.arm), (2, SIDEARM_SPEC));
+}
+
+/// A helicopter's wingman (an AH-64) keeps its closer station on its lead.
+#[test]
+fn a_helicopter_wingman_flies_close_formation() {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+    let mut p = player_at(mx, my, 300, 0x4000, 80);
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(
+        (-100.0..10.0).contains(&along) && (90.0..150.0).contains(&right),
+        "spread {along:.0} {right:.0}"
+    );
+}
+
+/// A sandbox that keeps its airfields (none friendly: stopping on one ends no mission), its
+/// lead taking off and landing judged by no one.
+fn runway_sandbox(d: &Data) -> Sim {
+    let opts = SimOptions { landing: LandingMode::NoCrashes, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let flags: Vec<i32> = sim.objects().iter().map(|o| o.flags).collect();
+    sandbox(&mut sim, &m);
+    sim.units_mut().clear();
+    for (o, f) in sim.objects_mut().iter_mut().zip(flags) {
+        o.flags |= f & oflags::AIRFIELD;
+    }
+    sim
+}
+
+/// A runway of the sandbox's theater, and a lead on its centreline `along` m from its middle
+/// (negative: towards the end it is taken off from), heading along it, at rest with the gear
+/// down.
+fn lead_on_runway(sim: &Sim, along: f64) -> (Runway, PlayerState) {
+    let r = sim.runways()[0];
+    let wu = |m: f64| (m / (aaa::M_PER_MAP / 32.0)).round() as i32;
+    let h = r.axis.0.atan2(r.axis.1);
+    let mut p = player_at(0, 0, 0, (h / std::f64::consts::TAU * 65536.0) as i32 as u16, 0);
+    (p.x, p.y) = (wu(r.c.0 + r.axis.0 * along), wu(r.c.1 + r.axis.1 * along));
+    p.on_ground = true;
+    p.gear_up = false;
+    (r, p)
+}
+
+/// Flight unit `i`'s place on runway `r` (m along from its middle, across).
+fn on_runway(sim: &Sim, i: usize, r: &Runway) -> (f64, f64) {
+    let u = sim.flights()[i];
+    let m = aaa::M_PER_MAP / 32.0;
+    let (e, n) = (u.wx as f64 * m, (0x10_0000 - u.wy) as f64 * m);
+    let (dx, dy) = (e - r.c.0, n - r.c.1);
+    (dx * r.axis.0 + dy * r.axis.1, -dx * r.axis.1 + dy * r.axis.0)
+}
+
+/// The lead flies a 3° approach to `touchdown` m along runway `r` from its middle, lands and
+/// brakes at `brake` kt/s to a stop, then waits 30 s. Checks the wingman on the way: never
+/// below the runway, on it once down.
+fn land_on(sim: &mut Sim, p: &mut PlayerState, r: &Runway, touchdown: f64, brake: u16) {
+    let me = sim.active_pilot();
+    let m = aaa::M_PER_MAP / 32.0;
+    let mut stopped = 0;
+    for _ in 0..15 * 300 {
+        wing_step(sim, p);
+        let (e, n) = (p.x as f64 * m, p.y as f64 * m);
+        let along = (e - r.c.0) * r.axis.0 + (n - r.c.1) * r.axis.1;
+        let to_go = touchdown - along;
+        if !p.on_ground {
+            let ft = (to_go.max(0.0) * 0.0524 * 3.28) as u16;
+            (p.altitude, p.height) = (ft, ft);
+            p.on_ground = ft == 0;
+            p.climb_rate = if p.on_ground { 0 } else { -12 };
+        } else {
+            p.velocity = p.velocity.saturating_sub(brake * 27 / 15);
+        }
+        if let Some(i) = sim.wingman_of(me) {
+            let u = sim.flights()[i];
+            assert_eq!(u.flags & fflags::DESTROYED, 0, "crashed");
+            assert!(u.alt >= 12, "under the ground: {}", u.alt);
+            if u.alt < 20 {
+                let (a, x) = on_runway(sim, i, r);
+                assert!(
+                    a.abs() < r.half_len && x.abs() < r.half_width,
+                    "off the runway {a:.0} {x:.0}"
+                );
+            }
+        }
+        if p.velocity == 0 {
+            stopped += 1;
+            if stopped > 15 * 30 {
+                return;
+            }
+        }
+    }
+    panic!("never stopped");
+}
+
+/// A wingman starts on the runway beside its lead, rolls and lifts off with him, and flies
+/// out to its station once they are up.
+#[test]
+fn a_wingman_takes_off_beside_its_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (r, mut p) = lead_on_runway(&sim, -800.0);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(
+        (-15.0..-5.0).contains(&along) && (15.0..25.0).contains(&right),
+        "{along:.0} {right:.0}"
+    );
+    let i = sim.wingman_of(me).unwrap();
+    assert_eq!(sim.flights()[i].alt, 12);
+    // Waiting a minute on the runway: it waits with him.
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
+    // The roll: 8 kt/s to 150 kt, then up at 20 ft/s.
+    let mut up = None;
+    for f in 0..15 * 90 {
+        if p.on_ground {
+            p.velocity += 8 * 27 / 15;
+            p.on_ground = p.velocity < 150 * 27;
+        } else {
+            p.altitude += 2;
+            p.height = p.altitude;
+            p.gear_up = p.height > 100;
+        }
+        wing_step(&mut sim, &mut p);
+        let Some(i) = sim.wingman_of(me) else { panic!("gone") };
+        if sim.wing(me).map(|w| w.phase) == Some(WingPhase::Takeoff) {
+            let (along, right) = wing_offset(&sim, &p);
+            assert!(
+                along.abs() < 20.0 && (15.0..25.0).contains(&right),
+                "{f}: {along:.0} {right:.0}"
+            );
+            if sim.flights()[i].alt < 20 {
+                let (a, x) = on_runway(&sim, i, &r);
+                assert!(
+                    a.abs() < r.half_len && x.abs() < r.half_width,
+                    "off the runway {a:.0} {x:.0}"
+                );
+            }
+        } else if up.is_none() {
+            up = Some(p.height);
+        }
+    }
+    assert!(up.is_some_and(|h| (300..400).contains(&h)), "up at {up:?} ft");
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Air));
+    p.altitude = 3000;
+    p.height = 3000;
+    p.velocity = 400 * 27;
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(
+        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        "spread {along:.0} {right:.0}"
+    );
+}
+
+/// A wingman lands beside its lead on a runway wide enough for two and stops beside him.
+#[test]
+fn a_wingman_lands_beside_its_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (r, mut p) = lead_on_runway(&sim, -r_len(&sim) - 6000.0);
+    (p.on_ground, p.velocity, p.altitude, p.height) = (false, 150 * 27, 1000, 1000);
+    p.climb_rate = -12;
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Landing));
+    land_on(&mut sim, &mut p, &r, -r.half_len + 250.0, 8);
+    assert_eq!(sim.mission_end(), None);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Parked));
+    let i = sim.wingman_of(me).expect("still there");
+    assert_eq!(sim.flights()[i].speed, 0);
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.abs() < 80.0 && (15.0..25.0).contains(&right), "{along:.0} {right:.0}");
+}
+
+fn r_len(sim: &Sim) -> f64 {
+    sim.runways()[0].half_len
+}
+
+/// A C-5's wingman (no room for two on the runway) lands behind its lead and stops short of
+/// him.
+#[test]
+fn a_big_wingman_lands_behind_its_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (r, mut p) = lead_on_runway(&sim, -r_len(&sim) - 6000.0);
+    (p.on_ground, p.velocity, p.altitude, p.height) = (false, 140 * 27, 1000, 1000);
+    p.climb_rate = -12;
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::munitions::C5);
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Landing));
+    land_on(&mut sim, &mut p, &r, -r.half_len + 200.0, 8);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Parked));
+    let (along, right) = wing_offset(&sim, &p);
+    assert!((-600.0..-85.0).contains(&along) && right.abs() < 10.0, "{along:.0} {right:.0}");
+}
+
+/// A C-5's wingman takes off behind its lead on his track.
+#[test]
+fn a_big_wingman_takes_off_behind_its_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (_, mut p) = lead_on_runway(&sim, -700.0);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::munitions::C5);
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
+    let (along, right) = wing_offset(&sim, &p);
+    assert!((-160.0..-140.0).contains(&along) && right.abs() < 1.0, "{along:.0} {right:.0}");
+}
+
+/// A helicopter's wingman starts beside its lead, lifts off with him, and sets down beside
+/// him when he lands.
+#[test]
+fn a_helicopter_wingman_lifts_off_and_lands_with_its_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    let mut p = player_at(mx, my, 0, 0x4000, 0);
+    p.on_ground = true;
+    sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.abs() < 2.0 && (15.0..30.0).contains(&right), "{along:.0} {right:.0}");
+    p.on_ground = false;
+    for _ in 0..15 * 10 {
+        p.altitude += 1;
+        p.height = p.altitude;
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Air));
+    p.velocity = 80 * 27;
+    for _ in 0..15 * 30 {
+        wing_step(&mut sim, &mut p);
+    }
+    // Down again: slowing, then setting down.
+    for _ in 0..15 * 20 {
+        p.velocity = p.velocity.saturating_sub(27 * 6 / 15);
+        p.altitude = p.altitude.saturating_sub(1).max(if p.velocity > 0 { 60 } else { 0 });
+        p.height = p.altitude;
+        p.on_ground = p.altitude == 0;
+        p.climb_rate = if p.on_ground { 0 } else { -15 };
+        wing_step(&mut sim, &mut p);
+    }
+    assert!(p.on_ground);
+    assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Landing));
+    let i = sim.wingman_of(me).unwrap();
+    assert!(sim.flights()[i].alt <= 14, "in the air at {}", sim.flights()[i].alt);
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.abs() < 10.0 && (15.0..30.0).contains(&right), "{along:.0} {right:.0}");
+}
+
+/// A helicopter's wingman (an AH-64) joining from behind catches up with its lead hovering and
+/// with him flying faster than the AI's helicopters fly, and holds his height.
+#[test]
+fn a_helicopter_wingman_catches_up_with_a_hovering_or_fast_lead() {
+    let d = data();
+    for knots in [0, 120] {
+        let (m, mut sim) = aaa_mission(d);
+        let (mx, my) = sandbox(&mut sim, &m);
+        let me = sim.active_pilot();
+        sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+        let mut p = player_at(mx, my, 60, 0x4000, knots);
+        wing_step(&mut sim, &mut p);
+        let (along, _) = wing_offset(&sim, &p);
+        assert!(along < -1000.0, "joined at {along:.0}");
+        for _ in 0..15 * 90 {
+            wing_step(&mut sim, &mut p);
+        }
+        let (along, right) = wing_offset(&sim, &p);
+        assert!(
+            (-100.0..10.0).contains(&along) && (90.0..150.0).contains(&right),
+            "{knots} kt: {along:.0} {right:.0}"
+        );
+        let u = sim.flights()[sim.wingman_of(me).unwrap()];
+        assert!((50..70).contains(&u.alt), "{knots} kt: at {}", u.alt);
+    }
+}
+
+/// A helicopter wingman over the rolling hills holds its lead's height over the ground and
+/// never flies into them.
+#[test]
+fn a_helicopter_wingman_keeps_clear_of_the_hills() {
+    use stealth_sim::hills::{DIM, Hills};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let hills = Hills::from_bytes(vec![255; DIM * DIM]).unwrap();
+    sim.set_hills(hills.clone());
+    let relief = sim.relief();
+    let ground = |x, y| relief.height(x, y).max(hills.ground_alt(x, y));
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+    // Low over the highest hills (300 m, 615 altitude units).
+    let mut p = player_at(mx, my, 700, 0x4000, 80);
+    let mut lowest = i32::MAX;
+    for f in 0..15 * 180 {
+        let ev = wing_step(&mut sim, &mut p);
+        assert!(!ev.iter().any(|e| matches!(e, SimEvent::AircraftCrashed { .. })), "{ev:?}");
+        let u = sim.flights()[sim.wingman_of(me).expect("still there")];
+        if f > 15 * 20 {
+            lowest = lowest.min(u.alt - ground(u.x, u.y));
+        }
+    }
+    assert!(lowest >= 30, "{lowest} over the ground");
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.hypot(right - 120.0) < 150.0, "{along:.0} {right:.0}");
+}
+
+/// Told to engage the point its lead's targeting pod designates, a helicopter wingman fires
+/// on the vehicle there and comes back to its station.
+#[test]
+fn a_helicopter_wingman_engages_the_designated_vehicle() {
+    use stealth_sim::wingman::{WingCmd, WingOrder, WingReply};
+    let (mut sim, mut p, (mx, my)) = rocket_range(20, 60, &[(aaa::GroundKind::Bmp2, 0, -320)]);
+    sim.set_loadout(&[(20, 4), (21, 2), (20, 4), (21, 2)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing(me).map(|w| w.ground), Some(4));
+    p.pod = Some(PodAim { heading: 0, pitch: 0, ground: Some((mx, my - 320)) });
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing_command(me, WingCmd::Engage), WingReply::Engaging);
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert!(sim.units()[0].destroyed);
+    let w = sim.wing(me).unwrap();
+    assert_eq!((w.order, w.ground), (WingOrder::Formation, 3));
+    let (along, right) = wing_offset(&sim, &p);
+    assert!(along.hypot(right - 120.0) < 100.0, "{along:.0} {right:.0}");
+}
+
+/// Ploughs into the ground away from a runway at 200 kt: the mission ends crashed.
+fn crash_on_the_ground(sim: &mut Sim, x: i32, y: i32) -> PlayerState {
+    let mut p = player_at(x, y, 0, 0, 200);
+    p.on_ground = true;
+    for _ in 0..30 {
+        sim.step(&p, 15);
+        if sim.mission_end().is_some() {
+            break;
+        }
+    }
+    assert_eq!(sim.mission_end().map(|e| e.outcome), Some(1));
+    p
+}
+
+/// Carried on after the crash the world goes on with the player absent; the crash stays the
+/// result, and quitting then keeps it.
+#[test]
+fn carrying_on_after_a_crash_observes() {
+    let d = data();
+    let m = mission(d, 3, 0x2345, 0);
+    let mut sim = Sim::new(&d.sim, &m);
+    let (x, y) = sandbox(&mut sim, &m);
+    let p = crash_on_the_ground(&mut sim, x, y);
+    assert!(sim.halted());
+    let tick = sim.mission_tick();
+    for _ in 0..30 {
+        sim.step(&p, 15);
+    }
+    assert_eq!(sim.mission_tick(), tick, "the world stands still at the end");
+    sim.carry_on(true);
+    assert!(sim.carried_on() && !sim.halted());
+    for _ in 0..30 {
+        assert!(sim.step(&p, 15).iter().all(|e| !matches!(e, SimEvent::MissionEnd(_))));
+    }
+    assert!(sim.mission_tick() > tick, "the world goes on");
+    sim.quit();
+    assert!(sim.halted());
+    assert_eq!(sim.mission_end().map(|e| e.outcome), Some(1));
+}
+
+/// Carried on in the aircraft, a new end replaces the first; quitting after flying again is an
+/// abort, quitting before keeps the end.
+#[test]
+fn carrying_on_flying_ends_again() {
+    let d = data();
+    let m = mission(d, 3, 0x2345, 0);
+    let mut sim = Sim::new(&d.sim, &m);
+    let (x, y) = sandbox(&mut sim, &m);
+    crash_on_the_ground(&mut sim, x, y);
+    sim.carry_on(false);
+    sim.quit();
+    assert_eq!(sim.mission_end().map(|e| e.outcome), Some(1), "not flown since: the end stands");
+    sim.carry_on(false);
+    let air = player_at(x, y, 2000, 0, 300);
+    for _ in 0..15 {
+        sim.step(&air, 15);
+    }
+    assert!(!sim.halted());
+    sim.quit();
+    assert_eq!(sim.mission_end().map(|e| e.outcome), Some(7), "flown since: an abort");
+    // Flying on again and crashing: a new end.
+    let mut sim = Sim::new(&d.sim, &m);
+    let (x, y) = sandbox(&mut sim, &m);
+    crash_on_the_ground(&mut sim, x, y);
+    sim.carry_on(false);
+    for _ in 0..15 {
+        sim.step(&air, 15);
+    }
+    let mut ground = player_at(x, y, 0, 0, 200);
+    ground.on_ground = true;
+    let mut ended = false;
+    for _ in 0..30 {
+        ended |= sim.step(&ground, 15).iter().any(|e| matches!(e, SimEvent::MissionEnd(_)));
+    }
+    assert!(ended && sim.halted());
+}
+
+/// An anti-radiation missile `w` (2 HARM, 35 Shrike) fired from 3000 ft at an emitting SA-2
+/// site `range` map units northeast, the nose on it: whether it locked, and whether it
+/// destroyed the site's radar.
+fn arm_shot(guided: bool, w: i32, range: i32) -> (bool, bool) {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(w, 1)]);
+    let t = 5;
+    let diag = (range as f64 / std::f64::consts::SQRT_2).round() as i32;
+    place_site(&mut sim, t, 1, mx + diag, my - diag);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    p.cmd.lock_object = Some(t as u16);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    // Nose down onto the site until the oval locks (if it does from here).
+    let locked = (0..96).map(|k| -k * 64).any(|pitch| {
+        p.pitch = pitch as i16;
+        let angle = pitch as f64 * std::f64::consts::TAU / 65536.0;
+        p.climb_rate = (450.0 * 27.0 / 16.0 * angle.sin()).round() as i32;
+        sim.step(&p, 15);
+        sim.targeting().lock_valid
+    });
+    p.cmd.fire = true;
+    let mut destroyed = false;
+    for _ in 0..15 * 120 {
+        for e in sim.step(&p, 15) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+    }
+    (locked, destroyed)
+}
+
+/// The Shrike kills an emitting radar inside its range with either guidance; from beyond it,
+/// where a HARM still locks and kills, it finds no lock and misses.
+#[test]
+fn shrike_kills_a_radar_inside_its_range_only() {
+    for guided in [false, true] {
+        assert_eq!(arm_shot(guided, 35, 800), (true, true), "guided {guided}: Shrike inside");
+        assert_eq!(arm_shot(guided, 35, 1800), (false, false), "guided {guided}: Shrike beyond");
+        assert_eq!(arm_shot(guided, 2, 1800), (true, true), "guided {guided}: HARM from there");
+    }
+}
+
+/// What became of a Sidearm fired from `alt` ft at `knots` at an emitting SA-2 site `range` map
+/// units northeast, the nose on it.
+#[derive(Debug)]
+struct SidearmShot {
+    locked: bool,
+    /// The launch zone said it would reach the radar.
+    in_zone: bool,
+    destroyed: bool,
+    /// The highest it flew (ft) and the steepest it came down (degrees below the horizon).
+    top: f64,
+    dive: f64,
+}
+
+fn sidearm_shot(guided: bool, alt: u16, knots: u16, range: i32) -> SidearmShot {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(SIDEARM_WEAPON, 1)]);
+    let t = 5;
+    let diag = (range as f64 / std::f64::consts::SQRT_2).round() as i32;
+    place_site(&mut sim, t, 1, mx + diag, my - diag);
+    let mut p = player_at(mx, my, alt, 0x2000, knots);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    p.cmd.lock_object = Some(t as u16);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    let locked = (0..96).map(|k| -k * 64).any(|pitch| {
+        p.pitch = pitch as i16;
+        let angle = pitch as f64 * std::f64::consts::TAU / 65536.0;
+        p.climb_rate = (knots as f64 * 27.0 / 16.0 * angle.sin()).round() as i32;
+        sim.step(&p, 15);
+        sim.targeting().lock_valid
+    });
+    let in_zone = sim.launch_zone().is_some_and(|z| z.in_zone());
+    p.cmd.fire = true;
+    let (mut destroyed, mut top, mut dive) = (false, 0.0f64, 0.0f64);
+    for _ in 0..15 * 60 {
+        for e in sim.step(&p, 15) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+        for m in &sim.projectiles()[8..] {
+            if m.ttl > 0 && m.weapon == SIDEARM_WEAPON && m.alt >= 0 {
+                top = top.max(m.map_pos().2);
+                dive = dive.max(-(m.pitch as i16) as f64 * 360.0 / 65536.0);
+            }
+        }
+    }
+    SidearmShot { locked, in_zone, destroyed, top, dive }
+}
+
+/// Fired low, as from a helicopter, the Sidearm pops up and comes down on the radar from
+/// above, the more steeply the farther the radar; close in it still hits. Fired from higher up
+/// it flies at the radar as the Shrike does. It reaches about half as far as the Shrike.
+#[test]
+fn sidearm_pops_up_when_fired_low() {
+    for guided in [false, true] {
+        let low = sidearm_shot(guided, 100, 120, 500);
+        assert!(low.locked && low.in_zone && low.destroyed, "guided {guided}: {low:?}");
+        assert!(low.top > 2500.0 && low.dive > 35.0, "guided {guided}: no pop-up {low:?}");
+        let close = sidearm_shot(guided, 100, 120, 200);
+        assert!(close.locked && close.in_zone && close.destroyed, "guided {guided}: {close:?}");
+        assert!(close.top > 300.0, "guided {guided}: no pop-up {close:?}");
+        let high = sidearm_shot(guided, 3000, 450, 500);
+        assert!(high.locked && high.in_zone && high.destroyed, "guided {guided}: {high:?}");
+        assert!(high.top < 3100.0, "guided {guided}: popped up from high {high:?}");
+        // Beyond its reach the seeker still hears the radar, but the launch zone says no.
+        let far = sidearm_shot(guided, 3000, 450, 800);
+        assert!(far.locked && !far.in_zone, "guided {guided}: {far:?}");
+    }
+}
+
+/// The Sidearm's visual mode at an emitting SA-2 site 300 map units northeast of a helicopter
+/// at 100 ft heading for it, with the helmet sight looking `helmet` (BAM heading; None: no
+/// helmet, the seeker along the HUD's boresight): whether its seeker locked the site's radar by
+/// itself (no lock asked for) and gave the tone within 10 s, and whether a Sidearm fired then
+/// destroyed it.
+fn sidearm_visual(guided: bool, helmet: Option<u16>) -> (bool, bool) {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(SIDEARM_WEAPON, 1)]);
+    let t = 5;
+    place_site(&mut sim, t, 1, mx + 212, my - 212);
+    let mut p = player_at(mx, my, 100, 0x2000, 60);
+    p.hud_mode = HudMode::Gnd;
+    p.helmet = helmet.map(|heading| PodAim { heading, pitch: 0, ground: None });
+    p.cmd.toggle_bay = true;
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    let mut locked = false;
+    for _ in 0..15 * 10 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        let tg = sim.targeting();
+        if tg.ground == Some(t) && tg.lock_valid && tg.in_range {
+            locked = true;
+            break;
+        }
+    }
+    if !locked {
+        return (false, false);
+    }
+    assert!(sim.sidearm_seeker().is_some());
+    assert_eq!(sim.helmet_seeker().is_some(), helmet.is_some());
+    p.cmd.fire = true;
+    let mut destroyed = false;
+    for _ in 0..15 * 60 {
+        for e in sim.step(&p, 15) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+    }
+    (locked, destroyed)
+}
+
+/// The Sidearm's visual mode locks the radar it is pointed at by itself, along the HUD's
+/// boresight or the helmet sight, and not one the helmet looks away from.
+#[test]
+fn sidearm_locks_the_radar_it_looks_at() {
+    for guided in [false, true] {
+        assert_eq!(sidearm_visual(guided, None), (true, true), "guided {guided}: boresight");
+        assert_eq!(sidearm_visual(guided, Some(0x2000)), (true, true), "guided {guided}: helmet");
+        assert!(!sidearm_visual(guided, Some(0x0800)).0, "guided {guided}: looking away");
+    }
+}
+
+/// The Shrike selected, its seeker takes the nearest emitting radar ahead by itself (no target
+/// key pressed), and a Shrike fired then destroys it.
+#[test]
+fn shrike_takes_the_nearest_radar_by_itself() {
+    use stealth_sim::SHRIKE_WEAPON;
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(SHRIKE_WEAPON, 2)]);
+    let (near, far) = (5, 6);
+    place_site(&mut sim, far, 1, mx + 700, my - 700);
+    place_site(&mut sim, near, 1, mx + 566, my - 566);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    // Nose down onto the sites until the oval locks: no target key pressed.
+    let locked = (0..96).map(|k| -k * 64).any(|pitch| {
+        p.pitch = pitch as i16;
+        let angle = pitch as f64 * std::f64::consts::TAU / 65536.0;
+        p.climb_rate = (450.0 * 27.0 / 16.0 * angle.sin()).round() as i32;
+        sim.step(&p, 15);
+        let tg = sim.targeting();
+        tg.ground == Some(near) && tg.lock_valid
+    });
+    assert!(locked, "locked: {:?}", sim.targeting().ground);
+    p.cmd.fire = true;
+    let mut destroyed = false;
+    for _ in 0..15 * 120 {
+        for e in sim.step(&p, 15) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == near);
+        }
+        p.cmd = Commands::default();
+    }
+    assert!(destroyed);
+}
+
+/// Emitting SA-2 sites 5 and 6 at (east, south) map-unit offsets `a` and `b` from an A-6 at
+/// 3000 ft heading northeast with Shrikes selected, after command `cmd` (a targeting pod's
+/// lock): the object its seeker picked.
+fn shrike_pick(a: (i32, i32), b: (i32, i32), cmd: impl Fn(i32, i32) -> Commands) -> Option<usize> {
+    use stealth_sim::SHRIKE_WEAPON;
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(SHRIKE_WEAPON, 2)]);
+    place_site(&mut sim, 5, 1, mx + a.0, my + a.1);
+    place_site(&mut sim, 6, 1, mx + b.0, my + b.1);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    sim.step(&p, 15);
+    p.cmd = cmd(mx, my);
+    for _ in 0..15 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    sim.targeting().ground
+}
+
+/// The Shrike's own pick: the nearest emitting radar within 45 degrees of the nose (a nearer
+/// one off to the side is not it); a radar the pod locks within its reach; the radar nearest
+/// a ground point the pod locks; and a pod's radar out of its reach gives way to one ahead.
+#[test]
+fn shrike_picks_the_radar_the_pod_points_at() {
+    let none = |_, _| Commands::default();
+    // Ahead 800 units, and 400 units off to the east-south-east (90 degrees off the nose).
+    assert_eq!(shrike_pick((566, -566), (283, 283), none), Some(5), "cone");
+    // Two ahead: the pod's lock on the farther one stays.
+    let lock6 = |_, _| Commands { lock_object: Some(6), ..Default::default() };
+    assert_eq!(shrike_pick((400, -400), (600, -600), lock6), Some(6), "pod radar");
+    // The pod's point 30 units past the farther one: that radar.
+    let point = |mx: i32, my: i32| Commands {
+        designate_at: Some((mx + 630, my - 630)),
+        ..Default::default()
+    };
+    assert_eq!(shrike_pick((400, -400), (600, -600), point), Some(6), "pod point");
+    // The pod's radar far beyond the Shrike's reach: the one ahead within it.
+    assert_eq!(shrike_pick((400, -400), (2500, -2500), lock6), Some(5), "pod radar too far");
+}
+
+/// Bomb `w` dropped from a hover over the primary target of strike mission `m`, a truck
+/// `north` map units north of it: whether the target and the truck were destroyed.
+fn heavy_bomb(m: &Mission, w: i32, north: i32) -> (bool, bool) {
+    let d = data();
+    let t = m.primary.object_index as usize;
+    let opts = SimOptions { air_defence: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, m, opts);
+    sim.set_training(true);
+    let o = sim.objects()[t];
+    *sim.units_mut() = vec![aaa::GroundUnit {
+        kind: aaa::GroundKind::ArmyTruck,
+        x: o.x,
+        y: o.y - north,
+        ..Default::default()
+    }];
+    sim.set_loadout(&[(w, 1)]);
+    let mut p = player_at(o.x, o.y, 500, 0, 0);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    p.cmd.fire = true;
+    let mut killed = false;
+    for _ in 0..15 * 10 {
+        for e in sim.step(&p, 15) {
+            killed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+    }
+    (killed, sim.units()[0].destroyed)
+}
+
+/// The Mk 83 and the Mk 84 fall like the Mk 82 and do more: their blast destroys vehicles
+/// farther off, and the Mk 84 wrecks a hardened target a Mk 82 leaves standing.
+#[test]
+fn heavier_bombs_have_a_wider_blast() {
+    use stealth_sim::{MK83_WEAPON, MK84_WEAPON};
+    let d = data();
+    let strike = |cats: &[i32]| {
+        (0..9).flat_map(|th| (1..200u16).map(move |s| mission(d, th, s, 0))).find(|m| {
+            let t = m.primary.object_index as usize;
+            let cat = (m.world.shape_class[m.world.objects[t].shape()] & 0xF) as i32;
+            m.primary.mission_type == 2 && cats.contains(&cat)
+        })
+    };
+    // A truck 3, 5 and 6 map units from the impact (some 50, 80 and 100 m).
+    let m = strike(&[2, 3, 6]).expect("a soft target");
+    let reach = |w: i32| (1..12).take_while(|&n| heavy_bomb(&m, w, n).1).count();
+    let (mk82, mk83, mk84) = (reach(9), reach(MK83_WEAPON), reach(MK84_WEAPON));
+    assert!(mk82 >= 3 && mk82 < mk83 && mk83 < mk84, "{mk82} {mk83} {mk84}");
+    for w in [9, MK83_WEAPON, MK84_WEAPON] {
+        assert!(heavy_bomb(&m, w, 20).0, "weapon {w} on the target");
+    }
+    // A target class only the heavier bombs harm (a large ship, a submarine pen).
+    let cats: Vec<i32> = (0..16)
+        .filter(|&c| d.sim.compat_cat(9, c) == 0 && d.sim.compat_cat(MK84_WEAPON, c) > 0)
+        .collect();
+    assert!(!cats.is_empty());
+    let hard = strike(&cats).expect("a hardened target");
+    assert!(!heavy_bomb(&hard, 9, 20).0, "a Mk 82 leaves it standing");
+    assert!(heavy_bomb(&hard, MK84_WEAPON, 20).0, "a Mk 84 wrecks it");
 }

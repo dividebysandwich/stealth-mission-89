@@ -39,6 +39,8 @@ options-keep-time-accel = Pertahankan akselerasi waktu
         Hanya tombol TIME dan Shift + Z / Shift + X yang mengubahnya
 options-tooltips = Tooltip kokpit
     .facts = Apa itu kontrol atau layar kokpit, di bawah mouse atau ujung jari VR
+options-kill-cam = Kamera penghancuran
+    .facts = Beberapa detik dari apa yang dihancurkan senjata Anda (tidak saat rendah, dikejar rudal, atau di VR)
 options-player-labels = Nama pemain
     .facts = Multiplayer: nama pilot lain di atas pesawat mereka, sejauh apa pun
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Tepi halus: MSAA 4x, 2x di VR (memakai waktu GPU)
         Nonaktif: tepi piksel yang kasar
+options-section-display = Tampilan
+options-fullscreen = Layar penuh
+    .facts = Jendela memenuhi layar (juga Alt Enter atau F11)
+options-vsync = Sinkronisasi vertikal
+    .facts = Bingkai menunggu penyegaran layar: tanpa sobekan. Mati: sebanyak bingkai yang digambar komputer
+options-fps-cap = Batas laju bingkai
+    .facts = Paling banyak bingkai per detik: lebih hemat daya, panas dan bising kipas (laptop)
+options-fps-cap-off = Mati
+options-fps-cap-vr = Di VR headset yang menentukan laju bingkai
+options-ui-scale = Ukuran menu
+    .facts = Ukuran menu dan jendela, sejauh layar cukup. 100%: ukuran aslinya
+options-preset = Prasetel
+options-preset-low = Rendah
+    .facts = Bayangan klasik, awan sederhana, tanpa efek berat: untuk komputer lambat
+options-preset-medium = Sedang
+    .facts = Bayangan modern, awan sedang, tanpa anti-aliasing, kabut, atau bayangan awan
+options-preset-high = Tinggi
+    .facts = Pengaturan pemain baru: bayangan modern, anti-aliasing, efek menyala
+options-preset-ultra = Ultra
+    .facts = Semua menyala: bayangan, lampu titik, awan terbaik dan semua efek, 15 km pemandangan
+options-preset-custom = (milik Anda)
+options-detect = DETEKSI
+    .facts = Mengukur laju bingkai komputer dari Tinggi dan menurunkan detail sampai menu berjalan mulus (beberapa detik)
+options-reset = SETEL ULANG TAB
+    .facts = Pengaturan tab ini kembali ke bawaan (bertanya dulu)
+options-reset-confirm = SETEL ULANG { $tab }?
+    .text = Pengaturan ini kembali seperti pemain baru. Bahasa, suara, dan tombol tetap.
 options-auto-detail = Detail pemandangan otomatis (VR)
     .facts =
         Di headset, jangkauan kota, hutan dan ladang menyusut saat frame terlambat dan pulih saat ada waktu tersisa
@@ -97,15 +126,23 @@ options-sun-moon = Matahari dan bulan
     .facts =
         Matahari di langit pada siang hari, bulan dan bintang pada malam hari
         Bulan menunjukkan fase misi
+options-scenery-distance = Jarak pemandangan
+    .facts = Permukiman jauh: 7–30 km; ladang: 24–30 km. Jarak pepohonan tidak berubah. Detail VR otomatis dapat memperpendek jarak pemandangan.
+options-city-light-distance = Jarak lampu kota
+    .facts = Lampu jalan, jendela, dan lampu peringatan bangunan, terpisah dari jarak pemandangan. Cuaca dapat membatasi jarak pandang.
 options-cloud-quality = Awan
 cloud-quality-auto = Otomatis
     .facts = Rendah di VR, tinggi di layar
+cloud-quality-billboard = Billboard
+    .facts = Gumpalan datar menghadap mata, bukan awan volumetrik (tercepat)
 cloud-quality-low = Rendah
     .facts = Awan kasar pada sepertiga resolusi (tercepat)
 cloud-quality-medium = Sedang
     .facts = Setengah resolusi, detail lebih halus
 cloud-quality-high = Tinggi
     .facts = Resolusi penuh, detail terhalus dan bayangan sendiri (memakan waktu GPU)
+cloud-quality-ultra = Ultra
+    .facts = Lapisan awan, kumulus, dan badai sebagai volume yang bisa diterbangi (paling banyak memakan waktu GPU)
 
 ## SUARA
 
@@ -184,6 +221,28 @@ effect-mist = Kabut tanah
         Tipis di gurun, tidak ada saat badai
 effect-cloud-shadows = Bayangan awan
     .facts = Shader modern: bayangan awan di tanah di bawahnya
+effect-ground-detail = Detail tanah
+    .facts =
+        Shader modern: tanah datar menampakkan permukaannya dari dekat
+        Barisan tanaman di ladang, rumpun di rumput, butiran pada beton dan aspal
+effect-city-lights = Lampu kota
+    .facts =
+        Shader modern: kota berkilau di malam hari dengan cahaya lembut, paling rapat di pusatnya
+        Gedung tinggi menampilkan jendela yang menyala
+effect-glass = Pantulan kaca
+    .facts =
+        Shader modern: kaca memantulkan langit
+        Kanopi, jendela, dan menara kaca menangkap kilau matahari dan bulan
+effect-water = Pantulan air
+    .facts =
+        Shader modern: laut dan danau memantulkan langit di ombaknya
+        Cahaya matahari dan bulan berkilauan di air
+        Di air tenang yang dilihat dari sudut landai, kapal, pantai, dan pesawat juga terpantul (desktop)
+effect-ocean-waves = Samudra simulasi
+    .facts =
+        Dengan pantulan air: ombak laut lepas disimulasikan dari spektrum angin
+        Alun nyata di sekitar pesawat, kapal dan kapal induk mengapung di atasnya
+        Mati: laut beriak yang lebih ringan, untuk Steam Frame dan ponsel
 effect-vapour = Uap dan aliran rotor
     .facts =
         Saat manuver tajam, jejak uap dari ujung sayap
@@ -237,6 +296,7 @@ language-offer-question = Bahasa peramban: { $language }. Mainkan game dalam bah
 language-offer-yes = Ya
 language-offer-no = Tidak
 language-offer-never = Jangan tanya lagi
+detail-benchmark-lowered = Detail grafis diturunkan agar sesuai dengan laju bingkai perangkat ini. OPSI > GRAFIS dapat menaikkannya lagi.
 effect-sunbeams = Sinar matahari
     .facts = Berkas sinar matahari melalui celah awan yang terbelah
 options-msaa-forced = Mati selama piksel-isasi (retro) aktif
@@ -246,6 +306,8 @@ options-volume-atc = Suara ATC
     .facts = Panggilan ATC yang diucapkan, sebagai bagian dari volume radio
 options-volume-music = Musik
     .facts = Musik menu utama
+options-radio-ducking = Redam saat radio
+    .facts = Seberapa jauh mesin dan efek diredam saat ada suara di radio (ATC, wingman, pemain lain). 0%: tidak sama sekali
 options-section-atc = ATC lisan
 options-section-radio = Radio koop
 options-push-to-talk = Tekan untuk bicara
@@ -272,6 +334,7 @@ options-atc = Pengendalian lalu lintas udara
     .facts =
         Panggilan radio menara, pendekatan, dan GCA di lapangan terbang kawan
         Izin lepas landas, overhead break, dan talkdown saat awan rendah atau jarak pandang buruk
+        Perwira sinyal pendaratan kapal induk: panggilan ball, koreksi, dan wave-off
 options-pixel-block = Ukuran blok piksel-isasi
     .facts = Sisi sebuah blok, dalam piksel layar (2: halus, 5: kasar)
 effect-pixelize = Piksel-isasi

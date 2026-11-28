@@ -84,11 +84,35 @@ impl Rules {
         }
     }
 
+    /// A sortie's aircraft: the real F-117A also when chosen for the sortie.
+    pub fn sortie_airframe(&self, sortie: &stealth_campaign::Sortie) -> Airframe {
+        let mut a = self.airframe(sortie.aircraft);
+        a.lockheed |= sortie.aircraft == Aircraft::F117 && sortie.realistic;
+        a
+    }
+
     /// An aircraft's simulation traits under these rules (the real F-117A without a cannon).
     pub fn airframe(&self, aircraft: Aircraft) -> Airframe {
         match aircraft {
             Aircraft::F117 => Airframe { lockheed: self.realistic_weapons, ..Airframe::default() },
             Aircraft::F16 => Airframe { external_stores: true, ..Airframe::default() },
+            Aircraft::FA18E => {
+                Airframe { external_stores: true, hornet: true, ..Airframe::default() }
+            }
+            Aircraft::EA18G => Airframe {
+                external_stores: true,
+                hornet: true,
+                growler: true,
+                ..Airframe::default()
+            },
+            // Stores on its wings, no cannon.
+            Aircraft::A6 => {
+                Airframe { external_stores: true, intruder: true, ..Airframe::default() }
+            }
+            // Stores under its gloves, nacelles and tunnel, a cannon.
+            Aircraft::F14 => {
+                Airframe { external_stores: true, tomcat: true, ..Airframe::default() }
+            }
             // Weapons in bays as the F-117A's, a cannon, a lower radar return.
             Aircraft::F22 => Airframe { raptor: true, ..Airframe::default() },
             // No weapons, no cannon; cargo inside, dropped over the ramp (its "bay").
@@ -129,6 +153,13 @@ impl Rules {
                 helicopter: true,
                 gunship: true,
                 apache: true,
+                ..Airframe::default()
+            },
+            // Torpedoes and Hellfires on its pylons; sonobuoys, sonar and MAD (`asw`).
+            Aircraft::MH60R => Airframe {
+                external_stores: true,
+                helicopter: true,
+                seahawk: true,
                 ..Airframe::default()
             },
             // Missiles in its bays: the doors open as it fires.

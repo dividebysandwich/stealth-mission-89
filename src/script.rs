@@ -11,7 +11,9 @@
 //! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
 //! target button, `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
-//! lock does), `press=Gear` pushes the 3D-cockpit control bound to that action and `osb=r2`
+//! lock does), `press=Gear` pushes the 3D-cockpit control bound to that action
+//! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
+//! F-14 control, `tomcat::Key`) and `osb=r2`
 //! pushes an MFD bezel button (`l` / `r` / `t`: the left, right or third MFD; 0..4 along the
 //! top, 5..9 along the bottom, 10..14 down the left edge, 15..19 down the right). In a coop game `say=Hello there` sends a chat message and
 //! `type=Hello` opens the chat field with that text (no commas in either).
@@ -56,6 +58,8 @@ enum Step {
     /// Sensor/cursor slew right and up (`slewx=`, `slewy=`).
     SlewX(f32),
     SlewY(f32),
+    /// The radar antenna elevation axis moved to -1..1 (`antenna=`).
+    Antenna(f32),
     /// Presses a 3D-cockpit control bound to this action (`press=Gear`).
     Press(String),
     /// Holds (true) or releases the fire button (`trigger=1`, `trigger=0`).
@@ -73,6 +77,8 @@ enum Step {
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
+    /// Makes the radio menu's call on key n (`radio=1`: engage my target).
+    Radio(u8),
 }
 
 #[derive(Clone, Copy)]
@@ -105,12 +111,14 @@ struct Axes {
     yaw: f32,
     throttle: Option<f32>,
     slew: Vec2,
+    antenna: Option<f32>,
     trigger: bool,
     gun: bool,
     mark: bool,
     talk: bool,
     lock_pilot: Option<u8>,
     osb: Option<(crate::mfd::MfdSide, u8)>,
+    radio: Option<u8>,
 }
 
 fn parse_step(what: &str) -> Option<Step> {
@@ -124,6 +132,8 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::SlewX(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("slewy=") {
         Step::SlewY(x.parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("antenna=") {
+        Step::Antenna(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("throttle=").or(what.strip_prefix("collective=")) {
         Step::Throttle(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("trigger=") {
@@ -145,6 +155,8 @@ fn parse_step(what: &str) -> Option<Step> {
             _ => return None,
         };
         Step::Osb(side, x[1..].parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("radio=") {
+        Step::Radio(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("say=") {
         Step::Say(x.to_string())
     } else if let Some(x) = what.strip_prefix("type=") {
@@ -192,11 +204,19 @@ fn parse(s: &str) -> (Vec<(f32, Step)>, Vec<(f32, Cond, Step, bool)>) {
     (v, conds)
 }
 
+/// The 3D-cockpit presses a script makes: a control by its action, an A-6 or an F-14 control by
+/// its key.
+type Presses<'w> = (
+    MessageWriter<'w, crate::cockpit3d::PressControl>,
+    MessageWriter<'w, crate::intruder::PressKey>,
+    MessageWriter<'w, crate::tomcat::PressKey>,
+);
+
 fn apply(
     step: &Step,
     axes: &mut Axes,
     actions: &mut MessageWriter<ActionEvent>,
-    presses: &mut MessageWriter<crate::cockpit3d::PressControl>,
+    presses: &mut Presses,
     shot: &mut Option<ResMut<crate::autoshot::ShotRequest>>,
     notices: &mut crate::player_notices::PlayerNotices,
     menu: &mut crate::flight_menu::FlightMenu,
@@ -215,17 +235,33 @@ fn apply(
         Step::Throttle(t) => axes.throttle = Some(*t),
         Step::SlewX(x) => axes.slew.x = *x,
         Step::SlewY(y) => axes.slew.y = *y,
+        Step::Antenna(a) => axes.antenna = Some(*a),
         Step::Trigger(t) => axes.trigger = *t,
         Step::Gun(t) => axes.gun = *t,
         Step::Mark(t) => axes.mark = *t,
         Step::Talk(t) => axes.talk = *t,
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
+        Step::Radio(k) => axes.radio = Some(*k),
         Step::Say(text) => notices.outbox.push(text.clone()),
         Step::Type(text) => notices.typing = Some(text.clone()),
         Step::Press(name) => {
             if let Some(act) = crate::input::action_by_name(name) {
-                presses.write(crate::cockpit3d::PressControl(act));
+                presses.0.write(crate::cockpit3d::PressControl(act));
+            } else if let Some(key) = name
+                .strip_prefix("Intruder(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::intruder::Key::parse)
+            {
+                // An A-6 control (`press=Intruder(Flight(Land))`).
+                presses.1.write(crate::intruder::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Tomcat(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::tomcat::Key::parse)
+            {
+                // An F-14 control (`press=Tomcat(Wcs(TwsAuto))`).
+                presses.2.write(crate::tomcat::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }
@@ -249,13 +285,14 @@ fn run_script(
     mut shot: Option<ResMut<crate::autoshot::ShotRequest>>,
     mut controls: ResMut<FlightControls>,
     mut actions: MessageWriter<ActionEvent>,
-    mut presses: MessageWriter<crate::cockpit3d::PressControl>,
+    mut presses: Presses,
     mut locks: MessageWriter<crate::avionics::LockRequest>,
     mut hud: ResMut<crate::hud::HudState>,
     mfd: Res<crate::mfd::MfdState>,
     mut mfd_cmds: MessageWriter<crate::mfd::MfdCommand>,
     mut notices: ResMut<crate::player_notices::PlayerNotices>,
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
+    mut radio: ResMut<crate::radio_menu::RadioMenu>,
 ) {
     if script.steps.is_empty() && script.conditional.is_empty() {
         return;
@@ -317,6 +354,9 @@ fn run_script(
             );
         }
     }
+    if let Some(k) = script.axes.radio.take() {
+        radio.script_pick = Some(k);
+    }
     if let Some(k) = script.axes.lock_pilot.take() {
         hud.mode = crate::hud::HudMode::Air;
         locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Pilot(k)));
@@ -336,6 +376,10 @@ fn run_script(
     controls.pitch = script.axes.pitch;
     controls.yaw = script.axes.yaw;
     controls.slew = script.axes.slew;
+    controls.console_slew = script.axes.slew;
+    if script.axes.antenna.is_some() {
+        controls.antenna = script.axes.antenna;
+    }
     controls.fire |= script.axes.trigger;
     controls.gun |= script.axes.gun;
     controls.mark |= script.axes.mark;
@@ -354,6 +398,7 @@ fn step_name(s: &Step) -> String {
         Step::Throttle(t) => format!("throttle={t}"),
         Step::SlewX(x) => format!("slewx={x}"),
         Step::SlewY(y) => format!("slewy={y}"),
+        Step::Antenna(a) => format!("antenna={a}"),
         Step::Press(a) => format!("press={a}"),
         Step::Trigger(t) => format!("trigger={}", *t as u8),
         Step::Gun(t) => format!("gun={}", *t as u8),
@@ -362,6 +407,7 @@ fn step_name(s: &Step) -> String {
         Step::LockPilot(k) => format!("lockpilot={k}"),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
         Step::Say(t) => format!("say={t}"),
+        Step::Radio(k) => format!("radio={k}"),
         Step::Type(t) => format!("type={t}"),
     }
 }

@@ -39,6 +39,8 @@ options-keep-time-accel = Saglabāt laika paātrinājumu
         To maina tikai poga TIME un Shift + Z / Shift + X
 options-tooltips = Kabīnes tooltips
     .facts = Kas ir kabīnes vadības elements vai displejs, zem peles vai VR pirksta gala
+options-kill-cam = Trāpījuma kamera
+    .facts = Dažas sekundes no tā, ko iznīcināja jūsu ierocis (ne zemu, ne ar raķeti pret jums, ne VR)
 options-player-labels = Spēlētāju vārdi
     .facts = Daudzspēlētāju režīms: citu pilotu vārdi virs viņu lidmašīnām, jebkurā attālumā
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Kropļojumu mazināšana (MSAA)
     .facts =
         Gludas malas: 4x MSAA, 2x VR (patērē GPU laiku)
         Izslēgta: asas pikseļu malas
+options-section-display = Displejs
+options-fullscreen = Pilnekrāns
+    .facts = Logs aizpilda ekrānu (arī Alt Enter vai F11)
+options-vsync = Vertikālā sinhronizācija
+    .facts = Kadri gaida ekrāna atsvaidzi: bez plīsumiem. Izslēgts: tik kadru, cik dators uzzīmē
+options-fps-cap = Kadru nomaiņas ierobežojums
+    .facts = Ne vairāk kadru sekundē: mazāk enerģijas, siltuma un ventilatora trokšņa (klēpjdatori)
+options-fps-cap-off = Izslēgts
+options-fps-cap-vr = VR režīmā kadru nomaiņu nosaka austiņas
+options-ui-scale = Izvēlņu izmērs
+    .facts = Izvēlņu un logu izmērs, cik ekrāns atļauj. 100%: to pašu izmērs
+options-preset = Priekšiestatījums
+options-preset-low = Zems
+    .facts = Klasiska ēnošana, vienkārši mākoņi, bez dārgiem efektiem: lēniem datoriem
+options-preset-medium = Vidējs
+    .facts = Moderna ēnošana, vidēji mākoņi, bez nogludināšanas, miglas un mākoņu ēnām
+options-preset-high = Augsts
+    .facts = Jauna spēlētāja iestatījumi: moderna ēnošana, nogludināšana, efekti ieslēgti
+options-preset-ultra = Ultra
+    .facts = Viss ieslēgts: ēnas, punktveida gaismas, labākie mākoņi un visi efekti, 15 km ainavas
+options-preset-custom = (savs)
+options-detect = NOTEIKT
+    .facts = Mēra datora kadru nomaiņu no Augsta un samazina detaļas, līdz izvēlne darbojas gludi (dažas sekundes)
+options-reset = ATIESTATĪT CILNI
+    .facts = Šīs cilnes iestatījumi atpakaļ uz noklusējumu (vispirms jautā)
+options-reset-confirm = ATIESTATĪT { $tab }?
+    .text = Šie iestatījumi atgriežas pie jauna spēlētāja iestatījumiem. Valoda, balsis un taustiņi paliek.
 options-auto-detail = Automātiska ainavas detalizācija (VR)
     .facts =
         Austiņās pilsētu, mežu un lauku redzamības rādiuss samazinās, kamēr kadri kavējas, un atkal pieaug, kad ir laika rezerve
@@ -97,15 +126,23 @@ options-sun-moon = Saule un Mēness
     .facts =
         Saule debesīs dienā, Mēness un zvaigznes naktī
         Mēness parāda misijas fāzi
+options-scenery-distance = Ainavas attālums
+    .facts = Tālas apdzīvotas vietas: 7–30 km; lauki: 24–30 km. Koku attālumi nemainās. Automātiskā VR detalizācija var samazināt ainavas attālumus.
+options-city-light-distance = Pilsētas gaismu attālums
+    .facts = Ielu lampas, logi un ēku brīdinājuma gaismas neatkarīgi no ainavas attāluma. Laikapstākļi var ierobežot redzamību.
 options-cloud-quality = Mākoņi
 cloud-quality-auto = Auto
     .facts = Zema VR, augsta ekrānā
+cloud-quality-billboard = Plakanie
+    .facts = Pret aci pagriezti plakani mākoņu kamoli tilpuma mākoņu vietā (ātrākais)
 cloud-quality-low = Zema
     .facts = Rupji mākoņi trešdaļas izšķirtspējā (ātrākais)
 cloud-quality-medium = Vidēja
     .facts = Puse izšķirtspējas, smalkākas detaļas
 cloud-quality-high = Augsta
     .facts = Pilna izšķirtspēja, smalkākās detaļas un pašēna (patērē GPU laiku)
+cloud-quality-ultra = Ultra
+    .facts = Mākoņu slānis, gubu un negaisa mākoņi kā cauri lidojami tilpumi (visdārgākais GPU)
 
 ## SKAŅA
 
@@ -184,6 +221,28 @@ effect-mist = Zemes migla
         Reta tuksnešos, nav vētrās
 effect-cloud-shadows = Mākoņu ēnas
     .facts = Mūsdienīgi šaderi: mākoņu ēnas uz zemes zemāk
+effect-ground-detail = Zemes detaļas
+    .facts =
+        Mūsdienīgi ēnotāji: līdzena zeme tuvumā parāda savu virsmu
+        Sējumu rindas laukos, ceri zālē, betona un asfalta graudainums
+effect-city-lights = Pilsētas gaismas
+    .facts =
+        Mūsdienīgi ēnotāji: naktī pilsētas mirdz maigās gaismās, visblīvāk centros
+        Augstās ēkās redzami izgaismoti logi
+effect-glass = Atspīdumi stiklā
+    .facts =
+        Modernie ēnotāji: stikls atspoguļo debesis
+        Kabīņu pārsegi, logi un stikla torņi atmirdz saulē un mēnesgaismā
+effect-water = Atspīdumi ūdenī
+    .facts =
+        Modernie ēnotāji: jūra un ezeri viļņos atspoguļo debesis
+        Saules un mēness gaisma mirdz uz ūdens
+        Mierīgā ūdenī, skatoties zemā leņķī, atspoguļojas arī kuģi, krasts un lidaparāti (dators)
+effect-ocean-waves = Simulēts okeāns
+    .facts =
+        Ar ūdens atspulgiem: atklātas jūras viļņi simulēti no vēja spektra
+        Īsts jūras viļņojums ap lidmašīnu, kuģi un aviobāzes kuģi uz tā šūpojas
+        Izslēgts: vieglāka viļņaina jūra Steam Frame un tālruņiem
 effect-vapour = Tvaiks un rotora plūsma
     .facts =
         Asos manevros no spārnu galiem stiepjas tvaika sliedes
@@ -237,6 +296,7 @@ language-offer-question = Pārlūka valoda: { $language }. Vai spēlēt šajā v
 language-offer-yes = Jā
 language-offer-no = Nē
 language-offer-never = Vairs nejautāt
+detail-benchmark-lowered = Grafikas detalizācija samazināta atbilstoši šīs ierīces kadru ātrumam. OPCIJAS > GRAFIKA to var atkal palielināt.
 effect-sunbeams = Saules stari
     .facts = Saules gaismas kūļi cauri plīsuša mākoņu segas spraugām
 options-msaa-forced = Izslēgts, kamēr pikselizācija (retro) ir ieslēgta
@@ -246,6 +306,8 @@ options-volume-atc = ATC balss
     .facts = Ierunātie ATC izsaukumi kā daļa no radio skaļuma
 options-volume-music = Mūzika
     .facts = Galvenās izvēlnes mūzika
+options-radio-ducking = Radio klusināšana
+    .facts = Cik daudz klusāks kļūst dzinējs un efekti, kamēr radio runā balss (ATC, pārinieks, citi spēlētāji). 0%: nemaz
 options-section-atc = Ierunātais ATC
 options-section-radio = Kooperatīvais radio
 options-push-to-talk = Nospied un runā
@@ -272,6 +334,7 @@ options-atc = Gaisa satiksmes vadība
     .facts =
         Torņa, tuvošanās un GCA radio izsaukumi draudzīgajos lidlaukos
         Pacelšanās atļauja, overhead break un talkdown zemos mākoņos vai sliktā redzamībā
+        Aviobāzes kuģa nolaišanās signālu virsnieks: “ball” izsaukums, labojumi un wave-off
 options-pixel-block = Pikselizācijas bloka izmērs
     .facts = Bloka mala ekrāna pikseļos (2: smalks, 5: rupjš)
 effect-pixelize = Pikselizācija

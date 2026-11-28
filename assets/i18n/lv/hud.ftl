@@ -3,6 +3,8 @@
 # vārdi (CCIP, THR, KM, MAX...) paliek angļu valodā.
 
 hud-no-ejection-seat = NAV KATAPULTĒŠANĀS SĒDEKĻA
+hud-catapult-power = PILNA JAUDA STARTAM
+hud-catapult-wait = GAIDA KATAPULTU
 hud-waypoint-reached = Waypoint { $waypoint } sasniegts
 hud-select-camera = IZVĒLIETIES KAMERU
 hud-open-bay = ATVĒRT NODALĪJUMU
@@ -12,6 +14,7 @@ hud-target-in-view = MĒRĶIS REDZAMS
 hud-aim-at-target = TĒMĒT UZ MĒRĶI
 hud-photo = FOTO { $state }
 hud-rearmed = Bruņojums un degviela papildināta
+hud-observing = Vērošana - beidziet misiju izvēlnē
 hud-landed-rearm = Nosēdies - papildiniet bruņojumu vai beidziet lidojumu
 hud-divert-accept = Pārvirzīšana: { $title } - { $key }, lai pieņemtu
 hud-objective-achieved = Uzdevums izpildīts
@@ -26,7 +29,6 @@ end-kills = Uzvaras: { $air } lidmašīnas, { $ground } zemes mērķi
 end-time = Misijas ilgums { $time }
 end-damage = Bojājumi: { $hits } trāpījumi
 end-training = Treniņa misija
-end-press-any-key = Nospiediet jebkuru taustiņu
 
 ## Notriektā pilota panelis
 
@@ -52,3 +54,12 @@ st-select-track = Vispirms izvēlieties mērķi
 hud-auto-hover = AUTOMĀTISKĀ PARAUGŠANA
 hud-hover-too-fast = PĀRĀK ĀTRI PARAUGŠANAI (VIRS { $knots } KT)
 csar-abort = PĀRTRAUKT
+radio-wing-title = PĀRINIEKS
+radio-wing-engage = Uzbrūc manam mērķim
+radio-wing-sams = Uzbrūc SAM
+radio-wing-cover = Sedz mani
+radio-wing-rejoin = Pievienojies
+radio-wing-rtb = Atpakaļ uz bāzi
+radio-wing-trail = Rindā
+radio-wing-spread = Blakus
+radio-wing-callsign = Otrais

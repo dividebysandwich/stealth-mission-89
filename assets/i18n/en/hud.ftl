@@ -3,6 +3,8 @@
 # avionics' own words (CCIP, THR, KM, MAX...) stay in English.
 
 hud-no-ejection-seat = NO EJECTION SEAT
+hud-catapult-power = FULL POWER FOR LAUNCH
+hud-catapult-wait = WAITING FOR CATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } reached
 hud-auto-hover = AUTO HOVER
 hud-hover-too-fast = TOO FAST TO HOVER (OVER { $knots } KT)
@@ -14,6 +16,7 @@ hud-target-in-view = TARGET IN VIEW
 hud-aim-at-target = AIM AT TGT
 hud-photo = PHOTO { $state }
 hud-rearmed = Rearmed and refuelled
+hud-observing = Observing - end the mission from the menu
 hud-landed-rearm = Landed - rearm or end the sortie
 hud-divert-accept = Divert: { $title } - { $key } to accept
 hud-objective-achieved = Objective achieved
@@ -28,7 +31,6 @@ end-kills = Kills: { $air } aircraft, { $ground } ground targets
 end-time = Mission time { $time }
 end-damage = Damage: { $hits } hits
 end-training = Training mission
-end-press-any-key = Press any key
 
 ## The downed pilot's panel
 
@@ -52,3 +54,12 @@ notice-joined = { $pilot } joined
 notice-left = { $pilot } left
 notice-lost-connection = { $pilot } lost connection
 st-select-track = Select a track first
+radio-wing-title = WINGMAN
+radio-wing-engage = Engage my target
+radio-wing-sams = Engage SAMs
+radio-wing-cover = Cover me
+radio-wing-rejoin = Rejoin
+radio-wing-rtb = Return to base
+radio-wing-trail = Go trail
+radio-wing-spread = Go spread
+radio-wing-callsign = Two

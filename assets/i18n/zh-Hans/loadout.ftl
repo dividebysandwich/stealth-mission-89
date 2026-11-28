@@ -3,6 +3,7 @@
 loadout-none = 无
 loadout-briefed = 简报配置
     .facts = 任务简报规定的外挂
+loadout-own = 你自己的挂载: 用这架飞机执行同类任务时会再次使用。{ loadout-briefed } 恢复任务的挂载。
 loadout-clear = 清空
     .facts = 所有挂点都清空
 loadout-done = 完成
@@ -14,6 +15,9 @@ loadout-out-of-stock = 本次任务无库存
 loadout-mirror = 两侧相同
     .facts = 同时装载 { $station }
 loadout-stores = 外挂
+loadout-realistic-f117 = 真实的 F-117A 武器配置
+loadout-stations = 挂点
+loadout-click-drawing = 或点击示意图上的挂点
 loadout-needs-equipment = 任务需要其摄像机或特殊设备
 
 ## 各武器的用途（武器类型 0 至 20）
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = 左侧弹舱（Sidewinder）
 hardpoint-f22-left-main-bay = 主弹舱左半部
 hardpoint-f22-right-main-bay = 主弹舱右半部
 hardpoint-f22-right-side-bay = 右侧弹舱（Sidewinder）
+hardpoint-fa18e-8-right-inner-wing = 8 号挂点，右内翼
+hardpoint-fa18e-10-right-outer-wing = 10 号挂点，右外翼
+hardpoint-fa18e-11-right-wingtip = 11 号挂点，右翼尖
+hardpoint-a6-1-left-outer-wing = 1 号挂点，左外翼
+hardpoint-a6-2-left-inner-wing = 2 号挂点，左内翼
+hardpoint-a6-4-right-inner-wing = 4 号挂点，右内翼
+hardpoint-a6-5-right-outer-wing = 5 号挂点，右外翼
+hardpoint-f14-1a-left-shoulder = 1A 号挂点，左肩部导轨
+hardpoint-f14-1b-left-glove = 1B 号挂点，左翼套挂架
+hardpoint-f14-2-left-nacelle = 2 号挂点，左发动机舱
+hardpoint-f14-3-left-front-tunnel = 3 号挂点，前隧道，左侧
+hardpoint-f14-4-left-rear-tunnel = 4 号挂点，后隧道，左侧
+hardpoint-f14-5-right-rear-tunnel = 5 号挂点，后隧道，右侧
+hardpoint-f14-6-right-front-tunnel = 6 号挂点，前隧道，右侧
+hardpoint-f14-7-right-nacelle = 7 号挂点，右发动机舱
+hardpoint-f14-8b-right-glove = 8B 号挂点，右翼套挂架
+hardpoint-f14-8a-right-shoulder = 8A 号挂点，右肩部导轨
 hardpoint-c5-hold = 货舱 (空投货盘)
+hardpoint-ch47-cabin = 机舱（伞兵）
 weapon-role-21 = 空对空，红外制导，射程很短
 employment-21 = 射程：1-6 km，正面更远
 loadout-none-in-stock = （无库存）
@@ -162,9 +184,74 @@ loadout-empties = 装载时清空站位 { $stations }
 loadout-empties-two = 装载时清空站位 { $first } 和 { $second }
 hardpoint-oh58-left-pylon = 左侧武器挂架
 hardpoint-oh58-right-pylon = 右侧武器挂架
+hardpoint-mh60r-left-outer = 左外侧挂点（地狱火发射架）
+hardpoint-mh60r-left-inner = 左内侧挂点
+hardpoint-mh60r-right-inner = 右内侧挂点
 weapon-role-22 = 机枪吊舱：像机炮一样沿机头方向射击
 employment-22 = 射程：最远 1.5 km，每个吊舱 500 发
 weapon-role-23 = 传感器引信武器：四十枚“飞碟”向下方车辆射击
 employment-23 =
     制导至投放时用瞄准吊舱标定的点
     投放：高于 SMS 页面设定的开舱高度 (500-3,000 ft)
+weapon-role-24 = 轻型鱼雷：伞降入水，在水下搜索并自导攻击潜艇
+employment-24 =
+    在传感器操作员的 WPN 页面设定：航向、启动延时、搜索模式
+    投放：水面上空，300 ft 和 100 kt 以下
+weapon-role-25 = 防区外对地攻击导弹：巡航至目标，然后由飞行员根据导引头画面操纵
+employment-25 =
+    在 SLAM 页面设定：巡航高度、导引头开启距离、主要或次要目标
+    射程：最远 250 公里，可同时有四枚在飞
+weapon-role-26 = 滑翔炸弹：滑翔至指定点，射程随投放高度和速度增加
+employment-26 =
+    瞄准吊舱点或地面锁定，否则瞄准主要目标
+    射程：低空约 20 公里，高空最远 130 公里；可被防空火力击落
+weapon-role-27 = 空射诱饵：以飞机的信号特征飞入防空区，吸引其导弹
+employment-27 =
+    飞至指定点，然后直飞最多 10 分钟
+    对目标无害
+weapon-role-28 = 伞兵：在其将夺取的地点上空空投的一个分队
+employment-28 =
+    从 C-5 的舱门（两个分队）或 CH-47 的尾舱门（一个分队）在空降区上空跳出
+    离地 500 至 1500 英尺、低于 150 节时跳伞；分队大部分须落在空降区内
+weapon-role-29 = 战术干扰吊舱：把被干扰的雷达压缩到其烧穿距离
+employment-29 =
+    在 JAM 页面设置：每个吊舱一部雷达或一个扇区，开或关
+    干扰会让你在更远处被发现
+weapon-role-30 = 机场攻击布撒器：用降落伞将跑道破坏子弹和反装甲地雷布撒成一条 500 米长的地带
+employment-30 =
+    留在挂架上布撒两秒钟；在目标上空低空平飞
+    离地不超过 1000 ft；三个弹坑即可封闭一条跑道，地雷等待车辆
+weapon-role-31 = 吊舱装无制导70 mm火箭弹:成对或连射打击车辆和暴露的人员
+employment-31 =
+    用火箭弹瞄准环(CCIP)瞄准:显示现在发射的火箭弹落点
+    按下发射一对,按住连射;最好在4 km内浅俯冲发射
+weapon-role-32 = 激光制导70 mm火箭弹:每发都飞向瞄准吊舱的激光光斑
+employment-32 =
+    将瞄准吊舱对准目标,沿机头方向发射;火箭弹会转向光斑
+    最远6 km;保持吊舱对准目标直到命中
+weapon-role-33 = 1000 lb 自由落体炸弹
+weapon-role-34 = 2000 lb 自由落体炸弹
+weapon-role-35 = 反辐射导弹：打击雷达和 SAM 阵地，近程
+employment-35 =
+    射程：9-20 km
+    发射高度：3,000-10,000 ft
+weapon-role-36 = 吊舱装无制导127 mm火箭弹:成对或连射打击车辆和暴露的人员
+employment-36 =
+    用火箭弹瞄准环(CCIP)瞄准:显示现在发射的火箭弹落点
+    按下发射一对,按住连射;最好在6 km内浅俯冲发射
+weapon-role-37 = 由响尾蛇改成的反辐射导弹：打击雷达和 SAM 阵地，可由直升机或低空发射
+employment-37 =
+    射程：1-10 km
+    低于 1,000 ft 发射时先跃升，再从上方俯冲攻击雷达
+# AIM-54C Phoenix
+weapon-role-38 = 空对空，雷达制导，远程：同时最多六个目标
+employment-38 =
+    射程：2-76 km，迎头时更远
+    雷达沿航迹制导；10 海里起使用自身导引头（PH ACT：离轨即主动）
+# AIM-7M Sparrow
+weapon-role-39 = 空对空，半主动雷达制导，中程
+employment-39 =
+    射程：1-31 km，迎头时更远
+    保持雷达单目标跟踪直到命中
+loadout-wingman = 僚机
+    .facts = 一架同型号、同挂载的AI僚机在你升空后加入;用无线电菜单(\)下达命令

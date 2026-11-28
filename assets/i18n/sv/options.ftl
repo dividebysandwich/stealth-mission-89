@@ -39,6 +39,8 @@ options-keep-time-accel = Behåll tidsacceleration
         Bara TIME-knappen och Shift + Z / Shift + X ändrar den
 options-tooltips = Tooltips i cockpit
     .facts = Vad ett reglage eller en skärm i cockpit är, under musen eller en fingertopp i VR
+options-kill-cam = Nedskjutningskamera
+    .facts = Några sekunder av det ditt vapen förstörde (inte lågt, med en robot mot dig eller i VR)
 options-player-labels = Spelarnamn
     .facts = Flerspelare: de andra pilotternas namn över deras flygplan, oavsett avstånd
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Kantutjämning (MSAA)
     .facts =
         Mjuka kanter: 4x MSAA, 2x i VR (kostar GPU-tid)
         Av: hårda pixelkanter
+options-section-display = Skärm
+options-fullscreen = Helskärm
+    .facts = Fönstret fyller skärmen (även Alt Enter eller F11)
+options-vsync = Vertikal synkronisering
+    .facts = Bildrutor väntar på skärmens uppdatering: ingen tearing. Av: så många bildrutor som datorn ritar
+options-fps-cap = Bildfrekvensgräns
+    .facts = Högst så många bildrutor per sekund: mindre ström, värme och fläktljud (bärbara)
+options-fps-cap-off = Av
+options-fps-cap-vr = I VR bestämmer headsetet bildfrekvensen
+options-ui-scale = Menystorlek
+    .facts = Storleken på menyer och fönster, så långt skärmen räcker. 100 %: deras egen storlek
+options-preset = Förinställning
+options-preset-low = Låg
+    .facts = Klassisk skuggning, enkla moln, inga tunga effekter: för långsamma datorer
+options-preset-medium = Medel
+    .facts = Modern skuggning, mellanmoln, ingen kantutjämning, dis eller molnskuggor
+options-preset-high = Hög
+    .facts = En ny spelares inställningar: modern skuggning, kantutjämning, effekterna på
+options-preset-ultra = Ultra
+    .facts = Allt på: skuggor, punktljus, de bästa molnen och alla effekter, 15 km landskap
+options-preset-custom = (egna)
+options-detect = IDENTIFIERA
+    .facts = Mäter datorns bildfrekvens från Hög och sänker detaljerna tills menyn går mjukt (några sekunder)
+options-reset = ÅTERSTÄLL FLIK
+    .facts = Flikens inställningar tillbaka till standard (frågar först)
+options-reset-confirm = ÅTERSTÄLLA { $tab }?
+    .text = Dessa inställningar går tillbaka till en ny spelares. Språk, röster och tangenter blir kvar.
 options-auto-detail = Automatisk terrängdetalj (VR)
     .facts =
         I headsetet krymper räckvidden för städer, skogar och fält när bildrutorna släpar efter och växer tillbaka när det finns tid över
@@ -97,15 +126,23 @@ options-sun-moon = Sol och måne
     .facts =
         Solen på himlen om dagen, månen och stjärnorna om natten
         Månen visar uppdragets fas
+options-scenery-distance = Landskapsavstånd
+    .facts = Avlägsna orter: 7–30 km; åkrar: 24–30 km. Trädens avstånd är oförändrade. Automatisk VR-detaljnivå kan förkorta landskapsavstånden.
+options-city-light-distance = Avstånd för stadsljus
+    .facts = Gatlyktor, fönster och varningsljus på byggnader, oberoende av landskapsavståndet. Vädret kan begränsa sikten.
 options-cloud-quality = Moln
 cloud-quality-auto = Auto
     .facts = Låg i VR, hög på skärmen
+cloud-quality-billboard = Billboard
+    .facts = Platta molntussar vända mot ögat i stället för volymetriska moln (snabbast)
 cloud-quality-low = Låg
     .facts = Grova moln i en tredjedel av upplösningen (snabbast)
 cloud-quality-medium = Medel
     .facts = Halva upplösningen, finare detaljer
 cloud-quality-high = Hög
     .facts = Full upplösning, finaste detaljer och egen skugga (kostar GPU-tid)
+cloud-quality-ultra = Ultra
+    .facts = Molntäcke, cumulus och åskmoln som volymer man flyger igenom (kostar mest GPU-tid)
 
 ## LJUD
 
@@ -184,6 +221,28 @@ effect-mist = Marksdimma
         Tunn i öknarna, ingen i storm
 effect-cloud-shadows = Molnskuggor
     .facts = Moderna shaders: molnens skuggor på marken nedanför
+effect-ground-detail = Markdetaljer
+    .facts =
+        Moderna shaders: den platta marken visar sin yta på nära håll
+        Grödrader på åkrarna, tuvor i gräset, struktur i betong och asfalt
+effect-city-lights = Stadsljus
+    .facts =
+        Moderna shaders: städer glittrar om natten med mjuka ljus, tätast i centrum
+        Höga byggnader visar tända fönster
+effect-glass = Speglingar i glas
+    .facts =
+        Moderna shaders: glas speglar himlen
+        Cockpitkupor, fönster och glastorn fångar solens och månens glimt
+effect-water = Speglingar i vatten
+    .facts =
+        Moderna shaders: havet och sjöarna speglar himlen i vågorna
+        Solens och månens ljus glittrar på vattnet
+        I lugnt vatten sett i flack vinkel speglas även fartyg, kust och flygplan (dator)
+effect-ocean-waves = Simulerat hav
+    .facts =
+        Med vattenspeglingar: öppna havets vågor simulerade ur vindens spektrum
+        Verklig dyning runt flygplanet, fartyg och hangarfartyg rider på den
+        Av: det lättare krusade havet, för Steam Frame och telefoner
 effect-vapour = Ånga och rotorvind
     .facts =
         Vid hårda svängar kondensstrimmor från vingspetsarna
@@ -237,6 +296,7 @@ language-offer-question = Webbläsarens språk: { $language }. Vill du spela på
 language-offer-yes = Ja
 language-offer-no = Nej
 language-offer-never = Fråga inte igen
+detail-benchmark-lowered = Grafikdetaljerna har sänkts för att passa den här enhetens bildfrekvens. ALTERNATIV > GRAFIK kan höja dem igen.
 effect-sunbeams = Solstrålar
     .facts = Solljusstrålar genom luckorna i ett brutet molntäcke
 options-msaa-forced = Av så länge pixelering (retro) är på
@@ -246,6 +306,8 @@ options-volume-atc = ATC-röst
     .facts = De talade ATC-anropen, som en del av radions volym
 options-volume-music = Musik
     .facts = Huvudmenyns musik
+options-radio-ducking = Sänkning vid radio
+    .facts = Hur mycket motorn och effekterna sänks medan en röst hörs i radion (ATC, rotteman, andra spelare). 0 %: inte alls
 options-section-atc = Talad ATC
 options-section-radio = Koop-radio
 options-push-to-talk = Tryck och prata
@@ -272,6 +334,7 @@ options-atc = Flygledning
     .facts =
         Radioanrop från tornet, inflygningen och GCA på de vänliga flygfälten
         Starttillstånd, overhead break och en talkdown vid låga moln eller dålig sikt
+        Hangarfartygets landningssignalofficer: ball-anrop, rättelser och wave-off
 options-pixel-block = Blockstorlek för pixelering
     .facts = Ett blocks sida, i skärmpixlar (2: fin, 5: grov)
 effect-pixelize = Pixelering

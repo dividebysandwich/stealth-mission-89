@@ -11,7 +11,8 @@
 //! - the turret gun's pipper (where its rounds go, selected or not) while it is slaved to the
 //!   helmet;
 //! - with Sidewinders selected, their seeker's circle (the seeker follows the helmet sight as
-//!   far as its gimbals turn and locks the aircraft nearest its middle);
+//!   far as its gimbals turn and locks the aircraft nearest its middle); with Sidearms selected
+//!   in AG, theirs (it locks the radar on the air nearest its middle);
 //! - where the targeting pod looks on the ground (a small circle with a dot, as on the HUD);
 //! - the gun line (rounds and what it is slaved to) under the reticle while the gun is
 //!   selected;
@@ -192,6 +193,7 @@ fn attach(
         proj: Vec4::new(CX, CY, SCALE, SCALE),
         style: Vec4::new(1.0, 1.0, 0.0, 0.0),
         sharp: false,
+        ink_depth: false,
     });
     // A little larger than the canvas (the shader leaves the rest clear).
     let size = Vec2::new(WIDTH as f32, HEIGHT as f32) / SCALE * DISTANCE * 1.1;
@@ -210,6 +212,75 @@ fn attach(
         ))
         .id();
     commands.entity(head).add_child(visor);
+}
+
+/// The menu's scenes (`menu_scene`): a visor in front of a camera of theirs, drawn with
+/// `draw_scene`; its entity carries the canvas.
+pub(crate) fn spawn_scene_visor(
+    commands: &mut Commands,
+    head: Entity,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<HmdMaterial>,
+    images: &mut Assets<Image>,
+) -> Entity {
+    let tex = CanvasTexture::coverage(Canvas::new(WIDTH, HEIGHT), images);
+    let material = materials.add(HmdMaterial {
+        tint: Vec4::ZERO,
+        image: tex.image.clone(),
+        proj: Vec4::new(CX, CY, SCALE, SCALE),
+        style: Vec4::new(1.0, 1.0, 0.0, 0.0),
+        sharp: false,
+        ink_depth: false,
+    });
+    let size = Vec2::new(WIDTH as f32, HEIGHT as f32) / SCALE * DISTANCE * 1.1;
+    let visor = commands
+        .spawn((
+            tex,
+            Mesh3d(meshes.add(Rectangle::from_size(size))),
+            MeshMaterial3d(material),
+            Transform::from_xyz(0.0, 0.0, -DISTANCE),
+            Visibility::Inherited,
+            RenderLayers::layer(crate::camera::MAIN_LOD_LAYER),
+            NoFrustumCulling,
+            NotShadowCaster,
+        ))
+        .id();
+    commands.entity(head).add_child(visor);
+    visor
+}
+
+/// A scene's visor: the head's and the aircraft's attitudes (world), the target locked
+/// (direction in the aircraft's frame), the Sidewinder seeker (world direction), the gun line's
+/// text, airspeed and altitude.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_scene(
+    c: &mut Canvas,
+    head: Quat,
+    aircraft: Quat,
+    lock: Option<Vec3>,
+    seeker: Option<Vec3>,
+    line: Option<String>,
+    knots: f32,
+    alt: f32,
+    blink: bool,
+) {
+    let frame = Frame {
+        to_head: head.inverse(),
+        aircraft,
+        reticle: true,
+        sight: Some(head * Vec3::NEG_Z),
+        lock: lock.map(|l| (l, true)),
+        gun: None,
+        rocket: None,
+        seeker,
+        pod: None,
+        waypoints: Vec::new(),
+        gun_line: line,
+        blink,
+        knots,
+        alt,
+    };
+    draw_visor(c, &frame);
 }
 
 fn despawn(mut commands: Commands, visors: Query<Entity, With<Visor>>) {
@@ -352,6 +423,7 @@ fn draw(
             .turret_gun
             .filter(|_| full && matches!(stores.gun_slave, Some("HMS") | None))
             .map(|g| g.dir),
+        rocket: cues.rocket.filter(|_| full).map(|r| (r.dir, r.range_m)),
         seeker: combat.and_then(|c| {
             // East, north, up to the world frame (x east, y up, -z north).
             let [e, n, u] = c.sim.helmet_seeker()?;
@@ -408,6 +480,8 @@ struct Frame {
     /// The gun's pipper (aircraft frame): a turret's while it is slaved to the helmet, a fixed
     /// gun's while it is selected.
     gun: Option<Vec3>,
+    /// Rockets selected: where one fired now lands (aircraft frame) and its range (m).
+    rocket: Option<(Vec3, f32)>,
     /// Where the Sidewinder seeker looks (world).
     seeker: Option<Vec3>,
     /// Where the targeting pod looks (world direction from the eye: its ground point, else along
@@ -507,6 +581,15 @@ fn draw_visor(c: &mut Canvas, f: &Frame) {
             c.stroke(q + Vec2::new(-r * 0.7, r * 0.7), q + Vec2::new(r * 0.7, -r * 0.7), THIN, INK);
         }
     }
+    if let Some((d, m)) = f.rocket
+        && let Some(g) = project(head(d))
+    {
+        let q = g.clamp(lo, hi);
+        let r = 18.0;
+        crate::hud::modern::rocket_reticle(c, q, r, q != g && f.blink);
+        let km = format!("{:.1}", m / 1000.0);
+        stroke_text_at(c, q.x, q.y + r + 26.0, &km, TEXT, PEN * 0.85, INK, Align::Centre);
+    }
     if let Some(s) = &f.gun_line {
         stroke_text_at(c, centre.x, centre.y + 150.0, s, TEXT, PEN * 0.85, INK, Align::Centre);
     }
@@ -593,6 +676,7 @@ mod tests {
             sight: None,
             lock: None,
             gun: None,
+            rocket: None,
             seeker: None,
             pod: None,
             waypoints: Vec::new(),

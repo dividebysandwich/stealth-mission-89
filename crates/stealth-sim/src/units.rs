@@ -340,9 +340,69 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 27);
-        assert_eq!(t.aircraft.len(), 45);
-        assert_eq!(t.missiles.len(), 52);
-        assert_eq!((t.weapons.len(), t.compat.len()), (24, 24));
+        assert_eq!(t.aircraft.len(), 53);
+        assert_eq!(t.aircraft[crate::strike_missiles::ISKANDER as usize].name, "Iskander");
+        assert_eq!(t.aircraft[crate::strike_missiles::FLAMINGO as usize].name, "Flamingo");
+        assert_eq!(t.aircraft[crate::strike_missiles::TU95 as usize].name, "Tu-95");
+        assert_eq!(t.aircraft[crate::ai_missions::FA18E as usize].model, 79);
+        assert_eq!(t.aircraft[crate::ai_missions::EA18G as usize].model, 81);
+        assert_eq!(t.aircraft[crate::ai_missions::MH60R as usize].model, 78);
+        assert_eq!(t.aircraft[crate::ai_missions::A6 as usize].model, 27);
+        // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
+        let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
+        assert_eq!((f14.model, f14.radar), (5, -1));
+        assert_eq!(t.missiles.len(), 63);
+        assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
+        assert_eq!((t.weapons.len(), t.compat.len()), (40, 40));
+        // The F-14's Phoenix and Sparrow: the player's air-to-air seeker, the Phoenix reaching
+        // twice as far as the AMRAAM at least.
+        use crate::types::{PHOENIX_SPEC, PHOENIX_WEAPON, SPARROW_SPEC, SPARROW_WEAPON};
+        assert_eq!(t.weapons[PHOENIX_WEAPON as usize].spec as i32, PHOENIX_SPEC);
+        assert_eq!(t.weapons[SPARROW_WEAPON as usize].spec as i32, SPARROW_SPEC);
+        let (aim54, aim120) = (&t.missiles[PHOENIX_SPEC as usize], &t.missiles[22]);
+        assert_eq!((aim54.class, t.missiles[SPARROW_SPEC as usize].class), (7, 7));
+        assert!(aim54.lock_range >= 2 * aim120.lock_range);
+        // The Mk 83 and the Mk 84 fall like the Mk 82 and do more to everything it harms.
+        let (mk83, mk84) = (crate::types::MK83_WEAPON as usize, crate::types::MK84_WEAPON as usize);
+        for (w, less) in [(mk83, 9), (mk84, mk83)] {
+            assert_eq!(t.weapons[w].spec, t.weapons[9].spec, "{}", t.weapons[w].short_name);
+            assert!(t.compat[w].iter().zip(&t.compat[less]).all(|(a, b)| a > b || *b == 0));
+        }
+        let shrike = &t.missiles[crate::types::SHRIKE_SPEC as usize];
+        let harm = &t.missiles[t.weapons[crate::types::HARM_WEAPON as usize].spec as usize];
+        assert_eq!(
+            t.weapons[crate::types::SHRIKE_WEAPON as usize].spec as i32,
+            crate::types::SHRIKE_SPEC
+        );
+        assert_eq!(shrike.class, harm.class, "anti-radiation");
+        // Some 40% of the HARM's reach, and slower.
+        assert!((0.35..0.45).contains(&(shrike.lock_range as f64 / harm.lock_range as f64)));
+        assert!(shrike.max_speed < harm.max_speed && shrike.turn < harm.turn);
+        // The Sidearm: about half the Shrike's reach, a Sidewinder's agility.
+        let sidearm = &t.missiles[crate::types::SIDEARM_SPEC as usize];
+        assert_eq!(
+            t.weapons[crate::types::SIDEARM_WEAPON as usize].spec as i32,
+            crate::types::SIDEARM_SPEC
+        );
+        assert_eq!(sidearm.class, harm.class, "anti-radiation");
+        assert!((0.4..0.6).contains(&(sidearm.lock_range as f64 / shrike.lock_range as f64)));
+        assert_eq!(sidearm.turn, t.missiles[t.weapons[0].spec as usize].turn);
+        assert_eq!(
+            t.weapons[crate::rockets::ZUNI_WEAPON as usize].spec as i32,
+            crate::rockets::ZUNI_SPEC
+        );
+        assert_eq!(t.weapons[crate::jp233::JP233_WEAPON as usize].short_name, "JP233");
+        assert_eq!(
+            t.weapons[crate::rockets::HYDRA_WEAPON as usize].spec as i32,
+            crate::rockets::HYDRA_SPEC
+        );
+        assert_eq!(
+            t.weapons[crate::rockets::APKWS_WEAPON as usize].spec as i32,
+            crate::rockets::APKWS_SPEC
+        );
+        assert_eq!(t.weapons[25].spec as i32, crate::types::SLAMER_SPEC, "SLAM-ER");
+        assert_eq!(t.weapons[26].spec as i32, crate::types::JSOW_SPEC, "JSOW");
+        assert_eq!(t.weapons[27].spec as i32, crate::types::MALD_SPEC, "MALD");
         assert!(
             t.threats
                 .iter()

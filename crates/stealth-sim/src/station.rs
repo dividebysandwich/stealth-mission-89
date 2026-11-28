@@ -39,8 +39,12 @@ pub const GEPARD_ROUNDS: i32 = 640;
 pub const GEPARD_STOCK: i32 = 640;
 /// A drone command center's stockpile: surveillance drones, attack drones.
 pub const STORK_STOCK: i32 = 4;
+/// A launcher or a Gepard whose power plant is destroyed takes this many times as long to
+/// refill.
+pub const POWER_CUT_SLOW: f32 = 1.5;
 pub const FP2_STOCK: i32 = 8;
 pub const INTERCEPTOR_STOCK: i32 = 6;
+pub const X12_STOCK: i32 = 4;
 /// Real seconds to refill a launcher (or a Gepard).
 pub const REFILL_SECONDS: f32 = 240.0;
 /// The PAC-3's reach (m): no shots at a track further out (it gets less against a target
@@ -151,6 +155,12 @@ pub enum StationCmd {
         yaw: f32,
         throttle: f32,
     },
+    /// An interceptor or X-12 locks on to the aircraft nearest its flight path marker (within
+    /// its lock range and `uav::LOCK_CONE`), or lets go of its lock.
+    UavLock {
+        uav: u16,
+        on: bool,
+    },
 }
 
 /// A manned console.
@@ -190,6 +200,9 @@ pub struct DefenceState {
     /// Per AAA unit: a drone command center's interceptor drones.
     #[serde(default)]
     pub stock3: Vec<i32>,
+    /// Per AAA unit: a drone command center's X-12 jet interceptors.
+    #[serde(default)]
+    pub stock4: Vec<i32>,
     /// Per AAA unit: real seconds left of a launcher's or Gepard's refill (0: none).
     pub refill: Vec<f32>,
     /// The drone command centers' drones in the air, the last one's number, and what the
@@ -218,6 +231,9 @@ pub struct SavedStock {
     /// -1: not saved (a save from before the interceptors), the unit keeps its stockpile.
     #[serde(default = "unsaved")]
     pub stock3: i32,
+    /// The X-12s (-1: a save from before them).
+    #[serde(default = "unsaved")]
+    pub stock4: i32,
 }
 
 fn unsaved() -> i32 {
@@ -244,6 +260,11 @@ pub fn initial_stock2(kind: GroundKind) -> i32 {
 /// The third stockpile a unit starts with: a drone command center's interceptor drones.
 pub fn initial_stock3(kind: GroundKind) -> i32 {
     if kind == GroundKind::DroneCenter { INTERCEPTOR_STOCK } else { 0 }
+}
+
+/// The fourth stockpile a unit starts with: a drone command center's X-12s.
+pub fn initial_stock4(kind: GroundKind) -> i32 {
+    if kind == GroundKind::DroneCenter { X12_STOCK } else { 0 }
 }
 
 /// A unit's load when full.
@@ -373,16 +394,20 @@ impl Sim {
         let d = &mut c.defence;
         let n = self.units.len();
         d.stock.truncate(n);
-        for k in d.stock.len()..n {
-            d.stock.push(initial_stock(self.units[k].kind));
+        for u in &self.units[d.stock.len()..] {
+            d.stock.push(initial_stock(u.kind));
         }
         d.stock2.truncate(n);
-        for k in d.stock2.len()..n {
-            d.stock2.push(initial_stock2(self.units[k].kind));
+        for u in &self.units[d.stock2.len()..] {
+            d.stock2.push(initial_stock2(u.kind));
         }
         d.stock3.truncate(n);
-        for k in d.stock3.len()..n {
-            d.stock3.push(initial_stock3(self.units[k].kind));
+        for u in &self.units[d.stock3.len()..] {
+            d.stock3.push(initial_stock3(u.kind));
+        }
+        d.stock4.truncate(n);
+        for u in &self.units[d.stock4.len()..] {
+            d.stock4.push(initial_stock4(u.kind));
         }
         d.refill.resize(n, 0.0);
     }
@@ -448,7 +473,8 @@ impl Sim {
             | StationCmd::Route { .. }
             | StationCmd::Next { .. }
             | StationCmd::Manual { .. }
-            | StationCmd::Fly { .. }) => self.uav_command(&st, cmd).map_err(Text::raw)?,
+            | StationCmd::Fly { .. }
+            | StationCmd::UavLock { .. }) => self.uav_command(&st, cmd).map_err(Text::raw)?,
         }
         Ok(())
     }
@@ -460,6 +486,9 @@ impl Sim {
         }
         if u.destroyed {
             return Err(text!("st-unit-destroyed", unit = u.kind.name()));
+        }
+        if u.offline() {
+            return Err(text!("st-unit-offline", unit = u.kind.name()));
         }
         if self.manned_by(unit).is_some_and(|p| p != pilot) {
             return Err(text!("st-another-player-mans-it"));
@@ -546,7 +575,11 @@ impl Sim {
         }
         let ready = |sim: &Sim, k: usize| {
             let u = &sim.units[k];
-            !u.destroyed && u.rounds > 0 && u.cooldown == 0 && sim.refill_left(k) == 0.0
+            !u.destroyed
+                && !u.offline()
+                && u.rounds > 0
+                && u.cooldown == 0
+                && sim.refill_left(k) == 0.0
         };
         let launchers = self.battery_launchers(radar);
         let k = match launcher {
@@ -695,7 +728,13 @@ impl Sim {
                     self.defence_mut().refill[k] = 0.0;
                     continue;
                 }
-                let left = (left - real).max(0.0);
+                // Without power the crew reloads by hand (slower); without fuel too, not at all.
+                if u.offline() {
+                    continue;
+                }
+                let rate =
+                    if u.cut & crate::aaa::CUT_POWER != 0 { 1.0 / POWER_CUT_SLOW } else { 1.0 };
+                let left = (left - real * rate).max(0.0);
                 self.defence_mut().refill[k] = left;
                 if left == 0.0 {
                     done.push(k);
@@ -740,7 +779,8 @@ impl Sim {
         let mut keep = Vec::new();
         for st in stations {
             let k = st.unit as usize;
-            if self.units.get(k).is_none_or(|u| u.destroyed) {
+            // Destroyed, or without power and fuel: the console goes dark.
+            if self.units.get(k).is_none_or(|u| u.destroyed || u.offline()) {
                 // The missiles it guided are lost.
                 let c = self.campaign.as_mut().expect("campaign");
                 for m in &mut c.missiles {
@@ -947,6 +987,7 @@ impl Sim {
                     stock: d.stock.get(k).copied().unwrap_or(0),
                     stock2: d.stock2.get(k).copied().unwrap_or(0),
                     stock3: d.stock3.get(k).copied().unwrap_or(0),
+                    stock4: d.stock4.get(k).copied().unwrap_or(0),
                 }
             })
             .collect()
@@ -969,6 +1010,9 @@ impl Sim {
                 d.stock2[k] = s.stock2;
                 if s.stock3 >= 0 {
                     d.stock3[k] = s.stock3;
+                }
+                if s.stock4 >= 0 {
+                    d.stock4[k] = s.stock4;
                 }
             }
         }

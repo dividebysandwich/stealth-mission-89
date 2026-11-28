@@ -3,6 +3,8 @@
 # (CCIP, THR, KM, MAX...)는 영어로 유지한다.
 
 hud-no-ejection-seat = 사출좌석 없음
+hud-catapult-power = 발함을 위해 최대 출력
+hud-catapult-wait = 캐터펄트 대기 중
 hud-waypoint-reached = 웨이포인트 { $waypoint } 도달
 hud-select-camera = 카메라 선택
 hud-open-bay = 무장창 열기
@@ -12,6 +14,7 @@ hud-target-in-view = 표적 확인
 hud-aim-at-target = 표적 조준
 hud-photo = 사진 { $state }
 hud-rearmed = 재무장 및 재급유 완료
+hud-observing = 관전 중 - 메뉴에서 임무를 종료하십시오
 hud-landed-rearm = 착륙 완료 - 재무장하거나 출격을 종료하십시오
 hud-divert-accept = 임무 전환: { $title } - { $key }로 수락
 hud-objective-achieved = 목표 달성
@@ -26,7 +29,6 @@ end-kills = 격추: 항공기 { $air }대, 지상 표적 { $ground }개
 end-time = 임무 시간: { $time }
 end-damage = 피해: 피격 { $hits }회
 end-training = 훈련 임무
-end-press-any-key = 아무 키나 누르십시오
 
 ## 격추된 조종사 패널
 
@@ -52,3 +54,12 @@ st-select-track = 먼저 트랙을 선택하십시오
 hud-auto-hover = 자동 정지 비행
 hud-hover-too-fast = 정지 비행하기엔 너무 빠릅니다 ({ $knots } KT 초과)
 csar-abort = 중단
+radio-wing-title = 윙맨
+radio-wing-engage = 내 표적 공격
+radio-wing-sams = SAM 공격
+radio-wing-cover = 엄호하라
+radio-wing-rejoin = 편대 복귀
+radio-wing-rtb = 기지 귀환
+radio-wing-trail = 트레일 대형
+radio-wing-spread = 스프레드 대형
+radio-wing-callsign = 2번기

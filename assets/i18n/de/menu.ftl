@@ -50,6 +50,16 @@ theater-ukraine = Ukraine (2026)
         Ostukraine, Krim und Südrussland
         Die Front brennt von Charkiw bis Cherson
         Offenes Ackerland, zerstörte Städte an der Front
+theater-gulf_of_finland = Finnischer Meerbusen (2027)
+    .facts =
+        Südfinnland, Estland und das Gebiet um Sankt Petersburg
+        Krieg bricht an der finnischen und estnischen Grenze aus
+        Nadelwald, Seen und ein graues Nordmeer
+theater-suwalki = Suwałki-Lücke (2027)
+    .facts =
+        Kaliningrad, Nordostpolen, Litauen und Westbelarus
+        Russische Zangen schließen sich um die Suwałki-Lücke
+        Seen, Wälder und Ackerland
 
 ## Lagen (Einsatzregeln)
 
@@ -92,7 +102,7 @@ kind-air-training = Luftkampfübung
         Abfangen und Raketen lernen
 kind-drone-defense = Drohnenabwehr
     .facts =
-        Nur Ukraine
+        Nur Ukraine, Finnischer Meerbusen und Suwałki-Lücke
         Eine Welle von Geran-Kampfdrohnen aufhalten, bevor sie eine Stadt oder ein Kernkraftwerk trifft
         Danach ihren Startplatz bombardieren
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Die besten feindlichen Piloten und SAM-Besatzungen
         Schwerste Stufe
+opponents-free = Freier Flug
+    .facts =
+        Keine feindlichen Kräfte, nur eigene Flugzeuge
+        Eine Route über zufällige Orte fliegen, oder wohin du willst
+section-air-defences = Luftabwehr
+air-defences-none = Keine
+    .facts =
+        Keine SAM-Stellungen oder Flak
+        Nur feindliche Jäger sind eine Gefahr
+air-defences-low = Schwach
+    .facts =
+        Etwa die Hälfte der SAM-Stellungen, ältere Typen
+        Halb so viel Flak
+air-defences-normal = Normal
+    .facts =
+        Wie Lage und Gegner sie vorgeben
+        Standardstufe
+air-defences-high = Stark
+    .facts =
+        Jede SAM-Stellung besetzt, neuere Typen
+        Doppelt so viel Flak
+section-enemy-aircraft = Feindflugzeuge
+enemy-aircraft-none = Keine
+    .facts =
+        Keine feindlichen Jäger
+        Das Ziel eines Luftkampfeinsatzes fliegt trotzdem
+enemy-aircraft-low = Wenige
+    .facts =
+        Halb so viele Patrouillen
+        Höchstens zwei Alarmstarts
+enemy-aircraft-normal = Normal
+    .facts =
+        Wie Lage und Gegner sie vorgeben
+        Standardstufe
+enemy-aircraft-high = Viele
+    .facts =
+        Eine zweite Patrouille neben jeder
+        Doppelt so häufige Alarmstarts
+section-support = Unterstützung
+support-none = Keine
+    .facts =
+        Allein unterwegs
+support-wingman = Rottenflieger
+    .facts =
+        Ein KI-Rottenflieger im eigenen Flugzeugtyp
+        Nimmt Funkbefehle an
+support-sead = SEAD-Verband
+    .facts =
+        F-16 starten vorab
+        HARMs auf die SAM-Stellungen an der Route
+support-both = Rottenflieger + SEAD
+    .facts =
+        Ein KI-Rottenflieger und F-16 vorab
+        HARMs auf die SAM-Stellungen an der Route
+ff-title = Freier Flug
+ff-summary = Nirgends feindliche Kräfte: nur eigene Flugzeuge und Einheiten. Flieg, wohin du willst.
+ff-objective = Vorgeschlagene Route: { $route }, dann zurück nach { $base }.
 
 ## Wetter
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Mehrzweckjäger
         Mach-2-Klasse, 9 g, schnelle Rolle
         F-16-Cockpit mit RWR
+aircraft-f22 =
+    .facts =
+        Tarnkappen-Luftüberlegenheitsjäger
+        Mach-2-Klasse, Supercruise, 9 g
+        Interne Waffenschächte, Schubvektorsteuerung
+aircraft-fa18e =
+    .facts =
+        Mehrzweckjäger, von den Flugzeugträgern
+        Mach 1,6 – 7,5 g
+        Glascockpit, Touchscreen-UFC
+aircraft-ea18g =
+    .facts =
+        Elektronischer Kampf, von den Trägern
+        Stört die feindlichen Radare für den Angriff
+        Zwei Sitze: Pilot und Waffensystemoffizier für elektronische Kampfführung
+aircraft-f14 =
+    .facts =
+        Trägergestützter Jäger zur Flottenverteidigung, zwei Mann hintereinander
+        Mach 1,9, Schwenkflügel, Phoenix-Raketen
+        Analoges Cockpit, die Radarschirme des RIO
+aircraft-a6 =
+    .facts =
+        Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander
+        Unterschall, 6,5 g, kein Nachbrenner
+        Analoges Cockpit: VDI und Radarschirme
 aircraft-tornado =
     .facts =
         Angriffsflugzeug für den Tiefflug
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Kampfhubschrauber, zweisitzig
         Turmkanone, Hellfire, Stinger
         Ein zweiter Spieler kann als Schütze mitfliegen
+aircraft-mh60r =
+    .facts =
+        U-Jagd-Hubschrauber, von den Flugzeugträgern
+        Sonarbojen, Tauchsonar, MAD, Mk 54
+        Ein zweiter Spieler kann Sensoroperator sein
 
 ## Abschnitte und Gruppen
 
@@ -331,30 +428,14 @@ menu-download = HERUNTERLADEN
         Das Desktop-Spiel für Windows, Linux und macOS
         Mit VR und Mehrspieler
         Steam Deck und Steam Frame: das Linux-AppImage
-web-play = IM BROWSER SPIELEN
-    .facts = Gleich hier, ohne Installation
-web-download-platforms = Windows, Linux und macOS, Steam Deck und Steam Frame
-web-download-version = Warum herunterladen?
-web-gives-vr = VR
-    .why = Fliegen Sie in VR mit jedem OpenXR-kompatiblen Headset und dem Steam Frame
-web-gives-hotas = HOTAS
-    .why = Volle Unterstützung für Gamepads, Joysticks, Schubhebel und Pedale
-web-gives-multiplayer = Besserer Mehrspieler
-    .why = Direkte UDP-Verbindung zu den Servern für weniger Lag
-web-gives-server = Eigenen Server betreiben
-    .why = Betreiben Sie eine Koop-Kampagne oder einen dedizierten Server
-web-gives-head-tracking = Head Tracking
-    .why = Tracker im Stil von TrackIR über OpenTrack
-web-gives-tacview = Tacview
-    .why = Flugaufzeichnungen und Telemetrie in Echtzeit
-web-gives-keep = Für immer Ihres
-    .why = Fällt die Website aus, behalten Sie Ihre eigene Kopie
 menu-discord = DISCORD
     .facts =
         Gemeinsam fliegen, Fehler melden und Missionen teilen
         Die Entwicklung verfolgen
 menu-quit = BEENDEN
     .facts = Zurück zum Desktop
+menu-quit-confirm = SPIEL BEENDEN?
+    .text = Zurück zum Desktop.
 menu-version = VERSION { $version }
 
 ## Einzelmissionsbildschirm
@@ -426,8 +507,6 @@ menu-terrain = Gelände
         Geländehöhe
         Klassisch: der flache Boden des Originalspiels (Berge bleiben)
         Realistisch: Hügelland und höhere Hochländer; Bodeneinheiten, SAM-Stellungen und Piloten können sich dahinter verstecken
-web-github = GITHUB
-    .facts = Der Quellcode
 aircraft-oh58 =
     .facts =
         Bewaffneter Aufklärungshubschrauber, wendig
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Seitlich feuerndes Kanonenflugzeug
         40-mm- und 105-mm-Geschütze, gerichtet mit dem Zielbehälter
         Im Linkskreis fliegen, damit die Geschütze tragen
+
+menu-wind = Wind
+wind-random = Zufällig
+    .facts =
+        Passend zum Wetter: Gewitter bringen den stärksten Wind
+        Ändert sich mit jeder neuen Mission
+wind-calm = Windstill
+    .facts =
+        0-3 kt
+        Ruhige Luft, spiegelglatte See
+wind-light = Schwach
+    .facts =
+        5-10 kt
+        Kleine Wellen
+wind-moderate = Mäßig
+    .facts =
+        12-18 kt, Böen bis 25 kt
+        Schaumkronen, Schiffe rollen leicht
+wind-strong = Stark
+    .facts =
+        20-30 kt, Böen bis 45 kt
+        Turbulenz in Bodennähe, raue See
+wind-gale = Sturm
+    .facts =
+        32-45 kt, Böen bis 65 kt
+        Schwere Turbulenz, hohe See, bewegte Trägerdecks

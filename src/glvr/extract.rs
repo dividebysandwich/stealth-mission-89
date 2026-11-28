@@ -29,6 +29,7 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::render::storage::ShaderBuffer;
 use openxr as xr;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
 /// The eyes' fields of view are widened this much for culling: the draw list is drawn a frame
@@ -57,7 +58,8 @@ pub struct LitItem {
     pub emissive: Vec4,
     pub base_texture: Option<AssetId<Image>>,
     pub emissive_texture: Option<AssetId<Image>>,
-    /// lit.glsl's `u_flags` bits 2.. (unlit 4, never darkened 8, alpha mask 16).
+    /// lit.glsl's `u_flags` bits 2.. (unlit 4, never darkened 8, alpha mask 16, grey 32,
+    /// grey inverted 64).
     pub flags: u32,
     pub cutoff: f32,
     /// The cockpit's night darkness (`CockpitShading::night`) and flood light
@@ -191,6 +193,9 @@ pub struct DrawList {
     pub readbacks: Vec<(Entity, AssetId<Image>)>,
     /// The volumetric clouds, if there are any.
     pub volumetric: Option<Clouds>,
+    /// The simulated ocean's latest textures and open water mask (`ocean::Ocean`), uploaded
+    /// when they change.
+    pub ocean: Option<(Arc<crate::ocean::OceanTextures>, Option<Arc<crate::ocean::mask::Mask>>)>,
     /// Haptic pulses asked for (`Hand::haptic`), per hand.
     pub haptics: [f32; 2],
 }
@@ -447,6 +452,11 @@ impl Extractor {
             frusta: &frusta,
         };
         let mut list = DrawList { rig, globals, ..default() };
+        if let Some(o) = world.get_resource::<crate::ocean::Ocean>()
+            && let Some(t) = &o.textures
+        {
+            list.ocean = Some((t.clone(), o.mask.clone()));
+        }
         if let Some(mut hands) = world.get_resource_mut::<crate::cockpit3d::Hands>() {
             for (i, hand) in hands.hands.iter_mut().enumerate() {
                 list.haptics[i] = std::mem::take(&mut hand.haptic);
@@ -761,8 +771,10 @@ impl Extractor {
                 list.items.push(item);
             }
         }
-        for (common, _) in q.particles.iter(world) {
-            self.effect_item(cull, list, meshes, &common, Effect::Particle, [0; 8]);
+        for (common, m) in q.particles.iter(world) {
+            let raw = world.get_resource::<Assets<ParticleMaterial>>().and_then(|a| a.get(&m.0));
+            let raw = raw.map_or([0; 8], |m| vec4_raw(m.params));
+            self.effect_item(cull, list, meshes, &common, Effect::Particle, raw);
         }
         let materials = world.resource::<Assets<TrailMaterial>>();
         for (common, material) in q.trails.iter(world) {
@@ -810,11 +822,16 @@ impl Extractor {
         for (common, material) in q.cockpit.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
             let bright = if m.extension.bright { 8 } else { 0 };
+            let mono = match (m.extension.mono, m.extension.sharp.y > 1.5) {
+                (false, _) => 0,
+                (true, false) => 32,
+                (true, true) => 32 | 64,
+            };
             let lit = Lit {
                 m: &m.base,
                 night: m.extension.night,
                 flood: m.extension.flood,
-                flags: bright,
+                flags: bright | mono,
             };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }

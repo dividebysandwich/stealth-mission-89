@@ -44,9 +44,40 @@ pub enum Munition {
     SamShort,
     /// The enemy's gun rounds (ZSU-23-4, S-60).
     AaaRounds,
+    /// The JSOW glide bomb and the MALD decoy.
+    Jsow,
+    Mald,
+    /// The F/A-18E's SLAM-ER and the Tornado's JP233 dispenser.
+    SlamEr,
+    Jp233,
+    /// 70 mm rockets (counted one by one): the unguided Hydra 70 and the laser-guided APKWS.
+    Hydra,
+    Apkws,
+    /// The launch sites' FP-7 ballistic and Flamingo cruise missiles.
+    Fp7,
+    Flamingo,
+    /// The enemy's Iskander ballistic missiles (its TELs draw them from their site's base).
+    Iskander,
+    /// The A-6's AGM-45 Shrike anti-radiation missile and 5 in Zuni rockets (counted one by
+    /// one).
+    Shrike,
+    Zuni,
+    /// The helicopters' and the Harrier's AGM-122 Sidearm anti-radiation missile.
+    Sidearm,
+    /// The F-14's AIM-54C Phoenix long-range air-to-air missile (its AIM-7M Sparrow is the
+    /// AIM-7's stock).
+    Aim54,
+    /// The drone command centers' drones (made by the side's drone factory): Stork surveillance
+    /// drones, FP-2 attack drones, interceptor drones and X-12s.
+    Stork,
+    Fp2,
+    Interceptor,
+    X12,
+    /// The enemy's Geran attack drones (its drone waves).
+    Geran,
 }
 
-const BLUE: [Munition; 14] = [
+const BLUE: [Munition; 30] = [
     Munition::Aim120,
     Munition::Aim7,
     Munition::Harm,
@@ -61,8 +92,24 @@ const BLUE: [Munition; 14] = [
     Munition::Harpoon,
     Munition::Pac3,
     Munition::GepardRounds,
+    Munition::Jsow,
+    Munition::Mald,
+    Munition::SlamEr,
+    Munition::Jp233,
+    Munition::Hydra,
+    Munition::Apkws,
+    Munition::Fp7,
+    Munition::Flamingo,
+    Munition::Shrike,
+    Munition::Zuni,
+    Munition::Sidearm,
+    Munition::Aim54,
+    Munition::Stork,
+    Munition::Fp2,
+    Munition::Interceptor,
+    Munition::X12,
 ];
-const RED: [Munition; 8] = [
+const RED: [Munition; 10] = [
     Munition::Aa10,
     Munition::Aa11,
     Munition::As11,
@@ -71,6 +118,8 @@ const RED: [Munition; 8] = [
     Munition::SamMedium,
     Munition::SamShort,
     Munition::AaaRounds,
+    Munition::Iskander,
+    Munition::Geran,
 ];
 
 /// The simulation's missile specs (`assets/sim/units.ron`).
@@ -117,6 +166,24 @@ impl Munition {
             As11 => "AS-11",
             As10 => "AS-10",
             AaaRounds => "23/57 mm",
+            Jsow => "AGM-154 JSOW",
+            Mald => "ADM-160 MALD",
+            SlamEr => "AGM-84H SLAM-ER",
+            Jp233 => "JP233",
+            Hydra => "Hydra 70",
+            Apkws => "APKWS",
+            Fp7 => "FP-7",
+            Flamingo => "Flamingo",
+            Iskander => "Iskander",
+            Shrike => "AGM-45 Shrike",
+            Zuni => "Zuni",
+            Sidearm => "AGM-122 Sidearm",
+            Aim54 => "AIM-54C Phoenix",
+            Stork => "Stork",
+            Fp2 => "FP-2",
+            Interceptor => "Interceptor",
+            X12 => "X-12",
+            Geran => "Geran-2",
             SamLong => return text!("mu-sam-long"),
             SamMedium => return text!("mu-sam-medium"),
             SamShort => return text!("mu-sam-short"),
@@ -151,6 +218,25 @@ impl Munition {
             SamMedium => 24.0,
             SamShort => 32.0,
             AaaRounds => 20000.0,
+            Jsow => 12.0,
+            Mald => 12.0,
+            SlamEr => 8.0,
+            Jp233 => 8.0,
+            Hydra => 152.0,
+            Apkws => 76.0,
+            Fp7 => 6.0,
+            Flamingo => 4.0,
+            Iskander => 4.0,
+            Shrike => 16.0,
+            Zuni => 64.0,
+            Sidearm => 16.0,
+            Aim54 => 24.0,
+            // A drone command center's load of each.
+            Stork => DRONE_CENTER_STOCK[0] as f64,
+            Fp2 => DRONE_CENTER_STOCK[1] as f64,
+            Interceptor => DRONE_CENTER_STOCK[2] as f64,
+            X12 => DRONE_CENTER_STOCK[3] as f64,
+            Geran => GERAN_FULL,
         }
     }
 
@@ -175,18 +261,55 @@ impl Munition {
             SamShort => 12.0,
             GepardRounds => 3000.0,
             AaaRounds => 12000.0,
+            Jsow => 4.0,
+            Mald => 4.0,
+            SlamEr => 2.0,
+            Jp233 => 3.0,
+            Hydra => 38.0,
+            Apkws => 19.0,
+            Fp7 => 1.0,
+            Flamingo => 0.5,
+            Iskander => 0.5,
+            Shrike => 8.0,
+            Zuni => 16.0,
+            Sidearm => 8.0,
+            Aim54 => 4.0,
+            Stork => DRONES_PER_HOUR[0],
+            Fp2 => DRONES_PER_HOUR[1],
+            Interceptor => DRONES_PER_HOUR[2],
+            X12 => DRONES_PER_HOUR[3],
+            Geran => GERAN_PER_HOUR[1],
         }
     }
+
+    /// A drone (made by its side's drone factory).
+    pub fn drone(self) -> bool {
+        matches!(
+            self,
+            Munition::Stork
+                | Munition::Fp2
+                | Munition::Interceptor
+                | Munition::X12
+                | Munition::Geran
+        )
+    }
+
+    /// The drone command center's drones, in the order of its stocks.
+    pub const DRONES: [Munition; 4] =
+        [Munition::Stork, Munition::Fp2, Munition::Interceptor, Munition::X12];
 
     /// What is taken instead when it is out (None: the side's unlimited weapon, an AIM-9 or
     /// AA-8, iron bombs).
     pub fn fallback(self) -> Option<Munition> {
         match self {
             Munition::Aim120 => Some(Munition::Aim7),
-            Munition::Harm => Some(Munition::Agm65),
+            Munition::Harm | Munition::Shrike => Some(Munition::Agm65),
             Munition::As11 => Some(Munition::As10),
             Munition::Harpoon => Some(Munition::Penguin),
             Munition::Penguin | Munition::Cbu105 => Some(Munition::Agm65),
+            Munition::Jsow => Some(Munition::Gbu12),
+            Munition::SlamEr => Some(Munition::Agm65),
+            Munition::Apkws => Some(Munition::Hydra),
             _ => None,
         }
     }
@@ -206,6 +329,17 @@ impl Munition {
             20 => Hellfire,
             21 => Stinger,
             23 => Cbu105,
+            25 => SlamEr,
+            26 => Jsow,
+            27 => Mald,
+            30 => Jp233,
+            31 => Hydra,
+            32 => Apkws,
+            35 => Shrike,
+            36 => Zuni,
+            37 => Sidearm,
+            38 => Aim54,
+            39 => Aim7,
             _ => return None,
         })
     }
@@ -358,6 +492,9 @@ pub struct CargoRun {
     /// Its escort's fighters (campaign tags) in the air.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub escorts: Vec<u32>,
+    /// By road, in a truck convoy (`roads.rs`), not by air; `Airborne` while on the road.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub road: Option<crate::roads::RoadRun>,
 }
 
 impl CargoRun {
@@ -371,7 +508,7 @@ impl CargoRun {
 }
 
 /// How close the line from `a` to `b` passes to `p` (map units).
-fn segment_dist(a: (i32, i32), b: (i32, i32), p: (i32, i32)) -> i32 {
+pub(crate) fn segment_dist(a: (i32, i32), b: (i32, i32), p: (i32, i32)) -> i32 {
     let (ax, ay, bx, by) = (a.0 as f64, a.1 as f64, b.0 as f64, b.1 as f64);
     let (dx, dy) = (bx - ax, by - ay);
     let len2 = (dx * dx + dy * dy).max(1.0);
@@ -407,6 +544,10 @@ impl CampaignState {
     /// A base's full stock of `m`: for the munitions of the enemy's air defence, enough for the
     /// sites and guns it supplies (none without any), once the host has counted them.
     pub fn full_stock(&self, base: ObjectId, m: Munition) -> f64 {
+        // The enemy keeps attack drones where it launches its waves.
+        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+            return 0.0;
+        }
         match m.site_fed() {
             Some(k) if !self.site_demand.is_empty() => {
                 self.site_demand.get(&base).map_or(0, |d| d[k]) as f64 * m.per_site()
@@ -423,10 +564,30 @@ impl CampaignState {
     /// What the production base makes of `m` an hour: for the air defence's munitions as much
     /// as the theater's sites need.
     pub fn production_rate(&self, m: Munition) -> f64 {
+        if !self.made(m) {
+            return 0.0;
+        }
+        if m == Munition::Geran {
+            let skill = (self.setup.opponents as usize).min(3);
+            return GERAN_PER_HOUR[skill];
+        }
         match m.site_fed().and_then(|k| self.theater_sites(k)) {
             Some(n) => n as f64 * m.per_site_hour(),
             None => m.per_hour(),
         }
+    }
+
+    /// `m` is made and shipped: a drone only while its side's drone factory stands (the
+    /// enemy's Gerans only on the drone theaters).
+    pub fn made(&self, m: Munition) -> bool {
+        if !m.drone() {
+            return true;
+        }
+        let side = if m == Munition::Geran { Side::Red } else { Side::Blue };
+        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+            return false;
+        }
+        self.factory_works(side, crate::FacilityKind::DroneFactory)
     }
 
     /// The most the production base keeps of `m`: `PRODUCTION_CAP` full stocks, or the whole
@@ -496,8 +657,9 @@ impl CampaignState {
     }
 
     /// Munitions into a base's stock (of its side's).
-    fn put_in(&mut self, base: ObjectId, m: Munition, n: u32) {
-        if self.stock(base).is_none() || n == 0 {
+    pub(crate) fn put_in(&mut self, base: ObjectId, m: Munition, n: u32) {
+        // (Nowhere to keep them while its ammo storage is in ruins.)
+        if self.stock(base).is_none() || n == 0 || self.store_down(base) {
             return;
         }
         let side = self.owner(base);
@@ -563,7 +725,7 @@ impl CampaignState {
     /// A side's production base: of its intact airfields the one whose cargo flights to the
     /// others cross the fewest of the other side's places (none over the enemy's land if it
     /// can be helped), the furthest from them of those.
-    fn rearmost(&self, side: Side) -> Option<ObjectId> {
+    pub(crate) fn rearmost(&self, side: Side) -> Option<ObjectId> {
         let enemy: Vec<(i32, i32)> =
             self.places.iter().filter(|p| p.owner == side.enemy()).map(|p| (p.x, p.y)).collect();
         let fields: Vec<(ObjectId, i32, i32)> = self
@@ -663,6 +825,7 @@ impl CampaignState {
             }
         }
         self.produce(dt);
+        self.run_trucks(dt);
         self.schedule_cargo(ev);
         self.launch_cargo(ev);
     }
@@ -672,12 +835,14 @@ impl CampaignState {
     fn produce(&mut self, dt: f64) {
         for side in [Side::Blue, Side::Red] {
             let Some(b) = self.production_base(side) else { continue };
-            if !self.site(b).is_some_and(Site::alive) {
+            if !self.site(b).is_some_and(Site::alive) || self.store_down(b) {
                 continue;
             }
+            // (Slower without power.)
+            let slow = self.power_slow_at(b);
             let rates: Vec<(Munition, f64, f64)> = Munition::of_side(side)
                 .iter()
-                .map(|&m| (m, self.production_rate(m), self.production_cap(m)))
+                .map(|&m| (m, self.production_rate(m) / slow, self.production_cap(m)))
                 .collect();
             let Some(s) = self.stocks.get_mut(&b) else { continue };
             for (m, rate, cap) in rates {
@@ -695,9 +860,19 @@ impl CampaignState {
     fn schedule_cargo(&mut self, ev: &mut Vec<CampaignEvent>) {
         for (base, side) in self.stocked_airfields() {
             let Some(from) = self.production_base(side) else { continue };
+            // Neither to nor from a base whose ammo storage is in ruins.
+            if self.store_down(base) || self.store_down(from) {
+                continue;
+            }
             // One at a time, and none for a while after one was shot down.
             let cooling =
                 self.cargo_cooldown.iter().any(|&(b, until)| b == base && until > self.clock);
+            if base != from && self.road_served(base, side) {
+                if self.site(base).is_some_and(Site::alive) {
+                    self.schedule_road(base, side, from);
+                }
+                continue;
+            }
             if base == from || cooling || self.cargo_runs.iter().any(|r| r.to == base) {
                 continue;
             }
@@ -708,8 +883,10 @@ impl CampaignState {
             if self.out_of(base, side).is_empty() {
                 continue;
             }
+            // (No drones go out while the drone factory is down.)
             let have: Vec<(Munition, u32, f64)> = Munition::of_side(side)
                 .iter()
+                .filter(|&&m| self.made(m))
                 .map(|&m| (m, s.count(m), self.full_stock(base, m)))
                 .collect();
             let Some(pool) = self.stocks.get_mut(&from) else { continue };
@@ -745,6 +922,7 @@ impl CampaignState {
                 state: CargoState::Scheduled { launch_at: now + CARGO_WAIT },
                 posted: now,
                 escorts: Vec::new(),
+                road: None,
             });
             // The interceptors' offer goes up with it.
             self.board_at = f64::MIN;
@@ -774,7 +952,16 @@ impl CampaignState {
                 for (m, n) in r.load {
                     self.put_in(r.from, m, n);
                 }
+                if let Some(w) = &r.road {
+                    self.trucks_unused(w.trucks());
+                }
                 self.board_at = f64::MIN;
+                continue;
+            }
+            // Its base's ammo storage destroyed meanwhile: it waits for the rebuilding.
+            if self.store_down(r.to) {
+                self.cargo_runs[k].state =
+                    CargoState::Scheduled { launch_at: now + CARGO_RELAUNCH };
                 continue;
             }
             if self.owner(r.from) != Some(r.side) || !self.site(r.from).is_some_and(Site::alive) {
@@ -788,6 +975,33 @@ impl CampaignState {
                             CargoState::Scheduled { launch_at: now + CARGO_RELAUNCH };
                         continue;
                     }
+                }
+            }
+            // Trucks without fuel at either end wait.
+            let dry = |c: &Self, b: ObjectId| c.site(b).is_some_and(|s| c.dry(r.side, s.x, s.y));
+            if self.cargo_runs[k].road.is_some() && (dry(self, r.from) || dry(self, r.to)) {
+                self.cargo_runs[k].state =
+                    CargoState::Scheduled { launch_at: now + CARGO_RELAUNCH };
+                continue;
+            }
+            if self.cargo_runs[k].road.is_some() {
+                // One convoy onto the roads at a time (they share them from the entries); the
+                // test aid's empty ones (`supply_now`) at once.
+                let busy = !self.cargo_runs[k].load.is_empty()
+                    && self.cargo_runs.iter().any(|r| {
+                        r.state == CargoState::Airborne
+                            && r.road.as_ref().is_some_and(|w| now - w.launched < SUPPLY_GAP_S)
+                    });
+                if busy {
+                    continue;
+                }
+                if !self.launch_road(k, ev) {
+                    // No way there by road: it flies.
+                    if let Some(w) = self.cargo_runs[k].road.take() {
+                        self.trucks_unused(w.trucks());
+                    }
+                } else {
+                    continue;
                 }
             }
             let r = &mut self.cargo_runs[k];
@@ -811,8 +1025,10 @@ impl CampaignState {
             Report::FlightLanded { tag, x, y } => (tag, Some((x, y))),
             _ => return,
         };
-        let Some(k) =
-            self.cargo_runs.iter().position(|c| c.tag == tag && c.state == CargoState::Airborne)
+        let Some(k) = self
+            .cargo_runs
+            .iter()
+            .position(|c| c.tag == tag && c.state == CargoState::Airborne && c.road.is_none())
         else {
             return;
         };
@@ -871,7 +1087,8 @@ impl CampaignState {
         let name = |b: ObjectId| self.site(b).map_or(String::new(), |s| s.name.clone());
         self.cargo_runs
             .iter()
-            .filter(|r| r.side == side && matches!(r.state, CargoState::Scheduled { .. }))
+            .filter(|r| r.side == side && r.road.is_none())
+            .filter(|r| matches!(r.state, CargoState::Scheduled { .. }))
             .filter_map(|r| {
                 let to = self.site(r.to)?;
                 let (x, y) = self.cargo_point(r);
@@ -890,9 +1107,10 @@ impl CampaignState {
         run: u32,
         ev: &mut Vec<CampaignEvent>,
     ) -> Option<ObjectId> {
-        let k = self.cargo_runs.iter().position(|r| {
-            r.id == run && matches!(r.state, CargoState::Scheduled { .. })
-        })?;
+        let k = self
+            .cargo_runs
+            .iter()
+            .position(|r| r.id == run && matches!(r.state, CargoState::Scheduled { .. }))?;
         self.cargo_runs[k].state = CargoState::Player { player };
         self.board_at = f64::MIN;
         self.escort_cargo(k, ev);
@@ -932,8 +1150,7 @@ impl CampaignState {
         lost: bool,
         ev: &mut Vec<CampaignEvent>,
     ) {
-        let Some(k) =
-            self.cargo_runs.iter().position(|r| r.state == CargoState::Player { player })
+        let Some(k) = self.cargo_runs.iter().position(|r| r.state == CargoState::Player { player })
         else {
             return;
         };
@@ -964,8 +1181,9 @@ impl CampaignState {
         }
     }
 
-    /// Cargo flight `k` (just up) to a base near the front gets an escort: a pair of fighters
-    /// from that base meets it and flies with it until it lands (if the side has them).
+    /// Cargo flight `k` (just up) to a base near the front, or one the other side hunts, gets
+    /// an escort: a pair of fighters from that base (else from the one it left) meets it and
+    /// flies with it until it lands (if the side has them).
     fn escort_cargo(&mut self, k: usize, ev: &mut Vec<CampaignEvent>) {
         let r = self.cargo_runs[k].clone();
         let Some(to) = self.site(r.to).map(|s| (s.x, s.y)) else { return };
@@ -974,11 +1192,13 @@ impl CampaignState {
             .iter()
             .filter(|p| p.owner == r.side.enemy())
             .any(|p| dist(p.x - to.0, p.y - to.1) <= CARGO_ESCORT_RANGE);
-        // Its base's fighters take off (a bombed one has none to send).
-        let up = self.bases(r.side).contains(&r.to);
+        let board = if r.side == Side::Blue { &self.red_board } else { &self.board };
+        let hunted = board.iter().any(|o| o.objective == Objective::Cargo { tag: r.tag });
+        // Its base's fighters take off (a bombed one has none to send), else the base it left.
+        let bases = self.bases(r.side);
+        let Some(from) = [r.to, r.from].into_iter().find(|b| bases.contains(b)) else { return };
         let n = CARGO_ESCORTS as u32;
-        if !front
-            || !up
+        if !(front || hunted)
             || self.forces(r.side).fighters < n
             || self.forces(r.side).materiel < n as f64 * SORTIE_COST
         {
@@ -995,7 +1215,7 @@ impl CampaignState {
             ev.push(CampaignEvent::LaunchFighters {
                 tag,
                 side: r.side,
-                from: r.to,
+                from,
                 x,
                 y,
                 task: crate::FighterTask::Patrol,
@@ -1024,7 +1244,7 @@ impl CampaignState {
     pub(crate) fn cargo_offers(&self, side: Side) -> Vec<(Text, Objective, i32, i32, i32)> {
         self.cargo_runs
             .iter()
-            .filter(|r| r.side == side.enemy())
+            .filter(|r| r.side == side.enemy() && r.road.is_none())
             .map(|r| {
                 let (x, y) = self.cargo_point(r);
                 let base = self.site(r.to).map_or(String::new(), |s| s.name.clone());

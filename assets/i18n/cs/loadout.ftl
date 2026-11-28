@@ -3,6 +3,7 @@
 loadout-none = Žádná
 loadout-briefed = BRIEFING
     .facts = Výzbroj, se kterou byla mise zadána v briefingu
+loadout-own = Vaše vlastní výzbroj: objeví se znovu v dalších misích tohoto druhu s tímto letounem. { loadout-briefed } vrátí výzbroj mise.
 loadout-clear = VYPRÁZDNIT
     .facts = Všechny závěsníky prázdné
 loadout-done = HOTOVO
@@ -14,6 +15,9 @@ loadout-out-of-stock = Pro tuto misi nejsou na skladě
 loadout-mirror = Stejně na obou stranách
     .facts = Naloží také: { $station }
 loadout-stores = Výzbroj
+loadout-realistic-f117 = Realistická výzbroj F-117A
+loadout-stations = Závěsníky
+loadout-click-drawing = Nebo klikněte na závěsník na nákresu
 loadout-needs-equipment = Mise vyžaduje kameru nebo zvláštní vybavení
 
 ## K čemu která zbraň slouží (typy zbraní 0 až 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Levá boční šachta (Sidewinder)
 hardpoint-f22-left-main-bay = Hlavní šachta, levá polovina
 hardpoint-f22-right-main-bay = Hlavní šachta, pravá polovina
 hardpoint-f22-right-side-bay = Pravá boční šachta (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stanice 8, pravé vnitřní křídlo
+hardpoint-fa18e-10-right-outer-wing = Stanice 10, pravé vnější křídlo
+hardpoint-fa18e-11-right-wingtip = Stanice 11, pravý konec křídla
+hardpoint-a6-1-left-outer-wing = Stanice 1, levé vnější křídlo
+hardpoint-a6-2-left-inner-wing = Stanice 2, levé vnitřní křídlo
+hardpoint-a6-4-right-inner-wing = Stanice 4, pravé vnitřní křídlo
+hardpoint-a6-5-right-outer-wing = Stanice 5, pravé vnější křídlo
+hardpoint-f14-1a-left-shoulder = Stanice 1A, levá ramenní kolejnice
+hardpoint-f14-1b-left-glove = Stanice 1B, levý pylon kořene křídla
+hardpoint-f14-2-left-nacelle = Stanice 2, levá gondola motoru
+hardpoint-f14-3-left-front-tunnel = Stanice 3, přední tunel, levý
+hardpoint-f14-4-left-rear-tunnel = Stanice 4, zadní tunel, levý
+hardpoint-f14-5-right-rear-tunnel = Stanice 5, zadní tunel, pravý
+hardpoint-f14-6-right-front-tunnel = Stanice 6, přední tunel, pravý
+hardpoint-f14-7-right-nacelle = Stanice 7, pravá gondola motoru
+hardpoint-f14-8b-right-glove = Stanice 8B, pravý pylon kořene křídla
+hardpoint-f14-8a-right-shoulder = Stanice 8A, pravá ramenní kolejnice
 hardpoint-c5-hold = Nákladový prostor (palety k shozu)
+hardpoint-ch47-cabin = Kabina (výsadkáři)
 weapon-role-21 = Vzduch-vzduch, infračervené navádění, velmi krátký dosah
 employment-21 = Dosah: 1-6 km, větší zepředu
 loadout-none-in-stock = (není na skladě)
@@ -162,9 +184,74 @@ loadout-empties = Vyprázdní stanici { $stations } po naložení
 loadout-empties-two = Vyprázdní stanice { $first } a { $second } po naložení
 hardpoint-oh58-left-pylon = Levý závěsník zbraní
 hardpoint-oh58-right-pylon = Pravý závěsník zbraní
+hardpoint-mh60r-left-outer = Levý vnější závěsník (odpalovací zařízení Hellfire)
+hardpoint-mh60r-left-inner = Levý vnitřní závěsník
+hardpoint-mh60r-right-inner = Pravý vnitřní závěsník
 weapon-role-22 = Kontejner s kulometem: střílí jako kanón, podél přídě
 employment-22 = Dosah: do 1,5 km, 500 nábojů v kontejneru
 weapon-role-23 = Zbraň se senzorovým zapalovačem: čtyřicet skeetů střílí dolů na vozidla pod ní
 employment-23 =
     Naváděná na bod označený zaměřovacím kontejnerem při odhozu
     Odhoz: nad výškou otevření nastavenou na stránce SMS (500-3 000 ft)
+weapon-role-24 = Lehké torpédo: padá na padáku, hledá pod vodou a navádí se na ponorku
+employment-24 =
+    Programuje se na stránce WPN operátora senzorů: kurz, zpoždění aktivace, vzor hledání
+    Odhoz: nad vodou, pod 300 ft a 100 kt
+weapon-role-25 = Střela proti pozemním cílům z odstupu: doletí k cíli a pilot ji pak navádí podle obrazu z hledače
+employment-25 =
+    Programuje se na stránce SLAM: cestovní výška, vzdálenost zapnutí hledače, hlavní nebo vedlejší cíl
+    Dosah: až 250 km, čtyři ve vzduchu najednou
+weapon-role-26 = Klouzavá puma: klouže k určenému bodu; dolet roste s výškou a rychlostí odhozu
+employment-26 =
+    Míří na bod kontejneru nebo pozemní zaměření, jinak na hlavní cíl
+    Dolet: asi 20 km nízko, až 130 km z výšky; protivzdušná obrana ji může sestřelit
+weapon-role-27 = Klamný cíl vypouštěný ze vzduchu: vletí do protivzdušné obrany se signaturou letadla a odláká její střely
+employment-27 =
+    Letí k určenému bodu, pak rovně až 10 minut
+    Pro cíle neškodný
+weapon-role-28 = Výsadkáři: skupina vojáků k výsadku nad místem, které obsadí
+employment-28 =
+    Dveřmi C-5 (dvě skupiny) nebo po rampě CH-47 (jedna skupina) nad výsadkovou zónou
+    Seskok mezi 500 a 1500 ft nad zemí, pod 150 kt; většina skupiny musí přistát v zóně
+weapon-role-29 = Taktický rušicí kontejner: zkrátí rušené radiolokátory na jejich vzdálenost proražení
+employment-29 =
+    Nastavuje se na stránce JAM: pro každý kontejner radar nebo sektor, zapnuto či vypnuto
+    Rušení tě dělá viditelným z větší dálky
+weapon-role-30 = Kontejner k napadení letišť: klade kráterové pumičky a protitankové miny na padáčcích v pásu 500 m
+employment-30 =
+    Zůstává na závěsníku a vyhazuje dvě sekundy; leťte vodorovně a nízko nad cílem
+    Z výšky nejvýše 1000 ft nad zemí; tři krátery uzavřou dráhu, miny čekají na vozidla
+weapon-role-31 = Neřízené 70mm rakety v kontejneru: po párech nebo v dávkách proti vozidlům a vojákům v otevřeném terénu
+employment-31 =
+    Miřte raketovým zaměřovačem (CCIP): ukazuje, kam dopadne raketa odpálená teď
+    Stiskněte pro pár, podržte pro dávku; nejlépe z mělkého střemhlavého letu do 4 km
+weapon-role-32 = Laserem naváděné 70mm rakety: každá míří na laserový bod zaměřovacího kontejneru
+employment-32 =
+    Namiřte zaměřovací kontejner na cíl a palte ve směru přídě; stočí se k bodu
+    Do 6 km; držte kontejner na cíli až do zásahu
+weapon-role-33 = Volně padající puma 1000 lb
+weapon-role-34 = Volně padající puma 2000 lb
+weapon-role-35 = Protiradiolokační střela: radary a stanoviště SAM, na krátkou vzdálenost
+employment-35 =
+    Dosah: 9-20 km
+    Odpal: 3 000-10 000 ft
+weapon-role-36 = Neřízené 127mm rakety v kontejneru: po párech nebo v dávkách proti vozidlům a vojákům v otevřeném terénu
+employment-36 =
+    Miřte raketovým zaměřovačem (CCIP): ukazuje, kam dopadne raketa odpálená teď
+    Stiskněte pro pár, podržte pro dávku; nejlépe z mělkého střemhlavého letu do 6 km
+weapon-role-37 = Protiradiolokační střela z Sidewinderu: radary a stanoviště SAM, z vrtulníku nebo z malé výšky
+employment-37 =
+    Dosah: 1-10 km
+    Pod 1 000 ft vystoupá a střemhlav zaútočí na radar shora
+# AIM-54C Phoenix
+weapon-role-38 = Vzduch-vzduch, radarové navádění, dlouhý dosah: až šest cílů najednou
+employment-38 =
+    Dosah: 2-76 km, při čelním útoku dále
+    Radar ji navádí po její stopě; vlastní hlavice od 10 nmi (PH ACT: hned z kolejnice)
+# AIM-7M Sparrow
+weapon-role-39 = Vzduch-vzduch, poloaktivní radarové navádění, střední dosah
+employment-39 =
+    Dosah: 1-31 km, při čelním útoku dále
+    Držte radarové sledování jediného cíle až do zásahu
+loadout-wingman = WINGMAN
+    .facts = AI wingman ve stejném letounu se stejnou výzbrojí se k vám připojí ve vzduchu; rádiové menu (\) mu dává rozkazy

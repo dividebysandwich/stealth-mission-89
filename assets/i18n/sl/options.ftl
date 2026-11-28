@@ -39,6 +39,8 @@ options-keep-time-accel = Ohrani pospeševanje časa
         Spremenita ga le gumb TIME in Shift + Z / Shift + X
 options-tooltips = Tooltipi kabine
     .facts = Kaj je krmilni element ali zaslon v kabini, pod miško ali konico prsta v VR
+options-kill-cam = Kamera zadetka
+    .facts = Nekaj sekund tega, kar je vaše orožje uničilo (ne nizko, z raketo proti vam niti v VR)
 options-player-labels = Imena igralcev
     .facts = Več igralcev: imena drugih pilotov nad njihovimi letali, na katerikoli razdalji
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Glajenje robov (MSAA)
     .facts =
         Gladki robovi: 4x MSAA, 2x v VR (obremeni GPE)
         Izklopljeno: ostri robovi slikovnih pik
+options-section-display = Zaslon
+options-fullscreen = Celozaslonski način
+    .facts = Okno zapolni zaslon (tudi Alt Enter ali F11)
+options-vsync = Navpična sinhronizacija
+    .facts = Sličice počakajo na osvežitev zaslona: brez trganja. Izklopljeno: toliko sličic, kot jih računalnik nariše
+options-fps-cap = Omejitev hitrosti sličic
+    .facts = Največ toliko sličic na sekundo: manj energije, toplote in hrupa (prenosniki)
+options-fps-cap-off = Izklopljeno
+options-fps-cap-vr = V VR hitrost sličic določa naglavni komplet
+options-ui-scale = Velikost menijev
+    .facts = Velikost menijev in oken, kolikor zaslon dopušča. 100 %: njihova lastna velikost
+options-preset = Prednastavitev
+options-preset-low = Nizko
+    .facts = Klasično senčenje, preprosti oblaki, brez zahtevnih učinkov: za počasne računalnike
+options-preset-medium = Srednje
+    .facts = Moderno senčenje, srednji oblaki, brez glajenja, meglice in senc oblakov
+options-preset-high = Visoko
+    .facts = Nastavitve novega igralca: moderno senčenje, glajenje, učinki vklopljeni
+options-preset-ultra = Ultra
+    .facts = Vse vklopljeno: sence, točkovne luči, najboljši oblaki in vsi učinki, 15 km pokrajine
+options-preset-custom = (lastno)
+options-detect = ZAZNAJ
+    .facts = Izmeri hitrost sličic od Visoko in zniža podrobnosti, dokler meni ne teče gladko (nekaj sekund)
+options-reset = PONASTAVI ZAVIHEK
+    .facts = Nastavitve tega zavihka nazaj na privzete (najprej vpraša)
+options-reset-confirm = PONASTAVITI { $tab }?
+    .text = Te nastavitve se vrnejo na nastavitve novega igralca. Jezik, glasovi in tipke ostanejo.
 options-auto-detail = Samodejna podrobnost okolja (VR)
     .facts =
         V očalih se doseg mest, gozdov in polj skrči, ko sličice zamujajo, in se vrne, ko je časa dovolj
@@ -97,15 +126,23 @@ options-sun-moon = Sonce in luna
     .facts =
         Podnevi sonce na nebu, ponoči luna in zvezde
         Luna kaže mena misije
+options-scenery-distance = Razdalja pokrajine
+    .facts = Oddaljena naselja: 7–30 km; polja: 24–30 km. Razdalje dreves ostanejo nespremenjene. Samodejne podrobnosti VR lahko skrajšajo razdalje pokrajine.
+options-city-light-distance = Razdalja mestnih luči
+    .facts = Ulične svetilke, okna in opozorilne luči stavb, neodvisno od razdalje pokrajine. Vreme lahko omeji vidljivost.
 options-cloud-quality = Oblaki
 cloud-quality-auto = Samodejno
     .facts = Nizka v VR, visoka na zaslonu
+cloud-quality-billboard = Billboard
+    .facts = Ploski kosmi, obrnjeni k očesu, namesto volumetričnih oblakov (najhitreje)
 cloud-quality-low = Nizka
     .facts = Grobi oblaki pri tretjini ločljivosti (najhitreje)
 cloud-quality-medium = Srednja
     .facts = Polovična ločljivost, finejše podrobnosti
 cloud-quality-high = Visoka
     .facts = Polna ločljivost, najfinejše podrobnosti in lastna senca (porabi čas GPE)
+cloud-quality-ultra = Ultra
+    .facts = Oblačna plast, kopasti in nevihtni oblaki kot prostornine, skozi katere letiš (najdražje za GPE)
 
 ## ZVOK
 
@@ -184,6 +221,28 @@ effect-mist = Prizemna megla
         Redka v puščavah, je ni ob nevihtah
 effect-cloud-shadows = Sence oblakov
     .facts = Sodobni shaderji: sence oblakov na tleh spodaj
+effect-ground-detail = Podrobnosti tal
+    .facts =
+        Sodobni senčilniki: ravna tla od blizu pokažejo svojo površino
+        Vrste posevkov na poljih, šopi v travi, zrnatost betona in asfalta
+effect-city-lights = Mestne luči
+    .facts =
+        Sodobni senčilniki: mesta ponoči lesketajo z mehkimi lučmi, najgosteje v središčih
+        Visoke stavbe kažejo osvetljena okna
+effect-glass = Odsevi v steklu
+    .facts =
+        Sodobni senčilniki: steklo zrcali nebo
+        Pokrovi kabin, okna in stekleni stolpi ujamejo blesk sonca in lune
+effect-water = Odsevi na vodi
+    .facts =
+        Sodobni senčilniki: morje in jezera zrcalijo nebo v valovih
+        Svetloba sonca in lune se blešči na vodi
+        V mirni vodi pod nizkim kotom se zrcalijo tudi ladje, obala in letala (računalnik)
+effect-ocean-waves = Simuliran ocean
+    .facts =
+        Z odsevi na vodi: valovi odprtega morja, simulirani iz spektra vetra
+        Pravo valovanje okoli letala, ladje in letalonosilke se zibljejo na njem
+        Izklopljeno: lažje vzvalovano morje za Steam Frame in telefone
 effect-vapour = Para in tok rotorja
     .facts =
         Pri ostrih manevrih sledi pare s konic kril
@@ -237,6 +296,7 @@ language-offer-question = Jezik brskalnika: { $language }. Želite igrati v tem 
 language-offer-yes = Da
 language-offer-no = Ne
 language-offer-never = Ne sprašuj več
+detail-benchmark-lowered = Podrobnosti grafike so bile zmanjšane glede na hitrost sličic te naprave. V MOŽNOSTI > GRAFIKA jih lahko znova povečate.
 effect-sunbeams = Sončni žarki
     .facts = Snopi sončne svetlobe skozi vrzeli razdrte oblačnosti
 options-msaa-forced = Izklopljeno, dokler je pikselizacija (retro) vklopljena
@@ -246,6 +306,8 @@ options-volume-atc = Glas ATC
     .facts = Govorjeni klici ATC, kot del glasnosti radia
 options-volume-music = Glasba
     .facts = Glasba glavnega menija
+options-radio-ducking = Utišanje ob radiu
+    .facts = Koliko se utišata motor in učinki, ko na radiu govori glas (ATC, krilni, drugi igralci). 0 %: sploh ne
 options-section-atc = Govorjeni ATC
 options-section-radio = Koop radio
 options-push-to-talk = Pritisni in govori
@@ -272,6 +334,7 @@ options-atc = Kontrola zračnega prometa
     .facts =
         Radijski klici stolpa, približevanja in GCA na zavezniških letališčih
         Dovoljenje za vzlet, overhead break in talkdown pri nizki oblačnosti ali slabi vidljivosti
+        Častnik za pristajanje na letalonosilki: klic »ball«, popravki in wave-off
 options-pixel-block = Velikost bloka pikselizacije
     .facts = Stranica bloka v slikovnih pikah zaslona (2: fino, 5: grobo)
 effect-pixelize = Pikselizacija

@@ -114,10 +114,24 @@ pub struct Planner {
     profile: Profile,
     /// The theater's mountains and hills (theater id), for the vertical profile.
     terrain: Option<(String, Relief, Hills)>,
-    /// The vertical profile of the route, and what it was worked out for.
+    /// The vertical profile of the route, and what it was worked out for. While the route
+    /// changes (a point dragged) the last one worked out stays shown till the next is ready.
     vertical: Option<(u64, VerticalProfile)>,
+    /// The vertical profile being worked out on another thread, and what for (one at a time,
+    /// each for the route of the moment it starts: its cost would hold the frames back).
+    working: Option<(u64, Task<VerticalProfile>)>,
     /// The aircraft the route is flown in, and whether in a campaign: its radar signature.
     aircraft: (AircraftKind, bool),
+    /// How far along the route (map units) the vertical profile was clicked or dragged to: the
+    /// aircraft is shown there on the map.
+    scrub: Option<f32>,
+    /// The route point clicked (its card over the map), and where it was drawn last.
+    selected: Option<usize>,
+    selected_at: Option<egui::Pos2>,
+    /// Large targets for the mouse and the headset's laser (the campaign's briefing), and how
+    /// much of the map's right the LAYERS button stays clear of (a panel over it).
+    big: bool,
+    inset: f32,
 }
 
 impl Planner {
@@ -126,10 +140,11 @@ impl Planner {
     }
 
     /// The next route shown is fitted to the view again (a new campaign sortie: its route
-    /// key is the campaign's).
+    /// key is the campaign's), with no aircraft on it.
     pub fn refit(&mut self) {
         self.fitted = None;
         self.drag = None;
+        self.scrub = None;
     }
 
     /// The route is flown in `kind` (`campaign`: a campaign sortie): the radar coverage and
@@ -139,6 +154,11 @@ impl Planner {
     }
 
     /// A route point is being dragged.
+    /// Zooms the view in (`f` < 1) or out around its centre.
+    pub fn zoom(&mut self, f: f32) {
+        self.scale = (self.scale * f).clamp(1.0, 64.0);
+    }
+
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
@@ -331,8 +351,15 @@ pub fn prepare_map(
         planner.theater = Some(Theater::load(&id));
         planner.gltf = Some(library.load(&server, &id));
     }
-    let Some(g) = planner.gltf.as_ref().and_then(|h| assets.gltfs.get(h)) else { return };
-    let models = map_models(&id, g, &assets.nodes, &assets.meshes, &assets.mesh_data);
+    if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &id) {
+        return;
+    }
+    let files = &library.files;
+    let Some(models) =
+        map_models(&id, files, &assets.gltfs, &assets.nodes, &assets.meshes, &assets.mesh_data)
+    else {
+        return;
+    };
     let Some(theater) = planner.theater.take() else { return };
     let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
     let image = Arc::new(source.render(THEATER, MAP_PX, MAP_PX));
@@ -381,10 +408,22 @@ pub fn export_maps(
         };
         export.loading = Some((Theater::load(id), library.load(&server, id)));
     }
-    let Some((_, handle)) = export.loading.as_ref() else { return };
-    let Some(g) = assets.gltfs.get(handle) else { return };
+    let Some((theater, _)) = export.loading.as_ref() else { return };
+    if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &theater.id) {
+        return;
+    }
     let Some((theater, _)) = export.loading.take() else { return };
-    let models = map_models(&theater.id, g, &assets.nodes, &assets.meshes, &assets.mesh_data);
+    let files = &library.files;
+    let Some(models) = map_models(
+        &theater.id,
+        files,
+        &assets.gltfs,
+        &assets.nodes,
+        &assets.meshes,
+        &assets.mesh_data,
+    ) else {
+        return;
+    };
     let path = export.dir.join(format!("{}.png", theater.id));
     let source = MapSource::new(
         theater,
@@ -523,6 +562,7 @@ impl MapSource {
 
 /// A site's coverage: where it detects the player flying the profile, and its missile range
 /// (map units).
+#[derive(Clone)]
 struct Ring {
     x: f32,
     y: f32,
@@ -730,21 +770,23 @@ pub fn planner_ui(
     if !planner.open {
         return;
     }
-    let Some(Ok(m)) = state.mission.clone() else {
+    // (Borrowed, not cloned: the whole mission would be copied each frame.)
+    let Some(Ok(m)) = state.mission.as_ref() else {
         planner.open = false;
         return;
     };
-    let route = state.route.get_or_insert_with(|| PlannedRoute::of(&m));
-    if !route.fits(&m) {
-        *route = PlannedRoute::of(&m);
+    let route = state.route.get_or_insert_with(|| PlannedRoute::of(m));
+    if !route.fits(m) {
+        *route = PlannedRoute::of(m);
     }
     planner.fly(aircraft, false);
+    (planner.big, planner.inset) = (false, 0.0);
     let mut open = true;
     let window = screen_window(ctx, "Mission planner", PLANNER_SIZE);
     let note = crate::mission::clean_text(&m.briefing.title).to_ascii_uppercase();
     crate::menu::Panel::new(t!("planner-title")).note(note).window(window, ctx, |ui| {
         let size = ui.available_size();
-        route_panel(ui, planner, &m, route, &|_| true, None, None, size, true, |ui| {
+        route_panel(ui, planner, m, route, &|_| true, None, None, size, true, |ui| {
             ui.add_space(12.0);
             if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {
                 open = false;
@@ -754,6 +796,7 @@ pub fn planner_ui(
     if !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         planner.open = false;
         planner.drag = None;
+        planner.scrub = None;
     }
 }
 
@@ -943,6 +986,365 @@ pub fn route_panel(
     layers.keep(ui.ctx(), "route");
 }
 
+/// The route editor over a whole screen (the campaign's briefing): the map fills `rect`, the
+/// vertical profile along its bottom (folded away unless `profile`), the route's legs, fuel,
+/// radar coverage and exposure in a panel at the right `panel` wide, the clicked point's card
+/// with DELETE and ADD AFTER over the map (the headset has no right click), and the zoom.
+#[allow(clippy::too_many_arguments)]
+pub fn route_screen(
+    ui: &mut egui::Ui,
+    planner: &mut Planner,
+    m: &Mission,
+    route: &mut PlannedRoute,
+    known: &dyn Fn(usize) -> bool,
+    overlay: MapOverlay,
+    weather: MapWeather,
+    rect: egui::Rect,
+    panel: f32,
+    profile: &mut bool,
+    editable: bool,
+    chrome: bool,
+    take_off: Option<bool>,
+) -> bool {
+    use crate::campaign::shell;
+    let mut pressed = false;
+    planner.big = true;
+    planner.inset = if chrome { panel + shell::GAP } else { 0.0 };
+    let rings = planner
+        .sim
+        .as_ref()
+        .map(|s| threat_rings(m, s, planner.profile, &Signature::of(m, planner.aircraft), known))
+        .unwrap_or_default();
+    let off = [&[Layer::EngagementRange][..], &map_draw::WEATHER_LAYERS].concat();
+    let mut layers = MapLayers::of(ui.ctx(), "route", &off);
+    let gap = shell::GAP;
+    // Under a briefing step's panel: the map alone, to look at.
+    if !chrome {
+        planner.selected = None;
+        planner.scrub = None;
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            ui.set_clip_rect(rect);
+            map_view(
+                ui,
+                planner,
+                m,
+                route,
+                &rings,
+                &mut layers,
+                overlay.as_ref(),
+                &weather,
+                rect.size(),
+                false,
+            );
+        });
+        layers.keep(ui.ctx(), "route");
+        return false;
+    }
+    let strip = if *profile { 190.0 } else { 40.0 };
+    let map_rect =
+        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.bottom() - strip));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(map_rect), |ui| {
+        ui.set_clip_rect(map_rect);
+        map_view(
+            ui,
+            planner,
+            m,
+            route,
+            &rings,
+            &mut layers,
+            overlay.as_ref(),
+            &weather,
+            map_rect.size(),
+            editable,
+        );
+    });
+    // The profile strip: its fold, then the profile.
+    let strip_rect = egui::Rect::from_min_max(egui::pos2(rect.left(), map_rect.bottom()), rect.max);
+    ui.painter().rect_filled(strip_rect, 0.0, crate::menu::BG);
+    ui.painter().hline(
+        strip_rect.x_range(),
+        strip_rect.top(),
+        egui::Stroke::new(2.0, crate::menu::FRAME),
+    );
+    ui.scope_builder(
+        egui::UiBuilder::new().max_rect(strip_rect.shrink2(egui::vec2(8.0, 4.0))),
+        |ui| {
+            let fold = if *profile { icon::COLLAPSE } else { icon::EXPAND };
+            let head = ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(egui::vec2(20.0, 30.0), egui::Sense::hover());
+                shell::paint_icon(ui.painter(), r.center(), fold, 16.0, DIM);
+                // (Unfolded, the profile has its own title.)
+                if !*profile {
+                    ui.label(egui::RichText::new(t!("planner-vprofile")).color(DIM));
+                }
+            });
+            let head = ui.interact(
+                head.response.rect.with_max_x(strip_rect.right() - 16.0),
+                ui.id().with("profile fold"),
+                egui::Sense::click(),
+            );
+            if head.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                *profile = !*profile;
+            }
+            if *profile {
+                let size = egui::vec2(ui.available_width(), ui.available_height());
+                vertical_view(ui, planner, m, route, &rings, size);
+            } else {
+                planner.scrub = None;
+            }
+        },
+    );
+    // The route panel at the right.
+    let panel_rect = egui::Rect::from_min_max(
+        egui::pos2(map_rect.right() - panel - gap, map_rect.top() + gap),
+        egui::pos2(map_rect.right() - gap, map_rect.bottom() - gap),
+    );
+    ui.scope_builder(egui::UiBuilder::new().max_rect(panel_rect), |ui| {
+        shell::overlay_frame().show(ui, |ui| {
+            ui.set_width(panel_rect.width() - 28.0);
+            ui.label(egui::RichText::new(t!("planner-route")).size(20.0).color(BRIGHT));
+            ui.add_space(6.0);
+            let pts = with_base(m, &route.points);
+            let label = |i: usize| {
+                if i == 0 {
+                    t!("planner-base").to_string()
+                } else {
+                    point_label(&route.points, i - 1)
+                }
+            };
+            egui::ScrollArea::vertical()
+                .id_salt("route_legs")
+                .max_height((panel_rect.height() * 0.35).max(90.0))
+                .show(ui, |ui| {
+                    egui::Grid::new("legs_big").num_columns(3).spacing([16.0, 6.0]).show(
+                        ui,
+                        |ui| {
+                            for i in 1..pts.len() {
+                                let km = (((pts[i].x - pts[i - 1].x) as f64).powi(2)
+                                    + ((pts[i].y - pts[i - 1].y) as f64).powi(2))
+                                .sqrt()
+                                    / PER_KM;
+                                let lit = planner.selected == Some(i - 1);
+                                let ink = if lit { BRIGHT } else { GREEN };
+                                ui.label(
+                                    egui::RichText::new(format!("{} > {}", label(i - 1), label(i)))
+                                        .color(ink),
+                                );
+                                ui.label(egui::RichText::new(format!("{km:4.0} km")).color(ink));
+                                ui.label(egui::RichText::new(leg_time(km)).color(ink));
+                                ui.end_row();
+                            }
+                        },
+                    );
+                });
+            let length = |r: &[RoutePoint]| {
+                PlannedRoute { mission: Default::default(), points: with_base(m, r) }.length()
+                    / PER_KM
+            };
+            let total = length(&route.points);
+            let briefed = length(&PlannedRoute::of(m).points);
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(t!(
+                    "planner-total",
+                    km = format!("{total:.0}"),
+                    time = leg_time(total)
+                ))
+                .size(17.0)
+                .color(BRIGHT),
+            );
+            ui.label(
+                egui::RichText::new(t!(
+                    "planner-briefed",
+                    km = format!("{briefed:.0}"),
+                    fuel = m.fuel_lbs
+                ))
+                .small()
+                .color(DIM),
+            );
+            ui.add_space(8.0);
+            section(ui, t!("planner-coverage"));
+            let names: Vec<(Profile, String)> =
+                Profile::ALL.iter().map(|&p| (p, p.name().to_string())).collect();
+            let options: Vec<(Profile, Option<char>, &str)> =
+                names.iter().map(|(p, n)| (*p, None, n.as_str())).collect();
+            if let Some(p) = shell::segmented(ui, planner.profile, &options, 44.0) {
+                planner.profile = p;
+            }
+            let detect = exposure(&pts, &rings, |r| r.detect);
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(t!("planner-detected", km = format!("{detect:.0}")))
+                    .size(18.0)
+                    .color(if detect > 0.0 { AMBER } else { GREEN }),
+            );
+            ui.label(egui::RichText::new(t!("planner-coverage.note")).small().color(DIM));
+            if !editable {
+                ui.label(egui::RichText::new(t!("planner-view-hint")).small().color(DIM));
+            }
+            // RESET at the left, TAKE OFF (the briefing's) at the bottom right.
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if editable
+                    && shell::button(ui, Some(icon::RESET), t!("planner-reset"), false, 52.0, None)
+                        .clicked()
+                {
+                    *route = PlannedRoute::of(m);
+                    planner.selected = None;
+                }
+                if let Some(enabled) = take_off {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let button = big_button(t!("ops-take-off"))
+                            .icon(icon::FLY)
+                            .primary()
+                            .min_size(egui::vec2(170.0, 52.0));
+                        pressed = ui.add_enabled(enabled, button).clicked();
+                    });
+                }
+            });
+        });
+    });
+    // How to change the route, at the top left.
+    let hint = egui::Rect::from_min_size(
+        map_rect.min + egui::vec2(gap, gap),
+        egui::vec2(map_rect.width() * 0.5, 40.0),
+    );
+    ui.scope_builder(egui::UiBuilder::new().max_rect(hint), |ui| {
+        shell::chip_frame().show(ui, |ui| {
+            let text = if editable { t!("planner-edit-hint-big") } else { t!("planner-view-hint") };
+            ui.label(egui::RichText::new(text).color(BRIGHT));
+        });
+    });
+    // The zoom, left of the route panel at the bottom.
+    let zoom = egui::Rect::from_min_max(
+        egui::pos2(
+            panel_rect.left() - gap - shell::SQUARE,
+            map_rect.bottom() - gap - 3.0 * shell::SQUARE - 16.0,
+        ),
+        egui::pos2(panel_rect.left() - gap, map_rect.bottom() - gap),
+    );
+    ui.scope_builder(egui::UiBuilder::new().max_rect(zoom), |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        if shell::square_button(ui, icon::ZOOM_IN, t!("map-zoom-in")).clicked() {
+            planner.zoom(0.7);
+        }
+        if shell::square_button(ui, icon::ZOOM_OUT, t!("map-zoom-out")).clicked() {
+            planner.zoom(1.0 / 0.7);
+        }
+        if shell::square_button(ui, icon::FIT, t!("map-fit")).clicked() {
+            // (Only the view: the aircraft shown on the route stays.)
+            planner.fitted = None;
+        }
+    });
+    // The clicked point's card, above it.
+    if let (Some(i), Some(at)) = (planner.selected, planner.selected_at)
+        && map_rect.contains(at)
+    {
+        let w = 340.0;
+        let left = (at.x - 40.0).clamp(map_rect.left() + gap, panel_rect.left() - gap - w);
+        let r = egui::Rect::from_min_size(egui::pos2(left, at.y - 190.0), egui::vec2(w, 160.0));
+        let r =
+            if r.top() < map_rect.top() + gap { r.translate(egui::vec2(0.0, 220.0)) } else { r };
+        ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
+            shell::overlay_frame().show(ui, |ui| {
+                ui.set_width(w - 28.0);
+                let p = route.points[i];
+                let kind = match p.kind {
+                    RouteKind::Nav => t!("mt-nav-point"),
+                    RouteKind::Primary => t!("sim-primary-target"),
+                    RouteKind::Secondary => t!("mt-secondary-target"),
+                    RouteKind::Land => t!("mt-landing-base"),
+                };
+                let mut close = false;
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(point_label(&route.points, i)).size(18.0).color(BRIGHT),
+                    );
+                    ui.label(egui::RichText::new(kind.to_uppercase()).color(DIM));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        close = shell::square_button(ui, icon::CANCEL, "").clicked();
+                    });
+                });
+                let (from, a) = match i {
+                    0 => (
+                        t!("planner-base").to_string(),
+                        (m.takeoff.position.x, m.takeoff.position.y),
+                    ),
+                    _ => (
+                        point_label(&route.points, i - 1),
+                        (route.points[i - 1].x, route.points[i - 1].y),
+                    ),
+                };
+                let km =
+                    (((p.x - a.0) as f64).powi(2) + ((p.y - a.1) as f64).powi(2)).sqrt() / PER_KM;
+                ui.label(
+                    egui::RichText::new(t!(
+                        "mt-leg",
+                        km = format!("{km:.0}"),
+                        from = from.as_str(),
+                        time = leg_time(km)
+                    ))
+                    .small()
+                    .color(DIM),
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    let nav = p.kind == RouteKind::Nav;
+                    let can_delete = editable && nav && route.points.len() > 2;
+                    let can_add =
+                        editable && i + 1 < route.points.len() && route.points.len() < MAX_POINTS;
+                    let w = (ui.available_width() - 8.0) / 2.0;
+                    if ui
+                        .add_enabled_ui(can_delete, |ui| {
+                            shell::button(
+                                ui,
+                                Some(icon::DELETE),
+                                t!("delete"),
+                                false,
+                                48.0,
+                                Some(w),
+                            )
+                        })
+                        .inner
+                        .clicked()
+                    {
+                        route.points.remove(i);
+                        close = true;
+                    }
+                    if ui
+                        .add_enabled_ui(can_add, |ui| {
+                            shell::button(
+                                ui,
+                                Some(icon::ADD),
+                                t!("planner-add-after"),
+                                false,
+                                48.0,
+                                Some(w),
+                            )
+                        })
+                        .inner
+                        .clicked()
+                    {
+                        let b = route.points[i + 1];
+                        let mid = RoutePoint {
+                            x: (p.x + b.x) / 2,
+                            y: (p.y + b.y) / 2,
+                            kind: RouteKind::Nav,
+                        };
+                        route.points.insert(i + 1, mid);
+                        planner.selected = Some(i + 1);
+                    }
+                });
+                if close {
+                    planner.selected = None;
+                }
+            });
+        });
+    }
+    layers.keep(ui.ctx(), "route");
+    pressed
+}
+
 #[allow(clippy::too_many_arguments)]
 fn map_view(
     ui: &mut egui::Ui,
@@ -1028,12 +1430,100 @@ fn map_view(
             ));
         }
     }
-    // The route, from the takeoff base.
-    let pts: Vec<egui::Pos2> =
-        route.points.iter().map(|p| to_screen(p.x as f32, p.y as f32)).collect();
+    // Input first, so that a point dragged is drawn where the pointer is now (not where it was
+    // the frame before): the points are taken as they stand, then again once moved.
+    let route_pts = |route: &PlannedRoute| -> Vec<egui::Pos2> {
+        route.points.iter().map(|p| to_screen(p.x as f32, p.y as f32)).collect()
+    };
+    let pts = route_pts(route);
     let base = to_screen(m.takeoff.position.x as f32, m.takeoff.position.y as f32);
     let legs: Vec<egui::Pos2> = std::iter::once(base).chain(pts.iter().copied()).collect();
-    painter.add(egui::Shape::line(legs.clone(), egui::Stroke::new(2.0, BRIGHT)));
+    // Input.
+    let reach = if planner.big { 20.0 } else { 9.0 };
+    let hit_point = |pos: egui::Pos2| {
+        pts.iter()
+            .enumerate()
+            .map(|(i, &p)| (i, p.distance(pos)))
+            .filter(|(_, d)| *d < reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    };
+    // Leg i ends at route point i (leg 0 starts at the base).
+    let hit_leg = |pos: egui::Pos2| {
+        (1..legs.len()).map(|i| i - 1).find(|&i| {
+            let (a, b) = (legs[i], legs[i + 1]);
+            let ab = b - a;
+            let t = ((pos - a).dot(ab) / ab.length_sq().max(1e-3)).clamp(0.0, 1.0);
+            (a + ab * t).distance(pos) < if planner.big { 12.0 } else { 6.0 }
+        })
+    };
+    if let Some(pos) = resp.hover_pos().filter(|_| editable) {
+        if hit_point(pos).is_some_and(|i| route.points[i].kind == RouteKind::Nav) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        } else if hit_leg(pos).is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        }
+    }
+    // A drag starts once the pointer has moved a little: what it grabs is where the button went
+    // down (where the grab cursor was shown).
+    if resp.drag_started()
+        && editable
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos())
+    {
+        planner.drag = hit_point(pos)
+            .filter(|&i| route.points[i].kind == RouteKind::Nav)
+            .map(|i| (i, pts[i] - pos));
+    }
+    match planner.drag {
+        Some((i, offset)) => {
+            if resp.dragged()
+                && let Some(pos) = resp.interact_pointer_pos()
+            {
+                let p = to_map(pos + offset);
+                route.points[i].x = p.x.clamp(0x100 as f32, 0x7F00 as f32) as i32;
+                route.points[i].y = p.y.clamp(0x100 as f32, 0x7F00 as f32) as i32;
+            }
+        }
+        // Wheel zoom around the cursor; a drag that grabbed no point pans.
+        None => view.pan_zoom(ui, &resp, &mut planner.centre, &mut planner.scale),
+    }
+    if resp.drag_stopped() {
+        planner.drag = None;
+    }
+    if resp.clicked()
+        && let Some(pos) = resp.interact_pointer_pos()
+    {
+        // A point: its card; a leg: a new point there; elsewhere: the card closes.
+        planner.selected = hit_point(pos);
+        if planner.selected.is_none()
+            && editable
+            && let Some(i) = hit_leg(pos)
+            && route.points.len() < MAX_POINTS
+        {
+            let p = to_map(pos);
+            route
+                .points
+                .insert(i, RoutePoint { x: p.x as i32, y: p.y as i32, kind: RouteKind::Nav });
+            planner.selected = Some(i);
+        }
+    }
+    if resp.drag_started() && planner.drag.is_some() {
+        planner.selected = planner.drag.map(|d| d.0);
+    }
+    if resp.secondary_clicked()
+        && editable
+        && let Some(pos) = resp.interact_pointer_pos()
+        && let Some(i) = hit_point(pos).filter(|&i| route.points[i].kind == RouteKind::Nav)
+        && route.points.len() > 2
+    {
+        route.points.remove(i);
+        planner.selected = None;
+    }
+    planner.selected = planner.selected.filter(|&i| i < route.points.len());
+    // The route, from the takeoff base.
+    let pts = route_pts(route);
+    let legs: Vec<egui::Pos2> = std::iter::once(base).chain(pts.iter().copied()).collect();
+    painter.add(egui::Shape::line(legs, egui::Stroke::new(2.0, BRIGHT)));
     for (i, &p) in pts.iter().enumerate() {
         let (colour, r) = match route.points[i].kind {
             RouteKind::Nav => (GREEN, 5.0),
@@ -1089,6 +1579,19 @@ fn map_view(
                 );
             });
     }
+    // The aircraft where the vertical profile was clicked, turned along its leg.
+    if let Some(d) = planner.scrub
+        && let Some((at, dir)) = route_at(&with_base(m, &route.points), d)
+    {
+        let size = if planner.big { 13.5 } else { 10.0 };
+        aircraft_marker(
+            &painter,
+            to_screen(at.x, at.y),
+            dir,
+            size,
+            planner.aircraft.0.spec().helicopter,
+        );
+    }
     if !airfield_tips {
         let owner = m
             .world
@@ -1104,101 +1607,58 @@ fn map_view(
         .symbol(move |p, c| map_draw::place_symbol(p, c, owner, true, false));
     }
 
-    // Input.
-    let hit_point = |pos: egui::Pos2| pts.iter().position(|&p| p.distance(pos) < 9.0);
-    // Leg i ends at route point i (leg 0 starts at the base).
-    let hit_leg = |pos: egui::Pos2| {
-        (1..legs.len()).map(|i| i - 1).find(|&i| {
-            let (a, b) = (legs[i], legs[i + 1]);
-            let ab = b - a;
-            let t = ((pos - a).dot(ab) / ab.length_sq().max(1e-3)).clamp(0.0, 1.0);
-            (a + ab * t).distance(pos) < 6.0
-        })
-    };
-    if let Some(pos) = resp.hover_pos().filter(|_| editable) {
-        if hit_point(pos).is_some_and(|i| route.points[i].kind == RouteKind::Nav) {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        } else if hit_leg(pos).is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
-        }
+    planner.selected_at =
+        planner.selected.map(|i| to_screen(route.points[i].x as f32, route.points[i].y as f32));
+    if let Some(at) = planner.selected_at {
+        painter.circle(at, 18.0, GREEN.gamma_multiply(0.15), egui::Stroke::new(3.0, GREEN));
     }
-    // A drag starts once the pointer has moved a little: what it grabs is where the button went
-    // down (where the grab cursor was shown).
-    if resp.drag_started()
-        && editable
-        && let Some(pos) = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos())
-    {
-        planner.drag = hit_point(pos)
-            .filter(|&i| route.points[i].kind == RouteKind::Nav)
-            .map(|i| (i, pts[i] - pos));
-    }
-    match planner.drag {
-        Some((i, offset)) => {
-            if resp.dragged()
-                && let Some(pos) = resp.interact_pointer_pos()
-            {
-                let p = to_map(pos + offset);
-                route.points[i].x = p.x.clamp(0x100 as f32, 0x7F00 as f32) as i32;
-                route.points[i].y = p.y.clamp(0x100 as f32, 0x7F00 as f32) as i32;
+    let panel = layers_panel(
+        ui,
+        rect.with_max_x(rect.right() - planner.inset),
+        layers,
+        planner.big,
+        |ui, layers| {
+            layers.legend(ui, Layer::Sams, t!("planner-layer-sams"), |p, c| {
+                map_draw::site_symbol(p, c, 1.0);
+            });
+            layers.types(
+                ui,
+                t!("planner-radar-types"),
+                rings.iter().map(|r| r.name.as_str()).collect(),
+            );
+            layer_legend(ui, layers, Legend::Pulse, t!("planner-layer-pulse"));
+            layer_legend(ui, layers, Legend::Doppler, t!("planner-layer-doppler"));
+            layer_legend(ui, layers, Legend::Missile, t!("planner-missile"));
+            layer_legend(ui, layers, Legend::Engage, t!("pic-engagement-range"));
+            if m.drones.is_some() {
+                layer_legend(ui, layers, Legend::Drone, t!("planner-uav"));
             }
-        }
-        // Wheel zoom around the cursor; a drag that grabbed no point pans.
-        None => view.pan_zoom(ui, &resp, &mut planner.centre, &mut planner.scale),
-    }
-    if resp.drag_stopped() {
-        planner.drag = None;
-    }
-    if resp.clicked()
-        && editable
-        && let Some(pos) = resp.interact_pointer_pos()
-        && hit_point(pos).is_none()
-        && let Some(i) = hit_leg(pos)
-        && route.points.len() < MAX_POINTS
-    {
-        let p = to_map(pos);
-        route.points.insert(i, RoutePoint { x: p.x as i32, y: p.y as i32, kind: RouteKind::Nav });
-    }
-    if resp.secondary_clicked()
-        && editable
-        && let Some(pos) = resp.interact_pointer_pos()
-        && let Some(i) = hit_point(pos).filter(|&i| route.points[i].kind == RouteKind::Nav)
-        && route.points.len() > 2
-    {
-        route.points.remove(i);
-    }
-    let panel = layers_panel(ui, rect, layers, |ui, layers| {
-        layers.legend(ui, Layer::Sams, t!("planner-layer-sams"), |p, c| {
-            map_draw::site_symbol(p, c, 1.0);
-        });
-        layers.types(
-            ui,
-            t!("planner-radar-types"),
-            rings.iter().map(|r| r.name.as_str()).collect(),
-        );
-        layer_legend(ui, layers, Legend::Pulse, t!("planner-layer-pulse"));
-        layer_legend(ui, layers, Legend::Doppler, t!("planner-layer-doppler"));
-        layer_legend(ui, layers, Legend::Missile, t!("planner-missile"));
-        layer_legend(ui, layers, Legend::Engage, t!("pic-engagement-range"));
-        if m.drones.is_some() {
-            layer_legend(ui, layers, Legend::Drone, t!("planner-uav"));
-        }
-        match overlay {
-            Some(o) => (o.legend)(ui, layers),
-            None => layers.legend(ui, Layer::Airfields, t!("planner-layer-airfield"), |p, c| {
-                if map_draw::app6() {
-                    let side = crate::app6::Affiliation::Friend;
-                    return map_draw::app6_place(p, c + egui::vec2(0.0, 1.0), side, true, 0.8);
+            match overlay {
+                Some(o) => (o.legend)(ui, layers),
+                None => {
+                    layers.legend(ui, Layer::Airfields, t!("planner-layer-airfield"), |p, c| {
+                        if map_draw::app6() {
+                            let side = crate::app6::Affiliation::Friend;
+                            return map_draw::app6_place(
+                                p,
+                                c + egui::vec2(0.0, 1.0),
+                                side,
+                                true,
+                                0.8,
+                            );
+                        }
+                        p.rect_stroke(
+                            egui::Rect::from_center_size(c, egui::vec2(8.0, 8.0)),
+                            0.0,
+                            egui::Stroke::new(1.5, map_draw::FRIENDLY_BLUE),
+                            egui::StrokeKind::Middle,
+                        );
+                    })
                 }
-                p.rect_stroke(
-                    egui::Rect::from_center_size(c, egui::vec2(8.0, 8.0)),
-                    0.0,
-                    egui::Stroke::new(1.5, map_draw::FRIENDLY_BLUE),
-                    egui::StrokeKind::Middle,
-                );
-            }),
-        }
-        map_draw::weather_legend(ui, layers, weather.snow);
-    });
+            }
+            map_draw::weather_legend(ui, layers, weather.snow);
+        },
+    );
     // The tooltip of what is under the pointer (not over the LAYERS panel, nor while a point is
     // dragged), with what a click does there.
     if let Some(pos) = resp.hover_pos().filter(|&p| !panel.contains(p) && planner.drag.is_none()) {
@@ -1271,20 +1731,29 @@ pub(crate) fn layers_panel(
     ui: &mut egui::Ui,
     map: egui::Rect,
     layers: &mut MapLayers,
+    big: bool,
     lines: impl FnOnce(&mut egui::Ui, &mut MapLayers),
 ) -> egui::Rect {
     const WIDTH: f32 = 280.0;
+    let gap = if big { 16.0 } else { 8.0 };
     let area = egui::Rect::from_min_max(
-        egui::pos2(map.right() - WIDTH - 8.0, map.top() + 8.0),
-        egui::pos2(map.right() - 8.0, map.bottom() - 8.0),
+        egui::pos2(map.right() - WIDTH - gap, map.top() + gap),
+        egui::pos2(map.right() - gap, map.bottom() - gap),
     );
     // A child that takes no room in the parent: over the map, not after it (the side column).
     let ui = &mut ui.new_child(
         egui::UiBuilder::new().max_rect(area).layout(egui::Layout::top_down(egui::Align::Max)),
     );
-    let text = format!("{}  {}", t!("planner-layers"), if layers.panel { "^" } else { "v" });
-    if ui.add(egui::Button::new(egui::RichText::new(text).small()).selected(layers.panel)).clicked()
-    {
+    let clicked = if big {
+        let glyph = Some(crate::menu::icon::LAYERS);
+        crate::campaign::shell::button(ui, glyph, t!("planner-layers"), layers.panel, 56.0, None)
+            .clicked()
+    } else {
+        let text = format!("{}  {}", t!("planner-layers"), if layers.panel { "^" } else { "v" });
+        ui.add(egui::Button::new(egui::RichText::new(text).small()).selected(layers.panel))
+            .clicked()
+    };
+    if clicked {
         layers.panel = !layers.panel;
     }
     if !layers.panel {
@@ -1384,11 +1853,11 @@ struct VerticalProfile {
     top: f32,
     /// The ground under each column (altitude units).
     ground: Vec<f32>,
-    /// Row by row from the bottom: the best radar score plus the EMV there (over 100: detected);
-    /// NaN under the ground.
-    heat: Vec<f32>,
-    /// The highest of them.
-    max: f32,
+    /// The colour of each grid point, row by row from the bottom: by the best radar score plus
+    /// the EMV there (over 100: detected, up to the highest); clear under the ground.
+    colours: Vec<egui::Color32>,
+    /// The detection's mesh, and the plot it was laid out for (drawn from it each frame).
+    mesh: Option<(egui::Rect, Arc<egui::Mesh>)>,
 }
 
 /// Height (altitude units) of a point `f` of the way up the profile: on a square-root scale,
@@ -1403,8 +1872,9 @@ fn profile_frac(alt: f32, top: f32) -> f32 {
 }
 
 impl VerticalProfile {
+    /// `grid`: the mission's terrain grid.
     fn new(
-        m: &Mission,
+        grid: &[u8],
         sig: &Signature,
         pts: &[RoutePoint],
         rings: &[Ring],
@@ -1474,7 +1944,7 @@ impl VerticalProfile {
                         rcs: sig.rcs,
                         low_level_ft: sig.low_level_ft,
                         aspect: None,
-                        grid: &m.world.grid,
+                        grid,
                         relief: None,
                         hills: None,
                     };
@@ -1491,7 +1961,8 @@ impl VerticalProfile {
             }
         }
         let max = heat.iter().copied().filter(|h| !h.is_nan()).fold(0.0, f32::max);
-        Self { marks, top, ground, heat, max }
+        let colours = heat.iter().map(|&h| heat_colour(h, max)).collect();
+        Self { marks, top, ground, colours, mesh: None }
     }
 }
 
@@ -1516,8 +1987,111 @@ fn heat_colour(s: f32, max: f32) -> egui::Color32 {
     }
 }
 
+/// Where a point `d` along the route (map units from its first point) is, and the direction
+/// (unit vector, map axes) of the leg it is on; the route's end past its length.
+fn route_at(pts: &[RoutePoint], d: f32) -> Option<(egui::Vec2, egui::Vec2)> {
+    let mut left = d.max(0.0);
+    let mut end = None;
+    for w in pts.windows(2) {
+        let a = egui::vec2(w[0].x as f32, w[0].y as f32);
+        let b = egui::vec2(w[1].x as f32, w[1].y as f32);
+        let len = (b - a).length();
+        if len <= 0.0 {
+            continue;
+        }
+        let dir = (b - a) / len;
+        if left <= len {
+            return Some((a + dir * left, dir));
+        }
+        left -= len;
+        end = Some((b, dir));
+    }
+    end
+}
+
+/// An aircraft seen from above, nose along `dir`, `size` screen points from its centre to its
+/// nose: a helicopter's body, tail and rotor, or an aeroplane's fuselage, wings and tailplanes.
+fn aircraft_marker(
+    painter: &egui::Painter,
+    at: egui::Pos2,
+    dir: egui::Vec2,
+    size: f32,
+    helicopter: bool,
+) {
+    let dir = dir.normalized();
+    let side = egui::vec2(-dir.y, dir.x);
+    // A point of the drawing (x forward, y to the side, in sizes) on the screen.
+    let to = |[x, y]: [f32; 2]| at + (dir * x + side * y) * size;
+    let mirrored =
+        |p: &[[f32; 2]]| -> Vec<[f32; 2]> { p.iter().rev().map(|&[x, y]| [x, -y]).collect() };
+    let mut parts: Vec<Vec<[f32; 2]>> = Vec::new();
+    let mut blades: Vec<([f32; 2], [f32; 2])> = Vec::new();
+    if helicopter {
+        parts.push(vec![
+            [0.75, 0.0],
+            [0.5, 0.2],
+            [0.0, 0.24],
+            [-0.3, 0.12],
+            [-0.3, -0.12],
+            [0.0, -0.24],
+            [0.5, -0.2],
+        ]);
+        parts.push(vec![[-0.3, 0.05], [-0.95, 0.04], [-0.95, -0.04], [-0.3, -0.05]]);
+        parts.push(vec![[-0.9, 0.22], [-1.05, 0.22], [-1.05, -0.22], [-0.9, -0.22]]);
+        // The rotor's blades, crossed over the body.
+        let r = 0.85 * std::f32::consts::FRAC_1_SQRT_2;
+        blades.push(([0.1 - r, -r], [0.1 + r, r]));
+        blades.push(([0.1 - r, r], [0.1 + r, -r]));
+    } else {
+        parts.push(vec![
+            [1.0, 0.0],
+            [0.55, 0.1],
+            [-0.8, 0.09],
+            [-0.95, 0.0],
+            [-0.8, -0.09],
+            [0.55, -0.1],
+        ]);
+        let wing = [[0.25, 0.08], [-0.35, 0.95], [-0.6, 0.95], [-0.3, 0.08]];
+        let tail = [[-0.65, 0.08], [-0.95, 0.4], [-1.05, 0.4], [-0.9, 0.08]];
+        parts.push(mirrored(&wing));
+        parts.push(wing.to_vec());
+        parts.push(mirrored(&tail));
+        parts.push(tail.to_vec());
+    }
+    let ink = egui::Color32::WHITE;
+    let black = egui::Color32::BLACK;
+    let rotor = helicopter.then(|| (to([0.1, 0.0]), size * 0.85));
+    let polygon = |part: &[[f32; 2]], fill, stroke| {
+        painter.add(egui::Shape::convex_polygon(
+            part.iter().map(|&p| to(p)).collect(),
+            fill,
+            stroke,
+        ));
+    };
+    // The outline under the whole drawing, then its fill.
+    for part in &parts {
+        polygon(part, black, egui::Stroke::new(2.0, black));
+    }
+    for &(a, b) in &blades {
+        painter.line_segment([to(a), to(b)], egui::Stroke::new(2.5, black));
+    }
+    if let Some((c, r)) = rotor {
+        painter.circle_stroke(c, r, egui::Stroke::new(2.5, black));
+    }
+    for part in &parts {
+        polygon(part, ink, egui::Stroke::NONE);
+    }
+    for &(a, b) in &blades {
+        painter.line_segment([to(a), to(b)], egui::Stroke::new(1.0, ink));
+    }
+    if let Some((c, r)) = rotor {
+        painter.circle_stroke(c, r, egui::Stroke::new(1.0, ink.gamma_multiply(0.7)));
+    }
+}
+
 /// The route's vertical profile under the map: the ground along it, the radar detection over
-/// it, the route points and the profile's flying height.
+/// it, the route points and the profile's flying height. A left click or drag on it puts the
+/// aircraft on the map at that distance along the route (a right click takes it off).
 fn vertical_view(
     ui: &mut egui::Ui,
     planner: &mut Planner,
@@ -1526,7 +2100,7 @@ fn vertical_view(
     rings: &[Ring],
     size: egui::Vec2,
 ) {
-    let (resp, painter) = ui.allocate_painter(size, egui::Sense::hover());
+    let (resp, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
     let rect = resp.rect;
     let painter = painter.with_clip_rect(rect);
     let mut sky = egui::Mesh::default();
@@ -1548,6 +2122,8 @@ fn vertical_view(
         let (relief, hills) =
             (stealth_host::theater::relief(&id), stealth_host::theater::hills(&id));
         planner.terrain = Some((id.clone(), relief, hills));
+        // (Another theater's profile is not shown while this one's is worked out.)
+        (planner.vertical, planner.working) = (None, None);
     }
     let pts = with_base(m, &route.points);
     let sig = Signature::of(m, planner.aircraft);
@@ -1562,12 +2138,30 @@ fn vertical_view(
         }
         h.finish()
     };
+    // Worked out on another thread, one at a time: while a point is dragged the route changes
+    // every frame, and working it out on this one (tens of milliseconds) held the point back.
+    // The last profile stays shown till the next is ready.
+    if let Some((k, task)) = &mut planner.working
+        && let Some(done) = bevy::tasks::futures::check_ready(task)
+    {
+        planner.vertical = Some((*k, done));
+        planner.working = None;
+    }
     if planner.vertical.as_ref().is_none_or(|(k, _)| *k != key)
+        && planner.working.is_none()
         && let Some((_, relief, hills)) = planner.terrain.as_ref()
     {
-        planner.vertical = Some((key, VerticalProfile::new(m, &sig, &pts, rings, relief, hills)));
+        let (grid, rings) = (m.world.grid.clone(), rings.to_vec());
+        let (relief, hills) = (relief.clone(), hills.clone());
+        let task = AsyncComputeTaskPool::get()
+            .spawn(async move { VerticalProfile::new(&grid, &sig, &pts, &rings, &relief, &hills) });
+        planner.working = Some((key, task));
     }
-    let Some((_, v)) = planner.vertical.as_ref() else { return };
+    // Each frame till the profile of the route's moment is shown.
+    if planner.working.is_some() || planner.vertical.as_ref().is_none_or(|(k, _)| *k != key) {
+        ui.ctx().request_repaint();
+    }
+    let Some((_, v)) = planner.vertical.as_mut() else { return };
 
     let plot = egui::Rect::from_min_max(
         rect.min + egui::vec2(52.0, 36.0),
@@ -1577,30 +2171,47 @@ fn vertical_view(
     let col_x = |c: usize| plot.left() + plot.width() * c as f32 / (PROFILE_COLS - 1) as f32;
     let alt_y = |alt: f32| plot.bottom() - plot.height() * profile_frac(alt, v.top);
     let dist_x = |d: f32| plot.left() + plot.width() * d / length;
+    // The aircraft follows the pointer while the left button is down on the profile.
+    if resp.is_pointer_button_down_on()
+        && ui.input(|i| i.pointer.primary_down())
+        && let Some(pos) = resp.interact_pointer_pos()
+    {
+        let d = ((pos.x - plot.left()) / plot.width()).clamp(0.0, 1.0) * length;
+        if planner.scrub != Some(d) {
+            planner.scrub = Some(d);
+            // (The map above was drawn before this frame's input.)
+            ui.ctx().request_repaint();
+        }
+    } else if resp.secondary_clicked() {
+        planner.scrub = None;
+    }
     let font = egui::FontId::proportional(11.0);
     let grid_line = egui::Stroke::new(1.0, egui::Color32::from_white_alpha(45));
     let minor_line = egui::Stroke::new(1.0, egui::Color32::from_white_alpha(22));
 
     // Detection: each grid point's colour, blended between them.
-    let mut heat = egui::Mesh::default();
-    for r in 0..PROFILE_ROWS {
-        let y = plot.bottom() - plot.height() * r as f32 / (PROFILE_ROWS - 1) as f32;
-        for c in 0..PROFILE_COLS {
-            heat.colored_vertex(
-                egui::pos2(col_x(c), y),
-                heat_colour(v.heat[r * PROFILE_COLS + c], v.max),
-            );
+    // (Laid out once for the plot: its 10,000 points and 20,000 triangles are not remade each frame.)
+    if v.mesh.as_ref().is_none_or(|(p, _)| *p != plot) {
+        let mut heat = egui::Mesh::default();
+        for r in 0..PROFILE_ROWS {
+            let y = plot.bottom() - plot.height() * r as f32 / (PROFILE_ROWS - 1) as f32;
+            for c in 0..PROFILE_COLS {
+                heat.colored_vertex(egui::pos2(col_x(c), y), v.colours[r * PROFILE_COLS + c]);
+            }
         }
-    }
-    for r in 0..PROFILE_ROWS as u32 - 1 {
-        for c in 0..PROFILE_COLS as u32 - 1 {
-            let i = r * PROFILE_COLS as u32 + c;
-            let up = i + PROFILE_COLS as u32;
-            heat.add_triangle(i, i + 1, up + 1);
-            heat.add_triangle(i, up + 1, up);
+        for r in 0..PROFILE_ROWS as u32 - 1 {
+            for c in 0..PROFILE_COLS as u32 - 1 {
+                let i = r * PROFILE_COLS as u32 + c;
+                let up = i + PROFILE_COLS as u32;
+                heat.add_triangle(i, i + 1, up + 1);
+                heat.add_triangle(i, up + 1, up);
+            }
         }
+        v.mesh = Some((plot, Arc::new(heat)));
     }
-    painter.add(heat);
+    if let Some((_, heat)) = &v.mesh {
+        painter.add(egui::Shape::mesh(heat.clone()));
+    }
 
     // A faint grid over the detection: the labelled heights and distances, and fainter lines
     // between them.
@@ -1706,6 +2317,22 @@ fn vertical_view(
         BRIGHT,
     );
 
+    // The aircraft: where it is along the route, at the coverage's flying height.
+    if let Some(d) = planner.scrub.map(|d| d.min(length)) {
+        let x = dist_x(d);
+        let white = egui::Color32::WHITE;
+        painter.vline(x, plot.y_range(), egui::Stroke::new(1.5, white.gamma_multiply(0.8)));
+        let f = d / length * (PROFILE_COLS - 1) as f32;
+        let i = (f as usize).min(PROFILE_COLS - 2);
+        let g = v.ground[i] + (v.ground[i + 1] - v.ground[i]) * (f - i as f32).clamp(0.0, 1.0);
+        painter.circle(
+            egui::pos2(x, alt_y(g + feet)),
+            4.0,
+            egui::Color32::BLACK,
+            egui::Stroke::new(2.0, white),
+        );
+    }
+
     // Where the pointer is: the distance and height.
     if let Some(pos) = resp.hover_pos().filter(|p| plot.contains(*p)) {
         painter.vline(
@@ -1720,5 +2347,28 @@ fn vertical_view(
         let anchor = if right { egui::Align2::LEFT_BOTTOM } else { egui::Align2::RIGHT_BOTTOM };
         let off = if right { egui::vec2(8.0, -6.0) } else { egui::vec2(-8.0, -6.0) };
         painter.text(pos + off, anchor, text, font, BRIGHT);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pt(x: i32, y: i32) -> RoutePoint {
+        RoutePoint { x, y, kind: RouteKind::Nav }
+    }
+
+    #[test]
+    fn route_at_follows_the_legs() {
+        let route = [pt(0, 0), pt(100, 0), pt(100, 50)];
+        assert!(route_at(&route[..1], 10.0).is_none());
+        let (at, dir) = route_at(&route, 40.0).unwrap();
+        assert_eq!((at, dir), (egui::vec2(40.0, 0.0), egui::vec2(1.0, 0.0)));
+        // Past the corner: on the second leg, heading south (map y runs south).
+        let (at, dir) = route_at(&route, 120.0).unwrap();
+        assert_eq!((at, dir), (egui::vec2(100.0, 20.0), egui::vec2(0.0, 1.0)));
+        // Past the end: the last point.
+        let (at, _) = route_at(&route, 999.0).unwrap();
+        assert_eq!(at, egui::vec2(100.0, 50.0));
     }
 }

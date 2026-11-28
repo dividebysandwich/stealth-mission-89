@@ -6,6 +6,8 @@ use stealth_i18n::text;
 
 /// How high over the mountains the AI's aircraft keep (altitude units, 300 m).
 const TERRAIN_CLEARANCE: i32 = 614;
+/// The AV-8B's model (it takes off short from a carrier, no catapult).
+pub(crate) const HARRIER_MODEL: i16 = 47;
 /// The room kept over the rolling hills ahead (altitude units, about 60 m).
 const HILLS_CLEARANCE: i32 = 123;
 /// Flying straight out of a circle round its approach point, it climbs to this much over the
@@ -49,8 +51,15 @@ impl Sim {
                 self.flights[i].mode = 0;
                 continue;
             }
+            // A wingman on its lead's track is moved by it (`Sim::fly_track`).
+            if self.wing_on_track(i) {
+                self.flights[i].mode = 0;
+                continue;
+            }
             let kind = self.ac_type(self.flights[i].spec).kind;
-            if self.flights[i].flags & fflags::AIRBORNE == 0 || self.flights[i].speed == 0 {
+            // Not up, or parked (an aircraft held on a catapult stands still and goes on).
+            let parked = self.flights[i].speed == 0 && self.flights[i].cat == 0;
+            if self.flights[i].flags & fflags::AIRBORNE == 0 || parked {
                 self.flights[i].mode = 0;
                 self.scramble(i);
                 continue;
@@ -62,12 +71,16 @@ impl Sim {
             let alive = self.flights[i].flags & fflags::DESTROYED == 0;
             let was = self.flights[i];
             match kind {
+                _ if alive && self.strike_missile_of(i).is_some() => self.fly_strike_missile(i),
                 crate::AircraftKind::Drone if alive && self.uav_of_flight(i).is_some() => {
                     self.fly_uav(i)
                 }
                 crate::AircraftKind::Drone if alive => self.fly_drone(i),
                 crate::AircraftKind::Helicopter if alive && self.supply_run(i).is_some() => {
                     self.fly_supply(i)
+                }
+                crate::AircraftKind::Helicopter if alive && self.heli_wing_flies(i) => {
+                    self.fly_wing_helo(i)
                 }
                 crate::AircraftKind::Helicopter if alive => self.fly_helo(i),
                 _ => self.fly(i),
@@ -138,7 +151,11 @@ impl Sim {
                 let campaign = self.campaign_flight(i).is_some();
                 tx = if campaign { b.x } else { s16(b.x - 2 * s16(u.x - b.x)) };
                 ty = b.y;
-                let glide = if (abs16(u.x - b.x) + b.flags) & 0x200 != 0 { 140 } else { 12 };
+                let glide = if (abs16(u.x - b.x) + b.flags) & 0x200 != 0 {
+                    crate::catapult::AI_DECK_ALT
+                } else {
+                    12
+                };
                 // It keeps clear of the hills ahead on the way in, down to the runway's flat
                 // ground.
                 tz = if campaign && approx(s16(u.x - b.x), s16(u.y - b.y)) > FINAL_FLAT {
@@ -202,7 +219,12 @@ impl Sim {
         } else {
             mode = 3;
             let (mut x, mut y, mut z);
-            if let Some((gx, gy)) = self.campaign_goal(i, &u) {
+            if let Some((gx, gy, gz)) = self.wing_goal(i) {
+                // A wingman flies to its station at its lead's height.
+                x = gx;
+                y = gy;
+                z = gz;
+            } else if let Some((gx, gy)) = self.campaign_goal(i, &u) {
                 x = gx;
                 y = gy;
                 z = if self.campaign_striking(i) {
@@ -412,8 +434,11 @@ impl Sim {
             u.bank = 0;
             u.pitch = 0;
             u.heading = if self.ns == 1 { 0 } else { s16(0x8000) };
-            u.alt =
-                if self.obj(self.pl.nearest_base).flags & oflags::CARRIER != 0 { 140 } else { 12 };
+            u.alt = if self.obj(self.pl.nearest_base).flags & oflags::CARRIER != 0 {
+                crate::catapult::AI_DECK_ALT
+            } else {
+                12
+            };
             if u.speed > 0 {
                 u.speed -= cdiv(60, fs);
             } else {
@@ -481,6 +506,9 @@ impl Sim {
         let agil = t.agility as i32;
         roll_cmd = clamp_q(roll_cmd, -agil << 12, agil << 12);
         roll_cmd = clamp_q(s16(roll_cmd - u.bank), -agil << 8, agil << 8);
+        if u.flags & fflags::TAKEOFF != 0 && self.catapult_step(i, u) {
+            return;
+        }
         if u.flags & fflags::TAKEOFF != 0 {
             if u.speed < 150 {
                 u.pitch = 0;
@@ -591,7 +619,7 @@ impl Sim {
     fn scramble(&mut self, i: usize) {
         if self.quiet
             || self.scrambles_left == Some(0)
-            || (((self.mission_tick >> (self.roe + 4)) ^ i as i32) & 7) != 0
+            || (((self.mission_tick >> (self.roe + 4)) ^ i as i32) & self.scramble_mask()) != 0
             || self.is_traffic(i)
             || i >= self.mission_flights
             || i == 0
@@ -636,9 +664,12 @@ impl Sim {
         let u = &mut self.flights[i];
         u.heading = if ns == 1 { 0 } else { s16(0x8000) };
         if o.flags & oflags::CARRIER != 0 {
-            u.x = o.x + 3 * ns;
-            u.y = o.y - 12 * ns;
-            u.alt = 140;
+            let (e, n) = crate::catapult::deck_point((o.x, o.y), ns, crate::catapult::DECK_START);
+            u.wx = e.round() as i32;
+            u.wy = (0x8000 as f64 * 32.0 - n).round() as i32;
+            u.x = (u.wx >> 5) & 0xFFFF;
+            u.y = (u.wy >> 5) & 0xFFFF;
+            u.alt = crate::catapult::AI_DECK_ALT;
             u.speed = 100;
             u.heading = s16(u.heading - 0x400);
         } else {
@@ -646,16 +677,21 @@ impl Sim {
             u.y = o.y + 30 * ns;
             u.alt = 12;
             u.speed = 10;
+            u.wx = u.x << 5;
+            u.wy = u.y << 5;
         }
-        u.wx = u.x << 5;
-        u.wy = u.y << 5;
         u.pitch = 0;
         u.bank = 0;
         u.flags |= 0x403;
         u.wp = b as i32;
         u.timer = s16(cdiv((t.range as i32 * fs) << 11, t.max_speed as i32));
+        u.cat = 0;
         if leader == -1 {
             u.flags &= !fflags::ESCORT;
+        }
+        // A jet (not a helicopter, a drone nor the Harrier) takes a catapult.
+        if o.flags & oflags::CARRIER != 0 && t.kind.is_plane() && t.model != HARRIER_MODEL {
+            self.put_on_catapult(i, b);
         }
         if !self.is_traffic(i) {
             let base = self.place_name(b);
@@ -727,7 +763,7 @@ impl Sim {
             u.flags = fflags::EXISTS | fflags::AIRBORNE;
             u.speed = 0;
             u.wp = b;
-            u.alt = if carrier { 140 } else { 12 };
+            u.alt = if carrier { crate::catapult::AI_DECK_ALT } else { 12 };
             if let Some(&(wx, wy, heading)) = spots.get(n).filter(|_| !carrier) {
                 u.x = wx >> 5;
                 u.y = wy >> 5;
@@ -741,12 +777,14 @@ impl Sim {
                 u.flags = 0;
                 continue;
             } else if carrier {
-                // Aft on the deck's far side from the player's start (4 units to the near
-                // side, see `start_state_at`), clear of it and of each other.
-                u.x = o.x + 4 * self.ns;
-                u.y = o.y + self.ns * (10 + 5 * n as i32);
-                u.wx = u.x << 5;
-                u.wy = u.y << 5;
+                // Aft on the deck's starboard side, clear of the landing area, the catapults
+                // and each other.
+                let (e, no) =
+                    crate::catapult::deck_point((o.x, o.y), self.ns, crate::catapult::PARKING[n]);
+                u.wx = e.round() as i32;
+                u.wy = (0x8000 as f64 * 32.0 - no).round() as i32;
+                u.x = (u.wx >> 5) & 0xFFFF;
+                u.y = (u.wy >> 5) & 0xFFFF;
                 u.heading = if self.ns == 1 { 0 } else { s16(0x8000) };
             } else {
                 u.x = o.x + 2 + 2 * n as i32;

@@ -266,7 +266,11 @@ mod tests {
             net: net.into(),
             airfields: vec![].into(),
             clearings: vec![],
+            blackouts: vec![],
             hills: Default::default(),
+            pads: Default::default(),
+            structures: vec![],
+            hills_gen: 0,
         }
     }
 

@@ -4,7 +4,8 @@
 //! out of the world like a player at an air defence console, his pod and trigger go to the
 //! owner's aircraft ([`Sim::crew_input`]): the AC-130's side guns; the AH-64's targeting pod
 //! (the TADS), chin gun and missiles, the pilot still firing them too; the OH-58D's mast sight
-//! and missiles (its fixed gun pods stay the pilot's).
+//! and missiles (its fixed gun pods stay the pilot's); the RAH-66's, in its rear seat, the
+//! nose sensor, chin gun and missiles as the AH-64's.
 //!
 //! The seats are in the campaign's [`DefenceState`](crate::station::DefenceState) (`crews`),
 //! so every client knows who sits where.
@@ -44,6 +45,40 @@ pub struct GunnerAim {
     pub gun: u8,
     #[serde(default)]
     pub station: Option<u8>,
+    /// Where his helmet sight looks, and his turret gun slaved to the pod (else to the helmet
+    /// sight, as the pilot's: the gun selected twice).
+    #[serde(default)]
+    pub helmet: Option<PodAim>,
+    #[serde(default)]
+    pub gun_pod: bool,
+    /// The EA-18G's electronic warfare officer: his JAM page's settings (the owner's pods).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jam: Option<crate::jamming::JamInput>,
+}
+
+/// The crew's targeting pod, one for both seats: as the crew member who last moved it has it
+/// (the other's follows it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SharedPod {
+    /// The player who moved it (the server sets it to the sender).
+    pub by: u8,
+    /// Its line of sight (BAM heading clockwise from north, pitch up).
+    pub heading: u16,
+    pub pitch: i16,
+    /// The ground point it looks at (world units east, north; None: above the horizon or out
+    /// of range).
+    pub at: Option<(i32, i32)>,
+    /// The gun or vehicle (`Sim::units` index) it tracks.
+    pub track: Option<u16>,
+}
+
+/// The A-6 crew's panel, one for both seats: the switches and buttons as the crew member who
+/// last moved one has them (packed by the client, `intruder::crew`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SharedPanel {
+    /// The player who moved a control (the server sets it to the sender).
+    pub by: u8,
+    pub bits: [u8; 16],
 }
 
 /// What a player does about a seat.
@@ -61,6 +96,13 @@ pub enum CrewCmd {
     Designate { at: Option<(i32, i32)>, unit: Option<u16> },
     /// The AH-64's gunner fires a missile from this station.
     Fire { station: u8 },
+    /// The owner or his gunner moved the crew's targeting pod (sent while it is his).
+    Pod(SharedPod),
+    /// The owner or his bombardier/navigator (the A-6) or RIO (the F-14) moved a control of
+    /// the crew's panel.
+    Panel(SharedPanel),
+    /// The gunner releases the aircraft's flares or chaff (the owner's dispensers).
+    Dispense { flare: bool, chaff: bool },
 }
 
 /// What a crew member's client is told of the aircraft he is in (with his own state): the
@@ -86,12 +128,49 @@ pub struct CrewView {
     /// The owner's engines (`PlayerState::engine`), for the gunner's sound.
     #[serde(default)]
     pub engine: [u8; 3],
+    /// The crew's targeting pod as the one who last moved it has it (None: neither has yet).
+    #[serde(default)]
+    pub shared_pod: Option<SharedPod>,
+    /// The A-6 crew's panel as the one who last moved a control has it.
+    #[serde(default)]
+    pub shared_panel: Option<SharedPanel>,
+    /// The aircraft's flares, chaff and decoys left (`Sim::stores`), for its crew's panel.
+    #[serde(default)]
+    pub countermeasures: (i16, i16, i16),
+    /// The aircraft's warning lights, its damage (`dmg` bits), a radar tracking it and its
+    /// stall, for its crew's panel and alarms.
+    #[serde(default)]
+    pub lights: Lights,
+    #[serde(default)]
+    pub damage: u8,
+    #[serde(default)]
+    pub radar_track: bool,
+    #[serde(default)]
+    pub stalled: bool,
+    /// The pilot's Sidewinder (or Sidearm) seeker as it sounds: None silent, else (it sees a
+    /// target, it is locked in range).
+    #[serde(default)]
+    pub seeker: Option<(bool, bool)>,
+    /// The owner's selected weapon (its type) and the rounds of that kind aboard; None: the gun
+    /// or nothing (for the F-14 RIO's TID).
+    #[serde(default)]
+    pub weapon: Option<(i8, i8)>,
+}
+
+/// Pilot `p`'s selected weapon (its type) and the rounds of that kind aboard (None: the gun or
+/// nothing).
+fn selected_weapon(p: &crate::Pilot) -> Option<(i8, i8)> {
+    let w = p.bays.get(p.cur_bay).map(|b| b.0).filter(|&w| w >= 0 && !p.gun_selected)?;
+    let rounds: i32 = p.bays.iter().filter(|b| b.0 == w).map(|b| b.1.max(0)).sum();
+    Some((w.min(127) as i8, rounds.min(127) as i8))
 }
 
 /// The aircraft has a gunner's seat: the AC-130's console, the AH-64's front cockpit, the
-/// OH-58D's left seat.
-pub fn has_gunner_seat(spectre: bool, apache: bool, kiowa: bool) -> bool {
-    spectre || apache || kiowa
+/// OH-58D's left seat, the RAH-66's rear one (the MH-60R's sensor operator's console, the
+/// EA-18G's back seat, the A-6's right seat and the F-14's and the Tornado's back seats are
+/// passed in with the RAH-66).
+pub fn has_gunner_seat(spectre: bool, apache: bool, kiowa: bool, comanche: bool) -> bool {
+    spectre || apache || kiowa || comanche
 }
 
 impl Sim {
@@ -128,14 +207,26 @@ impl Sim {
         // A mirror knows the others' aircraft as everyone sees them.
         let spectre = if self.mirror && owner != self.pl.id {
             self.remote.iter().any(|p| {
-                p.id == owner && has_gunner_seat(p.spectre, p.apache, p.kiowa) && p.chute.is_none()
+                p.id == owner
+                    && has_gunner_seat(
+                        p.spectre,
+                        p.apache,
+                        p.kiowa,
+                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                    )
+                    && p.chute.is_none()
             })
         } else {
             let p = self.pilot_ref(owner as usize);
             p.id == owner
                 && !p.absent
                 && p.eject == 0
-                && has_gunner_seat(p.spectre, p.apache, p.kiowa)
+                && has_gunner_seat(
+                    p.spectre,
+                    p.apache,
+                    p.kiowa,
+                    p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                )
         };
         spectre && self.owner_seat(owner) == Seat::Pilot && self.gunner_of(owner).is_none()
     }
@@ -196,6 +287,11 @@ impl Sim {
                     self.pl.crew_fire = None;
                 }
                 self.activate(back);
+                // A new crew: each pod as it was until one of them moves it.
+                self.with_pilot(owner, |sim| {
+                    sim.pl.crew_pod = None;
+                    sim.pl.crew_panel = None;
+                });
                 Ok(())
             }
             CrewCmd::Leave => {
@@ -211,7 +307,12 @@ impl Sim {
                 }
                 if seat == Seat::Gunner {
                     let p = self.pilot_ref(player as usize);
-                    if !has_gunner_seat(p.spectre, p.apache, p.kiowa) {
+                    if !has_gunner_seat(
+                        p.spectre,
+                        p.apache,
+                        p.kiowa,
+                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                    ) {
                         return Err(text!("crew-no-such-seat"));
                     }
                     if self.gunner_of(player).is_some() {
@@ -234,9 +335,44 @@ impl Sim {
                 });
                 Ok(())
             }
+            CrewCmd::Dispense { flare, chaff } => {
+                self.gunner_seat_of(player)?;
+                self.with_pilot(player, |sim| {
+                    sim.pl.crew_cmd.flare |= flare;
+                    sim.pl.crew_cmd.chaff |= chaff;
+                });
+                Ok(())
+            }
             CrewCmd::Fire { station } => {
                 self.gunner_seat_of(player)?;
                 self.with_pilot(player, |sim| sim.pl.crew_fire = Some(station));
+                Ok(())
+            }
+            // Only with two aboard (else nobody follows it).
+            CrewCmd::Pod(pod) => {
+                let owner = self
+                    .crews()
+                    .iter()
+                    .find(|c| c.gunner.is_some() && (c.owner == player || c.gunner == Some(player)))
+                    .map(|c| c.owner);
+                if let Some(owner) = owner {
+                    self.with_pilot(owner, |sim| {
+                        sim.pl.crew_pod = Some(SharedPod { by: player, ..pod })
+                    });
+                }
+                Ok(())
+            }
+            CrewCmd::Panel(panel) => {
+                let owner = self
+                    .crews()
+                    .iter()
+                    .find(|c| c.gunner.is_some() && (c.owner == player || c.gunner == Some(player)))
+                    .map(|c| c.owner);
+                if let Some(owner) = owner {
+                    self.with_pilot(owner, |sim| {
+                        sim.pl.crew_panel = Some(SharedPanel { by: player, ..panel })
+                    });
+                }
                 Ok(())
             }
         }
@@ -292,8 +428,8 @@ impl Sim {
     /// Pilot `k`'s report this frame with his gunner's seat in it: the gunner lays the pod and
     /// designates. The AC-130's gunner fires the side guns (the owner's own trigger does not
     /// then); the AH-64's fires the chin gun along his sight and the missiles of the station he
-    /// selected, the pilot still firing with his own; the OH-58D's only the missiles (the gun
-    /// pods fire along the nose, the pilot's).
+    /// selected, the pilot still firing with his own (the RAH-66's the same); the OH-58D's only
+    /// the missiles (the gun pods fire along the nose, the pilot's).
     pub(crate) fn crew_input(&mut self, k: usize, ps: &mut PlayerState) {
         if self.pl.id as usize == k {
             self.pl.crew_gun = false;
@@ -306,17 +442,41 @@ impl Sim {
         let aim = self.parked[g].crew_aim;
         let cmd = std::mem::take(&mut self.parked[g].crew_cmd);
         let fire = self.parked[g].crew_fire.take();
-        ps.pod = aim.pod;
-        if self.pl.id as usize == k && (self.pl.apache || self.pl.kiowa) {
-            self.pl.crew_gun = self.pl.apache && aim.trigger && aim.station.is_none();
+        // The crew's one pod: as the gunner has it, unless the owner moved it last.
+        let shared = self.pilot_ref(k).crew_pod;
+        if shared.is_none_or(|s| s.by as usize == g) {
+            ps.pod = aim.pod;
+        }
+        if self.pl.id as usize == k && (self.pl.apache || self.pl.kiowa || self.pl.comanche) {
+            let turret = self.pl.apache || self.pl.comanche;
+            self.pl.crew_gun = turret && aim.trigger && aim.station.is_none();
+            // His gun along his own sight: the pod, or his helmet sight.
+            self.pl.crew_sight = if aim.gun_pod { aim.pod } else { aim.helmet.or(aim.pod) };
             if fire.is_some() {
                 self.pl.crew_launch = fire;
             }
-        } else {
+        } else if !self.pilot_ref(k).growler
+            && !self.pilot_ref(k).intruder
+            && !self.pilot_ref(k).tomcat
+            && !self.pilot_ref(k).tornado
+        {
+            // (The Growler's EWO fires nothing: its pilot keeps his weapons. Nor does the A-6's
+            // bombardier/navigator: he lays the pod and designates; nor the F-14's RIO, whose
+            // LAUNCH reaches the pilot's client through the crew's panel, as the Tornado's
+            // weapon systems officer's release does.)
             ps.cmd.trigger = aim.trigger;
             ps.cmd.gun = false;
             ps.cmd.fire = false;
         }
+        // The Growler's pods as its EWO sets them.
+        if self.pilot_ref(k).growler
+            && let Some(j) = aim.jam
+        {
+            ps.jam = Some(j);
+        }
+        // The flares and chaff he released: the owner's dispensers.
+        ps.cmd.flare |= cmd.flare;
+        ps.cmd.chaff |= cmd.chaff;
         if cmd.designate_at.is_some() || cmd.designate_unit.is_some() {
             ps.cmd.designate_at = cmd.designate_at;
             ps.cmd.designate_unit = cmd.designate_unit;
@@ -355,7 +515,35 @@ impl Sim {
             }),
             gun_firing: owner.gun_firing,
             engine: owner.last_input.engine,
+            shared_pod: owner.crew_pod.filter(|_| c.gunner.is_some()),
+            shared_panel: owner.crew_panel.filter(|_| c.gunner.is_some()),
+            countermeasures: {
+                let n = |i: usize| owner.stores[i].clamp(0, i16::MAX as i32) as i16;
+                (n(1), n(2), n(3))
+            },
+            lights: owner.lights,
+            damage: owner.damage,
+            radar_track: owner.tracking != 0,
+            stalled: owner.last_input.stalled,
+            seeker: self.seeker_of(owner),
+            weapon: selected_weapon(owner),
         })
+    }
+
+    /// Pilot `p`'s Sidewinder seeker as `sound` plays it: Sidewinders selected in the
+    /// air-to-air HUD mode, or Sidearms in the air-to-ground one (seen, locked in range).
+    fn seeker_of(&self, p: &crate::Pilot) -> Option<(bool, bool)> {
+        if p.gun_selected || p.absent || p.eject != 0 {
+            return None;
+        }
+        let w = p.bays.get(p.cur_bay)?.0;
+        let rounds: i32 = p.bays.iter().filter(|b| b.0 == w).map(|b| b.1).sum();
+        let aim9 = self.weapon_types.get(w.max(0) as usize).is_some_and(|t| ir_aam(t.spec as i32));
+        let sidearm = w == SIDEARM_WEAPON;
+        let mode = if sidearm { HudMode::Gnd } else { HudMode::Air };
+        let t = p.targeting;
+        ((aim9 || sidearm) && w >= 0 && rounds > 0 && p.last_input.hud_mode == mode)
+            .then_some((t.lock_valid, t.lock_valid && t.in_range))
     }
 
     /// Campaign: the aircraft of pilot `from` (in the air) goes on with pilot `to` (out of the
@@ -393,6 +581,8 @@ impl Sim {
         p.log = log;
         p.crew_aim = GunnerAim::default();
         p.crew_cmd = Commands::default();
+        p.crew_pod = None;
+        p.crew_panel = None;
         let start = p.last_input.clone();
         self.pl = p;
         self.pl.rounds.resize(nb, Bullet::default());

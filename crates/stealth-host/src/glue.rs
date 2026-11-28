@@ -52,8 +52,9 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
     )
 }
 
-/// The simulation's vehicles of a side's convoy.
-pub fn convoy_kinds(side: Side, units: &[ConvoyUnit]) -> Vec<GroundKind> {
+/// The simulation's vehicles of a side's convoy `id`: every other enemy column is covered by
+/// a ZSU-57-2 instead of a Shilka.
+pub fn convoy_kinds(id: u32, side: Side, units: &[ConvoyUnit]) -> Vec<GroundKind> {
     let blue = side == Side::Blue;
     let (tank, ifv) = stealth_sim::campaign::garrison_kinds(blue);
     units
@@ -62,7 +63,11 @@ pub fn convoy_kinds(side: Side, units: &[ConvoyUnit]) -> Vec<GroundKind> {
             ConvoyUnit::Tank => tank,
             ConvoyUnit::Carrier => ifv,
             ConvoyUnit::Escort if blue => GroundKind::Gepard,
+            ConvoyUnit::Escort if id % 2 == 1 => GroundKind::Zsu572,
             ConvoyUnit::Escort => GroundKind::Zsu,
+            ConvoyUnit::CivTruck => GroundKind::CivTruck,
+            ConvoyUnit::ArmyTruck => GroundKind::ArmyTruck,
+            ConvoyUnit::Technical => GroundKind::Technical,
         })
         .collect()
 }
@@ -78,6 +83,9 @@ pub fn world_view(sim: &Sim) -> WorldView {
             let vehicle = match u.kind {
                 k if k.tank() => Some(ConvoyUnit::Tank),
                 k if k.carrier() => Some(ConvoyUnit::Carrier),
+                GroundKind::CivTruck => Some(ConvoyUnit::CivTruck),
+                GroundKind::ArmyTruck => Some(ConvoyUnit::ArmyTruck),
+                GroundKind::Technical => Some(ConvoyUnit::Technical),
                 _ if convoy != 0 => Some(ConvoyUnit::Escort),
                 _ => None,
             };
@@ -88,6 +96,7 @@ pub fn world_view(sim: &Sim) -> WorldView {
                 alive: !u.destroyed,
                 vehicle,
                 convoy,
+                facility: None,
             }
         })
         .collect();
@@ -202,6 +211,11 @@ pub fn ai_spec(aircraft: Aircraft) -> i32 {
         Aircraft::CH47 => t::CH47,
         Aircraft::F22 => t::F22,
         Aircraft::AH64 => t::AH64,
+        Aircraft::FA18E => t::FA18E,
+        Aircraft::EA18G => t::EA18G,
+        Aircraft::A6 => t::A6,
+        Aircraft::F14 => t::F14,
+        Aircraft::MH60R => t::MH60R,
         // Player-only: the AI flies it (a player who left it) as a transport.
         Aircraft::C5 | Aircraft::AC130 => stealth_sim::munitions::C5,
     }
@@ -226,6 +240,7 @@ pub fn cas_units(state: &CampaignState, tag: u32) -> Vec<u32> {
     match &m.offer.objective {
         Objective::Cas { aaa, .. }
         | Objective::Battery { aaa, .. }
+        | Objective::Facility { aaa, .. }
         | Objective::Armour { aaa, .. }
         | Objective::Support { aaa, .. } => aaa.clone(),
         _ => Vec::new(),
@@ -260,8 +275,12 @@ pub fn stores(kind: MissionKind) -> [i16; 4] {
         MissionKind::Recon => [16, 0, 2, 0],
         MissionKind::Sead => [2, 2, 5, 0],
         MissionKind::Cas => [5, 7, 5, 0],
+        // Mavericks and Rockeyes at the boats (a gunship takes its own load).
+        MissionKind::FleetDefence => [5, 7, 5, 0],
         MissionKind::Strike | MissionKind::Interdiction => [6, 8, 6, 0],
         MissionKind::AntiShip => [4, 3, 5, 0],
+        // The Seahawk's own: Hellfires and two torpedoes (`loadout::PlannedLoadout::of`).
+        MissionKind::Asw => [20, 24, 24, -1],
         MissionKind::Cap
         | MissionKind::Escort
         | MissionKind::Insertion
@@ -276,6 +295,31 @@ pub fn stores(kind: MissionKind) -> [i16; 4] {
     }
 }
 
+/// The submarine hunt of an ASW objective as the simulation sets it up: a carrier's group to
+/// close on, or a barrier line to slip past from the enemy's side (the enemy place nearest it).
+pub fn hunt_target(
+    state: &CampaignState,
+    objective: &stealth_campaign::Objective,
+) -> Option<stealth_sim::asw::HuntTarget> {
+    use stealth_campaign::{Objective, Side};
+    use stealth_sim::asw::HuntTarget;
+    match *objective {
+        Objective::Asw { carrier } => Some(HuntTarget::Carrier(carrier as usize)),
+        Objective::Barrier { a, b } => {
+            let (sa, sb) = (state.site(a)?, state.site(b)?);
+            let (mx, my) = ((sa.x + sb.x) / 2, (sa.y + sb.y) / 2);
+            let enemy = state
+                .places
+                .iter()
+                .filter(|p| p.owner == Side::Red)
+                .min_by_key(|p| ((p.x - mx) as i64).pow(2) + ((p.y - my) as i64).pow(2))
+                .map(|p| (p.x, p.y))?;
+            Some(HuntTarget::Barrier { a: a as usize, b: b as usize, enemy })
+        }
+        _ => None,
+    }
+}
+
 /// The objective a sortie puts in the simulation's primary slot (mission type 1 photo, 2
 /// destroy; object).
 pub fn sim_objective(sortie: &Sortie) -> Option<(i32, usize)> {
@@ -285,6 +329,11 @@ pub fn sim_objective(sortie: &Sortie) -> Option<(i32, usize)> {
         Objective::Strike { airfield, .. } => Some((2, airfield as usize)),
         Objective::Interdict { object, .. } => Some((2, object as usize)),
         Objective::AntiShip { ship } => Some((2, ship as usize)),
+        Objective::Asw { carrier } => Some((stealth_sim::asw::HUNT_MISSION, carrier as usize)),
+        Objective::Barrier { a, .. } => Some((stealth_sim::asw::HUNT_MISSION, a as usize)),
+        Objective::FleetDefence { carrier } => {
+            Some((stealth_sim::naval::RAID_MISSION, carrier as usize))
+        }
         Objective::Sead { ref sites, .. } => sites.first().map(|&o| (2, o as usize)),
         _ => None,
     }
@@ -293,8 +342,12 @@ pub fn sim_objective(sortie: &Sortie) -> Option<(i32, usize)> {
 /// The sortie as a mission (briefing, kneeboard, route, stores): from the base to the target
 /// and back.
 pub fn sortie_mission(base: &Mission, state: &CampaignState, sortie: &Sortie) -> Mission {
-    use stealth_mission::{Base, Bay, MapPoint, OrdersLine};
+    use stealth_mission::{Base, Bay, MapPoint, OrdersLine, Plane};
     let mut m = base.clone();
+    // The real F-117A: chosen for the sortie, or the campaign's rule.
+    let realistic = sortie.aircraft == Aircraft::F117
+        && (sortie.realistic || state.rules.is_some_and(|r| r.realistic_weapons));
+    m.settings.plane = if realistic { Plane::Lockheed } else { Plane::Fictional };
     let o = &sortie.offer;
     let b = state.site(sortie.base);
     let (bx, by) = b.map_or((0x4000, 0x4000), |s| (s.x, s.y));
@@ -389,6 +442,7 @@ pub fn sortie_mission(base: &Mission, state: &CampaignState, sortie: &Sortie) ->
     s.special_model = None;
     let what = match o.objective {
         stealth_campaign::Objective::Battery { .. } => t!(BATTERY_TASK),
+        stealth_campaign::Objective::Facility { .. } => t!(FACILITY_TASK),
         stealth_campaign::Objective::Armour { .. } => t!(ARMOUR_TASK),
         stealth_campaign::Objective::Support { .. } => t!(SUPPORT_TASK),
         stealth_campaign::Objective::Defend { raid }
@@ -414,11 +468,15 @@ pub fn sortie_mission(base: &Mission, state: &CampaignState, sortie: &Sortie) ->
         OrdersLine { text: what.into(), color: 11 },
         OrdersLine { text: m.orders.return_to.clone(), color: 11 },
     ];
-    m.loadout.bays =
-        stores(o.kind).iter().map(|&w| Bay { weapon: w, name: String::new(), count: 1 }).collect();
+    // The real F-117A's two bays: the briefed stores without the air-to-air missiles.
+    m.loadout.bays = stores(o.kind)
+        .into_iter()
+        .filter(|&w| !realistic || !matches!(w, 0 | 1))
+        .map(|w| Bay { weapon: w, name: String::new(), count: 1 })
+        .collect();
     m.loadout.usable_bays = if sortie.aircraft.cargo() || sortie.aircraft.airlifter() {
         0
-    } else if m.settings.plane == stealth_mission::Plane::Lockheed {
+    } else if realistic {
         2
     } else {
         4
@@ -452,6 +510,8 @@ fn airlift_summary(state: &CampaignState, run: u32) -> Option<String> {
 
 /// What an enemy forward battery's offer asks for (message id).
 pub const BATTERY_TASK: &str = "brief-battery-task";
+/// What an offer on an enemy strategic facility asks for (message id).
+pub const FACILITY_TASK: &str = "brief-facility-task";
 /// What the defence of a SAM battery against enemy SEAD asks for (message id).
 pub const SEAD_DEFENCE_TASK: &str = "brief-sead-defence-task";
 /// What the armour columns' offers ask for (message ids).
@@ -473,6 +533,7 @@ fn primary_target(
         Objective::Sead { ref sites, .. } => sites.first().copied(),
         Objective::Cas { .. } => return (None, t!("brief-shape-guns").into(), true),
         Objective::Battery { .. } => return (None, t!("brief-shape-battery").into(), true),
+        Objective::Facility { .. } => return (None, t!("brief-shape-facility").into(), true),
         Objective::Armour { .. } => return (None, t!("brief-shape-armour").into(), true),
         Objective::Support { .. } => return (None, t!("brief-shape-armour-guns").into(), true),
         Objective::Airlift { run } => state.cargo_runs.iter().find(|r| r.id == run).map(|r| r.to),
@@ -501,6 +562,13 @@ pub fn summary(state: &CampaignState, sortie: &Sortie) -> String {
         Objective::Sead { ref sites, .. } => t!("brief-sead", count = sites.len()),
         Objective::Cas { ref aaa, .. } => t!("brief-cas", count = aaa.len()),
         Objective::Battery { ref aaa, .. } => t!("brief-battery", count = aaa.len()),
+        Objective::Facility { facility, .. } => match state.facility(facility) {
+            Some(f) => {
+                let place = f.place.and_then(|p| state.place(p)).map_or("", |p| p.name.as_str());
+                t!("brief-facility", what = t!(f.kind.name_id()), place = place)
+            }
+            None => String::new(),
+        },
         Objective::Armour { ref aaa, convoy } => {
             let to = state
                 .convoys
@@ -517,6 +585,9 @@ pub fn summary(state: &CampaignState, sortie: &Sortie) -> String {
         Objective::Strike { airfield, .. } => t!("brief-strike", place = site(airfield)),
         Objective::Interdict { object, .. } => t!("brief-interdict", place = site(object)),
         Objective::AntiShip { .. } => t!("brief-anti-ship").into(),
+        Objective::Asw { carrier } => t!("brief-asw", carrier = site(carrier)),
+        Objective::FleetDefence { carrier } => t!("brief-fleet-defence", carrier = site(carrier)),
+        Objective::Barrier { a, b } => t!("brief-asw-barrier", a = site(a), b = site(b)),
         Objective::Resupply { request } => match state.supply_request(request) {
             Some(r) => t!("brief-resupply", unit = r.title().tr(), task = describe(o.kind)),
             None => describe(o.kind).into(),
@@ -589,16 +660,58 @@ pub fn station_unit(kind: stealth_campaign::DefenceKind) -> stealth_sim::aaa::Gr
         DefenceKind::Patriot => GroundKind::PatriotRadar,
         DefenceKind::Drones => GroundKind::DroneCenter,
         DefenceKind::Nasams => GroundKind::NasamsRadar,
+        DefenceKind::Fp7Site => GroundKind::Fp7Launcher,
+        DefenceKind::FlamingoSite => GroundKind::FlamingoLauncher,
+        DefenceKind::IskanderSite => GroundKind::IskanderTel,
     }
 }
 
-/// A new site the players supplied stands at (x, y).
-pub fn place_site(sim: &mut Sim, kind: stealth_campaign::DefenceKind, x: i32, y: i32) {
+/// A new site the players supplied stands at (x, y): a launch site's launcher is its ground unit
+/// (returned).
+pub fn place_site(
+    sim: &mut Sim,
+    kind: stealth_campaign::DefenceKind,
+    x: i32,
+    y: i32,
+) -> Option<usize> {
     use stealth_campaign::DefenceKind;
     match kind {
         DefenceKind::Gepard => sim.place_gepard(x, y),
         DefenceKind::Patriot => sim.place_patriot(x, y),
         DefenceKind::Drones => sim.place_drone_center(x, y),
         DefenceKind::Nasams => sim.place_nasams(x, y),
+        // (The enemy's Iskander site: its TEL parked there.)
+        DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite => {
+            let blue = kind.side() == stealth_campaign::Side::Blue;
+            return Some(sim.spawn_launcher(station_unit(kind), (x, y), (x, y), blue, true));
+        }
+    }
+    None
+}
+
+/// The simulation's missile of a campaign missile strike.
+pub fn sim_missile(
+    m: stealth_campaign::missile_strikes::StrikeMissile,
+) -> stealth_sim::strike_missiles::MissileKind {
+    use stealth_campaign::missile_strikes::StrikeMissile as C;
+    use stealth_sim::strike_missiles::MissileKind as S;
+    match m {
+        C::Iskander => S::Iskander,
+        C::Kh101 => S::Kh101,
+        C::Fp7 => S::Fp7,
+        C::Flamingo => S::Flamingo,
+    }
+}
+
+/// The launcher a missile strike's missiles leave from (a bomber's: none, the TEL's kind).
+pub fn launcher_kind(
+    m: stealth_campaign::missile_strikes::StrikeMissile,
+) -> stealth_sim::aaa::GroundKind {
+    use stealth_campaign::missile_strikes::StrikeMissile as C;
+    use stealth_sim::aaa::GroundKind as K;
+    match m {
+        C::Iskander | C::Kh101 => K::IskanderTel,
+        C::Fp7 => K::Fp7Launcher,
+        C::Flamingo => K::FlamingoLauncher,
     }
 }

@@ -50,6 +50,16 @@ theater-ukraine = Oekraïne (2026)
         Oost-Oekraïne, de Krim en Zuid-Rusland
         Het front van Charkiv tot Cherson staat in brand
         Open akkerland, verwoeste steden aan het front
+theater-gulf_of_finland = Finse Golf (2027)
+    .facts =
+        Zuid-Finland, Estland en de regio Sint-Petersburg
+        Oorlog breekt uit aan de Finse en Estse grens
+        Naaldbos, meren en een grijze noordelijke zee
+theater-suwalki = Suwałki-corridor (2027)
+    .facts =
+        Kaliningrad, Noordoost-Polen, Litouwen en West-Wit-Rusland
+        Russische tangen sluiten zich om de Suwałki-corridor
+        Meren, bossen en akkerland
 
 ## Situaties (rules of engagement)
 
@@ -92,7 +102,7 @@ kind-air-training = Luchttraining
         Leer onderscheppen en raketten
 kind-drone-defense = Droneverdediging
     .facts =
-        Alleen Oekraïne
+        Alleen Oekraïne, Finse Golf en Suwałki-corridor
         Stop een golf Geran-aanvalsdrones voor ze een stad of een kerncentrale treffen
         Bombardeer daarna hun lanceerlocatie
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         De beste vijandelijke piloten en SAM-bemanningen
         Moeilijkste instelling
+opponents-free = Vrije vlucht
+    .facts =
+        Geen vijandelijke troepen, alleen eigen vliegtuigen
+        Vlieg een route over willekeurige plaatsen, of waarheen je wilt
+section-air-defences = Luchtverdediging
+air-defences-none = Geen
+    .facts =
+        Geen SAM-stellingen of kanonnen
+        Alleen vijandelijke jagers vormen een gevaar
+air-defences-low = Licht
+    .facts =
+        Ongeveer de helft van de SAM-stellingen, oudere types
+        Half zoveel kanonnen
+air-defences-normal = Normaal
+    .facts =
+        Zoals situatie en tegenstanders het bepalen
+        Standaardinstelling
+air-defences-high = Zwaar
+    .facts =
+        Elke SAM-stelling bemand, nieuwere types
+        Twee keer zoveel kanonnen
+section-enemy-aircraft = Vijandelijke toestellen
+enemy-aircraft-none = Geen
+    .facts =
+        Geen vijandelijke jagers
+        Het doel van een luchtmissie vliegt toch
+enemy-aircraft-low = Weinig
+    .facts =
+        Half zoveel patrouilles
+        Hoogstens twee alarmstarts
+enemy-aircraft-normal = Normaal
+    .facts =
+        Zoals situatie en tegenstanders het bepalen
+        Standaardinstelling
+enemy-aircraft-high = Veel
+    .facts =
+        Een tweede patrouille naast elke
+        Twee keer zo vaak alarmstarts
+section-support = Steun
+support-none = Geen
+    .facts =
+        Je vliegt alleen
+support-wingman = Wingman
+    .facts =
+        Een AI-wingman in jouw type toestel
+        Volgt je radio-opdrachten
+support-sead = SEAD-pakket
+    .facts =
+        F-16's stijgen voor je op
+        HARMs op de SAM-stellingen langs je route
+support-both = Wingman + SEAD
+    .facts =
+        Een AI-wingman, en F-16's voor je uit
+        HARMs op de SAM-stellingen langs je route
+ff-title = Vrije vlucht
+ff-summary = Nergens vijandelijke troepen: alleen eigen vliegtuigen en eenheden. Vlieg waarheen je wilt.
+ff-objective = Voorgestelde route: { $route }, daarna terug naar { $base }.
 
 ## Weer
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Multirole-jager
         Klasse Mach 2, 9 g, snelle rol
         F-16-cockpit met RWR
+aircraft-f22 =
+    .facts =
+        Stealth-luchtoverwichtsjager
+        Klasse Mach 2, supercruise, 9 g
+        Interne wapenruimen, stuwkrachtvectoring
+aircraft-fa18e =
+    .facts =
+        Multirole-jager, vanaf de vliegdekschepen
+        Mach 1,6 – 7,5 g
+        Glazen cockpit, touchscreen-UFC
+aircraft-ea18g =
+    .facts =
+        Elektronische aanval, vanaf de vliegdekschepen
+        Stoort de vijandelijke radars voor de aanval
+        Twee zitplaatsen: piloot en officier elektronische oorlogvoering
+aircraft-f14 =
+    .facts =
+        Vlootverdedigingsjager van de vliegdekschepen, twee bemanningsleden achter elkaar
+        Mach 1,9, zwenkvleugels, Phoenix-raketten
+        Analoge cockpit, de radarschermen van de RIO
+aircraft-a6 =
+    .facts =
+        Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar
+        Subsonisch, 6,5 g, geen naverbrander
+        Analoge cockpit: VDI en radarschermen
 aircraft-tornado =
     .facts =
         Aanvalsvliegtuig voor lage hoogte
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Tweezits gevechtshelikopter
         Kanon in een koepel, Hellfires, Stingers
         Een tweede speler kan meevliegen als schutter
+aircraft-mh60r =
+    .facts =
+        Onderzeebootbestrijdingshelikopter, vanaf de vliegdekschepen
+        Sonarboeien, dompelsonar, MAD, Mk 54
+        Een tweede speler kan sensoroperator zijn
 
 ## Secties en groepen
 
@@ -331,30 +428,14 @@ menu-download = DOWNLOADEN
         Het desktopspel voor Windows, Linux en macOS
         Met VR en multiplayer
         Steam Deck en Steam Frame: de Linux-AppImage
-web-play = SPELEN IN DE BROWSER
-    .facts = Hier en nu, niets te installeren
-web-download-platforms = Windows, Linux en macOS, Steam Deck en Steam Frame
-web-download-version = Waarom downloaden?
-web-gives-vr = VR
-    .why = Vlieg in VR met elke OpenXR-compatibele headset en de Steam Frame
-web-gives-hotas = HOTAS
-    .why = Volledige ondersteuning voor gamepads, joysticks, gashendels en pedalen
-web-gives-multiplayer = Betere multiplayer
-    .why = Directe UDP-verbinding met servers voor minder lag
-web-gives-server = Host je eigen server
-    .why = Host een coöpcampagne, of draai een dedicated server
-web-gives-head-tracking = Hoofdtracking
-    .why = Trackers in TrackIR-stijl via OpenTrack
-web-gives-tacview = Tacview
-    .why = Vluchtopnames en realtime telemetrie
-web-gives-keep = Voor altijd van jou
-    .why = Als de website uitvalt, heb je nog je eigen kopie
 menu-discord = DISCORD
     .facts =
         Vlieg samen, meld bugs en deel missies
         Volg de ontwikkeling
 menu-quit = AFSLUITEN
     .facts = Terug naar het bureaublad
+menu-quit-confirm = SPEL AFSLUITEN?
+    .text = Terug naar het bureaublad.
 
 menu-version = VERSIE { $version }
 
@@ -427,8 +508,6 @@ menu-terrain = Terrein
         Terreinhoogte
         Klassiek: de vlakke grond van het oorspronkelijke spel (bergen blijven)
         Realistisch: glooiende heuvels en hoger hoogland; grondeenheden, SAM-sites en piloten kunnen zich erachter verschuilen
-web-github = GITHUB
-    .facts = De broncode
 aircraft-oh58 =
     .facts =
         Bewapende verkenningshelikopter, wendbaar
@@ -449,3 +528,29 @@ aircraft-ac130 =
         Zijwaarts vurende gunship
         40mm- en 105mm-kanonnen gericht met de pod
         Vlieg linksom om de kanonnen te laten richten
+
+menu-wind = Wind
+wind-random = Willekeurig
+    .facts =
+        Past bij het weer: onweer waait het hardst
+        Verandert bij elke nieuwe missie
+wind-calm = Windstil
+    .facts =
+        0-3 kt
+        Rustige lucht, spiegelgladde zee
+wind-light = Zwak
+    .facts =
+        5-10 kt
+        Kleine golven
+wind-moderate = Matig
+    .facts =
+        12-18 kt, vlagen tot 25 kt
+        Schuimkoppen, schepen rollen wat
+wind-strong = Krachtig
+    .facts =
+        20-30 kt, vlagen tot 45 kt
+        Turbulentie laag bij de grond, ruwe zee
+wind-gale = Storm
+    .facts =
+        32-45 kt, vlagen tot 65 kt
+        Zware turbulentie, hoge zee, bewegende vliegdekken

@@ -62,6 +62,21 @@ pub struct Pilot {
     /// The aircraft is the AH-64 (`SimOptions::apache` for pilot 0).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) apache: bool,
+    /// The aircraft is the MH-60R (`SimOptions::seahawk` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) seahawk: bool,
+    /// The aircraft is the EA-18G (`SimOptions::growler` for pilot 0): its pods jam.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) growler: bool,
+    /// The aircraft is the F/A-18E (`SimOptions::hornet` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) hornet: bool,
+    /// The aircraft is the A-6 Intruder (`SimOptions::intruder` for pilot 0): no cannon.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) intruder: bool,
+    /// The aircraft is the F-14B (`SimOptions::tomcat` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) tomcat: bool,
     /// The AC-130's side guns.
     #[serde(default, skip_serializing_if = "crate::gunship::SideGuns::is_default")]
     pub(crate) side_guns: crate::gunship::SideGuns,
@@ -156,6 +171,9 @@ pub struct Pilot {
     /// frame (None: no CCRP solution).
     #[serde(default)]
     pub(crate) ccrp_last: Option<f64>,
+    /// Frames to the next pair of rockets while the trigger stays held (0: no ripple).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) rocket_ripple: i32,
     /// A ripple under way (or done with the button still held).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) ripple: Option<RippleRun>,
@@ -199,10 +217,18 @@ pub struct Pilot {
     /// Air lock on another pilot (`Commands::lock_pilot`), while `air_lock` is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pilot_lock: Option<u8>,
+    /// This frame's report of what an air-to-air missile fired now goes for, where it is not
+    /// the air lock, and whether a Phoenix goes active off the rail (`PlayerState::launch_unit`,
+    /// `launch_pilot`, `ph_active`): taken in before the trigger, which `last_input` is not yet.
+    #[serde(skip)]
+    pub(crate) launch: (Option<u16>, Option<u8>, bool),
     pub(crate) targeting: TargetingState,
     /// Where the Sidewinder seeker following the helmet sight looks (`Sim::helmet_seeker`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) helmet_seeker: Option<[f64; 3]>,
+    /// Where the Sidearm's seeker looks in its visual mode (`Sim::sidearm_seeker`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sidearm_seeker: Option<[f64; 3]>,
     pub(crate) gnd_cooldown: i32,
     /// Frames left for a nearest-target request to wait for the HUD mode (`Commands::nearest_target`).
     pub(crate) nearest_req: u8,
@@ -259,6 +285,15 @@ pub struct Pilot {
     /// gunner's (the host tests their hits even when the owner's client reports his own).
     #[serde(skip)]
     pub(crate) crew_gun: bool,
+    /// The sight the gunner's gun follows (his pod or his helmet sight).
+    #[serde(skip)]
+    pub(crate) crew_sight: Option<PodAim>,
+    /// The owner's: the crew's targeting pod as the one who last moved it has it.
+    #[serde(skip)]
+    pub(crate) crew_pod: Option<crate::crew::SharedPod>,
+    /// The A-6 crew's panel as last moved (`CrewCmd::Panel`).
+    #[serde(skip)]
+    pub(crate) crew_panel: Option<crate::crew::SharedPanel>,
     #[serde(skip)]
     pub(crate) crew_launch: Option<u8>,
     #[serde(skip)]
@@ -354,8 +389,10 @@ impl Sim {
     /// A pilot already there (a returning player) stays as he is.
     pub fn add_pilot(&mut self, id: u8) {
         let id = id as usize;
+        // The slots in between (players who joined before, not back yet) are out of the world
+        // too: a default pilot is present, and would be drawn and labelled at the map's corner.
         if self.parked.len() <= id {
-            self.parked.resize_with(id + 1, Pilot::default);
+            self.parked.resize_with(id + 1, || Pilot { absent: true, ..Pilot::default() });
         }
         if id == self.pl.id as usize || self.parked[id].id as usize == id {
             return;
@@ -384,6 +421,11 @@ impl Sim {
             galaxy: p0.galaxy,
             spectre: p0.spectre,
             apache: p0.apache,
+            seahawk: p0.seahawk,
+            hornet: p0.hornet,
+            growler: p0.growler,
+            intruder: p0.intruder,
+            tomcat: p0.tomcat,
             hits: 2,
             air_lock: -1,
             gnd_lock: -1,

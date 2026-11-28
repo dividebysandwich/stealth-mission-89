@@ -50,6 +50,16 @@ theater-ukraine = Ukrajina (2026)
         Východní Ukrajina, Krym a jih Ruska
         Frontová linie od Charkova po Cherson hoří
         Otevřená pole, zničená města na frontě
+theater-gulf_of_finland = Finský záliv (2027)
+    .facts =
+        Jižní Finsko, Estonsko a okolí Petrohradu
+        Na finské a estonské hranici vypuká válka
+        Tajga, jezera a šedé severní moře
+theater-suwalki = Suwalský koridor (2027)
+    .facts =
+        Kaliningrad, severovýchodní Polsko, Litva a západní Bělorusko
+        Ruská kleště se svírají kolem Suwalského koridoru
+        Jezera, lesy a pole
 
 ## Situace (pravidla nasazení)
 
@@ -92,7 +102,7 @@ kind-air-training = Trénink vzduch-vzduch
         Naučte se zachycení a střely
 kind-drone-defense = Obrana proti dronům
     .facts =
-        Pouze Ukrajina
+        Pouze Ukrajina, Finský záliv a Suwalský koridor
         Zastavit vlnu útočných dronů Geran dřív, než zasáhnou město nebo jadernou elektrárnu
         Poté bombardovat jejich odpalovací stanoviště
 
@@ -114,6 +124,63 @@ opponents-3 = Elita
     .facts =
         Nejlepší nepřátelští piloti a posádky SAM
         Nejtěžší nastavení
+opponents-free = Volný let
+    .facts =
+        Žádné nepřátelské síly, jen spojenecká letadla
+        Trasa přes náhodná místa, nebo kamkoli chcete
+section-air-defences = Protivzdušná obrana
+air-defences-none = Žádná
+    .facts =
+        Žádná stanoviště SAM ani kanóny
+        Hrozbou jsou jen nepřátelské stíhačky
+air-defences-low = Slabá
+    .facts =
+        Asi polovina stanovišť SAM, starší typy
+        Poloviční počet kanónů
+air-defences-normal = Normální
+    .facts =
+        Podle situace a protivníků
+        Výchozí nastavení
+air-defences-high = Silná
+    .facts =
+        Všechna stanoviště SAM obsazená, novější typy
+        Dvojnásobek kanónů
+section-enemy-aircraft = Nepřátelské letouny
+enemy-aircraft-none = Žádná
+    .facts =
+        Žádné nepřátelské stíhačky
+        Cíl vzdušné mise přesto letí
+enemy-aircraft-low = Málo
+    .facts =
+        Poloviční počet hlídek
+        Nejvýše dva poplachové starty
+enemy-aircraft-normal = Normální
+    .facts =
+        Podle situace a protivníků
+        Výchozí nastavení
+enemy-aircraft-high = Hodně
+    .facts =
+        Druhá hlídka vedle každé
+        Poplachové starty dvakrát častěji
+section-support = Podpora
+support-none = Žádná
+    .facts =
+        Letíte sami
+support-wingman = Wingman
+    .facts =
+        AI wingman ve vašem typu letounu
+        Plní vaše rádiové rozkazy
+support-sead = Balík SEAD
+    .facts =
+        F-16 startují před vámi
+        HARMy na stanoviště SAM na vaší trase
+support-both = Wingman + SEAD
+    .facts =
+        AI wingman a F-16 před vámi
+        HARMy na stanoviště SAM na vaší trase
+ff-title = Volný let
+ff-summary = Nikde žádné nepřátelské síly: jen spojenecká letadla a jednotky. Leťte, kam chcete.
+ff-objective = Navržená trasa: { $route }, pak zpět na { $base }.
 
 ## Počasí
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Víceúčelová stíhačka
         Třída Mach 2, 9 g, rychlé klonění
         Kokpit F-16 s RWR
+aircraft-f22 =
+    .facts =
+        Stealth stíhačka pro vzdušnou převahu
+        Třída Mach 2, supercruise, 9 g
+        Vnitřní pumovnice, vektorování tahu
+aircraft-fa18e =
+    .facts =
+        Víceúčelová stíhačka, z letadlových lodí
+        Mach 1,6 – 7,5 g
+        Skleněný kokpit, dotykový UFC
+aircraft-ea18g =
+    .facts =
+        Elektronický útok, z letadlových lodí
+        Ruší nepřátelské radiolokátory pro úder
+        Dvě sedadla: pilot a důstojník elektronického boje
+aircraft-f14 =
+    .facts =
+        Palubní stíhač pro obranu flotily, dva členové posádky za sebou
+        Mach 1,9, křídla s měnitelnou geometrií, střely Phoenix
+        Analogový kokpit, radarové obrazovky RIO
+aircraft-a6 =
+    .facts =
+        Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe
+        Podzvukový, 6,5 g, bez přídavného spalování
+        Analogový kokpit: VDI a radarové obrazovky
 aircraft-tornado =
     .facts =
         Útočný letoun pro nízké výšky
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Bitevní vrtulník, dvoumístný
         Kanón ve věži, Hellfire, Stinger
         Druhý hráč může letět jako střelec
+aircraft-mh60r =
+    .facts =
+        Protiponorkový vrtulník, z letadlových lodí
+        Sonarové bóje, ponorný sonar, MAD, Mk 54
+        Druhý hráč může být operátorem senzorů
 
 ## Sekce a skupiny
 
@@ -331,30 +428,14 @@ menu-download = STÁHNOUT
         Desktopová hra pro Windows, Linux a macOS
         S podporou VR a multiplayeru
         Steam Deck a Steam Frame: Linux AppImage
-web-play = HRÁT V PROHLÍŽEČI
-    .facts = Přímo tady, nic se neinstaluje
-web-download-platforms = Windows, Linux a macOS, Steam Deck a Steam Frame
-web-download-version = Proč stahovat?
-web-gives-vr = VR
-    .why = Létejte ve VR na libovolném headsetu s OpenXR a na Steam Frame
-web-gives-hotas = HOTAS
-    .why = Plná podpora gamepadů, joysticků, plynových pák a pedálů
-web-gives-multiplayer = Lepší multiplayer
-    .why = Přímé spojení UDP se servery pro menší zpoždění
-web-gives-server = Vlastní server
-    .why = Hostujte koop kampaň nebo provozujte dedikovaný server
-web-gives-head-tracking = Head tracking
-    .why = Trackery typu TrackIR přes OpenTrack
-web-gives-tacview = Tacview
-    .why = Záznamy letů a telemetrie v reálném čase
-web-gives-keep = Navždy vaše
-    .why = I kdyby web zanikl, vlastní kopii máte stále
 menu-discord = DISCORD
     .facts =
         Létejte společně, hlaste chyby a sdílejte mise
         Sledujte vývoj
 menu-quit = KONEC
     .facts = Ukončit do systému
+menu-quit-confirm = UKONČIT HRU?
+    .text = Zpět na plochu.
 menu-version = VERZE { $version }
 
 ## Obrazovka jednotlivé mise
@@ -426,8 +507,6 @@ menu-terrain = Terén
         Reliéf terénu
         Klasický: plochá zem původní hry (hory zůstávají)
         Realistický: zvlněné pahorkatiny a vyšší vysočiny; pozemní jednotky, stanoviště SAM i piloti se za nimi mohou skrýt
-web-github = GITHUB
-    .facts = Zdrojový kód
 aircraft-oh58 =
     .facts =
         Ozbrojený průzkumný vrtulník, hbitý
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Bočně střílející palebný letoun
         Kanóny 40 mm a 105 mm mířené kontejnerem
         Kroužete vlevo, aby kanóny dosáhly
+
+menu-wind = Vítr
+wind-random = Náhodný
+    .facts =
+        Podle počasí: bouřky foukají nejsilněji
+        Mění se s každou novou misí
+wind-calm = Bezvětří
+    .facts =
+        0-3 kt
+        Klidný vzduch, hladké moře
+wind-light = Slabý
+    .facts =
+        5-10 kt
+        Malé vlny
+wind-moderate = Mírný
+    .facts =
+        12-18 kt, v nárazech až 25 kt
+        Bílé hřebeny vln, lodě se mírně kolébají
+wind-strong = Silný
+    .facts =
+        20-30 kt, v nárazech až 45 kt
+        Turbulence nízko nad zemí, rozbouřené moře
+wind-gale = Vichřice
+    .facts =
+        32-45 kt, v nárazech až 65 kt
+        Silná turbulence, vysoké vlny, pohyblivé paluby letadlových lodí

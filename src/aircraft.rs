@@ -25,6 +25,11 @@ pub enum AircraftKind {
     C5,
     AC130,
     AH64,
+    MH60R,
+    FA18E,
+    EA18G,
+    A6,
+    F14,
 }
 
 /// The exterior model drawn from the cockpit: without its canopy glass, and without the parts
@@ -78,6 +83,9 @@ pub struct AircraftSpec {
     /// A mast-mounted sight (aircraft frame, m): the targeting pod looks from there, always up
     /// and slaved as a turret's sight is (the OH-58D's).
     pub sight: Option<Vec3>,
+    /// A targeting pod hung off the centre (aircraft frame, m): the F-14's LANTIRN under its
+    /// right glove. It looks from there but is not slaved as a `sight` is.
+    pub pod: Option<Vec3>,
     /// A helmet-mounted display (`hmd.rs`).
     pub hmd: Hmd,
     /// The cannon's muzzle (aircraft frame, m), where it is not at the nose.
@@ -103,7 +111,20 @@ pub struct AircraftSpec {
     /// A second cockpit for the gunner (multi-crew): the AH-64's front seat, the OH-58D's left
     /// one.
     pub gunner_seat: Option<CrewSeat>,
+    /// A crew console of its own in the cabin (the MH-60R's sensor operator's): its model and
+    /// the operator's eye (aircraft frame, m).
+    pub console: Option<ConsoleSeat>,
+    /// Anti-submarine warfare (the MH-60R): sonobuoys, dipping sonar, MAD and torpedoes
+    /// (`crate::asw`); not a troop helicopter.
+    pub asw: bool,
     flight: fn() -> FlightConstants,
+}
+
+/// A cabin console's model (glb stem under `models/`) and the operator's eye point (aircraft
+/// frame, m).
+pub struct ConsoleSeat {
+    pub model: &'static str,
+    pub eye: Vec3,
 }
 
 /// A crew seat's own cockpit: its style, model (glb stem under `models/`) and eye point (aircraft
@@ -137,15 +158,51 @@ pub const APACHE_TADS_SLOT: usize = 9;
 /// The AH-64 model's fuselage datum is this far nose up of the aircraft frame (rad): its
 /// turrets turn square to it.
 pub const APACHE_TILT: f32 = 0.0876;
+/// The AH-64's chin gun turns about this point (apache.py `GUN_PIVOT`, placed) and its barrel
+/// reaches this far out of it (m, to the muzzle brake's end).
+const APACHE_GUN_PIVOT: Vec3 = ah64_point(0.0, 2.572, 0.779);
+const APACHE_BARREL: f32 = 1.41;
+
+/// The AH-64's muzzle (aircraft frame, as `AircraftSpec::muzzle`) with the chin gun pointing
+/// along `azimuth`, `elevation` (as [`apache_gun_values`]).
+pub fn apache_muzzle(azimuth: f32, elevation: f32) -> Vec3 {
+    APACHE_GUN_PIVOT + crate::avionics::pod_dir(azimuth, elevation) * APACHE_BARREL
+}
 
 /// The AH-64's store slot values for its stations' (weapon type, rounds left; a negative type
-/// none): 0 nothing on a station, 1 its empty launcher, 1 + n with n rounds on it.
+/// none): 0 nothing on a station, 1 its empty launcher, 1 + n with n rounds on it, 6 a rocket
+/// pod (full or empty); on a wingtip 4 a Sidearm's empty rail, 5 the rail with its Sidearm.
 pub fn apache_store_values(stations: impl Iterator<Item = (i32, i32)>) -> [i16; 6] {
     let mut v = [0; 6];
     for (s, (w, n)) in v.iter_mut().zip(stations) {
-        if w >= 0 {
+        if stealth_sim::rockets::rocket_weapon(w) {
+            *s = 6;
+        } else if w == stealth_sim::SIDEARM_WEAPON {
+            *s = 4 + n.clamp(0, 1) as i16;
+        } else if w >= 0 {
             *s = 1 + n.clamp(0, 4) as i16;
         }
+    }
+    v
+}
+
+/// The MH-60R's store slots (tools/models/seahawk.py): the left outer station's Hellfires left
+/// on the launcher, the left and right inner stations' torpedoes (1 hung).
+pub const SEAHAWK_STORE_SLOTS: [usize; 3] = [26, 21, 22];
+/// The MH-60R's MAD towed body (0 stowed, 1 towed) and dipping sonar (1 in the water).
+pub const SEAHAWK_MAD_SLOT: usize = 30;
+pub const SEAHAWK_DIP_SLOT: usize = 31;
+
+/// The MH-60R's store slot values of its stations (weapon type, rounds; -1 none), in loadout
+/// order.
+pub fn seahawk_store_values(stations: impl Iterator<Item = (i32, i32)>) -> [i16; 3] {
+    let mut v = [0; 3];
+    for (k, (s, (w, n))) in v.iter_mut().zip(stations).enumerate() {
+        *s = match k {
+            0 if w == crate::loadout::HELLFIRE as i32 => n.clamp(0, 4) as i16,
+            1 | 2 if w >= 0 && n > 0 => 1,
+            _ => 0,
+        };
     }
     v
 }
@@ -206,7 +263,7 @@ impl AircraftSpec {
 
     /// A troop helicopter: its missions are insertions.
     pub fn transport(&self) -> bool {
-        self.helicopter && !self.turret && self.sight.is_none()
+        self.helicopter && !self.turret && self.sight.is_none() && !self.asw
     }
 
     /// The targeting pod is a turret on the airframe (an attack helicopter's sight, a
@@ -217,7 +274,7 @@ impl AircraftSpec {
 
     /// Where the targeting pod looks from (aircraft frame, m from the aircraft's position).
     pub fn pod_origin(&self) -> Vec3 {
-        self.sight.unwrap_or(Vec3::ZERO)
+        self.sight.or(self.pod).unwrap_or(Vec3::ZERO)
     }
 
     /// The cockpit flown with the cockpit style setting (aircraft with one cockpit ignore it).
@@ -239,11 +296,11 @@ const fn model_point(lift: f32, x: f32, y: f32, z: f32) -> Vec3 {
 /// The airfields' ground overlays (theater detail level 2) are lifted 0.32 m and a step per
 /// overlay (world.rs): the wheels stand on them.
 const RUNWAY_Y: f32 = 0.34;
-/// The F-117A's model origin is on its flat underside, the wheels 1.65 m below it
-/// (tools/models/f117.py).
-const F117_LIFT: f32 = 1.65 + RUNWAY_Y;
+/// The F-117A's model origin is under its underside's lowest facets, the wheels 1.25 m below
+/// it (tools/models/f117.py `GROUND`).
+const F117_LIFT: f32 = 1.25 + RUNWAY_Y;
 /// A point of the F-117A's builder (tools/models/f117.py: metres, x right, s aft of the nose, z
-/// above the flat underside) in the aircraft frame.
+/// above the underside) in the aircraft frame.
 const fn f117_point(x: f32, s: f32, z: f32) -> Vec3 {
     const K: f32 = 16.384;
     model_point(F117_LIFT, x * K, z * K, -(10.6 - s) * K)
@@ -257,11 +314,15 @@ pub fn gear_depth(model: i32) -> Option<f32> {
     match model {
         3 | 26 => Some(1.65),
         7 => Some(1.7),
+        21 => Some(1.92),
         23 => Some(F16_LIFT - RUNWAY_Y),
         45 => Some(TORNADO_LIFT - RUNWAY_Y),
         32 => Some(A10_LIFT - RUNWAY_Y),
         47 => Some(HARRIER_LIFT - RUNWAY_Y),
         75 => Some(F22_LIFT - RUNWAY_Y),
+        79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
+        27 => Some(A6_LIFT - RUNWAY_Y),
+        5 => Some(F14_LIFT - RUNWAY_Y),
         30 => Some(C5_LIFT - RUNWAY_Y),
         76 => Some(C130_LIFT - RUNWAY_Y),
         24 => Some(F117_LIFT - RUNWAY_Y),
@@ -276,9 +337,10 @@ pub fn landing_light(model: i32) -> Vec3 {
     match model {
         3 | 26 => Vec3::new(0.0, -0.62, -4.0),
         7 => Vec3::new(0.0, -0.57, -4.6),
+        21 => Vec3::new(0.0, -0.55, -3.2),
         23 => f16_point(0.0, 2.20, -1.04) - Vec3::Y * F16_LIFT,
-        24 => f117_point(0.0, 4.80, -0.12) - Vec3::Y * F117_LIFT,
-        25 => uh60_point(0.0, 3.0, 0.53) - Vec3::Y * UH60_LIFT,
+        24 => f117_point(0.0, 4.45, -0.02) - Vec3::Y * F117_LIFT,
+        25 | 78 => uh60_point(0.0, 3.0, 0.53) - Vec3::Y * UH60_LIFT,
         32 => a10_point(0.30, 5.10, -0.66) - Vec3::Y * A10_LIFT,
         43 => ah1z_point(0.0, 2.5, 0.70) - Vec3::Y * AH1Z_LIFT,
         45 => tornado_point(0.0, 3.85, -0.90) - Vec3::Y * TORNADO_LIFT,
@@ -288,6 +350,9 @@ pub fn landing_light(model: i32) -> Vec3 {
         77 => ah64_point(0.0, 4.05, 1.35) - Vec3::Y * AH64_LIFT,
         49 => ch47_point(0.0, 6.4, 1.38) - Vec3::Y * CH47_LIFT,
         75 => f22_point(0.0, 5.30, -1.05) - Vec3::Y * F22_LIFT,
+        79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
+        27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
+        5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
         30 => c5_point(0.0, 27.0, -3.9) - Vec3::Y * C5_LIFT,
         76 => c130_point(0.0, 11.35, -2.0) - Vec3::Y * C130_LIFT,
         // The Hind (tools/models/mi24.py, its origin on the ground).
@@ -307,18 +372,29 @@ const fn f16_point(x: f32, y: f32, z: f32) -> Vec3 {
 
 /// Behind the middle, at the engines (the helicopters').
 const EXHAUST: Vec3 = Vec3::new(0.0, 0.3, 8.0);
-/// The F-117A's exhaust slots, 15 m behind the nose (10.6 m ahead of the model origin).
-const F117_EXHAUST: Vec3 = Vec3::new(0.0, F117_LIFT + 0.4, 4.6);
+/// The F-117A's exhaust slots, 15.8 m behind the nose (10.6 m ahead of the model origin).
+const F117_EXHAUST: Vec3 = Vec3::new(0.0, F117_LIFT + 0.55, 5.2);
+
+/// The F-117A's HUD's pixels per unit: the modern HUD's field (`hud::modern::field`, 780
+/// pixels across) in its glass, 0.11 across per unit ahead at its narrow top, as the seat's eye
+/// sees it (VR); on the screen as the 2D camera does, leaning in to it
+/// (`settings::F117_DESK_VIEW`: the glass is as much wider from there).
+const F117_VR_HUD_SCALE: f32 = 3500.0;
+const F117_HUD_SCALE: f32 = 2150.0;
 
 static F117: AircraftSpec = AircraftSpec {
     model: "aircraft_024",
     model_lift: F117_LIFT,
-    // Under the canopy's glass, a little ahead of its apex (s 5.1 m, z 2.26 m), the head 0.3 m
-    // under the panes.
-    eye: f117_point(0.0, 4.9, 1.85),
+    // The contributed model's pilot's (tools/models/f117_source.py `EYE`, under the canopy's
+    // apex, where its cockpit is built round), 0.10 m lower to look through the HUD's glass
+    // (tools/models/build_cockpit_f117.py `EYE_DROP`).
+    eye: f117_point(0.0, 4.9, 1.76),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        cut: (Vec3::new(-0.60, -1.20, -1.10), Vec3::new(0.60, 0.30, 0.90)),
+        // Nothing is cut: the modern cockpit is the same contributed model's, inside its
+        // canopy at life size, the classic one's walls stand outside the canopy, and the
+        // canopy's own faces look away from the pilot.
+        cut: (Vec3::ZERO, Vec3::ZERO),
         two_sided: false,
         parts: false,
     }),
@@ -328,12 +404,14 @@ static F117: AircraftSpec = AircraftSpec {
     // Life size, as the F-16's.
     vr_scale: 1.25 * 0.7,
     vr_eye_height: Some(2.7),
-    hud_scale: crate::hud::modern::SCALE,
-    // About the F-16's angular size: the symbology in the middle half of the combiner.
-    vr_hud_scale: 2.0 * crate::hud::modern::SCALE,
+    // The symbology's field fits the contributed model's small HUD glass (about 13 degrees
+    // across), as seen from the eye, in VR too.
+    hud_scale: F117_HUD_SCALE,
+    vr_hud_scale: F117_VR_HUD_SCALE,
     bomb_bay: true,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     muzzle: None,
     sight: None,
@@ -344,7 +422,9 @@ static F117: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::default,
 };
 
@@ -371,6 +451,7 @@ static F16: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::Hmcs,
     muzzle: None,
     // The nozzle.
@@ -382,7 +463,9 @@ static F16: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: true,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::f16,
 };
 
@@ -409,7 +492,8 @@ static UH60: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Uh60, "cockpit_uh60")],
+    // The MH-60R's glass cockpit (no HUD: the helmet display).
+    cockpits: &[(PanelStyle::Mh60r, "cockpit_mh60r")],
     cockpit_size: 1.0,
     // Life size, as the F-16's.
     vr_scale: 1.25 * 0.7,
@@ -419,7 +503,8 @@ static UH60: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: true,
     turret: false,
-    hmd: Hmd::None,
+    pod: None,
+    hmd: Hmd::Full,
     muzzle: None,
     sight: None,
     exhaust: EXHAUST,
@@ -429,8 +514,50 @@ static UH60: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::uh60,
+};
+
+/// The MH-60R Seahawk (tools/models/seahawk.py): the UH-60's airframe and stations, so its
+/// points are `uh60_point`s.
+static MH60R: AircraftSpec = AircraftSpec {
+    model: "aircraft_078",
+    model_lift: UH60_LIFT,
+    eye: uh60_point(0.52, 2.62, 1.90),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        cut: (Vec3::ZERO, Vec3::ZERO),
+        two_sided: true,
+        parts: true,
+    }),
+    cockpits: &[(PanelStyle::Mh60r, "cockpit_mh60r")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    hud_scale: crate::hud::modern::SCALE,
+    vr_hud_scale: 2.0 * crate::hud::modern::SCALE,
+    bomb_bay: false,
+    helicopter: true,
+    turret: false,
+    pod: None,
+    hmd: Hmd::Full,
+    muzzle: None,
+    sight: None,
+    exhaust: EXHAUST,
+    nozzles: &[],
+    nozzle_radius: 0.0,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: false,
+    asw: true,
+    gunner_seat: None,
+    // The sensor operator in the cabin behind the cockpit, on the left, facing forward at his
+    // console against the cockpit's rear bulkhead (tools/models/build_console_asw.py).
+    console: Some(ConsoleSeat { model: "cockpit_asw", eye: uh60_point(-0.45, 1.05, 1.75) }),
+    flight: FlightConstants::mh60r,
 };
 
 /// A point of the AH-1Z model (tools/models/ah1z.py, as `uh60_point`) in the aircraft frame.
@@ -464,6 +591,7 @@ static AH1Z: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: true,
     turret: true,
+    pod: None,
     hmd: Hmd::Full,
     // The chin turret's barrels.
     muzzle: Some(ah1z_point(0.0, 5.30, 0.58)),
@@ -475,7 +603,9 @@ static AH1Z: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::ah1z,
 };
 
@@ -511,6 +641,7 @@ static RAH66: AircraftSpec = AircraftSpec {
     bomb_bay: true,
     helicopter: true,
     turret: true,
+    pod: None,
     hmd: Hmd::Full,
     // The chin turret's barrels.
     muzzle: Some(rah66_point(0.0, 4.75, 0.56)),
@@ -522,7 +653,15 @@ static RAH66: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: true,
-    gunner_seat: None,
+    asw: false,
+    // The copilot/gunner's (rear) seat: behind the pilot's seat back at his canopy bow (y 1.84),
+    // ahead of the canopy's end (y 0.82), the head under the flat roof (z 2.58).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::Rah66Cpg,
+        model: "cockpit_rah66_cpg",
+        eye: rah66_point(0.0, 1.16, 2.14),
+    }),
+    console: None,
     flight: FlightConstants::rah66,
 };
 
@@ -559,6 +698,7 @@ static OH58: AircraftSpec = AircraftSpec {
     turret: false,
     // The mast-mounted sight's ball above the rotor.
     sight: Some(oh58_point(0.0, 0.04, 3.62)),
+    pod: None,
     hmd: Hmd::Full,
     // The machine gun pods fire along the nose.
     muzzle: None,
@@ -569,12 +709,14 @@ static OH58: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     // The copilot/gunner's (left) seat, the pilot's mirrored.
     gunner_seat: Some(CrewSeat {
         style: PanelStyle::Oh58Cpg,
         model: "cockpit_oh58_cpg",
         eye: oh58_point(-0.36, 1.10, 1.45),
     }),
+    console: None,
     flight: FlightConstants::oh58,
 };
 
@@ -610,6 +752,7 @@ static AH64: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: true,
     turret: true,
+    pod: None,
     hmd: Hmd::Full,
     // The M230's muzzle under the gunner's seat.
     muzzle: Some(ah64_point(0.0, 3.98, 0.88)),
@@ -622,6 +765,7 @@ static AH64: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     // The gunner's (front, lower) seat: 0.87 m behind the windshield's base (y 3.67, z 2.41),
     // the head under the roof (z 2.95), the sills (z 2.25).
     gunner_seat: Some(CrewSeat {
@@ -629,6 +773,7 @@ static AH64: AircraftSpec = AircraftSpec {
         model: "cockpit_ah64_cpg",
         eye: ah64_point(0.0, 2.80, 2.63),
     }),
+    console: None,
     flight: FlightConstants::ah64,
 };
 
@@ -666,6 +811,7 @@ static CH47: AircraftSpec = AircraftSpec {
     helicopter: true,
     turret: false,
     sight: None,
+    pod: None,
     hmd: Hmd::None,
     muzzle: None,
     // The engines' exhausts on the aft pylon's sides.
@@ -676,7 +822,9 @@ static CH47: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::ch47,
 };
 
@@ -684,22 +832,25 @@ static CH47: AircraftSpec = AircraftSpec {
 /// `TORNADO_GROUND`).
 const TORNADO_LIFT: f32 = 1.90 + RUNWAY_Y;
 /// A point of the Tornado's builder (tools/models/aircraft.py `tornado`: metres, x right, y
-/// forward, z up) in the aircraft frame: the model is centred on its length, 0.105 m ahead of
-/// the builder's origin.
+/// forward, z up) in the aircraft frame: the model is centred on its length, 0.285 m behind
+/// the builder's origin (the fin's tip overhangs the nozzles).
 const fn tornado_point(x: f32, y: f32, z: f32) -> Vec3 {
     const K: f32 = 16.384;
-    model_point(TORNADO_LIFT, x * K, z * K, -(y - 0.105) * K)
+    model_point(TORNADO_LIFT, x * K, z * K, -(y + 0.285) * K)
 }
 
 static TORNADO: AircraftSpec = AircraftSpec {
     model: "aircraft_045",
     model_lift: TORNADO_LIFT,
-    // The pilot's (front) seat under the canopy (y 1.4..5.95 m, sill z 0.5, top 1.32 m), 0.3 m
-    // under its top and ahead of the navigator's.
-    eye: tornado_point(0.0, 4.25, 1.00),
+    // The pilot's (front) seat under the canopy (y 1.4..6.15 m, sill z 0.5, top 1.30 m), 0.3 m
+    // under its top where the windscreen's ramp still stands over the HUD ahead of him
+    // (tools/models/build_cockpit_tornado.py `PILOT_EYE`).
+    eye: tornado_point(0.0, 3.75, 0.95),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        cut: (Vec3::new(-0.45, -1.15, -0.85), Vec3::new(0.45, 0.40, 0.80)),
+        // Round both seats (the weapon systems officer's is 1.4 m aft), inside the canopy's
+        // glass.
+        cut: (Vec3::new(-0.45, -1.15, -0.95), Vec3::new(0.45, 0.40, 2.25)),
         two_sided: false,
         // The outer wings.
         parts: true,
@@ -716,18 +867,27 @@ static TORNADO: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     muzzle: None,
     // Between the two nozzles.
     sight: None,
-    exhaust: tornado_point(0.0, -7.35, -0.15),
-    nozzles: &[tornado_point(0.55, -7.35, -0.15), tornado_point(-0.55, -7.35, -0.15)],
+    exhaust: tornado_point(0.0, -7.35, -0.10),
+    nozzles: &[tornado_point(0.52, -7.35, -0.10), tornado_point(-0.52, -7.35, -0.10)],
     nozzle_radius: 0.38,
     nozzle_rect: None,
     swing_wing: true,
     vtol: false,
     ground_radar: true,
-    gunner_seat: None,
+    asw: false,
+    // The weapon systems officer's (rear) seat: 1.4 m aft of the pilot's and a little higher
+    // (tools/models/build_cockpit_tornado.py `--seat wso`).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::TornadoWso,
+        model: "cockpit_tornado_wso",
+        eye: tornado_point(0.0, 2.35, 1.00),
+    }),
+    console: None,
     flight: FlightConstants::tornado,
 };
 
@@ -758,11 +918,12 @@ static A10: AircraftSpec = AircraftSpec {
     vr_eye_height: None,
     // The F-16's, scaled to the taller combiner (x +-0.17, z -0.13 .. 0.11 at 0.70 m in front
     // of the eye, tools/models/build_cockpit_a10.py).
-    hud_scale: 1900.0,
+    hud_scale: 1700.0,
     vr_hud_scale: 1900.0,
     bomb_bay: false,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     // The GAU-8's muzzle under the nose.
     muzzle: Some(a10_point(0.0, 8.36, -0.34)),
@@ -775,7 +936,9 @@ static A10: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::a10,
 };
 
@@ -814,6 +977,7 @@ static AV8B: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     // The GAU-12 in the left pod.
     muzzle: Some(harrier_point(-0.38, 2.95, -0.85)),
@@ -826,7 +990,9 @@ static AV8B: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: true,
     ground_radar: true,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::av8b,
 };
 
@@ -862,6 +1028,7 @@ static F22: AircraftSpec = AircraftSpec {
     bomb_bay: true,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     // The M61 above the right intake, ahead of the wing root.
     muzzle: Some(f22_point(1.55, 7.9, 0.15)),
@@ -875,8 +1042,240 @@ static F22: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: true,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::f22,
+};
+
+/// The F/A-18E's wheels are 1.80 m below its model origin (tools/models/aircraft.py
+/// `FA18E_GROUND`).
+const FA18E_LIFT: f32 = 1.80 + RUNWAY_Y;
+/// A point of the F/A-18E's builder (tools/models/aircraft.py `fa18e`: metres, x right, s aft
+/// of the nose, z up from the nose tip) in the aircraft frame: the model is centred on its
+/// length, its middle 9.085 m behind the nose.
+const fn fa18e_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(FA18E_LIFT, x * K, z * K, -(9.085 - s) * K)
+}
+
+static FA18E: AircraftSpec = AircraftSpec {
+    model: "aircraft_079",
+    model_lift: FA18E_LIFT,
+    // Under the bubble (s 3.2..6.4 m, sill z 0.93..1.00, top 1.59 m), 0.34 m under its top.
+    eye: fa18e_point(0.0, 5.00, 1.25),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        cut: (Vec3::new(-0.45, -1.10, -1.05), Vec3::new(0.45, 0.40, 0.70)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpits: &[(PanelStyle::Fa18e, "cockpit_fa18e")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    // The symbology inside the combiner (x +-0.115, z -0.115 .. 0.055 at 0.53 m in front of the
+    // eye, tools/models/build_cockpit_fa18e.py): the F-22's scaled by the tangents.
+    hud_scale: 2300.0,
+    vr_hud_scale: 2300.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    pod: None,
+    hmd: Hmd::Hmcs,
+    // The M61 in the nose's top, ahead of the windscreen.
+    muzzle: Some(fa18e_point(0.0, 1.0, 0.42)),
+    sight: None,
+    // Between the two nozzles.
+    exhaust: fa18e_point(0.0, 17.3, 0.24),
+    nozzles: &[fa18e_point(0.55, 17.3, 0.24), fa18e_point(-0.55, 17.3, 0.24)],
+    nozzle_radius: 0.36,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    gunner_seat: None,
+    console: None,
+    flight: FlightConstants::fa18e,
+};
+
+/// The EA-18G Growler: the F/A-18E's airframe with the two-seat canopy (tools/models/aircraft.py
+/// `fa18e(growler=True)`, centred as the E), no gun, the pilot's cockpit the E's.
+static EA18G: AircraftSpec = AircraftSpec {
+    model: "aircraft_081",
+    model_lift: FA18E_LIFT,
+    // Under the bubble (s 3.2..6.4 m, sill z 0.93..1.00, top 1.59 m), 0.34 m under its top.
+    eye: fa18e_point(0.0, 5.00, 1.25),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        // Over both cockpits: the back seat's 1.95 m behind the front one.
+        cut: (Vec3::new(-0.45, -1.10, -1.05), Vec3::new(0.45, 0.40, 2.60)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpits: &[(PanelStyle::Fa18e, "cockpit_fa18e")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    // The symbology inside the combiner (x +-0.115, z -0.115 .. 0.055 at 0.53 m in front of the
+    // eye, tools/models/build_cockpit_fa18e.py): the F-22's scaled by the tangents.
+    hud_scale: 2300.0,
+    vr_hud_scale: 2300.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    pod: None,
+    hmd: Hmd::Hmcs,
+    // No gun.
+    muzzle: None,
+    sight: None,
+    // Between the two nozzles.
+    exhaust: fa18e_point(0.0, 17.3, 0.24),
+    nozzles: &[fa18e_point(0.55, 17.3, 0.24), fa18e_point(-0.55, 17.3, 0.24)],
+    nozzle_radius: 0.36,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    // The electronic warfare officer's (rear) seat under the two-seat canopy (`EA18G_CANOPY`, s
+    // 5.70..8.00, top 1.57 m), behind the pilot's (tools/models/build_cockpit_ea18g_ewo.py).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::Ea18gEwo,
+        model: "cockpit_ea18g_ewo",
+        eye: fa18e_point(0.0, 6.95, 1.18),
+    }),
+    console: None,
+    flight: FlightConstants::fa18e,
+};
+
+/// The A-6's wheels are 1.95 m below its model origin (tools/models/aircraft.py `A6_GROUND`).
+const A6_LIFT: f32 = 1.95 + RUNWAY_Y;
+/// A point of the A-6's builder (tools/models/aircraft.py `a6`: metres, x right, s aft of the
+/// nose, z up from the nose tip) in the aircraft frame: the model is centred on its length, its
+/// middle 8.19 m behind the nose.
+const fn a6_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(A6_LIFT, x * K, z * K, -(8.19 - s) * K)
+}
+
+/// The A-6C Intruder: the pilot in the left of its two side-by-side seats, the
+/// bombardier/navigator in the right one, no gun, no afterburner.
+static A6: AircraftSpec = AircraftSpec {
+    model: "aircraft_027",
+    model_lift: A6_LIFT,
+    // The left seat under the wide canopy (s 1.9..4.05 m, half width about 0.85 m, top z 1.72
+    // m here), 0.37 m under its top.
+    eye: a6_point(-0.36, 3.05, 1.35),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        // Round both seats: the bombardier/navigator's is 0.72 m to the right, 0.15 m aft.
+        cut: (Vec3::new(-0.50, -1.15, -1.05), Vec3::new(1.22, 0.40, 0.95)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpits: &[(PanelStyle::A6, "cockpit_a6")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    // The optical sight's small reflector plate (tools/models/build_cockpit_a6.py).
+    hud_scale: 1700.0,
+    vr_hud_scale: 1900.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    pod: None,
+    hmd: Hmd::None,
+    // No gun.
+    muzzle: None,
+    sight: None,
+    // Between the two exhausts on the fuselage's sides, under the wing's trailing edge.
+    exhaust: a6_point(0.0, 9.3, -0.25),
+    nozzles: &[],
+    nozzle_radius: 0.0,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    // The bombardier/navigator's (right) seat: 0.72 m right of the pilot's, 0.15 m aft of it
+    // and 0.05 m lower (tools/models/build_cockpit_a6.py `--seat right`).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::A6Bn,
+        model: "cockpit_a6_bn",
+        eye: a6_point(0.36, 3.20, 1.30),
+    }),
+    console: None,
+    flight: FlightConstants::a6,
+};
+
+/// The F-14's wheels are 1.80 m below its model origin (tools/models/aircraft.py `F14_GROUND`).
+const F14_LIFT: f32 = 1.80 + RUNWAY_Y;
+/// A point of the F-14's builder (tools/models/aircraft.py `f14`: metres, x right, s aft of the
+/// radome's tip, z up from it) in the aircraft frame: the model is centred on its length, its
+/// middle 9.265 m behind the radome's tip.
+const fn f14_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(F14_LIFT, x * K, z * K, -(9.265 - s) * K)
+}
+
+/// The F-14's television camera set, in its pod under the nose.
+pub const F14_TCS: Vec3 = f14_point(0.0, 2.2, -0.75);
+
+/// The F-14B Tomcat: the pilot in the front of its two tandem seats, the radar intercept officer
+/// in the back one, swing wings, an M61 on the left of the nose.
+static F14: AircraftSpec = AircraftSpec {
+    model: "aircraft_005",
+    model_lift: F14_LIFT,
+    // The front seat under the one-piece canopy (s 3.88..7.55 m, sill z 0.97, top 1.79 m), 0.40
+    // m under its top.
+    eye: f14_point(0.0, 4.75, 1.36),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        // Round both seats (the radar intercept officer's is 1.6 m aft), inside the canopy's
+        // glass (half width 0.51 m).
+        cut: (Vec3::new(-0.45, -1.15, -0.90), Vec3::new(0.45, 0.40, 2.40)),
+        two_sided: false,
+        // The outer wings.
+        parts: true,
+    }),
+    cockpits: &[(PanelStyle::F14, "cockpit_f14")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    // The combiner on the glare shield is as wide as the oval front pane
+    // (tools/models/build_cockpit_f14.py `HUD_*`): `hud::vdig`'s symbols (300 px either side)
+    // fit it from the 2D camera's leaned eye, and from the seat's in VR.
+    hud_scale: 1700.0,
+    vr_hud_scale: 2450.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    // The LANTIRN's turret at the front of its pod on the right glove pylon (station 8B).
+    pod: Some(f14_point(2.85, 8.30, 0.05)),
+    hmd: Hmd::None,
+    // The M61's muzzle low on the left of the nose, ahead of the windscreen.
+    muzzle: Some(f14_point(-0.62, 3.30, -0.30)),
+    sight: None,
+    // Between the two nozzles.
+    exhaust: f14_point(0.0, 18.10, -0.28),
+    nozzles: &[f14_point(1.24, 18.10, -0.28), f14_point(-1.24, 18.10, -0.28)],
+    nozzle_radius: 0.34,
+    nozzle_rect: None,
+    swing_wing: true,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    // The radar intercept officer's (rear) seat: 1.6 m aft of the pilot's and a little higher
+    // (tools/models/build_cockpit_f14.py `--seat rio`).
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::F14Rio,
+        model: "cockpit_f14_rio",
+        eye: f14_point(0.0, 6.35, 1.42),
+    }),
+    console: None,
+    flight: FlightConstants::f14b,
 };
 
 /// The C-5's wheels are 5.72 m below its model origin (tools/models/aircraft.py `C5_GROUND`).
@@ -918,12 +1317,13 @@ static C5: AircraftSpec = AircraftSpec {
     // As the A-10's: the symbology inside the overhead HUD's combiner of about the same angular
     // size (x +-0.075, z -0.065 .. 0.045 at 0.32 m in front of the eye,
     // tools/models/build_cockpit_c5.py).
-    hud_scale: 1900.0,
+    hud_scale: 1700.0,
     vr_hud_scale: 1900.0,
     // The cargo inside, airdrop pallets going over the ramp (its "bay" doors).
     bomb_bay: true,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     muzzle: None,
     sight: None,
@@ -935,7 +1335,9 @@ static C5: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::c5,
 };
 
@@ -979,11 +1381,12 @@ static AC130: AircraftSpec = AircraftSpec {
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
     // The overhead HUD's combiner as the C-5's (tools/models/build_cockpit_c130.py).
-    hud_scale: 1900.0,
+    hud_scale: 1700.0,
     vr_hud_scale: 1900.0,
     bomb_bay: false,
     helicopter: false,
     turret: false,
+    pod: None,
     hmd: Hmd::None,
     muzzle: None,
     sight: None,
@@ -995,7 +1398,9 @@ static AC130: AircraftSpec = AircraftSpec {
     swing_wing: false,
     vtol: false,
     ground_radar: false,
+    asw: false,
     gunner_seat: None,
+    console: None,
     flight: FlightConstants::c130,
 };
 
@@ -1035,24 +1440,48 @@ impl AircraftKind {
         self == AircraftKind::OH58
     }
 
+    /// The MH-60R: the anti-submarine helicopter with the sensor operator's cabin console.
+    pub fn seahawk(self) -> bool {
+        self == AircraftKind::MH60R
+    }
+
+    /// The RAH-66: an armed scout helicopter with a gunner's rear cockpit.
+    pub fn comanche(self) -> bool {
+        self == AircraftKind::RAH66
+    }
+
     /// It has a gunner's seat another player can sit in (multi-crew): the AC-130's console, the
-    /// AH-64's front cockpit, the OH-58D's left seat.
+    /// AH-64's front cockpit, the OH-58D's left seat, the RAH-66's rear one, the EA-18G's back
+    /// seat, the A-6's right seat, the F-14's and the Tornado's back seats.
     pub fn crew_seat(self) -> bool {
-        self.spectre() || self.apache() || self.kiowa()
+        self.spectre()
+            || self.apache()
+            || self.kiowa()
+            || self.comanche()
+            || self.seahawk()
+            || matches!(
+                self,
+                AircraftKind::EA18G | AircraftKind::A6 | AircraftKind::F14 | AircraftKind::Tornado
+            )
     }
 
     pub fn rcs_page(self) -> bool {
         matches!(self, AircraftKind::F117 | AircraftKind::F22 | AircraftKind::RAH66)
     }
 
-    pub const ALL: [AircraftKind; 14] = [
+    pub const ALL: [AircraftKind; 19] = [
         AircraftKind::F117,
         AircraftKind::F16,
         AircraftKind::F22,
+        AircraftKind::FA18E,
+        AircraftKind::EA18G,
+        AircraftKind::F14,
+        AircraftKind::A6,
         AircraftKind::Tornado,
         AircraftKind::A10,
         AircraftKind::AV8B,
         AircraftKind::UH60,
+        AircraftKind::MH60R,
         AircraftKind::AH1Z,
         AircraftKind::AH64,
         AircraftKind::RAH66,
@@ -1064,7 +1493,9 @@ impl AircraftKind {
 
     /// What another pilot flies.
     pub fn of_remote(p: &stealth_sim::net::RemotePilot) -> Self {
-        if p.comanche {
+        if p.seahawk {
+            AircraftKind::MH60R
+        } else if p.comanche {
             AircraftKind::RAH66
         } else if p.kiowa {
             AircraftKind::OH58
@@ -1084,6 +1515,14 @@ impl AircraftKind {
             AircraftKind::AV8B
         } else if p.raptor {
             AircraftKind::F22
+        } else if p.growler {
+            AircraftKind::EA18G
+        } else if p.hornet {
+            AircraftKind::FA18E
+        } else if p.intruder {
+            AircraftKind::A6
+        } else if p.tomcat {
+            AircraftKind::F14
         } else if p.galaxy {
             AircraftKind::C5
         } else if p.spectre {
@@ -1111,6 +1550,11 @@ impl AircraftKind {
             AircraftKind::C5 => &C5,
             AircraftKind::AC130 => &AC130,
             AircraftKind::AH64 => &AH64,
+            AircraftKind::MH60R => &MH60R,
+            AircraftKind::FA18E => &FA18E,
+            AircraftKind::EA18G => &EA18G,
+            AircraftKind::A6 => &A6,
+            AircraftKind::F14 => &F14,
         }
     }
 
@@ -1131,6 +1575,11 @@ impl AircraftKind {
             AircraftKind::C5 => "c5",
             AircraftKind::AC130 => "ac130",
             AircraftKind::AH64 => "ah64",
+            AircraftKind::MH60R => "mh60r",
+            AircraftKind::FA18E => "fa18e",
+            AircraftKind::EA18G => "ea18g",
+            AircraftKind::A6 => "a6",
+            AircraftKind::F14 => "f14",
         }
     }
 
@@ -1144,6 +1593,8 @@ impl AircraftKind {
                 || (matches!(s.as_str(), "ah1" | "viper") && *k == AircraftKind::AH1Z)
                 || (matches!(s.as_str(), "apache" | "ah64d" | "ah64a") && *k == AircraftKind::AH64)
                 || (matches!(s.as_str(), "comanche" | "rah66a") && *k == AircraftKind::RAH66)
+                || (matches!(s.as_str(), "seahawk" | "mh60" | "sh60" | "sh60b")
+                    && *k == AircraftKind::MH60R)
                 || (matches!(s.as_str(), "tornadoids" | "ids") && *k == AircraftKind::Tornado)
                 || (matches!(s.as_str(), "a10c" | "warthog" | "thunderbolt")
                     && *k == AircraftKind::A10)
@@ -1153,6 +1604,16 @@ impl AircraftKind {
                     && *k == AircraftKind::OH58)
                 || (matches!(s.as_str(), "chinook" | "ch47f" | "ch47d") && *k == AircraftKind::CH47)
                 || (matches!(s.as_str(), "f22a" | "raptor") && *k == AircraftKind::F22)
+                || (matches!(
+                    s.as_str(),
+                    "f18" | "f18e" | "fa18" | "f/a18e" | "superhornet" | "hornet"
+                ) && *k == AircraftKind::FA18E)
+                || (matches!(s.as_str(), "growler" | "ea18" | "e/a18g")
+                    && *k == AircraftKind::EA18G)
+                || (matches!(s.as_str(), "intruder" | "a6c" | "a6e" | "a6a")
+                    && *k == AircraftKind::A6)
+                || (matches!(s.as_str(), "tomcat" | "f14b" | "f14a" | "f14d" | "bombcat")
+                    && *k == AircraftKind::F14)
                 || (matches!(s.as_str(), "galaxy" | "c5a" | "c5b" | "c5m")
                     && *k == AircraftKind::C5)
                 || (matches!(s.as_str(), "c130" | "gunship" | "spectre" | "ac130h" | "ac130u")
@@ -1176,6 +1637,11 @@ impl AircraftKind {
             AircraftKind::C5 => "C-5 Galaxy",
             AircraftKind::AC130 => "AC-130 Spectre",
             AircraftKind::AH64 => "AH-64D Apache",
+            AircraftKind::MH60R => "MH-60R Seahawk",
+            AircraftKind::FA18E => "F/A-18E Super Hornet",
+            AircraftKind::EA18G => "EA-18G Growler",
+            AircraftKind::A6 => "A-6C Intruder",
+            AircraftKind::F14 => "F-14B Tomcat",
         }
     }
 }
@@ -1186,7 +1652,11 @@ pub fn cockpit_files() -> Vec<&'static str> {
         .iter()
         .flat_map(|k| {
             let s = k.spec();
-            s.cockpits.iter().map(|(_, f)| *f).chain(s.gunner_seat.as_ref().map(|g| g.model))
+            s.cockpits
+                .iter()
+                .map(|(_, f)| *f)
+                .chain(s.gunner_seat.as_ref().map(|g| g.model))
+                .chain(s.console.as_ref().map(|c| c.model))
         })
         .collect();
     v.sort_unstable();
@@ -1197,6 +1667,18 @@ pub fn cockpit_files() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The AH-64's stations show their stores: Stingers and Sidearms on the tips, Hellfires and
+    /// rocket pods on the pylons.
+    #[test]
+    fn apache_stores_show_on_their_stations() {
+        let sidearm = stealth_sim::SIDEARM_WEAPON;
+        let hellfire = crate::loadout::HELLFIRE as i32;
+        let stinger = crate::loadout::STINGER as i32;
+        let hydra = crate::loadout::HYDRA as i32;
+        let loads = [(sidearm, 1), (hellfire, 3), (hydra, 0), (-1, 0), (stinger, 2), (sidearm, 0)];
+        assert_eq!(apache_store_values(loads.into_iter()), [5, 4, 6, 0, 3, 4]);
+    }
 
     /// Accessor bounds of the primitives of `node` drawn in the given palette colours (glTF JSON
     /// chunk only).
@@ -1242,6 +1724,10 @@ mod tests {
             AircraftKind::A10,
             AircraftKind::AV8B,
             AircraftKind::F22,
+            AircraftKind::FA18E,
+            AircraftKind::EA18G,
+            AircraftKind::A6,
+            AircraftKind::F14,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(
@@ -1254,6 +1740,14 @@ mod tests {
                 eye.cmpgt(lo).all() && eye.cmplt(hi).all(),
                 "{kind:?} eye {eye} outside the canopy {lo}..{hi}"
             );
+            // The back seat's (the EA-18G's electronic warfare officer's) too.
+            if let Some(g) = &spec.gunner_seat {
+                let eye = (g.eye - Vec3::Y * spec.model_lift) / s;
+                assert!(
+                    eye.cmpgt(lo).all() && eye.cmplt(hi).all(),
+                    "{kind:?} back seat's eye {eye} outside the canopy {lo}..{hi}"
+                );
+            }
         }
     }
 
@@ -1315,6 +1809,11 @@ mod tests {
         assert!((1.84..2.48).contains(&y), "eye {y} m from the mast");
         assert!((1.60..2.40).contains(&z), "eye {z} m high");
         assert!(x.abs() < 0.3, "eye {x} m to the side");
+        let g = (spec.gunner_seat.as_ref().unwrap().eye - Vec3::Y * spec.model_lift) / s;
+        let (x, y, z) = (g.x, -g.z, g.y);
+        assert!((0.82..1.84).contains(&y), "gunner's eye {y} m from the mast");
+        assert!((1.80..2.45).contains(&z), "gunner's eye {z} m high");
+        assert!(x.abs() < 0.01, "gunner's eye {x} m to the side");
     }
 
     /// The OH-58D's eye: in the right seat behind the windshield's top, over the front door
@@ -1379,6 +1878,10 @@ mod tests {
         assert_eq!(AircraftKind::parse("Kiowa"), Some(AircraftKind::OH58));
         assert_eq!(AircraftKind::parse("C-5"), Some(AircraftKind::C5));
         assert_eq!(AircraftKind::parse("Galaxy"), Some(AircraftKind::C5));
+        assert_eq!(AircraftKind::parse("A-6C"), Some(AircraftKind::A6));
+        assert_eq!(AircraftKind::parse("Intruder"), Some(AircraftKind::A6));
+        assert_eq!(AircraftKind::parse("F-14B"), Some(AircraftKind::F14));
+        assert_eq!(AircraftKind::parse("Tomcat"), Some(AircraftKind::F14));
     }
 
     /// The C-5's eye: in the left seat behind the windscreen's band, under the flight deck's
@@ -1476,5 +1979,31 @@ mod tests {
         let angle = -(r as u16 as f32) / 65536.0 * std::f32::consts::TAU;
         let tip = Quat::from_rotation_y(angle) * Vec3::X;
         assert!(tip.z > 0.6 && (angle.to_degrees() + 42.0).abs() < 0.1, "{tip} {angle}");
+    }
+
+    /// The F-14's outer wings are parts on the sweep slots, their pivots in the gloves, and
+    /// fully swept they turn back 48.9 degrees (the model's leading edge from 21.6 to 70.5,
+    /// in line with the glove's).
+    #[test]
+    fn f14_wings_are_parts() {
+        let path = crate::asset_path::asset("models/aircraft.glb");
+        let data = std::fs::read(&path).unwrap();
+        let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
+        let node = |name: &str| {
+            j["nodes"].as_array().unwrap().iter().find(|n| n["name"] == name).unwrap().clone()
+        };
+        let spec = AircraftKind::F14.spec();
+        assert!(spec.swing_wing);
+        for (part, slot, side) in [("_part1", WING_SLOTS.0, 1.0), ("_part2", WING_SLOTS.1, -1.0)] {
+            let n = node(&format!("{}_lod0{part}", spec.model));
+            assert_eq!(n["extras"]["state_slot"].as_u64(), Some(slot as u64), "{part}");
+            let x = n["translation"][0].as_f64().unwrap() as f32 / 16.384;
+            assert!((x * side - 2.345).abs() < 0.01, "{part} pivot {x} m out");
+        }
+        let w = spec.flight().aero.swing_wing.unwrap();
+        let (r, _) = wing_slot_values(1.0, w.forward, w.back);
+        let angle = (r as f32) / 65536.0 * 360.0;
+        assert!((angle - 48.9).abs() < 0.1, "{angle}");
     }
 }

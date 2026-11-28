@@ -2,6 +2,8 @@
 # mayúsculas sin acentos; las palabras de la aviónica (CCIP, THR, KM, MAX...) quedan en inglés.
 
 hud-no-ejection-seat = SIN ASIENTO EYECTABLE
+hud-catapult-power = POTENCIA MÁXIMA PARA EL LANZAMIENTO
+hud-catapult-wait = ESPERANDO CATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } alcanzado
 hud-select-camera = ELEGIR CÁMARA
 hud-open-bay = ABRIR LA BODEGA
@@ -11,6 +13,7 @@ hud-target-in-view = OBJETIVO A LA VISTA
 hud-aim-at-target = APUNTAR AL OBJETIVO
 hud-photo = FOTO { $state }
 hud-rearmed = Rearmado y repostado
+hud-observing = Observando - termine la misión desde el menú
 hud-landed-rearm = En tierra - rearme o termine la salida
 hud-divert-accept = Desvío: { $title } - { $key } para aceptar
 hud-objective-achieved = Objetivo cumplido
@@ -25,7 +28,6 @@ end-kills = Derribos: { $air } aviones, { $ground } objetivos terrestres
 end-time = Duración de la misión { $time }
 end-damage = Daños: { $hits } impactos
 end-training = Misión de entrenamiento
-end-press-any-key = Pulse cualquier tecla
 
 ## El panel del piloto derribado
 
@@ -51,3 +53,12 @@ st-select-track = Seleccione primero una traza
 hud-auto-hover = ESTACIONARIO AUTO
 hud-hover-too-fast = DEMASIADO RÁPIDO PARA ESTACIONARIO (SOBRE { $knots } KT)
 csar-abort = ABORTAR
+radio-wing-title = PUNTO
+radio-wing-engage = Ataca mi blanco
+radio-wing-sams = Ataca los SAM
+radio-wing-cover = Cúbreme
+radio-wing-rejoin = Reúnete
+radio-wing-rtb = Vuelve a la base
+radio-wing-trail = En hilera
+radio-wing-spread = En línea
+radio-wing-callsign = Dos

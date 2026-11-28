@@ -1,4 +1,5 @@
 use crate::ballistics;
+use crate::guidance::{POPUP_CLIMB, POPUP_PUSHOVER, POPUP_TOP};
 use crate::math::{abs16, approx, bearing, cdiv, clamp_q, hi8s, s16, sign, view_z_f};
 use crate::types::*;
 use crate::weather::optical_seeker;
@@ -9,6 +10,8 @@ use stealth_i18n::{Text, text};
 const LGB_PULL: f64 = 1.5;
 /// Speed (viewZ units/s) a classic missile sinks at while it drops clear.
 const CLASSIC_DROP_SPEED: i32 = 20;
+/// Radians to BAM.
+const BAM: f64 = 65536.0 / std::f64::consts::TAU;
 /// Flare / chaff seduction: a missile rolls once per cartridge it sees, at `CM_FAR_PCT` %
 /// from `CM_FAR` map units (32 ft) out, rising to `CM_NEAR_PCT` % at `CM_NEAR` and closer
 /// (less `CM_DIFF_PCT` % per difficulty level).
@@ -211,6 +214,22 @@ impl Sim {
             self.fall_bomb(s);
             return;
         }
+        if self.proj[s].slam.is_some() {
+            self.slam_frame(s);
+            return;
+        }
+        if self.proj[s].glide.is_some() {
+            self.glide_frame(s);
+            return;
+        }
+        // A sea-skimmer flies with the fleet's war (`naval`).
+        if self.proj[s].sea.is_some() {
+            return;
+        }
+        if s < ENEMY_SLOTS && self.proj[s].intercept.is_some() {
+            self.intercept_frame(s);
+            return;
+        }
         let spec = self.proj[s].spec;
         let mt = self.missile(spec).clone();
         let cls = mt.class as i32;
@@ -223,13 +242,19 @@ impl Sim {
         let mut hit: i32 = -1;
         // Another pilot this one homes on (and whether on his decoy).
         let mut pilot_hit: Option<(u8, bool)> = None;
+        // A Phoenix flying on to where its target was last seen (wu: east, south, altitude).
+        let mut point: Option<(i32, i32, i32)> = None;
         if s < 8 {
             // ---- enemy missile ----
             alt0 = self.pl.p.view_z;
             locked = self.acquire(s, tgx, tgy, self.pl.p.view_z, cls);
             best = self.acq_range;
             aim = self.acq_aim;
+            // Its radar jammed by a Growler: as against the aircraft's own jammer.
+            let launcher = self.proj[s].launcher;
+            let jammed = cls > 0 && launcher > 2 && self.site_jammed(launcher as usize);
             let jam = (self.ecm_on() && cls > 0)
+                || jammed
                 || (self.irj_on() && cls <= 0)
                 || (self.alarm_recent() > self.alarm_timer && spec != 0x21);
             if jam && ((self.diff << 8) + 0x180 < best || cls == 1 || cls == -1) {
@@ -287,7 +312,41 @@ impl Sim {
         } else {
             // ---- player weapon ----
             best = 0x7FFF;
-            if cls == 7 {
+            // The Phoenix and the Sparrow: guided by the radar's track of their own target.
+            let radar_guided = cls == 7 && matches!(spec, PHOENIX_SPEC | SPARROW_SPEC);
+            if radar_guided {
+                let h = self.radar_homing(s);
+                if let Some((x, y, z)) = h.at {
+                    aim = h.aim;
+                    best = h.range;
+                    alt0 = z;
+                    locked = true;
+                    hit = h.unit.map_or(-1, |j| j as i32);
+                    pilot_hit = h.pilot.map(|k| (k, false));
+                    point = h.point.then_some((x, y, z));
+                    if hit >= 0 && best < 0x180 {
+                        self.flights[hit as usize].flags |= fflags::HIT;
+                    }
+                }
+                // Realistic AI flight: the aircraft's pilot learns of a Sparrow, or a Phoenix
+                // on the radar's guidance (an active one already did, `radar_homing`), and its
+                // chaff may fool it.
+                let told = spec == SPARROW_SPEC || self.proj[s].midcourse.is_some();
+                if hit >= 0 && told && self.opts.realistic_ai_flight {
+                    let fooled = self.proj[s].cm_fooled & crate::ai_flight::DECOYED != 0
+                        || self.unit_homed(s, hit as usize, cls);
+                    if fooled {
+                        hit = -1;
+                        locked = false;
+                        point = None;
+                        aim = self.proj[s].heading;
+                    }
+                }
+                if let Some(k) = pilot_hit {
+                    let close = (self.proj[s].speed << 4) > best;
+                    self.pilot_threats.push((k.0, close));
+                }
+            } else if cls == 7 {
                 for j in 0..self.flights.len() {
                     let u = self.flights[j];
                     if u.flags & fflags::AIRBORNE == 0 || u.speed == 0 {
@@ -384,7 +443,7 @@ impl Sim {
                         aim = a;
                         best = r;
                         hit = t;
-                        alt0 = 0;
+                        alt0 = self.hill_alt(o.x, o.y);
                         locked = true;
                     }
                 }
@@ -405,7 +464,7 @@ impl Sim {
                     aim = self.acq_aim;
                     best = self.acq_range;
                     hit = t;
-                    alt0 = 0;
+                    alt0 = self.hill_alt(o.x, o.y);
                     locked = true;
                 }
             }
@@ -417,7 +476,7 @@ impl Sim {
                     aim = self.acq_aim;
                     best = self.acq_range;
                     hit = gl;
-                    alt0 = 0;
+                    alt0 = self.hill_alt(o.x, o.y);
                     locked = true;
                 }
             }
@@ -469,6 +528,8 @@ impl Sim {
                 } else {
                     self.pilot_target(k)
                 })
+            } else if let Some((x, y, z)) = point {
+                Some(crate::guidance::Target { p: [x as f64, y as f64, z as f64], v: [0.0; 3] })
             } else if hit < 0 {
                 None
             } else if cls == 7 {
@@ -482,6 +543,9 @@ impl Sim {
                 None
             } else if s < 8 && !self.decoy_active() {
                 Some(self.player_target())
+            } else if point.is_some() {
+                // Nothing to burst at where the target was.
+                None
             } else {
                 target
             };
@@ -496,7 +560,7 @@ impl Sim {
                 self.classic_drop(&mut m);
                 false
             } else {
-                self.classic_step(&mut m, s < 8, locked, aim, best, alt0)
+                self.classic_step(&mut m, s < 8, locked && point.is_none(), aim, best, alt0)
             };
             self.proj[s] = m;
             // Terrain contact: the flat world and the rolling hills, objects are not tested.
@@ -618,11 +682,36 @@ impl Sim {
             m.heading = s16(m.heading + cdiv(d * 4, fs));
             m.roll = s16(d * 2);
             let ab = best.abs();
-            let pa = if enemy && best < 0x400 {
-                bearing(s16(alt0 - m.alt) >> 4, ab)
+            let dz = s16(alt0 - m.alt);
+            let lift = if ab > 0x140 { ab >> 3 } else { 0 };
+            let mut pa = if enemy && best < 0x400 {
+                bearing(dz >> 4, ab)
+            } else if !enemy && self.opts.fix_classic_bugs {
+                // Fixed: classic shifted the height difference to map units, which rounds it
+                // down: up to a map unit (15 m) under the target. Fired low and from a shallow
+                // angle (a hovering helicopter's Hellfire), the missile flew into the ground
+                // short of it.
+                ((dz as f64 / 32.0 + lift as f64).atan2(ab as f64) * BAM).round() as i32
             } else {
-                bearing((s16(alt0 - m.alt) >> 5) + if ab > 0x140 { ab >> 3 } else { 0 }, ab)
+                bearing((dz >> 5) + lift, ab)
             };
+            // A Sidearm's pop-up: it climbs until turning down to the radar at its turn rate
+            // would take a good part of the time left to it, or it is high enough above it,
+            // then steers for it as any other.
+            if m.popup != Popup::Off {
+                let above = m.alt - alt0;
+                let los = bearing(-above >> 5, ab);
+                let rate = ((turn << 8) * 4) as f64 / BAM;
+                // At the speed it is getting up to.
+                let top = (self.missile(m.spec).max_speed as i32 >> 6).max(m.speed).max(1);
+                let to_go = ((above >> 5) as f64).hypot(ab as f64) / (top * 4) as f64;
+                let down = s16(m.pitch - los) as f64 / BAM;
+                if down.max(0.0) / rate > POPUP_PUSHOVER * to_go || above as f64 >= POPUP_TOP {
+                    m.popup = Popup::Off;
+                } else {
+                    pa = (POPUP_CLIMB * BAM) as i32;
+                }
+            }
             let mut dp = s16(pa - m.pitch);
             if enemy {
                 dp = clamp_q(dp, -(diff + 1) << 9, (diff + 1) << 9);
@@ -777,6 +866,12 @@ impl Sim {
     /// Ground contact of a projectile.
     pub(crate) fn ground_impact(&mut self, s: usize) {
         let m = self.proj[s];
+        // A Hellfire into the sea over a submarine at periscope depth.
+        if m.spec == HELLFIRE_SPEC && s >= ENEMY_SLOTS && !self.asw.subs.is_empty() {
+            let (x, y, _) = m.map_pos();
+            let at = [x * crate::aaa::M_PER_MAP, (0x8000 as f64 - y) * crate::aaa::M_PER_MAP];
+            self.hellfire_on_sea(at);
+        }
         let (ex, ey) = (m.x, m.y);
         let mut ealt = m.alt;
         self.proj[s].ttl = 0;
@@ -825,6 +920,12 @@ impl Sim {
                 }
             }
             self.msg(text);
+            // The heavy bombs' blast takes the vehicles farther off too.
+            if s >= 8
+                && let Some(scale) = crate::weapons::blast_scale(m.weapon)
+            {
+                self.heavy_blast(ex, ey, scale);
+            }
             let d = approx(self.pl.p.mx - ex, self.pl.p.my - ey) + (self.pl.p.view_z >> 5);
             if self.diff * 32 > d {
                 // Classic builds a "Blast damage" message after the miss text but never shows it.
@@ -845,6 +946,144 @@ impl Sim {
 }
 
 /// Range (map units), bearing and angle off the heading of (tx, ty) from missile `m`.
+/// What a radar-guided missile (the Phoenix, the Sparrow) homes on this frame
+/// ([`Sim::radar_homing`]).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct RadarHoming {
+    /// Where it steers (wu: east, south, the altitude its target is drawn at), None: nowhere
+    /// (it flies on unguided).
+    pub at: Option<(i32, i32, i32)>,
+    /// A flight unit or another pilot at `at`, or only the point (`point`: a Phoenix whose
+    /// track was lost flying on to where its target was).
+    pub unit: Option<usize>,
+    pub pilot: Option<u8>,
+    pub point: bool,
+    /// The bearing (BAM) and range (map units) to it.
+    pub aim: i32,
+    pub range: i32,
+}
+
+impl Sim {
+    /// The radar-guided missile in slot `s` (the player's Phoenix or Sparrow): what it homes on.
+    ///
+    /// - The Sparrow (semi-active) homes on its target while the radar's single target track
+    ///   holds it (the air lock, or the locked pilot) and its seeker sees it; else it flies on.
+    /// - The Phoenix in midcourse homes on its target while the radar tracks it
+    ///   (`PlayerState::support`, the air lock too), remembering where it is; with the track
+    ///   lost it flies on to that point. Within [`PHOENIX_ACTIVE`] of it its own seeker comes
+    ///   on, and from then it homes on whatever aircraft that seeker sees within that range
+    ///   ahead (its target first), as an AMRAAM does.
+    pub(crate) fn radar_homing(&mut self, s: usize) -> RadarHoming {
+        let m = self.proj[s];
+        let t = m.target;
+        let alive = |sim: &Sim, j: i32| {
+            j >= 0
+                && (j as usize) < sim.flights.len()
+                && sim.flights[j as usize].flags & fflags::AIRBORNE != 0
+                && sim.flights[j as usize].flags & fflags::DESTROYED == 0
+                && sim.flights[j as usize].speed != 0
+        };
+        let unit_at = |sim: &Sim, j: usize| {
+            let tg = sim.unit_target(j);
+            (tg.p[0] as i32, tg.p[1] as i32, tg.p[2] as i32)
+        };
+        let pilot = m.target_pilot.filter(|&k| self.pilot_airborne(k));
+        let pilot_at = |sim: &Sim, k: u8| {
+            let tg = sim.pilot_target(k);
+            (tg.p[0] as i32, tg.p[1] as i32, tg.p[2] as i32)
+        };
+        let map = |(x, y, _): (i32, i32, i32)| (x >> 5, y >> 5);
+        let geometry = |at: (i32, i32, i32)| {
+            let (x, y) = map(at);
+            let (r, aim, off) = seeker_geometry(&m, x, y);
+            (r, aim, off)
+        };
+        let home = |at, unit, pilot, point| {
+            let (range, aim, _) = geometry(at);
+            RadarHoming { at: Some(at), unit, pilot, point, aim, range }
+        };
+        let input = &self.pl.last_input;
+        let tracked =
+            alive(self, t) && (self.pl.air_lock == t || input.support.contains(&(t as u16)));
+        let pilot_tracked =
+            pilot.filter(|&k| self.pl.pilot_lock == Some(k) || input.support_pilots.contains(&k));
+        if m.spec == SPARROW_SPEC {
+            // Lit by the radar's single target track only.
+            let stt = if let Some(k) = pilot.filter(|&k| self.pl.pilot_lock == Some(k)) {
+                Some((pilot_at(self, k), None, Some(k)))
+            } else if alive(self, t) && self.pl.air_lock == t {
+                Some((unit_at(self, t as usize), Some(t as usize), None))
+            } else {
+                None
+            };
+            let Some((at, unit, pk)) = stt else { return RadarHoming::default() };
+            let (x, y) = map(at);
+            if !self.acquire(s, x, y, at.2, 7) {
+                return RadarHoming::default();
+            }
+            return home(at, unit, pk, false);
+        }
+        // The Phoenix.
+        if let Some(mut mc) = m.midcourse {
+            let seen = if let Some(k) = pilot_tracked {
+                Some((pilot_at(self, k), None, Some(k)))
+            } else if tracked {
+                Some((unit_at(self, t as usize), Some(t as usize), None))
+            } else {
+                None
+            };
+            let (at, unit, pk, point) = match seen {
+                Some((at, unit, pk)) => {
+                    mc.at = at;
+                    (at, unit, pk, false)
+                }
+                None => (mc.at, None, None, true),
+            };
+            let (range, ..) = geometry(at);
+            if range > PHOENIX_ACTIVE {
+                self.proj[s].midcourse = Some(mc);
+                return home(at, unit, pk, point);
+            }
+            // Close enough: its own seeker comes on.
+            self.proj[s].midcourse = None;
+        }
+        // Active: its target while its seeker sees it within its range, else the nearest it
+        // sees (not the campaign's friends).
+        if let Some(k) = pilot {
+            let at = pilot_at(self, k);
+            let (x, y) = map(at);
+            if self.acquire(s, x, y, at.2, 7) && self.acq_range <= PHOENIX_ACTIVE {
+                return home(at, None, Some(k), false);
+            }
+        }
+        let mut best: Option<(i32, usize)> = None;
+        for j in 0..self.flights.len() {
+            if !alive(self, j as i32) {
+                continue;
+            }
+            let friend = self.campaign_flight(j).is_some_and(|f| f.blue);
+            if friend && t != j as i32 {
+                continue;
+            }
+            let u = self.flights[j];
+            if !self.acquire(s, u.x, u.y, u.alt, 7) || self.acq_range > PHOENIX_ACTIVE {
+                continue;
+            }
+            // Its own target wins while it sees it.
+            let r = if j as i32 == t { -1 } else { self.acq_range };
+            if best.is_none_or(|(b, _)| r < b) {
+                best = Some((r, j));
+            }
+        }
+        match best {
+            Some((_, j)) if !(self.opts.realistic_ai_flight && self.unit_homed(s, j, 7)) => {
+                home(unit_at(self, j), Some(j), None, false)
+            }
+            _ => RadarHoming::default(),
+        }
+    }
+}
+
 pub(crate) fn seeker_geometry(m: &Projectile, tx: i32, ty: i32) -> (i32, i32, i32) {
     let dx = s16(tx - m.x);
     let dy = s16(ty - m.y);

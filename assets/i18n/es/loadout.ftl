@@ -3,6 +3,7 @@
 loadout-none = Ninguno
 loadout-briefed = BRIEFING
     .facts = Las cargas previstas en el briefing de la misión
+loadout-own = Tu propio armamento: volverá en las próximas misiones de este tipo con este avión. { loadout-briefed } devuelve el de la misión.
 loadout-clear = VACIAR
     .facts = Todos los puntos de anclaje vacíos
 loadout-done = HECHO
@@ -14,6 +15,9 @@ loadout-out-of-stock = No quedan existencias para esta misión
 loadout-mirror = Igual en ambos lados
     .facts = Carga también { $station }
 loadout-stores = Cargas
+loadout-realistic-f117 = Armamento realista del F-117A
+loadout-stations = Estaciones
+loadout-click-drawing = O pulse una estación en el dibujo
 loadout-needs-equipment = La misión necesita su cámara o su equipo especial
 
 ## Para qué sirve cada arma (tipos de arma 0 a 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Bodega lateral izquierda (Sidewinder)
 hardpoint-f22-left-main-bay = Bodega principal, mitad izquierda
 hardpoint-f22-right-main-bay = Bodega principal, mitad derecha
 hardpoint-f22-right-side-bay = Bodega lateral derecha (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Estación 8, ala derecha interior
+hardpoint-fa18e-10-right-outer-wing = Estación 10, ala derecha exterior
+hardpoint-fa18e-11-right-wingtip = Estación 11, punta del ala derecha
+hardpoint-a6-1-left-outer-wing = Estación 1, ala izquierda exterior
+hardpoint-a6-2-left-inner-wing = Estación 2, ala izquierda interior
+hardpoint-a6-4-right-inner-wing = Estación 4, ala derecha interior
+hardpoint-a6-5-right-outer-wing = Estación 5, ala derecha exterior
+hardpoint-f14-1a-left-shoulder = Estación 1A, riel de hombro izquierdo
+hardpoint-f14-1b-left-glove = Estación 1B, pilón de la raíz del ala izquierdo
+hardpoint-f14-2-left-nacelle = Estación 2, góndola izquierda
+hardpoint-f14-3-left-front-tunnel = Estación 3, túnel delantero, izquierda
+hardpoint-f14-4-left-rear-tunnel = Estación 4, túnel trasero, izquierda
+hardpoint-f14-5-right-rear-tunnel = Estación 5, túnel trasero, derecha
+hardpoint-f14-6-right-front-tunnel = Estación 6, túnel delantero, derecha
+hardpoint-f14-7-right-nacelle = Estación 7, góndola derecha
+hardpoint-f14-8b-right-glove = Estación 8B, pilón de la raíz del ala derecho
+hardpoint-f14-8a-right-shoulder = Estación 8A, riel de hombro derecho
 hardpoint-c5-hold = Bodega de carga (palés de lanzamiento)
+hardpoint-ch47-cabin = Cabina (paracaidistas)
 weapon-role-21 = Aire-aire, guiado infrarrojo, alcance muy corto
 employment-21 = Alcance: 1-6 km, más en frontal
 loadout-none-in-stock = (sin existencias)
@@ -162,9 +184,74 @@ loadout-empties = Vacía la estación { $stations } al cargar
 loadout-empties-two = Vacía las estaciones { $first } y { $second } al cargar
 hardpoint-oh58-left-pylon = Pilón de armas izquierdo
 hardpoint-oh58-right-pylon = Pilón de armas derecho
+hardpoint-mh60r-left-outer = Estación exterior izquierda (lanzador Hellfire)
+hardpoint-mh60r-left-inner = Estación interior izquierda
+hardpoint-mh60r-right-inner = Estación interior derecha
 weapon-role-22 = Vaina de ametralladora: se dispara como el cañón, a lo largo del morro
 employment-22 = Alcance: hasta 1,5 km, 500 cartuchos por vaina
 weapon-role-23 = Arma de espoleta sensora: cuarenta skeets disparan hacia abajo contra los vehículos
 employment-23 =
     Guiada al punto marcado con el pod de designación al lanzarla
     Lanzamiento: por encima de la altitud de apertura de la página SMS (500-3.000 ft)
+weapon-role-24 = Torpedo ligero: cae en paracaídas, busca bajo el agua y se dirige a un submarino
+employment-24 =
+    Se programa en la página WPN del operador de sensores: rumbo, retardo de activación, patrón de búsqueda
+    Lanzamiento: sobre el agua, por debajo de 300 ft y 100 kt
+weapon-role-25 = Misil de ataque terrestre a distancia: vuela hasta su objetivo y luego el piloto lo guía con la imagen de su buscador
+employment-25 =
+    Se programa en la página SLAM: altitud de crucero, distancia del buscador, objetivo principal o secundario
+    Alcance: hasta 250 km, cuatro en vuelo a la vez
+weapon-role-26 = Bomba planeadora: planea hasta el punto designado; su alcance crece con la altura y la velocidad de lanzamiento
+employment-26 =
+    Apunta al punto del pod o al blanco fijado en tierra, si no al objetivo principal
+    Alcance: unos 20 km a baja cota, hasta 130 km desde gran altura; la defensa aérea puede derribarla
+weapon-role-27 = Señuelo lanzado desde el aire: muestra la firma de un avión a la defensa aérea y atrae sus misiles
+employment-27 =
+    Vuela hasta el punto designado y luego sigue recto hasta 10 minutos
+    Inofensivo para los objetivos
+weapon-role-28 = Paracaidistas: un grupo de soldados para lanzar sobre un lugar que toman
+employment-28 =
+    Por las puertas del C-5 (dos grupos) o la rampa del CH-47 (un grupo) sobre la zona de salto
+    Salto entre 500 y 1500 ft sobre el suelo, por debajo de 150 kt; la mayor parte del grupo debe caer en la zona
+weapon-role-29 = Contenedor de perturbación táctica: reduce los radares perturbados a su alcance de penetración
+employment-29 =
+    Se ajusta en la página JAM: un radar o un sector por contenedor, encendido o apagado
+    Perturbar te hace visible desde más lejos
+weapon-role-30 = Dispensador de ataque a aeródromos: siembra bombetas de cráter y minas anticarro con paracaídas en una franja de 500 m
+employment-30 =
+    Se queda en el pilón y lanza durante dos segundos; vuela nivelado y bajo sobre el objetivo
+    Desde no más de 1000 ft sobre el suelo; tres cráteres cierran una pista, las minas esperan a los vehículos
+weapon-role-31 = Cohetes de 70 mm no guiados en lanzador: por parejas o en ráfagas contra vehículos y tropas al descubierto
+employment-31 =
+    Apunte con la retícula de cohetes (CCIP): muestra dónde cae un cohete disparado ahora
+    Pulse para una pareja, mantenga para una ráfaga; mejor en picado suave a menos de 4 km
+weapon-role-32 = Cohetes de 70 mm guiados por láser: cada uno se dirige al punto láser del pod de designación
+employment-32 =
+    Ponga el pod de designación sobre el blanco y dispare hacia el frente; giran hacia el punto
+    Hasta 6 km; mantenga el pod sobre el blanco hasta el impacto
+weapon-role-33 = Bomba de caída libre de 1000 lb
+weapon-role-34 = Bomba de caída libre de 2000 lb
+weapon-role-35 = Misil antirradiación: radares y emplazamientos SAM, a corta distancia
+employment-35 =
+    Alcance: 9-20 km
+    Disparo: 3000-10 000 ft
+weapon-role-36 = Cohetes de 127 mm no guiados en lanzador: por parejas o en ráfagas contra vehículos y tropas al descubierto
+employment-36 =
+    Apunte con la retícula de cohetes (CCIP): muestra dónde cae un cohete disparado ahora
+    Pulse para una pareja, mantenga para una ráfaga; mejor en picado suave a menos de 6 km
+weapon-role-37 = Misil antirradiación derivado del Sidewinder: radares y emplazamientos SAM, desde helicóptero o a baja cota
+employment-37 =
+    Alcance: 1-10 km
+    Por debajo de 1000 ft asciende y cae en picado sobre el radar
+# AIM-54C Phoenix
+weapon-role-38 = Aire-aire, guiado por radar, largo alcance: hasta seis blancos a la vez
+employment-38 =
+    Alcance: 2-76 km, más de frente
+    El radar lo guía sobre su traza; su propio buscador desde 10 nmi (PH ACT: desde el riel)
+# AIM-7M Sparrow
+weapon-role-39 = Aire-aire, guiado radar semiactivo, medio alcance
+employment-39 =
+    Alcance: 1-31 km, más de frente
+    Mantenga el seguimiento de un solo blanco del radar hasta el impacto
+loadout-wingman = PUNTO
+    .facts = Un punto IA en el mismo avión y con el mismo armamento se te une en el aire; el menú de radio (\) le da órdenes

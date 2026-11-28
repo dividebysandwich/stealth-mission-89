@@ -3,6 +3,8 @@
 # avionikos žodžiai (CCIP, THR, KM, MAX...) lieka angliški.
 
 hud-no-ejection-seat = NĖRA KATAPULTOS
+hud-catapult-power = VISA GALIA STARTUI
+hud-catapult-wait = LAUKIAMA KATAPULTOS
 hud-waypoint-reached = Waypoint { $waypoint } pasiektas
 hud-select-camera = PASIRINKTI KAMERĄ
 hud-open-bay = ATIDARYTI SKYRIŲ
@@ -12,6 +14,7 @@ hud-target-in-view = TAIKINYS MATOMAS
 hud-aim-at-target = TAIKYKITĖS Į TAIKINĮ
 hud-photo = NUOTRAUKA { $state }
 hud-rearmed = Ginklai ir kuras papildyti
+hud-observing = Stebėjimas - misiją baikite meniu
 hud-landed-rearm = Nusileista - papildykite arba baikite skrydį
 hud-divert-accept = Nukreipimas: { $title } - { $key } priimti
 hud-objective-achieved = Užduotis įvykdyta
@@ -26,7 +29,6 @@ end-kills = Pergalės: orlaivių { $air }, žemės taikinių { $ground }
 end-time = Misijos trukmė: { $time }
 end-damage = Pažeidimai: pataikymų { $hits }
 end-training = Mokomoji misija
-end-press-any-key = Paspauskite bet kurį klavišą
 
 ## Numušto piloto skydelis
 
@@ -52,3 +54,12 @@ st-select-track = Pirmiausia pasirinkite takelį
 hud-auto-hover = AUTOMATINIS SKLANDYMAS
 hud-hover-too-fast = PER GREITAI SKLANDYTI (VIRŠ { $knots } KT)
 csar-abort = NUTRAUKTI
+radio-wing-title = SPARNININKAS
+radio-wing-engage = Pulk mano taikinį
+radio-wing-sams = Pulk SAM
+radio-wing-cover = Pridenk mane
+radio-wing-rejoin = Prisijunk
+radio-wing-rtb = Grįžk į bazę
+radio-wing-trail = Iš paskos
+radio-wing-spread = Šalia
+radio-wing-callsign = Antrasis

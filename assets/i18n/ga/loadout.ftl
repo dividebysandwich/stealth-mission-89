@@ -3,6 +3,7 @@
 loadout-none = Ceann ar bith
 loadout-briefed = BRIEFING
     .facts = Na stóir a pleanáladh sa bhriefing
+loadout-own = Do threalamh féin: tiocfaidh sé arís ar na chéad mhisin eile den chineál seo leis an aerárthach seo. Tugann { loadout-briefed } trealamh an mhisin ar ais.
 loadout-clear = FOLAMH
     .facts = Gach pointe armála folamh
 loadout-done = DÉANTA
@@ -14,6 +15,9 @@ loadout-out-of-stock = Gan aon cheann i stoc don mhisean seo
 loadout-mirror = Mar an gcéanna ar an dá thaobh
     .facts = Luchtaíonn { $station } freisin
 loadout-stores = Stóir
+loadout-realistic-f117 = Armlón réalaíoch F-117A
+loadout-stations = Stáisiúin
+loadout-click-drawing = Nó cliceáil ar stáisiún ar an líníocht
 loadout-needs-equipment = Teastaíonn a cheamara nó trealamh speisialta ón misean
 
 ## Cad chuige a bhfuil gach arm
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Clós taoibh clé (Sidewinder)
 hardpoint-f22-left-main-bay = Príomhchlós, leath chlé
 hardpoint-f22-right-main-bay = Príomhchlós, leath dheas
 hardpoint-f22-right-side-bay = Clós taoibh deas (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Stáisiún 8, sciathán deas istigh
+hardpoint-fa18e-10-right-outer-wing = Stáisiún 10, sciathán deas seachtrach
+hardpoint-fa18e-11-right-wingtip = Stáisiún 11, barr sciatháin dheis
+hardpoint-a6-1-left-outer-wing = Stáisiún 1, sciathán clé seachtrach
+hardpoint-a6-2-left-inner-wing = Stáisiún 2, sciathán clé istigh
+hardpoint-a6-4-right-inner-wing = Stáisiún 4, sciathán deas istigh
+hardpoint-a6-5-right-outer-wing = Stáisiún 5, sciathán deas seachtrach
+hardpoint-f14-1a-left-shoulder = Stáisiún 1A, ráille gualainne clé
+hardpoint-f14-1b-left-glove = Stáisiún 1B, pílón fréimhe sciatháin clé
+hardpoint-f14-2-left-nacelle = Stáisiún 2, nasaille clé
+hardpoint-f14-3-left-front-tunnel = Stáisiún 3, tollán tosaigh, clé
+hardpoint-f14-4-left-rear-tunnel = Stáisiún 4, tollán deiridh, clé
+hardpoint-f14-5-right-rear-tunnel = Stáisiún 5, tollán deiridh, deas
+hardpoint-f14-6-right-front-tunnel = Stáisiún 6, tollán tosaigh, deas
+hardpoint-f14-7-right-nacelle = Stáisiún 7, nasaille deas
+hardpoint-f14-8b-right-glove = Stáisiún 8B, pílón fréimhe sciatháin deas
+hardpoint-f14-8a-right-shoulder = Stáisiún 8A, ráille gualainne deas
 hardpoint-c5-hold = Coimeádán lasta (pailléid aerscaoilte)
+hardpoint-ch47-cabin = Cábán (paraitrooperí)
 weapon-role-21 = Aer-aer, treorú infridhearg, raon an-ghearr
 employment-21 = Raon: 1-6 km, níos mó ón tosach
 loadout-none-in-stock = (gan stoc)
@@ -162,9 +184,74 @@ loadout-empties = Folmhaíonn sé stáisiún { $stations } nuair a luchtaítear 
 loadout-empties-two = Folmhaíonn sé stáisiúin { $first } agus { $second } nuair a luchtaítear iad
 hardpoint-oh58-left-pylon = Piolón arm ar chlé
 hardpoint-oh58-right-pylon = Piolón arm ar dheis
+hardpoint-mh60r-left-outer = Stáisiún seachtrach ar chlé (lainseálaí Hellfire)
+hardpoint-mh60r-left-inner = Stáisiún inmheánach ar chlé
+hardpoint-mh60r-right-inner = Stáisiún inmheánach ar dheis
 weapon-role-22 = Coimeádán gunna meaisín: lámhachtar é mar an gunna, feadh an tsrón
 employment-22 = Raon: suas le 1.5 km, 500 babhta in aghaidh an choimeádáin
 weapon-role-23 = Arm le brathadóir braiteora: lámhachann daichead skeet anuas ar na feithiclí
 employment-23 =
     Treoraithe go dtí an pointe a marcáladh leis an bpod spriocdhírithe ag scaoileadh
     Scaoileadh: os cionn na hairde pléasctha ar an leathanach SMS (500-3,000 ft)
+weapon-role-24 = Toirpéad éadrom: titeann sé ar pharaisiút, cuardaíonn sé faoi uisce agus aimsíonn sé fomhuireán
+employment-24 =
+    Cláraithe ar leathanach WPN an oibreora braiteoirí: ceannteideal, moill ghníomhachtaithe, patrún cuardaigh
+    Scaoileadh: os cionn uisce, faoi 300 ft agus 100 kt
+weapon-role-25 = Diúracán ionsaithe talún ó achar: eitlíonn sé go dtí an sprioc, ansin stiúrann an píolóta é de réir phictiúr a bhrathadóra
+employment-25 =
+    Ríomhchláraithe ar an leathanach SLAM: airde chúrsála, raon an bhrathadóra, príomhsprioc nó sprioc thánaisteach
+    Raon: suas le 250 km, ceithre cinn san aer ag an am céanna
+weapon-role-26 = Buama faoileála: faoileálann go dtí an pointe ainmnithe; méadaíonn a raon le hairde agus luas scaoilte
+employment-26 =
+    Dírithe ar phointe an phoid nó ar an nglas talún, nó ar an bpríomhsprioc
+    Raon: thart ar 20 km íseal, suas le 130 km ó airde; is féidir leis an aerchosaint é a scaoileadh anuas
+weapon-role-27 = Mealladh aerscaoilte: eitlíonn le síniú aerárthaigh isteach san aerchosaint agus tarraingíonn sé a diúracáin
+employment-27 =
+    Eitlíonn go dtí an pointe ainmnithe, ansin díreach ar aghaidh suas le 10 nóiméad
+    Neamhdhíobhálach do spriocanna
+weapon-role-28 = Paraitrooperí: buíon saighdiúirí le scaoileadh os cionn áite a ghabhann siad
+employment-28 =
+    Trí dhoirse an C-5 (dhá bhuíon) nó rampa an CH-47 (buíon amháin) os cionn an chriosa titime
+    Léim idir 500 agus 1500 ft os cionn na talún, faoi 150 kt; ní mór don chuid is mó den bhuíon tuirlingt sa chrios
+weapon-role-29 = Pod taicticiúil cur isteach: laghdaíonn sé na radair go dtí a raon dóite tríd
+employment-29 =
+    Socraithe ar an leathanach JAM: radar nó earnáil do gach pod, air nó as
+    Le cur isteach feictear thú ó níos faide
+weapon-role-30 = Dáileoir ionsaithe aerpháirce: leagann sé buamaí beaga crátair agus mianaigh frith-armúir ar pharaisiúit feadh stráice 500 m
+employment-30 =
+    Fanann sé ar an bpíolón agus dáileann sé ar feadh dhá shoicind; eitil go cothrom agus íseal os cionn na sprice
+    Ó 1000 ft ar a mhéad os cionn na talún; dúnann trí chráitéar rúidbhealach, fanann na mianaigh le feithiclí
+weapon-role-31 = Roicéid 70 mm gan treorú i bpota: ina bpéirí nó ina sraitheanna i gcoinne feithiclí agus trúpaí faoin aer
+employment-31 =
+    Dírigh le crosóg na roicéad (CCIP): taispeánann sí cá dtuirlingeoidh roicéad a scaoiltear anois
+    Brúigh le haghaidh péire, coinnigh síos le haghaidh sraithe; is fearr ó thumadh éadomhain laistigh de 4 km
+weapon-role-32 = Roicéid 70 mm faoi threorú léasair: téann gach ceann ar spota léasair an phota spriocdhírithe
+employment-32 =
+    Cuir an pota spriocdhírithe ar an sprioc agus scaoil feadh na srón; casann siad ar an spota
+    Suas le 6 km; coinnigh an pota ar an sprioc go mbuaileann siad
+weapon-role-33 = Buama titim shaor 1000 lb
+weapon-role-34 = Buama titim shaor 2000 lb
+weapon-role-35 = Diúracán frith-radair: radair agus láithreáin SAM, ar ghearr-raon
+employment-35 =
+    Raon: 9-20 km
+    Lainseáil: 3,000-10,000 ft
+weapon-role-36 = Roicéid 127 mm gan treorú i bpota: ina bpéirí nó ina sraitheanna i gcoinne feithiclí agus trúpaí faoin aer
+employment-36 =
+    Dírigh le crosóg na roicéad (CCIP): taispeánann sí cá dtuirlingeoidh roicéad a scaoiltear anois
+    Brúigh le haghaidh péire, coinnigh síos le haghaidh sraithe; is fearr ó thumadh éadomhain laistigh de 6 km
+weapon-role-37 = Diúracán frith-radair déanta as Sidewinder: radair agus láithreáin SAM, ó héileacaptar nó go híseal
+employment-37 =
+    Raon: 1-10 km
+    Faoi 1,000 ft éiríonn sé suas agus tumann sé ar an radar ó thuas
+# AIM-54C Phoenix
+weapon-role-38 = Aer-go-haer, faoi stiúir radair, raon fada: suas le sé sprioc ag an am céanna
+employment-38 =
+    Raon: 2-76 km, níos faide ar aghaidh
+    Stiúrann an radar é ar a rian; a lorgaire féin ó 10 mhuirmhíle (PH ACT: ón ráille)
+# AIM-7M Sparrow
+weapon-role-39 = Aer-go-haer, baile radair leathghníomhach, raon meánach
+employment-39 =
+    Raon: 1-31 km, níos faide ar aghaidh
+    Coinnigh rianú sprice aonair an radair go mbuailfidh sé
+loadout-wingman = SCIATHÁNAÍ
+    .facts = Tagann sciathánaí IS san aerárthach céanna leis an armlón céanna leat san aer; tugann an roghchlár raidió (\) orduithe dó

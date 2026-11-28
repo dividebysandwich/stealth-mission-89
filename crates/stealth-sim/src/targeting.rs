@@ -73,7 +73,7 @@ impl Sim {
         (Some((sx, sy)), de92)
     }
 
-    fn valid_gnd(&self) -> Option<usize> {
+    pub(crate) fn valid_gnd(&self) -> Option<usize> {
         let g = self.pl.gnd_lock;
         (g >= 0 && (g as usize) < self.objects.len()).then_some(g as usize)
     }
@@ -100,9 +100,11 @@ impl Sim {
         }
         self.pl.select_req = false;
         self.nearest_target(ps);
+        self.shrike_radar();
         self.designate();
         self.lock_oval(ps);
         self.update_helmet_seeker(ps);
+        self.update_sidearm_seeker(ps);
         self.bombsight(ps);
         self.photo(ps);
         self.radio_beacon();
@@ -617,6 +619,157 @@ impl Sim {
         self.pl.lights.lock = t.lock_valid && (t.in_range || self.frame & 1 != 0);
     }
 
+    /// The Sidearm's visual mode: its seeker looks along the helmet sight (as far as its gimbals
+    /// turn) or, without one, along the HUD's boresight, and locks the radar nearest the middle
+    /// of its circle (`HELMET_SEEKER` round where it looks) that is on the air and in sight of
+    /// it over the hills, as the Sidewinder's locks an aircraft. It keeps its radar while that is
+    /// in the circle, through the moments it falls silent, and loses it when it leaves. A lock
+    /// made on purpose (the HARM display, the HSD) it looks at instead. The oval as for the
+    /// Sidewinder: the radar within twice the LOCK oval's reach, red (the tone) within it.
+    /// The Shrike selected: its seeker picks the radar it goes for by itself (no target key
+    /// needed). A radar locked on purpose (the targeting pod, a display) within its reach it
+    /// keeps; a point or other object locked on purpose gives way to the emitting radar nearest
+    /// it (within `SHRIKE_SPOT_RADIUS`); with nothing locked, the lock out of reach, or no
+    /// radar at the point, the nearest emitting radar within 45 degrees of the nose. A lock
+    /// cleared (`Commands::clear_target`) stays cleared.
+    fn shrike_radar(&mut self) {
+        let (w, count) = self.selected_weapon();
+        if w != SHRIKE_WEAPON
+            || count <= 0
+            || self.pl.gun_selected
+            || self.pl.hud_mode == HudMode::Air
+            || self.pl.external_view
+        {
+            return;
+        }
+        let site = |i: usize| {
+            self.objects.get(i).is_some_and(|o| {
+                o.unit_type != 0
+                    && i < self.ground_units
+                    && o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) == 0
+            })
+        };
+        let emitting = |i: usize| site(i) && !self.site_silent(i);
+        let reach = 2.0 * crate::dlz::GROUND_LOCK * self.missile(SHRIKE_SPEC).lock_range as f64;
+        let (mx, my, alt) = (self.pl.p.mx, self.pl.p.my, self.pl.p.alt);
+        let heard = |i: usize| {
+            let o = self.objects[i];
+            let (r, b) = self.range_bearing(o.x, o.y);
+            ((r as f64) < reach && self.sight_from_ground(o.x, o.y, (mx, my, alt)))
+                .then_some((r, b))
+        };
+        let current = self.valid_gnd();
+        let held = self.pl.target_hold;
+        if held && current.is_none() {
+            return;
+        }
+        // A radar within reach: kept (one held on purpose through its silent moments).
+        if current.is_some_and(|g| (emitting(g) || (held && site(g))) && heard(g).is_some()) {
+            return;
+        }
+        // A point or object locked on purpose: the emitting radar nearest it.
+        let spot = current.filter(|&g| held && !site(g)).map(|g| {
+            let o = self.objects[g];
+            match self.pl.spi.filter(|_| g == 0) {
+                Some(p) => p,
+                None => (o.x, o.y),
+            }
+        });
+        let at_spot = spot.and_then(|(x, y)| {
+            (0..self.ground_units)
+                .filter(|&i| emitting(i) && heard(i).is_some())
+                .map(|i| (i, approx(s16(self.objects[i].x - x), s16(self.objects[i].y - y))))
+                .filter(|&(_, d)| d <= SHRIKE_SPOT_RADIUS)
+                .min_by_key(|&(_, d)| d)
+        });
+        let heading = self.pl.p.heading;
+        let pick = at_spot.or_else(|| {
+            (0..self.ground_units)
+                .filter(|&i| emitting(i))
+                .filter_map(|i| {
+                    let (r, b) = heard(i)?;
+                    (abs16(s16(b - heading)) < 0x2000).then_some((i, r))
+                })
+                .min_by_key(|&(_, r)| r)
+        });
+        if let Some((i, _)) = pick {
+            self.pl.gnd_lock = i as i32;
+            self.pl.nearest_req = 0;
+            self.pl.targeting.target_killed = false;
+            self.pl.pflags &= !pflags::DESIGNATE;
+        }
+    }
+
+    fn update_sidearm_seeker(&mut self, ps: &PlayerState) {
+        let (w, count) = self.selected_weapon();
+        if w != SIDEARM_WEAPON
+            || count <= 0
+            || self.pl.gun_selected
+            || self.pl.hud_mode != HudMode::Gnd
+            || self.pl.external_view
+        {
+            self.pl.sidearm_seeker = None;
+            return;
+        }
+        let nose = bam_dir(self.pl.p.heading, self.pl.p.pitch);
+        let (mx, my, vz) = (self.pl.p.mx, self.pl.p.my, self.pl.p.view_z);
+        // Direction (east, north, up) and range (map units) of a radar.
+        let to = |o: &GroundObject| {
+            let d = [s16(o.x - mx) as f64, -(s16(o.y - my) as f64), -((vz >> 5) as f64)];
+            let r = d.iter().map(|v| v * v).sum::<f64>().sqrt().max(1.0);
+            (d.map(|v| v / r), r)
+        };
+        let radar = |i: usize| {
+            self.objects.get(i).filter(|o| {
+                o.unit_type != 0
+                    && i < self.ground_units
+                    && o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) == 0
+            })
+        };
+        let held = self
+            .valid_gnd()
+            .filter(|_| self.pl.target_hold)
+            .and_then(|g| radar(g).map(|o| to(o).0));
+        let sight = ps.helmet.map(|h| bam_dir(h.heading as i32, h.pitch as i32)).unwrap_or(nose);
+        let los = gimbal(held.unwrap_or(sight), nose, SEEKER_GIMBAL);
+        // Off the middle of the circle (rad) and range of radar `i` in it, heard over the hills.
+        let heard = |i: usize| {
+            let o = radar(i)?;
+            let (d, r) = to(o);
+            let cos = d.iter().zip(los).map(|(a, b)| a * b).sum::<f64>();
+            let off = cos.clamp(-1.0, 1.0).acos();
+            (off < HELMET_SEEKER && self.sight_from_ground(o.x, o.y, (mx, my, self.pl.p.alt)))
+                .then_some((off, r))
+        };
+        let reach = crate::dlz::GROUND_LOCK * self.missile(SIDEARM_SPEC).lock_range as f64;
+        let mut lock = self.valid_gnd().and_then(|g| Some((g, heard(g)?)));
+        // Nothing in the circle: the radar on the air nearest its middle.
+        let drop = held.is_none() && lock.is_none();
+        let own = self.valid_gnd().is_some_and(|g| radar(g).is_some());
+        if drop {
+            lock = (0..self.ground_units)
+                .filter(|&i| !self.site_silent(i))
+                .filter_map(|i| Some((i, heard(i)?)))
+                .filter(|&(_, (_, r))| r < 2.0 * reach)
+                .min_by(|a, b| a.1.0.total_cmp(&b.1.0));
+            if let Some((i, _)) = lock {
+                self.pl.gnd_lock = i as i32;
+            } else if own {
+                self.pl.gnd_lock = -1;
+            }
+        }
+        // Seen only while it transmits.
+        let range = lock.filter(|&(g, _)| !self.site_silent(g)).map(|(_, (_, r))| r);
+        self.pl.sidearm_seeker = Some(los);
+        if ps.helmet.is_some() {
+            self.pl.helmet_seeker = Some(los);
+        }
+        let t = &mut self.pl.targeting;
+        t.lock_valid = range.is_some_and(|r| r < 2.0 * reach);
+        t.in_range = range.is_some_and(|r| r < reach);
+        self.pl.lights.lock = t.lock_valid && (t.in_range || self.frame & 1 != 0);
+    }
+
     /// The helmet sight the selected Sidewinders' or Stingers' seeker follows (in the air-to-air
     /// mode, from the cockpit of an aircraft with a helmet-mounted display: only those send a
     /// sight). Only the IR missiles': the AIM-120 and the rest lock as on the HUD.
@@ -696,30 +849,34 @@ impl Sim {
         }
     }
 
-    /// Camera photo.
+    /// Camera photo. The F-14's TARPS pod and the A-6's camera (`fixed_camera`) have no camera
+    /// page and no lock to aim with: they look down ahead of the nose and photograph whatever
+    /// recon target is in view, and the back seat's camera button (`photo`) takes a frame
+    /// whatever weapon is selected.
     fn photo(&mut self, ps: &PlayerState) {
         if self.pl.photo_timer > 0 {
             self.pl.photo_timer -= 1;
         }
         let spec = self.selected_spec();
         self.pl.targeting.photo = self.photo_cue(spec);
-        if !(spec == -1
-            && self.pl.pflags & pflags::BAY_OPEN != 0
-            && self.pl.camera_mfd
-            && self.pl.gnd_lock != -1)
-        {
+        let fixed = self.fixed_camera();
+        let button = ps.cmd.photo && fixed && self.camera_aboard();
+        let aimed = fixed || (self.pl.camera_mfd && self.pl.gnd_lock != -1);
+        if !((spec == -1 || button) && self.pl.pflags & pflags::BAY_OPEN != 0 && aimed) {
             self.pl.pflags &= !pflags::CAMERA_VIEW;
             return;
         }
         self.pl.pflags |= pflags::CAMERA_VIEW;
-        let t = self.pl.gnd_lock & 0x7F;
+        let lock = self.pl.gnd_lock & 0x7F;
         let mut in_view = 0;
         for k in 0..2 {
+            let t = if fixed { self.pl.targets[k].object } else { lock };
             if self.photo_aim(k, t).is_some_and(|(r, aim)| r + aim < self.photo_limit()) {
                 in_view |= k + 1;
             }
         }
-        if self.pl.photo_timer == 0 && (ps.cmd.fire || self.pl.prev_fire) {
+        let shutter = (spec == -1 && (ps.cmd.fire || self.pl.prev_fire)) || button;
+        if self.pl.photo_timer == 0 && shutter {
             self.pl.photo_timer = 4;
             self.pl.photo_frames += 1;
             self.msg(text!("sim-frame", frame = self.pl.photo_frames));
@@ -730,13 +887,27 @@ impl Sim {
             self.msg(text!("sim-target-photographed"));
             if in_view & 1 != 0 && self.pl.pflags & pflags::PRIMARY_DONE == 0 {
                 self.mark_target_reached(0);
-                self.log_event(0x8A, t);
+                self.log_event(0x8A, self.pl.targets[0].object);
             }
             if in_view & 2 != 0 && self.pl.pflags & pflags::SECONDARY_DONE == 0 {
                 self.mark_target_reached(1);
-                self.log_event(0x4A, t);
+                self.log_event(0x4A, self.pl.targets[1].object);
             }
         }
+    }
+
+    /// The camera is a fixed one without a camera page (the F-14's TARPS, the A-6's).
+    fn fixed_camera(&self) -> bool {
+        self.pl.tomcat || self.pl.intruder
+    }
+
+    /// A camera is aboard.
+    fn camera_aboard(&self) -> bool {
+        self.pl.bays.iter().any(|&(w, n)| {
+            n > 0
+                && w >= 0
+                && self.weapon_types.get(w as usize).is_some_and(|t| t.spec as i32 == -1)
+        })
     }
 
     /// A frame photographs a recon target when its range and the aiming error add up to less
@@ -772,7 +943,7 @@ impl Sim {
             PhotoNeeds::Camera
         } else if self.pl.pflags & pflags::BAY_OPEN == 0 {
             PhotoNeeds::BayOpen
-        } else if !self.pl.camera_mfd {
+        } else if !self.pl.camera_mfd && !self.fixed_camera() {
             PhotoNeeds::CameraPage
         } else {
             PhotoNeeds::Nothing

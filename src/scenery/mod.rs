@@ -10,8 +10,8 @@
 //! The layout is generated once per theater (`network`), clear of water, concrete and the
 //! theater's own objects (`ground`). Around the viewpoint, 1 km blocks are built into one mesh
 //! per palette colour (`content`), drawn with the palette materials and haze like the theater
-//! models; airfields are built whole at the start. Lamps are batched dots, lit when the
-//! palette's lights come on.
+//! models; airfields are built whole at the start. City lamps, windows and building beacons
+//! stream separately at the selected light distance while the palette's lights are on.
 
 mod airfield;
 pub mod budget;
@@ -20,6 +20,7 @@ pub use airfield::{GLIDE_PATH_DEG, PapiSite, approach_to};
 pub use network::Rng;
 pub use obstacles::Obstacle;
 mod content;
+pub(crate) use content::ROAD_Y;
 mod fields;
 mod geom;
 mod ground;
@@ -27,6 +28,7 @@ mod hills_mask;
 mod network;
 mod obstacles;
 mod skin;
+pub use skin::FlatGround;
 mod style;
 
 use std::collections::HashMap;
@@ -38,7 +40,7 @@ use bevy::mesh::{MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 
-use crate::dots::{dot_batch, dot_batch_coloured};
+use crate::dots::{Glow, dot_batch, dot_batch_coloured, dot_batch_words};
 use crate::models::{ModelAssets, ModelLibrary};
 use crate::palette::{DetailLevel, Palette, REMAP_DETAIL_HIGH};
 use crate::palette_material::{
@@ -60,8 +62,17 @@ impl Plugin for SceneryPlugin {
             .init_resource::<Airfields>()
             .init_resource::<LayoutCache>()
             .init_resource::<PapiSites>()
+            .init_resource::<LayoutHold>()
             .init_resource::<skin::Skin>()
             .add_systems(OnExit(AppState::Flight), (cleanup, skin::cleanup))
+            // The menu's scenes have the scenery of their theaters (its own when it changes).
+            .add_systems(OnExit(AppState::Menu), (cleanup, skin::cleanup))
+            .add_systems(
+                Update,
+                (switch_theater, prefetch_scene_layout)
+                    .before(build_scenery)
+                    .run_if(in_state(AppState::Menu)),
+            )
             .add_systems(
                 Update,
                 (
@@ -71,14 +82,17 @@ impl Plugin for SceneryPlugin {
                     (
                         stream_blocks,
                         skin::stream_skin,
+                        skin::hide_covered_ground,
                         airfields,
                         lamps_at_night,
                         papi_lights,
+                        mark_friendly_runways,
                         approach_sides,
                         clear_approaches,
                         share_parking,
                         clear_units,
                         clear_air_defence,
+                        black_out_towns,
                         deployment_pads,
                         remap_vertex_words,
                         skin::remap_words,
@@ -86,9 +100,16 @@ impl Plugin for SceneryPlugin {
                         .run_if(resource_exists::<Scenery>),
                 )
                     .chain()
-                    .run_if(in_state(AppState::Flight)),
+                    .run_if(scenery_shown),
             );
         // (In the browser the layout is made on the main thread: there it waits for the flight.)
+        app.add_systems(
+            PostUpdate,
+            skin::measure_flat_ground
+                .after(bevy::transform::TransformSystems::Propagate)
+                .after(bevy::camera::visibility::VisibilitySystems::CalculateBounds)
+                .run_if(scenery_shown),
+        );
         if !cfg!(target_arch = "wasm32") {
             app.add_systems(Update, prefetch_layout.run_if(in_state(AppState::Menu)));
         }
@@ -110,12 +131,12 @@ fn group_of(tier: Tier) -> Option<&'static Group> {
     match tier {
         Tier::Main | Tier::Town => Some(&TOWNS),
         Tier::Detail | Tier::Far | Tier::Distant => Some(&TREES),
-        Tier::Fields => None,
+        Tier::Fields | Tier::Lights => None,
     }
 }
 
 /// Streaming radius around the stream sites (the recon photos' targets), metres.
-const SITE_RADIUS: f64 = 1500.0;
+pub(super) const SITE_RADIUS: f64 = 1500.0;
 
 /// Building blocks (nearest first) stops for the frame after this long (at least one a frame):
 /// a coarse block is several times the work of a near one.
@@ -151,8 +172,17 @@ pub struct Scenery {
     /// Where no trees grow and no generated buildings stand (metres east, north; radius):
     /// round the friendly air defence and the helipads of its new sites.
     clearings: Vec<(DVec2, f64)>,
+    /// Where the lights are out (metres east, north; radius): the towns of a campaign's regions
+    /// whose power plant is destroyed.
+    blackouts: Vec<(DVec2, f64)>,
     /// The rolling hills the scenery stands on.
     hills: stealth_sim::hills::Hills,
+    /// The theater's small raised objects the hills are level under (metres east, north,
+    /// radius), and the strategic facilities' grounds besides them (`level_structures`).
+    pads: Arc<Vec<(f64, f64, f64)>>,
+    structures: Vec<(f64, f64, f64)>,
+    /// Counts the changes of `hills` (the skin's chunks are built again).
+    pub(crate) hills_gen: u32,
 }
 
 impl Scenery {
@@ -200,6 +230,16 @@ impl Scenery {
         use network::TownKind::*;
         let towns = self.net.towns.iter().filter(|t| matches!(t.kind, Town | City));
         towns.map(|t| (t.c, t.r, matches!(t.kind, City))).collect()
+    }
+
+    /// `p` lies where the lights are out.
+    fn blacked_out(&self, p: DVec2) -> bool {
+        self.blackouts.iter().any(|&(c, r)| c.distance_squared(p) < r * r)
+    }
+
+    /// Any of the blackouts touches the square `min` .. `max`.
+    fn blackout_near(&self, min: DVec2, max: DVec2) -> bool {
+        self.blackouts.iter().any(|&(c, r)| c.clamp(min, max).distance_squared(c) < r * r)
     }
 
     /// `p` lies in a clearing (no trees, no generated buildings).
@@ -280,6 +320,55 @@ pub struct SceneryBacklog(pub Option<usize>);
 /// Where the ILS camera looks on an approach to each runway end (see `trackcam.rs`).
 #[derive(Resource, Default)]
 pub struct PapiSites(pub Vec<airfield::PapiSite>);
+
+/// An airfield's runway ends are this near its object (metres; as the tower's, `atc::bases`).
+const FIELD_REACH_M: f64 = 2500.0;
+
+/// The ILS guides to friendly and neutral fields only: once a second each runway end takes its
+/// airfield's side from the simulation (a field taken by the enemy drops out, one won back comes
+/// in); an end near no airfield the simulation knows stays friendly.
+fn mark_friendly_runways(
+    combat: Option<Res<crate::combat::Combat>>,
+    mut sites: ResMut<PapiSites>,
+    time: Res<Time>,
+    mut wait: Local<f32>,
+) {
+    use stealth_sim::types::oflags;
+    *wait -= time.delta_secs();
+    if *wait > 0.0 {
+        return;
+    }
+    *wait = 1.0;
+    let Some(combat) = combat else { return };
+    let fields: Vec<(DVec2, bool)> = combat
+        .sim
+        .objects()
+        .iter()
+        .skip(3)
+        .filter(|o| o.flags & oflags::AIRFIELD != 0)
+        .map(|o| {
+            let p = crate::sim_render::map_point(o.x as f64, o.y as f64, 0.0);
+            (DVec2::new(p.x, -p.z), o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) != 0)
+        })
+        .collect();
+    let sides: Vec<bool> = sites
+        .0
+        .iter()
+        .map(|s| {
+            fields
+                .iter()
+                .map(|&(p, friendly)| (p.distance(s.aim), friendly))
+                .filter(|&(d, _)| d < FIELD_REACH_M)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .is_none_or(|(_, friendly)| friendly)
+        })
+        .collect();
+    if sites.0.iter().zip(&sides).any(|(s, &f)| s.friendly != f) {
+        for (s, f) in sites.0.iter_mut().zip(sides) {
+            s.friendly = f;
+        }
+    }
+}
 
 /// A cargo crate for a new air defence site (metres: length, width, height), olive with dark
 /// straps.
@@ -383,18 +472,20 @@ fn build_scenery(
     assets: ModelAssets,
     mut cache: ResMut<LayoutCache>,
     mut exit: MessageWriter<AppExit>,
+    hold: Res<LayoutHold>,
 ) {
     // Wait until the tile streaming has loaded the theater's models.
     let loaded = assets.terrain.ready(&theater.id)
+        && handles.followed()
         && library.files.get("special_targets").is_some_and(|h| assets.gltfs.get(h).is_some());
     if !loaded {
         return;
     }
     let key = &layout_key(&theater.id);
     cache.collect();
-    let done = cache.done.as_ref().filter(|(k, _)| k == key).map(|(_, l)| l.clone());
-    let Some(Layout { ground, net, airfields: fields, hills }) = done else {
-        if !cache.making(&theater.id) {
+    let done = cache.get(key);
+    let Some(Layout { ground, net, airfields: fields, hills, pads }) = done else {
+        if !cache.making(&theater.id) && !hold.0 {
             let source = LayoutSource::gather(
                 &theater,
                 &handles,
@@ -402,7 +493,7 @@ fn build_scenery(
                 &library.files,
                 &assets.palette.theater.day,
             );
-            cache.making = Some((key.clone(), make_layout(source)));
+            cache.making.push((key.clone(), make_layout(source)));
         }
         return;
     };
@@ -462,7 +553,11 @@ fn build_scenery(
         net,
         airfields: fields,
         clearings: vec![],
+        blackouts: vec![],
         hills,
+        pads,
+        structures: vec![],
+        hills_gen: 0,
     });
 }
 
@@ -512,8 +607,9 @@ pub struct Layout {
     ground: Arc<ground::Ground>,
     net: Arc<network::Network>,
     airfields: Arc<Vec<airfield::Airfield>>,
-    /// The theater's hills with level pads under its small raised objects.
+    /// The theater's hills with level pads under its small raised objects (`pads`).
     hills: stealth_sim::hills::Hills,
+    pads: Arc<Vec<(f64, f64, f64)>>,
 }
 
 /// What a layout is made from, taken from the theater and its loaded models; making it needs
@@ -524,6 +620,8 @@ struct LayoutSource {
     towns: Vec<crate::world::TownSite>,
     style: Option<style::Style>,
     hills: stealth_sim::hills::Hills,
+    /// The theater's supply roads on land (metres), drawn as highways.
+    roads: Vec<Vec<DVec2>>,
 }
 
 impl LayoutSource {
@@ -541,11 +639,17 @@ impl LayoutSource {
             towns: theater.towns.clone(),
             style: style::Style::for_theater(&theater.id, theater.index),
             hills: theater.hills.clone(),
+            roads: theater
+                .roads
+                .land_lines()
+                .map(|l| l.into_iter().map(|(x, y)| DVec2::new(x, y)).collect())
+                .collect(),
         }
     }
 
     fn build(&self) -> Layout {
         let mut ground = ground::Ground::build(&self.ground);
+        ground.highways.extend(self.roads.iter().cloned());
         let fields: Vec<airfield::Airfield> = ground
             .runways
             .clone()
@@ -577,7 +681,13 @@ impl LayoutSource {
             })
             .collect();
         let hills = self.hills.with_pads(&objects);
-        Layout { ground: Arc::new(ground), net: Arc::new(net), airfields: Arc::new(fields), hills }
+        Layout {
+            ground: Arc::new(ground),
+            net: Arc::new(net),
+            airfields: Arc::new(fields),
+            hills,
+            pads: Arc::new(objects),
+        }
     }
 }
 
@@ -586,9 +696,14 @@ impl LayoutSource {
 /// `TileOverrides`, which the layout doesn't read.)
 #[derive(Resource, Default)]
 pub struct LayoutCache {
-    done: Option<(String, Layout)>,
-    making: Option<(String, Task<Layout>)>,
+    /// The layouts kept, the latest last (the menu's scenes visit several theaters, the
+    /// mission's is made ahead of the flight).
+    done: Vec<(String, Layout)>,
+    making: Vec<(String, Task<Layout>)>,
 }
+
+/// Layouts kept at most.
+const LAYOUTS_KEPT: usize = 3;
 
 /// Makes a layout on another thread.
 fn make_layout(source: LayoutSource) -> Task<Layout> {
@@ -624,24 +739,92 @@ fn prefetch_layout(
         Some(m) if !window.open => m.theater_code.to_ascii_lowercase(),
         _ => crate::menu::THEATERS[state.theater.min(crate::menu::THEATERS.len() - 1)].0.into(),
     };
-    let key = layout_key(&id);
+    request(&id, &mut cache, &mut library, &server, &assets, &mut theater);
+}
+
+/// The layout of theater `id` made ahead (unless it is kept or on its way), once its models
+/// are loaded (`theater`: the theater loaded for it meanwhile).
+fn request(
+    id: &str,
+    cache: &mut LayoutCache,
+    library: &mut ModelLibrary,
+    server: &AssetServer,
+    assets: &ModelAssets,
+    theater: &mut Option<(String, Theater)>,
+) {
+    let key = layout_key(id);
     cache.collect();
-    let known = |k: Option<&String>| k == Some(&key);
-    if known(cache.done.as_ref().map(|d| &d.0)) || known(cache.making.as_ref().map(|m| &m.0)) {
+    if cache.has(id) {
         return;
     }
     if theater.as_ref().is_none_or(|(k, _)| *k != key) {
-        *theater = Some((key.clone(), Theater::load(&id)));
+        *theater = Some((key.clone(), Theater::load(id)));
     }
-    let loaded = [id.as_str(), "special_targets"]
-        .map(|f| library.load(&server, f))
-        .iter()
-        .all(|h| assets.gltfs.get(h).is_some());
+    let loaded = assets.gltfs.get(&library.load(server, "special_targets")).is_some()
+        && library.load_with_refs(server, &assets.gltfs, &assets.nodes, id);
     let Some((_, t)) = theater.as_ref().filter(|_| loaded) else { return };
-    let day = crate::palette::load_theater_palettes(&id).day;
-    let source = LayoutSource::gather(t, &ShapeHandles::for_map(t), &assets, &library.files, &day);
-    cache.making = Some((key, make_layout(source)));
+    let day = crate::palette::load_theater_palettes(id).day;
+    let handles = ShapeHandles::for_map(t, assets, &library.files);
+    let source = LayoutSource::gather(t, &handles, assets, &library.files, &day);
+    cache.making.push((key, make_layout(source)));
     *theater = None;
+}
+
+/// No layout is begun while this holds (the browser's loading screen shows what comes before
+/// it blocks the page, `web_loading`).
+#[derive(Resource, Default)]
+pub struct LayoutHold(pub bool);
+
+/// The theater whose scenery a menu scene will want next (`menu_scene`): its layout is made
+/// ahead.
+#[derive(Resource, Clone, PartialEq, Eq)]
+pub struct SceneryPrefetch(pub String);
+
+fn prefetch_scene_layout(
+    hold: Res<LayoutHold>,
+    want: Option<Res<SceneryPrefetch>>,
+    mut cache: ResMut<LayoutCache>,
+    mut library: ResMut<ModelLibrary>,
+    server: Res<AssetServer>,
+    assets: ModelAssets,
+    mut theater: Local<Option<(String, Theater)>>,
+) {
+    let Some(want) = want.filter(|_| !hold.0) else { return };
+    request(&want.0, &mut cache, &mut library, &server, &assets, &mut theater);
+}
+
+/// The scenery is drawn: in flight, and behind the menu (in the browser, where a layout is
+/// made on the main thread, the menu's scenes keep to one theater).
+fn scenery_shown(
+    state: Res<State<AppState>>,
+    scene: Option<Res<crate::menu_scene::MenuScene>>,
+) -> bool {
+    *state.get() == AppState::Flight || scene.is_some()
+}
+
+/// The menu's scenes moved to another theater: the last one's scenery goes (`build_scenery`
+/// lays out the new one's).
+#[allow(clippy::too_many_arguments)]
+fn switch_theater(
+    mut commands: Commands,
+    theater: Option<Res<Theater>>,
+    mut last: Local<Option<String>>,
+    (blocks, airfields, backlog, skin): (
+        ResMut<Blocks>,
+        ResMut<Airfields>,
+        ResMut<SceneryBacklog>,
+        ResMut<skin::Skin>,
+    ),
+) {
+    let id = theater.map(|t| t.id.clone());
+    if *last == id {
+        return;
+    }
+    if last.is_some() {
+        cleanup(commands.reborrow(), blocks, airfields, backlog);
+        skin::cleanup(commands, skin);
+    }
+    *last = id;
 }
 
 /// The layout cache's key of a theater: the classic flat terrain's layout (its towns and roads
@@ -651,29 +834,56 @@ fn layout_key(id: &str) -> String {
 }
 
 impl LayoutCache {
-    /// Keeps the layout being made once it's there.
+    /// Keeps the layouts being made once they are there.
     fn collect(&mut self) {
-        if let Some((k, task)) = &mut self.making
-            && let Some(layout) = bevy::tasks::futures::check_ready(task)
-        {
-            self.done = Some((std::mem::take(k), layout));
-            self.making = None;
+        let mut i = 0;
+        while i < self.making.len() {
+            if let Some(layout) = bevy::tasks::futures::check_ready(&mut self.making[i].1) {
+                let (k, _) = self.making.swap_remove(i);
+                self.keep(k, layout);
+            } else {
+                i += 1;
+            }
         }
+    }
+
+    /// Keeps a layout (the oldest one goes past `LAYOUTS_KEPT`).
+    fn keep(&mut self, key: String, layout: Layout) {
+        self.done.retain(|(k, _)| *k != key);
+        self.done.push((key, layout));
+        if self.done.len() > LAYOUTS_KEPT {
+            self.done.remove(0);
+        }
+    }
+
+    /// A kept layout (now the latest).
+    fn get(&mut self, key: &str) -> Option<Layout> {
+        let i = self.done.iter().position(|(k, _)| k == key)?;
+        let entry = self.done.remove(i);
+        let l = entry.1.clone();
+        self.done.push(entry);
+        Some(l)
     }
 
     /// The layout of this theater is being made.
     pub fn making(&self, id: &str) -> bool {
         let key = layout_key(id);
-        self.making.as_ref().is_some_and(|(k, _)| *k == key)
+        self.making.iter().any(|(k, _)| *k == key)
+    }
+
+    /// The layout of this theater is kept or being made.
+    pub fn has(&self, id: &str) -> bool {
+        let key = layout_key(id);
+        self.making(id) || self.done.iter().any(|(k, _)| *k == key)
     }
 
     /// The layout of a theater: the kept one, or made now.
     fn get_or_make(&mut self, key: &str, source: impl FnOnce() -> LayoutSource) -> Layout {
-        match &self.done {
-            Some((k, l)) if k == key => l.clone(),
-            _ => {
+        match self.get(key) {
+            Some(l) => l,
+            None => {
                 let l = source().build();
-                self.done = Some((key.to_string(), l.clone()));
+                self.keep(key.to_string(), l.clone());
                 l
             }
         }
@@ -705,7 +915,13 @@ pub fn map_scenery(
         return MapScenery::default();
     };
     let layout = cache.get_or_make(&layout_key(&theater.id), || {
-        LayoutSource::gather(theater, &ShapeHandles::for_map(theater), assets, files, day)
+        LayoutSource::gather(
+            theater,
+            &ShapeHandles::for_map(theater, assets, files),
+            assets,
+            files,
+            day,
+        )
     });
     let (ground, net) = (&layout.ground, &layout.net);
     let mut out = MapScenery::default();
@@ -754,6 +970,7 @@ fn stream_blocks(
     scenery: Res<Scenery>,
     detail: Res<DetailLevel>,
     budget: Res<budget::SceneryBudget>,
+    settings: Res<crate::settings::Settings>,
     palette: Res<Palette>,
     anchor: Query<&WorldPos, With<WorldAnchor>>,
     sites: Res<crate::world::StreamSites>,
@@ -761,12 +978,24 @@ fn stream_blocks(
     mut backlog: ResMut<SceneryBacklog>,
     mut built_now: ResMut<budget::BlocksBuilt>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut glowing: Local<Option<bool>>,
 ) {
     built_now.0 = 0;
     let Ok(anchor) = anchor.single() else { return };
-    let ranges = budget.ranges();
+    let ranges = budget.scenery_ranges(&settings);
+    // The lights tier as glowing lamps (`Effects::city_lights`): switching rebuilds it.
+    let glow = crate::palette_material::city_lights(&settings);
+    if glowing.replace(glow).is_some_and(|was| was != glow) {
+        blocks.0.retain(|&(tier, _, _), e| {
+            if tier == Tier::Lights {
+                commands.entity(*e).try_despawn();
+            }
+            tier != Tier::Lights
+        });
+    }
     // Alt-D: detail 2 drops the trees, detail 0 and 1 all extra scenery.
     let fields = detail.0 >= 2 && scenery.style.as_ref().is_some_and(|s| s.farmland.is_some());
+    let lights = detail.0 >= 2 && scenery.style.is_some() && palette.lights_on();
     let groups: &[&Group] = match (scenery.style.is_some(), detail.0) {
         (false, _) | (_, 0..=1) => &[],
         (_, 2) => &[&TOWNS],
@@ -794,15 +1023,8 @@ fn stream_blocks(
     // the nearest eye.
     let mut near: HashMap<(usize, i32, i32), (usize, f64)> = HashMap::new();
     let mut wanted: HashMap<(Tier, i32, i32), f64> = HashMap::new();
-    let anchor = ground(anchor.0);
-    let eyes = std::iter::once((anchor, f64::MAX)).chain(
-        sites
-            .points
-            .iter()
-            .chain(&sites.follow)
-            .chain(&sites.pod)
-            .map(|&p| (ground(p), SITE_RADIUS)),
-    );
+    let (anchor, others) = (ground(sites.eye(anchor.0)), sites.others(anchor.0));
+    let eyes = std::iter::once((anchor, f64::MAX)).chain(others.map(|p| (ground(p), SITE_RADIUS)));
     for (eye, max_r) in eyes {
         for (gi, group) in groups.iter().enumerate() {
             let outer = ranges.radius(*group.near.last().unwrap()).min(max_r);
@@ -820,6 +1042,13 @@ fn stream_blocks(
             let r = ranges.radius(Tier::Fields).min(max_r);
             around(eye, r, Tier::Fields.block_size(), &mut |bx, by, d| {
                 let w = wanted.entry((Tier::Fields, bx, by)).or_insert(d);
+                *w = w.min(d);
+            });
+        }
+        if lights {
+            let r = ranges.radius(Tier::Lights).min(max_r);
+            around(eye, r, Tier::Lights.block_size(), &mut |bx, by, d| {
+                let w = wanted.entry((Tier::Lights, bx, by)).or_insert(d);
                 *w = w.min(d);
             });
         }
@@ -878,7 +1107,11 @@ fn stream_blocks(
             break;
         }
         n += 1;
-        let geom = content::build(&scenery, bx, by, tier, ranges.houses);
+        let geom = if tier == Tier::Lights && glow {
+            content::build_lights(&scenery, bx, by, ranges.glow * glow_share())
+        } else {
+            content::build(&scenery, bx, by, tier, ranges.houses, ranges.trees)
+        };
         let c = centre(bx, by, tier.block_size());
         let e = spawn_block(
             &mut commands,
@@ -895,20 +1128,41 @@ fn stream_blocks(
     built_now.0 = n as u32;
 }
 
+/// Share of the towns' optional glowing lamps at full detail: fewer on the low-power builds
+/// (`HEAVY_EFFECTS_OFF`); `SM89_CITY_LIGHTS=<share>` sets it (0..1).
+fn glow_share() -> f64 {
+    static SHARE: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *SHARE.get_or_init(|| {
+        std::env::var("SM89_CITY_LIGHTS")
+            .ok()
+            .and_then(|v| v.parse::<f64>().ok())
+            .map(|v| v.clamp(0.0, 1.0))
+            .unwrap_or(if crate::effects::HEAVY_EFFECTS_OFF { GLOW_SHARE_LOW_POWER } else { 1.0 })
+    })
+}
+
+/// `glow_share` on the Steam Frame and Android.
+const GLOW_SHARE_LOW_POWER: f64 = 0.6;
+
 fn mesh(topology: PrimitiveTopology, pos: Vec<Vec3>) -> Mesh {
     Mesh::new(topology, RenderAssetUsages::default())
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
 }
 
-/// Model colour of each vertex of a mesh of several colours, for its colour words to follow
-/// the palette's remap (the detail level).
+/// Model colour of each vertex of a mesh of several colours (with its detail bits,
+/// `geom::FURROW_X`), for its colour words to follow the palette's remap (the detail level).
 #[derive(Component)]
-struct VertexColours(Vec<u8>);
+struct VertexColours(Vec<u32>);
+
+/// A vertex's colour word: its colour byte's, and its detail bits.
+fn vertex_word(palette: &Palette, c: u32) -> u32 {
+    palette.word(c as u8) as u32 | geom::detail_word(c)
+}
 
 /// Triangles of several colours as one mesh, drawn with `Palette::per_vertex`, in colour order.
-fn multicolour_mesh(
+fn multicolour_mesh<K: Copy + Into<u32>>(
     palette: &Palette,
-    tris: std::collections::BTreeMap<u8, Vec<Vec3>>,
+    tris: std::collections::BTreeMap<K, Vec<Vec3>>,
 ) -> Option<(Mesh, VertexColours)> {
     let n = tris.values().map(Vec::len).sum();
     if n == 0 {
@@ -916,10 +1170,10 @@ fn multicolour_mesh(
     }
     let (mut pos, mut colours) = (Vec::with_capacity(n), Vec::with_capacity(n));
     for (c, t) in tris {
-        colours.resize(colours.len() + t.len(), c);
+        colours.resize(colours.len() + t.len(), c.into());
         pos.extend(t);
     }
-    let words: Vec<u32> = colours.iter().map(|&c| palette.word(c) as u32).collect();
+    let words: Vec<u32> = colours.iter().map(|&c| vertex_word(palette, c)).collect();
     let m = mesh(PrimitiveTopology::TriangleList, pos)
         .with_inserted_attribute(ATTRIBUTE_PALETTE_WORD, words);
     Some((m, VertexColours(colours)))
@@ -937,7 +1191,7 @@ fn remap_vertex_words(
     }
     for (m, colours) in &blocks {
         if let Some(mut mesh) = meshes.get_mut(&m.0) {
-            let words: Vec<u32> = colours.0.iter().map(|&c| palette.word(c) as u32).collect();
+            let words: Vec<u32> = colours.0.iter().map(|&c| vertex_word(&palette, c)).collect();
             mesh.insert_attribute(ATTRIBUTE_PALETTE_WORD, words);
         }
     }
@@ -975,7 +1229,7 @@ fn spawn_geom(
     // The coarse tiers' blocks are too big to share one haze level: theirs is per vertex.
     let tag = MeshTag(match tier {
         Tier::Fields => mesh_tag(3, 4, false),
-        Tier::Main => mesh_tag(1, 6, false),
+        Tier::Main | Tier::Lights => mesh_tag(1, 6, false),
         Tier::Town => mesh_tag(1, 6, false) | TAG_VERTEX_HAZE,
         Tier::Distant => mesh_tag(1, 5, false) | TAG_VERTEX_HAZE,
         Tier::Detail | Tier::Far => mesh_tag(1, 5, false),
@@ -1006,18 +1260,22 @@ fn spawn_geom(
         }
         children.push(e);
     }
-    if let Some(m) = multicolour_mesh(palette, geom.flat) {
-        children.push(
-            commands
-                .spawn((
-                    Mesh3d(meshes.add(m.0)),
-                    MeshMaterial3d(palette.per_vertex.clone()),
-                    m.1,
-                    tag.clone(),
-                    bevy::light::NotShadowCaster,
-                ))
-                .id(),
-        );
+    let flat = geom.flat.into_iter().map(|(k, t)| (k | geom::GROUND, t)).collect();
+    if let Some(m) = multicolour_mesh::<u16>(palette, flat) {
+        let e = commands
+            .spawn((
+                Mesh3d(meshes.add(m.0)),
+                MeshMaterial3d(palette.per_vertex.clone()),
+                m.1,
+                tag.clone(),
+                bevy::light::NotShadowCaster,
+            ))
+            .id();
+        // The farmland's fields are drawn on the hills by the skin.
+        if tier == Tier::Fields {
+            commands.entity(e).insert(skin::FlatGround::default());
+        }
+        children.push(e);
     }
     for (c, lines) in geom.lines {
         children.push(
@@ -1049,6 +1307,25 @@ fn spawn_geom(
                     dots.clone(),
                     MeshTag(dot_tag | lamp_tag),
                     LampBatch { points, colours, radius },
+                ))
+                .id(),
+        );
+    }
+    // The towns' glowing lamps: added to what is behind them, in any order.
+    if !geom.glow.is_empty() {
+        let (words, points): (Vec<u32>, Vec<Vec3>) = geom.glow.into_iter().unzip();
+        let m = meshes.add(dot_batch_words(&points, &words));
+        let radius = points.iter().map(|p| p.length()).fold(0.0, f32::max);
+        let colours = words.iter().map(|w| *w as u8).collect();
+        children.push(
+            commands
+                .spawn((
+                    Mesh3d(m),
+                    MeshMaterial3d(palette.line_material(content::LAMP)),
+                    dots.clone(),
+                    MeshTag(dot_tag | lamp_tag),
+                    LampBatch { points, colours, radius },
+                    Glow,
                 ))
                 .id(),
         );
@@ -1192,16 +1469,43 @@ pub fn map_metres(x: i32, y: i32) -> DVec2 {
 
 /// The friendly air defence and the helipads of its new sites stand in clearings: the trees and
 /// buildings there go (the tree blocks are built again when the clearings change, at the start
-/// and when units or sites come or move; the town blocks a changed clearing touches too).
+/// and when units or sites come or move; the town blocks a changed clearing touches too). The
+/// strategic facilities' grounds are level, as the simulation's (`Sim::level_structures`).
+#[allow(clippy::too_many_arguments)]
 fn clear_air_defence(
     mut commands: Commands,
     mut scenery: ResMut<Scenery>,
+    theater: Option<ResMut<Theater>>,
+    mut lifted: Query<&mut WorldPos, With<crate::world::OnHills>>,
     combat: Option<Res<crate::combat::Combat>>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
     mut blocks: ResMut<Blocks>,
 ) {
-    let Some(combat) = combat else { return };
+    let (Some(combat), Some(mut theater)) = (combat, theater) else { return };
     let sim = &combat.sim;
+    let grounds = sim.structure_grounds();
+    if grounds != scenery.structures {
+        let pads: Vec<(f64, f64, f64)> =
+            scenery.pads.iter().chain(&grounds).chain(&scenery.structures).copied().collect();
+        let all: Vec<(f64, f64, f64)> = scenery.pads.iter().chain(&grounds).copied().collect();
+        let hills = scenery.hills.with_pads(&all);
+        // The objects standing on the old ground move to the new.
+        for mut p in &mut lifted {
+            let (e, n) = (p.0.x, -p.0.z);
+            p.0.y += (hills.ground_m(e, n) - theater.hills.ground_m(e, n)) as f64;
+        }
+        theater.hills = hills.clone();
+        scenery.hills = hills;
+        scenery.hills_gen += 1;
+        // The trees and buildings round the grounds come and went stand on the new ground.
+        let reach = stealth_sim::hills::PAD_MARGIN + stealth_sim::hills::PAD_BLEND;
+        let moved: Vec<(DVec2, f64)> = pads[scenery.pads.len()..]
+            .iter()
+            .map(|&(e, n, r)| (DVec2::new(e, n), r + reach))
+            .collect();
+        scenery.structures = grounds;
+        rebuild_towns(&mut commands, &mut blocks, &moved, true);
+    }
     let m = stealth_sim::aaa::M_PER_MAP;
     let pads = campaign.iter().flat_map(|c| &c.state().deployments).map(|d| {
         let at = map_metres(d.x, d.y - stealth_campaign::tuning::DEPLOY_UNIT_OFFSET / 2);
@@ -1210,14 +1514,16 @@ fn clear_air_defence(
     let want: Vec<(DVec2, f64)> = (0..sim.units().len())
         .filter(|&k| {
             let u = &sim.units()[k];
-            sim.aaa_blue(k)
-                && !sim.unit_moving(k)
-                && (u.kind.battery().is_some() || stealth_sim::station::mannable(u.kind))
+            // (Either side's strategic facilities stand on their own ground too.)
+            u.kind.structure()
+                || sim.aaa_blue(k)
+                    && !sim.unit_moving(k)
+                    && (u.kind.battery().is_some() || stealth_sim::station::mannable(u.kind))
         })
         .map(|k| {
             let u = &sim.units()[k];
             let p = DVec2::new((u.x as f64 + 0.5) * m, (0x8000 as f64 - u.y as f64 - 0.5) * m);
-            (p, AIR_DEFENCE_CLEARING)
+            (p, u.kind.grounds_m().unwrap_or(AIR_DEFENCE_CLEARING))
         })
         .chain(pads)
         .collect();
@@ -1231,11 +1537,22 @@ fn clear_air_defence(
         .copied()
         .collect();
     scenery.clearings = want;
+    rebuild_towns(&mut commands, &mut blocks, &changed, true);
+}
+
+/// The town blocks and their lights a changed circle (metres east, north; radius) touches go,
+/// to be built again (and every tree block with `trees`).
+fn rebuild_towns(
+    commands: &mut Commands,
+    blocks: &mut Blocks,
+    changed: &[(DVec2, f64)],
+    trees: bool,
+) {
     blocks.0.retain(|&(tier, bx, by), e| {
         let gone = match group_of(tier) {
-            Some(g) if std::ptr::eq(g, &TREES) => true,
-            // The buildings of a town block a clearing came to or left.
-            Some(g) if std::ptr::eq(g, &TOWNS) => {
+            Some(g) if std::ptr::eq(g, &TREES) => trees,
+            // The buildings and their independently streamed lights where a circle changed.
+            g if tier == Tier::Lights || g.is_some_and(|g| std::ptr::eq(g, &TOWNS)) => {
                 let size = tier.block_size();
                 let min = DVec2::new(bx as f64, by as f64) * size;
                 changed.iter().any(|&(c, r)| {
@@ -1251,6 +1568,48 @@ fn clear_air_defence(
         !gone
     });
 }
+
+/// A campaign's towns whose region's power plant is destroyed are dark: their street lamps and
+/// windows go out (their blocks are built again when that changes).
+fn black_out_towns(
+    mut commands: Commands,
+    mut scenery: ResMut<Scenery>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
+    mut blocks: ResMut<Blocks>,
+    mut every: Local<u32>,
+) {
+    // (A look every half second or so is soon enough.)
+    *every = (*every + 1) % 30;
+    if *every != 0 {
+        return;
+    }
+    let towns = scenery.towns();
+    let want: Vec<(DVec2, f64)> = campaign
+        .iter()
+        .flat_map(|c| c.state().dark_cities())
+        .map(|(x, y)| {
+            let at = map_metres(x, y);
+            // The town there, a little beyond its edge (else a few kilometres about the city).
+            let town = towns.iter().filter(|t| t.0.distance(at) < t.1 + 2000.0);
+            let town = town.min_by(|a, b| a.0.distance(at).total_cmp(&b.0.distance(at)));
+            town.map_or((at, BLACKOUT_RADIUS), |t| (t.0, t.1 * 1.25))
+        })
+        .collect();
+    if want == scenery.blackouts {
+        return;
+    }
+    let changed: Vec<(DVec2, f64)> = want
+        .iter()
+        .filter(|c| !scenery.blackouts.contains(c))
+        .chain(scenery.blackouts.iter().filter(|c| !want.contains(c)))
+        .copied()
+        .collect();
+    scenery.blackouts = want;
+    rebuild_towns(&mut commands, &mut blocks, &changed, false);
+}
+
+/// The blackout (m) about a dark city with no generated town to go by.
+const BLACKOUT_RADIUS: f64 = 3000.0;
 
 /// The helipads of the new air defence sites (the campaign's: a client's copy has them too),
 /// built when a site is designated and gone with it.
@@ -1396,14 +1755,14 @@ fn clear_approaches(
             continue;
         }
         let mut entity = commands.entity(e);
-        entity.insert(ApproachChecked);
+        entity.try_insert(ApproachChecked);
         if tag.0 & 7 == crate::palette_material::LEVEL_AIRCRAFT {
             continue;
         }
         let p = tf.translation().as_dvec3() + origin.origin;
         let ground = DVec2::new(p.x, -p.z);
         if scenery.airfields.iter().any(|a| airfield::in_approach(a, ground)) {
-            entity.insert(Visibility::Hidden);
+            entity.try_insert(Visibility::Hidden);
         }
     }
 }

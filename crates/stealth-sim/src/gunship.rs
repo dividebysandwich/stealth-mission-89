@@ -183,7 +183,8 @@ const G_METRES: f64 = 9.81;
 
 /// A unit's armour class for the side guns: tanks (0), anything else (1).
 fn class(kind: GroundKind) -> usize {
-    if kind.tank() { 0 } else { 1 }
+    // A building takes the 105 mm as a tank does.
+    if kind.tank() || kind.structure() { 0 } else { 1 }
 }
 
 /// The campaign tag of a gunship mission's enemy column.
@@ -518,6 +519,9 @@ impl Sim {
     /// A shell of pilot `pilot`'s gun `gun` came down at `at` (metres east, north, up): the
     /// vehicles and guns it hits, the objects it destroys.
     fn side_shell_impact(&mut self, pilot: u8, gun: usize, at: [f64; 3]) {
+        if !self.asw.surfaced.is_empty() {
+            self.strike_on_sea([at[0], at[1]], gun == 0);
+        }
         let back = self.pl.id as usize;
         let shooter =
             (0..self.pilot_count()).find(|&k| self.pilot_ref(k).id == pilot).unwrap_or(back);
@@ -530,7 +534,8 @@ impl Sim {
         }
         for k in 0..self.units.len() {
             let u = self.units[k];
-            if u.destroyed {
+            // The 40 mm does nothing to a building.
+            if u.destroyed || (gun == 0 && u.kind.structure()) {
                 continue;
             }
             let m = u.metres_on(&hills);
@@ -544,7 +549,7 @@ impl Sim {
             if d > reach {
                 continue;
             }
-            armour |= u.kind.armour() || matches!(u.kind, GroundKind::Zsu | GroundKind::Gepard);
+            armour |= u.kind.armour() || u.kind.tracked_gun();
             let (lo, hi) = SIDE_GUN_DAMAGE[gun][class];
             let dmg = lo as i32 + self.rng.random((hi - lo) as i32 + 1);
             let wear = self.side_gun_wear[k] as i32 + dmg;

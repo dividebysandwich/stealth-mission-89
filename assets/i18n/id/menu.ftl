@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Ukraina timur, Krimea dan Rusia selatan
         Garis depan dari Kharkiv sampai Kherson terbakar
         Lahan pertanian terbuka, kota-kota hancur di garis depan
+theater-gulf_of_finland = Teluk Finlandia (2027)
+    .facts =
+        Finlandia selatan, Estonia, dan wilayah Sankt-Peterburg
+        Perang pecah di perbatasan Finlandia dan Estonia
+        Hutan boreal, danau, dan laut utara yang kelabu
+theater-suwalki = Celah Suwałki (2027)
+    .facts =
+        Kaliningrad, Polandia timur laut, Lituania, dan Belarus barat
+        Capit Rusia menutup Celah Suwałki
+        Danau, hutan, dan lahan pertanian
 
 ## Situasi (aturan keterlibatan)
 
@@ -92,7 +102,7 @@ kind-air-training = Latihan udara
         Pelajari intersepsi dan rudal
 kind-drone-defense = Pertahanan drone
     .facts =
-        Hanya Ukraina
+        Hanya Ukraina, Teluk Finlandia, dan Celah Suwałki
         Hentikan gelombang drone serang Geran sebelum menghantam kota atau pembangkit nuklir
         Lalu bom lokasi peluncurannya
 
@@ -114,6 +124,63 @@ opponents-3 = Elit
     .facts =
         Pilot musuh dan awak SAM terbaik
         Pengaturan tersulit
+opponents-free = Terbang bebas
+    .facts =
+        Tanpa pasukan musuh, hanya pesawat kawan
+        Terbangi rute di atas tempat acak, atau ke mana saja
+section-air-defences = Pertahanan udara
+air-defences-none = Tidak ada
+    .facts =
+        Tanpa situs SAM maupun meriam
+        Hanya pesawat tempur musuh yang mengancam
+air-defences-low = Ringan
+    .facts =
+        Sekitar separuh situs SAM, tipe lebih tua
+        Separuh meriam
+air-defences-normal = Normal
+    .facts =
+        Sesuai situasi dan lawan
+        Pengaturan bawaan
+air-defences-high = Berat
+    .facts =
+        Semua situs SAM aktif, tipe lebih baru
+        Dua kali lipat meriam
+section-enemy-aircraft = Pesawat musuh
+enemy-aircraft-none = Tidak ada
+    .facts =
+        Tanpa pesawat tempur musuh
+        Target misi udara tetap terbang
+enemy-aircraft-low = Sedikit
+    .facts =
+        Separuh patroli
+        Paling banyak dua lepas landas darurat
+enemy-aircraft-normal = Normal
+    .facts =
+        Sesuai situasi dan lawan
+        Pengaturan bawaan
+enemy-aircraft-high = Banyak
+    .facts =
+        Patroli kedua di samping masing-masing
+        Lepas landas darurat dua kali lebih sering
+section-support = Dukungan
+support-none = Tidak ada
+    .facts =
+        Anda terbang sendiri
+support-wingman = Wingman
+    .facts =
+        Wingman AI dengan tipe pesawat Anda
+        Menjalankan perintah radio Anda
+support-sead = Paket SEAD
+    .facts =
+        F-16 lepas landas lebih dulu
+        HARM ke situs SAM di rute Anda
+support-both = Wingman + SEAD
+    .facts =
+        Wingman AI, dan F-16 di depan Anda
+        HARM ke situs SAM di rute Anda
+ff-title = Terbang Bebas
+ff-summary = Tidak ada pasukan musuh di mana pun: hanya pesawat dan unit kawan. Terbanglah ke mana saja.
+ff-objective = Rute yang disarankan: { $route }, lalu kembali ke { $base }.
 
 ## Cuaca
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Pesawat tempur multiperan
         Kelas Mach 2, 9 g, roll cepat
         Kokpit F-16 dengan RWR
+aircraft-f22 =
+    .facts =
+        Pesawat tempur siluman superioritas udara
+        Kelas Mach 2, supercruise, 9 g
+        Ruang senjata internal, vektor dorong
+aircraft-fa18e =
+    .facts =
+        Pesawat tempur multiperan, dari kapal induk
+        Mach 1,6 – 7,5 g
+        Kokpit kaca, UFC layar sentuh
+aircraft-ea18g =
+    .facts =
+        Serangan elektronik, dari kapal induk
+        Mengacau radar musuh untuk serangan
+        Dua kursi: pilot dan perwira peperangan elektronik
+aircraft-f14 =
+    .facts =
+        Pesawat tempur kapal induk untuk pertahanan armada, dua awak bertandem
+        Mach 1,9, sayap ayun, rudal Phoenix
+        Kokpit analog, layar radar RIO
+aircraft-a6 =
+    .facts =
+        Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan
+        Subsonik, 6,5 g, tanpa afterburner
+        Kokpit analog: VDI dan layar radar
 aircraft-tornado =
     .facts =
         Pesawat serang terbang rendah
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Helikopter serang dua kursi
         Kanon turret, Hellfire, Stinger
         Pemain kedua bisa terbang sebagai penembak
+aircraft-mh60r =
+    .facts =
+        Helikopter antikapal selam, dari kapal induk
+        Sonobuoy, sonar celup, MAD, Mk 54
+        Pemain kedua dapat menjadi operator sensor
 
 ## Bagian dan kelompok
 
@@ -331,30 +428,14 @@ menu-download = UNDUH
         Game desktop untuk Windows, Linux dan macOS
         Dengan VR dan multiplayer
         Steam Deck dan Steam Frame: AppImage Linux
-web-play = MAIN DI BROWSER
-    .facts = Langsung di sini, tanpa instalasi
-web-download-platforms = Windows, Linux dan macOS, Steam Deck dan Steam Frame
-web-download-version = Mengapa mengunduh?
-web-gives-vr = VR
-    .why = Terbang dalam VR dengan headset apa pun yang kompatibel dengan OpenXR dan Steam Frame
-web-gives-hotas = HOTAS
-    .why = Dukungan penuh untuk gamepad, joystick, throttle dan pedal
-web-gives-multiplayer = Multiplayer lebih baik
-    .why = Koneksi UDP langsung ke server untuk lag lebih kecil
-web-gives-server = Jadikan server milik Anda
-    .why = Jadi host kampanye koop, atau jalankan server khusus
-web-gives-head-tracking = Pelacakan kepala
-    .why = Pelacak ala TrackIR lewat OpenTrack
-web-gives-tacview = Tacview
-    .why = Rekaman penerbangan dan telemetri real-time
-web-gives-keep = Jadi milik Anda
-    .why = Jika situs web mati, Anda tetap punya salinan sendiri
 menu-discord = DISCORD
     .facts =
         Terbang bersama, laporkan bug dan bagikan misi
         Ikuti perkembangan
 menu-quit = KELUAR
     .facts = Keluar ke desktop
+menu-quit-confirm = KELUAR DARI PERMAINAN?
+    .text = Kembali ke desktop.
 menu-version = VERSI { $version }
 
 ## Layar misi tunggal
@@ -426,8 +507,6 @@ menu-terrain = Medan
         Relief medan
         Klasik: tanah datar permainan aslinya (pegunungan tetap ada)
         Realistis: perbukitan bergelombang dan dataran tinggi; unit darat, lokasi SAM, dan pilot dapat bersembunyi di baliknya
-web-github = GITHUB
-    .facts = Kode sumber
 aircraft-oh58 =
     .facts =
         Helikopter pengintai bersenjata, lincah
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Pesawat meriam tembak samping
         Meriam 40 mm dan 105 mm dibidik dengan pod
         Orbit ke kiri agar meriam menjangkau
+
+menu-wind = Angin
+wind-random = Acak
+    .facts =
+        Sesuai cuaca: badai bertiup paling kencang
+        Berubah setiap misi baru
+wind-calm = Tenang
+    .facts =
+        0-3 kt
+        Udara tenang, laut licin
+wind-light = Lemah
+    .facts =
+        5-10 kt
+        Ombak kecil
+wind-moderate = Sedang
+    .facts =
+        12-18 kt, hembusan hingga 25 kt
+        Buih putih, kapal sedikit oleng
+wind-strong = Kencang
+    .facts =
+        20-30 kt, hembusan hingga 45 kt
+        Turbulensi di ketinggian rendah, laut bergelombang
+wind-gale = Badai
+    .facts =
+        32-45 kt, hembusan hingga 65 kt
+        Turbulensi hebat, gelombang tinggi, dek kapal induk bergerak

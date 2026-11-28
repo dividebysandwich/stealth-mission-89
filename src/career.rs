@@ -221,7 +221,7 @@ impl Pilot {
         let mut news = Vec::new();
         let rank = self.rank();
         self.sorties += 1;
-        let points = if report.outcome == Outcome::Aborted { 0 } else { report.total };
+        let points = report.total;
         self.points += points;
         let medal = (report.primary_done || report.drones_killed > 0 || report.air_kills > 0)
             .then(|| {
@@ -300,7 +300,7 @@ pub fn next_sortie(
     aircraft: crate::aircraft::AircraftKind,
 ) -> Option<(u16, Mission)> {
     let t = pilot.tour.as_ref()?;
-    let drones = THEATERS.get(t.theater).is_some_and(|(id, _)| *id == "ukraine");
+    let drones = THEATERS.get(t.theater).is_some_and(|(id, _)| stealth_formats::drone_theater(id));
     for k in 0..SORTIE_TRIES {
         let s = menu.seed.wrapping_add(k as u16 * 7919);
         let kind = match s % 20 {
@@ -320,6 +320,7 @@ pub fn next_sortie(
             menu.cloud_cover,
         );
         settings.moon = menu.moon;
+        settings.wind = menu.wind;
         crate::mission::settings_for(&mut settings, aircraft);
         settings.pilot = pilot.title();
         settings.sorties = pilot.sorties as u16;
@@ -401,13 +402,14 @@ pub fn career_ui(
     let window = screen_window(ctx, "Career", CAREER_SIZE);
     crate::menu::Panel::new(t!("career-title")).note(t!("menu-career")).window(window, ctx, |ui| {
         let split = Split::new(ui, "career");
-        let compact = split.compact();
+        let theaters = split.list(ui, "theaters");
+        let aircraft_list = split.list(ui, "aircraft");
         split.body(ui, |ui| {
             let mut flow = Flow::new(ui);
-            flow.card(ui, Span::Fixed(210.0), |ui| {
+            let tour_card = flow.card(ui, Span::Fixed(210.0), |ui| {
                 group(ui, t!("career-group-tour"), |ui| {
                     ui.add_enabled_ui(tour.is_none(), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, compact);
+                        crate::menu::theater_options(ui, &mut state.theater, theaters);
                         crate::menu::situation_options(ui, &mut state.roe);
                         crate::menu::opponent_options(ui, &mut state.opponents);
                     });
@@ -416,20 +418,32 @@ pub fn career_ui(
                     }
                 });
             });
+            split.lists(ui, theaters, tour_card);
             flow.card(ui, Span::Fixed(220.0), |ui| {
                 group(ui, t!("group-conditions"), |ui| {
-                    crate::menu::weather_options(ui, &mut state.weather, &mut state.cloud_cover);
+                    crate::menu::weather_options(
+                        ui,
+                        &mut state.weather,
+                        &mut state.cloud_cover,
+                        &mut state.wind,
+                    );
                     crate::menu::moon_options(ui, &mut state.moon);
                 });
-                crate::menu::simulation_options(ui, settings, None, |_| {});
-            });
-            flow.card(ui, Span::Fixed(crate::menu::VEHICLE_WIDTH), |ui| {
-                group(ui, t!("group-vehicle"), |ui| {
-                    crate::aircraft_preview::show(ui, preview);
-                    let lockheed = tour.is_none().then_some(&mut state.lockheed);
-                    crate::menu::vehicle_options(ui, settings, lockheed, compact);
+                let aircraft = settings.aircraft;
+                crate::menu::simulation_options(ui, settings, None, |ui| {
+                    // A tour sets the weapons itself.
+                    if tour.is_none() {
+                        crate::menu::realistic_weapons_option(ui, aircraft, &mut state.lockheed);
+                    }
                 });
             });
+            let vehicle = flow.card(ui, Span::Fixed(crate::menu::VEHICLE_WIDTH), |ui| {
+                group(ui, t!("group-vehicle"), |ui| {
+                    crate::aircraft_preview::show(ui, preview);
+                    crate::menu::vehicle_options(ui, settings, aircraft_list);
+                });
+            });
+            split.lists(ui, aircraft_list, vehicle);
             flow.card(ui, Span::Fixed(260.0), |ui| {
                 section(ui, t!("career-pilots"));
                 let mut renamed = None;

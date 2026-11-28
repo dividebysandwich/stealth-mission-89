@@ -22,19 +22,24 @@
 //! reports give the same campaign, and a snapshot is all a joining client needs.
 
 mod ai_missions;
+mod balance;
 mod convoy;
 mod crew;
 mod deploy;
 mod director;
 mod effects;
 mod events;
+mod facilities;
 mod flow;
 pub mod ground;
+pub mod missile_strikes;
 mod missions;
 mod munitions;
+mod protect;
 mod record;
 mod resupply;
 pub mod rng;
+mod roads;
 mod sead;
 mod state;
 mod supply;
@@ -44,14 +49,20 @@ pub mod weather;
 use serde::{Deserialize, Serialize};
 use stealth_i18n::Text;
 
+/// A player's AI wingman's campaign tag: this plus his id (`stealth_sim::wingman::WING_TAG`).
+pub const WING_TAG: u32 = 0xE5C1_0000;
+
 pub use ai_missions::{
     AiAirframe, AiMission, AiMissionState, AiTarget, RedJob, ai_flown, pick_blue, pick_red,
 };
+pub use balance::StartBalance;
 pub use convoy::{COLUMN, Convoy, ConvoyState, ConvoyUnit};
 pub use crew::{Crew, crew_scale};
 pub use deploy::{fast_track_cost, footprint, loads};
+pub use facilities::{Avoid, Facility, FacilityKind};
 pub use flow::{Due, Operation, WarEvent, divertible};
 pub use munitions::{CargoRun, CargoState, Munition, Stock, spec as munition_spec};
+pub use protect::{HeloCover, HeloEscort};
 pub use record::PilotRecord;
 pub use state::*;
 
@@ -80,12 +91,15 @@ pub struct GroundView {
     /// The convoy it came with (0: none).
     #[serde(default)]
     pub convoy: u32,
+    /// The strategic facility it is (its id), a building and no gun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facility: Option<u32>,
 }
 
 impl GroundView {
     /// An air defence unit (not a convoy's).
     pub fn gun(x: i32, y: i32, side: Side, alive: bool) -> Self {
-        Self { x, y, side, alive, vehicle: None, convoy: 0 }
+        Self { x, y, side, alive, vehicle: None, convoy: 0, facility: None }
     }
 }
 
@@ -139,6 +153,18 @@ pub enum Report {
         x: i32,
         y: i32,
     },
+    /// The submarine a player hunted was sunk (ASW).
+    SubSunk {
+        player: PlayerId,
+    },
+    /// The attack boats a player fought are all sunk, none reached a ship (fleet defence).
+    RaidBeaten {
+        player: PlayerId,
+    },
+    /// A player's paratroopers came down in the drop zone of his insertion.
+    TroopsDropped {
+        player: PlayerId,
+    },
     /// A player photographed a world object (recon).
     PhotoTaken {
         player: PlayerId,
@@ -158,6 +184,21 @@ pub enum Report {
     SupplyDelivered {
         tag: u32,
     },
+    /// Road run `tag`'s supply convoy is over: `trucks` of its trucks got to the base (0: all
+    /// lost, or turned back).
+    SupplyConvoyArrived {
+        tag: u32,
+        trucks: u8,
+    },
+    /// `trucks` trucks of road run `tag` turned back at a cut road.
+    SupplyTurnedBack {
+        tag: u32,
+        trucks: u8,
+    },
+    /// Supply road `edge` (`RoadNet` edge) is cut: its bridge's span came down.
+    RoadCut {
+        edge: usize,
+    },
     /// An aircraft of a side was shot down by a missile of the SAM battery of the other side's
     /// radar `aaa` (AAA unit index).
     SamKill {
@@ -168,10 +209,36 @@ pub enum Report {
     Photographed {
         tag: u32,
     },
+    /// The submarine an AI ASW flight hunted (one of its aircraft `tag`) was sunk.
+    AiSubSunk {
+        tag: u32,
+    },
     /// A player stopped on a friendly airbase (his sortie goes on).
     PlayerLanded {
         player: PlayerId,
         base: ObjectId,
+    },
+    /// Missile strike `strike`'s launcher is ground unit `unit`.
+    LauncherPlaced {
+        strike: u32,
+        unit: u32,
+    },
+    /// It is at its firing point.
+    LauncherArrived {
+        strike: u32,
+    },
+    /// It was destroyed before it fired.
+    LauncherLost {
+        strike: u32,
+    },
+    /// The missiles of the strike whose carrier tag is `tag` are away.
+    MissilesAway {
+        tag: u32,
+    },
+    /// A strike missile (its tag) came down on its target, destroying `kills` things.
+    MissileImpact {
+        tag: u32,
+        kills: u8,
     },
 }
 
@@ -184,6 +251,9 @@ pub enum Command {
         base: Option<ObjectId>,
         #[serde(default)]
         aircraft: Aircraft,
+        /// The real F-117A's loadout (an F-117A only).
+        #[serde(default)]
+        realistic: bool,
     },
     /// Send helicopters with troops against an enemy place.
     OrderInsertion { place: PlaceId },
@@ -357,6 +427,35 @@ pub enum CampaignEvent {
     Restocked {
         aaa: u32,
     },
+    /// A missile strike's launcher (strike `strike`): a TEL drives from `from` to `to` (map
+    /// units), a friendly launch site's launcher stands at `to` (`fixed`; `strike` the site's
+    /// id: for each salvo, a loaded one in place of the one that left empty).
+    LauncherDeploy {
+        strike: u32,
+        missile: missile_strikes::StrikeMissile,
+        from: (i32, i32),
+        to: (i32, i32),
+        blue: bool,
+        fixed: bool,
+    },
+    /// Strike `strike`'s launcher fires at `aims` (map units, the object there): campaign tags
+    /// `tag` + 1 + k.
+    LauncherFire {
+        strike: u32,
+        missile: missile_strikes::StrikeMissile,
+        aims: Vec<((i32, i32), Option<ObjectId>)>,
+        tag: u32,
+    },
+    /// A bomber (campaign tag `tag`) takes off from `base` for its launch point, with
+    /// missiles for `aims` (tags `tag` + 1 + k).
+    CarrierLaunched {
+        strike: u32,
+        missile: missile_strikes::StrikeMissile,
+        base: ObjectId,
+        launch: (i32, i32),
+        aims: Vec<((i32, i32), Option<ObjectId>)>,
+        tag: u32,
+    },
     /// A cargo helicopter (tag) takes off from a base's helipad for the helipad of a new site
     /// (deployment `id`) at (x, y).
     CargoLaunched {
@@ -365,6 +464,8 @@ pub enum CampaignEvent {
         x: i32,
         y: i32,
         tag: u32,
+        /// The side building it (the enemy's helicopter is a Mi-24).
+        side: Side,
     },
     /// A new site (deployment `id`) has all its cargo: its unit stands at (x, y).
     SiteBuilt {
@@ -421,6 +522,15 @@ pub enum CampaignEvent {
         to: ObjectId,
         tag: u32,
     },
+    /// Road run `id`'s supply convoy (campaign tag `tag`) of `units`, head first, sets off along
+    /// `route` (metres east, north) to the base at its end.
+    SupplyConvoyLaunched {
+        id: u32,
+        side: Side,
+        tag: u32,
+        units: Vec<ConvoyUnit>,
+        route: Vec<[f64; 2]>,
+    },
     /// Player `from`'s aircraft goes on with player `to` (his gunner, `Command::HandSortie`):
     /// `to`'s sortie starts where it is.
     SortieHanded {
@@ -438,6 +548,43 @@ pub enum CampaignEvent {
         target: AiTarget,
         home: bool,
     },
+    /// A player left his helicopter to the AI on a cargo or resupply run: it is the cargo
+    /// helicopter `tag` from now on (home base `from`), carrying `cargo` on from where it is
+    /// (`hooked`: the crate hangs under it; else it fetches it first, or has the load aboard).
+    CargoLeft {
+        player: PlayerId,
+        tag: u32,
+        aircraft: Aircraft,
+        from: ObjectId,
+        cargo: LeftCargo,
+        hooked: bool,
+    },
+    /// Strategic facility `id`'s building was destroyed: it is out of action.
+    FacilityDestroyed {
+        id: u32,
+    },
+    /// It is back in action (its building stands again).
+    FacilityRestored {
+        id: u32,
+    },
+    /// It is built again elsewhere (a headquarters moved back from the front; destroyed
+    /// meanwhile when it was overrun).
+    FacilityMoved {
+        id: u32,
+    },
+    /// It changed sides (the front passed it).
+    FacilityChanged {
+        id: u32,
+    },
+}
+
+/// What a helicopter handed to the AI goes on to deliver.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum LeftCargo {
+    /// Load `leg` of new site `id`, its helipad at map point (`x`, `y`).
+    Site { id: u32, leg: u8, x: i32, y: i32 },
+    /// A new stockpile for AAA unit `aaa`.
+    Resupply { aaa: u32 },
 }
 
 fn blue() -> Side {
@@ -448,8 +595,8 @@ impl CampaignState {
     /// Carry out a player's command.
     pub fn apply(&mut self, player: PlayerId, cmd: Command) -> Result<Vec<CampaignEvent>, Text> {
         match cmd {
-            Command::TakeMission { offer, base, aircraft } => {
-                self.take_mission(player, offer, base, aircraft)
+            Command::TakeMission { offer, base, aircraft, realistic } => {
+                self.take_mission(player, offer, base, aircraft, realistic)
             }
             Command::OrderInsertion { place } => self.order_insertion(Some(player), place),
             Command::EndSortie { end } => Ok(self.end_sortie(player, end)),
@@ -492,6 +639,7 @@ impl CampaignState {
         self.run_convoys(view, &mut ev);
         self.run_raids(view, &mut ev);
         self.repairs(&mut ev);
+        self.run_facilities(&mut ev);
         self.expire_intel(&mut ev);
         self.enemy_air(view, &mut ev);
         self.friendly_cap(view, &mut ev);
@@ -499,9 +647,13 @@ impl CampaignState {
         self.enemy_offensive(view, &mut ev);
         self.run_awacs(&mut ev);
         self.drone_waves(&mut ev);
+        self.missile_strikes_due(&mut ev);
+        self.run_missile_strikes(&mut ev);
+        self.blue_missile_war(&mut ev);
         self.forward_batteries(view, &mut ev);
         self.run_resupply(view, &mut ev);
         self.run_deployments(view, &mut ev);
+        self.auto_air_defence(view, &mut ev);
         self.run_munitions(dt.max(0.0), &mut ev);
         self.run_ai_missions(view, &mut ev);
         if self.check_outcome(&mut ev) {
@@ -528,6 +680,10 @@ impl CampaignState {
     /// Insertions in flight start over, sorties end as aborted.
     pub fn after_load(&mut self) -> Vec<CampaignEvent> {
         self.ground_everything();
+        // An older save: the sides as they stand now count as the start.
+        if self.start == StartBalance::default() {
+            self.start = self.measure_start();
+        }
         let lead = self.clock + tuning::INSERTION_LEAD;
         for ins in &mut self.insertions {
             if ins.state == InsertionState::Enroute {
@@ -567,7 +723,7 @@ impl CampaignState {
         let bases: Vec<Option<ObjectId>> = self
             .deployments
             .iter()
-            .map(|d| d.base.or_else(|| self.supply_base(d.x, d.y)))
+            .map(|d| d.base.or_else(|| self.supply_base_for(d.side(), d.x, d.y)))
             .collect();
         for (d, base) in self.deployments.iter_mut().zip(bases) {
             d.ai.clear();
@@ -589,6 +745,7 @@ impl CampaignState {
             p.crew.clear();
         }
         self.ground_ai_missions();
+        self.ground_missile_strikes();
         self.ground_cargo();
         let players: Vec<PlayerId> =
             self.players.iter().filter(|p| p.sortie.is_some()).map(|p| p.id).collect();

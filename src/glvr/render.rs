@@ -7,7 +7,7 @@
 use super::extract::{
     Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, Offscreen,
 };
-use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD_COVERAGE, FLAG_CLOUD_SOFT};
+use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD_COVERAGE, FLAG_CLOUD_SOFT, FLAG_GLOW};
 use bevy::asset::AssetId;
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::entity::Entity;
@@ -35,6 +35,9 @@ const MAX_ANISOTROPY: u32 = 0x84FE;
 /// The texture unit holding the star catalogue's cells (`u_stars`) throughout: the others
 /// use units 0 and 1.
 const STAR_UNIT: u32 = 2;
+/// The texture units of the ocean's displacement, derivatives and open water mask
+/// (`u_ocean_disp`, `u_ocean_deriv`, `u_ocean_mask`) throughout.
+const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
 
 type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
 type MultisampleMultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
@@ -83,12 +86,18 @@ struct Program {
 /// The world's programs: palette objects, the background sphere, dot lights and the effects
 /// (`Effect::ALL`'s order), for both eyes or for one view.
 struct Programs {
-    /// Without and with the lighting options (`LIT`).
-    object: [Program; 2],
-    background: [Program; 2],
+    /// Without and with the lighting options (`LIT`); objects and the background also
+    /// without and with the ground detail (`DETAIL`, the second pair).
+    object: [Program; 4],
+    /// The objects' variants with the reflections (`REFLECT`, `Globals.reflections`), in
+    /// `object`'s order: compiled when a reflection is first switched on.
+    reflect: Option<[Program; 4]>,
+    background: [Program; 4],
     cloud: [Program; 2],
     dot: Program,
     effects: Vec<Program>,
+    /// For one view (not both eyes).
+    single: bool,
 }
 
 impl Programs {
@@ -105,17 +114,38 @@ impl Programs {
             ])
         };
         Ok(Programs {
-            object: both("")?,
-            background: both("#define BACKGROUND")?,
+            object: four(gl, single, "")?,
+            reflect: None,
+            background: four(gl, single, "#define BACKGROUND")?,
             cloud: both("#define CLOUD")?,
             dot: compile(gl, PALETTE_SHADER, &format!("{one}#define DOT"))?,
             effects,
+            single,
         })
+    }
+
+    /// Compiles the objects' reflection variants, if not yet.
+    fn want_reflect(&mut self, gl: &glow::Context) -> Result<(), String> {
+        if self.reflect.is_none() {
+            self.reflect = Some(four(gl, self.single, "#define REFLECT")?);
+        }
+        Ok(())
+    }
+
+    /// The objects' program: with or without the lighting options, the ground detail and
+    /// the reflections.
+    fn object(&self, lit: usize, detail: usize, reflect: bool) -> &Program {
+        let i = lit + 2 * detail;
+        match &self.reflect {
+            Some(r) if reflect => &r[i],
+            _ => &self.object[i],
+        }
     }
 
     fn all(&self) -> impl Iterator<Item = &Program> {
         self.object
             .iter()
+            .chain(self.reflect.iter().flatten())
             .chain(&self.background)
             .chain(&self.cloud)
             .chain([&self.dot])
@@ -236,6 +266,41 @@ pub struct Stats {
 /// ground bands, params and sun (266 vec4s).
 const AMBIENT_W: usize = 266 * 16 + 12;
 
+/// Byte offset of `Globals.ground_detail.x` (the ground detail on) from the end: the
+/// second-to-last vec4.
+const GROUND_DETAIL_FROM_END: usize = 32;
+/// Byte offset of `Globals.reflections` (the reflections on) from the end: the last vec4.
+const REFLECTIONS_FROM_END: usize = 16;
+
+/// Whether the Globals' float `from_end` bytes before their end is set.
+fn globals_flag(globals: &[u8], from_end: usize) -> bool {
+    globals
+        .len()
+        .checked_sub(from_end)
+        .and_then(|at| globals.get(at..at + 4))
+        .is_some_and(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) != 0.0)
+}
+
+/// Whether any reflection is on (`Globals.reflections` x or y).
+fn reflections_on(globals: &[u8]) -> bool {
+    globals_flag(globals, REFLECTIONS_FROM_END) || globals_flag(globals, REFLECTIONS_FROM_END - 4)
+}
+
+/// A palette program's variants without and with the lighting options (`LIT`) and the ground
+/// detail (`DETAIL`, the second pair), with `kind`'s defines.
+fn four(gl: &glow::Context, single: bool, kind: &str) -> Result<[Program; 4], String> {
+    let one = if single { "#define SINGLE\n" } else { "" };
+    let both = |kind: &str| -> Result<[Program; 2], String> {
+        Ok([
+            compile(gl, PALETTE_SHADER, &format!("{one}{kind}"))?,
+            compile(gl, PALETTE_SHADER, &format!("{one}{kind}\n#define LIT"))?,
+        ])
+    };
+    let [a, b] = both(kind)?;
+    let [c, d] = both(&format!("{kind}\n#define DETAIL"))?;
+    Ok([a, b, c, d])
+}
+
 /// Words (4 bytes) of an instance in the instance buffer: the model matrix and the mesh tag.
 const INSTANCE_WORDS: usize = 17;
 
@@ -300,6 +365,9 @@ pub struct Renderer {
     /// texture is in `textures`).
     targets: HashMap<AssetId<Image>, (glow::Renderbuffer, glow::Framebuffer, (u32, u32))>,
     globals: glow::Buffer,
+    /// The ocean's textures (on `OCEAN_UNITS`) and what was last uploaded into them.
+    ocean: [glow::Texture; 3],
+    ocean_uploaded: (usize, usize),
     /// The palette meshes' instances of this frame: model matrix and mesh tag each.
     instances: glow::Buffer,
     meshes: HashMap<AssetId<Mesh>, GpuMesh>,
@@ -359,6 +427,11 @@ fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, S
         gl.uniform_1_i32(at("u_base_tex").as_ref(), 0);
         gl.uniform_1_i32(at("u_emissive_tex").as_ref(), 1);
         gl.uniform_1_i32(at("u_stars").as_ref(), STAR_UNIT as i32);
+        for (name, unit) in
+            ["u_ocean_disp", "u_ocean_deriv", "u_ocean_mask"].iter().zip(OCEAN_UNITS)
+        {
+            gl.uniform_1_i32(at(name).as_ref(), unit as i32);
+        }
         Ok(Program {
             program,
             view_proj: at("u_view_proj"),
@@ -484,6 +557,7 @@ impl Renderer {
         // SAFETY: the context is current.
         let (globals, instances) = unsafe { (gl.create_buffer()?, gl.create_buffer()?) };
         Self::star_grid(&gl)?;
+        let ocean = Self::ocean_textures(&gl)?;
         let samples = if multisample.is_some() { samples } else { 0 };
         // SAFETY: the context is current.
         let timers = unsafe {
@@ -506,6 +580,8 @@ impl Renderer {
             cloud_scale: 1.0,
             targets: HashMap::new(),
             globals,
+            ocean,
+            ocean_uploaded: (0, 0),
             instances,
             meshes: HashMap::new(),
             textures: HashMap::new(),
@@ -638,6 +714,111 @@ impl Renderer {
             };
             gl.bind_vertex_array(None);
             Some(GpuMesh { vao, buffers, count, indexed, mode, colours: mesh.colours.is_some() })
+        }
+    }
+
+    /// The ocean's textures (`ocean`): the cascades' arrays with their mip levels, and the
+    /// open water mask, on `OCEAN_UNITS` for good (filled by `upload_ocean`).
+    fn ocean_textures(gl: &glow::Context) -> Result<[glow::Texture; 3], String> {
+        use crate::ocean::{mask, spectrum::CASCADE_LENGTHS, worker};
+        // SAFETY: the context is current.
+        unsafe {
+            let mut out = Vec::new();
+            for (i, unit) in OCEAN_UNITS.into_iter().enumerate() {
+                let t = gl.create_texture()?;
+                gl.active_texture(glow::TEXTURE0 + unit);
+                let (target, wrap, min) = if i < 2 {
+                    gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(t));
+                    gl.tex_storage_3d(
+                        glow::TEXTURE_2D_ARRAY,
+                        worker::MIPS as i32,
+                        glow::RGBA16F,
+                        worker::N as i32,
+                        worker::N as i32,
+                        CASCADE_LENGTHS.len() as i32,
+                    );
+                    (glow::TEXTURE_2D_ARRAY, glow::REPEAT, glow::LINEAR_MIPMAP_LINEAR)
+                } else {
+                    gl.bind_texture(glow::TEXTURE_2D, Some(t));
+                    let s = mask::SIZE as i32;
+                    gl.tex_storage_2d(glow::TEXTURE_2D, 1, glow::RGBA8, s, s);
+                    (glow::TEXTURE_2D, glow::CLAMP_TO_EDGE, glow::LINEAR)
+                };
+                for (param, value) in [
+                    (glow::TEXTURE_MIN_FILTER, min),
+                    (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                    (glow::TEXTURE_WRAP_S, wrap),
+                    (glow::TEXTURE_WRAP_T, wrap),
+                ] {
+                    gl.tex_parameter_i32(target, param, value as i32);
+                }
+                out.push(t);
+            }
+            gl.active_texture(glow::TEXTURE0);
+            Ok([out[0], out[1], out[2]])
+        }
+    }
+
+    /// The ocean's new surface and mask into its textures (each once).
+    fn upload_ocean(&mut self, list: &DrawList) {
+        use crate::ocean::{mask, spectrum::CASCADE_LENGTHS};
+        let Some((textures, mask_now)) = &list.ocean else { return };
+        let gl = &self.gl;
+        let layers = CASCADE_LENGTHS.len() as i32;
+        let tex_id = std::sync::Arc::as_ptr(textures) as usize;
+        let mask_id = mask_now.as_ref().map_or(0, |m| std::sync::Arc::as_ptr(m) as usize);
+        // SAFETY: the context is current; the textures are this renderer's, the bytes sized
+        // by `worker::pack` (every level's layers in turn, RGBA16F).
+        unsafe {
+            if tex_id != self.ocean_uploaded.0 {
+                for (unit, bytes) in OCEAN_UNITS.iter().zip([&textures.disp, &textures.deriv]) {
+                    gl.active_texture(glow::TEXTURE0 + unit);
+                    let mut at = 0;
+                    let mut level = 0;
+                    let mut s = crate::ocean::worker::N as i32;
+                    while s >= 1 {
+                        let len = (s * s * 8 * layers) as usize;
+                        let Some(data) = bytes.get(at..at + len) else { break };
+                        gl.tex_sub_image_3d(
+                            glow::TEXTURE_2D_ARRAY,
+                            level,
+                            0,
+                            0,
+                            0,
+                            s,
+                            s,
+                            layers,
+                            glow::RGBA,
+                            glow::HALF_FLOAT,
+                            glow::PixelUnpackData::Slice(Some(data)),
+                        );
+                        at += len;
+                        level += 1;
+                        s /= 2;
+                    }
+                }
+                self.ocean_uploaded.0 = tex_id;
+            }
+            if let Some(m) = mask_now
+                && mask_id != self.ocean_uploaded.1
+            {
+                gl.active_texture(glow::TEXTURE0 + OCEAN_UNITS[2]);
+                let s = mask::SIZE as i32;
+                gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+                gl.tex_sub_image_2d(
+                    glow::TEXTURE_2D,
+                    0,
+                    0,
+                    0,
+                    s,
+                    s,
+                    glow::RGBA,
+                    glow::UNSIGNED_BYTE,
+                    glow::PixelUnpackData::Slice(Some(&m.rgba)),
+                );
+                self.ocean_uploaded.1 = mask_id;
+            }
+            gl.active_texture(glow::TEXTURE0);
         }
     }
 
@@ -825,6 +1006,7 @@ impl Renderer {
         srgb: bool,
     ) -> Result<(), String> {
         let fb = self.framebuffer(texture, size)?;
+        self.upload_ocean(list);
         let timer = self.timers.get(self.frame % TIMERS).copied();
         let mut gpu_ms = None;
         // SAFETY: the context is current; the queries and buffers are this renderer's.
@@ -847,6 +1029,10 @@ impl Renderer {
             }
             // (The offscreen images are sRGB.)
             gl.enable(glow::FRAMEBUFFER_SRGB);
+        }
+        if reflections_on(&list.globals) {
+            self.eyes.want_reflect(&self.gl)?;
+            self.single.want_reflect(&self.gl)?;
         }
         let mut stats = Stats { culled: list.culled, ..default() };
         for view in &list.egui {
@@ -901,7 +1087,12 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                self.gl.blend_func_separate(
+                    glow::SRC_ALPHA,
+                    glow::ONE_MINUS_SRC_ALPHA,
+                    glow::ZERO,
+                    glow::ONE,
+                );
                 self.gl.depth_mask(false);
             }
             self.use_program(&self.lit);
@@ -915,7 +1106,12 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                self.gl.blend_func_separate(
+                    glow::SRC_ALPHA,
+                    glow::ONE_MINUS_SRC_ALPHA,
+                    glow::ZERO,
+                    glow::ONE,
+                );
                 self.gl.depth_mask(false);
                 self.gl.disable(glow::CULL_FACE);
             }
@@ -933,7 +1129,12 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                self.gl.blend_func_separate(
+                    glow::SRC_ALPHA,
+                    glow::ONE_MINUS_SRC_ALPHA,
+                    glow::ZERO,
+                    glow::ONE,
+                );
                 self.gl.depth_mask(false);
                 self.gl.disable(glow::DEPTH_TEST);
             }
@@ -1281,6 +1482,10 @@ impl Renderer {
             .get(AMBIENT_W..AMBIENT_W + 4)
             .is_some_and(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) != 0.0)
             as usize;
+        // The ground detail's variants while it is on (`Globals.ground_detail.x`), the
+        // reflections' while one is (`Globals.reflections`).
+        let detail = globals_flag(&list.globals, GROUND_DETAIL_FROM_END) as usize;
+        let reflect = reflections_on(&list.globals);
         // The palette meshes, instanced by mesh and material.
         let mut instances = Vec::new();
         let world =
@@ -1306,10 +1511,10 @@ impl Renderer {
         // Opaque: the world, the cloud surfaces, the stratus sheets (alpha to coverage), the
         // background sphere behind them.
         for (p, groups, coverage) in [
-            (&programs.object[lit], &world, false),
+            (programs.object(lit, detail, reflect), &world, false),
             (&programs.cloud[lit], &clouds[0], false),
             (&programs.cloud[lit], &clouds[1], true),
-            (&programs.background[lit], &background, false),
+            (&programs.background[lit + 2 * detail], &background, false),
         ] {
             if groups.is_empty() {
                 continue;
@@ -1317,7 +1522,11 @@ impl Renderer {
             self.use_program(p);
             if coverage {
                 // SAFETY: the context is current.
-                unsafe { self.gl.enable(glow::SAMPLE_ALPHA_TO_COVERAGE) };
+                // (Alpha to one: the eye image stays opaque for the compositor.)
+                unsafe {
+                    self.gl.enable(glow::SAMPLE_ALPHA_TO_COVERAGE);
+                    self.gl.enable(glow::SAMPLE_ALPHA_TO_ONE);
+                };
             }
             for g in groups {
                 self.draw_group(p, g);
@@ -1325,7 +1534,10 @@ impl Renderer {
             }
             if coverage {
                 // SAFETY: the context is current.
-                unsafe { self.gl.disable(glow::SAMPLE_ALPHA_TO_COVERAGE) };
+                unsafe {
+                    self.gl.disable(glow::SAMPLE_ALPHA_TO_COVERAGE);
+                    self.gl.disable(glow::SAMPLE_ALPHA_TO_ONE);
+                };
             }
         }
         if volumetric {
@@ -1337,7 +1549,12 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                self.gl.blend_func_separate(
+                    glow::SRC_ALPHA,
+                    glow::ONE_MINUS_SRC_ALPHA,
+                    glow::ZERO,
+                    glow::ONE,
+                );
                 self.gl.depth_mask(false);
             }
             let p = &programs.cloud[lit];
@@ -1352,12 +1569,34 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                self.gl.blend_func_separate(
+                    glow::SRC_ALPHA,
+                    glow::ONE_MINUS_SRC_ALPHA,
+                    glow::ZERO,
+                    glow::ONE,
+                );
                 self.gl.depth_mask(false);
             }
             let p = &programs.dot;
             self.use_program(p);
+            let mut glowing = false;
             for g in &dots {
+                // The towns' glowing lamps are premultiplied with alpha 0: added to what is
+                // behind them, the eye image's alpha kept.
+                let glow = g.flags & FLAG_GLOW != 0;
+                if glow != glowing {
+                    glowing = glow;
+                    let src = if glow { glow::ONE } else { glow::SRC_ALPHA };
+                    // SAFETY: the context is current.
+                    unsafe {
+                        self.gl.blend_func_separate(
+                            src,
+                            glow::ONE_MINUS_SRC_ALPHA,
+                            glow::ZERO,
+                            glow::ONE,
+                        )
+                    };
+                }
                 if let Some(m) = self.meshes.get(&g.mesh) {
                     // SAFETY: the context is current.
                     unsafe { self.gl.uniform_1_u32(p.dot_colour.as_ref(), m.colours as u32) };
@@ -1395,7 +1634,15 @@ impl Renderer {
                                 glow::ONE_MINUS_SRC_ALPHA,
                             );
                         } else {
-                            self.gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+                            // The eye image's alpha stays opaque: the headset's compositor
+                            // shows black through where it drops (dark rims round the
+                            // billboard clouds' puffs).
+                            self.gl.blend_func_separate(
+                                glow::SRC_ALPHA,
+                                glow::ONE_MINUS_SRC_ALPHA,
+                                glow::ZERO,
+                                glow::ONE,
+                            );
                         }
                     }
                     current = Some(i);

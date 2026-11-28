@@ -3,6 +3,7 @@
 loadout-none = Ei mitään
 loadout-briefed = TEHTÄVÄNANTO
     .facts = Aseistus, jolla tehtävä on suunniteltu
+loadout-own = Oma aseistuksesi: se palaa seuraavissa tämänlaisissa tehtävissä tällä koneella. { loadout-briefed } palauttaa tehtävän omat.
 loadout-clear = TYHJENNÄ
     .facts = Kaikki kannattimet tyhjiksi
 loadout-done = VALMIS
@@ -14,6 +15,9 @@ loadout-out-of-stock = Ei varastossa tälle tehtävälle
 loadout-mirror = Sama molemmin puolin
     .facts = Lataa myös { $station }
 loadout-stores = Asekuorma
+loadout-realistic-f117 = Realistinen F-117A-aseistus
+loadout-stations = Ripustimet
+loadout-click-drawing = Tai napsauta ripustinta piirroksessa
 loadout-needs-equipment = Tehtävä tarvitsee kameransa tai erikoisvarusteensa
 
 ## Mihin kutakin asetta käytetään (asetyypit 0-20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Vasen sivuasekuilu (Sidewinder)
 hardpoint-f22-left-main-bay = Pääasekuilu, vasen puolisko
 hardpoint-f22-right-main-bay = Pääasekuilu, oikea puolisko
 hardpoint-f22-right-side-bay = Oikea sivuasekuilu (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Asema 8, oikea sisäsiipi
+hardpoint-fa18e-10-right-outer-wing = Asema 10, oikea ulkosiipi
+hardpoint-fa18e-11-right-wingtip = Asema 11, oikea siivenkärki
+hardpoint-a6-1-left-outer-wing = Asema 1, vasen ulkosiipi
+hardpoint-a6-2-left-inner-wing = Asema 2, vasen sisäsiipi
+hardpoint-a6-4-right-inner-wing = Asema 4, oikea sisäsiipi
+hardpoint-a6-5-right-outer-wing = Asema 5, oikea ulkosiipi
+hardpoint-f14-1a-left-shoulder = Asema 1A, vasen olkakisko
+hardpoint-f14-1b-left-glove = Asema 1B, vasen siiventyvipyloni
+hardpoint-f14-2-left-nacelle = Asema 2, vasen moottorigondoli
+hardpoint-f14-3-left-front-tunnel = Asema 3, etummainen tunneli, vasen
+hardpoint-f14-4-left-rear-tunnel = Asema 4, takimmainen tunneli, vasen
+hardpoint-f14-5-right-rear-tunnel = Asema 5, takimmainen tunneli, oikea
+hardpoint-f14-6-right-front-tunnel = Asema 6, etummainen tunneli, oikea
+hardpoint-f14-7-right-nacelle = Asema 7, oikea moottorigondoli
+hardpoint-f14-8b-right-glove = Asema 8B, oikea siiventyvipyloni
+hardpoint-f14-8a-right-shoulder = Asema 8A, oikea olkakisko
 hardpoint-c5-hold = Ruuma (pudotuslavat)
+hardpoint-ch47-cabin = Matkustamo (laskuvarjojääkärit)
 weapon-role-21 = Ilma-ilma, infrapunaohjaus, hyvin lyhyt kantama
 employment-21 = Kantama: 1-6 km, suurempi suoraan edestä
 loadout-none-in-stock = (ei varastossa)
@@ -162,9 +184,74 @@ loadout-empties = Tyhjentää aseman { $stations } lastattaessa
 loadout-empties-two = Tyhjentää asemat { $first } ja { $second } lastattaessa
 hardpoint-oh58-left-pylon = Vasen asepylon
 hardpoint-oh58-right-pylon = Oikea asepylon
+hardpoint-mh60r-left-outer = Vasen ulompi ripustin (Hellfire-laukaisin)
+hardpoint-mh60r-left-inner = Vasen sisempi ripustin
+hardpoint-mh60r-right-inner = Oikea sisempi ripustin
 weapon-role-22 = Konekiväärikotelo: ammutaan kuin tykki, nenän suuntaan
 employment-22 = Kantama: enintään 1,5 km, 500 panosta koteloa kohden
 weapon-role-23 = Anturilaukaistu ase: neljäkymmentä skeetiä ampuu alla olevia ajoneuvoja
 employment-23 =
     Ohjautuu pisteeseen, joka merkittiin maalinosoituspodilla irrotettaessa
     Irrotus: SMS-sivun avautumiskorkeuden yläpuolella (500-3 000 ft)
+weapon-role-24 = Kevyt torpedo: putoaa laskuvarjolla, etsii veden alla ja hakeutuu sukellusveneeseen
+employment-24 =
+    Ohjelmoidaan sensorioperaattorin WPN-sivulla: suunta, aktivointiviive, etsintäkuvio
+    Irrotus: veden yllä, alle 300 ft ja 100 kt
+weapon-role-25 = Kaukoase maamaaleja vastaan: lentää maalille, minkä jälkeen lentäjä ohjaa sitä hakupään kuvan avulla
+employment-25 =
+    Ohjelmoidaan SLAM-sivulla: matkalentokorkeus, hakupään kytkentäetäisyys, ensisijainen tai toissijainen maali
+    Kantama: enintään 250 km, neljä ilmassa kerralla
+weapon-role-26 = Liitopommi: liitää osoitettuun pisteeseen; kantama kasvaa pudotuskorkeuden ja nopeuden mukaan
+employment-26 =
+    Suunnataan podin pisteeseen tai maalukitukseen, muuten päämaaliin
+    Kantama: noin 20 km matalalta, jopa 130 km korkealta; ilmatorjunta voi ampua sen alas
+weapon-role-27 = Ilmasta laukaistava harhamaali: lentää koneen tunnisteella ilmatorjuntaan ja houkuttelee sen ohjukset
+employment-27 =
+    Lentää osoitettuun pisteeseen ja sitten suoraan jopa 10 minuuttia
+    Vaaraton maaleille
+weapon-role-28 = Laskuvarjojääkärit: ryhmä sotilaita pudotettavaksi paikkaan, jonka he valtaavat
+employment-28 =
+    C-5:n ovista (kaksi ryhmää) tai CH-47:n rampilta (yksi ryhmä) pudotusalueen yllä
+    Hyppy 500–1500 ft maanpinnasta, alle 150 kt; suurimman osan ryhmästä on laskeuduttava alueelle
+weapon-role-29 = Taktinen häirintäpodi: lyhentää häirityt tutkat niiden läpipolttoetäisyyteen
+employment-29 =
+    Asetetaan JAM-sivulla: jokaiselle podille tutka tai sektori, päälle tai pois
+    Häirintä näkyy kauempaa
+weapon-role-30 = Lentokentän rynnäkkösäiliö: levittää laskuvarjoilla kraateripommeja ja panssarimiinoja 500 m kaistalle
+employment-30 =
+    Pysyy ripustimessa ja pudottaa kahden sekunnin ajan; lennä vaakalennossa ja matalalla maalin yli
+    Enintään 1000 ft maanpinnasta; kolme kraateria sulkee kiitotien, miinat odottavat ajoneuvoja
+weapon-role-31 = Ohjaamattomat 70 mm:n raketit sarjatulikotelossa: pareittain tai sarjoina ajoneuvoja ja avoimessa maastossa olevia joukkoja vastaan
+employment-31 =
+    Tähtää rakettitähtäimellä (CCIP): se näyttää, mihin nyt ammuttu raketti osuu
+    Paina parille, pidä pohjassa sarjalle; parhaiten loivasta syöksystä alle 4 km:stä
+weapon-role-32 = Laserohjatut 70 mm:n raketit: kukin hakeutuu maalinosoitussäiliön laserpisteeseen
+employment-32 =
+    Suuntaa maalinosoitussäiliö maaliin ja ammu nokan suuntaan; ne kääntyvät pisteeseen
+    Enintään 6 km; pidä säiliö maalissa osumaan asti
+weapon-role-33 = 1000 lb:n vapaasti putoava pommi
+weapon-role-34 = 2000 lb:n vapaasti putoava pommi
+weapon-role-35 = Tutkantorjuntaohjus: tutkat ja SAM-asemat, lyhyeltä etäisyydeltä
+employment-35 =
+    Kantama: 9-20 km
+    Laukaisu: 3 000-10 000 ft
+weapon-role-36 = Ohjaamattomat 127 mm:n raketit sarjatulikotelossa: pareittain tai sarjoina ajoneuvoja ja avoimessa maastossa olevia joukkoja vastaan
+employment-36 =
+    Tähtää rakettitähtäimellä (CCIP): se näyttää, mihin nyt ammuttu raketti osuu
+    Paina parille, pidä pohjassa sarjalle; parhaiten loivasta syöksystä alle 6 km:stä
+weapon-role-37 = Sidewinderista tehty tutkantorjuntaohjus: tutkat ja SAM-asemat, helikopterista tai matalalta
+employment-37 =
+    Kantama: 1-10 km
+    Alle 1 000 ft:n korkeudelta se nousee ja syöksyy tutkaan ylhäältä
+# AIM-54C Phoenix
+weapon-role-38 = Ilma-ilma, tutkaohjattu, pitkä kantama: jopa kuusi maalia kerralla
+employment-38 =
+    Kantama: 2-76 km, kauempana vastakkain
+    Tutka ohjaa sitä sen maalinseurantaan; oma hakupää 10 mpk:sta (PH ACT: heti kiskolta)
+# AIM-7M Sparrow
+weapon-role-39 = Ilma-ilma, puoliaktiivinen tutkahakeutuva, keskipitkä kantama
+employment-39 =
+    Kantama: 1-31 km, kauempana vastakkain
+    Pidä tutkan yksittäismaalin seuranta osumaan asti
+loadout-wingman = SIIPIMIES
+    .facts = Tekoälysiipimies samalla koneella ja samoilla aseilla liittyy seuraasi ilmassa; radiovalikko (\) antaa sille käskyt

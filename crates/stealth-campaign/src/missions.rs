@@ -38,6 +38,7 @@ impl CampaignState {
         offer: u32,
         base: Option<ObjectId>,
         aircraft: Aircraft,
+        realistic: bool,
     ) -> Result<Vec<CampaignEvent>, Text> {
         let Some(o) = self.board.iter().find(|o| o.id == offer).cloned() else {
             return Err(text!("ce-off-board"));
@@ -84,6 +85,7 @@ impl CampaignState {
             flight,
             position,
             crew: Vec::new(),
+            realistic: realistic && aircraft == Aircraft::F117,
         };
         let from = self.site(base).map(|s| s.name.clone()).unwrap_or_default();
         self.note(text!("cl-sortie-from", title = o.title.clone(), base = from));
@@ -430,6 +432,21 @@ impl CampaignState {
                     s.progress.on_station =
                         s.progress.cap_kills as f64 * CAP_SECONDS / CAP_KILLS as f64;
                 }
+                (Report::SubSunk { player }, Objective::Asw { .. } | Objective::Barrier { .. })
+                    if *player == slot.id =>
+                {
+                    s.progress.sub_sunk = true;
+                }
+                (Report::TroopsDropped { player }, Objective::Insertion { .. })
+                    if *player == slot.id =>
+                {
+                    s.progress.dropped = true;
+                }
+                (Report::RaidBeaten { player }, Objective::FleetDefence { .. })
+                    if *player == slot.id =>
+                {
+                    s.progress.raid_beaten = true;
+                }
                 (Report::PhotoTaken { player, object }, Objective::Recon { object: o, .. })
                     if *player == slot.id && object == o =>
                 {
@@ -452,6 +469,17 @@ impl CampaignState {
             let me = view.players.iter().find(|p| p.id == id && p.airborne);
             if let Some(me) = me {
                 p.last = Some((me.x, me.y));
+            }
+            // His paratroopers down in the drop zone: they take the place.
+            if p.dropped {
+                p.dropped = false;
+                let enroute = p
+                    .insertion
+                    .and_then(|i| self.insertion(i))
+                    .is_some_and(|i| i.state == InsertionState::Enroute);
+                if enroute {
+                    captures.extend(p.insertion);
+                }
             }
             // The helicopter landed where it counts: the troops get out, the downed pilot
             // boards; with him aboard, landed at a friendly base he is home.
@@ -540,9 +568,12 @@ impl CampaignState {
         }
         for id in captures {
             if let Some(k) = self.insertions.iter().position(|i| i.id == id) {
-                let name = self.places[self.insertions[k].place as usize].name.clone();
-                ev.push(CampaignEvent::Message(text!("cl-troops-out", place = name)));
-                self.capture(k, ev);
+                let place = self.insertions[k].place;
+                if !self.garrison_holds(place, view) {
+                    let name = self.places[place as usize].name.clone();
+                    ev.push(CampaignEvent::Message(text!("cl-troops-out", place = name)));
+                }
+                self.capture(k, view, ev);
             }
         }
         for downed in boarded {
@@ -602,6 +633,8 @@ impl CampaignState {
             }
             Objective::Strike { airfield, .. } => !self.site(*airfield).is_some_and(Site::alive),
             Objective::AntiShip { ship } => !self.site(*ship).is_some_and(Site::alive),
+            Objective::Asw { .. } | Objective::Barrier { .. } => p.sub_sunk,
+            Objective::FleetDefence { .. } => p.raid_beaten,
             Objective::Cap { .. } => p.on_station >= CAP_SECONDS,
             Objective::Escort { insertion } => {
                 p.present()
@@ -621,6 +654,9 @@ impl CampaignState {
                 p.present() && self.raid(*raid).is_some_and(|r| r.state == RaidState::Repelled)
             }
             Objective::Interdict { object, .. } => !self.site(*object).is_some_and(Site::alive),
+            Objective::Facility { facility, .. } => {
+                !self.facility(*facility).is_some_and(crate::Facility::alive)
+            }
             Objective::Awacs { tag } => self.awacs_down.contains(tag),
             Objective::Cargo { tag } => self.cargo_lost.contains(tag),
             Objective::Rescue { .. } if p.heli => p.delivered,

@@ -87,11 +87,16 @@ fn debrief_ui(
     mut next: ResMut<NextState<AppState>>,
     mut planner: ResMut<crate::planner::Planner>,
     mut map: Local<MapState>,
+    restart: (Res<crate::restart::LastStart>, ResMut<crate::restart::RestartRequest>),
 ) -> Result {
+    let (last_start, mut restart) = restart;
     let Some(d) = debrief else {
         next.set(AppState::Menu);
         return Ok(());
     };
+    // R: FLY AGAIN.
+    let mut again =
+        keys.just_pressed(KeyCode::KeyR) && last_start.available() && d.career.is_empty();
     if d.is_added() {
         *map = MapState::default();
         // Test aid: the flight map at mid-flight.
@@ -109,8 +114,13 @@ fn debrief_ui(
     }
     let screen = ctx.content_rect();
     let width = (screen.width() - 32.0).clamp(600.0, 1100.0);
-    let mut done = (keys.just_pressed(KeyCode::Enter) && !crate::fullscreen::alt_enter(&keys))
-        || keys.just_pressed(KeyCode::Escape);
+    // Enter (the gamepad's A, `menu_nav`) continues unless it presses the button that has the
+    // focus; Esc (B) continues.
+    let unfocused = ctx.memory(|m| m.focused().is_none());
+    let mut done = ctx.input(|i| {
+        (i.key_pressed(egui::Key::Enter) && !i.modifiers.alt && unfocused)
+            || i.key_pressed(egui::Key::Escape)
+    }) && !crate::fullscreen::alt_enter(&keys);
     let window = egui::Window::new("Debrief")
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .collapsible(false)
@@ -142,6 +152,11 @@ fn debrief_ui(
             ui.add_space(8.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 done |= ui.add(big_button(t!("continue")).icon(icon::CONTINUE).primary()).clicked();
+                // A single mission (not a career sortie) flown again from its start.
+                if last_start.available() && d.career.is_empty() {
+                    again |=
+                        ui.add(big_button(t!("debrief-fly-again")).icon(icon::RESET)).clicked();
+                }
                 if !d.record.samples.is_empty() {
                     let (label, mark) = if map.open {
                         (t!("debrief-results"), icon::RESULTS)
@@ -155,7 +170,9 @@ fn debrief_ui(
             });
         },
     );
-    if done {
+    if again {
+        crate::restart::fly_again(&mut restart, &mut next);
+    } else if done {
         next.set(AppState::Menu);
     }
     Ok(())

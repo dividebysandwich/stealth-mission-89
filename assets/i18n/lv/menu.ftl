@@ -50,6 +50,16 @@ theater-ukraine = Ukraina (2026)
         Ukrainas austrumi, Krima un Krievijas dienvidi
         Frontes līnija deg no Harkivas līdz Hersonai
         Atklāti lauki, frontē sagrautas pilsētas
+theater-gulf_of_finland = Somu līcis (2027)
+    .facts =
+        Dienvidsomija, Igaunija un Sanktpēterburgas apgabals
+        Pie Somijas un Igaunijas robežas izceļas karš
+        Skuju meži, ezeri un pelēka ziemeļu jūra
+theater-suwalki = Suvalku koridors (2027)
+    .facts =
+        Kaļiņingrada, Polijas ziemeļaustrumi, Lietuva un Baltkrievijas rietumi
+        Krievijas knaibles noslēdzas ap Suvalku koridoru
+        Ezeri, meži un aramzeme
 
 ## Situācijas (iesaistīšanās noteikumi)
 
@@ -92,7 +102,7 @@ kind-air-training = Gaisa treniņš
         Apgūt pārtveršanu un raķetes
 kind-drone-defense = Aizsardzība pret droniem
     .facts =
-        Tikai Ukrainā
+        Tikai Ukraina, Somu līcis un Suvalku koridors
         Apturēt Geran triecienu dronu vilni, pirms tas trāpa pilsētai vai atomelektrostacijai
         Pēc tam sabombardēt to palaišanas vietu
 
@@ -114,6 +124,63 @@ opponents-3 = Elite
     .facts =
         Labākie ienaidnieka piloti un SAM apkalpes
         Grūtākais līmenis
+opponents-free = Brīvais lidojums
+    .facts =
+        Nav ienaidnieka spēku, tikai savējo lidmašīnas
+        Lidojiet maršrutu pāri nejaušām vietām vai kur vēlaties
+section-air-defences = Pretgaisa aizsardzība
+air-defences-none = Nav
+    .facts =
+        Nav ne SAM pozīciju, ne lielgabalu
+        Bīstami ir tikai ienaidnieka iznīcinātāji
+air-defences-low = Vāja
+    .facts =
+        Apmēram puse SAM pozīciju, vecāki tipi
+        Uz pusi mazāk lielgabalu
+air-defences-normal = Parasta
+    .facts =
+        Atbilstoši situācijai un pretiniekiem
+        Noklusējuma līmenis
+air-defences-high = Spēcīga
+    .facts =
+        Visas SAM pozīcijas darbojas, jaunāki tipi
+        Divreiz vairāk lielgabalu
+section-enemy-aircraft = Ienaidnieka lidmašīnas
+enemy-aircraft-none = Nav
+    .facts =
+        Nav ienaidnieka iznīcinātāju
+        Gaisa uzdevuma mērķis tik un tā lido
+enemy-aircraft-low = Maz
+    .facts =
+        Uz pusi mazāk patruļu
+        Ne vairāk kā divas trauksmes pacelšanās
+enemy-aircraft-normal = Parasta
+    .facts =
+        Atbilstoši situācijai un pretiniekiem
+        Noklusējuma līmenis
+enemy-aircraft-high = Daudz
+    .facts =
+        Otra patruļa blakus katrai
+        Trauksmes pacelšanās divreiz biežāk
+section-support = Atbalsts
+support-none = Nav
+    .facts =
+        Jūs lidojat vieni
+support-wingman = Pārinieks
+    .facts =
+        MI pārinieks jūsu lidmašīnas tipā
+        Izpilda jūsu radio pavēles
+support-sead = SEAD grupa
+    .facts =
+        F-16 paceļas pirms jums
+        HARM pret SAM pozīcijām jūsu maršrutā
+support-both = Pārinieks + SEAD
+    .facts =
+        MI pārinieks un F-16 jums priekšā
+        HARM pret SAM pozīcijām jūsu maršrutā
+ff-title = Brīvais lidojums
+ff-summary = Nekur nav ienaidnieka spēku: tikai savējo lidmašīnas un vienības. Lidojiet, kur vēlaties.
+ff-objective = Ieteiktais maršruts: { $route }, tad atpakaļ uz { $base }.
 
 ## Laikapstākļi
 
@@ -196,6 +263,31 @@ aircraft-f16 =
         Daudzfunkcionāls iznīcinātājs
         Mach 2 klase, 9 g, ātra ruļļošanās
         F-16 kabīne ar RWR
+aircraft-f22 =
+    .facts =
+        Neredzamais gaisa pārākuma iznīcinātājs
+        Mach 2 klase, virsskaņas kreisēšana, 9 g
+        Iekšējie ieroču nodalījumi, vilces vektora vadība
+aircraft-fa18e =
+    .facts =
+        Daudzfunkcionāls iznīcinātājs, no aviācijas bāzeskuģiem
+        Mach 1,6 – 7,5 g
+        Stikla kabīne, skārienjutīgs UFC
+aircraft-ea18g =
+    .facts =
+        Elektroniskais uzbrukums, no aviobāzes kuģiem
+        Traucē ienaidnieka radarus triecienam
+        Divas sēdekļi: pilots un elektroniskās karadarbības virsnieks
+aircraft-f14 =
+    .facts =
+        Bāzeskuģa flotes aizsardzības iznīcinātājs, divi apkalpes locekļi viens aiz otra
+        Mach 1,9, mainīgas bultveidības spārni, Phoenix raķetes
+        Analoga kabīne, RIO radara ekrāni
+aircraft-a6 =
+    .facts =
+        Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus
+        Zemskaņas, 6,5 g, bez forsāžas
+        Analogā kabīne: VDI un radara ekrāni
 aircraft-tornado =
     .facts =
         Zemlidojuma triecienlidmašīna
@@ -226,6 +318,11 @@ aircraft-ah64 =
         Divvietīgs uzbrukuma helikopters
         Torņa lielgabals, Hellfire, Stinger
         Otrs spēlētājs var lidot kā šāvējs
+aircraft-mh60r =
+    .facts =
+        Pretzemūdeņu helikopters, no aviācijas bāzeskuģiem
+        Sonoboijas, iegremdējams sonārs, MAD, Mk 54
+        Otrs spēlētājs var būt sensoru operators
 
 ## Sadaļas un grupas
 
@@ -331,30 +428,14 @@ menu-download = LEJUPIELĀDĒT
         Galddatora spēle operētājsistēmām Windows, Linux un macOS
         Ar VR un daudzspēlētāju režīmu
         Steam Deck un Steam Frame: Linux AppImage
-web-play = SPĒLĒT PĀRLŪKĀ
-    .facts = Tieši šeit, nekas nav jāinstalē
-web-download-platforms = Windows, Linux un macOS, Steam Deck un Steam Frame
-web-download-version = Kāpēc lejupielādēt?
-web-gives-vr = VR
-    .why = Lidojiet VR ar jebkuru OpenXR saderīgu austiņu komplektu un Steam Frame
-web-gives-hotas = HOTAS
-    .why = Pilns atbalsts spēļu vadāmierīcēm, joystick, gāzes sviras un pedāļiem
-web-gives-multiplayer = Labāks daudzspēlētāju režīms
-    .why = Tiešs UDP savienojums ar serveriem mazākai aizkavei
-web-gives-server = Izveidojiet savu serveri
-    .why = Izveidojiet kopīgu kampaņu vai palaidiet dedicētu serveri
-web-gives-head-tracking = Galvas izsekošana
-    .why = TrackIR tipa sekotāji caur OpenTrack
-web-gives-tacview = Tacview
-    .why = Lidojumu ieraksti un telemetrija reāllaikā
-web-gives-keep = Paliek jums
-    .why = Ja vietne pazūd, jums paliek sava kopija
 menu-discord = DISCORD
     .facts =
         Lidojiet kopā, ziņojiet par kļūdām un dalieties ar misijām
         Sekojiet izstrādei
 menu-quit = IZIET
     .facts = Iziet uz darbvirsmu
+menu-quit-confirm = IZIET NO SPĒLES?
+    .text = Atpakaļ uz darbvirsmu.
 menu-version = VERSIJA { $version }
 
 ## Vienas misijas ekrāns
@@ -426,8 +507,6 @@ menu-terrain = Reljefs
         Reljefa augstums
         Klasisks: oriģinālās spēles līdzenā zeme (kalni paliek)
         Reālistisks: viļņoti pakalni un augstāki augstieni; zemes vienības, SAM vietas un piloti var tajos paslēpties
-web-github = GITHUB
-    .facts = Pirmkods
 aircraft-oh58 =
     .facts =
         Bruņots izlūkošanas helikopters, veikls
@@ -448,3 +527,29 @@ aircraft-ac130 =
         Uz sāniem šaujoša uguns atbalsta lidmašīna
         40 mm un 105 mm lielgabali, tēmēti ar konteineru
         Riņķojiet pa kreisi, lai lielgabali tēmētu
+
+menu-wind = Vējš
+wind-random = Nejaušs
+    .facts =
+        Atbilst laikapstākļiem: negaiss pūš visstiprāk
+        Mainās ar katru jaunu misiju
+wind-calm = Bezvējš
+    .facts =
+        0-3 kt
+        Mierīgs gaiss, spoguļgluda jūra
+wind-light = Vājš
+    .facts =
+        5-10 kt
+        Nelieli viļņi
+wind-moderate = Mērens
+    .facts =
+        12-18 kt, brāzmās līdz 25 kt
+        Baltas putu cekules, kuģi nedaudz šūpojas
+wind-strong = Stiprs
+    .facts =
+        20-30 kt, brāzmās līdz 45 kt
+        Turbulence zemā augstumā, viļņota jūra
+wind-gale = Vētra
+    .facts =
+        32-45 kt, brāzmās līdz 65 kt
+        Spēcīga turbulence, augsti viļņi, kustīgi aviobāzes kuģu klāji

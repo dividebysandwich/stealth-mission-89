@@ -57,8 +57,10 @@ fn calibre(gun: GroundGun, kind: GroundKind) -> Calibre {
     match gun {
         GroundGun::Tank => Calibre::Tank,
         GroundGun::Cannon => Calibre::Cannon,
-        // The Gepard's 35 mm; the Shilka's 23 mm.
-        GroundGun::Flak if kind == GroundKind::Gepard => Calibre::Cannon,
+        // The Gepard's 35 mm and the ZSU-57-2's 57 mm; the Shilka's 23 mm.
+        GroundGun::Flak if matches!(kind, GroundKind::Gepard | GroundKind::Zsu572) => {
+            Calibre::Cannon
+        }
         GroundGun::Flak => Calibre::Small,
     }
 }
@@ -131,6 +133,13 @@ pub fn ground_fire(
         false
     });
 
+    if rounds
+        .materials
+        .as_ref()
+        .is_some_and(|(m, _)| !crate::palette_material::current(&materials, m, &palette.globals))
+    {
+        rounds.materials = None;
+    }
     let (blue, red) = rounds
         .materials
         .get_or_insert_with(|| {

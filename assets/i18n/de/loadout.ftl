@@ -3,6 +3,7 @@
 loadout-none = Keine
 loadout-briefed = BRIEFING
     .facts = Die Außenlasten aus dem Missionsbriefing
+loadout-own = Deine eigene Bewaffnung: Sie kommt bei den nächsten Missionen dieser Art mit diesem Flugzeug wieder. { loadout-briefed } stellt die der Mission wieder her.
 loadout-clear = LEEREN
     .facts = Alle Aufhängepunkte leer
 loadout-done = FERTIG
@@ -14,6 +15,9 @@ loadout-out-of-stock = Für diese Mission nicht vorrätig
 loadout-mirror = Gleich auf beiden Seiten
     .facts = Belädt auch { $station }
 loadout-stores = Außenlasten
+loadout-realistic-f117 = Realistische F-117A-Bewaffnung
+loadout-stations = Stationen
+loadout-click-drawing = Oder eine Station auf der Zeichnung anklicken
 loadout-needs-equipment = Die Mission braucht ihre Kamera oder Sonderausrüstung
 
 ## Wofür jede Waffe dient (Waffentypen 0 bis 20)
@@ -154,7 +158,25 @@ hardpoint-f22-left-side-bay = Linker Seitenschacht (Sidewinder)
 hardpoint-f22-left-main-bay = Hauptschacht, linke Hälfte
 hardpoint-f22-right-main-bay = Hauptschacht, rechte Hälfte
 hardpoint-f22-right-side-bay = Rechter Seitenschacht (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, rechter Innenflügel
+hardpoint-fa18e-10-right-outer-wing = Station 10, rechter Außenflügel
+hardpoint-fa18e-11-right-wingtip = Station 11, rechte Flügelspitze
+hardpoint-a6-1-left-outer-wing = Station 1, linker Außenflügel
+hardpoint-a6-2-left-inner-wing = Station 2, linker Innenflügel
+hardpoint-a6-4-right-inner-wing = Station 4, rechter Innenflügel
+hardpoint-a6-5-right-outer-wing = Station 5, rechter Außenflügel
+hardpoint-f14-1a-left-shoulder = Station 1A, linke Schulterschiene
+hardpoint-f14-1b-left-glove = Station 1B, linker Flügelhandschuh-Pylon
+hardpoint-f14-2-left-nacelle = Station 2, linke Triebwerksgondel
+hardpoint-f14-3-left-front-tunnel = Station 3, vorderer Tunnel, links
+hardpoint-f14-4-left-rear-tunnel = Station 4, hinterer Tunnel, links
+hardpoint-f14-5-right-rear-tunnel = Station 5, hinterer Tunnel, rechts
+hardpoint-f14-6-right-front-tunnel = Station 6, vorderer Tunnel, rechts
+hardpoint-f14-7-right-nacelle = Station 7, rechte Triebwerksgondel
+hardpoint-f14-8b-right-glove = Station 8B, rechter Flügelhandschuh-Pylon
+hardpoint-f14-8a-right-shoulder = Station 8A, rechte Schulterschiene
 hardpoint-c5-hold = Frachtraum (Abwurfpaletten)
+hardpoint-ch47-cabin = Kabine (Fallschirmjäger)
 weapon-role-21 = Luft-Luft, Infrarot-Suchkopf, sehr kurze Reichweite
 employment-21 = Reichweite: 1-6 km, bei frontalem Anflug mehr
 loadout-none-in-stock = (nicht auf Lager)
@@ -162,9 +184,74 @@ loadout-empties = Leert Station { $stations } beim Beladen
 loadout-empties-two = Leert die Stationen { $first } und { $second } beim Beladen
 hardpoint-oh58-left-pylon = Linker Waffenträger
 hardpoint-oh58-right-pylon = Rechter Waffenträger
+hardpoint-mh60r-left-outer = Linke Außenstation (Hellfire-Werfer)
+hardpoint-mh60r-left-inner = Linke Innenstation
+hardpoint-mh60r-right-inner = Rechte Innenstation
 weapon-role-22 = MG-Behälter: wird wie die Bordkanone geschossen, entlang der Nase
 employment-22 = Reichweite: bis 1,5 km, 500 Schuss pro Behälter
 weapon-role-23 = Sensorgezündete Waffe: vierzig Skeets feuern auf die Fahrzeuge unter ihrem Muster
 employment-23 =
     Gelenkt zu dem beim Auslösen mit dem Zielbehälter markierten Punkt
     Auslösen: über der auf der SMS-Seite eingestellten Öffnungshöhe (500-3.000 ft)
+weapon-role-24 = Leichttorpedo: sinkt am Fallschirm, sucht unter Wasser und steuert ein U-Boot an
+employment-24 =
+    Programmiert auf der WPN-Seite des Sensoroperators: Kurs, Aktivierungsverzögerung, Suchmuster
+    Auslösen: über Wasser, unter 300 ft und 100 kt
+weapon-role-25 = Abstandsflugkörper gegen Landziele: fliegt zum Ziel, dann lenkt ihn der Pilot über das Suchkopfbild
+employment-25 =
+    Programmiert auf der SLAM-Seite: Reiseflughöhe, Suchkopfentfernung, primäres oder sekundäres Ziel
+    Reichweite: bis 250 km, vier gleichzeitig in der Luft
+weapon-role-26 = Gleitbombe: gleitet zum bezeichneten Punkt, Reichweite wächst mit Abwurfhöhe und Geschwindigkeit
+employment-26 =
+    Ziel: Punkt des Pods oder Bodenaufschaltung, sonst das Primärziel
+    Reichweite: etwa 20 km tief, bis 130 km aus großer Höhe; die Luftabwehr kann sie abschießen
+weapon-role-27 = Luftgestützter Täuschkörper: fliegt mit der Signatur eines Flugzeugs in die Luftabwehr und zieht ihre Flugkörper auf sich
+employment-27 =
+    Fliegt zum bezeichneten Punkt, dann geradeaus weiter, bis zu 10 Minuten
+    Für Ziele harmlos
+weapon-role-28 = Fallschirmjäger: ein Trupp Soldaten zum Absetzen über einem Ort, den sie einnehmen
+employment-28 =
+    Aus den Türen der C-5 (zwei Trupps) oder über die Rampe der CH-47 (ein Trupp) über der Absetzzone
+    Absprung zwischen 500 und 1500 ft über Grund, unter 150 kt; der Großteil eines Trupps muss in der Zone landen
+weapon-role-29 = Taktischer Störbehälter: drückt die gestörten Radare auf ihre Durchbrennreichweite herunter
+employment-29 =
+    Eingestellt auf der JAM-Seite: je Behälter ein Radar oder ein Sektor, ein oder aus
+    Stören macht dich aus größerer Entfernung sichtbar
+weapon-role-30 = Flugplatz-Angriffsbehälter: legt Krater-Bomblets und Panzerabwehrminen an Fallschirmen auf einen 500 m langen Streifen
+employment-30 =
+    Bleibt am Pylon und wirft zwei Sekunden lang ab; tief und im Horizontalflug über das Ziel fliegen
+    Aus höchstens 1000 ft über Grund; drei Krater sperren eine Piste, die Minen warten auf Fahrzeuge
+weapon-role-31 = Ungelenkte 70-mm-Raketen im Behälter: Paare oder Salven gegen Fahrzeuge und Truppen im Freien
+employment-31 =
+    Mit dem Raketenvisier (CCIP) zielen: es zeigt, wo eine jetzt abgefeuerte Rakete einschlägt
+    Drücken für ein Paar, halten für eine Salve; am besten aus flachem Sturzflug unter 4 km
+weapon-role-32 = Lasergelenkte 70-mm-Raketen: jede steuert auf den Laserpunkt des Zielbehälters
+employment-32 =
+    Den Zielbehälter auf das Ziel richten und in Flugrichtung feuern; sie drehen auf den Punkt ein
+    Bis 6 km; den Behälter bis zum Einschlag auf dem Ziel halten
+weapon-role-33 = 1000-lb-Freifallbombe
+weapon-role-34 = 2000-lb-Freifallbombe
+weapon-role-35 = Radarbekämpfungsrakete: Radare und SAM-Stellungen, auf kurze Entfernung
+employment-35 =
+    Reichweite: 9-20 km
+    Abschuss: 3.000-10.000 ft
+weapon-role-36 = Ungelenkte 127-mm-Raketen im Behälter: Paare oder Salven gegen Fahrzeuge und Truppen im Freien
+employment-36 =
+    Mit dem Raketenvisier (CCIP) zielen: es zeigt, wo eine jetzt abgefeuerte Rakete einschlägt
+    Drücken für ein Paar, halten für eine Salve; am besten aus flachem Sturzflug unter 6 km
+weapon-role-37 = Radarbekämpfungsrakete auf Sidewinder-Basis: Radare und SAM-Stellungen, vom Hubschrauber oder aus dem Tiefflug
+employment-37 =
+    Reichweite: 1-10 km
+    Unter 1.000 ft steigt sie hoch und stürzt sich von oben auf das Radar
+# AIM-54C Phoenix
+weapon-role-38 = Luft-Luft, radargelenkt, große Reichweite: bis zu sechs Ziele zugleich
+employment-38 =
+    Reichweite: 2-76 km, frontal weiter
+    Das Radar führt sie auf ihrer Spur; ihr eigener Suchkopf ab 10 nmi (PH ACT: ab der Schiene)
+# AIM-7M Sparrow
+weapon-role-39 = Luft-Luft, halbaktiver Radarsuchkopf, mittlere Reichweite
+employment-39 =
+    Reichweite: 1-31 km, frontal weiter
+    Die Einzelzielverfolgung des Radars bis zum Treffer halten
+loadout-wingman = ROTTENFLIEGER
+    .facts = Ein KI-Rottenflieger im selben Flugzeug mit denselben Waffen schließt nach dem Start auf; das Funkmenü (\) gibt ihm Befehle

@@ -19,6 +19,8 @@
 //!
 //! `SM89_SPIKE=<ms>` (with `SM89_PROFILE`): each frame slower than that logs its top spans
 //! (hitches: loading, switching views).
+//!
+//! The browser build takes them from its page's URL: `?profile=cpu,5s&spike=50`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
@@ -47,7 +49,7 @@ pub struct ProfileConfig {
 pub fn config() -> Option<ProfileConfig> {
     static CONFIG: OnceLock<Option<ProfileConfig>> = OnceLock::new();
     *CONFIG.get_or_init(|| {
-        let v = std::env::var("SM89_PROFILE").ok()?;
+        let v = setting("SM89_PROFILE", "profile")?;
         let v = v.trim();
         if v.is_empty() || v == "0" || v.eq_ignore_ascii_case("off") {
             return None;
@@ -102,6 +104,68 @@ impl Plugin for ProfilePlugin {
             }
         }
         app.insert_resource(Report::new(c)).add_systems(Last, report);
+        // With `SM89_SPIKE`: each pipeline as it is created (shader compiles are hitches).
+        if spike_ms().is_some()
+            && let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp)
+        {
+            render.add_systems(
+                bevy::render::Render,
+                log_new_pipelines.in_set(bevy::render::RenderSystems::Cleanup),
+            );
+        }
+    }
+}
+
+/// Logs the pipelines created since the last frame: label and shaders.
+fn log_new_pipelines(
+    cache: Res<bevy::render::render_resource::PipelineCache>,
+    mut seen: Local<Vec<bool>>,
+) {
+    use bevy::render::render_resource::{CachedPipelineState, PipelineDescriptor};
+    for (i, p) in cache.pipelines().enumerate() {
+        if seen.len() <= i {
+            seen.push(false);
+        }
+        if seen[i] || !matches!(p.state, CachedPipelineState::Ok(_)) {
+            continue;
+        }
+        seen[i] = true;
+        let path = |h: &Handle<bevy::shader::Shader>| {
+            h.path().map_or_else(|| format!("{:?}", h.id()), |p| p.to_string())
+        };
+        let (label, shaders) = match &p.descriptor {
+            PipelineDescriptor::RenderPipelineDescriptor(d) => (
+                d.label.clone(),
+                format!(
+                    "{} / {}; {:?} msaa {} {:?} defs {:?}",
+                    path(&d.vertex.shader),
+                    d.fragment.as_ref().map_or_else(|| "-".to_string(), |f| path(&f.shader)),
+                    d.primitive.topology,
+                    d.multisample.count,
+                    d.fragment
+                        .as_ref()
+                        .and_then(|f| f.targets.first().cloned().flatten())
+                        .map(|t| t.format),
+                    d.fragment.as_ref().map(|f| {
+                        f.shader_defs
+                            .iter()
+                            .filter_map(|d| match d {
+                                bevy::shader::ShaderDefVal::Bool(n, true) => Some(n.clone()),
+                                _ => None,
+                            })
+                            .filter(|n| {
+                                n.starts_with("PALETTE")
+                                    || n.contains("DOT")
+                                    || n.contains("VERTEX")
+                                    || n.contains("OCEAN")
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                ),
+            ),
+            PipelineDescriptor::ComputePipelineDescriptor(d) => (d.label.clone(), path(&d.shader)),
+        };
+        info!("pipeline {i} ready: {} ({shaders})", label.as_deref().unwrap_or("-"));
     }
 }
 
@@ -152,7 +216,22 @@ static FRAME: LazyLock<Mutex<HashMap<Arc<str>, Duration>>> = LazyLock::new(Defau
 /// `SM89_SPIKE=<ms>`: frames slower than this log their top spans.
 fn spike_ms() -> Option<f32> {
     static MS: OnceLock<Option<f32>> = OnceLock::new();
-    *MS.get_or_init(|| std::env::var("SM89_SPIKE").ok()?.parse().ok())
+    *MS.get_or_init(|| setting("SM89_SPIKE", "spike")?.parse().ok())
+}
+
+/// The environment variable `var`; in the browser the page's URL parameter `param`
+/// (`?profile=cpu,5s&spike=50`), its log in the browser's console.
+fn setting(var: &str, param: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = var;
+        crate::multiplayer_menu::page_parameter(param)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = param;
+        std::env::var(var).ok()
+    }
 }
 
 /// Per span: its report label and when it was entered.
@@ -456,4 +535,70 @@ fn report(
     r.since = now;
     r.frames.clear();
     r.passes.clear();
+}
+
+/// `SM89_ASSETS=<seconds>`: every so often the log gets the number of entities and of each
+/// kind of asset (memory that keeps growing: what piles up).
+pub fn assets_interval() -> Option<f32> {
+    setting("SM89_ASSETS", "assets")?.parse().ok().filter(|s: &f32| *s > 0.0)
+}
+
+pub struct AssetsLogPlugin(pub f32);
+
+impl Plugin for AssetsLogPlugin {
+    fn build(&self, app: &mut App) {
+        let every = self.0;
+        app.add_systems(Last, move |world: &mut World, mut last: Local<Option<f64>>| {
+            let now = world.resource::<Time<Real>>().elapsed_secs_f64();
+            if last.is_some_and(|l| now - l < every as f64) {
+                return;
+            }
+            *last = Some(now);
+            log_assets(world, now);
+        });
+    }
+}
+
+fn log_assets(world: &World, now: f64) {
+    use crate::cockpit3d::hud_glass::{HmdMaterial, HudGlassMaterial};
+    fn n<A: Asset>(world: &World) -> usize {
+        world.get_resource::<Assets<A>>().map_or(0, |a| a.len())
+    }
+    let image_bytes: usize = world
+        .get_resource::<Assets<Image>>()
+        .map_or(0, |a| a.iter().map(|(_, i)| i.data.as_ref().map_or(0, |d| d.len())).sum());
+    // glibc's heap (`dev` builds; the others use mimalloc): bytes in use (live allocations)
+    // against bytes held from the system.
+    #[cfg(all(feature = "dev", target_os = "linux", target_env = "gnu"))]
+    {
+        // SAFETY: mallinfo2 only reads the allocator's counters.
+        let m = unsafe { libc::mallinfo2() };
+        info!(
+            "heap at {now:.0} s: in use {} MB, held {} MB (mmapped {} MB), free in arenas {} MB",
+            (m.uordblks + m.hblkhd) >> 20,
+            (m.arena + m.hblkhd) >> 20,
+            m.hblkhd >> 20,
+            m.fordblks >> 20,
+        );
+    }
+    info!(
+        "assets at {now:.0} s: entities {}, meshes {}, images {} ({} MB in RAM), \
+         palette materials {}, cockpit materials {}, standard materials {}, particle {}, trail {}, \
+         rotor {}, HUD glass {}, HMD {}, shader buffers {}, gltf {}, audio {}",
+        world.entities().len(),
+        n::<Mesh>(world),
+        n::<Image>(world),
+        image_bytes / (1 << 20),
+        n::<crate::palette_material::PaletteMaterial>(world),
+        n::<crate::cockpit3d::CockpitMaterial>(world),
+        n::<StandardMaterial>(world),
+        n::<crate::explosions::ParticleMaterial>(world),
+        n::<crate::trails::TrailMaterial>(world),
+        n::<crate::rotor_blur::RotorMaterial>(world),
+        n::<HudGlassMaterial>(world),
+        n::<HmdMaterial>(world),
+        n::<bevy::render::storage::ShaderBuffer>(world),
+        n::<bevy::gltf::Gltf>(world),
+        n::<AudioSource>(world),
+    );
 }

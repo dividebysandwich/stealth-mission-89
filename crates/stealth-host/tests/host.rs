@@ -36,8 +36,14 @@ fn two_players(code: &str) {
         wing,
         "the same name is the same player"
     );
-    let flown: Vec<u32> =
-        host.state.board.iter().filter(|o| !o.kind.ai_flown()).map(|o| o.id).collect();
+    // (Not the new sites' cargo: a helicopter's.)
+    let flown: Vec<u32> = host
+        .state
+        .board
+        .iter()
+        .filter(|o| !o.kind.ai_flown() && o.kind != stealth_campaign::MissionKind::Logistics)
+        .map(|o| o.id)
+        .collect();
     assert!(flown.len() >= 2, "{:?}", host.state.board);
     let mut inputs: Vec<(u8, PlayerState)> = Vec::new();
     for (p, &offer, aircraft) in [(me, &flown[0], Aircraft::F117), (wing, &flown[1], Aircraft::F16)]
@@ -118,7 +124,8 @@ fn friendly_air_defences_stand_from_the_start() {
 }
 
 /// The enemy's offensive played out in the simulation: its raid and its insertion end one way
-/// or the other (the strike aircraft bomb or are stopped, the Hinds land or are shot down).
+/// or the other (the strike aircraft bomb, are stopped or called off with their target gone, the
+/// Hinds land or are shot down, or find the garrison still holding the place).
 #[test]
 fn the_enemy_offensive_plays_out() {
     use stealth_campaign::{InsertionState, RaidState, Side, tuning};
@@ -139,8 +146,9 @@ fn the_enemy_offensive_plays_out() {
         let raid = host.state.raids.first().map(|r| r.state);
         let ins = host.state.insertions.iter().find(|i| i.side == Side::Red).map(|i| i.state);
         let done = |s: Option<bool>| s == Some(true);
-        if done(raid.map(|r| matches!(r, RaidState::Hit | RaidState::Repelled)))
-            && done(ins.map(|i| matches!(i, InsertionState::Captured | InsertionState::Failed)))
+        if done(
+            raid.map(|r| matches!(r, RaidState::Hit | RaidState::Repelled | RaidState::CalledOff)),
+        ) && done(ins.map(|i| matches!(i, InsertionState::Captured | InsertionState::Failed)))
         {
             return;
         }
@@ -167,6 +175,92 @@ fn a_campaign_keeps_its_rules() {
     old.rules = None;
     let easy = Rules { no_crashes: true, ..Default::default() };
     assert_eq!(Host::resume(old, &data, easy).unwrap().rules, easy);
+}
+
+/// The real F-117A, chosen for one sortie or by the campaign's rule: two bays without the
+/// air-to-air missiles in its briefing, only for the F-117A.
+#[test]
+fn a_sortie_briefs_the_real_f117() {
+    use stealth_campaign::{MissionKind, Progress, Sortie};
+    use stealth_mission::Plane;
+    let data = theater::game_data().unwrap();
+    for rule in [false, true] {
+        let rules = Rules { realistic_weapons: rule, ..Default::default() };
+        let mut host = Host::new(setup("central_europe"), &data, rules).unwrap();
+        host.state.tick(0.1, &stealth_campaign::WorldView::default(), &[]);
+        for chosen in [false, true] {
+            for aircraft in [Aircraft::F117, Aircraft::F16] {
+                for kind in [MissionKind::Recon, MissionKind::Strike] {
+                    let offer = host.state.board.iter().find(|o| o.kind == kind).cloned().unwrap();
+                    let sortie = Sortie {
+                        id: 1,
+                        base: offer.base,
+                        offer,
+                        aircraft,
+                        started: 0.0,
+                        progress: Progress::default(),
+                        flight: 0,
+                        position: 0,
+                        crew: Vec::new(),
+                        realistic: chosen,
+                    };
+                    let m = stealth_host::glue::sortie_mission(&host.mission, &host.state, &sortie);
+                    let real = (rule || chosen) && aircraft == Aircraft::F117;
+                    assert_eq!(
+                        m.settings.plane,
+                        if real { Plane::Lockheed } else { Plane::Fictional }
+                    );
+                    assert_eq!(m.loadout.usable_bays, if real { 2 } else { 4 });
+                    let weapons: Vec<_> = m
+                        .loadout
+                        .bays
+                        .iter()
+                        .take(m.loadout.usable_bays)
+                        .map(|b| b.weapon)
+                        .collect();
+                    let expected = match (kind, real) {
+                        (MissionKind::Recon, true) => vec![16, 2],
+                        (MissionKind::Recon, false) => vec![16, 0, 2, 0],
+                        (_, true) => vec![6, 8],
+                        (_, false) => vec![6, 8, 6, 0],
+                    };
+                    assert_eq!(
+                        weapons, expected,
+                        "{aircraft:?} {kind:?} rule={rule} chosen={chosen}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Taking an F-117A sortie with the real loadout: two bays and no cannon in the simulation,
+/// the choice kept on the sortie (an F-16 ignores it).
+#[test]
+fn a_real_f117_sortie_flies_without_a_cannon() {
+    use stealth_campaign::MissionKind;
+    let setup = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(setup.theater, &setup.theater_code).unwrap();
+    for (aircraft, realistic) in
+        [(Aircraft::F117, false), (Aircraft::F117, true), (Aircraft::F16, true)]
+    {
+        let mut host = Host::new(setup.clone(), &data, Rules::default()).unwrap();
+        let mut sim = host.new_sim(&sim_data);
+        host.begin(&mut sim);
+        host.tick(&mut sim, 0.1, &[]);
+        let offer = host.state.board.iter().find(|o| o.kind == MissionKind::Recon).unwrap().id;
+        let stations =
+            if realistic { vec![(16, 1), (2, 1)] } else { vec![(16, 1), (0, 1), (2, 1), (0, 1)] };
+        let stores = stealth_host::Stores { stations: stations.clone(), select: 0, realistic };
+        host.take_mission(&mut sim, PlayerId(0), offer, None, aircraft, Some(stores)).unwrap();
+        let real = realistic && aircraft == Aircraft::F117;
+        assert_eq!(host.state.sortie(PlayerId(0)).unwrap().realistic, real);
+        if aircraft == Aircraft::F117 {
+            assert_eq!(sim.bays().0, stations.as_slice());
+            assert_eq!(sim.has_gun(), !real);
+        }
+    }
 }
 
 /// A drone wave over Ukraine played out in the simulation: the drones dive into their target
@@ -218,6 +312,7 @@ fn a_sortie_briefs_its_own_target() {
             flight: 0,
             position: 0,
             crew: Vec::new(),
+            realistic: false,
         }
     };
     let cap =
@@ -330,6 +425,7 @@ fn an_ai_helicopter_brings_a_requested_resupply() {
         stock: 0,
         stock2: 0,
         stock3: 0,
+        stock4: 0,
     }]);
     host.station(&mut sim, me, StationCmd::Man { unit: k as u16 }).unwrap();
     host.station(&mut sim, me, StationCmd::RequestResupply).unwrap();
@@ -399,6 +495,7 @@ fn an_empty_stockpile_orders_a_resupply() {
         stock: 1,
         stock2: 0,
         stock3: 0,
+        stock4: 0,
     }]);
     let l = sim.battery_launchers(radar)[0];
     sim.units_mut()[l].rounds = 0;
@@ -453,6 +550,7 @@ fn a_sortie_briefs_its_own_base_and_fuel() {
                     flight: 0,
                     position: 0,
                     crew: Vec::new(),
+                    realistic: false,
                 };
                 let m = stealth_host::glue::sortie_mission(generated, &host.state, &s);
                 let b = &m.briefing;
@@ -587,6 +685,120 @@ fn an_ai_helicopter_supplies_a_designated_gepard_site() {
         let u = again.units()[k];
         u.kind == GroundKind::Gepard && again.aaa_blue(k) && (u.x, u.y) == (g.x, g.y)
     }));
+}
+
+/// A player hooks the crate for a new Gepard site under his UH-60 and leaves the helicopter to
+/// the AI on the way: it flies on from where it is with the crate still slung, sets it down by
+/// the site's helipad and the site is built (it neither turns home nor loses the crate).
+#[test]
+fn a_helicopter_left_to_the_ai_delivers_its_slung_crate() {
+    use stealth_campaign::{
+        CampaignEvent, CrateState, DefenceKind, LeftCargo, MissionKind, Objective, Side,
+    };
+    let code = "central_europe";
+    let s = setup(code);
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, code).unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 0.1, &[]);
+    let me = PlayerId(0);
+    let aaa = stealth_host::glue::world_view(&sim).units;
+    let base = host
+        .state
+        .places
+        .iter()
+        .find(|p| p.owner == Side::Blue && p.airfield.is_some())
+        .map(|p| (p.x, p.y))
+        .unwrap();
+    // A few kilometres out, so the hand-over happens on the way.
+    let (x, y) = (60..200)
+        .flat_map(|r| (0..16).map(move |k| (r, k)))
+        .map(|(r, k)| {
+            let t = k as f64 / 16.0 * std::f64::consts::TAU;
+            (
+                base.0 + (t.cos() * r as f64 * 32.0) as i32,
+                base.1 + (t.sin() * r as f64 * 32.0) as i32,
+            )
+        })
+        .find(|&(x, y)| host.state.deploy_refusal(x, y, DefenceKind::Gepard, &aaa).is_none())
+        .expect("a free spot");
+    host.designate_site(&mut sim, me, x, y, DefenceKind::Gepard).unwrap();
+    host.state.board_at = f64::MIN;
+    host.tick(&mut sim, 0.1, &[]);
+    let offer = host
+        .state
+        .board
+        .iter()
+        .find(|o| o.kind == MissionKind::Logistics)
+        .cloned()
+        .expect("a cargo offer");
+    let Objective::Logistics { site, leg } = offer.objective else { panic!() };
+    let ev = host.take_mission(&mut sim, me, offer.id, None, Aircraft::UH60, None).unwrap();
+    let mut st = ev
+        .iter()
+        .find_map(|e| match e {
+            HostEvent::SortieStarted { start, .. } => Some(start.clone()),
+            _ => None,
+        })
+        .expect("sortie started");
+    // In the air over its base, with the crate hooked.
+    st.altitude = 300;
+    st.on_ground = false;
+    st.gear_up = true;
+    st.velocity = 40 * 27;
+    for _ in 0..30 {
+        let ev = sim.step_pilots(&[(me.0, st.clone())], 15);
+        host.tick(&mut sim, 1.0 / 15.0, &ev);
+    }
+    host.hook_crate(&mut sim, me, site, leg).unwrap();
+    assert_eq!(host.state.deployment(site).unwrap().crate_state(leg), CrateState::Carried(me));
+    let out = host.leave_aircraft(&mut sim, me).unwrap();
+    let tag = out
+        .iter()
+        .find_map(|e| match e {
+            HostEvent::Campaign(CampaignEvent::CargoLeft { tag, cargo, hooked, .. }) => {
+                assert!(
+                    matches!(cargo, LeftCargo::Site { id, leg: l, .. } if *id == site && *l == leg)
+                );
+                assert!(*hooked);
+                Some(*tag)
+            }
+            _ => None,
+        })
+        .expect("left as a cargo run");
+    assert!(host.state.sortie(me).is_none());
+    let i = (0..sim.flights().len())
+        .find(|&i| sim.campaign_flight(i).is_some_and(|f| f.tag == tag))
+        .expect("its helicopter");
+    let run = sim.campaign_flight(i).and_then(|f| f.supply).expect("a cargo run");
+    assert!(run.hooked && run.pickup.is_none() && !run.delivered);
+    let at = (sim.flights()[i].wx, sim.flights()[i].wy);
+    assert_eq!(at, (st.x, 0x10_0000 - st.y), "from where he left it");
+    let d = host.state.deployment(site).unwrap();
+    assert!(d.ai.contains(&(leg, tag)) && !d.crate_waiting(leg));
+    let mut built = false;
+    for _ in 0..15 * 1200 {
+        let ev = sim.step_pilots(&[], 15);
+        let mut ev2 = host.take_sim_events(&mut sim);
+        ev2.extend(ev);
+        for e in host.tick(&mut sim, 1.0 / 15.0, &ev2) {
+            match e {
+                HostEvent::Campaign(CampaignEvent::SiteBuilt { id, .. }) if id == site => {
+                    built = true
+                }
+                HostEvent::Campaign(CampaignEvent::CargoLaunched { .. }) => {
+                    panic!("its crate went back to the base")
+                }
+                _ => {}
+            }
+        }
+        if built {
+            break;
+        }
+    }
+    assert!(built, "{:?}", host.state.deployment(site));
 }
 
 /// A player designates a NASAMS site and fast-tracks it: its Sentinel radar and three
@@ -748,7 +960,11 @@ fn a_sortie_takes_its_stores_out_of_its_base() {
     let o = host.state.board.iter().find(|o| !o.kind.ai_flown()).unwrap().clone();
     let base = o.base;
     let before = host.state.available(base, Munition::Aim120);
-    let stores = stealth_host::Stores { stations: vec![(1, 4), (0, 2), (-1, 0)], select: 0 };
+    let stores = stealth_host::Stores {
+        stations: vec![(1, 4), (0, 2), (-1, 0)],
+        select: 0,
+        ..Default::default()
+    };
     host.take_mission(&mut sim, PlayerId(0), o.id, None, Aircraft::F16, Some(stores.clone()))
         .unwrap();
     assert_eq!(host.state.available(base, Munition::Aim120), before - 4);
@@ -808,4 +1024,481 @@ fn a_cargo_aircraft_flies_munitions_from_the_production_base() {
     assert!(landed, "it landed");
     assert!(!host.state.cargo_lost.contains(&tag));
     assert_eq!(host.state.available(to, Munition::Pac3), 12, "half a full stock delivered");
+}
+
+/// The guns, MANPADS teams and garrisons stand on land: round the places of a campaign
+/// (coastal towns, towns on rivers) and round a single mission's targets (ships too).
+#[test]
+fn air_defences_stand_on_land() {
+    use stealth_mission::{MissionKind, MissionSettings, Seed};
+    let data = theater::game_data().unwrap();
+    let mut ships = 0;
+    for code in ["persian_gulf", "north_cape", "cuba", "ukraine", "gulf_of_finland", "suwalki"] {
+        let s = CampaignSetup { roe: 2, ..setup(code) };
+        let index = s.theater;
+        let sim_data = theater::sim_data(index, code).unwrap();
+        let mut host = Host::new(s, &data, Rules::default()).unwrap();
+        let mut sim = host.new_sim(&sim_data);
+        host.begin(&mut sim);
+        let live = sim.units().iter().filter(|u| !u.destroyed).count();
+        assert!(live > 50, "{code}: {live} units");
+        for u in sim.units().iter().filter(|u| !u.destroyed) {
+            assert_eq!(host.state.terrain.is_water(u.x, u.y), Some(false), "{code}: {u:?}");
+        }
+        // Single missions, among them ships to strike or photograph.
+        let th = std::sync::Arc::new(data.theaters[index].clone());
+        for seed in 0..40u16 {
+            let ms = MissionSettings {
+                theater: index,
+                roe: (seed % 3) as u8,
+                kind: MissionKind::Strike,
+                ..Default::default()
+            };
+            let m = stealth_mission::generate(&data, &ms, Seed::Srand(seed)).unwrap();
+            ships += (m.primary.weapon_class == 12) as i32;
+            let opts = stealth_sim::SimOptions { air_defence: true, ..Default::default() };
+            let t = th.clone();
+            let water = stealth_sim::aaa::Water::new(move |x, y| t.is_water(x, y));
+            let sim = stealth_sim::Sim::with_water(&sim_data, &m, opts, water);
+            for u in sim.units() {
+                assert!(!th.is_water(u.x, u.y), "{code} seed {seed}: {u:?}");
+            }
+        }
+    }
+    assert!(ships > 0, "no ship targets");
+}
+
+/// Coop players taking off from one carrier start on different catapults, held for the launch.
+#[test]
+fn coop_players_take_different_catapults() {
+    use stealth_campaign::SiteKind;
+    use stealth_sim::catapult::{Phase, from_report};
+    let code = "persian_gulf";
+    let s = setup(code);
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, code).unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 0.1, &[]);
+    let carrier = host
+        .state
+        .player_bases()
+        .into_iter()
+        .find(|&b| host.state.site(b).is_some_and(|s| s.kind == SiteKind::Carrier))
+        .expect("a carrier");
+    let wing = host.join(&mut sim, "Wingman", |_| true).unwrap();
+    let offers: Vec<u32> =
+        host.state.board.iter().filter(|o| !o.kind.ai_flown()).map(|o| o.id).collect();
+    let mut cats = Vec::new();
+    for (p, offer) in [(PlayerId(0), offers[0]), (wing, offers[1])] {
+        let ev = host.take_mission(&mut sim, p, offer, Some(carrier), Aircraft::F16, None).unwrap();
+        let start = ev
+            .iter()
+            .find_map(|e| match e {
+                HostEvent::SortieStarted { player, start, .. } if *player == p => {
+                    Some(start.clone())
+                }
+                _ => None,
+            })
+            .expect("sortie started");
+        let (cat, phase) = from_report(start.catapult).expect("on a catapult");
+        assert_eq!(phase, Phase::Tension);
+        let pose = sim.catapult(carrier as usize, cat);
+        assert_eq!((start.x, start.y), (pose.east.round() as i32, pose.north.round() as i32));
+        assert_eq!(start.heading, pose.heading);
+        cats.push(cat);
+    }
+    assert_ne!(cats[0], cats[1], "both on catapult {}", cats[0]);
+}
+
+/// The campaign and the simulation agree on the wingmen's tag.
+#[test]
+fn wingman_tags_agree() {
+    assert_eq!(stealth_campaign::WING_TAG, stealth_sim::wingman::WING_TAG);
+}
+
+/// A player taking a wingman along draws its stores from his base's stock too, and the
+/// wingman joins him once he is up.
+#[test]
+fn a_wingman_draws_its_stores_from_the_base() {
+    let (mut host, mut sim) = central_europe();
+    let p = PlayerId(0);
+    let o = host.state.board.iter().find(|o| !o.kind.ai_flown()).unwrap().clone();
+    let stores = stealth_host::Stores {
+        stations: vec![(1, 2), (0, 2), (-1, 0)],
+        select: 0,
+        ..Default::default()
+    };
+    let before = host.state.available(o.base, stealth_campaign::Munition::Aim120);
+    host.take_mission(&mut sim, p, o.id, None, Aircraft::F16, Some(stores)).unwrap();
+    host.take_wingman(&mut sim, p, Aircraft::F16).unwrap();
+    let after = host.state.available(o.base, stealth_campaign::Munition::Aim120);
+    assert_eq!(before - after, 4, "his two and the wingman's two");
+    assert!(sim.wingman_pending(p.0));
+}
+
+/// An Iskander strike on Ukraine plays out under the logistics rules: the enemy posts an
+/// Iskander site, Mi-24s fly its loads in from a red airfield, the built site's TEL is on the
+/// board; the next strike's TEL drives out from the site with missiles from the site's supply
+/// base, its hunt goes on the board while it prepares, it fires, and the missiles come down or
+/// are shot down.
+#[test]
+fn an_iskander_strike_plays_out() {
+    use stealth_campaign::missile_strikes::{StrikeMissile, StrikeState};
+    use stealth_campaign::{DefenceKind, Munition, Objective, Side, dist};
+    let s = setup("ukraine");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "ukraine").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.state.iskander_at = -1e7;
+    host.state.kh101_at = 1e9;
+    host.tick(&mut sim, 0.1, &[]);
+    let site = host
+        .state
+        .deployments
+        .iter()
+        .find(|d| d.kind == DefenceKind::IskanderSite)
+        .cloned()
+        .expect("an Iskander site posted");
+    assert_eq!(site.side(), Side::Red);
+    assert!(host.state.missile_strikes.is_empty(), "a strike without a site");
+    let base = site.base.expect("a red supply base");
+    assert_eq!(host.state.owner(base), Some(Side::Red));
+    // Not the players' cargo to fly.
+    assert!(
+        !host
+            .state
+            .board
+            .iter()
+            .any(|o| matches!(o.objective, Objective::Logistics { site: id, .. } if id == site.id)),
+        "the enemy's cargo on the friendly board"
+    );
+    let stock = host.state.available(base, Munition::Iskander);
+    let (mut hinds, mut site_hunted, mut tel_hunted, mut warned) = (0, false, false, false);
+    let mut seen_tags = Vec::new();
+    for _ in 0..15 * 60 * 60 * 6 {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        for (i, u) in sim.flights().iter().enumerate() {
+            let Some(f) = sim.campaign_flight(i) else { continue };
+            if f.supply.is_some() && !f.blue && !seen_tags.contains(&f.tag) {
+                assert_eq!(u.spec, 16, "the enemy's cargo helicopter is a Mi-24");
+                seen_tags.push(f.tag);
+                hinds += 1;
+            }
+        }
+        let built = host.state.deployment(site.id).is_some_and(|d| d.built && d.seen);
+        if built && !site_hunted {
+            site_hunted = host.state.board.iter().any(
+                |o| matches!(o.objective, Objective::Battery { battery, .. } if battery == site.id),
+            );
+            // Its first strike is due.
+            host.state.iskander_at = -1e7;
+        }
+        tel_hunted |= host.state.board.iter().any(|o| {
+            matches!(o.objective, Objective::Battery { battery, .. }
+                if host.state.missile_strike(battery).is_some())
+        });
+        warned |= host.state.log.iter().any(|l| format!("{:?}", l.text).contains("cl-tbm-launch"));
+        if let Some(s) = host
+            .state
+            .missile_strikes
+            .iter()
+            .find(|s| s.missile == StrikeMissile::Iskander && s.state == StrikeState::Ended)
+        {
+            assert!(hinds >= 1, "no Mi-24 flew the site's cargo");
+            assert!(site_hunted, "the built site not on the board");
+            assert!(tel_hunted, "no TEL hunt on the board");
+            assert!(warned || s.hits + s.down < s.count, "no launch warning");
+            assert!(dist(s.from.0 - site.x, s.from.1 - site.y) == 0, "the TEL not from its site");
+            assert_eq!(s.base, base);
+            let left = host.state.available(base, Munition::Iskander);
+            assert!(left + s.count as u32 <= stock + 1, "missiles not drawn: {stock} -> {left}");
+            return;
+        }
+    }
+    panic!("{:?} {:?}", host.state.missile_strikes, host.state.deployment(site.id));
+}
+
+/// A Kh-101 raid on Ukraine plays out: the Tu-95 flies to its launch point, the missiles are
+/// announced, and they come down or are shot down.
+#[test]
+fn a_kh101_strike_plays_out() {
+    use stealth_campaign::missile_strikes::{StrikeMissile, StrikeState};
+    let s = setup("ukraine");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "ukraine").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.state.iskander_at = 1e9;
+    host.state.kh101_at = -1e7;
+    let mut inbound = false;
+    for _ in 0..15 * 60 * 120 {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        inbound |= host
+            .state
+            .missile_strikes
+            .iter()
+            .any(|s| matches!(s.state, StrikeState::Inbound { .. }));
+        if let Some(s) = host
+            .state
+            .missile_strikes
+            .iter()
+            .find(|s| s.missile == StrikeMissile::Kh101 && s.state == StrikeState::Ended)
+        {
+            assert!(inbound, "never fired: {s:?}");
+            assert_eq!(s.hits + s.down, s.count, "{s:?}");
+            return;
+        }
+    }
+    panic!("{:?}", host.state.missile_strikes);
+}
+
+/// On Ukraine the war posts a friendly FP-7 launch site well clear of the airfields; built, it
+/// sets up and fires at the enemy's military targets, its missiles coming down or shot down.
+#[test]
+fn a_launch_site_is_built_and_fires() {
+    use stealth_campaign::missile_strikes::{StrikeMissile, StrikeState};
+    use stealth_campaign::{DefenceKind, SiteKind, dist, tuning};
+    let s = setup("ukraine");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "ukraine").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.state.iskander_at = 1e9;
+    host.state.kh101_at = 1e9;
+    host.tick(&mut sim, 0.1, &[]);
+    let d = host
+        .state
+        .deployments
+        .iter()
+        .find(|d| d.kind == DefenceKind::Fp7Site)
+        .cloned()
+        .expect("an FP-7 site posted");
+    assert!(d.by.is_none());
+    assert!(
+        host.state.sites.iter().filter(|s| s.kind == SiteKind::Airfield).all(|s| dist(
+            s.x - d.x,
+            s.y - d.y
+        )
+            >= tuning::LAUNCH_SITE_AIRFIELD_CLEAR),
+        "too near an airfield"
+    );
+    host.fast_track_site(&mut sim, PlayerId(0), d.id).unwrap();
+    let mut fired = false;
+    for _ in 0..15 * 60 * 40 {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        let strikes = &host.state.missile_strikes;
+        fired |= strikes
+            .iter()
+            .any(|s| s.site == Some(d.id) && matches!(s.state, StrikeState::Inbound { .. }));
+        if let Some(s) = strikes
+            .iter()
+            .find(|s| s.missile == StrikeMissile::Fp7 && s.state == StrikeState::Ended)
+        {
+            assert!(fired);
+            assert_eq!(s.hits + s.down, s.count, "{s:?}");
+            return;
+        }
+    }
+    panic!("{:?}", host.state.missile_strikes);
+}
+
+fn ukraine() -> (Host, stealth_sim::Sim) {
+    let s = setup("ukraine");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "ukraine").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 0.1, &[]);
+    (host, sim)
+}
+
+fn airfield(host: &Host, name: &str) -> stealth_campaign::ObjectId {
+    host.state
+        .sites
+        .iter()
+        .find(|s| s.kind == stealth_campaign::SiteKind::Airfield && s.name == name)
+        .unwrap()
+        .object
+}
+
+/// A red base on R-280 runs low: a truck convoy drives from Rostov and delivers.
+#[test]
+fn a_supply_convoy_drives_munitions_to_taganrog() {
+    use stealth_campaign::Munition;
+    let (mut host, mut sim) = ukraine();
+    let to = airfield(&host, "Taganrog");
+    // Something it keeps and the production base has made.
+    let p = host.state.production_base(stealth_campaign::Side::Red).unwrap();
+    let m = *Munition::of_side(stealth_campaign::Side::Red)
+        .iter()
+        .find(|&&m| host.state.full_stock(to, m) >= 4.0 && host.state.available(p, m) >= 4)
+        .expect("a munition to bring");
+    let n = host.state.available(to, m);
+    host.state.draw(to, m, n);
+    // Fast trucks (a test aid): the 40 km take a few minutes.
+    sim.set_convoy_speed(200.0);
+    let mut tag = None;
+    let mut arrived = None;
+    let mut trucks_seen = 0;
+    for _ in 0..30 * 60 * 15 {
+        let ev = sim.step_pilots(&[], 15);
+        let mut all = host.take_sim_events(&mut sim);
+        all.extend(ev);
+        for e in &all {
+            if let stealth_sim::SimEvent::SupplyConvoyArrived { tag: t, trucks } = e.event
+                && Some(t) == tag
+            {
+                arrived = Some(trucks);
+            }
+        }
+        host.tick(&mut sim, 1.0 / 15.0, &all);
+        if tag.is_none() {
+            tag = host
+                .state
+                .cargo_runs
+                .iter()
+                .find(|r| r.to == to && r.road.is_some())
+                .map(|r| r.tag);
+        }
+        trucks_seen =
+            trucks_seen.max(sim.units().iter().filter(|u| u.kind.truck() && !u.destroyed).count());
+        if arrived.is_some() {
+            break;
+        }
+    }
+    tag.expect("a supply convoy was scheduled");
+    assert_eq!(arrived, Some(3), "all three trucks got there");
+    assert!(trucks_seen >= 3);
+    assert!(host.state.available(to, m) > 0, "delivered");
+    assert!(
+        host.state.cargo_runs.iter().all(|r| r.to != to || r.road.is_none() || Some(r.tag) != tag)
+    );
+}
+
+/// The Kerch bridge's road arch brought down cuts the road for the campaign.
+#[test]
+fn the_kerch_road_arch_down_cuts_the_road() {
+    let (mut host, mut sim) = ukraine();
+    let net = host.state.road_net().unwrap().clone();
+    let edge = net.edges.iter().position(|e| e.arch.is_some()).unwrap();
+    let (x, y, shape) = net.edges[edge].arch.unwrap();
+    sim.wreck_tile_at(shape, [x, y]);
+    let ev = host.take_sim_events(&mut sim);
+    assert!(ev.iter().any(|e| matches!(e.event, stealth_sim::SimEvent::TileDestroyed(_))));
+    host.tick(&mut sim, 1.0 / 15.0, &ev);
+    assert_eq!(host.state.cut_roads, [edge]);
+}
+
+/// The strategic facilities stand in the simulation as buildings; one destroyed there is out of
+/// action in the campaign, and stands again when its days are up.
+#[test]
+fn facilities_stand_fall_and_are_rebuilt() {
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let n = host.state.facilities.len();
+    assert!(n >= 10, "{n} facilities");
+    let buildings = sim.units().iter().filter(|u| u.kind.structure()).count();
+    assert_eq!(buildings, n);
+    for f in &host.state.facilities {
+        let k = host.facility_unit(f.id).unwrap();
+        let u = sim.units()[k];
+        assert_eq!((u.x, u.y), (f.x, f.y));
+        assert_eq!(sim.aaa_blue(k), host.state.facility_side(f) == stealth_campaign::Side::Blue);
+    }
+    let f = host
+        .state
+        .facilities_of(stealth_campaign::Side::Red, stealth_campaign::FacilityKind::PowerPlant)
+        .next()
+        .unwrap()
+        .clone();
+    let k = host.facility_unit(f.id).unwrap();
+    sim.set_structure_destroyed(k, true);
+    let hit = stealth_sim::PilotEvent {
+        pilot: 0,
+        event: stealth_sim::SimEvent::AaaDestroyed { unit: k, by: Some(0) },
+    };
+    host.tick(&mut sim, 1.0, &[hit]);
+    assert!(!host.state.facility(f.id).unwrap().alive());
+    let days = host.state.game_days(stealth_campaign::tuning::POWER_PLANT_DAYS);
+    for _ in 0..(days / 60.0) as usize + 2 {
+        host.tick(&mut sim, 60.0, &[]);
+    }
+    assert!(host.state.facility(f.id).unwrap().alive());
+    assert!(!sim.units()[k].destroyed);
+}
+
+/// The campaign's drone loads are the drone command center's (the simulation's).
+#[test]
+fn a_drone_load_is_a_drone_command_center_s() {
+    use stealth_sim::station::{FP2_STOCK, INTERCEPTOR_STOCK, STORK_STOCK, X12_STOCK};
+    let stocks = [STORK_STOCK, FP2_STOCK, INTERCEPTOR_STOCK, X12_STOCK].map(|n| n as u32);
+    assert_eq!(stealth_campaign::tuning::DRONE_CENTER_STOCK, stocks);
+}
+
+/// With a region's power plant and fuel depot destroyed its air defence goes offline in the
+/// simulation (guns and batteries cut off, SAM sites silent); rebuilt, it is back.
+#[test]
+fn air_defence_goes_offline_without_power_and_fuel() {
+    use stealth_campaign::{FacilityKind, Side};
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 1.0, &[]);
+    // An enemy SAM site, and its power plant and fuel depot.
+    let site = host
+        .state
+        .sites
+        .iter()
+        .find(|s| {
+            s.kind == stealth_campaign::SiteKind::Sam
+                && host.state.owner(s.object) == Some(Side::Red)
+        })
+        .unwrap()
+        .clone();
+    let mut hits = Vec::new();
+    for kind in [FacilityKind::PowerPlant, FacilityKind::FuelDepot] {
+        let f = host.state.nearest_facility(Side::Red, kind, site.x, site.y).unwrap().id;
+        let k = host.facility_unit(f).unwrap();
+        sim.set_structure_destroyed(k, true);
+        hits.push(stealth_sim::PilotEvent {
+            pilot: 0,
+            event: stealth_sim::SimEvent::AaaDestroyed { unit: k, by: Some(0) },
+        });
+    }
+    host.tick(&mut sim, 1.0, &hits);
+    let offline = stealth_sim::types::oflags::OFFLINE;
+    assert_ne!(sim.objects()[site.object as usize].flags & offline, 0);
+    let cut: Vec<usize> = (0..sim.units().len()).filter(|&k| sim.units()[k].offline()).collect();
+    assert!(!cut.is_empty(), "no unit offline");
+    assert!(cut.iter().all(|&k| !sim.aaa_blue(k)));
+    // A day later the fuel depot is rebuilt: on line again.
+    let day = host.state.game_days(stealth_campaign::tuning::FUEL_DEPOT_DAYS);
+    for _ in 0..(day / 60.0) as usize + 2 {
+        host.tick(&mut sim, 60.0, &[]);
+    }
+    assert_eq!(sim.objects()[site.object as usize].flags & offline, 0);
+    assert!(cut.iter().all(|&k| !sim.units()[k].offline()));
 }

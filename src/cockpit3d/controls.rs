@@ -6,6 +6,12 @@
 //! buttons on two side panels carry text labels. Every control has a local frame with +Z pointing out of
 //! its face. A VR fingertip touching a control highlights it (with a light haptic tick) and
 //! pulling the trigger then fires it; a mouse click or a script `press=` fires it directly.
+//!
+//! The A-6's and the F-14's controls (`Effect::Intruder`, `Effect::Tomcat`) show the state they
+//! latch in (their panels, `PanelKeys`): the square pushbuttons stay in, turned 45 degrees
+//! (`twist`), the F-14's lit pushbuttons stay in with their legends lit (`lamp`), the toggle
+//! switches and knobs stand at their position (`switch`, `knob`), the A-6's address keys stay
+//! down.
 
 use bevy::prelude::*;
 
@@ -17,6 +23,39 @@ use crate::flight::{Aircraft, Player};
 use crate::hud::{HudMode, HudState};
 use crate::input::{Action, ActionEvent};
 use crate::mfd::{CamDir, MfdCmd, MfdCommand, MfdState, OsbFn, cmd_action, osb};
+
+/// What a panel's control does besides changing its panel's state: a game action, a display
+/// command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelOut {
+    Action(Action),
+    Mfd(MfdCmd),
+}
+
+/// A control of a cockpit's own panel (the A-6's `intruder::Key`, the F-14's `tomcat::Key`): how
+/// it is modelled (`twist`, `lamp`, `switch`, `knob`, `cap`), its legend and its tooltip's
+/// message.
+pub trait PanelKey: Copy {
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn kind(self) -> &'static str;
+    fn label(self) -> &'static str;
+    fn tip(self) -> &'static str;
+}
+
+/// A cockpit's own panel of latching controls (the A-6's `IntruderPanel`, the F-14's
+/// `TomcatPanel`): a control pressed (and what it does besides), whether a button stays in, a
+/// switch's or knob's position and how many it has (the first up, or fully anticlockwise).
+pub trait PanelKeys {
+    type Key: PanelKey;
+    fn press(&mut self, key: Self::Key) -> Option<PanelOut>;
+    fn latched(&self, key: Self::Key) -> bool;
+    fn position(&self, key: Self::Key) -> Option<(u8, u8)>;
+}
+
+/// A panel control's shown state: its position (switches, knobs) and whether it is in.
+fn shown<P: PanelKeys>(panel: &P, key: P::Key) -> (Option<(u8, u8)>, bool) {
+    (panel.position(key), panel.latched(key))
+}
 
 /// Presses the 3D-cockpit control bound to an action (scripts).
 #[derive(Message, Debug, Clone, Copy)]
@@ -82,7 +121,7 @@ impl Effect {
             Effect::LeftPage(_) => Action::Maps,
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
-            Effect::Console(_) => return None,
+            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) => return None,
             Effect::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
                 // The slew buttons have no key action (F8 is the MOV button's).
                 OsbFn::Cmd(MfdCmd::WaypointNudge(..)) => return None,
@@ -91,6 +130,17 @@ impl Effect {
                 OsbFn::Readout => return None,
             },
         })
+    }
+
+    /// A panel control's kind, as its model has it (the A-6's and the F-14's controls; the
+    /// layout files' tests write it).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn panel_kind(self) -> Option<&'static str> {
+        match self {
+            Effect::Intruder(k) => Some(PanelKey::kind(k)),
+            Effect::Tomcat(k) => Some(PanelKey::kind(k)),
+            _ => None,
+        }
     }
 }
 
@@ -106,7 +156,27 @@ enum Kind {
     GearLever,
     /// Ejection handle (front of the seat pan).
     EjectHandle,
+    /// The A-6's square pushbutton: latched in, it sits deeper and is turned 45 degrees about
+    /// its own axis (it shows as a diamond); out, flush and square.
+    Twist,
+    /// A toggle switch: its `moving` lever leans up the panel in its first position, down in
+    /// its last (`intruder::IntruderPanel::position`).
+    Switch,
+    /// A rotary knob: its `moving` part turned to its position, the first fully anticlockwise.
+    Knob,
+    /// The F-14's lit pushbutton: latched in, it sits deeper (its legend lit, `tomcat`).
+    Lamp,
 }
+
+/// Seconds a pushbutton takes to turn its 45 degrees (a switch or knob to its next position).
+const TURN_SECONDS: f32 = 0.15;
+/// How far in a latched pushbutton or key stays, of its travel.
+const LATCH_DEPTH: f32 = 0.6;
+/// A switch's lever's lean from one position to the next (rad); a knob's turn from one position
+/// to the next, and at most from its first to its last.
+const SWITCH_STEP: f32 = 0.5;
+const KNOB_STEP: f32 = 1.0;
+const KNOB_SWEEP: f32 = 2.6;
 
 /// Fingertip radius.
 const FINGER: f32 = 0.008;
@@ -128,7 +198,19 @@ pub(super) struct Control {
     touched: bool,
     /// Seconds left of a click/script press animation.
     click: f32,
+    /// An A-6 control's shown state, moving to the panel's (`TURN_SECONDS` a step): a
+    /// pushbutton or key 0 out .. 1 latched in, a switch or knob its position's index; and how
+    /// many positions it has.
+    pos: f32,
+    positions: u8,
+    /// The lean of the gear lever or a toggle switch about its pivot (rad, its moving part's
+    /// turn about X): its face (the gear lever's knob, a hook handle's grip) goes with it.
+    lean: f32,
 }
+
+/// The gear lever's lean from the middle about its pivot (rad): down with the gear down, up
+/// with it up.
+const GEAR_LEAN: f32 = 0.5;
 
 /// The moving part of a control (cap, lever arm).
 #[derive(Component)]
@@ -140,9 +222,9 @@ pub(super) struct Highlight;
 
 impl Control {
     /// A control from the cockpit model's object properties: `kind` (cap, osb, side, gear,
-    /// eject), `control` (the effect, e.g. `Action(Gear)`, `HudMode(1)`, `Osb(Left, 3)`),
-    /// `half` (half width and height of the face, metres), `height` (face above the origin) and
-    /// `travel` (press depth).
+    /// eject; the A-6's and the F-14's twist, switch, knob; the F-14's lamp), `control` (the effect, e.g. `Action(Gear)`,
+    /// `HudMode(1)`, `Osb(Left, 3)`, `Intruder(MasterArm)`), `half` (half width and height of the
+    /// face, metres), `height` (face above the origin) and `travel` (press depth).
     pub(super) fn from_model(extras: &serde_json::Value) -> Option<Self> {
         let kind = match extras["kind"].as_str()? {
             "cap" => Kind::Cap,
@@ -150,6 +232,10 @@ impl Control {
             "side" => Kind::Side,
             "gear" => Kind::GearLever,
             "eject" => Kind::EjectHandle,
+            "twist" => Kind::Twist,
+            "switch" => Kind::Switch,
+            "knob" => Kind::Knob,
+            "lamp" => Kind::Lamp,
             _ => return None,
         };
         let effect = parse_effect(extras["control"].as_str()?)?;
@@ -164,7 +250,16 @@ impl Control {
             depth: 0.0,
             touched: false,
             click: 0.0,
+            pos: 0.0,
+            positions: 1,
+            lean: 0.0,
         })
+    }
+
+    /// The face's frame (cockpit frame, `tf` the control's): the control's own, turned with
+    /// the lever's lean.
+    fn face_rotation(&self, tf: &Transform) -> Quat {
+        tf.rotation * Quat::from_rotation_x(self.lean)
     }
 
     pub(super) fn is_eject(&self) -> bool {
@@ -184,14 +279,15 @@ impl Control {
     /// Where the ray o + t d (cockpit frame, `tf` the control's) goes through the face
     /// rectangle: t.
     pub(super) fn face_hit(&self, tf: &Transform, o: Vec3, d: Vec3) -> Option<f32> {
-        let n = tf.rotation * Vec3::Z;
+        let rotation = self.face_rotation(tf);
+        let n = rotation * Vec3::Z;
         let plane = tf.translation + n * self.height;
         let denom = d.dot(n);
         if denom.abs() < 1e-9 {
             return None;
         }
         let t = (plane - o).dot(n) / denom;
-        let local = tf.rotation.inverse() * (o + d * t - tf.translation);
+        let local = rotation.inverse() * (o + d * t - tf.translation);
         (t > 0.0 && local.x.abs() <= self.half.x && local.y.abs() <= self.half.y).then_some(t)
     }
 }
@@ -211,6 +307,8 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("LeftPage", ["Map"]) => Effect::LeftPage(crate::mfd::LeftMfd::Map),
         ("LeftPage", ["Tac"]) => Effect::LeftPage(crate::mfd::LeftMfd::Tac),
         ("CamCycle", []) => Effect::CamCycle,
+        ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
+        ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -237,6 +335,16 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
                 "Slave" => K::Slave,
                 "View" => K::View,
                 "Gun" => K::Gun(n()?),
+                "AswPage" => K::AswPage(n()?),
+                "Buoy" => K::Buoy(n()?),
+                "Ping" => K::Ping,
+                "Dip" => K::Dip,
+                "Depth" => K::Depth(n()?),
+                "Audio" => K::Audio,
+                "Mad" => K::Mad,
+                "Mark" => K::Mark,
+                "Arm" => K::Arm,
+                "Release" => K::Release,
                 _ => return None,
             })
         }
@@ -262,7 +370,12 @@ pub(super) struct Fire<'w, 's> {
     hud: Res<'w, HudState>,
     mfd: Res<'w, MfdState>,
     console: MessageWriter<'w, ConsoleButton>,
-    _p: std::marker::PhantomData<&'s ()>,
+    /// The A-6's panel and the scripts' presses of its controls.
+    intruder: ResMut<'w, crate::intruder::IntruderPanel>,
+    keys: MessageReader<'w, 's, crate::intruder::PressKey>,
+    /// The F-14's.
+    tomcat: ResMut<'w, crate::tomcat::TomcatPanel>,
+    tomcat_keys: MessageReader<'w, 's, crate::tomcat::PressKey>,
 }
 
 impl Fire<'_, '_> {
@@ -317,6 +430,36 @@ impl Fire<'_, '_> {
             Effect::Console(key) => {
                 self.console.write(ConsoleButton(key));
             }
+            Effect::Intruder(key) => {
+                let out = PanelKeys::press(&mut *self.intruder, key);
+                self.out(out);
+            }
+            Effect::Tomcat(key) => {
+                let out = PanelKeys::press(&mut *self.tomcat, key);
+                self.out(out);
+            }
+        }
+    }
+
+    /// What a panel's control does besides.
+    fn out(&mut self, out: Option<PanelOut>) {
+        match out {
+            Some(PanelOut::Action(a)) => {
+                self.actions.write(ActionEvent(a));
+            }
+            Some(PanelOut::Mfd(c)) => {
+                self.mfd_commands.write(MfdCommand(c));
+            }
+            None => {}
+        }
+    }
+
+    /// A panel control's shown state (None: not a panel's control).
+    fn shown(&self, effect: Effect) -> Option<(Option<(u8, u8)>, bool)> {
+        match effect {
+            Effect::Intruder(k) => Some(shown(&*self.intruder, k)),
+            Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
+            _ => None,
         }
     }
 }
@@ -365,6 +508,8 @@ pub(super) fn interact(
     // The cockpit is not there (VR, the campaign's Ops screen): nothing to touch.
     if hide.is_some_and(|h| h.0) {
         presses.clear();
+        fire.keys.clear();
+        fire.tomcat_keys.clear();
         for hand in hands.hands.iter_mut() {
             hand.touching = false;
         }
@@ -390,6 +535,20 @@ pub(super) fn interact(
         } else {
             warn!("no 3D cockpit control for {a:?}");
         }
+    }
+    // A script's press of an A-6 or F-14 control: in whichever seat it is (the control goes in
+    // if this cockpit has it).
+    let keys: Vec<_> = fire
+        .keys
+        .read()
+        .map(|k| Effect::Intruder(k.0))
+        .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
+        .collect();
+    for effect in keys {
+        if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {
+            c.click = CLICK_SECONDS;
+        }
+        fire.fire(effect);
     }
     let cockpit_view =
         matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear);
@@ -489,7 +648,7 @@ pub(super) fn interact(
             if !hand.active || !cockpit_view || c.kind == Kind::EjectHandle || !usable(&c) {
                 continue;
             }
-            let local = tf.rotation.inverse() * (hand.finger - tf.translation);
+            let local = c.face_rotation(tf).inverse() * (hand.finger - tf.translation);
             let inside = local.x.abs() <= c.half.x + TOUCH_MARGIN
                 && local.y.abs() <= c.half.y + TOUCH_MARGIN
                 && local.z > -0.04;
@@ -507,6 +666,25 @@ pub(super) fn interact(
             }
         }
         c.depth = if c.click > 0.0 { c.travel } else { 0.0 };
+        // A panel's control (the A-6's, the F-14's) goes to the state it latched in.
+        if let Some((position, latched)) = fire.shown(c.effect) {
+            let target = match position {
+                Some((at, n)) => {
+                    c.positions = n;
+                    at as f32
+                }
+                None => latched as u8 as f32,
+            };
+            let step = dt / TURN_SECONDS;
+            c.pos = if (target - c.pos).abs() <= step {
+                target
+            } else {
+                c.pos + step * (target - c.pos).signum()
+            };
+            if matches!(c.kind, Kind::Twist | Kind::Cap | Kind::Lamp) {
+                c.depth = c.depth.max(c.travel * LATCH_DEPTH * c.pos.clamp(0.0, 1.0));
+            }
+        }
     }
     for (h, hand) in hands.hands.iter_mut().enumerate() {
         let touched = touching[h].map(|(_, e)| e);
@@ -536,30 +714,50 @@ pub(super) fn interact(
     }
 }
 
-/// Moves the caps in, the gear lever to the gear position, and shows the touched controls'
-/// highlights.
+/// Moves the caps in, the gear lever to the gear position, the A-6's pushbuttons, switches and
+/// knobs to their state, and shows the touched controls' highlights.
 pub(super) fn animate(
-    controls: Query<(&Control, &Children)>,
+    mut controls: Query<(&mut Control, &Children)>,
     mut moving: Query<(&mut Transform, &Children), With<Moving>>,
     mut highlights: Query<&mut Visibility, With<Highlight>>,
     aircraft: Query<&Aircraft, With<Player>>,
 ) {
     let gear = aircraft.single().is_ok_and(|a| a.gear_down);
-    for (c, children) in &controls {
+    for (mut c, children) in &mut controls {
+        // A switch's or knob's position from its middle one.
+        let off = c.pos - (c.positions.max(1) - 1) as f32 / 2.0;
+        let lean = match c.kind {
+            Kind::GearLever if gear => GEAR_LEAN,
+            Kind::GearLever => -GEAR_LEAN,
+            Kind::Switch => off * SWITCH_STEP,
+            _ => 0.0,
+        };
+        if c.lean != lean {
+            c.lean = lean;
+        }
+        let shown = if c.touched { Visibility::Inherited } else { Visibility::Hidden };
         for child in children.iter() {
+            // The highlight round the control (most cockpits'), or on its moving part (below).
+            if let Ok(mut v) = highlights.get_mut(child) {
+                v.set_if_neq(shown);
+            }
             if let Ok((mut tf, parts)) = moving.get_mut(child) {
                 for part in parts.iter() {
                     if let Ok(mut v) = highlights.get_mut(part) {
-                        v.set_if_neq(if c.touched {
-                            Visibility::Inherited
-                        } else {
-                            Visibility::Hidden
-                        });
+                        v.set_if_neq(shown);
                     }
                 }
                 let mut t = Transform::from_xyz(0.0, 0.0, -c.depth);
-                if c.kind == Kind::GearLever {
-                    t.rotation = Quat::from_rotation_x(if gear { 0.5 } else { -0.5 });
+                match c.kind {
+                    Kind::GearLever | Kind::Switch => t.rotation = Quat::from_rotation_x(c.lean),
+                    Kind::Twist => {
+                        t.rotation = Quat::from_rotation_z(-c.pos * std::f32::consts::FRAC_PI_4)
+                    }
+                    Kind::Knob => {
+                        let last = (c.positions.max(2) - 1) as f32;
+                        t.rotation = Quat::from_rotation_z(-off * KNOB_STEP.min(KNOB_SWEEP / last))
+                    }
+                    _ => {}
                 }
                 if *tf != t {
                     *tf = t;
@@ -601,6 +799,30 @@ pub(super) fn console_panel(
             label.lit = lit;
             super::displays::draw_side_label(&mut tex.canvas, &fonts, &label.text, lit);
             tex.dirty = true;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The gear lever's face (its knob) leans with the lever: a click straight at the knob
+    /// finds it in either position, where the knob of the upright lever would be does not.
+    #[test]
+    fn the_gear_levers_face_leans_with_it() {
+        let extras = serde_json::json!({
+            "control": "Action(Gear)", "kind": "gear", "half": [0.0136, 0.0136],
+            "height": 0.0476, "travel": 0.0068,
+        });
+        let mut c = Control::from_model(&extras).unwrap();
+        let tf = Transform::IDENTITY;
+        for lean in [GEAR_LEAN, -GEAR_LEAN] {
+            c.lean = lean;
+            let knob = Quat::from_rotation_x(lean) * Vec3::Z * c.height;
+            let hit = |at: Vec3| c.face_hit(&tf, at + Vec3::Z, Vec3::NEG_Z);
+            assert!(hit(knob).is_some(), "the knob at lean {lean}");
+            assert!(hit(Vec3::Z * c.height).is_none(), "the upright lever's knob at lean {lean}");
         }
     }
 }

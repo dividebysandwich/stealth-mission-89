@@ -62,6 +62,7 @@ layout(location = 3) in vec2 a_look;
 out vec2 v_uv;
 out vec4 v_colour;
 out vec2 v_look;
+out float v_fade;
 #endif
 #if defined(TRAIL) || defined(BOLT)
 layout(location = 1) in vec3 a_tangent;
@@ -97,6 +98,15 @@ void main() {
     v_uv = a_corner.xy;
     v_colour = a_colour;
     v_look = a_look;
+    // Billboard clouds (u_raw: `ParticleMaterial::params`): fade into the haze far out and
+    // away right in front of the eye.
+    v_fade = 1.0;
+    vec4 params = raw_vec4(0);
+    if (params.x > 0.0) {
+        float d = distance(centre, eye);
+        v_fade = (1.0 - smoothstep(0.3 * params.y, params.y, d))
+            * smoothstep(0.25 * a_corner.z, 1.1 * a_corner.z, d);
+    }
 #endif
 #if defined(TRAIL) || defined(BOLT)
     vec3 t = normalize((u_model * vec4(a_tangent, 0.0)).xyz);
@@ -156,6 +166,7 @@ layout(location = 0) out vec4 o_colour;
 in vec2 v_uv;
 in vec4 v_colour;
 in vec2 v_look;
+in float v_fade;
 #endif
 #if defined(TRAIL) || defined(BOLT)
 in vec2 v_side;
@@ -218,9 +229,21 @@ void main() {
     if (r >= 1.0) { discard; }
     float n = noise2(v_uv * 2.6 + vec2(v_look.y * 17.0, v_look.y * 31.0));
     float edge = 0.55 + 0.45 * n;
-    float a = v_colour.a * (1.0 - smoothstep(edge * 0.55, edge, r));
+    float a = v_colour.a * v_fade * (1.0 - smoothstep(edge * 0.55, edge, r));
     if (a <= 0.004) { discard; }
     float glow = v_look.x;
+    vec4 params = raw_vec4(0);
+    if (params.x > 0.0) {
+        // Billboard cloud: the ramp's shade from the CPU, a little lumpiness, the lightning.
+        vec3 c = v_colour.rgb * (0.86 + 0.24 * n + 0.08 * v_uv.y) + vec3(0.55, 0.58, 0.75) * params.z;
+        if (flir_view()) { c = vec3(0.2); }
+        if (g.params.w == 0.0) {
+            if (a < bayer4(uvec2(gl_FragCoord.xy) + uvec2(1u, 3u))) { discard; }
+            a = 1.0;
+        }
+        o_colour = vec4(c, a);
+        return;
+    }
     vec3 rgb = v_colour.rgb * (1.0 + glow * (1.0 - r) * 0.9);
     float light = mix(NIGHT, 1.0, clamp(g.light_info.y, 0.0, 1.0));
     rgb = mix(rgb * light * (0.8 + 0.35 * n + 0.15 * v_uv.y), rgb, glow);
@@ -304,6 +327,8 @@ void main() {
 
 #ifdef BEAM
 const vec3 COLOUR = vec3(1.0, 0.95, 0.85);
+// Through the goggles the tube's green, not its white-hot highlight (landing_lights.rs `NVG_BEAM`).
+const vec3 NVG_BEAM = vec3(0.0707, 0.6995, 0.0290);
 const int STEPS = 16;
 
 vec2 beam_coords(vec3 q, vec3 apex, vec3 axis, vec4 p) {
@@ -317,6 +342,11 @@ float density(vec3 q, vec3 apex, vec3 axis, vec4 p) {
     return pow(1.0 - c.x / p.w, 1.5) * (1.0 - c.y * c.y);
 }
 
+// beam.wgsl `fade_to`.
+float fade_to(float t, float l) {
+    return l / 2.5 * (1.0 - pow(1.0 - clamp(t / l, 0.0, 1.0), 2.5));
+}
+
 // A searchlight's beam (negative intensity): beam.wgsl `searchlight`.
 float searchlight(vec3 eye, vec3 d, float exit_s, vec3 apex, vec3 axis, vec4 p) {
     vec3 w = eye - apex;
@@ -327,9 +357,20 @@ float searchlight(vec3 eye, vec3 d, float exit_s, vec3 apex, vec3 axis, vec4 p) 
     float r = length(eye + d * s - apex - axis * t);
     float radius = p.z + p.y * t;
     float inside = max(1.0 - r * r / (radius * radius), 0.0);
-    float path = min(2.0 * radius * sqrt(inside) / max(sqrt(across), 0.05), p.w);
+    float half_s = min(radius * sqrt(inside) / max(sqrt(across), 0.05), p.w);
+    float s0 = max(s - half_s, 0.0);
+    float s1 = min(s + half_s, exit_s);
+    float t0 = dot(w, axis) + b * s0;
+    float t1 = dot(w, axis) + b * s1;
+    float lit;
+    if (abs(t1 - t0) > 0.5) {
+        lit = abs(fade_to(t1, p.w) - fade_to(t0, p.w)) / abs(b);
+    } else {
+        float m = 0.5 * (t0 + t1);
+        lit = (m < 0.0 ? 0.0 : pow(1.0 - clamp(m / p.w, 0.0, 1.0), 1.5)) * (s1 - s0);
+    }
     float lamp = length(eye + d * clamp(dot(apex - eye, d), 0.0, exit_s) - apex) / (2.0 * p.z);
-    return 0.012 * pow(1.0 - t / p.w, 1.5) * inside * path + 0.8 * exp(-lamp * lamp);
+    return 0.012 * inside * lit + 0.8 * exp(-lamp * lamp);
 }
 
 void main() {
@@ -343,9 +384,9 @@ void main() {
     if (gl_FrontFacing) { discard; }
     float exit_s = length(v_world - eye);
     if (p.x < 0.0) {
-        float sa = -p.x * searchlight(eye, d, exit_s, apex, axis, p);
+        float sa = 1.0 - exp(-1.5 * -p.x * searchlight(eye, d, exit_s, apex, axis, p));
         if (sa <= 0.003) { discard; }
-        o_colour = vec4(COLOUR, min(sa, 1.0));
+        o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, sa);
         return;
     }
     float chord = length(vec2(p.w, 2.0 * (p.z + p.y * p.w)));
@@ -359,7 +400,7 @@ void main() {
     float r = length(eye + d * s - apex);
     float a = p.x * (0.03 * sum * ds + 0.8 * exp(-r * r / 0.5));
     if (a <= 0.003) { discard; }
-    o_colour = vec4(COLOUR, min(a, 1.0));
+    o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, min(a, 1.0));
 }
 #endif
 

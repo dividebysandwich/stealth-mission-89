@@ -3,18 +3,23 @@
 //! sensor finds every enemy air defence unit and SAM site within [`STORK_SENSOR`] of them,
 //! **FP-2** attack drones, which dive into a ground point and blow up there, and
 //! **interceptors**, small quadrotors as fast as 600 km/h with a battery for minutes, which
-//! lock on to an aircraft or drone in front of them within [`LOCK_RANGE`] (whoever's: they
-//! can't tell friend from foe) and fly it down while the pilot opens the throttle. Into the
-//! ground, an interceptor's warhead goes off too, wrecking whatever stands there, friendly or
-//! not.
+//! lock on when the pilot fires (`StationCmd::UavLock`) to the aircraft or drone nearest their
+//! flight path marker within [`LOCK_RANGE`] (whoever's: they can't tell friend from foe) and
+//! fly it down while the pilot opens the throttle, and
+//! **X-12s**, jet powered winged interceptors as fast as 700 km/h with fuel for 15 minutes
+//! (126 km), built to hunt the jet Gerans: they lock on the same way from as far as
+//! [`X12_LOCK_RANGE`]. Into the ground, an interceptor's warhead goes off too, wrecking
+//! whatever stands there, friendly or not.
 //!
 //! * A drone flies its route by itself (**auto**): through its nav points, round a **loiter**
 //!   point on a wide circle, or into a **terminate** point (FP-2 only) in a steep dive. A route
 //!   without either ends in a circle round its last point.
-//! * Taken over (**manual**), it follows the console's stick and throttle: the stick rolls and
-//!   pitches it (released, it keeps its attitude), the throttle sets its speed. An interceptor
-//!   turns its nose almost at once; its flight path swings round after it with at most
-//!   [`TURN_G`].
+//! * Taken over (**manual**), it flies by its flight model (`fly_by_hand`): the stick rolls
+//!   and pitches it, its rates following after its inertia (released, it keeps its attitude),
+//!   the throttle sets its thrust against its drag and gravity, so climbing costs it speed
+//!   and diving gains it. A winged drone's wing lifts with its angle of attack and stalls past
+//!   [`STALL_AOA`]; its nose follows its track. An interceptor turns its nose almost at once;
+//!   its flight path swings round after it on its X wings with at most [`TURN_G`].
 //! * Its battery runs down with the throttle; empty, it glides down (an interceptor, without
 //!   wings, drops) and is lost. An interceptor under [`Perf::hover`] throttle can't hold its
 //!   height. The enemy's
@@ -68,30 +73,58 @@ const WP_REACHED: f64 = 150.0;
 const CLEARANCE: f64 = 120.0;
 /// An FP-2's warhead goes off this close to its terminate point (m).
 const FUSE: f64 = 10.0;
-/// An FP-2's warhead destroys the air defence units this close (map units, about 60 m; as
-/// `aaa_damage` does a bomb's), an interceptor's smaller one about 30 m.
+/// An FP-2's or X-12's warhead destroys the air defence units this close (map units, about
+/// 60 m; as `aaa_damage` does a bomb's), an interceptor's smaller one about 30 m.
 const BLAST: f64 = 4.0;
 const QUAD_BLAST: f64 = 2.0;
+/// A terminate point this close (map units, ~150 m) to a supply convoy's vehicle follows it.
+const TRACK_SNAP: i32 = 10;
 /// A battery this low (fraction) glides down.
 const EMPTY: f32 = 0.0;
-/// An interceptor locks on to an enemy aircraft this close (m) and this far off its nose (rad,
-/// its camera's view), and lets go of it further than `LOCK_BREAK` (m).
+/// An interceptor locks on to an aircraft this close (m) and this far off its flight path (rad,
+/// within its camera's view), and lets go of it further than `LOCK_BREAK` (m).
 pub const LOCK_RANGE: f64 = 500.0;
 pub const LOCK_CONE: f64 = 0.35;
 const LOCK_BREAK: f64 = 1500.0;
+/// An X-12 locks on this close (m, its seeker's reach) and lets go further than
+/// `X12_LOCK_BREAK` (m).
+pub const X12_LOCK_RANGE: f64 = 3000.0;
+const X12_LOCK_BREAK: f64 = 8000.0;
+/// An X-12 pulls this many g at most chasing its target; its proximity fuse goes off this
+/// close (m).
+const X12_G: f64 = 15.0;
+const X12_FUSE: f64 = 10.0;
 /// An interceptor's flight path follows its nose this quickly (1/s), with this many g at most;
 /// with too little throttle it sinks up to `SINK` m/s.
 pub const TURN_G: f64 = 20.0;
 const RESPONSE: f64 = 2.5;
 const SINK: f64 = 30.0;
 /// The stick's roll and pitch rates and the rudder's yaw rate at full deflection (rad/s): a
-/// winged drone's, an interceptor's (which also turns its nose this fast at a locked target).
-const ROLL_RATE: f64 = 0.8;
-const PITCH_RATE: f64 = 0.4;
-const YAW_RATE: f64 = 0.15;
+/// winged drone's (its roll and pitch times its `Perf::agility`), an interceptor's (which also
+/// turns its nose this fast at a locked target).
+const ROLL_RATE: f64 = 1.2;
+const PITCH_RATE: f64 = 0.6;
+const YAW_RATE: f64 = 0.5;
 const QUAD_ROLL_RATE: f64 = 4.0;
 const QUAD_PITCH_RATE: f64 = 3.0;
 const QUAD_YAW_RATE: f64 = 3.0;
+/// Gravity (m/s²).
+const G: f64 = 9.81;
+/// A wing stalls past this angle of attack (rad): its lift breaks down and its nose drops.
+pub const STALL_AOA: f64 = 0.25;
+/// Flown by hand, a winged drone's nose swings round after its track this quickly (1/s per
+/// rad, at cruise), a sideslip rolls it towards the wing the wind comes from (its dihedral)
+/// this quickly,
+/// and stalled, its nose drops this quickly (1/s per rad over 60% of the stall's angle).
+const WEATHERVANE: f64 = 3.0;
+const DIHEDRAL: f64 = 0.6;
+const STALL_DROP: f64 = 8.0;
+/// A winged drone's fuselage pushes sideways in a slip with this much of its wing's lift; the
+/// wing's induced drag is this much times its lift coefficient squared.
+const SIDE: f64 = 0.15;
+const INDUCED: f64 = 0.25;
+/// An interceptor's X wings: their push across the airflow per m/s of speed and m/s across.
+const QUAD_LIFT: f64 = 0.03;
 /// The steepest climb or dive an interceptor's nose holds (rad).
 const QUAD_PITCH: f64 = 1.45;
 /// An interceptor's warhead goes off this close to its target (m).
@@ -103,6 +136,7 @@ const FALL: f64 = 45.0;
 pub const FP2_SPEC: i32 = 33;
 pub const STORK_SPEC: i32 = 34;
 pub const INTERCEPTOR_SPEC: i32 = 35;
+pub const X12_SPEC: i32 = 45;
 
 /// What a drone is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -114,6 +148,9 @@ pub enum UavKind {
     Fp2,
     /// A quadrotor interceptor: very fast, minutes of battery, a warhead against aircraft.
     Interceptor,
+    /// X-12: a winged jet interceptor, faster still, a quarter of an hour of fuel, a warhead
+    /// against aircraft (the jet Gerans), locking on from further.
+    X12,
 }
 
 /// How a drone flies (m, m/s, rad, s).
@@ -132,13 +169,18 @@ pub struct Perf {
     pub loiter_radius: f64,
     /// The height a new waypoint gets (m over the ground).
     pub altitude: f64,
-    /// How quickly it banks, pitches and speeds up (1: a winged drone); the steepest pitch
-    /// flown by hand (rad).
+    /// How quickly it banks, pitches and speeds up (1: a winged drone).
     pub agility: f64,
-    pub pitch: f64,
     /// An interceptor: the throttle that just holds it up (it sinks under it), its battery
     /// drains with the throttle. 0: a winged drone, its battery drains with its speed.
     pub hover: f64,
+    /// Flown by hand: the most g its wings pull, and the seconds its roll, pitch and yaw rates
+    /// take to catch up with the stick (its inertia).
+    pub g: f64,
+    pub lag: f64,
+    /// Flown by hand: its climb at cruise at full throttle (m/s; a propeller's thrust falls
+    /// away with the speed, so this can be more than `climb` with the same `max`).
+    pub hand_climb: f64,
 }
 
 impl Perf {
@@ -150,6 +192,40 @@ impl Perf {
     /// The throttle that flies a speed.
     pub fn speed_throttle(&self, v: f64) -> f64 {
         ((v - self.stall * 1.1) / (self.max - self.stall * 1.1)).clamp(0.0, 1.0)
+    }
+
+    /// Flown by hand: its drag (m/s² at 1 m/s, growing with the speed squared). A winged
+    /// drone's at full throttle leaves it its `climb` at cruise; an interceptor's matches its
+    /// full thrust at `max`.
+    pub fn drag(&self) -> f64 {
+        if self.hover > 0.0 {
+            G / self.hover / (self.max * self.max)
+        } else {
+            G * self.climb / self.cruise / (self.max * self.max - self.cruise * self.cruise)
+        }
+    }
+
+    /// Flown by hand: full throttle's thrust (m/s²) at speed `v` (m/s), which flies it level
+    /// at `max` (an interceptor: holds it up pointed straight up at `hover` throttle). A
+    /// propeller's falls away with the speed, leaving it `hand_climb` at cruise.
+    pub fn thrust(&self, v: f64) -> f64 {
+        let fall = if self.hover > 0.0 {
+            0.0
+        } else {
+            G * (self.hand_climb - self.climb) / (self.cruise * (self.max - self.cruise))
+        };
+        (self.drag() * self.max * self.max + fall * (self.max - v)).max(0.0)
+    }
+
+    /// A winged drone's lift (m/s² at 1 m/s and 1 rad angle of attack, growing with the speed
+    /// squared): 1 g at its stall speed just short of the stall.
+    pub fn lift(&self) -> f64 {
+        G / (self.stall * self.stall * STALL_AOA)
+    }
+
+    /// The throttle that flies a winged drone level at speed `v` by hand.
+    pub fn level_throttle(&self, v: f64) -> f64 {
+        (self.drag() * v * v / self.thrust(v).max(1e-9)).clamp(0.0, 1.0)
     }
 }
 
@@ -167,8 +243,10 @@ impl UavKind {
                 loiter_radius: 900.0,
                 altitude: 800.0,
                 agility: 1.0,
-                pitch: 0.45,
                 hover: 0.0,
+                g: 3.5,
+                lag: 0.4,
+                hand_climb: 3.8,
             },
             UavKind::Fp2 => Perf {
                 cruise: 50.0,
@@ -181,8 +259,10 @@ impl UavKind {
                 loiter_radius: 600.0,
                 altitude: 300.0,
                 agility: 1.0,
-                pitch: 0.45,
                 hover: 0.0,
+                g: 5.0,
+                lag: 0.3,
+                hand_climb: 6.0,
             },
             // Its cruise is the speed of its hover throttle (`Perf::throttle_speed`).
             UavKind::Interceptor => Perf {
@@ -196,10 +276,59 @@ impl UavKind {
                 loiter_radius: 400.0,
                 altitude: 500.0,
                 agility: 4.0,
-                pitch: 1.0,
                 hover: 0.2,
+                g: TURN_G,
+                lag: 0.05,
+                hand_climb: 25.0,
+            },
+            // 126 km on its 15 minutes of fuel at cruise.
+            UavKind::X12 => Perf {
+                cruise: 140.0,
+                max: 700.0 / 3.6,
+                stall: 40.0,
+                dive: 230.0,
+                climb: 40.0,
+                bank: 1.2,
+                endurance: 15.0 * 60.0,
+                loiter_radius: 1500.0,
+                altitude: 1000.0,
+                agility: 2.5,
+                hover: 0.0,
+                g: X12_G,
+                lag: 0.2,
+                hand_climb: 40.0,
             },
         }
+    }
+
+    /// Every kind, in the order the console lists them.
+    pub const ALL: [UavKind; 4] =
+        [UavKind::Stork, UavKind::Fp2, UavKind::Interceptor, UavKind::X12];
+
+    /// It hunts aircraft: locks on to them and flies into them (an interceptor, an X-12).
+    pub fn hunter(self) -> bool {
+        matches!(self, UavKind::Interceptor | UavKind::X12)
+    }
+
+    /// A hunter locks on this close (m) and lets go further than the second (m).
+    pub fn lock_range(self) -> (f64, f64) {
+        match self {
+            UavKind::X12 => (X12_LOCK_RANGE, X12_LOCK_BREAK),
+            _ => (LOCK_RANGE, LOCK_BREAK),
+        }
+    }
+
+    /// A hunter's warhead goes off this close to its target (m).
+    fn fuse(self) -> f64 {
+        match self {
+            UavKind::X12 => X12_FUSE,
+            _ => INTERCEPT_FUSE,
+        }
+    }
+
+    /// It burns fuel (a jet) rather than drains a battery.
+    pub fn jet(self) -> bool {
+        self == UavKind::X12
     }
 
     /// "STORK", "FP-2".
@@ -208,6 +337,7 @@ impl UavKind {
             UavKind::Stork => "STORK",
             UavKind::Fp2 => "FP-2",
             UavKind::Interceptor => "INTERCEPTOR",
+            UavKind::X12 => "X-12",
         }
     }
 
@@ -224,30 +354,31 @@ impl UavKind {
             UavKind::Stork => STORK_SPEC,
             UavKind::Fp2 => FP2_SPEC,
             UavKind::Interceptor => INTERCEPTOR_SPEC,
+            UavKind::X12 => X12_SPEC,
         }
     }
 
-    /// Its stockpile at a center (`DefenceState::stock`, `stock2`, `stock3`).
+    /// Its stockpile at a center (`DefenceState::stock`, `stock2`, `stock3`, `stock4`).
     pub fn stock_index(self) -> usize {
         match self {
             UavKind::Stork => 0,
             UavKind::Fp2 => 1,
             UavKind::Interceptor => 2,
+            UavKind::X12 => 3,
         }
     }
 
-    /// It has a TGP (an interceptor only looks ahead).
+    /// It has a TGP (an interceptor, an X-12 only looks ahead).
     pub fn tgp(self) -> bool {
-        self != UavKind::Interceptor
+        !self.hunter()
     }
 
-    /// The camera sees the enemy's air defences this far (an interceptor's never looks for
-    /// them).
+    /// The camera sees the enemy's air defences this far (a hunter's never looks for them).
     pub fn sensor(self) -> f64 {
         match self {
             UavKind::Stork => STORK_SENSOR,
             UavKind::Fp2 => FP2_SENSOR,
-            UavKind::Interceptor => 0.0,
+            UavKind::Interceptor | UavKind::X12 => 0.0,
         }
     }
 }
@@ -351,10 +482,15 @@ pub struct Uav {
     /// An interceptor: the enemy aircraft (flight unit) it is locked on to.
     #[serde(default)]
     pub lock: Option<u16>,
-    /// An interceptor: its velocity (m/s: east, north, up), which follows its nose (`heading`,
-    /// `pitch` and `bank` are its attitude).
+    /// Its velocity (m/s: east, north, up), which follows its nose (`heading`, `pitch` and
+    /// `bank` are its attitude): an interceptor's always, a winged drone's flown by hand (else
+    /// along its nose).
     #[serde(default)]
     pub vel: [f64; 3],
+    /// Flown by hand: its roll, pitch and yaw rates (rad/s, right, up, right), which follow the
+    /// stick and rudder after `Perf::lag`.
+    #[serde(default)]
+    pub rate: [f64; 3],
 }
 
 impl Uav {
@@ -364,6 +500,7 @@ impl Uav {
             UavKind::Stork => format!("STK-{}", self.id),
             UavKind::Fp2 => format!("FP2-{}", self.id),
             UavKind::Interceptor => format!("INT-{}", self.id),
+            UavKind::X12 => format!("X12-{}", self.id),
         }
     }
 
@@ -390,8 +527,23 @@ impl Uav {
         let p = self.kind.perf();
         match self.mode {
             UavMode::Manual => self.ctrl[2] as f64,
-            _ => p.speed_throttle(self.speed).max(p.hover),
+            _ if p.hover > 0.0 => p.speed_throttle(self.speed).max(p.hover),
+            _ => p.level_throttle(self.speed),
         }
+    }
+
+    /// The angle (rad) the air meets its wing at from below (flown by hand).
+    pub fn aoa(&self) -> f64 {
+        let (f, _, up) = axes(self);
+        (-dot(self.vel, up)).atan2(dot(self.vel, f))
+    }
+
+    /// A winged drone flown by hand past its stall.
+    pub fn stalled(&self) -> bool {
+        self.mode == UavMode::Manual
+            && self.kind.perf().hover == 0.0
+            && len(self.vel) > 0.0
+            && self.aoa().abs() > STALL_AOA
     }
 
     /// Seconds of flight left at this drain.
@@ -484,18 +636,17 @@ fn axes(u: &Uav) -> ([f64; 3], [f64; 3], [f64; 3]) {
     (f, sub(mul(r0, cb), mul(u0, sb)), add(mul(u0, cb), mul(r0, sb)))
 }
 
-/// A drone's heading, pitch and bank from its nose and top (its pitch at most `QUAD_PITCH`).
-fn set_attitude(u: &mut Uav, f: [f64; 3], up: [f64; 3]) {
+/// A drone's heading, pitch and bank from its nose and top (its pitch at most `max_pitch`).
+fn set_attitude(u: &mut Uav, f: [f64; 3], up: [f64; 3], max_pitch: f64) {
     u.heading = f[0].atan2(f[1]);
-    u.pitch = f[2].clamp(-1.0, 1.0).asin().clamp(-QUAD_PITCH, QUAD_PITCH);
+    u.pitch = f[2].clamp(-1.0, 1.0).asin().clamp(-max_pitch, max_pitch);
     let (sh, ch, sp, cp) = (u.heading.sin(), u.heading.cos(), u.pitch.sin(), u.pitch.cos());
     u.bank = dot(up, [ch, -sh, 0.0]).atan2(dot(up, [-sh * sp, -ch * sp, cp]));
 }
 
-/// An interceptor's stick and rudder: rolled about its nose, pitched about its wings and yawed
-/// about its top at these rates (rad/s), the nose drifting round with the bank as the X wings
-/// lift.
-fn body_rates(u: &mut Uav, roll: f64, pitch: f64, yaw: f64, dt: f64) {
+/// A drone turned about its own axes at these rates (rad/s): rolled about its nose (right),
+/// pitched about its wings (up), yawed about its top (right), its pitch at most `max_pitch`.
+fn turn_body(u: &mut Uav, [roll, pitch, yaw]: [f64; 3], max_pitch: f64, dt: f64) {
     let (f, _, up) = axes(u);
     let (sa, ca) = ((pitch * dt).sin(), (pitch * dt).cos());
     let (f, up) = (add(mul(f, ca), mul(up, sa)), sub(mul(up, ca), mul(f, sa)));
@@ -507,8 +658,111 @@ fn body_rates(u: &mut Uav, roll: f64, pitch: f64, yaw: f64, dt: f64) {
     let f = add(mul(f, cy), mul(right(f), sy));
     let r = right(f);
     let (sb, cb) = ((roll * dt).sin(), (roll * dt).cos());
-    set_attitude(u, f, add(mul(up, cb), mul(r, sb)));
-    u.heading = wrap(u.heading + 9.81 * u.bank.sin() / u.speed.max(20.0) * dt);
+    set_attitude(u, f, add(mul(up, cb), mul(r, sb)), max_pitch);
+}
+
+/// A wing's lift coefficient (per rad, so 1 g at the stall speed just short of the stall) at an
+/// angle of attack: growing with the angle up to `STALL_AOA`, then broken down to 60% of it and
+/// falling away to nothing side on to the air.
+fn lift_coefficient(aoa: f64) -> f64 {
+    let a = aoa.abs();
+    let cl =
+        if a <= STALL_AOA { a } else { 0.6 * STALL_AOA * (a.cos() / STALL_AOA.cos()).max(0.0) };
+    cl.copysign(aoa)
+}
+
+/// A drone flown by hand, one frame of `dt` s. Its roll, pitch and yaw rates follow the stick
+/// and rudder after `Perf::lag` (released, it holds its attitude); thrust along its nose, drag,
+/// gravity and its wings move it.
+///
+/// * A winged drone's wing lifts with its angle of attack and its speed squared, at most
+///   `Perf::g`; slow, its controls go soft; past `STALL_AOA` its lift breaks down, its drag
+///   grows and its nose drops. Its nose swings round after its track; a sideslip rolls it
+///   towards the wing the wind comes from (the rudder turns it so); climbing costs speed,
+///   diving gains it;
+///   its engine stopped, it glides.
+/// * An interceptor's X wings swing its way after its nose from any side, as hard as
+///   `TURN_G`; its motors hold it up pointed straight up at `Perf::hover` throttle.
+fn fly_by_hand(u: &mut Uav, dt: f64) {
+    let p = u.kind.perf();
+    let quad = p.hover > 0.0;
+    let throttle = if u.battery > EMPTY { u.ctrl[2] as f64 } else { 0.0 };
+    let (f, right, up) = axes(u);
+    let v = len(u.vel);
+    let (vf, vr) = (dot(u.vel, f), dot(u.vel, right));
+    let aoa = u.aoa();
+    let beta = vr.atan2(vf);
+    // The rates catch up with the stick (a wing's, as much of them as the air lets it).
+    let (rates, soft) = if quad {
+        ([QUAD_ROLL_RATE, QUAD_PITCH_RATE, QUAD_YAW_RATE], 1.0)
+    } else {
+        let soft = (v / (1.2 * p.stall)).powi(2).min(1.0);
+        ([ROLL_RATE * p.agility, PITCH_RATE * p.agility, YAW_RATE], soft)
+    };
+    let stick = [u.ctrl[0] as f64, u.ctrl[1] as f64, u.yaw as f64];
+    let k = (dt / p.lag).min(1.0);
+    for a in 0..3 {
+        u.rate[a] += (stick[a] * rates[a] * soft - u.rate[a]) * k;
+    }
+    let mut turn = u.rate;
+    if !quad {
+        let air = (v / p.cruise).min(2.0);
+        turn[0] -= DIHEDRAL * beta.clamp(-1.0, 1.0) * air;
+        // Stalled, the nose drops till the wing flies again, well under the stall.
+        if aoa.abs() > STALL_AOA {
+            let past = aoa.abs() - 0.6 * STALL_AOA;
+            turn[1] -= STALL_DROP * past.min(1.5) * aoa.signum() * (v / p.stall).clamp(0.5, 1.5);
+        }
+    }
+    let max_pitch = if quad { QUAD_PITCH } else { std::f64::consts::FRAC_PI_2 };
+    turn_body(u, turn, max_pitch, dt);
+    if !quad && v > 0.1 {
+        // Its nose swings round after its track (as much as its way runs level).
+        let level = u.vel[0].hypot(u.vel[1]);
+        let swing = (WEATHERVANE * (v / p.cruise).min(2.0) * level / v * dt).min(1.0);
+        // (Not while its track runs behind its nose, over the top of a loop.)
+        let off = wrap(u.vel[0].atan2(u.vel[1]) - u.heading);
+        u.heading = wrap(u.heading + off * swing * off.cos().max(0.0));
+    }
+    // Thrust, gravity, the wings and drag.
+    let mut acc = add([0.0, 0.0, -G], mul(f, p.thrust(v) * throttle));
+    if v > 0.1 {
+        let way = mul(u.vel, 1.0 / v);
+        let mut drag = p.drag() * v * v;
+        let cap = |a: [f64; 3], most: f64| mul(a, (most / len(a).max(1e-9)).min(1.0));
+        if quad {
+            let across = sub(u.vel, mul(f, vf));
+            acc = add(acc, cap(mul(across, -QUAD_LIFT * v), p.g * G));
+        } else {
+            let k = p.lift() * v * v;
+            let cl = lift_coefficient(aoa);
+            // Square to the way, in the plane of the way and its top.
+            let normal = sub(up, mul(way, dot(up, way)));
+            let n = len(normal);
+            if n > 1e-6 {
+                let lift = (k * cl).clamp(-p.g * G, p.g * G);
+                acc = add(acc, mul(normal, lift / n));
+            }
+            acc = add(acc, mul(right, (-SIDE * p.lift() * v * vr).clamp(-2.0 * G, 2.0 * G)));
+            let s = STALL_AOA.sin();
+            let broken = ((aoa.abs().min(std::f64::consts::FRAC_PI_2).sin() - s) / (1.0 - s))
+                .max(0.0)
+                * STALL_AOA;
+            drag += k * (INDUCED * cl * cl + broken);
+        }
+        acc = sub(acc, mul(way, drag.min(v / dt)));
+    }
+    u.vel = add(u.vel, mul(acc, dt));
+    u.pos = add(u.pos, mul(u.vel, dt));
+    u.speed = len(u.vel);
+}
+
+/// How fast a winged drone's bank turns its heading, times g / speed: a coordinated turn's
+/// tan(bank), no faster than at a 72 degree bank (on its side, on its back), dying away as it
+/// points straight up or down.
+fn bank_turn(bank: f64, pitch: f64) -> f64 {
+    let steep = ((std::f64::consts::FRAC_PI_2 - pitch.abs()) / 0.35).min(1.0);
+    bank.sin() / bank.cos().abs().max(0.3) * steep
 }
 
 /// An interceptor turns its nose towards direction `want` (m: east, north, up) by at most
@@ -604,10 +858,10 @@ impl Sim {
         self.uavs().iter().filter(move |u| u.center as usize == center)
     }
 
-    /// A center's drones in stock: surveillance, attack, interceptors.
-    pub fn uav_stock(&self, center: usize) -> [i32; 3] {
-        let Some(d) = self.defence() else { return [0; 3] };
-        [&d.stock, &d.stock2, &d.stock3].map(|s| s.get(center).copied().unwrap_or(0))
+    /// A center's drones in stock: surveillance, attack, interceptors, X-12s.
+    pub fn uav_stock(&self, center: usize) -> [i32; 4] {
+        let Some(d) = self.defence() else { return [0; 4] };
+        [&d.stock, &d.stock2, &d.stock3, &d.stock4].map(|s| s.get(center).copied().unwrap_or(0))
     }
 
     /// Why station `st` can't launch a `kind` drone on `route` now (None: it can).
@@ -682,10 +936,14 @@ impl Sim {
                 match (u.mode, on) {
                     (UavMode::Dive | UavMode::Launch, _) => return Err("Not now".into()),
                     (_, true) => {
+                        let t = u.throttle();
                         u.mode = UavMode::Manual;
-                        let t = u.kind.perf().speed_throttle(u.speed);
                         u.ctrl = [0.0, 0.0, t as f32];
                         u.yaw = 0.0;
+                        u.rate = [0.0; 3];
+                        if u.kind.perf().hover == 0.0 {
+                            u.vel = mul(axes(u).0, u.speed);
+                        }
                     }
                     (_, false) => u.mode = UavMode::Auto,
                 }
@@ -698,6 +956,27 @@ impl Sim {
                 }
                 u.ctrl = [roll.clamp(-1.0, 1.0), pitch.clamp(-1.0, 1.0), throttle.clamp(0.0, 1.0)];
                 u.yaw = yaw.clamp(-1.0, 1.0);
+            }
+            C::UavLock { uav, on } => {
+                let k = self.station_uav(st, uav)?;
+                let u = &self.uavs()[k];
+                if !u.kind.hunter() {
+                    return Err("Only an interceptor locks on".into());
+                }
+                if !on {
+                    self.defence_mut().uavs[k].lock = None;
+                    return Ok(());
+                }
+                if u.battery <= EMPTY || u.mode == UavMode::Launch {
+                    return Err("Not now".into());
+                }
+                let Some(j) = self.uav_lock_target(k) else {
+                    return Err("Nothing to lock on to".into());
+                };
+                let label = u.label();
+                let name = self.ac_type(self.flights[j].spec).name.clone();
+                self.msg(text!("sim-locked-on", weapon = label, target = name));
+                self.defence_mut().uavs[k].lock = Some(j as u16);
             }
             _ => return Err("Not a drone command".into()),
         }
@@ -746,6 +1025,9 @@ impl Sim {
             pass_wait: 0,
             hunt: None,
             iron: false,
+            wing: None,
+            missile: None,
+            salvo: None,
         });
         let d = &mut c.defence;
         d.uav_serial += 1;
@@ -753,6 +1035,7 @@ impl Sim {
             UavKind::Stork => &mut d.stock,
             UavKind::Fp2 => &mut d.stock2,
             UavKind::Interceptor => &mut d.stock3,
+            UavKind::X12 => &mut d.stock4,
         };
         stock[k] -= 1;
         let p = kind.perf();
@@ -775,6 +1058,7 @@ impl Sim {
             climb_out: CLIMB_OUT,
             lock: None,
             vel: [0.0; 3],
+            rate: [0.0; 3],
         };
         d.uavs.push(uav);
         let n = d.uavs.len() - 1;
@@ -855,6 +1139,7 @@ impl Sim {
                 steer = Some((u.heading, u.pos[2] + climb * 10.0, p.cruise));
             }
             UavMode::Auto => {
+                self.track_terminate(&mut u);
                 steer = Some(self.uav_auto(&mut u, ground));
                 if u.mode == UavMode::Dive {
                     dive_at = u.target().map(|w| {
@@ -864,6 +1149,7 @@ impl Sim {
                 }
             }
             UavMode::Dive => {
+                self.track_terminate(&mut u);
                 dive_at = u.target().map(|w| {
                     let m = w.metres();
                     [m[0], m[1], 0.0]
@@ -885,7 +1171,11 @@ impl Sim {
         let mut direct = false;
         // An interceptor's speed along its nose and its throttle (None: its motors stopped).
         let mut thrust: Option<(f64, f64)> = None;
-        if u.battery <= EMPTY && quad {
+        // Flown by hand (not chasing a locked target): by its flight model.
+        let by_hand = u.mode == UavMode::Manual && chase.is_none() && !(quad && u.battery <= EMPTY);
+        if by_hand {
+            fly_by_hand(&mut u, dt);
+        } else if u.battery <= EMPTY && quad {
             // No wings: it tumbles and drops.
             u.bank = wrap(u.bank + 1.5 * dt);
             u.pitch += (-1.3 - u.pitch).clamp(-dt, dt);
@@ -895,6 +1185,16 @@ impl Sim {
             u.bank -= u.bank * (2.0 * dt).min(1.0);
             u.pitch = (-0.08_f64).max(u.pitch - 0.2 * dt);
             u.speed += ((p.stall * 1.1) - u.speed) * (0.3 * dt).min(1.0);
+        } else if let Some((tp, tv)) = chase.filter(|_| !quad) {
+            // An X-12: its nose (and its way) round at where the target will be as hard as
+            // `X12_G` lets it, flat out (or at the throttle flown by hand).
+            let aim = intercept(u.pos, u.speed, tp, tv);
+            let (to, max) = (sub(aim, u.pos), X12_G * 9.81 / u.speed.max(20.0) * dt);
+            steer_along(&mut u, to, max, dt);
+            direct = true;
+            let t = if u.mode == UavMode::Manual { u.ctrl[2] as f64 } else { 1.0 };
+            let v = p.throttle_speed(t) - u.pitch.sin() * 40.0;
+            u.speed += (v.clamp(p.stall, p.dive) - u.speed).clamp(-4.0 * ag * dt, 4.0 * ag * dt);
         } else if let Some((tp, tv)) = chase {
             // The nose at where the target will be, leading the flight path round (past it by
             // as much as the path still has to swing).
@@ -916,7 +1216,7 @@ impl Sim {
             let want_h = d[0].atan2(d[1]);
             let want_p = d[2].atan2(d[0].hypot(d[1]));
             let turn = wrap(want_h - u.heading);
-            u.heading = wrap(u.heading + turn.clamp(-1.0 * dt, 1.0 * dt));
+            u.heading = wrap(u.heading + turn.clamp(-dt, 1.0 * dt));
             u.bank = (turn * 2.0).clamp(-p.bank, p.bank);
             u.pitch += (want_p - u.pitch).clamp(-0.8 * dt, 0.8 * dt);
             u.speed += (p.dive - u.speed).min(15.0 * dt);
@@ -930,34 +1230,16 @@ impl Sim {
             if quad {
                 thrust = Some((want_v, p.speed_throttle(want_v).max(p.hover)));
             } else {
-                u.speed += (want_v - u.speed).clamp(-3.0 * dt, 3.0 * dt);
+                u.speed += (want_v - u.speed).clamp(-3.0 * ag * dt, 3.0 * ag * dt);
             }
-        } else if quad {
-            // The stick rolls and pitches it and the rudder yaws it (held where they are let
-            // go), the throttle drives it along its nose.
-            let [roll, pitch, throttle] = u.ctrl.map(|c| c as f64);
-            let yaw = u.yaw as f64 * QUAD_YAW_RATE;
-            body_rates(&mut u, roll * QUAD_ROLL_RATE, pitch * QUAD_PITCH_RATE, yaw, dt);
-            direct = true;
-            thrust = Some((p.throttle_speed(throttle), throttle));
-        } else {
-            // The stick rolls and pitches it (held where it is let go), the rudder skids the
-            // nose round, the throttle sets the speed.
-            let [roll, pitch, throttle] = u.ctrl.map(|c| c as f64);
-            u.heading = wrap(u.heading + u.yaw as f64 * YAW_RATE * dt);
-            let max_bank = p.bank * 1.2;
-            u.bank = (u.bank + roll * ROLL_RATE * dt).clamp(-max_bank, max_bank);
-            u.pitch = (u.pitch + pitch * PITCH_RATE * dt).clamp(-p.pitch, p.pitch);
-            let want_v = p.throttle_speed(throttle);
-            // Nose down picks up speed, nose up loses it.
-            let v = want_v - u.pitch.sin() * 40.0;
-            u.speed += (v.clamp(p.stall, p.dive) - u.speed).clamp(-4.0 * dt, 4.0 * dt);
         }
-        if !direct {
+        if !direct && !by_hand {
             // A coordinated turn: the bank turns the heading.
-            u.heading = wrap(u.heading + 9.81 * u.bank.tan() / u.speed.max(1.0) * dt);
+            u.heading = wrap(u.heading + G * bank_turn(u.bank, u.pitch) / u.speed.max(1.0) * dt);
         }
-        if quad {
+        if by_hand {
+            // Moved by its flight model already.
+        } else if quad {
             // Its flight path follows the nose (with too little throttle, sinking), as hard as
             // `TURN_G` lets it; with the motors stopped it falls.
             let acc = match thrust {
@@ -980,6 +1262,10 @@ impl Sim {
             u.pos[0] += u.heading.sin() * h;
             u.pos[1] += u.heading.cos() * h;
             u.pos[2] += u.speed * u.pitch.sin() * dt;
+            u.vel = mul(axes(&u).0, u.speed);
+        }
+        if !by_hand {
+            u.rate = [0.0; 3];
         }
         let on_target = dive_at.is_some_and(|t| {
             let d = [t[0] - u.pos[0], t[1] - u.pos[1], t[2] - u.pos[2]];
@@ -988,7 +1274,7 @@ impl Sim {
         // The interceptor's warhead: where its way and the target's pass closest this frame.
         let hit = chase.and_then(|(tp, tv)| {
             let step = sub(sub(u.pos, from), mul(tv, dt));
-            (crate::aaa::closest(sub(from, tp), step) < INTERCEPT_FUSE).then_some(u.lock?)
+            (crate::aaa::closest(sub(from, tp), step) < u.kind.fuse()).then_some(u.lock?)
         });
         // Into the ground under it (`ground` looks ahead: a hill on the way is no crash yet).
         let under = self.uav_ground_here(u.pos);
@@ -1020,6 +1306,24 @@ impl Sim {
     pub fn interceptor_targets(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.flights.len())
             .filter(|&j| self.ai_side(j).is_some() && self.uav_of_flight(j).is_none())
+    }
+
+    /// A terminate point on a supply convoy's vehicle follows it down the road (to the end of
+    /// the dive).
+    fn track_terminate(&self, u: &mut Uav) {
+        if let Some(w) = u.route.get_mut(u.next as usize)
+            && w.kind == WpKind::Terminate
+            && let Some(v) = self
+                .units
+                .iter()
+                .filter(|v| !v.destroyed && v.kind.supply() && v.fine.is_some())
+                .map(|v| (v, crate::math::approx(v.x - w.x, v.y - w.y)))
+                .filter(|&(_, d)| d <= TRACK_SNAP)
+                .min_by_key(|&(_, d)| d)
+                .map(|(v, _)| *v)
+        {
+            (w.x, w.y) = (v.x, v.y);
+        }
     }
 
     /// Auto: the heading, height and speed to its waypoint (and on to the next one past it);
@@ -1062,8 +1366,9 @@ impl Sim {
         }
     }
 
-    /// Drone `n` hit the ground: an FP-2 blows up (the enemy's guns and SAM sites there with
-    /// it), an interceptor too (whatever stands there, friendly or not), a Stork breaks up.
+    /// Drone `n` hit the ground: an FP-2 or an X-12 blows up (the guns there and the enemy's
+    /// SAM sites, radars and vehicles with it), an interceptor too (whatever stands there,
+    /// friendly or not, in a smaller blast), a Stork breaks up.
     /// Either way it is gone.
     fn uav_impact(&mut self, n: usize) {
         let u = self.defence_mut().uavs.remove(n);
@@ -1073,7 +1378,7 @@ impl Sim {
             f.reported = true;
         }
         self.flights[i].flags = 0;
-        if u.kind == UavKind::Fp2 {
+        if matches!(u.kind, UavKind::Fp2 | UavKind::X12) {
             self.emit(SimEvent::Explosion { x, y, alt: 0, kind: -6 });
             self.uav_blast_units(x, y, BLAST);
             let o = self.find_object_at(x, y);
@@ -1085,7 +1390,7 @@ impl Sim {
                 }
             }
             self.msg(text!("sim-impact", weapon = u.label()));
-        } else if u.kind == UavKind::Interceptor {
+        } else if u.kind.hunter() {
             self.emit(SimEvent::Explosion { x, y, alt: 0, kind: -6 });
             self.uav_blast_units(x, y, QUAD_BLAST);
             // The building, vehicle or site there (the nearest tile object, as a bomb's).
@@ -1139,38 +1444,39 @@ impl Sim {
         self.ai_kill(j);
     }
 
-    /// The interceptors' locks: one without finds the nearest aircraft or drone (of either side)
-    /// within `LOCK_RANGE` and `LOCK_CONE` of its nose; a lock goes when its target is gone or
-    /// further than `LOCK_BREAK`.
+    /// What hunter `n` locks on to when told to (`StationCmd::UavLock`): of the aircraft and
+    /// drones (either side's) within its lock range (`UavKind::lock_range`) and `LOCK_CONE` of
+    /// its flight path marker (where it is going; at rest, its nose), the one nearest the marker.
+    pub fn uav_lock_target(&self, n: usize) -> Option<usize> {
+        let u = self.uavs().get(n)?;
+        let (range, _) = u.kind.lock_range();
+        let speed = len(u.vel);
+        let way = if speed > 1.0 { mul(u.vel, 1.0 / speed) } else { axes(u).0 };
+        self.interceptor_targets()
+            .map(|j| (j, sub(flight_metres(&self.flights[j]), u.pos)))
+            .map(|(j, r)| (j, len(r), dot(r, way) / len(r).max(1e-6)))
+            .filter(|&(_, d, cos)| d < range && cos > LOCK_CONE.cos())
+            .max_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|(j, ..)| j)
+    }
+
+    /// The interceptors' and X-12s' locks (put on by the player, `StationCmd::UavLock`): a lock
+    /// goes when its target is gone or too far, or the drone is out of battery.
     fn uav_locks(&mut self) {
         let targets: Vec<(usize, [f64; 3])> =
             self.interceptor_targets().map(|j| (j, flight_metres(&self.flights[j]))).collect();
         let mut news = Vec::new();
         for (n, u) in self.uavs().iter().enumerate() {
-            if u.kind != UavKind::Interceptor {
-                continue;
-            }
+            let Some(j) = u.lock.filter(|_| u.kind.hunter()) else { continue };
+            let (_, gone) = u.kind.lock_range();
             let lock = if u.battery <= EMPTY || u.mode == UavMode::Launch {
                 None
-            } else if let Some(j) = u.lock {
+            } else {
                 targets
                     .iter()
                     .find(|e| e.0 == j as usize)
-                    .filter(|e| len(sub(e.1, u.pos)) < LOCK_BREAK)
+                    .filter(|e| len(sub(e.1, u.pos)) < gone)
                     .map(|_| j)
-            } else {
-                let nose = [
-                    u.heading.sin() * u.pitch.cos(),
-                    u.heading.cos() * u.pitch.cos(),
-                    u.pitch.sin(),
-                ];
-                targets
-                    .iter()
-                    .map(|&(j, p)| (j, sub(p, u.pos)))
-                    .map(|(j, r)| (j, len(r), dot(r, nose)))
-                    .filter(|&(_, d, along)| d < LOCK_RANGE && along > d * LOCK_CONE.cos())
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .map(|(j, ..)| j as u16)
             };
             if lock != u.lock {
                 news.push((n, lock));
@@ -1178,22 +1484,15 @@ impl Sim {
         }
         for (n, lock) in news {
             let label = self.uavs()[n].label();
-            match lock {
-                Some(j) => {
-                    let name = self.ac_type(self.flights[j as usize].spec).name.clone();
-                    self.msg(text!("sim-locked-on", weapon = label, target = name));
-                }
-                None if self.uavs()[n].battery > EMPTY => {
-                    self.msg(text!("sim-lost-lock", weapon = label))
-                }
-                None => {}
+            if self.uavs()[n].battery > EMPTY {
+                self.msg(text!("sim-lost-lock", weapon = label));
             }
             self.defence_mut().uavs[n].lock = lock;
         }
     }
 
     /// Once a frame: drones shot down or whose center is gone are lost, the batteries run down,
-    /// the interceptors lock on, and once a second the drones look for the enemy's air
+    /// the interceptors' locks hold or break, and once a second the drones look for the enemy's air
     /// defences.
     pub(crate) fn update_uavs(&mut self) {
         let Some(d) = self.defence() else { return };
@@ -1272,6 +1571,14 @@ impl Sim {
     pub fn set_uav_battery(&mut self, n: usize, charge: f32) {
         if let Some(u) = self.campaign.as_mut().and_then(|c| c.defence.uavs.get_mut(n)) {
             u.battery = charge;
+        }
+    }
+
+    /// Test aid: drone `n` moved to `pos` (m: east, north, height), its attitude and motion
+    /// kept.
+    pub fn set_uav_pos(&mut self, n: usize, pos: [f64; 3]) {
+        if let Some(u) = self.campaign.as_mut().and_then(|c| c.defence.uavs.get_mut(n)) {
+            u.pos = pos;
         }
     }
 

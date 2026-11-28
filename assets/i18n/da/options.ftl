@@ -39,6 +39,8 @@ options-keep-time-accel = Behold tidsacceleration
         Kun TIME-knappen og Shift + Z / Shift + X ændrer den
 options-tooltips = Cockpit-tooltips
     .facts = Hvad et cockpitinstrument eller en skærm er, under musen eller en VR-fingerspids
+options-kill-cam = Nedskydningskamera
+    .facts = Et par sekunder af det, dit våben ødelagde (ikke lavt, med et missil efter dig eller i VR)
 options-player-labels = Spillernavne
     .facts = Multiplayer: de andre piloters navne over deres fly, uanset afstand
 options-label-size =
@@ -89,6 +91,33 @@ options-msaa = Anti-aliasing (MSAA)
     .facts =
         Bløde kanter: 4x MSAA, 2x i VR (koster GPU-tid)
         Fra: hårde pixelkanter
+options-section-display = Skærm
+options-fullscreen = Fuld skærm
+    .facts = Vinduet fylder skærmen (også Alt Enter eller F11)
+options-vsync = Lodret synkronisering
+    .facts = Billeder venter på skærmens opdatering: ingen tearing. Fra: så mange billeder, som computeren tegner
+options-fps-cap = Grænse for billedfrekvens
+    .facts = Højst så mange billeder i sekundet: mindre strøm, varme og blæserstøj (bærbare)
+options-fps-cap-off = Fra
+options-fps-cap-vr = I VR bestemmer headsettet billedfrekvensen
+options-ui-scale = Menustørrelse
+    .facts = Størrelsen på menuer og vinduer, så vidt skærmen har plads. 100 %: deres egen størrelse
+options-preset = Forudindstilling
+options-preset-low = Lav
+    .facts = Klassisk skygge, enkle skyer, ingen tunge effekter: til langsomme computere
+options-preset-medium = Middel
+    .facts = Moderne skygge, mellemskyer, ingen kantudjævning, dis eller skyskygger
+options-preset-high = Høj
+    .facts = En ny spillers indstillinger: moderne skygge, kantudjævning, effekterne slået til
+options-preset-ultra = Ultra
+    .facts = Alt slået til: skygger, punktlys, de bedste skyer og alle effekter, 15 km landskab
+options-preset-custom = (dine egne)
+options-detect = REGISTRÉR
+    .facts = Måler computerens billedfrekvens fra Høj og sænker detaljen, til menuen kører glat (nogle sekunder)
+options-reset = NULSTIL FANE
+    .facts = Fanens indstillinger tilbage til standard (spørger først)
+options-reset-confirm = NULSTIL { $tab }?
+    .text = Disse indstillinger går tilbage til en ny spillers. Sprog, stemmer og taster bliver.
 options-auto-detail = Automatisk landskabsdetalje (VR)
     .facts =
         I headsettet skrumper rækkevidden af byer, skove og marker, når billederne kommer for sent, og vokser igen, når der er tid til overs
@@ -97,15 +126,23 @@ options-sun-moon = Sol og måne
     .facts =
         Solen på himlen om dagen, månen og stjernerne om natten
         Månen viser missionens fase
+options-scenery-distance = Landskabsafstand
+    .facts = Fjerne byer: 7–30 km; marker: 24–30 km. Træernes afstande er uændrede. Automatisk VR-detaljeniveau kan forkorte landskabsafstandene.
+options-city-light-distance = Afstand for bylys
+    .facts = Gadelamper, vinduer og advarselslys på bygninger, uafhængigt af landskabsafstanden. Vejret kan begrænse sigtbarheden.
 options-cloud-quality = Skyer
 cloud-quality-auto = Auto
     .facts = Lav i VR, høj på skærmen
+cloud-quality-billboard = Billboard
+    .facts = Flade skytotter vendt mod øjet i stedet for volumetriske skyer (hurtigst)
 cloud-quality-low = Lav
     .facts = Grove skyer i en tredjedel af opløsningen (hurtigst)
 cloud-quality-medium = Middel
     .facts = Halv opløsning, finere detaljer
 cloud-quality-high = Høj
     .facts = Fuld opløsning, fineste detaljer og egen skygge (koster GPU-tid)
+cloud-quality-ultra = Ultra
+    .facts = Skydække, cumulus og tordenskyer som rumfang, man kan flyve igennem (dyrest for GPU)
 
 ## LYD
 
@@ -184,6 +221,28 @@ effect-mist = Jordtåge
         Tynd i ørkenerne, ingen i storm
 effect-cloud-shadows = Skyskygger
     .facts = Moderne shaders: skyernes skygger på jorden nedenunder
+effect-ground-detail = Terrændetaljer
+    .facts =
+        Moderne shadere: den flade jord viser sin overflade tæt på
+        Afgrøderækker på markerne, totter i græsset, kornet beton og asfalt
+effect-city-lights = Byens lys
+    .facts =
+        Moderne shadere: byer funkler om natten med bløde lys, tættest i centrum
+        Høje bygninger viser oplyste vinduer
+effect-glass = Spejlinger i glas
+    .facts =
+        Moderne shadere: glas spejler himlen
+        Cockpitglas, vinduer og glastårne fanger solens og månens glimt
+effect-water = Spejlinger i vand
+    .facts =
+        Moderne shadere: havet og søerne spejler himlen i deres bølger
+        Solens og månens lys glitrer på vandet
+        I roligt vand set i lav vinkel spejler skibe, kyst og fly sig også (computer)
+effect-ocean-waves = Simuleret ocean
+    .facts =
+        Med vandspejlinger: det åbne havs bølger simuleret ud fra vindens spektrum
+        Ægte dønninger omkring flyet, skibe og hangarskibe rider på dem
+        Fra: det lettere krusede hav, til Steam Frame og telefoner
 effect-vapour = Damp og rotorvind
     .facts =
         Ved hårde manøvrer dampstriber fra vingespidserne
@@ -237,6 +296,7 @@ language-offer-question = Browserens sprog: { $language }. Vil du spille på det
 language-offer-yes = Ja
 language-offer-no = Nej
 language-offer-never = Spørg ikke igen
+detail-benchmark-lowered = Grafikdetaljerne er sænket, så de passer til denne enheds billedhastighed. INDSTILLINGER > GRAFIK kan hæve dem igen.
 effect-sunbeams = Solstråler
     .facts = Solstråler gennem hullerne i et brudt skydække
 options-msaa-forced = Fra, så længe pixelering (retro) er til
@@ -246,6 +306,8 @@ options-volume-atc = ATC-stemme
     .facts = De talte ATC-opkald, som en del af radioens lydstyrke
 options-volume-music = Musik
     .facts = Hovedmenuens musik
+options-radio-ducking = Dæmpning ved radio
+    .facts = Hvor meget motoren og effekterne dæmpes, mens en stemme er på radioen (ATC, wingman, andre spillere). 0 %: slet ikke
 options-section-atc = Talt ATC
 options-section-radio = Koop-radio
 options-push-to-talk = Tryk og tal
@@ -272,6 +334,7 @@ options-atc = Flyveledelse
     .facts =
         Radioopkald fra tårnet, indflyvningen og GCA på de venlige flyvepladser
         Starttilladelse, overhead break og en talkdown ved lave skyer eller dårlig sigt
+        Hangarskibets landingsofficer: ball-kald, rettelser og wave-off
 options-pixel-block = Blokstørrelse for pixelering
     .facts = Et bloks side, i skærmpixel (2: fin, 5: grov)
 effect-pixelize = Pixelering

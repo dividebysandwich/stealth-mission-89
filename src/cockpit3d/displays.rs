@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use super::hud_glass::HudGlassMaterial;
-use super::layout::{DED_CANVAS, Elem, PanelLayout, PanelStyle, Placed, PxRect};
+use super::layout::{Dial, Elem, PanelLayout, PanelStyle, Placed, PxRect};
 use super::shading::{CockpitMaterial, cockpit_material_bright, cockpit_part, in_part};
 use crate::canvas::{Canvas, CanvasTexture};
 use crate::cockpit::{CockpitArt, Displays};
@@ -36,11 +36,18 @@ const TEXT_SCALE: i32 = 3;
 /// Instrument atlas width (texels), and its height but in [`atlas_rows`]' cockpits.
 const ATLAS: usize = 512;
 
-/// The instrument atlas's height (texels): twice the width in the OH-58D's cockpits, whose
-/// four MFDs' bezel buttons don't fit the square one.
+/// The instrument atlas's height (texels): twice the width in the OH-58D's, the MH-60R's and the
+/// F/A-18E's cockpits, whose four MFDs' bezel buttons (and the F/A-18E's soft keys) don't fit
+/// the square one and in the F-117A's modern one; three times in the A-6's (the whole panel
+/// in either seat); twice in the F-14's (its many round instruments and lit buttons).
 fn atlas_rows(style: PanelStyle) -> usize {
     match style {
-        PanelStyle::Oh58 | PanelStyle::Oh58Cpg => 2 * ATLAS,
+        PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r | PanelStyle::Fa18e => 2 * ATLAS,
+        // The F-117A's instruments are the size of the contributed cockpit's cases.
+        PanelStyle::Modern => 2 * ATLAS,
+        // The A-6's many round instruments, pushbuttons and legends.
+        PanelStyle::A6 | PanelStyle::A6Bn => 3 * ATLAS,
+        PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
         _ => ATLAS,
     }
 }
@@ -71,6 +78,21 @@ pub(super) enum CanvasRole {
     Lmpd,
     Rmpd,
     Ded,
+    /// The A-6's displays (`intruder`): the pilot's vertical display indicator and his
+    /// horizontal display, the bombardier/navigator's direct view radar indicator and his
+    /// sensor scope's overlay (over the pod's picture, its `trackcam`).
+    Vdi,
+    Phd,
+    Dvri,
+    Sensor,
+    /// The F-14's displays (`tomcat::displays`): the pilot's vertical display indicator and
+    /// horizontal situation display, the radar intercept officer's detail data display,
+    /// tactical information display and electronic countermeasures display.
+    F14Vdi,
+    F14Hsd,
+    Ddd,
+    Tid,
+    Ecmd,
     /// An air defence console's screens (`station` draws them).
     Console(ConsoleScreen),
 }
@@ -91,6 +113,8 @@ pub enum ConsoleScreen {
     Map,
     /// The drone command center's camera overlay (over its wide picture).
     Feed,
+    /// The MH-60R sensor operator's main display (`asw`): sonar, weapons, map.
+    Asw,
 }
 
 /// A console screen's canvas (on its mesh).
@@ -105,6 +129,7 @@ pub const INFO_CANVAS: (usize, usize) = (320, 240);
 pub const MAP_CANVAS: (usize, usize) = (640, 244);
 /// The shape of `trackcam::WIDE`.
 pub const FEED_CANVAS: (usize, usize) = (640, 270);
+pub const ASW_CANVAS: (usize, usize) = (640, 480);
 const CONSOLE_SCALE: usize = 2;
 
 /// A face in the instrument atlas.
@@ -212,6 +237,9 @@ fn gear_lights(c: &mut Canvas, r: [i32; 4], down: bool) {
 pub(super) struct PanelMaterials {
     pub solid: Handle<CockpitMaterial>,
     pub atlas: Handle<CockpitMaterial>,
+    /// The atlas with its see-through texels (index 0) left out: faces drawn over the model's
+    /// own plate (`atlas_cut`).
+    pub atlas_cut: Handle<CockpitMaterial>,
     /// Atlas rectangle (uv min, max) of each face, by face key (`Face`'s `Debug` text).
     pub faces: HashMap<String, (Vec2, Vec2)>,
 }
@@ -256,8 +284,9 @@ pub(super) fn panel_materials(
             Vec2::new((s[0] + s[2]) as f32, (s[1] + s[3]) as f32) / n,
         )
     };
+    // See-through index 0 (black where the faces are opaque, as the palette's 0).
     let atlas_tex =
-        CanvasTexture::mipmapped_levels(Canvas::new(ATLAS, rows), images, false, ATLAS_MIPS);
+        CanvasTexture::mipmapped_levels(Canvas::new(ATLAS, rows), images, true, ATLAS_MIPS);
     let glow_tex =
         CanvasTexture::mipmapped_levels(Canvas::new(ATLAS, rows), images, false, ATLAS_MIPS);
     let atlas = materials.add(cockpit_part(
@@ -273,6 +302,11 @@ pub(super) fn panel_materials(
         },
         ViewPart::Gauges,
     ));
+    let mut cut = materials.get(&atlas).cloned().expect("atlas material");
+    cut.base.alpha_mode = AlphaMode::Mask(0.5);
+    let atlas_cut = materials.add(cut);
+    let e = commands.spawn(LitMaterial(atlas_cut.clone())).id();
+    commands.entity(root).add_child(e);
     let info = InstrumentAtlas {
         faces: faces.iter().zip(&slots).map(|((f, _), s)| (*f, *s)).collect(),
         texels: k,
@@ -282,7 +316,7 @@ pub(super) fn panel_materials(
     let e = commands.spawn((CanvasRole::Glow, glow_tex)).id();
     commands.entity(root).add_child(e);
     let faces = faces.iter().zip(&slots).map(|((f, _), s)| (format!("{f:?}"), uv(s))).collect();
-    PanelMaterials { solid, atlas, faces }
+    PanelMaterials { solid, atlas, atlas_cut, faces }
 }
 
 /// Atlas texels per layout unit.
@@ -291,7 +325,6 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         PanelStyle::Classic => TEXELS,
         PanelStyle::Modern
         | PanelStyle::F16
-        | PanelStyle::Uh60
         | PanelStyle::Ah1z
         | PanelStyle::Tornado
         | PanelStyle::A10
@@ -304,7 +337,16 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::C130
         | PanelStyle::Ah64
         | PanelStyle::Ah64Cpg
-        | PanelStyle::Oh58Cpg => MM_TEXELS,
+        | PanelStyle::Oh58Cpg
+        | PanelStyle::Rah66Cpg
+        | PanelStyle::Mh60r
+        | PanelStyle::Fa18e
+        | PanelStyle::Ea18gEwo
+        | PanelStyle::A6
+        | PanelStyle::A6Bn
+        | PanelStyle::F14
+        | PanelStyle::F14Rio
+        | PanelStyle::TornadoWso => MM_TEXELS,
     }
 }
 
@@ -338,7 +380,21 @@ pub(super) fn screen(
 ) -> (CanvasTexture, Handle<CockpitMaterial>) {
     let (canvas, transparent) = match role {
         CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth if hires => {
-            (Canvas::scaled(HIRES.0, HIRES.1, crate::mfd::HIRES_SCALE), false)
+            // A screen taller than the canvas' shape (the F-117A's square side MFDs) has a
+            // taller canvas: the page in its middle (`avionics::tall_offset`).
+            let side = match role {
+                CanvasRole::Left => MfdSide::Left,
+                CanvasRole::Right => MfdSide::Right,
+                CanvasRole::Third => MfdSide::Third,
+                _ => MfdSide::Fourth,
+            };
+            let h = layout
+                .mfds
+                .iter()
+                .find(|m| m.side == side)
+                .map_or(HIRES.1, |m| (HIRES.0 as f32 * m.screen.h / m.screen.w).round() as usize)
+                .max(HIRES.1);
+            (Canvas::scaled(HIRES.0, h, crate::mfd::HIRES_SCALE), false)
         }
         CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth => {
             (Canvas::scaled(CLASSIC.0, CLASSIC.1, crate::mfd::CLASSIC_SCALE), false)
@@ -361,6 +417,7 @@ pub(super) fn screen(
                 ConsoleScreen::Info => INFO_CANVAS,
                 ConsoleScreen::Map => MAP_CANVAS,
                 ConsoleScreen::Feed => FEED_CANVAS,
+                ConsoleScreen::Asw => ASW_CANVAS,
             };
             (
                 Canvas::scaled(w, h, CONSOLE_SCALE),
@@ -377,10 +434,53 @@ pub(super) fn screen(
             },
             false,
         ),
+        // Only the A-6 has these.
+        CanvasRole::Vdi | CanvasRole::Phd | CanvasRole::Dvri | CanvasRole::Sensor => {
+            let a6 = layout.a6.unwrap_or_default();
+            let (there, (w, h), scale) = match role {
+                CanvasRole::Vdi => {
+                    (a6.vdi, crate::intruder::vdi::CANVAS, crate::intruder::vdi::SCALE)
+                }
+                CanvasRole::Sensor => (
+                    a6.sensor,
+                    crate::intruder::scope::SENSOR_CANVAS,
+                    crate::intruder::scope::SCALE,
+                ),
+                _ => (
+                    if role == CanvasRole::Phd { a6.phd } else { a6.dvri },
+                    crate::intruder::scope::CANVAS,
+                    crate::intruder::scope::SCALE,
+                ),
+            };
+            let canvas =
+                if there.is_some() { Canvas::scaled(w, h, scale) } else { Canvas::new(8, 8) };
+            (canvas, role == CanvasRole::Sensor)
+        }
+        // Only the F-14 has these.
+        CanvasRole::F14Vdi
+        | CanvasRole::F14Hsd
+        | CanvasRole::Ddd
+        | CanvasRole::Tid
+        | CanvasRole::Ecmd => {
+            use crate::tomcat::displays as d;
+            let f14 = layout.f14.unwrap_or_default();
+            let (there, (w, h)) = match role {
+                CanvasRole::F14Vdi => (f14.vdi, d::VDI_CANVAS),
+                CanvasRole::F14Hsd => (f14.hsd, d::HSD_CANVAS),
+                CanvasRole::Ddd => (f14.ddd, d::DDD_CANVAS),
+                CanvasRole::Tid => (f14.tid, d::TID_CANVAS),
+                _ => (f14.ecmd, d::ECMD_CANVAS),
+            };
+            let canvas =
+                if there.is_some() { Canvas::scaled(w, h, d::SCALE) } else { Canvas::new(8, 8) };
+            // The TID and the VDI show the pod's picture through them in TV mode.
+            (canvas, matches!(role, CanvasRole::Tid | CanvasRole::F14Vdi))
+        }
         // The classic cockpit has no data entry display.
         CanvasRole::Ded => (
             if layout.ded.is_some() {
-                Canvas::new(DED_CANVAS.0, DED_CANVAS.1)
+                let (w, h) = super::layout::ded_canvas(layout.style);
+                Canvas::new(w, h)
             } else {
                 Canvas::new(8, 8)
             },
@@ -388,7 +488,19 @@ pub(super) fn screen(
         ),
         _ => (Canvas::new(crate::panel::INDEXER_CANVAS.0, crate::panel::INDEXER_CANVAS.1), true),
     };
-    let tex = CanvasTexture::mipmapped(canvas, images, transparent);
+    let mut tex = CanvasTexture::mipmapped(canvas, images, transparent);
+    // The A-6's tubes have their phosphors' own colours, at every time of day.
+    tex.colours = match role {
+        CanvasRole::Vdi => Some(crate::intruder::vdi::colours()),
+        CanvasRole::Phd => Some(crate::intruder::scope::phd_colours()),
+        CanvasRole::Dvri => Some(crate::intruder::scope::dvri_colours()),
+        CanvasRole::Sensor => Some(crate::intruder::scope::sensor_colours()),
+        CanvasRole::Ddd => Some(crate::tomcat::displays::ddd_colours()),
+        CanvasRole::F14Vdi | CanvasRole::F14Hsd | CanvasRole::Tid | CanvasRole::Ecmd => {
+            Some(crate::tomcat::displays::colours())
+        }
+        _ => None,
+    };
     let material = materials.add(cockpit_part(
         StandardMaterial {
             base_color_texture: Some(tex.image.clone()),
@@ -406,21 +518,22 @@ pub(super) fn screen(
     (tex, material)
 }
 
-/// The tracking camera picture behind the right screen (seen where its page is see-through).
+/// The tracking camera picture behind the right screen (seen where its page is see-through),
+/// in grey with `mono` (the F-14's LANTIRN).
 pub(super) fn trackcam_material(
     materials: &mut Assets<CockpitMaterial>,
     tc_image: Option<&crate::trackcam::TrackCamImage>,
+    mono: bool,
 ) -> Handle<CockpitMaterial> {
-    materials.add(in_part(
-        cockpit_material_bright(StandardMaterial {
-            base_color_texture: tc_image.map(|i| i.0.clone()),
-            unlit: true,
-            cull_mode: None,
-            fog_enabled: false,
-            ..default()
-        }),
-        ViewPart::Gauges,
-    ))
+    let mut m = cockpit_material_bright(StandardMaterial {
+        base_color_texture: tc_image.map(|i| i.0.clone()),
+        unlit: true,
+        cull_mode: None,
+        fog_enabled: false,
+        ..default()
+    });
+    m.extension.mono = mono;
+    materials.add(in_part(m, ViewPart::Gauges))
 }
 
 /// A side panel button label (the button's text on a green cap).
@@ -453,17 +566,26 @@ pub(super) fn draw_side_label(canvas: &mut Canvas, fonts: &Fonts, text: &str, li
         None => (44, 47),
     };
     canvas.clear(back);
-    let w = fonts.text(&mut Canvas::new(64, 16), 0, 0, text.as_bytes(), ink);
-    fonts.text(canvas, (28 - w) / 2, 3, text.as_bytes(), ink);
+    let w = text_width(fonts, text);
+    fonts.text(canvas, (canvas.w as i32 - w) / 2, 3, text.as_bytes(), ink);
 }
 
+/// A text's width in the panel font (texels).
+fn text_width(fonts: &Fonts, text: &str) -> i32 {
+    fonts.text(&mut Canvas::new(128, 16), 0, 0, text.as_bytes(), 47)
+}
+
+/// A side panel button's label on its quad (`aspect`: its width over its height): 11 texels
+/// high, at least 28 wide, wider on a wider quad so its text keeps a key's size.
 pub(super) fn side_label(
     text: &str,
+    aspect: f32,
     fonts: &Fonts,
     materials: &mut Assets<CockpitMaterial>,
     images: &mut Assets<Image>,
 ) -> (CanvasTexture, Handle<CockpitMaterial>) {
-    let mut canvas = Canvas::new(28, 11);
+    let w = ((11.0 * aspect).round() as usize).max(28);
+    let mut canvas = Canvas::new(w, 11);
     draw_side_label(&mut canvas, fonts, text, None);
     let tex = CanvasTexture::mipmapped(canvas, images, false);
     let m = materials.add(cockpit_part(
@@ -472,6 +594,37 @@ pub(super) fn side_label(
             emissive_texture: Some(tex.image.clone()),
             emissive: LinearRgba::rgb(1.0, 1.0, 1.0),
             unlit: true,
+            fog_enabled: false,
+            ..default()
+        },
+        ViewPart::Gauges,
+    ));
+    (tex, m)
+}
+
+/// A legend printed on a panel (a section's name over its keys, a placard): pale text on the
+/// panel itself, no cap round it, lit like the paint it is with a faint glow to read at night.
+pub(super) fn legend(
+    text: &str,
+    aspect: f32,
+    fonts: &Fonts,
+    materials: &mut Assets<CockpitMaterial>,
+    images: &mut Assets<Image>,
+) -> (CanvasTexture, Handle<CockpitMaterial>) {
+    const INK: u8 = 7;
+    let tw = text_width(fonts, text);
+    let w = ((9.0 * aspect).round() as i32).max(tw + 2) as usize;
+    let mut canvas = Canvas::new(w, 9);
+    canvas.clear(crate::canvas::TRANSPARENT);
+    fonts.text(&mut canvas, (w as i32 - tw) / 2, 2, text.as_bytes(), INK);
+    let tex = CanvasTexture::mipmapped(canvas, images, true);
+    let m = materials.add(cockpit_part(
+        StandardMaterial {
+            base_color_texture: Some(tex.image.clone()),
+            emissive_texture: Some(tex.image.clone()),
+            emissive: LinearRgba::rgb(0.12, 0.12, 0.12),
+            alpha_mode: AlphaMode::Mask(0.5),
+            perceptual_roughness: 0.8,
             fog_enabled: false,
             ..default()
         },
@@ -494,6 +647,7 @@ pub(super) fn hud_material(
         proj,
         style,
         sharp: false,
+        ink_depth: false,
     });
     (tex, material)
 }
@@ -559,9 +713,18 @@ pub(super) fn update_displays(
     // buttons glow once it is night (the darkness of a moonless night leaves them lit).
     let backlit = sky.on && palette.is_some_and(|p| p.lights_on());
     let find = |r: CanvasRole| roles.iter().find(|(_, x)| **x == r).map(|(e, _)| e);
+    // The A-6's sensor scope shows the pod's picture whichever of the avionics' two formats has
+    // it (the cockpit has no MFDs to tell them apart).
+    let sensor = matches!(settings.cockpit().0, PanelStyle::A6 | PanelStyle::A6Bn)
+        && [MfdSide::Left, MfdSide::Right].into_iter().any(|s| d.mfd.camera_see_through(s));
+    // The F-14's pod picture behind the TID (the RIO's) or the VDI (the pilot's) in TV mode.
+    let tv = crate::tomcat::avionics::tv_shown(&d.panel.tomcat, settings.cockpit().0);
+    let sensor = sensor || tv;
     for (screen, mut v) in &mut tc {
         v.set_if_neq(
-            if d.mfd.camera_see_through(screen.0) || manning.as_deref().is_some_and(|m| m.console())
+            if sensor
+                || d.mfd.camera_see_through(screen.0)
+                || manning.as_deref().is_some_and(|m| m.console())
             {
                 Visibility::Inherited
             } else {
@@ -574,7 +737,7 @@ pub(super) fn update_displays(
     // other frame, half of them each (all of them took the Frame 2.7 ms a frame).
     *frame = frame.wrapping_add(1);
     let half = |r: CanvasRole| match r {
-        CanvasRole::Hud | CanvasRole::Adi => None,
+        CanvasRole::Hud | CanvasRole::Adi | CanvasRole::Vdi => None,
         CanvasRole::Left
         | CanvasRole::Third
         | CanvasRole::Rwr
@@ -596,12 +759,23 @@ pub(super) fn update_displays(
         CanvasRole::Ded,
         CanvasRole::Lmpd,
         CanvasRole::Rmpd,
+        CanvasRole::Vdi,
+        CanvasRole::Phd,
+        CanvasRole::Dvri,
+        CanvasRole::Sensor,
+        CanvasRole::F14Vdi,
+        CanvasRole::F14Hsd,
+        CanvasRole::Ddd,
+        CanvasRole::Tid,
+        CanvasRole::Ecmd,
     ] {
         if settings.vr && half(role).is_some_and(|h| h != *frame % 2) {
             continue;
         }
         let Some(mut tex) = find(role).and_then(|e| texes.get_mut(e).ok()) else { continue };
         let tex = tex.as_mut();
+        // Each display timed on its own (`SM89_PROFILE`: "display Vdi").
+        let _span = bevy::log::info_span!("display", name = ?role).entered();
         tex.canvas.reset_clip();
         match role {
             CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth => {
@@ -630,10 +804,61 @@ pub(super) fn update_displays(
             CanvasRole::Ded => d.panel.draw_ded(&mut tex.canvas, &fonts),
             CanvasRole::Lmpd => d.panel.draw_lmpd(&mut tex.canvas, &fonts),
             CanvasRole::Rmpd => d.panel.draw_engines(&mut tex.canvas, &fonts),
+            CanvasRole::Vdi => d.panel.draw_vdi(&mut tex.canvas, &fonts),
+            CanvasRole::Phd => d.panel.draw_phd(&mut tex.canvas, &fonts),
+            CanvasRole::Dvri => d.panel.draw_dvri(&mut tex.canvas, &fonts),
+            CanvasRole::Sensor => d.panel.draw_sensor(&mut tex.canvas, &fonts),
+            CanvasRole::F14Vdi
+            | CanvasRole::F14Hsd
+            | CanvasRole::Ddd
+            | CanvasRole::Tid
+            | CanvasRole::Ecmd => {
+                use crate::tomcat::displays as f14;
+                let p = &d.panel;
+                let panel = &*p.tomcat;
+                // The VDI repeats the HUD's symbols.
+                let frame = (role == CanvasRole::F14Vdi)
+                    .then(|| d.hud.frame(d.mfd.state.camera_shown()))
+                    .flatten();
+                let inputs = f14::Inputs {
+                    hud: frame.as_ref(),
+                    fonts: &fonts,
+                    panel,
+                    scene: &p.tomcat_scene,
+                    radar: &p.awg9,
+                    controls: &p.awg9_controls,
+                    emitters: &p.emitters.list,
+                    t: p.time.elapsed_secs(),
+                };
+                let c = &mut tex.canvas;
+                match role {
+                    CanvasRole::F14Vdi => f14::draw_vdi(c, &inputs),
+                    CanvasRole::F14Hsd => f14::draw_hsd(c, &inputs),
+                    CanvasRole::Ddd => f14::draw_ddd(c, &inputs),
+                    CanvasRole::Tid => f14::draw_tid(c, &inputs),
+                    _ => f14::draw_ecmd(c, &inputs),
+                }
+                // See-through while the pod's picture is up behind it.
+                let video = crate::tomcat::avionics::video_up(panel);
+                tex.transparent = video
+                    && match role {
+                        CanvasRole::Tid => panel.tid_mode == crate::tomcat::TidMode::Tv,
+                        CanvasRole::F14Vdi => panel.vdi_mode == crate::tomcat::VdiMode::Tv,
+                        _ => false,
+                    };
+            }
             CanvasRole::Hud => {
                 tex.canvas.px.fill(0);
                 if let Some(frame) = d.hud.frame(d.mfd.state.camera_shown()) {
-                    if tex.canvas.w == 320 {
+                    if settings.aircraft == crate::aircraft::AircraftKind::A6 {
+                        // The A-6's optical sight: reticles, no symbols.
+                        let (panel, computer) = (&d.panel.intruder, &d.panel.computer);
+                        crate::intruder::sight::draw(&mut tex.canvas, &frame, panel, computer);
+                    } else if settings.aircraft == crate::aircraft::AircraftKind::F14
+                        && tex.canvas.w != 320
+                    {
+                        crate::hud::vdig::draw(&mut tex.canvas, &frame);
+                    } else if tex.canvas.w == 320 {
                         crate::hud::draw(&mut tex.canvas, &art, &fonts, &frame);
                     } else {
                         crate::hud::modern::draw(&mut tex.canvas, &frame);
@@ -712,6 +937,11 @@ pub(super) fn update_displays(
                 draw_label(c, &fonts, r, text, fg, bg, t);
                 true
             }
+            // A touchscreen's soft key: lit with the screen.
+            Face::Item(Elem::SoftKey(text)) => {
+                draw_lamp(c, &fonts, r, text, BUTTON.off, k, t);
+                true
+            }
             Face::Item(Elem::Arrow(arrow, fg, bg)) => {
                 draw_arrow(c, r, arrow, fg, bg);
                 true
@@ -725,8 +955,47 @@ pub(super) fn update_displays(
                 gear_lights(c, r, down);
                 down
             }
+            Face::Item(Elem::Dial(Dial::Engines)) => {
+                if let Some(e) = d.panel.engines() {
+                    crate::panel::draw_engine_counters(c, r, &e);
+                }
+                backlit
+            }
             Face::Item(Elem::Dial(dial)) => {
-                crate::panel::draw_dial(c, r, dial, d.panel.dial_value(dial));
+                let (value, aux) = (d.panel.dial_value(dial), d.panel.dial_aux(dial));
+                crate::panel::draw_dial(c, r, dial, value, aux);
+                backlit
+            }
+            Face::Item(Elem::Control(key)) => {
+                crate::intruder::draw_control(c, &fonts, r, key, &d.panel.intruder, k) || backlit
+            }
+            Face::Item(Elem::Light(light)) => {
+                let on = crate::intruder::lit(
+                    light,
+                    &d.panel.intruder,
+                    &d.panel.computer,
+                    d.panel.cm.ecm,
+                );
+                crate::intruder::draw_light(c, &fonts, r, light, on);
+                on
+            }
+            Face::Item(Elem::Readout(readout)) => {
+                let text = crate::intruder::readout(readout, &d.panel.intruder, &d.panel.computer);
+                crate::intruder::draw_readout(c, r, &text);
+                backlit
+            }
+            Face::Item(Elem::Tomcat(key)) => {
+                crate::tomcat::draw_control(c, &fonts, r, key, &d.panel.tomcat, k) || backlit
+            }
+            Face::Item(Elem::TomcatLight(light)) => {
+                let on = crate::tomcat::lit(light, &d.panel.tomcat, &d.panel.tomcat_status);
+                crate::tomcat::draw_light(c, &fonts, r, light, on);
+                on
+            }
+            Face::Item(Elem::TomcatReadout(readout)) => {
+                let fuel = d.panel.dial_value(Dial::Fuel);
+                let text = crate::tomcat::readout(readout, fuel, d.panel.bingo());
+                crate::intruder::draw_readout(c, r, &text);
                 backlit
             }
             // Modern avionics: blank caps, the labels are on the display.
@@ -778,7 +1047,6 @@ mod tests {
             PanelStyle::Classic,
             PanelStyle::Modern,
             PanelStyle::F16,
-            PanelStyle::Uh60,
             PanelStyle::Ah1z,
             PanelStyle::Tornado,
             PanelStyle::A10,
@@ -792,6 +1060,15 @@ mod tests {
             PanelStyle::Ah64,
             PanelStyle::Ah64Cpg,
             PanelStyle::Oh58Cpg,
+            PanelStyle::Rah66Cpg,
+            PanelStyle::Mh60r,
+            PanelStyle::Fa18e,
+            PanelStyle::Ea18gEwo,
+            PanelStyle::A6,
+            PanelStyle::A6Bn,
+            PanelStyle::F14,
+            PanelStyle::F14Rio,
+            PanelStyle::TornadoWso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);

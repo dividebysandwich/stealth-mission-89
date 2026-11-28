@@ -3,6 +3,7 @@
 loadout-none = None
 loadout-briefed = BRIEFED
     .facts = The stores the mission was briefed with
+loadout-own = Your own stores: they come again on the next missions of this kind with this aircraft. { loadout-briefed } gives back the mission's.
 loadout-clear = CLEAR
     .facts = Every hardpoint empty
 loadout-done = DONE
@@ -17,6 +18,9 @@ loadout-empties-two = Empties stations { $first } and { $second } when loaded
 loadout-mirror = Same on both sides
     .facts = Loads { $station } too
 loadout-stores = Stores
+loadout-realistic-f117 = Realistic F-117A loadout
+loadout-stations = Stations
+loadout-click-drawing = Or click a station on the drawing
 loadout-needs-equipment = The mission needs its camera or special equipment
 
 ## What each weapon is for (weapon types 0 to 20)
@@ -138,6 +142,9 @@ hardpoint-tornado-right-wing-pylon = Right wing pylon
 hardpoint-tornado-right-wing-rail = Right wing, Sidewinder rail
 hardpoint-oh58-left-pylon = Left weapons pylon
 hardpoint-oh58-right-pylon = Right weapons pylon
+hardpoint-mh60r-left-outer = Left outer station (Hellfire launcher)
+hardpoint-mh60r-left-inner = Left inner station
+hardpoint-mh60r-right-inner = Right inner station
 hardpoint-a10-1-left-outer-wing = Station 1, left outer wing
 hardpoint-a10-2-left-wing = Station 2, left wing
 hardpoint-a10-3-left-wing = Station 3, left wing
@@ -159,7 +166,25 @@ hardpoint-f22-left-side-bay = Left side bay (Sidewinder)
 hardpoint-f22-left-main-bay = Main bay, left half
 hardpoint-f22-right-main-bay = Main bay, right half
 hardpoint-f22-right-side-bay = Right side bay (Sidewinder)
+hardpoint-fa18e-8-right-inner-wing = Station 8, right inner wing
+hardpoint-fa18e-10-right-outer-wing = Station 10, right outer wing
+hardpoint-fa18e-11-right-wingtip = Station 11, right wingtip
+hardpoint-a6-1-left-outer-wing = Station 1, left outer wing
+hardpoint-a6-2-left-inner-wing = Station 2, left inner wing
+hardpoint-a6-4-right-inner-wing = Station 4, right inner wing
+hardpoint-a6-5-right-outer-wing = Station 5, right outer wing
+hardpoint-f14-1a-left-shoulder = Station 1A, left shoulder rail
+hardpoint-f14-1b-left-glove = Station 1B, left glove pylon
+hardpoint-f14-2-left-nacelle = Station 2, left nacelle
+hardpoint-f14-3-left-front-tunnel = Station 3, front tunnel, left
+hardpoint-f14-4-left-rear-tunnel = Station 4, rear tunnel, left
+hardpoint-f14-5-right-rear-tunnel = Station 5, rear tunnel, right
+hardpoint-f14-6-right-front-tunnel = Station 6, front tunnel, right
+hardpoint-f14-7-right-nacelle = Station 7, right nacelle
+hardpoint-f14-8b-right-glove = Station 8B, right glove pylon
+hardpoint-f14-8a-right-shoulder = Station 8A, right shoulder rail
 hardpoint-c5-hold = Cargo hold (airdrop pallets)
+hardpoint-ch47-cabin = Cabin (paratroopers)
 weapon-role-21 = Air-to-air, infrared homing, very short range
 employment-21 = Range: 1-6 km, farther head-on
 weapon-role-22 = Machine gun pod: fired as the gun, along the nose
@@ -168,3 +193,65 @@ weapon-role-23 = Sensor fuzed weapon: forty skeets fire down at the vehicles und
 employment-23 =
     Guided to the point marked with the targeting pod at release
     Release: above the burst altitude set on the SMS page (500-3,000 ft)
+weapon-role-24 = Lightweight torpedo: drops on a chute, searches under water and homes on a submarine
+employment-24 =
+    Programmed on the sensor operator's WPN page: heading, enable delay, search pattern
+    Release: over water, below 300 ft and 100 kt
+weapon-role-25 = Stand-off land attack missile: cruises to its target, then the pilot steers it by its seeker picture
+employment-25 =
+    Programmed on the SLAM page: cruise altitude, seeker range, primary or secondary target
+    Range: up to 250 km, four in flight at once
+weapon-role-26 = Glide bomb: glides to the designated point, its reach growing with release height and speed
+employment-26 =
+    Aimed at the pod's point or the ground lock, else the primary target
+    Range: some 20 km low, up to 130 km from high; air defences can shoot it down
+weapon-role-27 = Air-launched decoy: flies an aircraft's signature into the air defences and draws their missiles
+employment-27 =
+    Flies to the designated point, then straight on for up to 10 minutes
+    Harmless to targets
+weapon-role-28 = Paratroopers: a stick of soldiers to drop on a place they take
+employment-28 =
+    Out of the C-5's doors (two sticks) or the CH-47's ramp (one stick) over the drop zone
+    Jump between 500 and 1500 ft over the ground, below 150 kt; most of a stick must land in the zone
+weapon-role-29 = Tactical jamming pod: cuts the radars it is set on down to their burn-through range
+employment-29 =
+    Set on the JAM page: a radar or a sector each pod, on or off
+    Jamming makes you seen from further off
+weapon-role-30 = Airfield attack dispenser: lays cratering bomblets and anti-armour mines on chutes along a 500 m strip
+employment-30 =
+    Stays on the pylon and dispenses for two seconds; fly level and low over the target
+    From no higher than 1000 ft over the ground; three craters close a runway, the mines wait for vehicles
+weapon-role-31 = Unguided 70 mm rockets in a pod: pairs or ripples against vehicles and troops in the open
+employment-31 =
+    Aim with the rocket reticle (CCIP): it shows where a rocket fired now lands
+    Press for a pair, hold for a ripple; best from a shallow dive inside 4 km
+weapon-role-32 = Laser-guided 70 mm rockets: each homes on the targeting pod's laser spot
+employment-32 =
+    Put the targeting pod on the target and fire along the nose; they turn onto the spot
+    Up to 6 km; keep the pod on the target until they hit
+weapon-role-33 = 1,000 lb free-fall bomb
+weapon-role-34 = 2,000 lb free-fall bomb
+weapon-role-35 = Anti-radiation missile: radars and SAM sites, at short range
+employment-35 =
+    Range: 9-20 km
+    Launch: 3,000-10,000 ft
+weapon-role-36 = Unguided 127 mm rockets in a pod: pairs or ripples against vehicles and troops in the open
+employment-36 =
+    Aim with the rocket reticle (CCIP): it shows where a rocket fired now lands
+    Press for a pair, hold for a ripple; best from a shallow dive inside 6 km
+weapon-role-37 = Anti-radiation missile built from a Sidewinder: radars and SAM sites, from a helicopter or low down
+employment-37 =
+    Range: 1-10 km
+    Below 1,000 ft it pops up and dives on the radar from above
+# AIM-54C Phoenix
+weapon-role-38 = Air-to-air, radar guided, long range: up to six targets at once
+employment-38 =
+    Range: 2-76 km, farther head-on
+    The radar guides it on its track; its own seeker from 10 nmi (PH ACT: off the rail)
+# AIM-7M Sparrow
+weapon-role-39 = Air-to-air, semi-active radar homing, medium range
+employment-39 =
+    Range: 1-31 km, farther head-on
+    Hold the radar's single target track until it hits
+loadout-wingman = WINGMAN
+    .facts = An AI wingman in the same aircraft with the same stores joins you once you are up; the radio menu (\) gives it its orders

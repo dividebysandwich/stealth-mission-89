@@ -3,6 +3,8 @@
 # (CCIP, THR, KM, MAX...) pozostają po angielsku.
 
 hud-no-ejection-seat = BRAK FOTELA WYRZUCANEGO
+hud-catapult-power = PEŁNA MOC DO STARTU
+hud-catapult-wait = OCZEKIWANIE NA KATAPULTĘ
 hud-waypoint-reached = Osiągnięto waypoint { $waypoint }
 hud-select-camera = WYBIERZ KAMERĘ
 hud-open-bay = OTWÓRZ KOMORĘ
@@ -12,6 +14,7 @@ hud-target-in-view = CEL WIDOCZNY
 hud-aim-at-target = NAKIERUJ NA CEL
 hud-photo = ZDJĘCIE { $state }
 hud-rearmed = Uzbrojono i zatankowano
+hud-observing = Obserwacja - zakończ misję w menu
 hud-landed-rearm = Wylądowano - uzupełnij uzbrojenie lub zakończ lot bojowy
 hud-divert-accept = Zmiana zadania: { $title } - { $key }, aby przyjąć
 hud-objective-achieved = Cel osiągnięty
@@ -31,7 +34,6 @@ end-damage = Uszkodzenia: { $hits ->
    *[other] { $hits } trafienia
 }
 end-training = Misja treningowa
-end-press-any-key = Naciśnij dowolny klawisz
 
 ## Panel zestrzelonego pilota
 
@@ -58,3 +60,12 @@ st-select-track = Najpierw wybierz ślad
 hud-auto-hover = AUTOMATYCZNY ZAWIS
 hud-hover-too-fast = ZA SZYBKO NA ZAWIS (POWYŻEJ { $knots } KT)
 csar-abort = PRZERWIJ
+radio-wing-title = SKRZYDŁOWY
+radio-wing-engage = Atakuj mój cel
+radio-wing-sams = Atakuj SAM
+radio-wing-cover = Osłaniaj mnie
+radio-wing-rejoin = Dołącz
+radio-wing-rtb = Wracaj do bazy
+radio-wing-trail = W szyku za mną
+radio-wing-spread = W szyku obok
+radio-wing-callsign = Dwójka

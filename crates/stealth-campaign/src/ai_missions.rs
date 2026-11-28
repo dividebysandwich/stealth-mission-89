@@ -6,7 +6,7 @@
 
 use crate::state::*;
 use crate::tuning::*;
-use crate::{CampaignEvent, Report, WorldView};
+use crate::{CampaignEvent, LeftCargo, Report, WorldView};
 use serde::{Deserialize, Serialize};
 use stealth_i18n::{Text, text};
 
@@ -92,9 +92,20 @@ pub struct AiMission {
     /// Its objective is achieved (the recon's photo taken).
     pub achieved: bool,
     pub photographed: bool,
+    /// An ASW flight's submarine was sunk.
+    #[serde(default)]
+    pub sub_sunk: bool,
+    /// Its aircraft shot down.
+    #[serde(default, skip_serializing_if = "crate::state::is_zero")]
+    pub lost: u8,
 }
 
 impl AiMission {
+    /// Every aircraft of it was shot down and it achieved nothing.
+    pub fn wiped_out(&self) -> bool {
+        !self.achieved && self.lost as usize >= self.tags.len() && !self.tags.is_empty()
+    }
+
     pub fn open(&self) -> bool {
         self.state == AiMissionState::Enroute
     }
@@ -142,8 +153,23 @@ impl AiMission {
 pub fn ai_flown(kind: MissionKind) -> bool {
     !matches!(
         kind,
-        MissionKind::Insertion | MissionKind::Csar | MissionKind::Resupply | MissionKind::Logistics
+        MissionKind::Insertion
+            | MissionKind::Csar
+            | MissionKind::Resupply
+            | MissionKind::Logistics
+            | MissionKind::FleetDefence
     )
+}
+
+/// Why an AI flight did not take off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Short {
+    /// Not enough of the aircraft it needs.
+    Aircraft,
+    /// Not enough materiel.
+    Materiel,
+    /// Nothing to fly it from, or to.
+    Offer,
 }
 
 /// The ground missions (the rest fight in the air).
@@ -265,6 +291,10 @@ impl CampaignState {
             .filter_map(|o| {
                 let since = match self.ai_mission_for(o.id) {
                     Some(m) if m.open() => return None,
+                    // A flight lost to the last man for nothing: not again for a while.
+                    Some(m) if m.wiped_out() => {
+                        m.ended.unwrap_or(m.launched).max(o.posted) + AI_FAILED_WAIT
+                    }
                     Some(m) => m.ended.unwrap_or(m.launched).max(o.posted),
                     None => o.posted,
                 };
@@ -272,22 +302,29 @@ impl CampaignState {
                 let wait = if matches!(o.objective, Objective::Cargo { .. }) {
                     CARGO_INTERCEPT_WAIT
                 } else {
-                    AI_MISSION_WAIT
+                    AI_MISSION_WAIT * self.hq_slow(side)
                 };
                 Some((since + wait, o))
             })
             .collect();
         queue.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.posted.total_cmp(&b.1.posted)));
         // The interceptors of a cargo flight go ahead of the queue (they do not count
-        // against it).
-        let (hunts, queue): (Vec<_>, Vec<_>) =
-            queue.into_iter().partition(|(_, o)| matches!(o.objective, Objective::Cargo { .. }));
+        // against it), and so does the carrier's own submarine hunt (its Seahawks are aboard).
+        let (hunts, queue): (Vec<_>, Vec<_>) = queue.into_iter().partition(|(_, o)| {
+            matches!(
+                o.objective,
+                Objective::Cargo { .. } | Objective::Asw { .. } | Objective::Barrier { .. }
+            )
+        });
         let mut out: Vec<(u32, f64)> =
             hunts.into_iter().map(|(t, o)| (o.id, t.max(self.clock))).collect();
         let open = self
             .ai_missions
             .iter()
             .filter(|m| m.side == side && m.open() && !matches!(m.target, AiTarget::Hunt { .. }))
+            .filter(|m| {
+                !matches!(m.offer.objective, Objective::Asw { .. } | Objective::Barrier { .. })
+            })
             .count();
         let mut window = self.launches_in_window(side);
         let mut runway = self.runway(side);
@@ -420,8 +457,11 @@ impl CampaignState {
                 self.end_ai_mission(k);
             }
         }
-        self.ai_missions
-            .retain(|m| m.open() || m.ended.is_some_and(|t| now - t < AI_MISSION_MEMORY));
+        // (One shot down to the last aircraft is kept for its wait.)
+        self.ai_missions.retain(|m| {
+            let memory = if m.wiped_out() { AI_FAILED_WAIT } else { AI_MISSION_MEMORY };
+            m.open() || m.ended.is_some_and(|t| now - t < memory)
+        });
         // The aircraft whose turn it is take off.
         for m in self.ai_missions.iter_mut().filter(|m| m.open()) {
             let up: Vec<u32> = (0..m.tags.len())
@@ -453,7 +493,7 @@ impl CampaignState {
                 continue;
             }
             if let Some(o) = self.board.iter().find(|o| o.id == id).cloned() {
-                self.launch_ai(Side::Blue, &o, view);
+                let _ = self.launch_ai(Side::Blue, &o, view);
             }
         }
         // The offers whose turn it is (the queue's first; the next ones come later).
@@ -464,9 +504,13 @@ impl CampaignState {
                 }
                 let board = if side == Side::Blue { &self.board } else { &self.red_board };
                 let Some(o) = board.iter().find(|o| o.id == id).cloned() else { continue };
-                if !self.launch_ai(side, &o, view) {
-                    // Not enough aircraft or materiel: the ones after it wait too.
-                    break;
+                match self.launch_ai(side, &o, view) {
+                    Ok(()) => {}
+                    // Short of the aircraft it needs: the friendly side flies the next ones
+                    // meanwhile (its helicopters while its fighters are out).
+                    Err(Short::Aircraft) if side == Side::Blue => {}
+                    // Not enough materiel (or the enemy's): the ones after it wait too.
+                    Err(_) => break,
                 }
             }
         }
@@ -474,12 +518,15 @@ impl CampaignState {
 
     /// The objective of an AI flight is achieved.
     fn ai_achieved(&self, m: &AiMission, view: &WorldView) -> bool {
-        if let Objective::Recon { .. } = m.offer.objective {
-            return m.photographed;
+        match m.offer.objective {
+            Objective::Recon { .. } => return m.photographed,
+            Objective::Asw { .. } | Objective::Barrier { .. } => return m.sub_sunk,
+            _ => {}
         }
         let aaa = match &m.offer.objective {
             Objective::Cas { aaa, .. }
             | Objective::Battery { aaa, .. }
+            | Objective::Facility { aaa, .. }
             | Objective::Armour { aaa, .. }
             | Objective::Support { aaa, .. } => aaa
                 .iter()
@@ -511,34 +558,53 @@ impl CampaignState {
 
     /// Flight of the AI for offer `o` of `side`'s board, if the side has the aircraft and the
     /// materiel for it.
-    fn launch_ai(&mut self, side: Side, o: &MissionOffer, view: &WorldView) -> bool {
+    fn launch_ai(&mut self, side: Side, o: &MissionOffer, view: &WorldView) -> Result<(), Short> {
         let from = match side {
             Side::Blue => Some(o.base).filter(|&b| self.player_bases().contains(&b)),
             _ => self.nearest_base(side, o.x, o.y),
         };
-        let Some(from) = from else { return false };
-        let Some(b) = self.site(from) else { return false };
+        let Some(from) = from else { return Err(Short::Offer) };
+        self.launch_ai_from(side, o, view, from)
+    }
+
+    /// The same from base `from`.
+    pub(crate) fn launch_ai_from(
+        &mut self,
+        side: Side,
+        o: &MissionOffer,
+        view: &WorldView,
+        from: ObjectId,
+    ) -> Result<(), Short> {
+        let Some(b) = self.site(from) else { return Err(Short::Offer) };
         let d = dist(b.x - o.x, b.y - o.y);
         if side == Side::Red && d > RAID_RANGE {
-            return false;
+            return Err(Short::Offer);
         }
         // A cargo aircraft is the jets' to catch.
         let close = d <= AI_HELO_RANGE && !matches!(o.objective, Objective::Cargo { .. });
-        let airframe = match side {
-            Side::Blue => AiAirframe::Blue(pick_blue(
-                o.kind,
-                o.threat,
-                self.air_threat(side, o.x, o.y, view),
-                close,
-            )),
+        let air = self.air_threat(side, o.x, o.y, view);
+        let mut airframe = match side {
+            Side::Blue => AiAirframe::Blue(pick_blue(o.kind, o.threat, air, close)),
             _ => AiAirframe::Red(pick_red(o.kind, close)),
         };
-        let Some(target) = self.ai_target(o) else { return false };
+        let Some(target) = self.ai_target(o) else { return Err(Short::Offer) };
         let n = if o.kind == MissionKind::Recon { AI_RECON_AIRCRAFT } else { AI_FLIGHT_AIRCRAFT };
         let f = self.forces(side);
+        if f.materiel < AI_MISSION_COST {
+            return Err(Short::Materiel);
+        }
+        // The friendly side short of fighters: its helicopters fly what they can reach.
+        if side == Side::Blue && !airframe.helicopter() && (f.fighters as usize) < n {
+            let heli = pick_blue(o.kind, o.threat, air, true);
+            if !heli.helicopter() || d > AI_HELO_REACH || (f.helicopters as usize) < n {
+                return Err(Short::Aircraft);
+            }
+            airframe = AiAirframe::Blue(heli);
+        }
+        let f = self.forces(side);
         let pool = if airframe.helicopter() { f.helicopters } else { f.fighters };
-        if (pool as usize) < n || f.materiel < AI_MISSION_COST {
-            return false;
+        if (pool as usize) < n {
+            return Err(Short::Aircraft);
         }
         self.pay(side, AI_MISSION_COST, Spend::Operations);
         let f = self.forces_mut(side);
@@ -565,6 +631,8 @@ impl CampaignState {
             ended: None,
             achieved: false,
             photographed: false,
+            sub_sunk: false,
+            lost: 0,
         });
         if side == Side::Blue {
             self.note(text!(
@@ -574,7 +642,7 @@ impl CampaignState {
                 count = n as i64
             ));
         }
-        true
+        Ok(())
     }
 
     /// What a flight on an offer goes for (None: nothing left to go for).
@@ -592,11 +660,17 @@ impl CampaignState {
             | Objective::Battery { .. }
             | Objective::Armour { .. }
             | Objective::Support { .. } => AiTarget::Ground { x: o.x, y: o.y },
+            Objective::Facility { facility, .. } => {
+                self.facility(*facility).filter(|f| f.alive())?;
+                AiTarget::Ground { x: o.x, y: o.y }
+            }
             Objective::Cap { .. }
             | Objective::Defend { .. }
             | Objective::Intercept { .. }
             | Objective::Escort { .. }
-            | Objective::Awacs { .. } => AiTarget::Patrol { x: o.x, y: o.y },
+            | Objective::Awacs { .. }
+            | Objective::Asw { .. }
+            | Objective::Barrier { .. } => AiTarget::Patrol { x: o.x, y: o.y },
             Objective::Cargo { tag } => {
                 self.cargo_run(*tag)?;
                 AiTarget::Hunt { tag: *tag, x: o.x, y: o.y }
@@ -614,6 +688,12 @@ impl CampaignState {
                 self.ai_photo(tag, ev);
                 return;
             }
+            Report::AiSubSunk { tag } => {
+                if let Some(m) = self.ai_missions.iter_mut().find(|m| m.tags.contains(&tag)) {
+                    m.sub_sunk = true;
+                }
+                return;
+            }
             _ => return,
         };
         let Some(m) = self.ai_missions.iter_mut().find(|m| m.tags.contains(&tag)) else { return };
@@ -622,6 +702,7 @@ impl CampaignState {
             return;
         }
         m.alive[k] = false;
+        m.lost += !landed as u8;
         let (side, heli, pooled) = (m.side, m.airframe.helicopter(), m.pooled[k]);
         if landed && pooled {
             self.aircraft_back(side, !heli as u32, heli as u32);
@@ -700,6 +781,7 @@ impl CampaignState {
                     u.alive
                         && u.side == Side::Blue
                         && u.convoy == 0
+                        && u.facility.is_none()
                         && dist(u.x - p.x, u.y - p.y) <= GARRISON_RADIUS
                 })
                 .collect();
@@ -714,6 +796,10 @@ impl CampaignState {
                     threat,
                 );
             }
+        }
+        // The friendly side's strategic facilities.
+        for (title, objective, x, y, threat) in self.facility_offers(Side::Red, view) {
+            add(self, MissionKind::Interdiction, title, objective, x, y, threat);
         }
         for (title, objective, x, y, threat) in self.cargo_offers(Side::Red) {
             add(self, MissionKind::Intercept, title, objective, x, y, threat);
@@ -739,7 +825,18 @@ impl CampaignState {
                 0,
             );
         }
-        self.red_board = offers;
+        // No more close air support at once than the friendly board would hold: those on the
+        // board longest (their flights out or due), then the nearest their bases.
+        let dist_of = |c: &CampaignState, o: &MissionOffer| {
+            c.site(o.base).map_or(i32::MAX, |s| dist(s.x - o.x, s.y - o.y))
+        };
+        let (mut cas, rest): (Vec<_>, Vec<_>) =
+            offers.into_iter().partition(|o| o.kind == MissionKind::Cas);
+        cas.sort_by(|a, b| {
+            a.posted.total_cmp(&b.posted).then(dist_of(self, a).cmp(&dist_of(self, b)))
+        });
+        cas.truncate(RED_CAS_OFFERS);
+        self.red_board = rest.into_iter().chain(cas).collect();
     }
 
     /// A strike of the enemy's board on a friendly airfield that is due (its raid takes off
@@ -822,6 +919,7 @@ impl CampaignState {
             flight,
             position,
             crew: Vec::new(),
+            realistic: false,
         };
         self.ai_missions[k].controlled[slot] = Some(player);
         self.note(text!("cl-took-control", title = offer.title.clone()));
@@ -896,6 +994,7 @@ impl CampaignState {
             flight: s.flight,
             position: s.position,
             crew,
+            realistic: s.realistic,
         };
         // An AI flight's aircraft he took over is `to`'s now.
         for m in &mut self.ai_missions {
@@ -925,6 +1024,11 @@ impl CampaignState {
             return Err(text!("ce-airlift-no-handover"));
         }
         let held = self.ai_missions.iter().position(|m| m.controlled.contains(&Some(player)));
+        if held.is_none()
+            && let Some(ev) = self.leave_cargo(player, &s)
+        {
+            return Ok(ev);
+        }
         let (k, tag) = match held {
             Some(k) => {
                 let m = &mut self.ai_missions[k];
@@ -962,6 +1066,8 @@ impl CampaignState {
                             ended: None,
                             achieved: false,
                             photographed: false,
+                            sub_sunk: false,
+                            lost: 0,
                         });
                         self.ai_missions.len() - 1
                     }
@@ -986,6 +1092,55 @@ impl CampaignState {
             from: m.from,
             target: m.target,
             home,
+        }])
+    }
+
+    /// A player leaving his helicopter with a crate under it, or on a cargo or resupply run not
+    /// yet delivered: it goes on as an AI cargo helicopter and brings the load in. None: no
+    /// cargo to take on.
+    fn leave_cargo(&mut self, player: PlayerId, s: &Sortie) -> Option<Vec<CampaignEvent>> {
+        let carried =
+            self.deployments.iter().find_map(|d| d.carried_by(player).map(|leg| (d.id, leg)));
+        let (cargo, hooked) = match (carried, &s.offer.objective) {
+            (Some((id, leg)), _) => {
+                let d = self.deployment(id)?;
+                (LeftCargo::Site { id, leg, x: d.x, y: d.y }, true)
+            }
+            (None, &Objective::Logistics { site, leg })
+                if !s.progress.delivered
+                    && self.deployment(site).is_some_and(|d| d.crate_waiting(leg)) =>
+            {
+                let d = self.deployment(site)?;
+                (LeftCargo::Site { id: site, leg, x: d.x, y: d.y }, false)
+            }
+            (None, &Objective::Resupply { request }) => {
+                let r = self.supply_requests.iter().find(|r| r.id == request)?;
+                (matches!(r.state, SupplyState::Open { .. }))
+                    .then_some((LeftCargo::Resupply { aaa: r.aaa }, false))?
+            }
+            _ => return None,
+        };
+        let tag = self.id();
+        match cargo {
+            LeftCargo::Site { id, leg, .. } => {
+                let d = self.deployments.iter_mut().find(|d| d.id == id)?;
+                d.set_crate(leg, CrateState::AtBase);
+                d.ai.push((leg, tag));
+            }
+            LeftCargo::Resupply { .. } => {
+                let Objective::Resupply { request } = s.offer.objective else { return None };
+                let r = self.supply_requests.iter_mut().find(|r| r.id == request)?;
+                r.state = SupplyState::Ai { tag };
+            }
+        }
+        self.board_at = f64::MIN;
+        Some(vec![CampaignEvent::CargoLeft {
+            player,
+            tag,
+            aircraft: s.aircraft,
+            from: s.base,
+            cargo,
+            hooked,
         }])
     }
 

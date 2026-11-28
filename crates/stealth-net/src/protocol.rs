@@ -6,15 +6,15 @@ use stealth_campaign::{
 };
 use stealth_host::{HostEvent, Rules, Stores};
 use stealth_sim::claims::GunHit;
-use stealth_sim::net::{PilotSnap, PilotTick, WorldFast, WorldSlow};
 use stealth_sim::crew::{CrewCmd, Seat};
+use stealth_sim::net::{PilotSnap, PilotTick, WorldFast, WorldSlow};
 use stealth_sim::station::StationCmd;
 use stealth_sim::{Commands, PlayerState, SimEvent};
 
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 39;
+pub const PROTOCOL: u16 = 75;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -42,6 +42,9 @@ pub enum ToServer {
         base: Option<u16>,
         aircraft: Aircraft,
         stores: Option<Stores>,
+        /// An AI wingman of his aircraft comes along.
+        #[serde(default)]
+        wingman: bool,
     },
     OrderInsertion {
         place: PlaceId,
@@ -117,9 +120,13 @@ pub enum ToServer {
     },
     /// At a friendly air defence console: man it, leave it, fight it.
     Station(StationCmd),
+    /// A radio call to his AI wingman.
+    Wing(stealth_sim::wingman::WingCmd),
     /// A seat in an aircraft: sit at another's gunner's console, leave it, move seats, the
     /// console (its aim goes unreliable, often).
     Crew(CrewCmd),
+    /// A Seahawk crew's sensor command (`stealth_sim::asw`): buoys, sonar, MAD, torpedo, route.
+    Asw(stealth_sim::asw::AswCmd),
     /// A piece of his radio transmission (unreliable).
     Voice(VoicePacket),
     Bye,
@@ -174,7 +181,7 @@ pub enum ToClient {
         id: PlayerId,
         server: String,
         rules: Rules,
-        state: CampaignState,
+        state: Box<CampaignState>,
         /// He comes back within the grace period: his sortie goes on.
         resume: Option<Resume>,
     },
@@ -191,7 +198,7 @@ pub enum ToClient {
         step: u32,
         world: WorldFast,
         tick: PilotTick,
-        pilot: Option<PilotSnap>,
+        pilot: Option<Box<PilotSnap>>,
     },
     /// What changed now and then.
     Slow(WorldSlow),
@@ -200,7 +207,7 @@ pub enum ToClient {
     /// The campaign's news, and the player's sorties.
     Host(HostEvent),
     /// The whole campaign (now and then: the board, the places, the log).
-    Campaign(CampaignState),
+    Campaign(Box<CampaignState>),
     /// A command failed.
     /// A command failed: why, translated where it is shown.
     Error(stealth_i18n::Text),
@@ -297,10 +304,12 @@ mod tests {
             StationCmd::Burst,
             StationCmd::Launch { kind: UavKind::Fp2, route: route.clone() },
             StationCmd::Launch { kind: UavKind::Interceptor, route: route.clone() },
+            StationCmd::Launch { kind: UavKind::X12, route: route.clone() },
             StationCmd::Route { uav: 4, route },
             StationCmd::Next { uav: 4, wp: 1 },
             StationCmd::Manual { uav: 2, on: true },
             StationCmd::Fly { uav: 2, roll: -0.5, pitch: 0.25, yaw: 0.5, throttle: 0.75 },
+            StationCmd::UavLock { uav: 2, on: true },
         ] {
             let m = ToServer::Station(cmd);
             assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
@@ -310,23 +319,111 @@ mod tests {
             CrewCmd::Leave,
             CrewCmd::Seat(Seat::Gunner),
             CrewCmd::Aim(stealth_sim::crew::GunnerAim {
-                pod: Some(stealth_sim::PodAim { heading: 0x4000, pitch: -0x800, ground: Some((5, 6)) }),
+                pod: Some(stealth_sim::PodAim {
+                    heading: 0x4000,
+                    pitch: -0x800,
+                    ground: Some((5, 6)),
+                }),
                 trigger: true,
                 gun: 1,
                 station: Some(2),
+                helmet: Some(stealth_sim::PodAim { heading: 0x3000, pitch: -0x400, ground: None }),
+                gun_pod: true,
+                jam: Some(stealth_sim::jamming::JamInput {
+                    on: true,
+                    pods: [Some(stealth_sim::jamming::JamTarget::Sector(0x2000)), None, None],
+                }),
+            }),
+            CrewCmd::Pod(stealth_sim::crew::SharedPod {
+                by: 2,
+                heading: 0x1234,
+                pitch: -0x321,
+                at: Some((400_000, 500_000)),
+                track: Some(7),
             }),
             CrewCmd::Fire { station: 4 },
+            CrewCmd::Dispense { flare: true, chaff: false },
             CrewCmd::Designate { at: Some((0x1000, 0x2000)), unit: None },
             CrewCmd::Designate { at: None, unit: Some(17) },
         ] {
             let m = ToServer::Crew(cmd);
             assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
         }
+        // The Seahawk crew's sensor commands, and the hunt as the crews see it.
+        {
+            use stealth_sim::asw::*;
+            for cmd in [
+                AswCmd::DropBuoy {
+                    kind: BuoyKind::Dicass,
+                    deep: true,
+                    at: Some((120_000, 98_000)),
+                },
+                AswCmd::BuoyMode { id: 3, active: true },
+                AswCmd::Dip(true),
+                AswCmd::DipDepth(90),
+                AswCmd::Program(TorpProgram {
+                    heading: Some(270),
+                    delay: 20,
+                    pattern: Pattern::Snake,
+                    ceiling: 40,
+                    floor: 200,
+                }),
+                AswCmd::Release { station: 2 },
+                AswCmd::Route {
+                    rev: 4,
+                    points: vec![(1, 2), (300_000, -5)],
+                    drops: vec![(1, BuoyKind::Difar, true)],
+                },
+            ] {
+                let m = ToServer::Asw(cmd);
+                assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+            }
+            let asw = Asw {
+                buoys: vec![Buoy {
+                    id: 2,
+                    kind: BuoyKind::Difar,
+                    at: [1000.5, 2000.25],
+                    depth: 120.0,
+                    sample: Sample {
+                        seq: 9,
+                        noise: 48,
+                        lines: vec![Line {
+                            snr: 7,
+                            bearing: Some(41),
+                            range: None,
+                            doppler: 0,
+                            freqs: [50, 15],
+                            ..Default::default()
+                        }],
+                        ping: false,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                }],
+                crews: vec![AswCrew {
+                    owner: 1,
+                    route: vec![(5, 6)],
+                    route_rev: 2,
+                    tracks: vec![Track {
+                        n: 1,
+                        at: [3.0, 4.0],
+                        vel: [1.0, 0.5],
+                        err: 120.0,
+                        last: 30.0,
+                    }],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            let w = WorldFast { asw: asw.clone(), ..Default::default() };
+            assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().asw, asw);
+        }
         let m = ToServer::TakeControl { tag: 9, stores: None, seat: Seat::Gunner };
         assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
         let defence = DefenceState {
             stock2: vec![0, 3],
             stock3: vec![0, 6],
+            stock4: vec![0, 4],
             stations: vec![Station {
                 unit: 4,
                 pilot: 1,
@@ -365,6 +462,15 @@ mod tests {
             recent: vec![(6, Commands { fire: true, ..Default::default() })],
         };
         assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        // The SLAM-ER page's channels and slew.
+        let prog = stealth_sim::slam::SlamProgram { flt: 2, seeker_nm: 8, target: 1 };
+        let slam = stealth_sim::slam::SlamInput { sel: 3, prog: [prog; 4], steer: (-90, 40) };
+        let m = ToServer::Input {
+            seq: 8,
+            state: PlayerState { slam: Some(slam), ..Default::default() },
+            recent: Vec::new(),
+        };
+        assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
         let plan = ToServer::Plan {
             offer: 3,
             base: 40,
@@ -389,6 +495,31 @@ mod tests {
         assert_eq!(chat_text("  Hi\nthere\t "), "Hithere");
         assert_eq!(chat_text(&"x".repeat(500)).len(), MAX_CHAT);
         assert_eq!(chat_text(" \r "), "");
+    }
+
+    #[test]
+    fn jp233_dispensers_submunitions_and_mines_reach_the_others() {
+        use stealth_sim::jp233::{Bomblet, Jp233, Kind, Mine, Run};
+        let jp = Jp233 {
+            runs: vec![Run { owner: 1, station: 2, craters: 10, mines: 20, t: 1.25 }],
+            bomblets: vec![Bomblet {
+                id: 4,
+                kind: Kind::Mine,
+                p: [100.0, 200.0, 50.5],
+                v: [80.0, -2.0, -18.0],
+                t: 0.5,
+                owner: 1,
+            }],
+            mines: vec![Mine { id: 7, p: [1.0, 2.0, 3.0], owner: 1, left: 42.0 }],
+            cratered: Vec::new(),
+            next_id: 7,
+        };
+        let w = WorldFast { jp233: jp.clone(), ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().jp233, jp);
+        assert_eq!(
+            encode(&WorldFast::default()),
+            encode(&WorldFast { jp233: Jp233::default(), ..Default::default() })
+        );
     }
 
     #[test]
@@ -446,8 +577,15 @@ mod tests {
             galaxy: false,
             spectre: false,
             apache: false,
+            seahawk: false,
+            hornet: false,
+            growler: false,
+            intruder: false,
+            tomcat: false,
+            sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
+            catapult: 0,
             burning: false,
             smoke: 3,
             chute: None,
@@ -461,6 +599,10 @@ mod tests {
         let t = RemotePilot { helicopter: false, gunship: false, tornado: true, ..p };
         let w = WorldFast { pilots: vec![t.clone()], ..Default::default() };
         assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t.clone()]);
+        // On a catapult, the shooter's signal given.
+        let c = RemotePilot { catapult: 0b1101, ..t.clone() };
+        let w = WorldFast { pilots: vec![c.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![c]);
         // The A-10's, with its stores: two Mavericks left of three, a bomb rack, an empty station.
         let a =
             RemotePilot { tornado: false, a10: true, stores: vec![(5, 2), (9, 3), (255, 0)], ..t };
@@ -533,6 +675,57 @@ mod tests {
             ..s
         };
         let w = WorldFast { pilots: vec![a.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![a]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![a.clone()]);
+        // The MH-60R's, with its Hellfires and torpedoes.
+        let h = RemotePilot {
+            gunship: false,
+            apache: false,
+            seahawk: true,
+            stores: vec![(20, 4), (24, 1), (24, 0)],
+            ..a
+        };
+        let w = WorldFast { pilots: vec![h.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![h.clone()]);
+        // The F/A-18E's, with its wing stores.
+        let f = RemotePilot {
+            helicopter: false,
+            gunship: false,
+            seahawk: false,
+            hornet: true,
+            stores: vec![(0, 1), (1, 1), (255, 0), (17, 1), (255, 0), (1, 1), (0, 1)],
+            ..h
+        };
+        let w = WorldFast { pilots: vec![f.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![f.clone()]);
+        // The A-6's, with its four wing stations.
+        let i = RemotePilot {
+            hornet: false,
+            intruder: true,
+            stores: vec![(0, 1), (9, 3), (9, 2), (17, 1)],
+            ..f
+        };
+        let w = WorldFast { pilots: vec![i.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![i.clone()]);
+        // The F-14B's, its wings half swept, its ten stations.
+        let t = RemotePilot {
+            intruder: false,
+            tomcat: true,
+            sweep: 128,
+            stores: vec![
+                (0, 1),
+                (1, 1),
+                (17, 1),
+                (1, 1),
+                (1, 1),
+                (9, 1),
+                (9, 1),
+                (17, 1),
+                (1, 1),
+                (0, 1),
+            ],
+            ..i
+        };
+        let w = WorldFast { pilots: vec![t.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t]);
     }
 }

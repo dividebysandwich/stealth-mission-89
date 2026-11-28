@@ -85,18 +85,18 @@ impl AiLoadout {
     }
 
     /// What a strike or recon aircraft of type `spec` carries to defend itself: the friendly
-    /// jets a pair of Sidewinders (the F-16 and F-22 AMRAAMs too), the enemy's AA-8s (the
+    /// jets a pair of Sidewinders (the F-16, F-22, F/A-18E and F-14 AMRAAMs too), the enemy's AA-8s (the
     /// Su-34 AA-10s and AA-11s); the F-117A nothing.
     pub fn self_defence(spec: i32, blue: bool) -> Self {
-        use crate::ai_missions::{A10, AV8B, F16, F22, TORNADO};
+        use crate::ai_missions::{A6, A10, AV8B, EA18G, F14, F16, F22, FA18E, TORNADO};
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match spec {
-            F16 | F22 => {
+            F16 | F22 | FA18E | EA18G | F14 => {
                 stores[0] = store(AIM120, 2, Seeker::Radar);
                 stores[1] = store(AIM9, 2, Seeker::Ir);
             }
-            TORNADO | AV8B | A10 => stores[0] = store(AIM9, 2, Seeker::Ir),
+            TORNADO | AV8B | A10 | A6 => stores[0] = store(AIM9, 2, Seeker::Ir),
             31 if !blue => {
                 stores[0] = store(21, 2, Seeker::Radar);
                 stores[1] = store(AA11, 2, Seeker::Ir);

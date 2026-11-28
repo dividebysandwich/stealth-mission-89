@@ -29,8 +29,9 @@ DATE = (10, 1, 2026)
 GRID = ("UM", 0, 0)
 SQUADRONS = 4
 
-# The theater's own models besides water, forests and mountains (see models.py).
-EXTRA_MODELS = ["npp", "ruins", "rubble", "terrikon"]
+# The theater's own models besides water, forests and mountains (see models.py); the Crimean
+# bridge's layout is in kerch.py.
+EXTRA_MODELS = ["npp", "ruins", "rubble", "terrikon", "kerch_bridge"]
 
 # Radar types (units.ron ids): the fixed SAM sites (SA-10, S-400, Buk-M2, Pantsir), the mobile
 # ones (Buk-M2, Tor-M2) and the patrol boats.
@@ -125,7 +126,7 @@ RIVERS = [
     # Kamianske and Kremenchuk reservoirs.
     [(32.50, 46.60, 0.9), (32.70, 46.66, 0.6), (32.85, 46.70, 0.5), (33.10, 46.74, 0.45), (33.37, 46.77, 0.4),
      (33.75, 46.97, 0.35), (34.12, 47.30, 0.35), (34.45, 47.50, 0.4), (34.80, 47.56, 0.4), (35.10, 47.65, 0.4),
-     (35.13, 47.80, 0.5), (35.10, 47.95, 0.6), (35.15, 48.10, 0.7), (35.12, 48.30, 0.8), (35.05, 48.45, 0.9),
+     (35.13, 47.80, 0.5), (35.10, 47.95, 0.6), (35.15, 48.10, 0.7), (35.19, 48.32, 0.8), (35.05, 48.45, 0.9),
      (34.85, 48.50, 1.0), (34.62, 48.53, 1.2), (34.35, 48.62, 2.0), (34.05, 48.75, 2.4), (33.75, 48.92, 2.4),
      (33.47, 49.06, 1.2), (33.20, 49.15, 4.0), (32.90, 49.25, 6.5), (32.60, 49.33, 7.0), (32.30, 49.40, 5.5),
      (32.05, 49.48, 2.0), (31.80, 49.65, 1.4), (31.50, 49.78, 1.6), (31.10, 49.92, 1.5), (30.60, 50.10, 1.5),
@@ -169,8 +170,8 @@ RIVERS = [
     [(38.60, 48.00, 0.08), (38.70, 47.70, 0.08), (38.85, 47.40, 0.1), (38.88, 47.22, 0.2)],
     [(35.33, 46.64, 0.06), (35.40, 46.85, 0.06), (35.60, 47.10, 0.06), (35.75, 47.30, 0.06)],
     # Kuban past Krasnodar (its reservoir) to Temryuk
-    [(41.10, 44.95, 0.14), (40.60, 45.40, 0.14), (40.10, 45.20, 0.14), (39.55, 45.08, 1.4), (39.20, 45.05, 1.8),
-     (38.98, 45.02, 0.15), (38.20, 45.12, 0.15), (37.80, 45.20, 0.15), (37.40, 45.31, 0.2)],
+    [(41.10, 44.95, 0.14), (40.60, 45.40, 0.14), (40.10, 45.20, 0.14), (39.55, 45.08, 1.4), (39.30, 45.05, 1.8),
+     (39.17, 44.99, 0.2), (38.98, 45.02, 0.15), (38.20, 45.12, 0.15), (37.80, 45.20, 0.15), (37.40, 45.31, 0.2)],
     # Seym past Kursk
     [(36.40, 51.80, 0.08), (36.20, 51.70, 0.1), (35.70, 51.55, 0.1), (35.30, 51.40, 0.1), (34.80, 51.30, 0.1),
      (34.20, 51.25, 0.1), (33.50, 51.20, 0.1), (32.80, 51.40, 0.1)],
@@ -374,6 +375,33 @@ AIRBASES = [
     ("Voronezh", 39.17, 51.62, False),
     ("Luhansk", 39.37, 48.42, False),
 ]
+
+# Supply roads the enemy's trucks drive (assemble.py `roads`): named junctions, then roads as
+# lists of junction names and (lon, lat) bends. "Kerch bridge" joins its two ends over the road
+# deck of the Crimean bridge (kerch.py). R-280 runs along the Azov coast from Rostov to
+# Melitopol, the link over the Perekop isthmus takes it on into Crimea (the theater's Sivash
+# has no Chonhar crossing), the Tavrida highway comes over the bridge from Krymsk.
+ROAD_NODES = {
+    "Rostov": (39.72, 47.23), "Taganrog": (38.90, 47.27), "Mariupol": (37.55, 47.13),
+    "Berdiansk": (36.79, 46.80), "Melitopol": (35.37, 46.85), "Armiansk": (33.69, 46.10),
+    "Dzhankoi": (34.40, 45.71), "Krymsk": (37.98, 44.97), "Kerch": (36.30, 45.30),
+    "Feodosia": (35.40, 45.10), "Simferopol": (34.10, 44.95), "Sevastopol": (33.55, 44.62),
+    "Saky": (33.62, 45.14),
+}
+ROADS = [
+    ("R-280", ["Rostov", (39.50, 47.29), (39.20, 47.28), "Taganrog", (38.55, 47.20), (38.15, 47.14),
+               (37.80, 47.13), "Mariupol", (37.30, 47.08), (37.05, 46.96), (36.85, 46.84), "Berdiansk",
+               (36.45, 46.80), (36.10, 46.84), (35.75, 46.85), "Melitopol"]),
+    ("M-17", ["Melitopol", (34.90, 46.55), (34.33, 46.36), (33.80, 46.30), "Armiansk", (33.80, 45.95),
+              (34.10, 45.82), "Dzhankoi", (34.30, 45.45), "Simferopol"]),
+    ("A-290", ["Krymsk", (37.64, 45.12), (37.30, 45.20), (36.95, 45.25), "Kerch bridge", "Kerch"]),
+    ("Tavrida", ["Kerch", (35.78, 45.30), "Feodosia", (35.10, 45.05), (34.60, 45.05), "Simferopol",
+                 (33.86, 44.75), "Sevastopol"]),
+    ("Saky road", ["Simferopol", (33.85, 45.06), "Saky"]),
+]
+# Where the trucks come from, and the airbases a spur road joins to the nearest road.
+ROAD_ENTRIES = ["Rostov", "Krymsk"]
+ROAD_BASES = ["Taganrog", "Berdiansk", "Melitopol", "Dzhankoi", "Kirovske", "Hvardiiske", "Saky", "Belbek"]
 
 # Nuclear power plants: (name, lon, lat, model kind).
 NPPS = [

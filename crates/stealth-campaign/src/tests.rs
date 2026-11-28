@@ -51,6 +51,11 @@ fn campaign(code: &str, index: usize) -> CampaignState {
 
 const P0: PlayerId = PlayerId(0);
 
+/// Fly an offer in the fictional loadout.
+fn take_offer(offer: u32, base: Option<ObjectId>, aircraft: Aircraft) -> Command {
+    Command::TakeMission { offer, base, aircraft, realistic: false }
+}
+
 /// Player `p` flies over object `at` long enough to count as there.
 fn be_there(c: &mut CampaignState, p: PlayerId, at: ObjectId) {
     let s = c.site(at).unwrap();
@@ -190,12 +195,8 @@ fn a_recon_sortie_gives_intelligence() {
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Recon).unwrap().clone();
     let Objective::Recon { place, object } = offer.objective else { unreachable!() };
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F117 })
-        .expect("take");
-    assert!(
-        c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F117 })
-            .is_err()
-    );
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F117)).expect("take");
+    assert!(c.apply(P0, take_offer(offer.id, None, Aircraft::F117)).is_err());
     let ev = c.tick(1.0, &WorldView::default(), &[Report::PhotoTaken { player: P0, object }]);
     assert!(ev.iter().any(|e| matches!(e, CampaignEvent::ObjectiveAchieved { .. })));
     assert!(
@@ -217,8 +218,7 @@ fn strikes_stop_and_repairs_restore_an_airfield() {
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Strike).unwrap().clone();
     let Objective::Strike { airfield, .. } = offer.objective else { unreachable!() };
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F117 })
-        .unwrap();
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F117)).unwrap();
     let ev = c.tick(
         1.0,
         &WorldView::default(),
@@ -238,8 +238,7 @@ fn an_escort_is_settled_by_its_insertion() {
     c.apply(P0, Command::OrderInsertion { place }).unwrap();
     c.tick(1.0, &WorldView::default(), &[]);
     let escort = c.board.iter().find(|o| o.kind == MissionKind::Escort).unwrap().clone();
-    c.apply(P0, Command::TakeMission { offer: escort.id, base: None, aircraft: Aircraft::F117 })
-        .unwrap();
+    c.apply(P0, take_offer(escort.id, None, Aircraft::F117)).unwrap();
     let Objective::Escort { insertion } = escort.objective else { unreachable!() };
     let from = c.insertion(insertion).unwrap().from;
     be_there(&mut c, P0, from);
@@ -364,8 +363,7 @@ fn players_share_a_plan_locked_while_it_is_flown() {
     c.apply(b, plan(route.clone())).expect("edit");
     assert_eq!(c.plan(offer.id).unwrap().route, route);
     // Flown: locked; the pilot leaves the crew.
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F117 })
-        .expect("take");
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F117)).expect("take");
     assert_eq!(c.plan(offer.id).unwrap().flying, vec![P0]);
     assert_eq!(c.plan(offer.id).unwrap().crew, vec![b]);
     assert!(c.apply(b, plan(Vec::new())).is_err());
@@ -513,7 +511,8 @@ fn patriots_stand_in_the_rear() {
 /// Ticks until the enemy orders its first insertion; the order's place.
 fn enemy_order(c: &mut CampaignState) -> PlaceId {
     c.tick(1.0, &WorldView::default(), &[]);
-    c.tick(tuning::ENEMY_INSERT_EVERY[c.setup.opponents as usize], &WorldView::default(), &[]);
+    let every = c.offensive_paced(tuning::ENEMY_INSERT_EVERY[c.setup.opponents as usize]);
+    c.tick(every, &WorldView::default(), &[]);
     let ins = c.insertions.iter().find(|i| i.side == Side::Red).expect("an enemy insertion");
     assert_eq!(c.places[ins.place as usize].owner, Side::Blue);
     ins.place
@@ -561,8 +560,7 @@ fn an_intercept_succeeds_when_the_helicopters_go_down() {
     let place = enemy_order(&mut c);
     c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Intercept).unwrap().clone();
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F16 })
-        .unwrap();
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F16)).unwrap();
     let (id, _, tags) = enemy_launch(&mut c);
     let down: Vec<Report> = tags
         .iter()
@@ -618,7 +616,8 @@ fn an_insertion_without_helicopters_is_called_off() {
 /// Ticks until the enemy's first raid takes off: the raid's id, target and tags.
 fn raid(c: &mut CampaignState) -> (u32, ObjectId, Vec<u32>) {
     c.tick(1.0, &WorldView::default(), &[]);
-    c.tick(tuning::RAID_EVERY[c.setup.opponents as usize], &WorldView::default(), &[]);
+    let every = c.offensive_paced(tuning::RAID_EVERY[c.setup.opponents as usize]);
+    c.tick(every, &WorldView::default(), &[]);
     assert!(c.raids.iter().any(|r| r.open()), "a raid ordered");
     // The escort takes off first.
     let ev = c.tick(tuning::RAID_LEAD - tuning::RAID_ESCORT_LEAD + 1.0, &WorldView::default(), &[]);
@@ -651,7 +650,7 @@ fn a_sam_kill_draws_enemy_sead_at_the_battery() {
     let view = patriot_view(&c, true);
     c.tick(1.0, &view, &[]);
     let kill = Report::SamKill { aaa: 0, side: Side::Red };
-    c.tick(1.0, &view, &[kill.clone()]);
+    c.tick(1.0, &view, std::slice::from_ref(&kill));
     let sead: Vec<&Raid> = c.raids.iter().filter(|r| r.sam.is_some()).collect();
     assert_eq!(sead.len(), 1, "{:?}", c.raids);
     let (id, sam) = (sead[0].id, sead[0].sam.unwrap());
@@ -661,7 +660,7 @@ fn a_sam_kill_draws_enemy_sead_at_the_battery() {
         offer.is_some_and(|o| o.title.ends_with("SAM battery") && (o.x, o.y) == (sam.x, sam.y))
     );
     // One raid per battery, and not again so soon.
-    c.tick(1.0, &view, &[kill.clone()]);
+    c.tick(1.0, &view, std::slice::from_ref(&kill));
     assert_eq!(c.raids.iter().filter(|r| r.sam.is_some()).count(), 1);
     // The escort, then the SEAD aircraft.
     c.tick(tuning::RAID_LEAD - tuning::RAID_ESCORT_LEAD + 1.0, &view, &[]);
@@ -761,11 +760,8 @@ fn a_raid_grounds_the_ai_but_never_the_players() {
     assert!(c.player_bases().contains(&target));
     c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().clone();
-    c.apply(
-        P0,
-        Command::TakeMission { offer: offer.id, base: Some(target), aircraft: Aircraft::F117 },
-    )
-    .expect("take off from the bombed airfield");
+    c.apply(P0, take_offer(offer.id, Some(target), Aircraft::F117))
+        .expect("take off from the bombed airfield");
 }
 
 #[test]
@@ -773,8 +769,7 @@ fn a_defended_airfield_repels_the_raid() {
     let mut c = campaign("central_europe", 3);
     let (id, target, tags) = raid(&mut c);
     let offer = c.board.iter().find(|o| o.objective == Objective::Defend { raid: id }).unwrap();
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F16 })
-        .unwrap();
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F16)).unwrap();
     // One shot down, the other turns back: repelled.
     let ev = c.tick(
         1.0,
@@ -794,8 +789,7 @@ fn a_defence_ended_early_is_settled_by_the_raid() {
     let mut c = campaign("central_europe", 3);
     let (id, target, _) = raid(&mut c);
     let offer = c.board.iter().find(|o| o.objective == Objective::Defend { raid: id }).unwrap();
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F16 })
-        .unwrap();
+    c.apply(P0, take_offer(offer.id, None, Aircraft::F16)).unwrap();
     be_there(&mut c, P0, target);
     let ev = c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap();
     let CampaignEvent::SortieFinished { record, .. } = &ev[0] else { panic!() };
@@ -1031,8 +1025,7 @@ fn deep_strikes_hit_the_enemys_rear() {
         .expect("a city to interdict")
         .clone();
     let Objective::Interdict { object, .. } = o.objective else { unreachable!() };
-    c.apply(P0, Command::TakeMission { offer: o.id, base: None, aircraft: Aircraft::F117 })
-        .unwrap();
+    c.apply(P0, take_offer(o.id, None, Aircraft::F117)).unwrap();
     let before = c.red.materiel;
     let ev =
         c.tick(1.0, &WorldView::default(), &[Report::ObjectDestroyed { object, by: Some(P0) }]);
@@ -1044,7 +1037,7 @@ fn deep_strikes_hit_the_enemys_rear() {
 fn eject_over(c: &mut CampaignState, name: &str) -> (Vec<CampaignEvent>, i32, i32) {
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().id;
-    c.apply(P0, Command::TakeMission { offer, base: None, aircraft: Aircraft::F16 }).unwrap();
+    c.apply(P0, take_offer(offer, None, Aircraft::F16)).unwrap();
     let p = &c.places[place_named(c, name) as usize];
     let (x, y) = (p.x + 30, p.y);
     let view = WorldView {
@@ -1075,8 +1068,7 @@ fn a_pilot_down_behind_the_lines_is_rescued() {
     // The wingman covers the helicopter in.
     let b = PlayerId(1);
     c.join("Bravo", 4, |_| false);
-    c.apply(b, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::F16 })
-        .unwrap();
+    c.apply(b, take_offer(offer.id, None, Aircraft::F16)).unwrap();
     let over = WorldView {
         players: vec![PlayerPos {
             id: b,
@@ -1122,7 +1114,7 @@ fn a_pilot_nobody_rescues_is_captured() {
     assert_eq!(c.blue.fighters, fighters - 1);
     // The players still fly.
     let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().id;
-    c.apply(P0, Command::TakeMission { offer, base: None, aircraft: Aircraft::F16 }).unwrap();
+    c.apply(P0, take_offer(offer, None, Aircraft::F16)).unwrap();
 }
 
 /// Player 0's parachute comes down near the enemy's place `name` and the simulation sends its
@@ -1132,7 +1124,7 @@ fn down_over(c: &mut CampaignState, name: &str) -> (i32, i32) {
     c.resupply_at = f64::MAX;
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().id;
-    c.apply(P0, Command::TakeMission { offer, base: None, aircraft: Aircraft::F16 }).unwrap();
+    c.apply(P0, take_offer(offer, None, Aircraft::F16)).unwrap();
     let p = &c.places[place_named(c, name) as usize];
     let (x, y) = (p.x + 30, p.y);
     c.tick(1.0, &WorldView::default(), &[Report::PilotDown { player: P0, x, y }]);
@@ -1195,7 +1187,7 @@ fn aircraft_in_the_air_are_back_on_the_ground_after_a_load() {
 fn take(c: &mut CampaignState, p: PlayerId, kind: MissionKind) -> (u32, Objective) {
     let o = c.board.iter().find(|o| o.kind == kind).unwrap_or_else(|| panic!("no {kind:?}"));
     let (id, obj) = (o.id, o.objective.clone());
-    c.apply(p, Command::TakeMission { offer: id, base: None, aircraft: Aircraft::F16 }).unwrap();
+    c.apply(p, take_offer(id, None, Aircraft::F16)).unwrap();
     (id, obj)
 }
 
@@ -1288,8 +1280,7 @@ fn objectives_flown_together_are_a_package() {
         .unwrap()
         .clone();
     for (p, o) in [(P0, &sead), (b, &strike)] {
-        c.apply(p, Command::TakeMission { offer: o.id, base: None, aircraft: Aircraft::F16 })
-            .unwrap();
+        c.apply(p, take_offer(o.id, None, Aircraft::F16)).unwrap();
     }
     let Objective::Sead { sites, .. } = &sead.objective else { unreachable!() };
     let down: Vec<Report> =
@@ -1384,7 +1375,7 @@ fn the_enemy_awacs_is_worth_shooting_down() {
 fn drone_waves_hit_ukraine() {
     let mut c = campaign("ukraine", 9);
     c.tick(1.0, &WorldView::default(), &[]);
-    c.tick(tuning::DRONES_EVERY[1], &WorldView::default(), &[]);
+    c.tick(c.offensive_paced(tuning::DRONES_EVERY[1]), &WorldView::default(), &[]);
     let r = c.raids.iter().find(|r| r.drones).expect("a drone wave").clone();
     assert_eq!(c.owner(r.target), Some(Side::Blue));
     c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
@@ -1454,7 +1445,7 @@ fn a_destroyed_target_leaves_the_board_at_once() {
     let Objective::Strike { airfield, .. } = o.objective else { unreachable!() };
     c.tick(1.0, &WorldView::default(), &[Report::ObjectDestroyed { object: airfield, by: None }]);
     assert!(c.board.iter().all(|b| b.id != o.id));
-    let take = Command::TakeMission { offer: o.id, base: None, aircraft: Aircraft::F117 };
+    let take = take_offer(o.id, None, Aircraft::F117);
     assert!(c.apply(P0, take).is_err());
 }
 
@@ -1593,7 +1584,7 @@ fn heli_at(x: i32, y: i32, landed: bool) -> WorldView {
 fn fly_insertion(c: &mut CampaignState) -> (u32, ObjectId, Vec<u32>) {
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Insertion).unwrap().id;
-    c.apply(P0, Command::TakeMission { offer, base: None, aircraft: Aircraft::UH60 }).unwrap();
+    c.apply(P0, take_offer(offer, None, Aircraft::UH60)).unwrap();
     let ev = c.tick(1.0, &WorldView::default(), &[]);
     let (id, target, tags) = ev
         .iter()
@@ -1615,9 +1606,8 @@ fn the_helicopter_flies_insertions_and_rescues() {
     c.tick(1.0, &WorldView::default(), &[]);
     let insertion = c.board.iter().find(|o| o.kind == MissionKind::Insertion).unwrap().id;
     let recon = c.board.iter().find(|o| o.kind == MissionKind::Recon).unwrap().id;
-    let take = |c: &mut CampaignState, offer, aircraft| {
-        c.apply(P0, Command::TakeMission { offer, base: None, aircraft })
-    };
+    let take =
+        |c: &mut CampaignState, offer, aircraft| c.apply(P0, take_offer(offer, None, aircraft));
     assert!(take(&mut c, recon, Aircraft::UH60).is_err());
     assert!(take(&mut c, insertion, Aircraft::F16).is_err());
     assert!(
@@ -1657,6 +1647,9 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
         Aircraft::CH47,
         Aircraft::F22,
         Aircraft::AH64,
+        Aircraft::FA18E,
+        Aircraft::A6,
+        Aircraft::F14,
     ];
     for k in kinds {
         for last in all {
@@ -1673,6 +1666,7 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
     assert!(!MissionKind::Insertion.flyable_by(Aircraft::AH64));
     assert!(Aircraft::AH64.gunner_seat());
     assert!(Aircraft::OH58.gunner_seat());
+    assert!(Aircraft::RAH66.gunner_seat());
     assert_eq!(Interdiction.pick(Aircraft::Tornado), Aircraft::Tornado);
     assert_eq!(Cas.pick(Aircraft::A10), Aircraft::A10);
     assert_eq!(Cas.pick(Aircraft::UH60), Aircraft::A10);
@@ -1682,17 +1676,39 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
     assert_eq!(Cas.pick(Aircraft::AV8B), Aircraft::AV8B);
     assert_eq!(Sead.pick(Aircraft::AV8B), Aircraft::F16);
     assert_eq!(Interdiction.pick(Aircraft::RAH66), Aircraft::F117);
-    // The CH-47 slings cargo and does nothing else.
+    // The CH-47 slings cargo (and drops paratroopers).
     assert_eq!(Logistics.pick(Aircraft::CH47), Aircraft::CH47);
     assert_eq!(Resupply.pick(Aircraft::CH47), Aircraft::CH47);
     // The F-22A flies the jets' missions, never close support.
     assert_eq!(Cap.pick(Aircraft::F22), Aircraft::F22);
     assert_eq!(Strike.pick(Aircraft::F22), Aircraft::F22);
     assert_eq!(Cas.pick(Aircraft::F22), Aircraft::A10);
-    assert_eq!(Insertion.pick(Aircraft::CH47), Aircraft::UH60);
+    // The F/A-18E flies the fighters' and the strike missions, close support too.
+    assert_eq!(Cap.pick(Aircraft::FA18E), Aircraft::FA18E);
+    assert_eq!(AntiShip.pick(Aircraft::FA18E), Aircraft::FA18E);
+    assert_eq!(Cas.pick(Aircraft::FA18E), Aircraft::FA18E);
+    assert_eq!(Csar.pick(Aircraft::FA18E), Aircraft::UH60);
+    // The A-6 flies the attack missions, never the fighters'.
+    assert_eq!(Interdiction.pick(Aircraft::A6), Aircraft::A6);
+    assert_eq!(Sead.pick(Aircraft::A6), Aircraft::A6);
+    assert_eq!(AntiShip.pick(Aircraft::A6), Aircraft::A6);
+    assert_eq!(Cas.pick(Aircraft::A6), Aircraft::A6);
+    assert_eq!(Cap.pick(Aircraft::A6), Aircraft::F16);
+    // The F-14B flies the fighters' missions and strikes, never close support or SEAD.
+    assert_eq!(Cap.pick(Aircraft::F14), Aircraft::F14);
+    assert_eq!(Intercept.pick(Aircraft::F14), Aircraft::F14);
+    assert_eq!(Escort.pick(Aircraft::F14), Aircraft::F14);
+    assert_eq!(Strike.pick(Aircraft::F14), Aircraft::F14);
+    assert_eq!(Interdiction.pick(Aircraft::F14), Aircraft::F14);
+    assert_eq!(Cas.pick(Aircraft::F14), Aircraft::A10);
+    assert_eq!(Sead.pick(Aircraft::F14), Aircraft::F16);
+    // The CH-47 and the C-5 drop paratroopers on an insertion's place.
+    assert_eq!(Insertion.pick(Aircraft::CH47), Aircraft::CH47);
+    assert_eq!(Insertion.pick(Aircraft::C5), Aircraft::C5);
+    assert!(Insertion.flyable_by(Aircraft::C5) && !Cas.flyable_by(Aircraft::C5));
     assert_eq!(Csar.pick(Aircraft::CH47), Aircraft::UH60);
     assert_eq!(Strike.pick(Aircraft::CH47), Aircraft::F117);
-    assert!(!Insertion.flyable_by(Aircraft::CH47) && !Csar.flyable_by(Aircraft::CH47));
+    assert!(Insertion.flyable_by(Aircraft::CH47) && !Csar.flyable_by(Aircraft::CH47));
     assert!(!Cas.flyable_by(Aircraft::CH47) && !Escort.flyable_by(Aircraft::CH47));
 }
 
@@ -1714,6 +1730,32 @@ fn a_player_insertion_takes_the_place_by_landing() {
     assert_eq!(c.places[place as usize].owner, Side::Blue);
     assert_eq!(c.insertion(id).unwrap().state, InsertionState::Captured);
     assert!(ev.iter().any(|e| matches!(e, CampaignEvent::ObjectiveAchieved { player: P0, .. })));
+}
+
+/// Troops landed among the place's garrison take nothing: the insertion fails and the place
+/// stays the enemy's.
+#[test]
+fn a_garrison_holds_its_place_against_an_insertion() {
+    let mut c = campaign("central_europe", 3);
+    let (id, target, _) = fly_insertion(&mut c);
+    let place = c.insertion(id).unwrap().place;
+    let t = c.site(target).unwrap().clone();
+    let p = c.places[place as usize].clone();
+    let gun = GroundView {
+        x: p.x + 0x40,
+        y: p.y,
+        side: Side::Red,
+        alive: true,
+        vehicle: None,
+        convoy: 0,
+        facility: None,
+    };
+    let view = |landed| WorldView { units: vec![gun], ..heli_at(t.x + 0x20, t.y, landed) };
+    for _ in 0..3 {
+        c.tick(10.0, &view(true), &[]);
+    }
+    assert_eq!(c.places[place as usize].owner, Side::Red);
+    assert_eq!(c.insertion(id).unwrap().state, InsertionState::Failed);
 }
 
 #[test]
@@ -1738,8 +1780,7 @@ fn a_helicopter_rescue_lands_by_the_pilot_and_brings_him_home() {
         let d = c.downed[0].id;
         c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
         let offer = c.board.iter().find(|o| o.kind == MissionKind::Csar).unwrap().clone();
-        c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::UH60 })
-            .unwrap();
+        c.apply(P0, take_offer(offer.id, None, Aircraft::UH60)).unwrap();
         // Hovering over him (long enough to cover a jet's rescue): he waits.
         for _ in 0..20 {
             c.tick(10.0, &heli_at(x + 5, y, false), &[]);
@@ -1791,8 +1832,9 @@ fn deployed(c: &mut CampaignState) -> Option<(u32, i32, i32)> {
 
 /// Where nothing is a short helicopter flight from a player base, the enemy pushes a battery
 /// forward: on land, 15 to 35 km from a base. Cuba has none: the sea is all there is that near
-/// Key West. Nor has the Middle East: southern Lebanon and the Golan are in reach of Israel's
-/// bases already.
+/// Key West. Nor have the Middle East, the Gulf of Finland and the Suwalki Gap: southern
+/// Lebanon and the Golan are in reach of Israel's bases already, as Vyborg and Ivangorod are of
+/// Lappeenranta and Tartu, and Grodno and Sejny of Bialystok and Vilnius.
 #[test]
 fn forward_batteries_go_on_land_near_a_base() {
     for (code, index) in [
@@ -1805,10 +1847,12 @@ fn forward_batteries_go_on_land_near_a_base() {
         ("cuba", 7),
         ("korea", 8),
         ("ukraine", 9),
+        ("gulf_of_finland", 10),
+        ("suwalki", 11),
     ] {
         let mut c = campaign_on_terrain(code, index);
         let battery = deployed(&mut c);
-        if code == "cuba" || code == "middle_east" {
+        if matches!(code, "cuba" | "middle_east" | "gulf_of_finland" | "suwalki") {
             assert_eq!(battery, None, "{code}");
             continue;
         }
@@ -1943,7 +1987,7 @@ fn a_player_delivers_a_resupply_by_hovering_at_the_unit() {
     request(&mut c, at);
     c.tick(1.0, &view, &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Resupply).unwrap().id;
-    let take = |a| Command::TakeMission { offer, base: None, aircraft: a };
+    let take = |a| take_offer(offer, None, a);
     assert!(c.apply(P0, take(Aircraft::F16)).is_err());
     c.apply(P0, take(Aircraft::UH60)).unwrap();
     // While he flies it, no AI helicopter.
@@ -2098,7 +2142,7 @@ fn a_gepard_site_is_built_by_one_load_of_cargo() {
     let offer = offers[0].clone();
     assert_eq!((offer.x, offer.y), at);
     assert_eq!(c.site(offer.base).unwrap().kind, SiteKind::Airfield);
-    let take = |a| Command::TakeMission { offer: offer.id, base: None, aircraft: a };
+    let take = |a| take_offer(offer.id, None, a);
     assert!(c.apply(P0, take(Aircraft::F16)).is_err());
     c.apply(P0, take(Aircraft::UH60)).unwrap();
     // Landed at the pad without the cargo: nothing.
@@ -2168,7 +2212,15 @@ fn a_nasams_site_takes_two_loads() {
     assert_eq!(offers.len(), 2);
     assert!(offers[0].title.starts_with("NASAMS 1/2"), "{}", offers[0].title);
     assert!(c.deployment(id).unwrap().title().starts_with("NASAMS site near"));
-    let s = DefenceStock { x: 1, y: 2, kind: DefenceKind::Nasams, stock: 9, stock2: 0, stock3: 0 };
+    let s = DefenceStock {
+        x: 1,
+        y: 2,
+        kind: DefenceKind::Nasams,
+        stock: 9,
+        stock2: 0,
+        stock3: 0,
+        stock4: 0,
+    };
     let back: DefenceStock = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     assert_eq!(back, s);
 }
@@ -2177,11 +2229,21 @@ fn a_nasams_site_takes_two_loads() {
 fn saves_from_before_the_drones_say_patriot() {
     let old = r#"{"x":1,"y":2,"patriot":true,"stock":5}"#;
     let s: DefenceStock = serde_json::from_str(old).unwrap();
-    assert_eq!((s.kind, s.stock, s.stock2, s.stock3), (DefenceKind::Patriot, 5, 0, -1));
+    assert_eq!(
+        (s.kind, s.stock, s.stock2, s.stock3, s.stock4),
+        (DefenceKind::Patriot, 5, 0, -1, -1)
+    );
     let old = r#"{"x":1,"y":2,"patriot":false,"stock":5}"#;
     assert_eq!(serde_json::from_str::<DefenceStock>(old).unwrap().kind, DefenceKind::Gepard);
-    let new =
-        DefenceStock { x: 1, y: 2, kind: DefenceKind::Drones, stock: 3, stock2: 7, stock3: 2 };
+    let new = DefenceStock {
+        x: 1,
+        y: 2,
+        kind: DefenceKind::Drones,
+        stock: 3,
+        stock2: 7,
+        stock3: 2,
+        stock4: 1,
+    };
     let back: DefenceStock = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
     assert_eq!(back, new);
 }
@@ -2259,8 +2321,7 @@ fn patriot_sortie() -> (CampaignState, u32, WorldView) {
     let id = designate(&mut c, at, DefenceKind::Patriot).unwrap();
     c.tick(1.0, &WorldView::default(), &[]);
     let offer = c.board.iter().find(|o| o.kind == MissionKind::Logistics).unwrap().clone();
-    c.apply(P0, Command::TakeMission { offer: offer.id, base: None, aircraft: Aircraft::UH60 })
-        .unwrap();
+    c.apply(P0, take_offer(offer.id, None, Aircraft::UH60)).unwrap();
     let b = c.site(c.deployment(id).unwrap().base.unwrap()).unwrap();
     let view = flying_at(b.x, b.y);
     (c, id, view)
@@ -2403,6 +2464,8 @@ fn convoy_routes_stay_on_passable_ground() {
         "cuba",
         "korea",
         "ukraine",
+        "gulf_of_finland",
+        "suwalki",
     ];
     for (index, code) in codes.iter().enumerate() {
         let c = campaign_on_terrain(code, index);
@@ -2618,7 +2681,7 @@ fn sorties_get_unique_callsigns_by_mission() {
         .collect();
     assert!(offers.len() >= 2, "two missions");
     let fly = |c: &mut CampaignState, p: PlayerId, offer: u32| {
-        let cmd = Command::TakeMission { offer, base: None, aircraft: Aircraft::F16 };
+        let cmd = take_offer(offer, None, Aircraft::F16);
         c.apply(p, cmd).unwrap();
         let s = c.sortie(p).unwrap();
         (s.flight, s.position)
@@ -2635,24 +2698,31 @@ fn sorties_get_unique_callsigns_by_mission() {
 
 #[test]
 fn the_crew_sets_the_enemys_pace() {
-    assert_eq!(crew_scale(1.0), 1.0);
-    assert!((crew_scale(2.0) - 1.516).abs() < 0.01);
-    assert!((crew_scale(4.0) - 2.297).abs() < 0.01);
+    // Up to eight players the enemy keeps its tempo; beyond, it follows the crew.
+    for n in [1.0, 2.0, 4.0, 8.0] {
+        assert_eq!(crew_scale(n), 1.0, "{n} players");
+    }
+    assert!((crew_scale(12.0) - 1.5).abs() < 1e-9);
+    assert!((crew_scale(16.0) - 2.0).abs() < 1e-9);
     assert_eq!(crew_scale(64.0), tuning::CREW_SCALE_MAX);
     let mut c = campaign("central_europe", 3);
     assert_eq!(c.pace(), 1.0);
-    // Four players: the count rises one player per CREW_RISE, the pace with it.
+    // Four players: the count rises one player per CREW_RISE; more offers, the same enemy.
     c.set_crew(4);
     c.tick(tuning::CREW_RISE, &WorldView::default(), &[]);
     assert!((c.crew.level - 2.0).abs() < 1e-9);
     c.tick(2.0 * tuning::CREW_RISE, &WorldView::default(), &[]);
     assert_eq!(c.crew.level, 4.0);
-    assert_eq!(c.pace(), crew_scale(4.0));
+    assert_eq!(c.pace(), 1.0);
     assert_eq!(c.board_size(), tuning::BOARD_SIZE + 3 * tuning::CREW_OFFERS);
+    // Sixteen: twice the tempo.
+    c.set_crew(16);
+    c.tick(12.0 * tuning::CREW_RISE, &WorldView::default(), &[]);
+    assert_eq!(c.pace(), 2.0);
     // One drops out for a minute: the pace hardly moves.
-    c.set_crew(3);
+    c.set_crew(15);
     c.tick(60.0, &WorldView::default(), &[]);
-    assert!(c.crew.level > 3.8);
+    assert!(c.crew.level > 15.8);
     // Saved with the campaign; an older save plays as one player.
     let d: CampaignState = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
     assert_eq!(d.crew, c.crew);
@@ -2679,15 +2749,16 @@ fn more_players_draw_more_enemy_patrols() {
         }
         c.patrols.iter().filter(|p| p.1 == Side::Red).count()
     };
-    let (one, four) = (patrols(1), patrols(4));
-    assert!(four >= one + 3, "{one} patrols alone, {four} for four");
-    // Four: a pace of 2.3, 1.3 steps of 2 more each.
+    let (one, four, sixteen) = (patrols(1), patrols(4), patrols(16));
+    assert_eq!(four, one, "four players meet the enemy as one does");
+    assert!(sixteen >= one + 2, "{one} patrols alone, {sixteen} for sixteen");
+    // Sixteen: a pace of 2, one step of 2 more.
     let mut c = campaign("central_europe", 3);
     let roe = 1;
     assert_eq!(c.patrol_cap(), tuning::PATROLS + roe);
-    c.set_crew(4);
-    c.tick(3.0 * tuning::CREW_RISE, &WorldView::default(), &[]);
-    assert_eq!(c.patrol_cap(), tuning::PATROLS + roe + 3);
+    c.set_crew(16);
+    c.tick(15.0 * tuning::CREW_RISE, &WorldView::default(), &[]);
+    assert_eq!(c.patrol_cap(), tuning::PATROLS + roe + 2);
 }
 
 #[test]
@@ -2817,7 +2888,7 @@ fn a_struck_airfield_holds_back_the_enemys_raids_and_the_debrief_says_so() {
         &[Report::ObjectDestroyed { object: airfield, by: Some(P0) }],
     );
     // No raid for the delay, whatever its interval says.
-    let every = tuning::RAID_EVERY[1];
+    let every = c.offensive_paced(tuning::RAID_EVERY[1]);
     assert!(c.raid_at >= c.clock + tuning::STRUCK_AIRFIELD_DELAY - every - 2.0);
     let record = finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
     assert!(
@@ -2888,8 +2959,7 @@ fn an_escort_keeps_the_enemys_fighters_off_the_helicopters() {
         c.apply(P0, Command::OrderInsertion { place }).unwrap();
         c.tick(1.0, &WorldView::default(), &[]);
         let escort = c.board.iter().find(|o| o.kind == MissionKind::Escort).unwrap().clone();
-        c.apply(P0, Command::TakeMission { offer: escort.id, base: None, aircraft: Aircraft::F16 })
-            .unwrap();
+        c.apply(P0, take_offer(escort.id, None, Aircraft::F16)).unwrap();
         let Objective::Escort { insertion } = escort.objective else { unreachable!() };
         c.tick(tuning::INSERTION_LEAD, &WorldView::default(), &[]);
         let ins = c.insertion(insertion).unwrap().clone();
@@ -3251,6 +3321,29 @@ fn the_enemy_flies_its_own_board_and_strikes_what_it_scouted() {
     }
 }
 
+/// Friendly units at every place of the enemy's front: its board holds no more than
+/// `RED_CAS_OFFERS` close air support missions, and keeps the ones it posted first.
+#[test]
+fn the_enemy_board_holds_a_few_close_air_support_missions() {
+    let mut c = ai_campaign();
+    let front = c.front(Side::Red);
+    assert!(front.len() > tuning::RED_CAS_OFFERS, "{} front places", front.len());
+    let units: Vec<GroundView> = front
+        .iter()
+        .map(|&p| GroundView::gun(c.places[p as usize].x, c.places[p as usize].y, Side::Blue, true))
+        .collect();
+    let view = WorldView { units, ..Default::default() };
+    c.rebuild_red_board(&view);
+    let cas = |c: &CampaignState| {
+        c.red_board.iter().filter(|o| o.kind == MissionKind::Cas).map(|o| o.id).collect::<Vec<_>>()
+    };
+    let first = cas(&c);
+    assert_eq!(first.len(), tuning::RED_CAS_OFFERS);
+    c.tick(60.0, &view, &[]);
+    c.rebuild_red_board(&view);
+    assert_eq!(cas(&c), first, "the same ones stay");
+}
+
 #[test]
 fn a_friendly_recon_flight_brings_the_intelligence() {
     let mut c = ai_campaign();
@@ -3440,8 +3533,9 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
         for (&b, s) in c.stocks.iter().filter(|(_, s)| s.side == Some(side)) {
             assert!(rear(b) <= rear(p), "{b} is further back than {p}");
             for &m in Munition::of_side(side) {
-                // The production base has already made a little.
-                let full = m.full() as u32;
+                // The production base has already made a little (the enemy keeps Gerans on the
+                // drone theaters only).
+                let full = c.full_stock(b, m) as u32;
                 assert!(s.count(m) == full || b == p && s.count(m) >= full, "{m:?} at {b}");
             }
         }
@@ -3450,6 +3544,23 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
     let b = other_base(&c, Side::Blue);
     assert_eq!(c.available(b, Munition::of_weapon(1).unwrap()), 32);
     assert!(Munition::of_weapon(0).is_none() && Munition::of_weapon(9).is_none());
+    // The SLAM-ER, the JSOW, the MALD and the JP233 come out of the stock.
+    for (w, m, n) in [
+        (25, Munition::SlamEr, 8),
+        (26, Munition::Jsow, 12),
+        (27, Munition::Mald, 12),
+        (30, Munition::Jp233, 8),
+        (31, Munition::Hydra, 152),
+        (32, Munition::Apkws, 76),
+        (35, Munition::Shrike, 16),
+        (36, Munition::Zuni, 64),
+        (37, Munition::Sidearm, 16),
+        (38, Munition::Aim54, 24),
+    ] {
+        assert_eq!(Munition::of_weapon(w), Some(m));
+        assert!(Munition::of_side(Side::Blue).contains(&m));
+        assert_eq!(c.available(b, m), n, "{m:?}");
+    }
     assert!(
         Munition::of_spec(17, Side::Red).is_none() && Munition::of_spec(23, Side::Blue).is_none()
     );
@@ -3724,15 +3835,10 @@ fn the_player_flies_a_cargo_run_in_the_cargo_jet() {
     let mut c = ai_campaign();
     let (p, b, o) = airlift_offer(&mut c, Munition::Aim120);
     // The cargo jet flies airlifts only, and only it does.
-    let take = |c: &mut CampaignState, a: Aircraft| {
-        c.apply(P0, Command::TakeMission { offer: o.id, base: None, aircraft: a })
-    };
+    let take = |c: &mut CampaignState, a: Aircraft| c.apply(P0, take_offer(o.id, None, a));
     assert!(take(&mut c, Aircraft::F16).is_err());
     let strike = c.board.iter().find(|x| x.kind == MissionKind::Strike).unwrap().id;
-    assert!(
-        c.apply(P0, Command::TakeMission { offer: strike, base: None, aircraft: Aircraft::C5 })
-            .is_err()
-    );
+    assert!(c.apply(P0, take_offer(strike, None, Aircraft::C5)).is_err());
     let ev = take(&mut c, Aircraft::C5).expect("take");
     let s = ev
         .iter()
@@ -3768,7 +3874,7 @@ fn the_player_flies_a_cargo_run_in_the_cargo_jet() {
 fn a_cargo_run_the_player_crashes_with_is_lost_and_one_he_aborts_goes_back_to_the_ai() {
     let mut c = ai_campaign();
     let (_, b, o) = airlift_offer(&mut c, Munition::Harm);
-    c.apply(P0, Command::TakeMission { offer: o.id, base: None, aircraft: Aircraft::C5 }).unwrap();
+    c.apply(P0, take_offer(o.id, None, Aircraft::C5)).unwrap();
     let r = c.flown_cargo(P0).unwrap().clone();
     // Aborted: the AI's cargo aircraft flies it soon after.
     c.apply(P0, Command::EndSortie { end: SortieEnd::Aborted }).unwrap();
@@ -3777,7 +3883,7 @@ fn a_cargo_run_the_player_crashes_with_is_lost_and_one_he_aborts_goes_back_to_th
     // Taken again, and crashed: the load is lost, the enemy's intercept is met.
     c.tick(1.0, &WorldView::default(), &[]);
     let o = c.board.iter().find(|x| x.kind == MissionKind::Airlift).unwrap().clone();
-    c.apply(P0, Command::TakeMission { offer: o.id, base: None, aircraft: Aircraft::C5 }).unwrap();
+    c.apply(P0, take_offer(o.id, None, Aircraft::C5)).unwrap();
     c.apply(P0, Command::EndSortie { end: SortieEnd::Crashed }).unwrap();
     assert!(c.cargo_runs.iter().all(|x| x.id != r.id));
     assert!(c.objective_met(&Objective::Cargo { tag: r.tag }, &Progress::default()));
@@ -3857,6 +3963,8 @@ fn patriots_stand_on_land() {
         "cuba",
         "korea",
         "ukraine",
+        "gulf_of_finland",
+        "suwalki",
     ];
     for (index, code) in codes.iter().enumerate() {
         let c = campaign_on_terrain(code, index);
@@ -3865,4 +3973,1229 @@ fn patriots_stand_on_land() {
             assert_eq!(c.terrain.is_water(x, y), Some(false), "{code}: {name}'s Patriots in water");
         }
     }
+}
+
+/// Only the MH-60R hunts submarines, and it flies nothing else; its sortie is achieved when the
+/// submarine it hunts is reported sunk.
+#[test]
+fn only_the_seahawk_hunts_submarines() {
+    use crate::{Aircraft, MissionKind, Objective, Progress};
+    assert!(MissionKind::Asw.flyable_by(Aircraft::MH60R));
+    assert_eq!(MissionKind::Asw.pick(Aircraft::F16), Aircraft::MH60R);
+    for k in [Aircraft::F16, Aircraft::UH60, Aircraft::AH64, Aircraft::F117] {
+        assert!(!MissionKind::Asw.flyable_by(k), "{k:?}");
+    }
+    for m in [MissionKind::Cas, MissionKind::Insertion, MissionKind::AntiShip, MissionKind::Recon] {
+        assert!(!m.flyable_by(Aircraft::MH60R), "{m:?}");
+    }
+    assert!(Aircraft::MH60R.gunner_seat() && Aircraft::MH60R.helicopter());
+    let mut state = campaign("persian_gulf", 1);
+    state.tick(1.0, &WorldView::default(), &[]);
+    let o = Objective::Asw { carrier: 3 };
+    assert!(!state.objective_met(&o, &Progress::default()));
+    assert!(state.objective_met(&o, &Progress { sub_sunk: true, ..Default::default() }));
+    // A theater with a friendly carrier has the hunt on its board.
+    assert!(
+        state.board.iter().any(|o| o.kind == MissionKind::Asw),
+        "{:?}",
+        state.board.iter().map(|o| o.kind).collect::<Vec<_>>()
+    );
+}
+
+/// Nobody takes the hunt: the AI flies it in its Seahawks, and the submarine's sinking
+/// (reported by the simulation) achieves it.
+#[test]
+fn the_ai_hunts_the_submarine_nobody_took() {
+    use crate::{Aircraft, MissionKind};
+    let mut c = campaign("persian_gulf", 1);
+    c.rules = Some(CampaignRules::default());
+    c.tick(1.0, &WorldView::default(), &[]);
+    let asw = c.board.iter().find(|o| o.kind == MissionKind::Asw).expect("the hunt").clone();
+    let mut ev = Vec::new();
+    for _ in 0..12 {
+        ev.extend(c.tick(60.0, &WorldView::default(), &[]));
+        if c.ai_mission_for(asw.id).is_some() {
+            break;
+        }
+    }
+    let m = c.ai_mission_for(asw.id).expect("an AI flight on the hunt").clone();
+    assert_eq!(m.airframe, AiAirframe::Blue(Aircraft::MH60R));
+    for _ in 0..3 {
+        ev.extend(c.tick(30.0, &WorldView::default(), &[]));
+    }
+    assert!(!c.ai_mission_for(asw.id).expect("flying").achieved);
+    let ev = c.tick(1.0, &WorldView::default(), &[Report::AiSubSunk { tag: m.tags[0] }]);
+    let m = c.ai_mission_for(asw.id).expect("flying");
+    assert!(m.achieved, "the submarine sunk");
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Recall { .. })), "home again");
+}
+
+/// The Gulf of Finland has no carrier: its hunt is a submarine slipping out of the gulf past
+/// the line from Helsinki to Tallinn.
+#[test]
+fn the_gulf_of_finland_hunts_a_submarine_breaking_out() {
+    use crate::{MissionKind, Objective};
+    let mut state = campaign("gulf_of_finland", 10);
+    state.tick(1.0, &WorldView::default(), &[]);
+    let o = state.board.iter().find(|o| o.kind == MissionKind::Asw).expect("a hunt on the board");
+    let Objective::Barrier { a, b } = o.objective else { panic!("{:?}", o.objective) };
+    let name = |k| state.site(k).map(|s| s.name.clone()).unwrap_or_default();
+    assert_eq!((name(a).as_str(), name(b).as_str()), ("Helsinki", "Tallinn"));
+    assert!(
+        state
+            .objective_met(&o.objective, &crate::Progress { sub_sunk: true, ..Default::default() })
+    );
+}
+
+/// A Ukraine campaign on its terrain (with its supply roads), munitions on.
+fn road_campaign() -> CampaignState {
+    let mut c = campaign_on_terrain("ukraine", 9);
+    c.rules = Some(CampaignRules::default());
+    c.tick(1.0, &WorldView::default(), &[]);
+    c
+}
+
+fn airfield_named(c: &CampaignState, name: &str) -> ObjectId {
+    c.sites
+        .iter()
+        .find(|s| s.kind == SiteKind::Airfield && s.name == name)
+        .unwrap_or_else(|| panic!("no airfield {name}"))
+        .object
+}
+
+/// The supply convoys launched in some events: (tag, units, route).
+fn convoys_launched(ev: &[CampaignEvent]) -> Vec<(u32, Vec<ConvoyUnit>, Vec<[f64; 2]>)> {
+    ev.iter()
+        .filter_map(|e| match e {
+            CampaignEvent::SupplyConvoyLaunched { tag, units, route, .. } => {
+                Some((*tag, units.clone(), route.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn route_length(route: &[[f64; 2]]) -> f64 {
+    route.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum()
+}
+
+#[test]
+fn the_enemy_s_bases_along_the_roads_are_supplied_by_truck() {
+    let c = road_campaign();
+    for name in [
+        "Taganrog",
+        "Berdiansk",
+        "Melitopol",
+        "Dzhankoi",
+        "Kirovske",
+        "Hvardiiske",
+        "Saky",
+        "Belbek",
+    ] {
+        assert!(c.road_served(airfield_named(&c, name), Side::Red), "{name}");
+    }
+    for name in ["Krasnodar", "Millerovo", "Dnipro"] {
+        let b = airfield_named(&c, name);
+        assert!(!c.road_served(b, Side::Red) && !c.road_served(b, Side::Blue), "{name}");
+    }
+    // Without the theater's terrain (a coop client's state) there are no roads.
+    assert!(campaign("ukraine", 9).road_net().is_none());
+}
+
+#[test]
+fn a_supply_convoy_delivers_what_its_trucks_get_there_with() {
+    let mut c = road_campaign();
+    let b = airfield_named(&c, "Melitopol");
+    let p = c.production_base(Side::Red).unwrap();
+    run_out(&mut c, b, Munition::SamMedium);
+    let before = c.available(p, Munition::SamMedium);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let runs: Vec<_> = c.cargo_runs.iter().filter(|r| r.to == b).cloned().collect();
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    let r = &runs[0];
+    let road = r.road.as_ref().expect("by road");
+    assert_eq!(road.trucks(), 3);
+    let load = r.load.iter().find(|l| l.0 == Munition::SamMedium).expect("SAMs").1;
+    assert_eq!(c.available(p, Munition::SamMedium), before - load);
+    // No other while the first is fresh, nor an intercept offer for the other side.
+    c.tick(1.0, &WorldView::default(), &[]);
+    assert_eq!(c.cargo_runs.iter().filter(|r| r.to == b).count(), 1);
+    assert!(c.board.iter().all(|o| o.objective != Objective::Cargo { tag: r.tag }));
+    let mut launched = Vec::new();
+    for _ in 0..tuning::SUPPLY_WAIT as i32 + 5 {
+        launched.extend(convoys_launched(&c.tick(1.0, &WorldView::default(), &[])));
+    }
+    let (tag, units, route) = launched.into_iter().find(|l| l.0 == r.tag).expect("it set off");
+    assert_eq!(units, road.units);
+    // From where R-280 comes in at Rostov, to beside the base.
+    let net = c.road_net().unwrap();
+    let rostov = &net.nodes[net.node("Rostov").unwrap()];
+    assert!((route[0][0] - rostov.x).hypot(route[0][1] - rostov.y) < 1.0);
+    let s = c.site(b).unwrap();
+    let end = *route.last().unwrap();
+    let to = [s.x as f64 * 15.625, (0x8000 - s.y) as f64 * 15.625];
+    assert!((end[0] - to[0]).hypot(end[1] - to[1]) < 3000.0);
+    // Two of its three trucks get there: two thirds of the load.
+    c.tick(1.0, &WorldView::default(), &[Report::SupplyConvoyArrived { tag, trucks: 2 }]);
+    assert_eq!(c.available(b, Munition::SamMedium), load * 2 / 3);
+    assert!(c.cargo_runs.iter().all(|x| x.tag != tag));
+    assert_eq!(c.supply_log.trucks_lost, 1);
+}
+
+#[test]
+fn a_whole_convoy_lost_is_news_and_does_not_hold_up_the_next() {
+    let mut c = road_campaign();
+    let b = airfield_named(&c, "Berdiansk");
+    run_out(&mut c, b, Munition::SamShort);
+    let mut tag = None;
+    for _ in 0..tuning::SUPPLY_WAIT as i32 + 5 {
+        let ev = c.tick(1.0, &WorldView::default(), &[]);
+        tag = tag.or(convoys_launched(&ev)
+            .into_iter()
+            .find(|l| c.cargo_runs.iter().any(|r| r.tag == l.0 && r.to == b))
+            .map(|l| l.0));
+    }
+    let tag = tag.expect("a convoy");
+    let ev = c.tick(1.0, &WorldView::default(), &[Report::SupplyConvoyArrived { tag, trucks: 0 }]);
+    assert!(
+        ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("convoy"))),
+        "{ev:?}"
+    );
+    assert_eq!(c.available(b, Munition::SamShort), 0);
+    // The next one goes (no cooldown as after a cargo aircraft shot down).
+    for _ in 0..(tuning::SUPPLY_SPACING / 60.0) as i32 + 2 {
+        c.tick(60.0, &WorldView::default(), &[]);
+    }
+    assert!(c.cargo_runs.iter().any(|r| r.to == b && r.road.is_some()));
+}
+
+#[test]
+fn the_kerch_bridge_cut_sends_the_trucks_for_crimea_round_by_the_isthmus() {
+    let mut c = road_campaign();
+    let b = airfield_named(&c, "Kirovske");
+    let net = c.road_net().unwrap().clone();
+    let bridge = net.edges.iter().position(|e| e.arch.is_some()).expect("the Kerch bridge");
+    let (ax, ay, _) = net.edges[bridge].arch.unwrap();
+    let over = |route: &[[f64; 2]]| route.iter().any(|p| (p[0] - ax).hypot(p[1] - ay) < 200.0);
+    let before = c.road_route(b).expect("a way to Kirovske");
+    assert!(over(&before), "over the bridge from Krymsk");
+    let ev = c.tick(1.0, &WorldView::default(), &[Report::RoadCut { edge: bridge }]);
+    assert!(
+        ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("cut"))),
+        "{ev:?}"
+    );
+    assert_eq!(c.cut_roads, [bridge]);
+    let after = c.road_route(b).expect("still a way, the long one");
+    assert!(!over(&after));
+    let (l0, l1) = (route_length(&before), route_length(&after));
+    assert!(l1 > 1.3 * l0, "{l0} -> {l1}");
+    // For good: a save keeps it.
+    let back: CampaignState = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    assert_eq!(back.cut_roads, [bridge]);
+}
+
+#[test]
+fn trucks_that_turn_back_bring_their_loads_back() {
+    let mut c = road_campaign();
+    let b = airfield_named(&c, "Belbek");
+    let p = c.production_base(Side::Red).unwrap();
+    run_out(&mut c, b, Munition::SamShort);
+    let full = c.available(p, Munition::SamShort);
+    let mut tag = None;
+    for _ in 0..tuning::SUPPLY_WAIT as i32 + 5 {
+        let ev = c.tick(1.0, &WorldView::default(), &[]);
+        tag = tag.or(convoys_launched(&ev)
+            .into_iter()
+            .find(|l| c.cargo_runs.iter().any(|r| r.tag == l.0 && r.to == b))
+            .map(|l| l.0));
+    }
+    let tag = tag.expect("a convoy");
+    let load = c.cargo_runs.iter().find(|r| r.tag == tag).unwrap().load.clone();
+    let n = load.iter().find(|l| l.0 == Munition::SamShort).unwrap().1;
+    let at_pool = c.available(p, Munition::SamShort);
+    c.tick(1.0, &WorldView::default(), &[Report::SupplyTurnedBack { tag, trucks: 3 }]);
+    assert_eq!(c.available(p, Munition::SamShort), at_pool + n);
+    c.tick(1.0, &WorldView::default(), &[Report::SupplyConvoyArrived { tag, trucks: 0 }]);
+    assert_eq!(c.supply_log.trucks_lost, 0);
+    assert!(full >= at_pool);
+}
+
+#[test]
+fn convoys_due_together_set_off_apart() {
+    let mut c = road_campaign();
+    for name in ["Melitopol", "Berdiansk"] {
+        let b = airfield_named(&c, name);
+        run_out(&mut c, b, Munition::SamShort);
+        run_out(&mut c, b, Munition::SamMedium);
+    }
+    let mut at = Vec::new();
+    for _ in 0..tuning::SUPPLY_WAIT as i32 + 120 {
+        let ev = c.tick(1.0, &WorldView::default(), &[]);
+        at.extend(convoys_launched(&ev).iter().map(|_| c.clock));
+    }
+    assert!(at.len() >= 2, "{at:?}");
+    assert!(at.windows(2).all(|w| w[1] - w[0] >= tuning::SUPPLY_GAP_S - 1.0), "{at:?}");
+}
+
+/// Enemy aircraft keep killing the units by a friendly place: with materiel to spare the
+/// command orders a Gepard there (and pays for it), its cargo goes on the board; a kill with
+/// no enemy aircraft near does not count, and no second site goes up beside the first.
+#[test]
+fn the_command_builds_air_defence_where_units_die_to_air_attack() {
+    let mut c = ai_campaign();
+    let k = c
+        .places
+        .iter()
+        .position(|p| {
+            p.owner == Side::Blue
+                && c.deploy_refusal(p.x, p.y + 0x100, DefenceKind::Gepard, &[]).is_none()
+        })
+        .expect("a friendly place with room");
+    let (x, y) = (c.places[k].x, c.places[k].y);
+    let mut view = WorldView {
+        units: vec![GroundView::gun(x + 0x40, y, Side::Blue, false)],
+        ..WorldView::default()
+    };
+    c.blue.materiel = 50.0;
+    c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: None }]);
+    assert_eq!(c.places[k].air_hits, 0, "nothing in the air near it");
+    view.flights = vec![FlightView { x: x + 0x60, y, side: Side::Red, tag: 7 }];
+    for _ in 0..tuning::AUTO_SITE_HITS {
+        c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: None }]);
+    }
+    assert_eq!(c.places[k].air_hits, tuning::AUTO_SITE_HITS);
+    let own = |c: &CampaignState| {
+        c.deployments.iter().filter(|d| d.by.is_none() && d.side() == Side::Blue).count()
+    };
+    assert_eq!(own(&c), 0, "not while materiel is short");
+    c.blue.materiel = 150.0;
+    let ev = c.tick(1.0, &view, &[]);
+    let d = c.deployments.iter().find(|d| d.by.is_none()).expect("a site ordered").clone();
+    assert_eq!(d.kind, DefenceKind::Gepard);
+    assert!(dist(d.x - x, d.y - y) <= tuning::AUTO_SITE_COVER);
+    assert!(c.blue.materiel < 150.0 - tuning::AUTO_SITE_COST_GEPARD + 1.0, "{}", c.blue.materiel);
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(_))));
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    assert!(
+        c.board
+            .iter()
+            .any(|o| matches!(o.objective, Objective::Logistics { site, .. } if site == d.id))
+    );
+    c.blue.materiel = 300.0;
+    c.tick(1.0, &view, &[]);
+    assert_eq!(own(&c), 1, "the place is covered now");
+}
+
+/// While one or two players are on, the friendly side's AI earns `BLUE_FEW_PLAYERS` times its
+/// income; with four the bonus is gone and both sides follow the players' tempo alike.
+#[test]
+fn the_friendly_ai_earns_more_while_few_players_are_on() {
+    let mut c = ai_campaign();
+    let (places, cities) = c.producers(Side::Blue);
+    let base = (tuning::INCOME_BASE
+        + tuning::INCOME_PLACE * places as f64
+        + tuning::INCOME_CITY * cities as f64)
+        * c.friendly_relief();
+    assert!((c.income(Side::Blue) - base * tuning::BLUE_FEW_PLAYERS).abs() < 1e-9);
+    c.crew.level = 2.0;
+    assert!((c.income(Side::Blue) - base * tuning::BLUE_FEW_PLAYERS).abs() < 1e-9);
+    c.crew.level = 3.0;
+    let half = 1.0 + (tuning::BLUE_FEW_PLAYERS - 1.0) / 2.0;
+    assert!((c.income(Side::Blue) - base * half).abs() < 1e-9);
+    c.crew.level = 4.0;
+    assert!((c.income(Side::Blue) - base * c.pace()).abs() < 1e-9);
+    // Without the AI flying the boards (an older campaign), as before.
+    let mut old = campaign("central_europe", 3);
+    old.tick(1.0, &WorldView::default(), &[]);
+    assert!((old.income(Side::Blue) - base).abs() < 1e-9);
+}
+
+/// With no fighters left the friendly AI's queue does not stall behind a jet mission: its
+/// helicopters fly what they reach.
+#[test]
+fn the_friendly_ai_flies_its_helicopters_while_its_fighters_are_out() {
+    let mut c = ai_campaign();
+    c.blue.fighters = 0;
+    // A close air support offer 60 km from its base: beyond the helicopters' usual reach.
+    let k = c.board.iter().position(|o| ai_flown(o.kind)).expect("an offer");
+    let b = c.site(c.board[k].base).unwrap();
+    let (bx, by) = (b.x, b.y);
+    let o = &mut c.board[k];
+    o.kind = MissionKind::Cas;
+    o.objective = Objective::Cas { place: 0, aaa: Vec::new() };
+    (o.x, o.y) = (bx + tuning::AI_HELO_RANGE * 3 / 2, by);
+    let id = o.id;
+    // (The same board all along, before the hourly purchase of aircraft.)
+    c.board_at = f64::MAX;
+    for _ in 0..40 * 60 {
+        c.tick(1.0, &WorldView::default(), &[]);
+    }
+    let blue: Vec<&AiMission> = c.ai_missions.iter().filter(|m| m.side == Side::Blue).collect();
+    assert!(blue.iter().any(|m| m.offer.id == id), "{:?}", c.ai_schedule(Side::Blue));
+    assert!(blue.iter().all(|m| m.airframe.helicopter()), "{blue:?}");
+}
+
+/// A flight shot down to the last aircraft for nothing: the AI does not send the next one at
+/// that offer for `AI_FAILED_WAIT`.
+#[test]
+fn the_ai_waits_before_it_tries_an_offer_that_cost_a_whole_flight() {
+    let mut c = ai_campaign();
+    let mut launched = None;
+    for _ in 0..30 * 60 {
+        let ev = c.tick(1.0, &WorldView::default(), &[]);
+        launched = ev.iter().find_map(|e| match e {
+            CampaignEvent::AiMissionLaunched { id, side: Side::Blue, .. } => Some(*id),
+            _ => None,
+        });
+        if launched.is_some() {
+            break;
+        }
+    }
+    let id = launched.expect("a friendly AI flight");
+    // Its other aircraft up too, then all shot down.
+    for _ in 0..60 {
+        c.tick(1.0, &WorldView::default(), &[]);
+    }
+    let m = c.ai_missions.iter().find(|m| m.id == id).unwrap().clone();
+    let lost: Vec<Report> = m
+        .tags
+        .iter()
+        .map(|&tag| Report::FlightDestroyed { tag, side: Side::Blue, x: 0, y: 0, by: None })
+        .collect();
+    c.tick(1.0, &WorldView::default(), &lost);
+    let m = c.ai_missions.iter().find(|m| m.id == id).expect("remembered").clone();
+    assert!(m.wiped_out() && !m.open());
+    let offer = c.board.iter().find(|o| o.id == m.offer.id).expect("still on the board").clone();
+    if let Some(at) = c.ai_launch_at(&offer) {
+        assert!(at >= m.ended.unwrap() + tuning::AI_FAILED_WAIT, "{at} {:?}", m.ended);
+    }
+    for _ in 0..40 * 60 {
+        c.tick(1.0, &WorldView::default(), &[]);
+    }
+    assert!(!c.ai_missions.iter().any(|x| x.offer.id == offer.id && x.open()));
+}
+
+/// Enemy aircraft over a friendly place whose units they are killing scramble a CAP from the
+/// nearest airfield, its orbit over the place.
+#[test]
+fn a_place_under_air_attack_gets_air_cover() {
+    let mut c = ai_campaign();
+    let bases: Vec<(ObjectId, i32, i32)> =
+        c.bases(Side::Blue).into_iter().filter_map(|b| c.site(b).map(|s| (b, s.x, s.y))).collect();
+    let near_base = |x: i32, y: i32| bases.iter().map(|b| dist(b.1 - x, b.2 - y)).min().unwrap();
+    let k = c
+        .places
+        .iter()
+        .position(|p| {
+            let d = near_base(p.x, p.y);
+            p.owner == Side::Blue && d > tuning::AI_CAP_TRIGGER + 0x200 && d <= tuning::AI_CAP_REACH
+        })
+        .expect("a friendly place away from the airfields");
+    let (x, y) = (c.places[k].x, c.places[k].y);
+    let base = bases.iter().min_by_key(|b| dist(b.1 - x, b.2 - y)).unwrap().0;
+    let view = WorldView {
+        flights: vec![FlightView { x: x + 0x100, y, side: Side::Red, tag: 7 }],
+        ..WorldView::default()
+    };
+    let ev = c.tick(1.0, &view, &[]);
+    assert!(caps_from(&ev, base).is_empty(), "nothing lost there yet");
+    c.places[k].air_hits = 1;
+    c.places[k].air_struck_at = Some(c.clock);
+    let ev = c.tick(1.0, &view, &[]);
+    assert!(!caps_from(&ev, base).is_empty());
+    let at = ev
+        .iter()
+        .find_map(|e| match e {
+            CampaignEvent::LaunchFighters { x, y, .. } => Some((*x, *y)),
+            _ => None,
+        })
+        .unwrap();
+    assert!(dist(at.0 - x, at.1 - y) <= tuning::AI_CAP_STATION, "{at:?}");
+}
+
+/// Theaters that start the friendly side far outnumbered help it; the even ones hardly.
+#[test]
+fn an_outnumbered_friendly_side_gets_help() {
+    let mut seen = Vec::new();
+    for code in [
+        "libya",
+        "persian_gulf",
+        "north_cape",
+        "central_europe",
+        "vietnam",
+        "middle_east",
+        "desert_storm",
+        "cuba",
+        "korea",
+        "ukraine",
+        "gulf_of_finland",
+        "suwalki",
+    ] {
+        let c = campaign(code, 0);
+        seen.push(format!(
+            "{code}: {:?} underdog {:.2} fighters {} limits {:?}",
+            c.start,
+            c.underdog(),
+            c.blue.fighters,
+            c.aircraft_limits(Side::Blue)
+        ));
+    }
+    let all = seen.join("\n");
+    println!("{all}");
+    let of = |code: &str| campaign(code, 0).underdog();
+    for even in ["central_europe", "gulf_of_finland", "suwalki"] {
+        assert!(of(even) < 1.1, "{all}");
+    }
+    for outnumbered in ["korea", "cuba", "libya"] {
+        assert!(of(outnumbered) > 1.5, "{all}");
+    }
+    assert_eq!(campaign("central_europe", 0).garrison_extra(), 0);
+    assert!(campaign("korea", 0).garrison_extra() >= 2);
+    let mut c = campaign("korea", 0);
+    let k = c.underdog();
+    assert_eq!(c.blue.fighters, (tuning::FIGHTERS_START as f64 * k).round() as u32);
+    // Ground lost: help on top, the enemy's offensive slower, repairs faster.
+    assert_eq!(c.comeback(), 1.0);
+    let every = c.offensive_paced(3600.0);
+    let p = c.places.iter().position(|p| p.owner == Side::Blue).unwrap();
+    c.places[p].owner = Side::Red;
+    assert!(c.comeback() > 1.0 && c.comeback() <= tuning::COMEBACK_MAX);
+    assert!(c.offensive_paced(3600.0) > every);
+    assert!(c.repair_relief(Side::Blue) > 1.0);
+    assert_eq!(c.repair_relief(Side::Red), 1.0);
+    // An older save without the start measures it on load.
+    let mut v = serde_json::to_value(&c).unwrap();
+    v.as_object_mut().unwrap().remove("start");
+    let mut d: CampaignState = serde_json::from_value(v).unwrap();
+    assert_eq!(d.underdog(), 1.0);
+    d.after_load();
+    assert_eq!(d.start.held[0] as usize, d.held(Side::Blue));
+}
+
+/// The battery of `battery_view` with the AI flying the boards, its resupply requested and
+/// due: the campaign, the view and the supply base's position.
+fn due_resupply(view: impl Fn((i32, i32), (i32, i32)) -> WorldView) -> (CampaignState, WorldView) {
+    let (mut c, _, at) = battery_view();
+    c.rules = Some(CampaignRules::default());
+    let base = c.supply_base(at.0, at.1).unwrap();
+    let b = c.site(base).map(|s| (s.x, s.y)).unwrap();
+    let view = view(b, at);
+    request(&mut c, at);
+    c.tick(1.0, &view, &[]);
+    (c, view)
+}
+
+fn supply_launched(ev: &[CampaignEvent]) -> Option<u32> {
+    ev.iter().find_map(|e| match e {
+        CampaignEvent::SupplyLaunched { tag, .. } => Some(*tag),
+        _ => None,
+    })
+}
+
+/// Enemy guns by the way to a battery: a pair of gunships goes ahead of its resupply
+/// helicopter, which follows `HELO_COVER_LEAD` after them.
+#[test]
+fn gunships_go_ahead_of_a_resupply_past_enemy_guns() {
+    let (mut c, view) = due_resupply(|b, at| {
+        let mid = ((b.0 + at.0) / 2, (b.1 + at.1) / 2 + 0x40);
+        WorldView {
+            units: vec![
+                GroundView::gun(at.0, at.1, Side::Blue, true),
+                GroundView::gun(mid.0, mid.1, Side::Red, true),
+            ],
+            ..Default::default()
+        }
+    });
+    let ev = c.tick(tuning::SUPPLY_AI_WAIT, &view, &[]);
+    assert_eq!(supply_launched(&ev), None, "the helicopter waits for its cover");
+    assert_eq!(c.helo_cover.len(), 1);
+    let m = c.ai_missions.iter().find(|m| m.id == c.helo_cover[0].mission).expect("gunships");
+    assert_eq!((m.side, m.offer.kind), (Side::Blue, MissionKind::Cas));
+    assert!(matches!(&m.offer.objective, Objective::Cas { aaa, .. } if aaa == &vec![1]));
+    assert!(m.airframe.helicopter(), "{:?}", m.airframe);
+    let ev = c.tick(tuning::HELO_COVER_LEAD, &view, &[]);
+    assert!(supply_launched(&ev).is_some(), "the helicopter follows them");
+    assert!(c.helo_cover.is_empty());
+}
+
+/// A SAM site by the way holds the resupply helicopter, for `HELO_HOLD_MAX` at most.
+#[test]
+fn a_resupply_waits_while_a_sam_site_covers_the_way() {
+    let (mut c, view) = due_resupply(|_, at| WorldView {
+        units: vec![GroundView::gun(at.0, at.1, Side::Blue, true)],
+        ..Default::default()
+    });
+    let at = (view.units[0].x, view.units[0].y);
+    let sam = c
+        .sites
+        .iter()
+        .position(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .unwrap();
+    (c.sites[sam].x, c.sites[sam].y) = (at.0 + 0x100, at.1);
+    let ev = c.tick(tuning::SUPPLY_AI_WAIT, &view, &[]);
+    assert_eq!(supply_launched(&ev), None);
+    let ev = c.tick(tuning::HELO_HOLD_MAX - 60.0, &view, &[]);
+    assert_eq!(supply_launched(&ev), None);
+    let ev = c.tick(61.0, &view, &[]);
+    assert!(supply_launched(&ev).is_some(), "it flies in the end");
+}
+
+/// Enemy fighters about the way: a pair of fighters flies with the resupply helicopter and
+/// comes home when it has delivered.
+#[test]
+fn fighters_fly_with_a_resupply_when_enemy_fighters_are_about() {
+    let (mut c, view) = due_resupply(|b, at| WorldView {
+        units: vec![GroundView::gun(at.0, at.1, Side::Blue, true)],
+        flights: vec![FlightView { x: b.0 + 0x400, y: b.1, side: Side::Red, tag: 999 }],
+        ..Default::default()
+    });
+    let ev = c.tick(tuning::SUPPLY_AI_WAIT, &view, &[]);
+    let tag = supply_launched(&ev).expect("launched");
+    let escorts: Vec<u32> = ev
+        .iter()
+        .filter_map(|e| match *e {
+            CampaignEvent::LaunchFighters { tag: f, escort, .. } if escort == Some(tag) => Some(f),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(escorts.len(), tuning::HELO_ESCORTS);
+    let flights = escorts
+        .iter()
+        .map(|&f| FlightView { x: 0, y: 0, side: Side::Blue, tag: f })
+        .chain(view.flights.iter().copied())
+        .collect();
+    let view = WorldView { flights, ..view };
+    let ev = c.tick(1.0, &view, &[Report::SupplyDelivered { tag }]);
+    for f in escorts {
+        assert!(ev.contains(&CampaignEvent::Recall { tag: f }), "{f} recalled: {ev:?}");
+    }
+}
+
+// ------------------------------------------------------------------- strategic facilities
+
+const THEATERS: [(&str, usize); 12] = [
+    ("libya", 0),
+    ("persian_gulf", 1),
+    ("north_cape", 2),
+    ("central_europe", 3),
+    ("vietnam", 4),
+    ("middle_east", 5),
+    ("desert_storm", 6),
+    ("cuba", 7),
+    ("korea", 8),
+    ("ukraine", 9),
+    ("gulf_of_finland", 10),
+    ("suwalki", 11),
+];
+
+/// Every side with places gets one drone factory, tank factory and headquarters, an ammo
+/// storage at each airfield, fuel depots and power plants, all on dry land; the same each time.
+#[test]
+fn facilities_stand_on_land_on_every_theater() {
+    for (code, index) in THEATERS {
+        let mut c = campaign_on_terrain(code, index);
+        c.ensure_facilities(&[]);
+        let mut again = campaign_on_terrain(code, index);
+        again.ensure_facilities(&[]);
+        assert_eq!(c.facilities, again.facilities, "{code}");
+        let t = c.terrain.0.clone().unwrap();
+        for f in &c.facilities {
+            assert!(!t.is_water(f.x, f.y), "{code}: {:?} in the water at {}, {}", f.kind, f.x, f.y);
+        }
+        for side in [Side::Blue, Side::Red] {
+            if c.held(side) == 0 {
+                continue;
+            }
+            let n = |k| c.facilities_of(side, k).count();
+            for k in [FacilityKind::DroneFactory, FacilityKind::TankFactory] {
+                assert_eq!(n(k), 1, "{code} {side:?} {k:?}");
+            }
+            let hq = side == Side::Red || !c.no_friendly_hq();
+            assert_eq!(n(FacilityKind::Headquarters), hq as usize, "{code} {side:?}");
+            let fields = c
+                .sites
+                .iter()
+                .filter(|s| s.kind == SiteKind::Airfield && s.place.is_some())
+                .filter(|s| c.owner(s.object) == Some(side))
+                .count();
+            assert_eq!(n(FacilityKind::AmmoStorage), fields, "{code} {side:?}");
+            assert!(n(FacilityKind::FuelDepot) <= tuning::FUEL_DEPOTS_MAX, "{code} {side:?}");
+            assert!((1..=tuning::POWER_PLANTS.1).contains(&n(FacilityKind::PowerPlant)), "{code}");
+            eprintln!(
+                "{code} {side:?}: {} fuel depots, {} power plants, {} ammo storages",
+                n(FacilityKind::FuelDepot),
+                n(FacilityKind::PowerPlant),
+                fields
+            );
+        }
+    }
+}
+
+/// A facility's unit destroyed puts it out of action for its days, then it is back.
+#[test]
+fn a_destroyed_facility_is_back_after_its_days() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let f = c.facilities_of(Side::Red, FacilityKind::FuelDepot).next().unwrap().clone();
+    let view = WorldView {
+        units: vec![GroundView {
+            facility: Some(f.id),
+            ..GroundView::gun(f.x, f.y, Side::Red, false)
+        }],
+        ..Default::default()
+    };
+    let ev = c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: Some(P0) }]);
+    assert!(ev.contains(&CampaignEvent::FacilityDestroyed { id: f.id }));
+    // Reported again (by another pilot): once is enough.
+    let ev = c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: None }]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::FacilityDestroyed { .. })));
+    assert!(!c.facility(f.id).unwrap().alive());
+    // A gun's loss is not counted against the place.
+    assert!(c.places.iter().all(|p| p.guns_lost == 0));
+    let day = c.game_days(tuning::FUEL_DEPOT_DAYS);
+    assert_eq!(day, 3600.0);
+    c.tick(day - 10.0, &WorldView::default(), &[]);
+    assert!(!c.facility(f.id).unwrap().alive());
+    let ev = c.tick(20.0, &WorldView::default(), &[]);
+    assert!(ev.contains(&CampaignEvent::FacilityRestored { id: f.id }));
+    assert!(c.facility(f.id).unwrap().alive());
+}
+
+/// An in-game day follows the sky's clock, within limits.
+#[test]
+fn game_days_follow_the_sky() {
+    let mut c = campaign("central_europe", 3);
+    assert_eq!(c.game_days(3.0), 3.0 * 3600.0);
+    c.setup.sky_ratio = 1.0;
+    assert_eq!(c.game_days(1.0), 86_400.0 / tuning::FACILITY_SKY_MIN);
+    c.setup.sky_ratio = 0.0;
+    assert!(c.game_days(1.0).is_finite());
+    c.setup.sky_ratio = 1000.0;
+    assert_eq!(c.game_days(1.0), 86_400.0 / tuning::FACILITY_SKY_MAX);
+}
+
+/// An older save without facilities gets them when the host places them.
+#[test]
+fn an_older_save_gets_facilities() {
+    let mut c = campaign("central_europe", 3);
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(!json.contains("\"facilities\""));
+    c = serde_json::from_str(&json).unwrap();
+    c.ensure_facilities(&[]);
+    assert!(!c.facilities.is_empty());
+    let placed = c.facilities.clone();
+    let mut d: CampaignState = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    d.ensure_facilities(&[]);
+    assert_eq!(d.facilities, placed);
+}
+
+/// A place taken: the facilities in its ground change sides (the factory too: the side that
+/// lost it makes nothing more); a headquarters there is overrun and built again in its side's
+/// rear.
+#[test]
+fn facilities_change_hands_with_the_front() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let ammo = c.facilities_of(Side::Red, FacilityKind::AmmoStorage).next().unwrap().clone();
+    let place = ammo.place.unwrap();
+    let (px, py) = (c.places[place as usize].x, c.places[place as usize].y);
+    // The red tank factory and headquarters moved next to that place.
+    let factory = c.facilities_of(Side::Red, FacilityKind::TankFactory).next().unwrap().id;
+    let hq = c.facilities_of(Side::Red, FacilityKind::Headquarters).next().unwrap().id;
+    for (id, dx) in [(factory, 0x60), (hq, -0x60)] {
+        let f = c.facilities.iter_mut().find(|f| f.id == id).unwrap();
+        (f.x, f.y) = (px + dx, py);
+    }
+    assert!(c.factory_works(Side::Red, FacilityKind::TankFactory));
+    let mut ev = Vec::new();
+    c.capture_place(place, Side::Blue, &mut ev);
+    assert_eq!(c.facility_side(c.facility(ammo.id).unwrap()), Side::Blue);
+    assert_eq!(c.facility_side(c.facility(factory).unwrap()), Side::Blue);
+    assert!(ev.contains(&CampaignEvent::FacilityChanged { id: factory }));
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("is ours now"))));
+    // The enemy has lost its only tank factory: no more armour for it.
+    assert!(!c.factory_works(Side::Red, FacilityKind::TankFactory));
+    assert_eq!(c.armour_rate(Side::Red), 0.0);
+    // Its headquarters never changes hands: overrun, it is built again in the rear.
+    assert!(ev.contains(&CampaignEvent::FacilityMoved { id: hq }));
+    let f = c.facility(hq).unwrap();
+    assert_eq!(c.facility_side(f), Side::Red);
+    assert!(!f.alive());
+    assert_eq!(c.territory(f.x, f.y), Some(Side::Red));
+}
+
+/// A headquarters the front came near moves back, standing.
+#[test]
+fn a_headquarters_keeps_away_from_the_front() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let hq = c.facilities_of(Side::Red, FacilityKind::Headquarters).next().unwrap().id;
+    // Within reach of a friendly place, still in its own ground.
+    let p = c.front(Side::Red)[0];
+    let (bx, by) = (c.places[p as usize].x, c.places[p as usize].y);
+    let enemy = c
+        .places
+        .iter()
+        .filter(|q| q.owner == Side::Red)
+        .min_by_key(|q| dist(q.x - bx, q.y - by))
+        .unwrap()
+        .clone();
+    // Just past the middle, on the enemy's side.
+    let d = dist(enemy.x - bx, enemy.y - by);
+    let t = (d / 2 + 0x100) as f64 / d as f64;
+    assert!(d / 2 + 0x100 < tuning::HQ_FRONT_CLEAR);
+    let f = c.facilities.iter_mut().find(|f| f.id == hq).unwrap();
+    (f.x, f.y) = (bx + ((enemy.x - bx) as f64 * t) as i32, by + ((enemy.y - by) as f64 * t) as i32);
+    assert_eq!(c.territory(c.facility(hq).unwrap().x, c.facility(hq).unwrap().y), Some(Side::Red));
+    // (Looked at whenever a place changes hands.)
+    let mut ev = Vec::new();
+    c.keep_headquarters_back(&mut ev);
+    assert!(ev.contains(&CampaignEvent::FacilityMoved { id: hq }), "{ev:?}");
+    let f = c.facility(hq).unwrap();
+    assert!(f.alive());
+    let front = c
+        .places
+        .iter()
+        .filter(|q| q.owner == Side::Blue)
+        .map(|q| dist(q.x - f.x, q.y - f.y))
+        .min()
+        .unwrap();
+    assert!(front >= tuning::HQ_FRONT_CLEAR, "{front}");
+}
+
+/// The friendly side far outnumbered at the start has no headquarters (and no penalty for
+/// it); its factories it has.
+#[test]
+fn an_outnumbered_friendly_side_has_no_headquarters() {
+    let mut c = campaign("central_europe", 3);
+    c.start.strength = [10.0, 10.0 * tuning::HQ_OMIT_RATIO];
+    c.ensure_facilities(&[]);
+    assert_eq!(c.facilities_of(Side::Blue, FacilityKind::Headquarters).count(), 0);
+    assert_eq!(c.facilities_of(Side::Red, FacilityKind::Headquarters).count(), 1);
+    assert_eq!(c.facilities_of(Side::Blue, FacilityKind::DroneFactory).count(), 1);
+    assert_eq!(c.hq_slow(Side::Blue), 1.0);
+}
+
+/// A Ukraine campaign keeping munitions at its bases, its facilities placed.
+fn ukraine_stocked() -> CampaignState {
+    let mut c = campaign("ukraine", 9);
+    c.rules = Some(CampaignRules::default());
+    c.ensure_facilities(&[]);
+    c.tick(1.0, &WorldView::default(), &[]);
+    c
+}
+
+/// Drones are made at the production base while the drone factory stands; with it destroyed
+/// none are made and none are shipped.
+#[test]
+fn the_drone_factory_makes_the_drones() {
+    let mut c = ukraine_stocked();
+    let p = c.production_base(Side::Blue).unwrap();
+    let before = c.stocks[&p].counts[&Munition::Fp2];
+    c.tick(1800.0, &WorldView::default(), &[]);
+    let made = c.stocks[&p].counts[&Munition::Fp2] - before;
+    assert!((made - tuning::DRONES_PER_HOUR[1] / 2.0).abs() < 0.01, "{made}");
+    let f = c.facilities_of(Side::Blue, FacilityKind::DroneFactory).next().unwrap().id;
+    let mut ev = Vec::new();
+    c.facility_destroyed(f, None, &mut ev);
+    assert!(!c.made(Munition::Fp2) && c.made(Munition::Geran) && c.made(Munition::Aim120));
+    assert_eq!(c.production_rate(Munition::Stork), 0.0);
+    // A base out of FP-2s gets no cargo of them.
+    let b = other_base(&c, Side::Blue);
+    let n = c.available(b, Munition::Fp2);
+    c.draw(b, Munition::Fp2, n);
+    let n = c.available(b, Munition::Aim120);
+    c.draw(b, Munition::Aim120, n);
+    let at = c.stocks[&p].counts[&Munition::Fp2];
+    c.tick(60.0, &WorldView::default(), &[]);
+    assert_eq!(c.stocks[&p].counts[&Munition::Fp2], at);
+    let run = c.cargo_runs.iter().find(|r| r.to == b).expect("a cargo run for the AIM-120s");
+    assert!(run.load.iter().all(|l| !l.0.drone()), "{:?}", run.load);
+    // Three days on it makes them again.
+    c.tick(c.game_days(tuning::FACTORY_DAYS), &WorldView::default(), &[]);
+    assert!(c.made(Munition::Fp2));
+}
+
+/// The enemy's drone waves take their Gerans from the base they leave from; with none left
+/// there are no waves.
+#[test]
+fn drone_waves_need_gerans() {
+    let mut c = ukraine_stocked();
+    for (_, s) in c.stocks.iter_mut().filter(|(_, s)| s.side == Some(Side::Red)) {
+        s.counts.insert(Munition::Geran, 0.0);
+    }
+    let f = c.facilities_of(Side::Red, FacilityKind::DroneFactory).next().unwrap().id;
+    let mut ev = Vec::new();
+    c.facility_destroyed(f, None, &mut ev);
+    for _ in 0..8 {
+        c.tick(c.offensive_paced(tuning::DRONES_EVERY[1]), &WorldView::default(), &[]);
+    }
+    assert!(c.raids.iter().all(|r| !r.drones), "a drone wave without drones");
+    // Stocked again: a wave goes, its drones out of the stock.
+    let from: Vec<ObjectId> =
+        c.stocks.iter().filter(|(_, s)| s.side == Some(Side::Red)).map(|(&b, _)| b).collect();
+    for b in &from {
+        c.stocks.get_mut(b).unwrap().counts.insert(Munition::Geran, 6.0);
+    }
+    let mut launched = None;
+    for _ in 0..8 {
+        let ev = c.tick(c.offensive_paced(tuning::DRONES_EVERY[1]), &WorldView::default(), &[]);
+        launched = launched.or(ev.iter().find_map(|e| match e {
+            CampaignEvent::RaidLaunched { from, tags, drones: true, .. } => {
+                Some((*from, tags.len()))
+            }
+            _ => None,
+        }));
+    }
+    let (base, n) = launched.expect("a drone wave");
+    assert_eq!(n, tuning::DRONE_WAVE);
+    assert!(c.available(base, Munition::Geran) < 6);
+}
+
+/// The tank factory fills the armour reserve, up to its most; destroyed, it makes none.
+#[test]
+fn the_tank_factory_fills_the_armour_reserve() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    c.armour = [0.0; 2];
+    c.tick(1800.0, &WorldView::default(), &[]);
+    assert_eq!(c.armour_reserve(Side::Blue), (tuning::ARMOUR_PER_HOUR / 2.0) as u32);
+    let f = c.facilities_of(Side::Blue, FacilityKind::TankFactory).next().unwrap().id;
+    let mut ev = Vec::new();
+    c.facility_destroyed(f, None, &mut ev);
+    let before = c.armour[0];
+    c.tick(3600.0, &WorldView::default(), &[]);
+    assert_eq!(c.armour[0], before);
+    assert!(c.armour[1] > 0.0, "the enemy's factory works on");
+    c.tick(c.game_days(tuning::FACTORY_DAYS), &WorldView::default(), &[]);
+    c.tick(10.0 * 3600.0, &WorldView::default(), &[]);
+    assert_eq!(c.armour[0], tuning::ARMOUR_RESERVE_MAX);
+}
+
+/// A convoy takes its tanks and infantry fighting vehicles out of the reserve: without them it
+/// waits (and the players hear of it once).
+#[test]
+fn a_convoy_needs_armour_in_reserve() {
+    let mut c = campaign_on_terrain("ukraine", 9);
+    c.ensure_facilities(&[]);
+    c.armour = [2.0, 30.0];
+    c.convoys_due();
+    let ev = c.tick(1.0, &WorldView::default(), &[]);
+    let sides: Vec<Side> = ev
+        .iter()
+        .filter_map(|e| match e {
+            CampaignEvent::ConvoyLaunched { side, .. } => Some(*side),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sides, [Side::Red]);
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("tanks"))));
+    assert!(c.armour[1] <= 24.0 + 0.1);
+    c.convoys_due();
+    let ev = c.tick(1.0, &WorldView::default(), &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("tanks"))));
+    c.armour[0] = 10.0;
+    c.convoys_due();
+    let ev = c.tick(1.0, &WorldView::default(), &[]);
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::ConvoyLaunched { side: Side::Blue, .. })));
+    assert!(c.armour[0] < 5.0);
+}
+
+/// A garrison's lost tank is replaced out of the reserve: with none there, it waits.
+#[test]
+fn a_garrison_waits_for_armour() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let f = c.facilities_of(Side::Red, FacilityKind::TankFactory).next().unwrap().id;
+    let mut ev = Vec::new();
+    c.facility_destroyed(f, None, &mut ev);
+    c.armour[1] = 0.0;
+    let k = c.places.iter().position(|p| p.owner == Side::Red).unwrap();
+    c.places[k].armour_lost = 1;
+    c.places[k].armour_repair_at = Some(0.0);
+    let ev = c.tick(10.0, &WorldView::default(), &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::ArmourRepaired { .. })));
+    assert_eq!(c.places[k].armour_lost, 1);
+    c.armour[1] = 1.0;
+    c.tick(tuning::ARMOUR_WAIT, &WorldView::default(), &[]);
+    assert_eq!(c.places[k].armour_lost, 0);
+    assert_eq!(c.armour_reserve(Side::Red), 0);
+}
+
+/// An airfield's ammo storage destroyed: its munitions are gone, and none come or are kept
+/// there until it is rebuilt a day later.
+#[test]
+fn an_ammo_storage_destroyed_empties_its_airfield() {
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let b = other_base(&c, Side::Blue);
+    let f = c.facilities.iter().find(|f| f.airfield == Some(b)).expect("its storage").id;
+    assert!(c.available(b, Munition::Aim120) > 0);
+    let mut ev = Vec::new();
+    c.facility_destroyed(f, None, &mut ev);
+    assert!(c.store_down(b));
+    for &m in Munition::of_side(Side::Blue) {
+        assert_eq!(c.available(b, m), 0, "{m:?}");
+    }
+    // Landed aircraft's weapons have nowhere to go; no cargo is flown in.
+    c.put_back(b, Munition::Aim120, 4);
+    assert_eq!(c.available(b, Munition::Aim120), 0);
+    c.tick(60.0, &WorldView::default(), &[]);
+    assert!(c.cargo_runs.iter().all(|r| r.to != b), "{:?}", c.cargo_runs);
+    // Rebuilt: it is supplied again.
+    c.tick(c.game_days(tuning::AMMO_STORAGE_DAYS), &WorldView::default(), &[]);
+    assert!(!c.store_down(b));
+    c.tick(60.0, &WorldView::default(), &[]);
+    assert!(c.cargo_runs.iter().any(|r| r.to == b));
+}
+
+/// Knocks out a side's power plant and fuel depot nearest to (x, y).
+fn cut_off(c: &mut CampaignState, side: Side, x: i32, y: i32, power: bool, fuel: bool) {
+    let mut ev = Vec::new();
+    for (kind, on) in [(FacilityKind::PowerPlant, power), (FacilityKind::FuelDepot, fuel)] {
+        if on {
+            let id = c.nearest_facility(side, kind, x, y).unwrap().id;
+            c.facility_destroyed(id, None, &mut ev);
+        }
+    }
+}
+
+/// An air defence unit is offline with both its power plant and its fuel depot destroyed.
+#[test]
+fn air_defence_runs_on_power_and_fuel() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    // A place with a city.
+    let p = c
+        .places
+        .iter()
+        .find(|p| {
+            p.owner == Side::Red
+                && p.members.iter().any(|&o| c.site(o).is_some_and(|s| s.kind == SiteKind::City))
+        })
+        .unwrap()
+        .clone();
+    assert_eq!(c.ad_cut(Side::Red, p.x, p.y), 0);
+    cut_off(&mut c, Side::Red, p.x, p.y, true, false);
+    assert_eq!(c.ad_cut(Side::Red, p.x, p.y), 1);
+    assert!(c.dark(Side::Red, p.x, p.y) && !c.dry(Side::Red, p.x, p.y));
+    assert!(c.dark_cities().iter().any(|&(x, y)| dist(x - p.x, y - p.y) < tuning::PLACE_MERGE));
+    cut_off(&mut c, Side::Red, p.x, p.y, false, true);
+    assert_eq!(c.ad_cut(Side::Red, p.x, p.y), 3);
+    // The friendly side's are on their own plants and depots.
+    let q = c.places.iter().find(|q| q.owner == Side::Blue).unwrap();
+    assert_eq!(c.ad_cut(Side::Blue, q.x, q.y), 0);
+    let dry = c.dry_areas();
+    assert!(dry.iter().any(|&(s, at, r)| s == Side::Red && dist(at.0 - p.x, at.1 - p.y) < r));
+}
+
+/// Without power a place's lost guns are replaced more slowly.
+#[test]
+fn repairs_are_slower_without_power() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let k = c.places.iter().position(|p| p.owner == Side::Red).unwrap();
+    let (x, y) = (c.places[k].x, c.places[k].y);
+    cut_off(&mut c, Side::Red, x, y, true, false);
+    c.places[k].guns_lost = 2;
+    c.places[k].guns_repair_at = Some(0.0);
+    c.tick(1.0, &WorldView::default(), &[]);
+    assert_eq!(c.places[k].guns_lost, 1);
+    let next = c.places[k].guns_repair_at.unwrap() - c.clock;
+    let relief = c.repair_relief(Side::Red);
+    let want = tuning::REPAIR_GUN * tuning::POWER_SLOW / relief;
+    assert!((next - want).abs() < 2.0, "{next} s, not {want}");
+}
+
+/// No convoy sets off from a place without fuel.
+#[test]
+fn no_convoy_without_fuel() {
+    let mut c = campaign_on_terrain("ukraine", 9);
+    c.ensure_facilities(&[]);
+    for p in c.places.clone().iter().filter(|p| p.owner == Side::Blue) {
+        if !c.dry(Side::Blue, p.x, p.y) {
+            cut_off(&mut c, Side::Blue, p.x, p.y, false, true);
+        }
+    }
+    c.convoys_due();
+    let ev = c.tick(1.0, &WorldView::default(), &[]);
+    let launched = |side| {
+        ev.iter().any(|e| matches!(e, CampaignEvent::ConvoyLaunched { side: s, .. } if *s == side))
+    };
+    assert!(!launched(Side::Blue) && launched(Side::Red));
+}
+
+/// A side's headquarters destroyed: its operations come half as often, its income halves and
+/// its fighters scramble later, until it is rebuilt.
+#[test]
+fn a_destroyed_headquarters_slows_its_side() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let paced = c.offensive_paced(3600.0);
+    let income = c.income(Side::Red);
+    let base = c.bases(Side::Red)[0];
+    assert_eq!(c.scramble_delay(base), 0.0);
+    let hq = c.facilities_of(Side::Red, FacilityKind::Headquarters).next().unwrap().id;
+    let mut ev = Vec::new();
+    c.facility_destroyed(hq, None, &mut ev);
+    assert_eq!(c.offensive_paced(3600.0), paced * tuning::HQ_SLOWDOWN);
+    assert_eq!(c.income(Side::Red), income * tuning::HQ_INCOME);
+    assert_eq!(c.scramble_delay(base), tuning::HQ_SCRAMBLE_DELAY);
+    // The friendly side's is untouched.
+    assert_eq!(c.hq_slow(Side::Blue), 1.0);
+    c.tick(c.game_days(tuning::HEADQUARTERS_DAYS) + 1.0, &WorldView::default(), &[]);
+    assert_eq!(c.offensive_paced(3600.0), paced);
+}
+
+/// A fighter base scrambles only after its delay (power out) has passed since the threat was
+/// first seen.
+#[test]
+fn a_dark_base_scrambles_late() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let base = c.bases(Side::Red)[0];
+    let s = c.site(base).unwrap().clone();
+    cut_off(&mut c, Side::Red, s.x, s.y, true, false);
+    assert_eq!(c.scramble_delay(base), tuning::POWER_SCRAMBLE_DELAY);
+    // Seen all along (each tick).
+    let mut waited = 0.0;
+    while !c.scramble_ready(base) {
+        c.clock += 10.0;
+        waited += 10.0;
+    }
+    assert_eq!(waited, tuning::POWER_SCRAMBLE_DELAY);
+    // Out of sight for long, it is forgotten: the next threat waits again.
+    c.clock += 60.0;
+    assert!(!c.scramble_ready(base));
+}
+
+/// A view with every facility's building standing (its unit index: its place in the list).
+fn facility_view(c: &CampaignState) -> WorldView {
+    let units = c
+        .facilities
+        .iter()
+        .map(|f| GroundView {
+            facility: Some(f.id),
+            ..GroundView::gun(f.x, f.y, c.facility_side(f), f.alive())
+        })
+        .collect();
+    WorldView { units, ..Default::default() }
+}
+
+/// The board offers strikes on the enemy's most valuable facilities in reach, and the enemy's
+/// own board on the friendly ones; destroyed, the offer's objective is met.
+#[test]
+fn the_boards_offer_strikes_on_facilities() {
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    // (Late enough into the war for the enemy's: `red_facility_due`.)
+    c.clock = 6.0 * 3600.0;
+    let view = facility_view(&c);
+    c.rebuild_board(&view);
+    c.rebuild_red_board(&view);
+    let offers: Vec<u32> = c
+        .board
+        .iter()
+        .filter_map(|o| match o.objective {
+            Objective::Facility { facility, .. } => Some(facility),
+            _ => None,
+        })
+        .collect();
+    assert!(!offers.is_empty() && offers.len() <= tuning::FACILITY_OFFERS, "{offers:?}");
+    for &f in &offers {
+        assert_eq!(c.facility_side(c.facility(f).unwrap()), Side::Red);
+    }
+    let o = c.board.iter().find(|o| matches!(o.objective, Objective::Facility { .. })).unwrap();
+    assert_eq!(o.kind, MissionKind::Interdiction);
+    assert!(o.title.starts_with("Strike - "), "{}", o.title);
+    assert!(c.red_board.iter().any(|o| match o.objective {
+        Objective::Facility { facility, .. } => {
+            c.facility_side(c.facility(facility).unwrap()) == Side::Blue
+        }
+        _ => false,
+    }));
+    let objective = o.objective.clone();
+    assert!(!c.objective_met(&objective, &Progress::default()));
+    let mut ev = Vec::new();
+    c.facility_destroyed(offers[0], None, &mut ev);
+    assert!(c.objective_met(&objective, &Progress::default()));
+    // Gone from the board while it is down.
+    let view = facility_view(&c);
+    c.rebuild_board(&view);
+    assert!(!c.board.iter().any(|o| o.objective == objective));
+}
+
+/// Now and then an enemy missile strike goes for a friendly facility.
+#[test]
+fn missile_strikes_go_for_facilities_too() {
+    let mut c = campaign("ukraine", 9);
+    c.ensure_facilities(&[]);
+    let mut aimed = 0;
+    for _ in 0..12 {
+        c.missile_strikes.clear();
+        let mut ev = Vec::new();
+        c.order_red_strike(missile_strikes::StrikeMissile::Kh101, &mut ev);
+        let Some(s) = c.missile_strikes.last() else { continue };
+        if let Some(f) = s.facility {
+            let f = c.facility(f).unwrap();
+            assert_eq!(c.facility_side(f), Side::Blue);
+            let aims = c.strike_aims(s);
+            assert_eq!(aims[0], ((f.x, f.y), None));
+            aimed += 1;
+        }
+    }
+    assert!((1..12).contains(&aimed), "{aimed} of 12");
+}
+
+/// A place taken gets its garrison's armour out of the new owner's reserve; what the reserve
+/// has not, it replaces later.
+#[test]
+fn a_place_taken_draws_its_garrison_from_the_reserve() {
+    let mut c = campaign("central_europe", 3);
+    c.ensure_facilities(&[]);
+    let place = c.front(Side::Blue)[0];
+    c.armour[0] = 1.0;
+    let mut ev = Vec::new();
+    c.capture_place(place, Side::Blue, &mut ev);
+    assert_eq!(c.armour_reserve(Side::Blue), 0);
+    assert_eq!(c.places[place as usize].armour_lost, tuning::GARRISON_ARMOUR - 1);
+    assert!(c.places[place as usize].armour_repair_at.is_some());
+}
+
+/// The enemy goes for the friendly facilities at its own pace, not before the war is a while
+/// on and not again for a while after it destroyed one; and for the one it has left alone
+/// longest, not the headquarters again each time it is rebuilt.
+#[test]
+fn the_enemy_strikes_the_friendly_facilities_in_turn() {
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let red_offers = |c: &CampaignState| -> Vec<u32> {
+        c.red_board
+            .iter()
+            .filter_map(|o| match o.objective {
+                Objective::Facility { facility, .. } => Some(facility),
+                _ => None,
+            })
+            .collect()
+    };
+    let view = facility_view(&c);
+    c.rebuild_red_board(&view);
+    assert!(red_offers(&c).is_empty(), "at the start");
+    c.clock = 6.0 * 3600.0;
+    c.rebuild_red_board(&view);
+    let first = red_offers(&c);
+    let hq = c.facility(first[0]).unwrap().clone();
+    assert_eq!(hq.kind, FacilityKind::Headquarters);
+    let mut ev = Vec::new();
+    c.facility_destroyed(hq.id, None, &mut ev);
+    c.rebuild_red_board(&facility_view(&c));
+    assert!(red_offers(&c).is_empty(), "just after one was destroyed");
+    // Rebuilt, and long after: the headquarters is last in line.
+    c.clock = c.facility(hq.id).unwrap().back_at.unwrap();
+    c.run_facilities(&mut ev);
+    c.clock += 6.0 * 3600.0;
+    c.rebuild_red_board(&facility_view(&c));
+    let next = red_offers(&c);
+    assert!(!next.is_empty() && !next.contains(&hq.id), "{next:?}");
 }

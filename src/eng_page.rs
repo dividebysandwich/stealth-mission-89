@@ -222,20 +222,25 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         AircraftKind::UH60 => {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &uh60_groups(e));
         }
+        AircraftKind::MH60R => {
+            thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &mh60r_groups(e));
+        }
         AircraftKind::CH47 => {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ch47_groups(e, true));
         }
         AircraftKind::F117 => sweep_arcs(c, w, top, e),
         AircraftKind::F16 => round_dials(c, w, top, e),
-        AircraftKind::Tornado => horizontal_bars(c, w, top, e),
-        AircraftKind::A10 => pointer_scales(c, w, top, bottom - 14.0, e),
+        AircraftKind::Tornado | AircraftKind::F14 => horizontal_bars(c, w, top, e),
+        AircraftKind::A10 | AircraftKind::A6 => pointer_scales(c, w, top, bottom - 14.0, e),
         AircraftKind::AV8B => harrier(c, w, top, e),
         AircraftKind::AH1Z => horizontal_pointers(c, w, top, e),
         AircraftKind::AH64 => {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ah64_groups(e));
         }
         AircraftKind::OH58 => half_dials(c, w, top, e),
-        AircraftKind::RAH66 | AircraftKind::F22 => thick_bars(c, w, top, bottom - 12.0, e),
+        AircraftKind::RAH66 | AircraftKind::F22 | AircraftKind::FA18E | AircraftKind::EA18G => {
+            thick_bars(c, w, top, bottom - 12.0, e)
+        }
         AircraftKind::C5 => four_columns(c, w, top, bottom - 12.0, e, JET_LABELS),
         AircraftKind::AC130 => four_columns(c, w, top, bottom - 12.0, e, TURBOPROP_LABELS),
     }
@@ -320,6 +325,16 @@ fn uh60_groups(e: &Eng) -> Vec<Group> {
             mark: None,
         },
     ]
+}
+
+/// The MH-60R's flight display engine window: torque first, then TGT, the power turbine and
+/// rotor speeds, and NG (the oil on its own page).
+fn mh60r_groups(e: &Eng) -> Vec<Group> {
+    let mut g = uh60_groups(e);
+    g.retain(|g| !g.name.starts_with("OIL"));
+    g.swap(0, 1);
+    g.swap(1, 2);
+    g
 }
 
 /// The AH-64D's engine page: the rotor and power turbine speeds (NP), torque, TGT and the gas
@@ -952,8 +967,21 @@ mod tests {
         }
         for (i, (k1, p1)) in pages.iter().enumerate() {
             for (k2, p2) in &pages[i + 1..] {
-                // The F-22's own page is avionics' (this one is the RAH-66's fallback).
-                if *k1 != AircraftKind::F22 && *k2 != AircraftKind::F22 {
+                // The F-22's own page is avionics' (this one is the RAH-66's fallback); the
+                // F/A-18E shares the RAH-66's two thick bars, the A-6 the A-10's pointer scales
+                // (its cockpit is the A-10's for now), the F-14 the Tornado's bars (its cockpit
+                // is the Tornado's for now).
+                let own = |k: &AircraftKind| {
+                    matches!(
+                        k,
+                        AircraftKind::F22
+                            | AircraftKind::FA18E
+                            | AircraftKind::EA18G
+                            | AircraftKind::A6
+                            | AircraftKind::F14
+                    )
+                };
+                if !own(k1) && !own(k2) {
                     assert_ne!(p1, p2, "{k1:?} and {k2:?} look the same");
                 }
             }

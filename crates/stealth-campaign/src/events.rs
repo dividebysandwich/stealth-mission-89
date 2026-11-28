@@ -76,6 +76,7 @@ impl CampaignState {
             .into_iter()
             .map(|p| (self.places[p as usize].x, self.places[p as usize].y))
             .collect();
+        #[allow(clippy::type_complexity)]
         let mut from: Vec<((i32, i32), (i32, i32), i32)> = bases
             .iter()
             .filter_map(|&b| {
@@ -197,15 +198,15 @@ impl CampaignState {
         }
     }
 
-    /// The Ukraine theater: now and then the enemy launches a wave of attack drones at a
+    /// The drone theaters (Ukraine, the Gulf of Finland, the Suwalki Gap): now and then the enemy launches a wave of attack drones at a
     /// friendly city (else an airfield) within their reach.
     pub(crate) fn drone_waves(&mut self, ev: &mut Vec<CampaignEvent>) {
-        if !self.setup.theater_code.eq_ignore_ascii_case("ukraine") {
+        if !stealth_mission::drone_theater(&self.setup.theater_code) {
             return;
         }
         let skill = (self.setup.opponents as usize).min(3);
         let now = self.clock;
-        let every = self.paced(DRONES_EVERY[skill]);
+        let every = self.offensive_paced(DRONES_EVERY[skill]);
         if now - self.drones_at < every {
             return;
         }
@@ -218,6 +219,10 @@ impl CampaignState {
             .filter(|s| !self.raids.iter().any(|r| r.open() && r.bombs(s.object)))
             .filter_map(|s| {
                 let from = self.nearest_base(Side::Red, s.x, s.y)?;
+                // A base with its Gerans for a wave (half of one at least).
+                if self.available(from, crate::Munition::Geran) < (DRONE_WAVE as u32).div_ceil(2) {
+                    return None;
+                }
                 let b = self.site(from)?;
                 let d = dist(b.x - s.x, b.y - s.y);
                 (d <= DRONE_RANGE).then_some((

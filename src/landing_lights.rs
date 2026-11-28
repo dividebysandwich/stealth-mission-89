@@ -49,7 +49,7 @@ impl Plugin for LandingLightsPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<BeamMaterial>::default())
             .init_resource::<LandingAssets>()
-            .add_systems(Update, (attach_own, update_own, beams, dim).chain());
+            .add_systems(Update, (attach_own, update_own, beams, dim, goggles).chain());
     }
 }
 
@@ -58,6 +58,22 @@ pub struct BeamMaterial {
     /// x: intensity 0..1, y: tangent of the half angle, z: the lamp's radius, w: length (m).
     #[uniform(0)]
     pub params: Vec4,
+    /// The beam's colour (linear rgb): warm white, as the night vision goggles show it while
+    /// they are on (`goggles`); w: 1 while the water mirrors the picture (water_ssr.rs).
+    #[uniform(1)]
+    pub colour: Vec4,
+}
+
+/// A beam's light, warm white.
+const BEAM_COLOUR: Vec3 = Vec3::new(1.0, 0.95, 0.85);
+/// Through the goggles: the tube's green (linear), not its white-hot highlight, which the beams'
+/// additive light would otherwise reach (gl/effects.glsl `NVG_BEAM` must say the same).
+const NVG_BEAM: Vec3 = Vec3::new(0.0707, 0.6995, 0.0290);
+
+impl BeamMaterial {
+    pub fn new(params: Vec4) -> Self {
+        Self { params, colour: BEAM_COLOUR.extend(1.0) }
+    }
 }
 
 impl Material for BeamMaterial {
@@ -98,11 +114,16 @@ impl Material for BeamMaterial {
             for target in fragment.targets.iter_mut().flatten() {
                 target.blend = Some(BlendState {
                     color: BlendComponent {
-                        src_factor: BlendFactor::SrcAlpha,
+                        src_factor: BlendFactor::One,
                         dst_factor: BlendFactor::One,
                         operation: BlendOperation::Add,
                     },
-                    alpha: BlendComponent::OVER,
+                    // The shader's alpha is its mark for the water's mirror (`colour.w`).
+                    alpha: BlendComponent {
+                        src_factor: BlendFactor::Zero,
+                        dst_factor: BlendFactor::OneMinusSrcAlpha,
+                        operation: BlendOperation::Add,
+                    },
                 });
             }
         }
@@ -121,7 +142,7 @@ impl FromWorld for LandingAssets {
     fn from_world(world: &mut World) -> Self {
         let mesh = world.resource_mut::<Assets<Mesh>>().add(beam_mesh());
         let params = Vec4::new(1.0, BEAM_ANGLE.to_radians().tan(), LAMP_RADIUS, BEAM_LENGTH);
-        let material = world.resource_mut::<Assets<BeamMaterial>>().add(BeamMaterial { params });
+        let material = world.resource_mut::<Assets<BeamMaterial>>().add(BeamMaterial::new(params));
         Self { mesh, material }
     }
 }
@@ -307,5 +328,29 @@ fn dim(
         && let Some(mut m) = materials.get_mut(&assets.material)
     {
         m.params.x = beam;
+    }
+}
+
+/// Through the night vision goggles the beams (the landing lights' and the searchlights') glow
+/// in the goggles' green like everything else.
+fn goggles(
+    hud: Option<Res<crate::hud::HudState>>,
+    settings: Res<crate::settings::Settings>,
+    mut materials: ResMut<Assets<BeamMaterial>>,
+    mut last: Local<Option<Vec4>>,
+) {
+    let mirrored = if crate::water_ssr::active(&settings) { 1.0 } else { 0.0 };
+    let colour = if hud.is_some_and(|h| h.nvg) { NVG_BEAM } else { BEAM_COLOUR }.extend(mirrored);
+    // A new material (a searchlight's) starts warm white: look at them all while it differs.
+    if *last == Some(colour) && materials.iter().all(|(_, m)| m.colour == colour) {
+        return;
+    }
+    *last = Some(colour);
+    let ids: Vec<_> =
+        materials.iter().filter(|(_, m)| m.colour != colour).map(|(id, _)| id).collect();
+    for id in ids {
+        if let Some(mut m) = materials.get_mut(id) {
+            m.colour = colour;
+        }
     }
 }

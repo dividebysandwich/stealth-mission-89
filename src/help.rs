@@ -13,6 +13,10 @@ Starting
                                (default 1)
     --roe <0..2>               cold war .. conventional war (default 1)
     --opponents <0..3>         enemy skill (default 1)
+    --free-flight              no enemy at all, a route over random places
+    --air-defences <level>     none, low, normal, high: the enemy's SAM sites and guns
+    --enemy-aircraft <level>   none, low, normal, high: the enemy's fighters
+    --sead                     a SEAD package takes off ahead of the player
     --start-hour <0..23>       takeoff time
     --moon <0..7>              moon phase in eighths (0 new, 4 full; default: the date's)
     --start-base <name>        take off from another airfield
@@ -21,8 +25,8 @@ Starting
     --loadout <file>           stores chosen in the menu (JSON)
     --print-mission            print the generated mission's summary
   --theater <id>               fly from the menu's defaults in this theater, skipping the menu:
-                               central_europe, cuba, desert_storm, korea, libya, middle_east,
-                               north_cape, persian_gulf, ukraine, vietnam
+                               central_europe, cuba, desert_storm, gulf_of_finland, korea, libya,
+                               middle_east, north_cape, persian_gulf, suwalki, ukraine, vietnam
   --fly                        fly from the menu's defaults, skipping the menu
     --base <name>              the airfield to start from
     --night                    a night flight
@@ -46,8 +50,11 @@ Starting
                                view direction (default 0, -15)
 
 Aircraft and rules
-  --aircraft f117|f16|f22|tornado|a10|av8b|c5|ac130|uh60|ch47|ah1z|ah64|rah66|oh58
+  --aircraft f117|f16|f22|fa18e|ea18g|f14|a6|tornado|a10|av8b|c5|ac130|uh60|mh60r|ch47|ah1z|ah64|
+             rah66|oh58
                                the flown aircraft (default f117)
+  --asw-scenario blockade|convoy|carrier
+                               the MH-60R's submarine hunt (default: by the seed)
   --lockheed                   realistic weapons: the real F-117A's 2 bays, no air-to-air
                                missiles, no carrier operations
   --classic-guidance           DOS era missile guidance instead of the realistic
@@ -61,6 +68,7 @@ Aircraft and rules
   --weather <sky>              random, clear, scattered, broken, overcast, storm
                                (default: rolled from the seed)
   --cloud-cover <percent>      coverage of the main cloud layer (default: rolled)
+  --wind <strength>            random, calm, light, moderate, strong, gale (default: random)
 
 Cockpit and graphics
   --classic-cockpit            DOS era instrument panel (F-117A only)
@@ -73,9 +81,12 @@ Cockpit and graphics
   --shadows                    sun shadows
   --local-lights               cockpit lamps, explosions, flares, missile motors, runway lights
   --no-auto-detail             VR: keep full scenery detail (else it follows the frame rate)
+  --clouds <quality>           auto, billboard (flat puffs), low, medium, high (volumetric),
+                               ultra (layered: deck, cumulus, storms)
   --effects <list>             atmosphere effects: names on, -name off, all, none
                                (shake, flashes, barrage, cockpit-night, nvg, snow, mist,
-                               cloud-shadows, sunbeams, vapour, night-sky; retro, off by
+                               cloud-shadows, ground-detail, city-lights, glass, water,
+                               sunbeams, vapour, night-sky; retro, off by
                                default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
                                sharp-gauges)
   --head-tracking              head/eye tracking through OpenTrack (FreeTrack or UDP 4242)
@@ -83,6 +94,12 @@ Cockpit and graphics
   --seat-height <cm>           eye higher (or lower) in the cockpit
   --window-size <WxH>          window size
   --novsync                    uncapped frame rate
+  --fps-cap <n>                at most n frames a second (OPTIONS > GRAPHICS)
+  --no-loading-screen          no loading screen over a flight's start (desktop)
+  --loading-screen             the loading screen even with --screenshot or --script
+  --kill-cam                   the kill camera on (OPTIONS > GAME)
+  --detail-benchmark           lower the graphics detail to the menu's frame rate (the
+                               browser build does this on its first visit)
   --ui-zoom <f>                interface scale (default: fit the window)
 
 Tacview
@@ -155,13 +172,14 @@ Testing and screenshots
                                open the first mission's briefing on that page
   --campaign-insert            order an insertion against the nearest enemy place
   --convoy-now                 both sides send an armour column at once
-  --convoy-speed <m/s>         the columns drive this fast
+  --supply-now                 the enemy sends a supply convoy to each base it supplies by road
+  --convoy-speed <m/s>         the columns (and supply convoys) drive this fast
   --map-view <x>,<y>,<scale>   frame the war map at map point x, y (map units per point)
   --fp2-strike [m]             an attack drone at the enemy column's Shilka once it drove m
                                (with --convoy-now)
-  --campaign-watch armour|fp2|zsu|nasams
+  --campaign-watch armour|fp2|zsu|nasams|supply|supply-road|facility
                                watch a tank on the move, the attack drone, the column's Shilka,
-                               a friendly NASAMS launcher
+                               a friendly NASAMS launcher, an enemy strategic facility
   --watch-orbit <yaw>,<pitch>,<m>
                                the watching camera's place (radians from behind, above)
   --watch-ir                   the watching window starts in infrared
@@ -176,7 +194,9 @@ Testing and screenshots
   --campaign-man <n>|drone|nasams
                                man the n-th friendly console, or a free drone center (NASAMS)
   --campaign-geran <n> [km]    an enemy Geran-2 raid km (2) ahead of the first interceptor up
-  --drone-launch stork|fp2     at it, launch a drone at the nearest enemy air defence
+  --drone-launch stork|fp2|int|x12[,...]
+                               at it, launch drones at the nearest enemy air defence (a
+                               hunter towards the nearest enemy aircraft)
   --drone-manual               flown by hand
   --drone-forward              its forward-looking camera
   --drone-flir                 its camera in FLIR (thermal)

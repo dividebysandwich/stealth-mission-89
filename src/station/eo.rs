@@ -23,6 +23,9 @@ const SLEW_RATE: f32 = 1.6;
 const SLEW_RAMP: f32 = 0.3;
 /// The camera's height on its mast (m).
 const MAST: f64 = 6.0;
+/// How far out the camera shows an aircraft as a dot or by its lights (m; `Globals::storm_haze`): past the
+/// Patriot's reach.
+pub const SPOT_RANGE: f32 = 150_000.0;
 /// How fast the camera slewed by hand is drawn to the gun's direction (1/s).
 const TO_GUN: f32 = 4.0;
 
@@ -62,7 +65,9 @@ pub(super) fn aim(
     eo: Option<ResMut<ConsoleEo>>,
     time: Res<Time<Real>>,
 ) {
-    let (Some(m), Some(combat), Some(c)) = (manning.filter(|m| !m.gunner()), combat, c) else { return };
+    let (Some(m), Some(combat), Some(c)) = (manning.filter(|m| !m.gunner()), combat, c) else {
+        return;
+    };
     // A drone command center's camera is on its drone (`drone::feed`).
     if m.drones() {
         return;
@@ -146,7 +151,11 @@ pub(super) fn draw(
     mfd: Res<crate::mfd::MfdState>,
     mut screens: Query<(&ConsoleCanvas, &mut CanvasTexture)>,
 ) {
-    let (Some(m), Some(combat), Some(c), Some(eo)) = (manning.filter(|m| !m.gunner()), combat, c, eo) else { return };
+    let (Some(m), Some(combat), Some(c), Some(eo)) =
+        (manning.filter(|m| !m.gunner()), combat, c, eo)
+    else {
+        return;
+    };
     if m.drones() {
         return;
     }
