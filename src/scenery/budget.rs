@@ -1,6 +1,6 @@
 //! Automatic scenery detail in VR: a governor watches the frame times against the headset's
 //! frame rate and steps a scenery budget level, which shortens the scenery's streaming ranges,
-//! thins the distant towns and the crossed distant trees and shortens the models' detail level
+//! thins the distant towns and the crossed distant trees and shortens the scenery models' detail level
 //! ranges. Graphics settings stay
 //! as chosen; the scenery gives way so they run at the headset's rate.
 //!

@@ -199,6 +199,9 @@ const float DOT_RANGE = 30000.0;
 const float DOT_VIS_FACTOR = 1.5;
 const float DOT_NEAR = 0.4;
 const float SPOT_PIXELS = 12.0;
+// In a headset's eyes that many pixels are too small an aircraft to make out: there its dot
+// stays until it also spans this angle (rad; 12 m at 600 m).
+const float SPOT_XR_ANGLE = 0.02;
 
 #ifdef DOT
 // palette.wgsl `glow_lamp`.
@@ -333,7 +336,9 @@ void main() {
         float span = spot_m * 0.5 * vp.y * py / max(clip.w, 0.01);
         float dist = distance(center, eye);
         bool near = (tag & TAG_DOT_FAR) != 0u && dist < DOT_FAR_MIN;
-        if (dist > range || near || (spot && span > SPOT_PIXELS) || (glowing && v_dot_uv.z > -1e-3)) {
+        bool eyes = g.dots.x > 0.0 && any(greaterThanEqual(abs(vp - g.dots.zw), vec2(0.5)));
+        bool seen = spot && span > SPOT_PIXELS && (!eyes || spot_m > SPOT_XR_ANGLE * dist);
+        if (dist > range || near || seen || (glowing && v_dot_uv.z > -1e-3)) {
             // Out of range: a degenerate quad outside the clip volume.
             gl_Position = vec4(0.0, 0.0, -1.0, 1.0);
         }

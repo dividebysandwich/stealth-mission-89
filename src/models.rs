@@ -458,7 +458,13 @@ pub struct LodBias(pub f32);
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn apply_model_state(
-    roots: Query<(&ModelState, &CameraDistance, Option<&LodRange>, Option<&LodBias>)>,
+    roots: Query<(
+        &ModelState,
+        &CameraDistance,
+        Option<&LodRange>,
+        Option<&LodBias>,
+        Has<crate::sim_render::SimObject>,
+    )>,
     mut lods: Query<
         (&LodLevel, &mut LodShown, &mut Visibility),
         (Without<CondNode>, Without<ArticulatedPart>),
@@ -471,8 +477,10 @@ fn apply_model_state(
     detail: Option<Res<crate::palette::DetailLevel>>,
     budget: Option<Res<crate::scenery::budget::SceneryBudget>>,
 ) {
-    // The Alt-D setting and the automatic scenery detail (VR).
-    let reduce = detail.map_or(1.0, |d| d.lod_range()) * budget.map_or(1.0, |b| b.ranges().lod);
+    // The Alt-D setting and the automatic scenery detail (VR), which leaves the simulation's
+    // aircraft and vehicles alone: they are few, and what the player is looking for.
+    let chosen = detail.map_or(1.0, |d| d.lod_range());
+    let scenery = chosen * budget.map_or(1.0, |b| b.ranges().lod);
     // Each model's levels (level, max_dist), gathered once: looking them up among all the
     // levels for each level took the Steam Frame 2.7 ms a frame.
     let mut levels: HashMap<Entity, Vec<(u32, f32)>> = HashMap::new();
@@ -480,8 +488,8 @@ fn apply_model_state(
         levels.entry(l.root).or_default().push((l.level, l.max_dist));
     }
     for (lod, mut shown, mut vis) in &mut lods {
-        let Ok((_, dist, range, bias)) = roots.get(lod.root) else { continue };
-        let reduce = reduce * bias.map_or(1.0, |b| b.0);
+        let Ok((_, dist, range, bias, unit)) = roots.get(lod.root) else { continue };
+        let reduce = if unit { chosen } else { scenery } * bias.map_or(1.0, |b| b.0);
         let siblings = levels.get(&lod.root).map_or(&[][..], |v| &v[..]);
         // The chosen level is the first whose max_dist covers the distance.
         let prev = siblings

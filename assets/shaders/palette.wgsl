@@ -246,6 +246,9 @@ const DOT_NEAR: f32 = 0.4;
 // 16..) spans more than SPOT_PIXELS in the view, and sit that size towards the eye so its
 // model can't hide them.
 const SPOT_PIXELS: f32 = 12.0;
+// In a headset's eyes that many pixels are too small an aircraft to make out: there its dot
+// stays until it also spans this angle (rad; 12 m at 600 m).
+const SPOT_XR_ANGLE: f32 = 0.02;
 // Under night vision goggles the bright lights (aircraft lights, the bigger airfield lights)
 // bloom: a halo this many times the lamp's size around it.
 const NVG_HALO: f32 = 3.5;
@@ -442,7 +445,9 @@ fn vertex(v: Vertex) -> VertexOutput {
         let span = spot_m * 0.5 * vp.y * view.clip_from_view[1][1] / max(clip.w, 0.01);
         let dist = distance(center, view.world_position);
         let near = (tag & TAG_DOT_FAR) != 0u && dist < DOT_FAR_MIN;
-        if (dist > range || near || (spot && span > SPOT_PIXELS) || (glowing && out.dot_uv.z > -1e-3)) {
+        let eyes = globals.dots.x > 0.0 && any(abs(vp - globals.dots.zw) >= vec2<f32>(0.5));
+        let seen = spot && span > SPOT_PIXELS && (!eyes || spot_m > SPOT_XR_ANGLE * dist);
+        if (dist > range || near || seen || (glowing && out.dot_uv.z > -1e-3)) {
             // Out of range (or a spotted aircraft close enough to see, or a far-only dot too
             // close): a degenerate quad outside the clip volume.
             out.clip_position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
