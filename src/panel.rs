@@ -1173,6 +1173,9 @@ impl PanelParams<'_, '_> {
             Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
                 self.engine_tape(a, dial, 0)
             }
+            Dial::EngRpm(i) => self.engines().map_or(0.0, |e| e.core[i as usize]),
+            Dial::EngTbt(i) => self.engines().map_or(0.0, |e| e.temp[i as usize]),
+            Dial::EngNozzle(i) => self.engines().map_or(0.0, |e| e.nozzle[i as usize]),
             Dial::Engines => self.engines().map_or(0.0, |e| e.core[0]),
             Dial::FuelQuantity => a.fuel.max(0.0),
             // The wing's sweep (degrees: 20 fully forward, 68 fully back).
@@ -1451,12 +1454,19 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         Dial::Vvi => {
             ("VVI", &["6", "4", "2", "0", "2", "4", "6"], (value + 6000.0) / 12000.0, -240.0, 300.0)
         }
-        Dial::Rpm => ("RPM", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0),
+        Dial::Rpm | Dial::EngRpm(_) => {
+            ("RPM", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0)
+        }
+        Dial::EngTbt(_) => {
+            ("TBT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)
+        }
         Dial::Ftit => {
             ("FTIT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)
         }
         Dial::Oil => ("OIL", &["0", "25", "50", "75", "100"], value / 100.0, -150.0, 300.0),
-        Dial::Nozzle => ("NOZ", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0),
+        Dial::Nozzle | Dial::EngNozzle(_) => {
+            ("NOZ", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0)
+        }
         Dial::Fuel => {
             ("FUEL", &["0", "2", "4", "6", "8", "10"], value / crate::mfd::FULL_FUEL, -150.0, 300.0)
         }

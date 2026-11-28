@@ -306,6 +306,12 @@ pub enum Dial {
     /// antenna's elevation set (the keys and the thumbwheel's) and where it scans (the bars kept
     /// inside the gimbals).
     AntennaEl,
+    /// The Tornado's engine instruments, a round one for each engine (0 the left, 1 the right):
+    /// the high pressure spool's speed (%), the turbine blade temperature (degrees C) and the
+    /// nozzle's opening (%).
+    EngRpm(u8),
+    EngTbt(u8),
+    EngNozzle(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1477,8 +1483,9 @@ impl PanelLayout {
     ///   AOA and vertical velocity tapes, the airspeed indicator and the altimeter side by side,
     ///   the HSI (`hsi`) and the clock.
     /// - Right of it: the square radar warning display (`rwr`) with the fire, engine, flight
-    ///   control and jammer / avionics damage lights beside it, the engine instruments in two
-    ///   rows of two, the caution lights.
+    ///   control and jammer / avionics damage lights beside it, the engine instruments (a
+    ///   column for each engine, the left engine's on the left: RPM, turbine blade temperature
+    ///   and nozzle from the top), the caution lights.
     /// - The knee panels (their own parts of the layout, built sloping down from the panel's
     ///   foot against the side walls): left (`TORNADO_LEFT_KNEE`) the gear lights with FLAPS,
     ///   BRAKE and AUTO (the gear handle and the target buttons are modelled), right
@@ -1554,14 +1561,15 @@ impl PanelLayout {
         put(Elem::Lamp(Fc, Some("FLCS")), rect(196.0, -237.0, 22.0, 11.0), None, false);
         put(Elem::Lamp(Jam, None), rect(220.0, -237.0, 20.0, 11.0), None, false);
         put(Elem::Lamp(Av, None), rect(242.0, -237.0, 20.0, 11.0), None, false);
-        for (k, dial) in [Dial::Rpm, Dial::Ftit, Dial::Oil, Dial::Nozzle].into_iter().enumerate() {
-            let (col, row) = ((k % 2) as f32, (k / 2) as f32);
-            put(
-                Elem::Dial(dial),
-                rect(120.0 + 56.0 * col, -176.0 + 56.0 * row, 50.0, 50.0),
-                None,
-                true,
-            );
+        for engine in 0..2u8 {
+            for (row, dial) in
+                [Dial::EngRpm(engine), Dial::EngTbt(engine), Dial::EngNozzle(engine)]
+                    .into_iter()
+                    .enumerate()
+            {
+                let r = rect(120.0 + 56.0 * engine as f32, -180.0 + 56.0 * row as f32, 50.0, 50.0);
+                put(Elem::Dial(dial), r, None, true);
+            }
         }
         for (k, elem) in [
             Elem::Lamp(Fuel, None),
@@ -1574,7 +1582,7 @@ impl PanelLayout {
         .into_iter()
         .enumerate()
         {
-            let r = rect(120.0 + 35.0 * (k % 3) as f32, -56.0 + 17.0 * (k / 3) as f32, 32.0, 14.0);
+            let r = rect(120.0 + 35.0 * (k % 3) as f32, -2.0 + 17.0 * (k / 3) as f32, 32.0, 14.0);
             put(elem, r, None, false);
         }
         // The left knee panel: the gear lights over FLAPS, BRAKE and AUTO (the gear handle and

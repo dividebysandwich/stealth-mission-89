@@ -518,11 +518,11 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Rpm))",
+      "key": "Item(Dial(EngRpm(0)))",
       "kind": null,
       "rect": [
         120.0,
-        -176.0,
+        -180.0,
         50.0,
         50.0
       ],
@@ -530,23 +530,11 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Ftit))",
-      "kind": null,
-      "rect": [
-        176.0,
-        -176.0,
-        50.0,
-        50.0
-      ],
-      "round": true
-    },
-    {
-      "control": null,
-      "key": "Item(Dial(Oil))",
+      "key": "Item(Dial(EngTbt(0)))",
       "kind": null,
       "rect": [
         120.0,
-        -120.0,
+        -124.0,
         50.0,
         50.0
       ],
@@ -554,11 +542,47 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Nozzle))",
+      "key": "Item(Dial(EngNozzle(0)))",
+      "kind": null,
+      "rect": [
+        120.0,
+        -68.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngRpm(1)))",
       "kind": null,
       "rect": [
         176.0,
-        -120.0,
+        -180.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngTbt(1)))",
+      "kind": null,
+      "rect": [
+        176.0,
+        -124.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngNozzle(1)))",
+      "kind": null,
+      "rect": [
+        176.0,
+        -68.0,
         50.0,
         50.0
       ],
@@ -570,7 +594,7 @@
       "kind": null,
       "rect": [
         120.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -582,7 +606,7 @@
       "kind": null,
       "rect": [
         155.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -594,7 +618,7 @@
       "kind": null,
       "rect": [
         190.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -606,7 +630,7 @@
       "kind": null,
       "rect": [
         120.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],
@@ -618,7 +642,7 @@
       "kind": null,
       "rect": [
         155.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],
@@ -630,7 +654,7 @@
       "kind": null,
       "rect": [
         190.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],

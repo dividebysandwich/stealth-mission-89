@@ -1048,7 +1048,7 @@ else:
         ("black", (-78.0, -34.0, 156.0, 72.0)),  # fuel, thrust, EMV
         ("dark", (-266.0, -258.0, 74.0, 36.0)),  # master caution, threat lights
         ("dark", (192.0, -258.0, 74.0, 36.0)),  # warning lights
-        ("dark", (116.0, -60.0, 110.0, 39.0)),  # caution lights
+        ("dark", (116.0, -6.0, 110.0, 39.0)),  # caution lights
     ]
 for mat, r in plates:
     use(r)

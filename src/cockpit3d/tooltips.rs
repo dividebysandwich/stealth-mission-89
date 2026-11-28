@@ -183,10 +183,10 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::Altimeter => format!("{v} ft"),
         Dial::Aoa => format!("{value:.1}°"),
         Dial::Vvi => format!("{} ft/min", signed(v)),
-        Dial::Rpm => format!("{v} %"),
-        Dial::Ftit => format!("{v} °C"),
+        Dial::Rpm | Dial::EngRpm(_) => format!("{v} %"),
+        Dial::Ftit | Dial::EngTbt(_) => format!("{v} °C"),
         Dial::Oil => format!("{v} psi"),
-        Dial::Nozzle => t!("tip-nozzle-open", value = v),
+        Dial::Nozzle | Dial::EngNozzle(_) => t!("tip-nozzle-open", value = v),
         Dial::Fuel => format!("{} lbs", v.max(0)),
         Dial::Clock => {
             let (h, m, s) = crate::mfd::hms(value);
@@ -628,10 +628,11 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::Altimeter => "tip-dial-altimeter",
                 Dial::Aoa => "tip-dial-aoa",
                 Dial::Vvi => "tip-dial-vvi",
-                Dial::Rpm => "tip-dial-rpm",
+                Dial::Rpm | Dial::EngRpm(_) => "tip-dial-rpm",
+                Dial::EngTbt(_) => "tip-dial-egt",
                 Dial::Ftit => "tip-dial-ftit",
                 Dial::Oil => "tip-dial-oil",
-                Dial::Nozzle => "tip-dial-nozzle",
+                Dial::Nozzle | Dial::EngNozzle(_) => "tip-dial-nozzle",
                 Dial::Fuel => "tip-dial-fuel",
                 Dial::Clock => "tip-dial-clock",
                 Dial::NozzleAngle => "tip-dial-nozzle-angle",
@@ -1286,6 +1287,9 @@ mod tests {
             Sweep,
             AoaTape,
             AntennaEl,
+            EngRpm(0),
+            EngTbt(1),
+            EngNozzle(1),
         ] {
             let text = dial_text(dial, 950.0);
             assert!(drawable(&text), "{text}");
