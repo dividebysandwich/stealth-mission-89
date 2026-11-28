@@ -1358,7 +1358,8 @@ vec3 mirrored_sky(vec3 r) {
     vec3 b = band_f(vec3(r.x, max(r.y, 0.0), r.z));
     uint k = uint(b.y);
     vec3 c = mix(pal(uint(b.x) + k), pal(uint(b.x) + min(k + 1u, 15u)), b.z);
-    return c * (1.0 - night_dark());
+    vec3 d = normalize(vec3(r.x, max(r.y, 0.0), r.z));
+    return moonlit_sky(c * (1.0 - night_dark()), d, normalize(g.sky_moon.xyz));
 }
 
 vec3 glint(vec3 r, float sharp) {

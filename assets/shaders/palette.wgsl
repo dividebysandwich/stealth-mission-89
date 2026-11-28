@@ -1815,12 +1815,14 @@ fn ground_detail(rgb: vec3<f32>, world: vec3<f32>, foot: f32, rows: u32) -> vec3
 }
 
 // Reflections (`PALETTE_GLASS`): the sky's bands in a mirrored direction (its lowest band
-// for one turned below the horizon).
+// for one turned below the horizon), darkened for the night as the sky is.
 fn mirrored_sky(r: vec3<f32>) -> vec3<f32> {
     let b = band_f(vec3<f32>(r.x, max(r.y, 0.0), r.z));
     let k = u32(b.y);
     let c = mix(pal(u32(b.x) + k), pal(u32(b.x) + min(k + 1u, 15u)), b.z);
-    return c * (1.0 - night_dark());
+    // As the sky itself on a moonlit night (`moonlit_sky`).
+    let d = normalize(vec3<f32>(r.x, max(r.y, 0.0), r.z));
+    return moonlit_sky(c * (1.0 - night_dark()), d, normalize(globals.sky_moon.xyz));
 }
 
 // The sun's and the moon's glint in a mirrored direction; `sharp`: its Phong exponent.
