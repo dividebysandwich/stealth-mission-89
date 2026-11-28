@@ -270,7 +270,6 @@ tip-a6-release-bar = Zwolnij klawisze adresowe
 tip-a6-clear = Wyczyść wpis; ponownie: wpisany cel
 tip-a6-north = Z TARGET: wpisz współrzędną północną
 tip-a6-east = Z TARGET: wpisz współrzędną wschodnią
-tip-a6-south-west = Południe lub zachód: poza mapą, POS odrzuca
 tip-a6-digit = Numer punktu trasy lub kolejna cyfra współrzędnej
 tip-a6-pos = Z TARGET: zatwierdź wpisane współrzędne
 tip-a6-no-effect = Brak efektu w grze

@@ -270,7 +270,6 @@ tip-a6-release-bar = Relâcher les touches d'adresse
 tip-a6-clear = Effacer la saisie ; à nouveau, la cible saisie
 tip-a6-north = Avec TARGET : saisir la coordonnée nord
 tip-a6-east = Avec TARGET : saisir la coordonnée est
-tip-a6-south-west = Sud ou ouest : hors de la carte, POS la refuse
 tip-a6-digit = Numéro d'un point de route, ou chiffre suivant d'une coordonnée
 tip-a6-pos = Avec TARGET : valider les coordonnées saisies
 tip-a6-no-effect = Sans effet dans le jeu

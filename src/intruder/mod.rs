@@ -597,9 +597,8 @@ impl Key {
             Key::Release => "tip-a6-release-bar",
             Key::Clear => "tip-a6-clear",
             Key::Quantity(n) => match QUANTITY_LABELS.get(n as usize).copied() {
-                Some("N/+") => "tip-a6-north",
+                Some("N/+" | "S/-") => "tip-a6-north",
                 Some("E") => "tip-a6-east",
-                Some("S/-" | "W") => "tip-a6-south-west",
                 _ => "tip-a6-digit",
             },
             Key::Action(0) => "tip-a6-pos",
@@ -672,17 +671,20 @@ pub struct IntruderPanel {
     pub keying: Option<Keying>,
     #[serde(default)]
     pub keyed: Option<[u16; 2]>,
+    /// POS (or TARGET and a route point's number) was pressed here: the pod is to look at the
+    /// new target (`computer::drive`). Not shared: the other seat's pod follows this one's.
+    #[serde(skip)]
+    pub cue_pod: bool,
 }
 
 /// Coordinates as they are keyed: the field the digits go to, each field's value so far (None
-/// until its N, S, E or W is pressed) and its sign (S, W), and whether POS refused them (until
-/// the next quantity key or CLEAR).
+/// until its N or E is pressed: the grid has no south or west, so S and W key the same fields),
+/// and whether POS refused them (until the next quantity key or CLEAR).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Keying {
     /// 0 north, 1 east.
     pub field: usize,
     pub value: [Option<u32>; 2],
-    pub negative: [bool; 2],
     #[serde(default)]
     pub error: bool,
 }
@@ -744,6 +746,7 @@ impl Default for IntruderPanel {
             entry: None,
             keying: None,
             keyed: None,
+            cue_pod: false,
         }
     }
 }
@@ -832,28 +835,25 @@ impl IntruderPanel {
         }
     }
 
-    /// A quantity key: with TARGET in, N, S, E and W start a coordinate and the digits go to
-    /// it (shifted in from the right, five at most); a digit with none started is the route's
-    /// point of that number.
+    /// A quantity key: with TARGET in, N (or S) and E (or W) start a coordinate and the digits
+    /// go to it (shifted in from the right, five at most); a digit with none started is the
+    /// route's point of that number.
     fn quantity(&mut self, n: u8) {
         let label = QUANTITY_LABELS.get(n as usize).copied().unwrap_or("");
         let digit: Option<u8> = label.parse().ok();
         self.entry = None;
         let letter = match label {
-            "N/+" => Some((0, false)),
-            "S/-" => Some((0, true)),
-            "E" => Some((1, false)),
-            "W" => Some((1, true)),
+            "N/+" | "S/-" => Some(0),
+            "E" | "W" => Some(1),
             _ => None,
         };
-        if let Some((field, negative)) = letter
+        if let Some(field) = letter
             && self.address_in(Address::Target)
         {
             let k = self.keying.get_or_insert_with(Keying::default);
             k.error = false;
             k.field = field;
             k.value[field] = Some(0);
-            k.negative[field] = negative;
         } else if let Some(k) = self.keying.as_mut() {
             k.error = false;
             if let (Some(d), Some(v)) = (digit, k.value[k.field])
@@ -869,11 +869,11 @@ impl IntruderPanel {
     /// POS: the coordinates keyed become the target, if both are and lie on the map.
     fn enter_position(&mut self) {
         let Some(k) = self.keying else { return };
-        let field =
-            |i: usize| k.value[i].filter(|v| !k.negative[i] || *v == 0).filter(|v| *v <= GRID_MAX);
+        let field = |i: usize| k.value[i].filter(|v| *v <= GRID_MAX);
         if let (Some(north), Some(east)) = (field(0), field(1)) {
             self.keyed = Some([east as u16, north as u16]);
             self.keying = None;
+            self.cue_pod = true;
         } else if let Some(k) = self.keying.as_mut() {
             k.error = true;
         }
@@ -1099,7 +1099,7 @@ pub fn readout(r: Readout, panel: &IntruderPanel, computer: &computer::Computer)
         Readout::Storage if panel.keying_error() => "ERROR ".to_string(),
         Readout::Storage if panel.address_in(Address::Target) && panel.keying.is_some() => {
             let k = panel.keying.unwrap_or_default();
-            let letter = [["N", "S"], ["E", "W"]][k.field.min(1)][k.negative[k.field] as usize];
+            let letter = ["N", "E"][k.field.min(1)];
             format!("{letter}{:05}", k.value[k.field.min(1)].unwrap_or(0))
         }
         Readout::Storage if panel.address_in(Address::Target) && computer.target.is_some() => {
@@ -1398,31 +1398,38 @@ mod tests {
         p.press(Key::Action(0));
         assert_eq!(p.keyed, Some([6789, 12345]));
         assert_eq!(p.keying, None);
-        // Off the map, or south: not taken.
-        p.press(Key::Quantity(1));
-        digits(&mut p, "5");
-        // A sixth digit is not taken.
+        assert!(p.cue_pod);
+        p.cue_pod = false;
+        // A sixth digit is not taken; off the map, POS refuses.
         p.press(Key::Quantity(0));
         digits(&mut p, "999999");
         assert_eq!(readout(Readout::Storage, &p, &c), "N99999");
-        p.press(Key::Quantity(1));
-        digits(&mut p, "5");
         p.press(Key::Quantity(7));
         digits(&mut p, "5");
         p.press(Key::Action(0));
         assert_eq!(p.keyed, Some([6789, 12345]));
+        assert!(!p.cue_pod);
         // The refusal shows until the next key.
         assert!(p.keying_error());
         assert_eq!(readout(Readout::Storage, &p, &c), "ERROR ");
         assert!(lit(Light::VdiComputer, &p, &c, false));
+        // S and W key the north and east (the grid has no south or west).
         p.press(Key::Quantity(1));
         assert!(!p.keying_error());
-        assert_eq!(readout(Readout::Storage, &p, &c), "S00000");
+        assert_eq!(readout(Readout::Storage, &p, &c), "N00000");
+        digits(&mut p, "222");
+        p.press(Key::Quantity(8));
+        digits(&mut p, "1");
+        assert_eq!(readout(Readout::Storage, &p, &c), "E00001");
+        p.press(Key::Action(0));
+        assert_eq!(p.keyed, Some([1, 222]));
+        assert!(p.cue_pod);
+        p.press(Key::Quantity(0));
         digits(&mut p, "1");
         p.press(Key::Action(0));
         assert!(p.keying_error());
         p.press(Key::Clear);
-        assert_eq!((p.keying, p.keyed), (None, Some([6789, 12345])));
+        assert_eq!((p.keying, p.keyed), (None, Some([1, 222])));
         p.press(Key::Clear);
         assert_eq!(p.keyed, None);
     }

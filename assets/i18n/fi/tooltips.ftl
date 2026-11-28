@@ -270,7 +270,6 @@ tip-a6-release-bar = Vapauttaa osoitenäppäimet
 tip-a6-clear = Tyhjentää syötön; uudelleen: näppäillyn maalin
 tip-a6-north = TARGET-näppäimen kanssa: näppäilee pohjoiskoordinaatin
 tip-a6-east = TARGET-näppäimen kanssa: näppäilee itäkoordinaatin
-tip-a6-south-west = Etelä tai länsi: kartan ulkopuolella, POS hylkää sen
 tip-a6-digit = Reittipisteen numero tai koordinaatin seuraava numero
 tip-a6-pos = TARGET-näppäimen kanssa: syöttää näppäillyt koordinaatit
 tip-a6-no-effect = Ei vaikutusta pelissä

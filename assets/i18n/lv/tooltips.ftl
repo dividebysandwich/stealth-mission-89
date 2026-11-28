@@ -270,7 +270,6 @@ tip-a6-release-bar = Atbrīvot adrešu taustiņus
 tip-a6-clear = Notīrīt ievadi; vēlreiz – ievadīto mērķi
 tip-a6-north = Ar TARGET: ievadīt ziemeļu koordinātu
 tip-a6-east = Ar TARGET: ievadīt austrumu koordinātu
-tip-a6-south-west = Dienvidi vai rietumi: ārpus kartes, POS to noraida
 tip-a6-digit = Maršruta punkta numurs vai koordinātas nākamais cipars
 tip-a6-pos = Ar TARGET: apstiprināt ievadītās koordinātas
 tip-a6-no-effect = Spēlē nedarbojas

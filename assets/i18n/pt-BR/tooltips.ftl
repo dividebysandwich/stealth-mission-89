@@ -270,7 +270,6 @@ tip-a6-release-bar = Liberar as teclas de endereço
 tip-a6-clear = Limpar a entrada; de novo, o alvo digitado
 tip-a6-north = Com TARGET: digitar a coordenada norte
 tip-a6-east = Com TARGET: digitar a coordenada leste
-tip-a6-south-west = Sul ou oeste: fora do mapa, POS recusa
 tip-a6-digit = O número de um ponto de rota ou o próximo dígito de uma coordenada
 tip-a6-pos = Com TARGET: confirmar as coordenadas digitadas
 tip-a6-no-effect = Sem efeito no jogo

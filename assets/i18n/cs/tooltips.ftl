@@ -271,7 +271,6 @@ tip-a6-release-bar = Uvolní adresní klávesy
 tip-a6-clear = Smaže zadání; znovu: zadaný cíl
 tip-a6-north = S TARGET: zadá severní souřadnici
 tip-a6-east = S TARGET: zadá východní souřadnici
-tip-a6-south-west = Jih nebo západ: mimo mapu, POS je odmítne
 tip-a6-digit = Číslo bodu trasy nebo další číslice souřadnice
 tip-a6-pos = S TARGET: potvrdí zadané souřadnice
 tip-a6-no-effect = Ve hře bez účinku

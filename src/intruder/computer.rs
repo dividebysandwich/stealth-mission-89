@@ -207,6 +207,12 @@ pub(super) fn drive(
     {
         waypoints.current = n as usize - 1;
         panel.keyed = None;
+        mfd.av.tgp.cue = waypoints.target();
+    }
+    // POS entered coordinates: the pod looks at them (and locks what stands there).
+    if panel.cue_pod {
+        panel.cue_pod = false;
+        mfd.av.tgp.cue = panel.keyed_waypoint();
     }
     let Some(combat) = combat.as_deref_mut() else { return };
     let (bays, cur) = combat.sim.bays();

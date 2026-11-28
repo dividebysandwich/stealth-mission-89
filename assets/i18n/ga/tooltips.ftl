@@ -270,7 +270,6 @@ tip-a6-release-bar = Lig na heochracha seolta aníos
 tip-a6-clear = Glan an iontráil; arís, an sprioc a clóscríobhadh
 tip-a6-north = Le TARGET: clóscríobh an comhordanáid thuaidh
 tip-a6-east = Le TARGET: clóscríobh an comhordanáid thoir
-tip-a6-south-west = Theas nó thiar: lasmuigh den léarscáil, diúltaíonn POS dó
 tip-a6-digit = Uimhir pointe bealaigh, nó an chéad digit eile de chomhordanáid
 tip-a6-pos = Le TARGET: iontráil na comhordanáidí a clóscríobhadh
 tip-a6-no-effect = Gan éifeacht sa chluiche

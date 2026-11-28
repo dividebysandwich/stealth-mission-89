@@ -271,7 +271,6 @@ tip-a6-release-bar = De adrestoetsen loslaten
 tip-a6-clear = De invoer wissen; nogmaals: het ingetoetste doel
 tip-a6-north = Met TARGET: de noordcoördinaat intoetsen
 tip-a6-east = Met TARGET: de oostcoördinaat intoetsen
-tip-a6-south-west = Zuid of west: buiten de kaart, POS weigert het
 tip-a6-digit = Het nummer van een routepunt, of het volgende cijfer van een coördinaat
 tip-a6-pos = Met TARGET: de ingetoetste coördinaten invoeren
 tip-a6-no-effect = Geen effect in het spel

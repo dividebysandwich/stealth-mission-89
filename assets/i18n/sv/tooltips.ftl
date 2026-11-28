@@ -270,7 +270,6 @@ tip-a6-release-bar = Släpp upp adresstangenterna
 tip-a6-clear = Rensa inmatningen; igen: det inmatade målet
 tip-a6-north = Med TARGET: mata in nordkoordinaten
 tip-a6-east = Med TARGET: mata in östkoordinaten
-tip-a6-south-west = Syd eller väst: utanför kartan, POS avvisar den
 tip-a6-digit = En ruttpunkts nummer eller koordinatens nästa siffra
 tip-a6-pos = Med TARGET: för in de inmatade koordinaterna
 tip-a6-no-effect = Ingen effekt i spelet

@@ -271,7 +271,6 @@ tip-a6-release-bar = Löst die Adresstasten
 tip-a6-clear = Löscht die Eingabe; erneut: das eingetippte Ziel
 tip-a6-north = Mit TARGET: tippt die Nordkoordinate
 tip-a6-east = Mit TARGET: tippt die Ostkoordinate
-tip-a6-south-west = Süd oder West: außerhalb der Karte, POS lehnt ab
 tip-a6-digit = Nummer eines Wegpunkts oder nächste Ziffer einer Koordinate
 tip-a6-pos = Mit TARGET: übernimmt die eingetippten Koordinaten
 tip-a6-no-effect = Im Spiel ohne Wirkung

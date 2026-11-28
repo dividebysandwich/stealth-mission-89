@@ -441,6 +441,8 @@ pub struct TgpState {
     clear: bool,
     /// CZ pressed: the pod is to hold the current steerpoint (`update_pod`, which has the route).
     cz: bool,
+    /// A point the pod is to hold as CZ holds the steerpoint (the A-6's keyed target).
+    pub cue: Option<crate::hud::Waypoint>,
     /// The gun or vehicle (`Sim::units` index) the point track follows.
     pub track: Option<usize>,
     /// The player moved it this frame (slewed, locked, sent to a steerpoint or to the helmet
@@ -3230,9 +3232,8 @@ pub(crate) fn update_pod(
     }
     // CZ: point track on the current steerpoint, the pod the SOI to slew on from there.
     let mut cz = false;
-    if std::mem::take(&mut state.av.tgp.cz)
-        && let Some(wp) = waypoints.target()
-    {
+    let steerpoint = std::mem::take(&mut state.av.tgp.cz).then(|| waypoints.target()).flatten();
+    if let Some(wp) = state.av.tgp.cue.take().or(steerpoint) {
         cz = true;
         let p = crate::world::wu_to_bevy(wp.east, wp.north, a.ground_altitude as f64);
         state.av.tgp.mode = TgpMode::Point(ground.on(p));

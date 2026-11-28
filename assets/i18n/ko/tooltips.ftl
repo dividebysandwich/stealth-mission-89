@@ -270,7 +270,6 @@ tip-a6-release-bar = 주소 키 해제
 tip-a6-clear = 입력 지움; 다시 누르면 입력된 표적 지움
 tip-a6-north = TARGET과 함께: 북쪽 좌표 입력
 tip-a6-east = TARGET과 함께: 동쪽 좌표 입력
-tip-a6-south-west = 남쪽 또는 서쪽: 지도 밖이라 POS가 거부
 tip-a6-digit = 경로점 번호 또는 좌표의 다음 자릿수
 tip-a6-pos = TARGET과 함께: 입력한 좌표 확정
 tip-a6-no-effect = 게임에서는 효과 없음

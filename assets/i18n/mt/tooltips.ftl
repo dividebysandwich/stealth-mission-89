@@ -271,7 +271,6 @@ tip-a6-release-bar = Itlaq iċ-ċwievet tal-indirizz
 tip-a6-clear = Ħassar l-input; għal darb'oħra, il-mira mdaħħla
 tip-a6-north = Ma' TARGET: daħħal il-koordinata tat-tramuntana
 tip-a6-east = Ma' TARGET: daħħal il-koordinata tal-lvant
-tip-a6-south-west = Nofsinhar jew punent: barra l-mappa, POS jirrifjutah
 tip-a6-digit = In-numru ta' punt tar-rotta, jew iċ-ċifra li jmiss ta' koordinata
 tip-a6-pos = Ma' TARGET: ikkonferma l-koordinati mdaħħla
 tip-a6-no-effect = L-ebda effett fil-logħba

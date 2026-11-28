@@ -271,7 +271,6 @@ tip-a6-release-bar = A címbillentyűk felengedése
 tip-a6-clear = A bevitel törlése; újra: a begépelt cél
 tip-a6-north = TARGET után: az északi koordináta begépelése
 tip-a6-east = TARGET után: a keleti koordináta begépelése
-tip-a6-south-west = Dél vagy nyugat: a térképen kívül, a POS elutasítja
 tip-a6-digit = Egy útvonalpont száma vagy egy koordináta következő számjegye
 tip-a6-pos = TARGET után: a begépelt koordináták bevitele
 tip-a6-no-effect = Nincs hatása a játékban

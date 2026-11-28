@@ -271,7 +271,6 @@ tip-a6-release-bar = Libera las teclas de dirección
 tip-a6-clear = Borra la entrada; de nuevo, el blanco tecleado
 tip-a6-north = Con TARGET: teclea la coordenada norte
 tip-a6-east = Con TARGET: teclea la coordenada este
-tip-a6-south-west = Sur u oeste: fuera del mapa, POS lo rechaza
 tip-a6-digit = Número de un punto de ruta o siguiente cifra de una coordenada
 tip-a6-pos = Con TARGET: introduce las coordenadas tecleadas
 tip-a6-no-effect = Sin efecto en el juego

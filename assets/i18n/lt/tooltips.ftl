@@ -271,7 +271,6 @@ tip-a6-release-bar = Atleisti adresų klavišus
 tip-a6-clear = Išvalyti įvestį; dar kartą – įvestą taikinį
 tip-a6-north = Su TARGET: įvesti šiaurės koordinatę
 tip-a6-east = Su TARGET: įvesti rytų koordinatę
-tip-a6-south-west = Pietūs arba vakarai: už žemėlapio, POS atmeta
 tip-a6-digit = Maršruto taško numeris arba kitas koordinatės skaitmuo
 tip-a6-pos = Su TARGET: patvirtinti įvestas koordinates
 tip-a6-no-effect = Žaidime neveikia

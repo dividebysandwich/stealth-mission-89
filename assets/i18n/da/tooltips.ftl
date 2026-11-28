@@ -270,7 +270,6 @@ tip-a6-release-bar = Frigør adressetasterne
 tip-a6-clear = Sletter indtastningen; igen: det indtastede mål
 tip-a6-north = Med TARGET: indtaster nordkoordinaten
 tip-a6-east = Med TARGET: indtaster østkoordinaten
-tip-a6-south-west = Syd eller vest: uden for kortet, POS afviser det
 tip-a6-digit = Et rutepunkts nummer eller en koordinats næste ciffer
 tip-a6-pos = Med TARGET: indlæser de indtastede koordinater
 tip-a6-no-effect = Ingen virkning i spillet

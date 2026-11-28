@@ -269,7 +269,6 @@ tip-a6-release-bar = 释放地址键
 tip-a6-clear = 清除输入；再按一次清除已输入的目标
 tip-a6-north = 配合 TARGET：输入北坐标
 tip-a6-east = 配合 TARGET：输入东坐标
-tip-a6-south-west = 南或西：在地图外，POS 会拒绝
 tip-a6-digit = 航路点编号，或坐标的下一位数字
 tip-a6-pos = 配合 TARGET：确认输入的坐标
 tip-a6-no-effect = 游戏中无作用

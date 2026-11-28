@@ -270,7 +270,6 @@ tip-a6-release-bar = Eliberează tastele de adresă
 tip-a6-clear = Șterge introducerea; din nou: ținta tastată
 tip-a6-north = Cu TARGET: tastează coordonata nord
 tip-a6-east = Cu TARGET: tastează coordonata est
-tip-a6-south-west = Sud sau vest: în afara hărții, POS o refuză
 tip-a6-digit = Numărul unui punct de traseu sau următoarea cifră a unei coordonate
 tip-a6-pos = Cu TARGET: introduce coordonatele tastate
 tip-a6-no-effect = Fără efect în joc

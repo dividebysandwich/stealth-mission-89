@@ -270,7 +270,6 @@ tip-a6-release-bar = Sprosti naslovne tipke
 tip-a6-clear = Počisti vnos; znova: vtipkani cilj
 tip-a6-north = S TARGET: vtipkaj severno koordinato
 tip-a6-east = S TARGET: vtipkaj vzhodno koordinato
-tip-a6-south-west = Jug ali zahod: zunaj zemljevida, POS jo zavrne
 tip-a6-digit = Številka točke poti ali naslednja števka koordinate
 tip-a6-pos = S TARGET: vnesi vtipkane koordinate
 tip-a6-no-effect = V igri nima učinka

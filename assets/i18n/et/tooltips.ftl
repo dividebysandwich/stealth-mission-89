@@ -271,7 +271,6 @@ tip-a6-release-bar = Vabastab aadressiklahvid
 tip-a6-clear = Kustutab sisestuse; uuesti: sisestatud sihtmärgi
 tip-a6-north = Koos TARGET-iga: sisestab põhjakoordinaadi
 tip-a6-east = Koos TARGET-iga: sisestab idakoordinaadi
-tip-a6-south-west = Lõuna või lääs: väljaspool kaarti, POS lükkab tagasi
 tip-a6-digit = Teekonnapunkti number või koordinaadi järgmine number
 tip-a6-pos = Koos TARGET-iga: kinnitab sisestatud koordinaadid
 tip-a6-no-effect = Mängus mõju puudub

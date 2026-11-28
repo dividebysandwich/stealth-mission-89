@@ -271,7 +271,6 @@ tip-a6-release-bar = アドレスキーを戻す
 tip-a6-clear = 入力を消去：もう一度で入力済みの目標を消去
 tip-a6-north = TARGETと併用：北の座標を入力
 tip-a6-east = TARGETと併用：東の座標を入力
-tip-a6-south-west = 南または西：地図外のためPOSが拒否
 tip-a6-digit = 経路点番号、または座標の次の桁
 tip-a6-pos = TARGETと併用：入力した座標を確定
 tip-a6-no-effect = ゲーム内では効果なし

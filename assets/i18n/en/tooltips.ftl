@@ -287,7 +287,6 @@ tip-a6-release-bar = Lets the address keys up
 tip-a6-clear = Clears the entry; again, the keyed target
 tip-a6-north = With TARGET: keys the north coordinate
 tip-a6-east = With TARGET: keys the east coordinate
-tip-a6-south-west = South or west: off the map, POS refuses it
 tip-a6-digit = A route point's number, or a coordinate's next digit
 tip-a6-pos = With TARGET: enters the keyed coordinates
 tip-a6-no-effect = No effect in the game

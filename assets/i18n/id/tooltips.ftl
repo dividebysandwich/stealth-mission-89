@@ -271,7 +271,6 @@ tip-a6-release-bar = Lepaskan tombol alamat
 tip-a6-clear = Hapus entri; sekali lagi, target yang diketik
 tip-a6-north = Dengan TARGET: ketik koordinat utara
 tip-a6-east = Dengan TARGET: ketik koordinat timur
-tip-a6-south-west = Selatan atau barat: di luar peta, POS menolaknya
 tip-a6-digit = Nomor titik rute, atau digit berikutnya dari koordinat
 tip-a6-pos = Dengan TARGET: masukkan koordinat yang diketik
 tip-a6-no-effect = Tidak berpengaruh dalam game
