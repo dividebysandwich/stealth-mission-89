@@ -5182,7 +5182,7 @@ With nobody in the back seat an automatic RIO does the routine work:
   degrees); the **lock** control locks the hooked track, or the one the next shot is for.
 - With **laser-guided bombs aboard** (whatever is selected, unless you have an aircraft locked)
   or any bomb selected he switches the LANTIRN on and, once it lies within 20 nmi ahead,
-  designates and **lases the mission's primary target** (LASER at ARM, OPER lit, the pod's
+  designates and **lases the mission's primary target** (LASER at ARM, LASE lit, the pod's
   page shows L with the code); when the primary is destroyed he goes on to the **secondary**.
   With a bomb selected and neither left he designates the route point you steer to. A point
   you designate yourself stays until his target changes.

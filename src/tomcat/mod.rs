@@ -740,7 +740,7 @@ impl Key {
             Key::Fov => "FOV",
             Key::LtsMode(LtsMode::AirToGround) => "A/G",
             Key::LtsMode(LtsMode::AirToAir) => "A/A",
-            Key::LtsOper => "OPER",
+            Key::LtsOper => "LASE",
             Key::Alq126 => "ALQ-126",
         }
     }
