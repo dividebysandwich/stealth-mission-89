@@ -165,6 +165,28 @@ def underside(geos, x, y, top=10.0):
     return hit[0].z
 
 
+def pylon_top(geos, x, y, chord, w, z):
+    """z of a pylon's top at (x, y) under `geos`, their underside there at z: 0.06 m inside
+    the structure, but no higher than halfway through it at any of the top's corners (a thin
+    wing: the top stays inside it out to its edges, at any sweep of a pylon turning in it)."""
+    from mathutils.bvhtree import BVHTree
+
+    verts, polys = [], []
+    for g in geos:
+        for pts, _ in g.faces:
+            polys.append(list(range(len(verts), len(verts) + len(pts))))
+            verts.extend(Vector(p) for p in pts)
+    tree = BVHTree.FromPolygons(verts, polys)
+    top = z + 0.06
+    for dx in (-w, w):
+        for dy in (-0.5 * chord, 0.5 * chord):
+            over = tree.ray_cast(Vector((x + dx, y + dy, 50.0)), Vector((0, 0, -1)))[0]
+            under = tree.ray_cast(Vector((x + dx, y + dy, -50.0)), Vector((0, 0, 1)))[0]
+            if over is not None and under is not None:
+                top = min(top, (over.z + max(under.z, z)) / 2 if over.z > z else z)
+    return top
+
+
 def store_pylon(x, y, chord, z0, z1, w, paint):
     """A pylon from z0 (inside the structure) down to z1, its bottom under the store's lugs at y."""
     c = chord
@@ -194,7 +216,10 @@ def hang_stations(craft, paint):
         elif st.part is None:
             z = underside([craft.body], x, y) if st.top is None else st.top
             if st.depth > 0:
-                craft.body.add(store_pylon(x, y, st.chord, z + 0.06, z - st.depth, st.w, paint))
+                top = pylon_top([craft.body], x, y, st.chord, st.w, z)
+                if top < z + 0.059:
+                    print(f"{table} station {i + 1}: pylon top {top - z:.3f} m into the structure")
+                craft.body.add(store_pylon(x, y, st.chord, top, z - st.depth, st.w, paint))
                 # A pylon on the body: rails on its sides hang from the body too.
                 pylons[i] = (None, Vector((x, y, z)))
             if st.rail is not None:
@@ -207,7 +232,9 @@ def hang_stations(craft, paint):
             at = geo.transformed(lambda p: p + Vector(pivot))
             z = underside([at], x, y)
             local = Vector((x, y, z))
-            g = store_pylon(0.0, 0.0, st.chord, 0.06, -st.depth, st.w, paint)
+            top = pylon_top([at], x, y, st.chord, st.w, z)
+            print(f"{table} station {i + 1}: pylon top {top - z:.3f} m into the wing")
+            g = store_pylon(0.0, 0.0, st.chord, top - z, -st.depth, st.w, paint)
             pylons[i] = (len(craft.subparts), local)
             other = TORNADO_WING_SLOTS[1] if slot == TORNADO_WING_SLOTS[0] else TORNADO_WING_SLOTS[0]
             craft.subparts.append([st.part, g, tuple(local), other])
