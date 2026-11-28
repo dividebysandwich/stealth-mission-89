@@ -2251,6 +2251,40 @@ fn draw_hsd(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
     }
 }
 
+/// The SAR picture's frame on the ground map's page (the picture itself is the backdrop's,
+/// `GroundRadar::draw_sar`), through its `view`: the patch's size at zoom `level`, how far the
+/// picture is painted (`progress`; None: the radar is off, `standby` or not there), north's
+/// mark in its corner.
+pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>, standby: bool) {
+    let (o, r) = (view.origin, view.radius);
+    c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+    let side = SAR_SIDES_M[(level.clamp(1, 3) - 1) as usize];
+    let size = if side < 1000.0 {
+        format!("SAR {side:.0} M")
+    } else {
+        format!("SAR {:.1} KM", side / 1000.0)
+    };
+    // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
+    let top = o.y - r + 6.0;
+    stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+    match progress {
+        Some(k) if k < 1.0 => {
+            let pct = format!("PAINT {:.0}", k * 100.0);
+            stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+        }
+        Some(_) => {}
+        None => {
+            let label = if standby { "STBY" } else { "NO RAD" };
+            stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
+        }
+    }
+    let n = o + Vec2::new(r + 12.0, -r + 14.0);
+    let d = view.dir(0.0);
+    c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
+    let side_ = Vec2::new(-d.y, d.x);
+    c.triangle([n + d * 8.0, n + d * 3.0 + side_ * 3.0, n + d * 3.0 - side_ * 3.0], GREEN);
+}
+
 /// The ground map: the radar's picture (the canvas left at index 0 over it, `backdrop`) in the
 /// scope, its range arcs and azimuth marks, the beam's position, the steerpoints, where the pod
 /// looks and the locked target, the cursor as the SOI (and the zoomed window while the lock is
@@ -2265,34 +2299,7 @@ fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, so
     let o = view.origin;
     let r = view.radius;
     if let Some(sar) = av.sar.filter(|_| av.sar_view().is_some()) {
-        // The SAR picture (`gm_backdrop`'s) in its frame: its size and how far it is painted
-        // over it, north's mark in its corner.
-        c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
-        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
-        let size = if side < 1000.0 {
-            format!("SAR {side:.0} M")
-        } else {
-            format!("SAR {:.1} KM", side / 1000.0)
-        };
-        // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
-        let top = o.y - r + 6.0;
-        stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
-        match radar.sar_progress().filter(|_| radar.on) {
-            Some(k) if k < 1.0 => {
-                let pct = format!("PAINT {:.0}", k * 100.0);
-                stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
-            }
-            Some(_) => {}
-            None => {
-                let label = if av.radar_standby { "STBY" } else { "NO RAD" };
-                stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
-            }
-        }
-        let n = o + Vec2::new(r + 12.0, -r + 14.0);
-        let d = view.dir(0.0);
-        c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
-        let side_ = Vec2::new(-d.y, d.x);
-        c.triangle([n + d * 8.0, n + d * 3.0 + side_ * 3.0, n + d * 3.0 - side_ * 3.0], GREEN);
+        sar_frame(c, view, sar.level, radar.sar_progress().filter(|_| radar.on), av.radar_standby);
         gm_symbols(p, c, view);
         if soi {
             draw_cursor(c, av.gm_cursor);

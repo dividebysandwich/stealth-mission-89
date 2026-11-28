@@ -114,10 +114,21 @@ pub enum Shot {
     Nap,
     /// The AC-130 gunner's console: the pod's FLIR picture as the guns strike vehicles.
     GunnerConsole,
+    /// The A-6's right seat: the radar's picture, the look going over to the pilot's displays.
+    Intruder,
+    /// The F-14's back seat: the AWG-9 taking aircraft into single target track.
+    RioRadar,
+    /// The F-14's back seat: the LANTIRN's picture locked on a vehicle.
+    RioLantirn,
+    /// The F-22's cockpit, close on the middle display: the radar's SAR picture of vehicles,
+    /// closer and closer.
+    Sar,
+    /// The Tornado's back seat low over the land, the terrain page on the middle display.
+    Wso,
 }
 
 /// Every scene, the apron first.
-pub const SHOTS: [Shot; 29] = [
+pub const SHOTS: [Shot; 34] = [
     Shot::Apron,
     Shot::Carrier,
     Shot::SamSite,
@@ -147,6 +158,11 @@ pub const SHOTS: [Shot; 29] = [
     Shot::Signal,
     Shot::Nap,
     Shot::GunnerConsole,
+    Shot::Intruder,
+    Shot::RioRadar,
+    Shot::RioLantirn,
+    Shot::Sar,
+    Shot::Wso,
 ];
 
 /// Where a scene has to be: on Tabor's apron, at sea by the carrier, anywhere.
@@ -189,6 +205,11 @@ impl Shot {
             Shot::Signal => "signal",
             Shot::Nap => "nap",
             Shot::GunnerConsole => "gunner",
+            Shot::Intruder => "intruder",
+            Shot::RioRadar => "rio",
+            Shot::RioLantirn => "lantirn",
+            Shot::Sar => "sar",
+            Shot::Wso => "wso",
         }
     }
 
@@ -197,6 +218,13 @@ impl Shot {
         match self {
             // A helicopter settling into a hover and lifting a load takes its time.
             Shot::Sling => 7.5,
+            // A look that goes from one display to another, a lock, a picture painted three
+            // times: each needs its time.
+            Shot::Intruder => 8.5,
+            Shot::RioRadar => 9.0,
+            Shot::RioLantirn => 8.5,
+            Shot::Sar => 9.0,
+            Shot::Wso => 7.0,
             _ => SHOT_SECONDS,
         }
     }

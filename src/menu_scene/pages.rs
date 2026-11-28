@@ -91,7 +91,7 @@ fn text(c: &mut Canvas, x: f32, y: f32, s: &str, size: f32, col: u8, align: Alig
 }
 
 /// The OSB labels: top row and bottom row, the selected one boxed.
-fn labels(c: &mut Canvas, top: &[&str], bottom: &[&str], selected: &str) {
+pub(super) fn labels(c: &mut Canvas, top: &[&str], bottom: &[&str], selected: &str) {
     let (w, h) = (c.w as f32, c.h as f32);
     for (row, y) in [(top, BAND / 2.0 + 2.0), (bottom, h - BAND / 2.0 - 1.0)] {
         for (i, l) in row.iter().enumerate() {

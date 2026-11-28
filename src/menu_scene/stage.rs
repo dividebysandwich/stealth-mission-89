@@ -165,6 +165,15 @@ impl Stage<'_, '_> {
         self.papi.as_ref().map_or(Vec::new(), |p| p.0.iter().map(|s| (s.aim, s.toward)).collect())
     }
 
+    /// The ground as a radar maps it (`ground_radar::Ground`): the hills and the scenery's
+    /// cover.
+    pub fn radar_ground(&self) -> RadarGround<'_> {
+        RadarGround {
+            hills: self.theater.as_deref().map(|t| &t.hills),
+            scenery: self.scenery.as_deref(),
+        }
+    }
+
     /// The look's theater's places.
     pub fn places(&self) -> Places {
         self.theater.as_deref().map(Places::of).unwrap_or_default()
@@ -175,6 +184,102 @@ impl Stage<'_, '_> {
     /// the theater's airfields, the scene's own pick; else by the airfield.
     pub fn land(&self) -> DVec3 {
         land_for(self.director.roll, self.theater.as_deref(), self.scenery.as_deref())
+    }
+}
+
+/// The scenes' ground for a radar's picture (`Stage::radar_ground`).
+pub struct RadarGround<'a> {
+    hills: Option<&'a stealth_sim::hills::Hills>,
+    scenery: Option<&'a crate::scenery::Scenery>,
+}
+
+impl crate::ground_radar::Ground for RadarGround<'_> {
+    fn height(&self, e: f64, n: f64) -> f32 {
+        self.hills.map_or(0.0, |h| h.ground_m(e, n))
+    }
+
+    fn cover(&self, e: f64, n: f64, r: f64) -> crate::scenery::Cover {
+        self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_cover(DVec2::new(e, n), r))
+    }
+
+    fn surface(&self, e: f64, n: f64) -> crate::scenery::Cover {
+        self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_surface(DVec2::new(e, n)))
+    }
+}
+
+/// A scene's own random numbers, from its roll: the same scene again for the same roll.
+pub struct Rolls(u64);
+
+impl Rolls {
+    pub fn new(roll: u32, salt: u64) -> Self {
+        Rolls((roll as u64 | 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ salt)
+    }
+
+    /// The next number, 0 to 1.
+    pub fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as f32) / (1u64 << 31) as f32
+    }
+
+    /// The next number, `a` to `b`.
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// A crew member's head turning from one thing to the next: from each time on (s) it turns to
+/// a direction (yaw left, pitch up, rad, `cockpits::eye_camera`'s) and a field of view (rad)
+/// in `turn` seconds, eased in and out, its line dipping or rising `arc` rad on the way; a
+/// slow sway on top, never still.
+pub struct Head {
+    glances: Vec<Glance>,
+    sway: [f32; 4],
+}
+
+#[derive(Clone, Copy)]
+pub struct Glance {
+    pub at: f32,
+    pub aim: Vec2,
+    pub fov: f32,
+    pub turn: f32,
+    pub arc: f32,
+}
+
+impl Head {
+    /// Looking at `aim` from the start; `rolls` gives the sway its own rhythm.
+    pub fn new(aim: Vec2, fov: f32, rolls: &mut Rolls) -> Self {
+        let sway = std::array::from_fn(|_| rolls.range(0.0, std::f32::consts::TAU));
+        Head { glances: vec![Glance { at: 0.0, aim, fov, turn: 1.0, arc: 0.0 }], sway }
+    }
+
+    /// From `at` on to `aim`, in `turn` seconds.
+    pub fn then(&mut self, at: f32, aim: Vec2, fov: f32, turn: f32, arc: f32) {
+        self.glances.push(Glance { at, aim, fov, turn, arc });
+    }
+
+    /// When the last turn starts.
+    pub fn last(&self) -> f32 {
+        self.glances.last().map_or(0.0, |g| g.at)
+    }
+
+    /// Where it looks `t` seconds in, and the field of view.
+    pub fn at(&self, t: f32) -> (Vec2, f32) {
+        let (mut aim, mut fov) = (self.glances[0].aim, self.glances[0].fov);
+        for g in &self.glances[1..] {
+            if t < g.at {
+                break;
+            }
+            let u = ((t - g.at) / g.turn.max(0.05)).clamp(0.0, 1.0);
+            let e = u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
+            let rise = Vec2::Y * g.arc * (u * std::f32::consts::PI).sin();
+            (aim, fov) = (aim.lerp(g.aim, e) + rise, fov + (g.fov - fov) * e);
+        }
+        let [a, b, c, d] = self.sway;
+        let sway = Vec2::new(
+            (t * 0.9 + a).sin() * 0.006 + (t * 2.3 + b).sin() * 0.002,
+            (t * 0.7 + c).sin() * 0.004 + (t * 1.9 + d).sin() * 0.002,
+        );
+        (aim + sway, fov)
     }
 }
 
@@ -309,6 +414,11 @@ pub fn enu(e: f64, u: f64, n: f64) -> DVec3 {
 /// banked `bank` (left wing down positive, as `Transform`'s z).
 pub fn attitude(heading: f32, pitch: f32, bank: f32) -> Quat {
     Quat::from_rotation_y(-heading) * Quat::from_rotation_x(pitch) * Quat::from_rotation_z(bank)
+}
+
+/// The angle from `b` to `a` (radians, -pi to pi).
+pub fn angle_diff(a: f32, b: f32) -> f32 {
+    (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 /// The flat forward (east, north) of a heading, and its right.

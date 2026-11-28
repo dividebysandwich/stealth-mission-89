@@ -15,6 +15,7 @@ use crate::world::{WU, WorldAnchor, WorldPos};
 
 mod approach;
 mod apron;
+mod backseat;
 mod carrier;
 mod cockpits;
 mod comanche;
@@ -29,6 +30,7 @@ mod lift;
 mod pages;
 pub(crate) mod pod;
 mod sam;
+mod sar;
 mod slam;
 mod stage;
 mod strike;
@@ -82,6 +84,7 @@ impl Plugin for MenuScenePlugin {
                     .run_if(resource_exists::<MenuScene>),
             );
         apron::build(app);
+        backseat::build(app);
         approach::build(app);
         flyers::build(app);
         carrier::build(app);
@@ -96,6 +99,7 @@ impl Plugin for MenuScenePlugin {
         strike::build(app);
         weapons::build(app);
         sam::build(app);
+        sar::build(app);
         slam::build(app);
     }
 }
@@ -364,6 +368,7 @@ fn despawn_scene(
 ) {
     hud.nvg = false;
     sites.ahead = None;
+    sites.sar = None;
     // VR: the tracking root leaves the standing point before it goes.
     if let Some(r) = root.and_then(|r| r.0) {
         commands
