@@ -574,15 +574,16 @@ impl Sim {
         // then.
         let (bx, by) = ((at[0] / M_PER_MAP) as i32, 0x8000 - (at[1] / M_PER_MAP) as i32);
         if gun == 1 || self.rng.random(3) == 0 {
-            self.side_gun_object(bx, by);
+            self.side_gun_object(bx, by, gun == 1);
         }
         self.credit = None;
         self.activate(back);
     }
 
-    /// A side gun's shell at map point (bx, by) destroys the object there (as a heavy cannon
-    /// round would).
-    fn side_gun_object(&mut self, bx: i32, by: i32) {
+    /// A side gun's shell at map point (bx, by) destroys the object there: the 105 mm's
+    /// anything a heavy cannon round would have, the 40 mm's only what a gun round may
+    /// ([`Self::gun_effect`]).
+    fn side_gun_object(&mut self, bx: i32, by: i32, howitzer: bool) {
         let o = self.find_object_at(bx, by);
         if o == -1 || self.obj(o).flags & oflags::DESTROYED != 0 {
             return;
@@ -593,7 +594,12 @@ impl Sim {
         }
         let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
         let d = approx(tx - bx, ty - by);
-        if self.compat(18, o) * 6 / (self.diff + 2) > d {
+        let effect = if howitzer {
+            self.compat(crate::weapons::GUN_EFFECT_ROW, o)
+        } else {
+            self.gun_effect(o)
+        };
+        if effect * 6 / (self.diff + 2) > d {
             self.destroy_ground(o);
             let n = self.place_name(o as usize);
             self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));

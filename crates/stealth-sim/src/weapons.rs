@@ -1284,7 +1284,7 @@ impl Sim {
             }
             let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
             let d = approx(tx - bx, ty - by);
-            if self.compat(18, o) * 6 / (self.diff + 2) > d {
+            if self.gun_effect(o) * 6 / (self.diff + 2) > d {
                 self.destroy_ground(o);
                 let n = self.place_name(o as usize);
                 self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));
@@ -1292,7 +1292,20 @@ impl Sim {
             }
         }
     }
+
+    /// How well the active pilot's gun rounds destroy object `o` (as [`Self::compat`]): never
+    /// a building, a runway or anything else built up.
+    pub(crate) fn gun_effect(&self, o: i32) -> i32 {
+        // TARGET_CLASSES: shelter, runway, building, bridge, bunker, depot, rig, industry, pen.
+        match self.category(o) {
+            0 | 1 | 3 | 4 | 5 | 6 | 9 | 10 | 11 => 0,
+            _ => self.compat(GUN_EFFECT_ROW, o),
+        }
+    }
 }
+
+/// The weapon whose effect row the gun rounds use.
+pub(crate) const GUN_EFFECT_ROW: i32 = 18;
 
 /// How much farther than a 500 lb bomb's the blast of store `w` destroys vehicles (None: no
 /// farther): the Mk 83's and the Mk 84's, by the cube root of their explosive filling (202
