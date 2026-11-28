@@ -1195,6 +1195,38 @@ for o in list(root.children):
     if o not in fixed:
         scale(o, SCALE, done)
 
+# --- on the screen the pilot leans in to the small combiner (src/settings.rs `F117_DESK_VIEW`:
+# SIGHT_LEAN m forward of the eye, in the aircraft's frame), and from there the box under the
+# up-front controls stood in front of the centre display's top buttons: what of the model
+# there (SIGHT_BOX, this frame's m) is below his line of sight to just over the buttons
+# (SIGHT_AIM) is cut away along it and closed.
+SIGHT_LEAN = 0.36
+SIGHT_AIM = Vector((0.0, 1.41, -0.465))
+SIGHT_BOX = (Vector((-0.20, 1.10, -0.445)), Vector((0.20, 1.40, -0.28)))
+sight_eye = Vector((0.0, SIGHT_LEAN * SCALE, 0.0))
+sight_normal = (SIGHT_AIM - sight_eye).cross(Vector((1.0, 0.0, 0.0))).normalized()
+bpy.context.view_layer.update()
+to_shell = shell.matrix_world.inverted()
+tub = bmesh.new()
+tub.from_mesh(shell.data)
+in_sight = [
+    f for f in tub.faces
+    if all(lo <= c <= hi for v in f.verts for lo, c, hi in zip(SIGHT_BOX[0], shell.matrix_world @ v.co, SIGHT_BOX[1]))
+]
+cut = bmesh.ops.bisect_plane(
+    tub,
+    geom=list({v for f in in_sight for v in f.verts}) + list({e for f in in_sight for e in f.edges}) + in_sight,
+    dist=1e-5,
+    plane_co=to_shell @ sight_eye,
+    plane_no=to_shell.to_3x3() @ (sight_normal if sight_normal.z > 0 else -sight_normal),
+    clear_inner=True,
+)
+bmesh.ops.holes_fill(tub, edges=[e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)], sides=0)
+assert cut["geom_cut"], "nothing in the line of sight was cut"
+tub.normal_update()
+tub.to_mesh(shell.data)
+tub.free()
+
 bpy.data.orphans_purge(do_recursive=True)
 bpy.ops.wm.save_as_mainfile(filepath=out)
 print("built", out, "objects", len(bpy.data.objects))
