@@ -653,7 +653,7 @@ fn send_aim(
         let same = stores.iter().position(|&(w, n)| w >= 0 && w == kind && n > 0);
         state.station = same.map(|i| i as u8).or_else(|| next(Some(s))).filter(|_| cockpit);
     }
-    for PodDesignate(x, y) in designate.read() {
+    for PodDesignate(x, y, _) in designate.read() {
         cmds.push(CrewCmd::Designate { at: Some((*x, *y)), unit: None });
     }
     for PodTrack(k) in track.read() {

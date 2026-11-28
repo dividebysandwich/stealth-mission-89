@@ -148,17 +148,18 @@ impl Sim {
             self.pl.spi_unit = None;
             // The object there (a world object, the mission's placed targets 1 and 2 among
             // them, else a scenery tile), else the plain ground (scratch object 0).
+            let radius = if c.designate_exact { DESIGNATE_EXACT_RADIUS } else { DESIGNATE_RADIUS };
             let world = (1..self.objects.len())
                 .filter(|&i| i >= 3 || (self.objects[i].x, self.objects[i].y) != (0, 0))
                 .filter(|&i| self.objects[i].flags & oflags::DESTROYED == 0)
                 .map(|i| (i as i32, approx(self.objects[i].x - x, self.objects[i].y - y)))
-                .filter(|&(_, d)| d <= DESIGNATE_RADIUS)
+                .filter(|&(_, d)| d <= radius)
                 .min_by_key(|&(_, d)| d)
                 .map(|(i, _)| i);
             let near = world.or_else(|| {
                 let o = self.find_object_at(x, y);
                 let ob = self.obj(o);
-                (o >= 0 && approx(ob.x - x, ob.y - y) <= DESIGNATE_RADIUS).then_some(o)
+                (o >= 0 && approx(ob.x - x, ob.y - y) <= radius).then_some(o)
             });
             let (o, spi) = match near {
                 Some(o) => (o, None),

@@ -572,7 +572,7 @@ impl Combat {
 
     /// Designates a ground point (map units) at the next simulation frame.
     pub fn designate_at(&mut self, x: i32, y: i32) {
-        self.pending.designate_at = Some((x, y));
+        (self.pending.designate_at, self.pending.designate_exact) = (Some((x, y)), false);
     }
 
     /// A saved game's simulation and flight record (`savegame.rs`) in place of the ones the
@@ -628,8 +628,8 @@ fn collect_commands(
         || settings.aircraft.spectre();
     let combat = &mut *combat;
     let c = &mut combat.pending;
-    for crate::avionics::PodDesignate(x, y) in pods.read() {
-        c.designate_at = Some((*x, *y));
+    for crate::avionics::PodDesignate(x, y, exact) in pods.read() {
+        (c.designate_at, c.designate_exact) = (Some((*x, *y)), *exact);
     }
     for crate::avionics::PodTrack(k) in tracks.read() {
         c.designate_unit = u16::try_from(*k).ok();
@@ -642,7 +642,7 @@ fn collect_commands(
             ContactRef::Unit(i) => c.lock_unit = u16::try_from(i).ok(),
             ContactRef::Pilot(k) => c.lock_pilot = Some(k),
             ContactRef::Object(i) => c.lock_object = u16::try_from(i).ok(),
-            ContactRef::Point(x, y) => c.designate_at = Some((x, y)),
+            ContactRef::Point(x, y) => (c.designate_at, c.designate_exact) = (Some((x, y)), false),
         }
     }
     for ActionEvent(a) in actions.read() {

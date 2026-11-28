@@ -538,6 +538,10 @@ pub struct Commands {
     /// the object there, or the plain ground as object 0.
     #[serde(default)]
     pub designate_at: Option<(i32, i32)>,
+    /// `designate_at` is the point meant (a radar picture's cursor, the pod's cross): only an
+    /// object right on it (`DESIGNATE_EXACT_RADIUS`) is locked in its place.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub designate_exact: bool,
     /// Lock this ground unit (the targeting pod's track on a vehicle): the ground point
     /// follows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -744,6 +748,9 @@ pub const HELLFIRE_SPOT_RADIUS: i32 = 6;
 /// An object this close to a point designated with the targeting pod (map units) is locked;
 /// farther, the point itself.
 pub const DESIGNATE_RADIUS: i32 = 8;
+/// The same for a point designated exactly (`PlayerCommands::designate_exact`): a SAR patch
+/// is only a few hundred metres across.
+pub const DESIGNATE_EXACT_RADIUS: i32 = 1;
 /// The emitting radar this close to a point or object locked with the targeting pod (map
 /// units, about a kilometre) is the one the Shrike goes for.
 pub const SHRIKE_SPOT_RADIUS: i32 = 64;

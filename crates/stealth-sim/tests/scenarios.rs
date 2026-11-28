@@ -2840,6 +2840,16 @@ fn pod_designates_a_ground_point() {
     p.cmd.designate_at = Some((mx + 303, my - 297));
     sim.step(&p, 15);
     assert_eq!(sim.targeting().ground, Some(o));
+    // The same point meant exactly (a SAR picture's cursor): the ground there, the object
+    // only when the point is right on it.
+    p.cmd.designate_exact = true;
+    sim.step(&p, 15);
+    assert_eq!(sim.targeting().ground, Some(0));
+    let g = sim.objects()[0];
+    assert_eq!((g.x, g.y), (mx + 303, my - 297));
+    p.cmd.designate_at = Some((mx + 300, my - 299));
+    sim.step(&p, 15);
+    assert_eq!(sim.targeting().ground, Some(o));
 }
 
 /// The mission's own placed target (object 1 or 2, say a column of T-72s) is locked when the

@@ -3151,7 +3151,7 @@ pub struct Unlock;
 
 /// The targeting pod locks what is at this map point (`combat` passes it to the simulation).
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PodDesignate(pub i32, pub i32);
+pub struct PodDesignate(pub i32, pub i32, pub bool);
 
 /// The targeting pod locks this ground unit (a gun or vehicle it tracks; `Sim::units` index).
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
@@ -3286,7 +3286,7 @@ pub(crate) fn update_pod(
                 locks.write(LockRequest(ContactRef::Object(object)));
             }
             Snap::Tile(x, y) => {
-                designate.write(PodDesignate(x, y));
+                designate.write(PodDesignate(x, y, false));
                 tgp.mode = TgpMode::Slaved;
                 hud.mode = HudMode::Gnd;
             }
@@ -3313,6 +3313,7 @@ pub(crate) fn update_pod(
                 designate.write(PodDesignate(
                     (e / 32.0).round() as i32,
                     (0x8000 as f64 - n / 32.0).round() as i32,
+                    true,
                 ));
                 hud.mode = HudMode::Gnd;
                 tgp.mode = TgpMode::Slaved;
@@ -3699,7 +3700,10 @@ fn slew_and_lock(
                 track.write(PodTrack(k));
             }
             GmPick::Point(x, y) => {
-                designate.write(PodDesignate(x, y));
+                designate.write(PodDesignate(x, y, false));
+            }
+            GmPick::Ground(x, y) => {
+                designate.write(PodDesignate(x, y, true));
             }
         }
         return;
@@ -3847,8 +3851,10 @@ enum GmPick {
     Object(usize),
     /// A vehicle or a gun (`Sim::units` index): the simulation's point follows it.
     Vehicle(usize),
-    /// A map point (x east, y south): a tile object there, else the ground.
+    /// A tile object's map point (x east, y south).
     Point(i32, i32),
+    /// The ground under the cursor (a map point), unless an object stands right on it.
+    Ground(i32, i32),
 }
 
 /// The ground map's designation at `cursor`: the nearest radar return within `radius` where it
@@ -3877,7 +3883,7 @@ fn gm_pick(
         Some(RadarTarget::Tile(x, y)) => GmPick::Point(x, y),
         None => {
             let g = view.to_world(cursor);
-            GmPick::Point((g.x / 32.0).round() as i32, (0x8000 as f64 - g.y / 32.0).round() as i32)
+            GmPick::Ground((g.x / 32.0).round() as i32, (0x8000 as f64 - g.y / 32.0).round() as i32)
         }
     };
     (pick, near.map(|n| n.0))
@@ -4579,7 +4585,7 @@ mod tests {
         assert_eq!(gm_pick(&returns, &view, px(0.0, 10_000.0), PICK_RADIUS).0, GmPick::Vehicle(4));
         let at = px(3000.0, 8000.0) + Vec2::X * 3.0;
         assert_eq!(gm_pick(&returns, &view, at, PICK_RADIUS).0, GmPick::Object(9));
-        let GmPick::Point(x, y) = gm_pick(&returns, &view, px(-5000.0, 5000.0), PICK_RADIUS).0
+        let GmPick::Ground(x, y) = gm_pick(&returns, &view, px(-5000.0, 5000.0), PICK_RADIUS).0
         else {
             panic!("a ground point")
         };
