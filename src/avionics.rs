@@ -292,22 +292,29 @@ pub fn fcr_el_step(el: f32, d: i8) -> f32 {
 
 /// The ground map's synthetic aperture mode: a detailed picture of the patch of ground the
 /// cursor was on when it was switched on (`crate::ground_radar::SarPicture`), at one of three
-/// zoom levels.
+/// zoom levels; painted again from where the aircraft is now each time it is done, and moved
+/// to the ground lock when that changes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sar {
     /// 1..=3: the patch `SAR_SIDES_M` across, painted in `SAR_SECONDS`.
     pub level: u8,
     /// The patch's middle (wu east, north) and the bearing up its picture (radians clockwise
-    /// from north: the radar's line of sight when it was switched on); None until the radar
-    /// has placed it (`ground_radar::sweep`).
+    /// from north: the radar's line of sight when its picture was started); None until the
+    /// radar has placed it (`ground_radar::sweep`).
     pub at: Option<(DVec2, f64)>,
+    /// The ground lock as the radar last saw it (wu east, north): a new one moves the patch.
+    pub lock: Option<DVec2>,
 }
 
-/// The SAR patch's side (metres) and the seconds its picture takes to paint, by zoom level;
-/// its side on the display (pixels).
-pub const SAR_SIDES_M: [f64; 3] = [8000.0, 4000.0, 2000.0];
+/// The SAR patch's side (metres) and the seconds its picture takes to paint (and is painted
+/// again after), by zoom level; its side on the display (pixels). The closest level's cells are
+/// under 3 m: single vehicles show.
+pub const SAR_SIDES_M: [f64; 3] = [1600.0, 800.0, 400.0];
 pub const SAR_SECONDS: [f32; 3] = [1.0, 2.0, 4.0];
 pub const SAR_SIDE_PX: f32 = 140.0;
+/// The ground lock further than this (metres) from where it was a frame ago is another lock,
+/// not the tracked vehicle moving.
+const SAR_LOCK_JUMP_M: f64 = 30.0;
 
 #[derive(Debug, Clone)]
 pub struct AvionicsState {
@@ -1215,7 +1222,7 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         // SAR: on at the cursor, then its two closer zoom levels, then the ground map again.
         MfdCmd::GmSar => {
             av.sar = match av.sar {
-                None => Some(Sar { level: 1, at: None }),
+                None => Some(Sar { level: 1, at: None, lock: None }),
                 Some(s) if s.level < 3 => Some(Sar { level: s.level + 1, ..s }),
                 Some(_) => None,
             };
@@ -2183,14 +2190,40 @@ impl AvionicsState {
     }
 
     /// The radar places the SAR patch just switched on: on the ground under the cursor, the
-    /// line of sight from the aircraft (`own`, wu) up; the cursor goes to its middle.
-    pub fn place_sar(&mut self, own: DVec2, wedge: HsdView) {
+    /// line of sight from the aircraft (`own`, wu) up; the cursor goes to its middle. `lock`
+    /// is the ground lock there is already.
+    pub fn place_sar(&mut self, own: DVec2, wedge: HsdView, lock: Option<DVec2>) {
         let Some(sar) = self.sar.as_mut().filter(|s| s.at.is_none()) else { return };
         let centre = wedge.to_world(self.gm_cursor);
         let d = centre - own;
         sar.at = Some((centre, d.x.atan2(d.y)));
+        sar.lock = lock;
         self.gm_cursor = Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0);
         self.gm_view = None;
+    }
+
+    /// The SAR patch follows the ground lock (`lock`, wu) and the aircraft (`own`, wu): a new
+    /// lock (not the one there was a little further on, a vehicle's) moves the patch's middle
+    /// to it at once; when the picture is `done`, the next one is of the lock (if there is
+    /// one) as seen from where the aircraft is now. True if a new picture is to be started.
+    pub fn follow_sar(&mut self, own: DVec2, lock: Option<DVec2>, done: bool) -> bool {
+        let Some(sar) = self.sar.as_mut() else { return false };
+        let Some((centre, heading)) = sar.at else { return false };
+        let new = match (lock, sar.lock) {
+            (Some(now), Some(was)) => now.distance(was) * WU > SAR_LOCK_JUMP_M,
+            (Some(_), None) => true,
+            _ => false,
+        };
+        sar.lock = lock;
+        if !new && !done {
+            return false;
+        }
+        let centre = lock.unwrap_or(centre);
+        let d = centre - own;
+        // (Right over it there is no line of sight to turn the picture to.)
+        let heading = if d.length() * WU > 50.0 { d.x.atan2(d.y) } else { heading };
+        sar.at = Some((centre, heading));
+        true
     }
 }
 
@@ -2232,19 +2265,15 @@ fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, so
         // The SAR picture (`gm_backdrop`'s) in its frame: its size and how far it is painted
         // over it, north's mark in its corner.
         c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
-        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize] / 1000.0;
+        let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        let size = if side < 1000.0 {
+            format!("SAR {side:.0} M")
+        } else {
+            format!("SAR {:.1} KM", side / 1000.0)
+        };
         // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
         let top = o.y - r + 6.0;
-        stroke_text_at(
-            c,
-            o.x - r + 3.0,
-            top,
-            &format!("SAR {side:.0} KM"),
-            7.0,
-            1.1,
-            WHITE,
-            Align::Left,
-        );
+        stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
         match radar.sar_progress().filter(|_| radar.on) {
             Some(k) if k < 1.0 => {
                 let pct = format!("PAINT {:.0}", k * 100.0);
@@ -4319,6 +4348,32 @@ mod tests {
         av.fcr_cursor.y = lo.y;
         fcr_slew(&mut av, Vec2::new(0.0, -2.0));
         assert_eq!(av.fcr_range, 3);
+    }
+
+    /// The SAR patch moves to a new ground lock at once, follows a tracked vehicle's and turns
+    /// to the aircraft's line of sight only when its picture is done.
+    #[test]
+    fn sar_follows_the_lock() {
+        let mut av = AvionicsState::default();
+        let centre = DVec2::new(1000.0, 20_000.0);
+        av.sar = Some(Sar { level: 3, at: Some((centre, 0.0)), lock: None });
+        let own = DVec2::new(1000.0, 0.0);
+        assert!(!av.follow_sar(own, None, false));
+        // A lock: the patch's middle.
+        let lock = DVec2::new(1400.0, 20_300.0);
+        assert!(av.follow_sar(own, Some(lock), false));
+        let (c, heading) = av.sar.unwrap().at.unwrap();
+        assert_eq!(c, lock);
+        assert!((heading - (400.0f64).atan2(20_300.0)).abs() < 1e-9);
+        // The vehicle it follows moves on: the next picture's.
+        let on = lock + DVec2::new(10.0, 0.0);
+        assert!(!av.follow_sar(own, Some(on), false));
+        assert_eq!(av.sar.unwrap().at.unwrap().0, lock);
+        assert!(av.follow_sar(own, Some(on), true));
+        assert_eq!(av.sar.unwrap().at.unwrap().0, on);
+        // Unlocked, it stays there, seen from where the aircraft is by then.
+        assert!(av.follow_sar(DVec2::new(on.x, 0.0), None, true));
+        assert_eq!(av.sar.unwrap().at.unwrap(), (on, 0.0));
     }
 
     /// The ground map's cursor zooms at the edges as the HSD's does, staying on its ground
