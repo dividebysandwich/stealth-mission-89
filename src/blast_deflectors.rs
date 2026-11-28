@@ -42,12 +42,12 @@ const ROD_SLOT: usize = 23;
 /// The hinge behind the aircraft's hold-back point (m): clear of the tails of the longest
 /// jets (about 11.5 m behind their reference points).
 const BEHIND_M: f64 = 13.0;
-/// The model's geometry (m, air_defence.py `JBD_*`): the hinge's height over the deck, the
-/// rams' pivots on the pit's floor (aft, up from the hinge's foot) and on the panel's back
-/// (along the panel from the hinge, off its face).
-const HINGE_Z: f32 = 0.1;
+/// The model's geometry (m, air_defence.py `JBD_*`): the hinge's height over the deck (on the
+/// panel's back, so none of it sinks into the deck as it rises), the rams' pivots on the pit's
+/// floor (aft, up from the hinge's foot) and on the panel's back (along it from the hinge).
+const HINGE_Z: f32 = 0.06;
 const RAM_BASE: (f32, f32) = (-3.9, -0.5);
-const RAM_TOP: (f32, f32) = (-2.4, -0.3);
+const RAM_TOP: (f32, f32) = (-2.4, 0.0);
 /// Raised, the panel stands this far up from the deck (rad).
 pub(crate) const RAISED: f32 = 55.0 * std::f32::consts::PI / 180.0;
 /// Seconds to raise it and to lower it, and how long it stays up once the shuttle fires.
@@ -231,7 +231,7 @@ mod tests {
         // Lying in the deck: the panel flat, the rams nearly flat along it under the deck.
         let (panel, cyl, rod) = angles(0.0);
         assert!(panel.abs() < 1e-3);
-        assert!((0.0..0.3).contains(&cyl), "{cyl}");
+        assert!((0.0..0.5).contains(&cyl), "{cyl}");
         assert!((rod - cyl).abs() < 1e-3);
         // Raised: the panel's far edge up (a turn about x lifting -y), the rams steeper.
         let (panel, cyl, rod) = angles(RAISED);

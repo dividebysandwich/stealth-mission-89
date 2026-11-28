@@ -1414,14 +1414,15 @@ def shooter():
 
 
 # A jet blast deflector (m; src/blast_deflectors.rs keeps the same): the panel's breadth (six
-# water-cooled modules), its length from the hinge and its thickness; the hinge's height over
-# the deck; the rams' pivots: on the pit's floor (y, z from the hinge's foot) and on the panel's
-# back (y along the panel from the hinge, z its back face); the rams' cylinders and rods.
-JBD_BREADTH, JBD_LENGTH, JBD_THICK = 10.8, 4.2, 0.3
-JBD_HINGE_Z = 0.1
+# water-cooled modules), its length from the hinge and its thickness; the hinge (the forward
+# edge of the panel's back, so nothing of it sinks into the deck as it rises) over the deck;
+# the rams' pivots: on the pit's floor (y, z from the hinge's foot) and on the panel's back (y
+# along the panel from the hinge); the rams' cylinders and rods.
+JBD_BREADTH, JBD_LENGTH, JBD_THICK = 10.8, 4.2, 0.2
+JBD_HINGE_Z = 0.06
 JBD_RAM_BASE = (-3.9, -0.5)
-JBD_RAM_TOP = (-2.4, -JBD_THICK)
-JBD_CYLINDER, JBD_ROD = 1.6, 2.0
+JBD_RAM_TOP = (-2.4, 0.0)
+JBD_CYLINDER, JBD_ROD = 1.6, 2.2
 JBD_MODULES, JBD_ROWS = 6, 4
 JBD_PANEL = Ramp(229, 235)
 JBD_SOOT = Ramp(233, 237)
@@ -1443,21 +1444,21 @@ def deflector_pit():
 
 
 def deflector_panel():
-    """The panel from its hinge (the origin) aft along -y, its face (the face the jet's blast
-    meets once raised) up at z 0: water-cooled tiles on a dark frame, the far row sooty; ribs
-    and the rams' brackets on its back."""
+    """The panel from its hinge (the origin, on its back) aft along -y, its face (the face the
+    jet's blast meets once raised) up at z JBD_THICK: water-cooled tiles on a dark frame, the
+    far row sooty; ribs and the rams' brackets on its back."""
     hw, ln, t = JBD_BREADTH / 2, JBD_LENGTH, JBD_THICK
     g = Geo()
-    g.add(block(-hw, hw, -ln, 0.0, -t, -0.02, JBD_PIT))
+    g.add(block(-hw, hw, -ln, 0.0, 0.0, t - 0.02, JBD_PIT))
     w, h, gap = JBD_BREADTH / JBD_MODULES, ln / JBD_ROWS, 0.05
     for i in range(JBD_MODULES):
         for j in range(JBD_ROWS):
             x0, y1 = -hw + i * w, -j * h
             paint = JBD_SOOT if j == JBD_ROWS - 1 else JBD_PANEL
-            g.add(block(x0 + gap, x0 + w - gap, y1 - h + gap, y1 - gap, -0.04, 0.0, paint))
+            g.add(block(x0 + gap, x0 + w - gap, y1 - h + gap, y1 - gap, t - 0.04, t, paint))
     for i in range(JBD_MODULES + 1):
         x = -hw + i * w
-        g.add(block(x - 0.06, x + 0.06, -ln + 0.1, -0.1, -t - 0.12, -t, JBD_PIT))
+        g.add(block(x - 0.06, x + 0.06, -ln + 0.1, -0.25, -0.12, 0.0, JBD_PIT))
     for x in deflector_ram_xs():
         y, z = JBD_RAM_TOP
         g.add(block(x - 0.18, x + 0.18, y - 0.15, y + 0.15, z - 0.15, z, STEEL))
