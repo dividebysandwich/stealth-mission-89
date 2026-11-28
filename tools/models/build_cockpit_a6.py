@@ -241,6 +241,8 @@ coloured("red", "yellow", (0.55, 0.04, 0.03))
 # The engraved white of the bank indices; a dark tube's glass (the dressing's gauges).
 coloured("white", "yellow", (0.80, 0.80, 0.76))
 coloured("tube", "yellow", (0.012, 0.022, 0.016), 0.2)
+# The blank keys' caps.
+coloured("key_grey", "yellow", (0.16, 0.16, 0.16), 0.7)
 
 
 # --- building blocks
@@ -1118,7 +1120,9 @@ for i, u in enumerate((270.0, 310.0, 350.0, 390.0, 430.0, 466.0)):
 panel_box("tube", "tube", (296.0, 174.0, 30.0, 20.0), 0.002, 0.0, PLATE)
 for v in (62.0, 86.0, 110.0):
     for u in (520.0, 560.0):
-        panel_box("tube", "tube", (u, v, 34.0, 12.0), 0.002, 0.0, PLATE)
+        # The first is the camera's key (`a6_layout.rs`); the others blank grey keys.
+        if (u, v) != (520.0, 62.0):
+            panel_box("key_grey", "key_grey", (u, v, 34.0, 12.0), 0.002, 0.0, PLATE)
     toggle(626.0, v + 6.0, PLATE, up=(v != 86.0))
 for u, v in ((530.0, 150.0), (580.0, 150.0), (630.0, 150.0), (555.0, 200.0), (610.0, 200.0)):
     knob(u, v, 0.009, 0.013, "dark", offset=PLATE)
