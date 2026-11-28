@@ -1,10 +1,13 @@
 //! The AI pilot bombs for the player in the other seat of his own aircraft. The F-14's, while
-//! the LANTIRN's picture is up on the RIO's TID; the A-6's, while an attack button is in. With
+//! the LANTIRN's picture is up on the RIO's TID; the A-6's, while an attack button is in; the
+//! Tornado's, whenever its weapon systems officer has a point locked (with the ground map
+//! radar or the pod). With
 //! a point designated near the mission's primary or secondary target and bombs aboard the pilot
 //! leaves the route, flies over the point and releases a bomb where it falls onto it (a
 //! laser-guided one steers to the designated point on its way down, the simulation's). He comes
 //! round for another pass while the designation stays and bombs are left; the picture switched
-//! away or the attack button out (or the designation dropped), he flies on along the route.
+//! away or the attack button out (or the designation dropped: the Tornado's UNLK), he flies on
+//! along the route.
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
@@ -166,12 +169,17 @@ fn fly(
     // The player in his own aircraft's other seat: the F-14's with the LANTIRN's picture up,
     // the A-6's with an attack on (not the rockets').
     let tomcat = settings.aircraft == AircraftKind::F14;
-    let rio = matches!(settings.aircraft, AircraftKind::F14 | AircraftKind::A6)
-        && manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
-        && !a.on_ground
-        && a.ended.is_none();
+    let tornado = settings.aircraft == AircraftKind::Tornado;
+    let rio =
+        matches!(settings.aircraft, AircraftKind::F14 | AircraftKind::A6 | AircraftKind::Tornado)
+            && manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
+            && !a.on_ground
+            && a.ended.is_none();
     let lantirn = if tomcat {
         panel.lts_lantirn && crate::tomcat::avionics::tv_shown(&panel, PanelStyle::F14Rio)
+    } else if tornado {
+        // The weapon systems officer's lock is the order.
+        true
     } else {
         intruder.attack.is_some_and(|m| m != AttackMode::Rocket)
     };
@@ -230,6 +238,16 @@ fn fly(
             panel.steer = SteerMode::AirToGround;
         }
     }
+    // The Tornado's HUD in A/G too (its master mode key; the lock it lets go of is designated
+    // again).
+    if tornado {
+        if attack.phase.is_none() && hud.mode != crate::hud::HudMode::Gnd {
+            actions.write(ActionEvent(Action::HudGnd));
+            attack.again = Some((target, AGAIN));
+        } else if let Some((p, wait)) = attack.again.take().filter(|a| a.1 > dt) {
+            attack.again = Some((p, wait - dt));
+        }
+    }
     let (bays, cur) = sim.bays();
     let weapon = if sim.gun_selected() { -1 } else { bays.get(cur).map_or(-1, |b| b.0) };
     // The bomb for the run, whatever the RIO selected meanwhile: the laser-guided one while
@@ -238,7 +256,7 @@ fn fly(
     let wanted = BOMBS.into_iter().find(|&w| bays.iter().any(|b| b.0 == w && b.1 > 0));
     let selected = wanted.is_some_and(|w| w == weapon);
     attack.select_wait -= dt;
-    if tomcat && !selected && attack.select_wait <= 0.0 {
+    if (tomcat || tornado) && !selected && attack.select_wait <= 0.0 {
         attack.select_wait = SELECT_WAIT;
         actions.write(ActionEvent(Action::SelectWeapon));
     }
