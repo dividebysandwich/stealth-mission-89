@@ -132,6 +132,7 @@ tip-cmd-harm = Zameriavanie HARM
 tip-cmd-gm = Radar na mapovanie terénu (GM)
 tip-cmd-eng = Motory a palivo (ENG)
 tip-cmd-rcs = Radarová stopa (RCS)
+tip-cmd-tf = Radar sledovania terénu (TF)
 tip-cmd-cgo = Náklad, rampa a zhoz (CGO)
 tip-cmd-format-row = Formát; znova: ponuka formátov
 tip-osb-unassigned = Nepriradené tlačidlo

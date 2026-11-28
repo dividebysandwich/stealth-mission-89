@@ -98,6 +98,9 @@ pub enum Format {
     Slam,
     /// The EA-18G's jammer pods (`crate::jam_page`).
     Jam,
+    /// The Tornado's terrain page: the terrain following radar's picture of what lies ahead
+    /// over the route's vertical profile (`crate::tf_page`).
+    Tf,
 }
 
 /// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
@@ -126,6 +129,13 @@ pub const RADAR_FORMATS: [Format; 5] =
 pub const FOURTH_FORMATS: [Format; 5] =
     [Format::Eng, Format::Hsi, Format::Hsd, Format::Map, Format::Sms];
 
+/// The Tornado's back seat's centre display and the small one under it: the terrain page and
+/// the map on the first, the stores on the second.
+pub const TORNADO_THIRD_FORMATS: [Format; 5] =
+    [Format::Tf, Format::Map, Format::Hsi, Format::Hsd, Format::Sms];
+pub const TORNADO_FOURTH_FORMATS: [Format; 5] =
+    [Format::Sms, Format::Eng, Format::Hsi, Format::Map, Format::Hsd];
+
 /// The cargo jet's rows: the cargo page instead of the HARM display, the centre MFD's first.
 pub const CARGO_FORMATS: [Format; 5] =
     [Format::Hsd, Format::Cgo, Format::Tgp, Format::Map, Format::Sms];
@@ -138,7 +148,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 14] = [
+pub const ALL_FORMATS: [Format; 15] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -153,6 +163,7 @@ pub const ALL_FORMATS: [Format; 14] = [
     Format::Mad,
     Format::Slam,
     Format::Jam,
+    Format::Tf,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -187,6 +198,7 @@ impl Format {
             Format::Mad => "MAD",
             Format::Slam => "SLAM",
             Format::Jam => "JAM",
+            Format::Tf => "TF",
         }
     }
 
@@ -216,7 +228,8 @@ impl Format {
             | Format::Cgo
             | Format::Mad
             | Format::Slam
-            | Format::Jam => Action::Maps,
+            | Format::Jam
+            | Format::Tf => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -802,6 +815,17 @@ impl AvionicsState {
             if side == MfdSide::Third && self.offered(Format::Jam) {
                 row[0] = Format::Jam;
             }
+            // The Tornado's: the terrain page instead of the pod's on the pilot's display
+            // (the left MFD; the back seat has the pod on his right one), first on the back
+            // seat's centre display, the stores first on his small one.
+            if self.has(Format::Tf) {
+                match side {
+                    MfdSide::Left => row[3] = Format::Tf,
+                    MfdSide::Third => row = TORNADO_THIRD_FORMATS,
+                    MfdSide::Fourth => row = TORNADO_FOURTH_FORMATS,
+                    MfdSide::Right => {}
+                }
+            }
             row
         })
     }
@@ -843,6 +867,7 @@ impl AvionicsState {
             && (f != Format::Mad || self.aircraft.seahawk())
             && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
             && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
+            && (f != Format::Tf || self.aircraft == crate::aircraft::AircraftKind::Tornado)
     }
 
     /// F3: the left MFD's next map format (HSD, MAP, HARM, FCR, GM) along its bottom row, one
@@ -918,6 +943,15 @@ impl AvionicsState {
         self.rows[index(MfdSide::Right)] =
             Some([Format::Hsd, Format::Mad, Format::Tgp, Format::Map, Format::Sms]);
         self.formats[1] = Format::Mad;
+        self.menu = [None; 4];
+        self.fix_soi();
+    }
+
+    /// The Tornado's displays at the start: the HSD before the pilot (his one display, the back
+    /// seat's left), the pod on the back seat's right display, the terrain page on his centre
+    /// one and the stores on the small one.
+    pub fn tornado_start(&mut self) {
+        self.formats = [Format::Hsd, Format::Tgp, Format::Tf, Format::Sms];
         self.menu = [None; 4];
         self.fix_soi();
     }
@@ -1483,6 +1517,7 @@ fn draw_page(
         Format::Cgo => crate::cargo_page::draw(c, p.cues.drop.as_ref(), crate::hud::blink(&p.time)),
         Format::Slam => crate::slam_page::draw(p, c, p.camera_see_through(side)),
         Format::Jam => crate::jam_page::draw(p, c),
+        Format::Tf => crate::tf_page::draw(p, c),
         Format::Sms if !av.sms_ord => draw_sms(p, c),
         _ => {
             // The classic pages, between the label bands.

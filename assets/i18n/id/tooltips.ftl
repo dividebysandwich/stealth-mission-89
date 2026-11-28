@@ -133,6 +133,7 @@ tip-cmd-harm = Penargetan HARM
 tip-cmd-gm = Radar pemetaan darat (GM)
 tip-cmd-eng = Mesin dan bahan bakar (ENG)
 tip-cmd-rcs = Jejak radar (RCS)
+tip-cmd-tf = Radar pengikut medan (TF)
 tip-cmd-cgo = Kargo, rampa dan jatuhan udara (CGO)
 tip-cmd-format-row = Format; tekan lagi: menu format
 tip-osb-unassigned = Tombol belum ditetapkan

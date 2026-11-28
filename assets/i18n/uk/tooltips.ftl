@@ -132,6 +132,7 @@ tip-cmd-harm = Наведення HARM
 tip-cmd-gm = РЛС картографування землі (GM)
 tip-cmd-eng = Двигуни та пальне (ENG)
 tip-cmd-rcs = Радіолокаційна помітність (RCS)
+tip-cmd-tf = Радар огинання рельєфу (TF)
 tip-cmd-cgo = Вантаж, рампа і скидання (CGO)
 tip-cmd-format-row = Формат; повторно: меню форматів
 tip-osb-unassigned = Непризначена кнопка

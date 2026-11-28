@@ -132,6 +132,7 @@ tip-cmd-harm = Ciljanje HARM
 tip-cmd-gm = Radar za kartiranje tal (GM)
 tip-cmd-eng = Motorji in gorivo (ENG)
 tip-cmd-rcs = Radarski odtis (RCS)
+tip-cmd-tf = Radar za sledenje terenu (TF)
 tip-cmd-cgo = Tovor, rampa in odmet (CGO)
 tip-cmd-format-row = Format; znova: meni formatov
 tip-osb-unassigned = Nedodeljen gumb

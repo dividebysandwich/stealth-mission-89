@@ -133,6 +133,7 @@ tip-cmd-harm = HARM-doelaanwijzing
 tip-cmd-gm = Grondkarteringsradar (GM)
 tip-cmd-eng = Motoren en brandstof (ENG)
 tip-cmd-rcs = Radarsignatuur (RCS)
+tip-cmd-tf = Terrain following radar (TF)
 tip-cmd-cgo = Vracht, laadklep en afworp (CGO)
 tip-cmd-format-row = Formaat; nogmaals: formaatmenu
 tip-osb-unassigned = Niet-toegewezen knop

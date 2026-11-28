@@ -132,6 +132,7 @@ tip-cmd-harm = Designação HARM
 tip-cmd-gm = Radar de mapeamento do terreno (GM)
 tip-cmd-eng = Motores e combustível (ENG)
 tip-cmd-rcs = Assinatura de radar (RCS)
+tip-cmd-tf = Radar de acompanhamento de terreno (TF)
 tip-cmd-cgo = Carga, rampa e lançamento (CGO)
 tip-cmd-format-row = Formato; de novo: menu de formatos
 tip-osb-unassigned = Botão não atribuído

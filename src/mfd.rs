@@ -866,6 +866,9 @@ fn reset_mfd(
     if settings.aircraft.seahawk() {
         av.seahawk_start();
     }
+    if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+        av.tornado_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -945,6 +948,9 @@ fn mfd_keys(
         state.av.aircraft = settings.aircraft;
         if settings.aircraft.seahawk() {
             state.av.seahawk_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+            state.av.tornado_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();

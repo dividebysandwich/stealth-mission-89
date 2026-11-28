@@ -353,6 +353,7 @@ fn cmd_text(c: MfdCmd) -> String {
             Format::Mad => "tip-cmd-mad",
             Format::Slam => "tip-cmd-slam",
             Format::Jam => "tip-cmd-jam",
+            Format::Tf => "tip-cmd-tf",
         },
         MfdCmd::Jam(crate::jam_page::JamOsb::Pick(_)) => "tip-cmd-jam-pick",
         MfdCmd::Jam(crate::jam_page::JamOsb::Pod(_)) => "tip-cmd-jam-pod",
