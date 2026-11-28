@@ -1277,6 +1277,16 @@ impl Sim {
         self.ground_units
     }
 
+    /// Object `i` is a hostile radar standing and on the air now: what an anti-radiation missile
+    /// homes on.
+    pub fn radar_emitting(&self, i: usize) -> bool {
+        self.objects.get(i).is_some_and(|o| {
+            i < self.ground_units
+                && o.unit_type != 0
+                && o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) == 0
+        }) && !self.site_silent(i)
+    }
+
     /// Site alert 0..255 (sites only).
     pub fn site_alert(&self, i: usize) -> i32 {
         self.objects.get(i).map_or(0, |o| if i < self.ground_units { o.alert } else { 0 })

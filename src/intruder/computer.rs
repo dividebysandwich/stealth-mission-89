@@ -209,10 +209,18 @@ pub(super) fn drive(
         panel.keyed = None;
         mfd.av.tgp.cue = waypoints.target();
     }
-    // POS entered coordinates: the pod looks at them (and locks what stands there).
+    // POS entered coordinates: the pod looks at them (and locks what stands there), the
+    // release is computed for them.
     if panel.cue_pod {
         panel.cue_pod = false;
-        mfd.av.tgp.cue = panel.keyed_waypoint();
+        let keyed = panel.keyed_waypoint();
+        mfd.av.tgp.cue = keyed;
+        if let (Some(k), Some(c)) = (keyed, combat.as_deref_mut()) {
+            c.designate_at(
+                (k.east / 32.0).round() as i32,
+                (0x8000 as f64 - k.north / 32.0).round() as i32,
+            );
+        }
     }
     let Some(combat) = combat.as_deref_mut() else { return };
     let (bays, cur) = combat.sim.bays();

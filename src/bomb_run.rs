@@ -16,9 +16,10 @@ use crate::aircraft::AircraftKind;
 use crate::cockpit3d::layout::PanelStyle;
 use crate::flight::{Aircraft, FlightSystems, Player};
 use crate::input::{Action, ActionEvent};
-use crate::intruder::{AttackMode, IntruderPanel};
+use crate::intruder::{AttackMode, IntruderPanel, StationSelect};
 use crate::tomcat::{SteerMode, TomcatPanel};
 use crate::world::{WU, WorldPos, bevy_to_wu};
+use stealth_sim::SHRIKE_WEAPON;
 
 pub struct BombRunPlugin;
 
@@ -65,6 +66,20 @@ const HEIGHT_LEAST: f32 = 4000.0;
 const AGAIN: f32 = 0.5;
 /// Seconds between his presses of the weapon select key until a bomb is selected.
 const SELECT_WAIT: f32 = 0.5;
+/// A Shrike is fired with the radar this close to the nose (rad), no sooner than this after
+/// the last (s); then he turns away by this much (rad), and turns away anyway this near (m).
+const SHRIKE_LINED_UP: f64 = 0.15;
+const SHRIKE_GAP: f32 = 8.0;
+const BREAK_AWAY: f32 = 2.6;
+const SHRIKE_LEAST: f64 = 3_000.0;
+
+/// Shrikes aboard on a station of the A-6's armament panel switched in.
+fn shrikes_switched_in(panel: &IntruderPanel, bays: &[(i32, i32)]) -> bool {
+    crate::intruder::computer::STATION_BAYS.iter().enumerate().any(|(i, bay)| {
+        panel.stations[i] != StationSelect::Off
+            && bay.and_then(|b| bays.get(b)).is_some_and(|&(w, n)| w == SHRIKE_WEAPON && n > 0)
+    })
+}
 
 /// Where the pilot is in his attack.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -89,20 +104,29 @@ pub struct Attack {
     /// The point to designate again in this many seconds: the F-14's HUD going to A/G for the
     /// attack lets go of the simulation's ground lock.
     again: Option<((f64, f64), f32)>,
-    /// Bombs released (the test aid's count).
+    /// The point of the attack under way (wu east, north): designated again if the lock is lost
+    /// (the HUD's mode changing at a release lets go of it).
+    point: Option<(f64, f64)>,
+    /// Bombs released and Shrikes fired (the test aid's count).
     pub releases: u32,
+    /// Seconds to the next Shrike, and whether this attack is the Shrikes'.
+    shot_wait: f32,
+    arm: Option<bool>,
     log: f32,
 }
 
-/// The designated point (wu east, north) is in the primary's or the secondary's target area.
-pub fn in_target_area(point: (f64, f64), waypoints: &crate::hud::Waypoints) -> bool {
-    [1usize, 2].into_iter().any(|k| {
-        let i = waypoints.anchors.get(k).copied().unwrap_or(k);
-        waypoints
-            .points
-            .get(i)
-            .is_some_and(|wp| (wp.east - point.0).hypot(wp.north - point.1) * WU < TARGET_AREA)
-    })
+/// The designated point (wu east, north) is in the primary's or the secondary's target area,
+/// or near the coordinates the A-6's bombardier keyed (`keyed`).
+pub fn in_target_area(
+    point: (f64, f64),
+    waypoints: &crate::hud::Waypoints,
+    keyed: Option<crate::hud::Waypoint>,
+) -> bool {
+    let near =
+        |wp: crate::hud::Waypoint| (wp.east - point.0).hypot(wp.north - point.1) * WU < TARGET_AREA;
+    let anchor = |k: usize| waypoints.anchors.get(k).copied().unwrap_or(k);
+    [1usize, 2].into_iter().filter_map(|k| waypoints.points.get(anchor(k)).copied()).any(near)
+        || keyed.is_some_and(near)
 }
 
 /// The next phase: `d` metres from the point, which is `off` rad off the nose, flying
@@ -167,7 +191,8 @@ fn fly(
     let dt = time.delta_secs();
     let Ok((mut a, pos)) = player.single_mut() else { return };
     // The player in his own aircraft's other seat: the F-14's with the LANTIRN's picture up,
-    // the A-6's with an attack on (not the rockets').
+    // the A-6's with an attack on (not the rockets') or master arm on with a bomb station
+    // switched in.
     let tomcat = settings.aircraft == AircraftKind::F14;
     let tornado = settings.aircraft == AircraftKind::Tornado;
     let rio =
@@ -181,16 +206,43 @@ fn fly(
         // The weapon systems officer's lock is the order.
         true
     } else {
+        let switched = intruder.stations.iter().any(|s| *s != StationSelect::Off);
         intruder.attack.is_some_and(|m| m != AttackMode::Rocket)
+            || (intruder.master_arm && switched && intruder.attack.is_none())
     };
+    let intruder6 = settings.aircraft == AircraftKind::A6;
     let sim = combat.as_deref().map(|c| &c.sim);
-    let bombs = sim.is_some_and(|s| s.bays().0.iter().any(|b| b.1 > 0 && BOMBS.contains(&b.0)));
+    // The A-6 against a radar on the air with Shrikes on a station switched in: the Shrikes
+    // (chosen as the attack begins: the radar may go off the air for a while meanwhile).
+    let shrikes = intruder6
+        && intruder.master_arm
+        && sim.is_some_and(|s| shrikes_switched_in(&intruder, s.bays().0));
+    let arm = shrikes
+        && match attack.arm.filter(|_| attack.phase.is_some()) {
+            Some(chosen) => chosen,
+            None => sim.is_some_and(|s| s.targeting().ground.is_some_and(|g| s.radar_emitting(g))),
+        };
+    attack.arm = Some(arm);
+    let bombs =
+        arm || sim.is_some_and(|s| s.bays().0.iter().any(|b| b.1 > 0 && BOMBS.contains(&b.0)));
+    // The lock, else the point the release is computed for (the pod's point track, a gun or
+    // vehicle it tracks).
+    let aim = sim.and_then(|s| s.ccrp_aim()).map(|(x, y)| (x * 32.0, (0x8000 as f64 - y) * 32.0));
     let target = contacts
         .ground_lock
+        .or(aim)
         .filter(|_| rio && lantirn && bombs)
         // (Destroyed, it is done: the next designation is the next target.)
         .filter(|_| sim.is_some_and(|s| !s.targeting().target_killed))
-        .filter(|p| in_target_area(*p, &waypoints));
+        .filter(|p| in_target_area(*p, &waypoints, intruder.keyed_waypoint()));
+    // The lock lost in the middle of the attack (not the target): the point again.
+    let killed = sim.is_none_or(|s| s.targeting().target_killed);
+    if target.is_none()
+        && attack.again.is_none()
+        && let Some(p) = attack.point.take().filter(|_| rio && lantirn && bombs && !killed)
+    {
+        attack.again = Some((p, AGAIN));
+    }
     if target.is_none()
         && let Some((p, wait)) = attack.again.take().filter(|_| rio && lantirn && bombs)
     {
@@ -238,9 +290,10 @@ fn fly(
             panel.steer = SteerMode::AirToGround;
         }
     }
-    // The Tornado's HUD in A/G too (its master mode key; the lock it lets go of is designated
-    // again).
-    if tornado {
+    attack.point = Some(target);
+    // The Tornado's and the A-6's HUD in A/G too (the master mode key; the lock it lets go of is
+    // designated again).
+    if !tomcat {
         if attack.phase.is_none() && hud.mode != crate::hud::HudMode::Gnd {
             actions.write(ActionEvent(Action::HudGnd));
             attack.again = Some((target, AGAIN));
@@ -253,10 +306,16 @@ fn fly(
     // The bomb for the run, whatever the RIO selected meanwhile: the laser-guided one while
     // there are any (the LANTIRN guides it), else the first kind left. (All the stations of a
     // kind are one selection: the selected one may be the empty one.)
+    // (The A-6's bomb is any its bombardier switched in; against a radar on the air, the Shrike.)
     let wanted = BOMBS.into_iter().find(|&w| bays.iter().any(|b| b.0 == w && b.1 > 0));
-    let selected = wanted.is_some_and(|w| w == weapon);
+    let selected = if arm {
+        weapon == SHRIKE_WEAPON
+    } else {
+        wanted.is_some_and(|w| w == weapon) || (intruder6 && BOMBS.contains(&weapon))
+    };
     attack.select_wait -= dt;
-    if (tomcat || tornado) && !selected && attack.select_wait <= 0.0 {
+    attack.shot_wait -= dt;
+    if !selected && attack.select_wait <= 0.0 {
         attack.select_wait = SELECT_WAIT;
         actions.write(ActionEvent(Action::SelectWeapon));
     }
@@ -280,8 +339,23 @@ fn fly(
     let (n, spacing) = mfd.ripple();
     let half_stick = (n.max(1) - 1) as f64 * spacing as f64 / 2.0;
     let height = (a.altitude - a.ground_altitude) as f64;
+    // A Shrike: fired from inside its reach, lined up; then away, to come again if the radar
+    // still stands.
+    if arm && selected && phase == Phase::RunIn {
+        let zone = sim.launch_zone();
+        let lined = off.abs() < SHRIKE_LINED_UP;
+        if zone.is_some_and(|z| z.in_zone()) && lined && !mfd.master_safe && attack.shot_wait <= 0.0
+        {
+            actions.write(ActionEvent(Action::FireWeapon));
+            attack.releases += 1;
+            attack.shot_wait = SHRIKE_GAP;
+            phase = Phase::Extend(heading + BREAK_AWAY);
+        } else if zone.is_some_and(|z| z.too_close()) || d < SHRIKE_LEAST {
+            phase = Phase::Extend(heading + BREAK_AWAY);
+        }
+    }
     let solved = drag
-        .filter(|_| selected && phase == Phase::RunIn)
+        .filter(|_| !arm && selected && phase == Phase::RunIn)
         .and_then(|k| solution((east, north), height, v, target, half_stick, k));
     let mut along_now = None;
     if let Some((along, beside, vh)) = solved {
@@ -351,11 +425,15 @@ mod tests {
             vec![at(0.0, 0.0), at(100.0 * km, 0.0), at(0.0, 100.0 * km), at(0.0, 0.0)],
             vec![0, 1, 2, 3],
         );
-        assert!(in_target_area((100.0 * km, 3.0 * km), &w));
-        assert!(in_target_area((-2.0 * km, 100.0 * km), &w));
+        assert!(in_target_area((100.0 * km, 3.0 * km), &w, None));
+        assert!(in_target_area((-2.0 * km, 100.0 * km), &w, None));
         // The route's first point and the base are no targets.
-        assert!(!in_target_area((1.0 * km, 1.0 * km), &w));
-        assert!(!in_target_area((100.0 * km, 10.0 * km), &w));
+        assert!(!in_target_area((1.0 * km, 1.0 * km), &w, None));
+        assert!(!in_target_area((100.0 * km, 10.0 * km), &w, None));
+        // The coordinates the bombardier keyed are.
+        let keyed = Some(at(50.0 * km, 50.0 * km));
+        assert!(in_target_area((51.0 * km, 50.0 * km), &w, keyed));
+        assert!(!in_target_area((51.0 * km, 50.0 * km), &w, None));
     }
 
     #[test]
