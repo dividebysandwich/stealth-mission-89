@@ -835,23 +835,23 @@ fn state_hash(sim: &Sim) -> u64 {
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
         0xc5752eb9af4508c8,
-        0x215a9432f2b7f29f,
+        0x053073f4da6e55a8,
         0x231b23dccad3fe8d,
-        0x45177f0bc47d3981,
+        0xc41f9019a79897c3,
         0x54d57b12cf940243,
         0xf1cba1fd2463a583,
         0xcc30827233467ec6,
         0xdd97735445be8c87,
-        0xdeff1b8b26d730c1,
-        0x300e35f6ae0ae60e,
-        0xaf354ded95dafeae,
-        0x94bfd461a449be65,
-        0x6c34778cc2c325eb,
+        0x406f075634ae9efb,
+        0x3c7393511e442b72,
+        0xe4d0e709bfd47e45,
+        0x7a5d03b8dbc378c6,
+        0xbc78411ef587061d,
         0xf533264e11715c81,
         0xcd4bfa3ed2b5fcde,
-        0xdafc4e836e1b7f89,
-        0x496273962e6d894c,
-        0x898dd47b6f822f97,
+        0x4e6bc1407bd2f7bb,
+        0x35f71691fa4e0812,
+        0x8f4f7acd72f047ce,
     ];
     let d = data();
     let mut got = Vec::new();

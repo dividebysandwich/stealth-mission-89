@@ -94,12 +94,12 @@ pub fn deck_point(obj: (i32, i32), ns: i32, p: (f64, f64)) -> (f64, f64) {
 
 /// The tracks (m, nimitz.blend): the shuttle's start, and the track's forward end. In the order
 /// they are taken: the bow's two first, which leave the landing deck free; the waist's two, in
-/// the landing area, only once both are busy (a third aircraft taking off). The starboard bow
-/// track starts 16.5 m forward of the source's paint: the jet blast deflector behind its
-/// aircraft (the client's `blast_deflectors`) clears the elevator aft of it.
+/// the landing area, only once both are busy (a third aircraft taking off). The bow tracks
+/// start 16.5 m forward of the source's paint: the jet blast deflector behind the starboard
+/// one's aircraft (the client's `blast_deflectors`) clears the elevator aft of it.
 pub const TRACKS: [((f64, f64), (f64, f64)); CATAPULTS] = [
     ((15.2, 44.6), (5.8, 148.0)),
-    ((-5.1, 27.7), (-5.1, 148.0)),
+    ((-5.1, 44.2), (-5.1, 148.0)),
     ((-9.3, -33.4), (-22.3, 50.6)),
     ((-17.6, -44.9), (-30.6, 39.1)),
 ];

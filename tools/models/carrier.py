@@ -163,14 +163,14 @@ def landing_lines(marks):
 
 
 # The catapults' tracks (m: the shuttle's start, the track's forward end): the bow's two where
-# the source paints them (the starboard one starting 16.5 m further forward, its jet blast
-# deflector clear of the elevator aft of it), the waist's two along the angled deck (the source
+# the source paints them (both starting 16.5 m further forward: the starboard one's jet blast
+# deflector clears the elevator aft of it), the waist's two along the angled deck (the source
 # paints only the bow's). Keep in step with stealth_sim::catapult's `TRACKS`. Each is a dark
 # groove between steel strips, all four alike: the source's own paint of the bow's two
 # (`SOURCE_TRACKS`) is left out (`source_track`).
 CATAPULTS = (
     ((15.2, 44.6), (5.8, 148.0)),
-    ((-5.1, 27.7), (-5.1, 148.0)),
+    ((-5.1, 44.2), (-5.1, 148.0)),
     ((-9.3, -33.4), (-22.3, 50.6)),
     ((-17.6, -44.9), (-30.6, 39.1)),
 )
