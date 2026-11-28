@@ -872,8 +872,8 @@ static TORNADO: AircraftSpec = AircraftSpec {
     muzzle: None,
     // Between the two nozzles.
     sight: None,
-    exhaust: tornado_point(0.0, -7.35, -0.15),
-    nozzles: &[tornado_point(0.55, -7.35, -0.15), tornado_point(-0.55, -7.35, -0.15)],
+    exhaust: tornado_point(0.0, -7.35, -0.10),
+    nozzles: &[tornado_point(0.52, -7.35, -0.10), tornado_point(-0.52, -7.35, -0.10)],
     nozzle_radius: 0.38,
     nozzle_rect: None,
     swing_wing: true,

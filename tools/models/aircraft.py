@@ -643,11 +643,15 @@ TORNADO_BODY = [
     (1.80, 0.62, 0.0, 0.76, -0.80, 0.74, 1.4, 3.0),
     (1.20, 0.80, 0.0, 0.80, -0.80, 0.78, 1.5, 3.0),
     (0.00, 1.02, 0.0, 0.90, -0.80, 0.88, 1.6, 3.0),
-    (-1.50, 1.08, 0.0, 1.10, -0.80, 1.06, 1.8, 3.0),
-    (-3.00, 1.10, 0.0, 1.16, -0.78, 1.12, 2.0, 3.0),
-    (-4.50, 1.06, 0.0, 1.16, -0.74, 1.12, 2.2, 3.0),
-    (-6.00, 0.86, 0.0, 1.08, -0.66, 1.04, 2.4, 2.8),
-    (-6.90, 0.62, -0.05, 1.00, -0.60, 0.98, 2.5, 2.6),
+    # Aft of the wings the fuselage is a flat topped box round the two engines (the blueprint's
+    # side and plan views, a photo from dead astern): its deck sinks to just over the nozzles,
+    # its sides stay slabs and barely close in, and only the narrow spine (`TORNADO_DORSAL`)
+    # stands over it.
+    (-1.50, 0.96, 0.0, 1.10, -0.80, 1.06, 2.2, 3.0),
+    (-3.00, 0.72, 0.0, 1.16, -0.88, 1.12, 3.6, 3.2),
+    (-4.50, 0.56, 0.0, 1.16, -0.92, 1.12, 5.0, 3.4),
+    (-6.00, 0.45, -0.05, 1.08, -0.76, 1.06, 5.0, 3.6),
+    (-7.00, 0.38, -0.10, 1.00, -0.62, 0.98, 5.0, 4.0),
 ]
 # The tandem canopy's glass (pilot ahead, navigator behind) and its fairing into the spine:
 # (y, sill z, half width, top). The windscreen starts low on the nose and rises in a long
@@ -656,12 +660,18 @@ TORNADO_CANOPY = [(6.15, 0.33, 0.06, 0.36), (5.70, 0.44, 0.30, 0.62), (5.20, 0.4
                   (4.70, 0.51, 0.45, 1.08), (4.10, 0.52, 0.47, 1.24), (3.40, 0.54, 0.48, 1.30),
                   (2.60, 0.56, 0.48, 1.30), (1.90, 0.60, 0.44, 1.22), (1.40, 0.66, 0.38, 1.12)]
 TORNADO_FAIRING = [(1.40, 0.66, 0.38, 1.12), (0.60, 0.85, 0.40, 1.12), (0.00, 0.95, 0.42, 1.10)]
-# The fin's base along the spine: (y, top, half width, foot). Its foot stays sunk in the
-# fuselage's top all the way aft, where the fuselage falls away to the nozzles under it (a
-# fairing of one depth left a gap of sky between the fin and the engines).
-TORNADO_DORSAL = [(-1.40, 1.08, 0.16, 0.66), (-2.60, 1.22, 0.22, 0.80), (-3.60, 1.36, 0.25, 0.94),
-                  (-4.50, 1.36, 0.25, 0.90), (-6.00, 1.36, 0.24, 0.70), (-6.90, 1.36, 0.22, 0.46),
-                  (-7.10, 1.36, 0.22, 0.50), (-7.20, 1.25, 0.15, 0.90)]
+# The spine from the canopy's fairing to the fin, and the fin's base on it: (y, top, half
+# width, foot). The spine is narrow and a little lower than the canopy's fairing; the fin's
+# base steps up from it (the heat exchanger's intake) and thins to a blade over the nozzles,
+# its foot sunk in the fuselage's deck all the way.
+TORNADO_DORSAL = [(0.20, 1.06, 0.26, 0.70), (-1.40, 1.06, 0.25, 0.66), (-3.40, 1.06, 0.25, 0.40),
+                  (-3.48, 1.44, 0.25, 0.40), (-4.60, 1.44, 0.25, 0.30), (-5.60, 1.40, 0.20, 0.25),
+                  (-6.60, 1.34, 0.10, 0.20), (-7.10, 1.32, 0.05, 0.20)]
+# The pointed fairing under the rudder's foot, reaching back between the nozzles' tops.
+TORNADO_STING = [(-6.20, 0.74, 0.18, 0.30), (-7.00, 0.72, 0.15, 0.34), (-7.52, 0.68, 0.04, 0.58)]
+# The nozzles: (x, z), the shroud's start, its radius and length. They are nearly as deep as
+# the fuselage's end and all but touch on the centreline (src/aircraft.rs `TORNADO.nozzles`).
+TORNADO_NOZZLE = ((0.52, -0.10), -6.85, 0.44, 0.50)
 # The fin (root on the dorsal fairing, tip; leading edge y, chord): its leading edge swept 54
 # degrees, its trailing edge 32 (a photo of a GR4 side on), the rudder's foot just ahead of the
 # nozzles' exits, the tip overhanging them.
@@ -695,20 +705,25 @@ def tornado():
     g.add(tube([f16_arch(*s) for s in TORNADO_FAIRING], TORNADO_GREY))
     g.add(tube([f16_section(y, top, top - 0.3, hw, foot, hw, 3.0, 3.0, m=2) for y, top, hw, foot in TORNADO_DORSAL],
                TORNADO_GREY))
+    g.add(tube([f16_section(y, top, top - 0.2, hw, foot, hw, 3.0, 3.0, m=2) for y, top, hw, foot in TORNADO_STING],
+               TORNADO_GREY))
+    (nx, nz), ny, nr, nl = TORNADO_NOZZLE
+    # The keel between the nozzles.
+    g.add(block(-0.06, 0.06, ny - 0.05, ny - nl + 0.08, nz - 0.42, nz + 0.44, DARK))
     for s in (-1, 1):
         # The intakes under the gloves, their trunks running back into the engine bay.
         g.add(box_intake(s * 1.05, 2.95, 1.5, -0.25, 0.36, 0.52, slant=0.5, paint=TORNADO_GREY))
         g.add(loft([(1.5, -0.25, 0.36, 0.52), (-1.0, -0.22, 0.30, 0.50), (-3.6, -0.20, 0.12, 0.45)], TORNADO_GREY, n=8,
                    power=2.8, x=s * 1.05))
         # The engines' nozzles side by side, glowing.
-        g.add(nozzle(s * 0.55, -6.75, -0.15, 0.42, 0.6, n=10))
+        g.add(nozzle(s * nx, ny, nz, nr, nl, n=12))
     # The fixed gloves (thicker than the outer wings sliding into them), the tailerons with
     # a little anhedral, the fin on its dorsal fairing.
     g.add(wing((1.05, 2.90, TORNADO_WING_Z), 4.50, (2.35, -0.25, TORNADO_WING_Z), 1.35, TORNADO_GREY, t=0.08))
     g.add(wing((1.00, -4.10, -0.05), 3.25, (3.43, -6.15, -0.15), 1.25, TORNADO_GREY, t=0.045, t_tip=0.035))
     (ry, rz), rc, (ty, tz), tc = TORNADO_FIN
     g.add(wing((0, ry, rz), rc, (0, ty, tz), tc, TORNADO_GREY, t=0.05, vertical=True, mirror=False))
-    fl = Geo().add(flame(0.55, -7.35, -0.15, 0.38, 3.0)).add(flame(-0.55, -7.35, -0.15, 0.38, 3.0))
+    fl = Geo().add(flame(nx, ny - nl, nz, 0.38, 3.0)).add(flame(-nx, ny - nl, nz, 0.38, 3.0))
     right = tornado_wing()
     px, py = TORNADO_PIVOT
     parts = [(right, (px, py, TORNADO_WING_Z), TORNADO_WING_SLOTS[0]),
