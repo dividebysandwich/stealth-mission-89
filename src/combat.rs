@@ -616,6 +616,7 @@ fn collect_commands(
     mut pods: MessageReader<crate::avionics::PodDesignate>,
     mut tracks: MessageReader<crate::avionics::PodTrack>,
     mut unlocks: MessageReader<crate::avionics::Unlock>,
+    mut by_radar: MessageReader<crate::avionics::RadarDesignate>,
     mut combat: ResMut<Combat>,
     mut accel: ResMut<TimeAccel>,
     settings: Res<crate::settings::Settings>,
@@ -628,11 +629,15 @@ fn collect_commands(
         || settings.aircraft.spectre();
     let combat = &mut *combat;
     let c = &mut combat.pending;
+    // (The ground map radar's designations see through the weather.)
+    let by_radar = by_radar.read().count() > 0;
     for crate::avionics::PodDesignate(x, y, exact) in pods.read() {
         (c.designate_at, c.designate_exact) = (Some((*x, *y)), *exact);
+        c.designate_radar = by_radar;
     }
     for crate::avionics::PodTrack(k) in tracks.read() {
         c.designate_unit = u16::try_from(*k).ok();
+        c.designate_radar = by_radar;
     }
     if unlocks.read().count() > 0 {
         c.clear_target = true;

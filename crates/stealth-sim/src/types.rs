@@ -542,6 +542,10 @@ pub struct Commands {
     /// object right on it (`DESIGNATE_EXACT_RADIUS`) is locked in its place.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub designate_exact: bool,
+    /// `designate_at` or `designate_unit` is the ground map radar's: it sees through the
+    /// weather (the pod's designation needs a clear line of sight).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub designate_radar: bool,
     /// Lock this ground unit (the targeting pod's track on a vehicle): the ground point
     /// follows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -2852,6 +2852,36 @@ fn pod_designates_a_ground_point() {
     assert_eq!(sim.targeting().ground, Some(o));
 }
 
+/// Over a cloud deck the pod sees no ground to designate; the ground map radar's designation
+/// sees through it (and takes the new point when one is locked already).
+#[test]
+fn radar_designates_through_an_overcast() {
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, 1);
+    m.weather = deck(1000, 3000);
+    let mut sim = Sim::new(&d.sim, &m);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let mut p = player_at(mx, my, 6000, 0x2000, 300);
+    p.hud_mode = HudMode::Gnd;
+    let at = |x, y, radar| Commands {
+        designate_at: Some((x, y)),
+        designate_exact: true,
+        designate_radar: radar,
+        ..Default::default()
+    };
+    let mut lock = |sim: &mut Sim, cmd: Commands| {
+        p.cmd = cmd;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        sim.step(&p, 15);
+        sim.targeting().ground.map(|g| (sim.objects()[g].x, sim.objects()[g].y))
+    };
+    assert_eq!(lock(&mut sim, at(mx + 200, my - 200, false)), None);
+    assert_eq!(lock(&mut sim, at(mx + 200, my - 200, true)), Some((mx + 200, my - 200)));
+    assert_eq!(lock(&mut sim, at(mx + 150, my - 260, false)), Some((mx + 200, my - 200)));
+    assert_eq!(lock(&mut sim, at(mx + 150, my - 260, true)), Some((mx + 150, my - 260)));
+}
+
 /// The mission's own placed target (object 1 or 2, say a column of T-72s) is locked when the
 /// pod designates it, as any other object is, not the plain ground under it.
 #[test]

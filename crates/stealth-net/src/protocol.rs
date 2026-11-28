@@ -284,6 +284,9 @@ pub fn merge_commands(a: &mut Commands, b: &Commands) {
     if b.designate_at.is_some() {
         a.designate_exact = b.designate_exact;
     }
+    if b.designate_at.is_some() || b.designate_unit.is_some() {
+        a.designate_radar = b.designate_radar;
+    }
     a.designate_at = b.designate_at.or(a.designate_at);
     // Not in a coop game: invulnerability and the training resupply.
 }

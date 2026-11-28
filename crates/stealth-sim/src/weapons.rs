@@ -131,7 +131,7 @@ impl Sim {
         {
             let (ux, uy) = u.map_xy();
             let (x, y) = (ux.round() as i32, uy.round() as i32);
-            if !self.player_sees(x, y, 0) {
+            if !c.designate_radar && !self.player_sees(x, y, 0) {
                 self.msg(text!("sim-target-obscured"));
             } else {
                 self.ground_point(x, y);
@@ -168,7 +168,7 @@ impl Sim {
             if spi.is_some() {
                 self.ground_point(x, y);
             }
-            if !self.player_sees(self.obj(o).x, self.obj(o).y, 0) {
+            if !c.designate_radar && !self.player_sees(self.obj(o).x, self.obj(o).y, 0) {
                 self.msg(text!("sim-target-obscured"));
             } else {
                 self.pl.gnd_lock = o;

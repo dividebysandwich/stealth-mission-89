@@ -46,6 +46,7 @@ impl Plugin for AvionicsPlugin {
         app.add_message::<LockRequest>()
             .add_message::<Unlock>()
             .add_message::<PodDesignate>()
+            .add_message::<RadarDesignate>()
             .add_message::<PodTrack>()
             .add_systems(
                 Update,
@@ -3149,9 +3150,15 @@ pub struct LockRequest(pub ContactRef);
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unlock;
 
-/// The targeting pod locks what is at this map point (`combat` passes it to the simulation).
+/// The targeting pod locks what is at this map point (`combat` passes it to the simulation);
+/// the flag: the point itself is meant, unless an object stands right on it.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PodDesignate(pub i32, pub i32, pub bool);
+
+/// This frame's `PodDesignate` or `PodTrack` is the ground map radar's, which sees through the
+/// weather.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RadarDesignate;
 
 /// The targeting pod locks this ground unit (a gun or vehicle it tracks; `Sim::units` index).
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
@@ -3571,10 +3578,11 @@ fn slew_and_lock(
     mut hud: ResMut<HudState>,
     aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
     mut locks: MessageWriter<LockRequest>,
-    (mut designate, mut track, mut unlock): (
+    (mut designate, mut track, mut unlock, mut by_radar): (
         MessageWriter<PodDesignate>,
         MessageWriter<PodTrack>,
         MessageWriter<Unlock>,
+        MessageWriter<RadarDesignate>,
     ),
 ) {
     let lock = actions.read().any(|a| a.0 == Action::LockCursor);
@@ -3692,6 +3700,7 @@ fn slew_and_lock(
         av.tgp.mode = TgpMode::Slaved;
         av.tgp.track = None;
         hud.mode = HudMode::Gnd;
+        by_radar.write(RadarDesignate);
         match pick {
             GmPick::Object(i) => {
                 locks.write(LockRequest(ContactRef::Object(i)));
