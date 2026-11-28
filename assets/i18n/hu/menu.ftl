@@ -105,6 +105,18 @@ kind-drone-defense = Drónvédelem
         Csak Ukrajna, Finn-öböl és Suwałki-folyosó
         Geran csapásmérő drónok hullámának megállítása, mielőtt várost vagy atomerőművet érne
         Majd a kilövőhelyük bombázása
+quick-patriot = Patriot üteg
+    .facts =
+        Vedd át egy Patriot üteg konzolját
+        Ellenséges csapásmérő gépek támadják az általa védett repülőteret
+quick-gepard = Gepard
+    .facts =
+        Vedd át egy Gepard légvédelmi gépágyút
+        Helikopterek, repülőgépek és csapásmérő drónok támadják az általa védett repülőteret
+quick-drones = Drón-irányítóközpont
+    .facts =
+        Irányíts felderítő, csapásmérő és elfogó drónokat a frontról
+        Keresd meg és semmisítsd meg a közeli ellenséges gépágyúkat és légvédelmi rakétákat
 
 ## Ellenfelek
 

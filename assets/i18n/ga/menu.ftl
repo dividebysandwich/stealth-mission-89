@@ -105,6 +105,18 @@ kind-drone-defense = Cosaint in aghaidh drón
         An Úcráin, Murascaill na Fionlainne agus Bearna Suwałki amháin
         Stop tonn de drón ionsaithe Geran sula mbuaileann sé cathair nó stáisiún núicléach
         Ansin buamáil a láithreán lainseála
+quick-patriot = Bataire Patriot
+    .facts =
+        Tóg consól bataire Patriot
+        Tagann aerárthaí ionsaithe an namhad ar an aerpháirc a chosnaíonn sé
+quick-gepard = Gepard
+    .facts =
+        Tóg gunna frith-aerárthaí Gepard
+        Tagann héileacaptair, aerárthaí agus dróin ionsaithe ar an aerpháirc a chosnaíonn sé
+quick-drones = Lárionad ceannais dróin
+    .facts =
+        Stiúir dróin taiscéalaíochta, ionsaithe agus idircheaptha ón líne tosaigh
+        Aimsigh agus scrios gunnaí agus diúracáin an namhad in aice láimhe
 
 ## Naimhde
 

@@ -105,6 +105,18 @@ kind-drone-defense = Drohnenabwehr
         Nur Ukraine, Finnischer Meerbusen und Suwałki-Lücke
         Eine Welle von Geran-Kampfdrohnen aufhalten, bevor sie eine Stadt oder ein Kernkraftwerk trifft
         Danach ihren Startplatz bombardieren
+quick-patriot = Patriot-Batterie
+    .facts =
+        Die Konsole einer Patriot-Batterie besetzen
+        Feindliche Bomber greifen den Flugplatz an, den sie schützt
+quick-gepard = Gepard
+    .facts =
+        Einen Flakpanzer Gepard besetzen
+        Hubschrauber, Flugzeuge und Kampfdrohnen greifen den Flugplatz an, den er schützt
+quick-drones = Drohnen-Kommandozentrale
+    .facts =
+        Aufklärungs-, Angriffs- und Abfangdrohnen von der Front aus fliegen
+        Feindliche Flak und SAM-Stellungen in der Nähe finden und zerstören
 
 ## Gegner
 

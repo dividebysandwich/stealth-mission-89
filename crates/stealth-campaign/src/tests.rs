@@ -5199,3 +5199,27 @@ fn the_enemy_strikes_the_friendly_facilities_in_turn() {
     let next = red_offers(&c);
     assert!(!next.is_empty() && !next.contains(&hq.id), "{next:?}");
 }
+
+/// A quick air defence mission: the friendly airfield nearest the enemy is the place defended;
+/// a raid on it takes off within `QUICK_LEAD`, and asking again while it is under way orders
+/// no second one.
+#[test]
+fn a_quick_mission_raids_its_place_at_once() {
+    let mut c = campaign("central_europe", 3);
+    let f = c.quick_front().expect("a front");
+    let p = &c.places[f.place as usize];
+    assert_eq!(p.owner, Side::Blue);
+    assert!(p.airfield.is_some(), "{}: no airfield", p.name);
+    let raids = c.raids.len();
+    let mut ev = Vec::new();
+    assert!(c.quick_attack(f.place, QuickAttack::Raid, &mut ev));
+    assert_eq!(c.raids.len(), raids + 1);
+    let r = c.raids.last().unwrap();
+    assert_eq!((r.side, r.place, r.drones), (Side::Red, f.place, false));
+    assert!(
+        matches!(r.state, RaidState::Pending { launch_at } if launch_at <= c.clock + QUICK_LEAD)
+    );
+    assert!(c.quick_attack(f.place, QuickAttack::Raid, &mut ev));
+    assert_eq!(c.raids.len(), raids + 1);
+    assert_eq!(ev.len(), 1);
+}

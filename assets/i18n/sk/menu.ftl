@@ -105,6 +105,18 @@ kind-drone-defense = Obrana proti dronom
         Iba Ukrajina, Fínsky záliv a Suwalský koridor
         Zastavte vlnu útočných dronov Geran skôr, než zasiahne mesto alebo jadrovú elektráreň
         Potom zbombardujte ich štartovacie miesto
+quick-patriot = Batéria Patriot
+    .facts =
+        Obsaď konzolu batérie Patriot
+        Nepriateľské bitevné lietadlá útočia na letisko, ktoré chráni
+quick-gepard = Gepard
+    .facts =
+        Obsaď protilietadlový kanón Gepard
+        Vrtuľníky, lietadlá a útočné drony útočia na letisko, ktoré chráni
+quick-drones = Veliteľské centrum dronov
+    .facts =
+        Riaď prieskumné, útočné a záchytné drony z frontu
+        Nájdi a znič nepriateľské kanóny a protilietadlové rakety nablízku
 
 ## Protivníci
 

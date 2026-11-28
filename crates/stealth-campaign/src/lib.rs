@@ -36,6 +36,7 @@ pub mod missile_strikes;
 mod missions;
 mod munitions;
 mod protect;
+mod quick;
 mod record;
 mod resupply;
 pub mod rng;
@@ -63,6 +64,7 @@ pub use facilities::{Avoid, Facility, FacilityKind};
 pub use flow::{Due, Operation, WarEvent, divertible};
 pub use munitions::{CargoRun, CargoState, Munition, Stock, spec as munition_spec};
 pub use protect::{HeloCover, HeloEscort};
+pub use quick::{QUICK_LEAD, QuickAttack, QuickFront};
 pub use record::PilotRecord;
 pub use state::*;
 

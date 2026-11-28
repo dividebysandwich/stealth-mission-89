@@ -105,6 +105,18 @@ kind-drone-defense = Drönarförsvar
         Endast Ukraina, Finska viken och Suwałkikorridoren
         Stoppa en våg av Geran-attackdrönare innan den når en stad eller ett kärnkraftverk
         Bomba sedan deras utskjutningsplats
+quick-patriot = Patriot-batteri
+    .facts =
+        Bemanna konsolen i ett Patriot-batteri
+        Fientliga attackflyg anfaller flygfältet det skyddar
+quick-gepard = Gepard
+    .facts =
+        Bemanna en Gepard-luftvärnskanon
+        Helikoptrar, flygplan och attackdrönare anfaller flygfältet den skyddar
+quick-drones = Drönarledningscentral
+    .facts =
+        Flyg spanings-, attack- och jaktdrönare från fronten
+        Hitta och förstör fiendens kanoner och luftvärnsrobotar i närheten
 
 ## Motståndare
 

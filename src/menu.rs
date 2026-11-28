@@ -9,6 +9,7 @@ use bevy_egui::{
 use stealth_mission::{Amount, Mission, MissionKind, Sky};
 
 use crate::aircraft::AircraftKind;
+use crate::campaign::quick::QuickStation;
 use crate::layout::{Flow, ListFit, Span, Split, screen_window};
 use crate::mission::{ActiveMission, MissionData, clean_text};
 use crate::settings::{AppState, MissionSetup};
@@ -68,6 +69,8 @@ pub struct MenuState {
     pub opponents: u8,
     /// Single missions: free flight, no enemy at all (the opponents' choice beyond Elite).
     pub free_flight: bool,
+    /// Single missions: a quick air defence mission at this console instead of a flight.
+    pub station: Option<crate::campaign::quick::QuickStation>,
     /// Single missions: how many SAM sites and guns, and enemy fighters.
     pub air_defences: Amount,
     pub enemy_aircraft: Amount,
@@ -168,6 +171,7 @@ impl Default for MenuState {
             kind: MissionKind::Strike,
             opponents: 1,
             free_flight: false,
+            station: None,
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
@@ -265,6 +269,16 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
         None => std::env::current_exe()?,
     };
     let mut cmd = std::process::Command::new(exe);
+    // A quick air defence mission: its console in the theater chosen.
+    if let Some(q) = state.station.filter(|_| state.career.is_none()) {
+        cmd.args([vr_flag(), "--quick-station", q.name(), "--theater", THEATERS[state.theater].0])
+            .args(["--roe", &state.roe.to_string(), "--opponents", &state.opponents.to_string()]);
+        if let Some(h) = state.start_hour {
+            cmd.args(["--start-hour", &h.to_string()]);
+        }
+        settings_args(&mut cmd, settings);
+        return cmd.spawn().map(|_| ());
+    }
     cmd.args([
         vr_flag(),
         "--mission",
@@ -1348,17 +1362,35 @@ fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
     if !drones && state.kind == MissionKind::DroneDefense {
         state.kind = MissionKind::Air;
     }
-    // The mission kinds, then free flight (no enemy, a route over random places: None).
+    // The mission kinds, then free flight (no enemy, a route over random places), then the
+    // quick air defence missions.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Choice {
+        Kind(MissionKind),
+        Free,
+        Station(QuickStation),
+    }
     let options = KINDS
         .into_iter()
         .filter(|k| *k != MissionKind::DroneDefense || drones)
-        .map(|k| (Some(k), crate::i18n::kind_name(k), crate::i18n::kind_facts(k)))
-        .chain([(None, t!("opponents-free"), crate::i18n::free_flight_facts())]);
-    let mut choice = (!state.free_flight).then_some(state.kind);
+        .map(|k| (Choice::Kind(k), crate::i18n::kind_name(k), crate::i18n::kind_facts(k)))
+        .chain([(Choice::Free, t!("opponents-free"), crate::i18n::free_flight_facts())])
+        .chain(
+            QuickStation::ALL
+                .map(|q| (Choice::Station(q), t!(q.id()), t_lines!(&format!("{}.facts", q.id())))),
+        );
+    let mut choice = match (state.station, state.free_flight) {
+        (Some(q), _) => Choice::Station(q),
+        (None, true) => Choice::Free,
+        (None, false) => Choice::Kind(state.kind),
+    };
     dropdown(ui, "mission", &mut choice, options);
-    state.free_flight = choice.is_none();
-    if let Some(k) = choice {
-        state.kind = k;
+    state.free_flight = choice == Choice::Free;
+    state.station = None;
+    match choice {
+        Choice::Kind(k) => state.kind = k,
+        Choice::Station(q) => state.station = Some(q),
+        Choice::Free => {}
     }
 }
 
@@ -2076,25 +2108,33 @@ pub(crate) fn menu_ui(
                                 opponent_options(ui, &mut state.opponents);
                             });
                             mission_options(ui, state);
-                            ui.add_enabled_ui(!state.free_flight, |ui| {
+                            // (A quick air defence mission has none of these.)
+                            let flight = state.station.is_none();
+                            ui.add_enabled_ui(!state.free_flight && flight, |ui| {
                                 amount_options(ui, &mut state.air_defences, "air-defences");
                                 amount_options(ui, &mut state.enemy_aircraft, "enemy-aircraft");
                             });
-                            support_options(ui, &mut state.sead, &mut settings);
+                            ui.add_enabled_ui(flight, |ui| {
+                                support_options(ui, &mut state.sead, &mut settings);
+                            });
                         });
                     });
                     split.lists(ui, theaters, mission);
                     flow.card(ui, Span::Fixed(220.0), |ui| {
                         group(ui, t!("group-conditions"), |ui| {
                             let state = &mut *state;
-                            weather_options(
-                                ui,
-                                &mut state.weather,
-                                &mut state.cloud_cover,
-                                &mut state.wind,
-                            );
+                            // A quick air defence mission's war has its own weather.
+                            let flight = state.station.is_none();
+                            ui.add_enabled_ui(flight, |ui| {
+                                weather_options(
+                                    ui,
+                                    &mut state.weather,
+                                    &mut state.cloud_cover,
+                                    &mut state.wind,
+                                );
+                            });
                             start_time_options(ui, state);
-                            moon_options(ui, &mut state.moon);
+                            ui.add_enabled_ui(flight, |ui| moon_options(ui, &mut state.moon));
                         });
                         let aircraft = settings.aircraft;
                         simulation_options(ui, &mut settings, None, |ui| {
@@ -2131,6 +2171,7 @@ pub(crate) fn menu_ui(
                             ui.vertical(|ui| {
                                 ui.set_width(summary_width);
                                 match &state.mission {
+                                    _ if let Some(q) = state.station => station_summary(ui, q),
                                     Some(Ok(m)) => {
                                         mission_summary(ui, &state, m);
                                         ui.add_space(6.0);
@@ -2221,14 +2262,40 @@ pub(crate) fn menu_ui(
                 flow.card(ui, Span::Fill(FLY_BUTTONS), |ui| {
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let can_fly = matches!(state.mission, Some(Ok(_)));
-                            let fly = ui.add_enabled(
-                                can_fly,
-                                big_button(t!("menu-fly")).icon(icon::FLY).primary(),
-                            );
-                            if facts(fly, t_lines!("menu-fly.facts")).clicked()
-                                && let Some(Ok(m)) = &state.mission
-                            {
+                            let station = state.station.filter(|_| !career_mode);
+                            let can_fly = matches!(state.mission, Some(Ok(_))) || station.is_some();
+                            let (label, about) = match station {
+                                Some(q) => (t!("cm-start"), t_lines!(&format!("{}.facts", q.id()))),
+                                None => (t!("menu-fly"), t_lines!("menu-fly.facts")),
+                            };
+                            let fly = ui
+                                .add_enabled(can_fly, big_button(label).icon(icon::FLY).primary());
+                            let fly = facts(fly, about).clicked();
+                            // A quick air defence mission: a campaign of its own at the console.
+                            if fly && let Some(q) = station {
+                                let code = THEATERS[state.theater].0;
+                                let c = crate::campaign::quick::campaign(
+                                    q,
+                                    code,
+                                    state.roe,
+                                    state.opponents,
+                                    state.start_hour,
+                                    &settings,
+                                    &data,
+                                );
+                                match c {
+                                    Ok(c) => {
+                                        crate::campaign::start(
+                                            &mut commands,
+                                            c,
+                                            &mut setup,
+                                            &tables.start_dir,
+                                        );
+                                        next.set(AppState::Flight);
+                                    }
+                                    Err(e) => state.mission = Some(Err(format!("{e:#}"))),
+                                }
+                            } else if fly && let Some(Ok(m)) = &state.mission {
                                 *setup = crate::mission::setup_from_mission(m, &tables.start_dir);
                                 commands.insert_resource(ActiveMission(m.clone()));
                                 commands.insert_resource(
@@ -2353,6 +2420,16 @@ pub(crate) fn menu_ui(
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
     crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
     Ok(())
+}
+
+/// A quick air defence mission's summary: the console and what it is about.
+fn station_summary(ui: &mut egui::Ui, q: QuickStation) {
+    section(ui, t!("section-mission-summary"));
+    ui.label(egui::RichText::new(t!(q.id())).size(20.0).color(BRIGHT));
+    ui.add_space(6.0);
+    for line in t_lines!(&format!("{}.facts", q.id())) {
+        ui.label(egui::RichText::new(*line).color(GREEN));
+    }
 }
 
 fn mission_summary(ui: &mut egui::Ui, state: &MenuState, m: &Mission) {

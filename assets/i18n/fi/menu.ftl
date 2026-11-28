@@ -105,6 +105,18 @@ kind-drone-defense = Dronetorjunta
         Vain Ukraina, Suomenlahti ja Suwałkin käytävä
         Pysäytä Geran-hyökkäysdronejen aalto ennen kuin se osuu kaupunkiin tai ydinvoimalaan
         Pommita sen jälkeen niiden laukaisupaikka
+quick-patriot = Patriot-patteri
+    .facts =
+        Miehitä Patriot-patterin konsoli
+        Vihollisen rynnäkkökoneet hyökkäävät sen suojaamalle lentokentälle
+quick-gepard = Gepard
+    .facts =
+        Miehitä Gepard-ilmatorjuntapanssari
+        Helikopterit, lentokoneet ja iskulennokit hyökkäävät sen suojaamalle lentokentälle
+quick-drones = Lennokkien komentokeskus
+    .facts =
+        Lennätä tiedustelu-, isku- ja torjuntalennokkeja rintamalta
+        Etsi ja tuhoa lähellä olevat vihollisen tykit ja ohjukset
 
 ## Vastustajat
 

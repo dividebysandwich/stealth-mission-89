@@ -105,6 +105,18 @@ kind-drone-defense = Defensa antidrones
         Solo Ucrania, golfo de Finlandia y corredor de Suwałki
         Detener una oleada de drones de ataque Geran antes de que alcance una ciudad o una central nuclear
         Después, bombardear su lugar de lanzamiento
+quick-patriot = Batería Patriot
+    .facts =
+        Ocupa la consola de una batería Patriot
+        Aviones de ataque enemigos van contra el aeródromo que protege
+quick-gepard = Gepard
+    .facts =
+        Ocupa un cañón antiaéreo Gepard
+        Helicópteros, aviones y drones de ataque van contra el aeródromo que protege
+quick-drones = Centro de mando de drones
+    .facts =
+        Vuela drones de reconocimiento, ataque e interceptación desde el frente
+        Encuentra y destruye los cañones y SAM enemigos cercanos
 
 ## Adversarios
 

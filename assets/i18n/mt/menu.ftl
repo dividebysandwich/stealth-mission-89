@@ -105,6 +105,18 @@ kind-drone-defense = Difiża mid-drones
         L-Ukrajna, il-Golf tal-Finlandja u l-Passaġġ ta' Suwałki biss
         Waqqaf mewġa ta' drones tal-attakk Geran qabel ma jolqtu belt jew impjant nukleari
         Imbagħad ibbombarda s-sit tat-tnedija tagħhom
+quick-patriot = Batterija Patriot
+    .facts =
+        Ħu l-konsla ta' batterija Patriot
+        Ajruplani tal-attakk tal-għadu jattakkaw l-ajruport li tipproteġi
+quick-gepard = Gepard
+    .facts =
+        Ħu kanun kontra l-ajruplani Gepard
+        Ħelikopters, ajruplani u drones tal-attakk jattakkaw l-ajruport li jipproteġi
+quick-drones = Ċentru tal-kmand tad-drones
+    .facts =
+        Ittajjar drones ta' rikonoxximent, attakk u interċettazzjoni mill-front
+        Sib u eqred il-kanuni u l-missili tal-għadu fil-qrib
 
 ## Avversarji
 

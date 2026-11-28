@@ -105,6 +105,18 @@ kind-drone-defense = Droneforsvar
         Kun Ukraine, Den Finske Bugt og Suwałki-korridoren
         Stop en bølge af Geran-angrebsdroner, før den rammer en by eller et atomkraftværk
         Bombér derefter deres affyringsplads
+quick-patriot = Patriot-batteri
+    .facts =
+        Bemand konsollen i et Patriot-batteri
+        Fjendtlige angrebsfly går efter den flyveplads, det beskytter
+quick-gepard = Gepard
+    .facts =
+        Bemand en Gepard-luftværnskanon
+        Helikoptere, fly og angrebsdroner går efter den flyveplads, den beskytter
+quick-drones = Dronekommandocentral
+    .facts =
+        Flyv rekognoscerings-, angrebs- og interceptordroner fra fronten
+        Find og ødelæg fjendens kanoner og SAM'er i nærheden
 
 ## Modstandere
 

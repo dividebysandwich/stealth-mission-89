@@ -30,6 +30,7 @@ mod logistics;
 mod menu;
 mod ops;
 pub(crate) mod picture;
+pub mod quick;
 pub(crate) mod shell;
 pub mod unit_view;
 mod war_map;
@@ -303,6 +304,8 @@ pub struct ActiveCampaign {
     pub take_route: Option<PlannedRoute>,
     /// An AI wingman comes along on the sorties taken (the briefing's switch; the setting).
     pub wingman: bool,
+    /// A quick air defence mission (the single mission screen's), never saved.
+    pub quick: Option<quick::Quick>,
 }
 
 impl ActiveCampaign {
@@ -383,6 +386,7 @@ impl ActiveCampaign {
             take_loadout: None,
             take_route: None,
             wingman: false,
+            quick: None,
         }
     }
 
@@ -427,6 +431,9 @@ impl ActiveCampaign {
 
     /// Saves the campaign (alone or as the listen server).
     pub fn save(&self) {
+        if self.quick.is_some() {
+            return;
+        }
         if let Some(h) = &self.host
             && let Err(e) = save::save(&self.name, &h.state)
         {
@@ -501,11 +508,31 @@ fn pilot_name() -> String {
 pub fn from_args(app: &mut App) {
     let args: Vec<String> = std::env::args().collect();
     let get = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
-    let Some(name) = get("--campaign") else { return };
+    let quick_station = quick::from_args();
+    let name = get("--campaign").or_else(|| quick_station.map(|q| q.name().to_string()));
+    let Some(name) = name else { return };
     let data = MissionData::load().expect("mission data");
     let tables = crate::flight::SimTables::load();
-    let rules =
-        rules_of(&crate::settings::Settings::from_args(), args.iter().any(|a| a == "--lockheed"));
+    let settings = crate::settings::Settings::from_args();
+    let rules = rules_of(&settings, args.iter().any(|a| a == "--lockheed"));
+    // A quick air defence mission: a campaign of its own, never saved.
+    if let Some(station) = quick_station {
+        let code = get("--theater").unwrap_or_else(|| "central_europe".into()).to_ascii_lowercase();
+        let c = quick::campaign(
+            station,
+            &code,
+            get("--roe").and_then(|s| s.parse().ok()).unwrap_or(1),
+            get("--opponents").and_then(|s| s.parse().ok()).unwrap_or(1),
+            get("--start-hour").and_then(|s| s.parse().ok()),
+            &settings,
+            &data,
+        );
+        match c {
+            Ok(c) => enter(app, c, &tables),
+            Err(e) => warn!("quick mission: {e:#}"),
+        }
+        return;
+    }
     let saved = save::load(&name).unwrap_or_else(|e| {
         warn!("campaign {name}: {e:#}");
         None
@@ -536,13 +563,18 @@ pub fn from_args(app: &mut App) {
             return;
         }
     };
+    enter(app, c, &tables);
+}
+
+/// Straight into a campaign's flight session at startup.
+fn enter(app: &mut App, c: ActiveCampaign, tables: &crate::flight::SimTables) {
     let m = c.mission.clone();
     let mut setup = crate::mission::setup_from_mission(&m, &tables.start_dir);
     setup.freecam = false;
     app.insert_resource(setup)
         .insert_resource(PlannedRoute::of(&m))
         .insert_resource(ActiveMission(m))
-        .insert_resource(data)
+        .insert_resource(MissionData::load().expect("mission data"))
         .insert_resource(c)
         .insert_state(AppState::Flight);
 }
@@ -1137,6 +1169,8 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             c.actions.push(Action::Station(StationCmd::Man { unit: k as u16 }));
         }
     }
+    let quick = quick::frame(c, &mut s, dt);
+    handle(c, &mut s, quick);
     let events = match c.role {
         Role::Client => client_frame(c, &mut s, dt),
         Role::Local | Role::Host => host_frame(c, &mut s, dt),

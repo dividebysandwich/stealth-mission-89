@@ -105,6 +105,18 @@ kind-drone-defense = Obrona przed dronami
         Tylko Ukraina, Zatoka Fińska i przesmyk suwalski
         Zatrzymać falę dronów uderzeniowych Geran, zanim trafi w miasto lub elektrownię jądrową
         Następnie zbombardować ich miejsce startu
+quick-patriot = Bateria Patriot
+    .facts =
+        Obsadź konsolę baterii Patriot
+        Wrogie samoloty szturmowe atakują lotnisko, którego broni
+quick-gepard = Gepard
+    .facts =
+        Obsadź działo przeciwlotnicze Gepard
+        Śmigłowce, samoloty i drony uderzeniowe atakują lotnisko, którego broni
+quick-drones = Centrum dowodzenia dronami
+    .facts =
+        Steruj dronami rozpoznawczymi, uderzeniowymi i przechwytującymi z frontu
+        Znajdź i zniszcz pobliskie działa i zestawy przeciwlotnicze wroga
 
 ## Przeciwnicy
 

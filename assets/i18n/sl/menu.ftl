@@ -105,6 +105,18 @@ kind-drone-defense = Obramba pred droni
         Samo Ukrajina, Finski zaliv in suwałški koridor
         Ustavite val napadalnih dronov Geran, preden zadane mesto ali jedrsko elektrarno
         Nato bombardirajte njihovo izstrelišče
+quick-patriot = Baterija Patriot
+    .facts =
+        Prevzemi konzolo baterije Patriot
+        Sovražna jurišna letala napadajo letališče, ki ga varuje
+quick-gepard = Gepard
+    .facts =
+        Prevzemi protiletalski top Gepard
+        Helikopterji, letala in jurišni droni napadajo letališče, ki ga varuje
+quick-drones = Poveljniški center dronov
+    .facts =
+        Upravljaj izvidniške, jurišne in prestrezniške drone s fronte
+        Poišči in uniči sovražne topove in rakete zemlja-zrak v bližini
 
 ## Nasprotniki
 

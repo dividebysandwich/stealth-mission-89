@@ -105,6 +105,18 @@ kind-drone-defense = Défense anti-drones
         Ukraine, golfe de Finlande et trouée de Suwałki uniquement
         Arrêter une vague de drones d'attaque Geran avant qu'elle ne frappe une ville ou une centrale nucléaire
         Puis bombarder leur site de lancement
+quick-patriot = Batterie Patriot
+    .facts =
+        Prenez la console d'une batterie Patriot
+        Des avions d'attaque ennemis visent l'aérodrome qu'elle protège
+quick-gepard = Gepard
+    .facts =
+        Prenez un char antiaérien Gepard
+        Hélicoptères, avions et drones d'attaque visent l'aérodrome qu'il protège
+quick-drones = Centre de commandement de drones
+    .facts =
+        Pilotez des drones de reconnaissance, d'attaque et d'interception depuis le front
+        Trouvez et détruisez les canons et SAM ennemis proches
 
 ## Adversaires
 

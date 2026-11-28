@@ -105,6 +105,18 @@ kind-drone-defense = Aizsardzība pret droniem
         Tikai Ukraina, Somu līcis un Suvalku koridors
         Apturēt Geran triecienu dronu vilni, pirms tas trāpa pilsētai vai atomelektrostacijai
         Pēc tam sabombardēt to palaišanas vietu
+quick-patriot = Patriot baterija
+    .facts =
+        Ieņem Patriot baterijas pulti
+        Ienaidnieka uzbrukuma lidmašīnas uzbrūk lidlaukam, ko tā sargā
+quick-gepard = Gepard
+    .facts =
+        Ieņem Gepard pretgaisa lielgabalu
+        Helikopteri, lidmašīnas un uzbrukuma droni uzbrūk lidlaukam, ko tas sargā
+quick-drones = Dronu komandcentrs
+    .facts =
+        Vadi izlūkošanas, uzbrukuma un pārtvērēju dronus no frontes
+        Atrodi un iznīcini tuvumā esošos ienaidnieka lielgabalus un ZRK
 
 ## Pretinieki
 

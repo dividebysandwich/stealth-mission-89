@@ -105,6 +105,18 @@ kind-drone-defense = Pertahanan drone
         Hanya Ukraina, Teluk Finlandia, dan Celah Suwałki
         Hentikan gelombang drone serang Geran sebelum menghantam kota atau pembangkit nuklir
         Lalu bom lokasi peluncurannya
+quick-patriot = Baterai Patriot
+    .facts =
+        Awaki konsol baterai Patriot
+        Pesawat serang musuh menyerang lapangan udara yang dijaganya
+quick-gepard = Gepard
+    .facts =
+        Awaki meriam antipesawat Gepard
+        Helikopter, pesawat, dan drone serang menyerang lapangan udara yang dijaganya
+quick-drones = Pusat komando drone
+    .facts =
+        Terbangkan drone pengintai, serang, dan pencegat dari garis depan
+        Temukan dan hancurkan meriam dan SAM musuh di dekatnya
 
 ## Lawan
 

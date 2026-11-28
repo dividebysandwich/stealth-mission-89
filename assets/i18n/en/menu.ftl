@@ -105,6 +105,18 @@ kind-drone-defense = Drone defense
         Ukraine, Gulf of Finland and Suwałki Gap only
         Stop a wave of Geran attack drones before it hits a city or a nuclear plant
         Then bomb their launch site
+quick-patriot = Patriot battery
+    .facts =
+        Man a Patriot battery's console
+        Enemy strike aircraft come at the airfield it guards
+quick-gepard = Gepard
+    .facts =
+        Man a Gepard anti-aircraft gun
+        Helicopters, aircraft and attack drones come at the airfield it guards
+quick-drones = Drone command center
+    .facts =
+        Fly reconnaissance, attack and interceptor drones from the front
+        Find and destroy the enemy's guns and SAMs nearby
 
 ## Opponents
 

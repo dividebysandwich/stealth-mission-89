@@ -105,6 +105,18 @@ kind-drone-defense = Droneverdediging
         Alleen Oekraïne, Finse Golf en Suwałki-corridor
         Stop een golf Geran-aanvalsdrones voor ze een stad of een kerncentrale treffen
         Bombardeer daarna hun lanceerlocatie
+quick-patriot = Patriot-batterij
+    .facts =
+        Bemand de console van een Patriot-batterij
+        Vijandelijke aanvalsvliegtuigen komen op het vliegveld af dat zij beschermt
+quick-gepard = Gepard
+    .facts =
+        Bemand een Gepard-luchtafweertank
+        Helikopters, vliegtuigen en aanvalsdrones komen op het vliegveld af dat hij beschermt
+quick-drones = Dronecommandocentrum
+    .facts =
+        Vlieg verkennings-, aanvals- en onderscheppingsdrones vanaf het front
+        Vind en vernietig vijandelijk luchtafweergeschut en SAM's in de buurt
 
 ## Tegenstanders
 

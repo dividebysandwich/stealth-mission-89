@@ -105,6 +105,18 @@ kind-drone-defense = Droonitõrje
         Ainult Ukraina, Soome laht ja Suwałki koridor
         Peata Geran rünnakudroonide laine enne, kui see tabab linna või tuumajaama
         Seejärel pommita nende stardikohta
+quick-patriot = Patriot-patarei
+    .facts =
+        Võta üle Patriot-patarei pult
+        Vaenlase ründelennukid tulevad lennuvälja kallale, mida see kaitseb
+quick-gepard = Gepard
+    .facts =
+        Võta üle Gepardi õhutõrjekahur
+        Kopterid, lennukid ja ründedroonid tulevad lennuvälja kallale, mida see kaitseb
+quick-drones = Droonide juhtimiskeskus
+    .facts =
+        Juhi luure-, ründe- ja püüdurdroone rindelt
+        Leia ja hävita lähedal vaenlase kahurid ja õhutõrjeraketid
 
 ## Vastased
 

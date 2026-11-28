@@ -105,6 +105,18 @@ kind-drone-defense = Dronų gynyba
         Tik Ukraina, Suomijos įlanka ir Suvalkų koridorius
         Sustabdykite Geran atakos dronų bangą, kol ji nepasiekė miesto ar atominės elektrinės
         Paskui subombarduokite jų paleidimo vietą
+quick-patriot = Patriot baterija
+    .facts =
+        Užimk Patriot baterijos pultą
+        Priešo atakos lėktuvai puola aerodromą, kurį ji saugo
+quick-gepard = Gepard
+    .facts =
+        Užimk Gepard priešlėktuvinį pabūklą
+        Sraigtasparniai, lėktuvai ir atakos dronai puola aerodromą, kurį jis saugo
+quick-drones = Dronų vadavietė
+    .facts =
+        Valdyk žvalgybos, atakos ir perėmimo dronus iš fronto
+        Surask ir sunaikink netoliese priešo pabūklus ir ZRK
 
 ## Priešininkai
 

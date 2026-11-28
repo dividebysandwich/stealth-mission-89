@@ -105,6 +105,18 @@ kind-drone-defense = Apărare antidronă
         Doar Ucraina, Golful Finic și coridorul Suwałki
         Opriți un val de drone de atac Geran înainte să lovească un oraș sau o centrală nucleară
         Apoi bombardați baza lor de lansare
+quick-patriot = Baterie Patriot
+    .facts =
+        Preia consola unei baterii Patriot
+        Avioane de atac inamice vin asupra aerodromului pe care îl apără
+quick-gepard = Gepard
+    .facts =
+        Preia un tun antiaerian Gepard
+        Elicoptere, avioane și drone de atac vin asupra aerodromului pe care îl apără
+quick-drones = Centru de comandă drone
+    .facts =
+        Pilotează drone de recunoaștere, atac și interceptare de pe front
+        Găsește și distruge tunurile și rachetele sol-aer inamice din apropiere
 
 ## Adversari
 
