@@ -295,6 +295,11 @@ aircraft-f14 =
         Bāzeskuģa flotes aizsardzības iznīcinātājs, divi apkalpes locekļi viens aiz otra
         Mach 1,9, mainīgas bultveidības spārni, Phoenix raķetes
         Analoga kabīne, RIO radara ekrāni
+aircraft-f111 =
+    .facts =
+        Tāla darbības rādiusa zemlidojuma trieciena lidmašīna, divi apkalpes locekļi blakus
+        2 Mahi, maināmas ģeometrijas spārni, reljefa sekošanas radars
+        Pave Tack konteiners, analogā kabīne ar diviem MFD
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus

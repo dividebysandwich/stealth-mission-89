@@ -899,7 +899,7 @@ impl AvionicsState {
             && (f != Format::Mad || self.aircraft.seahawk())
             && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
             && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
-            && (f != Format::Tf || self.aircraft == crate::aircraft::AircraftKind::Tornado)
+            && (f != Format::Tf || self.aircraft.strike_systems())
     }
 
     /// F3: the left MFD's next map format (HSD, MAP, HARM, FCR, GM) along its bottom row, one

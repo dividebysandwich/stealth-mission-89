@@ -826,6 +826,10 @@ pub struct Airframe {
     /// The F-14B Tomcat (external stores, as the F-16): its wings swing back with its speed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tomcat: bool,
+    /// The F-111F Aardvark, set together with `tornado` (whose low-level flying, heavy stores
+    /// and second seat it shares): only its look differs from the Tornado's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
 }
 
 /// Landing option.
@@ -913,6 +917,9 @@ pub struct SimOptions {
     /// it sweeps them ([`PlayerState::sweep`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tomcat: bool,
+    /// The aircraft is the F-111F Aardvark (with `tornado`): seen as one by the other pilots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -971,6 +978,7 @@ impl Default for SimOptions {
             growler: false,
             intruder: false,
             tomcat: false,
+            aardvark: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

@@ -869,7 +869,7 @@ fn reset_mfd(
     if settings.aircraft.seahawk() {
         av.seahawk_start();
     }
-    if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+    if settings.aircraft.strike_systems() {
         av.tornado_start();
     }
     *state = MfdState {
@@ -952,7 +952,7 @@ fn mfd_keys(
         if settings.aircraft.seahawk() {
             state.av.seahawk_start();
         }
-        if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+        if settings.aircraft.strike_systems() {
             state.av.tornado_start();
         }
     }

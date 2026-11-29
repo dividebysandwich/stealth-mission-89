@@ -295,6 +295,11 @@ aircraft-f14 =
         Caza embarcado de defensa de flota, dos tripulantes en tándem
         Mach 1,9, alas de geometría variable, misiles Phoenix
         Cabina analógica, las pantallas de radar del RIO
+aircraft-f111 =
+    .facts =
+        Avión de ataque de largo alcance a baja cota, dos tripulantes lado a lado
+        Mach 2, alas de geometría variable, radar de seguimiento del terreno
+        Pod Pave Tack, cabina analógica con dos MFD
 aircraft-a6 =
     .facts =
         Avión de ataque embarcado todo tiempo, dos tripulantes lado a lado

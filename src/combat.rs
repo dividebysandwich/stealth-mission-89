@@ -368,7 +368,9 @@ fn start_combat(
     let external_stores = !settings.aircraft.spec().bomb_bay;
     let helicopter = settings.aircraft.spec().helicopter;
     let gunship = settings.aircraft.spec().turret;
-    let tornado = settings.aircraft == crate::aircraft::AircraftKind::Tornado;
+    // (The F-111 flies as the Tornado in the simulation: low under the radars, two seats.)
+    let aardvark = settings.aircraft == crate::aircraft::AircraftKind::F111;
+    let tornado = aardvark || settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     let a10 = settings.aircraft == crate::aircraft::AircraftKind::A10;
     let comanche = settings.aircraft == crate::aircraft::AircraftKind::RAH66;
     let harrier = settings.aircraft == crate::aircraft::AircraftKind::AV8B;
@@ -407,6 +409,7 @@ fn start_combat(
             growler,
             intruder,
             tomcat,
+            aardvark,
             ..c.rules.sim_options()
         },
         None => SimOptions {
@@ -430,6 +433,7 @@ fn start_combat(
             growler,
             intruder,
             tomcat,
+            aardvark,
             realistic_damage: settings.realistic_damage,
             realistic_guidance: settings.realistic_guidance,
             realistic_ai_flight: settings.realistic_ai_flight,
@@ -1329,6 +1333,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "AH-1Z"
     } else if p.helicopter {
         "UH-60A"
+    } else if p.aardvark {
+        "F-111F"
     } else if p.tornado {
         "Tornado"
     } else if p.a10 {

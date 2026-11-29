@@ -139,6 +139,7 @@ fn swing_wing_of(model: i32) -> Option<crate::flight::modern::SwingWing> {
     let kind = match model {
         5 => AircraftKind::F14,
         45 => AircraftKind::Tornado,
+        29 => AircraftKind::F111,
         _ => return None,
     };
     kind.spec().flight().aero.swing_wing
@@ -2369,7 +2370,7 @@ pub(crate) fn sync_remote_pilots(
                 let gear = if p.gear_up && !p.on_ground { 0 } else { 3 };
                 // (The A-6's slot 28 group is its TRIM pod, the F-14's its LANTIRN pod: on every
                 // flown one, stores or not.)
-                let hung = loads.is_some() || p.intruder || p.tomcat;
+                let hung = loads.is_some() || p.intruder || p.tomcat || p.aardvark;
                 let v = [
                     (5, (gear != 0) as i16),
                     (6, gear - 1),
@@ -2389,7 +2390,7 @@ pub(crate) fn sync_remote_pilots(
                 if let Some(w) = spec.swing_wing.then(|| spec.flight().aero.swing_wing).flatten() {
                     let (_, sound) = crate::flight::modern::atmosphere(p.view.alt as f32);
                     let mach = p.view.knots as f32 * 27.0 / 16.0 / sound;
-                    let at = if p.tomcat {
+                    let at = if p.tomcat || p.aardvark {
                         p.sweep as f32 / 255.0
                     } else {
                         w.scheduled(mach, !p.gear_up || p.on_ground)

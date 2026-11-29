@@ -295,6 +295,11 @@ aircraft-f14 =
         Caccia imbarcato per la difesa della flotta, due membri d'equipaggio in tandem
         Mach 1,9, ali a geometria variabile, missili Phoenix
         Cabina analogica, gli schermi radar del RIO
+aircraft-f111 =
+    .facts =
+        Aereo d'attacco a lungo raggio a bassa quota, due uomini affiancati
+        Mach 2, ali a geometria variabile, radar per il volo radente
+        Pod Pave Tack, cabina analogica con due MFD
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati

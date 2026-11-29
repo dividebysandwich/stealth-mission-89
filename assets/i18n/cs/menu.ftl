@@ -295,6 +295,11 @@ aircraft-f14 =
         Palubní stíhač pro obranu flotily, dva členové posádky za sebou
         Mach 1,9, křídla s měnitelnou geometrií, střely Phoenix
         Analogový kokpit, radarové obrazovky RIO
+aircraft-f111 =
+    .facts =
+        Dálkový úderný letoun pro malé výšky, dvoučlenná posádka vedle sebe
+        Mach 2, měnitelná geometrie křídel, radar pro sledování terénu
+        Kontejner Pave Tack, analogový kokpit se dvěma MFD
 aircraft-a6 =
     .facts =
         Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe

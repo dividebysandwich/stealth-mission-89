@@ -30,6 +30,8 @@ pub const MH60R: i32 = 52;
 pub const A6: i32 = 24;
 /// The F-14B Tomcat: the blue F-14 (units.ron `f14_blue`), flown by players too.
 pub const F14: i32 = 12;
+/// The F-111F Aardvark: the AI's EF-111 (units.ron `ef111`), flown by players too.
+pub const F111: i32 = 26;
 
 /// The other side's ground units this close to a CAS flight's point are its targets (map
 /// units, 5 km).

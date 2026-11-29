@@ -295,6 +295,11 @@ aircraft-f14 =
         Pesawat tempur kapal induk untuk pertahanan armada, dua awak bertandem
         Mach 1,9, sayap ayun, rudal Phoenix
         Kokpit analog, layar radar RIO
+aircraft-f111 =
+    .facts =
+        Pesawat serang jarak jauh terbang rendah, dua awak berdampingan
+        Mach 2, sayap ayun, radar pengikut medan
+        Pod Pave Tack, kokpit analog dengan dua MFD
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

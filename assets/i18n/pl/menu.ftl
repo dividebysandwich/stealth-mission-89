@@ -295,6 +295,11 @@ aircraft-f14 =
         Pokładowy myśliwiec obrony floty, dwóch członków załogi w tandemie
         Mach 1,9, skrzydła o zmiennej geometrii, pociski Phoenix
         Analogowy kokpit, ekrany radaru RIO
+aircraft-f111 =
+    .facts =
+        Samolot uderzeniowy dalekiego zasięgu do lotów na małej wysokości, dwuosobowa załoga obok siebie
+        Mach 2, skrzydła o zmiennej geometrii, radar śledzenia rzeźby terenu
+        Zasobnik Pave Tack, analogowy kokpit z dwoma MFD
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

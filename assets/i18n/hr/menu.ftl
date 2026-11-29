@@ -295,6 +295,11 @@ aircraft-f14 =
         Palubni lovac za obranu flote, dva člana posade u tandemu
         Mach 1,9, krila promjenjive geometrije, projektili Phoenix
         Analogni kokpit, radarski zasloni RIO-a
+aircraft-f111 =
+    .facts =
+        Jurišni zrakoplov velikog dometa za niski let, dva člana posade jedan do drugoga
+        Mach 2, krila promjenjive strijele, radar za praćenje terena
+        Kontejner Pave Tack, analogna kabina s dva MFD-a
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga

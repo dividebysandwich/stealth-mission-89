@@ -295,6 +295,11 @@ aircraft-f14 =
         Vlootverdedigingsjager van de vliegdekschepen, twee bemanningsleden achter elkaar
         Mach 1,9, zwenkvleugels, Phoenix-raketten
         Analoge cockpit, de radarschermen van de RIO
+aircraft-f111 =
+    .facts =
+        Langeafstands-aanvalsvliegtuig voor laagvliegen, twee man naast elkaar
+        Mach 2, zwenkvleugels, terreinvolgradar
+        Pave Tack-pod, analoge cockpit met twee MFD's
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

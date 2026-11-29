@@ -295,6 +295,11 @@ aircraft-f14 =
         Hordozóalapú flottavédelmi vadászgép, két fős személyzet egymás mögött
         1,9 Mach, változtatható nyilazású szárny, Phoenix rakéták
         Analóg pilótafülke, a RIO radarképernyői
+aircraft-f111 =
+    .facts =
+        Nagy hatótávolságú, mélyrepülő csapásmérő gép, kétfős személyzet egymás mellett
+        Mach 2, változtatható nyilazású szárny, terepkövető radar
+        Pave Tack konténer, analóg pilótafülke két MFD-vel
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

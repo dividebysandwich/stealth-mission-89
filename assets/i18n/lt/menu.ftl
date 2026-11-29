@@ -295,6 +295,11 @@ aircraft-f14 =
         Lėktuvnešio laivyno gynybos naikintuvas, dviejų narių įgula vienas už kito
         Mach 1,9, kintamo strėliškumo sparnai, Phoenix raketos
         Analoginė kabina, RIO radaro ekranai
+aircraft-f111 =
+    .facts =
+        Tolimojo nuotolio žemo skrydžio smogiamasis lėktuvas, du įgulos nariai greta
+        2 Machai, keičiamos strėlės sparnai, reljefo sekimo radaras
+        „Pave Tack“ konteineris, analoginė kabina su dviem MFD
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

@@ -595,6 +595,7 @@ impl Sim {
             growler: self.pl.growler,
             intruder: self.pl.intruder,
             tomcat: self.pl.tomcat,
+            aardvark: self.pl.aardvark,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -628,6 +629,7 @@ impl Sim {
             growler,
             intruder,
             tomcat,
+            aardvark,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -659,6 +661,7 @@ impl Sim {
         self.pl.growler = growler;
         self.pl.intruder = intruder;
         self.pl.tomcat = tomcat;
+        self.pl.aardvark = aardvark;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;
@@ -1952,8 +1955,10 @@ impl Sim {
                     || self.cruise_missile(i)
                 {
                     Some(HELO_SAM_REACH)
-                } else if self.flights[i].spec == crate::ai_missions::TORNADO
-                    || self.campaign_flight(i).is_some_and(|f| {
+                } else if matches!(
+                    self.flights[i].spec,
+                    crate::ai_missions::TORNADO | crate::ai_missions::F111
+                ) || self.campaign_flight(i).is_some_and(|f| {
                         // A cargo aircraft flies its approach low, as the strike aircraft.
                         matches!(f.role, Role::Strike | Role::Recon | Role::Transport)
                             && !f.kamikaze

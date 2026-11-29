@@ -478,6 +478,7 @@ impl Sim {
         let growler = opts.growler;
         let intruder = opts.intruder;
         let tomcat = opts.tomcat;
+        let aardvark = opts.aardvark;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -534,6 +535,7 @@ impl Sim {
                 growler,
                 intruder,
                 tomcat,
+                aardvark,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],
@@ -1441,6 +1443,7 @@ impl Sim {
             && !self.pl.galaxy
             && !self.pl.spectre
             && !self.pl.intruder
+            && !self.pl.aardvark
             && (!self.pl.helicopter
                 || self.pl.gunship
                 || self.pl.bays.iter().any(|b| self.gun_pod(b.0)))

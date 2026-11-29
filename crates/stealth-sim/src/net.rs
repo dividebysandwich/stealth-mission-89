@@ -86,6 +86,10 @@ pub struct RemotePilot {
     pub tomcat: bool,
     #[serde(default)]
     pub sweep: u8,
+    /// The F-111F Aardvark (with `external_stores` and `tornado`, whose low-level flying and
+    /// second seat it shares); its wings' sweep in `sweep` too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -176,7 +180,7 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.growler as u8) << 6
                 | (p.intruder as u8) << 7,
             p.catapult,
-            p.tomcat as u8,
+            p.tomcat as u8 | (p.aardvark as u8) << 1,
             p.sweep,
         )
     }
@@ -255,6 +259,7 @@ impl From<RemoteWire> for RemotePilot {
             growler: kinds & 64 != 0,
             intruder: kinds & 128 != 0,
             tomcat: kinds2 & 1 != 0,
+            aardvark: kinds2 & 2 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -489,7 +494,8 @@ impl Sim {
                     growler: p.growler,
                     intruder: p.intruder,
                     tomcat: p.tomcat,
-                    sweep: if p.tomcat { p.last_input.sweep } else { 0 },
+                    aardvark: p.aardvark,
+                    sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,
                     burning: p.fire_frames > 0 || p.breakup_frames > 0,

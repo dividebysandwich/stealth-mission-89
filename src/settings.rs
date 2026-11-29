@@ -405,8 +405,10 @@ impl Settings {
         match self.aircraft {
             AircraftKind::F14 if self.gunner_seat().is_some() => F14_RIO_DESK_VIEW,
             AircraftKind::F14 => F14_DESK_VIEW,
-            AircraftKind::Tornado if self.gunner_seat().is_some() => TORNADO_WSO_DESK_VIEW,
-            AircraftKind::Tornado => TORNADO_DESK_VIEW,
+            AircraftKind::Tornado | AircraftKind::F111 if self.gunner_seat().is_some() => {
+                TORNADO_WSO_DESK_VIEW
+            }
+            AircraftKind::Tornado | AircraftKind::F111 => TORNADO_DESK_VIEW,
             AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
             _ => DeskView::default(),
         }

@@ -295,6 +295,11 @@ aircraft-f14 =
         Lentotukialuksen laivastonpuolustushävittäjä, kaksi miehistön jäsentä peräkkäin
         Mach 1,9, kääntösiivet, Phoenix-ohjukset
         Analoginen ohjaamo, RIO:n tutkanäytöt
+aircraft-f111 =
+    .facts =
+        Pitkän kantaman matalalentorynnäkkökone, kaksi miestä rinnakkain
+        Mach 2, kääntyvät siivet, maastonseurantatutka
+        Pave Tack -säiliö, analoginen ohjaamo ja kaksi MFD:tä
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain

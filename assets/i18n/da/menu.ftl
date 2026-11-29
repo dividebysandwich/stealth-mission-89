@@ -295,6 +295,11 @@ aircraft-f14 =
         Hangarskibsjager til flådeforsvar, to besætningsmedlemmer i tandem
         Mach 1,9, svingvinger, Phoenix-missiler
         Analogt cockpit, RIO'ens radarskærme
+aircraft-f111 =
+    .facts =
+        Langtrækkende angrebsfly til lav højde, to mand side om side
+        Mach 2, svingvinger, terrænfølgeradar
+        Pave Tack-pod, analogt cockpit med to MFD'er
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

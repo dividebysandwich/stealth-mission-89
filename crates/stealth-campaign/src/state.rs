@@ -63,6 +63,9 @@ pub enum Aircraft {
     /// The F-14B Tomcat: the carriers' long-range fighter with its swing wings, the Phoenix
     /// and, as the "Bombcat", the LANTIRN pod and bombs.
     F14,
+    /// The F-111F Aardvark: the long-range swing-wing strike aircraft, low and fast under the
+    /// radars behind its terrain following radar, the Pave Tack pod in its bay.
+    F111,
 }
 
 impl Aircraft {
@@ -87,6 +90,7 @@ impl Aircraft {
             Aircraft::EA18G => "EA-18G",
             Aircraft::A6 => "A-6C",
             Aircraft::F14 => "F-14B",
+            Aircraft::F111 => "F-111F",
         }
     }
 
@@ -127,6 +131,7 @@ impl Aircraft {
                 | Aircraft::A6
                 | Aircraft::F14
                 | Aircraft::Tornado
+                | Aircraft::F111
         )
     }
 
@@ -374,10 +379,12 @@ impl MissionKind {
         use Aircraft::*;
         match self {
             MissionKind::Recon | MissionKind::Strike => {
-                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14]
+                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111]
             }
             MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6],
-            MissionKind::Interdiction => &[F117, Tornado, F16, A10, F22, FA18E, A6, F14],
+            MissionKind::Interdiction => {
+                &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14]
+            }
             MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6],
             MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => &[F16, F22, FA18E, F14],
             MissionKind::Intercept => &[F16, F22, FA18E, F14, AH1Z, AH64, RAH66, OH58],

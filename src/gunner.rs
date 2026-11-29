@@ -306,7 +306,7 @@ fn console(
     mfd.modern = true;
     // The Tornado's weapon systems officer picks his sensor of interest himself (the ground
     // map, the air-to-air radar, the pod): the hand controller slews whichever it is.
-    let own_soi = cockpit && settings.aircraft == crate::aircraft::AircraftKind::Tornado;
+    let own_soi = cockpit && settings.aircraft.strike_systems();
     // On the console's screen, the AH-64 gunner's TEDAC (his third, centre display), else the
     // gunner's right MFD.
     if !own_soi {
@@ -488,6 +488,7 @@ fn orbit(
             | crate::aircraft::AircraftKind::A6
             | crate::aircraft::AircraftKind::F14
             | crate::aircraft::AircraftKind::Tornado
+            | crate::aircraft::AircraftKind::F111
     ) {
         // (Also when the pilot had engaged the autopilot himself: the speed is set here.)
         if !state.cruising || !a.autopilot() {

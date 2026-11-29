@@ -295,6 +295,11 @@ aircraft-f14 =
         Avion de vânătoare îmbarcat pentru apărarea flotei, doi membri ai echipajului în tandem
         Mach 1,9, aripi cu geometrie variabilă, rachete Phoenix
         Carlingă analogică, ecranele radar ale RIO
+aircraft-f111 =
+    .facts =
+        Avion de atac cu rază lungă la joasă înălțime, doi oameni alături
+        Mach 2, aripi cu geometrie variabilă, radar de urmărire a terenului
+        Container Pave Tack, carlingă analogică cu două MFD-uri
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături

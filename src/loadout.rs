@@ -1332,7 +1332,6 @@ static F14_STATIONS: [Hardpoint; 10] = [
 const F111_WING: [u8; 14] = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, CBU105, MK83, MK84];
 /// The F-111F's stations: the four pivoting pylons under the outer wings (3, 4, 5, 6), the
 /// Sidewinder rails on the outer pylons' outboard sides (3A, 6A).
-#[allow(dead_code)]
 static F111_STATIONS: [Hardpoint; 6] = [
     pylon("hardpoint-f111-3a-left-rail", "3A", -5.40, 14.07, Some(5), &F14_RAIL),
     pylon("hardpoint-f111-3-left-outer-wing", "3", -5.10, 14.07, Some(4), &F111_WING),
@@ -1467,6 +1466,54 @@ const A6_OUTLINE: &[(f32, f32)] = &[
     (-0.66, 0.66),
     (-0.28, 0.12),
 ];
+/// aircraft_029 (tools/models/aircraft.py `f111`) seen from above, its wings forward: half span
+/// 9.48 m, length 23.66 m.
+const F111_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.00, 0.76),
+    (0.26, 1.52),
+    (0.60, 3.54),
+    (0.78, 5.76),
+    (0.82, 7.80),
+    (2.44, 12.26),
+    (9.22, 14.22),
+    (9.48, 14.46),
+    (9.48, 15.68),
+    (1.80, 15.38),
+    (1.66, 17.48),
+    (4.46, 21.88),
+    (3.48, 22.56),
+    (1.94, 22.14),
+    (1.72, 22.14),
+    (1.70, 22.26),
+    (1.40, 22.26),
+    (1.38, 21.66),
+    (0.30, 21.66),
+    (0.20, 23.30),
+    (0.00, 23.66),
+    (-0.20, 23.30),
+    (-0.30, 21.66),
+    (-1.38, 21.66),
+    (-1.40, 22.26),
+    (-1.70, 22.26),
+    (-1.72, 22.14),
+    (-1.94, 22.14),
+    (-3.48, 22.56),
+    (-4.46, 21.88),
+    (-1.66, 17.48),
+    (-1.80, 15.38),
+    (-9.48, 15.68),
+    (-9.48, 14.46),
+    (-9.22, 14.22),
+    (-2.44, 12.26),
+    (-0.82, 7.80),
+    (-0.78, 5.76),
+    (-0.60, 3.54),
+    (-0.26, 1.52),
+    (-0.00, 0.76),
+];
+static F111_LAYOUT: Layout =
+    Layout { outline: F111_OUTLINE, half_span: 9.48, length: 23.66, hardpoints: &F111_STATIONS };
 static A6_LAYOUT: Layout =
     Layout { outline: A6_OUTLINE, half_span: 8.12, length: 16.36, hardpoints: &A6_STATIONS };
 static F14_LAYOUT: Layout =
@@ -1938,6 +1985,7 @@ pub fn layout(aircraft: AircraftKind, realistic: bool) -> &'static Layout {
         AircraftKind::EA18G => &EA18G_LAYOUT,
         AircraftKind::A6 => &A6_LAYOUT,
         AircraftKind::F14 => &F14_LAYOUT,
+        AircraftKind::F111 => &F111_LAYOUT,
         AircraftKind::UH60 => &UH60_LAYOUT,
         AircraftKind::MH60R => &MH60R_LAYOUT,
         AircraftKind::AH1Z => &AH1Z_LAYOUT,
@@ -2170,9 +2218,11 @@ impl PlannedLoadout {
             | AircraftKind::FA18E
             | AircraftKind::A6
             | AircraftKind::Tornado
+            | AircraftKind::F111
             | AircraftKind::A10
             | AircraftKind::AV8B => {
                 let tornado = aircraft == AircraftKind::Tornado;
+                let aardvark = aircraft == AircraftKind::F111;
                 let hornet = aircraft == AircraftKind::FA18E;
                 let intruder = aircraft == AircraftKind::A6;
                 let a10 = aircraft == AircraftKind::A10;
@@ -2211,6 +2261,11 @@ impl PlannedLoadout {
                         17 if a10 => &[3],
                         5 if a10 => &[2, 1],
                         _ if a10 => &[1, 2, 3, 4],
+                        // The F-111's: the Sidewinders on the rails, the tanks outboard, the
+                        // bombs on the inner pylons first.
+                        0 if aardvark => &[0],
+                        17 if aardvark => &[1],
+                        _ if aardvark => &[2, 1],
                         0 if tornado => &[0, 1],
                         0 => &[0, 1, 2],
                         1 if tornado => &[0],

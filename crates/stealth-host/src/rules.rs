@@ -122,6 +122,13 @@ impl Rules {
             Aircraft::Tornado => {
                 Airframe { external_stores: true, tornado: true, ..Airframe::default() }
             }
+            // As the Tornado (low under the radars, the second seat), no cannon.
+            Aircraft::F111 => Airframe {
+                external_stores: true,
+                tornado: true,
+                aardvark: true,
+                ..Airframe::default()
+            },
             Aircraft::A10 => Airframe { external_stores: true, a10: true, ..Airframe::default() },
             Aircraft::AV8B => {
                 Airframe { external_stores: true, harrier: true, ..Airframe::default() }

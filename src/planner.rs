@@ -617,7 +617,7 @@ impl Signature {
         Self {
             rcs,
             comanche: kind == AircraftKind::RAH66,
-            low_level_ft: if kind == AircraftKind::Tornado {
+            low_level_ft: if kind.strike_systems() {
                 stealth_sim::TORNADO_LOW_LEVEL_FT
             } else {
                 stealth_sim::LOW_LEVEL_FT

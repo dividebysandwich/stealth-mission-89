@@ -505,6 +505,62 @@ impl Aero {
         vtol: None,
     };
 
+    /// F-111F Aardvark: two TF30-P-100s (14,560 lb dry, 25,100 lb in afterburner each) against
+    /// 80,000 lb with full internal fuel (32,000 lb), a long slender wing forward (525 ft^2)
+    /// with slats and double-slotted flaps; swept back to 72.5 degrees it is a dart: Mach 1.2
+    /// on the deck, about Mach 2 high up, and a smooth ride through the low-level
+    /// turbulence. The sweep's angles are the leading edge's (16 to 72.5).
+    pub const F111: Aero = Aero {
+        wing_loading: 152.0,
+        dry_weight: 47_500.0,
+        ref_weight: 80_000.0,
+        thrust_ratio: 0.36,
+        ab_thrust_ratio: 0.63,
+        ab_thrust_mach: 1.0,
+        thrust_mach: -0.1,
+        cl_alpha: 5.0,
+        alpha_stall: 0.36,
+        alpha_stall_neg: -0.24,
+        alpha_limit: 0.31,
+        alpha_limit_neg: -0.20,
+        cl_flaps: 1.1,
+        alpha_flaps: 0.04,
+        cd0: 0.024,
+        cd_k: 0.075,
+        cd_sep: 0.5,
+        cl_sep: 1.0,
+        cd_gear: 0.025,
+        cd_flaps: 0.07,
+        cd_speed_brake: 0.10,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.78,
+            peak_mach: 1.05,
+            peak: 0.070,
+            supersonic: 0.038,
+        },
+        n_max: 7.33,
+        n_min: -3.0,
+        roll_rate: 2.4,
+        pitch_rate_max: 0.42,
+        push_rate: 0.5,
+        yaw_rate_max: 0.4,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: Some(SwingWing {
+            forward: 16.0 * std::f32::consts::PI / 180.0,
+            back: 72.5 * std::f32::consts::PI / 180.0,
+            mach: (0.55, 0.92),
+            travel: 8.0,
+            cl_alpha: 2.6,
+            cd_k: 0.26,
+            drag_rise_later: 0.10,
+            wave_drag: 0.60,
+        }),
+        vtol: None,
+    };
+
     pub const TORNADO: Aero = Aero {
         wing_loading: 147.0,
         dry_weight: 31_000.0,

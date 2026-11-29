@@ -295,6 +295,11 @@ aircraft-f14 =
         Trodaire iompróra chun an cabhlach a chosaint, beirt foirne i ndiaidh a chéile
         Mach 1.9, sciatháin luascacha, diúracáin Phoenix
         Cockpit analógach, scáileáin radair an RIO
+aircraft-f111 =
+    .facts =
+        Aerárthach ionsaithe fadraoin ísealeitilte, beirt chriú taobh le taobh
+        Mach 2, sciatháin luascacha, radar leanúna tír-raoin
+        Pod Pave Tack, cábán analógach le dhá MFD
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh

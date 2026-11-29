@@ -295,6 +295,11 @@ aircraft-f14 =
         Carrier fleet defence fighter, two crew in tandem
         Mach 1.9, swing wings, Phoenix missiles
         Analog cockpit, the RIO's radar scopes
+aircraft-f111 =
+    .facts =
+        Long-range low-level strike aircraft, two crew side by side
+        Mach 2, swing wings, terrain following radar
+        Pave Tack pod, analog cockpit with two MFDs
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

@@ -14,7 +14,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 77;
+pub const PROTOCOL: u16 = 78;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -588,6 +588,7 @@ mod tests {
             growler: false,
             intruder: false,
             tomcat: false,
+            aardvark: false,
             sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
@@ -732,6 +733,17 @@ mod tests {
             ..i
         };
         let w = WorldFast { pilots: vec![t.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t.clone()]);
+        // The F-111F's (the Tornado's flag with it), its wings swept back, its six stations.
+        let a = RemotePilot {
+            tomcat: false,
+            tornado: true,
+            aardvark: true,
+            sweep: 255,
+            stores: vec![(0, 1), (34, 1), (6, 2), (6, 2), (34, 1), (0, 1)],
+            ..t
+        };
+        let w = WorldFast { pilots: vec![a.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![a]);
     }
 }

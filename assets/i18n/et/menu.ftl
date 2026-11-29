@@ -295,6 +295,11 @@ aircraft-f14 =
         Lennukikandja laevastikukaitse hävitaja, kaks meeskonnaliiget järjestikku
         Mach 1,9, muutuva noolsusega tiivad, Phoenixi raketid
         Analoogkokpit, RIO radariekraanid
+aircraft-f111 =
+    .facts =
+        Kaugmaa madallennu-ründelennuk, kaks meeskonnaliiget kõrvuti
+        Mach 2, muudetava noolsusega tiivad, maastikujälgimisradar
+        Pave Tacki konteiner, analoogkabiin kahe MFD-ga
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

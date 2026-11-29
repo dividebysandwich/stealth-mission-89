@@ -30,6 +30,7 @@ pub enum AircraftKind {
     EA18G,
     A6,
     F14,
+    F111,
 }
 
 /// The exterior model drawn from the cockpit: without its canopy glass, and without the parts
@@ -323,6 +324,7 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
         27 => Some(A6_LIFT - RUNWAY_Y),
         5 => Some(F14_LIFT - RUNWAY_Y),
+        29 => Some(F111_LIFT - RUNWAY_Y),
         30 => Some(C5_LIFT - RUNWAY_Y),
         76 => Some(C130_LIFT - RUNWAY_Y),
         24 => Some(F117_LIFT - RUNWAY_Y),
@@ -353,6 +355,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
+        29 => f111_point(0.0, 6.60, -0.62) - Vec3::Y * F111_LIFT,
         30 => c5_point(0.0, 27.0, -3.9) - Vec3::Y * C5_LIFT,
         76 => c130_point(0.0, 11.35, -2.0) - Vec3::Y * C130_LIFT,
         // The Hind (tools/models/mi24.py, its origin on the ground).
@@ -889,6 +892,67 @@ static TORNADO: AircraftSpec = AircraftSpec {
     }),
     console: None,
     flight: FlightConstants::tornado,
+};
+
+/// The F-111's wheels are 1.53 m below its model origin (tools/models/aircraft.py
+/// `F111_GROUND`).
+const F111_LIFT: f32 = 1.53 + RUNWAY_Y;
+/// A point of the F-111's builder (tools/models/aircraft.py `f111`: metres, x right, s aft of
+/// the radome's tip, z up from it) in the aircraft frame: the model is centred on its length,
+/// its middle 10.825 m behind the radome's tip.
+const fn f111_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(F111_LIFT, x * K, z * K, -(10.825 - s) * K)
+}
+
+/// The F-111F Aardvark: the pilot in the left of its two side-by-side seats, the weapon systems
+/// officer in the right one, swing wings, the terrain following radar, no gun (the Pave Tack
+/// pod's cradle fills the weapons bay).
+static F111: AircraftSpec = AircraftSpec {
+    model: "aircraft_029",
+    model_lift: F111_LIFT,
+    // The left seat under the hatches (s 5.95..7.0 m, half width 0.77 m, the glass 1.58 m up
+    // over the seat), 0.26 m under the glass.
+    eye: f111_point(-0.36, 6.20, 1.32),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        // Round both seats (the weapon systems officer's is 0.72 m to the right) from the
+        // windscreen's foot to the hatches' rear frame.
+        cut: (Vec3::new(-0.40, -1.15, -1.50), Vec3::new(1.12, 0.30, 0.85)),
+        two_sided: false,
+        // The outer wings.
+        parts: true,
+    }),
+    cockpits: &[(PanelStyle::Tornado, "cockpit_tornado")],
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    hud_scale: 2080.0,
+    vr_hud_scale: 2080.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    pod: None,
+    hmd: Hmd::None,
+    // No gun.
+    muzzle: None,
+    sight: None,
+    // Between the two nozzles.
+    exhaust: f111_point(0.0, 20.95, 0.20),
+    nozzles: &[f111_point(0.815, 20.95, 0.20), f111_point(-0.815, 20.95, 0.20)],
+    nozzle_radius: 0.42,
+    nozzle_rect: None,
+    swing_wing: true,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    gunner_seat: Some(CrewSeat {
+        style: PanelStyle::TornadoWso,
+        model: "cockpit_tornado_wso",
+        eye: f111_point(0.36, 6.20, 1.32),
+    }),
+    console: None,
+    flight: FlightConstants::f111,
 };
 
 /// The A-10's wheels are 2.06 m below its model origin (tools/models/aircraft.py `A10_GROUND`).
@@ -1461,15 +1525,26 @@ impl AircraftKind {
             || self.seahawk()
             || matches!(
                 self,
-                AircraftKind::EA18G | AircraftKind::A6 | AircraftKind::F14 | AircraftKind::Tornado
+                AircraftKind::EA18G
+                    | AircraftKind::A6
+                    | AircraftKind::F14
+                    | AircraftKind::Tornado
+                    | AircraftKind::F111
             )
+    }
+
+    /// The Tornado's systems: the terrain following radar and its page, the weapon systems
+    /// officer's seat with his own sensor of interest and shared buttons (`crate::tornado`),
+    /// the low-level penetration under the radars. The F-111F has them too.
+    pub fn strike_systems(self) -> bool {
+        matches!(self, AircraftKind::Tornado | AircraftKind::F111)
     }
 
     pub fn rcs_page(self) -> bool {
         matches!(self, AircraftKind::F117 | AircraftKind::F22 | AircraftKind::RAH66)
     }
 
-    pub const ALL: [AircraftKind; 19] = [
+    pub const ALL: [AircraftKind; 20] = [
         AircraftKind::F117,
         AircraftKind::F16,
         AircraftKind::F22,
@@ -1477,6 +1552,7 @@ impl AircraftKind {
         AircraftKind::EA18G,
         AircraftKind::F14,
         AircraftKind::A6,
+        AircraftKind::F111,
         AircraftKind::Tornado,
         AircraftKind::A10,
         AircraftKind::AV8B,
@@ -1507,6 +1583,8 @@ impl AircraftKind {
             AircraftKind::AH1Z
         } else if p.helicopter {
             AircraftKind::UH60
+        } else if p.aardvark {
+            AircraftKind::F111
         } else if p.tornado {
             AircraftKind::Tornado
         } else if p.a10 {
@@ -1555,6 +1633,7 @@ impl AircraftKind {
             AircraftKind::EA18G => &EA18G,
             AircraftKind::A6 => &A6,
             AircraftKind::F14 => &F14,
+            AircraftKind::F111 => &F111,
         }
     }
 
@@ -1580,6 +1659,7 @@ impl AircraftKind {
             AircraftKind::EA18G => "ea18g",
             AircraftKind::A6 => "a6",
             AircraftKind::F14 => "f14",
+            AircraftKind::F111 => "f111",
         }
     }
 
@@ -1614,6 +1694,8 @@ impl AircraftKind {
                     && *k == AircraftKind::A6)
                 || (matches!(s.as_str(), "tomcat" | "f14b" | "f14a" | "f14d" | "bombcat")
                     && *k == AircraftKind::F14)
+                || (matches!(s.as_str(), "f111f" | "aardvark" | "f111a" | "f111c" | "f111e")
+                    && *k == AircraftKind::F111)
                 || (matches!(s.as_str(), "galaxy" | "c5a" | "c5b" | "c5m")
                     && *k == AircraftKind::C5)
                 || (matches!(s.as_str(), "c130" | "gunship" | "spectre" | "ac130h" | "ac130u")
@@ -1642,6 +1724,7 @@ impl AircraftKind {
             AircraftKind::EA18G => "EA-18G Growler",
             AircraftKind::A6 => "A-6C Intruder",
             AircraftKind::F14 => "F-14B Tomcat",
+            AircraftKind::F111 => "F-111F Aardvark",
         }
     }
 }
@@ -1728,6 +1811,7 @@ mod tests {
             AircraftKind::EA18G,
             AircraftKind::A6,
             AircraftKind::F14,
+            AircraftKind::F111,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(

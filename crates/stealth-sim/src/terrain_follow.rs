@@ -70,10 +70,10 @@ impl Sim {
     /// Flight unit `i` flies nap of the earth: an F-117A, F-22A or Tornado of the campaign's
     /// on a strike or recon run, in and out (not taking off, landing or falling).
     pub(crate) fn noe(&self, i: usize, u: &FlightUnit) -> bool {
-        use crate::ai_missions::{F22, F117, TORNADO};
+        use crate::ai_missions::{F22, F111, F117, TORNADO};
         use crate::campaign::Role;
         let busy = fflags::TAKEOFF | fflags::FINAL | fflags::ROLLOUT | fflags::DESTROYED;
-        if !matches!(u.spec, F117 | F22 | TORNADO) || u.flags & busy != 0 {
+        if !matches!(u.spec, F117 | F22 | TORNADO | F111) || u.flags & busy != 0 {
             return false;
         }
         let Some(f) = self.campaign_flight(i) else { return false };

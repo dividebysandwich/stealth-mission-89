@@ -295,6 +295,11 @@ aircraft-f14 =
         Hangarfartygsbaserat flottförsvarsjaktplan, två besättningsmän i tandem
         Mach 1,9, svängvingar, Phoenix-robotar
         Analog cockpit, RIO:ns radarskärmar
+aircraft-f111 =
+    .facts =
+        Långräckviddigt attackflygplan för låg höjd, två man sida vid sida
+        Mach 2, svängbara vingar, terrängföljningsradar
+        Pave Tack-kapsel, analog cockpit med två MFD:er
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida

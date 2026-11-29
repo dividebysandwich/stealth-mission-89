@@ -295,6 +295,11 @@ aircraft-f14 =
         Chasseur embarqué de défense de la flotte, deux membres d'équipage en tandem
         Mach 1,9, ailes à géométrie variable, missiles Phoenix
         Cockpit analogique, les écrans radar du RIO
+aircraft-f111 =
+    .facts =
+        Avion d'attaque à long rayon d'action à basse altitude, deux hommes côte à côte
+        Mach 2, ailes à flèche variable, radar de suivi de terrain
+        Nacelle Pave Tack, cockpit analogique avec deux MFD
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte

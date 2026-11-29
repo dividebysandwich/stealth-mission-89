@@ -251,6 +251,26 @@ impl FlightConstants {
         }
     }
 
+    /// F-111F Aardvark: Mach 1.2 on the deck and about Mach 2 high up with the afterburners,
+    /// heavy and slow to turn, 32,000 lb of fuel for its two TF30s; its wings sweep back with
+    /// the Mach number and its autopilot follows the terrain.
+    pub fn f111() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.0,
+            max_knots: 1300.0,
+            stall_knots: 130.0,
+            fuel_div: 2000.0,
+            fuel: 32000.0,
+            bingo: 5000.0,
+            max_gees: 110.0,
+            roll_rate: 1.1,
+            aero: modern::Aero::F111,
+            terrain_following: true,
+            ..default()
+        }
+    }
+
     /// Tornado IDS: as the F-16's, a little slower to roll and pull, 11,000 lb of fuel; the
     /// autopilot follows the terrain.
     pub fn tornado() -> Self {
@@ -2273,6 +2293,45 @@ mod tests {
         });
         println!("F-14B: peak load {peak:.1} g");
         assert!((6.3..7.1).contains(&peak), "peak {peak}");
+    }
+
+    /// F-111F (modern): about Mach 1.2 on the deck and well past Mach 2 high up with the
+    /// afterburners, subsonic without; a slow approach with the wings forward and the flaps
+    /// out; heavy in the turn.
+    #[test]
+    fn f111_performance() {
+        let k = FlightConstants::f111;
+        assert!(k().afterburner() && k().aero.swing_wing.is_some() && k().terrain_following);
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-111F: dry max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        assert!((540.0..660.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-111F: max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        assert!((760.0..840.0).contains(&a.knots()), "sea level {}", a.knots());
+        assert!(a.wing_sweep > 0.99, "swept back {}", a.wing_sweep);
+        let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
+        let mach = a.knots() / 573.6;
+        println!(
+            "F-111F: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((1.9..2.4).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 200.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-111F: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((105.0..135.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 480.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-111F: peak load {peak:.1} g");
+        assert!((5.0..7.4).contains(&peak), "peak {peak}");
     }
 
     /// The F-14's wing sweep handle: out of AUTO it holds the wing back, never forward of the

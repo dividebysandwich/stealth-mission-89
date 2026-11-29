@@ -295,6 +295,11 @@ aircraft-f14 =
         Trägergestützter Jäger zur Flottenverteidigung, zwei Mann hintereinander
         Mach 1,9, Schwenkflügel, Phoenix-Raketen
         Analoges Cockpit, die Radarschirme des RIO
+aircraft-f111 =
+    .facts =
+        Langstrecken-Tiefflug-Angriffsflugzeug, zwei Mann nebeneinander
+        Mach 2, Schwenkflügel, Geländefolgeradar
+        Pave-Tack-Behälter, analoges Cockpit mit zwei MFDs
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

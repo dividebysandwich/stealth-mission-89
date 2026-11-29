@@ -1674,6 +1674,7 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
         Aircraft::FA18E,
         Aircraft::A6,
         Aircraft::F14,
+        Aircraft::F111,
     ];
     for k in kinds {
         for last in all {
@@ -1692,6 +1693,10 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
     assert!(Aircraft::OH58.gunner_seat());
     assert!(Aircraft::RAH66.gunner_seat());
     assert_eq!(Interdiction.pick(Aircraft::Tornado), Aircraft::Tornado);
+    assert_eq!(Interdiction.pick(Aircraft::F111), Aircraft::F111);
+    assert_eq!(Strike.pick(Aircraft::F111), Aircraft::F111);
+    assert_eq!(Cap.pick(Aircraft::F111), Aircraft::F16);
+    assert!(Aircraft::F111.gunner_seat());
     assert_eq!(Cas.pick(Aircraft::A10), Aircraft::A10);
     assert_eq!(Cas.pick(Aircraft::UH60), Aircraft::A10);
     assert_eq!(Escort.pick(Aircraft::RAH66), Aircraft::RAH66);
