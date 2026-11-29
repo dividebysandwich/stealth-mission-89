@@ -109,6 +109,15 @@
         (id: "flamingo", name: "Flamingo", nato: "FP-5", kmh: 900, radius_km: 3000, agility: 1, radar: "none", model: 90, kind: Drone, from: 2025),
         // The MH-60R Seahawk, a player's aircraft, flown by the AI on anti-submarine missions (appended).
         (id: "mh60r", name: "MH-60R", nato: "Seahawk", kmh: 270, radius_km: 280, agility: 1, radar: "none", model: 78, kind: Helicopter, from: 1984),
+        // The eras' enemy aircraft (eras.ron, appended): the MiG-19 (J-6) fighter, the Il-28
+        // light bomber, the Su-22M4, Su-24M and Su-25 attack jets and the Mi-8MT (Mi-17)
+        // transport helicopter.
+        (id: "mig19", name: "MiG-19", nato: "Farmer", mach: 1.35, radius_km: 530, agility: 4, radar: "spin_scan", model: 2, from: 1955),
+        (id: "il28", name: "Il-28", nato: "Beagle", mach: 0.74, radius_km: 1000, agility: 1, radar: "none", model: 4, from: 1950),
+        (id: "su22", name: "Su-22", nato: "Fitter", mach: 1.7, radius_km: 630, agility: 3, radar: "none", model: 17, from: 1970),
+        (id: "su24", name: "Su-24", nato: "Fencer", mach: 1.35, radius_km: 615, agility: 2, radar: "none", model: 31, from: 1974),
+        (id: "su25", name: "Su-25", nato: "Frogfoot", mach: 0.8, radius_km: 375, agility: 3, radar: "none", model: 33, from: 1981),
+        (id: "mi8", name: "Mi-8", nato: "Hip", kmh: 250, radius_km: 250, agility: 1, radar: "none", model: 107, kind: Helicopter, from: 1967),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,

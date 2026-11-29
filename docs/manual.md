@@ -4189,8 +4189,9 @@ the era's enemy (an F-22 over Hanoi in 1972, say).
 | Desert Storm | | own (1991) | 20 March 2003 (Iraqi Freedom) |
 | Ukraine, Gulf of Finland, Suwałki Gap | | | own (2026-2027) |
 
-Some aircraft of an era are stand-ins until the right ones are built: the Tu-95 flies the Vietnam
-era's transports, and MiG-17s its strikes.
+The Vietnam era's MiG-19s and Il-28 bombers, the Su-22s, Su-24s and Su-25s and the Mi-8 transport
+helicopters fly in their eras only. Some aircraft are stand-ins until the right ones are built: the
+Tu-95 flies the Vietnam era's transports, and the Mi-8 the Mi-4's place over Cuba in 1962.
 
 # 13. KNOW YOUR ENEMY
 

@@ -27,6 +27,11 @@ FIGHTER_WHITE = [(SINGLE, "fin"), (BEACON, "bottom", 0)]
 TWIN_RED = [(BEACON, "top", -32), (BEACON, "bottom", 0)]
 LIGHTS = {
     0: TWIN_RED,  # MiG-25
+    2: FIGHTER_RED,  # MiG-19
+    4: [(BEACON, "top", -32), (BEACON, "bottom", 0)],  # Il-28
+    17: FIGHTER_RED,  # Su-22
+    31: [(BEACON, "top", -32), (BEACON, "bottom", 0)],  # Su-24
+    33: FIGHTER_RED,  # Su-25
     3: [(SINGLE, "fin")],  # F/A-18: strobes on both fin tips
     5: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # F-14
     6: [(BEACON, "top", -64), (BEACON, "bottom", 0), (DOUBLE, "wingtips")],  # An-72

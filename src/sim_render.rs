@@ -125,6 +125,13 @@ const HIND_DATA_MODEL: i32 = 15;
 const HIND_MODEL: i32 = 102;
 /// The UH-60.
 const HELICOPTER_MODEL: i32 = 25;
+/// The Mi-8MT Hip (`drones_107`, tools/models/mi8.py).
+const HIP_MODEL: i32 = 107;
+
+/// The AI's helicopter models: rotors stir the water, a larger spotting dot.
+fn helicopter_model(model: i32) -> bool {
+    matches!(model, HELICOPTER_MODEL | HIND_MODEL | HIP_MODEL)
+}
 
 /// The remake's own aircraft models (the Geran drones, the Hind) are numbered from here, in
 /// `models/drones.glb` (tools/models/drones.py).
@@ -206,9 +213,9 @@ fn aircraft_model(model: i32) -> i32 {
 fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
     use crate::explosions::AircraftSize as S;
     match model {
-        // An-72, A-50, E-767 / Tu-95, C-5, AC-130.
-        6 | 9 | 14 | 30 | 76 => S::Large,
-        HELICOPTER_MODEL | HIND_MODEL => S::Helicopter,
+        // An-72, Il-28, A-50, E-767 / Tu-95, C-5, AC-130.
+        4 | 6 | 9 | 14 | 30 | 76 => S::Large,
+        m if helicopter_model(m) => S::Helicopter,
         m if (REMAKE_MODELS..AAA_MODELS).contains(&m) => S::Drone,
         _ => S::Fighter,
     }
@@ -1354,14 +1361,14 @@ pub(crate) fn sync_objects(
             commands.entity(e).insert(crate::camera::Observable::Flight(i));
             // Fixed-wing aircraft (and strike missiles, the drones the size of one) leave a
             // wake low over the water; helicopters' rotors stir it instead.
-            if model != HELICOPTER_MODEL && model != HIND_MODEL {
+            if !helicopter_model(model) {
                 let half_span = if model >= REMAKE_MODELS { 2.5 } else { 6.0 };
                 commands.entity(e).insert(crate::rotor_blur::WaterWake(half_span));
             }
             if friendly {
                 commands.entity(e).insert(crate::models::LodRange(FRIENDLY_LOD_RANGE));
             }
-            let helicopter = model == HELICOPTER_MODEL || model == HIND_MODEL;
+            let helicopter = helicopter_model(model);
             let metres = if helicopter {
                 SPOT_HELICOPTER_METRES
             } else if model >= REMAKE_MODELS {
@@ -1388,7 +1395,7 @@ pub(crate) fn sync_objects(
         let Some((e, _, dot, landing)) = vis.aircraft.get_mut(&i) else { continue };
         let e = *e;
         // A helicopter has no gear to go by: its landing lights go with its position lights.
-        let helicopter = model == HELICOPTER_MODEL || model == HIND_MODEL;
+        let helicopter = helicopter_model(model);
         let on = if helicopter { nav } else { sim.aircraft_landing_lights(i) };
         crate::landing_lights::set(&mut landing_lights, *landing, on);
         spot_look(&mut commands, dot, look, |c| {

@@ -1,5 +1,5 @@
 """Builds the remake's own aircraft models (Geran-2 / Geran-3 attack drones, the Mi-24 Hind
-from mi24.py, the drone command center's FP-2 attack drone, Stork-100 surveillance drone, quadrotor
+from mi24.py, the Mi-8MT Hip from mi8.py, the drone command center's FP-2 attack drone, Stork-100 surveillance drone, quadrotor
 interceptor and X-12 jet interceptor) in Blender:
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/drones.py -- assets/models/drones.glb
@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
+import mi8  # noqa: E402
 import mi24  # noqa: E402
 import mklib  # noqa: E402
 from mklib import Geo, Ramp, frustum, loft  # noqa: E402
@@ -34,6 +35,8 @@ FP2 = 103
 STORK = 104
 INTERCEPTOR = 105
 X12 = 106
+# The Mi-8MT Hip (tools/models/mi8.py).
+HIP = 107
 
 # Model units per metre (a unit is WU / 8).
 K = 8.0 * 1_048_576 / 512_000
@@ -333,6 +336,7 @@ def main():
     model(STORK, *stork())
     model(INTERCEPTOR, *interceptor())
     model(X12, x12())
+    mi8.build("drones_%03d" % HIP)
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,
         export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,

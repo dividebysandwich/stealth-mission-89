@@ -186,6 +186,12 @@ fn years_of(name: &str) -> Years {
         "F-4E Phantom II" => (1960, None),
         "EF-111 Raven" => (1981, Some(1998)),
         "MiG-17 Fresco" => (1952, None),
+        "MiG-19 Farmer" => (1955, None),
+        "Il-28 Beagle" => (1950, None),
+        "Su-22 Fitter" => (1970, None),
+        "Su-24 Fencer" => (1974, None),
+        "Su-25 Frogfoot" => (1981, None),
+        "Mi-8 Hip" => (1967, None),
         "MiG-21 Fishbed" => (1959, None),
         "MiG-23 Flogger" => (1970, None),
         "MiG-25 Foxbat / MiG-31 Foxhound" => (1970, None),
@@ -254,7 +260,7 @@ impl Entry {
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
 /// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 29] = {
+const FLIGHTS: [(&str, Category, Side, u16); 35] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
@@ -263,6 +269,7 @@ const FLIGHTS: [(&str, Category, Side, u16); 29] = {
         ("F/A-18D Hornet", A, B, 3),
         ("EF-111 Raven", A, B, 29),
         ("MiG-17 Fresco", A, R, 18),
+        ("MiG-19 Farmer", A, R, 2),
         ("MiG-21 Fishbed", A, R, 28),
         ("MiG-23 Flogger", A, R, 7),
         ("MiG-25 Foxbat / MiG-31 Foxhound", A, R, 0),
@@ -273,10 +280,15 @@ const FLIGHTS: [(&str, Category, Side, u16); 29] = {
         ("F-5 Tiger", A, R, 20),
         ("F-4E Phantom II", A, R, 8),
         ("F-14A Tomcat", A, R, 5),
+        ("Su-22 Fitter", A, R, 17),
+        ("Su-24 Fencer", A, R, 31),
+        ("Su-25 Frogfoot", A, R, 33),
+        ("Il-28 Beagle", A, R, 4),
         ("Tu-95 Bear", A, R, 14),
         ("A-50 Mainstay", A, R, 9),
         ("An-72 Coaler", A, R, 6),
         ("Mi-24 Hind", H, R, 102),
+        ("Mi-8 Hip", H, R, 107),
         ("FP-2", D, B, 103),
         ("Stork-100", D, B, 104),
         ("Interceptor", D, B, 105),

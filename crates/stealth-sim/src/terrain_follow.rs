@@ -67,13 +67,14 @@ const WIDTH_GROWTH: f32 = 0.05;
 const NOE_HOME: i32 = 0x780;
 
 impl Sim {
-    /// Flight unit `i` flies nap of the earth: an F-117A, F-22A or Tornado of the campaign's
-    /// on a strike or recon run, in and out (not taking off, landing or falling).
+    /// Flight unit `i` flies nap of the earth: an F-117A, F-22A, Tornado, F-111 or (an era's)
+    /// Su-24 of the campaign's on a strike or recon run, in and out (not taking off, landing or
+    /// falling).
     pub(crate) fn noe(&self, i: usize, u: &FlightUnit) -> bool {
-        use crate::ai_missions::{F22, F111, F117, TORNADO};
+        use crate::ai_missions::{F22, F111, F117, SU24, TORNADO};
         use crate::campaign::Role;
         let busy = fflags::TAKEOFF | fflags::FINAL | fflags::ROLLOUT | fflags::DESTROYED;
-        if !matches!(u.spec, F117 | F22 | TORNADO | F111) || u.flags & busy != 0 {
+        if !matches!(u.spec, F117 | F22 | TORNADO | F111 | SU24) || u.flags & busy != 0 {
             return false;
         }
         let Some(f) = self.campaign_flight(i) else { return false };

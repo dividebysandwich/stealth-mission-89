@@ -12,7 +12,8 @@ nozzle exits in `_exhaust` and the afterburner flames in `_s13v1` (the game flic
 missile's motor flame in `_s14v1`, the landing gear down in `_s5v1` (the F-16's, F/A-18's, F-15's and
 MiG-23's), the navigation lights in `_s12v1`; anticollision.py adds the flashing lights
 afterwards. The F-117A (24, f117.py), the UH-60 (25, uh60.py), the AH-1Z (43, ah1z.py), the RAH-66 (46,
-comanche.py) and the OH-58D (48, kiowa.py) have generators of their own. The flyable F-16 (23), A-10 (32) and Tornado (45) set the eye, lift,
+comanche.py) and the OH-58D (48, kiowa.py) have generators of their own (the eras' Mi-8, drones.glb's 107,
+mi8.py). The flyable F-16 (23), A-10 (32) and Tornado (45) set the eye, lift,
 exhaust and the A-10's muzzle in src/aircraft.rs: change them with their builders; the gear's depth below the origin is in
 `gear_depth` there too. The Tornado's outer wings are parts (`_part1` right, `_part2` left)
 turning about their pivots with state slots 21 and 22 (the sweep). The flyable AV-8B Harrier
@@ -1607,6 +1608,330 @@ def yak38():
     g.add(wing((0.4, -5.2, 0.4), 1.9, (2.0, -6.4, 0.4), 0.9, GREY_D, t=0.05))
     g.add(wing((0, -3.6, 0.9), 3.4, (0, -6.6, 3.2), 1.4, GREY_D, t=0.05, vertical=True, mirror=False))
     return Craft(g, (-3.65, -2.8, 0.45), (3.65, -2.8, 0.45), [(0, -7.2, 3.2)])
+
+
+# ---------------------------------------------------------------------------------------------
+# The eras' enemy aircraft (assets/mission/eras.ron), AI only: the MiG-19S (2), the Il-28 (4),
+# the Su-22M4 (17), the Su-24M (31) and the Su-25 (33), drawn from three-view drawings (the
+# Wikimedia line drawings) at their published sizes. Points as (x, s m aft of the nose, z), z 0
+# the fuselage's datum; `Era(nose)` maps them into the builder frame (y = nose - s).
+
+
+class Era:
+    """A builder's frame: its nose at y `nose`, points (x, s aft of the nose, z)."""
+
+    def __init__(self, nose):
+        self.nose = nose
+
+    def p(self, x, s, z):
+        return Vector((x, self.nose - s, z))
+
+    def body(self, rows, paint, n=12, power=2.2, x=0.0, paints=None):
+        """A loft through rows (s, top, bottom, half width)."""
+        st = [(self.nose - s, (top + bottom) / 2, hw, (top - bottom) / 2) for s, top, bottom, hw in rows]
+        return loft(st, paint, n=n, power=power, x=x, paints=paints)
+
+    def canopy(self, rows, n=8):
+        """Glass arches through rows (s, sill z, half width at the sill, top)."""
+        return tube([f16_arch(self.nose - s, sill, hw, top, n) for s, sill, hw, top in rows], CANOPY)
+
+    def wing(self, root, tip, paint, t=0.06, t_tip=None, mirror=True, peak=0.35):
+        """A panel between (x, s of the leading edge, chord, z) at its root and its tip."""
+        (xr, sr, cr, zr), (xt, st, ct, zt) = root, tip
+        return wing((xr, self.nose - sr, zr), cr, (xt, self.nose - st, zt), ct, paint, t=t, t_tip=t_tip, mirror=mirror,
+                    peak=peak)
+
+    def fin(self, root, tip, paint, t=0.06, x=0.0, t_tip=None):
+        """A vertical panel between (s of the leading edge, chord, z) at its root and its tip."""
+        (sr, cr, zr), (st, ct, zt) = root, tip
+        xt = x if not isinstance(x, tuple) else x[1]
+        xr = x if not isinstance(x, tuple) else x[0]
+        return wing((xr, self.nose - sr, zr), cr, (xt, self.nose - st, zt), ct, paint, t=t, t_tip=t_tip, vertical=True,
+                    mirror=False)
+
+    def cone(self, a, b, r0, r1, paint, n=8, caps=True):
+        return frustum(self.p(*a), self.p(*b), r0, r1, paint, n, caps=caps)
+
+    def fence(self, x, s0, s1, z, h, paint, lean=0.0):
+        """A wing fence: a plate from round the leading edge at s0 to the trailing edge at s1."""
+        g = Geo()
+        g.face2([self.p(x, s0 - 0.06, z - 0.04), self.p(x + lean * 0.3, s0 + 0.12, z + h * 0.8),
+                 self.p(x + lean, s1 - 0.15, z + h), self.p(x, s1, z + 0.02)], paint)
+        return g
+
+    def mouth(self, s, zc, hw, hh, paint=BLACK, n=12, power=2.2, x=0.0):
+        """A dark intake face just ahead of a ring (s, centre z, half width, half height)."""
+        g = Geo()
+        g.face(ring((x, self.nose - s, zc), hw, hh, n, power), paint, (x, self.nose - s - 1.0, zc))
+        return g
+
+
+# The MiG-19S Farmer (J-6) from its three-view (12.54 m long without the probe, 9.0 m span; side
+# 50.6 px/m, plan 52.6 px/m): the oval nose intake split by a vertical plate, the bubble canopy
+# far forward, the 57 degree mid wing with one big fence on each side and anhedral, the two
+# RD-9s side by side exhausting under the swept fin, the low swept stabilators, a ventral fin.
+MIG19 = Era(6.27)
+MIG19_GROUND = -1.27
+MIG19_BODY = [(0.0, 0.50, -0.50, 0.41), (0.30, 0.60, -0.56, 0.50), (1.00, 0.66, -0.62, 0.60), (2.00, 0.70, -0.70, 0.70),
+              (3.50, 0.83, -0.72, 0.80), (5.00, 0.85, -0.72, 0.81), (7.00, 0.84, -0.70, 0.79), (8.50, 0.78, -0.60, 0.74),
+              (9.60, 0.60, -0.46, 0.66), (10.95, 0.38, -0.24, 0.62)]
+MIG19_CANOPY = [(1.30, 0.58, 0.32, 0.64), (1.90, 0.62, 0.42, 1.03), (2.30, 0.64, 0.44, 1.09), (2.90, 0.70, 0.42, 1.08),
+                (3.30, 0.75, 0.37, 1.00), (3.70, 0.79, 0.26, 0.88)]
+# The wing: (x, s of the leading edge, chord, z) at its root inside the fuselage and its tip.
+MIG19_WING = ((0.40, 1.85, 3.95, 0.20), (4.46, 8.04, 1.46, -0.15))
+MIG19_FENCE_X = 2.60
+
+
+def mig19():
+    e, p = MIG19, GREY_L
+    g = e.body(MIG19_BODY, p)
+    # The intake: its dark face, the splitter plate across it, the probe under its lip.
+    g.add(e.mouth(-0.005, 0.0, 0.36, 0.44))
+    g.add(hexa([e.p(-0.025, -0.03, -0.44), e.p(0.025, -0.03, -0.44), e.p(0.025, 0.4, -0.44), e.p(-0.025, 0.4, -0.44),
+                e.p(-0.025, -0.03, 0.44), e.p(0.025, -0.03, 0.44), e.p(0.025, 0.4, 0.44), e.p(-0.025, 0.4, 0.44)], GREY))
+    g.add(e.cone((0.0, 0.1, -0.42), (0.0, -1.1, -0.42), 0.03, 0.02, DARK, n=4))
+    g.add(e.canopy(MIG19_CANOPY))
+    # The spine behind the canopy down to the fin.
+    g.add(e.body([(3.60, 0.90, 0.70, 0.22), (5.50, 0.93, 0.70, 0.20), (8.80, 0.88, 0.66, 0.14), (9.60, 0.70, 0.55, 0.10)],
+                 p, n=8))
+    root, tip = MIG19_WING
+    g.add(e.wing(root, tip, p, t=0.08, t_tip=0.06))
+    # The big fence round the leading edge to the flaps, the root cannons in the wing roots.
+    xf = MIG19_FENCE_X
+    t = (xf - root[0]) / (tip[0] - root[0])
+    s0 = root[1] + t * (tip[1] - root[1])
+    s1 = s0 + root[2] + t * (tip[2] - root[2])
+    zf = root[3] + t * (tip[3] - root[3])
+    for s in (-1, 1):
+        f = e.fence(xf, s0, s1, zf + 0.04, 0.22, p)
+        g.add(f if s > 0 else f.mirrored())
+        g.add(e.cone((s * 0.98, 2.35, 0.20), (s * 0.98, 1.95, 0.20), 0.05, 0.04, DARK, n=5))
+    # The stabilators low on the rear fuselage, the fin and its dorsal fillet, the ventral fin.
+    g.add(e.wing((0.45, 8.64, 1.54, 0.30), (2.29, 10.84, 1.33, 0.28), p, t=0.06, t_tip=0.05))
+    g.add(e.fin((8.80, 2.20, 0.70), (10.87, 1.72, 2.29), p, t=0.07, t_tip=0.05))
+    g.add(e.fin((6.30, 2.60, 0.80), (8.75, 0.30, 0.98), p, t=0.10))
+    g.add(e.fin((9.40, 1.25, -0.38), (9.95, 0.70, -0.66), p, t=0.08))
+    # The two nozzles side by side under the fin.
+    fl = Geo()
+    for s in (-1, 1):
+        g.add(nozzle(s * 0.29, MIG19.nose - 10.75, 0.07, 0.27, 0.35))
+        fl.add(flame(s * 0.29, MIG19.nose - 11.10, 0.07, 0.25, 2.6))
+    gear = tricycle(MIG19_GROUND, (MIG19.nose - 1.95, -0.62, 0.24, False),
+                    (MIG19.nose - 6.10, 2.05, 0.02, 2.20, 0.33), p)
+    tip_l = (-tip[0] - 0.02, MIG19.nose - tip[1] - 0.6, tip[3])
+    return Craft(g, tip_l, (-tip_l[0], tip_l[1], tip_l[2]), [(0, MIG19.nose - 12.4, 2.25)], fl, gear=gear)
+
+
+# The Il-28 Beagle (17.65 m long with the tail turret, 21.45 m span; the drawing's plan is
+# squeezed spanwise, so its lengths and spans are scaled each by its own): the glazed
+# navigator's nose, the pilot's canopy, the straight shoulder wing, the two VK-1s in long
+# nacelles slung under it, the swept fin and tailplane with dihedral, the tail gunner's turret.
+IL28 = Era(8.825)
+IL28_GROUND = -2.20
+IL28_BODY = [(0.0, 0.05, -0.05, 0.05), (0.30, 0.40, -0.40, 0.42), (0.80, 0.60, -0.62, 0.62), (1.60, 0.70, -0.76, 0.75),
+             (3.00, 0.78, -0.85, 0.85), (5.00, 0.85, -0.88, 0.88), (9.00, 0.85, -0.88, 0.88), (12.00, 0.82, -0.78, 0.80),
+             (14.00, 0.78, -0.62, 0.68), (15.50, 0.70, -0.45, 0.55), (16.80, 0.55, -0.25, 0.42)]
+IL28_CANOPY = [(3.10, 0.66, 0.30, 0.74), (3.60, 0.70, 0.45, 1.12), (4.20, 0.76, 0.48, 1.27), (4.80, 0.80, 0.43, 1.22),
+               (5.25, 0.82, 0.30, 1.06)]
+# The wing: (x, s of the leading edge, chord, z) at the root inside the fuselage and the tip.
+IL28_WING = ((0.50, 8.00, 3.60, 0.55), (10.725, 8.00, 1.40, 0.95))
+IL28_ENGINE = (3.00, 0.10, 0.76)
+
+
+def il28():
+    e, p = IL28, GREY_L
+    # The glazed nose (its frame rings dark), the fuselage.
+    g = e.body(IL28_BODY, p, paints=[CANOPY, CANOPY, CANOPY] + [p] * (len(IL28_BODY) - 4))
+    g.add(e.body([(0.82, 0.62, -0.64, 0.63), (0.92, 0.65, -0.68, 0.66)], DARK))
+    g.add(e.canopy(IL28_CANOPY))
+    g.add(e.body([(5.20, 1.07, 0.70, 0.31), (6.20, 0.98, 0.70, 0.26), (7.20, 0.88, 0.70, 0.10)], p, n=8))
+    # The tail turret's glazing and its twin cannons.
+    g.add(e.body([(16.75, 0.56, -0.26, 0.43), (17.05, 0.52, -0.22, 0.40), (17.30, 0.38, -0.08, 0.26), (17.42, 0.18, 0.06, 0.08)],
+                 CANOPY, n=10))
+    for s in (-1, 1):
+        g.add(e.cone((s * 0.10, 17.10, 0.10), (s * 0.10, 17.65, 0.10), 0.035, 0.03, DARK, n=4))
+    root, tip = IL28_WING
+    g.add(e.wing(root, tip, p, t=0.13, t_tip=0.10))
+    # The tailplane with its dihedral, the fin and its fillet.
+    g.add(e.wing((0.40, 14.30, 2.05, 1.00), (3.60, 16.35, 0.90, 1.45), p, t=0.08, t_tip=0.06))
+    g.add(e.fin((13.75, 2.25, 0.70), (16.45, 1.15, 4.20), p, t=0.09, t_tip=0.07))
+    g.add(e.fin((12.40, 1.80, 0.75), (13.70, 0.40, 1.15), p, t=0.10))
+    # The engines: long nacelles under the wing, the intakes well ahead of it.
+    x, z, r = IL28_ENGINE
+    fl = Geo()
+    for s in (-1, 1):
+        g.add(e.body([(4.90, z + r * 0.86, z - r * 0.86, r * 0.86), (5.30, z + r, z - r, r), (8.50, z + r * 1.02, z - r * 1.02, r),
+                      (10.80, z + r * 0.92, z - r * 0.98, r * 0.92), (11.90, z + r * 0.62, z - r * 0.62, r * 0.62)], p,
+                     x=s * x))
+        g.add(e.mouth(4.895, z, r * 0.72, r * 0.72, x=s * x))
+        g.add(e.cone((s * x, 4.95, z), (s * x, 4.60, z), r * 0.30, 0.05, DARK))
+        g.add(nozzle(s * x, IL28.nose - 11.80, z, r * 0.55, 0.35))
+        fl.add(flame(s * x, IL28.nose - 12.15, z, r * 0.5, 2.4))
+    gear = tricycle(IL28_GROUND, (IL28.nose - 2.90, -0.80, 0.30, False),
+                    (IL28.nose - 9.70, x, z - r + 0.05, x, 0.52), p)
+    tip_l = (-tip[0] - 0.02, IL28.nose - tip[1] - 0.7, tip[3])
+    return Craft(g, tip_l, (-tip_l[0], tip_l[1], tip_l[2]), [(0, IL28.nose - 17.45, 0.15)], fl, gear=gear)
+
+
+# The Su-22M4 Fitter-K (19.0 m long with the probes, 13.68 m span spread, 10.02 m swept; plan
+# 74 px/m on the half-size Wikimedia drawing): the nose intake with its shock cone, the canopy
+# under the dorsal spine, the long fixed gloves with fences at the pivots, the outer wings at a
+# fixed 45 degrees (between 30 and 63), the swept fin and stabilators, the AL-21's big nozzle.
+SU22 = Era(8.00)
+SU22_GROUND = -1.85
+SU22_BODY = [(0.64, 0.56, -0.56, 0.56), (1.50, 0.78, -0.60, 0.66), (2.50, 0.96, -0.62, 0.75), (4.00, 1.08, -0.63, 0.82),
+             (6.00, 1.12, -0.63, 0.90), (10.00, 1.12, -0.63, 0.92), (13.50, 1.10, -0.55, 0.85), (15.00, 1.15, -0.38, 0.76),
+             (16.60, 1.18, 0.02, 0.62)]
+SU22_SPINE = [(4.70, 1.60, 0.95, 0.36), (8.00, 1.66, 0.95, 0.40), (12.10, 1.64, 0.95, 0.34), (13.70, 1.42, 0.95, 0.24),
+              (14.60, 1.28, 0.95, 0.10)]
+SU22_CANOPY = [(2.75, 1.00, 0.40, 1.08), (3.30, 1.04, 0.52, 1.46), (3.90, 1.07, 0.55, 1.64), (4.40, 1.09, 0.52, 1.67),
+               (4.85, 1.10, 0.42, 1.60)]
+# The gloves: (x, s of the leading edge, chord, z) at the root and at the pivot fence; the outer
+# wings at 45 degrees from inside the gloves.
+SU22_GLOVE = ((0.60, 4.95, 6.55, 0.00), (1.88, 7.41, 4.32, -0.10))
+SU22_WING = ((1.70, 9.30, 2.80, -0.10), (6.10, 13.70, 0.80, -0.36))
+SU22_NOZZLE = (0.58, 0.56)
+
+
+def su22():
+    e, p = SU22, GREY_D
+    g = e.body(SU22_BODY, p)
+    # The intake's dark face and the shock cone in it.
+    g.add(e.mouth(0.635, 0.0, 0.50, 0.50))
+    g.add(e.body([(0.0, 0.01, -0.01, 0.01), (0.45, 0.24, -0.24, 0.24), (0.90, 0.34, -0.34, 0.34)], RADOME, n=10))
+    for s in (-1, 1):
+        g.add(e.cone((s * 0.28, 1.00, 0.52), (s * 0.28, -0.70, 0.52), 0.04, 0.025, DARK, n=4))
+    g.add(e.canopy(SU22_CANOPY))
+    g.add(e.body(SU22_SPINE, p, n=8))
+    groot, gtip = SU22_GLOVE
+    g.add(e.wing(groot, gtip, p, t=0.05, t_tip=0.06))
+    root, tip = SU22_WING
+    g.add(e.wing(root, tip, p, t=0.06, t_tip=0.05))
+    for s in (-1, 1):
+        f = e.fence(1.90, 7.35, 11.70, -0.07, 0.24, p)
+        g.add(f if s > 0 else f.mirrored())
+    # The stabilators, the fin and its root fillet off the spine.
+    g.add(e.wing((0.55, 13.30, 3.10, 0.55), (2.46, 16.56, 0.82, 0.45), p, t=0.05, t_tip=0.04))
+    g.add(e.fin((14.00, 3.55, 1.20), (16.95, 1.35, 3.70), p, t=0.06, t_tip=0.04))
+    g.add(e.fin((12.80, 1.60, 1.40), (13.90, 0.30, 1.62), p, t=0.10))
+    # The ventral fin under the rear fuselage.
+    g.add(e.fin((13.50, 2.70, -0.45), (14.10, 1.70, -0.95), p, t=0.06))
+    z, r = SU22_NOZZLE
+    g.add(nozzle(0.0, SU22.nose - 16.50, z, r, 0.55))
+    fl = flame(0.0, SU22.nose - 17.05, z, r * 0.9, 3.4)
+    gear = tricycle(SU22_GROUND, (SU22.nose - 4.30, -0.60, 0.33, False),
+                    (SU22.nose - 10.40, 1.45, -0.30, 1.90, 0.44), p)
+    tip_l = (-tip[0] - 0.02, SU22.nose - tip[1] - 0.45, tip[3])
+    return Craft(g, tip_l, (-tip_l[0], tip_l[1], tip_l[2]), [(0, SU22.nose - 18.20, 3.62)], fl, gear=gear)
+
+
+# The Su-24M Fencer (22.67 m long, 17.64 m span spread, 10.37 m swept; the drawing's views at
+# different scales, so its points are taken as fractions of the length and span): the long
+# radome, the wide side-by-side cockpit, the box intakes either side, the flat rear fuselage
+# between the big fixed gloves, the shoulder wings at a fixed 35 degrees (of 16 to 69), the tall
+# fin, the stabilators, the two AL-21s' nozzles and the brake chute fairing between them.
+SU24 = Era(11.10)
+SU24_GROUND = -1.95
+SU24_BODY = [(0.0, 0.02, -0.02, 0.02), (0.50, 0.30, -0.30, 0.32), (1.20, 0.50, -0.48, 0.52), (2.20, 0.64, -0.60, 0.68),
+             (3.00, 0.72, -0.68, 0.84), (4.00, 0.78, -0.72, 0.95), (5.50, 0.82, -0.74, 1.00), (7.00, 0.82, -0.76, 1.05),
+             (9.00, 0.84, -0.78, 1.42), (13.00, 0.84, -0.78, 1.52), (16.00, 0.78, -0.70, 1.42), (18.50, 0.64, -0.58, 1.24),
+             (20.60, 0.56, -0.52, 1.08)]
+SU24_CANOPY = [(3.95, 0.70, 0.62, 0.78), (4.60, 0.74, 0.86, 1.32), (5.40, 0.77, 0.89, 1.46), (6.20, 0.79, 0.84, 1.42),
+               (6.85, 0.80, 0.62, 1.24)]
+SU24_SPINE = [(6.80, 1.25, 0.70, 0.60), (9.00, 1.12, 0.70, 0.62), (13.00, 0.98, 0.70, 0.55), (15.50, 0.92, 0.70, 0.32)]
+# The gloves and the outer wings: (x, s of the leading edge, chord, z) at root and tip.
+SU24_GLOVE = ((1.30, 8.40, 7.20, 0.46), (2.62, 13.10, 2.55, 0.50))
+SU24_WING = ((2.40, 13.20, 3.10, 0.50), (8.00, 17.10, 1.20, 0.42))
+SU24_NOZZLE = (0.62, -0.05, 0.55)
+
+
+def su24():
+    e, p = SU24, GREY_B
+    paints = [RADOME, RADOME, RADOME] + [p] * (len(SU24_BODY) - 4)
+    g = e.body(SU24_BODY, p, power=2.6, paints=paints)
+    g.add(e.cone((0.0, 0.05, 0.0), (0.0, -0.30, 0.0), 0.04, 0.02, DARK, n=4))
+    g.add(e.canopy(SU24_CANOPY))
+    g.add(e.body(SU24_SPINE, p, n=8))
+    # The intakes: raked boxes off the fuselage's sides, their ducts back into the flat body.
+    for s in (-1, 1):
+        g.add(box_intake(s * 1.30, SU24.nose - 7.70, SU24.nose - 13.50, -0.05, 0.30, 0.56, slant=0.45, paint=p))
+    groot, gtip = SU24_GLOVE
+    g.add(e.wing(groot, gtip, p, t=0.05, t_tip=0.07))
+    root, tip = SU24_WING
+    g.add(e.wing(root, tip, p, t=0.07, t_tip=0.05))
+    # The stabilators, the fin with its dorsal fillet, two ventral fins.
+    g.add(e.wing((1.00, 18.10, 3.30, 0.05), (4.15, 20.55, 0.95, -0.10), p, t=0.05, t_tip=0.04))
+    g.add(e.fin((15.90, 5.80, 0.75), (20.90, 1.40, 4.15), p, t=0.06, t_tip=0.04))
+    g.add(e.fin((14.20, 1.90, 0.90), (15.80, 0.40, 1.15), p, t=0.10))
+    for s in (-1, 1):
+        g.add(e.fin((18.20, 1.60, -0.50), (18.90, 0.90, -0.95), p, t=0.06, x=(s * 0.75, s * 0.85)))
+    # The nozzles, the brake chute fairing between them.
+    x, z, r = SU24_NOZZLE
+    fl = Geo()
+    for s in (-1, 1):
+        g.add(e.body([(19.80, z + r, z - r, r), (20.70, z + r, z - r, r)], p, n=10, x=s * x))
+        g.add(nozzle(s * x, SU24.nose - 20.65, z, r * 0.95, 0.55))
+        fl.add(flame(s * x, SU24.nose - 21.20, z, r * 0.85, 3.4))
+    g.add(e.body([(20.50, 0.55, 0.05, 0.30), (21.60, 0.48, 0.12, 0.22), (22.30, 0.36, 0.22, 0.08)], p, n=8))
+    gear = tricycle(SU24_GROUND, (SU24.nose - 4.60, -0.72, 0.33, True),
+                    (SU24.nose - 13.00, 1.35, -0.72, 1.65, 0.46), p)
+    tip_l = (-tip[0] - 0.02, SU24.nose - tip[1] - 0.6, tip[3])
+    return Craft(g, tip_l, (-tip_l[0], tip_l[1], tip_l[2]), [(0, SU24.nose - 22.20, 4.12)], fl, gear=gear)
+
+
+# The Su-25 Frogfoot (15.53 m long with the probes, 14.36 m span; the half-size Wikimedia
+# drawing, 88.7 px/m): the narrow armoured nose with a small canopy, the straight shoulder wing
+# with the split-airbrake pods at its tips and five pylons under each side, the two engines in
+# nacelles along the fuselage's sides under the wing roots, the fin and stabilizer on the tail
+# boom above the nozzles.
+SU25 = Era(7.20)
+SU25_GROUND = -1.71
+SU25_BODY = [(0.0, -0.20, -0.36, 0.03), (0.50, 0.05, -0.55, 0.25), (1.20, 0.25, -0.68, 0.38), (1.90, 0.36, -0.72, 0.45),
+             (3.00, 0.60, -0.74, 0.47), (4.00, 0.86, -0.74, 0.47), (6.00, 0.98, -0.74, 0.47), (10.00, 0.98, -0.70, 0.45),
+             (11.00, 1.00, -0.40, 0.42), (12.50, 1.05, 0.30, 0.30), (13.60, 1.02, 0.45, 0.20), (14.20, 0.90, 0.60, 0.08)]
+SU25_CANOPY = [(1.85, 0.32, 0.36, 0.38), (2.40, 0.42, 0.42, 0.82), (3.00, 0.55, 0.43, 1.03), (3.50, 0.66, 0.42, 1.06),
+               (3.95, 0.80, 0.34, 0.96)]
+SU25_NACELLE = [(4.50, 0.55, -0.80, 0.37), (5.50, 0.60, -0.82, 0.38), (9.00, 0.55, -0.80, 0.38), (10.40, 0.40, -0.55, 0.32),
+                (11.10, 0.25, -0.35, 0.24)]
+SU25_NACELLE_X = 0.905
+# The wing: (x, s of the leading edge, chord, z) at the root inside the fuselage and at the pods.
+SU25_WING = ((0.45, 5.65, 3.35, 0.80), (6.70, 7.87, 1.05, 0.70))
+SU25_PYLONS = (1.75, 2.65, 3.55, 4.45, 5.35)
+
+
+def su25():
+    e, p = SU25, GREY
+    g = e.body(SU25_BODY, p, n=10, power=2.6)
+    # The laser rangefinder's window in the nose, the probes.
+    g.add(e.body([(-0.01, -0.21, -0.35, 0.025), (0.06, -0.15, -0.40, 0.08)], BLACK, n=6))
+    for s in (-1, 1):
+        g.add(e.cone((s * 0.18, 0.40, -0.12), (s * 0.18, -1.10, -0.12), 0.03, 0.02, DARK, n=4))
+    g.add(e.canopy(SU25_CANOPY))
+    root, tip = SU25_WING
+    g.add(e.wing(root, tip, p, t=0.12, t_tip=0.09))
+    fl = Geo()
+    for s in (-1, 1):
+        x = s * SU25_NACELLE_X
+        g.add(e.body(SU25_NACELLE, p, n=10, power=2.4, x=x))
+        g.add(e.mouth(4.495, -0.12, 0.25, 0.53, x=x))
+        g.add(nozzle(x, SU25.nose - 11.00, -0.05, 0.22, 0.30))
+        fl.add(flame(x, SU25.nose - 11.30, -0.05, 0.20, 2.0))
+        # The wingtip pods with the split airbrakes at their tails.
+        g.add(e.body([(7.33, 0.72, 0.68, 0.02), (7.60, 0.86, 0.54, 0.17), (8.10, 0.94, 0.46, 0.24), (9.20, 0.92, 0.48, 0.22),
+                      (9.45, 0.82, 0.58, 0.10)], p, n=8, x=s * 6.93))
+        # The pylons.
+        for px in SU25_PYLONS:
+            t = (px - root[0]) / (tip[0] - root[0])
+            le = root[1] + t * (tip[1] - root[1])
+            z = root[3] + t * (tip[3] - root[3]) - 0.08
+            g.add(block(s * px - 0.05, s * px + 0.05, SU25.nose - le - 1.70, SU25.nose - le - 0.30, z - 0.28, z, DARK))
+    # The stabilizer with its dihedral, the fin, the tail boom's fairing.
+    g.add(e.wing((0.25, 11.27, 1.78, 1.10), (2.30, 12.18, 0.77, 1.28), p, t=0.06, t_tip=0.05))
+    g.add(e.fin((10.20, 2.63, 0.95), (11.50, 1.00, 3.57), p, t=0.08, t_tip=0.06))
+    gear = tricycle(SU25_GROUND, (SU25.nose - 3.85, -0.70, 0.28, False),
+                    (SU25.nose - 7.25, 1.00, -0.75, 1.25, 0.41), p)
+    tl = (-6.93, SU25.nose - 8.4, 0.70)
+    return Craft(g, tl, (6.93, tl[1], tl[2]), [(0, SU25.nose - 14.15, 0.75)], fl, gear=gear)
 
 
 # The A-6 Intruder from its three-view (16.4 m long on the drawing, 16.2 m span, all views 100 px
@@ -3743,7 +4068,9 @@ def wreck():
 # Model index -> builder: aircraft, then stores and the wreck.
 BUILDERS = {
     0: mig25,
+    2: mig19,
     3: lambda: f18(two_seat=True),
+    4: il28,
     5: f14,
     6: an72,
     7: mig23,
@@ -3752,6 +4079,7 @@ BUILDERS = {
     13: yak38,
     14: tu95,
     16: mig29,
+    17: su22,
     18: mig17,
     19: mirage_f1,
     20: f5,
@@ -3763,7 +4091,9 @@ BUILDERS = {
     28: mig21,
     29: f111,
     30: c5,
+    31: su24,
     32: a10,
+    33: su25,
     45: tornado,
     47: harrier,
     75: f22,
@@ -3775,7 +4105,7 @@ STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missi
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo.
 STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5"}
 # Models no part of the game draws.
-UNUSED = [2, 34, 35, 36, 37, 38, 39, 40, 41, 42]
+UNUSED = [34, 35, 36, 37, 38, 39, 40, 41, 42]
 K = 16.384
 MAX_DIST = 32769
 

@@ -340,7 +340,10 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 53);
+        assert_eq!(t.aircraft.len(), 59);
+        // The eras' enemy aircraft, appended: the Mi-8 last, in the remake's drones.glb.
+        assert_eq!((t.aircraft[58].name.as_str(), t.aircraft[58].model), ("Mi-8", 107));
+        assert_eq!(t.aircraft[crate::ai_missions::SU24 as usize].name, "Su-24");
         assert_eq!(t.aircraft[crate::strike_missiles::ISKANDER as usize].name, "Iskander");
         assert_eq!(t.aircraft[crate::strike_missiles::FLAMINGO as usize].name, "Flamingo");
         assert_eq!(t.aircraft[crate::strike_missiles::TU95 as usize].name, "Tu-95");

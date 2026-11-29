@@ -330,6 +330,12 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         30 => Some(C5_LIFT - RUNWAY_Y),
         76 => Some(C130_LIFT - RUNWAY_Y),
         24 => Some(F117_LIFT - RUNWAY_Y),
+        // The eras' MiG-19, Il-28, Su-22, Su-24 and Su-25 (tools/models/aircraft.py `*_GROUND`).
+        2 => Some(1.27),
+        4 => Some(2.20),
+        17 => Some(1.85),
+        31 => Some(1.95),
+        33 => Some(1.71),
         _ => None,
     }
 }
@@ -363,6 +369,14 @@ pub fn landing_light(model: i32) -> Vec3 {
         76 => c130_point(0.0, 11.35, -2.0) - Vec3::Y * C130_LIFT,
         // The Hind (tools/models/mi24.py, its origin on the ground).
         102 => Vec3::new(0.0, 0.92, -3.6),
+        // The eras' MiG-19, Il-28, Su-22, Su-24 and Su-25: their nose legs (the builders'
+        // nose gear stations, the models centred on their lengths), the Mi-8's under its nose.
+        2 => Vec3::new(0.0, -0.62, -3.8),
+        4 => Vec3::new(0.0, -0.86, -5.9),
+        17 => Vec3::new(0.0, -0.62, -4.5),
+        31 => Vec3::new(0.0, -0.74, -6.4),
+        33 => Vec3::new(0.0, -0.72, -2.7),
+        107 => Vec3::new(0.0, 0.95, -5.2),
         _ => Vec3::new(0.0, -1.0, -4.0),
     }
 }
