@@ -23,8 +23,9 @@
 # down by F117_SCALE about the eye).
 #
 # Kept, with their materials and control properties: the seat with the ejection handle (copied
-# for the other seat), the stick (a centre stick before each seat: the seat's own is the `stick`,
-# the other one a still copy; the weapon systems officer's slews his sensor), the gear handle and
+# for the other seat), the stick (a centre stick before each seat: the pilot's is the `stick`,
+# the other one a still copy; in the right seat both stand still and the tracking handle on the
+# right console is the `stick`, slewing his sensor), the gear handle and
 # the five target buttons low on the pilot's side of the panel, the HUD glass (the pilot's
 # combiner on the glare shield; from the right seat its frame only), the approach indexer and
 # the flood lamps. Built here, low-poly: the throttle on the pilot's left console (two levers
@@ -72,8 +73,12 @@ def C(x, s, z):
 # top) and the section's shape (F14_GLASS): (fraction of the height, of the half width). The
 # windscreen runs from its foot at s 4.70 to the bow, the two hatches from the bow to the rear
 # frame.
-CANOPY = [(4.70, 1.05, 0.10, 1.07), (4.90, 0.96, 0.50, 1.15), (5.30, 0.97, 0.70, 1.31),
-          (5.95, 1.02, 0.76, 1.535), (6.50, 1.06, 0.77, 1.68), (7.00, 1.10, 0.76, 1.76)]
+CANOPY = [(4.70, 1.055, 0.05, 1.07), (4.78, 1.01, 0.30, 1.102), (4.90, 0.95, 0.50, 1.15),
+          (5.30, 0.97, 0.70, 1.31), (5.95, 1.02, 0.76, 1.535), (6.50, 1.06, 0.77, 1.68),
+          (7.00, 1.10, 0.76, 1.76)]
+# How far the section bulges along the windscreen (F111_BULGE): a shallow arch across the nose
+# at its foot, the hatches' section from the bow.
+BULGE = [(4.70, 0.0), (4.90, 0.0), (5.30, 0.4), (5.95, 1.0), (7.00, 1.0)]
 GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.87), (0.76, 0.75), (0.87, 0.59), (0.95, 0.36),
          (1.0, 0.0)]
 BOW_S = 5.95
@@ -100,7 +105,9 @@ def glass_half(s, z):
     t = (z - sill) / (top - sill)
     if t <= 0.0:
         return hw
-    return hw * interp(GLASS, min(t, 1.0))[0]
+    t = min(t, 1.0)
+    k = interp(BULGE, s)[0]
+    return hw * (math.sqrt(1.0 - t) * (1.0 - k) + interp(GLASS, t)[0] * k)
 
 
 
@@ -643,7 +650,7 @@ def spine(stations, half, depth, inset=0.012):
 
 
 spine([BOW_S, 6.50, FRAME_S], 0.07, 0.045)
-spine([4.74, 4.90, 5.30, BOW_S], 0.02, 0.024)
+spine([4.705, 4.78, 4.90, 5.30, BOW_S], 0.02, 0.024)
 
 
 def glass_z(s, x):
@@ -683,6 +690,19 @@ for x in xs:
     shade_front.append(C(xf, SHADE_FRONT, SHADE_Z + SHADE_CROWN * (1.0 - (xf / front_half) ** 2)))
 down = Vector((0.0, 0.0, -THICK))
 loft("black", "black", [[b, f, f + down, l] for b, f, l in zip(shade_back, shade_front, lip_low)])
+# The coaming ahead of it, to the windscreen's foot on the nose (the centre post stands on it).
+DECK = [4.96, 4.86, 4.78, 4.71]
+deck = []
+for i, x in enumerate(xs):
+    u = x / xs[-1]
+    row = [shade_front[i]]
+    for s in DECK:
+        edge = SHADE_Z + 0.05 * (SHADE_FRONT - s) / (SHADE_FRONT - DECK[-1])
+        half = max(glass_half(s, edge) - 0.015, 0.02)
+        crown = max(min(SHADE_CROWN, canopy(s)[2] - 0.012 - edge), 0.0)
+        row.append(C(u * half, s, edge + crown * (1.0 - u * u)))
+    deck.append(row + [q + down for q in reversed(row)])
+loft("black", "black", deck)
 # The lip's underside back to the panel.
 loft("black", "black", [[l, l - MAIN.normal * LIP, l - MAIN.normal * LIP + MAIN.up * 0.004, l + MAIN.up * 0.004] for l in lip_low])
 
@@ -772,10 +792,27 @@ console_panel(-0.11, 0.11, low_s + 0.02, 5.99, CZ, ["wwww", "kKKk"])
 console_panel(-0.11, 0.11, 6.02, 6.24, CZ, ["tttttt", "kKKk", "bbbbbb"])
 console_panel(-0.11, 0.11, 6.27, 6.52, CZ, ["KwwK", "tgtgt", "kkkk"])
 console_panel(-0.11, 0.11, 6.55, 6.92, CZ, ["bbbbb", "bbbbb", "ttTt", "kk"])
-# The weapon systems officer's right console: the attack radar's and the pod's controls.
-console_panel(0.57, 0.705, 5.97, 6.24, CZ, ["kKk", "tttt", "ww"])
-console_panel(0.57, 0.705, 6.27, 6.58, CZ, ["bbbb", "bbbb", "KkK"])
-console_panel(0.57, 0.705, 6.62, 6.92, CZ, ["tgtg", "kkk"])
+# The weapon systems officer's right console: the tracking handle's plate at its front, the
+# attack radar's and the pod's controls behind it.
+console_panel(0.57, 0.705, 6.20, 6.44, CZ, ["kKk", "tttt"])
+console_panel(0.57, 0.705, 6.47, 6.70, CZ, ["bbbb", "bbbb"])
+console_panel(0.57, 0.705, 6.73, 6.92, CZ, ["tgtg", "kkk"])
+# The tracking handle: a side stick on the right console (in his cockpit it is the `stick`,
+# sensing the hand's tilt: it slews the sensor of interest's cursor and the pod). A plate, a
+# boot, the grip leaning a little forward with its thumb button.
+cbox("black", (0.575, 0.70), (5.98, 6.17), (CZ, CZ + 0.004))
+hc = C(0.6375, 6.08, CZ + 0.004)
+mesh_object("rubber", cylinder_mesh("rubber", 0.030, 0.022, "rubber", axis="Z", n=12), hc)
+HC_PIVOT = hc + Vector((0, 0, 0.018))
+hc_tip = hc + Vector((0.0, 0.012, 0.115))
+hc_parts = [
+    rod("metal", HC_PIVOT, hc + Vector((0.0, 0.004, 0.05)), 0.009, "metal"),
+    rod("rubber", hc + Vector((0.0, 0.004, 0.045)), hc_tip, 0.018, "rubber", n=10),
+    box("rubber", "rubber", hc_tip + Vector((0.0, -0.004, 0.004)), (0.040, 0.046, 0.016)),
+    mesh_object("red", cylinder_mesh("red", 0.005, 0.005, "red", axis="Z", n=KNOB), hc_tip + Vector((-0.010, 0.006, 0.014))),
+    box("dark", "dark", hc + Vector((0.0, 0.026, 0.075)), (0.010, 0.012, 0.022)),
+]
+HC_GRIP = (hc_tip - Vector((0.0, 0.0, 0.03)) - HC_PIVOT).z
 
 # --- the panel's displays
 scr = layout["screens"]
@@ -1059,6 +1096,17 @@ stick["grip"] = float(stick["grip"]) + STICK_RAISE
 rod("metal", (0, 0, 0), (0, 0, STICK_RAISE + 0.02), 0.011, "metal", stick)
 for c in stick.children:
     copy_of(c, pivot + to_other + c.location)
+if WSO:
+    # In the right seat both centre sticks stand still and the tracking handle is the `stick`.
+    for c in list(stick.children):
+        copy_of(c, pivot + c.location)
+        drop(c)
+    stick.location = HC_PIVOT
+    for o in hc_parts:
+        o.parent = stick
+        o.location = o.location - HC_PIVOT
+    stick["grip"] = HC_GRIP
+    stick["tilt"] = True
 for p in (pivot, pivot + to_other):
     rod("rubber", p, p + Vector((0, 0, 0.06)), 0.04, "rubber")
     box("dark", "dark", p + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))

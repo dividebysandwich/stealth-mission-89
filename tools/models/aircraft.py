@@ -1645,8 +1645,12 @@ F111_BODY = [
 # The canopy's glass, (s, sill z, half width at the sill, top): the windscreen from its foot at
 # s 4.70 to the bow at s 5.95, the two hatches to their rear frame at s 7.00; the spine behind
 # it (s, foot z, half width, top), as wide as the crew module at first, narrowing to the fin.
-F111_CANOPY = [(4.70, 1.05, 0.10, 1.07), (4.90, 0.96, 0.50, 1.15), (5.30, 0.97, 0.70, 1.31),
-               (5.95, 1.02, 0.76, 1.535), (6.50, 1.06, 0.77, 1.68), (7.00, 1.10, 0.76, 1.76)]
+F111_CANOPY = [(4.70, 1.055, 0.05, 1.07), (4.78, 1.01, 0.30, 1.102), (4.90, 0.95, 0.50, 1.15),
+               (5.30, 0.97, 0.70, 1.31), (5.95, 1.02, 0.76, 1.535), (6.50, 1.06, 0.77, 1.68),
+               (7.00, 1.10, 0.76, 1.76)]
+# How far the glass's section bulges at s (the rest 1): the windscreen's foot lies on the nose as
+# a shallow arch across it (0), swelling to the hatches' section (F14_GLASS) at the bow.
+F111_BULGE = {4.70: 0.0, 4.78: 0.0, 4.90: 0.0, 5.30: 0.4}
 F111_SPINE = [(7.00, 1.10, 0.76, 1.76), (7.90, 1.10, 0.74, 1.80), (9.50, 1.10, 0.66, 1.70),
               (11.20, 1.12, 0.58, 1.585), (13.30, 1.12, 0.52, 1.39), (15.20, 0.92, 0.46, 1.33),
               (16.50, 0.88, 0.42, 1.30), (19.40, 0.86, 0.30, 1.12), (21.50, 0.80, 0.10, 0.98)]
@@ -1699,8 +1703,9 @@ def f111_ring(s, *spec):
     return [f111_p(x, s, z) for x, z in right + left]
 
 
-def f111_glass(s, sill, hw, top):
-    right = [(hw * w, sill + (top - sill) * t) for t, w in F14_GLASS]
+def f111_glass(s, sill, hw, top, bulge=None):
+    k = F111_BULGE.get(s, 1.0) if bulge is None else bulge
+    right = [(hw * (math.sqrt(1.0 - t) * (1.0 - k) + w * k), sill + (top - sill) * t) for t, w in F14_GLASS]
     left = [(-x, z) for x, z in reversed(right[:-1])]
     return [f111_p(x, s, z) for x, z in right + left]
 
@@ -1795,9 +1800,9 @@ def f111():
     up = Vector((0, 0, 0.012))
     for s, w in ((5.95, 0.09), (7.00, 0.10)):
         _, sill, hw, top = next(r for r in F111_CANOPY if r[0] == s)
-        hoop = [q + up for q in f111_glass(s - w / 2, sill, hw + 0.01, top + 0.005)]
+        hoop = [q + up for q in f111_glass(s - w / 2, sill, hw + 0.01, top + 0.005, 1.0)]
         g.add(tube([hoop, [q - Vector((0, w, 0)) for q in hoop]], DARK, cap0=False, cap1=False))
-    for (s0, _, _, t0), (s1, _, _, t1) in zip(F111_CANOPY[1:], F111_CANOPY[2:]):
+    for (s0, _, _, t0), (s1, _, _, t1) in zip(F111_CANOPY, F111_CANOPY[1:]):
         hw = 0.035 if s1 <= 5.95 else 0.075
         g.face([f111_p(-hw, s0, t0) + up, f111_p(hw, s0, t0) + up, f111_p(hw, s1, t1) + up, f111_p(-hw, s1, t1) + up],
                DARK, f111_p(0, s0, 0.0))
