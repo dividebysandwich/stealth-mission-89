@@ -469,6 +469,7 @@ from, and what it does in the game.
 | <img src="images/units/fly_ac130.png" width="160"> | [**AC-130 SPECTRE**](#313-ac-130-spectre) | Side-firing gunship: 40 mm and 105 mm guns aimed with the pod from a left-hand orbit. |
 | | [**AH-64D APACHE**](#314-ah-64d-apache) | Two-seat attack helicopter: a second player can fly as its gunner, laying the chin gun and Hellfires with the TADS. |
 | | [**MH-60R SEAHAWK**](#315-mh-60r-seahawk) | Anti-submarine helicopter from the carriers: sonobuoys, a dipping sonar, MAD and torpedoes; a second player can sit at its sensor operator's console. |
+| <img src="images/units/fly_f111.png" width="160"> | [**F-111F AARDVARK**](#316-f-111f-aardvark) | Long-range swing-wing strike aircraft: two seats side by side, terrain following radar, the Pave Tack pod; a second player can fly as its weapon systems officer. |
 
 ## 3.1 F-117A NIGHTHAWK
 
@@ -1598,6 +1599,77 @@ then flies) or by a second player. Chapter 14 tells all of it.
 
 **Best for.** Hunting submarines from the carrier group (single missions in the theaters with a
 carrier, the campaign's ASW offers), and flying with a friend at the console.
+
+
+## 3.16 F-111F AARDVARK
+
+<img src="images/units/fly_f111.png" width="480" alt="F-111F AARDVARK">
+
+The **General Dynamics F-111** came out of the TFX program of the early 1960s, which was to give the
+US Air Force and the Navy one aircraft for two very different jobs. The Navy's version was cancelled,
+but the Air Force got the first production aircraft with variable-sweep wings, afterburning
+turbofans and a terrain following radar that could fly it hands off at low level, by night and in
+any weather. It first flew on 21 December 1964. Its crew of two sat side by side in a module that
+was itself the escape system: the whole cockpit was rocketed clear of the aircraft and came down
+under one parachute.
+
+After a troubled start over Vietnam in 1968 the F-111 came back in 1972 and flew thousands of night
+sorties, alone and at low level, with very few losses. The **F-111F**, with the most powerful
+engines and the **Pave Tack** pod in its weapons bay, flew the long raid on Libya from England in
+April 1986 and destroyed more than a thousand armoured vehicles with laser-guided bombs in the Gulf
+War of 1991. It never had an official name while it served: "Aardvark" was the crews' own, for its
+long nose, and was made official on the day the Air Force retired it in 1996. Australia flew its
+F-111Cs until 2010.
+
+| **GENERAL DYNAMICS F-111F** | |
+|---|---|
+| *Role* | Long-range low-level strike and interdiction, two crew side by side |
+| *Manufacturer* | General Dynamics, USA |
+| *First flight* | 21 December 1964 |
+| *Wingspan / length / height* | 19.20 m spread, 9.74 m swept / 22.40 m / 5.22 m |
+| *Engines* | 2 × Pratt & Whitney TF30-P-100, 112 kN (25,100 lbf) with afterburner each |
+| *Maximum take-off weight* | 45,400 kg (100,000 lb) |
+| *Maximum speed* | Mach 2.5 at altitude, Mach 1.2 at low level |
+| *Armament* | Four pivoting wing pylons, Sidewinder rails; the Pave Tack pod in the weapons bay |
+
+**IN THE GAME.** The F-111F is the heavy low-level striker: about Mach 1.2 on the deck and Mach 2
+high up with the afterburners, 32,000 lb of fuel, but only about 6 g and a wide turn. Like the
+Tornado it lives under the radar: below **150 ft** ground radars start losing it in the clutter. It
+has no gun (the Pave Tack pod's cradle fills the bay).
+
+**Swing wings.** The wings sweep by themselves from 16° to 72.5° between Mach 0.55 and 0.92, taking
+eight seconds for the full travel; the flaps bring them fully forward. The wing sweep keys (Alt+G,
+Alt+F, Alt+H for automatic) hold them further back by hand. The pylons pivot to stay lined up with
+the airflow.
+
+**Terrain following radar.** As the Tornado's: **AUTO** (key 7) flies it over the terrain at 65 ft
+while steering to the waypoint, and moving the stick takes it back. The large round **E-scope** at
+the top of the centre panel shows the terrain ahead and the steering template; the **TF** page on
+the MFDs shows the route's profile.
+
+**Weapons.** Four pivoting pylons (stations 3 to 6) for Paveways, Mk 82s on triple racks, Mk 83s,
+Mk 84s, cluster bombs, Durandals, CBU-105s and fuel tanks; a Sidewinder on a rail on each outer
+pylon (3A, 6A). Swept back the pylons stand close together, so the fat stores go one to a pylon.
+
+**Cockpit.** One wide panel across both seats, the upgraded one with two F-16 MFDs. In front of the
+pilot: the attitude ball with the HSI under it, the vertical tape instruments either side of it
+(angle of attack, Mach and airspeed on the left; vertical velocity and altitude on the right), and
+a round dial per engine for RPM, turbine temperature and nozzle in two columns. In the middle: the
+terrain following radar's scope and the round radar warning scope at the top, one MFD under them,
+the up-front keys and the countermeasures. In front of the weapon systems officer: the large
+display, which starts on the Pave Tack pod's picture and also shows the attack radar's ground map
+and its detailed SAR patch (**GM**, then **SAR**), and the second MFD under it.
+
+![The F-111F's panel from the pilot's seat](images/cockpit_f111.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the right seat: an AI pilot
+flies on (with the terrain following autopilot), the stick slews your sensor, and **WPN SEL**,
+**REL**, **LOCK**, **UNLK** and **NEAR** on your side of the panel work the weapons. Lock a point
+with the pod or the radar and the AI pilot flies the bomb run. In multiplayer another player can
+take the seat from the FLIGHTS tab, as in the Tornado.
+
+**Best for.** Interdiction and strikes deep behind the front, at night and in bad weather, with a
+friend in the right seat.
 
 
 ---

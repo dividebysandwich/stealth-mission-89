@@ -136,6 +136,12 @@ pub const TORNADO_THIRD_FORMATS: [Format; 5] =
     [Format::Tf, Format::Map, Format::Hsi, Format::Hsd, Format::Sms];
 pub const TORNADO_FOURTH_FORMATS: [Format; 5] =
     [Format::Sms, Format::Eng, Format::Hsi, Format::Map, Format::Hsd];
+/// The F-111's large display before the weapon systems officer: the pod's picture and the
+/// attack radar's ground map first; the MFD under it: the stores and the terrain page.
+pub const F111_THIRD_FORMATS: [Format; 5] =
+    [Format::Tgp, Format::Gm, Format::Tf, Format::Map, Format::Hsd];
+pub const F111_RIGHT_FORMATS: [Format; 5] =
+    [Format::Sms, Format::Tf, Format::Hsd, Format::Map, Format::Harm];
 
 /// The cargo jet's rows: the cargo page instead of the HARM display, the centre MFD's first.
 pub const CARGO_FORMATS: [Format; 5] =
@@ -850,7 +856,14 @@ impl AvionicsState {
             // The Tornado's: the terrain page instead of the pod's on the pilot's display
             // (the left MFD; the back seat has the pod on his right one), first on the back
             // seat's centre display, the stores first on his small one.
-            if self.has(Format::Tf) {
+            if self.aircraft == crate::aircraft::AircraftKind::F111 {
+                match side {
+                    MfdSide::Left => row[3] = Format::Tf,
+                    MfdSide::Right => row = F111_RIGHT_FORMATS,
+                    MfdSide::Third => row = F111_THIRD_FORMATS,
+                    MfdSide::Fourth => {}
+                }
+            } else if self.has(Format::Tf) {
                 match side {
                     MfdSide::Left => row[3] = Format::Tf,
                     MfdSide::Third => row = TORNADO_THIRD_FORMATS,
@@ -982,8 +995,14 @@ impl AvionicsState {
     /// The Tornado's displays at the start: the HSD before the pilot (his one display, the back
     /// seat's left), the pod on the back seat's right display, the terrain page on his centre
     /// one and the stores on the small one.
+    /// The F-111's: the HSD on the MFD by the pilot, the stores on the one before the weapon
+    /// systems officer and the pod's picture on his large display.
     pub fn tornado_start(&mut self) {
-        self.formats = [Format::Hsd, Format::Tgp, Format::Tf, Format::Sms];
+        self.formats = if self.aircraft == crate::aircraft::AircraftKind::F111 {
+            [Format::Hsd, Format::Sms, Format::Tgp, Format::Sms]
+        } else {
+            [Format::Hsd, Format::Tgp, Format::Tf, Format::Sms]
+        };
         self.menu = [None; 4];
         self.fix_soi();
     }

@@ -33,11 +33,11 @@ K = aircraft.K
 GROUND = {23: lambda y: aircraft.F16_GROUND, 32: lambda y: aircraft.A10_GROUND, 45: lambda y: aircraft.TORNADO_GROUND,
           47: lambda y: aircraft.harrier_ground(y), 79: lambda y: aircraft.FA18E_GROUND,
           81: lambda y: aircraft.FA18E_GROUND, 27: lambda y: aircraft.A6_GROUND,
-          5: lambda y: aircraft.F14_GROUND}
+          5: lambda y: aircraft.F14_GROUND, 29: lambda y: aircraft.F111_GROUND}
 # Full aft sweep of the swing-wing jets' outer wings (degrees from fully forward): the
 # Tornado's, the F-14's (68 degrees, 48.9 in the model: its stores hang from the gloves
 # and the body, which the wings sweep past).
-SWEEP = {45: [42.0], 5: [48.9]}
+SWEEP = {45: [42.0], 5: [48.9], 29: [56.5]}
 # The least gap (m) between a store and the ground under the wheels.
 GROUND_GAP = 0.10
 
