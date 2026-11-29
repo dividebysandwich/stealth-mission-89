@@ -254,14 +254,13 @@ impl Entry {
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
 /// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 30] = {
+const FLIGHTS: [(&str, Category, Side, u16); 29] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
         ("F-15 Eagle", A, B, 21),
         ("F/A-18 Hornet", A, B, 26),
         ("F/A-18D Hornet", A, B, 3),
-        ("F-4E Phantom II", A, B, 8),
         ("EF-111 Raven", A, B, 29),
         ("MiG-17 Fresco", A, R, 18),
         ("MiG-21 Fishbed", A, R, 28),

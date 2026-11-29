@@ -830,6 +830,10 @@ pub struct Airframe {
     /// and second seat it shares): only its look differs from the Tornado's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub aardvark: bool,
+    /// The F-4E Phantom II (external stores, as the F-16): a cannon, a weapon systems
+    /// officer's seat behind the pilot.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phantom: bool,
 }
 
 /// Landing option.
@@ -920,6 +924,9 @@ pub struct SimOptions {
     /// The aircraft is the F-111F Aardvark (with `tornado`): seen as one by the other pilots.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub aardvark: bool,
+    /// The aircraft is the F-4E Phantom II: seen as one by the other pilots, a second seat.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phantom: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -979,6 +986,7 @@ impl Default for SimOptions {
             intruder: false,
             tomcat: false,
             aardvark: false,
+            phantom: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

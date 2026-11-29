@@ -300,6 +300,11 @@ aircraft-f111 =
         Aerárthach ionsaithe fadraoin ísealeitilte, beirt chriú taobh le taobh
         Mach 2, sciatháin luascacha, radar leanúna tír-raoin
         Pod Pave Tack, cábán analógach le dhá MFD
+aircraft-f4e =
+    .facts =
+        Trodaire-buamadóir ó ré Vítneam, píolóta agus oifigeach córas arm
+        Mach 2.2, gunna M61 faoin tsrón
+        Sparrow i gceithre log faoin mbolg, Sidewinder
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh

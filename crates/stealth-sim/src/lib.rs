@@ -484,6 +484,7 @@ impl Sim {
         let intruder = opts.intruder;
         let tomcat = opts.tomcat;
         let aardvark = opts.aardvark;
+        let phantom = opts.phantom;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -542,6 +543,7 @@ impl Sim {
                 intruder,
                 tomcat,
                 aardvark,
+                phantom,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],

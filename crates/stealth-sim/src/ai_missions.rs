@@ -33,6 +33,8 @@ pub const A6: i32 = 24;
 pub const F14: i32 = 12;
 /// The F-111F Aardvark: the AI's EF-111 (units.ron `ef111`), flown by players too.
 pub const F111: i32 = 26;
+/// The F-4E Phantom II: the AI's friendly F-4E (units.ron `f4e_blue`), flown by players too.
+pub const F4E: i32 = 13;
 
 /// The other side's ground units this close to a CAS flight's point are its targets (map
 /// units, 5 km).

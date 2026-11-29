@@ -300,6 +300,11 @@ aircraft-f111 =
         Ajruplan tal-attakk fuq distanzi twal f'livell baxx, żewġ ekwipaġġ ħdejn xulxin
         Mach 2, ġwienaħ li jitbandlu, radar li jsegwi t-terren
         Pod Pave Tack, kabina analoga b'żewġ MFDs
+aircraft-f4e =
+    .facts =
+        Ajruplan tal-ġlied u bumbardament tal-era tal-Vjetnam, pilota u uffiċjal tas-sistemi tal-armi
+        Mach 2.2, kanun M61 taħt il-geddum
+        Sparrow f'erba' niċeċ taħt iż-żaqq, Sidewinder
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin

@@ -300,6 +300,11 @@ aircraft-f111 =
         Pesawat serang jarak jauh terbang rendah, dua awak berdampingan
         Mach 2, sayap ayun, radar pengikut medan
         Pod Pave Tack, kokpit analog dengan dua MFD
+aircraft-f4e =
+    .facts =
+        Pesawat tempur-pengebom era Vietnam, pilot dan perwira sistem senjata
+        Mach 2,2, kanon M61 di bawah hidung
+        Sparrow di empat ceruk di bawah perut, Sidewinder
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

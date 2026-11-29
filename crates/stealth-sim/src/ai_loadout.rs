@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 /// Missile table indices of the friendly fighters' air-to-air missiles.
 pub const AIM120: i32 = 22;
 pub const AIM9: i32 = 23;
+/// The AI's AIM-7 Sparrow (semi-active radar).
+pub const AIM7: i32 = 31;
 /// The enemy's short range infrared missiles: the AA-8, and the later fighters' AA-11.
 pub const AA8: i32 = 17;
 pub const AA11: i32 = 50;
@@ -88,7 +90,7 @@ impl AiLoadout {
     /// jets a pair of Sidewinders (the F-16, F-22, F/A-18E and F-14 AMRAAMs too), the enemy's AA-8s (the
     /// Su-34 AA-10s and AA-11s); the F-117A nothing.
     pub fn self_defence(spec: i32, blue: bool) -> Self {
-        use crate::ai_missions::{A6, A10, AV8B, EA18G, F14, F16, F22, F111, FA18E, TORNADO};
+        use crate::ai_missions::{A6, A10, AV8B, EA18G, F4E, F14, F16, F22, F111, FA18E, TORNADO};
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match spec {
@@ -97,6 +99,11 @@ impl AiLoadout {
                 stores[1] = store(AIM9, 2, Seeker::Ir);
             }
             TORNADO | AV8B | A10 | A6 | F111 => stores[0] = store(AIM9, 2, Seeker::Ir),
+            // The F-4E: Sparrows in its wells, Sidewinders on the inboard pylons' rails.
+            F4E => {
+                stores[0] = store(AIM7, 2, Seeker::Radar);
+                stores[1] = store(AIM9, 2, Seeker::Ir);
+            }
             31 if !blue => {
                 stores[0] = store(21, 2, Seeker::Radar);
                 stores[1] = store(AA11, 2, Seeker::Ir);

@@ -300,6 +300,11 @@ aircraft-f111 =
         Samolot uderzeniowy dalekiego zasięgu do lotów na małej wysokości, dwuosobowa załoga obok siebie
         Mach 2, skrzydła o zmiennej geometrii, radar śledzenia rzeźby terenu
         Zasobnik Pave Tack, analogowy kokpit z dwoma MFD
+aircraft-f4e =
+    .facts =
+        Myśliwiec-bombowiec z epoki Wietnamu, pilot i oficer systemów uzbrojenia
+        Mach 2,2, działko M61 pod nosem
+        Sparrowy w czterech gniazdach pod kadłubem, Sidewindery
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

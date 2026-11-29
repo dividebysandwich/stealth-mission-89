@@ -300,6 +300,11 @@ aircraft-f111 =
         Kaugmaa madallennu-ründelennuk, kaks meeskonnaliiget kõrvuti
         Mach 2, muudetava noolsusega tiivad, maastikujälgimisradar
         Pave Tacki konteiner, analoogkabiin kahe MFD-ga
+aircraft-f4e =
+    .facts =
+        Vietnami sõja aegne hävituspommitaja, piloot ja relvasüsteemide ohvitser
+        Mach 2,2, M61 kahur nina all
+        Sparrow'd neljas süvendis kere all, Sidewinderid
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

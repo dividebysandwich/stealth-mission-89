@@ -300,6 +300,11 @@ aircraft-f111 =
         Avion d'attaque à long rayon d'action à basse altitude, deux hommes côte à côte
         Mach 2, ailes à flèche variable, radar de suivi de terrain
         Nacelle Pave Tack, cockpit analogique avec deux MFD
+aircraft-f4e =
+    .facts =
+        Chasseur-bombardier de l'époque du Vietnam, pilote et officier systèmes d'armes
+        Mach 2,2, canon M61 sous le nez
+        Sparrow dans quatre logements sous le ventre, Sidewinder
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte

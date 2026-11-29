@@ -251,6 +251,24 @@ impl FlightConstants {
         }
     }
 
+    /// F-4E Phantom II: two J79 turbojets, Mach 1.2 low down and past Mach 2 high up with the
+    /// afterburners, 12,900 lb of fuel burnt fast, 7.33 g; a fast approach on its blown flaps.
+    pub fn f4e() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.0,
+            max_knots: 1250.0,
+            stall_knots: 135.0,
+            fuel_div: 1000.0,
+            fuel: 12900.0,
+            bingo: 2500.0,
+            max_gees: 117.0,
+            roll_rate: 1.2,
+            aero: modern::Aero::F4E,
+            ..default()
+        }
+    }
+
     /// F-111F Aardvark: Mach 1.2 on the deck and about Mach 2 high up with the afterburners,
     /// heavy and slow to turn, 32,000 lb of fuel for its two TF30s; its wings sweep back with
     /// the Mach number and its autopilot follows the terrain.
@@ -2332,6 +2350,39 @@ mod tests {
         });
         println!("F-111F: peak load {peak:.1} g");
         assert!((5.0..7.4).contains(&peak), "peak {peak}");
+    }
+
+    /// F-4E (modern): about Mach 1.2 low down and Mach 2.2 high up with the afterburners,
+    /// subsonic without; a fast approach on the flaps; 7.33 g.
+    #[test]
+    fn f4e_performance() {
+        let k = FlightConstants::f4e;
+        assert!(k().afterburner() && k().aero.swing_wing.is_none());
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-4E: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((560.0..680.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-4E: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((720.0..810.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
+        let mach = a.knots() / 573.6;
+        println!("F-4E: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb", a.knots(), a.fuel);
+        assert!((2.0..2.35).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 200.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-4E: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((115.0..145.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 450.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-4E: peak load {peak:.1} g");
+        assert!((6.5..7.5).contains(&peak), "peak {peak}");
     }
 
     /// The F-14's wing sweep handle: out of AUTO it holds the wing back, never forward of the

@@ -300,6 +300,11 @@ aircraft-f111 =
         Long-range low-level strike aircraft, two crew side by side
         Mach 2, swing wings, terrain following radar
         Pave Tack pod, analog cockpit with two MFDs
+aircraft-f4e =
+    .facts =
+        Vietnam-era fighter-bomber, pilot and weapon systems officer
+        Mach 2.2, M61 cannon under the nose
+        Sparrows in four wells under the belly, Sidewinders
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

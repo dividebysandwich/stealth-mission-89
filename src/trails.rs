@@ -243,6 +243,8 @@ fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]
         Tornado => (6.9 - 2.6 * sweep, 1.0 + 1.5 * sweep),
         // The tips from 16 to 72.5 degrees of sweep (the swept span 9.7 m).
         F111 => (9.5 - 4.6 * sweep, 4.1 + 5.3 * sweep),
+        // The tips of the outer panels (12 degrees of dihedral), behind the middle.
+        F4E => (5.8, 3.4),
         UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
     };
     Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])

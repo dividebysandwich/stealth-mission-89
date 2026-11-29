@@ -300,6 +300,11 @@ aircraft-f111 =
         Langstrecken-Tiefflug-Angriffsflugzeug, zwei Mann nebeneinander
         Mach 2, Schwenkflügel, Geländefolgeradar
         Pave-Tack-Behälter, analoges Cockpit mit zwei MFDs
+aircraft-f4e =
+    .facts =
+        Jagdbomber der Vietnam-Ära, Pilot und Waffensystemoffizier
+        Mach 2,2, M61-Bordkanone unter der Nase
+        Sparrows in vier Mulden unter dem Rumpf, Sidewinder
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

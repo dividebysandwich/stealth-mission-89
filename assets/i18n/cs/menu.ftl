@@ -300,6 +300,11 @@ aircraft-f111 =
         Dálkový úderný letoun pro malé výšky, dvoučlenná posádka vedle sebe
         Mach 2, měnitelná geometrie křídel, radar pro sledování terénu
         Kontejner Pave Tack, analogový kokpit se dvěma MFD
+aircraft-f4e =
+    .facts =
+        Stíhací bombardér z éry Vietnamu, pilot a operátor zbraňových systémů
+        Mach 2,2, kanón M61 pod přídí
+        Sparrow ve čtyřech lůžkách pod trupem, Sidewinder
 aircraft-a6 =
     .facts =
         Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe

@@ -300,6 +300,11 @@ aircraft-f111 =
         Nagy hatótávolságú, mélyrepülő csapásmérő gép, kétfős személyzet egymás mellett
         Mach 2, változtatható nyilazású szárny, terepkövető radar
         Pave Tack konténer, analóg pilótafülke két MFD-vel
+aircraft-f4e =
+    .facts =
+        Vietnami korszakbeli vadászbombázó, pilóta és fegyverrendszer-tiszt
+        Mach 2,2, M61-es gépágyú az orr alatt
+        Sparrow-k négy fészekben a törzs alatt, Sidewinderek
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

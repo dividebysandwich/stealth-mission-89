@@ -349,6 +349,7 @@ mod tests {
         assert_eq!(t.aircraft[crate::ai_missions::MH60R as usize].model, 78);
         assert_eq!(t.aircraft[crate::ai_missions::A6 as usize].model, 27);
         assert_eq!(t.aircraft[crate::ai_missions::F111 as usize].model, 29);
+        assert_eq!(t.aircraft[crate::ai_missions::F4E as usize].model, 8);
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));

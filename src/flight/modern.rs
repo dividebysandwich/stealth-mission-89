@@ -510,6 +510,52 @@ impl Aero {
     /// with slats and double-slotted flaps; swept back to 72.5 degrees it is a dart: Mach 1.2
     /// on the deck, about Mach 2 high up, and a smooth ride through the low-level
     /// turbulence. The sweep's angles are the leading edge's (16 to 72.5).
+    /// F-4E Phantom II: two J79-GE-17s (23,800 lb dry, 35,700 lb with the afterburners)
+    /// against 41,500 lb with full internal fuel on 530 ft^2 of wing (78 lb/ft^2). About Mach
+    /// 1.2 on the deck and Mach 2.2 high up, 7.33 g; it bleeds speed in a hard turn and lands
+    /// fast (its boundary layer control flaps for a 140 kt approach).
+    pub const F4E: Aero = Aero {
+        wing_loading: 78.0,
+        dry_weight: 30_300.0,
+        ref_weight: 41_500.0,
+        thrust_ratio: 0.57,
+        ab_thrust_ratio: 0.86,
+        ab_thrust_mach: 1.4,
+        thrust_mach: 0.05,
+        cl_alpha: 4.0,
+        alpha_stall: 0.37,
+        alpha_stall_neg: -0.26,
+        alpha_limit: 0.34,
+        alpha_limit_neg: -0.22,
+        cl_flaps: 0.18,
+        alpha_flaps: 0.04,
+        cd0: 0.020,
+        cd_k: 0.12,
+        cd_sep: 0.55,
+        cl_sep: 1.0,
+        cd_gear: 0.025,
+        cd_flaps: 0.06,
+        cd_speed_brake: 0.10,
+        cd_bay: 0.0,
+        cd_idle: 0.024,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.8,
+            peak_mach: 1.05,
+            peak: 0.036,
+            supersonic: 0.019,
+        },
+        n_max: 7.33,
+        n_min: -3.0,
+        roll_rate: 2.6,
+        pitch_rate_max: 0.70,
+        push_rate: 0.55,
+        yaw_rate_max: 0.45,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
     pub const F111: Aero = Aero {
         wing_loading: 152.0,
         dry_weight: 47_500.0,

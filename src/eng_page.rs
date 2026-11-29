@@ -230,7 +230,7 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         }
         AircraftKind::F117 => sweep_arcs(c, w, top, e),
         AircraftKind::F16 => round_dials(c, w, top, e),
-        AircraftKind::Tornado | AircraftKind::F14 | AircraftKind::F111 => {
+        AircraftKind::Tornado | AircraftKind::F14 | AircraftKind::F111 | AircraftKind::F4E => {
             horizontal_bars(c, w, top, e)
         }
         AircraftKind::A10 | AircraftKind::A6 => pointer_scales(c, w, top, bottom - 14.0, e),
@@ -982,6 +982,7 @@ mod tests {
                             | AircraftKind::A6
                             | AircraftKind::F14
                             | AircraftKind::F111
+                            | AircraftKind::F4E
                     )
                 };
                 if !own(k1) && !own(k2) {

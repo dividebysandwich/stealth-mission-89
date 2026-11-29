@@ -300,6 +300,11 @@ aircraft-f111 =
         Avión de ataque de largo alcance a baja cota, dos tripulantes lado a lado
         Mach 2, alas de geometría variable, radar de seguimiento del terreno
         Pod Pave Tack, cabina analógica con dos MFD
+aircraft-f4e =
+    .facts =
+        Cazabombardero de la época de Vietnam, piloto y oficial de sistemas de armas
+        Mach 2,2, cañón M61 bajo el morro
+        Sparrow en cuatro alojamientos bajo el vientre, Sidewinder
 aircraft-a6 =
     .facts =
         Avión de ataque embarcado todo tiempo, dos tripulantes lado a lado

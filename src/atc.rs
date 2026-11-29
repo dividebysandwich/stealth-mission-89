@@ -924,6 +924,7 @@ fn callsign(kind: crate::aircraft::AircraftKind, (flight, position): (u8, u8)) -
         K::A6 => "Intruder",
         K::F14 => "Tomcat",
         K::F111 => "Aardvark",
+        K::F4E => "Phantom",
         K::C5 => "Reach",
         K::AC130 => "Spectre",
         K::AH64 => "Apache",

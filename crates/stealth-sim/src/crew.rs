@@ -212,7 +212,13 @@ impl Sim {
                         p.spectre,
                         p.apache,
                         p.kiowa,
-                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                        p.comanche
+                            || p.seahawk
+                            || p.growler
+                            || p.intruder
+                            || p.tomcat
+                            || p.tornado
+                            || p.phantom,
                     )
                     && p.chute.is_none()
             })
@@ -225,7 +231,13 @@ impl Sim {
                     p.spectre,
                     p.apache,
                     p.kiowa,
-                    p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                    p.comanche
+                        || p.seahawk
+                        || p.growler
+                        || p.intruder
+                        || p.tomcat
+                        || p.tornado
+                        || p.phantom,
                 )
         };
         spectre && self.owner_seat(owner) == Seat::Pilot && self.gunner_of(owner).is_none()
@@ -311,7 +323,13 @@ impl Sim {
                         p.spectre,
                         p.apache,
                         p.kiowa,
-                        p.comanche || p.seahawk || p.growler || p.intruder || p.tomcat || p.tornado,
+                        p.comanche
+                            || p.seahawk
+                            || p.growler
+                            || p.intruder
+                            || p.tomcat
+                            || p.tornado
+                            || p.phantom,
                     ) {
                         return Err(text!("crew-no-such-seat"));
                     }
@@ -459,6 +477,7 @@ impl Sim {
             && !self.pilot_ref(k).intruder
             && !self.pilot_ref(k).tomcat
             && !self.pilot_ref(k).tornado
+            && !self.pilot_ref(k).phantom
         {
             // (The Growler's EWO fires nothing: its pilot keeps his weapons. Nor does the A-6's
             // bombardier/navigator: he lays the pod and designates; nor the F-14's RIO, whose

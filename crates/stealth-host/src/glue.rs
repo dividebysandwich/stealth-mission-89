@@ -218,6 +218,7 @@ pub fn ai_spec(aircraft: Aircraft) -> i32 {
         Aircraft::A6 => t::A6,
         Aircraft::F14 => t::F14,
         Aircraft::F111 => t::F111,
+        Aircraft::F4E => t::F4E,
         Aircraft::MH60R => t::MH60R,
         // Player-only: the AI flies it (a player who left it) as a transport.
         Aircraft::C5 | Aircraft::AC130 => stealth_sim::munitions::C5,

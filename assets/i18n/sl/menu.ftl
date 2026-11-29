@@ -300,6 +300,11 @@ aircraft-f111 =
         Jurišno letalo dolgega dosega za nizko letenje, dvočlanska posadka drug ob drugem
         Mach 2, krila s spremenljivo puščico, radar za sledenje terenu
         Zabojnik Pave Tack, analogna kabina z dvema MFD
+aircraft-f4e =
+    .facts =
+        Lovski bombnik iz obdobja Vietnama, pilot in častnik orožnih sistemov
+        Mach 2,2, top M61 pod nosom
+        Sparrow v štirih ležiščih pod trupom, Sidewinder
 aircraft-a6 =
     .facts =
         Palubno jurišno letalo za vse vremenske razmere, dva člana posadke drug ob drugem

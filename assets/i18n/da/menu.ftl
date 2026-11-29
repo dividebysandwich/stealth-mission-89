@@ -300,6 +300,11 @@ aircraft-f111 =
         Langtrækkende angrebsfly til lav højde, to mand side om side
         Mach 2, svingvinger, terrænfølgeradar
         Pave Tack-pod, analogt cockpit med to MFD'er
+aircraft-f4e =
+    .facts =
+        Jagerbomber fra Vietnamkrigens tid, pilot og våbensystemofficer
+        Mach 2,2, M61-kanon under næsen
+        Sparrow i fire fordybninger under bugen, Sidewinder
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

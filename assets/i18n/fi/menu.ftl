@@ -300,6 +300,11 @@ aircraft-f111 =
         Pitkän kantaman matalalentorynnäkkökone, kaksi miestä rinnakkain
         Mach 2, kääntyvät siivet, maastonseurantatutka
         Pave Tack -säiliö, analoginen ohjaamo ja kaksi MFD:tä
+aircraft-f4e =
+    .facts =
+        Vietnamin sodan aikainen hävittäjäpommittaja, lentäjä ja asejärjestelmäupseeri
+        Mach 2,2, M61-tykki nokan alla
+        Sparrowit neljässä syvennyksessä rungon alla, Sidewinderit
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain

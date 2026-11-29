@@ -597,6 +597,7 @@ impl Sim {
             intruder: self.pl.intruder,
             tomcat: self.pl.tomcat,
             aardvark: self.pl.aardvark,
+            phantom: self.pl.phantom,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -631,6 +632,7 @@ impl Sim {
             intruder,
             tomcat,
             aardvark,
+            phantom,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -663,6 +665,7 @@ impl Sim {
         self.pl.intruder = intruder;
         self.pl.tomcat = tomcat;
         self.pl.aardvark = aardvark;
+        self.pl.phantom = phantom;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;

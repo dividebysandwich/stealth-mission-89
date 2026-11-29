@@ -300,6 +300,11 @@ aircraft-f111 =
         Tāla darbības rādiusa zemlidojuma trieciena lidmašīna, divi apkalpes locekļi blakus
         2 Mahi, maināmas ģeometrijas spārni, reljefa sekošanas radars
         Pave Tack konteiners, analogā kabīne ar diviem MFD
+aircraft-f4e =
+    .facts =
+        Vjetnamas laikmeta iznīcinātājs-bumbvedējs, pilots un ieroču sistēmu virsnieks
+        Mahs 2,2, M61 lielgabals zem deguna
+        Sparrow četrās nišās zem fizelāžas, Sidewinder
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus

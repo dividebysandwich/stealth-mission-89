@@ -300,6 +300,11 @@ aircraft-f111 =
         Langeafstands-aanvalsvliegtuig voor laagvliegen, twee man naast elkaar
         Mach 2, zwenkvleugels, terreinvolgradar
         Pave Tack-pod, analoge cockpit met twee MFD's
+aircraft-f4e =
+    .facts =
+        Jachtbommenwerper uit het Vietnamtijdperk, piloot en wapensysteemofficier
+        Mach 2,2, M61-kanon onder de neus
+        Sparrows in vier nissen onder de romp, Sidewinders
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

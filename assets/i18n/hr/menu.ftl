@@ -300,6 +300,11 @@ aircraft-f111 =
         Jurišni zrakoplov velikog dometa za niski let, dva člana posade jedan do drugoga
         Mach 2, krila promjenjive strijele, radar za praćenje terena
         Kontejner Pave Tack, analogna kabina s dva MFD-a
+aircraft-f4e =
+    .facts =
+        Lovac-bombarder iz razdoblja Vijetnama, pilot i časnik oružnih sustava
+        Mach 2,2, top M61 ispod nosa
+        Sparrow u četiri ležišta ispod trupa, Sidewinder
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga

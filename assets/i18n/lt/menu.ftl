@@ -300,6 +300,11 @@ aircraft-f111 =
         Tolimojo nuotolio žemo skrydžio smogiamasis lėktuvas, du įgulos nariai greta
         2 Machai, keičiamos strėlės sparnai, reljefo sekimo radaras
         „Pave Tack“ konteineris, analoginė kabina su dviem MFD
+aircraft-f4e =
+    .facts =
+        Vietnamo epochos naikintuvas-bombonešis, pilotas ir ginklų sistemų karininkas
+        Machas 2,2, M61 patranka po nosimi
+        Sparrow keturiuose lizduose po fiuzeliažu, Sidewinder
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

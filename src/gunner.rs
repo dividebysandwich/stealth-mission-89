@@ -489,6 +489,7 @@ fn orbit(
             | crate::aircraft::AircraftKind::F14
             | crate::aircraft::AircraftKind::Tornado
             | crate::aircraft::AircraftKind::F111
+            | crate::aircraft::AircraftKind::F4E
     ) {
         // (Also when the pilot had engaged the autopilot himself: the speed is set here.)
         if !state.cruising || !a.autopilot() {

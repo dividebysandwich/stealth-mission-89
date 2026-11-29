@@ -300,6 +300,11 @@ aircraft-f111 =
         Långräckviddigt attackflygplan för låg höjd, två man sida vid sida
         Mach 2, svängbara vingar, terrängföljningsradar
         Pave Tack-kapsel, analog cockpit med två MFD:er
+aircraft-f4e =
+    .facts =
+        Jaktbombplan från Vietnamkrigets tid, pilot och vapensystemofficer
+        Mach 2,2, M61-kanon under nosen
+        Sparrow i fyra urtag under buken, Sidewinder
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida

@@ -1348,6 +1348,57 @@ static F111_STATIONS: [Hardpoint; 6] = [
         .carrying(&F111_QTY),
     pylon("hardpoint-f111-6a-right-rail", "6A", 6.50, 14.12, Some(0), &F14_RAIL),
 ];
+/// The F-4E's stores (USAF stations 1 to 9). Its outboard pylons: the 370 gal tanks, the bombs.
+const F4_OUTER: [u8; 12] = [6, 7, 9, 10, 11, 12, 13, 14, 15, 17, MK83, MK84];
+/// The inboard pylons: the bombs, the Mavericks and the Shrikes (the Sidewinders on the LAU-7
+/// rails either side of them).
+const F4_INNER: [u8; 13] = [5, 6, 7, 9, 10, 11, 12, 13, 14, 15, SHRIKE, MK83, MK84];
+/// The four semi-recessed Sparrow wells under the fuselage.
+const F4_WELL: [u8; 1] = [SPARROW];
+/// The centreline: the 600 gal tank, a multiple ejector rack of bombs.
+const F4_CENTRE: [u8; 9] = [7, 9, 10, 11, 13, 14, 17, MK83, MK84];
+/// Six 500 lb bombs on the centreline's multiple ejector rack.
+const F4_CENTRE_QTY: [(u8, u8); 2] = [(9, 6), (10, 6)];
+/// The F-4E's stations: the outboard pylons (1, 9), the inboard pylons (2, 8) with a Sidewinder
+/// rail on each side (2A, 2B; 8B, 8A), the Sparrow wells forward and aft each side (3, 4; 6,
+/// 7), the centreline (5). Positions from tools/models/aircraft.py `f4e` (metres right of the
+/// centreline, aft of the model's nose).
+static F4_STATIONS: [Hardpoint; 13] = [
+    pylon("hardpoint-f4-1-left-outboard", "1", -3.55, 10.90, Some(12), &F4_OUTER),
+    pylon("hardpoint-f4-2a-left-outer-rail", "2A", -2.65, 10.40, Some(11), &F14_RAIL),
+    pylon("hardpoint-f4-2-left-inboard", "2", -2.35, 10.40, Some(10), &F4_INNER),
+    pylon("hardpoint-f4-2b-left-inner-rail", "2B", -2.05, 10.40, Some(9), &F14_RAIL),
+    pylon("hardpoint-f4-3-left-forward-well", "3", -0.62, 8.60, Some(8), &F4_WELL),
+    pylon("hardpoint-f4-4-left-aft-well", "4", -0.62, 12.00, Some(7), &F4_WELL),
+    pylon("hardpoint-f4-5-centreline", "5", 0.0, 10.60, None, &F4_CENTRE).carrying(&F4_CENTRE_QTY),
+    pylon("hardpoint-f4-6-right-aft-well", "6", 0.62, 12.00, Some(5), &F4_WELL),
+    pylon("hardpoint-f4-7-right-forward-well", "7", 0.62, 8.60, Some(4), &F4_WELL),
+    pylon("hardpoint-f4-8b-right-inner-rail", "8B", 2.05, 10.40, Some(3), &F14_RAIL),
+    pylon("hardpoint-f4-8-right-inboard", "8", 2.35, 10.40, Some(2), &F4_INNER),
+    pylon("hardpoint-f4-8a-right-outer-rail", "8A", 2.65, 10.40, Some(1), &F14_RAIL),
+    pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 10.90, Some(0), &F4_OUTER),
+];
+/// aircraft_008 (tools/models/aircraft.py `f4e`) seen from above: half span 5.86 m, length
+/// 19.20 m (placeholder until the model is built).
+const F4_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.60, 4.00),
+    (0.95, 8.00),
+    (5.86, 13.0),
+    (5.86, 14.5),
+    (1.20, 14.5),
+    (2.70, 18.0),
+    (2.70, 19.0),
+    (0.20, 19.20),
+    (-0.20, 19.20),
+    (-2.70, 19.0),
+    (-2.70, 18.0),
+    (-1.20, 14.5),
+    (-5.86, 14.5),
+    (-5.86, 13.0),
+    (-0.95, 8.00),
+    (-0.60, 4.00),
+];
 /// aircraft_005 (tools/models/aircraft.py `f14`) seen from above, its wings forward: half span
 /// 9.64 m, length 19.12 m.
 const F14_OUTLINE: &[(f32, f32)] = &[
@@ -1524,6 +1575,8 @@ static F111_LAYOUT: Layout =
     Layout { outline: F111_OUTLINE, half_span: 9.48, length: 23.66, hardpoints: &F111_STATIONS };
 static A6_LAYOUT: Layout =
     Layout { outline: A6_OUTLINE, half_span: 8.12, length: 16.36, hardpoints: &A6_STATIONS };
+static F4_LAYOUT: Layout =
+    Layout { outline: F4_OUTLINE, half_span: 5.86, length: 19.20, hardpoints: &F4_STATIONS };
 static F14_LAYOUT: Layout =
     Layout { outline: F14_OUTLINE, half_span: 9.64, length: 19.12, hardpoints: &F14_STATIONS };
 /// The EA-18G's stations 2 to 10 (its wingtips hold the ALQ-218 receivers): the ALQ-99 pods on
@@ -1994,6 +2047,7 @@ pub fn layout(aircraft: AircraftKind, realistic: bool) -> &'static Layout {
         AircraftKind::A6 => &A6_LAYOUT,
         AircraftKind::F14 => &F14_LAYOUT,
         AircraftKind::F111 => &F111_LAYOUT,
+        AircraftKind::F4E => &F4_LAYOUT,
         AircraftKind::UH60 => &UH60_LAYOUT,
         AircraftKind::MH60R => &MH60R_LAYOUT,
         AircraftKind::AH1Z => &AH1Z_LAYOUT,
@@ -2237,9 +2291,17 @@ impl PlannedLoadout {
             | AircraftKind::A6
             | AircraftKind::Tornado
             | AircraftKind::F111
+            | AircraftKind::F4E
             | AircraftKind::A10
             | AircraftKind::AV8B => {
                 let tornado = aircraft == AircraftKind::Tornado;
+                let phantom = aircraft == AircraftKind::F4E;
+                // The F-4E's Sparrows in all four wells, whatever the briefing.
+                if phantom {
+                    for i in [4, 5, 7, 8] {
+                        stores[i] = Some(SPARROW);
+                    }
+                }
                 let aardvark = aircraft == AircraftKind::F111;
                 let hornet = aircraft == AircraftKind::FA18E;
                 let intruder = aircraft == AircraftKind::A6;
@@ -2281,6 +2343,11 @@ impl PlannedLoadout {
                         _ if a10 => &[1, 2, 3, 4],
                         // The F-111's: the Sidewinders on the rails, the tanks outboard, the
                         // bombs on the inner pylons first.
+                        // The F-4E's: the Sidewinders on the inboard pylons' rails, the tanks
+                        // outboard and on the centreline, the bombs inboard first.
+                        0 if phantom => &[1, 3],
+                        17 if phantom => &[0, 6],
+                        _ if phantom => &[2, 6, 0],
                         0 if aardvark => &[0],
                         17 if aardvark => &[1],
                         _ if aardvark => &[2, 1],

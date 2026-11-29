@@ -300,6 +300,11 @@ aircraft-f111 =
         Avion de atac cu rază lungă la joasă înălțime, doi oameni alături
         Mach 2, aripi cu geometrie variabilă, radar de urmărire a terenului
         Container Pave Tack, carlingă analogică cu două MFD-uri
+aircraft-f4e =
+    .facts =
+        Avion de vânătoare-bombardament din epoca Vietnamului, pilot și ofițer de sisteme de armament
+        Mach 2,2, tun M61 sub bot
+        Sparrow în patru locașuri sub fuzelaj, Sidewinder
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături
