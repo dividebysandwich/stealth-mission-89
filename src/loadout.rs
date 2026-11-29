@@ -1355,49 +1355,90 @@ const F4_OUTER: [u8; 12] = [6, 7, 9, 10, 11, 12, 13, 14, 15, 17, MK83, MK84];
 const F4_INNER: [u8; 13] = [5, 6, 7, 9, 10, 11, 12, 13, 14, 15, SHRIKE, MK83, MK84];
 /// The four semi-recessed Sparrow wells under the fuselage.
 const F4_WELL: [u8; 1] = [SPARROW];
-/// The centreline: the 600 gal tank, a multiple ejector rack of bombs.
+/// The centreline: the 600 gal tank, a rack of bombs.
 const F4_CENTRE: [u8; 9] = [7, 9, 10, 11, 13, 14, 17, MK83, MK84];
-/// Six 500 lb bombs on the centreline's multiple ejector rack.
-const F4_CENTRE_QTY: [(u8, u8); 2] = [(9, 6), (10, 6)];
 /// The F-4E's stations: the outboard pylons (1, 9), the inboard pylons (2, 8) with a Sidewinder
 /// rail on each side (2A, 2B; 8B, 8A), the Sparrow wells forward and aft each side (3, 4; 6,
 /// 7), the centreline (5). Positions from tools/models/aircraft.py `f4e` (metres right of the
 /// centreline, aft of the model's nose).
 static F4_STATIONS: [Hardpoint; 13] = [
-    pylon("hardpoint-f4-1-left-outboard", "1", -3.55, 10.90, Some(12), &F4_OUTER),
-    pylon("hardpoint-f4-2a-left-outer-rail", "2A", -2.65, 10.40, Some(11), &F14_RAIL),
-    pylon("hardpoint-f4-2-left-inboard", "2", -2.35, 10.40, Some(10), &F4_INNER),
-    pylon("hardpoint-f4-2b-left-inner-rail", "2B", -2.05, 10.40, Some(9), &F14_RAIL),
-    pylon("hardpoint-f4-3-left-forward-well", "3", -0.62, 8.60, Some(8), &F4_WELL),
-    pylon("hardpoint-f4-4-left-aft-well", "4", -0.62, 12.00, Some(7), &F4_WELL),
-    pylon("hardpoint-f4-5-centreline", "5", 0.0, 10.60, None, &F4_CENTRE).carrying(&F4_CENTRE_QTY),
-    pylon("hardpoint-f4-6-right-aft-well", "6", 0.62, 12.00, Some(5), &F4_WELL),
-    pylon("hardpoint-f4-7-right-forward-well", "7", 0.62, 8.60, Some(4), &F4_WELL),
-    pylon("hardpoint-f4-8b-right-inner-rail", "8B", 2.05, 10.40, Some(3), &F14_RAIL),
-    pylon("hardpoint-f4-8-right-inboard", "8", 2.35, 10.40, Some(2), &F4_INNER),
-    pylon("hardpoint-f4-8a-right-outer-rail", "8A", 2.65, 10.40, Some(1), &F14_RAIL),
-    pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 10.90, Some(0), &F4_OUTER),
+    pylon("hardpoint-f4-1-left-outboard", "1", -3.55, 11.07, Some(12), &F4_OUTER),
+    pylon("hardpoint-f4-2a-left-outer-rail", "2A", -2.52, 9.42, Some(11), &F14_RAIL),
+    pylon("hardpoint-f4-2-left-inboard", "2", -2.20, 9.42, Some(10), &F4_INNER),
+    pylon("hardpoint-f4-2b-left-inner-rail", "2B", -1.88, 9.42, Some(9), &F14_RAIL),
+    pylon("hardpoint-f4-3-left-forward-well", "3", -0.68, 8.95, Some(8), &F4_WELL),
+    pylon("hardpoint-f4-4-left-aft-well", "4", -0.65, 12.62, Some(7), &F4_WELL),
+    pylon("hardpoint-f4-5-centreline", "5", 0.0, 10.62, None, &F4_CENTRE),
+    pylon("hardpoint-f4-6-right-aft-well", "6", 0.65, 12.62, Some(5), &F4_WELL),
+    pylon("hardpoint-f4-7-right-forward-well", "7", 0.68, 8.95, Some(4), &F4_WELL),
+    pylon("hardpoint-f4-8b-right-inner-rail", "8B", 1.88, 9.42, Some(3), &F14_RAIL),
+    pylon("hardpoint-f4-8-right-inboard", "8", 2.20, 9.42, Some(2), &F4_INNER),
+    pylon("hardpoint-f4-8a-right-outer-rail", "8A", 2.52, 9.42, Some(1), &F14_RAIL),
+    pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 11.07, Some(0), &F4_OUTER),
 ];
 /// aircraft_008 (tools/models/aircraft.py `f4e`) seen from above: half span 5.86 m, length
-/// 19.20 m (placeholder until the model is built).
+/// 19.14 m.
 const F4_OUTLINE: &[(f32, f32)] = &[
     (0.00, 0.00),
-    (0.60, 4.00),
-    (0.95, 8.00),
-    (5.86, 13.0),
-    (5.86, 14.5),
-    (1.20, 14.5),
-    (2.70, 18.0),
-    (2.70, 19.0),
-    (0.20, 19.20),
-    (-0.20, 19.20),
-    (-2.70, 19.0),
-    (-2.70, 18.0),
-    (-1.20, 14.5),
-    (-5.86, 14.5),
-    (-5.86, 13.0),
-    (-0.95, 8.00),
-    (-0.60, 4.00),
+    (0.02, 0.66),
+    (0.34, 1.36),
+    (0.48, 2.12),
+    (0.60, 3.66),
+    (0.62, 5.34),
+    (0.78, 5.36),
+    (0.78, 6.16),
+    (1.34, 6.22),
+    (1.38, 7.54),
+    (2.08, 8.42),
+    (2.52, 8.52),
+    (2.54, 9.02),
+    (3.38, 10.08),
+    (3.62, 10.12),
+    (3.62, 10.38),
+    (3.76, 10.56),
+    (3.84, 10.64),
+    (4.06, 10.62),
+    (5.86, 13.04),
+    (5.86, 14.26),
+    (1.64, 13.24),
+    (1.24, 13.26),
+    (1.04, 14.20),
+    (1.08, 15.30),
+    (0.62, 15.40),
+    (0.54, 16.30),
+    (2.42, 18.26),
+    (2.42, 18.90),
+    (0.22, 18.60),
+    (0.00, 19.14),
+    (-0.22, 18.60),
+    (-2.42, 18.90),
+    (-2.42, 18.26),
+    (-0.54, 16.30),
+    (-0.62, 15.40),
+    (-1.08, 15.30),
+    (-1.04, 14.20),
+    (-1.24, 13.26),
+    (-1.64, 13.24),
+    (-5.86, 14.26),
+    (-5.86, 13.04),
+    (-4.06, 10.62),
+    (-3.84, 10.64),
+    (-3.76, 10.56),
+    (-3.62, 10.38),
+    (-3.62, 10.12),
+    (-3.38, 10.08),
+    (-2.54, 9.02),
+    (-2.52, 8.52),
+    (-2.08, 8.42),
+    (-1.38, 7.54),
+    (-1.34, 6.22),
+    (-0.78, 6.16),
+    (-0.78, 5.36),
+    (-0.62, 5.34),
+    (-0.60, 3.66),
+    (-0.48, 2.12),
+    (-0.34, 1.36),
+    (-0.02, 0.66),
 ];
 /// aircraft_005 (tools/models/aircraft.py `f14`) seen from above, its wings forward: half span
 /// 9.64 m, length 19.12 m.
@@ -1576,7 +1617,7 @@ static F111_LAYOUT: Layout =
 static A6_LAYOUT: Layout =
     Layout { outline: A6_OUTLINE, half_span: 8.12, length: 16.36, hardpoints: &A6_STATIONS };
 static F4_LAYOUT: Layout =
-    Layout { outline: F4_OUTLINE, half_span: 5.86, length: 19.20, hardpoints: &F4_STATIONS };
+    Layout { outline: F4_OUTLINE, half_span: 5.86, length: 19.14, hardpoints: &F4_STATIONS };
 static F14_LAYOUT: Layout =
     Layout { outline: F14_OUTLINE, half_span: 9.64, length: 19.12, hardpoints: &F14_STATIONS };
 /// The EA-18G's stations 2 to 10 (its wingtips hold the ALQ-218 receivers): the ALQ-99 pods on

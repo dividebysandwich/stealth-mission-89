@@ -358,7 +358,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
         29 => f111_point(0.0, 6.60, -0.62) - Vec3::Y * F111_LIFT,
-        8 => f4_point(0.0, 2.10, -0.75) - Vec3::Y * F4_LIFT,
+        8 => f4_point(0.0, 3.45, -0.80) - Vec3::Y * F4_LIFT,
         30 => c5_point(0.0, 27.0, -3.9) - Vec3::Y * C5_LIFT,
         76 => c130_point(0.0, 11.35, -2.0) - Vec3::Y * C130_LIFT,
         // The Hind (tools/models/mi24.py, its origin on the ground).
@@ -965,25 +965,27 @@ static F111: AircraftSpec = AircraftSpec {
     flight: FlightConstants::f111,
 };
 
-/// The F-4E's wheels are 1.53 m below its model origin (tools/models/aircraft.py `F4_GROUND`).
-const F4_LIFT: f32 = 1.53 + RUNWAY_Y;
+/// The F-4E's wheels are 1.54 m below its model origin (tools/models/aircraft.py `F4_GROUND`).
+const F4_LIFT: f32 = 1.54 + RUNWAY_Y;
 /// A point of the F-4E's builder (tools/models/aircraft.py `f4e`: metres, x right, s aft of
 /// the radome's tip, z up from it) in the aircraft frame: the model is centred on its length,
-/// its middle 8.92 m behind the radome's tip.
+/// its middle 8.975 m behind the radome's tip.
 const fn f4_point(x: f32, s: f32, z: f32) -> Vec3 {
     const K: f32 = 16.384;
-    model_point(F4_LIFT, x * K, z * K, -(8.92 - s) * K)
+    model_point(F4_LIFT, x * K, z * K, -(8.975 - s) * K)
 }
 
 static F4E: AircraftSpec = AircraftSpec {
     model: "aircraft_008",
     model_lift: F4_LIFT,
-    // The front seat under its clamshell canopy, 0.40 m under the glass.
-    eye: f4_point(0.0, 4.00, 1.30),
+    // The front seat under its clamshell canopy (s 4.31..5.66 m, sill z 1.10..1.40, top
+    // 1.49..1.79): 0.28 m under the glass, 0.14 m over the sill.
+    eye: f4_point(0.0, 5.00, 1.42),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        // Round both seats (the weapon systems officer's is 1.35 m aft), inside the canopies.
-        cut: (Vec3::new(-0.45, -1.15, -0.90), Vec3::new(0.45, 0.40, 2.20)),
+        // Round both seats (the weapon systems officer's is 1.2 m aft), inside the canopies
+        // (half width 0.48 m).
+        cut: (Vec3::new(-0.45, -1.15, -0.90), Vec3::new(0.45, 0.45, 2.10)),
         two_sided: false,
         parts: false,
     }),
@@ -996,25 +998,27 @@ static F4E: AircraftSpec = AircraftSpec {
     bomb_bay: false,
     helicopter: false,
     turret: false,
-    pod: None,
+    // The Pave Spike's head at the front of the left forward Sparrow well (station 3).
+    pod: Some(f4_point(-0.68, 7.60, -0.42)),
     hmd: Hmd::None,
     // The M61's muzzle at the front of the gun fairing under the radome.
-    muzzle: Some(f4_point(0.0, 0.96, -0.37)),
+    muzzle: Some(f4_point(0.0, 0.965, -0.43)),
     sight: None,
     // Between the two nozzles under the tail.
-    exhaust: f4_point(0.0, 17.05, 0.05),
-    nozzles: &[f4_point(0.62, 17.05, 0.05), f4_point(-0.62, 17.05, 0.05)],
-    nozzle_radius: 0.42,
+    exhaust: f4_point(0.0, 14.72, 0.28),
+    nozzles: &[f4_point(0.63, 14.72, 0.28), f4_point(-0.63, 14.72, 0.28)],
+    nozzle_radius: 0.46,
     nozzle_rect: None,
     swing_wing: false,
     vtol: false,
     ground_radar: true,
     asw: false,
-    // The weapon systems officer's (rear) seat under his own canopy.
+    // The weapon systems officer's (rear) seat under his own canopy (s 5.75..6.70 m, sill z
+    // 1.41..1.59, top 1.79..1.81): 0.23 m under the glass.
     gunner_seat: Some(CrewSeat {
         style: PanelStyle::TornadoWso,
         model: "cockpit_tornado_wso",
-        eye: f4_point(0.0, 5.35, 1.40),
+        eye: f4_point(0.0, 6.20, 1.58),
     }),
     console: None,
     flight: FlightConstants::f4e,
@@ -1886,6 +1890,7 @@ mod tests {
             AircraftKind::A6,
             AircraftKind::F14,
             AircraftKind::F111,
+            AircraftKind::F4E,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(

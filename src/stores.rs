@@ -442,6 +442,7 @@ mod tests {
             AircraftKind::A6,
             AircraftKind::F14,
             AircraftKind::F111,
+            AircraftKind::F4E,
             AircraftKind::Tornado,
             AircraftKind::A10,
             AircraftKind::AV8B,
