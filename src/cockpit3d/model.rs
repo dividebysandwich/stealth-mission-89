@@ -990,6 +990,8 @@ mod tests {
             (PanelStyle::F14, "cockpit_f14", "build_cockpit_f14"),
             (PanelStyle::F14Rio, "cockpit_f14_rio", "build_cockpit_f14"),
             (PanelStyle::TornadoWso, "cockpit_tornado_wso", "build_cockpit_tornado"),
+            (PanelStyle::F111, "cockpit_f111", "build_cockpit_f111"),
+            (PanelStyle::F111Wso, "cockpit_f111_wso", "build_cockpit_f111"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1034,6 +1036,8 @@ mod tests {
             ("cockpit_f14", PanelStyle::F14),
             ("cockpit_f14_rio", PanelStyle::F14Rio),
             ("cockpit_tornado_wso", PanelStyle::TornadoWso),
+            ("cockpit_f111", PanelStyle::F111),
+            ("cockpit_f111_wso", PanelStyle::F111Wso),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1102,6 +1106,7 @@ mod tests {
                         | PanelStyle::A6Bn
                         | PanelStyle::F14Rio
                         | PanelStyle::TornadoWso
+                        | PanelStyle::F111Wso
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
@@ -1117,6 +1122,7 @@ mod tests {
                     | PanelStyle::A6Bn
                     | PanelStyle::F14Rio
                     | PanelStyle::TornadoWso
+                    | PanelStyle::F111Wso
             ) {
                 required.push("hud_glass");
             }
@@ -1132,6 +1138,17 @@ mod tests {
                 PanelStyle::Tornado => {
                     vec!["screen_tfr", "screen_rwr", "hsi", "ded", "label_NEAR"]
                 }
+                // The F-111's whole panel in either seat: the scopes, the large display.
+                PanelStyle::F111 | PanelStyle::F111Wso => vec![
+                    "screen_third",
+                    "screen_tfr",
+                    "screen_rwr",
+                    "hsi",
+                    "ded",
+                    "trackcam_left",
+                    "trackcam_third",
+                    "label_NEAR",
+                ],
                 PanelStyle::TornadoWso => vec![
                     "screen_third",
                     "screen_fourth",

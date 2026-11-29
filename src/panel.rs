@@ -1182,6 +1182,8 @@ impl PanelParams<'_, '_> {
             Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * a.wing_sweep,
             // The antenna's elevation set (degrees).
             Dial::AntennaEl => self.mfd.av.fcr_el,
+            Dial::SpeedTapes => a.knots(),
+            Dial::AltTapes => a.altitude.max(0.0),
         }
     }
 
@@ -1208,7 +1210,8 @@ impl PanelParams<'_, '_> {
     pub fn dial_aux(&self, dial: Dial) -> f32 {
         let Ok(a) = self.aircraft.single() else { return 0.0 };
         match dial {
-            Dial::Mach => {
+            Dial::AltTapes => a.climb_rate * 60.0,
+            Dial::Mach | Dial::SpeedTapes => {
                 let (_, sound) = crate::hud::speed_of_sound(a.altitude);
                 a.knots() * 1.6878 / sound
             }
@@ -1423,6 +1426,8 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         }
         // Drawn with all the engines' readings (`draw_engine_counters`).
         Dial::Engines => return,
+        // Drawn with their three values (`draw_speed_tapes`, `draw_alt_tapes`).
+        Dial::SpeedTapes | Dial::AltTapes => return,
         _ => {}
     }
     let [x, y, w, h] = r;
@@ -1514,7 +1519,9 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         | Dial::FuelQuantity
         | Dial::Sweep
         | Dial::AoaTape
-        | Dial::AntennaEl => return,
+        | Dial::AntennaEl
+        | Dial::SpeedTapes
+        | Dial::AltTapes => return,
     };
     let dir = |deg: f32| {
         let a = deg.to_radians();
@@ -1816,6 +1823,164 @@ fn draw_tape(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32) {
     c.reset_clip();
 }
 
+/// A moving tape of the F-111's vertical tape instruments: the scale between x0 and x1 slides
+/// behind the index at `mid` (`span` units over the window from `top` to `bottom`), a tick every
+/// `step` from the left edge, every `every`th one longer and labelled.
+#[allow(clippy::too_many_arguments)]
+fn tape_column(
+    c: &mut Canvas,
+    (x0, x1): (f32, f32),
+    (top, bottom, mid): (f32, f32, f32),
+    value: f32,
+    (lo, hi): (f32, f32),
+    (step, span, every): (f32, f32, i32),
+    text: f32,
+    label: impl Fn(f32) -> String,
+) {
+    use crate::font::{Align, stroke_text_at};
+    let w = x1 - x0;
+    let pen = (w / 22.0).max(1.0);
+    let v = value.clamp(lo, hi);
+    let to_y = |u: f32| mid - (u - v) / span * (bottom - top);
+    c.set_clip(x0 as i32, top as i32, x1 as i32 - 1, bottom as i32 - 1);
+    // The tape's ends: hatched past the scale's limits.
+    for (limit, beyond) in [(lo, -1.0), (hi, 1.0f32)] {
+        let (a, b) = (to_y(limit), to_y(limit + beyond * span));
+        let (ya, yb) = (a.min(b), a.max(b));
+        c.fill_rect(x0 as i32, ya as i32, w as i32, (yb - ya) as i32, 38);
+    }
+    let first = ((v - span) / step).floor() as i32;
+    let last = ((v + span) / step).ceil() as i32;
+    for i in first..=last {
+        let u = i as f32 * step;
+        if u < lo - step * 0.01 || u > hi + step * 0.01 {
+            continue;
+        }
+        let y = to_y(u);
+        let major = i.rem_euclid(every) == 0;
+        let len = if major { w * 0.26 } else { w * 0.14 };
+        c.stroke(Vec2::new(x0, y), Vec2::new(x0 + len, y), pen, 15);
+        if major {
+            stroke_text_at(c, x0 + w * 0.64, y, &label(u), text, pen, 15, Align::Centre);
+        }
+    }
+    c.reset_clip();
+}
+
+/// The frame of an F-111 tape instrument in the rectangle r: black, the tapes' window between
+/// the names over the columns (`columns`: name, left and right edge as shares of the width)
+/// and the counters' row; returns the window's top, bottom and the index line's height.
+fn tape_frame(c: &mut Canvas, r: [i32; 4], columns: &[(&str, f32, f32)]) -> (f32, f32, f32) {
+    use crate::font::{Align, stroke_text_at};
+    let [x, y, w, h] = r;
+    c.fill_rect(x, y, w, h, 5);
+    let (x0, y0, w, h) = (x as f32, y as f32, w as f32, h as f32);
+    let pen = (w / 46.0).max(1.0);
+    let (top, bottom) = (y0 + h * 0.085, y0 + h * 0.80);
+    for (name, a, b) in columns {
+        let (xa, xb) = (x0 + w * a, x0 + w * b);
+        stroke_text_at(c, (xa + xb) / 2.0, y0 + h * 0.042, name, w * 0.105, pen, 7, Align::Centre);
+        c.rect(xa as i32 - 1, top as i32 - 1, (xb - xa) as i32 + 2, (bottom - top) as i32 + 2, 7);
+    }
+    (top, bottom, (top + bottom) / 2.0)
+}
+
+/// The fixed index of an F-111 tape instrument: a yellow line across the tapes at `mid`.
+fn tape_index(c: &mut Canvas, r: [i32; 4], mid: f32) {
+    let (x0, w) = (r[0] as f32, r[2] as f32);
+    let pen = (w / 46.0).max(1.0);
+    c.stroke(Vec2::new(x0 + w * 0.02, mid), Vec2::new(x0 + w * 0.98, mid), pen * 1.3, 17);
+}
+
+/// A counter of an F-111 tape instrument: its name over a framed window with the digits.
+fn tape_counter(c: &mut Canvas, r: [i32; 4], (a, b): (f32, f32), name: &str, text: &str) {
+    use crate::font::{Align, stroke_text_at};
+    let (x0, y0, w, h) = (r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32);
+    let pen = (w / 46.0).max(1.0);
+    let (xa, xb) = (x0 + w * a, x0 + w * b);
+    let mid = (xa + xb) / 2.0;
+    stroke_text_at(c, mid, y0 + h * 0.835, name, w * 0.09, pen, 7, Align::Centre);
+    let (top, high) = (y0 + h * 0.875, h * 0.095);
+    c.rect(xa as i32, top as i32, (xb - xa) as i32, high as i32, 7);
+    stroke_text_at(c, mid, top + high / 2.0, text, high * 0.56, pen, 15, Align::Centre);
+}
+
+/// The F-111's airspeed / Mach indicator (`Dial::SpeedTapes`) into the rectangle r of an
+/// instrument atlas, after the real one's: three vertical tapes moving behind a fixed index
+/// line (the angle of attack in degrees with the approach's band green, the Mach number, the
+/// airspeed in knots), the Mach number and the knots in counters under them.
+pub fn draw_speed_tapes(c: &mut Canvas, r: [i32; 4], knots: f32, mach: f32, aoa: f32) {
+    const COLUMNS: [(&str, f32, f32); 3] =
+        [("AOA", 0.04, 0.27), ("M", 0.31, 0.61), ("KT", 0.65, 0.97)];
+    let (x0, w) = (r[0] as f32, r[2] as f32);
+    let (top, bottom, mid) = tape_frame(c, r, &COLUMNS);
+    let window = (top, bottom, mid);
+    let col = |k: usize| (x0 + w * COLUMNS[k].1, x0 + w * COLUMNS[k].2);
+    // The approach's angle of attack: a green band down the tape's right edge.
+    let (a0, a1) = col(0);
+    let ap = crate::hud::modern::APPROACH_AOA;
+    let to_y = |u: f32| mid - (u - aoa.clamp(-5.0, 35.0)) / 24.0 * (bottom - top);
+    let (ya, yb) = (to_y(ap + 2.0).max(top), to_y(ap - 2.0).min(bottom));
+    if yb > ya {
+        c.fill_rect(
+            (a1 - (a1 - a0) * 0.2) as i32,
+            ya as i32,
+            ((a1 - a0) * 0.2) as i32,
+            (yb - ya) as i32,
+            47,
+        );
+    }
+    tape_column(c, (a0, a1), window, aoa, (-5.0, 35.0), (1.0, 24.0, 5), w * 0.1, |u| {
+        format!("{}", u.round() as i32)
+    });
+    tape_column(c, col(1), window, mach, (0.0, 3.0), (0.05, 0.7, 2), w * 0.1, |u| {
+        // (No leading zero: ".8", "1.2".)
+        format!("{u:.1}").trim_start_matches('0').to_string()
+    });
+    tape_column(c, col(2), window, knots, (0.0, 1000.0), (10.0, 240.0, 5), w * 0.095, |u| {
+        format!("{}", u.round() as i32)
+    });
+    tape_index(c, r, mid);
+    tape_counter(c, r, (0.06, 0.48), "MACH", &format!("{:.2}", mach.clamp(0.0, 9.99)));
+    tape_counter(
+        c,
+        r,
+        (0.54, 0.96),
+        "KNOTS",
+        &format!("{:03}", knots.round().clamp(0.0, 999.0) as i32),
+    );
+}
+
+/// The F-111's altitude / vertical velocity indicator (`Dial::AltTapes`) into the rectangle r
+/// of an instrument atlas: the vertical velocity's tape (thousands of feet a minute), the
+/// altitude's fine tape (hundreds of feet) and its coarse one (thousands) moving behind the
+/// fixed index line, the altitude in a counter under them.
+pub fn draw_alt_tapes(c: &mut Canvas, r: [i32; 4], feet: f32, climb: f32) {
+    const COLUMNS: [(&str, f32, f32); 3] =
+        [("VV", 0.04, 0.27), ("ALT", 0.31, 0.65), ("K", 0.69, 0.97)];
+    let (x0, w) = (r[0] as f32, r[2] as f32);
+    let (top, bottom, mid) = tape_frame(c, r, &COLUMNS);
+    let window = (top, bottom, mid);
+    let col = |k: usize| (x0 + w * COLUMNS[k].1, x0 + w * COLUMNS[k].2);
+    tape_column(c, col(0), window, climb, (-6000.0, 6000.0), (500.0, 6000.0, 2), w * 0.1, |u| {
+        format!("{}", (u / 1000.0).abs().round() as i32)
+    });
+    tape_column(c, col(1), window, feet, (0.0, 99900.0), (100.0, 1200.0, 5), w * 0.095, |u| {
+        format!("{}", (u / 100.0).round() as i32)
+    });
+    tape_column(c, col(2), window, feet, (0.0, 99000.0), (1000.0, 12000.0, 5), w * 0.1, |u| {
+        format!("{}", (u / 1000.0).round() as i32)
+    });
+    tape_index(c, r, mid);
+    tape_counter(
+        c,
+        r,
+        (0.2, 0.8),
+        "ALTITUDE",
+        &format!("{:05}", feet.round().clamp(0.0, 99999.0) as i32),
+    );
+}
+
 /// The approach indexer into its canvas (`INDEXER_CANVAS`): on black, the top chevron
 /// pointing down (red when lit), the circle (green) and the bottom chevron pointing up (amber);
 /// unlit symbols dim grey.
@@ -1849,4 +2014,65 @@ pub fn approach_indexer(c: &mut Canvas, lit: (bool, bool, bool)) {
         pen,
         colour(lit.2, 18),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How many texels of colour `colour` the rectangle r has.
+    fn count(c: &Canvas, r: [i32; 4], colour: u8) -> usize {
+        let [x, y, w, h] = r;
+        (y..y + h)
+            .flat_map(|v| (x..x + w).map(move |u| (u, v)))
+            .filter(|&(u, v)| c.get(u, v) == colour)
+            .count()
+    }
+
+    /// The F-111's tape instruments (at their atlas size): they stay inside their rectangle,
+    /// the index line stays where it is while the tapes move behind it, the counters change.
+    #[test]
+    fn f111_tapes() {
+        let r = [20, 10, 92, 220];
+        let draw = |f: &dyn Fn(&mut Canvas)| {
+            let mut c = Canvas::new(140, 240);
+            c.clear(1);
+            f(&mut c);
+            c
+        };
+        let slow = draw(&|c| draw_speed_tapes(c, r, 180.0, 0.28, 9.0));
+        let fast = draw(&|c| draw_speed_tapes(c, r, 520.0, 0.92, 2.0));
+        let low = draw(&|c| draw_alt_tapes(c, r, 400.0, -1500.0));
+        let high = draw(&|c| draw_alt_tapes(c, r, 24_300.0, 2500.0));
+        for c in [&slow, &fast, &low, &high] {
+            // Nothing outside the face, the face black with white scales on it.
+            for v in 0..240 {
+                for u in 0..140 {
+                    let inside = u >= r[0] && u < r[0] + r[2] && v >= r[1] && v < r[1] + r[3];
+                    assert!(inside || c.get(u, v) == 1, "drawn outside at {u}, {v}");
+                }
+            }
+            assert_eq!(count(c, r, 1), 0);
+            assert!(count(c, r, 15) > 300);
+            // The index: a yellow line across the middle of the tapes' window.
+            let line = (0..240).max_by_key(|&v| count(c, [r[0], v, r[2], 1], 17)).unwrap();
+            assert!(count(c, [r[0], line, r[2], 1], 17) > 80);
+            assert!((line - (r[1] + (0.4425 * r[3] as f32) as i32)).abs() <= 2, "index at {line}");
+        }
+        // The tapes moved, the counters changed.
+        let differ = |a: &Canvas, b: &Canvas, part: [i32; 4]| {
+            let [x, y, w, h] = part;
+            (y..y + h)
+                .flat_map(|v| (x..x + w).map(move |u| (u, v)))
+                .filter(|&(u, v)| a.get(u, v) != b.get(u, v))
+                .count()
+        };
+        let (window, counters) = ([r[0], r[1] + 20, r[2], 150], [r[0], r[1] + 190, r[2], 28]);
+        for (a, b) in [(&slow, &fast), (&low, &high)] {
+            assert!(differ(a, b, window) > 200);
+            assert!(differ(a, b, counters) > 20);
+        }
+        // The approach's angle of attack shows its green band at the index.
+        assert!(count(&slow, r, 47) > 20);
+    }
 }

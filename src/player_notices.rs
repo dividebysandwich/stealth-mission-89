@@ -401,10 +401,13 @@ fn cockpit_panel(
 const NO_GLASS_CORNER: Vec3 = Vec3::new(0.06, -0.21, -0.70);
 
 /// Where the panel stands in a cockpit without a HUD glass. The Tornado's rear seat has its
-/// panel's hood there: over the hood instead, nearer than the canopy's arch between the seats.
+/// panel's hood there: over the hood instead, nearer than the canopy's arch between the seats;
+/// the F-111's right seat its instrument panel.
 fn no_glass_corner(style: PanelStyle) -> Vec3 {
     match style {
         PanelStyle::TornadoWso => Vec3::new(0.06, -0.125, -0.64),
+        // The F-111's right seat: over the glare shield.
+        PanelStyle::F111Wso => Vec3::new(0.06, -0.085, -0.62),
         _ => NO_GLASS_CORNER,
     }
 }

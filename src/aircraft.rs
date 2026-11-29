@@ -911,24 +911,29 @@ const fn f111_point(x: f32, s: f32, z: f32) -> Vec3 {
 static F111: AircraftSpec = AircraftSpec {
     model: "aircraft_029",
     model_lift: F111_LIFT,
-    // The left seat under the hatches (s 5.95..7.0 m, half width 0.77 m, the glass 1.58 m up
-    // over the seat), 0.26 m under the glass.
-    eye: f111_point(-0.36, 6.20, 1.32),
+    // The left seat under the hatches (s 5.95..7.0 m, half width 0.77 m, the glass 1.59 m up
+    // over the seat), 0.35 m under the glass and 0.19 m over the sill: low and far enough aft
+    // for the HUD's combiner to stand under the shallow windscreen ahead
+    // (tools/models/build_cockpit_f111.py `PILOT_EYE`).
+    eye: f111_point(-0.36, 6.35, 1.24),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
         // Round both seats (the weapon systems officer's is 0.72 m to the right) from the
         // windscreen's foot to the hatches' rear frame.
-        cut: (Vec3::new(-0.40, -1.15, -1.50), Vec3::new(1.12, 0.30, 0.85)),
+        cut: (Vec3::new(-0.40, -1.07, -1.65), Vec3::new(1.12, 0.38, 0.70)),
         two_sided: false,
         // The outer wings.
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Tornado, "cockpit_tornado")],
+    cockpits: &[(PanelStyle::F111, "cockpit_f111")],
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
-    hud_scale: 2080.0,
-    vr_hud_scale: 2080.0,
+    // The symbology (about 920 x 470 canvas pixels) inside the combiner (x +-0.15, z -0.115 ..
+    // 0.08 at 0.72 m in front of the eye, tools/models/build_cockpit_f111.py): a little
+    // smaller than the F-16's, the combiner as high as the windscreen lets it stand.
+    hud_scale: 2200.0,
+    vr_hud_scale: 2200.0,
     bomb_bay: false,
     helicopter: false,
     turret: false,
@@ -946,10 +951,12 @@ static F111: AircraftSpec = AircraftSpec {
     vtol: false,
     ground_radar: true,
     asw: false,
+    // The weapon systems officer's (right) seat: 0.72 m right of the pilot's
+    // (tools/models/build_cockpit_f111.py `--seat wso`).
     gunner_seat: Some(CrewSeat {
-        style: PanelStyle::TornadoWso,
-        model: "cockpit_tornado_wso",
-        eye: f111_point(0.36, 6.20, 1.32),
+        style: PanelStyle::F111Wso,
+        model: "cockpit_f111_wso",
+        eye: f111_point(0.36, 6.35, 1.24),
     }),
     console: None,
     flight: FlightConstants::f111,

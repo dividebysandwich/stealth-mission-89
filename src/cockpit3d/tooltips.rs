@@ -109,6 +109,16 @@ fn readout_text(readout: Readout, panel: &PanelParams) -> String {
             panel.dial_value(Dial::Mach).round() as i32,
             panel.dial_aux(Dial::Mach)
         ),
+        Readout::Dial(Dial::SpeedTapes) => format!(
+            "{} kt, Mach {:.2}",
+            panel.dial_value(Dial::SpeedTapes).round() as i32,
+            panel.dial_aux(Dial::SpeedTapes)
+        ),
+        Readout::Dial(Dial::AltTapes) => format!(
+            "{}, {}",
+            dial_text(Dial::Altimeter, panel.dial_value(Dial::AltTapes)),
+            dial_text(Dial::Vvi, panel.dial_aux(Dial::AltTapes))
+        ),
         Readout::Dial(Dial::TapeFlow) => format!(
             "{} / {} lb/h",
             panel.dial_value(Dial::TapeFlow).round() as i32,
@@ -206,6 +216,8 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::FuelQuantity => format!("{} lbs", v.max(0)),
         Dial::Sweep => format!("{v}°"),
         Dial::AntennaEl => format!("{}°", signed(v)),
+        Dial::SpeedTapes => format!("{v} kt"),
+        Dial::AltTapes => format!("{v} ft"),
     }
 }
 
@@ -650,6 +662,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::FuelQuantity => "tip-dial-fuel",
                 Dial::Sweep => "tip-dial-sweep",
                 Dial::AntennaEl => "tip-dial-antenna",
+                Dial::SpeedTapes => "tip-dial-airspeed",
+                Dial::AltTapes => "tip-dial-altimeter",
             };
             // The ball shows no number.
             if dial == Dial::Slip {
@@ -1230,6 +1244,8 @@ mod tests {
             PanelStyle::F14,
             PanelStyle::F14Rio,
             PanelStyle::TornadoWso,
+            PanelStyle::F111,
+            PanelStyle::F111Wso,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));

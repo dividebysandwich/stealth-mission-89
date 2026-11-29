@@ -48,6 +48,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         // The A-6's many round instruments, pushbuttons and legends.
         PanelStyle::A6 | PanelStyle::A6Bn => 3 * ATLAS,
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
+        // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
+        PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         _ => ATLAS,
     }
 }
@@ -346,7 +348,9 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::A6Bn
         | PanelStyle::F14
         | PanelStyle::F14Rio
-        | PanelStyle::TornadoWso => MM_TEXELS,
+        | PanelStyle::TornadoWso
+        | PanelStyle::F111
+        | PanelStyle::F111Wso => MM_TEXELS,
     }
 }
 
@@ -961,6 +965,19 @@ pub(super) fn update_displays(
                 }
                 backlit
             }
+            // The F-111's tape instruments show three values each.
+            Face::Item(Elem::Dial(Dial::SpeedTapes)) => {
+                let (knots, mach) =
+                    (d.panel.dial_value(Dial::SpeedTapes), d.panel.dial_aux(Dial::SpeedTapes));
+                crate::panel::draw_speed_tapes(c, r, knots, mach, d.panel.dial_value(Dial::Aoa));
+                backlit
+            }
+            Face::Item(Elem::Dial(Dial::AltTapes)) => {
+                let (feet, climb) =
+                    (d.panel.dial_value(Dial::AltTapes), d.panel.dial_aux(Dial::AltTapes));
+                crate::panel::draw_alt_tapes(c, r, feet, climb);
+                backlit
+            }
             Face::Item(Elem::Dial(dial)) => {
                 let (value, aux) = (d.panel.dial_value(dial), d.panel.dial_aux(dial));
                 crate::panel::draw_dial(c, r, dial, value, aux);
@@ -1069,6 +1086,8 @@ mod tests {
             PanelStyle::F14,
             PanelStyle::F14Rio,
             PanelStyle::TornadoWso,
+            PanelStyle::F111,
+            PanelStyle::F111Wso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);

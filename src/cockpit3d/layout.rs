@@ -10,7 +10,7 @@
 //! Nor are the helicopters' (`uh60_panel`, the modern faces rearranged). Their models are generated from
 //! these layouts (`tools/models/build_cockpit_f117.py`, `build_cockpit_f16.py`,
 //! `build_cockpit_ah1z.py`, `build_cockpit_tornado.py`,
-//! `build_cockpit_a10.py`, `build_cockpit_rah66.py`, `build_cockpit_av8b.py`, `build_cockpit_oh58.py`, `build_cockpit_ch47.py`, `build_cockpit_f22.py`, `build_cockpit_c5.py`, `build_cockpit_c130.py`, `build_cockpit_ah64.py`, `build_cockpit_ah64_cpg.py`, `build_cockpit_mh60r.py`, `build_cockpit_fa18e.py`, `build_cockpit_ea18g_ewo.py`, `build_cockpit_a6.py` (the A-6's two cockpits, `a6_layout`) and `build_cockpit_f14.py` (the F-14's two, `f14_layout`) read `assets-src/blend/cockpit_<name>_layout.json`, which a test keeps
+//! `build_cockpit_a10.py`, `build_cockpit_rah66.py`, `build_cockpit_av8b.py`, `build_cockpit_oh58.py`, `build_cockpit_ch47.py`, `build_cockpit_f22.py`, `build_cockpit_c5.py`, `build_cockpit_c130.py`, `build_cockpit_ah64.py`, `build_cockpit_ah64_cpg.py`, `build_cockpit_mh60r.py`, `build_cockpit_fa18e.py`, `build_cockpit_ea18g_ewo.py`, `build_cockpit_a6.py` (the A-6's two cockpits, `a6_layout`), `build_cockpit_f111.py` (the F-111F's two, `f111_layout`) and `build_cockpit_f14.py` (the F-14's two, `f14_layout`) read `assets-src/blend/cockpit_<name>_layout.json`, which a test keeps
 //! in step with the layouts).
 
 use crate::input::Action;
@@ -102,6 +102,16 @@ pub enum PanelStyle {
     /// and a smaller one (the fourth) under it; no HUD, no flight controls, his hand
     /// controller on a centre pedestal.
     TornadoWso,
+    /// The F-111F's pilot's (left) seat after the avionics upgrade: side by side, one wide panel
+    /// across both seats. The ball attitude indicator between the two vertical tape
+    /// instruments with the engines' round instruments right of them, the terrain following
+    /// radar's round scope and the radar warning scope top centre, an F-16 display under them
+    /// (the left MFD), the large attack radar / targeting display (the third MFD) before the
+    /// right seat with the other F-16 display (the right MFD) under it (`f111_layout`).
+    F111,
+    /// The F-111F's weapon systems officer's (right) seat: the same panel from his side; no HUD,
+    /// his own centre stick slews the sensor of interest.
+    F111Wso,
 }
 
 /// The Tornado pilot's knee panels' parts of his layout (built sloping down from the panel's
@@ -312,6 +322,14 @@ pub enum Dial {
     EngRpm(u8),
     EngTbt(u8),
     EngNozzle(u8),
+    /// The F-111's airspeed / Mach indicator: vertical tapes moving behind a fixed index line
+    /// (angle of attack, Mach number, airspeed) over the Mach and knots counters
+    /// (`panel::draw_speed_tapes`).
+    SpeedTapes,
+    /// The F-111's altitude / vertical velocity indicator: the vertical velocity's tape and the
+    /// altitude's fine and coarse ones behind the index line, over the altitude's counter
+    /// (`panel::draw_alt_tapes`).
+    AltTapes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -517,7 +535,11 @@ impl PanelStyle {
             | PanelStyle::Mh60r
             | PanelStyle::Fa18e
             | PanelStyle::TornadoWso => 4,
-            PanelStyle::Modern | PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => 3,
+            PanelStyle::Modern
+            | PanelStyle::Ah64Cpg
+            | PanelStyle::Ea18gEwo
+            | PanelStyle::F111
+            | PanelStyle::F111Wso => 3,
             // The Tornado pilot's one head-down display.
             PanelStyle::Tornado => 1,
             // The A-6 and the F-14 have none.
@@ -555,6 +577,8 @@ impl PanelLayout {
             PanelStyle::F14 => Self::f14(),
             PanelStyle::F14Rio => Self::f14_rio(),
             PanelStyle::TornadoWso => Self::tornado_wso(),
+            PanelStyle::F111 => Self::f111(),
+            PanelStyle::F111Wso => Self::f111_wso(),
         }
     }
 
@@ -3793,7 +3817,7 @@ mod tests {
     use super::*;
     use crate::mfd::{MfdState, RightMfd, osb};
 
-    fn all() -> [PanelLayout; 23] {
+    fn all() -> [PanelLayout; 26] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -3818,6 +3842,9 @@ mod tests {
             PanelLayout::a6_bn(),
             PanelLayout::f14(),
             PanelLayout::f14_rio(),
+            PanelLayout::tornado_wso(),
+            PanelLayout::f111(),
+            PanelLayout::f111_wso(),
         ]
     }
 
@@ -3913,6 +3940,8 @@ mod tests {
             PanelLayout::mh60r(),
             PanelLayout::fa18e(),
             PanelLayout::ea18g_ewo(),
+            PanelLayout::f111(),
+            PanelLayout::f111_wso(),
         ] {
             bezel_buttons_of(&l);
         }
