@@ -135,6 +135,11 @@ Testing and screenshots
                                .runways) and exit
   --write-hills                with --freecam --theater <id>: save where the theater's
                                rolling hills rise (assets/theaters/<id>.hills) and exit
+  --menu-video <file>          record the main menu's scenes without the menu (16:9,
+                               1920x1080 or --window-size) through ffmpeg and exit
+                               (.mp4/.mkv H.264, .webm VP9, name_%05d.png frames)
+    --menu-video-seconds <s>   its length (default 30)
+    --menu-video-fps <n>       its frame rate (default 30)
   --screenshot <file.png>      save a screenshot and exit
     --shot-frames <n>          after n frames (default 90)
     --shot-time <s>            after s seconds of flight

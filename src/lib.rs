@@ -92,6 +92,7 @@ mod memory;
 mod menu;
 mod menu_nav;
 mod menu_scene;
+mod menu_video;
 mod mfd;
 mod mission;
 mod models;
@@ -248,6 +249,10 @@ pub fn run() {
         if !settings.vr {
             detail_benchmark::first_settings(&mut settings);
         }
+        // A menu video at its best (not saved: `menu_video::asked` keeps the prefs as they are).
+        if menu_video::asked() {
+            detail_benchmark::Preset::Ultra.apply(&mut settings);
+        }
     } else if settings::language_arg().is_none()
         && let Some(l) = prefs::Prefs::load().language
     {
@@ -263,21 +268,15 @@ pub fn run() {
                 name: Some("stealth-mission-89".into()),
                 // Fullscreen unless the player chose a window (Alt Enter / F11).
                 mode: fullscreen::start_mode(),
-                // `--window-size WxH` (screenshots). Otherwise 1280x768: the single mission
-                // screen needs about 760 logical pixels (Bevy's 1280x720 cut its bottom).
-                resolution: std::env::args()
-                    .collect::<Vec<_>>()
-                    .windows(2)
-                    .find(|w| w[0] == "--window-size")
-                    .and_then(|w| {
-                        w[1].split_once('x').and_then(|(a, b)| {
-                            Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?))
-                        })
-                    })
-                    .map_or_else(
-                        || bevy::window::WindowResolution::new(1280, 768),
-                        |(w, h)| bevy::window::WindowResolution::new(w, h),
-                    ),
+                // `--window-size WxH` (screenshots; `--menu-video` 1920x1080). Otherwise
+                // 1280x768: the single mission screen needs about 760 logical pixels (Bevy's
+                // 1280x720 cut its bottom).
+                resolution: menu_video::window_size().map_or_else(
+                    || bevy::window::WindowResolution::new(1280, 768),
+                    |(w, h)| bevy::window::WindowResolution::new(w, h),
+                ),
+                // A menu video's window keeps its size (a tiling window manager floats it).
+                resizable: !menu_video::asked(),
                 // --novsync: uncapped frame rate (performance measurements).
                 present_mode: if std::env::args().any(|a| a == "--novsync") {
                     bevy::window::PresentMode::AutoNoVsync
@@ -301,6 +300,12 @@ pub fn run() {
         .set(AssetPlugin {
             #[cfg(any(target_arch = "wasm32", target_os = "android"))]
             meta_check: bevy::asset::AssetMetaCheck::Never,
+            ..default()
+        })
+        // A menu video's frames are drawn with every pipeline (nothing missing while its
+        // shader compiles).
+        .set(bevy::render::RenderPlugin {
+            synchronous_pipeline_compilation: menu_video::asked(),
             ..default()
         })
         .set(bevy::log::LogPlugin {
@@ -355,6 +360,7 @@ pub fn run() {
             boss_key::BossKeyPlugin,
             fullscreen::FullscreenPlugin,
             gif_recorder::GifRecorderPlugin,
+            menu_video::MenuVideoPlugin,
         ))
         .add_plugins((
             menu::MenuPlugin,

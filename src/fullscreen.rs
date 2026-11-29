@@ -53,7 +53,10 @@ pub fn start_mode() -> WindowMode {
 
 /// Whether the window starts fullscreen (`Settings::fullscreen`).
 pub fn starts_fullscreen() -> bool {
-    if cfg!(target_arch = "wasm32") || std::env::args().any(|a| a == "--window-size") {
+    if cfg!(target_arch = "wasm32")
+        || std::env::args().any(|a| a == "--window-size")
+        || crate::menu_video::asked()
+    {
         return false;
     }
     crate::prefs::load_json::<WindowPrefs>(FILE).unwrap_or_default().fullscreen

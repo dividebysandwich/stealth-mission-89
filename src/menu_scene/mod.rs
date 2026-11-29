@@ -75,7 +75,8 @@ impl Plugin for MenuScenePlugin {
             .add_systems(
                 Update,
                 (
-                    (fit_view, offset_view).chain(),
+                    // (A menu video has no menu: its subjects stay in the middle.)
+                    (fit_view, offset_view.run_if(|| !crate::menu_video::asked())).chain(),
                     track_viewpoint,
                     match_overlay_msaa,
                     director::snap.run_if(|| std::env::var_os("SM89_MENU_SNAP").is_some()),

@@ -92,7 +92,7 @@ fn cover_wanted() -> bool {
 
 /// A test run: it takes screenshots or follows a script (no screens over it, no benchmark).
 pub fn test_run() -> bool {
-    const TESTS: [&str; 4] = ["--screenshot", "--script", "--shots", "--shot-time"];
+    const TESTS: [&str; 5] = ["--screenshot", "--script", "--shots", "--shot-time", "--menu-video"];
     std::env::args().any(|a| TESTS.contains(&a.as_str()))
 }
 

@@ -9,73 +9,95 @@
         data-wasm-opt="0" data-initializer="loader.js">
   <link data-trunk rel="copy-dir" href="../assets">
   <link data-trunk rel="copy-file" href="download.html">
-  <!-- The scene behind the game's main menu (src/menu_scene.rs), behind the loading and error screen. -->
+  <!-- The download page's background (the game's menu scene, src/menu_scene/). -->
   <link data-trunk rel="copy-file" href="menu-scene.jpg">
+  <!-- This page's background: the menu scenes recorded with `--menu-video` (src/menu_video.rs),
+       AV1 where the browser plays it, else H.264, the poster until it plays. -->
+  <link data-trunk rel="copy-file" href="bg-av1.webm">
+  <link data-trunk rel="copy-file" href="bg-h264.mp4">
+  <link data-trunk rel="copy-file" href="bg.jpg">
   <!-- window.SM89_WASM_GZ, the download's gzipped size, written when the page is built (Trunk.toml). -->
   <script src="version.js"></script>
   <style>
+    /* The game's menu colours (src/menu.rs, BG .. AMBER). */
+    :root { --bg: #05120d; --field: #091d15; --frame: #135438; --green: #6cfbae; --dim: #1b8852;
+            --bright: #b7ffd8; --edge: #3de78c; --lit-top: #1f9c5b; --lit-bottom: #176f46;
+            --amber: #ffb000;
+            --mono: Hack, "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
     /* dvh: a phone's own toolbars come and go without the page scrolling under them. */
-    html, body { margin: 0; height: 100%; height: 100dvh; background: #000; color: #4f4;
-                 overflow: hidden; font: 16px/1.5 monospace; }
+    html, body { margin: 0; height: 100%; height: 100dvh; background: #000; color: var(--green);
+                 overflow: hidden; font: 15px/1.4 var(--mono); }
     /* The game takes the touches: no browser pinch zoom or scrolling over it. */
     #sm89 { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-    /* Scrolls where the choice doesn't fit (a phone held upright); .panel's auto margins centre it
-       where it does. */
+    /* The first screen, the loading and the error screen: the menu over the recorded scenes.
+       Scrolls where the menu doesn't fit (a phone held sideways). */
     #status { position: fixed; inset: 0; display: flex; overflow-y: auto; padding: 16px;
-              box-sizing: border-box; color: #8f8;
-              background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
-                          url(menu-scene.jpg) center / cover no-repeat, #000; }
+              box-sizing: border-box; background: #000 url(bg.jpg) center / cover no-repeat; }
     #status.hidden { display: none; }
-    .panel { margin: auto; display: flex; flex-direction: column; align-items: center;
-             text-align: center; width: 100%; }
-    #status h1 { color: #cfc; font-size: 28px; letter-spacing: 4px; margin: 0 0 24px; }
-    #msg { margin-bottom: 16px; }
-    /* The first screen: play here or download, beside what the download adds. */
-    #choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 32px;
-              text-align: left; width: min(820px, 100%); }
-    #choice[hidden], #choice [hidden], #progress[hidden], #links[hidden] { display: none; }
-    #choice .col { flex: 1 1 300px; max-width: 380px; }
-    #choice .why { padding: 12px 16px; border: 1px solid #1d4a1d; background: rgba(4, 12, 6, 0.75); }
-    #choice h2 { color: #cfc; font-size: 16px; letter-spacing: 2px; margin: 0 0 8px; }
-    #choice ul { list-style: none; margin: 0; padding: 0; }
-    #choice li { margin-bottom: 6px; }
-    #choice li b { display: block; color: #8f8; }
-    #choice li b::before { content: "> "; }
-    #choice .facts, #choice li span { color: #4a8a4a; font-size: 14px; }
-    #choice .facts { margin: 4px 0 14px; }
-    /* Buttons: the main menu's (src/menu.rs, BigButton, left-aligned, apply_terminal_style's
-       colours): a field with a frame, its icon then its label in Hack 22; lit (a gradient, a
-       glowing edge) under the pointer, and always for the primary one (PLAY, as FLY). */
+    #bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover;
+          pointer-events: none; }
+    [hidden] { display: none !important; }
+    /* The main menu's panel (src/menu.rs, main_screen and Panel): at the left 40 px in, as wide
+       as its buttons need; its shape (cut corners, the title's tab, the rule, the glowing edge)
+       is drawn behind it (#frame, drawPanel below). Centred on a phone. */
+    #menu { position: relative; isolation: isolate; margin: auto auto auto 24px; padding: 16px;
+            box-sizing: border-box; width: max-content; max-width: 100%; }
+    #frame { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; }
+    #menu .head { display: flex; align-items: center; gap: 8px; }
+    #menu .logo { flex: none; width: 30px; height: 24px; }
+    #menu h1 { margin: 0; font: 26px/1.2 var(--mono); color: var(--bright); white-space: nowrap;
+               font-weight: normal; }
+    #menu .sub { margin: 12px 0 10px; text-align: center; color: var(--dim); }
+    /* Text that wraps at the panel's width rather than widening it. */
+    #msg, #progress, #links { width: 0; min-width: 100%; }
+    #msg { margin: 0 0 12px; color: var(--bright); text-align: center; }
+    #msg:empty { display: none; }
+    #choice { display: grid; gap: 6px; width: max-content; max-width: 100%; margin: 0 auto;
+              padding: 0 14px; box-sizing: border-box; }
+    #choice .play { margin-bottom: 8px; }
+    #version { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--dim); }
+    /* Buttons: the main menu's (BigButton, left-aligned): a field with a frame, its icon then
+       its label in Hack 22; lit (a gradient, a glowing edge) under the pointer, and always for
+       the primary one (PLAY, as FLY); the keyboard's focus framed in amber. */
     @font-face { font-family: lucide; src: url(assets/fonts/lucide.ttf); font-display: block; }
     .btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px;
-           box-sizing: border-box; padding: 6px 10px 6px 20px; margin: 0; text-align: left;
+           box-sizing: border-box; padding: 6px 20px; margin: 0; text-align: left;
            text-decoration: none; cursor: pointer; overflow-wrap: anywhere;
-           font: 22px/1.2 Hack, "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
-           color: #6cfbae; background: #091d15; border: 1px solid #135438; border-radius: 0; }
+           font: 22px/1.2 var(--mono); color: var(--green); background: var(--field);
+           border: 1px solid var(--frame); border-radius: 0; }
     .btn::before { content: "\e0b2"; font: 22px/1 lucide; flex: none; }
     .btn.play::before { content: "\e13c"; }
     .btn.discord::before { content: "\e116"; }
     .btn.github::before { content: "\e28d"; }
-    .btn.play, .btn:hover, .btn:focus-visible { outline: none; color: #b7ffd8;
-           background: linear-gradient(#1f9c5b, #176f46); border: 1.5px solid #3de78c;
-           padding-left: 19.5px; box-shadow: 0 0 0 4px rgba(61, 231, 140, 0.25); }
+    .btn.play, .btn:hover, .btn:focus-visible { color: var(--bright);
+           background: linear-gradient(var(--lit-top), var(--lit-bottom));
+           border: 1.5px solid var(--edge); padding-left: 19.5px;
+           box-shadow: 0 0 0 4px rgba(61, 231, 140, 0.25); }
     .btn:hover, .btn:focus-visible { box-shadow: 0 0 0 4px rgba(61, 231, 140, 0.45); }
-    .btn:active { background: linear-gradient(#176f46, #1f9c5b); }
-    #progress { width: min(420px, 100%); }
+    .btn:focus-visible { outline: 1.5px solid var(--amber); outline-offset: 7px; }
+    .btn:active { background: linear-gradient(var(--lit-bottom), var(--lit-top)); }
+    #progress { margin-top: 4px; }
     #progress .row { display: flex; justify-content: space-between; font-size: 14px; }
     #phase { letter-spacing: 2px; }
-    #bar { height: 14px; margin: 6px 0; border: 1px solid #1d4a1d; background: #061206;
+    #bar { height: 14px; margin: 6px 0; border: 1px solid var(--frame); background: var(--field);
            padding: 2px; position: relative; overflow: hidden; }
     #fill { height: 100%; width: 0; transition: width 0.2s;
-            background: repeating-linear-gradient(90deg, #8f8 0 8px, transparent 8px 10px); }
+            background: repeating-linear-gradient(90deg, var(--green) 0 8px, transparent 8px 10px); }
     #bar.busy #fill { animation: pulse 1s ease-in-out infinite alternate; }
     #bar.failed { border-color: #f44; }
     #bar.failed #fill { background: #f44; }
     @keyframes pulse { to { opacity: 0.35; } }
-    #bytes { color: #4a8a4a; font-size: 14px; min-height: 1.5em; overflow-wrap: anywhere; }
-    #links { margin-top: 32px; width: min(420px, 100%); }
-    #links p { color: #4a8a4a; font-size: 14px; margin: 0 0 8px; }
-    #links .btn { margin-top: 12px; }
+    #bytes { color: var(--dim); font-size: 14px; min-height: 1.4em; overflow-wrap: anywhere; }
+    #links { margin-top: 20px; }
+    #links p { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
+    #links .btn + .btn { margin-top: 6px; }
+    @media (max-width: 560px) {
+      #menu { margin: auto; }
+    }
+    @media (max-width: 400px) {
+      #menu h1 { font-size: 20px; }
+      .btn, .btn::before { font-size: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -295,38 +317,38 @@
         unsupported: "Níl WebGPU ná WebGL2 ag an mbrabhsálaí seo.<br>Úsáid Chrome, Edge, Firefox nó Safari reatha, agus luasghéarú crua-earraí air.",
       },
     };
-    // The first screen's words (PLAY IN BROWSER, DOWNLOAD and why).
+    // The first screen's words (the menu's subtitle and buttons, their hover text, its version).
     const SM89_CHOICE = {
-      en: {"play": "PLAY IN BROWSER", "play_facts": "Right here, nothing to install", "download_btn": "DOWNLOAD", "platforms": "Windows, Linux and macOS, Steam Deck and Steam Frame", "github": "GITHUB", "github_facts": "The source code", "discord_btn": "DISCORD", "discord_facts": "Fly together, report bugs and share missions<br>Follow development", "why_download": "Why download?", "gives_vr": "VR", "gives_vr_why": "Fly in VR on any OpenXR-compatible headset and the Steam Frame", "gives_multiplayer": "Better multiplayer", "gives_multiplayer_why": "Direct UDP connection to servers for less lag", "gives_server": "Host your own server", "gives_server_why": "Host a coop campaign, or run a dedicated server", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "TrackIR-style trackers through OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Flight recordings and real-time telemetry", "gives_keep": "Yours to keep", "gives_keep_why": "If the website goes down you still have your own copy"},
-      fr: {"play": "JOUER DANS LE NAVIGATEUR", "play_facts": "Ici même, rien à installer", "download_btn": "TÉLÉCHARGER", "platforms": "Windows, Linux et macOS, Steam Deck et Steam Frame", "github": "GITHUB", "github_facts": "Le code source", "discord_btn": "DISCORD", "discord_facts": "Volez ensemble, signalez les bugs et partagez des missions<br>Suivez le développement", "why_download": "Pourquoi télécharger ?", "gives_vr": "VR", "gives_vr_why": "Volez en VR avec tout casque compatible OpenXR et le Steam Frame", "gives_multiplayer": "Meilleur multijoueur", "gives_multiplayer_why": "Connexion UDP directe aux serveurs pour moins de latence", "gives_server": "Hébergez votre serveur", "gives_server_why": "Hébergez une campagne coop ou lancez un serveur dédié", "gives_head_tracking": "Suivi de la tête", "gives_head_tracking_why": "Capteurs de type TrackIR via OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Enregistrements de vol et télémétrie en temps réel", "gives_keep": "À vous pour toujours", "gives_keep_why": "Si le site disparaît, vous gardez votre propre copie"},
-      de: {"play": "IM BROWSER SPIELEN", "play_facts": "Gleich hier, ohne Installation", "download_btn": "HERUNTERLADEN", "platforms": "Windows, Linux und macOS, Steam Deck und Steam Frame", "github": "GITHUB", "github_facts": "Der Quellcode", "discord_btn": "DISCORD", "discord_facts": "Gemeinsam fliegen, Fehler melden und Missionen teilen<br>Die Entwicklung verfolgen", "why_download": "Warum herunterladen?", "gives_vr": "VR", "gives_vr_why": "Fliegen Sie in VR mit jedem OpenXR-kompatiblen Headset und dem Steam Frame", "gives_multiplayer": "Besserer Mehrspieler", "gives_multiplayer_why": "Direkte UDP-Verbindung zu den Servern für weniger Lag", "gives_server": "Eigenen Server betreiben", "gives_server_why": "Betreiben Sie eine Koop-Kampagne oder einen dedizierten Server", "gives_head_tracking": "Head Tracking", "gives_head_tracking_why": "Tracker im Stil von TrackIR über OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Flugaufzeichnungen und Telemetrie in Echtzeit", "gives_keep": "Für immer Ihres", "gives_keep_why": "Fällt die Website aus, behalten Sie Ihre eigene Kopie"},
-      es: {"play": "JUGAR EN EL NAVEGADOR", "play_facts": "Aquí mismo, sin instalar nada", "download_btn": "DESCARGAR", "platforms": "Windows, Linux y macOS, Steam Deck y Steam Frame", "github": "GITHUB", "github_facts": "El código fuente", "discord_btn": "DISCORD", "discord_facts": "Volar juntos, informar de errores y compartir misiones<br>Seguir el desarrollo", "why_download": "¿Por qué descargar?", "gives_vr": "VR", "gives_vr_why": "Vuele en VR con cualquier casco compatible con OpenXR y el Steam Frame", "gives_multiplayer": "Mejor multijugador", "gives_multiplayer_why": "Conexión UDP directa a los servidores para menos latencia", "gives_server": "Aloje su propio servidor", "gives_server_why": "Aloje una campaña cooperativa o ponga en marcha un servidor dedicado", "gives_head_tracking": "Seguimiento de la cabeza", "gives_head_tracking_why": "Sensores tipo TrackIR mediante OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Grabaciones de vuelo y telemetría en tiempo real", "gives_keep": "Suyo para siempre", "gives_keep_why": "Si el sitio web deja de funcionar, usted conserva su propia copia"},
-      it: {"play": "GIOCARE NEL BROWSER", "play_facts": "Proprio qui, niente da installare", "download_btn": "SCARICARE", "platforms": "Windows, Linux e macOS, Steam Deck e Steam Frame", "github": "GITHUB", "github_facts": "Il codice sorgente", "discord_btn": "DISCORD", "discord_facts": "Volare insieme, segnalare bug e condividere missioni<br>Seguire lo sviluppo", "why_download": "Perché scaricare?", "gives_vr": "VR", "gives_vr_why": "Volare in VR con qualsiasi visore compatibile OpenXR e con lo Steam Frame", "gives_multiplayer": "Multiplayer migliore", "gives_multiplayer_why": "Connessione UDP diretta ai server per meno lag", "gives_server": "Ospitare il proprio server", "gives_server_why": "Ospitare una campagna coop o avviare un server dedicato", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "Tracker in stile TrackIR tramite OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Registrazioni di volo e telemetria in tempo reale", "gives_keep": "Per sempre Suo", "gives_keep_why": "Se il sito va offline, resta la propria copia"},
-      pl: {"play": "GRAĆ W PRZEGLĄDARCE", "play_facts": "Tutaj, bez instalowania", "download_btn": "POBRAĆ", "platforms": "Windows, Linux i macOS, Steam Deck i Steam Frame", "github": "GITHUB", "github_facts": "Kod źródłowy", "discord_btn": "DISCORD", "discord_facts": "Wspólne latanie, zgłaszanie błędów i dzielenie się misjami<br>Śledzenie postępów prac", "why_download": "Po co pobierać?", "gives_vr": "VR", "gives_vr_why": "Latanie w VR na każdym zestawie zgodnym z OpenXR oraz na Steam Frame", "gives_multiplayer": "Lepsza gra wieloosobowa", "gives_multiplayer_why": "Bezpośrednie połączenie UDP z serwerami, mniejsze opóźnienia", "gives_server": "Własny serwer", "gives_server_why": "Prowadzenie kampanii kooperacyjnej lub uruchomienie serwera dedykowanego", "gives_head_tracking": "Śledzenie głowy", "gives_head_tracking_why": "Trackery typu TrackIR przez OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Nagrania lotów i telemetria w czasie rzeczywistym", "gives_keep": "Na zawsze Twoje", "gives_keep_why": "Gdy strona przestanie działać, kopia zostaje u Ciebie"},
-      pt: {"play": "JOGAR NO NAVEGADOR", "play_facts": "Aqui mesmo, sem instalar nada", "download_btn": "BAIXAR", "platforms": "Windows, Linux e macOS, Steam Deck e Steam Frame", "github": "GITHUB", "github_facts": "O código-fonte", "discord_btn": "DISCORD", "discord_facts": "Voe com outros pilotos, relate bugs e compartilhe missões<br>Acompanhe o desenvolvimento", "why_download": "Por que baixar?", "gives_vr": "VR", "gives_vr_why": "Voe em VR com qualquer headset compatível com OpenXR e o Steam Frame", "gives_multiplayer": "Multijogador melhor", "gives_multiplayer_why": "Conexão UDP direta com os servidores, com menos lag", "gives_server": "Hospede seu servidor", "gives_server_why": "Hospede uma campanha cooperativa ou rode um servidor dedicado", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "Rastreadores no estilo TrackIR via OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Gravações de voo e telemetria em tempo real", "gives_keep": "Seu para sempre", "gives_keep_why": "Se o site sair do ar, você continua com a sua própria cópia"},
-      ru: {"play": "ИГРАТЬ В БРАУЗЕРЕ", "play_facts": "Прямо здесь, ничего устанавливать не нужно", "download_btn": "СКАЧАТЬ", "platforms": "Windows, Linux и macOS, Steam Deck и Steam Frame", "github": "GITHUB", "github_facts": "Исходный код", "discord_btn": "DISCORD", "discord_facts": "Летайте вместе, сообщайте об ошибках и делитесь миссиями<br>Следите за разработкой", "why_download": "Зачем скачивать?", "gives_vr": "VR", "gives_vr_why": "Летайте в VR на любом шлеме с поддержкой OpenXR и на Steam Frame", "gives_multiplayer": "Лучший мультиплеер", "gives_multiplayer_why": "Прямое UDP-подключение к серверам, меньше задержек", "gives_server": "Свой сервер", "gives_server_why": "Создайте кооперативную кампанию или запустите выделенный сервер", "gives_head_tracking": "Трекинг головы", "gives_head_tracking_why": "Трекеры типа TrackIR через OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Записи полётов и телеметрия в реальном времени", "gives_keep": "Останется у вас", "gives_keep_why": "Если сайт перестанет работать, у вас останется собственная копия"},
-      zh: {"play": "在浏览器中游玩", "play_facts": "就在这里，无需安装", "download_btn": "下载", "platforms": "Windows、Linux 和 macOS，Steam Deck 和 Steam Frame", "github": "GITHUB", "github_facts": "源代码", "discord_btn": "DISCORD", "discord_facts": "一起飞行、报告错误、分享任务<br>关注开发进展", "why_download": "为什么要下载？", "gives_vr": "VR", "gives_vr_why": "使用任何兼容 OpenXR 的头显和 Steam Frame 以 VR 飞行", "gives_multiplayer": "更好的多人游戏", "gives_multiplayer_why": "直接 UDP 连接服务器，延迟更低", "gives_server": "自建服务器", "gives_server_why": "创建合作战役，或运行专用服务器", "gives_head_tracking": "头部追踪", "gives_head_tracking_why": "通过 OpenTrack 支持 TrackIR 类追踪器", "gives_tacview": "Tacview", "gives_tacview_why": "飞行记录和实时遥测", "gives_keep": "永久保留", "gives_keep_why": "即使网站关闭，您仍拥有自己的副本"},
-      ja: {"play": "ブラウザでプレイ", "play_facts": "ここですぐに、インストール不要", "download_btn": "ダウンロード", "platforms": "Windows、Linux、macOS、Steam Deck、Steam Frame", "github": "GITHUB", "github_facts": "ソースコード", "discord_btn": "DISCORD", "discord_facts": "一緒に飛び、バグを報告し、ミッションを共有<br>開発の最新情報", "why_download": "ダウンロードする理由", "gives_vr": "VR", "gives_vr_why": "OpenXR 対応のヘッドセットと Steam Frame で VR 飛行", "gives_multiplayer": "より良いマルチプレイヤー", "gives_multiplayer_why": "サーバーへの UDP 直接接続でラグが少ない", "gives_server": "自分のサーバーをホスト", "gives_server_why": "協力キャンペーンをホスト、または専用サーバーを運用", "gives_head_tracking": "ヘッドトラッキング", "gives_head_tracking_why": "OpenTrack 経由で TrackIR 型のトラッカーに対応", "gives_tacview": "Tacview", "gives_tacview_why": "飛行の記録とリアルタイムテレメトリ", "gives_keep": "手元に残せます", "gives_keep_why": "ウェブサイトが落ちても、自分のコピーが残ります"},
-      ko: {"play": "브라우저에서 플레이", "play_facts": "바로 여기서, 설치 필요 없음", "download_btn": "다운로드", "platforms": "Windows, Linux, macOS, Steam Deck, Steam Frame", "github": "GITHUB", "github_facts": "소스 코드", "discord_btn": "DISCORD", "discord_facts": "함께 비행하고, 버그를 제보하고, 임무를 공유<br>개발 소식 팔로우", "why_download": "왜 내려받나요?", "gives_vr": "VR", "gives_vr_why": "OpenXR 호환 헤드셋과 Steam Frame에서 VR로 비행", "gives_multiplayer": "더 나은 멀티플레이어", "gives_multiplayer_why": "서버에 직접 UDP 연결로 지연 감소", "gives_server": "나만의 서버 호스팅", "gives_server_why": "협동 캠페인을 호스팅하거나 전용 서버 운영", "gives_head_tracking": "헤드 트래킹", "gives_head_tracking_why": "OpenTrack을 통한 TrackIR 방식 트래커", "gives_tacview": "Tacview", "gives_tacview_why": "비행 기록과 실시간 텔레메트리", "gives_keep": "영구 보관", "gives_keep_why": "웹사이트가 닫혀도 내 사본이 남아 있음"},
-      uk: {"play": "ГРАТИ У БРАУЗЕРІ", "play_facts": "Просто тут, нічого встановлювати не треба", "download_btn": "ЗАВАНТАЖИТИ", "platforms": "Windows, Linux і macOS, Steam Deck і Steam Frame", "github": "GITHUB", "github_facts": "Вихідний код", "discord_btn": "DISCORD", "discord_facts": "Літайте разом, повідомляйте про помилки та діліться місіями<br>Стежте за розробкою", "why_download": "Навіщо завантажувати?", "gives_vr": "VR", "gives_vr_why": "Літайте у VR на будь-якому шоломі з підтримкою OpenXR та на Steam Frame", "gives_multiplayer": "Кращий мультиплеєр", "gives_multiplayer_why": "Пряме UDP-з'єднання із серверами для меншої затримки", "gives_server": "Власний сервер", "gives_server_why": "Запустіть кооперативну кампанію або виділений сервер", "gives_head_tracking": "Трекінг голови", "gives_head_tracking_why": "Трекери типу TrackIR через OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Записи польотів і телеметрія в реальному часі", "gives_keep": "Лишається у вас", "gives_keep_why": "Якщо сайт перестане працювати, у вас лишається власна копія"},
-      cs: {"play": "HRÁT V PROHLÍŽEČI", "play_facts": "Přímo tady, nic se neinstaluje", "download_btn": "STÁHNOUT", "platforms": "Windows, Linux a macOS, Steam Deck a Steam Frame", "github": "GITHUB", "github_facts": "Zdrojový kód", "discord_btn": "DISCORD", "discord_facts": "Létejte společně, hlaste chyby a sdílejte mise<br>Sledujte vývoj", "why_download": "Proč stahovat?", "gives_vr": "VR", "gives_vr_why": "Létejte ve VR na libovolném headsetu s OpenXR a na Steam Frame", "gives_multiplayer": "Lepší multiplayer", "gives_multiplayer_why": "Přímé spojení UDP se servery pro menší zpoždění", "gives_server": "Vlastní server", "gives_server_why": "Hostujte koop kampaň nebo provozujte dedikovaný server", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "Trackery typu TrackIR přes OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Záznamy letů a telemetrie v reálném čase", "gives_keep": "Navždy vaše", "gives_keep_why": "I kdyby web zanikl, vlastní kopii máte stále"},
-      nl: {"play": "SPELEN IN DE BROWSER", "play_facts": "Hier en nu, niets te installeren", "download_btn": "DOWNLOADEN", "platforms": "Windows, Linux en macOS, Steam Deck en Steam Frame", "github": "GITHUB", "github_facts": "De broncode", "discord_btn": "DISCORD", "discord_facts": "Vlieg samen, meld bugs en deel missies<br>Volg de ontwikkeling", "why_download": "Waarom downloaden?", "gives_vr": "VR", "gives_vr_why": "Vlieg in VR met elke OpenXR-compatibele headset en de Steam Frame", "gives_multiplayer": "Betere multiplayer", "gives_multiplayer_why": "Directe UDP-verbinding met servers voor minder lag", "gives_server": "Host je eigen server", "gives_server_why": "Host een coöpcampagne, of draai een dedicated server", "gives_head_tracking": "Hoofdtracking", "gives_head_tracking_why": "Trackers in TrackIR-stijl via OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Vluchtopnames en realtime telemetrie", "gives_keep": "Voor altijd van jou", "gives_keep_why": "Als de website uitvalt, heb je nog je eigen kopie"},
-      sv: {"play": "SPELA I WEBBLÄSAREN", "play_facts": "Precis här, inget att installera", "download_btn": "LADDA NER", "platforms": "Windows, Linux och macOS, Steam Deck och Steam Frame", "github": "GITHUB", "github_facts": "Källkoden", "discord_btn": "DISCORD", "discord_facts": "Flyg tillsammans, rapportera buggar och dela uppdrag<br>Följ utvecklingen", "why_download": "Varför ladda ner?", "gives_vr": "VR", "gives_vr_why": "Flyg i VR med valfritt OpenXR-kompatibelt headset och Steam Frame", "gives_multiplayer": "Bättre flerspelare", "gives_multiplayer_why": "Direkt UDP-anslutning till servrar för mindre fördröjning", "gives_server": "Var värd för din egen server", "gives_server_why": "Var värd för en samarbetskampanj, eller kör en dedikerad server", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "Trackers av TrackIR-typ via OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Flyginspelningar och telemetri i realtid", "gives_keep": "Din att behålla", "gives_keep_why": "Om webbplatsen försvinner har du fortfarande din egen kopia"},
-      fi: {"play": "PELAA SELAIMESSA", "play_facts": "Tässä ja nyt, mitään ei tarvitse asentaa", "download_btn": "LATAA", "platforms": "Windows, Linux ja macOS, Steam Deck ja Steam Frame", "github": "GITHUB", "github_facts": "Lähdekoodi", "discord_btn": "DISCORD", "discord_facts": "Lennä yhdessä, ilmoita virheistä ja jaa tehtäviä<br>Seuraa kehitystä", "why_download": "Miksi ladata?", "gives_vr": "VR", "gives_vr_why": "Lennä VR:ssä millä tahansa OpenXR-yhteensopivalla laitteella ja Steam Framella", "gives_multiplayer": "Parempi moninpeli", "gives_multiplayer_why": "Suora UDP-yhteys palvelimiin pienemmällä viiveellä", "gives_server": "Isännöi oma palvelin", "gives_server_why": "Isännöi yhteistyökampanja tai aja dedikoitua palvelinta", "gives_head_tracking": "Pään seuranta", "gives_head_tracking_why": "TrackIR-tyyliset seurantalaitteet OpenTrackin kautta", "gives_tacview": "Tacview", "gives_tacview_why": "Lentotallenteet ja reaaliaikainen telemetria", "gives_keep": "Pysyy sinulla", "gives_keep_why": "Vaikka verkkosivusto menisi alas, oma kopiosi säilyy"},
-      hu: {"play": "JÁTÉK A BÖNGÉSZŐBEN", "play_facts": "Itt helyben, semmit sem kell telepíteni", "download_btn": "LETÖLTÉS", "platforms": "Windows, Linux és macOS, Steam Deck és Steam Frame", "github": "GITHUB", "github_facts": "A forráskód", "discord_btn": "DISCORD", "discord_facts": "Repüljenek együtt, jelentsék a hibákat és osszák meg a küldetéseket<br>Kövesse a fejlesztést", "why_download": "Miért érdemes letölteni?", "gives_vr": "VR", "gives_vr_why": "Repüljön VR-ban bármely OpenXR-kompatibilis headsettel és a Steam Frame-mel", "gives_multiplayer": "Jobb többjátékos mód", "gives_multiplayer_why": "Közvetlen UDP-kapcsolat a szerverekhez, kisebb késleltetéssel", "gives_server": "Saját szerver hosztolása", "gives_server_why": "Kooperatív kampány hosztolása, vagy dedikált szerver futtatása", "gives_head_tracking": "Fejkövetés", "gives_head_tracking_why": "TrackIR-típusú követők az OpenTracken keresztül", "gives_tacview": "Tacview", "gives_tacview_why": "Repülésfelvételek és valós idejű telemetria", "gives_keep": "Örökre az Öné", "gives_keep_why": "Ha a weboldal leáll, megvan a saját példánya"},
-      id: {"play": "MAIN DI BROWSER", "play_facts": "Langsung di sini, tanpa instalasi", "download_btn": "UNDUH", "platforms": "Windows, Linux dan macOS, Steam Deck dan Steam Frame", "github": "GITHUB", "github_facts": "Kode sumber", "discord_btn": "DISCORD", "discord_facts": "Terbang bersama, laporkan bug dan bagikan misi<br>Ikuti perkembangan", "why_download": "Mengapa mengunduh?", "gives_vr": "VR", "gives_vr_why": "Terbang dalam VR dengan headset apa pun yang kompatibel dengan OpenXR dan Steam Frame", "gives_multiplayer": "Multiplayer lebih baik", "gives_multiplayer_why": "Koneksi UDP langsung ke server untuk lag lebih kecil", "gives_server": "Jadikan server milik Anda", "gives_server_why": "Jadi host kampanye koop, atau jalankan server khusus", "gives_head_tracking": "Pelacakan kepala", "gives_head_tracking_why": "Pelacak ala TrackIR lewat OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Rekaman penerbangan dan telemetri real-time", "gives_keep": "Jadi milik Anda", "gives_keep_why": "Jika situs web mati, Anda tetap punya salinan sendiri"},
-      da: {"play": "SPIL I BROWSEREN", "play_facts": "Lige her, ingen installation", "download_btn": "DOWNLOAD", "platforms": "Windows, Linux og macOS, Steam Deck og Steam Frame", "github": "GITHUB", "github_facts": "Kildekoden", "discord_btn": "DISCORD", "discord_facts": "Flyv sammen, rapportér fejl og del missioner<br>Følg udviklingen", "why_download": "Hvorfor hente?", "gives_vr": "VR", "gives_vr_why": "Flyv i VR med et vilkårligt OpenXR-kompatibelt headset og Steam Frame", "gives_multiplayer": "Bedre multiplayer", "gives_multiplayer_why": "Direkte UDP-forbindelse til servere for mindre lag", "gives_server": "Kør din egen server", "gives_server_why": "Vær vært for en coop-kampagne, eller kør en dedikeret server", "gives_head_tracking": "Head tracking", "gives_head_tracking_why": "Trackere i TrackIR-stil via OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Flyoptagelser og telemetri i realtid", "gives_keep": "Din for altid", "gives_keep_why": "Hvis hjemmesiden forsvinder, har du stadig din egen kopi"},
-      bg: {"play": "ИГРА В БРАУЗЪРА", "play_facts": "Точно тук, без инсталиране", "download_btn": "ИЗТЕГЛЯНЕ", "platforms": "Windows, Linux и macOS, Steam Deck и Steam Frame", "github": "GITHUB", "github_facts": "Изходният код", "discord_btn": "DISCORD", "discord_facts": "Летете заедно, докладвайте грешки и споделяйте мисии<br>Следете разработката", "why_download": "Защо да изтегляте?", "gives_vr": "VR", "gives_vr_why": "Летете във VR с всеки OpenXR-съвместим шлем и със Steam Frame", "gives_multiplayer": "По-добър многопотребителски режим", "gives_multiplayer_why": "Директна UDP връзка със сървърите за по-малко забавяне", "gives_server": "Собствен сървър", "gives_server_why": "Създайте coop кампания или пуснете специализиран сървър", "gives_head_tracking": "Проследяване на главата", "gives_head_tracking_why": "Тракери от тип TrackIR чрез OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Записи на полети и телеметрия в реално време", "gives_keep": "Остава ваша", "gives_keep_why": "Ако уебсайтът спре, вие пак имате собствено копие"},
-      hr: {"play": "IGRAJ U PREGLEDNIKU", "play_facts": "Odmah ovdje, bez instalacije", "download_btn": "PREUZMI", "platforms": "Windows, Linux i macOS, Steam Deck i Steam Frame", "github": "GITHUB", "github_facts": "Izvorni kod", "discord_btn": "DISCORD", "discord_facts": "Letite zajedno, prijavite greške i dijelite misije<br>Pratite razvoj", "why_download": "Zašto preuzeti?", "gives_vr": "VR", "gives_vr_why": "Letite u VR-u s bilo kojim OpenXR kompatibilnim headsetom i Steam Frameom", "gives_multiplayer": "Bolja igra za više igrača", "gives_multiplayer_why": "Izravna UDP veza s poslužiteljima za manji lag", "gives_server": "Ugostite vlastiti poslužitelj", "gives_server_why": "Ugostite koop kampanju ili pokrenite namjenski poslužitelj", "gives_head_tracking": "Praćenje glave", "gives_head_tracking_why": "Pratitelji tipa TrackIR putem OpenTracka", "gives_tacview": "Tacview", "gives_tacview_why": "Snimke letova i telemetrija u stvarnom vremenu", "gives_keep": "Zauvijek vaše", "gives_keep_why": "Ako web-stranica nestane, i dalje imate vlastitu kopiju"},
-      et: {"play": "MÄNGI BRAUSERIS", "play_facts": "Just siin, midagi pole vaja paigaldada", "download_btn": "LAADI ALLA", "platforms": "Windows, Linux ja macOS, Steam Deck ja Steam Frame", "github": "GITHUB", "github_facts": "Lähtekood", "discord_btn": "DISCORD", "discord_facts": "Lenda koos, teata vigadest ja jaga missioone<br>Jälgi arendust", "why_download": "Miks alla laadida?", "gives_vr": "VR", "gives_vr_why": "Lenda VR-is mis tahes OpenXR-iga ühilduva peakomplekti ja Steam Frame'iga", "gives_multiplayer": "Parem mitmikmäng", "gives_multiplayer_why": "Otsene UDP-ühendus serveritega väiksema viivituse jaoks", "gives_server": "Oma server", "gives_server_why": "Korralda koostöökampaania või käivita dedikeeritud server", "gives_head_tracking": "Pea jälgimine", "gives_head_tracking_why": "TrackIR-tüüpi jälgijad OpenTracki kaudu", "gives_tacview": "Tacview", "gives_tacview_why": "Lennusalvestised ja reaalaja telemeetria", "gives_keep": "Jääb sulle", "gives_keep_why": "Kui veebileht kaob, on sul oma koopia alles"},
-      el: {"play": "ΠΑΙΞΤΕ ΣΤΟΝ ΠΕΡΙΗΓΗΤΗ", "play_facts": "Εδώ και τώρα, χωρίς εγκατάσταση", "download_btn": "ΛΗΨΗ", "platforms": "Windows, Linux και macOS, Steam Deck και Steam Frame", "github": "GITHUB", "github_facts": "Ο πηγαίος κώδικας", "discord_btn": "DISCORD", "discord_facts": "Πετάξτε μαζί, αναφέρετε σφάλματα και μοιραστείτε αποστολές<br>Παρακολουθήστε την ανάπτυξη", "why_download": "Γιατί να κατεβάσετε;", "gives_vr": "VR", "gives_vr_why": "Πετάξτε σε VR με κάθε headset συμβατό με OpenXR και με το Steam Frame", "gives_multiplayer": "Καλύτερο multiplayer", "gives_multiplayer_why": "Άμεση σύνδεση UDP με τους διακομιστές για μικρότερη καθυστέρηση", "gives_server": "Φιλοξενήστε τον δικό σας διακομιστή", "gives_server_why": "Φιλοξενήστε μια εκστρατεία συνεργασίας ή τρέξτε έναν αποκλειστικό διακομιστή", "gives_head_tracking": "Παρακολούθηση κεφαλιού", "gives_head_tracking_why": "Αισθητήρες τύπου TrackIR μέσω OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Καταγραφές πτήσης και τηλεμετρία πραγματικού χρόνου", "gives_keep": "Δικό σας για πάντα", "gives_keep_why": "Αν η ιστοσελίδα πάψει να λειτουργεί, κρατάτε το δικό σας αντίγραφο"},
-      ro: {"play": "JOACĂ ÎN BROWSER", "play_facts": "Chiar aici, nimic de instalat", "download_btn": "DESCARCĂ", "platforms": "Windows, Linux și macOS, Steam Deck și Steam Frame", "github": "GITHUB", "github_facts": "Codul sursă", "discord_btn": "DISCORD", "discord_facts": "Zburați împreună, raportați erori și împărtășiți misiuni<br>Urmăriți dezvoltarea", "why_download": "De ce să descărcați?", "gives_vr": "VR", "gives_vr_why": "Zburați în VR cu orice cască compatibilă OpenXR și cu Steam Frame", "gives_multiplayer": "Multiplayer mai bun", "gives_multiplayer_why": "Conexiune UDP directă la servere, pentru mai puțină latență", "gives_server": "Găzduiți propriul server", "gives_server_why": "Găzduiți o campanie cooperativă sau rulați un server dedicat", "gives_head_tracking": "Urmărirea capului", "gives_head_tracking_why": "Trackere de tip TrackIR prin OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Înregistrări de zbor și telemetrie în timp real", "gives_keep": "Rămâne al dumneavoastră", "gives_keep_why": "Dacă site-ul dispare, aveți în continuare propria copie"},
-      sl: {"play": "IGRAJ V BRSKALNIKU", "play_facts": "Kar tukaj, brez namestitve", "download_btn": "PRENOS", "platforms": "Windows, Linux in macOS, Steam Deck in Steam Frame", "github": "GITHUB", "github_facts": "Izvorna koda", "discord_btn": "DISCORD", "discord_facts": "Letite skupaj, prijavite napake in delite misije<br>Spremljajte razvoj", "why_download": "Zakaj prenesti?", "gives_vr": "VR", "gives_vr_why": "Letite v VR z vsemi očali, združljivimi z OpenXR, in s Steam Frame", "gives_multiplayer": "Boljši večigralski način", "gives_multiplayer_why": "Neposredna povezava UDP s strežniki za manj zakasnitve", "gives_server": "Gostite svoj strežnik", "gives_server_why": "Gostite kampanjo za sodelovanje ali zaženite namenski strežnik", "gives_head_tracking": "Sledenje glavi", "gives_head_tracking_why": "Sledilniki v slogu TrackIR prek OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Posnetki letov in telemetrija v realnem času", "gives_keep": "Vaše za vedno", "gives_keep_why": "Če spletno mesto preneha delovati, imate še vedno svojo kopijo"},
-      sk: {"play": "HRAŤ V PREHLIADAČI", "play_facts": "Priamo tu, nič sa neinštaluje", "download_btn": "STIAHNUŤ", "platforms": "Windows, Linux a macOS, Steam Deck a Steam Frame", "github": "GITHUB", "github_facts": "Zdrojový kód", "discord_btn": "DISCORD", "discord_facts": "Lietajte spolu, hláste chyby a zdieľajte misie<br>Sledujte vývoj", "why_download": "Prečo sťahovať?", "gives_vr": "VR", "gives_vr_why": "Lietajte vo VR na akomkoľvek headsete kompatibilnom s OpenXR a na Steam Frame", "gives_multiplayer": "Lepší multiplayer", "gives_multiplayer_why": "Priame spojenie UDP so servermi pre menšie oneskorenie", "gives_server": "Vlastný server", "gives_server_why": "Založte coop kampaň alebo spustite dedikovaný server", "gives_head_tracking": "Sledovanie hlavy", "gives_head_tracking_why": "Trackery typu TrackIR cez OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Záznamy letov a telemetria v reálnom čase", "gives_keep": "Navždy vaše", "gives_keep_why": "Ak web zanikne, stále máte vlastnú kópiu"},
-      lt: {"play": "ŽAISTI NARŠYKLĖJE", "play_facts": "Čia pat, nieko diegti nereikia", "download_btn": "ATSISIŲSTI", "platforms": "Windows, Linux ir macOS, Steam Deck ir Steam Frame", "github": "GITHUB", "github_facts": "Šaltinio kodas", "discord_btn": "DISCORD", "discord_facts": "Skraidykite kartu, praneškite apie klaidas ir dalinkitės misijomis<br>Sekite kūrimo eigą", "why_download": "Kodėl atsisiųsti?", "gives_vr": "VR", "gives_vr_why": "Skraidykite VR su bet kokia OpenXR suderinama ausine ir Steam Frame", "gives_multiplayer": "Geresnis daugiavietis žaidimas", "gives_multiplayer_why": "Tiesioginis UDP ryšys su serveriais, mažesnis vėlinimas", "gives_server": "Savas serveris", "gives_server_why": "Sukurkite coop kampaniją arba paleiskite dedikuotą serverį", "gives_head_tracking": "Galvos sekimas", "gives_head_tracking_why": "TrackIR tipo sekikliai per OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Skrydžių įrašai ir telemetrija realiuoju laiku", "gives_keep": "Lieka jums", "gives_keep_why": "Jei svetainė išsijungtų, vis tiek turėsite savo kopiją"},
-      lv: {"play": "SPĒLĒT PĀRLŪKĀ", "play_facts": "Tieši šeit, nekas nav jāinstalē", "download_btn": "LEJUPIELĀDĒT", "platforms": "Windows, Linux un macOS, Steam Deck un Steam Frame", "github": "GITHUB", "github_facts": "Pirmkods", "discord_btn": "DISCORD", "discord_facts": "Lidojiet kopā, ziņojiet par kļūdām un dalieties ar misijām<br>Sekojiet izstrādei", "why_download": "Kāpēc lejupielādēt?", "gives_vr": "VR", "gives_vr_why": "Lidojiet VR ar jebkuru OpenXR saderīgu austiņu komplektu un Steam Frame", "gives_multiplayer": "Labāks daudzspēlētāju režīms", "gives_multiplayer_why": "Tiešs UDP savienojums ar serveriem mazākai aizkavei", "gives_server": "Izveidojiet savu serveri", "gives_server_why": "Izveidojiet kopīgu kampaņu vai palaidiet dedicētu serveri", "gives_head_tracking": "Galvas izsekošana", "gives_head_tracking_why": "TrackIR tipa sekotāji caur OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Lidojumu ieraksti un telemetrija reāllaikā", "gives_keep": "Paliek jums", "gives_keep_why": "Ja vietne pazūd, jums paliek sava kopija"},
-      mt: {"play": "LAGĦAB FIL-BROWSER", "play_facts": "Hawn stess, xejn x'tinstalla", "download_btn": "NIŻŻEL", "platforms": "Windows, Linux u macOS, Steam Deck u Steam Frame", "github": "GITHUB", "github_facts": "Il-kodiċi tas-sors", "discord_btn": "DISCORD", "discord_facts": "Ittajjru flimkien, irrapporta bugs u aqsam missjonijiet<br>Segwi l-iżvilupp", "why_download": "Għala tniżżel?", "gives_vr": "VR", "gives_vr_why": "Itir f'VR fuq kwalunkwe headset kompatibbli ma' OpenXR u s-Steam Frame", "gives_multiplayer": "Multiplayer aħjar", "gives_multiplayer_why": "Konnessjoni UDP diretta mas-servers għal inqas lag", "gives_server": "Oħloq server tiegħek", "gives_server_why": "Oħloq kampanja coop, jew mexxi server dedikat", "gives_head_tracking": "Traċċar tar-ras", "gives_head_tracking_why": "Trackers stil TrackIR permezz ta' OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Reġistrazzjonijiet tat-titjir u telemetrija fil-ħin reali", "gives_keep": "Tiegħek għal dejjem", "gives_keep_why": "Jekk is-sit jaqa' xorta jibqagħlek il-kopja tiegħek"},
-      ga: {"play": "IMIR SAN BHRABHSÁLAÍ", "play_facts": "Anseo díreach, gan aon rud le suiteáil", "download_btn": "ÍOSLÓDÁIL", "platforms": "Windows, Linux agus macOS, Steam Deck agus Steam Frame", "github": "GITHUB", "github_facts": "An cód foinse", "discord_btn": "DISCORD", "discord_facts": "Eitil le chéile, tuairiscigh fabhtanna agus roinn misin<br>Lean an fhorbairt", "why_download": "Cén fáth íoslódáil?", "gives_vr": "VR", "gives_vr_why": "Eitil i VR le haon cheannsraith atá comhoiriúnach le OpenXR agus an Steam Frame", "gives_multiplayer": "Illúinteoir níos fearr", "gives_multiplayer_why": "Nasc díreach UDP le freastalaithe le haga moille níos lú", "gives_server": "Óstáil do fhreastalaí féin", "gives_server_why": "Óstáil togra comhoibríoch, nó reáchtáil freastalaí tiomnaithe", "gives_head_tracking": "Rianú cinn", "gives_head_tracking_why": "Rianairí cosúil le TrackIR trí OpenTrack", "gives_tacview": "Tacview", "gives_tacview_why": "Taifid eitilte agus telemetry fíor-ama", "gives_keep": "Leatsa go deo", "gives_keep_why": "Má thiteann an suíomh gréasáin, tá do chóip féin agat fós"},
+      en: {"play": "PLAY IN BROWSER", "play_facts": "Right here, nothing to install", "download_btn": "DOWNLOAD", "platforms": "Windows, Linux and macOS, Steam Deck and Steam Frame", "github": "GITHUB", "github_facts": "The source code", "discord_btn": "DISCORD", "discord_facts": "Fly together, report bugs and share missions<br>Follow development", "subtitle": "MISSION PLANNING SYSTEM", "version": "VERSION {v}"},
+      fr: {"play": "JOUER DANS LE NAVIGATEUR", "play_facts": "Ici même, rien à installer", "download_btn": "TÉLÉCHARGER", "platforms": "Windows, Linux et macOS, Steam Deck et Steam Frame", "github": "GITHUB", "github_facts": "Le code source", "discord_btn": "DISCORD", "discord_facts": "Volez ensemble, signalez les bugs et partagez des missions<br>Suivez le développement", "subtitle": "SYSTÈME DE PLANIFICATION DE MISSION", "version": "VERSION {v}"},
+      de: {"play": "IM BROWSER SPIELEN", "play_facts": "Gleich hier, ohne Installation", "download_btn": "HERUNTERLADEN", "platforms": "Windows, Linux und macOS, Steam Deck und Steam Frame", "github": "GITHUB", "github_facts": "Der Quellcode", "discord_btn": "DISCORD", "discord_facts": "Gemeinsam fliegen, Fehler melden und Missionen teilen<br>Die Entwicklung verfolgen", "subtitle": "MISSIONSPLANUNGSSYSTEM", "version": "VERSION {v}"},
+      es: {"play": "JUGAR EN EL NAVEGADOR", "play_facts": "Aquí mismo, sin instalar nada", "download_btn": "DESCARGAR", "platforms": "Windows, Linux y macOS, Steam Deck y Steam Frame", "github": "GITHUB", "github_facts": "El código fuente", "discord_btn": "DISCORD", "discord_facts": "Volar juntos, informar de errores y compartir misiones<br>Seguir el desarrollo", "subtitle": "SISTEMA DE PLANIFICACIÓN DE MISIONES", "version": "VERSIÓN {v}"},
+      it: {"play": "GIOCARE NEL BROWSER", "play_facts": "Proprio qui, niente da installare", "download_btn": "SCARICARE", "platforms": "Windows, Linux e macOS, Steam Deck e Steam Frame", "github": "GITHUB", "github_facts": "Il codice sorgente", "discord_btn": "DISCORD", "discord_facts": "Volare insieme, segnalare bug e condividere missioni<br>Seguire lo sviluppo", "subtitle": "SISTEMA DI PIANIFICAZIONE MISSIONE", "version": "VERSIONE {v}"},
+      pl: {"play": "GRAĆ W PRZEGLĄDARCE", "play_facts": "Tutaj, bez instalowania", "download_btn": "POBRAĆ", "platforms": "Windows, Linux i macOS, Steam Deck i Steam Frame", "github": "GITHUB", "github_facts": "Kod źródłowy", "discord_btn": "DISCORD", "discord_facts": "Wspólne latanie, zgłaszanie błędów i dzielenie się misjami<br>Śledzenie postępów prac", "subtitle": "SYSTEM PLANOWANIA MISJI", "version": "WERSJA {v}"},
+      pt: {"play": "JOGAR NO NAVEGADOR", "play_facts": "Aqui mesmo, sem instalar nada", "download_btn": "BAIXAR", "platforms": "Windows, Linux e macOS, Steam Deck e Steam Frame", "github": "GITHUB", "github_facts": "O código-fonte", "discord_btn": "DISCORD", "discord_facts": "Voe com outros pilotos, relate bugs e compartilhe missões<br>Acompanhe o desenvolvimento", "subtitle": "SISTEMA DE PLANEJAMENTO DE MISSÃO", "version": "VERSÃO {v}"},
+      ru: {"play": "ИГРАТЬ В БРАУЗЕРЕ", "play_facts": "Прямо здесь, ничего устанавливать не нужно", "download_btn": "СКАЧАТЬ", "platforms": "Windows, Linux и macOS, Steam Deck и Steam Frame", "github": "GITHUB", "github_facts": "Исходный код", "discord_btn": "DISCORD", "discord_facts": "Летайте вместе, сообщайте об ошибках и делитесь миссиями<br>Следите за разработкой", "subtitle": "СИСТЕМА ПЛАНИРОВАНИЯ МИССИЙ", "version": "ВЕРСИЯ {v}"},
+      zh: {"play": "在浏览器中游玩", "play_facts": "就在这里，无需安装", "download_btn": "下载", "platforms": "Windows、Linux 和 macOS，Steam Deck 和 Steam Frame", "github": "GITHUB", "github_facts": "源代码", "discord_btn": "DISCORD", "discord_facts": "一起飞行、报告错误、分享任务<br>关注开发进展", "subtitle": "任务规划系统", "version": "版本 {v}"},
+      ja: {"play": "ブラウザでプレイ", "play_facts": "ここですぐに、インストール不要", "download_btn": "ダウンロード", "platforms": "Windows、Linux、macOS、Steam Deck、Steam Frame", "github": "GITHUB", "github_facts": "ソースコード", "discord_btn": "DISCORD", "discord_facts": "一緒に飛び、バグを報告し、ミッションを共有<br>開発の最新情報", "subtitle": "ミッション計画システム", "version": "バージョン {v}"},
+      ko: {"play": "브라우저에서 플레이", "play_facts": "바로 여기서, 설치 필요 없음", "download_btn": "다운로드", "platforms": "Windows, Linux, macOS, Steam Deck, Steam Frame", "github": "GITHUB", "github_facts": "소스 코드", "discord_btn": "DISCORD", "discord_facts": "함께 비행하고, 버그를 제보하고, 임무를 공유<br>개발 소식 팔로우", "subtitle": "임무 계획 시스템", "version": "버전 {v}"},
+      uk: {"play": "ГРАТИ У БРАУЗЕРІ", "play_facts": "Просто тут, нічого встановлювати не треба", "download_btn": "ЗАВАНТАЖИТИ", "platforms": "Windows, Linux і macOS, Steam Deck і Steam Frame", "github": "GITHUB", "github_facts": "Вихідний код", "discord_btn": "DISCORD", "discord_facts": "Літайте разом, повідомляйте про помилки та діліться місіями<br>Стежте за розробкою", "subtitle": "СИСТЕМА ПЛАНУВАННЯ МІСІЙ", "version": "ВЕРСІЯ {v}"},
+      cs: {"play": "HRÁT V PROHLÍŽEČI", "play_facts": "Přímo tady, nic se neinstaluje", "download_btn": "STÁHNOUT", "platforms": "Windows, Linux a macOS, Steam Deck a Steam Frame", "github": "GITHUB", "github_facts": "Zdrojový kód", "discord_btn": "DISCORD", "discord_facts": "Létejte společně, hlaste chyby a sdílejte mise<br>Sledujte vývoj", "subtitle": "SYSTÉM PLÁNOVÁNÍ MISÍ", "version": "VERZE {v}"},
+      nl: {"play": "SPELEN IN DE BROWSER", "play_facts": "Hier en nu, niets te installeren", "download_btn": "DOWNLOADEN", "platforms": "Windows, Linux en macOS, Steam Deck en Steam Frame", "github": "GITHUB", "github_facts": "De broncode", "discord_btn": "DISCORD", "discord_facts": "Vlieg samen, meld bugs en deel missies<br>Volg de ontwikkeling", "subtitle": "MISSIEPLANNINGSSYSTEEM", "version": "VERSIE {v}"},
+      sv: {"play": "SPELA I WEBBLÄSAREN", "play_facts": "Precis här, inget att installera", "download_btn": "LADDA NER", "platforms": "Windows, Linux och macOS, Steam Deck och Steam Frame", "github": "GITHUB", "github_facts": "Källkoden", "discord_btn": "DISCORD", "discord_facts": "Flyg tillsammans, rapportera buggar och dela uppdrag<br>Följ utvecklingen", "subtitle": "UPPDRAGSPLANERINGSSYSTEM", "version": "VERSION {v}"},
+      fi: {"play": "PELAA SELAIMESSA", "play_facts": "Tässä ja nyt, mitään ei tarvitse asentaa", "download_btn": "LATAA", "platforms": "Windows, Linux ja macOS, Steam Deck ja Steam Frame", "github": "GITHUB", "github_facts": "Lähdekoodi", "discord_btn": "DISCORD", "discord_facts": "Lennä yhdessä, ilmoita virheistä ja jaa tehtäviä<br>Seuraa kehitystä", "subtitle": "TEHTÄVÄNSUUNNITTELUJÄRJESTELMÄ", "version": "VERSIO {v}"},
+      hu: {"play": "JÁTÉK A BÖNGÉSZŐBEN", "play_facts": "Itt helyben, semmit sem kell telepíteni", "download_btn": "LETÖLTÉS", "platforms": "Windows, Linux és macOS, Steam Deck és Steam Frame", "github": "GITHUB", "github_facts": "A forráskód", "discord_btn": "DISCORD", "discord_facts": "Repüljenek együtt, jelentsék a hibákat és osszák meg a küldetéseket<br>Kövesse a fejlesztést", "subtitle": "KÜLDETÉSTERVEZŐ RENDSZER", "version": "VERZIÓ {v}"},
+      id: {"play": "MAIN DI BROWSER", "play_facts": "Langsung di sini, tanpa instalasi", "download_btn": "UNDUH", "platforms": "Windows, Linux dan macOS, Steam Deck dan Steam Frame", "github": "GITHUB", "github_facts": "Kode sumber", "discord_btn": "DISCORD", "discord_facts": "Terbang bersama, laporkan bug dan bagikan misi<br>Ikuti perkembangan", "subtitle": "SISTEM PERENCANAAN MISI", "version": "VERSI {v}"},
+      da: {"play": "SPIL I BROWSEREN", "play_facts": "Lige her, ingen installation", "download_btn": "DOWNLOAD", "platforms": "Windows, Linux og macOS, Steam Deck og Steam Frame", "github": "GITHUB", "github_facts": "Kildekoden", "discord_btn": "DISCORD", "discord_facts": "Flyv sammen, rapportér fejl og del missioner<br>Følg udviklingen", "subtitle": "MISSIONSPLANLÆGNINGSSYSTEM", "version": "VERSION {v}"},
+      bg: {"play": "ИГРА В БРАУЗЪРА", "play_facts": "Точно тук, без инсталиране", "download_btn": "ИЗТЕГЛЯНЕ", "platforms": "Windows, Linux и macOS, Steam Deck и Steam Frame", "github": "GITHUB", "github_facts": "Изходният код", "discord_btn": "DISCORD", "discord_facts": "Летете заедно, докладвайте грешки и споделяйте мисии<br>Следете разработката", "subtitle": "СИСТЕМА ЗА ПЛАНИРАНЕ НА МИСИИ", "version": "ВЕРСИЯ {v}"},
+      hr: {"play": "IGRAJ U PREGLEDNIKU", "play_facts": "Odmah ovdje, bez instalacije", "download_btn": "PREUZMI", "platforms": "Windows, Linux i macOS, Steam Deck i Steam Frame", "github": "GITHUB", "github_facts": "Izvorni kod", "discord_btn": "DISCORD", "discord_facts": "Letite zajedno, prijavite greške i dijelite misije<br>Pratite razvoj", "subtitle": "SUSTAV PLANIRANJA MISIJE", "version": "VERZIJA {v}"},
+      et: {"play": "MÄNGI BRAUSERIS", "play_facts": "Just siin, midagi pole vaja paigaldada", "download_btn": "LAADI ALLA", "platforms": "Windows, Linux ja macOS, Steam Deck ja Steam Frame", "github": "GITHUB", "github_facts": "Lähtekood", "discord_btn": "DISCORD", "discord_facts": "Lenda koos, teata vigadest ja jaga missioone<br>Jälgi arendust", "subtitle": "MISSIOONIPLANEERIMISE SÜSTEEM", "version": "VERSIOON {v}"},
+      el: {"play": "ΠΑΙΞΤΕ ΣΤΟΝ ΠΕΡΙΗΓΗΤΗ", "play_facts": "Εδώ και τώρα, χωρίς εγκατάσταση", "download_btn": "ΛΗΨΗ", "platforms": "Windows, Linux και macOS, Steam Deck και Steam Frame", "github": "GITHUB", "github_facts": "Ο πηγαίος κώδικας", "discord_btn": "DISCORD", "discord_facts": "Πετάξτε μαζί, αναφέρετε σφάλματα και μοιραστείτε αποστολές<br>Παρακολουθήστε την ανάπτυξη", "subtitle": "ΣΥΣΤΗΜΑ ΣΧΕΔΙΑΣΜΟΥ ΑΠΟΣΤΟΛΩΝ", "version": "ΕΚΔΟΣΗ {v}"},
+      ro: {"play": "JOACĂ ÎN BROWSER", "play_facts": "Chiar aici, nimic de instalat", "download_btn": "DESCARCĂ", "platforms": "Windows, Linux și macOS, Steam Deck și Steam Frame", "github": "GITHUB", "github_facts": "Codul sursă", "discord_btn": "DISCORD", "discord_facts": "Zburați împreună, raportați erori și împărtășiți misiuni<br>Urmăriți dezvoltarea", "subtitle": "SISTEM DE PLANIFICARE A MISIUNII", "version": "VERSIUNEA {v}"},
+      sl: {"play": "IGRAJ V BRSKALNIKU", "play_facts": "Kar tukaj, brez namestitve", "download_btn": "PRENOS", "platforms": "Windows, Linux in macOS, Steam Deck in Steam Frame", "github": "GITHUB", "github_facts": "Izvorna koda", "discord_btn": "DISCORD", "discord_facts": "Letite skupaj, prijavite napake in delite misije<br>Spremljajte razvoj", "subtitle": "SISTEM ZA NAČRTOVANJE MISIJ", "version": "RAZLIČICA {v}"},
+      sk: {"play": "HRAŤ V PREHLIADAČI", "play_facts": "Priamo tu, nič sa neinštaluje", "download_btn": "STIAHNUŤ", "platforms": "Windows, Linux a macOS, Steam Deck a Steam Frame", "github": "GITHUB", "github_facts": "Zdrojový kód", "discord_btn": "DISCORD", "discord_facts": "Lietajte spolu, hláste chyby a zdieľajte misie<br>Sledujte vývoj", "subtitle": "SYSTÉM PLÁNOVANIA MISIÍ", "version": "VERZIA {v}"},
+      lt: {"play": "ŽAISTI NARŠYKLĖJE", "play_facts": "Čia pat, nieko diegti nereikia", "download_btn": "ATSISIŲSTI", "platforms": "Windows, Linux ir macOS, Steam Deck ir Steam Frame", "github": "GITHUB", "github_facts": "Šaltinio kodas", "discord_btn": "DISCORD", "discord_facts": "Skraidykite kartu, praneškite apie klaidas ir dalinkitės misijomis<br>Sekite kūrimo eigą", "subtitle": "MISIJŲ PLANAVIMO SISTEMA", "version": "VERSIJA {v}"},
+      lv: {"play": "SPĒLĒT PĀRLŪKĀ", "play_facts": "Tieši šeit, nekas nav jāinstalē", "download_btn": "LEJUPIELĀDĒT", "platforms": "Windows, Linux un macOS, Steam Deck un Steam Frame", "github": "GITHUB", "github_facts": "Pirmkods", "discord_btn": "DISCORD", "discord_facts": "Lidojiet kopā, ziņojiet par kļūdām un dalieties ar misijām<br>Sekojiet izstrādei", "subtitle": "MISIJU PLĀNOŠANAS SISTĒMA", "version": "VERSIJA {v}"},
+      mt: {"play": "LAGĦAB FIL-BROWSER", "play_facts": "Hawn stess, xejn x'tinstalla", "download_btn": "NIŻŻEL", "platforms": "Windows, Linux u macOS, Steam Deck u Steam Frame", "github": "GITHUB", "github_facts": "Il-kodiċi tas-sors", "discord_btn": "DISCORD", "discord_facts": "Ittajjru flimkien, irrapporta bugs u aqsam missjonijiet<br>Segwi l-iżvilupp", "subtitle": "SISTEMA TA' IPPJANAR TAL-MISSJONI", "version": "VERŻJONI {v}"},
+      ga: {"play": "IMIR SAN BHRABHSÁLAÍ", "play_facts": "Anseo díreach, gan aon rud le suiteáil", "download_btn": "ÍOSLÓDÁIL", "platforms": "Windows, Linux agus macOS, Steam Deck agus Steam Frame", "github": "GITHUB", "github_facts": "An cód foinse", "discord_btn": "DISCORD", "discord_facts": "Eitil le chéile, tuairiscigh fabhtanna agus roinn misin<br>Lean an fhorbairt", "subtitle": "CÓRAS PLEANÁLA MISEAN", "version": "LEAGAN {v}"},
     };
     for (const [lang, texts] of Object.entries(SM89_CHOICE)) Object.assign(SM89_TEXTS[lang], texts);
     const SM89_LANG = (navigator.language || "en").toLowerCase().split("-")[0];
@@ -334,50 +356,113 @@
     document.documentElement.lang = SM89_TEXTS[SM89_LANG] ? SM89_LANG : "en";
     addEventListener("DOMContentLoaded", () => {
       for (const e of document.querySelectorAll("[data-i18n]")) e.innerHTML = SM89_T(e.dataset.i18n);
+      for (const e of document.querySelectorAll("[data-i18n-title]")) {
+        e.title = SM89_T(e.dataset.i18nTitle).replace(/<br>/g, "\n");
+      }
     });
   </script>
   <canvas id="sm89" tabindex="0"></canvas>
-  <div id="status"><div class="panel">
-    <h1>STEALTH MISSION 89</h1>
-    <div id="msg"></div>
-    <!-- The first screen. The game only downloads after PLAY IN BROWSER (web/loader.js). -->
-    <div id="choice">
-      <div class="col">
-        <button id="play" class="btn play" type="button" data-i18n="play">PLAY IN BROWSER</button>
-        <p id="play-facts" class="facts" data-i18n="play_facts">Right here, nothing to install</p>
-        <a class="btn" href="download.html" data-i18n="download_btn">DOWNLOAD</a>
-        <p class="facts" data-i18n="platforms">Windows, Linux and macOS, Steam Deck and Steam Frame</p>
-        <a class="btn discord" href="https://discord.gg/pzhVUNaxh4" target="_blank" rel="noopener" data-i18n="discord_btn">DISCORD</a>
-        <p class="facts" data-i18n="discord_facts">Fly together, report bugs and share missions</p>
-        <a class="btn github" href="https://github.com/dividebysandwich/stealth-mission-89/" target="_blank" rel="noopener" data-i18n="github">GITHUB</a>
-        <p class="facts" data-i18n="github_facts">The source code</p>
+  <div id="status">
+    <!-- Started by the script below (not with prefers-reduced-motion or data saving). -->
+    <video id="bg" muted loop playsinline preload="none" poster="bg.jpg" aria-hidden="true"
+           tabindex="-1" disablepictureinpicture>
+      <source src="bg-av1.webm" type='video/webm; codecs="av01.0.08M.08"'>
+      <source src="bg-h264.mp4" type="video/mp4">
+    </video>
+    <div id="menu">
+      <svg id="frame" aria-hidden="true"></svg>
+      <div class="head"><svg class="logo" viewBox="0 0 30 24" aria-hidden="true"></svg><h1>STEALTH MISSION 89</h1></div>
+      <p class="sub" data-i18n="subtitle">MISSION PLANNING SYSTEM</p>
+      <div id="msg"></div>
+      <!-- The first screen. The game only downloads after PLAY IN BROWSER (web/loader.js). -->
+      <nav id="choice">
+        <button id="play" class="btn play" type="button" data-i18n="play" data-i18n-title="play_facts">PLAY IN BROWSER</button>
+        <a class="btn" href="download.html" data-i18n="download_btn" data-i18n-title="platforms">DOWNLOAD</a>
+        <a class="btn discord" href="https://discord.gg/pzhVUNaxh4" target="_blank" rel="noopener" data-i18n="discord_btn" data-i18n-title="discord_facts">DISCORD</a>
+        <a class="btn github" href="https://github.com/dividebysandwich/stealth-mission-89/" target="_blank" rel="noopener" data-i18n="github" data-i18n-title="github_facts">GITHUB</a>
+      </nav>
+      <div id="progress" hidden>
+        <div class="row"><span id="phase" data-i18n="loading">LOADING</span><span id="pct"></span></div>
+        <div id="bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100">
+          <div id="fill"></div>
+        </div>
+        <div id="bytes"></div>
       </div>
-      <div class="col why">
-        <h2 data-i18n="why_download">Why download?</h2>
-        <ul>
-          <li><b data-i18n="gives_vr">VR</b><span data-i18n="gives_vr_why"></span></li>
-          <li><b data-i18n="gives_multiplayer">Better multiplayer</b><span data-i18n="gives_multiplayer_why"></span></li>
-          <li><b data-i18n="gives_server">Host your own server</b><span data-i18n="gives_server_why"></span></li>
-          <li><b data-i18n="gives_head_tracking">Head tracking</b><span data-i18n="gives_head_tracking_why"></span></li>
-          <li><b data-i18n="gives_tacview">Tacview</b><span data-i18n="gives_tacview_why"></span></li>
-          <li><b data-i18n="gives_keep">Yours to keep</b><span data-i18n="gives_keep_why"></span></li>
-        </ul>
+      <!-- Usable before the game has finished downloading. -->
+      <div id="links" hidden>
+        <p data-i18n="while">While the game loads:</p>
+        <a class="btn discord" href="https://discord.gg/pzhVUNaxh4" target="_blank" rel="noopener" data-i18n="discord">JOIN THE DISCORD</a>
+        <a class="btn download" href="download.html" target="_blank" data-i18n="download">DOWNLOAD THE DESKTOP GAME</a>
       </div>
+      <p id="version" hidden></p>
     </div>
-    <div id="progress" hidden>
-      <div class="row"><span id="phase" data-i18n="loading">LOADING</span><span id="pct"></span></div>
-      <div id="bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100">
-        <div id="fill"></div>
-      </div>
-      <div id="bytes"></div>
-    </div>
-    <!-- Usable before the game has finished downloading. -->
-    <div id="links" hidden>
-      <p data-i18n="while">While the game loads:</p>
-      <a class="btn discord" href="https://discord.gg/pzhVUNaxh4" target="_blank" rel="noopener" data-i18n="discord">JOIN THE DISCORD</a>
-      <a class="btn download" href="download.html" target="_blank" data-i18n="download">DOWNLOAD THE DESKTOP GAME</a>
-    </div>
-  </div></div>
+  </div>
+  <script>
+    // The recorded scenes play behind the menu, unless the player asked for less motion or
+    // less data: then the poster stays. A browser that blocks even muted videos (Firefox's
+    // "Block Audio and Video", LibreWolf's default) plays it after the first click, tap or key.
+    {
+      const video = document.getElementById("bg");
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+        || (navigator.connection && navigator.connection.saveData);
+      if (!still) {
+        video.muted = true;
+        video.preload = "auto";
+        const gestures = ["pointerdown", "keydown", "touchend"];
+        const playing = () => gestures.forEach(g => removeEventListener(g, retry, true));
+        // (Not once the game has taken over: `ready` below empties the video.)
+        const retry = () => {
+          if (!("stopped" in video.dataset)) video.play().then(playing, () => {});
+        };
+        video.play().then(playing, () => gestures.forEach(g => addEventListener(g, retry, true)));
+      }
+    }
+    // The menu panel's shape, as the game paints it (src/menu.rs, panel_shapes): drawn at the
+    // panel's size whenever it changes (a translation, the font arriving, the window).
+    {
+      const MARGIN = 16, CUT = 16, INSET = 3, TAB = 24, SLANT = 18;
+      const C = { bg: "#05120d", field: "#091d15", green: "#6cfbae", dim: "#1b8852", edge: "#3de78c" };
+      const menu = document.getElementById("menu");
+      const pts = p => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      // Two slanted bars in a box, leaning right (lean > 0) or left (src/menu.rs, slashes).
+      const slashes = (l, t, w, h, lean) => [0, 1].map(i => {
+        const bw = w * 0.3, x = (lean > 0 ? l : l - lean) + i * bw * 1.6;
+        return `<polygon fill="${C.green}" points="${pts([[x, t + h], [x + bw, t + h], [x + bw + lean, t], [x + lean, t]])}"/>`;
+      }).join("");
+      const draw = () => {
+        const box = menu.getBoundingClientRect();
+        const rel = r => ({ l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top });
+        const title = rel(menu.querySelector("h1").getBoundingClientRect());
+        const row = rel(menu.querySelector(".head").getBoundingClientRect());
+        // At least wide enough for the title's tab to end before the cut corner.
+        const least = Math.ceil(title.r + TAB + SLANT + CUT + INSET + 8);
+        if (menu.style.minWidth !== `${least}px`) menu.style.minWidth = `${least}px`;
+        const [W, H] = [box.width, box.height];
+        const [L, T, R, B, k] = [INSET, INSET, W - INSET, H - INSET, CUT];
+        const rule = row.b + 6, tab = title.r + TAB + SLANT;
+        const outline = pts([[L + k, T], [R - k, T], [R, T + k], [R, B - k], [R - k, B], [L + k, B], [L, B - k], [L, T + k]]);
+        // The rule steps up past the tab, where there is room.
+        const step = Math.max(R - 190, tab + 30);
+        const ruleLine = step + 40 < R
+          ? [[L, rule], [step, rule], [step + 10, rule - 10], [R, rule - 10]] : [[L, rule], [R, rule]];
+        const cy = (row.t + row.b) / 2;
+        const frame = document.getElementById("frame");
+        frame.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        frame.innerHTML = `<polygon fill="${C.bg}" points="${outline}"/>`
+          + `<polygon fill="${C.field}" points="${pts([[L + k, T], [tab, T], [tab - SLANT, rule], [L, rule], [L, T + k]])}"/>`
+          + `<g fill="none" stroke="${C.dim}" stroke-width="1.5">`
+          + `<line x1="${tab}" y1="${T}" x2="${tab - SLANT}" y2="${rule}"/><polyline points="${pts(ruleLine)}"/></g>`
+          + (tab + 10 < W - MARGIN - 30 ? slashes(W - MARGIN - 30, cy - 9, 30, 18, -9) : "")
+          + `<polygon fill="none" stroke="${C.edge}" stroke-opacity="0.22" stroke-width="6" points="${outline}"/>`
+          + `<polygon fill="none" stroke="${C.edge}" stroke-width="2" points="${outline}"/>`;
+        // The logo: the slashes before the title.
+        menu.querySelector(".logo").innerHTML = slashes(0, 2, 30, 20, 10);
+      };
+      new ResizeObserver(draw).observe(menu);
+      document.fonts.ready.then(draw);
+      addEventListener("DOMContentLoaded", draw);
+    }
+  </script>
   <script>
     // PLAY IN BROWSER swaps the choice for the progress bar and lets web/loader.js download the
     // game (?play skips the choice).
@@ -396,7 +481,7 @@
     // web/post_build.sh; ?gl asks for it), else neither: no PLAY, the rest stays.
     const unsupported = () => {
       $id("msg").innerHTML = SM89_T("unsupported");
-      $id("play").hidden = $id("play-facts").hidden = true;
+      $id("play").hidden = true;
       throw new Error("no WebGPU or WebGL2");
     };
     if (document.documentElement.hasAttribute("data-gl")) {
@@ -469,6 +554,13 @@
       if (!("failed" in status.dataset)) {
         status.classList.add("hidden");
         canvas.focus();
+        // The video's decoder and memory are the game's now.
+        const video = $id("bg");
+        video.dataset.stopped = "";
+        video.pause();
+        video.replaceChildren();
+        video.removeAttribute("src");
+        video.load();
       }
     };
     window.SM89_LOADING = (phase, done, total) => {
@@ -491,6 +583,11 @@
       }
     };
     window.SM89_READY = ready;
+    // The version under the buttons, as in the game (version.js, written when the page is built).
+    if (window.SM89_VERSION) {
+      $id("version").textContent = SM89_T("version").replace("{v}", window.SM89_VERSION);
+      $id("version").hidden = false;
+    }
     addEventListener("TrunkApplicationStarted", () => {
       window.SM89_LOADING("models", 0, 0);
       setTimeout(ready, 120000);

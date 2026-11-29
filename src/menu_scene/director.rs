@@ -460,7 +460,7 @@ impl Director {
     }
 
     /// While the warm-up's scenes play (`WARM_UP`): how many are done, of how many.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))] // the browser's loading screen
+    /// (The browser's loading screen and `--menu-video`.)
     pub fn warming(&self) -> Option<(usize, usize)> {
         let all = WARM_UP.len();
         self.warming.then(|| (all.saturating_sub(self.warm.len() + 1), all))
@@ -578,12 +578,15 @@ fn cycle() -> Vec<Shot> {
     order
 }
 
-/// The warm-up's scenes are played (`WARM_UP`): in the browser, and with `SM89_MENU_WARMUP`.
+/// The warm-up's scenes are played (`WARM_UP`): in the browser, for a menu video
+/// (`--menu-video`, not recorded), and with `SM89_MENU_WARMUP`.
 /// Once a run: back from a flight the pipelines are there, and no loading screen hides the
 /// scenes racing through.
 fn warm_up() -> bool {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    (cfg!(target_arch = "wasm32") || std::env::var_os("SM89_MENU_WARMUP").is_some())
+    (cfg!(target_arch = "wasm32")
+        || crate::menu_video::asked()
+        || std::env::var_os("SM89_MENU_WARMUP").is_some())
         && !DONE.swap(true, std::sync::atomic::Ordering::Relaxed)
 }
 

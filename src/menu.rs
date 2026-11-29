@@ -2441,7 +2441,10 @@ pub(crate) fn menu_ui(
     );
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
     crate::reference::reference_ui(ctx, &mut reference);
-    crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
+    // (A menu video's ULTRA preset is not the player's.)
+    if !crate::menu_video::asked() {
+        crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
+    }
     Ok(())
 }
 
