@@ -190,7 +190,7 @@ mouse on an option for a short description.
 
 | Group | Options |
 |---|---|
-| **Mission** | *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). |
+| **Mission** | *Era*: the theater's own, or the **Vietnam era** (1960-1975), the **Cold War** (1976-1999) or **today** (2000-2030): only the theaters fought in that era are listed, the enemy flies and fields that era's aircraft and air defences, and you choose from the aircraft and stores of the time unless you tick *Any aircraft* (chapter 12.13). *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). |
 | **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Clouds block optical seekers and eyes on both sides; radar sees through them. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
 | **Vehicle** | The aircraft of chapter 3. *Realistic weapons* (F-117A only): two bays, no gun, no AIM-9 or AIM-120, no carrier operations. |
 | **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. |
@@ -470,6 +470,7 @@ from, and what it does in the game.
 | | [**AH-64D APACHE**](#314-ah-64d-apache) | Two-seat attack helicopter: a second player can fly as its gunner, laying the chin gun and Hellfires with the TADS. |
 | | [**MH-60R SEAHAWK**](#315-mh-60r-seahawk) | Anti-submarine helicopter from the carriers: sonobuoys, a dipping sonar, MAD and torpedoes; a second player can sit at its sensor operator's console. |
 | <img src="images/units/fly_f111.png" width="160"> | [**F-111F AARDVARK**](#316-f-111f-aardvark) | Long-range swing-wing strike aircraft: two seats side by side, terrain following radar, the Pave Tack pod; a second player can fly as its weapon systems officer. |
+| <img src="images/units/fly_f4e.png" width="160"> | [**F-4E PHANTOM II**](#317-f-4e-phantom-ii) | The fighter-bomber of the Vietnam era: a cannon under the nose, Sparrows under the belly, a gunsight and radar scopes instead of a HUD and MFDs; a second player can fly as its weapon systems officer. |
 
 ## 3.1 F-117A NIGHTHAWK
 
@@ -1670,6 +1671,82 @@ take the seat from the FLIGHTS tab, as in the Tornado.
 
 **Best for.** Interdiction and strikes deep behind the front, at night and in bad weather, with a
 friend in the right seat.
+
+
+## 3.17 F-4E PHANTOM II
+
+<img src="images/units/fly_f4e.png" width="480" alt="F-4E PHANTOM II">
+
+The **McDonnell F4H Phantom II** was designed for the US Navy as a fleet defence interceptor: two
+crew, two J79 turbojets, a big radar and no gun at all, its only weapons the Sparrow and Sidewinder
+missiles. It first flew on 27 May 1958 and broke one speed and altitude record after another. The
+Navy's fighter was so good that the US Air Force, against all tradition, bought it too, and by the
+height of the Vietnam War the Phantom was the main fighter and fighter-bomber of both services and
+the Marines, flying MiG combat over North Vietnam and bombing missions from Thailand and the
+carriers alike.
+
+The air war over Vietnam showed that missiles alone were not enough in a close fight with MiG-17s
+and MiG-21s. The **F-4E**, first flown in 1967, put an M61 Vulcan cannon under a longer nose,
+had more powerful engines and, from 1972, leading-edge slats for a tighter turn. It became the most
+numerous version: some 1,400 were built, flown by the US Air Force until 1991 in Desert Storm and
+by more than a dozen air forces after it. Iran's F-4Es fought through the eight years of the
+Iran-Iraq War; Greek, Turkish and South Korean ones served well into the 2020s.
+
+| **McDONNELL DOUGLAS F-4E PHANTOM II** | |
+|---|---|
+| *Role* | Fighter-bomber, two crew in tandem |
+| *Manufacturer* | McDonnell Douglas, USA |
+| *First flight* | 27 May 1958 (F4H-1); 30 June 1967 (F-4E) |
+| *Wingspan / length / height* | 11.71 m / 19.20 m / 5.02 m |
+| *Engines* | 2 × General Electric J79-GE-17, 79.4 kN (17,845 lbf) with afterburner each |
+| *Maximum take-off weight* | 28,030 kg (61,795 lb) |
+| *Maximum speed* | Mach 2.23 at altitude, Mach 1.2 at low level |
+| *Armament* | M61A1 20 mm cannon; four Sparrows in fuselage wells; nine stations with Sidewinder rails on the inboard pylons |
+
+**IN THE GAME.** The F-4E is the strong, fast and thirsty jet of the Vietnam era: about Mach 1.2 on
+the deck and past Mach 2 high up with the afterburners, but its two J79s burn its 12,900 lb of
+fuel quickly. It pulls about 6.5 g and bleeds speed in a hard turn, and it lands fast: fly the
+approach at about 150 kt. It is the first jet to pick for the **Vietnam era** (chapter 12.13), where
+it flies against MiG-17s, MiG-21s and the SA-2.
+
+**Weapons.** The M61 cannon fires from the chin. Four **Sparrows** sit half sunk in the wells under
+the belly (stations 3, 4, 6 and 7): they home on the reflection of your radar, so keep the target
+locked until they hit. **Sidewinders** go on the rails either side of the inboard pylons (2A, 2B,
+8B, 8A). The inboard and outboard pylons (2, 8 and 1, 9) and the centreline (5) carry bombs, Mk 20
+Rockeyes, Paveways, Mavericks, Shrikes and the 370 and 600 gallon tanks. The laser-guided bombs are
+guided by the **Pave Spike** pod in the left forward Sparrow well, which the weapon systems officer
+works.
+
+**The gunsight.** The F-4E has no head-up display. On the glare shield, seen through the oval front
+pane of the windscreen, is the **lead computing optical sight**: a 50-mil ring with a pipper in its
+centre, and nothing else. With the gun selected the pipper shows where to aim for the shells to
+meet the target, and once the radar has locked a range arc unwinds inside the ring (a full turn is
+2,000 m); the ring grows heavier when the target is in range. With missiles the ring stays put and a
+small circle marks the locked target. With bombs the pipper drops to where they would hit: it can
+only go so far down, so dive until the pipper comes up to the target and release. A small letter
+under the ring shows the mode: **G**un, **M**issile, **B**omb or **R**ocket. Speed, height and
+attitude are on the round dials below.
+
+**Cockpit.** Analog, without MFDs. In front of the pilot, under the sight: the **radar scope**
+with its keys **A/A** (the air-to-air radar), **MAP** (the ground map) and **TV** (the Pave Spike's
+picture) on its left, and **RNG +**, **RNG −** and **STBY** on its right. The air-to-air and air-to-
+ground mode buttons switch the scope too. Around it: the angle of attack, airspeed and Mach on the
+left, the altimeter and the climb indicator on the right, the attitude ball and the HSI under the
+scope; the engine stack (two of each: RPM, turbine temperature, fuel flow, nozzle) and the fuel
+quantity on the right, the armament panel with the station lights and the master arm on the lower
+left.
+
+![The F-4E's panel from the pilot's seat](images/cockpit_f4e.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the back seat: an AI pilot
+flies on, the stick slews your sensor, and your larger scope shows the radar or the Pave Spike's
+black-and-white picture (**A/A**, **MAP**, **TV**). **NEAR**, **LOCK**, **UNLK**, **WPN SEL** and
+the red **REL** under it work the weapons. Lock a point with the pod or the radar and the AI pilot
+flies the bomb run, as in the Tornado and the F-111. In multiplayer another player can take the
+seat from the FLIGHTS tab.
+
+**Best for.** The Vietnam-era war, air to air and air to ground, alone or with a friend in the back
+seat.
 
 
 ---
@@ -2983,7 +3060,7 @@ IN VR and DELETE, and the options for a new one:
 
 | Group | Options |
 |---|---|
-| **Campaign** | *Theater*. *Situation*: Cold War, Limited War or Conventional War, how many enemy aircraft fly. *Opponents*: Green to Elite, the enemy's skill and how often it attacks. |
+| **Campaign** | *Era* and *Any aircraft* as for a single mission (chapter 12.13). *Theater*. *Situation*: Cold War, Limited War or Conventional War, how many enemy aircraft fly. *Opponents*: Green to Elite, the enemy's skill and how often it attacks. |
 | **Conditions** | *Weather*: *Dynamic* or *Clear sky*. *Start time* (default 08:00). *Day and night*: a day lasts 24 h (real time), 2 h, 1 h (the default) or 30 min. |
 | **Simulation** | *Damage*, *Guidance*, *Air defence* and *Crash protection* (chapter 1.2). *Losses cost resources*: every aircraft you lose is one fighter or helicopter fewer for your side's AI (off by default). *Friendly AI missions*: your side's AI flies the board's missions no player takes (on by default). |
 
@@ -4087,6 +4164,33 @@ Belarus.
 
 
 ---
+
+## 12.13 Eras
+
+Each theater is set in its own year, but most can be flown in another era too: pick the *Era* on the
+single mission or campaign screen and only the theaters fought in it are listed, each with that
+era's year after its name. The enemy then flies that era's aircraft, its SAM sites are that era's
+(an SA-5 site of the 1990s is an SA-2 battery in the Vietnam era, an SA-21 one today), its guns and
+MANPADS are the period's (the SA-7 in the Vietnam era, the SA-24 today), and the friendly side fields
+the era's air defences: no Patriot, NASAMS, Gepard or Phalanx in the Vietnam era. You choose from
+the aircraft and the stores in service at the time; tick *Any aircraft* to fly any of them against
+the era's enemy (an F-22 over Hanoi in 1972, say).
+
+| Theater | Vietnam era | Cold War | Today |
+|---|---|---|---|
+| Vietnam | 10 May 1972 (Linebacker): MiG-17s, MiG-21s, SA-2s | own (1993) | |
+| Cuba | 27 October 1962 (the missile crisis) | own (1994) | |
+| Korea | 23 January 1968 (the Pueblo crisis) | own (1996) | 25 June 2026: MiG-29s, S-300 class SAMs |
+| Middle East | 6 October 1973 (Yom Kippur): MiG-21s, SA-2, SA-3, SA-6 | own (1990) | 14 April 2018: MiG-29s, Su-35s, Pantsirs, Buks |
+| Central Europe | 21 August 1968 (the Prague Spring) | own (1987) | 8 September 2026: Su-34s, Su-35s, S-400s |
+| Libya | | own (1986) | 19 March 2011 (Odyssey Dawn): MiG-23s, Mirages, SA-3s, SA-6s |
+| Persian Gulf | | own (1988) | 18 April 2026: Iran's F-14s and F-4s, Tor and S-300 class SAMs |
+| North Cape | | own (1985) | 1 March 2027: Su-34s, Su-35s, S-400s |
+| Desert Storm | | own (1991) | 20 March 2003 (Iraqi Freedom) |
+| Ukraine, Gulf of Finland, Suwałki Gap | | | own (2026-2027) |
+
+Some aircraft of an era are stand-ins until the right ones are built: the Tu-95 flies the Vietnam
+era's transports, and MiG-17s its strikes.
 
 # 13. KNOW YOUR ENEMY
 

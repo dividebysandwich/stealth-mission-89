@@ -1614,6 +1614,13 @@ impl AircraftKind {
         matches!(self, AircraftKind::Tornado | AircraftKind::F111)
     }
 
+    /// A weapon systems officer in the other seat as the Tornado's: his own sensor of interest,
+    /// the crew's shared weapon buttons (`crate::tornado`), and his lock is the order for the AI
+    /// pilot's bomb run (`crate::bomb_run`). The F-111F's and the F-4E's.
+    pub fn wso_systems(self) -> bool {
+        matches!(self, AircraftKind::Tornado | AircraftKind::F111 | AircraftKind::F4E)
+    }
+
     pub fn rcs_page(self) -> bool {
         matches!(self, AircraftKind::F117 | AircraftKind::F22 | AircraftKind::RAH66)
     }

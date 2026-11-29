@@ -24,9 +24,10 @@ pub const RING: f32 = 50.0;
 /// The caged reticle under the boresight (mils): in the middle of the windscreen's oval front pane.
 pub const CAGED: f32 = 120.0;
 /// The reticle's travel from the boresight (mils): up (the gun's lead near the boresight:
-/// its ring reaches over the oval pane's top on the combiner), down and aside; the combiner's
-/// glass shows it all (tools/models/build_cockpit_f4e.py `HUD_GLASS`).
-pub const TRAVEL: (f32, f32, f32) = (10.0, 200.0, 90.0);
+/// its ring reaches over the oval pane's top on the combiner), down and aside. Down only as
+/// far as the whole ring still shows over the glare shield: an impact point further down holds
+/// the pipper there until the dive brings it up.
+pub const TRAVEL: (f32, f32, f32) = (10.0, 150.0, 90.0);
 /// The range arc's full turn (m).
 const ARC_RANGE: f32 = 2000.0;
 const PEN: f32 = 2.0;

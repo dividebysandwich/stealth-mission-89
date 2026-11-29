@@ -306,7 +306,7 @@ fn console(
     mfd.modern = true;
     // The Tornado's weapon systems officer picks his sensor of interest himself (the ground
     // map, the air-to-air radar, the pod): the hand controller slews whichever it is.
-    let own_soi = cockpit && settings.aircraft.strike_systems();
+    let own_soi = cockpit && settings.aircraft.wso_systems();
     // On the console's screen, the AH-64 gunner's TEDAC (his third, centre display), else the
     // gunner's right MFD.
     if !own_soi {

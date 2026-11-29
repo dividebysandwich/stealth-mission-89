@@ -69,6 +69,7 @@ See the [User Manual](docs/manual.md) for details.
 | **F-14B Tomcat** | Swing wings, AWG-9 radar with six Phoenixes at six targets, LANTIRN pod; carrier operations | Yes | RIO: works the radar, the Phoenixes and the LANTIRN pod |
 | **A-6C Intruder** | All-weather attack without MFDs: search radar, attack computer, TRIM sensor turret; carrier operations | Yes | Bombardier/navigator: finds and designates the target, the pilot (or the AI) flies the bomb run |
 | **F-111F Aardvark** | Swing wings, terrain following radar, Pave Tack pod, attack radar with SAR on the large display | Yes | Weapon systems officer (right seat): pod, ground radar, targeting and weapons |
+| **F-4E Phantom II** | Vietnam-era fighter-bomber: M61 cannon, Sparrows in belly wells, LCOSS gunsight and radar scopes instead of HUD and MFDs | Yes | Weapon systems officer (back seat): radar, Pave Spike pod, targeting and weapons |
 | **Tornado IDS** | Terrain following radar, swing wings, JP233 runway denial dispenser, JSOW | Yes | Weapon systems officer: ground radar, targeting and weapons from the back seat |
 | **A-10C Thunderbolt II** | Close air support: 30 mm tank-killing cannon, eleven stations, sensor fuzed weapons | No | |
 | **AV-8B Harrier II** | V/STOL: vectored thrust, hovers, lands anywhere and on the carriers | No | |

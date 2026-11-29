@@ -194,12 +194,11 @@ fn fly(
     // the A-6's with an attack on (not the rockets') or master arm on with a bomb station
     // switched in.
     let tomcat = settings.aircraft == AircraftKind::F14;
-    let tornado = settings.aircraft.strike_systems();
-    let rio =
-        (tornado || matches!(settings.aircraft, AircraftKind::F14 | AircraftKind::A6))
-            && manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
-            && !a.on_ground
-            && a.ended.is_none();
+    let tornado = settings.aircraft.wso_systems();
+    let rio = (tornado || matches!(settings.aircraft, AircraftKind::F14 | AircraftKind::A6))
+        && manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
+        && !a.on_ground
+        && a.ended.is_none();
     let lantirn = if tomcat {
         panel.lts_lantirn && crate::tomcat::avionics::tv_shown(&panel, PanelStyle::F14Rio)
     } else if tornado {
