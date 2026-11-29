@@ -579,8 +579,12 @@ fn cycle() -> Vec<Shot> {
 }
 
 /// The warm-up's scenes are played (`WARM_UP`): in the browser, and with `SM89_MENU_WARMUP`.
+/// Once a run: back from a flight the pipelines are there, and no loading screen hides the
+/// scenes racing through.
 fn warm_up() -> bool {
-    cfg!(target_arch = "wasm32") || std::env::var_os("SM89_MENU_WARMUP").is_some()
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    (cfg!(target_arch = "wasm32") || std::env::var_os("SM89_MENU_WARMUP").is_some())
+        && !DONE.swap(true, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// In the browser the scenes stay on one theater, a carrier's picked at random: its scenery
