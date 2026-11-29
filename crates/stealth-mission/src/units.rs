@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
+use stealth_formats::Years;
 
 /// The target classes of a store's `effect`, in the order of a model's `shape_class & 0xF`.
 pub const TARGET_CLASSES: [&str; 16] = [
@@ -50,6 +51,9 @@ pub(crate) fn round_to(v: f64, step: f64) -> i16 {
 #[derive(Deserialize)]
 struct Radar {
     id: String,
+    /// The year it came into service.
+    #[serde(default)]
+    year: u16,
     /// The missile it guides (a SAM site's radar); none for search radars and guns.
     #[serde(default)]
     missile: Option<String>,
@@ -73,6 +77,25 @@ struct Aircraft {
     radius_km: f64,
     #[serde(default)]
     kind: Kind,
+    /// Years in service (`stealth_formats::Years`): since `from`, until `to` (none: still).
+    #[serde(default)]
+    from: Option<u16>,
+    #[serde(default)]
+    to: Option<u16>,
+}
+
+#[derive(Deserialize)]
+struct Missile {
+    id: String,
+    #[serde(default)]
+    from: Option<u16>,
+    #[serde(default)]
+    to: Option<u16>,
+}
+
+/// The service years of an entry with `from` and `to` (always without `from`).
+fn years(from: Option<u16>, to: Option<u16>) -> Years {
+    from.map_or(Years::ANY, |f| Years::new(f, to))
 }
 
 #[derive(Deserialize)]
@@ -90,6 +113,7 @@ struct Weapon {
 struct Units {
     radars: Vec<Radar>,
     aircraft: Vec<Aircraft>,
+    missiles: Vec<Missile>,
     weapons: Vec<Weapon>,
 }
 
@@ -101,6 +125,13 @@ pub struct PlaneInfo {
     pub nick: String,
     pub speed: i16,
     pub range: i16,
+    /// Years in service.
+    #[serde(default = "any_years")]
+    pub years: Years,
+}
+
+pub(crate) fn any_years() -> Years {
+    Years::ANY
 }
 
 /// A store the player can carry.
@@ -120,7 +151,11 @@ pub(crate) struct UnitTables {
     pub radars: Vec<String>,
     /// Per radar: it guides a missile (a SAM site's).
     pub sam: Vec<bool>,
+    /// Per radar: the year it came into service.
+    pub radar_years: Vec<u16>,
     pub planes: Vec<PlaneInfo>,
+    /// The missiles' ids and service years.
+    pub missiles: Vec<(String, Years)>,
     pub weapons: Vec<WeaponInfo>,
 }
 
@@ -138,6 +173,7 @@ pub(crate) fn read(text: &str) -> Result<UnitTables> {
                 nick: a.nato.clone(),
                 speed,
                 range: game_range(a.radius_km),
+                years: years(a.from, a.to),
             })
         })
         .collect::<Result<_>>()?;
@@ -157,5 +193,14 @@ pub(crate) fn read(text: &str) -> Result<UnitTables> {
             })
             .collect::<Result<_>>()?;
     let sam = u.radars.iter().map(|r| r.missile.is_some()).collect();
-    Ok(UnitTables { radars: u.radars.into_iter().map(|r| r.id).collect(), sam, planes, weapons })
+    let radar_years = u.radars.iter().map(|r| r.year).collect();
+    let missiles = u.missiles.into_iter().map(|m| (m.id, years(m.from, m.to))).collect();
+    Ok(UnitTables {
+        radars: u.radars.into_iter().map(|r| r.id).collect(),
+        sam,
+        radar_years,
+        planes,
+        missiles,
+        weapons,
+    })
 }

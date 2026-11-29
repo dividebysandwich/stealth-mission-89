@@ -173,6 +173,12 @@ pub(crate) struct Gen<'a> {
     land_bases: bool,
     /// Their candidates ([`Gen::heli_tile_targets`]).
     heli_tiles: Option<Vec<HeliTile>>,
+    /// The aircraft of a fighter patrol here (aircraft id), instead of the template's.
+    patrol_fighter: Option<&'a str>,
+    /// The SAM ladder: per radar type (upgrade, downgrade).
+    steps: &'a [(i16, i16)],
+    /// Template aircraft and their stand-ins in this era.
+    swap: &'a [(i16, i16)],
 }
 
 /// Helicopter missions: the primary target this far from the takeoff base (map units, 10 to
@@ -247,7 +253,26 @@ impl<'a> Gen<'a> {
             helicopter: false,
             land_bases: false,
             heli_tiles: None,
+            patrol_fighter: th.patrol_fighter.as_deref(),
+            steps: &x.threat_steps,
+            swap: &[],
         }
+    }
+
+    /// Flown in another era than the theater's own: its world, patrol fighter and template
+    /// aircraft (`variant`), and SAM ladder `steps` (capped at the era).
+    pub fn era(
+        mut self,
+        variant: Option<&'a crate::eras::EraVariant>,
+        steps: &'a [(i16, i16)],
+    ) -> Self {
+        self.steps = steps;
+        if let Some(v) = variant {
+            self.w = v.world.clone();
+            self.patrol_fighter = v.patrol_fighter.as_deref();
+            self.swap = &v.swap;
+        }
+        self
     }
 
     /// A helicopter's mission: short, near a friendly base (else the classic generator's
@@ -913,6 +938,7 @@ impl<'a> Gen<'a> {
             escort = -1;
             let template = &self.x.templates[t[0].num as usize];
             if let Some(plane) = template.plane {
+                let plane = self.swap.iter().find(|s| s.0 == plane).map_or(plane, |s| s.1);
                 self.w.flights[0].plane_type = plane;
             }
             let fighters = template.fighters;
@@ -976,7 +1002,7 @@ impl<'a> Gen<'a> {
             }
             if ty == 8 {
                 self.position_unit(0, t[0].idx);
-                let local = self.th.patrol_fighter.as_deref().filter(|_| fighters);
+                let local = self.patrol_fighter.filter(|_| fighters);
                 if let Some(p) = local.and_then(|id| self.x.planes.iter().position(|p| p.id == id))
                 {
                     self.w.flights[0].plane_type = p as i16;
@@ -1107,7 +1133,7 @@ impl<'a> Gen<'a> {
                 continue;
             }
             let k = self.r.r(5) + (self.roe != 0) as i32 + self.diff;
-            let remap = self.x.threat_steps.get(u as usize).copied();
+            let remap = self.steps.get(u as usize).copied();
             let nu = match (k, remap) {
                 (0 | 1 | 3, Some((_, down))) => down as i32,
                 (5 | 7 | 8, Some((up, _))) => up as i32,

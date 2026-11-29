@@ -2,6 +2,7 @@ pub mod airlift;
 pub mod asw;
 pub mod defences;
 pub mod drones;
+pub mod eras;
 pub mod free_flight;
 mod generator;
 pub mod gunship;
@@ -25,7 +26,7 @@ pub const CARRIER_AI_ALT: i16 = 80;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use stealth_formats::ALL_THEATERS;
-pub use stealth_formats::{DRONE_THEATERS, drone_theater};
+pub use stealth_formats::{DRONE_THEATERS, Era, Years, drone_theater};
 
 pub use drones::DroneWave;
 pub use rng::MscRand;
@@ -190,6 +191,9 @@ pub struct MissionSettings {
     /// at the SAM sites along his route (the simulation's).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sead: bool,
+    /// The era flown in ([`eras`]): the theater's date, aircraft and air defences of that time.
+    #[serde(default, skip_serializing_if = "Era::is_native")]
+    pub era: Era,
 }
 
 fn clear_sky() -> Option<Sky> {
@@ -217,6 +221,7 @@ impl Default for MissionSettings {
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
+            era: Era::Native,
         }
     }
 }
@@ -276,6 +281,12 @@ impl GameData {
             .collect::<Result<_>>()?;
         let briefings =
             serde_json::from_slice(&read("briefings.json".into())?).context("briefings.json")?;
+        let mut theaters: Vec<TheaterData> = theaters;
+        let eras = eras::read(&text("eras.ron")?, &tables, &theaters)?;
+        for (th, (native, variants)) in theaters.iter_mut().zip(eras) {
+            th.native_era = native;
+            th.eras = variants;
+        }
         Ok(Self { tables, theaters, briefings })
     }
 
@@ -481,6 +492,10 @@ pub struct Mission {
     /// An anti-submarine mission's submarines ([`asw::for_asw`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hunt: Option<asw::Hunt>,
+    /// The aircraft and air defences of the era flown in, when it is not the theater's own
+    /// ([`eras::Roster`]; none: the simulation's classic choices).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster: Option<eras::Roster>,
 }
 
 fn is_zero(n: &u8) -> bool {
@@ -514,6 +529,8 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     ensure!(s.opponents <= 3, "opponents {} out of range", s.opponents);
     let x = &data.tables;
     let th = &data.theaters[s.theater];
+    let variant = th.variant(s.era);
+    let steps = eras::capped_steps(x, s.era);
     let lockheed = s.plane == Plane::Lockheed;
     let g = generator::Gen::new(
         x,
@@ -529,9 +546,10 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     .start_hour(s.start_hour)
     .helicopter(s.helicopter)
     .land_bases(s.land_bases)
+    .era(variant, &steps)
     .run();
     let mut g = g;
-    defences::apply(&mut g.world, s.air_defences, x, &th.world, input.holdrand);
+    defences::apply(&mut g.world, s.air_defences, &steps, x, th.world_for(s.era), input.holdrand);
     let mut avail = input.weapon_unavailable;
     avail[0] = lockheed as u8;
     avail[1] = lockheed as u8;
@@ -540,7 +558,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         texts: &data.briefings,
         seed: input.holdrand,
         g: &g,
-        date: th.date,
+        date: th.date_for(s.era),
         kind: s.kind.index() as usize,
         roe: s.roe as usize,
         lockheed,
@@ -670,6 +688,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         escorts: 0,
         column: None,
         hunt: None,
+        roster: variant.map(|v| v.roster.clone()),
     };
     if s.free_flight {
         free_flight::for_free_flight(&mut m, data);

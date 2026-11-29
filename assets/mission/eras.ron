@@ -1,0 +1,322 @@
+#![enable(implicit_some)]
+// The eras each theater can be flown in (crates/stealth-mission/src/eras.rs). `native`: the era
+// the theater is built for (tools/theater/regions/<id>.py); flown in it the theater stays as
+// built. Each entry of `eras` is another era it offers:
+// - `date`: the first mission's (month, day, year);
+// - `flights`: (aircraft, missile) of each flight unit of the theater, in its order of battle's
+//   order (the first the special aircraft, the last four friendly), with the same tasks;
+// - `sams`: radar types as built and what their sites are in this era (in turn);
+// - `swap`: aircraft of the mission templates (missions.ron) and their stand-ins;
+// - `patrol_fighter`: as the theater's own;
+// - `roster`: what the campaign's AI flies and fields, each side: aircraft per job, the
+//   fighters' radar and infrared missiles, the ground air defence (eras.rs `AIR_DEFENCE`);
+//   `ciws`: the carriers' Phalanx mounts.
+// Every unit named must be in service in the era (units.ron `from`/`to`, eras.rs tests).
+(
+    theaters: {
+        "libya": (
+            native: ColdWar,
+            eras: {
+                // Odyssey Dawn.
+                Modern: (
+                    date: (3, 19, 2011),
+                    flights: [
+                        ("an72", "none"), ("mig25", "aa6"), ("mig23", "aa2"), ("f1", "aa6"),
+                        ("mig25", "aa6t"), ("mig21", "aa2"), ("f1", "aa6"),
+                        ("f15", "none"), ("f15", "none"), ("f16", "none"), ("f16", "none"),
+                    ],
+                    swap: {"a50": "mig25", "mig29": "mig23"},
+                    roster: (
+                        red: (fighter: ["mig23", "mig25", "f1", "mig21"], strike: ["mig23bn"],
+                            recon: ["mig25"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa7", ir_missile: "aa8",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f15", "f16"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "persian_gulf": (
+            native: ColdWar,
+            eras: {
+                // Iran today: its old American jets, Tor and S-300 class SAMs.
+                Modern: (
+                    date: (4, 18, 2026),
+                    flights: [
+                        ("an72", "none"), ("f5", "aim7"), ("f4e", "aim9_ai"), ("f14", "aim9_ai"),
+                        ("mig29", "aa10t"), ("f4e", "aim9_ai"), ("f4e", "aim9_ai"), ("f14", "aim9_ai"),
+                        ("fa18e", "none"), ("fa18e", "none"), ("f18", "none"), ("f18", "none"),
+                    ],
+                    sams: {"hawk": ["hawk", "sa10"], "rapier": ["sa15"], "tiger": ["sa15", "sa17"]},
+                    swap: {"a50": "f14", "mig29": "f14"},
+                    roster: (
+                        red: (fighter: ["f14", "f4e", "mig29", "f5"], strike: ["f4e"],
+                            recon: ["f4e"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aim7", ir_missile: "aim9_ai",
+                            air_defence: ["Zsu", "S60", "Manpads"]),
+                        blue: (fighter: ["fa18e", "f15", "f16"], strike: ["fa18e", "f16"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "north_cape": (
+            native: ColdWar,
+            eras: {
+                Modern: (
+                    date: (3, 1, 2027),
+                    flights: [
+                        ("an72", "none"), ("su34", "aa8"), ("su35", "aa10"), ("mig29", "aa10"),
+                        ("a50", "aa10"), ("mig31", "aa9"), ("su34", "aa10t"), ("su35", "aa10t"),
+                        ("mig31", "aa9"),
+                        ("f18", "none"), ("f18", "none"), ("f16", "none"), ("f16", "none"),
+                    ],
+                    sams: {"sa5": ["sa21"], "sa8": ["sa15"], "sa11": ["sa17"]},
+                    roster: (
+                        red: (fighter: ["su35", "su34", "mig29", "mig31"], strike: ["su34"],
+                            recon: ["su34"], helicopter: ["mi24"], cargo: ["an72"], awacs: ["a50"],
+                            radar_missile: "aa10", ir_missile: "aa11",
+                            air_defence: ["Zsu", "S60", "Manpads"]),
+                        blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "central_europe": (
+            native: ColdWar,
+            eras: {
+                // The summer of the Prague Spring.
+                Vietnam: (
+                    date: (8, 21, 1968),
+                    flights: [
+                        ("an72", "none"), ("mig21", "aa2"), ("mig21", "aa2"), ("mig21", "aa2"),
+                        ("mig25", "aa6"), ("mig25", "aa6"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("mig23", "aa2"),
+                        ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
+                        ("f4e_blue", "none"),
+                    ],
+                    sams: {"sa10": ["sa2"], "sa11": ["sa8"]},
+                    swap: {"a50": "tu95", "mig29": "mig21"},
+                    roster: (
+                        red: (fighter: ["mig21", "mig17", "mig23"], strike: ["mig17", "mig21"],
+                            recon: ["mig25"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "ef111"],
+                            recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Manpads"]),
+                        ciws: false,
+                    ),
+                ),
+                Modern: (
+                    date: (9, 8, 2026),
+                    flights: [
+                        ("an72", "none"), ("su34", "aa8"), ("su35", "aa10"), ("su27", "aa10t"),
+                        ("a50", "aa10"), ("mig31", "aa9"), ("mig31", "aa9"), ("su35", "aa10t"),
+                        ("su34", "aa10t"),
+                        ("f16", "none"), ("f16", "none"), ("f18", "none"), ("f18", "none"),
+                    ],
+                    sams: {"sa2": ["sa22"], "sa5": ["sa21"], "sa11": ["sa17"], "sa8": ["sa15"]},
+                    roster: (
+                        red: (fighter: ["su35", "su34", "mig29", "mig31"], strike: ["su34"],
+                            recon: ["su34"], helicopter: ["mi24"], cargo: ["an72"], awacs: ["a50"],
+                            radar_missile: "aa10", ir_missile: "aa11",
+                            air_defence: ["Zsu", "S60", "Manpads"]),
+                        blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "vietnam": (
+            native: ColdWar,
+            eras: {
+                // Linebacker.
+                Vietnam: (
+                    date: (5, 10, 1972),
+                    flights: [
+                        ("an72", "none"), ("mig17", "none"), ("mig21", "aa2"), ("mig21", "aa2"),
+                        ("mig17", "none"), ("mig21", "aa2"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
+                        ("f4e_blue", "none"),
+                    ],
+                    sams: {"sa5": ["sa2"]},
+                    swap: {"a50": "tu95", "mig29": "mig21"},
+                    roster: (
+                        red: (fighter: ["mig21", "mig17"], strike: ["mig17"],
+                            recon: ["mig21"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["S60", "Zsu572", "Zsu", "Manpads"]),
+                        blue: (fighter: ["f4e_blue", "f14_blue"], strike: ["a6", "f4e_blue", "ef111"],
+                            recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Manpads"]),
+                        ciws: false,
+                    ),
+                ),
+            },
+        ),
+        "middle_east": (
+            native: ColdWar,
+            eras: {
+                // Yom Kippur.
+                Vietnam: (
+                    date: (10, 6, 1973),
+                    flights: [
+                        ("an72", "none"), ("mig21", "aa2"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("mig21", "aa2"), ("mig17", "none"), ("mig23", "aa2"),
+                        ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
+                        ("f4e_blue", "none"),
+                    ],
+                    sams: {"sa5": ["sa2"]},
+                    swap: {"a50": "tu95", "mig29": "mig21"},
+                    roster: (
+                        red: (fighter: ["mig21", "mig17", "mig23"], strike: ["mig17", "mig23bn"],
+                            recon: ["mig21"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "a6"],
+                            recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Manpads"]),
+                        ciws: false,
+                    ),
+                ),
+                Modern: (
+                    date: (4, 14, 2018),
+                    flights: [
+                        ("an72", "none"), ("mig29", "aa10"), ("mig23", "aa2"), ("mig29", "aa10t"),
+                        ("su34", "aa10t"), ("mig23", "aa2"), ("su35", "aa10t"),
+                        ("f16", "none"), ("f16", "none"), ("f15", "none"), ("f15", "none"),
+                    ],
+                    sams: {"sa2": ["sa2", "sa22", "sa17"], "sa5": ["sa5", "sa10"]},
+                    roster: (
+                        red: (fighter: ["mig29", "su35", "mig23"], strike: ["su34", "mig23bn"],
+                            recon: ["mig25"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa10", ir_missile: "aa11",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "desert_storm": (
+            native: ColdWar,
+            eras: {
+                // Iraqi Freedom.
+                Modern: (
+                    date: (3, 20, 2003),
+                    flights: [
+                        ("an72", "none"), ("f1", "aa6"), ("mig21", "aa2"), ("mig21", "aa6t"),
+                        ("mig29", "aa10t"), ("mig17", "aa2"), ("mig23", "aa2"),
+                        ("f15", "none"), ("a10", "none"), ("f16", "none"), ("a10", "none"),
+                    ],
+                    roster: (
+                        red: (fighter: ["mig29", "mig25", "f1", "mig23", "mig21"],
+                            strike: ["mig23bn"], recon: ["mig25"], helicopter: ["mi24"],
+                            cargo: ["an72"], radar_missile: "aa7", ir_missile: "aa8",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "cuba": (
+            native: ColdWar,
+            eras: {
+                // The missile crisis.
+                Vietnam: (
+                    date: (10, 27, 1962),
+                    flights: [
+                        ("an72", "none"), ("mig17", "none"), ("mig21", "aa2"), ("mig21", "aa2"),
+                        ("mig17", "none"), ("mig21", "aa2"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
+                        ("f4e_blue", "none"),
+                    ],
+                    sams: {"sa5": ["sa2"], "san5": ["san4"]},
+                    swap: {"a50": "tu95", "mig29": "mig21"},
+                    roster: (
+                        red: (fighter: ["mig21", "mig17"], strike: ["mig17"],
+                            recon: ["mig21"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["S60", "Zsu572", "Zsu", "Manpads"]),
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "a6"],
+                            recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Manpads"]),
+                        ciws: false,
+                    ),
+                ),
+            },
+        ),
+        "korea": (
+            native: ColdWar,
+            eras: {
+                // The Pueblo crisis.
+                Vietnam: (
+                    date: (1, 23, 1968),
+                    flights: [
+                        ("an72", "none"), ("mig17", "none"), ("mig21", "aa2"), ("mig21", "aa2"),
+                        ("mig17", "none"), ("mig21", "aa2"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("mig21", "aa2"),
+                        ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
+                        ("f4e_blue", "none"),
+                    ],
+                    sams: {"sa5": ["sa2"], "sa10": ["sa2"], "sa12": ["sa2"], "san6": ["san4"]},
+                    swap: {"a50": "tu95", "mig29": "mig21"},
+                    roster: (
+                        red: (fighter: ["mig21", "mig17"], strike: ["mig17"],
+                            recon: ["mig21"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["S60", "Zsu572", "Zsu", "Manpads"]),
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "a6"],
+                            recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Manpads"]),
+                        ciws: false,
+                    ),
+                ),
+                Modern: (
+                    date: (6, 25, 2026),
+                    flights: [
+                        ("an72", "none"), ("mig21", "aa2"), ("mig21", "aa2"), ("mig29", "aa10t"),
+                        ("mig29", "aa10"), ("mig23", "aa2"), ("mig29", "aa10t"), ("mig29", "aa10t"),
+                        ("mig23", "aa7"),
+                        ("f16", "none"), ("f16", "none"), ("f15", "none"), ("f15", "none"),
+                    ],
+                    sams: {"sa12": ["sa10"]},
+                    roster: (
+                        red: (fighter: ["mig29", "mig23", "mig21"], strike: ["mig23bn"],
+                            recon: ["mig21"], helicopter: ["mi24"], cargo: ["an72"],
+                            radar_missile: "aa10", ir_missile: "aa11",
+                            air_defence: ["Zsu", "S60", "Zsu572", "Manpads"]),
+                        blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
+                            recon: ["f16"], helicopter: ["uh60"], cargo: ["c5"], awacs: ["e767"],
+                            radar_missile: "aim120", ir_missile: "aim9",
+                            air_defence: ["Gepard", "Manpads", "Patriot", "Nasams"]),
+                    ),
+                ),
+            },
+        ),
+        "ukraine": (native: Modern),
+        "gulf_of_finland": (native: Modern),
+        "suwalki": (native: Modern),
+    },
+)

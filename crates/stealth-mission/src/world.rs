@@ -1,5 +1,6 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use stealth_formats::Era;
 
 use crate::tables::Role;
 
@@ -176,9 +177,40 @@ pub struct TheaterData {
     /// the sea and lakes (`tools/models/water_shapes.py`). Empty for a theater without water.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) ground: Vec<Vec<[f32; 7]>>,
+    /// The era the theater is built for (`eras.ron`; [`Era::Native`] without an entry there).
+    #[serde(skip)]
+    pub native_era: Era,
+    /// The theater in its other eras (`eras.ron`).
+    #[serde(skip)]
+    pub eras: Vec<crate::eras::EraVariant>,
 }
 
 impl TheaterData {
+    /// It can be flown in `era` ([`Era::Native`] always).
+    pub fn offers(&self, era: Era) -> bool {
+        era.is_native() || era == self.native_era || self.eras.iter().any(|v| v.era == era)
+    }
+
+    /// The periods it can be flown in, in order.
+    pub fn periods(&self) -> Vec<Era> {
+        Era::PERIODS.into_iter().filter(|&e| self.offers(e)).collect()
+    }
+
+    /// The theater as `era` has it, unless that is the native one (or the era is not offered).
+    pub fn variant(&self, era: Era) -> Option<&crate::eras::EraVariant> {
+        self.eras.iter().find(|v| v.era == era)
+    }
+
+    /// Its world in `era`.
+    pub fn world_for(&self, era: Era) -> &MissionWorld {
+        self.variant(era).map_or(&self.world, |v| &v.world)
+    }
+
+    /// The briefing date of its first mission in `era`.
+    pub fn date_for(&self, era: Era) -> (u8, u8, u16) {
+        self.variant(era).map_or(self.date, |v| v.date)
+    }
+
     /// Decode a theater exported with [`serde_json`] and rebuild the candidate lists.
     pub fn from_json(json: &[u8]) -> Result<Self> {
         let mut td: Self = serde_json::from_slice(json)?;

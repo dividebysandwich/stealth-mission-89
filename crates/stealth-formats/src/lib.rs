@@ -1,6 +1,9 @@
+pub mod era;
 pub mod font;
 pub mod terrain;
 pub mod wld;
+
+pub use era::{Era, Years};
 
 /// The classic theaters' ids, also their asset file names.
 pub const THEATERS: [&str; 9] = [
