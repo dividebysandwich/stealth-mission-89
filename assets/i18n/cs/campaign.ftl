@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 létá jen přímou leteckou podporu
 ce-asw-mh60r = Ponorky loví jen MH-60R
 ce-mh60r-only = MH-60R létá jen protiponorkové mise
 ce-ac130-sams = Nepřátelská stanoviště SAM jsou pro AC-130 příliš blízko cíle
+ce-not-in-era = { $aircraft } v této éře není ve službě
 ce-airlift-c5 = Leteckou přepravu létá C-5
 ce-airlift-no-handover = Nákladní let do základny dokončete sami
 cl-wingman-lost = Wingman hráče { $player } byl sestřelen

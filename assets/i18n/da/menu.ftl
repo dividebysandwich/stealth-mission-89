@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Sektioner og grupper
 
 section-theater = Operationsområde
+section-era = Æra
+era-native = Områdets egen
+    .facts =
+        Hvert operationsområde som bygget, i sit eget år
+        Alle fly og våben
+era-vietnam = Vietnamkrigens æra (1960-1975)
+    .facts =
+        MiG-17, MiG-21 og SA-2
+        F-4, A-6 og F-111: ingen AMRAAM, HARM eller stealth
+era-cold-war = Den kolde krig (1976-1999)
+    .facts =
+        MiG-29, Flanker og SA-10
+        Stealth, Tornado og F-16
+era-modern = Nutid (2000-2030)
+    .facts =
+        Su-35, S-400 og Pantsir
+        F-22, Super Hornet og NASAMS
+era-any-aircraft = Alle fly
+    .facts =
+        Flyv fly og våben fra enhver æra
+        Fjenden og dens luftforsvar bliver i æraen
 section-opponents = Modstandere
 section-situation = Situation
 section-mission = Mission

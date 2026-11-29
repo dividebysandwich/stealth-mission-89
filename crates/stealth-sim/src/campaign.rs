@@ -20,9 +20,10 @@
 use serde::{Deserialize, Serialize};
 use stealth_i18n::text;
 
-use crate::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP, SA14, STINGER, SamBattery, Shell, lead};
+use crate::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP, SamBattery, Shell, lead};
 use crate::ai_loadout::{AiLoadout, FighterTask, Seeker};
 use crate::csar::{BLACKHAWK, HIND};
+use crate::era::Job;
 use crate::math::{approx, s16};
 use crate::rng::Rng;
 use crate::types::*;
@@ -882,8 +883,10 @@ impl Sim {
         let town = self.town_ring(x, y);
         let around = |lo, hi| town.unwrap_or((x, y, lo, hi));
         let water = self.water.clone();
+        let fielder = self.fielder(blue);
         let mut put = |kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
+            let Some(kind) = fielder.kind(kind) else { return };
             let mut unit = GroundUnit {
                 kind,
                 x,
@@ -1021,10 +1024,12 @@ impl Sim {
         if self.units.len() + 7 <= MAX_UNITS {
             let mut rng = c.rng;
             let water = self.water.clone();
+            let fielder = self.fielder(false);
             let mut add = |rng: &mut Rng, kind, x: i32, y: i32, lo: i32, hi: i32| {
                 let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, (x, y), lo, hi) else {
                     return;
                 };
+                let Some(kind) = fielder.kind(kind) else { return };
                 self.units.push(GroundUnit {
                     kind,
                     x,
@@ -1145,6 +1150,9 @@ impl Sim {
 
     /// Campaign: a friendly missile battery at (x, y): its radar and three launchers around it.
     pub fn place_sam_battery(&mut self, b: SamBattery, x: i32, y: i32) {
+        if self.fielder(true).kind(b.radar()).is_none() {
+            return;
+        }
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() + 4 <= MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
@@ -1178,6 +1186,9 @@ impl Sim {
 
     /// Campaign: a friendly Gepard at (x, y) (a new site the players supplied).
     pub fn place_gepard(&mut self, x: i32, y: i32) {
+        if self.fielder(true).kind(GroundKind::Gepard).is_none() {
+            return;
+        }
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() < MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
@@ -1380,7 +1391,7 @@ impl Sim {
         let o = self.objects[from];
         let t = self.objects[target];
         let mut u = FlightUnit {
-            spec: if blue { BLACKHAWK } else { HIND },
+            spec: self.era_type(blue, Job::Helicopter, if blue { BLACKHAWK } else { HIND }),
             wp: target as i32,
             x: o.x + 6 + 4 * n as i32,
             y: o.y + 3 * n as i32,
@@ -1453,6 +1464,9 @@ impl Sim {
 
     /// A side's strike aircraft type for a flight from base `from` to `to` (map units).
     fn strike_type(&mut self, from: usize, to: (i32, i32), blue: bool) -> i32 {
+        if let Some(types) = self.era_types(blue, Job::Strike).filter(|v| !v.is_empty()) {
+            return self.pick_reaching(&types, from, to);
+        }
         if blue {
             self.pick_reaching(&[22, 24], from, to)
         } else if self.aircraft_types.len() > 32 && self.theater >= 9 {
@@ -1488,7 +1502,8 @@ impl Sim {
     /// Campaign: an AWACS of a side takes off from base `from` to orbit (x, y).
     pub fn spawn_awacs(&mut self, from: usize, x: i32, y: i32, tag: u32, blue: bool) -> usize {
         let i = self.campaign_slot();
-        self.flights[i] = FlightUnit { spec: if blue { 18 } else { 5 }, ..Default::default() };
+        let spec = self.era_type(blue, Job::Awacs, if blue { 18 } else { 5 });
+        self.flights[i] = FlightUnit { spec, ..Default::default() };
         self.spawn(i, from);
         let base = self.objects.get(from).map_or((x, y), |o| (o.x, o.y));
         let c = self.campaign.as_mut().expect("campaign");
@@ -1559,7 +1574,7 @@ impl Sim {
         let loadout = if kamikaze || self.ac_type(spec).kind != AircraftKind::Plane {
             AiLoadout::default()
         } else {
-            AiLoadout::self_defence(spec, blue)
+            self.era_loadout(blue, AiLoadout::self_defence(spec, blue))
         };
         if kamikaze {
             // Launched at cruise height and speed, straight at the target (`fly_drone`).
@@ -1620,21 +1635,22 @@ impl Sim {
         task: FighterTask,
     ) -> usize {
         let i = self.campaign_slot();
-        let types: &[i32] = if blue {
+        let classic: &[i32] = if blue {
             &[21, 22]
         } else if self.aircraft_types.len() > 32 && self.theater >= 9 {
             &[32, 31, 2]
         } else {
             &[0, 2, 4, 25]
         };
-        let spec = self.pick_reaching(types, from, (x, y));
+        let types = self.era_types(blue, Job::Fighter).filter(|v| !v.is_empty());
+        let spec = self.pick_reaching(types.as_deref().unwrap_or(classic), from, (x, y));
         // Its missile: radar-guided air-to-air of its era.
         let missile = match spec {
             0 | 25 => 19,
             21 | 22 => 31,
             _ => 21,
         };
-        let loadout = AiLoadout::for_task(spec, missile, task);
+        let loadout = self.era_loadout(blue, AiLoadout::for_task(spec, missile, task));
         self.flights[i] =
             FlightUnit { spec, missile: loadout.stores[0].missile, ..Default::default() };
         self.spawn(i, from);
@@ -2156,13 +2172,8 @@ impl Sim {
                 let from = add(u.metres_on(&hills), [0.0, 0.0, 1.5]);
                 let d = sub(pos[j], from);
                 let dir = mul(d, 1.0 / len(d).max(1.0));
-                launches.push(self.ai_missile(
-                    if blue { STINGER } else { SA14 },
-                    from,
-                    dir,
-                    j,
-                    blue,
-                ));
+                let missile = self.manpads_missile(blue);
+                launches.push(self.ai_missile(missile, from, dir, j, blue));
             }
         }
         // Missile battery launchers fire on their battery radar's track.

@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 zboară doar sprijin aerian apropiat
 ce-asw-mh60r = Doar MH-60R vânează submarine
 ce-mh60r-only = MH-60R zboară doar misiuni antisubmarin
 ce-ac130-sams = Pozițiile SAM inamice sunt prea aproape de țintă pentru AC-130
+ce-not-in-era = { $aircraft } nu este în serviciu în această epocă
 ce-airlift-c5 = Transportul aerian se zboară cu C-5
 ce-airlift-no-handover = Duceți singur marfa până la bază
 cl-wingman-lost = Coechipierul lui { $player } a fost doborât

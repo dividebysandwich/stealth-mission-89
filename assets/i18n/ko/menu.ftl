@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## 구역과 그룹
 
 section-theater = 전역
+section-era = 시대
+era-native = 전역 기본
+    .facts =
+        각 전역을 만들어진 그대로, 그 해에
+        모든 항공기와 무장
+era-vietnam = 베트남 전쟁기 (1960-1975)
+    .facts =
+        MiG-17, MiG-21, SA-2
+        F-4, A-6, F-111: AMRAAM, HARM, 스텔스 없음
+era-cold-war = 냉전기 (1976-1999)
+    .facts =
+        MiG-29, 플랭커, SA-10
+        스텔스, 토네이도, F-16
+era-modern = 현대 (2000-2030)
+    .facts =
+        Su-35, S-400, 판치르
+        F-22, 슈퍼 호넷, NASAMS
+era-any-aircraft = 모든 항공기
+    .facts =
+        어느 시대의 항공기와 무장이든 비행
+        적과 방공망은 그 시대 그대로
 section-opponents = 적 수준
 section-situation = 상황
 section-mission = 임무

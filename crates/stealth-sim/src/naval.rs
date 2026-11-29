@@ -194,6 +194,10 @@ impl Sim {
             return;
         }
         self.naval.armed = true;
+        // Before the Phalanx (the Vietnam era) the ships have none.
+        if !self.has_ciws() {
+            return;
+        }
         let s = if self.ns < 0 { -1.0 } else { 1.0 };
         for o in self.fleet() {
             let g = self.objects[o];

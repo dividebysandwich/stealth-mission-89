@@ -124,6 +124,8 @@ pub fn campaign(
         start_hour: start_hour.map_or(8.0, |h| h as f32),
         dynamic_weather: true,
         crew_scaling: true,
+        era: stealth_mission::Era::Native,
+        any_aircraft: false,
     };
     let rules = stealth_host::Rules {
         no_ai_missions: true,

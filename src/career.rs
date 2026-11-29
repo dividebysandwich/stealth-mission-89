@@ -409,7 +409,12 @@ pub fn career_ui(
             let tour_card = flow.card(ui, Span::Fixed(210.0), |ui| {
                 group(ui, t!("career-group-tour"), |ui| {
                     ui.add_enabled_ui(tour.is_none(), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, theaters);
+                        crate::menu::theater_options(
+                            ui,
+                            &mut state.theater,
+                            stealth_mission::Era::Native,
+                            theaters,
+                        );
                         crate::menu::situation_options(ui, &mut state.roe);
                         crate::menu::opponent_options(ui, &mut state.opponents);
                     });
@@ -440,7 +445,13 @@ pub fn career_ui(
             let vehicle = flow.card(ui, Span::Fixed(crate::menu::VEHICLE_WIDTH), |ui| {
                 group(ui, t!("group-vehicle"), |ui| {
                     crate::aircraft_preview::show(ui, preview);
-                    crate::menu::vehicle_options(ui, settings, aircraft_list);
+                    crate::menu::vehicle_options(
+                        ui,
+                        settings,
+                        stealth_mission::Era::Native,
+                        true,
+                        aircraft_list,
+                    );
                 });
             });
             split.lists(ui, aircraft_list, vehicle);

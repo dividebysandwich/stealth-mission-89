@@ -39,6 +39,9 @@ pub fn save_json<T: Serialize>(name: &str, value: &T) -> anyhow::Result<()> {
 #[serde(default)]
 pub struct Prefs {
     pub theater: usize,
+    /// The era flown in, and aircraft of any era.
+    pub era: stealth_mission::Era,
+    pub any_aircraft: bool,
     pub roe: u8,
     pub kind: MissionKind,
     pub opponents: u8,
@@ -149,6 +152,8 @@ impl Default for Prefs {
         let menu = MenuState::default();
         Self {
             theater: menu.theater,
+            era: menu.era,
+            any_aircraft: menu.any_aircraft,
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
@@ -285,6 +290,8 @@ impl Prefs {
     pub fn from_state(menu: &MenuState, s: &Settings) -> Self {
         Self {
             theater: menu.theater,
+            era: menu.era,
+            any_aircraft: menu.any_aircraft,
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
@@ -378,6 +385,7 @@ impl Prefs {
     /// Switches turned on by command-line flags stay on.
     pub fn apply(&self, menu: &mut MenuState, s: &mut Settings) {
         menu.theater = self.theater.min(crate::menu::THEATERS.len() - 1);
+        (menu.era, menu.any_aircraft) = (self.era, self.any_aircraft);
         menu.roe = self.roe.min(2);
         menu.kind = self.kind;
         menu.opponents = self.opponents.min(3);

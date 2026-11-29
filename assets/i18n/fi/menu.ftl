@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Osiot ja ryhmät
 
 section-theater = Operaatioalue
+section-era = Aikakausi
+era-native = Alueen oma
+    .facts =
+        Jokainen operaatioalue rakennettuna, omana vuotenaan
+        Kaikki koneet ja aseet
+era-vietnam = Vietnamin sodan aika (1960-1975)
+    .facts =
+        MiG-17:t, MiG-21:t ja SA-2:t
+        F-4, A-6 ja F-111: ei AMRAAMia, HARMia eikä häivetekniikkaa
+era-cold-war = Kylmä sota (1976-1999)
+    .facts =
+        MiG-29:t, Flankerit ja SA-10
+        Häivetekniikka, Tornado ja F-16
+era-modern = Nykyaika (2000-2030)
+    .facts =
+        Su-35:t, S-400:t ja Pantsirit
+        F-22, Super Hornet ja NASAMS
+era-any-aircraft = Mikä tahansa kone
+    .facts =
+        Lennä minkä tahansa aikakauden koneilla ja aseilla
+        Vihollinen ja sen ilmatorjunta pysyvät aikakaudessa
 section-opponents = Vastustajat
 section-situation = Tilanne
 section-mission = Tehtävä

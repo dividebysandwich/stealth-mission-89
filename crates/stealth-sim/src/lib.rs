@@ -21,6 +21,7 @@ mod damage;
 pub mod dlz;
 pub mod drones;
 mod enemy_air;
+pub mod era;
 pub mod ground;
 pub mod guidance;
 pub mod gunship;
@@ -135,6 +136,10 @@ pub struct Sim {
     pub(crate) roe: i32,
     pub(crate) night: bool,
     pub theater: usize,
+    /// The aircraft and air defences of the era flown in when it is not the theater's own
+    /// (`stealth_mission::eras`; none: the classic choices).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster: Option<stealth_mission::eras::Roster>,
     /// Runway direction of the theater (+1 / -1).
     pub(crate) ns: i32,
 
@@ -494,6 +499,7 @@ impl Sim {
             roe: s.roe.min(2) as i32,
             night: m.night,
             theater,
+            roster: m.roster.clone(),
             // Remake theaters use the classic airbase models, laid out like Central Europe's.
             ns: data.start_dir.get(theater).copied().unwrap_or(1) as i32,
             rng: Rng::new(seed),

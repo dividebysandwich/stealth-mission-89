@@ -342,6 +342,7 @@ ce-ac130-only = L'AC-130 ne vole qu'en appui aérien rapproché
 ce-asw-mh60r = Seul le MH-60R chasse les sous-marins
 ce-mh60r-only = Le MH-60R ne vole qu'en lutte anti-sous-marine
 ce-ac130-sams = Des sites SAM ennemis sont trop près de l'objectif pour l'AC-130
+ce-not-in-era = Le { $aircraft } n'est pas en service à cette époque
 ce-airlift-c5 = Le transport aérien se fait en C-5
 ce-airlift-no-handover = Menez vous-même le fret jusqu'à sa base
 cl-wingman-lost = L'ailier de { $player } a été abattu

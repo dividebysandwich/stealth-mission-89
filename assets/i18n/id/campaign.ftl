@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 hanya menerbangkan dukungan udara jarak dekat
 ce-asw-mh60r = Hanya MH-60R yang memburu kapal selam
 ce-mh60r-only = MH-60R hanya menerbangkan misi antikapal selam
 ce-ac130-sams = Situs SAM musuh terlalu dekat dengan sasaran untuk AC-130
+ce-not-in-era = { $aircraft } tidak beroperasi di era ini
 ce-airlift-c5 = Angkutan udara diterbangkan dengan C-5
 ce-airlift-no-handover = Terbangkan sendiri kargo itu ke pangkalannya
 cl-wingman-lost = Wingman { $player } ditembak jatuh

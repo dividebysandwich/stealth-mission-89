@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 lido tikai tuvo gaisa atbalstu
 ce-asw-mh60r = Zemūdenes medī tikai MH-60R
 ce-mh60r-only = MH-60R lido tikai pretzemūdeņu misijās
 ce-ac130-sams = Ienaidnieka SAM pozīcijas ir pārāk tuvu mērķim AC-130
+ce-not-in-era = { $aircraft } šajā laikmetā nav dienestā
 ce-airlift-c5 = Gaisa transportu lido ar C-5
 ce-airlift-no-handover = Nogādājiet kravu bāzē paši
 cl-wingman-lost = Spēlētāja { $player } pārinieks notriekts

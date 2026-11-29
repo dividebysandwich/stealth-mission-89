@@ -27,6 +27,8 @@ fn world() -> World {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: Default::default(),
+        any_aircraft: false,
     };
     let data = theater::game_data().unwrap();
     let sim_data = theater::sim_data(3, "central_europe").unwrap();

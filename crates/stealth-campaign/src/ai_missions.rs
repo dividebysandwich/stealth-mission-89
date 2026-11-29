@@ -9,6 +9,7 @@ use crate::tuning::*;
 use crate::{CampaignEvent, LeftCargo, Report, WorldView};
 use serde::{Deserialize, Serialize};
 use stealth_i18n::{Text, text};
+use stealth_mission::Era;
 
 /// What flies a flight of the enemy (the simulation picks the type of the theater's era).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +190,20 @@ fn ground(kind: MissionKind) -> bool {
 /// defences, the fighters where the enemy's are up, the helicopters for targets close to the
 /// base, else the one made for it.
 pub fn pick_blue(kind: MissionKind, sam: i32, air: usize, close: bool) -> Aircraft {
+    pick_blue_in(Era::Native, kind, sam, air, close)
+}
+
+/// [`pick_blue`] in an era: an aircraft of its time (the first one made for the mission that
+/// is, when the pick is not).
+pub fn pick_blue_in(era: Era, kind: MissionKind, sam: i32, air: usize, close: bool) -> Aircraft {
+    let pick = pick_classic(kind, sam, air, close);
+    if era.allows(pick.years()) {
+        return pick;
+    }
+    kind.suited().iter().copied().find(|a| era.allows(a.years())).unwrap_or(pick)
+}
+
+fn pick_classic(kind: MissionKind, sam: i32, air: usize, close: bool) -> Aircraft {
     use Aircraft::*;
     let heavy_sam = sam >= HEAVY_SAM_THREAT;
     let heavy_air = air >= HEAVY_AIR_THREAT;
@@ -584,7 +599,9 @@ impl CampaignState {
         let close = d <= AI_HELO_RANGE && !matches!(o.objective, Objective::Cargo { .. });
         let air = self.air_threat(side, o.x, o.y, view);
         let mut airframe = match side {
-            Side::Blue => AiAirframe::Blue(pick_blue(o.kind, o.threat, air, close)),
+            Side::Blue => {
+                AiAirframe::Blue(pick_blue_in(self.setup.era, o.kind, o.threat, air, close))
+            }
             _ => AiAirframe::Red(pick_red(o.kind, close)),
         };
         let Some(target) = self.ai_target(o) else { return Err(Short::Offer) };
@@ -595,7 +612,7 @@ impl CampaignState {
         }
         // The friendly side short of fighters: its helicopters fly what they can reach.
         if side == Side::Blue && !airframe.helicopter() && (f.fighters as usize) < n {
-            let heli = pick_blue(o.kind, o.threat, air, true);
+            let heli = pick_blue_in(self.setup.era, o.kind, o.threat, air, true);
             if !heli.helicopter() || d > AI_HELO_REACH || (f.helicopters as usize) < n {
                 return Err(Short::Aircraft);
             }

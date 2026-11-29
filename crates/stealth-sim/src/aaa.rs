@@ -837,6 +837,9 @@ impl Sim {
             _ => {}
         }
         units.truncate(most);
+        // The era's guns and MANPADS (all of them in the theater's own).
+        let fielder = self.fielder(false);
+        units.retain_mut(|u| fielder.kind(u.kind).map(|k| u.kind = k).is_some());
         self.units = units;
         self.aaa_rng = Some(rng);
     }
@@ -1161,14 +1164,15 @@ impl Sim {
     /// An SA-14 fired from map point `at` (`alt` the ground's altitude there) at the active
     /// pilot, if a missile slot is free: a MANPADS team's, a surfaced submarine's.
     pub(crate) fn launch_manpads_from(&mut self, at: (i32, i32), alt: i32, launcher: Launcher) {
+        let missile = self.manpads_missile(false);
         let u = (at.0, at.1);
         let u = GroundUnit { x: u.0, y: u.1, ..Default::default() };
-        if !self.may_launch(SA14, (u.x, u.y, 0)) {
+        if !self.may_launch(missile, (u.x, u.y, 0)) {
             return;
         }
         let Some(k) = (0..8).find(|&k| self.proj[k].ttl == 0) else { return };
         let brg = bearing(s16(self.pl.p.mx - u.x), s16(u.y - self.pl.p.my));
-        let lock = self.missile(SA14).lock_range as i32;
+        let lock = self.missile(missile).lock_range as i32;
         self.proj[k] = Projectile {
             x: u.x,
             y: u.y,
@@ -1177,19 +1181,19 @@ impl Sim {
             heading: s16(brg),
             pitch: 0x2000,
             ttl: s16(lock * self.fs * 16),
-            spec: SA14,
+            spec: missile,
             target: -1,
             launcher: MANPADS_LAUNCHER,
             ..Default::default()
         };
-        if self.guided(SA14) {
+        if self.guided(missile) {
             let tgt = self.player_target().p;
             self.launch_flight_at(k, (u.x, u.y), tgt);
         }
         self.msg(text!("sim-missile-launch"));
         self.proj_pilot[k] = self.pl.id;
         self.pl.launches += 1;
-        self.emit(SimEvent::MissileLaunched { slot: k, spec: SA14, launcher });
+        self.emit(SimEvent::MissileLaunched { slot: k, spec: missile, launcher });
     }
 
     /// Player bombs, missiles and gun rounds that went off on the ground this frame destroy the

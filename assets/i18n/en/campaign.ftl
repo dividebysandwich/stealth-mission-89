@@ -204,6 +204,7 @@ ce-ac130-only = The AC-130 flies close air support only
 ce-asw-mh60r = Only the MH-60R hunts submarines
 ce-mh60r-only = The MH-60R flies anti-submarine missions only
 ce-ac130-sams = Enemy SAM sites are too close to the target for the AC-130
+ce-not-in-era = The { $aircraft } is not in service in this era
 ce-airlift-c5 = Airlifts are flown in the C-5
 ce-airlift-no-handover = Fly the cargo run to its base yourself
 ce-resupply-uh60 = Resupply is flown in the UH-60 or the CH-47

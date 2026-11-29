@@ -5,8 +5,8 @@
 use serde::{Deserialize, Serialize};
 
 /// Years a unit may be early (in service up to this long after an era's end) and still fly in
-/// it.
-pub const LEEWAY: u16 = 2;
+/// it: none (two let the A-10, the F-15 and the Gepard into the Vietnam era).
+pub const LEEWAY: u16 = 0;
 
 /// A period of history to fly in.
 #[derive(
@@ -119,9 +119,9 @@ mod tests {
             !Era::Vietnam.allows(f117) && Era::ColdWar.allows(f117) && Era::Modern.allows(f117)
         );
         assert!(Era::Vietnam.allows(mig17));
-        // Two years' leeway: the Gepard (1976) just makes 1975, the F-15 (1976) too.
-        assert!(Era::Vietnam.allows(Years::since(1977)));
-        assert!(!Era::Vietnam.allows(Years::since(1978)));
+        // The F-14 (1974) flies in the Vietnam era, the Gepard and the F-15 (1976) do not.
+        assert!(Era::Vietnam.allows(Years::since(1974)));
+        assert!(!Era::Vietnam.allows(Years::since(1976)));
         assert!(Era::Native.allows(f22));
     }
 

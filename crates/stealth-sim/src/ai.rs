@@ -740,6 +740,18 @@ impl Sim {
             (0, 0)
         };
         let park = if friendly || neutral { 10 } else { 11 };
+        // In another era: its own types (fighter and strike aircraft of the side).
+        let side = !(neutral || friendly) as usize;
+        let era = |job, classic: i32| {
+            let blue = side == 0;
+            self.era_type(blue, job, classic)
+        };
+        use crate::era::Job;
+        let (s1, s2, park) = if self.roster().is_some() {
+            (era(Job::Fighter, s1), era(Job::Strike, s2), era(Job::Strike, park))
+        } else {
+            (s1, s2, park)
+        };
         // The two apron spots nearest the base (within 4 km), if any.
         let mut spots: Vec<(i32, i32, i32)> = self
             .parking

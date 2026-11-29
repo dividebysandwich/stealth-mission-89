@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use stealth_i18n::{Text, text};
 use stealth_mission::world::{MissionWorld, flags};
+use stealth_mission::{Era, Years};
 
 use crate::rng::Rng;
 use crate::tuning::*;
@@ -69,6 +70,34 @@ pub enum Aircraft {
 }
 
 impl Aircraft {
+    /// Years the type (its family: the Cobra for the AH-1Z, the AV-8A for the AV-8B) is in
+    /// service, for the eras (`stealth_mission::Era`).
+    pub fn years(self) -> Years {
+        use Aircraft::*;
+        match self {
+            F117 => Years::between(1983, 2008),
+            F16 => Years::since(1978),
+            UH60 => Years::since(1979),
+            AH1Z => Years::since(1967),
+            Tornado => Years::since(1980),
+            A10 => Years::since(1977),
+            RAH66 => Years::since(1996),
+            AV8B => Years::since(1971),
+            OH58 => Years::since(1969),
+            CH47 => Years::since(1962),
+            F22 => Years::since(2005),
+            C5 => Years::since(1970),
+            AC130 => Years::since(1967),
+            AH64 => Years::since(1986),
+            MH60R => Years::since(1984),
+            FA18E => Years::since(1999),
+            EA18G => Years::since(2009),
+            A6 => Years::between(1963, 1997),
+            F14 => Years::between(1974, 2006),
+            F111 => Years::between(1967, 1998),
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Aircraft::F117 => "F-117A",
@@ -382,9 +411,7 @@ impl MissionKind {
                 &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111]
             }
             MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6],
-            MissionKind::Interdiction => {
-                &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14]
-            }
+            MissionKind::Interdiction => &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14],
             MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6],
             MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => &[F16, F22, FA18E, F14],
             MissionKind::Intercept => &[F16, F22, FA18E, F14, AH1Z, AH64, RAH66, OH58],
@@ -910,6 +937,12 @@ pub struct CampaignSetup {
     /// The enemy's tempo rises with the players flying the war (coop scaling).
     #[serde(default = "yes")]
     pub crew_scaling: bool,
+    /// The era the war is fought in (`stealth_mission::eras`; the theater's own by default).
+    #[serde(default, skip_serializing_if = "Era::is_native")]
+    pub era: Era,
+    /// The players may fly aircraft of any era (the enemy and the air defences stay in it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub any_aircraft: bool,
 }
 
 fn yes() -> bool {
@@ -1109,6 +1142,10 @@ pub struct Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CampaignState {
     pub setup: CampaignSetup,
+    /// What each side flies and fields in the era, when it is not the theater's own (the
+    /// base mission's; none: the classic choices).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster: Option<stealth_mission::eras::Roster>,
     /// Campaign seconds (real time while the game runs).
     pub clock: f64,
     pub sites: Vec<Site>,
@@ -1318,6 +1355,17 @@ pub enum DefenceKind {
 }
 
 impl DefenceKind {
+    /// Its name among a roster's air defence (`stealth_mission::eras::AIR_DEFENCE`); none for
+    /// the launch sites and the drone command center.
+    pub fn air_defence_name(self) -> Option<&'static str> {
+        match self {
+            DefenceKind::Gepard => Some("Gepard"),
+            DefenceKind::Patriot => Some("Patriot"),
+            DefenceKind::Nasams => Some("Nasams"),
+            _ => None,
+        }
+    }
+
     /// "Patriot battery".
     pub fn name(self) -> &'static str {
         match self {
@@ -1845,6 +1893,7 @@ impl CampaignState {
         let mut c = Self {
             rng: Rng::new(setup.seed ^ 0xCA4D_5EED),
             setup,
+            roster: None,
             clock: 0.0,
             sites,
             places,

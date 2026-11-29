@@ -15,6 +15,8 @@ fn setup(code: &str) -> CampaignSetup {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: Default::default(),
+        any_aircraft: false,
     }
 }
 

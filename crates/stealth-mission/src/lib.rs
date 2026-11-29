@@ -194,6 +194,9 @@ pub struct MissionSettings {
     /// The era flown in ([`eras`]): the theater's date, aircraft and air defences of that time.
     #[serde(default, skip_serializing_if = "Era::is_native")]
     pub era: Era,
+    /// The player flies aircraft and stores of any era, not only the era's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub any_aircraft: bool,
 }
 
 fn clear_sky() -> Option<Sky> {
@@ -222,6 +225,7 @@ impl Default for MissionSettings {
             enemy_aircraft: Amount::Normal,
             sead: false,
             era: Era::Native,
+            any_aircraft: false,
         }
     }
 }

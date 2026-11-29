@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Sadaļas un grupas
 
 section-theater = Operāciju teātris
+section-era = Laikmets
+era-native = Teātra paša
+    .facts =
+        Katrs operāciju teātris, kā būvēts, savā gadā
+        Visas lidmašīnas un ieroči
+era-vietnam = Vjetnamas laikmets (1960-1975)
+    .facts =
+        MiG-17, MiG-21 un SA-2
+        F-4, A-6 un F-111: bez AMRAAM, HARM un slēptās tehnoloģijas
+era-cold-war = Aukstais karš (1976-1999)
+    .facts =
+        MiG-29, Flanker un SA-10
+        Slēptā tehnoloģija, Tornado un F-16
+era-modern = Mūsdienas (2000-2030)
+    .facts =
+        Su-35, S-400 un Pancir
+        F-22, Super Hornet un NASAMS
+era-any-aircraft = Jebkura lidmašīna
+    .facts =
+        Lidojiet ar jebkura laikmeta lidmašīnām un ieročiem
+        Ienaidnieks un tā pretgaisa aizsardzība paliek laikmetā
 section-opponents = Pretinieki
 section-situation = Situācija
 section-mission = Misija

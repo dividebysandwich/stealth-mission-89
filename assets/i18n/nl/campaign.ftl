@@ -343,6 +343,7 @@ ce-ac130-only = De AC-130 vliegt alleen luchtsteun
 ce-asw-mh60r = Alleen de MH-60R jaagt op onderzeeboten
 ce-mh60r-only = De MH-60R vliegt alleen onderzeebootbestrijding
 ce-ac130-sams = Vijandelijke SAM-stellingen liggen te dicht bij het doel voor de AC-130
+ce-not-in-era = De { $aircraft } is in dit tijdperk niet in dienst
 ce-airlift-c5 = Luchttransport wordt met de C-5 gevlogen
 ce-airlift-no-handover = Vlieg de vracht zelf naar de basis
 cl-wingman-lost = De wingman van { $player } is neergeschoten

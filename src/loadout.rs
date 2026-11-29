@@ -2012,6 +2012,11 @@ fn needs_equipment(m: &Mission) -> bool {
     m.loadout.bays.iter().any(|b| b.weapon == 16 || b.weapon == 18)
 }
 
+/// Weapon type `w` is carried in the mission's era (`era::carries`).
+fn in_era(m: &Mission, w: u8) -> bool {
+    crate::era::carries(m.settings.era, m.settings.any_aircraft, w)
+}
+
 /// Weapon types the mission has none of (random shortages).
 fn out_of_stock(m: &Mission, w: u8) -> bool {
     !AIR_TO_AIR.contains(&w) && m.weapon_unavailable.get(w as usize).is_some_and(|&u| u != 0)
@@ -2045,8 +2050,13 @@ fn stand_ins(w: u8) -> &'static [u8] {
 /// for it; what is no air-to-ground weapon is left out rather than replaced). `guided`: the
 /// stand-ins before `w` itself (an aircraft whose pod guides them).
 fn flown_for(m: &Mission, w: u8, loads: &[u8], guided: bool) -> Option<u8> {
-    let own = loads.contains(&w).then_some(w);
-    let other = || stand_ins(w).iter().copied().find(|s| loads.contains(s) && !out_of_stock(m, *s));
+    let own = (loads.contains(&w) && in_era(m, w)).then_some(w);
+    let other = || {
+        stand_ins(w)
+            .iter()
+            .copied()
+            .find(|s| loads.contains(s) && !out_of_stock(m, *s) && in_era(m, *s))
+    };
     if guided && !stand_ins(w).is_empty() { other().or(own) } else { own.or_else(other) }
 }
 
@@ -2315,6 +2325,18 @@ impl PlannedLoadout {
                 }
             }
         }
+        // The era's stores: one of another era gives way to what stands in for it here (the
+        // Sparrow, else the Sidewinder, for the AMRAAM and the Phoenix), or to none.
+        for (st, h) in stores.iter_mut().zip(lay.hardpoints) {
+            if let Some(w) = *st
+                && !in_era(m, w)
+            {
+                let air = [SPARROW, 0].into_iter().filter(|_| AIR_TO_AIR.contains(&w));
+                *st = air
+                    .chain(flown_for(m, w, h.loads, false))
+                    .find(|&x| h.loads.contains(&x) && in_era(m, x));
+            }
+        }
         Self { mission: crate::mission::PlannedRoute::key(m), aircraft, realistic, stores }
     }
 
@@ -2339,11 +2361,9 @@ impl PlannedLoadout {
     fn can_carry(&self, m: &Mission, stores: &[Option<u8>]) -> bool {
         let lay = self.layout();
         stores.len() == lay.hardpoints.len()
-            && lay
-                .hardpoints
-                .iter()
-                .zip(stores)
-                .all(|(h, s)| s.is_none_or(|w| h.loads.contains(&w) && !out_of_stock(m, w)))
+            && lay.hardpoints.iter().zip(stores).all(|(h, s)| {
+                s.is_none_or(|w| h.loads.contains(&w) && !out_of_stock(m, w) && in_era(m, w))
+            })
     }
 
     /// The stores differ from the briefed ones (`remembered` gave them, or the player changed
@@ -2569,7 +2589,7 @@ pub fn editor(
             let list = egui::ScrollArea::vertical().max_height((size.y - 200.0).max(80.0));
             list.auto_shrink([false, true]).show(ui, |ui| {
                 ui.radio_value(&mut pick, None, t!("loadout-empty"));
-                for &wpn in hp.loads {
+                for &wpn in hp.loads.iter().filter(|&&w| in_era(m, w)) {
                     let (name, role) = WEAPONS[wpn as usize];
                     let left = stock(wpn);
                     let base_has = left.is_none_or(|n| n >= hp.rounds(wpn) as u32 + elsewhere(wpn));
@@ -2720,7 +2740,7 @@ pub fn editor_large(
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     let mut tiles: Vec<Option<u8>> = vec![None];
-                    tiles.extend(hp.loads.iter().map(|&w| Some(w)));
+                    tiles.extend(hp.loads.iter().filter(|&&w| in_era(m, w)).map(|&w| Some(w)));
                     for row in tiles.chunks(2) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 8.0;

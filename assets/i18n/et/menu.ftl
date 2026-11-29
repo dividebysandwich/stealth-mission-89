@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Jaotised ja rühmad
 
 section-theater = Operatsiooniala
+section-era = Ajastu
+era-native = Ala enda oma
+    .facts =
+        Iga operatsiooniala nagu ehitatud, oma aastas
+        Kõik lennukid ja relvad
+era-vietnam = Vietnami sõja ajastu (1960-1975)
+    .facts =
+        MiG-17d, MiG-21d ja SA-2d
+        F-4, A-6 ja F-111: pole AMRAAMi, HARMi ega varjetehnoloogiat
+era-cold-war = Külm sõda (1976-1999)
+    .facts =
+        MiG-29d, Flankerid ja SA-10
+        Varjetehnoloogia, Tornado ja F-16
+era-modern = Tänapäev (2000-2030)
+    .facts =
+        Su-35d, S-400d ja Pantsirid
+        F-22, Super Hornet ja NASAMS
+era-any-aircraft = Iga lennuk
+    .facts =
+        Lenda iga ajastu lennukite ja relvadega
+        Vaenlane ja tema õhutõrje jäävad ajastusse
 section-opponents = Vastased
 section-situation = Olukord
 section-mission = Missioon

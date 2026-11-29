@@ -20,6 +20,7 @@ use bevy::prelude::*;
 use bevy::render::storage::ShaderBuffer;
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
+use stealth_mission::{Era, Years};
 use stealth_sim::aaa::GroundKind;
 
 use crate::aircraft_preview::{DayLit, Twins, day_globals, twin};
@@ -172,6 +173,66 @@ pub(crate) struct Entry {
     side: Side,
     file: &'static str,
     node: String,
+    /// Years in service (the era filter's).
+    years: Years,
+}
+
+/// Years a unit of the list is in service, by its name (any time for one not listed).
+fn years_of(name: &str) -> Years {
+    let (from, to) = match name {
+        "F-15 Eagle" => (1976, None),
+        "F/A-18 Hornet" => (1983, None),
+        "F/A-18D Hornet" => (1988, None),
+        "F-4E Phantom II" => (1960, None),
+        "EF-111 Raven" => (1981, Some(1998)),
+        "MiG-17 Fresco" => (1952, None),
+        "MiG-21 Fishbed" => (1959, None),
+        "MiG-23 Flogger" => (1970, None),
+        "MiG-25 Foxbat / MiG-31 Foxhound" => (1970, None),
+        "MiG-29 Fulcrum" => (1983, None),
+        "Su-27 Flanker / Su-34 / Su-35" => (1985, None),
+        "Yak-38 Forger" => (1976, Some(1991)),
+        "Mirage F1" => (1973, None),
+        "F-5 Tiger" => (1964, None),
+        "F-14A Tomcat" => (1974, None),
+        "Tu-95 Bear" => (1956, None),
+        "A-50 Mainstay" => (1984, None),
+        "An-72 Coaler" => (1977, None),
+        "Mi-24 Hind" => (1972, None),
+        "FP-2" | "Stork-100" | "Interceptor" | "Geran-3" => (2023, None),
+        "X-12" | "FP-7" | "FP-5 Flamingo" => (2025, None),
+        "Geran-2" => (2021, None),
+        "Iskander-M" | "Iskander TEL" => (2006, None),
+        "Kh-101" => (2012, None),
+        "Leopard 2" => (1979, None),
+        "M2 Bradley" => (1981, None),
+        "FP-7 launcher" | "Flamingo launcher" => (2025, None),
+        "T-90" => (1992, None),
+        "BMP-2" => (1980, None),
+        "Gepard" => (1976, Some(2010)),
+        "Patriot" | "Patriot radar" => (1984, None),
+        "NASAMS" | "NASAMS radar" => (1998, None),
+        "ZSU-23-4" => (1965, None),
+        "ZSU-57-2" => (1957, Some(2000)),
+        "S-60" => (1950, None),
+        "SA-14" => (1974, None),
+        "USV" => (2022, None),
+        "Stinger" => (1981, None),
+        "Phalanx CIWS" => (1980, None),
+        "T-72" => (1973, None),
+        "Scud TEL" => (1964, None),
+        "S-75 (SA-2) launcher" | "S-75 (SA-2) Fan Song radar" => (1957, None),
+        "S-300 (SA-10) launcher" | "S-300 (SA-10) radar" => (1978, None),
+        "Hawk launcher" | "Hawk radar" => (1960, None),
+        "9K33 Osa (SA-8)" => (1971, None),
+        "9K330 Tor (SA-15)" | "Tor (SA-15) battery" => (1986, None),
+        "Buk-M2 (SA-17) launcher" | "Buk-M2 (SA-17) radar" => (2008, None),
+        "Pantsir-S1 (SA-22)" | "Pantsir-S1 (SA-22) battery" => (2012, None),
+        "Krivak" => (1970, None),
+        "Typhoon" => (1981, None),
+        _ => return Years::ANY,
+    };
+    Years::new(from, to)
 }
 
 impl Entry {
@@ -304,18 +365,21 @@ pub(crate) fn catalogue() -> Vec<Entry> {
             side: Side::Blue,
             file: "aircraft",
             node: spec.model.to_string(),
+            years: crate::era::aircraft_years(kind),
         });
     }
     for (name, category, side, model) in FLIGHTS {
         let file = if model >= 100 { "drones" } else { "aircraft" };
         let node = format!("{file}_{model:03}");
-        list.push(Entry { name: UnitName::Plain(name), category, side, file, node });
+        let years = years_of(name);
+        list.push(Entry { name: UnitName::Plain(name), category, side, file, node, years });
     }
     let unit = |kind: GroundKind| format!("aaa_{:03}", crate::sim_render::unit_model(kind));
     for (kind, category, side) in UNITS {
         // The teams on the friendly side carry Stingers: the same model.
         let name = UnitName::Plain(kind.name());
-        list.push(Entry { name, category, side, file: "aaa", node: unit(kind) });
+        let years = years_of(kind.name());
+        list.push(Entry { name, category, side, file: "aaa", node: unit(kind), years });
     }
     list.push(Entry {
         name: UnitName::Plain("Stinger"),
@@ -323,6 +387,7 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         side: Side::Blue,
         file: "aaa",
         node: unit(GroundKind::Manpads),
+        years: years_of("Stinger"),
     });
     list.push(Entry {
         name: UnitName::Plain("Phalanx CIWS"),
@@ -330,6 +395,7 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         side: Side::Blue,
         file: "aaa",
         node: format!("aaa_{:03}", crate::sim_render::PHALANX_MODEL),
+        years: years_of("Phalanx CIWS"),
     });
     list.push(Entry {
         name: UnitName::Id("quick-drones"),
@@ -337,6 +403,7 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         side: Side::Blue,
         file: "aaa",
         node: unit(GroundKind::DroneCenter),
+        years: Years::since(2023),
     });
     list.push(Entry {
         name: UnitName::Id("mt-carrier"),
@@ -344,6 +411,7 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         side: Side::Blue,
         file: "carrier",
         node: "carrier_000".into(),
+        years: Years::ANY,
     });
     list.push(Entry {
         name: UnitName::Id("ref-submarine"),
@@ -351,9 +419,15 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         side: Side::Red,
         file: "aaa",
         node: format!("aaa_{:03}", crate::sim_render::SUB_MODEL),
+        years: Years::ANY,
     });
     for (name, category, side, file, shape) in TILES {
-        list.push(Entry { name, category, side, file, node: format!("{file}_{shape:03}") });
+        let years = match name {
+            UnitName::Plain(n) => years_of(n),
+            UnitName::Id(_) => Years::ANY,
+        };
+        let node = format!("{file}_{shape:03}");
+        list.push(Entry { name, category, side, file, node, years });
     }
     // By type, the friendly side first, otherwise as listed.
     let order =
@@ -370,6 +444,8 @@ pub struct ReferenceWindow {
     /// The filters (None: all) and the chosen unit (of `entries`).
     category: Option<Category>,
     side: Option<Side>,
+    /// The era filter ([`Era::Native`]: every era).
+    era: Era,
     selected: usize,
     /// The view round the model: its turn and tilt (radians) and zoom, and whether it still
     /// turns by itself.
@@ -421,6 +497,7 @@ impl ReferenceWindow {
             entries,
             category: None,
             side: None,
+            era: Era::Native,
             selected,
             yaw: view.first().map_or(START.0, |d| d.to_radians()),
             pitch: view.get(1).map_or(START.1, |d| d.to_radians()),
@@ -447,7 +524,9 @@ impl ReferenceWindow {
     }
 
     fn shown(&self, e: &Entry) -> bool {
-        self.category.is_none_or(|c| c == e.category) && self.side.is_none_or(|s| s == e.side)
+        self.category.is_none_or(|c| c == e.category)
+            && self.side.is_none_or(|s| s == e.side)
+            && self.era.allows(e.years)
     }
 
     /// Chooses a unit: the view starts over.
@@ -514,6 +593,12 @@ pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow) {
             changed |= filter(ui, &mut w.side, None, t!("ops-filter-all"));
             for s in [Side::Blue, Side::Red] {
                 changed |= filter(ui, &mut w.side, Some(s), t!(s.title_id()));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            changed |= filter(ui, &mut w.era, Era::Native, t!("ops-filter-all"));
+            for e in Era::PERIODS {
+                changed |= filter(ui, &mut w.era, e, crate::era::name(e));
             }
         });
         if changed {

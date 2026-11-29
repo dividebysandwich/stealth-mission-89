@@ -343,6 +343,7 @@ ce-ac130-only = L-AC-130 itir biss appoġġ mill-ajru mill-qrib
 ce-asw-mh60r = L-MH-60R biss jikkaċċja s-sottomarini
 ce-mh60r-only = L-MH-60R itir biss missjonijiet kontra s-sottomarini
 ce-ac130-sams = Is-siti SAM tal-għadu huma qrib wisq tal-mira għall-AC-130
+ce-not-in-era = Il-{ $aircraft } mhux fis-servizz f'din l-era
 ce-airlift-c5 = It-trasport bl-ajru jsir bis-C-5
 ce-airlift-no-handover = Ġorr il-merkanzija sal-bażi tagħha int stess
 cl-wingman-lost = Il-wingman ta' { $player } ġie mwaqqa'

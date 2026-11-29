@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Razdelki in skupine
 
 section-theater = Bojišče
+section-era = Obdobje
+era-native = Lastno bojišču
+    .facts =
+        Vsako bojišče, kot je bilo zgrajeno, v svojem letu
+        Vsa letala in oborožitev
+era-vietnam = Obdobje Vietnama (1960-1975)
+    .facts =
+        MiG-17, MiG-21 in SA-2
+        F-4, A-6 in F-111: brez AMRAAM, HARM in prikritosti
+era-cold-war = Hladna vojna (1976-1999)
+    .facts =
+        MiG-29, Flankerji in SA-10
+        Prikritost, Tornado in F-16
+era-modern = Sodobnost (2000-2030)
+    .facts =
+        Su-35, S-400 in Pancirji
+        F-22, Super Hornet in NASAMS
+era-any-aircraft = Katero koli letalo
+    .facts =
+        Letite z letali in oborožitvijo katerega koli obdobja
+        Sovražnik in njegova zračna obramba ostaneta v obdobju
 section-opponents = Nasprotniki
 section-situation = Razmere
 section-mission = Misija

@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## 分区和分组
 
 section-theater = 战区
+section-era = 时代
+era-native = 战区默认
+    .facts =
+        每个战区按原样，使用其自身年份
+        所有飞机和武器
+era-vietnam = 越战时代（1960-1975）
+    .facts =
+        米格-17、米格-21 和 SA-2
+        F-4、A-6 和 F-111：没有 AMRAAM、HARM 或隐身
+era-cold-war = 冷战（1976-1999）
+    .facts =
+        米格-29、侧卫和 SA-10
+        隐身、狂风和 F-16
+era-modern = 现代（2000-2030）
+    .facts =
+        苏-35、S-400 和铠甲
+        F-22、超级大黄蜂和 NASAMS
+era-any-aircraft = 任意飞机
+    .facts =
+        驾驶任何时代的飞机和武器
+        敌人及其防空仍属于该时代
 section-opponents = 对手
 section-situation = 态势
 section-mission = 任务

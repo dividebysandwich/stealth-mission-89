@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 leti samo blisku zračnu potporu
 ce-asw-mh60r = Samo MH-60R lovi podmornice
 ce-mh60r-only = MH-60R leti samo protupodmorničke misije
 ce-ac130-sams = Neprijateljski SAM položaji preblizu su cilju za AC-130
+ce-not-in-era = { $aircraft } u ovom razdoblju nije u službi
 ce-airlift-c5 = Zračni prijevoz leti se C-5
 ce-airlift-no-handover = Sami dovezite teret do baze
 cl-wingman-lost = Pratitelj igrača { $player } je oboren

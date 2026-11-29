@@ -45,6 +45,8 @@ fn campaign(code: &str, index: usize) -> CampaignState {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: Default::default(),
+        any_aircraft: false,
     };
     CampaignState::new(setup, &t.world)
 }

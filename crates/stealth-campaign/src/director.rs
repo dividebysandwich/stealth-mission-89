@@ -1036,6 +1036,9 @@ impl CampaignState {
 
     /// Where the Patriot batteries stand or stood (those the enemy destroyed too).
     fn patriot_spots(&self) -> Vec<(PlaceId, i32, i32)> {
+        if !self.fields(Side::Blue, DefenceKind::Patriot) {
+            return Vec::new();
+        }
         let mut all: Vec<(PlaceId, i32)> = self
             .places
             .iter()
@@ -2116,6 +2119,11 @@ impl CampaignState {
                 y,
                 0,
             );
+        }
+        // Only what the era's aircraft fly (an anti-submarine hunt needs the Seahawk).
+        let era = self.setup.era;
+        if !self.setup.any_aircraft {
+            offers.retain(|o| o.kind.suited().iter().any(|a| era.allows(a.years())));
         }
         // Too many: the urgent ones stay, the front's furthest places go first.
         let board_size = self.board_size();

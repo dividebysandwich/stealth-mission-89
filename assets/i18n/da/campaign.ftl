@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 flyver kun nærluftstøtte
 ce-asw-mh60r = Kun MH-60R jager ubåde
 ce-mh60r-only = MH-60R flyver kun antiubådsmissioner
 ce-ac130-sams = Fjendtlige SAM-stillinger er for tæt på målet til AC-130
+ce-not-in-era = { $aircraft } er ikke i tjeneste i denne æra
 ce-airlift-c5 = Lufttransport flyves i C-5
 ce-airlift-no-handover = Flyv selv fragten til basen
 cl-wingman-lost = { $player }s wingman blev skudt ned

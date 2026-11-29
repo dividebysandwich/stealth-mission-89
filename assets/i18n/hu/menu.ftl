@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Szakaszok és csoportok
 
 section-theater = Hadszíntér
+section-era = Korszak
+era-native = A hadszíntéré
+    .facts =
+        Minden hadszíntér úgy, ahogy épült, a saját évében
+        Minden repülőgép és fegyver
+era-vietnam = Vietnami korszak (1960-1975)
+    .facts =
+        MiG-17-esek, MiG-21-esek és SA-2-esek
+        F-4, A-6 és F-111: nincs AMRAAM, HARM és lopakodás
+era-cold-war = Hidegháború (1976-1999)
+    .facts =
+        MiG-29-esek, Flankerek és az SA-10
+        Lopakodók, a Tornado és az F-16
+era-modern = Jelenkor (2000-2030)
+    .facts =
+        Szu-35-ösök, Sz-400-asok és Pancirok
+        Az F-22, a Super Hornet és a NASAMS
+era-any-aircraft = Bármely repülőgép
+    .facts =
+        Bármely korszak repülőgépeivel és fegyvereivel repülhetsz
+        Az ellenség és légvédelme a korszakban marad
 section-opponents = Ellenfelek
 section-situation = Helyzet
 section-mission = Küldetés

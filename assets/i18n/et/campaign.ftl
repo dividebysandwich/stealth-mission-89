@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 lendab ainult lähitoetust
 ce-asw-mh60r = Allveelaevu jahib ainult MH-60R
 ce-mh60r-only = MH-60R lendab ainult allveelaevavastaseid missioone
 ce-ac130-sams = Vaenlase SAM-positsioonid on AC-130 jaoks sihtmärgile liiga lähedal
+ce-not-in-era = { $aircraft } pole sel ajastul teenistuses
 ce-airlift-c5 = Õhutransporti lennatakse C-5-ga
 ce-airlift-no-handover = Lennake kaubalend ise baasi
 cl-wingman-lost = Mängija { $player } tiivamees tulistati alla

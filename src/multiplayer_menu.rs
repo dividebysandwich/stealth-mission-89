@@ -515,7 +515,9 @@ fn multiplayer_window(
                     let mut flow = Flow::new(ui);
                     if let Some(theater_list) = theater_list {
                         let theaters = flow.card(ui, Span::Fixed(210.0), |ui| {
-                            crate::menu::theater_options(ui, &mut state.theater, theater_list);
+                            let s = &mut *state;
+                            crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                            crate::menu::theater_options(ui, &mut s.theater, s.era, theater_list);
                         });
                         split.lists(ui, theater_list, theaters);
                     }
@@ -604,6 +606,8 @@ fn multiplayer_window(
                                 start_hour: w.start_hour,
                                 dynamic_weather: !w.clear_sky,
                                 crew_scaling: true,
+                                era: state.era,
+                                any_aircraft: state.any_aircraft,
                             };
                             let rules = host_rules(&settings, &state);
                             host = Some(

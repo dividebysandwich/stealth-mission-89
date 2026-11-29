@@ -561,6 +561,9 @@ pub fn from_args(app: &mut App) {
                 start_hour: get("--start-hour").and_then(|s| s.parse().ok()).unwrap_or(8.0),
                 dynamic_weather: !args.iter().any(|a| a == "--clear-sky"),
                 crew_scaling: true,
+                // Test aids: `--era <era>`, `--any-aircraft`.
+                era: get("--era").and_then(|e| stealth_mission::Era::parse(&e)).unwrap_or_default(),
+                any_aircraft: args.iter().any(|a| a == "--any-aircraft"),
             };
             ActiveCampaign::new(name, setup, &data, rules)
         }

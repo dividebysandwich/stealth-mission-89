@@ -54,6 +54,9 @@ struct SideDef {
     awacs: Vec<String>,
     radar_missile: String,
     ir_missile: String,
+    /// The MANPADS teams' missile (none: the classic SA-14 and Stinger).
+    #[serde(default)]
+    manpads: Option<String>,
     air_defence: Vec<String>,
 }
 
@@ -94,6 +97,9 @@ pub struct SideRoster {
     /// The fighters' radar-guided and infrared air-to-air missiles.
     pub radar_missile: i16,
     pub ir_missile: i16,
+    /// The MANPADS teams' missile (none: the classic one).
+    #[serde(default)]
+    pub manpads: Option<i16>,
     /// Its ground air defence ([`AIR_DEFENCE`] names).
     pub air_defence: Vec<String>,
 }
@@ -230,6 +236,7 @@ fn variant(era: Era, d: &EraDef, x: &MissionTables, native: &MissionWorld) -> Re
             awacs: planes(&s.awacs)?,
             radar_missile: missile(&s.radar_missile)?,
             ir_missile: missile(&s.ir_missile)?,
+            manpads: s.manpads.as_deref().map(missile).transpose()?,
             air_defence: s.air_defence.clone(),
         };
         for (what, v) in [
@@ -299,7 +306,7 @@ pub fn units_of(v: &EraVariant, x: &MissionTables) -> Vec<(&'static str, String,
             let (id, y) = plane(t);
             out.push(("aircraft", id, y));
         }
-        for t in [s.radar_missile, s.ir_missile] {
+        for t in [s.radar_missile, s.ir_missile].into_iter().chain(s.manpads) {
             let (id, y) = missile(t);
             out.push(("missile", id, y));
         }

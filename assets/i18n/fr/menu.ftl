@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Sections et groupes
 
 section-theater = Théâtre
+section-era = Époque
+era-native = Celle du théâtre
+    .facts =
+        Chaque théâtre tel qu'il est construit, à son année
+        Tous les avions et armements
+era-vietnam = Époque du Vietnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 et SA-2
+        F-4, A-6 et F-111 : ni AMRAAM, ni HARM, ni furtivité
+era-cold-war = Guerre froide (1976-1999)
+    .facts =
+        MiG-29, Flanker et SA-10
+        La furtivité, le Tornado et le F-16
+era-modern = Époque moderne (2000-2030)
+    .facts =
+        Su-35, S-400 et Pantsir
+        Le F-22, le Super Hornet et le NASAMS
+era-any-aircraft = Tous les avions
+    .facts =
+        Piloter les avions et armements de toute époque
+        L'ennemi et sa défense aérienne restent de l'époque
 section-opponents = Adversaires
 section-situation = Situation
 section-mission = Mission

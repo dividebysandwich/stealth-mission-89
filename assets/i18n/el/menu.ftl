@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Ενότητες και ομάδες
 
 section-theater = Θέατρο επιχειρήσεων
+section-era = Εποχή
+era-native = Του θεάτρου
+    .facts =
+        Κάθε θέατρο όπως κατασκευάστηκε, στη δική του χρονιά
+        Όλα τα αεροσκάφη και τα όπλα
+era-vietnam = Εποχή του Βιετνάμ (1960-1975)
+    .facts =
+        MiG-17, MiG-21 και SA-2
+        F-4, A-6 και F-111: χωρίς AMRAAM, HARM ή stealth
+era-cold-war = Ψυχρός Πόλεμος (1976-1999)
+    .facts =
+        MiG-29, Flanker και SA-10
+        Stealth, Tornado και F-16
+era-modern = Σύγχρονη εποχή (2000-2030)
+    .facts =
+        Su-35, S-400 και Pantsir
+        F-22, Super Hornet και NASAMS
+era-any-aircraft = Οποιοδήποτε αεροσκάφος
+    .facts =
+        Πετάξτε αεροσκάφη και όπλα κάθε εποχής
+        Ο εχθρός και η αεράμυνά του μένουν στην εποχή
 section-opponents = Αντίπαλοι
 section-situation = Κατάσταση
 section-mission = Αποστολή

@@ -121,6 +121,7 @@ impl Host {
     pub fn new(setup: CampaignSetup, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&setup, data)?;
         let mut state = CampaignState::new(setup, &mission.world);
+        state.roster = mission.roster.clone();
         state.rules = Some(rules.into());
         crate::theater::set_classic_terrain(rules.classic_terrain);
         state.terrain = glue::terrain(&state.setup, data, rules.classic_terrain);
@@ -131,6 +132,7 @@ impl Host {
     /// takes `rules` from now on).
     pub fn resume(mut state: CampaignState, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&state.setup, data)?;
+        state.roster = mission.roster.clone();
         let rules = state.rules.map_or(rules, Rules::from);
         state.rules = Some(rules.into());
         crate::theater::set_classic_terrain(rules.classic_terrain);

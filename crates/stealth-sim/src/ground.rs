@@ -461,6 +461,12 @@ impl Sim {
         supply: bool,
         start: f64,
     ) {
+        // The era's escorts: a gun it lacks gives way to one it has, else to a truck (the
+        // column keeps its length).
+        let fielder = self.fielder(blue);
+        let kinds: Vec<GroundKind> =
+            kinds.iter().map(|&k| fielder.kind(k).unwrap_or(GroundKind::ArmyTruck)).collect();
+        let kinds = &kinds[..];
         let Some(mut c) = self.campaign.take() else { return };
         let n = self.units.len();
         c.aaa_blue.resize(n, false);

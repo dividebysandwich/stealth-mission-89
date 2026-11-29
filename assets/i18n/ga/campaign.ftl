@@ -343,6 +343,7 @@ ce-ac130-only = Ní eitlíonn an AC-130 ach tacaíocht aeir dhlúth
 ce-asw-mh60r = Ní dhéanann ach an MH-60R fomhuireáin a sheilg
 ce-mh60r-only = Ní eitlíonn an MH-60R ach misin frithfhomhuirí
 ce-ac130-sams = Tá láithreáin SAM an namhad ró-ghar don sprioc don AC-130
+ce-not-in-era = Níl an { $aircraft } i seirbhís sa ré seo
 ce-airlift-c5 = Eitlítear aeriompar sa C-5
 ce-airlift-no-handover = Eitil an lasta go dtí a bhonn tú féin
 cl-wingman-lost = Leagadh sciathánaí { $player }

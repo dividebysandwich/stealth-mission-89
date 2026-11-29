@@ -14,7 +14,9 @@ pub struct MissionData(pub Arc<GameData>);
 
 impl MissionData {
     pub fn load() -> anyhow::Result<Self> {
-        Ok(Self(Arc::new(stealth_host::theater::game_data()?)))
+        let data = stealth_host::theater::game_data()?;
+        crate::era::remember(&data);
+        Ok(Self(Arc::new(data)))
     }
 }
 
@@ -234,6 +236,9 @@ pub fn from_args(app: &mut App) {
         settings.enemy_aircraft = amount("--enemy-aircraft").unwrap_or_default();
         settings.sead = args.iter().any(|a| a == "--sead");
     }
+    // `--era <native|vietnam|cold_war|modern>`, `--any-aircraft`: the era flown in.
+    settings.era = get("--era").and_then(|e| stealth_mission::Era::parse(&e)).unwrap_or_default();
+    settings.any_aircraft = args.iter().any(|a| a == "--any-aircraft");
     // `--start-hour <0-23>`: takeoff time.
     settings.start_hour = get("--start-hour").and_then(|s| s.parse::<u8>().ok()).map(|h| h.min(23));
     // `--moon <0-7>`: the moon's phase in eighths (0 new, 4 full).

@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Secties en groepen
 
 section-theater = Operatiegebied
+section-era = Tijdperk
+era-native = Van het gebied
+    .facts =
+        Elk operatiegebied zoals gebouwd, in zijn eigen jaar
+        Alle vliegtuigen en wapens
+era-vietnam = Vietnamtijdperk (1960-1975)
+    .facts =
+        MiG-17's, MiG-21's en SA-2's
+        F-4, A-6 en F-111: geen AMRAAM, HARM of stealth
+era-cold-war = Koude Oorlog (1976-1999)
+    .facts =
+        MiG-29's, Flankers en de SA-10
+        Stealth, de Tornado en de F-16
+era-modern = Modern (2000-2030)
+    .facts =
+        Su-35's, S-400's en Pantsirs
+        De F-22, de Super Hornet en NASAMS
+era-any-aircraft = Elk vliegtuig
+    .facts =
+        Vlieg vliegtuigen en wapens van elk tijdperk
+        De vijand en zijn luchtverdediging blijven in het tijdperk
 section-opponents = Tegenstanders
 section-situation = Situatie
 section-mission = Missie

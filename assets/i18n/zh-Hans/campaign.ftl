@@ -342,6 +342,7 @@ ce-ac130-only = AC-130 只执行近距离空中支援
 ce-asw-mh60r = 只有 MH-60R 能猎潜
 ce-mh60r-only = MH-60R 只执行反潜任务
 ce-ac130-sams = 敌方防空导弹阵地离目标太近，AC-130 无法出动
+ce-not-in-era = { $aircraft } 在这个时代尚未服役
 ce-airlift-c5 = 空运任务由 C-5 执行
 ce-airlift-no-handover = 请亲自把货物运到基地
 cl-wingman-lost = { $player }的僚机被击落

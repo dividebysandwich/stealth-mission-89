@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 lentää vain lähitukea
 ce-asw-mh60r = Vain MH-60R jahtaa sukellusveneitä
 ce-mh60r-only = MH-60R lentää vain sukellusveneentorjuntaa
 ce-ac130-sams = Vihollisen ilmatorjuntaohjukset ovat liian lähellä maalia AC-130:lle
+ce-not-in-era = { $aircraft } ei ole palveluksessa tällä aikakaudella
 ce-airlift-c5 = Ilmakuljetukset lennetään C-5:llä
 ce-airlift-no-handover = Lennä rahti itse tukikohtaan
 cl-wingman-lost = Pelaajan { $player } siipimies ammuttiin alas

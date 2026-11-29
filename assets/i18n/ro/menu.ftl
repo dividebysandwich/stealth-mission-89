@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Secțiuni și grupuri
 
 section-theater = Teatru de operații
+section-era = Epocă
+era-native = A teatrului
+    .facts =
+        Fiecare teatru așa cum a fost construit, în anul său
+        Toate avioanele și armamentul
+era-vietnam = Epoca Vietnamului (1960-1975)
+    .facts =
+        MiG-17, MiG-21 și SA-2
+        F-4, A-6 și F-111: fără AMRAAM, HARM sau stealth
+era-cold-war = Războiul Rece (1976-1999)
+    .facts =
+        MiG-29, Flanker și SA-10
+        Stealth, Tornado și F-16
+era-modern = Epoca modernă (2000-2030)
+    .facts =
+        Su-35, S-400 și Panțir
+        F-22, Super Hornet și NASAMS
+era-any-aircraft = Orice avion
+    .facts =
+        Zburați avioane și armament din orice epocă
+        Inamicul și apărarea sa antiaeriană rămân în epocă
 section-opponents = Adversari
 section-situation = Situație
 section-mission = Misiune

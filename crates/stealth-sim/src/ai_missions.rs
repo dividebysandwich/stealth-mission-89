@@ -5,6 +5,7 @@
 use crate::ai_loadout::{AIM9, AIM120, AiLoadout, FighterTask, Seeker, Store};
 use crate::campaign::{CampaignFlight, M_PER_WU, Role};
 use crate::csar::HIND;
+use crate::era::Job;
 use crate::math::{approx, s16};
 use crate::types::*;
 use crate::{AircraftKind, Sim};
@@ -123,6 +124,15 @@ fn flight(
 impl Sim {
     /// Campaign: the enemy's type for a job, flying from base `from` to `to` (map units).
     pub fn red_type(&mut self, job: RedType, from: usize, to: (i32, i32)) -> i32 {
+        let era = match job {
+            RedType::Strike => Job::Strike,
+            RedType::Fighter => Job::Fighter,
+            RedType::Recon => Job::Recon,
+            RedType::Helicopter => Job::Helicopter,
+        };
+        if let Some(types) = self.era_types(false, era).filter(|v| !v.is_empty()) {
+            return self.pick_reaching(&types, from, to);
+        }
         let late = self.aircraft_types.len() > 32 && self.theater >= 9;
         let types: &[i32] = match job {
             RedType::Strike if late => &[31],
@@ -170,7 +180,7 @@ impl Sim {
         let home = from as i32;
         // A jet on a ground mission carries missiles to defend itself.
         let own = if self.ac_type(spec).kind == AircraftKind::Plane {
-            AiLoadout::self_defence(spec, blue)
+            self.era_loadout(blue, AiLoadout::self_defence(spec, blue))
         } else {
             AiLoadout::default()
         };
@@ -211,6 +221,7 @@ impl Sim {
                 } else {
                     AiLoadout::for_task(spec, AIM120, FighterTask::Cap)
                 };
+                let loadout = self.era_loadout(blue, loadout);
                 CampaignFlight { loadout, ..flight(tag, Role::Fighter, blue, (x, y), home, base) }
             }
         }

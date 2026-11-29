@@ -65,7 +65,7 @@ impl Sim {
     /// where it lands. Returns its flight unit.
     pub fn spawn_transport(&mut self, from: usize, to: usize, tag: u32, blue: bool) -> usize {
         let i = self.campaign_slot();
-        let spec = if blue { C5 } else { AN72 };
+        let spec = self.era_type(blue, crate::era::Job::Cargo, if blue { C5 } else { AN72 });
         self.flights[i] = FlightUnit { spec, ..Default::default() };
         self.spawn(i, from);
         let dest = self.objects.get(to).map_or((0, 0), |o| (o.x, o.y));

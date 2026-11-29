@@ -343,6 +343,7 @@ ce-ac130-only = AC-130 skraido tik artimosios oro paramos misijas
 ce-asw-mh60r = Povandeninius laivus medžioja tik MH-60R
 ce-mh60r-only = MH-60R skraido tik priešpovandenines misijas
 ce-ac130-sams = Priešo SAM pozicijos per arti taikinio AC-130 lėktuvui
+ce-not-in-era = { $aircraft } šioje epochoje netarnauja
 ce-airlift-c5 = Oro transportas skraidomas C-5
 ce-airlift-no-handover = Krovinį į bazę nuskraidinkite patys
 cl-wingman-lost = Žaidėjo { $player } sparnininkas numuštas

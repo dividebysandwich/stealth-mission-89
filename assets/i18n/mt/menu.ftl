@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Sezzjonijiet u gruppi
 
 section-theater = Teatru
+section-era = Era
+era-native = Tat-teatru
+    .facts =
+        Kull teatru kif inbena, fis-sena tiegħu
+        L-ajruplani u l-armi kollha
+era-vietnam = L-era tal-Vjetnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 u SA-2
+        F-4, A-6 u F-111: l-ebda AMRAAM, HARM jew stealth
+era-cold-war = Il-Gwerra Bierda (1976-1999)
+    .facts =
+        MiG-29, Flanker u s-SA-10
+        Stealth, it-Tornado u l-F-16
+era-modern = L-era moderna (2000-2030)
+    .facts =
+        Su-35, S-400 u Pantsir
+        L-F-22, is-Super Hornet u n-NASAMS
+era-any-aircraft = Kwalunkwe ajruplan
+    .facts =
+        Tir b'ajruplani u armi ta' kwalunkwe era
+        L-għadu u d-difiża tal-ajru tiegħu jibqgħu fl-era
 section-opponents = Avversarji
 section-situation = Sitwazzjoni
 section-mission = Missjoni

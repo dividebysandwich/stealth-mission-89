@@ -41,6 +41,7 @@ mod dedicated;
 mod detail_benchmark;
 mod dots;
 mod effects;
+mod era;
 mod eng_page;
 mod explosions;
 mod ffb;

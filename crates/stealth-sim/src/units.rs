@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn units_build_the_tables() {
         let t = shipped();
-        assert_eq!(t.threats.len(), 27);
+        assert_eq!(t.threats.len(), 29);
         assert_eq!(t.aircraft.len(), 53);
         assert_eq!(t.aircraft[crate::strike_missiles::ISKANDER as usize].name, "Iskander");
         assert_eq!(t.aircraft[crate::strike_missiles::FLAMINGO as usize].name, "Flamingo");
@@ -352,7 +352,7 @@ mod tests {
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 63);
+        assert_eq!(t.missiles.len(), 68);
         assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
         assert_eq!((t.weapons.len(), t.compat.len()), (40, 40));
         // The F-14's Phoenix and Sparrow: the player's air-to-air seeker, the Phoenix reaching

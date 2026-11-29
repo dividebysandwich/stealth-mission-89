@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Rannáin agus grúpaí
 
 section-theater = Amharclann oibríochta
+section-era = Ré
+era-native = Ré na hamharclainne
+    .facts =
+        Gach amharclann mar a tógadh í, ina bliain féin
+        Gach aerárthach agus arm
+era-vietnam = Ré Vítneam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 agus SA-2
+        F-4, A-6 agus F-111: gan AMRAAM, HARM ná stealth
+era-cold-war = An Cogadh Fuar (1976-1999)
+    .facts =
+        MiG-29, Flanker agus an SA-10
+        Stealth, an Tornado agus an F-16
+era-modern = An ré nua-aimseartha (2000-2030)
+    .facts =
+        Su-35, S-400 agus Pantsir
+        An F-22, an Super Hornet agus NASAMS
+era-any-aircraft = Aon aerárthach
+    .facts =
+        Eitil aerárthaí agus airm ó aon ré
+        Fanann an namhaid agus a aerchosaint sa ré
 section-opponents = Naimhde
 section-situation = Cás
 section-mission = Misean

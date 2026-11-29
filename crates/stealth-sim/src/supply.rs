@@ -231,7 +231,11 @@ impl Sim {
         let pad = self.helipad(from);
         let at = pickup.unwrap_or(drop);
         let mut u = FlightUnit {
-            spec: if blue { BLACKHAWK } else { HIND },
+            spec: self.era_type(
+                blue,
+                crate::era::Job::Helicopter,
+                if blue { BLACKHAWK } else { HIND },
+            ),
             wp: from as i32,
             wx: pad.0,
             wy: pad.1,

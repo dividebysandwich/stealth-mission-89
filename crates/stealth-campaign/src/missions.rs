@@ -13,10 +13,20 @@ pub const GUNSHIP_SAM_CLEARANCE: i32 = 25 * 64;
 
 impl CampaignState {
     /// Whether `aircraft` may fly offer `o` (else why not): its kind of mission, and for the
+    /// `aircraft` flies missions of `kind` in the campaign's era: it is in service then, or
+    /// none of the aircraft made for the mission is (they all stand in).
+    pub fn era_flies(&self, kind: MissionKind, aircraft: Aircraft) -> bool {
+        let era = self.setup.era;
+        era.allows(aircraft.years()) || !kind.suited().iter().any(|a| era.allows(a.years()))
+    }
+
     /// AC-130 its target clear of the enemy's SAM sites.
     pub fn offer_flyable(&self, o: &MissionOffer, aircraft: Aircraft) -> Result<(), Text> {
         if !o.kind.flyable_by(aircraft) {
             return Err(o.kind.not_flyable(aircraft));
+        }
+        if !self.setup.any_aircraft && !self.era_flies(o.kind, aircraft) {
+            return Err(text!("ce-not-in-era", aircraft = aircraft.name()));
         }
         if aircraft.spectre() {
             let sam_near = self.sites.iter().any(|s| {

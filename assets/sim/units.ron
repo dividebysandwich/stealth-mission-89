@@ -41,6 +41,9 @@
         (id: "sa17", name: "SA-17", search_km: 160, year: 2008, doppler: true, missile: "sa17"),
         (id: "sa22", name: "SA-22", search_km: 36, year: 2012, doppler: true, missile: "sa22"),
         (id: "sa15", name: "SA-15", search_km: 25, year: 1986, doppler: true, missile: "sa15"),
+        // The eras' SAMs (eras.ron, appended): the S-125 (SA-3) and the 2K12 Kub (SA-6).
+        (id: "sa3", name: "SA-3", search_km: 110, year: 1961, missile: "sa3"),
+        (id: "sa6", name: "SA-6", search_km: 75, year: 1967, doppler: true, missile: "sa6"),
     ],
     // `radar`: the radar's id, "none", or "friendly" (never a threat to the player).
     aircraft: [
@@ -85,7 +88,7 @@
         (id: "f117", name: "F-117A", nato: "Nighthawk", mach: 0.92, radius_km: 860, agility: 2, radar: "friendly", model: 24, stealth: 30, from: 1983, to: 2008),
         (id: "f22", name: "F-22A", nato: "Raptor", mach: 2.25, radius_km: 850, agility: 5, radar: "friendly", model: 75, stealth: 40, from: 2005),
         (id: "tornado", name: "Tornado", nato: "Tornado", mach: 1.3, radius_km: 870, agility: 3, radar: "friendly", model: 45, from: 1980),
-        (id: "av8b", name: "AV-8B", nato: "Harrier", mach: 0.89, radius_km: 550, agility: 4, radar: "friendly", model: 47, from: 1985),
+        (id: "av8b", name: "AV-8B", nato: "Harrier", mach: 0.89, radius_km: 550, agility: 4, radar: "friendly", model: 47, from: 1971),
         (id: "ah1z", name: "AH-1Z", nato: "Viper", kmh: 296, radius_km: 230, agility: 2, radar: "none", model: 43, kind: Helicopter, from: 1967),
         (id: "rah66", name: "RAH-66", nato: "Comanche", kmh: 324, radius_km: 280, agility: 3, radar: "none", model: 46, kind: Helicopter, stealth: 50, from: 1996),
         (id: "oh58", name: "OH-58D", nato: "Kiowa", kmh: 222, radius_km: 210, agility: 2, radar: "none", model: 48, kind: Helicopter, from: 1969),
@@ -199,6 +202,13 @@
         // The F-14's AIM-7M Sparrow: semi-active, it needs the radar's single target track all
         // the way.
         (id: "aim7m", name: "AIM-7M", family: Air, range_km: 60, mach: 4.0, g: 25, seeker: PlayerAam, model: 1, from: 1958),
+        // The eras' SAMs and MANPADS (eras.ron, appended): the S-125's V-601, the Kub's 3M9,
+        // the Vietnam era's SA-7 and Redeye (rear aspect only), today's SA-24.
+        (id: "sa3", name: "SA-3", family: Sam, range_km: 22, mach: 3.5, g: 15, seeker: Command, model: 15, from: 1961),
+        (id: "sa6", name: "SA-6", family: Sam, range_km: 24, mach: 2.8, g: 18, seeker: SemiActive, model: 15, from: 1967),
+        (id: "sa7", name: "SA-7", family: Sam, range_km: 3.7, mach: 1.5, g: 8, seeker: RearIr, model: 1, from: 1968),
+        (id: "redeye", name: "FIM-43 Redeye", family: Sam, range_km: 4.5, mach: 1.7, g: 10, seeker: RearIr, model: 1, from: 1967),
+        (id: "sa24", name: "SA-24", family: Sam, range_km: 6, mach: 2.3, g: 22, seeker: Ir, model: 1, from: 2004),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well

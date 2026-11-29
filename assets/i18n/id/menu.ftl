@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Bagian dan kelompok
 
 section-theater = Teater operasi
+section-era = Era
+era-native = Bawaan teater
+    .facts =
+        Setiap teater sebagaimana dibangun, pada tahunnya sendiri
+        Semua pesawat dan persenjataan
+era-vietnam = Era Vietnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21, dan SA-2
+        F-4, A-6, dan F-111: tanpa AMRAAM, HARM, atau siluman
+era-cold-war = Perang Dingin (1976-1999)
+    .facts =
+        MiG-29, Flanker, dan SA-10
+        Siluman, Tornado, dan F-16
+era-modern = Modern (2000-2030)
+    .facts =
+        Su-35, S-400, dan Pantsir
+        F-22, Super Hornet, dan NASAMS
+era-any-aircraft = Pesawat apa pun
+    .facts =
+        Terbangkan pesawat dan persenjataan dari era mana pun
+        Musuh dan pertahanan udaranya tetap di era itu
 section-opponents = Lawan
 section-situation = Situasi
 section-mission = Misi

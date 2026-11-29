@@ -3,7 +3,7 @@
 //! never land, landings away from an airfield, strikes that turn home unfired, circling).
 //!
 //! `cargo test --release -p stealth-net --test campaign_soak -- --ignored --nocapture`, with
-//! `SOAK_THEATER` (central_europe), `SOAK_HOURS` (campaign-clock hours of sim time, 3),
+//! `SOAK_THEATER` (central_europe), `SOAK_ERA` (native, vietnam, cold_war, modern), `SOAK_HOURS` (campaign-clock hours of sim time, 3),
 //! `SOAK_SEED` (1), `SOAK_CREW` (players online for the enemy's tempo, none flying; 1),
 //! `SOAK_FACILITY_STRIKES` (the enemy's facilities the players destroy an hour, the most
 //! valuable standing first; 0).
@@ -87,6 +87,8 @@ fn campaign_soak() {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: stealth_mission::Era::parse(&env("SOAK_ERA", "native".to_string())).expect("SOAK_ERA"),
+        any_aircraft: false,
     };
     let rules = Rules {
         realistic_damage: true,

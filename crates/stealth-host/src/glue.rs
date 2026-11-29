@@ -26,12 +26,14 @@ pub fn base_mission(setup: &CampaignSetup, data: &GameData) -> anyhow::Result<Mi
         roe: setup.roe,
         opponents: setup.opponents,
         kind: GenKind::Strike,
+        era: setup.era,
+        any_aircraft: setup.any_aircraft,
         ..Default::default()
     };
     let mut m =
         stealth_mission::generate(data, &settings, Seed::Srand((setup.seed & 0xFFFF) as u16))?;
     let td = data.theaters.get(setup.theater).ok_or_else(|| anyhow::anyhow!("no theater"))?;
-    m.world = td.world.clone();
+    m.world = td.world_for(setup.era).clone();
     m.drones = None;
     m.time.deadline_ticks = 0;
     m.time.has_deadline = false;

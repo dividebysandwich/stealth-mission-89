@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Skyriai ir grupės
 
 section-theater = Operacijų teatras
+section-era = Epocha
+era-native = Teatro paties
+    .facts =
+        Kiekvienas teatras toks, koks pastatytas, savais metais
+        Visi orlaiviai ir ginkluotė
+era-vietnam = Vietnamo epocha (1960-1975)
+    .facts =
+        MiG-17, MiG-21 ir SA-2
+        F-4, A-6 ir F-111: be AMRAAM, HARM ir slaptumo
+era-cold-war = Šaltasis karas (1976-1999)
+    .facts =
+        MiG-29, Flanker ir SA-10
+        Slaptumas, Tornado ir F-16
+era-modern = Dabartis (2000-2030)
+    .facts =
+        Su-35, S-400 ir Pancir
+        F-22, Super Hornet ir NASAMS
+era-any-aircraft = Bet koks orlaivis
+    .facts =
+        Skraidykite bet kurios epochos orlaiviais ir ginkluote
+        Priešas ir jo oro gynyba lieka epochoje
 section-opponents = Priešininkai
 section-situation = Situacija
 section-mission = Misija

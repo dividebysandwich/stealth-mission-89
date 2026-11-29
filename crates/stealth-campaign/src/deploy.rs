@@ -43,6 +43,14 @@ pub fn loads(kind: DefenceKind) -> u8 {
 impl CampaignState {
     /// Why a new site may not go to (x, y) (the helipad; a site of `kind`), None
     /// if it may: on land in friendly territory, clear of the towns, airfields and other world
+    /// A side fields air defence site `kind` in the era (every one in the theater's own).
+    pub fn fields(&self, side: Side, kind: DefenceKind) -> bool {
+        match (&self.roster, kind.air_defence_name()) {
+            (Some(r), Some(name)) => r.side(side == Side::Blue).fields(name),
+            _ => true,
+        }
+    }
+
     /// objects, and of the units on the ground (`aaa`, the simulation's air defence).
     pub fn deploy_refusal(
         &self,
@@ -54,6 +62,9 @@ impl CampaignState {
         let side = kind.side();
         if self.outcome.is_some() {
             return Some("The war is over".into());
+        }
+        if !self.fields(side, kind) {
+            return Some(format!("No {} in this era", kind.name()));
         }
         if !(0x200..0x7E00).contains(&x) || !(0x200..0x7E00).contains(&y) {
             return Some("Too close to the edge of the map".into());
@@ -168,10 +179,13 @@ impl CampaignState {
         else {
             return;
         };
-        let (kind, cost) = if materiel >= AUTO_SITE_NASAMS_MATERIEL {
+        let nasams = self.fields(Side::Blue, DefenceKind::Nasams);
+        let (kind, cost) = if materiel >= AUTO_SITE_NASAMS_MATERIEL && nasams {
             (DefenceKind::Nasams, AUTO_SITE_COST_NASAMS)
-        } else {
+        } else if self.fields(Side::Blue, DefenceKind::Gepard) {
             (DefenceKind::Gepard, AUTO_SITE_COST_GEPARD)
+        } else {
+            return;
         };
         // A spot round the place, its nearest free one.
         let foot = footprint(kind);

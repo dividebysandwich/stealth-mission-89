@@ -344,6 +344,27 @@ aircraft-mh60r =
 ## Sekce a skupiny
 
 section-theater = Operační prostor
+section-era = Éra
+era-native = Vlastní prostoru
+    .facts =
+        Každý operační prostor tak, jak byl postaven, ve svém roce
+        Všechna letadla a výzbroj
+era-vietnam = Éra Vietnamu (1960-1975)
+    .facts =
+        MiG-17, MiG-21 a SA-2
+        F-4, A-6 a F-111: žádné AMRAAM, HARM ani stealth
+era-cold-war = Studená válka (1976-1999)
+    .facts =
+        MiG-29, Flankery a SA-10
+        Stealth, Tornado a F-16
+era-modern = Současnost (2000-2030)
+    .facts =
+        Su-35, S-400 a Pancíře
+        F-22, Super Hornet a NASAMS
+era-any-aircraft = Jakékoli letadlo
+    .facts =
+        Létat s letadly a výzbrojí jakékoli éry
+        Nepřítel a jeho protivzdušná obrana zůstávají v éře
 section-opponents = Protivníci
 section-situation = Situace
 section-mission = Mise

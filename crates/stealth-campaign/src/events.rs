@@ -148,6 +148,10 @@ impl CampaignState {
         if now - self.awacs_at < self.paced(AWACS_EVERY) {
             return;
         }
+        // No airborne early warning in this era.
+        if self.roster.as_ref().is_some_and(|r| r.red.awacs.is_empty()) {
+            return;
+        }
         self.awacs_at = now;
         // Behind the enemy's place nearest the friendly side, away from it.
         let Some(&f) = self.front(Side::Blue).first() else { return };

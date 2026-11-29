@@ -63,6 +63,10 @@ pub use stealth_host::theater::THEATERS;
 #[derive(Resource)]
 pub struct MenuState {
     pub theater: usize,
+    /// The era flown in (`stealth_mission::eras`; the theater's own by default).
+    pub era: stealth_mission::Era,
+    /// The players fly aircraft (and stores) of any era, not only the era's.
+    pub any_aircraft: bool,
     /// 0 Cold War, 1 Limited War, 2 Conventional War.
     pub roe: u8,
     pub kind: MissionKind,
@@ -122,6 +126,7 @@ impl MenuState {
         self.career = Some(p.key());
         (self.theater, self.roe, self.opponents, self.lockheed) =
             (t.theater, t.roe, t.opponents, t.lockheed);
+        self.era = stealth_mission::Era::Native;
         self.seed = rand::random();
         self.dirty = true;
     }
@@ -148,6 +153,7 @@ impl MenuState {
         let s = &m.settings;
         (self.theater, self.roe, self.kind, self.opponents) =
             (s.theater, s.roe, s.kind, s.opponents);
+        self.era = s.era;
         self.free_flight = s.free_flight;
         (self.air_defences, self.enemy_aircraft, self.sead) =
             (s.air_defences, s.enemy_aircraft, s.sead);
@@ -167,6 +173,8 @@ impl Default for MenuState {
     fn default() -> Self {
         Self {
             theater: 3,
+            era: stealth_mission::Era::Native,
+            any_aircraft: false,
             roe: 1,
             kind: MissionKind::Strike,
             opponents: 1,
@@ -293,6 +301,8 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
     .args(["--air-defences", state.air_defences.name()])
     .args(["--enemy-aircraft", state.enemy_aircraft.name()])
     .args(state.sead.then_some("--sead"))
+    .args(["--era", state.era.code()])
+    .args(state.any_aircraft.then_some("--any-aircraft"))
     .args(["--weather", state.weather.map_or("random", Sky::name)]);
     if let Some(c) = state.cloud_cover {
         cmd.args(["--cloud-cover", &c.to_string()]);
@@ -1323,19 +1333,28 @@ pub const THEATER_ORDER: [usize; 12] = [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /// The theaters as a list of radio buttons (in a box that scrolls where the window is not high
 /// enough for all), or a dropdown where it is too small for a few (`list`, from `Split::list`).
-pub(crate) fn theater_options(ui: &mut egui::Ui, theater: &mut usize, list: ListFit) {
+pub(crate) fn theater_options(
+    ui: &mut egui::Ui,
+    theater: &mut usize,
+    era: stealth_mission::Era,
+    list: ListFit,
+) {
     section(ui, t!("section-theater"));
+    // Only the era's theaters.
+    if !crate::era::offers(*theater, era) {
+        *theater = crate::era::first_theater(era);
+    }
+    let order = THEATER_ORDER.into_iter().filter(move |&i| crate::era::offers(i, era));
     if list.is_dropdown() {
-        let options = THEATER_ORDER
-            .into_iter()
-            .map(|i| (i, crate::i18n::theater_name(i), crate::i18n::theater_facts(i)));
+        let options =
+            order.map(|i| (i, crate::era::theater_name(i, era), crate::i18n::theater_facts(i)));
         dropdown(ui, "theater", theater, options);
         return;
     }
     list.rows(ui, |ui, first| {
-        for i in THEATER_ORDER {
+        for i in order.clone() {
             let row = facts(
-                ui.radio_value(theater, i, crate::i18n::theater_name(i)),
+                ui.radio_value(theater, i, crate::era::theater_name(i, era)),
                 crate::i18n::theater_facts(i),
             );
             if first && *theater == i {
@@ -1454,17 +1473,31 @@ fn start_time_options(ui: &mut egui::Ui, state: &mut MenuState) {
 
 /// The aircraft, as radio buttons (in a box that scrolls where the window is not high enough for
 /// all), or a dropdown where it is too small for a few (`list`, from `Split::list`).
-pub(crate) fn vehicle_options(ui: &mut egui::Ui, settings: &mut SettingsMut, list: ListFit) {
+pub(crate) fn vehicle_options(
+    ui: &mut egui::Ui,
+    settings: &mut SettingsMut,
+    era: stealth_mission::Era,
+    any: bool,
+    list: ListFit,
+) {
     let s = settings.bypass_change_detection();
     let mut picked = false;
+    // Only the era's aircraft (unless the players fly any).
+    let flown = move || AIRCRAFT.into_iter().filter(move |&k| crate::era::flies(era, any, k));
+    if !crate::era::flies(era, any, s.aircraft)
+        && let Some(k) = flown().next()
+    {
+        s.aircraft = k;
+        picked = true;
+    }
     if list.is_dropdown() {
         let was = s.aircraft;
-        let options = AIRCRAFT.into_iter().map(|k| (k, k.name(), crate::i18n::aircraft_facts(k)));
+        let options = flown().map(|k| (k, k.name(), crate::i18n::aircraft_facts(k)));
         dropdown(ui, "aircraft", &mut s.aircraft, options);
-        picked = s.aircraft != was;
+        picked |= s.aircraft != was;
     } else {
         list.rows(ui, |ui, first| {
-            for kind in AIRCRAFT {
+            for kind in flown() {
                 let row = facts(
                     ui.radio_value(&mut s.aircraft, kind, kind.name()),
                     crate::i18n::aircraft_facts(kind),
@@ -2011,6 +2044,8 @@ pub(crate) fn menu_ui(
             );
             mission_settings.start_hour = state.start_hour;
             mission_settings.moon = state.moon;
+            mission_settings.era = state.era;
+            mission_settings.any_aircraft = state.any_aircraft;
             mission_settings.wind = state.wind;
             if state.free_flight {
                 mission_settings.free_flight = true;
@@ -2057,7 +2092,7 @@ pub(crate) fn menu_ui(
         ctx.all_styles_mut(apply_terminal_style);
     }
     let before = (
-        state.theater,
+        (state.theater, state.era),
         state.roe,
         state.kind,
         state.opponents,
@@ -2123,7 +2158,9 @@ pub(crate) fn menu_ui(
                     // Options: three narrow columns, under each other where the window is narrow.
                     let mission = flow.card(ui, Span::Fixed(210.0), |ui| {
                         group(ui, t!("group-mission"), |ui| {
-                            theater_options(ui, &mut state.theater, theaters);
+                            let s = &mut *state;
+                            crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                            theater_options(ui, &mut s.theater, s.era, theaters);
                             situation_options(ui, &mut state.roe);
                             let state = &mut *state;
                             // A free flight has no enemy to choose.
@@ -2168,7 +2205,13 @@ pub(crate) fn menu_ui(
                         group(ui, t!("group-vehicle"), |ui| {
                             crate::aircraft_preview::show(ui, &mut preview);
                             let was = settings.aircraft;
-                            vehicle_options(ui, &mut settings, aircraft_list);
+                            vehicle_options(
+                                ui,
+                                &mut settings,
+                                state.era,
+                                state.any_aircraft,
+                                aircraft_list,
+                            );
                             // A troop helicopter flies the same seed's targets as insertions,
                             // the cargo jet as an airdrop and a delivery; helicopters fly
                             // short missions.
@@ -2399,7 +2442,7 @@ pub(crate) fn menu_ui(
     let loaded = crate::savegame::saves_ui(ctx, &mut saves, settings.vr);
     if before
         != (
-            state.theater,
+            (state.theater, state.era),
             state.roe,
             state.kind,
             state.opponents,

@@ -152,7 +152,9 @@ pub fn campaign_window(
                 let mut flow = Flow::new(ui);
                 let campaign = flow.card(ui, Span::Fixed(210.0), |ui| {
                     group(ui, t!("cm-group-campaign"), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, theaters);
+                        let s = &mut *state;
+                        crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                        crate::menu::theater_options(ui, &mut s.theater, s.era, theaters);
                         crate::menu::situation_options(ui, &mut state.roe);
                         crate::menu::opponent_options(ui, &mut state.opponents);
                     });
@@ -229,6 +231,8 @@ pub fn campaign_window(
                             start_hour: w.start_hour,
                             dynamic_weather: !w.clear_sky,
                             crew_scaling: true,
+                            era: state.era,
+                            any_aircraft: state.any_aircraft,
                         };
                         let rules = stealth_host::Rules {
                             airframe_losses: state.airframe_losses,

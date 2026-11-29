@@ -343,6 +343,7 @@ ce-ac130-only = O AC-130 voa apenas apoio aéreo aproximado
 ce-asw-mh60r = Só o MH-60R caça submarinos
 ce-mh60r-only = O MH-60R só voa missões antissubmarino
 ce-ac130-sams = Há sítios SAM inimigos perto demais do alvo para o AC-130
+ce-not-in-era = O { $aircraft } não está em serviço nesta época
 ce-airlift-c5 = O transporte aéreo é voado no C-5
 ce-airlift-no-handover = Leve você mesmo a carga até a base
 cl-wingman-lost = O ala de { $player } foi abatido
