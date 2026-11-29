@@ -1328,6 +1328,19 @@ static F14_STATIONS: [Hardpoint; 10] = [
     pylon("hardpoint-f14-8b-right-glove", "8B", 2.85, 10.12, Some(1), &F14_GLOVE),
     pylon("hardpoint-f14-8a-right-shoulder", "8A", 3.15, 10.12, Some(0), &F14_RAIL),
 ];
+/// The F-111F's pivoting wing pylons: the bombs and the tanks.
+const F111_WING: [u8; 14] = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, CBU105, MK83, MK84];
+/// The F-111F's stations: the four pivoting pylons under the outer wings (3, 4, 5, 6), the
+/// Sidewinder rails on the outer pylons' outboard sides (3A, 6A).
+#[allow(dead_code)]
+static F111_STATIONS: [Hardpoint; 6] = [
+    pylon("hardpoint-f111-3a-left-rail", "3A", -5.40, 14.07, Some(5), &F14_RAIL),
+    pylon("hardpoint-f111-3-left-outer-wing", "3", -5.10, 14.07, Some(4), &F111_WING),
+    pylon("hardpoint-f111-4-left-inner-wing", "4", -3.70, 13.72, Some(3), &F111_WING),
+    pylon("hardpoint-f111-5-right-inner-wing", "5", 3.70, 13.72, Some(2), &F111_WING),
+    pylon("hardpoint-f111-6-right-outer-wing", "6", 5.10, 14.07, Some(1), &F111_WING),
+    pylon("hardpoint-f111-6a-right-rail", "6A", 5.40, 14.07, Some(0), &F14_RAIL),
+];
 /// aircraft_005 (tools/models/aircraft.py `f14`) seen from above, its wings forward: half span
 /// 9.64 m, length 19.12 m.
 const F14_OUTLINE: &[(f32, f32)] = &[

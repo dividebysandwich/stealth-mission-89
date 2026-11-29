@@ -1594,20 +1594,261 @@ def a6_gear():
     return g
 
 
-def ef111():
-    g = loft([(11.6, 0.0, 0, 0), (10.4, 0.0, 0.45, 0.45), (8.6, 0.1, 0.85, 0.75), (6.4, 0.2, 1.1, 0.9), (2.0, 0.2, 1.5, 0.75),
-              (-6.0, 0.2, 1.6, 0.7), (-9.6, 0.2, 1.4, 0.6), (-10.6, 0.25, 0.9, 0.5)], GREY_B, n=8, power=2.6)
-    g.add(loft([(7.8, 0.8, 0.05, 0.05), (7.2, 1.05, 0.85, 0.4), (5.6, 1.15, 0.85, 0.4), (4.4, 0.9, 0.5, 0.2)], CANOPY, n=6))
-    for s in (-1, 1):
-        g.add(nozzle(s * 0.75, -10.2, 0.15, 0.62, 1.2))
-        g.add(box_intake(s * 1.65, 2.6, -1.2, 0.1, 0.35, 0.6, slant=0.3, paint=GREY_B))
-    g.add(wing((1.0, 3.4, 0.6), 5.4, (2.6, 2.4, 0.6), 4.0, GREY_B, t=0.04))
-    g.add(wing((2.4, 2.2, 0.55), 3.4, (7.0, -3.3, 0.55), 1.5, GREY_B, t=0.05))
-    g.add(wing((1.2, -7.6, 0.0), 3.6, (4.4, -10.6, 0.0), 1.5, GREY_B, t=0.05))
-    g.add(wing((0, -5.0, 0.8), 4.8, (0, -9.6, 5.0), 2.4, GREY_B, t=0.05, vertical=True, mirror=False))
-    g.add(loft([(-8.0, 5.2, 0.0, 0.0), (-8.6, 5.25, 0.32, 0.38), (-11.8, 5.25, 0.32, 0.38), (-12.3, 5.25, 0.1, 0.1)], GREY_B, n=6))
-    fl = Geo().add(flame(0.75, -11.4, 0.15, 0.55, 3.4)).add(flame(-0.75, -11.4, 0.15, 0.55, 3.4))
-    return Craft(g, (-7.0, -4.0, 0.55), (7.0, -4.0, 0.55), [(0, -12.3, 5.25)], fl)
+# The F-111F Aardvark from its three-view (22.40 m long from the radome's tip to the fin tip's
+# fairing, 19.20 m span at 16 degrees of sweep, 9.74 m at 72.5, 5.22 m high; all three views
+# ~172.9 px/m): points as (x, s m aft of the radome's tip, z), z 0 the radome tip's height (1.53 m
+# above the ground). The long nose and the wide side-by-side cockpit (the crew module), the gloves
+# running back from its sides over the quarter-round intakes, the broad flat body round the two
+# TF30s with the spine on top, the shoulder wings pivoting in the gloves, the tall fin and the
+# all-moving tailplanes on the body's sides. The AI's (state slot 28 at 0) is the EF-111A Raven,
+# with the receivers' pod on the fin and the jammers' canoe under the bay; the flown one (1)
+# carries the Pave Tack pod in its bay's cradle.
+F111_NOSE = 11.00
+F111_GREY = Ramp(232, 238)
+F111_GROUND = -1.53
+# Fuselage rings, right half from the top round to the keel: (s, nine (x, z) points); "round"
+# rings ahead of the cockpit (top, bottom, half width, centre). Under the canopy and the spine
+# the top is the deck at the sills' height. From the intakes' lips (s 10.90) the body is as wide
+# as the nacelles, their undersides round; aft of the wings' roots its deck steps down under the
+# swept wings' trailing edges.
+F111_BODY = [
+    (0.00, [(0.0, 0.0)] * 9),
+    (0.34, "round", 0.13, -0.145, 0.15, 0.00),
+    (0.80, "round", 0.29, -0.25, 0.27, 0.02),
+    (1.50, "round", 0.45, -0.345, 0.40, 0.05),
+    (2.20, "round", 0.59, -0.40, 0.52, 0.09),
+    (2.83, "round", 0.70, -0.42, 0.61, 0.12),
+    (3.81, "round", 0.885, -0.41, 0.71, 0.18),
+    (4.70, [(0.0, 1.06), (0.30, 1.03), (0.62, 0.86), (0.74, 0.55), (0.77, 0.20), (0.76, -0.12), (0.66, -0.34),
+            (0.38, -0.40), (0.0, -0.405)]),
+    (5.20, [(0.0, 0.96), (0.50, 0.96), (0.74, 0.90), (0.79, 0.55), (0.80, 0.20), (0.79, -0.12), (0.69, -0.34),
+            (0.40, -0.40), (0.0, -0.405)]),
+    (5.95, [(0.0, 1.02), (0.55, 1.02), (0.79, 0.97), (0.82, 0.55), (0.83, 0.20), (0.82, -0.12), (0.72, -0.34),
+            (0.40, -0.40), (0.0, -0.405)]),
+    (7.00, [(0.0, 1.10), (0.55, 1.10), (0.80, 1.05), (0.83, 0.55), (0.84, 0.20), (0.83, -0.12), (0.73, -0.34),
+            (0.40, -0.40), (0.0, -0.405)]),
+    (10.80, [(0.0, 1.12), (0.55, 1.12), (0.82, 1.07), (0.85, 0.55), (0.86, 0.20), (0.85, -0.12), (0.75, -0.34),
+             (0.40, -0.40), (0.0, -0.405)]),
+    (10.90, [(0.0, 1.14), (1.20, 1.16), (1.84, 1.10), (1.80, 0.70), (1.62, 0.33), (1.30, 0.08), (0.90, -0.04),
+             (0.74, -0.34), (0.0, -0.405)]),
+    (12.50, [(0.0, 1.16), (1.20, 1.18), (1.95, 1.14), (1.92, 0.65), (1.78, 0.22), (1.48, -0.10), (1.00, -0.28),
+             (0.60, -0.38), (0.0, -0.405)]),
+    (14.80, [(0.0, 1.16), (1.20, 1.18), (1.80, 1.14), (1.80, 0.60), (1.74, 0.15), (1.50, -0.18), (1.05, -0.33),
+             (0.50, -0.38), (0.0, -0.40)]),
+    (15.40, [(0.0, 0.92), (1.10, 0.93), (1.76, 0.90), (1.77, 0.55), (1.72, 0.13), (1.48, -0.19), (1.03, -0.33),
+             (0.50, -0.37), (0.0, -0.39)]),
+    (16.65, [(0.0, 0.90), (1.10, 0.91), (1.66, 0.88), (1.68, 0.52), (1.64, 0.12), (1.42, -0.20), (1.00, -0.32),
+             (0.50, -0.36), (0.0, -0.37)]),
+    (19.40, [(0.0, 0.88), (1.00, 0.88), (1.70, 0.85), (1.72, 0.52), (1.68, 0.15), (1.40, -0.20), (0.90, -0.28),
+             (0.40, -0.28), (0.0, -0.28)]),
+]
+# The canopy's glass, (s, sill z, half width at the sill, top): the windscreen from its foot at
+# s 4.70 to the bow at s 5.95, the two hatches to their rear frame at s 7.00; the spine behind
+# it (s, foot z, half width, top), as wide as the crew module at first, narrowing to the fin.
+F111_CANOPY = [(4.70, 1.05, 0.10, 1.07), (4.90, 0.96, 0.50, 1.15), (5.30, 0.97, 0.70, 1.31),
+               (5.95, 1.02, 0.76, 1.535), (6.50, 1.06, 0.77, 1.68), (7.00, 1.10, 0.76, 1.76)]
+F111_SPINE = [(7.00, 1.10, 0.76, 1.76), (7.90, 1.10, 0.74, 1.80), (9.50, 1.10, 0.66, 1.70),
+              (11.20, 1.12, 0.58, 1.585), (13.30, 1.12, 0.52, 1.39), (15.20, 0.92, 0.46, 1.33),
+              (16.50, 0.88, 0.42, 1.30), (19.40, 0.86, 0.30, 1.12), (21.50, 0.80, 0.10, 0.98)]
+# The gloves: streamwise sections (x, s of the leading edge, s of the trailing edge, z,
+# thickness), their leading edges swept 70 degrees from the crew module's sides to the tips at
+# the outer wings' roots.
+F111_GLOVE = [(0.70, 6.70, 12.60, 1.10, 0.26), (0.855, 7.11, 12.60, 1.10, 0.26), (1.84, 9.85, 12.60, 1.10, 0.24),
+              (2.20, 10.85, 12.05, 1.09, 0.20), (2.47, 11.57, 11.64, 1.08, 0.10)]
+# The outer wing's pivot (x, s; the wings' plane z), its sweep in the model (fully forward, 16
+# degrees) and the sweep slots: right, left (src/aircraft.rs `F111_*`); it turns 56.5 degrees
+# back to 72.5.
+F111_PIVOT = (1.764, 12.20)
+F111_WING_Z = 1.05
+F111_WING_SLOTS = (21, 22)
+# The right outer wing at 16 degrees: (x, s of the leading edge, s of the trailing edge, z,
+# thickness), its root inside the body (it slides further in as it sweeps).
+F111_WING = [(1.50, 11.29, 14.66, F111_WING_Z, 0.12), (2.47, 11.57, 14.70, F111_WING_Z, 0.14),
+             (9.30, 13.53, 14.975, F111_WING_Z, 0.07), (9.50, 13.75, 14.98, F111_WING_Z, 0.04)]
+# The all-moving tailplanes: (x, s of the leading edge, s of the trailing edge, z, thickness).
+F111_TAILPLANE = [(1.55, 16.55, 21.34, 0.62, 0.14), (3.51, 19.63, 21.86, 0.60, 0.07),
+                  (4.40, 21.03, 21.21, 0.59, 0.04), (4.48, 21.15, 21.17, 0.59, 0.03)]
+# The fin: its root in the spine (s of the leading edge, of the trailing edge, z), its tip.
+F111_FIN = ((15.97, 21.59, 0.95), (20.13, 22.27, 3.70))
+# The engines' axes (x, z); the nozzles (s of the base, of the exit, radius at each).
+F111_ENGINE = (0.815, 0.20)
+F111_NOZZLE = (19.25, 20.95, 0.53, 0.45)
+# The F-111F's stations (src/loadout.rs `F111_STATIONS`): the four pivoting pylons under the
+# outer wings, the Sidewinder rails on the outer pylons' outboard sides.
+F111_STATIONS = [Station(0.0, side=1, out=0.30, outboard=True), Station(0.55, chord=1.9, w=0.08, part=1),
+                 Station(0.55, chord=1.9, w=0.08, part=1), Station(0.55, chord=1.9, w=0.08, part=0),
+                 Station(0.55, chord=1.9, w=0.08, part=0), Station(0.0, side=4, out=0.30, outboard=True)]
+
+
+def f111_p(x, s, z):
+    return Vector((x, F111_NOSE - s, z))
+
+
+def f111_ring(s, *spec):
+    if spec[0] == "round":
+        top, bottom, hw, zc = spec[1:]
+        right = []
+        for a in (90, 66, 42, 14, 0, -24, -48, -70, -90):
+            r = math.radians(a)
+            c, sn = math.cos(r), math.sin(r)
+            h = top - zc if sn > 0 else zc - bottom
+            right.append((hw * abs(c) ** (2 / 2.3), zc + math.copysign(abs(sn) ** (2 / 2.3), sn) * h))
+    else:
+        right = spec[0]
+    left = [(-x, z) for x, z in reversed(right[1:-1])]
+    return [f111_p(x, s, z) for x, z in right + left]
+
+
+def f111_glass(s, sill, hw, top):
+    right = [(hw * w, sill + (top - sill) * t) for t, w in F14_GLASS]
+    left = [(-x, z) for x, z in reversed(right[:-1])]
+    return [f111_p(x, s, z) for x, z in right + left]
+
+
+def f111_panel(sections, paint):
+    """A wing from streamwise sections (x, s of the leading edge, s of the trailing edge, z,
+    thickness), its ridge at 35% of the chord."""
+    rings = []
+    for x, le, te, z, t in sections:
+        mid = le + 0.35 * (te - le)
+        d = Vector((0, 0, t / 2))
+        rings.append([f111_p(x, le, z), f111_p(x, mid, z) + d, f111_p(x, te, z), f111_p(x, mid, z) - d])
+    return tube(rings, paint)
+
+
+def f111_intake(sx, paint):
+    """A quarter-round intake under the glove (`sx` -1 left, 1 right): the black mouth in the
+    body's step, the cowl's lip standing ahead of it, the quarter cone of the spike in the corner
+    between the fuselage's side and the glove."""
+    g = Geo()
+    cx, cz, r = 0.93, 1.00, 0.84
+    arc = [(cx + r * math.cos(math.radians(a)), cz + r * math.sin(math.radians(a))) for a in (0, -22.5, -45, -67.5, -90)]
+    back = f111_p(sx * 1.3, 14.0, 0.4)
+    g.face([f111_p(sx * cx, 10.88, cz)] + [f111_p(sx * x, 10.88, z) for x, z in arc], BLACK, back)
+    # The cowl's lip, raked back from the glove to its lower edge.
+    out = [(cx + (r + 0.07) * math.cos(math.radians(a)), cz + (r + 0.07) * math.sin(math.radians(a)))
+           for a in (0, -22.5, -45, -67.5, -90)]
+    for k, ((xa, za), (xb, zb)) in enumerate(zip(out, out[1:])):
+        sa, sb = 10.45 + 0.08 * k, 10.45 + 0.08 * (k + 1)
+        g.face2([f111_p(sx * xa, sa, za), f111_p(sx * xb, sb, zb), f111_p(sx * xb, 10.92, zb),
+                 f111_p(sx * xa, 10.92, za)], paint)
+    # The spike.
+    tip = f111_p(sx * (cx + 0.06), 9.95, cz - 0.06)
+    base = [f111_p(sx * (cx + 0.42 * math.cos(math.radians(a))), 10.90, cz + 0.42 * math.sin(math.radians(a)))
+            for a in (0, -30, -60, -90)]
+    for a, b in zip(base, base[1:]):
+        g.face([tip, a, b], paint, f111_p(sx * cx, 10.6, cz))
+    return g
+
+
+def f111_nozzle(sx):
+    s0, s1, r0, r1 = F111_NOZZLE
+    x, z = F111_ENGINE
+    g = frustum(tuple(f111_p(sx * x, s0, z)), tuple(f111_p(sx * x, s1, z)), r0, r1, DARK, n=14, caps=False)
+    g.face([f111_p(sx * x + (r1 - 0.04) * math.cos(a), s1 - 0.12, z + (r1 - 0.04) * math.sin(a))
+            for a in (2 * math.pi * k / 14 for k in range(14))], FLAME, f111_p(sx * x, s0, z))
+    return g
+
+
+def f111_wing():
+    """The right outer wing at 16 degrees of sweep, about its pivot (the left one mirrored)."""
+    px, ps = F111_PIVOT
+    g = f111_panel(F111_WING, F111_GREY)
+    return g.transformed(lambda p: p - f111_p(px, ps, F111_WING_Z))
+
+
+def f111_pave_tack():
+    """The Pave Tack pod (AN/AVQ-26) lowered out of the weapons bay on its cradle: the long
+    body, the turret's dark head at its rear."""
+    z = -0.66
+    g = loft([(F111_NOSE - 8.55, z, 0.10, 0.10), (F111_NOSE - 8.85, z, 0.24, 0.24),
+              (F111_NOSE - 11.70, z, 0.25, 0.25)], GREY_L, n=10)
+    g.add(loft([(F111_NOSE - 11.70, z, 0.25, 0.25), (F111_NOSE - 12.15, z - 0.02, 0.26, 0.27),
+                (F111_NOSE - 12.45, z - 0.02, 0.17, 0.18)], DARK, n=10))
+    # The window in the head, the cradle up into the bay.
+    g.face2([f111_p(-0.10, 12.20, z - 0.24), f111_p(0.10, 12.20, z - 0.24), f111_p(0.09, 12.42, z - 0.14),
+             f111_p(-0.09, 12.42, z - 0.14)], BLACK)
+    g.add(block(-0.20, 0.20, F111_NOSE - 11.40, F111_NOSE - 9.10, z + 0.15, -0.38, GREY_L))
+    return g
+
+
+def f111_raven(paint):
+    """The EF-111A's fairings: the receivers' pod on the fin's tip, the jammers' canoe under the
+    weapons bay."""
+    g = loft([(F111_NOSE - 19.30, 3.92, 0.06, 0.06), (F111_NOSE - 19.80, 3.94, 0.27, 0.26),
+              (F111_NOSE - 21.60, 3.94, 0.32, 0.30), (F111_NOSE - 22.60, 3.92, 0.22, 0.20),
+              (F111_NOSE - 22.95, 3.90, 0.05, 0.05)], paint, n=10)
+    g.add(loft([(F111_NOSE - 7.40, -0.42, 0.10, 0.04), (F111_NOSE - 8.20, -0.52, 0.34, 0.22),
+                (F111_NOSE - 11.60, -0.54, 0.36, 0.24), (F111_NOSE - 12.40, -0.44, 0.12, 0.05)], paint, n=10))
+    return g
+
+
+def f111():
+    p = F111_GREY
+    rings = [f111_ring(s, *spec) if spec[0] == "round" else f111_ring(s, spec[0]) for s, *spec in F111_BODY]
+    g = Geo().add(tube(rings, p, paints=[RADOME] * 5 + [p] * (len(rings) - 6), wound=True))
+    # The pitot probe on the radome's tip.
+    g.add(frustum(tuple(f111_p(0, 0.03, 0.0)), tuple(f111_p(0, -0.72, 0.0)), 0.03, 0.01, GREY_L, n=5))
+    # The canopy: the windscreen's two panes either side of the centre post, the bow, the two
+    # hatches hinged on the beam between them, the rear frame; the spine behind.
+    g.add(tube([f111_glass(*r) for r in F111_CANOPY], CANOPY, cap1=False))
+    up = Vector((0, 0, 0.012))
+    for s, w in ((5.95, 0.09), (7.00, 0.10)):
+        _, sill, hw, top = next(r for r in F111_CANOPY if r[0] == s)
+        hoop = [q + up for q in f111_glass(s - w / 2, sill, hw + 0.01, top + 0.005)]
+        g.add(tube([hoop, [q - Vector((0, w, 0)) for q in hoop]], DARK, cap0=False, cap1=False))
+    for (s0, _, _, t0), (s1, _, _, t1) in zip(F111_CANOPY[1:], F111_CANOPY[2:]):
+        hw = 0.035 if s1 <= 5.95 else 0.075
+        g.face([f111_p(-hw, s0, t0) + up, f111_p(hw, s0, t0) + up, f111_p(hw, s1, t1) + up, f111_p(-hw, s1, t1) + up],
+               DARK, f111_p(0, s0, 0.0))
+    g.add(tube([f111_glass(*r) for r in F111_SPINE], p, cap0=False))
+    sills = F111_CANOPY + F111_SPINE[1:4]
+    for sx in (-1, 1):
+        edge = [(f111_p(sx * hw, s, sill), f111_p(sx * hw, s, sill - 0.10)) for s, sill, hw, _ in sills]
+        for (a, b), (c, d) in zip(edge, edge[1:]):
+            g.face([a, c, d, b], p, Vector((0, 0.5 * (a.y + c.y), a.z)))
+    g.add(mirror(f111_panel(F111_GLOVE, p)))
+    for sx in (-1, 1):
+        g.add(f111_intake(sx, p))
+        g.add(f111_nozzle(sx))
+        # The tailplanes' fairings outboard of the nozzles.
+        g.add(tube([[f111_p(sx * 1.39, s, zb), f111_p(sx * 1.72, s, zb), f111_p(sx * 1.72, s, zt),
+                     f111_p(sx * 1.39, s, zt)] for s, zb, zt in ((19.30, 0.30, 0.86), (21.10, 0.42, 0.80),
+                                                                 (21.55, 0.52, 0.72))], p))
+        # The ventral strakes under the nacelles.
+        g.add(wing(tuple(f111_p(sx * 1.05, 15.40, -0.28)), 4.15, tuple(f111_p(sx * 1.22, 15.62, -0.70)), 0.90, p,
+                   t=0.03, vertical=True, mirror=False))
+    # The fairing between the nozzles, under the rudder's foot.
+    g.add(tube([f111_ring(s, "round", top, bottom, hw, (top + bottom) / 2) for s, top, bottom, hw in
+                ((19.30, 0.86, -0.20, 0.28), (20.60, 0.84, 0.05, 0.24), (21.50, 0.80, 0.40, 0.10))], p))
+    g.add(mirror(f111_panel(F111_TAILPLANE, p)))
+    (rl, rt, rz), (tl, tt, tz) = F111_FIN
+    g.add(wing(tuple(f111_p(0, rl, rz)), rt - rl, tuple(f111_p(0, tl, tz)), tt - tl, p, t=0.045, vertical=True,
+               mirror=False))
+    # The fin tip's fairing.
+    g.add(loft([(F111_NOSE - 19.95, tz + 0.04, 0.03, 0.03), (F111_NOSE - 20.40, tz + 0.06, 0.09, 0.11),
+                (F111_NOSE - 22.10, tz + 0.06, 0.09, 0.11), (F111_NOSE - 22.37, tz + 0.05, 0.05, 0.07)], p, n=8))
+    fl = Geo()
+    ex, ez = F111_ENGINE
+    for sx in (-1, 1):
+        fl.add(flame(sx * ex, F111_NOSE - F111_NOZZLE[1] - 0.10, ez, 0.42, 3.6))
+    right = f111_wing()
+    px, ps = F111_PIVOT
+    parts = [(right, tuple(f111_p(px, ps, F111_WING_Z)), F111_WING_SLOTS[0]),
+             (right.mirrored(), tuple(f111_p(-px, ps, F111_WING_Z)), F111_WING_SLOTS[1])]
+    # The navigation lights on the gloves' tips (the outer wings move), the white one on the fin.
+    tip = lambda sx: tuple(f111_p(sx * 2.45, 11.62, 1.08))
+    return Craft(g, tip(-1), tip(1), [tuple(f111_p(0, 22.30, tz + 0.06))], fl, gear=f111_gear(), parts=parts,
+                 stations=("F111_STATIONS", F111_STATIONS, p),
+                 groups=[([(STORES_SLOT, 1)], f111_pave_tack()), ([(STORES_SLOT, 0)], f111_raven(p))])
+
+
+def f111_gear():
+    """The gear down: the twin nose wheels under the crew module, the two big main wheels on
+    their common trunnion under the body, close together."""
+    g = tricycle(F111_GROUND, (F111_NOSE - 6.78 - 0.25, -0.40, 0.26, True),
+                 (F111_NOSE - 14.05, 0.80, -0.33, 1.48, 0.567), F111_GREY)
+    return g
 
 
 # The A-10A from its three-view (16.26 m long, 17.53 m span): stations along y, heights above
@@ -3149,7 +3390,7 @@ BUILDERS = {
     26: f18,
     27: a6,
     28: mig21,
-    29: ef111,
+    29: f111,
     30: c5,
     32: a10,
     45: tornado,
