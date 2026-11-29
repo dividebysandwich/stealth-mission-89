@@ -194,7 +194,7 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::Aoa => format!("{value:.1}°"),
         Dial::Vvi => format!("{} ft/min", signed(v)),
         Dial::Rpm | Dial::EngRpm(_) => format!("{v} %"),
-        Dial::Ftit | Dial::EngTbt(_) => format!("{v} °C"),
+        Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) => format!("{v} °C"),
         Dial::Oil => format!("{v} psi"),
         Dial::Nozzle | Dial::EngNozzle(_) => t!("tip-nozzle-open", value = v),
         Dial::Fuel => format!("{} lbs", v.max(0)),
@@ -218,6 +218,7 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::AntennaEl => format!("{}°", signed(v)),
         Dial::SpeedTapes => format!("{v} kt"),
         Dial::AltTapes => format!("{v} ft"),
+        Dial::EngFlow(_) => format!("{v} lb/h"),
     }
 }
 
@@ -509,6 +510,8 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         // An F-14 control: its legend (as on the panel; a lit button's with the panel's name
         // for it) and what it does.
         Effect::Tomcat(k) => (tomcat_title(k), t!(k.tip()).to_string()),
+        // A display command from a panel cap (the F-4E's scope modes): what it does.
+        Effect::Mfd(c) => (cmd_text(c), String::new()),
         Effect::Osb(side, slot) => {
             let (label, f, _) = osb(side, slot, mfd)?;
             // An unassigned bottom button (modern avionics): it opens the format menu.
@@ -641,7 +644,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::Aoa => "tip-dial-aoa",
                 Dial::Vvi => "tip-dial-vvi",
                 Dial::Rpm | Dial::EngRpm(_) => "tip-dial-rpm",
-                Dial::EngTbt(_) => "tip-dial-egt",
+                Dial::EngTbt(_) | Dial::EngEgt(_) => "tip-dial-egt",
+                Dial::EngFlow(_) => "tip-dial-fuel-flow",
                 Dial::Ftit => "tip-dial-ftit",
                 Dial::Oil => "tip-dial-oil",
                 Dial::Nozzle | Dial::EngNozzle(_) => "tip-dial-nozzle",
@@ -1246,6 +1250,8 @@ mod tests {
             PanelStyle::TornadoWso,
             PanelStyle::F111,
             PanelStyle::F111Wso,
+            PanelStyle::F4e,
+            PanelStyle::F4eWso,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));
@@ -1306,6 +1312,8 @@ mod tests {
             EngRpm(0),
             EngTbt(1),
             EngNozzle(1),
+            EngEgt(0),
+            EngFlow(1),
         ] {
             let text = dial_text(dial, 950.0);
             assert!(drawable(&text), "{text}");

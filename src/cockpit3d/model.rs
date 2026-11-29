@@ -992,6 +992,8 @@ mod tests {
             (PanelStyle::TornadoWso, "cockpit_tornado_wso", "build_cockpit_tornado"),
             (PanelStyle::F111, "cockpit_f111", "build_cockpit_f111"),
             (PanelStyle::F111Wso, "cockpit_f111_wso", "build_cockpit_f111"),
+            (PanelStyle::F4e, "cockpit_f4e", "build_cockpit_f4e"),
+            (PanelStyle::F4eWso, "cockpit_f4e_wso", "build_cockpit_f4e"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1038,6 +1040,8 @@ mod tests {
             ("cockpit_tornado_wso", PanelStyle::TornadoWso),
             ("cockpit_f111", PanelStyle::F111),
             ("cockpit_f111_wso", PanelStyle::F111Wso),
+            ("cockpit_f4e", PanelStyle::F4e),
+            ("cockpit_f4e_wso", PanelStyle::F4eWso),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1079,11 +1083,14 @@ mod tests {
                 PanelStyle::F14Rio => {
                     vec!["atlas", "adi", "trackcam", "screen_ddd", "screen_tid", "screen_ecmd"]
                 }
-                // The Tornado pilot's one head-down display (the left MFD).
-                PanelStyle::Tornado => vec!["atlas", "screen_left", "adi", "trackcam_left"],
+                // The Tornado pilot's one head-down display (the left MFD), the F-4E's radar
+                // scope in either seat.
+                PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => {
+                    vec!["atlas", "screen_left", "adi", "trackcam_left"]
+                }
                 _ => vec!["atlas", "screen_left", "screen_right", "adi", "trackcam"],
             };
-            if style == PanelStyle::Tornado {
+            if matches!(style, PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso) {
                 for m in ["screen_right", "screen_third", "screen_fourth"] {
                     assert!(!materials.contains(&m), "{name}: a second MFD ({m})");
                 }
@@ -1107,6 +1114,7 @@ mod tests {
                         | PanelStyle::F14Rio
                         | PanelStyle::TornadoWso
                         | PanelStyle::F111Wso
+                        | PanelStyle::F4eWso
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
@@ -1123,6 +1131,7 @@ mod tests {
                     | PanelStyle::F14Rio
                     | PanelStyle::TornadoWso
                     | PanelStyle::F111Wso
+                    | PanelStyle::F4eWso
             ) {
                 required.push("hud_glass");
             }
@@ -1149,6 +1158,8 @@ mod tests {
                     "trackcam_third",
                     "label_NEAR",
                 ],
+                // The F-4E's: the radar warning scope and the HSI (the back seat's BDHI).
+                PanelStyle::F4e | PanelStyle::F4eWso => vec!["screen_rwr", "hsi"],
                 PanelStyle::TornadoWso => vec![
                     "screen_third",
                     "screen_fourth",

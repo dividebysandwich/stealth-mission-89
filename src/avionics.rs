@@ -142,6 +142,11 @@ pub const F111_THIRD_FORMATS: [Format; 5] =
     [Format::Tgp, Format::Gm, Format::Tf, Format::Map, Format::Hsd];
 pub const F111_RIGHT_FORMATS: [Format; 5] =
     [Format::Sms, Format::Tf, Format::Hsd, Format::Map, Format::Harm];
+/// The F-4E's radar scopes (its one display in either seat): the radar's air-to-air and ground
+/// map formats first, the pod's picture (the Pave Spike's, the back seat's; the pilot's scope
+/// repeats it), then the HSD and the stores.
+pub const F4E_FORMATS: [Format; 5] =
+    [Format::Fcr, Format::Gm, Format::Tgp, Format::Hsd, Format::Sms];
 
 /// The cargo jet's rows: the cargo page instead of the HARM display, the centre MFD's first.
 pub const CARGO_FORMATS: [Format; 5] =
@@ -330,6 +335,9 @@ pub struct AvionicsState {
     /// The cockpit's MFDs: 2, 3 (the F-117A's third) or 4 (the F-22A's fourth); the formats of
     /// those it lacks are never shown.
     pub mfds: usize,
+    /// The displays are radar scopes without bezel buttons (the F-4E's): the formats drawn
+    /// without the buttons' legends and the SOI frame.
+    pub bare: bool,
     /// The formats the pilot put on each MFD's bottom bezel buttons (None: `formats`' own).
     pub rows: [Option<[Format; 5]>; 4],
     /// The format menu on an MFD, for the bottom button (0..5) it was opened from.
@@ -704,6 +712,7 @@ impl Default for AvionicsState {
         Self {
             formats: [Format::Hsd, Format::Sms, Format::Hsi, Format::Eng],
             mfds: 2,
+            bare: false,
             rows: [None; 4],
             menu: [None; 4],
             soi: Some(Format::Hsd),
@@ -856,6 +865,9 @@ impl AvionicsState {
             // The Tornado's: the terrain page instead of the pod's on the pilot's display
             // (the left MFD; the back seat has the pod on his right one), first on the back
             // seat's centre display, the stores first on his small one.
+            if self.aircraft == crate::aircraft::AircraftKind::F4E && side == MfdSide::Left {
+                row = F4E_FORMATS;
+            }
             if self.aircraft == crate::aircraft::AircraftKind::F111 {
                 match side {
                     MfdSide::Left => row[3] = Format::Tf,
@@ -913,6 +925,8 @@ impl AvionicsState {
             && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
             && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
             && (f != Format::Tf || self.aircraft.strike_systems())
+            // The F-4E's engine instruments are on its panels, not on its radar scopes.
+            && (f != Format::Eng || self.aircraft != crate::aircraft::AircraftKind::F4E)
     }
 
     /// F3: the left MFD's next map format (HSD, MAP, HARM, FCR, GM) along its bottom row, one
@@ -1007,6 +1021,14 @@ impl AvionicsState {
         self.fix_soi();
     }
 
+    /// The F-4E's radar scope at the start: the radar's air-to-air picture (in NAV the scope
+    /// keeps what it shows).
+    pub fn phantom_start(&mut self) {
+        self.formats[0] = Format::Fcr;
+        self.menu = [None; 4];
+        self.fix_soi();
+    }
+
     pub fn gunship_start(&mut self) {
         self.formats[0] = Format::Tgp;
         self.formats[1] = Format::Hsd;
@@ -1050,6 +1072,8 @@ impl AvionicsState {
             Some((formats, soi)) => (self.formats, self.soi) = (formats, soi),
             None => {
                 let f = match mode {
+                    // (The F-4E's scope keeps what it shows: it has no situation display.)
+                    HudMode::Nav if self.aircraft == crate::aircraft::AircraftKind::F4E => None,
                     HudMode::Nav => Some(Format::Hsd),
                     HudMode::Air => self.radar.then_some(Format::Fcr),
                     HudMode::Gnd => self.radar.then_some(Format::Gm),
@@ -1547,6 +1571,9 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
     draw_page(p, side, &mut page, art, fonts, false);
     c.clear(if p.camera_see_through(side) { 0 } else { BLACK });
     c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, off as i32);
+    if p.state.av.bare {
+        return;
+    }
     draw_labels(c, side, &p.state);
     if p.state.av.soi_format() == Some(p.state.av.format(side)) && p.state.av.menu(side).is_none() {
         c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
@@ -1564,6 +1591,7 @@ fn draw_page(
 ) {
     let s = &p.state;
     let av = &s.av;
+    let edges = edges && !av.bare;
     let f = av.format(side);
     let ac = p.aircraft.single().ok();
     let soi = av.soi_format() == Some(f);
@@ -4216,6 +4244,36 @@ mod tests {
         let mut av = AvionicsState::default();
         av.set_stores(true, true, false);
         assert!(!av.offered(Format::Slam));
+    }
+
+    /// The F-4E's one radar scope in either seat: the radar's formats first, then the pod's
+    /// picture; its engine instruments are dials, the format menu has no ENG page.
+    #[test]
+    fn the_phantoms_scope() {
+        let mut av = AvionicsState {
+            aircraft: crate::aircraft::AircraftKind::F4E,
+            radar: true,
+            ..default()
+        };
+        av.set_mfds(1);
+        av.phantom_start();
+        assert_eq!(av.sides(), &[MfdSide::Left]);
+        assert_eq!(av.format(MfdSide::Left), Format::Fcr);
+        // NAV leaves the scope as it is (no situation display on it).
+        av.select(MfdSide::Left, Format::Tgp);
+        assert!(!av.set_master(HudMode::Nav));
+        assert_eq!(av.format(MfdSide::Left), Format::Tgp);
+        assert_eq!(av.formats(MfdSide::Left), F4E_FORMATS);
+        assert!(av.formats(MfdSide::Left).iter().all(|&f| av.offered(f)));
+        assert!(av.available().all(|f| f != Format::Eng && f != Format::Tf));
+        assert!(av.set_master(HudMode::Air));
+        assert_eq!(av.format(MfdSide::Left), Format::Fcr);
+        assert!(av.set_master(HudMode::Gnd));
+        assert_eq!(av.format(MfdSide::Left), Format::Gm);
+        av.select(MfdSide::Left, Format::Tgp);
+        assert_eq!(av.soi_format(), Some(Format::Tgp));
+        // Another aircraft keeps its ENG page.
+        assert!(AvionicsState::default().has(Format::Eng));
     }
 
     /// The RCS page is in the stealth types' format menus (with or without a radar: the menu's

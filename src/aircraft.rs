@@ -989,12 +989,16 @@ static F4E: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::F16, "cockpit_f16")],
+    cockpits: &[(PanelStyle::F4e, "cockpit_f4e")],
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
-    hud_scale: 2080.0,
-    vr_hud_scale: 2080.0,
+    // The lead computing sight's reticle (`hud::lcoss`, in mils: the canvas is angular) on its
+    // small combiner on the glare shield (x +-0.075, z -0.145 .. 0.035 at 0.62 m in front of
+    // the eye, tools/models/build_cockpit_f4e.py `HUD_GLASS`), caged in the windscreen's oval
+    // front pane: the canvas holds the reticle's whole travel at this scale.
+    hud_scale: 1300.0,
+    vr_hud_scale: 1300.0,
     bomb_bay: false,
     helicopter: false,
     turret: false,
@@ -1016,8 +1020,8 @@ static F4E: AircraftSpec = AircraftSpec {
     // The weapon systems officer's (rear) seat under his own canopy (s 5.75..6.70 m, sill z
     // 1.41..1.59, top 1.79..1.81): 0.23 m under the glass.
     gunner_seat: Some(CrewSeat {
-        style: PanelStyle::TornadoWso,
-        model: "cockpit_tornado_wso",
+        style: PanelStyle::F4eWso,
+        model: "cockpit_f4e_wso",
         eye: f4_point(0.0, 6.20, 1.58),
     }),
     console: None,

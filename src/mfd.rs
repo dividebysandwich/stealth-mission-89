@@ -860,6 +860,10 @@ fn reset_mfd(
         av.keep_rows(&state.av);
     }
     av.set_mfds(settings.cockpit().0.mfd_count());
+    av.bare = settings.cockpit().0.bare_scopes();
+    if settings.aircraft == crate::aircraft::AircraftKind::F4E {
+        av.phantom_start();
+    }
     if av.cargo {
         av.cargo_start();
     }
@@ -955,10 +959,17 @@ fn mfd_keys(
         if settings.aircraft.strike_systems() {
             state.av.tornado_start();
         }
+        if settings.aircraft == crate::aircraft::AircraftKind::F4E {
+            state.av.phantom_start();
+        }
     }
     let mfds = settings.cockpit().0.mfd_count();
     if state.av.mfds != mfds {
         state.av.set_mfds(mfds);
+    }
+    let bare = settings.cockpit().0.bare_scopes();
+    if state.av.bare != bare {
+        state.av.bare = bare;
     }
     // Each master mode keeps its own formats.
     if state.modern && state.av.set_master(hud.mode) {

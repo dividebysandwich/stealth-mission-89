@@ -50,6 +50,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
+        // The F-4E's many round instruments.
+        PanelStyle::F4e | PanelStyle::F4eWso => 2 * ATLAS,
         _ => ATLAS,
     }
 }
@@ -350,7 +352,9 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F14Rio
         | PanelStyle::TornadoWso
         | PanelStyle::F111
-        | PanelStyle::F111Wso => MM_TEXELS,
+        | PanelStyle::F111Wso
+        | PanelStyle::F4e
+        | PanelStyle::F4eWso => MM_TEXELS,
     }
 }
 
@@ -858,6 +862,11 @@ pub(super) fn update_displays(
                         // The A-6's optical sight: reticles, no symbols.
                         let (panel, computer) = (&d.panel.intruder, &d.panel.computer);
                         crate::intruder::sight::draw(&mut tex.canvas, &frame, panel, computer);
+                    } else if settings.aircraft == crate::aircraft::AircraftKind::F4E
+                        && tex.canvas.w != 320
+                    {
+                        // The F-4E's lead computing sight: its reticle only.
+                        crate::hud::lcoss::draw(&mut tex.canvas, &frame);
                     } else if settings.aircraft == crate::aircraft::AircraftKind::F14
                         && tex.canvas.w != 320
                     {
@@ -1088,6 +1097,8 @@ mod tests {
             PanelStyle::TornadoWso,
             PanelStyle::F111,
             PanelStyle::F111Wso,
+            PanelStyle::F4e,
+            PanelStyle::F4eWso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);

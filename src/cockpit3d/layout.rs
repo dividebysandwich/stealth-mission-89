@@ -10,7 +10,7 @@
 //! Nor are the helicopters' (`uh60_panel`, the modern faces rearranged). Their models are generated from
 //! these layouts (`tools/models/build_cockpit_f117.py`, `build_cockpit_f16.py`,
 //! `build_cockpit_ah1z.py`, `build_cockpit_tornado.py`,
-//! `build_cockpit_a10.py`, `build_cockpit_rah66.py`, `build_cockpit_av8b.py`, `build_cockpit_oh58.py`, `build_cockpit_ch47.py`, `build_cockpit_f22.py`, `build_cockpit_c5.py`, `build_cockpit_c130.py`, `build_cockpit_ah64.py`, `build_cockpit_ah64_cpg.py`, `build_cockpit_mh60r.py`, `build_cockpit_fa18e.py`, `build_cockpit_ea18g_ewo.py`, `build_cockpit_a6.py` (the A-6's two cockpits, `a6_layout`), `build_cockpit_f111.py` (the F-111F's two, `f111_layout`) and `build_cockpit_f14.py` (the F-14's two, `f14_layout`) read `assets-src/blend/cockpit_<name>_layout.json`, which a test keeps
+//! `build_cockpit_a10.py`, `build_cockpit_rah66.py`, `build_cockpit_av8b.py`, `build_cockpit_oh58.py`, `build_cockpit_ch47.py`, `build_cockpit_f22.py`, `build_cockpit_c5.py`, `build_cockpit_c130.py`, `build_cockpit_ah64.py`, `build_cockpit_ah64_cpg.py`, `build_cockpit_mh60r.py`, `build_cockpit_fa18e.py`, `build_cockpit_ea18g_ewo.py`, `build_cockpit_a6.py` (the A-6's two cockpits, `a6_layout`), `build_cockpit_f111.py` (the F-111F's two, `f111_layout`), `build_cockpit_f4e.py` (the F-4E's two, `f4e_layout`) and `build_cockpit_f14.py` (the F-14's two, `f14_layout`) read `assets-src/blend/cockpit_<name>_layout.json`, which a test keeps
 //! in step with the layouts).
 
 use crate::input::Action;
@@ -112,6 +112,14 @@ pub enum PanelStyle {
     /// The F-111F's weapon systems officer's (right) seat: the same panel from his side; no HUD,
     /// his own centre stick slews the sensor of interest.
     F111Wso,
+    /// The F-4E Phantom II's pilot's (front) cockpit: analog, the radar scope (the left MFD)
+    /// top centre under the gunsight's combiner, the round flight and engine instruments round
+    /// it (`f4e_layout`).
+    F4e,
+    /// The F-4E's weapon systems officer's (rear) cockpit: his large radar scope (the left MFD,
+    /// also the Pave Spike's picture), his smaller flight instruments; no HUD, the antenna hand
+    /// controller on the right console slews the sensor of interest.
+    F4eWso,
 }
 
 /// The Tornado pilot's knee panels' parts of his layout (built sloping down from the panel's
@@ -161,6 +169,9 @@ pub enum Effect {
     /// A control of the F-14's cockpits (`tomcat`): the A-6's pushbuttons, a lit pushbutton, a
     /// switch, a knob, a key or a thumbwheel.
     Tomcat(crate::tomcat::Key),
+    /// A display command from a panel cap instead of a bezel button (the F-4E's radar scopes:
+    /// their mode buttons, the radar's standby).
+    Mfd(crate::mfd::MfdCmd),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -330,6 +341,10 @@ pub enum Dial {
     /// altitude's fine and coarse ones behind the index line, over the altitude's counter
     /// (`panel::draw_alt_tapes`).
     AltTapes,
+    /// The F-4E's engine instruments, a round one for each engine (0 the left, 1 the right):
+    /// the exhaust gas temperature (degrees C) and the fuel flow (lb/h).
+    EngEgt(u8),
+    EngFlow(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -518,9 +533,16 @@ impl PanelStyle {
         )
     }
 
-    /// The pod's picture on its screens is black and white (the F-14's LANTIRN).
+    /// The radar scopes without bezel buttons or their legends (the F-4E's): the formats drawn
+    /// bare, switched by the panel's caps (`Effect::Mfd`).
+    pub fn bare_scopes(self) -> bool {
+        matches!(self, PanelStyle::F4e | PanelStyle::F4eWso)
+    }
+
+    /// The pod's picture on its screens is black and white (the F-14's LANTIRN, the F-4E's
+    /// Pave Spike's television camera).
     pub fn mono_pod(self) -> bool {
-        matches!(self, PanelStyle::F14 | PanelStyle::F14Rio)
+        matches!(self, PanelStyle::F14 | PanelStyle::F14Rio | PanelStyle::F4e | PanelStyle::F4eWso)
     }
 
     /// The cockpit's MFDs: 3 with a third (`MfdSide::Third`), 4 with a fourth too
@@ -540,8 +562,8 @@ impl PanelStyle {
             | PanelStyle::Ea18gEwo
             | PanelStyle::F111
             | PanelStyle::F111Wso => 3,
-            // The Tornado pilot's one head-down display.
-            PanelStyle::Tornado => 1,
+            // The Tornado pilot's one head-down display, the F-4E's radar scopes.
+            PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
             // The A-6 and the F-14 have none.
             PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio => 0,
             _ => 2,
@@ -579,6 +601,8 @@ impl PanelLayout {
             PanelStyle::TornadoWso => Self::tornado_wso(),
             PanelStyle::F111 => Self::f111(),
             PanelStyle::F111Wso => Self::f111_wso(),
+            PanelStyle::F4e => Self::f4e(),
+            PanelStyle::F4eWso => Self::f4e_wso(),
         }
     }
 
@@ -3817,7 +3841,7 @@ mod tests {
     use super::*;
     use crate::mfd::{MfdState, RightMfd, osb};
 
-    fn all() -> [PanelLayout; 26] {
+    fn all() -> [PanelLayout; 28] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -3845,6 +3869,8 @@ mod tests {
             PanelLayout::tornado_wso(),
             PanelLayout::f111(),
             PanelLayout::f111_wso(),
+            PanelLayout::f4e(),
+            PanelLayout::f4e_wso(),
         ]
     }
 
@@ -3900,7 +3926,8 @@ mod tests {
     #[test]
     fn side_bezel_buttons() {
         for l in all().into_iter().filter(|l| l.style != PanelStyle::Classic) {
-            for m in &l.mfds {
+            // (The F-4E's scopes have none.)
+            for m in l.mfds.iter().filter(|m| m.osbs) {
                 let caps = l.osbs(m);
                 assert_eq!(caps.len(), OSB_COUNT as usize, "{:?}", l.style);
                 let s = m.screen;

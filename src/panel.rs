@@ -1176,6 +1176,9 @@ impl PanelParams<'_, '_> {
             Dial::EngRpm(i) => self.engines().map_or(0.0, |e| e.core[i as usize]),
             Dial::EngTbt(i) => self.engines().map_or(0.0, |e| e.temp[i as usize]),
             Dial::EngNozzle(i) => self.engines().map_or(0.0, |e| e.nozzle[i as usize]),
+            Dial::EngEgt(i) => self.engines().map_or(0.0, |e| e.temp[i as usize]),
+            // (The engines' readings have the total flow only: each engine burns its share.)
+            Dial::EngFlow(_) => self.engines().map_or(0.0, |e| e.flow / e.engines.max(1) as f32),
             Dial::Engines => self.engines().map_or(0.0, |e| e.core[0]),
             Dial::FuelQuantity => a.fuel.max(0.0),
             // The wing's sweep (degrees: 20 fully forward, 68 fully back).
@@ -1464,6 +1467,13 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         }
         Dial::EngTbt(_) => {
             ("TBT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)
+        }
+        // Hundreds of degrees C, thousands of pounds an hour.
+        Dial::EngEgt(_) => {
+            ("EGT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)
+        }
+        Dial::EngFlow(_) => {
+            ("FLOW", &["0", "2", "4", "6", "8", "10", "12"], value / 12000.0, -150.0, 300.0)
         }
         Dial::Ftit => {
             ("FTIT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)

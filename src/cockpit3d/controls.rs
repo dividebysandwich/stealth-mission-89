@@ -116,6 +116,7 @@ impl Effect {
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
             Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) => return None,
+            Effect::Mfd(c) => cmd_action(c),
             Effect::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
                 // The slew buttons have no key action (F8 is the MOV button's).
                 OsbFn::Cmd(MfdCmd::WaypointNudge(..)) => return None,
@@ -284,6 +285,9 @@ impl Control {
 /// Parses an effect as written in the cockpit model (`Effect`'s `Debug` text).
 pub(super) fn parse_effect(s: &str) -> Option<Effect> {
     let s = s.trim();
+    if let Some(inner) = s.strip_prefix("Mfd(").and_then(|r| r.strip_suffix(')')) {
+        return parse_mfd_cmd(inner).map(Effect::Mfd);
+    }
     let (name, args) = match s.split_once('(') {
         Some((n, rest)) => {
             (n.trim(), rest.strip_suffix(')')?.split(',').map(str::trim).collect::<Vec<_>>())
@@ -348,6 +352,38 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
             },
             n.parse().ok()?,
         ),
+        _ => return None,
+    })
+}
+
+/// A display command as written in the cockpit model (`MfdCmd`'s `Debug` text): the ones the
+/// panels' caps give (`Effect::Mfd`).
+fn parse_mfd_cmd(s: &str) -> Option<MfdCmd> {
+    let (name, args) = match s.split_once('(') {
+        Some((n, rest)) => {
+            (n.trim(), rest.strip_suffix(')')?.split(',').map(str::trim).collect::<Vec<_>>())
+        }
+        None => (s.trim(), Vec::new()),
+    };
+    let side = |s: &str| {
+        Some(match s {
+            "Left" => crate::mfd::MfdSide::Left,
+            "Right" => crate::mfd::MfdSide::Right,
+            "Third" => crate::mfd::MfdSide::Third,
+            "Fourth" => crate::mfd::MfdSide::Fourth,
+            _ => return None,
+        })
+    };
+    Some(match (name, args.as_slice()) {
+        ("Format", [s, f]) => MfdCmd::Format(
+            side(s)?,
+            crate::avionics::ALL_FORMATS.into_iter().find(|g| format!("{g:?}") == *f)?,
+        ),
+        ("RadarStandby", []) => MfdCmd::RadarStandby,
+        ("FcrRange", [d]) => MfdCmd::FcrRange(d.parse().ok()?),
+        ("GmRange", [d]) => MfdCmd::GmRange(d.parse().ok()?),
+        ("CamZoom", [d]) => MfdCmd::CamZoom(d.parse().ok()?),
+        ("Flir", []) => MfdCmd::Flir,
         _ => return None,
     })
 }
@@ -426,6 +462,9 @@ impl Fire<'_, '_> {
             Effect::Tomcat(key) => {
                 let out = PanelKeys::press(&mut *self.tomcat, key);
                 self.out(out);
+            }
+            Effect::Mfd(c) => {
+                self.mfd_commands.write(MfdCommand(c));
             }
         }
     }

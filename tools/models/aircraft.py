@@ -1202,11 +1202,11 @@ F4_PANE_FLAT = {3.20: 0.19, 3.40: 0.20, 3.80: 0.21}
 # straight foot at s 3.24, the sides widening to the round top) and the glass inside it, as (half
 # width at the foot, at the top's start, s of the foot, s where the top starts, s of the top).
 F4_PANE_Z = (3.20, 0.955, 0.52)
-F4_PANE_OVAL = [(0.13, 0.18, 3.24, 3.77, 4.12), (0.085, 0.135, 3.29, 3.77, 4.06)]
+F4_PANE_OVAL = [(0.13, 0.18, 3.24, 3.77, 4.12), (0.11, 0.16, 3.265, 3.77, 4.095)]
 F4_SPINE = [(6.71, 1.585, 0.45, 1.81), (6.95, 1.58, 0.44, 1.80), (7.60, 1.57, 0.42, 1.765), (8.50, 1.57, 0.41, 1.75),
             (12.00, 1.58, 0.38, 1.75), (13.60, 1.60, 0.34, 1.75), (14.60, 1.60, 0.26, 1.69)]
 # The frames across the glass: (s at the sill, s at the top, width).
-F4_FRAMES = [(4.27, 4.17, 0.09), (5.70, 5.60, 0.09), (6.75, 6.70, 0.10)]
+F4_FRAMES = [(4.27, 4.17, 0.075), (5.70, 5.60, 0.045), (6.75, 6.70, 0.05)]
 # The intake ducts from the cowl's lip (its top at s 5.56, its bottom at 5.76) back into the body:
 # (s, centre x, centre z, half width, half height, squareness); the splitter plates standing off
 # the fuselage's sides ahead of them: (x, s of the leading edge at the top, at the bottom, top z,

@@ -22,6 +22,7 @@ mod a6_layout;
 mod controls;
 mod displays;
 mod f111_layout;
+mod f4e_layout;
 mod f14_layout;
 pub(crate) mod hud_glass;
 pub mod layout;

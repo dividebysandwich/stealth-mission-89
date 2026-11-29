@@ -1,0 +1,1535 @@
+# Builds the F-4E Phantom II's two cockpit masters from the panel layouts, with parts of the
+# F-117A's modern cockpit: the pilot's (front seat)
+#   blender -b assets-src/blend/cockpit_base.blend --python-exit-code 1 \
+#       --python tools/models/build_cockpit_f4e.py -- \
+#       assets-src/blend/cockpit_f4e_layout.json assets-src/blend/cockpit_f4e.blend
+# and the weapon systems officer's (rear seat)
+#   blender -b assets-src/blend/cockpit_base.blend --python-exit-code 1 \
+#       --python tools/models/build_cockpit_f4e.py -- \
+#       assets-src/blend/cockpit_f4e_wso_layout.json assets-src/blend/cockpit_f4e_wso.blend \
+#       --seat wso
+# then tools/models/export.sh cockpit_f4e cockpit_f4e_wso. The layout JSONs are written by
+# `UPDATE_LAYOUT=1 cargo test layout_files` from `PanelLayout::f4e` / `f4e_wso`
+# (src/cockpit3d/f4e_layout.rs). Each seat's cockpit has its own panel live; the other seat's
+# panel is its plate only (from the front seat the back seat's is behind the pilot's seat, from
+# the back seat the pilot's is under his glare shield behind the pilot's seat).
+#
+# One cabin for both: the geometry is laid out in the exterior's frame (tools/models/aircraft.py
+# `f4e`: x right of the centre line, s aft of the radome's tip, z up from it, metres) and built
+# round the seat's eye (`AircraftSpec::eye` / its `gunner_seat`): the pilot's (0, 5.00, 1.42),
+# the weapon systems officer's (0, 6.20, 1.58), 1.2 m aft and higher. Life size (the F-117A's
+# cockpit is built larger than life: its kept parts are scaled down by F117_SCALE about the eye).
+#
+# Kept, with their materials and control properties: the seat with the ejection handle (copied
+# for the other seat; both get the Martin-Baker's tall headbox with the face curtain handle on
+# it), the stick (the pilot's centre stick; in the back seat both centre sticks stand still and
+# the radar antenna hand controller on his right console is the `stick`, a tilt sensing one:
+# `tilt`), the gear handle on the pilot's panel, the HUD glass (the lead computing sight's
+# combiner on the pilot's glare shield; from the back seat the sight's head only), the approach
+# indexer and the flood lamps. Built here, low-poly: the throttle on the seat's left console (two
+# levers swinging together about a pivot sunk in the console: the `throttle_full` and
+# `throttle_pivot` anchors; the back seat's moves with the front one's); the tub under the
+# canopies (walls up to the glass's sill, the sill rails), the canopy's frames from inside (the
+# windscreen's bow, the front canopy's rear frame, the rear canopy's aft frame and the bulkhead
+# under it), the windscreen's front pane's oval frame (lying on the inside of the flat glass),
+# the black coaming from the glare shield down to the windscreen's foot (the exterior is cut
+# away round the cockpit only, `CockpitView::cut` in src/aircraft.rs, so the cockpit closes
+# every gap itself), the front cockpit's aft bulkhead and the deck over it to the back seat's
+# panel, both instrument panels (black, their round instruments in square black cases), the
+# consoles, the rudder pedals; on the live panel the radar scope (the DSCG: a square tube with
+# rounded corners in its housing, its keys down either side, under a hood; the pod's picture
+# behind its screen), the
+# attitude indicator's ball, the HSI, the radar warning scope, the round instruments, lights and
+# keys.
+#
+# Blender frame: eye at the origin, x right, y forward, z up, metres. A control's face points
+# along its local -Y (towards the crew), local Z is up the panel.
+import json
+import math
+import sys
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Quaternion, Vector
+
+args = sys.argv[sys.argv.index("--") + 1:]
+layout_path, out = args[:2]
+layout = json.load(open(layout_path))
+WSO = "--seat" in args and args[args.index("--seat") + 1] == "wso"
+root = bpy.data.objects["cockpit"]
+
+F117_SCALE = 1.4706
+# The seats' eyes (x, s, z).
+PILOT_EYE = (0.0, 5.00, 1.42)
+WSO_EYE = (0.0, 6.20, 1.58)
+EYE = WSO_EYE if WSO else PILOT_EYE
+OTHER_EYE = PILOT_EYE if WSO else WSO_EYE
+
+
+def C(x, s, z):
+    """A point of the cabin (x right of the centre line, s aft of the radome's tip, z up) in the
+    eye's frame."""
+    return Vector((x - EYE[0], EYE[1] - s, z - EYE[2]))
+
+
+# The glass (tools/models/aircraft.py F4_CANOPY, F14_GLASS, F4_PANE_FLAT): (s, sill z, half width
+# at the sill, top) and the section's shape (fraction of the height, of the half width); the
+# windscreen's sections ahead of the bow are flat across the top (the front pane) this far out.
+CANOPY = [(3.20, 0.94, 0.40, 0.955), (3.40, 0.965, 0.43, 1.065), (3.80, 1.02, 0.46, 1.27),
+          (4.20, 1.085, 0.47, 1.47), (4.60, 1.18, 0.48, 1.60), (5.10, 1.29, 0.48, 1.715),
+          (5.65, 1.39, 0.48, 1.785), (6.20, 1.49, 0.47, 1.81), (6.71, 1.585, 0.45, 1.81)]
+GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.87), (0.76, 0.75), (0.87, 0.59), (0.95, 0.36),
+         (1.0, 0.0)]
+PANE_FLAT = {3.20: 0.19, 3.40: 0.20, 3.80: 0.21}
+# The front pane's plane (z at s on the centre line: F4_PANE_Z) and its oval frame's outer and
+# inner (the glass's) outlines (F4_PANE_OVAL: half width at the foot, at the top's start, s of
+# the foot, s where the top starts, s of the top).
+PANE_Z = (3.20, 0.955, 0.52)
+PANE_OVAL = [(0.13, 0.18, 3.24, 3.77, 4.12), (0.11, 0.16, 3.265, 3.77, 4.095)]
+# The frames across the glass (F4_FRAMES): s at the sill, s at the top, width.
+BOW = (4.27, 4.17, 0.075)
+MID_FRAME = (5.70, 5.60, 0.045)
+AFT_FRAME = (6.75, 6.70, 0.05)
+
+
+def interp(table, x):
+    """Linear through a table of (x, y...) rows at x."""
+    for a, b in zip(table, table[1:]):
+        if x <= b[0]:
+            t = min(max((x - a[0]) / (b[0] - a[0]), 0.0), 1.0)
+            return tuple(p + (q - p) * t for p, q in zip(a[1:], b[1:]))
+    return tuple(table[-1][1:])
+
+
+def canopy(s):
+    """(sill z, half width at the sill, top z) of the glass at s."""
+    return interp(CANOPY, s)
+
+
+def ring(s0, sill, hw, top):
+    """A table row's section, the right half from the sill up to the top (x, z): as the
+    exterior's (`f4_glass`), flat across the front pane's top ahead of the bow."""
+    flat = PANE_FLAT.get(s0)
+    if flat is None:
+        return [(hw * w, sill + (top - sill) * t) for t, w in GLASS]
+    t6, w6 = GLASS[-2]
+    pts = [(flat + (hw - flat) * (w - w6) / (1.0 - w6), sill + (top - sill) * t / t6) for t, w in GLASS[:-1]]
+    return pts + [(0.0, top)]
+
+
+RINGS = [(row[0], ring(*row)) for row in CANOPY]
+
+
+def section(s):
+    """The glass's section at s (the exterior's rings, vertex by vertex between them)."""
+    s = min(max(s, RINGS[0][0]), RINGS[-1][0])
+    for (s0, a), (s1, b) in zip(RINGS, RINGS[1:]):
+        if s <= s1:
+            t = (s - s0) / (s1 - s0)
+            return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(a, b)]
+    return RINGS[-1][1]
+
+
+def glass_half(s, z):
+    """The glass's half width at height z at s (0 over its top)."""
+    pts = section(s)
+    if z <= pts[0][1]:
+        return pts[0][0]
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            return x0 + (x1 - x0) * ((z - z0) / (z1 - z0) if z1 > z0 else 1.0)
+    return 0.0
+
+
+def glass_z(s, x):
+    """The glass's height at s where it is x from the centre line (its sill where wider)."""
+    pts = section(s)
+    x = abs(x)
+    if x >= pts[0][0]:
+        return pts[0][1]
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        if x1 <= x <= x0:
+            return z0 + (z1 - z0) * ((x0 - x) / (x0 - x1) if x0 > x1 else 1.0)
+    return pts[-1][1]
+
+
+def pane_z(s):
+    s0, z0, slope = PANE_Z
+    return z0 + slope * (s - s0)
+
+
+# --- the instrument panels: the layout's origin on the centre line, the top leaning away
+class Panel:
+    def __init__(self, origin, tilt_deg):
+        t = math.radians(tilt_deg)
+        self.origin = origin
+        self.up = Vector((0.0, math.sin(t), math.cos(t)))
+        self.normal = Vector((0.0, -math.cos(t), math.sin(t)))
+        self.rot = Matrix((RIGHT, -self.normal, self.up)).transposed().to_quaternion()
+
+    def point(self, u, v, offset=0.0):
+        """A panel point: layout millimetres (u right, v down), raised `offset` m off it."""
+        return self.origin + RIGHT * (u / 1000) - self.up * (v / 1000) + self.normal * offset
+
+    def cabin(self, u, v):
+        """A panel point's (s, z) in the cabin."""
+        p = self.point(u, v)
+        return EYE[1] - p.y, p.z + EYE[2]
+
+
+RIGHT = Vector((1.0, 0.0, 0.0))
+# The pilot's panel: its top edge (layout v -242) at s 4.42, z 1.22, under the glare shield; the
+# back seat's: its top (v -218) at s 5.72, z 1.38, against the front canopy's rear frame.
+PILOT_TILT, WSO_TILT = 12.0, 10.0
+PILOT_TOP, WSO_TOP = -242.0, -218.0
+
+
+def panel_at_top(top_s, top_z, top_v, tilt):
+    t = math.radians(tilt)
+    return Panel(C(0.0, top_s - top_v / 1000 * math.sin(t), top_z + top_v / 1000 * math.cos(t)), tilt)
+
+
+PILOT_PANEL = panel_at_top(4.42, 1.22, PILOT_TOP, PILOT_TILT)
+WSO_PANEL = panel_at_top(5.72, 1.38, WSO_TOP, WSO_TILT)
+MAIN = WSO_PANEL if WSO else PILOT_PANEL
+PANEL = MAIN
+
+
+def use(r=None, at=None):
+    """(Each panel is flat: nothing to choose.)"""
+
+
+# The panels' outlines (layout mm, the right half; the left one mirrored): the pilot's wider
+# below its top corners (the instruments under the glare shield, the engine instruments, the
+# telelight panel and the gear lights out to the walls).
+PILOT_OUTLINE = [(0.0, PILOT_TOP), (312.0, PILOT_TOP), (362.0, -190.0), (424.0, -64.0), (424.0, 214.0), (0.0, 214.0)]
+WSO_OUTLINE = [(0.0, WSO_TOP), (300.0, WSO_TOP), (356.0, -150.0), (412.0, -40.0), (412.0, 192.0), (0.0, 192.0)]
+OUTLINE = WSO_OUTLINE if WSO else PILOT_OUTLINE
+PANEL_DEPTH = 0.20
+# Floors: the pilot's, the back seat's (raised). The front cockpit's aft bulkhead behind the
+# pilot's seat, the deck over it forward of the back seat's panel.
+PILOT_FLOOR = 0.36
+WSO_FLOOR = 0.52
+STEP_S = 5.42
+DECK_Z = 1.38
+# The tub: from under the glare shield back to the bulkhead under the aft frame; the walls stand
+# WALL_IN inside the glass's sill.
+FRONT_S = 4.20
+REAR_S = 6.78
+WALL_IN = 0.035
+# Consoles: (inner and outer x, s from and to, top z) of each seat's.
+PILOT_CONSOLE = (0.27, 0.44, 4.60, 5.40, 0.78)
+WSO_CONSOLE = (0.25, 0.44, 5.85, 6.72, 0.94)
+CONSOLE = WSO_CONSOLE if WSO else PILOT_CONSOLE
+FLOOR = WSO_FLOOR if WSO else PILOT_FLOOR
+# Seat: its cushion's top under the eye; the Martin-Baker headbox over its back (half width,
+# its front off the eye, its depth, its top off the eye).
+SEAT_TOP = -0.80
+HEADBOX = (0.15, -0.15, 0.14, 0.09)
+# The centre sticks: the pivots on the floor on each seat's centre line, the kept grip raised on
+# a shaft.
+STICK_S = {PILOT_EYE: 4.72, WSO_EYE: 5.98}
+STICK_RAISE = 0.36
+# The throttle on the seat's left console: where the hand holds its grips at idle, its travel
+# forward (the chord of its arc); the pivot THROTTLE_PIVOT under the console's top, under the
+# middle of the travel. The quadrant: a well in the console (half width, s from and to), its
+# slotted cover QUADRANT_SUNK under the top.
+THROTTLE = (-0.355, (6.13 if WSO else 4.95), CONSOLE[4] + 0.089)
+THROTTLE_TRAVEL = 0.17
+THROTTLE_PIVOT = 0.12
+QUADRANT = (0.048, THROTTLE[1] - 0.19, THROTTLE[1] + 0.02)
+QUADRANT_SUNK = 0.012
+LEVER_X = 0.024
+SLOT = 0.012
+# The pilot's lead computing sight on the glare shield: its combiner (the HUD glass) HUD_Y m
+# ahead of his eye, its half width, bottom and top off the eye (AircraftSpec::hud_scale fits the
+# symbology into it), the clipped top corners (share of its half width, of its height); under
+# it the sight's head, a box on the shield (half width, s from and to, its top).
+HUD_Y = 0.62
+HUD_GLASS = (0.075, -0.145, 0.035)
+HUD_CLIP = (0.30, 0.22)
+HUD_BAR = 0.008
+SIGHT = (0.062, 4.33, 4.45, 1.272)
+# The glare shield over the pilot's panel: its lip LIP m out of the panel's top edge, its front
+# (s) behind the windscreen's bow, its top THICK over the panel's top; the coaming from it down
+# to the windscreen's foot (s, z).
+LIP = 0.035
+THICK = 0.014
+SHADE_FRONT = 4.26
+FOOT = (3.22, 0.945)
+# The back seat's scope hood: how far its top stands out of his panel.
+HOOD = 0.055
+# Segments of the round parts (bezels, buttons, knobs): low-poly.
+ROUND = 16
+KNOB = 8
+PLATE = 0.004
+BEZEL = 0.010
+
+# --- keep, drop
+KEEP = (
+    "seat_", "cushion_", "metal_98", "metal_99", "control_Action_Eject_", "stick", "throttle",
+    "hud_glass", "approach", "lamp", "control_Action_Gear_.001",
+)
+SEAT = ("seat_", "cushion_", "metal_98", "metal_99", "control_Action_Eject_")
+
+
+def drop(o):
+    for c in list(o.children):
+        drop(c)
+    bpy.data.objects.remove(o, do_unlink=True)
+
+
+for o in list(root.children):
+    if not o.name.startswith(KEEP):
+        drop(o)
+old = set(root.children)
+
+# The kept parts to life size about the eye: positions and meshes, the controls' sizes.
+SIZE_PROPS = ("height", "travel", "grip")
+scaled = set()
+
+
+def scale(o, k):
+    o.location = o.location * k
+    if o.type == "MESH" and o.data.name not in scaled:
+        o.data.transform(Matrix.Scale(k, 4))
+        scaled.add(o.data.name)
+    for p in SIZE_PROPS:
+        if p in o.keys():
+            o[p] = o[p] * k
+    if "half" in o.keys():
+        o["half"] = [h * k for h in o["half"]]
+    for c in o.children:
+        scale(c, k)
+
+
+for o in old:
+    scale(o, 1.0 / F117_SCALE)
+objs = {o.name: o for o in root.children}
+
+# --- materials
+mats = bpy.data.materials
+
+
+def material(name, like):
+    m = mats.get(name)
+    if m is None:
+        m = mats[like].copy()
+        m.name = name
+    return m
+
+
+def coloured(name, like, rgb, roughness=None):
+    """A material of its own colour (not a shared one: the game takes its look from the model)."""
+    m = material(name, like)
+    m.diffuse_color = (*rgb, 1.0)
+    for nd in m.node_tree.nodes if m.use_nodes else ():
+        if nd.type == "BSDF_PRINCIPLED":
+            nd.inputs["Base Color"].default_value = m.diffuse_color
+            if roughness is not None:
+                nd.inputs["Roughness"].default_value = roughness
+    return m
+
+
+for n in ("hsi", "screen_rwr"):
+    material(n, "adi")
+coloured("red", "yellow", (0.55, 0.04, 0.03))
+coloured("white", "yellow", (0.80, 0.80, 0.76))
+# The panels' and consoles' flat black faces (the instruments' cases blacker still).
+coloured("panel_f4", "panel_grey", (0.0045, 0.0047, 0.005), 0.85)
+# A dark tube's glass (dressing).
+coloured("tube", "yellow", (0.012, 0.022, 0.016), 0.2)
+# The sight's head: matt black.
+coloured("hud_box", "yellow", (0.012, 0.012, 0.014), 0.7)
+
+
+# --- building blocks
+def quat(rot):
+    return rot if isinstance(rot, Quaternion) else rot.to_quaternion()
+
+
+def mesh_object(name, mesh, loc, rot=Euler((0, 0, 0)), parent=root, props=None):
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = parent
+    o.rotation_mode = "QUATERNION"
+    o.location = loc
+    o.rotation_quaternion = quat(rot)
+    for k, v in (props or {}).items():
+        o[k] = v
+    return o
+
+
+def empty(name, loc, rot=Euler((0, 0, 0)), parent=root, props=None):
+    o = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = parent
+    o.rotation_mode = "QUATERNION"
+    o.location = loc
+    o.rotation_quaternion = quat(rot)
+    for k, v in (props or {}).items():
+        o[k] = v
+    return o
+
+
+def finish(name, bm, mat, smooth=False):
+    """The mesh of a bmesh (freed), with flat UVs where it has none."""
+    me = bpy.data.meshes.new(name)
+    uv = bm.loops.layers.uv.verify()
+    del uv
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mats[mat])
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    return me
+
+
+def box_mesh(name, size, mat, centre=(0.0, 0.0, 0.0), rot=None):
+    bm = bmesh.new()
+    m = Matrix.Translation(centre) @ (rot.to_matrix().to_4x4() if rot is not None else Matrix.Identity(4)) @ Matrix.Diagonal((*size, 1.0))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for i, l in enumerate(f.loops):
+            l[uv].uv = ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]
+    return finish(name, bm, mat)
+
+
+def quad_mesh(name, w, h, mat, y=0.0):
+    """A quad in the local XZ plane at local y (faces -Y), UVs 0..1 with (0, 0) bottom left."""
+    me = bpy.data.meshes.new(name)
+    v = [(-w / 2, y, -h / 2), (w / 2, y, -h / 2), (w / 2, y, h / 2), (-w / 2, y, h / 2)]
+    me.from_pydata(v, [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new()
+    for i, d in enumerate(uv.data):
+        d.uv = ((0, 0), (1, 0), (1, 1), (0, 1))[i]
+    me.materials.append(mats[mat])
+    return me
+
+
+def disc_mesh(name, r, mat, y=0.0, n=ROUND):
+    """An n-gon in the local XZ plane at local y (faces -Y); its UVs map the 0..1 square's
+    inscribed circle onto it, so a square texture face shows round."""
+    me = bpy.data.meshes.new(name)
+    v, uvs = [], []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        v.append((r * math.cos(a), y, r * math.sin(a)))
+        uvs.append((0.5 + 0.5 * math.cos(a), 0.5 + 0.5 * math.sin(a)))
+    me.from_pydata(v, [], [tuple(range(n))])
+    uv = me.uv_layers.new()
+    for i, d in enumerate(uv.data):
+        d.uv = uvs[i]
+    me.materials.append(mats[mat])
+    return me
+
+
+def cylinder_mesh(name, r, h, mat, axis="-Y", centre=(0.0, 0.0, 0.0), n=KNOB):
+    """A closed cylinder of radius r and height h from `centre` along `axis` (local)."""
+    bm = bmesh.new()
+    rot = {"Z": Matrix.Identity(4), "-Y": Matrix.Rotation(math.radians(90.0), 4, "X")}[axis]
+    m = Matrix.Translation(centre) @ rot @ Matrix.Translation((0.0, 0.0, h / 2))
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=n, radius1=r, radius2=r, depth=h, matrix=m)
+    return finish(name, bm, mat)
+
+
+def box(name, mat, centre, size, rot=Euler((0, 0, 0)), parent=root):
+    return mesh_object(name, box_mesh(name, size, mat), centre, rot, parent=parent)
+
+
+def cbox(mat, x, s, z):
+    """A box between two corners of the cabin: (x0, x1), (s0, s1), (z0, z1)."""
+    a, b = C(x[0], s[0], z[0]), C(x[1], s[1], z[1])
+    return box(mat, mat, (a + b) / 2, (abs(b.x - a.x), abs(b.y - a.y), abs(b.z - a.z)))
+
+
+def loft(name, mat, sections, smooth=False):
+    """A closed solid through equal-length outlines (lists of points), capped at both ends."""
+    bm = bmesh.new()
+    rings = [[bm.verts.new(p) for p in sec] for sec in sections]
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mesh_object(name, finish(name, bm, mat, smooth), (0, 0, 0))
+
+
+def rod(name, a, b, radius, mat, parent=root, n=KNOB):
+    """A cylinder from a to b (parent frame)."""
+    a, b = Vector(a), Vector(b)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=radius, radius2=radius, depth=(b - a).length)
+    me = finish(name, bm, mat)
+    rot = Vector((0, 0, 1)).rotation_difference((b - a).normalized()).to_matrix().to_4x4()
+    me.transform(Matrix.Translation((a + b) / 2) @ rot)
+    return mesh_object(name, me, (0, 0, 0), parent=parent)
+
+
+# --- panel helpers (the live panel's layout)
+def point(u, v, offset=0.0):
+    return PANEL.point(u, v, offset)
+
+
+def centre(r):
+    x, y, w, h = r
+    return x + w / 2.0, y + h / 2.0
+
+
+def rect_point(r, offset=0.0):
+    return point(*centre(r), offset)
+
+
+def panel_box(name, mat, r, raise_m, margin=0.0, base=0.0):
+    """A plate from `base` to `base + raise_m` off the panel over the rectangle r (mm) grown by
+    `margin` mm."""
+    x, y, w, h = r
+    c = rect_point(r, base + raise_m / 2)
+    return box(name, mat, c, ((w + 2 * margin) / 1000, abs(raise_m), (h + 2 * margin) / 1000), PANEL.rot)
+
+
+def bezel(r, offset, height=0.008, lip=0.003):
+    """A round black bezel standing `height` out of the panel at `offset` round the rectangle r's
+    inscribed circle, the instrument's square black case behind it with a screw in each corner."""
+    me = cylinder_mesh("black", min(r[2], r[3]) / 2000 + lip, height, "black", n=ROUND)
+    mesh_object("black", me, rect_point(r, offset), PANEL.rot)
+    flat = min(r[2], r[3]) / 2000 + lip + 0.002
+    deep = offset + 0.004
+    mesh_object("black", box_mesh("black", (2 * flat, deep, 2 * flat), "black", (0.0, -deep / 2, 0.0)), rect_point(r, 0.0), PANEL.rot)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p = Vector((sx * (flat - 0.0045), -deep, sz * (flat - 0.0045)))
+            mesh_object("metal", cylinder_mesh("metal", 0.0020, 0.001, "metal", n=KNOB), rect_point(r, 0.0) + PANEL.rot @ p, PANEL.rot)
+
+
+def face(key, r, offset, round=False):
+    """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
+    x, y, w, h = r
+    if round:
+        bezel(r, offset)
+        me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
+        offset += 0.0085
+    else:
+        me = quad_mesh("atlas", w / 1000, h / 1000, "atlas")
+    mesh_object("atlas", me, rect_point(r, offset), PANEL.rot, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+
+
+def highlight(c, hw, hh, height):
+    """The frame shown round a control while a fingertip touches it."""
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    t = 0.002
+    for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -height, cz), parent=hl, props={"no_shadow": True})
+
+
+def control_name(effect):
+    return "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+
+
+def control(key, r, offset, effect, kind):
+    """A push button or key: origin on the surface, its face `height` out; a cap body under the
+    face and a highlight frame."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    height, travel = 0.006, 0.004
+    c = empty(control_name(effect), rect_point(r, offset), PANEL.rot, props={"control": effect, "kind": kind, "half": [hw, hh], "height": height, "travel": travel})
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("atlas", quad_mesh("atlas", 2 * hw, 2 * hh, "atlas", -height), (0, 0, 0), parent=moving, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    mesh_object("dark", box_mesh("dark", (2 * hw, height - 0.0004, 2 * hh), "dark", (0, -(height - 0.0004) / 2, 0)), (0, 0, 0), parent=moving)
+    highlight(c, hw, hh, height)
+
+
+def plane_box(name, mat, r, d0, d1):
+    """A box over the rectangle r (layout mm) from d0 to d1 m off the panel plane."""
+    x, y, w, h = r
+    c = point(x + w / 2, y + h / 2, (d0 + d1) / 2)
+    return box(name, mat, c, (w / 1000, abs(d1 - d0), h / 1000), PANEL.rot)
+
+
+def frame(mat, outer, inner, d0, d1):
+    """A rectangular frame (layout mm, outer and inner rectangles) from d0 to d1 m off the
+    panel plane."""
+    ox, oy, ow, oh = outer
+    ix, iy, iw, ih = inner
+    for r in ((ox, oy, ow, iy - oy), (ox, iy + ih, ow, oy + oh - iy - ih), (ox, iy, ix - ox, ih), (ix + iw, iy, ox + ow - ix - iw, ih)):
+        plane_box(mat, mat, r, d0, d1)
+
+
+def knob(u, v, r=0.006, h=0.012, mat="metal", offset=0.0):
+    """A round knob standing out of the panel at layout (u, v) (dressing)."""
+    mesh_object(mat, cylinder_mesh(mat, r, h, mat, n=KNOB), point(u, v, offset), PANEL.rot)
+
+
+def outline_loop(outline):
+    """A panel outline (right half) closed round both halves."""
+    half = [(u, v) for u, v in outline]
+    loop = [(-u, v) for u, v in reversed(half[1:-1])] + half[1:-1]
+    return [(-half[0][0], half[0][1])] + loop if half[0][0] != 0.0 else loop
+
+
+def panel_body(name, mat, panel, outline, depth):
+    """A panel's plate: its face on the panel plane from the outline (right half, mirrored), its
+    body `depth` m deep behind it."""
+    loop = outline_loop(outline)
+    bm = bmesh.new()
+    front = [bm.verts.new(panel.point(u, v)) for u, v in loop]
+    back = [bm.verts.new(panel.point(u, v) - panel.normal * depth) for u, v in loop]
+    bm.faces.new(front)
+    bm.faces.new(back[::-1])
+    for i in range(len(loop)):
+        j = (i + 1) % len(loop)
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mesh_object(name, finish(name, bm, mat), (0, 0, 0))
+
+
+def top_v(outline, u):
+    """A panel's top edge (layout v) at layout u."""
+    a = abs(u)
+    edge = outline[1:-1]
+    if a <= edge[0][0]:
+        return edge[0][1]
+    for (u0, v0), (u1, v1) in zip(edge, edge[1:]):
+        if u0 <= a <= u1:
+            return v0 + (v1 - v0) * (a - u0) / (u1 - u0)
+    return edge[-1][1]
+
+
+def glass_section(s, zmax, inset, floor):
+    """The cabin's section at s inside the glass: from the left floor up the wall and the glass
+    (inset `inset` m) to zmax, across, down the right side to the floor."""
+    sill, hw, top = canopy(s)
+    zmax = min(zmax, top - inset)
+    right = [(hw - inset, floor), (hw - inset, sill)]
+    for t in (0.25, 0.45, 0.62, 0.76, 0.87, 0.95):
+        z = sill + (top - sill) * t
+        if z >= zmax:
+            break
+        right.append((glass_half(s, z) - inset, z))
+    right.append((max(glass_half(s, zmax) - inset, 0.02), zmax))
+    left = [(-x, z) for x, z in reversed(right)]
+    return [C(x, s, z) for x, z in left + right]
+
+
+# --- the tub: floors, walls up to the glass's sill, the canopy's sill rails
+cbox("dark", (-0.46, 0.46), (FRONT_S, STEP_S), (PILOT_FLOOR - 0.02, PILOT_FLOOR))
+cbox("dark", (-0.46, 0.46), (STEP_S, REAR_S + 0.02), (WSO_FLOOR - 0.02, WSO_FLOOR))
+STATIONS = [FRONT_S, 4.40, 4.60, 4.90, 5.10, 5.40, 5.65, 5.95, 6.20, 6.50, REAR_S]
+for side in (-1, 1):
+    wall, rail = [], []
+    for s in STATIONS:
+        sill, hw, _ = canopy(s)
+        xi = hw - WALL_IN
+        wall.append([C(side * a, s, b) for a, b in ((xi, PILOT_FLOOR - 0.02), (xi, sill + 0.004), (xi + 0.03, sill + 0.004), (xi + 0.03, PILOT_FLOOR - 0.02))])
+    for s in STATIONS + [REAR_S + 0.04]:
+        sill, hw, _ = canopy(s)
+        xi = hw - WALL_IN
+        rail.append([C(side * a, s, b) for a, b in ((xi - 0.012, sill - 0.024), (xi - 0.012, sill + 0.012), (xi + 0.034, sill + 0.012), (xi + 0.034, sill - 0.024))])
+    loft("panel_grey", "panel_grey", wall)
+    loft("frame", "frame", rail)
+
+# The bulkhead behind the back seat under the aft frame, up to the glass (the spine behind it).
+loft("panel_grey", "panel_grey", [glass_section(s, 9.0, 0.02, WSO_FLOOR) for s in (REAR_S, REAR_S + 0.05)])
+
+
+# --- the canopy's frames from inside (the exterior's are cut away round the cockpit)
+def hoop(s_sill, s_top, width, depth, inset=0.010, n=4):
+    """A frame across the glass from sill to sill just inside it, leaning from s_sill at the
+    sills to s_top over the top as the exterior's (F4_FRAMES), `width` m along the cabin and
+    `depth` m deep."""
+    ts = [t for t, _ in GLASS]
+    right = []
+    for i in range(len(ts) - 1):
+        for k in range(n):
+            right.append(ts[i] + (ts[i + 1] - ts[i]) * k / n)
+    right.append(1.0)
+
+    def at(t, ds):
+        s = s_sill + (s_top - s_sill) * t + ds
+        pts = section(s)
+        # Along the section's vertices (each at its share of the height, as the exterior's).
+        for (t0, _), (t1, _), p, q in zip(GLASS, GLASS[1:], pts, pts[1:]):
+            if t <= t1:
+                k = (t - t0) / (t1 - t0)
+                return s, p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k
+        return s, pts[-1][0], pts[-1][1]
+
+    secs = []
+    for ds in (-width / 2, width / 2):
+        outer, inner = [], []
+        side = [at(t, ds) for t in right]
+        loop = side + [(s, -x, z) for s, x, z in reversed(side[:-1])]
+        for s, x, z in loop:
+            sill = canopy(s)[0]
+            d = Vector((x, 0.0, z - (sill + 0.08))).normalized()
+            o = Vector((x, 0.0, z)) - d * inset
+            q = o - d * depth
+            outer.append(C(o.x, s, o.z))
+            inner.append(C(q.x, s, q.z))
+        secs.append((outer, inner))
+    bm = bmesh.new()
+    vs = [[[bm.verts.new(p) for p in row] for row in pair] for pair in secs]
+    m = len(secs[0][0])
+    for i in range(m - 1):
+        (fo, fi), (bo, bi) = vs
+        for quad in ((fo[i], fo[i + 1], bo[i + 1], bo[i]), (fi[i], bi[i], bi[i + 1], fi[i + 1]),
+                     (fo[i], fi[i], fi[i + 1], fo[i + 1]), (bo[i], bo[i + 1], bi[i + 1], bi[i])):
+            bm.faces.new(quad)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mesh_object("frame", finish("frame", bm, "frame"), (0, 0, 0))
+
+
+hoop(BOW[0], BOW[1], BOW[2], 0.030)
+# The rear view mirrors on the bow either side of the sight's view: a dark back on a stalk,
+# the glass towards the crew.
+for mx in (-0.24, 0.24):
+    s_ = BOW[1] + (BOW[0] - BOW[1]) * 0.2
+    mz = glass_z(s_, mx) - 0.050
+    back = C(mx, s_ + BOW[2] / 2 + 0.012, mz)
+    rod("frame", back + Vector((0, 0.008, 0.018)), back + Vector((0, 0.008, 0.04)), 0.005, "frame", n=6)
+    box("dark", "dark", back, (0.070, 0.010, 0.032))
+    box("frame", "frame", back + Vector((0, -0.0055, 0)), (0.064, 0.002, 0.027))
+hoop(MID_FRAME[0], MID_FRAME[1], MID_FRAME[2], 0.022)
+# The back seat's windshield inside the front canopy's rear frame (on the deck between the
+# cockpits): its frame an arch inside the canopy's, a sill bar across its foot.
+WINDSHIELD = (5.57, 0.045, 0.020)
+ws_s, ws_in, ws_w = WINDSHIELD
+hoop(ws_s, ws_s, ws_w, 0.020, inset=ws_in)
+cbox("frame", (-(canopy(ws_s)[1] - WALL_IN), canopy(ws_s)[1] - WALL_IN), (ws_s - ws_w / 2, ws_s + ws_w / 2), (DECK_Z, DECK_Z + 0.025))
+hoop(AFT_FRAME[0], AFT_FRAME[1], AFT_FRAME[2], 0.025)
+
+
+def oval(hw0, hw1, s0, s1, s2, n=7):
+    """The right half of an oval on the front pane, (x, s) from the foot's middle round to the
+    top (aircraft.py `f4_oval`)."""
+    pts = [(0.0, s0), (hw0 - 0.03, s0), (hw0, s0 + 0.03), (0.5 * (hw0 + hw1), 0.5 * (s0 + s1)), (hw1, s1)]
+    for k in range(1, n + 1):
+        a = math.radians(90.0 * k / n)
+        pts.append((hw1 * math.cos(a), s1 + (s2 - s1) * math.sin(a)))
+    return pts
+
+
+def pane_frame(front=0.010, thick=0.012):
+    """The windscreen's front pane's oval frame from inside: a band between the outer and the
+    inner outline lying under the flat glass (`front` to `front + thick` m in from it)."""
+    slope = PANE_Z[2]
+    k = 1.0 / math.hypot(1.0, slope)
+
+    def under(x, s, d):
+        # In from the plane along its normal (up and forward out of the windscreen).
+        return C(x, s + slope * k * d, pane_z(s) - k * d)
+
+    outer, inner = [oval(*o, n=10) for o in PANE_OVAL]
+    for sx in (-1, 1):
+        o = [(sx * x, s) for x, s in outer]
+        i = [(sx * x, s) for x, s in inner]
+        bm = bmesh.new()
+        rows = []
+        for (xo, so), (xi, si) in zip(o, i):
+            rows.append([bm.verts.new(p) for p in (under(xo, so, front), under(xi, si, front), under(xi, si, front + thick), under(xo, so, front + thick))])
+        for a, b in zip(rows, rows[1:]):
+            for q in range(4):
+                bm.faces.new((a[q], a[(q + 1) % 4], b[(q + 1) % 4], b[q]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        mesh_object("frame", finish("frame", bm, "frame"), (0, 0, 0))
+
+
+pane_frame()
+
+# --- the pilot's panel, its glare shield and the coaming down to the windscreen's foot (in both
+# cockpits: from the back seat the shield and the sight show over the pilot's seat)
+PP = PILOT_PANEL
+panel_body("panel_f4", "panel_f4", PP, PILOT_OUTLINE, PANEL_DEPTH)
+pw = PILOT_OUTLINE[-2][0] / 1000
+xs = [-pw, -0.38, -0.33, -0.24, -0.12, 0.0, 0.12, 0.24, 0.33, 0.38, pw]
+shade_back = [PP.point(x * 1000, top_v(PILOT_OUTLINE, x * 1000)) + PP.up * THICK + PP.normal * LIP for x in xs]
+lip_low = [PP.point(x * 1000, top_v(PILOT_OUTLINE, x * 1000)) + PP.normal * LIP - PP.up * 0.006 for x in xs]
+top_z = PP.cabin(0.0, PILOT_TOP)[1] + THICK
+front_half = glass_half(SHADE_FRONT, top_z) - 0.006
+shade_front = []
+for x in xs:
+    xf = x / pw * front_half
+    shade_front.append(C(xf, SHADE_FRONT, top_z + 0.006 * (1.0 - (xf / front_half) ** 2)))
+down = Vector((0.0, 0.0, -THICK))
+loft("black", "black", [[b, f, f + down, l] for b, f, l in zip(shade_back, shade_front, lip_low)])
+# The shield's cheeks down to the tub's walls at its outer ends.
+for side in (0, -1):
+    b, f = shade_back[side], shade_front[side]
+    low = C(0, 0, canopy(SHADE_FRONT)[0] - 0.02).z
+    cheek = [b, f, Vector((f.x, f.y, low)), Vector((b.x, b.y, low))]
+    loft("black", "black", [cheek, [p + Vector((0.012 if side == 0 else -0.012, 0, 0)) for p in cheek]])
+# The coaming ahead of it: down from its front edge to the windscreen's sill and along it to the
+# windscreen's foot, out to the glass either side (it closes the cabin where the exterior is cut
+# away; from the seat it lies under the line over the shield's edge, the windscreen's glass
+# shows down to the shield).
+DECK = [SHADE_FRONT, SHADE_FRONT - 0.03, 4.10, 3.95, 3.80, 3.65, 3.50, 3.38, 3.28, FOOT[0]]
+deck = []
+for i, x in enumerate(xs):
+    u = x / pw
+    row = []
+    for k, s in enumerate(DECK):
+        z = top_z if k == 0 else canopy(s)[0] - 0.004
+        half = max(glass_half(s, z) - 0.006, 0.02)
+        row.append(C(u * half, s, z))
+    deck.append(row + [q + down for q in reversed(row)])
+loft("black", "black", deck)
+# The lip's underside back to the panel.
+loft("black", "black", [[l, l - PP.normal * LIP, l - PP.normal * LIP + PP.up * 0.004, l + PP.up * 0.004] for l in lip_low])
+
+
+def shade_z(x, y):
+    """The glare shield's top at eye-frame (x, y) (over the pilot's panel)."""
+    X = x + EYE[0]
+    for i in range(len(xs) - 1):
+        if xs[i] <= X <= xs[i + 1]:
+            t = (X - xs[i]) / (xs[i + 1] - xs[i])
+            b = shade_back[i].lerp(shade_back[i + 1], t)
+            f = shade_front[i].lerp(shade_front[i + 1], t)
+            k = min(max((y - b.y) / (f.y - b.y), 0.0), 1.0)
+            return b.z + (f.z - b.z) * k
+    return shade_back[0].z
+
+
+# Under the pilot's panel: the knee wall and its lid; the rudder pedals.
+low_s, low_z = PP.cabin(0.0, PILOT_OUTLINE[-1][1])
+cbox("dark", (-0.44, 0.44), (low_s - 0.12, low_s - 0.10), (PILOT_FLOOR, low_z))
+cbox("dark", (-0.44, 0.44), (low_s - 0.12, low_s + 0.004), (low_z - 0.02, low_z))
+for dx in (-0.12, 0.12):
+    cbox("black", (dx - 0.045, dx + 0.045), (low_s - 0.08, low_s - 0.065), (PILOT_FLOOR + 0.08, PILOT_FLOOR + 0.20))
+    cbox("frame", (dx - 0.008, dx + 0.008), (low_s - 0.095, low_s - 0.08), (PILOT_FLOOR, PILOT_FLOOR + 0.14))
+
+# --- behind the pilot's seat: the front cockpit's aft bulkhead up to the deck, the deck forward
+# of the back seat's panel; the back seat's panel under its glare shield and the scope's hood
+for s0, s1 in ((STEP_S - 0.02, STEP_S),):
+    cbox("panel_grey", (-(canopy(s0)[1] - WALL_IN), canopy(s0)[1] - WALL_IN), (s0, s1), (PILOT_FLOOR, DECK_Z))
+WP = WSO_PANEL
+w_top_s, w_top_z = WP.cabin(0.0, WSO_TOP)
+deck_rows = []
+for s in (STEP_S - 0.02, 5.55, w_top_s + 0.02):
+    sill, hw, _ = canopy(s)
+    half = min(glass_half(s, DECK_Z), hw) - 0.006
+    deck_rows.append([C(-half, s, DECK_Z), C(half, s, DECK_Z), C(half, s, DECK_Z - 0.012), C(-half, s, DECK_Z - 0.012)])
+loft("black", "black", deck_rows)
+panel_body("panel_f4", "panel_f4", WP, WSO_OUTLINE, 0.14)
+w_low_s, w_low_z = WP.cabin(0.0, WSO_OUTLINE[-1][1])
+cbox("dark", (-0.40, 0.40), (w_low_s - 0.10, w_low_s - 0.08), (WSO_FLOOR, w_low_z))
+cbox("dark", (-0.40, 0.40), (w_low_s - 0.10, w_low_s + 0.004), (w_low_z - 0.02, w_low_z))
+for dx in (-0.12, 0.12):
+    cbox("black", (dx - 0.045, dx + 0.045), (w_low_s - 0.07, w_low_s - 0.055), (WSO_FLOOR + 0.08, WSO_FLOOR + 0.20))
+    cbox("frame", (dx - 0.008, dx + 0.008), (w_low_s - 0.085, w_low_s - 0.07), (WSO_FLOOR, WSO_FLOOR + 0.14))
+# His glare shield over the panel's top: a lip out of its top edge, back to the deck.
+ww = WSO_OUTLINE[-2][0] / 1000
+wxs = [-ww, -0.30, 0.0, 0.30, ww]
+w_back = [WP.point(x * 1000, top_v(WSO_OUTLINE, x * 1000)) + WP.up * 0.012 + WP.normal * 0.03 for x in wxs]
+w_front = [Vector((p.x, C(0, w_top_s + 0.02, 0).y, max(p.z, C(0, 0, DECK_Z).z))) for p in w_back]
+loft("black", "black", [[b, f, f - Vector((0, 0, 0.012)), b - Vector((0, 0, 0.012))] for b, f in zip(w_back, w_front)])
+
+
+# --- the consoles either side of the seat (the other seat's: plain boxes), with their fittings
+def fitting(c, p):
+    """A console fitting at p (on a panel's top): k / K small / large knob, t / T toggle leaning
+    forward / back, g red guard, r red button, b a keypad key, w a counter's window."""
+    if c in "kK":
+        r, h = (0.006, 0.010) if c == "k" else (0.009, 0.013)
+        mesh_object("dark", cylinder_mesh("dark", r + 0.003, 0.002, "dark", axis="Z", n=KNOB), p)
+        mesh_object("metal", cylinder_mesh("metal", r, h, "metal", axis="Z", n=KNOB), p + Vector((0.0, 0.0, 0.002)))
+    elif c in "tT":
+        mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
+        lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+    elif c == "g":
+        mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p)
+    elif c == "r":
+        mesh_object("red", cylinder_mesh("red", 0.005, 0.006, "red", axis="Z", n=KNOB), p)
+    elif c == "b":
+        mesh_object("dark", box_mesh("dark", (0.011, 0.009, 0.005), "dark", (0.0, 0.0, 0.0025)), p)
+    elif c == "w":
+        mesh_object("tube", box_mesh("tube", (0.026, 0.010, 0.002), "tube", (0.0, 0.0, 0.001)), p)
+
+
+def console_panel(x0, x1, s0, s1, top, rows, h=0.006):
+    """A plate over x0..x1, s0..s1 (cabin, m) on a console, its fittings in rows from the front."""
+    cbox("black", (x0, x1), (s0, s1), (top, top + h))
+    for i, row in enumerate(rows):
+        s = s0 + (s1 - s0) * (i + 0.5) / len(rows)
+        for j, c in enumerate(row):
+            fitting(c, C(x0 + (x1 - x0) * (j + 0.5) / len(row), s, top + h))
+
+
+for (xin, xout, s0, s1, top), floor, own in ((PILOT_CONSOLE, PILOT_FLOOR, not WSO), (WSO_CONSOLE, WSO_FLOOR, WSO)):
+    for side in (-1, 1):
+        x = sorted((side * xin, side * xout))
+        if own and side < 0:
+            # Round the throttle quadrant's well.
+            qx, q0, q1 = THROTTLE[0] - QUADRANT[0], QUADRANT[1], QUADRANT[2]
+            qx = (qx, qx + 2 * QUADRANT[0])
+            well = top - THROTTLE_PIVOT - 0.04
+            for xs_, ss, z1 in (((x[0], qx[0]), (s0, s1), top), ((qx[1], x[1]), (s0, s1), top),
+                                (qx, (s0, q0), top), (qx, (q1, s1), top), (qx, (q0, q1), well)):
+                cbox("panel_grey", xs_, ss, (floor, z1))
+            for xs_, ss in (((x[0] + 0.006, qx[0]), (s0 + 0.01, s1 - 0.01)), ((qx[1], x[1] - 0.006), (s0 + 0.01, s1 - 0.01)),
+                            (qx, (s0 + 0.01, q0)), (qx, (q1, s1 - 0.01))):
+                cbox("panel_f4", xs_, ss, (top, top + 0.004))
+            continue
+        cbox("panel_grey", x, (s0, s1), (floor, top))
+        cbox("panel_f4", (x[0] + 0.006, x[1] - 0.006), (s0 + 0.01, s1 - 0.01), (top, top + 0.004))
+CT = CONSOLE[4] + 0.004
+if WSO:
+    # His left console: the radar set's controls ahead of the throttle (the mode and range
+    # knobs, the switches), the radios behind; the right one: the Pave Spike's control panel
+    # behind the hand controller, the navigation computer, the lights.
+    console_panel(-0.44, -0.40, 5.88, 6.30, CT, ["k", "t", "t", "k"])
+    console_panel(-0.44, -0.27, 6.34, 6.50, CT, ["KkkK", "tttt"])
+    console_panel(-0.44, -0.27, 6.53, 6.70, CT, ["ww", "kKKk"])
+    console_panel(0.27, 0.44, 6.14, 6.36, CT, ["tgtg", "KkkK", "ww"])
+    console_panel(0.27, 0.44, 6.39, 6.54, CT, ["bbbbb", "bbbbb"])
+    console_panel(0.27, 0.44, 6.57, 6.70, CT, ["kKk", "ttt"])
+else:
+    # The pilot's left console: the fuel panel and the flaps switch ahead of the throttle, the
+    # lights behind it; the right one: the radios, the IFF, the navigation panel.
+    console_panel(-0.44, -0.40, 4.64, 5.00, CT, ["t", "k", "T", "k"])
+    console_panel(-0.44, -0.27, 5.04, 5.20, CT, ["kKk", "tttt", "ww"])
+    console_panel(-0.44, -0.27, 5.23, 5.38, CT, ["tTtg", "kkk"])
+    console_panel(0.27, 0.44, 4.64, 4.92, CT, ["ww", "kKKk", "tttt", "bbbbb"])
+    console_panel(0.27, 0.44, 4.96, 5.18, CT, ["tgtg", "KkkK", "kttk"])
+    console_panel(0.27, 0.44, 5.21, 5.38, CT, ["kKk", "ttt"])
+
+
+
+def wall_panel(side, s0, s1, z0, z1, rows):
+    """A panel on the tub's wall over a console (side -1 the left wall), s0..s1 along it, z0..z1
+    up it, its fittings in rows from the top facing inboard: k knob, t toggle, w window."""
+    x = min(canopy(s)[1] for s in (s0, s1)) - WALL_IN - 0.004
+    cbox("panel_f4", tuple(sorted((side * x, side * (x - 0.008)))), (s0, s1), (z0, z1))
+    inward = Vector((-side, 0.0, 0.0))
+    rot = Vector((0.0, -1.0, 0.0)).rotation_difference(inward)
+    face_x = side * (x - 0.008)
+    for i, row in enumerate(rows):
+        z = z1 - (z1 - z0) * (i + 0.5) / len(rows)
+        for j, c in enumerate(row):
+            p = C(face_x, s0 + (s1 - s0) * (j + 0.5) / len(row), z)
+            if c in "kK":
+                r = 0.006 if c == "k" else 0.009
+                mesh_object("dark", cylinder_mesh("dark", r + 0.003, 0.002, "dark", n=KNOB), p, rot)
+                mesh_object("metal", cylinder_mesh("metal", r, 0.011, "metal", n=KNOB), p + inward * 0.002, rot)
+            elif c == "t":
+                mesh_object("dark", cylinder_mesh("dark", 0.005, 0.003, "dark", n=KNOB), p, rot)
+                rod("metal", p + inward * 0.002, p + inward * 0.016 + Vector((0, 0, 0.005)), 0.0018, "metal", n=6)
+            elif c == "w":
+                box("tube", "tube", p + inward * 0.001, (0.002, 0.026, 0.010))
+
+
+# The walls over the consoles: the sub-panels (circuit breakers, lights, the canopy's and the
+# oxygen's controls), a grab handle along the sill.
+for (xin, xout, s0, s1, top) in (PILOT_CONSOLE, WSO_CONSOLE):
+    for side in (-1, 1):
+        wall_panel(side, s0 + 0.04, s1 - 0.06, top + 0.03, top + 0.17, ["kkkkk", "tttttt", "w.k.w"])
+        sill = max(canopy(s)[0] for s in (s0, s1))
+        x = min(canopy(s)[1] for s in (s0, s1)) - WALL_IN - 0.03
+        rod("frame", C(side * x, s0 + 0.10, sill - 0.06), C(side * x, s1 - 0.12, sill - 0.06), 0.008, "frame", n=6)
+        for s_ in (s0 + 0.10, s1 - 0.12):
+            rod("frame", C(side * x, s_, sill - 0.06), C(side * (x + 0.026), s_, sill - 0.06), 0.006, "frame", n=6)
+
+# The back seat's radar antenna hand controller at the front of his right console: a plate, a
+# boot, the grip on a short stem leaning a little forward with its thumb button (in his cockpit
+# it is the `stick`, sensing the hand's tilt: it slews the sensor of interest's cursor and the
+# pod). Its plate and boot in both cockpits.
+HC = (0.355, 5.98, WSO_CONSOLE[4] + 0.004)
+cbox("black", (0.28, 0.43), (5.88, 6.10), (HC[2] - 0.004, HC[2] + 0.002))
+hc = C(*HC)
+mesh_object("rubber", cylinder_mesh("rubber", 0.030, 0.022, "rubber", axis="Z", n=12), hc)
+HC_PIVOT = hc + Vector((0, 0, 0.018))
+hc_tip = hc + Vector((0.0, 0.012, 0.110))
+hc_parts = [
+    rod("metal", HC_PIVOT, hc + Vector((0.0, 0.004, 0.05)), 0.009, "metal"),
+    rod("rubber", hc + Vector((0.0, 0.004, 0.045)), hc_tip, 0.018, "rubber", n=10),
+    box("rubber", "rubber", hc_tip + Vector((0.0, -0.004, 0.004)), (0.040, 0.046, 0.016)),
+    mesh_object("red", cylinder_mesh("red", 0.005, 0.005, "red", axis="Z", n=KNOB), hc_tip + Vector((-0.010, 0.006, 0.014))),
+    box("dark", "dark", hc + Vector((0.0, 0.026, 0.075)), (0.010, 0.012, 0.022)),
+]
+HC_GRIP = (hc_tip - Vector((0.0, 0.0, 0.03)) - HC_PIVOT).z
+if not WSO:
+    for o in hc_parts:
+        drop(o)
+
+# --- the live panel's displays
+scr = layout["screens"]
+
+
+def superellipse(theta, a, b, n):
+    c, s_ = abs(math.cos(theta)), abs(math.sin(theta))
+    return ((c / a) ** n + (s_ / b) ** n) ** (-1.0 / n)
+
+
+SEG = 56
+
+
+def tube_mesh(name, a, b, mat, bulge, n_shape=2.0, rings=5):
+    """A tube's glass: a pillowed face inside the superellipse (half axes a, b, m; exponent
+    n_shape: 2 round) in the local XZ plane, its middle `bulge` towards the crew (-Y), UVs 0..1
+    across its rectangle."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    coords = {}
+
+    def vert(k, i):
+        f = k / rings
+        th = 2 * math.pi * i / SEG
+        r = f * superellipse(th, a, b, n_shape)
+        v = bm.verts.new((r * math.cos(th), -bulge * (1.0 - f * f), r * math.sin(th)))
+        coords[v] = (0.5 + r * math.cos(th) / (2 * a), 0.5 + r * math.sin(th) / (2 * b))
+        return v
+
+    mid = bm.verts.new((0.0, -bulge, 0.0))
+    coords[mid] = (0.5, 0.5)
+    loops = [[vert(k, i) for i in range(SEG)] for k in range(1, rings + 1)]
+    for i in range(SEG):
+        j = (i + 1) % SEG
+        bm.faces.new((mid, loops[0][i], loops[0][j]))
+        for a_, b_ in zip(loops, loops[1:]):
+            bm.faces.new((a_[i], b_[i], b_[j], a_[j]))
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = coords[l.vert]
+    return finish(name, bm, mat, smooth=True)
+
+
+def bezel_ring(name, mat, inner, outer, front, inner_back, outer_back):
+    """A bezel between two outlines (functions of the angle giving (x, z), m) in the local XZ
+    plane: its front face at local y -front, its inner wall back to -inner_back and its outer
+    wall back to -outer_back."""
+    bm = bmesh.new()
+    rows = []
+    for i in range(SEG):
+        th = 2 * math.pi * i / SEG
+        (ix, iz), (ox, oz) = inner(th), outer(th)
+        rows.append([bm.verts.new(p) for p in ((ix, -inner_back, iz), (ix, -front, iz), (ox, -front, oz), (ox, -outer_back, oz))])
+    for i in range(SEG):
+        a, b = rows[i], rows[(i + 1) % SEG]
+        for k in range(3):
+            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    return finish(name, bm, mat)
+
+
+def circle(rad):
+    return lambda th: (rad * math.cos(th), rad * math.sin(th))
+
+
+def tube_screen(mat, r, offset, bulge, lip=0.005, height=0.012):
+    """A round tube (the attitude indicator's ball, the radar warning scope): its domed face
+    (its middle `bulge` m out) in a bezel standing `height` out of the panel, a rim round it."""
+    bezel(r, offset, height, lip)
+    rad = min(r[2], r[3]) / 2000
+    mesh_object(mat, tube_mesh(mat, rad, rad, mat, bulge), rect_point(r, offset + height + 0.0006), PANEL.rot, props={"no_shadow": True})
+    rim = bezel_ring("black", "black", circle(rad + 0.0005), circle(rad + lip), 0.004 + bulge * 0.5, 0.0, 0.0)
+    mesh_object("black", rim, rect_point(r, offset + height), PANEL.rot)
+
+
+def round_screen(mat, r, offset, lip=0.004, height=0.010):
+    """A flat round instrument under its glass (the HSI): a disc in a bezel."""
+    bezel(r, offset, height, lip)
+    rad = min(r[2], r[3]) / 2000
+    mesh_object(mat, disc_mesh(mat, rad, mat, n=40), rect_point(r, offset + height + 0.0005), PANEL.rot, props={"no_shadow": True})
+
+
+# The radar scope's housing: how far it stands out of the panel, its margins round the screen
+# (mm: aside, over, under; its keys in the side margins), the tube's corners' superellipse.
+HOUSING = 0.012
+HOUSING_MARGIN = (22.0, 10.0, 16.0)
+SCOPE_N = 4.2
+housings = []
+
+
+def at_angle(a, b, n):
+    return lambda th: (superellipse(th, a, b, n) * math.cos(th), superellipse(th, a, b, n) * math.sin(th))
+
+
+def scope(key, cam, hood_top, hood_side):
+    """The radar scope (the DSCG): a square tube with rounded corners, its pillowed face (the
+    screen; the pod's picture `cam` just behind it) back in a black bezel in its housing,
+    standing HOUSING out of the panel with its keys (the layout's) down either side and the
+    brightness and gain knobs under them; a hood over it."""
+    x, y, w, h = scr[key]
+    mx, mt, mb = HOUSING_MARGIN
+    house = (x - mx, y - mt, w + 2 * mx, h + mt + mb)
+    housings.append(house)
+    hole = (x - 2.0, y - 2.0, w + 4.0, h + 4.0)
+    frame("dark", house, hole, 0.0, HOUSING)
+    plane_box("black", "black", hole, 0.0, 0.001)
+    a, b = w / 2000, h / 2000
+    origin = rect_point(scr[key], 0.0)
+    mesh_object("screen_" + key, tube_mesh("screen_" + key, a, b, "screen_" + key, 0.005, SCOPE_N, rings=7), rect_point(scr[key], HOUSING - 0.006), PANEL.rot, props={"no_shadow": True})
+    mesh_object(cam, quad_mesh(cam, w / 1000, h / 1000, cam), rect_point(scr[key], HOUSING - 0.0085), PANEL.rot, props={"no_shadow": True})
+    # The bezel round the tube's rounded corners, over the housing's hole.
+    inner = at_angle(a + 0.0012, b + 0.0012, SCOPE_N)
+    outer = at_angle(a + 0.0075, b + 0.0075, 12.0)
+    mesh_object("black", bezel_ring("black", "black", inner, outer, HOUSING + 0.004, HOUSING - 0.010, HOUSING - 0.001), origin, PANEL.rot)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p = Vector((sx * (a + 0.0045), -(HOUSING + 0.004), sz * (b + 0.0045)))
+            mesh_object("metal", cylinder_mesh("metal", 0.002, 0.001, "metal", n=KNOB), origin + PANEL.rot @ p, PANEL.rot)
+    # The brightness and gain knobs under the key columns.
+    for bx in (x - mx / 2, x + w + mx / 2):
+        knob(bx, y + h + mb / 2 + 1.0, 0.0055, 0.002, "dark", offset=HOUSING)
+        knob(bx, y + h + mb / 2 + 1.0, 0.0040, 0.008, "metal", offset=HOUSING + 0.002)
+    # The hood: its top standing `hood_top` out over the housing, its sides sloping down to
+    # `hood_side` halfway down the housing (clear of the instruments either side).
+    hx, hy, hw, hh = house
+    plane_box("black", "black", (hx - 5.0, hy - 5.0, hw + 10.0, 5.0), 0.0, hood_top)
+    for bx in (hx - 5.0, hx + hw):
+        p0, p1 = point(bx + 2.5, hy, 0.0), point(bx + 2.5, hy + hh * 0.5, 0.0)
+        n, r_ = PANEL.normal, RIGHT * 0.0025
+        loft("black", "black", [[p0 - r_, p0 - r_ + n * hood_top, p1 - r_ + n * hood_side, p1 - r_], [p0 + r_, p0 + r_ + n * hood_top, p1 + r_ + n * hood_side, p1 + r_]])
+
+
+def on_housing(r):
+    """A layout rectangle on a scope's housing: its keys stand on the housing's face."""
+    u, v = centre(r)
+    return any(hx < u < hx + hw and hy < v < hy + hh for hx, hy, hw, hh in housings)
+
+
+faces = {f["key"]: f["rect"] for f in layout["faces"]}
+if WSO:
+    plates = [
+        ("black", (-270.0, -204.0, 168.0, 160.0)),  # flight instruments, left
+        ("black", (104.0, -204.0, 200.0, 176.0)),  # BDHI, warning scope, antenna, fuel
+        ("black", (-106.0, -34.0, 228.0, 76.0)),  # the lights and keys under the scope
+        ("black", (-268.0, 24.0, 84.0, 58.0)),  # countermeasures
+    ]
+else:
+    plates = [
+        ("black", (-304.0, -228.0, 84.0, 42.0)),  # master caution, threat lights
+        ("black", (216.0, -228.0, 90.0, 22.0)),  # fire lights
+        ("black", (-302.0, -42.0, 236.0, 146.0)),  # the armament panel
+        ("black", (-418.0, -36.0, 48.0, 102.0)),  # gear lights, flaps, brake, autopilot
+        ("black", (-76.0, 112.0, 152.0, 44.0)),  # the keys under the HSI
+        ("black", (264.0, -66.0, 108.0, 74.0)),  # telelight panel
+        ("black", (264.0, 8.0, 120.0, 40.0)),  # countermeasures
+        ("black", (264.0, 72.0, 156.0, 21.0)),  # EMV
+    ]
+for mat, r in plates:
+    panel_box(mat, mat, r, PLATE)
+if WSO:
+    scope("left", "trackcam_left", HOOD, 0.004)
+    tube_screen("adi", scr["adi"], PLATE, 0.009, lip=0.004, height=0.010)
+    round_screen("hsi", scr["hsi"], PLATE)
+    tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
+else:
+    scope("left", "trackcam_left", 0.026, 0.004)
+    tube_screen("adi", scr["adi"], PLATE, 0.012, lip=0.005, height=0.012)
+    round_screen("hsi", scr["hsi"], PLATE)
+    tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
+
+# --- faces and controls
+for f in layout["faces"]:
+    r = f["rect"]
+    off = PLATE
+    key = f["key"]
+    if on_housing(r):
+        off = HOUSING
+    if f["control"] is None:
+        if key.startswith(("Item(Lamp(", "Item(Led(", "Item(Gauge", "LedBars", "Item(GearLights")):
+            # A light or window: a black frame round it.
+            x, y, w, h = r
+            frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), off - 0.001, off + 0.002)
+        face(key, r, off + 0.0005, f["round"])
+        if key.startswith("Item(Dial(") and not f["round"]:
+            # The fuel quantity's and the antenna elevation's black window frames.
+            x, y, w, h = r
+            frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)
+    elif f["kind"] == "osb":
+        control(key, r, BEZEL, f["control"], "osb")
+    else:
+        control(key, r, off, f["control"], f["kind"])
+
+
+# --- dressing: what the layouts do not carry
+def dress(r, rows, mat="black"):
+    """A plate over the layout rectangle r with its fittings in rows from the top: k / K small /
+    large knob, t toggle, b key, w window, s a square lit pushbutton, . nothing."""
+    x, y, w, h = r
+    panel_box(mat, mat, r, PLATE)
+    for i, row in enumerate(rows):
+        v = y + h * (i + 0.5) / len(rows)
+        for j, c in enumerate(row):
+            u = x + w * (j + 0.5) / len(row)
+            if c in "kK":
+                rad, high = (0.006, 0.011) if c == "k" else (0.009, 0.014)
+                knob(u, v, rad + 0.003, 0.002, "dark", offset=PLATE)
+                knob(u, v, rad, high, "metal" if c == "k" else "dark", offset=PLATE + 0.002)
+            elif c == "t":
+                knob(u, v, 0.005, 0.003, "dark", offset=PLATE)
+                knob(u, v - 3.0, 0.0022, 0.016, "metal", offset=PLATE + 0.003)
+            elif c == "b":
+                plane_box("dark", "dark", (u - 6.0, v - 4.5, 12.0, 9.0), PLATE, PLATE + 0.005)
+            elif c == "w":
+                plane_box("tube", "tube", (u - 12.0, v - 5.0, 24.0, 10.0), PLATE, PLATE + 0.002)
+            elif c == "s":
+                plane_box("frame", "frame", (u - 6.0, v - 6.0, 12.0, 12.0), PLATE, PLATE + 0.006)
+
+
+if WSO:
+    # The radar set's controls left and right under the instruments, the Pave Spike's panel low
+    # on the right, the navigation computer low in the middle.
+    dress((-404.0, -30.0, 128.0, 60.0), ["kKk", "ttt"])
+    dress((-170.0, 30.0, 62.0, 150.0), ["K", "k", "tt", "k"])
+    dress((-100.0, 46.0, 216.0, 134.0), ["wwww", "kKKk", "bbbbbb", "tttt"])
+    dress((130.0, -20.0, 270.0, 200.0), ["sssss", "KkkkK", "tttttt", "ww.ww", "kkkk"])
+    dress((-404.0, 40.0, 130.0, 140.0), ["kk", "tTt", "ww", "kKk"])
+else:
+    # The armament panel's knobs: the weapon selector and the delivery mode knob, the interval
+    # and quantity counters, the arming switches; the panels round the gear handle, the lighting
+    # and the IFF knobs under the fuel quantity, the radar warning receiver's controls beside
+    # it; the navigation function panel low on the left.
+    for u in (-138.0, -94.0):
+        knob(u, 24.0, 0.012, 0.004, "dark", offset=PLATE)
+        knob(u, 24.0, 0.009, 0.016, "metal", offset=PLATE + 0.004)
+    for u in (-290.0, -258.0, -226.0, -194.0, -162.0, -130.0, -98.0):
+        knob(u, 56.0, 0.005, 0.003, "dark", offset=PLATE)
+        knob(u, 53.0, 0.0022, 0.016, "metal", offset=PLATE + 0.003)
+    for u in (-262.0, -206.0, -150.0):
+        plane_box("tube", "tube", (u, 78.0, 30.0, 14.0), PLATE, PLATE + 0.002)
+    dress((-302.0, 110.0, 220.0, 96.0), ["kKk.K", "tttt", "ww.ww"])
+    dress((-418.0, 70.0, 100.0, 136.0), ["k", "tt", "K", "tt"])
+    dress((90.0, -36.0, 66.0, 60.0), ["k", "tt"])
+    dress((90.0, 32.0, 68.0, 174.0), ["kk", "tt", "K", "ww", "tt"])
+    dress((268.0, 100.0, 150.0, 106.0), ["kKk", "tttt", "ww", "kk"])
+    dress((-76.0, 160.0, 152.0, 50.0), ["kKKk", "tttt"])
+    dress((-84.0, 10.0, 26.0, 96.0), ["k", "t", "k"])
+
+# --- the kept parts
+# Seats: the cushion's top at SEAT_TOP under each eye, on a pedestal from the floor, the
+# Martin-Baker's headbox over the back with the face curtain's handle on it; the other seat a
+# copy without the handle's control.
+seat = [o for o in old if o.name.startswith(SEAT)]
+bpy.context.view_layer.update()
+cushion = min((o for o in seat if o.name.startswith("cushion_")), key=lambda o: o.location.z)
+cushion_top = max((cushion.matrix_world @ v.co).z for v in cushion.data.vertices)
+for o in seat:
+    o.location.z += SEAT_TOP - cushion_top
+bpy.context.view_layer.update()
+bottom = min((o.matrix_world @ v.co).z for o in seat if o.type == "MESH" for v in o.data.vertices)
+back_top = max((o.matrix_world @ v.co).z for o in seat if o.type == "MESH" for v in o.data.vertices)
+to_other = Vector((OTHER_EYE[0] - EYE[0], EYE[1] - OTHER_EYE[1], OTHER_EYE[2] - EYE[2]))
+floors = {EYE: FLOOR, OTHER_EYE: PILOT_FLOOR if WSO else WSO_FLOOR}
+coloured("curtain", "yellow", (0.62, 0.42, 0.02), 0.6)
+for shift, eye in ((Vector((0.0, 0.0, 0.0)), EYE), (to_other, OTHER_EYE)):
+    floor_z = floors[eye] - EYE[2]
+    box("dark", "dark", Vector((shift.x, shift.y - 0.06, (bottom + shift.z + floor_z) / 2)), (0.34, 0.30, bottom + shift.z - floor_z))
+    hw_, front_, deep_, top_ = HEADBOX
+    lo_ = back_top - 0.03
+    box("seat", "seat", shift + Vector((0.0, front_ - deep_ / 2, (lo_ + top_) / 2)), (2 * hw_, deep_, top_ - lo_))
+    box("cushion", "cushion", shift + Vector((0.0, front_ + 0.008, (lo_ + top_) / 2 - 0.01)), (2 * hw_ - 0.05, 0.016, top_ - lo_ - 0.05))
+    # The face curtain's handle: a yellow loop over the headbox's front edge, black stripes.
+    for sx in (-1, 1):
+        rod("curtain", shift + Vector((sx * 0.06, front_ - 0.01, top_)), shift + Vector((sx * 0.06, front_ + 0.015, top_ + 0.03)), 0.008, "curtain", n=6)
+    rod("curtain", shift + Vector((-0.06, front_ + 0.015, top_ + 0.03)), shift + Vector((0.06, front_ + 0.015, top_ + 0.03)), 0.009, "curtain", n=6)
+    for k in (-0.04, 0.0, 0.04):
+        rod("black", shift + Vector((k - 0.006, front_ + 0.015, top_ + 0.03)), shift + Vector((k + 0.006, front_ + 0.015, top_ + 0.03)), 0.0095, "black", n=6)
+
+
+def copy_of(o, loc):
+    """A copy of a mesh object (sharing its mesh) under the root at loc."""
+    c = o.copy()
+    bpy.context.scene.collection.objects.link(c)
+    c.parent = root
+    c.location = loc
+    return c
+
+
+for o in seat:
+    if o.type == "MESH":
+        copy_of(o, o.location + to_other)
+handle = objs["control_Action_Eject_"]
+for m in handle.children:
+    for part in m.children:
+        copy_of(part, handle.location + m.location + part.location + to_other)
+
+# The centre sticks: the pilot's is the `stick` in his cockpit (pivot on the floor on the centre
+# line, the grip raised on a shaft), the back seat's a still copy (in his cockpit both stand
+# still and the hand controller is the `stick`); a boot at each one's foot.
+stick = objs["stick"]
+pivots = {eye: C(0.0, STICK_S[eye], (PILOT_FLOOR if eye == PILOT_EYE else WSO_FLOOR) + 0.01) for eye in (PILOT_EYE, WSO_EYE)}
+pivot = pivots[EYE]
+stick.location = pivot
+for c in stick.children:
+    c.location.z += STICK_RAISE
+stick["grip"] = float(stick["grip"]) + STICK_RAISE
+rod("metal", (0, 0, 0), (0, 0, STICK_RAISE + 0.02), 0.011, "metal", stick)
+for c in stick.children:
+    copy_of(c, pivots[OTHER_EYE] + c.location)
+if WSO:
+    for c in list(stick.children):
+        copy_of(c, pivot + c.location)
+        drop(c)
+    stick.location = HC_PIVOT
+    for o in hc_parts:
+        o.parent = stick
+        o.location = o.location - HC_PIVOT
+    stick["grip"] = HC_GRIP
+    stick["tilt"] = True
+for p in pivots.values():
+    rod("rubber", p, p + Vector((0, 0, 0.06)), 0.04, "rubber")
+    box("dark", "dark", p + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))
+
+throttle = objs["throttle"]
+full = objs["throttle_full"]
+# Throttle: the two engines' levers swinging together about a pivot sunk in the seat's left
+# console, up through the slots of the quadrant's cover; a grip on each (a rounded body lying
+# along the hand, nose up, on the lever under its aft end), the speed brake switch and the
+# microphone button on the inboard one, the flap and lights switches' bumps on the outboard
+# one. Built upright in millimetres (x inboard, y forward, z up the levers, the hand's place at
+# the origin), then leant aft to idle about the pivot.
+for c in list(throttle.children):
+    drop(c)
+throttle.location = C(*THROTTLE)
+full.location = throttle.location + Vector((0.0, THROTTLE_TRAVEL, 0.0))
+top_c = CONSOLE[4]
+up = THROTTLE[2] - top_c + THROTTLE_PIVOT
+tpivot = Vector((0.0, THROTTLE_TRAVEL / 2, -up))
+swing = math.atan2(THROTTLE_TRAVEL / 2, up)
+arm = math.hypot(THROTTLE_TRAVEL / 2, up)
+empty("throttle_pivot", throttle.location + tpivot, props={"anchor": "throttle_pivot"})
+IDLE = Matrix.Translation(tpivot) @ Matrix.Rotation(swing, 4, "X") @ Matrix.Translation((0.0, 0.0, arm)) @ Matrix.Scale(0.001, 4)
+
+
+def part(name, me, m=Matrix.Identity(4), smooth=False):
+    """A throttle part from its mesh in the upright frame (mm), moved by m first."""
+    me.transform(IDLE @ m)
+    for pl in me.polygons:
+        pl.use_smooth = smooth
+    return mesh_object(name, me, (0, 0, 0), parent=throttle)
+
+
+def hull(points):
+    """The convex hull of points in a plane, anticlockwise."""
+    pts = sorted(set(points))
+
+    def half(seq):
+        h = []
+        for q in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(q)
+        return h[:-1]
+
+    return half(pts) + half(pts[::-1])
+
+
+GRIP_RISE = math.radians(25.0)
+GRIP_LONG = 56.0
+along = Vector((math.cos(GRIP_RISE), math.sin(GRIP_RISE)))
+below = Vector((along.y, -along.x))
+aft, nose = -along * GRIP_LONG / 2, along * GRIP_LONG / 2
+lobes = [(aft, 20.0), (nose, 13.0), (-below * 7.0 - along * 7.0, 20.0)]
+side_view = hull([
+    (round(c.x + r * math.cos(2 * math.pi * i / 20), 2), round(c.y + r * math.sin(2 * math.pi * i / 20), 2))
+    for c, r in lobes for i in range(20)
+])
+GRIP_HALF = {-1: 16.0, 1: 19.0}
+GRIP_GAP = 3.0
+
+
+def yz(p, x=0.0):
+    return Vector((x, p.x, p.y))
+
+
+def lathe(name, mat, c, d, steps, n=KNOB):
+    """A round part standing on c along d: (radius, height) steps, closed on top."""
+    bm = bmesh.new()
+    rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+    rings = []
+    for r, h in steps:
+        rings.append([bm.verts.new(c + rot @ Vector((r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), h))) for i in range(n)])
+    for a_, b_ in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a_[i], a_[j], b_[j], b_[i]))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return part(name, finish(name, bm, mat))
+
+
+def slab(name, mat, c, x_axis, y_axis, size):
+    """A box at c: `size` along x_axis, y_axis and their normal (standing on c along it)."""
+    z_axis = x_axis.cross(y_axis).normalized()
+    m = Matrix((x_axis.normalized(), z_axis.cross(x_axis).normalized(), z_axis)).transposed().to_4x4()
+    me = box_mesh(name, size, mat, (0.0, 0.0, size[2] / 2))
+    return part(name, me, Matrix.Translation(c) @ m)
+
+
+# The F-4's grips are black.
+coloured("throttle_grip", "panel_grey", (0.02, 0.02, 0.022), 0.6)
+INBOARD, AHEAD, UPWARD = Vector((1, 0, 0)), yz(along), yz(-below)
+for sx in (-1, 1):
+    cx = sx * LEVER_X * 1000
+    gh = GRIP_HALF[sx]
+    gx = sx * (GRIP_GAP + gh)
+    bm = bmesh.new()
+    rings = []
+    for x, k in ((-gh, 0.80), (-gh + 2.5, 0.94), (-gh + 7.0, 1.0), (gh - 7.0, 1.0), (gh - 2.5, 0.94), (gh, 0.80)):
+        rings.append([bm.verts.new((gx + x, y * k, z * k)) for y, z in side_view])
+    n = len(side_view)
+    for a_, b_ in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a_[i], a_[j], b_[j], b_[i]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    part("throttle_grip", finish("throttle_grip", bm, "throttle_grip"), smooth=True)
+    # Its lever: a blade from the pivot up into the grip's aft end.
+    foot, head = Vector((cx, 0.0, -arm * 1000)), yz(aft + below * 6.0, cx)
+    d = (head - foot).normalized()
+    me = box_mesh("throttle_lever", (7.0, 20.0, (head - foot).length), "metal", (0.0, 0.0, (head - foot).length / 2))
+    part("throttle_lever", me, Matrix.Translation(foot) @ Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4())
+    # A button under the fingers on the grip's lower edge ahead.
+    at_ = yz(along * 6.0 + below * 15.0, gx)
+    lathe("throttle_button", "dark", at_, yz(below), [(6.0, 0.0), (6.0, 5.0), (4.0, 5.0), (4.0, 8.0)])
+face_x = (GRIP_GAP + 2 * GRIP_HALF[1]) * 0.999
+# The microphone button and the speed brake switch on the inboard grip's inboard face.
+lathe("throttle_mic", "metal", yz(nose - along * 4.0, face_x), INBOARD, [(8.0, 0.0), (8.0, 1.5), (5.5, 2.0), (5.0, 6.0)], n=10)
+mid = yz(aft * 0.4, face_x)
+slab("throttle_brake", "metal", mid, AHEAD, UPWARD, (14.0, 9.0, 6.0))
+# The outboard grip's switches: the flaps' bump and the lights' toggle on its outboard face.
+out_ = yz(nose - along * 6.0, -(GRIP_GAP + 2 * GRIP_HALF[-1]) * 0.999)
+lathe("throttle_toggle", "dark", out_, -INBOARD, [(6.0, 0.0), (6.0, 3.0), (4.0, 3.5)])
+lathe("throttle_toggle", "metal", out_ - INBOARD * 3.0, -INBOARD + AHEAD * 0.35, [(1.8, 0.0), (2.2, 12.0)], n=6)
+part("throttle_axle", cylinder_mesh("throttle_axle", 8.0, 2000 * QUADRANT[0], "metal", axis="Z", n=10),
+     Matrix.Translation((-1000 * QUADRANT[0], 0.0, -arm * 1000)) @ Matrix.Rotation(math.radians(90.0), 4, "Y"))
+cover = top_c - QUADRANT_SUNK
+cross = []
+for t_ in (0.0, 1.0):
+    rot = Matrix.Rotation(swing * (1.0 - 2.0 * t_), 3, "X")
+    a_ = rot @ Vector((0.0, 0.0, 0.0))
+    b_ = rot @ ((yz(aft + below * 6.0) / 1000) + Vector((0.0, 0.0, arm)))
+    k = (THROTTLE_PIVOT - QUADRANT_SUNK) / (b_.z - a_.z)
+    cross.append((a_ + (b_ - a_) * k).y)
+pivot_s = THROTTLE[1] - THROTTLE_TRAVEL / 2
+slot0, slot1 = pivot_s - max(cross) - 0.022, pivot_s - min(cross) + 0.022
+qx0, qx1 = THROTTLE[0] - QUADRANT[0], THROTTLE[0] + QUADRANT[0]
+edges = [qx0, THROTTLE[0] - LEVER_X - SLOT / 2, THROTTLE[0] - LEVER_X + SLOT / 2,
+         THROTTLE[0] + LEVER_X - SLOT / 2, THROTTLE[0] + LEVER_X + SLOT / 2, qx1]
+for x0, x1 in zip(edges[::2], edges[1::2]):
+    cbox("black", (x0, x1), (QUADRANT[1], QUADRANT[2]), (cover - 0.003, cover))
+for s0_, s1_ in ((QUADRANT[1], slot0), (slot1, QUADRANT[2])):
+    cbox("black", (qx0, qx1), (s0_, s1_), (cover - 0.003, cover))
+cbox("black", (qx0 + 0.001, qx1 - 0.001), (QUADRANT[1] + 0.001, QUADRANT[2] - 0.001), (top_c - THROTTLE_PIVOT - 0.04, top_c - THROTTLE_PIVOT - 0.038))
+print(f"throttle: swing {math.degrees(2 * swing):.1f} deg on a {arm:.3f} m arm, slots s {slot0:.3f}..{slot1:.3f}")
+
+# The gear handle on the pilot's panel between the gear lights and the armament panel (the back
+# seat has none).
+gear = objs["control_Action_Gear_.001"]
+if WSO:
+    drop(gear)
+else:
+    gear.location = point(-345.0, -10.0, 0.0)
+    gear.rotation_mode = "QUATERNION"
+    gear.rotation_quaternion = PANEL.rot
+    panel_box("black", "black", (-368.0, -44.0, 46.0, 96.0), PLATE - 0.001)
+
+# The lead computing sight on the pilot's glare shield: its head (a box on the shield, a knob on
+# its back face), the combiner glass (the pilot's cockpit's HUD glass; from the back seat the
+# head only) between two thin arms up its sides.
+hud = next(o for n, o in objs.items() if n.startswith("hud_glass"))
+hud_y = C(0, PILOT_EYE[1], 0).y + HUD_Y
+hud_z = PILOT_EYE[2] - EYE[2]
+half_x, glass_lo, glass_hi = HUD_GLASS
+
+
+def hud_outline():
+    """The combiner's outline (x, z) anticlockwise from the lower left as the pilot sees it: a
+    plate with its top corners clipped."""
+    lo_z, hi_z = hud_z + glass_lo, hud_z + glass_hi
+    cx, cz = half_x * HUD_CLIP[0], (hi_z - lo_z) * HUD_CLIP[1]
+    return [(-half_x, lo_z), (half_x, lo_z), (half_x, hi_z - cz), (half_x - cx, hi_z), (-half_x + cx, hi_z), (-half_x, hi_z - cz)]
+
+
+if WSO:
+    drop(hud)
+else:
+    me = hud.data
+    xs_ = [v.co.x for v in me.vertices]
+    zs_ = [v.co.z for v in me.vertices]
+    uvs = me.uv_layers.active.data if me.uv_layers.active else None
+    corner = {}
+    for l in me.loops if uvs else ():
+        co = me.vertices[l.vertex_index].co
+        corner[(co.x > (min(xs_) + max(xs_)) / 2, co.z > (min(zs_) + max(zs_)) / 2)] = uvs[l.index].uv.copy()
+    facing = sum((pl.normal.y for pl in me.polygons), 0.0)
+
+    def hud_uv(x, z):
+        tx = (x + half_x) / (2 * half_x)
+        tz = (z - hud_z - glass_lo) / (glass_hi - glass_lo)
+        low = corner[(False, False)].lerp(corner[(True, False)], tx)
+        high = corner[(False, True)].lerp(corner[(True, True)], tx)
+        return low.lerp(high, tz)
+
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, hud_y, z)) for x, z in hud_outline()]
+    face_ = bm.faces.new(vs)
+    face_.normal_update()
+    if face_.normal.y * facing < 0.0:
+        face_.normal_flip()
+    if uvs:
+        uv = bm.loops.layers.uv.new()
+        for l in face_.loops:
+            l[uv].uv = hud_uv(l.vert.co.x, l.vert.co.z)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    new = bpy.data.meshes.new(me.name)
+    bm.to_mesh(new)
+    bm.free()
+    for m in me.materials:
+        new.materials.append(m)
+    hud.location = (0.0, 0.0, 0.0)
+    hud.data = new
+sx_, s0_, s1_, head_top = SIGHT
+shield_top = max(shade_z(0.0, C(0, s, 0).y) for s in (s0_, s1_)) + EYE[2]
+# The head: its back face sloping towards the pilot from the top down to the shield, the front
+# one up from the shield's middle; a little narrower at the top.
+low_ = shield_top - 0.01
+head = []
+for x_, k_ in ((-sx_, 0.88), (-sx_ * 0.94, 1.0), (sx_ * 0.94, 1.0), (sx_, 0.88)):
+    head.append([C(x_ * k_, s0_ + 0.015, head_top - 0.004 * (1.0 - k_)), C(x_ * k_, s1_ - 0.045, head_top - 0.004 * (1.0 - k_)),
+                 C(x_, s1_, low_ + 0.02), C(x_, s1_, low_), C(x_, s0_, low_), C(x_ * k_, s0_, head_top - 0.02)])
+loft("hud_box", "hud_box", head)
+# Its reticle lamp's lens in its top under the glass, the reticle's knobs on its sloping back.
+cbox("dark", (-0.042, 0.042), (s0_ + 0.02, PILOT_EYE[1] - HUD_Y - 0.004), (head_top - 0.001, head_top + 0.002))
+back_n = (C(0, s1_, low_ + 0.02) - C(0, s1_ - 0.045, head_top)).cross(Vector((1, 0, 0))).normalized()
+if back_n.y > 0:
+    back_n = -back_n
+for kx, kz in ((-0.032, 0.55), (0.032, 0.55), (0.0, 0.35)):
+    p = C(kx, s1_ - 0.045 * kz, low_ + 0.02 + (head_top - low_ - 0.02) * kz)
+    rot_ = Vector((0, -1, 0)).rotation_difference(back_n)
+    mesh_object("dark", cylinder_mesh("dark", 0.0065 if kx else 0.005, 0.009, "dark", n=KNOB), p, rot_)
+post_x = half_x + HUD_BAR / 2
+for sx in (-1, 1):
+    top = hud_z + glass_hi - (glass_hi - glass_lo) * HUD_CLIP[1]
+    rod("frame", (sx * post_x, hud_y, C(0, 0, head_top).z - 0.004), (sx * post_x, hud_y, top), HUD_BAR / 2, "frame", n=6)
+# The approach indexer left of the sight on a stalk (the pilot's only).
+for o in [o for n, o in objs.items() if n.startswith("approach")]:
+    if WSO:
+        drop(o)
+        continue
+    at = Vector((-(sx_ + 0.055), hud_y + 0.01, 0.0))
+    at.z = shade_z(at.x, at.y) + 0.05
+    o.location = at
+    box("dark", "dark", at + Vector((0, 0.007, 0)), (0.028, 0.010, 0.068))
+    box("dark", "dark", at + Vector((0, 0.007, -0.042)), (0.010, 0.010, 0.02))
+# Flood lamps: either side behind the head, one under the shield's lip over the panel.
+objs["lamp"].location = Vector((-0.25, -0.05, -0.12))
+objs["lamp.001"].location = Vector((0.25, -0.05, -0.12))
+objs["lamp.002"].location = point(0.0, -150.0, 0.14)
+
+bpy.data.orphans_purge(do_recursive=True)
+bpy.context.view_layer.update()
+print(f"seat {'wso' if WSO else 'pilot'}: stick grip {stick['grip']:.3f} m at {tuple(round(c, 3) for c in stick.location)}; "
+      f"pilot panel top s {PP.cabin(0.0, PILOT_TOP)} bottom s {low_s:.3f} z {low_z:.3f}; WSO panel top {WP.cabin(0.0, WSO_TOP)} bottom {w_low_s:.3f} {w_low_z:.3f}; "
+      f"HUD y {hud_y:.3f}, shield {shield_top:.3f}, glass top {glass_z(PILOT_EYE[1] - HUD_Y, 0.0):.3f}")
+bpy.ops.wm.save_as_mainfile(filepath=out)
+print("built", out, "objects", len(bpy.data.objects))

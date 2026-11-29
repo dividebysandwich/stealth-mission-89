@@ -1,0 +1,954 @@
+{
+  "faces": [
+    {
+      "control": "Action(MasterCaution)",
+      "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
+      "kind": "cap",
+      "rect": [
+        -300.0,
+        -224.0,
+        44.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Stall, None))",
+      "kind": null,
+      "rect": [
+        -252.0,
+        -224.0,
+        28.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Trak, Some(\"TRACK\")))",
+      "kind": null,
+      "rect": [
+        -300.0,
+        -205.0,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Ir, None))",
+      "kind": null,
+      "rect": [
+        -276.0,
+        -205.0,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Rad, Some(\"LAUNCH\")))",
+      "kind": null,
+      "rect": [
+        -252.0,
+        -205.0,
+        28.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(AoaUnits))",
+      "kind": null,
+      "rect": [
+        -296.0,
+        -186.0,
+        66.0,
+        66.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Mach))",
+      "kind": null,
+      "rect": [
+        -178.0,
+        -212.0,
+        90.0,
+        90.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Clock))",
+      "kind": null,
+      "rect": [
+        -222.0,
+        -110.0,
+        54.0,
+        54.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(GMeter))",
+      "kind": null,
+      "rect": [
+        -150.0,
+        -110.0,
+        58.0,
+        58.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"L\\nOUTBD\", 47, 38))",
+      "kind": null,
+      "rect": [
+        -298.0,
+        -36.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"L\\nINBD\", 47, 38))",
+      "kind": null,
+      "rect": [
+        -252.0,
+        -36.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CTR\", 47, 38))",
+      "kind": null,
+      "rect": [
+        -206.0,
+        -36.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"R\\nINBD\", 47, 38))",
+      "kind": null,
+      "rect": [
+        -160.0,
+        -36.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"R\\nOUTBD\", 47, 38))",
+      "kind": null,
+      "rect": [
+        -114.0,
+        -36.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MASTER\\nARM\", 15, 38))",
+      "kind": null,
+      "rect": [
+        -298.0,
+        -12.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(SelectWeapon)",
+      "key": "Item(Label(\"WPN\\nSEL\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -252.0,
+        -12.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(DesignateTarget)",
+      "key": "Button(Lock, None)",
+      "kind": "cap",
+      "rect": [
+        -206.0,
+        -12.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(NearestTarget)",
+      "key": "Item(Label(\"NEAR\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -160.0,
+        -12.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(ClearTarget)",
+      "key": "Item(Label(\"UNLK\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -114.0,
+        -12.0,
+        40.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "HudMode(0)",
+      "key": "Button(Nav, Some(\"NAV\"))",
+      "kind": "cap",
+      "rect": [
+        -298.0,
+        12.0,
+        40.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "HudMode(1)",
+      "key": "Button(Air, Some(\"A/A\"))",
+      "kind": "cap",
+      "rect": [
+        -252.0,
+        12.0,
+        40.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "HudMode(2)",
+      "key": "Button(Gnd, Some(\"A/G\"))",
+      "kind": "cap",
+      "rect": [
+        -206.0,
+        12.0,
+        40.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(GearLights)",
+      "kind": null,
+      "rect": [
+        -414.0,
+        -30.0,
+        40.0,
+        32.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flaps)",
+      "key": "Button(Flaps, None)",
+      "kind": "cap",
+      "rect": [
+        -413.0,
+        10.0,
+        38.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Brakes)",
+      "key": "Button(Brake, None)",
+      "kind": "cap",
+      "rect": [
+        -413.0,
+        28.0,
+        38.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Autopilot)",
+      "key": "Button(Auto, None)",
+      "kind": "cap",
+      "rect": [
+        -413.0,
+        46.0,
+        38.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Ils)",
+      "key": "Item(Label(\"ILS\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -70.0,
+        118.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudDeclutter)",
+      "key": "Item(Label(\"DCLT\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -34.0,
+        118.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Nvg)",
+      "key": "Item(Label(\"NVG\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        2.0,
+        118.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(MissionOrders)",
+      "key": "Item(Label(\"ORD\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        38.0,
+        118.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -70.0,
+        136.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Volume)",
+      "key": "Item(Label(\"VOL\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -34.0,
+        136.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(SelectWaypoint)",
+      "key": "Item(Label(\"STPT\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        2.0,
+        136.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "TimeToggle",
+      "key": "Item(Label(\"TIME\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        38.0,
+        136.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fire, Some(\"FIRE\")))",
+      "kind": null,
+      "rect": [
+        220.0,
+        -224.0,
+        34.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Eng, Some(\"ENGINE\")))",
+      "kind": null,
+      "rect": [
+        258.0,
+        -224.0,
+        44.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Altimeter))",
+      "kind": null,
+      "rect": [
+        88.0,
+        -212.0,
+        90.0,
+        90.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Climb))",
+      "kind": null,
+      "rect": [
+        88.0,
+        -110.0,
+        66.0,
+        66.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngRpm(0)))",
+      "kind": null,
+      "rect": [
+        166.0,
+        -114.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngEgt(0)))",
+      "kind": null,
+      "rect": [
+        166.0,
+        -68.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngFlow(0)))",
+      "kind": null,
+      "rect": [
+        166.0,
+        -22.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngNozzle(0)))",
+      "kind": null,
+      "rect": [
+        166.0,
+        24.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngRpm(1)))",
+      "kind": null,
+      "rect": [
+        214.0,
+        -114.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngEgt(1)))",
+      "kind": null,
+      "rect": [
+        214.0,
+        -68.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngFlow(1)))",
+      "kind": null,
+      "rect": [
+        214.0,
+        -22.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngNozzle(1)))",
+      "kind": null,
+      "rect": [
+        214.0,
+        24.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Oil))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -114.0,
+        44.0,
+        44.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fuel, None))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -62.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Bd, None))",
+      "kind": null,
+      "rect": [
+        302.0,
+        -62.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Av, None))",
+      "kind": null,
+      "rect": [
+        336.0,
+        -62.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Jam, None))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -45.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fc, Some(\"FLT\\nCONT\")))",
+      "kind": null,
+      "rect": [
+        302.0,
+        -45.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(LowFuel, Some(\"LOW\\nFUEL\")))",
+      "kind": null,
+      "rect": [
+        336.0,
+        -45.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Blank, None))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -28.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"HYD\\nPRESS\", 16, 43))",
+      "kind": null,
+      "rect": [
+        302.0,
+        -28.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"OXY\\nLOW\", 16, 43))",
+      "kind": null,
+      "rect": [
+        336.0,
+        -28.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"GEN\\nOUT\", 16, 43))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -11.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CANOPY\", 16, 43))",
+      "kind": null,
+      "rect": [
+        302.0,
+        -11.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"BLEED\\nAIR\", 16, 43))",
+      "kind": null,
+      "rect": [
+        336.0,
+        -11.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Chaff)",
+      "key": "Item(Label(\"CHAFF\", 47, 38))",
+      "kind": "cap",
+      "rect": [
+        268.0,
+        12.0,
+        30.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Led(Chaff))",
+      "kind": null,
+      "rect": [
+        301.0,
+        12.0,
+        20.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(ChaffAct, None))",
+      "kind": null,
+      "rect": [
+        324.0,
+        12.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flare)",
+      "key": "Item(Label(\"FLARE\", 47, 38))",
+      "kind": "cap",
+      "rect": [
+        268.0,
+        29.0,
+        30.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Led(Flares))",
+      "kind": null,
+      "rect": [
+        301.0,
+        29.0,
+        20.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(FlareAct, None))",
+      "kind": null,
+      "rect": [
+        324.0,
+        29.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Ecm)",
+      "key": "Button(Ecm, None)",
+      "kind": "cap",
+      "rect": [
+        346.0,
+        12.0,
+        34.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"EGR\\nEAR\", 47, 33))",
+      "kind": null,
+      "rect": [
+        268.0,
+        76.0,
+        20.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "LedBars",
+      "kind": null,
+      "rect": [
+        290.0,
+        76.0,
+        84.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"EMV\", 47, 33))",
+      "kind": null,
+      "rect": [
+        376.0,
+        76.0,
+        20.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(EmvWarn, None))",
+      "kind": null,
+      "rect": [
+        398.0,
+        76.0,
+        18.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(FuelQuantity))",
+      "kind": null,
+      "rect": [
+        166.0,
+        82.0,
+        92.0,
+        92.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Mfd(Format(Left, Fcr))",
+      "key": "Item(Label(\"A/A\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -80.0,
+        -196.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Mfd(Format(Left, Gm))",
+      "key": "Item(Label(\"MAP\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -80.0,
+        -174.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Mfd(Format(Left, Tgp))",
+      "key": "Item(Label(\"TV\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -80.0,
+        -152.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Zoom)",
+      "key": "Item(Label(\"RNG\\n+\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        64.0,
+        -196.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Unzoom)",
+      "key": "Item(Label(\"RNG\\n-\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        64.0,
+        -174.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Mfd(RadarStandby)",
+      "key": "Item(Label(\"STBY\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        64.0,
+        -152.0,
+        16.0,
+        13.0
+      ],
+      "round": false
+    }
+  ],
+  "screens": {
+    "adi": [
+      -50.0,
+      -86.0,
+      100.0,
+      100.0
+    ],
+    "hsi": [
+      -42.0,
+      22.0,
+      84.0,
+      84.0
+    ],
+    "left": [
+      -60.0,
+      -200.0,
+      120.0,
+      93.5064926147461
+    ],
+    "rwr": [
+      214.0,
+      -198.0,
+      72.0,
+      72.0
+    ]
+  }
+}

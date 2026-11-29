@@ -408,6 +408,8 @@ fn no_glass_corner(style: PanelStyle) -> Vec3 {
         PanelStyle::TornadoWso => Vec3::new(0.06, -0.125, -0.64),
         // The F-111's right seat: over the glare shield.
         PanelStyle::F111Wso => Vec3::new(0.06, -0.085, -0.62),
+        // The F-4E's back seat: over his radar scope's hood, under the front seat's headrest.
+        PanelStyle::F4eWso => Vec3::new(0.06, -0.12, -0.50),
         _ => NO_GLASS_CORNER,
     }
 }
