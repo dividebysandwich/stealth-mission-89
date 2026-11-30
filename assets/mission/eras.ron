@@ -12,7 +12,9 @@
 //   fighters' radar and infrared missiles, the ground air defence (eras.rs `AIR_DEFENCE`),
 //   the garrisons' and convoys' (tank, infantry fighting vehicle) (eras.rs `GARRISON`; none:
 //   the classic ones); `ciws`: the carriers' Phalanx mounts.
-// Every unit named must be in service in the era (units.ron `from`/`to`, eras.rs tests).
+// Every unit named must be in service in the era and on its date (units.ron `from`/`to`, eras.rs
+// tests), but for the stand-ins where the era has no type of its own the game has (the C-5 for
+// the C-130s and C-141s before 1970, the Mi-8 for the Mi-4s before 1967).
 (
     theaters: {
         "libya": (
@@ -107,24 +109,25 @@
                     date: (8, 21, 1968),
                     flights: [
                         ("tu95", "none"), ("mig21", "aa2"), ("mig21", "aa2"), ("mig21", "aa2"),
-                        ("mig25", "aa6"), ("mig25", "aa6"), ("mig17", "none"), ("mig21", "aa2"),
-                        ("mig23", "aa2"),
+                        ("mig21", "aa2"), ("mig21", "aa2"), ("mig17", "none"), ("mig21", "aa2"),
+                        ("mig19", "aa2"),
                         ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
                         ("f4e_blue", "none"),
                     ],
-                    sams: {"sa10": ["sa2", "sa3"], "sa11": ["sa6"], "sa13": ["sa6"], "oth": ["none"]},
+                    sams: {"sa10": ["sa2", "sa3"], "sa11": ["sa6"], "sa13": ["sa6"], "sa8": ["sa6"],
+                        "san5": ["san4"], "oth": ["none"]},
                     swap: {"a50": "tu95", "mig29": "mig21"},
                     roster: (
-                        red: (fighter: ["mig21", "mig19", "mig17", "mig23"],
-                            strike: ["il28", "mig17", "mig21"], recon: ["mig25"],
+                        red: (fighter: ["mig21", "mig19", "mig17"],
+                            strike: ["il28", "mig17", "mig21"], recon: ["mig21"],
                             helicopter: ["mi8"], cargo: ["tu95"],
                             radar_missile: "aa2", ir_missile: "aa2", manpads: "sa7",
                             air_defence: ["Zsu", "S60", "Zsu572", "Manpads", "Ks19"],
                             garrison: ("T55", "Btr60")),
-                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "ef111"],
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue"],
                             recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
                             radar_missile: "aim7", ir_missile: "aim9", manpads: "redeye",
-                            air_defence: ["M163", "Hawk", "Manpads"],
+                            air_defence: ["Hawk", "Manpads"],
                             garrison: ("M48", "M113")),
                         ciws: false,
                     ),
@@ -165,7 +168,7 @@
                         ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
                         ("f4e_blue", "none"),
                     ],
-                    sams: {"sa5": ["sa2"]},
+                    sams: {"sa5": ["sa2"], "san5": ["san4"]},
                     swap: {"a50": "tu95", "mig29": "mig21"},
                     roster: (
                         red: (fighter: ["mig21", "mig17", "mig19"], strike: ["il28", "mig17"],
@@ -173,7 +176,7 @@
                             radar_missile: "aa2", ir_missile: "aa2", manpads: "sa7",
                             air_defence: ["S60", "Zsu572", "Zsu", "Manpads", "Ks19"],
                             garrison: ("T55", "Btr60")),
-                        blue: (fighter: ["f4e_blue", "f14_blue"], strike: ["a6", "f4e_blue", "ef111"],
+                        blue: (fighter: ["f4e_blue"], strike: ["a6", "f4e_blue", "ef111"],
                             recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
                             radar_missile: "aim7", ir_missile: "aim9", manpads: "redeye",
                             air_defence: ["M163", "Hawk", "Manpads"],
@@ -248,7 +251,7 @@
                     roster: (
                         red: (fighter: ["mig29", "mig25", "f1", "mig23", "mig21"],
                             strike: ["su22", "su25", "su24"], recon: ["mig25"], helicopter: ["mi8", "mi24"],
-                            cargo: ["an72"], radar_missile: "aa7", ir_missile: "aa8", manpads: "sa24",
+                            cargo: ["an72"], radar_missile: "aa7", ir_missile: "aa8", manpads: "sa14",
                             air_defence: ["Zsu", "S60", "Zsu572", "Manpads"],
                             garrison: ("T72", "Bmp2")),
                         blue: (fighter: ["f15", "f16", "fa18e"], strike: ["f16", "fa18e"],
@@ -263,7 +266,7 @@
         "cuba": (
             native: ColdWar,
             eras: {
-                // The missile crisis.
+                // The missile crisis. No MANPADS yet; the cruisers' SAM is the naval SA-2.
                 Vietnam: (
                     date: (10, 27, 1962),
                     flights: [
@@ -272,18 +275,18 @@
                         ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
                         ("f4e_blue", "none"),
                     ],
-                    sams: {"sa5": ["sa2"], "san5": ["san4"]},
+                    sams: {"sa5": ["sa2"], "san5": ["sa2"], "san4": ["sa2"]},
                     swap: {"a50": "tu95", "mig29": "mig21"},
                     roster: (
                         red: (fighter: ["mig21", "mig17", "mig19"], strike: ["il28", "mig17"],
                             recon: ["mig21"], helicopter: ["mi8"], cargo: ["tu95"],
-                            radar_missile: "aa2", ir_missile: "aa2", manpads: "sa7",
-                            air_defence: ["S60", "Zsu572", "Zsu", "Manpads", "Ks19"],
+                            radar_missile: "aa2", ir_missile: "aa2",
+                            air_defence: ["S60", "Zsu572", "Ks19"],
                             garrison: ("T55", "Btr60")),
-                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "a6"],
+                        blue: (fighter: ["f4e_blue"], strike: ["f4e_blue"],
                             recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
-                            radar_missile: "aim7", ir_missile: "aim9", manpads: "redeye",
-                            air_defence: ["M163", "Hawk", "Manpads"],
+                            radar_missile: "aim7", ir_missile: "aim9",
+                            air_defence: ["Hawk"],
                             garrison: ("M48", "M113")),
                         ciws: false,
                     ),
@@ -303,7 +306,8 @@
                         ("f4e_blue", "none"), ("f4e_blue", "none"), ("f4e_blue", "none"),
                         ("f4e_blue", "none"),
                     ],
-                    sams: {"sa5": ["sa2"], "sa10": ["sa2"], "sa12": ["sa2"], "san6": ["san4"]},
+                    sams: {"sa5": ["sa2"], "sa10": ["sa2"], "sa12": ["sa2"], "san6": ["san4"],
+                        "sa8": ["sa2"], "san5": ["san4"]},
                     swap: {"a50": "tu95", "mig29": "mig21"},
                     roster: (
                         red: (fighter: ["mig21", "mig17", "mig19"], strike: ["il28", "mig17"],
@@ -314,7 +318,7 @@
                         blue: (fighter: ["f4e_blue"], strike: ["f4e_blue", "a6"],
                             recon: ["f4e_blue"], helicopter: ["ch47"], cargo: ["c5"],
                             radar_missile: "aim7", ir_missile: "aim9", manpads: "redeye",
-                            air_defence: ["M163", "Hawk", "Manpads"],
+                            air_defence: ["Hawk", "Manpads"],
                             garrison: ("M48", "M113")),
                         ciws: false,
                     ),

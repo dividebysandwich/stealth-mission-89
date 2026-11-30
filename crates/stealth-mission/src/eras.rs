@@ -80,10 +80,10 @@ fn yes() -> bool {
 /// SAM batteries by their system).
 pub const AIR_DEFENCE: [(&str, Years); 10] = [
     ("Zsu", Years::since(1965)),
-    ("Zsu572", Years::between(1957, 2000)),
+    ("Zsu572", Years::since(1957)),
     ("S60", Years::since(1950)),
     ("Manpads", Years::since(1968)),
-    ("Gepard", Years::between(1976, 2010)),
+    ("Gepard", Years::since(1976)),
     ("Patriot", Years::since(1984)),
     ("Nasams", Years::since(1998)),
     ("Ks19", Years::since(1949)),

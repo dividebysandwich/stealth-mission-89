@@ -14,7 +14,8 @@ fn data() -> &'static GameData {
     })
 }
 
-/// Every aircraft, missile, radar and air defence unit an era names was in service then.
+/// Every aircraft, missile, radar and air defence unit an era names was in service then: in
+/// the era, and on the date its theater is flown in it (no C-5 over Cuba in 1962).
 #[test]
 fn eras_field_their_own_units() {
     let d = data();
@@ -22,9 +23,14 @@ fn eras_field_their_own_units() {
     for (code, th) in stealth_formats::ALL_THEATERS.iter().zip(&d.theaters) {
         assert!(!th.native_era.is_native(), "{code}: no entry in eras.ron");
         for v in &th.eras {
+            let year = v.date.2;
             for (kind, id, years) in eras::units_of(v, &d.tables) {
-                if !v.era.allows(years) {
-                    wrong.push(format!("{code} {:?}: {kind} {id} ({years:?})", v.era));
+                let dated = years.from <= year && years.to.is_none_or(|t| t >= year);
+                // The stand-ins for the transports and helicopters the game lacks (eras.ron).
+                let stand_in = matches!((kind, id.as_str()), ("aircraft", "c5" | "mi8"));
+                let dated = dated || (stand_in && v.era.allows(years));
+                if !v.era.allows(years) || !dated {
+                    wrong.push(format!("{code} {year}: {kind} {id} ({years:?})"));
                 }
             }
         }
