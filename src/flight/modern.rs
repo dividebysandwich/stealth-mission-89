@@ -34,6 +34,15 @@ use super::{
     engine, ground_contact, stick_released, to_bam, wu_to_bevy,
 };
 
+/// The autopilot's hard turns (`Aircraft::ap_bank`): from this heading error (rad), fully this
+/// much past it, a load up to this share of the limit; the bank eased off by this much per rad
+/// the path sinks more than `HARD_SINK` below the altitude hold's (at most `HARD_EASE_MOST`).
+const HARD_TURN_FROM: f32 = 0.15;
+const HARD_TURN_FULL: f32 = 0.4;
+const HARD_LOAD: f32 = 0.85;
+const HARD_SINK: f32 = 0.05;
+const HARD_EASE: f32 = 3.0;
+const HARD_EASE_MOST: f32 = 0.5;
 const G: f32 = 32.174;
 /// Sea level air density (slug/ft^3).
 const RHO0: f32 = 0.002_376_9;
@@ -1270,10 +1279,33 @@ pub(super) fn step(
             a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
         }
         if a.autopilot() {
-            // Bank toward the waypoint bearing (at most 30 degrees), hold the altitude.
+            // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
+            // turns), hold the altitude.
+            let (most, rate) = a.ap_bank.map_or((0.52, 0.5), |b| (b, ae.roll_rate.min(2.0)));
             let e = bam(bam_diff(a.waypoint_bearing, to_bam(heading)));
-            let bank = (e * 1.5).clamp(-0.52, 0.52);
-            p_cmd = ((bank - roll) * 2.0).clamp(-0.5, 0.5);
+            let mut bank = (e * 1.5).clamp(-most, most);
+            let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17);
+            // A hard turn while the heading is well off: a load towards the limit at the bank
+            // that keeps it level (eased off as the path sinks below the altitude hold's),
+            // pulled as the bank comes in.
+            let hard = match a.ap_bank {
+                Some(_) if a.tf_gamma.is_none() => {
+                    ((e.abs() - HARD_TURN_FROM) / HARD_TURN_FULL).clamp(0.0, 1.0)
+                }
+                _ => 0.0,
+            };
+            let mut pull = 0.0;
+            if hard > 0.0 {
+                let n_hard = 1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard;
+                let level = (1.0 / n_hard).acos().min(most);
+                let sink =
+                    ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);
+                let b = bank.abs().max(level);
+                bank = e.signum() * (b - sink).max(b.min(0.52));
+                let k = (roll * e.signum() / bank.abs().max(0.1)).clamp(0.0, 1.0);
+                pull = (n_hard - n0).max(0.0) * k * k * G / v;
+            }
+            p_cmd = ((bank - roll) * 2.0).clamp(-rate, rate);
             q_cmd = match a.tf_gamma {
                 // Terrain following: the radar's flight path, pulling up to 4 g more and pushing
                 // over to -0.5 g.
@@ -1283,8 +1315,7 @@ pub(super) fn step(
                     q_turn + ((gamma_cmd - led) * TF_GAIN).clamp(-1.5 * G / v, 4.0 * G / v)
                 }
                 None => {
-                    let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17);
-                    q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v)
+                    q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v) + pull
                 }
             };
         }

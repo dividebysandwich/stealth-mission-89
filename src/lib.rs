@@ -60,6 +60,7 @@ mod ground_fire;
 mod ground_radar;
 mod sar_scene;
 mod bomb_run;
+mod crew_combat;
 mod crew_landing;
 mod crew_takeoff;
 mod gunner;
@@ -451,6 +452,7 @@ pub fn run() {
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,
+            crew_combat::CrewCombatPlugin,
             blast_deflectors::BlastDeflectorPlugin,
         ))
         .add_plugins((

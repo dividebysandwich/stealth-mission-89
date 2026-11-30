@@ -439,7 +439,7 @@ fn zoom(mfd: &mut crate::mfd::MfdState, step: i32) {
 /// The AI flies the pilot's aircraft while he is at its gunner's console: the autopilot on a
 /// left-hand orbit round the point the pod holds, high enough for the guns to bear.
 #[allow(clippy::too_many_arguments)]
-fn orbit(
+pub(crate) fn orbit(
     manning: Option<Res<Manning>>,
     mfd: Res<crate::mfd::MfdState>,
     k: Res<crate::flight::FlightConstants>,

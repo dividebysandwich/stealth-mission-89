@@ -102,7 +102,7 @@ const HELI_LIFT: f32 = 50.0;
 const HELI_CRUISE: f32 = 120.0;
 
 #[allow(clippy::too_many_arguments)]
-fn take_off(
+pub(crate) fn take_off(
     time: Res<Time>,
     settings: Res<crate::settings::Settings>,
     k: Res<crate::flight::FlightConstants>,
