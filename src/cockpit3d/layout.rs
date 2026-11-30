@@ -169,6 +169,9 @@ pub enum Effect {
     /// A control of the F-14's cockpits (`tomcat`): the A-6's pushbuttons, a lit pushbutton, a
     /// switch, a knob, a key or a thumbwheel.
     Tomcat(crate::tomcat::Key),
+    /// A control of the F-4E's cockpits (`phantom`): a knob, a switch, a lit pushbutton, a
+    /// station select button or a key.
+    Phantom(crate::phantom::Key),
     /// A display command from a panel cap instead of a bezel button (the F-4E's radar scopes:
     /// their mode buttons, the radar's standby).
     Mfd(crate::mfd::MfdCmd),
@@ -265,6 +268,12 @@ pub enum Elem {
     Tomcat(crate::tomcat::Key),
     TomcatLight(crate::tomcat::Light),
     TomcatReadout(crate::tomcat::Readout),
+    /// An F-4E control's face (`phantom::draw_control`), a knob's legend plate round it, its
+    /// lights and counters.
+    Phantom(crate::phantom::Key),
+    PhantomPlate(crate::phantom::Key),
+    PhantomLight(crate::phantom::Light),
+    PhantomReadout(crate::phantom::Readout),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -345,6 +354,8 @@ pub enum Dial {
     /// the exhaust gas temperature (degrees C) and the fuel flow (lb/h).
     EngEgt(u8),
     EngFlow(u8),
+    /// The F-4E pilot's standby attitude indicator: a small ball (pitch, roll in degrees).
+    StbyAttitude,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -3874,11 +3885,17 @@ mod tests {
         ]
     }
 
-    /// Faces and caps do not overlap each other or the screens.
+    /// Faces and caps do not overlap each other or the screens (an F-4E knob stands on its own
+    /// legend plate).
     #[test]
     fn no_overlaps() {
         for l in all() {
-            let mut rects: Vec<PxRect> = l.items.iter().map(|p| p.rect).collect();
+            let mut rects: Vec<PxRect> = l
+                .items
+                .iter()
+                .filter(|p| !matches!(p.elem, Elem::PhantomPlate(_)))
+                .map(|p| p.rect)
+                .collect();
             rects.push(l.adi);
             rects.extend(l.rwr.iter().chain(&l.hsi).chain(&l.tfr).chain(&l.ded));
             rects.extend(l.lmpd.iter().chain(&l.rmpd));

@@ -36,11 +36,15 @@
 # away round the cockpit only, `CockpitView::cut` in src/aircraft.rs, so the cockpit closes
 # every gap itself), the front cockpit's aft bulkhead and the deck over it to the back seat's
 # panel, both instrument panels (black, their round instruments in square black cases), the
-# consoles, the rudder pedals; on the live panel the radar scope (the DSCG: a square tube with
-# rounded corners in its housing, its keys down either side, under a hood; the pod's picture
-# behind its screen), the
-# attitude indicator's ball, the HSI, the radar warning scope, the round instruments, lights and
-# keys.
+# consoles, the rudder pedals; on the live panel the radar scope (the DSCG: its square face in
+# a black bezel in its housing, the canvas drawing the round tube and the bezel's scales; the
+# pilot's housing the scope's frame with its lights and knobs, the back seat's on his pedestal
+# with its knobs under it; no glare hood; the pod's picture behind its screen), the attitude
+# indicator's ball, the HSI, the radar warning scope, the round instruments, lights, keys,
+# switches and knobs (`phantom`'s: a knob turns over its legend plate, a switch's lever leans
+# over its plate). The back seat's pedestal between his knees: layout v from PED_LINE down lies
+# on its sloping face (the scope and its knobs), from PED_BREAK on its upright lower part (the
+# target designator set's panel), `use` choosing the plane.
 #
 # Blender frame: eye at the origin, x right, y forward, z up, metres. A control's face points
 # along its local -Y (towards the crew), local Z is up the panel.
@@ -195,8 +199,41 @@ MAIN = WSO_PANEL if WSO else PILOT_PANEL
 PANEL = MAIN
 
 
+# The back seat's pedestal between his knees: layout v from PED_LINE down within PED_HALF of
+# the centre line lies on its face, sloping down and aft from the panel's face at PED_LINE
+# (PED_TILT from upright) to PED_BREAK, then nearly upright to PED_END
+# (src/cockpit3d/f4e_layout.rs `WSO_PEDESTAL`).
+PED_LINE = 40.0
+PED_BREAK = 300.0
+PED_END = 368.0
+PED_HALF = 100.0
+PED_TILT = 36.0
+PED_LOWER_TILT = 4.0
+
+
+def panel_from(top, top_v, tilt):
+    """A plane leaning `tilt` degrees from upright whose layout v `top_v` passes through `top`."""
+    t = math.radians(tilt)
+    return Panel(top + Vector((0.0, math.sin(t), math.cos(t))) * (top_v / 1000), tilt)
+
+
+PEDESTAL = panel_from(WSO_PANEL.point(0.0, PED_LINE) + WSO_PANEL.normal * 0.004, PED_LINE, PED_TILT)
+PED_LOWER = panel_from(PEDESTAL.point(0.0, PED_BREAK), PED_BREAK, PED_LOWER_TILT)
+
+
+def panel_at(u, v):
+    """The plane a layout point is on: the back seat's pedestal, else the flat panel."""
+    if WSO and v >= PED_LINE and abs(u) <= PED_HALF:
+        return PED_LOWER if v >= PED_BREAK else PEDESTAL
+    return MAIN
+
+
 def use(r=None, at=None):
-    """(Each panel is flat: nothing to choose.)"""
+    """Builds on the plane the layout rectangle r (or point `at`) is on; nothing: the flat one."""
+    global PANEL
+    if r is not None:
+        at = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0)
+    PANEL = MAIN if at is None else panel_at(*at)
 
 
 # The panels' outlines (layout mm, the right half; the left one mirrored): the pilot's wider
@@ -544,6 +581,37 @@ def control(key, r, offset, effect, kind):
     highlight(c, hw, hh, height)
 
 
+def switch(key, r, offset, effect):
+    """A toggle switch: its plate (the atlas face) on the surface, a collar and the lever (the
+    `moving` part, leaning to its position about the control's X)."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    c = empty(control_name(effect), rect_point(r, offset), PANEL.rot, props={"control": effect, "kind": "switch", "half": [hw, hh], "height": 0.014, "travel": 0.0})
+    mesh_object("atlas", quad_mesh("atlas", 2 * hw, 2 * hh, "atlas", -0.0004), (0, 0, 0), parent=c, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    mesh_object("metal", cylinder_mesh("metal", 0.0045, 0.003, "metal", n=KNOB), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("metal", box_mesh("metal", (0.0034, 0.016, 0.0034), "metal", (0.0, -0.008, 0.0)), (0, 0, 0), parent=moving)
+    mesh_object("metal", cylinder_mesh("metal", 0.0026, 0.004, "metal", centre=(0.0, -0.014, 0.0), n=KNOB), (0, 0, 0), parent=moving)
+    highlight(c, hw, hh, 0.001)
+
+
+def knob_control(key, r, offset, effect, sweep=None):
+    """A rotary knob over its legend plate: a dark skirt, the knob (the `moving` part, turned to
+    its position about the control's face normal) with its top the atlas face (its index)."""
+    x, y, w, h = r
+    rad = min(w, h) / 2000
+    height = 0.012 if rad > 0.008 else 0.010
+    props = {"control": effect, "kind": "knob", "half": [rad, rad], "height": height, "travel": 0.0}
+    if sweep is not None:
+        props["sweep"] = sweep
+    c = empty(control_name(effect), rect_point(r, offset), PANEL.rot, props=props)
+    mesh_object("black", cylinder_mesh("black", rad + 0.0015, 0.003, "black", n=ROUND), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("dark", cylinder_mesh("dark", rad, height - 0.0004, "dark", n=ROUND), (0, 0, 0), parent=moving)
+    mesh_object("atlas", disc_mesh("atlas", rad, "atlas", -height), (0, 0, 0), parent=moving, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    highlight(c, rad, rad, 0.001)
+
+
 def plane_box(name, mat, r, d0, d1):
     """A box over the rectangle r (layout mm) from d0 to d1 m off the panel plane."""
     x, y, w, h = r
@@ -816,6 +884,23 @@ for s in (STEP_S - 0.02, 5.55, w_top_s + 0.02):
     deck_rows.append([C(-half, s, DECK_Z), C(half, s, DECK_Z), C(half, s, DECK_Z - 0.012), C(-half, s, DECK_Z - 0.012)])
 loft("black", "black", deck_rows)
 panel_body("panel_f4", "panel_f4", WP, WSO_OUTLINE, 0.14)
+if WSO:
+    # His pedestal between his knees: from the panel's face down its sloping face and its
+    # upright lower part to the floor, back under the panel to the floor (a block across).
+    floor_z = WSO_FLOOR - EYE[2]
+    ped_end = PED_LOWER.point(0.0, PED_END)
+    under = WP.point(0.0, WSO_OUTLINE[-1][1])
+    side = [
+        WP.point(0.0, PED_LINE),
+        PEDESTAL.point(0.0, PED_LINE),
+        PEDESTAL.point(0.0, PED_BREAK),
+        ped_end,
+        Vector((0.0, ped_end.y, floor_z)),
+        Vector((0.0, under.y + 0.02, floor_z)),
+        under,
+    ]
+    half_ = PED_HALF / 1000 + 0.004
+    loft("dark", "dark", [[p_ + Vector((x_, 0.0, 0.0)) for p_ in side] for x_ in (-half_, half_)])
 w_low_s, w_low_z = WP.cabin(0.0, WSO_OUTLINE[-1][1])
 cbox("dark", (-0.40, 0.40), (w_low_s - 0.10, w_low_s - 0.08), (WSO_FLOOR, w_low_z))
 cbox("dark", (-0.40, 0.40), (w_low_s - 0.10, w_low_s + 0.004), (w_low_z - 0.02, w_low_z))
@@ -1037,10 +1122,9 @@ def round_screen(mat, r, offset, lip=0.004, height=0.010):
     mesh_object(mat, disc_mesh(mat, rad, mat, n=40), rect_point(r, offset + height + 0.0005), PANEL.rot, props={"no_shadow": True})
 
 
-# The radar scope's housing: how far it stands out of the panel, its margins round the screen
-# (mm: aside, over, under; its keys in the side margins), the tube's corners' superellipse.
+# The radar scope's housing: how far it stands out of the panel; the tube's corners'
+# superellipse (the canvas draws the round tube and the black face round it).
 HOUSING = 0.012
-HOUSING_MARGIN = (22.0, 10.0, 16.0)
 SCOPE_N = 4.2
 housings = []
 
@@ -1049,23 +1133,22 @@ def at_angle(a, b, n):
     return lambda th: (superellipse(th, a, b, n) * math.cos(th), superellipse(th, a, b, n) * math.sin(th))
 
 
-def scope(key, cam, hood_top, hood_side):
-    """The radar scope (the DSCG): a square tube with rounded corners, its pillowed face (the
-    screen; the pod's picture `cam` just behind it) back in a black bezel in its housing,
-    standing HOUSING out of the panel with its keys (the layout's) down either side and the
-    brightness and gain knobs under them; a hood over it."""
+def scope(key, cam, margins):
+    """The radar scope (the DSCG): its square face (the screen; the pod's picture `cam` just
+    behind it) back in a black bezel in its housing, the housing (its margins round the screen,
+    mm: aside, over, under) standing HOUSING out of the panel; no hood."""
     x, y, w, h = scr[key]
-    mx, mt, mb = HOUSING_MARGIN
-    house = (x - mx, y - mt, w + 2 * mx, h + mt + mb)
+    ms, mt, mb = margins
+    house = (x - ms, y - mt, w + 2 * ms, h + mt + mb)
     housings.append(house)
     hole = (x - 2.0, y - 2.0, w + 4.0, h + 4.0)
     frame("dark", house, hole, 0.0, HOUSING)
     plane_box("black", "black", hole, 0.0, 0.001)
     a, b = w / 2000, h / 2000
     origin = rect_point(scr[key], 0.0)
-    mesh_object("screen_" + key, tube_mesh("screen_" + key, a, b, "screen_" + key, 0.005, SCOPE_N, rings=7), rect_point(scr[key], HOUSING - 0.006), PANEL.rot, props={"no_shadow": True})
+    mesh_object("screen_" + key, tube_mesh("screen_" + key, a, b, "screen_" + key, 0.004, SCOPE_N, rings=7), rect_point(scr[key], HOUSING - 0.006), PANEL.rot, props={"no_shadow": True})
     mesh_object(cam, quad_mesh(cam, w / 1000, h / 1000, cam), rect_point(scr[key], HOUSING - 0.0085), PANEL.rot, props={"no_shadow": True})
-    # The bezel round the tube's rounded corners, over the housing's hole.
+    # The bezel round the face's rounded corners, over the housing's hole.
     inner = at_angle(a + 0.0012, b + 0.0012, SCOPE_N)
     outer = at_angle(a + 0.0075, b + 0.0075, 12.0)
     mesh_object("black", bezel_ring("black", "black", inner, outer, HOUSING + 0.004, HOUSING - 0.010, HOUSING - 0.001), origin, PANEL.rot)
@@ -1073,18 +1156,6 @@ def scope(key, cam, hood_top, hood_side):
         for sz in (-1, 1):
             p = Vector((sx * (a + 0.0045), -(HOUSING + 0.004), sz * (b + 0.0045)))
             mesh_object("metal", cylinder_mesh("metal", 0.002, 0.001, "metal", n=KNOB), origin + PANEL.rot @ p, PANEL.rot)
-    # The brightness and gain knobs under the key columns.
-    for bx in (x - mx / 2, x + w + mx / 2):
-        knob(bx, y + h + mb / 2 + 1.0, 0.0055, 0.002, "dark", offset=HOUSING)
-        knob(bx, y + h + mb / 2 + 1.0, 0.0040, 0.008, "metal", offset=HOUSING + 0.002)
-    # The hood: its top standing `hood_top` out over the housing, its sides sloping down to
-    # `hood_side` halfway down the housing (clear of the instruments either side).
-    hx, hy, hw, hh = house
-    plane_box("black", "black", (hx - 5.0, hy - 5.0, hw + 10.0, 5.0), 0.0, hood_top)
-    for bx in (hx - 5.0, hx + hw):
-        p0, p1 = point(bx + 2.5, hy, 0.0), point(bx + 2.5, hy + hh * 0.5, 0.0)
-        n, r_ = PANEL.normal, RIGHT * 0.0025
-        loft("black", "black", [[p0 - r_, p0 - r_ + n * hood_top, p1 - r_ + n * hood_side, p1 - r_], [p0 + r_, p0 + r_ + n * hood_top, p1 + r_ + n * hood_side, p1 + r_]])
 
 
 def on_housing(r):
@@ -1096,31 +1167,40 @@ def on_housing(r):
 faces = {f["key"]: f["rect"] for f in layout["faces"]}
 if WSO:
     plates = [
-        ("black", (-270.0, -204.0, 168.0, 160.0)),  # flight instruments, left
-        ("black", (104.0, -204.0, 200.0, 176.0)),  # BDHI, warning scope, antenna, fuel
-        ("black", (-106.0, -34.0, 228.0, 76.0)),  # the lights and keys under the scope
-        ("black", (-268.0, 24.0, 84.0, 58.0)),  # countermeasures
+        ("black", (-160.0, -207.0, 302.0, 70.0)),  # clock, accelerometer, turn, lights
+        ("black", (-336.0, -20.0, 236.0, 106.0)),  # the radar's, weapons' and scope's keys
+        ("black", (126.0, -14.0, 204.0, 24.0)),  # the pod's and the up-front keys
+        ("black", (-96.0, 296.0, 192.0, 64.0)),  # the target designator set
     ]
 else:
     plates = [
-        ("black", (-304.0, -228.0, 84.0, 42.0)),  # master caution, threat lights
-        ("black", (216.0, -228.0, 90.0, 22.0)),  # fire lights
-        ("black", (-302.0, -42.0, 236.0, 146.0)),  # the armament panel
-        ("black", (-418.0, -36.0, 48.0, 102.0)),  # gear lights, flaps, brake, autopilot
-        ("black", (-76.0, 112.0, 152.0, 44.0)),  # the keys under the HSI
-        ("black", (264.0, -66.0, 108.0, 74.0)),  # telelight panel
-        ("black", (264.0, 8.0, 120.0, 40.0)),  # countermeasures
-        ("black", (264.0, 72.0, 156.0, 21.0)),  # EMV
+        ("black", (-300.0, -233.0, 158.0, 96.0)),  # range indicator, TAS, arming, HUD lights
+        ("black", (-340.0, -18.0, 40.0, 24.0)),  # GUN
+        ("black", (-414.0, 6.0, 242.0, 128.0)),  # stations, master arm, knobs, missile lights
+        ("black", (-376.0, 134.0, 204.0, 60.0)),  # CW, interlock, AWRU
+        ("black", (-424.0, -62.0, 84.0, 66.0)),  # gear lights, flaps, brake, autopilot
+        ("black", (-424.0, 138.0, 44.0, 74.0)),  # the gear handle
+        ("black", (-150.0, 108.0, 66.0, 86.0)),  # selective jettison
+        ("black", (-90.0, 150.0, 150.0, 52.0)),  # the pedestal's keys
+        ("dark", (158.0, -68.0, 94.0, 282.0)),  # the right main panel
+        ("black", (220.0, -233.0, 48.0, 70.0)),  # threat lights
+        ("black", (264.0, -6.0, 108.0, 72.0)),  # telelight panel
+        ("black", (264.0, 68.0, 156.0, 36.0)),  # countermeasures
+        ("black", (264.0, 106.0, 156.0, 21.0)),  # EMV
     ]
 for mat, r in plates:
+    use(r)
     panel_box(mat, mat, r, PLATE)
+use()
 if WSO:
-    scope("left", "trackcam_left", HOOD, 0.004)
+    use(scr["left"])
+    scope("left", "trackcam_left", (35.0, 30.0, 98.0))
+    use()
     tube_screen("adi", scr["adi"], PLATE, 0.009, lip=0.004, height=0.010)
     round_screen("hsi", scr["hsi"], PLATE)
     tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
 else:
-    scope("left", "trackcam_left", 0.026, 0.004)
+    scope("left", "trackcam_left", (69.0, 12.0, 34.0))
     tube_screen("adi", scr["adi"], PLATE, 0.012, lip=0.005, height=0.012)
     round_screen("hsi", scr["hsi"], PLATE)
     tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
@@ -1128,12 +1208,13 @@ else:
 # --- faces and controls
 for f in layout["faces"]:
     r = f["rect"]
+    use(r)
     off = PLATE
     key = f["key"]
     if on_housing(r):
         off = HOUSING
     if f["control"] is None:
-        if key.startswith(("Item(Lamp(", "Item(Led(", "Item(Gauge", "LedBars", "Item(GearLights")):
+        if key.startswith(("Item(Lamp(", "Item(Led(", "Item(Gauge", "LedBars", "Item(GearLights", "Item(PhantomLight(", "Item(PhantomReadout(")):
             # A light or window: a black frame round it.
             x, y, w, h = r
             frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), off - 0.001, off + 0.002)
@@ -1144,63 +1225,79 @@ for f in layout["faces"]:
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)
     elif f["kind"] == "osb":
         control(key, r, BEZEL, f["control"], "osb")
+    elif f["kind"] == "switch":
+        switch(key, r, off, f["control"])
+    elif f["kind"] == "knob":
+        knob_control(key, r, off + 0.001, f["control"], f.get("sweep"))
     else:
         control(key, r, off, f["control"], f["kind"])
+use()
 
 
 # --- dressing: what the layouts do not carry
-def dress(r, rows, mat="black"):
-    """A plate over the layout rectangle r with its fittings in rows from the top: k / K small /
-    large knob, t toggle, b key, w window, s a square lit pushbutton, . nothing."""
+def dress(r, rows, mat="black", plate=True, offset=None):
+    """Fittings over the layout rectangle r in rows from the top (on a plate of their own, else
+    on what is there at `offset`): k / K small / large knob, t toggle, b key, w window, s a
+    square lit pushbutton, . nothing."""
     x, y, w, h = r
-    panel_box(mat, mat, r, PLATE)
+    use(r)
+    if plate:
+        panel_box(mat, mat, r, PLATE)
+    base = PLATE if offset is None else offset
     for i, row in enumerate(rows):
         v = y + h * (i + 0.5) / len(rows)
         for j, c in enumerate(row):
             u = x + w * (j + 0.5) / len(row)
             if c in "kK":
                 rad, high = (0.006, 0.011) if c == "k" else (0.009, 0.014)
-                knob(u, v, rad + 0.003, 0.002, "dark", offset=PLATE)
-                knob(u, v, rad, high, "metal" if c == "k" else "dark", offset=PLATE + 0.002)
+                knob(u, v, rad + 0.003, 0.002, "dark", offset=base)
+                knob(u, v, rad, high, "metal" if c == "k" else "dark", offset=base + 0.002)
             elif c == "t":
-                knob(u, v, 0.005, 0.003, "dark", offset=PLATE)
-                knob(u, v - 3.0, 0.0022, 0.016, "metal", offset=PLATE + 0.003)
+                knob(u, v, 0.005, 0.003, "dark", offset=base)
+                knob(u, v - 3.0, 0.0022, 0.016, "metal", offset=base + 0.003)
             elif c == "b":
-                plane_box("dark", "dark", (u - 6.0, v - 4.5, 12.0, 9.0), PLATE, PLATE + 0.005)
+                plane_box("dark", "dark", (u - 6.0, v - 4.5, 12.0, 9.0), base, base + 0.005)
             elif c == "w":
-                plane_box("tube", "tube", (u - 12.0, v - 5.0, 24.0, 10.0), PLATE, PLATE + 0.002)
+                plane_box("tube", "tube", (u - 12.0, v - 5.0, 24.0, 10.0), base, base + 0.002)
             elif c == "s":
-                plane_box("frame", "frame", (u - 6.0, v - 6.0, 12.0, 12.0), PLATE, PLATE + 0.006)
+                plane_box("frame", "frame", (u - 6.0, v - 6.0, 12.0, 12.0), base, base + 0.006)
+    use()
+
+
+def double_knob(u, v, offset):
+    """The scope's two-function knobs: a large skirt and a smaller knob on it (dressing)."""
+    knob(u, v, 0.0095, 0.004, "dark", offset=offset)
+    knob(u, v, 0.0065, 0.012, "metal", offset=offset + 0.004)
 
 
 if WSO:
-    # The radar set's controls left and right under the instruments, the Pave Spike's panel low
-    # on the right, the navigation computer low in the middle.
-    dress((-404.0, -30.0, 128.0, 60.0), ["kKk", "ttt"])
-    dress((-170.0, 30.0, 62.0, 150.0), ["K", "k", "tt", "k"])
-    dress((-100.0, 46.0, 216.0, 134.0), ["wwww", "kKKk", "bbbbbb", "tttt"])
-    dress((130.0, -20.0, 270.0, 200.0), ["sssss", "KkkkK", "tttttt", "ww.ww", "kkkk"])
-    dress((-404.0, 40.0, 130.0, 140.0), ["kk", "tTt", "ww", "kKk"])
+    # The radar warning receiver's controls beside its scope; the left sub-panel's oxygen,
+    # recorder and intercom, the right one's KY-28, communications and navigation computer.
+    dress((222.0, -204.0, 64.0, 50.0), ["kk", "tt"])
+    dress((-404.0, 92.0, 290.0, 96.0), ["kKk.kk", "tttt", "ww.ww"])
+    dress((114.0, 14.0, 290.0, 174.0), ["sss.ss", "KkkkK", "tttttt", "ww.ww"])
+    # The scope's GRID and SCALE knobs over it, the target designator set's light knob.
+    use(at=(0.0, 60.0))
+    for u in (-84.0, 84.0):
+        knob(u, 60.0, 0.006, 0.012, "dark", offset=HOUSING)
+    use(at=(0.0, 340.0))
+    knob(90.0, 340.0, 0.005, 0.010, "dark", offset=PLATE)
+    use()
 else:
-    # The armament panel's knobs: the weapon selector and the delivery mode knob, the interval
-    # and quantity counters, the arming switches; the panels round the gear handle, the lighting
-    # and the IFF knobs under the fuel quantity, the radar warning receiver's controls beside
-    # it; the navigation function panel low on the left.
-    for u in (-138.0, -94.0):
-        knob(u, 24.0, 0.012, 0.004, "dark", offset=PLATE)
-        knob(u, 24.0, 0.009, 0.016, "metal", offset=PLATE + 0.004)
-    for u in (-290.0, -258.0, -226.0, -194.0, -162.0, -130.0, -98.0):
-        knob(u, 56.0, 0.005, 0.003, "dark", offset=PLATE)
-        knob(u, 53.0, 0.0022, 0.016, "metal", offset=PLATE + 0.003)
-    for u in (-262.0, -206.0, -150.0):
-        plane_box("tube", "tube", (u, 78.0, 30.0, 14.0), PLATE, PLATE + 0.002)
-    dress((-302.0, 110.0, 220.0, 96.0), ["kKk.K", "tttt", "ww.ww"])
-    dress((-418.0, 70.0, 100.0, 136.0), ["k", "tt", "K", "tt"])
-    dress((90.0, -36.0, 66.0, 60.0), ["k", "tt"])
-    dress((90.0, 32.0, 68.0, 174.0), ["kk", "tt", "K", "ww", "tt"])
-    dress((268.0, 100.0, 150.0, 106.0), ["kKk", "tttt", "ww", "kk"])
-    dress((-76.0, 160.0, 152.0, 50.0), ["kKKk", "tttt"])
-    dress((-84.0, 10.0, 26.0, 96.0), ["k", "t", "k"])
+    # The scope's frame: the scale / reticle intensity, contrast and brightness / horizon line
+    # knobs down its left, the reticle's depression knob on its right.
+    for v in (-194.0, -154.0, -114.0):
+        double_knob(-111.0, v, HOUSING)
+    knob(126.0, -186.0, 0.006, 0.012, "dark", offset=HOUSING)
+    # The flight instruments' brightness, the station buttons' dimmer; the AWRU's interval
+    # knob, interval switch and quantity knob; the radar warning receiver's controls; the
+    # navigation function selector; under the countermeasures the lighting and IFF knobs.
+    knob(-170.0, -154.0, 0.006, 0.012, "dark", offset=PLATE)
+    knob(-296.0, -4.0, 0.004, 0.008, "metal", offset=PLATE)
+    dress((-370.0, 140.0, 104.0, 50.0), ["KtK"], plate=False)
+    dress((150.0, -158.0, 68.0, 30.0), ["kkk"])
+    dress((60.0, 172.0, 66.0, 38.0), ["kk", "t"])
+    dress((268.0, 130.0, 150.0, 80.0), ["kKk", "tttt", "kk"])
 
 # --- the kept parts
 # Seats: the cushion's top at SEAT_TOP under each eye, on a pedestal from the floor, the
@@ -1422,16 +1519,15 @@ for s0_, s1_ in ((QUADRANT[1], slot0), (slot1, QUADRANT[2])):
 cbox("black", (qx0 + 0.001, qx1 - 0.001), (QUADRANT[1] + 0.001, QUADRANT[2] - 0.001), (top_c - THROTTLE_PIVOT - 0.04, top_c - THROTTLE_PIVOT - 0.038))
 print(f"throttle: swing {math.degrees(2 * swing):.1f} deg on a {arm:.3f} m arm, slots s {slot0:.3f}..{slot1:.3f}")
 
-# The gear handle on the pilot's panel between the gear lights and the armament panel (the back
-# seat has none).
+# The gear handle on the pilot's panel low on the left under the gear lights, outboard of the
+# weapon management group (the back seat has none).
 gear = objs["control_Action_Gear_.001"]
 if WSO:
     drop(gear)
 else:
-    gear.location = point(-345.0, -10.0, 0.0)
+    gear.location = point(-402.0, 176.0, 0.0)
     gear.rotation_mode = "QUATERNION"
     gear.rotation_quaternion = PANEL.rot
-    panel_box("black", "black", (-368.0, -44.0, 46.0, 96.0), PLATE - 0.001)
 
 # The lead computing sight on the pilot's glare shield: its head (a box on the shield, a knob on
 # its back face), the combiner glass (the pilot's cockpit's HUD glass; from the back seat the

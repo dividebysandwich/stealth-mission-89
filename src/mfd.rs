@@ -1690,6 +1690,8 @@ pub struct MfdParams<'w, 's> {
     pub weather: Option<Res<'w, crate::weather::WeatherState>>,
     /// The MAD's trace (the MH-60R's MAD page).
     pub mad: Res<'w, crate::asw::mad::MadTrace>,
+    /// The F-4E's panel: its back seat's scope's mode knob (`phantom::dscg`).
+    pub phantom: Res<'w, crate::phantom::PhantomPanel>,
 }
 
 /// MFD text helper: x = 4*col, y = 6*row in the display.

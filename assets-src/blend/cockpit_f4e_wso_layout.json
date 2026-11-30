@@ -2,71 +2,23 @@
   "faces": [
     {
       "control": null,
-      "key": "Item(Dial(Mach))",
-      "kind": null,
-      "rect": [
-        -262.0,
-        -196.0,
-        72.0,
-        72.0
-      ],
-      "round": true
-    },
-    {
-      "control": null,
-      "key": "Item(Dial(Altimeter))",
-      "kind": null,
-      "rect": [
-        -182.0,
-        -196.0,
-        72.0,
-        72.0
-      ],
-      "round": true
-    },
-    {
-      "control": null,
-      "key": "Item(Dial(Climb))",
-      "kind": null,
-      "rect": [
-        -182.0,
-        -116.0,
-        72.0,
-        72.0
-      ],
-      "round": true
-    },
-    {
-      "control": null,
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
-        -262.0,
-        -36.0,
-        54.0,
-        54.0
+        -154.0,
+        -202.0,
+        56.0,
+        56.0
       ],
       "round": true
-    },
-    {
-      "control": null,
-      "key": "Item(Dial(AntennaEl))",
-      "kind": null,
-      "rect": [
-        112.0,
-        -116.0,
-        24.0,
-        90.0
-      ],
-      "round": false
     },
     {
       "control": null,
       "key": "Item(Dial(GMeter))",
       "kind": null,
       "rect": [
-        146.0,
-        -116.0,
+        -90.0,
+        -204.0,
         60.0,
         60.0
       ],
@@ -74,25 +26,37 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(FuelQuantity))",
+      "key": "Item(Dial(TurnSlip))",
       "kind": null,
       "rect": [
-        216.0,
-        -116.0,
-        80.0,
-        80.0
+        -22.0,
+        -204.0,
+        60.0,
+        60.0
       ],
-      "round": false
+      "round": true
     },
     {
       "control": "Action(MasterCaution)",
       "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        -30.0,
+        46.0,
+        -204.0,
         44.0,
         16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomLight(Shoot))",
+      "kind": null,
+      "rect": [
+        46.0,
+        -184.0,
+        44.0,
+        14.0
       ],
       "round": false
     },
@@ -101,10 +65,10 @@
       "key": "Item(Lamp(Rad, Some(\"LAUNCH\")))",
       "kind": null,
       "rect": [
-        -52.0,
-        -30.0,
-        30.0,
-        16.0
+        96.0,
+        -204.0,
+        40.0,
+        14.0
       ],
       "round": false
     },
@@ -113,10 +77,10 @@
       "key": "Item(Lamp(Ir, None))",
       "kind": null,
       "rect": [
-        -18.0,
-        -30.0,
-        24.0,
-        16.0
+        96.0,
+        -188.0,
+        40.0,
+        14.0
       ],
       "round": false
     },
@@ -125,33 +89,177 @@
       "key": "Item(Lamp(Trak, Some(\"TRACK\")))",
       "kind": null,
       "rect": [
-        10.0,
-        -30.0,
-        30.0,
+        96.0,
+        -172.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Mach))",
+      "kind": null,
+      "rect": [
+        -302.0,
+        -128.0,
+        80.0,
+        80.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(Altimeter))",
+      "kind": null,
+      "rect": [
+        -216.0,
+        -128.0,
+        80.0,
+        80.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Phantom(NavMode)",
+      "key": "Item(Phantom(NavMode))",
+      "kind": "switch",
+      "rect": [
+        52.0,
+        -126.0,
+        34.0,
+        46.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"GROUND SPEED\", 15, 5))",
+      "kind": null,
+      "rect": [
+        92.0,
+        -128.0,
+        58.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomReadout(GroundSpeed))",
+      "kind": null,
+      "rect": [
+        92.0,
+        -118.0,
+        58.0,
         16.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Lamp(Lock, None))",
+      "key": "Item(Label(\"TRUE AIRSPEED\", 15, 5))",
       "kind": null,
       "rect": [
-        44.0,
-        -30.0,
-        28.0,
+        92.0,
+        -98.0,
+        58.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomReadout(Tas))",
+      "kind": null,
+      "rect": [
+        92.0,
+        -88.0,
+        58.0,
         16.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Lamp(Stall, None))",
+      "key": "Item(Dial(Climb))",
       "kind": null,
       "rect": [
-        76.0,
-        -30.0,
-        30.0,
+        156.0,
+        -126.0,
+        70.0,
+        70.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngRpm(0)))",
+      "kind": null,
+      "rect": [
+        234.0,
+        -128.0,
+        48.0,
+        48.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(EngRpm(1)))",
+      "kind": null,
+      "rect": [
+        286.0,
+        -128.0,
+        48.0,
+        48.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CAUTION  DO NOT LOWER GEAR OR FLAPS ABOVE 250 KTS\", 15, 39))",
+      "kind": null,
+      "rect": [
+        -170.0,
+        -38.0,
+        300.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CANOPY\\nUNLOCKED\", 16, 43))",
+      "kind": null,
+      "rect": [
+        176.0,
+        -40.0,
+        42.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"INERTIAL\\nNAV OUT\", 16, 43))",
+      "kind": null,
+      "rect": [
+        222.0,
+        -40.0,
+        42.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"RADAR CNI\\nCOOL OFF\", 16, 43))",
+      "kind": null,
+      "rect": [
+        268.0,
+        -40.0,
+        42.0,
         16.0
       ],
       "round": false
@@ -161,10 +269,10 @@
       "key": "Item(Label(\"NEAR\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        -8.0,
-        40.0,
-        22.0
+        -330.0,
+        -16.0,
+        36.0,
+        20.0
       ],
       "round": false
     },
@@ -173,10 +281,10 @@
       "key": "Item(Label(\"LOCK\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -56.0,
-        -8.0,
-        40.0,
-        22.0
+        -290.0,
+        -16.0,
+        36.0,
+        20.0
       ],
       "round": false
     },
@@ -185,10 +293,10 @@
       "key": "Item(Label(\"UNLK\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -12.0,
-        -8.0,
-        40.0,
-        22.0
+        -250.0,
+        -16.0,
+        36.0,
+        20.0
       ],
       "round": false
     },
@@ -197,10 +305,10 @@
       "key": "Item(Label(\"WPN\\nSEL\", 5, 14))",
       "kind": "cap",
       "rect": [
-        32.0,
-        -8.0,
-        40.0,
-        22.0
+        -210.0,
+        -16.0,
+        36.0,
+        20.0
       ],
       "round": false
     },
@@ -209,70 +317,94 @@
       "key": "Item(Label(\"REL\", 15, 54))",
       "kind": "cap",
       "rect": [
-        76.0,
-        -8.0,
-        40.0,
-        22.0
+        -170.0,
+        -16.0,
+        36.0,
+        20.0
       ],
       "round": false
     },
     {
-      "control": "Action(CamAhead)",
-      "key": "Item(Label(\"BORE\", 5, 14))",
+      "control": "Mfd(Format(Left, Fcr))",
+      "key": "Item(Label(\"A/A\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        20.0,
-        40.0,
-        16.0
+        -330.0,
+        12.0,
+        36.0,
+        14.0
       ],
       "round": false
     },
     {
-      "control": "Action(Menu)",
-      "key": "Item(Label(\"MENU\", 5, 14))",
+      "control": "Mfd(Format(Left, Gm))",
+      "key": "Item(Label(\"MAP\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -56.0,
-        20.0,
-        40.0,
-        16.0
+        -290.0,
+        12.0,
+        36.0,
+        14.0
       ],
       "round": false
     },
     {
-      "control": "Action(Volume)",
-      "key": "Item(Label(\"VOL\", 5, 14))",
+      "control": "Mfd(Format(Left, Tgp))",
+      "key": "Item(Label(\"TV\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -12.0,
-        20.0,
-        40.0,
-        16.0
+        -250.0,
+        12.0,
+        36.0,
+        14.0
       ],
       "round": false
     },
     {
-      "control": "Action(SelectWaypoint)",
-      "key": "Item(Label(\"STPT\", 5, 14))",
+      "control": "Action(Zoom)",
+      "key": "Item(Label(\"RNG\\n+\", 5, 14))",
       "kind": "cap",
       "rect": [
-        32.0,
-        20.0,
-        40.0,
-        16.0
+        -330.0,
+        29.0,
+        36.0,
+        14.0
       ],
       "round": false
     },
     {
-      "control": "TimeToggle",
-      "key": "Item(Label(\"TIME\", 5, 14))",
+      "control": "Action(Unzoom)",
+      "key": "Item(Label(\"RNG\\n-\", 5, 14))",
       "kind": "cap",
       "rect": [
-        76.0,
-        20.0,
-        40.0,
-        16.0
+        -290.0,
+        29.0,
+        36.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Mfd(RadarStandby)",
+      "key": "Item(Label(\"STBY\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -250.0,
+        29.0,
+        36.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dial(AntennaEl))",
+      "kind": null,
+      "rect": [
+        -128.0,
+        -16.0,
+        24.0,
+        90.0
       ],
       "round": false
     },
@@ -281,8 +413,8 @@
       "key": "Item(Label(\"CHAFF\", 47, 38))",
       "kind": "cap",
       "rect": [
-        -262.0,
-        30.0,
+        -330.0,
+        52.0,
         30.0,
         13.0
       ],
@@ -293,8 +425,8 @@
       "key": "Item(Led(Chaff))",
       "kind": null,
       "rect": [
-        -229.0,
-        30.0,
+        -297.0,
+        52.0,
         20.0,
         13.0
       ],
@@ -305,8 +437,8 @@
       "key": "Item(Lamp(ChaffAct, None))",
       "kind": null,
       "rect": [
-        -206.0,
-        30.0,
+        -274.0,
+        52.0,
         16.0,
         13.0
       ],
@@ -317,8 +449,8 @@
       "key": "Item(Label(\"FLARE\", 47, 38))",
       "kind": "cap",
       "rect": [
-        -262.0,
-        47.0,
+        -330.0,
+        69.0,
         30.0,
         13.0
       ],
@@ -329,8 +461,8 @@
       "key": "Item(Led(Flares))",
       "kind": null,
       "rect": [
-        -229.0,
-        47.0,
+        -297.0,
+        69.0,
         20.0,
         13.0
       ],
@@ -341,8 +473,8 @@
       "key": "Item(Lamp(FlareAct, None))",
       "kind": null,
       "rect": [
-        -206.0,
-        47.0,
+        -274.0,
+        69.0,
         16.0,
         13.0
       ],
@@ -353,110 +485,387 @@
       "key": "Button(Ecm, None)",
       "kind": "cap",
       "rect": [
-        -262.0,
-        64.0,
+        -252.0,
+        52.0,
         34.0,
         13.0
       ],
       "round": false
     },
     {
-      "control": "Mfd(Format(Left, Fcr))",
-      "key": "Item(Label(\"A/A\", 5, 14))",
+      "control": "Action(CamAhead)",
+      "key": "Item(Label(\"BORE\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        -176.0,
-        16.0,
-        13.0
+        130.0,
+        -10.0,
+        36.0,
+        16.0
       ],
       "round": false
     },
     {
-      "control": "Mfd(Format(Left, Gm))",
-      "key": "Item(Label(\"MAP\", 5, 14))",
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        -154.0,
-        16.0,
-        13.0
+        170.0,
+        -10.0,
+        36.0,
+        16.0
       ],
       "round": false
     },
     {
-      "control": "Mfd(Format(Left, Tgp))",
-      "key": "Item(Label(\"TV\", 5, 14))",
+      "control": "Action(Volume)",
+      "key": "Item(Label(\"VOL\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -100.0,
-        -132.0,
-        16.0,
-        13.0
+        210.0,
+        -10.0,
+        36.0,
+        16.0
       ],
       "round": false
     },
     {
-      "control": "Action(Zoom)",
-      "key": "Item(Label(\"RNG\\n+\", 5, 14))",
+      "control": "Action(SelectWaypoint)",
+      "key": "Item(Label(\"STPT\", 5, 14))",
       "kind": "cap",
       "rect": [
-        84.0,
-        -176.0,
-        16.0,
-        13.0
+        250.0,
+        -10.0,
+        36.0,
+        16.0
       ],
       "round": false
     },
     {
-      "control": "Action(Unzoom)",
-      "key": "Item(Label(\"RNG\\n-\", 5, 14))",
+      "control": "TimeToggle",
+      "key": "Item(Label(\"TIME\", 5, 14))",
       "kind": "cap",
       "rect": [
-        84.0,
-        -154.0,
-        16.0,
-        13.0
+        290.0,
+        -10.0,
+        36.0,
+        16.0
       ],
       "round": false
     },
     {
-      "control": "Mfd(RadarStandby)",
-      "key": "Item(Label(\"STBY\", 5, 14))",
+      "control": null,
+      "key": "Item(Label(\"GRID\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -96.0,
+        42.0,
+        26.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"SCALE\", 15, 5))",
+      "kind": null,
+      "rect": [
+        70.0,
+        42.0,
+        26.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomLight(Hoj))",
+      "kind": null,
+      "rect": [
+        -64.0,
+        56.0,
+        12.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomLight(Track))",
+      "kind": null,
+      "rect": [
+        52.0,
+        56.0,
+        12.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CURSOR\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -56.0,
+        204.0,
+        52.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomPlate(CursorRange))",
+      "kind": null,
+      "rect": [
+        -65.0,
+        217.0,
+        38.0,
+        38.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(CursorRange)",
+      "key": "Item(Phantom(CursorRange))",
+      "kind": "knob",
+      "rect": [
+        -55.0,
+        227.0,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomPlate(CursorOffset))",
+      "kind": null,
+      "rect": [
+        -15.0,
+        217.0,
+        38.0,
+        38.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(CursorOffset)",
+      "key": "Item(Phantom(CursorOffset))",
+      "kind": "knob",
+      "rect": [
+        -5.0,
+        227.0,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomPlate(DscgMode))",
+      "kind": null,
+      "rect": [
+        35.0,
+        217.0,
+        54.0,
+        54.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(DscgMode)",
+      "key": "Item(Phantom(DscgMode))",
+      "kind": "knob",
+      "rect": [
+        51.0,
+        233.0,
+        22.0,
+        22.0
+      ],
+      "round": true,
+      "sweep": 3.5999999046325684
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomPlate(Contrast))",
+      "kind": null,
+      "rect": [
+        -93.0,
+        259.0,
+        38.0,
+        38.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(Contrast)",
+      "key": "Item(Phantom(Contrast))",
+      "kind": "knob",
+      "rect": [
+        -83.0,
+        269.0,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(PhantomPlate(Brightness))",
+      "kind": null,
+      "rect": [
+        -43.0,
+        259.0,
+        38.0,
+        38.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(Brightness)",
+      "key": "Item(Phantom(Brightness))",
+      "kind": "knob",
+      "rect": [
+        -33.0,
+        269.0,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"TARGET DESIGNATOR\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -90.0,
+        300.0,
+        120.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(PodStow)",
+      "key": "Item(Phantom(PodStow))",
+      "kind": "lamp",
+      "rect": [
+        -90.0,
+        312.0,
+        30.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(LaserReady)",
+      "key": "Item(Phantom(LaserReady))",
+      "kind": "lamp",
+      "rect": [
+        -56.0,
+        312.0,
+        30.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(PodPower)",
+      "key": "Item(Phantom(PodPower))",
+      "kind": "lamp",
+      "rect": [
+        -22.0,
+        312.0,
+        30.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(PodBit)",
+      "key": "Item(Phantom(PodBit))",
       "kind": "cap",
       "rect": [
-        84.0,
-        -132.0,
-        16.0,
-        13.0
+        14.0,
+        312.0,
+        24.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(Acquisition)",
+      "key": "Item(Phantom(Acquisition))",
+      "kind": "switch",
+      "rect": [
+        50.0,
+        306.0,
+        30.0,
+        44.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(PodReject)",
+      "key": "Item(Phantom(PodReject))",
+      "kind": "cap",
+      "rect": [
+        -90.0,
+        336.0,
+        30.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(WrcsOut)",
+      "key": "Item(Phantom(WrcsOut))",
+      "kind": "lamp",
+      "rect": [
+        -56.0,
+        336.0,
+        30.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Phantom(InsOut)",
+      "key": "Item(Phantom(InsOut))",
+      "kind": "lamp",
+      "rect": [
+        -22.0,
+        336.0,
+        30.0,
+        18.0
       ],
       "round": false
     }
   ],
   "screens": {
     "adi": [
-      -262.0,
-      -116.0,
-      72.0,
-      72.0
+      -130.0,
+      -132.0,
+      84.0,
+      84.0
     ],
     "hsi": [
-      110.0,
-      -196.0,
-      72.0,
-      72.0
+      -40.0,
+      -132.0,
+      86.0,
+      86.0
     ],
     "left": [
-      -80.0,
-      -182.0,
-      160.0,
-      124.67532348632812
+      -65.0,
+      70.0,
+      130.0,
+      130.0
     ],
     "rwr": [
-      190.0,
-      -192.0,
-      64.0,
-      64.0
+      150.0,
+      -204.0,
+      66.0,
+      66.0
     ]
   }
 }

@@ -829,6 +829,9 @@ pub struct PanelParams<'w, 's> {
     pub tomcat_scene: Res<'w, crate::tomcat::avionics::TomcatScene>,
     pub awg9: Res<'w, crate::awg9::Awg9>,
     pub awg9_controls: Res<'w, crate::awg9::Awg9Controls>,
+    /// The F-4E's panel (`phantom`) and what lights its lights.
+    pub phantom: Res<'w, crate::phantom::PhantomPanel>,
+    pub phantom_status: Res<'w, crate::phantom::PhantomStatus>,
 }
 
 impl PanelParams<'_, '_> {
@@ -1187,6 +1190,7 @@ impl PanelParams<'_, '_> {
             Dial::AntennaEl => self.mfd.av.fcr_el,
             Dial::SpeedTapes => a.knots(),
             Dial::AltTapes => a.altitude.max(0.0),
+            Dial::StbyAttitude => a.euler().1.to_degrees(),
         }
     }
 
@@ -1226,6 +1230,7 @@ impl PanelParams<'_, '_> {
             Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * self.sweep_commanded(a),
             // Where the antenna scans (degrees: the bars kept inside the gimbals).
             Dial::AntennaEl => self.mfd.av.fcr_scan().elevation.to_degrees(),
+            Dial::StbyAttitude => a.euler().2.to_degrees(),
             _ => 0.0,
         }
     }
@@ -1423,6 +1428,7 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         }
         Dial::Slip => return draw_slip(c, r, value),
         Dial::TurnSlip => return draw_turn_slip(c, r, value, aux),
+        Dial::StbyAttitude => return draw_stby_attitude(c, r, value, aux),
         Dial::FuelQuantity => return draw_fuel_quantity(c, r, value, aux),
         Dial::Sweep | Dial::AntennaEl | Dial::AoaTape => {
             return draw_pointer_scale(c, r, dial, value, aux);
@@ -1531,7 +1537,8 @@ pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) 
         | Dial::AoaTape
         | Dial::AntennaEl
         | Dial::SpeedTapes
-        | Dial::AltTapes => return,
+        | Dial::AltTapes
+        | Dial::StbyAttitude => return,
     };
     let dir = |deg: f32| {
         let a = deg.to_radians();
@@ -1760,6 +1767,51 @@ fn draw_turn_slip(c: &mut Canvas, r: [i32; 4], rate: f32, slip: f32) {
     let tip = Vec2::new(centre.x + (rate / 3.0).clamp(-2.0, 2.0) * rad * 0.3, top + rad * 0.02);
     c.stroke(foot, tip, mark * 0.8, 15);
     slip_tube(c, Vec2::new(centre.x, centre.y + rad * 0.45), rad * 1.3, slip);
+}
+
+/// A standby attitude indicator into the rectangle r (the F-4E's): the ball's sky grey and its
+/// ground black under the fixed orange aircraft, pitched (`pitch` degrees, 10 degrees a tenth
+/// of its radius) and banked (`roll` degrees, right positive), the bank scale over it.
+fn draw_stby_attitude(c: &mut Canvas, r: [i32; 4], pitch: f32, roll: f32) {
+    let [x, y, w, h] = r;
+    c.fill_rect(x, y, w, h, 5);
+    let centre = Vec2::new(x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0);
+    let rad = w.min(h) as f32 / 2.0 - 1.0;
+    let pen = (rad / 30.0).max(1.0);
+    let ball = rad * 0.86;
+    let (s, co) = (-roll.to_radians()).sin_cos();
+    // Down the ball (screen y) from the horizon's middle, turned with the bank.
+    let mid = Vec2::new(0.0, pitch.clamp(-80.0, 80.0) / 10.0 * ball * 0.1);
+    for yy in (centre.y - ball) as i32..=(centre.y + ball) as i32 {
+        for xx in (centre.x - ball) as i32..=(centre.x + ball) as i32 {
+            let d = Vec2::new(xx as f32, yy as f32) - centre;
+            if d.length() > ball {
+                continue;
+            }
+            // In the ball's frame: unbanked.
+            let q = Vec2::new(d.x * co + d.y * s, -d.x * s + d.y * co) - mid;
+            c.set(xx, yy, if q.y < 0.0 { 14 } else { 6 });
+        }
+    }
+    // The pitch lines every 10 degrees.
+    for k in [-2.0f32, -1.0, 1.0, 2.0] {
+        let yy = k * ball * 0.1 * 1.0 + mid.y;
+        let half = ball * if k.abs() == 1.0 { 0.2 } else { 0.3 };
+        let rot = |v: Vec2| centre + Vec2::new(v.x * co - v.y * s, v.x * s + v.y * co);
+        c.stroke(rot(Vec2::new(-half, yy)), rot(Vec2::new(half, yy)), pen * 0.7, 15);
+    }
+    let rot = |v: Vec2| centre + Vec2::new(v.x * co - v.y * s, v.x * s + v.y * co);
+    c.stroke(rot(Vec2::new(-ball, mid.y)), rot(Vec2::new(ball, mid.y)), pen, 15);
+    c.ring(centre, ball, pen, 8);
+    for deg in [-60.0f32, -30.0, 0.0, 30.0, 60.0] {
+        let a = deg.to_radians();
+        let d = Vec2::new(a.sin(), -a.cos());
+        c.stroke(centre + d * ball, centre + d * (ball + rad * 0.12), pen, 15);
+    }
+    // The aircraft: orange wings and a dot.
+    c.stroke(centre - Vec2::X * ball * 0.55, centre - Vec2::X * ball * 0.18, pen * 1.6, 90);
+    c.stroke(centre + Vec2::X * ball * 0.18, centre + Vec2::X * ball * 0.55, pen * 1.6, 90);
+    c.stroke(centre, centre + Vec2::X * 0.01, pen * 2.5, 90);
 }
 
 /// A vertical tape instrument into the rectangle r of an instrument atlas (the F-16's AOA and

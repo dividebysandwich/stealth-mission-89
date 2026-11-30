@@ -203,7 +203,7 @@ fn dial_text(dial: Dial, value: f32) -> String {
             format!("{h:02}:{m:02}:{s:02}")
         }
         Dial::NozzleAngle => format!("{v}°"),
-        Dial::Mach | Dial::TapeFlow | Dial::Slip => format!("{v}"),
+        Dial::Mach | Dial::TapeFlow | Dial::Slip | Dial::StbyAttitude => format!("{v}"),
         Dial::RadarAlt => format!("{v} ft"),
         Dial::GMeter => format!("{value:.1} g"),
         Dial::TurnSlip => format!("{value:+.1}°/s"),
@@ -510,6 +510,8 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         // An F-14 control: its legend (as on the panel; a lit button's with the panel's name
         // for it) and what it does.
         Effect::Tomcat(k) => (tomcat_title(k), t!(k.tip()).to_string()),
+        // An F-4E control: its legend and what it does.
+        Effect::Phantom(k) => phantom_title(k),
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
         Effect::Osb(side, slot) => {
@@ -565,6 +567,22 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
 /// A panel control's legend (as on the panel) and what it does.
 fn panel_key_text<K: super::controls::PanelKey>(k: K) -> (String, String) {
     (k.label().replace('\n', " "), t!(k.tip()).to_string())
+}
+
+/// An F-4E control's tooltip: its legend (a station button's with STATION), what it does.
+fn phantom_title(k: crate::phantom::Key) -> (String, String) {
+    use crate::phantom::Key;
+    let legend = k.label().replace('\n', " ");
+    let title = match k {
+        Key::Station(_) => format!("STATION {legend}"),
+        Key::SightMode => "SIGHT MODE".to_string(),
+        Key::DscgMode => "DSCG MODE".to_string(),
+        Key::Contrast | Key::CursorRange | Key::CursorOffset | Key::Brightness => {
+            format!("DSCG {legend}")
+        }
+        _ => legend,
+    };
+    (title, t!(k.tip()).to_string())
 }
 
 /// An F-14 control's tooltip title: its legend; the lit buttons whose legend is their state
@@ -668,9 +686,10 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::AntennaEl => "tip-dial-antenna",
                 Dial::SpeedTapes => "tip-dial-airspeed",
                 Dial::AltTapes => "tip-dial-altimeter",
+                Dial::StbyAttitude => "tip-display-adi",
             };
-            // The ball shows no number.
-            if dial == Dial::Slip {
+            // The balls show no number.
+            if matches!(dial, Dial::Slip | Dial::StbyAttitude) {
                 return Some(tip(id, &[]));
             }
             return Some(tip(id, &[]).reading(Readout::Dial(dial)));
@@ -682,6 +701,10 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         // The F-14's lights and counters.
         Elem::TomcatLight(light) => (light.label().replace('\n', " "), t!(light.tip())),
         Elem::TomcatReadout(r) => (r.label().to_string(), t!(r.tip())),
+        // The F-4E's lights and counters (some without a tooltip).
+        Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
+        Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
+        Elem::Phantom(..) | Elem::PhantomPlate(..) => return None,
         Elem::Label(..)
         | Elem::SoftKey(..)
         | Elem::Arrow(..)

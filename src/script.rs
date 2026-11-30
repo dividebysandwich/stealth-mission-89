@@ -210,6 +210,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::cockpit3d::PressControl>,
     MessageWriter<'w, crate::intruder::PressKey>,
     MessageWriter<'w, crate::tomcat::PressKey>,
+    MessageWriter<'w, crate::phantom::PressKey>,
 );
 
 fn apply(
@@ -262,6 +263,13 @@ fn apply(
             {
                 // An F-14 control (`press=Tomcat(Wcs(TwsAuto))`).
                 presses.2.write(crate::tomcat::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Phantom(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::phantom::Key::parse)
+            {
+                // An F-4E control (`press=Phantom(Station(Li))`).
+                presses.3.write(crate::phantom::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }

@@ -151,6 +151,7 @@ mod text_entry;
 mod tf_page;
 mod tfr;
 mod tomcat;
+mod phantom;
 mod tornado;
 mod touch;
 mod trackcam;
@@ -395,6 +396,7 @@ pub fn run() {
             panel::PanelPlugin,
             intruder::IntruderPlugin,
             tomcat::TomcatPlugin,
+            phantom::PhantomPlugin,
             tornado::TornadoPlugin,
         ))
         .add_plugins((

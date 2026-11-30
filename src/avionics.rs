@@ -265,6 +265,10 @@ pub const GM_RANGES: [f32; 5] = [5.0, 10.0, 20.0, 40.0, 80.0];
 const GM_RANGE_LABELS: [&str; 5] = ["5", "10", "20", "40", "80"];
 /// The A-A radar's ranges (nautical miles to the top of the B-scope).
 pub const FCR_RANGES_NM: [f32; 5] = [10.0, 20.0, 40.0, 80.0, 160.0];
+/// The F-4E's scope's ranges (nautical miles, its range lights'): the air to air ones and the
+/// ground map's.
+pub const F4E_FCR_RANGES_NM: [f32; 5] = [10.0, 25.0, 50.0, 100.0, 200.0];
+pub const F4E_GM_RANGES_NM: [f32; 5] = [5.0, 10.0, 25.0, 50.0, 100.0];
 const FCR_RANGE_LABELS: [&str; 5] = ["10", "20", "40", "80", "160"];
 /// The RCS page's ranges (km to the scope's rim; 0: the shortest of `mpd::RANGES` that holds
 /// the farthest radar, as the multipurpose display's).
@@ -795,7 +799,11 @@ impl AvionicsState {
 
     /// The ground map's range (km).
     pub fn gm_range_km(&self) -> f32 {
-        GM_RANGES[self.gm_range.min(GM_RANGES.len() - 1)]
+        let i = self.gm_range.min(GM_RANGES.len() - 1);
+        if self.aircraft == crate::aircraft::AircraftKind::F4E {
+            return F4E_GM_RANGES_NM[i] * 1.852;
+        }
+        GM_RANGES[i]
     }
 
     /// The radar transmits: it searches the air for the HSD whenever it is not in standby
@@ -822,7 +830,16 @@ impl AvionicsState {
 
     /// The A-A radar's range (metres).
     pub fn fcr_range_m(&self) -> f32 {
-        FCR_RANGES_NM[self.fcr_range.min(FCR_RANGES_NM.len() - 1)] * 1852.0
+        self.fcr_ranges_nm()[self.fcr_range.min(FCR_RANGES_NM.len() - 1)] * 1852.0
+    }
+
+    /// The A-A radar's ranges (nautical miles): the F-4E's scope's own.
+    fn fcr_ranges_nm(&self) -> &'static [f32; 5] {
+        if self.aircraft == crate::aircraft::AircraftKind::F4E {
+            &F4E_FCR_RANGES_NM
+        } else {
+            &FCR_RANGES_NM
+        }
     }
 
     /// The A-A radar's scan: its half width, bars and antenna elevation (radians; the top and
@@ -1562,6 +1579,11 @@ pub fn tall_offset(h: usize) -> usize {
 /// shape in its middle (everything on it works in `HIRES` pixels), the bezel labels along the
 /// whole screen's edges, next to their buttons.
 pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
+    // The F-4E's radar scope: its own (`phantom::dscg`), on the whole square canvas.
+    if p.state.av.bare && side == MfdSide::Left {
+        crate::phantom::dscg::draw(p, c);
+        return;
+    }
     let off = tall_offset(c.h);
     if off == 0 {
         draw_page(p, side, c, art, fonts, true);
@@ -2638,6 +2660,9 @@ pub fn gm_backdrop(
     scale: f32,
 ) -> Option<std::sync::Arc<crate::canvas::Picture>> {
     let av = &p.state.av;
+    if av.bare && side == MfdSide::Left {
+        return crate::phantom::dscg::backdrop(p, prev, pw, ph, scale);
+    }
     if !p.state.modern || av.format(side) != Format::Gm {
         return None;
     }
@@ -3873,8 +3898,9 @@ fn fcr_slew(av: &mut AvionicsState, delta: Vec2) {
     };
     let next = (av.fcr_range as i32 + step).clamp(0, FCR_RANGES_NM.len() as i32 - 1) as usize;
     if next != av.fcr_range {
-        let k = (hi.y - q.y.clamp(lo.y, hi.y)) / (hi.y - lo.y)
-            * (FCR_RANGES_NM[av.fcr_range] / FCR_RANGES_NM[next]);
+        let ranges = av.fcr_ranges_nm();
+        let k =
+            (hi.y - q.y.clamp(lo.y, hi.y)) / (hi.y - lo.y) * (ranges[av.fcr_range] / ranges[next]);
         q.y = hi.y - k.min(1.0) * (hi.y - lo.y);
         if step < 0 {
             q.y = q.y.min(hi.y - HSD_EDGE_RESET);

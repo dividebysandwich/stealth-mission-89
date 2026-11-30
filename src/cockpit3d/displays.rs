@@ -39,7 +39,7 @@ const ATLAS: usize = 512;
 /// The instrument atlas's height (texels): twice the width in the OH-58D's, the MH-60R's and the
 /// F/A-18E's cockpits, whose four MFDs' bezel buttons (and the F/A-18E's soft keys) don't fit
 /// the square one and in the F-117A's modern one; three times in the A-6's (the whole panel
-/// in either seat); twice in the F-14's (its many round instruments and lit buttons).
+/// in either seat) and the F-4E's; twice in the F-14's (its many round instruments and lit buttons).
 fn atlas_rows(style: PanelStyle) -> usize {
     match style {
         PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r | PanelStyle::Fa18e => 2 * ATLAS,
@@ -50,8 +50,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
-        // The F-4E's many round instruments.
-        PanelStyle::F4e | PanelStyle::F4eWso => 2 * ATLAS,
+        // The F-4E's many round instruments and its knobs' legend plates.
+        PanelStyle::F4e | PanelStyle::F4eWso => 3 * ATLAS,
         _ => ATLAS,
     }
 }
@@ -504,6 +504,7 @@ pub(super) fn screen(
         CanvasRole::Dvri => Some(crate::intruder::scope::dvri_colours()),
         CanvasRole::Sensor => Some(crate::intruder::scope::sensor_colours()),
         CanvasRole::Ddd => Some(crate::tomcat::displays::ddd_colours()),
+        CanvasRole::Left if layout.style.bare_scopes() => Some(crate::phantom::dscg::colours()),
         CanvasRole::F14Vdi | CanvasRole::F14Hsd | CanvasRole::Tid | CanvasRole::Ecmd => {
             Some(crate::tomcat::displays::colours())
         }
@@ -793,7 +794,12 @@ pub(super) fn update_displays(
                     CanvasRole::Third => MfdSide::Third,
                     _ => MfdSide::Fourth,
                 };
-                tex.transparent = d.mfd.camera_see_through(side);
+                // (The F-4E's scope: the pod's picture through its tube only.)
+                tex.transparent = if side == MfdSide::Left && d.mfd.state.av.bare {
+                    crate::phantom::dscg::see_through(&d.mfd)
+                } else {
+                    d.mfd.camera_see_through(side)
+                };
                 match side {
                     MfdSide::Left => d.mfd.draw_left(&mut tex.canvas, &art, &fonts),
                     MfdSide::Right => d.mfd.draw_right(&mut tex.canvas, &art, &fonts),
@@ -865,8 +871,11 @@ pub(super) fn update_displays(
                     } else if settings.aircraft == crate::aircraft::AircraftKind::F4E
                         && tex.canvas.w != 320
                     {
-                        // The F-4E's lead computing sight: its reticle only.
-                        crate::hud::lcoss::draw(&mut tex.canvas, &frame);
+                        // The F-4E's lead computing sight: its reticle only (none with its mode
+                        // knob in OFF or STBY).
+                        if d.panel.phantom.sight.on() {
+                            crate::hud::lcoss::draw(&mut tex.canvas, &frame);
+                        }
                     } else if settings.aircraft == crate::aircraft::AircraftKind::F14
                         && tex.canvas.w != 320
                     {
@@ -1017,6 +1026,23 @@ pub(super) fn update_displays(
                 let on = crate::tomcat::lit(light, &d.panel.tomcat, &d.panel.tomcat_status);
                 crate::tomcat::draw_light(c, &fonts, r, light, on);
                 on
+            }
+            Face::Item(Elem::Phantom(key)) => {
+                let (panel, status) = (&*d.panel.phantom, &*d.panel.phantom_status);
+                crate::phantom::draw_control(c, &fonts, r, key, panel, status, k) || backlit
+            }
+            Face::Item(Elem::PhantomPlate(key)) => {
+                crate::phantom::draw_plate(c, r, key, k);
+                backlit
+            }
+            Face::Item(Elem::PhantomLight(light)) => {
+                let (panel, status) = (&*d.panel.phantom, &*d.panel.phantom_status);
+                let on =
+                    crate::phantom::lit(light, panel, status, crate::hud::blink(&d.panel.time));
+                crate::phantom::draw_light(c, r, light, on, status)
+            }
+            Face::Item(Elem::PhantomReadout(readout)) => {
+                crate::phantom::draw_readout(c, r, readout, &d.panel.phantom_status) || backlit
             }
             Face::Item(Elem::TomcatReadout(readout)) => {
                 let fuel = d.panel.dial_value(Dial::Fuel);

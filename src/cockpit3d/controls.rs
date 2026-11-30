@@ -30,6 +30,8 @@ use crate::mfd::{CamDir, MfdCmd, MfdCommand, MfdState, OsbFn, cmd_action, osb};
 pub enum PanelOut {
     Action(Action),
     Mfd(MfdCmd),
+    /// The HUD's mode (0 NAV, 1 A-A, 2 A-G; the F-4E's sight mode knob).
+    HudMode(u8),
 }
 
 /// A control of a cockpit's own panel (the A-6's `intruder::Key`, the F-14's `tomcat::Key`): how
@@ -115,7 +117,9 @@ impl Effect {
             Effect::LeftPage(_) => Action::Maps,
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
-            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) => return None,
+            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) | Effect::Phantom(_) => {
+                return None;
+            }
             Effect::Mfd(c) => cmd_action(c),
             Effect::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
                 // The slew buttons have no key action (F8 is the MOV button's).
@@ -127,6 +131,15 @@ impl Effect {
         })
     }
 
+    /// A knob's own turn from its first position to its last (rad; None: `KNOB_SWEEP`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn knob_sweep(self) -> Option<f32> {
+        match self {
+            Effect::Phantom(k) => k.sweep(),
+            _ => None,
+        }
+    }
+
     /// A panel control's kind, as its model has it (the A-6's and the F-14's controls; the
     /// layout files' tests write it).
     #[cfg_attr(not(test), allow(dead_code))]
@@ -134,6 +147,7 @@ impl Effect {
         match self {
             Effect::Intruder(k) => Some(PanelKey::kind(k)),
             Effect::Tomcat(k) => Some(PanelKey::kind(k)),
+            Effect::Phantom(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -198,6 +212,9 @@ pub(super) struct Control {
     /// many positions it has.
     pos: f32,
     positions: u8,
+    /// A knob's turn from its first position to its last (rad; the model's `sweep`, else
+    /// `KNOB_SWEEP`).
+    sweep: f32,
     /// The lean of the gear lever or a toggle switch about its pivot (rad, its moving part's
     /// turn about X): its face (the gear lever's knob, a hook handle's grip) goes with it.
     lean: f32,
@@ -247,6 +264,7 @@ impl Control {
             click: 0.0,
             pos: 0.0,
             positions: 1,
+            sweep: f(&extras["sweep"]).unwrap_or(KNOB_SWEEP),
             lean: 0.0,
         })
     }
@@ -302,6 +320,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("CamCycle", []) => Effect::CamCycle,
         ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
+        ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -401,6 +420,9 @@ pub(super) struct Fire<'w, 's> {
     /// The F-14's.
     tomcat: ResMut<'w, crate::tomcat::TomcatPanel>,
     tomcat_keys: MessageReader<'w, 's, crate::tomcat::PressKey>,
+    /// The F-4E's.
+    phantom: ResMut<'w, crate::phantom::PhantomPanel>,
+    phantom_keys: MessageReader<'w, 's, crate::phantom::PressKey>,
 }
 
 impl Fire<'_, '_> {
@@ -463,6 +485,10 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.tomcat, key);
                 self.out(out);
             }
+            Effect::Phantom(key) => {
+                let out = PanelKeys::press(&mut *self.phantom, key);
+                self.out(out);
+            }
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
@@ -478,6 +504,16 @@ impl Fire<'_, '_> {
             Some(PanelOut::Mfd(c)) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
+            Some(PanelOut::HudMode(target)) => {
+                let cur = match self.hud.mode {
+                    HudMode::Nav => 0,
+                    HudMode::Air => 1,
+                    HudMode::Gnd => 2,
+                };
+                for _ in 0..(target + 3 - cur) % 3 {
+                    self.actions.write(ActionEvent(Action::HudMode));
+                }
+            }
             None => {}
         }
     }
@@ -487,6 +523,7 @@ impl Fire<'_, '_> {
         match effect {
             Effect::Intruder(k) => Some(shown(&*self.intruder, k)),
             Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
+            Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
             _ => None,
         }
     }
@@ -562,6 +599,7 @@ pub(super) fn interact(
         .read()
         .map(|k| Effect::Intruder(k.0))
         .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
+        .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {
@@ -767,7 +805,7 @@ pub(super) fn animate(
                     }
                     Kind::Knob => {
                         let last = (c.positions.max(2) - 1) as f32;
-                        t.rotation = Quat::from_rotation_z(-off * KNOB_STEP.min(KNOB_SWEEP / last))
+                        t.rotation = Quat::from_rotation_z(-off * KNOB_STEP.min(c.sweep / last))
                     }
                     _ => {}
                 }

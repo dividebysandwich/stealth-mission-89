@@ -921,7 +921,12 @@ mod tests {
                 };
                 let kind = control.and(kind);
                 let round = l.items.get(i).is_some_and(|p| p.round);
-                serde_json::json!({"key": format!("{face:?}"), "rect": r(rect), "control": control.map(|c| format!("{c:?}")), "kind": kind, "round": round})
+                let mut face = serde_json::json!({"key": format!("{face:?}"), "rect": r(rect), "control": control.map(|c| format!("{c:?}")), "kind": kind, "round": round});
+                // A knob turning further than most (the F-4E's many-position knobs).
+                if let Some(sweep) = control.and_then(Effect::knob_sweep) {
+                    face["sweep"] = serde_json::json!(sweep);
+                }
+                face
             })
             .collect();
         let mut screens = serde_json::json!({"adi": r(&l.adi)});
