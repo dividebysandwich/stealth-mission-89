@@ -246,6 +246,7 @@ effect-ocean-waves = Szimulált óceán
 effect-vapour = Pára és rotorleáramlás
     .facts =
         Éles manővereknél párafátyol a szárnyvégeken
+        A hangsebesség közelében párakúp öleli körül a gépet
         Az alacsonyan függő helikopter port ver fel, víz fölött permetet
         A mozgó járművek port vernek fel maguk mögött
 effect-night-sky = Éjszakai égbolt

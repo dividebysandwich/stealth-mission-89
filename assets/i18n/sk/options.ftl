@@ -246,6 +246,7 @@ effect-ocean-waves = Simulovaný oceán
 effect-vapour = Para a prúd od rotora
     .facts =
         Pri ostrých manévroch stopy pary z koncov krídel
+        Blízko rýchlosti zvuku obalí lietadlo kužeľ pary
         Nízko visiaci vrtuľník dvíha prach, nad vodou triešť
         Idúce vozidlá za sebou dvíhajú prach
 effect-night-sky = Nočná obloha

@@ -246,6 +246,7 @@ effect-ocean-waves = Simulirani ocean
 effect-vapour = Para i struja rotora
     .facts =
         Pri oštrim manevrima tragovi pare s vrhova krila
+        Blizu brzine zvuka avion obavija stožac pare
         Helikopter koji nisko lebdi diže prašinu, nad vodom pršteću vodu
         Vozila u pokretu dižu prašinu za sobom
 effect-night-sky = Noćno nebo

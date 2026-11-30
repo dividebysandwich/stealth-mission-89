@@ -246,6 +246,7 @@ effect-ocean-waves = Samudra simulasi
 effect-vapour = Uap dan aliran rotor
     .facts =
         Saat manuver tajam, jejak uap dari ujung sayap
+        Mendekati kecepatan suara, kerucut uap menyelubungi pesawat
         Helikopter yang melayang rendah menerbangkan debu, atau percikan di atas air
         Kendaraan yang bergerak menerbangkan debu di belakangnya
 effect-night-sky = Langit malam

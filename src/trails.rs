@@ -220,7 +220,7 @@ const VORTEX_G: (f32, f32) = (4.5, 6.5);
 
 /// The wingtips (aircraft frame, metres) of the flown jet (none for helicopters); a swing
 /// wing's at its sweep `sweep` (0 forward .. 1 back).
-fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
+pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
     use crate::aircraft::AircraftKind::*;
     // The C-5's high wing is some 6 m above its wheels.
     if kind == C5 {

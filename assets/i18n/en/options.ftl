@@ -280,6 +280,7 @@ effect-ocean-waves = Simulated ocean
 effect-vapour = Vapour and downwash
     .facts =
         Pulling hard, vapour trails from the wingtips
+        Near the speed of sound, a vapour cone wraps round the jet
         A helicopter hovering low whips up dust, or spray over water
         Vehicles on the move raise dust behind them
 effect-night-sky = Night sky

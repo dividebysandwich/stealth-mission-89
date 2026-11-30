@@ -1,8 +1,8 @@
 // Effects for the OpenGL headset renderer (src/glvr), as their WGSL shaders: explosion
 // particles (particle.wgsl, PARTICLE), smoke trails and contrails (trail.wgsl, TRAIL), blurred
 // rotor discs (rotor.wgsl, ROTOR), lightning channels (bolt.wgsl, BOLT), the afterburner's
-// plume (flame.wgsl, FLAME) and the landing lights' beams (beam.wgsl, BEAM, on the flame's
-// vertex shader). Compiled with
+// plume (flame.wgsl, FLAME), the landing lights' beams (beam.wgsl, BEAM, on the flame's
+// vertex shader) and vapour cones (vapour_cone.wgsl, CONE). Compiled with
 // VERTEX or FRAGMENT and one of those defined; both eyes in one pass. The recon look is left
 // out; the tracking camera's picture (drawn offscreen) can be a FLIR view.
 
@@ -85,6 +85,14 @@ out vec3 v_world;
 out vec3 v_normal;
 out vec2 v_uv;
 #endif
+#ifdef CONE
+// x: 0 (apex) .. 1 (rim), y: 0..1 round the cone.
+layout(location = 1) in vec2 a_uv;
+layout(location = 2) in vec3 a_normal;
+out vec3 v_world;
+out vec3 v_normal;
+out vec2 v_uv;
+#endif
 
 void main() {
     vec3 eye = u_eye[VIEW];
@@ -157,6 +165,13 @@ void main() {
     v_uv = a_uv;
     gl_Position = u_view_proj[VIEW] * vec4(centre, 1.0);
 #endif
+#ifdef CONE
+    // The cone is scaled unevenly: normals by the inverse transpose.
+    v_world = centre;
+    v_normal = transpose(inverse(mat3(u_model))) * a_normal;
+    v_uv = a_uv;
+    gl_Position = u_view_proj[VIEW] * vec4(centre, 1.0);
+#endif
 }
 #endif
 
@@ -178,7 +193,7 @@ flat in vec3 v_axis_u;
 flat in vec3 v_axis_v;
 flat in vec3 v_normal;
 #endif
-#if defined(FLAME) || defined(BEAM)
+#if defined(FLAME) || defined(BEAM) || defined(CONE)
 in vec3 v_world;
 in vec3 v_normal;
 in vec2 v_uv;
@@ -493,6 +508,52 @@ void main() {
     }
     if (a <= 0.002) { discard; }
     o_colour = vec4(nvg(rgb), a);
+}
+#endif
+#ifdef CONE
+// vapour_cone.wgsl's.
+const float NIGHT = 0.22;
+const uint COLOUR = 15u;
+const float THICKNESS = 1.1;
+const float EDGE_ON = 3.0;
+const vec2 STREAKS = vec2(23.0, 61.0);
+
+float hash(float n) {
+    return fract(sin(n * 127.1 + 311.7) * 43758.5453);
+}
+
+float streak(float u, float cells, float time, float seed) {
+    float x = u * cells;
+    float i = floor(x);
+    float f = smoothstep(0.0, 1.0, x - i);
+    float j = mod(i + 1.0, cells);
+    float k = floor(time);
+    float s = smoothstep(0.0, 1.0, time - k);
+    vec4 at = vec4(i, j, i, j) + seed + vec4(k, k, k + 1.0, k + 1.0) * 17.0;
+    vec4 h = vec4(hash(at.x), hash(at.y), hash(at.z), hash(at.w));
+    return mix(mix(h.x, h.y, f), mix(h.z, h.w, f), s);
+}
+
+void main() {
+    vec4 p = raw_vec4(0);
+    if (flir_view()) { discard; }
+    float t = clamp(v_uv.x, 0.0, 1.0);
+    float u = v_uv.y;
+    float boil = p.y * 3.0;
+    float coarse = streak(u, STREAKS.x, boil + t * 1.5, p.z);
+    float fine = streak(u, STREAKS.y, boil * 1.7 - t * 2.5, p.z + 41.0);
+    float s = smoothstep(0.25, 0.75, 0.55 * coarse + 0.45 * fine);
+    float front = smoothstep(0.15, 0.75, t + (s - 0.5) * 0.5);
+    float dense = front * (0.15 + 0.85 * t * t * t) * (1.0 - smoothstep(0.95, 1.0, t)) * (0.2 + 1.4 * s);
+    vec3 n = normalize(v_normal);
+    float facing = abs(dot(n, normalize(u_eye[VIEW] - v_world)));
+    float through = min(1.0 / max(facing, 1e-3), EDGE_ON) * smoothstep(0.0, 0.35, facing);
+    float a = (1.0 - exp(-THICKNESS * dense * through)) * clamp(p.x, 0.0, 1.0);
+    if (a <= 0.003) { discard; }
+    vec3 sun = g.sun.xyz;
+    float shade = dot(sun, sun) > 1e-6 ? 0.8 + 0.2 * dot(n, normalize(sun)) : 1.0;
+    float light = mix(NIGHT, 1.0, clamp(g.light_info.y, 0.0, 1.0)) * shade;
+    o_colour = vec4(nvg(g.palette[COLOUR].rgb * light), a);
 }
 #endif
 #endif

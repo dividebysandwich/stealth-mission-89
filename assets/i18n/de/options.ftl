@@ -246,6 +246,7 @@ effect-ocean-waves = Simulierter Ozean
 effect-vapour = Kondensstreifen und Abwind
     .facts =
         Bei harten Manövern Kondensstreifen an den Flügelspitzen
+        Nahe der Schallgeschwindigkeit hüllt ein Dampfkegel den Jet ein
         Ein tief schwebender Hubschrauber wirbelt Staub auf, über Wasser Gischt
         Fahrende Fahrzeuge ziehen eine Staubfahne hinter sich her
 effect-night-sky = Nachthimmel

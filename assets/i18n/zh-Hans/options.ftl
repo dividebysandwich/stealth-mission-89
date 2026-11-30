@@ -244,6 +244,7 @@ effect-ocean-waves = 海洋模拟
 effect-vapour = 水汽与下洗气流
     .facts =
         急转弯时翼尖拖出水汽
+        接近音速时机身周围形成音爆云
         低空悬停的直升机扬起尘土，在水面上扬起水雾
         行驶中的车辆在身后扬起尘土
 effect-night-sky = 夜空

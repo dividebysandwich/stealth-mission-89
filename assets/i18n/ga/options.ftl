@@ -246,6 +246,7 @@ effect-ocean-waves = Aigéan insamhalta
 effect-vapour = Gal agus sruth rótair
     .facts =
         Le hainlithe géara, rianta gaile ó bharr na sciathán
+        Gar do luas na fuaime, timpeallaíonn cón gaile an scairdeitleán
         Ardaíonn héileacaptar íseal ag ainliú deannach, nó sprae os cionn uisce
         Ardaíonn feithiclí ag gluaiseacht deannach ina ndiaidh
 effect-night-sky = Spéir na hoíche

@@ -246,6 +246,7 @@ effect-ocean-waves = Symulowany ocean
 effect-vapour = Para i podmuch wirnika
     .facts =
         Przy ostrych manewrach smugi pary z końców skrzydeł
+        Blisko prędkości dźwięku samolot otula stożek pary
         Śmigłowiec w niskim zawisie wzbija kurz albo pył wodny nad wodą
         Jadące pojazdy wzbijają za sobą kurz
 effect-night-sky = Nocne niebo

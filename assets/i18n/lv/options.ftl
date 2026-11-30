@@ -246,6 +246,7 @@ effect-ocean-waves = Simulēts okeāns
 effect-vapour = Tvaiks un rotora plūsma
     .facts =
         Asos manevros no spārnu galiem stiepjas tvaika sliedes
+        Tuvu skaņas ātrumam lidmašīnu apņem tvaika konuss
         Zemu karājošs helikopters saceļ putekļus, virs ūdens - šļakatas
         Braucoši transportlīdzekļi saceļ putekļus aiz sevis
 effect-night-sky = Nakts debesis

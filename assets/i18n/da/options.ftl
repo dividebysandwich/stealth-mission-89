@@ -246,6 +246,7 @@ effect-ocean-waves = Simuleret ocean
 effect-vapour = Damp og rotorvind
     .facts =
         Ved hårde manøvrer dampstriber fra vingespidserne
+        Nær lydens hastighed omslutter en dampkegle flyet
         En helikopter, der svæver lavt, hvirvler støv op, eller sprøjt over vand
         Køretøjer i bevægelse hvirvler støv op bag sig
 effect-night-sky = Nattehimmel

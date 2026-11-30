@@ -246,6 +246,7 @@ effect-ocean-waves = Simuliran ocean
 effect-vapour = Para in tok rotorja
     .facts =
         Pri ostrih manevrih sledi pare s konic kril
+        Blizu hitrosti zvoka letalo ovije stožec pare
         Nizko lebdeči helikopter dviguje prah, nad vodo pršec
         Vozila v gibanju za seboj dvigujejo prah
 effect-night-sky = Nočno nebo

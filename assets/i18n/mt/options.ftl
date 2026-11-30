@@ -246,6 +246,7 @@ effect-ocean-waves = Oċean simulat
 effect-vapour = Fwar u fluss tar-rotor
     .facts =
         F'manuvri ħorox, linji ta' fwar mill-ponot tal-ġwienaħ
+        Qrib il-veloċità tal-ħoss, kon ta' fwar idawwar il-ġett
         Ħelikopter f'hover baxx iqajjem it-trab, jew bexx fuq l-ilma
         Vetturi jimxu jqajmu t-trab warajhom
 effect-night-sky = Sema tal-lejl

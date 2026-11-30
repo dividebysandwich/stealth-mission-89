@@ -246,6 +246,7 @@ effect-ocean-waves = Oceano simulato
 effect-vapour = Vapore e flusso del rotore
     .facts =
         Nelle virate strette, scie di vapore dalle estremità alari
+        Vicino alla velocità del suono, un cono di vapore avvolge il jet
         Un elicottero in hovering basso solleva polvere, o spruzzi sull'acqua
         I veicoli in movimento sollevano polvere dietro di sé
 effect-night-sky = Cielo notturno

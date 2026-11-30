@@ -246,6 +246,7 @@ effect-ocean-waves = Ocean simulat
 effect-vapour = Vapori și curent de rotor
     .facts =
         La manevre strânse, dâre de vapori la vârfurile aripilor
+        Aproape de viteza sunetului, un con de vapori învăluie avionul
         Un elicopter în zbor staționar jos ridică praf, sau spumă deasupra apei
         Vehiculele în mișcare ridică praf în urma lor
 effect-night-sky = Cer de noapte

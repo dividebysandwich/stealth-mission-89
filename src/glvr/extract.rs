@@ -18,6 +18,7 @@ use crate::palette::Palette;
 use crate::palette_material::{FLAG_CLOUD, FLAG_DOT, PaletteMaterial};
 use crate::rotor_blur::RotorMaterial;
 use crate::trails::TrailMaterial;
+use crate::vapour_cone::ConeMaterial;
 use bevy::asset::AssetId;
 use bevy::camera::RenderTarget;
 use bevy::camera::primitives::Aabb;
@@ -81,7 +82,7 @@ pub struct GlassItem {
 }
 
 /// An effect's kind (its program in render.rs): explosion particles, trails, rotor discs,
-/// lightning, the afterburner's plume, the landing lights' beams.
+/// lightning, the afterburner's plume, the landing lights' beams, vapour cones.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Effect {
     Particle,
@@ -90,11 +91,19 @@ pub enum Effect {
     Bolt,
     Flame,
     Beam,
+    Cone,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 6] =
-        [Effect::Particle, Effect::Trail, Effect::Rotor, Effect::Bolt, Effect::Flame, Effect::Beam];
+    pub const ALL: [Effect; 7] = [
+        Effect::Particle,
+        Effect::Trail,
+        Effect::Rotor,
+        Effect::Bolt,
+        Effect::Flame,
+        Effect::Beam,
+        Effect::Cone,
+    ];
 
     /// The mesh's attributes besides positions, and their shader locations.
     fn attributes(self) -> &'static [(u32, MeshVertexAttribute)] {
@@ -108,6 +117,7 @@ impl Effect {
                 &[(1, crate::trails::ATTRIBUTE_TANGENT), (2, crate::trails::ATTRIBUTE_SIDE)]
             }
             Effect::Rotor | Effect::Flame | Effect::Beam => &[(1, Mesh::ATTRIBUTE_UV_0)],
+            Effect::Cone => &[(1, Mesh::ATTRIBUTE_UV_0), (2, Mesh::ATTRIBUTE_NORMAL)],
         }
     }
 }
@@ -237,6 +247,7 @@ type RotorQuery = (Common, &'static MeshMaterial3d<RotorMaterial>);
 type BoltQuery = (Common, &'static MeshMaterial3d<BoltMaterial>);
 type FlameQuery = (Common, &'static MeshMaterial3d<FlameMaterial>);
 type BeamQuery = (Common, &'static MeshMaterial3d<BeamMaterial>);
+type ConeQuery = (Common, &'static MeshMaterial3d<ConeMaterial>);
 
 /// What a mesh is drawn with: whether it is seen.
 struct Cull<'a> {
@@ -277,6 +288,7 @@ struct Queries {
     bolts: QueryState<BoltQuery>,
     flames: QueryState<FlameQuery>,
     beams: QueryState<BeamQuery>,
+    cones: QueryState<ConeQuery>,
     offscreen: QueryState<OffscreenQuery, With<OffscreenCamera>>,
     egui: QueryState<EguiQuery>,
     readbacks: QueryState<(Entity, &'static crate::recon::ImageReadback)>,
@@ -324,6 +336,7 @@ impl Queries {
             bolts: world.query(),
             flames: world.query(),
             beams: world.query(),
+            cones: world.query(),
             offscreen: world.query_filtered::<OffscreenQuery, With<OffscreenCamera>>(),
             egui: world.query(),
             readbacks: world.query(),
@@ -811,6 +824,11 @@ impl Extractor {
         for (common, material) in q.beams.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
             self.effect_item(cull, list, meshes, &common, Effect::Beam, vec4_raw(m.params));
+        }
+        let materials = world.resource::<Assets<ConeMaterial>>();
+        for (common, material) in q.cones.iter(world) {
+            let Some(m) = materials.get(&material.0) else { continue };
+            self.effect_item(cull, list, meshes, &common, Effect::Cone, vec4_raw(m.params));
         }
     }
 

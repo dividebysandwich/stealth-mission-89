@@ -249,6 +249,7 @@ effect-ocean-waves = Océan simulé
 effect-vapour = Vapeur et souffle du rotor
     .facts =
         En virage serré, de la vapeur se forme aux bouts d'aile
+        Près de la vitesse du son, un cône de vapeur enveloppe l'avion
         Un hélicoptère en vol stationnaire bas soulève de la poussière, ou des embruns au-dessus de l'eau
         Les véhicules en mouvement soulèvent de la poussière derrière eux
 effect-night-sky = Ciel nocturne

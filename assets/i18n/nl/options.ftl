@@ -246,6 +246,7 @@ effect-ocean-waves = Gesimuleerde oceaan
 effect-vapour = Damp en rotorwind
     .facts =
         Bij scherpe manoeuvres dampsporen van de vleugeltippen
+        Dicht bij de geluidssnelheid omhult een dampkegel het toestel
         Een laag zwevende helikopter blaast stof op, of nevel boven water
         Rijdende voertuigen trekken een stofwolk achter zich
 effect-night-sky = Nachtelijke hemel

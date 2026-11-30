@@ -246,6 +246,7 @@ effect-ocean-waves = Imituojamas vandenynas
 effect-vapour = Garai ir rotoriaus srautas
     .facts =
         Staigiai manevruojant nuo sparnų galų driekiasi garų pėdsakai
+        Artėjant prie garso greičio, lėktuvą apgaubia garų kūgis
         Žemai kabantis sraigtasparnis kelia dulkes, virš vandens - purslus
         Važiuojančios mašinos kelia dulkes už savęs
 effect-night-sky = Naktinis dangus

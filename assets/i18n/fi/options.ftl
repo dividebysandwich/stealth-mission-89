@@ -246,6 +246,7 @@ effect-ocean-waves = Simuloitu meri
 effect-vapour = Höyry ja roottorivirtaus
     .facts =
         Jyrkissä liikkeissä höyryvanat siivenkärjistä
+        Lähellä äänennopeutta höyrykartio verhoaa koneen
         Matalalla leijuva helikopteri nostaa pölyä, veden yllä vesisumua
         Liikkuvat ajoneuvot nostavat pölyä perässään
 effect-night-sky = Yötaivas

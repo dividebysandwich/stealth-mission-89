@@ -246,6 +246,7 @@ effect-ocean-waves = Océano simulado
 effect-vapour = Vapor y corriente descendente
     .facts =
         En virajes cerrados, estelas de vapor en las puntas de ala
+        Cerca de la velocidad del sonido, un cono de vapor envuelve el avión
         Un helicóptero en estacionario bajo levanta polvo, o espuma sobre el agua
         Los vehículos en marcha levantan polvo tras ellos
 effect-night-sky = Cielo nocturno

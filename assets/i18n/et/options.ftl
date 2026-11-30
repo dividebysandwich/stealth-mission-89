@@ -246,6 +246,7 @@ effect-ocean-waves = Simuleeritud ookean
 effect-vapour = Aur ja rootori allavool
     .facts =
         Järskudel manöövritel auruvööd tiivaotstest
+        Helikiiruse lähedal ümbritseb lennukit aurukoonus
         Madalal hõljuv helikopter tõstab tolmu, vee kohal pritsmeid
         Liikuvad masinad tõstavad enda taha tolmu
 effect-night-sky = Öötaevas

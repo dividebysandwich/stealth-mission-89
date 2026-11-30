@@ -246,6 +246,7 @@ effect-ocean-waves = Oceano simulado
 effect-vapour = Vapor e fluxo do rotor
     .facts =
         Em curvas fechadas, rastros de vapor nas pontas das asas
+        Perto da velocidade do som, um cone de vapor envolve o jato
         Um helicóptero pairando baixo levanta poeira, ou spray sobre a água
         Veículos em movimento levantam poeira atrás de si
 effect-night-sky = Céu noturno

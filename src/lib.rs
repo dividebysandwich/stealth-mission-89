@@ -157,6 +157,7 @@ mod touch;
 mod trackcam;
 mod trails;
 mod tts;
+mod vapour_cone;
 mod viewer;
 mod voice;
 #[cfg(not(target_arch = "wasm32"))]
@@ -424,6 +425,7 @@ pub fn run() {
             barrage::BarragePlugin,
             goggles::GogglesPlugin,
             sunbeams::SunbeamsPlugin,
+            vapour_cone::VapourConePlugin,
             pixelize::PixelizePlugin,
         ))
         .add_plugins((

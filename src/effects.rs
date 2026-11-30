@@ -43,7 +43,8 @@ pub struct Effects {
     pub ocean: bool,
     /// Shafts of sunlight through the gaps of a broken deck (sunbeams.rs).
     pub sunbeams: bool,
-    /// Wingtip vortices pulling hard, rotor downwash dust and spray (trails.rs, explosions.rs).
+    /// Wingtip vortices pulling hard, vapour cones near the speed of sound, rotor downwash dust
+    /// and spray (trails.rs, vapour_cone.rs, explosions.rs).
     pub vapour: bool,
     /// The northern lights over the North Cape, shooting stars, low stars twinkling.
     pub night_sky: bool,

@@ -103,7 +103,7 @@ struct Programs {
 impl Programs {
     fn new(gl: &glow::Context, single: bool) -> Result<Self, String> {
         let one = if single { "#define SINGLE\n" } else { "" };
-        let effects = ["PARTICLE", "TRAIL", "ROTOR", "BOLT", "FLAME", "BEAM"]
+        let effects = ["PARTICLE", "TRAIL", "ROTOR", "BOLT", "FLAME", "BEAM", "CONE"]
             .iter()
             .map(|d| compile(gl, EFFECTS_SHADER, &format!("{one}#define {d}")))
             .collect::<Result<Vec<_>, _>>()?;

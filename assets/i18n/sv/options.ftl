@@ -246,6 +246,7 @@ effect-ocean-waves = Simulerat hav
 effect-vapour = Ånga och rotorvind
     .facts =
         Vid hårda svängar kondensstrimmor från vingspetsarna
+        Nära ljudhastigheten omsluter en ångkon planet
         En helikopter som hovrar lågt virvlar upp damm, eller vattenstänk över vatten
         Fordon i rörelse rör upp damm bakom sig
 effect-night-sky = Natthimmel
