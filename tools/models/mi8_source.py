@@ -222,6 +222,9 @@ def decals(img, lookup, scale):
             n = sum((p[1] for p in pts), Vector()).normalized()
             lifted = [p[0] + n * DECAL_LIFT_M * scale for p in pts]
             centre, rim = lifted[0], lifted[1:]
+            # The ring's turn in the texture says nothing of the skin's side: face along the skin.
+            if (rim[1] - rim[0]).cross(rim[2] - rim[0]).dot(n) < 0:
+                rim.reverse()
             for k in range(len(rim)):
                 out.append(([centre, rim[k], rim[(k + 1) % len(rim)]], kind))
     return out
@@ -247,6 +250,20 @@ def new_object(name, faces):
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob
+
+
+def baked(ob):
+    """`ob`'s mesh in world space. The source's nodes scale by a negative factor, which mirrors
+    the faces' winding: those are reversed (UVs with them) to keep the fronts outside."""
+    me = ob.data
+    me.transform(ob.matrix_world)
+    if ob.matrix_world.determinant() < 0:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        bm.to_mesh(me)
+        bm.free()
+    return me
 
 
 def decimated(ob, name, tris):
@@ -278,8 +295,7 @@ def main():
     img = image_array(texture_of(body_ob.data.materials[0]))
 
     # The body with each face's role and UV corners, welded.
-    me = body_ob.data
-    me.transform(body_ob.matrix_world)
+    me = baked(body_ob)
     uv = me.uv_layers.active.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -381,8 +397,7 @@ def main():
     faces += dec
 
     # The glazing, turned away from the cockpit's middle.
-    gme = glass_ob.data
-    gme.transform(glass_ob.matrix_world)
+    gme = baked(glass_ob)
     cockpit = frame(COCKPIT)
     for p in gme.polygons:
         pts = [frame(gme.vertices[i].co) for i in p.vertices]
