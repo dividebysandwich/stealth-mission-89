@@ -141,10 +141,18 @@ const SPEED_INTEGRAL: f32 = 0.004;
 const ORBIT_DEPRESSION: f32 = 0.70;
 /// The orbit clears what stands ahead by this much at least (altitude units, ~500 ft).
 const ORBIT_CLEARANCE: f32 = 300.0;
-/// A jet flying on with its pilot in the other seat (EA-18G, A-6) cruises at least this fast
-/// (knots): the speed just after take-off would leave it hanging on its wing, sinking in the
-/// autopilot's turns.
-const CRUISE_LEAST: f32 = 320.0;
+/// A jet flying on with its pilot in the other seat cruises at least this fast (knots): the
+/// low-level strike jets (Tornado, F-111) at their penetration speed, the others at a brisk
+/// tactical cruise. (The speed just after take-off would leave it hanging on its wing, sinking
+/// in the autopilot's turns; the landing slows it down again, `crew_landing`.)
+fn cruise_least(kind: crate::aircraft::AircraftKind) -> f32 {
+    use crate::aircraft::AircraftKind as K;
+    match kind {
+        K::Tornado | K::F111 => 480.0,
+        K::F4E => 450.0,
+        _ => 420.0,
+    }
+}
 /// The gunship flying the route after the AI's take-off cruises at least this fast (knots).
 const GUNSHIP_ROUTE_LEAST: f32 = 220.0;
 /// It raises the gear and flaps once this high over the ground (altitude units, ~150 ft).
@@ -521,7 +529,8 @@ fn orbit(
                 a.autopilot_alt = crate::flight::view_z(a.altitude).max(1.0);
             }
             let stall = a.stall_speed / 27.0;
-            let least = if crew_jet { CRUISE_LEAST } else { GUNSHIP_ROUTE_LEAST };
+            let least =
+                if crew_jet { cruise_least(settings.aircraft) } else { GUNSHIP_ROUTE_LEAST };
             state.orbit_speed = a.knots().max(stall * ORBIT_STALL_MARGIN).max(least);
             state.throttle_trim = (a.set_thrust / 100.0).clamp(0.0, 1.0);
         }
@@ -534,10 +543,12 @@ fn orbit(
             let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
             a.autopilot_alt = a.autopilot_alt.max(clear);
         }
+        // (At most military power: no afterburner to cruise on.)
+        let most = if k.afterburner() { crate::flight::AB_DETENT } else { 1.0 };
         let err = state.orbit_speed - a.knots();
         let dt = time.delta_secs();
-        state.throttle_trim = (state.throttle_trim + err * SPEED_INTEGRAL * dt).clamp(0.0, 1.0);
-        state.orbit_throttle = Some((state.throttle_trim + err * SPEED_GAIN).clamp(0.0, 1.0));
+        state.throttle_trim = (state.throttle_trim + err * SPEED_INTEGRAL * dt).clamp(0.0, most);
+        state.orbit_throttle = Some((state.throttle_trim + err * SPEED_GAIN).clamp(0.0, most));
         return;
     }
     let flat_y = crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y;
