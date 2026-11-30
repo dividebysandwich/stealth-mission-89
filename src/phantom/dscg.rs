@@ -1,6 +1,6 @@
 //! The F-4E's radar scope, the Digital Scan Converter Group (DSCG), after the real one (the
-//! Heatblur F-4E manual's radar chapters): a round green tube in a square black face, the
-//! bezel's orange range scales round its rim. The same scope in both cockpits (the pilot's a
+//! Heatblur F-4E manual's radar chapters): a round green tube in a round bezel, the orange
+//! range scales round its rim. The same scope in both cockpits (the pilot's a
 //! repeater of the back seat's), drawn on the whole square canvas of the left MFD
 //! (`avionics::draw` hands the F-4E's to `draw`), in its own phosphor colours (`colours`).
 //!
@@ -40,9 +40,9 @@ use crate::world::{WU, bevy_to_wu};
 /// round the tube, the bezel scales' lit orange.
 pub const BEZEL: u8 = 101;
 pub const SCALE: u8 = 102;
-/// The tube's radius as a fraction of the canvas' width: round, its sides just cut by the
-/// face's square opening.
-pub const TUBE: f32 = 0.53;
+/// The tube's radius as a fraction of the canvas' width: the whole round face (the cockpit's
+/// screen is a disc over the canvas' inscribed circle, its bezel round it).
+pub const TUBE: f32 = 0.5;
 /// The boresight's height on the tube (fraction of its height): the horizon's and the bezel's
 /// elevation scale's zero, the ASE circle's centre.
 const MID: f32 = 0.47;
@@ -55,7 +55,15 @@ const RANGE_1: f32 = 0.026;
 const GRID_HALF: f32 = 0.29;
 /// The bezel scales: a degree (fraction of the width; 60 degrees out near the rim). The
 /// horizon, the antenna's elevation and its azimuth go by them.
-const DEG: f32 = 0.004;
+const DEG: f32 = 0.0036;
+/// The azimuth scales' rows (fractions of the height: the top one's ticks hang from it, the
+/// bottom one's stand on it) and the elevation scale's column (fraction of the width), inside
+/// the round tube's rim.
+const AZ_TOP: f32 = 0.085;
+const AZ_BOTTOM: f32 = 0.915;
+const EL_X: f32 = 0.83;
+/// The range figure's and the closure's row (fraction of the height), under the top scale.
+const FIGURES: f32 = 0.145;
 /// The aim dot's steering error and the ASE circle: a degree (fraction of the width; the
 /// largest circle 25 degrees across).
 const ASE_DEG: f32 = 0.0144;
@@ -129,7 +137,7 @@ fn legend(c: &mut Canvas, f: Format) {
         Format::Tgp => "TV",
         _ => "A/A",
     };
-    stroke_text_at(c, 0.33 * w, 0.165 * h, text, 6.5, 1.0, grid(), Align::Centre);
+    stroke_text_at(c, 0.33 * w, (FIGURES + 0.055) * h, text, 6.5, 1.0, grid(), Align::Centre);
 }
 
 /// The DSCG shows the pod's picture through its tube (TV, the pod live).
@@ -138,7 +146,7 @@ pub fn see_through(p: &MfdParams) -> bool {
     matches!(mode, DscgMode::Rdr | DscgMode::Tv) && p.camera_see_through(MfdSide::Left)
 }
 
-/// The square face round the round tube, black.
+/// The face round the round tube, black (outside the cockpit's round screen).
 fn face(c: &mut Canvas) {
     let (pw, ph) = (c.pw(), c.ph());
     let (cx, cy) = (pw as f32 / 2.0, ph as f32 / 2.0);
@@ -167,16 +175,16 @@ fn scales(c: &mut Canvas) {
         let x = cx + d as f32 * deg;
         let long = d % 30 == 0;
         let len = if long { 0.022 * h } else { 0.012 * h };
-        c.stroke(Vec2::new(x, 0.062 * h), Vec2::new(x, 0.062 * h + len), pen, SCALE);
-        c.stroke(Vec2::new(x, 0.938 * h - len), Vec2::new(x, 0.938 * h), pen, SCALE);
+        c.stroke(Vec2::new(x, AZ_TOP * h), Vec2::new(x, AZ_TOP * h + len), pen, SCALE);
+        c.stroke(Vec2::new(x, AZ_BOTTOM * h - len), Vec2::new(x, AZ_BOTTOM * h), pen, SCALE);
     }
     for d in [-30.0f32, 30.0] {
         let x = cx + d * deg;
-        stroke_text_at(c, x, 0.028 * h, "30", 6.5, 0.9, SCALE, Align::Centre);
-        stroke_text_at(c, x, 0.975 * h, "30", 6.5, 0.9, SCALE, Align::Centre);
+        stroke_text_at(c, x, (AZ_TOP - 0.03) * h, "30", 6.5, 0.9, SCALE, Align::Centre);
+        stroke_text_at(c, x, (AZ_BOTTOM + 0.03) * h, "30", 6.5, 0.9, SCALE, Align::Centre);
     }
     // Elevation: ticks every 10 degrees, the 30s and 60s labelled, a caret at its zero.
-    let x = 0.905 * w;
+    let x = EL_X * w;
     for d in (-60i32..=60).step_by(10) {
         let y = mid - d as f32 * deg;
         if d == 0 {
@@ -186,17 +194,17 @@ fn scales(c: &mut Canvas) {
         c.stroke(Vec2::new(x, y), Vec2::new(x + len, y), pen, SCALE);
         if d % 30 == 0 {
             let label = (d.abs()).to_string();
-            stroke_text_at(c, x + 0.05 * w, y, &label, 6.0, 0.9, SCALE, Align::Centre);
+            stroke_text_at(c, x + 0.045 * w, y, &label, 6.0, 0.9, SCALE, Align::Centre);
         }
     }
     // The horizon's marks: a Y on its side either side (the right one the elevation's zero).
     for side in [-1.0f32, 1.0] {
-        let tip = Vec2::new(cx + side * 0.455 * w, mid);
-        let back = cx + side * 0.49 * w;
+        let tip = Vec2::new(cx + side * (EL_X - 0.49) * w, mid);
+        let back = cx + side * (EL_X - 0.455) * w;
         c.stroke(tip, Vec2::new(back, mid - 0.025 * h), pen, SCALE);
         c.stroke(tip, Vec2::new(back, mid + 0.025 * h), pen, SCALE);
         if side < 0.0 {
-            c.stroke(Vec2::new(cx - 0.42 * w, mid), tip, pen, SCALE);
+            c.stroke(Vec2::new(cx - (EL_X - 0.525) * w, mid), tip, pen, SCALE);
         }
     }
 }
@@ -238,7 +246,7 @@ fn bscope_grid(c: &mut Canvas, p: &MfdParams, test: bool) {
         return;
     }
     let nm = p.state.av.fcr_range_m() / 1852.0;
-    stroke_text_at(c, 0.33 * w, 0.11 * h, &range_label(nm), 9.0, 1.2, bright(), Align::Centre);
+    stroke_text_at(c, 0.33 * w, FIGURES * h, &range_label(nm), 9.0, 1.2, bright(), Align::Centre);
 }
 
 /// The artificial horizon: two long lines with a gap at the boresight, banked with the
@@ -250,7 +258,7 @@ fn horizon(p: &MfdParams, c: &mut Canvas) {
     let o = Vec2::new(w / 2.0, MID * h) + Vec2::Y * pitch.to_degrees() * DEG * w;
     let d = Vec2::new(roll.cos(), -roll.sin());
     for s in [-1.0, 1.0] {
-        c.stroke(o + d * s * 0.11 * w, o + d * s * 0.40 * w, 1.3, bright());
+        c.stroke(o + d * s * 0.11 * w, o + d * s * 0.3 * w, 1.3, bright());
     }
 }
 
@@ -259,9 +267,9 @@ fn horizon(p: &MfdParams, c: &mut Canvas) {
 fn antenna(c: &mut Canvas, az: f32, el: f32) {
     let (w, h) = (c.w as f32, c.h as f32);
     let y = MID * h - el.to_degrees().clamp(-60.0, 60.0) * DEG * w;
-    c.stroke(Vec2::new(0.8 * w, y), Vec2::new(0.86 * w, y), 2.0, bright());
+    c.stroke(Vec2::new((EL_X - 0.105) * w, y), Vec2::new((EL_X - 0.045) * w, y), 2.0, bright());
     let x = w / 2.0 + az.to_degrees().clamp(-60.0, 60.0) * DEG * w;
-    c.stroke(Vec2::new(x, 0.905 * h), Vec2::new(x, 0.935 * h), 1.6, bright());
+    c.stroke(Vec2::new(x, (AZ_BOTTOM - 0.03) * h), Vec2::new(x, AZ_BOTTOM * h), 1.6, bright());
 }
 
 /// The radar's air to air picture (the module's B-scope).
@@ -326,7 +334,7 @@ fn draw_aa(p: &MfdParams, c: &mut Canvas) {
     let vc = (t.closure * 1.943_84).round() as i32;
     let text =
         if vc >= 0 { format!("{:04}", vc.min(9999)) } else { format!("-{:03}", (-vc).min(999)) };
-    stroke_text_at(c, 0.64 * w, 0.11 * h, &text, 9.0, 1.2, bright(), Align::Centre);
+    stroke_text_at(c, 0.64 * w, FIGURES * h, &text, 9.0, 1.2, bright(), Align::Centre);
     intercept(p, c, t, range);
 }
 
@@ -422,7 +430,7 @@ fn draw_map(p: &MfdParams, c: &mut Canvas) {
     }
     c.stroke(o, at(0.0, 1.05), 1.0, g);
     let nm = p.state.av.gm_range_km() / 1.852;
-    stroke_text_at(c, 0.33 * w, 0.11 * h, &range_label(nm), 9.0, 1.2, bright(), Align::Centre);
+    stroke_text_at(c, 0.33 * w, FIGURES * h, &range_label(nm), 9.0, 1.2, bright(), Align::Centre);
     horizon(p, c);
     let radar_on = p.radar.as_deref().is_some_and(|r| r.on);
     if let Some(radar) = p.aa_radar.as_deref().filter(|_| radar_on) {
@@ -499,10 +507,10 @@ fn draw_tv(p: &MfdParams, c: &mut Canvas) {
         c.stroke(o + d * 0.035 * w, o + d * 0.2 * w, 1.3, ink);
     }
     let mode = p.state.av.tgp.mode.label();
-    stroke_text_at(c, 0.2 * w, 0.86 * h, mode, 6.5, 1.0, ink, Align::Left);
+    stroke_text_at(c, 0.22 * w, 0.84 * h, mode, 6.5, 1.0, ink, Align::Left);
     if let Some(km) = p.cam.range_km {
         let nm = format!("{:.1}", km / 1.852);
-        stroke_text_at(c, 0.8 * w, 0.86 * h, &nm, 6.5, 1.0, ink, Align::Right);
+        stroke_text_at(c, 0.78 * w, 0.84 * h, &nm, 6.5, 1.0, ink, Align::Right);
     }
 }
 

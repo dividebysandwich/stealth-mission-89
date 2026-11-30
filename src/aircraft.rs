@@ -993,13 +993,14 @@ static F4E: AircraftSpec = AircraftSpec {
     model: "aircraft_008",
     model_lift: F4_LIFT,
     // The front seat under its clamshell canopy (s 4.31..5.66 m, sill z 1.10..1.40, top
-    // 1.49..1.79): 0.28 m under the glass, 0.14 m over the sill.
-    eye: f4_point(0.0, 5.00, 1.42),
+    // 1.49..1.79): 0.33 m under the glass; the windscreen's bow 0.43 m ahead at its sills, its
+    // top 0.17 m over the eye.
+    eye: f4_point(0.0, 4.70, 1.30),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        // Round both seats (the weapon systems officer's is 1.2 m aft), inside the canopies
-        // (half width 0.48 m).
-        cut: (Vec3::new(-0.45, -1.15, -0.90), Vec3::new(0.45, 0.45, 2.10)),
+        // Round both seats (the weapon systems officer's is 1.5 m aft), inside the canopies
+        // (half width 0.48 m), from the glare shield's front (s 3.80) back.
+        cut: (Vec3::new(-0.45, -1.03, -0.90), Vec3::new(0.45, 0.57, 2.40)),
         two_sided: false,
         parts: false,
     }),
@@ -1008,7 +1009,7 @@ static F4E: AircraftSpec = AircraftSpec {
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
     // The lead computing sight's reticle (`hud::lcoss`, in mils: the canvas is angular) on its
-    // small combiner on the glare shield (x +-0.075, z -0.145 .. 0.035 at 0.62 m in front of
+    // small combiner on the glare shield (x +-0.088, z -0.100 .. 0.040 at 0.72 m in front of
     // the eye, tools/models/build_cockpit_f4e.py `HUD_GLASS`), caged in the windscreen's oval
     // front pane: the canvas holds the reticle's whole travel at this scale.
     hud_scale: 1300.0,

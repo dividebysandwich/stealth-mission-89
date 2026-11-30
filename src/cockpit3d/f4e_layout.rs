@@ -56,6 +56,26 @@ const SCOPE_W: f32 = 132.0;
 const SHADE_CLEAR: f32 = 8.0;
 const WSO_SHADE_CLEAR: f32 = 10.0;
 const WSO_SCOPE_W: f32 = 130.0;
+/// The pilot's panel's top: the scope's box in the middle (`SCOPE_BOX` either side) at y -242,
+/// beside it the panel's top edge down at `STEP`, the range indicator's and the radar warning
+/// scope's boxes standing on it as high as the scope's box (x from, to; `build_cockpit_f4e.py`'s
+/// `PILOT_OUTLINE`, `SIDE_BOXES`), after the DCS F-4E's.
+const STEP: f32 = -120.0;
+const SIDE_BOXES: [(f32, f32); 2] = [(-302.0, -202.0), (202.0, 332.0)];
+/// The pilot's main panel's sides (x either side of the centre) and the side panels folded
+/// towards him outboard of them from y `WING.1` down (`build_cockpit_f4e.py`'s `WING_U`,
+/// `WING_V`): the gear lights, the flaps, brake and autopilot lamps, the master arm and the gear
+/// handle on the left one, the oil pressure and the telelight panel on the right one.
+const WING: (f32, f32) = (330.0, -46.0);
+const WING_OUT: f32 = 424.0;
+/// How far the items over the left, the radar warning scope and the threat lights sit below
+/// their places under a flat top (mm).
+const LEFT_DROP: f32 = 0.0;
+const RWR_DROP: f32 = 0.0;
+const THREAT_DROP: f32 = 0.0;
+/// The pilot's scope's box (the DSCG): square, standing out of the panel round the tube and its
+/// knobs and lights, its half width (mm; `build_cockpit_f4e.py`'s `scope` margins).
+pub const SCOPE_BOX: f32 = 198.0;
 /// The back seat's pedestal: layout y from here down lies on it (`build_cockpit_f4e.py`'s
 /// `PED_LINE`), its half width.
 pub const WSO_PEDESTAL: f32 = 40.0;
@@ -132,8 +152,9 @@ impl Items {
         }
     }
 
-    /// The countermeasures: CHAFF and FLARE (counter and light beside each), ECM.
-    fn countermeasures(&mut self, x: f32, y: f32) {
+    /// The countermeasures: CHAFF and FLARE (counter and light beside each), ECM beside them
+    /// (or under them: `ecm_below`).
+    fn countermeasures(&mut self, x: f32, y: f32, ecm_below: bool) {
         for (k, (label, action, led, act)) in [
             ("CHAFF", Action::Chaff, LedId::Chaff, LampId::ChaffAct),
             ("FLARE", Action::Flare, LedId::Flares, LampId::FlareAct),
@@ -151,7 +172,9 @@ impl Items {
             self.put(Elem::Led(led), rect(x + 33.0, y, 20.0, 13.0), None, false);
             self.lamp(act, None, rect(x + 56.0, y, 16.0, 13.0), None);
         }
-        self.lamp(LampId::Ecm, None, rect(x + 78.0, y, 34.0, 13.0), Some(Action::Ecm));
+        let ecm =
+            if ecm_below { rect(x, y + 34.0, 34.0, 13.0) } else { rect(x + 78.0, y, 34.0, 13.0) };
+        self.lamp(LampId::Ecm, None, ecm, Some(Action::Ecm));
     }
 }
 
@@ -164,43 +187,47 @@ impl PanelLayout {
         // model's) with the IN RANGE light beside the tube; right of it the range lights, the
         // HOLD ALT light, the reticle's depression in mils and the sight's mode knob.
         let screen = rect(-SCOPE_W / 2.0, -238.0 + SHADE_CLEAR, SCOPE_W, SCOPE_W);
-        it.light(Light::Wheels, rect(-131.0, -238.0, 40.0, 11.0));
-        it.label("o SCALE\no RET INT", ENGRAVED, rect(-133.0, -224.0, 44.0, 12.0));
-        it.label("o OPR/ERS\no CONTR", ENGRAVED, rect(-133.0, -184.0, 44.0, 12.0));
-        it.label("x BRT\no HOR LN", ENGRAVED, rect(-133.0, -144.0, 44.0, 12.0));
+        it.light(Light::Wheels, rect(-190.0, -238.0, 40.0, 11.0));
+        it.label("o SCALE\no RET INT", ENGRAVED, rect(-190.0, -224.0, 44.0, 12.0));
+        it.label("o OPR/ERS\no CONTR", ENGRAVED, rect(-190.0, -184.0, 44.0, 12.0));
+        it.label("x BRT\no HOR LN", ENGRAVED, rect(-190.0, -144.0, 44.0, 12.0));
         it.light(Light::InRange, rect(-85.0, -212.0, 15.0, 82.0));
-        it.light(Light::RangeLights, rect(72.0, -238.0, 60.0, 11.0));
+        it.light(Light::RangeLights, rect(110.0, -238.0, 60.0, 11.0));
         it.light(Light::HoldAlt, rect(70.0, -212.0, 15.0, 82.0));
-        it.label("RETICLE", ENGRAVED, rect(90.0, -224.0, 42.0, 8.0));
-        it.label("000\nMILS", ENGRAVED, rect(90.0, -214.0, 24.0, 16.0));
-        it.knob(Key::SightMode, 110.0, -147.0, 20.0, 50.0);
-        // --- Over the left: the Pave Spike's range indicator (its counter, the mode knob), the
-        // true airspeed counter, the arming switch, the head up display indicator lights.
-        it.readout(Readout::PodRange, rect(-296.0, -236.0, 46.0, 18.0));
-        it.label("RNG SET\nX100", ENGRAVED, rect(-296.0, -216.0, 46.0, 12.0));
-        it.knob(Key::RangeMode, -224.0, -222.0, 12.0, 34.0);
-        it.label("TAS", ENGRAVED, rect(-296.0, -198.0, 46.0, 8.0));
-        it.readout(Readout::Tas, rect(-296.0, -188.0, 46.0, 14.0));
-        it.key(Key::NoseTail, rect(-242.0, -196.0, 32.0, 46.0));
+        it.label("RETICLE", ENGRAVED, rect(130.0, -224.0, 42.0, 8.0));
+        it.label("000\nMILS", ENGRAVED, rect(130.0, -214.0, 24.0, 16.0));
+        it.knob(Key::SightMode, 160.0, -147.0, 20.0, 50.0);
+        // --- Left of the scope's box: the Pave Spike's range indicator (its counter, the mode
+        // knob), the true airspeed counter, the arming switch; the head up display indicator
+        // lights under them.
+        let y = LEFT_DROP;
+        it.readout(Readout::PodRange, rect(-296.0, y - 236.0, 46.0, 18.0));
+        it.label("RNG SET\nX100", ENGRAVED, rect(-296.0, y - 216.0, 46.0, 12.0));
+        it.knob(Key::RangeMode, -224.0, y - 222.0, 12.0, 34.0);
+        it.label("TAS", ENGRAVED, rect(-296.0, y - 198.0, 46.0, 8.0));
+        it.readout(Readout::Tas, rect(-296.0, y - 188.0, 46.0, 14.0));
+        it.key(Key::NoseTail, rect(-242.0, y - 196.0, 32.0, 46.0));
         for (k, light) in
             [Light::Radar, Light::Heat, Light::Gun, Light::Arm].into_iter().enumerate()
         {
-            it.light(light, rect(-188.0, -238.0 + 14.0 * k as f32, 38.0, 12.0));
+            let (col, row) = ((k % 2) as f32, (k / 2) as f32);
+            it.light(light, rect(-326.0 + 40.0 * col, -78.0 + 14.0 * row, 38.0, 12.0));
         }
-        // --- The weapon management group: the station select buttons (GUN over the centre)
-        // and the master arm; the delivery mode and the weapon selector knobs; the missile
-        // status lights (HEAT the rails 2L 2R and 8L 8R outside, RDR the wells 4 3 and 6 7
-        // between), CW power, CL TK and the interlock under them; the selective jettison.
-        it.key(Key::Station(Station::Gun), rect(-336.0, -14.0, 32.0, 24.0));
+        // --- The weapon management group: the station select buttons (GUN over the centre);
+        // the delivery mode knob and the weapon selector under them; the missile status lights
+        // (HEAT the rails 2L 2R and 8L 8R outside, RDR the wells 4 3 and 6 7 between), CW
+        // power, CL TK and the interlock under them; the selective jettison. The master arm
+        // on the left side panel.
+        it.key(Key::Station(Station::Gun), rect(-259.0, -2.0, 32.0, 22.0));
         for (k, s) in [Station::Lo, Station::Li, Station::Ctr, Station::Ri, Station::Ro]
             .into_iter()
             .enumerate()
         {
-            it.key(Key::Station(s), rect(-408.0 + 36.0 * k as f32, 14.0, 32.0, 24.0));
+            it.key(Key::Station(s), rect(-326.0 + 34.0 * k as f32, 24.0, 30.0, 24.0));
         }
-        it.key(Key::MasterArm, rect(-224.0, 4.0, 40.0, 54.0));
-        it.knob(Key::Delivery, -371.0, 92.0, 30.0, 86.0);
-        it.knob(Key::WeaponSelector, -292.0, 92.0, 26.0, 70.0);
+        it.key(Key::MasterArm, rect(-399.0, 26.0, 40.0, 54.0));
+        it.knob(Key::Delivery, -292.0, 94.0, 30.0, 72.0);
+        it.knob(Key::WeaponSelector, -292.0, 172.0, 26.0, 68.0);
         for (col, top, bottom) in [
             (0, Light::HeatRail(0), Light::HeatRail(1)),
             (1, Light::RdrWell(0), Light::RdrWell(1)),
@@ -216,12 +243,12 @@ impl PanelLayout {
         it.key(Key::Interlock, rect(-202.0, 118.0, 26.0, 42.0));
         it.knob(Key::Jettison, -118.0, 140.0, 24.0, 64.0);
         it.key(Key::JettisonPush, rect(-130.0, 176.0, 24.0, 16.0));
-        // Outboard: the gear lights, FLAPS, BRAKE and AUTO (the gear handle under them is the
-        // model's).
-        it.put(Elem::GearLights, rect(-420.0, -58.0, 40.0, 30.0), None, false);
-        it.lamp(LampId::Flaps, None, rect(-419.0, -26.0, 38.0, 12.0), Some(Action::Flaps));
-        it.lamp(LampId::Brake, None, rect(-419.0, -12.0, 38.0, 12.0), Some(Action::Brakes));
-        it.lamp(LampId::Auto, None, rect(-378.0, -26.0, 38.0, 12.0), Some(Action::Autopilot));
+        // On the left side panel: the gear lights, FLAPS, BRAKE and AUTO, the master arm (the
+        // gear handle under them is the model's).
+        it.put(Elem::GearLights, rect(-420.0, -40.0, 40.0, 30.0), None, false);
+        it.lamp(LampId::Flaps, None, rect(-419.0, -6.0, 38.0, 12.0), Some(Action::Flaps));
+        it.lamp(LampId::Brake, None, rect(-419.0, 8.0, 38.0, 12.0), Some(Action::Brakes));
+        it.lamp(LampId::Auto, None, rect(-378.0, -6.0, 38.0, 12.0), Some(Action::Autopilot));
         // --- The flight director group: the radar altimeter, the airspeed and Mach indicator,
         // the reference switch, the ADI, the marker beacon lamp and the altimeter across; the
         // angle of attack indicator, the HSI, the vertical velocity and standby attitude
@@ -271,12 +298,17 @@ impl PanelLayout {
         .into_iter()
         .enumerate()
         {
-            it.lamp(id, label, rect(224.0, -238.0 + 16.0 * k as f32, 40.0, 14.0), None);
+            it.lamp(
+                id,
+                label,
+                rect(288.0, THREAT_DROP - 238.0 + 16.0 * k as f32, 40.0, 14.0),
+                None,
+            );
         }
-        // --- Outboard right: the accelerometer and the oil pressure, the telelight panel, the
-        // countermeasures, the EMV gauge.
+        // --- Outboard right: the accelerometer, the countermeasures and the EMV gauge under
+        // it; on the right side panel the oil pressure over the telelight panel.
         it.dial(Dial::GMeter, rect(270.0, -62.0, 52.0, 52.0), true);
-        it.dial(Dial::Oil, rect(332.0, -60.0, 46.0, 46.0), true);
+        it.dial(Dial::Oil, rect(356.0, -40.0, 46.0, 46.0), true);
         for (k, elem) in [
             Elem::Lamp(LampId::Fuel, None),
             Elem::Lamp(LampId::Bd, None),
@@ -294,14 +326,14 @@ impl PanelLayout {
         .into_iter()
         .enumerate()
         {
-            let r = rect(268.0 + 34.0 * (k % 3) as f32, -2.0 + 17.0 * (k / 3) as f32, 32.0, 14.0);
+            let r = rect(342.0 + 34.0 * (k % 2) as f32, 12.0 + 17.0 * (k / 2) as f32, 32.0, 14.0);
             it.put(elem, r, None, false);
         }
-        it.countermeasures(268.0, 72.0);
-        it.label("EGR\nEAR", (47, 33), rect(268.0, 110.0, 20.0, 13.0));
-        it.put(Elem::Gauge, rect(290.0, 110.0, 84.0, 13.0), None, false);
-        it.label("EMV", (47, 33), rect(376.0, 110.0, 20.0, 13.0));
-        it.lamp(LampId::EmvWarn, None, rect(398.0, 110.0, 18.0, 13.0), None);
+        it.countermeasures(254.0, 0.0, true);
+        it.label("EGR\nEAR", (47, 33), rect(254.0, 54.0, 20.0, 13.0));
+        it.put(Elem::Gauge, rect(276.0, 54.0, 50.0, 13.0), None, false);
+        it.label("EMV", (47, 33), rect(254.0, 70.0, 20.0, 13.0));
+        it.lamp(LampId::EmvWarn, None, rect(276.0, 70.0, 18.0, 13.0), None);
         // --- The pedestal between the knees: the scope's keys, the up-front keys.
         it.scope_keys(-84.0, 154.0, (26.0, 12.0, 28.0), 5);
         for (k, (label, action)) in [
@@ -338,7 +370,7 @@ impl PanelLayout {
             items: it.0,
             adi: rect(-50.0, -62.0, 100.0, 100.0),
             mfds: vec![MfdUnit { side: MfdSide::Left, screen, osbs: false }],
-            rwr: Some(rect(150.0, -238.0 + SHADE_CLEAR, 68.0, 68.0)),
+            rwr: Some(rect(210.0, RWR_DROP - 238.0 + SHADE_CLEAR, 68.0, 68.0)),
             hsi: Some(rect(-50.0, 48.0, 100.0, 100.0)),
             tfr: None,
             ded: None,
@@ -412,7 +444,7 @@ impl PanelLayout {
         }
         it.scope_keys(-330.0, 12.0, (36.0, 14.0, 40.0), 3);
         it.dial(Dial::AntennaEl, rect(-128.0, -16.0, 24.0, 90.0), false);
-        it.countermeasures(-330.0, 52.0);
+        it.countermeasures(-330.0, 52.0, false);
         // --- The right sub-panel: the pod's boresight and the up-front keys.
         for (k, (label, action)) in [
             ("BORE", Action::CamAhead),
@@ -536,6 +568,30 @@ mod tests {
         let pilot = PanelLayout::f4e();
         for p in &pilot.items {
             assert!(p.rect.y + p.rect.h < 215.0, "{:?}", p.elem);
+        }
+        // Over the panel's top edge beside the scope's box only on the side boxes: the items,
+        // the radar warning scope's square case (its bezel 6 mm and the case 2 mm round the
+        // tube).
+        let rwr = pilot.rwr.unwrap();
+        let case = rect(rwr.x - 8.0, rwr.y - 8.0, rwr.w + 16.0, rwr.h + 16.0);
+        let tops = pilot.items.iter().map(|p| (format!("{:?}", p.elem), p.rect));
+        for (name, r) in tops.chain([("rwr case".to_string(), case)]) {
+            let inside = |(a, b): (f32, f32)| r.x >= a && r.x + r.w <= b;
+            let boxed = inside((-SCOPE_BOX, SCOPE_BOX)) || SIDE_BOXES.into_iter().any(inside);
+            assert!(r.y >= STEP + 2.0 || (boxed && r.y >= -240.0), "{name} {r:?} over the top");
+            // On the main panel, or wholly on a side panel.
+            let main = r.x >= -WING.0 && r.x + r.w <= WING.0;
+            let left = r.x >= -WING_OUT && r.x + r.w <= -WING.0 - 2.0;
+            let right = r.x >= WING.0 + 2.0 && r.x + r.w <= WING_OUT;
+            assert!(main || ((left || right) && r.y >= WING.1 + 4.0), "{name} {r:?} across a fold");
+        }
+        // Left and right of the scope's box: the range indicator, the radar warning scope.
+        let rwr = pilot.rwr.unwrap();
+        assert!(rwr.x - 8.0 > SCOPE_BOX);
+        for p in &pilot.items {
+            if let Elem::PhantomReadout(Readout::PodRange) = p.elem {
+                assert!(p.rect.x + p.rect.w < -SCOPE_BOX);
+            }
         }
         // The attitude indicator under the scope, the HSI under it.
         let (adi, hsi, scope) = (pilot.adi, pilot.hsi.unwrap(), pilot.mfds[0].screen);

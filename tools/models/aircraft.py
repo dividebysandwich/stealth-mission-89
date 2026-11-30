@@ -1199,6 +1199,10 @@ F4_CANOPY = [(3.20, 0.94, 0.40, 0.955), (3.40, 0.965, 0.43, 1.065), (3.80, 1.02,
 # The windscreen's sections are flat across the top (the bullet-resistant front pane) this far
 # out either side, the side quarter panels curving down from it to the sills.
 F4_PANE_FLAT = {3.20: 0.19, 3.40: 0.20, 3.80: 0.21}
+# The glass's section (fraction of the height, of the half width): a round arch, a quarter
+# ellipse from the upright sill to the top (Jaworski's front view; rounder than F14_GLASS's
+# square shoulders), points every 9 degrees round it.
+F4_GLASS = [(round(math.sin(math.radians(a)), 4), round(math.cos(math.radians(a)), 4)) for a in range(0, 91, 9)]
 # The front pane's plane (z at s on the centreline) and its oval: the frame's outer outline (the
 # straight foot at s 3.24, the sides widening to the round top) and the glass inside it, as (half
 # width at the foot, at the top's start, s of the foot, s where the top starts, s of the top).
@@ -1273,11 +1277,11 @@ def f4_ring(s, *spec):
 def f4_glass(s, sill, hw, top):
     flat = F4_PANE_FLAT.get(s)
     if flat is None:
-        right = [(hw * w, sill + (top - sill) * t) for t, w in F14_GLASS]
+        right = [(hw * w, sill + (top - sill) * t) for t, w in F4_GLASS]
     else:
         # The side quarter panel up to the flat front pane's edge, then across it.
-        t6, w6 = F14_GLASS[-2]
-        right = [(flat + (hw - flat) * (w - w6) / (1.0 - w6), sill + (top - sill) * t / t6) for t, w in F14_GLASS[:-1]]
+        t6, w6 = F4_GLASS[-2]
+        right = [(flat + (hw - flat) * (w - w6) / (1.0 - w6), sill + (top - sill) * t / t6) for t, w in F4_GLASS[:-1]]
         right.append((0.0, top))
     left = [(-x, z) for x, z in reversed(right[:-1])]
     return [f4_p(x, s, z) for x, z in right + left]
@@ -1409,7 +1413,7 @@ def f4e():
     for s_sill, s_top, w in F4_FRAMES:
         def hoop(ds):
             out = []
-            for t, wv in F14_GLASS:
+            for t, wv in F4_GLASS:
                 s = s_sill + (s_top - s_sill) * t + ds
                 sill, hw, top = f4_glass_at(min(max(s, F4_CANOPY[0][0]), F4_CANOPY[-1][0]))
                 out.append((hw * wv + 0.012, sill + (top - sill) * t + 0.012, s))

@@ -21,13 +21,15 @@ use crate::canvas::Canvas;
 
 /// The ring's radius (mils).
 pub const RING: f32 = 50.0;
-/// The caged reticle under the boresight (mils): in the middle of the windscreen's oval front pane.
-pub const CAGED: f32 = 120.0;
+/// The caged reticle under the boresight (mils): in the windscreen's oval front pane, the whole
+/// ring on the combiner over the sight's head.
+pub const CAGED: f32 = 70.0;
 /// The reticle's travel from the boresight (mils): up (the gun's lead near the boresight:
 /// its ring reaches over the oval pane's top on the combiner), down and aside. Down only as
-/// far as the whole ring still shows over the glare shield: an impact point further down holds
-/// the pipper there until the dive brings it up.
-pub const TRAVEL: (f32, f32, f32) = (10.0, 150.0, 90.0);
+/// far as the whole ring still shows on the combiner over the sight's head on the glare shield
+/// (`build_cockpit_f4e.py`'s `HUD_GLASS`: its foot 139 mils under the boresight): an impact
+/// point further down holds the pipper there until the dive brings it up.
+pub const TRAVEL: (f32, f32, f32) = (10.0, 80.0, 90.0);
 /// The range arc's full turn (m).
 const ARC_RANGE: f32 = 2000.0;
 const PEN: f32 = 2.0;
@@ -133,8 +135,8 @@ mod tests {
     #[test]
     fn reticle_travel() {
         assert_eq!(reticle(None), Vec2::new(0.0, CAGED));
-        let down = reticle(Some(Vec3::new(0.0, -0.1, -1.0)));
-        assert!((down.y - 100.0).abs() < 0.5 && down.x.abs() < 0.01);
+        let down = reticle(Some(Vec3::new(0.0, -0.05, -1.0)));
+        assert!((down.y - 50.0).abs() < 0.5 && down.x.abs() < 0.01);
         assert_eq!(reticle(Some(Vec3::new(0.0, -1.0, -1.0))).y, TRAVEL.1);
         assert_eq!(reticle(Some(Vec3::new(0.0, 1.0, -1.0))).y, TRAVEL.0);
         assert_eq!(reticle(Some(Vec3::new(1.0, 0.0, -1.0))).x, TRAVEL.2);

@@ -317,10 +317,10 @@ const F111_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.17 };
 /// The F-111's weapon systems officer's: tilted down to his displays.
 const F111_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
 
-/// The F-4E pilot's: forward to the gunsight's small combiner on the glare shield and a little
-/// down (the windscreen's oval front pane rises round the sight's reticle: the gun's lead near
-/// the boresight shows in it too), tilted down to the radar scope and the flight instruments.
-const F4E_DESK_VIEW: DeskView = DeskView { lean: 0.15, drop: 0.05, pitch: 0.27 };
+/// The F-4E pilot's: a little forward to the gunsight's small combiner on the glare shield, not
+/// down (the caged reticle's ring stays whole over the sight's head), tilted down to the radar
+/// scope and the flight instruments.
+const F4E_DESK_VIEW: DeskView = DeskView { lean: 0.10, drop: 0.0, pitch: 0.22 };
 /// The F-4E's weapon systems officer's: tilted down to his radar scope and instruments.
 const F4E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
 

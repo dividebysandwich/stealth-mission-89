@@ -16,8 +16,9 @@
 #
 # One cabin for both: the geometry is laid out in the exterior's frame (tools/models/aircraft.py
 # `f4e`: x right of the centre line, s aft of the radome's tip, z up from it, metres) and built
-# round the seat's eye (`AircraftSpec::eye` / its `gunner_seat`): the pilot's (0, 5.00, 1.42),
-# the weapon systems officer's (0, 6.20, 1.58), 1.2 m aft and higher. Life size (the F-117A's
+# round the seat's eye (`AircraftSpec::eye` / its `gunner_seat`): the pilot's (0, 4.70, 1.30),
+# 0.43 m behind the windscreen's bow at its sills and 0.17 m under its top, the weapon systems
+# officer's (0, 6.20, 1.58), 1.4 m aft and higher. Life size (the F-117A's
 # cockpit is built larger than life: its kept parts are scaled down by F117_SCALE about the eye).
 #
 # Kept, with their materials and control properties: the seat with the ejection handle (copied
@@ -36,8 +37,8 @@
 # away round the cockpit only, `CockpitView::cut` in src/aircraft.rs, so the cockpit closes
 # every gap itself), the front cockpit's aft bulkhead and the deck over it to the back seat's
 # panel, both instrument panels (black, their round instruments in square black cases), the
-# consoles, the rudder pedals; on the live panel the radar scope (the DSCG: its square face in
-# a black bezel in its housing, the canvas drawing the round tube and the bezel's scales; the
+# consoles, the rudder pedals; on the live panel the radar scope (the DSCG: its round tube in a
+# round black bezel on its housing, the canvas drawing the tube and the bezel's scales; the
 # pilot's housing the scope's frame with its lights and knobs, the back seat's on his pedestal
 # with its knobs under it; no glare hood; the pod's picture behind its screen), the attitude
 # indicator's ball, the HSI, the radar warning scope, the round instruments, lights, keys,
@@ -64,7 +65,7 @@ root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
 # The seats' eyes (x, s, z).
-PILOT_EYE = (0.0, 5.00, 1.42)
+PILOT_EYE = (0.0, 4.70, 1.30)
 WSO_EYE = (0.0, 6.20, 1.58)
 EYE = WSO_EYE if WSO else PILOT_EYE
 OTHER_EYE = PILOT_EYE if WSO else WSO_EYE
@@ -76,14 +77,13 @@ def C(x, s, z):
     return Vector((x - EYE[0], EYE[1] - s, z - EYE[2]))
 
 
-# The glass (tools/models/aircraft.py F4_CANOPY, F14_GLASS, F4_PANE_FLAT): (s, sill z, half width
+# The glass (tools/models/aircraft.py F4_CANOPY, F4_GLASS, F4_PANE_FLAT): (s, sill z, half width
 # at the sill, top) and the section's shape (fraction of the height, of the half width); the
 # windscreen's sections ahead of the bow are flat across the top (the front pane) this far out.
 CANOPY = [(3.20, 0.94, 0.40, 0.955), (3.40, 0.965, 0.43, 1.065), (3.80, 1.02, 0.46, 1.27),
           (4.20, 1.085, 0.47, 1.47), (4.60, 1.18, 0.48, 1.60), (5.10, 1.29, 0.48, 1.715),
           (5.65, 1.39, 0.48, 1.785), (6.20, 1.49, 0.47, 1.81), (6.71, 1.585, 0.45, 1.81)]
-GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.87), (0.76, 0.75), (0.87, 0.59), (0.95, 0.36),
-         (1.0, 0.0)]
+GLASS = [(round(math.sin(math.radians(a)), 4), round(math.cos(math.radians(a)), 4)) for a in range(0, 91, 9)]
 PANE_FLAT = {3.20: 0.19, 3.40: 0.20, 3.80: 0.21}
 # The front pane's plane (z at s on the centre line: F4_PANE_Z) and its oval frame's outer and
 # inner (the glass's) outlines (F4_PANE_OVAL: half width at the foot, at the top's start, s of
@@ -182,7 +182,8 @@ class Panel:
 
 
 RIGHT = Vector((1.0, 0.0, 0.0))
-# The pilot's panel: its top edge (layout v -242) at s 4.42, z 1.22, under the glare shield; the
+# The pilot's panel: its top edge (layout v -242) at s 4.01, z 1.17, under the glare shield (the
+# windscreen's bow comes down to the sills beside it); the
 # back seat's: its top (v -218) at s 5.72, z 1.38, against the front canopy's rear frame.
 PILOT_TILT, WSO_TILT = 12.0, 10.0
 PILOT_TOP, WSO_TOP = -242.0, -218.0
@@ -193,7 +194,7 @@ def panel_at_top(top_s, top_z, top_v, tilt):
     return Panel(C(0.0, top_s - top_v / 1000 * math.sin(t), top_z + top_v / 1000 * math.cos(t)), tilt)
 
 
-PILOT_PANEL = panel_at_top(4.42, 1.22, PILOT_TOP, PILOT_TILT)
+PILOT_PANEL = panel_at_top(4.01, 1.17, PILOT_TOP, PILOT_TILT)
 WSO_PANEL = panel_at_top(5.72, 1.38, WSO_TOP, WSO_TILT)
 MAIN = WSO_PANEL if WSO else PILOT_PANEL
 PANEL = MAIN
@@ -221,10 +222,37 @@ PEDESTAL = panel_from(WSO_PANEL.point(0.0, PED_LINE) + WSO_PANEL.normal * 0.004,
 PED_LOWER = panel_from(PEDESTAL.point(0.0, PED_BREAK), PED_BREAK, PED_LOWER_TILT)
 
 
+class Wing:
+    """A side panel folded `angle` degrees towards the crew about the main panel's upright
+    line at layout u `side * u0`: layout points outboard of it lie on it."""
+
+    def __init__(self, main, side, u0, angle):
+        a = math.radians(angle)
+        self.main, self.side, self.u0 = main, side, u0
+        self.out = RIGHT * side * math.cos(a) + main.normal * math.sin(a)
+        self.up = main.up
+        self.normal = main.normal * math.cos(a) - RIGHT * side * math.sin(a)
+        self.rot = Matrix((self.out * side, -self.normal, self.up)).transposed().to_quaternion()
+
+    def point(self, u, v, offset=0.0):
+        hinge = self.main.point(self.side * self.u0, v)
+        return hinge + self.out * ((abs(u) - self.u0) / 1000) + self.normal * offset
+
+
+# The pilot's side panels outboard of his main panel's sides (WING_U, layout mm) from WING_V
+# down to its foot, out to WING_OUT, folded WING_ANGLE towards him (src/cockpit3d/f4e_layout.rs
+# `WING`).
+WING_U, WING_V, WING_OUT, WING_ANGLE = 330.0, -46.0, 424.0, 30.0
+WINGS = {side: Wing(PILOT_PANEL, side, WING_U, WING_ANGLE) for side in (-1, 1)}
+
+
 def panel_at(u, v):
-    """The plane a layout point is on: the back seat's pedestal, else the flat panel."""
+    """The plane a layout point is on: the back seat's pedestal, the pilot's side panels, else
+    the flat panel."""
     if WSO and v >= PED_LINE and abs(u) <= PED_HALF:
         return PED_LOWER if v >= PED_BREAK else PEDESTAL
+    if not WSO and abs(u) > WING_U and v >= WING_V:
+        return WINGS[1 if u > 0 else -1]
     return MAIN
 
 
@@ -236,26 +264,28 @@ def use(r=None, at=None):
     PANEL = MAIN if at is None else panel_at(*at)
 
 
-# The panels' outlines (layout mm, the right half; the left one mirrored): the pilot's wider
-# below its top corners (the instruments under the glare shield, the engine instruments, the
-# telelight panel and the gear lights out to the walls).
-PILOT_OUTLINE = [(0.0, PILOT_TOP), (312.0, PILOT_TOP), (362.0, -190.0), (424.0, -64.0), (424.0, 214.0), (0.0, 214.0)]
+# The panels' outlines (layout mm, the right half; the left one mirrored): the pilot's top the
+# scope's box in the middle, beside it a step down where the range indicator's and the radar
+# warning receiver's boxes stand on its top edge as high as the scope's box (SIDE_BOXES, layout
+# u from, to), after the DCS F-4E's; src/cockpit3d/f4e_layout.rs `STEP`, `SIDE_BOXES`.
+PILOT_OUTLINE = [(0.0, PILOT_TOP), (198.0, PILOT_TOP), (198.0, -120.0), (330.0, -120.0), (330.0, 214.0), (0.0, 214.0)]
+SIDE_BOXES = [(-302.0, -202.0), (202.0, 332.0)]
 WSO_OUTLINE = [(0.0, WSO_TOP), (300.0, WSO_TOP), (356.0, -150.0), (412.0, -40.0), (412.0, 192.0), (0.0, 192.0)]
 OUTLINE = WSO_OUTLINE if WSO else PILOT_OUTLINE
 PANEL_DEPTH = 0.20
 # Floors: the pilot's, the back seat's (raised). The front cockpit's aft bulkhead behind the
 # pilot's seat, the deck over it forward of the back seat's panel.
-PILOT_FLOOR = 0.36
+PILOT_FLOOR = 0.24
 WSO_FLOOR = 0.52
 STEP_S = 5.42
 DECK_Z = 1.38
 # The tub: from under the glare shield back to the bulkhead under the aft frame; the walls stand
 # WALL_IN inside the glass's sill.
-FRONT_S = 4.20
+FRONT_S = 3.80
 REAR_S = 6.78
 WALL_IN = 0.035
 # Consoles: (inner and outer x, s from and to, top z) of each seat's.
-PILOT_CONSOLE = (0.27, 0.44, 4.60, 5.40, 0.78)
+PILOT_CONSOLE = (0.27, 0.44, 4.30, 5.40, 0.66)
 WSO_CONSOLE = (0.25, 0.44, 5.85, 6.72, 0.94)
 CONSOLE = WSO_CONSOLE if WSO else PILOT_CONSOLE
 FLOOR = WSO_FLOOR if WSO else PILOT_FLOOR
@@ -265,13 +295,13 @@ SEAT_TOP = -0.80
 HEADBOX = (0.15, -0.15, 0.14, 0.09)
 # The centre sticks: the pivots on the floor on each seat's centre line, the kept grip raised on
 # a shaft.
-STICK_S = {PILOT_EYE: 4.72, WSO_EYE: 5.98}
+STICK_S = {PILOT_EYE: 4.42, WSO_EYE: 5.98}
 STICK_RAISE = 0.36
 # The throttle on the seat's left console: where the hand holds its grips at idle, its travel
 # forward (the chord of its arc); the pivot THROTTLE_PIVOT under the console's top, under the
 # middle of the travel. The quadrant: a well in the console (half width, s from and to), its
 # slotted cover QUADRANT_SUNK under the top.
-THROTTLE = (-0.355, (6.13 if WSO else 4.95), CONSOLE[4] + 0.089)
+THROTTLE = (-0.355, (6.13 if WSO else 4.65), CONSOLE[4] + 0.089)
 THROTTLE_TRAVEL = 0.17
 THROTTLE_PIVOT = 0.12
 QUADRANT = (0.048, THROTTLE[1] - 0.19, THROTTLE[1] + 0.02)
@@ -282,17 +312,19 @@ SLOT = 0.012
 # ahead of his eye, its half width, bottom and top off the eye (AircraftSpec::hud_scale fits the
 # symbology into it), the clipped top corners (share of its half width, of its height); under
 # it the sight's head, a box on the shield (half width, s from and to, its top).
-HUD_Y = 0.62
-HUD_GLASS = (0.075, -0.145, 0.035)
+HUD_Y = 0.72
+HUD_GLASS = (0.088, -0.100, 0.040)
 HUD_CLIP = (0.30, 0.22)
 HUD_BAR = 0.008
-SIGHT = (0.062, 4.33, 4.45, 1.272)
+SIGHT = (0.062, 3.90, 4.02, 1.200)
 # The glare shield over the pilot's panel: its lip LIP m out of the panel's top edge, its front
 # (s) behind the windscreen's bow, its top THICK over the panel's top; the coaming from it down
 # to the windscreen's foot (s, z).
 LIP = 0.035
 THICK = 0.014
-SHADE_FRONT = 4.26
+# How much lower the shield's front edge is than its back (it slopes down to the windscreen).
+SHADE_DROP = 0.02
+SHADE_FRONT = 3.86
 FOOT = (3.22, 0.945)
 # The back seat's scope hood: how far its top stands out of his panel.
 HOOD = 0.055
@@ -663,7 +695,7 @@ def top_v(outline, u):
     if a <= edge[0][0]:
         return edge[0][1]
     for (u0, v0), (u1, v1) in zip(edge, edge[1:]):
-        if u0 <= a <= u1:
+        if u0 <= a <= u1 and u1 > u0:
             return v0 + (v1 - v0) * (a - u0) / (u1 - u0)
     return edge[-1][1]
 
@@ -687,7 +719,7 @@ def glass_section(s, zmax, inset, floor):
 # --- the tub: floors, walls up to the glass's sill, the canopy's sill rails
 cbox("dark", (-0.46, 0.46), (FRONT_S, STEP_S), (PILOT_FLOOR - 0.02, PILOT_FLOOR))
 cbox("dark", (-0.46, 0.46), (STEP_S, REAR_S + 0.02), (WSO_FLOOR - 0.02, WSO_FLOOR))
-STATIONS = [FRONT_S, 4.40, 4.60, 4.90, 5.10, 5.40, 5.65, 5.95, 6.20, 6.50, REAR_S]
+STATIONS = [FRONT_S, 4.00, 4.20, 4.40, 4.60, 4.90, 5.10, 5.40, 5.65, 5.95, 6.20, 6.50, REAR_S]
 for side in (-1, 1):
     wall, rail = [], []
     for s in STATIONS:
@@ -706,7 +738,7 @@ loft("panel_grey", "panel_grey", [glass_section(s, 9.0, 0.02, WSO_FLOOR) for s i
 
 
 # --- the canopy's frames from inside (the exterior's are cut away round the cockpit)
-def hoop(s_sill, s_top, width, depth, inset=0.010, n=4):
+def hoop(s_sill, s_top, width, depth, inset=0.010, n=2):
     """A frame across the glass from sill to sill just inside it, leaning from s_sill at the
     sills to s_top over the top as the exterior's (F4_FRAMES), `width` m along the cabin and
     `depth` m deep."""
@@ -753,6 +785,12 @@ def hoop(s_sill, s_top, width, depth, inset=0.010, n=4):
 
 
 hoop(BOW[0], BOW[1], BOW[2], 0.030)
+# Its legs on down the walls from the glass's sills to the side rails, beside the pilot's panel.
+BOW_LEG = (0.045, 0.28)
+for side in (-1, 1):
+    sill, hw, _ = canopy(BOW[0])
+    xs_ = sorted((side * (hw - 0.005), side * (hw - BOW_LEG[0])))
+    cbox("frame", tuple(xs_), (BOW[0] - BOW[2] / 2, BOW[0] + BOW[2] / 2), (sill - BOW_LEG[1], sill + 0.01))
 # The rear view mirrors on the bow either side of the sight's view: a dark back on a stalk,
 # the glass towards the crew.
 for mx in (-0.24, 0.24):
@@ -813,35 +851,60 @@ pane_frame()
 # cockpits: from the back seat the shield and the sight show over the pilot's seat)
 PP = PILOT_PANEL
 panel_body("panel_f4", "panel_f4", PP, PILOT_OUTLINE, PANEL_DEPTH)
-pw = PILOT_OUTLINE[-2][0] / 1000
-xs = [-pw, -0.38, -0.33, -0.24, -0.12, 0.0, 0.12, 0.24, 0.33, 0.38, pw]
-shade_back = [PP.point(x * 1000, top_v(PILOT_OUTLINE, x * 1000)) + PP.up * THICK + PP.normal * LIP for x in xs]
-lip_low = [PP.point(x * 1000, top_v(PILOT_OUTLINE, x * 1000)) + PP.normal * LIP - PP.up * 0.006 for x in xs]
+# The side panels: plates folded towards the pilot from the main panel's sides, their bodies
+# back behind them.
+for side, wing in WINGS.items():
+    face_ = [wing.point(side * u, v) for u, v in ((WING_U, WING_V), (WING_OUT, WING_V), (WING_OUT, PILOT_OUTLINE[-1][1]), (WING_U, PILOT_OUTLINE[-1][1]))]
+    bm = bmesh.new()
+    front = [bm.verts.new(p) for p in face_]
+    back = [bm.verts.new(p - wing.normal * 0.10) for p in face_]
+    bm.faces.new(front)
+    bm.faces.new(back[::-1])
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh_object("panel_f4", finish("panel_f4", bm, "panel_f4"), (0, 0, 0))
+# The glare shield: a hood over the scope's box only, straight back to front, its rim arching
+# up a little (RIM m in the middle); its cheeks down to the panel's top edge beside the box.
+BOX = PILOT_OUTLINE[1][0] / 1000
+STEP_Z = PP.cabin(BOX * 1000, PILOT_OUTLINE[2][1])[1]
+xs = [-BOX, -0.15, -0.08, 0.0, 0.08, 0.15, BOX]
+RIM = 0.015
+
+
+def rim(x):
+    return RIM * max(0.0, 1.0 - (x / BOX) ** 2)
+
+
+shade_back = [PP.point(x * 1000, PILOT_TOP) + PP.up * (THICK + rim(x)) + PP.normal * LIP for x in xs]
+lip_low = [PP.point(x * 1000, PILOT_TOP) + PP.normal * LIP - PP.up * 0.006 for x in xs]
 top_z = PP.cabin(0.0, PILOT_TOP)[1] + THICK
-front_half = glass_half(SHADE_FRONT, top_z) - 0.006
-shade_front = []
-for x in xs:
-    xf = x / pw * front_half
-    shade_front.append(C(xf, SHADE_FRONT, top_z + 0.006 * (1.0 - (xf / front_half) ** 2)))
+shade_front = [C(x, SHADE_FRONT, top_z + rim(x) - SHADE_DROP) for x in xs]
 down = Vector((0.0, 0.0, -THICK))
 loft("black", "black", [[b, f, f + down, l] for b, f, l in zip(shade_back, shade_front, lip_low)])
-# The shield's cheeks down to the tub's walls at its outer ends.
 for side in (0, -1):
     b, f = shade_back[side], shade_front[side]
-    low = C(0, 0, canopy(SHADE_FRONT)[0] - 0.02).z
-    cheek = [b, f, Vector((f.x, f.y, low)), Vector((b.x, b.y, low))]
+    cheek = [b, f, Vector((f.x, f.y, STEP_Z - EYE[2])), Vector((b.x, b.y, STEP_Z - EYE[2]))]
     loft("black", "black", [cheek, [p + Vector((0.012 if side == 0 else -0.012, 0, 0)) for p in cheek]])
-# The coaming ahead of it: down from its front edge to the windscreen's sill and along it to the
-# windscreen's foot, out to the glass either side (it closes the cabin where the exterior is cut
-# away; from the seat it lies under the line over the shield's edge, the windscreen's glass
-# shows down to the shield).
-DECK = [SHADE_FRONT, SHADE_FRONT - 0.03, 4.10, 3.95, 3.80, 3.65, 3.50, 3.38, 3.28, FOOT[0]]
+# The coaming ahead of it: down from the shield's front edge, and beside the box from the
+# panel's top edge, to the windscreen's sill and along it to the windscreen's foot, out to the
+# glass either side (it closes the cabin where the exterior is cut away; beside the box it lies
+# low, the windscreen's side panels showing down to it past the side boxes).
+DECK = [SHADE_FRONT, SHADE_FRONT - 0.03, 3.70, 3.58, 3.47, 3.38, 3.28, FOOT[0]]
+deck_end = glass_half(SHADE_FRONT, STEP_Z) - 0.006
+deck_xs = [x for x in (0.24, 0.30, 0.36) if x < deck_end] + [deck_end]
+sections = [(-x, C(-x, SHADE_FRONT, STEP_Z + 0.004)) for x in reversed(deck_xs)]
+sections.append((-BOX - 0.004, C(-BOX - 0.004, SHADE_FRONT, STEP_Z + 0.004)))
+sections += list(zip(xs, shade_front))
+sections.append((BOX + 0.004, C(BOX + 0.004, SHADE_FRONT, STEP_Z + 0.004)))
+sections += [(x, C(x, SHADE_FRONT, STEP_Z + 0.004)) for x in deck_xs]
 deck = []
-for i, x in enumerate(xs):
-    u = x / pw
-    row = []
-    for k, s in enumerate(DECK):
-        z = top_z if k == 0 else canopy(s)[0] - 0.004
+for x, first in sections:
+    u = x / deck_end
+    row = [first]
+    for s in DECK[1:]:
+        z = canopy(s)[0] - 0.004
         half = max(glass_half(s, z) - 0.006, 0.02)
         row.append(C(u * half, s, z))
     deck.append(row + [q + down for q in reversed(row)])
@@ -863,6 +926,15 @@ def shade_z(x, y):
     return shade_back[0].z
 
 
+# Behind the pilot's panel, closing the cabin where the exterior is cut away: the front bulkhead
+# ahead of the panel's body from the floor up to the windscreen's sill, and either side of the
+# panel from its sides out to the walls a shelf from the coaming back over the side panels.
+fb = canopy(FRONT_S)
+cbox("dark", (-(fb[1] - WALL_IN + 0.03), fb[1] - WALL_IN + 0.03), (FRONT_S - 0.02, FRONT_S), (PILOT_FLOOR - 0.02, fb[0] + 0.004))
+shelf_s = WINGS[1].point(WING_OUT, WING_V).y
+for side in (-1, 1):
+    x0, x1 = PILOT_OUTLINE[-2][0] / 1000, canopy(4.10)[1] - WALL_IN + 0.01
+    cbox("black", tuple(sorted((side * x0, side * x1))), (SHADE_FRONT - 0.03, EYE[1] - shelf_s + 0.02), (STEP_Z - 0.01, STEP_Z + 0.004))
 # Under the pilot's panel: the knee wall and its lid; the rudder pedals.
 low_s, low_z = PP.cabin(0.0, PILOT_OUTLINE[-1][1])
 cbox("dark", (-0.44, 0.44), (low_s - 0.12, low_s - 0.10), (PILOT_FLOOR, low_z))
@@ -977,12 +1049,14 @@ if WSO:
 else:
     # The pilot's left console: the fuel panel and the flaps switch ahead of the throttle, the
     # lights behind it; the right one: the radios, the IFF, the navigation panel.
-    console_panel(-0.44, -0.40, 4.64, 5.00, CT, ["t", "k", "T", "k"])
-    console_panel(-0.44, -0.27, 5.04, 5.20, CT, ["kKk", "tttt", "ww"])
-    console_panel(-0.44, -0.27, 5.23, 5.38, CT, ["tTtg", "kkk"])
-    console_panel(0.27, 0.44, 4.64, 4.92, CT, ["ww", "kKKk", "tttt", "bbbbb"])
-    console_panel(0.27, 0.44, 4.96, 5.18, CT, ["tgtg", "KkkK", "kttk"])
-    console_panel(0.27, 0.44, 5.21, 5.38, CT, ["kKk", "ttt"])
+    console_panel(-0.44, -0.40, 4.34, 4.70, CT, ["t", "k", "T", "k"])
+    console_panel(-0.44, -0.27, 4.74, 4.90, CT, ["kKk", "tttt", "ww"])
+    console_panel(-0.44, -0.27, 4.93, 5.08, CT, ["tTtg", "kkk"])
+    console_panel(0.27, 0.44, 4.34, 4.62, CT, ["ww", "kKKk", "tttt", "bbbbb"])
+    console_panel(0.27, 0.44, 4.66, 4.88, CT, ["tgtg", "KkkK", "kttk"])
+    console_panel(0.27, 0.44, 4.91, 5.08, CT, ["kKk", "ttt"])
+    console_panel(-0.44, -0.27, 5.11, 5.38, CT, ["kkk", "tt", "kk"])
+    console_panel(0.27, 0.44, 5.11, 5.38, CT, ["tKt", "kk", "tt"])
 
 
 
@@ -1122,21 +1196,23 @@ def round_screen(mat, r, offset, lip=0.004, height=0.010):
     mesh_object(mat, disc_mesh(mat, rad, mat, n=40), rect_point(r, offset + height + 0.0005), PANEL.rot, props={"no_shadow": True})
 
 
-# The radar scope's housing: how far it stands out of the panel; the tube's corners'
-# superellipse (the canvas draws the round tube and the black face round it).
+# The radar scope's housing: how far it stands out of the panel; the round bezel's width
+# round the tube.
 HOUSING = 0.012
-SCOPE_N = 4.2
+SCOPE_RIM = 0.009
 housings = []
 
 
-def at_angle(a, b, n):
-    return lambda th: (superellipse(th, a, b, n) * math.cos(th), superellipse(th, a, b, n) * math.sin(th))
+def square(half):
+    """A square's outline of half side `half` (m), as a function of the angle (bezel_ring)."""
+    return lambda th: (superellipse(th, half, half, 60.0) * math.cos(th), superellipse(th, half, half, 60.0) * math.sin(th))
 
 
 def scope(key, cam, margins):
-    """The radar scope (the DSCG): its square face (the screen; the pod's picture `cam` just
-    behind it) back in a black bezel in its housing, the housing (its margins round the screen,
-    mm: aside, over, under) standing HOUSING out of the panel; no hood."""
+    """The radar scope (the DSCG): its round tube (the screen; the pod's picture `cam` just
+    behind it) back in a round black bezel on its housing, the housing (its margins round the
+    screen, mm: aside, over, under) standing HOUSING out of the panel, its face closed round the
+    bezel; no hood."""
     x, y, w, h = scr[key]
     ms, mt, mb = margins
     house = (x - ms, y - mt, w + 2 * ms, h + mt + mb)
@@ -1144,17 +1220,20 @@ def scope(key, cam, margins):
     hole = (x - 2.0, y - 2.0, w + 4.0, h + 4.0)
     frame("dark", house, hole, 0.0, HOUSING)
     plane_box("black", "black", hole, 0.0, 0.001)
-    a, b = w / 2000, h / 2000
+    rad = min(w, h) / 2000
     origin = rect_point(scr[key], 0.0)
-    mesh_object("screen_" + key, tube_mesh("screen_" + key, a, b, "screen_" + key, 0.004, SCOPE_N, rings=7), rect_point(scr[key], HOUSING - 0.006), PANEL.rot, props={"no_shadow": True})
+    mesh_object("screen_" + key, tube_mesh("screen_" + key, rad, rad, "screen_" + key, 0.004, 2.0, rings=7), rect_point(scr[key], HOUSING - 0.006), PANEL.rot, props={"no_shadow": True})
     mesh_object(cam, quad_mesh(cam, w / 1000, h / 1000, cam), rect_point(scr[key], HOUSING - 0.0085), PANEL.rot, props={"no_shadow": True})
-    # The bezel round the face's rounded corners, over the housing's hole.
-    inner = at_angle(a + 0.0012, b + 0.0012, SCOPE_N)
-    outer = at_angle(a + 0.0075, b + 0.0075, 12.0)
-    mesh_object("black", bezel_ring("black", "black", inner, outer, HOUSING + 0.004, HOUSING - 0.010, HOUSING - 0.001), origin, PANEL.rot)
+    # The housing's face round the bezel, closing the square hole's corners.
+    half = max(w, h) / 2000 + 0.0025
+    corners = bezel_ring("dark", "dark", circle(rad + SCOPE_RIM - 0.002), square(half), HOUSING, 0.0, 0.0)
+    mesh_object("dark", corners, origin, PANEL.rot)
+    # The round bezel round the tube, standing out of the housing's face.
+    mesh_object("black", bezel_ring("black", "black", circle(rad + 0.0012), circle(rad + SCOPE_RIM), HOUSING + 0.004, HOUSING - 0.010, HOUSING - 0.001), origin, PANEL.rot)
+    # A screw in each corner of the face.
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p = Vector((sx * (a + 0.0045), -(HOUSING + 0.004), sz * (b + 0.0045)))
+            p = Vector((sx * (half - 0.006), -(HOUSING + 0.0005), sz * (half - 0.006)))
             mesh_object("metal", cylinder_mesh("metal", 0.002, 0.001, "metal", n=KNOB), origin + PANEL.rot @ p, PANEL.rot)
 
 
@@ -1174,24 +1253,28 @@ if WSO:
     ]
 else:
     plates = [
-        ("black", (-300.0, -233.0, 158.0, 96.0)),  # range indicator, TAS, arming, HUD lights
-        ("black", (-340.0, -18.0, 40.0, 24.0)),  # GUN
-        ("black", (-414.0, 6.0, 242.0, 128.0)),  # stations, master arm, knobs, missile lights
-        ("black", (-376.0, 134.0, 204.0, 60.0)),  # CW, interlock, AWRU
-        ("black", (-424.0, -62.0, 84.0, 66.0)),  # gear lights, flaps, brake, autopilot
+        ("black", (-330.0, -82.0, 86.0, 34.0)),  # the head up display indicator lights
+        ("black", (-263.0, -6.0, 40.0, 30.0)),  # GUN
+        ("black", (-330.0, 18.0, 160.0, 116.0)),  # stations, delivery knob, missile lights
+        ("black", (-330.0, 134.0, 158.0, 76.0)),  # weapon selector, CW, interlock
+        ("black", (-424.0, -44.0, 90.0, 128.0)),  # gear lights, flaps, brake, autopilot, master arm
         ("black", (-424.0, 138.0, 44.0, 74.0)),  # the gear handle
         ("black", (-150.0, 108.0, 66.0, 86.0)),  # selective jettison
         ("black", (-90.0, 150.0, 150.0, 52.0)),  # the pedestal's keys
         ("dark", (158.0, -68.0, 94.0, 282.0)),  # the right main panel
-        ("black", (220.0, -233.0, 48.0, 70.0)),  # threat lights
-        ("black", (264.0, -6.0, 108.0, 72.0)),  # telelight panel
-        ("black", (264.0, 68.0, 156.0, 36.0)),  # countermeasures
-        ("black", (264.0, 106.0, 156.0, 21.0)),  # EMV
+        ("black", (338.0, 8.0, 82.0, 107.0)),  # telelight panel
+        ("black", (250.0, -4.0, 80.0, 54.0)),  # countermeasures
+        ("black", (250.0, 50.0, 80.0, 38.0)),  # EMV
     ]
 for mat, r in plates:
     use(r)
     panel_box(mat, mat, r, PLATE)
 use()
+if not WSO:
+    # Beside the scope's box, as high, on the panel's top edge: the range indicator's box and
+    # the radar warning receiver's (src/cockpit3d/f4e_layout.rs `SIDE_BOXES`).
+    for u0, u1 in SIDE_BOXES:
+        panel_box("black", "black", (u0, PILOT_TOP - 4.0, u1 - u0, PILOT_OUTLINE[2][1] - PILOT_TOP + 6.0), 0.10 + PLATE, base=-0.10)
 if WSO:
     use(scr["left"])
     scope("left", "trackcam_left", (35.0, 30.0, 98.0))
@@ -1200,7 +1283,9 @@ if WSO:
     round_screen("hsi", scr["hsi"], PLATE)
     tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
 else:
-    scope("left", "trackcam_left", (69.0, 12.0, 34.0))
+    # The square box round the tube, its knobs and lights (src/cockpit3d/f4e_layout.rs
+    # `SCOPE_BOX`).
+    scope("left", "trackcam_left", (132.0, 12.0, 10.0))
     tube_screen("adi", scr["adi"], PLATE, 0.012, lip=0.005, height=0.012)
     round_screen("hsi", scr["hsi"], PLATE)
     tube_screen("screen_rwr", scr["rwr"], PLATE, 0.004, lip=0.006, height=0.012)
@@ -1287,17 +1372,18 @@ else:
     # The scope's frame: the scale / reticle intensity, contrast and brightness / horizon line
     # knobs down its left, the reticle's depression knob on its right.
     for v in (-194.0, -154.0, -114.0):
-        double_knob(-111.0, v, HOUSING)
-    knob(126.0, -186.0, 0.006, 0.012, "dark", offset=HOUSING)
+        double_knob(-168.0, v, HOUSING)
+    knob(170.0, -204.0, 0.006, 0.012, "dark", offset=HOUSING)
     # The flight instruments' brightness, the station buttons' dimmer; the AWRU's interval
     # knob, interval switch and quantity knob; the radar warning receiver's controls; the
     # navigation function selector; under the countermeasures the lighting and IFF knobs.
-    knob(-170.0, -154.0, 0.006, 0.012, "dark", offset=PLATE)
+    knob(-300.0, -40.0, 0.006, 0.012, "dark", offset=PLATE)
     knob(-296.0, -4.0, 0.004, 0.008, "metal", offset=PLATE)
-    dress((-370.0, 140.0, 104.0, 50.0), ["KtK"], plate=False)
-    dress((150.0, -158.0, 68.0, 30.0), ["kkk"])
+    dress((-420.0, 88.0, 82.0, 44.0), ["KtK"])
+    dress((208.0, -102.0, 68.0, 28.0), ["kkk"])
     dress((60.0, 172.0, 66.0, 38.0), ["kk", "t"])
-    dress((268.0, 130.0, 150.0, 80.0), ["kKk", "tttt", "kk"])
+    dress((338.0, 122.0, 82.0, 86.0), ["kKk", "ttt", "kk"])
+    dress((254.0, 96.0, 72.0, 60.0), ["kk", "tt"])
 
 # --- the kept parts
 # Seats: the cushion's top at SEAT_TOP under each eye, on a pedestal from the floor, the
@@ -1525,9 +1611,11 @@ gear = objs["control_Action_Gear_.001"]
 if WSO:
     drop(gear)
 else:
+    use(at=(-402.0, 176.0))
     gear.location = point(-402.0, 176.0, 0.0)
     gear.rotation_mode = "QUATERNION"
     gear.rotation_quaternion = PANEL.rot
+    use()
 
 # The lead computing sight on the pilot's glare shield: its head (a box on the shield, a knob on
 # its back face), the combiner glass (the pilot's cockpit's HUD glass; from the back seat the
