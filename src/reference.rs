@@ -637,14 +637,15 @@ pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow) {
         split.body_sized(ui, |ui, height| {
             if ui.available_width() < NARROW {
                 // A narrow window: the preview above the list.
-                let high = (height * 0.5).min(ui.available_width() * H as f32 / W as f32);
-                preview(ui, w, high);
-                list(ui, w, ui.available_width(), (height - high - 60.0).max(80.0));
+                let top = ui.cursor().top();
+                preview(ui, w, height * 0.5);
+                let used = ui.cursor().top() - top;
+                list(ui, w, ui.available_width(), (height - used).max(80.0));
             } else {
                 ui.horizontal_top(|ui| {
                     list(ui, w, LIST_WIDTH, height);
                     ui.separator();
-                    ui.vertical(|ui| preview(ui, w, height - 60.0));
+                    ui.vertical(|ui| preview(ui, w, height));
                 });
             }
         });
@@ -705,17 +706,28 @@ fn list(ui: &mut egui::Ui, w: &mut ReferenceWindow, width: f32, height: f32) {
     }
 }
 
-/// The chosen unit's name and side over its picture, at most `height` high: dragged it turns,
-/// scrolled over it zooms.
+/// The chosen unit's name and side over its picture, with the zoom buttons under it, the whole
+/// at most `height` high: the picture takes what the name row and the buttons leave. Dragged it
+/// turns, scrolled over it zooms.
 fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
     let Some(e) = w.entries.get(w.selected) else { return };
+    let top = ui.cursor().top();
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(e.name.text()).size(22.0).color(BRIGHT));
         let colour = if e.side == Side::Red { AMBER } else { GREEN };
         ui.label(egui::RichText::new(t!(e.side.title_id())).small().color(colour));
         ui.label(egui::RichText::new(t!(e.category.title_id())).small().color(DIM));
     });
-    let width = ui.available_width().min(height.max(60.0) * W as f32 / H as f32);
+    // What the name row took (the spacing after it included), and what the picture's spacing
+    // and the zoom row will take.
+    let above = ui.cursor().top() - top;
+    let below = ui.spacing().interact_size.y.max(20.0) + ui.spacing().item_spacing.y;
+    // What the column overflowed `height` by in the last frames: the estimates above can fall
+    // short (the buttons' real height, the scroll area's margins), so the measure corrects them.
+    let slack_id = egui::Id::new("reference preview slack");
+    let slack = ui.data(|d| d.get_temp::<f32>(slack_id)).unwrap_or(0.0);
+    let picture = (height - above - below - slack).max(60.0);
+    let width = ui.available_width().min(picture * W as f32 / H as f32);
     let size = egui::vec2(width, width * H as f32 / W as f32);
     let resp = match w.texture {
         Some(tex) => ui.add(egui::Image::new((tex, size)).sense(egui::Sense::click_and_drag())),
@@ -744,6 +756,13 @@ fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
         }
         ui.label(egui::RichText::new(t!("ref-hint")).small().color(DIM));
     });
+    // Measured, not estimated: the column's real height against what it was given.
+    let over = ui.min_rect().bottom() - top - height;
+    let corrected = (slack + over).max(0.0);
+    if (corrected - slack).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(slack_id, corrected));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The marker of the model's root, of the preview's camera and of the patch under the model.
