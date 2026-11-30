@@ -94,6 +94,11 @@ pub const PATRIOT_ELEVATION: f32 = 0.66;
 pub const NASAMS_REACH: i32 = 0x780;
 pub const NASAMS_ROUNDS: i32 = 6;
 pub const NASAMS_ELEVATION: f32 = 0.52;
+/// I-Hawk: how far it engages (30 km, inside its MIM-23B's 40 km), missiles on an M192
+/// launcher and the launchers' fixed elevation (rad, 30°).
+pub const HAWK_REACH: i32 = 0x780;
+pub const HAWK_ROUNDS: i32 = 3;
+pub const HAWK_ELEVATION: f32 = 0.52;
 /// A missile's fuse (m) and the chance (per mille) it kills what it reaches.
 const FUSE: f64 = 25.0;
 const MISSILE_PK: i32 = 700;
@@ -887,6 +892,7 @@ impl Sim {
         let around = |lo, hi| town.unwrap_or((x, y, lo, hi));
         let water = self.water.clone();
         let fielder = self.fielder(blue);
+        let (tank, ifv) = self.garrison_kinds(blue);
         let mut put = |kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
             let Some(kind) = fielder.kind(kind) else { return };
@@ -900,7 +906,7 @@ impl Sim {
                 aim_el: 0.3,
                 burst: 0,
                 cooldown: 0,
-                rounds: if kind == GroundKind::Gepard { crate::station::GEPARD_ROUNDS } else { 0 },
+                rounds: crate::station::gun_rounds(kind),
                 fine: None,
                 gone: false,
                 cut: 0,
@@ -944,8 +950,8 @@ impl Sim {
                 }
                 if war > 0 {
                     let (bx, by) = (x + rng.random(120) - 60, y + rng.random(120) - 60);
-                    let kind = crate::aaa::flak_battery(bx, by);
-                    for _ in 0..2 + rng.random(3) {
+                    let kind = fielder.flak_battery(bx, by);
+                    for _ in 0..fielder.battery_guns(kind, 2 + rng.random(3)) {
                         put(kind, spot(&mut rng, bx, by, 3, 8));
                     }
                 }
@@ -976,7 +982,6 @@ impl Sim {
         }
         // The garrison: two tanks (three at an airfield) and an infantry fighting vehicle, and
         // an outnumbered side's more tanks and MANPADS teams.
-        let (tank, ifv) = garrison_kinds(blue);
         let (tx, ty, lo, hi) = around(25, 80);
         for kind in [tank, tank, ifv].into_iter().chain(airfield.then_some(tank)) {
             put(kind, spot(&mut rng, tx, ty, lo, hi));
@@ -1046,8 +1051,8 @@ impl Sim {
                 add(&mut rng, GroundKind::Zsu, x, y, 10, 50);
             }
             let (bx, by) = (x + rng.random(60) - 30, y + rng.random(60) - 30);
-            let kind = crate::aaa::flak_battery(bx, by);
-            for _ in 0..2 + rng.random(2) {
+            let kind = fielder.flak_battery(bx, by);
+            for _ in 0..fielder.battery_guns(kind, 2 + rng.random(2)) {
                 add(&mut rng, kind, bx, by, 3, 8);
             }
             add(&mut rng, GroundKind::Manpads, x, y, 15, 60);
@@ -1073,8 +1078,7 @@ impl Sim {
             })
             .collect();
         // A friendly airfield keeps one Gepard whatever it lost (the players' to man).
-        if blue && let Some(i) = mine.iter().position(|&k| self.units[k].kind == GroundKind::Gepard)
-        {
+        if blue && let Some(i) = mine.iter().position(|&k| self.units[k].kind.blue_gun()) {
             mine.remove(i);
         }
         for k in mine.into_iter().rev().take(n) {
@@ -1132,8 +1136,8 @@ impl Sim {
             let u = &mut self.units[k];
             u.destroyed = false;
             u.tracking = false;
-            if u.kind == GroundKind::Gepard {
-                u.rounds = crate::station::GEPARD_ROUNDS;
+            if u.kind.blue_gun() {
+                u.rounds = crate::station::gun_rounds(u.kind);
             }
             u.cooldown = 0;
             u.burst = 0;
@@ -1153,9 +1157,10 @@ impl Sim {
 
     /// Campaign: a friendly missile battery at (x, y): its radar and three launchers around it.
     pub fn place_sam_battery(&mut self, b: SamBattery, x: i32, y: i32) {
-        if self.fielder(true).kind(b.radar()).is_none() {
+        // The era's battery (a Hawk for a Patriot before its time).
+        let Some(b) = self.fielder(true).kind(b.radar()).and_then(|k| k.battery_radar()) else {
             return;
-        }
+        };
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() + 4 <= MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
@@ -1189,20 +1194,21 @@ impl Sim {
 
     /// Campaign: a friendly Gepard at (x, y) (a new site the players supplied).
     pub fn place_gepard(&mut self, x: i32, y: i32) {
-        if self.fielder(true).kind(GroundKind::Gepard).is_none() {
+        // The era's gun (an M163 before the Gepard's time).
+        let Some(kind) = self.fielder(true).kind(GroundKind::Gepard) else {
             return;
-        }
+        };
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() < MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             self.units.push(GroundUnit {
-                kind: GroundKind::Gepard,
+                kind,
                 x: x.clamp(0x40, 0x7FC0),
                 y: y.clamp(0x40, 0x7FC0),
                 aim_az: facing,
                 aim_el: 0.3,
-                rounds: crate::station::GEPARD_ROUNDS,
+                rounds: crate::station::gun_rounds(kind),
                 ..Default::default()
             });
             c.aaa_blue.resize(self.units.len(), true);
@@ -2418,7 +2424,7 @@ impl Sim {
             }
             // A Gepard fires what it has (its refill comes from the stockpile), an enemy gun
             // what its magazine holds.
-            let gepard = u.kind == GroundKind::Gepard;
+            let gepard = u.kind.blue_gun();
             // A technical's machine gun has the convoy's ammunition boxes (no magazine).
             let technical = u.kind == GroundKind::Technical;
             let dry = c.magazines
@@ -2445,8 +2451,10 @@ impl Sim {
                 continue;
             }
             u.burst -= 1;
+            let heavy = u.kind == GroundKind::Ks19;
             if u.burst == 0 {
-                u.cooldown = fs * 2 + rng.random(fs * 3);
+                // The KS-19's 100 mm is loaded by hand: longer between its shots.
+                u.cooldown = fs * 2 + rng.random(fs * 3) + if heavy { fs * 3 } else { 0 };
             }
             let flak = u.kind.flak();
             if (flak && u.burst % fs != 0) || (!flak && u.burst & 1 != 0) {
@@ -2473,6 +2481,7 @@ impl Sim {
                     ttl: ((ttl * fs as f64) as i32).max(1),
                     flak,
                     pilot: 0,
+                    heavy,
                 };
                 if self.record_shells {
                     self.new_ai_shells.push(shell);
@@ -2537,6 +2546,7 @@ impl Sim {
                         ttl: ((ttl * fs as f64) as i32).max(1),
                         flak: false,
                         pilot: 0,
+                        heavy: false,
                     };
                     if self.record_shells {
                         self.new_ai_shells.push(shell);
@@ -2720,11 +2730,12 @@ impl Sim {
                 let kill = if s.ahead {
                     let back = sub(s.shell.pos, step);
                     let k = (-dot(rel, step) / dot(step, step).max(1e-9)).clamp(0.0, 1.0);
-                    bursts.push(metres_map(add(back, mul(step, k))));
+                    bursts.push((metres_map(add(back, mul(step, k))), false));
                     Sim::ahead_kills(&mut rng, near)
                 } else {
-                    bursts.push(metres_map(s.shell.pos));
-                    len(sub(s.shell.pos, tp)) < 30.0 && rng.random(1000) < 400
+                    bursts.push((metres_map(s.shell.pos), s.shell.heavy));
+                    let size = if s.shell.heavy { crate::aaa::HEAVY_FLAK } else { 1.0 };
+                    len(sub(s.shell.pos, tp)) < 30.0 * size && rng.random(1000) < 400
                 };
                 if alive && kill {
                     kills.push((s.target, s.gun));
@@ -2740,8 +2751,8 @@ impl Sim {
         c.rng = rng;
         self.campaign = Some(c);
         self.shells_down(down);
-        for (x, y, alt) in bursts {
-            self.emit(SimEvent::Flak { x, y, alt });
+        for ((x, y, alt), heavy) in bursts {
+            self.emit(SimEvent::Flak { x, y, alt, heavy });
         }
         for (j, gun) in kills {
             if !self.small_survive(vec![j], crate::uav::SHELL_HIT).is_empty() {
@@ -2891,6 +2902,8 @@ fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
         GroundKind::Manpads => (0.0, 5000.0, 3500.0),
         GroundKind::Gepard => (1175.0, 3500.0, 3000.0),
         GroundKind::Technical => (840.0, TECHNICAL_REACH, 500.0),
+        GroundKind::Ks19 => (1000.0, 12_500.0, 9_000.0),
+        GroundKind::M163 => (1030.0, M163_REACH, 1500.0),
         _ => (0.0, 0.0, 0.0),
     }
 }
@@ -2898,6 +2911,8 @@ fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
 /// A supply convoy's technical: its heavy machine gun fires at drones (only) this close (m,
 /// slant range), this many times less accurately than an air defence gun.
 pub const TECHNICAL_REACH: f64 = 600.0;
+/// The M163's Vulcan: its reach at an aircraft (m, slant range; some 1.2 km effective).
+pub const M163_REACH: f64 = 2000.0;
 const TECHNICAL_SPREAD: f64 = 4.0;
 
 /// How far a gun or a MANPADS team engages (map units).

@@ -834,24 +834,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0x0a4b2481bb581e75,
-        0xa564349c5903ebed,
-        0x6b025b4d778c5d56,
-        0xd668adaffce73f9c,
-        0xce48aee696c5e528,
-        0x003d7b278cc2e2a4,
-        0x82f19c6755fabf15,
-        0xc0fbab15565bfb94,
-        0x2d90cd3eb0122aea,
-        0x59786547cdad9137,
-        0x54feb61b5234f9b0,
-        0xd3fac49965ce1905,
-        0xd063f08c5030e588,
-        0x1a32246715b14f34,
-        0x32db6f409d547085,
-        0xb7ae8009e31bb786,
-        0xcd6084c20164ec45,
-        0xddf5fd481a56c6a9,
+        0xcad4be24e11a3276,
+        0x8c81b2054c53a992,
+        0x13e337e6be32c85f,
+        0xfc20a4b72a64802d,
+        0x3749de55604e5669,
+        0xff7286cf864982a5,
+        0xe4f8de0dd0c99db4,
+        0xbd5471f6f364d035,
+        0x2d3e0161c9d9a3e5,
+        0xcdad03d6eba37728,
+        0x0b47bb1c805fe34f,
+        0x0d5ff01611e6f210,
+        0xf7be3ea05de1552b,
+        0xe79239c0555597c3,
+        0xe18d63e27f5570a0,
+        0x501a86cd1f3a8d25,
+        0xb8f047da27e09b98,
+        0x31a88a1001aa682c,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -2022,7 +2022,7 @@ fn flak_leads_a_moving_target() {
         let px = x - 200 + f;
         let p = player_at(px, y - 160, 1500, 0x4000, 450);
         for e in sim.step(&p, 15) {
-            if let SimEvent::Flak { x: bx, y: by, alt } = e {
+            if let SimEvent::Flak { x: bx, y: by, alt, .. } = e {
                 let dx = (bx - px) as f64 * 15.625;
                 let dy = (by - (y - 160)) as f64 * 15.625;
                 let dz = (alt - 1500) as f64 * 0.3048;

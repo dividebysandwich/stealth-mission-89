@@ -54,11 +54,17 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
     )
 }
 
-/// The simulation's vehicles of a side's convoy `id`: every other enemy column is covered by
+/// The simulation's vehicles of a side's convoy `id` (`garrison`: the side's tank and infantry
+/// fighting vehicle in the era, `Sim::garrison_kinds`): every other enemy column is covered by
 /// a ZSU-57-2 instead of a Shilka.
-pub fn convoy_kinds(id: u32, side: Side, units: &[ConvoyUnit]) -> Vec<GroundKind> {
+pub fn convoy_kinds(
+    id: u32,
+    side: Side,
+    units: &[ConvoyUnit],
+    garrison: (GroundKind, GroundKind),
+) -> Vec<GroundKind> {
     let blue = side == Side::Blue;
-    let (tank, ifv) = stealth_sim::campaign::garrison_kinds(blue);
+    let (tank, ifv) = garrison;
     units
         .iter()
         .map(|u| match u {
@@ -647,8 +653,9 @@ pub fn defence_kind(kind: stealth_sim::aaa::GroundKind) -> Option<stealth_campai
     use stealth_campaign::DefenceKind;
     use stealth_sim::aaa::GroundKind;
     match kind {
-        GroundKind::Gepard => Some(DefenceKind::Gepard),
-        GroundKind::PatriotRadar => Some(DefenceKind::Patriot),
+        // The M163 and the Hawk stand in for them in the eras before them.
+        GroundKind::Gepard | GroundKind::M163 => Some(DefenceKind::Gepard),
+        GroundKind::PatriotRadar | GroundKind::HawkRadar => Some(DefenceKind::Patriot),
         GroundKind::DroneCenter => Some(DefenceKind::Drones),
         GroundKind::NasamsRadar => Some(DefenceKind::Nasams),
         _ => None,

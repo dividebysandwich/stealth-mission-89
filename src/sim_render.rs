@@ -195,6 +195,16 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         K::DroneFactory => AAA_MODELS + 30,
         K::TankFactory => AAA_MODELS + 31,
         K::Headquarters => AAA_MODELS + 32,
+        // The eras' units, after the blast deflector (tools/models/air_defence.py).
+        K::Ks19 => AAA_MODELS + 34,
+        K::M163 => AAA_MODELS + 35,
+        K::HawkLauncher => AAA_MODELS + 36,
+        K::HawkRadar => AAA_MODELS + 37,
+        K::T55 => AAA_MODELS + 38,
+        K::Btr60 => AAA_MODELS + 39,
+        K::T72 => AAA_MODELS + 40,
+        K::M48 => AAA_MODELS + 41,
+        K::M113 => AAA_MODELS + 42,
         stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
         k => AAA_MODELS + k as i32,
     }
@@ -671,7 +681,7 @@ const VEHICLE_SLOPE_SPAN: f64 = 3.0;
 /// armour, nor a Shilka or Gepard driving with a convoy).
 fn dug_in(u: &stealth_sim::aaa::GroundUnit) -> bool {
     use stealth_sim::aaa::GroundKind as K;
-    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard)
+    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard | K::M163)
 }
 
 /// The defensive positions: each group of dug-in units in neighbouring map cells (the

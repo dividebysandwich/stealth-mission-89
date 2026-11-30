@@ -58,6 +58,10 @@ struct SideDef {
     #[serde(default)]
     manpads: Option<String>,
     air_defence: Vec<String>,
+    /// The garrisons' and convoys' (tank, infantry fighting vehicle) ([`GARRISON`] names;
+    /// none: the classic ones).
+    #[serde(default)]
+    garrison: Option<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -74,7 +78,7 @@ fn yes() -> bool {
 
 /// Ground air defence units a roster may name (`stealth_sim::GroundKind` by these names, the
 /// SAM batteries by their system).
-pub const AIR_DEFENCE: [(&str, Years); 7] = [
+pub const AIR_DEFENCE: [(&str, Years); 10] = [
     ("Zsu", Years::since(1965)),
     ("Zsu572", Years::between(1957, 2000)),
     ("S60", Years::since(1950)),
@@ -82,6 +86,23 @@ pub const AIR_DEFENCE: [(&str, Years); 7] = [
     ("Gepard", Years::between(1976, 2010)),
     ("Patriot", Years::since(1984)),
     ("Nasams", Years::since(1998)),
+    ("Ks19", Years::since(1949)),
+    ("M163", Years::between(1969, 2000)),
+    ("Hawk", Years::between(1960, 2010)),
+];
+
+/// Armour a roster's garrisons may have (`stealth_sim::GroundKind` by these names): whether it
+/// is a tank (else an infantry fighting vehicle or carrier), its years.
+pub const GARRISON: [(&str, bool, Years); 9] = [
+    ("T90", true, Years::since(1992)),
+    ("T72", true, Years::since(1973)),
+    ("T55", true, Years::since(1958)),
+    ("Leopard2", true, Years::since(1979)),
+    ("M48", true, Years::between(1953, 1997)),
+    ("Bmp2", false, Years::since(1980)),
+    ("Btr60", false, Years::since(1961)),
+    ("Bradley", false, Years::since(1981)),
+    ("M113", false, Years::since(1960)),
 ];
 
 /// What one side flies and fields in an era (aircraft and missile types: unit table indices).
@@ -102,6 +123,10 @@ pub struct SideRoster {
     pub manpads: Option<i16>,
     /// Its ground air defence ([`AIR_DEFENCE`] names).
     pub air_defence: Vec<String>,
+    /// Its garrisons' and convoys' tank and infantry fighting vehicle ([`GARRISON`] names;
+    /// none: the classic ones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub garrison: Option<(String, String)>,
 }
 
 impl SideRoster {
@@ -227,6 +252,14 @@ fn variant(era: Era, d: &EraDef, x: &MissionTables, native: &MissionWorld) -> Re
         for a in &s.air_defence {
             ensure!(AIR_DEFENCE.iter().any(|d| d.0 == a), "unknown air defence `{a}`");
         }
+        if let Some((tank, ifv)) = &s.garrison {
+            for (name, is_tank) in [(tank, true), (ifv, false)] {
+                let Some(g) = GARRISON.iter().find(|g| g.0 == name) else {
+                    return Err(anyhow!("unknown garrison armour `{name}`"));
+                };
+                ensure!(g.1 == is_tank, "`{name}` is no {}", if is_tank { "tank" } else { "IFV" });
+            }
+        }
         let r = SideRoster {
             fighter: planes(&s.fighter)?,
             strike: planes(&s.strike)?,
@@ -238,6 +271,7 @@ fn variant(era: Era, d: &EraDef, x: &MissionTables, native: &MissionWorld) -> Re
             ir_missile: missile(&s.ir_missile)?,
             manpads: s.manpads.as_deref().map(missile).transpose()?,
             air_defence: s.air_defence.clone(),
+            garrison: s.garrison.clone(),
         };
         for (what, v) in [
             ("fighter", &r.fighter),
@@ -313,6 +347,10 @@ pub fn units_of(v: &EraVariant, x: &MissionTables) -> Vec<(&'static str, String,
         for a in &s.air_defence {
             let y = AIR_DEFENCE.iter().find(|d| d.0 == a).map_or(Years::ANY, |d| d.1);
             out.push(("air defence", a.clone(), y));
+        }
+        for a in s.garrison.iter().flat_map(|(t, i)| [t, i]) {
+            let y = GARRISON.iter().find(|g| g.0 == a).map_or(Years::ANY, |g| g.2);
+            out.push(("armour", a.clone(), y));
         }
     }
     out

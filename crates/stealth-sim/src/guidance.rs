@@ -105,6 +105,11 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // NASAMS: the AIM-120 off a ground launcher (30 degrees up): it climbs on its motor,
         // then glides, some 40 km against a target that holds its course.
         51 => Profile { drag: NASAMS_DRAG, stall: NASAMS_STALL, ..rocket(NASAMS_BURN, 3.0, 35.0) },
+        // I-Hawk MIM-23B: a boost-sustain motor off the M192's rails, some 40 km against a target
+        // coming in.
+        crate::aaa::HAWK => {
+            Profile { drag: HAWK_DRAG, stall: HAWK_STALL, ..rocket(HAWK_BURN, 4.0, 20.0) }
+        }
         _ => return None,
     })
 }
@@ -136,6 +141,11 @@ const PAC3_DRAG: f64 = 1.38;
 const NASAMS_BURN: f64 = 8.0;
 const NASAMS_DRAG: f64 = 3.6;
 const NASAMS_STALL: f64 = 800.0;
+/// I-Hawk MIM-23B: motor burn (s, boost and sustain), drag as a multiple of [`DRAG`] and the
+/// speed (wu/s) below which it is spent (its 40 km reach).
+const HAWK_BURN: f64 = 14.0;
+const HAWK_DRAG: f64 = 3.6;
+const HAWK_STALL: f64 = 800.0;
 /// Phoenix: motor burn (s), drag as a multiple of [`DRAG`], the widest loft angle (radians)
 /// and how long it flies at most (s).
 const PHOENIX_BURN: f64 = 20.0;
@@ -1023,6 +1033,19 @@ mod nasams {
         // A weaving one too.
         assert!(intercept(40.0, 6000.0, 4.0).is_some());
         assert_eq!(intercept(45.0, 6000.0, 4.0), None);
+    }
+
+    #[test]
+    fn the_hawk_reaches_about_40_km_against_a_target_coming_in() {
+        let hawk = |km: f64| {
+            battery_shot(Battery::Hawk, km, 6000.0, 450.0, 0.0)
+                .map(|t| km - 450.0 * 0.514 * t / 1000.0)
+        };
+        let far = hawk(50.0);
+        eprintln!("hawk {far:?} {:?} {:?}", hawk(45.0), hawk(55.0));
+        assert!(far.is_some_and(|d| (36.0..43.0).contains(&d)), "{far:?}");
+        assert_eq!(hawk(58.0), None);
+        assert_eq!(battery_shot(Battery::Hawk, 60.0, 6000.0, 0.0, 0.0), None);
     }
 
     #[test]

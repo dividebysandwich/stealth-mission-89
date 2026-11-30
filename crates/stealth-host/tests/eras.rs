@@ -6,9 +6,17 @@ use stealth_host::{Host, Rules, theater};
 use stealth_mission::{Era, Years};
 use stealth_sim::types::fflags;
 
-/// Runs `minutes` of a campaign in `era` and returns what flew and stood: (aircraft ids,
-/// air defence units by side, Phalanx mounts).
-fn run(code: &str, era: Era, minutes: usize) -> (Vec<String>, Vec<(bool, String)>, usize) {
+/// What flew and stood in a campaign: aircraft ids, air defence units by side, Phalanx mounts,
+/// armour by side (`GroundKind::name`s).
+struct Fielded {
+    flown: Vec<String>,
+    ad: Vec<(bool, String)>,
+    ciws: usize,
+    armour: Vec<(bool, String)>,
+}
+
+/// Runs `minutes` of a campaign in `era` and returns what flew and stood.
+fn run(code: &str, era: Era, minutes: usize) -> Fielded {
     let s = CampaignSetup {
         theater: theater::theater_index(code).unwrap(),
         theater_code: code.into(),
@@ -46,6 +54,7 @@ fn run(code: &str, era: Era, minutes: usize) -> (Vec<String>, Vec<(bool, String)
         }
     }
     let mut ad: Vec<(bool, String)> = Vec::new();
+    let mut armour: Vec<(bool, String)> = Vec::new();
     for (k, u) in sim.units().iter().enumerate() {
         if let Some(n) = u.kind.air_defence_name() {
             let e = (sim.aaa_blue(k), n.to_string());
@@ -53,8 +62,14 @@ fn run(code: &str, era: Era, minutes: usize) -> (Vec<String>, Vec<(bool, String)
                 ad.push(e);
             }
         }
+        if u.kind.armour() {
+            let e = (sim.aaa_blue(k), u.kind.name().to_string());
+            if !armour.contains(&e) {
+                armour.push(e);
+            }
+        }
     }
-    (flown, ad, sim.naval().mounts.len())
+    Fielded { flown, ad, ciws: sim.naval().mounts.len(), armour }
 }
 
 fn years(id: &str) -> Years {
@@ -62,25 +77,45 @@ fn years(id: &str) -> Years {
     data.tables.planes.iter().find(|p| p.id == id).map_or(Years::ANY, |p| p.years)
 }
 
-/// Vietnam 1972: MiGs, F-4s and A-6s, no AWACS, Gepards, Patriots or Phalanx mounts.
+/// Vietnam 1972: MiGs, F-4s and A-6s, no AWACS or Phalanx mounts; KS-19 batteries among the
+/// enemy's flak, M163s and Hawk batteries in place of the Gepards and Patriots (no NASAMS);
+/// T-55s and BTR-60s against M48s and M113s.
 #[test]
 fn vietnam_war_in_its_own_time() {
-    let (flown, ad, ciws) = run("vietnam", Era::Vietnam, 40);
-    eprintln!("flown {flown:?}\nair defence {ad:?}");
+    let Fielded { flown, ad, ciws, armour } = run("vietnam", Era::Vietnam, 40);
+    eprintln!("flown {flown:?}\nair defence {ad:?}\narmour {armour:?}");
     for id in &flown {
         assert!(Era::Vietnam.allows(years(id)), "{id} in the Vietnam era");
     }
     assert!(!flown.iter().any(|f| f == "a50" || f == "e767"), "{flown:?}");
     for (blue, n) in &ad {
-        assert!(!blue || n == "Manpads", "blue {n}");
+        assert!(!blue || ["Manpads", "M163", "Hawk"].contains(&n.as_str()), "blue {n}");
+        assert!(*blue || n != "Gepard" && n != "Patriot" && n != "Nasams", "red {n}");
     }
+    let has = |blue: bool, n: &str| ad.contains(&(blue, n.to_string()));
+    assert!(has(false, "Ks19"), "no KS-19 batteries: {ad:?}");
+    assert!(has(true, "M163"), "no M163s: {ad:?}");
+    assert!(has(true, "Hawk"), "no Hawk batteries: {ad:?}");
+    let tanks = |blue: bool| {
+        let mut v: Vec<&str> =
+            armour.iter().filter(|a| a.0 == blue).map(|a| a.1.as_str()).collect();
+        v.sort();
+        v
+    };
+    assert_eq!(tanks(false), ["BTR-60", "T-55"], "{armour:?}");
+    assert_eq!(tanks(true), ["M113", "M48 Patton"], "{armour:?}");
     assert_eq!(ciws, 0);
 }
 
 /// Central Europe today: the modern Russian jets.
 #[test]
 fn central_europe_today() {
-    let (flown, _, _) = run("central_europe", Era::Modern, 40);
+    let Fielded { flown, armour, .. } = run("central_europe", Era::Modern, 40);
+    eprintln!("armour {armour:?}");
+    for (blue, n) in &armour {
+        let want: &[&str] = if *blue { &["Leopard 2", "M2 Bradley"] } else { &["T-90", "BMP-2"] };
+        assert!(want.contains(&n.as_str()), "{n}");
+    }
     eprintln!("flown {flown:?}");
     for id in &flown {
         assert!(Era::Modern.allows(years(id)), "{id} in the modern era");

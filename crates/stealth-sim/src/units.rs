@@ -356,7 +356,9 @@ mod tests {
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 68);
+        assert_eq!(t.missiles.len(), 69);
+        // The friendly I-Hawk batteries' missile, appended.
+        assert_eq!(t.missiles[crate::aaa::HAWK as usize].name, "MIM-23 Hawk");
         assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
         assert_eq!((t.weapons.len(), t.compat.len()), (40, 40));
         // The F-14's Phoenix and Sparrow: the player's air-to-air seeker, the Phoenix reaching

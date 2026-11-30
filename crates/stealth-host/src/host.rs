@@ -232,7 +232,9 @@ impl Host {
         }
         // The convoys go on from where they were; those that stopped stand there.
         for (id, side, units, route, moving) in self.state.convoys_to_place() {
-            sim.spawn_convoy(id, side == Side::Blue, &glue::convoy_kinds(id, side, &units), &route);
+            let garrison = sim.garrison_kinds(side == Side::Blue);
+            let kinds = glue::convoy_kinds(id, side, &units, garrison);
+            sim.spawn_convoy(id, side == Side::Blue, &kinds, &route);
             if !moving {
                 sim.end_convoy(id);
             }
@@ -257,6 +259,8 @@ impl Host {
                 self.pending.push(Report::LauncherPlaced { strike: id, unit: unit as u32 });
             }
         }
+        // The era's unit keeps it (a Hawk battery's radar for a Patriot's, an M163).
+        let fielder = sim.fielder(true);
         let stocks: Vec<SavedStock> = self
             .state
             .defence_stock
@@ -264,7 +268,9 @@ impl Host {
             .map(|s| SavedStock {
                 x: s.x,
                 y: s.y,
-                kind: glue::station_unit(s.kind),
+                kind: fielder
+                    .kind(glue::station_unit(s.kind))
+                    .unwrap_or(glue::station_unit(s.kind)),
                 stock: s.stock,
                 stock2: s.stock2,
                 stock3: s.stock3,
@@ -706,9 +712,11 @@ impl Host {
                 !u.destroyed
                     && sim.aaa_blue(*k)
                     && match u.kind {
-                        GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::Gepard => {
-                            empty(&d.stock)
-                        }
+                        GroundKind::PatriotRadar
+                        | GroundKind::NasamsRadar
+                        | GroundKind::HawkRadar
+                        | GroundKind::Gepard
+                        | GroundKind::M163 => empty(&d.stock),
                         GroundKind::DroneCenter => {
                             empty(&d.stock)
                                 || empty(&d.stock2)
@@ -1092,12 +1100,14 @@ impl Host {
                     }
                 }
                 CampaignEvent::ConvoyLaunched { id, side, units, route } => {
-                    let kinds = glue::convoy_kinds(*id, *side, units);
+                    let garrison = sim.garrison_kinds(*side == Side::Blue);
+                    let kinds = glue::convoy_kinds(*id, *side, units, garrison);
                     sim.spawn_convoy(*id, *side == Side::Blue, &kinds, route);
                 }
                 CampaignEvent::ConvoyEnded { id } => sim.end_convoy(*id),
                 CampaignEvent::SupplyConvoyLaunched { side, tag, units, route, .. } => {
-                    let kinds = glue::convoy_kinds(*tag, *side, units);
+                    let garrison = sim.garrison_kinds(*side == Side::Blue);
+                    let kinds = glue::convoy_kinds(*tag, *side, units, garrison);
                     // Test aid: `SM89_SUPPLY_ALONG=<m>` starts them that far along the road
                     // (each one 900 m short of the last, as they would have driven).
                     let ahead = sim.convoys().iter().filter(|c| c.supply).count() as f64;

@@ -283,7 +283,8 @@ fn sync_manning(
         }),
         (Some(Phase::Station { unit }), Some(combat)) => {
             let kind = match combat.sim.units().get(unit).map(|u| u.kind) {
-                Some(GroundKind::Gepard) => StationKind::Gepard,
+                // The M163 (the Gepard's stand-in in the eras before it) at the same console.
+                Some(GroundKind::Gepard | GroundKind::M163) => StationKind::Gepard,
                 Some(GroundKind::DroneCenter) => StationKind::Drones,
                 kind => StationKind::Battery(
                     kind.and_then(GroundKind::battery_radar).unwrap_or(SamBattery::Patriot),

@@ -49,10 +49,12 @@ pub(crate) fn unit_toughness(kind: GroundKind, anti_armour: bool) -> Option<f64>
     use GroundKind::*;
     Some(match kind {
         k if k.structure() => return None,
-        T90 | Leopard2 if !anti_armour => return None,
-        T90 | Leopard2 => 10.0,
-        Bradley | Bmp2 => 8.0,
-        Zsu | Gepard | Zsu572 => 6.0,
+        k if k.tank() && !anti_armour => return None,
+        k if k.tank() => 10.0,
+        // The armoured personnel carriers' thinner armour.
+        k if k.apc() => 6.0,
+        k if k.carrier() => 8.0,
+        Zsu | Gepard | Zsu572 | M163 => 6.0,
         Manpads => 2.0,
         CivTruck | ArmyTruck | Technical | Usv => 3.0,
         _ => 4.0,

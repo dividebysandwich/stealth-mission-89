@@ -37,6 +37,13 @@ pub const NASAMS_STOCK: i32 = 18;
 /// A Gepard's rounds ready, and in its stockpile.
 pub const GEPARD_ROUNDS: i32 = 640;
 pub const GEPARD_STOCK: i32 = 640;
+/// An M163's 20 mm rounds ready (its linked feed), and in its stockpile.
+pub const M163_ROUNDS: i32 = 1100;
+pub const M163_STOCK: i32 = 1000;
+/// The I-Hawk's MIM-23B reach (m): no shots at a track further out.
+pub const HAWK_MAX_RANGE: f64 = 40_000.0;
+/// Missiles in a Hawk battery's stockpile (three launchers' worth).
+pub const HAWK_STOCK: i32 = 9;
 /// A drone command center's stockpile: surveillance drones, attack drones.
 pub const STORK_STOCK: i32 = 4;
 /// A launcher or a Gepard whose power plant is destroyed takes this many times as long to
@@ -64,6 +71,24 @@ pub const GEPARD_REACH: f64 = 8000.0;
 pub const GEPARD_TRAVERSE: f32 = 1.0;
 pub const GEPARD_ELEVATE: f32 = 0.8;
 pub const GEPARD_EL: (f32, f32) = (-0.08, 1.48);
+/// The M163's Vulcan rounds: muzzle velocity (m/s), farthest reach (m; plain tracers, no
+/// airburst).
+pub const M163_V0: f64 = 1030.0;
+pub const M163_REACH: f64 = 2000.0;
+
+/// A friendly gun's rounds: muzzle velocity (m/s) and farthest reach (m).
+pub fn gun_ballistics(kind: GroundKind) -> (f64, f64) {
+    if kind == GroundKind::M163 { (M163_V0, M163_REACH) } else { (GEPARD_V0, GEPARD_REACH) }
+}
+
+/// The rounds a friendly gun carries ready (none for what is no friendly gun).
+pub fn gun_rounds(kind: GroundKind) -> i32 {
+    match kind {
+        GroundKind::Gepard => GEPARD_ROUNDS,
+        GroundKind::M163 => M163_ROUNDS,
+        _ => 0,
+    }
+}
 /// Hand-fired rounds self-destruct this far out (m); a round passes close to an aircraft no
 /// more than this far off its line of fire (rad).
 pub const MANUAL_RANGE: f64 = 8000.0;
@@ -247,6 +272,7 @@ pub fn initial_stock(kind: GroundKind) -> i32 {
     }
     match kind {
         GroundKind::Gepard => GEPARD_STOCK,
+        GroundKind::M163 => M163_STOCK,
         GroundKind::DroneCenter => STORK_STOCK,
         _ => 0,
     }
@@ -272,15 +298,12 @@ fn full_load(kind: GroundKind) -> i32 {
     if let Some(b) = kind.battery_launcher() {
         return b.rounds();
     }
-    match kind {
-        GroundKind::Gepard => GEPARD_ROUNDS,
-        _ => 0,
-    }
+    gun_rounds(kind)
 }
 
 /// A unit a player can man.
 pub fn mannable(kind: GroundKind) -> bool {
-    kind.battery_radar().is_some() || matches!(kind, GroundKind::Gepard | GroundKind::DroneCenter)
+    kind.battery_radar().is_some() || kind.blue_gun() || kind == GroundKind::DroneCenter
 }
 
 impl Sim {
@@ -544,9 +567,10 @@ impl Sim {
         let (Some(u), Some((pos, vel))) = (self.units.get(unit), self.track_alive(j)) else {
             return false;
         };
-        if u.kind == GroundKind::Gepard {
-            let (_, _, time) = lead(u.metres_on(&hills), pos, vel, GEPARD_V0);
-            time * GEPARD_V0 <= GEPARD_REACH
+        if u.kind.blue_gun() {
+            let (v0, reach) = gun_ballistics(u.kind);
+            let (_, _, time) = lead(u.metres_on(&hills), pos, vel, v0);
+            time * v0 <= reach
         } else {
             let reach = u.kind.battery().map_or(0.0, |b| b.max_range());
             len(sub(pos, u.metres_on(&hills))) <= reach
@@ -618,7 +642,7 @@ impl Sim {
     }
 
     fn gepard_here(&self, st: Station) -> Result<(), Text> {
-        if self.units[st.unit as usize].kind != GroundKind::Gepard {
+        if !self.units[st.unit as usize].kind.blue_gun() {
             return Err(text!("st-no-gun-here"));
         }
         Ok(())
@@ -796,11 +820,11 @@ impl Sim {
             let mut st = Station { lock: lock.map(|j| j as u16), ..st };
             if let Some((pos, vel)) = lock.and_then(|j| self.track_alive(j)) {
                 let u = self.units[k];
-                let (az, el, _) = lead(u.metres_on(&hills), pos, vel, GEPARD_V0);
+                let (az, el, _) = lead(u.metres_on(&hills), pos, vel, gun_ballistics(u.kind).0);
                 let a = &mut self.units[k];
                 a.tracking = true;
                 a.aim_az = az as f32;
-                if a.kind == GroundKind::Gepard {
+                if a.kind.blue_gun() {
                     a.aim_el = el as f32;
                 }
                 if a.kind.battery_radar().is_some() {
@@ -812,7 +836,7 @@ impl Sim {
             } else {
                 self.units[k].tracking = false;
             }
-            let gepard = self.units[k].kind == GroundKind::Gepard;
+            let gepard = self.units[k].kind.blue_gun();
             if gepard && lock.is_none() {
                 self.slew_frame(&st);
             }
@@ -842,6 +866,8 @@ impl Sim {
         let k = st.unit as usize;
         let u = self.units[k];
         let fs = self.fs.max(1) as f64;
+        let (v0, reach) = gun_ballistics(u.kind);
+        let range = MANUAL_RANGE.min(reach);
         let (az, el) = (u.aim_az as f64, u.aim_el as f64);
         let dir = [az.sin() * el.cos(), az.cos() * el.cos(), el.sin()];
         let target = (0..self.flights.len())
@@ -851,10 +877,10 @@ impl Sim {
                     return None;
                 }
                 let r = len(sub(pos, u.metres_on(&hills)));
-                let (az, el, _) = lead(u.metres_on(&hills), pos, vel, GEPARD_V0);
+                let (az, el, _) = lead(u.metres_on(&hills), pos, vel, v0);
                 let to = [az.sin() * el.cos(), az.cos() * el.cos(), el.sin()];
                 let off = crate::campaign::dot(to, dir).clamp(-1.0, 1.0).acos();
-                (r < MANUAL_RANGE && off < MANUAL_CONE).then_some((j, off))
+                (r < range && off < MANUAL_CONE).then_some((j, off))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map_or(NO_TARGET, |t| t.0);
@@ -873,10 +899,11 @@ impl Sim {
             let from = add(u.metres_on(&hills), [az.cos() * side, -az.sin() * side, 1.5]);
             let shell = Shell {
                 pos: from,
-                vel: mul(d, GEPARD_V0),
-                ttl: (MANUAL_RANGE / GEPARD_V0 * fs).ceil() as i32,
+                vel: mul(d, v0),
+                ttl: (range / v0 * fs).ceil() as i32,
                 flak: false,
                 pilot: 0,
+                heavy: false,
             };
             if c.shells.len() < MAX_SHELLS {
                 if self.record_shells {
@@ -916,7 +943,10 @@ impl Sim {
             st.burst -= 1;
             self.units[k].rounds -= 1;
             let u = self.units[k];
-            let (az, el, time) = lead(u.metres_on(&hills), pos, vel, GEPARD_V0);
+            // The Gepard's programmed airburst rounds; the M163's plain tracers.
+            let (v0, reach) = gun_ballistics(u.kind);
+            let ahead = u.kind == GroundKind::Gepard;
+            let (az, el, time) = lead(u.metres_on(&hills), pos, vel, v0);
             let sigma = 0.0025;
             let (a, e) = (az + jitter(&mut rng) * sigma, el + jitter(&mut rng) * sigma);
             let dir = [a.sin() * e.cos(), a.cos() * e.cos(), e.sin()];
@@ -925,16 +955,21 @@ impl Sim {
             let from = add(u.metres_on(&hills), [az.cos() * side, -az.sin() * side, 1.5]);
             let shell = Shell {
                 pos: from,
-                vel: mul(dir, GEPARD_V0),
-                ttl: ((time * (1.0 + jitter(&mut rng) * 0.01)) * fs).ceil().max(1.0) as i32,
-                flak: true,
+                vel: mul(dir, v0),
+                ttl: if ahead {
+                    ((time * (1.0 + jitter(&mut rng) * 0.01)) * fs).ceil().max(1.0) as i32
+                } else {
+                    (reach * 1.3 / v0 * fs).ceil() as i32
+                },
+                flak: ahead,
                 pilot: 0,
+                heavy: false,
             };
             if c.shells.len() < MAX_SHELLS {
                 if self.record_shells {
                     self.new_ai_shells.push(shell);
                 }
-                c.shells.push(AiShell { shell, target: j, ahead: true, gun: Some(k as u16) });
+                c.shells.push(AiShell { shell, target: j, ahead, gun: Some(k as u16) });
             }
         }
         if self.units[k].rounds == 0 {

@@ -4,7 +4,8 @@ Patriot launcher and radar, the Gepard, the drone command center and the NASAMS 
 Sentinel radar, and a carrier's catapult officer and jet blast deflector)
 and the campaign's strategic facilities (tools/models/facilities.py: models 137 to 142)
 and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley for the blue), for
-the air defence option and the campaign (crates/stealth-sim/src/aaa.rs):
+the air defence option and the campaign (crates/stealth-sim/src/aaa.rs), and the eras' units (models 144 to 152: KS-19,
+M163 VADS, I-Hawk launcher and radar, T-55, BTR-60, T-72, M48 Patton, M113):
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/air_defence.py -- assets/models/aaa.glb
 
@@ -76,6 +77,17 @@ PHALANX_DECK = 136
 # A carrier's jet blast deflector (not a unit: drawn behind each catapult; models 137 to 142
 # are the facilities').
 DEFLECTOR = 143
+# The eras' units (crates/stealth-sim/src/aaa.rs, appended): the enemy's KS-19 heavy flak gun, the
+# friendly M163 VADS and I-Hawk launcher and radar, the T-55, BTR-60, T-72, M48 Patton and M113.
+KS19 = 144
+M163 = 145
+HAWK_LN = 146
+HAWK_RADAR = 147
+T55 = 148
+BTR60 = 149
+T72 = 150
+M48 = 151
+M113 = 152
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -2009,6 +2021,607 @@ def zsu572():
                           (-0.35, 0.35, 1.8, 6.4, 2.1, 2.3)])
 
 
+# ================================================================================ the eras' units
+# The Vietnam and Cold War eras' ground units (crates/stealth-sim/src/aaa.rs, appended): the
+# enemy's KS-19 100 mm flak gun, T-55, BTR-60 and T-72; the friendly M163 VADS, I-Hawk launcher
+# and radar, M48 Patton and M113. Built after the facilities and the deflector, so the older
+# models' materials and nodes stay as they were.
+
+# ----------------------------------------------------------------------------------------- KS-19
+
+
+def ks19_carriage(paint=OLIVE, wheels=RUBBER, bags=True):
+    """The big four-wheeled carriage on its jacks (pairs of twin wheels fore and aft, lifted
+    clear), the four outriggers out, the ready rounds beside it, in a wide sandbag ring."""
+    g = Geo()
+    g.add(block(-0.95, 0.95, -2.9, 2.6, 0.6, 1.0, paint))
+    g.add(block(-0.7, 0.7, -3.4, -2.9, 0.65, 0.9, paint))
+    for sx in (-1, 1):
+        for y in (-2.2, 1.9):
+            for dx in (0.0, 0.38):
+                g.add(wheel((sx * (1.2 + dx), y, 0.62), 0.55, 0.32, wheels, n=8))
+            g.add(frustum((sx * 0.9, y, 0.62), (sx * 1.6, y, 0.62), 0.09, 0.09, STEEL, n=6))
+    for a in (40, 140, 220, 320):
+        t = math.radians(a)
+        dx, dy = math.sin(t), math.cos(t)
+        ex, ey = dx * 3.6, dy * 3.6
+        g.add(frustum((dx * 0.8, dy * 0.8, 0.85), (ex, ey, 0.18), 0.11, 0.09, paint, n=4))
+        g.add(block(ex - 0.28, ex + 0.28, ey - 0.28, ey + 0.28, 0.0, 0.16, STEEL))
+    # The towbar folded up at the front, the ready rounds in their racks.
+    g.add(frustum((0, 2.6, 0.8), (0, 4.0, 0.45), 0.07, 0.07, paint, n=4))
+    for x0 in (2.2, -2.9):
+        g.add(block(x0, x0 + 0.7, -0.9, 0.3, 0.0, 0.55, OLIVE_DARK))
+    if bags:
+        g.add(sandbag_ring(5.6, 0.9, 18, gap=0.8))
+    return g
+
+
+def ks19_mount(paint=OLIVE):
+    """The top carriage on its traverse ring: the cradle cheeks, the layers' seats and the
+    shield, its wings swept back."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.3), 0.85, 0.8, paint, n=10))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.36 - 0.12, sx * 0.36 + 0.12, -0.8, 0.7, 0.25, 1.05, paint))
+        g.add(block(sx * 1.0 - 0.22, sx * 1.0 + 0.22, -0.9, -0.3, 0.35, 0.6, OLIVE_DARK))
+        g.add(block(sx * 1.0 - 0.1, sx * 1.0 + 0.1, -0.1, 0.2, 0.6, 1.1, OLIVE_DARK))
+    # Shield: the front plate, the wings and a flat top over the breech.
+    g.face2([(-0.9, 0.85, 0.35), (0.9, 0.85, 0.35), (0.9, 0.85, 1.75), (-0.9, 0.85, 1.75)], paint)
+    for sx in (-1, 1):
+        g.face2([(sx * 0.9, 0.85, 0.35), (sx * 1.35, 0.1, 0.35), (sx * 1.35, 0.1, 1.55), (sx * 0.9, 0.85, 1.75)], paint)
+    g.face2([(-0.9, 0.85, 1.75), (0.9, 0.85, 1.75), (0.8, 0.2, 1.8), (-0.8, 0.2, 1.8)], paint)
+    return g
+
+
+def ks19_gun(length=6.2, paint=OLIVE):
+    """The 100 mm barrel with its muzzle brake, the breech block and the recoil and recuperator
+    cylinders above it (pivot at the trunnions)."""
+    g = Geo()
+    g.add(block(-0.22, 0.22, -1.6, 0.6, -0.2, 0.2, OLIVE_DARK))
+    g.add(barrel(0.6, length, 0.075, paint=paint))
+    g.add(barrel(0.6, 1.6, 0.11, paint=paint))
+    g.add(barrel(length - 0.45, length, 0.13, n=8))
+    for sx in (-1, 1):
+        g.add(barrel(-0.6, 1.9, 0.06, x=sx * 0.12, z=0.24, paint=OLIVE_DARK))
+    return g
+
+
+def ks19():
+    root, lod0, lod1 = levels(KS19, 16000)
+    intact = mesh_obj("aaa_144_lod0_s1v0", ks19_carriage(), lod0)
+    mount = part("aaa_144_lod0_s1v0_part1", ks19_mount(), intact, (0, -0.2, 1.0), TURRET_SLOT, 0)
+    part("aaa_144_lod0_s1v0_part2", ks19_gun(), mount, (0, 0.0, 1.0), GUN_SLOT, 1)
+    w = ks19_carriage(BURNT, BURNT).rotated_x(0.04)
+    w.add(ks19_mount(BURNT).recolour(BURNT).rotated_z(0.5).transformed(lambda p: p + mklib.v3((0, -0.2, 0.95))))
+    w.add(ks19_gun(4.4, BURNT).recolour(BURNT).rotated_x(-0.1).rotated_z(0.5).transformed(lambda p: p + mklib.v3((0, -0.2, 1.9))))
+    mesh_obj("aaa_144_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_144", [(-1.7, 1.7, -2.9, 2.6, 0.1, 1.0), (-1.3, 1.3, -1.0, 0.9, 1.0, 2.8), (-0.12, 0.12, 0.9, 6.0, 1.9, 2.1)])
+
+
+# ----------------------------------------------------------------------------------------- M113
+
+
+def m113_hull(paint=NATO, dark=NATO_DARK, wheels=RUBBER, steel=STEEL):
+    """The aluminium box, 4.9 x 2.7 m: five road wheels a side under the hull's flat sides, the
+    sloped nose with its trim vane, the rear ramp."""
+    g = Geo()
+    g.add(mklib.side_prism([(-2.43, 0.45), (1.95, 0.45), (2.43, 0.98), (-2.43, 0.98)], -0.95, 0.95, paint))
+    g.add(mklib.side_prism([(-2.43, 0.95), (2.43, 0.95), (2.43, 1.15), (1.35, 1.85), (-2.43, 1.85)], -1.34, 1.34, paint))
+
+    def side(sx):
+        s = Geo()
+        s.add(running_gear(sx * 1.12, 0.38, [1.45 - k * 0.66 for k in range(5)], 0.3, (2.05, 0.7, 0.27), (-1.95, 0.6, 0.3),
+                           dark, track=wheels, hub=steel))
+        # The rubber track skirt along the hull's lower edge, the headlight guards.
+        s.add(block(*x_span(sx, 1.3, 1.34), -2.4, 2.0, 0.82, 0.96, wheels))
+        s.add(block(*x_span(sx, 0.9, 1.2), 2.4, 2.5, 1.0, 1.25, dark))
+        return s
+
+    g.add(both_sides(side))
+    # Trim vane folded on the nose, the driver's hatch (front left), the cargo hatch, the ramp.
+    g.add(plate(-1.25, 1.25, (2.35, 1.2), (1.6, 1.68), 0.05, dark))
+    g.add(frustum((-0.75, 1.0, 1.85), (-0.75, 1.0, 1.95), 0.28, 0.26, dark, n=8))
+    g.add(block(-1.0, -0.5, 1.3, 1.33, 1.85, 1.95, GLASS))
+    g.add(block(-0.85, 0.85, -2.25, -0.8, 1.85, 1.9, dark))
+    g.add(block(-0.95, 0.95, -2.49, -2.43, 0.5, 1.75, dark))
+    g.add(block(-0.8, -0.2, -2.52, -2.49, 0.65, 1.55, paint))
+    return g
+
+
+def m113_cupola(paint=NATO, dark=NATO_DARK):
+    """The commander's cupola ring with the M2's gun shield (pivot at the ring's centre)."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.22), 0.42, 0.4, dark, n=8))
+    g.face2([(-0.4, 0.42, 0.22), (0.4, 0.42, 0.22), (0.4, 0.42, 0.75), (-0.4, 0.42, 0.75)], paint)
+    for sx in (-1, 1):
+        g.face2([(sx * 0.4, 0.42, 0.22), (sx * 0.55, 0.15, 0.22), (sx * 0.55, 0.15, 0.65), (sx * 0.4, 0.42, 0.75)], paint)
+    return g
+
+
+def m2_gun(paint=STEEL):
+    """The .50 M2 heavy machine gun on its pintle (pivot at the trunnions), pointing +y."""
+    g = Geo()
+    g.add(block(-0.08, 0.08, -0.6, 0.25, -0.09, 0.09, paint))
+    g.add(barrel(0.25, 1.3, 0.03, paint=paint))
+    g.add(barrel(0.2, 0.55, 0.05, paint=paint))
+    g.add(block(-0.1, 0.1, -0.7, -0.6, -0.05, 0.12, paint))
+    return g
+
+
+def m113():
+    root, lod0, lod1 = levels(M113, 16000)
+    intact = mesh_obj("aaa_152_lod0_s1v0", m113_hull(), lod0)
+    cup = part("aaa_152_lod0_s1v0_part1", m113_cupola(), intact, (0.15, 0.05, 1.85), TURRET_SLOT, 0)
+    part("aaa_152_lod0_s1v0_part2", m2_gun(), cup, (0.0, 0.25, 0.55), GUN_SLOT, 1)
+    # The wreck: burnt out, the ramp down, the gun knocked off its pintle.
+    w = m113_hull().recolour(BURNT)
+    w.add(m113_cupola().recolour(BURNT).rotated_z(1.1).transformed(lambda p: p + mklib.v3((0.15, 0.05, 1.85))))
+    w.add(block(-0.85, 0.85, -2.5, -2.49, 0.55, 1.7, HOLE))
+    w.add(plate(-0.9, 0.9, (-2.47, 0.5), (-3.85, 0.0), 0.06, BURNT))
+    w.add(on_ground(m2_gun(BURNT).rotated_z(0.9), 1.9, -0.6))
+    mesh_obj("aaa_152_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_152", [(-1.34, 1.34, -2.45, 2.45, 0.1, 1.85), (-0.45, 0.6, -0.5, 0.6, 1.85, 2.5)], NATO)
+
+
+# -------------------------------------------------------------------------------------- M163 VADS
+
+
+def m163_turret(paint=NATO, dark=NATO_DARK, glass=GLASS):
+    """The open-backed one-man turret on the M113's roof (pivot at the ring's centre), the
+    gunner's sight and the range-only radar on its right."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.15), 0.85, 0.82, dark, n=10))
+    g.add(block(-0.85, 0.45, -0.7, 0.75, 0.15, 0.95, paint, taper=0.06, taper_y=0.1))
+    g.add(block(-0.6, -0.2, 0.3, 0.72, 0.95, 1.15, dark))
+    g.add(block(-0.55, -0.25, 0.72, 0.74, 1.0, 1.1, glass))
+    # The VPS-2 radar: a small dish on an arm out on the turret's right.
+    g.add(block(0.45, 1.0, -0.2, 0.1, 0.6, 0.75, dark))
+    g.add(frustum((1.05, 0.0, 0.95), (1.05, 0.18, 0.95), 0.28, 0.22, dark, n=8))
+    g.add(block(1.0, 1.1, -0.1, 0.05, 0.75, 0.95, steel_of(paint)))
+    return g
+
+
+def steel_of(paint):
+    return BURNT if paint is BURNT else STEEL
+
+
+def vulcan(paint=STEEL, housing=NATO_DARK):
+    """The six-barrelled 20 mm M168 Vulcan in its housing, the ammunition chute (pivot at the
+    trunnions), pointing +y."""
+    g = Geo()
+    g.add(block(-0.2, 0.2, -0.6, 0.45, -0.2, 0.22, housing))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        g.add(barrel(0.45, 2.0, 0.022, x=0.07 * math.cos(a), z=0.07 * math.sin(a), paint=paint, n=5))
+    g.add(barrel(0.9, 1.0, 0.11, paint=paint))
+    g.add(barrel(1.85, 1.95, 0.11, paint=paint))
+    return g
+
+
+def m163():
+    root, lod0, lod1 = levels(M163, 16000)
+    intact = mesh_obj("aaa_145_lod0_s1v0", m113_hull(), lod0)
+    tur = part("aaa_145_lod0_s1v0_part1", m163_turret(), intact, (0.0, -0.35, 1.85), TURRET_SLOT, 0)
+    part("aaa_145_lod0_s1v0_part2", vulcan(), tur, (0.05, 0.5, 0.65), GUN_SLOT, 1)
+    w = m113_hull().recolour(BURNT)
+    t = m163_turret(BURNT, BURNT, BURNT).add(moved(vulcan(BURNT, BURNT).rotated_x(-0.25), (0.05, 0.5, 0.65)))
+    w.add(moved(t.recolour(BURNT).rotated_z(-0.6), (0.0, -0.35, 1.83)))
+    mesh_obj("aaa_145_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_145", [(-1.34, 1.34, -2.45, 2.45, 0.1, 1.85), (-0.9, 1.3, -1.0, 0.5, 1.85, 2.8), (-0.1, 0.1, 0.2, 2.0, 2.4, 2.6)], NATO)
+
+
+# ----------------------------------------------------------------------------- I-Hawk launcher
+
+
+def hawk_trailer(paint=OLIVE, wheels=RUBBER):
+    """The M192's two-wheel trailer, its drawbar to the rear (-y), the jacks down at the
+    corners, the traverse pedestal."""
+    g = Geo()
+    g.add(block(-1.1, 1.1, -1.9, 1.7, 0.55, 0.95, paint))
+    g.add(frustum((0, -1.9, 0.7), (0, -3.6, 0.5), 0.07, 0.07, STEEL, n=4))
+    for sx in (-1, 1):
+        g.add(wheel((sx * 1.28, -0.3, 0.48), 0.48, 0.3, wheels, n=8))
+        for y in (-1.75, 1.55):
+            g.add(frustum((sx * 1.1, y, 0.75), (sx * 1.65, y, 0.1), 0.06, 0.06, STEEL, n=4))
+            g.add(block(sx * 1.65 - 0.18, sx * 1.65 + 0.18, y - 0.18, y + 0.18, 0.0, 0.08, STEEL))
+    g.add(frustum((0, 0, 0.95), (0, 0, 1.35), 0.55, 0.5, OLIVE_DARK if paint is OLIVE else paint, n=8))
+    return g
+
+
+def hawk_turntable(paint=OLIVE):
+    """The launcher's traverse head and the elevation yoke's cheeks."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.2), 0.6, 0.55, paint, n=8))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.45 - 0.08, sx * 0.45 + 0.08, -0.35, 0.35, 0.1, 0.75, OLIVE_DARK if paint is OLIVE else paint))
+    return g
+
+
+def hawk_missile(paint=VAN_WHITE, fins=STEEL):
+    """A MIM-23B, 5.1 m long and 0.36 m across, nose at +y, its long-chord wings and the tail
+    fins (crosswise)."""
+    g = Geo()
+    g.add(frustum((0, -2.5, 0), (0, 1.8, 0), 0.18, 0.18, paint, n=8))
+    g.add(frustum((0, 1.8, 0), (0, 2.6, 0), 0.18, 0.02, paint, n=8))
+    g.add(frustum((0, -2.55, 0), (0, -2.5, 0), 0.14, 0.18, fins, n=8))
+    for a in (0.25, 0.25 + math.pi / 2, 0.25 + math.pi, 0.25 + 1.5 * math.pi):
+        ca, sa = math.cos(a), math.sin(a)
+        r0, r1 = 0.17, 0.6
+        g.face2([(ca * r0, -0.2, sa * r0), (ca * r0, -2.1, sa * r0), (ca * r1, -2.0, sa * r1), (ca * r1, -1.4, sa * r1)], fins)
+        g.face2([(ca * r0, -2.2, sa * r0), (ca * r0, -2.5, sa * r0), (ca * 0.42, -2.5, sa * 0.42), (ca * 0.42, -2.35, sa * 0.42)], fins)
+    return g
+
+
+def hawk_beam(paint=OLIVE, loaded=True):
+    """The launcher beam with its three missiles side by side on their rails (pivot at the
+    trunnions, mid-length), pointing +y."""
+    g = Geo()
+    g.add(block(-1.1, 1.1, -0.3, 0.3, -0.15, 0.1, paint))
+    for x in (-0.82, 0.0, 0.82):
+        g.add(block(x - 0.06, x + 0.06, -2.2, 1.6, 0.1, 0.18, OLIVE_DARK if paint is OLIVE else paint))
+        if loaded:
+            g.add(moved(hawk_missile(), (x, 0.0, 0.38)))
+    return g
+
+
+def hawk_launcher():
+    root, lod0, lod1 = levels(HAWK_LN, 16000)
+    intact = mesh_obj("aaa_146_lod0_s1v0", hawk_trailer(), lod0)
+    table = part("aaa_146_lod0_s1v0_part1", hawk_turntable(), intact, (0, 0, 1.35), TURRET_SLOT, 0)
+    part("aaa_146_lod0_s1v0_part2", hawk_beam(), table, (0, 0.0, 0.6), GUN_SLOT, 1)
+    w = hawk_trailer(BURNT, BURNT)
+    w.add(hawk_beam(BURNT, False).recolour(BURNT).rotated_x(-0.15).rotated_z(0.4).transformed(lambda p: p + mklib.v3((0, 0, 1.85))))
+    mesh_obj("aaa_146_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_146", [(-1.5, 1.5, -1.9, 1.7, 0.1, 1.35), (-1.1, 1.1, -2.6, 2.6, 1.8, 2.5)])
+
+
+# -------------------------------------------------------------------------------- I-Hawk radar
+
+
+def hpi_trailer(paint=OLIVE, wheels=RUBBER):
+    """The AN/MPQ-46 high power illuminator's two-wheel trailer, its electronics box and the
+    pedestal."""
+    g = Geo()
+    g.add(block(-1.0, 1.0, -1.6, 1.4, 0.55, 1.05, paint))
+    g.add(block(-0.9, 0.9, -1.5, -0.4, 1.05, 1.9, OLIVE_DARK if paint is OLIVE else paint))
+    g.add(frustum((0, 1.4, 0.7), (0, 3.0, 0.45), 0.07, 0.07, STEEL, n=4))
+    for sx in (-1, 1):
+        g.add(wheel((sx * 1.15, 0.0, 0.45), 0.45, 0.3, wheels, n=8))
+        for y in (-1.45, 1.25):
+            g.add(frustum((sx * 1.0, y, 0.7), (sx * 1.45, y, 0.1), 0.05, 0.05, STEEL, n=4))
+    g.add(frustum((0, 0.5, 1.05), (0, 0.5, 1.6), 0.35, 0.3, OLIVE_DARK if paint is OLIVE else paint, n=8))
+    return g
+
+
+def hpi_dishes(paint=OLIVE):
+    """The transmitting and receiving dishes side by side on their yoke (pivot at the pedestal's
+    top), facing +y."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.25), 0.3, 0.3, STEEL if paint is OLIVE else paint, n=6))
+    g.add(block(-1.3, 1.3, -0.25, 0.1, 0.25, 0.45, OLIVE_DARK if paint is OLIVE else paint))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.66 - 0.06, sx * 0.66 + 0.06, -0.2, 0.0, 0.45, 1.0, OLIVE_DARK if paint is OLIVE else paint))
+        g.add(frustum((sx * 0.66, -0.05, 1.0), (sx * 0.66, 0.45, 1.0), 0.18, 0.62, paint, n=10))
+        g.add(frustum((sx * 0.66, 0.45, 1.0), (sx * 0.66, 0.5, 1.0), 0.62, 0.6, OLIVE_DARK if paint is OLIVE else paint, n=10))
+    return g
+
+
+def hawk_radar():
+    root, lod0, lod1 = levels(HAWK_RADAR, 16000)
+    intact = mesh_obj("aaa_147_lod0_s1v0", hpi_trailer(), lod0)
+    part("aaa_147_lod0_s1v0_part1", hpi_dishes(), intact, (0, 0.5, 1.6), TURRET_SLOT, 0)
+    w = hpi_trailer(BURNT, BURNT)
+    w.add(hpi_dishes(BURNT).recolour(BURNT).rotated_x(-0.5).rotated_z(0.3).transformed(lambda p: p + mklib.v3((0.2, 0.6, 1.3))))
+    mesh_obj("aaa_147_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_147", [(-1.3, 1.3, -1.6, 1.4, 0.1, 1.9), (-1.3, 1.3, -0.1, 0.9, 1.9, 3.3)])
+
+
+# ------------------------------------------------------------------------------------------ T-55
+
+
+def t55_glacis(y):
+    return 0.95 + (3.1 - y) * 0.5 / 1.1
+
+
+def t55_hull(paint=OLIVE, dark=OLIVE_DARK):
+    """Hull 6.2 x 3.3 m: five big road wheels a side with the gap behind the first, no return
+    rollers, the flat fenders with their fuel tanks, the pointed glacis, the drums on the rear."""
+    g = Geo()
+    g.add(mklib.side_prism([(-3.1, 0.55), (-2.95, 0.42), (2.55, 0.42), (3.1, 0.95), (-3.1, 0.95)], -1.08, 1.08, paint))
+    g.add(mklib.side_prism([(-3.1, 0.92), (3.1, 0.92), (3.1, 0.98), (2.0, 1.45), (-3.0, 1.45), (-3.1, 1.3)], -1.45, 1.45, paint))
+
+    def side(sx):
+        s = Geo()
+        s.add(running_gear(sx * 1.35, 0.58, [2.0, 0.85, 0.05, -0.8, -1.65], 0.4, (2.75, 0.55, 0.27), (-2.8, 0.58, 0.3), dark))
+        s.add(block(*x_span(sx, 1.45, 1.64), -3.0, 2.95, 0.92, 0.96, paint))
+        # The fender stowage: fuel tanks on the right, boxes on the left.
+        if sx > 0:
+            for y0 in (-2.6, -1.6, -0.6):
+                s.add(block(1.45, 1.63, y0, y0 + 0.85, 0.96, 1.3, paint))
+        else:
+            s.add(block(-1.63, -1.45, -2.0, -0.8, 0.96, 1.2, dark))
+        s.add(wheel((sx * 0.55, -3.35, 1.15), 0.28, 0.9, dark, n=8))
+        return s
+
+    g.add(both_sides(side))
+    g.add(wheel((0, -3.3, 1.55), 0.11, 2.8, KHAKI, n=6))
+    g.add(block(-1.2, 1.2, -2.9, -1.4, 1.45, 1.5, dark))
+    g.add(block(-0.95, -0.45, 1.85, 2.15, t55_glacis(2.0), t55_glacis(2.0) + 0.08, dark))
+    g.add(block(-0.9, -0.5, 2.15, 2.18, t55_glacis(2.15), t55_glacis(2.15) + 0.06, GLASS))
+    return g
+
+
+def t55_turret(paint=OLIVE, dark=OLIVE_DARK):
+    """The round cast dome (pivot at the ring's centre), the loader's and commander's hatches,
+    the IR searchlight right of the gun and the snorkel on the rear."""
+    plan = [(1.12 * math.sin(2 * math.pi * k / 12), 1.12 * math.cos(2 * math.pi * k / 12)) for k in range(12)]
+    g = plan_tube(plan, [(0.0, 1.0, 1.0, 0.0), (0.3, 1.0, 1.0, -0.03), (0.6, 0.85, 0.85, -0.1), (0.8, 0.55, 0.55, -0.18), (0.88, 0.22, 0.22, -0.2)], paint)
+    g.add(frustum((-0.5, -0.35, 0.72), (-0.5, -0.35, 0.86), 0.3, 0.28, dark, n=8))
+    g.add(frustum((0.45, -0.3, 0.72), (0.45, -0.3, 0.84), 0.33, 0.3, dark, n=8))
+    g.add(frustum((0.55, 0.85, 0.65), (0.55, 1.1, 0.65), 0.16, 0.16, dark, n=8))
+    g.add(block(0.5, 0.6, 0.85, 1.05, 0.45, 0.6, dark))
+    g.add(frustum((-0.9, -1.15, 0.5), (0.9, -1.15, 0.5), 0.1, 0.1, paint, n=6))
+    return g
+
+
+def t55_gun(length=5.0, paint=OLIVE):
+    """The 100 mm D-10T with the bore evacuator near the muzzle (pivot at the trunnions)."""
+    g = Geo()
+    g.add(block(-0.24, 0.24, -0.3, 0.5, -0.22, 0.22, OLIVE_DARK))
+    g.add(barrel(0.5, length, 0.075, paint=paint))
+    g.add(barrel(length * 0.78, length * 0.78 + 0.45, 0.115, paint=paint))
+    g.add(barrel(length - 0.06, length + 0.02, 0.085))
+    return g
+
+
+def t55():
+    root, lod0, lod1 = levels(T55, 16000)
+    intact = mesh_obj("aaa_148_lod0_s1v0", t55_hull(), lod0)
+    turret = part("aaa_148_lod0_s1v0_part1", t55_turret(), intact, (0, 0.65, 1.45), TURRET_SLOT, 0)
+    part("aaa_148_lod0_s1v0_part2", t55_gun(), turret, (0, 0.95, 0.4), GUN_SLOT, 1)
+    # The wreck: burnt out, the turret blown off and lying beside the hull.
+    w = t55_hull().recolour(BURNT)
+    w.add(frustum((0, 0.65, 1.45), (0, 0.65, 1.48), 0.9, 0.9, HOLE, n=10))
+    tur = t55_turret().add(moved(t55_gun(3.0).rotated_x(0.1), (0, 0.95, 0.4))).recolour(BURNT)
+    w.add(on_ground(rotated_y(tur, -2.6).rotated_z(2.0), -3.4, 0.6))
+    mesh_obj("aaa_148_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_148", [(-1.64, 1.64, -3.1, 3.1, 0.1, 1.45), (-1.1, 1.1, -0.5, 1.75, 1.45, 2.3), (-0.08, 0.08, 1.75, 6.0, 1.77, 1.93)])
+
+
+# ----------------------------------------------------------------------------------------- T-72
+
+
+def t72_hull(paint=OLIVE, dark=OLIVE_DARK):
+    """The T-90's hull without the Kontakt-5 (6.9 x 3.6 m): six road wheels a side under the
+    rubber skirts, the plain glacis with its splash board, fuel tanks and drums."""
+    g = Geo()
+    g.add(mklib.side_prism([(-3.43, 0.6), (-3.25, 0.42), (2.85, 0.42), (3.43, 0.95), (-3.43, 0.95)], -1.12, 1.12, paint))
+    g.add(mklib.side_prism([(-3.43, 0.92), (3.43, 0.92), (3.43, 1.0), (2.2, 1.45), (-3.3, 1.45), (-3.43, 1.3)], -1.62, 1.62, paint))
+
+    def side(sx):
+        s = Geo()
+        s.add(running_gear(sx * 1.5, 0.58, [2.45 - k * 0.97 for k in range(6)], 0.37, (3.05, 0.55, 0.26), (-3.12, 0.55, 0.28), dark,
+                           rollers=(1.9, 0.4, -1.1)))
+        s.add(block(*x_span(sx, 1.62, 1.82), -3.35, 3.3, 0.92, 0.97, paint))
+        s.add(block(*x_span(sx, 1.78, 1.82), -3.0, 3.1, 0.65, 0.95, paint))
+        for k in range(9):
+            y0 = -3.0 + k * 0.68
+            s.add(block(*x_span(sx, 1.79, 1.81), y0 + 0.04, y0 + 0.62, 0.5, 0.65, RUBBER))
+        if sx > 0:
+            s.add(block(1.62, 1.8, -2.7, -0.9, 0.97, 1.25, dark))
+        else:
+            for y0 in (-2.9, -1.9, -0.9):
+                s.add(block(-1.8, -1.62, y0, y0 + 0.9, 0.97, 1.3, paint))
+        s.add(wheel((sx * 0.62, -3.66, 1.18), 0.28, 0.95, dark, n=8))
+        return s
+
+    g.add(both_sides(side))
+    g.add(plate(-1.5, 1.5, (3.3, t90_glacis(3.3) + 0.02), (3.2, t90_glacis(3.2) + 0.12), 0.04, dark))
+    g.add(wheel((0, -3.62, 1.6), 0.12, 3.1, KHAKI, n=6))
+    g.add(block(-1.25, 1.25, -3.2, -1.6, 1.45, 1.5, dark))
+    g.add(block(-0.3, 0.3, 1.75, 2.15, 1.45, 1.53, dark))
+    g.add(block(-0.2, 0.2, 2.12, 2.17, 1.47, 1.52, GLASS))
+    return g
+
+
+def t72_turret(paint=OLIVE, dark=OLIVE_DARK):
+    """The cast dome (pivot at the ring's centre), higher in front than the T-55's, the
+    IR searchlight left of the gun, the commander's cupola with its NSVT, the smoke tubes and
+    the snorkel and stowage on the rear."""
+    plan = mirror_half([(0.0, 1.4), (0.75, 1.3), (1.3, 0.8), (1.45, 0.05), (1.32, -0.75), (0.95, -1.25), (0.4, -1.45)])
+    g = plan_tube(plan, [(0.0, 1.0, 1.0, 0.0), (0.4, 1.0, 1.0, -0.02), (0.65, 0.86, 0.86, -0.08), (0.8, 0.6, 0.62, -0.15), (0.86, 0.3, 0.32, -0.2)], paint)
+
+    def side(sx):
+        s = Geo()
+        for k in range(4):
+            s.add(frustum((sx * 1.2, 0.5 - k * 0.2, 0.48), (sx * 1.42, 0.62 - k * 0.2, 0.68), 0.055, 0.055, dark, n=6))
+        return s
+
+    g.add(both_sides(side))
+    g.add(frustum((-0.6, 1.05, 0.6), (-0.6, 1.3, 0.6), 0.17, 0.17, dark, n=8))
+    g.add(block(-0.62, -0.52, 1.05, 1.25, 0.4, 0.55, dark))
+    g.add(frustum((0.55, -0.3, 0.72), (0.55, -0.3, 0.9), 0.36, 0.32, dark, n=8))
+    g.add(barrel(-0.1, 0.9, 0.025, x=0.55, z=1.02))
+    g.add(block(0.45, 0.65, -0.1, 0.3, 0.9, 1.05, dark))
+    g.add(frustum((-0.5, -0.4, 0.72), (-0.5, -0.4, 0.82), 0.3, 0.28, dark, n=8))
+    g.add(block(-1.0, 1.0, -1.9, -1.35, 0.15, 0.55, dark))
+    g.add(frustum((-0.9, -1.65, 0.62), (0.9, -1.65, 0.62), 0.11, 0.11, paint, n=6))
+    return g
+
+
+def t72():
+    root, lod0, lod1 = levels(T72, 16000)
+    intact = mesh_obj("aaa_150_lod0_s1v0", t72_hull(), lod0)
+    turret = part("aaa_150_lod0_s1v0_part1", t72_turret(), intact, (0, 0.1, 1.45), TURRET_SLOT, 0)
+    part("aaa_150_lod0_s1v0_part2", t90_gun(), turret, (0, 1.05, 0.38), GUN_SLOT, 1)
+    # The wreck: the ammunition cooked off, the turret thrown off upside down beside the hull.
+    w = t72_hull().recolour(BURNT)
+    w.add(frustum((0, 0.1, 1.45), (0, 0.1, 1.48), 0.95, 0.95, HOLE, n=10))
+    tur = t72_turret().add(moved(t90_gun(3.4).rotated_x(0.1), (0, 1.05, 0.38))).recolour(BURNT)
+    w.add(on_ground(rotated_y(tur, -2.8).rotated_z(2.4), -3.8, -0.4))
+    mesh_obj("aaa_150_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_150", [(-1.82, 1.82, -3.45, 3.45, 0.1, 1.45), (-1.45, 1.45, -1.4, 1.9, 1.45, 2.3), (-0.1, 0.1, 2.0, 6.2, 1.73, 1.93)])
+
+
+# ------------------------------------------------------------------------------------ BTR-60PB
+
+
+def btr_section(y, b, m, r, bw, sw, rw):
+    """The hull's cross-section at y: the belly (half width bw at b), the widest line (sw at m)
+    and the roof's edge (rw at r), the upper sides leaning in."""
+    half = [(bw, b), (sw, m), (rw, r)]
+    pts = [(-x, z) for x, z in reversed(half)] + half
+    return [(x, y, z) for x, z in pts]
+
+
+def btr60_hull(paint=OLIVE, dark=OLIVE_DARK, wheels=RUBBER):
+    """The boat-shaped hull, 7.6 x 2.8 m, on eight wheels, the long pointed nose, the leaning
+    upper sides with their vision blocks, the engine deck on the rear."""
+    g = mklib.tube([
+        btr_section(-3.78, 0.95, 1.4, 1.8, 0.9, 1.25, 0.95),
+        btr_section(-3.2, 0.5, 1.25, 2.0, 1.0, 1.41, 1.0),
+        btr_section(1.6, 0.5, 1.25, 2.05, 1.0, 1.41, 1.0),
+        btr_section(2.6, 0.55, 1.2, 1.8, 0.9, 1.38, 0.95),
+        btr_section(3.78, 0.85, 0.95, 1.05, 0.5, 0.7, 0.55),
+    ], paint)
+
+    def side(sx):
+        s = Geo()
+        for y in (2.2, 0.85, -0.85, -2.2):
+            s.add(wheel((sx * 1.2, y, 0.55), 0.55, 0.32, wheels, n=10))
+            s.add(frustum((sx * 1.36, y, 0.55), (sx * 1.4, y, 0.55), 0.25, 0.22, STEEL if paint is OLIVE else paint, n=6))
+        # Vision blocks along the leaning upper side, the side hatch.
+        for y in (1.2, 0.2, -0.8):
+            s.add(block(*x_span(sx, 1.22, 1.32), y, y + 0.22, 1.55, 1.7, GLASS))
+        s.add(block(*x_span(sx, 1.3, 1.38), -0.5, 0.4, 0.95, 1.4, dark))
+        return s
+
+    g.add(both_sides(side))
+    # The commander's and driver's windscreens with their armoured flaps, the engine louvres.
+    for sx in (-1, 1):
+        g.add(block(*x_span(sx, 0.1, 0.8), 2.75, 2.8, 1.62, 1.75, GLASS))
+    g.add(block(-0.8, 0.8, -3.0, -1.6, 2.0, 2.04, dark))
+    return g
+
+
+def btr60_turret(paint=OLIVE, dark=OLIVE_DARK):
+    """The BTR-60PB's small conical turret (pivot at the ring's centre)."""
+    g = frustum((0, 0, 0), (0, 0, 0.45), 0.55, 0.38, paint, n=10)
+    g.add(block(-0.18, 0.18, 0.35, 0.6, 0.12, 0.38, paint))
+    g.add(block(-0.42, -0.2, 0.05, 0.3, 0.4, 0.5, dark))
+    return g
+
+
+def kpvt(paint=STEEL, jacket=OLIVE_DARK):
+    """The 14.5 mm KPVT in its jacket and the coaxial PKT (pivot at the trunnions)."""
+    g = Geo()
+    g.add(block(-0.12, 0.12, -0.2, 0.2, -0.1, 0.1, jacket))
+    g.add(barrel(0.2, 1.1, 0.055, paint=jacket))
+    g.add(barrel(1.1, 1.75, 0.025, paint=paint))
+    g.add(barrel(0.2, 0.55, 0.02, x=0.16, z=-0.02, paint=paint))
+    return g
+
+
+def btr60():
+    root, lod0, lod1 = levels(BTR60, 16000)
+    intact = mesh_obj("aaa_149_lod0_s1v0", btr60_hull(), lod0)
+    turret = part("aaa_149_lod0_s1v0_part1", btr60_turret(), intact, (0, 0.9, 2.04), TURRET_SLOT, 0)
+    part("aaa_149_lod0_s1v0_part2", kpvt(), turret, (0, 0.5, 0.25), GUN_SLOT, 1)
+    # The wreck: burnt out on its rims, the turret blown off beside it.
+    w = btr60_hull(BURNT, BURNT, BURNT).recolour(BURNT)
+    w.add(frustum((0, 0.9, 2.04), (0, 0.9, 2.07), 0.5, 0.5, HOLE, n=10))
+    tur = btr60_turret().add(moved(kpvt(BURNT, BURNT).rotated_x(-0.3), (0, 0.5, 0.25))).recolour(BURNT)
+    w.add(on_ground(rotated_y(tur, 1.7).rotated_z(0.8), 2.2, 1.6))
+    mesh_obj("aaa_149_lod0_s1v1", w.rotated_x(-0.02), lod0)
+    far(lod1, "aaa_149", [(-1.41, 1.41, -3.78, 3.78, 0.1, 2.0), (-0.55, 0.55, 0.35, 1.45, 2.0, 2.5)])
+
+
+# ----------------------------------------------------------------------------------- M48 Patton
+
+
+def m48_hull(paint=NATO, dark=NATO_DARK):
+    """The boat-shaped cast hull, 6.9 x 3.6 m: six road wheels and five return rollers a side,
+    the fenders over the tracks, the rounded nose, the engine deck and its grilles."""
+    g = mklib.tube([
+        btr_section(-3.45, 0.55, 0.95, 1.55, 1.1, 1.15, 1.25),
+        btr_section(-3.3, 0.45, 0.95, 1.65, 1.1, 1.15, 1.3),
+        btr_section(2.2, 0.45, 0.95, 1.7, 1.1, 1.15, 1.35),
+        btr_section(3.1, 0.6, 0.95, 1.3, 1.0, 1.1, 1.25),
+        btr_section(3.45, 0.85, 0.95, 1.0, 0.95, 1.0, 1.05),
+    ], paint)
+
+    def side(sx):
+        s = Geo()
+        s.add(running_gear(sx * 1.45, 0.6, [2.15 - k * 0.83 for k in range(6)], 0.33, (2.95, 0.6, 0.28), (-3.05, 0.65, 0.3), dark,
+                           rollers=(2.0, 1.0, 0.0, -1.0, -2.0)))
+        # The fenders over the tracks with their stowage boxes, the headlight guards.
+        s.add(block(*x_span(sx, 1.12, 1.81), -3.4, 3.3, 1.08, 1.13, paint))
+        s.add(block(*x_span(sx, 1.78, 1.81), -3.4, 3.3, 0.95, 1.13, paint))
+        for y0 in (-2.4, -0.6):
+            s.add(block(*x_span(sx, 1.3, 1.78), y0, y0 + 1.1, 1.13, 1.4, dark))
+        s.add(block(*x_span(sx, 0.85, 1.15), 3.1, 3.3, 1.2, 1.45, dark))
+        return s
+
+    g.add(both_sides(side))
+    g.add(block(-1.1, 1.1, -3.2, -1.6, 1.62, 1.68, dark))
+    g.add(frustum((0, 1.9, 1.65), (0, 1.9, 1.75), 0.3, 0.28, dark, n=8))
+    g.add(block(-0.25, 0.25, 2.15, 2.18, 1.6, 1.7, GLASS))
+    return g
+
+
+def m48_turret(paint=NATO, dark=NATO_DARK):
+    """The big elliptical cast turret (pivot at the ring's centre), the tall M1 commander's
+    cupola with its .50 right, the loader's hatch left, the stowage rack on the bustle."""
+    plan = [(1.5 * math.sin(2 * math.pi * k / 12), 1.85 * math.cos(2 * math.pi * k / 12)) for k in range(12)]
+    g = plan_tube(plan, [(0.0, 1.0, 1.0, 0.0), (0.3, 1.0, 1.0, -0.05), (0.62, 0.86, 0.86, -0.15), (0.82, 0.55, 0.6, -0.25), (0.9, 0.25, 0.3, -0.3)], paint)
+    g.add(frustum((0.55, -0.6, 0.7), (0.55, -0.6, 1.25), 0.45, 0.42, dark, n=8))
+    g.add(block(0.2, 0.9, -0.2, -0.1, 0.95, 1.15, GLASS))
+    g.add(barrel(-0.3, 0.9, 0.03, x=0.55, z=1.1))
+    g.add(frustum((-0.6, -0.45, 0.78), (-0.6, -0.45, 0.9), 0.3, 0.28, dark, n=8))
+    g.add(block(-1.3, 1.3, -2.2, -1.75, 0.2, 0.6, dark))
+    # The rangefinder's blisters either side.
+    for sx in (-1, 1):
+        g.add(frustum((sx * 1.15, 0.3, 0.62), (sx * 1.35, 0.3, 0.62), 0.12, 0.1, dark, n=6))
+    return g
+
+
+def m48_gun(length=4.9, paint=NATO):
+    """The 90 mm M41 with its bore evacuator and the T-shaped blast deflector (pivot at the
+    trunnions)."""
+    g = Geo()
+    g.add(block(-0.42, 0.42, -0.3, 0.7, -0.3, 0.32, NATO_DARK))
+    g.add(barrel(0.7, length, 0.07, paint=paint))
+    g.add(barrel(2.7, 3.1, 0.1, paint=paint))
+    g.add(block(-0.16, 0.16, length - 0.25, length, -0.06, 0.06, NATO_DARK))
+    return g
+
+
+def m48():
+    root, lod0, lod1 = levels(M48, 16000)
+    intact = mesh_obj("aaa_151_lod0_s1v0", m48_hull(), lod0)
+    turret = part("aaa_151_lod0_s1v0_part1", m48_turret(), intact, (0, 0.2, 1.68), TURRET_SLOT, 0)
+    part("aaa_151_lod0_s1v0_part2", m48_gun(), turret, (0, 1.45, 0.45), GUN_SLOT, 1)
+    # The wreck: burnt out, the turret knocked round on its ring and the gun drooping.
+    w = m48_hull().recolour(BURNT)
+    tur = m48_turret().add(moved(m48_gun().rotated_x(-0.2), (0, 1.45, 0.45))).recolour(BURNT)
+    w.add(moved(rotated_y(tur, 0.07).rotated_z(-0.8), (0.1, 0.15, 1.65)))
+    mesh_obj("aaa_151_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_151", [(-1.81, 1.81, -3.45, 3.45, 0.1, 1.68), (-1.5, 1.5, -1.65, 2.05, 1.68, 2.9), (-0.1, 0.1, 2.0, 6.3, 2.05, 2.25)], NATO)
+
+
+def era_units():
+    """The eras' units (models 144 to 152)."""
+    ks19()
+    m163()
+    hawk_launcher()
+    hawk_radar()
+    t55()
+    btr60()
+    t72()
+    m48()
+    m113()
+
+
 def levels(index, near, far_level=True):
     """The root, its detailed level (within `near` model units) and a far level (boxes)."""
     name = "aaa_%03d" % index
@@ -2070,6 +2683,7 @@ def main():
     phalanx_deck()
     deflector()
     facilities.build_all(levels, mesh_obj, far, K)
+    era_units()
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,
         export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,

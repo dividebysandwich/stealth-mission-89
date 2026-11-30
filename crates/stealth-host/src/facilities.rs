@@ -18,7 +18,12 @@ fn grid_unit(kind: GroundKind) -> bool {
     kind.battery().is_some()
         || matches!(
             kind,
-            GroundKind::Gepard | GroundKind::Zsu | GroundKind::S60 | GroundKind::Zsu572
+            GroundKind::Gepard
+                | GroundKind::M163
+                | GroundKind::Zsu
+                | GroundKind::S60
+                | GroundKind::Zsu572
+                | GroundKind::Ks19
         )
 }
 

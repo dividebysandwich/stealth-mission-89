@@ -174,6 +174,8 @@ pub enum Blast {
     Crash,
     /// An anti-aircraft shell bursting in the air: a flash and a black puff.
     Flak,
+    /// A KS-19's 100 mm shell burst: a bigger flak puff.
+    HeavyFlak,
     /// A round striking the ground: dust and clods (spray on water, a grey puff on concrete).
     Strike(Calibre),
     /// A round striking a vehicle without knocking it out: sparks.
@@ -197,6 +199,8 @@ pub enum Blast {
 
 /// Explosion kind of an anti-aircraft shell burst (`Combat::explosions`; not a sim kind).
 pub const FLAK: i32 = -2;
+/// The KS-19's bigger one.
+pub const HEAVY_FLAK: i32 = -3;
 
 impl Blast {
     /// The simulation's explosion kind (`SimEvent::Explosion`).
@@ -206,6 +210,7 @@ impl Blast {
             0x10 => Blast::Kill,
             -6 => Blast::Bomb,
             FLAK => Blast::Flak,
+            HEAVY_FLAK => Blast::HeavyFlak,
             _ => Blast::Crash,
         }
     }
@@ -1164,7 +1169,7 @@ fn spawn_blast(
         Blast::Kill => (14.0, 9, 28, 14, 7, 2.5),
         Blast::Bomb => (22.0, 12, 34, 22, 10, 3.0),
         Blast::Crash => (30.0, 16, 40, 30, 14, 3.5),
-        Blast::Flak => (0.0, 0, 0, 0, 0, 0.0),
+        Blast::Flak | Blast::HeavyFlak => (0.0, 0, 0, 0, 0, 0.0),
         Blast::Muzzle(calibre, dir) => {
             muzzle(commands, p, pos, calibre, dir, Vec3::ZERO);
             return;
@@ -1215,16 +1220,18 @@ fn spawn_blast(
     // Ground blasts sit on the ground (their middle a little above it).
     let centre = if ground { pos + DVec3::Y * (r as f64 * 0.4) } else { pos };
 
-    if blast == Blast::Flak {
-        // A short flash, then a ragged black puff that hangs in the air and slowly spreads.
-        p.puff(pos, Vec3::ZERO, 0.12, (3.0, 8.0), PuffLook::Flash, 0.0, 0.0, 0.9);
-        for _ in 0..6 {
+    if matches!(blast, Blast::Flak | Blast::HeavyFlak) {
+        // A short flash, then a ragged black puff that hangs in the air and slowly spreads (a
+        // KS-19's half as large again, with more of it).
+        let (k, n) = if blast == Blast::HeavyFlak { (1.5, 9) } else { (1.0, 6) };
+        p.puff(pos, Vec3::ZERO, 0.12 * k, (3.0 * k, 8.0 * k), PuffLook::Flash, 0.0, 0.0, 0.9);
+        for _ in 0..n {
             let d = p.dir(0.0);
-            let o = (d * p.range(0.0, 3.0)).as_dvec3();
-            let life = p.range(5.0, 8.0);
+            let o = (d * p.range(0.0, 3.0 * k)).as_dvec3();
+            let life = p.range(5.0, 8.0) * k.sqrt();
             let shade = p.range(0.0, 0.12);
-            let v = d * p.range(0.5, 2.5);
-            p.puff(pos + o, v, life, (3.0, 11.0), PuffLook::Trail(shade), 0.4, 0.3, 0.9);
+            let v = d * p.range(0.5, 2.5) * k;
+            p.puff(pos + o, v, life, (3.0 * k, 11.0 * k), PuffLook::Trail(shade), 0.4, 0.3, 0.9);
         }
         return;
     }

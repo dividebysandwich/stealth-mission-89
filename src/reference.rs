@@ -226,6 +226,13 @@ fn years_of(name: &str) -> Years {
         "Stinger" => (1981, None),
         "Phalanx CIWS" => (1980, None),
         "T-72" => (1973, None),
+        "T-55" => (1958, None),
+        "BTR-60" => (1961, None),
+        "M48 Patton" => (1953, Some(1997)),
+        "M113" => (1960, None),
+        "M163 VADS" => (1969, Some(2000)),
+        "I-Hawk launcher" | "I-Hawk radar" => (1960, Some(2010)),
+        "KS-19" => (1949, None),
         "Scud TEL" => (1964, None),
         "S-75 (SA-2) launcher" | "S-75 (SA-2) Fan Song radar" => (1957, None),
         "S-300 (SA-10) launcher" | "S-300 (SA-10) radar" => (1978, None),
@@ -303,17 +310,22 @@ const FLIGHTS: [(&str, Category, Side, u16); 35] = {
 };
 
 /// The simulation's ground units (`sim_render::unit_model`), named by the simulation.
-const UNITS: [(GroundKind, Category, Side); 20] = {
+const UNITS: [(GroundKind, Category, Side); 29] = {
     use Category::{AirDefence as D, Ship as S, Vehicle as V};
     use GroundKind as K;
     use Side::{Blue as B, Red as R};
     [
         (K::Leopard2, V, B),
         (K::Bradley, V, B),
+        (K::M48, V, B),
+        (K::M113, V, B),
         (K::Fp7Launcher, V, B),
         (K::FlamingoLauncher, V, B),
         (K::T90, V, R),
         (K::Bmp2, V, R),
+        (K::T72, V, R),
+        (K::T55, V, R),
+        (K::Btr60, V, R),
         (K::IskanderTel, V, R),
         (K::ArmyTruck, V, R),
         (K::CivTruck, V, R),
@@ -323,9 +335,13 @@ const UNITS: [(GroundKind, Category, Side); 20] = {
         (K::PatriotRadar, D, B),
         (K::NasamsLauncher, D, B),
         (K::NasamsRadar, D, B),
+        (K::M163, D, B),
+        (K::HawkLauncher, D, B),
+        (K::HawkRadar, D, B),
         (K::Zsu, D, R),
         (K::Zsu572, D, R),
         (K::S60, D, R),
+        (K::Ks19, D, R),
         (K::Manpads, D, R),
         (K::Usv, S, R),
     ]
@@ -333,12 +349,11 @@ const UNITS: [(GroundKind, Category, Side); 20] = {
 
 /// The theater libraries' ships, SAM sites and vehicles (tools/theater/libraries, the shape
 /// numbers as `models::REAL_SCALE` has them): (name, type, side, file, shape).
-const TILES: [(UnitName, Category, Side, &str, u16); 24] = {
+const TILES: [(UnitName, Category, Side, &str, u16); 23] = {
     use Category::{AirDefence as D, Ship as S, Vehicle as V};
     use Side::{Blue as B, Red as R};
     use UnitName::{Id, Plain as P};
     [
-        (P("T-72"), V, R, "korea", 98),
         (P("Scud TEL"), V, R, "desert_storm", 20),
         (P("S-75 (SA-2) launcher"), D, R, "cuba", 33),
         (P("S-75 (SA-2) Fan Song radar"), D, R, "cuba", 38),

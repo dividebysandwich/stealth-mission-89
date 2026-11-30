@@ -100,8 +100,36 @@ impl crate::aaa::GroundKind {
             K::Gepard => "Gepard",
             K::PatriotLauncher | K::PatriotRadar => "Patriot",
             K::NasamsLauncher | K::NasamsRadar => "Nasams",
+            K::Ks19 => "Ks19",
+            K::M163 => "M163",
+            K::HawkLauncher | K::HawkRadar => "Hawk",
             _ => return None,
         })
+    }
+
+    /// Its name among a roster's garrison armour (`stealth_mission::eras::GARRISON`).
+    pub fn garrison_name(self) -> Option<&'static str> {
+        use crate::aaa::GroundKind as K;
+        Some(match self {
+            K::T90 => "T90",
+            K::Bmp2 => "Bmp2",
+            K::Leopard2 => "Leopard2",
+            K::Bradley => "Bradley",
+            K::T55 => "T55",
+            K::Btr60 => "Btr60",
+            K::T72 => "T72",
+            K::M48 => "M48",
+            K::M113 => "M113",
+            _ => return None,
+        })
+    }
+
+    /// The armour named `name` among a roster's garrison armour.
+    pub fn of_garrison_name(name: &str) -> Option<Self> {
+        use crate::aaa::GroundKind as K;
+        [K::T90, K::Bmp2, K::Leopard2, K::Bradley, K::T55, K::Btr60, K::T72, K::M48, K::M113]
+            .into_iter()
+            .find(|k| k.garrison_name() == Some(name))
     }
 }
 
@@ -121,11 +149,34 @@ impl Fielder {
             return Some(kind);
         }
         match kind {
-            K::Zsu | K::S60 | K::Zsu572 => {
-                [K::Zsu, K::S60, K::Zsu572].into_iter().find(|&k| has(k))
+            K::Zsu | K::S60 | K::Zsu572 | K::Ks19 => {
+                [K::Zsu, K::S60, K::Zsu572, K::Ks19].into_iter().find(|&k| has(k))
             }
+            // The eras before the Gepard and the Patriot have the M163 and the Hawk instead.
+            K::Gepard => Some(K::M163).filter(|&k| has(k)),
+            K::M163 => Some(K::Gepard).filter(|&k| has(k)),
+            K::PatriotRadar => Some(K::HawkRadar).filter(|&k| has(k)),
+            K::PatriotLauncher => Some(K::HawkLauncher).filter(|&k| has(k)),
+            K::HawkRadar => Some(K::PatriotRadar).filter(|&k| has(k)),
+            K::HawkLauncher => Some(K::PatriotLauncher).filter(|&k| has(k)),
             _ => None,
         }
+    }
+
+    /// The guns of a 57 mm battery at (x, y) ([`crate::aaa::flak_battery`]): in an era that
+    /// fields the KS-19, about half the batteries are 100 mm ones.
+    pub fn flak_battery(&self, x: i32, y: i32) -> crate::aaa::GroundKind {
+        let ks19 = self.0.as_ref().is_some_and(|l| l.iter().any(|n| n == "Ks19"));
+        if ks19 && crate::aaa::heavy_flak_battery(x, y) {
+            crate::aaa::GroundKind::Ks19
+        } else {
+            crate::aaa::flak_battery(x, y)
+        }
+    }
+
+    /// The guns of a battery of `kind` for `n` drawn: a KS-19 battery has two more.
+    pub fn battery_guns(&self, kind: crate::aaa::GroundKind, n: i32) -> i32 {
+        if kind == crate::aaa::GroundKind::Ks19 { crate::aaa::ks19_guns(n) } else { n }
     }
 }
 
@@ -133,5 +184,60 @@ impl Sim {
     /// The air defence a side fields in this era.
     pub fn fielder(&self, blue: bool) -> Fielder {
         Fielder(self.era_side(blue).map(|s| s.air_defence.clone()))
+    }
+
+    /// A side's tank and infantry fighting vehicle in this era (the classic ones in the
+    /// theater's own, [`crate::campaign::garrison_kinds`]).
+    pub fn garrison_kinds(&self, blue: bool) -> (crate::aaa::GroundKind, crate::aaa::GroundKind) {
+        use crate::aaa::GroundKind as K;
+        let classic = crate::campaign::garrison_kinds(blue);
+        let Some((tank, ifv)) = self.era_side(blue).and_then(|s| s.garrison.as_ref()) else {
+            return classic;
+        };
+        (
+            K::of_garrison_name(tank).unwrap_or(classic.0),
+            K::of_garrison_name(ifv).unwrap_or(classic.1),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Fielder;
+    use crate::aaa::GroundKind as K;
+
+    fn vietnam(blue: bool) -> Fielder {
+        let list: &[&str] = if blue {
+            &["M163", "Hawk", "Manpads"]
+        } else {
+            &["S60", "Zsu572", "Zsu", "Manpads", "Ks19"]
+        };
+        Fielder(Some(list.iter().map(|s| s.to_string()).collect()))
+    }
+
+    #[test]
+    fn the_eras_before_them_field_m163s_and_hawks() {
+        let blue = vietnam(true);
+        assert_eq!(blue.kind(K::Gepard), Some(K::M163));
+        assert_eq!(blue.kind(K::PatriotRadar), Some(K::HawkRadar));
+        assert_eq!(blue.kind(K::PatriotLauncher), Some(K::HawkLauncher));
+        assert_eq!(blue.kind(K::NasamsRadar), None);
+        // The theater's own era: as placed.
+        let classic = Fielder(None);
+        assert_eq!(classic.kind(K::Gepard), Some(K::Gepard));
+        assert_eq!(classic.kind(K::PatriotRadar), Some(K::PatriotRadar));
+    }
+
+    #[test]
+    fn about_half_the_vietnam_flak_batteries_are_ks19s() {
+        let red = vietnam(false);
+        let spots = || (0..60).flat_map(|x| (0..60).map(move |y| (x * 97 + 40, y * 131 + 40)));
+        let n = spots().filter(|&(x, y)| red.flak_battery(x, y) == K::Ks19).count();
+        assert!((1400..2200).contains(&n), "{n} of 3600");
+        assert_eq!(red.battery_guns(K::Ks19, 2), 4);
+        assert_eq!(red.battery_guns(K::S60, 2), 2);
+        // None without the KS-19 in the era (the classic choice).
+        let classic = Fielder(None);
+        assert!(spots().all(|(x, y)| classic.flak_battery(x, y) == crate::aaa::flak_battery(x, y)));
     }
 }

@@ -120,6 +120,12 @@ pub const SA14: i32 = 0x21;
 pub const STINGER: i32 = 46;
 pub const PATRIOT: i32 = 45;
 pub const NASAMS: i32 = 51;
+/// The I-Hawk battery's MIM-23B (the eras before the Patriot); not the enemy's Hawk sites'
+/// missile, which keeps the classic flight.
+pub const HAWK: i32 = 68;
+/// The KS-19's slant range and highest target (m).
+const KS19_REACH: f64 = 12_500.0;
+const KS19_CEILING: f64 = 9_000.0;
 /// Launcher of a MANPADS missile (fire and forget: no launcher radar to keep its lock).
 pub const MANPADS_LAUNCHER: i32 = 1;
 
@@ -185,6 +191,28 @@ pub enum GroundKind {
     DroneFactory,
     TankFactory,
     Headquarters,
+    /// KS-19: the 100 mm heavy flak gun, towed, in batteries of four to six (the Vietnam era's
+    /// 57/100 mm batteries mix S-60s and KS-19s): timed shells up to some 9 km, slow to fire,
+    /// bigger bursts.
+    Ks19,
+    /// M163 VADS: the 20 mm Vulcan on an M113 hull, the friendly gun of the eras before the
+    /// Gepard (it stands in for one): shorter reach (about 1.2 km effective, 2 km at most).
+    M163,
+    /// MIM-23 I-Hawk M192 launcher: three missiles, fires on its battery radar's track.
+    HawkLauncher,
+    /// The Hawk battery's radar (AN/MPQ-46 high power illuminator): tracks for the launchers
+    /// around it.
+    HawkRadar,
+    /// T-55 main battle tank (100 mm gun).
+    T55,
+    /// BTR-60 armoured personnel carrier (14.5 mm machine gun, a rifle squad).
+    Btr60,
+    /// T-72 main battle tank (125 mm gun).
+    T72,
+    /// M48 Patton main battle tank (90 mm gun).
+    M48,
+    /// M113 armoured personnel carrier (.50 machine gun, a rifle squad).
+    M113,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -193,15 +221,18 @@ pub enum GroundKind {
 pub enum SamBattery {
     Patriot,
     Nasams,
+    /// The MIM-23 I-Hawk: the Patriot's forerunner, the eras before it (it stands in for one).
+    Hawk,
 }
 
 impl SamBattery {
-    pub const ALL: [SamBattery; 2] = [SamBattery::Patriot, SamBattery::Nasams];
+    pub const ALL: [SamBattery; 3] = [SamBattery::Patriot, SamBattery::Nasams, SamBattery::Hawk];
 
     pub fn radar(self) -> GroundKind {
         match self {
             SamBattery::Patriot => GroundKind::PatriotRadar,
             SamBattery::Nasams => GroundKind::NasamsRadar,
+            SamBattery::Hawk => GroundKind::HawkRadar,
         }
     }
 
@@ -209,6 +240,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => GroundKind::PatriotLauncher,
             SamBattery::Nasams => GroundKind::NasamsLauncher,
+            SamBattery::Hawk => GroundKind::HawkLauncher,
         }
     }
 
@@ -217,6 +249,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => PATRIOT,
             SamBattery::Nasams => NASAMS,
+            SamBattery::Hawk => HAWK,
         }
     }
 
@@ -230,6 +263,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_ROUNDS,
             SamBattery::Nasams => crate::campaign::NASAMS_ROUNDS,
+            SamBattery::Hawk => crate::campaign::HAWK_ROUNDS,
         }
     }
 
@@ -238,6 +272,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_ELEVATION,
             SamBattery::Nasams => crate::campaign::NASAMS_ELEVATION,
+            SamBattery::Hawk => crate::campaign::HAWK_ELEVATION,
         }
     }
 
@@ -246,6 +281,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_REACH,
             SamBattery::Nasams => crate::campaign::NASAMS_REACH,
+            SamBattery::Hawk => crate::campaign::HAWK_REACH,
         }
     }
 
@@ -254,6 +290,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::station::PATRIOT_MAX_RANGE,
             SamBattery::Nasams => crate::station::NASAMS_MAX_RANGE,
+            SamBattery::Hawk => crate::station::HAWK_MAX_RANGE,
         }
     }
 
@@ -267,6 +304,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::station::PATRIOT_STOCK,
             SamBattery::Nasams => crate::station::NASAMS_STOCK,
+            SamBattery::Hawk => crate::station::HAWK_STOCK,
         }
     }
 
@@ -275,6 +313,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => "PATRIOT",
             SamBattery::Nasams => "NASAMS",
+            SamBattery::Hawk => "HAWK",
         }
     }
 }
@@ -309,6 +348,15 @@ impl GroundKind {
             GroundKind::DroneFactory => "Drone factory",
             GroundKind::TankFactory => "Tank factory",
             GroundKind::Headquarters => "Headquarters",
+            GroundKind::Ks19 => "KS-19",
+            GroundKind::M163 => "M163 VADS",
+            GroundKind::HawkLauncher => "I-Hawk launcher",
+            GroundKind::HawkRadar => "I-Hawk radar",
+            GroundKind::T55 => "T-55",
+            GroundKind::Btr60 => "BTR-60",
+            GroundKind::T72 => "T-72",
+            GroundKind::M48 => "M48 Patton",
+            GroundKind::M113 => "M113",
         }
     }
 
@@ -391,12 +439,32 @@ impl GroundKind {
 
     /// A main battle tank.
     pub fn tank(self) -> bool {
-        matches!(self, GroundKind::T90 | GroundKind::Leopard2)
+        matches!(
+            self,
+            GroundKind::T90
+                | GroundKind::Leopard2
+                | GroundKind::T55
+                | GroundKind::T72
+                | GroundKind::M48
+        )
     }
 
     /// An infantry fighting vehicle: carries the troops that take a place.
     pub fn carrier(self) -> bool {
-        matches!(self, GroundKind::Bradley | GroundKind::Bmp2)
+        matches!(
+            self,
+            GroundKind::Bradley | GroundKind::Bmp2 | GroundKind::Btr60 | GroundKind::M113
+        )
+    }
+
+    /// An armoured personnel carrier: a machine gun, not an autocannon (BTR-60, M113).
+    pub fn apc(self) -> bool {
+        matches!(self, GroundKind::Btr60 | GroundKind::M113)
+    }
+
+    /// An older tank (T-55, M48): a smaller gun, slower to lay, a shorter reach.
+    pub fn old_tank(self) -> bool {
+        matches!(self, GroundKind::T55 | GroundKind::M48)
     }
 
     /// A tank or an infantry fighting vehicle: fights other ground units.
@@ -411,12 +479,18 @@ impl GroundKind {
 
     /// A tracked air defence gun (an anti-aircraft tank).
     pub fn tracked_gun(self) -> bool {
-        matches!(self, GroundKind::Zsu | GroundKind::Gepard | GroundKind::Zsu572)
+        matches!(self, GroundKind::Zsu | GroundKind::Gepard | GroundKind::Zsu572 | GroundKind::M163)
     }
 
-    /// Fires 57 mm shells with a timed fuse that burst in flak puffs.
+    /// The friendly side's air defence gun (a Gepard, or the M163 standing in for one): manned
+    /// at a console, fires the rounds it carries (refilled from its stockpile).
+    pub fn blue_gun(self) -> bool {
+        matches!(self, GroundKind::Gepard | GroundKind::M163)
+    }
+
+    /// Fires 57 mm (or the KS-19's 100 mm) shells with a timed fuse that burst in flak puffs.
     pub fn flak(self) -> bool {
-        matches!(self, GroundKind::S60 | GroundKind::Zsu572)
+        matches!(self, GroundKind::S60 | GroundKind::Zsu572 | GroundKind::Ks19)
     }
 
     /// The enemy's air defence guns that fire from a magazine (resupplied in a campaign).
@@ -432,6 +506,8 @@ impl GroundKind {
             GroundKind::Manpads => (0.0, 5000.0, 3500.0),
             GroundKind::Gepard => (1175.0, 8000.0, 5000.0),
             GroundKind::Technical => (840.0, 600.0, 500.0),
+            GroundKind::Ks19 => (1000.0, KS19_REACH, KS19_CEILING),
+            GroundKind::M163 => (1030.0, 2000.0, 1500.0),
             _ => (0.0, 0.0, 0.0),
         }
     }
@@ -442,6 +518,18 @@ impl GroundKind {
 pub fn flak_battery(x: i32, y: i32) -> GroundKind {
     let h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
     if (h >> 16).is_multiple_of(3) { GroundKind::Zsu572 } else { GroundKind::S60 }
+}
+
+/// A battery of 57 mm guns at (x, y) in an era that fields the KS-19: about half of them are
+/// 100 mm KS-19 batteries instead (by the spot, as [`flak_battery`]).
+pub fn heavy_flak_battery(x: i32, y: i32) -> bool {
+    let h = (x as u32).wrapping_mul(0x27D4_EB2F) ^ (y as u32).wrapping_mul(0x1656_67B1);
+    (h >> 13) & 1 == 0
+}
+
+/// Guns of a KS-19 battery beyond the 57 mm battery's draw (`n`): four to six.
+pub fn ks19_guns(n: i32) -> i32 {
+    n + 2
 }
 
 /// The way air defence unit `k` stands (rad, clockwise from north): each its own, spread by the
@@ -539,6 +627,9 @@ pub struct Shell {
     /// The pilot it was fired at.
     #[serde(default)]
     pub pilot: u8,
+    /// A KS-19's 100 mm shell: a bigger burst.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heavy: bool,
 }
 
 /// A pilot as the air defences see him this frame.
@@ -600,6 +691,8 @@ const ZSU_HIT_RADIUS: f64 = 9.0;
 const ZSU_HIT_CHANCE: i32 = 450; // per mille, per tracer passing within the radius
 const FLAK_LETHAL: f64 = 14.0;
 const FLAK_REACH: f64 = 40.0;
+/// A KS-19's 100 mm burst: lethal and reaching this many times as far.
+pub(crate) const HEAVY_FLAK: f64 = 1.5;
 /// A bomb's or missile's blast kills a tank this close (map units, ~16 m), an infantry fighting
 /// vehicle this close (~25 m).
 const TANK_BLAST: f64 = 1.0;
@@ -759,6 +852,8 @@ impl Sim {
                 at(units, kind, ring_spot(rng, &water, (x, y), lo, hi));
             };
         let hostile = |o: &GroundObject| o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) == 0;
+        // The era's guns and MANPADS (all of them in the theater's own).
+        let fielder = self.fielder(false);
         // Airfields: Shilkas, and in a war an S-60 battery (2 to 4 guns around one spot).
         for &o in &self.objects[self.ground_units..] {
             if o.flags & oflags::AIRFIELD == 0 || !hostile(&o) || (o.x, o.y) == (0, 0) {
@@ -769,8 +864,8 @@ impl Sim {
             }
             if war > 0 {
                 let (bx, by) = (o.x + rng.random(120) - 60, o.y + rng.random(120) - 60);
-                let kind = flak_battery(bx, by);
-                for _ in 0..2 + rng.random(3) {
+                let kind = fielder.flak_battery(bx, by);
+                for _ in 0..fielder.battery_guns(kind, 2 + rng.random(3)) {
                     around(&mut rng, &mut units, bx, by, kind, 3, 8);
                 }
             }
@@ -789,8 +884,8 @@ impl Sim {
             }
             if rng.random(3) < war {
                 let (bx, by) = (x + rng.random(100) - 50, y + rng.random(100) - 50);
-                let kind = flak_battery(bx, by);
-                for _ in 0..2 + rng.random(2) {
+                let kind = fielder.flak_battery(bx, by);
+                for _ in 0..fielder.battery_guns(kind, 2 + rng.random(2)) {
                     around(&mut rng, &mut units, bx, by, kind, 3, 8);
                 }
             }
@@ -837,8 +932,6 @@ impl Sim {
             _ => {}
         }
         units.truncate(most);
-        // The era's guns and MANPADS (all of them in the theater's own).
-        let fielder = self.fielder(false);
         units.retain_mut(|u| fielder.kind(u.kind).map(|k| u.kind = k).is_some());
         self.units = units;
         self.aaa_rng = Some(rng);
@@ -897,7 +990,8 @@ impl Sim {
                 || u.offline()
                 || self.aaa_blue(i)
                 || u.kind.unarmed()
-                || matches!(u.kind, GroundKind::Gepard | GroundKind::Technical)
+                || u.kind.blue_gun()
+                || u.kind == GroundKind::Technical
             {
                 continue;
             }
@@ -1004,6 +1098,7 @@ impl Sim {
                                 ttl: (reach * 1.3 / v0 * fs as f64) as i32,
                                 flak: false,
                                 pilot,
+                                heavy: false,
                             });
                         }
                     }
@@ -1023,6 +1118,27 @@ impl Sim {
                             ttl: ((fuse * fs as f64) as i32).max(1),
                             flak: true,
                             pilot,
+                            heavy: false,
+                        });
+                    }
+                }
+                GroundKind::Ks19 => {
+                    // Some 15 rounds a minute from each gun, its fuse set by the battery's
+                    // director.
+                    if u.cooldown == 0 {
+                        u.cooldown = fs * 3 + rng.random(fs * 2);
+                        let sigma = 0.008 * skill;
+                        let a = az + Self::aaa_gauss(&mut rng) * sigma;
+                        let e = el + Self::aaa_gauss(&mut rng) * sigma;
+                        let fuse = t * (1.0 + Self::aaa_gauss(&mut rng) * 0.03);
+                        spent[i] += crate::munitions::S60_ROUNDS;
+                        fired.push(Shell {
+                            pos: add(from, [0.0, 0.0, 2.0]),
+                            vel: mul(direction(a, e), v0),
+                            ttl: ((fuse * fs as f64) as i32).max(1),
+                            flak: true,
+                            pilot,
+                            heavy: true,
                         });
                     }
                 }
@@ -1043,6 +1159,7 @@ impl Sim {
                                 ttl: ((fuse * fs as f64) as i32).max(1),
                                 flak: true,
                                 pilot,
+                                heavy: false,
                             });
                         }
                     }
@@ -1069,7 +1186,15 @@ impl Sim {
                 | GroundKind::PowerPlant
                 | GroundKind::DroneFactory
                 | GroundKind::TankFactory
-                | GroundKind::Headquarters => {}
+                | GroundKind::Headquarters
+                | GroundKind::M163
+                | GroundKind::HawkLauncher
+                | GroundKind::HawkRadar
+                | GroundKind::T55
+                | GroundKind::Btr60
+                | GroundKind::T72
+                | GroundKind::M48
+                | GroundKind::M113 => {}
             }
         }
         self.units = units;
@@ -1114,15 +1239,17 @@ impl Sim {
                 hits[n.unwrap_or(0)].0 += 1;
                 return false;
             }
-            if s.flak && (s.ttl <= 0 || near < FLAK_LETHAL * 0.5) {
+            let size = if s.heavy { HEAVY_FLAK } else { 1.0 };
+            if s.flak && (s.ttl <= 0 || near < FLAK_LETHAL * size * 0.5) {
                 let d = len(sub(s.pos, me));
                 let x = (s.pos[0] / M_PER_MAP) as i32;
                 let y = 0x8000 - (s.pos[1] / M_PER_MAP) as i32;
-                bursts.push((n.map_or(0, |n| tracks[n].k), x, y, (s.pos[2] / FT) as i32));
-                if d < FLAK_LETHAL
-                    || (d < FLAK_REACH
-                        && rng.random(1000)
-                            < ((FLAK_REACH - d) / (FLAK_REACH - FLAK_LETHAL) * 600.0) as i32)
+                let alt = (s.pos[2] / FT) as i32;
+                bursts.push((n.map_or(0, |n| tracks[n].k), x, y, alt, s.heavy));
+                let (lethal, reach) = (FLAK_LETHAL * size, FLAK_REACH * size);
+                if d < lethal
+                    || (d < reach
+                        && rng.random(1000) < ((reach - d) / (reach - lethal) * 600.0) as i32)
                 {
                     hits[n.unwrap_or(0)].1 += 1;
                 }
@@ -1133,9 +1260,9 @@ impl Sim {
         self.aaa_shells = shells;
         self.aaa_rng = Some(rng);
         self.shells_down(down);
-        for (k, x, y, alt) in bursts {
+        for (k, x, y, alt, heavy) in bursts {
             self.activate(k);
-            self.emit(SimEvent::Flak { x, y, alt });
+            self.emit(SimEvent::Flak { x, y, alt, heavy });
         }
         for (n, &(hits, flak_hits)) in hits.iter().enumerate() {
             self.activate(tracks[n].k);

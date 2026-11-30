@@ -7,8 +7,8 @@ use bevy_egui::egui;
 use stealth_i18n::t;
 use stealth_sim::aaa::{GroundKind, M_PER_MAP};
 use stealth_sim::station::{
-    FP2_STOCK, GEPARD_REACH, GEPARD_ROUNDS, INTERCEPTOR_STOCK, STORK_STOCK, StationCmd, X12_STOCK,
-    initial_stock, mannable,
+    FP2_STOCK, GEPARD_REACH, INTERCEPTOR_STOCK, STORK_STOCK, StationCmd, X12_STOCK, initial_stock,
+    mannable,
 };
 use stealth_sim::{Sim, fflags};
 
@@ -55,7 +55,7 @@ pub(super) fn sites(c: &ActiveCampaign, sim: &Sim) -> Vec<Site> {
         .filter(|&k| sim.aaa_blue(k) && mannable(sim.units()[k].kind))
         .map(|k| {
             let u = sim.units()[k];
-            let gepard = u.kind == GroundKind::Gepard;
+            let gepard = u.kind.blue_gun();
             let drones = u.kind == GroundKind::DroneCenter;
             let near = st
                 .places
@@ -63,7 +63,7 @@ pub(super) fn sites(c: &ActiveCampaign, sim: &Sim) -> Vec<Site> {
                 .min_by_key(|p| stealth_campaign::dist(p.x - u.x, p.y - u.y))
                 .map_or_else(String::new, |p| p.name.clone());
             let units = match u.kind {
-                GroundKind::Gepard => vec![k],
+                GroundKind::Gepard | GroundKind::M163 => vec![k],
                 GroundKind::DroneCenter => Vec::new(),
                 _ => sim.battery_launchers(k),
             };
@@ -71,7 +71,7 @@ pub(super) fn sites(c: &ActiveCampaign, sim: &Sim) -> Vec<Site> {
                 units.iter().copied().filter(|&l| !sim.units()[l].destroyed).collect();
             let per = match u.kind.battery() {
                 Some(b) => b.rounds(),
-                None if gepard => GEPARD_ROUNDS,
+                None if gepard => stealth_sim::station::gun_rounds(u.kind),
                 None => 0,
             };
             let at = u.metres();
@@ -131,7 +131,7 @@ fn order(kind: GroundKind) -> u8 {
     match kind {
         GroundKind::DroneCenter => 0,
         GroundKind::NasamsRadar => 2,
-        GroundKind::Gepard => 3,
+        GroundKind::Gepard | GroundKind::M163 => 3,
         _ => 1,
     }
 }
@@ -143,8 +143,10 @@ fn tag(sites: &[Site], i: usize) -> String {
     let n = sites[..=i].iter().filter(|o| o.kind == s.kind).count();
     let letter = match s.kind {
         GroundKind::Gepard => "G",
+        GroundKind::M163 => "V",
         GroundKind::DroneCenter => "D",
         GroundKind::NasamsRadar => "N",
+        GroundKind::HawkRadar => "H",
         _ => "P",
     };
     format!("{letter}{n}")
@@ -183,6 +185,7 @@ pub(super) fn overlay(
     for s in sites.iter().filter(|s| !s.destroyed) {
         let reach = match s.kind {
             GroundKind::Gepard => GEPARD_MAP_REACH,
+            GroundKind::M163 => (stealth_sim::station::M163_REACH / M_PER_MAP) as f32,
             // A drone command center's: as far as its surveillance drones see from over it.
             GroundKind::DroneCenter => (stealth_sim::uav::STORK_SENSOR / M_PER_MAP) as f32,
             k => k.battery().map_or(0.0, |b| b.map_range()),
@@ -274,6 +277,7 @@ pub(super) fn describe(
 fn kind_name(kind: GroundKind) -> &'static str {
     match kind {
         GroundKind::Gepard => "GEPARD",
+        GroundKind::M163 => "M163",
         GroundKind::DroneCenter => t!("ad-drones"),
         k => k.battery().map_or("PATRIOT", |b| b.label()),
     }
@@ -426,7 +430,7 @@ fn entry(ui: &mut egui::Ui, c: &mut ActiveCampaign, sim: &Sim, s: &Site, tag: &s
     });
     ui.horizontal(|ui| {
         key(ui, if drones { t!("ad-up") } else { t!("ad-ready") });
-        let ready = if s.kind != GroundKind::Gepard && !drones {
+        let ready = if !s.kind.blue_gun() && !drones {
             t!("ad-ready-patriot", ready = s.ready, full = s.full, launchers = s.launchers)
         } else {
             format!("{}/{}", s.ready, s.full)

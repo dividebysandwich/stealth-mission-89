@@ -187,8 +187,10 @@ pub fn friendly_eyes(state: Option<&CampaignState>, sim: &Sim) -> Vec<(i32, i32,
         .collect();
     for (k, u) in sim.units().iter().enumerate() {
         let reach = match u.kind {
-            GroundKind::PatriotRadar | GroundKind::NasamsRadar => GROUND_RADAR,
-            GroundKind::Gepard => GEPARD_RADAR,
+            GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::HawkRadar => {
+                GROUND_RADAR
+            }
+            GroundKind::Gepard | GroundKind::M163 => GEPARD_RADAR,
             _ => continue,
         };
         if !u.destroyed && sim.aaa_blue(k) {
@@ -319,7 +321,9 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
                 u.kind,
                 GroundKind::PatriotRadar
                     | GroundKind::NasamsRadar
+                    | GroundKind::HawkRadar
                     | GroundKind::Gepard
+                    | GroundKind::M163
                     | GroundKind::Manpads
                     | GroundKind::DroneCenter
             ) {
@@ -521,7 +525,10 @@ pub fn draw(
         let c = at(d.x, d.y);
         let battery = d.kind.battery_radar();
         let (layer, reach_layer) = match battery {
-            Some(SamBattery::Patriot) => (Layer::Patriots, Some(Layer::PatriotReach)),
+            // The Hawk: the Patriot's stand-in in the eras before it.
+            Some(SamBattery::Patriot | SamBattery::Hawk) => {
+                (Layer::Patriots, Some(Layer::PatriotReach))
+            }
             Some(SamBattery::Nasams) => (Layer::Nasams, Some(Layer::NasamsReach)),
             None => (Layer::Gepards, None),
         };
@@ -728,6 +735,7 @@ pub(super) fn defence_name(kind: GroundKind) -> &'static str {
     match kind {
         GroundKind::PatriotRadar => t!("ops-patriot"),
         GroundKind::NasamsRadar => t!("ops-nasams"),
+        GroundKind::HawkRadar => "I-HAWK",
         k => k.name_on(true),
     }
 }
@@ -740,10 +748,10 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
     if app6() {
         let sym = |icon| Symbol::new(Affiliation::Friend, Dimension::Ground, icon);
         let sym = match kind {
-            GroundKind::PatriotRadar | GroundKind::NasamsRadar => {
+            GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::HawkRadar => {
                 sym(Icon::AirDefenceMissile).echelon(Echelon::Battery)
             }
-            GroundKind::Gepard => sym(Icon::AirDefenceGun).tracked(),
+            GroundKind::Gepard | GroundKind::M163 => sym(Icon::AirDefenceGun).tracked(),
             GroundKind::DroneCenter => {
                 Symbol::new(Affiliation::Friend, Dimension::Installation, Icon::Uav)
             }
@@ -754,7 +762,7 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
     }
     let stroke = egui::Stroke::new(1.5, FRIENDLY_BLUE);
     match kind {
-        GroundKind::PatriotRadar => {
+        GroundKind::PatriotRadar | GroundKind::HawkRadar => {
             let r = egui::Rect::from_center_size(p, egui::vec2(9.0, 9.0));
             painter.rect_filled(r, 0.0, FRIENDLY_BLUE.gamma_multiply(0.35));
             painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
@@ -769,7 +777,7 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
                 painter.line_segment([p + egui::vec2(dx, 2.0), p + egui::vec2(dx, -2.0)], stroke);
             }
         }
-        GroundKind::Gepard => {
+        GroundKind::Gepard | GroundKind::M163 => {
             let r = egui::Rect::from_center_size(p, egui::vec2(7.0, 7.0));
             painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
             for dx in [-1.5, 1.5] {

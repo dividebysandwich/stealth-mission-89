@@ -1129,11 +1129,14 @@ pub enum SimEvent {
         alt: i32,
         kind: i32,
     },
-    /// An S-60 shell burst (map position, altitude ft).
+    /// An S-60 shell burst (map position, altitude ft); `heavy`: a KS-19's 100 mm, a bigger
+    /// one.
     Flak {
         x: i32,
         y: i32,
         alt: i32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        heavy: bool,
     },
     /// A gun round hit the ground here (a round's fine units: x east, y south); `heavy`: a
     /// 27 or 30 mm cannon's (the A-10's, the Tornado's, a gunship's).

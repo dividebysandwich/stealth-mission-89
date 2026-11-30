@@ -625,6 +625,19 @@ fn test_watch(
             Some(k) => (UnitRef::Aaa(k), "NASAMS".to_string(), true),
             None => return,
         },
+        // The eras' units: an enemy KS-19, a friendly I-Hawk launcher or M163.
+        Some(w @ ("ks19" | "hawk" | "m163")) => {
+            use stealth_sim::aaa::GroundKind as K;
+            let (kind, blue) = match w {
+                "ks19" => (K::Ks19, false),
+                "hawk" => (K::HawkLauncher, true),
+                _ => (K::M163, true),
+            };
+            match ground(kind, blue, false) {
+                Some(k) => (UnitRef::Aaa(k), kind.name().to_string(), true),
+                None => return,
+            }
+        }
         _ if std::env::args().any(|a| a == "--campaign-watch") => match pic.friendly.first() {
             Some(a) => (
                 UnitRef::Flight { index: a.unit, spec: a.spec },

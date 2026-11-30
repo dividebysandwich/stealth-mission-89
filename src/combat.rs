@@ -2982,8 +2982,9 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
             combat.explosions.push((x, y, alt, 0x10));
         }
         // An S-60 shell burst: a black puff where it went off (true altitude, ft).
-        SimEvent::Flak { x, y, alt } => {
-            combat.explosions.push((x, y, alt, crate::explosions::FLAK));
+        SimEvent::Flak { x, y, alt, heavy } => {
+            let kind = if heavy { crate::explosions::HEAVY_FLAK } else { crate::explosions::FLAK };
+            combat.explosions.push((x, y, alt, kind));
             let p = combat.sim.player();
             if (x - p.mx).abs() + (y - p.my).abs() < 100 {
                 fx.sounds

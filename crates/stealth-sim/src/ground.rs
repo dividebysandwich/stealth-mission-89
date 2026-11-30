@@ -220,18 +220,53 @@ fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
     }
     let light = b.tracked_gun();
     if a.tank() {
-        // The T-90's autoloader is a little slower than the Leopard's loader.
-        let reload = if a == GroundKind::T90 { 7.5 } else { 6.0 };
-        let (damage, knockout) = if b.tank() { ((55, 75), 0.35) } else { ((100, 100), 0.0) };
+        // The T-90's (and T-72's) autoloader is a little slower than the Leopard's loader; the
+        // older tanks' (T-55, M48) loaders slower still, their sights shorter and their
+        // smaller guns less sure to knock out a tank.
+        let reload = match a {
+            GroundKind::T90 | GroundKind::T72 => 7.5,
+            k if k.old_tank() => 8.0,
+            _ => 6.0,
+        };
+        let old = a.old_tank();
+        let (damage, knockout) = match (b.tank(), old) {
+            (true, false) => ((55, 75), 0.35),
+            (true, true) => ((40, 60), 0.2),
+            (false, _) => ((100, 100), 0.0),
+        };
         return Some(Shot {
             gun: GroundGun::Tank,
-            reach: 3000.0,
+            reach: if old { 2000.0 } else { 3000.0 },
             rounds: (1, 1),
             interval: 0.0,
             reload,
-            hit: (0.9, 0.5),
+            hit: if old { (0.8, 0.35) } else { (0.9, 0.5) },
             damage,
             knockout,
+        });
+    }
+    // An armoured personnel carrier's heavy machine gun (the BTR-60's 14.5 mm, the M113's
+    // .50): nothing to a tank, little to another carrier, bursts at the rest.
+    if a.apc() {
+        if b.tank() {
+            return None;
+        }
+        let damage = if b.carrier() {
+            (2, 4)
+        } else if light {
+            (8, 15)
+        } else {
+            (20, 35)
+        };
+        return Some(Shot {
+            gun: GroundGun::Flak,
+            reach: 1200.0,
+            rounds: (5, 8),
+            interval: 0.12,
+            reload: 3.0,
+            hit: (0.5, 0.15),
+            damage,
+            knockout: 0.0,
         });
     }
     if a.carrier() {
@@ -276,7 +311,7 @@ fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
             knockout: 0.0,
         });
     }
-    if matches!(a, GroundKind::Zsu | GroundKind::Gepard) && !b.tank() {
+    if matches!(a, GroundKind::Zsu | GroundKind::Gepard | GroundKind::M163) && !b.tank() {
         let damage = if b.carrier() {
             (4, 8)
         } else if light {
@@ -499,11 +534,7 @@ impl Sim {
                     kind,
                     aim_az: heading as f32,
                     aim_el: 0.05,
-                    rounds: if kind == GroundKind::Gepard {
-                        crate::station::GEPARD_ROUNDS
-                    } else {
-                        0
-                    },
+                    rounds: crate::station::gun_rounds(kind),
                     ..Default::default()
                 };
                 place(&mut u, p, heading);

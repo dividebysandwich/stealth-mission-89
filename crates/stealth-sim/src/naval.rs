@@ -481,7 +481,14 @@ impl Sim {
                         (d[2] + spread[2]) * CIWS_MUZZLE,
                     ];
                     let ttl = (TRACER_SECS * fs as f64) as i32;
-                    self.naval.shells.push(Shell { pos: c.at, vel, ttl, flak: false, pilot: 0 });
+                    self.naval.shells.push(Shell {
+                        pos: c.at,
+                        vel,
+                        ttl,
+                        flak: false,
+                        pilot: 0,
+                        heavy: false,
+                    });
                 }
                 let pct = match t {
                     Threat::Missile(_) => CIWS_KILL_MISSILE_PCT,

@@ -85,6 +85,7 @@ pub fn stall_buffet(a: &Aircraft) -> f32 {
 fn blast_trauma(kind: i32, d: f64) -> f32 {
     let (strength, reach) = match kind {
         crate::explosions::FLAK => (0.6, 250.0),
+        crate::explosions::HEAVY_FLAK => (0.8, 350.0),
         // A gun round's hit: only close by (on the aircraft itself).
         -1 => (0.5, 40.0),
         -6 => (0.8, 600.0),

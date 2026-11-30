@@ -1171,7 +1171,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             })
             .collect();
         units.sort_by_key(|&k| match sim.units()[k].kind {
-            GroundKind::PatriotRadar => 0,
+            GroundKind::PatriotRadar | GroundKind::HawkRadar => 0,
             GroundKind::NasamsRadar => 1,
             _ => 2,
         });

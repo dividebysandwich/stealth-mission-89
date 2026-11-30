@@ -156,10 +156,12 @@ impl Host {
     /// come from the bases).
     pub(crate) fn defence_munition(sim: &Sim, aaa: usize) -> Option<Munition> {
         match sim.units().get(aaa)?.kind {
-            GroundKind::PatriotRadar => Some(Munition::Pac3),
+            // The Hawk (the Patriot's stand-in in the eras before it) out of the same stock.
+            GroundKind::PatriotRadar | GroundKind::HawkRadar => Some(Munition::Pac3),
             // NASAMS fires the fighters' AIM-120s, out of the same stock.
             GroundKind::NasamsRadar => Some(Munition::Aim120),
-            GroundKind::Gepard => Some(Munition::GepardRounds),
+            // The M163's 20 mm (the Gepard's stand-in) out of the Gepard's.
+            GroundKind::Gepard | GroundKind::M163 => Some(Munition::GepardRounds),
             _ => None,
         }
     }
