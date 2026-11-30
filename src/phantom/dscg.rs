@@ -107,15 +107,29 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
         }
         DscgMode::Rdr | DscgMode::Tv => {
             c.clear(0);
-            match p.state.av.format(MfdSide::Left) {
+            let f = p.state.av.format(MfdSide::Left);
+            match f {
                 Format::Gm => draw_map(p, c),
                 Format::Tgp => draw_tv(p, c),
                 _ => draw_aa(p, c),
             }
+            legend(c, f);
         }
     }
     face(c);
     scales(c);
+}
+
+/// What the scope shows (and so what the slew controls move: the radar's cursor, the ground
+/// map's, the pod), under the range figure: A/A, MAP or TV (the scope's keys).
+fn legend(c: &mut Canvas, f: Format) {
+    let (w, h) = (c.w as f32, c.h as f32);
+    let text = match f {
+        Format::Gm => "MAP",
+        Format::Tgp => "TV",
+        _ => "A/A",
+    };
+    stroke_text_at(c, 0.33 * w, 0.165 * h, text, 6.5, 1.0, grid(), Align::Centre);
 }
 
 /// The DSCG shows the pod's picture through its tube (TV, the pod live).
@@ -257,6 +271,14 @@ fn draw_aa(p: &MfdParams, c: &mut Canvas) {
     let (w, h) = (c.w as f32, c.h as f32);
     bscope_grid(c, p, false);
     horizon(p, c);
+    // The cursor the slew controls move: two short upright bars, on in standby and over a
+    // lock too (pressed on another echo, the lock goes to it).
+    let (az, k) = fcr_cursor(av.fcr_cursor);
+    let q = bscope(c, az, k);
+    for s in [-1.0, 1.0] {
+        let x = q.x + s * 0.02 * w;
+        c.stroke(Vec2::new(x, q.y - 0.011 * h), Vec2::new(x, q.y + 0.011 * h), 1.5, bright());
+    }
     let Some(radar) = p.aa_radar.as_deref().filter(|r| r.on) else {
         if av.radar_standby {
             stroke_text_at(c, w / 2.0, 0.83 * h, "STBY", 7.0, 1.0, dim(), Align::Centre);
@@ -286,16 +308,7 @@ fn draw_aa(p: &MfdParams, c: &mut Canvas) {
         let ink = if b.age > radar.frame { ink(0.42) } else { ink(0.95) };
         c.stroke(q - Vec2::X * 0.017 * w, q + Vec2::X * 0.017 * w, 2.2, ink);
     }
-    let Some(t) = radar.track else {
-        // The cursor: two short upright bars.
-        let (az, k) = fcr_cursor(av.fcr_cursor);
-        let q = bscope(c, az, k);
-        for s in [-1.0, 1.0] {
-            let x = q.x + s * 0.02 * w;
-            c.stroke(Vec2::new(x, q.y - 0.011 * h), Vec2::new(x, q.y + 0.011 * h), 1.5, bright());
-        }
-        return;
-    };
+    let Some(t) = radar.track else { return };
     // Locked: the B-sweep up the antenna's azimuth, the acquisition symbol on the target.
     for k in 0..30 {
         let (a, b) = (k as f32 / 30.0, (k as f32 + 0.45) / 30.0);
@@ -418,21 +431,29 @@ fn draw_map(p: &MfdParams, c: &mut Canvas) {
     if !radar_on && p.state.av.radar_standby {
         stroke_text_at(c, w / 2.0, 0.5 * h, "STBY", 7.0, 1.0, dim(), Align::Centre);
     }
-    // The cursors through the ground lock, else the ground map's cursor.
-    let ac = p.aircraft.single().ok();
-    let target = p.contacts.ground_lock.map(|(e, n)| DVec2::new(e, n)).or_else(|| {
-        crate::avionics::gm_view(&p.state.av, ac).map(|v| v.to_world(p.state.av.gm_cursor))
-    });
-    let Some(t) = target else { return };
-    let q = view.to_screen(t.x, t.y);
-    let d = q - o;
-    let k = d.length() / r;
-    if k > 1.05 || d.y > 0.0 {
-        return;
+    // The ground lock: a small diamond.
+    if let Some((e, n)) = p.contacts.ground_lock {
+        let q = view.to_screen(e, n);
+        if (q - o).length() <= r * 1.05 && q.y <= o.y {
+            let s = 0.022 * w;
+            let pts = [q - Vec2::Y * s, q + Vec2::X * s, q + Vec2::Y * s, q - Vec2::X * s];
+            c.polyline(&[pts[0], pts[1], pts[2], pts[3], pts[0]], 1.4, bright());
+        }
     }
-    // The range cursor: an arc at its range across the wedge; the offset cursor: a line
-    // along the track from the top down to it.
-    c.arc(o, d.length(), a0, a1, 1.6, bright());
+    // The cursors the slew controls move (the ground map's cursor, kept inside the wedge): the
+    // range cursor, an arc at its range across the wedge; the offset cursor, a line along the
+    // track from the top down to it. Pressed on a lock, the lock lets go.
+    let ac = p.aircraft.single().ok();
+    let Some(t) =
+        crate::avionics::gm_view(&p.state.av, ac).map(|v| v.to_world(p.state.av.gm_cursor))
+    else {
+        return;
+    };
+    let d = view.to_screen(t.x, t.y) - o;
+    let az = d.x.atan2(-d.y).clamp(-half, half);
+    let k = (d.length() / r).clamp(0.02, 1.0);
+    let q = at(az, k);
+    c.arc(o, k * r, a0, a1, 1.6, bright());
     c.stroke(Vec2::new(q.x, 0.03 * h), q, 1.4, bright());
 }
 

@@ -948,13 +948,19 @@ impl AvionicsState {
 
     /// F3: the left MFD's next map format (HSD, MAP, HARM, FCR, GM) along its bottom row, one
     /// no other MFD shows (with the default rows HSD -> HARM -> MAP -> HSD, or with a radar
-    /// HSD -> FCR -> GM -> MAP -> HSD); None without another.
+    /// HSD -> FCR -> GM -> MAP -> HSD; the F-4E's scope A/A -> MAP -> TV); None without
+    /// another.
     pub fn next_left_format(&self) -> Option<Format> {
         let row = self.formats(MfdSide::Left);
         let now = self.format(MfdSide::Left);
         let at = row.iter().position(|&f| f == now).unwrap_or(row.len() - 1);
         (1..=row.len()).map(|k| row[(at + k) % row.len()]).find(|&f| {
-            matches!(f, Format::Hsd | Format::Map | Format::Harm | Format::Gm | Format::Fcr)
+            let cycled = if self.bare {
+                Self::scope_format(f)
+            } else {
+                matches!(f, Format::Hsd | Format::Map | Format::Harm | Format::Gm | Format::Fcr)
+            };
+            cycled
                 && self.offered(f)
                 && f != now
                 && self.shown(f).is_none_or(|s| s == MfdSide::Left)
@@ -1142,6 +1148,12 @@ impl AvionicsState {
         }
     }
 
+    /// The formats the F-4E's radar scope (`bare`) draws: the radar's air to air picture,
+    /// its ground map and the pod's television picture.
+    pub fn scope_format(f: Format) -> bool {
+        matches!(f, Format::Fcr | Format::Gm | Format::Tgp)
+    }
+
     /// The MFD showing a format.
     pub fn shown(&self, f: Format) -> Option<MfdSide> {
         self.sides().iter().copied().find(|&s| self.format(s) == f)
@@ -1183,6 +1195,10 @@ impl AvionicsState {
     pub fn select(&mut self, side: MfdSide, f: Format) {
         let i = index(side);
         self.menu[i] = None;
+        // The F-4E's radar scope shows the radar's two pictures and the pod's only.
+        if self.bare && side == MfdSide::Left && !Self::scope_format(f) {
+            return;
+        }
         match self.shown(f) {
             Some(o) => self.formats.swap(i, index(o)),
             None => self.formats[i] = f,
@@ -1193,6 +1209,11 @@ impl AvionicsState {
     /// Shows a format, on the right MFD (the only one where there is no other) unless it is up
     /// already.
     pub fn show(&mut self, f: Format) {
+        // The F-4E's scope changes with its own keys only (A/A, MAP, TV): the other pages'
+        // keys would swap the radar picture the slew controls work on for one it cannot draw.
+        if self.bare {
+            return;
+        }
         if self.shown(f).is_none() {
             let side = if self.mfds == 1 { MfdSide::Left } else { MfdSide::Right };
             self.select(side, f);
@@ -4300,6 +4321,35 @@ mod tests {
         assert_eq!(av.soi_format(), Some(Format::Tgp));
         // Another aircraft keeps its ENG page.
         assert!(AvionicsState::default().has(Format::Eng));
+    }
+
+    /// The F-4E's scope keeps the picture its keys put on it: the waypoint, stores and camera
+    /// keys leave it alone (else the slew moved a cursor the scope does not draw), and the map
+    /// key steps it A/A -> MAP -> TV.
+    #[test]
+    fn the_phantoms_scope_keeps_its_picture() {
+        let mut av = AvionicsState {
+            aircraft: crate::aircraft::AircraftKind::F4E,
+            radar: true,
+            bare: true,
+            ..default()
+        };
+        av.set_mfds(1);
+        av.phantom_start();
+        for f in [Format::Map, Format::Sms, Format::Tgp, Format::Hsd] {
+            av.show(f);
+            assert_eq!(av.format(MfdSide::Left), Format::Fcr, "{f:?}");
+        }
+        av.select(MfdSide::Left, Format::Hsd);
+        assert_eq!(av.format(MfdSide::Left), Format::Fcr);
+        assert_eq!(av.soi_format(), Some(Format::Fcr));
+        let mut seen = vec![];
+        for _ in 0..3 {
+            let f = av.next_left_format().unwrap();
+            av.select(MfdSide::Left, f);
+            seen.push(f);
+        }
+        assert_eq!(seen, [Format::Gm, Format::Tgp, Format::Fcr]);
     }
 
     /// The RCS page is in the stealth types' format menus (with or without a radar: the menu's
