@@ -1954,25 +1954,73 @@ def technical():
 
 # ------------------------------------------------------------------------------------ ZSU-57-2
 
-# Contributed model (assets-src/blend/zsu572.blend): the hull, its open-topped turret and the twin
-# guns, modelled at half size with the guns towards -y. Turned round and doubled to metres here.
+# Contributed model (assets-src/blend/zsu572.blend): the hull, its two tracks, the open-topped
+# turret and the twin guns with their shield, modelled at half size with the guns towards -y.
+# Turned round and doubled to metres here.
 ZSU572_BLEND = os.path.join(ROOT, "assets-src", "blend", "zsu572.blend")
 ZSU572_SCALE = 2.0
-# Pivots in the contributed file's frame: the turret ring's centre, the guns' trunnions in the
-# turret's front.
-ZSU572_TURRET = (0.0, 0.0, 0.85)
-ZSU572_TRUNNION = (0.0, -0.35, 1.105)
+# The tracks' lowest point in the contributed file, which goes on the ground.
+ZSU572_GROUND = 0.055
+# Pivots in the contributed file's frame: the turret ring's centre on the hull's top, the guns'
+# trunnions on the barrels' axis in the shield.
+ZSU572_TURRET = (0.0, 0.0, 0.91)
+ZSU572_TRUNNION = (0.0, -0.35, 1.21)
+# The file's barrels point 1.7 degrees up; levelled here so the guns' angle 0 is level.
+ZSU572_GUN_PITCH = math.radians(1.7)
 
 
 def zsu572_metres(p):
-    """A point of zsu572.blend in this model's metres (nose +y)."""
-    return mklib.v3((-p[0] * ZSU572_SCALE, -p[1] * ZSU572_SCALE, p[2] * ZSU572_SCALE))
+    """A point of zsu572.blend in this model's metres (nose +y, the tracks on the ground)."""
+    return mklib.v3((-p[0] * ZSU572_SCALE, -p[1] * ZSU572_SCALE, (p[2] - ZSU572_GROUND) * ZSU572_SCALE))
+
+
+def outward(faces):
+    """`faces` ([(vertex indices, points)]) with each closed piece's faces turned to point out:
+    the file's tracks are mirrored copies with some pieces inside out (the belt on one side, the
+    road wheels on the other). A piece is closed when each of its edges has two faces; an open
+    one is kept as it is."""
+    by_vert = {}
+    for n, (idx, _) in enumerate(faces):
+        for i in idx:
+            by_vert.setdefault(i, []).append(n)
+    seen, out = set(), list(faces)
+    for n in range(len(faces)):
+        if n in seen:
+            continue
+        piece, stack = [], [n]
+        seen.add(n)
+        while stack:
+            m = stack.pop()
+            piece.append(m)
+            for i in faces[m][0]:
+                for k in by_vert[i]:
+                    if k not in seen:
+                        seen.add(k)
+                        stack.append(k)
+        edges = {}
+        for m in piece:
+            idx = faces[m][0]
+            for a, b in zip(idx, idx[1:] + idx[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        if any(c != 2 for c in edges.values()):
+            continue
+        volume = 0.0
+        for m in piece:
+            pts = faces[m][1]
+            for a, b in zip(pts[1:], pts[2:]):
+                volume += pts[0].dot(a.cross(b))
+        if volume < 0:
+            for m in piece:
+                out[m] = (faces[m][0][::-1], faces[m][1][::-1])
+    return out
 
 
 def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
-    """The contributed hull, turret and guns in metres, each about its pivot (the turret's ring
-    centre, the guns' trunnions); their materials `pal_NNN` take the builder's paints."""
-    names = ["Hull and Tracks", "Turret", "Guns"]
+    """The contributed hull with its tracks, turret and guns in metres, each about its pivot (the
+    turret's ring centre, the guns' trunnions); their materials `pal_NNN` take the builder's
+    paints."""
+    groups = [["Hull", "L Track", "L Track.001"], ["Turret"], ["Guns"]]
+    names = [n for g in groups for n in g]
     paints = {162: paint, 234: steel, 238: rubber}
     with bpy.data.libraries.load(ZSU572_BLEND) as (src, dst):
         dst.objects = list(names)
@@ -1983,15 +2031,18 @@ def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
     bpy.context.view_layer.update()
     turret_at, trunnion_at = zsu572_metres(ZSU572_TURRET), zsu572_metres(ZSU572_TRUNNION)
     out = []
-    for name, pivot in zip(names, (mklib.v3((0, 0, 0)), turret_at, trunnion_at)):
-        ob = obs[name]
-        me = ob.data
-        mats = list(me.materials)
+    for group, pivot in zip(groups, (mklib.v3((0, 0, 0)), turret_at, trunnion_at)):
         g = Geo()
-        for f in me.polygons:
-            pts = [zsu572_metres(ob.matrix_world @ me.vertices[i].co) - pivot for i in f.vertices]
-            # Turning round keeps the winding (a rotation), so the faces still point out.
-            g.face(pts, paints[int(mats[f.material_index].name[4:7])])
+        for name in group:
+            ob = obs[name]
+            me = ob.data
+            mats = list(me.materials)
+            pts = [zsu572_metres(ob.matrix_world @ v.co) - pivot for v in me.vertices]
+            faces = [(list(f.vertices), [pts[i] for i in f.vertices]) for f in me.polygons]
+            # Turning round is a rotation, but the tracks' mirroring scales turn some pieces
+            # inside out.
+            for f, (_, fpts) in zip(me.polygons, outward(faces)):
+                g.face(fpts, paints[int(mats[f.material_index].name[4:7])])
         out.append(g)
     for ob in dst.objects:
         me = ob.data
@@ -2002,7 +2053,7 @@ def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
         if m.users == 0:
             bpy.data.materials.remove(m)
     hull, turret, guns = out
-    return hull, turret, guns, turret_at, trunnion_at - turret_at
+    return hull, turret, guns.rotated_x(-ZSU572_GUN_PITCH), turret_at, trunnion_at - turret_at
 
 
 def zsu572():
@@ -2017,8 +2068,8 @@ def zsu572():
     w.add(turret.add(guns.rotated_x(-0.12).transformed(lambda p: p + trunnion)).rotated_z(-0.35)
           .transformed(lambda p: p + turret_at + mklib.v3((0.15, -0.1, -0.08))))
     mesh_obj("aaa_135_lod0_s1v1", w, lod0)
-    far(lod1, "aaa_135", [(-1.75, 1.75, -3.1, 3.2, 0.2, 1.7), (-1.25, 1.25, -1.5, 1.8, 1.7, 2.75),
-                          (-0.35, 0.35, 1.8, 6.4, 2.1, 2.3)])
+    far(lod1, "aaa_135", [(-1.75, 1.75, -3.15, 3.2, 0.2, 1.7), (-1.55, 1.55, -1.8, 1.5, 1.7, 3.0),
+                          (-0.4, 0.4, 1.5, 5.8, 2.2, 2.5)])
 
 
 # ================================================================================ the eras' units

@@ -487,7 +487,7 @@ builds all of these and is a good reference for proportions. It works in metres 
 A contributed model goes into `assets-src/blend/` as it was sent and is read by the builder,
 which maps its `pal_NNN` materials to the builder's paints, turns, scales and splits it into
 the parts, and adds the wreck and the far level. The ZSU-57-2 (`aaa_135`,
-`assets-src/blend/zsu572.blend`: objects `Hull and Tracks`, `Turret`, `Guns`, half size, guns
+`assets-src/blend/zsu572.blend`: objects `Hull`, `L Track`, `L Track.001`, `Turret`, `Guns`, half size, guns
 towards -y) is the example: see `zsu572_parts` in `air_defence.py`. To update it, replace the
 `.blend` and rerun the builder.
 
