@@ -7,6 +7,7 @@ hud-catapult-power = PEŁNA MOC DO STARTU
 hud-catapult-wait = OCZEKIWANIE NA KATAPULTĘ
 hud-waypoint-reached = Osiągnięto waypoint { $waypoint }
 hud-crew-landing = Pilot: podejście do lądowania
+hud-crew-takeoff = Pilot: start
 hud-select-camera = WYBIERZ KAMERĘ
 hud-open-bay = OTWÓRZ KOMORĘ
 hud-camera-page = STRONA { $page }

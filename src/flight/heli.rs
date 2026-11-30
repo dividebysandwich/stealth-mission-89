@@ -383,6 +383,29 @@ pub(crate) fn hover_over(a: &mut Aircraft, off: Vec2) -> bool {
     true
 }
 
+/// The AI pilot's lift-off (its pilot in the other seat, `crew_takeoff`): the collective this
+/// much over the hover's, until this high (ft) over the ground, where the auto-hover takes it.
+const LIFT_COLLECTIVE: f32 = 1.12;
+const LIFT_CLEAR: f32 = 6.0;
+
+/// The AI pilot lifts a helicopter off where it stands: the collective a little over the
+/// hover's, the cyclic holding it level and the pedals on `heading` (into `c`), until it is clear
+/// of the ground and the auto-hover holds it. True once it does (the controls then left alone).
+pub(crate) fn lift_off(a: &mut Aircraft, r: &Rotor, heading: f32, c: &mut FlightControls) -> bool {
+    if !a.on_ground && a.altitude - a.ground_altitude > LIFT_CLEAR && engage_hover(a) {
+        return true;
+    }
+    a.set_thrust = (r.hover_collective() * LIFT_COLLECTIVE * 100.0).min(100.0);
+    let (h, p, b) = a.euler();
+    let dh = (h - heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    let rates = a.heli.rates;
+    c.yaw = (-6.0 * dh + 1.0 * rates.y).clamp(-1.0, 1.0);
+    c.roll = (-2.0 * b + 0.5 * rates.z).clamp(-1.0, 1.0);
+    c.pitch = (-2.0 * p - 0.5 * rates.x).clamp(-1.0, 1.0);
+    false
+}
+
 /// The fastest auto-hover engages at (knots over the ground).
 pub const HOVER_KNOTS: f32 = 30.0;
 /// Auto-hover: ground speed back towards the spot per foot off it (1/s), and at most (ft/s).

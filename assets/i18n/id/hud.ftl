@@ -6,6 +6,7 @@ hud-catapult-power = DAYA PENUH UNTUK PELUNCURAN
 hud-catapult-wait = MENUNGGU KATAPEL
 hud-waypoint-reached = Waypoint { $waypoint } tercapai
 hud-crew-landing = Pilot: pendekatan untuk mendarat
+hud-crew-takeoff = Pilot: lepas landas
 hud-select-camera = PILIH KAMERA
 hud-open-bay = BUKA RUANG SENJATA
 hud-camera-page = HALAMAN { $page }

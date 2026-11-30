@@ -7,6 +7,7 @@ hud-catapult-power = ПЪЛНА МОЩНОСТ ЗА ИЗСТРЕЛВАНЕ
 hud-catapult-wait = ИЗЧАКВАНЕ НА КАТАПУЛТ
 hud-waypoint-reached = Waypoint { $waypoint } е достигнат
 hud-crew-landing = Пилот: заход за кацане
+hud-crew-takeoff = Пилот: излитане
 hud-select-camera = ИЗБЕРЕТЕ КАМЕРА
 hud-open-bay = ОТВОРЕТЕ ОТСЕКА
 hud-camera-page = СТРАНИЦА { $page }

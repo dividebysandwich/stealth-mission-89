@@ -86,11 +86,14 @@ pub struct GunnerState {
     pub orbit_throttle: Option<f32>,
     throttle_trim: f32,
     /// A helicopter's autopilot in the gunner's seat: the height over the ground it holds
-    /// (altitude units).
-    height: Option<f32>,
+    /// (altitude units; the AI's take-off sets the height it cruises at, `crew_takeoff`).
+    pub(crate) height: Option<f32>,
     /// A jet's autopilot cruises on with the pilot in the other seat (its speed and altitude
     /// set on taking over).
     cruising: bool,
+    /// The AI took off (`crew_takeoff`): the gunship flies on along the route until the pod
+    /// holds a point to circle.
+    pub(crate) route: bool,
     /// `--seat gunner@<s>` done.
     test_seat: bool,
     /// Another's AH-64: the station whose missiles he selected (None: the chin gun), and the
@@ -142,6 +145,8 @@ const ORBIT_CLEARANCE: f32 = 300.0;
 /// (knots): the speed just after take-off would leave it hanging on its wing, sinking in the
 /// autopilot's turns.
 const CRUISE_LEAST: f32 = 320.0;
+/// The gunship flying the route after the AI's take-off cruises at least this fast (knots).
+const GUNSHIP_ROUTE_LEAST: f32 = 220.0;
 /// It raises the gear and flaps once this high over the ground (altitude units, ~150 ft).
 const CRUISE_CLEAN: f32 = 90.0;
 /// A helicopter's autopilot in the gunner's seat holds at least this height over the ground,
@@ -427,11 +432,15 @@ fn orbit(
     asw: Option<Res<crate::asw::AswUi>>,
     settings: Res<crate::settings::Settings>,
     mut before_hover: Local<Option<f32>>,
-    landing: Res<crate::crew_landing::CrewLanding>,
+    (landing, takeoff): (
+        Res<crate::crew_landing::CrewLanding>,
+        Res<crate::crew_takeoff::CrewTakeoff>,
+    ),
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
-    // The AI flies the approach to the landing base (`crew_landing`).
-    if landing.active() {
+    // The AI flies the take-off (`crew_takeoff`) and the approach to the landing base
+    // (`crew_landing`).
+    if landing.active() || takeoff.active() {
         return;
     }
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
@@ -475,14 +484,22 @@ fn orbit(
             a.autopilot_alt = 0.0;
         }
         state.cruising = false;
+        state.route = false;
         state.orbit_throttle = None;
         return;
     }
+    // The point the pod holds (not while it is slewed), else where the orbit was, else here.
+    let locked = combat.as_deref().is_some_and(|c| c.sim.targeting().ground.is_some());
+    let held = match mfd.av.tgp.mode {
+        TgpMode::Point(_) => mfd.av.tgp.los_ground,
+        TgpMode::Slaved if locked => mfd.av.tgp.los_ground,
+        _ => None,
+    };
     // The EA-18G with its pilot in the back seat (the A-6 with its pilot in the right one, the
     // F-14 in its radar intercept officer's, the Tornado in its weapon systems officer's): its
     // autopilot flies on along the route at the
     // altitude and speed it had (over the terrain ahead), no orbit.
-    if matches!(
+    let crew_jet = matches!(
         settings.aircraft,
         crate::aircraft::AircraftKind::EA18G
             | crate::aircraft::AircraftKind::A6
@@ -490,7 +507,13 @@ fn orbit(
             | crate::aircraft::AircraftKind::Tornado
             | crate::aircraft::AircraftKind::F111
             | crate::aircraft::AircraftKind::F4E
-    ) {
+    );
+    // The gunship the AI took off flies the route the same way until the pod holds a point.
+    if state.route && (crew_jet || held.is_some()) {
+        state.route = false;
+        state.cruising = false;
+    }
+    if crew_jet || state.route {
         // (Also when the pilot had engaged the autopilot himself: the speed is set here.)
         if !state.cruising || !a.autopilot() {
             state.cruising = true;
@@ -498,13 +521,14 @@ fn orbit(
                 a.autopilot_alt = crate::flight::view_z(a.altitude).max(1.0);
             }
             let stall = a.stall_speed / 27.0;
-            state.orbit_speed = a.knots().max(stall * ORBIT_STALL_MARGIN).max(CRUISE_LEAST);
+            let least = if crew_jet { CRUISE_LEAST } else { GUNSHIP_ROUTE_LEAST };
+            state.orbit_speed = a.knots().max(stall * ORBIT_STALL_MARGIN).max(least);
             state.throttle_trim = (a.set_thrust / 100.0).clamp(0.0, 1.0);
         }
-        // Cleaned up once clear of the ground (just off the runway).
+        // Cleaned up once clear of the ground (just off the runway), the flaps once fast
+        // enough.
         if a.altitude - a.ground_altitude > CRUISE_CLEAN {
-            a.gear_down = false;
-            a.flaps = false;
+            crate::crew_takeoff::clean_up(&mut a);
         }
         if let Some(t) = a.terrain_ahead {
             let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
@@ -516,13 +540,6 @@ fn orbit(
         state.orbit_throttle = Some((state.throttle_trim + err * SPEED_GAIN).clamp(0.0, 1.0));
         return;
     }
-    // The point the pod holds (not while it is slewed), else where the orbit was, else here.
-    let locked = combat.as_deref().is_some_and(|c| c.sim.targeting().ground.is_some());
-    let held = match mfd.av.tgp.mode {
-        TgpMode::Point(_) => mfd.av.tgp.los_ground,
-        TgpMode::Slaved if locked => mfd.av.tgp.los_ground,
-        _ => None,
-    };
     let flat_y = crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y;
     let ground_at = |p: DVec3| {
         let hills = theater.as_deref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z).max(0.0));

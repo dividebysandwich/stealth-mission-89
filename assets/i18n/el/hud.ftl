@@ -7,6 +7,7 @@ hud-catapult-power = ΠΛΗΡΗΣ ΙΣΧΥΣ ΓΙΑ ΕΚΤΟΞΕΥΣΗ
 hud-catapult-wait = ΑΝΑΜΟΝΗ ΓΙΑ ΚΑΤΑΠΕΛΤΗ
 hud-waypoint-reached = Το waypoint { $waypoint } επιτεύχθηκε
 hud-crew-landing = Πιλότος: προσέγγιση για προσγείωση
+hud-crew-takeoff = Πιλότος: απογείωση
 hud-select-camera = ΕΠΙΛΟΓΗ ΚΑΜΕΡΑΣ
 hud-open-bay = ΑΝΟΙΞΤΕ ΤΟ ΚΑΜΠΑΡΤΙΝΟ
 hud-camera-page = ΣΕΛΙΔΑ { $page }

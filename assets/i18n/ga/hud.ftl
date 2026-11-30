@@ -7,6 +7,7 @@ hud-catapult-power = LÁNCHUMHACHT DON LAINSEÁIL
 hud-catapult-wait = AG FANACHT AR AN GCATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } bainte amach
 hud-crew-landing = Píolóta: ag druidim isteach le tuirlingt
+hud-crew-takeoff = Píolóta: ag éirí de thalamh
 hud-select-camera = ROGHNAIGH AN CHAMERA
 hud-open-bay = OSCAIL AN BHAIE
 hud-camera-page = LEATHANACH { $page }

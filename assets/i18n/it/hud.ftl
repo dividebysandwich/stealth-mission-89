@@ -6,6 +6,7 @@ hud-catapult-power = MASSIMA POTENZA PER IL LANCIO
 hud-catapult-wait = IN ATTESA DELLA CATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } raggiunto
 hud-crew-landing = Pilota: avvicinamento per l'atterraggio
+hud-crew-takeoff = Pilota: decollo
 hud-select-camera = SCEGLIERE LA CAMERA
 hud-open-bay = APRIRE LA STIVA
 hud-camera-page = PAGINA { $page }

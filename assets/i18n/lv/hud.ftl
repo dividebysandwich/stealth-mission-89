@@ -7,6 +7,7 @@ hud-catapult-power = PILNA JAUDA STARTAM
 hud-catapult-wait = GAIDA KATAPULTU
 hud-waypoint-reached = Waypoint { $waypoint } sasniegts
 hud-crew-landing = Pilots: pieeja nosēšanās
+hud-crew-takeoff = Pilots: pacelšanās
 hud-select-camera = IZVĒLIETIES KAMERU
 hud-open-bay = ATVĒRT NODALĪJUMU
 hud-camera-page = { $page } LAPA

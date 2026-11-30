@@ -7,6 +7,7 @@ hud-catapult-power = TELJES TOLÓERŐ AZ INDÍTÁSHOZ
 hud-catapult-wait = VÁRAKOZÁS A KATAPULTRA
 hud-waypoint-reached = Útpont { $waypoint } elérve
 hud-crew-landing = Pilóta: leszállási megközelítés
+hud-crew-takeoff = Pilóta: felszállás
 hud-select-camera = VÁLASSZ KAMERÁT
 hud-open-bay = NYISD KI A REKESZT
 hud-camera-page = { $page }. OLDAL

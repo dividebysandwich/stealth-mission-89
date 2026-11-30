@@ -7,6 +7,7 @@ hud-catapult-power = TÄYSI TEHO LAUKAISUUN
 hud-catapult-wait = ODOTTAA KATAPULTTIA
 hud-waypoint-reached = Reittipiste { $waypoint } saavutettu
 hud-crew-landing = Lentäjä: laskeutumislähestyminen
+hud-crew-takeoff = Lentäjä: lentoonlähtö
 hud-select-camera = VALITSE KAMERA
 hud-open-bay = AVAA RUUMA
 hud-camera-page = SIVU { $page }

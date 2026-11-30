@@ -7,6 +7,7 @@ hud-catapult-power = PUNA SNAGA ZA LANSIRANJE
 hud-catapult-wait = ČEKANJE NA KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } dosegnut
 hud-crew-landing = Pilot: prilaz za slijetanje
+hud-crew-takeoff = Pilot: polijetanje
 hud-select-camera = ODABERITE KAMERU
 hud-open-bay = OTVORITE SPREMNIK
 hud-camera-page = STRANICA { $page }

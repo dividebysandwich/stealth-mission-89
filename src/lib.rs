@@ -61,6 +61,7 @@ mod ground_radar;
 mod sar_scene;
 mod bomb_run;
 mod crew_landing;
+mod crew_takeoff;
 mod gunner;
 mod headtrack;
 mod help;
@@ -449,6 +450,7 @@ pub fn run() {
             radio_menu::RadioMenuPlugin,
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
+            crew_takeoff::CrewTakeoffPlugin,
             blast_deflectors::BlastDeflectorPlugin,
         ))
         .add_plugins((

@@ -7,6 +7,7 @@ hud-catapult-power = PUTERE MAXIMĂ PENTRU LANSARE
 hud-catapult-wait = SE AȘTEAPTĂ CATAPULTA
 hud-waypoint-reached = Waypoint { $waypoint } atins
 hud-crew-landing = Pilot: apropiere pentru aterizare
+hud-crew-takeoff = Pilot: decolare
 hud-select-camera = ALEGEȚI CAMERA
 hud-open-bay = DESCHIDEȚI SOUTA
 hud-camera-page = PAGINA { $page }

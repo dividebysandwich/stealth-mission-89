@@ -1057,6 +1057,7 @@ fn step_flight(
     theater: Option<Res<Theater>>,
     manning: Option<Res<crate::station::Manning>>,
     gunner: Res<crate::gunner::GunnerState>,
+    takeoff: Res<crate::crew_takeoff::CrewTakeoff>,
     mut q: Query<(&mut Aircraft, &mut WorldPos, &mut Transform), With<Player>>,
 ) {
     // At a console the parked aircraft gets no stick or throttle (they fly a drone or slew a gun);
@@ -1074,6 +1075,12 @@ fn step_flight(
     let mut parked = FlightControls::default();
     if manning.as_deref().is_some_and(|m| m.gunner()) && k.heli.is_none() {
         parked.throttle = gunner.orbit_throttle;
+    }
+    // The AI's hands and feet on the take-off (`crew_takeoff`).
+    if manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
+        && let Some(c) = &takeoff.controls
+    {
+        parked = c.clone();
     }
     let controls = if manning.is_some() { &parked } else { &*controls };
     // Sub-steps (at most 1/60 s classic, 1/120 s modern) keep accelerated test runs accurate.

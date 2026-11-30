@@ -7,6 +7,7 @@ hud-catapult-power = PLNÝ VÝKON NA ŠTART
 hud-catapult-wait = ČAKANIE NA KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } dosiahnutý
 hud-crew-landing = Pilot: priblíženie na pristátie
+hud-crew-takeoff = Pilot: vzlet
 hud-select-camera = VYBERTE KAMERU
 hud-open-bay = OTVORTE ŠACHTU
 hud-camera-page = STRANA { $page }

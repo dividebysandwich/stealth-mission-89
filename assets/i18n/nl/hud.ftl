@@ -6,6 +6,7 @@ hud-catapult-power = VOL VERMOGEN VOOR LANCERING
 hud-catapult-wait = WACHTEN OP KATAPULT
 hud-waypoint-reached = Waypoint { $waypoint } bereikt
 hud-crew-landing = Piloot: nadering voor landing
+hud-crew-takeoff = Piloot: opstijgen
 hud-select-camera = KIES CAMERA
 hud-open-bay = OPEN RUIM
 hud-camera-page = PAGINA { $page }

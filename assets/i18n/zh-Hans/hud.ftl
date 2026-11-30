@@ -6,6 +6,7 @@ hud-catapult-power = 全推力准备弹射
 hud-catapult-wait = 等待弹射器
 hud-waypoint-reached = 已到达航路点 { $waypoint }
 hud-crew-landing = 飞行员：进近着陆
+hud-crew-takeoff = 飞行员：起飞
 hud-select-camera = 选择摄像机
 hud-open-bay = 打开弹舱
 hud-camera-page = { $page } 页
