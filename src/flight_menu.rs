@@ -797,6 +797,7 @@ fn close_on_exit(
     mut time: ResMut<Time<Virtual>>,
     mut block: ResMut<InputBlock>,
     mut dialog: ResMut<crate::input_dialog::InputDialog>,
+    sinks: Query<&AudioSink>,
 ) {
     if menu.bindings {
         dialog.close();
@@ -811,6 +812,11 @@ fn close_on_exit(
     menu.over_choice = None;
     time.unpause();
     block.0 = false;
+    // The sounds the menu paused play again: the radio's loudspeaker lives on into the next
+    // flight (the spoken ATC), and paused it would hold every call until the menu next closed.
+    for s in &sinks {
+        s.play();
+    }
 }
 
 /// Opens and closes the menu (Action::Menu), pausing the flight and its sounds.

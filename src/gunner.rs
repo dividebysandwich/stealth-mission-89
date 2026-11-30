@@ -40,24 +40,35 @@ pub struct GunnerPlugin;
 
 impl Plugin for GunnerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<OwnSeat>().init_resource::<GunnerState>().add_systems(
-            Update,
-            (
-                single_mission_seat.before(FlightSystems),
-                console
-                    .after(crate::input::InputSystemsSet)
-                    .after(crate::script::ScriptSet)
-                    .before(FlightSystems),
-                orbit.before(FlightSystems).after(console),
-                follow_pod.after(crate::combat::CombatSystems).before(crate::avionics::update_pod),
-                share_pod.after(crate::avionics::update_pod),
-                (send_aim, panel, draw_screen, draw_info)
-                    .chain()
-                    .after(crate::trackcam::update_camera),
-            )
-                .run_if(in_state(AppState::Flight)),
-        );
+        app.init_resource::<OwnSeat>()
+            .init_resource::<GunnerState>()
+            .add_systems(OnExit(AppState::Flight), leave_flight)
+            .add_systems(
+                Update,
+                (
+                    single_mission_seat.before(FlightSystems),
+                    console
+                        .after(crate::input::InputSystemsSet)
+                        .after(crate::script::ScriptSet)
+                        .before(FlightSystems),
+                    orbit.before(FlightSystems).after(console),
+                    follow_pod
+                        .after(crate::combat::CombatSystems)
+                        .before(crate::avionics::update_pod),
+                    share_pod.after(crate::avionics::update_pod),
+                    (send_aim, panel, draw_screen, draw_info)
+                        .chain()
+                        .after(crate::trackcam::update_camera),
+                )
+                    .run_if(in_state(AppState::Flight)),
+            );
     }
+}
+
+/// Each flight starts in the pilot's seat (a campaign's sortie in the one the campaign says).
+fn leave_flight(mut seat: ResMut<OwnSeat>, mut state: ResMut<GunnerState>) {
+    *seat = OwnSeat::default();
+    *state = GunnerState::default();
 }
 
 /// The player's seat in his own aircraft (in a campaign the simulation's, `Sim::owner_seat`;
