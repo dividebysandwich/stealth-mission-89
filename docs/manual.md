@@ -5512,3 +5512,15 @@ the starts before are kept as `.1.log` to `.4.log`.
 | **VDI** | Vertical display indicator: the A-6 pilot's television picture of the flight. |
 | **USV** | Unmanned surface vessel: an attack boat. |
 | **V/STOL** | Vertical/short take-off and landing. |
+
+## Appendix D: Acknowledgements
+
+Two of the game's models are based on the work of other artists:
+
+| Model | Based on | Licence |
+|---|---|---|
+| The aircraft carrier | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Mi-8 helicopter | ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+
+Both were recoloured to the game's palette and adapted to its models. The other third-party
+files and their licences are listed in `assets/LICENSE.md`.

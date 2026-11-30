@@ -500,6 +500,13 @@ to about a thousand triangles (its large flat facets survive that untouched) and
 grids over it and cuts the weapon bays. The download itself is not kept in the repository:
 the script's docstring says where it is from.
 
+A textured download is converted the same way. The Mi-8 (`tools/models/mi8_source.py`, from
+a 7,300 triangle Sketchfab model) gives each face the paint its texture shows there, makes
+the painted round windows and stars faces of their own, gives open sheets back faces, splits
+off the rotors, decimates the far levels and writes `assets-src/blend/mi8.blend`; `mi8.py`
+maps its paints and adds the lights. A third-party model also gets a row in
+`assets/LICENSE.md` and a credit in the README's and the manual's acknowledgements.
+
 ---
 
 ## Aircraft

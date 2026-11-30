@@ -272,6 +272,20 @@ Contributions are accepted under the same licences: code under GPL-3.0-only, ass
 CC BY-NC-SA 4.0.
 
 
+## Acknowledgements
+
+Two of the game's models are based on the work of other artists:
+
+* The aircraft carrier: ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by
+  Larcenie Grant, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* The Mi-8 helicopter: ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako, licensed under
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
+Both were recoloured to the game's palette and adapted to its models. The fonts, the
+pronouncing dictionary and the star catalogue the game uses are listed in
+[assets/LICENSE.md](assets/LICENSE.md).
+
+
 ## Contributing, LLM Usage
 
 Both local and hosted LLMs (usually advertised as "Generative AI") were used in 

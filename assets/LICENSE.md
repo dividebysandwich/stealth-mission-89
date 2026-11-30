@@ -30,6 +30,7 @@ These are not covered by either licence above:
 | `assets-src/cmudict/cmudict.dict` (compiled into the program) | CMU Pronouncing Dictionary | BSD-2-Clause, see `assets/LICENSE-cmudict.txt` |
 | `assets/sky/stars.bin` | Yale Bright Star Catalogue | Public scientific data |
 | The aircraft carrier: `assets-src/blend/nimitz.blend` and `assets/models/carrier.glb` (which every theater's carriers refer to) | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant; cut at the waterline, recoloured to the game's palette and rescaled (`tools/models/nimitz.py`, `tools/models/carrier.py`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Mi-8 helicopter: `assets-src/blend/mi8.blend` and the `drones_107` model in `assets/models/drones.glb` | ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako; recoloured to the game's palette from its texture, rotors separated, reduced for the far detail levels (`tools/models/mi8_source.py`, `tools/models/mi8.py`) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 
 The Piper voices offered by the spoken air traffic control are not part of the game. They are
 downloaded on request, and the voice dialog shows each voice's licence and credit.
