@@ -1240,7 +1240,7 @@
       "round": false
     },
     {
-      "control": "Action(Zoom)",
+      "control": "Action(Unzoom)",
       "key": "Item(Label(\"RNG\\n+\", 5, 14))",
       "kind": "cap",
       "rect": [
@@ -1252,7 +1252,7 @@
       "round": false
     },
     {
-      "control": "Action(Unzoom)",
+      "control": "Action(Zoom)",
       "key": "Item(Label(\"RNG\\n-\", 5, 14))",
       "kind": "cap",
       "rect": [

@@ -141,8 +141,9 @@ impl Items {
             ("A/A", mode(Format::Fcr)),
             ("MAP", mode(Format::Gm)),
             ("TV", mode(Format::Tgp)),
-            ("RNG\n+", Some(Effect::Action(Action::Zoom))),
-            ("RNG\n-", Some(Effect::Action(Action::Unzoom))),
+            // RNG+ steps the range out (zooming out), RNG- in.
+            ("RNG\n+", Some(Effect::Action(Action::Unzoom))),
+            ("RNG\n-", Some(Effect::Action(Action::Zoom))),
             ("STBY", Some(Effect::Mfd(MfdCmd::RadarStandby))),
         ];
         for (k, (label, cap)) in keys.into_iter().enumerate() {

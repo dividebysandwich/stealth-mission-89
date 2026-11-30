@@ -23,9 +23,9 @@
 #
 # Kept, with their materials and control properties: the seat with the ejection handle (copied
 # for the other seat; both get the Martin-Baker's tall headbox with the face curtain handle on
-# it), the stick (the pilot's centre stick; in the back seat both centre sticks stand still and
-# the radar antenna hand controller on his right console is the `stick`, a tilt sensing one:
-# `tilt`), the gear handle on the pilot's panel, the HUD glass (the lead computing sight's
+# it), the stick (the pilot's centre stick; the back seat has none: there the pilot's stands
+# still and the radar antenna hand controller on his right console is the `stick`, a tilt
+# sensing one: `tilt`), the gear handle on the pilot's panel, the HUD glass (the lead computing sight's
 # combiner on the pilot's glare shield; from the back seat the sight's head only), the approach
 # indexer and the flood lamps. Built here, low-poly: the throttle on the seat's left console (two
 # levers swinging together about a pivot sunk in the console: the `throttle_full` and
@@ -293,9 +293,9 @@ FLOOR = WSO_FLOOR if WSO else PILOT_FLOOR
 # its front off the eye, its depth, its top off the eye).
 SEAT_TOP = -0.80
 HEADBOX = (0.15, -0.15, 0.14, 0.09)
-# The centre sticks: the pivots on the floor on each seat's centre line, the kept grip raised on
-# a shaft.
-STICK_S = {PILOT_EYE: 4.42, WSO_EYE: 5.98}
+# The pilot's centre stick: the pivot on the floor on the centre line, the kept grip raised on a
+# shaft.
+STICK_S = 4.42
 STICK_RAISE = 0.36
 # The throttle on the seat's left console: where the hand holds its grips at idle, its travel
 # forward (the chord of its arc); the pivot THROTTLE_PIVOT under the console's top, under the
@@ -1433,19 +1433,16 @@ for m in handle.children:
     for part in m.children:
         copy_of(part, handle.location + m.location + part.location + to_other)
 
-# The centre sticks: the pilot's is the `stick` in his cockpit (pivot on the floor on the centre
-# line, the grip raised on a shaft), the back seat's a still copy (in his cockpit both stand
-# still and the hand controller is the `stick`); a boot at each one's foot.
+# The centre stick: the pilot's is the `stick` in his cockpit (pivot on the floor on the centre
+# line, the grip raised on a shaft), a still copy from the back seat (which has no stick of its
+# own: there the hand controller is the `stick`); a boot at its foot.
 stick = objs["stick"]
-pivots = {eye: C(0.0, STICK_S[eye], (PILOT_FLOOR if eye == PILOT_EYE else WSO_FLOOR) + 0.01) for eye in (PILOT_EYE, WSO_EYE)}
-pivot = pivots[EYE]
+pivot = C(0.0, STICK_S, PILOT_FLOOR + 0.01)
 stick.location = pivot
 for c in stick.children:
     c.location.z += STICK_RAISE
 stick["grip"] = float(stick["grip"]) + STICK_RAISE
 rod("metal", (0, 0, 0), (0, 0, STICK_RAISE + 0.02), 0.011, "metal", stick)
-for c in stick.children:
-    copy_of(c, pivots[OTHER_EYE] + c.location)
 if WSO:
     for c in list(stick.children):
         copy_of(c, pivot + c.location)
@@ -1456,9 +1453,8 @@ if WSO:
         o.location = o.location - HC_PIVOT
     stick["grip"] = HC_GRIP
     stick["tilt"] = True
-for p in pivots.values():
-    rod("rubber", p, p + Vector((0, 0, 0.06)), 0.04, "rubber")
-    box("dark", "dark", p + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))
+rod("rubber", pivot, pivot + Vector((0, 0, 0.06)), 0.04, "rubber")
+box("dark", "dark", pivot + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))
 
 throttle = objs["throttle"]
 full = objs["throttle_full"]
