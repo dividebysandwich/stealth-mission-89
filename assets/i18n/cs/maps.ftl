@@ -16,6 +16,7 @@ mt-moving = V pohybu
 mt-in-sight = Na dohled
 mt-enemy-manpads = Nepřátelský MANPADS
 mt-enemy-gun = Nepřátelský kanón
+mt-enemy-gun-radar = Nepřátelský radar řízení palby (řídí protiletadlové kanóny)
 mt-enemy-aircraft = Nepřátelské letadlo (na radaru)
 mt-enemy-helicopter = Nepřátelský vrtulník (na radaru)
 mt-enemy-ship = Nepřátelská loď

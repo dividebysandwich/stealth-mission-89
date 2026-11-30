@@ -233,6 +233,7 @@ fn years_of(name: &str) -> Years {
         "M163 VADS" => (1969, Some(2000)),
         "I-Hawk launcher" | "I-Hawk radar" => (1960, Some(2010)),
         "KS-19" => (1949, None),
+        "SON-9 Fire Can" => (1955, None),
         "Scud TEL" => (1964, None),
         "S-75 (SA-2) launcher" | "S-75 (SA-2) Fan Song radar" => (1957, None),
         "S-300 (SA-10) launcher" | "S-300 (SA-10) radar" => (1978, None),
@@ -310,7 +311,7 @@ const FLIGHTS: [(&str, Category, Side, u16); 35] = {
 };
 
 /// The simulation's ground units (`sim_render::unit_model`), named by the simulation.
-const UNITS: [(GroundKind, Category, Side); 29] = {
+const UNITS: [(GroundKind, Category, Side); 30] = {
     use Category::{AirDefence as D, Ship as S, Vehicle as V};
     use GroundKind as K;
     use Side::{Blue as B, Red as R};
@@ -342,6 +343,7 @@ const UNITS: [(GroundKind, Category, Side); 29] = {
         (K::Zsu572, D, R),
         (K::S60, D, R),
         (K::Ks19, D, R),
+        (K::FireCan, D, R),
         (K::Manpads, D, R),
         (K::Usv, S, R),
     ]

@@ -954,6 +954,9 @@ impl Sim {
                     for _ in 0..fielder.battery_guns(kind, 2 + rng.random(3)) {
                         put(kind, spot(&mut rng, bx, by, 3, 8));
                     }
+                    if let Some(radar) = fielder.battery_director(kind) {
+                        put(radar, spot(&mut rng, bx, by, 11, 16));
+                    }
                 }
                 put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
             }
@@ -1038,6 +1041,10 @@ impl Sim {
                     return;
                 };
                 let Some(kind) = fielder.kind(kind) else { return };
+                // A KS-19 battery's two more guns and its radar may not all fit.
+                if self.units.len() >= MAX_UNITS {
+                    return;
+                }
                 self.units.push(GroundUnit {
                     kind,
                     x,
@@ -1054,6 +1061,9 @@ impl Sim {
             let kind = fielder.flak_battery(bx, by);
             for _ in 0..fielder.battery_guns(kind, 2 + rng.random(2)) {
                 add(&mut rng, kind, bx, by, 3, 8);
+            }
+            if let Some(radar) = fielder.battery_director(kind) {
+                add(&mut rng, radar, bx, by, 11, 16);
             }
             add(&mut rng, GroundKind::Manpads, x, y, 15, 60);
             c.aaa_blue.resize(self.units.len(), false);
@@ -2133,6 +2143,19 @@ impl Sim {
                 }
                 continue;
             }
+            // A KS-19 battery's Fire Can tracks the nearest it finds (a stealthy one closer).
+            if u.kind == GroundKind::FireCan {
+                let track = near(u.x, u.y, !blue, FIRE_CAN_REACH, true, FIRE_CAN_FLOOR, false)
+                    .filter(|&(j, d)| d <= horizon(pos[j][2]));
+                c.aaa_target[k] = track.map(|t| t.0);
+                if let Some((j, _)) = track {
+                    let d = sub(pos[j], u.metres_on(&hills));
+                    let a = &mut self.units[k];
+                    a.aim_az = d[0].atan2(d[1]) as f32;
+                    a.aim_el = d[2].atan2(d[0].hypot(d[1])) as f32;
+                }
+                continue;
+            }
             if u.kind == GroundKind::Technical {
                 // Drones only, by slant range, down to the ground (an FP-2 diving at a truck).
                 let me = u.metres_on(&hills);
@@ -2167,6 +2190,16 @@ impl Sim {
                     }
                 }
                 best = Some((j, d));
+            }
+            // A KS-19 fires at its battery's Fire Can's track when it reaches it.
+            if u.kind == GroundKind::Ks19 {
+                let same = |r: usize| c.aaa_blue[r] == blue;
+                let radar = crate::aaa::fire_can_of(&self.units, k, same);
+                if let Some(j) = radar.and_then(|r| c.aaa_target[r]).filter(|&j| {
+                    sides[j] == Some(!blue) && approx(xy[j].0 - u.x, xy[j].1 - u.y) < reach
+                }) {
+                    best = Some((j, 0));
+                }
             }
             let Some((j, _)) = best else {
                 continue;
@@ -2440,7 +2473,11 @@ impl Sim {
             let vel = mul(direction(t.heading, t.pitch), t.speed as f64 * 0.514);
             let from = u.metres_on(&hills);
             let (v0, reach, _) = gun_envelope(u.kind);
-            let (az, el, time) = lead(from, to, vel, v0);
+            let (az, el, time) = if u.kind == GroundKind::Ks19 {
+                crate::aaa::director_lead(from, to, vel, v0)
+            } else {
+                lead(from, to, vel, v0)
+            };
             u.aim_az = az as f32;
             u.aim_el = el as f32;
             u.cooldown = (u.cooldown - 1).max(0);
@@ -2452,6 +2489,14 @@ impl Sim {
             }
             u.burst -= 1;
             let heavy = u.kind == GroundKind::Ks19;
+            // A KS-19 laid on its Fire Can's track; by eye without it.
+            let ks19 = heavy.then(|| {
+                let same = |r: usize| c.aaa_blue.get(r) == c.aaa_blue.get(k);
+                let radar = crate::aaa::fire_can_of(&self.units, k, same);
+                let laid = radar.is_some_and(|r| c.aaa_target.get(r) == Some(&Some(j)));
+                if laid { crate::aaa::KS19_LAID } else { crate::aaa::KS19_BY_EYE }
+            });
+            let u = &mut self.units[k];
             if u.burst == 0 {
                 // The KS-19's 100 mm is loaded by hand: longer between its shots.
                 u.cooldown = fs * 2 + rng.random(fs * 3) + if heavy { fs * 3 } else { 0 };
@@ -2460,10 +2505,16 @@ impl Sim {
             if (flak && u.burst % fs != 0) || (!flak && u.burst & 1 != 0) {
                 continue;
             }
-            let sigma = 0.008 * skill * if technical { TECHNICAL_SPREAD } else { 1.0 };
+            let sigma = ks19.map_or(0.008, |e| e.0)
+                * skill
+                * if technical { TECHNICAL_SPREAD } else { 1.0 };
             let (a, e) = (az + jitter(&mut rng) * sigma, el + jitter(&mut rng) * sigma);
             let dir = [a.sin() * e.cos(), a.cos() * e.cos(), e.sin()];
-            let ttl = if flak { time } else { reach * 1.3 / v0 };
+            let ttl = match ks19 {
+                Some((_, fuse_err)) => time * (1.0 + jitter(&mut rng) * fuse_err),
+                None if flak => time,
+                None => reach * 1.3 / v0,
+            };
             if gepard {
                 u.rounds = (u.rounds - 2).max(0);
             } else if technical {
@@ -2893,6 +2944,11 @@ pub fn garrison_kinds(blue: bool) -> (GroundKind, GroundKind) {
         (GroundKind::T90, GroundKind::Bmp2)
     }
 }
+
+/// A KS-19 battery's Fire Can tracks an aircraft this far (map units, ~25 km) and this high
+/// above the ground clutter (m).
+const FIRE_CAN_REACH: i32 = 1600;
+const FIRE_CAN_FLOOR: f64 = 60.0;
 
 /// Muzzle velocity (m/s), slant range (m) and highest target (m) of a gun.
 fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {

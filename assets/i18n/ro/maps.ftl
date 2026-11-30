@@ -16,6 +16,7 @@ mt-moving = În mișcare
 mt-in-sight = În vizor
 mt-enemy-manpads = MANPADS inamic
 mt-enemy-gun = Tun inamic
+mt-enemy-gun-radar = Radar inamic de conducere a focului (dirijează tunurile antiaeriene)
 mt-enemy-aircraft = Avion inamic (pe radar)
 mt-enemy-helicopter = Elicopter inamic (pe radar)
 mt-enemy-ship = Navă inamică

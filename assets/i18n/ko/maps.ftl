@@ -16,6 +16,7 @@ mt-moving = 이동 중
 mt-in-sight = 시야 안
 mt-enemy-manpads = 적 MANPADS
 mt-enemy-gun = 적 화포
+mt-enemy-gun-radar = 적 사격통제 레이더 (고사포 지휘)
 mt-enemy-aircraft = 적 항공기 (레이더 상)
 mt-enemy-helicopter = 적 헬리콥터 (레이더 상)
 mt-enemy-ship = 적 함선

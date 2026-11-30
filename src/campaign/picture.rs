@@ -670,23 +670,27 @@ pub fn draw(
     }
     for g in &pic.guns {
         let c = at(g.x, g.y);
-        if layers.shows(Layer::EngagementRange) {
-            let reach = stealth_sim::campaign::gun_reach(g.kind);
+        // A KS-19 battery's Fire Can: no gun of its own (its guns show their reach).
+        let reach = stealth_sim::campaign::gun_reach(g.kind);
+        if layers.shows(Layer::EngagementRange) && reach > 0.0 {
             painter.add(map_draw::engagement_circle(c, reach / view.scale, 0.6));
         }
         if layers.shows(Layer::Guns) {
             let ink = lit(UnitRef::Aaa(g.index));
             scaled(c, &|p, c| map_draw::marked(p, ink, || gun(p, c, g.kind, 0.7)));
-            let kind = if g.kind == GroundKind::Manpads {
-                t!("mt-enemy-manpads")
-            } else {
-                t!("mt-enemy-gun")
+            let kind = match g.kind {
+                GroundKind::Manpads => t!("mt-enemy-manpads"),
+                GroundKind::FireCan => t!("mt-enemy-gun-radar"),
+                _ => t!("mt-enemy-gun"),
             };
-            let reach = stealth_sim::campaign::gun_reach(g.kind);
             let what = g.kind;
-            tips.add(c, kind, g.kind.name(), MISSILE_RED)
-                .line(t!("mt-engagement-range", km = format!("{:.1}", reach / 64.0)))
-                .symbol(move |p, c| gun(p, c, what, 0.7));
+            let tip = tips.add(c, kind, g.kind.name(), MISSILE_RED);
+            let tip = if reach > 0.0 {
+                tip.line(t!("mt-engagement-range", km = format!("{:.1}", reach / 64.0)))
+            } else {
+                tip
+            };
+            tip.symbol(move |p, c| gun(p, c, what, 0.7));
         }
     }
     if layers.shows(Layer::EnemyFighters) {

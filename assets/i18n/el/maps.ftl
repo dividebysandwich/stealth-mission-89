@@ -16,6 +16,7 @@ mt-moving = Κινείται
 mt-in-sight = Σε οπτική επαφή
 mt-enemy-manpads = Εχθρικό MANPADS
 mt-enemy-gun = Εχθρικό πυροβόλο
+mt-enemy-gun-radar = Εχθρικό ραντάρ ελέγχου βολής (κατευθύνει τα αντιαεροπορικά)
 mt-enemy-aircraft = Εχθρικό αεροσκάφος (στο ραντάρ)
 mt-enemy-helicopter = Εχθρικό ελικόπτερο (στο ραντάρ)
 mt-enemy-ship = Εχθρικό πλοίο

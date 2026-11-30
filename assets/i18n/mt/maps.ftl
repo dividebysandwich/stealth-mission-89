@@ -16,6 +16,7 @@ mt-moving = Miexi
 mt-in-sight = Fil-vista
 mt-enemy-manpads = MANPADS tal-għadu
 mt-enemy-gun = Kannun tal-għadu
+mt-enemy-gun-radar = Radar tal-għadu għall-kontroll tan-nar (jidderieġi l-kanuni kontra l-ajru)
 mt-enemy-aircraft = Ajruplan tal-għadu (fuq ir-radar)
 mt-enemy-helicopter = Ħelikopter tal-għadu (fuq ir-radar)
 mt-enemy-ship = Vapur tal-għadu

@@ -1984,7 +1984,9 @@ fn publish(
             let name = match e.source {
                 stealth_sim::EmitterSource::Site(_) => sim.threat_name(e.radar_type).to_string(),
                 stealth_sim::EmitterSource::Aircraft(i) => sim.aircraft_name(sim.flights()[i].spec),
-                stealth_sim::EmitterSource::Gun(_) => "ZSU-23-4".to_string(),
+                stealth_sim::EmitterSource::Gun(i) => {
+                    sim.units().get(i).map_or("ZSU-23-4", |u| u.kind.name()).to_string()
+                }
             };
             if e.signal >= crate::rwr::HEARD_SIGNAL {
                 heard.insert(e.source, now);

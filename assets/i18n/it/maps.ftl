@@ -16,6 +16,7 @@ mt-moving = In movimento
 mt-in-sight = In vista
 mt-enemy-manpads = MANPADS nemico
 mt-enemy-gun = Cannone nemico
+mt-enemy-gun-radar = Radar di tiro nemico (dirige i cannoni contraerei)
 mt-enemy-aircraft = Velivolo nemico (su radar)
 mt-enemy-helicopter = Elicottero nemico (su radar)
 mt-enemy-ship = Nave nemica

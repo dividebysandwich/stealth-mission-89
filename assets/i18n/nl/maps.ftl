@@ -16,6 +16,7 @@ mt-moving = In beweging
 mt-in-sight = In zicht
 mt-enemy-manpads = Vijandelijke MANPADS
 mt-enemy-gun = Vijandelijk kanon
+mt-enemy-gun-radar = Vijandelijke vuurleidingsradar (richt de luchtafweerkanonnen)
 mt-enemy-aircraft = Vijandelijk vliegtuig (op radar)
 mt-enemy-helicopter = Vijandelijke helikopter (op radar)
 mt-enemy-ship = Vijandelijk schip

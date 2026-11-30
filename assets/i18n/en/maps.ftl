@@ -18,6 +18,7 @@ mt-moving = On the move
 mt-in-sight = In sight
 mt-enemy-manpads = Enemy MANPADS
 mt-enemy-gun = Enemy gun
+mt-enemy-gun-radar = Enemy gun laying radar (directs the flak guns)
 mt-enemy-aircraft = Enemy aircraft (on radar)
 mt-enemy-helicopter = Enemy helicopter (on radar)
 mt-enemy-ship = Enemy ship

@@ -16,6 +16,7 @@ mt-moving = W ruchu
 mt-in-sight = W zasięgu wzroku
 mt-enemy-manpads = Wrogi MANPADS
 mt-enemy-gun = Wrogie działo
+mt-enemy-gun-radar = Wrogi radar kierowania ogniem (naprowadza działa przeciwlotnicze)
 mt-enemy-aircraft = Samolot wroga (na radarze)
 mt-enemy-helicopter = Śmigłowiec wroga (na radarze)
 mt-enemy-ship = Okręt wroga

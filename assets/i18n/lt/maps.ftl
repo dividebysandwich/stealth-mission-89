@@ -16,6 +16,7 @@ mt-moving = Juda
 mt-in-sight = Matomas
 mt-enemy-manpads = Priešo MANPADS
 mt-enemy-gun = Priešo patranka
+mt-enemy-gun-radar = Priešo ugnies valdymo radaras (nukreipia zenitines patrankas)
 mt-enemy-aircraft = Priešo lėktuvas (radare)
 mt-enemy-helicopter = Priešo sraigtasparnis (radare)
 mt-enemy-ship = Priešo laivas

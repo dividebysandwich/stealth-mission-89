@@ -16,6 +16,7 @@ mt-moving = In Bewegung
 mt-in-sight = In Sicht
 mt-enemy-manpads = Feindliches MANPADS
 mt-enemy-gun = Feindliches Geschütz
+mt-enemy-gun-radar = Feindliches Feuerleitradar (richtet die Flakgeschütze)
 mt-enemy-aircraft = Feindliches Flugzeug (auf dem Radar)
 mt-enemy-helicopter = Feindlicher Hubschrauber (auf dem Radar)
 mt-enemy-ship = Feindliches Schiff

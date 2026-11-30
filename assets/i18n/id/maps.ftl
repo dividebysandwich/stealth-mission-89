@@ -16,6 +16,7 @@ mt-moving = Bergerak
 mt-in-sight = Terlihat
 mt-enemy-manpads = MANPADS musuh
 mt-enemy-gun = Meriam musuh
+mt-enemy-gun-radar = Radar kendali tembak musuh (mengarahkan meriam antipesawat)
 mt-enemy-aircraft = Pesawat musuh (di radar)
 mt-enemy-helicopter = Helikopter musuh (di radar)
 mt-enemy-ship = Kapal musuh

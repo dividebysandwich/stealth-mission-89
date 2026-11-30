@@ -4269,12 +4269,15 @@ missiles defend the enemy's airfields, the targets and the towns.
 | **ZSU-23-4 Shilka** | 1-3 around each enemy airfield and target | Its Gun Dish radar (on the RWR as **A**: your EMV counts as against a SAM), or by eye | 2.5 km, below 2000 m. Fires bursts of 23 mm tracers |
 | **S-60** | Batteries of 2-4 guns at airfields and targets (not in a cold war) | By eye only | 6 km, below 4500 m. Its 57 mm shells burst in black puffs around you |
 | **ZSU-57-2** | One battery in three has these tracked twin S-60s instead of the towed guns | By eye only | As the S-60, two shells at a time |
+| **KS-19** | In the Vietnam era (12.13) about half the batteries are 4-6 of these 100 mm guns, with their **SON-9 Fire Can** radar beside them | Laid on the Fire Can's track (on the RWR as **FC**: your EMV counts as against a SAM), by night and through cloud; without it by eye | 12.5 km, below 9000 m. Slow to fire, its big black bursts reach further than the S-60's |
 | **MANPADS team** | In and around the towns | By eye only | 5 km, below 3500 m. Fires an SA-14 (IR) at most once a minute; no radar warning |
 
 Seeing by eye takes daylight or moonlight (about 8 km by day, 4 km under a full moon, 2 km on a
 moonless night with the *Time of day* switch on) and a clear line of sight through the clouds.
-Bombs, missiles and the gun destroy the guns and the teams; a HARM fired at a Shilka's radar on
-the HARM page flies at the spot where it stands.
+Bombs, missiles and the gun destroy the guns and the teams; a HARM fired at a Shilka's or a Fire
+Can's radar on the HARM page flies at the spot where it stands. Without their Fire Can a KS-19
+battery's crews lay the guns and set the fuses by eye: they fire only at what they see, and their
+bursts scatter several times wider.
 
 ## 13.4 Ships
 

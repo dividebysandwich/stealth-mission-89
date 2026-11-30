@@ -16,6 +16,7 @@ mt-moving = Liikkeessä
 mt-in-sight = Näkyvissä
 mt-enemy-manpads = Vihollisen MANPADS
 mt-enemy-gun = Vihollisen tykki
+mt-enemy-gun-radar = Vihollisen tulenjohtotutka (ohjaa ilmatorjuntatykkejä)
 mt-enemy-aircraft = Vihollisen lentokone (tutkassa)
 mt-enemy-helicopter = Vihollisen helikopteri (tutkassa)
 mt-enemy-ship = Vihollisen alus

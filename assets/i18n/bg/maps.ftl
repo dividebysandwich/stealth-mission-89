@@ -16,6 +16,7 @@ mt-moving = В движение
 mt-in-sight = В полезрението
 mt-enemy-manpads = Вражески MANPADS
 mt-enemy-gun = Вражеско оръдие
+mt-enemy-gun-radar = Вражески радар за управление на огъня (насочва зенитните оръдия)
 mt-enemy-aircraft = Вражески самолет (на радара)
 mt-enemy-helicopter = Вражески хеликоптер (на радара)
 mt-enemy-ship = Вражески кораб

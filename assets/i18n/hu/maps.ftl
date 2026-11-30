@@ -16,6 +16,7 @@ mt-moving = Mozgásban
 mt-in-sight = Látótávolságban
 mt-enemy-manpads = Ellenséges MANPADS
 mt-enemy-gun = Ellenséges löveg
+mt-enemy-gun-radar = Ellenséges tűzvezető radar (irányítja a légvédelmi lövegeket)
 mt-enemy-aircraft = Ellenséges repülőgép (radaron)
 mt-enemy-helicopter = Ellenséges helikopter (radaron)
 mt-enemy-ship = Ellenséges hajó

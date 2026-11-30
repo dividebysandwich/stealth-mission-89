@@ -5,7 +5,8 @@ Sentinel radar, and a carrier's catapult officer and jet blast deflector)
 and the campaign's strategic facilities (tools/models/facilities.py: models 137 to 142)
 and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley for the blue), for
 the air defence option and the campaign (crates/stealth-sim/src/aaa.rs), and the eras' units (models 144 to 152: KS-19,
-M163 VADS, I-Hawk launcher and radar, T-55, BTR-60, T-72, M48 Patton, M113):
+M163 VADS, I-Hawk launcher and radar, T-55, BTR-60, T-72, M48 Patton, M113; 153: the KS-19
+battery's SON-9 Fire Can radar):
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/air_defence.py -- assets/models/aaa.glb
 
@@ -88,6 +89,8 @@ BTR60 = 149
 T72 = 150
 M48 = 151
 M113 = 152
+# The KS-19 battery's SON-9 Fire Can gun laying radar (appended after the eras' units).
+FIRE_CAN = 153
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -2660,8 +2663,106 @@ def m48():
     far(lod1, "aaa_151", [(-1.81, 1.81, -3.45, 3.45, 0.1, 1.68), (-1.5, 1.5, -1.65, 2.05, 1.68, 2.9), (-0.1, 0.1, 2.0, 6.3, 2.05, 2.25)], NATO)
 
 
+# ------------------------------------------------------------------------------ SON-9 Fire Can
+
+
+def fire_can_van(paint=OLIVE, wheels=RUBBER, dark=OLIVE_DARK):
+    """The SON-9's van on its two-axle trailer (towbar +y), up on its four levelling jacks: the
+    doors and steps, the vents and the cable reels, the dish's pedestal on the roof's front half;
+    its generator trailer beside it with the cable across the ground."""
+    g = Geo()
+    # The trailer's frame and the van body, its roof edge a little proud.
+    g.add(block(-0.9, 0.9, -3.0, 3.0, 0.62, 0.95, dark))
+    g.add(block(-1.25, 1.25, -3.2, 3.2, 0.95, 3.0, paint))
+    g.add(block(-1.3, 1.3, -3.25, 3.25, 3.0, 3.08, dark))
+    for sx in (-1, 1):
+        for y in (-1.9, 1.9):
+            g.add(wheel((sx * 1.05, y, 0.52), 0.5, 0.3, wheels, n=8))
+        # The levelling jacks at the corners, their feet on the ground.
+        for y in (-2.9, 2.9):
+            g.add(frustum((sx * 1.1, y, 0.9), (sx * 1.5, y, 0.12), 0.06, 0.06, STEEL, n=4))
+            g.add(block(sx * 1.5 - 0.2, sx * 1.5 + 0.2, y - 0.2, y + 0.2, 0.0, 0.12, STEEL))
+    g.add(frustum((0, 3.0, 0.8), (0, 4.6, 0.45), 0.07, 0.07, STEEL, n=4))
+    # The door on the left side with its steps, the rear door, the vents along the right.
+    g.add(block(-1.27, -1.25, -2.4, -1.5, 1.0, 2.6, dark))
+    for k in range(3):
+        g.add(block(-1.7 + k * 0.15, -1.25, -2.35, -1.55, 0.25 + k * 0.25, 0.32 + k * 0.25, STEEL))
+    g.add(block(-0.8, 0.8, -3.22, -3.2, 1.0, 2.7, dark))
+    for y in (-1.8, -0.6, 0.6):
+        g.add(block(1.25, 1.28, y, y + 0.6, 2.2, 2.6, dark))
+    # The roof: the pedestal under the dish, an air intake and the cable reels at the back.
+    g.add(frustum((0, 1.2, 3.08), (0, 1.2, 3.35), 0.55, 0.5, dark, n=10))
+    g.add(block(-0.6, 0.6, -2.6, -1.6, 3.08, 3.45, dark))
+    for x in (-0.7, 0.7):
+        g.add(frustum((x - 0.2, -0.8, 3.33), (x + 0.2, -0.8, 3.33), 0.25, 0.25, dark, n=8))
+    # The generator trailer off the right side, its cable to the van.
+    gx, gy = 4.2, -1.2
+    g.add(block(gx - 0.8, gx + 0.8, gy - 1.2, gy + 1.2, 0.5, 1.7, paint))
+    g.add(block(gx - 0.82, gx + 0.82, gy + 0.3, gy + 1.0, 1.0, 1.5, dark))
+    g.add(frustum((gx, gy - 1.2, 0.6), (gx, gy - 2.4, 0.35), 0.05, 0.05, STEEL, n=4))
+    for sx in (-1, 1):
+        g.add(wheel((gx + sx * 0.95, gy, 0.42), 0.42, 0.25, wheels, n=8))
+    g.add(block(1.25, gx - 0.8, -1.25, -1.17, 0.0, 0.05, RUBBER))
+    return g
+
+
+def fire_can_mount(paint=OLIVE, dark=OLIVE_DARK):
+    """The antenna's turntable and the yoke that holds the dish (pivot at the turntable's
+    centre, on the pedestal)."""
+    g = Geo()
+    g.add(frustum((0, 0, 0), (0, 0, 0.22), 0.5, 0.5, dark, n=10))
+    g.add(block(-1.0, 1.0, -0.2, 0.2, 0.22, 0.38, paint))
+    for sx in (-1, 1):
+        g.add(block(sx * 0.95 - 0.07, sx * 0.95 + 0.07, -0.14, 0.14, 0.38, 1.2, paint))
+    # The receiver box behind the dish.
+    g.add(block(-0.3, 0.3, -0.75, -0.25, 0.22, 0.75, dark))
+    return g
+
+
+def fire_can_dish(paint=OLIVE, steel=STEEL, rim=1.0):
+    """The 1.6 m paraboloid on its trunnions, facing +y (pivot at the trunnions), its feed horn
+    out on the axis on a strut, and the counterweight behind; `rim` < 1 a dented, torn one."""
+    g = Geo()
+    radius, depth, n = 0.8, 0.34, 12
+    rings = []
+    for k in range(4):
+        r = radius * (0.12 + 0.88 * k / 3)
+        y = 0.16 - depth * (1 - (r / radius) ** 2)
+        rr = r * (rim if k == 3 else 1.0)
+        rings.append([(rr * math.cos(2 * math.pi * a / n), y, rr * math.sin(2 * math.pi * a / n)) for a in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(n):
+            k1 = (k + 1) % n
+            g.face2([a[k], a[k1], b[k1], b[k]], paint)
+    g.face2(list(reversed(rings[0])), paint)
+    # The trunnions out to the yoke, the hub behind the dish and the counterweight.
+    g.add(frustum((-0.92, 0, 0), (0.92, 0, 0), 0.06, 0.06, steel, n=6))
+    g.add(frustum((0, -0.18, 0), (0, -0.5, 0), 0.14, 0.12, steel, n=8))
+    g.add(block(-0.18, 0.18, -0.75, -0.5, -0.18, 0.18, steel))
+    # The feed: a strut from the vertex out to the horn at the focus.
+    focus = 0.16 - depth + radius * radius / (4 * depth)
+    g.add(frustum((0, -0.17, 0), (0, focus, 0), 0.025, 0.025, steel, n=4))
+    g.add(frustum((0, focus - 0.06, 0), (0, focus + 0.04, 0), 0.05, 0.08, steel, n=6))
+    return g
+
+
+def fire_can():
+    root, lod0, lod1 = levels(FIRE_CAN, 16000)
+    intact = mesh_obj("aaa_153_lod0_s1v0", fire_can_van(), lod0)
+    mount = part("aaa_153_lod0_s1v0_part1", fire_can_mount(), intact, (0, 1.2, 3.35), TURRET_SLOT, 0)
+    part("aaa_153_lod0_s1v0_part2", fire_can_dish(), mount, (0, 0, 1.15), GUN_SLOT, 1)
+    # The wreck: the van burnt out and settled on a burst tyre, the mount knocked askew and the
+    # torn dish thrown down beside it.
+    w = fire_can_van(BURNT, BURNT, BURNT).rotated_x(0.03).rotated_z(0.02)
+    w.add(moved(fire_can_mount(BURNT, BURNT).recolour(BURNT).rotated_z(0.7), (0, 1.2, 3.3)))
+    dish = fire_can_dish(BURNT, BURNT, 0.8).recolour(BURNT)
+    w.add(moved(dish.rotated_x(1.25).rotated_z(2.2), (-2.6, 2.0, 0.55)))
+    mesh_obj("aaa_153_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_153", [(-1.25, 1.25, -3.2, 3.2, 0.3, 3.1), (-0.9, 0.9, 0.9, 1.6, 3.1, 5.3), (3.4, 5.0, -2.4, 0.0, 0.2, 1.7)])
+
+
 def era_units():
-    """The eras' units (models 144 to 152)."""
+    """The eras' units (models 144 to 153)."""
     ks19()
     m163()
     hawk_launcher()
@@ -2671,6 +2772,7 @@ def era_units():
     t72()
     m48()
     m113()
+    fire_can()
 
 
 def levels(index, near, far_level=True):

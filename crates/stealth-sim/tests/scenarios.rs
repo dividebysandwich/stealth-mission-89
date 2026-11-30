@@ -2036,6 +2036,75 @@ fn flak_leads_a_moving_target() {
     assert!(median < 80.0, "median miss {median:.0} m of {misses:?}");
 }
 
+/// A KS-19 battery fires on its Fire Can's track: by night as by day, its bursts close round a
+/// crossing target. With the radar destroyed the guns lay by eye: only by day, far wider.
+#[test]
+fn fire_can_lays_the_ks19s() {
+    // Median burst miss (m) and the bursts, the Fire Can's RWR emitter while it tracks.
+    let duel = |radar_up: bool, light: u8| {
+        let d = data();
+        let (m, mut sim) = aaa_mission(d);
+        let (x, y) = sandbox(&mut sim, &m);
+        sim.set_visual_light(Some(light));
+        let unit = |kind, dx: i32, dy: i32| aaa::GroundUnit {
+            kind,
+            x: x + dx,
+            y: y + dy,
+            destroyed: kind == aaa::GroundKind::FireCan && !radar_up,
+            tracking: false,
+            aim_az: 0.0,
+            aim_el: 0.0,
+            burst: 0,
+            cooldown: 0,
+            rounds: 0,
+            fine: None,
+            gone: false,
+            cut: 0,
+        };
+        let ks19 = aaa::GroundKind::Ks19;
+        *sim.units_mut() = vec![
+            unit(ks19, -4, 0),
+            unit(ks19, 4, 0),
+            unit(ks19, 0, -4),
+            unit(ks19, 0, 4),
+            unit(aaa::GroundKind::FireCan, 12, 3),
+        ];
+        let mut misses = Vec::new();
+        let mut emitting = false;
+        // Flying east at 15 map units a second (234 m/s), 8000 ft, 5 km north of the guns.
+        for f in 0..15 * 40 {
+            let px = x - 300 + f;
+            let p = player_at(px, y - 320, 8000, 0x4000, 450);
+            for e in sim.step(&p, 15) {
+                if let SimEvent::Flak { x: bx, y: by, alt, heavy: true } = e {
+                    let dx = (bx - px) as f64 * 15.625;
+                    let dy = (by - (y - 320)) as f64 * 15.625;
+                    let dz = (alt - 8000) as f64 * 0.3048;
+                    misses.push((dx * dx + dy * dy + dz * dz).sqrt());
+                }
+            }
+            emitting |= sim
+                .emitters()
+                .iter()
+                .any(|e| e.source == stealth_sim::EmitterSource::Gun(4) && e.tracking);
+        }
+        misses.sort_by(f64::total_cmp);
+        let median = misses.get(misses.len() / 2).copied().unwrap_or(f64::MAX);
+        (median, misses.len(), emitting)
+    };
+    let (laid, n, emitting) = duel(true, 255);
+    let (by_eye, n_eye, _) = duel(false, 255);
+    eprintln!("laid {laid:.0} m ({n}), by eye {by_eye:.0} m ({n_eye})");
+    assert!(n > 10 && n_eye > 10, "{n}, {n_eye} bursts");
+    assert!(emitting, "the Fire Can never showed tracking on the RWR");
+    assert!(laid < 100.0, "laid on the radar's track, median miss {laid:.0} m");
+    assert!(by_eye > laid * 3.0, "by eye {by_eye:.0} m, laid {laid:.0} m");
+    // A moonless night: the radar still lays them; without it the crews see nothing.
+    let (night, n_night, _) = duel(true, 0);
+    assert!(n_night > 10 && night < 100.0, "night: {n_night} bursts, median {night:.0} m");
+    assert_eq!(duel(false, 0).1, 0, "laid by eye in the dark");
+}
+
 /// The recon cue: range and aim against the limit for the locked photo target, the step the
 /// camera still needs, and gone once the target is photographed.
 #[test]

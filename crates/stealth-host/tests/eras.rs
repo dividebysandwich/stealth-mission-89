@@ -4,15 +4,18 @@
 use stealth_campaign::CampaignSetup;
 use stealth_host::{Host, Rules, theater};
 use stealth_mission::{Era, Years};
+use stealth_sim::aaa::GroundKind;
 use stealth_sim::types::fflags;
 
 /// What flew and stood in a campaign: aircraft ids, air defence units by side, Phalanx mounts,
-/// armour by side (`GroundKind::name`s).
+/// armour by side (`GroundKind::name`s); at its start, the KS-19s and those with a Fire Can to
+/// lay them.
 struct Fielded {
     flown: Vec<String>,
     ad: Vec<(bool, String)>,
     ciws: usize,
     armour: Vec<(bool, String)>,
+    ks19: (usize, usize),
 }
 
 /// Runs `minutes` of a campaign in `era` and returns what flew and stood.
@@ -36,6 +39,15 @@ fn run(code: &str, era: Era, minutes: usize) -> Fielded {
     assert_eq!(host.state.roster.is_some(), !era.is_native());
     let mut sim = host.new_sim(&sim_data);
     host.begin(&mut sim);
+    let ks19: Vec<usize> =
+        (0..sim.units().len()).filter(|&k| sim.units()[k].kind == GroundKind::Ks19).collect();
+    let laid = ks19
+        .iter()
+        .filter(|&&k| {
+            let same = |r: usize| sim.aaa_blue(r) == sim.aaa_blue(k);
+            stealth_sim::aaa::fire_can_of(sim.units(), k, same).is_some()
+        })
+        .count();
     let planes = &data.tables.planes;
     let mut flown = Vec::new();
     for frame in 0..15 * 60 * minutes {
@@ -69,7 +81,7 @@ fn run(code: &str, era: Era, minutes: usize) -> Fielded {
             }
         }
     }
-    Fielded { flown, ad, ciws: sim.naval().mounts.len(), armour }
+    Fielded { flown, ad, ciws: sim.naval().mounts.len(), armour, ks19: (ks19.len(), laid) }
 }
 
 fn years(id: &str) -> Years {
@@ -78,11 +90,12 @@ fn years(id: &str) -> Years {
 }
 
 /// Vietnam 1972: MiGs, F-4s and A-6s, no AWACS or Phalanx mounts; KS-19 batteries among the
-/// enemy's flak, M163s and Hawk batteries in place of the Gepards and Patriots (no NASAMS);
-/// T-55s and BTR-60s against M48s and M113s.
+/// enemy's flak, each with its Fire Can, M163s and Hawk batteries in place of the Gepards and
+/// Patriots (no NASAMS); T-55s and BTR-60s against M48s and M113s.
 #[test]
 fn vietnam_war_in_its_own_time() {
-    let Fielded { flown, ad, ciws, armour } = run("vietnam", Era::Vietnam, 40);
+    let Fielded { flown, ad, ciws, armour, ks19 } = run("vietnam", Era::Vietnam, 40);
+    assert!(ks19.0 > 0 && ks19.1 == ks19.0, "KS-19s laid by a Fire Can: {} of {}", ks19.1, ks19.0);
     eprintln!("flown {flown:?}\nair defence {ad:?}\narmour {armour:?}");
     for id in &flown {
         assert!(Era::Vietnam.allows(years(id)), "{id} in the Vietnam era");

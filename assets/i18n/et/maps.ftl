@@ -16,6 +16,7 @@ mt-moving = Liikumas
 mt-in-sight = Nähtaval
 mt-enemy-manpads = Vaenlase MANPADS
 mt-enemy-gun = Vaenlase kahur
+mt-enemy-gun-radar = Vaenlase tulejuhtimisradar (suunab õhutõrjekahureid)
 mt-enemy-aircraft = Vaenlase lennuk (radaril)
 mt-enemy-helicopter = Vaenlase helikopter (radaril)
 mt-enemy-ship = Vaenlase laev

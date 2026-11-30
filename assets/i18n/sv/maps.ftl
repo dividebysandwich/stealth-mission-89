@@ -16,6 +16,7 @@ mt-moving = I rörelse
 mt-in-sight = I sikte
 mt-enemy-manpads = Fientlig MANPADS
 mt-enemy-gun = Fientlig kanon
+mt-enemy-gun-radar = Fientlig eldledningsradar (riktar luftvärnskanonerna)
 mt-enemy-aircraft = Fientligt flygplan (på radar)
 mt-enemy-helicopter = Fientlig helikopter (på radar)
 mt-enemy-ship = Fientligt fartyg

@@ -16,6 +16,7 @@ mt-moving = V gibanju
 mt-in-sight = V vidnem polju
 mt-enemy-manpads = Sovražni MANPADS
 mt-enemy-gun = Sovražni top
+mt-enemy-gun-radar = Sovražni radar za vodenje ognja (usmerja protiletalske topove)
 mt-enemy-aircraft = Sovražno letalo (na radarju)
 mt-enemy-helicopter = Sovražni helikopter (na radarju)
 mt-enemy-ship = Sovražna ladja

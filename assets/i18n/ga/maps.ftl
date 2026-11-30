@@ -16,6 +16,7 @@ mt-moving = Ag gluaiseacht
 mt-in-sight = Le feiceáil
 mt-enemy-manpads = MANPADS namhad
 mt-enemy-gun = Gunna namhad
+mt-enemy-gun-radar = Radar stiúrtha tine namhad (stiúrann sé na gunnaí frith-aerárthaí)
 mt-enemy-aircraft = Aerárthach namhad (ar radar)
 mt-enemy-helicopter = Héileacaptar namhad (ar radar)
 mt-enemy-ship = Long namhad

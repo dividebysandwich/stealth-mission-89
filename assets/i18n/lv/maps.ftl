@@ -16,6 +16,7 @@ mt-moving = Kustībā
 mt-in-sight = Redzamības zonā
 mt-enemy-manpads = Ienaidnieka MANPADS
 mt-enemy-gun = Ienaidnieka lielgabals
+mt-enemy-gun-radar = Ienaidnieka uguns vadības radars (vada zenītlielgabalus)
 mt-enemy-aircraft = Ienaidnieka lidmašīna (uz radara)
 mt-enemy-helicopter = Ienaidnieka helikopters (uz radara)
 mt-enemy-ship = Ienaidnieka kuģis

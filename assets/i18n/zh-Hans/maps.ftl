@@ -16,6 +16,7 @@ mt-moving = 移动中
 mt-in-sight = 在视野内
 mt-enemy-manpads = 敌方 MANPADS
 mt-enemy-gun = 敌方火炮
+mt-enemy-gun-radar = 敌方炮瞄雷达（指挥高射炮）
 mt-enemy-aircraft = 敌机（雷达上）
 mt-enemy-helicopter = 敌方直升机（雷达上）
 mt-enemy-ship = 敌方舰船

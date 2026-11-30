@@ -100,7 +100,8 @@ impl crate::aaa::GroundKind {
             K::Gepard => "Gepard",
             K::PatriotLauncher | K::PatriotRadar => "Patriot",
             K::NasamsLauncher | K::NasamsRadar => "Nasams",
-            K::Ks19 => "Ks19",
+            // The KS-19 battery's gun laying radar comes with its guns.
+            K::Ks19 | K::FireCan => "Ks19",
             K::M163 => "M163",
             K::HawkLauncher | K::HawkRadar => "Hawk",
             _ => return None,
@@ -177,6 +178,12 @@ impl Fielder {
     /// The guns of a battery of `kind` for `n` drawn: a KS-19 battery has two more.
     pub fn battery_guns(&self, kind: crate::aaa::GroundKind, n: i32) -> i32 {
         if kind == crate::aaa::GroundKind::Ks19 { crate::aaa::ks19_guns(n) } else { n }
+    }
+
+    /// The radar that lays a battery of `kind`'s guns, beside them: a KS-19 battery's Fire Can.
+    pub fn battery_director(&self, kind: crate::aaa::GroundKind) -> Option<crate::aaa::GroundKind> {
+        use crate::aaa::GroundKind as K;
+        (kind == K::Ks19).then_some(K::FireCan).and_then(|k| self.kind(k))
     }
 }
 

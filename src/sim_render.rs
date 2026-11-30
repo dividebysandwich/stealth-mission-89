@@ -205,6 +205,7 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         K::T72 => AAA_MODELS + 40,
         K::M48 => AAA_MODELS + 41,
         K::M113 => AAA_MODELS + 42,
+        K::FireCan => AAA_MODELS + 43,
         stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
         k => AAA_MODELS + k as i32,
     }

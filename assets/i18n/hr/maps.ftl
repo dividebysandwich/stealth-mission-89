@@ -16,6 +16,7 @@ mt-moving = U pokretu
 mt-in-sight = U vidokrugu
 mt-enemy-manpads = Neprijateljski MANPADS
 mt-enemy-gun = Neprijateljski top
+mt-enemy-gun-radar = Neprijateljski radar za upravljanje paljbom (usmjerava protuzračne topove)
 mt-enemy-aircraft = Neprijateljski zrakoplov (na radaru)
 mt-enemy-helicopter = Neprijateljski helikopter (na radaru)
 mt-enemy-ship = Neprijateljski brod
