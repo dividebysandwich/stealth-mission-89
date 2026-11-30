@@ -1717,10 +1717,21 @@ fn publish(
         Some(v) => (v.lights, v.damage, v.radar_track),
         None => (sim.lights(), d.bits, sim.identification().2 != 0),
     };
+    // With the modern avionics the TRACK light (flashing) and the radar track caution go by
+    // the radar warning receiver: a radar on its scope tracks the aircraft (a gun's fire
+    // control radar too). The classic TRAK count also holds radars that have dropped off the
+    // scope (out of their range, or until its next count), with nothing on it to say whose.
+    let own = sim.crew_view(me).is_none_or(|v| v.owner == me);
+    let (tracked, radar_track) = if mfd.modern && own {
+        let rwr = emitters.list.iter().any(|e| e.tracking);
+        (rwr && sim.frame() & 1 != 0, rwr)
+    } else {
+        (l.trak, radar_track)
+    };
     *warnings = Warnings {
         radar_missile: l.rad,
         ir_missile: l.ir,
-        tracked: l.trak,
+        tracked,
         lock: l.lock,
         radar_track,
         missile_warning: bits & dmg::MW != 0,
