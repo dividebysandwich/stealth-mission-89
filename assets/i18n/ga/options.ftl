@@ -221,6 +221,10 @@ effect-screen-glare = Solas na gréine ar na scáileáin
     .facts =
         Frithchaitear an ghrian agus an spéir i ngloine na scáileán agus tréigeann an pictiúr
         Faoi scáth na scéithe dallraithe, fanann siad soiléir
+effect-dial-glass = Gloine na n-ionstraimí
+    .facts =
+        Lonraíonn an ghrian agus frithchaitear an spéir i ngloine chlúdaigh na n-ionstraimí
+        Ní faoi scáth na scéithe dallraithe
 effect-nvg = Spéaclaí amhairc oíche
     .facts =
         Fairsingíonn solais ghéara ina ha-lóanna, bíonn an pictiúr níos grán sa dorchadas

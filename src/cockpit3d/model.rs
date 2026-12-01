@@ -329,9 +329,8 @@ impl<'a> Spawner<'a> {
             let tris = built
                 .iter()
                 .flat_map(|(_, m, _)| {
-                    m.indices
-                        .chunks_exact(3)
-                        .map(|t| [t[0], t[1], t[2]].map(|i| Vec3::from(m.positions[i as usize])))
+                    let tris = m.indices.as_chunks::<3>().0.iter();
+                    tris.map(|t| t.map(|i| Vec3::from(m.positions[i as usize])))
                 })
                 .collect::<Vec<[Vec3; 3]>>();
             let n = tris.len();

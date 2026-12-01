@@ -27,6 +27,9 @@ pub struct Effects {
     /// The sun and the sky reflected in the screens' glass, washing their pictures out
     /// (cockpit.wgsl `glass`; needs the shadows).
     pub screen_glare: bool,
+    /// The sun glinting and the sky mirrored in the instruments' cover glass (cockpit.wgsl
+    /// `glass`; needs the shadows).
+    pub dial_glass: bool,
     /// Night vision goggles: halos round bright lights, the tube's edge, stronger grain.
     pub nvg: bool,
     /// Rain falls as snow above the freezing level (weather.rs).
@@ -101,7 +104,8 @@ impl Effects {
 pub const PIXEL_BLOCKS: std::ops::RangeInclusive<u32> = 2..=5;
 
 /// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour, the ground's
-/// detail, the cockpit's sky light and occlusion and the sunlight on its screens start off (the reflections only on Android:
+/// detail, the cockpit's sky light and occlusion and the sunlight on its screens and
+/// instrument glass start off (the reflections only on Android:
 /// `REFLECTIONS_OFF`).
 /// Compiled into the world shader mist and cloud shadows cost its GPU (Adreno 750) about 1.4
 /// and 2.4 ms a frame in VR, even with no mist or clouds about; a helicopter's downwash dust
@@ -124,6 +128,7 @@ impl Default for Effects {
             cockpit_sky: !HEAVY_EFFECTS_OFF,
             cockpit_occlusion: !HEAVY_EFFECTS_OFF,
             screen_glare: !HEAVY_EFFECTS_OFF,
+            dial_glass: !HEAVY_EFFECTS_OFF,
             nvg: true,
             snow: true,
             mist: !HEAVY_EFFECTS_OFF,
@@ -157,6 +162,7 @@ pub enum Effect {
     CockpitSky,
     CockpitOcclusion,
     ScreenGlare,
+    DialGlass,
     Nvg,
     Snow,
     Mist,
@@ -178,7 +184,7 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 25] = [
+    pub const ALL: [Effect; 26] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
@@ -186,6 +192,7 @@ impl Effect {
         Effect::CockpitSky,
         Effect::CockpitOcclusion,
         Effect::ScreenGlare,
+        Effect::DialGlass,
         Effect::Nvg,
         Effect::Snow,
         Effect::Mist,
@@ -216,6 +223,7 @@ impl Effect {
             Effect::CockpitSky => "cockpit-sky",
             Effect::CockpitOcclusion => "cockpit-occlusion",
             Effect::ScreenGlare => "screen-glare",
+            Effect::DialGlass => "dial-glass",
             Effect::Nvg => "nvg",
             Effect::Snow => "snow",
             Effect::Mist => "mist",
@@ -261,6 +269,7 @@ impl Effect {
             Effect::CockpitSky => e.cockpit_sky,
             Effect::CockpitOcclusion => e.cockpit_occlusion,
             Effect::ScreenGlare => e.screen_glare,
+            Effect::DialGlass => e.dial_glass,
             Effect::Nvg => e.nvg,
             Effect::Snow => e.snow,
             Effect::Mist => e.mist,
@@ -291,6 +300,7 @@ impl Effect {
             Effect::CockpitSky => e.cockpit_sky = on,
             Effect::CockpitOcclusion => e.cockpit_occlusion = on,
             Effect::ScreenGlare => e.screen_glare = on,
+            Effect::DialGlass => e.dial_glass = on,
             Effect::Nvg => e.nvg = on,
             Effect::Snow => e.snow = on,
             Effect::Mist => e.mist = on,
@@ -330,7 +340,9 @@ impl Effect {
             Effect::CockpitSky | Effect::CockpitOcclusion if !crate::cockpit3d::lighting_on(s) => {
                 Some(t!("options-needs-cockpit-lighting"))
             }
-            Effect::ScreenGlare if !s.shadows => Some(t!("options-needs-shadows")),
+            Effect::ScreenGlare | Effect::DialGlass if !s.shadows => {
+                Some(t!("options-needs-shadows"))
+            }
             _ => None,
         }
     }

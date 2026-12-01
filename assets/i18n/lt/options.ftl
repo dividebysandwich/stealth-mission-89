@@ -221,6 +221,10 @@ effect-screen-glare = Saulės šviesa ekranuose
     .facts =
         Saulė ir dangus atsispindi ekranų stikle ir išblukina vaizdą
         Pavėsyje, po skydeliu nuo akinimo, jie lieka aiškūs
+effect-dial-glass = Prietaisų stiklas
+    .facts =
+        Saulė žybsi ir dangus atsispindi prietaisų dengiamajame stikle
+        Ne skydelio nuo akinimo šešėlyje
 effect-nvg = Naktinio matymo akiniai
     .facts =
         Ryškios šviesos išsiplečia į aureoles, vaizdas tamsoje grūdėtesnis

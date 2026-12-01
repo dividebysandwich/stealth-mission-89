@@ -221,6 +221,10 @@ effect-screen-glare = Päikesevalgus ekraanidel
     .facts =
         Päike ja taevas peegelduvad ekraanide klaasis ja pleegitavad pildi
         Varjus, päikesevarju all, jäävad need selgeks
+effect-dial-glass = Mõõteriistade klaas
+    .facts =
+        Päike helgib ja taevas peegeldub mõõteriistade kaaneklaasis
+        Mitte päikesevarju all varjus
 effect-nvg = Öönägemisprillid
     .facts =
         Eredad tuled paisuvad halodeks, pilt on pimedas teralisem

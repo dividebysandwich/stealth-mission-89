@@ -76,6 +76,7 @@ fm-effect-cockpit-night = 座舱夜间照明
 fm-effect-cockpit-sky = 座舱天空光
 fm-effect-cockpit-occlusion = 座舱环境光遮蔽
 fm-effect-screen-glare = 屏幕上的阳光
+fm-effect-dial-glass = 仪表玻璃
 fm-effect-nvg = 夜视镜效果
 fm-effect-snow = 雪
 fm-effect-mist = 地面薄雾

@@ -77,6 +77,7 @@ fm-effect-cockpit-night = KABĪNES NAKTS GAISMA
 fm-effect-cockpit-sky = DEBESS GAISMA KABĪNĒ
 fm-effect-cockpit-occlusion = AIZSEGUMS KABĪNĒ
 fm-effect-screen-glare = SAULE UZ EKRĀNIEM
+fm-effect-dial-glass = INSTRUMENTU STIKLS
 fm-effect-nvg = BRIĻĻU EFEKTS
 fm-effect-snow = SNIEGS
 fm-effect-mist = ZEMES MIGLA

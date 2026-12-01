@@ -221,6 +221,10 @@ effect-screen-glare = Sollys på skærmene
     .facts =
         Solen og himlen spejler sig i skærmenes glas og bleger billedet
         Uden for solen, under blændskærmen, forbliver de klare
+effect-dial-glass = Instrumentglas
+    .facts =
+        Solen glimter, og himlen spejler sig i instrumenternes dækglas
+        Ikke i blændskærmens skygge
 effect-nvg = Nattesynsbriller
     .facts =
         Kraftige lys svulmer til glorier, billedet bliver mere kornet i mørke

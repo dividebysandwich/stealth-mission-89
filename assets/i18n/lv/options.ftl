@@ -221,6 +221,10 @@ effect-screen-glare = Saules gaisma uz ekrāniem
     .facts =
         Saule un debesis atspīd ekrānu stiklā un izbalina attēlu
         Ēnā, zem pretapžilbināšanas vairoga, tie paliek skaidri
+effect-dial-glass = Instrumentu stikls
+    .facts =
+        Saule atmirdz un debesis atspīd instrumentu segstiklā
+        Ne pretapžilbināšanas vairoga ēnā
 effect-nvg = Nakts redzamības brilles
     .facts =
         Spilgtas gaismas pārvēršas oreolos, attēls tumsā kļūst graudaināks

@@ -77,6 +77,7 @@ fm-effect-cockpit-night = PILÓTAFÜLKE ÉJSZAKAI FÉNY
 fm-effect-cockpit-sky = ÉGBOLT FÉNYE A FÜLKÉBEN
 fm-effect-cockpit-occlusion = TAKARÁS A FÜLKÉBEN
 fm-effect-screen-glare = NAPFÉNY A KIJELZŐKÖN
+fm-effect-dial-glass = MŰSZERÜVEG
 fm-effect-nvg = SZEMÜVEG-HATÁS
 fm-effect-snow = HÓ
 fm-effect-mist = TALAJKÖD

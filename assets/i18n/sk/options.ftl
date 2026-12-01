@@ -221,6 +221,10 @@ effect-screen-glare = Slnečné svetlo na obrazovkách
     .facts =
         Slnko a obloha sa odrážajú v skle obrazoviek a vyblednú ich obraz
         V tieni clony palubnej dosky zostanú čitateľné
+effect-dial-glass = Sklo prístrojov
+    .facts =
+        Slnko sa ligoce a obloha sa odráža v krycom skle prístrojov
+        Nie v tieni clony palubnej dosky
 effect-nvg = Okuliare nočného videnia
     .facts =
         Jasné svetlá sa rozlievajú do svätožiar, obraz je v tme zrnitejší

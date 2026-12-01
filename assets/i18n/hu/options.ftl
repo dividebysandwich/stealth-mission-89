@@ -221,6 +221,10 @@ effect-screen-glare = Napfény a kijelzőkön
     .facts =
         A nap és az ég tükröződik a kijelzők üvegén, és kifakítja a képet
         Árnyékban, az ellenző alatt tiszták maradnak
+effect-dial-glass = Műszerüveg
+    .facts =
+        A nap megcsillan, és az ég tükröződik a műszerek fedőüvegén
+        Az ellenző árnyékában nem
 effect-nvg = Éjjellátó szemüveg
     .facts =
         Az erős fények glóriává dagadnak, a kép szemcsésebb sötétben

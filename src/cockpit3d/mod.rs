@@ -624,6 +624,8 @@ fn sync_shading(
         match m.extension.screen {
             Some(ScreenKind::Lcd) if settings.effects.screen_glare => Some(GlassKind::Lcd),
             Some(ScreenKind::Tube) if settings.effects.screen_glare => Some(GlassKind::Tube),
+            // The instrument atlas: the dials' cover glass.
+            _ if m.extension.glow_twin && settings.effects.dial_glass => Some(GlassKind::Dial),
             _ => None,
         }
     };

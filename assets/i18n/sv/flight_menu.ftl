@@ -77,6 +77,7 @@ fm-effect-cockpit-night = COCKPITLJUS NATT
 fm-effect-cockpit-sky = HIMMELSLJUS I COCKPIT
 fm-effect-cockpit-occlusion = OCKLUSION I COCKPIT
 fm-effect-screen-glare = SOLLJUS PÅ SKÄRMARNA
+fm-effect-dial-glass = INSTRUMENTGLAS
 fm-effect-nvg = KIKAREFFEKT
 fm-effect-snow = SNÖ
 fm-effect-mist = MARKDIMMA

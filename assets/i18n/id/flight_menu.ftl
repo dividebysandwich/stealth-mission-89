@@ -77,6 +77,7 @@ fm-effect-cockpit-night = LAMPU MALAM KOKPIT
 fm-effect-cockpit-sky = CAHAYA LANGIT DI KOKPIT
 fm-effect-cockpit-occlusion = OKLUSI KOKPIT
 fm-effect-screen-glare = MATAHARI DI LAYAR
+fm-effect-dial-glass = KACA INSTRUMEN
 fm-effect-nvg = EFEK KACAMATA
 fm-effect-snow = SALJU
 fm-effect-mist = KABUT TANAH

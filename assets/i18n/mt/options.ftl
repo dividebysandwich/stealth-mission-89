@@ -221,6 +221,10 @@ effect-screen-glare = Dawl tax-xemx fuq l-iskrins
     .facts =
         Ix-xemx u s-sema jirriflettu fil-ħġieġ tal-iskrins u jbahhtu l-istampa
         Fid-dell, taħt it-tarka tad-dija, jibqgħu ċari
+effect-dial-glass = Ħġieġ tal-istrumenti
+    .facts =
+        Ix-xemx tleqq u s-sema jirrifletti fil-ħġieġ tal-istrumenti
+        Mhux fid-dell tat-tarka tad-dija
 effect-nvg = Nuċċalijiet tal-vista bil-lejl
     .facts =
         Id-dwal qawwija jinfirxu f'halos, l-immaġni tkun aktar granulari fid-dlam

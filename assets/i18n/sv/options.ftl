@@ -221,6 +221,10 @@ effect-screen-glare = Solljus på skärmarna
     .facts =
         Solen och himlen speglas i skärmarnas glas och bleker bilden
         I skuggan under bländskyddet förblir de klara
+effect-dial-glass = Instrumentglas
+    .facts =
+        Solen glimmar och himlen speglas i instrumentens täckglas
+        Inte i bländskyddets skugga
 effect-nvg = Nattkikare
     .facts =
         Starka ljus sväller till ljushalos, bilden blir kornigare i mörker

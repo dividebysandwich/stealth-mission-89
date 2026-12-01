@@ -221,6 +221,10 @@ effect-screen-glare = Sinar matahari di layar
     .facts =
         Matahari dan langit terpantul di kaca layar dan memudarkan gambarnya
         Di tempat teduh, di bawah pelindung silau, layar tetap jelas
+effect-dial-glass = Kaca instrumen
+    .facts =
+        Matahari berkilau dan langit terpantul di kaca penutup instrumen
+        Tidak di bawah bayangan pelindung silau
 effect-nvg = Kacamata penglihatan malam
     .facts =
         Cahaya terang melebar menjadi lingkaran cahaya, gambar lebih berbintik dalam gelap

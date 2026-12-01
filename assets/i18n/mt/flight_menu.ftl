@@ -77,6 +77,7 @@ fm-effect-cockpit-night = DAWL TAL-LEJL TAL-KOKPIT
 fm-effect-cockpit-sky = DAWL TAS-SEMA FIL-COCKPIT
 fm-effect-cockpit-occlusion = OKKLUŻJONI FIL-COCKPIT
 fm-effect-screen-glare = XEMX FUQ L-ISKRINS
+fm-effect-dial-glass = ĦĠIEĠ TAL-ISTRUMENTI
 fm-effect-nvg = EFFETT TAN-NUĊĊALIJIET
 fm-effect-snow = BORRA
 fm-effect-mist = ĊPAR MAL-ART

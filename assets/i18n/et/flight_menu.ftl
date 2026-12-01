@@ -77,6 +77,7 @@ fm-effect-cockpit-night = KABIINI ÖÖVALGUS
 fm-effect-cockpit-sky = TAEVAVALGUS KOKPITIS
 fm-effect-cockpit-occlusion = VARJESTUS KOKPITIS
 fm-effect-screen-glare = PÄIKE EKRAANIDEL
+fm-effect-dial-glass = MÕÕTERIISTADE KLAAS
 fm-effect-nvg = PRILLIDE EFEKT
 fm-effect-snow = LUMI
 fm-effect-mist = MAAUDU

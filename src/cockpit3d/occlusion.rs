@@ -196,8 +196,8 @@ pub fn sky_visibility(bvh: &Bvh, positions: &[[f32; 3]], normals: &[[f32; 3]]) -
 
 /// The visibility summed over a mesh's triangles by their area, and their area.
 pub fn visible_sum(positions: &[[f32; 3]], indices: &[u32], visible: &[f32]) -> (f32, f32) {
-    indices.chunks_exact(3).fold((0.0, 0.0), |(sum, area), t| {
-        let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(positions[i as usize]));
+    indices.as_chunks::<3>().0.iter().fold((0.0, 0.0), |(sum, area), t| {
+        let [a, b, c] = t.map(|i| Vec3::from(positions[i as usize]));
         let s = (b - a).cross(c - a).length() / 2.0;
         let mean = t.iter().map(|&i| visible[i as usize]).sum::<f32>() / 3.0;
         (sum + s * mean, area + s)

@@ -327,6 +327,7 @@ impl Page {
                     Effect(E::CockpitSky),
                     Effect(E::CockpitOcclusion),
                     Effect(E::ScreenGlare),
+                    Effect(E::DialGlass),
                     Effect(E::Nvg),
                     Effect(E::Snow),
                     Effect(E::Mist),

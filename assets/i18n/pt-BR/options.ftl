@@ -221,6 +221,10 @@ effect-screen-glare = Luz do sol nas telas
     .facts =
         O sol e o céu se refletem no vidro das telas e desbotam a imagem
         À sombra da pala, elas continuam nítidas
+effect-dial-glass = Vidro dos instrumentos
+    .facts =
+        O sol brilha e o céu se reflete no vidro dos instrumentos
+        Não à sombra da pala
 effect-nvg = Óculos de visão noturna
     .facts =
         Luzes fortes viram halos, a imagem fica mais granulada no escuro

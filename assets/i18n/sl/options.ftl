@@ -221,6 +221,10 @@ effect-screen-glare = Sončna svetloba na zaslonih
     .facts =
         Sonce in nebo se zrcalita v steklu zaslonov in izpereta sliko
         V senci senčnika ostanejo jasni
+effect-dial-glass = Steklo instrumentov
+    .facts =
+        Sonce se blešči in nebo se zrcali v pokrovnem steklu instrumentov
+        Ne v senci senčnika
 effect-nvg = Očala za nočno gledanje
     .facts =
         Močne luči se razlijejo v svetlobne kroge, slika je v temi zrnatejša

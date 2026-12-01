@@ -221,6 +221,10 @@ effect-screen-glare = Lumina soarelui pe ecrane
     .facts =
         Soarele și cerul se reflectă în sticla ecranelor și decolorează imaginea
         La umbră, sub parasolar, rămân clare
+effect-dial-glass = Sticla instrumentelor
+    .facts =
+        Soarele sclipește și cerul se reflectă în sticla instrumentelor
+        Nu în umbra parasolarului
 effect-nvg = Ochelari de vedere nocturnă
     .facts =
         Luminile puternice se revarsă în aureole, imaginea este mai granulată în întuneric

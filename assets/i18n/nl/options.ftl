@@ -221,6 +221,10 @@ effect-screen-glare = Zonlicht op de schermen
     .facts =
         Zon en hemel spiegelen in het glas van de schermen en verbleken het beeld
         In de schaduw van de zonnekap blijven ze helder
+effect-dial-glass = Instrumentglas
+    .facts =
+        De zon glinstert en de hemel spiegelt in het afdekglas van de instrumenten
+        Niet in de schaduw van de zonnekap
 effect-nvg = Nachtzichtbril
     .facts =
         Felle lichten lopen uit tot halo's, het beeld korrelt meer in het donker

@@ -221,6 +221,10 @@ effect-screen-glare = Słońce na ekranach
     .facts =
         Słońce i niebo odbijają się w szkle ekranów i wybielają obraz
         W cieniu osłony przeciwodblaskowej pozostają czytelne
+effect-dial-glass = Szkło przyrządów
+    .facts =
+        Słońce błyszczy, a niebo odbija się w szkle przyrządów
+        Nie w cieniu osłony przeciwodblaskowej
 effect-nvg = Gogle noktowizyjne
     .facts =
         Jasne światła rozlewają się w halo, obraz bardziej ziarnisty w ciemności

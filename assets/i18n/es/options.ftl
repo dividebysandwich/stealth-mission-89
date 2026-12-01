@@ -221,6 +221,10 @@ effect-screen-glare = Luz solar en las pantallas
     .facts =
         El sol y el cielo se reflejan en el cristal de las pantallas y desvaen la imagen
         A la sombra de la visera se ven nítidas
+effect-dial-glass = Cristal de los instrumentos
+    .facts =
+        El sol destella y el cielo se refleja en el cristal de los instrumentos
+        No a la sombra de la visera
 effect-nvg = Gafas de visión nocturna
     .facts =
         Las luces intensas se expanden en halos, la imagen granula más en la oscuridad

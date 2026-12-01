@@ -253,6 +253,10 @@ effect-screen-glare = Sunlight on the screens
     .facts =
         The sun and the sky reflect in the screens' glass and wash their pictures out
         Out of the sun, under the glare shield, they stay clear
+effect-dial-glass = Instrument glass
+    .facts =
+        The sun glints and the sky reflects in the instruments' cover glass
+        Not in the shade of the glare shield
 effect-nvg = Night vision goggles
     .facts =
         Bright lights bloom into halos, the picture grains more in the dark

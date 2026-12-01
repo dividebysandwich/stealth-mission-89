@@ -77,6 +77,7 @@ fm-effect-cockpit-night = 조종석 야간 조명
 fm-effect-cockpit-sky = 조종석 하늘빛
 fm-effect-cockpit-occlusion = 조종석 차폐
 fm-effect-screen-glare = 화면의 햇빛
+fm-effect-dial-glass = 계기 유리
 fm-effect-nvg = 고글 효과
 fm-effect-snow = 눈
 fm-effect-mist = 지면 안개

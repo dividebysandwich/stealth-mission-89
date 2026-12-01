@@ -77,6 +77,7 @@ fm-effect-cockpit-night = COCKPITLICHT BIJ NACHT
 fm-effect-cockpit-sky = HEMELLICHT IN DE COCKPIT
 fm-effect-cockpit-occlusion = COCKPITOCCLUSIE
 fm-effect-screen-glare = ZONLICHT OP DE SCHERMEN
+fm-effect-dial-glass = INSTRUMENTGLAS
 fm-effect-nvg = NACHTZICHTEFFECT
 fm-effect-snow = SNEEUW
 fm-effect-mist = GRONDMIST

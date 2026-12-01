@@ -221,6 +221,10 @@ effect-screen-glare = Sonnenlicht auf den Bildschirmen
     .facts =
         Sonne und Himmel spiegeln sich im Glas der Bildschirme und bleichen das Bild aus
         Im Schatten der Blendschutzhaube bleiben sie klar
+effect-dial-glass = Instrumentenglas
+    .facts =
+        Die Sonne glänzt und der Himmel spiegelt sich im Deckglas der Instrumente
+        Nicht im Schatten der Blendschutzhaube
 effect-nvg = Nachtsichtgerät
     .facts =
         Helle Lichter blühen zu Lichthöfen auf, das Bild körnt im Dunkeln stärker

@@ -77,6 +77,7 @@ fm-effect-cockpit-night = NOČNÉ SVETLO KABÍNY
 fm-effect-cockpit-sky = SVETLO OBLOHY V KABÍNE
 fm-effect-cockpit-occlusion = ZATIENENIE V KABÍNE
 fm-effect-screen-glare = SLNKO NA OBRAZOVKÁCH
+fm-effect-dial-glass = SKLO PRÍSTROJOV
 fm-effect-nvg = EFEKT OKULIAROV
 fm-effect-snow = SNEH
 fm-effect-mist = PRÍZEMNÁ HMLA

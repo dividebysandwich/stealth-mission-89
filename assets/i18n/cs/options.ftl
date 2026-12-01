@@ -221,6 +221,10 @@ effect-screen-glare = Sluneční světlo na obrazovkách
     .facts =
         Slunce a obloha se odrážejí ve skle obrazovek a vybledí jejich obraz
         Mimo slunce, pod clonou palubní desky, zůstanou čitelné
+effect-dial-glass = Sklo přístrojů
+    .facts =
+        Slunce se blyští a obloha se odráží v krycím skle přístrojů
+        Ne ve stínu clony palubní desky
 effect-nvg = Brýle pro noční vidění
     .facts =
         Jasná světla se rozlévají v svatozáře, obraz je v tmě zrnitější

@@ -77,6 +77,7 @@ fm-effect-cockpit-night = LUCE NOTTURNA DELLA CABINA
 fm-effect-cockpit-sky = LUCE DEL CIELO ABITACOLO
 fm-effect-cockpit-occlusion = OCCLUSIONE ABITACOLO
 fm-effect-screen-glare = SOLE SUGLI SCHERMI
+fm-effect-dial-glass = VETRO STRUMENTI
 fm-effect-nvg = EFFETTO VISORI
 fm-effect-snow = NEVE
 fm-effect-mist = FOSCHIA AL SUOLO

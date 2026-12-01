@@ -222,6 +222,10 @@ effect-screen-glare = Soleil sur les écrans
     .facts =
         Le soleil et le ciel se reflètent dans le verre des écrans et en délavent l'image
         À l'ombre de l'auvent, ils restent nets
+effect-dial-glass = Verre des instruments
+    .facts =
+        Le soleil scintille et le ciel se reflète dans le verre des instruments
+        Pas à l'ombre de l'auvent
 effect-nvg = Jumelles de vision nocturne
     .facts =
         Les lumières vives forment des halos, l'image est plus granuleuse dans l'obscurité

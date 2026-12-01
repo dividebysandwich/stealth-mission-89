@@ -221,6 +221,10 @@ effect-screen-glare = Luce del sole sugli schermi
     .facts =
         Il sole e il cielo si riflettono nel vetro degli schermi e ne sbiadiscono l'immagine
         All'ombra della visiera restano nitidi
+effect-dial-glass = Vetro degli strumenti
+    .facts =
+        Il sole luccica e il cielo si riflette nel vetro degli strumenti
+        Non all'ombra della visiera
 effect-nvg = Visori notturni
     .facts =
         Le luci intense si espandono in aloni, l'immagine ha più grana al buio

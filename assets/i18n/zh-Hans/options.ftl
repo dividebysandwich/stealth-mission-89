@@ -219,6 +219,10 @@ effect-screen-glare = 屏幕上的阳光
     .facts =
         阳光和天空映在屏幕玻璃上，使画面发白
         在遮光罩下的阴影中画面依然清晰
+effect-dial-glass = 仪表玻璃
+    .facts =
+        阳光在仪表盖玻璃上闪烁，天空映在其中
+        遮光罩的阴影下没有
 effect-nvg = 夜视镜
     .facts =
         强光会晕成光圈，黑暗中画面噪点更多

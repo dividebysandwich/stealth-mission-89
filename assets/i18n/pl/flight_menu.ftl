@@ -77,6 +77,7 @@ fm-effect-cockpit-night = NOCNE ŚWIATŁO KOKPITU
 fm-effect-cockpit-sky = ŚWIATŁO NIEBA W KOKPICIE
 fm-effect-cockpit-occlusion = OKLUZJA W KOKPICIE
 fm-effect-screen-glare = SŁOŃCE NA EKRANACH
+fm-effect-dial-glass = SZKŁO PRZYRZĄDÓW
 fm-effect-nvg = EFEKT GOGLI
 fm-effect-snow = ŚNIEG
 fm-effect-mist = MGŁA PRZY ZIEMI

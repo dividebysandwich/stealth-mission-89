@@ -188,8 +188,8 @@ fn sky_seen(even: vec3<f32>, towards: vec3<f32>) -> vec3<f32> {
 // glancing angle, and the sun's glint where it is not in the shade.
 const GLASS_HAZE = array<f32, 4>(0.0, 0.008, 0.015, 0.0);
 // The glass's reflectance face on: a flat panel's anti-reflection coated, a tube's face plate
-// less so, an instrument's plain cover glass.
-const GLASS_F0 = array<f32, 4>(0.0, 0.006, 0.015, 0.04);
+// less so, an instrument's anti-glare cover glass.
+const GLASS_F0 = array<f32, 4>(0.0, 0.006, 0.015, 0.02);
 const GLASS_ROUGHNESS: f32 = 0.15;
 fn glass(world: vec4<f32>, world_normal: vec3<f32>, is_front: bool, frag: vec4<f32>) -> vec3<f32> {
     var haze_of = GLASS_HAZE;

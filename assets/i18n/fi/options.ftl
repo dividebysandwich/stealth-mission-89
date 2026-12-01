@@ -221,6 +221,10 @@ effect-screen-glare = Auringonvalo näytöillä
     .facts =
         Aurinko ja taivas heijastuvat näyttöjen lasista ja haalistavat kuvan
         Varjossa, häikäisysuojan alla, ne pysyvät selkeinä
+effect-dial-glass = Mittarilasi
+    .facts =
+        Aurinko kiiltää ja taivas heijastuu mittareiden suojalasista
+        Ei häikäisysuojan varjossa
 effect-nvg = Yönäkölasit
     .facts =
         Kirkkaat valot turpoavat sädekehiksi, kuva rakeistuu enemmän pimeässä
