@@ -400,7 +400,11 @@ fn update_sun(
             // A little light at night.
             None => LUX_PER_UNIT * (0.15 + 0.85 * daylight) * daylight.max(0.05),
         },
-        Color::linear_rgb(1.0, 0.97, 0.9),
+        {
+            // The sun reddens as it gets low (without the moving sun: the noon colour).
+            let c = if celestial.on { sun_colour(celestial.sun.y) } else { SUN_NOON };
+            Color::linear_rgb(c.x, c.y, c.z)
+        },
     );
     let moon_light = (
         moon_dir,
@@ -434,8 +438,10 @@ fn update_sun(
             state.shadow_bounds = Vec4::from_array(b);
         }
     }
-    // Cockpit ambient: palette-independent, dim at night (the instrument lights take over).
-    ambient.color = Color::linear_rgb(0.8, 0.85, 1.0);
+    // Cockpit ambient: dim at night (the instrument lights take over), in the sky's colour
+    // (warm at sunset), greyer under an overcast.
+    let sky_colour = sky_ambient(&palette, cockpit_shade);
+    ambient.color = Color::linear_rgb(sky_colour.x, sky_colour.y, sky_colour.z);
     // Lightning lights the cockpit too.
     let flash = 6000.0 * weather.flash;
     ambient.brightness = match balance {
@@ -451,11 +457,56 @@ fn update_sun(
     // So does a combat flash near the aircraft, in its colour (flashes.rs).
     if let Some((.., colour, _)) = bursts.light.filter(|_| bursts.cockpit > 0.0) {
         let burst = 6000.0 * bursts.cockpit * (1.0 - 0.7 * daylight.clamp(0.0, 1.0));
-        let base = Vec3::new(0.8, 0.85, 1.0) * ambient.brightness;
+        let base = sky_colour * ambient.brightness;
         ambient.brightness += burst;
         let c = (base + colour * burst) / ambient.brightness.max(1e-3);
         ambient.color = Color::linear_rgb(c.x, c.y, c.z);
     }
+}
+
+/// The cockpit sun's colour high up, a few degrees up (`SUN_LOW_SIN`) and at the horizon
+/// (linear): it reddens through more air.
+const SUN_NOON: Vec3 = Vec3::new(1.0, 0.97, 0.9);
+const SUN_LOW: Vec3 = Vec3::new(1.0, 0.8, 0.55);
+const SUN_HORIZON: Vec3 = Vec3::new(1.0, 0.55, 0.3);
+/// The sines of the sun's elevation where it is `SUN_LOW`'s colour (10°) and from where it is
+/// the noon's (30°).
+const SUN_LOW_SIN: f32 = 0.17;
+const SUN_HIGH_SIN: f32 = 0.5;
+
+/// The cockpit sun's colour at an elevation's sine.
+fn sun_colour(sin_el: f32) -> Vec3 {
+    if sin_el < SUN_LOW_SIN {
+        SUN_HORIZON.lerp(SUN_LOW, (sin_el / SUN_LOW_SIN).clamp(0.0, 1.0))
+    } else {
+        let t = ((sin_el - SUN_LOW_SIN) / (SUN_HIGH_SIN - SUN_LOW_SIN)).clamp(0.0, 1.0);
+        SUN_LOW.lerp(SUN_NOON, t * t * (3.0 - 2.0 * t))
+    }
+}
+
+/// The cockpit's ambient light colour as it was before it took the sky's (linear): a cool
+/// sky light, and what an overcast greys it towards.
+const AMBIENT_BASE: Vec3 = Vec3::new(0.8, 0.85, 1.0);
+const AMBIENT_GREY: Vec3 = Vec3::new(0.9, 0.9, 0.95);
+/// How much of the sky's own colour the cockpit's ambient light takes.
+const AMBIENT_SKY: f32 = 0.6;
+
+/// The cockpit's ambient light colour: the sky's bands' mean (horizon to zenith) as bright
+/// as `AMBIENT_BASE`, part of it, greyed by `shade` (an overcast).
+fn sky_ambient(palette: &Palette, shade: f32) -> Vec3 {
+    let lum = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+    let sum = (0x80..0x90u8)
+        .map(|i| {
+            let c = palette.color(i).to_linear();
+            Vec3::new(c.red, c.green, c.blue)
+        })
+        .sum::<Vec3>();
+    let target = lum(AMBIENT_BASE);
+    let sky = if lum(sum) > 1e-4 { sum * (target / lum(sum)) } else { AMBIENT_BASE };
+    // Not more saturated than this (a deep blue night sky).
+    let sky = sky.min(Vec3::splat(1.6 * target));
+    let c = AMBIENT_BASE.lerp(sky, AMBIENT_SKY).lerp(AMBIENT_GREY, shade.clamp(0.0, 1.0));
+    c * (target / lum(c).max(1e-4))
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
