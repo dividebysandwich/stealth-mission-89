@@ -886,7 +886,7 @@ impl PanelParams<'_, '_> {
         lit[Map as usize] = self.mfd.left == LeftMfd::Map;
         lit[Tac as usize] = self.mfd.left == LeftMfd::Tac;
         lit[EmvWarn as usize] = w.emv_warning;
-        lit[Flir as usize] = self.mfd.flir;
+        lit[Flir as usize] = self.mfd.flir_on();
         lit[Wpn as usize] = self.mfd.right == RightMfd::Wpn;
         lit[CamDir as usize] = self.mfd.right == RightMfd::Camera;
         lit[Way as usize] = self.mfd.right == RightMfd::Way;

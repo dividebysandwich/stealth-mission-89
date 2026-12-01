@@ -334,6 +334,9 @@ fn osb_title(label: &str, f: OsbFn, style: PanelStyle) -> String {
 /// What a display command does.
 fn cmd_text(c: MfdCmd) -> String {
     use crate::avionics::Format;
+    if let MfdCmd::IrSensor(sensor) = c {
+        return format!("{}: {}", sensor.label(), t!("tip-cmd-tgp"));
+    }
     t!(match c {
         MfdCmd::LeftPage(LeftMfd::Map) => "tip-cmd-map-page",
         MfdCmd::LeftPage(LeftMfd::Tac) => "tip-cmd-tac-page",
@@ -345,6 +348,8 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::ZoomOut | MfdCmd::MapZoom(..=0) => "tip-cmd-map-zoom-out",
         MfdCmd::ToggleOrient => "tip-cmd-orientation",
         MfdCmd::Flir => "tip-cmd-flir",
+        MfdCmd::IrSensor(_) => "tip-cmd-tgp",
+        MfdCmd::IrLock => "tip-lock-cursor",
         MfdCmd::Cam(CamDir::Ahead) => "tip-cmd-cam-ahead",
         MfdCmd::Cam(CamDir::Right) => "tip-cmd-cam-right",
         MfdCmd::Cam(CamDir::Rear) => "tip-cmd-cam-rear",

@@ -542,9 +542,9 @@ and an open one adds 24 to your EMV. The F-117A has the 20 mm gun (510 rounds) i
 version only: with *Realistic weapons* there is no gun, no AIM-9 and AIM-120, and no carrier
 operations.
 
-**Cockpit.** A modern panel laid out roughly like the real aircraft's, with a large centre display between
-two MFDs and the third MFD on the HSI (chapter 4.11), or the DOS era classic panel (OPTIONS > GAME >
-*Cockpit*).
+**Cockpit.** A modern panel laid out roughly like the real aircraft's, with three MFDs. With
+modern avionics, the centre display is reserved for FLIR/DLIR; the side displays start on HSD
+and SMS (chapter 4.10). The DOS era classic panel is also available (OPTIONS > GAME > *Cockpit*).
 
 **Best for.** Reconnaissance, strike, interdiction, anti-ship and SEAD deep in enemy country; CAS if
 nothing better is free. Fly it low, slow and at night, and the enemy will rarely know you were there.
@@ -2082,14 +2082,43 @@ buildings appear bright.</td>
 
 ## 4.10 Modern avionics
 
-With the modern avionics each MFD can show any of five F-16 style formats, chosen with the
+With the modern avionics the general-purpose MFDs can show five F-16 style formats, chosen with the
 bottom row of bezel buttons: **HSD**, **HARM**, **TGP**, **MAP** and **SMS**; the third MFD
-(F-117A, Tornado) offers **HSI** in place of TGP. On the aircraft with a radar the left MFD's row
+(Tornado) offers **HSI** in place of TGP. The F-117A has the dedicated sensor display described
+below. On the aircraft with a radar the left MFD's row
 is **HSD**, **FCR**, **GM**, **TGP** and **MAP** (chapter 5.5). The buttons' functions are written on the display next
 to them (lit = selected); the bezel caps are blank. Choosing a format another MFD shows swaps
 the two. F3 cycles the left MFD through HSD, MAP
 and HARM; F5 / F10 bring up SMS, the camera keys the TGP (F6 too, switching its FLIR on or
 off with each press), F7 the waypoint table.
+
+**F-117A infrared sensors.** With modern avionics the middle MFD is reserved for **FLIR**
+(below the windshield) and **DLIR** (the underside sensor). Both always show infrared.
+The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP, SMS and RCS,
+with the other formats available through their format menus. Stores, orders and waypoint
+shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
+
+The centre screen's top buttons are **FLIR**, **DLIR**, zoom, **SP** and **SOI**; the bottom
+buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. F6 switches between FLIR and DLIR.
+Selecting either sensor keeps the same world aim point and zoom, so acquire ahead with FLIR
+and hand over to DLIR as the target moves underneath. **SP** searches along the selected
+sensor's fixed direction (forward/down for FLIR, steeply down for DLIR); **CZ** cues the
+steerpoint; **SLV** reacquires the selected target. **LOCK** makes the sensor the SOI and
+designates the visible aim point. The ordinary slew controls work while it is the SOI.
+
+The nose and window edges can cover part of the picture. **MASKED** means the aircraft blocks
+the sight line; **GIMBAL LIMIT** means the desired point is beyond the sensor's mechanical
+reach. Pitch and bank affect both. A blocked moving track becomes **MEM**, a fixed last-seen
+point: it stops receiving optical position updates and cannot make a new sensor designation
+through the obstruction. Restore coverage, switch sensors, then use SLV or LOCK to reacquire.
+An existing simulation target/weapon cue is retained; this does not add a laser-illumination
+simulation. F9 still enables ILS instruments and brings up the HSI alongside the sensor, without
+replacing its picture with an unrestricted runway view. Classic avionics retain their original
+tracking-camera pages.
+
+The optical centres and viewing envelopes are approximations, not verified historical IRADS
+specifications. The picture uses a geometric aperture mask rather than the exterior model's
+opaque decorative sensor windows; the parameters live in `src/irads.rs`.
 
 **Weapons by master mode.** With the modern avionics each weapon belongs to a HUD mode, as in
 the F-16: the air-to-air missiles (AIM-9, AIM-120, Stinger) to **AA**, the bombs, Mavericks,

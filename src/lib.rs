@@ -73,6 +73,7 @@ mod i18n;
 mod input;
 mod input_dialog;
 mod intruder;
+mod irads;
 mod jam_page;
 mod jp233;
 mod key_guide;

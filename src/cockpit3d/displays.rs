@@ -747,6 +747,8 @@ pub(super) fn update_displays(
     *frame = frame.wrapping_add(1);
     let half = |r: CanvasRole| match r {
         CanvasRole::Hud | CanvasRole::Adi | CanvasRole::Vdi => None,
+        // The F-117's moving airframe mask must match this frame's camera image.
+        CanvasRole::Right if d.mfd.state.av.irads() => None,
         CanvasRole::Left
         | CanvasRole::Third
         | CanvasRole::Rwr

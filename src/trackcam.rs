@@ -49,6 +49,27 @@ pub struct TrackCamImage(pub Handle<Image>);
 #[derive(Resource, Clone)]
 pub struct TrackCamWide(pub Handle<Image>);
 
+/// Projection shared by the rendered image and the analytic nose/window mask. This avoids
+/// rendering the model's opaque decorative sensor windows in front of their own cameras.
+#[derive(Debug, Clone)]
+pub struct IradsView {
+    pub sensor: crate::irads::Sensor,
+    pub body_from_camera: Quat,
+    pub tan_half: Vec2,
+}
+
+impl IradsView {
+    pub fn visible(&self, uv: Vec2) -> bool {
+        let ray = self.body_from_camera
+            * Vec3::new(
+                (uv.x * 2.0 - 1.0) * self.tan_half.x,
+                (1.0 - uv.y * 2.0) * self.tan_half.y,
+                -1.0,
+            );
+        self.sensor.visible(ray.to_array())
+    }
+}
+
 fn create_image(images: &mut Assets<Image>, scale: u32) -> Handle<Image> {
     let mut image = crate::camera::offscreen_target(77 * scale, 60 * scale);
     image.sampler = ImageSampler::nearest();
@@ -85,6 +106,11 @@ fn projection(z: u8) -> PerspectiveProjection {
         far: 600_000.0,
         ..default()
     }
+}
+
+/// Square render-target pixels; shared by the F-117 picture and its aperture mask.
+fn irads_projection(z: u8) -> PerspectiveProjection {
+    PerspectiveProjection { aspect_ratio: 77.0 / 60.0, ..projection(z) }
 }
 
 fn spawn_camera(
@@ -246,6 +272,43 @@ pub(crate) fn update_camera(
         *info = TrackCam { live: true, zoom: zoom + 1, ..default() };
         aim(&mut tf, &mut pos, &mut proj, dir, None, eye, zoom, false);
         return unsite(&mut sites);
+    }
+    // Both F-117 apertures use the constrained optical direction, including while ILS is
+    // selected. No target/steerpoint shortcut may turn this camera through the airframe.
+    if let Some(sensor) = mfd.av.tgp.sensor {
+        let eye = apos.0 + (a.orientation * mfd.av.pod_origin()).as_dvec3();
+        let tgp = &mfd.av.tgp;
+        let dir = tgp.los.unwrap_or(a.orientation * Vec3::from_array(sensor.boresight()));
+        let range = tgp.los_ground.map(|p| (p - eye).length() as f32);
+        let zoom = mfd.cam_zoom.unwrap_or_else(|| {
+            range.map_or(crate::mfd::CAM_ZOOM_DEFAULT, |r| {
+                crate::combat::camera_zoom((r / (32.0 * crate::world::WU as f32)) as i32)
+            })
+        });
+        // Keep the nose toward the top of the ventral picture through an overflight. A
+        // horizon-up look_at would flip at nadir; the DLIR's limited down-looking envelope
+        // keeps this reference clear of its sight line.
+        let up = (sensor == crate::irads::Sensor::Dlir).then_some(a.orientation * Vec3::NEG_Z);
+        aim(&mut tf, &mut pos, &mut proj, dir, up, eye, zoom, false);
+        // Match the render target's pixel aspect (also set by Bevy when it updates the
+        // camera projection). The analytic mask must use the exact same frustum.
+        let p = irads_projection(zoom);
+        *proj = Projection::Perspective(p.clone());
+        let half_h = (p.fov / 2.0).tan();
+        *info = TrackCam {
+            live: true,
+            irads: Some(IradsView {
+                sensor,
+                body_from_camera: a.orientation.inverse() * tf.rotation,
+                tan_half: Vec2::new(half_h * p.aspect_ratio, half_h),
+            }),
+            name: [sensor.label().into(), String::new()],
+            range_km: range.map(|r| r / 1000.0),
+            zoom: zoom + 1,
+            focus: tgp.los_ground.map(wu_point),
+            ..default()
+        };
+        return stream_footprint(&mut sites, tgp.los_ground, pos.0, tf.rotation, &proj);
     }
     // The camera looks from the mast-mounted sight above the rotor where there is one.
     let eye = apos.0 + (a.orientation * settings.aircraft.spec().pod_origin()).as_dvec3();
@@ -534,5 +597,43 @@ fn flir_background(
         if m.0 != *want {
             m.0 = want.clone();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dlir_picture_does_not_flip_when_passing_over_the_aim_point() {
+        let before =
+            Transform::IDENTITY.looking_to(Vec3::new(0.0, -1.0, -0.1).normalize(), Vec3::NEG_Z);
+        let after =
+            Transform::IDENTITY.looking_to(Vec3::new(0.0, -1.0, 0.1).normalize(), Vec3::NEG_Z);
+        assert!(before.rotation.dot(after.rotation).abs() > 0.99);
+        assert!(before.up().as_vec3().dot(after.up().as_vec3()) > 0.97);
+    }
+
+    #[test]
+    fn irads_mask_uses_the_rendered_projection_and_stabilized_attitude() {
+        let camera = Quat::from_rotation_x(-18_f32.to_radians());
+        let view = |zoom| {
+            let p = irads_projection(zoom);
+            let half = (p.fov / 2.0).tan();
+            IradsView {
+                sensor: crate::irads::Sensor::Flir,
+                body_from_camera: camera,
+                tan_half: Vec2::new(half * p.aspect_ratio, half),
+            }
+        };
+        let wide = view(0);
+        assert!(wide.visible(Vec2::splat(0.5)));
+        assert!(wide.visible(Vec2::new(0.5, 0.0)));
+        assert!(!wide.visible(Vec2::new(0.5, 1.0)), "nose covers the lower edge");
+        assert!(view(5).visible(Vec2::new(0.5, 1.0)), "zoom crops out the edge");
+        // The stabilized world camera stays still while the aircraft pitches up.
+        let aircraft = Quat::from_rotation_x(15_f32.to_radians());
+        let turned = IradsView { body_from_camera: aircraft.inverse() * camera, ..wide };
+        assert!(!turned.visible(Vec2::splat(0.5)));
     }
 }

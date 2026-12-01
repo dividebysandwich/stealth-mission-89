@@ -57,7 +57,7 @@ impl Plugin for MfdPlugin {
             .add_systems(
                 Update,
                 (
-                    mfd_keys,
+                    mfd_keys.before(crate::avionics::update_pod),
                     crate::rwr::rwr_keys,
                     edit_waypoints,
                     show_way_editing,
@@ -230,7 +230,7 @@ impl MfdState {
     /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's seeker (always).
     pub fn flir_on(&self) -> bool {
         // (The F-14's TCS is a television camera.)
-        (self.flir && self.tcs.is_none()) || self.slam_picture()
+        (self.modern && self.av.irads()) || (self.flir && self.tcs.is_none()) || self.slam_picture()
     }
 
     /// The SLAM-ER page's report to the simulation (the F/A-18E with the modern avionics).
@@ -298,6 +298,10 @@ pub enum MfdCmd {
     ZoomOut,
     ToggleOrient,
     Flir,
+    /// F-117: select its forward or downward infrared aperture.
+    IrSensor(crate::irads::Sensor),
+    /// F-117: make the centre sensor the SOI and designate its visible aim point.
+    IrLock,
     Cam(CamDir),
     Ils,
     /// Modern avionics: a format on an MFD (swapping with the other MFD if it shows it).
@@ -524,7 +528,8 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ZoomIn => Action::MapZoomIn,
         MfdCmd::ZoomOut => Action::MapZoomOut,
         MfdCmd::ToggleOrient => Action::MapOrientation,
-        MfdCmd::Flir => Action::Flir,
+        MfdCmd::Flir | MfdCmd::IrSensor(_) => Action::Flir,
+        MfdCmd::IrLock => Action::LockCursor,
         MfdCmd::Ils => Action::Ils,
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => f.action(),
         MfdCmd::Row(..) => Action::Maps,
@@ -694,6 +699,8 @@ fn wrap(s: &str, width: usize) -> Vec<String> {
 #[derive(Resource, Debug, Clone, Default)]
 pub struct TrackCam {
     pub live: bool,
+    /// The F-117 aperture projected onto the sensor picture, for its airframe mask.
+    pub irads: Option<crate::trackcam::IradsView>,
     /// Target name, two centred lines.
     pub name: [String; 2],
     /// The target is the mission's primary or secondary one: said under its name.
@@ -876,6 +883,9 @@ fn reset_mfd(
     if settings.aircraft.strike_systems() {
         av.tornado_start();
     }
+    av.set_irads(
+        !settings.classic_avionics && settings.aircraft == crate::aircraft::AircraftKind::F117,
+    );
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -967,6 +977,8 @@ fn mfd_keys(
     if state.av.mfds != mfds {
         state.av.set_mfds(mfds);
     }
+    let irads = state.modern && settings.aircraft == crate::aircraft::AircraftKind::F117;
+    state.av.set_irads(irads);
     let bare = settings.cockpit().0.bare_scopes();
     if state.av.bare != bare {
         state.av.bare = bare;
