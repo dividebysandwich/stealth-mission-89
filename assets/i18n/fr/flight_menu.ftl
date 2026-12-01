@@ -75,6 +75,7 @@ fm-effect-flashes = ECLAIRS DE COMBAT
 fm-effect-barrage = BARRAGE NOCTURNE
 fm-effect-cockpit-night = ECLAIRAGE NUIT COCKPIT
 fm-effect-cockpit-sky = LUMIÈRE DU CIEL COCKPIT
+fm-effect-cockpit-occlusion = OCCLUSION DU COCKPIT
 fm-effect-nvg = EFFET JUMELLES
 fm-effect-snow = NEIGE
 fm-effect-mist = BRUME AU SOL

@@ -75,6 +75,7 @@ fm-effect-flashes = BOJNI BLISKI
 fm-effect-barrage = NOČNI ZAPORNI OGENJ
 fm-effect-cockpit-night = NOČNA LUČ KABINE
 fm-effect-cockpit-sky = SVETLOBA NEBA V KABINI
+fm-effect-cockpit-occlusion = ZASENČENJE V KABINI
 fm-effect-nvg = UČINEK OČAL
 fm-effect-snow = SNEG
 fm-effect-mist = PRIZEMNA MEGLA

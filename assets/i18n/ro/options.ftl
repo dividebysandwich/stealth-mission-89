@@ -213,6 +213,10 @@ effect-cockpit-sky = Lumina cerului în cabină
     .facts =
         Cerul luminează cabina de sus, iar solul de jos, nu uniform
         Virajele și înclinările schimbă suprafețele care prind lumina
+effect-cockpit-occlusion = Ocluzie ambientală în cabină
+    .facts =
+        Umbrește cabina acolo unde propriile piese ascund cerul: spațiul pentru picioare, sub parasolar
+        Se calculează la încărcarea cabinei
 effect-nvg = Ochelari de vedere nocturnă
     .facts =
         Luminile puternice se revarsă în aureole, imaginea este mai granulată în întuneric

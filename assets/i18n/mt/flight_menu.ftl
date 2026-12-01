@@ -75,6 +75,7 @@ fm-effect-flashes = BLALEN TAL-BATTALJA
 fm-effect-barrage = BARRAĠĠ BIL-LEJL
 fm-effect-cockpit-night = DAWL TAL-LEJL TAL-KOKPIT
 fm-effect-cockpit-sky = DAWL TAS-SEMA FIL-COCKPIT
+fm-effect-cockpit-occlusion = OKKLUŻJONI FIL-COCKPIT
 fm-effect-nvg = EFFETT TAN-NUĊĊALIJIET
 fm-effect-snow = BORRA
 fm-effect-mist = ĊPAR MAL-ART

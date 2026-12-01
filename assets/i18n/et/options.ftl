@@ -213,6 +213,10 @@ effect-cockpit-sky = Taevavalgus kokpitis
     .facts =
         Taevas valgustab kokpitti ülevalt ja maapind altpoolt, mitte ühtlaselt
         Pööramine ja kallutamine muudavad, millised pinnad valgust püüavad
+effect-cockpit-occlusion = Ümbritseva valguse varjestus kokpitis
+    .facts =
+        Varjutab kokpitti seal, kus selle enda osad taevast varjavad: jalaruum, päikesevarju all
+        Arvutatakse kokpiti laadimisel
 effect-nvg = Öönägemisprillid
     .facts =
         Eredad tuled paisuvad halodeks, pilt on pimedas teralisem

@@ -213,6 +213,10 @@ effect-cockpit-sky = Taivaan valo ohjaamossa
     .facts =
         Taivas valaisee ohjaamon ylhäältä ja maa alhaalta, ei tasaisesti
         Kaarto ja kallistus muuttavat, mitkä pinnat saavat valoa
+effect-cockpit-occlusion = Ympäristövarjostus ohjaamossa
+    .facts =
+        Varjostaa ohjaamoa siellä, missä sen omat osat peittävät taivaan: jalkatila, häikäisysuojan alla
+        Lasketaan ohjaamon latautuessa
 effect-nvg = Yönäkölasit
     .facts =
         Kirkkaat valot turpoavat sädekehiksi, kuva rakeistuu enemmän pimeässä

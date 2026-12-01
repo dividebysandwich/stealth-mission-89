@@ -97,6 +97,16 @@ fn baked(in: VertexOutput) -> vec2<f32> {
 #endif
 }
 
+// The baked sky occlusion (occlusion.rs): how much of the sky the cockpit's parts leave this
+// vertex against the cockpit's mean, in the vertex colour's alpha (white); 1 without it.
+fn sky_visibility(in: VertexOutput) -> f32 {
+#ifdef VERTEX_COLORS
+    return in.color.a;
+#else
+    return 1.0;
+#endif
+}
+
 // The flood light and the master caution's amber pulse on a surface of colour `base`.
 fn flood_light(base: vec3<f32>, bake: vec2<f32>) -> vec3<f32> {
     let pulse = flood.w * max(sin(globals.time * 6.2831853 * 1.5), 0.0);
@@ -233,6 +243,8 @@ fn nvg(rgb: vec3<f32>, frag: vec4<f32>) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    // The sky occlusion dims the ambient light (not the sun's or the lamps').
+    pbr_input.diffuse_occlusion *= sky_visibility(in);
     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
     var out: FragmentOutput;
     // A dark night: unlit surfaces go dark but where they glow (lamps, screens, labels); lit

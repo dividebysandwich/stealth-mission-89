@@ -75,6 +75,7 @@ fm-effect-flashes = CLARÕES DE COMBATE
 fm-effect-barrage = BARRAGEM NOTURNA
 fm-effect-cockpit-night = LUZ NOTURNA DA CABINE
 fm-effect-cockpit-sky = LUZ DO CÉU NA CABINE
+fm-effect-cockpit-occlusion = OCLUSÃO DA CABINE
 fm-effect-nvg = EFEITO DOS ÓCULOS
 fm-effect-snow = NEVE
 fm-effect-mist = NÉVOA NO SOLO

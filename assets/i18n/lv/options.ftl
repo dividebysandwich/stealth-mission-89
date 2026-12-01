@@ -213,6 +213,10 @@ effect-cockpit-sky = Debess gaisma kabīnē
     .facts =
         Debess apgaismo kabīni no augšas, bet zeme no apakšas, nevis vienmērīgi
         Pagriezieni un sasvērumi maina, kuras virsmas uztver gaismu
+effect-cockpit-occlusion = Apkārtējās gaismas aizsegums kabīnē
+    .facts =
+        Aizēno kabīni, kur tās pašas daļas aizsedz debesis: kāju telpa, zem pretapžilbināšanas vairoga
+        Aprēķina, ielādējot kabīni
 effect-nvg = Nakts redzamības brilles
     .facts =
         Spilgtas gaismas pārvēršas oreolos, attēls tumsā kļūst graudaināks

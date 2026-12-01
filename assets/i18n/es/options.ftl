@@ -213,6 +213,10 @@ effect-cockpit-sky = Luz del cielo en la cabina
     .facts =
         El cielo ilumina la cabina desde arriba y el suelo desde abajo, no de forma uniforme
         Al virar o alabear cambia qué superficies reciben la luz
+effect-cockpit-occlusion = Oclusión ambiental en la cabina
+    .facts =
+        Sombrea la cabina donde sus propias piezas tapan el cielo: el hueco de los pies, bajo la visera
+        Se calcula al cargar la cabina
 effect-nvg = Gafas de visión nocturna
     .facts =
         Las luces intensas se expanden en halos, la imagen granula más en la oscuridad

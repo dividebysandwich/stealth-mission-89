@@ -213,6 +213,10 @@ effect-cockpit-sky = Himmelslicht im Cockpit
     .facts =
         Der Himmel beleuchtet das Cockpit von oben, der Boden von unten, nicht gleichmäßig
         Kurven und Rollen ändern, welche Flächen das Licht treffen
+effect-cockpit-occlusion = Umgebungsverdeckung im Cockpit
+    .facts =
+        Schattiert das Cockpit, wo seine eigenen Teile den Himmel verdecken: Fußraum, unter der Blendschutzhaube
+        Wird beim Laden des Cockpits berechnet
 effect-nvg = Nachtsichtgerät
     .facts =
         Helle Lichter blühen zu Lichthöfen auf, das Bild körnt im Dunkeln stärker

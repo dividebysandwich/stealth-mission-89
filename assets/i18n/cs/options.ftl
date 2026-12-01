@@ -213,6 +213,10 @@ effect-cockpit-sky = Světlo oblohy v kabině
     .facts =
         Obloha osvětluje kabinu shora a země zdola, ne rovnoměrně
         Zatáčení a náklon mění, které plochy zachytí světlo
+effect-cockpit-occlusion = Zastínění okolního světla v kabině
+    .facts =
+        Stíní kabinu tam, kde její vlastní části zakrývají oblohu: prostor pro nohy, pod clonou palubní desky
+        Počítá se při načtení kabiny
 effect-nvg = Brýle pro noční vidění
     .facts =
         Jasná světla se rozlévají v svatozáře, obraz je v tmě zrnitější

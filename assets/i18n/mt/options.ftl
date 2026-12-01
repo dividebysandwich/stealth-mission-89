@@ -213,6 +213,10 @@ effect-cockpit-sky = Dawl tas-sema fil-cockpit
     .facts =
         Is-sema jdawwal il-cockpit minn fuq u l-art minn isfel, mhux b'mod uniformi
         Id-dawriet u l-inklinazzjonijiet ibiddlu liema uċuħ jaqbdu d-dawl
+effect-cockpit-occlusion = Okklużjoni ambjentali fil-cockpit
+    .facts =
+        Iddallam il-cockpit fejn il-partijiet tiegħu stess jaħbu s-sema: l-ispazju tas-saqajn, taħt it-tarka tad-dija
+        Tinħadem meta jitgħabba l-cockpit
 effect-nvg = Nuċċalijiet tal-vista bil-lejl
     .facts =
         Id-dwal qawwija jinfirxu f'halos, l-immaġni tkun aktar granulari fid-dlam

@@ -100,7 +100,7 @@ use super::levers::{CockpitAnchors, NozzleLever, Stick, ThrottleLever, Yoke, Yok
 use super::pick::Solid;
 use super::shading::{CockpitMaterial, cockpit_part};
 use super::tooltips;
-use super::{CockpitLamp, CockpitMaterials, bake};
+use super::{CockpitLamp, CockpitMaterials, bake, occlusion};
 use crate::effects::ViewPart;
 use crate::font::Fonts;
 
@@ -186,6 +186,8 @@ pub(super) struct Spawner<'a> {
     /// The flood lamps and the backlit instruments' faces, for the baked night light.
     lamps: Vec<bake::Lamp>,
     spills: Vec<bake::Spill>,
+    /// Bake the sky occlusion (`Effects::cockpit_occlusion`, `super::occlusion`).
+    pub occlusion: bool,
 }
 
 /// A part that never moves or changes material.
@@ -225,6 +227,7 @@ impl<'a> Spawner<'a> {
             fonts,
             tc_image,
             tc_wide: None,
+            occlusion: false,
             classic_hud,
             local_lights,
             hires,
@@ -319,14 +322,72 @@ impl<'a> Spawner<'a> {
             self.lamps.len(),
             self.spills.len()
         );
+        // The sky occlusion: how much of the sky the cockpit's parts leave each vertex, against
+        // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha).
+        let visible: Vec<Option<Vec<f32>>> = if self.occlusion {
+            let started = std::time::Instant::now();
+            let tris = built
+                .iter()
+                .flat_map(|(_, m, _)| {
+                    m.indices
+                        .chunks_exact(3)
+                        .map(|t| [t[0], t[1], t[2]].map(|i| Vec3::from(m.positions[i as usize])))
+                })
+                .collect::<Vec<[Vec3; 3]>>();
+            let n = tris.len();
+            let bvh = occlusion::Bvh::new(tris);
+            let opaque = |parts: &[usize]| {
+                self.materials
+                    .get(&self.still[parts[0]].material)
+                    .is_some_and(|m| m.base.alpha_mode == AlphaMode::Opaque)
+            };
+            let visible: Vec<Option<Vec<f32>>> = built
+                .iter()
+                .map(|(parts, m, _)| {
+                    opaque(parts).then(|| occlusion::sky_visibility(&bvh, &m.positions, &m.normals))
+                })
+                .collect();
+            let (sum, area) = built.iter().zip(&visible).fold((0.0, 0.0), |acc, ((_, m, _), v)| {
+                let Some(v) = v else { return acc };
+                let (s, a) = occlusion::visible_sum(&m.positions, &m.indices, v);
+                (acc.0 + s, acc.1 + a)
+            });
+            let mean = if area > 0.0 { sum / area } else { 1.0 };
+            debug!(
+                "cockpit: sky occlusion over {n} triangles in {:.0} ms, mean {mean:.2}",
+                started.elapsed().as_secs_f32() * 1000.0
+            );
+            visible
+                .into_iter()
+                .map(|v| {
+                    v.map(|v| {
+                        v.into_iter()
+                            .map(|x| {
+                                (x / mean.max(0.05))
+                                    .clamp(occlusion::VISIBLE_MIN, occlusion::VISIBLE_MAX)
+                            })
+                            .collect()
+                    })
+                })
+                .collect()
+        } else {
+            built.iter().map(|_| None).collect()
+        };
         // The lamps' light about as bright over the cockpit as the even flood light was.
         let scale = if lit > 0.0 { area / lit } else { 1.0 };
-        for (parts, merged, mut baked) in built {
+        for ((parts, merged, mut baked), visible) in built.into_iter().zip(visible) {
             for b in &mut baked {
                 b[0] = (b[0] * scale).min(bake::LAMP_MAX);
             }
             let first = self.still[parts[0]].clone();
             let mut mesh = merged.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, baked);
+            // The sky occlusion as the vertex colour's alpha: Bevy multiplies the base colour by
+            // the vertex colour, white leaves it, and an opaque material's alpha is set to 1
+            // after (cockpit.wgsl reads it before).
+            if let Some(v) = visible {
+                let colours: Vec<[f32; 4]> = v.into_iter().map(|a| [1.0, 1.0, 1.0, a]).collect();
+                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+            }
             // Bevy's standard material reads the first UVs wherever there are second ones.
             if mesh.attribute(Mesh::ATTRIBUTE_UV_0).is_none() {
                 mesh.insert_attribute(

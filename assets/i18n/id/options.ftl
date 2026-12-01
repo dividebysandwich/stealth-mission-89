@@ -213,6 +213,10 @@ effect-cockpit-sky = Cahaya langit di kokpit
     .facts =
         Langit menerangi kokpit dari atas dan tanah dari bawah, tidak merata
         Berbelok atau berguling mengubah permukaan mana yang terkena cahaya
+effect-cockpit-occlusion = Oklusi ambien kokpit
+    .facts =
+        Membayangi kokpit di tempat bagian-bagiannya sendiri menutupi langit: ruang kaki, di bawah pelindung silau
+        Dihitung saat kokpit dimuat
 effect-nvg = Kacamata penglihatan malam
     .facts =
         Cahaya terang melebar menjadi lingkaran cahaya, gambar lebih berbintik dalam gelap

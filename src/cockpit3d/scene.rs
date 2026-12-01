@@ -165,6 +165,7 @@ impl SceneCockpits<'_> {
             &mut self.images,
         );
         spawner.tc_wide = tc.clone();
+        spawner.occlusion = self.settings.effects.cockpit_occlusion;
         spawner.spawn(commands, &self.assets, &file, root);
         Some(root)
     }

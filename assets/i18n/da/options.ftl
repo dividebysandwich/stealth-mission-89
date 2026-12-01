@@ -213,6 +213,10 @@ effect-cockpit-sky = Himmellys i cockpittet
     .facts =
         Himlen lyser cockpittet op ovenfra og jorden nedefra, ikke jævnt
         Drej og krængning ændrer, hvilke flader der fanger lyset
+effect-cockpit-occlusion = Omgivende okklusion i cockpittet
+    .facts =
+        Skygger cockpittet, hvor dets egne dele skjuler himlen: fodrummet, under blændskærmen
+        Beregnes, når cockpittet indlæses
 effect-nvg = Nattesynsbriller
     .facts =
         Kraftige lys svulmer til glorier, billedet bliver mere kornet i mørke

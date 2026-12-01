@@ -29,6 +29,7 @@ pub(crate) mod hud_glass;
 pub mod layout;
 pub mod levers;
 mod model;
+mod occlusion;
 mod pick;
 pub mod scene;
 mod shading;
@@ -349,9 +350,10 @@ pub struct HudGlass;
 /// Root of the cockpit model (child of the aircraft at the design eye point, scaled to life
 /// size: `AircraftSpec::cockpit_model_scale`), with the panel
 /// layout it was built with, whether it has its lamps (local lights option), whether its MFDs
-/// are the high-resolution ones and its model (another aircraft's may share the layout).
+/// are the high-resolution ones, its model (another aircraft's may share the layout) and
+/// whether its sky occlusion is baked (`Effects::cockpit_occlusion`).
 #[derive(Component)]
-pub struct CockpitRoot(pub layout::PanelStyle, pub bool, pub bool, pub &'static str);
+pub struct CockpitRoot(pub layout::PanelStyle, pub bool, pub bool, pub &'static str, pub bool);
 
 /// The air defence console's model (`tools/models/build_console.py`), the drone command center's
 /// (`tools/models/build_console_drone.py`).
@@ -421,6 +423,7 @@ fn respawn_on_style_change(
             || root.1 != settings.local_lights
             || root.2 != settings.hires_displays()
             || root.3 != stem
+            || root.4 != settings.effects.cockpit_occlusion
         {
             commands.entity(e).despawn();
         }
@@ -937,7 +940,13 @@ fn spawn_cockpit(
     let layout = layout::PanelLayout::for_style(style);
     let root = commands
         .spawn((
-            CockpitRoot(layout.style, settings.local_lights, settings.hires_displays(), stem),
+            CockpitRoot(
+                layout.style,
+                settings.local_lights,
+                settings.hires_displays(),
+                stem,
+                settings.effects.cockpit_occlusion,
+            ),
             Transform::from_translation(eye).with_scale(Vec3::splat(1.0 / scale)),
             Visibility::default(),
             // Only the eye cameras: the targeting pod's (an air defence console's EO camera on
@@ -966,6 +975,7 @@ fn spawn_cockpit(
         &mut images,
     );
     spawner.tc_wide = tc_wide.map(|w| crate::trackcam::TrackCamImage(w.0.clone()));
+    spawner.occlusion = settings.effects.cockpit_occlusion;
     spawner.spawn(&mut commands, &assets, file, root);
     *anchors = spawner.anchors;
     anchors.hud_glass_bottom = anchors.hud_glass_bottom.map(|p| p / scale);

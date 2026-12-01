@@ -213,6 +213,10 @@ effect-cockpit-sky = Luz do céu na cabine
     .facts =
         O céu ilumina a cabine por cima e o solo por baixo, não de forma uniforme
         Curvas e rolagens mudam quais superfícies recebem a luz
+effect-cockpit-occlusion = Oclusão ambiente da cabine
+    .facts =
+        Sombreia a cabine onde as próprias peças escondem o céu: o espaço dos pés, sob a pala
+        Calculada ao carregar a cabine
 effect-nvg = Óculos de visão noturna
     .facts =
         Luzes fortes viram halos, a imagem fica mais granulada no escuro

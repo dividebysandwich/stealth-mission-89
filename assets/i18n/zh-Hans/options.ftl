@@ -211,6 +211,10 @@ effect-cockpit-sky = 座舱天空光
     .facts =
         天空从上方、地面从下方照亮座舱，而非均匀照明
         转弯或滚转会改变受光的表面
+effect-cockpit-occlusion = 座舱环境光遮蔽
+    .facts =
+        座舱自身部件遮住天空之处会变暗：脚部空间、遮光罩下方
+        在座舱载入时计算
 effect-nvg = 夜视镜
     .facts =
         强光会晕成光圈，黑暗中画面噪点更多

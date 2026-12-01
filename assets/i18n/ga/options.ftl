@@ -213,6 +213,10 @@ effect-cockpit-sky = Solas na spéire sa chockpit
     .facts =
         Lasann an spéir an cockpit ó thuas agus an talamh ó thíos, ní go cothrom
         Athraíonn casadh agus rolladh na dromchlaí a fhaigheann an solas
+effect-cockpit-occlusion = Coimhdeacht timpeallach sa chockpit
+    .facts =
+        Scáthaíonn sé an cockpit san áit a gcuireann a chodanna féin an spéir i bhfolach: spás na gcos, faoin sciath dallraithe
+        Ríomhtar é nuair a lódáiltear an cockpit
 effect-nvg = Spéaclaí amhairc oíche
     .facts =
         Fairsingíonn solais ghéara ina ha-lóanna, bíonn an pictiúr níos grán sa dorchadas

@@ -213,6 +213,10 @@ effect-cockpit-sky = Luce del cielo nell'abitacolo
     .facts =
         Il cielo illumina l'abitacolo dall'alto e il suolo dal basso, non in modo uniforme
         Virate e rollii cambiano le superfici che ricevono la luce
+effect-cockpit-occlusion = Occlusione ambientale dell'abitacolo
+    .facts =
+        Ombreggia l'abitacolo dove le sue parti nascondono il cielo: la pedaliera, sotto la visiera
+        Calcolata al caricamento dell'abitacolo
 effect-nvg = Visori notturni
     .facts =
         Le luci intense si espandono in aloni, l'immagine ha più grana al buio

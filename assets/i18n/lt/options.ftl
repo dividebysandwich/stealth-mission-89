@@ -213,6 +213,10 @@ effect-cockpit-sky = Dangaus šviesa kabinoje
     .facts =
         Dangus apšviečia kabiną iš viršaus, o žemė – iš apačios, ne tolygiai
         Posūkiai ir posvyriai keičia, kurie paviršiai gauna šviesos
+effect-cockpit-occlusion = Aplinkos šviesos užstojimas kabinoje
+    .facts =
+        Pritemdo kabiną ten, kur jos pačios dalys užstoja dangų: kojų erdvė, po skydeliu nuo akinimo
+        Apskaičiuojama įkeliant kabiną
 effect-nvg = Naktinio matymo akiniai
     .facts =
         Ryškios šviesos išsiplečia į aureoles, vaizdas tamsoje grūdėtesnis

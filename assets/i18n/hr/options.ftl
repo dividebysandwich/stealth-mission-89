@@ -213,6 +213,10 @@ effect-cockpit-sky = Svjetlo neba u kokpitu
     .facts =
         Nebo osvjetljava kokpit odozgo, a tlo odozdo, ne jednoliko
         Zaokreti i nagibi mijenjaju koje površine hvataju svjetlo
+effect-cockpit-occlusion = Zasjenjenje okolnog svjetla u kokpitu
+    .facts =
+        Zasjenjuje kokpit gdje njegovi dijelovi skrivaju nebo: prostor za noge, ispod štitnika od odsjaja
+        Izračunava se pri učitavanju kokpita
 effect-nvg = Naočale za noćno gledanje
     .facts =
         Jaka svjetla šire se u oreole, slika je zrnatija u mraku

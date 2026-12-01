@@ -245,6 +245,10 @@ effect-cockpit-sky = Cockpit sky light
     .facts =
         The sky lights the cockpit from above and the ground from below, not evenly
         Turning and rolling change which surfaces catch the light
+effect-cockpit-occlusion = Cockpit ambient occlusion
+    .facts =
+        Shades the cockpit where its own parts hide the sky: the footwells, under the glare shield
+        Worked out when the cockpit loads
 effect-nvg = Night vision goggles
     .facts =
         Bright lights bloom into halos, the picture grains more in the dark

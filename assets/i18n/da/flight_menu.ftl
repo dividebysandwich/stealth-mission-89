@@ -75,6 +75,7 @@ fm-effect-flashes = KAMPGLIMT
 fm-effect-barrage = NATLIG SPÆRREILD
 fm-effect-cockpit-night = COCKPITLYS OM NATTEN
 fm-effect-cockpit-sky = HIMMELLYS I COCKPITTET
+fm-effect-cockpit-occlusion = OKKLUSION I COCKPITTET
 fm-effect-nvg = BRILLEEFFEKT
 fm-effect-snow = SNE
 fm-effect-mist = JORDTÅGE

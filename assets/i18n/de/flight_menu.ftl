@@ -74,6 +74,7 @@ fm-effect-flashes = KAMPFBLITZE
 fm-effect-barrage = NÄCHTLICHES SPERRFEUER
 fm-effect-cockpit-night = COCKPITLICHT NACHTS
 fm-effect-cockpit-sky = HIMMELSLICHT IM COCKPIT
+fm-effect-cockpit-occlusion = COCKPIT-VERDECKUNG
 fm-effect-nvg = NACHTSICHT-EFFEKT
 fm-effect-snow = SCHNEE
 fm-effect-mist = BODENNEBEL

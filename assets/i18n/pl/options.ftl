@@ -213,6 +213,10 @@ effect-cockpit-sky = Światło nieba w kokpicie
     .facts =
         Niebo oświetla kokpit z góry, a ziemia z dołu, nie równomiernie
         Zakręty i przechylenia zmieniają, które powierzchnie łapią światło
+effect-cockpit-occlusion = Okluzja otoczenia w kokpicie
+    .facts =
+        Zacienia kokpit tam, gdzie jego części zasłaniają niebo: przestrzeń na nogi, pod osłoną przeciwodblaskową
+        Obliczana przy wczytywaniu kokpitu
 effect-nvg = Gogle noktowizyjne
     .facts =
         Jasne światła rozlewają się w halo, obraz bardziej ziarnisty w ciemności

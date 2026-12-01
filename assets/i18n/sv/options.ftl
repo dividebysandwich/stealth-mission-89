@@ -213,6 +213,10 @@ effect-cockpit-sky = Himmelsljus i cockpit
     .facts =
         Himlen lyser upp cockpit ovanifrån och marken underifrån, inte jämnt
         Svängar och roll ändrar vilka ytor som fångar ljuset
+effect-cockpit-occlusion = Omgivningsocklusion i cockpit
+    .facts =
+        Skuggar cockpit där dess egna delar skymmer himlen: fotutrymmet, under bländskyddet
+        Beräknas när cockpit laddas
 effect-nvg = Nattkikare
     .facts =
         Starka ljus sväller till ljushalos, bilden blir kornigare i mörker

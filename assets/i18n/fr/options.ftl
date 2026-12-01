@@ -214,6 +214,10 @@ effect-cockpit-sky = Lumière du ciel dans le cockpit
     .facts =
         Le ciel éclaire le cockpit par le haut et le sol par le bas, pas uniformément
         Virer ou s'incliner change les surfaces qui captent la lumière
+effect-cockpit-occlusion = Occlusion ambiante du cockpit
+    .facts =
+        Assombrit le cockpit là où ses propres pièces cachent le ciel : le plancher, sous l'auvent
+        Calculée au chargement du cockpit
 effect-nvg = Jumelles de vision nocturne
     .facts =
         Les lumières vives forment des halos, l'image est plus granuleuse dans l'obscurité

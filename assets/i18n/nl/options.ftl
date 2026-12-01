@@ -213,6 +213,10 @@ effect-cockpit-sky = Hemellicht in de cockpit
     .facts =
         De hemel verlicht de cockpit van boven en de grond van onderen, niet gelijkmatig
         Draaien en rollen veranderen welke vlakken het licht vangen
+effect-cockpit-occlusion = Omgevingsocclusie in de cockpit
+    .facts =
+        Verduistert de cockpit waar zijn eigen delen de hemel verbergen: de voetenruimte, onder de zonnekap
+        Berekend bij het laden van de cockpit
 effect-nvg = Nachtzichtbril
     .facts =
         Felle lichten lopen uit tot halo's, het beeld korrelt meer in het donker

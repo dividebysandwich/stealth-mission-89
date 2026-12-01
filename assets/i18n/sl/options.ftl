@@ -213,6 +213,10 @@ effect-cockpit-sky = Svetloba neba v kabini
     .facts =
         Nebo osvetljuje kabino od zgoraj, tla pa od spodaj, ne enakomerno
         Zavoji in nagibi spreminjajo, katere ploskve ujamejo svetlobo
+effect-cockpit-occlusion = Zasenčenje okoliške svetlobe v kabini
+    .facts =
+        Zasenči kabino, kjer njeni deli zakrivajo nebo: prostor za noge, pod senčnikom
+        Izračuna se ob nalaganju kabine
 effect-nvg = Očala za nočno gledanje
     .facts =
         Močne luči se razlijejo v svetlobne kroge, slika je v temi zrnatejša

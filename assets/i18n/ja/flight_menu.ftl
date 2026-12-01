@@ -75,6 +75,7 @@ fm-effect-flashes = 戦闘の閃光
 fm-effect-barrage = 夜間阻止射撃
 fm-effect-cockpit-night = コックピット夜間照明
 fm-effect-cockpit-sky = コックピット天空光
+fm-effect-cockpit-occlusion = コックピット環境遮蔽
 fm-effect-nvg = ゴーグル効果
 fm-effect-snow = 雪
 fm-effect-mist = 地面の霧

@@ -213,6 +213,10 @@ effect-cockpit-sky = Égbolt fénye a pilótafülkében
     .facts =
         Az ég felülről, a talaj alulról világítja meg a pilótafülkét, nem egyenletesen
         Fordulóban és bedöntéskor változik, mely felületekre esik a fény
+effect-cockpit-occlusion = Környezeti takarás a pilótafülkében
+    .facts =
+        Árnyékolja a fülkét, ahol a saját részei eltakarják az eget: a lábtér, a műszerfal ellenzője alatt
+        A pilótafülke betöltésekor számolódik
 effect-nvg = Éjjellátó szemüveg
     .facts =
         Az erős fények glóriává dagadnak, a kép szemcsésebb sötétben

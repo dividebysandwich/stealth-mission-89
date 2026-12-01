@@ -75,6 +75,7 @@ fm-effect-flashes = HARCI VILLANÁSOK
 fm-effect-barrage = ÉJSZAKAI ZÁRÓVONAL
 fm-effect-cockpit-night = PILÓTAFÜLKE ÉJSZAKAI FÉNY
 fm-effect-cockpit-sky = ÉGBOLT FÉNYE A FÜLKÉBEN
+fm-effect-cockpit-occlusion = TAKARÁS A FÜLKÉBEN
 fm-effect-nvg = SZEMÜVEG-HATÁS
 fm-effect-snow = HÓ
 fm-effect-mist = TALAJKÖD
