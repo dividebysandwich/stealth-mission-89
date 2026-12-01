@@ -1608,6 +1608,18 @@ impl Sim {
         self.pl.targeting
     }
 
+    /// Identity of the current ground designation, including a vehicle or scratch tile.
+    pub fn ground_designation(&self) -> LaserDesignation {
+        match self.valid_gnd() {
+            None => LaserDesignation::Off,
+            Some(0) => match self.pl.spi_unit {
+                Some(k) => LaserDesignation::Unit(k),
+                None => LaserDesignation::Point(self.objects[0].x, self.objects[0].y),
+            },
+            Some(k) => LaserDesignation::Object(k),
+        }
+    }
+
     /// Where the helmet-slaved Sidewinder seeker looks (unit vector east, north, up), None unless it
     /// follows the helmet sight: as far as its gimbals turn (`SEEKER_GIMBAL`), locking the
     /// aircraft nearest the middle of its circle (`HELMET_SEEKER`) and losing it when it

@@ -1706,6 +1706,8 @@ pub struct MfdParams<'w, 's> {
     pub threats: Res<'w, crate::mpd::ThreatHistory>,
     /// The wind (the HSI page's readout).
     pub weather: Option<Res<'w, crate::weather::WeatherState>>,
+    /// The designator's illumination/weather check for the IRADS laser indication.
+    pub combat: Option<Res<'w, crate::combat::Combat>>,
     /// The MAD's trace (the MH-60R's MAD page).
     pub mad: Res<'w, crate::asw::mad::MadTrace>,
     /// The F-4E's panel: its back seat's scope's mode knob (`phantom::dscg`).

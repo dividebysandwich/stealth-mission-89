@@ -759,6 +759,7 @@ fn player_state(
         ripple_ft: mfd.ripple().1,
         burst_ft: mfd.burst_ft(),
         pod: pod_aim(&mfd.av.tgp),
+        lgb_laser: mfd.av.tgp.lgb_laser(),
         helmet: mfd.av.helmet.map(|d| sight_aim(d, None)),
         nozzle: a.nozzle.to_degrees().round().clamp(0.0, 255.0) as u8,
         sweep: (a.wing_sweep * 255.0).round().clamp(0.0, 255.0) as u8,

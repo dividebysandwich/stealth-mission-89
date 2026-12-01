@@ -2134,8 +2134,13 @@ reach. Pitch and bank affect both. A blocked moving track becomes **MEM**, a fix
 point: it stops receiving optical position updates and cannot make a new sensor designation
 through the obstruction. Restore coverage, switch sensors, then use SLV to reacquire the
 designated target, or LOCK to acquire a visible target near the remembered point.
-An existing simulation target/weapon cue is retained; this does not add a laser-illumination
-simulation. F9 still enables ILS instruments and brings up the HSI alongside the sensor, without
+An existing simulation target/weapon cue is retained, but laser-guided bombs steer only while
+**DLIR** actively tracks that designated target (**SLV** or a vehicle **PNT**) with an unmasked,
+in-limit sight line and clear weather visibility. A blinking **L** at the upper right of the
+DLIR picture indicates illumination. FLIR, AREA, SRCH, SP, HRZ and MEM do not illuminate.
+Slewing off, switching to FLIR, masking or losing the track interrupts guidance; restoring an
+active DLIR track resumes it. Dropping the lock stops guidance, and changing it requires DLIR
+to cover the new target. F9 still enables ILS instruments and brings up the HSI alongside the sensor, without
 replacing its picture with an unrestricted runway view. Classic avionics retain their original
 tracking-camera pages.
 
@@ -2629,14 +2634,16 @@ The GBU-12 Paveway, the Mk 20 Rockeye II and the CBU-72 fuel-air bomb glide down
 **locked ground target**, steering all the way. The laser is assumed to be yours: the bomb guides
 as long as you can see the target, whichever way you locked it (T, B, N, the HSD or the pod; the
 pod's picture is not needed), and a cloud between you and the target leaves it falling blind.
-Changing the lock in flight sends the bomb to the new target.
+Changing the lock in flight sends the bomb to the new target. With the modern **F-117A IRADS**,
+illumination additionally requires an active, unmasked **DLIR** track of that same designated
+target (chapter 4.10); its blinking **L** confirms illumination. AREA and MEM do not lase.
 
 1. Lock the target in GND mode. The HUD shows the azimuth steering line and the release cue.
 2. Fly the flight path marker onto the steering line and bring the target into range: the LOCK
    lamp lights within 5 times your height, **IN RNG** shows within 2.5 times the height (at
    least 1.5 km).
 3. Release with the LOCK lamp steady, and keep the lock (and the target clear of clouds) until
-   the bomb hits.
+   the bomb hits. In the modern F-117A, keep DLIR tracking with its **L** blinking as well.
 
 The GBU-12 is dropped from high up (15,000-25,000 ft: 14 km from 15,000 ft, 18 km from 25,000 ft),
 out of reach of the guns and MANPADS; the cluster bombs from 3,000-5,000 ft.

@@ -1503,6 +1503,87 @@ fn bombs_land_on_the_ccip_point() {
     assert!(ahead[0] > 100 && ahead[1] > 40 && ahead[1] < ahead[0] * 3 / 4, "{ahead:?}");
 }
 
+/// Both bomb flight models need the current lock illuminated. An explicit DLIR report
+/// must not illuminate a different lock, and remains subject to the existing weather check.
+#[test]
+fn lgb_requires_illumination_of_its_current_designation() {
+    use LaserDesignation as Laser;
+    for guided in [false, true] {
+        let d = data();
+        let mut m = mission(d, 3, 0x1234, 1);
+        m.weather = Weather::default();
+        let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+        let mut sim = Sim::with_options(&d.sim, &m, opts);
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(6, 2)]);
+        place_site(&mut sim, 5, 0, mx + 50, my - 400);
+        place_site(&mut sim, 6, 0, mx - 50, my - 400);
+        let mut p = player_at(mx, my, 6000, 0, 450);
+        p.hud_mode = HudMode::Gnd;
+        p.mode_weapons = true;
+        p.lgb_laser = Some(Laser::Off);
+        p.cmd = Commands { toggle_bay: true, lock_object: Some(5), ..Default::default() };
+        for _ in 0..4 {
+            sim.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        assert_eq!(sim.ground_designation(), Laser::Object(5));
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        let slot =
+            (ENEMY_SLOTS..N_PROJ).find(|&s| sim.projectiles()[s].ttl > 0).expect("GBU-12 released");
+        assert_eq!(sim.projectiles()[slot].spec, 28);
+        let fly = |sim: &mut Sim, laser, weather, cmd| {
+            let mut input = p.clone();
+            input.lgb_laser = laser;
+            input.cmd = cmd;
+            sim.set_weather(weather);
+            for _ in 0..45 {
+                sim.step(&input, 15);
+                input.cmd = Commands::default();
+            }
+            assert!(sim.projectiles()[slot].ttl > 0);
+            sim.projectiles()[slot]
+        };
+        // Classic motion rounds lateral position to map cells: check the steering angle
+        // there, and lateral velocity for the ballistic flight model.
+        let right =
+            |m: Projectile| m.fall.map_or(m.heading as f64, |f| f.vx as f64 / ROUND_FINE as f64);
+        let clear = Weather::default;
+        let none = Commands::default;
+        let off = fly(&mut sim.clone(), Some(Laser::Off), clear(), none());
+        let on = fly(&mut sim.clone(), Some(Laser::Object(5)), clear(), none());
+        assert!(right(on) > right(off) + 0.1, "guided {guided}: beam must steer toward target");
+        assert_eq!(fly(&mut sim.clone(), None, clear(), none()), on, "implicit laser unchanged");
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(6)), clear(), none()), off);
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(5)), deck(2000, 4000), none()), off);
+        assert_eq!(
+            fly(
+                &mut sim.clone(),
+                Some(Laser::Object(5)),
+                clear(),
+                Commands { clear_target: true, ..none() }
+            ),
+            off,
+        );
+        let retarget = || Commands { lock_object: Some(6), ..none() };
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(5)), clear(), retarget()), off);
+        let other = fly(&mut sim.clone(), Some(Laser::Object(6)), clear(), retarget());
+        assert!(
+            right(other) < right(off) - 0.1,
+            "guided {guided}: new illuminated lock steers left"
+        );
+        // Illumination can return after masking, MEM/reacquisition or clearing weather.
+        let mut blocked = sim.clone();
+        fly(&mut blocked, Some(Laser::Object(5)), deck(2000, 4000), none());
+        let resumed = fly(&mut blocked.clone(), Some(Laser::Object(5)), clear(), none());
+        let blind = fly(&mut blocked, Some(Laser::Off), clear(), none());
+        assert!(right(resumed) > right(blind) + 0.1, "guided {guided}: guidance must resume");
+    }
+}
+
 /// CCRP: flying level at a locked target with the fire button held, the bomb is not released
 /// on the press but when the target passes the release point, and lands on the target.
 #[test]

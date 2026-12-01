@@ -597,6 +597,10 @@ pub struct PlayerState {
     /// Hellfires.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pod: Option<PodAim>,
+    /// Explicit laser illumination for guided bombs (modern F-117 DLIR). None retains
+    /// implicit illumination of the ground lock for other aircraft and older inputs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lgb_laser: Option<LaserDesignation>,
     /// Where the pilot looks from the cockpit with a helmet-mounted display (the helmet sight;
     /// its ground point unused): an attack helicopter's turret follows it with the cannon
     /// slaved to the helmet, and the Sidewinder seeker in the air-to-air mode.
@@ -691,6 +695,17 @@ pub struct PodAim {
     pub pitch: i16,
     /// The ground point it rests on (map units), within the pod's range.
     pub ground: Option<(i32, i32)>,
+}
+
+/// What an explicit laser designator is illuminating. Identity is retained across moving
+/// unit updates, but a new lock cannot inherit illumination of the previous target.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LaserDesignation {
+    #[default]
+    Off,
+    Object(usize),
+    Point(i32, i32),
+    Unit(u16),
 }
 
 /// An attack helicopter's turret: how far it turns from the nose and how far its gun lowers

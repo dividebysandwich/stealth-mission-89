@@ -463,6 +463,9 @@ pub struct TgpState {
     pub sensor_memory: Option<DVec3>,
     /// Tracking was interrupted: a fixed remembered point, until slewed or reacquired.
     pub sensor_hold: bool,
+    /// The designation actually covered during the last optical update. A new simulation
+    /// lock must first be covered by DLIR before it can inherit illumination.
+    sensor_laser: stealth_sim::LaserDesignation,
     /// Dedicated IRADS LOCK bezel request, consumed by update_pod.
     sensor_lock: bool,
     /// Seconds since the last slew in area track.
@@ -485,6 +488,37 @@ pub struct TgpState {
     /// The player moved it this frame (slewed, locked, sent to a steerpoint or to the helmet
     /// sight): a crew's other seat follows the pod as he has it (`gunner::share_pod`).
     pub moved: bool,
+}
+
+impl TgpState {
+    /// None preserves other aircraft's implicit laser; IRADS always reports an explicit
+    /// designation or Off. Recheck the controls in case they changed since the optical step.
+    pub(crate) fn lgb_laser(&self) -> Option<stealth_sim::LaserDesignation> {
+        self.sensor.map(|_| self.irads_laser(self.sensor_laser, self.los_ground))
+    }
+
+    fn irads_laser(
+        &self,
+        designation: stealth_sim::LaserDesignation,
+        at: Option<DVec3>,
+    ) -> stealth_sim::LaserDesignation {
+        use stealth_sim::LaserDesignation;
+        if self.sensor != Some(crate::irads::Sensor::Dlir)
+            || self.sensor_status != crate::irads::Status::Clear
+            || self.sensor_hold
+            || at.is_none()
+        {
+            return LaserDesignation::Off;
+        }
+        match self.mode {
+            TgpMode::Slaved => designation,
+            TgpMode::Point(_) if self.track.is_some() => match designation {
+                LaserDesignation::Unit(k) if self.track == Some(k as usize) => designation,
+                _ => LaserDesignation::Off,
+            },
+            _ => LaserDesignation::Off,
+        }
+    }
 }
 
 impl TgpMode {
@@ -2007,6 +2041,22 @@ fn draw_irads(p: &MfdParams, c: &mut Canvas) {
     let label = format!("{sensor}  {mode}");
     c.fill_rect(44, BAND + 3, c.w as i32 - 88, 14, BLACK);
     stroke_text_at(c, o.x, (BAND + 6) as f32, &label, 8.0, 1.2, WHITE, Align::Centre);
+    let lasing = tgp.lgb_laser().is_some_and(|laser| {
+        p.combat.as_deref().is_some_and(|c| c.sim.lgb_illuminated(Some(laser)))
+    });
+    if lasing && crate::hud::blink(&p.time) {
+        c.fill_rect(c.w as i32 - 29, BAND + 3, 18, 14, BLACK);
+        stroke_text_at(
+            c,
+            c.w as f32 - 20.0,
+            (BAND + 6) as f32,
+            "L",
+            8.0,
+            1.2,
+            WHITE,
+            Align::Centre,
+        );
+    }
     let status = match tgp.sensor_status {
         crate::irads::Status::Clear if tgp.sensor_hold => "MEMORY",
         crate::irads::Status::Clear => "",
@@ -3761,6 +3811,12 @@ pub(crate) fn update_pod(
             .or(looking)
             .unwrap_or(a.orientation * Vec3::NEG_Z);
         los = irads_track(tgp, a.orientation, desired, los);
+        // Capture the covered designation before LOCK can request a different one. The
+        // sim checks that this identity still matches its lock when each bomb is guided.
+        let designation = combat
+            .as_deref()
+            .map_or(stealth_sim::LaserDesignation::Off, |c| c.sim.ground_designation());
+        tgp.sensor_laser = tgp.irads_laser(designation, los);
         if lock && soi {
             let target = los.and_then(|p| combat.as_deref().and_then(|c| unit_near(c, p, &ground)));
             if let Some(pick) = irads_lock(tgp, los, target) {
@@ -4804,6 +4860,58 @@ mod tests {
         apply(&mut s, &mut raster, MfdCmd::IrLock);
         assert_eq!(s.av.soi_format(), Some(Format::Tgp));
         assert!(s.av.tgp.sensor_lock);
+    }
+
+    #[test]
+    fn irads_laser_requires_an_unmasked_dlir_track_of_the_designated_target() {
+        use crate::irads::{Sensor, Status};
+        use stealth_sim::LaserDesignation as Laser;
+        let at = DVec3::new(0.0, 0.0, -1000.0);
+        let mut tgp = TgpState {
+            sensor: Some(Sensor::Dlir),
+            mode: TgpMode::Slaved,
+            sensor_laser: Laser::Object(5),
+            los_ground: Some(at),
+            ..default()
+        };
+        assert_eq!(tgp.lgb_laser(), Some(Laser::Object(5)));
+        for sensor in [Sensor::Flir, Sensor::Dlir] {
+            for status in [Status::Clear, Status::Masked, Status::Limit] {
+                tgp.sensor = Some(sensor);
+                tgp.sensor_status = status;
+                assert_eq!(
+                    tgp.lgb_laser(),
+                    Some(if sensor == Sensor::Dlir && status == Status::Clear {
+                        Laser::Object(5)
+                    } else {
+                        Laser::Off
+                    }),
+                );
+            }
+        }
+        tgp.sensor_status = Status::Clear;
+        for mode in [
+            TgpMode::Area(at),
+            TgpMode::Search(Vec3::NEG_Y),
+            TgpMode::Snowplow,
+            TgpMode::Horizon,
+            TgpMode::Point(at),
+        ] {
+            tgp.mode = mode;
+            assert_eq!(tgp.lgb_laser(), Some(Laser::Off), "{mode:?}");
+        }
+        tgp.track = Some(7);
+        assert_eq!(tgp.irads_laser(Laser::Object(5), Some(at)), Laser::Off);
+        assert_eq!(tgp.irads_laser(Laser::Unit(8), Some(at)), Laser::Off);
+        tgp.sensor_laser = tgp.irads_laser(Laser::Unit(7), Some(at));
+        assert_eq!(tgp.lgb_laser(), Some(Laser::Unit(7)));
+        tgp.sensor_hold = true;
+        assert_eq!(tgp.lgb_laser(), Some(Laser::Off), "MEM cannot illuminate");
+        tgp.sensor_hold = false;
+        tgp.los_ground = None;
+        assert_eq!(tgp.lgb_laser(), Some(Laser::Off));
+        tgp.sensor = None;
+        assert_eq!(tgp.lgb_laser(), None, "other aircraft keep implicit illumination");
     }
 
     #[test]
