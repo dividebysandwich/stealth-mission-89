@@ -66,11 +66,34 @@ fn retro(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
 }
 
 const CAUTION: vec3<f32> = vec3<f32>(0.1, 0.05, 0.0);
+// The share of the baked lamps' light kept with local lights (their point lights light it).
+const FULL_LAMPS: f32 = 0.35;
+// The backlit instruments' glow on the panel round them, against the flood lamps'.
+const SPILL: f32 = 8.0;
+// Albedo the night lights see over the surface's own (linear): even black paint reflects some
+// of them (the panels' palette colours go near black at night).
+const FLOOD_ALBEDO: f32 = 0.012;
+
+// The baked night light (bake.rs): x the flood lamps', y the backlit instruments' spill. A mesh
+// without it (a moving part) is lit evenly by the flood.
+fn baked(in: VertexOutput) -> vec2<f32> {
+#ifdef VERTEX_UVS_B
+    return in.uv_b;
+#else
+    return vec2<f32>(1.0, 0.0);
+#endif
+}
 
 // The flood light and the master caution's amber pulse on a surface of colour `base`.
-fn flood_light(base: vec3<f32>) -> vec3<f32> {
+fn flood_light(base: vec3<f32>, bake: vec2<f32>) -> vec3<f32> {
     let pulse = flood.w * max(sin(globals.time * 6.2831853 * 1.5), 0.0);
-    return base * (flood.rgb + CAUTION * pulse);
+#ifdef COCKPIT_FULL
+    let lamps = bake.x * FULL_LAMPS;
+#else
+    let lamps = bake.x;
+#endif
+    let albedo = base + FLOOD_ALBEDO;
+    return albedo * flood.rgb * (lamps + SPILL * bake.y) + base * CAUTION * pulse;
 }
 
 #ifdef COCKPIT_SHADOWS
@@ -204,7 +227,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         out.color = pbr_input.material.base_color;
     }
 #endif
-    out.color = vec4<f32>(out.color.rgb + flood_light(pbr_input.material.base_color.rgb), out.color.a);
+    out.color = vec4<f32>(out.color.rgb + flood_light(pbr_input.material.base_color.rgb, baked(in)), out.color.a);
     out.color = vec4<f32>(nvg(out.color.rgb, in.position), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     // A black and white picture (shading.rs `CockpitShading::mono`).

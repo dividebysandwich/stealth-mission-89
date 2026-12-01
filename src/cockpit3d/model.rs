@@ -100,7 +100,7 @@ use super::levers::{CockpitAnchors, NozzleLever, Stick, ThrottleLever, Yoke, Yok
 use super::pick::Solid;
 use super::shading::{CockpitMaterial, cockpit_part};
 use super::tooltips;
-use super::{CockpitLamp, CockpitMaterials};
+use super::{CockpitLamp, CockpitMaterials, bake};
 use crate::effects::ViewPart;
 use crate::font::Fonts;
 
@@ -183,6 +183,9 @@ pub(super) struct Spawner<'a> {
     faces: HashMap<String, Face>,
     /// The parts drawn merged.
     still: Vec<StillPart>,
+    /// The flood lamps and the backlit instruments' faces, for the baked night light.
+    lamps: Vec<bake::Lamp>,
+    spills: Vec<bake::Spill>,
 }
 
 /// A part that never moves or changes material.
@@ -253,6 +256,8 @@ impl<'a> Spawner<'a> {
                 .map(|(f, _)| (format!("{f:?}"), f))
                 .collect(),
             still: Vec::new(),
+            lamps: Vec::new(),
+            spills: Vec::new(),
         }
     }
 
@@ -291,8 +296,10 @@ impl<'a> Spawner<'a> {
             let Some(kind) = mergeable(m) else { continue };
             groups.entry((p.material.id(), p.no_shadow, kind)).or_default().push(i);
         }
-        for parts in groups.into_values().filter(|p| p.len() > 1) {
-            let first = self.still[parts[0]].clone();
+        // Every group, single parts too: their copies carry the baked night light.
+        let mut built = Vec::new();
+        let (mut lit, mut area) = (0.0, 0.0);
+        for parts in groups.into_values() {
             let mut merged = Merged::default();
             for &i in &parts {
                 let p = &self.still[i];
@@ -300,9 +307,36 @@ impl<'a> Spawner<'a> {
                     merged.add(m, &p.at);
                 }
             }
+            merged.tessellate(|a, b, c| bake::edge_for(&self.spills, a, b, c));
+            let baked = bake::bake(&merged.positions, &merged.normals, &self.lamps, &self.spills);
+            let (l, a) = bake::lamp_sum(&merged.positions, &merged.indices, &baked);
+            (lit, area) = (lit + l, area + a);
+            built.push((parts, merged, baked));
+        }
+        debug!(
+            "cockpit: {} merged triangles, {} lamps, {} backlit faces",
+            built.iter().map(|b| b.1.indices.len() / 3).sum::<usize>(),
+            self.lamps.len(),
+            self.spills.len()
+        );
+        // The lamps' light about as bright over the cockpit as the even flood light was.
+        let scale = if lit > 0.0 { area / lit } else { 1.0 };
+        for (parts, merged, mut baked) in built {
+            for b in &mut baked {
+                b[0] = (b[0] * scale).min(bake::LAMP_MAX);
+            }
+            let first = self.still[parts[0]].clone();
+            let mut mesh = merged.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, baked);
+            // Bevy's standard material reads the first UVs wherever there are second ones.
+            if mesh.attribute(Mesh::ATTRIBUTE_UV_0).is_none() {
+                mesh.insert_attribute(
+                    Mesh::ATTRIBUTE_UV_0,
+                    vec![[0.0f32; 2]; mesh.count_vertices()],
+                );
+            }
             let e = commands
                 .spawn((
-                    Mesh3d(self.meshes.add(merged.mesh())),
+                    Mesh3d(self.meshes.add(mesh)),
                     MeshMaterial3d(first.material),
                     Transform::IDENTITY,
                     Visibility::default(),
@@ -395,6 +429,10 @@ impl<'a> Spawner<'a> {
         if extras["anchor"].as_str() == Some("nozzle_pivot") {
             self.anchors.nozzle_pivot = Some(at.translation);
         }
+        if extras["lamp"].is_array() {
+            let range = extras["range"].as_f64().unwrap_or(1.6) as f32;
+            self.lamps.push(bake::Lamp { at: at.translation, range });
+        }
         if let Some(c) = extras["lamp"].as_array()
             && self.local_lights
         {
@@ -444,6 +482,28 @@ impl<'a> Spawner<'a> {
                     .map_or("", String::as_str);
                 if name == "hud_glass" {
                     self.glass_bottom(&prim.mesh, at);
+                }
+                // A backlit instrument's face (a dial on the atlas, the attitude ball, the
+                // HSI) glows on the panel round it.
+                let backlit = match name {
+                    "atlas" => extras["atlas_face"]
+                        .as_str()
+                        .and_then(|k| self.faces.get(k))
+                        .is_some_and(|&f| displays::backlit_face(f)),
+                    "adi" | "hsi" => true,
+                    _ => false,
+                };
+                if backlit && let Some(m) = self.meshes.get(&prim.mesh) {
+                    let normals = match m.attribute(Mesh::ATTRIBUTE_NORMAL) {
+                        Some(VertexAttributeValues::Float32x3(n)) => Some(&n[..]),
+                        _ => None,
+                    };
+                    if let Some(VertexAttributeValues::Float32x3(p)) =
+                        m.attribute(Mesh::ATTRIBUTE_POSITION)
+                        && let Some(s) = bake::Spill::of(p, normals, &at)
+                    {
+                        self.spills.push(s);
+                    }
                 }
                 let still = self.primitive(commands, target, name, prim, &extras, assets);
                 if let Some((mesh, material)) = still.filter(|_| !moves) {
@@ -608,7 +668,7 @@ impl<'a> Spawner<'a> {
                 let aspect = self.quad_aspect(&mesh);
                 let (tex, m) =
                     displays::legend(text, aspect, self.fonts, self.materials, self.images);
-                ec.insert(tex);
+                ec.insert((tex, displays::Legend(m.clone())));
                 m
             }
             n if n.starts_with("label_") => {
@@ -815,6 +875,67 @@ impl Merged {
             Some(Indices::U16(i)) => self.indices.extend(i.iter().map(|&i| base + i as u32)),
             Some(Indices::U32(i)) => self.indices.extend(i.iter().map(|&i| base + i)),
             None => self.indices.extend(base..base + p.len() as u32),
+        }
+    }
+
+    /// Cuts every triangle whose longest edge is longer than `edge` says it may be into equal
+    /// smaller ones (each edge into the same number of pieces, at most `bake::MAX_CUTS`), the
+    /// attributes interpolated: the baked night light is per vertex.
+    fn tessellate(&mut self, edge: impl Fn(Vec3, Vec3, Vec3) -> f32) {
+        let old = std::mem::take(&mut self.indices);
+        for t in old.chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(self.positions[i as usize]));
+            let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+            let n = ((longest / edge(a, b, c).max(1e-4)).ceil() as usize).clamp(1, bake::MAX_CUTS);
+            if n == 1 {
+                self.indices.extend_from_slice(t);
+                continue;
+            }
+            // The grid's vertices row by row: i steps from a towards b, j from a towards c.
+            let first = self.positions.len() as u32;
+            let row_start = |i: usize| (i * (2 * (n + 1) - i + 1) / 2) as u32;
+            for i in 0..=n {
+                for j in 0..=n - i {
+                    let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
+                    self.lerp_vertex(t, 1.0 - u - v, u, v);
+                }
+            }
+            let at = |i: usize, j: usize| first + row_start(i) + j as u32;
+            for i in 0..n {
+                for j in 0..n - i {
+                    self.indices.extend([at(i, j), at(i + 1, j), at(i, j + 1)]);
+                    if j + 1 < n - i {
+                        self.indices.extend([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Appends a vertex inside triangle `t` at barycentric weights (wa, wb, wc).
+    fn lerp_vertex(&mut self, t: &[u32], wa: f32, wb: f32, wc: f32) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| i as usize);
+        let mix3 = |v: &[[f32; 3]]| {
+            (Vec3::from(v[a]) * wa + Vec3::from(v[b]) * wb + Vec3::from(v[c]) * wc).to_array()
+        };
+        let p = mix3(&self.positions);
+        self.positions.push(p);
+        if !self.normals.is_empty() {
+            let n = Vec3::from(mix3(&self.normals)).normalize_or_zero().to_array();
+            self.normals.push(n);
+        }
+        if !self.uvs.is_empty() {
+            let uv = &self.uvs;
+            let p = Vec2::from(uv[a]) * wa + Vec2::from(uv[b]) * wb + Vec2::from(uv[c]) * wc;
+            self.uvs.push(p.to_array());
+        }
+        if !self.tangents.is_empty() {
+            let tg = &self.tangents;
+            let d = Vec4::from(tg[a]).truncate() * wa
+                + Vec4::from(tg[b]).truncate() * wb
+                + Vec4::from(tg[c]).truncate() * wc;
+            let w = tg[a][3];
+            self.tangents.push(d.normalize_or_zero().extend(w).to_array());
         }
     }
 

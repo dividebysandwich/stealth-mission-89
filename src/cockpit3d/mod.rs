@@ -19,6 +19,7 @@
 //! VR input arrives through `Hands` (filled by the XR module, in the cockpit frame).
 
 mod a6_layout;
+mod bake;
 mod controls;
 mod displays;
 mod f111_layout;
@@ -100,6 +101,7 @@ impl Plugin for Cockpit3dPlugin {
                 sync_materials,
                 sync_shading,
                 panel_light,
+                legend_light,
                 cockpit_visibility,
                 console_stick,
                 pick::forget_shapes,
@@ -558,7 +560,7 @@ fn sync_shading(
     let lift = (bursts.cockpit.min(1.0) * 4.0).round() / 4.0;
     let dark = if sky.on && !nvg { q(sky.dark * (1.0 - lift)) } else { 0.0 };
     // An air defence console's shelter has no windows: dark but for its screens and buttons.
-    let console = manning.is_some_and(|m| m.console());
+    let console = manning.as_ref().is_some_and(|m| m.console());
     let dark = if console && !nvg { SHELTER_DARK } else { dark };
     let daylight = if nvg { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
     let night = |m: &CockpitMaterial| {
@@ -576,7 +578,11 @@ fn sync_shading(
     // in 1/16 steps; the master caution's pulse while a warning is on.
     let flood = if settings.effects.cockpit_night && !console {
         let k = q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0));
-        let colour = if nvg { FLOOD_NVG } else { FLOOD_RED };
+        let colour = match night_light(&settings, manning.as_deref()) {
+            _ if nvg => FLOOD_NVG,
+            Some(l) => l.flood(),
+            None => FLOOD_RED,
+        };
         let caution = warnings.as_ref().is_some_and(|w| w.caution()) && k > 0.0;
         (colour * k).extend(caution as u32 as f32)
     } else {
@@ -643,11 +649,77 @@ fn panel_light(
     }
 }
 
+/// The legends printed on the panels glow in the night lighting's colour as it gets dark (in
+/// 1/16 steps: a change re-uploads the material).
+fn legend_light(
+    settings: Res<Settings>,
+    manning: Option<Res<crate::station::Manning>>,
+    lighting: Res<crate::lighting::LightingState>,
+    legends: Query<&displays::Legend>,
+    mut materials: ResMut<Assets<CockpitMaterial>>,
+) {
+    let day = LinearRgba::gray(displays::LEGEND_GLOW);
+    let glow = match night_light(&settings, manning.as_deref()) {
+        Some(l) if settings.effects.cockpit_night => {
+            let k = q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0));
+            day.mix(&(l.ink() * displays::LEGEND_GLOW), k)
+        }
+        _ => day,
+    };
+    for l in &legends {
+        if materials.get(&l.0).is_some_and(|m| m.base.emissive != glow)
+            && let Some(mut m) = materials.get_mut(&l.0)
+        {
+            m.base.emissive = glow;
+        }
+    }
+}
+
 /// The cockpit's night flood light: full below this daylight's share of it, red (linear,
 /// added to what the surfaces reflect), and the blue-green the goggles tolerate.
 const FLOOD_DUSK: f32 = 0.3;
 const FLOOD_RED: Vec3 = Vec3::new(0.15, 0.02, 0.01);
 const FLOOD_NVG: Vec3 = Vec3::new(0.004, 0.025, 0.018);
+/// NVIS green's flood (as bright to the eye as the red).
+const FLOOD_GREEN: Vec3 = Vec3::new(0.02, 0.058, 0.008);
+
+impl layout::NightLight {
+    /// The flood light's colour (linear, added to what the surfaces reflect).
+    pub fn flood(self) -> Vec3 {
+        match self {
+            Self::Red => FLOOD_RED,
+            Self::NvisGreen => FLOOD_GREEN,
+        }
+    }
+
+    /// The flood lamps' colour (linear).
+    pub fn lamp(self) -> Color {
+        match self {
+            Self::Red => Color::linear_rgb(1.0, 0.1, 0.05),
+            Self::NvisGreen => Color::linear_rgb(0.26, 1.0, 0.1),
+        }
+    }
+
+    /// The backlit instruments' ink at full brightness (linear).
+    pub fn ink(self) -> LinearRgba {
+        match self {
+            Self::Red => LinearRgba::rgb(1.0, 0.03, 0.015),
+            Self::NvisGreen => LinearRgba::rgb(0.26, 1.0, 0.1),
+        }
+    }
+}
+
+/// The colour the cockpit is lit in at night; None at an air defence console (its room's own
+/// lamp).
+pub fn night_light(
+    settings: &Settings,
+    manning: Option<&crate::station::Manning>,
+) -> Option<layout::NightLight> {
+    if manning.is_some_and(|m| m.console()) {
+        return None;
+    }
+    Some(settings.cockpit().0.night_light())
+}
 
 /// In 1/16 steps: a change re-uploads every cockpit material.
 fn q16(v: f32) -> f32 {
@@ -678,6 +750,8 @@ fn cockpit_lamps(
     lighting: Res<crate::lighting::LightingState>,
     mut q: Query<&mut PointLight, With<CockpitLamp>>,
 ) {
+    // The aircraft's night lighting colour (a console's lamp keeps the model's).
+    let colour = night_light(&settings, manning.as_deref()).map(|l| l.lamp());
     // As bright as in the cockpit model's size, which brings them nearer.
     let k = choice(&settings, manning.as_deref()).3;
     // The air defence shelter's dome light: the closed shelter's only light, day or night.
@@ -689,6 +763,11 @@ fn cockpit_lamps(
     for mut l in &mut q {
         if l.intensity != lumens {
             l.intensity = lumens;
+        }
+        if let Some(c) = colour
+            && l.color != c
+        {
+            l.color = c;
         }
     }
 }

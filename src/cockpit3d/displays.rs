@@ -611,6 +611,13 @@ pub(super) fn side_label(
     (tex, m)
 }
 
+/// A legend printed on the panel: its material, whose glow takes the night lighting's colour.
+#[derive(Component)]
+pub(super) struct Legend(pub Handle<CockpitMaterial>);
+
+/// The legends' faint glow (by day, and the night lighting's at full).
+pub(super) const LEGEND_GLOW: f32 = 0.12;
+
 /// A legend printed on a panel (a section's name over its keys, a placard): pale text on the
 /// panel itself, no cap round it, lit like the paint it is with a faint glow to read at night.
 pub(super) fn legend(
@@ -631,7 +638,7 @@ pub(super) fn legend(
         StandardMaterial {
             base_color_texture: Some(tex.image.clone()),
             emissive_texture: Some(tex.image.clone()),
-            emissive: LinearRgba::rgb(0.12, 0.12, 0.12),
+            emissive: LinearRgba::rgb(LEGEND_GLOW, LEGEND_GLOW, LEGEND_GLOW),
             alpha_mode: AlphaMode::Mask(0.5),
             perceptual_roughness: 0.8,
             fog_enabled: false,
@@ -720,7 +727,15 @@ pub(super) fn update_displays(
 ) {
     // Instrument lighting: with continuous time of day the dials and the unlit green lamps and
     // buttons glow once it is night (the darkness of a moonless night leaves them lit).
-    let backlit = sky.on && palette.is_some_and(|p| p.lights_on());
+    let backlit = sky.on && palette.as_ref().is_some_and(|p| p.lights_on());
+    // The backlit instruments' white and grey ink in the cockpit's night lighting colour, and
+    // the attitude ball all in it (by brightness).
+    let tint = backlit
+        .then(|| super::night_light(&settings, manning.as_deref()))
+        .flatten()
+        .filter(|_| settings.effects.cockpit_night);
+    let ink = palette.as_deref().zip(tint).map(|(p, l)| backlight_table(p, l, false));
+    let mono = palette.as_deref().zip(tint).map(|(p, l)| backlight_table(p, l, true));
     let find = |r: CanvasRole| roles.iter().find(|(_, x)| **x == r).map(|(e, _)| e);
     // The A-6's sensor scope shows the pod's picture whichever of the avionics' two formats has
     // it (the cockpit has no MFDs to tell them apart).
@@ -811,9 +826,27 @@ pub(super) fn update_displays(
                 tex.backdrop =
                     crate::avionics::gm_backdrop(&d.mfd, side, tex.backdrop.take(), pw, ph, scale);
             }
-            CanvasRole::Adi => d.panel.draw_adi(&mut tex.canvas, settings.cockpit().0),
+            CanvasRole::Adi => {
+                let style = settings.cockpit().0;
+                d.panel.draw_adi(&mut tex.canvas, style);
+                // A ball (not a standby flight display's screen) is lit like the dials.
+                let ball = !matches!(style, PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130);
+                let mono = mono.filter(|_| ball);
+                tex.set_ramp(mono.map(|m| m.1));
+                if let Some((table, _)) = &mono {
+                    let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
+                    tex.canvas.remap_rect(0, 0, w, h, table);
+                }
+            }
             CanvasRole::Rwr => d.panel.draw_rwr(&mut tex.canvas),
-            CanvasRole::Hsi => d.panel.draw_hsi(&mut tex.canvas),
+            CanvasRole::Hsi => {
+                d.panel.draw_hsi(&mut tex.canvas);
+                tex.set_ramp(ink.map(|i| i.1));
+                if let Some((table, _)) = &ink {
+                    let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
+                    tex.canvas.remap_rect(0, 0, w, h, table);
+                }
+            }
             CanvasRole::Tfr => crate::tfr::draw(&mut tex.canvas, &fonts, &d.panel.radar),
             CanvasRole::Ded => d.panel.draw_ded(&mut tex.canvas, &fonts),
             CanvasRole::Lmpd => d.panel.draw_lmpd(&mut tex.canvas, &fonts),
@@ -898,14 +931,32 @@ pub(super) fn update_displays(
     let (Some(a), Some(g)) = (find(CanvasRole::Atlas), find(CanvasRole::Glow)) else { return };
     let Ok(info) = atlas.get(a) else { return };
     let Ok([mut a, mut g]) = texes.get_many_mut([a, g]) else { return };
-    let (c, glow) = (&mut a.canvas, &mut g.canvas);
-    glow.px.fill(0);
+    g.canvas.px.fill(0);
     let lit = d.panel.lamp_states();
     // A labelled MW lamp is the modern cockpits' master caution, not the MWS damage light.
     let master_caution = d.panel.master_caution();
     let (emv, egr, ear) = d.panel.gauge_values();
     let (k, t) = (info.texels, TEXT_SCALE);
+    a.set_ramp(ink.map(|i| i.1));
+    g.set_ramp(ink.map(|i| i.1));
+    let (c, glow) = (&mut a.canvas, &mut g.canvas);
     for &(face, r) in &info.faces {
+        // Integrally lit: its ink glows in the lighting colour.
+        let instrument = match face {
+            Face::Item(
+                Elem::Dial(_)
+                | Elem::Readout(_)
+                | Elem::TomcatReadout(_)
+                | Elem::PhantomReadout(_)
+                | Elem::Control(_)
+                | Elem::Tomcat(_)
+                | Elem::Phantom(_)
+                | Elem::PhantomPlate(_)
+                | Elem::Label(..),
+            ) => true,
+            Face::Button(id, _) => !lit[id as usize],
+            _ => false,
+        };
         let glows = match face {
             Face::Item(Elem::Lamp(id, _)) | Face::Button(id, _)
                 if matches!(id, LampId::RwrPri | LampId::RwrSep) =>
@@ -1081,11 +1132,72 @@ pub(super) fn update_displays(
             },
         };
         if glows {
+            if instrument && let Some((table, _)) = &ink {
+                c.remap_rect(r[0], r[1], r[2], r[3], table);
+            }
             glow.copy_rect(c, r[0], r[1], r[2], r[3], r[0], r[1]);
         }
     }
     a.dirty = true;
     g.dirty = true;
+}
+
+/// A face lit from within at night whose glow spills on the panel round it (`super::bake`):
+/// a round instrument, a tape instrument, a drum counter.
+pub(super) fn backlit_face(face: Face) -> bool {
+    matches!(
+        face,
+        Face::Item(
+            Elem::Dial(_) | Elem::Readout(_) | Elem::TomcatReadout(_) | Elem::PhantomReadout(_)
+        )
+    )
+}
+
+/// The least brightness (the brightest channel, sRGB) of a colour the backlighting tints, and
+/// the most a channel may differ from the others (white and greys only: coloured marks keep
+/// their colour).
+const INK_MIN: f32 = 0.3;
+const INK_GREY: f32 = 0.12;
+/// The least brightness (luminance, sRGB) of a colour the backlighting shows on the attitude
+/// ball (`backlight_table`'s `mono`): darker stays as dark as it is.
+const MONO_MIN: f32 = 0.05;
+
+/// The backlit instruments' ink: the table mapping the live palette's whites and greys to the
+/// ramp indices (`crate::canvas::RAMP`, by brightness) and the ramp's colours, the lighting
+/// colour from dim to full.
+fn backlight_table(
+    palette: &crate::palette::Palette,
+    light: super::layout::NightLight,
+    mono: bool,
+) -> ([u8; 256], [u32; crate::canvas::RAMP_LEVELS]) {
+    use crate::canvas::{RAMP, RAMP_LEVELS};
+    let n = RAMP_LEVELS as f32;
+    let mut table = [0u8; 256];
+    for (i, t) in table.iter_mut().enumerate() {
+        let c = palette.color(i as u8).to_srgba();
+        let (hi, lo) = (c.red.max(c.green).max(c.blue), c.red.min(c.green).min(c.blue));
+        let ramp = (RAMP as usize..RAMP as usize + RAMP_LEVELS).contains(&i);
+        // `mono`: every colour by its brightness.
+        let v = if mono { 0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue } else { hi };
+        let shown = if mono { v >= MONO_MIN } else { hi >= INK_MIN && hi - lo <= INK_GREY };
+        *t = if !ramp && shown {
+            RAMP + ((v * n).ceil() as usize).clamp(1, RAMP_LEVELS) as u8 - 1
+        } else {
+            i as u8
+        };
+    }
+    let ink = light.ink();
+    let ramp = std::array::from_fn(|l| {
+        let k = LinearRgba::from(Srgba::gray((l + 1) as f32 / n)).red;
+        let c = Srgba::from(LinearRgba::rgb(ink.red * k, ink.green * k, ink.blue * k));
+        u32::from_le_bytes([
+            (c.red * 255.0).round() as u8,
+            (c.green * 255.0).round() as u8,
+            (c.blue * 255.0).round() as u8,
+            255,
+        ])
+    });
+    (table, ramp)
 }
 
 #[cfg(test)]

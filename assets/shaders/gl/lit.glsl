@@ -67,15 +67,19 @@ layout(num_views = 2) in;
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
+// The baked night light (cockpit3d/bake.rs, Mesh::ATTRIBUTE_UV_1; u_flags 128).
+layout(location = 4) in vec2 a_bake;
 out vec3 v_world;
 out vec3 v_normal;
 out vec2 v_uv;
+out vec2 v_bake;
 
 void main() {
     vec4 world = u_model * vec4(a_position, 1.0);
     v_world = world.xyz;
     v_normal = u_normal * a_normal;
     v_uv = a_uv;
+    v_bake = a_bake;
     gl_Position = u_view_proj[VIEW] * world;
 }
 #endif
@@ -84,7 +88,13 @@ void main() {
 in vec3 v_world;
 in vec3 v_normal;
 in vec2 v_uv;
+in vec2 v_bake;
 layout(location = 0) out vec4 o_colour;
+
+// cockpit.wgsl `SPILL` and `FLOOD_ALBEDO`: the backlit instruments' glow against the flood
+// lamps', the albedo the night lights see over the surface's own.
+const float SPILL = 8.0;
+const float FLOOD_ALBEDO = 0.012;
 
 const vec3 MOON_TINT = vec3(0.75, 0.85, 1.0);
 const float SKY_LIGHT_MAX = 2.0;
@@ -158,7 +168,10 @@ void main() {
         rgb += base.rgb * burst_glow(v_world);
         // The flood light and the master caution's amber pulse (cockpit.wgsl `flood_light`).
         float pulse = u_flood.w * max(sin(g.dots.y * 6.2831853 * 1.5), 0.0);
-        rgb += base.rgb * (u_flood.rgb + vec3(0.1, 0.05, 0.0) * pulse);
+        // The baked night light (cockpit.wgsl `baked`): evenly without it.
+        vec2 bake = (u_flags & 128u) != 0u ? v_bake : vec2(1.0, 0.0);
+        rgb += (base.rgb + FLOOD_ALBEDO) * u_flood.rgb * (bake.x + SPILL * bake.y)
+            + base.rgb * vec3(0.1, 0.05, 0.0) * pulse;
     }
     rgb = nvg(rgb);
     // A black and white picture (cockpit.wgsl's `sharp.y`).

@@ -49,6 +49,8 @@ pub struct Item {
 
 /// `LitItem::flags` bit of what is drawn over everything (the tooltip's screen), last.
 pub const ON_TOP: u32 = 1 << 8;
+/// lit.glsl: the mesh has the cockpit's baked night light (`a_bake`).
+const BAKED: u32 = 128;
 
 /// A textured (cockpit or StandardMaterial) mesh to draw.
 pub struct LitItem {
@@ -951,9 +953,11 @@ impl Extractor {
             Some(true) => {}
         }
         let id = common.0.0.id();
-        if !self.send_mesh(meshes, id) {
+        if !self.send_mesh_with(meshes, id, &[(4, Mesh::ATTRIBUTE_UV_1)]) {
             return;
         }
+        // The cockpit's baked night light (lit.glsl `a_bake`).
+        let baked = meshes.get(id).is_some_and(|m| m.attribute(Mesh::ATTRIBUTE_UV_1).is_some());
         let m = lit.m;
         let base_texture = m.base_color_texture.as_ref().map(|h| h.id());
         let emissive_texture = m.emissive_texture.as_ref().map(|h| h.id());
@@ -973,7 +977,10 @@ impl Extractor {
             emissive: Vec4::from_array(m.emissive.to_f32_array()),
             base_texture,
             emissive_texture,
-            flags: lit.flags | if m.unlit { 4 } else { 0 } | if mask { 16 } else { 0 },
+            flags: lit.flags
+                | if m.unlit { 4 } else { 0 }
+                | if mask { 16 } else { 0 }
+                | if baked { BAKED } else { 0 },
             cutoff,
             night: lit.night,
             flood: lit.flood,

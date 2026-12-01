@@ -122,6 +122,37 @@ pub enum PanelStyle {
     F4eWso,
 }
 
+/// The colour of a cockpit's instrument and flood lighting at night.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NightLight {
+    /// Red: the cockpits from before night vision goggles (the instruments backlit red, red
+    /// floods).
+    Red,
+    /// Night vision imaging system green (NVIS Green A): the goggle-compatible cockpits.
+    NvisGreen,
+}
+
+impl PanelStyle {
+    /// The colour the cockpit is lit in at night (an air defence console's room has its own
+    /// lamp, see `super::choice`).
+    pub fn night_light(self) -> NightLight {
+        use PanelStyle::*;
+        match self {
+            // The F-117A, the A-6, the F-111F, the F-14B (red instrument and console lights)
+            // and the F-4E.
+            Classic | Modern | A6 | A6Bn | F111 | F111Wso | F14 | F14Rio | F4e | F4eWso => {
+                NightLight::Red
+            }
+            // Goggle-compatible: the F-16, the F/A-18E and EA-18G, the F-22A, the A-10C, the
+            // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
+            F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
+            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 => {
+                NightLight::NvisGreen
+            }
+        }
+    }
+}
+
 /// The Tornado pilot's knee panels' parts of his layout (built sloping down from the panel's
 /// foot, tools/models/build_cockpit_tornado.py): the left one's and the right one's.
 pub const TORNADO_LEFT_KNEE: PxRect = rect(-1000.0, 0.0, 120.0, 200.0);
@@ -3851,6 +3882,27 @@ pub fn ded_canvas(style: PanelStyle) -> (usize, usize) {
 mod tests {
     use super::*;
     use crate::mfd::{MfdState, RightMfd, osb};
+
+    /// The night lighting's colour: red in the cockpits from before night vision goggles,
+    /// NVIS green in the goggle-compatible ones, both seats alike.
+    #[test]
+    fn night_light_colours() {
+        use NightLight::*;
+        for (style, light) in [
+            (PanelStyle::Classic, Red),
+            (PanelStyle::Modern, Red),
+            (PanelStyle::A6Bn, Red),
+            (PanelStyle::F111Wso, Red),
+            (PanelStyle::F14Rio, Red),
+            (PanelStyle::F4e, Red),
+            (PanelStyle::F16, NvisGreen),
+            (PanelStyle::TornadoWso, NvisGreen),
+            (PanelStyle::Ah64Cpg, NvisGreen),
+            (PanelStyle::C130, NvisGreen),
+        ] {
+            assert_eq!(style.night_light(), light, "{style:?}");
+        }
+    }
 
     fn all() -> [PanelLayout; 28] {
         [
