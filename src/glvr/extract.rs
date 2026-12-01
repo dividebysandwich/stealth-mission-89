@@ -69,6 +69,8 @@ pub struct LitItem {
     /// (`CockpitShading::flood`), zero for others.
     pub night: Vec4,
     pub flood: Vec4,
+    /// A self-lit screen's brightness (`CockpitShading::glow`'s x), 1 for others.
+    pub gain: f32,
     pub blend: bool,
     pub double_sided: bool,
 }
@@ -851,6 +853,7 @@ impl Extractor {
                 m: &m.base,
                 night: m.extension.night,
                 flood: m.extension.flood,
+                gain: if m.extension.glow.x > 0.0 { m.extension.glow.x } else { 1.0 },
                 flags: bright | mono,
             };
             self.lit_item(cull, list, meshes, images, &common, lit);
@@ -858,21 +861,22 @@ impl Extractor {
         let materials = world.resource::<Assets<StandardMaterial>>();
         for (common, material) in q.standard.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m, night: Vec4::ZERO, flood: Vec4::ZERO, flags: 0 };
+            let lit = Lit { m, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         // The notices panel next to the HUD (player_notices.rs).
         let materials = world.resource::<Assets<crate::cockpit3d::hud_glass::OverlayMaterial>>();
         for (common, material) in q.overlays.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, flags: 0 };
+            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         // The cockpit tooltip's screen (VR), drawn over everything.
         let materials = world.resource::<Assets<crate::cockpit3d::tooltips::TipScreenMaterial>>();
         for (common, material) in q.tips.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, flags: ON_TOP };
+            let lit =
+                Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: ON_TOP };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         let materials = world.resource::<Assets<HudGlassMaterial>>();
@@ -984,6 +988,7 @@ impl Extractor {
             cutoff,
             night: lit.night,
             flood: lit.flood,
+            gain: lit.gain,
             blend,
             double_sided: m.double_sided || m.cull_mode.is_none(),
         });
@@ -995,6 +1000,7 @@ struct Lit<'a> {
     m: &'a StandardMaterial,
     night: Vec4,
     flood: Vec4,
+    gain: f32,
     flags: u32,
 }
 

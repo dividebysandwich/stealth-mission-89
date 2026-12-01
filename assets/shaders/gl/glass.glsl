@@ -81,6 +81,6 @@ void main() {
         return;
     }
     float out_a = a + (1.0 - a) * u_tint.a;
-    o_colour = vec4((c.rgb + (1.0 - a) * u_tint.a * u_tint.rgb) / out_a, out_a);
+    o_colour = vec4((c.rgb * u_style.y + (1.0 - a) * u_tint.a * u_tint.rgb) / out_a, out_a);
 }
 #endif

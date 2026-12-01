@@ -12,7 +12,9 @@ use bevy::prelude::*;
 
 use super::hud_glass::HudGlassMaterial;
 use super::layout::{Dial, Elem, PanelLayout, PanelStyle, Placed, PxRect};
-use super::shading::{CockpitMaterial, cockpit_material_bright, cockpit_part, in_part};
+use super::shading::{
+    CockpitMaterial, ScreenKind, as_screen, cockpit_material_bright, cockpit_part, in_part,
+};
 use crate::canvas::{Canvas, CanvasTexture};
 use crate::cockpit::{CockpitArt, Displays};
 use crate::effects::ViewPart;
@@ -510,19 +512,31 @@ pub(super) fn screen(
         }
         _ => None,
     };
-    let material = materials.add(cockpit_part(
-        StandardMaterial {
-            base_color_texture: Some(tex.image.clone()),
-            emissive_texture: Some(tex.image.clone()),
-            emissive: LinearRgba::rgb(GLOW_NITS, GLOW_NITS, GLOW_NITS),
-            alpha_mode: AlphaMode::Mask(0.5),
-            perceptual_roughness: 0.3,
-            cull_mode: None,
-            unlit: true,
-            fog_enabled: false,
-            ..default()
-        },
-        ViewPart::Gauges,
+    // How it dims at night: the tubes keep their phosphors' glow a little brighter; the
+    // backlit instruments (the attitude ball, the HSI) have the instrument lighting's ink, the
+    // air defence consoles' shelter is dark day and night.
+    let kind = match role {
+        CanvasRole::Adi | CanvasRole::Hsi | CanvasRole::Console(_) | CanvasRole::Approach => None,
+        _ if tex.colours.is_some() => Some(ScreenKind::Tube),
+        CanvasRole::Rwr | CanvasRole::Tfr => Some(ScreenKind::Tube),
+        _ => Some(ScreenKind::Lcd),
+    };
+    let material = materials.add(as_screen(
+        cockpit_part(
+            StandardMaterial {
+                base_color_texture: Some(tex.image.clone()),
+                emissive_texture: Some(tex.image.clone()),
+                emissive: LinearRgba::rgb(GLOW_NITS, GLOW_NITS, GLOW_NITS),
+                alpha_mode: AlphaMode::Mask(0.5),
+                perceptual_roughness: 0.3,
+                cull_mode: None,
+                unlit: true,
+                fog_enabled: false,
+                ..default()
+            },
+            ViewPart::Gauges,
+        ),
+        kind,
     ));
     (tex, material)
 }
@@ -542,6 +556,8 @@ pub(super) fn trackcam_material(
         ..default()
     });
     m.extension.mono = mono;
+    // Seen through a screen: dimmed with it.
+    m.extension.screen = Some(ScreenKind::Lcd);
     materials.add(in_part(m, ViewPart::Gauges))
 }
 

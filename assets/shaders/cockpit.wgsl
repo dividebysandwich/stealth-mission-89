@@ -48,6 +48,9 @@
 // picture, by drawing it with an alpha of 0 (pixelize.wgsl keeps those pixels as they are).
 @group(#{MATERIAL_BIND_GROUP}) @binding(103) var<uniform> sharp: vec4<f32>;
 const SCANLINE: f32 = 0.6;
+// x: a self-lit screen's brightness, dimmed at night (shading.rs `CockpitShading::glow`; 0
+// reads as 1).
+@group(#{MATERIAL_BIND_GROUP}) @binding(104) var<uniform> glow: vec4<f32>;
 
 fn retro(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
     var c = rgb;
@@ -212,8 +215,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 #ifdef VERTEX_UVS_A
     e *= textureSample(pbr_bindings::emissive_texture, pbr_bindings::emissive_sampler, in.uv).rgb;
 #endif
-    let glow = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
-    out.color = vec4<f32>(out.color.rgb * mix(1.0 - dark, 1.0, glow), out.color.a);
+    let glows = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
+    let gain = select(1.0, glow.x, glow.x > 0.0);
+    out.color = vec4<f32>(out.color.rgb * mix(1.0 - dark, 1.0, glows) * gain, out.color.a);
 #endif
 #ifdef COCKPIT_SIMPLE_LIT
     out.color = simple_lighting(pbr_input);

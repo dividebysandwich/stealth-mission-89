@@ -105,5 +105,5 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         return tint;
     }
     let out_a = a + (1.0 - a) * tint.a;
-    return vec4<f32>((c.rgb + (1.0 - a) * tint.a * tint.rgb) / out_a, out_a);
+    return vec4<f32>((c.rgb * style.y + (1.0 - a) * tint.a * tint.rgb) / out_a, out_a);
 }

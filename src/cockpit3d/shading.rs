@@ -86,6 +86,27 @@ pub struct CockpitShading {
     /// 2: `mono` inverted (black hot).
     #[uniform(103)]
     pub sharp: Vec4,
+    /// A self-lit screen: dimmed as the daylight goes (`super::screen_gain`).
+    pub screen: Option<ScreenKind>,
+    /// x: the self-lit screen's brightness (`screen`; 0 is read as 1), y..w spare.
+    #[uniform(104)]
+    pub glow: Vec4,
+}
+
+/// What kind of self-lit screen a material is: how far it dims at night.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenKind {
+    /// A flat panel display (an MFD, the DED): dimmed well down at night.
+    Lcd,
+    /// A cathode ray tube (the A-6's, the F-14's and the F-4's scopes, the RWR): its phosphor
+    /// glow kept a little brighter.
+    Tube,
+}
+
+/// A self-lit screen's material.
+pub fn as_screen(mut m: CockpitMaterial, kind: Option<ScreenKind>) -> CockpitMaterial {
+    m.extension.screen = kind;
+    m
 }
 
 #[repr(C)]

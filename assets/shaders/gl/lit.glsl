@@ -55,6 +55,8 @@ uniform float u_cutoff;
 uniform vec4 u_night;
 // The night flood light (rgb) and the master caution (w) (`CockpitShading::flood`).
 uniform vec4 u_flood;
+// A self-lit screen's brightness, dimmed at night (`CockpitShading::glow`'s x), 1 for others.
+uniform float u_gain;
 uniform sampler2D u_base_tex;
 uniform sampler2D u_emissive_tex;
 // MIP_BIAS (defined by src/glvr/render.rs): the headset's mip level bias (camera.rs
@@ -152,7 +154,7 @@ void main() {
     if ((u_flags & 4u) != 0u) {
         // Unlit: dark at night but where it glows (cockpit.wgsl).
         float glow = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
-        rgb = base.rgb * mix(1.0 - dark, 1.0, glow);
+        rgb = base.rgb * mix(1.0 - dark, 1.0, glow) * u_gain;
     } else {
         vec3 n = v_normal;
         if (dot(n, n) < 1e-8) {

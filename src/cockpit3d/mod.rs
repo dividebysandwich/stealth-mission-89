@@ -41,7 +41,7 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 
 pub use self::shading::{CockpitMaterial, cockpit_material_bright, in_part};
-use self::shading::{cockpit_material, cockpit_part};
+use self::shading::{ScreenKind, cockpit_material, cockpit_part};
 use crate::camera::{EyeCamera, HeadAnchor, HeadLook, Orbit, View, ViewState};
 use crate::effects::ViewPart;
 use crate::flight::Player;
@@ -127,6 +127,7 @@ impl Plugin for Cockpit3dPlugin {
                 set_projection,
                 displays::restyle_hud,
                 hud_glass::recolour,
+                hud_brightness,
                 displays::update_displays,
                 controls::animate,
                 levers::animate_levers,
@@ -596,6 +597,16 @@ fn sync_shading(
         Vec4::new(sharp as u32 as f32, mono, 0.0, 0.0)
     };
     let flood_of = |m: &CockpitMaterial| if m.extension.bright { Vec4::ZERO } else { flood };
+    // Self-lit screens dim as the daylight goes (with the night lighting).
+    let night_share = if settings.effects.cockpit_night && !console {
+        q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0))
+    } else {
+        0.0
+    };
+    let glow_of = |m: &CockpitMaterial| {
+        let gain = m.extension.screen.map_or(1.0, |k| screen_gain(k, night_share, nvg));
+        Vec4::new(gain, 0.0, 0.0, 0.0)
+    };
     let stale: Vec<_> = materials
         .iter()
         .filter(|(_, m)| {
@@ -607,6 +618,7 @@ fn sync_shading(
                 || m.extension.flood != flood_of(m)
                 || m.extension.retro != retro
                 || m.extension.sharp != sharp_of(m)
+                || m.extension.glow != glow_of(m)
         })
         .map(|(id, _)| id)
         .collect();
@@ -620,6 +632,58 @@ fn sync_shading(
             m.extension.flood = flood_of(&m);
             m.extension.retro = retro;
             m.extension.sharp = sharp_of(&m);
+            m.extension.glow = glow_of(&m);
+        }
+    }
+}
+
+/// A self-lit screen's brightness at night (full by day), dimmed as pilots dim them so the
+/// night outside stays visible; dimmer still under the night vision goggles.
+fn screen_night(kind: ScreenKind, nvg: bool) -> f32 {
+    match (kind, nvg) {
+        (ScreenKind::Lcd, false) => 0.3,
+        (ScreenKind::Tube, false) => 0.45,
+        (ScreenKind::Lcd, true) => 0.15,
+        (ScreenKind::Tube, true) => 0.2,
+    }
+}
+
+/// A self-lit screen's brightness: full by day, `screen_night`'s at night (`night`: the night
+/// lighting's share, 0..1).
+fn screen_gain(kind: ScreenKind, night: f32, nvg: bool) -> f32 {
+    1.0 + (screen_night(kind, nvg) - 1.0) * night
+}
+
+/// The HUD's and the helmet display's brightness at night (a share of the day's).
+const HUD_NIGHT: f32 = 0.3;
+const HUD_NIGHT_NVG: f32 = 0.2;
+
+/// The HUD and the helmet display dim as the daylight goes, like the screens (in 1/16 steps:
+/// a change re-uploads the material).
+fn hud_brightness(
+    settings: Res<Settings>,
+    hud: Option<Res<crate::hud::HudState>>,
+    lighting: Res<crate::lighting::LightingState>,
+    mut huds: ResMut<Assets<hud_glass::HudGlassMaterial>>,
+    mut hmds: ResMut<Assets<hud_glass::HmdMaterial>>,
+) {
+    let nvg = hud.is_some_and(|h| h.nvg);
+    let night = if settings.effects.cockpit_night {
+        q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0))
+    } else {
+        0.0
+    };
+    let y = 1.0 + ((if nvg { HUD_NIGHT_NVG } else { HUD_NIGHT }) - 1.0) * night;
+    let stale: Vec<_> = huds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
+    for id in stale {
+        if let Some(mut m) = huds.get_mut(id) {
+            m.style.y = y;
+        }
+    }
+    let stale: Vec<_> = hmds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
+    for id in stale {
+        if let Some(mut m) = hmds.get_mut(id) {
+            m.style.y = y;
         }
     }
 }
