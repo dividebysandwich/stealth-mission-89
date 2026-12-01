@@ -51,6 +51,8 @@ pub struct Item {
 pub const ON_TOP: u32 = 1 << 8;
 /// lit.glsl: the mesh has the cockpit's baked night light (`a_bake`).
 const BAKED: u32 = 128;
+/// lit.glsl's `u_flags` bit 9: the instrument atlas, its emissive texture the glow twin.
+const GLOW_TWIN: u32 = 1 << 9;
 
 /// A textured (cockpit or StandardMaterial) mesh to draw.
 pub struct LitItem {
@@ -854,7 +856,7 @@ impl Extractor {
                 night: m.extension.night,
                 flood: m.extension.flood,
                 gain: if m.extension.glow.x > 0.0 { m.extension.glow.x } else { 1.0 },
-                flags: bright | mono,
+                flags: bright | mono | if m.extension.glow_twin { GLOW_TWIN } else { 0 },
             };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }

@@ -295,7 +295,7 @@ pub(super) fn panel_materials(
         CanvasTexture::mipmapped_levels(Canvas::new(ATLAS, rows), images, true, ATLAS_MIPS);
     let glow_tex =
         CanvasTexture::mipmapped_levels(Canvas::new(ATLAS, rows), images, false, ATLAS_MIPS);
-    let atlas = materials.add(cockpit_part(
+    let mut atlas = cockpit_part(
         StandardMaterial {
             base_color_texture: Some(atlas_tex.image.clone()),
             emissive_texture: Some(glow_tex.image.clone()),
@@ -307,7 +307,9 @@ pub(super) fn panel_materials(
             ..default()
         },
         ViewPart::Gauges,
-    ));
+    );
+    atlas.extension.glow_twin = true;
+    let atlas = materials.add(atlas);
     let mut cut = materials.get(&atlas).cloned().expect("atlas material");
     cut.base.alpha_mode = AlphaMode::Mask(0.5);
     let atlas_cut = materials.add(cut);
@@ -516,7 +518,8 @@ pub(super) fn screen(
     // backlit instruments (the attitude ball, the HSI) have the instrument lighting's ink, the
     // air defence consoles' shelter is dark day and night.
     let kind = match role {
-        CanvasRole::Adi | CanvasRole::Hsi | CanvasRole::Console(_) | CanvasRole::Approach => None,
+        CanvasRole::Adi | CanvasRole::Hsi | CanvasRole::Console(_) => None,
+        CanvasRole::Approach => Some(ScreenKind::Lamp),
         _ if tex.colours.is_some() => Some(ScreenKind::Tube),
         CanvasRole::Rwr | CanvasRole::Tfr => Some(ScreenKind::Tube),
         _ => Some(ScreenKind::Lcd),
@@ -739,6 +742,7 @@ pub(super) fn update_displays(
     sky: Res<crate::sky::Sky>,
     palette: Option<Res<crate::palette::Palette>>,
     manning: Option<Res<crate::station::Manning>>,
+    share: Res<super::NightShare>,
     mut frame: Local<u32>,
 ) {
     // Instrument lighting: with continuous time of day the dials and the unlit green lamps and
@@ -955,6 +959,9 @@ pub(super) fn update_displays(
     let (k, t) = (info.texels, TEXT_SCALE);
     a.set_ramp(ink.map(|i| i.1));
     g.set_ramp(ink.map(|i| i.1));
+    // The lamps, the lit buttons and the readouts dim at night (the backlit dials' ink, the
+    // ramp, keeps the instrument lighting's brightness).
+    g.set_gain(share.lamp_gain());
     let (c, glow) = (&mut a.canvas, &mut g.canvas);
     for &(face, r) in &info.faces {
         // Integrally lit: its ink glows in the lighting colour.

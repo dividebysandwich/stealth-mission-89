@@ -49,7 +49,7 @@
 @group(#{MATERIAL_BIND_GROUP}) @binding(103) var<uniform> sharp: vec4<f32>;
 const SCANLINE: f32 = 0.6;
 // x: a self-lit screen's brightness, dimmed at night (shading.rs `CockpitShading::glow`; 0
-// reads as 1).
+// reads as 1); z: 1 the instrument atlas, its emissive texture the glow twin (dimmed lamps).
 @group(#{MATERIAL_BIND_GROUP}) @binding(104) var<uniform> glow: vec4<f32>;
 
 fn retro(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
@@ -217,7 +217,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 #endif
     let glows = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
     let gain = select(1.0, glow.x, glow.x > 0.0);
-    out.color = vec4<f32>(out.color.rgb * mix(1.0 - dark, 1.0, glows) * gain, out.color.a);
+    var rgb = out.color.rgb * mix(1.0 - dark, 1.0, glows);
+    if (glow.z > 0.5) {
+        // The instrument atlas: where it glows, as bright as its glow twin (the lamps dimmed at
+        // night).
+        rgb = mix(out.color.rgb * (1.0 - dark), e, glows);
+    }
+    out.color = vec4<f32>(rgb * gain, out.color.a);
 #endif
 #ifdef COCKPIT_SIMPLE_LIT
     out.color = simple_lighting(pbr_input);

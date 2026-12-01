@@ -880,6 +880,9 @@ pub struct CanvasTexture {
     pub colours: Option<Arc<[u32; 256]>>,
     /// Colours (8-bit sRGB RGBA words) of the indices from `RAMP` on, over the palette's.
     ramp: Option<[u32; RAMP_LEVELS]>,
+    /// Brightness of the palette's (or `colours`') colours, linear (not the ramp's): the
+    /// instrument glow's lamps dimmed at night.
+    gain: f32,
     pub dirty: bool,
     /// Mip levels of the texture (1: none; the others are built from the canvas on every upload).
     mips: usize,
@@ -899,6 +902,17 @@ impl CanvasTexture {
     pub fn set_ramp(&mut self, ramp: Option<[u32; RAMP_LEVELS]>) {
         if self.ramp != ramp {
             self.ramp = ramp;
+            self.shown = None;
+            self.dirty = true;
+        }
+    }
+
+    /// Sets the brightness of its colours but the ramp's (linear, 1: as they are), in 1/64
+    /// steps. A change uploads the whole texture again.
+    pub fn set_gain(&mut self, gain: f32) {
+        let gain = (gain.clamp(0.0, 1.0) * 64.0).round() / 64.0;
+        if self.gain != gain {
+            self.gain = gain;
             self.shown = None;
             self.dirty = true;
         }
@@ -942,6 +956,7 @@ impl CanvasTexture {
             backdrop: None,
             colours: None,
             ramp: None,
+            gain: 1.0,
             dirty: true,
             mips,
             coverage,
@@ -1134,6 +1149,19 @@ fn changed_rows(old: &[u8], new: &[u8], pw: usize) -> Option<std::ops::Range<usi
     Some(top..new.len() / pw - below)
 }
 
+/// The colour words (8-bit sRGB RGBA) with their colours `gain` as bright (linear), alpha
+/// kept.
+fn dim_lut(lut: &[u32; 256], gain: f32) -> [u32; 256] {
+    let byte: [u8; 256] = std::array::from_fn(|b| {
+        let lin = LinearRgba::from(Srgba::gray(b as f32 / 255.0)).red * gain;
+        (Srgba::from(LinearRgba::gray(lin)).red * 255.0).round() as u8
+    });
+    lut.map(|w| {
+        let [r, g, b, a] = w.to_le_bytes();
+        u32::from_le_bytes([byte[r as usize], byte[g as usize], byte[b as usize], a])
+    })
+}
+
 /// Rows of the canvas through the palette (with its pictures), or its coverage, into `out`.
 fn first_level(
     ct: &CanvasTexture,
@@ -1156,6 +1184,13 @@ fn first_level(
             (&**own, &own_see)
         }
         None => (lut, see_lut),
+    };
+    let dimmed;
+    let (lut, see_lut) = if ct.gain < 1.0 {
+        dimmed = (dim_lut(lut, ct.gain), dim_lut(see_lut, ct.gain));
+        (&dimmed.0, &dimmed.1)
+    } else {
+        (lut, see_lut)
     };
     let ramped;
     let (lut, see_lut) = match &ct.ramp {

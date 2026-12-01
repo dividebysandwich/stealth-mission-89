@@ -47,7 +47,8 @@ uniform mat4 u_model;
 uniform mat3 u_normal;
 uniform vec4 u_base;
 uniform vec4 u_emissive;
-// bit 0: base colour texture, 1: emissive texture, 2: unlit, 3: never darkened, 4: alpha mask
+// bit 0: base colour texture, 1: emissive texture, 2: unlit, 3: never darkened, 4: alpha mask,
+// 9: the instrument atlas (its emissive texture the glow twin)
 uniform uint u_flags;
 uniform float u_cutoff;
 // x: darkness of a night without moonlight, y: night vision goggles, z: daylight 0..1
@@ -155,6 +156,10 @@ void main() {
         // Unlit: dark at night but where it glows (cockpit.wgsl).
         float glow = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
         rgb = base.rgb * mix(1.0 - dark, 1.0, glow) * u_gain;
+        // The instrument atlas (u_flags 512): where it glows, as bright as its glow twin.
+        if ((u_flags & 512u) != 0u) {
+            rgb = mix(base.rgb * (1.0 - dark), e, glow);
+        }
     } else {
         vec3 n = v_normal;
         if (dot(n, n) < 1e-8) {
