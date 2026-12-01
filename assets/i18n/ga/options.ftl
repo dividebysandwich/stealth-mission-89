@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Coimhdeacht timpeallach sa chockpit
     .facts =
         Scáthaíonn sé an cockpit san áit a gcuireann a chodanna féin an spéir i bhfolach: spás na gcos, faoin sciath dallraithe
         Ríomhtar é nuair a lódáiltear an cockpit
+effect-screen-glare = Solas na gréine ar na scáileáin
+    .facts =
+        Frithchaitear an ghrian agus an spéir i ngloine na scáileán agus tréigeann an pictiúr
+        Faoi scáth na scéithe dallraithe, fanann siad soiléir
 effect-nvg = Spéaclaí amhairc oíche
     .facts =
         Fairsingíonn solais ghéara ina ha-lóanna, bíonn an pictiúr níos grán sa dorchadas
@@ -363,3 +367,4 @@ effect-sharp-gauges = Gan MFDanna, ionstraimí ná Kneeboard
         Pixealú: Tarraingítear na MFDanna, an liathróid dhearcaidh, na hionstraimí, na lampaí, na léamha, na lipéid agus an Kneeboard go géar
 options-needs-pixelize = Teastaíonn Pixealú
 options-needs-cockpit-lighting = Teastaíonn Scáthanna nó Solais phointe
+options-needs-shadows = Teastaíonn Scáthanna

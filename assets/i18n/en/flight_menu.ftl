@@ -86,6 +86,7 @@ fm-effect-barrage = NIGHT BARRAGE
 fm-effect-cockpit-night = COCKPIT NIGHT LIGHT
 fm-effect-cockpit-sky = COCKPIT SKY LIGHT
 fm-effect-cockpit-occlusion = COCKPIT OCCLUSION
+fm-effect-screen-glare = SUNLIGHT ON SCREENS
 fm-effect-nvg = GOGGLES EFFECT
 fm-effect-snow = SNOW
 fm-effect-mist = GROUND MIST

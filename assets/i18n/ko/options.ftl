@@ -217,6 +217,10 @@ effect-cockpit-occlusion = 조종석 주변광 차폐
     .facts =
         조종석의 부품이 하늘을 가리는 곳을 어둡게 합니다 (발 공간, 계기판 차양 아래)
         조종석을 불러올 때 계산합니다
+effect-screen-glare = 화면의 햇빛
+    .facts =
+        해와 하늘이 화면 유리에 비쳐 화면이 바래 보입니다
+        계기판 차양 아래 그늘에서는 선명합니다
 effect-nvg = 야간 투시 고글
     .facts =
         밝은 빛이 후광처럼 번지고 어두울수록 화면에 노이즈가 늘어납니다
@@ -363,3 +367,4 @@ effect-sharp-gauges = MFD, 계기, 니보드 제외
         픽셀화: MFD, 자세계, 계기, 램프, 수치 표시, 라벨, 니보드가 선명하게 그려집니다
 options-needs-pixelize = 픽셀화 필요
 options-needs-cockpit-lighting = 그림자 또는 점광원 필요
+options-needs-shadows = 그림자 필요

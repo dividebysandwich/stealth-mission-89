@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Apkārtējās gaismas aizsegums kabīnē
     .facts =
         Aizēno kabīni, kur tās pašas daļas aizsedz debesis: kāju telpa, zem pretapžilbināšanas vairoga
         Aprēķina, ielādējot kabīni
+effect-screen-glare = Saules gaisma uz ekrāniem
+    .facts =
+        Saule un debesis atspīd ekrānu stiklā un izbalina attēlu
+        Ēnā, zem pretapžilbināšanas vairoga, tie paliek skaidri
 effect-nvg = Nakts redzamības brilles
     .facts =
         Spilgtas gaismas pārvēršas oreolos, attēls tumsā kļūst graudaināks
@@ -363,3 +367,4 @@ effect-sharp-gauges = Bez MFD, instrumentiem un Kneeboard
         Pikselizācija: MFD, mākslīgais horizonts, instrumenti, lampiņas, rādījumi, uzraksti un Kneeboard tiek zīmēti skaidri
 options-needs-pixelize = Nepieciešama pikselizācija
 options-needs-cockpit-lighting = Nepieciešamas ēnas vai punktveida gaismas
+options-needs-shadows = Nepieciešamas ēnas

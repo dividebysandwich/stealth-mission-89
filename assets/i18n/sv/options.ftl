@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Omgivningsocklusion i cockpit
     .facts =
         Skuggar cockpit där dess egna delar skymmer himlen: fotutrymmet, under bländskyddet
         Beräknas när cockpit laddas
+effect-screen-glare = Solljus på skärmarna
+    .facts =
+        Solen och himlen speglas i skärmarnas glas och bleker bilden
+        I skuggan under bländskyddet förblir de klara
 effect-nvg = Nattkikare
     .facts =
         Starka ljus sväller till ljushalos, bilden blir kornigare i mörker
@@ -363,3 +367,4 @@ effect-sharp-gauges = Utan MFD:er, instrument och Kneeboard
         Pixelering: MFD:erna, den konstgjorda horisonten, instrumenten, lamporna, avläsningarna, etiketterna och Kneeboard ritas skarpt
 options-needs-pixelize = Kräver Pixelering
 options-needs-cockpit-lighting = Kräver Skuggor eller Punktljus
+options-needs-shadows = Kräver Skuggor

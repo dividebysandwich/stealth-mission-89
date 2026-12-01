@@ -23,6 +23,11 @@
     mesh_view_bindings as view_bindings,
 }
 #endif
+#ifdef COCKPIT_GLASS
+#ifndef COCKPIT_SIMPLE_LIT
+#import bevy_pbr::mesh_view_bindings as view_bindings
+#endif
+#endif
 #ifdef COCKPIT_SHADOWS
 #import bevy_pbr::shadows
 #import bevy_pbr::mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT
@@ -165,6 +170,81 @@ fn hemi_ambient(N: vec3<f32>, V: vec3<f32>, NdotV: f32, diffuse_color: vec3<f32>
 }
 #endif
 
+// The sky's light seen along `towards`: Bevy's ambient light `even`, from the sky above and
+// the ground below with the cockpit's sky light on. (No identifier may be named like an
+// imported module, `ambient`, even in a part left out: naga_oil then never builds the shader,
+// and says nothing.)
+fn sky_seen(even: vec3<f32>, towards: vec3<f32>) -> vec3<f32> {
+    if (sky.w > 0.5) {
+        return even * mix(ground.rgb, sky.rgb, towards.y * 0.5 + 0.5);
+    }
+    return even;
+}
+
+#ifdef COCKPIT_GLASS
+// The light a screen's or an instrument's glass sends back (shading.rs `GlassKind`, glow.y):
+// the sun and the sky scattered over the picture (its contrast washed out: a flat panel's
+// little, a tube's more, an instrument's cover glass hardly), the sky mirrored more at a
+// glancing angle, and the sun's glint where it is not in the shade.
+const GLASS_HAZE = array<f32, 4>(0.0, 0.008, 0.015, 0.0);
+// The glass's reflectance face on: a flat panel's anti-reflection coated, a tube's face plate
+// less so, an instrument's plain cover glass.
+const GLASS_F0 = array<f32, 4>(0.0, 0.006, 0.015, 0.04);
+const GLASS_ROUGHNESS: f32 = 0.15;
+fn glass(world: vec4<f32>, world_normal: vec3<f32>, is_front: bool, frag: vec4<f32>) -> vec3<f32> {
+    var haze_of = GLASS_HAZE;
+    var f0_of = GLASS_F0;
+    let kind = clamp(u32(glow.y + 0.5), 0u, 3u);
+    let haze = haze_of[kind];
+    let f0 = f0_of[kind];
+    var N = normalize(world_normal);
+    if (!is_front) {
+        N = -N;
+    }
+    let V = normalize(view.world_position.xyz - world.xyz);
+    let NdotV = max(dot(N, V), 0.0001);
+    let fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 5.0);
+    let a = GLASS_ROUGHNESS * GLASS_ROUGHNESS;
+    let a2 = a * a;
+    var direct = vec3<f32>(0.0);
+    var glint = vec3<f32>(0.0);
+    let lights = &view_bindings::lights;
+    for (var i = 0u; i < (*lights).n_directional_lights; i++) {
+        let light = &(*lights).directional_lights[i];
+        let L = (*light).direction_to_light;
+        let NdotL = dot(N, L);
+        if (NdotL <= 0.0) {
+            continue;
+        }
+        var shadow = 1.0;
+        if (((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u) {
+            let view_z = (view_bindings::view.view_from_world * world).z;
+#ifdef COCKPIT_ONE_SAMPLE
+            shadow = one_shadow(i, world, N, view_z, night.w != 0.0);
+#else
+            if (night.w != 0.0) {
+                shadow = one_shadow(i, world, N, view_z, true);
+            } else {
+                shadow = shadows::fetch_directional_shadow(i, world, N, view_z, frag.xy);
+            }
+#endif
+        }
+        let E = (*light).color.rgb * NdotL * shadow;
+        direct += E;
+        // GGX with the visibility term's 1 / (4 NdotL NdotV).
+        let H = normalize(L + V);
+        let NdotH = max(dot(N, H), 0.0);
+        let d = NdotH * NdotH * (a2 - 1.0) + 1.0;
+        let D = a2 / (3.14159265 * d * d);
+        glint += E * D * fresnel / (4.0 * NdotL * NdotV);
+    }
+    let even = (*lights).ambient_color.rgb;
+    let scattered = haze * (direct / 3.14159265 + sky_seen(even, N));
+    let mirrored = fresnel * sky_seen(even, reflect(-V, N));
+    return view.exposure * (scattered + mirrored + glint) * (1.0 - night.x);
+}
+#endif
+
 #ifdef COCKPIT_SIMPLE_LIT
 // apply_pbr_lighting (bevy_pbr/src/render/pbr_functions.wgsl) for directional lights without
 // shadows and the ambient light.
@@ -291,6 +371,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
     } else {
         out.color = pbr_input.material.base_color;
+    }
+#endif
+#ifdef COCKPIT_GLASS
+    if (glow.y > 0.5) {
+        out.color = vec4<f32>(out.color.rgb + glass(in.world_position, in.world_normal, is_front, in.position), out.color.a);
     }
 #endif
     out.color = vec4<f32>(out.color.rgb + flood_light(pbr_input.material.base_color.rgb, baked(in)), out.color.a);

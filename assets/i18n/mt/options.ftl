@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Okklużjoni ambjentali fil-cockpit
     .facts =
         Iddallam il-cockpit fejn il-partijiet tiegħu stess jaħbu s-sema: l-ispazju tas-saqajn, taħt it-tarka tad-dija
         Tinħadem meta jitgħabba l-cockpit
+effect-screen-glare = Dawl tax-xemx fuq l-iskrins
+    .facts =
+        Ix-xemx u s-sema jirriflettu fil-ħġieġ tal-iskrins u jbahhtu l-istampa
+        Fid-dell, taħt it-tarka tad-dija, jibqgħu ċari
 effect-nvg = Nuċċalijiet tal-vista bil-lejl
     .facts =
         Id-dwal qawwija jinfirxu f'halos, l-immaġni tkun aktar granulari fid-dlam
@@ -363,3 +367,4 @@ effect-sharp-gauges = Mingħajr MFDs, strumenti u Kneeboard
         Pixelizzazzjoni: L-MFDs, il-ballun tal-attitudni, l-istrumenti, il-bozoz, il-qari, t-tikketti u l-Kneeboard jinġibdu ċari
 options-needs-pixelize = Teħtieġ Pixelizzazzjoni
 options-needs-cockpit-lighting = Teħtieġ Dellijiet jew Dwal puntwali
+options-needs-shadows = Teħtieġ Dellijiet

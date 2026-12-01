@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Zasjenjenje okolnog svjetla u kokpitu
     .facts =
         Zasjenjuje kokpit gdje njegovi dijelovi skrivaju nebo: prostor za noge, ispod štitnika od odsjaja
         Izračunava se pri učitavanju kokpita
+effect-screen-glare = Sunčeva svjetlost na zaslonima
+    .facts =
+        Sunce i nebo zrcale se u staklu zaslona i ispiru sliku
+        U sjeni, ispod štitnika od odsjaja, ostaju jasni
 effect-nvg = Naočale za noćno gledanje
     .facts =
         Jaka svjetla šire se u oreole, slika je zrnatija u mraku
@@ -363,3 +367,4 @@ effect-sharp-gauges = Bez MFD-ova, instrumenata i Kneeboarda
         Pikselizacija: MFD-ovi, umjetni horizont, instrumenti, žaruljice, očitanja, oznake i Kneeboard crtaju se oštro
 options-needs-pixelize = Zahtijeva pikselizaciju
 options-needs-cockpit-lighting = Zahtijeva sjene ili točkasta svjetla
+options-needs-shadows = Zahtijeva sjene

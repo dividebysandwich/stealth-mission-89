@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Umgebungsverdeckung im Cockpit
     .facts =
         Schattiert das Cockpit, wo seine eigenen Teile den Himmel verdecken: Fußraum, unter der Blendschutzhaube
         Wird beim Laden des Cockpits berechnet
+effect-screen-glare = Sonnenlicht auf den Bildschirmen
+    .facts =
+        Sonne und Himmel spiegeln sich im Glas der Bildschirme und bleichen das Bild aus
+        Im Schatten der Blendschutzhaube bleiben sie klar
 effect-nvg = Nachtsichtgerät
     .facts =
         Helle Lichter blühen zu Lichthöfen auf, das Bild körnt im Dunkeln stärker
@@ -363,3 +367,4 @@ effect-sharp-gauges = Ohne MFDs, Instrumente und Kniebrett
         Pixelierung: Die MFDs, der künstliche Horizont, die Instrumente, die Lampen, die Anzeigen, die Beschriftungen und das Kniebrett werden scharf gezeichnet
 options-needs-pixelize = Benötigt Pixelierung
 options-needs-cockpit-lighting = Benötigt Schatten oder Punktlichter
+options-needs-shadows = Benötigt Schatten

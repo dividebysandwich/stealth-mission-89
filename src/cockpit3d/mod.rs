@@ -42,7 +42,7 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 
 pub use self::shading::{CockpitMaterial, cockpit_material_bright, in_part};
-use self::shading::{ScreenKind, cockpit_material, cockpit_part};
+use self::shading::{GlassKind, ScreenKind, cockpit_material, cockpit_part};
 use crate::camera::{EyeCamera, HeadAnchor, HeadLook, Orbit, View, ViewState};
 use crate::effects::ViewPart;
 use crate::flight::Player;
@@ -615,9 +615,22 @@ fn sync_shading(
     } else {
         (Vec4::ZERO, Vec4::ZERO)
     };
+    // The screens' and the instruments' glass catches the sun (with its shadows: the glare
+    // shield's shade).
+    let glass_of = |m: &CockpitMaterial| {
+        if !shadows {
+            return None;
+        }
+        match m.extension.screen {
+            Some(ScreenKind::Lcd) if settings.effects.screen_glare => Some(GlassKind::Lcd),
+            Some(ScreenKind::Tube) if settings.effects.screen_glare => Some(GlassKind::Tube),
+            _ => None,
+        }
+    };
     let glow_of = |m: &CockpitMaterial| {
         let gain = m.extension.screen.map_or(1.0, |k| screen_gain(k, night_share, nvg));
-        Vec4::new(gain, 0.0, m.extension.glow_twin as u32 as f32, 0.0)
+        let glass = glass_of(m).map_or(0.0, |g| g as u32 as f32);
+        Vec4::new(gain, glass, m.extension.glow_twin as u32 as f32, 0.0)
     };
     let stale: Vec<_> = materials
         .iter()
@@ -625,6 +638,7 @@ fn sync_shading(
             m.extension.unlit != m.base.unlit
                 || m.extension.full != full
                 || m.extension.shadows != shadows
+                || m.extension.glass != glass_of(m).is_some()
                 || m.extension.one_sample != settings.vr
                 || m.extension.night != night(m)
                 || m.extension.flood != flood_of(m)
@@ -641,6 +655,7 @@ fn sync_shading(
             m.extension.unlit = m.base.unlit;
             m.extension.full = full;
             m.extension.shadows = shadows;
+            m.extension.glass = glass_of(&m).is_some();
             m.extension.one_sample = settings.vr;
             m.extension.night = night(&m);
             m.extension.flood = flood_of(&m);

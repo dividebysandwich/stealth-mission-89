@@ -76,6 +76,7 @@ fm-effect-barrage = ΝΥΧΤΕΡΙΝΟ ΦΡΑΓΜΑ ΠΥΡΟΣ
 fm-effect-cockpit-night = ΝΥΧΤΕΡΙΝΟ ΦΩΣ ΠΙΛΟΤΗΡΙΟΥ
 fm-effect-cockpit-sky = ΦΩΣ ΟΥΡΑΝΟΥ ΣΤΟ ΠΙΛΟΤΗΡΙΟ
 fm-effect-cockpit-occlusion = ΑΠΟΚΡΥΨΗ ΣΤΟ ΠΙΛΟΤΗΡΙΟ
+fm-effect-screen-glare = ΗΛΙΟΣ ΣΤΙΣ ΟΘΟΝΕΣ
 fm-effect-nvg = ΕΠΙΔΡΑΣΗ ΓΥΑΛΙΩΝ
 fm-effect-snow = ΧΙΟΝΙ
 fm-effect-mist = ΟΜΙΧΛΗ ΕΔΑΦΟΥΣ

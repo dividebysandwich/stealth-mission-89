@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Zastínění okolního světla v kabině
     .facts =
         Stíní kabinu tam, kde její vlastní části zakrývají oblohu: prostor pro nohy, pod clonou palubní desky
         Počítá se při načtení kabiny
+effect-screen-glare = Sluneční světlo na obrazovkách
+    .facts =
+        Slunce a obloha se odrážejí ve skle obrazovek a vybledí jejich obraz
+        Mimo slunce, pod clonou palubní desky, zůstanou čitelné
 effect-nvg = Brýle pro noční vidění
     .facts =
         Jasná světla se rozlévají v svatozáře, obraz je v tmě zrnitější
@@ -363,3 +367,4 @@ effect-sharp-gauges = Bez MFD, přístrojů a kneeboardu
         Pixelizace: MFD, umělý horizont, přístroje, kontrolky, údaje, popisky a Kneeboard se kreslí ostře
 options-needs-pixelize = Vyžaduje Pixelizaci
 options-needs-cockpit-lighting = Vyžaduje Stíny nebo Bodová světla
+options-needs-shadows = Vyžaduje Stíny

@@ -76,6 +76,7 @@ fm-effect-barrage = BARÁISTE OÍCHE
 fm-effect-cockpit-night = SOLAS OÍCHE AN CHÁBÁIN
 fm-effect-cockpit-sky = SOLAS NA SPÉIRE SA CHOCKPIT
 fm-effect-cockpit-occlusion = COIMHDEACHT SA CHOCKPIT
+fm-effect-screen-glare = GRIAN AR NA SCÁILEÁIN
 fm-effect-nvg = EFFAIT NA SPÉACLAÍ
 fm-effect-snow = SNEACHTA
 fm-effect-mist = CEO TALÚN

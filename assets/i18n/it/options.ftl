@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Occlusione ambientale dell'abitacolo
     .facts =
         Ombreggia l'abitacolo dove le sue parti nascondono il cielo: la pedaliera, sotto la visiera
         Calcolata al caricamento dell'abitacolo
+effect-screen-glare = Luce del sole sugli schermi
+    .facts =
+        Il sole e il cielo si riflettono nel vetro degli schermi e ne sbiadiscono l'immagine
+        All'ombra della visiera restano nitidi
 effect-nvg = Visori notturni
     .facts =
         Le luci intense si espandono in aloni, l'immagine ha più grana al buio
@@ -363,3 +367,4 @@ effect-sharp-gauges = Senza MFD, strumenti e Kneeboard
         Pixelizzazione: gli MFD, la sfera d'assetto, gli strumenti, le spie, le letture, le etichette e il Kneeboard sono disegnati nitidi
 options-needs-pixelize = Richiede la Pixelizzazione
 options-needs-cockpit-lighting = Richiede le Ombre o le Luci puntiformi
+options-needs-shadows = Richiede le Ombre

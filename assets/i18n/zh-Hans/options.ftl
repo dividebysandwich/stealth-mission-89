@@ -215,6 +215,10 @@ effect-cockpit-occlusion = 座舱环境光遮蔽
     .facts =
         座舱自身部件遮住天空之处会变暗：脚部空间、遮光罩下方
         在座舱载入时计算
+effect-screen-glare = 屏幕上的阳光
+    .facts =
+        阳光和天空映在屏幕玻璃上，使画面发白
+        在遮光罩下的阴影中画面依然清晰
 effect-nvg = 夜视镜
     .facts =
         强光会晕成光圈，黑暗中画面噪点更多
@@ -354,3 +358,4 @@ effect-sharp-gauges = 排除 MFD、仪表和膝板
     .facts = 像素化：MFD、姿态球、仪表、指示灯、读数、标签和膝板会清晰绘制
 options-needs-pixelize = 需要像素化
 options-needs-cockpit-lighting = 需要阴影或点光源
+options-needs-shadows = 需要阴影

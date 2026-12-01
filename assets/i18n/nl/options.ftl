@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Omgevingsocclusie in de cockpit
     .facts =
         Verduistert de cockpit waar zijn eigen delen de hemel verbergen: de voetenruimte, onder de zonnekap
         Berekend bij het laden van de cockpit
+effect-screen-glare = Zonlicht op de schermen
+    .facts =
+        Zon en hemel spiegelen in het glas van de schermen en verbleken het beeld
+        In de schaduw van de zonnekap blijven ze helder
 effect-nvg = Nachtzichtbril
     .facts =
         Felle lichten lopen uit tot halo's, het beeld korrelt meer in het donker
@@ -363,3 +367,4 @@ effect-sharp-gauges = Zonder MFD's, instrumenten en Kneeboard
         Pixeleren: De MFD's, de kunstmatige horizon, de instrumenten, de lampjes, de uitlezingen, de labels en het Kneeboard worden scherp getekend
 options-needs-pixelize = Vereist Pixeleren
 options-needs-cockpit-lighting = Vereist Schaduwen of Puntlichten
+options-needs-shadows = Vereist Schaduwen

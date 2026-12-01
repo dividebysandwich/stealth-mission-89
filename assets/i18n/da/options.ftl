@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Omgivende okklusion i cockpittet
     .facts =
         Skygger cockpittet, hvor dets egne dele skjuler himlen: fodrummet, under blændskærmen
         Beregnes, når cockpittet indlæses
+effect-screen-glare = Sollys på skærmene
+    .facts =
+        Solen og himlen spejler sig i skærmenes glas og bleger billedet
+        Uden for solen, under blændskærmen, forbliver de klare
 effect-nvg = Nattesynsbriller
     .facts =
         Kraftige lys svulmer til glorier, billedet bliver mere kornet i mørke
@@ -363,3 +367,4 @@ effect-sharp-gauges = Uden MFD'er, instrumenter og kneeboard
         Pixelering: MFD'erne, den kunstige horisont, instrumenterne, lamperne, udlæsningerne, mærkaterne og Kneeboard tegnes skarpt
 options-needs-pixelize = Kræver Pixelering
 options-needs-cockpit-lighting = Kræver Skygger eller Punktlys
+options-needs-shadows = Kræver Skygger

@@ -218,6 +218,10 @@ effect-cockpit-occlusion = Occlusion ambiante du cockpit
     .facts =
         Assombrit le cockpit là où ses propres pièces cachent le ciel : le plancher, sous l'auvent
         Calculée au chargement du cockpit
+effect-screen-glare = Soleil sur les écrans
+    .facts =
+        Le soleil et le ciel se reflètent dans le verre des écrans et en délavent l'image
+        À l'ombre de l'auvent, ils restent nets
 effect-nvg = Jumelles de vision nocturne
     .facts =
         Les lumières vives forment des halos, l'image est plus granuleuse dans l'obscurité
@@ -369,3 +373,4 @@ effect-sharp-gauges = Sans MFD, instruments ni planchette
         Pixelisation : les MFD, la boule d'attitude, les instruments, les voyants, les affichages, les étiquettes et la planchette sont dessinés nets
 options-needs-pixelize = Nécessite la Pixelisation
 options-needs-cockpit-lighting = Nécessite les Ombres ou les Lumières ponctuelles
+options-needs-shadows = Nécessite les Ombres

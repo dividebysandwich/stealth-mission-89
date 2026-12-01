@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Oclusión ambiental en la cabina
     .facts =
         Sombrea la cabina donde sus propias piezas tapan el cielo: el hueco de los pies, bajo la visera
         Se calcula al cargar la cabina
+effect-screen-glare = Luz solar en las pantallas
+    .facts =
+        El sol y el cielo se reflejan en el cristal de las pantallas y desvaen la imagen
+        A la sombra de la visera se ven nítidas
 effect-nvg = Gafas de visión nocturna
     .facts =
         Las luces intensas se expanden en halos, la imagen granula más en la oscuridad
@@ -363,3 +367,4 @@ effect-sharp-gauges = Sin MFD, instrumentos y tablilla de rodilla
         Pixelado: los MFD, la bola de actitud, los instrumentos, las luces, las lecturas, las etiquetas y la tablilla de rodilla se dibujan nítidos
 options-needs-pixelize = Requiere Pixelado
 options-needs-cockpit-lighting = Requiere Sombras o Luces puntuales
+options-needs-shadows = Requiere Sombras

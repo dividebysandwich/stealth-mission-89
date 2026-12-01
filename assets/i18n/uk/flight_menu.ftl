@@ -75,6 +75,7 @@ fm-effect-barrage = НІЧНИЙ ЗАГОРОДЖУВАЛЬНИЙ ВОГОНЬ
 fm-effect-cockpit-night = НІЧНЕ ПІДСВІЧУВАННЯ КАБІНИ
 fm-effect-cockpit-sky = СВІТЛО НЕБА В КАБІНІ
 fm-effect-cockpit-occlusion = ЗАТІНЕННЯ В КАБІНІ
+fm-effect-screen-glare = СОНЦЕ НА ЕКРАНАХ
 fm-effect-nvg = ЕФЕКТ ОКУЛЯРІВ
 fm-effect-snow = СНІГ
 fm-effect-mist = ПРИЗЕМНИЙ ТУМАН

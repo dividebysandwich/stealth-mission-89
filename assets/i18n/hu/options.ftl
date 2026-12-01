@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Környezeti takarás a pilótafülkében
     .facts =
         Árnyékolja a fülkét, ahol a saját részei eltakarják az eget: a lábtér, a műszerfal ellenzője alatt
         A pilótafülke betöltésekor számolódik
+effect-screen-glare = Napfény a kijelzőkön
+    .facts =
+        A nap és az ég tükröződik a kijelzők üvegén, és kifakítja a képet
+        Árnyékban, az ellenző alatt tiszták maradnak
 effect-nvg = Éjjellátó szemüveg
     .facts =
         Az erős fények glóriává dagadnak, a kép szemcsésebb sötétben
@@ -363,3 +367,4 @@ effect-sharp-gauges = MFD-k, műszerek és Kneeboard nélkül
         Pixelesítés: Az MFD-k, a műhorizont, a műszerek, a lámpák, a kijelzések, a feliratok és a Kneeboard élesen jelennek meg
 options-needs-pixelize = Pixelesítést igényel
 options-needs-cockpit-lighting = Árnyékokat vagy pontfényeket igényel
+options-needs-shadows = Árnyékokat igényel

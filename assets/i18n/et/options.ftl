@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Ümbritseva valguse varjestus kokpitis
     .facts =
         Varjutab kokpitti seal, kus selle enda osad taevast varjavad: jalaruum, päikesevarju all
         Arvutatakse kokpiti laadimisel
+effect-screen-glare = Päikesevalgus ekraanidel
+    .facts =
+        Päike ja taevas peegelduvad ekraanide klaasis ja pleegitavad pildi
+        Varjus, päikesevarju all, jäävad need selgeks
 effect-nvg = Öönägemisprillid
     .facts =
         Eredad tuled paisuvad halodeks, pilt on pimedas teralisem
@@ -363,3 +367,4 @@ effect-sharp-gauges = Ilma MFD-de, mõõteriistade ja Kneeboardita
         Pikseldamine: MFD-d, tehishorisont, mõõteriistad, märgutuled, näidud, sildid ja Kneeboard joonistatakse teravana
 options-needs-pixelize = Vajab pikseldamist
 options-needs-cockpit-lighting = Vajab varje või punktvalgusteid
+options-needs-shadows = Vajab varje

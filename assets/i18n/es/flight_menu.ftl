@@ -76,6 +76,7 @@ fm-effect-barrage = BARRERA NOCTURNA
 fm-effect-cockpit-night = LUZ NOCTURNA DE CABINA
 fm-effect-cockpit-sky = LUZ DEL CIELO EN CABINA
 fm-effect-cockpit-occlusion = OCLUSIÓN EN CABINA
+fm-effect-screen-glare = SOL EN LAS PANTALLAS
 fm-effect-nvg = EFECTO DE GAFAS
 fm-effect-snow = NIEVE
 fm-effect-mist = NIEBLA A RAS DE SUELO

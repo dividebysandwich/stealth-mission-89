@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Okluzja otoczenia w kokpicie
     .facts =
         Zacienia kokpit tam, gdzie jego części zasłaniają niebo: przestrzeń na nogi, pod osłoną przeciwodblaskową
         Obliczana przy wczytywaniu kokpitu
+effect-screen-glare = Słońce na ekranach
+    .facts =
+        Słońce i niebo odbijają się w szkle ekranów i wybielają obraz
+        W cieniu osłony przeciwodblaskowej pozostają czytelne
 effect-nvg = Gogle noktowizyjne
     .facts =
         Jasne światła rozlewają się w halo, obraz bardziej ziarnisty w ciemności
@@ -363,3 +367,4 @@ effect-sharp-gauges = Bez MFD, przyrządów i Kneeboardu
         Pikselizacja: MFD, sztuczny horyzont, przyrządy, lampki, wskazania, podpisy i Kneeboard są rysowane ostro
 options-needs-pixelize = Wymaga pikselizacji
 options-needs-cockpit-lighting = Wymaga cieni lub świateł punktowych
+options-needs-shadows = Wymaga cieni

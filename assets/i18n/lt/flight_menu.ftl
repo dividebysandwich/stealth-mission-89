@@ -76,6 +76,7 @@ fm-effect-barrage = NAKTINĖ UŽTVARINĖ UGNIS
 fm-effect-cockpit-night = KABINOS NAKTINĖ ŠVIESA
 fm-effect-cockpit-sky = DANGAUS ŠVIESA KABINOJE
 fm-effect-cockpit-occlusion = UŽSTOJIMAS KABINOJE
+fm-effect-screen-glare = SAULĖ EKRANUOSE
 fm-effect-nvg = AKINIŲ EFEKTAS
 fm-effect-snow = SNIEGAS
 fm-effect-mist = ŽEMĖS RŪKAS

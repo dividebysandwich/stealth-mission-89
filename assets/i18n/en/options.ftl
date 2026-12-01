@@ -249,6 +249,10 @@ effect-cockpit-occlusion = Cockpit ambient occlusion
     .facts =
         Shades the cockpit where its own parts hide the sky: the footwells, under the glare shield
         Worked out when the cockpit loads
+effect-screen-glare = Sunlight on the screens
+    .facts =
+        The sun and the sky reflect in the screens' glass and wash their pictures out
+        Out of the sun, under the glare shield, they stay clear
 effect-nvg = Night vision goggles
     .facts =
         Bright lights bloom into halos, the picture grains more in the dark
@@ -325,6 +329,7 @@ effect-sharp-gauges = Exclude MFDs, gauges, kneeboard
         Pixelize: the MFDs, the attitude ball, the gauges, the lamps, the readouts, the labels and the kneeboard are drawn sharp
 options-needs-pixelize = Needs Pixelize
 options-needs-cockpit-lighting = Needs Shadows or Point lights
+options-needs-shadows = Needs Shadows
 
 ## LANGUAGE NAMES
 

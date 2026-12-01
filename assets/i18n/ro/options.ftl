@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Ocluzie ambientală în cabină
     .facts =
         Umbrește cabina acolo unde propriile piese ascund cerul: spațiul pentru picioare, sub parasolar
         Se calculează la încărcarea cabinei
+effect-screen-glare = Lumina soarelui pe ecrane
+    .facts =
+        Soarele și cerul se reflectă în sticla ecranelor și decolorează imaginea
+        La umbră, sub parasolar, rămân clare
 effect-nvg = Ochelari de vedere nocturnă
     .facts =
         Luminile puternice se revarsă în aureole, imaginea este mai granulată în întuneric
@@ -363,3 +367,4 @@ effect-sharp-gauges = Fără MFD-uri, instrumente și planșetă
         Pixelare: MFD-urile, orizontul artificial, instrumentele, becurile, afișajele, etichetele și planșeta sunt desenate clar
 options-needs-pixelize = Necesită Pixelare
 options-needs-cockpit-lighting = Necesită Umbre sau Lumini punctuale
+options-needs-shadows = Necesită Umbre

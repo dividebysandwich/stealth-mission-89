@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Oklusi ambien kokpit
     .facts =
         Membayangi kokpit di tempat bagian-bagiannya sendiri menutupi langit: ruang kaki, di bawah pelindung silau
         Dihitung saat kokpit dimuat
+effect-screen-glare = Sinar matahari di layar
+    .facts =
+        Matahari dan langit terpantul di kaca layar dan memudarkan gambarnya
+        Di tempat teduh, di bawah pelindung silau, layar tetap jelas
 effect-nvg = Kacamata penglihatan malam
     .facts =
         Cahaya terang melebar menjadi lingkaran cahaya, gambar lebih berbintik dalam gelap
@@ -363,3 +367,4 @@ effect-sharp-gauges = Kecualikan MFD, instrumen, dan papan lutut
         Piksel-isasi: MFD, bola sikap, instrumen, lampu, pembacaan, label, dan papan lutut digambar tajam
 options-needs-pixelize = Perlu Piksel-isasi
 options-needs-cockpit-lighting = Perlu Bayangan atau Lampu titik
+options-needs-shadows = Perlu Bayangan

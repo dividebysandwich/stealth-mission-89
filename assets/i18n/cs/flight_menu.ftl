@@ -76,6 +76,7 @@ fm-effect-barrage = NOČNÍ ZÁTARASOVÁ PALBA
 fm-effect-cockpit-night = NOČNÍ SVĚTLO KABINY
 fm-effect-cockpit-sky = SVĚTLO OBLOHY V KABINĚ
 fm-effect-cockpit-occlusion = ZASTÍNĚNÍ V KABINĚ
+fm-effect-screen-glare = SLUNCE NA OBRAZOVKÁCH
 fm-effect-nvg = EFEKT BRÝLÍ
 fm-effect-snow = SNÍH
 fm-effect-mist = PŘÍZEMNÍ MLHA

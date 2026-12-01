@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Ympäristövarjostus ohjaamossa
     .facts =
         Varjostaa ohjaamoa siellä, missä sen omat osat peittävät taivaan: jalkatila, häikäisysuojan alla
         Lasketaan ohjaamon latautuessa
+effect-screen-glare = Auringonvalo näytöillä
+    .facts =
+        Aurinko ja taivas heijastuvat näyttöjen lasista ja haalistavat kuvan
+        Varjossa, häikäisysuojan alla, ne pysyvät selkeinä
 effect-nvg = Yönäkölasit
     .facts =
         Kirkkaat valot turpoavat sädekehiksi, kuva rakeistuu enemmän pimeässä
@@ -363,3 +367,4 @@ effect-sharp-gauges = Ilman MFD-näyttöjä, mittareita ja Kneeboardia
         Pikselöinti: MFD-näytöt, tekohorisontti, mittarit, merkkivalot, lukemat, tekstit ja Kneeboard piirretään teräviksi
 options-needs-pixelize = Vaatii pikselöinnin
 options-needs-cockpit-lighting = Vaatii varjot tai pistevalot
+options-needs-shadows = Vaatii varjot

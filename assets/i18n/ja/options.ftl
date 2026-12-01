@@ -217,6 +217,10 @@ effect-cockpit-occlusion = コックピットの環境遮蔽
     .facts =
         コックピット自身の部品が空を遮る所を暗くします (足元、グレアシールドの下)
         コックピットの読み込み時に計算します
+effect-screen-glare = 画面への日光
+    .facts =
+        太陽と空が画面のガラスに映り込み、表示が見えにくくなります
+        グレアシールドの陰では見やすいままです
 effect-nvg = 暗視ゴーグル
     .facts =
         強い光はハロとなって広がり、暗い所で画面の粒子が増えます
@@ -363,3 +367,4 @@ effect-sharp-gauges = MFD、計器、ニーボードを除外
         ピクセル化：MFD、姿勢指示球、計器、ランプ、数値表示、ラベル、ニーボードが鮮明に描かれます
 options-needs-pixelize = ピクセル化が必要
 options-needs-cockpit-lighting = 影またはポイントライトが必要
+options-needs-shadows = 影が必要

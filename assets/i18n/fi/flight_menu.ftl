@@ -76,6 +76,7 @@ fm-effect-barrage = YÖLLINEN SULKUTULI
 fm-effect-cockpit-night = OHJAAMON YÖVALO
 fm-effect-cockpit-sky = TAIVAAN VALO OHJAAMOSSA
 fm-effect-cockpit-occlusion = OHJAAMON VARJOSTUS
+fm-effect-screen-glare = AURINKO NÄYTÖILLÄ
 fm-effect-nvg = LASIEN EFEKTI
 fm-effect-snow = LUMI
 fm-effect-mist = MAASUMU

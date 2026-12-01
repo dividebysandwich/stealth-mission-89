@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Oclusão ambiente da cabine
     .facts =
         Sombreia a cabine onde as próprias peças escondem o céu: o espaço dos pés, sob a pala
         Calculada ao carregar a cabine
+effect-screen-glare = Luz do sol nas telas
+    .facts =
+        O sol e o céu se refletem no vidro das telas e desbotam a imagem
+        À sombra da pala, elas continuam nítidas
 effect-nvg = Óculos de visão noturna
     .facts =
         Luzes fortes viram halos, a imagem fica mais granulada no escuro
@@ -363,3 +367,4 @@ effect-sharp-gauges = Sem MFDs, instrumentos e prancheta de perna
         Pixelização: os MFDs, a esfera de atitude, os instrumentos, as luzes, os mostradores, os rótulos e a prancheta de perna são desenhados nítidos
 options-needs-pixelize = Requer Pixelização
 options-needs-cockpit-lighting = Requer Sombras ou Luzes pontuais
+options-needs-shadows = Requer Sombras

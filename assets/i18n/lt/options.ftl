@@ -217,6 +217,10 @@ effect-cockpit-occlusion = Aplinkos šviesos užstojimas kabinoje
     .facts =
         Pritemdo kabiną ten, kur jos pačios dalys užstoja dangų: kojų erdvė, po skydeliu nuo akinimo
         Apskaičiuojama įkeliant kabiną
+effect-screen-glare = Saulės šviesa ekranuose
+    .facts =
+        Saulė ir dangus atsispindi ekranų stikle ir išblukina vaizdą
+        Pavėsyje, po skydeliu nuo akinimo, jie lieka aiškūs
 effect-nvg = Naktinio matymo akiniai
     .facts =
         Ryškios šviesos išsiplečia į aureoles, vaizdas tamsoje grūdėtesnis
@@ -363,3 +367,4 @@ effect-sharp-gauges = Be MFD, prietaisų ir Kneeboard
         Pikselizacija: MFD, dirbtinis horizontas, prietaisai, lemputės, rodmenys, užrašai ir Kneeboard piešiami ryškiai
 options-needs-pixelize = Reikia pikselizacijos
 options-needs-cockpit-lighting = Reikia šešėlių arba taškinių šviestuvų
+options-needs-shadows = Reikia šešėlių
