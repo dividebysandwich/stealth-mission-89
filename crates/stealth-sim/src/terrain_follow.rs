@@ -23,11 +23,16 @@ const G: f32 = 9.81;
 
 /// The template's height `d` metres ahead at `speed` (m/s), relative to a level flight path
 /// through the aircraft (metres): `clearance` under it for the reaction distance, then rising
-/// as the pull-up.
+/// as the pull-up, and once that is as steep as the steepest climb (`MAX_CLIMB`), straight on at
+/// it: a cliff taller than the climb can top by the time it is reached asks for the climb early.
 pub fn template(d: f32, speed: f32, clearance: f32) -> f32 {
     let v = speed.max(50.0);
     let x = (d - v * REACTION).max(0.0);
-    x * x * G * PULL_G / (2.0 * v * v) - clearance
+    let k = G * PULL_G / (2.0 * v * v);
+    let slope = MAX_CLIMB.tan();
+    let bend = slope / (2.0 * k);
+    let rise = if x <= bend { k * x * x } else { k * bend * bend + slope * (x - bend) };
+    rise - clearance
 }
 
 /// The flight path angle (rad) to fly at `speed` (m/s) over a profile of (distance ahead,
@@ -157,5 +162,20 @@ mod tests {
         assert!(command(&wall(4900.0).collect::<Vec<_>>(), v, CLEARANCE).abs() < 0.01);
         // Right in front: a steep climb.
         assert!(command(&wall(100.0).collect::<Vec<_>>(), v, CLEARANCE) > 0.3);
+    }
+
+    #[test]
+    fn a_cliff_taller_than_the_climb_can_top_asks_for_it_early() {
+        // At 120 m/s a 1.5 g pull-up alone would top 760 m by 1.4 km out, steeper than any
+        // climb: a 700 m cliff there (under that curve: held level) must already ask for one.
+        let v = 120.0;
+        let cliff: Vec<_> = (0..200)
+            .map(|i| i as f32 * 25.0)
+            .map(|d| (d, if d > 1400.0 { 700.0 - CLEARANCE } else { -CLEARANCE }))
+            .collect();
+        assert!(command(&cliff, v, CLEARANCE) > 0.04);
+        // The template never rises faster than the steepest climb.
+        let step = template(3000.0, v, CLEARANCE) - template(2900.0, v, CLEARANCE);
+        assert!(step <= 100.0 * MAX_CLIMB.tan() + 1e-3);
     }
 }
