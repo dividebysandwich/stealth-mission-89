@@ -350,6 +350,7 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::Flir => "tip-cmd-flir",
         MfdCmd::IrSensor(_) => "tip-cmd-tgp",
         MfdCmd::IrLock => "tip-lock-cursor",
+        MfdCmd::IrHorizon => "tip-cmd-cam-ahead",
         MfdCmd::Cam(CamDir::Ahead) => "tip-cmd-cam-ahead",
         MfdCmd::Cam(CamDir::Right) => "tip-cmd-cam-right",
         MfdCmd::Cam(CamDir::Rear) => "tip-cmd-cam-rear",

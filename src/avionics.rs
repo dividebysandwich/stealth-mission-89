@@ -435,8 +435,10 @@ pub enum TgpMode {
     /// At the locked target (else ahead and down, or the camera key's direction).
     #[default]
     Slaved,
-    /// Turned by the slew controls, the aircraft's motion not turning it: the ground point it
-    /// looks at (Bevy world position), or above the horizon a point far out on its line of sight.
+    /// IRADS search: a unit direction in aircraft axes, without a ground or target track.
+    Search(Vec3),
+    /// Ground-stabilized area (Bevy world position). IRADS enters this on LOCK; other pods
+    /// enter it while slewing, including a distant point above the horizon.
     Area(DVec3),
     /// Holding a ground point (Bevy world position).
     Point(DVec3),
@@ -482,6 +484,7 @@ impl TgpMode {
     pub(crate) fn label(self) -> &'static str {
         match self {
             TgpMode::Slaved => "SLV",
+            TgpMode::Search(_) => "SRCH",
             TgpMode::Area(_) => "AREA",
             TgpMode::Point(_) => "PNT",
             TgpMode::Snowplow => "SP",
@@ -622,7 +625,8 @@ fn slew_gain(slew: Vec2, range: Option<f64>, held: f32) -> Vec2 {
 /// ground it moves the ground point, right and away from the aircraft, at a pace by its range (so
 /// at a shallow angle the line of sight rises and falls finely); above the horizon it turns the
 /// line of sight. `POD_SETTLE` seconds after the slew stops it holds the ground point it looks
-/// at. Returns the ground point on its line of sight.
+/// at. IRADS instead slews in search, and enters a persistent area track only on LOCK.
+/// Returns the ground point on its line of sight.
 #[allow(clippy::too_many_arguments)]
 pub fn pod_step(
     tgp: &mut TgpState,
@@ -634,6 +638,34 @@ pub fn pod_step(
     looking: Option<Vec3>,
     ground: &Terrain,
 ) -> Option<DVec3> {
+    if let Some(sensor) = tgp.sensor
+        && slew.length() > 0.05
+    {
+        // Slew the picture's line of sight, then retain the gimbal angles in aircraft axes.
+        // No ground stabilization or automatic target acquisition until LOCK is pressed.
+        let dir = pod_direction(tgp, orientation, origin)
+            .or(looking)
+            .unwrap_or(orientation * Vec3::from_array(sensor.boresight()));
+        let (body, _) = sensor.point((orientation.inverse() * dir).to_array());
+        let dir = orientation * Vec3::from_array(body);
+        let up =
+            if sensor == crate::irads::Sensor::Dlir { orientation * Vec3::NEG_Z } else { Vec3::Y };
+        let right = dir.cross(up).normalize_or(orientation * Vec3::X);
+        let up = right.cross(dir).normalize_or(up);
+        let slew = slew_gain(slew, ground_distance(origin, dir, ground), tgp.held);
+        tgp.held += dt;
+        let rate = POD_RATE / crate::mfd::cam_magnification(zoom) * dt;
+        let moved = Quat::from_axis_angle(up, -slew.x * rate)
+            * Quat::from_axis_angle(right, slew.y * rate)
+            * dir;
+        let (body, _) = sensor.point((orientation.inverse() * moved).to_array());
+        tgp.mode = TgpMode::Search(Vec3::from_array(body));
+        tgp.track = None;
+        tgp.sensor_memory = None;
+        tgp.sensor_hold = false;
+        tgp.idle = 0.0;
+        return ground_hit(origin, orientation * Vec3::from_array(body), ground);
+    }
     let to_world = |az: f32, el: f32| orientation * pod_dir(az, el);
     let search =
         orientation * tgp.sensor.map_or(pod_dir(0.0, SP_EL), |s| Vec3::from_array(s.boresight()));
@@ -649,6 +681,7 @@ pub fn pod_step(
     if slew.length() > 0.05 {
         let dir = match tgp.mode {
             TgpMode::Area(p) | TgpMode::Point(p) => (p - origin).as_vec3(),
+            TgpMode::Search(body) => orientation * body,
             TgpMode::Slaved => looking.unwrap_or(search),
             TgpMode::Snowplow => search,
         }
@@ -686,15 +719,7 @@ pub fn pod_step(
             (az.clamp(-POD_AZ_LIMIT, POD_AZ_LIMIT), el.clamp(POD_EL_LIMITS.0, POD_EL_LIMITS.1));
         let on_ground = area_ground(moved).is_some_and(|p| p == moved);
         let above = moved.y > ground.at(moved.x, moved.z);
-        tgp.mode = TgpMode::Area(if let Some(sensor) = tgp.sensor {
-            let (limited, status) = sensor.point(body.to_array());
-            if status != crate::irads::Status::Limit && (on_ground || above) {
-                moved
-            } else {
-                let dir = orientation * Vec3::from_array(limited);
-                ground_hit(origin, dir, ground).unwrap_or(origin + dir.as_dvec3() * POD_SKY)
-            }
-        } else if (caz, cel) == (az, el) && (on_ground || above) {
+        tgp.mode = TgpMode::Area(if (caz, cel) == (az, el) && (on_ground || above) {
             moved
         } else {
             let dir = to_world(caz, cel);
@@ -703,7 +728,9 @@ pub fn pod_step(
         tgp.idle = 0.0;
     } else {
         tgp.held = 0.0;
-        if let TgpMode::Area(p) = tgp.mode {
+        if tgp.sensor.is_none()
+            && let TgpMode::Area(p) = tgp.mode
+        {
             tgp.idle += dt;
             if tgp.idle >= POD_SETTLE
                 && let Some(p) = area_ground(p)
@@ -713,6 +740,7 @@ pub fn pod_step(
         }
     }
     match tgp.mode {
+        TgpMode::Search(body) => ground_hit(origin, orientation * body, ground),
         TgpMode::Point(p) => Some(p),
         TgpMode::Area(p) => area_ground(p),
         TgpMode::Snowplow => ground_hit(origin, search, ground),
@@ -725,6 +753,7 @@ pub fn pod_step(
 pub fn pod_direction(tgp: &TgpState, orientation: Quat, origin: DVec3) -> Option<Vec3> {
     match tgp.mode {
         TgpMode::Slaved => None,
+        TgpMode::Search(body) => Some(orientation * body),
         TgpMode::Snowplow => Some(
             orientation
                 * tgp.sensor.map_or(pod_dir(0.0, SP_EL), |s| Vec3::from_array(s.boresight())),
@@ -1483,6 +1512,16 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 av.tgp.sensor_lock = true;
             }
         }
+        MfdCmd::IrHorizon => {
+            if av.irads() {
+                av.tgp = TgpState {
+                    sensor: Some(crate::irads::Sensor::Flir),
+                    mode: TgpMode::Search(Vec3::NEG_Z),
+                    ..default()
+                };
+                av.soi = Some(Format::Tgp);
+            }
+        }
         MfdCmd::Cam(d) => {
             state.cam_dir = d;
             av.tgp.mode = TgpMode::Slaved;
@@ -1579,6 +1618,12 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
             7 => ("ZM-", Cmd(MfdCmd::CamZoom(-1)), false),
             8 => ("ZM+", Cmd(MfdCmd::CamZoom(1)), false),
             9 => ("LOCK", Cmd(MfdCmd::IrLock), false),
+            // Clockwise OSB 20: uppermost on the left edge (internal slot 10).
+            10 => (
+                "HRZ",
+                Cmd(MfdCmd::IrHorizon),
+                av.tgp.sensor == Some(Sensor::Flir) && av.tgp.mode == TgpMode::Search(Vec3::NEG_Z),
+            ),
             _ => return None,
         });
     }
@@ -3569,7 +3614,11 @@ pub(crate) fn update_pod(
     if let Some(wp) = state.av.tgp.cue.take().or(steerpoint) {
         cz = true;
         let p = crate::world::wu_to_bevy(wp.east, wp.north, a.ground_altitude as f64);
-        state.av.tgp.mode = TgpMode::Point(ground.on(p));
+        state.av.tgp.mode = if state.av.irads() {
+            TgpMode::Area(ground.on(p))
+        } else {
+            TgpMode::Point(ground.on(p))
+        };
         state.av.tgp.idle = 0.0;
         if shown {
             state.av.soi = Some(Format::Tgp);
@@ -3582,7 +3631,11 @@ pub(crate) fn update_pod(
         && let Some(wp) = waypoints.target()
     {
         let p = crate::world::wu_to_bevy(wp.east, wp.north, a.ground_altitude as f64);
-        state.av.tgp.mode = TgpMode::Point(ground.on(p));
+        state.av.tgp.mode = if state.av.irads() {
+            TgpMode::Area(ground.on(p))
+        } else {
+            TgpMode::Point(ground.on(p))
+        };
         state.av.tgp.track = None;
         state.av.tgp.idle = 0.0;
     }
@@ -3622,10 +3675,36 @@ pub(crate) fn update_pod(
             .or(looking)
             .unwrap_or(a.orientation * Vec3::NEG_Z);
         los = irads_track(tgp, a.orientation, desired, los);
+        if lock && soi {
+            let target = los.and_then(|p| combat.as_deref().and_then(|c| unit_near(c, p, &ground)));
+            if let Some(pick) = irads_lock(tgp, los, target) {
+                hud.mode = HudMode::Gnd;
+                match pick {
+                    IradsLock::Area(p) => {
+                        let (e, n, _) = bevy_to_wu(p);
+                        designate.write(PodDesignate(
+                            (e / 32.0).round() as i32,
+                            (0x8000 as f64 - n / 32.0).round() as i32,
+                            true,
+                        ));
+                    }
+                    IradsLock::Target(Snap::Object(i)) => {
+                        locks.write(LockRequest(ContactRef::Object(i)));
+                    }
+                    IradsLock::Target(Snap::Tile(x, y)) => {
+                        designate.write(PodDesignate(x, y, false));
+                    }
+                    IradsLock::Target(Snap::Gun(k, _)) => {
+                        track.write(PodTrack(k));
+                    }
+                }
+            }
+        }
     }
     // Settled near a unit, or CZ'd onto a steerpoint on one: the pod snaps onto it, locked as
     // by the lock key (a gun or vehicle held in point track, the simulation's point on it).
-    if (slewed || cz)
+    if tgp.sensor.is_none()
+        && (slewed || cz)
         && los.is_some()
         && let TgpMode::Point(p) = tgp.mode
         && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, p, &ground))
@@ -3653,7 +3732,7 @@ pub(crate) fn update_pod(
     if tgp.sensor.is_none() {
         tgp.los = pod_direction(tgp, a.orientation, origin).or(looking).filter(|_| shown || turret);
     }
-    if lock && soi && tgp.mode != TgpMode::Slaved && (tgp.sensor.is_none() || los.is_some()) {
+    if tgp.sensor.is_none() && lock && soi && tgp.mode != TgpMode::Slaved {
         tgp.sensor_hold = false;
         match los {
             // A gun or vehicle: the simulation's point follows it.
@@ -3675,6 +3754,39 @@ pub(crate) fn update_pod(
             None => tgp.mode = TgpMode::Slaved,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum IradsLock {
+    Area(DVec3),
+    Target(Snap),
+}
+
+/// Explicit IRADS acquisition: first hold/designate the visible ground area, then acquire a
+/// target there on another press. Empty ground stays in AREA; masked/sky views cannot lock.
+fn irads_lock(tgp: &mut TgpState, at: Option<DVec3>, target: Option<Snap>) -> Option<IradsLock> {
+    tgp.sensor?;
+    let at = at.filter(|_| tgp.sensor_status == crate::irads::Status::Clear)?;
+    let pick = if matches!(tgp.mode, TgpMode::Area(_)) && !tgp.sensor_hold {
+        let target = target?;
+        tgp.track = None;
+        tgp.mode = match target {
+            Snap::Object(_) | Snap::Tile(..) => TgpMode::Slaved,
+            Snap::Gun(k, p) => {
+                tgp.track = Some(k);
+                TgpMode::Point(p)
+            }
+        };
+        IradsLock::Target(target)
+    } else {
+        tgp.mode = TgpMode::Area(at);
+        tgp.track = None;
+        IradsLock::Area(at)
+    };
+    tgp.sensor_hold = false;
+    tgp.sensor_memory = Some(at);
+    tgp.idle = 0.0;
+    Some(pick)
 }
 
 /// Enforce the physical sensor independently of whether it is slewing or holding a target.
@@ -3738,6 +3850,7 @@ pub fn follow_pod(
 const POD_SNAP: f64 = 30.0;
 
 /// What the settled pod snaps onto.
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Snap {
     /// A world object, locked.
     Object(usize),
@@ -4359,6 +4472,139 @@ mod tests {
         s.av.set_rcs(true);
         s.av.set_irads(true);
         s
+    }
+
+    #[test]
+    fn irads_hrz_is_osb20_and_follows_aircraft_pitch() {
+        use crate::irads::Sensor;
+        let mut s = f117_displays();
+        let mut raster = MapRaster::default();
+        s.cam_zoom = Some(3);
+        s.av.tgp = TgpState {
+            sensor: Some(Sensor::Dlir),
+            mode: TgpMode::Point(DVec3::ZERO),
+            sensor_hold: true,
+            sensor_memory: Some(DVec3::ZERO),
+            track: Some(7),
+            ..default()
+        };
+        // Clockwise from the top left: OSB 20 is the uppermost left-edge button.
+        assert!(matches!(crate::mfd::osb_edge(10), (crate::mfd::OsbEdge::Left, 0)));
+        let ("HRZ", OsbFn::Cmd(cmd), _) = osb(MfdSide::Right, 10, &s).unwrap() else { panic!() };
+        apply(&mut s, &mut raster, cmd);
+        assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
+        assert_eq!(s.av.soi_format(), Some(Format::Tgp));
+        assert_eq!(s.cam_zoom, Some(3));
+        assert!(!s.av.tgp.sensor_hold && s.av.tgp.track.is_none());
+        assert!(s.av.tgp.sensor_memory.is_none());
+        assert!(osb(MfdSide::Right, 10, &s).unwrap().2);
+        let pose = Quat::from_euler(EulerRot::YXZ, 0.6, 0.4, 0.3);
+        let eye = DVec3::new(700.0, 1000.0, -300.0);
+        let dir = pod_direction(&s.av.tgp, pose, eye).unwrap();
+        assert!((dir - pose * Vec3::NEG_Z).length() < 1e-6);
+        assert!(dir.y > 0.3, "HRZ follows nose pitch, not the earth horizon");
+        assert_eq!(
+            pod_step(&mut s.av.tgp, Vec2::ZERO, 10.0, 3, pose, eye, None, &Terrain::flat(0.0)),
+            None,
+        );
+        assert_eq!(s.av.tgp.mode, TgpMode::Search(Vec3::NEG_Z));
+    }
+
+    #[test]
+    fn irads_search_needs_area_lock_before_target_tracking() {
+        let mut tgp = TgpState {
+            sensor: Some(crate::irads::Sensor::Flir),
+            mode: TgpMode::Snowplow,
+            ..default()
+        };
+        let ground = Terrain::flat(0.0);
+        let eye = DVec3::Y * 1000.0;
+        let first =
+            pod_step(&mut tgp, Vec2::new(0.3, 0.0), 0.1, 0, Quat::IDENTITY, eye, None, &ground)
+                .unwrap();
+        let TgpMode::Search(body) = tgp.mode else { panic!("{:?}", tgp.mode) };
+        assert_eq!(tgp.mode.label(), "SRCH");
+        // Letting go and flying on holds gimbal angles, without settling onto the ground.
+        let moved_eye = eye + DVec3::X * 100.0;
+        let pose = Quat::from_rotation_y(0.2);
+        let at = pod_step(&mut tgp, Vec2::ZERO, 10.0, 0, pose, moved_eye, None, &ground).unwrap();
+        assert_eq!(tgp.mode, TgpMode::Search(body));
+        assert!((at - first).length() > 100.0);
+        assert!(tgp.track.is_none());
+        irads_track(&mut tgp, pose, pose * body, Some(at));
+        let vehicle = Snap::Gun(7, at);
+        // Even with a target already under the crosshair, the first press holds only AREA.
+        assert_eq!(irads_lock(&mut tgp, Some(at), Some(vehicle)), Some(IradsLock::Area(at)));
+        assert_eq!(tgp.mode, TgpMode::Area(at));
+        assert!(tgp.track.is_none());
+        assert_eq!(pod_step(&mut tgp, Vec2::ZERO, 10.0, 0, pose, eye, None, &ground), Some(at));
+        assert_eq!(tgp.mode, TgpMode::Area(at), "AREA must not settle into PNT by itself");
+        // No target on the next press: remain in AREA rather than inventing a target lock.
+        assert_eq!(irads_lock(&mut tgp, Some(at), None), None);
+        assert_eq!(tgp.mode, TgpMode::Area(at));
+        assert_eq!(irads_lock(&mut tgp, Some(at), Some(vehicle)), Some(IradsLock::Target(vehicle)));
+        assert_eq!(tgp.mode, TgpMode::Point(at));
+        assert_eq!(tgp.track, Some(7));
+        // Slewing off the target breaks optical tracking and returns to search.
+        pod_step(&mut tgp, Vec2::X, 0.1, 0, pose, moved_eye, None, &ground);
+        assert!(matches!(tgp.mode, TgpMode::Search(_)));
+        assert!(tgp.track.is_none());
+    }
+
+    #[test]
+    fn irads_lock_needs_visible_ground_and_second_press_can_acquire_a_site() {
+        use crate::irads::Status;
+        let at = DVec3::new(0.0, 0.0, -6000.0);
+        let mut tgp = TgpState {
+            sensor: Some(crate::irads::Sensor::Flir),
+            mode: TgpMode::Search(Vec3::NEG_Z),
+            ..default()
+        };
+        // Sky or a masked sight line cannot establish either stage of a lock.
+        assert_eq!(irads_lock(&mut tgp, None, Some(Snap::Object(3))), None);
+        for mode in [tgp.mode, TgpMode::Area(at)] {
+            tgp.mode = mode;
+            for status in [Status::Masked, Status::Limit] {
+                tgp.sensor_status = status;
+                assert_eq!(irads_lock(&mut tgp, Some(at), Some(Snap::Object(3))), None);
+                assert_eq!(tgp.mode, mode);
+            }
+        }
+        tgp.sensor_status = Status::Clear;
+        for target in [Snap::Object(3), Snap::Tile(120, 450)] {
+            tgp.mode = TgpMode::Area(at);
+            assert_eq!(
+                irads_lock(&mut tgp, Some(at), Some(target)),
+                Some(IradsLock::Target(target))
+            );
+            assert_eq!(tgp.mode, TgpMode::Slaved);
+        }
+    }
+
+    #[test]
+    fn irads_dlir_search_slews_in_picture_axes_through_nadir() {
+        for z in [-0.1, 0.0, 0.1] {
+            let body = Vec3::new(0.0, -1.0, z).normalize();
+            for (slew, axis) in [(Vec2::X, Vec3::X), (Vec2::Y, Vec3::NEG_Z)] {
+                let mut tgp = TgpState {
+                    sensor: Some(crate::irads::Sensor::Dlir),
+                    mode: TgpMode::Search(body),
+                    ..default()
+                };
+                pod_step(
+                    &mut tgp,
+                    slew,
+                    0.1,
+                    0,
+                    Quat::IDENTITY,
+                    DVec3::Y * 1000.0,
+                    None,
+                    &Terrain::flat(0.0),
+                );
+                let TgpMode::Search(next) = tgp.mode else { panic!() };
+                assert!((next - body).dot(axis) > 0.0, "{z}: {slew} moved to {next}");
+            }
+        }
     }
 
     #[test]

@@ -873,6 +873,7 @@ fn draw_screen(
     // The pod's track and the picture.
     let track = match mfd.av.tgp.mode {
         TgpMode::Slaved => "SLV",
+        TgpMode::Search(_) => "SRCH",
         TgpMode::Area(_) => "AREA",
         TgpMode::Point(_) if mfd.av.tgp.track.is_some() => "PNT VEH",
         TgpMode::Point(_) => "PNT",
