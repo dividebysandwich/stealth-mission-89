@@ -745,17 +745,27 @@ pub(super) fn update_displays(
     share: Res<super::NightShare>,
     mut frame: Local<u32>,
 ) {
-    // Instrument lighting: with continuous time of day the dials and the unlit green lamps and
-    // buttons glow once it is night (the darkness of a moonless night leaves them lit).
+    // Instrument lighting: with continuous time of day the unlit green lamps and buttons glow
+    // once it is night (the darkness of a moonless night leaves them lit).
     let backlit = sky.on && palette.as_ref().is_some_and(|p| p.lights_on());
-    // The backlit instruments' white and grey ink in the cockpit's night lighting colour, and
-    // the attitude ball all in it (by brightness).
-    let tint = backlit
-        .then(|| super::night_light(&settings, manning.as_deref()))
-        .flatten()
-        .filter(|_| settings.effects.cockpit_night);
-    let ink = palette.as_deref().zip(tint).map(|(p, l)| backlight_table(p, l, false));
-    let mono = palette.as_deref().zip(tint).map(|(p, l)| backlight_table(p, l, true));
+    // The backlit instruments' white and grey ink in the cockpit's night lighting colour,
+    // fading in with the flood light as the daylight goes; the attitude ball all in it (by
+    // brightness) once it is night.
+    let light = super::night_light(&settings, manning.as_deref())
+        .filter(|_| settings.effects.cockpit_night && sky.on);
+    let fade = share.night;
+    let ink = palette
+        .as_deref()
+        .zip(light.filter(|_| fade > 0.0))
+        .map(|(p, l)| backlight_table(p, l, false, fade));
+    let mono = palette
+        .as_deref()
+        .zip(light.filter(|_| backlit))
+        .map(|(p, l)| backlight_table(p, l, true, 1.0));
+    // The dials glow while their ink does; only their ink until it is night (their coloured
+    // marks join it then).
+    let inked = backlit || ink.is_some();
+    let ink_only = ink.is_some() && !backlit;
     let find = |r: CanvasRole| roles.iter().find(|(_, x)| **x == r).map(|(e, _)| e);
     // The A-6's sensor scope shows the pod's picture whichever of the avionics' two formats has
     // it (the cockpit has no MFDs to tell them apart).
@@ -853,7 +863,7 @@ pub(super) fn update_displays(
                 let ball = !matches!(style, PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130);
                 let mono = mono.filter(|_| ball);
                 tex.set_ramp(mono.map(|m| m.1));
-                if let Some((table, _)) = &mono {
+                if let Some((table, ..)) = &mono {
                     let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
                     tex.canvas.remap_rect(0, 0, w, h, table);
                 }
@@ -862,7 +872,7 @@ pub(super) fn update_displays(
             CanvasRole::Hsi => {
                 d.panel.draw_hsi(&mut tex.canvas);
                 tex.set_ramp(ink.map(|i| i.1));
-                if let Some((table, _)) = &ink {
+                if let Some((table, ..)) = &ink {
                     let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
                     tex.canvas.remap_rect(0, 0, w, h, table);
                 }
@@ -958,7 +968,7 @@ pub(super) fn update_displays(
     let (emv, egr, ear) = d.panel.gauge_values();
     let (k, t) = (info.texels, TEXT_SCALE);
     a.set_ramp(ink.map(|i| i.1));
-    g.set_ramp(ink.map(|i| i.1));
+    g.set_ramp(ink.map(|i| i.2));
     // The lamps, the lit buttons and the readouts dim at night (the backlit dials' ink, the
     // ramp, keeps the instrument lighting's brightness).
     g.set_gain(share.lamp_gain());
@@ -1055,28 +1065,28 @@ pub(super) fn update_displays(
                 if let Some(e) = d.panel.engines() {
                     crate::panel::draw_engine_counters(c, r, &e);
                 }
-                backlit
+                inked
             }
             // The F-111's tape instruments show three values each.
             Face::Item(Elem::Dial(Dial::SpeedTapes)) => {
                 let (knots, mach) =
                     (d.panel.dial_value(Dial::SpeedTapes), d.panel.dial_aux(Dial::SpeedTapes));
                 crate::panel::draw_speed_tapes(c, r, knots, mach, d.panel.dial_value(Dial::Aoa));
-                backlit
+                inked
             }
             Face::Item(Elem::Dial(Dial::AltTapes)) => {
                 let (feet, climb) =
                     (d.panel.dial_value(Dial::AltTapes), d.panel.dial_aux(Dial::AltTapes));
                 crate::panel::draw_alt_tapes(c, r, feet, climb);
-                backlit
+                inked
             }
             Face::Item(Elem::Dial(dial)) => {
                 let (value, aux) = (d.panel.dial_value(dial), d.panel.dial_aux(dial));
                 crate::panel::draw_dial(c, r, dial, value, aux);
-                backlit
+                inked
             }
             Face::Item(Elem::Control(key)) => {
-                crate::intruder::draw_control(c, &fonts, r, key, &d.panel.intruder, k) || backlit
+                crate::intruder::draw_control(c, &fonts, r, key, &d.panel.intruder, k) || inked
             }
             Face::Item(Elem::Light(light)) => {
                 let on = crate::intruder::lit(
@@ -1091,10 +1101,10 @@ pub(super) fn update_displays(
             Face::Item(Elem::Readout(readout)) => {
                 let text = crate::intruder::readout(readout, &d.panel.intruder, &d.panel.computer);
                 crate::intruder::draw_readout(c, r, &text);
-                backlit
+                inked
             }
             Face::Item(Elem::Tomcat(key)) => {
-                crate::tomcat::draw_control(c, &fonts, r, key, &d.panel.tomcat, k) || backlit
+                crate::tomcat::draw_control(c, &fonts, r, key, &d.panel.tomcat, k) || inked
             }
             Face::Item(Elem::TomcatLight(light)) => {
                 let on = crate::tomcat::lit(light, &d.panel.tomcat, &d.panel.tomcat_status);
@@ -1103,11 +1113,11 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::Phantom(key)) => {
                 let (panel, status) = (&*d.panel.phantom, &*d.panel.phantom_status);
-                crate::phantom::draw_control(c, &fonts, r, key, panel, status, k) || backlit
+                crate::phantom::draw_control(c, &fonts, r, key, panel, status, k) || inked
             }
             Face::Item(Elem::PhantomPlate(key)) => {
                 crate::phantom::draw_plate(c, r, key, k);
-                backlit
+                inked
             }
             Face::Item(Elem::PhantomLight(light)) => {
                 let (panel, status) = (&*d.panel.phantom, &*d.panel.phantom_status);
@@ -1116,13 +1126,13 @@ pub(super) fn update_displays(
                 crate::phantom::draw_light(c, r, light, on, status)
             }
             Face::Item(Elem::PhantomReadout(readout)) => {
-                crate::phantom::draw_readout(c, r, readout, &d.panel.phantom_status) || backlit
+                crate::phantom::draw_readout(c, r, readout, &d.panel.phantom_status) || inked
             }
             Face::Item(Elem::TomcatReadout(readout)) => {
                 let fuel = d.panel.dial_value(Dial::Fuel);
                 let text = crate::tomcat::readout(readout, fuel, d.panel.bingo());
                 crate::intruder::draw_readout(c, r, &text);
-                backlit
+                inked
             }
             // Modern avionics: blank caps, the labels are on the display.
             Face::Osb(..) if d.mfd.state.modern => {
@@ -1155,10 +1165,13 @@ pub(super) fn update_displays(
             },
         };
         if glows {
-            if instrument && let Some((table, _)) = &ink {
+            if instrument && let Some((table, ..)) = &ink {
                 c.remap_rect(r[0], r[1], r[2], r[3], table);
             }
             glow.copy_rect(c, r[0], r[1], r[2], r[3], r[0], r[1]);
+            if instrument && ink_only {
+                glow.remap_rect(r[0], r[1], r[2], r[3], &ONLY_RAMP);
+            }
         }
     }
     a.dirty = true;
@@ -1185,14 +1198,31 @@ const INK_GREY: f32 = 0.12;
 /// ball (`backlight_table`'s `mono`): darker stays as dark as it is.
 const MONO_MIN: f32 = 0.05;
 
+/// Keeps only the ramp's texels (the backlit ink), the rest black: the dials' glow while it
+/// fades in.
+const ONLY_RAMP: [u8; 256] = {
+    let mut t = [0u8; 256];
+    let mut i = 0;
+    while i < crate::canvas::RAMP_LEVELS {
+        t[crate::canvas::RAMP as usize + i] = crate::canvas::RAMP + i as u8;
+        i += 1;
+    }
+    t
+};
+
+/// The ramp's colours: 8-bit sRGB RGBA words.
+type Ramp = [u32; crate::canvas::RAMP_LEVELS];
+
 /// The backlit instruments' ink: the table mapping the live palette's whites and greys to the
-/// ramp indices (`crate::canvas::RAMP`, by brightness) and the ramp's colours, the lighting
-/// colour from dim to full.
+/// ramp indices (`crate::canvas::RAMP`, by brightness), and the ramp's colours on the face (the
+/// greys turning to the lighting colour, from dim to full, as `fade` goes from 0 to 1) and in
+/// its glow (the lighting colour, `fade` as bright).
 fn backlight_table(
     palette: &crate::palette::Palette,
     light: super::layout::NightLight,
     mono: bool,
-) -> ([u8; 256], [u32; crate::canvas::RAMP_LEVELS]) {
+    fade: f32,
+) -> ([u8; 256], Ramp, Ramp) {
     use crate::canvas::{RAMP, RAMP_LEVELS};
     let n = RAMP_LEVELS as f32;
     let mut table = [0u8; 256];
@@ -1210,17 +1240,20 @@ fn backlight_table(
         };
     }
     let ink = light.ink();
-    let ramp = std::array::from_fn(|l| {
-        let k = LinearRgba::from(Srgba::gray((l + 1) as f32 / n)).red;
-        let c = Srgba::from(LinearRgba::rgb(ink.red * k, ink.green * k, ink.blue * k));
+    let word = |c: LinearRgba| {
+        let c = Srgba::from(c);
         u32::from_le_bytes([
             (c.red * 255.0).round() as u8,
             (c.green * 255.0).round() as u8,
             (c.blue * 255.0).round() as u8,
             255,
         ])
-    });
-    (table, ramp)
+    };
+    let grey = |l: usize| LinearRgba::from(Srgba::gray((l + 1) as f32 / n)).red;
+    let tinted = |l: usize| LinearRgba::rgb(ink.red, ink.green, ink.blue) * grey(l);
+    let face = std::array::from_fn(|l| word(LinearRgba::gray(grey(l)).mix(&tinted(l), fade)));
+    let glow = std::array::from_fn(|l| word(tinted(l) * fade));
+    (table, face, glow)
 }
 
 #[cfg(test)]
