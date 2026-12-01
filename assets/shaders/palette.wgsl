@@ -628,7 +628,10 @@ fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32, hard: bool) -> f32 {
     // The index and the cascade bounds come from the CPU (lighting.rs): indexing Bevy's light
     // array in a loop costs the Steam Frame most of the time the lookup takes.
     let z = vec4<f32>(-view_z);
-    let ci = u32(dot(select(vec4<f32>(0.0), vec4<f32>(1.0), z >= globals.shadow_bounds), vec4<f32>(1.0)));
+    // Counted in integers: naga writes HLSL float literals unsuffixed, and DXC makes an
+    // intrinsic fed only literals (select of literals) double precision, which D3D12 rejects.
+    let past = vec4<u32>(z >= globals.shadow_bounds);
+    let ci = past.x + past.y + past.z + past.w;
     if (ci >= u32(globals.shadow.y)) {
         return 1.0;
     }
@@ -2441,7 +2444,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Background: cold sky, cool ground.
         if ((material.flags & 4u) != 0u) {
             let dir = in.world_position - view.world_position;
-            return vec4<f32>(vec3<f32>(pow(select(0.2, 0.35, dir.y < 0.0), 2.2)), 1.0);
+            // pow(0.2 / 0.35, 2.2) folded: pow of a select of literals is double in DXC.
+            return vec4<f32>(vec3<f32>(select(0.029, 0.0993, dir.y < 0.0)), 1.0);
         }
         let c = shade_fragment(in, deriv);
         if (c.a < 0.0) {

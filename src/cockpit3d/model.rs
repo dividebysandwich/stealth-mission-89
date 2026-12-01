@@ -325,7 +325,7 @@ impl<'a> Spawner<'a> {
         // The sky occlusion: how much of the sky the cockpit's parts leave each vertex, against
         // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha).
         let visible: Vec<Option<Vec<f32>>> = if self.occlusion {
-            let started = std::time::Instant::now();
+            let started = web_time::Instant::now();
             let tris = built
                 .iter()
                 .flat_map(|(_, m, _)| {
