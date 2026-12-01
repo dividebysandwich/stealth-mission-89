@@ -2,7 +2,7 @@
 //! weapon systems officer's, the bombardier/navigator's, the gunner's):
 //!
 //! - A missile homing on the aircraft (the RAD and IR warnings): chaff against a radar missile,
-//!   flares against an infrared one, once it is near and faster once it is close; a jet breaks
+//!   flares against an infrared one, dropped late (a burst as it closes in); a jet breaks
 //!   hard to put the missile on its beam once it comes near (the autopilot banking steeply and
 //!   pulling, full power), back to what it was doing a few seconds after the warning has gone.
 //! - An aircraft the player has locked, hostile (the F-14's identified as a foe by its IFF, the
@@ -53,10 +53,14 @@ impl Plugin for CrewCombatPlugin {
 const DEFEND_HOLD: f32 = 3.0;
 /// The missile counts as close this long after the last klaxon (s).
 const CLOSE_HOLD: f32 = 2.0;
-/// A cartridge every this many seconds while a missile homes on the aircraft, and once it is
-/// close.
-const DISPENSE_EVERY: f32 = 1.2;
-const DISPENSE_CLOSE: f32 = 0.5;
+/// Cartridges go as the missile passes these ranges (m: the odds of fooling it rise from 15 % at
+/// about 9 km to 80 % inside 1.5 km; three are out at a time), at least this far apart (s); the
+/// burst again for a missile this much farther than the last (m). Not knowing where the
+/// missile is, one this often (s) while it is close.
+const DROP_AT: [f64; 3] = [3_000.0, 1_600.0, 800.0];
+const DROP_GAP: f32 = 0.3;
+const REARM_OPENING: f64 = 1_000.0;
+const CLOSE_EVERY: f32 = 0.7;
 /// The break's bank (rad): a jet's, a terrain following one's (low over the ground), the
 /// gunship's.
 const BREAK_BANK: f32 = 1.4;
@@ -65,10 +69,10 @@ const BREAK_BANK_HEAVY: f32 = 0.6;
 /// An enemy missile whose heading is within this of the bearing to the aircraft (rad) is the
 /// one homing on it.
 const THREAT_CONE: f32 = 0.9;
-/// He breaks once the missile is this close (m), and dispenses once it is this close (m) or the
-/// klaxon sounds.
+/// He breaks once the missile is this close (m); one this close and pointing at the aircraft
+/// is defended against even with the warning out (m).
 const BEAM_RANGE: f64 = 25_000.0;
-const DISPENSE_RANGE: f64 = 8_000.0;
+const NEAR_RANGE: f64 = 8_000.0;
 /// The attack's bank at most (rad).
 const ENGAGE_BANK: f32 = 1.35;
 /// On the attack the autopilot's heading error is the target's angle off the nose times this
@@ -99,8 +103,11 @@ pub struct CrewCombat {
     close: f32,
     /// The break's side (+1 right, -1 left), chosen as the defence begins.
     side: Option<f32>,
-    chaff_wait: f32,
-    flare_wait: f32,
+    /// Cartridges dropped against the missile in this burst, seconds since the last, and the
+    /// missile's range last frame (m).
+    drops: usize,
+    since_drop: f32,
+    last_range: f64,
     /// The attack under way.
     engage: Option<Engage>,
     select_wait: f32,
@@ -218,7 +225,7 @@ pub(crate) fn fight(
     // warns from its launch, a minute away); one still near and pointing at it though the
     // warning has gone out (decoyed, it may find the aircraft again).
     let l = sim.lights();
-    let near = missile.filter(|m| m.0 < DISPENSE_RANGE);
+    let near = missile.filter(|m| m.0 < NEAR_RANGE);
     let radar = l.rad_threat || near.is_some_and(|m| m.3 != 0);
     let infrared = l.ir_threat || near.is_some_and(|m| m.3 <= 0);
     fight.radar = if radar { DEFEND_HOLD } else { (fight.radar - dt).max(0.0) };
@@ -226,19 +233,39 @@ pub(crate) fn fight(
     fight.close = if l.klaxon { CLOSE_HOLD } else { (fight.close - dt).max(0.0) };
     // Not knowing where (another player's missile): as if close.
     let range = missile.filter(|_| fight.defending()).map_or(0.0, |m| m.0);
-    let every = if fight.close > 0.0 { DISPENSE_CLOSE } else { DISPENSE_EVERY };
-    let dispense = fight.close > 0.0 || range < DISPENSE_RANGE;
-    fight.chaff_wait -= dt;
-    fight.flare_wait -= dt;
-    if radar && dispense && fight.chaff_wait <= 0.0 {
-        fight.chaff_wait = every;
-        fight.cartridges += 1;
-        actions.write(ActionEvent(Action::Chaff));
+    // The cartridges go late, a missile being fooled far more often the closer it is when it
+    // first sees one (`stealth_sim` `cm_fool_pct`), and only three are out at a time: one as
+    // it passes each of `DROP_AT` (as soon as one has burnt out if they are all out: one
+    // dropped then is lost), a burst again once they have all burnt out (the missile still
+    // coming) or for the next missile. Not knowing where it is, one now and then while the
+    // klaxon says it is close.
+    fight.since_drop += dt;
+    let cms = &sim.countermeasures()[1..];
+    let free = cms.iter().any(|c| c.ttl == 0);
+    if missile.is_none_or(|m| m.0 > fight.last_range + REARM_OPENING)
+        || (fight.drops == DROP_AT.len() && cms.iter().all(|c| c.ttl == 0))
+    {
+        fight.drops = 0;
     }
-    if infrared && dispense && fight.flare_wait <= 0.0 {
-        fight.flare_wait = every;
-        fight.cartridges += 1;
-        actions.write(ActionEvent(Action::Flare));
+    fight.last_range = missile.map_or(f64::INFINITY, |m| m.0);
+    let drop = match missile.filter(|_| fight.defending()) {
+        Some(m) => DROP_AT.get(fight.drops).is_some_and(|&at| m.0 < at),
+        None => fight.close > 0.0 && fight.since_drop >= CLOSE_EVERY,
+    };
+    if drop && free && (radar || infrared) && fight.since_drop >= DROP_GAP {
+        fight.drops += 1;
+        fight.since_drop = 0.0;
+        if std::env::var_os("SM89_CREW_COMBAT_LOG").is_some() {
+            info!("crew combat: drop {} at {:.0} m", fight.drops, range);
+        }
+        if radar {
+            fight.cartridges += 1;
+            actions.write(ActionEvent(Action::Chaff));
+        }
+        if infrared {
+            fight.cartridges += 1;
+            actions.write(ActionEvent(Action::Flare));
+        }
     }
 
     let (heading, ..) = a.euler();
