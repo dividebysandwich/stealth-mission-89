@@ -74,6 +74,7 @@ fm-effect-shake = ΚΟΥΝΗΜΑ ΚΑΜΕΡΑΣ
 fm-effect-flashes = ΑΝΑΛΑΜΠΕΣ ΜΑΧΗΣ
 fm-effect-barrage = ΝΥΧΤΕΡΙΝΟ ΦΡΑΓΜΑ ΠΥΡΟΣ
 fm-effect-cockpit-night = ΝΥΧΤΕΡΙΝΟ ΦΩΣ ΠΙΛΟΤΗΡΙΟΥ
+fm-effect-cockpit-sky = ΦΩΣ ΟΥΡΑΝΟΥ ΣΤΟ ΠΙΛΟΤΗΡΙΟ
 fm-effect-nvg = ΕΠΙΔΡΑΣΗ ΓΥΑΛΙΩΝ
 fm-effect-snow = ΧΙΟΝΙ
 fm-effect-mist = ΟΜΙΧΛΗ ΕΔΑΦΟΥΣ

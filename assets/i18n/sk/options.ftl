@@ -209,6 +209,10 @@ effect-cockpit-night = Nočné osvetlenie kabíny
     .facts =
         Slabé červené svetlo v kabíne po zotmení (modrozelené pod okuliarmi)
         Master caution pulzuje jantárovo nad panelom, kým trvá varovanie
+effect-cockpit-sky = Svetlo oblohy v kabíne
+    .facts =
+        Obloha osvetľuje kabínu zhora a zem zdola, nie rovnomerne
+        Zatáčanie a náklon menia, ktoré plochy zachytia svetlo
 effect-nvg = Okuliare nočného videnia
     .facts =
         Jasné svetlá sa rozlievajú do svätožiar, obraz je v tme zrnitejší
@@ -354,3 +358,4 @@ effect-sharp-gauges = Bez MFD, prístrojov a Kneeboardu
     .facts =
         Pixelizácia: MFD, umelý horizont, prístroje, kontrolky, hodnoty, popisky a Kneeboard sa kreslia ostro
 options-needs-pixelize = Vyžaduje Pixelizáciu
+options-needs-cockpit-lighting = Vyžaduje Tiene alebo Bodové svetlá

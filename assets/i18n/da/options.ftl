@@ -209,6 +209,10 @@ effect-cockpit-night = Natbelysning i cockpittet
     .facts =
         Et svagt rødt lys i cockpittet efter mørkets frembrud (blågrønt under brillerne)
         Master caution pulserer rav over panelet, så længe en advarsel er aktiv
+effect-cockpit-sky = Himmellys i cockpittet
+    .facts =
+        Himlen lyser cockpittet op ovenfra og jorden nedefra, ikke jævnt
+        Drej og krængning ændrer, hvilke flader der fanger lyset
 effect-nvg = Nattesynsbriller
     .facts =
         Kraftige lys svulmer til glorier, billedet bliver mere kornet i mørke
@@ -354,3 +358,4 @@ effect-sharp-gauges = Uden MFD'er, instrumenter og kneeboard
     .facts =
         Pixelering: MFD'erne, den kunstige horisont, instrumenterne, lamperne, udlæsningerne, mærkaterne og Kneeboard tegnes skarpt
 options-needs-pixelize = Kræver Pixelering
+options-needs-cockpit-lighting = Kræver Skygger eller Punktlys

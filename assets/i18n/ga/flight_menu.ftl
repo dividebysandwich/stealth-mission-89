@@ -74,6 +74,7 @@ fm-effect-shake = CROITHEADH CEAMARA
 fm-effect-flashes = SPLANCANNA COMHRAIC
 fm-effect-barrage = BARÁISTE OÍCHE
 fm-effect-cockpit-night = SOLAS OÍCHE AN CHÁBÁIN
+fm-effect-cockpit-sky = SOLAS NA SPÉIRE SA CHOCKPIT
 fm-effect-nvg = EFFAIT NA SPÉACLAÍ
 fm-effect-snow = SNEACHTA
 fm-effect-mist = CEO TALÚN

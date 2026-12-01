@@ -606,6 +606,12 @@ fn sync_shading(
         0.0
     };
     share.set_if_neq(NightShare { night: night_share, nvg });
+    // The sky's light from above, the ground's from below.
+    let (sky, ground) = if settings.effects.cockpit_sky {
+        (lighting.cockpit_sky.extend(1.0), lighting.cockpit_ground.extend(0.0))
+    } else {
+        (Vec4::ZERO, Vec4::ZERO)
+    };
     let glow_of = |m: &CockpitMaterial| {
         let gain = m.extension.screen.map_or(1.0, |k| screen_gain(k, night_share, nvg));
         Vec4::new(gain, 0.0, m.extension.glow_twin as u32 as f32, 0.0)
@@ -622,6 +628,8 @@ fn sync_shading(
                 || m.extension.retro != retro
                 || m.extension.sharp != sharp_of(m)
                 || m.extension.glow != glow_of(m)
+                || m.extension.sky != sky
+                || m.extension.ground != ground
         })
         .map(|(id, _)| id)
         .collect();
@@ -636,6 +644,8 @@ fn sync_shading(
             m.extension.retro = retro;
             m.extension.sharp = sharp_of(&m);
             m.extension.glow = glow_of(&m);
+            m.extension.sky = sky;
+            m.extension.ground = ground;
         }
     }
 }

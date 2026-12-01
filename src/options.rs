@@ -618,8 +618,15 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
                 .filter(|e| e.retro() == retro && !e.pixel_part());
             for (i, e) in list.enumerate() {
                 let mut on = e.get(&s.effects);
+                let needs = e.needs(s);
                 ui.horizontal(|ui| {
-                    if facts(ui.checkbox(&mut on, e.label()), e.facts()).changed() {
+                    let check =
+                        ui.add_enabled(needs.is_none(), egui::Checkbox::new(&mut on, e.label()));
+                    let check = match needs {
+                        None => facts(check, e.facts()),
+                        Some(hint) => check.on_disabled_hover_text(hint),
+                    };
+                    if check.changed() {
                         e.set(&mut s.effects, on);
                         toggled = true;
                     }

@@ -209,6 +209,10 @@ effect-cockpit-night = Kabinos naktinis apšvietimas
     .facts =
         Blausi raudona šviesa kabinoje sutemus (melsvai žalia pro akinius)
         Master caution pulsuoja gintaro spalva virš skydelio, kol įspėjimas aktyvus
+effect-cockpit-sky = Dangaus šviesa kabinoje
+    .facts =
+        Dangus apšviečia kabiną iš viršaus, o žemė – iš apačios, ne tolygiai
+        Posūkiai ir posvyriai keičia, kurie paviršiai gauna šviesos
 effect-nvg = Naktinio matymo akiniai
     .facts =
         Ryškios šviesos išsiplečia į aureoles, vaizdas tamsoje grūdėtesnis
@@ -354,3 +358,4 @@ effect-sharp-gauges = Be MFD, prietaisų ir Kneeboard
     .facts =
         Pikselizacija: MFD, dirbtinis horizontas, prietaisai, lemputės, rodmenys, užrašai ir Kneeboard piešiami ryškiai
 options-needs-pixelize = Reikia pikselizacijos
+options-needs-cockpit-lighting = Reikia šešėlių arba taškinių šviestuvų

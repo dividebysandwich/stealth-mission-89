@@ -209,6 +209,10 @@ effect-cockpit-night = Cockpitbeleuchtung bei Nacht
     .facts =
         Ein schwaches rotes Flutlicht im Cockpit nach Einbruch der Dunkelheit (blaugrün unter dem Nachtsichtgerät)
         Die Master Caution pulsiert bernsteinfarben über der Tafel, solange eine Warnung anliegt
+effect-cockpit-sky = Himmelslicht im Cockpit
+    .facts =
+        Der Himmel beleuchtet das Cockpit von oben, der Boden von unten, nicht gleichmäßig
+        Kurven und Rollen ändern, welche Flächen das Licht treffen
 effect-nvg = Nachtsichtgerät
     .facts =
         Helle Lichter blühen zu Lichthöfen auf, das Bild körnt im Dunkeln stärker
@@ -354,3 +358,4 @@ effect-sharp-gauges = Ohne MFDs, Instrumente und Kniebrett
     .facts =
         Pixelierung: Die MFDs, der künstliche Horizont, die Instrumente, die Lampen, die Anzeigen, die Beschriftungen und das Kniebrett werden scharf gezeichnet
 options-needs-pixelize = Benötigt Pixelierung
+options-needs-cockpit-lighting = Benötigt Schatten oder Punktlichter

@@ -209,6 +209,10 @@ effect-cockpit-night = Iluminación nocturna de cabina
     .facts =
         Una tenue luz roja de cabina al oscurecer (azul verdoso bajo las gafas)
         La master caution parpadea en ámbar sobre el panel mientras hay un aviso activo
+effect-cockpit-sky = Luz del cielo en la cabina
+    .facts =
+        El cielo ilumina la cabina desde arriba y el suelo desde abajo, no de forma uniforme
+        Al virar o alabear cambia qué superficies reciben la luz
 effect-nvg = Gafas de visión nocturna
     .facts =
         Las luces intensas se expanden en halos, la imagen granula más en la oscuridad
@@ -354,3 +358,4 @@ effect-sharp-gauges = Sin MFD, instrumentos y tablilla de rodilla
     .facts =
         Pixelado: los MFD, la bola de actitud, los instrumentos, las luces, las lecturas, las etiquetas y la tablilla de rodilla se dibujan nítidos
 options-needs-pixelize = Requiere Pixelado
+options-needs-cockpit-lighting = Requiere Sombras o Luces puntuales

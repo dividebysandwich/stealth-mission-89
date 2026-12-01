@@ -324,6 +324,7 @@ impl Page {
                     Effect(E::Flashes),
                     Effect(E::Barrage),
                     Effect(E::CockpitNight),
+                    Effect(E::CockpitSky),
                     Effect(E::Nvg),
                     Effect(E::Snow),
                     Effect(E::Mist),
@@ -664,6 +665,7 @@ impl Item {
             Item::TrackingMouse => s.head_tracking && !s.vr && !cfg!(target_arch = "wasm32"),
             Item::Msaa => !crate::WEBGL2 && !crate::palette::pixelized(s),
             Item::Effect(e) if e.pixel_part() => crate::palette::pixelized(s),
+            Item::Effect(e) if e.needs(s).is_some() => false,
             Item::Effect(crate::effects::Effect::Scanlines | crate::effects::Effect::Pixelize) => {
                 !s.vr
             }

@@ -115,6 +115,11 @@ pub struct LightingState {
     /// The moon's light on the ground as a share of a full moon's high up, 0..1: none by day
     /// or under a full overcast.
     pub moonlit: f32,
+    /// The cockpit's ambient light from the sky above and from the ground below, as factors
+    /// of Bevy's ambient light (`GlobalAmbientLight`; their mean over the sphere is 1), linear
+    /// rgb (`Effects::cockpit_sky`).
+    pub cockpit_sky: Vec3,
+    pub cockpit_ground: Vec3,
 }
 
 impl LightingState {
@@ -393,6 +398,8 @@ fn update_sun(
     };
     // Cockpit: (direction, illuminance, colour) of the sun and the moon, the moon in the same
     // proportion to the sun as in the world shader.
+    // The sun reddens as it gets low (without the moving sun: the noon colour).
+    let sun_c = if celestial.on { sun_colour(celestial.sun.y) } else { SUN_NOON };
     let sun_light = (
         dir,
         match balance {
@@ -400,11 +407,7 @@ fn update_sun(
             // A little light at night.
             None => LUX_PER_UNIT * (0.15 + 0.85 * daylight) * daylight.max(0.05),
         },
-        {
-            // The sun reddens as it gets low (without the moving sun: the noon colour).
-            let c = if celestial.on { sun_colour(celestial.sun.y) } else { SUN_NOON };
-            Color::linear_rgb(c.x, c.y, c.z)
-        },
+        Color::linear_rgb(sun_c.x, sun_c.y, sun_c.z),
     );
     let moon_light = (
         moon_dir,
@@ -442,6 +445,7 @@ fn update_sun(
     // (warm at sunset), greyer under an overcast.
     let sky_colour = sky_ambient(&palette, cockpit_shade);
     ambient.color = Color::linear_rgb(sky_colour.x, sky_colour.y, sky_colour.z);
+    (state.cockpit_sky, state.cockpit_ground) = hemisphere(sky_colour, sun_c, cockpit_shade);
     // Lightning lights the cockpit too.
     let flash = 6000.0 * weather.flash;
     ambient.brightness = match balance {
@@ -507,6 +511,28 @@ fn sky_ambient(palette: &Palette, shade: f32) -> Vec3 {
     let sky = sky.min(Vec3::splat(1.6 * target));
     let c = AMBIENT_BASE.lerp(sky, AMBIENT_SKY).lerp(AMBIENT_GREY, shade.clamp(0.0, 1.0));
     c * (target / lum(c).max(1e-4))
+}
+
+/// The ground's light against the sky's on the cockpit, clear and under an overcast (a lit
+/// cloud deck over it, the ground in its shade).
+const GROUND_SHARE: (f32, f32) = (0.3, 0.6);
+/// The ground's colour lit white (linear): fields, woods and towns.
+const GROUND_ALBEDO: Vec3 = Vec3::new(0.8, 0.9, 0.6);
+
+/// The sky's and the ground's light as factors of the ambient light of colour `sky` (their
+/// mean 1, the ground's in its own colour, lit by the sun's colour `sun`).
+fn hemisphere(sky: Vec3, sun: Vec3, shade: f32) -> (Vec3, Vec3) {
+    let lum = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722)).max(1e-4);
+    let g = GROUND_SHARE.0 + (GROUND_SHARE.1 - GROUND_SHARE.0) * shade.clamp(0.0, 1.0);
+    let ground = GROUND_ALBEDO * sun;
+    let ground = (ground / lum(ground)).lerp(Vec3::ONE, shade.clamp(0.0, 1.0));
+    let sky = sky / lum(sky);
+    // In 1/64 steps: a change re-uploads every cockpit material.
+    let q = |v: Vec3| (v * 64.0).round() / 64.0;
+    (
+        q(Vec3::splat(2.0 / (1.0 + g))),
+        q(ground / sky.max(Vec3::splat(0.05)) * (2.0 * g / (1.0 + g))),
+    )
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]

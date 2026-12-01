@@ -74,6 +74,7 @@ fm-effect-shake = KAMERAN TÄRINÄ
 fm-effect-flashes = TAISTELUVÄLÄHDYKSET
 fm-effect-barrage = YÖLLINEN SULKUTULI
 fm-effect-cockpit-night = OHJAAMON YÖVALO
+fm-effect-cockpit-sky = TAIVAAN VALO OHJAAMOSSA
 fm-effect-nvg = LASIEN EFEKTI
 fm-effect-snow = LUMI
 fm-effect-mist = MAASUMU

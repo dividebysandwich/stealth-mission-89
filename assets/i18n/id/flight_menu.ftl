@@ -74,6 +74,7 @@ fm-effect-shake = GUNCANGAN KAMERA
 fm-effect-flashes = KILATAN PERTEMPURAN
 fm-effect-barrage = TEMBAKAN PENGHALANG MALAM
 fm-effect-cockpit-night = LAMPU MALAM KOKPIT
+fm-effect-cockpit-sky = CAHAYA LANGIT DI KOKPIT
 fm-effect-nvg = EFEK KACAMATA
 fm-effect-snow = SALJU
 fm-effect-mist = KABUT TANAH

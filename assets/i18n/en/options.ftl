@@ -241,6 +241,10 @@ effect-cockpit-night = Cockpit night lighting
     .facts =
         A dim red flood light in the cockpit after dark (blue-green under the goggles)
         The master caution pulses amber over the panel while a warning is on
+effect-cockpit-sky = Cockpit sky light
+    .facts =
+        The sky lights the cockpit from above and the ground from below, not evenly
+        Turning and rolling change which surfaces catch the light
 effect-nvg = Night vision goggles
     .facts =
         Bright lights bloom into halos, the picture grains more in the dark
@@ -316,6 +320,7 @@ effect-sharp-gauges = Exclude MFDs, gauges, kneeboard
     .facts =
         Pixelize: the MFDs, the attitude ball, the gauges, the lamps, the readouts, the labels and the kneeboard are drawn sharp
 options-needs-pixelize = Needs Pixelize
+options-needs-cockpit-lighting = Needs Shadows or Point lights
 
 ## LANGUAGE NAMES
 

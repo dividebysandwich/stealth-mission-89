@@ -209,6 +209,10 @@ effect-cockpit-night = Nocne oświetlenie kokpitu
     .facts =
         Przygaszone czerwone światło w kokpicie po zmroku (niebiesko-zielone pod goglami)
         Master caution pulsuje bursztynowo nad panelem, dopóki trwa ostrzeżenie
+effect-cockpit-sky = Światło nieba w kokpicie
+    .facts =
+        Niebo oświetla kokpit z góry, a ziemia z dołu, nie równomiernie
+        Zakręty i przechylenia zmieniają, które powierzchnie łapią światło
 effect-nvg = Gogle noktowizyjne
     .facts =
         Jasne światła rozlewają się w halo, obraz bardziej ziarnisty w ciemności
@@ -354,3 +358,4 @@ effect-sharp-gauges = Bez MFD, przyrządów i Kneeboardu
     .facts =
         Pikselizacja: MFD, sztuczny horyzont, przyrządy, lampki, wskazania, podpisy i Kneeboard są rysowane ostro
 options-needs-pixelize = Wymaga pikselizacji
+options-needs-cockpit-lighting = Wymaga cieni lub świateł punktowych

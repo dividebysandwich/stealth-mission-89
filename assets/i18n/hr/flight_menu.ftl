@@ -74,6 +74,7 @@ fm-effect-shake = TRESENJE KAMERE
 fm-effect-flashes = BOJNI BLJESKOVI
 fm-effect-barrage = NOĆNA ZAPORNA VATRA
 fm-effect-cockpit-night = NOĆNO SVJETLO KABINE
+fm-effect-cockpit-sky = SVJETLO NEBA U KOKPITU
 fm-effect-nvg = UČINAK NAOČALA
 fm-effect-snow = SNIJEG
 fm-effect-mist = PRIZEMNA MAGLA

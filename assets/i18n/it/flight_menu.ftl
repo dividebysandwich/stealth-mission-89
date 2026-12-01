@@ -74,6 +74,7 @@ fm-effect-shake = SCOSSE DELLA CAMERA
 fm-effect-flashes = BAGLIORI DI COMBATTIMENTO
 fm-effect-barrage = SBARRAMENTO NOTTURNO
 fm-effect-cockpit-night = LUCE NOTTURNA DELLA CABINA
+fm-effect-cockpit-sky = LUCE DEL CIELO ABITACOLO
 fm-effect-nvg = EFFETTO VISORI
 fm-effect-snow = NEVE
 fm-effect-mist = FOSCHIA AL SUOLO

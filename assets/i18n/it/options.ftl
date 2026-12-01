@@ -209,6 +209,10 @@ effect-cockpit-night = Illuminazione notturna della cabina
     .facts =
         Una fioca luce rossa in cabina dopo il tramonto (verde-azzurra con i visori)
         La master caution pulsa color ambra sul pannello finché c'è un avviso attivo
+effect-cockpit-sky = Luce del cielo nell'abitacolo
+    .facts =
+        Il cielo illumina l'abitacolo dall'alto e il suolo dal basso, non in modo uniforme
+        Virate e rollii cambiano le superfici che ricevono la luce
 effect-nvg = Visori notturni
     .facts =
         Le luci intense si espandono in aloni, l'immagine ha più grana al buio
@@ -354,3 +358,4 @@ effect-sharp-gauges = Senza MFD, strumenti e Kneeboard
     .facts =
         Pixelizzazione: gli MFD, la sfera d'assetto, gli strumenti, le spie, le letture, le etichette e il Kneeboard sono disegnati nitidi
 options-needs-pixelize = Richiede la Pixelizzazione
+options-needs-cockpit-lighting = Richiede le Ombre o le Luci puntiformi

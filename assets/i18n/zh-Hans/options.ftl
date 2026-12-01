@@ -207,6 +207,10 @@ effect-barrage = 夜间拦阻射击
         仅为观感：弹幕不会击中任何东西
 effect-cockpit-night = 座舱夜间照明
     .facts = 天黑后座舱内有昏暗的红色灯光（戴护目镜时为蓝绿色）¶ 有告警时，主警告灯在面板上方以琥珀色闪动
+effect-cockpit-sky = 座舱天空光
+    .facts =
+        天空从上方、地面从下方照亮座舱，而非均匀照明
+        转弯或滚转会改变受光的表面
 effect-nvg = 夜视镜
     .facts =
         强光会晕成光圈，黑暗中画面噪点更多
@@ -345,3 +349,4 @@ effect-sharp-cockpit = 排除座舱（按钮、开关等）
 effect-sharp-gauges = 排除 MFD、仪表和膝板
     .facts = 像素化：MFD、姿态球、仪表、指示灯、读数、标签和膝板会清晰绘制
 options-needs-pixelize = 需要像素化
+options-needs-cockpit-lighting = 需要阴影或点光源

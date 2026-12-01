@@ -209,6 +209,10 @@ effect-cockpit-night = Kabiini öövalgustus
     .facts =
         Hämar punane valgus kabiinis pärast pimenemist (sinakasroheline prillide all)
         Master caution pulseerib merevaigukarva paneeli kohal, kuni hoiatus on aktiivne
+effect-cockpit-sky = Taevavalgus kokpitis
+    .facts =
+        Taevas valgustab kokpitti ülevalt ja maapind altpoolt, mitte ühtlaselt
+        Pööramine ja kallutamine muudavad, millised pinnad valgust püüavad
 effect-nvg = Öönägemisprillid
     .facts =
         Eredad tuled paisuvad halodeks, pilt on pimedas teralisem
@@ -354,3 +358,4 @@ effect-sharp-gauges = Ilma MFD-de, mõõteriistade ja Kneeboardita
     .facts =
         Pikseldamine: MFD-d, tehishorisont, mõõteriistad, märgutuled, näidud, sildid ja Kneeboard joonistatakse teravana
 options-needs-pixelize = Vajab pikseldamist
+options-needs-cockpit-lighting = Vajab varje või punktvalgusteid

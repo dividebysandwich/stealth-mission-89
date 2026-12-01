@@ -209,6 +209,10 @@ effect-cockpit-night = Cockpitverlichting bij nacht
     .facts =
         Een zwak rood schijnsel in de cockpit na het donker worden (blauwgroen onder de bril)
         De master caution pulseert amber boven het paneel zolang een waarschuwing actief is
+effect-cockpit-sky = Hemellicht in de cockpit
+    .facts =
+        De hemel verlicht de cockpit van boven en de grond van onderen, niet gelijkmatig
+        Draaien en rollen veranderen welke vlakken het licht vangen
 effect-nvg = Nachtzichtbril
     .facts =
         Felle lichten lopen uit tot halo's, het beeld korrelt meer in het donker
@@ -354,3 +358,4 @@ effect-sharp-gauges = Zonder MFD's, instrumenten en Kneeboard
     .facts =
         Pixeleren: De MFD's, de kunstmatige horizon, de instrumenten, de lampjes, de uitlezingen, de labels en het Kneeboard worden scherp getekend
 options-needs-pixelize = Vereist Pixeleren
+options-needs-cockpit-lighting = Vereist Schaduwen of Puntlichten

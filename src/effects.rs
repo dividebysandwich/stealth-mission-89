@@ -18,6 +18,9 @@ pub struct Effects {
     pub barrage: bool,
     /// The cockpit's red flood light at night and the master caution's pulse (cockpit3d).
     pub cockpit_night: bool,
+    /// The cockpit lit by the sky from above and the ground from below, not evenly
+    /// (cockpit3d `CockpitShading::sky`).
+    pub cockpit_sky: bool,
     /// Night vision goggles: halos round bright lights, the tube's edge, stronger grain.
     pub nvg: bool,
     /// Rain falls as snow above the freezing level (weather.rs).
@@ -91,8 +94,9 @@ impl Effects {
 /// The sizes of a pixelize block the player can choose (screen pixels).
 pub const PIXEL_BLOCKS: std::ops::RangeInclusive<u32> = 2..=5;
 
-/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour and the ground's
-/// detail start off (the reflections only on Android: `REFLECTIONS_OFF`).
+/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour, the ground's
+/// detail and the cockpit's sky light start off (the reflections only on Android:
+/// `REFLECTIONS_OFF`).
 /// Compiled into the world shader mist and cloud shadows cost its GPU (Adreno 750) about 1.4
 /// and 2.4 ms a frame in VR, even with no mist or clouds about; a helicopter's downwash dust
 /// near the ground about 1.7 ms; enough to drop the frame rate from 72 to 36 fps. Also the
@@ -111,6 +115,7 @@ impl Default for Effects {
             flashes: true,
             barrage: true,
             cockpit_night: true,
+            cockpit_sky: !HEAVY_EFFECTS_OFF,
             nvg: true,
             snow: true,
             mist: !HEAVY_EFFECTS_OFF,
@@ -141,6 +146,7 @@ pub enum Effect {
     Flashes,
     Barrage,
     CockpitNight,
+    CockpitSky,
     Nvg,
     Snow,
     Mist,
@@ -162,11 +168,12 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 22] = [
+    pub const ALL: [Effect; 23] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
         Effect::CockpitNight,
+        Effect::CockpitSky,
         Effect::Nvg,
         Effect::Snow,
         Effect::Mist,
@@ -194,6 +201,7 @@ impl Effect {
             Effect::Flashes => "flashes",
             Effect::Barrage => "barrage",
             Effect::CockpitNight => "cockpit-night",
+            Effect::CockpitSky => "cockpit-sky",
             Effect::Nvg => "nvg",
             Effect::Snow => "snow",
             Effect::Mist => "mist",
@@ -236,6 +244,7 @@ impl Effect {
             Effect::Flashes => e.flashes,
             Effect::Barrage => e.barrage,
             Effect::CockpitNight => e.cockpit_night,
+            Effect::CockpitSky => e.cockpit_sky,
             Effect::Nvg => e.nvg,
             Effect::Snow => e.snow,
             Effect::Mist => e.mist,
@@ -263,6 +272,7 @@ impl Effect {
             Effect::Flashes => e.flashes = on,
             Effect::Barrage => e.barrage = on,
             Effect::CockpitNight => e.cockpit_night = on,
+            Effect::CockpitSky => e.cockpit_sky = on,
             Effect::Nvg => e.nvg = on,
             Effect::Snow => e.snow = on,
             Effect::Mist => e.mist = on,
@@ -293,6 +303,17 @@ impl Effect {
     /// One of the switches that leave a part of the view sharp: only with pixelize on.
     pub fn pixel_part(self) -> bool {
         matches!(self, Effect::SharpHud | Effect::SharpCockpit | Effect::SharpGauges)
+    }
+
+    /// What it needs that is off (a hint's text), None if it can be on: the cockpit's lighting
+    /// effects need the cockpit drawn lit.
+    pub fn needs(self, s: &crate::settings::Settings) -> Option<&'static str> {
+        match self {
+            Effect::CockpitSky if !crate::cockpit3d::lighting_on(s) => {
+                Some(t!("options-needs-cockpit-lighting"))
+            }
+            _ => None,
+        }
     }
 
     pub fn toggle(self, e: &mut Effects) {

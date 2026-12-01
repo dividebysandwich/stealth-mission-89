@@ -74,6 +74,7 @@ fm-effect-shake = KAMERASKAKNING
 fm-effect-flashes = STRIDSBLIXTAR
 fm-effect-barrage = NATTLIG SPÄRRELD
 fm-effect-cockpit-night = COCKPITLJUS NATT
+fm-effect-cockpit-sky = HIMMELSLJUS I COCKPIT
 fm-effect-nvg = KIKAREFFEKT
 fm-effect-snow = SNÖ
 fm-effect-mist = MARKDIMMA

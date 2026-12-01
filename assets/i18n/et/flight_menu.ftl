@@ -74,6 +74,7 @@ fm-effect-shake = KAAMERA VÄRIN
 fm-effect-flashes = LAHINGUSÄHVATUSED
 fm-effect-barrage = ÖINE TÕKKEKURI
 fm-effect-cockpit-night = KABIINI ÖÖVALGUS
+fm-effect-cockpit-sky = TAEVAVALGUS KOKPITIS
 fm-effect-nvg = PRILLIDE EFEKT
 fm-effect-snow = LUMI
 fm-effect-mist = MAAUDU

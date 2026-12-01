@@ -209,6 +209,10 @@ effect-cockpit-night = Iluminarea de noapte a cabinei
     .facts =
         O lumină roșie slabă în cabină după lăsarea întunericului (albastru-verzui sub ochelari)
         Master caution pulsează chihlimbar peste panou cât timp o avertizare este activă
+effect-cockpit-sky = Lumina cerului în cabină
+    .facts =
+        Cerul luminează cabina de sus, iar solul de jos, nu uniform
+        Virajele și înclinările schimbă suprafețele care prind lumina
 effect-nvg = Ochelari de vedere nocturnă
     .facts =
         Luminile puternice se revarsă în aureole, imaginea este mai granulată în întuneric
@@ -354,3 +358,4 @@ effect-sharp-gauges = Fără MFD-uri, instrumente și planșetă
     .facts =
         Pixelare: MFD-urile, orizontul artificial, instrumentele, becurile, afișajele, etichetele și planșeta sunt desenate clar
 options-needs-pixelize = Necesită Pixelare
+options-needs-cockpit-lighting = Necesită Umbre sau Lumini punctuale

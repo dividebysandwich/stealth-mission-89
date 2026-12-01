@@ -74,6 +74,7 @@ fm-effect-shake = DRGANIA KAMERY
 fm-effect-flashes = BŁYSKI BITEWNE
 fm-effect-barrage = NOCNY OSTRZAŁ ZAPOROWY
 fm-effect-cockpit-night = NOCNE ŚWIATŁO KOKPITU
+fm-effect-cockpit-sky = ŚWIATŁO NIEBA W KOKPICIE
 fm-effect-nvg = EFEKT GOGLI
 fm-effect-snow = ŚNIEG
 fm-effect-mist = MGŁA PRZY ZIEMI

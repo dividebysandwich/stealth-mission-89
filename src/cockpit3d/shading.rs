@@ -95,6 +95,13 @@ pub struct CockpitShading {
     /// spare.
     #[uniform(104)]
     pub glow: Vec4,
+    /// The ambient light from the sky above and the ground below (`Effects::cockpit_sky`), as
+    /// factors of Bevy's ambient light: sky (rgb, w = 1: on) and ground (rgb)
+    /// (`crate::lighting::LightingState::cockpit_sky`).
+    #[uniform(105)]
+    pub sky: Vec4,
+    #[uniform(106)]
+    pub ground: Vec4,
 }
 
 /// What kind of self-lit screen a material is: how far it dims at night.

@@ -210,6 +210,10 @@ effect-cockpit-night = Éclairage nocturne du cockpit
     .facts =
         Un faible éclairage rouge dans le cockpit à la nuit tombée (bleu-vert sous les jumelles)
         Le voyant d'alerte générale pulse en ambre sur le tableau tant qu'une alarme est active
+effect-cockpit-sky = Lumière du ciel dans le cockpit
+    .facts =
+        Le ciel éclaire le cockpit par le haut et le sol par le bas, pas uniformément
+        Virer ou s'incliner change les surfaces qui captent la lumière
 effect-nvg = Jumelles de vision nocturne
     .facts =
         Les lumières vives forment des halos, l'image est plus granuleuse dans l'obscurité
@@ -360,3 +364,4 @@ effect-sharp-gauges = Sans MFD, instruments ni planchette
     .facts =
         Pixelisation : les MFD, la boule d'attitude, les instruments, les voyants, les affichages, les étiquettes et la planchette sont dessinés nets
 options-needs-pixelize = Nécessite la Pixelisation
+options-needs-cockpit-lighting = Nécessite les Ombres ou les Lumières ponctuelles

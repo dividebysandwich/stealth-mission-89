@@ -209,6 +209,10 @@ effect-cockpit-night = Ohjaamon yövalaistus
     .facts =
         Himmeä punainen valo ohjaamossa pimeän tultua (sinivihreä laseissa)
         Master caution sykkii meripihkanvärisenä paneelin yllä niin kauan kuin varoitus on päällä
+effect-cockpit-sky = Taivaan valo ohjaamossa
+    .facts =
+        Taivas valaisee ohjaamon ylhäältä ja maa alhaalta, ei tasaisesti
+        Kaarto ja kallistus muuttavat, mitkä pinnat saavat valoa
 effect-nvg = Yönäkölasit
     .facts =
         Kirkkaat valot turpoavat sädekehiksi, kuva rakeistuu enemmän pimeässä
@@ -354,3 +358,4 @@ effect-sharp-gauges = Ilman MFD-näyttöjä, mittareita ja Kneeboardia
     .facts =
         Pikselöinti: MFD-näytöt, tekohorisontti, mittarit, merkkivalot, lukemat, tekstit ja Kneeboard piirretään teräviksi
 options-needs-pixelize = Vaatii pikselöinnin
+options-needs-cockpit-lighting = Vaatii varjot tai pistevalot

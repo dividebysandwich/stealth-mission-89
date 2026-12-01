@@ -209,6 +209,10 @@ effect-cockpit-night = Pencahayaan malam kokpit
     .facts =
         Lampu merah redup di kokpit setelah gelap (biru kehijauan di bawah kacamata)
         Master caution berdenyut kuning amber di atas panel selama peringatan aktif
+effect-cockpit-sky = Cahaya langit di kokpit
+    .facts =
+        Langit menerangi kokpit dari atas dan tanah dari bawah, tidak merata
+        Berbelok atau berguling mengubah permukaan mana yang terkena cahaya
 effect-nvg = Kacamata penglihatan malam
     .facts =
         Cahaya terang melebar menjadi lingkaran cahaya, gambar lebih berbintik dalam gelap
@@ -354,3 +358,4 @@ effect-sharp-gauges = Kecualikan MFD, instrumen, dan papan lutut
     .facts =
         Piksel-isasi: MFD, bola sikap, instrumen, lampu, pembacaan, label, dan papan lutut digambar tajam
 options-needs-pixelize = Perlu Piksel-isasi
+options-needs-cockpit-lighting = Perlu Bayangan atau Lampu titik

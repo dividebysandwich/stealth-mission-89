@@ -209,6 +209,10 @@ effect-cockpit-night = Éjszakai pilótafülke-világítás
     .facts =
         Halvány vörös fény a pilótafülkében sötétedés után (kékeszöld a szemüveg alatt)
         A master caution borostyánsárgán pulzál a panel fölött, amíg figyelmeztetés aktív
+effect-cockpit-sky = Égbolt fénye a pilótafülkében
+    .facts =
+        Az ég felülről, a talaj alulról világítja meg a pilótafülkét, nem egyenletesen
+        Fordulóban és bedöntéskor változik, mely felületekre esik a fény
 effect-nvg = Éjjellátó szemüveg
     .facts =
         Az erős fények glóriává dagadnak, a kép szemcsésebb sötétben
@@ -354,3 +358,4 @@ effect-sharp-gauges = MFD-k, műszerek és Kneeboard nélkül
     .facts =
         Pixelesítés: Az MFD-k, a műhorizont, a műszerek, a lámpák, a kijelzések, a feliratok és a Kneeboard élesen jelennek meg
 options-needs-pixelize = Pixelesítést igényel
+options-needs-cockpit-lighting = Árnyékokat vagy pontfényeket igényel

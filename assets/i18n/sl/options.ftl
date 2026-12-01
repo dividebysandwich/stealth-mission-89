@@ -209,6 +209,10 @@ effect-cockpit-night = Nočna osvetlitev kabine
     .facts =
         Medla rdeča luč v kabini po mraku (modrozelena pod očali)
         Master caution utripa jantarno nad ploščo, dokler traja opozorilo
+effect-cockpit-sky = Svetloba neba v kabini
+    .facts =
+        Nebo osvetljuje kabino od zgoraj, tla pa od spodaj, ne enakomerno
+        Zavoji in nagibi spreminjajo, katere ploskve ujamejo svetlobo
 effect-nvg = Očala za nočno gledanje
     .facts =
         Močne luči se razlijejo v svetlobne kroge, slika je v temi zrnatejša
@@ -354,3 +358,4 @@ effect-sharp-gauges = Brez MFD-jev, instrumentov in Kneeboarda
     .facts =
         Pikselizacija: MFD-ji, umetni horizont, instrumenti, lučke, odčitki, oznake in Kneeboard se rišejo ostro
 options-needs-pixelize = Zahteva pikselizacijo
+options-needs-cockpit-lighting = Zahteva sence ali točkaste luči

@@ -74,6 +74,7 @@ fm-effect-shake = SCUTURAREA CAMEREI
 fm-effect-flashes = FULGERE DE LUPTĂ
 fm-effect-barrage = BARAJ DE NOAPTE
 fm-effect-cockpit-night = LUMINĂ DE NOAPTE A CABINEI
+fm-effect-cockpit-sky = LUMINA CERULUI ÎN CABINĂ
 fm-effect-nvg = EFECT OCHELARI
 fm-effect-snow = ZĂPADĂ
 fm-effect-mist = CEAȚĂ LA SOL

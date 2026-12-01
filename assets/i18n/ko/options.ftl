@@ -209,6 +209,10 @@ effect-cockpit-night = 조종석 야간 조명
     .facts =
         어두워지면 조종석에 희미한 붉은 조명 (고글 착용 시 청록색)
         경고가 켜져 있는 동안 마스터 코션이 패널 위에서 호박색으로 깜박입니다
+effect-cockpit-sky = 조종석 하늘빛
+    .facts =
+        하늘이 위에서, 지면이 아래에서 조종석을 비춥니다 (균일하지 않음)
+        선회나 롤에 따라 빛을 받는 면이 달라집니다
 effect-nvg = 야간 투시 고글
     .facts =
         밝은 빛이 후광처럼 번지고 어두울수록 화면에 노이즈가 늘어납니다
@@ -354,3 +358,4 @@ effect-sharp-gauges = MFD, 계기, 니보드 제외
     .facts =
         픽셀화: MFD, 자세계, 계기, 램프, 수치 표시, 라벨, 니보드가 선명하게 그려집니다
 options-needs-pixelize = 픽셀화 필요
+options-needs-cockpit-lighting = 그림자 또는 점광원 필요

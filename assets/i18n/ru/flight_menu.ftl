@@ -74,6 +74,7 @@ fm-effect-shake = ТРЯСКА КАМЕРЫ
 fm-effect-flashes = ВСПЫШКИ БОЯ
 fm-effect-barrage = НОЧНОЙ ЗАГРАДОГОНЬ
 fm-effect-cockpit-night = НОЧНАЯ ПОДСВЕТКА КАБИНЫ
+fm-effect-cockpit-sky = СВЕТ НЕБА В КАБИНЕ
 fm-effect-nvg = ЭФФЕКТ ОЧКОВ
 fm-effect-snow = СНЕГ
 fm-effect-mist = ПРИЗЕМНЫЙ ТУМАН

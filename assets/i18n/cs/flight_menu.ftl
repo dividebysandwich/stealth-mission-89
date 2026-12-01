@@ -74,6 +74,7 @@ fm-effect-shake = OTŘESY KAMERY
 fm-effect-flashes = ZÁBLESKY BOJE
 fm-effect-barrage = NOČNÍ ZÁTARASOVÁ PALBA
 fm-effect-cockpit-night = NOČNÍ SVĚTLO KABINY
+fm-effect-cockpit-sky = SVĚTLO OBLOHY V KABINĚ
 fm-effect-nvg = EFEKT BRÝLÍ
 fm-effect-snow = SNÍH
 fm-effect-mist = PŘÍZEMNÍ MLHA

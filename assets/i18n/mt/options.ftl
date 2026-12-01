@@ -209,6 +209,10 @@ effect-cockpit-night = Dawl tal-lejl tal-kokpit
     .facts =
         Dawl aħmar baxx fil-kokpit wara d-dlam (blu-aħdar taħt in-nuċċalijiet)
         Il-master caution jippulsa bl-ambra fuq il-pannell sakemm twissija tkun attiva
+effect-cockpit-sky = Dawl tas-sema fil-cockpit
+    .facts =
+        Is-sema jdawwal il-cockpit minn fuq u l-art minn isfel, mhux b'mod uniformi
+        Id-dawriet u l-inklinazzjonijiet ibiddlu liema uċuħ jaqbdu d-dawl
 effect-nvg = Nuċċalijiet tal-vista bil-lejl
     .facts =
         Id-dwal qawwija jinfirxu f'halos, l-immaġni tkun aktar granulari fid-dlam
@@ -354,3 +358,4 @@ effect-sharp-gauges = Mingħajr MFDs, strumenti u Kneeboard
     .facts =
         Pixelizzazzjoni: L-MFDs, il-ballun tal-attitudni, l-istrumenti, il-bozoz, il-qari, t-tikketti u l-Kneeboard jinġibdu ċari
 options-needs-pixelize = Teħtieġ Pixelizzazzjoni
+options-needs-cockpit-lighting = Teħtieġ Dellijiet jew Dwal puntwali

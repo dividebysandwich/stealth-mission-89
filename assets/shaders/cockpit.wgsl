@@ -30,8 +30,14 @@
 #endif
 #ifdef COCKPIT_FULL
 #import bevy_pbr::{
-    pbr_functions::apply_pbr_lighting,
-    pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
+    pbr_functions::{apply_pbr_lighting, calculate_diffuse_color, calculate_F0},
+    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+}
+#endif
+#ifndef COCKPIT_UNLIT
+#import bevy_pbr::{
+    lighting::{EnvBRDFApprox, F_AB},
+    mesh_view_bindings::lights as view_lights,
 }
 #endif
 
@@ -48,6 +54,10 @@
 // picture, by drawing it with an alpha of 0 (pixelize.wgsl keeps those pixels as they are).
 @group(#{MATERIAL_BIND_GROUP}) @binding(103) var<uniform> sharp: vec4<f32>;
 const SCANLINE: f32 = 0.6;
+// The ambient light from the sky above and the ground below (shading.rs `CockpitShading::sky`),
+// factors of Bevy's ambient light: sky (rgb, w = 1: on), ground (rgb).
+@group(#{MATERIAL_BIND_GROUP}) @binding(105) var<uniform> sky: vec4<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(106) var<uniform> ground: vec4<f32>;
 // x: a self-lit screen's brightness, dimmed at night (shading.rs `CockpitShading::glow`; 0
 // reads as 1); z: 1 the instrument atlas, its emissive texture the glow twin (dimmed lamps).
 @group(#{MATERIAL_BIND_GROUP}) @binding(104) var<uniform> glow: vec4<f32>;
@@ -130,6 +140,21 @@ fn one_shadow(i: u32, world: vec4<f32>, n: vec3<f32>, view_z: f32, hard: bool) -
 }
 #endif
 
+#ifndef COCKPIT_UNLIT
+// Bevy's ambient light (bevy_pbr::ambient::ambient_light) from the sky above and the ground
+// below: the sky's colour on what faces up, the ground's on what faces down (world normal).
+fn hemi_ambient(N: vec3<f32>, V: vec3<f32>, NdotV: f32, diffuse_color: vec3<f32>, F0: vec3<f32>, perceptual_roughness: f32, occlusion: vec3<f32>) -> vec3<f32> {
+    let a = view_lights.ambient_color.rgb;
+    let R = reflect(-V, N);
+    let diffuse = mix(ground.rgb, sky.rgb, N.y * 0.5 + 0.5) * a;
+    let specular = mix(ground.rgb, sky.rgb, R.y * 0.5 + 0.5) * a;
+    let diffuse_ambient = EnvBRDFApprox(diffuse_color, F_AB(1.0, NdotV));
+    let specular_ambient = EnvBRDFApprox(F0, F_AB(perceptual_roughness, NdotV));
+    let specular_occlusion = saturate(dot(F0, vec3(50.0 * 0.33)));
+    return (diffuse_ambient * diffuse + specular_ambient * specular_occlusion * specular) * occlusion;
+}
+#endif
+
 #ifdef COCKPIT_SIMPLE_LIT
 // apply_pbr_lighting (bevy_pbr/src/render/pbr_functions.wgsl) for directional lights without
 // shadows and the ambient light.
@@ -176,7 +201,12 @@ fn simple_lighting(in: PbrInput) -> vec4<f32> {
 #endif
         direct += lighting::directional_light(i, &input, true) * shadow;
     }
-    let indirect = ambient::ambient_light(in.world_position, in.N, in.V, NdotV, diffuse_color, F0, perceptual_roughness, in.diffuse_occlusion);
+    var indirect: vec3<f32>;
+    if (sky.w > 0.5) {
+        indirect = hemi_ambient(in.N, in.V, NdotV, diffuse_color, F0, perceptual_roughness, in.diffuse_occlusion);
+    } else {
+        indirect = ambient::ambient_light(in.world_position, in.N, in.V, NdotV, diffuse_color, F0, perceptual_roughness, in.diffuse_occlusion);
+    }
     let emissive = in.material.emissive;
     let emissive_light = emissive.rgb * base.a * mix(1.0, view_bindings::view.exposure, emissive.a);
     return vec4<f32>(view_bindings::view.exposure * (direct + indirect) * (1.0 - night.x) + emissive_light, base.a);
@@ -232,7 +262,21 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         pbr_input.diffuse_occlusion *= 1.0 - dark;
         pbr_input.specular_occlusion *= 1.0 - dark;
+        // The sky's and the ground's light instead of Bevy's even ambient light (its occlusion
+        // left out of Bevy's lighting, which only uses it for the ambient light).
+        let occlusion = pbr_input.diffuse_occlusion;
+        if (sky.w > 0.5) {
+            pbr_input.diffuse_occlusion = vec3<f32>(0.0);
+        }
         out.color = apply_pbr_lighting(pbr_input);
+        if (sky.w > 0.5) {
+            let m = pbr_input.material;
+            let NdotV = max(dot(pbr_input.N, pbr_input.V), 0.0001);
+            let diffuse_color = calculate_diffuse_color(m.base_color.rgb, m.metallic, m.specular_transmission, m.diffuse_transmission);
+            let F0 = calculate_F0(m.base_color.rgb, m.metallic, m.reflectance);
+            let hemi = hemi_ambient(pbr_input.N, pbr_input.V, NdotV, diffuse_color, F0, m.perceptual_roughness, occlusion);
+            out.color = vec4<f32>(out.color.rgb + view.exposure * hemi, out.color.a);
+        }
     } else {
         out.color = pbr_input.material.base_color;
     }

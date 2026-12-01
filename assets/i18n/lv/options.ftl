@@ -209,6 +209,10 @@ effect-cockpit-night = Kabīnes nakts apgaismojums
     .facts =
         Blāva sarkana gaisma kabīnē pēc krēslas (zili zaļa zem brillēm)
         Master caution pulsē dzintara krāsā virs paneļa, kamēr ir aktīvs brīdinājums
+effect-cockpit-sky = Debess gaisma kabīnē
+    .facts =
+        Debess apgaismo kabīni no augšas, bet zeme no apakšas, nevis vienmērīgi
+        Pagriezieni un sasvērumi maina, kuras virsmas uztver gaismu
 effect-nvg = Nakts redzamības brilles
     .facts =
         Spilgtas gaismas pārvēršas oreolos, attēls tumsā kļūst graudaināks
@@ -354,3 +358,4 @@ effect-sharp-gauges = Bez MFD, instrumentiem un Kneeboard
     .facts =
         Pikselizācija: MFD, mākslīgais horizonts, instrumenti, lampiņas, rādījumi, uzraksti un Kneeboard tiek zīmēti skaidri
 options-needs-pixelize = Nepieciešama pikselizācija
+options-needs-cockpit-lighting = Nepieciešamas ēnas vai punktveida gaismas

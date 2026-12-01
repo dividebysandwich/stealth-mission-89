@@ -209,6 +209,10 @@ effect-cockpit-night = Soilsiú oíche an chábáin
     .facts =
         Solas dearg breacdhorcha sa chábán tar éis titim na hoíche (gorm-ghlas faoi na spéaclaí)
         Pulsálann an master caution ómra thar an bpainéal fad atá rabhadh gníomhach
+effect-cockpit-sky = Solas na spéire sa chockpit
+    .facts =
+        Lasann an spéir an cockpit ó thuas agus an talamh ó thíos, ní go cothrom
+        Athraíonn casadh agus rolladh na dromchlaí a fhaigheann an solas
 effect-nvg = Spéaclaí amhairc oíche
     .facts =
         Fairsingíonn solais ghéara ina ha-lóanna, bíonn an pictiúr níos grán sa dorchadas
@@ -354,3 +358,4 @@ effect-sharp-gauges = Gan MFDanna, ionstraimí ná Kneeboard
     .facts =
         Pixealú: Tarraingítear na MFDanna, an liathróid dhearcaidh, na hionstraimí, na lampaí, na léamha, na lipéid agus an Kneeboard go géar
 options-needs-pixelize = Teastaíonn Pixealú
+options-needs-cockpit-lighting = Teastaíonn Scáthanna nó Solais phointe

@@ -73,6 +73,7 @@ fm-effect-shake = 镜头抖动
 fm-effect-flashes = 战斗闪光
 fm-effect-barrage = 夜间拦阻射击
 fm-effect-cockpit-night = 座舱夜间照明
+fm-effect-cockpit-sky = 座舱天空光
 fm-effect-nvg = 夜视镜效果
 fm-effect-snow = 雪
 fm-effect-mist = 地面薄雾
