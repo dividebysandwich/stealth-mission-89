@@ -113,6 +113,13 @@ fn irads_projection(z: u8) -> PerspectiveProjection {
     PerspectiveProjection { aspect_ratio: 77.0 / 60.0, ..projection(z) }
 }
 
+/// Shared by rendering and cursor slewing: both use the same picture's right/up axes.
+/// The ventral picture keeps the aircraft's nose at the top through an overflight.
+pub(crate) fn irads_rotation(sensor: crate::irads::Sensor, aircraft: Quat, dir: Vec3) -> Quat {
+    let up = (sensor == crate::irads::Sensor::Dlir).then_some(aircraft * Vec3::NEG_Z);
+    camera_rotation(dir, up)
+}
+
 fn spawn_camera(
     mut commands: Commands,
     image: Option<Res<TrackCamImage>>,
@@ -285,11 +292,10 @@ pub(crate) fn update_camera(
                 crate::combat::camera_zoom((r / (32.0 * crate::world::WU as f32)) as i32)
             })
         });
-        // Keep the nose toward the top of the ventral picture through an overflight. A
-        // horizon-up look_at would flip at nadir; the DLIR's limited down-looking envelope
-        // keeps this reference clear of its sight line.
-        let up = (sensor == crate::irads::Sensor::Dlir).then_some(a.orientation * Vec3::NEG_Z);
-        aim(&mut tf, &mut pos, &mut proj, dir, up, eye, zoom, false);
+        tf.rotation = irads_rotation(sensor, a.orientation, dir);
+        if pos.0 != eye {
+            pos.0 = eye;
+        }
         // Match the render target's pixel aspect (also set by Bevy when it updates the
         // camera projection). The analytic mask must use the exact same frustum.
         let p = irads_projection(zoom);
@@ -510,8 +516,7 @@ fn aim(
     z: u8,
     wide: bool,
 ) {
-    let up = up.unwrap_or(if dir.y.abs() > 0.99 { Vec3::NEG_Z } else { Vec3::Y });
-    tf.rotation = Transform::IDENTITY.looking_to(dir, up).rotation;
+    tf.rotation = camera_rotation(dir, up);
     if pos.0 != eye {
         pos.0 = eye;
     }
@@ -521,6 +526,11 @@ fn aim(
     {
         *p = want_proj;
     }
+}
+
+fn camera_rotation(dir: Vec3, up: Option<Vec3>) -> Quat {
+    let up = up.unwrap_or(if dir.y.abs() > 0.99 { Vec3::NEG_Z } else { Vec3::Y });
+    Transform::IDENTITY.looking_to(dir, up).rotation
 }
 
 /// The SLAM-ER seeker's zoom step (2X) unless the pilot picks another.
@@ -603,6 +613,66 @@ fn flir_background(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dlir_slew_projects_in_the_commanded_screen_direction_when_banked_and_zoomed() {
+        use crate::avionics::{Terrain, TgpMode, TgpState, pod_direction, pod_step};
+        use crate::irads::{Sensor, SlewMode};
+        let eye = bevy::math::DVec3::Y * 3000.0;
+        let ground = Terrain::flat(0.0);
+        for aircraft in [
+            Quat::IDENTITY,
+            Quat::from_euler(EulerRot::YXZ, 1.0, 0.25, 1.2),
+            Quat::from_euler(EulerRot::YXZ, -2.0, -0.15, -1.2),
+        ] {
+            // Ahead, nadir and behind; also off to either side of the aircraft.
+            for body in [
+                Vec3::new(-0.4, -1.0, -0.4).normalize(),
+                Vec3::NEG_Y,
+                Vec3::new(0.5, -1.0, 0.4).normalize(),
+            ] {
+                let camera = irads_rotation(Sensor::Dlir, aircraft, aircraft * body);
+                for slew in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y, Vec2::ONE] {
+                    for sensor_slew in [SlewMode::Area, SlewMode::Search] {
+                        let mut wide_motion: Option<Vec2> = None;
+                        for zoom in [0, 2, 5] {
+                            let mut tgp = TgpState::default();
+                            tgp.sensor = Some(Sensor::Dlir);
+                            tgp.sensor_slew = sensor_slew;
+                            tgp.mode = TgpMode::Search(body);
+                            pod_step(&mut tgp, slew, 0.05, zoom, aircraft, eye, None, &ground);
+                            let next = pod_direction(&tgp, aircraft, eye).unwrap();
+                            // Project the new line of sight into the picture before the input.
+                            // Its offset must follow the keys, regardless of aircraft/world axes.
+                            let local = camera.inverse() * next;
+                            let p = irads_projection(zoom);
+                            let tan = (p.fov / 2.0).tan();
+                            let screen =
+                                Vec2::new(local.x / p.aspect_ratio, local.y) / (-local.z * tan);
+                            for (input, output) in [(slew.x, screen.x), (slew.y, screen.y)] {
+                                if input == 0.0 {
+                                    assert!(output.abs() < 1e-4, "{slew} moved off-axis: {screen}");
+                                } else {
+                                    assert!(
+                                        input * output > 0.0,
+                                        "{slew} moved the wrong way: {screen}"
+                                    );
+                                }
+                            }
+                            if let Some(wide) = wide_motion {
+                                assert!(
+                                    (screen - wide).length() < 1e-3,
+                                    "zoom changed slew sensitivity"
+                                );
+                            } else {
+                                wide_motion = Some(screen);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn dlir_picture_does_not_flip_when_passing_over_the_aim_point() {

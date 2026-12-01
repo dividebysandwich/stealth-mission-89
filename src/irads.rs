@@ -20,6 +20,53 @@ pub enum Status {
     Limit,
 }
 
+/// How manual slewing holds the aim after leaving a pointing preset or target track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SlewMode {
+    #[default]
+    Area,
+    Search,
+}
+
+impl SlewMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Area => "AREA",
+            Self::Search => "SRCH",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Area => Self::Search,
+            Self::Search => Self::Area,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Preset {
+    #[default]
+    Snowplow,
+    Horizon,
+}
+
+impl Preset {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Snowplow => "SP",
+            Self::Horizon => "HRZ",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Snowplow => Self::Horizon,
+            Self::Horizon => Self::Snowplow,
+        }
+    }
+}
+
 impl Sensor {
     pub fn label(self) -> &'static str {
         match self {
@@ -89,8 +136,13 @@ impl Sensor {
         if !direction.iter().all(|v| v.is_finite()) || x * x + y * y + z * z < 1e-12 {
             return (self.boresight(), Status::Limit);
         }
-        let az = x.atan2(z);
-        let el = y.atan2(x.hypot(z));
+        let planar = x.hypot(z);
+        // Azimuth is undefined at either elevation pole (HRZ in DLIR, or nadir in
+        // FLIR). Signed zero and aircraft/world rotation roundoff must not select
+        // arbitrary left/right stops every frame. Centre azimuth within this tiny,
+        // scale-independent tolerance; both poles remain beyond the elevation stops.
+        let az = if planar <= y.abs() * 1e-6 { 0.0 } else { x.atan2(z) };
+        let el = y.atan2(planar);
         let (side, low, high): (f32, f32, f32) = match self {
             Self::Flir => (65.0, -40.0, 35.0),
             Self::Dlir => (75.0, -75.0, 85.0),
@@ -152,6 +204,28 @@ mod tests {
         }
         assert_eq!(Sensor::Flir.point([0.0, 0.0, 1.0]).1, Status::Limit);
         assert_eq!(Sensor::Dlir.point([0.0, -1.0, 0.0]).1, Status::Clear);
+    }
+
+    #[test]
+    fn elevation_poles_ignore_roundoff_and_signed_zero_at_any_range() {
+        for sensor in [Sensor::Flir, Sensor::Dlir] {
+            for pole in [-1.0, 1.0] {
+                let expected = sensor.point(sensor.body([0.0, pole, 0.0])).0;
+                assert!(expected[0].abs() < 1e-6, "undefined azimuth should be centred");
+                for scale in [0.01, 1.0, 10_000.0] {
+                    for x in [-1e-7, -0.0, 0.0, 1e-7] {
+                        for z in [-1e-7, -0.0, 0.0, 1e-7] {
+                            let request = sensor.body([x * scale, pole * scale, z * scale]);
+                            let (actual, status) = sensor.point(request);
+                            assert_eq!(status, Status::Limit);
+                            for (a, e) in actual.into_iter().zip(expected) {
+                                assert!((a - e).abs() < 1e-6, "{sensor:?} {request:?}: {actual:?}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

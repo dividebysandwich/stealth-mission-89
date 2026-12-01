@@ -878,6 +878,7 @@ fn draw_screen(
         TgpMode::Point(_) if mfd.av.tgp.track.is_some() => "PNT VEH",
         TgpMode::Point(_) => "PNT",
         TgpMode::Snowplow => "SP",
+        TgpMode::Horizon => "HRZ",
     };
     text(cv, 10.0, 14.0, if mfd.flir { "FLIR WHOT" } else { "TV" }, col, Align::Left);
     text(cv, 10.0, 28.0, track, col, Align::Left);

@@ -2098,29 +2098,42 @@ The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP
 with the other formats available through their format menus. Stores, orders and waypoint
 shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
 
-The centre screen's top buttons are **FLIR**, **DLIR**, zoom, **SP** and **SOI**; the bottom
-buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. **HRZ** is on OSB 20 (the uppermost
-button on the left edge, numbering clockwise from the top-left button). It selects FLIR and
-points it straight along the aircraft's nose, following pitch, in search mode. F6 switches
-between FLIR and DLIR. Switching sensors during a track keeps the same world aim point and
-zoom, so acquire ahead with FLIR and hand over to DLIR as the target moves underneath.
-**SP** searches along the selected
-sensor's fixed direction (forward/down for FLIR, steeply down for DLIR); **CZ** cues the
-steerpoint in AREA; **SLV** reacquires the selected target.
+The centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
+the bottom buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. **AREA** stabilization
+is selected by default. F6 switches between FLIR and DLIR. Switching sensors during a track
+keeps the same world aim point and zoom, so acquire ahead with FLIR and hand over to DLIR as
+the target moves underneath. **CZ** cues the steerpoint in AREA; **SLV** reacquires the
+selected target.
 
-Slewing while the sensor is the SOI enters **SRCH**: the camera holds its angles relative to
-the aircraft, with no automatic ground or target track when the slew stops. The first
-**LOCK** makes the sensor the SOI, designates the visible ground point and enters **AREA**,
-holding that location as the aircraft moves. A second **LOCK** acquires a target near the
-crosshair, if present (**SLV** for a site, **PNT** for a vehicle); otherwise it stays in AREA.
-Slewing again returns to SRCH. A masked sight line or a view of the sky cannot be designated.
+**SP / HRZ**, on OSB 20, cycles the pointing preset. OSB 20 is the uppermost button on the
+left edge, numbering clockwise from the top-left button. **SP** clears the target lock and
+looks along the selected sensor's fixed direction (forward/down for FLIR, steeply down for
+DLIR). **HRZ** selects FLIR and points straight along the aircraft's nose, following pitch.
+The status line shows SP or HRZ while that preset is active. The preset button keeps its last
+selection and is highlighted while active.
+
+Presets preserve the **AREA / SRCH** selection. Slewing leaves the preset and uses that mode:
+**AREA** holds the ground location as the aircraft moves; **SRCH** holds camera angles
+relative to the aircraft. Neither automatically acquires an object. While freely slewing or
+holding an area, changing AREA / SRCH changes stabilization without jumping the sight line.
+While a preset or target track is active, it selects the mode to use after leaving it.
+If AREA has no ground intersection, the camera holds its angles until ground comes into view.
+
+Slew directions follow the picture: right aims toward its right edge, up toward its top,
+including in DLIR through an overflight or while banked. The crosshair stays centred as the
+scene moves past it. **LOCK** makes the sensor the SOI and attempts to acquire a visible
+target near the crosshair (**SLV** for a site, **PNT** for a vehicle). If none is present, the
+current mode is retained. Repeated LOCK presses keep an established track. **Drop target**
+(Shift+B by default) releases it and returns to the selected AREA / SRCH mode at the current
+aim; slewing off a tracked target also returns to that mode. A masked sight line or a view of
+the sky cannot acquire a target.
 
 The nose and window edges can cover part of the picture. **MASKED** means the aircraft blocks
 the sight line; **GIMBAL LIMIT** means the desired point is beyond the sensor's mechanical
 reach. Pitch and bank affect both. A blocked moving track becomes **MEM**, a fixed last-seen
 point: it stops receiving optical position updates and cannot make a new sensor designation
 through the obstruction. Restore coverage, switch sensors, then use SLV to reacquire the
-designated target, or LOCK for AREA followed by another LOCK to acquire a target there.
+designated target, or LOCK to acquire a visible target near the remembered point.
 An existing simulation target/weapon cue is retained; this does not add a laser-illumination
 simulation. F9 still enables ILS instruments and brings up the HSI alongside the sensor, without
 replacing its picture with an unrestricted runway view. Classic avionics retain their original

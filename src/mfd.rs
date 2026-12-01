@@ -302,8 +302,10 @@ pub enum MfdCmd {
     IrSensor(crate::irads::Sensor),
     /// F-117: make the centre sensor the SOI and designate its visible aim point.
     IrLock,
-    /// F-117: select FLIR and look straight along the aircraft's nose, following its pitch.
-    IrHorizon,
+    /// F-117: cycle the SP/HRZ pointing preset, preserving AREA/SRCH stabilization.
+    IrPreset,
+    /// F-117: toggle ground-stabilized AREA and aircraft-relative SRCH slewing.
+    IrSlewMode,
     Cam(CamDir),
     Ils,
     /// Modern avionics: a format on an MFD (swapping with the other MFD if it shows it).
@@ -532,7 +534,8 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ToggleOrient => Action::MapOrientation,
         MfdCmd::Flir | MfdCmd::IrSensor(_) => Action::Flir,
         MfdCmd::IrLock => Action::LockCursor,
-        MfdCmd::IrHorizon => Action::CamAhead,
+        MfdCmd::IrPreset => Action::CamAhead,
+        MfdCmd::IrSlewMode => Action::Maps,
         MfdCmd::Ils => Action::Ils,
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => f.action(),
         MfdCmd::Row(..) => Action::Maps,
