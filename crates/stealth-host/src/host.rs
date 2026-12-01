@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use stealth_campaign::weather::Forecast;
 use stealth_campaign::{
     AiAirframe, Aircraft, CampaignEvent, CampaignSetup, CampaignState, Command, DefenceKind,
-    DefenceStock, FighterTask, LeftCargo, Objective, PlaceId, PlayerId, Report, RoutePoint, Side,
-    Sortie, SortieEnd, SortieRecord,
+    DefenceStock, FighterTask, FragTarget, LeftCargo, MissionKind, Objective, PlaceId, PlayerId,
+    Report, RoutePoint, Side, Sortie, SortieEnd, SortieRecord,
 };
 use stealth_i18n::{Text, text};
 use stealth_mission::{GameData, Mission};
@@ -446,6 +446,29 @@ impl Host {
             return Err(Text::raw(why));
         }
         let events = self.state.apply(player, Command::DesignateSite { x, y, kind })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// A player frags a mission of his own: it goes on the board.
+    pub fn frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        kind: MissionKind,
+        target: FragTarget,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::Frag { kind, target })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// A player takes back a frag of his nobody flies.
+    pub fn cancel_frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        id: u32,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::CancelFrag { id })?;
         Ok(self.apply(sim, events))
     }
 

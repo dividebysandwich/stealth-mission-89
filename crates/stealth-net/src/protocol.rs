@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use stealth_campaign::{
-    Aircraft, CampaignState, DefenceKind, PlaceId, PlayerId, RoutePoint, Sortie,
+    Aircraft, CampaignState, DefenceKind, FragTarget, MissionKind, PlaceId, PlayerId, RoutePoint,
+    Sortie,
 };
 use stealth_host::{HostEvent, Rules, Stores};
 use stealth_sim::claims::GunHit;
@@ -14,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 82;
+pub const PROTOCOL: u16 = 83;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -63,6 +64,15 @@ pub enum ToServer {
     },
     /// Build new site `id` at once for materiel.
     FastTrackSite {
+        id: u32,
+    },
+    /// Frag a mission of his own: its kind and the target picked on the map.
+    Frag {
+        kind: MissionKind,
+        target: FragTarget,
+    },
+    /// Take back a frag of his (its id).
+    CancelFrag {
         id: u32,
     },
     /// The crate of load `leg` of new site `id` hooked under his helicopter.

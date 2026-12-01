@@ -25,6 +25,7 @@
 
 mod air_defence;
 mod designate;
+mod frag;
 mod front;
 mod logistics;
 mod menu;
@@ -201,6 +202,15 @@ pub enum Action {
     },
     /// Build new site `id` at once for materiel.
     FastTrackSite {
+        id: u32,
+    },
+    /// Frag a mission of the player's own: its kind and target.
+    Frag {
+        kind: stealth_campaign::MissionKind,
+        target: stealth_campaign::FragTarget,
+    },
+    /// Take back a frag of his (its id).
+    CancelFrag {
         id: u32,
     },
     /// The crate of load `leg` of new site `id` hooked under the helicopter (see `sling.rs`).
@@ -1398,6 +1408,8 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::RequestSupport { offer } => host.request_support(sim, me, offer),
             Action::DesignateSite { x, y, kind } => host.designate_site(sim, me, x, y, kind),
             Action::FastTrackSite { id } => host.fast_track_site(sim, me, id),
+            Action::Frag { kind, target } => host.frag(sim, me, kind, target),
+            Action::CancelFrag { id } => host.cancel_frag(sim, me, id),
             Action::HookCrate { id, leg } => host.hook_crate(sim, me, id, leg),
             Action::DropCrate { id, leg, east, north, heading } => {
                 host.drop_crate(sim, me, id, leg, east, north, heading)
@@ -1480,6 +1492,8 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             Action::RequestSupport { offer } => ToServer::RequestSupport { offer },
             Action::DesignateSite { x, y, kind } => ToServer::DesignateSite { x, y, kind },
             Action::FastTrackSite { id } => ToServer::FastTrackSite { id },
+            Action::Frag { kind, target } => ToServer::Frag { kind, target },
+            Action::CancelFrag { id } => ToServer::CancelFrag { id },
             Action::HookCrate { id, leg } => ToServer::HookCrate { id, leg },
             Action::DropCrate { id, leg, east, north, heading } => {
                 ToServer::DropCrate { id, leg, east, north, heading }

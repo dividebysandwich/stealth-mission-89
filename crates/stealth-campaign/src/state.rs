@@ -629,6 +629,9 @@ pub struct MissionOffer {
     pub threat: i32,
     /// When it was posted.
     pub posted: f64,
+    /// The player who fragged it (`crate::Frag`), None: the campaign's own offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fragged_by: Option<PlayerId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -1290,6 +1293,9 @@ pub struct CampaignState {
     pub ai_missions: Vec<crate::AiMission>,
     #[serde(default)]
     pub red_board: Vec<MissionOffer>,
+    /// The players' own missions (frags), on the board beside the campaign's offers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frags: Vec<crate::Frag>,
     /// When each side's last AI aircraft takes off (blue, red): the next one `AI_STAGGER`
     /// after it.
     #[serde(default)]
@@ -1957,6 +1963,7 @@ impl CampaignState {
             armour_short: [false; 2],
             ai_missions: Vec::new(),
             red_board: Vec::new(),
+            frags: Vec::new(),
             runway_at: [0.0; 2],
             stocks: Default::default(),
             production: [None; 2],

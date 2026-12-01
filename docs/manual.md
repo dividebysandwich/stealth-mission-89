@@ -3188,6 +3188,38 @@ sends two friendly strike aircraft against one of the place's SAM sites a minute
 two fighters; one request per place at a time); their kills count for your SEAD. **ACCEPT MISSION** opens
 the briefing.
 
+### Fragging your own missions
+
+The board posts SEAD only for the three front places, and it drops SEAD first when it is full. To get a
+mission that the board does not give, frag it yourself, as with "add package" in the classic campaign
+planners.
+
+1. Open **MISSIONS** and click **FRAG MISSION**.
+2. Select the kind of mission: SEAD, STRIKE, INTERDICT, CAS, RECON, ANTI-SHIP or CAP.
+3. Click the target on the map. The map rings the targets that you can select.
+4. Click **FRAG** in the action bar.
+
+| Kind | Target |
+|---|---|
+| **SEAD** | 1 to 4 enemy SAM sites or radars, all within 30 km of the first. You can only select a site that a friendly aircraft detected, or one at a place with fresh recon. Deep sites and sites without a place are permitted. |
+| **STRIKE** | An enemy airfield. |
+| **INTERDICT** | An enemy city. |
+| **CAS** | An enemy place with guns. |
+| **RECON** | An enemy place. |
+| **ANTI-SHIP** | An enemy ship. |
+| **CAP** | Any point. |
+
+The target must be within 350 km of a friendly base. Each player can have 2 open frags. The frag goes on
+the board with the tag *Fragged by* and your name. The **FRAGS** filter shows only the frags. A frag is
+not one of the twelve offers, and the board never removes it to make room. When the board has an offer
+for the same target, the frag replaces it.
+
+A frag is flown like any other offer, by you, by other players or by the AI. When nobody takes it, the AI
+flies it once, before the board's own offers. Points and packages are the same as for board offers. The
+frag closes when its target is destroyed or captured, or for RECON, when new photos come in. When
+nobody flies or briefs a frag for 30 minutes, it expires. **CANCEL FRAG** removes a frag of yours that
+nobody flies.
+
 ## 9.5 Flying a sortie
 
 The **briefing** has two pages. ROUTE & THREATS plans the route as the mission planner does (chapter 8.2),

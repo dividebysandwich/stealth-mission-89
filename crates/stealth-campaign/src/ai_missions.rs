@@ -297,6 +297,8 @@ impl CampaignState {
         let mut queue: Vec<(f64, &MissionOffer)> = board
             .iter()
             .filter(|o| ai_flown(o.kind) && !self.flown_by_player(o.id))
+            // A player's frag: the AI flies it once (a package, not a standing offer).
+            .filter(|o| !self.frags.iter().any(|f| f.id == o.id && f.ai_flown))
             // The enemy's strikes on airfields go up as raids (`enemy_offensive`).
             .filter(|o| side == Side::Blue || !matches!(o.objective, Objective::Strike { .. }))
             // No hunting a cargo aircraft under heavy air defences (the players may).
@@ -322,7 +324,14 @@ impl CampaignState {
                 Some((since + wait, o))
             })
             .collect();
-        queue.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.posted.total_cmp(&b.1.posted)));
+        // The players' frags first: a player asked for them.
+        let fragged = |o: &MissionOffer| o.fragged_by.is_none();
+        queue.sort_by(|a, b| {
+            fragged(a.1)
+                .cmp(&fragged(b.1))
+                .then(a.0.total_cmp(&b.0))
+                .then(a.1.posted.total_cmp(&b.1.posted))
+        });
         // The interceptors of a cargo flight go ahead of the queue (they do not count
         // against it), and so does the carrier's own submarine hunt (its Seahawks are aboard).
         let (hunts, queue): (Vec<_>, Vec<_>) = queue.into_iter().partition(|(_, o)| {
@@ -651,6 +660,10 @@ impl CampaignState {
             sub_sunk: false,
             lost: 0,
         });
+        if let Some(f) = self.frags.iter_mut().find(|f| f.id == o.id && side == Side::Blue) {
+            f.ai_flown = true;
+            f.active_at = self.clock;
+        }
         if side == Side::Blue {
             self.note(text!(
                 "cl-ai-mission-launched",
@@ -753,20 +766,26 @@ impl CampaignState {
     pub(crate) fn rebuild_red_board(&mut self, view: &WorldView) {
         let now = self.clock;
         let mut offers: Vec<MissionOffer> = Vec::new();
-        let mut add = |c: &mut CampaignState,
-                       kind,
-                       title: Text,
-                       objective: Objective,
-                       x,
-                       y,
-                       threat| {
-            let Some(base) = c.nearest_base(Side::Red, x, y) else { return };
-            let (id, posted) = match c.red_board.iter().find(|o| o.objective == objective) {
-                Some(o) => (o.id, o.posted),
-                None => (c.id(), now),
+        let mut add =
+            |c: &mut CampaignState, kind, title: Text, objective: Objective, x, y, threat| {
+                let Some(base) = c.nearest_base(Side::Red, x, y) else { return };
+                let (id, posted) = match c.red_board.iter().find(|o| o.objective == objective) {
+                    Some(o) => (o.id, o.posted),
+                    None => (c.id(), now),
+                };
+                offers.push(MissionOffer {
+                    id,
+                    kind,
+                    title,
+                    objective,
+                    x,
+                    y,
+                    base,
+                    threat,
+                    posted,
+                    fragged_by: None,
+                });
             };
-            offers.push(MissionOffer { id, kind, title, objective, x, y, base, threat, posted });
-        };
         for pid in self.front(Side::Red) {
             let p = self.places[pid as usize].clone();
             let threat = self.threat_of(pid, Some(view));
