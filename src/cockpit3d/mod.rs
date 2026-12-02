@@ -101,7 +101,15 @@ impl Plugin for Cockpit3dPlugin {
         // The instruments' faces are made from their picture once it has loaded: the menu's
         // scene cockpits show them before any flight.
         .add_systems(Update, instruments::prepare_texture)
-        // The menu's scene cockpit's instruments, by its own aircraft (`SceneAircraft`).
+        // The menu's scene cockpit: its night lighting and its instruments, by its own
+        // aircraft (`SceneAircraft`).
+        .add_systems(
+            Update,
+            (sync_shading, instruments::instrument_light)
+                .chain()
+                .run_if(resource_exists::<SceneAircraft>)
+                .run_if(in_state(AppState::Menu)),
+        )
         .add_systems(
             PostUpdate,
             instruments::animate_scene
@@ -607,6 +615,7 @@ fn sync_shading(
     warnings: Option<Res<crate::panel::Warnings>>,
     mfd: Option<Res<crate::mfd::MfdState>>,
     mut share: ResMut<NightShare>,
+    scene: Option<Res<SceneAircraft>>,
 ) {
     // The F-14's FLIR picture black hot: its grey picture inverted.
     let invert = mfd.is_some_and(|m| m.black_hot && m.flir_on());
@@ -622,7 +631,8 @@ fn sync_shading(
     let lift = (bursts.cockpit.min(1.0) * 4.0).round() / 4.0;
     let dark = if sky.on && !nvg { q(sky.dark * (1.0 - lift)) } else { 0.0 };
     // An air defence console's shelter has no windows: dark but for its screens and buttons.
-    let console = manning.as_ref().is_some_and(|m| m.console());
+    let console = manning.as_ref().is_some_and(|m| m.console())
+        || scene.as_ref().is_some_and(|s| s.kind().is_none());
     let dark = if console && !nvg { SHELTER_DARK } else { dark };
     let daylight = if nvg { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
     let night = |m: &CockpitMaterial| {
@@ -640,7 +650,7 @@ fn sync_shading(
     // in 1/16 steps; the master caution's pulse while a warning is on.
     let flood = if settings.effects.cockpit_night && !console {
         let k = q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0));
-        let colour = match night_light(&settings, manning.as_deref()) {
+        let colour = match shown_light(&settings, manning.as_deref(), scene.as_deref()) {
             _ if nvg => FLOOD_NVG,
             Some(l) => l.flood(),
             None => FLOOD_RED,
@@ -871,6 +881,20 @@ impl layout::NightLight {
             Self::NvisGreen => LinearRgba::rgb(0.26, 1.0, 0.1),
         }
     }
+}
+
+/// The night lighting's colour of the cockpit shown: a menu scene's own aircraft's
+/// (`SceneAircraft`), else the flight's (`night_light`).
+pub(super) fn shown_light(
+    settings: &Settings,
+    manning: Option<&crate::station::Manning>,
+    scene: Option<&SceneAircraft>,
+) -> Option<layout::NightLight> {
+    let Some(s) = scene else { return night_light(settings, manning) };
+    let kind = s.kind()?;
+    let crew = matches!(s.seat, scene::Seat::Crew(_));
+    let seat = Settings { aircraft: kind, gunner_cockpit: crew, ..settings.clone() };
+    Some(seat.cockpit().0.night_light())
 }
 
 /// The colour the cockpit is lit in at night; None at an air defence console (its room's own

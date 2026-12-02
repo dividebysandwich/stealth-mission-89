@@ -730,8 +730,9 @@ pub(super) fn instrument_light(
     manning: Option<Res<crate::station::Manning>>,
     mats: Res<super::CockpitMaterials>,
     mut materials: ResMut<Assets<super::shading::CockpitMaterial>>,
+    scene: Option<Res<SceneAircraft>>,
 ) {
-    let glow = match super::night_light(&settings, manning.as_deref()) {
+    let glow = match super::shown_light(&settings, manning.as_deref(), scene.as_deref()) {
         Some(l) if share.night > 0.0 => l.ink() * (share.night * INK_GLOW),
         _ => LinearRgba::BLACK,
     };
