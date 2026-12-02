@@ -1331,6 +1331,8 @@ static F14_STATIONS: [Hardpoint; 10] = [
 /// The F-111F's pivoting wing pylons: the bombs and the tanks (no Snakeyes: their retarders
 /// foul the deep pylons).
 const F111_WING: [u8; 13] = [6, 7, 8, 9, 11, 12, 13, 14, 15, 17, CBU105, MK83, MK84];
+/// The right inner pylon takes the reconnaissance camera pod too (one: the left one does not).
+const F111_WING_CAMERA: [u8; 14] = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, CBU105, MK83, MK84];
 /// Swept fully back the pylons stand close together: one of the fat or widely finned stores to
 /// a pylon (tools/models/store_clearance.py).
 const F111_QTY: [(u8, u8); 4] = [(7, 1), (11, 1), (12, 1), (14, 1)];
@@ -1342,7 +1344,7 @@ static F111_STATIONS: [Hardpoint; 6] = [
         .carrying(&F111_QTY),
     pylon("hardpoint-f111-4-left-inner-wing", "4", -4.00, 13.72, Some(3), &F111_WING)
         .carrying(&F111_QTY),
-    pylon("hardpoint-f111-5-right-inner-wing", "5", 4.00, 13.72, Some(2), &F111_WING)
+    pylon("hardpoint-f111-5-right-inner-wing", "5", 4.00, 13.72, Some(2), &F111_WING_CAMERA)
         .carrying(&F111_QTY),
     pylon("hardpoint-f111-6-right-outer-wing", "6", 6.20, 14.12, Some(1), &F111_WING)
         .carrying(&F111_QTY),
@@ -1355,8 +1357,8 @@ const F4_OUTER: [u8; 12] = [6, 7, 9, 10, 11, 12, 13, 14, 15, 17, MK83, MK84];
 const F4_INNER: [u8; 13] = [5, 6, 7, 9, 10, 11, 12, 13, 14, 15, SHRIKE, MK83, MK84];
 /// The four semi-recessed Sparrow wells under the fuselage.
 const F4_WELL: [u8; 1] = [SPARROW];
-/// The centreline: the 600 gal tank, a rack of bombs.
-const F4_CENTRE: [u8; 9] = [7, 9, 10, 11, 13, 14, 17, MK83, MK84];
+/// The centreline: the 600 gal tank, a rack of bombs, the reconnaissance camera pod.
+const F4_CENTRE: [u8; 10] = [7, 9, 10, 11, 13, 14, 16, 17, MK83, MK84];
 /// The F-4E's stations: the outboard pylons (1, 9), the inboard pylons (2, 8) with a Sidewinder
 /// rail on each side (2A, 2B; 8B, 8A), the Sparrow wells forward and aft each side (3, 4; 6,
 /// 7), the centreline (5). Positions from tools/models/aircraft.py `f4e` (metres right of the
@@ -2387,9 +2389,11 @@ impl PlannedLoadout {
                         // The F-4E's: the Sidewinders on the inboard pylons' rails, the tanks
                         // outboard and on the centreline, the bombs inboard first.
                         0 if phantom => &[1, 3],
+                        16 if phantom => &[6],
                         17 if phantom => &[0, 6],
                         _ if phantom => &[2, 6, 0],
                         0 if aardvark => &[0],
+                        16 if aardvark => &[3],
                         17 if aardvark => &[1],
                         _ if aardvark => &[2, 1],
                         0 if tornado => &[0, 1],
@@ -3086,6 +3090,22 @@ mod tests {
         lo.load(1, Some(9), true);
         lo.load(2, Some(16), true);
         assert_eq!((lo.stores[1], lo.stores[2]), (Some(9), Some(16)));
+    }
+
+    /// A photo mission's F-111F carries the camera pod on its right inner pylon alone, the F-4E
+    /// on its centreline.
+    #[test]
+    fn the_f111_and_the_f4e_carry_the_camera_pod() {
+        let photo = (1..200)
+            .map(|seed| mission(seed, false))
+            .find(|m| m.loadout.bays.iter().any(|b| b.weapon == 16) && !out_of_stock(m, 16))
+            .expect("a photo mission");
+        for (aircraft, station) in [(AircraftKind::F111, 3), (AircraftKind::F4E, 6)] {
+            let lo = PlannedLoadout::of(&photo, aircraft);
+            assert_eq!(lo.stores[station], Some(16), "{aircraft:?} {:?}", lo.stores);
+            let pods = lo.stores.iter().filter(|s| **s == Some(16)).count();
+            assert_eq!(pods, 1, "{aircraft:?} {:?}", lo.stores);
+        }
     }
 
     /// Stores flown that differ from the briefed ones come again on the next mission of the kind
