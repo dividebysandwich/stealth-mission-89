@@ -808,9 +808,12 @@ def counter_drums(o, ro, cells, lo, hi, places, lowest, role, front):
 def adi(model, x):
     """An attitude indicator: the ball (squashed towards the panel) in the mask's hole turning
     with the aircraft's attitude, the bank scale on the mask with its pointer turning with the
-    ball, the fixed orange aircraft, an OFF flag, the pitch trim or caging knob."""
+    ball, the fixed orange aircraft, an OFF flag, the pitch trim or caging knob. A two-axis one
+    (S.ADI `two_axis`): the ball turning in pitch and roll only, on its own map, the bank
+    pointer at the bottom, a white W for the aircraft."""
     o, ro = root(model, x)
     spec, a = S.MODELS[model], S.ADI[model]
+    two_axis = a.get("two_axis", False)
     half = spec["side"] * spec["d"] / 2
     cy, gy = a["case"], a["glass"]
     obj("black", case("black", outline_square(half, 0.004), ro + lip(ro), cy), o)
@@ -827,7 +830,7 @@ def adi(model, x):
     rim = outline_round(ro * 1.01, 48)
     obj("inst_face", holed("inst_face", "inst_face", rim, holes, -mask_y, slot_uvs(model, ro)), o, props={"backlit": True})
     # The ball: a sphere (headings round, pitch up and down) on its map.
-    bx, by, bw, bh = S.BALL
+    bx, by, bw, bh = S.BALL2[model] if two_axis else S.BALL
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new()
     lon, lat = 36, 18
@@ -853,35 +856,60 @@ def adi(model, x):
             if f.normal.dot(f.calc_center_median()) < 0:
                 f.normal_flip()
             info = {q[0]: q for q in quad}
+            # (A two-axis ball's map has the nose in its middle and its seam behind: a quad
+            # behind takes the far side of 180 degrees.)
+            behind = any(q[1] > 180.0 for q in quad)
             for l in f.loops:
                 _, hd, pt = info[l.vert]
                 if pt in (90.0, -90.0):
                     # (A pole: its column's middle.)
                     hd = (sum(q[1] for q in quad if q[2] not in (90.0, -90.0)) / 2)
-                l[uv].uv = uv_of(bx + bw * hd / 360.0, by + bh * (90.0 - pt) / 180.0)
+                if two_axis:
+                    d = hd - 360.0 if hd > 180.0 or (hd == 180.0 and behind) else hd
+                    u = S.ball2_u(d)
+                else:
+                    u = hd / 360.0
+                l[uv].uv = uv_of(bx + bw * u, by + bh * (90.0 - pt) / 180.0)
     bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(abs(v.co.z) - R) < 1e-7], dist=1e-7)
     me = finish(bm, "inst_face", "inst_face")
     for p in me.polygons:
         p.use_smooth = True
     mount = obj("mount", None, o, (0.0, -(front - s * R), 0.0))
     mount.scale = (1.0, s, 1.0)
-    obj("ball_attitude", me, mount, props={"part": "ball", "role": "attitude", "no_shadow": True})
-    # The bank pointer: a white triangle at the top of the ball, pointing at the scale.
+    role = "pitch_roll" if two_axis else "attitude"
+    obj("ball_attitude", me, mount, props={"part": "ball", "role": role, "no_shadow": True})
+    # The bank pointer: a white triangle at the top of the ball (a two-axis one's at the
+    # bottom), pointing at the scale.
     rp0, rp1 = a["hole"] - 0.10, a["hole"] - 0.01
     depth = front - s * (R - math.sqrt(max(R * R - (rp0 * ro) ** 2, 0.0))) + 0.0005
-    tri = [(-0.045 * ro, rp0 * ro), (0.045 * ro, rp0 * ro), (0.0, rp1 * ro)]
+    k = -1.0 if two_axis else 1.0
+    tri = [(-0.045 * ro, k * rp0 * ro), (0.045 * ro, k * rp0 * ro), (0.0, k * rp1 * ro)]
     obj("needle_roll", plates("inst_face", [tri], 0.0, "inst_face", patch("white_patch"), 0.0003), o, (0.0, -depth, 0.0),
         {"part": "needle", "role": "roll", "scale": table_prop(S.BANK), "no_shadow": True})
-    # The aircraft: orange wings with their tips turned down, a dot in the middle.
     w, t = 0.035, 0.065
     sym = []
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * 0.13, sx * 0.48))
-        sym.append(box_pts(x0 * ro, x1 * ro, -w * ro / 2, w * ro / 2))
-        xi = sx * 0.13
-        sym.append(box_pts(min(xi, xi + sx * w) * ro, max(xi, xi + sx * w) * ro, -t * ro, w * ro / 2 - 0.0001))
-    sym.append(box_pts(-0.025 * ro, 0.025 * ro, -0.025 * ro, 0.025 * ro))
-    obj("inst_face", plates("inst_face", sym, -(front + 0.0007), "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
+    if two_axis:
+        # The aircraft: a white W between its wings.
+        pts = [(-0.46, 0.0), (-0.17, 0.0), (-0.085, -0.10), (0.0, 0.0), (0.085, -0.10), (0.17, 0.0), (0.46, 0.0)]
+        for (ax, az), (bx_, bz) in zip(pts, pts[1:]):
+            dx, dz = bx_ - ax, bz - az
+            n = math.hypot(dx, dz)
+            nx, nz = -dz / n * w / 2, dx / n * w / 2
+            # (Each stroke a little longer, so the corners close.)
+            ex, ez = dx / n * w / 3, dz / n * w / 3
+            sym.append([((ax - ex + nx) * ro, (az - ez + nz) * ro), ((ax - ex - nx) * ro, (az - ez - nz) * ro),
+                        ((bx_ + ex - nx) * ro, (bz + ez - nz) * ro), ((bx_ + ex + nx) * ro, (bz + ez + nz) * ro)])
+        colour = "white_patch"
+    else:
+        # The aircraft: orange wings with their tips turned down, a dot in the middle.
+        for sx in (-1, 1):
+            x0, x1 = sorted((sx * 0.13, sx * 0.48))
+            sym.append(box_pts(x0 * ro, x1 * ro, -w * ro / 2, w * ro / 2))
+            xi = sx * 0.13
+            sym.append(box_pts(min(xi, xi + sx * w) * ro, max(xi, xi + sx * w) * ro, -t * ro, w * ro / 2 - 0.0001))
+        sym.append(box_pts(-0.025 * ro, 0.025 * ro, -0.025 * ro, 0.025 * ro))
+        colour = "orange_patch"
+    obj("inst_face", plates("inst_face", sym, -(front + 0.0007), "inst_face", patch(colour), 0.0004), o, props={"no_shadow": True})
     glass(o, ro, gy)
     c = half - 0.0045
     for sx, sz in ((-1, 1), (1, 1), (-1, -1)):

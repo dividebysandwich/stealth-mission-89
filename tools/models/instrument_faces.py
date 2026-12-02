@@ -403,20 +403,71 @@ def ball():
     return p.image()
 
 
+def ball2(model):
+    """A two-axis attitude ball's map (instrument_spec.py BALL2, `ball2_u` across, pitch 90 at
+    the top to -90): the sky over the ground in the model's colours, the horizon white; on the
+    front the pitch ladder (a short line every 5 degrees, a long one every 10 with its figures
+    at both ends; black on the sky, white on the ground) to 80 degrees, CLIMB over the horizon
+    and DIVE under it; on the back the long lines alone. Marks keep their size round the ball
+    (stretched across by 1/cos(pitch), and by the front's squeeze)."""
+    a = S.ADI[model]
+    _, _, w, h = S.BALL2[model]
+    p = Painter(w, h, a["ground"])
+    squeeze = S.BALL2_FRONT
+
+    def x_of(d):
+        return 2.0 * S.ball2_u(d) - 1.0
+
+    def band(d0, d1, p0, p1, fill, glow):
+        # (Split at the front's edges, where the map's squeeze changes.)
+        cuts = [d0] + [c for c in (-90.0, 90.0) if d0 < c < d1] + [d1]
+        for a0, a1 in zip(cuts, cuts[1:]):
+            p.rect(x_of(a0), x_of(a1), p0 / 90.0, p1 / 90.0, fill, glow)
+
+    band(-180.0, 180.0, 0.0, 90.0, a["sky"], 24)
+    band(-180.0, 180.0, -0.5, 0.5, S.INK, 255)
+    dark = ((16, 16, 16), 0)
+    for pitch in range(5, 85, 5):
+        for sign in (1, -1):
+            pt = pitch * sign
+            ink, glow = dark if sign > 0 else (S.INK, 255)
+            stretch = min(2.0, 1.0 / math.cos(math.radians(pitch)))
+            long = pitch % 10 == 0
+            half = (11.0 if long else 4.0) * stretch
+            band(-half, half, pt - 0.35, pt + 0.35, ink, glow)
+            if long:
+                for side in (-1, 1):
+                    x = x_of(side * (half + 4.2 * stretch))
+                    p.text_rot(x, pt / 90.0, str(pitch), 3.6 / 90.0, 0.0, BOLD, ink, glow, xstretch=squeeze * stretch)
+                # The back: the long line across the meridian behind.
+                band(180.0 - half, 180.0, pt - 0.35, pt + 0.35, ink, glow)
+                band(-180.0, -180.0 + half, pt - 0.35, pt + 0.35, ink, glow)
+    for word, pt, (ink, glow) in (("CLIMB", 7.5, dark), ("DIVE", -7.5, (S.INK, 255))):
+        p.text_rot(0.0, pt / 90.0, word, 2.6 / 90.0, 0.0, BOLD, ink, glow, xstretch=squeeze * 1.05)
+    # The poles: a ring round each.
+    for sign in (1, -1):
+        ink, glow = dark if sign > 0 else (S.INK, 255)
+        band(-180.0, 180.0, sign * 84.6, sign * 85.2, ink, glow)
+    return p.image()
+
+
 def adi_face(model):
     """An attitude indicator's mask round the ball: the bank scale (10, 20, 30 and 60 degrees
-    either side, 90 long, a triangle at 0 and 45), the OFF flag's window frame."""
+    either side, 90 long, a triangle at 0 and 45; a two-axis one's at the bottom, a small index
+    at the top), the OFF flag's window frame."""
     a = S.ADI[model]
     p = Painter(S.SLOT, S.SLOT, S.FACE)
     r0, r1 = a["bank"]
+    at = 180.0 if a.get("two_axis") else 0.0
     for deg in (10, 20, 30, 60, 90):
         for sign in (1, -1):
             long = deg in (30, 60, 90)
-            p.tick(sign * deg, r0 if long else r0 + (r1 - r0) * 0.45, r1, 0.03 if long else 0.022)
-    for deg in (-45, 0, 45):
+            p.tick(at + sign * deg, r0 if long else r0 + (r1 - r0) * 0.45, r1, 0.03 if long else 0.022)
+    marks = [at + d for d in (-45, 0, 45)] + ([0.0] if a.get("two_axis") else [])
+    for deg in marks:
         rad = math.radians(deg)
         u, n = (math.sin(rad), math.cos(rad)), (math.cos(rad), -math.sin(rad))
-        size = 0.055 if deg == 0 else 0.04
+        size = 0.055 if deg == at else 0.04
         tip = r0 + 0.005
         base = tip + size * 1.6
         p.poly([(u[0] * tip, u[1] * tip), (u[0] * base + n[0] * size, u[1] * base + n[1] * size), (u[0] * base - n[0] * size, u[1] * base - n[1] * size)], S.INK, 255)
@@ -731,6 +782,8 @@ def main():
     x, y, _, _ = S.slot_rect("hsi_card")
     atlas.paste(hsi_card(), (x, y))
     atlas.paste(ball(), S.BALL[:2])
+    for model, rect in S.BALL2.items():
+        atlas.paste(ball2(model), rect[:2])
     for name in S.TAPES:
         atlas.paste(tape_strip(name), S.STRIPS[name][:2])
     for name in S.FLAT_TAPES:

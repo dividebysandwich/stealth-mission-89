@@ -1344,7 +1344,7 @@
     }
   ],
   "screen_instruments": {
-    "adi": "adi",
+    "adi": "adi_a10",
     "hsi": "hsi"
   },
   "screens": {

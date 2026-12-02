@@ -13,9 +13,10 @@
 import math
 
 # Texture atlas: ATLAS texels wide, ATLAS_H high; SLOT texels a round face (rows 0-5); the
-# rectangular instruments' faces in row 6, the tape drums' strips and patches in row 7.
+# rectangular instruments' faces in row 6, the tape drums' strips and patches in row 7; the
+# two-axis attitude balls' maps and their mask in row 8.
 ATLAS = 2048
-ATLAS_H = 4096
+ATLAS_H = 4608
 SLOT = 512
 
 # Colours (sRGB 0..255): the dial's matte black, the ink, the red and the flag grey.
@@ -446,6 +447,28 @@ ADI = {
     "adi": {"ball": 0.84, "hole": 0.80, "squash": 0.35, "front": 0.0135, "glass": 0.0152, "case": 0.0160, "bank": (0.83, 0.96), "flag": (-0.62, -0.46, -0.66, -0.56)},
     "adi_stby": {"ball": 0.88, "hole": 0.84, "squash": 0.50, "front": 0.0120, "glass": 0.0132, "case": 0.0140, "bank": (0.86, 0.97), "flag": None},
 }
+# The two-axis attitude indicators (the F-16's, the A-10's: the ball turns in pitch and roll
+# only, no heading on it, the bank scale at the bottom, a white W for the aircraft): as the
+# main ADI, in their own colours (sky, ground). Their balls' maps are a SLOT square each
+# (BALL2): the front, BALL2_FRONT of the width, holds the half of the ball within 90 degrees of
+# the nose; the back is squeezed round the edges (it shows only past the vertical).
+# (The OFF flag top left, clear of the bank scale.)
+ADI["adi_f16"] = dict(ADI["adi"], two_axis=True, sky=(150, 166, 182), ground=(86, 54, 40), flag=(-0.62, -0.46, 0.56, 0.66))
+ADI["adi_a10"] = dict(ADI["adi"], two_axis=True, sky=(208, 212, 212), ground=(30, 30, 32), flag=(-0.62, -0.46, 0.56, 0.66))
+BALL2 = {"adi_f16": (0, 8 * SLOT, SLOT, SLOT), "adi_a10": (SLOT, 8 * SLOT, SLOT, SLOT)}
+BALL2_FRONT = 0.78
+
+
+def ball2_u(d):
+    """A two-axis ball's map across (0..1) at `d` degrees round from the nose (-180..180)."""
+    a = min(abs(d), 180.0)
+    if a <= 90.0:
+        u = a / 90.0 * BALL2_FRONT / 2
+    else:
+        u = BALL2_FRONT / 2 + (a - 90.0) / 90.0 * (1.0 - BALL2_FRONT) / 2
+    return 0.5 + (u if d >= 0 else -u)
+
+
 # The bank pointer's scale: the roll (degrees, right positive) to its angle (clockwise: it
 # turns with the ball, against the bank).
 BANK = [(-180.0, 180.0), (180.0, -180.0)]
@@ -606,6 +629,9 @@ for _name, (_w, _h, _rect) in _row6().items():
     MODELS[_name] = {"w": _w, "h": _h, "rect": _rect, "kind": _kind}
 MODELS["adi"] = {"d": 0.100, "slot": (0, 5), "case": "square", "side": 1.10, "kind": "adi"}
 MODELS["adi_stby"] = {"d": 0.064, "slot": (1, 5), "case": "square", "side": 1.13, "kind": "adi"}
+# (The two-axis ADIs share their mask.)
+MODELS["adi_f16"] = {"d": 0.100, "slot": (2, 8), "case": "square", "side": 1.10, "kind": "adi"}
+MODELS["adi_a10"] = {"d": 0.100, "slot": (2, 8), "case": "square", "side": 1.10, "kind": "adi"}
 MODELS["hsi"] = {"d": 0.100, "slot": (3, 4), "case": "square", "side": 1.10, "kind": "hsi"}
 MODELS["slip_tube"] = {"w": 0.072, "h": 0.018, "rect": SLIP_FACE, "kind": "slip"}
 MODELS["fuel_panel"] = {"w": 0.080, "h": 0.080, "rect": (2 * SLOT, 5 * SLOT, SLOT, SLOT), "kind": "fuel_panel"}

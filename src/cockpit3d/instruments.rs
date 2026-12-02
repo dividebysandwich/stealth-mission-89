@@ -73,10 +73,12 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         // transports' standby flight displays, the Tornado pilot's digital attitude display, the
         // RAH-66's); the large ADI in the panels built round it, a standby ball in the others.
         (Dial::Adi, P::F22 | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => None,
-        (
-            Dial::Adi,
-            P::F16 | P::A10 | P::A6 | P::A6Bn | P::F111 | P::F111Wso | P::F14 | P::F4e | P::F4eWso,
-        ) => Some("adi"),
+        // The F-16's and the A-10's: two-axis balls (no heading on them) in their own colours.
+        (Dial::Adi, P::F16) => Some("adi_f16"),
+        (Dial::Adi, P::A10) => Some("adi_a10"),
+        (Dial::Adi, P::A6 | P::A6Bn | P::F111 | P::F111Wso | P::F14 | P::F4e | P::F4eWso) => {
+            Some("adi")
+        }
         (Dial::Adi | Dial::StbyAttitude, _) => Some("adi_stby"),
         (Dial::Hsi, _) => Some("hsi"),
         // The tapes: the F-16-style angle of attack and vertical velocity drums, the A-6's and
@@ -149,6 +151,8 @@ pub enum Role {
     Sound,
     /// The attitude ball (the aircraft's attitude) and its bank pointer (the roll, degrees).
     Attitude,
+    /// A two-axis attitude ball (the F-16's, the A-10's): the pitch and the roll, no heading.
+    PitchRoll,
     Roll,
     /// The HSI's: the heading (degrees: the card), the bearing to the waypoint off the nose
     /// (the bearing pointer and the course arrow), the distance to it (km) and its bearing
@@ -202,6 +206,7 @@ impl Role {
             "seconds" => Self::Seconds,
             "sound" => Self::Sound,
             "attitude" => Self::Attitude,
+            "pitch_roll" => Self::PitchRoll,
             "roll" => Self::Roll,
             "heading" => Self::Heading,
             "bearing" => Self::Bearing,
@@ -418,7 +423,7 @@ fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
             };
         }
         // (Turned by `animate` itself.)
-        Role::Attitude => return 0.0,
+        Role::Attitude | Role::PitchRoll => return 0.0,
         Role::Bearing | Role::Course => match r.bearing {
             Some(b) => (b - r.heading + 180.0).rem_euclid(360.0) - 180.0,
             None if part.role == Role::Bearing => return part.park,
@@ -481,13 +486,16 @@ pub(super) fn animate(
         range: hsi.and_then(|h| h.2),
         aoa: panel.dial_value(Dial::Aoa),
     };
-    // The ball: the world as the aircraft sees it (`ball_rotation`).
+    // The ball: the world as the aircraft sees it (`ball_rotation`); a two-axis one without
+    // the heading.
     let ball = ball_rotation(a.orientation);
+    let ball2 = ball_rotation(without_heading(a.orientation));
     let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
     for (mut part, mut t, belt) in &mut parts {
         let rest = part.rest;
         if part.motion == Motion::Ball {
-            let want = rest.with_rotation(ball * rest.rotation);
+            let turn = if part.role == Role::PitchRoll { ball2 } else { ball };
+            let want = rest.with_rotation(turn * rest.rotation);
             if *t != want {
                 *t = want;
             }
@@ -551,6 +559,14 @@ pub(super) fn animate(
 /// on the outside, the nose's direction facing the pilot).
 pub fn ball_rotation(orientation: Quat) -> Quat {
     Quat::from_xyzw(orientation.x, orientation.y, -orientation.z, orientation.w)
+}
+
+/// The aircraft's orientation turned back to north (its pitch and roll alone): what a two-axis
+/// attitude ball shows.
+pub fn without_heading(orientation: Quat) -> Quat {
+    let nose = orientation * Vec3::NEG_Z;
+    let yaw = (-nose.x).atan2(-nose.z);
+    Quat::from_rotation_y(-yaw) * orientation
 }
 
 /// Feet a second in a knot.
@@ -797,6 +813,27 @@ mod tests {
         let bank = Aircraft::from_euler(0.0, 0.0, 30f32.to_radians());
         let right = front(bank, 90.0, 0.0);
         assert!(right.y > 0.4 && right.x > 0.8, "{right}");
+    }
+
+    /// A two-axis ball shows the pitch and the roll alone, whatever the heading.
+    #[test]
+    fn two_axis_ball_keeps_its_ladder_in_front() {
+        use crate::flight::Aircraft;
+        let mark = |p: f32| {
+            let p = p.to_radians();
+            Vec3::new(0.0, p.sin(), p.cos())
+        };
+        for heading in [0.0f32, 90.0, 200.0, 315.0] {
+            let up = Aircraft::from_euler(heading.to_radians(), 15f32.to_radians(), 0.0);
+            let front = ball_rotation(without_heading(up)) * mark(15.0);
+            assert!(front.abs_diff_eq(Vec3::Z, 1e-4), "heading {heading}: {front}");
+            let banked = Aircraft::from_euler(heading.to_radians(), 0.0, 30f32.to_radians());
+            let level =
+                ball_rotation(without_heading(Aircraft::from_euler(0.0, 0.0, 30f32.to_radians())));
+            // (The same turn: q or -q.)
+            let q = ball_rotation(without_heading(banked));
+            assert!(q.dot(level).abs() > 1.0 - 1e-5, "heading {heading}");
+        }
     }
 
     #[test]
