@@ -937,7 +937,7 @@ def face(key, r, pos, rot, n, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
+        o.scale = instrument_ref.scale3(model, w, h, key)
         return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -971,6 +971,9 @@ def screen(mat, r, at, behind=None, round=False):
     """A display the size of the rectangle r on the surface `at`: a quad, or a disc (the
     attitude indicator, in the model's case); the tracking camera's picture just behind it."""
     x, y, w, h = r
+    # A library instrument in the attitude indicator's place.
+    if instrument_ref.screen(lambda key, rr: face(key, rr, at.point(off=LIFT), at.rot, at.n), mat, r):
+        return
     if round:
         mesh_object(mat, disc_mesh(mat, min(w, h) / 2000, mat), at.point(off=LIFT), at.rot, props={"no_shadow": True})
         return

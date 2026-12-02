@@ -203,7 +203,8 @@ fn dial_text(dial: Dial, value: f32) -> String {
             format!("{h:02}:{m:02}:{s:02}")
         }
         Dial::NozzleAngle => format!("{v}°"),
-        Dial::Mach | Dial::TapeFlow | Dial::Slip | Dial::StbyAttitude => format!("{v}"),
+        Dial::Mach | Dial::TapeFlow | Dial::Slip | Dial::StbyAttitude | Dial::Adi => format!("{v}"),
+        Dial::Hsi => format!("{v}°"),
         Dial::RadarAlt => format!("{v} ft"),
         Dial::GMeter => format!("{value:.1} g"),
         Dial::TurnSlip => format!("{value:+.1}°/s"),
@@ -686,10 +687,11 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::AntennaEl => "tip-dial-antenna",
                 Dial::SpeedTapes => "tip-dial-airspeed",
                 Dial::AltTapes => "tip-dial-altimeter",
-                Dial::StbyAttitude => "tip-display-adi",
+                Dial::StbyAttitude | Dial::Adi => "tip-display-adi",
+                Dial::Hsi => "tip-display-hsi",
             };
             // The balls show no number.
-            if matches!(dial, Dial::Slip | Dial::StbyAttitude) {
+            if matches!(dial, Dial::Slip | Dial::StbyAttitude | Dial::Adi | Dial::Hsi) {
                 return Some(tip(id, &[]));
             }
             return Some(tip(id, &[]).reading(Readout::Dial(dial)));

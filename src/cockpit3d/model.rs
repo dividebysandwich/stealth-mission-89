@@ -630,15 +630,23 @@ impl<'a> Spawner<'a> {
         id: &str,
         extras: &serde_json::Value,
     ) {
-        let face = extras["atlas_face"].as_str().and_then(|k| self.faces.get(k)).copied();
+        let key = extras["atlas_face"].as_str().unwrap_or_default();
+        let face = self.faces.get(key).copied();
+        // A dial's face, or the attitude indicator's or the HSI's place.
+        let screen = super::instruments::screen_dial(key);
         let Some(dial) = (match face {
             Some(Face::Item(super::layout::Elem::Dial(d))) => Some(d),
-            _ => None,
+            _ => screen,
         }) else {
-            warn!("cockpit model: instrument {id} without a dial ({})", extras["atlas_face"]);
+            warn!("cockpit model: instrument {id} without a dial ({key})");
             return;
         };
-        if let Some(tip) = face.and_then(tooltips::face_tip) {
+        let tip = match screen {
+            Some(Dial::Adi) => tooltips::display_tip(CanvasRole::Adi, self.layout.style),
+            Some(_) => tooltips::display_tip(CanvasRole::Hsi, self.layout.style),
+            None => face.and_then(tooltips::face_tip),
+        };
+        if let Some(tip) = tip {
             commands.entity(e).insert(tip);
         }
         let Some(g) = self.library.as_ref().and_then(|h| assets.gltfs.get(h)) else {
@@ -1185,6 +1193,15 @@ mod tests {
                 face
             })
             .collect();
+        // The library instruments in the attitude indicator's and the HSI's places.
+        let mut screen_instruments = serde_json::json!({});
+        use super::super::layout::Dial;
+        for (dial, key, there) in [(Dial::Adi, "adi", true), (Dial::Hsi, "hsi", l.hsi.is_some())] {
+            if let Some(model) = super::super::instruments::model_for(style, dial).filter(|_| there)
+            {
+                screen_instruments[key] = serde_json::json!(model);
+            }
+        }
         let mut screens = serde_json::json!({"adi": r(&l.adi)});
         for m in &l.mfds {
             let key = match m.side {
@@ -1218,7 +1235,7 @@ mod tests {
                 screens[key] = r(&rect);
             }
         }
-        serde_json::json!({"faces": faces, "screens": screens})
+        serde_json::json!({"faces": faces, "screens": screens, "screen_instruments": screen_instruments})
     }
 
     /// The generated cockpits' `assets-src/blend/cockpit_<name>_layout.json` match the
@@ -1476,6 +1493,16 @@ mod tests {
                     Vec::new()
                 }
             });
+            // The attitude indicator and the HSI where they are library instruments: placed by
+            // reference, no screen.
+            use super::super::instruments::model_for;
+            use super::super::layout::Dial;
+            for (dial, screen) in [(Dial::Adi, "adi"), (Dial::Hsi, "hsi")] {
+                if model_for(style, dial).is_some() {
+                    required.retain(|&m| m != screen);
+                    assert!(!materials.contains(&screen), "{name}: an {screen} screen");
+                }
+            }
             for m in required {
                 assert!(materials.contains(&m), "{name}: no material {m}");
             }
@@ -1554,7 +1581,10 @@ mod tests {
                     "{name}: control {x}"
                 );
             }
-            if let Some(f) = x["atlas_face"].as_str() {
+            // (Or the attitude indicator's or the HSI's place.)
+            if let Some(f) = x["atlas_face"].as_str()
+                && super::super::instruments::screen_dial(f).is_none()
+            {
                 assert!(keys.iter().any(|k| k == f), "{name}: atlas face {f} not in the layout");
             }
         }

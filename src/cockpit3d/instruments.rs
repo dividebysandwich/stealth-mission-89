@@ -69,6 +69,45 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::EngFlow(_), _) => Some("fuel_flow"),
         (Dial::NozzleAngle, _) => Some("nozzle_angle"),
         (Dial::Fuel, _) => Some("fuel_qty"),
+        // The attitude indicators: none where the layout's is a screen (the F-22A's, the
+        // transports' standby flight displays, the Tornado pilot's digital attitude display, the
+        // RAH-66's); the large ADI in the panels built round it, a standby ball in the others.
+        (Dial::Adi, P::F22 | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => None,
+        (
+            Dial::Adi,
+            P::F16 | P::A10 | P::A6 | P::A6Bn | P::F111 | P::F111Wso | P::F14 | P::F4e | P::F4eWso,
+        ) => Some("adi"),
+        (Dial::Adi | Dial::StbyAttitude, _) => Some("adi_stby"),
+        (Dial::Hsi, _) => Some("hsi"),
+        // The tapes: the F-16-style angle of attack and vertical velocity drums, the A-6's and
+        // the F-14's engine bars, the F-111's tape instruments.
+        (Dial::Aoa, _) => Some("tape_aoa"),
+        (Dial::Vvi, _) => Some("tape_vvi"),
+        (Dial::TapeRpm, _) => Some("tape_rpm"),
+        (Dial::TapeEgt, _) => Some("tape_egt"),
+        (Dial::TapeFlow, _) => Some("tape_flow"),
+        (Dial::TapeOil, _) => Some("tape_oil"),
+        (Dial::SpeedTapes, _) => Some("f111_speed"),
+        (Dial::AltTapes, _) => Some("f111_alt"),
+        // The F-14's pointer scales, the A-6's slip tube.
+        (Dial::Sweep, _) => Some("scale_sweep"),
+        (Dial::AoaTape, _) => Some("scale_aoa"),
+        (Dial::AntennaEl, _) => Some("scale_antenna"),
+        (Dial::Slip, _) => Some("slip_tube"),
+        // The fuel quantity panels (the F-117A's taller).
+        (Dial::FuelQuantity, P::Modern) => Some("fuel_panel_tall"),
+        (Dial::FuelQuantity, _) => Some("fuel_panel"),
+        // The F-117A's engine counters stay on the atlas.
+        (Dial::Engines, _) => None,
+    }
+}
+
+/// The dial of a library instrument placed in a screen's place (an `atlas_face` of
+/// `Screen(Adi)` or `Screen(Hsi)`: the layout's `adi` and `hsi`).
+pub fn screen_dial(key: &str) -> Option<Dial> {
+    match key {
+        "Screen(Adi)" => Some(Dial::Adi),
+        "Screen(Hsi)" => Some(Dial::Hsi),
         _ => None,
     }
 }
@@ -95,9 +134,9 @@ pub enum Role {
     /// The radar altimeter's needle (parked under its mask without a height), and its OFF flag.
     RadAlt,
     Off,
-    /// A needle on its scale: the dial's value (`PanelParams::dial_value`), its second value
-    /// (`dial_aux`: the slip ball), the most and least it has shown (the G meter's memory
-    /// pointers).
+    /// The dial's value (`PanelParams::dial_value`), its second value (`dial_aux`: the slip
+    /// ball, the right engine's bar, the second pointer), the most and least it has shown (the
+    /// G meter's memory pointers).
     Value,
     Aux,
     Max,
@@ -108,8 +147,38 @@ pub enum Role {
     Seconds,
     /// The airspeed / Mach indicator's Mach card: the speed of sound (knots) on its scale.
     Sound,
-    /// A counter drum showing the dial's value at its `place` (the fuel total's).
-    Drum,
+    /// The attitude ball (the aircraft's attitude) and its bank pointer (the roll, degrees).
+    Attitude,
+    Roll,
+    /// The HSI's: the heading (degrees: the card), the bearing to the waypoint off the nose
+    /// (the bearing pointer and the course arrow), the distance to it (km) and its bearing
+    /// (degrees) on the counters.
+    Heading,
+    Bearing,
+    Course,
+    Range,
+    CourseDegrees,
+    /// The angle of attack (degrees: the F-111's tape).
+    Aoa,
+}
+
+/// How a moving part shows what it reads (its `part` extra).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    /// A needle or a card turning about the face's normal to its scale's angle.
+    Turn,
+    /// A counter drum turning about its axis (across the face) to the digit at its place.
+    Counter,
+    /// A tape drum turning about its axis to its scale's angle.
+    Tape,
+    /// A flag sliding out of sight.
+    Flag,
+    /// A pointer sliding up the face (its scale: model metres).
+    Slide,
+    /// A bar rising from its foot (its scale: the share of its full height).
+    Bar,
+    /// The attitude ball, turned to the attitude.
+    Ball,
 }
 
 impl Role {
@@ -118,8 +187,6 @@ impl Role {
             "alt_100" => Self::Alt100,
             "alt_10k" => Self::Alt10k,
             "alt_1k" => Self::Alt1k,
-            // The 100 ft drum (the pointer's role is "alt_100" on a needle).
-            "alt_100_drum" => Self::AltDrum100,
             "stby" => Self::Stby,
             "radalt" => Self::RadAlt,
             "off" => Self::Off,
@@ -131,35 +198,51 @@ impl Role {
             "minutes" => Self::Minutes,
             "seconds" => Self::Seconds,
             "sound" => Self::Sound,
+            "attitude" => Self::Attitude,
+            "roll" => Self::Roll,
+            "heading" => Self::Heading,
+            "bearing" => Self::Bearing,
+            "range" => Self::Range,
+            "aoa" => Self::Aoa,
             _ => return None,
         })
     }
 
-    /// A part's role from its extras (`part`, `role`).
-    pub fn of(extras: &serde_json::Value) -> Option<Self> {
+    /// A part's role and motion from its extras (`part`, `role`).
+    pub fn of(extras: &serde_json::Value) -> Option<(Self, Motion)> {
         let role = extras["role"].as_str()?;
-        match (extras["part"].as_str()?, role) {
-            ("drum", "alt_100") => Some(Self::AltDrum100),
-            ("drum", "value") => Some(Self::Drum),
-            ("needle" | "drum" | "flag", r) => Self::parse(r),
-            _ => None,
-        }
+        let motion = match extras["part"].as_str()? {
+            "needle" => Motion::Turn,
+            "drum" => Motion::Counter,
+            "tape" => Motion::Tape,
+            "flag" => Motion::Flag,
+            "slider" => Motion::Slide,
+            "bar" => Motion::Bar,
+            "ball" => Motion::Ball,
+            _ => return None,
+        };
+        let role = match (motion, role) {
+            // The 100 ft drum (the pointer's role is "alt_100" on a needle), the HSI's course
+            // counter (the arrow's "course").
+            (Motion::Counter, "alt_100") => Self::AltDrum100,
+            (Motion::Counter, "course") => Self::CourseDegrees,
+            (Motion::Turn, "course") => Self::Course,
+            (_, r) => Self::parse(r)?,
+        };
+        Some((role, motion))
     }
 
     /// Follows what it shows at once: geared to the altitude's capsule (the altimeter's
-    /// pointer and drums), or a clock (its hands step round past 12).
-    fn direct(self) -> bool {
-        matches!(
-            self,
-            Self::Alt100
-                | Self::AltDrum100
-                | Self::Alt1k
-                | Self::Alt10k
-                | Self::Hours
-                | Self::Minutes
-                | Self::Seconds
-                | Self::Drum
-        )
+    /// pointer and drums), a counter, a clock (its hands step round past 12), the gyro's ball.
+    fn direct(self, motion: Motion) -> bool {
+        motion == Motion::Counter
+            || motion == Motion::Ball
+            || matches!(self, Self::Alt100 | Self::Hours | Self::Minutes | Self::Seconds)
+    }
+
+    /// Turns round and round (its smoothing takes the short way).
+    fn round(self) -> bool {
+        matches!(self, Self::Heading | Self::Bearing | Self::Course | Self::Roll)
     }
 }
 
@@ -202,6 +285,7 @@ impl Scale {
 pub struct InstrumentPart {
     pub dial: Dial,
     pub role: Role,
+    pub motion: Motion,
     pub rest: Transform,
     /// A flag's way out of sight (model metres down the face, up if negative).
     pub slide: f32,
@@ -222,10 +306,16 @@ pub struct InstrumentPart {
 
 impl InstrumentPart {
     /// A part from its model extras (`slide`, `scale`, `park`).
-    pub fn new(dial: Dial, role: Role, rest: Transform, extras: &serde_json::Value) -> Self {
+    pub fn new(
+        dial: Dial,
+        (role, motion): (Role, Motion),
+        rest: Transform,
+        extras: &serde_json::Value,
+    ) -> Self {
         Self {
             dial,
             role,
+            motion,
             rest,
             slide: extras["slide"].as_f64().unwrap_or(0.0) as f32,
             scale: Scale::of(&extras["scale"]),
@@ -269,36 +359,61 @@ struct Readings {
     powered: bool,
     /// The speed of sound (knots).
     sound: f32,
+    /// The heading and the roll (degrees, clockwise / right positive).
+    heading: f32,
+    roll: f32,
+    /// The bearing to the waypoint (degrees, true) and its distance (km), if there is one.
+    bearing: Option<f32>,
+    range: Option<f32>,
+    /// The angle of attack (degrees).
+    aoa: f32,
 }
 
 /// What one part shows: a needle's angle (degrees clockwise), a drum's digits turned, a flag 1
 /// shown .. 0 out of sight. `value` / `aux` are its dial's.
 fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
-    let on_scale = |part: &InstrumentPart, v: f32| part.scale.as_ref().map_or(0.0, |s| s.angle(v));
-    match part.role {
-        Role::Alt100 => (r.feet % 1000.0) / 1000.0 * 360.0,
-        Role::AltDrum100 => drum_digits(r.feet, 100.0, 100.0),
-        Role::Alt1k => drum_digits(r.feet, 1000.0, 100.0),
-        Role::Alt10k => drum_digits(r.feet, 10000.0, 100.0),
-        Role::Stby | Role::Off => (!r.powered) as u32 as f32,
-        Role::RadAlt => match (r.radar, &part.scale) {
-            (Some(h), Some(s)) if r.powered && h <= s.top() => s.angle(h),
-            _ => part.park,
-        },
-        Role::Value | Role::Aux => {
-            let v = if part.role == Role::Value { value } else { aux } / part.divide;
-            on_scale(part, if part.modulo > 0.0 { v.rem_euclid(part.modulo) } else { v })
+    // What it reads.
+    let reading = match part.role {
+        Role::Alt100 => return (r.feet % 1000.0) / 1000.0 * 360.0,
+        Role::AltDrum100 => return drum_digits(r.feet, 100.0, 100.0),
+        Role::Alt1k => return drum_digits(r.feet, 1000.0, 100.0),
+        Role::Alt10k => return drum_digits(r.feet, 10000.0, 100.0),
+        Role::Stby | Role::Off => return (!r.powered) as u32 as f32,
+        Role::RadAlt => {
+            return match (r.radar, &part.scale) {
+                (Some(h), Some(s)) if r.powered && h <= s.top() => s.angle(h),
+                _ => part.park,
+            };
         }
-        Role::Drum => drum_digits(value, part.place, part.lowest),
+        // (Turned by `animate` itself.)
+        Role::Attitude => return 0.0,
+        Role::Bearing | Role::Course => match r.bearing {
+            Some(b) => (b - r.heading + 180.0).rem_euclid(360.0) - 180.0,
+            None if part.role == Role::Bearing => return part.park,
+            None => 0.0,
+        },
+        Role::Value => value,
+        Role::Aux => aux,
         Role::Max | Role::Min => {
             let e = if part.extreme.is_nan() { G_SET } else { part.extreme };
             part.extreme = if part.role == Role::Max { e.max(value) } else { e.min(value) };
-            on_scale(part, part.extreme)
+            part.extreme
         }
-        Role::Hours => on_scale(part, (value % 43200.0) / 3600.0),
-        Role::Minutes => on_scale(part, (value % 3600.0) / 60.0),
-        Role::Seconds => on_scale(part, value % 60.0),
-        Role::Sound => on_scale(part, r.sound),
+        Role::Hours => (value % 43200.0) / 3600.0,
+        Role::Minutes => (value % 3600.0) / 60.0,
+        Role::Seconds => value % 60.0,
+        Role::Sound => r.sound,
+        Role::Roll => r.roll,
+        Role::Heading => r.heading,
+        Role::Range => r.range.unwrap_or(0.0),
+        Role::CourseDegrees => r.bearing.map_or(0.0, |b| b.rem_euclid(360.0)),
+        Role::Aoa => r.aoa,
+    };
+    let v = reading / part.divide;
+    let v = if part.modulo > 0.0 { v.rem_euclid(part.modulo) } else { v };
+    match part.motion {
+        Motion::Counter => drum_digits(v, part.place, part.lowest),
+        _ => part.scale.as_ref().map_or(0.0, |s| s.angle(v)),
     }
 }
 
@@ -315,7 +430,8 @@ pub(super) fn animate(
         return;
     }
     let Ok(a) = panel.aircraft.single() else { return };
-    let (_, pitch, roll) = a.euler();
+    let (heading, pitch, roll) = a.euler();
+    let hsi = panel.hsi_values();
     let r = Readings {
         feet: panel.dial_value(Dial::Altimeter),
         // The radar's height within its attitude limits.
@@ -326,24 +442,39 @@ pub(super) fn animate(
             .engines()
             .is_none_or(|e| e.core.iter().take(e.engines.max(1)).any(|&c| c >= POWER_RPM)),
         sound: crate::hud::speed_of_sound(a.altitude).1 / KNOT_FT_S,
+        heading: heading.to_degrees(),
+        roll: roll.to_degrees(),
+        bearing: hsi.and_then(|h| h.1).map(f32::to_degrees),
+        range: hsi.and_then(|h| h.2),
+        aoa: panel.dial_value(Dial::Aoa),
     };
+    // The ball: the world as the aircraft sees it (`ball_rotation`).
+    let ball = ball_rotation(a.orientation);
     let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
     for (mut part, mut t) in &mut parts {
+        let rest = part.rest;
+        if part.motion == Motion::Ball {
+            let want = rest.with_rotation(ball * rest.rotation);
+            if *t != want {
+                *t = want;
+            }
+            continue;
+        }
         let (value, aux) = match part.role {
-            Role::Value
-            | Role::Max
-            | Role::Min
-            | Role::Hours
-            | Role::Minutes
-            | Role::Seconds
-            | Role::Drum => (panel.dial_value(part.dial), 0.0),
+            Role::Value | Role::Max | Role::Min | Role::Hours | Role::Minutes | Role::Seconds => {
+                (panel.dial_value(part.dial), 0.0)
+            }
             Role::Aux => (0.0, panel.dial_aux(part.dial)),
             _ => (0.0, 0.0),
         };
         let want = target(&mut part, r, value, aux);
         // (A vernier wraps round: as it is.)
-        let shown = if part.role.direct() || part.modulo > 0.0 || part.shown.is_nan() {
+        let shown = if part.role.direct(part.motion) || part.modulo > 0.0 || part.shown.is_nan() {
             want
+        } else if part.role.round() {
+            // The short way round.
+            let d = (want - part.shown + 180.0).rem_euclid(360.0) - 180.0;
+            (part.shown + d * k + 180.0).rem_euclid(360.0) - 180.0
         } else {
             part.shown + (want - part.shown) * k
         };
@@ -351,17 +482,33 @@ pub(super) fn animate(
             continue;
         }
         part.shown = shown;
-        let rest = part.rest;
         // (glTF frame: the face towards +Z, up +Y; a drum turns about +X.)
-        *t = match part.role {
-            Role::AltDrum100 | Role::Alt1k | Role::Alt10k | Role::Drum => rest
+        *t = match part.motion {
+            Motion::Counter => rest
                 .with_rotation(rest.rotation * Quat::from_rotation_x(-(shown * 36.0).to_radians())),
-            Role::Stby | Role::Off => {
+            Motion::Tape => {
+                rest.with_rotation(rest.rotation * Quat::from_rotation_x(-shown.to_radians()))
+            }
+            Motion::Flag => {
                 rest.with_translation(rest.translation - Vec3::Y * part.slide * (1.0 - shown))
             }
-            _ => rest.with_rotation(rest.rotation * Quat::from_rotation_z(-shown.to_radians())),
+            Motion::Slide => rest.with_translation(rest.translation + Vec3::Y * shown),
+            Motion::Bar => {
+                rest.with_scale(rest.scale * Vec3::new(1.0, shown.clamp(1e-3, 1.0), 1.0))
+            }
+            Motion::Turn | Motion::Ball => {
+                rest.with_rotation(rest.rotation * Quat::from_rotation_z(-shown.to_radians()))
+            }
         };
     }
+}
+
+/// The attitude ball's turn in its instrument (glTF frame: x right, y up, z towards the
+/// pilot) for the aircraft's orientation (body x right, y up, z aft; world x east, y up, z
+/// south): the ball is the world seen from inside it, mirrored front to back (its picture is
+/// on the outside, the nose's direction facing the pilot).
+pub fn ball_rotation(orientation: Quat) -> Quat {
+    Quat::from_xyzw(orientation.x, orientation.y, -orientation.z, orientation.w)
 }
 
 /// Feet a second in a knot.
@@ -476,11 +623,11 @@ mod tests {
     fn part(role: Role, scale: &[(f32, f32)], park: f32) -> InstrumentPart {
         let flat: Vec<f32> = scale.iter().flat_map(|&(v, a)| [v, a]).collect();
         let extras = serde_json::json!({"scale": flat, "park": park});
-        InstrumentPart::new(Dial::Altimeter, role, Transform::IDENTITY, &extras)
+        InstrumentPart::new(Dial::Altimeter, (role, Motion::Turn), Transform::IDENTITY, &extras)
     }
 
     fn readings(feet: f32, radar: Option<f32>, powered: bool) -> Readings {
-        Readings { feet, radar, powered, sound: 661.0 }
+        Readings { feet, radar, powered, sound: 661.0, ..default() }
     }
 
     #[test]
@@ -549,12 +696,22 @@ mod tests {
         // 873 deg C: the vernier's needle at 7 tens (its sub-dial's 0..10 a turn).
         let extras =
             serde_json::json!({"scale": [0.0, 0.0, 10.0, 360.0], "divide": 10.0, "modulo": 10.0});
-        let mut v = InstrumentPart::new(Dial::Ftit, Role::Value, Transform::IDENTITY, &extras);
+        let mut v = InstrumentPart::new(
+            Dial::Ftit,
+            (Role::Value, Motion::Turn),
+            Transform::IDENTITY,
+            &extras,
+        );
         assert!((target(&mut v, r, 873.0, 0.0) - 262.8).abs() < 1e-3);
         // 10,350 lbs on 10,000 / 1000 / 100 lb drums: 1, 0, 3.5.
         let drum = |place: f32| {
             let extras = serde_json::json!({"place": place, "lowest": 100.0});
-            InstrumentPart::new(Dial::Fuel, Role::Drum, Transform::IDENTITY, &extras)
+            InstrumentPart::new(
+                Dial::Fuel,
+                (Role::Value, Motion::Counter),
+                Transform::IDENTITY,
+                &extras,
+            )
         };
         assert_eq!(target(&mut drum(10000.0), r, 10350.0, 0.0), 1.0);
         assert_eq!(target(&mut drum(1000.0), r, 10350.0, 0.0), 0.0);
@@ -575,6 +732,113 @@ mod tests {
             assert!((card + k * mach.ln() - needle).abs() < 0.3, "Mach {mach}");
         }
     }
+
+    /// The ball shows the nose's direction to the pilot: level on north the horizon across
+    /// its middle; nose up the sky's mark at its pitch comes to the front; banked right the
+    /// horizon's right end rises; turned right the eastern marks come round to the front.
+    #[test]
+    fn ball_turns_with_the_attitude() {
+        use crate::flight::Aircraft;
+        // A ball point (glTF frame) showing the world direction at heading, pitch (degrees).
+        let mark = |h: f32, p: f32| {
+            let (h, p) = (h.to_radians(), p.to_radians());
+            Vec3::new(p.cos() * h.sin(), p.sin(), p.cos() * h.cos())
+        };
+        let front = |q: Quat, h: f32, p: f32| ball_rotation(q) * mark(h, p);
+        let level = Aircraft::from_euler(0.0, 0.0, 0.0);
+        assert!(front(level, 0.0, 0.0).abs_diff_eq(Vec3::Z, 1e-5));
+        let up = Aircraft::from_euler(0.0, 10f32.to_radians(), 0.0);
+        assert!(front(up, 0.0, 10.0).abs_diff_eq(Vec3::Z, 1e-5));
+        let east = Aircraft::from_euler(90f32.to_radians(), 0.0, 0.0);
+        assert!(front(east, 90.0, 0.0).abs_diff_eq(Vec3::Z, 1e-5));
+        // Banked right 30 degrees: the horizon's east end (to the right) rises.
+        let bank = Aircraft::from_euler(0.0, 0.0, 30f32.to_radians());
+        let right = front(bank, 90.0, 0.0);
+        assert!(right.y > 0.4 && right.x > 0.8, "{right}");
+    }
+
+    #[test]
+    fn hsi_parts() {
+        let rel = [(-360.0, -360.0), (360.0, 360.0)];
+        let r = Readings {
+            heading: 350.0,
+            bearing: Some(20.0),
+            range: Some(42.5),
+            ..readings(0.0, None, true)
+        };
+        // The pointer 30 degrees right of the nose, round past north.
+        assert!((target(&mut part(Role::Bearing, &rel, 90.0), r, 0.0, 0.0) - 30.0).abs() < 1e-3);
+        // Parked without a waypoint.
+        let none = Readings { bearing: None, ..r };
+        assert_eq!(target(&mut part(Role::Bearing, &rel, 90.0), none, 0.0, 0.0), 90.0);
+        // The card turns against the heading.
+        let card = [(0.0, 0.0), (360.0, -360.0)];
+        assert_eq!(target(&mut part(Role::Heading, &card, 0.0), r, 0.0, 0.0), -350.0);
+        // The range counter: 0 / 4 / 2.5.
+        let counter = |place: f32| {
+            let e = serde_json::json!({"place": place, "lowest": 1.0});
+            InstrumentPart::new(Dial::Hsi, (Role::Range, Motion::Counter), Transform::IDENTITY, &e)
+        };
+        assert_eq!(target(&mut counter(100.0), r, 0.0, 0.0), 0.0);
+        assert_eq!(target(&mut counter(10.0), r, 0.0, 0.0), 4.0);
+        assert!((target(&mut counter(1.0), r, 0.0, 0.0) - 2.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn tapes_bars_and_pointers() {
+        let r = readings(0.0, None, true);
+        // A tape drum: its value's mark's angle (higher values above the front).
+        let tape = [(-5.0, 140.0), (35.0, -140.0)];
+        let mut t = part(Role::Value, &tape, 0.0);
+        t.motion = Motion::Tape;
+        assert!((target(&mut t, r, 15.0, 0.0)).abs() < 1e-3);
+        // A bar: the share of its height.
+        let mut b = part(Role::Aux, &[(0.0, 0.0), (110.0, 1.0)], 0.0);
+        b.motion = Motion::Bar;
+        assert!((target(&mut b, r, 0.0, 55.0) - 0.5).abs() < 1e-5);
+        // The F-111's fine altitude tape goes round every 7000 ft.
+        let e = serde_json::json!({"scale": [0.0, 0.0, 7000.0, -360.0], "modulo": 7000.0});
+        let mut fine = InstrumentPart::new(
+            Dial::AltTapes,
+            (Role::Value, Motion::Tape),
+            Transform::IDENTITY,
+            &e,
+        );
+        let a = target(&mut fine, r, 7500.0, 0.0);
+        assert!((a + 360.0 * 500.0 / 7000.0).abs() < 1e-3, "{a}");
+    }
+
+    const STYLES: [PanelStyle; 29] = [
+        PanelStyle::Classic,
+        PanelStyle::Modern,
+        PanelStyle::F16,
+        PanelStyle::Ah1z,
+        PanelStyle::Tornado,
+        PanelStyle::A10,
+        PanelStyle::Rah66,
+        PanelStyle::Av8b,
+        PanelStyle::Oh58,
+        PanelStyle::Ch47,
+        PanelStyle::F22,
+        PanelStyle::C5,
+        PanelStyle::C130,
+        PanelStyle::Ah64,
+        PanelStyle::Ah64Cpg,
+        PanelStyle::Oh58Cpg,
+        PanelStyle::Rah66Cpg,
+        PanelStyle::Mh60r,
+        PanelStyle::Fa18e,
+        PanelStyle::Ea18gEwo,
+        PanelStyle::A6,
+        PanelStyle::A6Bn,
+        PanelStyle::F14,
+        PanelStyle::F14Rio,
+        PanelStyle::TornadoWso,
+        PanelStyle::F111,
+        PanelStyle::F111Wso,
+        PanelStyle::F4e,
+        PanelStyle::F4eWso,
+    ];
 
     /// The JSON part of a .glb file.
     fn gltf_json(path: &std::path::Path) -> serde_json::Value {
@@ -598,6 +862,19 @@ mod tests {
         for n in nodes.iter().filter(|n| n["extras"]["part"].is_string()) {
             assert!(Role::of(&n["extras"]).is_some(), "{}: no role {}", n["name"], n["extras"]);
         }
+        // Every library model the table names for a layout's dials and its attitude indicator
+        // and HSI is there.
+        for style in STYLES {
+            let layout = super::super::layout::PanelLayout::for_style(style);
+            let faces = super::super::displays::atlas_faces(&layout);
+            let named = faces
+                .iter()
+                .filter_map(|(f, _)| face_model(style, *f))
+                .chain([Dial::Adi, Dial::Hsi].into_iter().filter_map(|d| model_for(style, d)));
+            for m in named {
+                assert!(models.contains(&m), "{style:?}: {m} is not in the library");
+            }
+        }
         let mut placed = 0;
         for entry in std::fs::read_dir(root.join("assets-src/blend")).unwrap() {
             let path = entry.unwrap().path();
@@ -611,6 +888,13 @@ mod tests {
                 .iter()
                 .filter_map(|f| f["instrument"].as_str().map(|m| format!("{}={m}", f["key"])))
                 .collect();
+            // The attitude indicator's and the HSI's.
+            if let Some(screens) = layout["screen_instruments"].as_object() {
+                for (name, m) in screens {
+                    let key = if name == "adi" { "Screen(Adi)" } else { "Screen(Hsi)" };
+                    wanted.push(format!("\"{key}\"={}", m.as_str().unwrap()));
+                }
+            }
             let model = gltf_json(&root.join(format!("assets/models/{stem}.glb")));
             let mut found: Vec<String> = model["nodes"]
                 .as_array()
@@ -661,18 +945,10 @@ mod tests {
         let lib = gltf_json(&root.join(format!("assets/models/{LIBRARY}.glb")));
         for n in lib["nodes"].as_array().unwrap() {
             let e = &n["extras"];
-            let Some(role) = Role::of(e) else { continue };
-            let p = InstrumentPart::new(Dial::Altimeter, role, Transform::IDENTITY, e);
-            let scaled = !matches!(
-                role,
-                Role::Alt100
-                    | Role::Alt10k
-                    | Role::Alt1k
-                    | Role::AltDrum100
-                    | Role::Stby
-                    | Role::Off
-                    | Role::Drum
-            );
+            let Some((role, motion)) = Role::of(e) else { continue };
+            let p = InstrumentPart::new(Dial::Altimeter, (role, motion), Transform::IDENTITY, e);
+            let scaled = !matches!(motion, Motion::Counter | Motion::Flag | Motion::Ball)
+                && !matches!(role, Role::Alt100);
             assert_eq!(p.scale.is_some(), scaled, "{}", n["name"]);
             if role == Role::RadAlt {
                 assert!(p.park > 300.0);

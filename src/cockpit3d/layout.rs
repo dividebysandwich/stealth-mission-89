@@ -387,6 +387,11 @@ pub enum Dial {
     EngFlow(u8),
     /// The F-4E pilot's standby attitude indicator: a small ball (pitch, roll in degrees).
     StbyAttitude,
+    /// The attitude indicator and the horizontal situation indicator where they are 3D
+    /// instruments (`instruments::model_for`) in the layout's `adi` and `hsi` places: the
+    /// aircraft's pitch and heading (degrees).
+    Adi,
+    Hsi,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1652,10 +1657,9 @@ impl PanelLayout {
         put(Elem::Lamp(Jam, None), rect(220.0, -237.0, 20.0, 11.0), None, false);
         put(Elem::Lamp(Av, None), rect(242.0, -237.0, 20.0, 11.0), None, false);
         for engine in 0..2u8 {
-            for (row, dial) in
-                [Dial::EngRpm(engine), Dial::EngTbt(engine), Dial::EngNozzle(engine)]
-                    .into_iter()
-                    .enumerate()
+            for (row, dial) in [Dial::EngRpm(engine), Dial::EngTbt(engine), Dial::EngNozzle(engine)]
+                .into_iter()
+                .enumerate()
             {
                 let r = rect(120.0 + 56.0 * engine as f32, -180.0 + 56.0 * row as f32, 50.0, 50.0);
                 put(Elem::Dial(dial), r, None, true);

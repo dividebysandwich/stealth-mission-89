@@ -1084,24 +1084,8 @@ pub(super) fn update_displays(
                 }
                 inked
             }
-            // The F-111's tape instruments show three values each.
-            Face::Item(Elem::Dial(Dial::SpeedTapes)) => {
-                let (knots, mach) =
-                    (d.panel.dial_value(Dial::SpeedTapes), d.panel.dial_aux(Dial::SpeedTapes));
-                crate::panel::draw_speed_tapes(c, r, knots, mach, d.panel.dial_value(Dial::Aoa));
-                inked
-            }
-            Face::Item(Elem::Dial(Dial::AltTapes)) => {
-                let (feet, climb) =
-                    (d.panel.dial_value(Dial::AltTapes), d.panel.dial_aux(Dial::AltTapes));
-                crate::panel::draw_alt_tapes(c, r, feet, climb);
-                inked
-            }
-            Face::Item(Elem::Dial(dial)) => {
-                let (value, aux) = (d.panel.dial_value(dial), d.panel.dial_aux(dial));
-                crate::panel::draw_dial(c, r, dial, value, aux);
-                inked
-            }
+            // The other dials are 3D instruments (`super::instruments`): nothing to draw.
+            Face::Item(Elem::Dial(_)) => inked,
             Face::Item(Elem::Control(key)) => {
                 crate::intruder::draw_control(c, &fonts, r, key, &d.panel.intruder, k) || inked
             }

@@ -12,8 +12,10 @@
 
 import math
 
-# Texture atlas: square, SLOT texels a face.
+# Texture atlas: ATLAS texels wide, ATLAS_H high; SLOT texels a round face (rows 0-5); the
+# rectangular instruments' faces in row 6, the tape drums' strips and patches in row 7.
 ATLAS = 2048
+ATLAS_H = 4096
 SLOT = 512
 
 # Colours (sRGB 0..255): the dial's matte black, the ink, the red and the flag grey.
@@ -410,10 +412,202 @@ DIALS = {
 }
 
 
+# --- The attitude and heading instruments, the tapes, the pointer scales, the slip tube and the
+# fuel quantity panels (row 4 on).
+
+# The attitude balls' picture: one equirectangular map (heading 0..360 across, pitch 90..-90
+# down), the sky grey over the black ground; and the row-7 strip patches (solid colours).
+BALL = (0, 4 * SLOT, 2 * SLOT, SLOT)
+_R7 = 7 * SLOT
+PATCHES = {
+    "yellow": ((236, 200, 40), 255),
+    "orange": ((236, 120, 24), 220),
+    "white": ((236, 236, 230), 255),
+    "black": ((14, 14, 14), 0),
+    "green": (GREEN, 160),
+    "amber": (AMBER, 200),
+}
+for _i, _name in enumerate(PATCHES):
+    STRIPS[_name + "_patch"] = (256 + 8 + _i * 32, _R7 + 7 * 64 + 8, 24, 24)
+# The tape drums' strips (x, y, w, h): laid along x (the drum's way round, down its face), 64
+# texels across.
+for _i, _name in enumerate(("f111_aoa", "f111_mach", "f111_kts", "f111_vv", "f111_alt", "f111_k")):
+    STRIPS[_name] = (0, _R7 + _i * 64, ATLAS, 64)
+STRIPS["aoa_tape"] = (0, _R7 + 6 * 64, ATLAS // 2, 64)
+STRIPS["vvi_tape"] = (ATLAS // 2, _R7 + 6 * 64, ATLAS // 2, 64)
+# The slip tube's face.
+SLIP_FACE = (0, _R7 + 7 * 64, 256, 64)
+
+# The attitude indicators (ADI: the main one, standby: the small one): the ball's radius and
+# the mask's hole (Ro), how far the ball is squashed towards the panel (so the case need not be
+# as deep as the ball), its front's height off the panel, the glass's and the case's (metres at
+# the model's size), the bank scale's ticks (inner, outer radius).
+ADI = {
+    "adi": {"ball": 0.84, "hole": 0.80, "squash": 0.35, "front": 0.0135, "glass": 0.0152, "case": 0.0160, "bank": (0.83, 0.96), "flag": (-0.62, -0.46, -0.66, -0.56)},
+    "adi_stby": {"ball": 0.88, "hole": 0.84, "squash": 0.50, "front": 0.0120, "glass": 0.0132, "case": 0.0140, "bank": (0.86, 0.97), "flag": None},
+}
+# The bank pointer's scale: the roll (degrees, right positive) to its angle (clockwise: it
+# turns with the ball, against the bank).
+BANK = [(-180.0, 180.0), (180.0, -180.0)]
+# The ball's pitch marks: every 5 degrees (10 labelled) to 80, at these headings.
+LADDER_HEADINGS = [22.5 + 45 * k for k in range(8)]
+
+# The horizontal situation indicator: the compass card's radius (Ro), the counters (range and
+# course: three drums each, x centres, width, window bottom and top, drum radius), the card's
+# turn (its heading's: the card turns against it), the pointers' (bearing to the waypoint,
+# against the nose).
+HSI_CARD = 0.66
+HSI_COUNTERS = {
+    "range": {"x": [-0.585, -0.47, -0.355], "places": [100, 10, 1]},
+    "course": {"x": [0.355, 0.47, 0.585], "places": [100, 10, 1]},
+}
+HSI_COUNTER = {"w": 0.10, "window": (0.645, 0.765), "r": 0.20}
+HEADING = [(0.0, 0.0), (360.0, -360.0)]
+RELATIVE = [(-360.0, -360.0), (360.0, 360.0)]
+# Where the bearing pointer parks without a waypoint (degrees, 3 o'clock).
+BEARING_PARK = 90.0
+
+
+def _tape(lo, hi, per, ref, extra=0.0):
+    """A tape drum's scale: its marks' angles (degrees down from the front: higher values above
+    it) at `per` degrees a unit about `ref`, held `extra` past the ends."""
+    return [(lo - extra, -per * (lo - extra - ref)), (hi + extra, -per * (hi + extra - ref))]
+
+
+# The tape drums (F-16-style AOA and VVI, the F-111's): radius (Ro), its squash, the drum's
+# width (Ro), the scale (value, angle) and the strip's span of angles (degrees down from the
+# front, the rest of the drum black), ticks [(v0, v1, step, kind)], labels [(value, text)],
+# coloured bands [(v0, v1, colour)] on the right of the tape, hatching past the scale's ends.
+TAPES = {
+    "aoa_tape": {"r": 2.667, "squash": 0.5, "w": 1.30, "scale": _tape(-5, 35, 7.0, 15), "span": (-160.0, 160.0), "range": (-5, 35),
+                 "ticks": [(-5, 35, 1, "minor"), (-5, 35, 5, "major")], "labels": [(v, str(v)) for v in range(-5, 36, 5)], "cap": 0.36,
+                 "bands": [(8, 12, GREEN), (25, 35, RED)]},
+    "vvi_tape": {"r": 2.667, "squash": 0.5, "w": 1.30, "scale": _tape(-6000, 6000, 0.0275, 0), "span": (-170.0, 170.0), "range": (-6000, 6000),
+                 "ticks": [(-6000, 6000, 500, "minor"), (-6000, 6000, 1000, "major")], "labels": [(v, str(abs(v) // 1000)) for v in range(-6000, 6001, 1000)], "cap": 0.36},
+    "f111_aoa": {"r": 3.478, "squash": 0.6, "w": 0.46, "scale": _tape(-5, 35, 2.35, 15), "span": (-60.0, 60.0), "range": (-5, 35),
+                 "ticks": [(-5, 35, 1, "minor"), (-5, 35, 5, "major")], "labels": [(v, str(v)) for v in range(-5, 36, 5)], "cap": 0.10,
+                 "bands": [(8, 12, GREEN)]},
+    "f111_mach": {"r": 3.478, "squash": 0.6, "w": 0.60, "scale": _tape(0.0, 3.0, 80.5, 1.5), "span": (-130.0, 130.0), "range": (0.0, 3.0),
+                  "ticks": [(0.0, 3.0, 0.05, "minor"), (0.0, 3.0, 0.1, "major")], "labels": [(v / 10, ("%.1f" % (v / 10)).lstrip("0") if v < 10 else "%.1f" % (v / 10)) for v in range(0, 31)], "cap": 0.10},
+    "f111_kts": {"r": 3.478, "squash": 0.6, "w": 0.64, "scale": _tape(0, 1000, 0.2348, 500), "span": (-125.0, 125.0), "range": (0, 1000),
+                 "ticks": [(0, 1000, 10, "minor"), (0, 1000, 50, "major")], "labels": [(v, str(v)) for v in range(0, 1001, 50)], "cap": 0.095},
+    "f111_vv": {"r": 3.478, "squash": 0.6, "w": 0.46, "scale": _tape(-6000, 6000, 0.0094, 0), "span": (-65.0, 65.0), "range": (-6000, 6000),
+                "ticks": [(-6000, 6000, 500, "minor"), (-6000, 6000, 1000, "major")], "labels": [(v, str(abs(v) // 1000)) for v in range(-6000, 6001, 1000)], "cap": 0.10},
+    # The fine altitude tape: hundreds of feet, the same thousand seven times round (its
+    # needle's `modulo`), so it turns on for ever.
+    "f111_alt": {"r": 3.478, "squash": 0.6, "w": 0.68, "scale": [(0.0, 0.0), (7000.0, -360.0)], "span": (-360.0, 0.0), "range": None,
+                 "ticks": [(0, 7000, 50, "minor"), (0, 7000, 100, "major")], "labels": [(v, str((v // 100) % 10)) for v in range(0, 7000, 100)], "cap": 0.10, "modulo": 7000.0},
+    "f111_k": {"r": 3.478, "squash": 0.6, "w": 0.56, "scale": _tape(0, 70000, 0.0047, 35000), "span": (-170.0, 170.0), "range": (0, 70000),
+               "ticks": [(0, 70000, 500, "minor"), (0, 70000, 1000, "major")], "labels": [(v, str(v // 1000)) for v in range(0, 70001, 1000)], "cap": 0.10},
+}
+
+# The engines' vertical tape instruments (the A-6's, the F-14's): the name, the full scale, the
+# labelled step and its divisor, the red line.
+ENGINE_TAPES = {
+    "tape_rpm": ("RPM", 110.0, 20.0, 10.0, 102.0),
+    "tape_egt": ("EGT", 1000.0, 200.0, 100.0, 900.0),
+    "tape_flow": ("FF", 12000.0, 2000.0, 1000.0, 12000.0),
+    "tape_oil": ("OIL", 100.0, 20.0, 10.0, 90.0),
+}
+# Their windows (x0, x1 in Ro; the bars rise from y0 to y1) and the scale's ticks' x centres.
+ENGINE_BARS = [(-0.84, -0.48), (0.48, 0.84)]
+ENGINE_SCALE = (2.181, -2.417)
+ENGINE_TICKS_X = (-0.30, 0.30)
+
+# The pointer scales (the F-14's wing sweep, angle of attack and antenna elevation): the name,
+# the value at the top and at the bottom, the labelled step, the tick step, a second (hollow)
+# pointer.
+POINTER_SCALES = {
+    "scale_sweep": ("SWEEP", 20.0, 68.0, 10.0, 5.0, True),
+    "scale_aoa": ("AOA", 30.0, 0.0, 10.0, 5.0, False),
+    "scale_antenna": ("EL", 60.0, -60.0, 20.0, 10.0, True),
+}
+# The scale's top and bottom as shares of the height down from the top, the line's x (Ro), the
+# labels' x, the pointers' tip x and back x (Ro) and half height (Ro).
+POINTER_SPAN = (0.12, 0.96)
+POINTER_LINE = 0.0
+POINTER_LABELS = -0.60
+POINTER_SHAPE = (0.06, 0.84, 0.24)
+
+# The F-111's tape instruments: the columns (name, x0, x1 in Ro, strip), the window (top,
+# bottom in Ro), the counters (name, x0, x1, drum places, the lowest's, printed zeros, a
+# decimal point after the first drum).
+F111 = {
+    "f111_speed": {
+        "columns": [("AOA", -0.92, -0.46, "f111_aoa", "aoa"), ("M", -0.38, 0.22, "f111_mach", "aux"), ("KT", 0.30, 0.94, "f111_kts", "value")],
+        "counters": [("MACH", -0.88, -0.04, [1.0, 0.1, 0.01], 0, "aux", True), ("KNOTS", 0.08, 0.92, [100.0, 10.0, 1.0], 0, "value", False)],
+    },
+    "f111_alt": {
+        "columns": [("VV", -0.92, -0.46, "f111_vv", "aux"), ("ALT", -0.38, 0.30, "f111_alt", "value"), ("K", 0.38, 0.94, "f111_k", "value")],
+        "counters": [("ALTITUDE", -0.60, 0.60, [10000.0, 1000.0, 100.0], 2, "value", False)],
+    },
+}
+F111_WINDOW = (1.985, -1.435)
+# The counters' windows (top, bottom in Ro).
+F111_COUNTER = (-1.70, -2.00)
+
+# The slip tube (the A-6's): its arc's radius (Ro) round a centre above, the ball's place at
+# the middle (y, Ro), its size, the tube's half thickness and how far the ball rolls each way
+# (degrees round the centre).
+SLIP_TUBE = {"r": 3.58, "y": -0.06, "ball": 0.13, "tube": 0.15, "half": 14.0, "roll": 10.7}
+SLIP_ROLL = [(-1.0, SLIP_TUBE["roll"]), (1.0, -SLIP_TUBE["roll"])]
+
+# The fuel quantity panels (the F-14's, the F-4E's, the F-117A's): a dial of the total (pounds,
+# 0..10,000 over 300 degrees) over the total's and the bingo fuel's counters; all in units of
+# the height's thirtieth from the top (as the old flat panel's), x in shares of the width.
+FUEL_PANEL = [(0.0, -150.0), (10000.0, 150.0)]
+FUEL_PANEL_LAYOUT = {
+    "title": 2.0, "dial": 12.0, "radius": 8.2, "total_label": 21.6, "total": (0.5, 24.2, 9.5, 2.8),
+    "bingo_label": (0.24, 28.0), "bingo": (0.62, 28.0, 7.5, 2.0),
+}
+
+# The new models: round ones as before; rectangular ones by their case's size (w, h metres)
+# and face rectangle in the atlas ("rect").
+_R6 = 6 * SLOT
+
+
+def _row6():
+    out, x = {}, 0
+    for name, w, h in (("tape_aoa", 18, 52), ("tape_vvi", 18, 52), ("tape_rpm", 38, 112), ("tape_egt", 38, 112), ("tape_flow", 38, 112), ("tape_oil", 38, 112),
+                       ("f111_speed", 46, 110), ("f111_alt", 46, 110), ("scale_sweep", 32, 86), ("scale_aoa", 30, 86), ("scale_antenna", 30, 130)):
+        pw = int(round(SLOT * w / h / 2.0)) * 2
+        out[name] = (w / 1000.0, h / 1000.0, (x, _R6, pw, SLOT))
+        x += pw + 4
+    assert x <= ATLAS, x
+    return out
+
+
+for _name, (_w, _h, _rect) in _row6().items():
+    _kind = "drum_tape" if _name in ("tape_aoa", "tape_vvi") else ("bar_tape" if _name in ENGINE_TAPES else ("f111" if _name in F111 else "pointer_scale"))
+    MODELS[_name] = {"w": _w, "h": _h, "rect": _rect, "kind": _kind}
+MODELS["adi"] = {"d": 0.100, "slot": (0, 5), "case": "square", "side": 1.10, "kind": "adi"}
+MODELS["adi_stby"] = {"d": 0.064, "slot": (1, 5), "case": "square", "side": 1.13, "kind": "adi"}
+MODELS["hsi"] = {"d": 0.100, "slot": (3, 4), "case": "square", "side": 1.10, "kind": "hsi"}
+MODELS["slip_tube"] = {"w": 0.072, "h": 0.018, "rect": SLIP_FACE, "kind": "slip"}
+MODELS["fuel_panel"] = {"w": 0.080, "h": 0.080, "rect": (2 * SLOT, 5 * SLOT, SLOT, SLOT), "kind": "fuel_panel"}
+MODELS["fuel_panel_tall"] = {"w": 0.088, "h": 0.105, "rect": (3 * SLOT, 5 * SLOT, 430, SLOT), "kind": "fuel_panel"}
+# The compass card's picture.
+HSI_CARD_SLOT = (2, 4)
+# The tapes' drum strips by model and column.
+DRUM_TAPE = {"tape_aoa": "aoa_tape", "tape_vvi": "vvi_tape"}
+
+
+def is_rect(model):
+    return "rect" in MODELS[model]
+
+
 def slot_rect(model):
     """A model's face square in the atlas (x, y, w, h texels, y down): a slot, or a quarter of
-    one (column, row, quarter: 0 top left, 1 top right, 2 bottom left, 3 bottom right)."""
-    slot = MACH_CARD_SLOT if model == "mach_card" else MODELS[model]["slot"]
+    one (column, row, quarter: 0 top left, 1 top right, 2 bottom left, 3 bottom right); a
+    rectangular model's face rectangle."""
+    if model == "mach_card":
+        slot = MACH_CARD_SLOT
+    elif model == "hsi_card":
+        slot = HSI_CARD_SLOT
+    elif is_rect(model):
+        return MODELS[model]["rect"]
+    else:
+        slot = MODELS[model]["slot"]
     if len(slot) == 3:
         c, r, q = slot
         h = SLOT // 2
@@ -425,3 +619,22 @@ def slot_rect(model):
 def radalt_angle(feet):
     """The radar altimeter needle's angle (degrees) at a height."""
     return interp(RADALT_SCALE, feet)
+
+
+def counter_cells(spec):
+    """An F-111 counter's (F111 "counters") drum cells: (x centre, width) each."""
+    name, x0, x1, places, zeros, _, _ = spec
+    cw = (x1 - x0) / (len(places) + zeros)
+    return [(x0 + cw * (i + 0.5), cw) for i in range(len(places))]
+
+
+def fuel_counters(model):
+    """A fuel quantity panel's counters: (role, x centre, y centre, cell width, height), Ro;
+    their first three cells drums, the last two printed 0."""
+    H = MODELS[model]["h"] / MODELS[model]["w"]
+    L = FUEL_PANEL_LAYOUT
+    u = 2 * H / 30
+    out = []
+    for role, (share, units, cw, ch) in (("value", L["total"]), ("aux", L["bingo"])):
+        out.append((role, -1.0 + 2.0 * share, H - units * u, cw * u / 5, ch * u))
+    return out

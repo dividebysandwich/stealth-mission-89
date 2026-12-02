@@ -85,7 +85,7 @@ mats["inst_face"] = face_mat
 
 def uv_of(px, py):
     """Atlas texel (x right, y down) to UV (v up)."""
-    return (px / S.ATLAS, 1.0 - py / S.ATLAS)
+    return (px / S.ATLAS, 1.0 - py / S.ATLAS_H)
 
 
 def patch_uv(name):
@@ -178,13 +178,15 @@ def outline_octagon(half, chamfer, corner=0.002, n=3):
 
 def case(name, outline, hole, depth, mat="black"):
     """The case: the outline's prism from the panel out to `depth`, its front a plate with a
-    round hole of radius `hole`."""
+    round hole of radius `hole` (or a hole of that outline)."""
     bm = bmesh.new()
     front = [bm.verts.new((x, -depth, z)) for x, z in outline]
     back = [bm.verts.new((x, 0.0, z)) for x, z in outline]
     edges = [bm.edges.new((front[i], front[(i + 1) % len(front)])) for i in range(len(front))]
-    ring = [bm.verts.new((hole * math.cos(2 * math.pi * i / ROUND), -depth, hole * math.sin(2 * math.pi * i / ROUND))) for i in range(ROUND)]
-    edges += [bm.edges.new((ring[i], ring[(i + 1) % ROUND])) for i in range(ROUND)]
+    if not isinstance(hole, list):
+        hole = outline_round(hole)
+    ring = [bm.verts.new((x, -depth, z)) for x, z in hole]
+    edges += [bm.edges.new((ring[i], ring[(i + 1) % len(ring)])) for i in range(len(ring))]
     fill = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0.0, -1.0, 0.0))
     faces = [f for f in fill["geom"] if isinstance(f, bmesh.types.BMFace)]
     orient(bm, faces, lambda c: Vector((0.0, -1.0, 0.0)))
@@ -368,17 +370,17 @@ def bezel(parent, ro):
     obj("black", revolve("black", prof, "black"), parent)
 
 
-def glass(parent, ro):
+def glass(parent, ro, y=S.GLASS_Y):
     r = ro + 0.0004
     pts = [(r * math.cos(2 * math.pi * i / ROUND), r * math.sin(2 * math.pi * i / ROUND)) for i in range(ROUND)]
-    obj("inst_glass", flat("inst_glass", pts, -S.GLASS_Y, "inst_glass", lambda x, z: (0.5 + x / (2 * r), 0.5 + z / (2 * r))), parent, props={"no_shadow": True})
+    obj("inst_glass", flat("inst_glass", pts, -y, "inst_glass", lambda x, z: (0.5 + x / (2 * r), 0.5 + z / (2 * r))), parent, props={"no_shadow": True})
 
 
 def hub(parent, ro, radius, mat="black"):
     obj(mat, cylinder(mat, mat, radius * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y, 16), parent, props={"no_shadow": True})
 
 
-def flag(parent, role, strip, ro, window, slide, margin=0.02):
+def flag(parent, role, strip, ro, window, slide, margin=0.02, y=None):
     """A flag plate just behind the face, filling its window (x0, x1, y0, y1 in Ro) when shown;
     the game slides it down by `slide` (metres, up if negative) out of sight."""
     x0, x1, y0, y1 = window
@@ -390,7 +392,8 @@ def flag(parent, role, strip, ro, window, slide, margin=0.02):
         return uv_of(sx + sw * (0.5 + x / (2 * hw)), sy + sh * (0.5 - z / (2 * hh)))
 
     me = flat("inst_face", [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)], 0.0, "inst_face", uvs)
-    return obj("flag_" + role, me, parent, (cx, -S.FACE_Y + 0.0002, cz), {"part": "flag", "role": role, "slide": slide * ro, "no_shadow": True})
+    y = -S.FACE_Y + 0.0002 if y is None else y
+    return obj("flag_" + role, me, parent, (cx, y, cz), {"part": "flag", "role": role, "slide": slide * ro, "no_shadow": True})
 
 
 def root(model, x):
@@ -501,9 +504,9 @@ def mach_card(o, ro, table, radius=0.50):
     obj("card_sound", me, o, (0.0, -S.FACE_Y - 0.0006, 0.0), {"part": "needle", "role": "sound", "scale": table_prop(table), "no_shadow": True})
 
 
-def ball(o, ro, spec):
+def ball(o, ro, spec, at=(0.0, 0.0), y=None):
     """The inclinometer's ball: a black sphere at the bottom of its tube, turning about the
-    dial's centre with the slip."""
+    dial's centre (or `at`, Ro) with the slip."""
     bm = bmesh.new()
     size = spec["size"] * ro
     bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=size, matrix=Matrix.Translation((0.0, 0.0, -spec["r"] * ro)))
@@ -512,7 +515,8 @@ def ball(o, ro, spec):
         for l in f.loops:
             l[uv].uv = (0.0, 0.0)
     me = finish(bm, "black", "black")
-    obj("ball_" + spec["role"], me, o, (0.0, -S.FACE_Y - size - 0.0002, 0.0), {"part": "needle", "role": spec["role"], "scale": table_prop(spec["table"]), "no_shadow": True})
+    y = -S.FACE_Y - size - 0.0002 if y is None else y
+    obj("ball_" + spec["role"], me, o, (at[0] * ro, y, at[1] * ro), {"part": "needle", "role": spec["role"], "scale": table_prop(spec["table"]), "no_shadow": True})
 
 
 def scale_dial(model, x):
@@ -570,9 +574,474 @@ def scale_dial(model, x):
     return o
 
 
+# --- The attitude and heading instruments, the tapes, the pointer scales, the slip tube and the
+# fuel quantity panels.
+
+
+def plates(name, polys, y, mat, uvs, thickness=0.0):
+    """Flat plates (several outlines (x, z)) in one mesh at y, facing -y."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    for outline in polys:
+        vs = [bm.verts.new((x, y, z)) for x, z in outline]
+        top = bm.faces.new(vs)
+        top.normal_update()
+        if top.normal.y > 0:
+            top.normal_flip()
+        if thickness > 0.0:
+            back = [bm.verts.new((x, y + thickness, z)) for x, z in outline]
+            n = len(outline)
+            cx, cz = sum(p[0] for p in outline) / n, sum(p[1] for p in outline) / n
+            for i in range(n):
+                j = (i + 1) % n
+                f = bm.faces.new((vs[i], vs[j], back[j], back[i]))
+                f.normal_update()
+                c = f.calc_center_median()
+                if f.normal.dot(Vector((c.x - cx, 0.0, c.z - cz))) < 0:
+                    f.normal_flip()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = uvs(l.vert.co.x, l.vert.co.z)
+    return finish(bm, name, mat)
+
+
+def box_pts(x0, x1, z0, z1):
+    return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+
+
+def holed(name, mat, outer, holes, y, uvs):
+    """A plate at y (facing -y): the outline `outer` with `holes` cut out, UVs from uvs(x, z)."""
+    bm = bmesh.new()
+    edges = []
+
+    def loop(pts):
+        vs = [bm.verts.new((x, y, z)) for x, z in pts]
+        return [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+
+    edges += loop(outer)
+    for h in holes:
+        edges += loop(h)
+    fill = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0.0, -1.0, 0.0))
+    faces = [f for f in fill["geom"] if isinstance(f, bmesh.types.BMFace)]
+    orient(bm, faces, lambda c: Vector((0.0, -1.0, 0.0)))
+    # (The holes come out filled too: drop the faces inside them.)
+    for f in faces:
+        c = f.calc_center_median()
+        if any(inside(h, c.x, c.z) for h in holes):
+            bm.faces.remove(f)
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = uvs(l.vert.co.x, l.vert.co.z)
+    return finish(bm, name, mat)
+
+
+def inside(poly, x, z):
+    """Is (x, z) inside the polygon (even-odd)?"""
+    c = False
+    for i in range(len(poly)):
+        (x0, z0), (x1, z1) = poly[i], poly[i - 1]
+        if (z0 > z) != (z1 > z) and x < (x1 - x0) * (z - z0) / (z1 - z0) + x0:
+            c = not c
+    return c
+
+
+def slot_uvs(model, ro, H=1.0):
+    """UVs of a face over the model's slot (its square, [-Ro, Ro] x [-H Ro, H Ro])."""
+    sx, sy, sw, sh = S.slot_rect(model)
+    return lambda x, z: uv_of(sx + sw * (0.5 + x / (2 * ro)), sy + sh * (0.5 - z / (2 * H * ro)))
+
+
+def rect_root(model, x):
+    spec = S.MODELS[model]
+    o = bpy.data.objects.new(model, None)
+    bpy.context.scene.collection.objects.link(o)
+    o.location = (x, 0.0, 0.0)
+    o.empty_display_size = spec["w"] / 2
+    o["instrument_model"] = model
+    o["w"] = spec["w"]
+    o["h"] = spec["h"]
+    return o, spec["w"] / 2, spec["h"] / spec["w"]
+
+
+# A rectangular instrument's depths (metres out of the panel): its face, glass and case front;
+# a tape drum's instrument's face stands further out (its drums' fronts under it).
+FLAT = (S.FACE_Y, S.GLASS_Y, S.CASE_Y)
+DEEP = (0.0080, 0.0092, 0.0098)
+
+
+def rect_body(o, model, ro, H, holes, depth=FLAT):
+    """A rectangular instrument's case: a black box out of the panel round a rectangular
+    opening, the opening's walls down to the face (with its windows `holes`, (x0, x1, y0, y1)
+    in Ro) and the cover glass."""
+    hw, hh = ro, H * ro
+    lip = max(0.0006, 0.05 * ro)
+    ow, oh = hw - lip, hh - lip
+    fy, gy, cy = depth
+    corner = min(0.0015, lip)
+    obj("black", case("black", outline_rect(hw, hh, corner), outline_rect(ow, oh, 0.0), cy), o)
+    # The opening's walls.
+    bm = bmesh.new()
+    pts = box_pts(-ow, ow, -oh, oh)
+    top = [bm.verts.new((x, -cy, z)) for x, z in pts]
+    bot = [bm.verts.new((x, -fy + 0.0002, z)) for x, z in pts]
+    walls = [bm.faces.new((top[i], top[(i + 1) % 4], bot[(i + 1) % 4], bot[i])) for i in range(4)]
+    orient(bm, walls, lambda c: Vector((-c.x, 0.0, -c.z)))
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (0.0, 0.0)
+    obj("black", finish(bm, "black", "black"), o)
+    cut = [box_pts(x0 * ro, x1 * ro, y0 * ro, y1 * ro) for x0, x1, y0, y1 in holes]
+    obj("inst_face", holed("inst_face", "inst_face", pts, cut, -fy, slot_uvs(model, ro, H)), o, props={"backlit": True})
+    g = box_pts(-ow - 0.0002, ow + 0.0002, -oh - 0.0002, oh + 0.0002)
+    obj("inst_glass", plates("inst_glass", [g], -gy, "inst_glass", lambda x, z: (0.5 + x / (2 * ow), 0.5 + z / (2 * oh))), o, props={"no_shadow": True})
+
+
+def outline_rect(hw, hh, corner, n=3):
+    """A rectangle's outline (x, z), counter-clockwise, its corners rounded by `corner`."""
+    if corner <= 0.0:
+        return [(hw, -hh), (hw, hh), (-hw, hh), (-hw, -hh)]
+    pts = []
+    for cx, cz, a0 in ((hw - corner, hh - corner, 0), (-hw + corner, hh - corner, 90), (-hw + corner, -hh + corner, 180), (hw - corner, -hh + corner, 270)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            pts.append((cx + corner * math.cos(a), cz + corner * math.sin(a)))
+    return pts
+
+
+def tape_drum(o, name, role, ro, at, front, extra=None):
+    """A tape drum (instrument_spec.py TAPES `name`) about the x axis at (x, z) `at` (Ro), its
+    front `front` out of the panel: under a mount squashing it towards the panel, its strip
+    round the span of angles (the rest black). It turns to its scale (part "tape")."""
+    t = S.TAPES[name]
+    r = t["r"] * ro
+    hw = t["w"] * ro / 2
+    sx, sy, sw, sh = S.STRIPS[name]
+    a0, a1 = t["span"]
+    segs = 72
+    angles = sorted(set([a0 + 360.0 * i / segs for i in range(segs + 1)] + [a1]))
+    black = patch_uv("black_patch")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    cols = []
+    for deg in angles:
+        a = math.radians(deg)
+        y, z = -r * math.cos(a), -r * math.sin(a)
+        cols.append((bm.verts.new((-hw, y, z)), bm.verts.new((hw, y, z)), deg))
+    for (p0, p1, d0), (q0, q1, d1) in zip(cols, cols[1:]):
+        f = bm.faces.new((p0, p1, q1, q0))
+        f.normal_update()
+        c = f.calc_center_median()
+        if f.normal.dot(Vector((0.0, c.y, c.z))) < 0:
+            f.normal_flip()
+        lit = d1 <= a1 + 1e-6
+        for l in f.loops:
+            if not lit:
+                l[uv].uv = black
+                continue
+            d = d0 if l.vert in (p0, p1) else d1
+            tt = (d - a0) / (a1 - a0)
+            left = l.vert.co.x < 0
+            l[uv].uv = uv_of(sx + tt * sw, sy + (sh if left else 0.0))
+    me = finish(bm, "inst_face", "inst_face")
+    s = t["squash"]
+    mount = obj("mount", None, o, (at[0] * ro, -(front - s * r), at[1] * ro))
+    mount.scale = (1.0, s, 1.0)
+    props = {"part": "tape", "role": role, "scale": table_prop(t["scale"]), "no_shadow": True}
+    if t.get("modulo"):
+        props["modulo"] = t["modulo"]
+    props.update(extra or {})
+    return obj("tape_" + name, me, mount, props=props)
+
+
+def index_line(o, ro, x0, x1, y, depth, half=0.03, pointer=None):
+    """A fixed yellow index across (x0..x1, at y, Ro), a pointer from the left (its length)."""
+    polys = [box_pts(x0 * ro, x1 * ro, (y - half) * ro, (y + half) * ro)]
+    if pointer:
+        polys.append([(x0 * ro, (y - pointer * 0.5) * ro), ((x0 + pointer) * ro, y * ro), (x0 * ro, (y + pointer * 0.5) * ro)])
+    obj("inst_face", plates("inst_face", polys, -depth, "inst_face", patch("yellow_patch"), 0.0003), o, props={"no_shadow": True})
+
+
+def counter_drums(o, ro, cells, lo, hi, places, lowest, role, front):
+    """Counter drums in a window (lo..hi, Ro) at the cells' (x centre, width) (white digits),
+    their fronts `front` out of the panel."""
+    half = (hi - lo) / 2
+    r = half / 0.34
+    for (cx, cw), place in zip(cells, places):
+        at = (cx * ro, -(front - r * ro), (lo + hi) / 2 * ro)
+        props = {"part": "drum", "role": role, "place": float(place), "lowest": float(lowest), "no_shadow": True}
+        obj("drum_" + role, drum("inst_face", "white", ro, cw * 0.94, r), o, at, props)
+
+
+def adi(model, x):
+    """An attitude indicator: the ball (squashed towards the panel) in the mask's hole turning
+    with the aircraft's attitude, the bank scale on the mask with its pointer turning with the
+    ball, the fixed orange aircraft, an OFF flag, the pitch trim or caging knob."""
+    o, ro = root(model, x)
+    spec, a = S.MODELS[model], S.ADI[model]
+    half = spec["side"] * spec["d"] / 2
+    cy, gy = a["case"], a["glass"]
+    obj("black", case("black", outline_square(half, 0.004), ro + lip(ro), cy), o)
+    R, hole, s, front = a["ball"] * ro, a["hole"] * ro, a["squash"], a["front"]
+    edge = front - s * (R - math.sqrt(R * R - hole * hole))
+    mask_y = edge + 0.0004
+    prof = [(ro + lip(ro), cy - 0.0002), (ro + lip(ro) - 0.0010, cy + 0.0013), (ro, cy + 0.0008), (ro, mask_y - 0.0002)]
+    obj("black", revolve("black", prof, "black"), o)
+    holes = [[(hole * math.cos(2 * math.pi * i / 48), hole * math.sin(2 * math.pi * i / 48)) for i in range(48)]]
+    if a["flag"]:
+        x0, x1, y0, y1 = a["flag"]
+        holes.append(box_pts(x0 * ro, x1 * ro, y0 * ro, y1 * ro))
+        flag(o, "off", "flag_off", ro, a["flag"], 0.10, margin=0.01, y=-mask_y + 0.0003)
+    rim = outline_round(ro * 1.01, 48)
+    obj("inst_face", holed("inst_face", "inst_face", rim, holes, -mask_y, slot_uvs(model, ro)), o, props={"backlit": True})
+    # The ball: a sphere (headings round, pitch up and down) on its map.
+    bx, by, bw, bh = S.BALL
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    lon, lat = 36, 18
+    rows = []
+    for j in range(lat + 1):
+        pt = 90.0 - 180.0 * j / lat
+        row = []
+        for i in range(lon + 1):
+            hd = 360.0 * i / lon
+            cp, sp = math.cos(math.radians(pt)), math.sin(math.radians(pt))
+            co = Vector((cp * math.sin(math.radians(hd)), -cp * math.cos(math.radians(hd)), sp)) * R
+            row.append((bm.verts.new(co), hd, pt))
+        rows.append(row)
+    for j in range(lat):
+        for i in range(lon):
+            quad = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
+            if j == 0:
+                quad = [rows[j][i], rows[j + 1][i + 1], rows[j + 1][i]]
+            elif j == lat - 1:
+                quad = [rows[j][i], rows[j][i + 1], rows[j + 1][i]]
+            f = bm.faces.new([q[0] for q in quad])
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median()) < 0:
+                f.normal_flip()
+            info = {q[0]: q for q in quad}
+            for l in f.loops:
+                _, hd, pt = info[l.vert]
+                if pt in (90.0, -90.0):
+                    # (A pole: its column's middle.)
+                    hd = (sum(q[1] for q in quad if q[2] not in (90.0, -90.0)) / 2)
+                l[uv].uv = uv_of(bx + bw * hd / 360.0, by + bh * (90.0 - pt) / 180.0)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(abs(v.co.z) - R) < 1e-7], dist=1e-7)
+    me = finish(bm, "inst_face", "inst_face")
+    for p in me.polygons:
+        p.use_smooth = True
+    mount = obj("mount", None, o, (0.0, -(front - s * R), 0.0))
+    mount.scale = (1.0, s, 1.0)
+    obj("ball_attitude", me, mount, props={"part": "ball", "role": "attitude", "no_shadow": True})
+    # The bank pointer: a white triangle at the top of the ball, pointing at the scale.
+    rp0, rp1 = a["hole"] - 0.10, a["hole"] - 0.01
+    depth = front - s * (R - math.sqrt(max(R * R - (rp0 * ro) ** 2, 0.0))) + 0.0005
+    tri = [(-0.045 * ro, rp0 * ro), (0.045 * ro, rp0 * ro), (0.0, rp1 * ro)]
+    obj("needle_roll", plates("inst_face", [tri], 0.0, "inst_face", patch("white_patch"), 0.0003), o, (0.0, -depth, 0.0),
+        {"part": "needle", "role": "roll", "scale": table_prop(S.BANK), "no_shadow": True})
+    # The aircraft: orange wings with their tips turned down, a dot in the middle.
+    w, t = 0.035, 0.065
+    sym = []
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.13, sx * 0.48))
+        sym.append(box_pts(x0 * ro, x1 * ro, -w * ro / 2, w * ro / 2))
+        xi = sx * 0.13
+        sym.append(box_pts(min(xi, xi + sx * w) * ro, max(xi, xi + sx * w) * ro, -t * ro, w * ro / 2 - 0.0001))
+    sym.append(box_pts(-0.025 * ro, 0.025 * ro, -0.025 * ro, 0.025 * ro))
+    obj("inst_face", plates("inst_face", sym, -(front + 0.0007), "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
+    glass(o, ro, gy)
+    c = half - 0.0045
+    for sx, sz in ((-1, 1), (1, 1), (-1, -1)):
+        screw(o, sx * c, sz * c, -cy)
+    obj("rubber", cylinder("rubber", "rubber", 0.0058, -cy + 0.0005, -cy - 0.0095, 16, 0.0004), o, (half - 0.003, 0.0, -half + 0.003))
+    return o
+
+
+def hsi(model, x):
+    """The horizontal situation indicator: the compass card turning against the heading, the
+    bearing pointer and the course arrow (to the waypoint) over it, the range and course
+    counters, the fixed aircraft, the heading and course knobs."""
+    o, ro = root(model, x)
+    spec = S.MODELS[model]
+    half = spec["side"] * spec["d"] / 2
+    obj("black", case("black", outline_square(half, 0.004), ro + lip(ro), S.CASE_Y), o)
+    bezel(o, ro)
+    k = S.HSI_COUNTER
+    lo, hi = k["window"]
+    holes = []
+    for spec_c in S.HSI_COUNTERS.values():
+        xs = spec_c["x"]
+        holes.append((xs[0] - k["w"] / 2, xs[-1] + k["w"] / 2, lo, hi))
+    obj("inst_face", face(model, ro, holes), o, props={"backlit": True})
+    for role, spec_c in S.HSI_COUNTERS.items():
+        cells = [(cx, k["w"]) for cx in spec_c["x"]]
+        counter_drums(o, ro, cells, lo, hi, spec_c["places"], spec_c["places"][-1], role, S.FACE_Y - 0.0003)
+    # The card.
+    r = S.HSI_CARD * ro
+    sx, sy, sw, sh = S.slot_rect("hsi_card")
+    uvs = lambda x, z: uv_of(sx + sw * (0.5 + x / (2 * r)), sy + sh * (0.5 - z / (2 * r)))
+    obj("card_heading", flat("inst_face", outline_round(r, 48), 0.0, "inst_face", uvs), o, (0.0, -S.FACE_Y - 0.0006, 0.0),
+        {"part": "needle", "role": "heading", "scale": table_prop(S.HEADING), "no_shadow": True})
+    # The bearing pointer: a thin white bar with an arrow head, its tail through the centre.
+    bp = [(-0.012, -0.60), (0.012, -0.60), (0.012, 0.47), (0.045, 0.47), (0.0, 0.62), (-0.045, 0.47), (-0.012, 0.47)]
+    obj("needle_bearing", plates("inst_face", [[(a * ro, b * ro) for a, b in bp]], 0.0, "inst_face", patch("white_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y, 0.0),
+        {"part": "needle", "role": "bearing", "scale": table_prop(S.RELATIVE), "park": S.BEARING_PARK, "no_shadow": True})
+    # The course arrow: yellow, its head and tail, the deviation bar in the middle.
+    ca = [
+        [(-0.016, 0.20), (0.016, 0.20), (0.016, 0.40), (0.055, 0.40), (0.0, 0.54), (-0.055, 0.40), (-0.016, 0.40)],
+        box_pts(-0.016, 0.016, -0.52, -0.20),
+        box_pts(-0.014, 0.014, -0.17, 0.17),
+    ]
+    obj("needle_course", plates("inst_face", [[(a * ro, b * ro) for a, b in p] for p in ca], 0.0, "inst_face", patch("yellow_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y - 0.0007, 0.0),
+        {"part": "needle", "role": "course", "scale": table_prop(S.RELATIVE), "no_shadow": True})
+    # The aircraft: orange, fixed over the centre.
+    ac = [box_pts(-0.016, 0.016, -0.13, 0.11), box_pts(-0.12, 0.12, 0.0, 0.035), box_pts(-0.055, 0.055, -0.13, -0.10)]
+    obj("inst_face", plates("inst_face", [[(a * ro, b * ro) for a, b in p] for p in ac], -S.HUB_Y - 0.0006, "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
+    glass(o, ro)
+    c = half - 0.0045
+    for sx_, sz in ((-1, 1), (1, 1)):
+        screw(o, sx_ * c, sz * c, -S.CASE_Y)
+    for sx_ in (-1, 1):
+        obj("rubber", cylinder("rubber", "rubber", 0.0058, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0095, 16, 0.0004), o, (sx_ * (half - 0.003), 0.0, -half + 0.003))
+    return o
+
+
+def drum_tape(model, x):
+    """The F-16-style tape instrument (AOA, VVI): a drum tape behind a tall window, the yellow
+    index across it with its pointer from the left."""
+    o, ro, H = rect_root(model, x)
+    window = (-0.62, 0.62, -2.25, 2.25)
+    rect_body(o, model, ro, H, [window], DEEP)
+    tape_drum(o, S.DRUM_TAPE[model], "value", ro, (0.0, 0.0), DEEP[0] - 0.0004)
+    index_line(o, ro, -0.62, 0.62, 0.0, DEEP[0] + 0.0005, 0.035, pointer=0.40)
+    return o
+
+
+def bar_tape(model, x):
+    """An engine tape instrument (the A-6's, the F-14's): the left and right engines' white bars
+    rising in their windows either side of the scale, the red lines across them."""
+    name, full, step, div, limit = S.ENGINE_TAPES[model]
+    o, ro, H = rect_root(model, x)
+    top, bottom = S.ENGINE_SCALE
+    windows = [(x0, x1, bottom, top) for x0, x1 in S.ENGINE_BARS]
+    rect_body(o, model, ro, H, windows)
+    backing = [box_pts((x0 - 0.04) * ro, (x1 + 0.04) * ro, (bottom - 0.04) * ro, (top + 0.04) * ro) for x0, x1 in S.ENGINE_BARS]
+    obj("inst_face", plates("inst_face", backing, -0.0008, "inst_face", patch("mask")), o)
+    for (x0, x1), role in zip(S.ENGINE_BARS, ("value", "aux")):
+        bar = plates("inst_face", [box_pts(x0 * ro, x1 * ro, 0.0, (top - bottom) * ro)], 0.0, "inst_face", patch("white_patch"))
+        obj("bar_" + role, bar, o, (0.0, -0.0011, bottom * ro), {"part": "bar", "role": role, "scale": table_prop([(0.0, 0.0), (full, 1.0)]), "no_shadow": True})
+    ly = bottom + (top - bottom) * min(limit / full, 1.0)
+    reds = [box_pts(x0 * ro, x1 * ro, (ly - 0.025) * ro, (ly + 0.025) * ro) for x0, x1 in S.ENGINE_BARS]
+    obj("inst_face", plates("inst_face", reds, -S.FACE_Y - 0.0003, "inst_face", patch("red"), 0.0002), o, props={"no_shadow": True})
+    return o
+
+
+def f111(model, x):
+    """The F-111's tape instrument: three drum tapes behind the window, the yellow index line
+    across them, the counters' drums under them."""
+    f = S.F111[model]
+    o, ro, H = rect_root(model, x)
+    top, bottom = S.F111_WINDOW
+    chi, clo = S.F111_COUNTER
+    holes = [(x0, x1, bottom, top) for _, x0, x1, _, _ in f["columns"]]
+    cells = []
+    for c in f["counters"]:
+        cs = S.counter_cells(c)
+        cells.append(cs)
+        holes += [(cx - cw / 2 + 0.012, cx + cw / 2 - 0.012, clo + 0.03, chi - 0.03) for cx, cw in cs]
+    rect_body(o, model, ro, H, holes, DEEP)
+    mid = (top + bottom) / 2
+    for _, x0, x1, strip, role in f["columns"]:
+        tape_drum(o, strip, role, ro, ((x0 + x1) / 2, mid), DEEP[0] - 0.0004)
+    index_line(o, ro, -0.96, 0.96, mid, DEEP[0] + 0.0005, 0.025)
+    for c, cs in zip(f["counters"], cells):
+        _, _, _, places, _, role, _ = c
+        counter_drums(o, ro, cs, clo + 0.03, chi - 0.03, places, places[-1], role, DEEP[0] - 0.0003)
+    return o
+
+
+def pointer_scale(model, x):
+    """A pointer scale (the F-14's): the white pointer sliding down the scale to the value, a
+    hollow one to the second value."""
+    name, top, bottom, step, tick, second = S.POINTER_SCALES[model]
+    o, ro, H = rect_root(model, x)
+    rect_body(o, model, ro, H, [])
+    t0, t1 = S.POINTER_SPAN
+
+    def y_of(v):
+        return H - 2 * H * (t0 + (t1 - t0) * (v - top) / (bottom - top))
+
+    table = sorted([(top, y_of(top) * ro), (bottom, y_of(bottom) * ro)])
+    tip, back, hh = S.POINTER_SHAPE
+    solid = [(tip * ro, 0.0), (back * ro, -hh * ro), (back * ro, hh * ro)]
+    obj("slider_value", plates("inst_face", [solid], 0.0, "inst_face", patch("ink"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y, 0.0),
+        {"part": "slider", "role": "value", "scale": table_prop(table), "no_shadow": True})
+    if second:
+        # The hollow one: three thin bars round the same triangle.
+        pts = [Vector(p) for p in solid]
+        bars = []
+        for i in range(3):
+            a, b = pts[i], pts[(i + 1) % 3]
+            n = Vector((-(b - a).y, (b - a).x)).normalized() * 0.03 * ro
+            bars.append([(a + n).to_tuple(), (b + n).to_tuple(), (b - n).to_tuple(), (a - n).to_tuple()])
+        obj("slider_aux", plates("inst_face", bars, 0.0, "inst_face", patch("ink"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y + 0.0007, 0.0),
+            {"part": "slider", "role": "aux", "scale": table_prop(table), "no_shadow": True})
+    return o
+
+
+def slip(model, x):
+    """The slip tube (the A-6's): the black ball rolling along the tube's arc between the wires."""
+    o, ro, H = rect_root(model, x)
+    rect_body(o, model, ro, H, [])
+    t = S.SLIP_TUBE
+    spec = {"role": "value", "table": S.SLIP_ROLL, "r": t["r"], "size": t["ball"]}
+    ball(o, ro, spec, at=(0.0, t["y"] + t["r"]), y=-S.FACE_Y - 0.4 * t["ball"] * ro)
+    return o
+
+
+def fuel_panel(model, x):
+    """A fuel quantity panel: the total's needle on its dial, the total's and the bingo fuel's
+    counter drums, the bingo setting knob."""
+    o, ro, H = rect_root(model, x)
+    L = S.FUEL_PANEL_LAYOUT
+    u = 2 * H / 30
+    counters = S.fuel_counters(model)
+    holes = []
+    for role, cx, cyc, cell, ht in counters:
+        x0 = cx - 2.5 * cell
+        holes.append((x0 + 0.01, x0 + 3 * cell - 0.005, cyc - ht * 0.42, cyc + ht * 0.42))
+    rect_body(o, model, ro, H, holes)
+    for (role, cx, cyc, cell, ht), (x0, x1, lo, hi) in zip(counters, holes):
+        cells = [(cx - 2.5 * cell + cell * (i + 0.5), cell) for i in range(3)]
+        counter_drums(o, ro, cells, lo, hi, [10000, 1000, 100], 100, role, S.FACE_Y - 0.0003)
+    cy, R = H - L["dial"] * u, L["radius"] * u
+    needle(o, "value", ro * R, mirrored(S.NEEDLES["gauge"]), S.FUEL_PANEL, at=(0.0, cy / R), name="needle_value")
+    obj("black", cylinder("black", "black", 0.08 * R * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y, 16), o, (0.0, 0.0, cy * ro), props={"no_shadow": True})
+    hw, hh = ro, H * ro
+    for sx, sz in ((-1, 1), (1, 1), (-1, -1)):
+        screw(o, sx * (hw - 0.0035), sz * (hh - 0.0035), -S.CASE_Y, 0.0016)
+    obj("rubber", cylinder("rubber", "rubber", 0.0045, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.008, 16, 0.0004), o, (hw - 0.0045, 0.0, -hh + 0.0045))
+    return o
+
+
 x = 0.0
 for model, spec in S.MODELS.items():
-    {"alt": altimeter, "radalt": radalt, "dial": scale_dial}[spec["kind"]](model, x)
+    builders = {
+        "alt": altimeter,
+        "radalt": radalt,
+        "dial": scale_dial,
+        "adi": adi,
+        "hsi": hsi,
+        "drum_tape": drum_tape,
+        "bar_tape": bar_tape,
+        "f111": f111,
+        "pointer_scale": pointer_scale,
+        "slip": slip,
+        "fuel_panel": fuel_panel,
+    }
+    builders[spec["kind"]](model, x)
     x += 0.12
 
 bpy.ops.wm.save_as_mainfile(filepath=out)

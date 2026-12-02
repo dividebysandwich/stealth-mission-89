@@ -484,6 +484,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
@@ -496,6 +497,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
@@ -1601,6 +1603,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       -30.0,

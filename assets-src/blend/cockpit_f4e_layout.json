@@ -706,6 +706,7 @@
     },
     {
       "control": null,
+      "instrument": "adi_stby",
       "key": "Item(Dial(StbyAttitude))",
       "kind": null,
       "rect": [
@@ -718,6 +719,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_panel",
       "key": "Item(Dial(FuelQuantity))",
       "kind": null,
       "rect": [
@@ -1387,6 +1389,10 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -50.0,

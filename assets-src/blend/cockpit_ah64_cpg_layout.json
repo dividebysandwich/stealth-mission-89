@@ -1526,6 +1526,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       1870.0,

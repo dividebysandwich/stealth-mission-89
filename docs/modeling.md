@@ -858,24 +858,35 @@ by `export.sh` once its name (`cockpit_*`) is added to the script's default list
 
 ### Analog instruments
 
-Every round needle instrument (altimeters, radar altimeters, airspeed and Mach, vertical
-velocity, angle of attack, G meter, clock, turn and slip, engine gauges, fuel quantity) is a
-3D instrument from one shared library, `assets/models/instruments.glb`: a case standing out of
-the panel, a bezel round a bore, the dial face at the bottom of it, needles above the face,
-counter drums and flags behind windows in the face, and a cover glass. A cockpit only places
-them **by reference**: an Empty with the custom properties
+Every analog instrument is a 3D instrument from one shared library,
+`assets/models/instruments.glb`: the round needle instruments (altimeters, radar altimeters,
+airspeed and Mach, vertical velocity, angle of attack, G meter, clock, turn and slip, engine
+gauges, fuel quantity), the attitude indicators (a ball turning with the aircraft) and the
+HSI (a compass card), the tapes (the F-16-style angle of attack and vertical velocity drums,
+the A-6's and F-14's engine bars, the F-111's tape instruments), the F-14's pointer scales,
+the A-6's slip tube and the fuel quantity panels. Each is a case standing out of the panel, a
+bezel round a bore (round or rectangular), the face at the bottom of it, needles, cards,
+pointers and bars above the face, counter and tape drums and flags behind windows in the face,
+and a cover glass. A cockpit only places them **by reference**: an Empty with the custom
+properties
 
 | Property | Type | Meaning |
 |---|---|---|
 | `instrument` | string | The library model's name, e.g. `alt_aau34`, `asi_mach`, `eng_temp`. |
-| `atlas_face` | string | The dial's face key (`Item(Dial(Altimeter))`): which value drives it. |
+| `atlas_face` | string | The dial's face key (`Item(Dial(Altimeter))`): which value drives it; `Screen(Adi)` or `Screen(Hsi)` in the attitude indicator's or the HSI's place. |
 
 Its local axes are a face's (the dial faces −Y, up the panel +Z), its origin the instrument's
-centre on the panel, and its scale makes the model's dial the face's size. The game spawns the
-library model's parts under it and turns its needles and drums. The generated cockpits do this
-for every layout face with an `instrument` (`tools/models/instrument_ref.py`, which also shrinks
-an instrument where its neighbours leave too little room for its case); a hand-made cockpit can
-place one the same way, and can place a second copy of a face (a copilot's instruments).
+centre on the panel, and its scale makes the model's dial the face's size (a rectangular
+model's case the largest that fits the face's rectangle). The game spawns the library model's
+parts under it and moves them: their `part` property says how (`needle` turns about the face's
+normal, `drum` is a counter's digit drum, `tape` a tape drum turning to its scale, `flag`
+slides out of sight, `slider` slides up the face, `bar` rises from its foot, `ball` turns with
+the aircraft's attitude) and `role` what they show. The generated cockpits do this for every
+layout face with an `instrument`, and for the layout's `screen_instruments` (the attitude
+indicator and the HSI where they are library instruments, in place of the `adi` and `hsi`
+screens) (`tools/models/instrument_ref.py`, which also shrinks a round instrument where its
+neighbours leave too little room for its case); a hand-made cockpit can place one the same way,
+and can place a second copy of a face (a copilot's instruments).
 
 Which real instrument each aircraft carries is `model_for` in
 `src/cockpit3d/instruments.rs`. The library is built from `tools/models/instrument_spec.py`
@@ -893,7 +904,9 @@ Which real instrument each aircraft carries is `model_for` in
 
 A new instrument: add it to `MODELS` (and `DIALS` for a scale dial) in the spec, rebuild the
 texture and the library, map its dial in `model_for`, then `UPDATE_LAYOUT=1 cargo test --lib
-layout_files` and rebuild the cockpits. The classic F-117A panel keeps its flat picture.
+layout_files` and rebuild the cockpits. The classic F-117A panel keeps its flat picture; the
+F-117A's engine counters, and the screens that are displays (the F-22A's, the transports', the
+Tornado pilot's and the RAH-66's attitude displays) stay drawn.
 
 ---
 

@@ -122,6 +122,7 @@
     },
     {
       "control": null,
+      "instrument": "f111_speed",
       "key": "Item(Dial(SpeedTapes))",
       "kind": null,
       "rect": [
@@ -134,6 +135,7 @@
     },
     {
       "control": null,
+      "instrument": "f111_alt",
       "key": "Item(Dial(AltTapes))",
       "kind": null,
       "rect": [
@@ -1583,6 +1585,10 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -402.0,

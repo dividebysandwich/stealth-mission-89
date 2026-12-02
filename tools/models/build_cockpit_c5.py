@@ -516,7 +516,7 @@ def face(key, r, offset, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", rect_point(r, offset), rotation(x + w / 2), props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
+        o.scale = instrument_ref.scale3(model, w, h, key)
         return
     if round:
         bezel(r, offset)
@@ -546,6 +546,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None):
     """A display over the rectangle r: a quad, a dark one (`behind`) just behind it."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rotation(r[0] + r[2] / 2)
     x, y, w, h = r
     mesh_object(mat, quad_mesh(mat, w / 1000, h / 1000, mat), rect_point(r, offset), rot, props={"no_shadow": True})
@@ -816,7 +819,7 @@ for k in range(5):
 for f in layout["faces"]:
     if f["control"] is None:
         face(f["key"], f["rect"], PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)
     elif f["kind"] == "osb":

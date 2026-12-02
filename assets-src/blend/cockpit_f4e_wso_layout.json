@@ -406,6 +406,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_antenna",
       "key": "Item(Dial(AntennaEl))",
       "kind": null,
       "rect": [
@@ -850,6 +851,10 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -130.0,

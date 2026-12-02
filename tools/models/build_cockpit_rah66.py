@@ -366,7 +366,7 @@ def face(key, r, offset, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
+        o.scale = instrument_ref.scale3(model, w, h, key)
         return
     if round:
         bezel(r, offset)
@@ -396,6 +396,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, or a disc in a bezel (the round instruments)."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     x, y, w, h = r
     rot = rect_rotation(r)
     if round:

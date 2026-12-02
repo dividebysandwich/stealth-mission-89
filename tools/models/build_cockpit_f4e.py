@@ -588,7 +588,7 @@ def face(key, r, offset, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", rect_point(r, offset), PANEL.rot, props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
+        o.scale = instrument_ref.scale3(model, w, h, key)
         return
     if round:
         bezel(r, offset)
@@ -1193,6 +1193,9 @@ def circle(rad):
 def tube_screen(mat, r, offset, bulge, lip=0.005, height=0.012):
     """A round tube (the attitude indicator's ball, the radar warning scope): its domed face
     (its middle `bulge` m out) in a bezel standing `height` out of the panel, a rim round it."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     bezel(r, offset, height, lip)
     rad = min(r[2], r[3]) / 2000
     mesh_object(mat, tube_mesh(mat, rad, rad, mat, bulge), rect_point(r, offset + height + 0.0006), PANEL.rot, props={"no_shadow": True})
@@ -1202,6 +1205,9 @@ def tube_screen(mat, r, offset, bulge, lip=0.005, height=0.012):
 
 def round_screen(mat, r, offset, lip=0.004, height=0.010):
     """A flat round instrument under its glass (the HSI): a disc in a bezel."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     bezel(r, offset, height, lip)
     rad = min(r[2], r[3]) / 2000
     mesh_object(mat, disc_mesh(mat, rad, mat, n=40), rect_point(r, offset + height + 0.0005), PANEL.rot, props={"no_shadow": True})
@@ -1315,7 +1321,7 @@ for f in layout["faces"]:
             x, y, w, h = r
             frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), off - 0.001, off + 0.002)
         face(key, r, off + 0.0005, f["round"])
-        if key.startswith("Item(Dial(") and not f["round"]:
+        if key.startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             # The fuel quantity's and the antenna elevation's black window frames.
             x, y, w, h = r
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)

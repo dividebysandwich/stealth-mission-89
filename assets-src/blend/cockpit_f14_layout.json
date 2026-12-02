@@ -314,6 +314,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_aoa",
       "key": "Item(Dial(AoaTape))",
       "kind": null,
       "rect": [
@@ -326,6 +327,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_sweep",
       "key": "Item(Dial(Sweep))",
       "kind": null,
       "rect": [
@@ -655,6 +657,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_rpm",
       "key": "Item(Dial(TapeRpm))",
       "kind": null,
       "rect": [
@@ -667,6 +670,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_egt",
       "key": "Item(Dial(TapeEgt))",
       "kind": null,
       "rect": [
@@ -679,6 +683,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_flow",
       "key": "Item(Dial(TapeFlow))",
       "kind": null,
       "rect": [
@@ -787,6 +792,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_panel",
       "key": "Item(Dial(FuelQuantity))",
       "kind": null,
       "rect": [
@@ -1627,6 +1633,10 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       124.0,
