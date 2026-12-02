@@ -49,7 +49,7 @@ ALT_FIGURE_EDGE = 0.72
 # The barometric setting's four small drums (x centres), their window, radius and strip.
 BARO_X = [0.175, 0.270, 0.365, 0.460]
 BARO_W = 0.088
-BARO_WINDOW = (-0.385, -0.265)
+BARO_WINDOW = (-0.38, -0.27)
 BARO_R = 0.18
 # STBY flag window (x0, x1, y0, y1) and how far the flag slides out of it (Ro, down; up for
 # the STBY flag, the counter's windows are under it).

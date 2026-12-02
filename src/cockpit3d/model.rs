@@ -321,7 +321,12 @@ impl<'a> Spawner<'a> {
                     merged.add(m, &p.at);
                 }
             }
-            merged.tessellate(|a, b, c| bake::edge_for(&self.spills, a, b, c));
+            // (Not the instruments' faces and glass: they glow themselves at night, and the
+            // spill's source is their own middle.)
+            let material = self.still[parts[0]].material.id();
+            if material != self.mats.inst_face.id() && material != self.mats.inst_glass.id() {
+                merged.tessellate(|a, b, c| bake::edge_for(&self.spills, a, b, c));
+            }
             let baked = bake::bake(&merged.positions, &merged.normals, &self.lamps, &self.spills);
             let (l, a) = bake::lamp_sum(&merged.positions, &merged.indices, &baked);
             (lit, area) = (lit + l, area + a);

@@ -37,9 +37,11 @@ for m in list(bpy.data.meshes):
 for m in list(bpy.data.materials):
     bpy.data.materials.remove(m)
 
-# Round parts' segments: the bezel and bore smooth (they are seen close), drums 4 a digit.
-ROUND = 64
-DRUM_SEGS = 40
+# Round parts' segments (low: a cockpit holds many instruments, the Steam Frame draws them):
+# the bezel, bore, face and glass; a turning drum's, 2 a digit; a still drum's arc's.
+ROUND = 32
+DRUM_SEGS = 20
+STILL_DRUM_SEGS = 4
 
 
 def material(name, colour, rough=0.8, metal=0.0, alpha=1.0):
@@ -257,21 +259,25 @@ def patch(name):
     return lambda x, z: u
 
 
-def drum(name, strip, ro, width, radius, mat="inst_face"):
+def drum(name, strip, ro, width, radius, mat="inst_face", digit=None):
     """A counter drum about the x axis, centred on the origin: its side shows the strip's ten
     cells, cell d centred d * 36 degrees down from the front (-y) (turning the drum by -d * 36
-    degrees about +x brings digit d to the front), the ends dark."""
+    degrees about +x brings digit d to the front). Open ended: the face hides its ends. A still
+    drum (`digit`) is only the arc round that digit's cell, all its window shows."""
     sx, sy, sw, sh = S.STRIPS[strip]
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new()
     hw = width * ro / 2
     r = radius * ro
     cols = []
-    for i in range(DRUM_SEGS + 1):
-        # Angle down from the front, from half a cell above cell 0's centre.
-        a = math.radians(-18.0 + 360.0 * i / DRUM_SEGS)
+    # Angle down from the front, from half a cell above cell 0's centre (a still drum's: its
+    # digit's cell; its window is no taller).
+    a0, sweep, segs = (-18.0, 360.0, DRUM_SEGS) if digit is None else (36.0 * digit - 18.0, 36.0, STILL_DRUM_SEGS)
+    for i in range(segs + 1):
+        deg = a0 + sweep * i / segs
+        a = math.radians(deg)
         y, z = -r * math.cos(a), -r * math.sin(a)
-        cols.append((bm.verts.new((-hw, y, z)), bm.verts.new((hw, y, z)), i / DRUM_SEGS))
+        cols.append((bm.verts.new((-hw, y, z)), bm.verts.new((hw, y, z)), (deg + 18.0) / 360.0))
     for (a0, a1, t0), (b0, b1, t1) in zip(cols, cols[1:]):
         f = bm.faces.new((a0, a1, b1, b0))
         f.normal_update()
@@ -284,24 +290,6 @@ def drum(name, strip, ro, width, radius, mat="inst_face"):
             l[uv].uv = uv_of(u, sy + t * sh)
     me = finish(bm, name, mat)
     return me
-
-
-def end_caps(ro, width, radius):
-    """A drum's two dark end discs."""
-    bm = bmesh.new()
-    hw = width * ro / 2 - 0.0001
-    r = radius * ro * 0.98
-    for x, sign in ((-hw, -1.0), (hw, 1.0)):
-        vs = [bm.verts.new((x, r * math.cos(2 * math.pi * i / 20), r * math.sin(2 * math.pi * i / 20))) for i in range(20)]
-        f = bm.faces.new(vs)
-        f.normal_update()
-        if f.normal.x * sign < 0:
-            f.normal_flip()
-    uv = bm.loops.layers.uv.new()
-    for f in bm.faces:
-        for l in f.loops:
-            l[uv].uv = (0.0, 0.0)
-    return finish(bm, "dark", "dark")
 
 
 def cylinder(name, mat, r, y0, y1, segs=24, knurl=0.0):
@@ -331,7 +319,7 @@ def cylinder(name, mat, r, y0, y1, segs=24, knurl=0.0):
 
 def screw(parent, x, z, y, r=0.0021):
     """A slotted screw head on a surface at y (facing -y)."""
-    obj("metal", cylinder("metal", "metal", r, y + 0.0002, y - 0.0007, 12), parent, (x, 0.0, z))
+    obj("metal", cylinder("metal", "metal", r, y + 0.0002, y - 0.0007, 8), parent, (x, 0.0, z))
     slot = flat("black", [(-r * 0.9, -0.00025), (r * 0.9, -0.00025), (r * 0.9, 0.00025), (-r * 0.9, 0.00025)], y - 0.00072, "black", patch("hub"))
     o = obj("black", slot, parent, (x, 0.0, z))
     o.rotation_euler = (0.0, math.radians(35.0 + 70.0 * (x > 0) + 20.0 * (z > 0)), 0.0)
@@ -357,10 +345,8 @@ def bezel(parent, ro, lip=0.0035):
     """The bezel ring standing out of the case's front, and the bore down to the face."""
     prof = [
         (ro + lip, S.CASE_Y - 0.0002),
-        (ro + lip - 0.0004, S.BEZEL_Y - 0.0004),
-        (ro + lip - 0.0012, S.BEZEL_Y),
-        (ro + 0.0008, S.BEZEL_Y),
-        (ro, S.BEZEL_Y - 0.0006),
+        (ro + lip - 0.0010, S.BEZEL_Y),
+        (ro, S.BEZEL_Y - 0.0005),
         (ro, S.FACE_Y - 0.0002),
     ]
     obj("black", revolve("black", prof, "black"), parent)
@@ -373,7 +359,7 @@ def glass(parent, ro):
 
 
 def hub(parent, ro, radius, mat="black"):
-    obj(mat, cylinder(mat, mat, radius * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y, 32), parent, props={"no_shadow": True})
+    obj(mat, cylinder(mat, mat, radius * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y, 16), parent, props={"no_shadow": True})
 
 
 def flag(parent, role, strip, ro, window, slide, margin=0.02):
@@ -417,15 +403,13 @@ def altimeter(model, x):
     obj("inst_face", face(model, ro, holes), o, props={"backlit": True})
     for role, dx, w, lo, hi, r, strip in S.ALT_DRUMS:
         at = (dx * ro, -S.FACE_Y + r * ro + 0.0003, (lo + hi) / 2 * ro)
-        d = obj("drum_" + role, drum("inst_face", strip, ro, w * 0.96, r), o, at, {"part": "drum", "role": role, "no_shadow": True})
-        obj("dark", end_caps(ro, w * 0.96, r), d)
+        obj("drum_" + role, drum("inst_face", strip, ro, w * 1.1, r), o, at, {"part": "drum", "role": role, "no_shadow": True})
     # The barometric setting: still drums set to the model's standard setting.
     zc = sum(S.BARO_WINDOW) / 2 * ro
     for dx, digit in zip(S.BARO_X, spec["baro"]):
         at = (dx * ro, -S.FACE_Y + S.BARO_R * ro + 0.0003, zc)
-        d = obj("inst_face", drum("inst_face", "baro", ro, S.BARO_W * 0.94, S.BARO_R), o, at)
+        d = obj("inst_face", drum("inst_face", "baro", ro, S.BARO_W * 0.94, S.BARO_R, digit=int(digit)), o, at)
         d.rotation_euler = (math.radians(-36.0 * int(digit)), 0.0, 0.0)
-        obj("dark", end_caps(ro, S.BARO_W * 0.94, S.BARO_R), d)
     flag(o, "stby", "flag_stby", ro, S.STBY_WINDOW, S.STBY_SLIDE)
     # The pointer: a thin shaft out to a long pointed blade, a short tail.
     needle(o, "alt_100", ro, mirrored([(-0.13, 0.0), (-0.13, 0.016), (0.40, 0.0115), (0.47, 0.03), (0.70, 0.026), (0.86, 0.0)]))
@@ -436,9 +420,8 @@ def altimeter(model, x):
     c = half - 0.0045
     for sx, sz in ((-1, 1), (1, 1), (1, -1)):
         screw(o, sx * c, sz * c, -S.CASE_Y)
-    obj("rubber", cylinder("rubber", "rubber", 0.0058, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0105, 28, 0.0004), o, (-half + 0.003, 0.0, -half + 0.003))
-    obj("dark", cylinder("dark", "dark", 0.0062, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0025, 28), o, (-half + 0.003, 0.0, -half + 0.003))
-    obj("dark", cylinder("dark", "dark", 0.0028, -S.CASE_Y + 0.0002, -S.CASE_Y - 0.003, 16), o, (half - 0.0075, 0.0, -half + 0.0075))
+    obj("rubber", cylinder("rubber", "rubber", 0.0058, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0105, 16, 0.0004), o, (-half + 0.003, 0.0, -half + 0.003))
+    obj("dark", cylinder("dark", "dark", 0.0028, -S.CASE_Y + 0.0002, -S.CASE_Y - 0.003, 8), o, (half - 0.0075, 0.0, -half + 0.0075))
     lever = flat("black", [(-0.0018, 0.0), (0.0018, 0.0), (0.0013, 0.012), (-0.0013, 0.012)], 0.0, "black", patch("hub"), 0.0025)
     lv = obj("black", lever, o, (half - 0.0075, -S.CASE_Y - 0.0035, -half + 0.0075))
     lv.rotation_euler = (0.0, math.radians(150.0), 0.0)
@@ -477,7 +460,7 @@ def radalt(model, x):
     c = (half - half * 0.42 / 2) * 0.97
     for sx, sz in ((-1, 1), (1, 1), (1, -1)):
         screw(o, sx * c * 0.92, sz * c * 0.92, -S.CASE_Y)
-    obj("rubber", cylinder("rubber", "rubber", 0.0062, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0115, 28, 0.0004), o, (-c * 0.9, 0.0, -c * 0.9))
+    obj("rubber", cylinder("rubber", "rubber", 0.0062, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0115, 16, 0.0004), o, (-c * 0.9, 0.0, -c * 0.9))
     return o
 
 
