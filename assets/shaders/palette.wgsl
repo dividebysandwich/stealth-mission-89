@@ -886,6 +886,8 @@ fn cloud_noise(world: vec3<f32>, dist: f32) -> f32 {
     var cell = NOISE_CELL;
     for (var o = 0u; o < NOISE_OCTAVES; o++) {
         let fade = 1.0 - smoothstep(cell * 15.0, cell * 40.0, dist);
+        // The finer octaves fade out nearer still: none of them is seen from here.
+        if (fade <= 0.0) { break; }
         sum += amp * fade * perlin(p / cell, i32(NOISE_PERIOD / cell));
         amp *= 0.5;
         cell *= 0.5;
