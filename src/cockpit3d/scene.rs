@@ -166,6 +166,10 @@ impl SceneCockpits<'_> {
         );
         spawner.tc_wide = tc.clone();
         spawner.occlusion = self.settings.effects.cockpit_occlusion;
+        // In the browser it would hold the page for most of a second at the scene's cut (one
+        // thread): it comes over the scene's first frames (`SM89_DEFER_OCCLUSION` elsewhere).
+        spawner.defer_occlusion =
+            cfg!(target_arch = "wasm32") || std::env::var_os("SM89_DEFER_OCCLUSION").is_some();
         spawner.spawn(commands, &self.assets, &file, root);
         Some(root)
     }

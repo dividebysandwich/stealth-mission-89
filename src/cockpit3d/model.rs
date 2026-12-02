@@ -193,6 +193,8 @@ pub(super) struct Spawner<'a> {
     spills: Vec<bake::Spill>,
     /// Bake the sky occlusion (`Effects::cockpit_occlusion`, `super::occlusion`).
     pub occlusion: bool,
+    /// Bake it over the next frames (`occlusion::Pending`) unless it is kept from before.
+    pub defer_occlusion: bool,
     /// The analog instruments' library (`super::instruments`).
     pub library: Option<Handle<Gltf>>,
     /// The dial of the instrument whose parts are being spawned.
@@ -237,6 +239,7 @@ impl<'a> Spawner<'a> {
             tc_image,
             tc_wide: None,
             occlusion: false,
+            defer_occlusion: false,
             library: None,
             instancing: None,
             classic_hud,
@@ -339,57 +342,50 @@ impl<'a> Spawner<'a> {
             self.spills.len()
         );
         // The sky occlusion: how much of the sky the cockpit's parts leave each vertex, against
-        // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha).
+        // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha). Kept from
+        // the cockpit's last spawn, else made now, or (`defer_occlusion`) over the next frames.
+        // (The groups in the order of their parts, for the same key each spawn.)
+        built.sort_by_key(|(parts, _, _)| parts[0]);
+        let mut pending = None;
         let visible: Vec<Option<Vec<f32>>> = if self.occlusion {
-            let started = web_time::Instant::now();
-            let tris = built
-                .iter()
-                .flat_map(|(_, m, _)| {
-                    let tris = m.indices.as_chunks::<3>().0.iter();
-                    tris.map(|t| t.map(|i| Vec3::from(m.positions[i as usize])))
-                })
-                .collect::<Vec<[Vec3; 3]>>();
-            let n = tris.len();
-            let bvh = occlusion::Bvh::new(tris);
             let opaque = |parts: &[usize]| {
                 self.materials
                     .get(&self.still[parts[0]].material)
                     .is_some_and(|m| m.base.alpha_mode == AlphaMode::Opaque)
             };
-            let visible: Vec<Option<Vec<f32>>> = built
+            let groups = built
                 .iter()
-                .map(|(parts, m, _)| {
-                    opaque(parts).then(|| occlusion::sky_visibility(&bvh, &m.positions, &m.normals))
+                .map(|(parts, m, _)| occlusion::Group {
+                    positions: m.positions.clone(),
+                    normals: m.normals.clone(),
+                    indices: m.indices.clone(),
+                    opaque: opaque(parts),
                 })
                 .collect();
-            let (sum, area) = built.iter().zip(&visible).fold((0.0, 0.0), |acc, ((_, m, _), v)| {
-                let Some(v) = v else { return acc };
-                let (s, a) = occlusion::visible_sum(&m.positions, &m.indices, v);
-                (acc.0 + s, acc.1 + a)
-            });
-            let mean = if area > 0.0 { sum / area } else { 1.0 };
-            debug!(
-                "cockpit: sky occlusion over {n} triangles in {:.0} ms, mean {mean:.2}",
-                started.elapsed().as_secs_f32() * 1000.0
-            );
-            visible
-                .into_iter()
-                .map(|v| {
-                    v.map(|v| {
-                        v.into_iter()
-                            .map(|x| {
-                                (x / mean.max(0.05))
-                                    .clamp(occlusion::VISIBLE_MIN, occlusion::VISIBLE_MAX)
-                            })
-                            .collect()
-                    })
-                })
-                .collect()
+            let job = occlusion::Job::new(groups);
+            match job.cached() {
+                Some(v) => v,
+                None if self.defer_occlusion => {
+                    let even = job.even();
+                    pending = Some(job);
+                    even
+                }
+                None => {
+                    let started = web_time::Instant::now();
+                    let v = job.run();
+                    debug!(
+                        "cockpit: sky occlusion in {:.0} ms",
+                        started.elapsed().as_secs_f32() * 1000.0
+                    );
+                    v
+                }
+            }
         } else {
             built.iter().map(|_| None).collect()
         };
         // The lamps' light about as bright over the cockpit as the even flood light was.
         let scale = if lit > 0.0 { area / lit } else { 1.0 };
+        let mut handles = Vec::new();
         for ((parts, merged, mut baked), visible) in built.into_iter().zip(visible) {
             for b in &mut baked {
                 b[0] = (b[0] * scale).min(bake::LAMP_MAX);
@@ -400,8 +396,7 @@ impl<'a> Spawner<'a> {
             // the vertex colour, white leaves it, and an opaque material's alpha is set to 1
             // after (cockpit.wgsl reads it before).
             if let Some(v) = visible {
-                let colours: Vec<[f32; 4]> = v.into_iter().map(|a| [1.0, 1.0, 1.0, a]).collect();
-                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, occlusion::colours(v));
             }
             // Bevy's standard material reads the first UVs wherever there are second ones.
             if mesh.attribute(Mesh::ATTRIBUTE_UV_0).is_none() {
@@ -410,9 +405,11 @@ impl<'a> Spawner<'a> {
                     vec![[0.0f32; 2]; mesh.count_vertices()],
                 );
             }
+            let handle = self.meshes.add(mesh);
+            handles.push(handle.clone());
             let e = commands
                 .spawn((
-                    Mesh3d(self.meshes.add(mesh)),
+                    Mesh3d(handle),
                     MeshMaterial3d(first.material),
                     Transform::IDENTITY,
                     Visibility::default(),
@@ -428,6 +425,9 @@ impl<'a> Spawner<'a> {
                 let undrawn = RenderLayers::layer(crate::camera::UNDRAWN_LAYER);
                 commands.entity(self.still[i].entity).insert(Propagate(undrawn));
             }
+        }
+        if let Some(job) = pending {
+            commands.entity(root).insert(occlusion::Pending { job, meshes: handles });
         }
     }
 

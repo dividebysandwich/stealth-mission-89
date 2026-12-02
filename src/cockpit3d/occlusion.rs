@@ -157,20 +157,20 @@ fn directions() -> [Vec3; RAYS] {
     })
 }
 
+/// The share of the sky seen from a vertex at `p` facing `n` past the cockpit's parts (1 where
+/// it has no normal).
+fn vertex(bvh: &Bvh, dirs: &[Vec3; RAYS], p: [f32; 3], n: Option<[f32; 3]>) -> f32 {
+    let Some(n) = n.map(Vec3::from).filter(|n| *n != Vec3::ZERO) else { return 1.0 };
+    let (tx, ty) = n.any_orthonormal_pair();
+    let o = Vec3::from(p) + n * LIFT;
+    let open = dirs.iter().filter(|d| !bvh.hit(o, tx * d.x + ty * d.y + n * d.z, REACH));
+    open.count() as f32 / RAYS as f32
+}
+
 /// The share of the sky each vertex sees past the cockpit's parts (1 where it has no normal).
 pub fn sky_visibility(bvh: &Bvh, positions: &[[f32; 3]], normals: &[[f32; 3]]) -> Vec<f32> {
     let dirs = directions();
-    let one = |i: usize| {
-        let Some(&n) = normals.get(i) else { return 1.0 };
-        let n = Vec3::from(n);
-        if n == Vec3::ZERO {
-            return 1.0;
-        }
-        let (tx, ty) = n.any_orthonormal_pair();
-        let o = Vec3::from(positions[i]) + n * LIFT;
-        let open = dirs.iter().filter(|d| !bvh.hit(o, tx * d.x + ty * d.y + n * d.z, REACH));
-        open.count() as f32 / RAYS as f32
-    };
+    let one = |i: usize| vertex(bvh, &dirs, positions[i], normals.get(i).copied());
     let mut out = vec![1.0; positions.len()];
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -192,6 +192,173 @@ pub fn sky_visibility(bvh: &Bvh, positions: &[[f32; 3]], normals: &[[f32; 3]]) -
         *v = one(i);
     }
     out
+}
+
+/// A merged mesh of the cockpit's still parts.
+pub struct Group {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub indices: Vec<u32>,
+    /// It is opaque: it gets the occlusion (the others only shade).
+    pub opaque: bool,
+}
+
+/// The visibility of each group's vertices against the cockpit's mean (None: not opaque).
+pub type Visible = Vec<Option<Vec<f32>>>;
+
+/// The sky occlusion of a cockpit's merged parts, all at once (`run`) or a few milliseconds a
+/// frame (`step`: in the browser, where it runs on the page's one thread and takes about a
+/// second). Results are kept (`cached`): the same cockpit again costs nothing.
+#[derive(Default)]
+pub struct Job {
+    groups: Vec<Group>,
+    key: u64,
+    /// Made at the first step.
+    bvh: Option<Bvh>,
+    out: Vec<Option<Vec<f32>>>,
+    /// The group and vertex next.
+    at: (usize, usize),
+}
+
+/// Cockpits' occlusion kept, by `Job::key`.
+static KEPT: std::sync::Mutex<Vec<(u64, Visible)>> = std::sync::Mutex::new(Vec::new());
+/// Kept at most (a cockpit's is some 100 kB).
+const KEPT_MAX: usize = 24;
+
+impl Job {
+    pub fn new(groups: Vec<Group>) -> Self {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        for g in &groups {
+            g.opaque.hash(&mut h);
+            g.indices.hash(&mut h);
+            for p in g.positions.iter().chain(&g.normals) {
+                p.map(f32::to_bits).hash(&mut h);
+            }
+        }
+        let out = groups.iter().map(|g| g.opaque.then(|| vec![1.0; g.positions.len()])).collect();
+        Self { key: h.finish(), groups, bvh: None, out, at: (0, 0) }
+    }
+
+    /// This cockpit's occlusion, if it was made before.
+    pub fn cached(&self) -> Option<Visible> {
+        let kept = KEPT.lock().ok()?;
+        kept.iter().find(|(k, _)| *k == self.key).map(|(_, v)| v.clone())
+    }
+
+    /// Every vertex lit by the sky alike (where the occlusion is still being made).
+    pub fn even(&self) -> Visible {
+        self.out.clone()
+    }
+
+    fn bvh(&mut self) -> &Bvh {
+        self.bvh.get_or_insert_with(|| {
+            let tris = self.groups.iter().flat_map(|g| {
+                let tris = g.indices.as_chunks::<3>().0.iter();
+                tris.map(|t| t.map(|i| Vec3::from(g.positions[i as usize])))
+            });
+            Bvh::new(tris.collect())
+        })
+    }
+
+    /// The whole occlusion now.
+    pub fn run(mut self) -> Visible {
+        self.bvh();
+        let bvh = self.bvh.as_ref().expect("made");
+        for (g, out) in self.groups.iter().zip(&mut self.out) {
+            if let Some(out) = out {
+                *out = sky_visibility(bvh, &g.positions, &g.normals);
+            }
+        }
+        self.finish()
+    }
+
+    /// Works on it for about `budget`: the occlusion once it is done.
+    pub fn step(&mut self, budget: std::time::Duration) -> Option<Visible> {
+        let start = web_time::Instant::now();
+        let dirs = directions();
+        self.bvh();
+        let bvh = self.bvh.as_ref().expect("made");
+        while let Some(g) = self.groups.get(self.at.0) {
+            let Some(out) = self.out[self.at.0].as_mut() else {
+                self.at = (self.at.0 + 1, 0);
+                continue;
+            };
+            let end = (self.at.1 + 64).min(g.positions.len());
+            for i in self.at.1..end {
+                out[i] = vertex(bvh, &dirs, g.positions[i], g.normals.get(i).copied());
+            }
+            self.at.1 = end;
+            if end == g.positions.len() {
+                self.at = (self.at.0 + 1, 0);
+            }
+            if start.elapsed() >= budget {
+                break;
+            }
+        }
+        (self.at.0 >= self.groups.len()).then(|| std::mem::take(self).finish())
+    }
+
+    /// The visibility against the cockpit's mean (area weighted, on the opaque parts), kept.
+    fn finish(self) -> Visible {
+        let (sum, area) = self.groups.iter().zip(&self.out).fold((0.0, 0.0), |acc, (g, v)| {
+            let Some(v) = v else { return acc };
+            let (s, a) = visible_sum(&g.positions, &g.indices, v);
+            (acc.0 + s, acc.1 + a)
+        });
+        let mean = if area > 0.0 { sum / area } else { 1.0 };
+        debug!("cockpit: sky occlusion mean {mean:.2}");
+        let visible: Visible = self
+            .out
+            .into_iter()
+            .map(|v| {
+                let scale = |x: f32| (x / mean.max(0.05)).clamp(VISIBLE_MIN, VISIBLE_MAX);
+                v.map(|v| v.into_iter().map(scale).collect())
+            })
+            .collect();
+        if let Ok(mut kept) = KEPT.lock() {
+            kept.retain(|(k, _)| *k != self.key);
+            if kept.len() >= KEPT_MAX {
+                kept.remove(0);
+            }
+            kept.push((self.key, visible.clone()));
+        }
+        visible
+    }
+}
+
+/// A scene cockpit's occlusion being made a little each frame (`advance`): its merged meshes
+/// show the sky evenly until then.
+#[derive(Component)]
+pub struct Pending {
+    pub job: Job,
+    /// The groups' meshes.
+    pub meshes: Vec<Handle<Mesh>>,
+}
+
+/// Time a frame spends on pending occlusion.
+const STEP_BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
+
+/// Works on the pending occlusion; done, it goes into the meshes' vertex colours' alpha.
+pub fn advance(
+    mut commands: Commands,
+    mut pending: Query<(Entity, &mut Pending)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let Some((e, mut p)) = pending.iter_mut().next() else { return };
+    let Some(visible) = p.job.step(STEP_BUDGET) else { return };
+    for (v, h) in visible.into_iter().zip(&p.meshes) {
+        if let (Some(v), Some(mut mesh)) = (v, meshes.get_mut(h)) {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours(v));
+        }
+    }
+    commands.entity(e).remove::<Pending>();
+}
+
+/// The visibility as white vertex colours' alpha (Bevy multiplies the base colour by the
+/// vertex colour, white leaves it; cockpit.wgsl reads the alpha).
+pub fn colours(visible: Vec<f32>) -> Vec<[f32; 4]> {
+    visible.into_iter().map(|a| [1.0, 1.0, 1.0, a]).collect()
 }
 
 /// The visibility summed over a mesh's triangles by their area, and their area.
@@ -226,6 +393,33 @@ mod tests {
         assert!(v[0] < 0.3, "{v:?}");
         assert_eq!(v[1], 1.0);
         assert_eq!(v[2], 1.0);
+    }
+
+    /// Made a little at a time it is the same as made at once, and kept for the same parts.
+    #[test]
+    fn steps_match_run() {
+        let group = |opaque| {
+            let mut g =
+                Group { positions: Vec::new(), normals: Vec::new(), indices: Vec::new(), opaque };
+            for i in 0..300u32 {
+                let f = i as f32;
+                let c = [(f * 0.37).sin(), (f * 0.73).cos(), (f * 0.11).sin()];
+                g.positions.extend([c, [c[0] + 0.2, c[1], c[2]], [c[0], c[1] + 0.2, c[2]]]);
+                g.normals.extend([[0.0, 0.0, 1.0]; 3]);
+                g.indices.extend([3 * i, 3 * i + 1, 3 * i + 2]);
+            }
+            g
+        };
+        let all = Job::new(vec![group(true), group(false)]).run();
+        let mut job = Job::new(vec![group(true), group(false)]);
+        assert_eq!(job.cached().as_ref(), Some(&all));
+        let stepped = loop {
+            if let Some(v) = job.step(std::time::Duration::ZERO) {
+                break v;
+            }
+        };
+        assert_eq!(stepped, all);
+        assert!(all[1].is_none());
     }
 
     /// The tree finds the same hits as testing every triangle.
