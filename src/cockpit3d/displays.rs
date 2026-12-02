@@ -786,9 +786,11 @@ pub(super) fn update_displays(
             },
         );
     }
-    // VR (72 Hz, the Steam Frame's CPU short of time): the HUD and the ADI, which move with
-    // the aircraft's attitude, every frame; the other screens and the instrument atlas every
-    // other frame, half of them each (all of them took the Frame 2.7 ms a frame).
+    // VR (72 Hz, the Steam Frame's CPU short of time) and classic shading (the LOW preset, a
+    // slow computer): the HUD and the ADI, which move with the aircraft's attitude, every frame;
+    // the other screens and the instrument atlas every other frame, half of them each (all of
+    // them took the Frame 2.7 ms a frame).
+    let alternate = settings.vr || !settings.modern_shading;
     *frame = frame.wrapping_add(1);
     let half = |r: CanvasRole| match r {
         CanvasRole::Hud | CanvasRole::Adi | CanvasRole::Vdi => None,
@@ -823,7 +825,7 @@ pub(super) fn update_displays(
         CanvasRole::Tid,
         CanvasRole::Ecmd,
     ] {
-        if settings.vr && half(role).is_some_and(|h| h != *frame % 2) {
+        if alternate && half(role).is_some_and(|h| h != *frame % 2) {
             continue;
         }
         let Some(mut tex) = find(role).and_then(|e| texes.get_mut(e).ok()) else { continue };
@@ -955,7 +957,7 @@ pub(super) fn update_displays(
         tex.dirty = true;
     }
 
-    if settings.vr && *frame % 2 != 1 {
+    if alternate && *frame % 2 != 1 {
         return;
     }
     let (Some(a), Some(g)) = (find(CanvasRole::Atlas), find(CanvasRole::Glow)) else { return };
