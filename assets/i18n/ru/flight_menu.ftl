@@ -84,6 +84,7 @@ fm-effect-mist = ПРИЗЕМНЫЙ ТУМАН
 fm-effect-cloud-shadows = ТЕНИ ОБЛАКОВ
 fm-effect-ground-detail = ДЕТАЛИ ПОВЕРХНОСТИ
 fm-effect-city-lights = ОГНИ ГОРОДОВ
+fm-effect-world-light = ОСВЕЩЕНИЕ МИРА
 fm-effect-glass = ОТРАЖЕНИЯ В СТЕКЛЕ
 fm-effect-water = ОТРАЖЕНИЯ В ВОДЕ
 fm-effect-ocean-waves = ОКЕАНСКИЕ ВОЛНЫ

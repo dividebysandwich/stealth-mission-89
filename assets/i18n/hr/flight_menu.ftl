@@ -84,6 +84,7 @@ fm-effect-mist = PRIZEMNA MAGLA
 fm-effect-cloud-shadows = SJENE OBLAKA
 fm-effect-ground-detail = DETALJI TLA
 fm-effect-city-lights = GRADSKA SVJETLA
+fm-effect-world-light = OSVJETLJENJE SVIJETA
 fm-effect-glass = ODSJAJI U STAKLU
 fm-effect-water = ODSJAJI NA VODI
 fm-effect-ocean-waves = OCEANSKI VALOVI

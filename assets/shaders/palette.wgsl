@@ -141,6 +141,10 @@ struct Globals {
     downwash: array<vec4<f32>, 2>,
     // Their velocity (xyz, m/s; w 1 for a rotor).
     wash_vel: array<vec4<f32>, 2>,
+    // World lighting (`PALETTE_WORLD_LIGHT`): the ambient light's colour from the sky above
+    // (rgb, w 1 while on) and from the ground below (rgb), as factors of `ambient`.
+    world_sky: vec4<f32>,
+    world_ground: vec4<f32>,
     // The ground detail (`PALETTE_DETAIL`): x 1 when drawn, yz the floating origin's x and z
     // modulo DETAIL_PERIOD.
     // The towns' lights (`PALETTE_CITY`): x the lit windows' strength, y the range inside which
@@ -563,9 +567,37 @@ fn haze_smooth(idx: u32, fog: f32) -> vec3<f32> {
 const MOON_TINT: vec3<f32> = vec3<f32>(0.75, 0.85, 1.0);
 
 fn sun_moon(n: vec3<f32>) -> vec3<f32> {
-    return globals.ambient.rgb
-        + vec3<f32>(globals.sun.w * max(dot(n, globals.sun.xyz), 0.0))
+    return ambient_light(n)
+        + sun_tint() * globals.sun.w * max(dot(n, globals.sun.xyz), 0.0)
         + MOON_TINT * globals.moon.w * max(dot(n, globals.moon.xyz), 0.0);
+}
+
+// World lighting (`PALETTE_WORLD_LIGHT`): the ambient light from the sky above and the ground
+// below in their colours (lighting.rs `hemisphere`), the sun's light in its colour, part of
+// the way from white (the palette has most of the time of day's colour already).
+const SUN_TINT: f32 = 0.6;
+
+fn ambient_light(n: vec3<f32>) -> vec3<f32> {
+#ifdef PALETTE_WORLD_LIGHT
+    if (globals.world_sky.w > 0.0) {
+        return globals.ambient.rgb * mix(globals.world_ground.rgb, globals.world_sky.rgb, 0.5 + 0.5 * n.y);
+    }
+#endif
+    return globals.ambient.rgb;
+}
+
+fn sun_tint() -> vec3<f32> {
+#ifdef PALETTE_WORLD_LIGHT
+    if (globals.world_sky.w > 0.0) {
+        return mix(vec3<f32>(1.0), sun_colour(sun_height()), SUN_TINT);
+    }
+#endif
+    return vec3<f32>(1.0);
+}
+
+// The sine of the sun's real height (the shading's sun is kept a little above the horizon).
+fn sun_height() -> f32 {
+    return select(globals.sun.y, normalize(globals.sky_sun.xyz).y, globals.sky_sun.w > 0.0);
 }
 
 // Modern mode: flat lighting by the sun and the moon (no shadows) on a face with normal n,
@@ -584,6 +616,35 @@ const HILL_SHADE: f32 = 1.4;
 const HILL_LIGHT_UP: f32 = 0.57;
 const HILL_SHADE_MIN: f32 = 0.5;
 const HILL_SHADE_MAX: f32 = 1.4;
+
+// World lighting: the hills lit by the key light at its real height, but no higher than
+// `HILL_LIGHT_UP` (so the slopes still show under a high sun), in its colour and the sky's,
+// relative to flat ground under the same light (exaggerated, `HILL_LIGHT_GAIN`); a low sun
+// throws the slopes turned away into deep shade. The fixed light (`hill_shade`) takes over as
+// the key light fades (an overcast, a moonless night), so the ground keeps its relief.
+const HILL_LIGHT_LOW: f32 = 0.08;
+const HILL_LIGHT_MIN: f32 = 0.35;
+const HILL_LIGHT_MAX: f32 = 1.8;
+const HILL_REAL_SUN: f32 = 0.3;
+const HILL_LIGHT_GAIN: f32 = 2.5;
+
+fn hill_light(face: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
+    var n = normalize(face);
+    if (dot(n, dir) > 0.0) { n = -n; }
+    let moon_key = globals.moon.w > globals.sun.w;
+    let key = select(globals.sun, globals.moon, moon_key);
+    var h = key.xz;
+    if (length(h) < 1e-3) { h = vec2<f32>(-1.0, -1.0); }
+    let up = clamp(key.y, HILL_LIGHT_LOW, HILL_LIGHT_UP);
+    h = normalize(h) * sqrt(1.0 - up * up);
+    let l = vec3<f32>(h.x, up, h.y);
+    let c = key.w * select(sun_tint(), MOON_TINT, moon_key);
+    let at = ambient_light(n) + c * max(dot(n, l), 0.0);
+    let flat = ambient_light(vec3<f32>(0.0, 1.0, 0.0)) + c * up;
+    // Exaggerated, so the ground reads as well as with the fixed light.
+    let real = clamp(1.0 + HILL_LIGHT_GAIN * (at / max(flat, vec3<f32>(1e-4)) - 1.0), vec3<f32>(HILL_LIGHT_MIN), vec3<f32>(HILL_LIGHT_MAX));
+    return mix(vec3<f32>(hill_shade(face, dir)), real, clamp(key.w / HILL_REAL_SUN, 0.0, 1.0));
+}
 
 fn hill_shade(face: vec3<f32>, dir: vec3<f32>) -> f32 {
     var n = normalize(face);
@@ -659,12 +720,12 @@ fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32, hard: bool) -> f32 {
 }
 
 fn lit_surface(rgb: vec3<f32>, world: vec3<f32>, n: vec3<f32>, dir: vec3<f32>, clip: vec4<f32>, flags: u32, dark: f32, gloss: vec2<f32>) -> vec3<f32> {
-    var light = globals.ambient.rgb;
+    var light = ambient_light(n);
     var spec = vec3<f32>(0.0);
     if ((flags & LIGHT_SHADOWS) != 0u) {
         // The shadow maps are the key light's: the sun, or the moon when it is the brighter.
         let moon_key = (flags & LIGHT_MOON_KEY) != 0u;
-        let sun_l = vec3<f32>(globals.sun.w * max(dot(n, globals.sun.xyz), 0.0));
+        let sun_l = sun_tint() * globals.sun.w * max(dot(n, globals.sun.xyz), 0.0);
         let moon_l = MOON_TINT * globals.moon.w * max(dot(n, globals.moon.xyz), 0.0);
         var shadow = 1.0;
 #ifdef PALETTE_SHADOWS
@@ -1851,6 +1912,72 @@ fn glass_reflection(rgb: vec3<f32>, face: vec3<f32>, dir: vec3<f32>, dark: f32) 
     return mix(rgb, mirrored_sky(r), f) + shine * (1.0 - dark);
 }
 
+#ifdef PALETTE_WORLD_LIGHT
+// World lighting: aircraft paint mirrors the sky a little, more at a glancing angle
+// (Schlick's Fresnel), and the sun or the moon glints on it, broad and soft, unless the key
+// light's shadow (or a cloud's) covers it.
+const PAINT_F0: f32 = 0.04;
+const PAINT_SKY: f32 = 0.2;
+const PAINT_GLINT: f32 = 0.35;
+const PAINT_SHARP: f32 = 40.0;
+
+fn paint_sheen(rgb: vec3<f32>, world: vec3<f32>, face: vec3<f32>, dir: vec3<f32>, dark: f32) -> vec3<f32> {
+    var n = normalize(face);
+    if (dot(n, dir) > 0.0) { n = -n; }
+    let v = normalize(dir);
+    let r = reflect(v, n);
+    let f = (PAINT_F0 + (1.0 - PAINT_F0) * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0)) * PAINT_SKY;
+    var shine = glint(r, PAINT_SHARP) * PAINT_GLINT * (1.0 - dark);
+    if (dot(shine, vec3<f32>(1.0)) > 1e-3) {
+        let k = water_light(world);
+        shine *= k.x * k.y;
+    }
+    return mix(rgb, mirrored_sky(r), f) + shine;
+}
+
+// World lighting: the haze glows towards the sun in its colour (forward scattering) and
+// goes cooler and a little darker away from it. `share`: how far the colour has gone into the
+// haze (0 none, 1 all haze).
+const HAZE_GLOW: f32 = 0.5;
+const HAZE_LOBE: f32 = 5.0;
+const HAZE_AWAY: f32 = 0.35;
+const HAZE_COOL: vec3<f32> = vec3<f32>(0.86, 0.92, 1.04);
+
+fn sun_haze(rgb: vec3<f32>, nd: vec3<f32>, share: f32) -> vec3<f32> {
+    if (share <= 0.0 || globals.world_sky.w <= 0.0 || flir_view() || recon_view()) {
+        return rgb;
+    }
+    let on = globals.sky_sun.w > 0.0;
+    let s = select(globals.sun.xyz, normalize(globals.sky_sun.xyz), on);
+    let up = select(1.0, smoothstep(-0.05, 0.03, s.y), on);
+    let k = clamp(share, 0.0, 1.0) * clamp(globals.sun.w / 0.3, 0.0, 1.0) * up * (1.0 - night_dark());
+    if (k <= 0.0) {
+        return rgb;
+    }
+    let c = max(dot(nd, s), 0.0);
+    let lobe = pow(c, HAZE_LOBE);
+    // Lower suns light a longer path of haze: the glow is stronger.
+    let low = 1.0 - smoothstep(0.05, 0.6, s.y);
+    let glow = sun_colour(s.y) * (0.8 + 0.4 * low);
+    let away = mix(vec3<f32>(1.0), HAZE_COOL, (1.0 - c) * HAZE_AWAY * k);
+    return mix(rgb * away, glow, lobe * HAZE_GLOW * (0.5 + 0.5 * low) * k);
+}
+
+// How far the sky is into the haze along the view direction: all of it at the horizon, none
+// `HAZE_HORIZON` (a sine) above it.
+const HAZE_HORIZON: f32 = 0.3;
+
+fn horizon_haze(nd: vec3<f32>) -> f32 {
+    return 1.0 - smoothstep(0.0, HAZE_HORIZON, nd.y);
+}
+
+// How far the ground gradient is into the haze at band position `b` (`band_f`): its bands run
+// from the haze at the horizon (0) to the ground's colour below (15).
+fn band_haze(b: vec3<f32>) -> f32 {
+    return 1.0 - clamp((b.y + b.z) / 15.0, 0.0, 1.0);
+}
+#endif
+
 // Water (`PALETTE_WATER`, FLAG_WATER polygons): the sky mirrored in waves, more at a glancing
 // angle, the sun's or the moon's path on them and its sparkle. The wavelengths divide
 // NOISE_PERIOD (the waves are placed by `globals.noise.xy`, the floating origin), so they keep
@@ -2585,6 +2712,11 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             let ground = eye + nd * haze_d;
             bg = atmosphere(bg, ground, haze_d);
         }
+#ifdef PALETTE_WORLD_LIGHT
+        if (modern) {
+            bg = sun_haze(bg, nd, select(band_haze(b), horizon_haze(nd), nd.y >= 0.0));
+        }
+#endif
         bg = storm_haze(bg, nd, haze_d);
         bg = flash(whiteout(bg, 1e4), eye + nd * along) + BOLT_COLOR * sheet;
         // A distant combat flash's halo over the sky (where the view ray passes it; one near
@@ -2611,6 +2743,8 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
     let px = vec2<u32>(in.clip_position.xy);
     let is_line = (material.flags & 2u) != 0u;
     var rgb: vec3<f32>;
+    // How far the colour has gone into the haze (`sun_haze`).
+    var haze_share = 0.0;
     if (is_line || hi == 0xFFu) {
         if (modern) {
             rgb = haze_smooth(lo, in.fog_f);
@@ -2636,6 +2770,9 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             let c0 = select(k | lo, k & lo, hi == 0xFEu);
             let c1 = select(k1 | lo, k1 & lo, hi == 0xFEu);
             rgb = mix(pal(c0), pal(c1), b.z);
+#ifdef PALETTE_WORLD_LIGHT
+            haze_share = band_haze(b);
+#endif
         } else {
             rgb = pal(select(band(gdir).x | lo, band(gdir).x & lo, hi == 0xFEu));
         }
@@ -2665,8 +2802,21 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         rgb = ground_detail(rgb, in.world_position, deriv.foot, (in.warm >> 6u) & 3u);
     }
 #endif
+    // The face lit by the lighting below: the hills' own light is `hill_light` with world
+    // lighting, which lights them as flat ground after.
+    let face = deriv.face;
+    var hill = false;
     if (!is_line && (in.warm & 8u) != 0u) {
+#ifdef PALETTE_WORLD_LIGHT
+        if (globals.world_sky.w > 0.0) {
+            rgb = rgb * hill_light(deriv.face, dir);
+            hill = true;
+        } else {
+            rgb = rgb * hill_shade(deriv.face, dir);
+        }
+#else
         rgb = rgb * hill_shade(deriv.face, dir);
+#endif
     }
     // A dark night blacks out the scenery; lights (lines and dots) show, aircraft barely.
     // Lines in scenery colours (rivers, roads: material flag 64) go dark with the ground.
@@ -2680,15 +2830,27 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
     let flags = u32(globals.ambient.w);
     if (!is_line && flags != 0u) {
         let gloss = select(GLOSS_OBJECT, GLOSS_AIRCRAFT, (in.warm & 2u) != 0u);
-        rgb = lit(rgb, in.world_position, deriv.face, dir, in.clip_position, flags, dark, gloss);
+        if (hill) {
+            rgb = lit_surface(rgb, in.world_position, vec3<f32>(0.0, 1.0, 0.0), dir, in.clip_position, flags, dark, GLOSS_GROUND);
+        } else {
+            rgb = lit(rgb, in.world_position, face, dir, in.clip_position, flags, dark, gloss);
+        }
     } else
 #endif
     {
-        if ((modern || (in.warm & 8u) != 0u) && !is_line) {
-            rgb = rgb * shade(deriv.face, dir);
+        if ((modern || (in.warm & 8u) != 0u) && !is_line && !hill) {
+            rgb = rgb * shade(face, dir);
         }
         rgb = rgb * (1.0 - dark);
     }
+#ifdef PALETTE_WORLD_LIGHT
+#ifndef DOT_BATCH
+    if (!is_line && (in.warm & 2u) != 0u && globals.world_sky.w > 0.0 && !flir_view()
+        && !(hi == 0xFFu && (lo == 0x90u || lo == 0x91u))) {
+        rgb = paint_sheen(rgb, in.world_position, deriv.face, dir, dark);
+    }
+#endif
+#endif
 #ifdef PALETTE_GLASS
     if (!is_line && hi == 0xFFu && (lo == 0x90u || lo == 0x91u)) {
         rgb = glass_reflection(rgb, deriv.face, dir, dark);
@@ -2750,6 +2912,13 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         let k = clamp(1.0 - r, 0.0, 1.0);
         alpha = select(0.6 * k * k, 1.0, r <= 0.0);
     }
+#endif
+#ifdef PALETTE_WORLD_LIGHT
+    // The haze's share: the haze takes a ramp's colour down its ramp a step for each fog level.
+    if (modern && lo >= 0xA0u && in.fog_f > 0.0 && (hi == 0xFFu || is_line)) {
+        haze_share = in.fog_f / f32(max(lo & 15u, 1u));
+    }
+    rgb = sun_haze(rgb, dir / max(d, 1e-3), haze_share);
 #endif
     return vec4<f32>(flash(whiteout(storm_haze(rgb, dir / max(d, 1e-3), d), d), in.world_position), alpha);
 #endif

@@ -245,6 +245,10 @@ effect-city-lights = Stadsljus
     .facts =
         Moderna shaders: städer glittrar om natten med mjuka ljus, tätast i centrum
         Höga byggnader visar tända fönster
+effect-world-light = Världsbelysning
+    .facts =
+        Moderna shaders: solen lyser upp världen i sin egen färg, himlen och marken fyller ut skuggorna
+        Flygplanens lack glänser och speglar himlen, diset lyser mot solen
 effect-glass = Speglingar i glas
     .facts =
         Moderna shaders: glas speglar himlen

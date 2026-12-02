@@ -238,11 +238,21 @@ impl Preset {
 const ULTRA_DISTANCE: f32 = 15_000.0;
 
 /// The costly effects (the ones the benchmark turns off).
-fn heavy(e: &crate::effects::Effects) -> [bool; 8] {
-    [e.mist, e.cloud_shadows, e.ocean, e.glass, e.water, e.ground_detail, e.sunbeams, e.vapour]
+fn heavy(e: &crate::effects::Effects) -> [bool; 9] {
+    [
+        e.mist,
+        e.cloud_shadows,
+        e.ocean,
+        e.glass,
+        e.water,
+        e.ground_detail,
+        e.sunbeams,
+        e.vapour,
+        e.world_light,
+    ]
 }
 
-fn heavy_mut(e: &mut crate::effects::Effects) -> [&mut bool; 8] {
+fn heavy_mut(e: &mut crate::effects::Effects) -> [&mut bool; 9] {
     [
         &mut e.mist,
         &mut e.cloud_shadows,
@@ -252,6 +262,7 @@ fn heavy_mut(e: &mut crate::effects::Effects) -> [&mut bool; 8] {
         &mut e.ground_detail,
         &mut e.sunbeams,
         &mut e.vapour,
+        &mut e.world_light,
     ]
 }
 
@@ -367,6 +378,7 @@ fn lower(g: &mut Graphics, step: usize) {
             e.glass = false;
             e.water = false;
             e.ground_detail = false;
+            e.world_light = false;
             e.sunbeams = false;
             e.vapour = false;
         }

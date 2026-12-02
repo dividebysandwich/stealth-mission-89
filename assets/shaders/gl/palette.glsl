@@ -56,6 +56,9 @@ layout(std140) uniform Globals {
     // Aircraft stirring the water (palette.wgsl `downwash`, `wash_vel`).
     vec4 downwash[2];
     vec4 wash_vel[2];
+    // World lighting (palette.wgsl `world_sky`, `world_ground`; unused here).
+    vec4 world_sky;
+    vec4 world_ground;
     // The towns' lights (palette.wgsl `city`, `city_origin`).
     vec4 city;
     vec4 city_origin;

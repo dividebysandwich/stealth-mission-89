@@ -245,6 +245,10 @@ effect-city-lights = Miesto šviesos
     .facts =
         Modernūs šešėliuokliai: naktį miestai mirga švelniomis šviesomis, tankiausiai centruose
         Aukštuose pastatuose matyti apšviesti langai
+effect-world-light = Pasaulio apšvietimas
+    .facts =
+        Modernūs šešėliuokliai: saulė apšviečia pasaulį savo spalva, dangus ir žemė užpildo šešėlius
+        Orlaivių dažai blizga ir atspindi dangų, migla švyti saulės link
 effect-glass = Atspindžiai stikle
     .facts =
         Modernūs šešėliuokliai: stiklas atspindi dangų

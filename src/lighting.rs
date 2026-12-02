@@ -120,6 +120,10 @@ pub struct LightingState {
     /// rgb (`Effects::cockpit_sky`).
     pub cockpit_sky: Vec3,
     pub cockpit_ground: Vec3,
+    /// The world's ambient light from the sky above and from the ground below, as factors of
+    /// the world shader's (grey) ambient light, linear rgb (`Effects::world_light`).
+    pub world_sky: Vec3,
+    pub world_ground: Vec3,
 }
 
 impl LightingState {
@@ -446,6 +450,11 @@ fn update_sun(
     let sky_colour = sky_ambient(&palette, cockpit_shade);
     ambient.color = Color::linear_rgb(sky_colour.x, sky_colour.y, sky_colour.z);
     (state.cockpit_sky, state.cockpit_ground) = hemisphere(sky_colour, sun_c, cockpit_shade);
+    // The world's: under the world's overcast, the sky's colour in both.
+    let world_colour = sky_ambient(&palette, shade);
+    let world_colour = world_colour / world_colour.dot(Vec3::new(0.2126, 0.7152, 0.0722)).max(1e-4);
+    let (up, down) = hemisphere(world_colour, sun_c, shade);
+    (state.world_sky, state.world_ground) = (world_colour * up, world_colour * down);
     // Lightning lights the cockpit too.
     let flash = 6000.0 * weather.flash;
     ambient.brightness = match balance {

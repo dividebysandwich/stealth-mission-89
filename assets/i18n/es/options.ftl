@@ -245,6 +245,10 @@ effect-city-lights = Luces de la ciudad
     .facts =
         Sombreado moderno: de noche las ciudades brillan con luces suaves, más densas en el centro
         Los edificios altos muestran ventanas iluminadas
+effect-world-light = Iluminación del mundo
+    .facts =
+        Sombreado moderno: el sol ilumina el mundo con su propio color, el cielo y el suelo aclaran las sombras
+        La pintura de los aviones brilla y refleja el cielo, la bruma resplandece hacia el sol
 effect-glass = Reflejos en el cristal
     .facts =
         Shaders modernos: el cristal refleja el cielo

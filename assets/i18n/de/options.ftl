@@ -245,6 +245,10 @@ effect-city-lights = Stadtlichter
     .facts =
         Moderne Shader: Städte funkeln nachts mit weichen Lichtern, am dichtesten im Zentrum
         Hohe Gebäude zeigen beleuchtete Fenster
+effect-world-light = Weltbeleuchtung
+    .facts =
+        Moderne Shader: Die Sonne beleuchtet die Welt in ihrer eigenen Farbe, Himmel und Boden hellen die Schatten auf
+        Der Lack der Flugzeuge glänzt und spiegelt den Himmel, der Dunst leuchtet zur Sonne hin
 effect-glass = Glasspiegelungen
     .facts =
         Moderne Shader: Glas spiegelt den Himmel

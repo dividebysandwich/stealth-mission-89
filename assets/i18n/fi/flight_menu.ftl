@@ -84,6 +84,7 @@ fm-effect-mist = MAASUMU
 fm-effect-cloud-shadows = PILVIEN VARJOT
 fm-effect-ground-detail = MAASTON YKSITYISKOHDAT
 fm-effect-city-lights = KAUPUNGIN VALOT
+fm-effect-world-light = MAAILMAN VALAISTUS
 fm-effect-glass = LASIN HEIJASTUKSET
 fm-effect-water = VEDEN HEIJASTUKSET
 fm-effect-ocean-waves = MEREN AALLOT

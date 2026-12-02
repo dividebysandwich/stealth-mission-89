@@ -245,6 +245,10 @@ effect-city-lights = Svetlá miest
     .facts =
         Moderné shadery: mestá v noci trblietajú mäkkými svetlami, najhustejšie v centrách
         Vysoké budovy majú rozsvietené okná
+effect-world-light = Osvetlenie sveta
+    .facts =
+        Moderné shadery: slnko osvetľuje svet vlastnou farbou, obloha a zem presvetľujú tiene
+        Lak lietadiel sa leskne a zrkadlí oblohu, opar žiari smerom k slnku
 effect-glass = Odrazy v skle
     .facts =
         Moderné shadery: sklo zrkadlí oblohu

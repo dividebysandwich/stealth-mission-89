@@ -245,6 +245,10 @@ effect-city-lights = Linnatuled
     .facts =
         Kaasaegsed varjutid: linnad säravad öösel pehmete tuledega, kõige tihedamalt keskustes
         Kõrghoonetel paistavad valgustatud aknad
+effect-world-light = Maailma valgustus
+    .facts =
+        Kaasaegsed varjutid: päike valgustab maailma oma värviga, taevas ja maapind täidavad varjud
+        Lennukite värv läigib ja peegeldab taevast, vine helendab päikese suunas
 effect-glass = Peegeldused klaasis
     .facts =
         Kaasaegsed varjutajad: klaas peegeldab taevast

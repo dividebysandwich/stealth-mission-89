@@ -245,6 +245,10 @@ effect-city-lights = Kaupungin valot
     .facts =
         Modernit varjostimet: kaupungit kimaltelevat yöllä pehmeinä valoina, tiheimmin keskustoissa
         Korkeissa rakennuksissa näkyy valaistuja ikkunoita
+effect-world-light = Maailman valaistus
+    .facts =
+        Modernit varjostimet: aurinko valaisee maailman omalla värillään, taivas ja maa täyttävät varjot
+        Lentokoneiden maali kiiltää ja heijastaa taivasta, usva hehkuu aurinkoa kohti
 effect-glass = Lasin heijastukset
     .facts =
         Modernit varjostimet: lasi heijastaa taivasta

@@ -245,6 +245,10 @@ effect-city-lights = Gradska svjetla
     .facts =
         Moderni shaderi: gradovi noću svjetlucaju mekim svjetlima, najgušće u središtima
         Visoke zgrade imaju osvijetljene prozore
+effect-world-light = Osvjetljenje svijeta
+    .facts =
+        Moderni shaderi: sunce osvjetljava svijet vlastitom bojom, nebo i tlo ispunjavaju sjene
+        Boja zrakoplova blista i zrcali nebo, izmaglica svijetli prema suncu
 effect-glass = Odsjaji u staklu
     .facts =
         Moderni shaderi: staklo zrcali nebo

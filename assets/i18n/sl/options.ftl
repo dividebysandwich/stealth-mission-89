@@ -245,6 +245,10 @@ effect-city-lights = Mestne luči
     .facts =
         Sodobni senčilniki: mesta ponoči lesketajo z mehkimi lučmi, najgosteje v središčih
         Visoke stavbe kažejo osvetljena okna
+effect-world-light = Osvetlitev sveta
+    .facts =
+        Sodobni senčilniki: sonce osvetli svet v svoji barvi, nebo in tla zapolnijo sence
+        Barva letal se lesketa in zrcali nebo, meglica žari proti soncu
 effect-glass = Odsevi v steklu
     .facts =
         Sodobni senčilniki: steklo zrcali nebo

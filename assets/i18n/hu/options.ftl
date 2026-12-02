@@ -245,6 +245,10 @@ effect-city-lights = Városi fények
     .facts =
         Modern árnyalók: éjjel a városok lágy fényekkel csillognak, a központokban a legsűrűbben
         A magas épületeken kivilágított ablakok látszanak
+effect-world-light = Világ megvilágítása
+    .facts =
+        Modern árnyalók: a nap a saját színében világítja meg a világot, az ég és a talaj kitölti az árnyékot
+        A repülőgépek festése csillog és tükrözi az eget, a pára a nap felé izzik
 effect-glass = Üvegtükröződés
     .facts =
         Modern árnyalók: az üveg tükrözi az eget

@@ -245,6 +245,10 @@ effect-city-lights = Lampu kota
     .facts =
         Shader modern: kota berkilau di malam hari dengan cahaya lembut, paling rapat di pusatnya
         Gedung tinggi menampilkan jendela yang menyala
+effect-world-light = Pencahayaan dunia
+    .facts =
+        Shader modern: matahari menerangi dunia dengan warnanya sendiri, langit dan tanah mengisi bayangan
+        Cat pesawat berkilau dan memantulkan langit, kabut berpendar ke arah matahari
 effect-glass = Pantulan kaca
     .facts =
         Shader modern: kaca memantulkan langit

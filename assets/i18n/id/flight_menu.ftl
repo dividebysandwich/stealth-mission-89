@@ -84,6 +84,7 @@ fm-effect-mist = KABUT TANAH
 fm-effect-cloud-shadows = BAYANGAN AWAN
 fm-effect-ground-detail = DETAIL TANAH
 fm-effect-city-lights = LAMPU KOTA
+fm-effect-world-light = PENCAHAYAAN DUNIA
 fm-effect-glass = PANTULAN KACA
 fm-effect-water = PANTULAN AIR
 fm-effect-ocean-waves = OMBAK SAMUDRA

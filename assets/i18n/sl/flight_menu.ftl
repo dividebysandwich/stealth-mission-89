@@ -84,6 +84,7 @@ fm-effect-mist = PRIZEMNA MEGLA
 fm-effect-cloud-shadows = SENCE OBLAKOV
 fm-effect-ground-detail = PODROBNOSTI TAL
 fm-effect-city-lights = MESTNE LUČI
+fm-effect-world-light = OSVETLITEV SVETA
 fm-effect-glass = ODSEVI V STEKLU
 fm-effect-water = ODSEVI NA VODI
 fm-effect-ocean-waves = OCEANSKI VALOVI

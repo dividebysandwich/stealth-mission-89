@@ -83,6 +83,7 @@ fm-effect-mist = BODENNEBEL
 fm-effect-cloud-shadows = WOLKENSCHATTEN
 fm-effect-ground-detail = BODENDETAILS
 fm-effect-city-lights = STADTLICHTER
+fm-effect-world-light = WELTBELEUCHTUNG
 fm-effect-glass = GLASSPIEGELUNGEN
 fm-effect-water = WASSERSPIEGELUNGEN
 fm-effect-ocean-waves = OZEANWELLEN

@@ -245,6 +245,10 @@ effect-city-lights = Stadslichten
     .facts =
         Moderne shaders: steden fonkelen 's nachts met zachte lichtjes, het dichtst in het centrum
         Hoge gebouwen tonen verlichte ramen
+effect-world-light = Wereldverlichting
+    .facts =
+        Moderne shaders: de zon verlicht de wereld in haar eigen kleur, de lucht en de grond vullen de schaduw
+        De lak van vliegtuigen glanst en weerspiegelt de lucht, de nevel gloeit richting de zon
 effect-glass = Weerspiegelingen in glas
     .facts =
         Moderne shaders: glas weerspiegelt de lucht

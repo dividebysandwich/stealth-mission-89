@@ -245,6 +245,10 @@ effect-city-lights = Pilsētas gaismas
     .facts =
         Mūsdienīgi ēnotāji: naktī pilsētas mirdz maigās gaismās, visblīvāk centros
         Augstās ēkās redzami izgaismoti logi
+effect-world-light = Pasaules apgaismojums
+    .facts =
+        Mūsdienīgi ēnotāji: saule apgaismo pasauli savā krāsā, debesis un zeme aizpilda ēnas
+        Lidmašīnu krāsa mirdz un atspoguļo debesis, dūmaka kvēlo saules virzienā
 effect-glass = Atspīdumi stiklā
     .facts =
         Modernie ēnotāji: stikls atspoguļo debesis

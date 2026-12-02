@@ -623,6 +623,11 @@ fn update_globals(
         origin.origin.z.rem_euclid(period) as f32,
         0.0,
     );
+    (g.world_sky, g.world_ground) = if crate::palette_material::world_light(&settings) {
+        (lighting.world_sky.extend(1.0), lighting.world_ground.extend(0.0))
+    } else {
+        (Vec4::ZERO, Vec4::ZERO)
+    };
     if crate::palette_material::city_lights(&settings) {
         // The windows come on with the lamps, brightening as the dusk deepens.
         let night = (palette.lights_on() as u32 as f32)

@@ -248,6 +248,10 @@ effect-city-lights = Lumières des villes
     .facts =
         Shaders modernes : la nuit, les villes scintillent de lumières douces, plus denses au centre
         Les immeubles montrent des fenêtres éclairées
+effect-world-light = Éclairage du monde
+    .facts =
+        Shaders modernes : le soleil éclaire le monde de sa propre couleur, le ciel et le sol éclaircissent les ombres
+        La peinture des avions brille et reflète le ciel, la brume s'illumine vers le soleil
 effect-glass = Reflets sur le verre
     .facts =
         Shaders modernes : le verre reflète le ciel

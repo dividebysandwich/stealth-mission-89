@@ -245,6 +245,10 @@ effect-city-lights = Soilse na cathrach
     .facts =
         Scáthóirí nua-aimseartha: san oíche glioscarnaíonn na bailte le soilse boga, is dlúithe i lár baile
         Taispeánann foirgnimh arda fuinneoga lasta
+effect-world-light = Soilsiú an domhain
+    .facts =
+        Scáthóirí nua-aimseartha: lasann an ghrian an domhan ina dath féin, líonann an spéir agus an talamh na scáthanna
+        Lonraíonn péint na n-aerárthaí agus scáthánaíonn sí an spéir, lasann an ceo i dtreo na gréine
 effect-glass = Frithchaitheamh gloine
     .facts =
         Scáthóirí nua-aimseartha: léiríonn an ghloine an spéir

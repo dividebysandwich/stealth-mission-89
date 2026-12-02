@@ -303,6 +303,7 @@ impl Page {
                     Clouds,
                     Effect(E::GroundDetail),
                     Effect(E::CityLights),
+                    Effect(E::WorldLight),
                     Effect(E::Glass),
                     Effect(E::Water),
                     Effect(E::Ocean),

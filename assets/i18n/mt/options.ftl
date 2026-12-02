@@ -245,6 +245,10 @@ effect-city-lights = Dwal tal-belt
     .facts =
         Shaders moderni: bil-lejl il-bliet jleqqu b'dwal rotob, l-aktar fitti fiċ-ċentri
         Il-bini għoli juri twieqi mixgħula
+effect-world-light = Dawl tad-dinja
+    .facts =
+        Shaders moderni: ix-xemx tixgħel id-dinja bil-kulur tagħha, is-sema u l-art jimlew id-dell
+        Iż-żebgħa tal-ajruplani tleqq u tirrifletti s-sema, iċ-ċpar jiddi lejn ix-xemx
 effect-glass = Riflessjonijiet fil-ħġieġ
     .facts =
         Shaders moderni: il-ħġieġ jirrifletti s-sema

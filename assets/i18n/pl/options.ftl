@@ -245,6 +245,10 @@ effect-city-lights = Światła miast
     .facts =
         Nowoczesne shadery: nocą miasta migoczą miękkimi światłami, najgęściej w centrach
         Wysokie budynki mają oświetlone okna
+effect-world-light = Oświetlenie świata
+    .facts =
+        Nowoczesne shadery: słońce oświetla świat własnym kolorem, niebo i ziemia rozjaśniają cienie
+        Lakier samolotów lśni i odbija niebo, mgiełka jaśnieje w stronę słońca
 effect-glass = Odbicia w szkle
     .facts =
         Nowoczesne shadery: szkło odbija niebo

@@ -245,6 +245,10 @@ effect-city-lights = Luminile orașelor
     .facts =
         Shadere moderne: noaptea orașele sclipesc cu lumini blânde, cel mai dens în centre
         Clădirile înalte au ferestre luminate
+effect-world-light = Iluminarea lumii
+    .facts =
+        Shadere moderne: soarele luminează lumea în propria culoare, cerul și solul umplu umbrele
+        Vopseaua avioanelor strălucește și oglindește cerul, ceața strălucește spre soare
 effect-glass = Reflexii în sticlă
     .facts =
         Shadere moderne: sticla oglindește cerul

@@ -44,6 +44,11 @@ pub struct Effects {
     /// Modern shading: towns' lights at night as soft points of light, denser and brighter
     /// towards the centres, and lit windows on the tall buildings (palette.wgsl `PALETTE_CITY`).
     pub city_lights: bool,
+    /// Modern shading: the world lit by the sun in its colour and by the sky above and the
+    /// ground below, the aircraft's paint glinting and mirroring the sky, the hills shaded by
+    /// the sun's real height, the haze glowing towards the sun (palette.wgsl
+    /// `PALETTE_WORLD_LIGHT`).
+    pub world_light: bool,
     /// Modern shading: the sky and the sun's or moon's glint mirrored in glass (canopies,
     /// windows; palette.wgsl `glass_reflection`).
     pub glass: bool,
@@ -135,6 +140,7 @@ impl Default for Effects {
             cloud_shadows: !HEAVY_EFFECTS_OFF,
             ground_detail: !HEAVY_EFFECTS_OFF,
             city_lights: true,
+            world_light: !HEAVY_EFFECTS_OFF,
             glass: !REFLECTIONS_OFF,
             water: !REFLECTIONS_OFF,
             ocean: !HEAVY_EFFECTS_OFF,
@@ -169,6 +175,7 @@ pub enum Effect {
     CloudShadows,
     GroundDetail,
     CityLights,
+    WorldLight,
     Glass,
     Water,
     Ocean,
@@ -184,7 +191,7 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 26] = [
+    pub const ALL: [Effect; 27] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
@@ -199,6 +206,7 @@ impl Effect {
         Effect::CloudShadows,
         Effect::GroundDetail,
         Effect::CityLights,
+        Effect::WorldLight,
         Effect::Glass,
         Effect::Water,
         Effect::Ocean,
@@ -230,6 +238,7 @@ impl Effect {
             Effect::CloudShadows => "cloud-shadows",
             Effect::GroundDetail => "ground-detail",
             Effect::CityLights => "city-lights",
+            Effect::WorldLight => "world-light",
             Effect::Glass => "glass",
             Effect::Water => "water",
             Effect::Ocean => "ocean-waves",
@@ -276,6 +285,7 @@ impl Effect {
             Effect::CloudShadows => e.cloud_shadows,
             Effect::GroundDetail => e.ground_detail,
             Effect::CityLights => e.city_lights,
+            Effect::WorldLight => e.world_light,
             Effect::Glass => e.glass,
             Effect::Water => e.water,
             Effect::Ocean => e.ocean,
@@ -307,6 +317,7 @@ impl Effect {
             Effect::CloudShadows => e.cloud_shadows = on,
             Effect::GroundDetail => e.ground_detail = on,
             Effect::CityLights => e.city_lights = on,
+            Effect::WorldLight => e.world_light = on,
             Effect::Glass => e.glass = on,
             Effect::Water => e.water = on,
             Effect::Ocean => e.ocean = on,

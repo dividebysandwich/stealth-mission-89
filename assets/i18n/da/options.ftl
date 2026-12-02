@@ -245,6 +245,10 @@ effect-city-lights = Byens lys
     .facts =
         Moderne shadere: byer funkler om natten med bløde lys, tættest i centrum
         Høje bygninger viser oplyste vinduer
+effect-world-light = Verdensbelysning
+    .facts =
+        Moderne shadere: solen lyser verden op i sin egen farve, himlen og jorden udfylder skyggerne
+        Flyenes lak glimter og spejler himlen, disen gløder mod solen
 effect-glass = Spejlinger i glas
     .facts =
         Moderne shadere: glas spejler himlen

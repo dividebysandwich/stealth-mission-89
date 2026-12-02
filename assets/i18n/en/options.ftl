@@ -279,6 +279,10 @@ effect-city-lights = City lights
     .facts =
         Modern shaders: towns at night glitter with soft lights, densest in the centres
         Tall buildings show lit windows
+effect-world-light = World lighting
+    .facts =
+        Modern shaders: the sun lights the world in its own colour, the sky and the ground fill the shade
+        Aircraft paint glints and mirrors the sky, the haze glows towards the sun
 effect-glass = Glass reflections
     .facts =
         Modern shaders: glass mirrors the sky

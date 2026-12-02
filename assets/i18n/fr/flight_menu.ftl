@@ -84,6 +84,7 @@ fm-effect-mist = BRUME AU SOL
 fm-effect-cloud-shadows = OMBRES DES NUAGES
 fm-effect-ground-detail = DÉTAIL DU SOL
 fm-effect-city-lights = LUMIÈRES DES VILLES
+fm-effect-world-light = ÉCLAIRAGE DU MONDE
 fm-effect-glass = REFLETS SUR LE VERRE
 fm-effect-water = REFLETS SUR L'EAU
 fm-effect-ocean-waves = VAGUES OCÉANIQUES
