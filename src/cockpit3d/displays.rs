@@ -1298,10 +1298,18 @@ mod tests {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);
             let rows = atlas_rows(style);
-            let slots = pack(
-                &atlas_faces(&layout).iter().map(|(_, r)| texels(r, k)).collect::<Vec<_>>(),
-                rows,
-            );
+            // (As `panel_materials`: a 3D instrument's face takes no room.)
+            let sizes: Vec<(i32, i32)> = atlas_faces(&layout)
+                .iter()
+                .map(|(f, r)| {
+                    if super::super::instruments::face_model(style, *f).is_some() {
+                        (0, 0)
+                    } else {
+                        texels(r, k)
+                    }
+                })
+                .collect();
+            let slots = pack(&sizes, rows);
             let used = slots.iter().map(|s| s[1] + s[3]).max().unwrap_or(0);
             println!("{style:?}: {} faces, atlas rows used {used}/{rows}", slots.len());
         }

@@ -3704,13 +3704,13 @@ impl PanelLayout {
             false,
         );
         put(Elem::Label("FLIR", KEY.0, KEY.1), rect(15.0, -72.0, 20.0, 16.0), None, false);
-        // Flight instruments as in the F-16C: airspeed and altimeter over the attitude
-        // indicator's upper corners, the AOA and vertical velocity tapes either side of it, the
-        // HSI under it.
-        put(Elem::Dial(Dial::Airspeed), rect(-84.0, -44.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(42.0, -44.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-58.0, 2.0, 18.0, 52.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(40.0, 2.0, 18.0, 52.0), None, false);
+        // Flight instruments as in the F-16C: the airspeed indicator and the altimeter side by
+        // side under the up-front controls, full size (3"), the attitude indicator under them
+        // with the AOA and vertical velocity tapes either side of it, the HSI under it.
+        put(Elem::Dial(Dial::Airspeed), rect(-80.0, -40.0, 70.0, 70.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(10.0, -40.0, 70.0, 70.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(-58.0, 48.0, 18.0, 52.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(40.0, 48.0, 18.0, 52.0), None, false);
         // Unlit legends of the warning lights the game doesn't drive (red and amber).
         const WARN: (u8, u8) = (54, 55);
         const CAUTION: (u8, u8) = (16, 43);
@@ -3844,13 +3844,13 @@ impl PanelLayout {
         Self {
             style: PanelStyle::F16,
             items,
-            adi: rect(-34.0, -30.0, 68.0, 68.0),
+            adi: rect(-34.0, 40.0, 68.0, 68.0),
             mfds: vec![
                 MfdUnit { side: MfdSide::Left, screen: screens[0], osbs: true },
                 MfdUnit { side: MfdSide::Right, screen: screens[1], osbs: true },
             ],
             rwr: Some(rect(-176.0, -154.0, 76.0, 76.0)),
-            hsi: Some(rect(-34.0, 44.0, 68.0, 68.0)),
+            hsi: Some(rect(-34.0, 118.0, 68.0, 68.0)),
             tfr: None,
             ded: Some(rect(95.0, -152.0, DED_W, DED_W * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
             lmpd: None,

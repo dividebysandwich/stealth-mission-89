@@ -70,7 +70,7 @@ ADVISORY_CENTRE = Vector((0.28, 0.33, CONSOLE_TOP))
 ADVISORY_TILT = math.radians(15.0)
 TOP = -160.0
 WING_BOTTOM = 125.0
-CENTRE_BOTTOM = 166.0
+CENTRE_BOTTOM = 196.0
 # HUD combiner glass: half width, bottom and top (m), at HUD_Y in front of the eye.
 HUD_Y = 0.70
 HUD_GLASS = (0.1675, -0.12, 0.095)
