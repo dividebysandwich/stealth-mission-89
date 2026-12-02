@@ -803,8 +803,8 @@ impl Sim {
         })
     }
 
-    /// Whether the current ground lock is illuminated, including the designator's weather
-    /// visibility. Shared by both bomb flight models and the cockpit's laser indication.
+    /// Whether the current ground lock can be illuminated, including the designator's
+    /// weather visibility. Both bomb flight models use this when they need guidance.
     /// None keeps the implicit laser used by aircraft without an explicit designator.
     pub fn lgb_illuminated(&self, laser: Option<LaserDesignation>) -> bool {
         let Some(g) = self.valid_gnd() else { return false };
@@ -813,6 +813,13 @@ impl Sim {
         }
         let o = self.objects[g];
         self.player_sees(o.x, o.y, 0)
+    }
+
+    /// Automatic lasing is needed only while this pilot has a live laser-guided bomb.
+    /// Other pilots' weapons and non-laser stores must not light the cockpit indication.
+    pub fn lgb_lasing(&self, laser: Option<LaserDesignation>) -> bool {
+        Self::own_slots().any(|s| self.proj[s].ttl > 0 && self.proj[s].spec == 28)
+            && self.lgb_illuminated(laser)
     }
 
     /// A falling laser-guided bomb at `p` (ft: east, south, up) steering its velocity `v` for

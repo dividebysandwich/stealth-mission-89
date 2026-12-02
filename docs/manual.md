@@ -2098,19 +2098,19 @@ The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP
 with the other formats available through their format menus. Stores, orders and waypoint
 shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
 
-The centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
+The green-tinted centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
 the bottom buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. **AREA** stabilization
 is selected by default. F6 switches between FLIR and DLIR. Switching sensors during a track
 keeps the same world aim point and zoom, so acquire ahead with FLIR and hand over to DLIR as
 the target moves underneath. **CZ** cues the steerpoint in AREA; **SLV** reacquires the
 selected target.
 
-**SP / HRZ**, on OSB 20, cycles the pointing preset. OSB 20 is the uppermost button on the
-left edge, numbering clockwise from the top-left button. **SP** clears the target lock and
+**HRZ** is on OSB 20, the uppermost button on the left edge, and **SP** on OSB 19 just below
+it, numbering clockwise from the top-left button. **SP** clears the target lock and
 looks along the selected sensor's fixed direction (forward/down for FLIR, steeply down for
-DLIR). **HRZ** selects FLIR and points straight along the aircraft's nose, following pitch.
-The status line shows SP or HRZ while that preset is active. The preset button keeps its last
-selection and is highlighted while active.
+DLIR). **HRZ** is available only in FLIR and points straight along the aircraft's nose,
+following pitch. Switching from HRZ to DLIR selects DLIR's SP direction. The status line
+shows SP or HRZ while that preset is active, and the corresponding button is highlighted.
 
 Presets preserve the **AREA / SRCH** selection. Slewing leaves the preset and uses that mode:
 **AREA** holds the ground location as the aircraft moves; **SRCH** holds camera angles
@@ -2137,12 +2137,14 @@ designated target, or LOCK to acquire a visible target near the remembered point
 An existing simulation target/weapon cue is retained, but laser-guided bombs steer only while
 **DLIR** actively tracks that designated target (**SLV** or a vehicle **PNT**) with an unmasked,
 in-limit sight line and clear weather visibility. A blinking **L** at the upper right of the
-DLIR picture indicates illumination. FLIR, AREA, SRCH, SP, HRZ and MEM do not illuminate.
+DLIR picture indicates automatic lasing while one of your laser-guided bombs is in flight;
+a lock alone does not blink the L. It stops after the last bomb hits or expires.
+FLIR, AREA, SRCH, SP, HRZ and MEM do not illuminate.
 Slewing off, switching to FLIR, masking or losing the track interrupts guidance; restoring an
 active DLIR track resumes it. Dropping the lock stops guidance, and changing it requires DLIR
-to cover the new target. F9 still enables ILS instruments and brings up the HSI alongside the sensor, without
-replacing its picture with an unrestricted runway view. Classic avionics retain their original
-tracking-camera pages.
+to cover the new target. F9 still enables ILS instruments and brings up the HSI alongside the
+sensor, without replacing its picture with an unrestricted runway view. Classic avionics retain
+their original tracking-camera pages.
 
 The optical centres and viewing envelopes are approximations, not verified historical IRADS
 specifications. The picture uses a geometric aperture mask rather than the exterior model's

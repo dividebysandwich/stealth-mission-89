@@ -58,13 +58,6 @@ impl Preset {
             Self::Horizon => "HRZ",
         }
     }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::Snowplow => Self::Horizon,
-            Self::Horizon => Self::Snowplow,
-        }
-    }
 }
 
 impl Sensor {

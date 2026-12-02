@@ -456,8 +456,6 @@ pub struct TgpState {
     pub sensor_status: crate::irads::Status,
     /// Stabilization selected for manual slewing, independent of the SP/HRZ preset.
     pub sensor_slew: crate::irads::SlewMode,
-    /// Last selected pointing preset, retained after slewing off it.
-    sensor_preset: crate::irads::Preset,
     sensor_slew_changed: bool,
     /// Last visible aim point, retained if the airframe masks a moving target.
     pub sensor_memory: Option<DVec3>,
@@ -816,10 +814,12 @@ pub fn pod_direction(tgp: &TgpState, orientation: Quat, origin: DVec3) -> Option
 /// A pointing preset temporarily overrides stabilization without changing the selection.
 fn irads_preset(tgp: &mut TgpState, preset: crate::irads::Preset) {
     use crate::irads::{Preset, Sensor};
+    if preset == Preset::Horizon && tgp.sensor != Some(Sensor::Flir) {
+        return;
+    }
     *tgp = TgpState {
-        sensor: if preset == Preset::Horizon { Some(Sensor::Flir) } else { tgp.sensor },
+        sensor: tgp.sensor,
         sensor_slew: tgp.sensor_slew,
-        sensor_preset: preset,
         mode: match preset {
             Preset::Snowplow => TgpMode::Snowplow,
             Preset::Horizon => TgpMode::Horizon,
@@ -827,6 +827,15 @@ fn irads_preset(tgp: &mut TgpState, preset: crate::irads::Preset) {
         clear: preset == Preset::Snowplow,
         ..default()
     };
+}
+
+fn irads_sensor(tgp: &mut TgpState, sensor: crate::irads::Sensor) {
+    tgp.sensor = Some(sensor);
+    // HRZ belongs only to FLIR. Use the downward preset on this handoff, rather than
+    // leaving DLIR stuck against its forward stop. Other modes keep their existing aim.
+    if sensor == crate::irads::Sensor::Dlir && tgp.mode == TgpMode::Horizon {
+        tgp.mode = TgpMode::Snowplow;
+    }
 }
 
 /// Hold this line of sight using the selected stabilization, without acquiring a target.
@@ -1606,7 +1615,7 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         }
         MfdCmd::Flir => {
             if let Some(sensor) = av.tgp.sensor {
-                av.tgp.sensor = Some(sensor.next());
+                irads_sensor(&mut av.tgp, sensor.next());
                 av.soi = Some(Format::Tgp);
             } else {
                 state.flir = !state.flir;
@@ -1615,7 +1624,7 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         }
         MfdCmd::IrSensor(sensor) => {
             if av.irads() {
-                av.tgp.sensor = Some(sensor);
+                irads_sensor(&mut av.tgp, sensor);
                 av.soi = Some(Format::Tgp);
             }
         }
@@ -1625,9 +1634,8 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 av.tgp.sensor_lock = true;
             }
         }
-        MfdCmd::IrPreset => {
+        MfdCmd::IrPreset(preset) => {
             if av.irads() {
-                let preset = av.tgp.sensor_preset.next();
                 irads_preset(&mut av.tgp, preset);
                 av.soi = Some(Format::Tgp);
             }
@@ -1719,7 +1727,7 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
     let av = &s.av;
     let f = av.format(side);
     if av.irads() && side == MfdSide::Right {
-        use crate::irads::Sensor;
+        use crate::irads::{Preset, Sensor};
         return Some(match slot {
             0 => ("FLIR", Cmd(MfdCmd::IrSensor(Sensor::Flir)), av.tgp.sensor == Some(Sensor::Flir)),
             1 => ("DLIR", Cmd(MfdCmd::IrSensor(Sensor::Dlir)), av.tgp.sensor == Some(Sensor::Dlir)),
@@ -1739,11 +1747,16 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
             7 => ("ZM-", Cmd(MfdCmd::CamZoom(-1)), false),
             8 => ("ZM+", Cmd(MfdCmd::CamZoom(1)), false),
             9 => ("LOCK", Cmd(MfdCmd::IrLock), false),
-            // Clockwise OSB 20: uppermost on the left edge (internal slot 10).
-            10 => (
-                av.tgp.sensor_preset.label(),
-                Cmd(MfdCmd::IrPreset),
-                matches!(av.tgp.mode, TgpMode::Snowplow | TgpMode::Horizon),
+            // Clockwise OSBs 20 and 19: first and second down the left edge.
+            10 if av.tgp.sensor == Some(Sensor::Flir) => (
+                Preset::Horizon.label(),
+                Cmd(MfdCmd::IrPreset(Preset::Horizon)),
+                av.tgp.mode == TgpMode::Horizon,
+            ),
+            11 => (
+                Preset::Snowplow.label(),
+                Cmd(MfdCmd::IrPreset(Preset::Snowplow)),
+                av.tgp.mode == TgpMode::Snowplow,
             ),
             _ => return None,
         });
@@ -2041,9 +2054,9 @@ fn draw_irads(p: &MfdParams, c: &mut Canvas) {
     let label = format!("{sensor}  {mode}");
     c.fill_rect(44, BAND + 3, c.w as i32 - 88, 14, BLACK);
     stroke_text_at(c, o.x, (BAND + 6) as f32, &label, 8.0, 1.2, WHITE, Align::Centre);
-    let lasing = tgp.lgb_laser().is_some_and(|laser| {
-        p.combat.as_deref().is_some_and(|c| c.sim.lgb_illuminated(Some(laser)))
-    });
+    let lasing = tgp
+        .lgb_laser()
+        .is_some_and(|laser| p.combat.as_deref().is_some_and(|c| c.sim.lgb_lasing(Some(laser))));
     if lasing && crate::hud::blink(&p.time) {
         c.fill_rect(c.w as i32 - 29, BAND + 3, 18, 14, BLACK);
         stroke_text_at(
@@ -4600,20 +4613,33 @@ mod tests {
 
     #[test]
     fn irads_presets_keep_stabilization_and_hrz_follows_pitch() {
-        use crate::irads::{Sensor, SlewMode};
+        use crate::irads::{Preset, Sensor, SlewMode};
         let mut s = f117_displays();
         let mut raster = MapRaster::default();
         s.cam_zoom = Some(3);
         assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
         assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
         assert_eq!(osb(MfdSide::Right, 3, &s).unwrap().0, "AREA");
-        // Clockwise OSB 20 is the uppermost left-edge button: SP -> HRZ -> SP.
+        // Clockwise OSBs 20 and 19 are the top two left-edge buttons: HRZ and SP.
         assert!(matches!(crate::mfd::osb_edge(10), (crate::mfd::OsbEdge::Left, 0)));
-        let ("SP", OsbFn::Cmd(cmd), true) = osb(MfdSide::Right, 10, &s).unwrap() else { panic!() };
+        assert!(matches!(crate::mfd::osb_edge(11), (crate::mfd::OsbEdge::Left, 1)));
+        let ("HRZ", OsbFn::Cmd(hrz), false) = osb(MfdSide::Right, 10, &s).unwrap() else {
+            panic!()
+        };
+        let ("SP", OsbFn::Cmd(sp), true) = osb(MfdSide::Right, 11, &s).unwrap() else { panic!() };
+        assert_eq!(hrz, MfdCmd::IrPreset(Preset::Horizon));
+        assert_eq!(sp, MfdCmd::IrPreset(Preset::Snowplow));
         s.av.tgp.sensor = Some(Sensor::Dlir);
         s.av.tgp.sensor_hold = true;
         s.av.tgp.track = Some(7);
-        apply(&mut s, &mut raster, cmd);
+        assert!(osb(MfdSide::Right, 10, &s).is_none());
+        apply(&mut s, &mut raster, hrz);
+        assert_eq!(s.av.tgp.sensor, Some(Sensor::Dlir), "HRZ must not switch sensors");
+        assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
+        assert!(s.av.tgp.sensor_hold && s.av.tgp.track == Some(7));
+        apply(&mut s, &mut raster, MfdCmd::IrSensor(Sensor::Flir));
+        apply(&mut s, &mut raster, hrz);
+        apply(&mut s, &mut raster, hrz); // Repeated presses select HRZ, never cycle away.
         assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
         assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
         assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
@@ -4636,7 +4662,7 @@ mod tests {
         assert_eq!(s.av.tgp.sensor_slew, SlewMode::Search);
         pod_step(&mut s.av.tgp, Vec2::ZERO, 10.0, 3, pose, eye, None, &Terrain::flat(0.0));
         assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
-        apply(&mut s, &mut raster, cmd);
+        apply(&mut s, &mut raster, sp);
         assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
         assert_eq!(s.av.tgp.sensor_slew, SlewMode::Search);
         apply(&mut s, &mut raster, toggle);
@@ -4915,27 +4941,29 @@ mod tests {
     }
 
     #[test]
-    fn irads_hrz_handoff_holds_a_stable_dlir_stop_as_the_aircraft_moves() {
+    fn irads_hrz_handoff_uses_dlir_snowplow_as_the_aircraft_moves() {
         use crate::irads::{Sensor, Status};
         let mut s = f117_displays();
         let mut raster = MapRaster::default();
-        apply(&mut s, &mut raster, MfdCmd::IrPreset);
+        apply(&mut s, &mut raster, MfdCmd::IrPreset(crate::irads::Preset::Horizon));
         assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
         assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
-        apply(&mut s, &mut raster, MfdCmd::IrSensor(Sensor::Dlir));
+        apply(&mut s, &mut raster, MfdCmd::Flir);
+        assert_eq!(s.av.tgp.sensor, Some(Sensor::Dlir));
+        assert!(osb(MfdSide::Right, 10, &s).is_none());
         let ground = Terrain::flat(0.0);
         let eye = DVec3::Y * 3000.0;
-        // HRZ is 90 degrees above the DLIR's downward axis. At its 85-degree stop,
-        // the picture should hold five degrees below the nose, without rolling/flickering.
-        let expected = Quat::from_rotation_x(-5_f32.to_radians());
+        // HRZ is unavailable on DLIR; the handoff should use its downward preset,
+        // with a stable picture and no artificial masking at the forward stop.
+        let expected = Quat::from_rotation_x(-70_f32.to_radians());
         for frame in 0..300 {
             let t = frame as f32 * 0.001;
             let pose = Quat::from_euler(EulerRot::YXZ, 0.75 + t, 0.15 + t * 0.1, 0.4 - t);
             let at = pod_step(&mut s.av.tgp, Vec2::ZERO, 0.02, 0, pose, eye, None, &ground);
             let desired = pod_direction(&s.av.tgp, pose, eye).unwrap();
-            assert_eq!(irads_track(&mut s.av.tgp, pose, desired, at), None);
-            assert_eq!(s.av.tgp.sensor_status, Status::Limit);
-            assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
+            assert!(irads_track(&mut s.av.tgp, pose, desired, at).is_some());
+            assert_eq!(s.av.tgp.sensor_status, Status::Clear);
+            assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
             let camera = crate::trackcam::irads_rotation(Sensor::Dlir, pose, s.av.tgp.los.unwrap());
             let body = pose.inverse() * camera;
             for axis in [Vec3::X, Vec3::Y, Vec3::NEG_Z] {

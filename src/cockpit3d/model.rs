@@ -564,12 +564,22 @@ impl<'a> Spawner<'a> {
             "trackcam_pip" => {
                 ec.insert(Visibility::Hidden);
                 still = false;
-                displays::trackcam_material(self.materials, self.tc_wide.as_ref(), false)
+                displays::trackcam_material(
+                    self.materials,
+                    self.tc_wide.as_ref(),
+                    false,
+                    Color::WHITE,
+                )
             }
             "trackcam_wide" => {
                 ec.insert((TrackCamScreen(crate::mfd::MfdSide::Right), Visibility::Hidden));
                 still = false;
-                displays::trackcam_material(self.materials, self.tc_wide.as_ref(), false)
+                displays::trackcam_material(
+                    self.materials,
+                    self.tc_wide.as_ref(),
+                    false,
+                    Color::WHITE,
+                )
             }
             "trackcam" | "trackcam_left" | "trackcam_third" | "trackcam_fourth" => {
                 let side = match name {
@@ -584,6 +594,7 @@ impl<'a> Spawner<'a> {
                     self.materials,
                     self.tc_image,
                     self.layout.style.mono_pod(),
+                    displays::screen_tint(self.layout.style, side),
                 )
             }
             "hud_glass" => {
@@ -686,6 +697,7 @@ impl<'a> Spawner<'a> {
             self.materials,
             self.tc_image,
             self.layout.style.mono_pod(),
+            Color::WHITE,
         );
         let child = commands
             .spawn((

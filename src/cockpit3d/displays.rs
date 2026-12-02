@@ -25,6 +25,12 @@ use crate::panel::{
 
 /// Emissive strength of the displays and lit lights when the cockpit is lit.
 const GLOW_NITS: f32 = 1.0;
+/// Phosphor tint shared by the F-117 centre MFD's picture and symbology.
+const IRADS_TINT: Color = Color::srgb(0.35, 1.0, 0.4);
+
+pub(super) fn screen_tint(style: PanelStyle, side: MfdSide) -> Color {
+    if style == PanelStyle::Modern && side == MfdSide::Right { IRADS_TINT } else { Color::WHITE }
+}
 /// Instrument atlas texels per panel pixel, classic panel.
 pub(super) const TEXELS: i32 = 3;
 /// Instrument atlas texels per millimetre on the F-16 and F-117A panels (their large round
@@ -510,11 +516,17 @@ pub(super) fn screen(
         }
         _ => None,
     };
+    let tint = if role == CanvasRole::Right {
+        screen_tint(layout.style, MfdSide::Right)
+    } else {
+        Color::WHITE
+    };
     let material = materials.add(cockpit_part(
         StandardMaterial {
+            base_color: tint,
             base_color_texture: Some(tex.image.clone()),
             emissive_texture: Some(tex.image.clone()),
-            emissive: LinearRgba::rgb(GLOW_NITS, GLOW_NITS, GLOW_NITS),
+            emissive: tint.to_linear() * GLOW_NITS,
             alpha_mode: AlphaMode::Mask(0.5),
             perceptual_roughness: 0.3,
             cull_mode: None,
@@ -533,8 +545,10 @@ pub(super) fn trackcam_material(
     materials: &mut Assets<CockpitMaterial>,
     tc_image: Option<&crate::trackcam::TrackCamImage>,
     mono: bool,
+    tint: Color,
 ) -> Handle<CockpitMaterial> {
     let mut m = cockpit_material_bright(StandardMaterial {
+        base_color: tint,
         base_color_texture: tc_image.map(|i| i.0.clone()),
         unlit: true,
         cull_mode: None,

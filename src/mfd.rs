@@ -302,8 +302,8 @@ pub enum MfdCmd {
     IrSensor(crate::irads::Sensor),
     /// F-117: make the centre sensor the SOI and designate its visible aim point.
     IrLock,
-    /// F-117: cycle the SP/HRZ pointing preset, preserving AREA/SRCH stabilization.
-    IrPreset,
+    /// F-117: select a pointing preset, preserving AREA/SRCH stabilization.
+    IrPreset(crate::irads::Preset),
     /// F-117: toggle ground-stabilized AREA and aircraft-relative SRCH slewing.
     IrSlewMode,
     Cam(CamDir),
@@ -534,7 +534,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ToggleOrient => Action::MapOrientation,
         MfdCmd::Flir | MfdCmd::IrSensor(_) => Action::Flir,
         MfdCmd::IrLock => Action::LockCursor,
-        MfdCmd::IrPreset => Action::CamAhead,
+        MfdCmd::IrPreset(crate::irads::Preset::Horizon) => Action::CamAhead,
         MfdCmd::IrSlewMode => Action::Maps,
         MfdCmd::Ils => Action::Ils,
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => f.action(),
@@ -566,7 +566,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
             }
         }
         MfdCmd::CamZoomCycle => Action::CameraZoomIn,
-        MfdCmd::TgpSp => Action::ClearTarget,
+        MfdCmd::TgpSp | MfdCmd::IrPreset(crate::irads::Preset::Snowplow) => Action::ClearTarget,
         MfdCmd::TgpSlave => Action::SelectTarget,
         MfdCmd::TgpCz => Action::SelectWaypoint,
         MfdCmd::MapWay => Action::SelectWaypoint,

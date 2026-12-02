@@ -1529,12 +1529,26 @@ fn lgb_requires_illumination_of_its_current_designation() {
             p.cmd = Commands::default();
         }
         assert_eq!(sim.ground_designation(), Laser::Object(5));
+        assert!(sim.lgb_illuminated(Some(Laser::Object(5))));
+        assert!(!sim.lgb_lasing(Some(Laser::Object(5))), "a lock alone does not lase");
+        let mut unguided = sim.clone();
+        unguided.set_loadout(&[(9, 1)]);
+        p.cmd.fire = true;
+        unguided.step(&p, 15);
+        assert!(unguided.active_projectiles().iter().any(|(_, m, _, _)| m.spec == 30));
+        assert!(!unguided.lgb_lasing(Some(Laser::Object(5))), "an unguided bomb needs no laser");
         p.cmd.fire = true;
         sim.step(&p, 15);
         p.cmd = Commands::default();
         let slot =
             (ENEMY_SLOTS..N_PROJ).find(|&s| sim.projectiles()[s].ttl > 0).expect("GBU-12 released");
         assert_eq!(sim.projectiles()[slot].spec, 28);
+        assert!(sim.lgb_lasing(Some(Laser::Object(5))));
+        assert!(!sim.lgb_lasing(Some(Laser::Off)));
+        assert!(!sim.lgb_lasing(Some(Laser::Object(6))));
+        let mut cloudy = sim.clone();
+        cloudy.set_weather(deck(2000, 4000));
+        assert!(!cloudy.lgb_lasing(Some(Laser::Object(5))));
         let fly = |sim: &mut Sim, laser, weather, cmd| {
             let mut input = p.clone();
             input.lgb_laser = laser;
@@ -1581,7 +1595,67 @@ fn lgb_requires_illumination_of_its_current_designation() {
         let resumed = fly(&mut blocked.clone(), Some(Laser::Object(5)), clear(), none());
         let blind = fly(&mut blocked, Some(Laser::Off), clear(), none());
         assert!(right(resumed) > right(blind) + 0.1, "guided {guided}: guidance must resume");
+        let mut finished = sim.clone();
+        for _ in 0..15 * 120 {
+            if finished.projectiles()[slot].ttl == 0 {
+                break;
+            }
+            finished.step(&p, 15);
+        }
+        assert_eq!(finished.projectiles()[slot].ttl, 0);
+        assert!(finished.lgb_illuminated(Some(Laser::Object(5))), "the lock remains usable");
+        assert!(!finished.lgb_lasing(Some(Laser::Object(5))), "stop lasing after the last bomb");
     }
+}
+
+#[test]
+fn lgb_designation_distinguishes_moving_units_and_scratch_points() {
+    use LaserDesignation as Laser;
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, 1);
+    m.weather = Weather::default();
+    let mut sim = Sim::new(&d.sim, &m);
+    let (mx, my) = sandbox(&mut sim, &m);
+    // Keep world objects away from the plain-ground designations below.
+    for o in sim.objects_mut() {
+        (o.x, o.y) = (0, 0);
+    }
+    sim.units_mut().push(aaa::GroundUnit {
+        kind: aaa::GroundKind::Bmp2,
+        x: mx,
+        y: my - 50,
+        ..Default::default()
+    });
+    let unit = sim.units().len() - 1;
+    let mut p = player_at(mx, my, 6000, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.mode_weapons = true;
+    p.cmd.designate_unit = Some(unit as u16);
+    sim.step(&p, 15);
+    let beam = Some(Laser::Unit(unit as u16));
+    assert_eq!(sim.ground_designation(), beam.unwrap());
+    assert!(sim.lgb_illuminated(beam));
+    assert!(!sim.lgb_illuminated(Some(Laser::Object(0))));
+    p.cmd = Commands::default();
+    sim.units_mut()[unit].x += 5;
+    sim.step(&p, 15);
+    assert_eq!(sim.ground_designation(), beam.unwrap(), "vehicle identity survives motion");
+    assert!(sim.lgb_illuminated(beam));
+    p.cmd = Commands {
+        designate_at: Some((mx, my - 150)),
+        designate_exact: true,
+        ..Default::default()
+    };
+    sim.step(&p, 15);
+    let first = sim.ground_designation();
+    assert_eq!(first, Laser::Point(mx, my - 150));
+    assert!(!sim.lgb_illuminated(beam), "the old vehicle cannot illuminate this new lock");
+    assert!(sim.lgb_illuminated(Some(first)));
+    p.cmd.designate_at = Some((mx + 10, my - 150));
+    sim.step(&p, 15);
+    assert_eq!(sim.ground_designation(), Laser::Point(mx + 10, my - 150));
+    assert!(!sim.lgb_illuminated(Some(first)), "scratch object zero is a different target now");
+    assert!(sim.lgb_illuminated(Some(sim.ground_designation())));
 }
 
 /// CCRP: flying level at a locked target with the fire button held, the bomb is not released
