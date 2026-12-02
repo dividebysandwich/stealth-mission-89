@@ -733,6 +733,10 @@ const ROW_GAP: f32 = 5.0;
 const END_GAP: f32 = 14.0;
 /// Left and right ends of the rows.
 const ROW_X: [f32; 2] = [24.0, W as f32 - 24.0];
+/// A page with more entries than this shows them in two columns (down the left one, then the
+/// right one), this far apart: twice as tall rows, larger text.
+const ONE_COLUMN_ROWS: usize = 10;
+const COLUMN_GAP: f32 = 16.0;
 /// The key guide's area, below its search field.
 const GUIDE: [f32; 4] = [24.0, 122.0, W as f32 - 24.0, FOOT_Y - 24.0];
 /// The key guide's search field (x0, y0, x1, y1) and its clear button at the right end.
@@ -1071,24 +1075,33 @@ fn to_canvas(local: Vec3) -> Option<Vec2> {
 }
 
 /// Where the entries of a page are (x0, y0, x1, y1): BACK the footer's button, the others in
-/// rows as tall as fit (up to `MAX_PITCH` apart), END MISSION set apart.
+/// rows as tall as fit (up to `MAX_PITCH` apart), in two columns on a long page
+/// (`ONE_COLUMN_ROWS`), END MISSION set apart.
 fn item_rects(page: Page) -> Vec<[f32; 4]> {
     let items = page.items();
-    let rows = items.iter().filter(|&&i| i != Item::Back).count().max(1) as f32;
+    let entries = items.iter().filter(|&&i| i != Item::Back).count().max(1);
+    let columns = if entries > ONE_COLUMN_ROWS { 2 } else { 1 };
+    let per_column = entries.div_ceil(columns);
     let gap = if items.contains(&Item::EndMission) { END_GAP } else { 0.0 };
     let top = if page == Page::Over { OVER_TOP } else { TOP };
-    let pitch = ((BOTTOM - top - gap) / rows).min(MAX_PITCH);
-    let mut y = top;
+    let pitch = ((BOTTOM - top - gap) / per_column as f32).min(MAX_PITCH);
+    let width = (ROW_X[1] - ROW_X[0] - COLUMN_GAP * (columns - 1) as f32) / columns as f32;
+    let (mut y, mut n) = (top, 0);
     items
         .iter()
         .map(|item| match item {
             Item::Back => BACK,
             _ => {
+                if n > 0 && n % per_column == 0 {
+                    y = top;
+                }
+                let x0 = ROW_X[0] + (n / per_column) as f32 * (width + COLUMN_GAP);
+                n += 1;
                 if *item == Item::EndMission {
                     y += END_GAP;
                 }
                 y += pitch;
-                [ROW_X[0], y - pitch, ROW_X[1], y - ROW_GAP]
+                [x0, y - pitch, x0 + width, y - ROW_GAP]
             }
         })
         .collect()
@@ -2367,6 +2380,54 @@ mod tests {
         assert!(Item::SwitchSeat.enabled(&s, false, &menu));
     }
 
+    /// Long pages (GRAPHICS, EFFECTS) show their entries in two columns, down the left one
+    /// first; short ones in one. No two entries overlap, all stay inside the panel above the
+    /// footer.
+    #[test]
+    fn long_pages_have_two_columns() {
+        let pages = [
+            Page::Main,
+            Page::Sortie,
+            Page::Crew,
+            Page::Over,
+            Page::Options,
+            Page::Game,
+            Page::Graphics,
+            Page::Effects,
+            Page::Display,
+            Page::Sound,
+            Page::Controls,
+        ];
+        for page in pages {
+            let items = page.items();
+            let rects: Vec<[f32; 4]> = item_rects(page)
+                .into_iter()
+                .zip(items)
+                .filter(|(_, i)| **i != Item::Back)
+                .map(|(r, _)| r)
+                .collect();
+            let two = rects.len() > ONE_COLUMN_ROWS;
+            assert_eq!(rects.iter().any(|r| r[0] > W as f32 / 2.0), two, "{page:?}");
+            for (i, a) in rects.iter().enumerate() {
+                assert!(a[0] >= ROW_X[0] && a[2] <= ROW_X[1] && a[1] >= TOP.min(OVER_TOP));
+                assert!(a[3] <= BOTTOM, "{page:?}");
+                for b in &rects[i + 1..] {
+                    let apart = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+                    assert!(apart, "{page:?}: {a:?} {b:?}");
+                }
+            }
+            // Down the left column first.
+            if two {
+                let half = rects.len().div_ceil(2);
+                assert!(rects[..half].iter().all(|r| r[2] < W as f32 / 2.0));
+                assert!(rects[half..].iter().all(|r| r[0] > W as f32 / 2.0));
+                assert_eq!(rects[0][1], rects[half][1]);
+            }
+        }
+        assert!(Page::Graphics.items().len() > ONE_COLUMN_ROWS + 1);
+        assert!(Page::Effects.items().len() > ONE_COLUMN_ROWS + 1);
+    }
+
     /// A stepped value changes only on its chevrons, whatever the half of the row they are in;
     /// the other entries take a press anywhere on their row.
     #[test]
@@ -2385,7 +2446,7 @@ mod tests {
             let r = rects[items.iter().position(|&o| o == item).unwrap()];
             let (down, up) = chevron_zones(&item.value(&s), r).unwrap();
             // Both chevrons are in the right half of the row, the `<` still steps down.
-            assert!(down[0] > W as f32 / 2.0 && down[2] <= up[0]);
+            assert!(down[0] > (r[0] + r[2]) / 2.0 && down[2] <= up[0]);
             let mid = |z: [f32; 4]| (z[0] + z[2]) / 2.0;
             assert_eq!(at(item, mid(down)), Some(Press::Down));
             assert_eq!(at(item, mid(up)), Some(Press::Up));
