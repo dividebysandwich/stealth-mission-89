@@ -71,7 +71,7 @@ enum Phase {
 /// The nose comes up at this much over the stall speed, to this pitch (rad), by the stick at
 /// this gain (per rad).
 const ROTATE_MARGIN: f32 = 1.1;
-const ROTATE_PITCH: f32 = 0.18;
+const ROTATE_PITCH: f32 = 0.22;
 const PITCH_GAIN: f32 = 5.0;
 /// Nose wheel steering by the pedals, per rad off the heading.
 const STEER_GAIN: f32 = 4.0;
@@ -83,6 +83,14 @@ const CLIMB_GAMMA: f32 = 0.10;
 const CLIMB_SLOW: f32 = 1.2;
 const CLIMB_FAST: f32 = 1.7;
 const CLIMB_LEAST: f32 = 0.25;
+/// Off the runway it first climbs at `CLEAR_GAMMA` (rad) to `CLEAR_AGL` over the ground
+/// (altitude units, 120 m: over the trees and buildings past the runway's end), easing into the
+/// climb above over as much again; less of it under `CLEAR_MARGIN` times the stall speed, none
+/// at `CLEAR_SLOWEST` times it (it keeps its speed).
+const CLEAR_GAMMA: f32 = 0.14;
+const CLEAR_AGL: f32 = 250.0;
+const CLEAR_MARGIN: f32 = 1.15;
+const CLEAR_SLOWEST: f32 = 1.05;
 /// The gear goes up once this high over the ground (altitude units).
 const GEAR_UP_AGL: f32 = 30.0;
 /// The flaps go up once this high over the ground (altitude units) and this much faster than the
@@ -159,6 +167,9 @@ pub(crate) fn take_off(
                 Some(Phase::Roll) if k.afterburner() => {
                     AB_DETENT + AB_GAP + TAKEOFF_AB * (1.0 - AB_DETENT - AB_GAP)
                 }
+                Some(Phase::Climb) if k.afterburner() && agl < 2.0 * CLEAR_AGL => {
+                    AB_DETENT + AB_GAP + TAKEOFF_AB * (1.0 - AB_DETENT - AB_GAP)
+                }
                 _ if k.afterburner() => AB_DETENT,
                 _ => 1.0,
             };
@@ -227,9 +238,7 @@ fn jet(
         };
         a.waypoint_bearing = crate::flight::to_bam(bearing).rem_euclid(65536.0);
         // The path angle the autopilot flies (`terrain_follow::scan` passes it on).
-        let fast = ((a.knots() / stall.max(1.0) - CLIMB_SLOW) / (CLIMB_FAST - CLIMB_SLOW))
-            .clamp(CLIMB_LEAST, 1.0);
-        a.glide = Some(CLIMB_GAMMA * fast);
+        a.glide = Some(climb_gamma(agl, a.knots(), stall));
         a.autopilot_alt = crate::flight::view_z(a.ground_altitude + CRUISE_AGL).max(1.0);
         clean_up(a);
         if agl >= CRUISE_AGL && !a.gear_down && !a.flaps {
@@ -244,6 +253,19 @@ fn jet(
         }
     }
     takeoff.controls = Some(c);
+}
+
+/// The path angle (rad) a jet climbs out at `agl` over the ground (altitude units) at `knots`
+/// with a stall speed of `stall` knots: steep until clear of what stands past the runway's
+/// end, then gathering speed.
+fn climb_gamma(agl: f32, knots: f32, stall: f32) -> f32 {
+    let speed = knots / stall.max(1.0);
+    let fast = ((speed - CLIMB_SLOW) / (CLIMB_FAST - CLIMB_SLOW)).clamp(CLIMB_LEAST, 1.0);
+    let climb = CLIMB_GAMMA * fast;
+    let spare = ((speed - CLEAR_SLOWEST) / (CLEAR_MARGIN - CLEAR_SLOWEST)).clamp(0.0, 1.0);
+    let clear = climb.max(CLEAR_GAMMA * spare);
+    let above = ((agl - CLEAR_AGL) / CLEAR_AGL).clamp(0.0, 1.0);
+    clear + (climb - clear) * above
 }
 
 /// Flies a helicopter's take-off one frame.
@@ -300,4 +322,31 @@ pub fn clean_up(a: &mut Aircraft) {
 /// The smaller angle `a` (rad) either way round.
 fn wrap(a: f32) -> f32 {
     (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_climbs_steeply_until_clear_of_the_runway_end() {
+        let stall = 120.0;
+        // Just off the ground at a healthy speed: the steep clearance climb (not the slow
+        // schedule's few degrees).
+        assert_eq!(climb_gamma(20.0, stall * 1.2, stall), CLEAR_GAMMA);
+        assert!(CLIMB_GAMMA * CLIMB_LEAST < 0.5 * CLEAR_GAMMA);
+        // Too slow for it: the schedule alone.
+        assert_eq!(climb_gamma(20.0, stall * CLEAR_SLOWEST, stall), CLIMB_GAMMA * CLIMB_LEAST);
+        // Eased into the schedule above, without a step.
+        let schedule = climb_gamma(2.0 * CLEAR_AGL, stall * 1.3, stall);
+        assert!(schedule < CLEAR_GAMMA);
+        let mut last = climb_gamma(CLEAR_AGL, stall * 1.3, stall);
+        assert_eq!(last, CLEAR_GAMMA);
+        for k in 1..=50 {
+            let g = climb_gamma(CLEAR_AGL * (1.0 + k as f32 / 50.0), stall * 1.3, stall);
+            assert!(g <= last && last - g < 0.01, "{g} after {last}");
+            last = g;
+        }
+        assert_eq!(last, schedule);
+    }
 }
