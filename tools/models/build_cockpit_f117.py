@@ -27,7 +27,7 @@
 # taken out first (`CLEAR`: the up-front display's keys, the countermeasures' case, the
 # dashboard's fittings over the MFDs, the switches of the panel under the left MFD, three knobs
 # under the centre display, a lever by the gear lights' first place, a button and the pod they
-# stood in, the RPM indicator's pod and the plate under it, the pods under the EMV gauge), or
+# stood in, the RPM indicator's pod and the plate under it, the clock's pod, the pods under the EMV gauge), or
 # made one plain box (`BOXED`: the up-front controls' plate under the data entry display, the
 # panel low on the left wing with its gear lever, a handle, switches and buttons, the round
 # instruments' pods with their bezels, cases and knobs), or made flat (`FLATTEN`: a few
@@ -349,6 +349,8 @@ CLEAR = [
     ((140.0, 130.0, 330.0, 176.0), 0.1, NOTHING_STAYS),
     # The RPM indicator's pod and the plate under it with its two round recesses.
     ((1255.0, -60.0, 1385.0, 90.0), 0.16, NOTHING_STAYS),
+    # The clock's pod (it stands flush on the wing).
+    ((-1554.0, 86.0, -1438.0, 202.0), 0.2, NOTHING_STAYS),
 ]
 # The angle of attack and vertical velocity tapes (layout mm, both).
 TAPES = (-1354.0, 156.0, 48.0, 60.0)
@@ -367,7 +369,7 @@ HOLE_SIDES = 16
 # panel low on the left wing; the round instruments' (and the tapes') pods with their bezels, cases and knobs, this far (mm)
 # round them.
 # The dials that stand flush on the panel instead (their pods go: `CLEAR`).
-FLUSH = ("Item(Dial(Rpm))",)
+FLUSH = ("Item(Dial(Rpm))", "Item(Dial(Clock))")
 BOXED = [
     ((-92.0, -70.0, 110.0, -14.0), 0.2),
     # The panel low on the left wing, with its gear lever, a yellow handle, switches and
@@ -386,7 +388,7 @@ SIZED = {}
 POD_FACES = {}
 POD_ROOM = {}
 POD_GAP = 3.0
-# How deep a pod's box may be (m): the clock's stood far out from the wing.
+# How deep a pod's box may be (m): the oil pressure gauge's stood far out.
 POD_DEPTH = 0.025
 pod_faces = [(f["key"], f["rect"]) for f in layout["faces"] if f["round"] and f["key"] not in FLUSH]
 pod_faces.append((instrument_ref.SCREENS.get("adi"), layout["screens"]["adi"]))
