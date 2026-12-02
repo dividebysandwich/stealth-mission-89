@@ -1438,6 +1438,21 @@ fn drone_waves_hit_ukraine() {
     assert!(c.raids.iter().all(|r| !r.drones));
 }
 
+#[test]
+fn no_drones_in_the_vietnam_era_or_the_cold_war() {
+    for era in [stealth_mission::Era::Vietnam, stealth_mission::Era::ColdWar] {
+        let mut c = campaign("ukraine", 9);
+        c.setup.era = era;
+        c.tick(1.0, &WorldView::default(), &[]);
+        c.tick(c.offensive_paced(tuning::DRONES_EVERY[1]), &WorldView::default(), &[]);
+        assert!(c.raids.iter().all(|r| !r.drones), "{era:?}");
+        assert!(!c.made(crate::Munition::Geran) && !c.made(crate::Munition::Stork));
+        assert!(!c.fields(Side::Blue, DefenceKind::Drones));
+    }
+    let c = campaign("ukraine", 9);
+    assert!(c.made(crate::Munition::Geran) && c.fields(Side::Blue, DefenceKind::Drones));
+}
+
 /// Taking an escort and aborting on the runway earns nothing, however the insertion goes.
 #[test]
 fn a_sortie_nobody_flew_is_not_settled() {

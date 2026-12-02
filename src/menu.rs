@@ -1382,9 +1382,13 @@ pub(crate) fn situation_options(ui: &mut egui::Ui, roe: &mut u8) {
 
 fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
     section(ui, t!("section-mission"));
-    let drones = stealth_formats::drone_theater(THEATERS[state.theater].0);
+    let drones =
+        stealth_formats::drone_theater(THEATERS[state.theater].0) && state.era.has_drones();
     if !drones && state.kind == MissionKind::DroneDefense {
         state.kind = MissionKind::Air;
+    }
+    if state.station == Some(QuickStation::Drones) && !state.era.has_drones() {
+        state.station = None;
     }
     // The mission kinds, then free flight (no enemy, a route over random places), then the
     // quick air defence missions.
@@ -1401,6 +1405,8 @@ fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
         .chain([(Choice::Free, t!("opponents-free"), crate::i18n::free_flight_facts())])
         .chain(
             QuickStation::ALL
+                .into_iter()
+                .filter(|&q| q != QuickStation::Drones || state.era.has_drones())
                 .map(|q| (Choice::Station(q), t!(q.id()), t_lines!(&format!("{}.facts", q.id())))),
         );
     let mut choice = match (state.station, state.free_flight) {

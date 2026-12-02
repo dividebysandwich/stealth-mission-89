@@ -46,6 +46,9 @@ impl CampaignState {
     /// A side fields air defence site `kind` in the era, or the unit standing in for it (every
     /// one in the theater's own).
     pub fn fields(&self, side: Side, kind: DefenceKind) -> bool {
+        if kind == DefenceKind::Drones {
+            return self.setup.era.has_drones();
+        }
         match (&self.roster, kind.air_defence_name()) {
             (Some(r), Some(name)) => {
                 let r = r.side(side == Side::Blue);
