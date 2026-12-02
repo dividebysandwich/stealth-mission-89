@@ -785,8 +785,14 @@ fn stream_tiles(
                     destroyed: shape != o.shape || wrecked,
                 },
             ));
+            // A model drawn smaller than its library's (`REAL_SCALE`) keeps its detail levels'
+            // ranges in metres: they are measured in model units, and a tank shrunk to a fifth
+            // dropped to a dot past 800 m.
+            let bias = if ship { SHIP_LOD_BIAS } else { 1.0 } / crate::models::real_scale(&name);
+            if bias != 1.0 {
+                commands.entity(e).insert(crate::models::LodBias(bias));
+            }
             if ship {
-                commands.entity(e).insert(crate::models::LodBias(SHIP_LOD_BIAS));
                 // It rides the sea: a carrier as its deck moves for the flight model, any
                 // other ship by its length.
                 let (east, north, _) = bevy_to_wu(pos);

@@ -437,7 +437,7 @@ pub(crate) fn library_of(theater: &str) -> &str {
 }
 
 /// Real-size factor of a tile model named `<theater>_<shape>` (1 for the rest).
-fn real_scale(name: &str) -> f32 {
+pub(crate) fn real_scale(name: &str) -> f32 {
     let Some((theater, shape)) = name.rsplit_once('_') else { return 1.0 };
     let Ok(shape) = shape.parse::<u16>() else { return 1.0 };
     let library = library_of(theater);
