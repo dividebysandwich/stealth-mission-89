@@ -42,6 +42,7 @@ fm-avionics = 航电
 fm-auto-trim = 自动配平
 fm-keep-time-accel = 保持加速
 fm-tooltips = 提示
+fm-tutorial = 交互式教程
 fm-kill-cam = 击毁镜头
 fm-player-labels = 玩家名称
 fm-label-size = 名称大小

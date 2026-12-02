@@ -43,6 +43,7 @@ fm-avionics = AVIONIK
 fm-auto-trim = TRIM OTOMATIS
 fm-keep-time-accel = PERTAHANKAN AKSELERASI
 fm-tooltips = TOOLTIP
+fm-tutorial = TUTORIAL INTERAKTIF
 fm-kill-cam = KAMERA PENGHANCURAN
 fm-player-labels = NAMA PEMAIN
 fm-label-size = UKURAN NAMA

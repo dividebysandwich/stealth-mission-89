@@ -43,6 +43,7 @@ fm-avionics = АВИОНИКА
 fm-auto-trim = АВТОТРИММЕР
 fm-keep-time-accel = НЕ ПРЕРЫВАТЬ УСКОРЕНИЕ
 fm-tooltips = ПОДСКАЗКИ
+fm-tutorial = ИНТЕРАКТИВНОЕ ОБУЧЕНИЕ
 fm-kill-cam = КАМЕРА ПОРАЖЕНИЯ
 fm-player-labels = ИМЕНА ИГРОКОВ
 fm-label-size = РАЗМЕР ИМЁН

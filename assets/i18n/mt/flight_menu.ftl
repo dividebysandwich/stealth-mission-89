@@ -43,6 +43,7 @@ fm-avionics = AVJONIKA
 fm-auto-trim = TRIM AWTOMATIKU
 fm-keep-time-accel = ŻOMM L-AĊĊELERAZZJONI
 fm-tooltips = TOOLTIPS
+fm-tutorial = TUTORJAL INTERATTIV
 fm-kill-cam = KAMERA TAL-QERDA
 fm-player-labels = ISMIJIET TAL-PLEJERS
 fm-label-size = DAQS TAL-ISMIJIET

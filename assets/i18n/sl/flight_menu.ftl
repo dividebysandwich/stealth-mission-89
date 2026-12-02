@@ -43,6 +43,7 @@ fm-avionics = AVIONIKA
 fm-auto-trim = SAMODEJNI TRIM
 fm-keep-time-accel = OHRANI POSPEŠEVANJE
 fm-tooltips = TOOLTIPS
+fm-tutorial = INTERAKTIVNI VODNIK
 fm-kill-cam = KAMERA ZADETKA
 fm-player-labels = IMENA IGRALCEV
 fm-label-size = VELIKOST IMEN

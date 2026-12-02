@@ -43,6 +43,7 @@ fm-avionics = AVIONIKA
 fm-auto-trim = AUTO TRIM
 fm-keep-time-accel = SAGLABĀT PAĀTRINĀJUMU
 fm-tooltips = TOOLTIPS
+fm-tutorial = INTERAKTĪVĀ APMĀCĪBA
 fm-kill-cam = TRĀPĪJUMA KAMERA
 fm-player-labels = SPĒLĒTĀJU VĀRDI
 fm-label-size = VĀRDU IZMĒRS

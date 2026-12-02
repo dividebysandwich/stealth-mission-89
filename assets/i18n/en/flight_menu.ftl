@@ -46,6 +46,7 @@ fm-avionics = AVIONICS
 fm-auto-trim = AUTO TRIM
 fm-keep-time-accel = KEEP TIME ACCELERATION
 fm-tooltips = TOOLTIPS
+fm-tutorial = INTERACTIVE TUTORIAL
 fm-kill-cam = KILL CAMERA
 fm-atc = AIR TRAFFIC CONTROL
 fm-player-labels = PLAYER LABELS

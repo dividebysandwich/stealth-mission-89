@@ -43,6 +43,7 @@ fm-avionics = AVIONICS
 fm-auto-trim = UATH-TRIM
 fm-keep-time-accel = COINNIGH LUASGHÉARÚ
 fm-tooltips = LEIDEANNA UIRLISE
+fm-tutorial = TIONSCADAL TEAGASC IDIRGHNÍOMHACH
 fm-kill-cam = CEAMARA SCRIOSTA
 fm-player-labels = AINMNEACHA IMREOIRÍ
 fm-label-size = MÉID AINMNEACHA

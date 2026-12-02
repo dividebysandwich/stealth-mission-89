@@ -43,6 +43,7 @@ fm-avionics = AVIONIQUE
 fm-auto-trim = TRIM AUTO
 fm-keep-time-accel = GARDER ACCÉLÉRATION
 fm-tooltips = TOOLTIPS
+fm-tutorial = TUTORIEL INTERACTIF
 fm-kill-cam = CAMÉRA DE DESTRUCTION
 fm-player-labels = NOMS DES JOUEURS
 fm-label-size = TAILLE DES NOMS

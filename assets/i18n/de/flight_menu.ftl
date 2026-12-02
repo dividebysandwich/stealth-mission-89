@@ -42,6 +42,7 @@ fm-avionics = AVIONIK
 fm-auto-trim = AUTO-TRIMMUNG
 fm-keep-time-accel = ZEITRAFFER BEHALTEN
 fm-tooltips = TOOLTIPS
+fm-tutorial = INTERAKTIVES TUTORIAL
 fm-kill-cam = ABSCHUSSKAMERA
 fm-player-labels = SPIELERNAMEN
 fm-label-size = NAMENSGRÖSSE

@@ -116,8 +116,9 @@ const LOW_RETARDED: &str = "employment-low-retarded";
 /// The Mk 83 and the Mk 84 fall as the Mk 82 does.
 const FREE_FALL: &str = "employment-9";
 
-/// How weapon `w` is used, in the player's language.
-fn employment(w: usize) -> &'static [&'static str] {
+/// How weapon `w` is used, in the player's language (the loadout editor's facts; the lesson
+/// tells them again before the shot).
+pub(crate) fn employment(w: usize) -> &'static [&'static str] {
     match EMPLOYMENT.get(w) {
         Some(&id) if !id.is_empty() => t_lines!(id),
         _ => &[],
