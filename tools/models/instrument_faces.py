@@ -178,6 +178,88 @@ def radalt():
     return p.image()
 
 
+def figure_at(p, deg, text, cap, edge):
+    """A figure centred so its edge nearest the rim is `edge` out along `deg`."""
+    a = math.radians(deg)
+    half_w = p.width(text, cap) / 2
+    r = edge - (half_w * abs(math.sin(a)) + cap / 2 * abs(math.cos(a)))
+    p.text(math.sin(a) * r, math.cos(a) * r, text, cap)
+
+
+def tick_marks(p, marks, outer=0.93):
+    for deg, kind in marks:
+        if kind == "major":
+            p.tick(deg, outer - 0.13, outer, 0.032)
+        elif kind == "medium":
+            p.tick(deg, outer - 0.09, outer, 0.024)
+        else:
+            p.tick(deg, outer - 0.06, outer, 0.018)
+
+
+def arc(p, a0, a1, r0, r1, colour, glow=150, n=24):
+    pts = []
+    for i in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * i / n)
+        pts.append((math.sin(a) * r1, math.cos(a) * r1))
+    for i in range(n + 1):
+        a = math.radians(a1 - (a1 - a0) * i / n)
+        pts.append((math.sin(a) * r0, math.cos(a) * r0))
+    p.poly(pts, colour, glow)
+
+
+def scale_dial(model):
+    """A scale dial's face (instrument_spec.py DIALS): its colour arcs, ticks, figures and
+    names; the turn and slip indicator's doghouses and inclinometer tube."""
+    d = S.DIALS[model]
+    p = Painter(S.SLOT, S.SLOT, S.FACE)
+    table = d["table"]
+    for v0, v1, colour in d.get("arcs", []):
+        arc(p, S.interp(table, v0), S.interp(table, v1), 0.86, 0.93, colour)
+    tick_marks(p, S.ticks(table, d["ticks"]))
+    for v, text in d["figures"]:
+        figure_at(p, S.interp(table, v), text, d["cap"], d["edge"])
+    for text, x, y, cap in d["names"]:
+        p.text(x, y, text, cap, BOLD if cap >= 0.08 else MEDIUM, track=0.004)
+    for deg, kind in d.get("marks", []):
+        if kind == "index":
+            p.tick(deg, 0.80, 0.93, 0.035)
+        else:
+            # A doghouse: a square with a pointed roof, white, the needle's width inside.
+            a = math.radians(deg)
+            u, n = (math.sin(a), math.cos(a)), (math.cos(a), -math.sin(a))
+            def pt(r, w):
+                return (u[0] * r + n[0] * w, u[1] * r + n[1] * w)
+            outline = [pt(0.80, -0.06), pt(0.80, 0.06), pt(0.88, 0.06), pt(0.94, 0.0), pt(0.88, -0.06)]
+            inner = [pt(0.82, -0.035), pt(0.82, 0.035), pt(0.875, 0.035), pt(0.91, 0.0), pt(0.875, -0.035)]
+            p.poly(outline, S.INK, 255)
+            p.poly(inner, S.FACE, 0)
+    ball = d.get("ball")
+    if ball:
+        # The tube: a light band round the bottom, with the two wires the ball sits between.
+        t, r = ball["tube"], ball["r"]
+        arc(p, 180.0 - t, 180.0 + t, r - ball["size"] * 1.25, r + ball["size"] * 1.25, S.FLAG_GREY, 60)
+        for side in (-1, 1):
+            p.tick(180.0 + side * ball["size"] * 1.15 / r * 180.0 / math.pi, r - ball["size"] * 1.25, r + ball["size"] * 1.25, 0.012, (20, 20, 20), 0)
+    return p.image()
+
+
+def mach_card():
+    """The airspeed / Mach indicator's Mach card (its radius the slot's): Mach marks round its
+    rim at their angles from Mach 1 (instrument_spec.py `mach_angle`)."""
+    p = Painter(S.SLOT, S.SLOT, S.HUB)
+    for i, m in enumerate(S.MACH_MARKS):
+        major = abs(m * 10 - round(m * 10)) < 1e-6
+        deg = S.mach_angle(m)
+        if major:
+            p.tick(deg, 0.80, 0.98, 0.05)
+        else:
+            p.tick(deg, 0.88, 0.98, 0.03)
+    for m in S.MACH_FIGURES:
+        text = ("%.1f" % m).lstrip("0") if m < 1.0 else "%.1f" % m
+        figure_at(p, S.mach_angle(m), text, 0.13, 0.76)
+    return p.image()
+
+
 def digits(kind):
     """A drum's strip: ten cells, digit d in cell d (top down); the 10,000 ft drum's 0 is the
     striped warning flag."""
@@ -215,8 +297,10 @@ def main():
     atlas = Image.new("RGBA", (S.ATLAS, S.ATLAS), S.FACE + (0,))
     for model, spec in S.MODELS.items():
         x, y, _, _ = S.slot_rect(model)
-        face = altimeter(model) if spec["kind"] == "alt" else radalt()
+        face = {"alt": altimeter, "radalt": lambda m: radalt(), "dial": scale_dial}[spec["kind"]](model)
         atlas.paste(face, (x, y))
+    x, y, _, _ = S.slot_rect("mach_card")
+    atlas.paste(mach_card(), (x, y))
     for kind in ("hatch", "white", "black", "baro"):
         x, y, _, _ = S.STRIPS[kind]
         atlas.paste(digits(kind), (x, y))

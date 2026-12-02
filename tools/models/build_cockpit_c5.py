@@ -829,6 +829,8 @@ for f in layout["faces"]:
         control(f["key"], f["rect"], 0.006 if on_cdu else 0.004, f["control"], f["kind"])
 # Setting knobs at the standby instruments' corners.
 for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"]):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     knob(r[0] + r[2] - 3.0, r[1] + r[3] - 3.0, 0.0045, 0.009, "dark", offset=PLATE)
 # The gear handle under the gear lights.
 place(objs["control_Action_Gear_.001"], 972.0, -14.0, PLATE)

@@ -542,6 +542,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [

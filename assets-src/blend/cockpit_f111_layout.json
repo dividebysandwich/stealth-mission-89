@@ -146,6 +146,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -158,6 +159,7 @@
     },
     {
       "control": null,
+      "instrument": "g_meter",
       "key": "Item(Dial(GMeter))",
       "kind": null,
       "rect": [

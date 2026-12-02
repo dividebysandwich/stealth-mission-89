@@ -21,7 +21,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -325,12 +325,21 @@ def screw(parent, x, z, y, r=0.0021):
     o.rotation_euler = (0.0, math.radians(35.0 + 70.0 * (x > 0) + 20.0 * (z > 0)), 0.0)
 
 
-def needle(parent, role, ro, outline):
-    """A needle lying on the face at NEEDLE_Y, pointing up (+z) at rest, its outline
-    (along, across) in Ro; it turns about the dial's centre."""
+def table_prop(table):
+    """A scale table [(value, degrees)] as a flat list (an extra): v0, a0, v1, a1, ..."""
+    return [float(x) for pair in table for x in pair]
+
+
+def needle(parent, role, ro, outline, table=None, lift=0.0, props=None):
+    """A needle lying on the face at NEEDLE_Y (+ `lift`), pointing up (+z) at rest, its outline
+    (along, across) in Ro; it turns about the dial's centre to its scale `table`'s angle."""
     pts = [(w * ro, a * ro) for w, a in outline]
     me = flat("inst_face", pts, 0.0, "inst_face", patch("ink"), S.NEEDLE_T)
-    return obj("needle_" + role, me, parent, (0.0, -S.NEEDLE_Y, 0.0), {"part": "needle", "role": role, "no_shadow": True})
+    extras = {"part": "needle", "role": role, "no_shadow": True}
+    if table is not None:
+        extras["scale"] = table_prop(table)
+    extras.update(props or {})
+    return obj("needle_" + role, me, parent, (0.0, -S.NEEDLE_Y - lift, 0.0), extras)
 
 
 def mirrored(half):
@@ -412,7 +421,7 @@ def altimeter(model, x):
         d.rotation_euler = (math.radians(-36.0 * int(digit)), 0.0, 0.0)
     flag(o, "stby", "flag_stby", ro, S.STBY_WINDOW, S.STBY_SLIDE)
     # The pointer: a thin shaft out to a long pointed blade, a short tail.
-    needle(o, "alt_100", ro, mirrored([(-0.13, 0.0), (-0.13, 0.016), (0.40, 0.0115), (0.47, 0.03), (0.70, 0.026), (0.86, 0.0)]))
+    needle(o, "alt_100", ro, mirrored(S.NEEDLES["sword"]))
     hub(o, ro, 0.065)
     glass(o, ro)
     # Screws in three corners; the barometric setting knob in the lower left one, the reset /
@@ -438,7 +447,7 @@ def radalt(model, x):
     bezel(o, ro)
     obj("inst_face", face(model, ro, [S.RADALT_OFF_WINDOW]), o, props={"backlit": True})
     flag(o, "off", "flag_off", ro, S.RADALT_OFF_WINDOW, S.OFF_SLIDE)
-    needle(o, "radalt", ro, mirrored([(-0.10, 0.0), (-0.10, 0.024), (0.86, 0.017), (0.905, 0.0)]))
+    needle(o, "radalt", ro, mirrored(S.NEEDLES["bar"]), S.RADALT_SCALE, props={"park": S.RADALT_PARK})
     hub(o, ro, 0.17, "dark")
     # The mask the needle parks under: a dark sector over the needle.
     a0, a1, r0, r1 = S.RADALT_MASK
@@ -464,12 +473,78 @@ def radalt(model, x):
     return o
 
 
+def outline_round(r, n=ROUND):
+    return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def knob(o, half, size=0.0055, at=None):
+    """A knurled setting knob, in the case's lower left corner unless `at` (x, z)."""
+    x, z = at or (-half + 0.003, -half + 0.003)
+    obj("rubber", cylinder("rubber", "rubber", size, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0095, 16, 0.0004), o, (x, 0.0, z))
+
+
+def mach_card(o, ro, table, radius=0.50):
+    """The airspeed / Mach indicator's Mach card: a disc just over the face, under the needle,
+    turned by the speed of sound (on the knots scale, `table`); its picture fills its slot."""
+    sx, sy, sw, sh = S.slot_rect("mach_card")
+    r = radius * ro
+    def uvs(x, z):
+        return uv_of(sx + sw * (0.5 + x / (2 * r)), sy + sh * (0.5 - z / (2 * r)))
+    me = flat("inst_face", outline_round(r), 0.0, "inst_face", uvs)
+    obj("card_sound", me, o, (0.0, -S.FACE_Y - 0.0006, 0.0), {"part": "needle", "role": "sound", "scale": table_prop(table), "no_shadow": True})
+
+
+def ball(o, ro, spec):
+    """The inclinometer's ball: a black sphere at the bottom of its tube, turning about the
+    dial's centre with the slip."""
+    bm = bmesh.new()
+    size = spec["size"] * ro
+    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=size, matrix=Matrix.Translation((0.0, 0.0, -spec["r"] * ro)))
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (0.0, 0.0)
+    me = finish(bm, "black", "black")
+    obj("ball_" + spec["role"], me, o, (0.0, -S.FACE_Y - size - 0.0002, 0.0), {"part": "needle", "role": spec["role"], "scale": table_prop(spec["table"]), "no_shadow": True})
+
+
+def scale_dial(model, x):
+    """A scale dial (instrument_spec.py DIALS): its case, bezel, face and glass, its needles
+    stacked over the face (the last on top), a Mach card, a slip ball, a setting knob."""
+    o, ro = root(model, x)
+    spec = S.MODELS[model]
+    d = S.DIALS[model]
+    half = spec["side"] * spec["d"] / 2
+    if spec["case"] == "round":
+        outline = outline_round(half)
+    else:
+        outline = outline_square(half, 0.004)
+    obj("black", case("black", outline, ro + 0.0035, S.CASE_Y), o)
+    bezel(o, ro)
+    obj("inst_face", face(model, ro, []), o, props={"backlit": True})
+    if model == "asi_mach":
+        mach_card(o, ro, d["table"])
+    if "ball" in d:
+        ball(o, ro, d["ball"])
+    for i, (role, shape, table) in enumerate(d["needles"]):
+        needle(o, role, ro, mirrored(S.NEEDLES[shape]), table, lift=0.0006 * i)
+    obj("black", cylinder("black", "black", d["hub"] * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y - 0.0006 * (len(d["needles"]) - 1), 16), o, props={"no_shadow": True})
+    glass(o, ro)
+    if spec["case"] != "round":
+        c = half - 0.0045
+        for sx, sz in ((-1, 1), (1, 1), (1, -1)):
+            screw(o, sx * c, sz * c, -S.CASE_Y)
+        if not d.get("knob"):
+            screw(o, -c, -c, -S.CASE_Y)
+    if d.get("knob"):
+        # A round case's on its rim at 7:30.
+        knob(o, half, at=(-0.72 * half, -0.72 * half) if spec["case"] == "round" else None)
+    return o
+
+
 x = 0.0
 for model, spec in S.MODELS.items():
-    if spec["kind"] == "alt":
-        altimeter(model, x)
-    else:
-        radalt(model, x)
+    {"alt": altimeter, "radalt": radalt, "dial": scale_dial}[spec["kind"]](model, x)
     x += 0.12
 
 bpy.ops.wm.save_as_mainfile(filepath=out)

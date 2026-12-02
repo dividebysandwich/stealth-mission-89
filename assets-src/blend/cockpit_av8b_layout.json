@@ -458,6 +458,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
@@ -507,6 +508,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [

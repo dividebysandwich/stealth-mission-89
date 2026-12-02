@@ -446,6 +446,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_kts",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [

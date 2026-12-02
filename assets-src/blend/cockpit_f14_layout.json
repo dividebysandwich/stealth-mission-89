@@ -410,6 +410,7 @@
     },
     {
       "control": null,
+      "instrument": "vvi",
       "key": "Item(Dial(Climb))",
       "kind": null,
       "rect": [
@@ -422,6 +423,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Mach))",
       "kind": null,
       "rect": [
@@ -460,6 +462,7 @@
     },
     {
       "control": null,
+      "instrument": "g_meter",
       "key": "Item(Dial(GMeter))",
       "kind": null,
       "rect": [
@@ -844,6 +847,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [

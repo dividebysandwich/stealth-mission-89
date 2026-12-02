@@ -784,7 +784,12 @@ frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x - 0.5, y - 0.5, w + 1.0,
 screen("screen_lmpd", scr["lmpd"], 0.004, "black")
 # The copilot's standby instruments: dark round cases.
 for key in ("Item(Dial(Airspeed))", "Item(Dial(Altimeter))"):
-    bezel(mirror(faces[key]), PLATE)
+    r = mirror(faces[key])
+    if key in INSTRUMENTS:
+        # The copilot's own: the same library instrument, showing the same.
+        face(key, r, PLATE + 0.0005, True)
+    else:
+        bezel(r, PLATE)
 
 # --- plates under the light groups (the copilot's mirrored, dark), faces and buttons
 plates = [
@@ -818,6 +823,8 @@ for f in layout["faces"]:
         control(f["key"], f["rect"], 0.006 if on_cdu else 0.004, f["control"], f["kind"])
 # Setting knobs at the standby instruments' corners.
 for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"]):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     knob(r[0] + r[2] - 3.0, r[1] + r[3] - 3.0, 0.0045, 0.009, "dark", offset=PLATE)
 # The gear handle under the gear lights.
 place(objs["control_Action_Gear_.001"], 900.0, -18.0, PLATE)

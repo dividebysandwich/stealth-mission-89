@@ -40,6 +40,27 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::Altimeter, _) => Some("alt_aau34"),
         // AN/APN-194's height indicator (the A-6E, the F-14, the F-4E's APN-155 alike).
         (Dial::RadarAlt, _) => Some("radalt_apn194"),
+        // Airspeed: the helicopters' 0-200 knots, the A-10's and the transports' plain one, the
+        // fighters' airspeed / Mach indicator.
+        (
+            Dial::Airspeed,
+            P::Ah1z
+            | P::Ah64
+            | P::Ah64Cpg
+            | P::Ch47
+            | P::Mh60r
+            | P::Oh58
+            | P::Oh58Cpg
+            | P::Rah66
+            | P::Rah66Cpg,
+        ) => Some("asi_heli"),
+        (Dial::Airspeed, P::A10 | P::C5 | P::C130) => Some("asi_kts"),
+        (Dial::Airspeed | Dial::Mach, _) => Some("asi_mach"),
+        (Dial::Climb, _) => Some("vvi"),
+        (Dial::AoaUnits, _) => Some("aoa_units"),
+        (Dial::GMeter, _) => Some("g_meter"),
+        (Dial::Clock, _) => Some("clock"),
+        (Dial::TurnSlip, _) => Some("turn_slip"),
         _ => None,
     }
 }
@@ -63,9 +84,22 @@ pub enum Role {
     AltDrum100,
     /// The altimeter's standby flag.
     Stby,
-    /// The radar altimeter's needle, and its OFF flag.
+    /// The radar altimeter's needle (parked under its mask without a height), and its OFF flag.
     RadAlt,
     Off,
+    /// A needle on its scale: the dial's value (`PanelParams::dial_value`), its second value
+    /// (`dial_aux`: the slip ball), the most and least it has shown (the G meter's memory
+    /// pointers).
+    Value,
+    Aux,
+    Max,
+    Min,
+    /// The clock's hands.
+    Hours,
+    Minutes,
+    Seconds,
+    /// The airspeed / Mach indicator's Mach card: the speed of sound (knots) on its scale.
+    Sound,
 }
 
 impl Role {
@@ -79,6 +113,14 @@ impl Role {
             "stby" => Self::Stby,
             "radalt" => Self::RadAlt,
             "off" => Self::Off,
+            "value" => Self::Value,
+            "aux" => Self::Aux,
+            "max" => Self::Max,
+            "min" => Self::Min,
+            "hours" => Self::Hours,
+            "minutes" => Self::Minutes,
+            "seconds" => Self::Seconds,
+            "sound" => Self::Sound,
             _ => return None,
         })
     }
@@ -92,62 +134,97 @@ impl Role {
             _ => None,
         }
     }
+
+    /// Follows what it shows at once: geared to the altitude's capsule (the altimeter's
+    /// pointer and drums), or a clock (its hands step round past 12).
+    fn direct(self) -> bool {
+        matches!(
+            self,
+            Self::Alt100
+                | Self::AltDrum100
+                | Self::Alt1k
+                | Self::Alt10k
+                | Self::Hours
+                | Self::Minutes
+                | Self::Seconds
+        )
+    }
+}
+
+/// A needle's scale: its angle (degrees clockwise from 12 o'clock) at values, linear between,
+/// held at its ends (the `scale` extra, from `tools/models/instrument_spec.py`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Scale(Vec<(f32, f32)>);
+
+impl Scale {
+    /// From a flat list v0, a0, v1, a1, ... (None if there is none).
+    pub fn of(extra: &serde_json::Value) -> Option<Self> {
+        let flat: Vec<f32> =
+            extra.as_array()?.iter().filter_map(|v| v.as_f64()).map(|v| v as f32).collect();
+        let pairs: Vec<(f32, f32)> = flat.as_chunks::<2>().0.iter().map(|&[v, a]| (v, a)).collect();
+        (pairs.len() >= 2).then_some(Self(pairs))
+    }
+
+    pub fn angle(&self, v: f32) -> f32 {
+        let t = &self.0;
+        if v <= t[0].0 {
+            return t[0].1;
+        }
+        for w in t.windows(2) {
+            let ((v0, a0), (v1, a1)) = (w[0], w[1]);
+            if v <= v1 {
+                return a0 + (a1 - a0) * (v - v0) / (v1 - v0).max(1e-6);
+            }
+        }
+        t[t.len() - 1].1
+    }
+
+    /// The highest value it shows (its last mark).
+    pub fn top(&self) -> f32 {
+        self.0[self.0.len() - 1].0
+    }
 }
 
 /// A needle, drum or flag of an instrument: what it shows and where it stands at rest.
-#[derive(Component, Clone, Copy, Debug)]
+#[derive(Component, Clone, Debug)]
 pub struct InstrumentPart {
     pub dial: Dial,
     pub role: Role,
     pub rest: Transform,
     /// A flag's way out of sight (model metres down the face, up if negative).
     pub slide: f32,
-    /// What it shows now (smoothed: the needles' and flags' movement).
+    /// A needle's scale, and where it parks without a reading (the radar altimeter's).
+    pub scale: Option<Scale>,
+    pub park: f32,
+    /// What it shows now (smoothed: the needles' and flags' movement); the most / least the
+    /// value has been (the memory pointers').
     shown: f32,
+    extreme: f32,
 }
 
 impl InstrumentPart {
-    pub fn new(dial: Dial, role: Role, rest: Transform, slide: f32) -> Self {
-        Self { dial, role, rest, slide, shown: f32::NAN }
+    /// A part from its model extras (`slide`, `scale`, `park`).
+    pub fn new(dial: Dial, role: Role, rest: Transform, extras: &serde_json::Value) -> Self {
+        Self {
+            dial,
+            role,
+            rest,
+            slide: extras["slide"].as_f64().unwrap_or(0.0) as f32,
+            scale: Scale::of(&extras["scale"]),
+            park: extras["park"].as_f64().unwrap_or(0.0) as f32,
+            shown: f32::NAN,
+            extreme: f32::NAN,
+        }
     }
 }
 
-/// The radar altimeter's scale: its needle's angle (degrees clockwise from 12 o'clock) at the
-/// labelled heights (feet), linear between (`instrument_spec.py` `RADALT_SCALE`).
-const RADALT_SCALE: [(f32, f32); 12] = [
-    (0.0, 0.0),
-    (100.0, 44.0),
-    (200.0, 86.0),
-    (300.0, 126.0),
-    (400.0, 157.0),
-    (600.0, 188.0),
-    (800.0, 212.0),
-    (1000.0, 231.0),
-    (2000.0, 255.0),
-    (3000.0, 278.0),
-    (4000.0, 300.0),
-    (5000.0, 322.0),
-];
-/// Where its needle parks under the mask: no height to show (above 5000 ft, out of its
-/// attitude limits, unpowered).
-const RADALT_PARK: f32 = 344.0;
 /// The radar's attitude limits (degrees of pitch and roll).
 const RADALT_LIMITS: (f32, f32) = (45.0, 60.0);
 /// The engines' core speed (%) under which the generators are off line: the instruments'
 /// flags show.
 const POWER_RPM: f32 = 20.0;
-
-/// The radar altimeter needle's angle (degrees) at a height (feet).
-pub fn radalt_angle(feet: f32) -> f32 {
-    let v = feet.clamp(0.0, 5000.0);
-    for w in RADALT_SCALE.windows(2) {
-        let ((f0, a0), (f1, a1)) = (w[0], w[1]);
-        if v <= f1 {
-            return a0 + (a1 - a0) * (v - f0) / (f1 - f0);
-        }
-    }
-    RADALT_SCALE[RADALT_SCALE.len() - 1].1
-}
+/// A G meter's memory pointers at the start (set to 1 g).
+const G_SET: f32 = 1.0;
 
 /// A counter drum's position (digits turned from 0) showing `value` at `place` (units a
 /// digit) over drums down to the `lowest` place: the lowest drum turns on with the value, a
@@ -161,26 +238,49 @@ pub fn drum_digits(value: f32, place: f32, lowest: f32) -> f32 {
     v.floor() % 10.0 + (below - 9.0).clamp(0.0, 1.0)
 }
 
+/// What the flight gives the instruments this frame.
+#[derive(Clone, Copy, Default)]
+struct Readings {
+    feet: f32,
+    /// The radar altimeter's height, None out of its attitude limits.
+    radar: Option<f32>,
+    powered: bool,
+    /// The speed of sound (knots).
+    sound: f32,
+}
+
 /// What one part shows: a needle's angle (degrees clockwise), a drum's digits turned, a flag 1
-/// shown .. 0 out of sight.
-fn target(role: Role, feet: f32, radar: Option<f32>, powered: bool) -> f32 {
-    match role {
-        Role::Alt100 => (feet % 1000.0) / 1000.0 * 360.0,
-        Role::AltDrum100 => drum_digits(feet, 100.0, 100.0),
-        Role::Alt1k => drum_digits(feet, 1000.0, 100.0),
-        Role::Alt10k => drum_digits(feet, 10000.0, 100.0),
-        Role::Stby | Role::Off => (!powered) as u32 as f32,
-        Role::RadAlt => match radar {
-            Some(h) if powered && h <= 5000.0 => radalt_angle(h),
-            _ => RADALT_PARK,
+/// shown .. 0 out of sight. `value` / `aux` are its dial's.
+fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
+    let on_scale = |part: &InstrumentPart, v: f32| part.scale.as_ref().map_or(0.0, |s| s.angle(v));
+    match part.role {
+        Role::Alt100 => (r.feet % 1000.0) / 1000.0 * 360.0,
+        Role::AltDrum100 => drum_digits(r.feet, 100.0, 100.0),
+        Role::Alt1k => drum_digits(r.feet, 1000.0, 100.0),
+        Role::Alt10k => drum_digits(r.feet, 10000.0, 100.0),
+        Role::Stby | Role::Off => (!r.powered) as u32 as f32,
+        Role::RadAlt => match (r.radar, &part.scale) {
+            (Some(h), Some(s)) if r.powered && h <= s.top() => s.angle(h),
+            _ => part.park,
         },
+        Role::Value => on_scale(part, value),
+        Role::Aux => on_scale(part, aux),
+        Role::Max | Role::Min => {
+            let e = if part.extreme.is_nan() { G_SET } else { part.extreme };
+            part.extreme = if part.role == Role::Max { e.max(value) } else { e.min(value) };
+            on_scale(part, part.extreme)
+        }
+        Role::Hours => on_scale(part, (value % 43200.0) / 3600.0),
+        Role::Minutes => on_scale(part, (value % 3600.0) / 60.0),
+        Role::Seconds => on_scale(part, value % 60.0),
+        Role::Sound => on_scale(part, r.sound),
     }
 }
 
 /// How fast a needle or a flag follows (1/s): a needle's mechanism lags a little.
 const FOLLOW: f32 = 12.0;
 
-/// Turns the needles and drums and slides the flags to what their dials show.
+/// Turns the needles, drums and cards and slides the flags to what their dials show.
 pub(super) fn animate(
     panel: PanelParams,
     time: Res<Time>,
@@ -190,27 +290,32 @@ pub(super) fn animate(
         return;
     }
     let Ok(a) = panel.aircraft.single() else { return };
-    let powered = panel
-        .engines()
-        .is_none_or(|e| e.core.iter().take(e.engines.max(1)).any(|&c| c >= POWER_RPM));
-    let feet = panel.dial_value(Dial::Altimeter);
-    // The radar's height within its attitude limits.
     let (_, pitch, roll) = a.euler();
-    let radar = (pitch.to_degrees().abs() <= RADALT_LIMITS.0
-        && roll.to_degrees().abs() <= RADALT_LIMITS.1)
-        .then(|| panel.dial_value(Dial::RadarAlt));
+    let r = Readings {
+        feet: panel.dial_value(Dial::Altimeter),
+        // The radar's height within its attitude limits.
+        radar: (pitch.to_degrees().abs() <= RADALT_LIMITS.0
+            && roll.to_degrees().abs() <= RADALT_LIMITS.1)
+            .then(|| panel.dial_value(Dial::RadarAlt)),
+        powered: panel
+            .engines()
+            .is_none_or(|e| e.core.iter().take(e.engines.max(1)).any(|&c| c >= POWER_RPM)),
+        sound: crate::hud::speed_of_sound(a.altitude).1 / KNOT_FT_S,
+    };
     let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
     for (mut part, mut t) in &mut parts {
-        let feet = match part.dial {
-            Dial::Altimeter => feet,
-            d => panel.dial_value(d),
+        let (value, aux) = match part.role {
+            Role::Value | Role::Max | Role::Min | Role::Hours | Role::Minutes | Role::Seconds => {
+                (panel.dial_value(part.dial), 0.0)
+            }
+            Role::Aux => (0.0, panel.dial_aux(part.dial)),
+            _ => (0.0, 0.0),
         };
-        let want = target(part.role, feet, radar, powered);
-        let shown = match part.role {
-            // The drums and the altimeter's pointer are geared to the capsule: as they are.
-            Role::Alt100 | Role::AltDrum100 | Role::Alt1k | Role::Alt10k => want,
-            _ if part.shown.is_nan() => want,
-            _ => part.shown + (want - part.shown) * k,
+        let want = target(&mut part, r, value, aux);
+        let shown = if part.role.direct() || part.shown.is_nan() {
+            want
+        } else {
+            part.shown + (want - part.shown) * k
         };
         if shown == part.shown {
             continue;
@@ -219,17 +324,18 @@ pub(super) fn animate(
         let rest = part.rest;
         // (glTF frame: the face towards +Z, up +Y; a drum turns about +X.)
         *t = match part.role {
-            Role::Alt100 | Role::RadAlt => {
-                rest.with_rotation(rest.rotation * Quat::from_rotation_z(-shown.to_radians()))
-            }
             Role::AltDrum100 | Role::Alt1k | Role::Alt10k => rest
                 .with_rotation(rest.rotation * Quat::from_rotation_x(-(shown * 36.0).to_radians())),
             Role::Stby | Role::Off => {
                 rest.with_translation(rest.translation - Vec3::Y * part.slide * (1.0 - shown))
             }
+            _ => rest.with_rotation(rest.rotation * Quat::from_rotation_z(-shown.to_radians())),
         };
     }
 }
+
+/// Feet a second in a knot.
+const KNOT_FT_S: f32 = 1.6878;
 
 /// The faces' picture: as loaded (`source`), and as drawn: the colour with its mipmaps (`base`)
 /// and what glows of it (`glow`, the colour times its alpha), made once it has loaded.
@@ -337,10 +443,21 @@ pub(super) fn instrument_light(
 mod tests {
     use super::*;
 
+    fn part(role: Role, scale: &[(f32, f32)], park: f32) -> InstrumentPart {
+        let flat: Vec<f32> = scale.iter().flat_map(|&(v, a)| [v, a]).collect();
+        let extras = serde_json::json!({"scale": flat, "park": park});
+        InstrumentPart::new(Dial::Altimeter, role, Transform::IDENTITY, &extras)
+    }
+
+    fn readings(feet: f32, radar: Option<f32>, powered: bool) -> Readings {
+        Readings { feet, radar, powered, sound: 661.0 }
+    }
+
     #[test]
     fn altimeter_drums_and_pointer() {
         // 12,345 ft: 1 / 2 / 3.45 on the drums, the pointer at 345/1000 of a turn.
-        assert!((target(Role::Alt100, 12345.0, None, true) - 124.2).abs() < 0.01);
+        let mut p = part(Role::Alt100, &[], 0.0);
+        assert!((target(&mut p, readings(12345.0, None, true), 0.0, 0.0) - 124.2).abs() < 0.01);
         assert!((drum_digits(12345.0, 100.0, 100.0) - 3.45).abs() < 1e-3);
         assert_eq!(drum_digits(12345.0, 1000.0, 100.0), 2.0);
         assert_eq!(drum_digits(12345.0, 10000.0, 100.0), 1.0);
@@ -354,20 +471,61 @@ mod tests {
     }
 
     #[test]
-    fn radar_altimeter_scale() {
-        assert_eq!(radalt_angle(0.0), 0.0);
-        assert_eq!(radalt_angle(150.0), 65.0);
-        assert_eq!(radalt_angle(5000.0), 322.0);
-        assert_eq!(radalt_angle(9000.0), 322.0);
-        assert_eq!(target(Role::RadAlt, 0.0, Some(8000.0), true), RADALT_PARK);
-        assert_eq!(target(Role::RadAlt, 0.0, None, true), RADALT_PARK);
-        assert_eq!(target(Role::RadAlt, 0.0, Some(300.0), false), RADALT_PARK);
+    fn radar_altimeter_parks_without_a_height() {
+        let scale = [(0.0, 0.0), (100.0, 44.0), (200.0, 86.0), (5000.0, 322.0)];
+        let mut p = part(Role::RadAlt, &scale, 344.0);
+        assert_eq!(target(&mut p, readings(0.0, Some(150.0), true), 0.0, 0.0), 65.0);
+        assert_eq!(target(&mut p, readings(0.0, Some(8000.0), true), 0.0, 0.0), 344.0);
+        assert_eq!(target(&mut p, readings(0.0, None, true), 0.0, 0.0), 344.0);
+        assert_eq!(target(&mut p, readings(0.0, Some(300.0), false), 0.0, 0.0), 344.0);
     }
 
     #[test]
     fn flags_show_unpowered() {
-        assert_eq!(target(Role::Stby, 0.0, None, false), 1.0);
-        assert_eq!(target(Role::Off, 0.0, None, true), 0.0);
+        let mut p = part(Role::Stby, &[], 0.0);
+        assert_eq!(target(&mut p, readings(0.0, None, false), 0.0, 0.0), 1.0);
+        let mut p = part(Role::Off, &[], 0.0);
+        assert_eq!(target(&mut p, readings(0.0, None, true), 0.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn memory_pointers_keep_the_extremes() {
+        let g = [(-4.0, 182.0), (10.0, 490.0)];
+        let (mut max, mut min) = (part(Role::Max, &g, 0.0), part(Role::Min, &g, 0.0));
+        let r = readings(0.0, None, true);
+        for v in [1.0, 5.0, 2.0, -1.5, 1.0] {
+            target(&mut max, r, v, 0.0);
+            target(&mut min, r, v, 0.0);
+        }
+        assert_eq!(target(&mut max, r, 1.0, 0.0), 270.0 + 5.0 * 22.0);
+        assert_eq!(target(&mut min, r, 1.0, 0.0), 270.0 - 1.5 * 22.0);
+    }
+
+    #[test]
+    fn clock_hands() {
+        let twelve = [(0.0, 0.0), (12.0, 360.0)];
+        let sixty = [(0.0, 0.0), (60.0, 360.0)];
+        let r = readings(0.0, None, true);
+        // 15:30:15.
+        let t = 15.0 * 3600.0 + 30.0 * 60.0 + 15.0;
+        assert!((target(&mut part(Role::Hours, &twelve, 0.0), r, t, 0.0) - 105.125).abs() < 1e-3);
+        assert!((target(&mut part(Role::Minutes, &sixty, 0.0), r, t, 0.0) - 181.5).abs() < 1e-3);
+        assert!((target(&mut part(Role::Seconds, &sixty, 0.0), r, t, 0.0) - 90.0).abs() < 1e-3);
+    }
+
+    /// The Mach card turned by the speed of sound on the logarithmic knots scale puts each Mach
+    /// mark under the needle at that Mach number's knots (instrument_spec.py `mach_angle`).
+    #[test]
+    fn mach_card_reads_true() {
+        let k = 330.0 / (850.0f32 / 80.0).ln();
+        let scale: Vec<(f32, f32)> =
+            (8..=85).map(|i| i as f32 * 10.0).map(|v| (v, k * (v / 80.0).ln())).collect();
+        let r = Readings { sound: 590.0, ..readings(0.0, None, true) };
+        let card = target(&mut part(Role::Sound, &scale, 0.0), r, 0.0, 0.0);
+        for mach in [0.6f32, 0.9, 1.2] {
+            let needle = Scale(scale.clone()).angle(mach * 590.0);
+            assert!((card + k * mach.ln() - needle).abs() < 0.3, "Mach {mach}");
+        }
     }
 
     /// The JSON part of a .glb file.
@@ -416,26 +574,60 @@ mod tests {
                     Some(format!("{}={m}", n["extras"]["atlas_face"]))
                 })
                 .collect();
+            // (A copilot's copy of an instrument places it twice.)
             wanted.sort();
             found.sort();
+            found.dedup();
             assert_eq!(wanted, found, "{stem}: rebuild it (tools/models/instrument_ref.py)");
             placed += found.len();
         }
         assert!(placed > 0);
     }
 
-    /// The scale matches the face's (tools/models/instrument_spec.py).
+    /// The classic F-117A panel (`PanelStyle::Classic`, a picture of the DOS era panel) keeps
+    /// every dial on its atlas: no library instrument in its layout or its model.
     #[test]
-    fn scale_matches_the_spec() {
-        let spec = std::fs::read_to_string(format!(
-            "{}/tools/models/instrument_spec.py",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .unwrap();
-        let flat: String = spec.split_whitespace().collect();
-        for (ft, deg) in RADALT_SCALE {
-            assert!(flat.contains(&format!("({},{:.1})", ft as i32, deg)), "{ft} ft at {deg}");
+    fn classic_cockpit_untouched() {
+        use super::super::displays::atlas_faces;
+        use super::super::layout::PanelLayout;
+        for (face, _) in atlas_faces(&PanelLayout::classic()) {
+            assert_eq!(face_model(PanelStyle::Classic, face), None, "{face:?}");
         }
-        assert!(flat.contains(&format!("RADALT_PARK={RADALT_PARK:.1}")));
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let model = gltf_json(&root.join("assets/models/cockpit_classic.glb"));
+        let nodes = model["nodes"].as_array().unwrap();
+        assert!(nodes.iter().all(|n| n["extras"]["instrument"].is_null()));
+        let materials: Vec<&str> = model["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|m| m["name"].as_str())
+            .collect();
+        assert!(!materials.iter().any(|m| m.starts_with("inst_")), "{materials:?}");
+    }
+
+    /// Every needle the library turns on a scale has one, the radar altimeter's its park.
+    #[test]
+    fn needles_have_scales() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let lib = gltf_json(&root.join(format!("assets/models/{LIBRARY}.glb")));
+        for n in lib["nodes"].as_array().unwrap() {
+            let e = &n["extras"];
+            let Some(role) = Role::of(e) else { continue };
+            let p = InstrumentPart::new(Dial::Altimeter, role, Transform::IDENTITY, e);
+            let scaled = !matches!(
+                role,
+                Role::Alt100
+                    | Role::Alt10k
+                    | Role::Alt1k
+                    | Role::AltDrum100
+                    | Role::Stby
+                    | Role::Off
+            );
+            assert_eq!(p.scale.is_some(), scaled, "{}", n["name"]);
+            if role == Role::RadAlt {
+                assert!(p.park > 300.0);
+            }
+        }
     }
 }

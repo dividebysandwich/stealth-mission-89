@@ -22,3 +22,9 @@ def props(key, model):
 def scale(model, diameter):
     """The empty's scale: the model's dial `diameter` (metres) across."""
     return diameter / S.MODELS[model]["d"]
+
+
+def covers(instruments, faces, r):
+    """A library instrument stands over the face rectangle r (its own knobs: no setting knob
+    beside it)."""
+    return any(faces.get(k) == r for k in instruments)

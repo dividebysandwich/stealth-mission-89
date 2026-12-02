@@ -526,16 +526,16 @@ impl<'a> Spawner<'a> {
         }
         // A needle, drum or flag of an instrument placed by reference.
         let part = self.instancing.and_then(|dial| {
-            let slide = extras["slide"].as_f64().unwrap_or(0.0) as f32;
-            Role::of(&extras).map(|role| InstrumentPart::new(dial, role, node.transform, slide))
+            Role::of(&extras).map(|role| InstrumentPart::new(dial, role, node.transform, &extras))
         });
+        let moving_part = part.is_some();
         if let Some(p) = part {
             ec.insert(p);
         }
         let no_shadow = extras["no_shadow"].as_bool() == Some(true);
         // What moves, lights up or is shown and hidden, with all under it.
         let moves = moves
-            || part.is_some()
+            || moving_part
             || [
                 "control",
                 "moving",

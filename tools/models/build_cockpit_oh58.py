@@ -471,6 +471,8 @@ def corner(r, inset=3.0):
 
 
 for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"], scr["adi"], faces["Item(Dial(Clock))"]):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     knob(*corner(r), 0.0045, 0.009, "dark", offset=PLATE)
 
 screen("adi", scr["adi"], PLATE, round=True)

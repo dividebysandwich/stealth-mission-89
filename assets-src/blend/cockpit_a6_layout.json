@@ -110,6 +110,7 @@
     },
     {
       "control": null,
+      "instrument": "aoa_units",
       "key": "Item(Dial(AoaUnits))",
       "kind": null,
       "rect": [
@@ -291,6 +292,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Mach))",
       "kind": null,
       "rect": [
@@ -303,6 +305,7 @@
     },
     {
       "control": null,
+      "instrument": "g_meter",
       "key": "Item(Dial(GMeter))",
       "kind": null,
       "rect": [
@@ -352,6 +355,7 @@
     },
     {
       "control": null,
+      "instrument": "vvi",
       "key": "Item(Dial(Climb))",
       "kind": null,
       "rect": [
@@ -364,6 +368,7 @@
     },
     {
       "control": null,
+      "instrument": "turn_slip",
       "key": "Item(Dial(TurnSlip))",
       "kind": null,
       "rect": [
@@ -376,6 +381,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [

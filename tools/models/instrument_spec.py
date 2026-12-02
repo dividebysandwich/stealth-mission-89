@@ -10,6 +10,8 @@
 # Each instrument (MODELS) is one library model, its id the root object's name; the game places
 # it by reference (src/cockpit3d/instruments.rs `model_for`) and turns its needles and drums.
 
+import math
+
 # Texture atlas: square, SLOT texels a face.
 ATLAS = 2048
 SLOT = 512
@@ -18,6 +20,8 @@ SLOT = 512
 FACE = (24, 24, 26)
 INK = (232, 232, 226)
 RED = (196, 36, 32)
+GREEN = (40, 168, 72)
+AMBER = (226, 160, 24)
 FLAG_GREY = (206, 206, 200)
 HUB = (36, 37, 40)
 MASK = (58, 60, 64)
@@ -58,7 +62,7 @@ STBY_SLIDE = -0.14
 OFF_SLIDE = 0.14
 
 # The radar altimeter's scale: (feet, degrees) at the labelled marks, the needle's angle
-# between them linear (src/cockpit3d/instruments.rs `RADALT_SCALE` has the same).
+# between them linear (the needle's `scale` extra).
 RADALT_SCALE = [
     (0, 0.0), (100, 44.0), (200, 86.0), (300, 126.0), (400, 157.0), (600, 188.0),
     (800, 212.0), (1000, 231.0), (2000, 255.0), (3000, 278.0), (4000, 300.0), (5000, 322.0),
@@ -90,7 +94,7 @@ STRIPS = {
 
 # The library: each model's dial diameter (metres: the bezel opening; the game scales the model
 # so this matches the layout's face), its face slot (column, row), case shape and size (side
-# over the dial's diameter), and its kind.
+# over the dial's diameter), and its kind ("alt", "radalt", or "dial": a scale dial, DIALS).
 MODELS = {
     # AAU-34/A counter-drum-pointer altimeter, inches of mercury (A-10, F-16, F-4E, F-14, ...).
     "alt_aau34": {"d": 0.070, "slot": (0, 0), "case": "square", "side": 1.13, "kind": "alt", "baro": "2992", "unit": "IN HG"},
@@ -98,19 +102,203 @@ MODELS = {
     "alt_mb": {"d": 0.070, "slot": (1, 0), "case": "square", "side": 1.13, "kind": "alt", "baro": "1013", "unit": "MB"},
     # AN/APN-194 radar altimeter indicator, 0-5000 ft (A-6E, F-14, F-4E, A-10).
     "radalt_apn194": {"d": 0.064, "slot": (2, 0), "case": "octagon", "side": 1.20, "kind": "radalt"},
+    # AVU-8/A style airspeed / Mach indicator: a logarithmic knots scale and a Mach card turned
+    # by the static pressure (the fighters).
+    "asi_mach": {"d": 0.070, "slot": (3, 0), "case": "square", "side": 1.13, "kind": "dial"},
+    # A plain airspeed indicator, 50-550 knots (the A-10, the C-5, the C-130).
+    "asi_kts": {"d": 0.070, "slot": (1, 1), "case": "square", "side": 1.13, "kind": "dial"},
+    # A helicopter's airspeed indicator, 0-200 knots.
+    "asi_heli": {"d": 0.070, "slot": (2, 1), "case": "square", "side": 1.13, "kind": "dial"},
+    # Vertical velocity indicator, 6000 ft/min up and down from level at 9 o'clock.
+    "vvi": {"d": 0.070, "slot": (3, 1), "case": "square", "side": 1.13, "kind": "dial"},
+    # Angle of attack indicator, 0-30 units.
+    "aoa_units": {"d": 0.064, "slot": (0, 2), "case": "square", "side": 1.13, "kind": "dial"},
+    # Accelerometer: the G now and the most and least since it was set.
+    "g_meter": {"d": 0.064, "slot": (1, 2), "case": "square", "side": 1.13, "kind": "dial"},
+    # The 8-day clock with its sweep second hand.
+    "clock": {"d": 0.056, "slot": (2, 2), "case": "round", "side": 1.16, "kind": "dial"},
+    # Turn and slip indicator: the turn needle and the inclinometer's ball.
+    "turn_slip": {"d": 0.064, "slot": (3, 2), "case": "square", "side": 1.13, "kind": "dial"},
+}
+
+# The Mach card's picture's slot (the airspeed / Mach indicator's inner disc).
+MACH_CARD_SLOT = (0, 1)
+
+
+def interp(table, v):
+    """A piecewise linear table [(value, degrees)] at v (clamped at its ends)."""
+    if v <= table[0][0]:
+        return table[0][1]
+    for (v0, a0), (v1, a1) in zip(table, table[1:]):
+        if v <= v1:
+            return a0 + (a1 - a0) * (v - v0) / (v1 - v0)
+    return table[-1][1]
+
+
+def steps(v0, v1, step):
+    n = int(round((v1 - v0) / step))
+    return [v0 + i * step for i in range(n + 1)]
+
+
+# The airspeed / Mach indicator's knots scale: logarithmic from 80 to 850 kt over 330 degrees
+# (so a Mach card turned by the speed of sound reads true against the same needle), pegged at
+# 0 below 80.
+ASI_V0, ASI_V1, ASI_SWEEP = 80.0, 850.0, 330.0
+ASI_K = ASI_SWEEP / math.log(ASI_V1 / ASI_V0)
+
+
+def asi_log(v):
+    return ASI_K * math.log(max(v, ASI_V0) / ASI_V0)
+
+
+ASI_LOG = [(0.0, 0.0)] + [(v, round(asi_log(v), 3)) for v in steps(80.0, 850.0, 10.0)]
+# The Mach card's marks: degrees round the card from Mach 1 (its turn is the speed of sound's
+# knots on the knots scale).
+MACH_MARKS = [round(0.4 + 0.05 * i, 2) for i in range(23)] + [round(1.6 + 0.1 * i, 1) for i in range(10)]
+MACH_FIGURES = [0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5]
+
+
+def mach_angle(m):
+    return ASI_K * math.log(m)
+
+
+ASI_KTS = [(0, 0), (50, 18), (100, 62), (150, 106), (200, 148), (250, 184), (300, 214), (350, 242), (400, 267), (450, 291), (500, 314), (550, 336)]
+ASI_HELI = [(0, 0), (40, 40), (60, 80), (80, 120), (100, 160), (120, 200), (140, 240), (160, 275), (180, 306), (200, 336)]
+# The vertical velocity indicator: ft/min to degrees, level at 9 o'clock, climb clockwise.
+_VVI = [(0, 0), (500, 28), (1000, 52), (1500, 72), (2000, 90), (3000, 118), (4000, 140), (6000, 172)]
+VVI = [(-v, 270 - d) for v, d in reversed(_VVI[1:])] + [(v, 270 + d) for v, d in _VVI]
+AOA = [(0, 210), (30, 510)]
+G_SCALE = [(-4, 182), (10, 490)]
+CLOCK_12 = [(0, 0), (12, 360)]
+CLOCK_60 = [(0, 0), (60, 360)]
+TURN = [(-9, -45), (9, 45)]
+SLIP = [(-1, -24), (1, 24)]
+
+# Needle shapes: their right halves [(along, across)] in Ro, tip last.
+NEEDLES = {
+    "sword": [(-0.13, 0.0), (-0.13, 0.016), (0.40, 0.0115), (0.47, 0.03), (0.70, 0.026), (0.86, 0.0)],
+    "bar": [(-0.10, 0.0), (-0.10, 0.024), (0.86, 0.017), (0.905, 0.0)],
+    "long": [(-0.16, 0.0), (-0.16, 0.022), (0.80, 0.016), (0.90, 0.0)],
+    "hour": [(-0.12, 0.0), (-0.12, 0.03), (0.36, 0.045), (0.50, 0.0)],
+    "minute": [(-0.14, 0.0), (-0.14, 0.025), (0.68, 0.022), (0.80, 0.0)],
+    "second": [(-0.22, 0.0), (-0.22, 0.012), (0.84, 0.007), (0.88, 0.0)],
+    "memory": [(0.30, 0.0), (0.30, 0.009), (0.68, 0.009), (0.70, 0.032), (0.82, 0.0)],
+    "turn": [(-0.12, 0.0), (-0.12, 0.03), (0.50, 0.026), (0.76, 0.0)],
+}
+
+
+def ticks(table, spec):
+    """[(degrees, kind)] for [(v0, v1, step, kind)] runs of marks (later runs win)."""
+    marks = {}
+    for v0, v1, step, kind in spec:
+        for v in steps(v0, v1, step):
+            marks[round(v, 4)] = kind
+    return [(interp(table, v), k) for v, k in sorted(marks.items())]
+
+
+# The scale dials: their face (tick runs, figures (value, text), figure height, names
+# (text, x, y, height), colour arcs (v0, v1, colour)) and their needles (role, shape, scale).
+# A needle's role is what it shows (src/cockpit3d/instruments.rs `Role`): "value" / "aux" the
+# dial's (`dial_value`, `dial_aux`), "max" / "min" the most and least it has shown, "hours" /
+# "minutes" / "seconds" the clock's, "sound" (the Mach card) the speed of sound in knots.
+DIALS = {
+    "asi_mach": {
+        "table": ASI_LOG,
+        "ticks": [(80, 300, 10, "minor"), (100, 300, 50, "major"), (300, 850, 50, "minor"), (300, 800, 100, "major")],
+        "figures": [(v, str(v)) for v in (100, 150, 200, 250, 300, 400, 500, 600, 700, 800)],
+        "cap": 0.095,
+        "edge": 0.76,
+        "names": [("KNOTS", 0.0, 0.60, 0.05)],
+        "needles": [("value", "long", ASI_LOG)],
+        "hub": 0.07,
+    },
+    "asi_kts": {
+        "table": ASI_KTS,
+        "ticks": [(0, 300, 10, "minor"), (0, 550, 50, "major"), (300, 550, 25, "minor")],
+        "figures": [(v, str(v)) for v in range(50, 551, 50)],
+        "cap": 0.10,
+        "edge": 0.76,
+        "names": [("KNOTS", 0.0, 0.30, 0.09)],
+        "needles": [("value", "long", ASI_KTS)],
+        "hub": 0.07,
+    },
+    "asi_heli": {
+        "table": ASI_HELI,
+        "ticks": [(0, 40, 10, "minor"), (40, 200, 5, "minor"), (40, 200, 10, "medium"), (40, 200, 20, "major")],
+        "figures": [(v, str(v)) for v in range(40, 201, 20)],
+        "cap": 0.12,
+        "edge": 0.76,
+        "names": [("KNOTS", 0.0, 0.30, 0.09)],
+        "needles": [("value", "long", ASI_HELI)],
+        "hub": 0.07,
+    },
+    "vvi": {
+        "table": VVI,
+        "ticks": [(-1000, 1000, 100, "minor"), (-2000, 2000, 250, "minor"), (-6000, 6000, 500, "minor"), (-6000, 6000, 1000, "major"), (-1000, 1000, 500, "major")],
+        "figures": [(v * s, t) for s in (1, -1) for v, t in ((500, ".5"), (1000, "1"), (1500, "1.5"), (2000, "2"), (3000, "3"), (4000, "4"), (6000, "6"))] + [(0, "0")],
+        "cap": 0.12,
+        "edge": 0.76,
+        "names": [("UP", -0.28, 0.24, 0.08), ("DOWN", -0.28, -0.24, 0.08), ("VERTICAL", 0.16, 0.40, 0.045), ("VELOCITY", 0.16, 0.33, 0.045), ("1000 FT", 0.16, -0.33, 0.045), ("PER MIN", 0.16, -0.40, 0.045)],
+        "needles": [("value", "long", VVI)],
+        "hub": 0.07,
+    },
+    "aoa_units": {
+        "table": AOA,
+        "ticks": [(0, 30, 1, "minor"), (0, 30, 5, "major")],
+        "figures": [(v, str(v)) for v in range(0, 31, 5)],
+        "cap": 0.13,
+        "edge": 0.76,
+        "names": [("ANGLE OF", 0.0, 0.33, 0.06), ("ATTACK", 0.0, 0.23, 0.06), ("UNITS", 0.0, -0.30, 0.06)],
+        "arcs": [(19.0, 21.0, GREEN)],
+        "needles": [("value", "long", AOA)],
+        "hub": 0.07,
+    },
+    "g_meter": {
+        "table": G_SCALE,
+        "ticks": [(-4, 10, 0.5, "minor"), (-4, 10, 1, "major")],
+        "figures": [(v, str(v)) for v in range(-4, 11, 2)],
+        "cap": 0.13,
+        "edge": 0.76,
+        "names": [("G", 0.0, 0.32, 0.12), ("ACCEL", 0.0, -0.32, 0.06)],
+        "needles": [("min", "memory", G_SCALE), ("max", "memory", G_SCALE), ("value", "long", G_SCALE)],
+        "hub": 0.08,
+        "knob": True,
+    },
+    "clock": {
+        "table": CLOCK_60,
+        "ticks": [(0, 59, 1, "minor"), (0, 55, 5, "major")],
+        "figures": [(v * 5, str(v if v else 12)) for v in range(12)],
+        "cap": 0.15,
+        "edge": 0.77,
+        "names": [],
+        "needles": [("hours", "hour", CLOCK_12), ("minutes", "minute", CLOCK_60), ("seconds", "second", CLOCK_60)],
+        "hub": 0.06,
+        "knob": True,
+    },
+    "turn_slip": {
+        "table": TURN,
+        "ticks": [],
+        "figures": [],
+        "cap": 0.12,
+        "edge": 0.76,
+        "names": [("L", -0.50, 0.40, 0.14), ("R", 0.50, 0.40, 0.14), ("2 MIN", 0.0, -0.18, 0.06), ("TURN", 0.0, -0.27, 0.06)],
+        "needles": [("value", "turn", TURN)],
+        "hub": 0.08,
+        # The inclinometer: its tube round the dial's bottom (degrees either side of 6 o'clock,
+        # radius in Ro), the ball turning about the centre with the slip.
+        "ball": {"role": "aux", "table": SLIP, "r": 0.62, "size": 0.075, "tube": 30.0},
+        # The doghouses: the 2 minute (standard rate) turn's marks.
+        "marks": [(-20.0, "dog"), (20.0, "dog"), (0.0, "index")],
+    },
 }
 
 
 def slot_rect(model):
     """A model's face square in the atlas (x, y, w, h texels, y down)."""
-    c, r = MODELS[model]["slot"]
+    c, r = MACH_CARD_SLOT if model == "mach_card" else MODELS[model]["slot"]
     return (c * SLOT, r * SLOT, SLOT, SLOT)
 
 
 def radalt_angle(feet):
     """The radar altimeter needle's angle (degrees) at a height."""
-    v = max(0.0, min(5000.0, feet))
-    for (f0, a0), (f1, a1) in zip(RADALT_SCALE, RADALT_SCALE[1:]):
-        if v <= f1:
-            return a0 + (a1 - a0) * (v - f0) / (f1 - f0)
-    return RADALT_SCALE[-1][1]
+    return interp(RADALT_SCALE, feet)

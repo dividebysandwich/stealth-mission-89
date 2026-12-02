@@ -698,6 +698,8 @@ for r, sx, sy in (
     (scr["adi"], 1, 1),
     (faces["Item(Dial(Clock))"], -1, 1),
 ):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     u, v = corner(r, sx, sy)
     knob(u, v, 0.0045, 0.009, "dark", offset=PLATE)
 screen("screen_left", scr["left"], BEZEL - 0.006, "trackcam_left")

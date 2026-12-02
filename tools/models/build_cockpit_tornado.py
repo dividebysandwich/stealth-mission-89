@@ -1119,6 +1119,8 @@ if WSO:
 else:
     # Setting knobs at the instruments' corners, the E-scope's two knobs under it.
     for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"], faces["Item(Dial(Clock))"]):
+        if instrument_ref.covers(INSTRUMENTS, faces, r):
+            continue
         knob(r[0] + r[2] - 2.0, r[1] + r[3] - 2.0, 0.0045, 0.009, "dark", offset=PLATE)
     x, y, w, h = scr["tfr"]
     for u in (x + 4.0, x + w - 4.0):
