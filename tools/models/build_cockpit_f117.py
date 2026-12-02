@@ -386,6 +386,8 @@ SIZED = {}
 POD_FACES = {}
 POD_ROOM = {}
 POD_GAP = 3.0
+# How deep a pod's box may be (m): the clock's stood far out from the wing.
+POD_DEPTH = 0.025
 pod_faces = [(f["key"], f["rect"]) for f in layout["faces"] if f["round"] and f["key"] not in FLUSH]
 pod_faces.append((instrument_ref.SCREENS.get("adi"), layout["screens"]["adi"]))
 for key, r in pod_faces + [(None, TAPES)]:
@@ -443,14 +445,15 @@ def hull(vs, sec):
     return half(pts) + half(pts[::-1])
 
 
-def boxify(part, sec, face=None):
+def boxify(part, sec, face=None, pod=False):
     """The box a part makes (a unit cube's matrix) and its material: turned as its largest
-    face, across as its part of the panel, over the part's extent (across and up, POD_SIZE
-    square round a face's middle instead); in its material with the most area."""
+    face (a round instrument's `pod` square to its part of the panel, and no deeper than
+    POD_DEPTH), across as its part of the panel, over the part's extent (across and up,
+    POD_SIZE square round a face's middle instead); in its material with the most area."""
     o, h, n, up = SECTIONS[sec]
     fronts = [f for f in part if abs(f.normal.dot(n)) > 0.7]
     big = max(fronts, key=lambda f: f.calc_area()) if fronts else None
-    normal = n if big is None else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
+    normal = n if big is None or pod else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
     across = (h - normal * h.dot(normal)).normalized()
     upward = normal.cross(across)
     if upward.dot(up) < 0:
@@ -465,6 +468,9 @@ def boxify(part, sec, face=None):
         corners = [point(u, v) for u in (mx - r, mx + r) for v in (my - r, my + r)]
         for i in (0, 2):
             lo[i], hi[i] = min(c.dot(axes[i]) for c in corners), max(c.dot(axes[i]) for c in corners)
+    if pod:
+        # A pod no deeper than POD_DEPTH, from its back.
+        hi[1] = min(hi[1], lo[1] + POD_DEPTH)
     centre = sum(((l + u) / 2 * a for l, u, a in zip(lo, hi, axes)), Vector())
     rot = Matrix((across, -normal, upward)).transposed().to_4x4()
     m = Matrix.Translation(centre) @ rot @ Matrix.Diagonal((*(max(u - l, BOX_MIN) for l, u in zip(lo, hi)), 1.0))
@@ -525,7 +531,7 @@ def clear():
                 continue
             gone += part
             break
-    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k)) for k in sorted(plates_of)]
+    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k), k in POD_FACES) for k in sorted(plates_of)]
     for k in plates_of:
         if k not in POD_FACES:
             continue
@@ -1099,6 +1105,9 @@ def scale(o, k, done):
     if o.type == "MESH" and o.data.name not in done:
         done.add(o.data.name)
         o.data.transform(Matrix.Scale(k, 4))
+    if "instrument" in o.keys():
+        # A library instrument's size is its empty's scale.
+        o.scale = o.scale * k
     for p in SIZE_PROPS:
         if p in o.keys():
             o[p] = o[p] * k
