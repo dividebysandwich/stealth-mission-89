@@ -919,33 +919,55 @@ def adi(model, x):
 
 
 def hsi(model, x):
-    """The horizontal situation indicator: the compass card turning against the heading, the
-    bearing pointer and the course arrow (to the waypoint) over it, the range and course
-    counters, the fixed aircraft, the heading and course knobs."""
+    """The horizontal situation indicator: a square face behind a square glass filling the
+    case's front; the compass card turning against the heading, the bearing pointer and the
+    course arrow (to the waypoint) over it, the range and course counters in the face's upper
+    corners, the fixed aircraft, the heading and course knobs."""
     o, ro = root(model, x)
     spec = S.MODELS[model]
     half = spec["side"] * spec["d"] / 2
-    obj("black", case("black", outline_square(half, 0.004), ro + lip(ro), S.CASE_Y), o)
-    bezel(o, ro)
+    ow = S.HSI_FACE * ro
+    opening = box_pts(-ow, ow, -ow, ow)
+    obj("black", case("black", outline_square(half, 0.004), opening, S.CASE_Y), o)
+    # The opening's walls down to the face.
+    bm = bmesh.new()
+    top = [bm.verts.new((x_, -S.CASE_Y, z)) for x_, z in opening]
+    bot = [bm.verts.new((x_, -S.FACE_Y + 0.0002, z)) for x_, z in opening]
+    walls = [bm.faces.new((top[i], top[(i + 1) % 4], bot[(i + 1) % 4], bot[i])) for i in range(4)]
+    orient(bm, walls, lambda c: Vector((-c.x, 0.0, -c.z)))
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (0.0, 0.0)
+    obj("black", finish(bm, "black", "black"), o)
+    # The face: the slot is the whole square.
     k = S.HSI_COUNTER
     lo, hi = k["window"]
-    holes = []
+    cut = []
     for spec_c in S.HSI_COUNTERS.values():
         xs = spec_c["x"]
-        holes.append((xs[0] - k["w"] / 2, xs[-1] + k["w"] / 2, lo, hi))
-    obj("inst_face", face(model, ro, holes), o, props={"backlit": True})
+        cut.append(box_pts((xs[0] - k["w"] / 2) * ro, (xs[-1] + k["w"] / 2) * ro, lo * ro, hi * ro))
+    sx0, sy0, sw0, sh0 = S.slot_rect(model)
+    face_uvs = lambda x_, z: uv_of(sx0 + sw0 * (0.5 + x_ / (2 * ow)), sy0 + sh0 * (0.5 - z / (2 * ow)))
+    obj("inst_face", holed("inst_face", "inst_face", opening, cut, -S.FACE_Y, face_uvs), o, props={"backlit": True})
     for role, spec_c in S.HSI_COUNTERS.items():
         cells = [(cx, k["w"]) for cx in spec_c["x"]]
         counter_drums(o, ro, cells, lo, hi, spec_c["places"], spec_c["places"][-1], role, S.FACE_Y - 0.0003)
     # The card.
     r = S.HSI_CARD * ro
     sx, sy, sw, sh = S.slot_rect("hsi_card")
-    uvs = lambda x, z: uv_of(sx + sw * (0.5 + x / (2 * r)), sy + sh * (0.5 - z / (2 * r)))
+    uvs = lambda x_, z: uv_of(sx + sw * (0.5 + x_ / (2 * r)), sy + sh * (0.5 - z / (2 * r)))
     obj("card_heading", flat("inst_face", outline_round(r, 48), 0.0, "inst_face", uvs), o, (0.0, -S.FACE_Y - 0.0006, 0.0),
         {"part": "needle", "role": "heading", "scale": table_prop(S.HEADING), "no_shadow": True})
+    # The pointers and the aircraft, drawn for a card of HSI_CARD_DRAWN, at the card's size.
+    g = S.HSI_CARD / S.HSI_CARD_DRAWN
+
+    def pts(p):
+        return [(a * g * ro, b * g * ro) for a, b in p]
+
     # The bearing pointer: a thin white bar with an arrow head, its tail through the centre.
     bp = [(-0.012, -0.60), (0.012, -0.60), (0.012, 0.47), (0.045, 0.47), (0.0, 0.62), (-0.045, 0.47), (-0.012, 0.47)]
-    obj("needle_bearing", plates("inst_face", [[(a * ro, b * ro) for a, b in bp]], 0.0, "inst_face", patch("white_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y, 0.0),
+    obj("needle_bearing", plates("inst_face", [pts(bp)], 0.0, "inst_face", patch("white_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y, 0.0),
         {"part": "needle", "role": "bearing", "scale": table_prop(S.RELATIVE), "park": S.BEARING_PARK, "no_shadow": True})
     # The course arrow: yellow, its head and tail, the deviation bar in the middle.
     ca = [
@@ -953,15 +975,14 @@ def hsi(model, x):
         box_pts(-0.016, 0.016, -0.52, -0.20),
         box_pts(-0.014, 0.014, -0.17, 0.17),
     ]
-    obj("needle_course", plates("inst_face", [[(a * ro, b * ro) for a, b in p] for p in ca], 0.0, "inst_face", patch("yellow_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y - 0.0007, 0.0),
+    obj("needle_course", plates("inst_face", [pts(p) for p in ca], 0.0, "inst_face", patch("yellow_patch"), S.NEEDLE_T), o, (0.0, -S.NEEDLE_Y - 0.0007, 0.0),
         {"part": "needle", "role": "course", "scale": table_prop(S.RELATIVE), "no_shadow": True})
     # The aircraft: orange, fixed over the centre.
     ac = [box_pts(-0.016, 0.016, -0.13, 0.11), box_pts(-0.12, 0.12, 0.0, 0.035), box_pts(-0.055, 0.055, -0.13, -0.10)]
-    obj("inst_face", plates("inst_face", [[(a * ro, b * ro) for a, b in p] for p in ac], -S.HUB_Y - 0.0006, "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
-    glass(o, ro)
-    c = half - 0.0045
-    for sx_, sz in ((-1, 1), (1, 1)):
-        screw(o, sx_ * c, sz * c, -S.CASE_Y)
+    obj("inst_face", plates("inst_face", [pts(p) for p in ac], -S.HUB_Y - 0.0006, "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
+    # The square glass over the opening.
+    gl = box_pts(-ow - 0.0002, ow + 0.0002, -ow - 0.0002, ow + 0.0002)
+    obj("inst_glass", plates("inst_glass", [gl], -S.GLASS_Y, "inst_glass", lambda x_, z: (0.5 + x_ / (2 * ow), 0.5 + z / (2 * ow))), o, props={"no_shadow": True})
     for sx_ in (-1, 1):
         obj("rubber", cylinder("rubber", "rubber", 0.0058, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0095, 16, 0.0004), o, (sx_ * (half - 0.003), 0.0, -half + 0.003))
     return o

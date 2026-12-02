@@ -475,16 +475,20 @@ BANK = [(-180.0, 180.0), (180.0, -180.0)]
 # The ball's pitch marks: every 5 degrees (10 labelled) to 80, at these headings.
 LADDER_HEADINGS = [22.5 + 45 * k for k in range(8)]
 
-# The horizontal situation indicator: the compass card's radius (Ro), the counters (range and
-# course: three drums each, x centres, width, window bottom and top, drum radius), the card's
-# turn (its heading's: the card turns against it), the pointers' (bearing to the waypoint,
-# against the nose).
-HSI_CARD = 0.66
+# The horizontal situation indicator: a square face behind a square glass (its half side,
+# Ro: the case's opening), the compass card's radius (Ro: as large as a round instrument's
+# dial leaves for the index marks round it), the counters in the face's upper corners (range
+# left, course right: three drums each, x centres, width, window bottom and top, drum radius),
+# the card's turn (its heading's: the card turns against it), the pointers' (bearing to the
+# waypoint, against the nose). The pointers were drawn for a card of HSI_CARD_DRAWN.
+HSI_FACE = 1.04
+HSI_CARD = 0.90
+HSI_CARD_DRAWN = 0.66
 HSI_COUNTERS = {
-    "range": {"x": [-0.585, -0.47, -0.355], "places": [100, 10, 1]},
-    "course": {"x": [0.355, 0.47, 0.585], "places": [100, 10, 1]},
+    "range": {"x": [-0.89, -0.78, -0.67], "places": [100, 10, 1]},
+    "course": {"x": [0.67, 0.78, 0.89], "places": [100, 10, 1]},
 }
-HSI_COUNTER = {"w": 0.10, "window": (0.645, 0.765), "r": 0.20}
+HSI_COUNTER = {"w": 0.10, "window": (0.86, 0.98), "r": 0.20}
 HEADING = [(0.0, 0.0), (360.0, -360.0)]
 RELATIVE = [(-360.0, -360.0), (360.0, 360.0)]
 # Where the bearing pointer parks without a waypoint (degrees, 3 o'clock).

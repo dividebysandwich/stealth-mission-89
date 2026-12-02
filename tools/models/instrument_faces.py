@@ -478,23 +478,26 @@ def adi_face(model):
 
 
 def hsi_face():
-    """The HSI's face round its card: the lubber line, index marks every 45 degrees, the range
-    and course counters' frames and names."""
+    """The HSI's square face round its card (the slot is the face: [-HSI_FACE, HSI_FACE] Ro
+    across): the lubber line, index marks every 45 degrees, the range and course counters'
+    frames and names in the upper corners."""
     p = Painter(S.SLOT, S.SLOT, S.FACE)
+    q = 1.0 / S.HSI_FACE
     c = S.HSI_CARD
     for deg in range(45, 360, 45):
         rad = math.radians(deg)
         u, n = (math.sin(rad), math.cos(rad)), (math.cos(rad), -math.sin(rad))
         tip, base, size = c + 0.01, c + 0.075, 0.03
-        p.poly([(u[0] * tip, u[1] * tip), (u[0] * base + n[0] * size, u[1] * base + n[1] * size), (u[0] * base - n[0] * size, u[1] * base - n[1] * size)], S.INK, 255)
+        p.poly([(q * (u[0] * tip), q * (u[1] * tip)), (q * (u[0] * base + n[0] * size), q * (u[1] * base + n[1] * size)),
+                (q * (u[0] * base - n[0] * size), q * (u[1] * base - n[1] * size))], S.INK, 255)
     # The lubber line.
-    p.rect(-0.014, 0.014, c + 0.005, c + 0.16, S.INK, 255)
+    p.rect(-0.014 * q, 0.014 * q, (c + 0.005) * q, (c + 0.10) * q, S.INK, 255)
     k = S.HSI_COUNTER
     lo, hi = k["window"]
     for name, spec in S.HSI_COUNTERS.items():
         x0, x1 = spec["x"][0] - k["w"] / 2 - 0.012, spec["x"][-1] + k["w"] / 2 + 0.012
-        p.frame(x0, x1, lo - 0.012, hi + 0.012, 0.012, S.INK, 255)
-        p.text((x0 + x1) / 2, lo - 0.06, "KM" if name == "range" else "COURSE", 0.045, MEDIUM, track=0.004)
+        p.frame(x0 * q, x1 * q, (lo - 0.012) * q, (hi + 0.012) * q, 0.012 * q, S.INK, 255)
+        p.text((x0 + x1) / 2 * q, (lo - 0.065) * q, "KM" if name == "range" else "COURSE", 0.045 * q, MEDIUM, track=0.004)
     return p.image()
 
 
