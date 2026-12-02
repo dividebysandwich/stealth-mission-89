@@ -1134,120 +1134,32 @@ impl PanelParams<'_, '_> {
         crate::mpd::draw_engines(c, fonts, &r);
     }
 
-    /// What a needle instrument shows (`draw_dial`'s units).
-    pub fn dial_value(&self, dial: Dial) -> f32 {
-        let Ok(a) = self.aircraft.single() else { return 0.0 };
-        let thrust = a.thrust.clamp(0.0, 120.0);
-        match dial {
-            Dial::Airspeed => a.knots(),
-            Dial::Altimeter => a.altitude.max(0.0),
-            Dial::Aoa => Self::aoa(a),
-            // Feet per second to feet per minute (as the HUD's VVI).
-            Dial::Vvi => a.climb_rate * 60.0,
-            Dial::Rpm => 60.0 + thrust * 0.4,
-            Dial::Ftit => 350.0 + thrust * 6.0,
-            Dial::Oil => 25.0 + thrust * 0.4,
-            Dial::Nozzle => {
-                if thrust > 100.0 {
-                    (thrust - 100.0) * 5.0
-                } else {
-                    100.0 - thrust
-                }
-            }
-            Dial::Fuel => a.fuel,
-            // Seconds of the day.
-            Dial::Clock => self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
-            Dial::NozzleAngle => a.nozzle.to_degrees(),
-            Dial::Mach => a.knots(),
-            Dial::RadarAlt => {
-                (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0)
-            }
-            Dial::GMeter => a.gees / 16.0,
-            // Degrees a second, right positive: the turn the bank flies at this speed.
-            Dial::TurnSlip => {
-                let (_, _, roll) = a.euler();
-                let v = (a.knots() * 0.5144).max(30.0);
-                (9.81 * roll.clamp(-1.4, 1.4).tan() / v).to_degrees()
-            }
-            Dial::Climb => a.climb_rate * 60.0,
-            Dial::AoaUnits | Dial::AoaTape => aoa_units(Self::aoa(a)),
-            // The ball: the rudder's skid (no sideslip in the flight models to show).
-            Dial::Slip => 0.0,
-            Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
-                self.engine_tape(a, dial, 0)
-            }
-            Dial::EngRpm(i) => self.engines().map_or(0.0, |e| e.core[i as usize]),
-            Dial::EngTbt(i) => self.engines().map_or(0.0, |e| e.temp[i as usize]),
-            Dial::EngNozzle(i) => self.engines().map_or(0.0, |e| e.nozzle[i as usize]),
-            Dial::EngEgt(i) => self.engines().map_or(0.0, |e| e.temp[i as usize]),
-            // (The engines' readings have the total flow only: each engine burns its share.)
-            Dial::EngFlow(_) => self.engines().map_or(0.0, |e| e.flow / e.engines.max(1) as f32),
-            Dial::Engines => self.engines().map_or(0.0, |e| e.core[0]),
-            Dial::FuelQuantity => a.fuel.max(0.0),
-            // The wing's sweep (degrees: 20 fully forward, 68 fully back).
-            Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * a.wing_sweep,
-            // The antenna's elevation set (degrees).
-            Dial::AntennaEl => self.mfd.av.fcr_el,
-            Dial::SpeedTapes => a.knots(),
-            Dial::AltTapes => a.altitude.max(0.0),
-            Dial::StbyAttitude | Dial::Adi => a.euler().1.to_degrees(),
-            Dial::Hsi => a.euler().0.to_degrees(),
+    /// What the dials read besides the aircraft (`dial_value_of`).
+    pub fn dial_context(&self, a: &Aircraft) -> DialContext {
+        DialContext {
+            kind: self.settings.aircraft,
+            clock: self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
+            antenna: (self.mfd.av.fcr_el, self.mfd.av.fcr_scan().elevation.to_degrees()),
         }
     }
 
-    /// A swing wing's sweep commanded (0..1): the schedule's for the Mach number, or the sweep
-    /// handle's where it is further back.
-    fn sweep_commanded(&self, a: &Aircraft) -> f32 {
-        let k = self.settings.aircraft.spec().flight();
-        let Some(w) = k.aero.swing_wing else { return a.wing_sweep };
-        let (_, sound) = crate::flight::modern::atmosphere(a.altitude);
-        let auto = w.scheduled(a.velocity / 16.0 / sound, a.flaps);
-        a.sweep_command.map_or(auto, |c| c.max(auto))
+    /// What a needle instrument shows (`draw_dial`'s units).
+    pub fn dial_value(&self, dial: Dial) -> f32 {
+        let Ok(a) = self.aircraft.single() else { return 0.0 };
+        dial_value_of(a, &self.dial_context(a), dial)
     }
 
     /// The engines' readings (`eng_page::Eng`).
     pub fn engines(&self) -> Option<crate::eng_page::Eng> {
         let a = self.aircraft.single().ok()?;
-        let kind = self.settings.aircraft;
-        let k = kind.spec().flight();
-        Some(crate::eng_page::Eng::of(kind, a, Some(&k)))
+        Some(engines_of(self.settings.aircraft, a))
     }
 
     /// The second value of the instruments that show two (`draw_dial`'s `aux`): the Mach number
     /// in the airspeed indicator's window, the right engine's tape, the turn indicator's ball.
     pub fn dial_aux(&self, dial: Dial) -> f32 {
         let Ok(a) = self.aircraft.single() else { return 0.0 };
-        match dial {
-            Dial::AltTapes => a.climb_rate * 60.0,
-            Dial::Mach | Dial::SpeedTapes => {
-                let (_, sound) = crate::hud::speed_of_sound(a.altitude);
-                a.knots() * 1.6878 / sound
-            }
-            Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
-                self.engine_tape(a, dial, 1)
-            }
-            Dial::Engines => self.engines().map_or(0.0, |e| e.core[1]),
-            Dial::FuelQuantity => self.bingo(),
-            Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * self.sweep_commanded(a),
-            // Where the antenna scans (degrees: the bars kept inside the gimbals).
-            Dial::AntennaEl => self.mfd.av.fcr_scan().elevation.to_degrees(),
-            Dial::StbyAttitude | Dial::Adi => a.euler().2.to_degrees(),
-            _ => 0.0,
-        }
-    }
-
-    /// An engine tape's value for engine `i` (`eng_page::Eng`): RPM %, EGT in degrees C, fuel
-    /// flow in lb/h an engine, oil pressure in psi.
-    fn engine_tape(&self, a: &Aircraft, dial: Dial, i: usize) -> f32 {
-        let kind = self.settings.aircraft;
-        let k = kind.spec().flight();
-        let e = crate::eng_page::Eng::of(kind, a, Some(&k));
-        match dial {
-            Dial::TapeRpm => e.core[i],
-            Dial::TapeEgt => e.temp[i],
-            Dial::TapeFlow => e.flow / e.engines.max(1) as f32,
-            _ => e.oil[i],
-        }
+        dial_aux_of(a, &self.dial_context(a), dial)
     }
 
     /// The A-6's displays (`intruder`): the pilot's vertical and horizontal ones, the
@@ -1403,4 +1315,128 @@ pub fn approach_indexer(c: &mut Canvas, lit: (bool, bool, bool)) {
         pen,
         colour(lit.2, 18),
     );
+}
+
+/// What the dials read besides the aircraft: the flight's (`PanelParams::dial_context`), or a
+/// menu scene's.
+#[derive(Clone, Copy, Debug)]
+pub struct DialContext {
+    pub kind: crate::aircraft::AircraftKind,
+    /// Seconds of the day.
+    pub clock: f32,
+    /// The radar antenna's elevation set and where it scans (degrees).
+    pub antenna: (f32, f32),
+}
+
+/// What a needle instrument of aircraft `a` shows (`draw_dial`'s units).
+pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
+    let thrust = a.thrust.clamp(0.0, 120.0);
+    match dial {
+        Dial::Airspeed => a.knots(),
+        Dial::Altimeter => a.altitude.max(0.0),
+        Dial::Aoa => PanelParams::aoa(a),
+        // Feet per second to feet per minute (as the HUD's VVI).
+        Dial::Vvi => a.climb_rate * 60.0,
+        Dial::Rpm => 60.0 + thrust * 0.4,
+        Dial::Ftit => 350.0 + thrust * 6.0,
+        Dial::Oil => 25.0 + thrust * 0.4,
+        Dial::Nozzle => {
+            if thrust > 100.0 {
+                (thrust - 100.0) * 5.0
+            } else {
+                100.0 - thrust
+            }
+        }
+        Dial::Fuel => a.fuel,
+        // Seconds of the day.
+        Dial::Clock => c.clock,
+        Dial::NozzleAngle => a.nozzle.to_degrees(),
+        Dial::Mach => a.knots(),
+        Dial::RadarAlt => {
+            (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0)
+        }
+        Dial::GMeter => a.gees / 16.0,
+        // Degrees a second, right positive: the turn the bank flies at this speed.
+        Dial::TurnSlip => {
+            let (_, _, roll) = a.euler();
+            let v = (a.knots() * 0.5144).max(30.0);
+            (9.81 * roll.clamp(-1.4, 1.4).tan() / v).to_degrees()
+        }
+        Dial::Climb => a.climb_rate * 60.0,
+        Dial::AoaUnits | Dial::AoaTape => aoa_units(PanelParams::aoa(a)),
+        // The ball: the rudder's skid (no sideslip in the flight models to show).
+        Dial::Slip => 0.0,
+        Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
+            engine_tape(c.kind, a, dial, 0)
+        }
+        Dial::EngRpm(i) => engines_of(c.kind, a).core[i as usize],
+        Dial::EngTbt(i) => engines_of(c.kind, a).temp[i as usize],
+        Dial::EngNozzle(i) => engines_of(c.kind, a).nozzle[i as usize],
+        Dial::EngEgt(i) => engines_of(c.kind, a).temp[i as usize],
+        // (The engines' readings have the total flow only: each engine burns its share.)
+        Dial::EngFlow(_) => {
+            let e = engines_of(c.kind, a);
+            e.flow / e.engines.max(1) as f32
+        }
+        Dial::Engines => engines_of(c.kind, a).core[0],
+        Dial::FuelQuantity => a.fuel.max(0.0),
+        // The wing's sweep (degrees: 20 fully forward, 68 fully back).
+        Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * a.wing_sweep,
+        // The antenna's elevation set (degrees).
+        Dial::AntennaEl => c.antenna.0,
+        Dial::SpeedTapes => a.knots(),
+        Dial::AltTapes => a.altitude.max(0.0),
+        Dial::StbyAttitude | Dial::Adi => a.euler().1.to_degrees(),
+        Dial::Hsi => a.euler().0.to_degrees(),
+    }
+}
+
+/// The second value of the instruments that show two (`dial_value_of`'s `aux`): the Mach
+/// number in the airspeed indicator's window, the right engine's tape, the turn indicator's
+/// ball.
+pub fn dial_aux_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
+    match dial {
+        Dial::AltTapes => a.climb_rate * 60.0,
+        Dial::Mach | Dial::SpeedTapes => {
+            let (_, sound) = crate::hud::speed_of_sound(a.altitude);
+            a.knots() * 1.6878 / sound
+        }
+        Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
+            engine_tape(c.kind, a, dial, 1)
+        }
+        Dial::Engines => engines_of(c.kind, a).core[1],
+        Dial::FuelQuantity => c.kind.spec().flight().bingo,
+        Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * sweep_commanded(c.kind, a),
+        // Where the antenna scans (degrees: the bars kept inside the gimbals).
+        Dial::AntennaEl => c.antenna.1,
+        Dial::StbyAttitude | Dial::Adi => a.euler().2.to_degrees(),
+        _ => 0.0,
+    }
+}
+
+/// A swing wing's sweep commanded (0..1): the schedule's for the Mach number, or the sweep
+/// handle's where it is further back.
+fn sweep_commanded(kind: crate::aircraft::AircraftKind, a: &Aircraft) -> f32 {
+    let k = kind.spec().flight();
+    let Some(w) = k.aero.swing_wing else { return a.wing_sweep };
+    let (_, sound) = crate::flight::modern::atmosphere(a.altitude);
+    let auto = w.scheduled(a.velocity / 16.0 / sound, a.flaps);
+    a.sweep_command.map_or(auto, |c| c.max(auto))
+}
+
+/// Aircraft `a`'s engines' readings (`eng_page::Eng`).
+pub fn engines_of(kind: crate::aircraft::AircraftKind, a: &Aircraft) -> crate::eng_page::Eng {
+    crate::eng_page::Eng::of(kind, a, Some(&kind.spec().flight()))
+}
+
+/// An engine tape's value for engine `i` (`eng_page::Eng`): RPM %, EGT in degrees C, fuel flow
+/// in lb/h an engine, oil pressure in psi.
+fn engine_tape(kind: crate::aircraft::AircraftKind, a: &Aircraft, dial: Dial, i: usize) -> f32 {
+    let e = engines_of(kind, a);
+    match dial {
+        Dial::TapeRpm => e.core[i],
+        Dial::TapeEgt => e.temp[i],
+        Dial::TapeFlow => e.flow / e.engines.max(1) as f32,
+        _ => e.oil[i],
+    }
 }

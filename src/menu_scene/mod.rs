@@ -374,6 +374,7 @@ fn despawn_scene(
     mut sites: ResMut<crate::world::StreamSites>,
 ) {
     hud.nvg = false;
+    commands.remove_resource::<crate::cockpit3d::SceneAircraft>();
     sites.ahead = None;
     sites.sar = None;
     // VR: the tracking root leaves the standing point before it goes.

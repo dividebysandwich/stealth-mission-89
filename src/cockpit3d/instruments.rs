@@ -18,7 +18,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 
 use super::layout::{Dial, PanelStyle};
-use crate::panel::PanelParams;
+use crate::panel::{PanelParams, dial_aux_of, dial_value_of};
 
 /// The library's file stem (`assets/models/instruments.glb`).
 pub const LIBRARY: &str = "instruments";
@@ -457,41 +457,109 @@ fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
 /// How fast a needle or a flag follows (1/s): a needle's mechanism lags a little.
 const FOLLOW: f32 = 12.0;
 
+/// The parts `drive` moves.
+type Parts<'w, 's> =
+    Query<'w, 's, (&'static mut InstrumentPart, &'static mut Transform, Option<&'static Belt>)>;
+
 /// Turns the needles, drums and cards and slides the flags to what their dials show.
 pub(super) fn animate(
     panel: PanelParams,
     time: Res<Time>,
-    mut parts: Query<(&mut InstrumentPart, &mut Transform, Option<&Belt>)>,
+    mut parts: Parts,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     if parts.is_empty() {
         return;
     }
     let Ok(a) = panel.aircraft.single() else { return };
-    let (heading, pitch, roll) = a.euler();
+    let c = panel.dial_context(a);
     let hsi = panel.hsi_values();
-    let r = Readings {
-        feet: panel.dial_value(Dial::Altimeter),
+    let waypoint = (hsi.and_then(|h| h.1).map(f32::to_degrees), hsi.and_then(|h| h.2));
+    let r = readings(a, &c, waypoint);
+    drive(parts.iter_mut(), a, &c, r, time.delta_secs(), &mut meshes);
+}
+
+/// A menu scene's cockpit (`menu_scene`): its aircraft as it flies there, for its instruments
+/// and its night lighting.
+#[derive(Resource, Clone)]
+pub struct SceneAircraft {
+    pub aircraft: crate::flight::Aircraft,
+    pub seat: super::scene::Seat,
+    /// Seconds of the day.
+    pub clock: f32,
+    /// The bearing (degrees, true) and distance (km) of a made-up waypoint, for the HSI.
+    pub waypoint: (f32, f32),
+}
+
+impl SceneAircraft {
+    /// The aircraft flown (None at a console).
+    pub fn kind(&self) -> Option<crate::aircraft::AircraftKind> {
+        match self.seat {
+            super::scene::Seat::Cockpit(k) | super::scene::Seat::Crew(k) => Some(k),
+            super::scene::Seat::Console(_) => None,
+        }
+    }
+}
+
+/// The menu scene's instruments, as `animate` the flight's.
+pub(super) fn animate_scene(
+    scene: Option<Res<SceneAircraft>>,
+    time: Res<Time>,
+    mut parts: Parts,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let Some((s, kind)) = scene.as_ref().and_then(|s| Some((s, s.kind()?))) else { return };
+    if parts.is_empty() {
+        return;
+    }
+    let a = &s.aircraft;
+    let c = crate::panel::DialContext { kind, clock: s.clock, antenna: (0.0, 0.0) };
+    let r = readings(a, &c, (Some(s.waypoint.0), Some(s.waypoint.1)));
+    drive(parts.iter_mut(), a, &c, r, time.delta_secs(), &mut meshes);
+}
+
+/// What aircraft `a` gives its instruments (`waypoint`: the bearing in degrees, true, and the
+/// distance in km).
+fn readings(
+    a: &crate::flight::Aircraft,
+    c: &crate::panel::DialContext,
+    waypoint: (Option<f32>, Option<f32>),
+) -> Readings {
+    let (heading, pitch, roll) = a.euler();
+    Readings {
+        feet: dial_value_of(a, c, Dial::Altimeter),
         // The radar's height within its attitude limits.
         radar: (pitch.to_degrees().abs() <= RADALT_LIMITS.0
             && roll.to_degrees().abs() <= RADALT_LIMITS.1)
-            .then(|| panel.dial_value(Dial::RadarAlt)),
-        powered: panel
-            .engines()
-            .is_none_or(|e| e.core.iter().take(e.engines.max(1)).any(|&c| c >= POWER_RPM)),
+            .then(|| dial_value_of(a, c, Dial::RadarAlt)),
+        powered: {
+            let e = crate::panel::engines_of(c.kind, a);
+            e.core.iter().take(e.engines.max(1)).any(|&r| r >= POWER_RPM)
+        },
         sound: crate::hud::speed_of_sound(a.altitude).1 / KNOT_FT_S,
         heading: heading.to_degrees(),
         roll: roll.to_degrees(),
-        bearing: hsi.and_then(|h| h.1).map(f32::to_degrees),
-        range: hsi.and_then(|h| h.2),
-        aoa: panel.dial_value(Dial::Aoa),
-    };
+        bearing: waypoint.0,
+        range: waypoint.1,
+        aoa: dial_value_of(a, c, Dial::Aoa),
+    }
+}
+
+/// Moves `parts` to what aircraft `a`'s dials show (`dt`: seconds since the last frame).
+fn drive<'a>(
+    parts: impl Iterator<Item = (Mut<'a, InstrumentPart>, Mut<'a, Transform>, Option<&'a Belt>)>,
+    a: &crate::flight::Aircraft,
+    c: &crate::panel::DialContext,
+    r: Readings,
+    dt: f32,
+    meshes: &mut Assets<Mesh>,
+) {
     // The ball: the world as the aircraft sees it (`ball_rotation`); a two-axis one without
     // the heading.
     let ball = ball_rotation(a.orientation);
     let ball2 = ball_rotation(without_heading(a.orientation));
-    let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
-    for (mut part, mut t, belt) in &mut parts {
+    let k = 1.0 - (-FOLLOW * dt).exp();
+    for (mut part, mut t, belt) in parts {
         let rest = part.rest;
         if part.motion == Motion::Ball {
             let turn = if part.role == Role::PitchRoll { ball2 } else { ball };
@@ -503,9 +571,9 @@ pub(super) fn animate(
         }
         let (value, aux) = match part.role {
             Role::Value | Role::Max | Role::Min | Role::Hours | Role::Minutes | Role::Seconds => {
-                (panel.dial_value(part.dial), 0.0)
+                (dial_value_of(a, c, part.dial), 0.0)
             }
-            Role::Aux => (0.0, panel.dial_aux(part.dial)),
+            Role::Aux => (0.0, dial_aux_of(a, c, part.dial)),
             _ => (0.0, 0.0),
         };
         let want = target(&mut part, r, value, aux);

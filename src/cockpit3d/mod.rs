@@ -36,6 +36,8 @@ pub mod scene;
 mod shading;
 pub mod tooltips;
 
+pub use instruments::SceneAircraft;
+
 use bevy::app::{HierarchyPropagatePlugin, Propagate, PropagateSet};
 use bevy::camera::visibility::{NoFrustumCulling, RenderLayers, VisibilitySystems};
 use bevy::input::mouse::AccumulatedMouseMotion;
@@ -99,6 +101,13 @@ impl Plugin for Cockpit3dPlugin {
         // The instruments' faces are made from their picture once it has loaded: the menu's
         // scene cockpits show them before any flight.
         .add_systems(Update, instruments::prepare_texture)
+        // The menu's scene cockpit's instruments, by its own aircraft (`SceneAircraft`).
+        .add_systems(
+            PostUpdate,
+            instruments::animate_scene
+                .before(TransformSystems::Propagate)
+                .run_if(in_state(AppState::Menu)),
+        )
         .add_systems(
             Update,
             (
