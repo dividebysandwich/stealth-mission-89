@@ -330,7 +330,7 @@ def table_prop(table):
     return [float(x) for pair in table for x in pair]
 
 
-def needle(parent, role, ro, outline, table=None, lift=0.0, props=None):
+def needle(parent, role, ro, outline, table=None, lift=0.0, props=None, at=(0.0, 0.0), name=None):
     """A needle lying on the face at NEEDLE_Y (+ `lift`), pointing up (+z) at rest, its outline
     (along, across) in Ro; it turns about the dial's centre to its scale `table`'s angle."""
     pts = [(w * ro, a * ro) for w, a in outline]
@@ -339,7 +339,7 @@ def needle(parent, role, ro, outline, table=None, lift=0.0, props=None):
     if table is not None:
         extras["scale"] = table_prop(table)
     extras.update(props or {})
-    return obj("needle_" + role, me, parent, (0.0, -S.NEEDLE_Y - lift, 0.0), extras)
+    return obj(name or "needle_" + role, me, parent, (at[0] * ro, -S.NEEDLE_Y - lift, at[1] * ro), extras)
 
 
 def mirrored(half):
@@ -350,11 +350,18 @@ def mirrored(half):
     return right + left
 
 
-def bezel(parent, ro, lip=0.0035):
+def lip(ro):
+    """The bezel ring's width round the dial: in proportion, so a 2 inch instrument's stays
+    inside its case."""
+    return 0.09 * ro
+
+
+def bezel(parent, ro):
     """The bezel ring standing out of the case's front, and the bore down to the face."""
+    lip_w = lip(ro)
     prof = [
-        (ro + lip, S.CASE_Y - 0.0002),
-        (ro + lip - 0.0010, S.BEZEL_Y),
+        (ro + lip_w, S.CASE_Y - 0.0002),
+        (ro + lip_w - 0.0010, S.BEZEL_Y),
         (ro, S.BEZEL_Y - 0.0005),
         (ro, S.FACE_Y - 0.0002),
     ]
@@ -403,7 +410,7 @@ def altimeter(model, x):
     o, ro = root(model, x)
     spec = S.MODELS[model]
     half = spec["side"] * spec["d"] / 2
-    obj("black", case("black", outline_square(half, 0.004), ro + 0.0035, S.CASE_Y), o)
+    obj("black", case("black", outline_square(half, 0.004), ro + lip(ro), S.CASE_Y), o)
     bezel(o, ro)
     holes = [(x - w / 2, x + w / 2, lo, hi) for _, x, w, lo, hi, _, _ in S.ALT_DRUMS]
     holes.append((S.BARO_X[0] - S.BARO_W / 2, S.BARO_X[-1] + S.BARO_W / 2, *S.BARO_WINDOW))
@@ -443,7 +450,7 @@ def radalt(model, x):
     o, ro = root(model, x)
     spec = S.MODELS[model]
     half = spec["side"] * spec["d"] / 2
-    obj("black", case("black", outline_octagon(half, half * 0.42), ro + 0.0035, S.CASE_Y), o)
+    obj("black", case("black", outline_octagon(half, half * 0.42), ro + lip(ro), S.CASE_Y), o)
     bezel(o, ro)
     obj("inst_face", face(model, ro, [S.RADALT_OFF_WINDOW]), o, props={"backlit": True})
     flag(o, "off", "flag_off", ro, S.RADALT_OFF_WINDOW, S.OFF_SLIDE)
@@ -519,15 +526,36 @@ def scale_dial(model, x):
         outline = outline_round(half)
     else:
         outline = outline_square(half, 0.004)
-    obj("black", case("black", outline, ro + 0.0035, S.CASE_Y), o)
+    obj("black", case("black", outline, ro + lip(ro), S.CASE_Y), o)
     bezel(o, ro)
-    obj("inst_face", face(model, ro, []), o, props={"backlit": True})
+    total = d.get("total")
+    holes = []
+    if total:
+        lo, hi = total["window"]
+        holes.append((total["x"][0] - total["w"] / 2, total["x"][-1] + total["w"] / 2, lo, hi))
+    obj("inst_face", face(model, ro, holes), o, props={"backlit": True})
+    if total:
+        # The total's counter drums: thousands of pounds on (the lowest turning on, the others
+        # carrying).
+        lo, hi = total["window"]
+        for dx, place in zip(total["x"], total["places"]):
+            at = (dx * ro, -S.FACE_Y + total["r"] * ro + 0.0003, (lo + hi) / 2 * ro)
+            props = {"part": "drum", "role": "value", "place": float(place), "lowest": float(total["places"][-1]), "no_shadow": True}
+            obj("drum_value", drum("inst_face", "white", ro, total["w"] * 1.1, total["r"]), o, at, props)
+    v = d.get("vernier")
+    if v:
+        # The vernier's needle on its sub-dial and its hub cap, both under the main needle's
+        # sweep.
+        props = {"divide": v["divide"], "modulo": v["modulo"]}
+        needle(o, "value", ro, mirrored(S.NEEDLES["sub"]), S.VERNIER, lift=-0.0012, props=props, at=v["at"], name="needle_vernier")
+        cx, cz = v["at"]
+        obj("black", cylinder("black", "black", 0.035 * ro, -S.FACE_Y - 0.0002, -S.NEEDLE_Y + 0.0006, 12), o, (cx * ro, 0.0, cz * ro), props={"no_shadow": True})
     if model == "asi_mach":
         mach_card(o, ro, d["table"])
     if "ball" in d:
         ball(o, ro, d["ball"])
-    for i, (role, shape, table) in enumerate(d["needles"]):
-        needle(o, role, ro, mirrored(S.NEEDLES[shape]), table, lift=0.0006 * i)
+    for i, (role, shape, table, *props) in enumerate(d["needles"]):
+        needle(o, role, ro, mirrored(S.NEEDLES[shape]), table, lift=0.0006 * i, props=props[0] if props else None, name="needle_%s_%d" % (role, i))
     obj("black", cylinder("black", "black", d["hub"] * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y - 0.0006 * (len(d["needles"]) - 1), 16), o, props={"no_shadow": True})
     glass(o, ro)
     if spec["case"] != "round":

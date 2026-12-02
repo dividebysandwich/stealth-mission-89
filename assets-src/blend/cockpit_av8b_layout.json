@@ -725,6 +725,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle_angle",
       "key": "Item(Dial(NozzleAngle))",
       "kind": null,
       "rect": [

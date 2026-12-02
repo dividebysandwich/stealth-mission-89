@@ -394,6 +394,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [

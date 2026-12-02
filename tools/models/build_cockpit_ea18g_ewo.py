@@ -407,7 +407,7 @@ def face(key, r, offset, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000)] * 3
+        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
         return
     if round:
         bezel(r, offset)

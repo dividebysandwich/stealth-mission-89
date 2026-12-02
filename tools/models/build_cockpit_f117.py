@@ -937,7 +937,7 @@ def face(key, r, pos, rot, n, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
-        o.scale = [instrument_ref.scale(model, min(w, h) / 1000)] * 3
+        o.scale = [instrument_ref.scale(model, min(w, h) / 1000, key)] * 3
         return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")

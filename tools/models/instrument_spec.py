@@ -116,9 +116,19 @@ MODELS = {
     # Accelerometer: the G now and the most and least since it was set.
     "g_meter": {"d": 0.064, "slot": (1, 2), "case": "square", "side": 1.13, "kind": "dial"},
     # The 8-day clock with its sweep second hand.
-    "clock": {"d": 0.056, "slot": (2, 2), "case": "round", "side": 1.16, "kind": "dial"},
+    "clock": {"d": 0.056, "slot": (2, 2), "case": "round", "side": 1.10, "kind": "dial"},
     # Turn and slip indicator: the turn needle and the inclinometer's ball.
     "turn_slip": {"d": 0.064, "slot": (3, 2), "case": "square", "side": 1.13, "kind": "dial"},
+    # Fuel quantity indicator: left and right tanks' pointers, the total on counter drums.
+    "fuel_qty": {"d": 0.064, "slot": (0, 3), "case": "square", "side": 1.13, "kind": "dial"},
+    # The 2 inch engine instruments (as the A-10's): their faces a quarter slot each.
+    "eng_rpm": {"d": 0.046, "slot": (1, 3, 0), "case": "square", "side": 1.10, "kind": "dial"},
+    "eng_temp": {"d": 0.046, "slot": (1, 3, 1), "case": "square", "side": 1.10, "kind": "dial"},
+    "oil_press": {"d": 0.046, "slot": (1, 3, 2), "case": "square", "side": 1.10, "kind": "dial"},
+    "nozzle": {"d": 0.046, "slot": (1, 3, 3), "case": "square", "side": 1.10, "kind": "dial"},
+    "fuel_flow": {"d": 0.046, "slot": (2, 3, 0), "case": "square", "side": 1.10, "kind": "dial"},
+    # The AV-8B's nozzle angle indicator.
+    "nozzle_angle": {"d": 0.046, "slot": (2, 3, 1), "case": "square", "side": 1.10, "kind": "dial"},
 }
 
 # The Mach card's picture's slot (the airspeed / Mach indicator's inner disc).
@@ -174,6 +184,25 @@ CLOCK_60 = [(0, 0), (60, 360)]
 TURN = [(-9, -45), (9, 45)]
 SLIP = [(-1, -24), (1, 24)]
 
+# The engine instruments' scales: 300 degrees from 7 o'clock.
+def sweep300(v0, v1):
+    return [(v0, 210.0), (v1, 510.0)]
+
+
+RPM = sweep300(0, 110)
+TEMP = sweep300(200, 1200)
+OIL = sweep300(0, 100)
+NOZ = sweep300(0, 100)
+FLOW = sweep300(0, 12000)
+# The nozzles: aft (0) at 9 o'clock, round over the top to the braking stop (120) at 3.
+NOZ_ANGLE = [(0, 270), (120, 450)]
+# A vernier's sub-dial needle: a turn every 10 of what it counts.
+VERNIER = [(0, 0), (10, 360)]
+# The fuel quantity's pointers: thousands of pounds a side, up the left side (L) and the right
+# (R) from 0 at the bottom.
+FUEL_L = [(0, 195), (8, 340)]
+FUEL_R = [(0, 165), (8, 20)]
+
 # Needle shapes: their right halves [(along, across)] in Ro, tip last.
 NEEDLES = {
     "sword": [(-0.13, 0.0), (-0.13, 0.016), (0.40, 0.0115), (0.47, 0.03), (0.70, 0.026), (0.86, 0.0)],
@@ -184,6 +213,9 @@ NEEDLES = {
     "second": [(-0.22, 0.0), (-0.22, 0.012), (0.84, 0.007), (0.88, 0.0)],
     "memory": [(0.30, 0.0), (0.30, 0.009), (0.68, 0.009), (0.70, 0.032), (0.82, 0.0)],
     "turn": [(-0.12, 0.0), (-0.12, 0.03), (0.50, 0.026), (0.76, 0.0)],
+    "gauge": [(-0.14, 0.0), (-0.14, 0.03), (0.72, 0.022), (0.84, 0.0)],
+    "sub": [(-0.04, 0.0), (-0.04, 0.018), (0.15, 0.012), (0.19, 0.0)],
+    "fuel": [(-0.10, 0.0), (-0.10, 0.026), (0.62, 0.02), (0.78, 0.0)],
 }
 
 
@@ -290,12 +322,103 @@ DIALS = {
         # The doghouses: the 2 minute (standard rate) turn's marks.
         "marks": [(-20.0, "dog"), (20.0, "dog"), (0.0, "index")],
     },
+    # The engine instruments: needles' extras `divide` / `modulo` read value / divide (mod
+    # modulo); a vernier sub-dial (centre, radius in Ro) counts what the main scale shows
+    # coarsely.
+    "eng_rpm": {
+        "table": RPM,
+        "ticks": [(0, 110, 2, "minor"), (0, 110, 10, "major")],
+        "figures": [(v, str(v)) for v in range(0, 101, 20)],
+        "cap": 0.15,
+        "edge": 0.76,
+        "names": [("PERCENT", 0.0, 0.36, 0.065), ("RPM", 0.0, 0.26, 0.065)],
+        "arcs": [(60, 100, GREEN), (102, 104, RED)],
+        "needles": [("value", "gauge", RPM)],
+        "vernier": {"at": (0.0, -0.46), "r": 0.20, "modulo": 10.0, "divide": 1.0},
+        "hub": 0.08,
+    },
+    "eng_temp": {
+        "table": TEMP,
+        "ticks": [(200, 1200, 50, "minor"), (200, 1200, 100, "major")],
+        "figures": [(v, str(v // 100)) for v in range(200, 1201, 200)],
+        "cap": 0.15,
+        "edge": 0.76,
+        "names": [("TEMP", 0.0, 0.36, 0.065), ("°C X100", 0.0, 0.26, 0.055)],
+        "arcs": [(400, 950, GREEN), (950, 1030, AMBER), (1030, 1060, RED)],
+        "needles": [("value", "gauge", TEMP)],
+        "vernier": {"at": (0.0, -0.46), "r": 0.20, "modulo": 10.0, "divide": 10.0},
+        "hub": 0.08,
+    },
+    "oil_press": {
+        "table": OIL,
+        "ticks": [(0, 100, 5, "minor"), (0, 100, 10, "major")],
+        "figures": [(v, str(v)) for v in range(0, 101, 20)],
+        "cap": 0.15,
+        "edge": 0.76,
+        "names": [("OIL PRESS", 0.0, -0.30, 0.07), ("P.S.I.", 0.0, 0.28, 0.07)],
+        "arcs": [(0, 15, RED), (15, 25, AMBER), (25, 80, GREEN), (95, 100, RED)],
+        "needles": [("value", "gauge", OIL)],
+        "hub": 0.08,
+    },
+    "nozzle": {
+        "table": NOZ,
+        "ticks": [(0, 100, 5, "minor"), (0, 100, 10, "major")],
+        "figures": [(v, str(v // 10)) for v in range(0, 101, 20)],
+        "cap": 0.15,
+        "edge": 0.76,
+        "names": [("NOZ POS", 0.0, 0.30, 0.07), ("% X10", 0.0, -0.30, 0.06)],
+        "needles": [("value", "gauge", NOZ)],
+        "hub": 0.08,
+    },
+    "fuel_flow": {
+        "table": FLOW,
+        "ticks": [(0, 12000, 500, "minor"), (0, 12000, 1000, "major")],
+        "figures": [(v, str(v // 1000)) for v in range(0, 12001, 2000)],
+        "cap": 0.15,
+        "edge": 0.76,
+        "names": [("FUEL FLOW", 0.0, 0.30, 0.07), ("PPH X1000", 0.0, -0.30, 0.06)],
+        "needles": [("value", "gauge", FLOW)],
+        "hub": 0.08,
+    },
+    "nozzle_angle": {
+        "table": NOZ_ANGLE,
+        "ticks": [(0, 120, 5, "minor"), (0, 120, 10, "medium"), (0, 120, 30, "major")],
+        "figures": [(v, str(v)) for v in range(0, 121, 30)],
+        "cap": 0.14,
+        "edge": 0.76,
+        "names": [("NOZZLE", 0.0, -0.28, 0.07), ("DEG", 0.0, -0.39, 0.06)],
+        "needles": [("value", "gauge", NOZ_ANGLE)],
+        "hub": 0.08,
+    },
+    # The fuel quantity indicator (as the A-10's): L and R pointers, thousands of pounds a side
+    # (the fuel shared evenly), the total in pounds on drums under TOTAL LBS (its tens and units
+    # printed 0).
+    "fuel_qty": {
+        "table": FUEL_L,
+        "ticks": [],
+        "figures": [],
+        "cap": 0.11,
+        "edge": 0.76,
+        "names": [("FUEL", 0.0, -0.20, 0.10), ("LBS X1000", 0.0, -0.32, 0.06), ("L", -0.30, -0.05, 0.08), ("R", 0.30, -0.05, 0.08), ("TOTAL LBS", 0.0, 0.48, 0.05)],
+        "sides": [(FUEL_L, "L"), (FUEL_R, "R")],
+        "needles": [("value", "fuel", FUEL_L, {"divide": 2000.0}), ("value", "fuel", FUEL_R, {"divide": 2000.0})],
+        "hub": 0.08,
+        # The total's drums (place values) in their window (x centres, width, bottom, top,
+        # radius, in Ro), the printed zeros after them.
+        "total": {"places": [10000, 1000, 100], "x": [-0.15, -0.05, 0.05], "w": 0.095, "window": (0.24, 0.38), "r": 0.20, "zeros": [0.15, 0.25]},
+    },
 }
 
 
 def slot_rect(model):
-    """A model's face square in the atlas (x, y, w, h texels, y down)."""
-    c, r = MACH_CARD_SLOT if model == "mach_card" else MODELS[model]["slot"]
+    """A model's face square in the atlas (x, y, w, h texels, y down): a slot, or a quarter of
+    one (column, row, quarter: 0 top left, 1 top right, 2 bottom left, 3 bottom right)."""
+    slot = MACH_CARD_SLOT if model == "mach_card" else MODELS[model]["slot"]
+    if len(slot) == 3:
+        c, r, q = slot
+        h = SLOT // 2
+        return (c * SLOT + (q % 2) * h, r * SLOT + (q // 2) * h, h, h)
+    c, r = slot
     return (c * SLOT, r * SLOT, SLOT, SLOT)
 
 

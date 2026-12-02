@@ -211,10 +211,11 @@ def scale_dial(model):
     """A scale dial's face (instrument_spec.py DIALS): its colour arcs, ticks, figures and
     names; the turn and slip indicator's doghouses and inclinometer tube."""
     d = S.DIALS[model]
-    p = Painter(S.SLOT, S.SLOT, S.FACE)
+    size = S.slot_rect(model)[2]
+    p = Painter(size, size, S.FACE)
     table = d["table"]
     for v0, v1, colour in d.get("arcs", []):
-        arc(p, S.interp(table, v0), S.interp(table, v1), 0.86, 0.93, colour)
+        arc(p, S.interp(table, v0), S.interp(table, v1), 0.935, 0.985, colour)
     tick_marks(p, S.ticks(table, d["ticks"]))
     for v, text in d["figures"]:
         figure_at(p, S.interp(table, v), text, d["cap"], d["edge"])
@@ -233,6 +234,39 @@ def scale_dial(model):
             inner = [pt(0.82, -0.035), pt(0.82, 0.035), pt(0.875, 0.035), pt(0.91, 0.0), pt(0.875, -0.035)]
             p.poly(outline, S.INK, 255)
             p.poly(inner, S.FACE, 0)
+    for table, side in d.get("sides", []):
+        tick_marks(p, S.ticks(table, [(0, 8, 0.5, "minor"), (0, 8, 1, "major")]))
+        for v in range(0, 9, 2):
+            figure_at(p, S.interp(table, v), str(v), d["cap"], d["edge"])
+    v = d.get("vernier")
+    if v:
+        # The sub-dial: its ring, ten marks and figures round its own centre.
+        (cx, cy), r = v["at"], v["r"]
+        ring = [(cx + math.sin(2 * math.pi * k / 48) * r, cy + math.cos(2 * math.pi * k / 48) * r) for k in range(49)]
+        ring += [(cx + math.sin(2 * math.pi * k / 48) * (r - 0.012), cy + math.cos(2 * math.pi * k / 48) * (r - 0.012)) for k in range(48, -1, -1)]
+        p.poly(ring, S.INK, 255)
+        for k in range(10):
+            a = math.radians(36.0 * k)
+            d0, d1 = r * (0.62 if k % 2 == 0 else 0.75), r * 0.97
+            p.poly(
+                [
+                    (cx + math.sin(a) * d0 - math.cos(a) * 0.008, cy + math.cos(a) * d0 + math.sin(a) * 0.008),
+                    (cx + math.sin(a) * d1 - math.cos(a) * 0.008, cy + math.cos(a) * d1 + math.sin(a) * 0.008),
+                    (cx + math.sin(a) * d1 + math.cos(a) * 0.008, cy + math.cos(a) * d1 - math.sin(a) * 0.008),
+                    (cx + math.sin(a) * d0 + math.cos(a) * 0.008, cy + math.cos(a) * d0 - math.sin(a) * 0.008),
+                ],
+                S.INK,
+                255,
+            )
+    t = d.get("total")
+    if t:
+        # The counter's frame round its drums and printed zeros, the zeros' cells.
+        lo, hi = t["window"]
+        x0, x1 = t["x"][0] - t["w"] / 2 - 0.015, t["zeros"][-1] + t["w"] / 2 + 0.015
+        p.frame(x0, x1, lo - 0.015, hi + 0.015, 0.012, S.INK, 255)
+        for zx in t["zeros"]:
+            p.rect(zx - t["w"] / 2 + 0.005, zx + t["w"] / 2 - 0.005, lo, hi, (12, 12, 12), 0)
+            p.text(zx, (lo + hi) / 2, "0", (hi - lo) * 0.55)
     ball = d.get("ball")
     if ball:
         # The tube: a light band round the bottom, with the two wires the ball sits between.

@@ -200,6 +200,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(0)))",
       "kind": null,
       "rect": [
@@ -212,6 +213,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(1)))",
       "kind": null,
       "rect": [

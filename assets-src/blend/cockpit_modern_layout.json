@@ -458,6 +458,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
@@ -470,6 +471,7 @@
     },
     {
       "control": null,
+      "instrument": "oil_press",
       "key": "Item(Dial(Oil))",
       "kind": null,
       "rect": [
@@ -557,6 +559,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(Rpm))",
       "kind": null,
       "rect": [
@@ -569,6 +572,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(Ftit))",
       "kind": null,
       "rect": [

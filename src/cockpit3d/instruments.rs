@@ -61,6 +61,14 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::GMeter, _) => Some("g_meter"),
         (Dial::Clock, _) => Some("clock"),
         (Dial::TurnSlip, _) => Some("turn_slip"),
+        // The engine and fuel instruments.
+        (Dial::Rpm | Dial::EngRpm(_), _) => Some("eng_rpm"),
+        (Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_), _) => Some("eng_temp"),
+        (Dial::Oil, _) => Some("oil_press"),
+        (Dial::Nozzle | Dial::EngNozzle(_), _) => Some("nozzle"),
+        (Dial::EngFlow(_), _) => Some("fuel_flow"),
+        (Dial::NozzleAngle, _) => Some("nozzle_angle"),
+        (Dial::Fuel, _) => Some("fuel_qty"),
         _ => None,
     }
 }
@@ -100,6 +108,8 @@ pub enum Role {
     Seconds,
     /// The airspeed / Mach indicator's Mach card: the speed of sound (knots) on its scale.
     Sound,
+    /// A counter drum showing the dial's value at its `place` (the fuel total's).
+    Drum,
 }
 
 impl Role {
@@ -130,6 +140,7 @@ impl Role {
         let role = extras["role"].as_str()?;
         match (extras["part"].as_str()?, role) {
             ("drum", "alt_100") => Some(Self::AltDrum100),
+            ("drum", "value") => Some(Self::Drum),
             ("needle" | "drum" | "flag", r) => Self::parse(r),
             _ => None,
         }
@@ -147,6 +158,7 @@ impl Role {
                 | Self::Hours
                 | Self::Minutes
                 | Self::Seconds
+                | Self::Drum
         )
     }
 }
@@ -196,6 +208,12 @@ pub struct InstrumentPart {
     /// A needle's scale, and where it parks without a reading (the radar altimeter's).
     pub scale: Option<Scale>,
     pub park: f32,
+    /// What a needle reads of its value: value / `divide`, modulo `modulo` (a vernier's;
+    /// 0: none); a counter drum's place and its counter's lowest.
+    pub divide: f32,
+    pub modulo: f32,
+    pub place: f32,
+    pub lowest: f32,
     /// What it shows now (smoothed: the needles' and flags' movement); the most / least the
     /// value has been (the memory pointers').
     shown: f32,
@@ -212,6 +230,10 @@ impl InstrumentPart {
             slide: extras["slide"].as_f64().unwrap_or(0.0) as f32,
             scale: Scale::of(&extras["scale"]),
             park: extras["park"].as_f64().unwrap_or(0.0) as f32,
+            divide: extras["divide"].as_f64().unwrap_or(1.0) as f32,
+            modulo: extras["modulo"].as_f64().unwrap_or(0.0) as f32,
+            place: extras["place"].as_f64().unwrap_or(1.0) as f32,
+            lowest: extras["lowest"].as_f64().unwrap_or(1.0) as f32,
             shown: f32::NAN,
             extreme: f32::NAN,
         }
@@ -263,8 +285,11 @@ fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
             (Some(h), Some(s)) if r.powered && h <= s.top() => s.angle(h),
             _ => part.park,
         },
-        Role::Value => on_scale(part, value),
-        Role::Aux => on_scale(part, aux),
+        Role::Value | Role::Aux => {
+            let v = if part.role == Role::Value { value } else { aux } / part.divide;
+            on_scale(part, if part.modulo > 0.0 { v.rem_euclid(part.modulo) } else { v })
+        }
+        Role::Drum => drum_digits(value, part.place, part.lowest),
         Role::Max | Role::Min => {
             let e = if part.extreme.is_nan() { G_SET } else { part.extreme };
             part.extreme = if part.role == Role::Max { e.max(value) } else { e.min(value) };
@@ -305,14 +330,19 @@ pub(super) fn animate(
     let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
     for (mut part, mut t) in &mut parts {
         let (value, aux) = match part.role {
-            Role::Value | Role::Max | Role::Min | Role::Hours | Role::Minutes | Role::Seconds => {
-                (panel.dial_value(part.dial), 0.0)
-            }
+            Role::Value
+            | Role::Max
+            | Role::Min
+            | Role::Hours
+            | Role::Minutes
+            | Role::Seconds
+            | Role::Drum => (panel.dial_value(part.dial), 0.0),
             Role::Aux => (0.0, panel.dial_aux(part.dial)),
             _ => (0.0, 0.0),
         };
         let want = target(&mut part, r, value, aux);
-        let shown = if part.role.direct() || part.shown.is_nan() {
+        // (A vernier wraps round: as it is.)
+        let shown = if part.role.direct() || part.modulo > 0.0 || part.shown.is_nan() {
             want
         } else {
             part.shown + (want - part.shown) * k
@@ -324,7 +354,7 @@ pub(super) fn animate(
         let rest = part.rest;
         // (glTF frame: the face towards +Z, up +Y; a drum turns about +X.)
         *t = match part.role {
-            Role::AltDrum100 | Role::Alt1k | Role::Alt10k => rest
+            Role::AltDrum100 | Role::Alt1k | Role::Alt10k | Role::Drum => rest
                 .with_rotation(rest.rotation * Quat::from_rotation_x(-(shown * 36.0).to_radians())),
             Role::Stby | Role::Off => {
                 rest.with_translation(rest.translation - Vec3::Y * part.slide * (1.0 - shown))
@@ -513,6 +543,24 @@ mod tests {
         assert!((target(&mut part(Role::Seconds, &sixty, 0.0), r, t, 0.0) - 90.0).abs() < 1e-3);
     }
 
+    #[test]
+    fn vernier_and_total_drums() {
+        let r = readings(0.0, None, true);
+        // 873 deg C: the vernier's needle at 7 tens (its sub-dial's 0..10 a turn).
+        let extras =
+            serde_json::json!({"scale": [0.0, 0.0, 10.0, 360.0], "divide": 10.0, "modulo": 10.0});
+        let mut v = InstrumentPart::new(Dial::Ftit, Role::Value, Transform::IDENTITY, &extras);
+        assert!((target(&mut v, r, 873.0, 0.0) - 262.8).abs() < 1e-3);
+        // 10,350 lbs on 10,000 / 1000 / 100 lb drums: 1, 0, 3.5.
+        let drum = |place: f32| {
+            let extras = serde_json::json!({"place": place, "lowest": 100.0});
+            InstrumentPart::new(Dial::Fuel, Role::Drum, Transform::IDENTITY, &extras)
+        };
+        assert_eq!(target(&mut drum(10000.0), r, 10350.0, 0.0), 1.0);
+        assert_eq!(target(&mut drum(1000.0), r, 10350.0, 0.0), 0.0);
+        assert!((target(&mut drum(100.0), r, 10350.0, 0.0) - 3.5).abs() < 1e-3);
+    }
+
     /// The Mach card turned by the speed of sound on the logarithmic knots scale puts each Mach
     /// mark under the needle at that Mach number's knots (instrument_spec.py `mach_angle`).
     #[test]
@@ -623,6 +671,7 @@ mod tests {
                     | Role::AltDrum100
                     | Role::Stby
                     | Role::Off
+                    | Role::Drum
             );
             assert_eq!(p.scale.is_some(), scaled, "{}", n["name"]);
             if role == Role::RadAlt {

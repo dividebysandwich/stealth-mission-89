@@ -172,6 +172,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(0)))",
       "kind": null,
       "rect": [
@@ -184,6 +185,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(EngTbt(0)))",
       "kind": null,
       "rect": [
@@ -196,6 +198,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle",
       "key": "Item(Dial(EngNozzle(0)))",
       "kind": null,
       "rect": [
@@ -208,6 +211,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(1)))",
       "kind": null,
       "rect": [
@@ -220,6 +224,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(EngTbt(1)))",
       "kind": null,
       "rect": [
@@ -232,6 +237,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle",
       "key": "Item(Dial(EngNozzle(1)))",
       "kind": null,
       "rect": [
@@ -244,6 +250,7 @@
     },
     {
       "control": null,
+      "instrument": "oil_press",
       "key": "Item(Dial(Oil))",
       "kind": null,
       "rect": [
@@ -256,6 +263,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
