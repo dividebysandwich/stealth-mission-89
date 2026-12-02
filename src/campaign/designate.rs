@@ -58,6 +58,7 @@ pub(super) fn buttons(ui: &mut egui::Ui, c: &mut ActiveCampaign) {
                 let button = egui::Button::new(label).min_size(egui::vec2(w, 48.0)).selected(on);
                 if ui.add(button).clicked() {
                     c.ui.designate = if on { None } else { Some(kind) };
+                    c.ui.frag = None;
                     c.ui.error = None;
                 }
             }

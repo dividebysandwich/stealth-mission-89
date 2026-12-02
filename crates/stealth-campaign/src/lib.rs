@@ -31,6 +31,7 @@ mod effects;
 mod events;
 mod facilities;
 mod flow;
+mod frag;
 pub mod ground;
 pub mod missile_strikes;
 mod missions;
@@ -62,6 +63,7 @@ pub use crew::{Crew, crew_scale};
 pub use deploy::{fast_track_cost, footprint, loads};
 pub use facilities::{Avoid, Facility, FacilityKind};
 pub use flow::{Due, Operation, WarEvent, divertible};
+pub use frag::{FRAG_KINDS, Frag, FragTarget};
 pub use munitions::{CargoRun, CargoState, Munition, Stock, spec as munition_spec};
 pub use protect::{HeloCover, HeloEscort};
 pub use quick::{QUICK_LEAD, QuickAttack, QuickFront};
@@ -293,6 +295,11 @@ pub enum Command {
     /// In the air: the aircraft goes on with player `to` (his gunner) as its pilot, the
     /// player's sortie ends as handed over.
     HandSortie { to: PlayerId },
+    /// Frag a mission of his own: its kind and the target picked on the map. It goes on the
+    /// board beside the campaign's offers.
+    Frag { kind: MissionKind, target: FragTarget },
+    /// Take back a frag of his (its id) nobody flies.
+    CancelFrag { id: u32 },
 }
 
 /// What the authority has to do or show.
@@ -619,6 +626,8 @@ impl CampaignState {
             Command::DropCrate { id, leg, east, north, heading } => {
                 self.drop_crate(player, id, leg, east, north, heading)
             }
+            Command::Frag { kind, target } => self.frag(player, kind, target),
+            Command::CancelFrag { id } => self.cancel_frag(player, id),
         }
     }
 

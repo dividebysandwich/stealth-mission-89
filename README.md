@@ -98,6 +98,9 @@ board, alone or with up to 64 players in coop.
   airfields, AWACS patrols and, in Ukraine, the Gulf of Finland and the Suwałki Gap, Geran drone
   waves. The board posts intercept and
   defend missions for them. A bombed airfield launches no AI aircraft until it is repaired.
+- **Frags:** frag your own missions from the Ops screen's MISSIONS pane: SEAD on the SAM sites you
+  select, strikes, interdiction, CAS, recon, anti-ship and CAP. They go on the board beside its
+  offers, and the AI flies them when no player does.
 - **CSAR:** eject over enemy territory and the board posts a rescue mission.
   Hold the air near the pilot for 2 minutes to get them out, or they may be captured. In the
   UH-60, land within 200 m of the pilot, wait for them to board and land them at a friendly base.

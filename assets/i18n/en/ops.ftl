@@ -247,3 +247,26 @@ ops-flight-airborne = In the air
 ops-flight-on-ground = On the ground
 ops-flight-starting = Starting up
 ops-wind-rising = Winds rising to about { $kt } kt.
+ops-filter-frags = FRAGS
+ops-fragged-by = Fragged by { $pilot }
+fr-frag-mission = FRAG MISSION
+    .facts = Frag a mission of your own: select the kind of mission and the target on the map
+fr-title = FRAG MISSION
+fr-banner = FRAG { $kind }: click the target on the map
+fr-hint-sead = Click 1 to { $max } known enemy SAM sites or radars on the map, all within 30 km of the first
+fr-hint-strike = Click an enemy airfield on the map
+fr-hint-interdiction = Click an enemy city on the map
+fr-hint-cas = Click an enemy place with guns on the map
+fr-hint-recon = Click an enemy place on the map
+fr-hint-anti-ship = Click an enemy ship on the map
+fr-hint-cap = Click the point to hold on the map
+fr-none-picked = No target selected
+fr-remove = Remove
+fr-open = Your open frags: { $count } of { $max }
+fr-targets = { $count ->
+    [one] 1 target
+   *[other] { $count } targets
+}
+fr-frag = FRAG
+    .facts = Put the mission on the board. You, other players or the AI can fly it
+fr-cancel-frag = CANCEL FRAG

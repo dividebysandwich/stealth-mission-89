@@ -1721,11 +1721,27 @@ impl CampaignState {
             };
             let Some(base) = base else { return };
             let key = objective_key(&objective);
-            let (id, posted) = match c.board.iter().find(|o| objective_key(&o.objective) == key) {
+            // (A frag's offer keeps the frag's id: not this one's.)
+            let (id, posted) = match c
+                .board
+                .iter()
+                .find(|o| o.fragged_by.is_none() && objective_key(&o.objective) == key)
+            {
                 Some(o) => (o.id, o.posted),
                 None => (c.id(), now),
             };
-            offers.push(MissionOffer { id, kind, title, objective, x, y, base, threat, posted });
+            offers.push(MissionOffer {
+                id,
+                kind,
+                title,
+                objective,
+                x,
+                y,
+                base,
+                threat,
+                posted,
+                fragged_by: None,
+            });
         };
         // The enemy's attacks first: they do not wait.
         for ins in self.insertions.clone() {
@@ -2155,6 +2171,11 @@ impl CampaignState {
             keep.sort_unstable();
             offers = keep.into_iter().map(|k| offers[k].clone()).collect();
         }
+        // The players' frags on top, never trimmed: one the campaign posted as well goes
+        // (the frag takes its place).
+        let frags = self.frag_offers(view);
+        offers.retain(|o| !self.frags.iter().any(|f| f.matches(o)));
+        offers.extend(frags);
         // A resupply or a load of cargo is flown from the nearest airfield.
         for o in offers
             .iter_mut()

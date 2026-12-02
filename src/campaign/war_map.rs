@@ -314,6 +314,7 @@ pub(super) fn map(
     }
     test_watch(sim, unit_view, &pic, test_taken);
     super::designate::waiting(&painter, &view, st);
+    super::frag::draw(&painter, &view, c, sim);
     if pic.player.is_none()
         && let Some(b) = parked.and_then(|b| st.site(b as u16))
     {
@@ -437,8 +438,16 @@ pub(super) fn map(
             over.push(ui.min_rect());
         },
     );
-    // Placing a new site: what to do, and the way out (no right click in the headset).
-    if let Some(kind) = c.ui.designate {
+    // Placing a new site or fragging a mission: what to do, and the way out (no right click
+    // in the headset).
+    let banner = match (c.ui.designate, &c.ui.frag) {
+        (Some(kind), _) => {
+            Some(t!("ds-banner", kind = super::designate::era_label(c.state(), kind)).to_string())
+        }
+        (None, Some(d)) => Some(t!("fr-banner", kind = super::ops::kind_name(d.kind)).to_string()),
+        _ => None,
+    };
+    if let Some(text) = banner {
         let w = 640.0_f32.min(clear.width() - 2.0 * GAP);
         let r = egui::Rect::from_min_size(
             egui::pos2(clear.center().x - w / 2.0, clear.top() + GAP + 60.0),
@@ -455,13 +464,13 @@ pub(super) fn map(
                         BRIGHT,
                     );
                     ui.add_space(26.0);
-                    let text = t!("ds-banner", kind = super::designate::era_label(c.state(), kind));
                     ui.label(egui::RichText::new(text).size(16.0).color(BRIGHT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if shell::button(ui, Some(icon::CANCEL), t!("cancel"), false, 44.0, None)
                             .clicked()
                         {
                             c.ui.designate = None;
+                            c.ui.frag = None;
                         }
                     });
                 });
@@ -474,7 +483,7 @@ pub(super) fn map(
         c.ui.preset_before = None;
     }
     // What is under the pointer (not the controls): its tooltip; a click picks it.
-    let designating = c.ui.designate.is_some();
+    let designating = c.ui.designate.is_some() || c.ui.frag.is_some();
     let hover = resp.hover_pos().filter(|&p| !over.iter().any(|r| r.contains(p)));
     if !designating && let Some(pos) = hover {
         let mark =
@@ -512,6 +521,7 @@ pub(super) fn map(
     }
     layers.keep(ui.ctx(), preset.id());
     super::designate::pointer(ui, &painter, &view, &resp, c, sim, scenery);
+    super::frag::pointer(ui, &painter, &view, &resp, c, sim);
 }
 
 /// The colour of the selection's outline now: black to white and back, once a second.
