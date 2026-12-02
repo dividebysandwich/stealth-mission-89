@@ -174,6 +174,7 @@ mod web_loading;
 #[cfg(windows)]
 mod win_console;
 mod wind;
+mod sam_models;
 mod world;
 #[cfg(feature = "xr")]
 mod xr;

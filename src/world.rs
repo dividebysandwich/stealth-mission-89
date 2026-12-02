@@ -45,7 +45,7 @@ pub(crate) fn insert_theater(
     let theater = Theater::load(id);
     streamed.cells.clear();
     *overrides = TileOverrides::default();
-    let handles = ShapeHandles::new(&theater, mission, overrides);
+    let handles = ShapeHandles::new(&theater, mission, overrides, true);
     commands.insert_resource(handles);
     commands.insert_resource(Ships(theater.ships()));
     commands.insert_resource(theater);
@@ -59,6 +59,9 @@ pub(crate) fn insert_theater(
 pub struct ShapeHandles {
     pub models: Vec<(String, u16)>,
     followed: bool,
+    /// Tile objects drawn with another model than their shape's (SAM sites drawn as the system
+    /// their radar type is: `sam_models`): (lod, col, row, index) -> index into `models`.
+    swaps: HashMap<(usize, i32, i32, u16), usize>,
 }
 
 impl ShapeHandles {
@@ -69,7 +72,7 @@ impl ShapeHandles {
         assets: &ModelAssets,
         files: &HashMap<String, Handle<Gltf>>,
     ) -> Self {
-        let mut handles = Self::new(theater, None, &mut TileOverrides::default());
+        let mut handles = Self::new(theater, None, &mut TileOverrides::default(), false);
         handles.follow(&theater.id, assets, files);
         handles
     }
@@ -106,6 +109,7 @@ impl ShapeHandles {
         theater: &Theater,
         mission: Option<&stealth_mission::Mission>,
         overrides: &mut TileOverrides,
+        sam_sites: bool,
     ) -> Self {
         let count = theater.model_count();
         let mut models: Vec<(String, u16)> =
@@ -131,7 +135,41 @@ impl ShapeHandles {
                 }
             }
         }
-        Self { models, followed: false }
+        // The SAM sites by the mission's radar types (an era's), else the theater's (after the
+        // special targets: `TileOverrides` keeps a shape in a byte).
+        let mut swaps = HashMap::new();
+        if sam_sites {
+            let library = crate::models::library_of(&theater.id);
+            let objects: Vec<(u16, u16, i16)> = match mission {
+                Some(m) => {
+                    m.world.objects.iter().map(|o| (o.x as u16, o.y as u16, o.unit_type)).collect()
+                }
+                None => theater.world.objects.iter().map(|o| (o.x, o.y, o.unit_type)).collect(),
+            };
+            for (key, n) in crate::sam_models::swaps(theater, library, objects.into_iter()) {
+                let model = (crate::sam_models::FILE.to_string(), n);
+                let shape = match models.iter().position(|m| *m == model) {
+                    Some(k) => k,
+                    None => {
+                        models.push(model);
+                        models.len() - 1
+                    }
+                };
+                swaps.insert(key, shape);
+            }
+        }
+        Self { models, followed: false, swaps }
+    }
+
+    /// The shape drawn for tile object `key` of shape `shape` (its own, or a SAM site's
+    /// system's model).
+    fn drawn(&self, key: (usize, i32, i32, u16), shape: u8) -> usize {
+        self.swaps.get(&key).copied().unwrap_or(shape as usize)
+    }
+
+    /// Model files besides the theater's it draws from (the SAM systems' models).
+    fn extra_files(&self) -> impl Iterator<Item = &str> {
+        (!self.swaps.is_empty()).then_some(crate::sam_models::FILE).into_iter()
     }
 
     pub fn model(&self, shape: usize) -> Option<(&str, String)> {
@@ -594,11 +632,13 @@ fn stream_tiles(
     mut overrides: ResMut<TileOverrides>,
     mut handles: ResMut<ShapeHandles>,
     mut sites: ResMut<StreamSites>,
-    mut raised: Local<HashMap<(bool, u8), Option<f32>>>,
+    mut raised: Local<HashMap<(bool, usize), Option<f32>>>,
 ) {
     let Ok(anchor) = anchor.single() else { return };
     let photo = library.load(&server, "special_targets");
-    if assets.gltfs.get(&photo).is_none() || !assets.terrain.ready(&theater.id) {
+    let extra: Vec<String> = handles.extra_files().map(String::from).collect();
+    let extra_ready = extra.iter().all(|f| assets.gltfs.get(&library.load(&server, f)).is_some());
+    if assets.gltfs.get(&photo).is_none() || !extra_ready || !assets.terrain.ready(&theater.id) {
         return; // models still loading or being refined (terrain.rs)
     }
     // The models the theater's refer to (the carriers').
@@ -690,12 +730,15 @@ fn stream_tiles(
                 continue;
             }
             // Destroyed tile objects: the same model in its wreck state, or a rubble model.
-            let (shape, wrecked) = match overrides.shapes.get(&(lod, col, row, k as u16)) {
+            let key = (lod, col, row, k as u16);
+            let (shape, wrecked) = match overrides.shapes.get(&key) {
                 Some(&s) if (s & 0xFF) as u8 == o.shape && s & 0x100 != 0 => (o.shape, true),
                 Some(&s) => ((s & 0xFF) as u8, false),
                 None => (o.shape, false),
             };
-            let Some((model_file, name)) = handles.model(shape as usize) else { continue };
+            // (A SAM site's own system's model, intact or wrecked; its rubble is the theater's.)
+            let drawn = if shape == o.shape { handles.drawn(key, shape) } else { shape as usize };
+            let Some((model_file, name)) = handles.model(drawn) else { continue };
             let Some(gltf) = library.files.get(model_file) else { continue };
             let Some(e) = assets.spawn(&mut commands, gltf, &name, lod as u32, false) else {
                 continue;
@@ -721,7 +764,7 @@ fn stream_tiles(
             if !theater.hills.is_flat() {
                 let special = model_file == "special_targets";
                 let size = *raised
-                    .entry((special, shape))
+                    .entry((special, drawn))
                     .or_insert_with(|| assets.raised_size(gltf, &name));
                 let unit_m = (unit * WU) as f32 * crate::models::tile_model_scale(&name, unit);
                 if lod <= 2 && size.is_some_and(|s| s * unit_m < HILLS_RIGID_MAX_M) {

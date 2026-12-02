@@ -420,12 +420,16 @@ fn hot_tile_mesh(name: &str) -> bool {
     }
     let Some((theater, shape)) = model.rsplit_once('_') else { return false };
     let Ok(shape) = shape.parse::<u16>() else { return false };
+    // (The SAM systems' shared models are all vehicles.)
+    if theater == crate::sam_models::FILE {
+        return true;
+    }
     let library = library_of(theater);
     HOT_TILES.iter().any(|(l, s)| *l == library && s.contains(&shape))
 }
 
 /// The classic model library a theater's tile models come from (tools/theater/regions).
-fn library_of(theater: &str) -> &str {
+pub(crate) fn library_of(theater: &str) -> &str {
     match theater {
         "ukraine" | "suwalki" | "gulf_of_finland" => "central_europe",
         t => t,
