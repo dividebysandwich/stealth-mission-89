@@ -121,6 +121,7 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod recon;
+mod render_scale;
 mod recorder;
 mod reference;
 mod restart;
@@ -430,6 +431,7 @@ pub fn run() {
             vapour_cone::VapourConePlugin,
             pixelize::PixelizePlugin,
         ))
+        .add_plugins(render_scale::RenderScalePlugin)
         .add_plugins((
             sky::SkyPlugin,
             stars::StarsPlugin,

@@ -424,6 +424,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
     }
     cmd.args(["--vr-cockpit-scale", &format!("{:.0}", settings.vr_cockpit_scale * 100.0)]);
     cmd.args(["--aircraft", settings.aircraft.id()]);
+    cmd.args(["--render-scale", &settings.render_scale.to_string()]);
 }
 
 fn spawn_menu_camera(
@@ -459,7 +460,8 @@ fn spawn_menu_camera(
     };
     commands.spawn((
         Camera2d,
-        Camera { order: 1, clear_color, ..default() },
+        // After the scaled 3D view's presenting camera (`render_scale::PRESENT_ORDER`).
+        Camera { order: crate::render_scale::PRESENT_ORDER + 1, clear_color, ..default() },
         MenuCamera,
         PrimaryEguiContext,
     ));

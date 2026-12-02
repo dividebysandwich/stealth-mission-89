@@ -28,6 +28,7 @@ fm-over-lost = ZRAKOPLOV IZGUBLJEN
 fm-language = JEZIK
 fm-shaders = SHADERI
 fm-msaa = IZGLAĐIVANJE RUBOVA
+fm-render-scale = SKALA ISCRTAVANJA
 fm-shadows = SJENE
 fm-point-lights = TOČKASTA SVJETLA
 fm-time-of-day = DOBA DANA

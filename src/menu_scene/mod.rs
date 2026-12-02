@@ -345,13 +345,19 @@ fn offset_view(
     *done = Some(tf.rotation);
 }
 
-/// The menu's egui camera draws over the scene: its MSAA has to be the scene camera's (else
-/// it gets a picture of its own that nothing clears).
+/// The menu's egui camera draws over the scene: its MSAA has to be the scene camera's, or the
+/// scaled scene's presenter's (else it gets a picture of its own that nothing clears).
+#[allow(clippy::type_complexity)]
 fn match_overlay_msaa(
     scene: Query<&Msaa, (With<SceneCamera>, Without<crate::menu::MenuCamera>)>,
+    presenter: Query<
+        &Msaa,
+        (With<crate::render_scale::Presenter>, Without<crate::menu::MenuCamera>),
+    >,
     mut overlay: Query<&mut Msaa, With<crate::menu::MenuCamera>>,
 ) {
-    let Ok(&want) = scene.single() else { return };
+    let Ok(scene) = scene.single() else { return };
+    let want = crate::render_scale::overlay_msaa(presenter.iter().next(), Some(scene));
     for mut m in &mut overlay {
         if *m != want {
             *m = want;

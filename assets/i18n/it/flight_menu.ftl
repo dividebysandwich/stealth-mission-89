@@ -28,6 +28,7 @@ fm-over-lost = VELIVOLO PERDUTO
 fm-language = LINGUA
 fm-shaders = SHADER
 fm-msaa = ANTIALIASING
+fm-render-scale = SCALA DI RENDERING
 fm-shadows = OMBRE
 fm-point-lights = LUCI PUNTIFORMI
 fm-time-of-day = ORA DEL GIORNO

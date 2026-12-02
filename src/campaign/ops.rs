@@ -205,13 +205,16 @@ impl OpsUi {
 pub struct OpsCamera;
 
 /// Shows and hides the Ops screen's egui context with the screen.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn overlay(
     mut commands: Commands,
     c: Option<Res<ActiveCampaign>>,
     tagged: Query<Entity, With<OpsCamera>>,
     mut cams: Query<&mut Msaa, With<OpsCamera>>,
-    eye: Query<&Msaa, (With<crate::camera::EyeCamera>, Without<OpsCamera>)>,
+    (eye, presenter): (
+        Query<&Msaa, (With<crate::camera::EyeCamera>, Without<OpsCamera>)>,
+        Query<&Msaa, (With<crate::render_scale::Presenter>, Without<OpsCamera>)>,
+    ),
     settings: Res<crate::settings::Settings>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut images: ResMut<Assets<Image>>,
@@ -222,7 +225,7 @@ pub fn overlay(
     // The overlay draws into the 3D view's picture only with the same anti-aliasing (else it
     // gets a picture of its own that nothing clears: the world gone behind the screen and
     // moved windows leaving trails). The 3D view's MSAA follows the MSAA option.
-    let msaa = eye.iter().next().copied().unwrap_or(Msaa::Off);
+    let msaa = crate::render_scale::overlay_msaa(presenter.iter().next(), eye.iter().next());
     for mut m in &mut cams {
         if *m != msaa {
             *m = msaa;

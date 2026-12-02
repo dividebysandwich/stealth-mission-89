@@ -186,6 +186,7 @@ impl Preset {
             shadows: defaults.shadows,
             local_lights: defaults.local_lights,
             cloud_quality: defaults.cloud_quality,
+            render_scale: 1.0,
             effects: crate::effects::Effects::default(),
         };
         let distance = crate::settings::DEFAULT_SCENERY_DISTANCE;
@@ -220,6 +221,14 @@ impl Preset {
         s.city_light_distance = distance;
     }
 
+    /// The render scale for preferences saved before it existed: LOW's if the rest of the
+    /// settings are LOW (the benchmark's last step down), else the full resolution.
+    pub fn older_render_scale(s: &Settings) -> f32 {
+        let mut low = s.clone();
+        low.render_scale = LOW_RENDER_SCALE;
+        if Preset::of(&low) == Some(Preset::Low) { LOW_RENDER_SCALE } else { 1.0 }
+    }
+
     /// The preset the settings are, if any (else they are the player's own).
     pub fn of(s: &Settings) -> Option<Preset> {
         Preset::ALL.into_iter().find(|p| {
@@ -227,12 +236,17 @@ impl Preset {
             let now = Graphics::of(s);
             (now.modern_shading, now.msaa, now.shadows, now.local_lights, now.cloud_quality)
                 == (g.modern_shading, g.msaa, g.shadows, g.local_lights, g.cloud_quality)
+                && (now.render_scale - g.render_scale).abs() < 0.01
                 && heavy(&now.effects) == heavy(&g.effects)
                 && s.scenery_distance == distance
                 && s.city_light_distance == distance
         })
     }
 }
+
+/// The LOW preset's render scale (`Settings::render_scale`): three quarters of the window's
+/// resolution each way, about half the pixels; the cockpit's screens still read.
+pub const LOW_RENDER_SCALE: f32 = 0.75;
 
 /// The ULTRA preset's scenery and city-light distances (m).
 const ULTRA_DISTANCE: f32 = 15_000.0;
@@ -319,6 +333,7 @@ struct Graphics {
     shadows: bool,
     local_lights: bool,
     cloud_quality: CloudQuality,
+    render_scale: f32,
     effects: crate::effects::Effects,
 }
 
@@ -330,6 +345,7 @@ impl Graphics {
             shadows: s.shadows,
             local_lights: s.local_lights,
             cloud_quality: s.cloud_quality,
+            render_scale: s.render_scale,
             effects: s.effects,
         }
     }
@@ -340,6 +356,7 @@ impl Graphics {
         s.shadows = self.shadows;
         s.local_lights = self.local_lights;
         s.cloud_quality = self.cloud_quality;
+        s.render_scale = self.render_scale;
         s.effects = self.effects;
     }
 }
@@ -385,6 +402,7 @@ fn lower(g: &mut Graphics, step: usize) {
         _ => {
             clouds(g, CloudQuality::Billboard);
             g.modern_shading = false;
+            g.render_scale = g.render_scale.min(LOW_RENDER_SCALE);
         }
     }
 }

@@ -28,6 +28,7 @@ fm-over-lost = A GÉP ELVESZETT
 fm-language = NYELV
 fm-shaders = SHADEREK
 fm-msaa = ÉLSIMÍTÁS
+fm-render-scale = RENDERELÉSI ARÁNY
 fm-shadows = ÁRNYÉKOK
 fm-point-lights = PONTFÉNYEK
 fm-time-of-day = NAPSZAK

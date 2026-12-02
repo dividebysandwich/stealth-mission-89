@@ -28,6 +28,7 @@ fm-over-lost = AVIÓN PERDIDO
 fm-language = IDIOMA
 fm-shaders = SHADERS
 fm-msaa = ANTIALIASING
+fm-render-scale = ESCALA DE RENDERIZADO
 fm-shadows = SOMBRAS
 fm-point-lights = LUCES PUNTUALES
 fm-time-of-day = HORA DEL DÍA

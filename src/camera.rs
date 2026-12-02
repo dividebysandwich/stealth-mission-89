@@ -337,6 +337,8 @@ pub const UNIT_BACKGROUND_LAYER: usize = 7;
 pub const UNDRAWN_LAYER: usize = 8;
 /// The menu's preview of the chosen aircraft (`aircraft_preview.rs`), seen only by its camera.
 pub const PREVIEW_LAYER: usize = 9;
+/// The scaled 3D view's picture, shown in the window (`render_scale.rs`).
+pub const PRESENT_LAYER: usize = 10;
 
 /// The headset's eye poses in its tracking space, while a session runs (set by the XR module,
 /// or glvr's): where the VR panels are placed.

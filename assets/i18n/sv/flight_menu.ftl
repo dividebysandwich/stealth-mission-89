@@ -28,6 +28,7 @@ fm-over-lost = FLYGPLANET FÖRLORAT
 fm-language = SPRÅK
 fm-shaders = SHADERS
 fm-msaa = KANTUTJÄMNING
+fm-render-scale = RENDERINGSSKALA
 fm-shadows = SKUGGOR
 fm-point-lights = PUNKTLJUS
 fm-time-of-day = TID PÅ DYGNET

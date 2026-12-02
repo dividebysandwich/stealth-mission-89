@@ -28,6 +28,7 @@ fm-over-lost = FLY TABT
 fm-language = SPROG
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = RENDERSKALA
 fm-shadows = SKYGGER
 fm-point-lights = PUNKTLYS
 fm-time-of-day = TIDSPUNKT PÅ DAGEN

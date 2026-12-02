@@ -28,6 +28,7 @@ fm-over-lost = LIETADLO STRATENÉ
 fm-language = JAZYK
 fm-shaders = SHADERY
 fm-msaa = VYHLADZOVANIE HRÁN
+fm-render-scale = MIERKA VYKRESĽOVANIA
 fm-shadows = TIENE
 fm-point-lights = BODOVÉ SVETLÁ
 fm-time-of-day = DENNÁ DOBA

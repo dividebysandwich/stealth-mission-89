@@ -28,6 +28,7 @@ fm-over-lost = KONE MENETETTY
 fm-language = KIELI
 fm-shaders = SHADERIT
 fm-msaa = REUNANPEHMENNYS
+fm-render-scale = RENDERÖINTISKAALA
 fm-shadows = VARJOT
 fm-point-lights = PISTEVALOT
 fm-time-of-day = VUOROKAUDENAIKA

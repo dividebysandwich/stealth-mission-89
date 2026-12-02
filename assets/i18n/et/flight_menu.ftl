@@ -28,6 +28,7 @@ fm-over-lost = LENNUK KAOTATUD
 fm-language = KEEL
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = RENDERDAMISE SKAALA
 fm-shadows = VARJUD
 fm-point-lights = PUNKTVALGUSTID
 fm-time-of-day = KELLAAEG

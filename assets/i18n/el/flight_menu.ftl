@@ -28,6 +28,7 @@ fm-over-lost = ΤΟ ΑΕΡΟΣΚΑΦΟΣ ΧΑΘΗΚΕ
 fm-language = ΓΛΩΣΣΑ
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = ΚΛΙΜΑΚΑ ΑΠΟΔΟΣΗΣ
 fm-shadows = ΣΚΙΕΣ
 fm-point-lights = ΣΗΜΕΙΑΚΑ ΦΩΤΑ
 fm-time-of-day = ΩΡΑ ΗΜΕΡΑΣ

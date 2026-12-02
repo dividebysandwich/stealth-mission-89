@@ -28,6 +28,7 @@ fm-over-lost = LETALO IZGUBLJENO
 fm-language = JEZIK
 fm-shaders = SHADERJI
 fm-msaa = ANTIALIASING
+fm-render-scale = MERILO IZRISA
 fm-shadows = SENCE
 fm-point-lights = TOČKASTE LUČI
 fm-time-of-day = ČAS DNEVA

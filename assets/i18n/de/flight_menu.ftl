@@ -27,6 +27,7 @@ fm-over-lost = FLUGZEUG VERLOREN
 fm-language = SPRACHE
 fm-shaders = SHADER
 fm-msaa = KANTENGLÄTTUNG
+fm-render-scale = RENDERSKALIERUNG
 fm-shadows = SCHATTEN
 fm-point-lights = PUNKTLICHTER
 fm-time-of-day = TAGESZEIT

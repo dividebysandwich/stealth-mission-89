@@ -28,6 +28,7 @@ fm-over-lost = LETOUN ZTRACEN
 fm-language = JAZYK
 fm-shaders = SHADERY
 fm-msaa = VYHLAZOVÁNÍ HRAN
+fm-render-scale = MĚŘÍTKO VYKRESLOVÁNÍ
 fm-shadows = STÍNY
 fm-point-lights = BODOVÁ SVĚTLA
 fm-time-of-day = DENNÍ DOBA

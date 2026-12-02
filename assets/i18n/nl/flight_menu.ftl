@@ -28,6 +28,7 @@ fm-over-lost = TOESTEL VERLOREN
 fm-language = TAAL
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = RENDERSCHAAL
 fm-shadows = SCHADUWEN
 fm-point-lights = PUNTLICHTEN
 fm-time-of-day = TIJDSTIP VAN DE DAG

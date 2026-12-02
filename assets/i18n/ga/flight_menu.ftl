@@ -28,6 +28,7 @@ fm-over-lost = AERÁRTHACH CAILLTE
 fm-language = TEANGA
 fm-shaders = SHADERS
 fm-msaa = FRITH-AILIASÚ
+fm-render-scale = SCÁLA RINDREÁLA
 fm-shadows = SCÁTHANNA
 fm-point-lights = SOILSE PHOINTE
 fm-time-of-day = AM DEN LÁ

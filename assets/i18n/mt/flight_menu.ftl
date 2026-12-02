@@ -28,6 +28,7 @@ fm-over-lost = L-AJRUPLAN INTILEF
 fm-language = LINGWA
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = SKALA TAR-RENDERING
 fm-shadows = DELLIJIET
 fm-point-lights = DAWLIET PUNTWALI
 fm-time-of-day = ĦIN TAL-JUM

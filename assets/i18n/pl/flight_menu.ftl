@@ -28,6 +28,7 @@ fm-over-lost = SAMOLOT STRACONY
 fm-language = JĘZYK
 fm-shaders = SHADERY
 fm-msaa = WYGŁADZANIE KRAWĘDZI
+fm-render-scale = SKALA RENDEROWANIA
 fm-shadows = CIENIE
 fm-point-lights = ŚWIATŁA PUNKTOWE
 fm-time-of-day = PORA DNIA

@@ -28,6 +28,7 @@ fm-over-lost = САМОЛЕТЪТ Е ЗАГУБЕН
 fm-language = ЕЗИК
 fm-shaders = ШЕЙДЪРИ
 fm-msaa = ИЗГЛАЖДАНЕ
+fm-render-scale = МАЩАБ НА ИЗОБРАЗЯВАНЕ
 fm-shadows = СЕНКИ
 fm-point-lights = ТОЧКОВИ СВЕТЛИНИ
 fm-time-of-day = ВРЕМЕ НА ДЕНОНОЩИЕТО

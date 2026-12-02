@@ -525,12 +525,11 @@ fn update_globals(
     time: Res<Time>,
     sky: Res<crate::sky::Sky>,
     (shadow_lights, world_cameras): (ShadowLights, WorldCameras),
-    (bursts, ocean, downwash, window, mirrors): (
+    (bursts, ocean, downwash, mirrors): (
         Res<crate::flashes::Bursts>,
         Res<crate::ocean::Ocean>,
         Option<Res<crate::rotor_blur::Downwash>>,
-        Query<&Window, With<bevy::window::PrimaryWindow>>,
-        Query<(), With<crate::water_ssr::WaterMirror>>,
+        Query<&Camera, With<crate::water_ssr::WaterMirror>>,
     ),
     (theater, budget): (
         Option<Res<crate::world::Theater>>,
@@ -643,12 +642,13 @@ fn update_globals(
     g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.slots);
     g.wash_vel = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.vel);
     let on = |b: bool| b as u32 as f32;
-    // The main view's size while its water mirrors the picture (water_ssr.rs).
-    let mirror = window
-        .single()
-        .ok()
-        .filter(|_| crate::water_ssr::active(&settings) && !mirrors.is_empty())
-        .map_or(Vec2::ZERO, |w| Vec2::new(w.physical_width() as f32, w.physical_height() as f32));
+    // The main view's size while its water mirrors the picture (water_ssr.rs): the window's,
+    // or the scaled view's image (render_scale.rs).
+    let mirror = mirrors
+        .iter()
+        .find_map(Camera::physical_target_size)
+        .filter(|_| crate::water_ssr::active(&settings))
+        .map_or(Vec2::ZERO, |s| s.as_vec2());
     g.reflections = Vec4::new(
         on(crate::palette_material::glass(&settings)),
         on(crate::palette_material::water(&settings)),

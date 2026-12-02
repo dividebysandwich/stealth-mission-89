@@ -300,6 +300,7 @@ impl Page {
                     AutoDetail,
                     SceneryDistance,
                     CityLightDistance,
+                    RenderScale,
                     Clouds,
                     Effect(E::GroundDetail),
                     Effect(E::CityLights),
@@ -466,6 +467,7 @@ enum Item {
     AutoDetail,
     SceneryDistance,
     CityLightDistance,
+    RenderScale,
     /// How the clouds are drawn (`CloudQuality`).
     Clouds,
     /// The window's mode, its vertical sync and the frame rate limit (`fullscreen.rs`).
@@ -545,6 +547,7 @@ impl Item {
             Item::FpsCap => "fm-fps-cap",
             Item::SceneryDistance => "options-scenery-distance",
             Item::CityLightDistance => "options-city-light-distance",
+            Item::RenderScale => "fm-render-scale",
             Item::Cockpit => "fm-cockpit",
             Item::Hud => "fm-hud",
             Item::Avionics => "fm-avionics",
@@ -594,6 +597,8 @@ impl Item {
             Item::FpsCap if s.fps_cap == 0 => format!("< {} >", ts!("off")),
             Item::FpsCap => format!("< {} FPS >", s.fps_cap),
             Item::SceneryDistance => format!("< {:.0} KM >", s.scenery_distance / 1000.0),
+            Item::RenderScale if crate::palette::pixelized(s) => "100 %".into(),
+            Item::RenderScale => format!("< {:.0} % >", s.render_scale * 100.0),
             Item::CityLightDistance => format!("< {:.0} KM >", s.city_light_distance / 1000.0),
             Item::Clouds => format!("< {} >", s.cloud_quality.name().to_uppercase()),
             Item::Cockpit => style(s.classic_cockpit),
@@ -663,6 +668,7 @@ impl Item {
             }
             Item::LabelSize => s.player_labels,
             Item::PixelSize => crate::palette::pixelized(s),
+            Item::RenderScale => !s.vr && !crate::palette::pixelized(s),
             Item::Cockpit => s.aircraft.spec().cockpits.len() > 1,
             Item::SunMoon => !s.continuous_time,
             Item::HeadTracking => !s.vr && !cfg!(target_arch = "wasm32"),
@@ -1564,6 +1570,10 @@ fn navigate(
             *distance = ((*distance / 1000.0).round() * 1000.0 + dir * 1000.0)
                 .clamp(*range.start(), *range.end());
         }
+        Item::RenderScale => {
+            let step = crate::settings::RENDER_SCALE_STEP;
+            s.render_scale = crate::settings::render_scale(s.render_scale + dir * step);
+        }
         Item::Clouds => {
             let all = crate::weather::CloudQuality::ALL;
             let i = all.iter().position(|&q| q == s.cloud_quality).unwrap_or(0) as isize;
@@ -1718,14 +1728,17 @@ struct DialogOverlay;
 /// Puts up the egui context while the bindings dialog or the list of saves is open (as the
 /// campaign's Ops screen does, `campaign::ops::overlay`); their DONE and BACK go back to the
 /// menu.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn dialog_overlay(
     mut commands: Commands,
     mut menu: ResMut<FlightMenu>,
     dialog: Res<crate::input_dialog::InputDialog>,
     tagged: Query<Entity, With<DialogOverlay>>,
     mut cams: Query<&mut Msaa, With<DialogOverlay>>,
-    eye: Query<&Msaa, (With<EyeCamera>, Without<DialogOverlay>)>,
+    (eye, presenter): (
+        Query<&Msaa, (With<EyeCamera>, Without<DialogOverlay>)>,
+        Query<&Msaa, (With<crate::render_scale::Presenter>, Without<DialogOverlay>)>,
+    ),
     settings: Res<Settings>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut images: ResMut<Assets<Image>>,
@@ -1736,8 +1749,9 @@ fn dialog_overlay(
         menu.bindings = false;
     }
     let want = menu.open && menu.overlay();
-    // The overlay draws into the 3D view's picture only with the same anti-aliasing.
-    let msaa = eye.iter().next().copied().unwrap_or(Msaa::Off);
+    // The overlay draws into the 3D view's picture (or the scaled view's presenter's) only with
+    // the same anti-aliasing.
+    let msaa = crate::render_scale::overlay_msaa(presenter.iter().next(), eye.iter().next());
     for mut m in &mut cams {
         if *m != msaa {
             *m = msaa;
@@ -2365,7 +2379,9 @@ mod tests {
             let [_, y0, _, y1] = rects[i];
             item_at(Vec2::new(x, (y0 + y1) / 2.0), Page::Graphics, &s).map(|h| h.1)
         };
-        for item in [Item::PixelSize, Item::SceneryDistance, Item::CityLightDistance] {
+        for item in
+            [Item::PixelSize, Item::SceneryDistance, Item::CityLightDistance, Item::RenderScale]
+        {
             let r = rects[items.iter().position(|&o| o == item).unwrap()];
             let (down, up) = chevron_zones(&item.value(&s), r).unwrap();
             // Both chevrons are in the right half of the row, the `<` still steps down.

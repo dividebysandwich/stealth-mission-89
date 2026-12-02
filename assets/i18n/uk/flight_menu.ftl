@@ -27,6 +27,7 @@ fm-over-lost = ЛІТАК ВТРАЧЕНО
 fm-language = МОВА
 fm-shaders = ШЕЙДЕРИ
 fm-msaa = ЗГЛАДЖУВАННЯ
+fm-render-scale = МАСШТАБ РЕНДЕРИНГУ
 fm-shadows = ТІНІ
 fm-point-lights = ТОЧКОВЕ ОСВІТЛЕННЯ
 fm-time-of-day = ПОРА ДОБИ

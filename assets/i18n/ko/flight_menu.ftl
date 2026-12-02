@@ -28,6 +28,7 @@ fm-over-lost = 기체 손실
 fm-language = 언어
 fm-shaders = 셰이더
 fm-msaa = 안티앨리어싱
+fm-render-scale = 렌더링 배율
 fm-shadows = 그림자
 fm-point-lights = 점광원
 fm-time-of-day = 시간대

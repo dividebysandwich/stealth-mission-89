@@ -28,6 +28,7 @@ fm-over-lost = ORLAIVIS PRARASTAS
 fm-language = KALBA
 fm-shaders = ŠEIDERIAI
 fm-msaa = ANTIALIASINGAS
+fm-render-scale = ATVAIZDAVIMO MASTELIS
 fm-shadows = ŠEŠĖLIAI
 fm-point-lights = TAŠKINIAI ŠVIESTUVAI
 fm-time-of-day = PAROS LAIKAS

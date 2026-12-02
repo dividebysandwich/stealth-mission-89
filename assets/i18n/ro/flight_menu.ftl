@@ -28,6 +28,7 @@ fm-over-lost = AERONAVĂ PIERDUTĂ
 fm-language = LIMBA
 fm-shaders = SHADERE
 fm-msaa = ANTI-ALIASING
+fm-render-scale = SCARĂ DE RANDARE
 fm-shadows = UMBRE
 fm-point-lights = LUMINI PUNCTUALE
 fm-time-of-day = ORA ZILEI

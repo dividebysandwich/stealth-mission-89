@@ -234,9 +234,13 @@ const MARKS_LOW_Y: f32 = 0.08;
 const MARKS_NEAR_M: f32 = 300.0;
 const MARKS_FAR_M: f32 = 1500.0;
 
+/// The cameras of the main view (not the offscreen ones, nor the 2D ones drawing the menus or
+/// showing the scaled view, `render_scale.rs`).
+type MainViews = (Without<crate::camera::OffscreenCamera>, Without<Camera2d>);
+
 /// Moves the runway markings down near the camera (`RunwayMarks`).
 fn lower_runway_marks(
-    cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
+    cameras: Query<(&Camera, &GlobalTransform), MainViews>,
     mut marks: Query<(&RunwayMarks, &GlobalTransform, &mut Transform)>,
 ) {
     let Some((_, cam)) = cameras.iter().find(|(c, _)| c.is_active) else { return };
@@ -320,7 +324,7 @@ fn parse_conds(name: &str) -> Vec<(usize, i16)> {
 /// nearest of them counts.
 #[allow(clippy::type_complexity)]
 fn update_camera_distance(
-    cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
+    cameras: Query<(&Camera, &GlobalTransform), MainViews>,
     track: Query<(&Camera, &GlobalTransform), With<crate::trackcam::TrackCamera>>,
     recon: Query<
         (&Camera, &GlobalTransform),

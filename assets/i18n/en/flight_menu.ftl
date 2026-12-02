@@ -31,6 +31,7 @@ fm-over-lost = AIRCRAFT LOST
 fm-language = LANGUAGE
 fm-shaders = SHADERS
 fm-msaa = ANTI-ALIASING
+fm-render-scale = RENDER SCALE
 fm-shadows = SHADOWS
 fm-point-lights = POINT LIGHTS
 fm-time-of-day = TIME OF DAY

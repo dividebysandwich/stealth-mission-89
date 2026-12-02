@@ -196,6 +196,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.cloud_quality = d.cloud_quality;
             s.scenery_distance = d.scenery_distance;
             s.city_light_distance = d.city_light_distance;
+            s.render_scale = d.render_scale;
             s.effects = d.effects;
         }
         Tab::Sound => {
@@ -575,6 +576,28 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
             .text(t!(id));
         if facts(ui.add(slider), t_lines!(&format!("{id}.facts"))).changed() {
             *distance = km * 1000.0;
+            toggled = true;
+        }
+    }
+    // The 3D view's resolution (not in VR; off with the pixelize look).
+    if !s.vr {
+        let forced = crate::palette::pixelized(s);
+        let range = crate::settings::RENDER_SCALE_RANGE;
+        let step = crate::settings::RENDER_SCALE_STEP;
+        let mut percent = if forced { 100.0 } else { s.render_scale * 100.0 };
+        let slider = egui::Slider::new(&mut percent, range.start() * 100.0..=range.end() * 100.0)
+            .step_by((step * 100.0) as f64)
+            .fixed_decimals(0)
+            .suffix(" %")
+            .text(t!("options-render-scale"));
+        let slider = ui.add_enabled(!forced, slider);
+        let slider = if forced {
+            slider.on_disabled_hover_text(t!("options-render-scale-forced"))
+        } else {
+            facts(slider, t_lines!("options-render-scale.facts"))
+        };
+        if slider.changed() {
+            s.render_scale = crate::settings::render_scale(percent / 100.0);
             toggled = true;
         }
     }

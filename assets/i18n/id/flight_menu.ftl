@@ -28,6 +28,7 @@ fm-over-lost = PESAWAT HILANG
 fm-language = BAHASA
 fm-shaders = SHADER
 fm-msaa = ANTI-ALIASING
+fm-render-scale = SKALA RENDER
 fm-shadows = BAYANGAN
 fm-point-lights = LAMPU TITIK
 fm-time-of-day = WAKTU HARI

@@ -27,6 +27,7 @@ fm-over-lost = 飞机已损失
 fm-language = 语言
 fm-shaders = 着色器
 fm-msaa = 抗锯齿
+fm-render-scale = 渲染比例
 fm-shadows = 阴影
 fm-point-lights = 点光源
 fm-time-of-day = 昼夜变化

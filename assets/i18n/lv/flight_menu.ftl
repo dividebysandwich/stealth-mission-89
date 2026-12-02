@@ -28,6 +28,7 @@ fm-over-lost = LIDMAŠĪNA ZAUDĒTA
 fm-language = VALODA
 fm-shaders = SHADERS
 fm-msaa = KROPĻOJUMU MAZINĀŠANA
+fm-render-scale = RENDERĒŠANAS MĒROGS
 fm-shadows = ĒNAS
 fm-point-lights = PUNKTVEIDA GAISMAS
 fm-time-of-day = DIENNAKTS LAIKS
