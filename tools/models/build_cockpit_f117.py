@@ -380,8 +380,18 @@ CASE_REACH = 35.0
 # it.
 POD_RIM = 7.0
 SIZED = {}
-for r in [f["rect"] for f in layout["faces"] if f["round"] and f["key"] not in FLUSH] + [layout["screens"]["adi"], TAPES]:
+# The round instruments' faces by their pods' BOXED index (key, rect), and how wide a dial's
+# case may be in each pod and where its middle is from the face's (layout mm, `clear`): the
+# instrument is made that large in the middle of its pod's front, its case POD_GAP inside it.
+POD_FACES = {}
+POD_ROOM = {}
+POD_GAP = 3.0
+pod_faces = [(f["key"], f["rect"]) for f in layout["faces"] if f["round"] and f["key"] not in FLUSH]
+pod_faces.append((instrument_ref.SCREENS.get("adi"), layout["screens"]["adi"]))
+for key, r in pod_faces + [(None, TAPES)]:
     x, y, w, h = r
+    if key is not None:
+        POD_FACES[len(BOXED)] = (key, r)
     if section(x) == -1:
         SIZED[len(BOXED)] = r
     reach = CASE_REACH + (TAPES_POD_REACH if r == TAPES else 0.0)
@@ -516,6 +526,17 @@ def clear():
             gone += part
             break
     blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k)) for k in sorted(plates_of)]
+    for k in plates_of:
+        if k not in POD_FACES:
+            continue
+        key, (x, y, w, h) = POD_FACES[k]
+        mx, my = x + w / 2, y + h / 2
+        if k in SIZED:
+            u0, v0, u1, v1 = mx - POD_SIZE / 2, my - POD_SIZE / 2, mx + POD_SIZE / 2, my + POD_SIZE / 2
+        else:
+            u0, v0, u1, v1 = layout_bounds({v for f in plates_of[k][1] for v in f.verts}, section(BOXED[k][0][0]))
+        # (Centred on the pod's front.)
+        POD_ROOM[key] = (min(u1 - u0, v1 - v0) - 2 * POD_GAP, (u0 + u1) / 2 - mx, (v0 + v1) / 2 - my)
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     for m, mat in blocks:
         made = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
@@ -937,7 +958,15 @@ def face(key, r, pos, rot, n, round=False):
     if key in INSTRUMENTS:
         model = INSTRUMENTS[key]
         o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
-        o.scale = instrument_ref.scale3(model, w, h, key)
+        if key in POD_ROOM and not instrument_ref.S.is_rect(model):
+            # Its case as large as its pod's front leaves room for.
+            room, dx, dy = POD_ROOM[key]
+            d = room / instrument_ref.S.MODELS[model].get("side", 1.0)
+            o.scale = instrument_ref.scale3(model, d, d)
+            o.location = pos + quat(rot).to_matrix() @ Vector((dx / 1000, 0.0, -dy / 1000))
+            print("pod instrument", key, model, "face", min(w, h), "-> dial", d, "mm")
+        else:
+            o.scale = instrument_ref.scale3(model, w, h, key)
         return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
