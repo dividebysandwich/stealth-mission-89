@@ -82,7 +82,9 @@ CANOPY = [(2.95, 0.97, 0.20, 0.99), (3.30, 0.97, 0.36, 1.14), (3.60, 0.97, 0.44,
           (7.20, 0.97, 0.48, 1.63), (7.55, 0.97, 0.46, 1.49)]
 GLASS = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.95), (0.62, 0.87), (0.76, 0.75), (0.87, 0.59), (0.95, 0.36),
          (1.0, 0.0)]
-BOW_S = 3.88
+# The windscreen's bow (the arch carrying the mirrors) just ahead of the pilot's panel's top, as in
+# the real cockpit (the exterior's canopy frame is cut away round the cockpit).
+BOW_S = 3.97
 
 
 def interp(table, x):
