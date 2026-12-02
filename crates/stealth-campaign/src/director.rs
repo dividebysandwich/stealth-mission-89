@@ -1037,8 +1037,7 @@ impl CampaignState {
     /// Where the Patriot batteries stand or stood (those the enemy destroyed too).
     fn patriot_spots(&self) -> Vec<(PlaceId, i32, i32)> {
         // In the eras before the Patriot, the I-Hawk's batteries stand there (`Sim::fielder`).
-        let hawk = self.roster.as_ref().is_some_and(|r| r.blue.fields("Hawk"));
-        if !self.fields(Side::Blue, DefenceKind::Patriot) && !hawk {
+        if !self.fields(Side::Blue, DefenceKind::Patriot) {
             return Vec::new();
         }
         let mut all: Vec<(PlaceId, i32)> = self

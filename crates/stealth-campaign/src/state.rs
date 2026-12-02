@@ -1374,6 +1374,16 @@ impl DefenceKind {
         }
     }
 
+    /// The unit that stands in for it in the eras before it (the M163 for the Gepard, the I-Hawk
+    /// for the Patriot, `stealth_sim::era::Fielder`): its name among a roster's air defence.
+    pub fn stand_in_name(self) -> Option<&'static str> {
+        match self {
+            DefenceKind::Gepard => Some("M163"),
+            DefenceKind::Patriot => Some("Hawk"),
+            _ => None,
+        }
+    }
+
     /// "Patriot battery".
     pub fn name(self) -> &'static str {
         match self {
@@ -1509,12 +1519,17 @@ pub struct SupplyRequest {
     pub by: Option<PlayerId>,
     pub posted: f64,
     pub state: SupplyState,
+    /// The unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 impl SupplyRequest {
     /// "Patriot battery near Wittstock".
     pub fn title(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
@@ -1563,6 +1578,9 @@ pub struct Deployment {
     /// Its unit in the simulation once it stands (an enemy Iskander site's parked TEL).
     #[serde(default)]
     pub unit: Option<u32>,
+    /// Its unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 /// Where a load of cargo for a new site is: in a crate beside the runway of its base, slung
@@ -1585,6 +1603,8 @@ impl Deployment {
     /// "Patriot site near Wittstock".
     pub fn title(&self) -> String {
         let what = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "M163 site",
+            DefenceKind::Patriot if self.stand_in => "Hawk site",
             DefenceKind::Gepard => "Gepard site",
             DefenceKind::Patriot => "Patriot site",
             DefenceKind::Drones => "Drone command center",
@@ -1599,6 +1619,8 @@ impl Deployment {
     /// "Gepard near Fulda" (translated).
     pub fn label(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",

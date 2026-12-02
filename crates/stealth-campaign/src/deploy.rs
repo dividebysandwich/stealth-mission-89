@@ -43,11 +43,27 @@ pub fn loads(kind: DefenceKind) -> u8 {
 impl CampaignState {
     /// Why a new site may not go to (x, y) (the helipad; a site of `kind`), None
     /// if it may: on land in friendly territory, clear of the towns, airfields and other world
-    /// A side fields air defence site `kind` in the era (every one in the theater's own).
+    /// A side fields air defence site `kind` in the era, or the unit standing in for it (every
+    /// one in the theater's own).
     pub fn fields(&self, side: Side, kind: DefenceKind) -> bool {
         match (&self.roster, kind.air_defence_name()) {
-            (Some(r), Some(name)) => r.side(side == Side::Blue).fields(name),
+            (Some(r), Some(name)) => {
+                let r = r.side(side == Side::Blue);
+                r.fields(name) || kind.stand_in_name().is_some_and(|s| r.fields(s))
+            }
             _ => true,
+        }
+    }
+
+    /// A side's sites of `kind` are the era's stand-in for it (an M163 for a Gepard, a Hawk
+    /// battery for a Patriot battery: `stealth_sim::era::Fielder`).
+    pub fn stands_in(&self, side: Side, kind: DefenceKind) -> bool {
+        match (&self.roster, kind.air_defence_name(), kind.stand_in_name()) {
+            (Some(r), Some(name), Some(s)) => {
+                let r = r.side(side == Side::Blue);
+                !r.fields(name) && r.fields(s)
+            }
+            _ => false,
         }
     }
 
@@ -244,6 +260,7 @@ impl CampaignState {
             base: self.supply_base_for(kind.side(), x, y),
             crates: vec![CrateState::AtBase; loads as usize],
             unit: None,
+            stand_in: self.stands_in(kind.side(), kind),
         }
     }
 

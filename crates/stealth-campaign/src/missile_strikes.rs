@@ -649,6 +649,7 @@ impl CampaignState {
             base: self.supply_base_for(kind.side(), x, y),
             crates: vec![CrateState::AtBase; loads as usize],
             unit: None,
+            stand_in: false,
         }
     }
 

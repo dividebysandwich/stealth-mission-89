@@ -455,7 +455,7 @@ pub(super) fn map(
                         BRIGHT,
                     );
                     ui.add_space(26.0);
-                    let text = t!("ds-banner", kind = super::designate::kind_label(kind));
+                    let text = t!("ds-banner", kind = super::designate::era_label(c.state(), kind));
                     ui.label(egui::RichText::new(text).size(16.0).color(BRIGHT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if shell::button(ui, Some(icon::CANCEL), t!("cancel"), false, 44.0, None)

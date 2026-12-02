@@ -46,6 +46,7 @@ impl CampaignState {
             by: player,
             posted: now,
             state: SupplyState::Open { since: now },
+            stand_in: self.stands_in(Side::Blue, kind),
         };
         let text = match player {
             Some(p) => text!("cl-resupply-requested", who = self.who(p), unit = r.title()),

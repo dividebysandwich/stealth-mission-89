@@ -2149,6 +2149,33 @@ fn new_sites_keep_clear_of_places_units_and_the_enemy() {
 }
 
 #[test]
+fn eras_without_gepard_and_patriot_build_m163s_and_hawks() {
+    let mut c = campaign("central_europe", 3);
+    let mut roster = stealth_mission::eras::Roster::default();
+    roster.blue.air_defence = vec!["M163".into(), "Hawk".into(), "Manpads".into()];
+    c.roster = Some(roster.clone());
+    for (kind, label) in
+        [(DefenceKind::Gepard, "M163 near"), (DefenceKind::Patriot, "Hawk battery near")]
+    {
+        assert!(c.fields(Side::Blue, kind) && c.stands_in(Side::Blue, kind), "{kind:?}");
+        let at = deploy_spot(&c, kind, &[]);
+        designate(&mut c, at, kind).unwrap();
+        let d = c.deployments.last().unwrap();
+        assert!(d.stand_in && d.label().en().starts_with(label), "{}", d.label().en());
+    }
+    // Without them either: no site.
+    roster.blue.air_defence = vec!["Manpads".into()];
+    c.roster = Some(roster.clone());
+    assert!(!c.fields(Side::Blue, DefenceKind::Gepard));
+    // With the Gepard: a Gepard.
+    roster.blue.air_defence = vec!["Gepard".into(), "M163".into()];
+    c.roster = Some(roster);
+    assert!(
+        c.fields(Side::Blue, DefenceKind::Gepard) && !c.stands_in(Side::Blue, DefenceKind::Gepard)
+    );
+}
+
+#[test]
 fn only_three_sites_wait_for_cargo_at_once() {
     let mut c = campaign("central_europe", 3);
     for _ in 0..tuning::DEPLOY_OPEN_MAX {
