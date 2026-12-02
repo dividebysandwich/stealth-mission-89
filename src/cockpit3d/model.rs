@@ -824,6 +824,12 @@ impl<'a> Spawner<'a> {
                 None => self.modelled(prim.material.as_ref(), assets),
             },
         };
+        // A flat tape's run: its own mesh, its picture sliding (`instruments::Belt`).
+        if let Some(belt) = super::instruments::Belt::of(extras, &mesh, self.meshes) {
+            mesh = belt.mesh.clone();
+            still = false;
+            commands.entity(e).insert(belt);
+        }
         commands.entity(e).insert((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
         still.then_some((mesh, material))
     }

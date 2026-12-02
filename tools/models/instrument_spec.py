@@ -484,22 +484,46 @@ TAPES = {
                  "bands": [(8, 12, GREEN), (25, 35, RED)]},
     "vvi_tape": {"r": 2.667, "squash": 0.5, "w": 1.30, "scale": _tape(-6000, 6000, 0.0275, 0), "span": (-170.0, 170.0), "range": (-6000, 6000),
                  "ticks": [(-6000, 6000, 500, "minor"), (-6000, 6000, 1000, "major")], "labels": [(v, str(abs(v) // 1000)) for v in range(-6000, 6001, 1000)], "cap": 0.36},
-    "f111_aoa": {"r": 3.478, "squash": 0.6, "w": 0.46, "scale": _tape(-5, 35, 2.35, 15), "span": (-60.0, 60.0), "range": (-5, 35),
+}
+
+# The F-111's flat tapes: a tape on rollers behind each window, only its flat run between them
+# showing, moving under the fixed index (the game slides its picture: part "belt"). `per`: Ro
+# of tape a unit (the window, F111_WINDOW, shows its height / per units), `ref` the value at the
+# index with the picture at rest, `paint` the values the strip shows (top, bottom ends: the
+# scale's `range` and hatching past it); a fine tape repeating every `modulo` (the altitude's
+# hundreds) shows a period and a window's worth either side.
+F111_WINDOW_H = 1.985 - (-1.435)
+FLAT_TAPES = {
+    "f111_aoa": {"w": 0.46, "per": F111_WINDOW_H / 24.0, "ref": 15.0, "paint": (-17.0, 47.0), "range": (-5, 35),
                  "ticks": [(-5, 35, 1, "minor"), (-5, 35, 5, "major")], "labels": [(v, str(v)) for v in range(-5, 36, 5)], "cap": 0.10,
                  "bands": [(8, 12, GREEN)]},
-    "f111_mach": {"r": 3.478, "squash": 0.6, "w": 0.60, "scale": _tape(0.0, 3.0, 80.5, 1.5), "span": (-130.0, 130.0), "range": (0.0, 3.0),
+    "f111_mach": {"w": 0.60, "per": F111_WINDOW_H / 0.7, "ref": 1.5, "paint": (-0.35, 3.35), "range": (0.0, 3.0),
                   "ticks": [(0.0, 3.0, 0.05, "minor"), (0.0, 3.0, 0.1, "major")], "labels": [(v / 10, ("%.1f" % (v / 10)).lstrip("0") if v < 10 else "%.1f" % (v / 10)) for v in range(0, 31)], "cap": 0.10},
-    "f111_kts": {"r": 3.478, "squash": 0.6, "w": 0.64, "scale": _tape(0, 1000, 0.2348, 500), "span": (-125.0, 125.0), "range": (0, 1000),
+    "f111_kts": {"w": 0.64, "per": F111_WINDOW_H / 240.0, "ref": 500.0, "paint": (-120.0, 1120.0), "range": (0, 1000),
                  "ticks": [(0, 1000, 10, "minor"), (0, 1000, 50, "major")], "labels": [(v, str(v)) for v in range(0, 1001, 50)], "cap": 0.095},
-    "f111_vv": {"r": 3.478, "squash": 0.6, "w": 0.46, "scale": _tape(-6000, 6000, 0.0094, 0), "span": (-65.0, 65.0), "range": (-6000, 6000),
+    "f111_vv": {"w": 0.46, "per": F111_WINDOW_H / 6000.0, "ref": 0.0, "paint": (-9000.0, 9000.0), "range": (-6000, 6000),
                 "ticks": [(-6000, 6000, 500, "minor"), (-6000, 6000, 1000, "major")], "labels": [(v, str(abs(v) // 1000)) for v in range(-6000, 6001, 1000)], "cap": 0.10},
-    # The fine altitude tape: hundreds of feet, the same thousand seven times round (its
-    # needle's `modulo`), so it turns on for ever.
-    "f111_alt": {"r": 3.478, "squash": 0.6, "w": 0.68, "scale": [(0.0, 0.0), (7000.0, -360.0)], "span": (-360.0, 0.0), "range": None,
-                 "ticks": [(0, 7000, 50, "minor"), (0, 7000, 100, "major")], "labels": [(v, str((v // 100) % 10)) for v in range(0, 7000, 100)], "cap": 0.10, "modulo": 7000.0},
-    "f111_k": {"r": 3.478, "squash": 0.6, "w": 0.56, "scale": _tape(0, 70000, 0.0047, 35000), "span": (-170.0, 170.0), "range": (0, 70000),
+    "f111_alt": {"w": 0.68, "per": F111_WINDOW_H / 1200.0, "ref": 500.0, "paint": (-1000.0, 2000.0), "range": None, "modulo": 1000.0,
+                 "ticks": [(-1000, 2000, 50, "minor"), (-1000, 2000, 100, "major")], "labels": [(v, str((v // 100) % 10)) for v in range(-1000, 2001, 100)], "cap": 0.10},
+    "f111_k": {"w": 0.56, "per": F111_WINDOW_H / 12000.0, "ref": 35000.0, "paint": (-6000.0, 76000.0), "range": (0, 70000),
                "ticks": [(0, 70000, 500, "minor"), (0, 70000, 1000, "major")], "labels": [(v, str(v // 1000)) for v in range(0, 70001, 1000)], "cap": 0.10},
 }
+
+
+def flat_u(name, v):
+    """Where value v is along a flat tape's strip (atlas texels from its top end)."""
+    t = FLAT_TAPES[name]
+    hi, lo = t["paint"][1], t["paint"][0]
+    return STRIPS[name][2] * (hi - v) / (hi - lo)
+
+
+def flat_scale(name):
+    """A flat tape's picture's slide (UV, across the atlas) to show value v at the index, from
+    its rest (its `ref` there): [(value, du)] at its scale's ends (or a period's)."""
+    t = FLAT_TAPES[name]
+    ends = (0.0, t["modulo"]) if t.get("modulo") else t["range"]
+    return [(float(v), (flat_u(name, v) - flat_u(name, t["ref"])) / ATLAS) for v in ends]
+
 
 # The engines' vertical tape instruments (the A-6's, the F-14's): the name, the full scale, the
 # labelled step and its divisor, the red line.

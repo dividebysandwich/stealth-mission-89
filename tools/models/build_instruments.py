@@ -755,6 +755,37 @@ def tape_drum(o, name, role, ro, at, front, extra=None):
     return obj("tape_" + name, me, mount, props=props)
 
 
+def belt(o, name, role, ro, at, height, front):
+    """A flat tape (instrument_spec.py FLAT_TAPES `name`): its run between the rollers, a flat
+    strip `height` (Ro) tall at (x, z) `at` (Ro, the index's height), `front` out of the panel,
+    its picture at rest showing the tape's `ref` at the index. The game slides the picture
+    (part "belt") along its strip."""
+    t = S.FLAT_TAPES[name]
+    hw = t["w"] * ro / 2
+    sx, sy, sw, sh = S.STRIPS[name]
+    hh = height / 2
+
+    def u(z):
+        # The value shown at height z (Ro over the index).
+        return uv_of(sx + S.flat_u(name, t["ref"] + z / t["per"]), 0.0)[0]
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    vs = [bm.verts.new((x * hw, 0.0, z * ro)) for x, z in ((-1, -hh), (1, -hh), (1, hh), (-1, hh))]
+    f = bm.faces.new(vs)
+    f.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    for l in f.loops:
+        x, z = l.vert.co.x, l.vert.co.z / ro
+        l[uv].uv = (u(z), uv_of(0.0, sy + (sh if x < 0 else 0.0))[1])
+    me = finish(bm, "inst_face", "inst_face")
+    props = {"part": "belt", "role": role, "scale": table_prop(S.flat_scale(name)), "no_shadow": True}
+    if t.get("modulo"):
+        props["modulo"] = t["modulo"]
+    return obj("belt_" + name, me, o, (at[0] * ro, -front, at[1] * ro), props)
+
+
 def index_line(o, ro, x0, x1, y, depth, half=0.03, pointer=None):
     """A fixed yellow index across (x0..x1, at y, Ro), a pointer from the left (its length)."""
     polys = [box_pts(x0 * ro, x1 * ro, (y - half) * ro, (y + half) * ro)]
@@ -939,8 +970,8 @@ def bar_tape(model, x):
 
 
 def f111(model, x):
-    """The F-111's tape instrument: three drum tapes behind the window, the yellow index line
-    across them, the counters' drums under them."""
+    """The F-111's tape instrument: three flat tapes on rollers behind the window, the yellow
+    index line across them, the counters' drums under them."""
     f = S.F111[model]
     o, ro, H = rect_root(model, x)
     top, bottom = S.F111_WINDOW
@@ -953,8 +984,11 @@ def f111(model, x):
         holes += [(cx - cw / 2 + 0.012, cx + cw / 2 - 0.012, clo + 0.03, chi - 0.03) for cx, cw in cs]
     rect_body(o, model, ro, H, holes, DEEP)
     mid = (top + bottom) / 2
+    # The tapes' flat runs (their rollers behind the face), on a black back plate.
     for _, x0, x1, strip, role in f["columns"]:
-        tape_drum(o, strip, role, ro, ((x0 + x1) / 2, mid), DEEP[0] - 0.0004)
+        belt(o, strip, role, ro, ((x0 + x1) / 2, mid), top - bottom + 0.10, DEEP[0] - 0.0004)
+    back = box_pts(-0.97 * ro, 0.97 * ro, (bottom - 0.08) * ro, (top + 0.08) * ro)
+    obj("black", plates("black", [back], -(DEEP[0] - 0.0012), "black", lambda x, z: (0.0, 0.0)), o)
     index_line(o, ro, -0.96, 0.96, mid, DEEP[0] + 0.0005, 0.025)
     for c, cs in zip(f["counters"], cells):
         _, _, _, places, _, role, _ = c

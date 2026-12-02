@@ -177,6 +177,9 @@ pub enum Motion {
     Slide,
     /// A bar rising from its foot (its scale: the share of its full height).
     Bar,
+    /// A flat tape's run between its rollers: its picture slides along its strip (its scale:
+    /// the UVs' slide across the atlas; its own mesh, [`Belt`]).
+    Belt,
     /// The attitude ball, turned to the attitude.
     Ball,
 }
@@ -218,6 +221,7 @@ impl Role {
             "flag" => Motion::Flag,
             "slider" => Motion::Slide,
             "bar" => Motion::Bar,
+            "belt" => Motion::Belt,
             "ball" => Motion::Ball,
             _ => return None,
         };
@@ -330,6 +334,34 @@ impl InstrumentPart {
     }
 }
 
+/// A flat tape's own mesh and its UVs at rest: its picture slides by changing them.
+#[derive(Component, Clone, Debug)]
+pub struct Belt {
+    pub mesh: Handle<Mesh>,
+    pub rest: Vec<[f32; 2]>,
+}
+
+impl Belt {
+    /// A copy of `mesh` for a part of this motion (None for the others, or no UVs).
+    pub fn of(
+        extras: &serde_json::Value,
+        mesh: &Handle<Mesh>,
+        meshes: &mut Assets<Mesh>,
+    ) -> Option<Self> {
+        if extras["part"].as_str() != Some("belt") {
+            return None;
+        }
+        let m = meshes.get(mesh)?.clone();
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(rest)) =
+            m.attribute(Mesh::ATTRIBUTE_UV_0)
+        else {
+            return None;
+        };
+        let rest = rest.clone();
+        Some(Self { mesh: meshes.add(m), rest })
+    }
+}
+
 /// The radar's attitude limits (degrees of pitch and roll).
 const RADALT_LIMITS: (f32, f32) = (45.0, 60.0);
 /// The engines' core speed (%) under which the generators are off line: the instruments'
@@ -424,7 +456,8 @@ const FOLLOW: f32 = 12.0;
 pub(super) fn animate(
     panel: PanelParams,
     time: Res<Time>,
-    mut parts: Query<(&mut InstrumentPart, &mut Transform)>,
+    mut parts: Query<(&mut InstrumentPart, &mut Transform, Option<&Belt>)>,
+    mut meshes: ResMut<Assets<Mesh>>,
 ) {
     if parts.is_empty() {
         return;
@@ -451,7 +484,7 @@ pub(super) fn animate(
     // The ball: the world as the aircraft sees it (`ball_rotation`).
     let ball = ball_rotation(a.orientation);
     let k = 1.0 - (-FOLLOW * time.delta_secs()).exp();
-    for (mut part, mut t) in &mut parts {
+    for (mut part, mut t, belt) in &mut parts {
         let rest = part.rest;
         if part.motion == Motion::Ball {
             let want = rest.with_rotation(ball * rest.rotation);
@@ -482,6 +515,15 @@ pub(super) fn animate(
             continue;
         }
         part.shown = shown;
+        if part.motion == Motion::Belt {
+            if let Some(b) = belt
+                && let Some(mut m) = meshes.get_mut(&b.mesh)
+            {
+                let uv: Vec<[f32; 2]> = b.rest.iter().map(|&[u, v]| [u + shown, v]).collect();
+                m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+            }
+            continue;
+        }
         // (glTF frame: the face towards +Z, up +Y; a drum turns about +X.)
         *t = match part.motion {
             Motion::Counter => rest
@@ -496,7 +538,7 @@ pub(super) fn animate(
             Motion::Bar => {
                 rest.with_scale(rest.scale * Vec3::new(1.0, shown.clamp(1e-3, 1.0), 1.0))
             }
-            Motion::Turn | Motion::Ball => {
+            Motion::Turn | Motion::Ball | Motion::Belt => {
                 rest.with_rotation(rest.rotation * Quat::from_rotation_z(-shown.to_radians()))
             }
         };
@@ -796,16 +838,18 @@ mod tests {
         let mut b = part(Role::Aux, &[(0.0, 0.0), (110.0, 1.0)], 0.0);
         b.motion = Motion::Bar;
         assert!((target(&mut b, r, 0.0, 55.0) - 0.5).abs() < 1e-5);
-        // The F-111's fine altitude tape goes round every 7000 ft.
-        let e = serde_json::json!({"scale": [0.0, 0.0, 7000.0, -360.0], "modulo": 7000.0});
+        // The F-111's fine altitude tape: its picture slides a period's worth (1000 ft) and
+        // starts again, showing the hundreds; at rest it shows 500 ft at the index.
+        let e =
+            serde_json::json!({"scale": [0.0, 1.0 / 6.0, 1000.0, -1.0 / 6.0], "modulo": 1000.0});
         let mut fine = InstrumentPart::new(
             Dial::AltTapes,
-            (Role::Value, Motion::Tape),
+            (Role::Value, Motion::Belt),
             Transform::IDENTITY,
             &e,
         );
-        let a = target(&mut fine, r, 7500.0, 0.0);
-        assert!((a + 360.0 * 500.0 / 7000.0).abs() < 1e-3, "{a}");
+        assert!(target(&mut fine, r, 7500.0, 0.0).abs() < 1e-5);
+        assert!((target(&mut fine, r, 7750.0, 0.0) + 1.0 / 12.0).abs() < 1e-5);
     }
 
     const STYLES: [PanelStyle; 29] = [

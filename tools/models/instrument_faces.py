@@ -512,6 +512,48 @@ def tape_strip(name):
     return img.rotate(90, expand=True)
 
 
+def flat_strip(name):
+    """A flat tape's strip (instrument_spec.py FLAT_TAPES): its marks down the tape (higher
+    values above), labels upright on it, coloured bands down its right, hatching past the scale.
+    Painted upright (64 texels across) at its true length and turned to lie along the atlas row."""
+    t = S.FLAT_TAPES[name]
+    sx, sy, length, across = S.STRIPS[name]
+    lo, hi = t["paint"]
+    tall = max(64, int(round(across * (hi - lo) * t["per"] / t["w"])))
+    p = Painter(across, tall, S.FACE)
+    Y = tall / across
+    k = 2.0 / t["w"]
+
+    def y_of(v):
+        return Y * (1.0 - 2.0 * (hi - v) / (hi - lo))
+
+    rng = t["range"]
+    if rng:
+        # Past the ends: diagonal hatching.
+        a, b = rng
+        for ya, yb in ((y_of(b), Y), (-Y, y_of(a))):
+            if yb <= ya:
+                continue
+            p.rect(-1.0, 1.0, ya, yb, (52, 52, 54), 0)
+            yy = ya - 2.0
+            while yy < yb + 2.0:
+                p.poly([(-1.0, yy), (-1.0, yy + 0.25), (1.0, yy + 0.75), (1.0, yy + 0.5)], (110, 110, 110), 40)
+                yy += 0.7
+    for v0, v1, colour in t.get("bands", []):
+        ya, yb = y_of(v0), y_of(v1)
+        p.rect(0.40, 1.0, min(ya, yb), max(ya, yb), colour, 150)
+    pen = 0.085
+    for v0, v1, step, kind in t["ticks"]:
+        for v in S.steps(v0, v1, step):
+            y = y_of(v)
+            long = kind == "major"
+            p.rect(-1.0, -1.0 + (0.62 if long else 0.36), y - pen / 2, y + pen / 2, S.INK, 255)
+    for v, text in t["labels"]:
+        p.text(0.28, y_of(v), text, t["cap"] * k, BOLD)
+    img = p.image().resize((across, length), Image.LANCZOS)
+    return img.rotate(90, expand=True)
+
+
 def drum_tape_face(model):
     """The F-16-style tape instrument's face: black round a tall window, its name (AOA) or UP
     and DN over and under it."""
@@ -691,6 +733,8 @@ def main():
     atlas.paste(ball(), S.BALL[:2])
     for name in S.TAPES:
         atlas.paste(tape_strip(name), S.STRIPS[name][:2])
+    for name in S.FLAT_TAPES:
+        atlas.paste(flat_strip(name), S.STRIPS[name][:2])
     for kind in ("hatch", "white", "black", "baro"):
         x, y, _, _ = S.STRIPS[kind]
         atlas.paste(digits(kind), (x, y))

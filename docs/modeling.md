@@ -863,7 +863,7 @@ Every analog instrument is a 3D instrument from one shared library,
 airspeed and Mach, vertical velocity, angle of attack, G meter, clock, turn and slip, engine
 gauges, fuel quantity), the attitude indicators (a ball turning with the aircraft) and the
 HSI (a compass card), the tapes (the F-16-style angle of attack and vertical velocity drums,
-the A-6's and F-14's engine bars, the F-111's tape instruments), the F-14's pointer scales,
+the A-6's and F-14's engine bars, the F-111's flat tapes on rollers), the F-14's pointer scales,
 the A-6's slip tube and the fuel quantity panels. Each is a case standing out of the panel, a
 bezel round a bore (round or rectangular), the face at the bottom of it, needles, cards,
 pointers and bars above the face, counter and tape drums and flags behind windows in the face,
@@ -880,8 +880,9 @@ centre on the panel, and its scale makes the model's dial the face's size (a rec
 model's case the largest that fits the face's rectangle). The game spawns the library model's
 parts under it and moves them: their `part` property says how (`needle` turns about the face's
 normal, `drum` is a counter's digit drum, `tape` a tape drum turning to its scale, `flag`
-slides out of sight, `slider` slides up the face, `bar` rises from its foot, `ball` turns with
-the aircraft's attitude) and `role` what they show. The generated cockpits do this for every
+slides out of sight, `slider` slides up the face, `bar` rises from its foot, `belt` is a flat
+tape's run between its rollers whose picture slides along its strip, `ball` turns with the
+aircraft's attitude) and `role` what they show. The generated cockpits do this for every
 layout face with an `instrument`, and for the layout's `screen_instruments` (the attitude
 indicator and the HSI where they are library instruments, in place of the `adi` and `hsi`
 screens) (`tools/models/instrument_ref.py`, which also shrinks a round instrument where its
