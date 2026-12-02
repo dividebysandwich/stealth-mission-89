@@ -9,7 +9,7 @@
 //! `msl<2:ViewChase` / `air<2:HudMode` = an enemy missile / an airborne aircraft within 2 km. The step `Screenshot` takes the
 //! `--screenshot` picture at that moment. `yaw=0.5` sets the rudder, `throttle=0.8` holds an
 //! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
-//! target button, `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
+//! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
 //! lock does), `press=Gear` pushes the 3D-cockpit control bound to that action
 //! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
@@ -68,6 +68,8 @@ enum Step {
     Gun(bool),
     /// Holds or releases "lock cursor target" (`mark=1`, `mark=0`).
     Mark(bool),
+    /// Magnifies the cockpit view (`zoom=4`; 1 as normal).
+    ViewZoom(f32),
     /// Holds or releases the radio's push-to-talk (`talk=1`, `talk=0`).
     Talk(bool),
     /// Locks another player's aircraft by pilot id (`lockpilot=1`).
@@ -115,6 +117,7 @@ struct Axes {
     trigger: bool,
     gun: bool,
     mark: bool,
+    magnify: Option<f32>,
     talk: bool,
     lock_pilot: Option<u8>,
     osb: Option<(crate::mfd::MfdSide, u8)>,
@@ -142,6 +145,8 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::Gun(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("mark=") {
         Step::Mark(x.parse::<u8>().ok()? != 0)
+    } else if let Some(x) = what.strip_prefix("zoom=") {
+        Step::ViewZoom(x.parse::<f32>().ok()?.max(1.0))
     } else if let Some(x) = what.strip_prefix("talk=") {
         Step::Talk(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("lockpilot=") {
@@ -240,6 +245,7 @@ fn apply(
         Step::Trigger(t) => axes.trigger = *t,
         Step::Gun(t) => axes.gun = *t,
         Step::Mark(t) => axes.mark = *t,
+        Step::ViewZoom(z) => axes.magnify = Some(*z),
         Step::Talk(t) => axes.talk = *t,
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
@@ -301,6 +307,7 @@ fn run_script(
     mut notices: ResMut<crate::player_notices::PlayerNotices>,
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
     mut radio: ResMut<crate::radio_menu::RadioMenu>,
+    mut view: Option<ResMut<crate::camera::ViewState>>,
 ) {
     if script.steps.is_empty() && script.conditional.is_empty() {
         return;
@@ -391,6 +398,9 @@ fn run_script(
     controls.fire |= script.axes.trigger;
     controls.gun |= script.axes.gun;
     controls.mark |= script.axes.mark;
+    if let (Some(m), Some(view)) = (script.axes.magnify.take(), view.as_mut()) {
+        view.magnify = m;
+    }
     controls.talk |= script.axes.talk;
     if script.axes.throttle.is_some() {
         controls.throttle = script.axes.throttle;
@@ -411,6 +421,7 @@ fn step_name(s: &Step) -> String {
         Step::Trigger(t) => format!("trigger={}", *t as u8),
         Step::Gun(t) => format!("gun={}", *t as u8),
         Step::Mark(t) => format!("mark={}", *t as u8),
+        Step::ViewZoom(z) => format!("zoom={z}"),
         Step::Talk(t) => format!("talk={}", *t as u8),
         Step::LockPilot(k) => format!("lockpilot={k}"),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
