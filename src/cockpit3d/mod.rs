@@ -23,9 +23,10 @@ mod bake;
 mod controls;
 mod displays;
 mod f111_layout;
-mod f4e_layout;
 mod f14_layout;
+mod f4e_layout;
 pub(crate) mod hud_glass;
+mod instruments;
 pub mod layout;
 pub mod levers;
 mod model;
@@ -104,6 +105,8 @@ impl Plugin for Cockpit3dPlugin {
                 sync_shading,
                 panel_light,
                 legend_light,
+                instruments::instrument_light,
+                instruments::prepare_texture,
                 cockpit_visibility,
                 console_stick,
                 pick::forget_shapes,
@@ -132,6 +135,7 @@ impl Plugin for Cockpit3dPlugin {
                 hud_brightness,
                 displays::update_displays,
                 controls::animate,
+                instruments::animate,
                 levers::animate_levers,
                 update_hand_proxies,
                 damage_flash,
@@ -449,9 +453,18 @@ pub struct CockpitMaterials {
     pub flash: Handle<CockpitMaterial>,
     /// Frame around the control a VR fingertip touches.
     pub highlight: Handle<CockpitMaterial>,
+    /// The analog instruments' faces, needles, drums and flags (`instruments`), and their
+    /// cover glass.
+    pub inst_face: Handle<CockpitMaterial>,
+    pub inst_glass: Handle<CockpitMaterial>,
 }
 
-fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitMaterial>>) {
+fn setup_materials(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<CockpitMaterial>>,
+    server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+) {
     // Structure materials are always lit; the panel picture and labels follow the options.
     let mut m = |c: Color, rough: f32, metal: f32| {
         materials.add(cockpit_part(
@@ -491,6 +504,35 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
         fog_enabled: false,
         ..default()
     }));
+    // The instruments are made of paint and metal: always lit, glowing only at night.
+    let texture = instruments::InstrumentTexture::load(&server, &mut images);
+    let inst_face = materials.add(cockpit_part(
+        StandardMaterial {
+            base_color_texture: Some(texture.base.clone()),
+            emissive_texture: Some(texture.glow.clone()),
+            emissive: LinearRgba::BLACK,
+            perceptual_roughness: 0.7,
+            fog_enabled: false,
+            ..default()
+        },
+        ViewPart::Gauges,
+    ));
+    // Black and all but clear, unlit: lit, Bevy's even ambient light on a smooth surface
+    // veiled the dial grey. With `Effects::dial_glass` it catches the sun and the sky
+    // (`GlassKind::Dial`, in the glare shield's shade where that falls on it).
+    let mut glass = cockpit_part(
+        StandardMaterial {
+            base_color: Color::srgba(0.0, 0.0, 0.0, 0.04),
+            alpha_mode: AlphaMode::Premultiplied,
+            unlit: true,
+            fog_enabled: false,
+            ..default()
+        },
+        ViewPart::Gauges,
+    );
+    glass.extension.cover_glass = true;
+    let inst_glass = materials.add(glass);
+    commands.insert_resource(texture);
     commands.insert_resource(CockpitMaterials {
         panel_grey,
         panel_light,
@@ -505,6 +547,8 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
         hand,
         flash,
         highlight,
+        inst_face,
+        inst_glass,
     });
 }
 
@@ -624,8 +668,12 @@ fn sync_shading(
         match m.extension.screen {
             Some(ScreenKind::Lcd) if settings.effects.screen_glare => Some(GlassKind::Lcd),
             Some(ScreenKind::Tube) if settings.effects.screen_glare => Some(GlassKind::Tube),
-            // The instrument atlas: the dials' cover glass.
-            _ if m.extension.glow_twin && settings.effects.dial_glass => Some(GlassKind::Dial),
+            // The instrument atlas, the dials' cover glass.
+            _ if (m.extension.glow_twin || m.extension.cover_glass)
+                && settings.effects.dial_glass =>
+            {
+                Some(GlassKind::Dial)
+            }
             _ => None,
         }
     };
@@ -951,7 +999,10 @@ fn spawn_cockpit(
     let (Ok(aircraft), Ok(head)) = (player.single(), head.single()) else { return };
     let (style, stem, eye, scale) = choice(&settings, manning.as_deref());
     let Some(file) = models.0.get(stem) else { return };
-    if !server.is_loaded_with_dependencies(file) {
+    let library = models.0.get(instruments::LIBRARY);
+    if !server.is_loaded_with_dependencies(file)
+        || library.is_some_and(|l| !server.is_loaded_with_dependencies(l))
+    {
         return;
     }
     let layout = layout::PanelLayout::for_style(style);
@@ -993,6 +1044,7 @@ fn spawn_cockpit(
     );
     spawner.tc_wide = tc_wide.map(|w| crate::trackcam::TrackCamImage(w.0.clone()));
     spawner.occlusion = settings.effects.cockpit_occlusion;
+    spawner.library = library.cloned();
     spawner.spawn(&mut commands, &assets, file, root);
     *anchors = spawner.anchors;
     anchors.hud_glass_bottom = anchors.hud_glass_bottom.map(|p| p / scale);

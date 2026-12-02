@@ -1007,7 +1007,7 @@ fn blank(canvas: &Canvas, format: TextureFormat) -> Image {
 }
 
 /// Mip level sizes down to 1x1, at most `max` of them.
-fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
+pub(crate) fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
     let mut out = vec![(w, h)];
     while out.len() < max && out.last().is_some_and(|&(w, h)| w > 1 || h > 1) {
         let (w, h) = *out.last().unwrap();
@@ -1017,7 +1017,7 @@ fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
 }
 
 /// Fills the mip levels after the first (RGBA, 2x2 box filter) in `data`.
-fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
+pub(crate) fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
     let mut start = 0;
     for pair in mip_sizes(w, h, levels).windows(2) {
         let ((sw, sh), (dw, dh)) = (pair[0], pair[1]);

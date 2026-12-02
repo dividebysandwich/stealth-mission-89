@@ -57,10 +57,14 @@ import bmesh
 import numpy
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
 from mathutils.bvhtree import BVHTree
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "f117a.blend")
 
@@ -929,6 +933,12 @@ def face(key, r, pos, rot, n, round=False):
     """An atlas face the size of the rectangle r at `pos`; round ones are discs (the dials)
     with a thin black rim."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
+        o.scale = [instrument_ref.scale(model, min(w, h) / 1000)] * 3
+        return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
         mesh_object("black", disc_mesh("black", min(w, h) / 2000 + RIM, "black"), pos - n * FACE_LIFT, rot, props={"no_shadow": True})

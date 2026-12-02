@@ -94,6 +94,9 @@ pub struct CockpitShading {
     /// The instrument atlas: its emissive texture is the glow twin, the lamps as bright as
     /// they glow (dimmed at night), shown over the base colour where it glows when unlit.
     pub glow_twin: bool,
+    /// An instrument's cover glass (`instruments`): catches the sun and the sky
+    /// (`Effects::dial_glass`).
+    pub cover_glass: bool,
     /// x: the self-lit screen's brightness (`screen`; 0 is read as 1), y: its glass
     /// (`GlassKind`, 0: none), z: `glow_twin`, w spare.
     #[uniform(104)]

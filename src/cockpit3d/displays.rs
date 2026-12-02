@@ -282,7 +282,18 @@ pub(super) fn panel_materials(
     let faces = atlas_faces(layout);
     let k = atlas_scale(layout.style);
     let rows = atlas_rows(layout.style);
-    let slots = pack(&faces.iter().map(|(_, r)| texels(r, k)).collect::<Vec<_>>(), rows);
+    // A 3D instrument's face takes no room (`super::instruments`).
+    let sizes: Vec<(i32, i32)> = faces
+        .iter()
+        .map(|(f, r)| {
+            if super::instruments::face_model(layout.style, *f).is_some() {
+                (0, 0)
+            } else {
+                texels(r, k)
+            }
+        })
+        .collect();
+    let slots = pack(&sizes, rows);
     let uv = |s: &[i32; 4]| {
         let n = Vec2::new(ATLAS as f32, rows as f32);
         (
@@ -976,6 +987,10 @@ pub(super) fn update_displays(
     g.set_gain(share.lamp_gain());
     let (c, glow) = (&mut a.canvas, &mut g.canvas);
     for &(face, r) in &info.faces {
+        // A 3D instrument's (`super::instruments`).
+        if r[2] == 0 {
+            continue;
+        }
         // Integrally lit: its ink glows in the lighting colour.
         let instrument = match face {
             Face::Item(

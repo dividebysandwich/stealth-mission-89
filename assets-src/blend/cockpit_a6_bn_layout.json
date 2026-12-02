@@ -122,6 +122,7 @@
     },
     {
       "control": null,
+      "instrument": "radalt_apn194",
       "key": "Item(Dial(RadarAlt))",
       "kind": null,
       "rect": [
@@ -338,6 +339,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [

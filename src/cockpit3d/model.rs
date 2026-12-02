@@ -95,6 +95,8 @@ use bevy::prelude::*;
 use super::controls::{Control, Highlight, Moving};
 use super::displays::{self, CanvasRole, Face, LitMaterial, PanelMaterials, TrackCamScreen};
 use super::hud_glass::HudGlassMaterial;
+use super::instruments::{InstrumentPart, Role};
+use super::layout::Dial;
 use super::layout::PanelLayout;
 use super::levers::{CockpitAnchors, NozzleLever, Stick, ThrottleLever, Yoke, YokeWheel};
 use super::pick::Solid;
@@ -121,6 +123,7 @@ pub(super) fn load_models(mut commands: Commands, server: Res<AssetServer>) {
     files.push(super::CONSOLE_MODEL);
     files.push(super::DRONE_CONSOLE_MODEL);
     files.push(super::GUNNER_CONSOLE_MODEL);
+    files.push(super::instruments::LIBRARY);
     commands.insert_resource(CockpitModels(
         files.into_iter().map(|f| (f, server.load(format!("models/{f}.glb")))).collect(),
     ));
@@ -140,6 +143,8 @@ impl CockpitMaterials {
             "rubber" => &self.rubber,
             "metal" => &self.metal,
             "highlight" => &self.highlight,
+            "inst_face" => &self.inst_face,
+            "inst_glass" => &self.inst_glass,
             _ => return None,
         })
     }
@@ -188,6 +193,10 @@ pub(super) struct Spawner<'a> {
     spills: Vec<bake::Spill>,
     /// Bake the sky occlusion (`Effects::cockpit_occlusion`, `super::occlusion`).
     pub occlusion: bool,
+    /// The analog instruments' library (`super::instruments`).
+    pub library: Option<Handle<Gltf>>,
+    /// The dial of the instrument whose parts are being spawned.
+    instancing: Option<Dial>,
 }
 
 /// A part that never moves or changes material.
@@ -228,6 +237,8 @@ impl<'a> Spawner<'a> {
             tc_image,
             tc_wide: None,
             occlusion: false,
+            library: None,
+            instancing: None,
             classic_hud,
             local_lights,
             hires,
@@ -508,9 +519,18 @@ impl<'a> Spawner<'a> {
                 },
             ));
         }
+        // A needle, drum or flag of an instrument placed by reference.
+        let part = self.instancing.and_then(|dial| {
+            let slide = extras["slide"].as_f64().unwrap_or(0.0) as f32;
+            Role::of(&extras).map(|role| InstrumentPart::new(dial, role, node.transform, slide))
+        });
+        if let Some(p) = part {
+            ec.insert(p);
+        }
         let no_shadow = extras["no_shadow"].as_bool() == Some(true);
         // What moves, lights up or is shown and hidden, with all under it.
         let moves = moves
+            || part.is_some()
             || [
                 "control",
                 "moving",
@@ -551,6 +571,8 @@ impl<'a> Spawner<'a> {
                         .and_then(|k| self.faces.get(k))
                         .is_some_and(|&f| displays::backlit_face(f)),
                     "adi" | "hsi" => true,
+                    // An analog instrument's face.
+                    "inst_face" => extras["backlit"].as_bool() == Some(true),
                     _ => false,
                 };
                 if backlit && let Some(m) = self.meshes.get(&prim.mesh) {
@@ -586,7 +608,50 @@ impl<'a> Spawner<'a> {
             .map(|c| self.node(commands, assets, names, c, at, moves))
             .collect();
         commands.entity(e).add_children(&kids);
+        if let Some(id) = extras["instrument"].as_str() {
+            self.instance(commands, assets, e, at, id, &extras);
+        }
         e
+    }
+
+    /// The library instrument `id` under `e` (its parts at the dial's place `at`): the dial the
+    /// face key names drives its needles, drums and flags.
+    fn instance(
+        &mut self,
+        commands: &mut Commands,
+        assets: &ModelAssets,
+        e: Entity,
+        at: Transform,
+        id: &str,
+        extras: &serde_json::Value,
+    ) {
+        let face = extras["atlas_face"].as_str().and_then(|k| self.faces.get(k)).copied();
+        let Some(dial) = (match face {
+            Some(Face::Item(super::layout::Elem::Dial(d))) => Some(d),
+            _ => None,
+        }) else {
+            warn!("cockpit model: instrument {id} without a dial ({})", extras["atlas_face"]);
+            return;
+        };
+        if let Some(tip) = face.and_then(tooltips::face_tip) {
+            commands.entity(e).insert(tip);
+        }
+        let Some(g) = self.library.as_ref().and_then(|h| assets.gltfs.get(h)) else {
+            warn!("cockpit model: the instruments' library is not loaded");
+            return;
+        };
+        let Some(root) = g.named_nodes.get(id).and_then(|n| assets.nodes.get(n)) else {
+            warn!("cockpit model: no instrument {id} in the library");
+            return;
+        };
+        let names: HashMap<AssetId<GltfMaterial>, String> =
+            g.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())).collect();
+        let children = root.children.clone();
+        let outer = self.instancing.replace(dial);
+        let kids: Vec<Entity> =
+            children.iter().map(|c| self.node(commands, assets, &names, c, at, false)).collect();
+        self.instancing = outer;
+        commands.entity(e).add_children(&kids);
     }
 
     /// A mesh primitive with its run-time material (by material name). Its mesh and material
@@ -1092,6 +1157,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, (face, rect))| {
+                let face_key = face;
                 let (control, kind) = match face {
                     Face::Osb(side, slot) => (Some(Effect::Osb(*side, *slot)), Some("osb")),
                     // The A-6's and the F-14's controls: pushbuttons, switches and knobs.
@@ -1106,6 +1172,10 @@ mod tests {
                 // A knob turning further than most (the F-4E's many-position knobs).
                 if let Some(sweep) = control.and_then(Effect::knob_sweep) {
                     face["sweep"] = serde_json::json!(sweep);
+                }
+                // A 3D instrument from the library in its place (`instruments`).
+                if let Some(model) = super::super::instruments::face_model(style, *face_key) {
+                    face["instrument"] = serde_json::json!(model);
                 }
                 face
             })

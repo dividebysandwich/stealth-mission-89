@@ -43,15 +43,20 @@
 # along its local -Y (towards the crew), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1:]
 layout_path, out = args[:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 WSO = "--seat" in args and args[args.index("--seat") + 1] == "wso"
 root = bpy.data.objects["cockpit"]
 
@@ -462,6 +467,12 @@ def bezel(r, offset, height=0.008, lip=0.003, case="dark"):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), PANEL.rot, props=instrument_ref.props(key, model))
+        o.scale = [instrument_ref.scale(model, min(w, h) / 1000)] * 3
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
