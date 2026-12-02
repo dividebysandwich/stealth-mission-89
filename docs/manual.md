@@ -2705,7 +2705,11 @@ long as the pod stays on it. Cheap enough to fire one pair per vehicle.
 **SIGINT POD (F-117A).** A fictional bay-mounted intelligence collection package, using
 DLIR to identify and track the recon target. Select the pod and press **Enter** to toggle it
 on or off, then open the bay and lock the assigned target in DLIR. The center MFD shows
-collection progress and why collection is paused. The pod needs an unmasked target track;
+collection progress and why collection is paused while the pod is selected. A running signal
+trace in the upper-right corner grows with received strength: peaks cross the dashed **THR**
+line when in collection range. Blocked tracking shows only low noise; the pod off shows a flat
+line. Selecting another store hides the SIGINT overlay without turning off collection.
+The pod needs an unmasked target track;
 AREA, SRCH, MEM and FLIR do not collect. Clouds/weather, loss of track, closed bay doors and
 exceeding the slant-range limit pause collection. Progress is kept separately for each
 objective, including when switching targets or turning the pod off. Once switched on, it

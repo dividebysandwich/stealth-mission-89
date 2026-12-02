@@ -2100,12 +2100,13 @@ fn draw_irads(p: &MfdParams, c: &mut Canvas) {
         c.fill_rect(38, y - 2, c.w as i32 - 76, 14, BLACK);
         stroke_text_at(c, o.x, y as f32, status, 8.0, 1.2, WHITE, Align::Centre);
     }
-    if let Some(cue) = p.combat.as_deref().and_then(|c| c.sim.targeting().sigint) {
+    if let Some((cue, signal)) = p.combat.as_deref().and_then(|c| c.sim.sigint_display()) {
         let text = sigint_text(cue);
-        let y = c.h as i32 - BAND - 55;
+        let y = c.h as i32 - BAND - 50;
         c.fill_rect(36, y - 2, c.w as i32 - 72, 13, BLACK);
         let size = (7.0 * (c.w as f32 - 76.0) / crate::font::stroke_width(&text, 7.0)).min(7.0);
         stroke_text_at(c, o.x, y as f32, &text, size, 1.0, WHITE, Align::Centre);
+        draw_sigint_signal(c, cue, signal, p.time.elapsed_secs_f64());
     }
     if let Some(r) = p.cam.range_km {
         c.fill_rect(6, c.h as i32 - BAND - 22, 118, 13, BLACK);
@@ -2132,6 +2133,69 @@ fn draw_irads(p: &MfdParams, c: &mut Canvas) {
         WHITE,
         Align::Left,
     );
+}
+
+/// A scrolling receiver trace in the upper-right corner. The range sets its amplitude;
+/// deterministic noise only supplies the texture, never a gameplay result.
+fn draw_sigint_signal(
+    c: &mut Canvas,
+    cue: stealth_sim::sigint::Cue,
+    signal: Option<f32>,
+    seconds: f64,
+) {
+    let left = c.w as f32 - 76.0;
+    let top = BAND as f32 + 25.0;
+    let width = 68.0;
+    let height = 41.0;
+    c.fill_rect(left as i32, top as i32, width as i32, height as i32, BLACK);
+    c.frame(Vec2::new(left, top), Vec2::new(left + width, top + height), 0.6, GREY);
+    stroke_text_at(c, left + 4.0, top + 4.0, "SIG", 5.5, 0.8, WHITE, Align::Left);
+    stroke_text_at(c, left + width - 4.0, top + 4.0, "THR", 5.0, 0.8, GREY, Align::Right);
+    let x = left + 4.0;
+    let base = top + height - 4.0;
+    let span = 24.0;
+    let threshold = base - span * 0.5;
+    let samples = 60;
+    for dx in (0..samples).step_by(5) {
+        c.stroke(
+            Vec2::new(x + dx as f32, threshold),
+            Vec2::new(x + dx as f32 + 2.0, threshold),
+            0.7,
+            GREY,
+        );
+    }
+    let amplitude = if cue.status == stealth_sim::sigint::Status::Off {
+        0.0
+    } else {
+        signal.map_or(0.08, |s| {
+            // Leave a visible gap either side of THR, even just inside/outside range.
+            // Noise cannot falsely cross the threshold when collection is out of range.
+            if s > 1.0 { (0.60 + (s - 1.0) * 0.30).min(0.94) } else { 0.44 * s.max(0.0) }
+        })
+    };
+    let head = (seconds * 24.0) as u64;
+    let mut prev = None;
+    for i in 0..=samples {
+        let n = head.wrapping_add(i as u64);
+        let noise = sigint_noise(n);
+        let at = Vec2::new(x + i as f32, base - span * amplitude * noise);
+        if let Some(prev) = prev {
+            c.stroke(prev, at, 0.8, WHITE);
+        }
+        prev = Some(at);
+    }
+}
+
+fn sigint_noise(n: u64) -> f32 {
+    // Regular full-height samples keep the amplitude legible at the range boundary.
+    if n % 11 == 0 {
+        return 1.0;
+    }
+    let mut hash = (n as u32).wrapping_mul(0x9E37_79B9);
+    hash ^= hash >> 16;
+    hash = hash.wrapping_mul(0x85EB_CA6B);
+    hash ^= hash >> 13;
+    0.15 + 0.85 * (hash & 0xFFFF) as f32 / 65535.0
 }
 
 /// Collection is shown separately from the laser's blinking L.

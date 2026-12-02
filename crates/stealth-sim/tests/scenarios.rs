@@ -2400,6 +2400,7 @@ fn sigint_difficulty_sets_slant_range_and_collection_time() {
             p.cmd = Commands::default();
             assert_eq!(sim.targeting().sigint.unwrap().status, Status::OutOfRange, "{diff}/{fs}");
             assert_eq!(sim.targeting().sigint.unwrap().percent, 0);
+            assert!(sim.sigint_display().unwrap().1.unwrap() < 1.0, "signal below threshold");
             // Lowering the aircraft makes exactly the same ground range usable.
             p.altitude = 1000;
             let mut completions = 0;
@@ -2416,6 +2417,7 @@ fn sigint_difficulty_sets_slant_range_and_collection_time() {
                 assert!(sim.targeting().photo.is_none());
             }
             assert_eq!(completions, 1);
+            assert!(sim.sigint_display().unwrap().1.unwrap() > 1.0, "signal above threshold");
             assert_eq!(
                 sim.targeting().sigint.unwrap(),
                 sigint::Cue { status: Status::Complete, percent: 100 }
@@ -2451,6 +2453,7 @@ fn sigint_interruptions_pause_without_erasing_collected_data() {
             interrupted.step(&p, 15);
         }
         assert_eq!(interrupted.targeting().sigint.unwrap(), sigint::Cue { status, percent: 25 });
+        assert_eq!(interrupted.sigint_display().unwrap().1, None, "no usable signal");
         assert!(!interrupted.objectives().primary_done);
     }
     p.sigint = Some(Track::Object(5));
@@ -2464,6 +2467,7 @@ fn sigint_interruptions_pause_without_erasing_collected_data() {
         obscured.targeting().sigint.unwrap(),
         sigint::Cue { status: Status::Obscured, percent: 25 }
     );
+    assert_eq!(obscured.sigint_display().unwrap().1, None);
     p.altitude = 1000;
     p.cmd.toggle_bay = true;
     for _ in 0..60 {
@@ -2474,6 +2478,7 @@ fn sigint_interruptions_pause_without_erasing_collected_data() {
         sim.targeting().sigint.unwrap(),
         sigint::Cue { status: Status::BayClosed, percent: 25 }
     );
+    assert_eq!(sim.sigint_display().unwrap().1, None);
     // Drop lock, then reopen and reacquire. The previous five seconds still count.
     p.cmd = Commands { clear_target: true, toggle_bay: true, ..Default::default() };
     p.sigint = Some(Track::None);
@@ -2503,6 +2508,7 @@ fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
     }
     // The pod may keep collecting while another store is selected.
     sim.select_bay(1);
+    assert!(sim.sigint_display().is_none(), "deselecting the pod hides all its symbology");
     p.cmd.lock_object = Some(6);
     p.sigint = Some(Track::Object(6));
     for _ in 0..150 {
@@ -2510,6 +2516,7 @@ fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
         p.cmd = Commands::default();
     }
     assert_eq!(sim.targeting().sigint.unwrap().percent, 50);
+    assert!(sim.sigint_display().is_none(), "collection continues with no SIGINT overlay");
     // Save/load and the host's pilot snapshot retain the pod state and both objectives.
     let saved = serde_json::to_string(&sim).unwrap();
     let loaded: Sim = serde_json::from_str(&saved).unwrap();
@@ -2522,6 +2529,7 @@ fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
         p.cmd = Commands::default();
         assert_eq!(restored.targeting().sigint.unwrap().percent, 25);
         restored.select_bay(0);
+        assert!(restored.sigint_display().is_some(), "reselecting restores the overlay");
         p.cmd.fire = true;
         for _ in 0..60 {
             restored.step(&p, 15);
@@ -2531,6 +2539,7 @@ fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
             restored.targeting().sigint.unwrap(),
             sigint::Cue { status: Status::Off, percent: 25 }
         );
+        assert_eq!(restored.sigint_display().unwrap().1, None, "pod off has no signal");
         p.sigint = Some(Track::Object(6));
         p.cmd.lock_object = Some(6);
         restored.step(&p, 15);

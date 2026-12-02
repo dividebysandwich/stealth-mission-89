@@ -62,6 +62,26 @@ impl Collector {
 }
 
 impl Sim {
+    /// Selected pod's display cue and received strength (1.0 is the collection-range
+    /// threshold). No usable DLIR signal yields None; collection itself does not depend on
+    /// the display or the selected store. This is read-only and consumes no simulation RNG.
+    pub fn sigint_display(&self) -> Option<(Cue, Option<f32>)> {
+        if self.selected_spec() != -1 || self.selected_weapon().1 <= 0 {
+            return None;
+        }
+        let cue = self.pl.targeting.sigint?;
+        let signal = match cue.status {
+            Status::Collecting | Status::Complete | Status::OutOfRange => {
+                self.valid_gnd().map(|g| {
+                    let (limit, _) = envelope(self.diff as u8);
+                    (limit / self.sigint_slant_range(&self.objects[g]).max(1.0)) as f32
+                })
+            }
+            _ => None,
+        };
+        Some((cue, signal))
+    }
+
     /// Returns true when this input uses SIGINT instead of the legacy camera.
     pub(crate) fn update_sigint(&mut self, ps: &PlayerState) -> bool {
         self.pl.targeting.sigint = None;
@@ -141,18 +161,23 @@ impl Sim {
         if self.pl.pflags & (pflags::PRIMARY_DONE >> k) != 0 {
             return Status::Complete;
         }
-        // Slant range uses true altitude, without the legacy high-altitude compression
-        // or the aircraft's nose-pointing error.
-        let dx = crate::math::s16(o.x - self.pl.p.mx) as f64;
-        let dy = crate::math::s16(o.y - self.pl.p.my) as f64;
-        let dz = (self.pl.last_input.altitude as i32 - self.hill_alt(o.x, o.y)) as f64 / 32.0;
         let (limit, _) = envelope(self.diff as u8);
-        if dx.hypot(dy).hypot(dz) >= limit {
+        if self.sigint_slant_range(o) >= limit {
             return Status::OutOfRange;
         }
         if !self.player_sees(o.x, o.y, 0) {
             return Status::Obscured;
         }
         Status::Collecting
+    }
+
+    // Shared by collection and the scope: true altitude, without the legacy high-altitude
+    // compression or the aircraft's nose-pointing error. The player view also survives a
+    // host snapshot (which omits last_input).
+    fn sigint_slant_range(&self, o: &GroundObject) -> f64 {
+        let dx = crate::math::s16(o.x - self.pl.p.mx) as f64;
+        let dy = crate::math::s16(o.y - self.pl.p.my) as f64;
+        let dz = (self.pl.p.alt - self.hill_alt(o.x, o.y)) as f64 / 32.0;
+        dx.hypot(dy).hypot(dz)
     }
 }
