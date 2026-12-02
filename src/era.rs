@@ -128,13 +128,40 @@ fn keep(s: String) -> &'static str {
     m.entry(s.clone()).or_insert_with(|| Box::leak(s.into_boxed_str()))
 }
 
-/// A theater's name in `era`, its year after it when that is not the theater's own.
+/// A theater's name in `era`: with the era's year when that is not the theater's own (in
+/// place of the year the name carries, "Persian Gulf (1984)", if any).
 pub fn theater_name(theater: usize, era: Era) -> &'static str {
     let name = crate::i18n::theater_name(theater);
     match year(theater, era) {
-        Some(y) => keep(format!("{name} ({y})")),
+        Some(y) => keep(with_year(name, y)),
         None => name,
     }
+}
+
+/// A theater's name in `era` from its code ("persian_gulf"); the code in capitals if unknown.
+pub fn theater_name_of(code: &str, era: Era) -> String {
+    match crate::menu::THEATERS.iter().position(|t| t.0.eq_ignore_ascii_case(code)) {
+        Some(i) => theater_name(i, era).to_string(),
+        None => code.to_ascii_uppercase(),
+    }
+}
+
+/// `name` with year `y`: in place of a year in brackets at its end (full-width ones too),
+/// else after it.
+fn with_year(name: &str, y: u16) -> String {
+    for (open, close) in [("(", ")"), ("\u{ff08}", "\u{ff09}")] {
+        let year_at = |inner: &str| {
+            let i = inner.rfind(open)?;
+            let digits = &inner[i + open.len()..];
+            (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())).then_some(i)
+        };
+        if let Some(inner) = name.strip_suffix(close)
+            && let Some(i) = year_at(inner)
+        {
+            return format!("{}{open}{y}{close}", &inner[..i]);
+        }
+    }
+    format!("{name} ({y})")
 }
 
 /// The era dropdown; `any_aircraft` (when given) the switch to fly aircraft of any era.
@@ -149,5 +176,21 @@ pub fn era_options(ui: &mut egui::Ui, era: &mut Era, any_aircraft: Option<&mut b
                 t_lines!("era-any-aircraft.facts"),
             );
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_year;
+
+    #[test]
+    fn era_year_replaces_the_names_own() {
+        assert_eq!(with_year("Persian Gulf (1984)", 2025), "Persian Gulf (2025)");
+        assert_eq!(
+            with_year("\u{6ce2}\u{65af}\u{6e7e}\u{ff08}1984\u{ff09}", 1968),
+            "\u{6ce2}\u{65af}\u{6e7e}\u{ff08}1968\u{ff09}"
+        );
+        assert_eq!(with_year("Korea", 1968), "Korea (1968)");
+        assert_eq!(with_year("Gulf (North)", 1968), "Gulf (North) (1968)");
     }
 }

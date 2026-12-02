@@ -51,7 +51,7 @@ pub struct MultiplayerWindow {
     /// The name is missing or refused: the name area flashes (since when, egui time).
     flash_name: bool,
     flash_since: Option<f64>,
-    saves: Vec<(String, String, f64)>,
+    saves: Vec<(String, String, f64, stealth_mission::Era)>,
     /// The save whose DELETE was clicked: (name, label), awaiting confirmation.
     confirm_delete: Option<(String, String)>,
     sky_ratio: f32,
@@ -626,11 +626,8 @@ fn multiplayer_window(
                             .id_salt("mp_saves")
                             .max_height(crate::campaign::SAVES_HEIGHT);
                         scroll.show(ui, |ui| {
-                            for (name, code, hours) in w.saves.clone() {
-                                let theater = THEATERS
-                                    .iter()
-                                    .find(|t| t.0 == code)
-                                    .map_or(code.as_str(), |t| t.1);
+                            for (name, code, hours, era) in w.saves.clone() {
+                                let theater = crate::era::theater_name_of(&code, era);
                                 // Wrapped: the buttons go under the label in a narrow column.
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(format!("{theater:<22} {hours:>5.1} h"));
