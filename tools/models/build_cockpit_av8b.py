@@ -599,13 +599,13 @@ plates = [
     ("black", (-366.0, -16.0, 64.0, 60.0)),  # RWR scope
     ("black", (-418.0, 46.0, 52.0, 146.0)),  # gear lights, gear handle, brake
     ("dark", (-364.0, 46.0, 60.0, 92.0)),  # flaps
-    ("black", (-288.0, 44.0, 184.0, 140.0)),  # armament
+    ("black", (-288.0, 44.0, 175.0, 140.0)),  # armament
     ("black", (294.0, -148.0, 72.0, 128.0)),  # engine display
     ("dark", (366.0, -108.0, 54.0, 142.0)),  # RWR and ECM
     ("dark", (290.0, -4.0, 76.0, 50.0)),  # countermeasures
     ("black", (118.0, 48.0, 158.0, 80.0)),  # fuel
     ("dark", (280.0, 50.0, 136.0, 80.0)),  # caution lights
-    ("black", (-100.0, 140.0, 200.0, 30.0)),  # target buttons
+    ("black", (-100.0, 148.0, 200.0, 30.0)),  # target buttons
     ("black", (118.0, 140.0, 298.0, 90.0)),  # switches under the fuel and caution panels
     ("black", (-418.0, 196.0, 314.0, 40.0)),  # switches under the armament panel
 ]
@@ -863,7 +863,7 @@ box("black", "black", (throttle.location.x, (y0 + y1) / 2, CONSOLE_FACE + 0.001)
 # Target buttons in a row under the standby instruments; the gear handle under the gear lights.
 for i, n in enumerate(["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]):
     o = objs[n]
-    u, v = -64.0 + 32.0 * i, 155.0
+    u, v = -64.0 + 32.0 * i, 163.0
     o.location = point(u, v, PLATE)
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = rotation(u, v)

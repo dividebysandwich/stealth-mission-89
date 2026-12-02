@@ -2196,13 +2196,14 @@ impl PanelLayout {
         {
             put(elem, rect(-74.0 + 38.0 * k as f32, -3.0, 34.0, 14.0), cap, false);
         }
-        // The standby flight instruments round the standby attitude indicator, the AOA and
+        // The standby flight instruments round the standby attitude indicator, full size (the
+        // airspeed indicator's and the altimeter's cases nearly touch it), the AOA and
         // vertical velocity tapes and the clock under them.
-        put(Elem::Dial(Dial::Airspeed), rect(-88.0, 24.0, 46.0, 46.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(42.0, 24.0, 46.0, 46.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-82.0, 80.0, 16.0, 46.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(66.0, 80.0, 16.0, 46.0), None, false);
-        put(Elem::Dial(Dial::Clock), rect(-18.0, 86.0, 36.0, 36.0), None, true);
+        put(Elem::Dial(Dial::Airspeed), rect(-107.5, 16.0, 68.0, 68.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(39.5, 16.0, 68.0, 68.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(-82.0, 94.0, 16.0, 46.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(66.0, 94.0, 16.0, 46.0), None, false);
+        put(Elem::Dial(Dial::Clock), rect(-20.0, 97.0, 40.0, 40.0), None, true);
 
         // Left of the left MFD: the master modes, the master arm on its stripes, the launch
         // flare switch.
@@ -2312,7 +2313,7 @@ impl PanelLayout {
         Self {
             style: PanelStyle::Av8b,
             items,
-            adi: rect(-30.0, 18.0, 60.0, 60.0),
+            adi: rect(-30.0, 20.0, 60.0, 60.0),
             mfds: vec![
                 MfdUnit { side: MfdSide::Left, screen: rect(-126.0 - w, -124.0, w, h), osbs: true },
                 MfdUnit { side: MfdSide::Right, screen: rect(126.0, -124.0, w, h), osbs: true },
