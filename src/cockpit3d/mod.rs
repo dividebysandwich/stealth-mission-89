@@ -96,6 +96,9 @@ impl Plugin for Cockpit3dPlugin {
         .add_systems(OnEnter(AppState::Flight), tooltips::spawn_box)
         .add_systems(PostUpdate, hud_glass::ink_depth)
         .add_systems(Update, occlusion::advance)
+        // The instruments' faces are made from their picture once it has loaded: the menu's
+        // scene cockpits show them before any flight.
+        .add_systems(Update, instruments::prepare_texture)
         .add_systems(
             Update,
             (
@@ -107,7 +110,6 @@ impl Plugin for Cockpit3dPlugin {
                 panel_light,
                 legend_light,
                 instruments::instrument_light,
-                instruments::prepare_texture,
                 cockpit_visibility,
                 console_stick,
                 pick::forget_shapes,
