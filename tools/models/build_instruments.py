@@ -920,20 +920,35 @@ def adi(model, x):
 
 def hsi(model, x):
     """The horizontal situation indicator: a square face behind a square glass filling the
-    case's front; the compass card turning against the heading, the bearing pointer and the
-    course arrow (to the waypoint) over it, the range and course counters in the face's upper
-    corners, the fixed aircraft, the heading and course knobs."""
+    case's front, its bottom corners bevelled clear of the heading and course knobs there; the
+    compass card turning against the heading, the bearing pointer and the course arrow (to the
+    waypoint) over it, the range and course counters in the face's upper corners, the fixed
+    aircraft."""
     o, ro = root(model, x)
     spec = S.MODELS[model]
     half = spec["side"] * spec["d"] / 2
     ow = S.HSI_FACE * ro
-    opening = box_pts(-ow, ow, -ow, ow)
+    # The knobs in the case's bottom corners (centre in from the corner, radius) and the bevels
+    # (45 degrees) KNOB_CLEAR off them.
+    knob_in, knob_r = 0.003, 0.0058
+    kc = half - knob_in
+    t = 2 * kc - (knob_r + KNOB_CLEAR) * math.sqrt(2.0)
+    cut_len = 2 * ow - t
+
+    def opening_pts(e=0.0):
+        """The opening (grown by e), counter-clockwise from the bottom right."""
+        w = ow + e
+        c = cut_len - e * (2.0 - math.sqrt(2.0))
+        return [(w - c, -w), (w, -w + c), (w, w), (-w, w), (-w, -w + c), (-w + c, -w)]
+
+    opening = opening_pts()
     obj("black", case("black", outline_square(half, 0.004), opening, S.CASE_Y), o)
     # The opening's walls down to the face.
     bm = bmesh.new()
     top = [bm.verts.new((x_, -S.CASE_Y, z)) for x_, z in opening]
     bot = [bm.verts.new((x_, -S.FACE_Y + 0.0002, z)) for x_, z in opening]
-    walls = [bm.faces.new((top[i], top[(i + 1) % 4], bot[(i + 1) % 4], bot[i])) for i in range(4)]
+    n = len(opening)
+    walls = [bm.faces.new((top[i], top[(i + 1) % n], bot[(i + 1) % n], bot[i])) for i in range(n)]
     orient(bm, walls, lambda c: Vector((-c.x, 0.0, -c.z)))
     uv = bm.loops.layers.uv.new()
     for f in bm.faces:
@@ -980,12 +995,16 @@ def hsi(model, x):
     # The aircraft: orange, fixed over the centre.
     ac = [box_pts(-0.016, 0.016, -0.13, 0.11), box_pts(-0.12, 0.12, 0.0, 0.035), box_pts(-0.055, 0.055, -0.13, -0.10)]
     obj("inst_face", plates("inst_face", [pts(p) for p in ac], -S.HUB_Y - 0.0006, "inst_face", patch("orange_patch"), 0.0004), o, props={"no_shadow": True})
-    # The square glass over the opening.
-    gl = box_pts(-ow - 0.0002, ow + 0.0002, -ow - 0.0002, ow + 0.0002)
+    # The glass over the opening.
+    gl = opening_pts(0.0002)
     obj("inst_glass", plates("inst_glass", [gl], -S.GLASS_Y, "inst_glass", lambda x_, z: (0.5 + x_ / (2 * ow), 0.5 + z / (2 * ow))), o, props={"no_shadow": True})
     for sx_ in (-1, 1):
-        obj("rubber", cylinder("rubber", "rubber", 0.0058, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0095, 16, 0.0004), o, (sx_ * (half - 0.003), 0.0, -half + 0.003))
+        obj("rubber", cylinder("rubber", "rubber", knob_r, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.0095, 16, 0.0004), o, (sx_ * kc, 0.0, -kc))
     return o
+
+
+# Case front left between a knob and the HSI's bevelled glass (m).
+KNOB_CLEAR = 0.0012
 
 
 def drum_tape(model, x):
