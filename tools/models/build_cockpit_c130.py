@@ -799,7 +799,7 @@ plates = [
     ("dark", (-102.0, -150.0, 188.0, 24.0)),  # master caution, stall, threat lights
     ("dark", (434.0, -202.0, 152.0, 56.0)),  # warning and caution lights
     ("dark", (652.0, -200.0, 160.0, 56.0)),  # fuel, thrust, EMV
-    ("dark", (94.0, -120.0, 150.0, 104.0)),  # standby instruments
+    ("dark", (90.0, -142.0, 160.0, 160.0)),  # standby instruments
     ("dark", (872.0, -118.0, 56.0, 112.0)),  # gear, flaps, brake
 ]
 for mat, r in plates:

@@ -3106,13 +3106,14 @@ impl PanelLayout {
             let r = rect(2870.0, 236.0 + 17.0 * k as f32, 34.0, 13.0);
             put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
         }
-        // Inboard of the attitude display: the standby airspeed indicator and altimeter, the
-        // fuel gauge under them, the AOA and vertical velocity tapes beside them.
-        put(Elem::Dial(Dial::Airspeed), rect(102.0, -112.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(152.0, -112.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Fuel), rect(102.0, -62.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(202.0, -112.0, 14.0, 60.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(222.0, -112.0, 14.0, 60.0), None, false);
+        // Inboard of the attitude display, full size (3" cases): the standby airspeed indicator
+        // and altimeter side by side, the fuel gauge under the airspeed indicator, the AOA and
+        // vertical velocity tapes beside it.
+        put(Elem::Dial(Dial::Airspeed), rect(98.0, -136.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(176.0, -136.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Fuel), rect(98.0, -58.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(184.0, -58.0, 18.0, 62.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(214.0, -58.0, 18.0, 62.0), None, false);
         // Right of the MFDs: the gear lights (the handle under them), FLAPS and BRAKE.
         put(Elem::GearLights, rect(880.0, -112.0, 40.0, 32.0), None, false);
         for (k, (id, action)) in
