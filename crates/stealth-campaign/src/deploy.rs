@@ -159,8 +159,8 @@ impl CampaignState {
 
     /// The friendly command's own air defence: at the place its units are being lost to enemy
     /// aircraft (`Place::air_hits`), with no missile battery or new site near it, while
-    /// materiel is plentiful, it pays for a new Gepard (a NASAMS battery when there is more)
-    /// whose cargo goes on the board like a player's designation.
+    /// materiel is plentiful, it pays for a new Gepard (every second time a NASAMS battery
+    /// when there is more) whose cargo goes on the board like a player's designation.
     pub(crate) fn auto_air_defence(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         let materiel = self.blue.materiel;
         if !self.ai_missions_on() || materiel < AUTO_SITE_MATERIEL {
@@ -198,8 +198,15 @@ impl CampaignState {
         else {
             return;
         };
-        let nasams = self.fields(Side::Blue, DefenceKind::Nasams);
-        let (kind, cost) = if materiel >= AUTO_SITE_NASAMS_MATERIEL && nasams {
+        // Every second site of its own a NASAMS battery (all of them with plenty of materiel).
+        let ordered = |kind: DefenceKind| {
+            self.deployments.iter().filter(|d| d.by.is_none() && d.kind == kind).count()
+        };
+        let turn = ordered(DefenceKind::Nasams) < ordered(DefenceKind::Gepard);
+        let nasams = self.fields(Side::Blue, DefenceKind::Nasams)
+            && (materiel >= AUTO_SITE_NASAMS_PLENTY
+                || (turn && materiel >= AUTO_SITE_NASAMS_MATERIEL));
+        let (kind, cost) = if nasams {
             (DefenceKind::Nasams, AUTO_SITE_COST_NASAMS)
         } else if self.fields(Side::Blue, DefenceKind::Gepard) {
             (DefenceKind::Gepard, AUTO_SITE_COST_GEPARD)

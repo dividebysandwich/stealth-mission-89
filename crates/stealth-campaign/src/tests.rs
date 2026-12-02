@@ -4360,6 +4360,45 @@ fn the_command_builds_air_defence_where_units_die_to_air_attack() {
     assert_eq!(own(&c), 1, "the place is covered now");
 }
 
+/// The command's own sites take turns: after a Gepard, a NASAMS battery, though the hourly
+/// purchase keeps materiel under the reserve.
+#[test]
+fn the_command_orders_nasams_too() {
+    let mut c = ai_campaign();
+    let room = |c: &CampaignState, p: &crate::Place| {
+        p.owner == Side::Blue
+            && c.deploy_refusal(p.x, p.y + 0x100, DefenceKind::Nasams, &[]).is_none()
+    };
+    let a = c.places.iter().position(|p| room(&c, p)).expect("a friendly place with room");
+    let b = c
+        .places
+        .iter()
+        .position(|p| {
+            room(&c, p)
+                && dist(p.x - c.places[a].x, p.y - c.places[a].y) > tuning::AUTO_SITE_COVER * 2
+        })
+        .expect("a second one far from it");
+    let mut kinds = Vec::new();
+    for k in [a, b] {
+        let (x, y) = (c.places[k].x, c.places[k].y);
+        let view = WorldView {
+            units: vec![GroundView::gun(x + 0x40, y, Side::Blue, false)],
+            flights: vec![FlightView { x: x + 0x60, y, side: Side::Red, tag: 7 }],
+            ..WorldView::default()
+        };
+        c.blue.materiel = 50.0;
+        for _ in 0..tuning::AUTO_SITE_HITS {
+            c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: None }]);
+        }
+        c.blue.materiel = 150.0;
+        c.tick(1.0, &view, &[]);
+        let d = c.deployments.iter().filter(|d| d.by.is_none()).last().expect("a site ordered");
+        assert!(dist(d.x - x, d.y - y) <= tuning::AUTO_SITE_COVER);
+        kinds.push(d.kind);
+    }
+    assert_eq!(kinds, [DefenceKind::Gepard, DefenceKind::Nasams]);
+}
+
 /// While one or two players are on, the friendly side's AI earns `BLUE_FEW_PLAYERS` times its
 /// income; with four the bonus is gone and both sides follow the players' tempo alike.
 #[test]

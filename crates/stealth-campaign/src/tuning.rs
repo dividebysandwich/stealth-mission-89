@@ -335,13 +335,15 @@ pub const AIR_ATTACK_RANGE: i32 = 0x200;
 pub const AIR_ATTACK_PLACE: i32 = 0x300;
 /// The friendly command orders air defence sites of its own where enemy aircraft keep killing
 /// its units: at a place that lost this many in a row to air attack, while it has this much
-/// materiel (a NASAMS battery from the second amount on, a Gepard below) and pays the site's
-/// cost; none within this distance (map units, 12 km) of another friendly missile battery or
-/// new site, at most this many of its own standing or waiting, and always leaving the players
-/// room to designate one.
+/// materiel (every second site a NASAMS battery from the second amount on, any from the third,
+/// a Gepard otherwise: the hourly purchase spends what is over `MATERIEL_RESERVE` on aircraft)
+/// and pays the site's cost; none within this distance (map units, 12 km) of another friendly
+/// missile battery or new site, at most this many of its own standing or waiting, and always
+/// leaving the players room to designate one.
 pub const AUTO_SITE_HITS: u8 = 3;
 pub const AUTO_SITE_MATERIEL: f64 = 100.0;
-pub const AUTO_SITE_NASAMS_MATERIEL: f64 = 200.0;
+pub const AUTO_SITE_NASAMS_MATERIEL: f64 = 140.0;
+pub const AUTO_SITE_NASAMS_PLENTY: f64 = 200.0;
 pub const AUTO_SITE_COST_GEPARD: f64 = 20.0;
 pub const AUTO_SITE_COST_NASAMS: f64 = 40.0;
 pub const AUTO_SITE_COVER: i32 = 0x300;
