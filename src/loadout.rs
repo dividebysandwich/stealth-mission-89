@@ -57,6 +57,24 @@ pub const WEAPONS: [(&str, &str); 40] = [
     ("AIM-54C Phoenix", "weapon-role-38"),
     ("AIM-7M Sparrow", "weapon-role-39"),
 ];
+/// The F-117 uses its recon store as a bay-mounted SIGINT pod; other aircraft retain
+/// their optical camera equipment.
+fn weapon_info(aircraft: AircraftKind, w: usize) -> (&'static str, &'static str) {
+    if aircraft == AircraftKind::F117 && w == 16 {
+        ("SIGINT POD", "weapon-role-sigint")
+    } else {
+        WEAPONS[w]
+    }
+}
+
+fn aircraft_employment(aircraft: AircraftKind, w: usize) -> &'static [&'static str] {
+    if aircraft == AircraftKind::F117 && w == 16 {
+        t_lines!("employment-sigint")
+    } else {
+        employment(w)
+    }
+}
+
 /// How each weapon is used (index = weapon type; message ids, "" for nothing to say), shown
 /// under its role; ranges in the HUD's km.
 /// Missiles: the longest range is the LOCK oval's (the lock range of assets/sim/units.ron,
@@ -2568,7 +2586,7 @@ impl PlannedLoadout {
         }
         totals
             .iter()
-            .map(|(w, n)| format!("{n} {}", WEAPONS[*w as usize].0))
+            .map(|(w, n)| format!("{n} {}", weapon_info(self.aircraft, *w as usize).0))
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -2672,7 +2690,7 @@ pub fn editor(
         let wide = ui.available_width();
         let side = (wide * 0.5).min(380.0).max((wide * 0.6).min(280.0));
         let draw = egui::vec2((wide - side - 12.0).max(0.0), height.max(0.0));
-        if let Some(i) = diagram(ui, lay, &lo.stores, w.selected, draw) {
+        if let Some(i) = diagram(ui, lo.aircraft, lay, &lo.stores, w.selected, draw) {
             w.selected = i;
         }
         ui.vertical(|ui| {
@@ -2698,7 +2716,7 @@ pub fn editor(
             list.auto_shrink([false, true]).show(ui, |ui| {
                 ui.radio_value(&mut pick, None, t!("loadout-empty"));
                 for &wpn in hp.loads.iter().filter(|&&w| in_era(m, w)) {
-                    let (name, role) = WEAPONS[wpn as usize];
+                    let (name, role) = weapon_info(lo.aircraft, wpn as usize);
                     let left = stock(wpn);
                     let base_has = left.is_none_or(|n| n >= hp.rounds(wpn) as u32 + elsewhere(wpn));
                     let in_stock = !out_of_stock(m, wpn) && (base_has || pick == Some(wpn));
@@ -2728,7 +2746,7 @@ pub fn editor(
                         if base_has { t!("loadout-out-of-stock") } else { t!("loadout-base-out") };
                     let r = r.on_disabled_hover_text(why);
                     let mut lines = vec![t!(role)];
-                    lines.extend(employment(wpn as usize));
+                    lines.extend(aircraft_employment(lo.aircraft, wpn as usize));
                     if facts(r, &lines).clicked() {
                         pick = Some(wpn);
                     }
@@ -2801,7 +2819,11 @@ pub fn editor_large(
                         let hp = &lay.hardpoints[i];
                         let store = lo.stores[i].map_or("-".to_string(), |wpn| {
                             let n = hp.rounds(wpn);
-                            let name = WEAPONS[wpn as usize].0.split(' ').next().unwrap_or("");
+                            let name = weapon_info(lo.aircraft, wpn as usize)
+                                .0
+                                .split(' ')
+                                .next()
+                                .unwrap_or("");
                             if n > 1 { format!("{n}x {name}") } else { name.to_string() }
                         });
                         let on = i == w.selected;
@@ -2815,7 +2837,9 @@ pub fn editor_large(
             }
             ui.add_space(8.0);
             let room = (size.y - ui.min_rect().height() - 30.0).max(120.0);
-            if let Some(i) = diagram(ui, lay, &lo.stores, w.selected, egui::vec2(left, room)) {
+            if let Some(i) =
+                diagram(ui, lo.aircraft, lay, &lo.stores, w.selected, egui::vec2(left, room))
+            {
                 w.selected = i;
             }
             ui.vertical_centered(|ui| {
@@ -2870,7 +2894,7 @@ pub fn editor_large(
                                     }
                                     continue;
                                 };
-                                let (name, role) = WEAPONS[wpn as usize];
+                                let (name, role) = weapon_info(lo.aircraft, wpn as usize);
                                 let left = stock(wpn);
                                 let base_has = left
                                     .is_none_or(|n| n >= hp.rounds(wpn) as u32 + elsewhere(wpn));
@@ -2908,7 +2932,7 @@ pub fn editor_large(
                                 };
                                 let r = r.on_disabled_hover_text(why);
                                 let mut lines = vec![t!(role)];
-                                lines.extend(employment(wpn as usize));
+                                lines.extend(aircraft_employment(lo.aircraft, wpn as usize));
                                 if facts(r, &lines).clicked() {
                                     pick = Some(wpn);
                                 }
@@ -2973,6 +2997,7 @@ pub fn silhouette(p: &egui::Painter, rect: egui::Rect, kind: AircraftKind, colou
 /// The aircraft from above with its hardpoints; returns the one clicked.
 fn diagram(
     ui: &mut egui::Ui,
+    aircraft: AircraftKind,
     lay: &Layout,
     stores: &[Option<u8>],
     selected: usize,
@@ -3031,7 +3056,7 @@ fn diagram(
         );
         // The store's name turned along the bay, or down from the pylon.
         let Some(w) = stores[i] else { continue };
-        let name = WEAPONS[w as usize].0.split(' ').next().unwrap_or("").to_string();
+        let name = weapon_info(aircraft, w as usize).0.split(' ').next().unwrap_or("").to_string();
         let galley =
             ui.ctx().fonts_mut(|f| f.layout_no_wrap(name, egui::FontId::monospace(11.0), colour));
         let size = galley.size();

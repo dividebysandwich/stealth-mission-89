@@ -42,6 +42,7 @@ pub mod rockets;
 pub mod score;
 pub mod sead;
 pub mod sfw;
+pub mod sigint;
 pub mod slam;
 pub mod standoff;
 pub mod station;
@@ -639,6 +640,7 @@ impl Sim {
                 cue_timers: [0; 2],
                 photo_timer: 0,
                 photo_frames: 0,
+                sigint: sigint::Collector::default(),
                 deadline_done: [false; 2],
                 time_expired_shown: false,
                 target_escaped: false,

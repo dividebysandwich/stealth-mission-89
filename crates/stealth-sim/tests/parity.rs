@@ -57,17 +57,20 @@ fn fnv(h: u64, s: &str) -> u64 {
 /// One frame's digest line.
 fn frame_line(sim: &Sim, events: &[SimEvent]) -> String {
     let mut s = String::new();
+    // Older traces predate SIGINT. An absent cue adds no behavior; retain any active cue
+    // in the digest so accidentally enabling collection in these flights still fails.
+    let targeting = format!("{:?}", sim.targeting()).replace(", sigint: None", "");
     for e in events.iter().filter(|e| !matches!(e, SimEvent::AaaDestroyed { .. })) {
         let _ = write!(s, "{};", event_text(e));
     }
     let _ = write!(
         s,
-        "|p {:?} emv {} dmg {:?} l {:?} t {:?} st {:?} gun {} {:?} abs {} ch {:?} ob {:?}",
+        "|p {:?} emv {} dmg {:?} l {:?} t {} st {:?} gun {} {:?} abs {} ch {:?} ob {:?}",
         sim.player(),
         sim.emv(),
         sim.damage_effects(),
         sim.lights(),
-        sim.targeting(),
+        targeting,
         sim.stores(),
         sim.gun_ammo(),
         sim.bays(),

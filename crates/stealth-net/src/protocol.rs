@@ -482,6 +482,20 @@ mod tests {
             };
             assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
         }
+        // SIGINT reports DLIR independently of laser illumination, including interruptions.
+        for track in [
+            stealth_sim::sigint::Track::None,
+            stealth_sim::sigint::Track::Masked,
+            stealth_sim::sigint::Track::Memory,
+            stealth_sim::sigint::Track::Object(5),
+        ] {
+            let m = ToServer::Input {
+                seq: 9,
+                state: PlayerState { sigint: Some(track), ..Default::default() },
+                recent: Vec::new(),
+            };
+            assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        }
         // The SLAM-ER page's channels and slew.
         let prog = stealth_sim::slam::SlamProgram { flt: 2, seeker_nm: 8, target: 1 };
         let slam = stealth_sim::slam::SlamInput { sel: 3, prog: [prog; 4], steer: (-90, 40) };

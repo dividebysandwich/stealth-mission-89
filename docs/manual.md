@@ -2538,7 +2538,8 @@ farther head-on.
 | JP233 | Runways, vehicles, parked aircraft | A 500 m strip behind you, from overhead | 1,000 ft or lower | Tornado (forward shoulder pylons) |
 | Hydra 70 rockets | Vehicles, troops, soft targets | 1-5 km, by the rocket reticle | Hover to a shallow dive | AH-64D, AH-1Z (19-tube pods on the wing pylons), OH-58D, A-10C, AV-8B (7-tube pods) |
 | APKWS rockets | Vehicles (laser) | Up to 6 km with the pod on the target | Hover to a shallow dive | As the Hydra 70 |
-| IR/optical camera | Recon target | Photos from 2-8 km | Any | F-117A, F-16C, Tornado, A-10C, AV-8B (centreline) |
+| SIGINT POD | Recon target | DLIR collection: 8–15 km, 20–60 seconds | Any | F-117A |
+| IR/optical camera | Recon target | Photos from 2-8 km | Any | F-16C, Tornado, A-10C, AV-8B (centreline) |
 | 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the real F-117A and the UH-60, OH-58D and CH-47 (510 rounds) |
 | M3P .50 cal pod | Air and ground | Up to 2 km (ground: 4 km) | Any | OH-58D (500 rounds per pod, along the nose) |
 
@@ -2700,6 +2701,27 @@ the nose: after a moment each rocket turns onto the pod's laser spot, and it kee
 long as the pod stays on it. Cheap enough to fire one pair per vehicle.
 
 ## 6.8 Camera, fuel tank and cargo
+
+**SIGINT POD (F-117A).** A fictional bay-mounted intelligence collection package, using
+DLIR to identify and track the recon target. Select the pod and press **Enter** to toggle it
+on or off, then open the bay and lock the assigned target in DLIR. The center MFD shows
+collection progress and why collection is paused. The pod needs an unmasked target track;
+AREA, SRCH, MEM and FLIR do not collect. Clouds/weather, loss of track, closed bay doors and
+exceeding the slant-range limit pause collection. Progress is kept separately for each
+objective, including when switching targets or turning the pod off. Once switched on, it
+continues working if another store is selected. Collection does not require the laser or a
+bomb in flight. Open doors increase your radar visibility throughout the pass.
+
+| Opponents | Maximum slant range | Valid collection time |
+|---|---|---|
+| Green | 15 km | 20 seconds |
+| Regular | 12.5 km | 30 seconds |
+| Veteran | 10 km | 40 seconds |
+| Elite | 8 km | 60 seconds |
+
+Completion satisfies the recon objective and grants the usual campaign intelligence. A new
+sortie starts with the pod off and no collected progress. Classic F-117 avionics retain the
+legacy camera procedure below.
 
 **IR/optical camera.** For reconnaissance objectives: open the bay, bring up the camera page (TC
 or TGP), lock the recon target and put the nose on it (the camera looks about 10° down). The HUD's cue walks you through it

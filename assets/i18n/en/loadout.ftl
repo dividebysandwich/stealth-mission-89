@@ -274,3 +274,11 @@ employment-39 =
     Hold the radar's single target track until it hits
 loadout-wingman = WINGMAN
     .facts = An AI wingman in the same aircraft with the same stores joins you once you are up; the radio menu (\) gives it its orders
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Collect intelligence on a target tracked in DLIR
+employment-sigint =
+    Select SIGINT POD; press Enter to turn collection on or off.
+    Open the bay and keep the recon target locked in DLIR, within collection range.
+    Masking, memory, lost track, weather and closed doors pause collection; progress is kept per target.
+    Required range and collection time depend on difficulty; see the center MFD for progress.

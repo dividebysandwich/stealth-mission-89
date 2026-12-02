@@ -601,6 +601,10 @@ pub struct PlayerState {
     /// implicit illumination of the ground lock for other aircraft and older inputs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lgb_laser: Option<LaserDesignation>,
+    /// F-117 SIGINT collection uses this DLIR track independently of the laser. None keeps
+    /// the legacy photo camera for other avionics/aircraft and older recordings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigint: Option<crate::sigint::Track>,
     /// Where the pilot looks from the cockpit with a helmet-mounted display (the helmet sight;
     /// its ground point unused): an attack helicopter's turret follows it with the cannon
     /// slaved to the helmet, and the Sidewinder seeker in the air-to-air mode.
@@ -1482,6 +1486,9 @@ pub struct TargetingState {
     /// The ground lock is a recon target not photographed yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<PhotoCue>,
+    /// The F-117's bay pod collection state (only when the pod is carried).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigint: Option<crate::sigint::Cue>,
 }
 
 /// How far a camera frame is from photographing the locked recon target: it counts when

@@ -2353,6 +2353,226 @@ fn a_fixed_camera_photographs_without_page_or_lock() {
     assert!(!photo(&mut sim), "no camera aboard");
 }
 
+/// A clear recon pass with the pod off, doors open and two assigned targets. Aircraft
+/// heading is deliberately away from the targets: collection follows DLIR, not the nose.
+fn sigint_pass(opponents: u8) -> (Sim, PlayerState) {
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, opponents);
+    m.weather = Weather::default();
+    let mut sim = Sim::new(&d.sim, &m);
+    sim.set_training(true);
+    let (x, y) = sandbox(&mut sim, &m);
+    sim.set_loadout(&[(16, 1), (6, 1)]);
+    sim.select_bay(0);
+    for (k, object) in [5, 6].into_iter().enumerate() {
+        place_site(&mut sim, object, 0, x + k as i32 * 50, y - 400);
+        sim.target_slots_mut()[k] =
+            TargetSlot { mission_type: 1, object: object as i32, base: 0, code: 0x12 };
+    }
+    let mut p = player_at(x, y, 1000, 0x8000, 300);
+    p.hud_mode = HudMode::Gnd;
+    p.mode_weapons = true;
+    p.sigint = Some(sigint::Track::Object(5));
+    p.lgb_laser = Some(LaserDesignation::Off);
+    p.cmd = Commands { toggle_bay: true, lock_object: Some(5), ..Default::default() };
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().status, sigint::Status::Off);
+    (sim, p)
+}
+
+#[test]
+fn sigint_difficulty_sets_slant_range_and_collection_time() {
+    use sigint::Status;
+    for (diff, km, seconds) in [(0, 15.0, 20), (1, 12.5, 30), (2, 10.0, 40), (3, 8.0, 60)] {
+        for fs in [10, 15, 30] {
+            let (mut sim, mut p) = sigint_pass(diff);
+            let (x, y) = (sim.objects()[5].x, sim.objects()[5].y);
+            // Inside the ground-distance limit, but outside it in slant range.
+            let (px, py) = Sim::map_to_world(x, y + (km * 64.0 * 0.99) as i32);
+            p.x = px;
+            p.y = py;
+            p.altitude = 12_000;
+            p.cmd.fire = true;
+            sim.step(&p, fs);
+            p.cmd = Commands::default();
+            assert_eq!(sim.targeting().sigint.unwrap().status, Status::OutOfRange, "{diff}/{fs}");
+            assert_eq!(sim.targeting().sigint.unwrap().percent, 0);
+            // Lowering the aircraft makes exactly the same ground range usable.
+            p.altitude = 1000;
+            let mut completions = 0;
+            for n in 1..=seconds * fs as usize {
+                for e in sim.step(&p, fs) {
+                    completions += matches!(e, SimEvent::ObjectiveDone { primary: true }) as usize;
+                    assert!(!matches!(e, SimEvent::PhotoTaken { .. }), "no camera frames");
+                }
+                assert_eq!(
+                    sim.objectives().primary_done,
+                    n == seconds * fs as usize,
+                    "{diff}/{fs}/{n}"
+                );
+                assert!(sim.targeting().photo.is_none());
+            }
+            assert_eq!(completions, 1);
+            assert_eq!(
+                sim.targeting().sigint.unwrap(),
+                sigint::Cue { status: Status::Complete, percent: 100 }
+            );
+            assert!(!sim.lgb_lasing(p.lgb_laser), "collection does not lase");
+            assert!(!sim.objectives().secondary_done);
+            assert!(!sim.step(&p, fs).iter().any(|e| matches!(e, SimEvent::ObjectiveDone { .. })));
+        }
+    }
+}
+
+#[test]
+fn sigint_interruptions_pause_without_erasing_collected_data() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    for _ in 0..75 {
+        sim.step(&p, 15);
+        // Intentionally keep fire held: it must toggle only once.
+    }
+    p.cmd = Commands::default();
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 25);
+    let saved = sim.clone();
+    for (track, status) in [
+        (Track::None, Status::TrackRequired),
+        (Track::Masked, Status::Masked),
+        (Track::Memory, Status::Memory),
+        (Track::Object(6), Status::TrackRequired),
+    ] {
+        let mut interrupted = saved.clone();
+        p.sigint = Some(track);
+        for _ in 0..60 {
+            interrupted.step(&p, 15);
+        }
+        assert_eq!(interrupted.targeting().sigint.unwrap(), sigint::Cue { status, percent: 25 });
+        assert!(!interrupted.objectives().primary_done);
+    }
+    p.sigint = Some(Track::Object(5));
+    let mut obscured = saved.clone();
+    obscured.set_weather(deck(2000, 4000));
+    p.altitude = 6000;
+    for _ in 0..60 {
+        obscured.step(&p, 15);
+    }
+    assert_eq!(
+        obscured.targeting().sigint.unwrap(),
+        sigint::Cue { status: Status::Obscured, percent: 25 }
+    );
+    p.altitude = 1000;
+    p.cmd.toggle_bay = true;
+    for _ in 0..60 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(
+        sim.targeting().sigint.unwrap(),
+        sigint::Cue { status: Status::BayClosed, percent: 25 }
+    );
+    // Drop lock, then reopen and reacquire. The previous five seconds still count.
+    p.cmd = Commands { clear_target: true, toggle_bay: true, ..Default::default() };
+    p.sigint = Some(Track::None);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 25);
+    p.cmd.lock_object = Some(5);
+    p.sigint = Some(Track::Object(5));
+    // Changing tick rate must not change the remaining fifteen seconds.
+    for n in 1..=450 {
+        sim.step(&p, 30);
+        p.cmd = Commands::default();
+        assert_eq!(sim.objectives().primary_done, n == 450);
+    }
+}
+
+#[test]
+fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    for _ in 0..75 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    // The pod may keep collecting while another store is selected.
+    sim.select_bay(1);
+    p.cmd.lock_object = Some(6);
+    p.sigint = Some(Track::Object(6));
+    for _ in 0..150 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 50);
+    // Save/load and the host's pilot snapshot retain the pod state and both objectives.
+    let saved = serde_json::to_string(&sim).unwrap();
+    let loaded: Sim = serde_json::from_str(&saved).unwrap();
+    let mut client = sigint_pass(0).0;
+    client.apply_pilot_snap(&loaded.pilot_snap(0));
+    for mut restored in [loaded, client] {
+        p.cmd.lock_object = Some(5);
+        p.sigint = Some(Track::Object(5));
+        restored.step(&p, 15);
+        p.cmd = Commands::default();
+        assert_eq!(restored.targeting().sigint.unwrap().percent, 25);
+        restored.select_bay(0);
+        p.cmd.fire = true;
+        for _ in 0..60 {
+            restored.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        assert_eq!(
+            restored.targeting().sigint.unwrap(),
+            sigint::Cue { status: Status::Off, percent: 25 }
+        );
+        p.sigint = Some(Track::Object(6));
+        p.cmd.lock_object = Some(6);
+        restored.step(&p, 15);
+        p.cmd = Commands::default();
+        assert_eq!(restored.targeting().sigint.unwrap().percent, 50);
+        p.cmd.fire = true;
+        for n in 1..=150 {
+            restored.step(&p, 15);
+            p.cmd = Commands::default();
+            assert_eq!(restored.objectives().secondary_done, n == 150);
+            assert!(!restored.objectives().primary_done, "the first target keeps its own progress");
+        }
+    }
+}
+
+#[test]
+fn sigint_requires_the_pod_and_an_intact_assigned_target() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    let mut absent = sim.clone();
+    absent.set_loadout(&[(6, 1)]);
+    absent.step(&p, 15);
+    assert!(absent.targeting().sigint.is_none());
+    assert!(absent.targeting().photo.is_none());
+    let mut destroyed = sim.clone();
+    destroyed.objects_mut()[5].flags |= oflags::DESTROYED;
+    destroyed.step(&p, 15);
+    assert_ne!(destroyed.targeting().sigint.unwrap().status, Status::Collecting);
+    // A valid object lock that isn't a recon objective cannot advance either objective.
+    p.cmd.lock_object = Some(7);
+    p.sigint = Some(Track::Object(7));
+    for _ in 0..400 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().status, Status::TargetRequired);
+    assert!(!sim.objectives().primary_done && !sim.objectives().secondary_done);
+}
+
 /// A Maverick fired from 3000 ft at a target `range` map units northeast (classic guidance
 /// does not steer for a bearing of exactly north), the nose on it: the
 /// launch zone at the shot and whether it hit (None: no lock from there).

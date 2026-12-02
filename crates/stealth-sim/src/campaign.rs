@@ -701,6 +701,7 @@ impl Sim {
         self.pl.corridor = true;
         self.pl.photo_timer = 0;
         self.pl.photo_frames = 0;
+        self.pl.sigint = crate::sigint::Collector::default();
         self.pl.cue_timers = [0; 2];
         self.pl.waypoint = 0;
         self.pl.targeting = TargetingState::default();

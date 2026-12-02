@@ -760,6 +760,7 @@ fn player_state(
         burst_ft: mfd.burst_ft(),
         pod: pod_aim(&mfd.av.tgp),
         lgb_laser: mfd.av.tgp.lgb_laser(),
+        sigint: mfd.av.tgp.sigint_track(),
         helmet: mfd.av.helmet.map(|d| sight_aim(d, None)),
         nozzle: a.nozzle.to_degrees().round().clamp(0.0, 255.0) as u8,
         sweep: (a.wing_sweep * 255.0).round().clamp(0.0, 255.0) as u8,
@@ -1645,8 +1646,16 @@ fn publish(
         .map(|&(w, count)| {
             let wt = &data.weapons[(w.max(0) as usize).min(data.weapons.len() - 1)];
             Bay {
-                name: wt.long_name.clone(),
-                short: wt.short_name.clone(),
+                name: if wt.spec == -1 && mfd.av.tgp.sensor.is_some() {
+                    "SIGINT POD".into()
+                } else {
+                    wt.long_name.clone()
+                },
+                short: if wt.spec == -1 && mfd.av.tgp.sensor.is_some() {
+                    "SIGINT".into()
+                } else {
+                    wt.short_name.clone()
+                },
                 count: count.max(0) as u32,
                 picture: wt.picture.max(0) as usize,
                 air_to_air: wt.spec > 0 && data.missile(wt.spec as i32).class == 7,
