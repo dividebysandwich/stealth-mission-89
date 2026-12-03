@@ -3221,15 +3221,16 @@ planners.
 
 1. Open **MISSIONS** and click **FRAG MISSION**.
 2. Select the kind of mission: SEAD, STRIKE, INTERDICT, CAS, RECON, ANTI-SHIP or CAP.
-3. Click the target on the map. The map rings the targets that you can select.
+3. Click the target on the map. The map rings the targets that you can select. Each kind of mission
+   can go for the same types of target as the board's offers of that kind.
 4. Click **FRAG** in the action bar.
 
 | Kind | Target |
 |---|---|
-| **SEAD** | 1 to 4 enemy SAM sites or radars, all within 30 km of the first. You can only select a site that a friendly aircraft detected, or one at a place with fresh recon. Deep sites and sites without a place are permitted. |
+| **SEAD** | 1 to 4 enemy SAM sites or radars, all within 30 km of the first. You can only select a site that a friendly aircraft detected, a site at a place with fresh recon, or a site that a SEAD offer on the board names. Deep sites and sites without a place are permitted. |
 | **STRIKE** | An enemy airfield. |
-| **INTERDICT** | An enemy city. |
-| **CAS** | An enemy place with guns. |
+| **INTERDICT** | An enemy city, an enemy airfield (a *Deep strike*), or an enemy strategic facility: drone factory, tank factory, headquarters, ammo storage, power plant or fuel depot. A facility that was just rebuilt is not available for 30 minutes, as on the board. |
+| **CAS** | An enemy place with guns, a forward battery, an Iskander TEL on its way to fire, an Iskander launch site, or an armour column. On an enemy column, you stop the column. On a friendly column, you destroy the enemy guns at its objective. |
 | **RECON** | An enemy place. |
 | **ANTI-SHIP** | An enemy ship. |
 | **CAP** | Any point. |
@@ -3241,9 +3242,9 @@ for the same target, the frag replaces it.
 
 A frag is flown like any other offer, by you, by other players or by the AI. When nobody takes it, the AI
 flies it once, before the board's own offers. Points and packages are the same as for board offers. The
-frag closes when its target is destroyed or captured, or for RECON, when new photos come in. When
-nobody flies or briefs a frag for 30 minutes, it expires. **CANCEL FRAG** removes a frag of yours that
-nobody flies.
+frag closes when its target is destroyed or captured, when an armour column stops or a TEL has fired, or
+for RECON, when new photos come in. When nobody flies or briefs a frag for 30 minutes, it expires.
+**CANCEL FRAG** removes a frag of yours that nobody flies.
 
 ## 9.5 Flying a sortie
 

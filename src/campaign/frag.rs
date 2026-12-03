@@ -1,12 +1,11 @@
 //! Fragging a mission of the player's own on the WAR MAP (the MISSIONS pane's FRAG MISSION):
-//! the targets the kind of mission may go for, ringed on the map; the one under the pointer
-//! with its name; a click picks it (a SEAD's SAM sites one by one, up to `FRAG_SITES`), a CAP's
-//! point anywhere. The pane lists what is picked and sends the frag.
+//! the targets the kind of mission may go for (the campaign's `frag_candidates`: the same kinds
+//! of target as the board's own offers), ringed on the map; the one under the pointer with its
+//! name; a click picks it (a SEAD's SAM sites one by one, up to `FRAG_SITES`), a CAP's point
+//! anywhere. The pane lists what is picked and sends the frag.
 
 use bevy_egui::egui;
-use stealth_campaign::{
-    CampaignState, FragTarget, MissionKind, ObjectId, PlaceId, Side, SiteKind, tuning,
-};
+use stealth_campaign::{CampaignState, FragTarget, MissionKind, ObjectId, tuning};
 use stealth_i18n::t;
 use stealth_sim::Sim;
 
@@ -19,8 +18,8 @@ use crate::menu::{BRIGHT, DIM};
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FragDraft {
     pub kind: MissionKind,
-    /// What is picked: SAM sites (SEAD), an airfield, a city or a ship, a place.
-    pub picked: Vec<Pick>,
+    /// What is picked, as the campaign offers it: SAM sites one by one (SEAD), else one target.
+    pub picked: Vec<FragTarget>,
     /// A CAP's point (map units).
     pub point: Option<(i32, i32)>,
 }
@@ -37,21 +36,18 @@ impl FragDraft {
             MissionKind::Sead if !self.picked.is_empty() => Some(FragTarget::Sites(
                 self.picked
                     .iter()
-                    .filter_map(|p| match p {
-                        Pick::Site(k) => Some(*k),
-                        Pick::Place(_) => None,
+                    .flat_map(|t| match t {
+                        FragTarget::Sites(v) => v.clone(),
+                        _ => Vec::new(),
                     })
                     .collect(),
             )),
-            _ => self.picked.first().map(|p| match *p {
-                Pick::Site(k) => FragTarget::Object(k),
-                Pick::Place(p) => FragTarget::Place(p),
-            }),
+            _ => self.picked.first().cloned(),
         }
     }
 
     /// A click on a target: a SEAD's site in or out of the list, the others' one target.
-    fn toggle(&mut self, p: Pick) {
+    fn toggle(&mut self, p: FragTarget) {
         if self.kind == MissionKind::Sead {
             if let Some(k) = self.picked.iter().position(|q| *q == p) {
                 self.picked.remove(k);
@@ -66,17 +62,10 @@ impl FragDraft {
     }
 }
 
-/// A target picked on the map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pick {
-    Site(ObjectId),
-    Place(PlaceId),
-}
-
 /// A target the kind of mission may go for: where it is, its name for the map and the list.
 #[derive(Debug, Clone)]
 pub(crate) struct Candidate {
-    pub pick: Pick,
+    pub pick: FragTarget,
     pub x: i32,
     pub y: i32,
     pub label: String,
@@ -101,92 +90,38 @@ fn sam_label(st: &CampaignState, sim: &Sim, k: ObjectId) -> String {
     }
 }
 
-/// The targets `kind` may go for now: the known enemy SAM sites (SEAD), its airfields
-/// (strike), cities (interdiction), places (recon; CAS where its guns are), ships; all in reach
-/// of a friendly base.
-pub(crate) fn candidates(st: &CampaignState, sim: &Sim, kind: MissionKind) -> Vec<Candidate> {
-    let enemy = |s: &&stealth_campaign::Site| s.alive() && st.owner(s.object) == Some(Side::Red);
-    let sites = |what: SiteKind| {
-        st.sites
-            .iter()
-            .filter(move |s| s.kind == what)
-            .filter(enemy)
-            .filter(|s| in_reach(st, s.x, s.y))
-            .map(|s| (s.object, s.x, s.y, s.name.clone()))
-            .collect::<Vec<_>>()
-    };
-    let site = |v: Vec<(ObjectId, i32, i32, String)>| {
-        v.into_iter()
-            .map(|(k, x, y, label)| Candidate { pick: Pick::Site(k), x, y, label })
-            .collect::<Vec<_>>()
-    };
-    match kind {
-        MissionKind::Sead => st
-            .sites
-            .iter()
-            .filter(|s| s.kind == SiteKind::Sam && st.site_known(s))
-            .filter(enemy)
-            .filter(|s| in_reach(st, s.x, s.y))
-            .map(|s| Candidate {
-                pick: Pick::Site(s.object),
-                x: s.x,
-                y: s.y,
-                label: sam_label(st, sim, s.object),
-            })
-            .collect(),
-        MissionKind::Strike => site(sites(SiteKind::Airfield)),
-        MissionKind::Interdiction => site(sites(SiteKind::City)),
-        MissionKind::AntiShip => site(sites(SiteKind::Ship)),
-        MissionKind::Recon | MissionKind::Cas => {
-            // CAS: where the enemy's guns stand (as the campaign counts them).
-            let units = (kind == MissionKind::Cas).then(|| stealth_host::glue::world_view(sim));
-            st.places
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| p.owner == Side::Red && in_reach(st, p.x, p.y))
-                .filter(|(_, p)| {
-                    units.as_ref().is_none_or(|v| {
-                        v.units.iter().any(|u| {
-                            u.alive
-                                && u.side == Side::Red
-                                && u.facility.is_none()
-                                && stealth_campaign::dist(u.x - p.x, u.y - p.y) <= tuning::AAA_RANGE
-                        })
-                    })
-                })
-                .map(|(k, p)| Candidate {
-                    pick: Pick::Place(k as PlaceId),
-                    x: p.x,
-                    y: p.y,
-                    label: p.name.clone(),
-                })
-                .collect()
-        }
-        _ => Vec::new(),
+/// A target's name: a SAM site's type and place, else the title its frag would have (the
+/// board's own titles: "Strike - Drone factory near Radom").
+fn label(st: &CampaignState, sim: &Sim, kind: MissionKind, t: &FragTarget) -> String {
+    match t {
+        FragTarget::Sites(v) if v.len() == 1 => sam_label(st, sim, v[0]),
+        _ => crate::mission::clean_text(&st.frag_title(kind, t).tr()),
     }
 }
 
-/// The picked targets with their names and where they are (the pane's list).
+/// The targets `kind` may go for now, as the campaign has them (in reach of a friendly base).
+pub(crate) fn candidates(st: &CampaignState, sim: &Sim, kind: MissionKind) -> Vec<Candidate> {
+    // (Its strategic facilities' buildings tagged: else they are no target, and count as guns.)
+    let view = stealth_host::glue::campaign_view(st, sim);
+    st.frag_candidates(kind, &view)
+        .into_iter()
+        .map(|(pick, x, y)| Candidate { label: label(st, sim, kind, &pick), pick, x, y })
+        .collect()
+}
+
+/// The picked targets with their names and where they are now (the pane's list).
 pub(crate) fn picked(st: &CampaignState, sim: &Sim, d: &FragDraft) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = d
         .picked
         .iter()
-        .filter_map(|&p| match p {
-            Pick::Site(k) => {
-                let s = st.site(k)?;
-                let label =
-                    if s.kind == SiteKind::Sam { sam_label(st, sim, k) } else { s.name.clone() };
-                Some(Candidate { pick: p, x: s.x, y: s.y, label })
-            }
-            Pick::Place(k) => {
-                let pl = st.place(k)?;
-                Some(Candidate { pick: p, x: pl.x, y: pl.y, label: pl.name.clone() })
-            }
+        .filter_map(|t| {
+            let (x, y) = st.frag_point(t)?;
+            Some(Candidate { pick: t.clone(), x, y, label: label(st, sim, d.kind, t) })
         })
         .collect();
     if let Some((x, y)) = d.point {
-        let label = st.frag_title(MissionKind::Cap, &FragTarget::Point { x, y }).tr();
-        out.push(Candidate { pick: Pick::Place(0), x, y, label });
+        let pick = FragTarget::Point { x, y };
+        out.push(Candidate { label: label(st, sim, MissionKind::Cap, &pick), pick, x, y });
     }
     out
 }
@@ -209,10 +144,7 @@ pub(crate) fn draw(painter: &egui::Painter, view: &MapView, c: &ActiveCampaign, 
     let st = c.state();
     let colour = kind_colour(d.kind);
     let at = |x: i32, y: i32| view.to_screen(x as f32, y as f32);
-    let first = d.picked.first().and_then(|p| match *p {
-        Pick::Site(k) => st.site(k).map(|s| (s.x, s.y)),
-        Pick::Place(_) => None,
-    });
+    let first = d.picked.first().and_then(|t| st.frag_point(t));
     if d.kind == MissionKind::Sead
         && let Some((x, y)) = first
     {
@@ -315,10 +247,7 @@ pub(crate) fn pointer(
     // A SEAD site too far from the first one picked, or one more than a frag takes.
     let picked = d.picked.contains(&cand.pick);
     let sead = d.kind == MissionKind::Sead && !picked;
-    let first = d.picked.first().and_then(|p| match *p {
-        Pick::Site(k) => st.site(k).map(|s| (s.x, s.y)),
-        Pick::Place(_) => None,
-    });
+    let first = d.picked.first().and_then(|t| st.frag_point(t));
     let why = if sead && d.picked.len() >= tuning::FRAG_SITES {
         Some(t!("ce-frag-sites", max = tuning::FRAG_SITES as i64).to_string())
     } else if sead
@@ -334,7 +263,7 @@ pub(crate) fn pointer(
     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     if resp.clicked() && why.is_none() {
         if let Some(f) = c.ui.frag.as_mut() {
-            f.toggle(cand.pick);
+            f.toggle(cand.pick.clone());
         }
         c.ui.error = None;
     }

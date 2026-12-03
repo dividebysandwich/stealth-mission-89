@@ -627,7 +627,7 @@ impl CampaignState {
     }
 
     /// A launch site of `kind` posted at (x, y) for its side's logistics to build.
-    fn new_site(&mut self, kind: DefenceKind, x: i32, y: i32) -> Deployment {
+    pub(crate) fn new_site(&mut self, kind: DefenceKind, x: i32, y: i32) -> Deployment {
         let now = self.clock;
         let loads = crate::deploy::loads(kind);
         Deployment {
