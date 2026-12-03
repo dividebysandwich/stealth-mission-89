@@ -10,6 +10,7 @@ kg-vr-left-stick = ΑΡΙΣΤΕΡΟ_STICK
 kg-vr-stick = STICK
     .desc = Κύλιση αυτής της λίστας (δάχτυλο στο kneeboard)
 kg-gun-target = Πυροβόλο
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = ΠΟΝΤΙΚΙ
 kg-mouse-point = ΕΠΙΣΗΜΑΝΣΗ
     .desc = Tooltip ενός χειριστηρίου του πιλοτηρίου (μενού: TOOLTIPS)

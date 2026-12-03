@@ -10,6 +10,7 @@ kg-vr-left-stick = STICK_SINISTRO
 kg-vr-stick = STICK
     .desc = Scorrere questo elenco (dito sul kneeboard)
 kg-gun-target = Cannone
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = PUNTARE
     .desc = Tooltip di un comando del cockpit (menu: TOOLTIP)

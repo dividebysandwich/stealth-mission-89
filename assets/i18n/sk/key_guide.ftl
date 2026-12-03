@@ -12,6 +12,7 @@ kg-vr-left-stick = ĽAVÝ_STICK
 kg-vr-stick = STICK
     .desc = Posúvať tento zoznam (prst na kneeboarde)
 kg-gun-target = Kanón
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MYŠ
 kg-mouse-point = UKÁZAŤ
     .desc = Tooltip ovládacieho prvku kokpitu (ponuka: TOOLTIPY)

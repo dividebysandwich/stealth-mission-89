@@ -10,6 +10,7 @@ kg-vr-left-stick = ЛІВИЙ_СТІК
 kg-vr-stick = СТІК
     .desc = Прокручувати цей список (палець на планшеті)
 kg-gun-target = Гармата
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = МИША
 kg-mouse-point = НАВЕДЕННЯ
     .desc = Підказка елемента кабіни (меню: ПІДКАЗКИ)

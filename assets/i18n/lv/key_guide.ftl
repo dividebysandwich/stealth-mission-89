@@ -10,6 +10,7 @@ kg-vr-left-stick = KREISAIS_STICK
 kg-vr-stick = STICK
     .desc = Ritināt šo sarakstu (pirksts uz kneeboard)
 kg-gun-target = Lielgabals
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = PELE
 kg-mouse-point = NORĀDĪT
     .desc = Kabīnes vadības elementa tooltip (izvēlne: TOOLTIPS)

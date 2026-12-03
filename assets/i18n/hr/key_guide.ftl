@@ -12,6 +12,7 @@ kg-vr-left-stick = LIJEVI_STICK
 kg-vr-stick = STICK
     .desc = Pomicati ovaj popis (prst na kneeboardu)
 kg-gun-target = Top
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MIŠ
 kg-mouse-point = POKAZIVANJE
     .desc = Tooltip komande u kokpitu (izbornik: TOOLTIPI)

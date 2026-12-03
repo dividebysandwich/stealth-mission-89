@@ -10,6 +10,7 @@ kg-vr-left-stick = LEWA_GAŁKA
 kg-vr-stick = GAŁKA
     .desc = Przewijać tę listę (palec na kneeboardzie)
 kg-gun-target = Działko
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MYSZ
 kg-mouse-point = WSKAZANIE
     .desc = Tooltip elementu sterowania kokpitu (menu: TOOLTIPY)

@@ -13,6 +13,7 @@ kg-vr-left-stick = STICK_KIRI
 kg-vr-stick = STICK
     .desc = Gulir daftar ini (jari di kneeboard)
 kg-gun-target = Kanon
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = ARAHKAN
     .desc = Tooltip sebuah kontrol kokpit (menu: TOOLTIP)

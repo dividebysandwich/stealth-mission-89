@@ -12,6 +12,7 @@ kg-vr-left-stick = VENSTRE_STICK
 kg-vr-stick = STICK
     .desc = Rul i denne liste (finger på kneeboardet)
 kg-gun-target = Kanon
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MUS
 kg-mouse-point = PEG
     .desc = Tooltip for et cockpitinstrument (menu: TOOLTIPS)

@@ -139,6 +139,8 @@ impl Binding {
             Binding::Button(ButtonTarget::Action(a)) | Binding::Key(ButtonTarget::Action(a)) => {
                 action_name(a)
             }
+            Binding::Button(t @ ButtonTarget::Osb(..))
+            | Binding::Key(t @ ButtonTarget::Osb(..)) => crate::hotas::target_name(t),
         }
     }
 }

@@ -12,6 +12,7 @@ kg-vr-left-stick = STICK_STÂNGA
 kg-vr-stick = STICK
     .desc = Derulați această listă (degetul pe planșetă)
 kg-gun-target = Tun
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = INDICARE
     .desc = Tooltip-ul unei comenzi din cockpit (meniu: TOOLTIP-URI)

@@ -12,6 +12,7 @@ kg-vr-left-stick = KAIRYS_STICK
 kg-vr-stick = STICK
     .desc = Slinkti šį sąrašą (pirštas ant kneeboard)
 kg-gun-target = Patranka
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = PELĖ
 kg-mouse-point = RODYTI
     .desc = Kabinos valdiklio paaiškinimas (meniu: PAAIŠKINIMAI)

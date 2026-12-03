@@ -12,6 +12,7 @@ kg-vr-left-stick = 左スティック
 kg-vr-stick = スティック
     .desc = この一覧をスクロール（ニーボード上に指があるとき）
 kg-gun-target = 機関砲
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = マウス
 kg-mouse-point = ポイント
     .desc = コックピットの操作部のツールチップ（メニュー：ツールチップ）

@@ -11,6 +11,7 @@ kg-vr-left-stick = 左摇杆
 kg-vr-stick = 摇杆
     .desc = 滚动此列表（手指放在膝板上）
 kg-gun-target = 机炮
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = 鼠标
 kg-mouse-point = 指向
     .desc = 座舱控件的提示（菜单：提示）

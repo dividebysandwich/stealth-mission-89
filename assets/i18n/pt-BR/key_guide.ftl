@@ -13,6 +13,7 @@ kg-vr-left-stick = STICK_ESQUERDO
 kg-vr-stick = STICK
     .desc = Rolar esta lista (dedo na prancheta de perna)
 kg-gun-target = Canhão
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = APONTAR
     .desc = Tooltip de um comando do cockpit (menu: TOOLTIPS)

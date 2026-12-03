@@ -10,6 +10,7 @@ kg-vr-left-stick = STICK_GAUCHE
 kg-vr-stick = STICK
     .desc = Faire défiler cette liste (doigt sur la planchette)
 kg-gun-target = Canon
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = SOURIS
 kg-mouse-point = POINTER
     .desc = Tooltip d'une commande du cockpit (menu : TOOLTIPS)

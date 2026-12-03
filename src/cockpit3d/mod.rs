@@ -30,6 +30,7 @@ mod instruments;
 pub mod layout;
 pub mod levers;
 mod model;
+pub mod physical;
 mod occlusion;
 mod pick;
 pub mod scene;
@@ -86,11 +87,13 @@ impl Plugin for Cockpit3dPlugin {
         )
         .init_resource::<Hands>()
         .init_resource::<NightShare>()
+        .init_resource::<physical::ExternalScreens>()
         .init_resource::<ConsolePanel>()
         .init_resource::<levers::CockpitAnchors>()
         .init_resource::<pick::Shapes>()
         .init_resource::<tooltips::TipAnchor>()
         .add_message::<PressControl>()
+        .add_message::<physical::PanelOsb>()
         .add_message::<ConsoleButton>()
         .add_message::<ScreenClick>()
         .add_message::<ScreenDrag>()
@@ -143,7 +146,8 @@ impl Plugin for Cockpit3dPlugin {
             ((mouse_look, controls::interact, levers::grab_levers)
                 .chain()
                 .after(crate::input::InputSystemsSet)
-                .after(HandsUpdate),)
+                .after(HandsUpdate),
+                physical::press.after(crate::input::InputSystemsSet))
                 .run_if(in_state(AppState::Flight)),
         )
         .add_systems(
@@ -154,6 +158,7 @@ impl Plugin for Cockpit3dPlugin {
                 hud_glass::recolour,
                 hud_brightness,
                 displays::update_displays,
+                physical::publish.after(displays::update_displays),
                 controls::animate,
                 instruments::animate,
                 levers::animate_levers,
@@ -165,7 +170,7 @@ impl Plugin for Cockpit3dPlugin {
                 .before(TransformSystems::Propagate)
                 .run_if(in_state(AppState::Flight)),
         )
-        .add_systems(OnExit(AppState::Flight), release_cursor)
+        .add_systems(OnExit(AppState::Flight), (release_cursor, physical::clear))
         // The menu's scene cockpits: their lamps, buttons and labels (the scenes draw their
         // screens over it after).
         .add_systems(

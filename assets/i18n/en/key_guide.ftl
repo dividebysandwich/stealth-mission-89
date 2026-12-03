@@ -12,6 +12,7 @@ kg-vr-left-stick = LEFT_STICK
 kg-vr-stick = STICK
     .desc = Scroll this list (finger on the kneeboard)
 kg-gun-target = Gun
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = POINT
     .desc = Tooltip of a cockpit control (menu: TOOLTIPS)

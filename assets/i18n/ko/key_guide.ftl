@@ -12,6 +12,7 @@ kg-vr-left-stick = 왼쪽_스틱
 kg-vr-stick = 스틱
     .desc = 이 목록 스크롤 (손가락을 니보드에 대고)
 kg-gun-target = 기관포
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = 마우스
 kg-mouse-point = 가리키기
     .desc = 조종석 조작부의 툴팁 (메뉴: 툴팁)

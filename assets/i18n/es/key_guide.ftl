@@ -13,6 +13,7 @@ kg-vr-left-stick = STICK_IZQUIERDO
 kg-vr-stick = STICK
     .desc = Desplazar esta lista (dedo sobre la tablilla)
 kg-gun-target = Cañón
+kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = RATÓN
 kg-mouse-point = SEÑALAR
     .desc = Tooltip de un mando de la cabina (menú: TOOLTIPS)

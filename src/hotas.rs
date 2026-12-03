@@ -150,11 +150,28 @@ impl AxisControl {
     }
 }
 
-/// What a device button does: the held gun trigger or a discrete action.
+/// A bezel button binding's name: "MFD2 OSB 7" (the gun's and the actions' come from
+/// `kg-gun-target` and `action_name`).
+pub fn target_name(t: ButtonTarget) -> String {
+    match t {
+        ButtonTarget::Gun => stealth_i18n::t!("kg-gun-target").to_string(),
+        ButtonTarget::Action(a) => action_name(a),
+        ButtonTarget::Osb(panel, n) => {
+            stealth_i18n::t!("kg-osb-target", mfd = panel as u32 + 1, osb = n as u32).to_string()
+        }
+    }
+}
+
+/// What a device button does: the held gun trigger, a discrete action or an MFD panel's bezel
+/// button.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ButtonTarget {
     Gun,
     Action(Action),
+    /// A bezel button of one of the player's own MFD panels: the panel (0..4, MFD1..MFD4, where
+    /// it is mounted: `cockpit3d::physical`) and the button (1..=20, numbered clockwise from the
+    /// top left one like the real ones).
+    Osb(u8, u8),
 }
 
 /// A device input usable as a button: a real button, or an axis (hat, slider) pushed past half
@@ -1537,6 +1554,12 @@ pub fn hold_button(
     let a = match target {
         ButtonTarget::Gun => {
             controls.gun |= now;
+            return;
+        }
+        ButtonTarget::Osb(panel, n) => {
+            if pressed && !console {
+                controls.osb.push((panel, n));
+            }
             return;
         }
         ButtonTarget::Action(a) => a,
