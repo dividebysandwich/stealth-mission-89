@@ -140,6 +140,9 @@ pub struct Combat {
     pub ground_shots: Vec<GroundShotFx>,
     /// The CBU-105s' events this frame (drawn by `sfw`).
     pub sfw_fx: Vec<SimEvent>,
+    /// Sounds made somewhere this frame: id, priority, where (Bevy world); heard when the
+    /// sound gets to the ear (`sound::sounds_from_afar`).
+    pub sounds_at: Vec<(u8, u8, bevy::math::DVec3)>,
     /// The JP233s' submunitions going off this frame (drawn by `jp233`).
     pub jp233_fx: Vec<SimEvent>,
     /// The rockets' launches and bursts this frame (drawn by `rockets`).
@@ -547,6 +550,7 @@ fn start_combat(
         round_impacts: Vec::new(),
         ground_shots: Vec::new(),
         sfw_fx: Vec::new(),
+        sounds_at: Vec::new(),
         jp233_fx: Vec::new(),
         rocket_fx: Vec::new(),
         wing_replies: Vec::new(),
@@ -1192,6 +1196,7 @@ pub const BURN_THROUGH_PCT: i32 = 35;
 fn log_event(data: &SimData, e: &SimEvent, t: f32) {
     match e {
         SimEvent::Sound { .. }
+        | SimEvent::SoundAt { .. }
         | SimEvent::Rwr(_)
         | SimEvent::Log(_)
         | SimEvent::CancelTimeAccel
@@ -2975,6 +2980,10 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::DamageFlash => fx.flash.0 = 1,
         SimEvent::Sound { id, priority } => {
             fx.sounds.write(crate::sound::PlaySound { id, priority });
+        }
+        SimEvent::SoundAt { id, priority, wx, wy, alt } => {
+            let at = crate::sim_render::map_point(wx as f64 / 32.0, wy as f64 / 32.0, alt as f64);
+            combat.sounds_at.push((id, priority, at));
         }
         SimEvent::Rwr(tone) => {
             fx.sounds

@@ -38,10 +38,14 @@ fn mission(d: &Data, theater: usize, seed: u16, opponents: u8) -> Mission {
 }
 
 /// An event as text, without the fields added for several pilots (`by`, the launcher's pilot),
-/// a HUD message in English as it was written before the translations.
+/// a HUD message in English as it was written before the translations, a sound made somewhere
+/// (`SoundAt`) as the classic sound.
 fn event_text(e: &SimEvent) -> String {
     if let SimEvent::Message(t) = e {
         return format!("Message({:?})", t.tr_in(stealth_i18n::Language::En));
+    }
+    if let SimEvent::SoundAt { id, priority, .. } = e {
+        return format!("{:?}", SimEvent::Sound { id: *id, priority: *priority });
     }
     format!("{e:?}")
         .replace(", by: None", "")

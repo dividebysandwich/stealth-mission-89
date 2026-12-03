@@ -913,6 +913,12 @@ impl Sim {
         self.emit(SimEvent::Sound { id, priority });
     }
 
+    /// A sound made at world point (wx, wy) (map << 5, y growing south), `alt` altitude units
+    /// up.
+    pub(crate) fn sound_at(&mut self, id: u8, priority: u8, (wx, wy, alt): (i32, i32, i32)) {
+        self.emit(SimEvent::SoundAt { id, priority, wx, wy, alt });
+    }
+
     /// Append an event to the debrief log.
     pub(crate) fn log_event(&mut self, kind: i32, arg: i32) {
         let e = LogEvent {
@@ -1232,7 +1238,12 @@ impl Sim {
         if !self.mirror && self.crews().iter().any(|c| c.gunner.is_some()) {
             let shared: Vec<PilotEvent> = out
                 .iter()
-                .filter(|e| matches!(e.event, SimEvent::Sound { .. } | SimEvent::Rwr(_)))
+                .filter(|e| {
+                    matches!(
+                        e.event,
+                        SimEvent::Sound { .. } | SimEvent::SoundAt { .. } | SimEvent::Rwr(_)
+                    )
+                })
                 .filter(|e| !self.pilot_ref(e.pilot as usize).seahawk)
                 .filter_map(|e| {
                     let g = self.gunner_of(e.pilot).filter(|&g| g != e.pilot)?;
