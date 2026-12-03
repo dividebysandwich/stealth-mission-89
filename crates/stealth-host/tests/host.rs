@@ -1504,3 +1504,31 @@ fn air_defence_goes_offline_without_power_and_fuel() {
     assert_eq!(sim.objects()[site.object as usize].flags & offline, 0);
     assert!(cut.iter().all(|&k| !sim.units()[k].offline()));
 }
+
+/// The frag mode's view of the simulation (a coop client's, without the host) tags the strategic
+/// facilities' buildings as the host does: the same unit for each facility, and no other.
+#[test]
+fn a_client_tags_the_facility_buildings_as_the_host_does() {
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let view = stealth_host::glue::campaign_view(&host.state, &sim);
+    let tagged = view.units.iter().filter(|u| u.facility.is_some()).count();
+    assert_eq!(tagged, host.state.facilities.len());
+    for f in &host.state.facilities {
+        let k = host.facility_unit(f.id).unwrap();
+        assert_eq!(view.units[k].facility, Some(f.id));
+    }
+    // An interdiction frag may go for the enemy's facilities in reach with it; the untagged
+    // view has none (the buildings are not known for what they are).
+    let facilities = |view: &stealth_campaign::WorldView| {
+        let kind = stealth_campaign::MissionKind::Interdiction;
+        let all = host.state.frag_candidates(kind, view);
+        all.iter().filter(|(t, ..)| matches!(t, stealth_campaign::FragTarget::Facility(_))).count()
+    };
+    assert!(facilities(&view) > 0);
+    assert_eq!(facilities(&stealth_host::glue::world_view(&sim)), 0);
+}

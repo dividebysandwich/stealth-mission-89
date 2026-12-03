@@ -137,6 +137,23 @@ pub fn world_view(sim: &Sim) -> WorldView {
     WorldView { units: aaa, flights, players }
 }
 
+/// The simulation's ground units as the campaign sees them: `world_view`, with each strategic
+/// facility's building tagged with its facility, as `Host::tag_facilities` does. A building
+/// stands exactly where its facility is, so this works without the host (a coop client's frag
+/// mode). Without the tags, the campaign takes the buildings for guns.
+pub fn campaign_view(state: &CampaignState, sim: &Sim) -> WorldView {
+    let mut view = world_view(sim);
+    for (k, u) in sim.units().iter().enumerate() {
+        if !u.kind.structure() {
+            continue;
+        }
+        if let Some(f) = state.facilities.iter().find(|f| (f.x, f.y) == (u.x, u.y)) {
+            view.units[k].facility = Some(f.id);
+        }
+    }
+    view
+}
+
 /// Enemy SAM sites a friendly aircraft detects now: their radar painted a player (his RWR)
 /// or they fire at friendly aircraft, or a friendly aircraft is within their radar's range and
 /// above its horizon (its RWR picks the radar up), or a drone of a command center found it
