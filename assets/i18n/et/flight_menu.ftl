@@ -104,6 +104,7 @@ fm-volume-atc = ATC HÄÄL
 fm-volume-music = MUUSIKA
 fm-radio-ducking = RAADIO SUMMUTUS
 fm-tracking-mouse = HIIREGA VAATAMINE JÄLGIMISEL
+fm-tracking-level = HORISONTAALNE VAADE JÄLGIMISEL
 fm-effect-pixelize = PIKSELDAMINE
 fm-effect-sharp-hud = ILMA HUD-ITA
 fm-effect-sharp-cockpit = ILMA KOKPITITA

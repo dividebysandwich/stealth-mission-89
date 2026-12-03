@@ -355,6 +355,10 @@ options-tracking-mouse = 追踪时鼠标视角
     .facts =
         开：鼠标右键仍可旋转和缩放座舱视角
         关：追踪器发送期间，鼠标右键在座舱中不起作用
+options-tracking-level = 追踪时水平视角
+    .facts =
+        开：追踪器发送期间，座舱前视角与地平线保持水平
+        关：前视角保持向下倾斜，对准仪表板
 options-atc = 空中交通管制
     .facts =
         友军机场的塔台、进近和 GCA 无线电呼叫

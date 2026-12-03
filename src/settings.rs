@@ -123,6 +123,9 @@ pub struct Settings {
     /// The right mouse button still looks around and zooms in the cockpit while a head tracker
     /// sends (on by default).
     pub tracking_mouse_look: bool,
+    /// The 2D forward cockpit view looks level with the horizon while a head tracker sends,
+    /// without the usual tilt down to the panel (on by default, `--tracking-tilt` turns it off).
+    pub tracking_level_view: bool,
     /// `--vr-cockpit-scale <percent>`: size of the cockpit (and the world) in the headset,
     /// 100% = the flown aircraft's `AircraftSpec::vr_scale`.
     pub vr_cockpit_scale: f32,
@@ -515,6 +518,7 @@ impl Settings {
             air_defence: has("--air-defence"),
             head_tracking: has("--head-tracking"),
             tracking_mouse_look: true,
+            tracking_level_view: !has("--tracking-tilt"),
             vr_cockpit_scale: get(&a, "--vr-cockpit-scale")
                 .and_then(|s| s.parse::<f32>().ok())
                 .map_or(DEFAULT_VR_COCKPIT_SCALE, |p| {

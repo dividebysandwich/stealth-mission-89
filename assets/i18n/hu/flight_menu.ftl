@@ -104,6 +104,7 @@ fm-volume-atc = ATC HANG
 fm-volume-music = ZENE
 fm-radio-ducking = RÁDIÓ ALATTI HALKÍTÁS
 fm-tracking-mouse = EGÉRREL NÉZELŐDÉS KÖVETÉSKOR
+fm-tracking-level = VÍZSZINTES NÉZET KÖVETÉSKOR
 fm-effect-pixelize = PIXELESÍTÉS
 fm-effect-sharp-hud = HUD NÉLKÜL
 fm-effect-sharp-cockpit = PILÓTAFÜLKE NÉLKÜL

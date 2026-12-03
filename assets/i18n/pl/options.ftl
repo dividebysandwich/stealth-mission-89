@@ -357,6 +357,10 @@ options-tracking-mouse = Rozglądanie myszą przy trackingu
     .facts =
         Włączone: prawy przycisk myszy nadal obraca i przybliża widok kokpitu
         Wyłączone: gdy tracker nadaje, prawy przycisk myszy nic nie robi w kokpicie
+options-tracking-level = Poziomy widok przy trackingu
+    .facts =
+        Włączone: gdy tracker nadaje, widok z kokpitu do przodu patrzy poziomo na horyzont
+        Wyłączone: widok do przodu pozostaje pochylony w dół ku tablicy przyrządów
 options-atc = Kontrola ruchu lotniczego
     .facts =
         Komunikaty radiowe wieży, podejścia i GCA na lotniskach sojuszniczych

@@ -104,6 +104,7 @@ fm-volume-atc = ATC 음성
 fm-volume-music = 음악
 fm-radio-ducking = 무선 시 음량 낮춤
 fm-tracking-mouse = 트래킹 중 마우스 시점
+fm-tracking-level = 트래킹 중 수평 시점
 fm-effect-pixelize = 픽셀화
 fm-effect-sharp-hud = HUD 제외
 fm-effect-sharp-cockpit = 조종석 제외

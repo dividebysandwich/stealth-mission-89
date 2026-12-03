@@ -73,6 +73,17 @@ pub struct RigSystems;
 /// Desktop forward cockpit view tilts down slightly so the lower panel stays in view (radians).
 const COCKPIT_DOWN_PITCH: f32 = -0.1;
 
+/// The desktop forward cockpit view's pitch (radians): tilted down to the panel, or level with
+/// the horizon while a head tracker sends and `Settings::tracking_level_view` is on (the
+/// player looks down at the panel with their own head).
+fn forward_pitch(settings: &crate::settings::Settings, track: &crate::headtrack::HeadTrack) -> f32 {
+    if settings.head_tracking && settings.tracking_level_view && track.source.is_some() {
+        0.0
+    } else {
+        COCKPIT_DOWN_PITCH + settings.desk_pitch()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
     #[default]
@@ -1017,11 +1028,8 @@ fn update_rig(
     match state.view {
         View::Cockpit | View::LookLeft | View::LookRight | View::LookRear => {
             // Looks are head turns in the cockpit (in VR the headset turns).
-            let base_pitch = if state.view == View::Cockpit {
-                COCKPIT_DOWN_PITCH + settings.desk_pitch()
-            } else {
-                0.0
-            };
+            let base_pitch =
+                if state.view == View::Cockpit { forward_pitch(&settings, &track) } else { 0.0 };
             let (y, p) = if settings.vr {
                 (0.0, 0.0)
             } else if state.padlock && state.view == View::Cockpit {
@@ -1154,9 +1162,11 @@ fn aim_padlock(
     aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
     theater: Option<Res<crate::world::Theater>>,
     time: Res<Time<Real>>,
+    track: Res<crate::headtrack::HeadTrack>,
 ) {
+    let ahead = forward_pitch(&settings, &track);
     if !state.padlock || state.view != View::Cockpit {
-        *aim = PadlockAim { yaw: 0.0, pitch: COCKPIT_DOWN_PITCH + settings.desk_pitch() };
+        *aim = PadlockAim { yaw: 0.0, pitch: ahead };
         return;
     }
     let Ok((a, pos)) = aircraft.single() else { return };
@@ -1185,7 +1195,7 @@ fn aim_padlock(
                 local.y.atan2(local.x.hypot(local.z)).clamp(PADLOCK_PITCH.0, PADLOCK_PITCH.1);
             (yaw, pitch)
         }
-        None => (0.0, COCKPIT_DOWN_PITCH + settings.desk_pitch()),
+        None => (0.0, ahead),
     };
     let k = 1.0 - (-PADLOCK_RATE * time.delta_secs()).exp();
     aim.yaw += (yaw - aim.yaw) * k;

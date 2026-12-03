@@ -217,6 +217,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
         Tab::Controls => {
             s.head_tracking = d.head_tracking;
             s.tracking_mouse_look = d.tracking_mouse_look;
+            s.tracking_level_view = d.tracking_level_view;
         }
     }
 }
@@ -887,6 +888,13 @@ fn control_options(
             egui::Checkbox::new(&mut s.tracking_mouse_look, t!("options-tracking-mouse")),
         ),
         t_lines!("options-tracking-mouse.facts"),
+    );
+    facts(
+        ui.add_enabled(
+            s.head_tracking && !s.vr,
+            egui::Checkbox::new(&mut s.tracking_level_view, t!("options-tracking-level")),
+        ),
+        t_lines!("options-tracking-level.facts"),
     );
     if s.head_tracking && !s.vr {
         match head {

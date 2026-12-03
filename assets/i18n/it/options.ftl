@@ -357,6 +357,10 @@ options-tracking-mouse = Vista con mouse durante il tracking
     .facts =
         Attivo: il tasto destro del mouse continua a ruotare e ingrandire la vista della cabina
         Disattivo: finché il tracker trasmette, il tasto destro del mouse non fa nulla in cabina
+options-tracking-level = Vista orizzontale durante il tracking
+    .facts =
+        Attivo: finché il tracker trasmette, la vista frontale della cabina guarda in orizzontale
+        Disattivo: la vista frontale resta inclinata verso il cruscotto
 options-atc = Controllo del traffico aereo
     .facts =
         Chiamate radio di torre, avvicinamento e GCA negli aeroporti amici

@@ -104,6 +104,7 @@ fm-volume-atc = ATC-ÄÄNI
 fm-volume-music = MUSIIKKI
 fm-radio-ducking = RADION VAIMENNUS
 fm-tracking-mouse = HIIRELLÄ KATSELU SEURANNASSA
+fm-tracking-level = VAAKASUORA NÄKYMÄ SEURANNASSA
 fm-effect-pixelize = PIKSELÖINTI
 fm-effect-sharp-hud = ILMAN HUD:IA
 fm-effect-sharp-cockpit = ILMAN OHJAAMOA

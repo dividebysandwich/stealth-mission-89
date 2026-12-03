@@ -104,6 +104,7 @@ fm-volume-atc = VOCE ATC
 fm-volume-music = MUZICĂ
 fm-radio-ducking = ATENUARE LA RADIO
 fm-tracking-mouse = PRIVIRE CU MOUSE-UL LA TRACKING
+fm-tracking-level = VEDERE ORIZONTALĂ LA TRACKING
 fm-effect-pixelize = PIXELARE
 fm-effect-sharp-hud = FĂRĂ HUD
 fm-effect-sharp-cockpit = FĂRĂ CABINĂ

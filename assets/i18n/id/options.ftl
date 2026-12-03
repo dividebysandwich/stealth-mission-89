@@ -357,6 +357,10 @@ options-tracking-mouse = Melihat dengan mouse saat tracking
     .facts =
         Nyala: tombol kanan mouse tetap memutar dan memperbesar tampilan kokpit
         Mati: selama tracker mengirim, tombol kanan mouse tidak melakukan apa pun di kokpit
+options-tracking-level = Tampilan datar saat tracking
+    .facts =
+        Nyala: selama tracker mengirim, tampilan depan kokpit lurus sejajar cakrawala
+        Mati: tampilan depan tetap miring ke bawah ke panel instrumen
 options-atc = Pengendalian lalu lintas udara
     .facts =
         Panggilan radio menara, pendekatan, dan GCA di lapangan terbang kawan

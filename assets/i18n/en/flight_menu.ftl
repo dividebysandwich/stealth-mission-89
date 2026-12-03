@@ -66,6 +66,7 @@ fm-rwr-tones = RWR TONES
 fm-low-pass = ENGINE LOW-PASS
 fm-head-tracking = HEAD TRACKING
 fm-tracking-mouse = TRACKER MOUSE LOOK
+fm-tracking-level = TRACKER LEVEL VIEW
 fm-bindings = KEYS AND JOYSTICK
 fm-game-note = FLIGHT MODEL, TACVIEW: MAIN MENU OPTIONS
 fm-no-match = NO MATCH

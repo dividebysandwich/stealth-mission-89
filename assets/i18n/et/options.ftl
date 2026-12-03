@@ -357,6 +357,10 @@ options-tracking-mouse = Hiirega vaatamine jälgimisel
     .facts =
         Sees: parem hiirenupp pöörab ja suumib endiselt kabiinivaadet
         Väljas: kuni jälgija saadab, ei tee parem hiirenupp kabiinis midagi
+options-tracking-level = Horisontaalne vaade jälgimisel
+    .facts =
+        Sees: kuni jälgija saadab, vaatab kabiini eesvaade horisondiga tasa
+        Väljas: eesvaade jääb armatuurlaua poole alla kallutatuks
 options-atc = Lennuliikluse juhtimine
     .facts =
         Torni, lähenemise ja GCA raadiokutsed sõbralikel lennuväljadel

@@ -357,6 +357,10 @@ options-tracking-mouse = Olhar com o mouse no tracking
     .facts =
         Ligado: o botão direito do mouse ainda gira e dá zoom na vista da cabine
         Desligado: enquanto o tracker envia, o botão direito do mouse não faz nada na cabine
+options-tracking-level = Vista nivelada no tracking
+    .facts =
+        Ligado: enquanto o tracker envia, a vista frontal da cabine fica nivelada com o horizonte
+        Desligado: a vista frontal continua inclinada para o painel de instrumentos
 options-atc = Controle de tráfego aéreo
     .facts =
         Chamadas de rádio de torre, aproximação e GCA nos aeródromos aliados

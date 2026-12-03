@@ -104,6 +104,7 @@ fm-volume-atc = ГЛАС НА ATC
 fm-volume-music = МУЗИКА
 fm-radio-ducking = ПРИГЛУШАВАНЕ ПРИ РАДИО
 fm-tracking-mouse = ОГЛЕД С МИШКАТА ПРИ ТРАКИНГ
+fm-tracking-level = ХОРИЗОНТАЛЕН ИЗГЛЕД ПРИ ТРАКИНГ
 fm-effect-pixelize = ПИКСЕЛИЗАЦИЯ
 fm-effect-sharp-hud = БЕЗ HUD
 fm-effect-sharp-cockpit = БЕЗ ПИЛОТСКАТА КАБИНА

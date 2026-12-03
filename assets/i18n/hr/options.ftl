@@ -357,6 +357,10 @@ options-tracking-mouse = Pogled mišem pri praćenju
     .facts =
         Uklj.: desna tipka miša i dalje okreće i zumira pogled iz kabine
         Isklj.: dok tracker šalje, desna tipka miša u kabini ne radi ništa
+options-tracking-level = Vodoravni pogled pri praćenju
+    .facts =
+        Uklj.: dok tracker šalje, pogled iz kabine naprijed gleda vodoravno s horizontom
+        Isklj.: pogled naprijed ostaje nagnut prema ploči s instrumentima
 options-atc = Kontrola zračnog prometa
     .facts =
         Radijski pozivi tornja, prilaza i GCA-a na savezničkim zračnim lukama

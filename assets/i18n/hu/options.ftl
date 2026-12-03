@@ -357,6 +357,10 @@ options-tracking-mouse = Egérrel nézelődés követéskor
     .facts =
         Be: a jobb egérgomb továbbra is forgatja és nagyítja a pilótafülke nézetét
         Ki: amíg a követő küld, a jobb egérgomb nem csinál semmit a pilótafülkében
+options-tracking-level = Vízszintes nézet követéskor
+    .facts =
+        Be: amíg a követő küld, a pilótafülke előre nézete vízszintesen a horizontra néz
+        Ki: az előre nézet lefelé, a műszerfal felé döntve marad
 options-atc = Légiforgalmi irányítás
     .facts =
         Torony-, megközelítési és GCA rádióhívások a baráti repülőtereken

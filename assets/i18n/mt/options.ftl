@@ -357,6 +357,10 @@ options-tracking-mouse = Ħarsa bil-fejra fit-tracking
     .facts =
         Mixgħul: il-buttuna tal-lemin tal-ġurdien xorta ddur u tagħmel zoom tal-veduta tal-kokpit
         Maqful: sakemm it-tracker jibgħat, il-buttuna tal-lemin tal-ġurdien ma tagħmel xejn fil-kokpit
+options-tracking-level = Veduta livellata fit-tracking
+    .facts =
+        Mixgħul: sakemm it-tracker jibgħat, il-veduta 'l quddiem tal-kokpit tħares livellata mal-orizzont
+        Maqful: il-veduta 'l quddiem tibqa' mxaqilba 'l isfel lejn il-pannell tal-istrumenti
 options-atc = Kontroll tat-traffiku tal-ajru
     .facts =
         Telefonati tar-radju tat-torri, tal-approċċ u tal-GCA fl-ajrudromi alleati

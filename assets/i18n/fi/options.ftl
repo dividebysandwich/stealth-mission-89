@@ -357,6 +357,10 @@ options-tracking-mouse = Hiirellä katselu seurannassa
     .facts =
         Päällä: hiiren oikea painike kääntää ja zoomaa edelleen ohjaamonäkymää
         Pois: kun seurain lähettää, hiiren oikea painike ei tee mitään ohjaamossa
+options-tracking-level = Vaakasuora näkymä seurannassa
+    .facts =
+        Päällä: kun seurain lähettää, ohjaamon etunäkymä katsoo vaakasuoraan horisonttiin
+        Pois: etunäkymä pysyy kallistettuna alas mittaritauluun
 options-atc = Ilmaliikenteen ohjaus
     .facts =
         Tornin, lähestymisen ja GCA:n radiokutsut ystävällisillä lentokentillä

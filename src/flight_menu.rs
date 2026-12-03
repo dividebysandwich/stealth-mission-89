@@ -354,7 +354,9 @@ impl Page {
                 LowPass,
                 Back,
             ],
-            Page::Controls => &[HeadTracking, TrackingMouse, Bindings, KeyGuide, Back],
+            Page::Controls => {
+                &[HeadTracking, TrackingMouse, TrackingLevel, Bindings, KeyGuide, Back]
+            }
         }
     }
 
@@ -500,6 +502,8 @@ enum Item {
     HeadTracking,
     /// The right mouse button's look and zoom while a head tracker sends.
     TrackingMouse,
+    /// The forward cockpit view level with the horizon while a head tracker sends.
+    TrackingLevel,
     /// The key and joystick bindings dialog (`input_dialog.rs`).
     Bindings,
 }
@@ -574,6 +578,7 @@ impl Item {
             Item::LowPass => "fm-low-pass",
             Item::HeadTracking => "fm-head-tracking",
             Item::TrackingMouse => "fm-tracking-mouse",
+            Item::TrackingLevel => "fm-tracking-level",
             Item::Bindings => "fm-bindings",
             Item::Open(_) | Item::Effect(_) | Item::Clouds => unreachable!(),
         })
@@ -621,6 +626,7 @@ impl Item {
             Item::LowPass => on(s.engine_low_pass),
             Item::HeadTracking => on(s.head_tracking),
             Item::TrackingMouse => on(s.tracking_mouse_look),
+            Item::TrackingLevel => on(s.tracking_level_view),
             // The pages get a chevron instead (`draw`).
             Item::Open(_)
             | Item::KeyGuide
@@ -672,7 +678,9 @@ impl Item {
             Item::Cockpit => s.aircraft.spec().cockpits.len() > 1,
             Item::SunMoon => !s.continuous_time,
             Item::HeadTracking => !s.vr && !cfg!(target_arch = "wasm32"),
-            Item::TrackingMouse => s.head_tracking && !s.vr && !cfg!(target_arch = "wasm32"),
+            Item::TrackingMouse | Item::TrackingLevel => {
+                s.head_tracking && !s.vr && !cfg!(target_arch = "wasm32")
+            }
             Item::Msaa => !crate::WEBGL2 && !crate::palette::pixelized(s),
             Item::Effect(e) if e.pixel_part() => crate::palette::pixelized(s),
             Item::Effect(e) if e.needs(s).is_some() => false,
@@ -1627,6 +1635,7 @@ fn navigate(
         }
         Item::HeadTracking => s.head_tracking = !s.head_tracking,
         Item::TrackingMouse => s.tracking_mouse_look = !s.tracking_mouse_look,
+        Item::TrackingLevel => s.tracking_level_view = !s.tracking_level_view,
         Item::Bindings => {
             menu.bindings = true;
             dialog.open = true;

@@ -357,6 +357,10 @@ options-tracking-mouse = Privire cu mouse-ul la tracking
     .facts =
         Activat: butonul drept al mouse-ului tot rotește și mărește vederea din cabină
         Dezactivat: cât timp trackerul transmite, butonul drept al mouse-ului nu face nimic în cabină
+options-tracking-level = Vedere orizontală la tracking
+    .facts =
+        Activat: cât timp trackerul transmite, vederea înainte din cabină privește orizontal spre orizont
+        Dezactivat: vederea înainte rămâne înclinată în jos spre panoul de bord
 options-atc = Controlul traficului aerian
     .facts =
         Apeluri radio ale turnului, apropierii și GCA pe aerodromurile aliate

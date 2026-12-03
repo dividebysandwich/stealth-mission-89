@@ -357,6 +357,10 @@ options-tracking-mouse = Pogled z miško pri sledenju
     .facts =
         Vkl.: desna tipka miške še vedno vrti in približuje pogled iz kabine
         Izkl.: dokler sledilnik pošilja, desna tipka miške v kabini ne naredi nič
+options-tracking-level = Vodoraven pogled pri sledenju
+    .facts =
+        Vkl.: dokler sledilnik pošilja, pogled iz kabine naprej gleda vodoravno z obzorjem
+        Izkl.: pogled naprej ostane nagnjen navzdol proti instrumentni plošči
 options-atc = Kontrola zračnega prometa
     .facts =
         Radijski klici stolpa, približevanja in GCA na zavezniških letališčih

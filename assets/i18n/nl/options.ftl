@@ -357,6 +357,10 @@ options-tracking-mouse = Muisblik bij tracking
     .facts =
         Aan: de rechtermuisknop draait en zoomt de cockpitweergave nog steeds
         Uit: zolang de tracker zendt, doet de rechtermuisknop niets in de cockpit
+options-tracking-level = Horizontale blik bij tracking
+    .facts =
+        Aan: zolang de tracker zendt, kijkt de cockpitweergave vooruit horizontaal naar de horizon
+        Uit: de blik vooruit blijft omlaag gekanteld naar het instrumentenpaneel
 options-atc = Luchtverkeersleiding
     .facts =
         Radio-oproepen van toren, nadering en GCA op de eigen vliegvelden

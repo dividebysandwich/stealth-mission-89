@@ -357,6 +357,10 @@ options-tracking-mouse = Skatīšanās ar peli sekošanas laikā
     .facts =
         Ieslēgts: peles labā poga joprojām griež un tuvina kabīnes skatu
         Izslēgts: kamēr izsekotājs raida, peles labā poga kabīnē neko nedara
+options-tracking-level = Horizontāls skats sekošanas laikā
+    .facts =
+        Ieslēgts: kamēr izsekotājs raida, kabīnes skats uz priekšu ir līdzens ar horizontu
+        Izslēgts: skats uz priekšu paliek noliekts uz leju pret instrumentu paneli
 options-atc = Gaisa satiksmes vadība
     .facts =
         Torņa, tuvošanās un GCA radio izsaukumi draudzīgajos lidlaukos

@@ -357,6 +357,10 @@ options-tracking-mouse = Pohľad myšou pri trackingu
     .facts =
         Zap.: pravé tlačidlo myši stále otáča a približuje pohľad z kabíny
         Vyp.: kým tracker vysiela, pravé tlačidlo myši v kabíne nič nerobí
+options-tracking-level = Vodorovný pohľad pri trackingu
+    .facts =
+        Zap.: kým tracker vysiela, pohľad z kabíny dopredu mieri vodorovne s horizontom
+        Vyp.: pohľad dopredu zostáva sklonený nadol k prístrojovej doske
 options-atc = Riadenie letovej prevádzky
     .facts =
         Rádiové výzvy veže, priblíženia a GCA na spojeneckých letiskách

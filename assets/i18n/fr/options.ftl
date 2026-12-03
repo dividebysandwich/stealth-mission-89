@@ -363,6 +363,10 @@ options-tracking-mouse = Vue souris pendant le tracking
     .facts =
         Activé : le bouton droit de la souris tourne et zoome toujours la vue du cockpit
         Désactivé : tant que le tracker émet, le bouton droit de la souris ne fait rien dans le cockpit
+options-tracking-level = Vue horizontale pendant le tracking
+    .facts =
+        Activé : tant que le tracker émet, la vue avant du cockpit regarde à l'horizontale
+        Désactivé : la vue avant reste inclinée vers le tableau de bord
 options-atc = Contrôle aérien
     .facts =
         Appels radio de la tour, de l'approche et du GCA sur les aérodromes amis

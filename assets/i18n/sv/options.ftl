@@ -357,6 +357,10 @@ options-tracking-mouse = Musblick vid tracking
     .facts =
         På: höger musknapp vrider och zoomar fortfarande cockpitvyn
         Av: medan trackern sänder gör höger musknapp ingenting i cockpiten
+options-tracking-level = Vågrät blick vid tracking
+    .facts =
+        På: medan trackern sänder ser cockpitvyn framåt vågrätt mot horisonten
+        Av: vyn framåt förblir nedåtlutad mot instrumentpanelen
 options-atc = Flygledning
     .facts =
         Radioanrop från tornet, inflygningen och GCA på de vänliga flygfälten

@@ -104,6 +104,7 @@ fm-volume-atc = VOZ DO ATC
 fm-volume-music = MÚSICA
 fm-radio-ducking = ABAIXAR NO RÁDIO
 fm-tracking-mouse = OLHAR COM O MOUSE NO TRACKING
+fm-tracking-level = VISTA NIVELADA NO TRACKING
 fm-effect-pixelize = PIXELIZAÇÃO
 fm-effect-sharp-hud = SEM HUD
 fm-effect-sharp-cockpit = SEM COCKPIT

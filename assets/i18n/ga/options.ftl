@@ -357,6 +357,10 @@ options-tracking-mouse = Breathnú leis an luchóg i rianú
     .facts =
         Air: casann agus súmálann cnaipe deas na luchóige radharc na cábáin fós
         As: fad a sheolann an rianaitheoir, ní dhéanann cnaipe deas na luchóige tada sa chábán
+options-tracking-level = Radharc cothrom i rianú
+    .facts =
+        Air: fad a sheolann an rianaitheoir, féachann radharc tosaigh na cábáin cothrom leis an léaslíne
+        As: fanann an radharc tosaigh claonta síos chuig an bpainéal ionstraimí
 options-atc = Rialú tráchta aeir
     .facts =
         Glaonna raidió an túir, na gcóngaracha agus GCA ag aerpháirceanna cairdiúla

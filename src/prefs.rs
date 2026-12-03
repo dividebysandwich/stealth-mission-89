@@ -74,6 +74,7 @@ pub struct Prefs {
     pub air_defence: bool,
     pub head_tracking: bool,
     pub tracking_mouse_look: bool,
+    pub tracking_level_view: bool,
     pub modern_shading: bool,
     pub msaa: bool,
     pub shadows: bool,
@@ -187,6 +188,7 @@ impl Default for Prefs {
             air_defence: true,
             head_tracking: false,
             tracking_mouse_look: true,
+            tracking_level_view: true,
             // New players: modern shaders and time of day; classic shadows and lighting;
             // modern cockpit, HUD, avionics and flight model.
             modern_shading: true,
@@ -326,6 +328,7 @@ impl Prefs {
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
             tracking_mouse_look: s.tracking_mouse_look,
+            tracking_level_view: s.tracking_level_view,
             modern_shading: s.modern_shading,
             msaa: s.msaa,
             shadows: s.shadows,
@@ -431,6 +434,7 @@ impl Prefs {
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
         s.tracking_mouse_look = self.tracking_mouse_look;
+        s.tracking_level_view &= self.tracking_level_view;
         s.modern_shading |= self.modern_shading;
         s.msaa &= self.msaa;
         s.shadows |= self.shadows;
@@ -558,6 +562,7 @@ impl Prefs {
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
+        self.tracking_level_view = s.tracking_level_view;
         self.master_volume = s.master_volume;
         self.engine_volume = s.engine_volume;
         self.effects_volume = s.effects_volume;

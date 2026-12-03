@@ -219,6 +219,10 @@ options-tracking-mouse = Mouse look while tracking
     .facts =
         On: the right mouse button still turns and zooms the cockpit view
         Off: while the tracker sends, the right mouse button does nothing in the cockpit
+options-tracking-level = Level view while tracking
+    .facts =
+        On: while the tracker sends, the forward cockpit view looks level with the horizon
+        Off: the forward view stays tilted down to the instrument panel
 options-head-tracking = Head/Eye Tracking
     .facts =
         Your head turns and moves the view in the cockpit (desktop; in VR the headset does)

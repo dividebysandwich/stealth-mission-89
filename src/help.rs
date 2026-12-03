@@ -90,6 +90,7 @@ Cockpit and graphics
                                default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
                                sharp-gauges)
   --head-tracking              head/eye tracking through OpenTrack (FreeTrack or UDP 4242)
+  --tracking-tilt              keep the forward view's tilt down to the panel while tracking
   --vr-cockpit-scale <percent> cockpit size in VR
   --seat-height <cm>           eye higher (or lower) in the cockpit
   --window-size <WxH>          window size

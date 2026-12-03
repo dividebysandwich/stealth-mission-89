@@ -184,6 +184,7 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--tacview-real-time [--tacview-address <ip[:port]>] [--tacview-password <text>]` | Tacview real-time telemetry: the flight is shown in Tacview (*Record > Real-Time Telemetry*) while it is flown; hosted on 127.0.0.1:42674 by default, `0.0.0.0` lets another computer join |
 | `--lockheed` | realistic weapons: the real aircraft's 2 bays, no air-to-air missiles, no carrier operations |
 | `--head-tracking` | head/eye tracking: infrared, eye, webcam or phone trackers move the cockpit view through a tracking program such as OpenTrack (FreeTrack output on Windows, or UDP to 127.0.0.1 port 4242); Home recentres |
+| `--tracking-tilt` | keep the 2D forward cockpit view tilted down to the panel while a head tracker sends (by default it looks level with the horizon, the option "Level view while tracking") |
 | `--vr` | OpenXR headset (without a runtime it runs on the desktop); the menu and the debrief are a panel in the headset, operated with a controller |
 | `--gl-vr` | VR drawn by the game's own OpenGL renderer (Linux builds), with eye-tracked foveated rendering on the Steam Frame |
 | `--desktop` | On the Steam Frame, the AppImage starts in VR (`--gl-vr`) unless this or `--vr` is given |

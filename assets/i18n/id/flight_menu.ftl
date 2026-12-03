@@ -104,6 +104,7 @@ fm-volume-atc = SUARA ATC
 fm-volume-music = MUSIK
 fm-radio-ducking = REDAM SAAT RADIO
 fm-tracking-mouse = MELIHAT DENGAN MOUSE SAAT TRACKING
+fm-tracking-level = TAMPILAN DATAR SAAT TRACKING
 fm-effect-pixelize = PIKSELISASI
 fm-effect-sharp-hud = KECUALIKAN HUD
 fm-effect-sharp-cockpit = KECUALIKAN KOKPIT

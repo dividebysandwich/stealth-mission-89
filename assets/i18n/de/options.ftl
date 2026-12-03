@@ -357,6 +357,10 @@ options-tracking-mouse = Mausblick beim Tracking
     .facts =
         Ein: die rechte Maustaste dreht und zoomt die Cockpitansicht weiterhin
         Aus: solange der Tracker sendet, tut die rechte Maustaste im Cockpit nichts
+options-tracking-level = Waagrechter Blick beim Tracking
+    .facts =
+        Ein: solange der Tracker sendet, blickt die Cockpitansicht nach vorn waagrecht zum Horizont
+        Aus: der Blick nach vorn bleibt zum Instrumentenbrett hin nach unten geneigt
 options-atc = Flugverkehrskontrolle
     .facts =
         Funkrufe von Turm, Anflug und GCA auf den eigenen Flugplätzen

@@ -357,6 +357,10 @@ options-tracking-mouse = Žvalgymasis pele sekant
     .facts =
         Įjungta: dešinysis pelės mygtukas ir toliau sukioja bei artina kabinos vaizdą
         Išjungta: kol sekiklis siunčia, dešinysis pelės mygtukas kabinoje nieko nedaro
+options-tracking-level = Horizontalus vaizdas sekant
+    .facts =
+        Įjungta: kol sekiklis siunčia, kabinos vaizdas į priekį žiūri lygiai su horizontu
+        Išjungta: vaizdas į priekį lieka pakreiptas žemyn į prietaisų skydelį
 options-atc = Oro eismo valdymas
     .facts =
         Bokšto, artėjimo ir GCA radijo iškvietimai draugiškuose aerodromuose
