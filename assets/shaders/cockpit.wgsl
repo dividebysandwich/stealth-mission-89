@@ -46,8 +46,8 @@
 }
 #endif
 
-// x: darkness of a night without moonlight 0..1, y: night vision goggles, z: daylight 0..1,
-// w: classic shaders (shading.rs `CockpitShading::night`).
+// x: darkness of a night without moonlight 0..1, y: night vision goggles (3: only inside their
+// tube, `nvg_seen`), z: daylight 0..1, w: classic shaders (shading.rs `CockpitShading::night`).
 @group(#{MATERIAL_BIND_GROUP}) @binding(100) var<uniform> night: vec4<f32>;
 // Night lighting (shading.rs `CockpitShading::flood`): the flood light's colour (rgb) and the
 // master caution (w = 1).
@@ -82,6 +82,26 @@ fn retro(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
     }
     return c;
 }
+
+// Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`): with their tube (night.y 3)
+// only inside its circle (goggles.rs `TUBE_Y`, `TUBE_R`), the eye's own night round it.
+fn nvg_seen(frag: vec2<f32>) -> bool {
+    if (night.y < 2.5) { return night.y != 0.0; }
+    let vp = view.viewport;
+    let d = (frag - vp.xy - vec2<f32>(0.5 * vp.z, 0.35 * vp.w)) / (0.35 * vp.w);
+    return dot(d, d) < 1.0;
+}
+
+// `nvg_seen` for this fragment (set first thing in `fragment`).
+var<private> nvg_px: bool = false;
+
+// The night's darkness (`night.x`), lifted where the goggles see.
+fn night_dark() -> f32 {
+    return select(night.x, 0.0, nvg_px);
+}
+
+// The flood light's share under the goggles' tube (cockpit3d `FLOOD_NVG` against `FLOOD_RED`).
+const NVG_FLOOD: f32 = 0.44;
 
 const CAUTION: vec3<f32> = vec3<f32>(0.1, 0.05, 0.0);
 // The share of the baked lamps' light kept with local lights (their point lights light it).
@@ -121,7 +141,10 @@ fn flood_light(base: vec3<f32>, bake: vec2<f32>) -> vec3<f32> {
     let lamps = bake.x;
 #endif
     let albedo = base + FLOOD_ALBEDO;
-    return albedo * flood.rgb * (lamps + SPILL * bake.y) + base * CAUTION * pulse;
+    // Through the goggles' tube the flood light is the dim blue-green they tolerate (as bright
+    // to them as `NVG_FLOOD` of the red or green one).
+    let k = select(1.0, NVG_FLOOD, night.y > 2.5 && nvg_px);
+    return albedo * flood.rgb * k * (lamps + SPILL * bake.y) + base * CAUTION * pulse;
 }
 
 #ifdef COCKPIT_SHADOWS
@@ -241,7 +264,7 @@ fn glass(world: vec4<f32>, world_normal: vec3<f32>, is_front: bool, frag: vec4<f
     let even = (*lights).ambient_color.rgb;
     let scattered = haze * (direct / 3.14159265 + sky_seen(even, N));
     let mirrored = fresnel * sky_seen(even, reflect(-V, N));
-    return view.exposure * (scattered + mirrored + glint) * (1.0 - night.x);
+    return view.exposure * (scattered + mirrored + glint) * (1.0 - night_dark());
 }
 #endif
 
@@ -299,13 +322,13 @@ fn simple_lighting(in: PbrInput) -> vec4<f32> {
     }
     let emissive = in.material.emissive;
     let emissive_light = emissive.rgb * base.a * mix(1.0, view_bindings::view.exposure, emissive.a);
-    return vec4<f32>(view_bindings::view.exposure * (direct + indirect) * (1.0 - night.x) + emissive_light, base.a);
+    return vec4<f32>(view_bindings::view.exposure * (direct + indirect) * (1.0 - night_dark()) + emissive_light, base.a);
 }
 #endif
 
 // Night vision goggles: `nvg` in palette.wgsl, the cockpit as the goggles show it.
 fn nvg(rgb: vec3<f32>, frag: vec4<f32>) -> vec3<f32> {
-    if (night.y == 0.0) { return rgb; }
+    if (!nvg_px) { return rgb; }
     let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     let gain = mix(14.0, 2.5, clamp(night.z, 0.0, 1.0));
     var v = sqrt(1.0 - exp(-lum * gain));
@@ -327,9 +350,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.diffuse_occlusion *= sky_visibility(in);
     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
     var out: FragmentOutput;
+    nvg_px = nvg_seen(in.position.xy);
     // A dark night: unlit surfaces go dark but where they glow (lamps, screens, labels); lit
     // ones lose the sun and the ambient light but keep the cockpit lamps' light.
-    let dark = night.x;
+    let dark = night_dark();
 #ifdef COCKPIT_UNLIT
     out.color = pbr_input.material.base_color;
     // Bevy leaves the emissive texture out of unlit materials.

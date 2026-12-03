@@ -511,7 +511,7 @@ fn update_globals(
     lighting: Res<crate::lighting::LightingState>,
     weather: Res<crate::weather::WeatherState>,
     origin: Res<crate::world::FloatingOrigin>,
-    hud: Option<Res<crate::hud::HudState>>,
+    (hud, tube): (Option<Res<crate::hud::HudState>>, Option<Res<crate::goggles::Tube>>),
     mfd: Option<Res<crate::mfd::MfdState>>,
     (trackcam, wide, console, manning, unit_view, scene_flir): (
         Option<Res<crate::trackcam::TrackCamImage>>,
@@ -568,8 +568,15 @@ fn update_globals(
     g.light_info.x = lighting.lights.len() as f32;
     g.light_info.y = lighting.daylight;
     let nvg = hud.is_some_and(|h| h.nvg);
-    // 2: with the goggles effect (halos round the lights, stronger grain).
-    g.light_info.z = if nvg { 1.0 + settings.effects.nvg as u32 as f32 } else { 0.0 };
+    let tube = tube.is_some_and(|t| t.0);
+    // 2: with the goggles effect (halos round the lights, stronger grain); 3: only inside the
+    // goggles' tube (goggles.rs), the eye's own night round it.
+    g.light_info.z = match (nvg, settings.effects.nvg) {
+        (false, _) => 0.0,
+        (true, false) => 1.0,
+        (true, true) if tube => 3.0,
+        (true, true) => 2.0,
+    };
     // `SM89_FLAT_SHADER=<bits>`: flat colours (measuring the fragment shader's cost): 1 all,
     // 2 the background sphere, 4 objects, 8 clouds and smoke.
     g.light_info.w =
@@ -670,8 +677,9 @@ fn update_globals(
         g.sky_moon = sky.moon.extend(sky.stars);
         let f = sky.star_frame;
         g.star_frame = [f.x_axis, f.y_axis, f.z_axis].map(|c| c.extend(0.0));
-        // Night vision goggles see as well on a moonless night.
-        g.sky_night = Vec4::new(if nvg { 0.0 } else { sky.dark }, sky.glow, 0.0, 0.0);
+        // Night vision goggles see as well on a moonless night (with the tube, the shaders
+        // lift the darkness inside it).
+        g.sky_night = Vec4::new(if nvg && !tube { 0.0 } else { sky.dark }, sky.glow, 0.0, 0.0);
     }
     // The recon cameras see by day and night alike.
     let (rw, rh) = crate::recon::render_size();

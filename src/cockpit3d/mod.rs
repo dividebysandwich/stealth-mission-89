@@ -615,7 +615,7 @@ fn sync_shading(
     warnings: Option<Res<crate::panel::Warnings>>,
     mfd: Option<Res<crate::mfd::MfdState>>,
     mut share: ResMut<NightShare>,
-    scene: Option<Res<SceneAircraft>>,
+    (scene, tube): (Option<Res<SceneAircraft>>, Option<Res<crate::goggles::Tube>>),
 ) {
     // The F-14's FLIR picture black hot: its grey picture inverted.
     let invert = mfd.is_some_and(|m| m.black_hot && m.flir_on());
@@ -624,7 +624,11 @@ fn sync_shading(
     let full = settings.local_lights;
     let shadows = settings.shadows;
     // Night vision goggles: the cockpit in green too, and as well seen on a moonless night.
-    let nvg = hud.is_some_and(|h| h.nvg);
+    // With their tube (goggles.rs) only inside it (cockpit.wgsl `nvg_seen`): lit for the eye
+    // round it, the shader lifting the night inside.
+    let goggles = hud.is_some_and(|h| h.nvg);
+    let tube = goggles && tube.is_some_and(|t| t.0);
+    let nvg = goggles && !tube;
     // In 1/64 steps: a change re-uploads every cockpit material.
     let q = |v: f32| (v * 64.0).round() / 64.0;
     // A combat flash nearby lifts the darkness for a moment (in quarter steps: few re-uploads).
@@ -634,12 +638,18 @@ fn sync_shading(
     let console = manning.as_ref().is_some_and(|m| m.console())
         || scene.as_ref().is_some_and(|s| s.kind().is_none());
     let dark = if console && !nvg { SHELTER_DARK } else { dark };
-    let daylight = if nvg { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
+    let daylight = if goggles { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
     let night = |m: &CockpitMaterial| {
         Vec4::new(
             if m.extension.bright { 0.0 } else { dark },
-            // 2: with the goggles effect (stronger grain).
-            if nvg { 1.0 + settings.effects.nvg as u32 as f32 } else { 0.0 },
+            // 2: with the goggles effect (stronger grain); 3: only inside their tube.
+            if tube {
+                3.0
+            } else if nvg {
+                1.0 + settings.effects.nvg as u32 as f32
+            } else {
+                0.0
+            },
             // Pictures (the tracking camera) are lit by themselves: the goggles' daylight gain,
             // the night's would wash them out.
             if m.extension.bright { 1.0 } else { daylight },
@@ -850,7 +860,8 @@ fn legend_light(
 }
 
 /// The cockpit's night flood light: full below this daylight's share of it, red (linear,
-/// added to what the surfaces reflect), and the blue-green the goggles tolerate.
+/// added to what the surfaces reflect), and the blue-green the goggles tolerate (cockpit.wgsl
+/// `NVG_FLOOD`: its brightness to them against the red's).
 const FLOOD_DUSK: f32 = 0.3;
 const FLOOD_RED: Vec3 = Vec3::new(0.15, 0.02, 0.01);
 const FLOOD_NVG: Vec3 = Vec3::new(0.004, 0.025, 0.018);

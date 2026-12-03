@@ -109,6 +109,12 @@ pub struct CloudShading {
     /// at sunset); and how warm it is 0..1 (distant clouds towards the sun haze into it). Only
     /// the layered clouds use it.
     pub sun_color: Vec4,
+    /// Night vision goggles that see only inside a circle of the view: its radius (x, a share
+    /// of the view's height; 0: none) and its centre's distance below the view's top (y, the
+    /// same); the daylight 0..1 their gain follows (z), and the light the clouds keep outside
+    /// the circle (w). Inside it the clouds' colours (the ramp's, unseen by the goggles) are
+    /// seen through them, a green phosphor picture.
+    pub goggles: Vec4,
 }
 
 impl Default for CloudShading {
@@ -123,6 +129,7 @@ impl Default for CloudShading {
             line_color: Vec3::ONE,
             fog: Vec4::ZERO,
             sun_color: Vec4::new(0.9, 0.9, 0.9, 0.0),
+            goggles: Vec4::ZERO,
         }
     }
 }
@@ -138,6 +145,8 @@ pub struct CloudGlobals {
     pub params1: Vec4,
     /// Resolution scale.
     pub params2: Vec4,
+    /// `CloudShading::goggles`.
+    pub goggles: Vec4,
     pub flash: Vec4,
     pub line_a: Vec4,
     pub line_b: Vec4,
@@ -348,6 +357,7 @@ pub(crate) fn upload_cloud_frame(
             (*counter % 4096) as f32,
         ),
         params2: Vec4::new(settings.resolution_scale.max(1) as f32, 0.0, 0.0, 0.0),
+        goggles: s.goggles,
         flash: s.flash.extend(0.0),
         line_a: s.line_a,
         line_b: s.line_b,

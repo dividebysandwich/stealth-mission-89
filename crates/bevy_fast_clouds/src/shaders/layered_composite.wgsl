@@ -4,7 +4,7 @@
 
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 #import bevy_render::view::View
-#import bevy_fast_clouds::layered::{LayeredGlobals, NO_CLOUD}
+#import bevy_fast_clouds::layered::{LayeredGlobals, NO_CLOUD, goggles}
 
 @group(0) @binding(0) var clouds: texture_2d<f32>;
 @group(0) @binding(1) var clouds_sampler: sampler;
@@ -46,7 +46,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     if (c.a <= 0.0) {
         discard;
     }
-    return c;
+    return goggles(c, in.position.xy, globals.goggles, view.viewport);
 }
 
 struct DepthOut {

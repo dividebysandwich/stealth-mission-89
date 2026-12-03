@@ -56,7 +56,7 @@ struct Globals {
     // Ambient (rgb), lighting flags (w).
     ambient: vec4<f32>,
     // x: local light count, y: daylight 0 (night) .. 1 (day), z: night vision goggles (2: with
-    // the goggles effect, halos and stronger grain),
+    // the goggles effect, halos and stronger grain; 3: only inside the goggles' tube, `nvg_seen`),
     // w: flat colours (SM89_FLAT_SHADER bits: 1 all, 2 background, 4 objects, 8 clouds and smoke).
     light_info: vec4<f32>,
     // x: XR dot angular size in radians (0 = flat screen), y: animation clock (seconds,
@@ -82,7 +82,8 @@ struct Globals {
     // (xyz), star visibility 0..1 (w).
     sky_sun: vec4<f32>,
     sky_moon: vec4<f32>,
-    // x: darkness of a night without moonlight 0..1 (0 under night vision goggles), y: the
+    // x: darkness of a night without moonlight 0..1 (0 under night vision goggles but for their
+    // tube, `nvg_seen`), y: the
     // strength of its red horizon glow, zw: the recon cameras' viewport size.
     sky_night: vec4<f32>,
     // The recon cameras' palette (linear RGB): the day's, as in the near infrared.
@@ -428,7 +429,8 @@ fn vertex(v: Vertex) -> VertexOutput {
             out.dot_uv.z = -lamp.y;
         }
 #endif
-        if (globals.light_info.z > 1.5 && bright && blended && !spot && !glowing) {
+        if (globals.light_info.z > 1.5 && bright && blended && !spot && !glowing
+                && nvg_seen(view.viewport.xy + (clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5) * vp)) {
             px = px * NVG_HALO;
             out.dot_uv.z = NVG_HALO;
         }
@@ -1290,7 +1292,7 @@ fn night_sky(bg_in: vec3<f32>, nd: vec3<f32>, px: f32) -> vec3<f32> {
 // lights and stars show, aircraft barely; the horizon keeps a deep red glow. 0 (moonlit) .. 1.
 // Never for the recon cameras.
 fn night_dark() -> f32 {
-    if (recon_view()) {
+    if (recon_view() || nvg_px) {
         return 0.0;
     }
     return globals.sky_night.x;
@@ -1649,10 +1651,31 @@ fn flash(rgb: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
 #endif
 }
 
+// The goggles' tube (goggles.rs `TUBE_Y`, `TUBE_R`): its centre below the view's top and its
+// radius, shares of the view's height.
+const TUBE_Y: f32 = 0.35;
+const TUBE_R: f32 = 0.35;
+
+// Whether the goggles see pixel `frag` (light_info.z): everywhere, or with their tube (3) only
+// inside its circle, the eye's own night round it; the pictures of the tracking and recon
+// cameras whole.
+fn nvg_seen(frag: vec2<f32>) -> bool {
+    let z = globals.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    if (offscreen_view()) { return true; }
+    let vp = view.viewport;
+    let d = (frag - vp.xy - vec2<f32>(0.5 * vp.z, TUBE_Y * vp.w)) / (TUBE_R * vp.w);
+    return dot(d, d) < 1.0;
+}
+
+// `nvg_seen` for this fragment (set first thing in `fragment`): the darkness of the night is
+// lifted where the goggles see (`night_dark`).
+var<private> nvg_px: bool = false;
+
 // Night vision goggles (light_info.z): the image intensified to a green phosphor picture,
 // with more gain the darker it is, a contrast curve and a little grain.
 fn nvg(rgb: vec3<f32>, clip: vec4<f32>) -> vec3<f32> {
-    if (globals.light_info.z == 0.0) { return rgb; }
+    if (!nvg_px) { return rgb; }
     let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     let gain = mix(14.0, 2.5, clamp(globals.light_info.y, 0.0, 1.0));
     var v = sqrt(1.0 - exp(-lum * gain));
@@ -2518,6 +2541,7 @@ fn background_ground(world: vec3<f32>, deriv: ptr<function, Deriv>) {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    nvg_px = nvg_seen(in.clip_position.xy);
     var deriv: Deriv;
     deriv.world_dx = dpdx(in.world_position);
     deriv.world_dy = dpdy(in.world_position);
