@@ -142,6 +142,17 @@ struct Pod;
 #[derive(Component)]
 struct Label;
 
+/// The outline of a panel's picture (shown with its number), and its four edges.
+#[derive(Component)]
+struct Outline;
+
+#[derive(Component)]
+struct Edge(u8);
+
+/// The outline's width (window pixels) and colour.
+const EDGE: f32 = 4.0;
+const EDGE_COLOUR: Color = Color::srgb(1.0, 0.75, 0.1);
+
 /// Opens and closes the panels' windows as their monitors are chosen and plugged in. A window
 /// the player closes stays closed until the choices change.
 fn manage(
@@ -222,6 +233,25 @@ fn manage(
             Picture,
             PanelPart(k),
         ));
+        // The outline of the picture's place, over it.
+        commands
+            .spawn((
+                Transform::from_xyz(0.0, 0.0, 3.0),
+                Visibility::Hidden,
+                layer.clone(),
+                Outline,
+                PanelPart(k),
+            ))
+            .with_children(|p| {
+                for i in 0..4 {
+                    p.spawn((
+                        Sprite::from_color(EDGE_COLOUR, Vec2::ONE),
+                        Transform::default(),
+                        layer.clone(),
+                        Edge(i),
+                    ));
+                }
+            });
         // The number over a dark plate (over the picture too).
         commands
             .spawn((
@@ -291,9 +321,17 @@ fn show(
     windows: Query<(&Window, &PanelWindow)>,
     mut pictures: Query<
         (&PanelPart, &mut Sprite, &mut Transform, &mut Visibility, Has<Pod>),
-        (Or<(With<Picture>, With<Pod>)>, Without<Label>),
+        (Or<(With<Picture>, With<Pod>)>, Without<Label>, Without<Outline>, Without<Edge>),
     >,
-    mut labels: Query<(&PanelPart, &mut Transform, &mut Visibility), With<Label>>,
+    mut labels: Query<
+        (&PanelPart, &mut Transform, &mut Visibility),
+        (With<Label>, Without<Outline>, Without<Edge>),
+    >,
+    mut outlines: Query<
+        (&PanelPart, &Children, &mut Transform, &mut Visibility),
+        (With<Outline>, Without<Edge>),
+    >,
+    mut edges: Query<(&Edge, &mut Sprite, &mut Transform), Without<Picture>>,
 ) {
     // Until the page draws again.
     let shown = std::mem::take(&mut numbers.0);
@@ -314,8 +352,7 @@ fn show(
         if sprite.image != image {
             sprite.image = image;
         }
-        let scale = d.scale.clamp(*SCALE_RANGE.start(), *SCALE_RANGE.end());
-        let size = fit(ext.size[k].as_vec2(), window.size(), d.rotation, d.stretch) * scale;
+        let size = picture_size(ext.size[k], window.size(), d);
         if sprite.custom_size != Some(size) {
             sprite.custom_size = Some(size);
         }
@@ -331,6 +368,41 @@ fn show(
         let Some((window, _)) = windows.iter().find(|(_, w)| w.0 == part.0) else { continue };
         place(&mut tf, placement(&displays.slots[part.0], window.size()));
     }
+    // The outline where the picture is (or would be), to fit it under a panel's cover.
+    for (part, children, mut tf, mut vis) in &mut outlines {
+        vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+        let Some((window, _)) = windows.iter().find(|(_, w)| w.0 == part.0) else { continue };
+        let d = &displays.slots[part.0];
+        place(&mut tf, placement(d, window.size()));
+        let half = picture_size(ext.size[part.0], window.size(), d) / 2.0;
+        for &child in children {
+            let Ok((edge, mut sprite, mut etf)) = edges.get_mut(child) else { continue };
+            let (at, size) = match edge.0 {
+                0 => (Vec2::new(0.0, half.y - EDGE / 2.0), Vec2::new(2.0 * half.x, EDGE)),
+                1 => (Vec2::new(0.0, EDGE / 2.0 - half.y), Vec2::new(2.0 * half.x, EDGE)),
+                2 => (Vec2::new(EDGE / 2.0 - half.x, 0.0), Vec2::new(EDGE, 2.0 * half.y)),
+                _ => (Vec2::new(half.x - EDGE / 2.0, 0.0), Vec2::new(EDGE, 2.0 * half.y)),
+            };
+            if sprite.custom_size != Some(size) {
+                sprite.custom_size = Some(size);
+            }
+            let at = at.extend(0.0);
+            if etf.translation != at {
+                etf.translation = at;
+            }
+        }
+    }
+}
+
+/// A panel's picture's size in its window (before it is turned): the display's canvas (`size`
+/// texels; none up: an MFD's) fitted, then sized by the panel's `scale`.
+fn picture_size(size: UVec2, win: Vec2, d: &SlotDisplay) -> Vec2 {
+    let size = if size.x == 0 || size.y == 0 {
+        Vec2::new(crate::mfd::HIRES.0 as f32, crate::mfd::HIRES.1 as f32)
+    } else {
+        size.as_vec2()
+    };
+    fit(size, win, d.rotation, d.stretch) * d.scale.clamp(*SCALE_RANGE.start(), *SCALE_RANGE.end())
 }
 
 #[cfg(test)]
