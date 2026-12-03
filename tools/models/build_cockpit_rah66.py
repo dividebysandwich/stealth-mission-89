@@ -343,7 +343,7 @@ def knob(u, v, r=0.006, h=0.012, mat="metal", offset=0.0):
 def toggle(u, v, offset=0.0, up=True):
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark"), point(u, v, offset), rotation(u, v))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
 
 
