@@ -61,8 +61,8 @@ impl Sim {
                 AwacsContact {
                     east_m: u.wx as f64 * M_PER_WU,
                     north_m: (0x10_0000 - u.wy) as f64 * M_PER_WU,
-                    // Altitude units are world units.
-                    alt_ft: (u.alt as f64 * M_PER_WU / 0.3048).round() as i32,
+                    // As the altimeter reads it (altitude units are viewZ).
+                    alt_ft: crate::math::true_altitude_f(u.alt as f64).round() as i32,
                     heading_deg: (u.heading as u16) as f64 * 360.0 / 65536.0,
                     helicopter: self.aircraft_kind(u.spec) == AircraftKind::Helicopter,
                 }

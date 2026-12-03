@@ -1284,7 +1284,8 @@ fn traffic(sim: &stealth_sim::Sim, me: u8, near: DVec2) -> Vec<Traffic> {
         let p = crate::sim_render::map_point(u.wx as f64 / 32.0, u.wy as f64 / 32.0, 0.0);
         Traffic {
             pos: DVec2::new(p.x, -p.z),
-            alt_ft: u.alt as f32,
+            // As the altimeter reads it (the AI's altitude is a viewZ).
+            alt_ft: stealth_sim::math::true_altitude_f(u.alt as f64) as f32,
             on_ground: u.alt < 60 || u.flags & fflags::ROLLOUT != 0,
         }
     });
