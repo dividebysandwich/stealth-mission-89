@@ -1,6 +1,7 @@
 pub mod aaa;
 pub mod ai_loadout;
 pub mod asw;
+pub mod awacs;
 pub mod ballistics;
 pub mod campaign;
 mod cannon;
@@ -314,6 +315,12 @@ pub struct Sim {
     /// The wingmen's answers given between steps (pilot, answer), handed over with the next.
     #[serde(skip)]
     pub(crate) wing_replies: Vec<(u8, wingman::WingReply)>,
+    /// The AWACS's answers to calls for help between steps (pilot, answer).
+    #[serde(skip)]
+    pub(crate) awacs_replies: Vec<(u8, awacs::ReinforceReply)>,
+    /// Fighters scrambled for each pilot's calls for help in a single mission ([`awacs`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) scrambles: Vec<u8>,
     /// The TELs on their way to their firing points ([`strike_missiles`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) launchers: Vec<strike_missiles::Launcher>,
@@ -718,6 +725,8 @@ impl Sim {
             pending_wing: Vec::new(),
             wing_paths: Vec::new(),
             wing_replies: Vec::new(),
+            awacs_replies: Vec::new(),
+            scrambles: Vec::new(),
             launchers: Vec::new(),
             drones: m.drones.as_ref().map(|d| drones::Drones {
                 defend: d.defend,
@@ -1064,6 +1073,11 @@ impl Sim {
         self.event_credit.clear();
         for (pilot, reply) in std::mem::take(&mut self.wing_replies) {
             self.events.push(SimEvent::WingReply { reply });
+            self.event_pilot.push(pilot);
+            self.event_credit.push(None);
+        }
+        for (pilot, reply) in std::mem::take(&mut self.awacs_replies) {
+            self.events.push(SimEvent::AwacsReply { reply });
             self.event_pilot.push(pilot);
             self.event_credit.push(None);
         }

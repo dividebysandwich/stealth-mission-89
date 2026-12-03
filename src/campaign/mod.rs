@@ -271,6 +271,8 @@ pub enum Action {
     Asw(stealth_sim::asw::AswCmd),
     /// A radio call to the player's AI wingman.
     Wing(stealth_sim::wingman::WingCmd),
+    /// The player asks the AWACS for fighters.
+    Reinforce,
 }
 
 /// The last sortie's debrief.
@@ -1454,6 +1456,10 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
                 sim.wing_command(me.0, cmd);
                 Ok(Vec::new())
             }
+            Action::Reinforce => {
+                sim.request_reinforcements(me.0);
+                Ok(Vec::new())
+            }
         };
         match result {
             Ok(ev) => {
@@ -1548,6 +1554,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             Action::Crew(cmd) => ToServer::Crew(cmd),
             Action::Asw(cmd) => ToServer::Asw(cmd),
             Action::Wing(cmd) => ToServer::Wing(cmd),
+            Action::Reinforce => ToServer::Reinforce,
         };
         client.send(&msg);
     }
@@ -1703,6 +1710,7 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
         return;
     }
     let offer = c.state().divert_for(c.me).map(|o| (o.id, o.title.clone()));
+    let station = crate::awacs::station(&s.combat.sim);
     if offer.as_ref().map(|o| o.0) != c.divert {
         c.divert = offer.as_ref().map(|o| o.0);
         if let Some((_, title)) = offer {
@@ -1715,10 +1723,10 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
             let me = me.unwrap_or_default();
             // Radio calls are in English, as the controllers' are.
             let what = title.tr_in(stealth_i18n::Language::En);
-            let call = format!("{me}, {AWACS_STATION}, divert: {what}, how copy");
-            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(AWACS_STATION, call.clone(), None));
+            let call = format!("{me}, {station}, divert: {what}, how copy");
+            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone(), None));
             if !spoken {
-                s.players.chat(AWACS_STATION, &call, false);
+                s.players.chat(station, &call, false);
             }
             s.msgs.show(tf!("hud-divert-accept", title = title.tr_flight(), key = key));
         }
@@ -1727,14 +1735,11 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
         c.actions.push(Action::Retask { offer });
         let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string)).unwrap_or_default();
         if let Some(atc) = s.atc.as_mut() {
-            let ack = format!("{AWACS_STATION}, {me}, wilco, diverting");
-            atc.radio(AWACS_STATION, String::new(), Some(ack));
+            let ack = format!("{station}, {me}, wilco, diverting");
+            atc.radio(station, String::new(), Some(ack));
         }
     }
 }
-
-/// The AWACS's callsign on the radio.
-const AWACS_STATION: &str = "Magic";
 
 /// The host retasked this player's sortie: the new mission's orders, route and briefing (the
 /// aircraft, its stores and where it flies stay).

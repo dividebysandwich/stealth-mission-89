@@ -121,4 +121,4 @@ action-accept-tasking = Принять задание
 action-rwr-priority = Приоритет RWR
 action-rwr-separate = Разделение целей RWR
 action-record-gif = Записать GIF
-action-radio-menu = Радиоменю (ведомый)
+action-radio-menu = Радиоменю (ведомый, AWACS, ATC)

@@ -136,4 +136,4 @@ kg-pan = Se dig omkring (holdt), som musen
 kg-mouse-look = Se dig om med musen (holdt; udenfor: kredse med kameraet), hjulet zoomer
 kg-click-control = Tryk på cockpittets kontakt eller knap, eller knæbrættets fane, under musemarkøren
 kg-ptt = Radio, hold nede for at tale (multiplayer)
-kg-radio-menu = Radiomenu: kald til wingman (1-7)
+kg-radio-menu = Radiomenu: wingman, AWACS, ATC (1-3, så 1-7)

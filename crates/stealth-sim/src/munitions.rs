@@ -162,7 +162,11 @@ impl Sim {
             .into_iter()
             .map(|k| self.pilot_ref(k))
             .filter(|p| !p.on_ground)
-            .filter_map(|p| p.cargo_tag.map(|t| (t, (p.p.mx, p.p.my))))
+            .flat_map(|p| {
+                // Fighters the AWACS sent him follow him too (`awacs`).
+                let sent = crate::awacs::PILOT_QUARRY + p.id as u32;
+                p.cargo_tag.into_iter().chain([sent]).map(move |t| (t, (p.p.mx, p.p.my)))
+            })
             .collect();
         for (i, f) in c.flights.iter().enumerate() {
             let Some(f) = f else { continue };

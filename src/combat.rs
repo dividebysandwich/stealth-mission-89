@@ -146,6 +146,8 @@ pub struct Combat {
     pub rocket_fx: Vec<SimEvent>,
     /// The AI wingman's answers this frame (`radio_menu` says them).
     pub wing_replies: Vec<stealth_sim::wingman::WingReply>,
+    /// The AWACS's answers to calls for help (`radio_menu`).
+    pub awacs_replies: Vec<stealth_sim::awacs::ReinforceReply>,
     /// The AC-130s' guns firing and their shells landing this frame (drawn by `side_guns`).
     pub side_gun_fx: Vec<SimEvent>,
     /// The submarine hunt's splashes this frame (`asw::effects`).
@@ -548,6 +550,7 @@ fn start_combat(
         jp233_fx: Vec::new(),
         rocket_fx: Vec::new(),
         wing_replies: Vec::new(),
+        awacs_replies: Vec::new(),
         side_gun_fx: Vec::new(),
         asw_fx: Vec::new(),
         signal_flares: Vec::new(),
@@ -3038,6 +3041,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         // A rocket off its pod or its warhead going off: drawn by `rockets`; a kill burns.
         SimEvent::RocketFired { .. } => combat.rocket_fx.push(e),
         SimEvent::WingReply { reply } => combat.wing_replies.push(reply),
+        SimEvent::AwacsReply { reply } => combat.awacs_replies.push(reply),
         SimEvent::RocketBurst { at, kill, .. } => {
             if kill {
                 let fine = 32 * stealth_sim::ROUND_FINE;

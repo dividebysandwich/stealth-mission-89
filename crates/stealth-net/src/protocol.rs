@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 86;
+pub const PROTOCOL: u16 = 87;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -139,6 +139,8 @@ pub enum ToServer {
     Station(StationCmd),
     /// A radio call to his AI wingman.
     Wing(stealth_sim::wingman::WingCmd),
+    /// He asks the AWACS for fighters (`stealth_sim::awacs`).
+    Reinforce,
     /// A seat in an aircraft: sit at another's gunner's console, leave it, move seats, the
     /// console (its aim goes unreliable, often).
     Crew(CrewCmd),

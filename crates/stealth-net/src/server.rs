@@ -295,6 +295,10 @@ impl Server {
                 sim.wing_command(p.0, cmd);
                 return Vec::new();
             }
+            (ToServer::Reinforce, Some(p)) => {
+                sim.request_reinforcements(p.0);
+                return Vec::new();
+            }
             (ToServer::Hit(hit), Some(p)) => {
                 sim.claim_hit(p.0, hit);
                 return Vec::new();

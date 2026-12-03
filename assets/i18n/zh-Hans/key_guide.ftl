@@ -135,4 +135,4 @@ kg-pan = 环顾四周（按住），与鼠标相同
 kg-mouse-look = 用鼠标环视（按住；舱外：环绕镜头），滚轮缩放
 kg-click-control = 按下鼠标指针下的座舱开关或按钮，或膝板标签
 kg-ptt = 无线电，按住说话（多人）
-kg-radio-menu = 无线电菜单:呼叫僚机(1-7)
+kg-radio-menu = 无线电菜单:僚机、AWACS、ATC(1-3,然后1-7)

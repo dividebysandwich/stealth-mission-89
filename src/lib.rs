@@ -18,6 +18,7 @@ mod app6;
 mod asset_path;
 mod asw;
 mod atc;
+mod awacs;
 mod autoshot;
 mod avionics;
 mod barrage;

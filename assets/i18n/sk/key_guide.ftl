@@ -136,4 +136,4 @@ kg-pan = Rozhliadanie (držať), ako myš
 kg-mouse-look = Rozhliadanie sa myšou (držať; vonku: krúženie kamerou), koliesko približuje
 kg-click-control = Stlačiť spínač alebo tlačidlo v kokpite, alebo záložku kolennej dosky, pod ukazovateľom myši
 kg-ptt = Rádio, podržte na vysielanie (multiplayer)
-kg-radio-menu = Rádiové menu: volania wingmana (1-7)
+kg-radio-menu = Rádiové menu: wingman, AWACS, ATC (1-3, potom 1-7)

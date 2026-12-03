@@ -6002,3 +6002,93 @@ fn heavier_bombs_have_a_wider_blast() {
     assert!(!heavy_bomb(&hard, 9, 20).0, "a Mk 82 leaves it standing");
     assert!(heavy_bomb(&hard, MK84_WEAPON, 20).0, "a Mk 84 wrecks it");
 }
+
+/// Asked for help, the AWACS scrambles a pair of fighters from the friendly field nearest the
+/// pilot; they come to him and stay with him. Asked again meanwhile, help is on its way.
+#[test]
+fn the_awacs_sends_fighters_to_a_pilot_who_asks() {
+    use stealth_sim::awacs::{ReinforceReply, SCRAMBLE_TAG};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    for o in sim.objects_mut().iter_mut() {
+        o.flags &= !(oflags::AIRFIELD | oflags::CARRIER);
+    }
+    // A friendly field 20 km south of him.
+    let south = (20_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    sim.step(&p, 15);
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Scrambling { n: 2, from, .. } = reply else { panic!("{reply:?}") };
+    assert_eq!(from, field as i32);
+    let ev = sim.step(&p, 15);
+    assert!(ev.iter().any(|e| matches!(e, SimEvent::AwacsReply { reply: r } if *r == reply)));
+    let sent: Vec<usize> = (0..sim.flights().len())
+        .filter(|&i| sim.campaign_flight(i).is_some_and(|f| f.tag & 0xFFFF_0000 == SCRAMBLE_TAG))
+        .collect();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sim.request_reinforcements(me), ReinforceReply::EnRoute);
+    // He flies a wide circle while they come; over the last three minutes they orbit him as
+    // an escort does.
+    let mut sum = 0.0;
+    let mut n = 0.0;
+    for f in 0..15 * 60 * 6 {
+        if f % 15 == 0 {
+            p.heading = p.heading.wrapping_add(110);
+        }
+        wing_step(&mut sim, &mut p);
+        if f >= 15 * 60 * 3 {
+            for &i in &sent {
+                let (along, right) = unit_offset(&sim, &p, i);
+                sum += along.hypot(right);
+                n += 1.0;
+            }
+        }
+    }
+    assert!(sum / n < 12_000.0, "{:.0} m away", sum / n);
+}
+
+/// A friendly fighter already up near the pilot is turned toward him rather than a pair
+/// scrambled.
+#[test]
+fn the_awacs_commits_a_fighter_already_up() {
+    use stealth_sim::ai_loadout::FighterTask;
+    use stealth_sim::awacs::{PILOT_QUARRY, ReinforceReply};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    let south = (30_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    // The bookkeeping that hosts it (a wingman's request sets it up).
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let cap = sim.spawn_fighter(field, mx, my + south, 0x1234, true, FighterTask::Cap);
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    for _ in 0..15 * 60 {
+        sim.step(&p, 15);
+        p.y = player_at(mx, my, 0, 0, 0).y;
+    }
+    assert!(sim.flights()[cap].flags & stealth_sim::types::fflags::AIRBORNE != 0, "up");
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Committing { n: 1, km, .. } = reply else { panic!("{reply:?}") };
+    assert!(km < 60, "{km} km");
+    let f = sim.campaign_flight(cap).unwrap();
+    assert_eq!(f.hunt, Some(PILOT_QUARRY + me as u32));
+    assert_eq!(f.task, FighterTask::Patrol);
+}

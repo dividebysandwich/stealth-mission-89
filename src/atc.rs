@@ -130,6 +130,9 @@ pub struct AtcInput<'a> {
     pub ifr: bool,
     /// The surface wind: degrees it blows from, mean and gust speeds (knots).
     pub wind: (f64, f64, f64),
+    /// Visibility (km) and the lowest cloud base covering half the sky or more (ft).
+    pub vis_km: i32,
+    pub ceiling_ft: Option<i32>,
     /// The landing waypoint is the one steered to.
     pub homeward: bool,
     /// The radio is still saying the last call (the spoken ATC): the next waits.
@@ -204,6 +207,29 @@ pub struct Atc {
     straight_in: bool,
     /// A diversion to this field: the landing waypoint moves there.
     pub divert: Option<usize>,
+    /// The pilot's request from the radio menu, answered next frame.
+    request: Option<AtcRequest>,
+}
+
+/// A call to the controllers on the radio menu (`radio_menu.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AtcRequest {
+    /// Vectors to the nearest field, or the recovery at once when close.
+    Approach,
+    /// The tower's weather: wind, visibility, ceiling.
+    Weather,
+}
+
+impl AtcRequest {
+    pub const ALL: [AtcRequest; 2] = [AtcRequest::Approach, AtcRequest::Weather];
+
+    /// Its message id (hud.ftl): the menu's line.
+    pub fn id(self) -> &'static str {
+        match self {
+            AtcRequest::Approach => "radio-atc-approach",
+            AtcRequest::Weather => "radio-atc-weather",
+        }
+    }
 }
 
 impl Atc {
@@ -282,6 +308,9 @@ impl Atc {
     }
 
     fn control(&mut self, i: &AtcInput) {
+        if let Some(r) = self.request.take() {
+            self.answer(r, i);
+        }
         match self.phase {
             Phase::Start => self.start(i),
             Phase::Holding => self.holding(i),
@@ -298,6 +327,81 @@ impl Atc {
                 self.phase = Phase::Enroute;
             }
             Phase::Landed => {}
+        }
+    }
+
+    /// The pilot's request: the field being worked, else the nearest (a carrier when nearer).
+    fn answer(&mut self, r: AtcRequest, i: &AtcInput) {
+        let cs = self.callsign.clone();
+        let d = |b: &&Base| b.pos.distance(i.pos);
+        let working = !matches!(self.phase, Phase::Start | Phase::Enroute | Phase::Landed);
+        let b = self
+            .base(i)
+            .filter(|_| working)
+            .or_else(|| self.nearest(i))
+            .or_else(|| i.bases.iter().min_by(|a, b| d(a).total_cmp(&d(b))));
+        let Some(b) = b else {
+            // No friendly field: nobody answers.
+            self.pilot(format!("Any station, {cs}, radio check"));
+            return;
+        };
+        let rel = i.pos - b.pos;
+        match r {
+            AtcRequest::Weather => {
+                let station = format!("{} Tower", b.name);
+                self.pilot(format!("{station}, {cs}, request weather"));
+                let vis = if i.vis_km >= 10 {
+                    "visibility 10 kilometres or more".to_string()
+                } else {
+                    format!("visibility {} kilometres", i.vis_km.max(1))
+                };
+                let sky = match i.ceiling_ft {
+                    Some(c) => format!("ceiling {}", (c.max(100) + 50) / 100 * 100),
+                    None => "sky clear".to_string(),
+                };
+                let rules = if i.ifr { "field is IFR" } else { "field is VFR" };
+                let text = format!("{cs}, {}, {vis}, {sky}, {rules}", self.wind_check());
+                self.say(station, text, false);
+            }
+            AtcRequest::Approach if i.on_ground => {
+                let station = format!("{} Tower", b.name);
+                self.pilot(format!("{station}, {cs}, request approach"));
+                self.say(
+                    station,
+                    format!("{cs}, you are on the ground, say again when airborne"),
+                    false,
+                );
+            }
+            AtcRequest::Approach if working => {
+                let station = format!("{} Approach", b.name);
+                self.pilot(format!("{station}, {cs}, request approach"));
+                self.say(station, format!("{cs}, radar contact, continue"), false);
+            }
+            AtcRequest::Approach if !b.carrier && rel.length() < RECOVERY_RANGE * 1.5 => {
+                // Close: the recovery starts now.
+                self.inbound(i, b);
+            }
+            AtcRequest::Approach => {
+                let station = format!("{} Approach", b.name);
+                self.pilot(format!("{station}, {cs}, request vectors"));
+                let to = b.pos - i.pos;
+                let (range, dir) = (miles(rel.length()), compass(rel));
+                let report = miles(RECOVERY_RANGE);
+                self.say(
+                    station,
+                    format!(
+                        "{cs}, radar contact, {range} miles {dir} of {}, fly heading {}, report {report} miles",
+                        b.name,
+                        heading_text(heading_of(to)),
+                    ),
+                    false,
+                );
+                // On the way: the recovery starts once there.
+                self.away = true;
+                if self.phase == Phase::Start {
+                    self.phase = Phase::Enroute;
+                }
+            }
         }
     }
 
@@ -905,7 +1009,10 @@ fn compass(v: DVec2) -> &'static str {
 /// The flown aircraft's callsign: its type's, then the flight and the position in it ("1-2").
 /// In a campaign the host numbers the sorties: players flying the same mission share a
 /// flight, each a position of his own.
-fn callsign(kind: crate::aircraft::AircraftKind, (flight, position): (u8, u8)) -> String {
+pub(crate) fn callsign(
+    kind: crate::aircraft::AircraftKind,
+    (flight, position): (u8, u8),
+) -> String {
     use crate::aircraft::AircraftKind as K;
     let name = match kind {
         K::F117 => "Nighthawk",
@@ -959,6 +1066,13 @@ impl AtcState {
     /// The pilot's callsign on the radio.
     pub fn callsign(&self) -> Option<&str> {
         self.atc.as_ref().map(|a| a.callsign.as_str())
+    }
+
+    /// A call to the controllers from the radio menu: false with no sortie to answer it.
+    pub fn request(&mut self, r: AtcRequest) -> bool {
+        let Some(atc) = self.atc.as_mut() else { return false };
+        atc.request = Some(r);
+        true
     }
 }
 
@@ -1031,6 +1145,8 @@ fn control(
             let k = crate::wind::height_profile(30.0) as f64;
             (w.wind.from_deg as f64, w.wind.kt as f64 * k, w.wind.gust_kt as f64 * k)
         }),
+        vis_km: weather.as_ref().map_or(10, |w| w.weather.vis_km),
+        ceiling_ft: weather.as_ref().and_then(|w| ceiling(&w.weather)),
         homeward,
         hold: tts.busy(),
         bases: &state.bases,
@@ -1091,6 +1207,15 @@ fn station_speaker(station: &str, chosen: u32, speakers: u32) -> u32 {
     (chosen + 1 + h % (speakers - 1)) % speakers
 }
 
+/// The lowest cloud base covering half the sky or more (ft).
+fn ceiling(w: &stealth_mission::weather::Weather) -> Option<i32> {
+    [&w.stratus, &w.cumulus, &w.cumulonimbus]
+        .into_iter()
+        .filter(|l| l.cover >= 50)
+        .map(|l| l.base_ft)
+        .min()
+}
+
 /// Low cloud or poor visibility: the approaches are flown on instruments.
 fn instrument_conditions(w: &stealth_mission::weather::Weather) -> bool {
     let low = |l: &stealth_mission::weather::Layer| l.cover >= 50 && l.base_ft < 3000;
@@ -1099,7 +1224,7 @@ fn instrument_conditions(w: &stealth_mission::weather::Weather) -> bool {
 
 /// The friendly (and neutral) airfields and carriers with their runway ends: those of the
 /// scenery's runways near each, else the sim's north-south strip.
-fn bases(
+pub(crate) fn bases(
     sim: &stealth_sim::Sim,
     mission: Option<&crate::mission::ActiveMission>,
     papi: Option<&crate::scenery::PapiSites>,
@@ -1251,6 +1376,8 @@ mod tests {
                     helicopter: false,
                     ifr: self.ifr,
                     wind: self.wind,
+                    vis_km: 6,
+                    ceiling_ft: Some(2440),
                     homeward: false,
                     hold: false,
                     bases: &self.bases,
@@ -1440,5 +1567,42 @@ mod tests {
         assert_eq!(heading_text(242.0), "240");
         assert_eq!(compass(DVec2::new(1.0, 1.0)), "northeast");
         assert!((angle_diff(10.0, 350.0) - 20.0).abs() < 1e-9);
+    }
+
+    /// Far from the field, "request approach" gets vectors; the recovery starts when he gets
+    /// there.
+    #[test]
+    fn approach_request_gives_vectors_from_afar() {
+        let mut t = Flight::new(vec![field(true)]);
+        t.ground = false;
+        t.flown = true;
+        t.alt = 15000.0;
+        t.knots = 400.0;
+        t.pos = DVec2::new(0.0, 80_000.0);
+        t.heading = 180.0;
+        t.run(3.0);
+        t.atc.request = Some(AtcRequest::Approach);
+        t.run(5.0);
+        assert!(t.said("request vectors"), "{:?}", t.calls);
+        assert!(t.said("43 miles north of"), "{:?}", t.calls);
+        assert!(t.said("fly heading 180"), "{:?}", t.calls);
+        t.run(250.0);
+        assert!(t.said("inbound"), "{:?}", t.calls);
+    }
+
+    /// The weather check: wind, visibility and ceiling at the field.
+    #[test]
+    fn weather_request_reads_the_field_weather() {
+        let mut t = Flight::new(vec![field(true)]);
+        t.wind = (270.0, 15.0, 15.0);
+        t.run(1.0);
+        t.atc.request = Some(AtcRequest::Weather);
+        t.run(5.0);
+        assert!(t.said("request weather"), "{:?}", t.calls);
+        assert!(
+            t.said("wind 270 at 15, visibility 6 kilometres, ceiling 2400, field is VFR"),
+            "{:?}",
+            t.calls
+        );
     }
 }

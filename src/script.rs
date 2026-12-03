@@ -83,7 +83,7 @@ enum Step {
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
-    /// Makes the radio menu's call on key n (`radio=1`: engage my target).
+    /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29 (`radio=1`, `radio=a2`, `radio=t1`).
     Radio(u8),
 }
 
@@ -170,7 +170,14 @@ fn parse_step(what: &str) -> Option<Step> {
         let panel: u8 = panel.parse().ok()?;
         Step::PanelOsb(panel.checked_sub(1)?, n.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("radio=") {
-        Step::Radio(x.parse().ok()?)
+        // `radio=n` the wingman's call on key n, `radio=an` the AWACS's, `radio=tn` the ATC's.
+        let (base, n) = match x.as_bytes().first()? {
+            b'a' => (10, &x[1..]),
+            b't' => (20, &x[1..]),
+            _ => (0, x),
+        };
+        let n: u8 = n.parse().ok()?;
+        Step::Radio(base + n.min(9))
     } else if let Some(x) = what.strip_prefix("say=") {
         Step::Say(x.to_string())
     } else if let Some(x) = what.strip_prefix("type=") {
@@ -443,7 +450,11 @@ fn step_name(s: &Step) -> String {
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
         Step::PanelOsb(panel, n) => format!("posb={}:{n}", panel + 1),
         Step::Say(t) => format!("say={t}"),
-        Step::Radio(k) => format!("radio={k}"),
+        Step::Radio(k) => match k / 10 {
+            1 => format!("radio=a{}", k % 10),
+            2 => format!("radio=t{}", k % 10),
+            _ => format!("radio={k}"),
+        },
         Step::Type(t) => format!("type={t}"),
     }
 }

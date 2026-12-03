@@ -1335,6 +1335,10 @@ pub enum SimEvent {
     WingReply {
         reply: crate::wingman::WingReply,
     },
+    /// The AWACS answers the active pilot's call for help.
+    AwacsReply {
+        reply: crate::awacs::ReinforceReply,
+    },
     /// A rocket left its tube (fine units like [`Jp233Burst`]); `guided`: an APKWS, `zuni`:
     /// a 5 in Zuni (else a 70 mm one).
     RocketFired {
