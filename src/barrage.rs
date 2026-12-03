@@ -30,7 +30,6 @@ use crate::palette_material::{
 };
 use crate::settings::{AppState, Settings};
 use crate::world::{Theater, WU, WorldAnchor, WorldPos, map_to_wu, wu_to_bevy};
-use stealth_sim::aaa::GroundKind;
 use stealth_sim::oflags;
 
 pub struct BarragePlugin;

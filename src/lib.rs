@@ -69,6 +69,8 @@ mod headtrack;
 mod help;
 mod hmd;
 mod hotas;
+#[cfg(target_os = "linux")]
+mod hotas_evdev;
 mod hotas_profiles;
 mod hud;
 mod i18n;

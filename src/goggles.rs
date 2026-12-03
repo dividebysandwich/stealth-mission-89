@@ -37,7 +37,9 @@ pub const TUBE_Y: f32 = 0.35;
 pub const TUBE_R: f32 = 0.35;
 /// The headset's tube (glvr): its axis this far above each eye's (radians), and its half angle
 /// (real goggles see about 40 degrees across).
+#[cfg(all(feature = "glvr", target_os = "linux"))]
 pub const VR_TUBE_UP: f32 = 8.0 * std::f32::consts::PI / 180.0;
+#[cfg(all(feature = "glvr", target_os = "linux"))]
 pub const VR_TUBE_HALF: f32 = 20.0 * std::f32::consts::PI / 180.0;
 /// The rim's distance in front of the eye (m; beyond the near plane, before the cockpit).
 const DISTANCE: f32 = 0.08;
