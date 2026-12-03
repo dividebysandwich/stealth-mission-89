@@ -117,7 +117,11 @@ impl Effect {
             Effect::LeftPage(_) => Action::Maps,
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
-            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) | Effect::Phantom(_) => {
+            Effect::Console(_)
+            | Effect::Intruder(_)
+            | Effect::Tomcat(_)
+            | Effect::Phantom(_)
+            | Effect::A10Clock(_) => {
                 return None;
             }
             Effect::Mfd(c) => cmd_action(c),
@@ -321,6 +325,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
+        ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -423,6 +428,9 @@ pub(super) struct Fire<'w, 's> {
     /// The F-4E's.
     phantom: ResMut<'w, crate::phantom::PhantomPanel>,
     phantom_keys: MessageReader<'w, 's, crate::phantom::PressKey>,
+    /// The A-10C's digital clock, timed by the game's clock.
+    a10_clock: ResMut<'w, crate::warthog::Clock>,
+    time: Res<'w, Time>,
 }
 
 impl Fire<'_, '_> {
@@ -492,6 +500,7 @@ impl Fire<'_, '_> {
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
+            Effect::A10Clock(key) => self.a10_clock.press(key, self.time.elapsed_secs_f64()),
         }
     }
 

@@ -62,9 +62,9 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::Clock, _) => Some("clock"),
         (Dial::TurnSlip, _) => Some("turn_slip"),
         // The engine and fuel instruments.
-        (Dial::Rpm | Dial::EngRpm(_), _) => Some("eng_rpm"),
-        (Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_), _) => Some("eng_temp"),
-        (Dial::Oil, _) => Some("oil_press"),
+        (Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm, _) => Some("eng_rpm"),
+        (Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt, _) => Some("eng_temp"),
+        (Dial::Oil | Dial::EngOil(_), _) => Some("oil_press"),
         (Dial::Nozzle | Dial::EngNozzle(_), _) => Some("nozzle"),
         (Dial::EngFlow(_), _) => Some("fuel_flow"),
         (Dial::NozzleAngle, _) => Some("nozzle_angle"),
@@ -75,7 +75,8 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::Adi, P::F22 | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => None,
         // The F-16's and the A-10's: two-axis balls (no heading on them) in their own colours.
         (Dial::Adi, P::F16) => Some("adi_f16"),
-        (Dial::Adi, P::A10) => Some("adi_a10"),
+        // (The A-10C's standby attitude indicator has the same two-axis ball as its ADI.)
+        (Dial::Adi | Dial::StbyAttitude, P::A10) => Some("adi_a10"),
         (Dial::Adi, P::A6 | P::A6Bn | P::F111 | P::F111Wso | P::F14 | P::F4e | P::F4eWso) => {
             Some("adi")
         }

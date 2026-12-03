@@ -193,9 +193,9 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::Altimeter => format!("{v} ft"),
         Dial::Aoa => format!("{value:.1}°"),
         Dial::Vvi => format!("{} ft/min", signed(v)),
-        Dial::Rpm | Dial::EngRpm(_) => format!("{v} %"),
-        Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) => format!("{v} °C"),
-        Dial::Oil => format!("{v} psi"),
+        Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm => format!("{v} %"),
+        Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt => format!("{v} °C"),
+        Dial::Oil | Dial::EngOil(_) => format!("{v} psi"),
         Dial::Nozzle | Dial::EngNozzle(_) => t!("tip-nozzle-open", value = v),
         Dial::Fuel => format!("{} lbs", v.max(0)),
         Dial::Clock => {
@@ -515,6 +515,14 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         Effect::Phantom(k) => phantom_title(k),
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
+        // The A-10C's clock buttons: the legend and what it does.
+        Effect::A10Clock(k) => {
+            let id = match k {
+                crate::warthog::ClockKey::Sel => "tip-a10-clock-sel",
+                crate::warthog::ClockKey::Ctrl => "tip-a10-clock-ctrl",
+            };
+            (k.label().to_string(), t!(id).to_string())
+        }
         Effect::Osb(side, slot) => {
             let (label, f, _) = osb(side, slot, mfd)?;
             // An unassigned bottom button (modern avionics): it opens the format menu.
@@ -662,11 +670,11 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::Altimeter => "tip-dial-altimeter",
                 Dial::Aoa => "tip-dial-aoa",
                 Dial::Vvi => "tip-dial-vvi",
-                Dial::Rpm | Dial::EngRpm(_) => "tip-dial-rpm",
-                Dial::EngTbt(_) | Dial::EngEgt(_) => "tip-dial-egt",
+                Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm => "tip-dial-rpm",
+                Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt => "tip-dial-egt",
                 Dial::EngFlow(_) => "tip-dial-fuel-flow",
                 Dial::Ftit => "tip-dial-ftit",
-                Dial::Oil => "tip-dial-oil",
+                Dial::Oil | Dial::EngOil(_) => "tip-dial-oil",
                 Dial::Nozzle | Dial::EngNozzle(_) => "tip-dial-nozzle",
                 Dial::Fuel => "tip-dial-fuel",
                 Dial::Clock => "tip-dial-clock",
@@ -707,6 +715,20 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
         Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
         Elem::Phantom(..) | Elem::PhantomPlate(..) => return None,
+        // The A-10C's clock (the time of day), the countermeasures set control's windows and
+        // the UHF repeater: the legend and what they show.
+        Elem::A10(crate::warthog::Face::Clock) => {
+            return Some(tip("tip-dial-clock", &[]).reading(Readout::Dial(Dial::Clock)));
+        }
+        Elem::A10(face) => {
+            let id = match face {
+                crate::warthog::Face::Jmr => "tip-a10-jmr",
+                crate::warthog::Face::Mws => "tip-a10-mws",
+                crate::warthog::Face::ChaffFlare => "tip-a10-chaff-flare",
+                _ => "tip-a10-uhf",
+            };
+            (face.label().to_string(), t!(id))
+        }
         Elem::Label(..)
         | Elem::SoftKey(..)
         | Elem::Arrow(..)

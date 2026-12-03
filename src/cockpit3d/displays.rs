@@ -1008,7 +1008,8 @@ pub(super) fn update_displays(
             _ => false,
         };
         let glows = match face {
-            Face::Item(Elem::Lamp(id, _)) | Face::Button(id, _)
+            // (The A-10C's PRI and SEP, labelled, are plain lit buttons.)
+            Face::Item(Elem::Lamp(id, None)) | Face::Button(id, None)
                 if matches!(id, LampId::RwrPri | LampId::RwrSep) =>
             {
                 crate::panel::draw_rwr_cap(c, &fonts, r, id, lit[id as usize], k, t)
@@ -1050,6 +1051,23 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::Gauge) => {
                 draw_gauge(c, r, emv, egr, ear);
+                true
+            }
+            // The A-10C's clock and countermeasures set control windows: what lights them.
+            Face::Item(Elem::A10(face)) => {
+                let on = |id: LampId| lit[id as usize];
+                let status = crate::warthog::Cmsc {
+                    chaff: d.panel.cm.chaff,
+                    flares: d.panel.cm.flares,
+                    ecm: d.panel.cm.ecm,
+                    tracked: on(LampId::Trak),
+                    launch: on(LampId::Rad) || on(LampId::Ir),
+                    releasing: on(LampId::ChaffAct) || on(LampId::FlareAct),
+                    blink: crate::hud::blink(&d.panel.time),
+                };
+                let day = d.panel.dial_value(Dial::Clock);
+                let now = d.panel.time.elapsed_secs_f64();
+                crate::warthog::draw(c, r, face, &d.panel.a10_clock, day, now, &status);
                 true
             }
             Face::LedBars => {

@@ -86,6 +86,7 @@ impl Plugin for Cockpit3dPlugin {
             PropagateSet::<RenderLayers>::default().before(VisibilitySystems::CheckVisibility),
         )
         .init_resource::<Hands>()
+        .init_resource::<crate::warthog::Clock>()
         .init_resource::<NightShare>()
         .init_resource::<physical::ExternalScreens>()
         .init_resource::<ConsolePanel>()

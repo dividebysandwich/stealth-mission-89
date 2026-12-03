@@ -160,6 +160,7 @@ mod tf_page;
 mod tfr;
 mod tomcat;
 mod phantom;
+mod warthog;
 mod tornado;
 mod touch;
 mod trackcam;

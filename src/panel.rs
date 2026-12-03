@@ -19,6 +19,7 @@ impl Plugin for PanelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Emv>()
             .init_resource::<Countermeasures>()
+            .init_resource::<crate::warthog::Clock>()
             .init_resource::<Warnings>()
             .init_resource::<crate::mpd::WcaAck>()
             .init_resource::<crate::mpd::ThreatHistory>()
@@ -819,6 +820,8 @@ pub struct PanelParams<'w, 's> {
     pub settings: Res<'w, crate::settings::Settings>,
     /// The A-6's panel (`intruder`).
     pub intruder: Res<'w, crate::intruder::IntruderPanel>,
+    /// The A-10C's digital clock (`warthog`).
+    pub a10_clock: Res<'w, crate::warthog::Clock>,
     pub computer: Res<'w, crate::intruder::computer::Computer>,
     pub scan: Res<'w, crate::intruder::terrain::TerrainScan>,
     pub stream: Res<'w, crate::intruder::vdi::Stream>,
@@ -1378,6 +1381,11 @@ pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
             let e = engines_of(c.kind, a);
             e.flow / e.engines.max(1) as f32
         }
+        Dial::EngFan(i) => engines_of(c.kind, a).fan[i as usize],
+        Dial::EngOil(i) => engines_of(c.kind, a).oil[i as usize],
+        // The APU is shut down in flight: no speed, its exhaust cold.
+        Dial::ApuRpm => 0.0,
+        Dial::ApuEgt => 0.0,
         Dial::Engines => engines_of(c.kind, a).core[0],
         Dial::FuelQuantity => a.fuel.max(0.0),
         // The wing's sweep (degrees: 20 fully forward, 68 fully back).
