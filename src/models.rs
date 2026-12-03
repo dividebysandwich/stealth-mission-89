@@ -387,8 +387,9 @@ const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
     ("libya", &[(23, 0.66), (39, 0.5), (54, 0.32), (69, 0.32), (75, 0.35), (77, 0.2)]),
     // destroyer
     ("middle_east", &[(76, 0.32)]),
-    // destroyer, Typhoon, Krivak
-    ("north_cape", &[(64, 0.32), (75, 0.7), (77, 0.65)]),
+    // destroyer, Typhoon, Krivak, submarine pen (placed on the LOD3 grid, 16 times its LOD1
+    // size: a wall 7.7 km long and 1 km high)
+    ("north_cape", &[(64, 0.32), (70, 1.0 / 32.0), (75, 0.7), (77, 0.65)]),
     // oil tanker, village, missile boat, destroyer, Aegis cruiser
     ("persian_gulf", &[(25, 0.66), (40, 0.5), (69, 0.32), (76, 0.32), (89, 0.37)]),
     // destroyer, town, missile boat
