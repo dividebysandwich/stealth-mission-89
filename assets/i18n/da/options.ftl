@@ -130,6 +130,9 @@ options-scenery-distance = Landskabsafstand
     .facts = Fjerne byer: 7–30 km; marker: 24–30 km. Træernes afstande er uændrede. Automatisk VR-detaljeniveau kan forkorte landskabsafstandene.
 options-city-light-distance = Afstand for bylys
     .facts = Gadelamper, vinduer og advarselslys på bygninger, uafhængigt af landskabsafstanden. Vejret kan begrænse sigtbarheden.
+options-render-scale = Renderskala
+    .facts = Tegner 3D-visningen i lavere opløsning og strækker den til vinduet: hurtigere på svage grafikkort og skærme med høj opløsning, lidt mere sløret. Menuerne forbliver skarpe. Ikke i VR.
+options-render-scale-forced = Fuld opløsning, mens Pixelize (Retro) er slået til
 options-cloud-quality = Skyer
 cloud-quality-auto = Auto
     .facts = Lav i VR, høj på skærmen
@@ -181,6 +184,9 @@ options-keys-joystick = TASTER OG JOYSTICK
     .facts =
         Tildel taster samt joystickets og HOTAS'ens akser og knapper
         Gemmes til de næste flyvninger
+options-mfd-panels = MFD-PANELER
+    .facts =
+        Dine egne MFD'er: skærme der viser cockpittets displays, og deres knapper
 options-section-head-tracking = Hoved- og øjensporing
 options-head-tracking = Hoved- og øjensporing
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Natbelysning i cockpittet
     .facts =
         Et svagt rødt lys i cockpittet efter mørkets frembrud (blågrønt under brillerne)
         Master caution pulserer rav over panelet, så længe en advarsel er aktiv
+effect-cockpit-sky = Himmellys i cockpittet
+    .facts =
+        Himlen lyser cockpittet op ovenfra og jorden nedefra, ikke jævnt
+        Drej og krængning ændrer, hvilke flader der fanger lyset
+effect-cockpit-occlusion = Omgivende okklusion i cockpittet
+    .facts =
+        Skygger cockpittet, hvor dets egne dele skjuler himlen: fodrummet, under blændskærmen
+        Beregnes, når cockpittet indlæses
+effect-screen-glare = Sollys på skærmene
+    .facts =
+        Solen og himlen spejler sig i skærmenes glas og bleger billedet
+        Uden for solen, under blændskærmen, forbliver de klare
+effect-dial-glass = Instrumentglas
+    .facts =
+        Solen glimter, og himlen spejler sig i instrumenternes dækglas
+        Ikke i blændskærmens skygge
 effect-nvg = Nattesynsbriller
     .facts =
         Kraftige lys svulmer til glorier, billedet bliver mere kornet i mørke
@@ -229,6 +251,10 @@ effect-city-lights = Byens lys
     .facts =
         Moderne shadere: byer funkler om natten med bløde lys, tættest i centrum
         Høje bygninger viser oplyste vinduer
+effect-world-light = Verdensbelysning
+    .facts =
+        Moderne shadere: solen lyser verden op i sin egen farve, himlen og jorden udfylder skyggerne
+        Flyenes lak glimter og spejler himlen, disen gløder mod solen
 effect-glass = Spejlinger i glas
     .facts =
         Moderne shadere: glas spejler himlen
@@ -331,6 +357,10 @@ options-tracking-mouse = Museblik ved tracking
     .facts =
         Til: højre museknap drejer og zoomer stadig cockpitvisningen
         Fra: mens trackeren sender, gør højre museknap ikke noget i cockpittet
+options-tracking-level = Vandret blik ved tracking
+    .facts =
+        Til: mens trackeren sender, ser cockpitvisningen fremad vandret mod horisonten
+        Fra: visningen fremad forbliver vippet ned mod instrumentpanelet
 options-atc = Flyveledelse
     .facts =
         Radioopkald fra tårnet, indflyvningen og GCA på de venlige flyvepladser
@@ -354,3 +384,5 @@ effect-sharp-gauges = Uden MFD'er, instrumenter og kneeboard
     .facts =
         Pixelering: MFD'erne, den kunstige horisont, instrumenterne, lamperne, udlæsningerne, mærkaterne og Kneeboard tegnes skarpt
 options-needs-pixelize = Kræver Pixelering
+options-needs-cockpit-lighting = Kræver Skygger eller Punktlys
+options-needs-shadows = Kræver Skygger

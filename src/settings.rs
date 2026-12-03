@@ -63,6 +63,10 @@ pub struct Settings {
     pub scenery_distance: f32,
     /// City lamps, windows and beacons, streamed independently of buildings (metres).
     pub city_light_distance: f32,
+    /// `--render-scale <0.5..1>`: the 3D view drawn at this share of the window's resolution in
+    /// each direction and stretched to it (`render_scale.rs`; not in VR); the menus and the
+    /// interface stay sharp.
+    pub render_scale: f32,
     /// `--continuous-time`: the sun and moon move with the mission clock, the palette follows
     /// the sun, moonlight sets the enemy's night sight (sky.rs); off, the classic drift.
     pub continuous_time: bool,
@@ -103,8 +107,9 @@ pub struct Settings {
     pub realistic_terrain: bool,
     /// `--tacview`: the flight is saved as a Tacview ACMI file when it ends.
     pub tacview: bool,
-    /// `--wingman`: an AI wingman comes along (single, career and campaign missions).
-    pub wingman: bool,
+    /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
+    /// and campaign missions).
+    pub wingmen: u8,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -119,6 +124,9 @@ pub struct Settings {
     /// The right mouse button still looks around and zooms in the cockpit while a head tracker
     /// sends (on by default).
     pub tracking_mouse_look: bool,
+    /// The 2D forward cockpit view looks level with the horizon while a head tracker sends,
+    /// without the usual tilt down to the panel (on by default, `--tracking-tilt` turns it off).
+    pub tracking_level_view: bool,
     /// `--vr-cockpit-scale <percent>`: size of the cockpit (and the world) in the headset,
     /// 100% = the flown aircraft's `AircraftSpec::vr_scale`.
     pub vr_cockpit_scale: f32,
@@ -218,6 +226,17 @@ pub const MIC_GAIN_RANGE: (f32, f32) = (0.25, 4.0);
 /// Scenery and city-light streaming distances: main's default through the extended range.
 pub const DEFAULT_SCENERY_DISTANCE: f32 = 7000.0;
 pub const SCENERY_DISTANCE_RANGE: std::ops::RangeInclusive<f32> = 7000.0..=30_000.0;
+
+/// The render scale's range and its steps (`Settings::render_scale`).
+pub const RENDER_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.5..=1.0;
+pub const RENDER_SCALE_STEP: f32 = 0.05;
+
+/// A render scale within its range, on a step.
+pub fn render_scale(r: f32) -> f32 {
+    let r = if r.is_finite() { r } else { 1.0 };
+    ((r / RENDER_SCALE_STEP).round() * RENDER_SCALE_STEP)
+        .clamp(*RENDER_SCALE_RANGE.start(), *RENDER_SCALE_RANGE.end())
+}
 
 /// What the next flight looks like (filled by the menu or command-line flags).
 #[derive(Resource, Debug, Clone)]
@@ -437,6 +456,7 @@ impl Settings {
 
     /// Scale of the VR hand offsets: as the rig's, in the units of the cockpit frame
     /// (`AircraftSpec::cockpit_model_scale`, `cockpit3d::CONSOLE_MODEL_SCALE`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn vr_hand_scale(&self, console: bool) -> f32 {
         let model = if console {
             crate::cockpit3d::CONSOLE_MODEL_SCALE
@@ -474,6 +494,9 @@ impl Settings {
             vr_auto_detail: !has("--no-auto-detail"),
             scenery_distance: DEFAULT_SCENERY_DISTANCE,
             city_light_distance: DEFAULT_SCENERY_DISTANCE,
+            render_scale: get(&a, "--render-scale")
+                .and_then(|r| r.parse().ok())
+                .map_or(1.0, render_scale),
             continuous_time: has("--continuous-time"),
             sun_moon: has("--sun-moon"),
             classic_cockpit: has("--classic-cockpit"),
@@ -488,7 +511,10 @@ impl Settings {
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
             tacview: has("--tacview"),
-            wingman: has("--wingman"),
+            wingmen: get(&a, "--wingmen")
+                .and_then(|n| n.parse::<u8>().ok())
+                .unwrap_or(has("--wingman") as u8)
+                .min(stealth_sim::wingman::MAX_WINGMEN),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))
@@ -497,6 +523,7 @@ impl Settings {
             air_defence: has("--air-defence"),
             head_tracking: has("--head-tracking"),
             tracking_mouse_look: true,
+            tracking_level_view: !has("--tracking-tilt"),
             vr_cockpit_scale: get(&a, "--vr-cockpit-scale")
                 .and_then(|s| s.parse::<f32>().ok())
                 .map_or(DEFAULT_VR_COCKPIT_SCALE, |p| {

@@ -130,6 +130,9 @@ options-scenery-distance = Distanța peisajului
     .facts = Localități îndepărtate: 7–30 km; câmpuri: 24–30 km. Distanțele copacilor rămân neschimbate. Detaliile automate VR pot reduce distanțele peisajului.
 options-city-light-distance = Distanța luminilor urbane
     .facts = Lămpi stradale, ferestre și lumini de avertizare ale clădirilor, independent de distanța peisajului. Vremea poate limita vizibilitatea.
+options-render-scale = Scară de randare
+    .facts = Desenează vederea 3D la o rezoluție mai mică și o întinde pe fereastră: mai rapid pe plăci video slabe și ecrane cu rezoluție mare, puțin mai neclar. Meniurile rămân clare. Nu în VR.
+options-render-scale-forced = Rezoluție completă cât timp Pixelize (Retro) este activ
 options-cloud-quality = Nori
 cloud-quality-auto = Auto
     .facts = Scăzută în VR, ridicată pe ecran
@@ -181,6 +184,9 @@ options-keys-joystick = TASTE ȘI JOYSTICK
     .facts =
         Taste pentru hartă, axe și butoane de joystick și HOTAS
         Salvate pentru zborurile următoare
+options-mfd-panels = PANOURI MFD
+    .facts =
+        MFD-urile proprii: monitoare care arată afișajele cockpitului și butoanele lor
 options-section-head-tracking = Urmărirea capului/ochilor
 options-head-tracking = Urmărirea capului/ochilor
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Iluminarea de noapte a cabinei
     .facts =
         O lumină roșie slabă în cabină după lăsarea întunericului (albastru-verzui sub ochelari)
         Master caution pulsează chihlimbar peste panou cât timp o avertizare este activă
+effect-cockpit-sky = Lumina cerului în cabină
+    .facts =
+        Cerul luminează cabina de sus, iar solul de jos, nu uniform
+        Virajele și înclinările schimbă suprafețele care prind lumina
+effect-cockpit-occlusion = Ocluzie ambientală în cabină
+    .facts =
+        Umbrește cabina acolo unde propriile piese ascund cerul: spațiul pentru picioare, sub parasolar
+        Se calculează la încărcarea cabinei
+effect-screen-glare = Lumina soarelui pe ecrane
+    .facts =
+        Soarele și cerul se reflectă în sticla ecranelor și decolorează imaginea
+        La umbră, sub parasolar, rămân clare
+effect-dial-glass = Sticla instrumentelor
+    .facts =
+        Soarele sclipește și cerul se reflectă în sticla instrumentelor
+        Nu în umbra parasolarului
 effect-nvg = Ochelari de vedere nocturnă
     .facts =
         Luminile puternice se revarsă în aureole, imaginea este mai granulată în întuneric
@@ -229,6 +251,10 @@ effect-city-lights = Luminile orașelor
     .facts =
         Shadere moderne: noaptea orașele sclipesc cu lumini blânde, cel mai dens în centre
         Clădirile înalte au ferestre luminate
+effect-world-light = Iluminarea lumii
+    .facts =
+        Shadere moderne: soarele luminează lumea în propria culoare, cerul și solul umplu umbrele
+        Vopseaua avioanelor strălucește și oglindește cerul, ceața strălucește spre soare
 effect-glass = Reflexii în sticlă
     .facts =
         Shadere moderne: sticla oglindește cerul
@@ -331,6 +357,10 @@ options-tracking-mouse = Privire cu mouse-ul la tracking
     .facts =
         Activat: butonul drept al mouse-ului tot rotește și mărește vederea din cabină
         Dezactivat: cât timp trackerul transmite, butonul drept al mouse-ului nu face nimic în cabină
+options-tracking-level = Vedere orizontală la tracking
+    .facts =
+        Activat: cât timp trackerul transmite, vederea înainte din cabină privește orizontal spre orizont
+        Dezactivat: vederea înainte rămâne înclinată în jos spre panoul de bord
 options-atc = Controlul traficului aerian
     .facts =
         Apeluri radio ale turnului, apropierii și GCA pe aerodromurile aliate
@@ -354,3 +384,5 @@ effect-sharp-gauges = Fără MFD-uri, instrumente și planșetă
     .facts =
         Pixelare: MFD-urile, orizontul artificial, instrumentele, becurile, afișajele, etichetele și planșeta sunt desenate clar
 options-needs-pixelize = Necesită Pixelare
+options-needs-cockpit-lighting = Necesită Umbre sau Lumini punctuale
+options-needs-shadows = Necesită Umbre

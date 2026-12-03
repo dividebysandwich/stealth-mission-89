@@ -10,6 +10,8 @@ struct CloudGlobals {
     params1: vec4<f32>,
     // Resolution scale (view pixels per cloud pixel).
     params2: vec4<f32>,
+    // Night vision goggles' circle (render.rs `CloudShading::goggles`).
+    goggles: vec4<f32>,
 }
 
 @group(0) @binding(0) var clouds: texture_2d<f32>;
@@ -45,5 +47,20 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv * used / vec2<f32>(textureDimensions(clouds));
     let c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
     if (c.a <= 0.0) { discard; }
-    return c;
+    return goggles(c, in.position.xy, globals.goggles, view.viewport);
 }
+
+// Night vision goggles that see only inside a circle (render.rs `CloudShading::goggles`): the
+// clouds (premultiplied `c`) at pixel `frag` as the goggles show them inside it, a green
+// phosphor picture (the application's), and in the light they keep outside it.
+fn goggles(c: vec4<f32>, frag: vec2<f32>, g: vec4<f32>, viewport: vec4<f32>) -> vec4<f32> {
+    if (g.x <= 0.0) { return c; }
+    let d = (frag - viewport.xy - vec2<f32>(0.5 * viewport.z, g.y * viewport.w)) / (g.x * viewport.w);
+    if (dot(d, d) >= 1.0) { return vec4<f32>(c.rgb * g.w, c.a); }
+    let lum = dot(c.rgb / max(c.a, 1e-4), vec3<f32>(0.2126, 0.7152, 0.0722));
+    let gain = mix(14.0, 2.5, clamp(g.z, 0.0, 1.0));
+    let v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
+    let p = mix(vec3<f32>(0.0, 0.04, 0.01), vec3<f32>(0.3, 0.85, 0.2), v) + vec3<f32>(0.5, 0.15, 0.4) * v * v * v;
+    return vec4<f32>(pow(min(p, vec3<f32>(1.0)), vec3<f32>(2.2)) * c.a, c.a);
+}
+

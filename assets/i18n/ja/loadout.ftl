@@ -6,6 +6,9 @@ loadout-briefed = ブリーフィング通り
 loadout-own = あなた独自の兵装: この機体での同じ種類の次のミッションでも使われます。{ loadout-briefed } でミッションの兵装に戻ります。
 loadout-clear = クリア
     .facts = すべてのハードポイントを空にします
+loadout-sync = 編隊に同期
+    .facts = まだブリーフィング中のこの任務の他のメンバーに、この機体と兵装を適用します
+loadout-synced = 任務の立案者 { $name } からの機体と兵装
 loadout-done = 完了
 loadout-no-hardpoints = ハードポイントなし
 loadout-no-stores = この機体は兵装を搭載しません
@@ -272,5 +275,5 @@ weapon-role-39 = 空対空、セミアクティブレーダーホーミング、
 employment-39 =
     射程：1-31 km、正面ならさらに遠く
     命中までレーダーの単一目標追尾を維持
-loadout-wingman = 僚機
-    .facts = 同じ機体と兵装のAI僚機が離陸後に合流する。無線メニュー(\)で指示を出す
+loadout-wingmen = 僚機
+    .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー(\)で指示を出す

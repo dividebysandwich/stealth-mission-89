@@ -130,6 +130,9 @@ options-scenery-distance = 風景の表示距離
     .facts = 遠方の市街地：7–30 km、農地：24–30 km。樹木の距離は変わりません。VRの自動詳細設定により風景の距離が短縮される場合があります。
 options-city-light-distance = 街の灯りの表示距離
     .facts = 街灯、窓、建物の警告灯の距離を風景の表示距離とは独立して設定します。天候により視認距離が制限される場合があります。
+options-render-scale = レンダリング解像度
+    .facts = 3D表示を低い解像度で描き、ウィンドウに引き伸ばします。性能の低いグラフィックカードや高解像度の画面で速くなり、少しぼやけます。メニューは鮮明なままです。VRでは使えません。
+options-render-scale-forced = Pixelize（レトロ）がオンの間はフル解像度
 options-cloud-quality = 雲
 cloud-quality-auto = 自動
     .facts = VRでは低、画面では高
@@ -181,6 +184,9 @@ options-keys-joystick = キーとジョイスティック
     .facts =
         マップのキー、ジョイスティックと HOTAS の軸とボタン
         次回以降の飛行に保存されます
+options-mfd-panels = MFDパネル
+    .facts =
+        自分のMFD：コクピットの画面を表示するモニターとそのボタン
 options-section-head-tracking = ヘッド/アイトラッキング
 options-head-tracking = ヘッド/アイトラッキング
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = コックピットの夜間照明
     .facts =
         暗くなるとコックピットに薄暗い赤色灯 (ゴーグル使用時は青緑)
         警告が出ている間、マスターコーションがパネル上で琥珀色に点滅します
+effect-cockpit-sky = コックピットの天空光
+    .facts =
+        空が上から、地面が下からコックピットを照らします (均一ではありません)
+        旋回やロールで光の当たる面が変わります
+effect-cockpit-occlusion = コックピットの環境遮蔽
+    .facts =
+        コックピット自身の部品が空を遮る所を暗くします (足元、グレアシールドの下)
+        コックピットの読み込み時に計算します
+effect-screen-glare = 画面への日光
+    .facts =
+        太陽と空が画面のガラスに映り込み、表示が見えにくくなります
+        グレアシールドの陰では見やすいままです
+effect-dial-glass = 計器のガラス
+    .facts =
+        計器のカバーガラスに太陽がきらめき、空が映り込みます
+        グレアシールドの陰では映りません
 effect-nvg = 暗視ゴーグル
     .facts =
         強い光はハロとなって広がり、暗い所で画面の粒子が増えます
@@ -229,6 +251,10 @@ effect-city-lights = 街の灯り
     .facts =
         最新のシェーダー：夜の街が柔らかな灯りで輝き、中心ほど密になる
         高層ビルの窓に明かりがともる
+effect-world-light = ワールドライティング
+    .facts =
+        最新のシェーダー：太陽が自らの色で世界を照らし、空と地面が影を補う
+        機体の塗装が輝いて空を映し、もやが太陽の方向に光る
 effect-glass = ガラスの反射
     .facts =
         最新のシェーダー：ガラスに空が映る
@@ -331,6 +357,10 @@ options-tracking-mouse = トラッキング中のマウス視点
     .facts =
         オン：マウス右ボタンで引き続きコックピット視点を回転・ズームします
         オフ：トラッカーが送信中、マウス右ボタンはコックピットで何もしません
+options-tracking-level = トラッキング中の水平視点
+    .facts =
+        オン：トラッカーが送信中、コックピットの前方視点は水平線と水平になります
+        オフ：前方視点は計器盤に向けて下向きのままです
 options-atc = 航空管制
     .facts =
         友軍飛行場でのタワー、アプローチ、GCAの無線呼び出し
@@ -354,3 +384,5 @@ effect-sharp-gauges = MFD、計器、ニーボードを除外
     .facts =
         ピクセル化：MFD、姿勢指示球、計器、ランプ、数値表示、ラベル、ニーボードが鮮明に描かれます
 options-needs-pixelize = ピクセル化が必要
+options-needs-cockpit-lighting = 影またはポイントライトが必要
+options-needs-shadows = 影が必要

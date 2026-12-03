@@ -6,6 +6,9 @@ loadout-briefed = 브리핑대로
 loadout-own = 직접 고른 무장: 이 기체로 같은 종류의 다음 임무에서도 다시 사용됩니다. { loadout-briefed }로 임무 무장으로 돌아갑니다.
 loadout-clear = 비우기
     .facts = 모든 하드포인트를 비웁니다
+loadout-sync = 편대 동기화
+    .facts = 아직 브리핑 중인 이 임무의 다른 인원에게 이 기체와 무장을 적용합니다
+loadout-synced = 임무 계획자 { $name }의 기체와 무장
 loadout-done = 완료
 loadout-no-hardpoints = 하드포인트 없음
 loadout-no-stores = 이 항공기는 무장을 탑재하지 않습니다
@@ -272,5 +275,5 @@ weapon-role-39 = 공대공, 반능동 레이더 유도, 중거리
 employment-39 =
     사거리: 1-31 km, 정면 교전 시 더 멀리
     명중할 때까지 레이더의 단일 표적 추적 유지
-loadout-wingman = 윙맨
-    .facts = 같은 기체와 무장의 AI 윙맨이 이륙 후 합류한다. 무선 메뉴(\)로 명령한다
+loadout-wingmen = 윙맨
+    .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴(\)로 명령한다

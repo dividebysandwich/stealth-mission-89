@@ -206,7 +206,7 @@ pub(super) struct Control {
     /// A VR fingertip touches it.
     touched: bool,
     /// Seconds left of a click/script press animation.
-    click: f32,
+    pub(super) click: f32,
     /// An A-6 control's shown state, moving to the panel's (`TURN_SECONDS` a step): a
     /// pushbutton or key 0 out .. 1 latched in, a switch or knob its position's index; and how
     /// many positions it has.
@@ -426,7 +426,7 @@ pub(super) struct Fire<'w, 's> {
 }
 
 impl Fire<'_, '_> {
-    fn fire(&mut self, effect: Effect) {
+    pub(super) fn fire(&mut self, effect: Effect) {
         match effect {
             Effect::Action(a) => {
                 self.actions.write(ActionEvent(a));
@@ -530,7 +530,7 @@ impl Fire<'_, '_> {
 }
 
 /// Seconds a clicked control stays pushed in.
-const CLICK_SECONDS: f32 = 0.18;
+pub(super) const CLICK_SECONDS: f32 = 0.18;
 /// A VR fingertip taps a console screen this close to it (metres).
 const SCREEN_TAP: f32 = 0.025;
 

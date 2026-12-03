@@ -300,6 +300,13 @@ mod gpu {
 /// Palette index treated as transparent when `CanvasTexture::transparent` is set.
 pub const TRANSPARENT: u8 = 0;
 
+/// The first of the palette indices a texture's own colour ramp (`CanvasTexture::set_ramp`)
+/// takes over: the instruments' backlighting, dim to bright. Nothing on the instrument atlas
+/// is drawn in them.
+pub const RAMP: u8 = 240;
+/// How many indices the ramp has.
+pub const RAMP_LEVELS: usize = 8;
+
 #[derive(Clone)]
 pub struct Canvas {
     /// Size in drawing units (pixels unless `scale` > 1).
@@ -389,6 +396,20 @@ impl Canvas {
     #[allow(clippy::too_many_arguments)]
     pub fn copy_rect(&mut self, src: &Canvas, sx: i32, sy: i32, w: i32, h: i32, dx: i32, dy: i32) {
         self.blit(src, sx, sy, w, h, dx, dy, None, None);
+    }
+
+    /// Maps every texel of a rectangle (drawing units, limited to the canvas) through `table`.
+    pub fn remap_rect(&mut self, x: i32, y: i32, w: i32, h: i32, table: &[u8; 256]) {
+        let s = self.scale as i32;
+        let (pw, ph) = (self.pw() as i32, self.ph() as i32);
+        let (x0, x1) = ((x * s).clamp(0, pw), ((x + w) * s).clamp(0, pw));
+        let (y0, y1) = ((y * s).clamp(0, ph), ((y + h) * s).clamp(0, ph));
+        for row in y0..y1 {
+            let at = (row * pw) as usize;
+            for c in &mut self.px[at + x0 as usize..at + x1 as usize] {
+                *c = table[*c as usize];
+            }
+        }
     }
 
     pub fn get(&self, x: i32, y: i32) -> u8 {
@@ -857,6 +878,11 @@ pub struct CanvasTexture {
     /// Colours of its own (8-bit sRGB RGBA words, in memory order) instead of the live palette:
     /// the in-flight menu keeps its greens at every time of day.
     pub colours: Option<Arc<[u32; 256]>>,
+    /// Colours (8-bit sRGB RGBA words) of the indices from `RAMP` on, over the palette's.
+    ramp: Option<[u32; RAMP_LEVELS]>,
+    /// Brightness of the palette's (or `colours`') colours, linear (not the ramp's): the
+    /// instrument glow's lamps dimmed at night.
+    gain: f32,
     pub dirty: bool,
     /// Mip levels of the texture (1: none; the others are built from the canvas on every upload).
     mips: usize,
@@ -871,6 +897,27 @@ pub struct CanvasTexture {
 type Placed = Vec<(UVec2, usize)>;
 
 impl CanvasTexture {
+    /// Sets the colours of the ramp indices (`RAMP`), None: the palette's. A change uploads
+    /// the whole texture again.
+    pub fn set_ramp(&mut self, ramp: Option<[u32; RAMP_LEVELS]>) {
+        if self.ramp != ramp {
+            self.ramp = ramp;
+            self.shown = None;
+            self.dirty = true;
+        }
+    }
+
+    /// Sets the brightness of its colours but the ramp's (linear, 1: as they are), in 1/64
+    /// steps. A change uploads the whole texture again.
+    pub fn set_gain(&mut self, gain: f32) {
+        let gain = (gain.clamp(0.0, 1.0) * 64.0).round() / 64.0;
+        if self.gain != gain {
+            self.gain = gain;
+            self.shown = None;
+            self.dirty = true;
+        }
+    }
+
     /// Where the pictures are and which they are.
     fn placed(&self) -> Placed {
         self.pictures.iter().map(|(at, p)| (*at, Arc::as_ptr(p) as usize)).collect()
@@ -908,6 +955,8 @@ impl CanvasTexture {
             pictures: Vec::new(),
             backdrop: None,
             colours: None,
+            ramp: None,
+            gain: 1.0,
             dirty: true,
             mips,
             coverage,
@@ -958,7 +1007,7 @@ fn blank(canvas: &Canvas, format: TextureFormat) -> Image {
 }
 
 /// Mip level sizes down to 1x1, at most `max` of them.
-fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
+pub(crate) fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
     let mut out = vec![(w, h)];
     while out.len() < max && out.last().is_some_and(|&(w, h)| w > 1 || h > 1) {
         let (w, h) = *out.last().unwrap();
@@ -968,7 +1017,7 @@ fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
 }
 
 /// Fills the mip levels after the first (RGBA, 2x2 box filter) in `data`.
-fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
+pub(crate) fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
     let mut start = 0;
     for pair in mip_sizes(w, h, levels).windows(2) {
         let ((sw, sh), (dw, dh)) = (pair[0], pair[1]);
@@ -1100,6 +1149,19 @@ fn changed_rows(old: &[u8], new: &[u8], pw: usize) -> Option<std::ops::Range<usi
     Some(top..new.len() / pw - below)
 }
 
+/// The colour words (8-bit sRGB RGBA) with their colours `gain` as bright (linear), alpha
+/// kept.
+fn dim_lut(lut: &[u32; 256], gain: f32) -> [u32; 256] {
+    let byte: [u8; 256] = std::array::from_fn(|b| {
+        let lin = LinearRgba::from(Srgba::gray(b as f32 / 255.0)).red * gain;
+        (Srgba::from(LinearRgba::gray(lin)).red * 255.0).round() as u8
+    });
+    lut.map(|w| {
+        let [r, g, b, a] = w.to_le_bytes();
+        u32::from_le_bytes([byte[r as usize], byte[g as usize], byte[b as usize], a])
+    })
+}
+
 /// Rows of the canvas through the palette (with its pictures), or its coverage, into `out`.
 fn first_level(
     ct: &CanvasTexture,
@@ -1120,6 +1182,26 @@ fn first_level(
                 l
             };
             (&**own, &own_see)
+        }
+        None => (lut, see_lut),
+    };
+    let dimmed;
+    let (lut, see_lut) = if ct.gain < 1.0 {
+        dimmed = (dim_lut(lut, ct.gain), dim_lut(see_lut, ct.gain));
+        (&dimmed.0, &dimmed.1)
+    } else {
+        (lut, see_lut)
+    };
+    let ramped;
+    let (lut, see_lut) = match &ct.ramp {
+        Some(ramp) => {
+            ramped = {
+                let (mut l, mut see) = (*lut, *see_lut);
+                l[RAMP as usize..][..RAMP_LEVELS].copy_from_slice(ramp);
+                see[RAMP as usize..][..RAMP_LEVELS].copy_from_slice(ramp);
+                (l, see)
+            };
+            (&ramped.0, &ramped.1)
         }
         None => (lut, see_lut),
     };
@@ -1182,6 +1264,20 @@ fn remember(ct: &mut CanvasTexture, placed: Placed) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A remapped rectangle covers its drawing units' texels on a scaled canvas, inside the
+    /// canvas only.
+    #[test]
+    fn remap_rect_scaled() {
+        let mut c = Canvas::scaled(4, 3, 2);
+        c.clear(15);
+        let mut table = std::array::from_fn(|i| i as u8);
+        table[15] = RAMP;
+        c.remap_rect(3, 1, 5, 1, &table);
+        let changed: Vec<usize> = (0..c.px.len()).filter(|&i| c.px[i] == RAMP).collect();
+        // Drawing unit (3, 1): texels x 6..8, rows 2..4 of the 8-texel-wide canvas.
+        assert_eq!(changed, vec![2 * 8 + 6, 2 * 8 + 7, 3 * 8 + 6, 3 * 8 + 7]);
+    }
 
     /// The band of rows to upload runs from the first changed row to the last.
     #[test]

@@ -324,6 +324,7 @@ impl SimEvent {
             self,
             SimEvent::Message(_)
                 | SimEvent::Sound { .. }
+                | SimEvent::SoundAt { .. }
                 | SimEvent::Rwr(_)
                 | SimEvent::CancelTimeAccel
                 | SimEvent::PlayerHit { .. }

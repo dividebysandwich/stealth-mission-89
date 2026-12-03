@@ -71,11 +71,16 @@ impl Plugin for WaterSsrPlugin {
             .add_systems(
                 Core3d,
                 mirror
+                    .in_set(MirrorPass)
                     .before(bevy::core_pipeline::tonemapping::tonemapping)
                     .in_set(Core3dSystems::PostProcess),
             );
     }
 }
+
+/// The water's pass (the goggles' optics come after it, nvg_optics.rs).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MirrorPass;
 
 /// The pass reads the view's depth.
 fn depth_readable(mut cams: Query<&mut Camera3d, Added<WaterMirror>>) {

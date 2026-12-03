@@ -130,6 +130,9 @@ options-scenery-distance = Maastiku kuvamiskaugus
     .facts = Kauged asulad: 7–30 km; põllud: 24–30 km. Puude kaugused ei muutu. VR-i automaatne detailsus võib maastiku kaugusi vähendada.
 options-city-light-distance = Linnatulede kuvamiskaugus
     .facts = Tänavalambid, aknad ja hoonete hoiatustuled, sõltumata maastiku kuvamiskaugusest. Ilm võib nähtavust piirata.
+options-render-scale = Renderdamise skaala
+    .facts = Joonistab 3D-vaate madalama eraldusvõimega ja venitab selle aknale: kiirem nõrkadel graafikakaartidel ja kõrge eraldusvõimega ekraanidel, veidi hägusam. Menüüd jäävad teravaks. Mitte VR-is.
+options-render-scale-forced = Täielik eraldusvõime, kuni Pixelize (Retro) on sees
 options-cloud-quality = Pilved
 cloud-quality-auto = Auto
     .facts = Madal VR-is, kõrge ekraanil
@@ -181,6 +184,9 @@ options-keys-joystick = KLAHVID JA JOYSTICK
     .facts =
         Kaardi klahvid, joystick'i ja HOTAS-i teljed ja nupud
         Salvestatakse järgmisteks lendudeks
+options-mfd-panels = MFD PANEELID
+    .facts =
+        Sinu oma MFD-d: kokpiti ekraane näitavad monitorid ja nende nupud
 options-section-head-tracking = Pea/silmade jälgimine
 options-head-tracking = Pea/silmade jälgimine
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Kabiini öövalgustus
     .facts =
         Hämar punane valgus kabiinis pärast pimenemist (sinakasroheline prillide all)
         Master caution pulseerib merevaigukarva paneeli kohal, kuni hoiatus on aktiivne
+effect-cockpit-sky = Taevavalgus kokpitis
+    .facts =
+        Taevas valgustab kokpitti ülevalt ja maapind altpoolt, mitte ühtlaselt
+        Pööramine ja kallutamine muudavad, millised pinnad valgust püüavad
+effect-cockpit-occlusion = Ümbritseva valguse varjestus kokpitis
+    .facts =
+        Varjutab kokpitti seal, kus selle enda osad taevast varjavad: jalaruum, päikesevarju all
+        Arvutatakse kokpiti laadimisel
+effect-screen-glare = Päikesevalgus ekraanidel
+    .facts =
+        Päike ja taevas peegelduvad ekraanide klaasis ja pleegitavad pildi
+        Varjus, päikesevarju all, jäävad need selgeks
+effect-dial-glass = Mõõteriistade klaas
+    .facts =
+        Päike helgib ja taevas peegeldub mõõteriistade kaaneklaasis
+        Mitte päikesevarju all varjus
 effect-nvg = Öönägemisprillid
     .facts =
         Eredad tuled paisuvad halodeks, pilt on pimedas teralisem
@@ -229,6 +251,10 @@ effect-city-lights = Linnatuled
     .facts =
         Kaasaegsed varjutid: linnad säravad öösel pehmete tuledega, kõige tihedamalt keskustes
         Kõrghoonetel paistavad valgustatud aknad
+effect-world-light = Maailma valgustus
+    .facts =
+        Kaasaegsed varjutid: päike valgustab maailma oma värviga, taevas ja maapind täidavad varjud
+        Lennukite värv läigib ja peegeldab taevast, vine helendab päikese suunas
 effect-glass = Peegeldused klaasis
     .facts =
         Kaasaegsed varjutajad: klaas peegeldab taevast
@@ -331,6 +357,10 @@ options-tracking-mouse = Hiirega vaatamine jälgimisel
     .facts =
         Sees: parem hiirenupp pöörab ja suumib endiselt kabiinivaadet
         Väljas: kuni jälgija saadab, ei tee parem hiirenupp kabiinis midagi
+options-tracking-level = Horisontaalne vaade jälgimisel
+    .facts =
+        Sees: kuni jälgija saadab, vaatab kabiini eesvaade horisondiga tasa
+        Väljas: eesvaade jääb armatuurlaua poole alla kallutatuks
 options-atc = Lennuliikluse juhtimine
     .facts =
         Torni, lähenemise ja GCA raadiokutsed sõbralikel lennuväljadel
@@ -354,3 +384,5 @@ effect-sharp-gauges = Ilma MFD-de, mõõteriistade ja Kneeboardita
     .facts =
         Pikseldamine: MFD-d, tehishorisont, mõõteriistad, märgutuled, näidud, sildid ja Kneeboard joonistatakse teravana
 options-needs-pixelize = Vajab pikseldamist
+options-needs-cockpit-lighting = Vajab varje või punktvalgusteid
+options-needs-shadows = Vajab varje

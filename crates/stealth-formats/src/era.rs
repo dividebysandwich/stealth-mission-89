@@ -74,6 +74,12 @@ impl Era {
     pub fn is_native(&self) -> bool {
         *self == Era::Native
     }
+
+    /// Attack and reconnaissance drones fly in it: today's (or the theater's own, whose
+    /// theater decides), not in the Vietnam era or the Cold War.
+    pub fn has_drones(self) -> bool {
+        matches!(self, Era::Native | Era::Modern)
+    }
 }
 
 /// Years a unit is in service: from `from`, until `to` (none: still).

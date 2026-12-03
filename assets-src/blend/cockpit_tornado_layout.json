@@ -242,6 +242,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
@@ -398,6 +399,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
@@ -410,6 +412,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
@@ -422,6 +425,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
@@ -434,6 +438,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_mb",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
@@ -446,6 +451,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -518,6 +524,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(0)))",
       "kind": null,
       "rect": [
@@ -530,6 +537,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(EngTbt(0)))",
       "kind": null,
       "rect": [
@@ -542,6 +550,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle",
       "key": "Item(Dial(EngNozzle(0)))",
       "kind": null,
       "rect": [
@@ -554,6 +563,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(EngRpm(1)))",
       "kind": null,
       "rect": [
@@ -566,6 +576,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(EngTbt(1)))",
       "kind": null,
       "rect": [
@@ -578,6 +589,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle",
       "key": "Item(Dial(EngNozzle(1)))",
       "kind": null,
       "rect": [
@@ -1081,6 +1093,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -184.0,

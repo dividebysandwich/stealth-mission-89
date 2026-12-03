@@ -6,6 +6,9 @@ loadout-briefed = BRIEFED
 loadout-own = Your own stores: they come again on the next missions of this kind with this aircraft. { loadout-briefed } gives back the mission's.
 loadout-clear = CLEAR
     .facts = Every hardpoint empty
+loadout-sync = SYNC FLIGHT
+    .facts = The others on this mission still in the briefing get this aircraft and these stores
+loadout-synced = Aircraft and stores from { $name }, the mission's planner
 loadout-done = DONE
 loadout-no-hardpoints = No hardpoints
 loadout-no-stores = This aircraft carries no stores
@@ -272,8 +275,8 @@ weapon-role-39 = Air-to-air, semi-active radar homing, medium range
 employment-39 =
     Range: 1-31 km, farther head-on
     Hold the radar's single target track until it hits
-loadout-wingman = WINGMAN
-    .facts = An AI wingman in the same aircraft with the same stores joins you once you are up; the radio menu (\) gives it its orders
+loadout-wingmen = WINGMEN
+    .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Collect intelligence on a target tracked in DLIR

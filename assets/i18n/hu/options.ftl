@@ -130,6 +130,9 @@ options-scenery-distance = Táj megjelenítési távolsága
     .facts = Távoli települések: 7–30 km; szántóföldek: 24–30 km. A fák távolságai változatlanok. Az automatikus VR-részletesség csökkentheti a táj távolságait.
 options-city-light-distance = Városi fények távolsága
     .facts = Utcai lámpák, ablakok és épületek jelzőfényei, a táj távolságától függetlenül. Az időjárás korlátozhatja a látótávolságot.
+options-render-scale = Renderelési arány
+    .facts = A 3D nézetet kisebb felbontásban rajzolja, és az ablakra nyújtja: gyorsabb gyenge videokártyákon és nagy felbontású kijelzőkön, kicsit elmosódottabb. A menük élesek maradnak. VR-ben nem.
+options-render-scale-forced = Teljes felbontás, amíg a Pixelize (Retró) be van kapcsolva
 options-cloud-quality = Felhők
 cloud-quality-auto = Auto
     .facts = Alacsony VR-ben, magas a képernyőn
@@ -181,6 +184,9 @@ options-keys-joystick = BILLENTYŰK ÉS JOYSTICK
     .facts =
         A billentyűk, a joystick és a HOTAS tengelyeinek és gombjainak kiosztása
         Mentve a következő repülésekhez
+options-mfd-panels = MFD PANELEK
+    .facts =
+        Saját MFD-k: a pilótafülke kijelzőit mutató monitorok és a gombjaik
 options-section-head-tracking = Fej- és szemkövetés
 options-head-tracking = Fej-/szemkövetés
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Éjszakai pilótafülke-világítás
     .facts =
         Halvány vörös fény a pilótafülkében sötétedés után (kékeszöld a szemüveg alatt)
         A master caution borostyánsárgán pulzál a panel fölött, amíg figyelmeztetés aktív
+effect-cockpit-sky = Égbolt fénye a pilótafülkében
+    .facts =
+        Az ég felülről, a talaj alulról világítja meg a pilótafülkét, nem egyenletesen
+        Fordulóban és bedöntéskor változik, mely felületekre esik a fény
+effect-cockpit-occlusion = Környezeti takarás a pilótafülkében
+    .facts =
+        Árnyékolja a fülkét, ahol a saját részei eltakarják az eget: a lábtér, a műszerfal ellenzője alatt
+        A pilótafülke betöltésekor számolódik
+effect-screen-glare = Napfény a kijelzőkön
+    .facts =
+        A nap és az ég tükröződik a kijelzők üvegén, és kifakítja a képet
+        Árnyékban, az ellenző alatt tiszták maradnak
+effect-dial-glass = Műszerüveg
+    .facts =
+        A nap megcsillan, és az ég tükröződik a műszerek fedőüvegén
+        Az ellenző árnyékában nem
 effect-nvg = Éjjellátó szemüveg
     .facts =
         Az erős fények glóriává dagadnak, a kép szemcsésebb sötétben
@@ -229,6 +251,10 @@ effect-city-lights = Városi fények
     .facts =
         Modern árnyalók: éjjel a városok lágy fényekkel csillognak, a központokban a legsűrűbben
         A magas épületeken kivilágított ablakok látszanak
+effect-world-light = Világ megvilágítása
+    .facts =
+        Modern árnyalók: a nap a saját színében világítja meg a világot, az ég és a talaj kitölti az árnyékot
+        A repülőgépek festése csillog és tükrözi az eget, a pára a nap felé izzik
 effect-glass = Üvegtükröződés
     .facts =
         Modern árnyalók: az üveg tükrözi az eget
@@ -331,6 +357,10 @@ options-tracking-mouse = Egérrel nézelődés követéskor
     .facts =
         Be: a jobb egérgomb továbbra is forgatja és nagyítja a pilótafülke nézetét
         Ki: amíg a követő küld, a jobb egérgomb nem csinál semmit a pilótafülkében
+options-tracking-level = Vízszintes nézet követéskor
+    .facts =
+        Be: amíg a követő küld, a pilótafülke előre nézete vízszintesen a horizontra néz
+        Ki: az előre nézet lefelé, a műszerfal felé döntve marad
 options-atc = Légiforgalmi irányítás
     .facts =
         Torony-, megközelítési és GCA rádióhívások a baráti repülőtereken
@@ -354,3 +384,5 @@ effect-sharp-gauges = MFD-k, műszerek és Kneeboard nélkül
     .facts =
         Pixelesítés: Az MFD-k, a műhorizont, a műszerek, a lámpák, a kijelzések, a feliratok és a Kneeboard élesen jelennek meg
 options-needs-pixelize = Pixelesítést igényel
+options-needs-cockpit-lighting = Árnyékokat vagy pontfényeket igényel
+options-needs-shadows = Árnyékokat igényel

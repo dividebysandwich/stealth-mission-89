@@ -18,6 +18,18 @@ pub struct Effects {
     pub barrage: bool,
     /// The cockpit's red flood light at night and the master caution's pulse (cockpit3d).
     pub cockpit_night: bool,
+    /// The cockpit lit by the sky from above and the ground from below, not evenly
+    /// (cockpit3d `CockpitShading::sky`).
+    pub cockpit_sky: bool,
+    /// The cockpit's ambient light shaded where its own parts hide the sky: the footwells,
+    /// under the glare shield (cockpit3d `occlusion`, baked when it is spawned).
+    pub cockpit_occlusion: bool,
+    /// The sun and the sky reflected in the screens' glass, washing their pictures out
+    /// (cockpit.wgsl `glass`; needs the shadows).
+    pub screen_glare: bool,
+    /// The sun glinting and the sky mirrored in the instruments' cover glass (cockpit.wgsl
+    /// `glass`; needs the shadows).
+    pub dial_glass: bool,
     /// Night vision goggles: halos round bright lights, the tube's edge, stronger grain.
     pub nvg: bool,
     /// Rain falls as snow above the freezing level (weather.rs).
@@ -32,6 +44,11 @@ pub struct Effects {
     /// Modern shading: towns' lights at night as soft points of light, denser and brighter
     /// towards the centres, and lit windows on the tall buildings (palette.wgsl `PALETTE_CITY`).
     pub city_lights: bool,
+    /// Modern shading: the world lit by the sun in its colour and by the sky above and the
+    /// ground below, the aircraft's paint glinting and mirroring the sky, the hills shaded by
+    /// the sun's real height, the haze glowing towards the sun (palette.wgsl
+    /// `PALETTE_WORLD_LIGHT`).
+    pub world_light: bool,
     /// Modern shading: the sky and the sun's or moon's glint mirrored in glass (canopies,
     /// windows; palette.wgsl `glass_reflection`).
     pub glass: bool,
@@ -91,8 +108,10 @@ impl Effects {
 /// The sizes of a pixelize block the player can choose (screen pixels).
 pub const PIXEL_BLOCKS: std::ops::RangeInclusive<u32> = 2..=5;
 
-/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour and the ground's
-/// detail start off (the reflections only on Android: `REFLECTIONS_OFF`).
+/// The Steam Frame's build (Linux on ARM): ground mist, cloud shadows, vapour, the ground's
+/// detail, the cockpit's sky light and occlusion and the sunlight on its screens and
+/// instrument glass start off (the reflections only on Android:
+/// `REFLECTIONS_OFF`).
 /// Compiled into the world shader mist and cloud shadows cost its GPU (Adreno 750) about 1.4
 /// and 2.4 ms a frame in VR, even with no mist or clouds about; a helicopter's downwash dust
 /// near the ground about 1.7 ms; enough to drop the frame rate from 72 to 36 fps. Also the
@@ -111,12 +130,17 @@ impl Default for Effects {
             flashes: true,
             barrage: true,
             cockpit_night: true,
+            cockpit_sky: !HEAVY_EFFECTS_OFF,
+            cockpit_occlusion: !HEAVY_EFFECTS_OFF,
+            screen_glare: !HEAVY_EFFECTS_OFF,
+            dial_glass: !HEAVY_EFFECTS_OFF,
             nvg: true,
             snow: true,
             mist: !HEAVY_EFFECTS_OFF,
             cloud_shadows: !HEAVY_EFFECTS_OFF,
             ground_detail: !HEAVY_EFFECTS_OFF,
             city_lights: true,
+            world_light: !HEAVY_EFFECTS_OFF,
             glass: !REFLECTIONS_OFF,
             water: !REFLECTIONS_OFF,
             ocean: !HEAVY_EFFECTS_OFF,
@@ -141,12 +165,17 @@ pub enum Effect {
     Flashes,
     Barrage,
     CockpitNight,
+    CockpitSky,
+    CockpitOcclusion,
+    ScreenGlare,
+    DialGlass,
     Nvg,
     Snow,
     Mist,
     CloudShadows,
     GroundDetail,
     CityLights,
+    WorldLight,
     Glass,
     Water,
     Ocean,
@@ -162,17 +191,22 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 22] = [
+    pub const ALL: [Effect; 27] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
         Effect::CockpitNight,
+        Effect::CockpitSky,
+        Effect::CockpitOcclusion,
+        Effect::ScreenGlare,
+        Effect::DialGlass,
         Effect::Nvg,
         Effect::Snow,
         Effect::Mist,
         Effect::CloudShadows,
         Effect::GroundDetail,
         Effect::CityLights,
+        Effect::WorldLight,
         Effect::Glass,
         Effect::Water,
         Effect::Ocean,
@@ -194,12 +228,17 @@ impl Effect {
             Effect::Flashes => "flashes",
             Effect::Barrage => "barrage",
             Effect::CockpitNight => "cockpit-night",
+            Effect::CockpitSky => "cockpit-sky",
+            Effect::CockpitOcclusion => "cockpit-occlusion",
+            Effect::ScreenGlare => "screen-glare",
+            Effect::DialGlass => "dial-glass",
             Effect::Nvg => "nvg",
             Effect::Snow => "snow",
             Effect::Mist => "mist",
             Effect::CloudShadows => "cloud-shadows",
             Effect::GroundDetail => "ground-detail",
             Effect::CityLights => "city-lights",
+            Effect::WorldLight => "world-light",
             Effect::Glass => "glass",
             Effect::Water => "water",
             Effect::Ocean => "ocean-waves",
@@ -236,12 +275,17 @@ impl Effect {
             Effect::Flashes => e.flashes,
             Effect::Barrage => e.barrage,
             Effect::CockpitNight => e.cockpit_night,
+            Effect::CockpitSky => e.cockpit_sky,
+            Effect::CockpitOcclusion => e.cockpit_occlusion,
+            Effect::ScreenGlare => e.screen_glare,
+            Effect::DialGlass => e.dial_glass,
             Effect::Nvg => e.nvg,
             Effect::Snow => e.snow,
             Effect::Mist => e.mist,
             Effect::CloudShadows => e.cloud_shadows,
             Effect::GroundDetail => e.ground_detail,
             Effect::CityLights => e.city_lights,
+            Effect::WorldLight => e.world_light,
             Effect::Glass => e.glass,
             Effect::Water => e.water,
             Effect::Ocean => e.ocean,
@@ -263,12 +307,17 @@ impl Effect {
             Effect::Flashes => e.flashes = on,
             Effect::Barrage => e.barrage = on,
             Effect::CockpitNight => e.cockpit_night = on,
+            Effect::CockpitSky => e.cockpit_sky = on,
+            Effect::CockpitOcclusion => e.cockpit_occlusion = on,
+            Effect::ScreenGlare => e.screen_glare = on,
+            Effect::DialGlass => e.dial_glass = on,
             Effect::Nvg => e.nvg = on,
             Effect::Snow => e.snow = on,
             Effect::Mist => e.mist = on,
             Effect::CloudShadows => e.cloud_shadows = on,
             Effect::GroundDetail => e.ground_detail = on,
             Effect::CityLights => e.city_lights = on,
+            Effect::WorldLight => e.world_light = on,
             Effect::Glass => e.glass = on,
             Effect::Water => e.water = on,
             Effect::Ocean => e.ocean = on,
@@ -293,6 +342,20 @@ impl Effect {
     /// One of the switches that leave a part of the view sharp: only with pixelize on.
     pub fn pixel_part(self) -> bool {
         matches!(self, Effect::SharpHud | Effect::SharpCockpit | Effect::SharpGauges)
+    }
+
+    /// What it needs that is off (a hint's text), None if it can be on: the cockpit's lighting
+    /// effects need the cockpit drawn lit.
+    pub fn needs(self, s: &crate::settings::Settings) -> Option<&'static str> {
+        match self {
+            Effect::CockpitSky | Effect::CockpitOcclusion if !crate::cockpit3d::lighting_on(s) => {
+                Some(t!("options-needs-cockpit-lighting"))
+            }
+            Effect::ScreenGlare | Effect::DialGlass if !s.shadows => {
+                Some(t!("options-needs-shadows"))
+            }
+            _ => None,
+        }
     }
 
     pub fn toggle(self, e: &mut Effects) {

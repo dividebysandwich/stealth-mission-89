@@ -1,5 +1,5 @@
-//! The player's AI wingman: an aircraft of his own type that joins him once he is up and flies
-//! formation on him (spread abeam, or in trail), defends him and itself against the enemy's
+//! The player's AI wingmen (up to [`MAX_WINGMEN`]): aircraft of his own type that take off with
+//! him in a stagger (or join him once he is up) and fly formation on him (a V, or in trail), defends him and itself against the enemy's
 //! aircraft and (with anti-radiation missiles: HARMs, Shrikes, Sidearms) the SAM sites that fire
 //! at them, and takes his radio calls: engage my target, engage SAMs (the site firing at them,
 //! else the best radar ahead), cover me, rejoin, RTB, go trail / spread.
@@ -12,7 +12,12 @@
 //!
 //! Close to its station it keeps it as a formation pilot does: on the station point, moving
 //! with its lead ([`Sim::keep_station`]); farther off (joining up, after a fight) it flies there
-//! as the AI flies anywhere.
+//! as the AI flies anywhere. Attacking, or defending against a missile it has seen, it leaves
+//! its station and flies as the AI does.
+//!
+//! Each wingman has its place in the flight ([`Wing::slot`]: 0 is "Two"): its station in the V
+//! (Two on the right, Three on the left, Four right and further out), its place in the stagger
+//! on the runway and its turn on the catapults. Radio calls go to the whole flight.
 
 use serde::{Deserialize, Serialize};
 use stealth_i18n::text;
@@ -24,15 +29,25 @@ use crate::math::{approx, s16};
 use crate::types::*;
 use crate::{AircraftKind, ENEMY_SLOTS, Sim};
 
-/// Campaign tag of pilot `k`'s wingman: this plus `k`.
+/// Campaign tag of pilot `k`'s wingman in slot `n`: this plus `k` plus `n` × 0x100
+/// ([`wing_tag`]).
 pub const WING_TAG: u32 = 0xE5C1_0000;
+/// The most wingmen a pilot takes along (a four-ship).
+pub const MAX_WINGMEN: u8 = 3;
+
+/// The campaign tag of pilot `lead`'s wingman in slot `slot`.
+pub fn wing_tag(lead: u8, slot: u8) -> u32 {
+    WING_TAG + lead as u32 + ((slot as u32) << 8)
+}
 
 /// World units per metre.
 const WU_PER_M: f64 = 32.0 / crate::aaa::M_PER_MAP;
-/// Station off the lead (m: right, back): a jet's and a helicopter's, spread and in trail.
-const SPREAD_JET: (f64, f64) = (400.0, 150.0);
+/// Station off the lead (m: right, back) of the first wingman in the V (each further one this
+/// much further out on its side) and in trail (each further one this much further back): a
+/// jet's and a helicopter's.
+const SPREAD_JET: (f64, f64) = (400.0, 250.0);
 const TRAIL_JET: (f64, f64) = (0.0, 1200.0);
-const SPREAD_HELI: (f64, f64) = (120.0, 40.0);
+const SPREAD_HELI: (f64, f64) = (120.0, 60.0);
 const TRAIL_HELI: (f64, f64) = (0.0, 300.0);
 /// Within this (m) of its station it keeps it as a formation pilot does (jet, helicopter).
 const SNAP_JET: f64 = 1500.0;
@@ -57,9 +72,9 @@ const HELI_CLIMB: f64 = 40.0;
 /// A helicopter wingman goes for an enemy aircraft only this close to it (map units, unless
 /// told to engage it), and only with missiles to fire at it.
 pub(crate) const HELI_AIR_REACH: i32 = 0x100;
-/// It joins up from this far (m) behind its station, once its lead is this high (ft over the
-/// ground: a jet, a helicopter).
-const JOIN_BACK: f64 = 1500.0;
+/// It joins up from this far (m) behind its station (inside [`SNAP_JET`]), once its lead is
+/// this high (ft over the ground: a jet, a helicopter).
+const JOIN_BACK: f64 = 1200.0;
 const JOIN_JET_FT: i32 = 300;
 const JOIN_HELI_FT: i32 = 40;
 /// The enemy aircraft it goes for round its lead (map units): defending him in formation,
@@ -149,6 +164,9 @@ pub struct Wing {
     pub lead_down: i32,
     #[serde(default)]
     pub phase: WingPhase,
+    /// Its place in the flight (0: "Two", 1: "Three", 2: "Four").
+    #[serde(default)]
+    pub slot: u8,
 }
 
 /// A wingman waiting for its lead (on the ground: it starts beside him; in the air: it joins
@@ -156,6 +174,9 @@ pub struct Wing {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PendingWing {
     pub lead: u8,
+    /// Its place in the flight ([`Wing::slot`]).
+    #[serde(default)]
+    pub slot: u8,
     /// Its AI aircraft type and home base (object index).
     pub spec: i32,
     pub home: i32,
@@ -233,6 +254,26 @@ struct Lead {
     speed: f64,
 }
 
+/// The station (m: right of the lead, behind him) of the wingman in slot `slot` in form `form`:
+/// in the V Two on the right, Three on the left, Four right again further out and back; in
+/// trail one behind the other.
+fn station_off(form: Form, heli: bool, slot: u8) -> (f64, f64) {
+    let (right, aft) = match (form, heli) {
+        (Form::Spread, false) => SPREAD_JET,
+        (Form::Trail, false) => TRAIL_JET,
+        (Form::Spread, true) => SPREAD_HELI,
+        (Form::Trail, true) => TRAIL_HELI,
+    };
+    match form {
+        Form::Spread => {
+            let rank = (slot / 2 + 1) as f64;
+            let side = if slot % 2 == 0 { 1.0 } else { -1.0 };
+            (side * rank * right, rank * aft)
+        }
+        Form::Trail => (right, (slot + 1) as f64 * aft),
+    }
+}
+
 /// The air-to-air missiles, anti-radiation missiles (and their missile type: the farthest
 /// reaching of them) and ground attacks a wingman carries for its lead's stores (weapon type,
 /// rounds per station).
@@ -272,24 +313,58 @@ impl Sim {
     /// Pilot `lead` takes a wingman of AI aircraft type `spec`: on the runway with him (it
     /// takes off with him), else it joins him once he is up.
     pub fn request_wingman(&mut self, lead: u8, spec: i32) {
-        self.request_wingman_with(lead, spec, Vec::new());
+        self.request_wingmen(lead, spec, 1);
     }
 
-    /// [`Sim::request_wingman`] with the wingman's own stores (weapon type, rounds per station:
-    /// what its base had for it).
-    pub fn request_wingman_with(&mut self, lead: u8, spec: i32, stores: Vec<(i32, i32)>) {
+    /// Pilot `lead` takes `n` wingmen (at most [`MAX_WINGMEN`]) of AI aircraft type `spec`
+    /// with his stores, in place of any still waiting for him.
+    pub fn request_wingmen(&mut self, lead: u8, spec: i32, n: u8) {
+        self.pending_wing.retain(|p| p.lead != lead);
+        for slot in 0..n.min(MAX_WINGMEN) {
+            self.request_wingman_with(lead, spec, slot, Vec::new());
+        }
+    }
+
+    /// Pilot `lead` takes a wingman of AI aircraft type `spec` in slot `slot` of his flight
+    /// ([`Wing::slot`]) with its own stores (weapon type, rounds per station: what its base
+    /// had for it; none: his).
+    pub fn request_wingman_with(&mut self, lead: u8, spec: i32, slot: u8, stores: Vec<(i32, i32)>) {
         if self.campaign.is_none() {
             self.campaign = Some(Box::new(self.campaign_state([0; 4], 0)));
         }
-        self.pending_wing.retain(|p| p.lead != lead);
+        let slot = slot.min(MAX_WINGMEN - 1);
+        self.pending_wing.retain(|p| p.lead != lead || p.slot != slot);
         let home = self.pilot_ref(lead as usize).targets[0].base;
-        self.pending_wing.push(PendingWing { lead, spec, home, stores });
+        self.pending_wing.push(PendingWing { lead, slot, spec, home, stores });
+        self.pending_wing.sort_by_key(|p| (p.lead, p.slot));
     }
 
-    /// The flight unit of pilot `lead`'s wingman (alive).
+    /// The flight unit of pilot `lead`'s first wingman (alive; the lowest slot).
     pub fn wingman_of(&self, lead: u8) -> Option<usize> {
+        self.wingmen_of(lead).first().copied()
+    }
+
+    /// The flight units of pilot `lead`'s wingmen (alive), by their slots.
+    pub fn wingmen_of(&self, lead: u8) -> Vec<usize> {
+        let Some(c) = self.campaign.as_ref() else { return Vec::new() };
+        let mut v: Vec<(u8, usize)> = c
+            .flights
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                f.and_then(|f| f.wing).filter(|w| w.lead == lead).map(|w| (w.slot, i))
+            })
+            .collect();
+        v.sort();
+        v.into_iter().map(|(_, i)| i).collect()
+    }
+
+    /// The flight unit of pilot `lead`'s wingman in slot `slot` (alive).
+    pub(crate) fn wingman_in(&self, lead: u8, slot: u8) -> Option<usize> {
         let c = self.campaign.as_ref()?;
-        c.flights.iter().position(|f| f.is_some_and(|f| f.wing.is_some_and(|w| w.lead == lead)))
+        c.flights.iter().position(|f| {
+            f.is_some_and(|f| f.wing.is_some_and(|w| w.lead == lead && w.slot == slot))
+        })
     }
 
     /// Pilot `lead`'s wingman's record.
@@ -316,16 +391,11 @@ impl Sim {
         }
     }
 
-    /// The station (wu east, wu south, viewZ) of aircraft type `spec` in form `form` on `l`,
-    /// `back` m further behind.
-    fn station(&self, l: &Lead, form: Form, spec: i32, back: f64) -> (f64, f64, i32) {
+    /// The station (wu east, wu south, viewZ) of aircraft type `spec` in slot `slot` and form
+    /// `form` on `l`, `back` m further behind.
+    fn station(&self, l: &Lead, form: Form, spec: i32, slot: u8, back: f64) -> (f64, f64, i32) {
         let heli = self.aircraft_kind(spec) == AircraftKind::Helicopter;
-        let (right, aft) = match (form, heli) {
-            (Form::Spread, false) => SPREAD_JET,
-            (Form::Trail, false) => TRAIL_JET,
-            (Form::Spread, true) => SPREAD_HELI,
-            (Form::Trail, true) => TRAIL_HELI,
-        };
+        let (right, aft) = station_off(form, heli, slot);
         let h = (l.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
         // Forward is east sin h, south -cos h; right is east cos h, south sin h.
         let (fe, fs) = (h.sin(), -h.cos());
@@ -362,7 +432,7 @@ impl Sim {
             }
             self.pending_wing.remove(k);
             let l = self.lead(p.lead);
-            let at = self.station(&l, Form::Spread, p.spec, JOIN_BACK);
+            let at = self.station(&l, Form::Spread, p.spec, p.slot, JOIN_BACK);
             self.spawn_wingman_at(p, Some(at));
         }
     }
@@ -402,11 +472,12 @@ impl Sim {
             p.stores.clone()
         };
         let (loadout, harms, arm, ground) = wing_stores(self, &bays);
-        let tag = WING_TAG + p.lead as u32;
+        let tag = wing_tag(p.lead, p.slot);
         let mut f =
             self.mission_flight(p.spec, AiTask::Patrol(u.x, u.y), tag, true, p.home as usize);
         f.loadout = loadout;
-        f.wing = Some(Wing { lead: p.lead, harms, ground, arm, ..Default::default() });
+        let slot = p.slot;
+        f.wing = Some(Wing { lead: p.lead, harms, ground, arm, slot, ..Default::default() });
         u.missile = f.classic_missile();
         self.flights[i] = u;
         if self.ai_flight.len() > i {
@@ -416,10 +487,37 @@ impl Sim {
         if at.is_some() {
             let back = self.pl.id as usize;
             self.activate(p.lead as usize);
-            self.msg(text!("wing-joined"));
+            self.msg(match slot {
+                0 => text!("wing-joined"),
+                1 => text!("wing-joined-3"),
+                _ => text!("wing-joined-4"),
+            });
             self.activate(back);
         }
         i
+    }
+
+    /// Test aid: an enemy air-to-air missile (an AMRAAM's kinematics) fired at flight unit `i`
+    /// from `ahead` m in front of it, at its height.
+    pub fn test_missile_at_flight(&mut self, i: usize, ahead: f64) {
+        if self.campaign.is_none() {
+            return;
+        }
+        let u = self.flights[i];
+        let at = crate::campaign::flight_metres(&u);
+        let fwd = crate::campaign::direction(u.heading, 0);
+        let from = [at[0] + fwd[0] * ahead, at[1] + fwd[1] * ahead, at[2]];
+        let dir = [-fwd[0], -fwd[1], 0.0];
+        let m = self.ai_missile(AIM120, from, dir, i, false);
+        self.campaign.as_mut().expect("campaign").missiles.push(m);
+    }
+
+    /// Flight unit `i` is defending against a missile it has seen coming (cranking, beaming,
+    /// or about to): it leaves its station to do it.
+    pub fn wing_defending(&self, i: usize) -> bool {
+        self.ai_flight.get(i).is_some_and(|a| {
+            a.evade.phase != crate::ai_flight::Phase::None || (a.evade.noticed && a.evade.lost == 0)
+        })
     }
 
     /// Where the wingman's lead wants the enemy's aircraft engaged (around his position: map
@@ -457,9 +555,12 @@ impl Sim {
         if !matches!(w.order, WingOrder::Formation | WingOrder::Cover) {
             return None;
         }
+        if self.wing_defending(i) {
+            return None;
+        }
         let l = self.lead(w.lead);
         // A little ahead of the station, so it flies along with its lead.
-        let (x, y, z) = self.station(&l, w.form, self.flights[i].spec, -300.0);
+        let (x, y, z) = self.station(&l, w.form, self.flights[i].spec, w.slot, -300.0);
         Some((((x as i32) >> 5) & 0xFFFF, ((y as i32) >> 5) & 0xFFFF, z))
     }
 
@@ -467,11 +568,14 @@ impl Sim {
     pub(crate) fn wing_speed(&self, i: usize, u: &FlightUnit) -> Option<f64> {
         let f = self.campaign.as_ref()?.flights.get(i)?.as_ref()?;
         let w = f.wing?;
-        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover) || f.target.is_some() {
+        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover)
+            || f.target.is_some()
+            || self.wing_defending(i)
+        {
             return None;
         }
         let l = self.lead(w.lead);
-        let (x, y, _) = self.station(&l, w.form, u.spec, 0.0);
+        let (x, y, _) = self.station(&l, w.form, u.spec, w.slot, 0.0);
         let h = (l.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
         // Behind its station (along the lead's track): faster, ahead: slower.
         let behind = (x - u.wx as f64) * h.sin() - (y - u.wy as f64) * h.cos();
@@ -487,9 +591,12 @@ impl Sim {
             return;
         }
         let l = self.lead(w.lead);
-        let (x, y, z) = self.station(&l, w.form, u.spec, 0.0);
+        let (x, y, z) = self.station(&l, w.form, u.spec, w.slot, 0.0);
         let heli = self.aircraft_kind(u.spec) == AircraftKind::Helicopter;
-        let snap = if heli { SNAP_HELI } else { SNAP_JET } * WU_PER_M;
+        // Out to its station's distance from its lead (far back in trail, it slides along
+        // the column to its place).
+        let snap =
+            (if heli { SNAP_HELI } else { SNAP_JET } * WU_PER_M).max((x - l.wx).hypot(y - l.wy));
         let (dx, dy) = (x - u.wx as f64, y - u.wy as f64);
         if dx.hypot(dy) > snap {
             return;
@@ -583,7 +690,7 @@ impl Sim {
         let max = self.ac_type(u.spec).max_speed as f64;
         let dt = 1.0 / self.fs.max(1) as f64;
         let l = self.lead(w.lead);
-        let (sx, sy, _) = self.station(&l, w.form, u.spec, 0.0);
+        let (sx, sy, _) = self.station(&l, w.form, u.spec, w.slot, 0.0);
         let (dx, dy) = (sx - u.wx as f64, sy - u.wy as f64);
         let d = dx.hypot(dy);
         u.flags |= fflags::AIRBORNE;
@@ -639,12 +746,12 @@ impl Sim {
     }
 
     /// The enemy SAM site ahead of pilot `lead` (within `AHEAD` of his heading) and within
-    /// reach (object index) most worth an anti-radiation missile: the most valuable radar (how
+    /// reach (object index; none of `skip`) most worth an anti-radiation missile: the most valuable radar (how
     /// far it sees) for how far off it is, a radar on the air before one that is off.
-    fn sam_ahead(&self, lead: u8) -> Option<usize> {
+    fn sam_ahead(&self, lead: u8, skip: &[usize]) -> Option<usize> {
         let p = &self.pilot_ref(lead as usize).p;
         (1..self.objects.len())
-            .filter(|&o| self.enemy_site(o))
+            .filter(|&o| self.enemy_site(o) && !skip.contains(&o))
             .filter_map(|o| {
                 let ob = &self.objects[o];
                 let (dx, dy) = (s16(ob.x - p.mx), s16(ob.y - p.my));
@@ -747,7 +854,7 @@ impl Sim {
                 }
                 w.order = WingOrder::Rtb;
                 self.wing_rejoin(i);
-                self.recall_flight(WING_TAG + w.lead as u32);
+                self.recall_flight(wing_tag(w.lead, w.slot));
             }
             if let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) {
                 f.wing = Some(w);
@@ -817,7 +924,8 @@ impl Sim {
                         let at = (self.objects[o].x, self.objects[o].y);
                         self.wing_strike(i, Some(o), at, WingOrder::Sams);
                         w.order = WingOrder::Sams;
-                    } else if f.target.is_none() {
+                    } else if f.target.is_none() && !self.wing_defending(i) {
+                        // Attacking or defending, it leaves its station.
                         self.keep_station(i, &w);
                     }
                 }
@@ -838,15 +946,35 @@ impl Sim {
         self.objects.get(o).is_some_and(|ob| ob.flags & (oflags::FRIENDLY | oflags::DESTROYED) == 0)
     }
 
-    /// Pilot `lead`'s radio call to his wingman: it answers him ([`SimEvent::WingReply`]).
+    /// Pilot `lead`'s radio call to his wingmen: each does it, and the flight answers him
+    /// ([`SimEvent::WingReply`]): "engaging" when any of them goes for a target, else the
+    /// first wingman's answer.
     pub fn wing_command(&mut self, lead: u8, cmd: WingCmd) -> WingReply {
-        let reply = self.wing_order(lead, cmd);
+        let mut reply = WingReply::NoWingman;
+        for (k, i) in self.wingmen_of(lead).into_iter().enumerate() {
+            let r = self.wing_order(lead, i, cmd);
+            if k == 0 || r == WingReply::Engaging {
+                reply = r;
+            }
+        }
         self.wing_replies.push((lead, reply));
         reply
     }
 
-    fn wing_order(&mut self, lead: u8, cmd: WingCmd) -> WingReply {
-        let Some(i) = self.wingman_of(lead) else { return WingReply::NoWingman };
+    /// The SAM sites pilot `lead`'s wingmen other than flight unit `i` are going for.
+    fn sams_taken(&self, lead: u8, i: usize) -> Vec<usize> {
+        let Some(c) = self.campaign.as_ref() else { return Vec::new() };
+        self.wingmen_of(lead)
+            .into_iter()
+            .filter(|&j| j != i)
+            .filter_map(|j| c.flights[j])
+            .filter(|f| f.wing.is_some_and(|w| w.order == WingOrder::Sams))
+            .filter_map(|f| f.strike.filter(|&o| o > 0 && !f.strike_unit))
+            .map(|o| o as usize)
+            .collect()
+    }
+
+    fn wing_order(&mut self, lead: u8, i: usize, cmd: WingCmd) -> WingReply {
         let Some(w) = self.campaign.as_ref().and_then(|c| c.flights[i]).and_then(|f| f.wing) else {
             return WingReply::NoWingman;
         };
@@ -875,14 +1003,22 @@ impl Sim {
             WingCmd::Rtb => {
                 self.wing_rejoin(i);
                 set(self, &|w| w.order = WingOrder::Rtb);
-                self.recall_flight(WING_TAG + lead as u32);
+                self.recall_flight(wing_tag(lead, w.slot));
                 WingReply::Copy
             }
             WingCmd::Sams => {
                 if w.harms == 0 {
                     return WingReply::NoHarm;
                 }
-                let Some(o) = self.sam_firing_at(lead, i).or_else(|| self.sam_ahead(lead)) else {
+                // A site the others are not going for yet, else the same.
+                let taken = self.sams_taken(lead, i);
+                let Some(o) = self
+                    .sam_firing_at(lead, i)
+                    .filter(|o| !taken.contains(o))
+                    .or_else(|| self.sam_ahead(lead, &taken))
+                    .or_else(|| self.sam_firing_at(lead, i))
+                    .or_else(|| self.sam_ahead(lead, &[]))
+                else {
                     return WingReply::NoSam;
                 };
                 let at = (self.objects[o].x, self.objects[o].y);

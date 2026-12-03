@@ -130,6 +130,9 @@ options-scenery-distance = Razdalja pokrajine
     .facts = Oddaljena naselja: 7–30 km; polja: 24–30 km. Razdalje dreves ostanejo nespremenjene. Samodejne podrobnosti VR lahko skrajšajo razdalje pokrajine.
 options-city-light-distance = Razdalja mestnih luči
     .facts = Ulične svetilke, okna in opozorilne luči stavb, neodvisno od razdalje pokrajine. Vreme lahko omeji vidljivost.
+options-render-scale = Merilo izrisa
+    .facts = Izriše 3D pogled v nižji ločljivosti in ga raztegne na okno: hitreje na šibkih grafičnih karticah in zaslonih visoke ločljivosti, nekoliko bolj zamegljeno. Meniji ostanejo ostri. Ne v VR.
+options-render-scale-forced = Polna ločljivost, dokler je Pixelize (Retro) vklopljen
 options-cloud-quality = Oblaki
 cloud-quality-auto = Samodejno
     .facts = Nizka v VR, visoka na zaslonu
@@ -181,6 +184,9 @@ options-keys-joystick = TIPKE IN JOYSTICK
     .facts =
         Tipke zemljevida, osi in gumbi joysticka in HOTAS
         Shranjeno za naslednje lete
+options-mfd-panels = PLOŠČE MFD
+    .facts =
+        Vaši lastni MFD-ji: monitorji, ki kažejo zaslone kokpita, in njihovi gumbi
 options-section-head-tracking = Sledenje glavi/očem
 options-head-tracking = Sledenje glavi/očem
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Nočna osvetlitev kabine
     .facts =
         Medla rdeča luč v kabini po mraku (modrozelena pod očali)
         Master caution utripa jantarno nad ploščo, dokler traja opozorilo
+effect-cockpit-sky = Svetloba neba v kabini
+    .facts =
+        Nebo osvetljuje kabino od zgoraj, tla pa od spodaj, ne enakomerno
+        Zavoji in nagibi spreminjajo, katere ploskve ujamejo svetlobo
+effect-cockpit-occlusion = Zasenčenje okoliške svetlobe v kabini
+    .facts =
+        Zasenči kabino, kjer njeni deli zakrivajo nebo: prostor za noge, pod senčnikom
+        Izračuna se ob nalaganju kabine
+effect-screen-glare = Sončna svetloba na zaslonih
+    .facts =
+        Sonce in nebo se zrcalita v steklu zaslonov in izpereta sliko
+        V senci senčnika ostanejo jasni
+effect-dial-glass = Steklo instrumentov
+    .facts =
+        Sonce se blešči in nebo se zrcali v pokrovnem steklu instrumentov
+        Ne v senci senčnika
 effect-nvg = Očala za nočno gledanje
     .facts =
         Močne luči se razlijejo v svetlobne kroge, slika je v temi zrnatejša
@@ -229,6 +251,10 @@ effect-city-lights = Mestne luči
     .facts =
         Sodobni senčilniki: mesta ponoči lesketajo z mehkimi lučmi, najgosteje v središčih
         Visoke stavbe kažejo osvetljena okna
+effect-world-light = Osvetlitev sveta
+    .facts =
+        Sodobni senčilniki: sonce osvetli svet v svoji barvi, nebo in tla zapolnijo sence
+        Barva letal se lesketa in zrcali nebo, meglica žari proti soncu
 effect-glass = Odsevi v steklu
     .facts =
         Sodobni senčilniki: steklo zrcali nebo
@@ -331,6 +357,10 @@ options-tracking-mouse = Pogled z miško pri sledenju
     .facts =
         Vkl.: desna tipka miške še vedno vrti in približuje pogled iz kabine
         Izkl.: dokler sledilnik pošilja, desna tipka miške v kabini ne naredi nič
+options-tracking-level = Vodoraven pogled pri sledenju
+    .facts =
+        Vkl.: dokler sledilnik pošilja, pogled iz kabine naprej gleda vodoravno z obzorjem
+        Izkl.: pogled naprej ostane nagnjen navzdol proti instrumentni plošči
 options-atc = Kontrola zračnega prometa
     .facts =
         Radijski klici stolpa, približevanja in GCA na zavezniških letališčih
@@ -354,3 +384,5 @@ effect-sharp-gauges = Brez MFD-jev, instrumentov in Kneeboarda
     .facts =
         Pikselizacija: MFD-ji, umetni horizont, instrumenti, lučke, odčitki, oznake in Kneeboard se rišejo ostro
 options-needs-pixelize = Zahteva pikselizacijo
+options-needs-cockpit-lighting = Zahteva sence ali točkaste luči
+options-needs-shadows = Zahteva sence

@@ -410,11 +410,13 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
-        (settings.wingman, "--wingman"),
     ] {
         if on {
             cmd.arg(flag);
         }
+    }
+    if settings.wingmen > 0 {
+        cmd.args(["--wingmen", &settings.wingmen.to_string()]);
     }
     if settings.tacview_address != crate::tacview_real_time::DEFAULT_ADDRESS {
         cmd.args(["--tacview-address", &settings.tacview_address.to_string()]);
@@ -424,6 +426,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
     }
     cmd.args(["--vr-cockpit-scale", &format!("{:.0}", settings.vr_cockpit_scale * 100.0)]);
     cmd.args(["--aircraft", settings.aircraft.id()]);
+    cmd.args(["--render-scale", &settings.render_scale.to_string()]);
 }
 
 fn spawn_menu_camera(
@@ -459,7 +462,8 @@ fn spawn_menu_camera(
     };
     commands.spawn((
         Camera2d,
-        Camera { order: 1, clear_color, ..default() },
+        // After the scaled 3D view's presenting camera (`render_scale::PRESENT_ORDER`).
+        Camera { order: crate::render_scale::PRESENT_ORDER + 1, clear_color, ..default() },
         MenuCamera,
         PrimaryEguiContext,
     ));
@@ -1380,9 +1384,13 @@ pub(crate) fn situation_options(ui: &mut egui::Ui, roe: &mut u8) {
 
 fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
     section(ui, t!("section-mission"));
-    let drones = stealth_formats::drone_theater(THEATERS[state.theater].0);
+    let drones =
+        stealth_formats::drone_theater(THEATERS[state.theater].0) && state.era.has_drones();
     if !drones && state.kind == MissionKind::DroneDefense {
         state.kind = MissionKind::Air;
+    }
+    if state.station == Some(QuickStation::Drones) && !state.era.has_drones() {
+        state.station = None;
     }
     // The mission kinds, then free flight (no enemy, a route over random places), then the
     // quick air defence missions.
@@ -1399,6 +1407,8 @@ fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
         .chain([(Choice::Free, t!("opponents-free"), crate::i18n::free_flight_facts())])
         .chain(
             QuickStation::ALL
+                .into_iter()
+                .filter(|&q| q != QuickStation::Drones || state.era.has_drones())
                 .map(|q| (Choice::Station(q), t!(q.id()), t_lines!(&format!("{}.facts", q.id())))),
         );
     let mut choice = match (state.station, state.free_flight) {
@@ -1427,8 +1437,13 @@ fn amount_options(ui: &mut egui::Ui, amount: &mut Amount, id: &str) {
     dropdown(ui, id, amount, options);
 }
 
-/// A single mission's friendly support: an AI wingman (the player's setting, also in the
-/// loadout), a SEAD package ahead of him, both or none.
+/// The most AI wingmen a player takes along (a four-ship).
+pub(crate) fn max_wingmen() -> u8 {
+    stealth_sim::wingman::MAX_WINGMEN
+}
+
+/// A single mission's friendly support: AI wingmen (the player's setting, also in the
+/// loadout: how many under the choice), a SEAD package ahead of him, both or none.
 fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMut) {
     section(ui, t!("section-support"));
     let ids = ["support-none", "support-wingman", "support-sead", "support-both"];
@@ -1436,12 +1451,27 @@ fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMu
         let id = ids[k as usize];
         (k, t!(id), t_lines!(&format!("{id}.facts")))
     });
-    let was = settings.wingman as u8 | (*sead as u8) << 1;
+    let was = (settings.wingmen > 0) as u8 | (*sead as u8) << 1;
     let mut choice = was;
     dropdown(ui, "support", &mut choice, options);
     if choice != was {
         *sead = choice & 2 != 0;
-        settings.wingman = choice & 1 != 0;
+        settings.wingmen = if choice & 1 != 0 { settings.wingmen.max(1) } else { 0 };
+    }
+    if settings.wingmen > 0 {
+        ui.add_space(4.0);
+        let mut n = settings.wingmen;
+        let r = crate::campaign::shell::count_picker(
+            ui,
+            &mut n,
+            1,
+            max_wingmen(),
+            &t!("loadout-wingmen"),
+        );
+        facts(r, t_lines!("loadout-wingmen.facts"));
+        if n != settings.wingmen {
+            settings.wingmen = n;
+        }
     }
 }
 
@@ -1974,7 +2004,11 @@ pub(crate) fn menu_ui(
     mut settings: ResMut<crate::settings::Settings>,
     mut next: ResMut<NextState<AppState>>,
     mut exit: MessageWriter<AppExit>,
-    (vr, head): (Res<VrAvailable>, Res<crate::headtrack::HeadTrack>),
+    (vr, head, mut panel_screens): (
+        Res<VrAvailable>,
+        Res<crate::headtrack::HeadTrack>,
+        crate::mfd_windows::PanelScreens,
+    ),
     mut dialog: ResMut<crate::input_dialog::InputDialog>,
     mut input_config: ResMut<crate::hotas::InputConfig>,
     hotas: Res<crate::hotas::Hotas>,
@@ -2436,10 +2470,11 @@ pub(crate) fn menu_ui(
         &hotas,
         &keys,
         settings.vr,
+        &mut panel_screens,
     );
     crate::planner::planner_ui(ctx, &mut planner, &mut state, settings.aircraft);
     let aircraft = settings.aircraft;
-    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingman);
+    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingmen);
     let loaded = crate::savegame::saves_ui(ctx, &mut saves, settings.vr);
     if before
         != (

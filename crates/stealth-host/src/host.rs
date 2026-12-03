@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use stealth_campaign::weather::Forecast;
 use stealth_campaign::{
     AiAirframe, Aircraft, CampaignEvent, CampaignSetup, CampaignState, Command, DefenceKind,
-    DefenceStock, FighterTask, LeftCargo, Objective, PlaceId, PlayerId, Report, RoutePoint, Side,
-    Sortie, SortieEnd, SortieRecord,
+    DefenceStock, FighterTask, FragTarget, LeftCargo, MissionKind, Objective, PlaceId, PlayerId,
+    Report, RoutePoint, Side, Sortie, SortieEnd, SortieRecord,
 };
 use stealth_i18n::{Text, text};
 use stealth_mission::{GameData, Mission};
@@ -345,20 +345,24 @@ impl Host {
         Ok(out)
     }
 
-    /// The player who just took a mission takes an AI wingman of his aircraft along: its
-    /// stores (his, again) come out of his base's stock, and it joins him once he is up.
-    pub fn take_wingman(
+    /// The player who just took a mission takes `n` AI wingmen of his aircraft along (at most
+    /// `MAX_WINGMEN`): their stores (his, again) come out of his base's stock, and they take
+    /// off with him (or join him once he is up).
+    pub fn take_wingmen(
         &mut self,
         sim: &mut Sim,
         player: PlayerId,
         aircraft: Aircraft,
+        n: u8,
     ) -> Result<Vec<HostEvent>, Text> {
         let Some(base) = self.state.sortie(player).map(|s| s.base) else {
             return Err(stealth_i18n::text!("cl-wingman-no-sortie"));
         };
-        let mut stores = sim.pilot_bays(player.0);
-        self.draw_stores(base, &mut stores);
-        sim.request_wingman_with(player.0, glue::ai_spec(aircraft), stores);
+        for slot in 0..n.min(stealth_sim::wingman::MAX_WINGMEN) {
+            let mut stores = sim.pilot_bays(player.0);
+            self.draw_stores(base, &mut stores);
+            sim.request_wingman_with(player.0, glue::ai_spec(aircraft), slot, stores);
+        }
         Ok(Vec::new())
     }
 
@@ -449,6 +453,29 @@ impl Host {
         Ok(self.apply(sim, events))
     }
 
+    /// A player frags a mission of his own: it goes on the board.
+    pub fn frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        kind: MissionKind,
+        target: FragTarget,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::Frag { kind, target })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// A player takes back a frag of his nobody flies.
+    pub fn cancel_frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        id: u32,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::CancelFrag { id })?;
+        Ok(self.apply(sim, events))
+    }
+
     /// A player fast-tracks new site `id` with materiel: it is built at once.
     pub fn fast_track_site(
         &mut self,
@@ -515,6 +542,21 @@ impl Host {
         route: Vec<RoutePoint>,
     ) -> Result<Vec<HostEvent>, Text> {
         let events = self.state.apply(player, Command::Plan { offer, base, route })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// The planner of a plan shares his aircraft and stores with the others on it.
+    pub fn share_loadout(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let cmd = Command::ShareLoadout { offer, aircraft, realistic, stores };
+        let events = self.state.apply(player, cmd)?;
         Ok(self.apply(sim, events))
     }
 

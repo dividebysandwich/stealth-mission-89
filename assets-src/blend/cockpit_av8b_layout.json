@@ -458,35 +458,38 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
-        -88.0,
-        24.0,
-        46.0,
-        46.0
+        -107.5,
+        16.0,
+        68.0,
+        68.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
-        42.0,
-        24.0,
-        46.0,
-        46.0
+        39.5,
+        16.0,
+        68.0,
+        68.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
         -82.0,
-        80.0,
+        94.0,
         16.0,
         46.0
       ],
@@ -494,11 +497,12 @@
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
         66.0,
-        80.0,
+        94.0,
         16.0,
         46.0
       ],
@@ -506,13 +510,14 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
-        -18.0,
-        86.0,
-        36.0,
-        36.0
+        -20.0,
+        97.0,
+        40.0,
+        40.0
       ],
       "round": true
     },
@@ -722,6 +727,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle_angle",
       "key": "Item(Dial(NozzleAngle))",
       "kind": null,
       "rect": [
@@ -1597,10 +1603,13 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       -30.0,
-      18.0,
+      20.0,
       60.0,
       60.0
     ],

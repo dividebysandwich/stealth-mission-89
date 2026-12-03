@@ -574,6 +574,10 @@ pub struct Aircraft {
     /// The AI flies an orbit round this point (Bevy world) while the pilot is at the gunner's
     /// console (`gunner`): the autopilot steers its tangent, not the waypoint.
     pub orbit: Option<bevy::math::DVec3>,
+    /// The autopilot banks up to this (rad) and rolls briskly: the AI pilot's hard turns for the
+    /// player in the other seat (`crew_combat`: a missile's beam, an attack). None: 30 degrees.
+    #[serde(skip)]
+    pub ap_bank: Option<f32>,
     /// Seconds of simulated time since the start.
     pub time: f32,
     pub damage: FlightDamage,
@@ -674,6 +678,7 @@ impl Aircraft {
             pitch_input: 0.0,
             waypoint_bearing: 0.0,
             orbit: None,
+            ap_bank: None,
             time: 0.0,
             damage: FlightDamage::default(),
             stick_trim: Vec2::ZERO,
@@ -1152,7 +1157,9 @@ fn step_one(
 
         // --- autopilot: steer to the waypoint bearing, hold altitude
         if a.autopilot() {
-            let e = bam_diff(a.waypoint_bearing, head_b).clamp(-5120.0, 5120.0) * 2.0;
+            let most = a.ap_bank.map_or(5120.0, |b| to_bam(b) / 2.0);
+            let off = bam_diff(a.waypoint_bearing, head_b);
+            let e = off.clamp(-most, most) * 2.0;
             roll_input = ((e - roll_b) / 64.0).clamp(-24.0, 24.0);
             let t = match a.tf_gamma {
                 // Terrain following: the nose where it puts the flight path on the command.
@@ -1164,6 +1171,13 @@ fn step_one(
             };
             let gain = if a.tf_gamma.is_some() { 24.0 } else { 8.0 };
             pitch_input = ((t - pitch_b) / 128.0).clamp(-gain, gain);
+            // A hard turn (`ap_bank`): pulled while the heading is well off, as the bank comes
+            // in.
+            if a.ap_bank.is_some() && a.tf_gamma.is_none() {
+                let hard = ((bam(off).abs() - 0.15) / 0.4).clamp(0.0, 1.0);
+                let banked = (roll_b * off.signum() / (2.0 * most)).clamp(0.0, 1.0);
+                pitch_input = (pitch_input + hard * banked * banked * 4.0).min(6.0);
+            }
         }
 
         // --- turbulence (stronger below 500 ft and with the gear down)
@@ -2374,7 +2388,11 @@ mod tests {
         assert!((720.0..810.0).contains(&a.knots()), "sea level {}", a.knots());
         let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
         let mach = a.knots() / 573.6;
-        println!("F-4E: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb", a.knots(), a.fuel);
+        println!(
+            "F-4E: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
         assert!((2.0..2.35).contains(&mach), "at altitude {}", a.knots());
         let mut slow = airborne(1000.0, 200.0, 60.0);
         let clean = run(slow.clone(), 2.0);

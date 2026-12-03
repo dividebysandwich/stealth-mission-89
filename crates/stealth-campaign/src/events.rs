@@ -205,7 +205,7 @@ impl CampaignState {
     /// The drone theaters (Ukraine, the Gulf of Finland, the Suwalki Gap): now and then the enemy launches a wave of attack drones at a
     /// friendly city (else an airfield) within their reach.
     pub(crate) fn drone_waves(&mut self, ev: &mut Vec<CampaignEvent>) {
-        if !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if !self.drone_war() {
             return;
         }
         let skill = (self.setup.opponents as usize).min(3);

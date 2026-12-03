@@ -36,6 +36,9 @@
 //!   error buzz and speech) are not played.
 //! - Lightning's thunder (`event_thunder*.flac`, one at random) arrives after the strike at the
 //!   speed of sound (weather.rs), quieter the further away.
+//! - Explosions where something is destroyed or a bomb hits (the simulation's `SoundAt`) are
+//!   heard when their sound gets to the ear at the speed of sound; those further away than
+//!   `EXPLOSION_REACH` are not heard.
 //! - A jet plays `jet_engine.flac` and `jet_wind.flac`: the engine pitched with its rpm
 //!   (winding up quickly from 0 when the throttle opens, idling in the air with it closed,
 //!   running down when it closes on the ground or the fuel runs out), the wind louder with
@@ -130,7 +133,14 @@ impl Plugin for SoundPlugin {
             )
             .add_systems(
                 Update,
-                (follow_head, distant_aircraft, sam_launches, gun_reports, ciws_reports)
+                (
+                    follow_head,
+                    distant_aircraft,
+                    sam_launches,
+                    gun_reports,
+                    ciws_reports,
+                    sounds_from_afar,
+                )
                     .chain()
                     .after(CombatSystems)
                     .run_if(in_state(AppState::Flight)),
@@ -493,6 +503,8 @@ const THUNDER_VOLUME: f32 = 0.9;
 
 /// Speed of sound (m/s) for the Doppler shift, and the shift's limits.
 const SPEED_OF_SOUND: f32 = 340.0;
+/// An explosion further away than this (m) is not heard (a minute's travel).
+const EXPLOSION_REACH: f64 = 20_000.0;
 const DOPPLER_RANGE: (f32, f32) = (0.75, 1.35);
 /// Distance between the listener's ears (m).
 const EAR_GAP: f32 = 0.2;
@@ -1742,6 +1754,45 @@ fn sam_launches(
     }
 }
 
+/// Seconds until a sound made `dist` metres away is heard; None beyond `EXPLOSION_REACH`.
+fn arrival_secs(dist: f64) -> Option<f32> {
+    (dist <= EXPLOSION_REACH).then(|| (dist / SPEED_OF_SOUND as f64) as f32)
+}
+
+/// Sounds made somewhere (the simulation's `SoundAt`: explosions): each played when its sound
+/// gets to the ear (the eye camera) at the speed of sound.
+fn sounds_from_afar(
+    combat: Option<ResMut<crate::combat::Combat>>,
+    origin: Res<FloatingOrigin>,
+    virt: Res<Time<Virtual>>,
+    eye: Query<&GlobalTransform, With<EyeCamera>>,
+    mut sounds: MessageWriter<PlaySound>,
+    // On their way: seconds until heard, id, priority.
+    mut coming: Local<Vec<(f32, u8, u8)>>,
+) {
+    let (Some(mut combat), Ok(eye_tf)) = (combat, eye.single()) else {
+        coming.clear();
+        return;
+    };
+    let ear = origin.origin + eye_tf.translation().as_dvec3();
+    for (id, priority, at) in std::mem::take(&mut combat.sounds_at) {
+        let dist = (at - ear).length();
+        if let Some(t) = arrival_secs(dist) {
+            debug!("sound {id} made {dist:.0} m away, heard in {t:.1} s");
+            coming.push((t, id, priority));
+        }
+    }
+    let dt = virt.delta_secs();
+    coming.retain_mut(|(t, id, priority)| {
+        *t -= dt;
+        if *t > 0.0 {
+            return true;
+        }
+        sounds.write(PlaySound { id: *id, priority: *priority });
+        false
+    });
+}
+
 /// The vehicles' guns firing: each round heard when its sound gets here (the far sound beyond
 /// `GUN_FAR`), as loud as its distance allows, from where it was fired.
 #[allow(clippy::too_many_arguments)]
@@ -1918,6 +1969,14 @@ fn stop_all(mut commands: Commands, q: Query<Entity, FlightSound>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An explosion 3.4 km off is heard 10 s later; one beyond the reach not at all.
+    #[test]
+    fn explosions_arrive_at_the_speed_of_sound() {
+        assert_eq!(arrival_secs(0.0), Some(0.0));
+        assert!((arrival_secs(3400.0).unwrap() - 10.0).abs() < 1e-3);
+        assert_eq!(arrival_secs(EXPLOSION_REACH + 1.0), None);
+    }
 
     /// Detect only: one tone per detection, again after the radars let go; no painted tone.
     #[test]

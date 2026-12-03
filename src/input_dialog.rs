@@ -23,10 +23,16 @@ use crate::layout::Split;
 use crate::menu::{AMBER, BRIGHT, DIM, GREEN, big_button, icon, icon_text};
 use crate::text_entry::{Charset, virtual_keyboard};
 
+mod panels;
+
 #[derive(Resource, Default)]
 pub struct InputDialog {
     pub open: bool,
+    /// Showing the MFD PANELS page (`panels`), not the bindings.
+    pub panels: bool,
     capture: Option<Capture>,
+    /// ASSIGN PANEL: waiting for a button of that MFD panel (`panels::assign`).
+    assign: Option<(usize, Capture)>,
     status: Option<String>,
     /// What is on disk, to save only real changes.
     saved: Option<InputConfig>,
@@ -44,21 +50,25 @@ pub struct InputDialog {
 }
 
 impl InputDialog {
-    /// `--open-input`: start with the dialog open (screenshots).
+    /// `--open-input`: start with the dialog open (screenshots); `--open-mfd-panels` on its
+    /// MFD PANELS page.
     pub fn from_args() -> Self {
-        Self { open: std::env::args().any(|a| a == "--open-input"), ..default() }
+        let has = |f: &str| std::env::args().any(|a| a == f);
+        let panels = has("--open-mfd-panels");
+        Self { open: has("--open-input") || panels, panels, ..default() }
     }
 
     /// Waiting for a key or a joystick input to bind: the gamepad doesn't navigate the menus
     /// meanwhile (`menu_nav.rs`), so that its B (Esc there) binds rather than cancels.
     pub fn capturing(&self) -> bool {
-        self.open && self.capture.is_some()
+        self.open && (self.capture.is_some() || self.assign.is_some())
     }
 
     /// Closes the dialog, dropping a capture, the status and the search.
     pub fn close(&mut self) {
         self.open = false;
         self.capture = None;
+        self.assign = None;
         self.status = None;
         self.search.clear();
         self.jump = None;
@@ -84,7 +94,8 @@ impl InputDialog {
         hotas: &Hotas,
         keys: &ButtonInput<KeyCode>,
     ) {
-        if self.capture.is_some() || ctx.memory(|m| m.focused().is_some()) {
+        if self.capture.is_some() || self.assign.is_some() || ctx.memory(|m| m.focused().is_some())
+        {
             return;
         }
         let key = pressed_key(keys).map(|(mods, key)| {
@@ -139,6 +150,8 @@ impl Binding {
             Binding::Button(ButtonTarget::Action(a)) | Binding::Key(ButtonTarget::Action(a)) => {
                 action_name(a)
             }
+            Binding::Button(t @ ButtonTarget::Osb(..))
+            | Binding::Key(t @ ButtonTarget::Osb(..)) => crate::hotas::target_name(t),
         }
     }
 }
@@ -793,6 +806,7 @@ pub fn show(
     hotas: &Hotas,
     keys: &ButtonInput<KeyCode>,
     vr: bool,
+    screens: &mut crate::mfd_windows::PanelScreens,
 ) {
     if !dialog.open {
         return;
@@ -839,6 +853,20 @@ pub fn show(
         // Keep polling while nothing else redraws the window.
         ctx.request_repaint();
     }
+    // ASSIGN PANEL: the first button pressed on a panel (Esc cancels).
+    if let Some((k, cap)) = &mut dialog.assign {
+        let k = *k;
+        if escape {
+            dialog.assign = None;
+            dialog.status = None;
+        } else if let Some((device, found)) =
+            cap.poll(hotas.devices(), ctx.input(|i| i.time), &mut dialog.spikes)
+        {
+            dialog.assign = None;
+            panels::assign(dialog, config, k, &device, found);
+        }
+        ctx.request_repaint();
+    }
     dialog.jump_to_pressed(ctx, config, hotas, keys);
 
     let value = |control| {
@@ -871,6 +899,53 @@ pub fn show(
             (screen.height() - 120.0).max(300.0),
         ));
     crate::menu::Panel::new(t!("input-title")).note(t!("input-note")).window(window, ctx, |ui| {
+        // BINDINGS | MFD PANELS.
+        ui.horizontal(|ui| {
+            for (panels, name) in
+                [(false, t!("input-tab-bindings")), (true, t!("input-tab-panels"))]
+            {
+                let text = egui::RichText::new(name).size(16.0);
+                if ui.selectable_value(&mut dialog.panels, panels, text).changed() {
+                    dialog.capture = None;
+                    dialog.assign = None;
+                    dialog.status = None;
+                }
+            }
+        });
+        if dialog.panels {
+            let split = Split::new(ui, "mfd_panels");
+            split.body(ui, |ui| panels::page(ui, dialog, config, hotas, screens, &mut start));
+            split.footer(ui, |ui| {
+                ui.add_space(8.0);
+                crate::menu::footer_rule(ui);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if dialog.undo.as_ref().is_some_and(|(_, after)| after != &*config) {
+                        dialog.undo = None;
+                    }
+                    if dialog.undo.is_some()
+                        && ui
+                            .add(big_button(t!("input-undo")).icon(icon::RESET))
+                            .on_hover_text(t!("input-undo.facts"))
+                            .clicked()
+                        && let Some((before, _)) = dialog.undo.take()
+                    {
+                        *config = before;
+                        dialog.status = None;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(big_button(t!("input-done")).icon(icon::DONE))
+                            .on_hover_text(t!("input-done.facts"))
+                            .clicked()
+                        {
+                            open = false;
+                        }
+                    });
+                });
+            });
+            return;
+        }
         // Rows wider than the window (long key lists) scroll sideways rather than clip.
         let split = Split::new(ui, "input_mapping").wide();
         search_field(ui, &mut dialog.search, dialog.capture.is_some(), vr);

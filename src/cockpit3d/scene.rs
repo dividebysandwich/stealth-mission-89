@@ -99,10 +99,12 @@ impl SceneCockpits<'_> {
         }
     }
 
-    /// The model is loaded.
+    /// The model is loaded, and the analog instruments' library.
     pub fn ready(&self, seat: Seat) -> bool {
         let (_, stem, _) = self.choice(seat);
-        self.models.0.get(stem).is_some_and(|f| self.server.is_loaded_with_dependencies(f))
+        let loaded = |f: &Handle<Gltf>| self.server.is_loaded_with_dependencies(f);
+        self.models.0.get(stem).is_some_and(loaded)
+            && self.models.0.get(super::instruments::LIBRARY).is_none_or(loaded)
     }
 
     fn choice(&self, seat: Seat) -> (layout::PanelStyle, &'static str, f32) {
@@ -165,6 +167,12 @@ impl SceneCockpits<'_> {
             &mut self.images,
         );
         spawner.tc_wide = tc.clone();
+        spawner.occlusion = self.settings.effects.cockpit_occlusion;
+        spawner.library = self.models.0.get(super::instruments::LIBRARY).cloned();
+        // In the browser it would hold the page for most of a second at the scene's cut (one
+        // thread): it comes over the scene's first frames (`SM89_DEFER_OCCLUSION` elsewhere).
+        spawner.defer_occlusion =
+            cfg!(target_arch = "wasm32") || std::env::var_os("SM89_DEFER_OCCLUSION").is_some();
         spawner.spawn(commands, &self.assets, &file, root);
         Some(root)
     }

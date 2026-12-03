@@ -178,17 +178,17 @@ section-support = Understöd
 support-none = Inget
     .facts =
         Du flyger ensam
-support-wingman = Rotekamrat
+support-wingman = Rotekamrater
     .facts =
-        En AI-rotekamrat i din flygplanstyp
+        1 till 3 AI-rotekamrater i din flygplanstyp
         Lyder dina radioorder
 support-sead = SEAD-paket
     .facts =
         F-16 startar före dig
         HARM mot SAM-platserna längs din rutt
-support-both = Rotekamrat + SEAD
+support-both = Rotekamrater + SEAD
     .facts =
-        En AI-rotekamrat, och F-16 före dig
+        AI-rotekamrater, och F-16 före dig
         HARM mot SAM-platserna längs din rutt
 ff-title = Fri flygning
 ff-summary = Inga fientliga styrkor någonstans: bara egna flygplan och förband. Flyg vart du vill.

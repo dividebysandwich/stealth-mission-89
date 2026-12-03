@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Je eigen bewapening: die komt terug bij de volgende missies van deze soort met dit toestel. { loadout-briefed } zet die van de missie terug.
 loadout-clear = LEEGMAKEN
     .facts = Elk ophangpunt leeg
+loadout-sync = VLUCHT SYNCEN
+    .facts = De anderen op deze missie die nog in de briefing zijn krijgen dit toestel en deze bewapening
+loadout-synced = Toestel en bewapening van { $name }, de planner van de missie
 loadout-done = KLAAR
 loadout-no-hardpoints = Geen ophangpunten
 loadout-no-stores = Dit vliegtuig draagt geen stores
@@ -272,5 +275,5 @@ weapon-role-39 = Lucht-lucht, semi-actieve radargeleiding, middellange afstand
 employment-39 =
     Bereik: 1-31 km, verder van voren
     Houd de enkeldoelvolging van de radar vast tot de inslag
-loadout-wingman = WINGMAN
-    .facts = Een AI-wingman in hetzelfde toestel met dezelfde bewapening sluit in de lucht aan; het radiomenu (\) geeft hem opdrachten
+loadout-wingmen = WINGMEN
+    .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten

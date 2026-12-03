@@ -249,6 +249,16 @@ pub const RESERVE_HELICOPTERS: usize = 2;
 pub const DEEP_RANGE: i32 = 0x5780;
 pub const DEEP_TARGETS: usize = 2;
 
+/// Frags (the players' own missions): open at most per player; the target within this range
+/// of a friendly base (the deep strikes'); a SEAD frag's SAM sites at most, all within this
+/// distance of the first (30 km); a frag nobody flies or briefs expires this long after it was
+/// posted or last flown.
+pub const FRAG_PER_PLAYER: usize = 2;
+pub const FRAG_RANGE: i32 = DEEP_RANGE;
+pub const FRAG_SITES: usize = 4;
+pub const FRAG_SPREAD: i32 = 0x780;
+pub const FRAG_EXPIRY: f64 = 30.0 * 60.0;
+
 /// A pilot ejected over enemy territory waits this long for a rescue; it takes a player this
 /// long airborne within this radius of him (5 km) to cover the helicopter in. Without one the
 /// campaign's own helicopter gets him out at this chance. A pilot down there costs the friendly
@@ -335,13 +345,15 @@ pub const AIR_ATTACK_RANGE: i32 = 0x200;
 pub const AIR_ATTACK_PLACE: i32 = 0x300;
 /// The friendly command orders air defence sites of its own where enemy aircraft keep killing
 /// its units: at a place that lost this many in a row to air attack, while it has this much
-/// materiel (a NASAMS battery from the second amount on, a Gepard below) and pays the site's
-/// cost; none within this distance (map units, 12 km) of another friendly missile battery or
-/// new site, at most this many of its own standing or waiting, and always leaving the players
-/// room to designate one.
+/// materiel (every second site a NASAMS battery from the second amount on, any from the third,
+/// a Gepard otherwise: the hourly purchase spends what is over `MATERIEL_RESERVE` on aircraft)
+/// and pays the site's cost; none within this distance (map units, 12 km) of another friendly
+/// missile battery or new site, at most this many of its own standing or waiting, and always
+/// leaving the players room to designate one.
 pub const AUTO_SITE_HITS: u8 = 3;
 pub const AUTO_SITE_MATERIEL: f64 = 100.0;
-pub const AUTO_SITE_NASAMS_MATERIEL: f64 = 200.0;
+pub const AUTO_SITE_NASAMS_MATERIEL: f64 = 140.0;
+pub const AUTO_SITE_NASAMS_PLENTY: f64 = 200.0;
 pub const AUTO_SITE_COST_GEPARD: f64 = 20.0;
 pub const AUTO_SITE_COST_NASAMS: f64 = 40.0;
 pub const AUTO_SITE_COVER: i32 = 0x300;

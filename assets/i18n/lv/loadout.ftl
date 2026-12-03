@@ -6,6 +6,9 @@ loadout-briefed = BRĪFINGS
 loadout-own = Jūsu pašu bruņojums: tas atgriezīsies nākamajās šāda veida misijās ar šo lidaparātu. { loadout-briefed } atjauno misijas bruņojumu.
 loadout-clear = NOTĪRĪT
     .facts = Visi piekares punkti tukši
+loadout-sync = SINHR. GRUPU
+    .facts = Pārējie šajā misijā, kas vēl ir instruktāžā, saņem šo lidaparātu un šo bruņojumu
+loadout-synced = Lidaparāts un bruņojums no { $name }, misijas plānotāja
 loadout-done = GATAVS
 loadout-no-hardpoints = Nav piekares punktu
 loadout-no-stores = Šī lidmašīna nenes iekārtas
@@ -272,5 +275,5 @@ weapon-role-39 = Gaiss-gaiss, pusaktīva radara vadība, vidējs rādiuss
 employment-39 =
     Rādiuss: 1-31 km, tālāk pret pretinieku
     Turiet radara viena mērķa sekošanu līdz trāpījumam
-loadout-wingman = PĀRINIEKS
-    .facts = MI pārinieks tajā pašā lidmašīnā ar tādu pašu bruņojumu pievienojas gaisā; radio izvēlne (\) dod tam pavēles
+loadout-wingmen = PĀRINIEKI
+    .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles

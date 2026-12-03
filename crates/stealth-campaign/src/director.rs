@@ -13,13 +13,13 @@ use stealth_i18n::{Text, text};
 use stealth_mission::asw::BARRIERS as ASW_BARRIERS;
 
 impl CampaignState {
-    /// A player's wingman (campaign tag `WING_TAG` + his id) shot down: under the airframe
-    /// rule one aircraft fewer of the friendly side's.
+    /// A player's wingman (campaign tag `WING_TAG` + his id + its slot × 0x100) shot down:
+    /// under the airframe rule one aircraft fewer of the friendly side's.
     fn wingman_lost(&mut self, tag: u32, ev: &mut Vec<CampaignEvent>) {
-        if !(WING_TAG..WING_TAG + 0x100).contains(&tag) {
+        if !(WING_TAG..WING_TAG + 0x400).contains(&tag) {
             return;
         }
-        let player = PlayerId((tag - WING_TAG) as u8);
+        let player = PlayerId(((tag - WING_TAG) & 0xFF) as u8);
         let heli = self.sortie(player).is_some_and(|s| s.aircraft.helicopter());
         if self.rules.is_some_and(|r| r.airframe_losses) {
             let f = self.forces_mut(Side::Blue);
@@ -1037,8 +1037,7 @@ impl CampaignState {
     /// Where the Patriot batteries stand or stood (those the enemy destroyed too).
     fn patriot_spots(&self) -> Vec<(PlaceId, i32, i32)> {
         // In the eras before the Patriot, the I-Hawk's batteries stand there (`Sim::fielder`).
-        let hawk = self.roster.as_ref().is_some_and(|r| r.blue.fields("Hawk"));
-        if !self.fields(Side::Blue, DefenceKind::Patriot) && !hawk {
+        if !self.fields(Side::Blue, DefenceKind::Patriot) {
             return Vec::new();
         }
         let mut all: Vec<(PlaceId, i32)> = self
@@ -1722,11 +1721,27 @@ impl CampaignState {
             };
             let Some(base) = base else { return };
             let key = objective_key(&objective);
-            let (id, posted) = match c.board.iter().find(|o| objective_key(&o.objective) == key) {
+            // (A frag's offer keeps the frag's id: not this one's.)
+            let (id, posted) = match c
+                .board
+                .iter()
+                .find(|o| o.fragged_by.is_none() && objective_key(&o.objective) == key)
+            {
                 Some(o) => (o.id, o.posted),
                 None => (c.id(), now),
             };
-            offers.push(MissionOffer { id, kind, title, objective, x, y, base, threat, posted });
+            offers.push(MissionOffer {
+                id,
+                kind,
+                title,
+                objective,
+                x,
+                y,
+                base,
+                threat,
+                posted,
+                fragged_by: None,
+            });
         };
         // The enemy's attacks first: they do not wait.
         for ins in self.insertions.clone() {
@@ -2156,6 +2171,11 @@ impl CampaignState {
             keep.sort_unstable();
             offers = keep.into_iter().map(|k| offers[k].clone()).collect();
         }
+        // The players' frags on top, never trimmed: one the campaign posted as well goes
+        // (the frag takes its place).
+        let frags = self.frag_offers(view);
+        offers.retain(|o| !self.frags.iter().any(|f| f.matches(o)));
+        offers.extend(frags);
         // A resupply or a load of cargo is flown from the nearest airfield.
         for o in offers
             .iter_mut()

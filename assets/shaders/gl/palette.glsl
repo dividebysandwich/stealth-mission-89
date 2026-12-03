@@ -56,6 +56,9 @@ layout(std140) uniform Globals {
     // Aircraft stirring the water (palette.wgsl `downwash`, `wash_vel`).
     vec4 downwash[2];
     vec4 wash_vel[2];
+    // World lighting (palette.wgsl `world_sky`, `world_ground`; unused here).
+    vec4 world_sky;
+    vec4 world_ground;
     // The towns' lights (palette.wgsl `city`, `city_origin`).
     vec4 city;
     vec4 city_origin;
@@ -122,6 +125,14 @@ const uint CLOUD_RAMP = 0xE0u;
 const uint WORD_PER_VERTEX = 0xFFFFFFFFu;
 const float DOT_SIZE = 0.6;
 const float DOT_MIN_PIXELS = 2.0;
+
+// Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`, light_info.z): everywhere, or
+// with their tube (3) only inside it (`in_tube`; the offscreen pictures whole).
+bool nvg_seen(vec2 frag) {
+    float z = g.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    return in_tube(frag);
+}
 
 #ifdef VERTEX
 #ifndef SINGLE
@@ -320,7 +331,8 @@ void main() {
             px = lamp.x;
             v_dot_uv.z = -lamp.y;
         }
-        if (g.light_info.z > 1.5 && bright && !spot && !glowing) {
+        if (g.light_info.z > 1.5 && bright && !spot && !glowing
+                && nvg_seen((clip.xy / clip.w * 0.5 + 0.5) * vp)) {
             px *= NVG_HALO;
             v_dot_uv.z = NVG_HALO;
         }
@@ -391,6 +403,10 @@ vec3 eye_pos() {
 float ring(vec4 arr[4], uint i) {
     return arr[i >> 2u][i & 3u];
 }
+
+// `nvg_seen` for this fragment (set first thing in `main`): the darkness of the night is lifted
+// where the goggles see (`night_dark`).
+bool nvg_px = false;
 
 // A recon camera's view (recon.rs), by its picture size: it sees by day and night alike.
 bool recon_view() {
@@ -884,7 +900,7 @@ vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
 }
 
 float night_dark() {
-    if (recon_view()) {
+    if (recon_view() || nvg_px) {
         return 0.0;
     }
     return g.sky_night.x;
@@ -1041,7 +1057,7 @@ vec3 flash(vec3 rgb, vec3 world) {
 }
 
 vec3 nvg(vec3 rgb) {
-    if (g.light_info.z == 0.0) { return rgb; }
+    if (!nvg_px) { return rgb; }
     float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
     float gain = mix(14.0, 2.5, clamp(g.light_info.y, 0.0, 1.0));
     float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
@@ -1996,6 +2012,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
 }
 
 void main() {
+    nvg_px = nvg_seen(gl_FragCoord.xy);
     vec3 face = (v_warm & 16u) != 0u ? vec3(0.0, 1.0, 0.0) : cross(dFdx(v_world), dFdy(v_world));
     float sky_px = max(length(fwidth(normalize(v_world - eye_pos()))), 1e-5);
     float foot = length(fwidth(v_world));

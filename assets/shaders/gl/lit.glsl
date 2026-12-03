@@ -47,14 +47,17 @@ uniform mat4 u_model;
 uniform mat3 u_normal;
 uniform vec4 u_base;
 uniform vec4 u_emissive;
-// bit 0: base colour texture, 1: emissive texture, 2: unlit, 3: never darkened, 4: alpha mask
+// bit 0: base colour texture, 1: emissive texture, 2: unlit, 3: never darkened, 4: alpha mask,
+// 9: the instrument atlas (its emissive texture the glow twin), 10: blended
 uniform uint u_flags;
 uniform float u_cutoff;
-// x: darkness of a night without moonlight, y: night vision goggles, z: daylight 0..1
-// (cockpit3d/shading.rs `CockpitShading::night`)
+// x: darkness of a night without moonlight, y: night vision goggles (3: only inside their
+// tube, `in_tube`), z: daylight 0..1 (cockpit3d/shading.rs `CockpitShading::night`)
 uniform vec4 u_night;
 // The night flood light (rgb) and the master caution (w) (`CockpitShading::flood`).
 uniform vec4 u_flood;
+// A self-lit screen's brightness, dimmed at night (`CockpitShading::glow`'s x), 1 for others.
+uniform float u_gain;
 uniform sampler2D u_base_tex;
 uniform sampler2D u_emissive_tex;
 // MIP_BIAS (defined by src/glvr/render.rs): the headset's mip level bias (camera.rs
@@ -67,15 +70,19 @@ layout(num_views = 2) in;
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
+// The baked night light (cockpit3d/bake.rs, Mesh::ATTRIBUTE_UV_1; u_flags 128).
+layout(location = 4) in vec2 a_bake;
 out vec3 v_world;
 out vec3 v_normal;
 out vec2 v_uv;
+out vec2 v_bake;
 
 void main() {
     vec4 world = u_model * vec4(a_position, 1.0);
     v_world = world.xyz;
     v_normal = u_normal * a_normal;
     v_uv = a_uv;
+    v_bake = a_bake;
     gl_Position = u_view_proj[VIEW] * world;
 }
 #endif
@@ -84,7 +91,13 @@ void main() {
 in vec3 v_world;
 in vec3 v_normal;
 in vec2 v_uv;
+in vec2 v_bake;
 layout(location = 0) out vec4 o_colour;
+
+// cockpit.wgsl `SPILL` and `FLOOD_ALBEDO`: the backlit instruments' glow against the flood
+// lamps', the albedo the night lights see over the surface's own.
+const float SPILL = 8.0;
+const float FLOOD_ALBEDO = 0.012;
 
 const vec3 MOON_TINT = vec3(0.75, 0.85, 1.0);
 const float SKY_LIGHT_MAX = 2.0;
@@ -109,10 +122,24 @@ vec3 burst_glow(vec3 world) {
     return g.burst_colour.rgb * i * mix(1.0, 0.3, g.light_info.y) * (1.0 - smoothstep(0.3 * reach, reach, d)) * (1.6 / (1.0 + core * core) + 0.3 / (1.0 + halo * halo));
 }
 
+// Whether the goggles see this fragment (cockpit.wgsl `nvg_px`): with their tube (u_night.y 3)
+// only inside it (set first thing in `main`).
+bool nvg_px = false;
+// How much of this fragment is the cockpit's own light (cockpit.wgsl `nvg_light`): through the
+// tube the intensifier amplifies it to a glare (glvr/goggles.rs blooms what saturates).
+float nvg_light = 0.0;
+const float NVG_LIGHT_GAIN = 10.0;
+// cockpit.wgsl `NVG_FLOOD`: the flood light's share under the goggles' tube.
+const float NVG_FLOOD = 0.44;
+// nvg_optics.rs `DEFOCUS` over `MAX_BLUR`: the share of the goggles' largest blur circle of
+// something one metre off (it goes with 1 / distance).
+const float NEAR_SHARE = 0.4545;
+
 // Night vision goggles: cockpit.wgsl's `nvg`, the cockpit as the goggles show it.
 vec3 nvg(vec3 rgb) {
-    if (u_night.y == 0.0) { return rgb; }
+    if (!nvg_px) { return rgb; }
     float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+    if (u_night.y > 2.5) { lum *= 1.0 + NVG_LIGHT_GAIN * nvg_light; }
     float gain = mix(14.0, 2.5, clamp(u_night.z, 0.0, 1.0));
     float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
     uvec2 p = uvec2(gl_FragCoord.xy);
@@ -126,6 +153,7 @@ vec3 nvg(vec3 rgb) {
 }
 
 void main() {
+    nvg_px = u_night.y > 2.5 ? in_tube(gl_FragCoord.xy) : u_night.y != 0.0;
     vec4 base = u_base;
     if ((u_flags & 1u) != 0u) {
         base *= texture(u_base_tex, v_uv, MIP_BIAS);
@@ -137,12 +165,17 @@ void main() {
     if ((u_flags & 2u) != 0u) {
         e *= texture(u_emissive_tex, v_uv, MIP_BIAS).rgb;
     }
-    float dark = (u_flags & 8u) != 0u ? 0.0 : u_night.x;
+    float dark = (u_flags & 8u) != 0u || nvg_px ? 0.0 : u_night.x;
+    nvg_light = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
     vec3 rgb;
     if ((u_flags & 4u) != 0u) {
         // Unlit: dark at night but where it glows (cockpit.wgsl).
         float glow = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
-        rgb = base.rgb * mix(1.0 - dark, 1.0, glow);
+        rgb = base.rgb * mix(1.0 - dark, 1.0, glow) * u_gain;
+        // The instrument atlas (u_flags 512): where it glows, as bright as its glow twin.
+        if ((u_flags & 512u) != 0u) {
+            rgb = mix(base.rgb * (1.0 - dark), e, glow);
+        }
     } else {
         vec3 n = v_normal;
         if (dot(n, n) < 1e-8) {
@@ -158,7 +191,12 @@ void main() {
         rgb += base.rgb * burst_glow(v_world);
         // The flood light and the master caution's amber pulse (cockpit.wgsl `flood_light`).
         float pulse = u_flood.w * max(sin(g.dots.y * 6.2831853 * 1.5), 0.0);
-        rgb += base.rgb * (u_flood.rgb + vec3(0.1, 0.05, 0.0) * pulse);
+        // The baked night light (cockpit.wgsl `baked`): evenly without it.
+        vec2 bake = (u_flags & 128u) != 0u ? v_bake : vec2(1.0, 0.0);
+        // Through the goggles' tube the dim blue-green they tolerate (cockpit.wgsl).
+        float k = u_night.y > 2.5 && nvg_px ? NVG_FLOOD : 1.0;
+        rgb += (base.rgb + FLOOD_ALBEDO) * u_flood.rgb * k * (bake.x + SPILL * bake.y)
+            + base.rgb * vec3(0.1, 0.05, 0.0) * pulse;
     }
     rgb = nvg(rgb);
     // A black and white picture (cockpit.wgsl's `sharp.y`).
@@ -177,6 +215,16 @@ void main() {
         vec3 q = floor(s * 63.0 + (m[p.y * 4u + p.x] + 0.5) / 16.0) / 63.0;
         rgb = pow(min(q, vec3(1.0)), vec3(2.2));
     }
-    o_colour = vec4(rgb, base.a);
+    // An opaque surface's alpha is 1 (the eyes' image's alpha must stay 1: the compositor shows
+    // black through less; an alpha-masked legend's texture has its edges' in it). Through the
+    // goggles' tube its nearness goes in the alpha (1 - the share of the largest blur circle):
+    // the optics pass blurs by it and sets the alpha back to 1.
+    bool opaque = (u_flags & 1024u) == 0u;
+    float a = opaque ? 1.0 : base.a;
+    if (u_tube.w > 0.0 && nvg_px && opaque) {
+        float metres = length(v_world - u_eye[VIEW]) / max(u_tube_px.z, 1e-4);
+        a = 1.0 - clamp(NEAR_SHARE / max(metres, 1e-3), 0.0, 1.0);
+    }
+    o_colour = vec4(rgb, a);
 }
 #endif

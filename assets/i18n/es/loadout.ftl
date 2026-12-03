@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Tu propio armamento: volverá en las próximas misiones de este tipo con este avión. { loadout-briefed } devuelve el de la misión.
 loadout-clear = VACIAR
     .facts = Todos los puntos de anclaje vacíos
+loadout-sync = SINCRONIZAR VUELO
+    .facts = Los demás de esta misión que siguen en la sesión informativa reciben este avión y este armamento
+loadout-synced = Avión y armamento de { $name }, el planificador de la misión
 loadout-done = HECHO
 loadout-no-hardpoints = Sin puntos de anclaje
 loadout-no-stores = Esta aeronave no lleva cargas
@@ -272,5 +275,5 @@ weapon-role-39 = Aire-aire, guiado radar semiactivo, medio alcance
 employment-39 =
     Alcance: 1-31 km, más de frente
     Mantenga el seguimiento de un solo blanco del radar hasta el impacto
-loadout-wingman = PUNTO
-    .facts = Un punto IA en el mismo avión y con el mismo armamento se te une en el aire; el menú de radio (\) le da órdenes
+loadout-wingmen = PUNTOS
+    .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes

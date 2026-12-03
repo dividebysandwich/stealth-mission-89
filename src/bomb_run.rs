@@ -172,7 +172,7 @@ pub fn solution(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fly(
+pub(crate) fn fly(
     time: Res<Time>,
     settings: Res<crate::settings::Settings>,
     manning: Option<Res<crate::station::Manning>>,

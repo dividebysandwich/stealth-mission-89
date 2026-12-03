@@ -102,12 +102,16 @@ enum Filter {
     Attack,
     Recon,
     Support,
+    /// The players' own missions.
+    Frags,
 }
 
 impl Filter {
-    fn keeps(self, k: MissionKind) -> bool {
+    fn keeps(self, o: &MissionOffer) -> bool {
+        let k = o.kind;
         match self {
             Filter::All => true,
+            Filter::Frags => o.fragged_by.is_some(),
             Filter::Recon => k == MissionKind::Recon,
             Filter::Attack => k != MissionKind::Recon && kind_colour(k) == AMBER,
             Filter::Support => k != MissionKind::Recon && kind_colour(k) != AMBER,
@@ -128,6 +132,8 @@ pub struct OpsUi {
     pub(super) focus: Option<egui::Vec2>,
     pub(super) zoom: Option<f32>,
     filter: Filter,
+    /// The frag being put together on the MISSIONS pane and the map (None: none).
+    pub(super) frag: Option<super::frag::FragDraft>,
     /// Chat messages read, the debrief seen (its sortie's id).
     chat_seen: usize,
     debrief_seen: Option<u32>,
@@ -205,13 +211,16 @@ impl OpsUi {
 pub struct OpsCamera;
 
 /// Shows and hides the Ops screen's egui context with the screen.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn overlay(
     mut commands: Commands,
     c: Option<Res<ActiveCampaign>>,
     tagged: Query<Entity, With<OpsCamera>>,
     mut cams: Query<&mut Msaa, With<OpsCamera>>,
-    eye: Query<&Msaa, (With<crate::camera::EyeCamera>, Without<OpsCamera>)>,
+    (eye, presenter): (
+        Query<&Msaa, (With<crate::camera::EyeCamera>, Without<OpsCamera>)>,
+        Query<&Msaa, (With<crate::render_scale::Presenter>, Without<OpsCamera>)>,
+    ),
     settings: Res<crate::settings::Settings>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut images: ResMut<Assets<Image>>,
@@ -222,7 +231,7 @@ pub fn overlay(
     // The overlay draws into the 3D view's picture only with the same anti-aliasing (else it
     // gets a picture of its own that nothing clears: the world gone behind the screen and
     // moved windows leaving trails). The 3D view's MSAA follows the MSAA option.
-    let msaa = eye.iter().next().copied().unwrap_or(Msaa::Off);
+    let msaa = crate::render_scale::overlay_msaa(presenter.iter().next(), eye.iter().next());
     for mut m in &mut cams {
         if *m != msaa {
             *m = msaa;
@@ -791,7 +800,7 @@ fn pane_body(
 ) {
     let size = ui.available_size();
     match pane {
-        Pane::Missions => missions(ui, c, deck, bar),
+        Pane::Missions => missions(ui, c, sim, deck, bar),
         Pane::Flights => flights::tab(ui, c, sim, size.x, deck, bar),
         Pane::AirDefence => {
             super::air_defence::pane(ui, c, sim, sites, size.y);
@@ -952,9 +961,14 @@ fn ticker(ctx: &egui::Context, c: &mut ActiveCampaign, map: egui::Rect) {
 fn missions(
     ui: &mut egui::Ui,
     c: &mut ActiveCampaign,
+    sim: &stealth_sim::Sim,
     deck: &mut Vec<Deed>,
     bar: &mut Option<(String, String)>,
 ) {
+    if c.ui.frag.is_some() {
+        frag_panel(ui, c, sim, deck, bar);
+        return;
+    }
     let from = |c: &ActiveCampaign, o: &MissionOffer| {
         c.state().site(o.base).map(|b| (b.x, b.y)).unwrap_or((o.x, o.y))
     };
@@ -962,25 +976,40 @@ fn missions(
         c.ui.selected = c.state().board.first().map(|o| o.id);
         c.ui.base = None;
     }
-    let count = |f: Filter| c.state().board.iter().filter(|o| f.keeps(o.kind)).count();
+    let count = |f: Filter| c.state().board.iter().filter(|o| f.keeps(o)).count();
     let all = format!("{} {}", t!("ops-filter-all"), count(Filter::All));
     let attack = format!("{} {}", t!("ops-filter-attack"), count(Filter::Attack));
     let recon = format!("{} {}", kind_name(MissionKind::Recon), count(Filter::Recon));
     let support = format!("{} {}", t!("ops-filter-support"), count(Filter::Support));
+    let frags = format!("{} {}", t!("ops-filter-frags"), count(Filter::Frags));
     let options = [
         (Filter::All, None, all.as_str()),
         (Filter::Attack, None, attack.as_str()),
         (Filter::Recon, None, recon.as_str()),
         (Filter::Support, None, support.as_str()),
+        (Filter::Frags, None, frags.as_str()),
     ];
     if let Some(f) = shell::segmented(ui, c.ui.filter, &options, 44.0) {
         c.ui.filter = f;
+    }
+    ui.add_space(6.0);
+    // A mission of the player's own (the classic planners' "add package").
+    let over = c.state().outcome.is_some();
+    let w = ui.available_width();
+    let frag = ui.add_enabled_ui(!over, |ui| {
+        shell::button(ui, Some(icon::ADD), t!("fr-frag-mission"), false, 44.0, Some(w))
+            .on_hover_text(t!("fr-frag-mission.facts"))
+    });
+    if frag.inner.clicked() {
+        c.ui.frag = Some(super::frag::FragDraft::new(MissionKind::Sead));
+        c.ui.designate = None;
+        c.ui.error = None;
     }
     ui.add_space(8.0);
     let front = c.state().front(Side::Blue);
     // The offers by objective, in the board's order.
     let mut groups: Vec<(Option<u16>, Vec<MissionOffer>)> = Vec::new();
-    for o in c.state().board.iter().filter(|o| c.ui.filter.keeps(o.kind)) {
+    for o in c.state().board.iter().filter(|o| c.ui.filter.keeps(o)) {
         let place = place_of(&o.objective);
         match groups.iter_mut().find(|g| place.is_some() && g.0 == place) {
             Some(g) => g.1.push(o.clone()),
@@ -1032,6 +1061,117 @@ fn missions(
             ui.add_space(8.0);
         }
     });
+}
+
+/// The MISSIONS pane while a frag is put together: the kind of mission, what to click on the
+/// map, the targets picked; CANCEL and FRAG go to the action bar.
+fn frag_panel(
+    ui: &mut egui::Ui,
+    c: &mut ActiveCampaign,
+    sim: &stealth_sim::Sim,
+    deck: &mut Vec<Deed>,
+    bar: &mut Option<(String, String)>,
+) {
+    use stealth_campaign::FRAG_KINDS;
+    let Some(d) = c.ui.frag.clone() else { return };
+    let st = c.state();
+    section(ui, t!("fr-title"));
+    // The kinds of mission the era's aircraft fly, in rows of four.
+    let era = st.setup.era;
+    let any = st.setup.any_aircraft;
+    let kinds: Vec<(MissionKind, Option<char>, &str)> = FRAG_KINDS
+        .iter()
+        .filter(|k| any || k.suited().iter().any(|a| era.allows(a.years())))
+        .map(|&k| (k, None, kind_name(k)))
+        .collect();
+    let mut kind = None;
+    for row in kinds.chunks(4) {
+        if let Some(k) = shell::segmented(ui, d.kind, row, 44.0) {
+            kind = Some(k);
+        }
+    }
+    if let Some(k) = kind {
+        c.ui.frag = Some(super::frag::FragDraft::new(k));
+        c.ui.error = None;
+        return;
+    }
+    ui.add_space(8.0);
+    ui.label(egui::RichText::new(super::frag::hint(d.kind)).color(DIM));
+    ui.add_space(8.0);
+    // What is picked, each with its distance from the nearest friendly base and a way out.
+    let st = c.state();
+    let picked = super::frag::picked(st, sim, &d);
+    let km_from_base = |x: i32, y: i32| {
+        st.player_bases()
+            .into_iter()
+            .filter_map(|b| st.site(b))
+            .map(|b| km(dist(b.x, b.y, x, y)))
+            .fold(f32::MAX, f32::min)
+    };
+    let rows: Vec<(String, f32, i32, i32)> =
+        picked.iter().map(|p| (p.label.clone(), km_from_base(p.x, p.y), p.x, p.y)).collect();
+    if rows.is_empty() {
+        ui.label(egui::RichText::new(t!("fr-none-picked")).small().color(DIM));
+    }
+    let mut remove = None;
+    let mut focus = None;
+    for (k, (label, d_km, x, y)) in rows.iter().enumerate() {
+        egui::Frame::new()
+            .fill(ROW)
+            .stroke(egui::Stroke::new(1.0, crate::menu::FRAME))
+            .inner_margin(egui::Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let r = ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(format!("{}. {label}", k + 1)).color(BRIGHT),
+                        )
+                        .sense(egui::Sense::click()),
+                    );
+                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        focus = Some(egui::vec2(*x as f32, *y as f32));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if shell::square_button(ui, icon::CANCEL, t!("fr-remove")).clicked() {
+                            remove = Some(k);
+                        }
+                        ui.label(egui::RichText::new(format!("{d_km:.0} km")).color(DIM));
+                    });
+                });
+            });
+        ui.add_space(4.0);
+    }
+    if let Some(k) = remove {
+        super::frag::unpick(c, k);
+    }
+    if focus.is_some() {
+        c.ui.focus = focus;
+    }
+    ui.add_space(8.0);
+    let (line, colour) = super::frag::open_line(c);
+    ui.label(egui::RichText::new(line).small().color(colour));
+    let target = d.target();
+    let title = match &target {
+        Some(t) => crate::mission::clean_text(&c.state().frag_title(d.kind, t).tr()),
+        None => kind_name(d.kind).to_string(),
+    };
+    let sub = match target.as_ref() {
+        Some(_) => t!("fr-targets", count = rows.len() as i64).to_string(),
+        None => String::new(),
+    };
+    *bar = Some((format!("{} - {title}", t!("fr-title")), sub));
+    deck.push(Deed::new(Todo::StopFrag, t!("cancel"), icon::CANCEL, ""));
+    let why = super::frag::refusal(c, &d);
+    let mut go = Deed::new(
+        Todo::Frag { kind: d.kind, target },
+        t!("fr-frag"),
+        icon::ADD,
+        t!("fr-frag.facts"),
+    )
+    .primary();
+    go.why = why;
+    deck.push(go);
 }
 
 /// An offer's row: its kind, title, who is on it and when it is due; its distance and threat.
@@ -1265,6 +1405,15 @@ fn offer_detail(
         deed.why = take_over_refusal(c);
         deck.push(deed);
     }
+    // The player's own frag, nobody on it: CANCEL FRAG.
+    if o.fragged_by == Some(c.me) {
+        let mut deed =
+            Deed::new(Todo::CancelFrag { id: o.id }, t!("fr-cancel-frag"), icon::DELETE, "");
+        let flown = c.state().ai_mission_for(o.id).is_some_and(|m| m.open())
+            || c.state().plan(o.id).is_some_and(|p| !p.flying.is_empty());
+        deed.why = flown.then(|| t!("ce-frag-flown").to_string());
+        deck.push(deed);
+    }
     let (accept, mark) = if o.kind.ai_flown() {
         (t!("ops-fly-uh60"), icon::HELICOPTER)
     } else if ai.is_some() {
@@ -1280,6 +1429,17 @@ fn offer_detail(
 enum Todo {
     OrderInsertion {
         place: stealth_campaign::PlaceId,
+    },
+    /// Send the frag put together (its target: none, the button is off).
+    Frag {
+        kind: MissionKind,
+        target: Option<stealth_campaign::FragTarget>,
+    },
+    /// Stop putting a frag together.
+    StopFrag,
+    /// Take back a frag of the player's.
+    CancelFrag {
+        id: u32,
     },
     Accept {
         offer: u32,
@@ -1349,6 +1509,15 @@ fn do_deed(c: &mut ActiveCampaign, unit_view: &mut super::UnitView, todo: Todo) 
     c.ui.error = None;
     match todo {
         Todo::OrderInsertion { place } => c.actions.push(Action::OrderInsertion { place }),
+        Todo::Frag { kind, target } => {
+            if let Some(target) = target {
+                c.actions.push(Action::Frag { kind, target });
+                c.ui.frag = None;
+                c.ui.filter = Filter::Frags;
+            }
+        }
+        Todo::StopFrag => c.ui.frag = None,
+        Todo::CancelFrag { id } => c.actions.push(Action::CancelFrag { id }),
         Todo::Accept { offer, base, aircraft, loadout } => {
             if c.role != Role::Local {
                 c.actions.push(Action::SelectMission { offer: Some(offer), base });
@@ -1452,6 +1621,10 @@ fn crew_line(c: &ActiveCampaign, o: &MissionOffer) -> Vec<(String, egui::Color32
     let st = c.state();
     let (planning, flying) = group(c, o.id);
     let mut line = Vec::new();
+    if let Some(by) = o.fragged_by {
+        let pilot = st.player_name(by).unwrap_or("?");
+        line.push((t!("ops-fragged-by", pilot = pilot).to_string(), AMBER));
+    }
     if !planning.is_empty() {
         line.push((t!("ops-planning", pilots = planning.join(", ")).to_string(), FRIENDLY_BLUE));
     }

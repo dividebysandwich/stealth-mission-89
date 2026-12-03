@@ -266,35 +266,38 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
-        -84.0,
-        -44.0,
-        42.0,
-        42.0
+        -80.0,
+        -40.0,
+        70.0,
+        70.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
-        42.0,
-        -44.0,
-        42.0,
-        42.0
+        10.0,
+        -40.0,
+        70.0,
+        70.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
         -58.0,
-        2.0,
+        48.0,
         18.0,
         52.0
       ],
@@ -302,11 +305,12 @@
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
         40.0,
-        2.0,
+        48.0,
         18.0,
         52.0
       ],
@@ -482,6 +486,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -590,6 +595,7 @@
     },
     {
       "control": null,
+      "instrument": "oil_press",
       "key": "Item(Dial(Oil))",
       "kind": null,
       "rect": [
@@ -602,6 +608,7 @@
     },
     {
       "control": null,
+      "instrument": "nozzle",
       "key": "Item(Dial(Nozzle))",
       "kind": null,
       "rect": [
@@ -614,6 +621,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_rpm",
       "key": "Item(Dial(Rpm))",
       "kind": null,
       "rect": [
@@ -626,6 +634,7 @@
     },
     {
       "control": null,
+      "instrument": "eng_temp",
       "key": "Item(Dial(Ftit))",
       "kind": null,
       "rect": [
@@ -638,6 +647,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
@@ -1369,10 +1379,14 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_f16",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -34.0,
-      -30.0,
+      40.0,
       68.0,
       68.0
     ],
@@ -1384,7 +1398,7 @@
     ],
     "hsi": [
       -34.0,
-      44.0,
+      118.0,
       68.0,
       68.0
     ],

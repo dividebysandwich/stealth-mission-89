@@ -10,6 +10,7 @@ mod controllers;
 mod egl;
 mod extract;
 mod foveation;
+mod goggles;
 mod headset;
 mod render;
 

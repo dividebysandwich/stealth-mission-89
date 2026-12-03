@@ -23,9 +23,9 @@
 #
 # Kept, with their materials and control properties: the seat with the ejection handle (copied
 # for the other seat; both get the Martin-Baker's tall headbox with the face curtain handle on
-# it), the stick (the pilot's centre stick; in the back seat both centre sticks stand still and
-# the radar antenna hand controller on his right console is the `stick`, a tilt sensing one:
-# `tilt`), the gear handle on the pilot's panel, the HUD glass (the lead computing sight's
+# it), the stick (the pilot's centre stick; the back seat has none: there the pilot's stands
+# still and the radar antenna hand controller on his right console is the `stick`, a tilt
+# sensing one: `tilt`), the gear handle on the pilot's panel, the HUD glass (the lead computing sight's
 # combiner on the pilot's glare shield; from the back seat the sight's head only), the approach
 # indexer and the flood lamps. Built here, low-poly: the throttle on the seat's left console (two
 # levers swinging together about a pivot sunk in the console: the `throttle_full` and
@@ -51,15 +51,20 @@
 # along its local -Y (towards the crew), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1:]
 layout_path, out = args[:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 WSO = "--seat" in args and args[args.index("--seat") + 1] == "wso"
 root = bpy.data.objects["cockpit"]
 
@@ -293,9 +298,9 @@ FLOOR = WSO_FLOOR if WSO else PILOT_FLOOR
 # its front off the eye, its depth, its top off the eye).
 SEAT_TOP = -0.80
 HEADBOX = (0.15, -0.15, 0.14, 0.09)
-# The centre sticks: the pivots on the floor on each seat's centre line, the kept grip raised on
-# a shaft.
-STICK_S = {PILOT_EYE: 4.42, WSO_EYE: 5.98}
+# The pilot's centre stick: the pivot on the floor on the centre line, the kept grip raised on a
+# shaft.
+STICK_S = 4.42
 STICK_RAISE = 0.36
 # The throttle on the seat's left console: where the hand holds its grips at idle, its travel
 # forward (the chord of its arc); the pivot THROTTLE_PIVOT under the console's top, under the
@@ -579,6 +584,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), PANEL.rot, props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -1182,6 +1193,9 @@ def circle(rad):
 def tube_screen(mat, r, offset, bulge, lip=0.005, height=0.012):
     """A round tube (the attitude indicator's ball, the radar warning scope): its domed face
     (its middle `bulge` m out) in a bezel standing `height` out of the panel, a rim round it."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     bezel(r, offset, height, lip)
     rad = min(r[2], r[3]) / 2000
     mesh_object(mat, tube_mesh(mat, rad, rad, mat, bulge), rect_point(r, offset + height + 0.0006), PANEL.rot, props={"no_shadow": True})
@@ -1191,6 +1205,9 @@ def tube_screen(mat, r, offset, bulge, lip=0.005, height=0.012):
 
 def round_screen(mat, r, offset, lip=0.004, height=0.010):
     """A flat round instrument under its glass (the HSI): a disc in a bezel."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     bezel(r, offset, height, lip)
     rad = min(r[2], r[3]) / 2000
     mesh_object(mat, disc_mesh(mat, rad, mat, n=40), rect_point(r, offset + height + 0.0005), PANEL.rot, props={"no_shadow": True})
@@ -1304,7 +1321,7 @@ for f in layout["faces"]:
             x, y, w, h = r
             frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), off - 0.001, off + 0.002)
         face(key, r, off + 0.0005, f["round"])
-        if key.startswith("Item(Dial(") and not f["round"]:
+        if key.startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             # The fuel quantity's and the antenna elevation's black window frames.
             x, y, w, h = r
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)
@@ -1433,19 +1450,16 @@ for m in handle.children:
     for part in m.children:
         copy_of(part, handle.location + m.location + part.location + to_other)
 
-# The centre sticks: the pilot's is the `stick` in his cockpit (pivot on the floor on the centre
-# line, the grip raised on a shaft), the back seat's a still copy (in his cockpit both stand
-# still and the hand controller is the `stick`); a boot at each one's foot.
+# The centre stick: the pilot's is the `stick` in his cockpit (pivot on the floor on the centre
+# line, the grip raised on a shaft), a still copy from the back seat (which has no stick of its
+# own: there the hand controller is the `stick`); a boot at its foot.
 stick = objs["stick"]
-pivots = {eye: C(0.0, STICK_S[eye], (PILOT_FLOOR if eye == PILOT_EYE else WSO_FLOOR) + 0.01) for eye in (PILOT_EYE, WSO_EYE)}
-pivot = pivots[EYE]
+pivot = C(0.0, STICK_S, PILOT_FLOOR + 0.01)
 stick.location = pivot
 for c in stick.children:
     c.location.z += STICK_RAISE
 stick["grip"] = float(stick["grip"]) + STICK_RAISE
 rod("metal", (0, 0, 0), (0, 0, STICK_RAISE + 0.02), 0.011, "metal", stick)
-for c in stick.children:
-    copy_of(c, pivots[OTHER_EYE] + c.location)
 if WSO:
     for c in list(stick.children):
         copy_of(c, pivot + c.location)
@@ -1456,9 +1470,8 @@ if WSO:
         o.location = o.location - HC_PIVOT
     stick["grip"] = HC_GRIP
     stick["tilt"] = True
-for p in pivots.values():
-    rod("rubber", p, p + Vector((0, 0, 0.06)), 0.04, "rubber")
-    box("dark", "dark", p + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))
+rod("rubber", pivot, pivot + Vector((0, 0, 0.06)), 0.04, "rubber")
+box("dark", "dark", pivot + Vector((0.0, 0.0, -0.004)), (0.12, 0.12, 0.008))
 
 throttle = objs["throttle"]
 full = objs["throttle_full"]

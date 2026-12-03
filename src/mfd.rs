@@ -400,6 +400,19 @@ pub fn osb_edge(slot: u8) -> (OsbEdge, u8) {
     (edge, slot % 5)
 }
 
+/// The slot of a real MFD's bezel button `n` (1..=20), numbered clockwise from the top left
+/// one: 1..=5 along the top, 6..=10 down the right edge, 11..=15 along the bottom from the right,
+/// 16..=20 up the left edge (the F-16's, a Cougar or Winwing MFD panel's). None past 20.
+pub fn real_osb_slot(n: u8) -> Option<u8> {
+    Some(match n {
+        1..=5 => n - 1,
+        6..=10 => 15 + (n - 6),
+        11..=15 => 9 - (n - 11),
+        16..=20 => 14 - (n - 16),
+        _ => return None,
+    })
+}
+
 /// Label, function and lit state of a bezel button on the current page (None = blank).
 pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn, bool)> {
     use OsbFn::*;
@@ -2716,6 +2729,25 @@ fn tac_icon(c: &mut Canvas, icon: TacIcon, x: i32, y: i32, hires: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A real MFD's buttons run clockwise from the top left one onto every slot once.
+    #[test]
+    fn real_osb_numbering() {
+        let edge = |n| osb_edge(real_osb_slot(n).unwrap());
+        assert_eq!(edge(1), (OsbEdge::Top, 0));
+        assert_eq!(edge(5), (OsbEdge::Top, 4));
+        assert_eq!(edge(6), (OsbEdge::Right, 0));
+        assert_eq!(edge(10), (OsbEdge::Right, 4));
+        assert_eq!(edge(11), (OsbEdge::Bottom, 4));
+        assert_eq!(edge(15), (OsbEdge::Bottom, 0));
+        assert_eq!(edge(16), (OsbEdge::Left, 4));
+        assert_eq!(edge(20), (OsbEdge::Left, 0));
+        let mut slots: Vec<u8> = (1..=20).map(|n| real_osb_slot(n).unwrap()).collect();
+        slots.sort();
+        assert_eq!(slots, (0..OSB_COUNT).collect::<Vec<_>>());
+        assert_eq!(real_osb_slot(0), None);
+        assert_eq!(real_osb_slot(21), None);
+    }
 
     /// The HARM display comes with HARMs or Sidearms aboard (an AH-64 with Sidearms on its
     /// wingtips), and goes with neither.

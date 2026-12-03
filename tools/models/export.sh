@@ -1,6 +1,6 @@
 #!/bin/sh
 # Exports the .blend masters to the shipped model files:
-#   tools/models/export.sh [aircraft central_europe cuba ... cockpit_modern cockpit_classic cockpit_f16 cockpit_ah1z cockpit_tornado cockpit_a10 cockpit_rah66 cockpit_av8b cockpit_oh58 cockpit_ch47 cockpit_f22 cockpit_c5 cockpit_c130 cockpit_ah64 cockpit_ah64_cpg cockpit_oh58_cpg cockpit_rah66_cpg cockpit_mh60r cockpit_fa18e cockpit_ea18g_ewo cockpit_a6 cockpit_a6_bn cockpit_f14 cockpit_f14_rio cockpit_tornado_wso cockpit_f111 cockpit_f111_wso cockpit_f4e cockpit_f4e_wso cockpit_console cockpit_drone cockpit_gunner cockpit_asw]   (default: all files)
+#   tools/models/export.sh [aircraft central_europe cuba ... cockpit_modern cockpit_classic cockpit_f16 cockpit_ah1z cockpit_tornado cockpit_a10 cockpit_rah66 cockpit_av8b cockpit_oh58 cockpit_ch47 cockpit_f22 cockpit_c5 cockpit_c130 cockpit_ah64 cockpit_ah64_cpg cockpit_oh58_cpg cockpit_rah66_cpg cockpit_mh60r cockpit_fa18e cockpit_ea18g_ewo cockpit_a6 cockpit_a6_bn cockpit_f14 cockpit_f14_rio cockpit_tornado_wso cockpit_f111 cockpit_f111_wso cockpit_f4e cockpit_f4e_wso cockpit_console cockpit_drone cockpit_gunner cockpit_asw instruments]   (default: all files)
 # The cockpits (cockpit_*) keep normals, UVs and materials (tools/models/export_cockpit.py);
 # cockpit_f16.blend is generated first by tools/models/build_cockpit_f16.py,
 # cockpit_ah1z.blend by tools/models/build_cockpit_ah1z.py,
@@ -19,15 +19,21 @@
 # cockpit_f4e.blend and cockpit_f4e_wso.blend by tools/models/build_cockpit_f4e.py,
 # cockpit_console.blend by tools/models/build_console.py, cockpit_drone.blend by
 # tools/models/build_console_drone.py, cockpit_gunner.blend by tools/models/build_console_gunner.py,
-# cockpit_asw.blend by tools/models/build_console_asw.py.
+# cockpit_asw.blend by tools/models/build_console_asw.py,
+# instruments.blend (the analog instruments the cockpits place by reference) by
+# tools/models/build_instruments.py.
 # assets/models/ukraine.glb is assembled from central_europe.glb by tools/theater/build.sh.
 set -e
 cd "$(dirname "$0")/../.."
-for f in ${@:-aircraft central_europe cuba korea desert_storm libya middle_east north_cape persian_gulf vietnam special_targets cockpit_modern cockpit_classic cockpit_f16 cockpit_ah1z cockpit_tornado cockpit_a10 cockpit_rah66 cockpit_av8b cockpit_oh58 cockpit_ch47 cockpit_f22 cockpit_c5 cockpit_c130 cockpit_ah64 cockpit_ah64_cpg cockpit_oh58_cpg cockpit_rah66_cpg cockpit_mh60r cockpit_fa18e cockpit_ea18g_ewo cockpit_a6 cockpit_a6_bn cockpit_f14 cockpit_f14_rio cockpit_tornado_wso cockpit_f111 cockpit_f111_wso cockpit_f4e cockpit_f4e_wso cockpit_console cockpit_drone cockpit_gunner cockpit_asw}; do
+for f in ${@:-aircraft central_europe cuba korea desert_storm libya middle_east north_cape persian_gulf vietnam special_targets cockpit_modern cockpit_classic cockpit_f16 cockpit_ah1z cockpit_tornado cockpit_a10 cockpit_rah66 cockpit_av8b cockpit_oh58 cockpit_ch47 cockpit_f22 cockpit_c5 cockpit_c130 cockpit_ah64 cockpit_ah64_cpg cockpit_oh58_cpg cockpit_rah66_cpg cockpit_mh60r cockpit_fa18e cockpit_ea18g_ewo cockpit_a6 cockpit_a6_bn cockpit_f14 cockpit_f14_rio cockpit_tornado_wso cockpit_f111 cockpit_f111_wso cockpit_f4e cockpit_f4e_wso cockpit_console cockpit_drone cockpit_gunner cockpit_asw instruments}; do
     blend=assets-src/blend/$f.blend
     script=tools/models/export.py
-    case $f in cockpit_*) script=tools/models/export_cockpit.py ;; esac
-    log=$(blender -b "$blend" --python-exit-code 1 --python $script -- "assets/models/$f.glb" 2>&1) || {
+    extra=
+    case $f in
+    cockpit_*) script=tools/models/export_cockpit.py ;;
+    instruments) script=tools/models/export_cockpit.py extra=--no-images ;;
+    esac
+    log=$(blender -b "$blend" --python-exit-code 1 --python $script -- "assets/models/$f.glb" $extra 2>&1) || {
         echo "$log"
         exit 1
     }

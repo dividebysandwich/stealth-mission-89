@@ -122,6 +122,37 @@ pub enum PanelStyle {
     F4eWso,
 }
 
+/// The colour of a cockpit's instrument and flood lighting at night.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NightLight {
+    /// Red: the cockpits from before night vision goggles (the instruments backlit red, red
+    /// floods).
+    Red,
+    /// Night vision imaging system green (NVIS Green A): the goggle-compatible cockpits.
+    NvisGreen,
+}
+
+impl PanelStyle {
+    /// The colour the cockpit is lit in at night (an air defence console's room has its own
+    /// lamp, see `super::choice`).
+    pub fn night_light(self) -> NightLight {
+        use PanelStyle::*;
+        match self {
+            // The F-117A, the A-6, the F-111F, the F-14B (red instrument and console lights)
+            // and the F-4E.
+            Classic | Modern | A6 | A6Bn | F111 | F111Wso | F14 | F14Rio | F4e | F4eWso => {
+                NightLight::Red
+            }
+            // Goggle-compatible: the F-16, the F/A-18E and EA-18G, the F-22A, the A-10C, the
+            // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
+            F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
+            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 => {
+                NightLight::NvisGreen
+            }
+        }
+    }
+}
+
 /// The Tornado pilot's knee panels' parts of his layout (built sloping down from the panel's
 /// foot, tools/models/build_cockpit_tornado.py): the left one's and the right one's.
 pub const TORNADO_LEFT_KNEE: PxRect = rect(-1000.0, 0.0, 120.0, 200.0);
@@ -356,6 +387,11 @@ pub enum Dial {
     EngFlow(u8),
     /// The F-4E pilot's standby attitude indicator: a small ball (pitch, roll in degrees).
     StbyAttitude,
+    /// The attitude indicator and the horizontal situation indicator where they are 3D
+    /// instruments (`instruments::model_for`) in the layout's `adi` and `hsi` places: the
+    /// aircraft's pitch and heading (degrees).
+    Adi,
+    Hsi,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -955,7 +991,7 @@ impl PanelLayout {
         // low beside the gear handle.
         put(Elem::GearLights, rect(-1395.0, 321.0, 40.0, 32.0), None, false);
         put(Elem::Dial(Dial::Airspeed), rect(-1440.0, 82.0, 46.0, 46.0), None, true);
-        put(Elem::Dial(Dial::Clock), rect(-1522.0, 111.0, 46.0, 46.0), None, true);
+        put(Elem::Dial(Dial::Clock), rect(-1526.0, 114.0, 60.0, 60.0), None, true);
         put(Elem::Dial(Dial::Altimeter), rect(-1447.0, 156.0, 60.0, 60.0), None, true);
         put(Elem::Dial(Dial::Aoa), rect(-1350.0, 160.0, 18.0, 52.0), None, false);
         put(Elem::Dial(Dial::Vvi), rect(-1328.0, 160.0, 18.0, 52.0), None, false);
@@ -1621,10 +1657,9 @@ impl PanelLayout {
         put(Elem::Lamp(Jam, None), rect(220.0, -237.0, 20.0, 11.0), None, false);
         put(Elem::Lamp(Av, None), rect(242.0, -237.0, 20.0, 11.0), None, false);
         for engine in 0..2u8 {
-            for (row, dial) in
-                [Dial::EngRpm(engine), Dial::EngTbt(engine), Dial::EngNozzle(engine)]
-                    .into_iter()
-                    .enumerate()
+            for (row, dial) in [Dial::EngRpm(engine), Dial::EngTbt(engine), Dial::EngNozzle(engine)]
+                .into_iter()
+                .enumerate()
             {
                 let r = rect(120.0 + 56.0 * engine as f32, -180.0 + 56.0 * row as f32, 50.0, 50.0);
                 put(Elem::Dial(dial), r, None, true);
@@ -2161,13 +2196,14 @@ impl PanelLayout {
         {
             put(elem, rect(-74.0 + 38.0 * k as f32, -3.0, 34.0, 14.0), cap, false);
         }
-        // The standby flight instruments round the standby attitude indicator, the AOA and
+        // The standby flight instruments round the standby attitude indicator, full size (the
+        // airspeed indicator's and the altimeter's cases nearly touch it), the AOA and
         // vertical velocity tapes and the clock under them.
-        put(Elem::Dial(Dial::Airspeed), rect(-88.0, 24.0, 46.0, 46.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(42.0, 24.0, 46.0, 46.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-82.0, 80.0, 16.0, 46.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(66.0, 80.0, 16.0, 46.0), None, false);
-        put(Elem::Dial(Dial::Clock), rect(-18.0, 86.0, 36.0, 36.0), None, true);
+        put(Elem::Dial(Dial::Airspeed), rect(-107.5, 16.0, 68.0, 68.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(39.5, 16.0, 68.0, 68.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(-82.0, 94.0, 16.0, 46.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(66.0, 94.0, 16.0, 46.0), None, false);
+        put(Elem::Dial(Dial::Clock), rect(-20.0, 97.0, 40.0, 40.0), None, true);
 
         // Left of the left MFD: the master modes, the master arm on its stripes, the launch
         // flare switch.
@@ -2277,7 +2313,7 @@ impl PanelLayout {
         Self {
             style: PanelStyle::Av8b,
             items,
-            adi: rect(-30.0, 18.0, 60.0, 60.0),
+            adi: rect(-30.0, 20.0, 60.0, 60.0),
             mfds: vec![
                 MfdUnit { side: MfdSide::Left, screen: rect(-126.0 - w, -124.0, w, h), osbs: true },
                 MfdUnit { side: MfdSide::Right, screen: rect(126.0, -124.0, w, h), osbs: true },
@@ -3070,13 +3106,14 @@ impl PanelLayout {
             let r = rect(2870.0, 236.0 + 17.0 * k as f32, 34.0, 13.0);
             put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
         }
-        // Inboard of the attitude display: the standby airspeed indicator and altimeter, the
-        // fuel gauge under them, the AOA and vertical velocity tapes beside them.
-        put(Elem::Dial(Dial::Airspeed), rect(102.0, -112.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(152.0, -112.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Fuel), rect(102.0, -62.0, 38.0, 38.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(202.0, -112.0, 14.0, 60.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(222.0, -112.0, 14.0, 60.0), None, false);
+        // Inboard of the attitude display, full size (3" cases): the standby airspeed indicator
+        // and altimeter side by side, the fuel gauge under the airspeed indicator, the AOA and
+        // vertical velocity tapes beside it.
+        put(Elem::Dial(Dial::Airspeed), rect(98.0, -136.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(176.0, -136.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Fuel), rect(98.0, -58.0, 66.0, 66.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(184.0, -58.0, 18.0, 62.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(214.0, -58.0, 18.0, 62.0), None, false);
         // Right of the MFDs: the gear lights (the handle under them), FLAPS and BRAKE.
         put(Elem::GearLights, rect(880.0, -112.0, 40.0, 32.0), None, false);
         for (k, (id, action)) in
@@ -3669,13 +3706,13 @@ impl PanelLayout {
             false,
         );
         put(Elem::Label("FLIR", KEY.0, KEY.1), rect(15.0, -72.0, 20.0, 16.0), None, false);
-        // Flight instruments as in the F-16C: airspeed and altimeter over the attitude
-        // indicator's upper corners, the AOA and vertical velocity tapes either side of it, the
-        // HSI under it.
-        put(Elem::Dial(Dial::Airspeed), rect(-84.0, -44.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(42.0, -44.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-58.0, 2.0, 18.0, 52.0), None, false);
-        put(Elem::Dial(Dial::Vvi), rect(40.0, 2.0, 18.0, 52.0), None, false);
+        // Flight instruments as in the F-16C: the airspeed indicator and the altimeter side by
+        // side under the up-front controls, full size (3"), the attitude indicator under them
+        // with the AOA and vertical velocity tapes either side of it, the HSI under it.
+        put(Elem::Dial(Dial::Airspeed), rect(-80.0, -40.0, 70.0, 70.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(10.0, -40.0, 70.0, 70.0), None, true);
+        put(Elem::Dial(Dial::Aoa), rect(-58.0, 48.0, 18.0, 52.0), None, false);
+        put(Elem::Dial(Dial::Vvi), rect(40.0, 48.0, 18.0, 52.0), None, false);
         // Unlit legends of the warning lights the game doesn't drive (red and amber).
         const WARN: (u8, u8) = (54, 55);
         const CAUTION: (u8, u8) = (16, 43);
@@ -3809,13 +3846,13 @@ impl PanelLayout {
         Self {
             style: PanelStyle::F16,
             items,
-            adi: rect(-34.0, -30.0, 68.0, 68.0),
+            adi: rect(-34.0, 40.0, 68.0, 68.0),
             mfds: vec![
                 MfdUnit { side: MfdSide::Left, screen: screens[0], osbs: true },
                 MfdUnit { side: MfdSide::Right, screen: screens[1], osbs: true },
             ],
             rwr: Some(rect(-176.0, -154.0, 76.0, 76.0)),
-            hsi: Some(rect(-34.0, 44.0, 68.0, 68.0)),
+            hsi: Some(rect(-34.0, 118.0, 68.0, 68.0)),
             tfr: None,
             ded: Some(rect(95.0, -152.0, DED_W, DED_W * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
             lmpd: None,
@@ -3851,6 +3888,27 @@ pub fn ded_canvas(style: PanelStyle) -> (usize, usize) {
 mod tests {
     use super::*;
     use crate::mfd::{MfdState, RightMfd, osb};
+
+    /// The night lighting's colour: red in the cockpits from before night vision goggles,
+    /// NVIS green in the goggle-compatible ones, both seats alike.
+    #[test]
+    fn night_light_colours() {
+        use NightLight::*;
+        for (style, light) in [
+            (PanelStyle::Classic, Red),
+            (PanelStyle::Modern, Red),
+            (PanelStyle::A6Bn, Red),
+            (PanelStyle::F111Wso, Red),
+            (PanelStyle::F14Rio, Red),
+            (PanelStyle::F4e, Red),
+            (PanelStyle::F16, NvisGreen),
+            (PanelStyle::TornadoWso, NvisGreen),
+            (PanelStyle::Ah64Cpg, NvisGreen),
+            (PanelStyle::C130, NvisGreen),
+        ] {
+            assert_eq!(style.night_light(), light, "{style:?}");
+        }
+    }
 
     fn all() -> [PanelLayout; 28] {
         [

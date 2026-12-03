@@ -178,17 +178,17 @@ section-support = Support
 support-none = None
     .facts =
         You fly alone
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        An AI wingman in your aircraft type
-        Takes your radio calls
+        1 to 3 AI wingmen in your aircraft type
+        Take your radio calls
 support-sead = SEAD package
     .facts =
         F-16s take off ahead of you
         HARMs at the SAM sites on your route
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        An AI wingman, and F-16s ahead of you
+        AI wingmen, and F-16s ahead of you
         HARMs at the SAM sites on your route
 ff-title = Free Flight
 ff-summary = No enemy forces anywhere: only friendly aircraft and units. Fly wherever you like.

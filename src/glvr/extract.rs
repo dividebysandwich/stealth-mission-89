@@ -49,6 +49,10 @@ pub struct Item {
 
 /// `LitItem::flags` bit of what is drawn over everything (the tooltip's screen), last.
 pub const ON_TOP: u32 = 1 << 8;
+/// lit.glsl: the mesh has the cockpit's baked night light (`a_bake`).
+const BAKED: u32 = 128;
+/// lit.glsl's `u_flags` bit 9: the instrument atlas, its emissive texture the glow twin.
+const GLOW_TWIN: u32 = 1 << 9;
 
 /// A textured (cockpit or StandardMaterial) mesh to draw.
 pub struct LitItem {
@@ -67,6 +71,8 @@ pub struct LitItem {
     /// (`CockpitShading::flood`), zero for others.
     pub night: Vec4,
     pub flood: Vec4,
+    /// A self-lit screen's brightness (`CockpitShading::glow`'s x), 1 for others.
+    pub gain: f32,
     pub blend: bool,
     pub double_sided: bool,
 }
@@ -176,6 +182,9 @@ pub struct Clouds {
     pub sun_shadow: bool,
     /// The march's pixels are this many view pixels across.
     pub scale: u32,
+    /// The goggles' tube (`CloudShading::goggles`; x 0: none): the clouds seen through them
+    /// inside it, in the light they keep outside it (w).
+    pub goggles: Vec4,
 }
 
 /// One update's picture.
@@ -208,6 +217,9 @@ pub struct DrawList {
     pub ocean: Option<(Arc<crate::ocean::OceanTextures>, Option<Arc<crate::ocean::mask::Mask>>)>,
     /// Haptic pulses asked for (`Hand::haptic`), per hand.
     pub haptics: [f32; 2],
+    /// The night vision goggles see only inside their tube (goggles.rs `Tube`): the shaders
+    /// test it, and the goggles' optics pass (glvr/goggles.rs) runs.
+    pub tube: bool,
 }
 
 /// The eyes and the controllers as the render thread last saw them (local space).
@@ -464,7 +476,8 @@ impl Extractor {
             default_layer: RenderLayers::default(),
             frusta: &frusta,
         };
-        let mut list = DrawList { rig, globals, ..default() };
+        let tube = world.get_resource::<crate::goggles::Tube>().is_some_and(|t| t.0);
+        let mut list = DrawList { rig, globals, tube, ..default() };
         if let Some(o) = world.get_resource::<crate::ocean::Ocean>()
             && let Some(t) = &o.textures
         {
@@ -849,28 +862,30 @@ impl Extractor {
                 m: &m.base,
                 night: m.extension.night,
                 flood: m.extension.flood,
-                flags: bright | mono,
+                gain: if m.extension.glow.x > 0.0 { m.extension.glow.x } else { 1.0 },
+                flags: bright | mono | if m.extension.glow_twin { GLOW_TWIN } else { 0 },
             };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         let materials = world.resource::<Assets<StandardMaterial>>();
         for (common, material) in q.standard.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m, night: Vec4::ZERO, flood: Vec4::ZERO, flags: 0 };
+            let lit = Lit { m, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         // The notices panel next to the HUD (player_notices.rs).
         let materials = world.resource::<Assets<crate::cockpit3d::hud_glass::OverlayMaterial>>();
         for (common, material) in q.overlays.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, flags: 0 };
+            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         // The cockpit tooltip's screen (VR), drawn over everything.
         let materials = world.resource::<Assets<crate::cockpit3d::tooltips::TipScreenMaterial>>();
         for (common, material) in q.tips.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, flags: ON_TOP };
+            let lit =
+                Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: ON_TOP };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         let materials = world.resource::<Assets<HudGlassMaterial>>();
@@ -951,9 +966,11 @@ impl Extractor {
             Some(true) => {}
         }
         let id = common.0.0.id();
-        if !self.send_mesh(meshes, id) {
+        if !self.send_mesh_with(meshes, id, &[(4, Mesh::ATTRIBUTE_UV_1)]) {
             return;
         }
+        // The cockpit's baked night light (lit.glsl `a_bake`).
+        let baked = meshes.get(id).is_some_and(|m| m.attribute(Mesh::ATTRIBUTE_UV_1).is_some());
         let m = lit.m;
         let base_texture = m.base_color_texture.as_ref().map(|h| h.id());
         let emissive_texture = m.emissive_texture.as_ref().map(|h| h.id());
@@ -973,10 +990,14 @@ impl Extractor {
             emissive: Vec4::from_array(m.emissive.to_f32_array()),
             base_texture,
             emissive_texture,
-            flags: lit.flags | if m.unlit { 4 } else { 0 } | if mask { 16 } else { 0 },
+            flags: lit.flags
+                | if m.unlit { 4 } else { 0 }
+                | if mask { 16 } else { 0 }
+                | if baked { BAKED } else { 0 },
             cutoff,
             night: lit.night,
             flood: lit.flood,
+            gain: lit.gain,
             blend,
             double_sided: m.double_sided || m.cull_mode.is_none(),
         });
@@ -988,6 +1009,7 @@ struct Lit<'a> {
     m: &'a StandardMaterial,
     night: Vec4,
     flood: Vec4,
+    gain: f32,
     flags: u32,
 }
 
@@ -1036,6 +1058,7 @@ fn clouds(world: &World) -> Option<Clouds> {
         dither: f.dither,
         sun_shadow: f.sun_shadow,
         scale: f.resolution_scale.max(1),
+        goggles: g.goggles,
     })
 }
 

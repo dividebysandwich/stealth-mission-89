@@ -120,4 +120,4 @@ action-accept-tasking = Przyjmij zadanie
 action-rwr-priority = Priorytet RWR
 action-rwr-separate = Rozdzielenie celów RWR
 action-record-gif = Nagraj GIF
-action-radio-menu = Menu radiowe (skrzydłowy)
+action-radio-menu = Menu radiowe (skrzydłowy, AWACS, ATC)

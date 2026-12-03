@@ -130,6 +130,9 @@ options-scenery-distance = 景物距离
     .facts = 远处城镇：7–30公里；农田：24–30公里。树木距离保持不变。VR自动细节可能缩短景物距离。
 options-city-light-distance = 城市灯光距离
     .facts = 路灯、窗户和建筑警示灯的距离，独立于景物距离。天气可能限制能见度。
+options-render-scale = 渲染比例
+    .facts = 以较低分辨率绘制三维画面并拉伸到窗口：在较慢的显卡和高分辨率屏幕上更快，画面略模糊。菜单保持清晰。VR 中不适用。
+options-render-scale-forced = 像素化（复古）开启时为全分辨率
 options-cloud-quality = 云
 cloud-quality-auto = 自动
     .facts = VR 中为低，屏幕上为高
@@ -181,6 +184,9 @@ options-keys-joystick = 按键和摇杆
     .facts =
         地图按键、摇杆和 HOTAS 的轴与按钮
         保存后用于之后的飞行
+options-mfd-panels = MFD 面板
+    .facts =
+        你自己的 MFD：显示座舱屏幕的显示器及其按钮
 options-section-head-tracking = 头部/眼部追踪
 options-head-tracking = 头部/眼部追踪
     .facts =
@@ -207,6 +213,22 @@ effect-barrage = 夜间拦阻射击
         仅为观感：弹幕不会击中任何东西
 effect-cockpit-night = 座舱夜间照明
     .facts = 天黑后座舱内有昏暗的红色灯光（戴护目镜时为蓝绿色）¶ 有告警时，主警告灯在面板上方以琥珀色闪动
+effect-cockpit-sky = 座舱天空光
+    .facts =
+        天空从上方、地面从下方照亮座舱，而非均匀照明
+        转弯或滚转会改变受光的表面
+effect-cockpit-occlusion = 座舱环境光遮蔽
+    .facts =
+        座舱自身部件遮住天空之处会变暗：脚部空间、遮光罩下方
+        在座舱载入时计算
+effect-screen-glare = 屏幕上的阳光
+    .facts =
+        阳光和天空映在屏幕玻璃上，使画面发白
+        在遮光罩下的阴影中画面依然清晰
+effect-dial-glass = 仪表玻璃
+    .facts =
+        阳光在仪表盖玻璃上闪烁，天空映在其中
+        遮光罩的阴影下没有
 effect-nvg = 夜视镜
     .facts =
         强光会晕成光圈，黑暗中画面噪点更多
@@ -227,6 +249,10 @@ effect-city-lights = 城市灯光
     .facts =
         现代着色器：夜晚城镇闪烁着柔和的灯光，市中心最密集
         高楼的窗户亮着灯
+effect-world-light = 世界光照
+    .facts =
+        现代着色器：太阳以自身的颜色照亮世界，天空和地面补亮阴影
+        飞机涂装闪光并映出天空，雾霭朝太阳方向发亮
 effect-glass = 玻璃反射
     .facts =
         现代着色器：玻璃映出天空
@@ -329,6 +355,10 @@ options-tracking-mouse = 追踪时鼠标视角
     .facts =
         开：鼠标右键仍可旋转和缩放座舱视角
         关：追踪器发送期间，鼠标右键在座舱中不起作用
+options-tracking-level = 追踪时水平视角
+    .facts =
+        开：追踪器发送期间，座舱前视角与地平线保持水平
+        关：前视角保持向下倾斜，对准仪表板
 options-atc = 空中交通管制
     .facts =
         友军机场的塔台、进近和 GCA 无线电呼叫
@@ -345,3 +375,5 @@ effect-sharp-cockpit = 排除座舱（按钮、开关等）
 effect-sharp-gauges = 排除 MFD、仪表和膝板
     .facts = 像素化：MFD、姿态球、仪表、指示灯、读数、标签和膝板会清晰绘制
 options-needs-pixelize = 需要像素化
+options-needs-cockpit-lighting = 需要阴影或点光源
+options-needs-shadows = 需要阴影

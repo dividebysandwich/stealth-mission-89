@@ -796,6 +796,8 @@ pub(super) fn grab_levers(
             match m.target {
                 // At an air defence console the trigger (fire) fires its gun, not the gun button.
                 ButtonTarget::Gun => controls.gun |= held && !block.0,
+                // (Not offered for the VR controllers: `vr_targets`.)
+                ButtonTarget::Osb(..) => {}
                 ButtonTarget::Action(Action::FireWeapon) if held && (!block.0 || console.0) => {
                     controls.fire = true;
                     if pressed {

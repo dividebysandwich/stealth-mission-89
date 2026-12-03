@@ -545,7 +545,7 @@ impl CampaignState {
     /// sites and guns it supplies (none without any), once the host has counted them.
     pub fn full_stock(&self, base: ObjectId, m: Munition) -> f64 {
         // The enemy keeps attack drones where it launches its waves.
-        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if m == Munition::Geran && !self.drone_war() {
             return 0.0;
         }
         match m.site_fed() {
@@ -577,14 +577,22 @@ impl CampaignState {
         }
     }
 
-    /// `m` is made and shipped: a drone only while its side's drone factory stands (the
-    /// enemy's Gerans only on the drone theaters).
+    /// The enemy's drone war: a drone theater, in an era with drones.
+    pub fn drone_war(&self) -> bool {
+        stealth_mission::drone_theater(&self.setup.theater_code) && self.setup.era.has_drones()
+    }
+
+    /// `m` is made and shipped: a drone only while its side's drone factory stands, in an era
+    /// with drones (the enemy's Gerans only on the drone theaters).
     pub fn made(&self, m: Munition) -> bool {
         if !m.drone() {
             return true;
         }
+        if !self.setup.era.has_drones() {
+            return false;
+        }
         let side = if m == Munition::Geran { Side::Red } else { Side::Blue };
-        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if m == Munition::Geran && !self.drone_war() {
             return false;
         }
         self.factory_works(side, crate::FacilityKind::DroneFactory)

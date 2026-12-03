@@ -142,6 +142,17 @@ pub fn view_z_f(alt: f64) -> f64 {
     }
 }
 
+/// The true altitude (ft, as the altimeter reads it) of a viewZ: [`view_z_f`] inverted.
+pub fn true_altitude_f(z: f64) -> f64 {
+    if z < 8192.0 {
+        z
+    } else if z < 12288.0 {
+        8192.0 + (z - 8192.0) * 2.0
+    } else {
+        16384.0 + (z - 12288.0) * 4.0
+    }
+}
+
 /// Sine table (Q15, 256 steps per turn + 1 guard entry) with an
 /// interpolating lookup and fixed-point `x·sin` / `x·cos` products.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -194,6 +205,15 @@ impl Trig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The altimeter's feet come back from their viewZ at every altitude.
+    #[test]
+    fn true_altitude_inverts_view_z() {
+        for ft in [0.0, 500.0, 8191.0, 9000.0, 16384.0, 25_000.0, 40_000.0] {
+            assert!((true_altitude_f(view_z_f(ft)) - ft).abs() < 1e-9, "{ft}");
+        }
+        assert_eq!(true_altitude_f(view_z(20_000) as f64), 20_000.0);
+    }
 
     #[test]
     fn bearing_quadrants() {

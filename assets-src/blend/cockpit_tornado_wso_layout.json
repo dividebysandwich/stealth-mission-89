@@ -2,6 +2,7 @@
   "faces": [
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
@@ -14,6 +15,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_mb",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
@@ -98,6 +100,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -1333,6 +1336,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       -240.0,

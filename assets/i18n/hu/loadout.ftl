@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = A saját fegyverzeted: ezzel a géppel az ilyen típusú következő küldetéseken újra ez lesz. A { loadout-briefed } visszaadja a küldetésé.
 loadout-clear = ÜRÍTÉS
     .facts = Minden fegyverfüggesztő üres
+loadout-sync = KÖTELÉK SZINKRON
+    .facts = A küldetés többi tagja, aki még az eligazításon van, ezt a gépet és ezt a fegyverzetet kapja
+loadout-synced = Gép és fegyverzet { $name } küldetéstervezőtől
 loadout-done = KÉSZ
 loadout-no-hardpoints = Nincs fegyverfüggesztő
 loadout-no-stores = Ez a gép nem visz felszerelést
@@ -272,5 +275,5 @@ weapon-role-39 = Levegő-levegő, félaktív radaros önirányítás, közepes h
 employment-39 =
     Hatótávolság: 1-31 km, szemből nagyobb
     Tartsa a radar egycélos követését a találatig
-loadout-wingman = KÍSÉRŐ
-    .facts = Egy MI kísérő ugyanazzal a géppel és fegyverzettel a levegőben csatlakozik; a rádiómenü (\) adja ki a parancsait
+loadout-wingmen = KÍSÉRŐK
+    .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat

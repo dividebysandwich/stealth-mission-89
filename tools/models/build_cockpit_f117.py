@@ -27,7 +27,7 @@
 # taken out first (`CLEAR`: the up-front display's keys, the countermeasures' case, the
 # dashboard's fittings over the MFDs, the switches of the panel under the left MFD, three knobs
 # under the centre display, a lever by the gear lights' first place, a button and the pod they
-# stood in, the RPM indicator's pod and the plate under it, the pods under the EMV gauge), or
+# stood in, the RPM indicator's pod and the plate under it, the clock's pod, the pods under the EMV gauge), or
 # made one plain box (`BOXED`: the up-front controls' plate under the data entry display, the
 # panel low on the left wing with its gear lever, a handle, switches and buttons, the round
 # instruments' pods with their bezels, cases and knobs), or made flat (`FLATTEN`: a few
@@ -57,10 +57,14 @@ import bmesh
 import numpy
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
 from mathutils.bvhtree import BVHTree
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "f117a.blend")
 
@@ -345,6 +349,8 @@ CLEAR = [
     ((140.0, 130.0, 330.0, 176.0), 0.1, NOTHING_STAYS),
     # The RPM indicator's pod and the plate under it with its two round recesses.
     ((1255.0, -60.0, 1385.0, 90.0), 0.16, NOTHING_STAYS),
+    # The clock's pod (it stands flush on the wing).
+    ((-1554.0, 86.0, -1438.0, 202.0), 0.2, NOTHING_STAYS),
 ]
 # The angle of attack and vertical velocity tapes (layout mm, both).
 TAPES = (-1354.0, 156.0, 48.0, 60.0)
@@ -363,7 +369,7 @@ HOLE_SIDES = 16
 # panel low on the left wing; the round instruments' (and the tapes') pods with their bezels, cases and knobs, this far (mm)
 # round them.
 # The dials that stand flush on the panel instead (their pods go: `CLEAR`).
-FLUSH = ("Item(Dial(Rpm))",)
+FLUSH = ("Item(Dial(Rpm))", "Item(Dial(Clock))")
 BOXED = [
     ((-92.0, -70.0, 110.0, -14.0), 0.2),
     # The panel low on the left wing, with its gear lever, a yellow handle, switches and
@@ -376,8 +382,20 @@ CASE_REACH = 35.0
 # it.
 POD_RIM = 7.0
 SIZED = {}
-for r in [f["rect"] for f in layout["faces"] if f["round"] and f["key"] not in FLUSH] + [layout["screens"]["adi"], TAPES]:
+# The round instruments' faces by their pods' BOXED index (key, rect), and how wide a dial's
+# case may be in each pod and where its middle is from the face's (layout mm, `clear`): the
+# instrument is made that large in the middle of its pod's front, its case POD_GAP inside it.
+POD_FACES = {}
+POD_ROOM = {}
+POD_GAP = 3.0
+# How deep a pod's box may be (m): the oil pressure gauge's stood far out.
+POD_DEPTH = 0.025
+pod_faces = [(f["key"], f["rect"]) for f in layout["faces"] if f["round"] and f["key"] not in FLUSH]
+pod_faces.append((instrument_ref.SCREENS.get("adi"), layout["screens"]["adi"]))
+for key, r in pod_faces + [(None, TAPES)]:
     x, y, w, h = r
+    if key is not None:
+        POD_FACES[len(BOXED)] = (key, r)
     if section(x) == -1:
         SIZED[len(BOXED)] = r
     reach = CASE_REACH + (TAPES_POD_REACH if r == TAPES else 0.0)
@@ -429,14 +447,15 @@ def hull(vs, sec):
     return half(pts) + half(pts[::-1])
 
 
-def boxify(part, sec, face=None):
+def boxify(part, sec, face=None, pod=False):
     """The box a part makes (a unit cube's matrix) and its material: turned as its largest
-    face, across as its part of the panel, over the part's extent (across and up, POD_SIZE
-    square round a face's middle instead); in its material with the most area."""
+    face (a round instrument's `pod` square to its part of the panel, and no deeper than
+    POD_DEPTH), across as its part of the panel, over the part's extent (across and up,
+    POD_SIZE square round a face's middle instead); in its material with the most area."""
     o, h, n, up = SECTIONS[sec]
     fronts = [f for f in part if abs(f.normal.dot(n)) > 0.7]
     big = max(fronts, key=lambda f: f.calc_area()) if fronts else None
-    normal = n if big is None else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
+    normal = n if big is None or pod else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
     across = (h - normal * h.dot(normal)).normalized()
     upward = normal.cross(across)
     if upward.dot(up) < 0:
@@ -451,6 +470,9 @@ def boxify(part, sec, face=None):
         corners = [point(u, v) for u in (mx - r, mx + r) for v in (my - r, my + r)]
         for i in (0, 2):
             lo[i], hi[i] = min(c.dot(axes[i]) for c in corners), max(c.dot(axes[i]) for c in corners)
+    if pod:
+        # A pod no deeper than POD_DEPTH, from its back.
+        hi[1] = min(hi[1], lo[1] + POD_DEPTH)
     centre = sum(((l + u) / 2 * a for l, u, a in zip(lo, hi, axes)), Vector())
     rot = Matrix((across, -normal, upward)).transposed().to_4x4()
     m = Matrix.Translation(centre) @ rot @ Matrix.Diagonal((*(max(u - l, BOX_MIN) for l, u in zip(lo, hi)), 1.0))
@@ -511,7 +533,18 @@ def clear():
                 continue
             gone += part
             break
-    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k)) for k in sorted(plates_of)]
+    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k), k in POD_FACES) for k in sorted(plates_of)]
+    for k in plates_of:
+        if k not in POD_FACES:
+            continue
+        key, (x, y, w, h) = POD_FACES[k]
+        mx, my = x + w / 2, y + h / 2
+        if k in SIZED:
+            u0, v0, u1, v1 = mx - POD_SIZE / 2, my - POD_SIZE / 2, mx + POD_SIZE / 2, my + POD_SIZE / 2
+        else:
+            u0, v0, u1, v1 = layout_bounds({v for f in plates_of[k][1] for v in f.verts}, section(BOXED[k][0][0]))
+        # (Centred on the pod's front.)
+        POD_ROOM[key] = (min(u1 - u0, v1 - v0) - 2 * POD_GAP, (u0 + u1) / 2 - mx, (v0 + v1) / 2 - my)
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     for m, mat in blocks:
         made = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
@@ -929,6 +962,20 @@ def face(key, r, pos, rot, n, round=False):
     """An atlas face the size of the rectangle r at `pos`; round ones are discs (the dials)
     with a thin black rim."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
+        if key in POD_ROOM and not instrument_ref.S.is_rect(model):
+            # Its case as large as its pod's front leaves room for.
+            room, dx, dy = POD_ROOM[key]
+            d = room / instrument_ref.S.MODELS[model].get("side", 1.0)
+            o.scale = instrument_ref.scale3(model, d, d)
+            o.location = pos + quat(rot).to_matrix() @ Vector((dx / 1000, 0.0, -dy / 1000))
+            print("pod instrument", key, model, "face", min(w, h), "-> dial", d, "mm")
+        else:
+            o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
         mesh_object("black", disc_mesh("black", min(w, h) / 2000 + RIM, "black"), pos - n * FACE_LIFT, rot, props={"no_shadow": True})
@@ -961,6 +1008,9 @@ def screen(mat, r, at, behind=None, round=False):
     """A display the size of the rectangle r on the surface `at`: a quad, or a disc (the
     attitude indicator, in the model's case); the tracking camera's picture just behind it."""
     x, y, w, h = r
+    # A library instrument in the attitude indicator's place.
+    if instrument_ref.screen(lambda key, rr: face(key, rr, at.point(off=LIFT), at.rot, at.n), mat, r):
+        return
     if round:
         mesh_object(mat, disc_mesh(mat, min(w, h) / 2000, mat), at.point(off=LIFT), at.rot, props={"no_shadow": True})
         return
@@ -1057,6 +1107,9 @@ def scale(o, k, done):
     if o.type == "MESH" and o.data.name not in done:
         done.add(o.data.name)
         o.data.transform(Matrix.Scale(k, 4))
+    if "instrument" in o.keys():
+        # A library instrument's size is its empty's scale.
+        o.scale = o.scale * k
     for p in SIZE_PROPS:
         if p in o.keys():
             o[p] = o[p] * k

@@ -301,7 +301,8 @@ impl Sim {
             }
         }
         self.smoke_src = i;
-        self.sound(5, 2);
+        let o = self.objects[iu];
+        self.sound_at(5, 2, ((o.x << 5) + 16, (o.y << 5) + 16, 0));
         if self.pl.hud_mode == HudMode::Gnd && i == self.pl.gnd_lock {
             self.pl.targeting.target_killed = true;
         }
@@ -343,7 +344,8 @@ impl Sim {
             self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by: self.credit });
             self.drone_killed(j);
         }
-        self.sound(5, 2);
+        let u = self.flights[j];
+        self.sound_at(5, 2, (u.wx, u.wy, u.alt));
         if self.pl.hud_mode == HudMode::Air && j as i32 == self.pl.air_lock {
             self.pl.targeting.target_killed = true;
         }

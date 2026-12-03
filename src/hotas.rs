@@ -150,11 +150,28 @@ impl AxisControl {
     }
 }
 
-/// What a device button does: the held gun trigger or a discrete action.
+/// A bezel button binding's name: "MFD2 OSB 7" (the gun's and the actions' come from
+/// `kg-gun-target` and `action_name`).
+pub fn target_name(t: ButtonTarget) -> String {
+    match t {
+        ButtonTarget::Gun => stealth_i18n::t!("kg-gun-target").to_string(),
+        ButtonTarget::Action(a) => action_name(a),
+        ButtonTarget::Osb(panel, n) => {
+            stealth_i18n::t!("kg-osb-target", mfd = panel as u32 + 1, osb = n as u32).to_string()
+        }
+    }
+}
+
+/// What a device button does: the held gun trigger, a discrete action or an MFD panel's bezel
+/// button.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ButtonTarget {
     Gun,
     Action(Action),
+    /// A bezel button of one of the player's own MFD panels: the panel (0..4, MFD1..MFD4, where
+    /// it is mounted: `cockpit3d::physical`) and the button (1..=20, numbered clockwise from the
+    /// top left one like the real ones).
+    Osb(u8, u8),
 }
 
 /// A device input usable as a button: a real button, or an axis (hat, slider) pushed past half
@@ -877,6 +894,16 @@ impl Device {
         }
     }
 
+    /// A buttons-only joystick read from its evdev node: no gamepad layout.
+    #[cfg(target_os = "linux")]
+    fn evdev(name: String, usb_id: Option<(u16, u16)>) -> Self {
+        let profile = usb_id.and_then(crate::hotas_profiles::find);
+        if let Some(p) = profile {
+            info!("joystick {name}: built-in layout {}", p.name);
+        }
+        Self { name, usb_id, profile, joystick: true, ..default() }
+    }
+
     /// gilrs sends values for digital buttons too. Read these directly so analog releases
     /// and repeated pulls do not depend on its synthesized ButtonPressed/ButtonReleased events.
     pub(super) fn button_changed(&mut self, code: u32, value: f32, analog: bool) {
@@ -1009,10 +1036,29 @@ const STANDARD_AXES: [(gilrs::Axis, GamepadAxis); 3] = [
     (gilrs::Axis::RightStickX, GamepadAxis::RightStickX),
 ];
 
+/// A device: one gilrs reads, or (Linux) a buttons-only one read from its evdev node
+/// (`hotas_evdev`), which gilrs leaves out.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum DeviceId {
+    Gilrs(gilrs::GamepadId),
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Evdev(u32),
+}
+
+impl DeviceId {
+    /// Connection order: gilrs' devices, then the evdev ones.
+    fn order(self) -> (u8, usize) {
+        match self {
+            DeviceId::Gilrs(id) => (0, usize::from(id)),
+            DeviceId::Evdev(id) => (1, id as usize),
+        }
+    }
+}
+
 /// Sets each device's `key`; devices of the same model are numbered in connection order.
-fn assign_keys(devices: &mut HashMap<gilrs::GamepadId, Device>) {
+fn assign_keys(devices: &mut HashMap<DeviceId, Device>) {
     let mut ids: Vec<_> = devices.keys().copied().collect();
-    ids.sort_by_key(|id| usize::from(*id));
+    ids.sort_by_key(|id| id.order());
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut key = |name: &str, usb_id: Option<(u16, u16)>| {
         let base = match usb_id {
@@ -1156,7 +1202,10 @@ const FLOWN_MOVE: f32 = 0.04;
 #[derive(Resource)]
 pub struct Hotas {
     gilrs: Option<SyncCell<gilrs::Gilrs>>,
-    devices: HashMap<gilrs::GamepadId, Device>,
+    /// The buttons-only joysticks gilrs leaves out (None in tests).
+    #[cfg(target_os = "linux")]
+    evdev: Option<crate::hotas_evdev::ButtonDevices>,
+    devices: HashMap<DeviceId, Device>,
     /// Last throttle value written, so the throttle keys work until the lever moves.
     throttle_applied: Option<f32>,
     /// Last nozzle axis value seen (the first only noted), so the nozzles follow the axis once
@@ -1179,6 +1228,8 @@ impl Hotas {
     pub fn empty() -> Self {
         Self {
             gilrs: None,
+            #[cfg(target_os = "linux")]
+            evdev: None,
             devices: HashMap::new(),
             throttle_applied: None,
             nozzle_seen: None,
@@ -1201,16 +1252,14 @@ impl Hotas {
         if let Some(g) = &mut gilrs {
             let ids: Vec<_> = g.gamepads().map(|(id, _)| id).collect();
             for id in ids {
-                devices.insert(id, Device::new(g.gamepad(id)));
+                devices.insert(DeviceId::Gilrs(id), Device::new(g.gamepad(id)));
                 raw_mapping(g, id);
             }
         }
-        assign_keys(&mut devices);
-        for d in devices.values() {
-            info!("joystick: {}", d.key);
-        }
-        Self {
+        let mut hotas = Self {
             gilrs: gilrs.map(SyncCell::new),
+            #[cfg(target_os = "linux")]
+            evdev: Some(crate::hotas_evdev::ButtonDevices::new()),
             devices,
             throttle_applied: None,
             nozzle_seen: None,
@@ -1218,6 +1267,46 @@ impl Hotas {
             antenna_seen: None,
             flight_seen: Vec::new(),
             flown: 0,
+        };
+        #[cfg(target_os = "linux")]
+        hotas.poll_evdev();
+        assign_keys(&mut hotas.devices);
+        for d in hotas.devices.values() {
+            info!("joystick: {}", d.key);
+        }
+        hotas
+    }
+
+    /// Reads the buttons-only joysticks (connects and disconnects them too).
+    #[cfg(target_os = "linux")]
+    fn poll_evdev(&mut self) {
+        use crate::hotas_evdev::Change;
+        let Some(evdev) = &mut self.evdev else { return };
+        let mut changes = Vec::new();
+        evdev.poll(&mut changes);
+        for change in changes {
+            match change {
+                Change::Connected { id, name, usb_id, path } => {
+                    self.devices.insert(DeviceId::Evdev(id), Device::evdev(name, usb_id));
+                    assign_keys(&mut self.devices);
+                    let key = &self.devices[&DeviceId::Evdev(id)].key;
+                    info!("joystick connected: {key} (buttons only, {})", path.display());
+                }
+                Change::Disconnected(id) => {
+                    self.devices.remove(&DeviceId::Evdev(id));
+                    assign_keys(&mut self.devices);
+                }
+                Change::Button(id, code, down) => {
+                    if let Some(d) = self.devices.get_mut(&DeviceId::Evdev(id)) {
+                        d.button_changed(code, if down { 1.0 } else { 0.0 }, false);
+                    }
+                }
+                Change::Axis(id, code, v) => {
+                    if let Some(d) = self.devices.get_mut(&DeviceId::Evdev(id)) {
+                        d.axes.insert(code, v);
+                    }
+                }
+            }
         }
     }
 
@@ -1231,6 +1320,7 @@ impl Hotas {
 
     /// Counts the stick's or the throttle's moves (past `FLOWN_MOVE`): the VR controllers put
     /// down are put away when it changes (`cockpit3d::park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn flown(&self) -> u32 {
         self.flown
     }
@@ -1316,23 +1406,26 @@ impl Hotas {
         for d in self.devices.values_mut() {
             d.next_frame();
         }
+        #[cfg(target_os = "linux")]
+        self.poll_evdev();
         let Some(g) = &mut self.gilrs else { return };
         let g = g.get();
         while let Some(ev) = g.next_event() {
             use gilrs::EventType as E;
+            let id = DeviceId::Gilrs(ev.id);
             if matches!(ev.event, E::Connected) {
-                self.devices.entry(ev.id).or_insert_with(|| Device::new(g.gamepad(ev.id)));
+                self.devices.entry(id).or_insert_with(|| Device::new(g.gamepad(ev.id)));
                 raw_mapping(g, ev.id);
                 assign_keys(&mut self.devices);
-                info!("joystick connected: {}", self.devices[&ev.id].key);
+                info!("joystick connected: {}", self.devices[&id].key);
                 continue;
             }
             if matches!(ev.event, E::Disconnected) {
-                self.devices.remove(&ev.id);
+                self.devices.remove(&id);
                 assign_keys(&mut self.devices);
                 continue;
             }
-            let Some(d) = self.devices.get_mut(&ev.id) else { continue };
+            let Some(d) = self.devices.get_mut(&id) else { continue };
             match ev.event {
                 E::ButtonChanged(_, value, code) => {
                     // Only physical axes have deadzone metadata. Ordinary buttons must not
@@ -1539,6 +1632,12 @@ pub fn hold_button(
             controls.gun |= now;
             return;
         }
+        ButtonTarget::Osb(panel, n) => {
+            if pressed && !console {
+                controls.osb.push((panel, n));
+            }
+            return;
+        }
         ButtonTarget::Action(a) => a,
     };
     if let Some((r, p, y)) = a.stick_direction() {
@@ -1616,6 +1715,19 @@ pub fn action_name(a: Action) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An MFD panel's bezel buttons are saved and read back, one input each.
+    #[test]
+    fn panel_buttons_round_trip() {
+        let mut c = InputConfig::default();
+        let source = Source::Button(0x10126);
+        c.bind_button(ButtonTarget::Osb(1, 7), "Panel".into(), source);
+        c.bind_button(ButtonTarget::Osb(2, 7), "Panel".into(), source);
+        assert_eq!(c.button(ButtonTarget::Osb(1, 7)), None, "the input moved to MFD3's button");
+        let back: InputConfig = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.button(ButtonTarget::Osb(2, 7)).map(|m| m.source), Some(source));
+        assert_eq!(target_name(ButtonTarget::Osb(2, 7)), "MFD3 OSB 7");
+    }
 
     #[test]
     fn browser_gamepad_names() {

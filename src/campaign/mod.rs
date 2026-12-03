@@ -25,6 +25,7 @@
 
 mod air_defence;
 mod designate;
+mod frag;
 mod front;
 mod logistics;
 mod menu;
@@ -182,8 +183,8 @@ pub enum Action {
         aircraft: Airframe,
         loadout: crate::loadout::PlannedLoadout,
         route: Option<PlannedRoute>,
-        /// An AI wingman comes along.
-        wingman: bool,
+        /// How many AI wingmen come along.
+        wingmen: u8,
     },
     OrderInsertion {
         place: PlaceId,
@@ -201,6 +202,15 @@ pub enum Action {
     },
     /// Build new site `id` at once for materiel.
     FastTrackSite {
+        id: u32,
+    },
+    /// Frag a mission of the player's own: its kind and target.
+    Frag {
+        kind: stealth_campaign::MissionKind,
+        target: stealth_campaign::FragTarget,
+    },
+    /// Take back a frag of his (its id).
+    CancelFrag {
         id: u32,
     },
     /// The crate of load `leg` of new site `id` hooked under the helicopter (see `sling.rs`).
@@ -234,6 +244,14 @@ pub enum Action {
         base: u16,
         route: Vec<crate::mission::RoutePoint>,
     },
+    /// The plan's planner shares his aircraft and stores with the others on it (their
+    /// briefings take them over).
+    ShareLoadout {
+        offer: u32,
+        aircraft: Airframe,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    },
     /// Man a friendly air defence console, leave it, or fight it.
     Station(StationCmd),
     /// Take over aircraft `tag` of a friendly AI flight in the air, with the stores its
@@ -253,6 +271,8 @@ pub enum Action {
     Asw(stealth_sim::asw::AswCmd),
     /// A radio call to the player's AI wingman.
     Wing(stealth_sim::wingman::WingCmd),
+    /// The player asks the AWACS for fighters.
+    Reinforce,
 }
 
 /// The last sortie's debrief.
@@ -311,8 +331,9 @@ pub struct ActiveCampaign {
     /// The stores and the route chosen in the briefing for the sortie being taken.
     pub take_loadout: Option<crate::loadout::PlannedLoadout>,
     pub take_route: Option<PlannedRoute>,
-    /// An AI wingman comes along on the sorties taken (the briefing's switch; the setting).
-    pub wingman: bool,
+    /// How many AI wingmen come along on the sorties taken (the briefing's choice; the
+    /// setting).
+    pub wingmen: u8,
     /// A quick air defence mission (the single mission screen's), never saved.
     pub quick: Option<quick::Quick>,
 }
@@ -394,7 +415,7 @@ impl ActiveCampaign {
             exit: false,
             take_loadout: None,
             take_route: None,
-            wingman: false,
+            wingmen: 0,
             quick: None,
         }
     }
@@ -630,7 +651,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.started = true;
     let c = &mut *c;
     c.aircraft = airframe_of(s.settings.aircraft);
-    c.wingman = s.settings.wingman;
+    c.wingmen = s.settings.wingmen;
     match c.role {
         Role::Client => s.combat.sim.make_mirror(c.me.0),
         Role::Local | Role::Host => {
@@ -881,14 +902,14 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             let loadout = briefed_loadout(c, offer, None, c.aircraft);
             if let Some(loadout) = loadout {
                 let aircraft = c.aircraft;
-                let wingman = c.wingman;
+                let wingmen = c.wingmen;
                 c.actions.push(Action::TakeMission {
                     offer,
                     base: None,
                     aircraft,
                     loadout,
                     route: None,
-                    wingman,
+                    wingmen,
                 });
             }
         }
@@ -1377,7 +1398,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
     }
     for a in std::mem::take(&mut c.actions) {
         let result = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1387,8 +1408,8 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
                 c.take_route = route;
                 host.take_mission(sim, me, offer, base, aircraft, Some(stores)).and_then(
                     |mut ev| {
-                        if wingman {
-                            ev.extend(host.take_wingman(sim, me, aircraft)?);
+                        if wingmen > 0 {
+                            ev.extend(host.take_wingmen(sim, me, aircraft, wingmen)?);
                         }
                         Ok(ev)
                     },
@@ -1398,6 +1419,8 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::RequestSupport { offer } => host.request_support(sim, me, offer),
             Action::DesignateSite { x, y, kind } => host.designate_site(sim, me, x, y, kind),
             Action::FastTrackSite { id } => host.fast_track_site(sim, me, id),
+            Action::Frag { kind, target } => host.frag(sim, me, kind, target),
+            Action::CancelFrag { id } => host.cancel_frag(sim, me, id),
             Action::HookCrate { id, leg } => host.hook_crate(sim, me, id, leg),
             Action::DropCrate { id, leg, east, north, heading } => {
                 host.drop_crate(sim, me, id, leg, east, north, heading)
@@ -1414,6 +1437,9 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             }
             Action::SelectMission { offer, base } => host.select(sim, me, offer, base),
             Action::EditPlan { offer, base, route } => host.edit_plan(sim, me, offer, base, route),
+            Action::ShareLoadout { offer, aircraft, realistic, stores } => {
+                host.share_loadout(sim, me, offer, aircraft, realistic, stores)
+            }
             Action::Station(cmd) => host.station(sim, me, cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {
@@ -1428,6 +1454,10 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::Asw(cmd) => sim.asw_command(me.0, cmd).map(|()| Vec::new()),
             Action::Wing(cmd) => {
                 sim.wing_command(me.0, cmd);
+                Ok(Vec::new())
+            }
+            Action::Reinforce => {
+                sim.request_reinforcements(me.0);
                 Ok(Vec::new())
             }
         };
@@ -1466,7 +1496,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
     };
     for a in std::mem::take(&mut c.actions) {
         let msg = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1474,12 +1504,14 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
-                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingman }
+                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingmen }
             }
             Action::OrderInsertion { place } => ToServer::OrderInsertion { place },
             Action::RequestSupport { offer } => ToServer::RequestSupport { offer },
             Action::DesignateSite { x, y, kind } => ToServer::DesignateSite { x, y, kind },
             Action::FastTrackSite { id } => ToServer::FastTrackSite { id },
+            Action::Frag { kind, target } => ToServer::Frag { kind, target },
+            Action::CancelFrag { id } => ToServer::CancelFrag { id },
             Action::HookCrate { id, leg } => ToServer::HookCrate { id, leg },
             Action::DropCrate { id, leg, east, north, heading } => {
                 ToServer::DropCrate { id, leg, east, north, heading }
@@ -1501,6 +1533,9 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             }
             Action::SelectMission { offer, base } => ToServer::Select { offer, base },
             Action::EditPlan { offer, base, route } => ToServer::Plan { offer, base, route },
+            Action::ShareLoadout { offer, aircraft, realistic, stores } => {
+                ToServer::ShareLoadout { offer, aircraft, realistic, stores }
+            }
             Action::Station(cmd) => ToServer::Station(cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {
@@ -1519,6 +1554,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             Action::Crew(cmd) => ToServer::Crew(cmd),
             Action::Asw(cmd) => ToServer::Asw(cmd),
             Action::Wing(cmd) => ToServer::Wing(cmd),
+            Action::Reinforce => ToServer::Reinforce,
         };
         client.send(&msg);
     }
@@ -1674,6 +1710,7 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
         return;
     }
     let offer = c.state().divert_for(c.me).map(|o| (o.id, o.title.clone()));
+    let station = crate::awacs::station(&s.combat.sim);
     if offer.as_ref().map(|o| o.0) != c.divert {
         c.divert = offer.as_ref().map(|o| o.0);
         if let Some((_, title)) = offer {
@@ -1686,10 +1723,10 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
             let me = me.unwrap_or_default();
             // Radio calls are in English, as the controllers' are.
             let what = title.tr_in(stealth_i18n::Language::En);
-            let call = format!("{me}, {AWACS_STATION}, divert: {what}, how copy");
-            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(AWACS_STATION, call.clone(), None));
+            let call = format!("{me}, {station}, divert: {what}, how copy");
+            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone(), None));
             if !spoken {
-                s.players.chat(AWACS_STATION, &call, false);
+                s.players.chat(station, &call, false);
             }
             s.msgs.show(tf!("hud-divert-accept", title = title.tr_flight(), key = key));
         }
@@ -1698,14 +1735,11 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
         c.actions.push(Action::Retask { offer });
         let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string)).unwrap_or_default();
         if let Some(atc) = s.atc.as_mut() {
-            let ack = format!("{AWACS_STATION}, {me}, wilco, diverting");
-            atc.radio(AWACS_STATION, String::new(), Some(ack));
+            let ack = format!("{station}, {me}, wilco, diverting");
+            atc.radio(station, String::new(), Some(ack));
         }
     }
 }
-
-/// The AWACS's callsign on the radio.
-const AWACS_STATION: &str = "Magic";
 
 /// The host retasked this player's sortie: the new mission's orders, route and briefing (the
 /// aircraft, its stores and where it flies stay).
@@ -1816,7 +1850,7 @@ fn leave(
     if let Some(c) = c {
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
         settings.aircraft = kind_of(c.aircraft);
-        settings.wingman = c.wingman;
+        settings.wingmen = c.wingmen;
         c.save();
         commands.remove_resource::<ActiveCampaign>();
     }

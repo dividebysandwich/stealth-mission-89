@@ -207,6 +207,7 @@ pub(crate) fn update_camera(
     console: Option<Res<crate::station::ConsoleEo>>,
     (image, wide_image): (Option<Res<TrackCamImage>>, Option<Res<TrackCamWide>>),
     theater: Option<Res<crate::world::Theater>>,
+    external: Res<crate::cockpit3d::physical::ExternalScreens>,
 ) {
     let Ok((mut camera, mut proj, mut pos, mut tf, mut target)) = cam.single_mut() else {
         return;
@@ -234,7 +235,9 @@ pub(crate) fn update_camera(
         return stream_footprint(&mut sites, site, pos.0, tf.rotation, &proj);
     }
     let ac = player.single().ok();
-    let want = mfd.camera_shown() && view.view == View::Cockpit && combat.is_some() && ac.is_some();
+    // (In every view while an MFD panel's own screen shows the picture, `mfd_windows`.)
+    let seen = view.view == View::Cockpit || external.wants_pod(&mfd);
+    let want = mfd.camera_shown() && seen && combat.is_some() && ac.is_some();
     if camera.is_active != want {
         camera.is_active = want;
     }

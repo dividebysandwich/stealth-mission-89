@@ -39,8 +39,12 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
@@ -495,6 +499,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rotation(x + w / 2), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -523,6 +533,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None):
     """A display over the rectangle r: a quad, a dark one (`behind`) just behind it."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rotation(r[0] + r[2] / 2)
     x, y, w, h = r
     mesh_object(mat, quad_mesh(mat, w / 1000, h / 1000, mat), rect_point(r, offset), rot, props={"no_shadow": True})
@@ -774,14 +787,19 @@ frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x - 0.5, y - 0.5, w + 1.0,
 screen("screen_lmpd", scr["lmpd"], 0.004, "black")
 # The copilot's standby instruments: dark round cases.
 for key in ("Item(Dial(Airspeed))", "Item(Dial(Altimeter))"):
-    bezel(mirror(faces[key]), PLATE)
+    r = mirror(faces[key])
+    if key in INSTRUMENTS:
+        # The copilot's own: the same library instrument, showing the same.
+        face(key, r, PLATE + 0.0005, True)
+    else:
+        bezel(r, PLATE)
 
 # --- plates under the light groups (the copilot's mirrored, dark), faces and buttons
 plates = [
     ("dark", (-102.0, -150.0, 188.0, 24.0)),  # master caution, stall, threat lights
     ("dark", (434.0, -202.0, 152.0, 56.0)),  # warning and caution lights
     ("dark", (652.0, -200.0, 160.0, 56.0)),  # fuel, thrust, EMV
-    ("dark", (94.0, -120.0, 150.0, 104.0)),  # standby instruments
+    ("dark", (90.0, -142.0, 160.0, 160.0)),  # standby instruments
     ("dark", (872.0, -118.0, 56.0, 112.0)),  # gear, flaps, brake
 ]
 for mat, r in plates:
@@ -796,7 +814,7 @@ for f in layout["faces"]:
     if f["control"] is None:
         # The CDU's blank keys stand on its housing (6 mm) as its live ones.
         face(f["key"], f["rect"], 0.0065 if on_cdu else PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             frame("black", (fx - 2.0, fy - 2.0, fw + 4.0, fh + 4.0), (fx, fy, fw, fh), 0.0, PLATE + 0.004)
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
@@ -808,6 +826,8 @@ for f in layout["faces"]:
         control(f["key"], f["rect"], 0.006 if on_cdu else 0.004, f["control"], f["kind"])
 # Setting knobs at the standby instruments' corners.
 for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"]):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     knob(r[0] + r[2] - 3.0, r[1] + r[3] - 3.0, 0.0045, 0.009, "dark", offset=PLATE)
 # The gear handle under the gear lights.
 place(objs["control_Action_Gear_.001"], 900.0, -18.0, PLATE)

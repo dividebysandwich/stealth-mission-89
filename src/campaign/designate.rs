@@ -30,29 +30,35 @@ pub(super) fn buttons(ui: &mut egui::Ui, c: &mut ActiveCampaign) {
     let gap = ui.spacing().item_spacing.x;
     let font = egui::TextStyle::Button.resolve(ui.style());
     let pad = ui.spacing().button_padding.x * 2.0 + 4.0;
-    let widest = KINDS
+    // The kinds the era fields (before the Gepard and the Patriot: the M163 and the Hawk).
+    let st = c.state();
+    let labels: Vec<(DefenceKind, &str)> = KINDS
         .iter()
-        .map(|&kind| {
-            let label = kind_label(kind).to_string();
-            ui.painter().layout_no_wrap(label, font.clone(), BRIGHT).size().x + pad
+        .filter(|&&kind| st.fields(kind.side(), kind))
+        .map(|&kind| (kind, era_label(st, kind)))
+        .collect();
+    let widest = labels
+        .iter()
+        .map(|&(_, label)| {
+            ui.painter().layout_no_wrap(label.to_string(), font.clone(), BRIGHT).size().x + pad
         })
         .fold(0.0, f32::max);
     // What shows of the column (the war map's side column reaches under the window's edge
     // in a small window).
     let full = ui.available_width().min(ui.clip_rect().right() - ui.cursor().left() - 2.0);
-    let per_row = [KINDS.len(), 2, 1]
+    let per_row = [labels.len(), 2, 1]
         .into_iter()
         .find(|&n| widest <= (full - gap * (n - 1) as f32) / n as f32)
         .unwrap_or(1);
     let w = (full - gap * (per_row - 1) as f32) / per_row as f32;
-    for row in KINDS.chunks(per_row) {
+    for row in labels.chunks(per_row) {
         ui.horizontal(|ui| {
-            for &kind in row {
+            for &(kind, label) in row {
                 let on = c.ui.designate == Some(kind);
-                let button =
-                    egui::Button::new(kind_label(kind)).min_size(egui::vec2(w, 48.0)).selected(on);
+                let button = egui::Button::new(label).min_size(egui::vec2(w, 48.0)).selected(on);
                 if ui.add(button).clicked() {
                     c.ui.designate = if on { None } else { Some(kind) };
+                    c.ui.frag = None;
                     c.ui.error = None;
                 }
             }
@@ -66,9 +72,12 @@ pub(super) fn buttons(ui: &mut egui::Ui, c: &mut ActiveCampaign) {
     fast_track_buttons(ui, c);
 }
 
-/// "GEPARD" (the map's and the buttons' name of a site's kind).
-pub(super) fn kind_label(kind: DefenceKind) -> &'static str {
+/// "GEPARD" (the map's and the buttons' name of a site's kind; `stand_in`: the era's unit
+/// standing in for it, "M163").
+pub(super) fn kind_label(kind: DefenceKind, stand_in: bool) -> &'static str {
     match kind {
+        DefenceKind::Gepard if stand_in => "M163",
+        DefenceKind::Patriot if stand_in => "HAWK",
         DefenceKind::Gepard => "GEPARD",
         DefenceKind::Patriot => "PATRIOT",
         DefenceKind::Drones => t!("ad-drones"),
@@ -77,6 +86,11 @@ pub(super) fn kind_label(kind: DefenceKind) -> &'static str {
         DefenceKind::FlamingoSite => "FLAMINGO",
         DefenceKind::IskanderSite => "ISKANDER",
     }
+}
+
+/// The name of a new site of `kind` in the campaign's era ([`kind_label`]).
+pub(super) fn era_label(st: &CampaignState, kind: DefenceKind) -> &'static str {
+    kind_label(kind, st.stands_in(kind.side(), kind))
 }
 
 /// The sites waiting for their cargo, each with a FAST-TRACK button: built at once for
@@ -88,8 +102,13 @@ fn fast_track_buttons(ui: &mut egui::Ui, c: &mut ActiveCampaign) {
         .iter()
         .filter(|d| !d.built && d.side() == stealth_campaign::Side::Blue)
         .map(|d| {
-            let what =
-                format!("{} {}/{} - {}", kind_label(d.kind), d.delivered.len(), d.loads, d.name);
+            let what = format!(
+                "{} {}/{} - {}",
+                kind_label(d.kind, d.stand_in),
+                d.delivered.len(),
+                d.loads,
+                d.name
+            );
             (d.id, what, fast_track_cost(d))
         })
         .collect();
@@ -207,8 +226,11 @@ pub(super) fn pointer(
     let r = (footprint(kind) as f32 / view.scale).max(4.0);
     painter.circle(pos, r, col.gamma_multiply(0.12), egui::Stroke::new(1.5, col));
     pad(painter, pos, col);
+    let stand_in = c.state().stands_in(kind.side(), kind);
     let text = why.clone().unwrap_or_else(|| {
         t!(match kind {
+            DefenceKind::Gepard if stand_in => "ds-new-m163",
+            DefenceKind::Patriot if stand_in => "ds-new-hawk",
             DefenceKind::Gepard => "ds-new-gepard",
             DefenceKind::Patriot => "ds-new-patriot",
             DefenceKind::Drones => "ds-new-drones",
@@ -236,7 +258,8 @@ pub(super) fn pointer(
     resp.clicked()
 }
 
-/// Test aid: `--campaign-designate gepard|patriot|nasams|drones` designates a site once, at the
+/// Test aid: `--campaign-designate gepard|patriot|nasams|drones` (`m163`, `hawk`: the
+/// Gepard's, the Patriot's era stand-ins) designates a site once, at the
 /// first spot round the parked base where one may go (with a `+built` suffix, `nasams+built`,
 /// it is fast-tracked as soon as it waits).
 pub(super) fn test_aid(c: &mut ActiveCampaign, sim: &Sim, scenery: Option<&Scenery>) {
@@ -263,7 +286,7 @@ pub(super) fn test_aid(c: &mut ActiveCampaign, sim: &Sim, scenery: Option<&Scene
         return;
     }
     let kind = match arg.as_str() {
-        "patriot" => DefenceKind::Patriot,
+        "patriot" | "hawk" => DefenceKind::Patriot,
         "drones" => DefenceKind::Drones,
         "nasams" => DefenceKind::Nasams,
         _ => DefenceKind::Gepard,
@@ -303,7 +326,7 @@ pub(super) fn waiting(painter: &egui::Painter, view: &MapView, st: &CampaignStat
         let left = (d.expires - st.clock).max(0.0) as i32;
         let text = format!(
             "{} {}/{} {}:{:02}",
-            kind_label(d.kind),
+            kind_label(d.kind, d.stand_in),
             d.delivered.len(),
             d.loads,
             left / 3600,

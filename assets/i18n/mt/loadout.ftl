@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = L-armi tiegħek: jerġgħu jiġu fil-missjonijiet li jmiss ta' dan it-tip b'dan l-ajruplan. { loadout-briefed } iġib lura dawk tal-missjoni.
 loadout-clear = SPAĊĊA
     .facts = Kull hardpoint vojt
+loadout-sync = SINKRONIZZA T-TITJIRA
+    .facts = Il-oħrajn f'din il-missjoni li għadhom fil-briefing jieħdu dan l-ajruplan u dan l-armament
+loadout-synced = Ajruplan u armament minn { $name }, il-pjanifikatur tal-missjoni
 loadout-done = OK
 loadout-no-hardpoints = L-ebda hardpoints
 loadout-no-stores = Dan l-ajruplan ma jġorr ebda stores
@@ -272,5 +275,5 @@ weapon-role-39 = Ajru-ajru, homing bir-radar semi-attiv, firxa medja
 employment-39 =
     Firxa: 1-31 km, aktar bogħod head-on
     Żomm it-traċċar ta' mira waħda tar-radar sakemm jolqot
-loadout-wingman = WINGMAN
-    .facts = Wingman tal-IA fl-istess ajruplan bl-istess armi jingħaqad miegħek fl-ajru; il-menu tar-radju (\) jagħtih l-ordnijiet
+loadout-wingmen = WINGMEN
+    .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet

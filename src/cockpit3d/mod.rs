@@ -19,19 +19,25 @@
 //! VR input arrives through `Hands` (filled by the XR module, in the cockpit frame).
 
 mod a6_layout;
+mod bake;
 mod controls;
 mod displays;
 mod f111_layout;
-mod f4e_layout;
 mod f14_layout;
+mod f4e_layout;
 pub(crate) mod hud_glass;
+mod instruments;
 pub mod layout;
 pub mod levers;
 mod model;
+pub mod physical;
+mod occlusion;
 mod pick;
 pub mod scene;
 mod shading;
 pub mod tooltips;
+
+pub use instruments::SceneAircraft;
 
 use bevy::app::{HierarchyPropagatePlugin, Propagate, PropagateSet};
 use bevy::camera::visibility::{NoFrustumCulling, RenderLayers, VisibilitySystems};
@@ -40,7 +46,7 @@ use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions};
 
 pub use self::shading::{CockpitMaterial, cockpit_material_bright, in_part};
-use self::shading::{cockpit_material, cockpit_part};
+use self::shading::{GlassKind, ScreenKind, cockpit_material, cockpit_part};
 use crate::camera::{EyeCamera, HeadAnchor, HeadLook, Orbit, View, ViewState};
 use crate::effects::ViewPart;
 use crate::flight::Player;
@@ -80,17 +86,39 @@ impl Plugin for Cockpit3dPlugin {
             PropagateSet::<RenderLayers>::default().before(VisibilitySystems::CheckVisibility),
         )
         .init_resource::<Hands>()
+        .init_resource::<NightShare>()
+        .init_resource::<physical::ExternalScreens>()
         .init_resource::<ConsolePanel>()
         .init_resource::<levers::CockpitAnchors>()
         .init_resource::<pick::Shapes>()
         .init_resource::<tooltips::TipAnchor>()
         .add_message::<PressControl>()
+        .add_message::<physical::PanelOsb>()
         .add_message::<ConsoleButton>()
         .add_message::<ScreenClick>()
         .add_message::<ScreenDrag>()
         .add_systems(Startup, (setup_materials, initial_look, model::load_models))
         .add_systems(OnEnter(AppState::Flight), tooltips::spawn_box)
         .add_systems(PostUpdate, hud_glass::ink_depth)
+        .add_systems(Update, occlusion::advance)
+        // The instruments' faces are made from their picture once it has loaded: the menu's
+        // scene cockpits show them before any flight.
+        .add_systems(Update, instruments::prepare_texture)
+        // The menu's scene cockpit: its night lighting and its instruments, by its own
+        // aircraft (`SceneAircraft`).
+        .add_systems(
+            Update,
+            (sync_shading, instruments::instrument_light)
+                .chain()
+                .run_if(resource_exists::<SceneAircraft>)
+                .run_if(in_state(AppState::Menu)),
+        )
+        .add_systems(
+            PostUpdate,
+            instruments::animate_scene
+                .before(TransformSystems::Propagate)
+                .run_if(in_state(AppState::Menu)),
+        )
         .add_systems(
             Update,
             (
@@ -100,6 +128,8 @@ impl Plugin for Cockpit3dPlugin {
                 sync_materials,
                 sync_shading,
                 panel_light,
+                legend_light,
+                instruments::instrument_light,
                 cockpit_visibility,
                 console_stick,
                 pick::forget_shapes,
@@ -116,7 +146,8 @@ impl Plugin for Cockpit3dPlugin {
             ((mouse_look, controls::interact, levers::grab_levers)
                 .chain()
                 .after(crate::input::InputSystemsSet)
-                .after(HandsUpdate),)
+                .after(HandsUpdate),
+                physical::press.after(crate::input::InputSystemsSet))
                 .run_if(in_state(AppState::Flight)),
         )
         .add_systems(
@@ -125,8 +156,11 @@ impl Plugin for Cockpit3dPlugin {
                 set_projection,
                 displays::restyle_hud,
                 hud_glass::recolour,
+                hud_brightness,
                 displays::update_displays,
+                physical::publish.after(displays::update_displays),
                 controls::animate,
+                instruments::animate,
                 levers::animate_levers,
                 update_hand_proxies,
                 damage_flash,
@@ -136,7 +170,7 @@ impl Plugin for Cockpit3dPlugin {
                 .before(TransformSystems::Propagate)
                 .run_if(in_state(AppState::Flight)),
         )
-        .add_systems(OnExit(AppState::Flight), release_cursor)
+        .add_systems(OnExit(AppState::Flight), (release_cursor, physical::clear))
         // The menu's scene cockpits: their lamps, buttons and labels (the scenes draw their
         // screens over it after).
         .add_systems(
@@ -158,6 +192,7 @@ pub struct HandsUpdate;
 pub struct Hands {
     pub hands: [Hand; 2],
     /// `Hotas::flown` when the hands last looked (`park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub flown_seen: u32,
 }
 
@@ -169,7 +204,9 @@ pub const BUTTON_MENU: u8 = 8;
 /// The OpenXR extension with the Steam Frame controller's own interaction profile (its right
 /// hand's menu button is in no other profile), nul-terminated as `openxr::ExtensionSet::other`
 /// holds it, and that profile.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const FRAME_CONTROLLER_EXT: &[u8] = b"XR_VALVE_frame_controller_interaction\0";
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const FRAME_CONTROLLER_PROFILE: &str = "/interaction_profiles/valve/frame_controller";
 /// Thumbstick pushed up / down / left / right.
 pub const BUTTON_STICK_UP: u8 = 16;
@@ -216,12 +253,16 @@ pub struct Hand {
     pub scrolling: bool,
     /// The grip pose in the tracking space while the runtime really tracks it (not a pose it
     /// only extrapolates or pins to the head): set by the VR backends for `park_idle_hands`.
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub tracked: Option<Transform>,
     /// Put down while the HOTAS flies: hidden and its inputs ignored until its grip is
     /// pressed or its trigger pulled (`park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub parked: bool,
     /// Seconds without input or movement, and the tracked pose it was last still at.
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub idle: f32,
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub rest: Option<Transform>,
 }
 
@@ -236,6 +277,7 @@ impl Hand {
         self.trigger > 0.7 && self.prev_trigger <= 0.7
     }
     /// Parked: hidden, its inputs dropped (but the menu button: recentring, the flight menu).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     fn put_away(&mut self) {
         self.active = false;
         self.aim_raw = None;
@@ -252,12 +294,16 @@ impl Hand {
 
 /// The grip counts as pressed past this, and a held grab lets go below `GRIP_RELEASE`.
 const GRIP_PRESS: f32 = 0.6;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const GRIP_RELEASE: f32 = 0.4;
 
 /// A controller untouched this long (s) is put away when the HOTAS stick or throttle moves.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_IDLE: f32 = 2.0;
 /// Moving more than this from where it lay (m, rad) is using it.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_STILL_M: f32 = 0.02;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_STILL_RAD: f32 = 0.1;
 
 /// Puts the controllers the player has put down away when he flies with the HOTAS (the VR
@@ -267,6 +313,7 @@ const PARK_STILL_RAD: f32 = 0.1;
 /// the face (the runtime pins it to the head). A parked hand is hidden and does nothing
 /// until its grip is pressed or its trigger pulled (that press only wakes it). Only in a
 /// cockpit view: the menus' pointers stay.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub fn park_idle_hands(hands: &mut Hands, flown: u32, dt: f32, cockpit_view: bool) {
     let flew = std::mem::replace(&mut hands.flown_seen, flown) != flown;
     for hand in &mut hands.hands {
@@ -317,6 +364,7 @@ pub fn park_idle_hands(hands: &mut Hands, flown: u32, dt: f32, cockpit_view: boo
 
 /// Sets `Hand::grab` from the hands' grab inputs (the VR backends, after reading the
 /// controllers): held, or toggled by a press (and let go when the grab took nothing).
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub fn update_grabs(hands: &mut Hands, config: &crate::hotas::InputConfig) {
     use crate::hotas::{VrHand, VrInput};
     for (hand, side) in hands.hands.iter_mut().zip([VrHand::Left, VrHand::Right]) {
@@ -345,9 +393,10 @@ pub struct HudGlass;
 /// Root of the cockpit model (child of the aircraft at the design eye point, scaled to life
 /// size: `AircraftSpec::cockpit_model_scale`), with the panel
 /// layout it was built with, whether it has its lamps (local lights option), whether its MFDs
-/// are the high-resolution ones and its model (another aircraft's may share the layout).
+/// are the high-resolution ones, its model (another aircraft's may share the layout) and
+/// whether its sky occlusion is baked (`Effects::cockpit_occlusion`).
 #[derive(Component)]
-pub struct CockpitRoot(pub layout::PanelStyle, pub bool, pub bool, pub &'static str);
+pub struct CockpitRoot(pub layout::PanelStyle, pub bool, pub bool, pub &'static str, pub bool);
 
 /// The air defence console's model (`tools/models/build_console.py`), the drone command center's
 /// (`tools/models/build_console_drone.py`).
@@ -417,6 +466,7 @@ fn respawn_on_style_change(
             || root.1 != settings.local_lights
             || root.2 != settings.hires_displays()
             || root.3 != stem
+            || root.4 != settings.effects.cockpit_occlusion
         {
             commands.entity(e).despawn();
         }
@@ -442,9 +492,18 @@ pub struct CockpitMaterials {
     pub flash: Handle<CockpitMaterial>,
     /// Frame around the control a VR fingertip touches.
     pub highlight: Handle<CockpitMaterial>,
+    /// The analog instruments' faces, needles, drums and flags (`instruments`), and their
+    /// cover glass.
+    pub inst_face: Handle<CockpitMaterial>,
+    pub inst_glass: Handle<CockpitMaterial>,
 }
 
-fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitMaterial>>) {
+fn setup_materials(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<CockpitMaterial>>,
+    server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+) {
     // Structure materials are always lit; the panel picture and labels follow the options.
     let mut m = |c: Color, rough: f32, metal: f32| {
         materials.add(cockpit_part(
@@ -484,6 +543,35 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
         fog_enabled: false,
         ..default()
     }));
+    // The instruments are made of paint and metal: always lit, glowing only at night.
+    let texture = instruments::InstrumentTexture::load(&server, &mut images);
+    let inst_face = materials.add(cockpit_part(
+        StandardMaterial {
+            base_color_texture: Some(texture.base.clone()),
+            emissive_texture: Some(texture.glow.clone()),
+            emissive: LinearRgba::BLACK,
+            perceptual_roughness: 0.7,
+            fog_enabled: false,
+            ..default()
+        },
+        ViewPart::Gauges,
+    ));
+    // Black and all but clear, unlit: lit, Bevy's even ambient light on a smooth surface
+    // veiled the dial grey. With `Effects::dial_glass` it catches the sun and the sky
+    // (`GlassKind::Dial`, in the glare shield's shade where that falls on it).
+    let mut glass = cockpit_part(
+        StandardMaterial {
+            base_color: Color::srgba(0.0, 0.0, 0.0, 0.04),
+            alpha_mode: AlphaMode::Premultiplied,
+            unlit: true,
+            fog_enabled: false,
+            ..default()
+        },
+        ViewPart::Gauges,
+    );
+    glass.extension.cover_glass = true;
+    let inst_glass = materials.add(glass);
+    commands.insert_resource(texture);
     commands.insert_resource(CockpitMaterials {
         panel_grey,
         panel_light,
@@ -498,6 +586,8 @@ fn setup_materials(mut commands: Commands, mut materials: ResMut<Assets<CockpitM
         hand,
         flash,
         highlight,
+        inst_face,
+        inst_glass,
     });
 }
 
@@ -543,6 +633,8 @@ fn sync_shading(
     bursts: Res<crate::flashes::Bursts>,
     warnings: Option<Res<crate::panel::Warnings>>,
     mfd: Option<Res<crate::mfd::MfdState>>,
+    mut share: ResMut<NightShare>,
+    (scene, tube): (Option<Res<SceneAircraft>>, Option<Res<crate::goggles::Tube>>),
 ) {
     // The F-14's FLIR picture black hot: its grey picture inverted.
     let invert = mfd.is_some_and(|m| m.black_hot && m.flir_on());
@@ -551,21 +643,32 @@ fn sync_shading(
     let full = settings.local_lights;
     let shadows = settings.shadows;
     // Night vision goggles: the cockpit in green too, and as well seen on a moonless night.
-    let nvg = hud.is_some_and(|h| h.nvg);
+    // With their tube (goggles.rs) only inside it (cockpit.wgsl `nvg_seen`): lit for the eye
+    // round it, the shader lifting the night inside.
+    let goggles = hud.is_some_and(|h| h.nvg);
+    let tube = goggles && tube.is_some_and(|t| t.0);
+    let nvg = goggles && !tube;
     // In 1/64 steps: a change re-uploads every cockpit material.
     let q = |v: f32| (v * 64.0).round() / 64.0;
     // A combat flash nearby lifts the darkness for a moment (in quarter steps: few re-uploads).
     let lift = (bursts.cockpit.min(1.0) * 4.0).round() / 4.0;
     let dark = if sky.on && !nvg { q(sky.dark * (1.0 - lift)) } else { 0.0 };
     // An air defence console's shelter has no windows: dark but for its screens and buttons.
-    let console = manning.is_some_and(|m| m.console());
+    let console = manning.as_ref().is_some_and(|m| m.console())
+        || scene.as_ref().is_some_and(|s| s.kind().is_none());
     let dark = if console && !nvg { SHELTER_DARK } else { dark };
-    let daylight = if nvg { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
+    let daylight = if goggles { q(lighting.daylight.clamp(0.0, 1.0)) } else { 0.0 };
     let night = |m: &CockpitMaterial| {
         Vec4::new(
             if m.extension.bright { 0.0 } else { dark },
-            // 2: with the goggles effect (stronger grain).
-            if nvg { 1.0 + settings.effects.nvg as u32 as f32 } else { 0.0 },
+            // 2: with the goggles effect (stronger grain); 3: only inside their tube.
+            if tube {
+                3.0
+            } else if nvg {
+                1.0 + settings.effects.nvg as u32 as f32
+            } else {
+                0.0
+            },
             // Pictures (the tracking camera) are lit by themselves: the goggles' daylight gain,
             // the night's would wash them out.
             if m.extension.bright { 1.0 } else { daylight },
@@ -576,7 +679,11 @@ fn sync_shading(
     // in 1/16 steps; the master caution's pulse while a warning is on.
     let flood = if settings.effects.cockpit_night && !console {
         let k = q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0));
-        let colour = if nvg { FLOOD_NVG } else { FLOOD_RED };
+        let colour = match shown_light(&settings, manning.as_deref(), scene.as_deref()) {
+            _ if nvg => FLOOD_NVG,
+            Some(l) => l.flood(),
+            None => FLOOD_RED,
+        };
         let caution = warnings.as_ref().is_some_and(|w| w.caution()) && k > 0.0;
         (colour * k).extend(caution as u32 as f32)
     } else {
@@ -590,17 +697,53 @@ fn sync_shading(
         Vec4::new(sharp as u32 as f32, mono, 0.0, 0.0)
     };
     let flood_of = |m: &CockpitMaterial| if m.extension.bright { Vec4::ZERO } else { flood };
+    // Self-lit screens dim as the daylight goes (with the night lighting).
+    let night_share = if settings.effects.cockpit_night && !console {
+        q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0))
+    } else {
+        0.0
+    };
+    share.set_if_neq(NightShare { night: night_share, nvg });
+    // The sky's light from above, the ground's from below.
+    let (sky, ground) = if settings.effects.cockpit_sky {
+        (lighting.cockpit_sky.extend(1.0), lighting.cockpit_ground.extend(0.0))
+    } else {
+        (Vec4::ZERO, Vec4::ZERO)
+    };
+    // The screens' and the instruments' glass catches the sun (with its shadows: the glare
+    // shield's shade).
+    let glass_of = |m: &CockpitMaterial| {
+        if !shadows {
+            return None;
+        }
+        match m.extension.screen {
+            Some(ScreenKind::Lcd) if settings.effects.screen_glare => Some(GlassKind::Lcd),
+            Some(ScreenKind::Tube) if settings.effects.screen_glare => Some(GlassKind::Tube),
+            // The 3D instruments' cover glass (`instruments`).
+            _ if m.extension.cover_glass && settings.effects.dial_glass => Some(GlassKind::Dial),
+            _ => None,
+        }
+    };
+    let glow_of = |m: &CockpitMaterial| {
+        let gain = m.extension.screen.map_or(1.0, |k| screen_gain(k, night_share, nvg));
+        let glass = glass_of(m).map_or(0.0, |g| g as u32 as f32);
+        Vec4::new(gain, glass, m.extension.glow_twin as u32 as f32, 0.0)
+    };
     let stale: Vec<_> = materials
         .iter()
         .filter(|(_, m)| {
             m.extension.unlit != m.base.unlit
                 || m.extension.full != full
                 || m.extension.shadows != shadows
+                || m.extension.glass != glass_of(m).is_some()
                 || m.extension.one_sample != settings.vr
                 || m.extension.night != night(m)
                 || m.extension.flood != flood_of(m)
                 || m.extension.retro != retro
                 || m.extension.sharp != sharp_of(m)
+                || m.extension.glow != glow_of(m)
+                || m.extension.sky != sky
+                || m.extension.ground != ground
         })
         .map(|(id, _)| id)
         .collect();
@@ -609,11 +752,77 @@ fn sync_shading(
             m.extension.unlit = m.base.unlit;
             m.extension.full = full;
             m.extension.shadows = shadows;
+            m.extension.glass = glass_of(&m).is_some();
             m.extension.one_sample = settings.vr;
             m.extension.night = night(&m);
             m.extension.flood = flood_of(&m);
             m.extension.retro = retro;
             m.extension.sharp = sharp_of(&m);
+            m.extension.glow = glow_of(&m);
+            m.extension.sky = sky;
+            m.extension.ground = ground;
+        }
+    }
+}
+
+/// How far the cockpit is in its night lighting (`sync_shading`): `night` 0 by day .. 1 at
+/// night (0 with the night lighting off and at an air defence console), the night vision
+/// goggles on.
+#[derive(Resource, Default, Clone, Copy, PartialEq)]
+pub(super) struct NightShare {
+    pub night: f32,
+    pub nvg: bool,
+}
+
+impl NightShare {
+    /// The annunciators', lamps' and lit readouts' brightness: their DIM setting at night.
+    pub fn lamp_gain(self) -> f32 {
+        screen_gain(ScreenKind::Lamp, self.night, self.nvg)
+    }
+}
+
+/// A self-lit screen's brightness at night (full by day), dimmed as pilots dim them so the
+/// night outside stays visible; dimmer still under the night vision goggles.
+fn screen_night(kind: ScreenKind, nvg: bool) -> f32 {
+    match (kind, nvg) {
+        (ScreenKind::Lcd, false) => 0.3,
+        (ScreenKind::Tube, false) => 0.45,
+        (ScreenKind::Lamp, false) => 0.4,
+        (ScreenKind::Lcd, true) => 0.15,
+        (ScreenKind::Tube, true) => 0.2,
+        (ScreenKind::Lamp, true) => 0.25,
+    }
+}
+
+/// A self-lit screen's brightness: full by day, `screen_night`'s at night (`night`: the night
+/// lighting's share, 0..1).
+fn screen_gain(kind: ScreenKind, night: f32, nvg: bool) -> f32 {
+    1.0 + (screen_night(kind, nvg) - 1.0) * night
+}
+
+/// The HUD's and the helmet display's brightness at night (a share of the day's).
+const HUD_NIGHT: f32 = 0.3;
+const HUD_NIGHT_NVG: f32 = 0.2;
+
+/// The HUD and the helmet display dim as the daylight goes, like the screens (in 1/16 steps:
+/// a change re-uploads the material).
+fn hud_brightness(
+    share: Res<NightShare>,
+    mut huds: ResMut<Assets<hud_glass::HudGlassMaterial>>,
+    mut hmds: ResMut<Assets<hud_glass::HmdMaterial>>,
+) {
+    let night = if share.nvg { HUD_NIGHT_NVG } else { HUD_NIGHT };
+    let y = 1.0 + (night - 1.0) * share.night;
+    let stale: Vec<_> = huds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
+    for id in stale {
+        if let Some(mut m) = huds.get_mut(id) {
+            m.style.y = y;
+        }
+    }
+    let stale: Vec<_> = hmds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
+    for id in stale {
+        if let Some(mut m) = hmds.get_mut(id) {
+            m.style.y = y;
         }
     }
 }
@@ -643,11 +852,92 @@ fn panel_light(
     }
 }
 
+/// The legends printed on the panels glow in the night lighting's colour as it gets dark (in
+/// 1/16 steps: a change re-uploads the material).
+fn legend_light(
+    settings: Res<Settings>,
+    manning: Option<Res<crate::station::Manning>>,
+    lighting: Res<crate::lighting::LightingState>,
+    legends: Query<&displays::Legend>,
+    mut materials: ResMut<Assets<CockpitMaterial>>,
+) {
+    let day = LinearRgba::gray(displays::LEGEND_GLOW);
+    let glow = match night_light(&settings, manning.as_deref()) {
+        Some(l) if settings.effects.cockpit_night => {
+            let k = q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0));
+            day.mix(&(l.ink() * displays::LEGEND_GLOW), k)
+        }
+        _ => day,
+    };
+    for l in &legends {
+        if materials.get(&l.0).is_some_and(|m| m.base.emissive != glow)
+            && let Some(mut m) = materials.get_mut(&l.0)
+        {
+            m.base.emissive = glow;
+        }
+    }
+}
+
 /// The cockpit's night flood light: full below this daylight's share of it, red (linear,
-/// added to what the surfaces reflect), and the blue-green the goggles tolerate.
+/// added to what the surfaces reflect), and the blue-green the goggles tolerate (cockpit.wgsl
+/// `NVG_FLOOD`: its brightness to them against the red's).
 const FLOOD_DUSK: f32 = 0.3;
 const FLOOD_RED: Vec3 = Vec3::new(0.15, 0.02, 0.01);
 const FLOOD_NVG: Vec3 = Vec3::new(0.004, 0.025, 0.018);
+/// NVIS green's flood (as bright to the eye as the red).
+const FLOOD_GREEN: Vec3 = Vec3::new(0.02, 0.058, 0.008);
+
+impl layout::NightLight {
+    /// The flood light's colour (linear, added to what the surfaces reflect).
+    pub fn flood(self) -> Vec3 {
+        match self {
+            Self::Red => FLOOD_RED,
+            Self::NvisGreen => FLOOD_GREEN,
+        }
+    }
+
+    /// The flood lamps' colour (linear).
+    pub fn lamp(self) -> Color {
+        match self {
+            Self::Red => Color::linear_rgb(1.0, 0.1, 0.05),
+            Self::NvisGreen => Color::linear_rgb(0.26, 1.0, 0.1),
+        }
+    }
+
+    /// The backlit instruments' ink at full brightness (linear).
+    pub fn ink(self) -> LinearRgba {
+        match self {
+            Self::Red => LinearRgba::rgb(1.0, 0.03, 0.015),
+            Self::NvisGreen => LinearRgba::rgb(0.26, 1.0, 0.1),
+        }
+    }
+}
+
+/// The night lighting's colour of the cockpit shown: a menu scene's own aircraft's
+/// (`SceneAircraft`), else the flight's (`night_light`).
+pub(super) fn shown_light(
+    settings: &Settings,
+    manning: Option<&crate::station::Manning>,
+    scene: Option<&SceneAircraft>,
+) -> Option<layout::NightLight> {
+    let Some(s) = scene else { return night_light(settings, manning) };
+    let kind = s.kind()?;
+    let crew = matches!(s.seat, scene::Seat::Crew(_));
+    let seat = Settings { aircraft: kind, gunner_cockpit: crew, ..settings.clone() };
+    Some(seat.cockpit().0.night_light())
+}
+
+/// The colour the cockpit is lit in at night; None at an air defence console (its room's own
+/// lamp).
+pub fn night_light(
+    settings: &Settings,
+    manning: Option<&crate::station::Manning>,
+) -> Option<layout::NightLight> {
+    if manning.is_some_and(|m| m.console()) {
+        return None;
+    }
+    Some(settings.cockpit().0.night_light())
+}
 
 /// In 1/16 steps: a change re-uploads every cockpit material.
 fn q16(v: f32) -> f32 {
@@ -678,6 +968,8 @@ fn cockpit_lamps(
     lighting: Res<crate::lighting::LightingState>,
     mut q: Query<&mut PointLight, With<CockpitLamp>>,
 ) {
+    // The aircraft's night lighting colour (a console's lamp keeps the model's).
+    let colour = night_light(&settings, manning.as_deref()).map(|l| l.lamp());
     // As bright as in the cockpit model's size, which brings them nearer.
     let k = choice(&settings, manning.as_deref()).3;
     // The air defence shelter's dome light: the closed shelter's only light, day or night.
@@ -689,6 +981,11 @@ fn cockpit_lamps(
     for mut l in &mut q {
         if l.intensity != lumens {
             l.intensity = lumens;
+        }
+        if let Some(c) = colour
+            && l.color != c
+        {
+            l.color = c;
         }
     }
 }
@@ -764,13 +1061,22 @@ fn spawn_cockpit(
     let (Ok(aircraft), Ok(head)) = (player.single(), head.single()) else { return };
     let (style, stem, eye, scale) = choice(&settings, manning.as_deref());
     let Some(file) = models.0.get(stem) else { return };
-    if !server.is_loaded_with_dependencies(file) {
+    let library = models.0.get(instruments::LIBRARY);
+    if !server.is_loaded_with_dependencies(file)
+        || library.is_some_and(|l| !server.is_loaded_with_dependencies(l))
+    {
         return;
     }
     let layout = layout::PanelLayout::for_style(style);
     let root = commands
         .spawn((
-            CockpitRoot(layout.style, settings.local_lights, settings.hires_displays(), stem),
+            CockpitRoot(
+                layout.style,
+                settings.local_lights,
+                settings.hires_displays(),
+                stem,
+                settings.effects.cockpit_occlusion,
+            ),
             Transform::from_translation(eye).with_scale(Vec3::splat(1.0 / scale)),
             Visibility::default(),
             // Only the eye cameras: the targeting pod's (an air defence console's EO camera on
@@ -799,6 +1105,8 @@ fn spawn_cockpit(
         &mut images,
     );
     spawner.tc_wide = tc_wide.map(|w| crate::trackcam::TrackCamImage(w.0.clone()));
+    spawner.occlusion = settings.effects.cockpit_occlusion;
+    spawner.library = library.cloned();
     spawner.spawn(&mut commands, &assets, file, root);
     *anchors = spawner.anchors;
     anchors.hud_glass_bottom = anchors.hud_glass_bottom.map(|p| p / scale);
@@ -934,7 +1242,7 @@ fn mouse_look(
     mut orbit: ResMut<Orbit>,
     mut actions: MessageReader<ActionEvent>,
     mut state: ResMut<ViewState>,
-    mut cursor: Query<&mut CursorOptions>,
+    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
     scroll: Res<bevy::input::mouse::AccumulatedMouseScroll>,
     controls: Res<crate::input::FlightControls>,
     time: Res<Time<Real>>,
@@ -1038,7 +1346,9 @@ fn initial_look(mut look: ResMut<HeadLook>, mut state: ResMut<ViewState>) {
     }
 }
 
-fn release_cursor(mut cursor: Query<&mut CursorOptions>) {
+fn release_cursor(
+    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
+) {
     // Only when held: setting it again asks winit, which can't on Android and logs that.
     if let Ok(mut c) = cursor.single_mut()
         && (c.grab_mode != CursorGrabMode::None || !c.visible)

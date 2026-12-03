@@ -31,6 +31,7 @@ mod effects;
 mod events;
 mod facilities;
 mod flow;
+mod frag;
 pub mod ground;
 pub mod missile_strikes;
 mod missions;
@@ -50,7 +51,8 @@ pub mod weather;
 use serde::{Deserialize, Serialize};
 use stealth_i18n::Text;
 
-/// A player's AI wingman's campaign tag: this plus his id (`stealth_sim::wingman::WING_TAG`).
+/// A player's AI wingman's campaign tag: this plus his id plus its slot × 0x100 (0-2:
+/// `stealth_sim::wingman::wing_tag`).
 pub const WING_TAG: u32 = 0xE5C1_0000;
 
 pub use ai_missions::{
@@ -62,6 +64,7 @@ pub use crew::{Crew, crew_scale};
 pub use deploy::{fast_track_cost, footprint, loads};
 pub use facilities::{Avoid, Facility, FacilityKind};
 pub use flow::{Due, Operation, WarEvent, divertible};
+pub use frag::{FRAG_KINDS, Frag, FragTarget};
 pub use munitions::{CargoRun, CargoState, Munition, Stock, spec as munition_spec};
 pub use protect::{HeloCover, HeloEscort};
 pub use quick::{QUICK_LEAD, QuickAttack, QuickFront};
@@ -266,6 +269,9 @@ pub enum Command {
     Select { offer: Option<u32>, base: ObjectId },
     /// Change the plan the player is on: its base (resets the route) and its route.
     Plan { offer: u32, base: ObjectId, route: Vec<RoutePoint> },
+    /// The plan's planner (the first of its crew) shares his aircraft and stores with the
+    /// others on it.
+    ShareLoadout { offer: u32, aircraft: Aircraft, realistic: bool, stores: Vec<Option<u8>> },
     /// Call in AI SEAD against the SAM sites of an offer's place.
     RequestSupport { offer: u32 },
     /// From an air defence console: a new stockpile for its unit (AAA index, where it stands,
@@ -293,6 +299,11 @@ pub enum Command {
     /// In the air: the aircraft goes on with player `to` (his gunner) as its pilot, the
     /// player's sortie ends as handed over.
     HandSortie { to: PlayerId },
+    /// Frag a mission of his own: its kind and the target picked on the map. It goes on the
+    /// board beside the campaign's offers.
+    Frag { kind: MissionKind, target: FragTarget },
+    /// Take back a frag of his (its id) nobody flies.
+    CancelFrag { id: u32 },
 }
 
 /// What the authority has to do or show.
@@ -609,6 +620,9 @@ impl CampaignState {
             Command::HandSortie { to } => self.hand_sortie(player, to),
             Command::Select { offer, base } => self.select(player, offer, base),
             Command::Plan { offer, base, route } => self.edit_plan(player, offer, base, route),
+            Command::ShareLoadout { offer, aircraft, realistic, stores } => {
+                self.share_loadout(player, offer, aircraft, realistic, stores)
+            }
             Command::RequestSupport { offer } => self.request_support(player, offer),
             Command::RequestResupply { aaa, x, y, kind } => {
                 self.request_resupply(Some(player), aaa, x, y, kind)
@@ -619,6 +633,8 @@ impl CampaignState {
             Command::DropCrate { id, leg, east, north, heading } => {
                 self.drop_crate(player, id, leg, east, north, heading)
             }
+            Command::Frag { kind, target } => self.frag(player, kind, target),
+            Command::CancelFrag { id } => self.cancel_frag(player, id),
         }
     }
 

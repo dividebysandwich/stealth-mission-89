@@ -941,7 +941,7 @@ fn shade_clouds(
     palette: Res<Palette>,
     lighting: Res<crate::lighting::LightingState>,
     settings: Res<crate::settings::Settings>,
-    hud: Option<Res<crate::hud::HudState>>,
+    (hud, tube): (Option<Res<crate::hud::HudState>>, Option<Res<crate::goggles::Tube>>),
     origin: Res<FloatingOrigin>,
     state: Res<WeatherState>,
     mut shading: ResMut<CloudShading>,
@@ -949,9 +949,14 @@ fn shade_clouds(
     sky: Res<crate::sky::Sky>,
     bursts: Res<crate::flashes::Bursts>,
 ) {
-    let nvg = hud.is_some_and(|h| h.nvg);
+    // With the goggles' tube (goggles.rs) the clouds are shaded as the goggles see them, unseen,
+    // and the composite shows them through the goggles inside the tube, in the night's light
+    // round it (`CloudShading::goggles`).
+    let tube = tube.is_some_and(|t| t.0);
+    let nvg = hud.is_some_and(|h| h.nvg) && !tube;
     // A night without moonlight blacks the clouds out too (but for the goggles).
-    let lit = if nvg || !sky.on { 1.0 } else { 1.0 - sky.dark };
+    let night_lit = if !sky.on { 1.0 } else { 1.0 - sky.dark };
+    let lit = if nvg || tube { 1.0 } else { night_lit };
     let tint = |c: Vec3| if nvg { nvg_color(c, lighting.daylight) } else { c };
     let flash_scale = 1.0 + (0.3 - 1.0) * lighting.daylight.clamp(0.0, 1.0);
     let (mut line_a, mut line_b) = state.bolt_light(origin.origin);
@@ -994,6 +999,16 @@ fn shade_clouds(
         fog: tint(linear(CLOUD_RAMP + 2) * lit).extend(state.whiteout),
         sun_color: tint(sun_color.max(moonlit_top) * (1.0 - 0.3 * state.gloom) * lit)
             .extend(warmth),
+        goggles: if tube {
+            Vec4::new(
+                crate::goggles::TUBE_R,
+                crate::goggles::TUBE_Y,
+                lighting.daylight.clamp(0.0, 1.0),
+                night_lit,
+            )
+        } else {
+            Vec4::ZERO
+        },
     };
     let q = settings.cloud_quality.level(settings.vr);
     let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
@@ -1055,7 +1070,7 @@ const LAYERED_STEPS: u32 = 64;
 const LAYERED_SCALE: u32 = 2;
 
 /// `--gl-vr`: the headset drawn by glvr, which has only the hull march.
-fn gl_vr() -> bool {
+pub(crate) fn gl_vr() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::args().any(|a| a == "--gl-vr"))
 }

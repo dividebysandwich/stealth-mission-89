@@ -136,9 +136,21 @@ fn vertex(v: Vertex) -> VertexOutput {
     return out;
 }
 
+// Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`): with their tube (light_info.z
+// 3) only inside its circle (goggles.rs `TUBE_Y`, `TUBE_R`), the tracking camera's picture
+// whole.
+fn nvg_seen(frag: vec2<f32>) -> bool {
+    let z = globals.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    let vp = view.viewport;
+    if (all(abs(vp.zw - globals.dots.zw) < vec2<f32>(0.5))) { return true; }
+    let d = (frag - vp.xy - vec2<f32>(0.5 * vp.z, 0.35 * vp.w)) / (0.35 * vp.w);
+    return dot(d, d) < 1.0;
+}
+
 // Night vision goggles (trail.wgsl).
 fn nvg(rgb: vec3<f32>, clip: vec4<f32>) -> vec3<f32> {
-    if (globals.light_info.z == 0.0) { return rgb; }
+    if (!nvg_seen(clip.xy)) { return rgb; }
     let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     let gain = mix(14.0, 2.5, clamp(globals.light_info.y, 0.0, 1.0));
     var v = sqrt(1.0 - exp(-lum * gain));
@@ -225,7 +237,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     // A dark night blacks out the aircraft (palette.wgsl `night_dark`, not in recon photos).
     let recon = all(abs(view.viewport.zw - globals.sky_night.zw) < vec2<f32>(0.5));
-    let dark = select(globals.sky_night.x, 0.0, recon) * AIRCRAFT_NIGHT;
+    // Lifted inside the goggles' tube (`nvg_seen`; their whole view has it 0).
+    let dark = select(globals.sky_night.x, 0.0, recon || (globals.light_info.z > 2.5 && nvg_seen(in.clip_position.xy))) * AIRCRAFT_NIGHT;
     rgb = rgb * (1.0 - dark);
 
     // Sun glint: a blade face reflects the sun to the eye where the blade runs across the half

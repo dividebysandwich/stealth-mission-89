@@ -178,17 +178,17 @@ section-support = Støtte
 support-none = Intet
     .facts =
         Du flyver alene
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        En AI-wingman i din flytype
+        1 til 3 AI-wingmen i din flytype
         Følger dine radioordrer
 support-sead = SEAD-pakke
     .facts =
         F-16'er letter før dig
         HARM mod SAM-stillingerne på din rute
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        En AI-wingman, og F-16'er foran dig
+        AI-wingmen, og F-16'er foran dig
         HARM mod SAM-stillingerne på din rute
 ff-title = Fri flyvning
 ff-summary = Ingen fjendtlige styrker nogen steder: kun venlige fly og enheder. Flyv hvorhen du vil.

@@ -180,7 +180,7 @@ support-none = 无
         单机飞行
 support-wingman = 僚机
     .facts =
-        与你同型的 AI 僚机
+        1 至 3 架与你同型的 AI 僚机
         听从你的无线电指令
 support-sead = SEAD 编队
     .facts =

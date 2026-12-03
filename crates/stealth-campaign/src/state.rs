@@ -629,6 +629,9 @@ pub struct MissionOffer {
     pub threat: i32,
     /// When it was posted.
     pub posted: f64,
+    /// The player who fragged it (`crate::Frag`), None: the campaign's own offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fragged_by: Option<PlayerId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -896,9 +899,25 @@ pub struct MissionPlan {
     pub base: ObjectId,
     /// Empty: the mission's own route from the base.
     pub route: Vec<RoutePoint>,
-    /// In the briefing.
+    /// In the briefing (the first: the plan's planner).
     pub crew: Vec<PlayerId>,
     pub flying: Vec<PlayerId>,
+    /// The flight's loadout as its planner last shared it (`Command::ShareLoadout`): the
+    /// briefings of the others on the plan take it over.
+    #[serde(default)]
+    pub loadout: Option<SharedLoadout>,
+}
+
+/// An aircraft and its stores, shared by a plan's planner with the rest of its crew.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedLoadout {
+    pub aircraft: Aircraft,
+    /// The real F-117A's loadout (an F-117A only).
+    pub realistic: bool,
+    /// The weapon type on each hardpoint (None: empty).
+    pub stores: Vec<Option<u8>>,
+    /// Counts the shares: a briefing takes each one over once.
+    pub serial: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1290,6 +1309,9 @@ pub struct CampaignState {
     pub ai_missions: Vec<crate::AiMission>,
     #[serde(default)]
     pub red_board: Vec<MissionOffer>,
+    /// The players' own missions (frags), on the board beside the campaign's offers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frags: Vec<crate::Frag>,
     /// When each side's last AI aircraft takes off (blue, red): the next one `AI_STAGGER`
     /// after it.
     #[serde(default)]
@@ -1370,6 +1392,16 @@ impl DefenceKind {
             DefenceKind::Gepard => Some("Gepard"),
             DefenceKind::Patriot => Some("Patriot"),
             DefenceKind::Nasams => Some("Nasams"),
+            _ => None,
+        }
+    }
+
+    /// The unit that stands in for it in the eras before it (the M163 for the Gepard, the I-Hawk
+    /// for the Patriot, `stealth_sim::era::Fielder`): its name among a roster's air defence.
+    pub fn stand_in_name(self) -> Option<&'static str> {
+        match self {
+            DefenceKind::Gepard => Some("M163"),
+            DefenceKind::Patriot => Some("Hawk"),
             _ => None,
         }
     }
@@ -1509,12 +1541,17 @@ pub struct SupplyRequest {
     pub by: Option<PlayerId>,
     pub posted: f64,
     pub state: SupplyState,
+    /// The unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 impl SupplyRequest {
     /// "Patriot battery near Wittstock".
     pub fn title(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
@@ -1563,6 +1600,9 @@ pub struct Deployment {
     /// Its unit in the simulation once it stands (an enemy Iskander site's parked TEL).
     #[serde(default)]
     pub unit: Option<u32>,
+    /// Its unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 /// Where a load of cargo for a new site is: in a crate beside the runway of its base, slung
@@ -1585,6 +1625,8 @@ impl Deployment {
     /// "Patriot site near Wittstock".
     pub fn title(&self) -> String {
         let what = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "M163 site",
+            DefenceKind::Patriot if self.stand_in => "Hawk site",
             DefenceKind::Gepard => "Gepard site",
             DefenceKind::Patriot => "Patriot site",
             DefenceKind::Drones => "Drone command center",
@@ -1599,6 +1641,8 @@ impl Deployment {
     /// "Gepard near Fulda" (translated).
     pub fn label(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
@@ -1957,6 +2001,7 @@ impl CampaignState {
             armour_short: [false; 2],
             ai_missions: Vec::new(),
             red_board: Vec::new(),
+            frags: Vec::new(),
             runway_at: [0.0; 2],
             stocks: Default::default(),
             production: [None; 2],

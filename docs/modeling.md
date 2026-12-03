@@ -782,6 +782,7 @@ comes from the model. The game binds behaviour by **material name** and **custom
 | `hud_glass` | The HUD combiner glass. The HUD is drawn on it, collimated. |
 | `atlas` | A lamp, readout, label or button face drawn live into the instrument atlas. Needs `atlas_face` (the face's key in `src/cockpit3d/layout.rs`, e.g. `Button(Auto, None)`) and `atlas_uv` ([u0, v0, u1, v1], the UV rectangle the face was mapped to, usually [0, 0, 1, 1]). |
 | `label_<TEXT>` | A side panel label showing TEXT. |
+| `inst_face`, `inst_glass` | An analog instrument's painted parts (face, needles, drums, flags: UVs into `assets/textures/instruments.png`) and its cover glass. Used by the instrument library only (see [Analog instruments](#analog-instruments)). |
 | anything else | Used as modelled (base colour, roughness, metallic, textures). |
 
 ### Pushable controls
@@ -854,6 +855,59 @@ change there.
 
 A new cockpit file is used once an `AircraftSpec` lists it in `cockpits`, and it is exported
 by `export.sh` once its name (`cockpit_*`) is added to the script's default list.
+
+### Analog instruments
+
+Every analog instrument is a 3D instrument from one shared library,
+`assets/models/instruments.glb`: the round needle instruments (altimeters, radar altimeters,
+airspeed and Mach, vertical velocity, angle of attack, G meter, clock, turn and slip, engine
+gauges, fuel quantity), the attitude indicators (a ball turning with the aircraft) and the
+HSI (a compass card), the tapes (the F-16-style angle of attack and vertical velocity drums,
+the A-6's and F-14's engine bars, the F-111's flat tapes on rollers), the F-14's pointer scales,
+the A-6's slip tube and the fuel quantity panels. Each is a case standing out of the panel, a
+bezel round a bore (round or rectangular), the face at the bottom of it, needles, cards,
+pointers and bars above the face, counter and tape drums and flags behind windows in the face,
+and a cover glass. A cockpit only places them **by reference**: an Empty with the custom
+properties
+
+| Property | Type | Meaning |
+|---|---|---|
+| `instrument` | string | The library model's name, e.g. `alt_aau34`, `asi_mach`, `eng_temp`. |
+| `atlas_face` | string | The dial's face key (`Item(Dial(Altimeter))`): which value drives it; `Screen(Adi)` or `Screen(Hsi)` in the attitude indicator's or the HSI's place. |
+
+Its local axes are a face's (the dial faces −Y, up the panel +Z), its origin the instrument's
+centre on the panel, and its scale makes the model's dial the face's size (a rectangular
+model's case the largest that fits the face's rectangle). The game spawns the library model's
+parts under it and moves them: their `part` property says how (`needle` turns about the face's
+normal, `drum` is a counter's digit drum, `tape` a tape drum turning to its scale, `flag`
+slides out of sight, `slider` slides up the face, `bar` rises from its foot, `belt` is a flat
+tape's run between its rollers whose picture slides along its strip, `ball` turns with the
+aircraft's attitude) and `role` what they show. The generated cockpits do this for every
+layout face with an `instrument`, and for the layout's `screen_instruments` (the attitude
+indicator and the HSI where they are library instruments, in place of the `adi` and `hsi`
+screens) (`tools/models/instrument_ref.py`, which also shrinks a round instrument where its
+neighbours leave too little room for its case); a hand-made cockpit can place one the same way,
+and can place a second copy of a face (a copilot's instruments).
+
+Which real instrument each aircraft carries is `model_for` in
+`src/cockpit3d/instruments.rs`. The library is built from `tools/models/instrument_spec.py`
+(each instrument's scales, figures, windows and needle shapes, in units of the dial's radius):
+
+1. `python3 tools/models/instrument_faces.py` paints the faces, drum digit strips and flags into
+   `assets/textures/instruments.png` with the Barlow Semi Condensed font
+   (`assets-src/fonts/barlow`, SIL OFL). Its alpha is how much of each colour glows when the
+   instrument lighting is on at night.
+2. `blender -b --factory-startup --python tools/models/build_instruments.py --
+   assets-src/blend/instruments.blend` builds the models; each needle carries its scale (its
+   angle at values) as a property, so the scale lives in the spec only.
+3. `tools/models/export.sh instruments` exports them (without the texture: the game loads the
+   PNG itself and makes its mipmaps).
+
+A new instrument: add it to `MODELS` (and `DIALS` for a scale dial) in the spec, rebuild the
+texture and the library, map its dial in `model_for`, then `UPDATE_LAYOUT=1 cargo test --lib
+layout_files` and rebuild the cockpits. The classic F-117A panel keeps its flat picture; the
+F-117A's engine counters, and the screens that are displays (the F-22A's, the transports', the
+Tornado pilot's and the RAH-66's attitude displays) stay drawn.
 
 ---
 

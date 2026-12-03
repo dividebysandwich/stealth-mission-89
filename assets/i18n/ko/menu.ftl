@@ -180,7 +180,7 @@ support-none = 없음
         단독 비행
 support-wingman = 윙맨
     .facts =
-        같은 기종의 AI 윙맨
+        같은 기종의 AI 윙맨 1~3기
         무전 지시를 따름
 support-sead = SEAD 편대
     .facts =

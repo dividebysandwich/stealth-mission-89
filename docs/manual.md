@@ -1971,7 +1971,7 @@ back a page; on the first page they close the menu.
 
 Changes apply at once and are saved as the defaults for the next flight.
 
-## 4.7a Your wingman and the radio menu
+## 4.7a Your wingman, the AWACS and the radio menu
 
 Switch **WINGMAN** on (the loadout window's footer for single missions and the career, the
 LOADOUT step of a campaign briefing) and an AI wingman flies the mission with you: the same
@@ -1989,7 +1989,12 @@ in a hover. It catches up even when you fly faster than the AI's helicopters usu
 on enemy aircraft only with Stingers, and only those that come within about 4 km. *Engage my
 target* sends it after the vehicle or point your targeting pod marks.
 
-Press **\\** for the radio menu (beside the HUD, in the headset too), then a number:
+Press **\\** for the radio menu (beside the HUD, in the headset too), then the station to call:
+**1** your wingmen (while one flies with you or is on his way), **2** the AWACS, **3** the
+controllers (ATC, while their radio is on). Then a number makes the call. **\\** again closes the
+menu.
+
+The wingmen's calls:
 
 | Key | Call | What it does |
 |---|---|---|
@@ -2002,6 +2007,23 @@ Press **\\** for the radio menu (beside the HUD, in the headset too), then a num
 
 It answers over the radio: *Copy*, *Engaging*, or why it can't (no target, no HARM, Winchester).
 If you land or eject it goes home.
+
+The AWACS (*Magic*; *Disco*, the EC-121, in an era before the AWACS) sees every enemy aircraft
+in the air within 150 miles of you:
+
+| Key | Call | What it answers |
+|---|---|---|
+| 1 | Request picture | How many groups of enemy aircraft there are (aircraft within 5 miles of each other are one group) and the nearest three: bearing and range from you, altitude (*angels* in thousands of feet, *low* under 1000 ft), and aspect (*hot*: coming at you, *flank*, *beam*, *cold*: going away) |
+| 2 | Bogey dope | The same for the nearest group |
+| 3 | Request reinforcements | Turns up to two friendly fighters already in the air within about 100 miles toward you. In a single mission without any, a pair takes off from the friendly field nearest you (twice a mission). They stay with you and fight the enemy aircraft that come near you. *Help is already on the way* while some are |
+| 4 | Nearest friendly base | The nearest friendly field or carrier still open: its bearing and range |
+
+The controllers:
+
+| Key | Call | What it answers |
+|---|---|---|
+| 1 | Request approach | Within about 30 miles of the nearest field the recovery (chapter 7.9) starts at once; farther out approach gives you a heading and the range, and takes you on when you get there |
+| 2 | Request weather | The tower's wind, visibility, ceiling and whether the field is VFR or IFR |
 
 ## 4.8 The kneeboard
 
@@ -2950,6 +2972,9 @@ in coop the last number is yours).
 - **Diversions.** If your field has been bombed shut or lost, approach sends you to the nearest
   open one, with a heading and the distance, and moves your landing waypoint there.
 
+You can also call the controllers yourself from the radio menu (chapter 4.7a): *Request approach*
+and *Request weather*.
+
 The AI aircraft don't listen to the tower; it only works you around them. Air traffic control can
 be switched off under *Air traffic control* in the options and the in-flight menu's GAME page.
 
@@ -3274,6 +3299,38 @@ airfield or carrier, bombed or not) with its distance, and the aircraft and stor
 sends two friendly strike aircraft against one of the place's SAM sites a minute later (15 materiel and
 two fighters; one request per place at a time); their kills count for your SEAD. **ACCEPT MISSION** opens
 the briefing.
+
+### Fragging your own missions
+
+The board posts SEAD only for the three front places, and it drops SEAD first when it is full. To get a
+mission that the board does not give, frag it yourself, as with "add package" in the classic campaign
+planners.
+
+1. Open **MISSIONS** and click **FRAG MISSION**.
+2. Select the kind of mission: SEAD, STRIKE, INTERDICT, CAS, RECON, ANTI-SHIP or CAP.
+3. Click the target on the map. The map rings the targets that you can select.
+4. Click **FRAG** in the action bar.
+
+| Kind | Target |
+|---|---|
+| **SEAD** | 1 to 4 enemy SAM sites or radars, all within 30 km of the first. You can only select a site that a friendly aircraft detected, or one at a place with fresh recon. Deep sites and sites without a place are permitted. |
+| **STRIKE** | An enemy airfield. |
+| **INTERDICT** | An enemy city. |
+| **CAS** | An enemy place with guns. |
+| **RECON** | An enemy place. |
+| **ANTI-SHIP** | An enemy ship. |
+| **CAP** | Any point. |
+
+The target must be within 350 km of a friendly base. Each player can have 2 open frags. The frag goes on
+the board with the tag *Fragged by* and your name. The **FRAGS** filter shows only the frags. A frag is
+not one of the twelve offers, and the board never removes it to make room. When the board has an offer
+for the same target, the frag replaces it.
+
+A frag is flown like any other offer, by you, by other players or by the AI. When nobody takes it, the AI
+flies it once, before the board's own offers. Points and packages are the same as for board offers. The
+frag closes when its target is destroyed or captured, or for RECON, when new photos come in. When
+nobody flies or briefs a frag for 30 minutes, it expires. **CANCEL FRAG** removes a frag of yours that
+nobody flies.
 
 ## 9.5 Flying a sortie
 

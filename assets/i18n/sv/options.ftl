@@ -130,6 +130,9 @@ options-scenery-distance = Landskapsavstånd
     .facts = Avlägsna orter: 7–30 km; åkrar: 24–30 km. Trädens avstånd är oförändrade. Automatisk VR-detaljnivå kan förkorta landskapsavstånden.
 options-city-light-distance = Avstånd för stadsljus
     .facts = Gatlyktor, fönster och varningsljus på byggnader, oberoende av landskapsavståndet. Vädret kan begränsa sikten.
+options-render-scale = Renderingsskala
+    .facts = Ritar 3D-vyn i lägre upplösning och sträcker ut den till fönstret: snabbare på svaga grafikkort och skärmar med hög upplösning, lite suddigare. Menyerna förblir skarpa. Inte i VR.
+options-render-scale-forced = Full upplösning medan Pixelize (Retro) är på
 options-cloud-quality = Moln
 cloud-quality-auto = Auto
     .facts = Låg i VR, hög på skärmen
@@ -181,6 +184,9 @@ options-keys-joystick = TANGENTER OCH JOYSTICK
     .facts =
         Koppla tangenter, joystick- och HOTAS-axlar och knappar
         Sparas till nästa flygningar
+options-mfd-panels = MFD-PANELER
+    .facts =
+        Dina egna MFD:er: skärmar som visar cockpitens displayer, och deras knappar
 options-section-head-tracking = Huvud-/ögonspårning
 options-head-tracking = Huvud-/ögonspårning
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Nattbelysning i cockpit
     .facts =
         Ett svagt rött ljus i cockpit efter mörkrets inbrott (blågrönt under kikaren)
         Master caution pulserar bärnstensfärgat över panelen så länge en varning är aktiv
+effect-cockpit-sky = Himmelsljus i cockpit
+    .facts =
+        Himlen lyser upp cockpit ovanifrån och marken underifrån, inte jämnt
+        Svängar och roll ändrar vilka ytor som fångar ljuset
+effect-cockpit-occlusion = Omgivningsocklusion i cockpit
+    .facts =
+        Skuggar cockpit där dess egna delar skymmer himlen: fotutrymmet, under bländskyddet
+        Beräknas när cockpit laddas
+effect-screen-glare = Solljus på skärmarna
+    .facts =
+        Solen och himlen speglas i skärmarnas glas och bleker bilden
+        I skuggan under bländskyddet förblir de klara
+effect-dial-glass = Instrumentglas
+    .facts =
+        Solen glimmar och himlen speglas i instrumentens täckglas
+        Inte i bländskyddets skugga
 effect-nvg = Nattkikare
     .facts =
         Starka ljus sväller till ljushalos, bilden blir kornigare i mörker
@@ -229,6 +251,10 @@ effect-city-lights = Stadsljus
     .facts =
         Moderna shaders: städer glittrar om natten med mjuka ljus, tätast i centrum
         Höga byggnader visar tända fönster
+effect-world-light = Världsbelysning
+    .facts =
+        Moderna shaders: solen lyser upp världen i sin egen färg, himlen och marken fyller ut skuggorna
+        Flygplanens lack glänser och speglar himlen, diset lyser mot solen
 effect-glass = Speglingar i glas
     .facts =
         Moderna shaders: glas speglar himlen
@@ -331,6 +357,10 @@ options-tracking-mouse = Musblick vid tracking
     .facts =
         På: höger musknapp vrider och zoomar fortfarande cockpitvyn
         Av: medan trackern sänder gör höger musknapp ingenting i cockpiten
+options-tracking-level = Vågrät blick vid tracking
+    .facts =
+        På: medan trackern sänder ser cockpitvyn framåt vågrätt mot horisonten
+        Av: vyn framåt förblir nedåtlutad mot instrumentpanelen
 options-atc = Flygledning
     .facts =
         Radioanrop från tornet, inflygningen och GCA på de vänliga flygfälten
@@ -354,3 +384,5 @@ effect-sharp-gauges = Utan MFD:er, instrument och Kneeboard
     .facts =
         Pixelering: MFD:erna, den konstgjorda horisonten, instrumenten, lamporna, avläsningarna, etiketterna och Kneeboard ritas skarpt
 options-needs-pixelize = Kräver Pixelering
+options-needs-cockpit-lighting = Kräver Skuggor eller Punktljus
+options-needs-shadows = Kräver Skuggor

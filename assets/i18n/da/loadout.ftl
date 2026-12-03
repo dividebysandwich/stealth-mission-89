@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Din egen bevæbning: den kommer igen på de næste missioner af denne slags med dette fly. { loadout-briefed } giver missionens tilbage.
 loadout-clear = RYD
     .facts = Alle våbenpunkter tomme
+loadout-sync = SYNK FORMATION
+    .facts = De andre på denne mission, der stadig er i briefingen, får dette fly og denne bevæbning
+loadout-synced = Fly og bevæbning fra { $name }, missionens planlægger
 loadout-done = OK
 loadout-no-hardpoints = Ingen våbenpunkter
 loadout-no-stores = Dette fly bærer ingen last
@@ -272,5 +275,5 @@ weapon-role-39 = Luft-til-luft, semiaktiv radarmålsøgning, mellemlang rækkevi
 employment-39 =
     Rækkevidde: 1-31 km, længere forfra
     Hold radarens enkeltmålsfølgning, til den rammer
-loadout-wingman = WINGMAN
-    .facts = En AI-wingman i samme fly med samme bevæbning slutter sig til dig i luften; radiomenuen (\) giver den ordrer
+loadout-wingmen = WINGMEN
+    .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer

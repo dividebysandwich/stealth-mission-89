@@ -140,12 +140,17 @@ pub struct Combat {
     pub ground_shots: Vec<GroundShotFx>,
     /// The CBU-105s' events this frame (drawn by `sfw`).
     pub sfw_fx: Vec<SimEvent>,
+    /// Sounds made somewhere this frame: id, priority, where (Bevy world); heard when the
+    /// sound gets to the ear (`sound::sounds_from_afar`).
+    pub sounds_at: Vec<(u8, u8, bevy::math::DVec3)>,
     /// The JP233s' submunitions going off this frame (drawn by `jp233`).
     pub jp233_fx: Vec<SimEvent>,
     /// The rockets' launches and bursts this frame (drawn by `rockets`).
     pub rocket_fx: Vec<SimEvent>,
     /// The AI wingman's answers this frame (`radio_menu` says them).
     pub wing_replies: Vec<stealth_sim::wingman::WingReply>,
+    /// The AWACS's answers to calls for help (`radio_menu`).
+    pub awacs_replies: Vec<stealth_sim::awacs::ReinforceReply>,
     /// The AC-130s' guns firing and their shells landing this frame (drawn by `side_guns`).
     pub side_gun_fx: Vec<SimEvent>,
     /// The submarine hunt's splashes this frame (`asw::effects`).
@@ -468,11 +473,11 @@ fn start_combat(
     let start_loadout = (loadout.stations(), loadout.first_choice(m));
     sim.set_loadout(&start_loadout.0);
     sim.select_bay(start_loadout.1);
-    // An AI wingman of the same aircraft and stores (a campaign's comes with its sortie).
-    if settings.wingman && campaign.is_none() {
+    // AI wingmen of the same aircraft and stores (a campaign's come with its sortie).
+    if settings.wingmen > 0 && campaign.is_none() {
         let spec = stealth_host::glue::ai_spec(crate::campaign::airframe_of(settings.aircraft));
         let me = sim.active_pilot();
-        sim.request_wingman(me, spec);
+        sim.request_wingmen(me, spec, settings.wingmen);
     }
     // Test aid (`--damage bits,hits`): start damaged (bits as in `stealth_sim::dmg`, 0x20 fire).
     let args: Vec<String> = std::env::args().collect();
@@ -545,9 +550,11 @@ fn start_combat(
         round_impacts: Vec::new(),
         ground_shots: Vec::new(),
         sfw_fx: Vec::new(),
+        sounds_at: Vec::new(),
         jp233_fx: Vec::new(),
         rocket_fx: Vec::new(),
         wing_replies: Vec::new(),
+        awacs_replies: Vec::new(),
         side_gun_fx: Vec::new(),
         asw_fx: Vec::new(),
         signal_flares: Vec::new(),
@@ -1191,6 +1198,7 @@ pub const BURN_THROUGH_PCT: i32 = 35;
 fn log_event(data: &SimData, e: &SimEvent, t: f32) {
     match e {
         SimEvent::Sound { .. }
+        | SimEvent::SoundAt { .. }
         | SimEvent::Rwr(_)
         | SimEvent::Log(_)
         | SimEvent::CancelTimeAccel
@@ -2983,6 +2991,10 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::Sound { id, priority } => {
             fx.sounds.write(crate::sound::PlaySound { id, priority });
         }
+        SimEvent::SoundAt { id, priority, wx, wy, alt } => {
+            let at = crate::sim_render::map_point(wx as f64 / 32.0, wy as f64 / 32.0, alt as f64);
+            combat.sounds_at.push((id, priority, at));
+        }
         SimEvent::Rwr(tone) => {
             fx.sounds
                 .write(crate::sound::PlaySound { id: crate::sound::rwr_id(tone), priority: 1 });
@@ -3048,6 +3060,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         // A rocket off its pod or its warhead going off: drawn by `rockets`; a kill burns.
         SimEvent::RocketFired { .. } => combat.rocket_fx.push(e),
         SimEvent::WingReply { reply } => combat.wing_replies.push(reply),
+        SimEvent::AwacsReply { reply } => combat.awacs_replies.push(reply),
         SimEvent::RocketBurst { at, kill, .. } => {
             if kill {
                 let fine = 32 * stealth_sim::ROUND_FINE;

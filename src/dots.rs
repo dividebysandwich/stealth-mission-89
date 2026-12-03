@@ -16,7 +16,9 @@ use bevy::mesh::{Indices, MeshTag, MeshVertexAttribute, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::VertexFormat;
 
-use crate::palette_material::{FLAG_DOT, FLAG_GLOW, FLAG_NIGHT_DIM, PaletteMaterial, TAG_DOT};
+use crate::palette_material::{
+    FLAG_DOT, FLAG_DOT_DEPTH, FLAG_GLOW, FLAG_NIGHT_DIM, LEVEL_AIRCRAFT, PaletteMaterial, TAG_DOT,
+};
 
 pub struct DotsPlugin;
 
@@ -136,8 +138,9 @@ pub fn dot_batch(points: &[Vec3]) -> Mesh {
 /// the reverse.
 #[derive(Resource, Default)]
 struct DotMaterials {
-    /// By source and whether glowing (`Glow`).
-    twins: HashMap<(AssetId<PaletteMaterial>, bool), Handle<PaletteMaterial>>,
+    /// By source, whether glowing (`Glow`) and whether an aircraft's (`FLAG_DOT_DEPTH` while
+    /// the water mirrors the picture).
+    twins: HashMap<(AssetId<PaletteMaterial>, bool, bool), Handle<PaletteMaterial>>,
     sources: HashMap<AssetId<PaletteMaterial>, AssetId<PaletteMaterial>>,
 }
 
@@ -145,6 +148,7 @@ struct DotMaterials {
 /// PAPI's assign ordinary line materials), and keeps the variants' colours in step.
 #[allow(clippy::type_complexity)]
 fn dot_materials(
+    settings: Option<Res<crate::settings::Settings>>,
     mut dots: ResMut<DotMaterials>,
     mut materials: ResMut<Assets<PaletteMaterial>>,
     mut q: Query<
@@ -152,12 +156,18 @@ fn dot_materials(
         Changed<MeshMaterial3d<PaletteMaterial>>,
     >,
 ) {
+    // An aircraft's lights write their depth while the water mirrors the picture (it shows
+    // what is behind them otherwise); not always: depth written by tens of thousands of dots
+    // hangs the Steam Frame's GPU (there are few aircraft lights, but the mirror is off there).
+    let mirror = settings.is_some_and(|s| crate::water_ssr::active(&s));
+    let depth = |aircraft: bool| if aircraft && mirror { FLAG_DOT_DEPTH } else { 0 };
     for (tag, mut material, glow) in &mut q {
         let source = material.0.id();
         if tag.0 & TAG_DOT == 0 || dots.sources.contains_key(&source) {
             continue;
         }
-        let twin = match dots.twins.get(&(source, glow)) {
+        let aircraft = tag.0 & 7 == LEVEL_AIRCRAFT;
+        let twin = match dots.twins.get(&(source, glow, aircraft)) {
             Some(h) => h.clone(),
             None => {
                 let Some(m) = materials.get(source) else { continue };
@@ -167,8 +177,9 @@ fn dot_materials(
                 if glow {
                     m.params.flags |= FLAG_GLOW;
                 }
+                m.params.flags |= depth(aircraft);
                 let h = materials.add(m);
-                dots.twins.insert((source, glow), h.clone());
+                dots.twins.insert((source, glow, aircraft), h.clone());
                 dots.sources.insert(h.id(), source);
                 h
             }
@@ -178,14 +189,16 @@ fn dot_materials(
     // A source gone (a new theater's palette, the old one's materials freed): its twin goes
     // too, else they'd pile up with each palette (and keep its globals buffer).
     let DotMaterials { twins, sources } = &mut *dots;
-    twins.retain(|(source, _), _| materials.contains(*source));
+    twins.retain(|(source, _, _), _| materials.contains(*source));
     sources.retain(|_, source| materials.contains(*source));
-    for ((source, _), twin) in &dots.twins {
+    for ((source, _, aircraft), twin) in &dots.twins {
         let Some(word) = materials.get(*source).map(|m| m.params.word) else { continue };
+        let flags = |f: u32| f & !FLAG_DOT_DEPTH | depth(*aircraft);
         if let Some(mut m) = materials.get_mut(twin)
-            && m.params.word != word
+            && (m.params.word != word || m.params.flags != flags(m.params.flags))
         {
             m.params.word = word;
+            m.params.flags = flags(m.params.flags);
         }
     }
 }

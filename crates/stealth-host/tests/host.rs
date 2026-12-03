@@ -1134,9 +1134,9 @@ fn a_wingman_draws_its_stores_from_the_base() {
     };
     let before = host.state.available(o.base, stealth_campaign::Munition::Aim120);
     host.take_mission(&mut sim, p, o.id, None, Aircraft::F16, Some(stores)).unwrap();
-    host.take_wingman(&mut sim, p, Aircraft::F16).unwrap();
+    host.take_wingmen(&mut sim, p, Aircraft::F16, 2).unwrap();
     let after = host.state.available(o.base, stealth_campaign::Munition::Aim120);
-    assert_eq!(before - after, 4, "his two and the wingman's two");
+    assert_eq!(before - after, 6, "his two and the wingmen's two each");
     assert!(sim.wingman_pending(p.0));
 }
 

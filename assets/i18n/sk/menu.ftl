@@ -178,17 +178,17 @@ section-support = Podpora
 support-none = Žiadna
     .facts =
         Letíte sami
-support-wingman = Wingman
+support-wingman = Wingmani
     .facts =
-        AI wingman vo vašom type lietadla
-        Plní vaše rádiové rozkazy
+        1 až 3 AI wingmani vo vašom type lietadla
+        Plnia vaše rádiové rozkazy
 support-sead = Balík SEAD
     .facts =
         F-16 štartujú pred vami
         HARMy na stanovištia SAM na vašej trase
-support-both = Wingman + SEAD
+support-both = Wingmani + SEAD
     .facts =
-        AI wingman a F-16 pred vami
+        AI wingmani a F-16 pred vami
         HARMy na stanovištia SAM na vašej trase
 ff-title = Voľný let
 ff-summary = Nikde žiadne nepriateľské sily: len spojenecké lietadlá a jednotky. Leťte, kam chcete.

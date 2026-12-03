@@ -178,17 +178,17 @@ section-support = Supporto
 support-none = Nessuna
     .facts =
         Voli da solo
-support-wingman = Gregario
+support-wingman = Gregari
     .facts =
-        Un gregario IA sul tuo tipo di aereo
-        Esegue i tuoi ordini radio
+        Da 1 a 3 gregari IA sul tuo tipo di aereo
+        Eseguono i tuoi ordini radio
 support-sead = Pacchetto SEAD
     .facts =
         Gli F-16 decollano prima di te
         HARM contro i siti SAM sulla tua rotta
-support-both = Gregario + SEAD
+support-both = Gregari + SEAD
     .facts =
-        Un gregario IA, e F-16 davanti a te
+        Gregari IA, e F-16 davanti a te
         HARM contro i siti SAM sulla tua rotta
 ff-title = Volo libero
 ff-summary = Nessuna forza nemica da nessuna parte: solo aerei e unità amici. Vola dove vuoi.

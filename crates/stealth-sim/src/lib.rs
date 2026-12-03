@@ -1,6 +1,7 @@
 pub mod aaa;
 pub mod ai_loadout;
 pub mod asw;
+pub mod awacs;
 pub mod ballistics;
 pub mod campaign;
 mod cannon;
@@ -315,6 +316,12 @@ pub struct Sim {
     /// The wingmen's answers given between steps (pilot, answer), handed over with the next.
     #[serde(skip)]
     pub(crate) wing_replies: Vec<(u8, wingman::WingReply)>,
+    /// The AWACS's answers to calls for help between steps (pilot, answer).
+    #[serde(skip)]
+    pub(crate) awacs_replies: Vec<(u8, awacs::ReinforceReply)>,
+    /// Fighters scrambled for each pilot's calls for help in a single mission ([`awacs`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) scrambles: Vec<u8>,
     /// The TELs on their way to their firing points ([`strike_missiles`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) launchers: Vec<strike_missiles::Launcher>,
@@ -720,6 +727,8 @@ impl Sim {
             pending_wing: Vec::new(),
             wing_paths: Vec::new(),
             wing_replies: Vec::new(),
+            awacs_replies: Vec::new(),
+            scrambles: Vec::new(),
             launchers: Vec::new(),
             drones: m.drones.as_ref().map(|d| drones::Drones {
                 defend: d.defend,
@@ -906,6 +915,12 @@ impl Sim {
         self.emit(SimEvent::Sound { id, priority });
     }
 
+    /// A sound made at world point (wx, wy) (map << 5, y growing south), `alt` altitude units
+    /// up.
+    pub(crate) fn sound_at(&mut self, id: u8, priority: u8, (wx, wy, alt): (i32, i32, i32)) {
+        self.emit(SimEvent::SoundAt { id, priority, wx, wy, alt });
+    }
+
     /// Append an event to the debrief log.
     pub(crate) fn log_event(&mut self, kind: i32, arg: i32) {
         let e = LogEvent {
@@ -1069,6 +1084,11 @@ impl Sim {
             self.event_pilot.push(pilot);
             self.event_credit.push(None);
         }
+        for (pilot, reply) in std::mem::take(&mut self.awacs_replies) {
+            self.events.push(SimEvent::AwacsReply { reply });
+            self.event_pilot.push(pilot);
+            self.event_credit.push(None);
+        }
         if self.halted() {
             return Vec::new();
         }
@@ -1220,7 +1240,12 @@ impl Sim {
         if !self.mirror && self.crews().iter().any(|c| c.gunner.is_some()) {
             let shared: Vec<PilotEvent> = out
                 .iter()
-                .filter(|e| matches!(e.event, SimEvent::Sound { .. } | SimEvent::Rwr(_)))
+                .filter(|e| {
+                    matches!(
+                        e.event,
+                        SimEvent::Sound { .. } | SimEvent::SoundAt { .. } | SimEvent::Rwr(_)
+                    )
+                })
                 .filter(|e| !self.pilot_ref(e.pilot as usize).seahawk)
                 .filter_map(|e| {
                     let g = self.gunner_of(e.pilot).filter(|&g| g != e.pilot)?;

@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Il tuo armamento: torna nelle prossime missioni di questo tipo con questo aereo. { loadout-briefed } ripristina quello della missione.
 loadout-clear = SVUOTARE
     .facts = Tutti i punti di aggancio vuoti
+loadout-sync = SINCRONIZZA VOLO
+    .facts = Gli altri di questa missione ancora al briefing ricevono questo velivolo e questo armamento
+loadout-synced = Velivolo e armamento da { $name }, il pianificatore della missione
 loadout-done = FATTO
 loadout-no-hardpoints = Nessun punto di aggancio
 loadout-no-stores = Questo velivolo non trasporta carichi
@@ -272,5 +275,5 @@ weapon-role-39 = Aria-aria, guida radar semiattiva, medio raggio
 employment-39 =
     Portata: 1-31 km, di più frontalmente
     Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
-loadout-wingman = GREGARIO
-    .facts = Un gregario IA sullo stesso aereo con lo stesso armamento ti raggiunge in volo; il menu radio (\) gli dà gli ordini
+loadout-wingmen = GREGARI
+    .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini

@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Persenjataan Anda sendiri: akan kembali pada misi berikutnya jenis ini dengan pesawat ini. { loadout-briefed } mengembalikan milik misi.
 loadout-clear = KOSONGKAN
     .facts = Semua hardpoint kosong
+loadout-sync = SINKRONKAN FLIGHT
+    .facts = Yang lain di misi ini yang masih di briefing mendapat pesawat ini dan persenjataan ini
+loadout-synced = Pesawat dan persenjataan dari { $name }, perencana misi
 loadout-done = SELESAI
 loadout-no-hardpoints = Tidak ada hardpoint
 loadout-no-stores = Pesawat ini tidak membawa persenjataan
@@ -272,5 +275,5 @@ weapon-role-39 = Udara-ke-udara, pemandu radar semi-aktif, jarak menengah
 employment-39 =
     Jangkauan: 1-31 km, lebih jauh dari depan
     Pertahankan pelacakan sasaran tunggal radar sampai kena
-loadout-wingman = WINGMAN
-    .facts = Wingman AI dengan pesawat dan persenjataan yang sama bergabung di udara; menu radio (\) memberinya perintah
+loadout-wingmen = WINGMAN
+    .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah

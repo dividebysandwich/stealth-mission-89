@@ -130,6 +130,9 @@ options-scenery-distance = Distance du décor
     .facts = Villes lointaines : 7–30 km ; champs : 24–30 km. Les distances des arbres restent inchangées. Le détail automatique en VR peut réduire les distances du décor.
 options-city-light-distance = Distance des lumières urbaines
     .facts = Lampadaires, fenêtres et balises des bâtiments, indépendamment de la distance du décor. La météo peut limiter la visibilité.
+options-render-scale = Échelle de rendu
+    .facts = Dessine la vue 3D à une résolution plus basse et l'étire à la fenêtre : plus rapide sur les cartes graphiques lentes et les écrans haute résolution, un peu plus flou. Les menus restent nets. Pas en RV.
+options-render-scale-forced = Pleine résolution tant que Pixelize (Rétro) est activé
 options-cloud-quality = Nuages
 cloud-quality-auto = Auto
     .facts = Faible en VR, élevée à l'écran
@@ -181,6 +184,9 @@ options-keys-joystick = TOUCHES ET JOYSTICK
     .facts =
         Affecter les touches, les axes et les boutons du joystick et du HOTAS
         Enregistré pour les prochains vols
+options-mfd-panels = PANNEAUX MFD
+    .facts =
+        Vos propres MFD : les moniteurs qui affichent les écrans du cockpit, et leurs boutons
 options-section-head-tracking = Suivi de la tête et des yeux
 options-head-tracking = Suivi de la tête et des yeux
     .facts =
@@ -210,6 +216,22 @@ effect-cockpit-night = Éclairage nocturne du cockpit
     .facts =
         Un faible éclairage rouge dans le cockpit à la nuit tombée (bleu-vert sous les jumelles)
         Le voyant d'alerte générale pulse en ambre sur le tableau tant qu'une alarme est active
+effect-cockpit-sky = Lumière du ciel dans le cockpit
+    .facts =
+        Le ciel éclaire le cockpit par le haut et le sol par le bas, pas uniformément
+        Virer ou s'incliner change les surfaces qui captent la lumière
+effect-cockpit-occlusion = Occlusion ambiante du cockpit
+    .facts =
+        Assombrit le cockpit là où ses propres pièces cachent le ciel : le plancher, sous l'auvent
+        Calculée au chargement du cockpit
+effect-screen-glare = Soleil sur les écrans
+    .facts =
+        Le soleil et le ciel se reflètent dans le verre des écrans et en délavent l'image
+        À l'ombre de l'auvent, ils restent nets
+effect-dial-glass = Verre des instruments
+    .facts =
+        Le soleil scintille et le ciel se reflète dans le verre des instruments
+        Pas à l'ombre de l'auvent
 effect-nvg = Jumelles de vision nocturne
     .facts =
         Les lumières vives forment des halos, l'image est plus granuleuse dans l'obscurité
@@ -232,6 +254,10 @@ effect-city-lights = Lumières des villes
     .facts =
         Shaders modernes : la nuit, les villes scintillent de lumières douces, plus denses au centre
         Les immeubles montrent des fenêtres éclairées
+effect-world-light = Éclairage du monde
+    .facts =
+        Shaders modernes : le soleil éclaire le monde de sa propre couleur, le ciel et le sol éclaircissent les ombres
+        La peinture des avions brille et reflète le ciel, la brume s'illumine vers le soleil
 effect-glass = Reflets sur le verre
     .facts =
         Shaders modernes : le verre reflète le ciel
@@ -337,6 +363,10 @@ options-tracking-mouse = Vue souris pendant le tracking
     .facts =
         Activé : le bouton droit de la souris tourne et zoome toujours la vue du cockpit
         Désactivé : tant que le tracker émet, le bouton droit de la souris ne fait rien dans le cockpit
+options-tracking-level = Vue horizontale pendant le tracking
+    .facts =
+        Activé : tant que le tracker émet, la vue avant du cockpit regarde à l'horizontale
+        Désactivé : la vue avant reste inclinée vers le tableau de bord
 options-atc = Contrôle aérien
     .facts =
         Appels radio de la tour, de l'approche et du GCA sur les aérodromes amis
@@ -360,3 +390,5 @@ effect-sharp-gauges = Sans MFD, instruments ni planchette
     .facts =
         Pixelisation : les MFD, la boule d'attitude, les instruments, les voyants, les affichages, les étiquettes et la planchette sont dessinés nets
 options-needs-pixelize = Nécessite la Pixelisation
+options-needs-cockpit-lighting = Nécessite les Ombres ou les Lumières ponctuelles
+options-needs-shadows = Nécessite les Ombres

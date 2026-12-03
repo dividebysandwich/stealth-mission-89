@@ -6,6 +6,9 @@ loadout-briefed = INSTRUKTAŽAS
 loadout-own = Jūsų pačių ginkluotė: ji vėl bus kituose tokio tipo misijose su šiuo orlaiviu. { loadout-briefed } grąžina misijos ginkluotę.
 loadout-clear = IŠVALYTI
     .facts = Visi pakabos taškai tušti
+loadout-sync = SINCHR. GRANDĮ
+    .facts = Kiti šios misijos dalyviai, dar esantys instruktaže, gauna šį orlaivį ir šią ginkluotę
+loadout-synced = Orlaivis ir ginkluotė iš { $name }, misijos planuotojo
 loadout-done = GERAI
 loadout-no-hardpoints = Nėra pakabos taškų
 loadout-no-stores = Šis orlaivis nenešioja krovinio
@@ -272,5 +275,5 @@ weapon-role-39 = Oras-oras, pusiau aktyvus radaro vedimas, vidutinis nuotolis
 employment-39 =
     Nuotolis: 1-31 km, toliau iš priekio
     Laikykite radaro vieno taikinio sekimą iki pataikymo
-loadout-wingman = SPARNININKAS
-    .facts = DI sparnininkas tuo pačiu orlaiviu su ta pačia ginkluote prisijungia ore; radijo meniu (\) duoda jam įsakymus
+loadout-wingmen = SPARNININKAI
+    .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus

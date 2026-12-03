@@ -58,6 +58,9 @@ pub struct CockpitShading {
     pub full: bool,
     /// Shadows are on (without local lights: the directional lights' shadow maps only).
     pub shadows: bool,
+    /// The glass over a screen or the instruments catches the sun and the sky (`glow.y`'s
+    /// kind; needs the shadows, `Effects::screen_glare` / `Effects::dial_glass`).
+    pub glass: bool,
     /// VR: the modern shaders' shadow is one sample with the hardware's 2x2 comparison filter,
     /// as the world's (palette.wgsl `sun_shadow`), not Bevy's filtered and blended lookup, which
     /// costs the Steam Frame too much over the cockpit's share of the view.
@@ -86,6 +89,53 @@ pub struct CockpitShading {
     /// 2: `mono` inverted (black hot).
     #[uniform(103)]
     pub sharp: Vec4,
+    /// A self-lit screen: dimmed as the daylight goes (`super::screen_gain`).
+    pub screen: Option<ScreenKind>,
+    /// The instrument atlas: its emissive texture is the glow twin, the lamps as bright as
+    /// they glow (dimmed at night), shown over the base colour where it glows when unlit.
+    pub glow_twin: bool,
+    /// An instrument's cover glass (`instruments`): catches the sun and the sky
+    /// (`Effects::dial_glass`).
+    pub cover_glass: bool,
+    /// x: the self-lit screen's brightness (`screen`; 0 is read as 1), y: its glass
+    /// (`GlassKind`, 0: none), z: `glow_twin`, w spare.
+    #[uniform(104)]
+    pub glow: Vec4,
+    /// The ambient light from the sky above and the ground below (`Effects::cockpit_sky`), as
+    /// factors of Bevy's ambient light: sky (rgb, w = 1: on) and ground (rgb)
+    /// (`crate::lighting::LightingState::cockpit_sky`).
+    #[uniform(105)]
+    pub sky: Vec4,
+    #[uniform(106)]
+    pub ground: Vec4,
+}
+
+/// What kind of self-lit screen a material is: how far it dims at night.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenKind {
+    /// A flat panel display (an MFD, the DED): dimmed well down at night.
+    Lcd,
+    /// A cathode ray tube (the A-6's, the F-14's and the F-4's scopes, the RWR): its phosphor
+    /// glow kept a little brighter.
+    Tube,
+    /// Lamps (the approach indexer, the annunciators): their DIM setting at night.
+    Lamp,
+}
+
+/// The glass over a self-lit face (`CockpitShading::glow`'s y): how much of the light falling
+/// on it it scatters back over the picture (a screen's contrast washed out by the sun).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GlassKind {
+    Lcd = 1,
+    Tube = 2,
+    /// An instrument's cover glass (the dials' paint is lit by itself).
+    Dial = 3,
+}
+
+/// A self-lit screen's material.
+pub fn as_screen(mut m: CockpitMaterial, kind: Option<ScreenKind>) -> CockpitMaterial {
+    m.extension.screen = kind;
+    m
 }
 
 #[repr(C)]
@@ -95,11 +145,18 @@ pub struct CockpitShadingKey {
     full: bool,
     shadows: bool,
     one_sample: bool,
+    glass: bool,
 }
 
 impl From<&CockpitShading> for CockpitShadingKey {
     fn from(s: &CockpitShading) -> Self {
-        Self { unlit: s.unlit, full: s.full, shadows: s.shadows, one_sample: s.one_sample }
+        Self {
+            unlit: s.unlit,
+            full: s.full,
+            shadows: s.shadows,
+            one_sample: s.one_sample,
+            glass: s.glass,
+        }
     }
 }
 
@@ -116,6 +173,16 @@ impl MaterialExtension for CockpitShading {
     ) -> Result<(), SpecializedMeshPipelineError> {
         if let Some(fragment) = descriptor.fragment.as_mut() {
             let k = key.bind_group_data;
+            // The glass samples the sun's shadow map in every variant.
+            if k.glass {
+                fragment.shader_defs.push("COCKPIT_GLASS".into());
+                if k.unlit || k.full {
+                    fragment.shader_defs.push("COCKPIT_SHADOWS".into());
+                    if k.one_sample {
+                        fragment.shader_defs.push("COCKPIT_ONE_SAMPLE".into());
+                    }
+                }
+            }
             if k.unlit {
                 fragment.shader_defs.push("COCKPIT_UNLIT".into());
             } else if k.full {

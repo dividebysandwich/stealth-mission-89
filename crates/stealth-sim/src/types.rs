@@ -1126,6 +1126,15 @@ pub enum SimEvent {
         id: u8,
         priority: u8,
     },
+    /// Sound effect `id` at `priority` made at a place (world units: map << 5, y growing
+    /// south; altitude units): heard once the sound has come from there (an explosion).
+    SoundAt {
+        id: u8,
+        priority: u8,
+        wx: i32,
+        wy: i32,
+        alt: i32,
+    },
     /// Radar warning receiver tone (replaces the classic sounds 8 and 9).
     Rwr(RwrTone),
     /// Time acceleration must be cancelled.
@@ -1353,6 +1362,10 @@ pub enum SimEvent {
     /// The active pilot's AI wingman answers his radio call.
     WingReply {
         reply: crate::wingman::WingReply,
+    },
+    /// The AWACS answers the active pilot's call for help.
+    AwacsReply {
+        reply: crate::awacs::ReinforceReply,
     },
     /// A rocket left its tube (fine units like [`Jp233Burst`]); `guided`: an APKWS, `zuni`:
     /// a 5 in Zuni (else a 70 mm one).

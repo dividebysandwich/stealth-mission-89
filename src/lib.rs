@@ -18,6 +18,7 @@ mod app6;
 mod asset_path;
 mod asw;
 mod atc;
+mod awacs;
 mod autoshot;
 mod avionics;
 mod barrage;
@@ -60,6 +61,7 @@ mod ground_fire;
 mod ground_radar;
 mod sar_scene;
 mod bomb_run;
+mod crew_combat;
 mod crew_landing;
 mod crew_takeoff;
 mod gunner;
@@ -67,6 +69,8 @@ mod headtrack;
 mod help;
 mod hmd;
 mod hotas;
+#[cfg(target_os = "linux")]
+mod hotas_evdev;
 mod hotas_profiles;
 mod hud;
 mod i18n;
@@ -97,6 +101,7 @@ mod menu_nav;
 mod menu_scene;
 mod menu_video;
 mod mfd;
+mod mfd_windows;
 mod mission;
 mod models;
 mod mpd;
@@ -106,6 +111,7 @@ mod net;
 mod net_interp;
 #[cfg(any(target_os = "linux", windows))]
 mod no_gpu;
+mod nvg_optics;
 mod ocean;
 mod options;
 mod palette;
@@ -121,6 +127,7 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod recon;
+mod render_scale;
 mod recorder;
 mod reference;
 mod restart;
@@ -173,6 +180,7 @@ mod web_loading;
 #[cfg(windows)]
 mod win_console;
 mod wind;
+mod sam_models;
 mod world;
 #[cfg(feature = "xr")]
 mod xr;
@@ -205,7 +213,7 @@ fn add_gl_vr(app: &mut App, plugins: bevy::app::PluginGroupBuilder, fovea: Strin
     .add_plugins((glvr::GlVrPlugin(fovea), vr_menu::VrMenuPlugin));
 }
 
-#[cfg(not(all(feature = "glvr", target_os = "linux")))]
+#[cfg(all(feature = "xr", not(all(feature = "glvr", target_os = "linux"))))]
 fn add_gl_vr(app: &mut App, plugins: bevy::app::PluginGroupBuilder, _: String) {
     app.add_plugins(plugins);
 }
@@ -298,6 +306,8 @@ pub fn run() {
                 prevent_default_event_handling: true,
                 ..default()
             }),
+            // Closing the game's window quits it, the MFD panels' windows (`mfd_windows`) or not.
+            exit_condition: bevy::window::ExitCondition::OnPrimaryClosed,
             ..default()
         })
         // The browser build fetches the assets from the page's server, which has no `.meta`
@@ -339,6 +349,10 @@ pub fn run() {
             warn!("built without the `xr` feature: --vr ignored");
         }
         app.add_plugins(plugins);
+    }
+    // The MFD panels' own screens: on the desktop, not in VR.
+    if fullscreen::DISPLAY_OPTIONS && !settings.vr {
+        app.add_plugins(mfd_windows::MfdWindowsPlugin);
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(path) = log_file::path() {
@@ -426,10 +440,12 @@ pub fn run() {
             flashes::FlashesPlugin,
             barrage::BarragePlugin,
             goggles::GogglesPlugin,
+            nvg_optics::NvgOpticsPlugin,
             sunbeams::SunbeamsPlugin,
             vapour_cone::VapourConePlugin,
             pixelize::PixelizePlugin,
         ))
+        .add_plugins(render_scale::RenderScalePlugin)
         .add_plugins((
             sky::SkyPlugin,
             stars::StarsPlugin,
@@ -452,6 +468,7 @@ pub fn run() {
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,
+            crew_combat::CrewCombatPlugin,
             blast_deflectors::BlastDeflectorPlugin,
         ))
         .add_plugins((

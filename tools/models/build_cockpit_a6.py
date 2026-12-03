@@ -44,9 +44,13 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1:]
 layout_path, out = args[:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 RIGHT_SEAT = "--seat" in args and args[args.index("--seat") + 1] == "right"
 root = bpy.data.objects["cockpit"]
 
@@ -370,6 +374,12 @@ def bezel(r, offset, height=0.008, lip=0.003, case="dark"):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -1059,6 +1069,9 @@ sensor(scr["sensor"], True)
 
 def round_screen(mat, r, offset):
     """A round display (the standby attitude indicator, the HSI): a disc in a bezel."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     bezel(r, offset, 0.010, 0.004)
     mesh_object(mat, disc_mesh(mat, min(r[2], r[3]) / 2000, mat), rect_point(r, offset + 0.0105), rect_rotation(r), props={"no_shadow": True})
 
@@ -1079,7 +1092,7 @@ for f in layout["faces"]:
             x, y, w, h = r
             frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), off - 0.001, off + 0.002)
         face(key, r, off + 0.0005, f["round"])
-        if key.startswith("Item(Dial(") and not f["round"]:
+        if key.startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             # The tapes' and the slip ball's black window frames.
             x, y, w, h = r
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)

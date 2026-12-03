@@ -121,6 +121,7 @@ impl CampaignState {
             base: from,
             threat: n,
             posted: self.clock,
+            fragged_by: None,
         };
         match self.launch_ai_from(Side::Blue, &o, view, from) {
             Ok(()) => self.ai_missions.last().map(|m| m.id),

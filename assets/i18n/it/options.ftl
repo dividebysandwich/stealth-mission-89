@@ -130,6 +130,9 @@ options-scenery-distance = Distanza dello scenario
     .facts = Centri abitati lontani: 7–30 km; campi: 24–30 km. Le distanze degli alberi restano invariate. Il dettaglio automatico in VR può ridurre le distanze dello scenario.
 options-city-light-distance = Distanza delle luci urbane
     .facts = Lampioni, finestre e luci di segnalazione degli edifici, indipendenti dalla distanza dello scenario. Il meteo può limitare la visibilità.
+options-render-scale = Scala di rendering
+    .facts = Disegna la vista 3D a una risoluzione più bassa e la allarga alla finestra: più veloce su schede grafiche lente e schermi ad alta risoluzione, un po' più sfocata. I menu restano nitidi. Non in VR.
+options-render-scale-forced = Risoluzione piena finché Pixelize (Retrò) è attivo
 options-cloud-quality = Nuvole
 cloud-quality-auto = Auto
     .facts = Bassa in VR, alta sullo schermo
@@ -181,6 +184,9 @@ options-keys-joystick = TASTI E JOYSTICK
     .facts =
         Assegnare tasti, assi e pulsanti del joystick e dell'HOTAS
         Salvate per i voli successivi
+options-mfd-panels = PANNELLI MFD
+    .facts =
+        I propri MFD: monitor che mostrano i display dell'abitacolo, e i loro pulsanti
 options-section-head-tracking = Tracciamento testa/occhi
 options-head-tracking = Tracciamento testa/occhi
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Illuminazione notturna della cabina
     .facts =
         Una fioca luce rossa in cabina dopo il tramonto (verde-azzurra con i visori)
         La master caution pulsa color ambra sul pannello finché c'è un avviso attivo
+effect-cockpit-sky = Luce del cielo nell'abitacolo
+    .facts =
+        Il cielo illumina l'abitacolo dall'alto e il suolo dal basso, non in modo uniforme
+        Virate e rollii cambiano le superfici che ricevono la luce
+effect-cockpit-occlusion = Occlusione ambientale dell'abitacolo
+    .facts =
+        Ombreggia l'abitacolo dove le sue parti nascondono il cielo: la pedaliera, sotto la visiera
+        Calcolata al caricamento dell'abitacolo
+effect-screen-glare = Luce del sole sugli schermi
+    .facts =
+        Il sole e il cielo si riflettono nel vetro degli schermi e ne sbiadiscono l'immagine
+        All'ombra della visiera restano nitidi
+effect-dial-glass = Vetro degli strumenti
+    .facts =
+        Il sole luccica e il cielo si riflette nel vetro degli strumenti
+        Non all'ombra della visiera
 effect-nvg = Visori notturni
     .facts =
         Le luci intense si espandono in aloni, l'immagine ha più grana al buio
@@ -229,6 +251,10 @@ effect-city-lights = Luci delle città
     .facts =
         Shader moderni: di notte le città brillano di luci soffuse, più fitte nei centri
         Gli edifici alti mostrano finestre illuminate
+effect-world-light = Illuminazione del mondo
+    .facts =
+        Shader moderni: il sole illumina il mondo con il suo colore, il cielo e il suolo schiariscono le ombre
+        La vernice degli aerei brilla e riflette il cielo, la foschia si illumina verso il sole
 effect-glass = Riflessi sul vetro
     .facts =
         Shader moderni: il vetro riflette il cielo
@@ -331,6 +357,10 @@ options-tracking-mouse = Vista con mouse durante il tracking
     .facts =
         Attivo: il tasto destro del mouse continua a ruotare e ingrandire la vista della cabina
         Disattivo: finché il tracker trasmette, il tasto destro del mouse non fa nulla in cabina
+options-tracking-level = Vista orizzontale durante il tracking
+    .facts =
+        Attivo: finché il tracker trasmette, la vista frontale della cabina guarda in orizzontale
+        Disattivo: la vista frontale resta inclinata verso il cruscotto
 options-atc = Controllo del traffico aereo
     .facts =
         Chiamate radio di torre, avvicinamento e GCA negli aeroporti amici
@@ -354,3 +384,5 @@ effect-sharp-gauges = Senza MFD, strumenti e Kneeboard
     .facts =
         Pixelizzazione: gli MFD, la sfera d'assetto, gli strumenti, le spie, le letture, le etichette e il Kneeboard sono disegnati nitidi
 options-needs-pixelize = Richiede la Pixelizzazione
+options-needs-cockpit-lighting = Richiede le Ombre o le Luci puntiformi
+options-needs-shadows = Richiede le Ombre

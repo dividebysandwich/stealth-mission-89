@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Vaše vlastní výzbroj: objeví se znovu v dalších misích tohoto druhu s tímto letounem. { loadout-briefed } vrátí výzbroj mise.
 loadout-clear = VYPRÁZDNIT
     .facts = Všechny závěsníky prázdné
+loadout-sync = SLADIT ROJ
+    .facts = Ostatní na této misi, kteří jsou ještě na briefingu, dostanou tento letoun a tuto výzbroj
+loadout-synced = Letoun a výzbroj od { $name }, plánovače mise
 loadout-done = HOTOVO
 loadout-no-hardpoints = Žádné závěsníky
 loadout-no-stores = Tento letoun nenese žádnou výzbroj
@@ -272,5 +275,5 @@ weapon-role-39 = Vzduch-vzduch, poloaktivní radarové navádění, střední do
 employment-39 =
     Dosah: 1-31 km, při čelním útoku dále
     Držte radarové sledování jediného cíle až do zásahu
-loadout-wingman = WINGMAN
-    .facts = AI wingman ve stejném letounu se stejnou výzbrojí se k vám připojí ve vzduchu; rádiové menu (\) mu dává rozkazy
+loadout-wingmen = WINGMANI
+    .facts = 1 až 3 AI wingmani ve stejném letounu se stejnou výzbrojí vzlétnou s vámi v odstupech (nebo se připojí ve vzduchu) a letí ve formaci V; rádiové menu (\) jim dává rozkazy

@@ -16,6 +16,7 @@ impl MissionData {
     pub fn load() -> anyhow::Result<Self> {
         let data = stealth_host::theater::game_data()?;
         crate::era::remember(&data);
+        crate::sam_models::remember(&data.tables.radars);
         Ok(Self(Arc::new(data)))
     }
 }

@@ -95,12 +95,14 @@ use bevy::prelude::*;
 use super::controls::{Control, Highlight, Moving};
 use super::displays::{self, CanvasRole, Face, LitMaterial, PanelMaterials, TrackCamScreen};
 use super::hud_glass::HudGlassMaterial;
+use super::instruments::{InstrumentPart, Role};
+use super::layout::Dial;
 use super::layout::PanelLayout;
 use super::levers::{CockpitAnchors, NozzleLever, Stick, ThrottleLever, Yoke, YokeWheel};
 use super::pick::Solid;
 use super::shading::{CockpitMaterial, cockpit_part};
 use super::tooltips;
-use super::{CockpitLamp, CockpitMaterials};
+use super::{CockpitLamp, CockpitMaterials, bake, occlusion};
 use crate::effects::ViewPart;
 use crate::font::Fonts;
 
@@ -121,6 +123,7 @@ pub(super) fn load_models(mut commands: Commands, server: Res<AssetServer>) {
     files.push(super::CONSOLE_MODEL);
     files.push(super::DRONE_CONSOLE_MODEL);
     files.push(super::GUNNER_CONSOLE_MODEL);
+    files.push(super::instruments::LIBRARY);
     commands.insert_resource(CockpitModels(
         files.into_iter().map(|f| (f, server.load(format!("models/{f}.glb")))).collect(),
     ));
@@ -140,6 +143,8 @@ impl CockpitMaterials {
             "rubber" => &self.rubber,
             "metal" => &self.metal,
             "highlight" => &self.highlight,
+            "inst_face" => &self.inst_face,
+            "inst_glass" => &self.inst_glass,
             _ => return None,
         })
     }
@@ -183,6 +188,17 @@ pub(super) struct Spawner<'a> {
     faces: HashMap<String, Face>,
     /// The parts drawn merged.
     still: Vec<StillPart>,
+    /// The flood lamps and the backlit instruments' faces, for the baked night light.
+    lamps: Vec<bake::Lamp>,
+    spills: Vec<bake::Spill>,
+    /// Bake the sky occlusion (`Effects::cockpit_occlusion`, `super::occlusion`).
+    pub occlusion: bool,
+    /// Bake it over the next frames (`occlusion::Pending`) unless it is kept from before.
+    pub defer_occlusion: bool,
+    /// The analog instruments' library (`super::instruments`).
+    pub library: Option<Handle<Gltf>>,
+    /// The dial of the instrument whose parts are being spawned.
+    instancing: Option<Dial>,
 }
 
 /// A part that never moves or changes material.
@@ -222,6 +238,10 @@ impl<'a> Spawner<'a> {
             fonts,
             tc_image,
             tc_wide: None,
+            occlusion: false,
+            defer_occlusion: false,
+            library: None,
+            instancing: None,
             classic_hud,
             local_lights,
             hires,
@@ -253,6 +273,8 @@ impl<'a> Spawner<'a> {
                 .map(|(f, _)| (format!("{f:?}"), f))
                 .collect(),
             still: Vec::new(),
+            lamps: Vec::new(),
+            spills: Vec::new(),
         }
     }
 
@@ -291,8 +313,10 @@ impl<'a> Spawner<'a> {
             let Some(kind) = mergeable(m) else { continue };
             groups.entry((p.material.id(), p.no_shadow, kind)).or_default().push(i);
         }
-        for parts in groups.into_values().filter(|p| p.len() > 1) {
-            let first = self.still[parts[0]].clone();
+        // Every group, single parts too: their copies carry the baked night light.
+        let mut built = Vec::new();
+        let (mut lit, mut area) = (0.0, 0.0);
+        for parts in groups.into_values() {
             let mut merged = Merged::default();
             for &i in &parts {
                 let p = &self.still[i];
@@ -300,9 +324,92 @@ impl<'a> Spawner<'a> {
                     merged.add(m, &p.at);
                 }
             }
+            // (Not the instruments' faces and glass: they glow themselves at night, and the
+            // spill's source is their own middle.)
+            let material = self.still[parts[0]].material.id();
+            if material != self.mats.inst_face.id() && material != self.mats.inst_glass.id() {
+                merged.tessellate(|a, b, c| bake::edge_for(&self.spills, a, b, c));
+            }
+            let baked = bake::bake(&merged.positions, &merged.normals, &self.lamps, &self.spills);
+            let (l, a) = bake::lamp_sum(&merged.positions, &merged.indices, &baked);
+            (lit, area) = (lit + l, area + a);
+            built.push((parts, merged, baked));
+        }
+        debug!(
+            "cockpit: {} merged triangles, {} lamps, {} backlit faces",
+            built.iter().map(|b| b.1.indices.len() / 3).sum::<usize>(),
+            self.lamps.len(),
+            self.spills.len()
+        );
+        // The sky occlusion: how much of the sky the cockpit's parts leave each vertex, against
+        // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha). Kept from
+        // the cockpit's last spawn, else made now, or (`defer_occlusion`) over the next frames.
+        // (The groups in the order of their parts, for the same key each spawn.)
+        built.sort_by_key(|(parts, _, _)| parts[0]);
+        let mut pending = None;
+        let visible: Vec<Option<Vec<f32>>> = if self.occlusion {
+            let opaque = |parts: &[usize]| {
+                self.materials
+                    .get(&self.still[parts[0]].material)
+                    .is_some_and(|m| m.base.alpha_mode == AlphaMode::Opaque)
+            };
+            let groups = built
+                .iter()
+                .map(|(parts, m, _)| occlusion::Group {
+                    positions: m.positions.clone(),
+                    normals: m.normals.clone(),
+                    indices: m.indices.clone(),
+                    opaque: opaque(parts),
+                })
+                .collect();
+            let job = occlusion::Job::new(groups);
+            match job.cached() {
+                Some(v) => v,
+                None if self.defer_occlusion => {
+                    let even = job.even();
+                    pending = Some(job);
+                    even
+                }
+                None => {
+                    let started = web_time::Instant::now();
+                    let v = job.run();
+                    debug!(
+                        "cockpit: sky occlusion in {:.0} ms",
+                        started.elapsed().as_secs_f32() * 1000.0
+                    );
+                    v
+                }
+            }
+        } else {
+            built.iter().map(|_| None).collect()
+        };
+        // The lamps' light about as bright over the cockpit as the even flood light was.
+        let scale = if lit > 0.0 { area / lit } else { 1.0 };
+        let mut handles = Vec::new();
+        for ((parts, merged, mut baked), visible) in built.into_iter().zip(visible) {
+            for b in &mut baked {
+                b[0] = (b[0] * scale).min(bake::LAMP_MAX);
+            }
+            let first = self.still[parts[0]].clone();
+            let mut mesh = merged.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, baked);
+            // The sky occlusion as the vertex colour's alpha: Bevy multiplies the base colour by
+            // the vertex colour, white leaves it, and an opaque material's alpha is set to 1
+            // after (cockpit.wgsl reads it before).
+            if let Some(v) = visible {
+                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, occlusion::colours(v));
+            }
+            // Bevy's standard material reads the first UVs wherever there are second ones.
+            if mesh.attribute(Mesh::ATTRIBUTE_UV_0).is_none() {
+                mesh.insert_attribute(
+                    Mesh::ATTRIBUTE_UV_0,
+                    vec![[0.0f32; 2]; mesh.count_vertices()],
+                );
+            }
+            let handle = self.meshes.add(mesh);
+            handles.push(handle.clone());
             let e = commands
                 .spawn((
-                    Mesh3d(self.meshes.add(merged.mesh())),
+                    Mesh3d(handle),
                     MeshMaterial3d(first.material),
                     Transform::IDENTITY,
                     Visibility::default(),
@@ -318,6 +425,9 @@ impl<'a> Spawner<'a> {
                 let undrawn = RenderLayers::layer(crate::camera::UNDRAWN_LAYER);
                 commands.entity(self.still[i].entity).insert(Propagate(undrawn));
             }
+        }
+        if let Some(job) = pending {
+            commands.entity(root).insert(occlusion::Pending { job, meshes: handles });
         }
     }
 
@@ -395,6 +505,10 @@ impl<'a> Spawner<'a> {
         if extras["anchor"].as_str() == Some("nozzle_pivot") {
             self.anchors.nozzle_pivot = Some(at.translation);
         }
+        if extras["lamp"].is_array() {
+            let range = extras["range"].as_f64().unwrap_or(1.6) as f32;
+            self.lamps.push(bake::Lamp { at: at.translation, range });
+        }
         if let Some(c) = extras["lamp"].as_array()
             && self.local_lights
         {
@@ -410,9 +524,18 @@ impl<'a> Spawner<'a> {
                 },
             ));
         }
+        // A needle, drum or flag of an instrument placed by reference.
+        let part = self.instancing.and_then(|dial| {
+            Role::of(&extras).map(|role| InstrumentPart::new(dial, role, node.transform, &extras))
+        });
+        let moving_part = part.is_some();
+        if let Some(p) = part {
+            ec.insert(p);
+        }
         let no_shadow = extras["no_shadow"].as_bool() == Some(true);
         // What moves, lights up or is shown and hidden, with all under it.
         let moves = moves
+            || moving_part
             || [
                 "control",
                 "moving",
@@ -445,6 +568,30 @@ impl<'a> Spawner<'a> {
                 if name == "hud_glass" {
                     self.glass_bottom(&prim.mesh, at);
                 }
+                // A backlit instrument's face (a dial on the atlas, the attitude ball, the
+                // HSI) glows on the panel round it.
+                let backlit = match name {
+                    "atlas" => extras["atlas_face"]
+                        .as_str()
+                        .and_then(|k| self.faces.get(k))
+                        .is_some_and(|&f| displays::backlit_face(f)),
+                    "adi" | "hsi" => true,
+                    // An analog instrument's face.
+                    "inst_face" => extras["backlit"].as_bool() == Some(true),
+                    _ => false,
+                };
+                if backlit && let Some(m) = self.meshes.get(&prim.mesh) {
+                    let normals = match m.attribute(Mesh::ATTRIBUTE_NORMAL) {
+                        Some(VertexAttributeValues::Float32x3(n)) => Some(&n[..]),
+                        _ => None,
+                    };
+                    if let Some(VertexAttributeValues::Float32x3(p)) =
+                        m.attribute(Mesh::ATTRIBUTE_POSITION)
+                        && let Some(s) = bake::Spill::of(p, normals, &at)
+                    {
+                        self.spills.push(s);
+                    }
+                }
                 let still = self.primitive(commands, target, name, prim, &extras, assets);
                 if let Some((mesh, material)) = still.filter(|_| !moves) {
                     let entity = target;
@@ -466,7 +613,58 @@ impl<'a> Spawner<'a> {
             .map(|c| self.node(commands, assets, names, c, at, moves))
             .collect();
         commands.entity(e).add_children(&kids);
+        if let Some(id) = extras["instrument"].as_str() {
+            self.instance(commands, assets, e, at, id, &extras);
+        }
         e
+    }
+
+    /// The library instrument `id` under `e` (its parts at the dial's place `at`): the dial the
+    /// face key names drives its needles, drums and flags.
+    fn instance(
+        &mut self,
+        commands: &mut Commands,
+        assets: &ModelAssets,
+        e: Entity,
+        at: Transform,
+        id: &str,
+        extras: &serde_json::Value,
+    ) {
+        let key = extras["atlas_face"].as_str().unwrap_or_default();
+        let face = self.faces.get(key).copied();
+        // A dial's face, or the attitude indicator's or the HSI's place.
+        let screen = super::instruments::screen_dial(key);
+        let Some(dial) = (match face {
+            Some(Face::Item(super::layout::Elem::Dial(d))) => Some(d),
+            _ => screen,
+        }) else {
+            warn!("cockpit model: instrument {id} without a dial ({key})");
+            return;
+        };
+        let tip = match screen {
+            Some(Dial::Adi) => tooltips::display_tip(CanvasRole::Adi, self.layout.style),
+            Some(_) => tooltips::display_tip(CanvasRole::Hsi, self.layout.style),
+            None => face.and_then(tooltips::face_tip),
+        };
+        if let Some(tip) = tip {
+            commands.entity(e).insert(tip);
+        }
+        let Some(g) = self.library.as_ref().and_then(|h| assets.gltfs.get(h)) else {
+            warn!("cockpit model: the instruments' library is not loaded");
+            return;
+        };
+        let Some(root) = g.named_nodes.get(id).and_then(|n| assets.nodes.get(n)) else {
+            warn!("cockpit model: no instrument {id} in the library");
+            return;
+        };
+        let names: HashMap<AssetId<GltfMaterial>, String> =
+            g.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())).collect();
+        let children = root.children.clone();
+        let outer = self.instancing.replace(dial);
+        let kids: Vec<Entity> =
+            children.iter().map(|c| self.node(commands, assets, &names, c, at, false)).collect();
+        self.instancing = outer;
+        commands.entity(e).add_children(&kids);
     }
 
     /// A mesh primitive with its run-time material (by material name). Its mesh and material
@@ -619,7 +817,7 @@ impl<'a> Spawner<'a> {
                 let aspect = self.quad_aspect(&mesh);
                 let (tex, m) =
                     displays::legend(text, aspect, self.fonts, self.materials, self.images);
-                ec.insert(tex);
+                ec.insert((tex, displays::Legend(m.clone())));
                 m
             }
             n if n.starts_with("label_") => {
@@ -637,6 +835,12 @@ impl<'a> Spawner<'a> {
                 None => self.modelled(prim.material.as_ref(), assets),
             },
         };
+        // A flat tape's run: its own mesh, its picture sliding (`instruments::Belt`).
+        if let Some(belt) = super::instruments::Belt::of(extras, &mesh, self.meshes) {
+            mesh = belt.mesh.clone();
+            still = false;
+            commands.entity(e).insert(belt);
+        }
         commands.entity(e).insert((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
         still.then_some((mesh, material))
     }
@@ -830,6 +1034,67 @@ impl Merged {
         }
     }
 
+    /// Cuts every triangle whose longest edge is longer than `edge` says it may be into equal
+    /// smaller ones (each edge into the same number of pieces, at most `bake::MAX_CUTS`), the
+    /// attributes interpolated: the baked night light is per vertex.
+    fn tessellate(&mut self, edge: impl Fn(Vec3, Vec3, Vec3) -> f32) {
+        let old = std::mem::take(&mut self.indices);
+        for t in old.chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(self.positions[i as usize]));
+            let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+            let n = ((longest / edge(a, b, c).max(1e-4)).ceil() as usize).clamp(1, bake::MAX_CUTS);
+            if n == 1 {
+                self.indices.extend_from_slice(t);
+                continue;
+            }
+            // The grid's vertices row by row: i steps from a towards b, j from a towards c.
+            let first = self.positions.len() as u32;
+            let row_start = |i: usize| (i * (2 * (n + 1) - i + 1) / 2) as u32;
+            for i in 0..=n {
+                for j in 0..=n - i {
+                    let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
+                    self.lerp_vertex(t, 1.0 - u - v, u, v);
+                }
+            }
+            let at = |i: usize, j: usize| first + row_start(i) + j as u32;
+            for i in 0..n {
+                for j in 0..n - i {
+                    self.indices.extend([at(i, j), at(i + 1, j), at(i, j + 1)]);
+                    if j + 1 < n - i {
+                        self.indices.extend([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Appends a vertex inside triangle `t` at barycentric weights (wa, wb, wc).
+    fn lerp_vertex(&mut self, t: &[u32], wa: f32, wb: f32, wc: f32) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| i as usize);
+        let mix3 = |v: &[[f32; 3]]| {
+            (Vec3::from(v[a]) * wa + Vec3::from(v[b]) * wb + Vec3::from(v[c]) * wc).to_array()
+        };
+        let p = mix3(&self.positions);
+        self.positions.push(p);
+        if !self.normals.is_empty() {
+            let n = Vec3::from(mix3(&self.normals)).normalize_or_zero().to_array();
+            self.normals.push(n);
+        }
+        if !self.uvs.is_empty() {
+            let uv = &self.uvs;
+            let p = Vec2::from(uv[a]) * wa + Vec2::from(uv[b]) * wb + Vec2::from(uv[c]) * wc;
+            self.uvs.push(p.to_array());
+        }
+        if !self.tangents.is_empty() {
+            let tg = &self.tangents;
+            let d = Vec4::from(tg[a]).truncate() * wa
+                + Vec4::from(tg[b]).truncate() * wb
+                + Vec4::from(tg[c]).truncate() * wc;
+            let w = tg[a][3];
+            self.tangents.push(d.normalize_or_zero().extend(w).to_array());
+        }
+    }
+
     fn mesh(self) -> Mesh {
         let mut m = Mesh::new(PrimitiveTopology::TriangleList, Default::default())
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
@@ -923,6 +1188,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, (face, rect))| {
+                let face_key = face;
                 let (control, kind) = match face {
                     Face::Osb(side, slot) => (Some(Effect::Osb(*side, *slot)), Some("osb")),
                     // The A-6's and the F-14's controls: pushbuttons, switches and knobs.
@@ -938,9 +1204,22 @@ mod tests {
                 if let Some(sweep) = control.and_then(Effect::knob_sweep) {
                     face["sweep"] = serde_json::json!(sweep);
                 }
+                // A 3D instrument from the library in its place (`instruments`).
+                if let Some(model) = super::super::instruments::face_model(style, *face_key) {
+                    face["instrument"] = serde_json::json!(model);
+                }
                 face
             })
             .collect();
+        // The library instruments in the attitude indicator's and the HSI's places.
+        let mut screen_instruments = serde_json::json!({});
+        use super::super::layout::Dial;
+        for (dial, key, there) in [(Dial::Adi, "adi", true), (Dial::Hsi, "hsi", l.hsi.is_some())] {
+            if let Some(model) = super::super::instruments::model_for(style, dial).filter(|_| there)
+            {
+                screen_instruments[key] = serde_json::json!(model);
+            }
+        }
         let mut screens = serde_json::json!({"adi": r(&l.adi)});
         for m in &l.mfds {
             let key = match m.side {
@@ -974,7 +1253,7 @@ mod tests {
                 screens[key] = r(&rect);
             }
         }
-        serde_json::json!({"faces": faces, "screens": screens})
+        serde_json::json!({"faces": faces, "screens": screens, "screen_instruments": screen_instruments})
     }
 
     /// The generated cockpits' `assets-src/blend/cockpit_<name>_layout.json` match the
@@ -1232,6 +1511,16 @@ mod tests {
                     Vec::new()
                 }
             });
+            // The attitude indicator and the HSI where they are library instruments: placed by
+            // reference, no screen.
+            use super::super::instruments::model_for;
+            use super::super::layout::Dial;
+            for (dial, screen) in [(Dial::Adi, "adi"), (Dial::Hsi, "hsi")] {
+                if model_for(style, dial).is_some() {
+                    required.retain(|&m| m != screen);
+                    assert!(!materials.contains(&screen), "{name}: an {screen} screen");
+                }
+            }
             for m in required {
                 assert!(materials.contains(&m), "{name}: no material {m}");
             }
@@ -1310,7 +1599,10 @@ mod tests {
                     "{name}: control {x}"
                 );
             }
-            if let Some(f) = x["atlas_face"].as_str() {
+            // (Or the attitude indicator's or the HSI's place.)
+            if let Some(f) = x["atlas_face"].as_str()
+                && super::super::instruments::screen_dial(f).is_none()
+            {
                 assert!(keys.iter().any(|k| k == f), "{name}: atlas face {f} not in the layout");
             }
         }

@@ -130,6 +130,9 @@ options-scenery-distance = Vzdialenosť scenérie
     .facts = Vzdialené sídla: 7–30 km; polia: 24–30 km. Vzdialenosti stromov sa nemenia. Automatické detaily vo VR môžu skrátiť vzdialenosti scenérie.
 options-city-light-distance = Vzdialenosť mestských svetiel
     .facts = Pouličné lampy, okná a výstražné svetlá budov nezávisle od vzdialenosti scenérie. Počasie môže obmedziť viditeľnosť.
+options-render-scale = Mierka vykresľovania
+    .facts = Vykresľuje 3D pohľad v nižšom rozlíšení a roztiahne ho na okno: rýchlejšie na slabých grafických kartách a obrazovkách s vysokým rozlíšením, o niečo rozmazanejšie. Ponuky zostávajú ostré. Nie vo VR.
+options-render-scale-forced = Plné rozlíšenie, kým je zapnuté Pixelize (Retro)
 options-cloud-quality = Oblaky
 cloud-quality-auto = Auto
     .facts = Nízka vo VR, vysoká na obrazovke
@@ -181,6 +184,9 @@ options-keys-joystick = KLÁVESY A JOYSTICK
     .facts =
         Mapovanie klávesov, osí a tlačidiel joysticku a HOTAS
         Uložené pre ďalšie lety
+options-mfd-panels = PANELY MFD
+    .facts =
+        Vaše vlastné MFD: monitory zobrazujúce displeje kokpitu a ich tlačidlá
 options-section-head-tracking = Sledovanie hlavy/očí
 options-head-tracking = Sledovanie hlavy/očí
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Nočné osvetlenie kabíny
     .facts =
         Slabé červené svetlo v kabíne po zotmení (modrozelené pod okuliarmi)
         Master caution pulzuje jantárovo nad panelom, kým trvá varovanie
+effect-cockpit-sky = Svetlo oblohy v kabíne
+    .facts =
+        Obloha osvetľuje kabínu zhora a zem zdola, nie rovnomerne
+        Zatáčanie a náklon menia, ktoré plochy zachytia svetlo
+effect-cockpit-occlusion = Zatienenie okolitého svetla v kabíne
+    .facts =
+        Zatieňuje kabínu tam, kde jej vlastné časti zakrývajú oblohu: priestor pre nohy, pod clonou palubnej dosky
+        Počíta sa pri načítaní kabíny
+effect-screen-glare = Slnečné svetlo na obrazovkách
+    .facts =
+        Slnko a obloha sa odrážajú v skle obrazoviek a vyblednú ich obraz
+        V tieni clony palubnej dosky zostanú čitateľné
+effect-dial-glass = Sklo prístrojov
+    .facts =
+        Slnko sa ligoce a obloha sa odráža v krycom skle prístrojov
+        Nie v tieni clony palubnej dosky
 effect-nvg = Okuliare nočného videnia
     .facts =
         Jasné svetlá sa rozlievajú do svätožiar, obraz je v tme zrnitejší
@@ -229,6 +251,10 @@ effect-city-lights = Svetlá miest
     .facts =
         Moderné shadery: mestá v noci trblietajú mäkkými svetlami, najhustejšie v centrách
         Vysoké budovy majú rozsvietené okná
+effect-world-light = Osvetlenie sveta
+    .facts =
+        Moderné shadery: slnko osvetľuje svet vlastnou farbou, obloha a zem presvetľujú tiene
+        Lak lietadiel sa leskne a zrkadlí oblohu, opar žiari smerom k slnku
 effect-glass = Odrazy v skle
     .facts =
         Moderné shadery: sklo zrkadlí oblohu
@@ -331,6 +357,10 @@ options-tracking-mouse = Pohľad myšou pri trackingu
     .facts =
         Zap.: pravé tlačidlo myši stále otáča a približuje pohľad z kabíny
         Vyp.: kým tracker vysiela, pravé tlačidlo myši v kabíne nič nerobí
+options-tracking-level = Vodorovný pohľad pri trackingu
+    .facts =
+        Zap.: kým tracker vysiela, pohľad z kabíny dopredu mieri vodorovne s horizontom
+        Vyp.: pohľad dopredu zostáva sklonený nadol k prístrojovej doske
 options-atc = Riadenie letovej prevádzky
     .facts =
         Rádiové výzvy veže, priblíženia a GCA na spojeneckých letiskách
@@ -354,3 +384,5 @@ effect-sharp-gauges = Bez MFD, prístrojov a Kneeboardu
     .facts =
         Pixelizácia: MFD, umelý horizont, prístroje, kontrolky, hodnoty, popisky a Kneeboard sa kreslia ostro
 options-needs-pixelize = Vyžaduje Pixelizáciu
+options-needs-cockpit-lighting = Vyžaduje Tiene alebo Bodové svetlá
+options-needs-shadows = Vyžaduje Tiene

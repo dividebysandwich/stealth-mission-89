@@ -19,14 +19,6 @@ pub fn theater_name(i: usize) -> &'static str {
     THEATERS.get(i).map_or("", |t| tr(&format!("theater-{}", t.0)))
 }
 
-/// A theater's name from its code ("central_europe"); the code in capitals if unknown.
-pub fn theater_name_of(code: &str) -> String {
-    THEATERS
-        .iter()
-        .position(|t| t.0.eq_ignore_ascii_case(code))
-        .map_or_else(|| code.to_ascii_uppercase(), |i| theater_name(i).to_string())
-}
-
 /// A theater's facts ([`THEATERS`] index).
 pub fn theater_facts(i: usize) -> &'static [&'static str] {
     THEATERS.get(i).map_or(&[], |t| tr_lines(&format!("theater-{}.facts", t.0)))

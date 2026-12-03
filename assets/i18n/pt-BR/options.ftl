@@ -130,6 +130,9 @@ options-scenery-distance = Distância do cenário
     .facts = Cidades distantes: 7–30 km; campos: 24–30 km. As distâncias das árvores não mudam. O detalhamento automático em RV pode reduzir as distâncias do cenário.
 options-city-light-distance = Distância das luzes urbanas
     .facts = Postes, janelas e luzes de sinalização dos edifícios, independentes da distância do cenário. O clima pode limitar a visibilidade.
+options-render-scale = Escala de renderização
+    .facts = Desenha a visão 3D em resolução menor e a estica até a janela: mais rápido em placas de vídeo fracas e telas de alta resolução, um pouco mais borrado. Os menus continuam nítidos. Não em RV.
+options-render-scale-forced = Resolução total enquanto o Pixelize (Retrô) estiver ligado
 options-cloud-quality = Nuvens
 cloud-quality-auto = Auto
     .facts = Baixa em RV, alta na tela
@@ -181,6 +184,9 @@ options-keys-joystick = TECLAS E JOYSTICK
     .facts =
         Atribuir teclas, eixos e botões do joystick e do HOTAS
         Salvo para os próximos voos
+options-mfd-panels = PAINÉIS MFD
+    .facts =
+        Seus próprios MFDs: monitores que mostram as telas da cabine, e seus botões
 options-section-head-tracking = Rastreamento de cabeça/olhos
 options-head-tracking = Rastreamento de cabeça/olhos
     .facts =
@@ -209,6 +215,22 @@ effect-cockpit-night = Iluminação noturna da cabine
     .facts =
         Uma luz vermelha fraca na cabine depois de escurecer (azul-esverdeada sob os óculos)
         A master caution pulsa em âmbar sobre o painel enquanto há um alerta ativo
+effect-cockpit-sky = Luz do céu na cabine
+    .facts =
+        O céu ilumina a cabine por cima e o solo por baixo, não de forma uniforme
+        Curvas e rolagens mudam quais superfícies recebem a luz
+effect-cockpit-occlusion = Oclusão ambiente da cabine
+    .facts =
+        Sombreia a cabine onde as próprias peças escondem o céu: o espaço dos pés, sob a pala
+        Calculada ao carregar a cabine
+effect-screen-glare = Luz do sol nas telas
+    .facts =
+        O sol e o céu se refletem no vidro das telas e desbotam a imagem
+        À sombra da pala, elas continuam nítidas
+effect-dial-glass = Vidro dos instrumentos
+    .facts =
+        O sol brilha e o céu se reflete no vidro dos instrumentos
+        Não à sombra da pala
 effect-nvg = Óculos de visão noturna
     .facts =
         Luzes fortes viram halos, a imagem fica mais granulada no escuro
@@ -229,6 +251,10 @@ effect-city-lights = Luzes da cidade
     .facts =
         Shaders modernos: à noite as cidades cintilam com luzes suaves, mais densas no centro
         Prédios altos mostram janelas acesas
+effect-world-light = Iluminação do mundo
+    .facts =
+        Shaders modernos: o sol ilumina o mundo com sua própria cor, o céu e o chão clareiam as sombras
+        A pintura das aeronaves brilha e reflete o céu, a névoa brilha na direção do sol
 effect-glass = Reflexos no vidro
     .facts =
         Shaders modernos: o vidro reflete o céu
@@ -331,6 +357,10 @@ options-tracking-mouse = Olhar com o mouse no tracking
     .facts =
         Ligado: o botão direito do mouse ainda gira e dá zoom na vista da cabine
         Desligado: enquanto o tracker envia, o botão direito do mouse não faz nada na cabine
+options-tracking-level = Vista nivelada no tracking
+    .facts =
+        Ligado: enquanto o tracker envia, a vista frontal da cabine fica nivelada com o horizonte
+        Desligado: a vista frontal continua inclinada para o painel de instrumentos
 options-atc = Controle de tráfego aéreo
     .facts =
         Chamadas de rádio de torre, aproximação e GCA nos aeródromos aliados
@@ -354,3 +384,5 @@ effect-sharp-gauges = Sem MFDs, instrumentos e prancheta de perna
     .facts =
         Pixelização: os MFDs, a esfera de atitude, os instrumentos, as luzes, os mostradores, os rótulos e a prancheta de perna são desenhados nítidos
 options-needs-pixelize = Requer Pixelização
+options-needs-cockpit-lighting = Requer Sombras ou Luzes pontuais
+options-needs-shadows = Requer Sombras

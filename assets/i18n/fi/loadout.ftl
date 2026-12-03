@@ -6,6 +6,9 @@ loadout-briefed = TEHTÄVÄNANTO
 loadout-own = Oma aseistuksesi: se palaa seuraavissa tämänlaisissa tehtävissä tällä koneella. { loadout-briefed } palauttaa tehtävän omat.
 loadout-clear = TYHJENNÄ
     .facts = Kaikki kannattimet tyhjiksi
+loadout-sync = SYNKRONOI PARVI
+    .facts = Tämän tehtävän muut, jotka ovat vielä käskynannossa, saavat tämän koneen ja tämän aseistuksen
+loadout-synced = Kone ja aseistus tehtävän suunnittelijalta { $name }
 loadout-done = VALMIS
 loadout-no-hardpoints = Ei kannattimia
 loadout-no-stores = Tämä kone ei kanna asekuormaa
@@ -272,5 +275,5 @@ weapon-role-39 = Ilma-ilma, puoliaktiivinen tutkahakeutuva, keskipitkä kantama
 employment-39 =
     Kantama: 1-31 km, kauempana vastakkain
     Pidä tutkan yksittäismaalin seuranta osumaan asti
-loadout-wingman = SIIPIMIES
-    .facts = Tekoälysiipimies samalla koneella ja samoilla aseilla liittyy seuraasi ilmassa; radiovalikko (\) antaa sille käskyt
+loadout-wingmen = SIIPIMIEHET
+    .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt

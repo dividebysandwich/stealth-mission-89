@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Deine eigene Bewaffnung: Sie kommt bei den nächsten Missionen dieser Art mit diesem Flugzeug wieder. { loadout-briefed } stellt die der Mission wieder her.
 loadout-clear = LEEREN
     .facts = Alle Aufhängepunkte leer
+loadout-sync = ROTTE ABGLEICHEN
+    .facts = Die anderen dieser Mission, die noch im Briefing sind, bekommen dieses Flugzeug und diese Bewaffnung
+loadout-synced = Flugzeug und Bewaffnung von { $name }, dem Planer der Mission
 loadout-done = FERTIG
 loadout-no-hardpoints = Keine Aufhängepunkte
 loadout-no-stores = Dieses Fluggerät trägt keine Außenlasten
@@ -272,5 +275,5 @@ weapon-role-39 = Luft-Luft, halbaktiver Radarsuchkopf, mittlere Reichweite
 employment-39 =
     Reichweite: 1-31 km, frontal weiter
     Die Einzelzielverfolgung des Radars bis zum Treffer halten
-loadout-wingman = ROTTENFLIEGER
-    .facts = Ein KI-Rottenflieger im selben Flugzeug mit denselben Waffen schließt nach dem Start auf; das Funkmenü (\) gibt ihm Befehle
+loadout-wingmen = ROTTENFLIEGER
+    .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle

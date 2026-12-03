@@ -209,7 +209,7 @@ pub(super) fn frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<Hos
     q.wait -= dt;
     if let Some(f) = q.front.filter(|_| q.unit.is_some() && q.wait <= 0.0) {
         q.wait = ATTACK_EVERY;
-        let drone_theater = stealth_mission::drone_theater(&st.setup.theater_code);
+        let drone_theater = st.drone_war();
         let attacks: &[QuickAttack] = match q.station {
             QuickStation::Patriot => &[QuickAttack::Raid],
             QuickStation::Gepard if drone_theater => &[QuickAttack::Drones, QuickAttack::Raid],

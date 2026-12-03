@@ -19,6 +19,12 @@ const FINAL_ROOM: i32 = 150;
 const FINAL_FLAT: i32 = 0x80;
 /// Its climb then (about 8 degrees).
 const FINAL_CLIMB: i32 = 0x600;
+/// A jet off the runway climbs at least this steeply (BAM, the pitch held about 5 degrees above
+/// it) for each step of agility over the least, from `TAKEOFF_CLIMB.0`, until this high above
+/// the ground (250 m): clear of the trees and buildings past the runway's end, however far off
+/// its goal is.
+const TAKEOFF_CLIMB: (i32, i32) = (0x80, 0x100);
+const TAKEOFF_CLEAR: i32 = 512;
 /// A campaign aircraft chasing another leads it by a second for this many world units of
 /// range (about 500 m).
 const PURSUIT_LEAD: f32 = 1000.0;
@@ -509,11 +515,19 @@ impl Sim {
         if u.flags & fflags::TAKEOFF != 0 && self.catapult_step(i, u) {
             return;
         }
+        let ground = self
+            .tiles
+            .as_ref()
+            .map_or(0, |t| t.relief.height(u.x, u.y).max(t.hills.ground_alt(u.x, u.y)));
         if u.flags & fflags::TAKEOFF != 0 {
             if u.speed < 150 {
                 u.pitch = 0;
             } else {
                 u.pitch = s16(u.pitch + 0x100);
+                if t.kind.is_plane() && u.alt - ground < TAKEOFF_CLEAR {
+                    let floor = TAKEOFF_CLIMB.0 + TAKEOFF_CLIMB.1 * agil.max(1);
+                    pitch_cmd = pitch_cmd.max(floor);
+                }
             }
             roll_cmd = 0;
             if u.speed < t.max_speed as i32 {
@@ -540,10 +554,6 @@ impl Sim {
                 self.add_smoke(slot, u.x, u.y, u.alt);
             }
         }
-        let ground = self
-            .tiles
-            .as_ref()
-            .map_or(0, |t| t.relief.height(u.x, u.y).max(t.hills.ground_alt(u.x, u.y)));
         // The room kept under a dive (a low flyer's terrain following keeps its own).
         let room = if noe { crate::terrain_follow::NOE_CLEARANCE / 2 } else { 200 };
         if u.pitch < 0

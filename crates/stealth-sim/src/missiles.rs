@@ -921,7 +921,7 @@ impl Sim {
                 self.msg(text!("sim-bad-drop"));
             }
         } else if matches!(m.spec, 28..=30 | CBU105_SPEC) {
-            self.sound(5, 2);
+            self.sound_at(5, 2, (ex << 5, ey << 5, ealt));
             let mut text = text!("sim-misses", weapon = long.to_string());
             let o = self.find_object_at(ex, ey);
             if o != -1 && self.obj(o).flags & oflags::DESTROYED == 0 {

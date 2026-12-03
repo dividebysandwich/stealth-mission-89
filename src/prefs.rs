@@ -68,12 +68,16 @@ pub struct Prefs {
     pub realistic_terrain: bool,
     pub realistic_ai_flight: bool,
     pub tacview: bool,
-    /// An AI wingman comes along on single, career and campaign missions.
+    /// How many AI wingmen come along on single, career and campaign missions.
+    pub wingmen: u8,
+    /// The old switch (one wingman), read from older files.
+    #[serde(skip_serializing)]
     pub wingman: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
     pub tracking_mouse_look: bool,
+    pub tracking_level_view: bool,
     pub modern_shading: bool,
     pub msaa: bool,
     pub shadows: bool,
@@ -82,6 +86,10 @@ pub struct Prefs {
     pub vr_auto_detail: bool,
     pub scenery_distance: f32,
     pub city_light_distance: f32,
+    /// None in prefs saved before the render scale (not `Prefs::default`'s): LOW's if the rest
+    /// is LOW, else full.
+    #[serde(default)]
+    pub render_scale: Option<f32>,
     pub continuous_time: bool,
     #[serde(default)]
     pub sun_moon: bool,
@@ -178,11 +186,13 @@ impl Default for Prefs {
             realistic_terrain: true,
             realistic_ai_flight: true,
             tacview: false,
+            wingmen: 0,
             wingman: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
             tracking_mouse_look: true,
+            tracking_level_view: true,
             // New players: modern shaders and time of day; classic shadows and lighting;
             // modern cockpit, HUD, avionics and flight model.
             modern_shading: true,
@@ -193,6 +203,7 @@ impl Default for Prefs {
             vr_auto_detail: true,
             scenery_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
             city_light_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
+            render_scale: Some(1.0),
             continuous_time: true,
             sun_moon: true,
             classic_cockpit: false,
@@ -316,11 +327,13 @@ impl Prefs {
             realistic_terrain: s.realistic_terrain,
             realistic_ai_flight: s.realistic_ai_flight,
             tacview: s.tacview,
-            wingman: s.wingman,
+            wingmen: s.wingmen,
+            wingman: false,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
             tracking_mouse_look: s.tracking_mouse_look,
+            tracking_level_view: s.tracking_level_view,
             modern_shading: s.modern_shading,
             msaa: s.msaa,
             shadows: s.shadows,
@@ -329,6 +342,7 @@ impl Prefs {
             vr_auto_detail: s.vr_auto_detail,
             scenery_distance: s.scenery_distance,
             city_light_distance: s.city_light_distance,
+            render_scale: Some(s.render_scale),
             continuous_time: s.continuous_time,
             sun_moon: s.sun_moon,
             classic_cockpit: s.classic_cockpit,
@@ -420,11 +434,12 @@ impl Prefs {
         s.realistic_ai_flight &= self.realistic_ai_flight;
         s.realistic_damage |= self.realistic_damage;
         s.tacview |= self.tacview;
-        s.wingman |= self.wingman;
+        s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
         s.tracking_mouse_look = self.tracking_mouse_look;
+        s.tracking_level_view &= self.tracking_level_view;
         s.modern_shading |= self.modern_shading;
         s.msaa &= self.msaa;
         s.shadows |= self.shadows;
@@ -502,6 +517,13 @@ impl Prefs {
                 .vr_cockpit_scale
                 .clamp(*VR_COCKPIT_SCALE_RANGE.start(), *VR_COCKPIT_SCALE_RANGE.end());
         }
+        // Last: a player on LOW from before the render scale gets LOW's.
+        if !std::env::args().any(|a| a == "--render-scale") {
+            s.render_scale = match self.render_scale {
+                Some(r) => crate::settings::render_scale(r),
+                None => crate::detail_benchmark::Preset::older_render_scale(s),
+            };
+        }
     }
 
     /// Takes the OPTIONS menus' settings (the per-user ones: game, graphics, sound and head
@@ -515,6 +537,7 @@ impl Prefs {
         self.vr_auto_detail = s.vr_auto_detail;
         self.scenery_distance = s.scenery_distance;
         self.city_light_distance = s.city_light_distance;
+        self.render_scale = Some(s.render_scale);
         self.continuous_time = s.continuous_time;
         self.sun_moon = s.sun_moon;
         self.classic_cockpit = s.classic_cockpit;
@@ -540,10 +563,12 @@ impl Prefs {
         self.atc_vary_station = s.atc_vary_station;
         self.vr_cockpit_scale = s.vr_cockpit_scale;
         self.tacview = s.tacview;
-        self.wingman = s.wingman;
+        self.wingmen = s.wingmen;
+        self.wingman = false;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
+        self.tracking_level_view = s.tracking_level_view;
         self.master_volume = s.master_volume;
         self.engine_volume = s.engine_volume;
         self.effects_volume = s.effects_volume;
@@ -653,6 +678,30 @@ mod tests {
         let mut s = Settings::from_args();
         p.apply(&mut MenuState::default(), &mut s);
         assert_eq!((s.scenery_distance, s.city_light_distance), (30_000.0, 7000.0));
+    }
+
+    /// Preferences from before the render scale: a player on LOW gets LOW's, the others the
+    /// full resolution; a saved one is kept (on a step, in range).
+    #[test]
+    fn render_scale_of_older_prefs() {
+        use crate::detail_benchmark::{LOW_RENDER_SCALE, Preset};
+        assert_eq!(serde_json::from_str::<Prefs>("{}").unwrap().render_scale, None);
+        assert_eq!(Prefs::default().render_scale, Some(1.0));
+        for (preset, want) in [(Preset::Low, LOW_RENDER_SCALE), (Preset::High, 1.0)] {
+            let mut was = Settings::from_args();
+            preset.apply(&mut was);
+            let mut p = Prefs::default();
+            p.copy_options(&was);
+            p.render_scale = None;
+            let mut s = Settings::from_args();
+            p.apply(&mut MenuState::default(), &mut s);
+            assert_eq!(s.render_scale, want, "{preset:?}");
+            assert_eq!(Preset::of(&s), Some(preset));
+        }
+        let p: Prefs = serde_json::from_str(r#"{"render_scale": 0.12}"#).unwrap();
+        let mut s = Settings::from_args();
+        p.apply(&mut MenuState::default(), &mut s);
+        assert_eq!(s.render_scale, 0.5);
     }
 
     #[test]

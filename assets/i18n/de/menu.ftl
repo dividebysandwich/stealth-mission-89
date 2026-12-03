@@ -180,15 +180,15 @@ support-none = Keine
         Allein unterwegs
 support-wingman = Rottenflieger
     .facts =
-        Ein KI-Rottenflieger im eigenen Flugzeugtyp
-        Nimmt Funkbefehle an
+        1 bis 3 KI-Rottenflieger im eigenen Flugzeugtyp
+        Nehmen Funkbefehle an
 support-sead = SEAD-Verband
     .facts =
         F-16 starten vorab
         HARMs auf die SAM-Stellungen an der Route
 support-both = Rottenflieger + SEAD
     .facts =
-        Ein KI-Rottenflieger und F-16 vorab
+        KI-Rottenflieger und F-16 vorab
         HARMs auf die SAM-Stellungen an der Route
 ff-title = Freier Flug
 ff-summary = Nirgends feindliche Kräfte: nur eigene Flugzeuge und Einheiten. Flieg, wohin du willst.

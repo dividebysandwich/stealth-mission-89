@@ -239,6 +239,7 @@ pub fn lines(config: &InputConfig, vr: bool) -> Vec<Line> {
                 let what = match m.target {
                     ButtonTarget::Gun => ts!("kg-gun-target").to_string(),
                     ButtonTarget::Action(a) => crate::cockpit3d::tooltips::action_text(a).0,
+                    t @ ButtonTarget::Osb(..) => crate::hotas::target_name(t),
                 };
                 out.push(Line::Row(keys, what, true));
             }

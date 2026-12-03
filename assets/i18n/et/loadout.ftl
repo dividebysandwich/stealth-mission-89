@@ -6,6 +6,9 @@ loadout-briefed = BRIIFING
 loadout-own = Sinu enda relvastus: see tuleb tagasi selle lennukiga järgmistel seda tüüpi missioonidel. { loadout-briefed } taastab missiooni oma.
 loadout-clear = TÜHJENDA
     .facts = Kõik relvapunktid tühjad
+loadout-sync = SÜNKR. LENDUR
+    .facts = Teised selle missiooni liikmed, kes on veel brifingul, saavad selle lennuki ja selle relvastuse
+loadout-synced = Lennuk ja relvastus missiooni planeerijalt { $name }
 loadout-done = VALMIS
 loadout-no-hardpoints = Relvapunkte pole
 loadout-no-stores = See õhusõiduk ei kanna lasti
@@ -272,5 +275,5 @@ weapon-role-39 = Õhk-õhk, poolaktiivne radarjuhtimine, keskmine laskekaugus
 employment-39 =
     Kaugus: 1-31 km, kaugemale otse vastu
     Hoidke radari ühe sihtmärgi jälgimist tabamuseni
-loadout-wingman = TIIVAMEES
-    .facts = Sama lennuki ja relvastusega tehisintellektiga tiivamees liitub õhus; raadiomenüü (\) annab talle käske
+loadout-wingmen = TIIVAMEHED
+    .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske

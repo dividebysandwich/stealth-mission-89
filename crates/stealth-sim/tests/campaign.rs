@@ -1323,6 +1323,58 @@ fn the_cargo_runs_hunters_follow_the_player_flying_it() {
     assert!(side <= 4 && (gy - my).abs() <= 4, "goal {:?} vs {:?}", (gx, gy), (mx, my));
 }
 
+/// An AI jet off a runway climbs out steeply enough to clear the trees past its end: well up
+/// within a few hundred metres of lifting off.
+#[test]
+fn ai_jets_climb_clear_after_takeoff() {
+    use stealth_sim::ai_missions::{AiTask, F16, F111};
+    let d = data();
+    for spec in [F16, F111] {
+        let s = MissionSettings {
+            theater: 0,
+            roe: 2,
+            opponents: 1,
+            kind: MissionKind::Strike,
+            ..Default::default()
+        };
+        let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+        m.world = d.gdata.theaters[0].world.clone();
+        m.weather = Default::default();
+        let mut sim =
+            Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+        quiet(&mut sim);
+        let b = (0..sim.objects().len())
+            .find(|&i| {
+                let o = sim.objects()[i];
+                o.flags & oflags::AIRFIELD != 0 && o.flags & oflags::CARRIER == 0
+            })
+            .expect("an airfield");
+        let (bx, by) = (sim.objects()[b].x, sim.objects()[b].y);
+        let i =
+            sim.spawn_ai_mission(b, spec, AiTask::Patrol(bx, by.wrapping_add(0x4000)), 300, true);
+        let ground = sim.flights()[i].alt;
+        let mut lift: Option<(i32, i32)> = None;
+        let mut height = None;
+        for _ in 0..15 * 60 {
+            sim.step(&idle(), 15);
+            let u = sim.flights()[i];
+            match lift {
+                None if u.alt > ground => lift = Some((u.wx, u.wy)),
+                Some((x, y)) => {
+                    let gone = ((u.wx - x) as f64).hypot((u.wy - y) as f64) * 0.488;
+                    if gone >= 600.0 {
+                        height = Some((u.alt - ground) as f64 * 0.488);
+                        break;
+                    }
+                }
+                None => {}
+            }
+        }
+        let height = height.expect("the jet got airborne and 600 m on");
+        assert!(height > 60.0, "spec {spec} only {height:.0} m up 600 m past lift-off");
+    }
+}
+
 /// AI jets taking off from a carrier take its four catapults, a fifth queued behind one: each
 /// held there with no speed through the run-up and the shooter's signal, then shot off along
 /// the track at take-off speed, never two on one catapult.
@@ -1753,6 +1805,56 @@ fn a_wingman_launches_after_its_lead() {
     assert!(u.speed >= 150 && u.flags & fflags::DESTROYED == 0);
 }
 
+/// Two wingmen on a carrier take two other catapults; Three holds until Two is launched.
+#[test]
+fn wingmen_launch_one_after_the_other() {
+    use stealth_sim::catapult::{AiLaunch, Phase, from_report, report};
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & oflags::CARRIER != 0)
+        .expect("a carrier");
+    let mut p = sim.start_state_at(b);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, F16, 2);
+    run(&mut sim, &p, 20);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 2);
+    let cats: Vec<AiLaunch> = wings
+        .iter()
+        .map(|&i| AiLaunch::decode(sim.flights()[i].cat).expect("on a catapult"))
+        .collect();
+    let (mine, _) = from_report(p.catapult).unwrap();
+    assert!(cats.iter().all(|l| l.cat != mine) && cats[0].cat != cats[1].cat, "{cats:?}");
+    // He is launched: Two goes, Three still waits for it.
+    p.catapult = report(mine, Phase::Stroke);
+    let mut first = None;
+    for f in 0..15 * 30 {
+        run(&mut sim, &p, 1);
+        let gone = |i: usize| sim.flights()[i].cat == 0;
+        if gone(wings[1]) {
+            assert!(gone(wings[0]), "Three before Two");
+            assert!(first.is_some_and(|g| f > g), "together");
+            return;
+        }
+        if first.is_none() && gone(wings[0]) {
+            first = Some(f);
+        }
+    }
+    panic!("not both launched: {first:?}");
+}
+
 #[test]
 fn a_bay_jet_starts_its_sortie_with_the_bays_shut() {
     let (_, mut sim) = campaign();
@@ -1934,5 +2036,3 @@ fn an_offline_sam_site_lets_helicopters_by() {
     sim.set_site_offline(3, false);
     assert_eq!(sim.objects()[3].flags & oflags::OFFLINE, 0);
 }
-
-

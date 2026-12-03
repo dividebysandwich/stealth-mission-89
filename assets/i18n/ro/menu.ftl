@@ -178,17 +178,17 @@ section-support = Sprijin
 support-none = Deloc
     .facts =
         Zbori singur
-support-wingman = Coechipier
+support-wingman = Coechipieri
     .facts =
-        Un coechipier IA pe tipul tău de avion
+        1 până la 3 coechipieri IA pe tipul tău de avion
         Execută ordinele tale radio
 support-sead = Pachet SEAD
     .facts =
         F-16 decolează înaintea ta
         HARM asupra siturilor SAM de pe ruta ta
-support-both = Coechipier + SEAD
+support-both = Coechipieri + SEAD
     .facts =
-        Un coechipier IA, și F-16 înaintea ta
+        Coechipieri IA, și F-16 înaintea ta
         HARM asupra siturilor SAM de pe ruta ta
 ff-title = Zbor liber
 ff-summary = Nicăieri forțe inamice: doar avioane și unități prietene. Zburați oriunde doriți.

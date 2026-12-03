@@ -60,13 +60,17 @@ const WSO_SCOPE_W: f32 = 130.0;
 /// beside it the panel's top edge down at `STEP`, the range indicator's and the radar warning
 /// scope's boxes standing on it as high as the scope's box (x from, to; `build_cockpit_f4e.py`'s
 /// `PILOT_OUTLINE`, `SIDE_BOXES`), after the DCS F-4E's.
+#[cfg(test)]
 const STEP: f32 = -120.0;
+#[cfg(test)]
 const SIDE_BOXES: [(f32, f32); 2] = [(-302.0, -202.0), (202.0, 332.0)];
 /// The pilot's main panel's sides (x either side of the centre) and the side panels folded
 /// towards him outboard of them from y `WING.1` down (`build_cockpit_f4e.py`'s `WING_U`,
 /// `WING_V`): the gear lights, the flaps, brake and autopilot lamps, the master arm and the gear
 /// handle on the left one, the oil pressure and the telelight panel on the right one.
+#[cfg(test)]
 const WING: (f32, f32) = (330.0, -46.0);
+#[cfg(test)]
 const WING_OUT: f32 = 424.0;
 /// How far the items over the left, the radar warning scope and the threat lights sit below
 /// their places under a flat top (mm).
@@ -75,10 +79,12 @@ const RWR_DROP: f32 = 0.0;
 const THREAT_DROP: f32 = 0.0;
 /// The pilot's scope's box (the DSCG): square, standing out of the panel round the tube and its
 /// knobs and lights, its half width (mm; `build_cockpit_f4e.py`'s `scope` margins).
+#[cfg(test)]
 pub const SCOPE_BOX: f32 = 198.0;
 /// The back seat's pedestal: layout y from here down lies on it (`build_cockpit_f4e.py`'s
 /// `PED_LINE`), its half width.
 pub const WSO_PEDESTAL: f32 = 40.0;
+#[cfg(test)]
 const PEDESTAL_HALF: f32 = 100.0;
 
 /// The items being laid out.
@@ -141,8 +147,9 @@ impl Items {
             ("A/A", mode(Format::Fcr)),
             ("MAP", mode(Format::Gm)),
             ("TV", mode(Format::Tgp)),
-            ("RNG\n+", Some(Effect::Action(Action::Zoom))),
-            ("RNG\n-", Some(Effect::Action(Action::Unzoom))),
+            // RNG+ steps the range out (zooming out), RNG- in.
+            ("RNG\n+", Some(Effect::Action(Action::Unzoom))),
+            ("RNG\n-", Some(Effect::Action(Action::Zoom))),
             ("STBY", Some(Effect::Mfd(MfdCmd::RadarStandby))),
         ];
         for (k, (label, cap)) in keys.into_iter().enumerate() {

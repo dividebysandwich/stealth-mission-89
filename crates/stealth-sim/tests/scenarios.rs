@@ -834,24 +834,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0xcad4be24e11a3276,
-        0x8c81b2054c53a992,
-        0x13e337e6be32c85f,
-        0xfc20a4b72a64802d,
-        0x3749de55604e5669,
-        0xff7286cf864982a5,
-        0xe4f8de0dd0c99db4,
-        0xbd5471f6f364d035,
-        0x2d3e0161c9d9a3e5,
-        0xcdad03d6eba37728,
+        0xfeaa09da3eed6fe5,
+        0xd56fb48361301e92,
+        0xd00b217fe6bcfbf9,
+        0x2d19a8816e2fb58e,
+        0x6e80f03559eb947f,
+        0x1b84fcc82e88b5a7,
+        0x0c46a2b35886932d,
+        0x0210c05ec5a0af6c,
+        0x1ceb97647f4bf94b,
+        0xbd1bdeac73474419,
         0x0b47bb1c805fe34f,
-        0x0d5ff01611e6f210,
-        0xf7be3ea05de1552b,
-        0xe79239c0555597c3,
-        0xe18d63e27f5570a0,
-        0x501a86cd1f3a8d25,
-        0xb8f047da27e09b98,
-        0x31a88a1001aa682c,
+        0xe9fc261f1d5693f4,
+        0x3a8d55bbe0449c41,
+        0x379e72cfb31e29fe,
+        0xac9ba05d43704661,
+        0x2c41278ab48ff99f,
+        0x55b0a58bf9e1dfd8,
+        0xe83004487bac2000,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -5307,7 +5307,7 @@ fn wing_offset(sim: &Sim, p: &PlayerState) -> (f64, f64) {
     ((e * h.sin() - s * h.cos()) * m, (e * h.cos() + s * h.sin()) * m)
 }
 
-/// A wingman (an F-16) joins its lead once he is up and flies spread on his right; told
+/// A wingman (an F-16) joins its lead once he is up and flies on his right in the V; told
 /// to go trail it drops back behind him; told home it leaves him.
 #[test]
 fn a_wingman_joins_and_flies_formation() {
@@ -5326,7 +5326,7 @@ fn a_wingman_joins_and_flies_formation() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        (-400.0..-100.0).contains(&along) && (300.0..500.0).contains(&right),
         "spread {along:.0} {right:.0}"
     );
     assert_eq!(sim.wing_command(me, WingCmd::Trail), WingReply::Copy);
@@ -5347,6 +5347,179 @@ fn a_wingman_joins_and_flies_formation() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(along.hypot(right) > 3000.0, "still with him: {along:.0} {right:.0}");
+}
+
+/// Flight unit `i`'s distance from the lead (m) along his track (+ ahead) and to his right.
+fn unit_offset(sim: &Sim, p: &PlayerState, i: usize) -> (f64, f64) {
+    let u = sim.flights()[i];
+    let (e, s) = (u.wx as f64 - p.x as f64, u.wy as f64 - (0x10_0000 - p.y) as f64);
+    let h = p.heading as f64 * std::f64::consts::TAU / 65536.0;
+    let m = aaa::M_PER_MAP / 32.0;
+    ((e * h.sin() - s * h.cos()) * m, (e * h.cos() + s * h.sin()) * m)
+}
+
+/// Three wingmen join their lead and fly a V on him: Two on the right, Three on the left, Four
+/// further out on the right; told to go trail they fall in one behind the other, and all of
+/// them answer the call.
+#[test]
+fn three_wingmen_fly_a_v_on_their_lead() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3, "all joined");
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let want = [(-250.0, 400.0), (-250.0, -400.0), (-500.0, 800.0)];
+    for (&i, (a, r)) in wings.iter().zip(want) {
+        let (along, right) = unit_offset(&sim, &p, i);
+        assert!(
+            (along - a).abs() < 100.0 && (right - r).abs() < 100.0,
+            "{i}: {along:.0} {right:.0}"
+        );
+    }
+    assert_eq!(sim.wing_command(me, WingCmd::Trail), WingReply::Copy);
+    for _ in 0..15 * 120 {
+        wing_step(&mut sim, &mut p);
+    }
+    for (k, &i) in wings.iter().enumerate() {
+        let (along, right) = unit_offset(&sim, &p, i);
+        let a = -1200.0 * (k + 1) as f64;
+        assert!(
+            (along - a).abs() < 200.0 && right.abs() < 200.0,
+            "trail {k}: {along:.0} {right:.0}"
+        );
+    }
+    assert!(wings.iter().all(|&i| sim.flights()[i].flags & fflags::RTB == 0));
+    assert_eq!(sim.wing_command(me, WingCmd::Rtb), WingReply::Copy);
+    assert!(wings.iter().all(|&i| sim.flights()[i].flags & fflags::RTB != 0));
+}
+
+/// A wingman that sees a missile coming leaves the V to defend against it; the others keep
+/// their stations.
+#[test]
+fn a_wingman_leaves_the_formation_to_defend() {
+    let d = data();
+    let opts = SimOptions { realistic_ai_flight: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 2);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 2);
+    let station = unit_offset(&sim, &p, wings[0]);
+    assert!((station.1 - 400.0).abs() < 100.0, "not on station: {station:?}");
+    sim.test_missile_at_flight(wings[0], 12_000.0);
+    let (mut defended, mut off) = (false, 0.0f64);
+    for _ in 0..15 * 20 {
+        wing_step(&mut sim, &mut p);
+        defended |= sim.wing_defending(wings[0]);
+        let (a, r) = unit_offset(&sim, &p, wings[0]);
+        off = off.max((a - station.0).hypot(r - station.1));
+        let (a, r) = unit_offset(&sim, &p, wings[1]);
+        assert!(
+            (a + 250.0).abs() < 150.0 && (r + 400.0).abs() < 150.0,
+            "Three left: {a:.0} {r:.0}"
+        );
+    }
+    assert!(defended, "never saw the missile");
+    assert!(off > 500.0, "stayed on its station ({off:.0} m off)");
+}
+
+/// A lead lined up near the runway's end: his three wingmen line up on the runway still, the
+/// stagger closed up, Four further out than Two.
+#[test]
+fn wingmen_line_up_on_the_runway_behind_a_lead_near_its_end() {
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let len = r_len(&sim);
+    let (r, mut p) = lead_on_runway(&sim, -len + 120.0);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3);
+    let m = aaa::M_PER_MAP / 32.0;
+    for (k, &i) in wings.iter().enumerate() {
+        let (a, x) = on_runway(&sim, i, &r);
+        assert!(
+            a > -r.half_len + 8.0 && x.abs() < r.half_width,
+            "{k} off the runway {a:.0} {x:.0}"
+        );
+        for &j in &wings[k + 1..] {
+            let (u, v) = (sim.flights()[i], sim.flights()[j]);
+            let d = ((u.wx - v.wx) as f64).hypot((u.wy - v.wy) as f64) * m;
+            assert!(d > 25.0, "{i} and {j} {d:.0} m apart");
+        }
+    }
+}
+
+/// Three wingmen line up on the runway in a stagger behind their lead, on alternate sides,
+/// roll one after the other about 8 s apart, never close to each other, and all get up.
+#[test]
+fn three_wingmen_take_off_in_a_stagger() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (r, mut p) = lead_on_runway(&sim, -800.0);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3);
+    let places: Vec<(f64, f64)> = wings.iter().map(|&i| unit_offset(&sim, &p, i)).collect();
+    // Alternate sides where the runway has room, each further back.
+    assert!(places[0].1 > 10.0, "{places:?}");
+    assert!(places.windows(2).all(|w| w[1].0 < w[0].0 - 40.0), "{places:?}");
+    let sides: Vec<bool> = places.iter().map(|q| q.1 > 0.0).collect();
+    assert!(sides[0] != sides[1] || places[1].1.abs() < 1.0, "{places:?}");
+    for &i in &wings {
+        let (a, x) = on_runway(&sim, i, &r);
+        assert!(a.abs() < r.half_len && x.abs() < r.half_width, "off the runway {a:.0} {x:.0}");
+    }
+    let start: Vec<(i32, i32)> =
+        wings.iter().map(|&i| (sim.flights()[i].wx, sim.flights()[i].wy)).collect();
+    let mut rolled = [None; 3];
+    let m = aaa::M_PER_MAP / 32.0;
+    for f in 0..15 * 150 {
+        if p.on_ground {
+            p.velocity += 8 * 27 / 15;
+            p.on_ground = p.velocity < 150 * 27;
+        } else {
+            p.altitude += 2;
+            p.height = p.altitude;
+            p.gear_up = p.height > 100;
+        }
+        wing_step(&mut sim, &mut p);
+        for (k, &i) in wings.iter().enumerate() {
+            let u = sim.flights()[i];
+            if rolled[k].is_none() && (u.wx, u.wy) != start[k] {
+                rolled[k] = Some(f);
+            }
+            for &j in &wings[k + 1..] {
+                let v = sim.flights()[j];
+                let d = ((u.wx - v.wx) as f64).hypot((u.wy - v.wy) as f64) * m;
+                assert!(d > 25.0, "{f}: {i} and {j} {d:.0} m apart");
+            }
+        }
+    }
+    let gaps: Vec<i32> = rolled.windows(2).map(|w| w[1].unwrap() - w[0].unwrap()).collect();
+    assert!(rolled[0].is_some_and(|f| (15 * 7..15 * 9).contains(&f)), "{rolled:?}");
+    assert!(gaps.iter().all(|g| (15 * 7..15 * 9).contains(g)), "{rolled:?}");
+    for &i in &wings {
+        let w = sim.campaign_flight(i).and_then(|f| f.wing);
+        assert_eq!(w.map(|w| w.phase), Some(WingPhase::Air), "{i} still on the track");
+    }
 }
 
 /// A wingman with HARMs fires one at the SAM site its lead calls it on, then rejoins.
@@ -5528,10 +5701,11 @@ fn land_on(sim: &mut Sim, p: &mut PlayerState, r: &Runway, touchdown: f64, brake
     panic!("never stopped");
 }
 
-/// A wingman starts on the runway beside its lead, rolls and lifts off with him, and flies
-/// out to its station once they are up.
+/// A wingman lines up on the runway on its lead's right a little behind him, rolls some
+/// seconds after him on his track, lifts off where he did, and flies out to its station once
+/// they are up.
 #[test]
-fn a_wingman_takes_off_beside_its_lead() {
+fn a_wingman_takes_off_staggered_behind_its_lead() {
     use stealth_sim::wingman::WingPhase;
     let d = data();
     let mut sim = runway_sandbox(d);
@@ -5542,11 +5716,12 @@ fn a_wingman_takes_off_beside_its_lead() {
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-15.0..-5.0).contains(&along) && (15.0..25.0).contains(&right),
+        (-65.0..-55.0).contains(&along) && (15.0..25.0).contains(&right),
         "{along:.0} {right:.0}"
     );
     let i = sim.wingman_of(me).unwrap();
     assert_eq!(sim.flights()[i].alt, 12);
+    let start = (sim.flights()[i].wx, sim.flights()[i].wy);
     // Waiting a minute on the runway: it waits with him.
     for _ in 0..15 * 60 {
         wing_step(&mut sim, &mut p);
@@ -5554,6 +5729,7 @@ fn a_wingman_takes_off_beside_its_lead() {
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     // The roll: 8 kt/s to 150 kt, then up at 20 ft/s.
     let mut up = None;
+    let mut rolled = None;
     for f in 0..15 * 90 {
         if p.on_ground {
             p.velocity += 8 * 27 / 15;
@@ -5565,12 +5741,13 @@ fn a_wingman_takes_off_beside_its_lead() {
         }
         wing_step(&mut sim, &mut p);
         let Some(i) = sim.wingman_of(me) else { panic!("gone") };
+        let u = sim.flights()[i];
+        if rolled.is_none() && (u.wx, u.wy) != start {
+            rolled = Some(f);
+        }
         if sim.wing(me).map(|w| w.phase) == Some(WingPhase::Takeoff) {
             let (along, right) = wing_offset(&sim, &p);
-            assert!(
-                along.abs() < 20.0 && (15.0..25.0).contains(&right),
-                "{f}: {along:.0} {right:.0}"
-            );
+            assert!(along < -55.0 && (15.0..25.0).contains(&right), "{f}: {along:.0} {right:.0}");
             if sim.flights()[i].alt < 20 {
                 let (a, x) = on_runway(&sim, i, &r);
                 assert!(
@@ -5582,7 +5759,9 @@ fn a_wingman_takes_off_beside_its_lead() {
             up = Some(p.height);
         }
     }
-    assert!(up.is_some_and(|h| (300..400).contains(&h)), "up at {up:?} ft");
+    // Rolling 8 s after him.
+    assert!(rolled.is_some_and(|f| (15 * 7..15 * 9).contains(&f)), "rolled at frame {rolled:?}");
+    assert!(up.is_some_and(|h| (300..700).contains(&h)), "up at {up:?} ft");
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Air));
     p.altitude = 3000;
     p.height = 3000;
@@ -5592,7 +5771,7 @@ fn a_wingman_takes_off_beside_its_lead() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        (-400.0..-100.0).contains(&along) && (300.0..500.0).contains(&right),
         "spread {along:.0} {right:.0}"
     );
 }
@@ -5673,7 +5852,10 @@ fn a_helicopter_wingman_lifts_off_and_lands_with_its_lead() {
     wing_step(&mut sim, &mut p);
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     let (along, right) = wing_offset(&sim, &p);
-    assert!(along.abs() < 2.0 && (15.0..30.0).contains(&right), "{along:.0} {right:.0}");
+    assert!(
+        (-10.0..-4.0).contains(&along) && (15.0..30.0).contains(&right),
+        "{along:.0} {right:.0}"
+    );
     p.on_ground = false;
     for _ in 0..15 * 10 {
         p.altitude += 1;
@@ -6203,4 +6385,94 @@ fn heavier_bombs_have_a_wider_blast() {
     let hard = strike(&cats).expect("a hardened target");
     assert!(!heavy_bomb(&hard, 9, 20).0, "a Mk 82 leaves it standing");
     assert!(heavy_bomb(&hard, MK84_WEAPON, 20).0, "a Mk 84 wrecks it");
+}
+
+/// Asked for help, the AWACS scrambles a pair of fighters from the friendly field nearest the
+/// pilot; they come to him and stay with him. Asked again meanwhile, help is on its way.
+#[test]
+fn the_awacs_sends_fighters_to_a_pilot_who_asks() {
+    use stealth_sim::awacs::{ReinforceReply, SCRAMBLE_TAG};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    for o in sim.objects_mut().iter_mut() {
+        o.flags &= !(oflags::AIRFIELD | oflags::CARRIER);
+    }
+    // A friendly field 20 km south of him.
+    let south = (20_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    sim.step(&p, 15);
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Scrambling { n: 2, from, .. } = reply else { panic!("{reply:?}") };
+    assert_eq!(from, field as i32);
+    let ev = sim.step(&p, 15);
+    assert!(ev.iter().any(|e| matches!(e, SimEvent::AwacsReply { reply: r } if *r == reply)));
+    let sent: Vec<usize> = (0..sim.flights().len())
+        .filter(|&i| sim.campaign_flight(i).is_some_and(|f| f.tag & 0xFFFF_0000 == SCRAMBLE_TAG))
+        .collect();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sim.request_reinforcements(me), ReinforceReply::EnRoute);
+    // He flies a wide circle while they come; over the last three minutes they orbit him as
+    // an escort does.
+    let mut sum = 0.0;
+    let mut n = 0.0;
+    for f in 0..15 * 60 * 6 {
+        if f % 15 == 0 {
+            p.heading = p.heading.wrapping_add(110);
+        }
+        wing_step(&mut sim, &mut p);
+        if f >= 15 * 60 * 3 {
+            for &i in &sent {
+                let (along, right) = unit_offset(&sim, &p, i);
+                sum += along.hypot(right);
+                n += 1.0;
+            }
+        }
+    }
+    assert!(sum / n < 12_000.0, "{:.0} m away", sum / n);
+}
+
+/// A friendly fighter already up near the pilot is turned toward him rather than a pair
+/// scrambled.
+#[test]
+fn the_awacs_commits_a_fighter_already_up() {
+    use stealth_sim::ai_loadout::FighterTask;
+    use stealth_sim::awacs::{PILOT_QUARRY, ReinforceReply};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    let south = (30_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    // The bookkeeping that hosts it (a wingman's request sets it up).
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let cap = sim.spawn_fighter(field, mx, my + south, 0x1234, true, FighterTask::Cap);
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    for _ in 0..15 * 60 {
+        sim.step(&p, 15);
+        p.y = player_at(mx, my, 0, 0, 0).y;
+    }
+    assert!(sim.flights()[cap].flags & stealth_sim::types::fflags::AIRBORNE != 0, "up");
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Committing { n: 1, km, .. } = reply else { panic!("{reply:?}") };
+    assert!(km < 60, "{km} km");
+    let f = sim.campaign_flight(cap).unwrap();
+    assert_eq!(f.hunt, Some(PILOT_QUARRY + me as u32));
+    assert_eq!(f.task, FighterTask::Patrol);
 }

@@ -446,6 +446,9 @@ pub struct FlightControls {
     /// just pressed this frame.
     pub click: bool,
     pub click_pressed: bool,
+    /// The bezel buttons of the player's own MFD panels pressed this frame: (panel 0..4, button
+    /// 1..=20) (`hotas::ButtonTarget::Osb`, `cockpit3d::physical`).
+    pub osb: Vec<(u8, u8)>,
 }
 
 /// Modifier held with a key (Alt wins over Shift).
@@ -668,10 +671,18 @@ fn read_keyboard(
     mut nozzle_since: Local<Option<f64>>,
 ) {
     let mods = held_mods(&keys);
+    controls.osb.clear();
     // The free view's movement keys move it, not the aircraft (with Alt they still do).
     let free = view.is_some_and(|v| v.view == crate::camera::View::Free) && mods != Mods::Alt;
     let camera_key = |k: KeyCode| free && crate::camera::FREE_KEYS.contains(&k);
     for m in &config.keys {
+        // A key bound to a bezel button of an MFD panel.
+        if let crate::hotas::ButtonTarget::Osb(panel, n) = m.target {
+            if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
+                controls.osb.push((panel, n));
+            }
+            continue;
+        }
         let crate::hotas::ButtonTarget::Action(action) = m.target else { continue };
         // The stick and slew keys are held, read below. The menu and recording keys work in
         // the menu.

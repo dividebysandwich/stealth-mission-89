@@ -17,8 +17,8 @@ use stealth_i18n::{t, t_lines};
 #[derive(Resource)]
 pub struct CampaignWindow {
     pub open: bool,
-    /// Saved campaigns (name, theater, hours played), read when the window opens.
-    saves: Vec<(String, String, f64)>,
+    /// Saved campaigns (name, theater, hours played, era), read when the window opens.
+    saves: Vec<(String, String, f64, stealth_mission::Era)>,
     /// Sky speed: game time per real time.
     sky_ratio: f32,
     start_hour: f32,
@@ -256,8 +256,8 @@ pub fn campaign_window(
                         .id_salt("campaign_saves")
                         .max_height(SAVES_HEIGHT)
                         .show(ui, |ui| {
-                            for (name, code, hours) in w.saves.clone() {
-                                let theater = crate::i18n::theater_name_of(&code);
+                            for (name, code, hours, era) in w.saves.clone() {
+                                let theater = crate::era::theater_name_of(&code, era);
                                 let played = t!("cm-played", hours = format!("{hours:.1}"));
                                 // Wrapped: the buttons go under the label as the card narrows, none is clipped.
                                 ui.horizontal_wrapped(|ui| {

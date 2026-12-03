@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use stealth_campaign::{
-    Aircraft, CampaignState, DefenceKind, PlaceId, PlayerId, RoutePoint, Sortie,
+    Aircraft, CampaignState, DefenceKind, FragTarget, MissionKind, PlaceId, PlayerId, RoutePoint,
+    Sortie,
 };
 use stealth_host::{HostEvent, Rules, Stores};
 use stealth_sim::claims::GunHit;
@@ -14,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 82;
+pub const PROTOCOL: u16 = 88;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -42,9 +43,9 @@ pub enum ToServer {
         base: Option<u16>,
         aircraft: Aircraft,
         stores: Option<Stores>,
-        /// An AI wingman of his aircraft comes along.
+        /// How many AI wingmen of his aircraft come along (0-3).
         #[serde(default)]
-        wingman: bool,
+        wingmen: u8,
     },
     OrderInsertion {
         place: PlaceId,
@@ -63,6 +64,15 @@ pub enum ToServer {
     },
     /// Build new site `id` at once for materiel.
     FastTrackSite {
+        id: u32,
+    },
+    /// Frag a mission of his own: its kind and the target picked on the map.
+    Frag {
+        kind: MissionKind,
+        target: FragTarget,
+    },
+    /// Take back a frag of his (its id).
+    CancelFrag {
         id: u32,
     },
     /// The crate of load `leg` of new site `id` hooked under his helicopter.
@@ -88,6 +98,13 @@ pub enum ToServer {
         offer: u32,
         base: u16,
         route: Vec<RoutePoint>,
+    },
+    /// Share the planner's aircraft and stores with the others on his plan.
+    ShareLoadout {
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
     },
     /// End the sortie (the simulation's outcome codes: 0 landed, 1 crashed, 7 aborted).
     EndSortie {
@@ -122,6 +139,8 @@ pub enum ToServer {
     Station(StationCmd),
     /// A radio call to his AI wingman.
     Wing(stealth_sim::wingman::WingCmd),
+    /// He asks the AWACS for fighters (`stealth_sim::awacs`).
+    Reinforce,
     /// A seat in an aircraft: sit at another's gunner's console, leave it, move seats, the
     /// console (its aim goes unreliable, often).
     Crew(CrewCmd),
@@ -511,6 +530,13 @@ mod tests {
             route: vec![RoutePoint { x: 1, y: -2, kind: stealth_campaign::RouteKind::Land }],
         };
         assert_eq!(decode::<ToServer>(&encode(&plan)), Some(plan));
+        let share = ToServer::ShareLoadout {
+            offer: 3,
+            aircraft: stealth_campaign::Aircraft::F16,
+            realistic: false,
+            stores: vec![Some(2), None, Some(9)],
+        };
+        assert_eq!(decode::<ToServer>(&encode(&share)), Some(share));
         let chat = ToServer::Chat { text: "Wheels up".into() };
         assert_eq!(decode::<ToServer>(&encode(&chat)), Some(chat));
         let big = ToClient::Error(stealth_i18n::Text::raw("x".repeat(5000)));

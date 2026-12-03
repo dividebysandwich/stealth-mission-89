@@ -6,6 +6,9 @@ loadout-briefed = 简报配置
 loadout-own = 你自己的挂载: 用这架飞机执行同类任务时会再次使用。{ loadout-briefed } 恢复任务的挂载。
 loadout-clear = 清空
     .facts = 所有挂点都清空
+loadout-sync = 同步编队
+    .facts = 本任务中仍在简报的其他成员将获得此飞机和此挂载
+loadout-synced = 来自任务规划者 { $name } 的飞机和挂载
 loadout-done = 完成
 loadout-no-hardpoints = 没有挂点
 loadout-no-stores = 这架飞机不携带外挂
@@ -272,5 +275,5 @@ weapon-role-39 = 空对空，半主动雷达制导，中程
 employment-39 =
     射程：1-31 km，迎头时更远
     保持雷达单目标跟踪直到命中
-loadout-wingman = 僚机
-    .facts = 一架同型号、同挂载的AI僚机在你升空后加入;用无线电菜单(\)下达命令
+loadout-wingmen = 僚机
+    .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令

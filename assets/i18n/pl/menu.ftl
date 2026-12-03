@@ -178,17 +178,17 @@ section-support = Wsparcie
 support-none = Brak
     .facts =
         Lecisz sam
-support-wingman = Skrzydłowy
+support-wingman = Skrzydłowi
     .facts =
-        Skrzydłowy SI w twoim typie samolotu
-        Wykonuje twoje rozkazy radiowe
+        Od 1 do 3 skrzydłowych SI w twoim typie samolotu
+        Wykonują twoje rozkazy radiowe
 support-sead = Pakiet SEAD
     .facts =
         F-16 startują przed tobą
         HARM-y na stanowiska SAM na twojej trasie
-support-both = Skrzydłowy + SEAD
+support-both = Skrzydłowi + SEAD
     .facts =
-        Skrzydłowy SI i F-16 przed tobą
+        Skrzydłowi SI i F-16 przed tobą
         HARM-y na stanowiska SAM na twojej trasie
 ff-title = Lot swobodny
 ff-summary = Nigdzie nie ma sił wroga: tylko sojusznicze samoloty i jednostki. Leć, dokąd chcesz.

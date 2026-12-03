@@ -255,10 +255,10 @@ impl Server {
                 }
                 return Vec::new();
             }
-            (ToServer::TakeMission { offer, base, aircraft, stores, wingman }, Some(p)) => {
+            (ToServer::TakeMission { offer, base, aircraft, stores, wingmen }, Some(p)) => {
                 host.take_mission(sim, p, offer, base, aircraft, stores).and_then(|mut ev| {
-                    if wingman {
-                        ev.extend(host.take_wingman(sim, p, aircraft)?);
+                    if wingmen > 0 {
+                        ev.extend(host.take_wingmen(sim, p, aircraft, wingmen)?);
                     }
                     Ok(ev)
                 })
@@ -269,6 +269,8 @@ impl Server {
                 host.designate_site(sim, p, x, y, kind)
             }
             (ToServer::FastTrackSite { id }, Some(p)) => host.fast_track_site(sim, p, id),
+            (ToServer::Frag { kind, target }, Some(p)) => host.frag(sim, p, kind, target),
+            (ToServer::CancelFrag { id }, Some(p)) => host.cancel_frag(sim, p, id),
             (ToServer::HookCrate { id, leg }, Some(p)) => host.hook_crate(sim, p, id, leg),
             (ToServer::DropCrate { id, leg, east, north, heading }, Some(p)) => {
                 host.drop_crate(sim, p, id, leg, east, north, heading)
@@ -276,6 +278,9 @@ impl Server {
             (ToServer::Select { offer, base }, Some(p)) => host.select(sim, p, offer, base),
             (ToServer::Plan { offer, base, route }, Some(p)) => {
                 host.edit_plan(sim, p, offer, base, route)
+            }
+            (ToServer::ShareLoadout { offer, aircraft, realistic, stores }, Some(p)) => {
+                host.share_loadout(sim, p, offer, aircraft, realistic, stores)
             }
             (ToServer::EndSortie { outcome }, Some(p)) => Ok(host.end_sortie(sim, p, outcome)),
             (ToServer::Retask { offer }, Some(p)) => host.retask(sim, p, offer),
@@ -288,6 +293,10 @@ impl Server {
             (ToServer::Station(cmd), Some(p)) => host.station(sim, p, cmd),
             (ToServer::Wing(cmd), Some(p)) => {
                 sim.wing_command(p.0, cmd);
+                return Vec::new();
+            }
+            (ToServer::Reinforce, Some(p)) => {
+                sim.request_reinforcements(p.0);
                 return Vec::new();
             }
             (ToServer::Hit(hit), Some(p)) => {

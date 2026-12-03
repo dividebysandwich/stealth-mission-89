@@ -6,6 +6,9 @@ loadout-briefed = Z ODPRAWY
 loadout-own = Twoje własne uzbrojenie: wróci w kolejnych misjach tego rodzaju na tym samolocie. { loadout-briefed } przywraca uzbrojenie misji.
 loadout-clear = OPRÓŻNIĆ
     .facts = Wszystkie punkty podwieszenia puste
+loadout-sync = SYNCHR. KLUCZ
+    .facts = Pozostali w tej misji, którzy są jeszcze na odprawie, dostają ten samolot i to uzbrojenie
+loadout-synced = Samolot i uzbrojenie od { $name }, planisty misji
 loadout-done = GOTOWE
 loadout-no-hardpoints = Brak punktów podwieszenia
 loadout-no-stores = Ta maszyna nie przenosi podwieszeń
@@ -272,5 +275,5 @@ weapon-role-39 = Powietrze-powietrze, półaktywne naprowadzanie radarowe, śred
 employment-39 =
     Zasięg: 1-31 km, większy przy ataku z przedniej półsfery
     Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
-loadout-wingman = SKRZYDŁOWY
-    .facts = Skrzydłowy SI w tym samym samolocie i z tym samym uzbrojeniem dołącza w powietrzu; menu radiowe (\) wydaje mu rozkazy
+loadout-wingmen = SKRZYDŁOWI
+    .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy

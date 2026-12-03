@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Vaša lastna oborožitev: vrne se v naslednjih misijah te vrste s tem letalom. { loadout-briefed } povrne oborožitev misije.
 loadout-clear = POČISTI
     .facts = Vsi nosilci prazni
+loadout-sync = USKLADI LET
+    .facts = Ostali na tej misiji, ki so še na brifingu, dobijo to letalo in to oborožitev
+loadout-synced = Letalo in oborožitev od { $name }, načrtovalca misije
 loadout-done = KONEC
 loadout-no-hardpoints = Ni nosilcev
 loadout-no-stores = To letalo ne nosi oborožitve
@@ -272,5 +275,5 @@ weapon-role-39 = Zrak-zrak, polaktivno radarsko samonavajanje, srednji doseg
 employment-39 =
     Doseg: 1-31 km, dlje čelno
     Držite radarsko sledenje enemu cilju do zadetka
-loadout-wingman = KRILNI PILOT
-    .facts = Krilni pilot UI v istem letalu z isto oborožitvijo se vam pridruži v zraku; radijski meni (\) mu daje ukaze
+loadout-wingmen = KRILNI PILOTI
+    .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze

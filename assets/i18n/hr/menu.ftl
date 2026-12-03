@@ -178,17 +178,17 @@ section-support = Potpora
 support-none = Bez
     .facts =
         Letite sami
-support-wingman = Pratitelj
+support-wingman = Pratitelji
     .facts =
-        UI pratitelj u vašem tipu zrakoplova
-        Izvršava vaše radijske naredbe
+        1 do 3 UI pratitelja u vašem tipu zrakoplova
+        Izvršavaju vaše radijske naredbe
 support-sead = SEAD paket
     .facts =
         F-16 polijeću prije vas
         HARM-ovi na SAM položaje na vašoj ruti
-support-both = Pratitelj + SEAD
+support-both = Pratitelji + SEAD
     .facts =
-        UI pratitelj i F-16 ispred vas
+        UI pratitelji i F-16 ispred vas
         HARM-ovi na SAM položaje na vašoj ruti
 ff-title = Slobodan let
 ff-summary = Nigdje neprijateljskih snaga: samo prijateljski zrakoplovi i postrojbe. Letite kamo želite.

@@ -90,10 +90,14 @@ Cockpit and graphics
                                default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
                                sharp-gauges)
   --head-tracking              head/eye tracking through OpenTrack (FreeTrack or UDP 4242)
+  --tracking-tilt              keep the forward view's tilt down to the panel while tracking
   --vr-cockpit-scale <percent> cockpit size in VR
   --seat-height <cm>           eye higher (or lower) in the cockpit
   --window-size <WxH>          window size
   --novsync                    uncapped frame rate
+  --mfd-display <n>=<monitor>[:<deg>]
+                               MFD panel n's screen on that monitor, the picture
+                               turned clockwise (OPTIONS > CONTROLS > MFD PANELS)
   --fps-cap <n>                at most n frames a second (OPTIONS > GRAPHICS)
   --no-loading-screen          no loading screen over a flight's start (desktop)
   --loading-screen             the loading screen even with --screenshot or --script
@@ -167,6 +171,7 @@ Testing and screenshots
                                start with that screen or window open
   --open-options <tab>         start with OPTIONS open: game, graphics, sound, controls
   --open-input                 start with the input mapping dialog open
+  --open-mfd-panels            start with its MFD PANELS page open
   --open-reference [name]      start with the REFERENCE open, on the unit of that name
   --reference-view <yaw,pitch,zoom>
                                hold its preview at that view (degrees)

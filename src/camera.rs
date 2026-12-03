@@ -73,6 +73,17 @@ pub struct RigSystems;
 /// Desktop forward cockpit view tilts down slightly so the lower panel stays in view (radians).
 const COCKPIT_DOWN_PITCH: f32 = -0.1;
 
+/// The desktop forward cockpit view's pitch (radians): tilted down to the panel, or level with
+/// the horizon while a head tracker sends and `Settings::tracking_level_view` is on (the
+/// player looks down at the panel with their own head).
+fn forward_pitch(settings: &crate::settings::Settings, track: &crate::headtrack::HeadTrack) -> f32 {
+    if settings.head_tracking && settings.tracking_level_view && track.source.is_some() {
+        0.0
+    } else {
+        COCKPIT_DOWN_PITCH + settings.desk_pitch()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
     #[default]
@@ -274,6 +285,7 @@ impl RigOffset {
 
     /// The offset of the hands into the cockpit frame (at a console, the frame of its model,
     /// which sits `VR_CONSOLE_DROP` below the eye).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn hands(&self, settings: &crate::settings::Settings, console: bool) -> Transform {
         use crate::cockpit3d::{CONSOLE_MODEL_SCALE, VR_CONSOLE_DROP};
         let drop = if console { VR_CONSOLE_DROP * CONSOLE_MODEL_SCALE } else { 0.0 };
@@ -323,6 +335,7 @@ pub const TRACKCAM_BACKGROUND_LAYER: usize = 1;
 /// the view's bias): negative picks sharper levels. The headset's eye buffers pick coarser
 /// levels for the same apparent size, so they get more.
 pub const DESKTOP_MIP_BIAS: f32 = -0.5;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const VR_MIP_BIAS: f32 = -1.25;
 
 /// Render layers of model detail levels picked by only one view (`models::LodShown`); levels
@@ -337,6 +350,10 @@ pub const UNIT_BACKGROUND_LAYER: usize = 7;
 pub const UNDRAWN_LAYER: usize = 8;
 /// The menu's preview of the chosen aircraft (`aircraft_preview.rs`), seen only by its camera.
 pub const PREVIEW_LAYER: usize = 9;
+/// The scaled 3D view's picture, shown in the window (`render_scale.rs`).
+pub const PRESENT_LAYER: usize = 10;
+/// The pictures of the player's MFD panels' own screens, one each (`mfd_windows.rs`).
+pub const MFD_PANEL_LAYERS: [usize; 4] = [11, 12, 13, 14];
 
 /// The headset's eye poses in its tracking space, while a session runs (set by the XR module,
 /// or glvr's): where the VR panels are placed.
@@ -470,6 +487,7 @@ pub fn spawn_rig(
             bevy::core_pipeline::tonemapping::Tonemapping::None,
             bevy::render::camera::MipBias(DESKTOP_MIP_BIAS),
             crate::water_ssr::WaterMirror,
+            crate::nvg_optics::GogglesOptics,
         ))
         .id();
     spawn_background(commands, cam, meshes, palette, MAIN_BACKGROUND_LAYER);
@@ -1013,11 +1031,8 @@ fn update_rig(
     match state.view {
         View::Cockpit | View::LookLeft | View::LookRight | View::LookRear => {
             // Looks are head turns in the cockpit (in VR the headset turns).
-            let base_pitch = if state.view == View::Cockpit {
-                COCKPIT_DOWN_PITCH + settings.desk_pitch()
-            } else {
-                0.0
-            };
+            let base_pitch =
+                if state.view == View::Cockpit { forward_pitch(&settings, &track) } else { 0.0 };
             let (y, p) = if settings.vr {
                 (0.0, 0.0)
             } else if state.padlock && state.view == View::Cockpit {
@@ -1150,9 +1165,11 @@ fn aim_padlock(
     aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
     theater: Option<Res<crate::world::Theater>>,
     time: Res<Time<Real>>,
+    track: Res<crate::headtrack::HeadTrack>,
 ) {
+    let ahead = forward_pitch(&settings, &track);
     if !state.padlock || state.view != View::Cockpit {
-        *aim = PadlockAim { yaw: 0.0, pitch: COCKPIT_DOWN_PITCH + settings.desk_pitch() };
+        *aim = PadlockAim { yaw: 0.0, pitch: ahead };
         return;
     }
     let Ok((a, pos)) = aircraft.single() else { return };
@@ -1181,7 +1198,7 @@ fn aim_padlock(
                 local.y.atan2(local.x.hypot(local.z)).clamp(PADLOCK_PITCH.0, PADLOCK_PITCH.1);
             (yaw, pitch)
         }
-        None => (0.0, COCKPIT_DOWN_PITCH + settings.desk_pitch()),
+        None => (0.0, ahead),
     };
     let k = 1.0 - (-PADLOCK_RATE * time.delta_secs()).exp();
     aim.yaw += (yaw - aim.yaw) * k;
