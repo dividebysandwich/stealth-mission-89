@@ -49,7 +49,8 @@
         "persian_gulf": (
             native: ColdWar,
             eras: {
-                // Iran today: its old American jets, Tor and S-300 class SAMs.
+                // Iran today: its old American jets, and its old Hawks and Rapiers beside Tor
+                // and S-300 class SAMs.
                 Modern: (
                     date: (4, 18, 2026),
                     flights: [
@@ -57,7 +58,8 @@
                         ("mig29", "aa10t"), ("f4e", "aim9_ai"), ("f4e", "aim9_ai"), ("su24", "aa8"),
                         ("fa18e", "none"), ("fa18e", "none"), ("f18", "none"), ("f18", "none"),
                     ],
-                    sams: {"hawk": ["hawk", "sa10"], "rapier": ["sa15"], "tiger": ["sa15", "sa17"]},
+                    sams: {"hawk": ["hawk", "sa10", "hawk"], "rapier": ["rapier", "sa15", "rapier"],
+                        "tiger": ["sa15", "rapier", "sa17", "sa15", "rapier"]},
                     swap: {"a50": "f14", "mig29": "f14"},
                     roster: (
                         red: (fighter: ["f14", "f4e", "mig29", "f5"], strike: ["su24", "f4e"],
