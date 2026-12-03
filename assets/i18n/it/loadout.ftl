@@ -275,5 +275,5 @@ weapon-role-39 = Aria-aria, guida radar semiattiva, medio raggio
 employment-39 =
     Portata: 1-31 km, di più frontalmente
     Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
-loadout-wingman = GREGARIO
-    .facts = Un gregario IA sullo stesso aereo con lo stesso armamento ti raggiunge in volo; il menu radio (\) gli dà gli ordini
+loadout-wingmen = GREGARI
+    .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini

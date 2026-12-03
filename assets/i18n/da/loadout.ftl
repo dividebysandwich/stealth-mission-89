@@ -275,5 +275,5 @@ weapon-role-39 = Luft-til-luft, semiaktiv radarmålsøgning, mellemlang rækkevi
 employment-39 =
     Rækkevidde: 1-31 km, længere forfra
     Hold radarens enkeltmålsfølgning, til den rammer
-loadout-wingman = WINGMAN
-    .facts = En AI-wingman i samme fly med samme bevæbning slutter sig til dig i luften; radiomenuen (\) giver den ordrer
+loadout-wingmen = WINGMEN
+    .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer

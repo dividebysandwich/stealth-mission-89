@@ -275,5 +275,5 @@ weapon-role-39 = Luft-luft, semiaktiv radarmålsökning, medellång räckvidd
 employment-39 =
     Räckvidd: 1-31 km, längre rakt framifrån
     Håll radarns enmålsföljning tills den träffar
-loadout-wingman = ROTEKAMRAT
-    .facts = En AI-rotekamrat i samma flygplan med samma beväpning ansluter i luften; radiomenyn (\) ger den order
+loadout-wingmen = ROTEKAMRATER
+    .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order

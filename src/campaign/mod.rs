@@ -183,8 +183,8 @@ pub enum Action {
         aircraft: Airframe,
         loadout: crate::loadout::PlannedLoadout,
         route: Option<PlannedRoute>,
-        /// An AI wingman comes along.
-        wingman: bool,
+        /// How many AI wingmen come along.
+        wingmen: u8,
     },
     OrderInsertion {
         place: PlaceId,
@@ -329,8 +329,9 @@ pub struct ActiveCampaign {
     /// The stores and the route chosen in the briefing for the sortie being taken.
     pub take_loadout: Option<crate::loadout::PlannedLoadout>,
     pub take_route: Option<PlannedRoute>,
-    /// An AI wingman comes along on the sorties taken (the briefing's switch; the setting).
-    pub wingman: bool,
+    /// How many AI wingmen come along on the sorties taken (the briefing's choice; the
+    /// setting).
+    pub wingmen: u8,
     /// A quick air defence mission (the single mission screen's), never saved.
     pub quick: Option<quick::Quick>,
 }
@@ -412,7 +413,7 @@ impl ActiveCampaign {
             exit: false,
             take_loadout: None,
             take_route: None,
-            wingman: false,
+            wingmen: 0,
             quick: None,
         }
     }
@@ -648,7 +649,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.started = true;
     let c = &mut *c;
     c.aircraft = airframe_of(s.settings.aircraft);
-    c.wingman = s.settings.wingman;
+    c.wingmen = s.settings.wingmen;
     match c.role {
         Role::Client => s.combat.sim.make_mirror(c.me.0),
         Role::Local | Role::Host => {
@@ -899,14 +900,14 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
             let loadout = briefed_loadout(c, offer, None, c.aircraft);
             if let Some(loadout) = loadout {
                 let aircraft = c.aircraft;
-                let wingman = c.wingman;
+                let wingmen = c.wingmen;
                 c.actions.push(Action::TakeMission {
                     offer,
                     base: None,
                     aircraft,
                     loadout,
                     route: None,
-                    wingman,
+                    wingmen,
                 });
             }
         }
@@ -1395,7 +1396,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
     }
     for a in std::mem::take(&mut c.actions) {
         let result = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1405,8 +1406,8 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
                 c.take_route = route;
                 host.take_mission(sim, me, offer, base, aircraft, Some(stores)).and_then(
                     |mut ev| {
-                        if wingman {
-                            ev.extend(host.take_wingman(sim, me, aircraft)?);
+                        if wingmen > 0 {
+                            ev.extend(host.take_wingmen(sim, me, aircraft, wingmen)?);
                         }
                         Ok(ev)
                     },
@@ -1489,7 +1490,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
     };
     for a in std::mem::take(&mut c.actions) {
         let msg = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingman } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1497,7 +1498,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
-                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingman }
+                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingmen }
             }
             Action::OrderInsertion { place } => ToServer::OrderInsertion { place },
             Action::RequestSupport { offer } => ToServer::RequestSupport { offer },
@@ -1844,7 +1845,7 @@ fn leave(
     if let Some(c) = c {
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
         settings.aircraft = kind_of(c.aircraft);
-        settings.wingman = c.wingman;
+        settings.wingmen = c.wingmen;
         c.save();
         commands.remove_resource::<ActiveCampaign>();
     }

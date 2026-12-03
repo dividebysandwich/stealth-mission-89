@@ -2597,7 +2597,7 @@ pub fn loadout_ui(
     w: &mut LoadoutWindow,
     state: &mut MenuState,
     aircraft: AircraftKind,
-    wingman: &mut bool,
+    wingmen: &mut u8,
 ) {
     if !w.open {
         return;
@@ -2641,10 +2641,16 @@ pub fn loadout_ui(
                     lo.stores.iter_mut().for_each(|s| *s = None);
                 }
                 ui.add_space(12.0);
-                // An AI wingman of the same aircraft and stores comes along.
+                // AI wingmen of the same aircraft and stores come along.
                 facts(
-                    crate::campaign::shell::switch(ui, wingman, &t!("loadout-wingman")),
-                    t_lines!("loadout-wingman.facts"),
+                    crate::campaign::shell::count_picker(
+                        ui,
+                        wingmen,
+                        0,
+                        crate::menu::max_wingmen(),
+                        &t!("loadout-wingmen"),
+                    ),
+                    t_lines!("loadout-wingmen.facts"),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {

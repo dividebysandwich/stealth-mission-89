@@ -180,7 +180,7 @@ support-none = Tidak ada
         Anda terbang sendiri
 support-wingman = Wingman
     .facts =
-        Wingman AI dengan tipe pesawat Anda
+        1 sampai 3 wingman AI dengan tipe pesawat Anda
         Menjalankan perintah radio Anda
 support-sead = Paket SEAD
     .facts =

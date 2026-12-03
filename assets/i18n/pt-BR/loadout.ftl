@@ -275,5 +275,5 @@ weapon-role-39 = Ar-ar, guiagem por radar semiativa, médio alcance
 employment-39 =
     Alcance: 1-31 km, mais de frente
     Mantenha o rastreio de alvo único do radar até o impacto
-loadout-wingman = ALA
-    .facts = Um ala de IA na mesma aeronave e com o mesmo armamento se junta a você no ar; o menu de rádio (\) dá as ordens
+loadout-wingmen = ALAS
+    .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio (\) dá as ordens

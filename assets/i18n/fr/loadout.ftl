@@ -275,5 +275,5 @@ weapon-role-39 = Air-air, autoguidage radar semi-actif, moyenne portée
 employment-39 =
     Portée : 1-31 km, plus de face
     Gardez la poursuite monocible du radar jusqu'à l'impact
-loadout-wingman = AILIER
-    .facts = Un ailier IA du même avion avec le même armement vous rejoint une fois en l'air ; le menu radio (\) lui donne ses ordres
+loadout-wingmen = AILIERS
+    .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres

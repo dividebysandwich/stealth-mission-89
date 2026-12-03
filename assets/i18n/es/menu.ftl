@@ -178,17 +178,17 @@ section-support = Apoyo
 support-none = Ninguna
     .facts =
         Vuelas solo
-support-wingman = Punto
+support-wingman = Puntos
     .facts =
-        Un punto IA en tu tipo de avión
-        Atiende tus órdenes por radio
+        De 1 a 3 puntos IA en tu tipo de avión
+        Atienden tus órdenes por radio
 support-sead = Paquete SEAD
     .facts =
         Los F-16 despegan antes que tú
         HARM contra los sitios SAM de tu ruta
-support-both = Punto + SEAD
+support-both = Puntos + SEAD
     .facts =
-        Un punto IA, y F-16 por delante
+        Puntos IA, y F-16 por delante
         HARM contra los sitios SAM de tu ruta
 ff-title = Vuelo libre
 ff-summary = No hay fuerzas enemigas en ninguna parte: solo aviones y unidades aliados. Vuela adonde quieras.

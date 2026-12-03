@@ -51,7 +51,8 @@ pub mod weather;
 use serde::{Deserialize, Serialize};
 use stealth_i18n::Text;
 
-/// A player's AI wingman's campaign tag: this plus his id (`stealth_sim::wingman::WING_TAG`).
+/// A player's AI wingman's campaign tag: this plus his id plus its slot × 0x100 (0-2:
+/// `stealth_sim::wingman::wing_tag`).
 pub const WING_TAG: u32 = 0xE5C1_0000;
 
 pub use ai_missions::{

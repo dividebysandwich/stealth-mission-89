@@ -275,5 +275,5 @@ weapon-role-39 = Zrak-zrak, polaktivno radarsko samonavajanje, srednji doseg
 employment-39 =
     Doseg: 1-31 km, dlje čelno
     Držite radarsko sledenje enemu cilju do zadetka
-loadout-wingman = KRILNI PILOT
-    .facts = Krilni pilot UI v istem letalu z isto oborožitvijo se vam pridruži v zraku; radijski meni (\) mu daje ukaze
+loadout-wingmen = KRILNI PILOTI
+    .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze

@@ -178,17 +178,17 @@ section-support = Appoġġ
 support-none = Xejn
     .facts =
         Ittir waħdek
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        Wingman IA fit-tip tal-ajruplan tiegħek
-        Jobdi l-ordnijiet tar-radju tiegħek
+        Minn 1 sa 3 wingmen IA fit-tip tal-ajruplan tiegħek
+        Jobdu l-ordnijiet tar-radju tiegħek
 support-sead = Pakkett SEAD
     .facts =
         F-16 jitilqu qablek
         HARM fuq is-siti SAM fir-rotta tiegħek
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        Wingman IA, u F-16 quddiemek
+        Wingmen IA, u F-16 quddiemek
         HARM fuq is-siti SAM fir-rotta tiegħek
 ff-title = Titjira Ħielsa
 ff-summary = L-ebda forza għadwa mkien: ajruplani u unitajiet ħbieb biss. Ittajjar fejn trid.

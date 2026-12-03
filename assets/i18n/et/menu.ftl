@@ -178,17 +178,17 @@ section-support = Toetus
 support-none = Puudub
     .facts =
         Lendad üksi
-support-wingman = Tiivamees
+support-wingman = Tiivamehed
     .facts =
-        TI-tiivamees sinu lennukitüübiga
-        Täidab sinu raadiokäske
+        1 kuni 3 TI-tiivameest sinu lennukitüübiga
+        Täidavad sinu raadiokäske
 support-sead = SEAD-üksus
     .facts =
         F-16-d stardivad sinu ees
         HARM-id sinu marsruudi SAM-positsioonidele
-support-both = Tiivamees + SEAD
+support-both = Tiivamehed + SEAD
     .facts =
-        TI-tiivamees ja F-16-d sinu ees
+        TI-tiivamehed ja F-16-d sinu ees
         HARM-id sinu marsruudi SAM-positsioonidele
 ff-title = Vaba lend
 ff-summary = Vaenlase vägesid pole kusagil: ainult omad lennukid ja üksused. Lenda kuhu soovid.

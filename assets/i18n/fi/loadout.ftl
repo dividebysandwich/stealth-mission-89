@@ -275,5 +275,5 @@ weapon-role-39 = Ilma-ilma, puoliaktiivinen tutkahakeutuva, keskipitkä kantama
 employment-39 =
     Kantama: 1-31 km, kauempana vastakkain
     Pidä tutkan yksittäismaalin seuranta osumaan asti
-loadout-wingman = SIIPIMIES
-    .facts = Tekoälysiipimies samalla koneella ja samoilla aseilla liittyy seuraasi ilmassa; radiovalikko (\) antaa sille käskyt
+loadout-wingmen = SIIPIMIEHET
+    .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt

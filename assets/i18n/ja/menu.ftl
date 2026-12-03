@@ -180,7 +180,7 @@ support-none = なし
         単機で飛行
 support-wingman = 僚機
     .facts =
-        自機と同型のAI僚機
+        自機と同型のAI僚機1〜3機
         無線指示に従う
 support-sead = SEAD編隊
     .facts =

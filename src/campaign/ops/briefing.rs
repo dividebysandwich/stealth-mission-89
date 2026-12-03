@@ -324,12 +324,14 @@ pub(super) fn briefing(
                                 }
                                 ui.add_space(4.0);
                             }
-                            // An AI wingman of the same aircraft and stores (out of the base's
+                            // AI wingmen of the same aircraft and stores (out of the base's
                             // stock too).
-                            let mut wing = c.wingman;
-                            if shell::switch(ui, &mut wing, &t!("loadout-wingman")).clicked() {
-                                c.wingman = wing;
-                            }
+                            let max = crate::menu::max_wingmen();
+                            let label = t!("loadout-wingmen");
+                            crate::menu::facts(
+                                shell::count_picker(ui, &mut c.wingmen, 0, max, &label),
+                                stealth_i18n::t_lines!("loadout-wingmen.facts"),
+                            );
                             ui.add_space(4.0);
                             if coop && planner_me {
                                 // The planner gives the others on the plan his aircraft and
@@ -411,7 +413,7 @@ pub(super) fn briefing(
             aircraft: b.aircraft,
             loadout: b.loadout.clone(),
             route: b.route.clone(),
-            wingman: c.wingman,
+            wingmen: c.wingmen,
         });
         return;
     }

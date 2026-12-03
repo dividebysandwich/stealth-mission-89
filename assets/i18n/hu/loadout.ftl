@@ -275,5 +275,5 @@ weapon-role-39 = Levegő-levegő, félaktív radaros önirányítás, közepes h
 employment-39 =
     Hatótávolság: 1-31 km, szemből nagyobb
     Tartsa a radar egycélos követését a találatig
-loadout-wingman = KÍSÉRŐ
-    .facts = Egy MI kísérő ugyanazzal a géppel és fegyverzettel a levegőben csatlakozik; a rádiómenü (\) adja ki a parancsait
+loadout-wingmen = KÍSÉRŐK
+    .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat

@@ -410,11 +410,13 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
-        (settings.wingman, "--wingman"),
     ] {
         if on {
             cmd.arg(flag);
         }
+    }
+    if settings.wingmen > 0 {
+        cmd.args(["--wingmen", &settings.wingmen.to_string()]);
     }
     if settings.tacview_address != crate::tacview_real_time::DEFAULT_ADDRESS {
         cmd.args(["--tacview-address", &settings.tacview_address.to_string()]);
@@ -1435,8 +1437,13 @@ fn amount_options(ui: &mut egui::Ui, amount: &mut Amount, id: &str) {
     dropdown(ui, id, amount, options);
 }
 
-/// A single mission's friendly support: an AI wingman (the player's setting, also in the
-/// loadout), a SEAD package ahead of him, both or none.
+/// The most AI wingmen a player takes along (a four-ship).
+pub(crate) fn max_wingmen() -> u8 {
+    stealth_sim::wingman::MAX_WINGMEN
+}
+
+/// A single mission's friendly support: AI wingmen (the player's setting, also in the
+/// loadout: how many under the choice), a SEAD package ahead of him, both or none.
 fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMut) {
     section(ui, t!("section-support"));
     let ids = ["support-none", "support-wingman", "support-sead", "support-both"];
@@ -1444,12 +1451,27 @@ fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMu
         let id = ids[k as usize];
         (k, t!(id), t_lines!(&format!("{id}.facts")))
     });
-    let was = settings.wingman as u8 | (*sead as u8) << 1;
+    let was = (settings.wingmen > 0) as u8 | (*sead as u8) << 1;
     let mut choice = was;
     dropdown(ui, "support", &mut choice, options);
     if choice != was {
         *sead = choice & 2 != 0;
-        settings.wingman = choice & 1 != 0;
+        settings.wingmen = if choice & 1 != 0 { settings.wingmen.max(1) } else { 0 };
+    }
+    if settings.wingmen > 0 {
+        ui.add_space(4.0);
+        let mut n = settings.wingmen;
+        let r = crate::campaign::shell::count_picker(
+            ui,
+            &mut n,
+            1,
+            max_wingmen(),
+            &t!("loadout-wingmen"),
+        );
+        facts(r, t_lines!("loadout-wingmen.facts"));
+        if n != settings.wingmen {
+            settings.wingmen = n;
+        }
     }
 }
 
@@ -2452,7 +2474,7 @@ pub(crate) fn menu_ui(
     );
     crate::planner::planner_ui(ctx, &mut planner, &mut state, settings.aircraft);
     let aircraft = settings.aircraft;
-    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingman);
+    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingmen);
     let loaded = crate::savegame::saves_ui(ctx, &mut saves, settings.vr);
     if before
         != (

@@ -1805,6 +1805,56 @@ fn a_wingman_launches_after_its_lead() {
     assert!(u.speed >= 150 && u.flags & fflags::DESTROYED == 0);
 }
 
+/// Two wingmen on a carrier take two other catapults; Three holds until Two is launched.
+#[test]
+fn wingmen_launch_one_after_the_other() {
+    use stealth_sim::catapult::{AiLaunch, Phase, from_report, report};
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & oflags::CARRIER != 0)
+        .expect("a carrier");
+    let mut p = sim.start_state_at(b);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, F16, 2);
+    run(&mut sim, &p, 20);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 2);
+    let cats: Vec<AiLaunch> = wings
+        .iter()
+        .map(|&i| AiLaunch::decode(sim.flights()[i].cat).expect("on a catapult"))
+        .collect();
+    let (mine, _) = from_report(p.catapult).unwrap();
+    assert!(cats.iter().all(|l| l.cat != mine) && cats[0].cat != cats[1].cat, "{cats:?}");
+    // He is launched: Two goes, Three still waits for it.
+    p.catapult = report(mine, Phase::Stroke);
+    let mut first = None;
+    for f in 0..15 * 30 {
+        run(&mut sim, &p, 1);
+        let gone = |i: usize| sim.flights()[i].cat == 0;
+        if gone(wings[1]) {
+            assert!(gone(wings[0]), "Three before Two");
+            assert!(first.is_some_and(|g| f > g), "together");
+            return;
+        }
+        if first.is_none() && gone(wings[0]) {
+            first = Some(f);
+        }
+    }
+    panic!("not both launched: {first:?}");
+}
+
 #[test]
 fn a_bay_jet_starts_its_sortie_with_the_bays_shut() {
     let (_, mut sim) = campaign();

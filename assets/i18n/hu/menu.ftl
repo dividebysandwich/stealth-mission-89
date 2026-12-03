@@ -178,17 +178,17 @@ section-support = Támogatás
 support-none = Nincs
     .facts =
         Egyedül repülsz
-support-wingman = Kísérő
+support-wingman = Kísérők
     .facts =
-        MI-kísérő a te géptípusodban
-        Teljesíti a rádióparancsaidat
+        1–3 MI-kísérő a te géptípusodban
+        Teljesítik a rádióparancsaidat
 support-sead = SEAD-kötelék
     .facts =
         F-16-osok szállnak fel előtted
         HARM-ok az útvonalad SAM-állásaira
-support-both = Kísérő + SEAD
+support-both = Kísérők + SEAD
     .facts =
-        MI-kísérő, és F-16-osok előtted
+        MI-kísérők, és F-16-osok előtted
         HARM-ok az útvonalad SAM-állásaira
 ff-title = Szabad repülés
 ff-summary = Sehol nincsenek ellenséges erők: csak baráti repülőgépek és egységek. Repülj, amerre kedved tartja.

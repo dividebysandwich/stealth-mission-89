@@ -275,5 +275,5 @@ weapon-role-39 = Powietrze-powietrze, półaktywne naprowadzanie radarowe, śred
 employment-39 =
     Zasięg: 1-31 km, większy przy ataku z przedniej półsfery
     Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
-loadout-wingman = SKRZYDŁOWY
-    .facts = Skrzydłowy SI w tym samym samolocie i z tym samym uzbrojeniem dołącza w powietrzu; menu radiowe (\) wydaje mu rozkazy
+loadout-wingmen = SKRZYDŁOWI
+    .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy

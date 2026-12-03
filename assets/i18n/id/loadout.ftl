@@ -275,5 +275,5 @@ weapon-role-39 = Udara-ke-udara, pemandu radar semi-aktif, jarak menengah
 employment-39 =
     Jangkauan: 1-31 km, lebih jauh dari depan
     Pertahankan pelacakan sasaran tunggal radar sampai kena
-loadout-wingman = WINGMAN
-    .facts = Wingman AI dengan pesawat dan persenjataan yang sama bergabung di udara; menu radio (\) memberinya perintah
+loadout-wingmen = WINGMAN
+    .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah

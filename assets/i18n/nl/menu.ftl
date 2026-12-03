@@ -178,17 +178,17 @@ section-support = Steun
 support-none = Geen
     .facts =
         Je vliegt alleen
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        Een AI-wingman in jouw type toestel
-        Volgt je radio-opdrachten
+        1 tot 3 AI-wingmen in jouw type toestel
+        Volgen je radio-opdrachten
 support-sead = SEAD-pakket
     .facts =
         F-16's stijgen voor je op
         HARMs op de SAM-stellingen langs je route
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        Een AI-wingman, en F-16's voor je uit
+        AI-wingmen, en F-16's voor je uit
         HARMs op de SAM-stellingen langs je route
 ff-title = Vrije vlucht
 ff-summary = Nergens vijandelijke troepen: alleen eigen vliegtuigen en eenheden. Vlieg waarheen je wilt.

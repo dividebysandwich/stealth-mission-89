@@ -468,11 +468,11 @@ fn start_combat(
     let start_loadout = (loadout.stations(), loadout.first_choice(m));
     sim.set_loadout(&start_loadout.0);
     sim.select_bay(start_loadout.1);
-    // An AI wingman of the same aircraft and stores (a campaign's comes with its sortie).
-    if settings.wingman && campaign.is_none() {
+    // AI wingmen of the same aircraft and stores (a campaign's come with its sortie).
+    if settings.wingmen > 0 && campaign.is_none() {
         let spec = stealth_host::glue::ai_spec(crate::campaign::airframe_of(settings.aircraft));
         let me = sim.active_pilot();
-        sim.request_wingman(me, spec);
+        sim.request_wingmen(me, spec, settings.wingmen);
     }
     // Test aid (`--damage bits,hits`): start damaged (bits as in `stealth_sim::dmg`, 0x20 fire).
     let args: Vec<String> = std::env::args().collect();

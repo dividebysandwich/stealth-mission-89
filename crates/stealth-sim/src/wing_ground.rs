@@ -1,9 +1,12 @@
-//! The wingman on the ground with its lead: it starts on the runway beside him (or behind him
-//! when the runway has no room for two, on the next catapult on a carrier), rolls and lifts off
-//! with him, and lands with him: beside him when there is room, else behind him on his track.
+//! The wingmen on the ground with their lead: they line up on the runway in a stagger behind
+//! him, on alternate sides (one behind the other when the runway has no room for two; on the
+//! next catapults on a carrier, launched one after the other), roll one after the other some
+//! seconds apart, and land with him: Two beside him when there is room, the others behind him
+//! on his track, one after the other.
 //!
-//! On the ground and on the approach it flies its lead's own track ([`WingPath`]), shifted to
-//! his side or some way back along it, so it lands where he lands and stops short of him.
+//! On the ground and on the approach each flies its lead's own track ([`WingPath`]), shifted to
+//! his side and some way back along it, and (rolling) where he was some seconds before, so it
+//! lifts off where he did and lands where he lands, stopping short of him.
 
 use std::collections::VecDeque;
 
@@ -27,6 +30,11 @@ const EDGE_M: f64 = 4.0;
 /// Behind its lead on his track (m): taking off, landing on a runway, landing on a carrier.
 const TRAIL_TAKEOFF_M: f64 = 150.0;
 const TRAIL_LANDING_M: f64 = 450.0;
+/// Lined up in the stagger: each wingman this far (m, at least four wingspans) behind the one
+/// before, and rolling this long (s: a jet, a helicopter) after him.
+const STAGGER_M: f64 = 60.0;
+const ROLL_GAP_JET_S: f64 = 8.0;
+const ROLL_GAP_HELI_S: f64 = 4.0;
 /// Stopped this far (m, more than its length) behind its lead, braking at most this hard
 /// (m/s²) on a runway and on a carrier's wires.
 const STOP_GAP_M: f64 = 30.0;
@@ -64,6 +72,9 @@ struct TrackPoint {
     n: f64,
     /// viewZ as the sim holds an aircraft there.
     alt: i32,
+    /// When its lead was last here (s on the path's clock).
+    #[serde(default)]
+    t: f64,
     heading: i32,
     pitch: i32,
     roll: i32,
@@ -76,6 +87,14 @@ struct TrackPoint {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct WingPath {
     pub lead: u8,
+    /// The wingman's slot in the flight.
+    #[serde(default)]
+    pub slot: u8,
+    /// Time on the track (s), and how long after its lead it rolls (s; taking off).
+    #[serde(default)]
+    clock: f64,
+    #[serde(default)]
+    delay: f64,
     pts: VecDeque<TrackPoint>,
     /// The lead's track length so far, his last position (wu east, south) and speed (wu/s).
     len: f64,
@@ -97,12 +116,29 @@ pub struct WingPath {
 
 /// How a wingman starts with its lead on the ground.
 enum Start {
-    /// On the runway (or the ground) at his side (wu right; negative: left).
-    Side(f64),
-    /// Behind him on the runway (wu).
-    Trail(f64),
+    /// On the runway (or the ground) `shift` wu to his right (negative: left; 0 behind him on
+    /// his track), `back` wu behind him, rolling `delay` s after him.
+    Track { shift: f64, back: f64, delay: f64 },
     /// On a catapult of carrier object `b`.
     Catapult(usize),
+}
+
+/// Where a wingman takes up its place on its lead's track.
+#[derive(Clone, Copy)]
+struct Place {
+    phase: WingPhase,
+    /// wu to his right (beside him), else behind him; wu back along the track.
+    shift: f64,
+    back: f64,
+    /// Rolling this long (s) after him.
+    delay: f64,
+    /// How many stopped short of him on the track before it (its stop gap's multiple).
+    rank: f64,
+}
+
+/// The side (+1 right, -1 left) of the wingman in slot `slot`: Two right, Three left, ...
+fn side_of(slot: u8) -> f64 {
+    if slot % 2 == 0 { 1.0 } else { -1.0 }
 }
 
 /// The wingspan (m) of AI aircraft type `spec` (its rotor's for a helicopter).
@@ -126,6 +162,12 @@ impl Sim {
 
     fn ground_at(&self, e: f64, n: f64) -> i32 {
         self.ground_z(((e as i32) >> 5) & 0xFFFF, ((n as i32) >> 5) & 0xFFFF)
+    }
+
+    /// The wingman of flight unit `i` (its lead and slot).
+    fn wing_key(&self, i: usize) -> Option<(u8, u8)> {
+        let w = self.campaign.as_ref()?.flights.get(i).copied().flatten()?.wing?;
+        Some((w.lead, w.slot))
     }
 
     /// Flight unit `i` is a wingman flying its lead's track (the AI does not move it).
@@ -172,17 +214,44 @@ impl Sim {
         })
     }
 
+    /// How much runway (m) there is behind a point (m east, north) on one, heading `heading`
+    /// (radians) along it.
+    fn runway_behind(&self, e: f64, n: f64, heading: f64) -> Option<f64> {
+        let fwd = (heading.sin(), heading.cos());
+        self.runways().iter().find_map(|r| {
+            let (dx, dy) = (e - r.c.0, n - r.c.1);
+            let along = dx * r.axis.0 + dy * r.axis.1;
+            let across = -dx * r.axis.1 + dy * r.axis.0;
+            let dot = fwd.0 * r.axis.0 + fwd.1 * r.axis.1;
+            (along.abs() <= r.half_len && across.abs() <= r.half_width)
+                .then(|| r.half_len + along * dot.signum())
+        })
+    }
+
     /// Beside a lead at `e`, `n` (m) heading `heading` on a runway (`rw`, from
     /// [`Sim::runway_near`]): how far to his right (m; negative left) a wingman of type `spec`
-    /// fits, the right first; none when there is no room for two.
+    /// fits, on side `side` (+1 right) first; none when there is no room for two.
     fn side_room(
         &self,
         spec: i32,
         heading: f64,
         rw: Option<(f64, f64, (f64, f64))>,
+        side: f64,
+    ) -> Option<f64> {
+        self.side_room_out(spec, heading, rw, side, 1.0)
+    }
+
+    /// [`Sim::side_room`] `out` times as far out.
+    fn side_room_out(
+        &self,
+        spec: i32,
+        heading: f64,
+        rw: Option<(f64, f64, (f64, f64))>,
+        side: f64,
+        out: f64,
     ) -> Option<f64> {
         let span = span_m(spec);
-        let sep = span * 1.5 + SIDE_CLEAR_M * 0.5;
+        let sep = (span * 1.5 + SIDE_CLEAR_M * 0.5) * side * out;
         let Some((across, half, left)) = rw else { return Some(sep) };
         // His right in metres east, north; and how far along the runway's left that is.
         let right = (heading.cos(), -heading.sin());
@@ -190,10 +259,10 @@ impl Sim {
         [sep, -sep].into_iter().find(|&d| (across + d * r_left).abs() + span / 2.0 <= half - EDGE_M)
     }
 
-    /// Where a wingman of pilot `lead` starts while he is on the ground: beside him on his
-    /// runway, else behind him, a jet on a carrier on a catapult. None: not on a runway (it
-    /// joins him once he is up).
-    fn ground_start(&self, lead: u8, spec: i32) -> Option<Start> {
+    /// Where the wingman in slot `slot` of pilot `lead` starts while he is on the ground: in
+    /// the stagger behind him on his runway (on alternate sides, or one behind the other), a
+    /// jet on a carrier on a catapult. None: not on a runway (it joins him once he is up).
+    fn ground_start(&self, lead: u8, spec: i32, slot: u8) -> Option<Start> {
         let pilot = self.pilot_ref(lead as usize);
         if !pilot.on_ground || pilot.p.knots > 30 {
             return None;
@@ -208,15 +277,49 @@ impl Sim {
         let (e, n) = Self::pilot_metres(&pilot.p);
         let h = (pilot.p.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
         let rw = self.runway_near(e, n, h, 0.0, false);
-        if heli || carrier.is_some() {
-            return Some(Start::Side(span_m(spec) * 1.5 * WU_PER_M));
+        let span = span_m(spec);
+        let k = (slot + 1) as f64;
+        if carrier.is_some() {
+            // On the deck: beside him, the next pair behind.
+            return Some(Start::Track {
+                shift: side_of(slot) * span * 1.5 * WU_PER_M,
+                back: (slot / 2) as f64 * span * 2.5 * WU_PER_M,
+                delay: k * ROLL_GAP_HELI_S,
+            });
+        }
+        if heli {
+            // Beside him, alternate sides further out, a little back each, lifting one after
+            // the other.
+            let rank = (slot / 2 + 1) as f64;
+            return Some(Start::Track {
+                shift: side_of(slot) * rank * span * 1.5 * WU_PER_M,
+                back: k * span * 0.5 * WU_PER_M,
+                delay: k * ROLL_GAP_HELI_S,
+            });
         }
         if rw.is_none() && !self.runways().is_empty() {
             return None;
         }
-        Some(match self.side_room(spec, h, rw) {
-            Some(d) => Start::Side(d * WU_PER_M),
-            None => Start::Trail(TRAIL_TAKEOFF_M.max(span_m(spec) * 2.0) * WU_PER_M),
+        let delay = k * ROLL_GAP_JET_S;
+        // As far back as the runway behind him goes (its tail on it).
+        let room = self.runway_behind(e, n, h).map_or(f64::MAX, |m| m - span * 0.75 - EDGE_M);
+        let step = STAGGER_M.max(span * 4.0);
+        let back = |k: f64| (k * step).min(room).max(0.0);
+        // Four next to Two (the runway short behind him): further out on its side.
+        let crowded = slot >= 2 && back(k) - back(k - 2.0) < span * 2.5;
+        let side = if crowded {
+            self.side_room_out(spec, h, rw, side_of(slot), 2.0)
+                .or_else(|| self.side_room(spec, h, rw, side_of(slot)))
+        } else {
+            self.side_room(spec, h, rw, side_of(slot))
+        };
+        Some(match side {
+            Some(d) => Start::Track { shift: d * WU_PER_M, back: back(k) * WU_PER_M, delay },
+            None => Start::Track {
+                shift: 0.0,
+                back: k * TRAIL_TAKEOFF_M.max(span * 2.0) * WU_PER_M,
+                delay,
+            },
         })
     }
 
@@ -239,7 +342,7 @@ impl Sim {
 
     /// Wingman `p` starts with its lead on the ground (true), or waits for him to get up.
     pub(crate) fn spawn_wingman_on_ground(&mut self, p: &PendingWing) -> bool {
-        let Some(start) = self.ground_start(p.lead, p.spec) else { return false };
+        let Some(start) = self.ground_start(p.lead, p.spec, p.slot) else { return false };
         let i = self.spawn_wingman_at(p.clone(), None);
         let u = &mut self.flights[i];
         u.speed = 0;
@@ -253,8 +356,10 @@ impl Sim {
                 self.flights[i].wp = p.home;
                 self.set_wing_phase(i, WingPhase::Catapult);
             }
-            Start::Side(shift) => self.start_track(i, p.lead, WingPhase::Takeoff, shift, 0.0),
-            Start::Trail(back) => self.start_track(i, p.lead, WingPhase::Takeoff, 0.0, back),
+            Start::Track { shift, back, delay } => {
+                let phase = WingPhase::Takeoff;
+                self.start_track(i, p.lead, Place { phase, shift, back, delay, rank: 1.0 })
+            }
         }
         true
     }
@@ -267,30 +372,33 @@ impl Sim {
         }
     }
 
-    /// Flight unit `i`, pilot `lead`'s wingman, takes up its place on his track from here on:
-    /// `shift` wu to his right (beside him), else `back` wu behind him.
-    fn start_track(&mut self, i: usize, lead: u8, phase: WingPhase, shift: f64, back: f64) {
+    /// Flight unit `i`, pilot `lead`'s wingman, takes up its place `at` on his track from
+    /// here on.
+    fn start_track(&mut self, i: usize, lead: u8, at: Place) {
+        let Place { phase, shift, back, delay, rank } = at;
         let spec = self.flights[i].spec;
-        let heli = self.aircraft_kind(spec) == AircraftKind::Helicopter;
+        let slot = self.wing_key(i).map_or(0, |k| k.1);
         let carrier = {
             let p = &self.pilot_ref(lead as usize).p;
             self.carrier_near(p.mx, p.my, CARRIER_APPROACH_M).is_some()
         };
         let big = span_m(spec) > 40.0;
-        let back =
-            if shift != 0.0 { if heli { 0.0 } else { SIDE_BACK_JET_M * WU_PER_M } } else { back };
         let gap = if carrier {
             DECK_GAP_M
         } else if big {
             STOP_GAP_BIG_M
         } else {
             STOP_GAP_M
-        } * WU_PER_M;
+        } * WU_PER_M
+            * rank.max(1.0);
         let brake = if carrier { BRAKE_DECK } else { BRAKE_RUNWAY } * WU_PER_M;
         let l = self.lead_point(lead);
         let mut path = WingPath {
             lead,
-            pts: VecDeque::from([TrackPoint { s: 0.0, ..l }]),
+            slot,
+            clock: 0.0,
+            delay,
+            pts: VecDeque::from([TrackPoint { s: 0.0, t: 0.0, ..l }]),
             len: 0.0,
             last: (l.e, l.n),
             lead_v: l.speed,
@@ -308,7 +416,7 @@ impl Sim {
             let (e, n, z, ..) = self.track_place(&path, path.s);
             path.off = [u.wx as f64 - e, u.wy as f64 - n, (u.alt - z) as f64];
         }
-        self.wing_paths.retain(|w| w.lead != lead);
+        self.wing_paths.retain(|w| w.lead != lead || w.slot != slot);
         self.wing_paths.push(path);
         self.set_wing_phase(i, phase);
         if phase != WingPhase::Landing {
@@ -327,6 +435,7 @@ impl Sim {
         let alt = if ground && p.view_z < gz + 30 { gz + GEAR_Z } else { p.view_z + GEAR_Z };
         TrackPoint {
             s: 0.0,
+            t: 0.0,
             e,
             n,
             alt,
@@ -354,6 +463,7 @@ impl Sim {
         let turn = |x: i32, y: i32| s16(x + (s16(y - x) as f64 * t).round() as i32);
         TrackPoint {
             s,
+            t: lerp(a.t, b.t),
             e: lerp(a.e, b.e),
             n: lerp(a.n, b.n),
             alt: lerp(a.alt as f64, b.alt as f64).round() as i32,
@@ -363,6 +473,18 @@ impl Sim {
             speed: lerp(a.speed, b.speed),
             ground: if t < 0.5 { a.ground } else { b.ground },
         }
+    }
+
+    /// How far along the track (wu) its lead was at time `t` on the path's clock.
+    fn track_s_at(path: &WingPath, t: f64) -> f64 {
+        let k = path.pts.partition_point(|p| p.t <= t);
+        if k == 0 {
+            return path.pts.front().map_or(0.0, |p| p.s);
+        }
+        let a = path.pts[k - 1];
+        let Some(b) = path.pts.get(k) else { return a.s };
+        let f = if b.t > a.t { (t - a.t) / (b.t - a.t) } else { 0.0 };
+        a.s + (b.s - a.s) * f.clamp(0.0, 1.0)
     }
 
     /// The wingman's place at `s` on its track: wu east, south, viewZ (over the ground
@@ -383,7 +505,8 @@ impl Sim {
         let Some(w) = self.campaign.as_ref().and_then(|c| c.flights[i]).and_then(|f| f.wing) else {
             return;
         };
-        let Some(k) = self.wing_paths.iter().position(|p| p.lead == w.lead) else {
+        let Some(k) = self.wing_paths.iter().position(|p| p.lead == w.lead && p.slot == w.slot)
+        else {
             // No track (an old save): it flies on.
             self.leave_track(i, WingPhase::Air);
             return;
@@ -395,6 +518,8 @@ impl Sim {
             (pilot.on_ground, pilot.p.height, pilot.p.knots, pilot.pflags & pflags::GEAR_UP != 0);
         let mut l = self.lead_point(w.lead);
         let mut path = std::mem::take(&mut self.wing_paths[k]);
+        path.clock += dt;
+        l.t = path.clock;
         // His track drawn on (a jump: drawn anew from here).
         let d = (l.e - path.last.0).hypot(l.n - path.last.1);
         if d > 2000.0 * WU_PER_M {
@@ -402,6 +527,7 @@ impl Sim {
             path.len = 0.0;
             path.s = -path.back;
             path.lead_v = 0.0;
+            path.delay = 0.0;
         }
         path.lead_v += (d.min(1000.0 * WU_PER_M * dt) * fs - path.lead_v) * 0.3;
         path.last = (l.e, l.n);
@@ -411,6 +537,8 @@ impl Sim {
             path.len += if path.pts.is_empty() { 0.0 } else { moved };
             path.pts.push_back(TrackPoint { s: path.len, ..l });
         } else if let Some(b) = path.pts.back_mut() {
+            // Still here now (his time here runs on: a wingman rolling after him starts
+            // when he did).
             *b = TrackPoint { s: b.s, e: b.e, n: b.n, ..l };
         }
         // Its place on the track.
@@ -418,8 +546,12 @@ impl Sim {
         let fast_lead = !on_ground || path.lead_v > TAXI_MS * WU_PER_M;
         match phase {
             WingPhase::Takeoff => {
-                path.s = path.len - path.back;
-                path.v = path.lead_v;
+                // Where he was `delay` s ago (rolling that long after him).
+                let s = Self::track_s_at(&path, path.clock - path.delay) - path.back;
+                let s = if path.delay > 0.0 { s } else { path.len - path.back };
+                let v = ((s - path.s) * fs).max(0.0);
+                path.v += (v - path.v) * 0.3;
+                path.s = path.s.max(s);
             }
             WingPhase::Landing if path.shift != 0.0 => {
                 if fast_lead {
@@ -516,10 +648,8 @@ impl Sim {
 
     /// The wingman leaves its lead's track and flies on (`phase`: in the air).
     pub(crate) fn leave_track(&mut self, i: usize, phase: WingPhase) {
-        let lead =
-            self.campaign.as_ref().and_then(|c| c.flights[i]).and_then(|f| f.wing).map(|w| w.lead);
-        if let Some(lead) = lead {
-            self.wing_paths.retain(|p| p.lead != lead);
+        if let Some((lead, slot)) = self.wing_key(i) {
+            self.wing_paths.retain(|p| p.lead != lead || p.slot != slot);
         }
         let u = &mut self.flights[i];
         u.flags &= !(fflags::FINAL | fflags::TAKEOFF | fflags::ROLLOUT | fflags::RTB);
@@ -534,10 +664,8 @@ impl Sim {
     /// The wingman is down for good (stopped after the landing, its lead gone): it counts as
     /// landed and leaves the world.
     pub(crate) fn wing_landed(&mut self, i: usize) {
-        let lead =
-            self.campaign.as_ref().and_then(|c| c.flights[i]).and_then(|f| f.wing).map(|w| w.lead);
-        if let Some(lead) = lead {
-            self.wing_paths.retain(|p| p.lead != lead);
+        if let Some((lead, slot)) = self.wing_key(i) {
+            self.wing_paths.retain(|p| p.lead != lead || p.slot != slot);
         }
         let u = &mut self.flights[i];
         u.flags |= fflags::ROLLOUT;
@@ -564,12 +692,17 @@ impl Sim {
         if p.climb >= 0 {
             return false;
         }
+        let phase = WingPhase::Landing;
+        let slot = w.slot;
         if heli {
             if p.height >= HELI_LANDING_FT || p.knots >= HELI_LANDING_KT {
                 return false;
             }
-            let shift = span_m(u.spec) * 1.5 * WU_PER_M;
-            self.start_track(i, w.lead, WingPhase::Landing, shift, 0.0);
+            // Beside him, alternate sides further out.
+            let rank = (slot / 2 + 1) as f64;
+            let shift = side_of(slot) * rank * span_m(u.spec) * 1.5 * WU_PER_M;
+            let place = Place { phase, shift, back: 0.0, delay: 0.0, rank: 1.0 };
+            self.start_track(i, w.lead, place);
             return true;
         }
         if pilot.pflags & pflags::GEAR_UP != 0 || p.height >= LANDING_FT {
@@ -577,24 +710,40 @@ impl Sim {
         }
         let (e, n) = Self::pilot_metres(&p);
         let h = (p.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
-        let trail = |m: f64| (m.max(span_m(u.spec) * 6.0)) * WU_PER_M;
+        // Behind him on his track, the `k`th of those in trail.
+        let trail = |k: f64| Place {
+            phase,
+            shift: 0.0,
+            back: k * TRAIL_LANDING_M.max(span_m(u.spec) * 6.0) * WU_PER_M,
+            delay: 0.0,
+            rank: k,
+        };
         if let Some(rw) = self.runway_near(e, n, h, APPROACH_M, true) {
-            match self.side_room(u.spec, h, Some(rw)) {
-                Some(d) => self.start_track(i, w.lead, WingPhase::Landing, d * WU_PER_M, 0.0),
-                None => {
-                    self.start_track(i, w.lead, WingPhase::Landing, 0.0, trail(TRAIL_LANDING_M))
-                }
-            }
+            // Two beside him when there is room, the others in trail.
+            let side = self.side_room(u.spec, h, Some(rw), 1.0);
+            let place = match side {
+                Some(d) if slot == 0 => Place {
+                    phase,
+                    shift: d * WU_PER_M,
+                    back: SIDE_BACK_JET_M * WU_PER_M,
+                    delay: 0.0,
+                    rank: 1.0,
+                },
+                Some(_) => trail(slot as f64),
+                None => trail((slot + 1) as f64),
+            };
+            self.start_track(i, w.lead, place);
             return true;
         }
         if self.carrier_near(p.mx, p.my, CARRIER_APPROACH_M).is_some() {
-            self.start_track(i, w.lead, WingPhase::Landing, 0.0, trail(TRAIL_LANDING_M));
+            self.start_track(i, w.lead, trail((slot + 1) as f64));
             return true;
         }
         false
     }
 
-    /// A wingman on a carrier's catapult holds until its lead is launched.
+    /// A wingman on a carrier's catapult holds until its lead is launched, and the wingman
+    /// before it in the flight.
     pub(crate) fn wing_holds_launch(&self, i: usize) -> bool {
         let Some(w) = self
             .campaign
@@ -604,6 +753,10 @@ impl Sim {
         else {
             return false;
         };
+        let before = (0..w.slot).rev().find_map(|s| self.wingman_in(w.lead, s));
+        if before.is_some_and(|j| self.flights[j].cat != 0) {
+            return true;
+        }
         let pilot = self.pilot_ref(w.lead as usize);
         if pilot.id != w.lead || pilot.absent || pilot.eject != 0 || !pilot.on_ground {
             return false;

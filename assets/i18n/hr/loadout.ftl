@@ -275,5 +275,5 @@ weapon-role-39 = Zrak-zrak, poluaktivno radarsko samonavođenje, srednji domet
 employment-39 =
     Domet: 1-31 km, dalje čeono
     Držite radarsko praćenje jednog cilja do pogotka
-loadout-wingman = PRATITELJ
-    .facts = UI pratitelj u istom zrakoplovu s istim naoružanjem pridružuje vam se u zraku; radijski izbornik (\) mu daje zapovijedi
+loadout-wingmen = PRATITELJI
+    .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi

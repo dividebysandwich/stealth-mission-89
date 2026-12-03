@@ -330,6 +330,68 @@ pub(crate) fn segmented<T: Copy + PartialEq>(
     picked
 }
 
+/// A number from `min` to `max` picked as a row of small framed cells (the chosen one lit),
+/// with its label after them: returns its response, changed when another one was picked.
+pub(crate) fn count_picker(
+    ui: &mut egui::Ui,
+    value: &mut u8,
+    min: u8,
+    max: u8,
+    label: &str,
+) -> egui::Response {
+    let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::monospace(16.0), BRIGHT);
+    const CELL: f32 = 38.0;
+    let cells = (max.saturating_sub(min) + 1) as f32;
+    let size = egui::vec2(CELL * cells + 12.0 + g.size().x, TARGET);
+    let (rect, mut resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let cell = |k: u8| {
+        egui::Rect::from_min_size(
+            egui::pos2(rect.left() + (k - min) as f32 * CELL, rect.center().y - 15.0),
+            egui::vec2(CELL, 30.0),
+        )
+    };
+    if resp.clicked()
+        && let Some(at) = resp.interact_pointer_pos()
+        && let Some(k) = (min..=max).find(|&k| cell(k).contains(at))
+        && k != *value
+    {
+        *value = k;
+        resp.mark_changed();
+    }
+    let hover = resp.hover_pos();
+    let p = ui.painter();
+    for k in min..=max {
+        let r = cell(k);
+        let on = k == *value;
+        let hovered = hover.is_some_and(|h| r.contains(h));
+        let (fill, edge) = if on { (LIT_TOP, EDGE) } else { (FIELD, FRAME) };
+        p.rect(
+            r.shrink(1.0),
+            4.0,
+            if hovered && !on { HOVER } else { fill },
+            egui::Stroke::new(if on { 2.0 } else { 1.0 }, edge),
+            egui::StrokeKind::Inside,
+        );
+        let ink = if on {
+            BRIGHT
+        } else if hovered {
+            GREEN
+        } else {
+            DIM
+        };
+        p.text(
+            r.center(),
+            egui::Align2::CENTER_CENTER,
+            k.to_string(),
+            egui::FontId::monospace(16.0),
+            ink,
+        );
+    }
+    let x = rect.left() + CELL * cells + 12.0;
+    p.galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, BRIGHT);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A switch with its label (SAME ON BOTH SIDES): returns whether it was flipped.
 pub(crate) fn switch(ui: &mut egui::Ui, on: &mut bool, label: &str) -> egui::Response {
     let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::monospace(16.0), BRIGHT);

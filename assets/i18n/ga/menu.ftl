@@ -178,17 +178,17 @@ section-support = Tacaíocht
 support-none = Dada
     .facts =
         Eitlíonn tú i d'aonar
-support-wingman = Sciathánaí
+support-wingman = Sciathánaithe
     .facts =
-        Sciathánaí IS i do chineál aerárthaigh
-        Glacann sé le d'orduithe raidió
+        1 go 3 sciathánaithe IS i do chineál aerárthaigh
+        Glacann siad le d'orduithe raidió
 support-sead = Pacáiste SEAD
     .facts =
         Éiríonn F-16anna romhat
         HARManna ar láithreáin SAM ar do bhealach
-support-both = Sciathánaí + SEAD
+support-both = Sciathánaithe + SEAD
     .facts =
-        Sciathánaí IS, agus F-16anna romhat
+        Sciathánaithe IS, agus F-16anna romhat
         HARManna ar láithreáin SAM ar do bhealach
 ff-title = Saoreitilt
 ff-summary = Níl fórsaí namhaid in áit ar bith: aerárthaí agus aonaid chairdiúla amháin. Eitil áit ar bith is mian leat.

@@ -275,5 +275,5 @@ weapon-role-39 = Lucht-lucht, semi-actieve radargeleiding, middellange afstand
 employment-39 =
     Bereik: 1-31 km, verder van voren
     Houd de enkeldoelvolging van de radar vast tot de inslag
-loadout-wingman = WINGMAN
-    .facts = Een AI-wingman in hetzelfde toestel met dezelfde bewapening sluit in de lucht aan; het radiomenu (\) geeft hem opdrachten
+loadout-wingmen = WINGMEN
+    .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten

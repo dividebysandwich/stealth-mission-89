@@ -178,17 +178,17 @@ section-support = Atbalsts
 support-none = Nav
     .facts =
         Jūs lidojat vieni
-support-wingman = Pārinieks
+support-wingman = Pārinieki
     .facts =
-        MI pārinieks jūsu lidmašīnas tipā
+        1 līdz 3 MI pārinieki jūsu lidmašīnas tipā
         Izpilda jūsu radio pavēles
 support-sead = SEAD grupa
     .facts =
         F-16 paceļas pirms jums
         HARM pret SAM pozīcijām jūsu maršrutā
-support-both = Pārinieks + SEAD
+support-both = Pārinieki + SEAD
     .facts =
-        MI pārinieks un F-16 jums priekšā
+        MI pārinieki un F-16 jums priekšā
         HARM pret SAM pozīcijām jūsu maršrutā
 ff-title = Brīvais lidojums
 ff-summary = Nekur nav ienaidnieka spēku: tikai savējo lidmašīnas un vienības. Lidojiet, kur vēlaties.

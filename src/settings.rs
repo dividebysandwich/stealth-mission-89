@@ -107,8 +107,9 @@ pub struct Settings {
     pub realistic_terrain: bool,
     /// `--tacview`: the flight is saved as a Tacview ACMI file when it ends.
     pub tacview: bool,
-    /// `--wingman`: an AI wingman comes along (single, career and campaign missions).
-    pub wingman: bool,
+    /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
+    /// and campaign missions).
+    pub wingmen: u8,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -509,7 +510,10 @@ impl Settings {
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
             tacview: has("--tacview"),
-            wingman: has("--wingman"),
+            wingmen: get(&a, "--wingmen")
+                .and_then(|n| n.parse::<u8>().ok())
+                .unwrap_or(has("--wingman") as u8)
+                .min(stealth_sim::wingman::MAX_WINGMEN),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))

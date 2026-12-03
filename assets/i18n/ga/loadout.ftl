@@ -275,5 +275,5 @@ weapon-role-39 = Aer-go-haer, baile radair leathghníomhach, raon meánach
 employment-39 =
     Raon: 1-31 km, níos faide ar aghaidh
     Coinnigh rianú sprice aonair an radair go mbuailfidh sé
-loadout-wingman = SCIATHÁNAÍ
-    .facts = Tagann sciathánaí IS san aerárthach céanna leis an armlón céanna leat san aer; tugann an roghchlár raidió (\) orduithe dó
+loadout-wingmen = SCIATHÁNAITHE
+    .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh

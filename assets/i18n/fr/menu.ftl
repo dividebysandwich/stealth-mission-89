@@ -178,17 +178,17 @@ section-support = Soutien
 support-none = Aucune
     .facts =
         Vous volez seul
-support-wingman = Ailier
+support-wingman = Ailiers
     .facts =
-        Un ailier IA sur votre type d'avion
-        Obéit à vos ordres radio
+        1 à 3 ailiers IA sur votre type d'avion
+        Obéissent à vos ordres radio
 support-sead = Groupe SEAD
     .facts =
         Des F-16 décollent avant vous
         Des HARM sur les sites SAM de votre route
-support-both = Ailier + SEAD
+support-both = Ailiers + SEAD
     .facts =
-        Un ailier IA, et des F-16 avant vous
+        Des ailiers IA, et des F-16 avant vous
         Des HARM sur les sites SAM de votre route
 ff-title = Vol libre
 ff-summary = Aucune force ennemie nulle part : seulement des avions et des unités amis. Volez où vous voulez.

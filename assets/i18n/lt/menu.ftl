@@ -178,17 +178,17 @@ section-support = Parama
 support-none = Nėra
     .facts =
         Skrendate vieni
-support-wingman = Sparnininkas
+support-wingman = Sparnininkai
     .facts =
-        DI sparnininkas jūsų lėktuvo tipu
+        1–3 DI sparnininkai jūsų lėktuvo tipu
         Vykdo jūsų radijo komandas
 support-sead = SEAD grupė
     .facts =
         F-16 pakyla prieš jus
         HARM į SAM pozicijas jūsų maršrute
-support-both = Sparnininkas + SEAD
+support-both = Sparnininkai + SEAD
     .facts =
-        DI sparnininkas ir F-16 priekyje
+        DI sparnininkai ir F-16 priekyje
         HARM į SAM pozicijas jūsų maršrute
 ff-title = Laisvas skrydis
 ff-summary = Niekur nėra priešo pajėgų: tik savi lėktuvai ir daliniai. Skriskite kur norite.

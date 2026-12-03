@@ -345,20 +345,24 @@ impl Host {
         Ok(out)
     }
 
-    /// The player who just took a mission takes an AI wingman of his aircraft along: its
-    /// stores (his, again) come out of his base's stock, and it joins him once he is up.
-    pub fn take_wingman(
+    /// The player who just took a mission takes `n` AI wingmen of his aircraft along (at most
+    /// `MAX_WINGMEN`): their stores (his, again) come out of his base's stock, and they take
+    /// off with him (or join him once he is up).
+    pub fn take_wingmen(
         &mut self,
         sim: &mut Sim,
         player: PlayerId,
         aircraft: Aircraft,
+        n: u8,
     ) -> Result<Vec<HostEvent>, Text> {
         let Some(base) = self.state.sortie(player).map(|s| s.base) else {
             return Err(stealth_i18n::text!("cl-wingman-no-sortie"));
         };
-        let mut stores = sim.pilot_bays(player.0);
-        self.draw_stores(base, &mut stores);
-        sim.request_wingman_with(player.0, glue::ai_spec(aircraft), stores);
+        for slot in 0..n.min(stealth_sim::wingman::MAX_WINGMEN) {
+            let mut stores = sim.pilot_bays(player.0);
+            self.draw_stores(base, &mut stores);
+            sim.request_wingman_with(player.0, glue::ai_spec(aircraft), slot, stores);
+        }
         Ok(Vec::new())
     }
 

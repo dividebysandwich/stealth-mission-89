@@ -178,17 +178,17 @@ section-support = Podpora
 support-none = Brez
     .facts =
         Letite sami
-support-wingman = Krilni pilot
+support-wingman = Krilni piloti
     .facts =
-        Krilni pilot UI v vašem tipu letala
-        Izvaja vaše radijske ukaze
+        1 do 3 krilni piloti UI v vašem tipu letala
+        Izvajajo vaše radijske ukaze
 support-sead = Paket SEAD
     .facts =
         F-16 vzletijo pred vami
         HARM-i na položaje SAM na vaši poti
-support-both = Krilni pilot + SEAD
+support-both = Krilni piloti + SEAD
     .facts =
-        Krilni pilot UI in F-16 pred vami
+        Krilni piloti UI in F-16 pred vami
         HARM-i na položaje SAM na vaši poti
 ff-title = Prosti let
 ff-summary = Nikjer ni sovražnih sil: le prijateljska letala in enote. Letite, kamor želite.

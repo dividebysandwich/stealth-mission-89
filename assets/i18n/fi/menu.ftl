@@ -178,17 +178,17 @@ section-support = Tuki
 support-none = Ei mitään
     .facts =
         Lennät yksin
-support-wingman = Siipimies
+support-wingman = Siipimiehet
     .facts =
-        Tekoälysiipimies omalla konetyypilläsi
-        Tottelee radiokäskyjäsi
+        1–3 tekoälysiipimiestä omalla konetyypilläsi
+        Tottelevat radiokäskyjäsi
 support-sead = SEAD-osasto
     .facts =
         F-16:t nousevat ennen sinua
         HARM-ohjukset reittisi SAM-asemiin
-support-both = Siipimies + SEAD
+support-both = Siipimiehet + SEAD
     .facts =
-        Tekoälysiipimies ja F-16:t edelläsi
+        Tekoälysiipimiehet ja F-16:t edelläsi
         HARM-ohjukset reittisi SAM-asemiin
 ff-title = Vapaa lento
 ff-summary = Vihollisjoukkoja ei ole missään: vain omia koneita ja yksiköitä. Lennä minne haluat.
