@@ -1070,7 +1070,7 @@ const LAYERED_STEPS: u32 = 64;
 const LAYERED_SCALE: u32 = 2;
 
 /// `--gl-vr`: the headset drawn by glvr, which has only the hull march.
-fn gl_vr() -> bool {
+pub(crate) fn gl_vr() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::args().any(|a| a == "--gl-vr"))
 }

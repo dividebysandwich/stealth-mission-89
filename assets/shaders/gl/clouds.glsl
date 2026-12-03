@@ -11,6 +11,9 @@ uniform sampler2DArray u_clouds;
 uniform sampler2DArray u_distance;
 // Near plane (reversed depth: depth = near / view distance).
 uniform float u_near;
+// The goggles' tube (`CloudShading::goggles`, cloud_composite.wgsl `goggles`): x > 0 with it,
+// z the daylight their gain follows, w the light the clouds keep outside it.
+uniform vec4 u_goggles;
 
 #ifdef VERTEX
 #ifndef SINGLE
@@ -37,6 +40,19 @@ void main() {
     // nearer geometry's edges.
     float d = textureLod(u_distance, vec3(v_uv, float(VIEW)), 0.0).r;
     gl_FragDepth = d >= 65000.0 ? 0.0 : clamp(u_near / max(d, u_near), 0.0, 1.0);
+    // The goggles' tube: the clouds (shaded unseen by them) seen through them inside it, a
+    // green phosphor picture, and in the night's light round it.
+    if (u_goggles.x > 0.0) {
+        if (!in_tube(gl_FragCoord.xy)) {
+            c.rgb *= u_goggles.w;
+        } else {
+            float lum = dot(c.rgb / max(c.a, 1e-4), vec3(0.2126, 0.7152, 0.0722));
+            float gain = mix(14.0, 2.5, clamp(u_goggles.z, 0.0, 1.0));
+            float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
+            vec3 p = mix(vec3(0.0, 0.04, 0.01), vec3(0.3, 0.85, 0.2), v) + vec3(0.5, 0.15, 0.4) * v * v * v;
+            c.rgb = pow(min(p, vec3(1.0)), vec3(2.2)) * c.a;
+        }
+    }
     o_colour = c;
 }
 #endif

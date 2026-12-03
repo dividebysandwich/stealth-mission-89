@@ -1,10 +1,12 @@
-//! The night vision goggles' tube (`Effects::nvg`, desktop cockpit views): the goggles' green
-//! picture only in a circle over the top of the view (`TUBE_Y`, `TUBE_R`), the eye's own night
-//! round it and below it, where the pilot looks under the goggles at the instruments. The
-//! shaders draw the goggles' picture inside the circle (`light_info.z` 3, palette.rs; `night.y`
-//! in cockpit.wgsl) and the normal lighting outside it; a soft dark ring just in front of the
-//! eye is the tube's rim over the seam. The headset's own field of view is round enough: none
-//! in VR (the whole view through the goggles there).
+//! The night vision goggles' tube (`Effects::nvg`, desktop cockpit views and the OpenGL
+//! headset renderer): the goggles' green picture only in a circle over the top of the view
+//! (`TUBE_Y`, `TUBE_R`), the eye's own night round it and below it, where the pilot looks under
+//! the goggles at the instruments. The shaders draw the goggles' picture inside the circle
+//! (`light_info.z` 3, palette.rs; `night.y` in cockpit.wgsl) and the normal lighting outside it;
+//! a soft dark ring just in front of the eye is the tube's rim over the seam. In the headset
+//! (`--gl-vr` only, glvr/goggles.rs) the tube is a cone round each eye's axis, fixed to the
+//! head (`VR_TUBE_UP`, `VR_TUBE_HALF`), its rim drawn by the optics pass; Bevy's own headset
+//! renderer shows the whole view through the goggles.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology};
@@ -33,6 +35,10 @@ impl Plugin for GogglesPlugin {
 /// its radius, as shares of the view's height (it spans the top 70 % of the view).
 pub const TUBE_Y: f32 = 0.35;
 pub const TUBE_R: f32 = 0.35;
+/// The headset's tube (glvr): its axis this far above each eye's (radians), and its half angle
+/// (real goggles see about 40 degrees across).
+pub const VR_TUBE_UP: f32 = 8.0 * std::f32::consts::PI / 180.0;
+pub const VR_TUBE_HALF: f32 = 20.0 * std::f32::consts::PI / 180.0;
 /// The rim's distance in front of the eye (m; beyond the near plane, before the cockpit).
 const DISTANCE: f32 = 0.08;
 /// The rim's radii (shares of the tube's): clear, dark, clear again; and its darkness.
@@ -56,7 +62,7 @@ fn tube_state(
     mut tube: ResMut<Tube>,
 ) {
     let on = settings.effects.nvg
-        && !settings.vr
+        && (!settings.vr || crate::weather::gl_vr())
         && state.is_some_and(|s| *s.get() == AppState::Flight)
         && view.is_some_and(|v| v.first_person() && v.view != crate::camera::View::Pilot)
         && hud.is_some_and(|h| h.nvg);
@@ -91,12 +97,14 @@ fn ring_mesh() -> Mesh {
 fn tube(
     mut commands: Commands,
     tube: Res<Tube>,
+    settings: Res<Settings>,
     cams: Query<(Entity, &Projection), With<EyeCamera>>,
     mut rims: Query<(&mut Transform, &mut Visibility), With<Rim>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let on = tube.0;
+    // (The headset's rim is drawn by glvr's optics pass.)
+    let on = tube.0 && !settings.vr;
     let Ok((cam, projection)) = cams.single() else { return };
     let Ok((mut tf, mut vis)) = rims.single_mut() else {
         if on {

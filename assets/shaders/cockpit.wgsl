@@ -95,6 +95,12 @@ fn nvg_seen(frag: vec2<f32>) -> bool {
 // `nvg_seen` for this fragment (set first thing in `fragment`).
 var<private> nvg_px: bool = false;
 
+// How much of this fragment is the cockpit's own light (its emissive: screens, lit legends,
+// lamps; set in `fragment`): through the goggles' tube the intensifier amplifies it to a glare
+// (nvg_optics.rs blooms what saturates).
+var<private> nvg_light: f32 = 0.0;
+const NVG_LIGHT_GAIN: f32 = 10.0;
+
 // The night's darkness (`night.x`), lifted where the goggles see.
 fn night_dark() -> f32 {
     return select(night.x, 0.0, nvg_px);
@@ -329,7 +335,8 @@ fn simple_lighting(in: PbrInput) -> vec4<f32> {
 // Night vision goggles: `nvg` in palette.wgsl, the cockpit as the goggles show it.
 fn nvg(rgb: vec3<f32>, frag: vec4<f32>) -> vec3<f32> {
     if (!nvg_px) { return rgb; }
-    let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    if (night.y > 2.5) { lum *= 1.0 + NVG_LIGHT_GAIN * nvg_light; }
     let gain = mix(14.0, 2.5, clamp(night.z, 0.0, 1.0));
     var v = sqrt(1.0 - exp(-lum * gain));
     v = smoothstep(0.12, 0.95, v);
@@ -362,6 +369,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     e *= textureSample(pbr_bindings::emissive_texture, pbr_bindings::emissive_sampler, in.uv).rgb;
 #endif
     let glows = clamp(max(max(e.r, e.g), e.b) * 8.0, 0.0, 1.0);
+    nvg_light = glows;
     let gain = select(1.0, glow.x, glow.x > 0.0);
     var rgb = out.color.rgb * mix(1.0 - dark, 1.0, glows);
     if (glow.z > 0.5) {
@@ -403,6 +411,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 #endif
     out.color = vec4<f32>(out.color.rgb + flood_light(pbr_input.material.base_color.rgb, baked(in)), out.color.a);
+#ifndef COCKPIT_UNLIT
+    let em = pbr_input.material.emissive.rgb;
+    nvg_light = clamp(max(max(em.r, em.g), em.b) * 8.0, 0.0, 1.0);
+#endif
     out.color = vec4<f32>(nvg(out.color.rgb, in.position), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     // A black and white picture (shading.rs `CockpitShading::mono`).

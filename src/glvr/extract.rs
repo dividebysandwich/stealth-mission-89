@@ -182,6 +182,9 @@ pub struct Clouds {
     pub sun_shadow: bool,
     /// The march's pixels are this many view pixels across.
     pub scale: u32,
+    /// The goggles' tube (`CloudShading::goggles`; x 0: none): the clouds seen through them
+    /// inside it, in the light they keep outside it (w).
+    pub goggles: Vec4,
 }
 
 /// One update's picture.
@@ -214,6 +217,9 @@ pub struct DrawList {
     pub ocean: Option<(Arc<crate::ocean::OceanTextures>, Option<Arc<crate::ocean::mask::Mask>>)>,
     /// Haptic pulses asked for (`Hand::haptic`), per hand.
     pub haptics: [f32; 2],
+    /// The night vision goggles see only inside their tube (goggles.rs `Tube`): the shaders
+    /// test it, and the goggles' optics pass (glvr/goggles.rs) runs.
+    pub tube: bool,
 }
 
 /// The eyes and the controllers as the render thread last saw them (local space).
@@ -470,7 +476,8 @@ impl Extractor {
             default_layer: RenderLayers::default(),
             frusta: &frusta,
         };
-        let mut list = DrawList { rig, globals, ..default() };
+        let tube = world.get_resource::<crate::goggles::Tube>().is_some_and(|t| t.0);
+        let mut list = DrawList { rig, globals, tube, ..default() };
         if let Some(o) = world.get_resource::<crate::ocean::Ocean>()
             && let Some(t) = &o.textures
         {
@@ -1051,6 +1058,7 @@ fn clouds(world: &World) -> Option<Clouds> {
         dither: f.dither,
         sun_shadow: f.sun_shadow,
         scale: f.resolution_scale.max(1),
+        goggles: g.goggles,
     })
 }
 

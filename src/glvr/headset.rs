@@ -119,7 +119,9 @@ impl Headset {
             let swapchain = session
                 .create_swapchain(&xr::SwapchainCreateInfo {
                     create_flags: xr::SwapchainCreateFlags::EMPTY,
-                    usage_flags: xr::SwapchainUsageFlags::COLOR_ATTACHMENT,
+                    // (Copied from: the goggles' optics, glvr/goggles.rs.)
+                    usage_flags: xr::SwapchainUsageFlags::COLOR_ATTACHMENT
+                        | xr::SwapchainUsageFlags::TRANSFER_SRC,
                     format,
                     sample_count: 1,
                     width: size.0,

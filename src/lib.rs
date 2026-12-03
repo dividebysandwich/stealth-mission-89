@@ -108,6 +108,7 @@ mod net;
 mod net_interp;
 #[cfg(any(target_os = "linux", windows))]
 mod no_gpu;
+mod nvg_optics;
 mod ocean;
 mod options;
 mod palette;
@@ -436,6 +437,7 @@ pub fn run() {
             flashes::FlashesPlugin,
             barrage::BarragePlugin,
             goggles::GogglesPlugin,
+            nvg_optics::NvgOpticsPlugin,
             sunbeams::SunbeamsPlugin,
             vapour_cone::VapourConePlugin,
             pixelize::PixelizePlugin,

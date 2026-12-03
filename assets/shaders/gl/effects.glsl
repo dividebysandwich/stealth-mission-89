@@ -199,9 +199,17 @@ in vec3 v_normal;
 in vec2 v_uv;
 #endif
 
+// Whether the goggles see this fragment (palette.glsl `nvg_seen`): everywhere, or with their
+// tube (light_info.z 3) only inside it.
+bool nvg_seen() {
+    float z = g.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    return in_tube(gl_FragCoord.xy);
+}
+
 // Night vision goggles (light_info.z): the picture intensified to a green phosphor one.
 vec3 nvg(vec3 rgb) {
-    if (g.light_info.z == 0.0) { return rgb; }
+    if (!nvg_seen()) { return rgb; }
     float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
     float gain = mix(14.0, 2.5, clamp(g.light_info.y, 0.0, 1.0));
     float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
@@ -251,7 +259,13 @@ void main() {
     if (params.x > 0.0) {
         // Billboard cloud: the ramp's shade from the CPU, a little lumpiness, the lightning.
         vec3 c = v_colour.rgb * (0.86 + 0.24 * n + 0.08 * v_uv.y) + vec3(0.55, 0.58, 0.75) * params.z;
-        if (flir_view()) { c = vec3(0.2); }
+        if (flir_view()) {
+            c = vec3(0.2);
+        } else if (params.w > 0.0) {
+            // The goggles' tube: shaded unseen by them (weather.rs `shade_clouds`), seen
+            // through them inside it, in the night's light round it (particle.wgsl).
+            c = nvg_seen() ? nvg(c) : c * (params.w - 1.0);
+        }
         if (g.params.w == 0.0) {
             if (a < bayer4(uvec2(gl_FragCoord.xy) + uvec2(1u, 3u))) { discard; }
             a = 1.0;
@@ -401,7 +415,7 @@ void main() {
     if (p.x < 0.0) {
         float sa = 1.0 - exp(-1.5 * -p.x * searchlight(eye, d, exit_s, apex, axis, p));
         if (sa <= 0.003) { discard; }
-        o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, sa);
+        o_colour = vec4(nvg_seen() ? NVG_BEAM : COLOUR, sa);
         return;
     }
     float chord = length(vec2(p.w, 2.0 * (p.z + p.y * p.w)));
@@ -415,7 +429,7 @@ void main() {
     float r = length(eye + d * s - apex);
     float a = p.x * (0.03 * sum * ds + 0.8 * exp(-r * r / 0.5));
     if (a <= 0.003) { discard; }
-    o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, min(a, 1.0));
+    o_colour = vec4(nvg_seen() ? NVG_BEAM : COLOUR, min(a, 1.0));
 }
 #endif
 
@@ -484,7 +498,8 @@ void main() {
     if (facing < 0.0) {
         rgb = rgb * UNDERSIDE;
     }
-    float dark = g.sky_night.x * AIRCRAFT_NIGHT;
+    // Lifted inside the goggles' tube (their whole view has it 0).
+    float dark = (g.light_info.z > 2.5 && nvg_seen() ? 0.0 : g.sky_night.x) * AIRCRAFT_NIGHT;
     rgb = rgb * (1.0 - dark);
     vec3 sun = g.sun.xyz;
     float sun_side = dot(sun, v_normal);
