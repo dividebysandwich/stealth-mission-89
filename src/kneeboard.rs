@@ -387,7 +387,7 @@ fn interact(
     wheel: Res<AccumulatedMouseScroll>,
     time: Res<Time<Real>>,
     mut hands: ResMut<Hands>,
-    windows: Query<&Window>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<(&Camera, &GlobalTransform), With<EyeCamera>>,
     mirror: Res<crate::camera::MirrorRay>,
     mut boards: Query<(&GlobalTransform, &Transform, &mut Visibility), With<Board>>,

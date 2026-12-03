@@ -94,6 +94,9 @@ Cockpit and graphics
   --seat-height <cm>           eye higher (or lower) in the cockpit
   --window-size <WxH>          window size
   --novsync                    uncapped frame rate
+  --mfd-display <n>=<monitor>[:<deg>]
+                               MFD panel n's screen on that monitor, the picture
+                               turned clockwise (OPTIONS > CONTROLS > MFD PANELS)
   --fps-cap <n>                at most n frames a second (OPTIONS > GRAPHICS)
   --no-loading-screen          no loading screen over a flight's start (desktop)
   --loading-screen             the loading screen even with --screenshot or --script

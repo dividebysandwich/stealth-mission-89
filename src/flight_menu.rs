@@ -1347,7 +1347,10 @@ fn navigate(
     mouse: Res<ButtonInput<MouseButton>>,
     gamepads: Query<&Gamepad, Without<crate::hotas::Joystick>>,
     mut hands: ResMut<Hands>,
-    (windows, mirror): (Query<&Window>, Res<crate::camera::MirrorRay>),
+    (windows, mirror): (
+        Query<&Window, With<bevy::window::PrimaryWindow>>,
+        Res<crate::camera::MirrorRay>,
+    ),
     cams: Query<(&Camera, &GlobalTransform), With<EyeCamera>>,
     screen: Query<(&GlobalTransform, &Transform), With<MenuScreen>>,
     overlay: Query<&RelativeCursorPosition, With<MenuScreen>>,

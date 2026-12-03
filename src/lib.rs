@@ -97,6 +97,7 @@ mod menu_nav;
 mod menu_scene;
 mod menu_video;
 mod mfd;
+mod mfd_windows;
 mod mission;
 mod models;
 mod mpd;
@@ -300,6 +301,8 @@ pub fn run() {
                 prevent_default_event_handling: true,
                 ..default()
             }),
+            // Closing the game's window quits it, the MFD panels' windows (`mfd_windows`) or not.
+            exit_condition: bevy::window::ExitCondition::OnPrimaryClosed,
             ..default()
         })
         // The browser build fetches the assets from the page's server, which has no `.meta`
@@ -341,6 +344,10 @@ pub fn run() {
             warn!("built without the `xr` feature: --vr ignored");
         }
         app.add_plugins(plugins);
+    }
+    // The MFD panels' own screens: on the desktop, not in VR.
+    if fullscreen::DISPLAY_OPTIONS && !settings.vr {
+        app.add_plugins(mfd_windows::MfdWindowsPlugin);
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(path) = log_file::path() {

@@ -1,0 +1,316 @@
+//! The player's MFD panels' own screens (a Winwing MFD-1's, any small monitor's): a borderless
+//! fullscreen window on each monitor given to MFD1..MFD4 shows the cockpit's display on that
+//! panel (`cockpit3d::physical`), the pod's picture under it, turned the way the monitor is
+//! mounted.
+//!
+//! The choices are the machine's (`config/mfd_displays.json`, the MFD PANELS dialog); for tests
+//! `--mfd-display 1=HEADLESS-2:270` puts MFD1 on that monitor turned 270° (clockwise).
+//! Desktop only, not in VR (another swapchain beside the headset's is untested).
+
+use bevy::camera::RenderTarget;
+use bevy::camera::visibility::RenderLayers;
+use bevy::prelude::*;
+use bevy::window::{Monitor, MonitorSelection, PresentMode, WindowMode, WindowRef};
+use serde::{Deserialize, Serialize};
+
+use crate::cockpit3d::physical::{ExternalScreens, SLOTS};
+
+const FILE: &str = "mfd_displays.json";
+
+/// How long IDENTIFY shows a panel's number (seconds).
+const IDENTIFY_S: f32 = 3.0;
+
+/// One panel's screen.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(default)]
+pub struct SlotDisplay {
+    /// The monitor's name (`Monitor::name`: the output's, "DVI-I-1"); None: no screen.
+    pub monitor: Option<String>,
+    /// The picture turned clockwise by this many degrees (0, 90, 180, 270): a monitor mounted
+    /// on its side.
+    pub rotation: u16,
+    /// Filling the screen (the display's shape lost), else its shape kept, black round it.
+    pub stretch: bool,
+    /// 0.1..1.
+    pub brightness: f32,
+}
+
+impl Default for SlotDisplay {
+    fn default() -> Self {
+        Self { monitor: None, rotation: 0, stretch: false, brightness: 1.0 }
+    }
+}
+
+/// The screens of MFD1..MFD4.
+#[derive(Resource, Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct MfdDisplays {
+    pub slots: [SlotDisplay; SLOTS],
+}
+
+impl MfdDisplays {
+    /// The saved choices, `--mfd-display` over them.
+    pub fn load() -> Self {
+        let mut d: Self = crate::prefs::load_json(FILE).unwrap_or_default();
+        let args: Vec<String> = std::env::args().collect();
+        for w in args.windows(2).filter(|w| w[0] == "--mfd-display") {
+            match parse_arg(&w[1]) {
+                Some((k, s)) => d.slots[k] = s,
+                None => warn!("--mfd-display {}: expected <1..4>=<monitor>[:<degrees>]", w[1]),
+            }
+        }
+        d
+    }
+
+    pub fn save(&self) {
+        if let Err(e) = crate::prefs::save_json(FILE, self) {
+            warn!("{FILE}: {e:#}");
+        }
+    }
+}
+
+/// `1=HEADLESS-2:270`: MFD1 on that monitor, turned 270°.
+fn parse_arg(v: &str) -> Option<(usize, SlotDisplay)> {
+    let (slot, rest) = v.split_once('=')?;
+    let k = slot.parse::<usize>().ok()?.checked_sub(1).filter(|k| *k < SLOTS)?;
+    let (name, rotation) = match rest.rsplit_once(':') {
+        Some((n, r)) if r.parse::<u16>().is_ok() => (n, r.parse().ok()?),
+        _ => (rest, 0),
+    };
+    (rotation % 90 == 0 && !name.is_empty()).then(|| {
+        (k, SlotDisplay { monitor: Some(name.to_string()), rotation: rotation % 360, ..default() })
+    })
+}
+
+/// IDENTIFY pressed in the dialog: the panel's number shown big on its screen for a while.
+#[derive(Resource, Default)]
+pub struct Identify(pub [f32; SLOTS]);
+
+/// A monitor's name as the choices keep it (winit's; an unnamed one by its place).
+pub fn monitor_name(m: &Monitor) -> String {
+    m.name.clone().unwrap_or_else(|| format!("{},{}", m.physical_position.x, m.physical_position.y))
+}
+
+pub struct MfdWindowsPlugin;
+
+impl Plugin for MfdWindowsPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(MfdDisplays::load())
+            .init_resource::<Identify>()
+            .add_systems(Update, (manage, show).chain());
+    }
+}
+
+/// A panel's window, on that monitor.
+#[derive(Component)]
+struct PanelWindow(usize, Entity);
+
+/// The camera, pictures and label drawn in a panel's window (gone with it).
+#[derive(Component)]
+struct PanelPart(usize);
+
+#[derive(Component)]
+struct Picture;
+
+#[derive(Component)]
+struct Pod;
+
+#[derive(Component)]
+struct Label;
+
+/// Opens and closes the panels' windows as their monitors are chosen and plugged in. A window
+/// the player closes stays closed until the choices change.
+fn manage(
+    mut commands: Commands,
+    displays: Res<MfdDisplays>,
+    monitors: Query<(Entity, &Monitor)>,
+    windows: Query<(Entity, &PanelWindow)>,
+    parts: Query<(Entity, &PanelPart)>,
+    mut ext: ResMut<ExternalScreens>,
+    mut opened: Local<[Option<Entity>; SLOTS]>,
+    mut closed: Local<[bool; SLOTS]>,
+) {
+    if displays.is_changed() {
+        *closed = [false; SLOTS];
+    }
+    for k in 0..SLOTS {
+        let window = windows.iter().find(|(_, w)| w.0 == k);
+        // Closed by the player (Bevy despawned it): its camera and pictures go too.
+        if let Some(e) = opened[k]
+            && window.is_none_or(|(w, _)| w != e)
+        {
+            closed[k] = true;
+            opened[k] = None;
+        }
+        let want = displays.slots[k]
+            .monitor
+            .as_deref()
+            .and_then(|name| monitors.iter().find(|(_, m)| monitor_name(m) == name))
+            .map(|(e, _)| e)
+            .filter(|_| !closed[k]);
+        let on = window.map(|(e, w)| (e, w.1));
+        if on.map(|o| o.1) == want && (on.is_some() || parts.iter().all(|(_, p)| p.0 != k)) {
+            continue;
+        }
+        if let Some((e, _)) = on {
+            commands.entity(e).despawn();
+        }
+        for (e, p) in &parts {
+            if p.0 == k {
+                commands.entity(e).despawn();
+            }
+        }
+        opened[k] = None;
+        let Some(monitor) = want else { continue };
+        let win = commands
+            .spawn((
+                Window {
+                    title: format!("Stealth Mission 89 - MFD{}", k + 1),
+                    name: Some("stealth-mission-89-mfd".into()),
+                    mode: WindowMode::BorderlessFullscreen(MonitorSelection::Entity(monitor)),
+                    // Never waits for the panel's refresh (the main window keeps its pace).
+                    present_mode: PresentMode::AutoNoVsync,
+                    decorations: false,
+                    focused: false,
+                    ..default()
+                },
+                PanelWindow(k, monitor),
+            ))
+            .id();
+        opened[k] = Some(win);
+        let layer = RenderLayers::layer(crate::camera::MFD_PANEL_LAYERS[k]);
+        commands.spawn((
+            Camera2d,
+            Camera { clear_color: ClearColorConfig::Custom(Color::BLACK), ..default() },
+            RenderTarget::Window(WindowRef::Entity(win)),
+            Msaa::Off,
+            // The palette's colours reach the screen unchanged.
+            bevy::core_pipeline::tonemapping::Tonemapping::None,
+            layer.clone(),
+            PanelPart(k),
+        ));
+        commands.spawn((Sprite::default(), Visibility::Hidden, layer.clone(), Pod, PanelPart(k)));
+        commands.spawn((
+            Sprite::default(),
+            Transform::from_xyz(0.0, 0.0, 1.0),
+            Visibility::Hidden,
+            layer.clone(),
+            Picture,
+            PanelPart(k),
+        ));
+        commands.spawn((
+            Text2d::new(format!("MFD{}", k + 1)),
+            TextFont::from_font_size(160.0),
+            TextColor(Color::srgb(0.2, 1.0, 0.3)),
+            Transform::from_xyz(0.0, 0.0, 2.0),
+            Visibility::Hidden,
+            layer,
+            Label,
+            PanelPart(k),
+        ));
+    }
+    let open: [bool; SLOTS] = std::array::from_fn(|k| opened[k].is_some());
+    if ext.open != open {
+        ext.open = open;
+    }
+}
+
+/// The size and turn of a picture `size` (texels) in a window `win` (logical pixels): the
+/// sprite's size before it is turned.
+fn fit(size: Vec2, win: Vec2, rotation: u16, stretch: bool) -> Vec2 {
+    // The window as the picture sees it, turned with it.
+    let room = if rotation % 180 == 90 { Vec2::new(win.y, win.x) } else { win };
+    if stretch || size.x <= 0.0 || size.y <= 0.0 {
+        return room;
+    }
+    size * (room.x / size.x).min(room.y / size.y)
+}
+
+/// Shows each panel's display (and the pod's picture under it) in its window.
+#[allow(clippy::type_complexity)]
+fn show(
+    time: Res<Time<Real>>,
+    displays: Res<MfdDisplays>,
+    ext: Res<ExternalScreens>,
+    pod_image: Option<Res<crate::trackcam::TrackCamImage>>,
+    mut identify: ResMut<Identify>,
+    windows: Query<(&Window, &PanelWindow)>,
+    mut pictures: Query<
+        (&PanelPart, &mut Sprite, &mut Transform, &mut Visibility, Has<Pod>),
+        Or<(With<Picture>, With<Pod>)>,
+    >,
+    mut labels: Query<(&PanelPart, &mut Visibility), (With<Label>, Without<Sprite>)>,
+) {
+    let dt = time.delta_secs();
+    for t in &mut identify.0 {
+        *t = (*t - dt).max(0.0);
+    }
+    for (part, mut sprite, mut tf, mut vis, pod) in &mut pictures {
+        let k = part.0;
+        let Some((window, _)) = windows.iter().find(|(_, w)| w.0 == k) else { continue };
+        let d = &displays.slots[k];
+        let image = if pod {
+            pod_image.as_ref().map(|p| p.0.clone()).filter(|_| ext.pod[k] && ext.image[k].is_some())
+        } else {
+            ext.image[k].clone()
+        };
+        let Some(image) = image else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        vis.set_if_neq(Visibility::Inherited);
+        if sprite.image != image {
+            sprite.image = image;
+        }
+        let size = fit(ext.size[k].as_vec2(), window.size(), d.rotation, d.stretch);
+        if sprite.custom_size != Some(size) {
+            sprite.custom_size = Some(size);
+        }
+        let b = d.brightness.clamp(0.1, 1.0);
+        let colour = Color::srgb(b, b, b);
+        if sprite.color != colour {
+            sprite.color = colour;
+        }
+        let turn = Quat::from_rotation_z(-(d.rotation as f32).to_radians());
+        if tf.rotation != turn {
+            tf.rotation = turn;
+        }
+    }
+    for (part, mut vis) in &mut labels {
+        let shown = identify.0[part.0] > 0.0;
+        vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// Shows the panel's number on its screen (IDENTIFY).
+pub fn identify(identify: &mut Identify, k: usize) {
+    identify.0[k] = IDENTIFY_S;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_the_test_argument() {
+        let (k, s) = parse_arg("1=HEADLESS-2:270").unwrap();
+        assert_eq!((k, s.monitor.as_deref(), s.rotation), (0, Some("HEADLESS-2"), 270));
+        let (k, s) = parse_arg("4=DVI-I-1").unwrap();
+        assert_eq!((k, s.monitor.as_deref(), s.rotation), (3, Some("DVI-I-1"), 0));
+        assert!(parse_arg("0=DP-1").is_none());
+        assert!(parse_arg("5=DP-1").is_none());
+        assert!(parse_arg("1=DP-1:45").is_none());
+    }
+
+    /// The picture keeps its shape inside the window, turned with the monitor.
+    #[test]
+    fn fits_the_window() {
+        let mfd = Vec2::new(462.0, 360.0);
+        let win = Vec2::new(1024.0, 768.0);
+        assert_eq!(fit(mfd, win, 0, false), mfd * (768.0 / 360.0));
+        // On its side: the picture's width along the window's height.
+        assert_eq!(fit(mfd, win, 90, false), mfd * (768.0 / 462.0));
+        assert_eq!(fit(mfd, win, 270, true), Vec2::new(768.0, 1024.0));
+        assert_eq!(fit(mfd, win, 180, true), win);
+    }
+}

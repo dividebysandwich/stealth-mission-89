@@ -339,6 +339,8 @@ pub const UNDRAWN_LAYER: usize = 8;
 pub const PREVIEW_LAYER: usize = 9;
 /// The scaled 3D view's picture, shown in the window (`render_scale.rs`).
 pub const PRESENT_LAYER: usize = 10;
+/// The pictures of the player's MFD panels' own screens, one each (`mfd_windows.rs`).
+pub const MFD_PANEL_LAYERS: [usize; 4] = [11, 12, 13, 14];
 
 /// The headset's eye poses in its tracking space, while a session runs (set by the XR module,
 /// or glvr's): where the VR panels are placed.

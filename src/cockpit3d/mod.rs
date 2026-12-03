@@ -1228,7 +1228,7 @@ fn mouse_look(
     mut orbit: ResMut<Orbit>,
     mut actions: MessageReader<ActionEvent>,
     mut state: ResMut<ViewState>,
-    mut cursor: Query<&mut CursorOptions>,
+    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
     scroll: Res<bevy::input::mouse::AccumulatedMouseScroll>,
     controls: Res<crate::input::FlightControls>,
     time: Res<Time<Real>>,
@@ -1332,7 +1332,9 @@ fn initial_look(mut look: ResMut<HeadLook>, mut state: ResMut<ViewState>) {
     }
 }
 
-fn release_cursor(mut cursor: Query<&mut CursorOptions>) {
+fn release_cursor(
+    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
+) {
     // Only when held: setting it again asks winit, which can't on Android and logs that.
     if let Ok(mut c) = cursor.single_mut()
         && (c.grab_mode != CursorGrabMode::None || !c.visible)
