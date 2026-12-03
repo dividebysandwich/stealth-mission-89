@@ -3,10 +3,11 @@
 //! board beside the campaign's offers. A kind of mission goes for the same targets as the
 //! campaign's own offers of that kind (`frag_candidates`; the parity test holds them to it):
 //! the SAM sites of a SEAD, an airfield, a deep city or airfield or a strategic facility, a
-//! place's guns, a battery, a TEL or an armour column, a place, a ship, a point to hold. A frag is never trimmed off the board; an offer of the campaign's for
-//! the same target gives way to it. It is flown like any offer: by the players, and once by
-//! the AI when nobody takes it. It closes when its target is gone (destroyed, captured,
-//! photographed), and expires when nobody flew or briefed it for `FRAG_EXPIRY`.
+//! place's guns, a battery, a TEL or an armour column, a place, a ship, a point to hold. A frag
+//! is never trimmed off the board; an offer of the campaign's for the same target gives way to
+//! it. It is flown like any offer: by the players, and once by the AI when nobody takes it. It
+//! closes when its target is gone (destroyed, captured, photographed, a column stopped, a TEL
+//! fired), and expires when nobody flew or briefed it for `FRAG_EXPIRY`.
 
 use crate::state::*;
 use crate::tuning::*;

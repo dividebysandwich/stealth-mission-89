@@ -3218,9 +3218,8 @@ for the same target, the frag replaces it.
 A frag is flown like any other offer, by you, by other players or by the AI. When nobody takes it, the AI
 flies it once, before the board's own offers. Points and packages are the same as for board offers. The
 frag closes when its target is destroyed or captured, when an armour column stops or a TEL has fired, or
-for RECON, when new photos come in. When
-nobody flies or briefs a frag for 30 minutes, it expires. **CANCEL FRAG** removes a frag of yours that
-nobody flies.
+for RECON, when new photos come in. When nobody flies or briefs a frag for 30 minutes, it expires.
+**CANCEL FRAG** removes a frag of yours that nobody flies.
 
 ## 9.5 Flying a sortie
 
