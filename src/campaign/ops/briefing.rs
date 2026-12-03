@@ -66,6 +66,10 @@ pub struct Briefing {
     sent_at: f64,
     hold_until: f64,
     base_hold_until: f64,
+    /// The plan's shared loadout last taken over (`MissionPlan::loadout`'s serial), and the
+    /// planner it came from.
+    synced: u32,
+    synced_from: Option<String>,
 }
 
 impl Briefing {
@@ -92,6 +96,8 @@ impl Briefing {
             sent_at: 0.0,
             hold_until: 0.0,
             base_hold_until: 0.0,
+            synced: 0,
+            synced_from: None,
         }
     }
 
@@ -154,6 +160,36 @@ pub(super) fn briefing(
         sortie_mission(&c.mission, c.state(), &s)
     };
     let mut m = brief(c, &b);
+    // The planner (the first on the plan) shared his aircraft and stores: the others take them
+    // over, once each time he shares them.
+    let planner_me = plan.as_ref().is_some_and(|p| p.crew.first() == Some(&c.me));
+    if let Some(p) = &plan
+        && let Some(l) = &p.loadout
+        && l.serial != b.synced
+    {
+        b.synced = l.serial;
+        if !planner_me {
+            if l.aircraft != b.aircraft && c.state().offer_flyable(&o, l.aircraft).is_ok() {
+                b.aircraft = l.aircraft;
+                b.route = None;
+                planner.refit();
+            }
+            if l.aircraft == b.aircraft {
+                b.loadout.realistic = l.realistic;
+                m = brief(c, &b);
+                let mut lo = crate::loadout::PlannedLoadout::of(&m, kind_of(b.aircraft));
+                if lo.stores.len() == l.stores.len() {
+                    lo.stores = l.stores.clone();
+                }
+                b.loadout = lo;
+                b.synced_from =
+                    p.crew.first().and_then(|&id| c.state().player_name(id)).map(str::to_string);
+            }
+        }
+    }
+    // Others on the plan to share the loadout with (none of them flying it yet: they are off
+    // the crew once they take off).
+    let can_share = planner_me && plan.as_ref().is_some_and(|p| p.crew.len() > 1);
     // What the base has of the weapons that run out.
     let stock_of = |c: &ActiveCampaign, base: u16| -> Vec<(u8, u32)> {
         (0..crate::loadout::WEAPONS.len() as u8)
@@ -295,6 +331,41 @@ pub(super) fn briefing(
                                 c.wingman = wing;
                             }
                             ui.add_space(4.0);
+                            if coop && planner_me {
+                                // The planner gives the others on the plan his aircraft and
+                                // stores.
+                                let sync = ui.add_enabled_ui(can_share, |ui| {
+                                    shell::button(
+                                        ui,
+                                        Some(icon::LOADOUT),
+                                        &t!("loadout-sync"),
+                                        false,
+                                        40.0,
+                                        None,
+                                    )
+                                });
+                                if sync
+                                    .inner
+                                    .on_hover_text(t!("loadout-sync.facts"))
+                                    .on_disabled_hover_text(t!("loadout-sync.facts"))
+                                    .clicked()
+                                {
+                                    c.actions.push(Action::ShareLoadout {
+                                        offer: o.id,
+                                        aircraft: b.aircraft,
+                                        realistic: b.loadout.realistic,
+                                        stores: b.loadout.stores.clone(),
+                                    });
+                                }
+                                ui.add_space(4.0);
+                            } else if let Some(name) = &b.synced_from {
+                                ui.label(
+                                    egui::RichText::new(t!("loadout-synced", name = name.as_str()))
+                                        .small()
+                                        .color(DIM),
+                                );
+                                ui.add_space(4.0);
+                            }
                             let extra =
                                 shell::TARGET + 4.0 + if real { shell::TARGET + 4.0 } else { 0.0 };
                             let size = egui::vec2(w - 36.0, (h - 24.0 - 160.0 - extra).max(300.0));

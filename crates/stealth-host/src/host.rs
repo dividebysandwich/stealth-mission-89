@@ -541,6 +541,21 @@ impl Host {
         Ok(self.apply(sim, events))
     }
 
+    /// The planner of a plan shares his aircraft and stores with the others on it.
+    pub fn share_loadout(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let cmd = Command::ShareLoadout { offer, aircraft, realistic, stores };
+        let events = self.state.apply(player, cmd)?;
+        Ok(self.apply(sim, events))
+    }
+
     /// A player takes over aircraft `tag` of a friendly AI flight in the air, with stores
     /// (None: the mission's).
     pub fn take_control(

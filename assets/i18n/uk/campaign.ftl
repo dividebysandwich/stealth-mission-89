@@ -230,6 +230,7 @@ ce-not-friendly-base = Це не дружня база
 ce-too-many-points = Забагато точок маршруту
 ce-not-planning = Ви не плануєте цю місію
 ce-route-locked = Маршрут заблоковано, поки місія виконується
+ce-not-plan-lead = Ділитися озброєнням може лише планувальник місії
 ce-resupply-requested = Постачання вже замовлено
 ce-resupply-on-way = Гелікоптер постачання вже в дорозі
 ce-no-supply-airfield = Немає дружнього аеродрому, звідки його можна виконати

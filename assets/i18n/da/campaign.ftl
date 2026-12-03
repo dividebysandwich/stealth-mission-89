@@ -230,6 +230,7 @@ ce-not-friendly-base = Ikke en egen base
 ce-too-many-points = For mange rutepunkter
 ce-not-planning = Planlægger ikke den mission
 ce-route-locked = Ruten er låst, mens missionen flyves
+ce-not-plan-lead = Kun missionens planlægger kan dele bevæbningen
 ce-resupply-requested = Forsyning er allerede anmodet
 ce-resupply-on-way = En forsyningshelikopter er på vej
 ce-no-supply-airfield = Ingen egen flyveplads at flyve den fra

@@ -230,6 +230,7 @@ ce-not-friendly-base = Není to přátelská základna
 ce-too-many-points = Příliš mnoho bodů trasy
 ce-not-planning = Tuto misi neplánujete
 ce-route-locked = Trasa je během mise zamčená
+ce-not-plan-lead = Výzbroj může sdílet jen plánovač mise
 ce-resupply-requested = Zásobování už bylo vyžádáno
 ce-resupply-on-way = Zásobovací vrtulník je na cestě
 ce-no-supply-airfield = Není přátelské letiště, odkud by letěl

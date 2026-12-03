@@ -229,6 +229,7 @@ ce-not-friendly-base = 不是友军基地
 ce-too-many-points = 航线点过多
 ce-not-planning = 未在规划该任务
 ce-route-locked = 任务执行期间航线被锁定
+ce-not-plan-lead = 只有任务规划者可以共享挂载
 ce-resupply-requested = 已请求补给
 ce-resupply-on-way = 补给直升机正在途中
 ce-no-supply-airfield = 没有可供其起飞的友军机场

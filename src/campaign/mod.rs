@@ -244,6 +244,14 @@ pub enum Action {
         base: u16,
         route: Vec<crate::mission::RoutePoint>,
     },
+    /// The plan's planner shares his aircraft and stores with the others on it (their
+    /// briefings take them over).
+    ShareLoadout {
+        offer: u32,
+        aircraft: Airframe,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    },
     /// Man a friendly air defence console, leave it, or fight it.
     Station(StationCmd),
     /// Take over aircraft `tag` of a friendly AI flight in the air, with the stores its
@@ -1426,6 +1434,9 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             }
             Action::SelectMission { offer, base } => host.select(sim, me, offer, base),
             Action::EditPlan { offer, base, route } => host.edit_plan(sim, me, offer, base, route),
+            Action::ShareLoadout { offer, aircraft, realistic, stores } => {
+                host.share_loadout(sim, me, offer, aircraft, realistic, stores)
+            }
             Action::Station(cmd) => host.station(sim, me, cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {
@@ -1515,6 +1526,9 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             }
             Action::SelectMission { offer, base } => ToServer::Select { offer, base },
             Action::EditPlan { offer, base, route } => ToServer::Plan { offer, base, route },
+            Action::ShareLoadout { offer, aircraft, realistic, stores } => {
+                ToServer::ShareLoadout { offer, aircraft, realistic, stores }
+            }
             Action::Station(cmd) => ToServer::Station(cmd),
             Action::TakeControl { tag, loadout, seat } => {
                 let stores = loadout.map(|l| {

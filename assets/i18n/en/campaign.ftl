@@ -239,6 +239,7 @@ ce-not-friendly-base = Not a friendly base
 ce-too-many-points = Too many route points
 ce-not-planning = Not planning that mission
 ce-route-locked = The route is locked while the mission is flown
+ce-not-plan-lead = Only the mission's planner can share its loadout
 ce-resupply-requested = Resupply already requested
 ce-resupply-on-way = A resupply helicopter is on its way
 ce-no-supply-airfield = No friendly airfield to fly it from

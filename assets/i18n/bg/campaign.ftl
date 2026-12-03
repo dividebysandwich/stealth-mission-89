@@ -230,6 +230,7 @@ ce-not-friendly-base = Не е наша база
 ce-too-many-points = Твърде много точки на маршрута
 ce-not-planning = Тази мисия не се планира
 ce-route-locked = Маршрутът е заключен, докато мисията се изпълнява
+ce-not-plan-lead = Само планиращият мисията може да споделя въоръжението
 ce-resupply-requested = Презареждането вече е заявено
 ce-resupply-on-way = Хеликоптер за презареждане е на път
 ce-no-supply-airfield = Няма наше летище, от което да се изпълни

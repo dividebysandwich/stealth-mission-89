@@ -230,6 +230,7 @@ ce-not-friendly-base = Mhix bażi ħabiba
 ce-too-many-points = Wisq punti tar-rotta
 ce-not-planning = Mhux qed jippjana dik il-missjoni
 ce-route-locked = Ir-rotta hija msakkra waqt li titwettaq il-missjoni
+ce-not-plan-lead = Il-pjanifikatur tal-missjoni biss jista' jaqsam l-armament
 ce-resupply-requested = Rifornimenti diġà mitluba
 ce-resupply-on-way = Ħelikopter tar-rifornimenti fi triqu
 ce-no-supply-airfield = L-ebda ajrudrom ħabib minn fejn tinżamm

@@ -279,6 +279,9 @@ impl Server {
             (ToServer::Plan { offer, base, route }, Some(p)) => {
                 host.edit_plan(sim, p, offer, base, route)
             }
+            (ToServer::ShareLoadout { offer, aircraft, realistic, stores }, Some(p)) => {
+                host.share_loadout(sim, p, offer, aircraft, realistic, stores)
+            }
             (ToServer::EndSortie { outcome }, Some(p)) => Ok(host.end_sortie(sim, p, outcome)),
             (ToServer::Retask { offer }, Some(p)) => host.retask(sim, p, offer),
             (ToServer::TakeControl { tag, stores, seat }, Some(p)) => {

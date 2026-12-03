@@ -386,6 +386,41 @@ fn players_share_a_plan_locked_while_it_is_flown() {
     assert!(c.plan(offer.id).is_none());
 }
 
+#[test]
+fn the_planner_shares_his_loadout_with_the_plan() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let b = PlayerId(1);
+    c.join("Bravo", 3, |_| false);
+    let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().clone();
+    let select = Command::Select { offer: Some(offer.id), base: offer.base };
+    c.apply(P0, select.clone()).expect("select");
+    c.apply(b, select).expect("join");
+    let share = |stores: Vec<Option<u8>>| Command::ShareLoadout {
+        offer: offer.id,
+        aircraft: Aircraft::F16,
+        realistic: true,
+        stores,
+    };
+    // Only the planner (the first on the plan).
+    assert!(c.apply(b, share(vec![Some(1)])).is_err());
+    assert!(c.plan(offer.id).unwrap().loadout.is_none());
+    let ev = c.apply(P0, share(vec![Some(1), None])).expect("share");
+    let CampaignEvent::PlansChanged(plans) = &ev[0] else { panic!() };
+    let l = plans[0].loadout.as_ref().expect("shared");
+    assert_eq!(
+        (l.aircraft, l.realistic, l.stores.clone(), l.serial),
+        (Aircraft::F16, false, vec![Some(1), None], 1)
+    );
+    // Each share counts.
+    c.apply(P0, share(vec![None, None])).expect("again");
+    assert_eq!(c.plan(offer.id).unwrap().loadout.as_ref().unwrap().serial, 2);
+    // The planner gone, the next on the plan plans it.
+    c.apply(P0, Command::Select { offer: None, base: 0 }).unwrap();
+    assert!(c.apply(P0, share(Vec::new())).is_err());
+    c.apply(b, share(Vec::new())).expect("new planner");
+}
+
 /// The friendly CAPs launched from `base` by these events (tags).
 fn caps_from(ev: &[CampaignEvent], base: ObjectId) -> Vec<u32> {
     ev.iter()

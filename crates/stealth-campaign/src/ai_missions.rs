@@ -969,6 +969,7 @@ impl CampaignState {
                 route: Vec::new(),
                 crew: Vec::new(),
                 flying: vec![player],
+                loadout: None,
             }),
         }
         Ok(vec![CampaignEvent::ControlTaken { player, tag, sortie }, self.plans_changed()])

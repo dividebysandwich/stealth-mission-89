@@ -230,6 +230,7 @@ ce-not-friendly-base = Ní bunáit chairdiúil é
 ce-too-many-points = An iomarca pointí bealaigh
 ce-not-planning = Gan an misean sin a phleanáil
 ce-route-locked = Tá an bealach faoi ghlas fad a eitlítear an misean
+ce-not-plan-lead = Ní féidir ach le pleanálaí an mhisin an t-armlón a roinnt
 ce-resupply-requested = Iarradh athsholáthar cheana
 ce-resupply-on-way = Tá héileacaptar athsholáthair ar an mbealach
 ce-no-supply-airfield = Gan aerfort cairdiúil le heitilt uaidh

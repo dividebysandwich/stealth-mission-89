@@ -268,6 +268,9 @@ pub enum Command {
     Select { offer: Option<u32>, base: ObjectId },
     /// Change the plan the player is on: its base (resets the route) and its route.
     Plan { offer: u32, base: ObjectId, route: Vec<RoutePoint> },
+    /// The plan's planner (the first of its crew) shares his aircraft and stores with the
+    /// others on it.
+    ShareLoadout { offer: u32, aircraft: Aircraft, realistic: bool, stores: Vec<Option<u8>> },
     /// Call in AI SEAD against the SAM sites of an offer's place.
     RequestSupport { offer: u32 },
     /// From an air defence console: a new stockpile for its unit (AAA index, where it stands,
@@ -616,6 +619,9 @@ impl CampaignState {
             Command::HandSortie { to } => self.hand_sortie(player, to),
             Command::Select { offer, base } => self.select(player, offer, base),
             Command::Plan { offer, base, route } => self.edit_plan(player, offer, base, route),
+            Command::ShareLoadout { offer, aircraft, realistic, stores } => {
+                self.share_loadout(player, offer, aircraft, realistic, stores)
+            }
             Command::RequestSupport { offer } => self.request_support(player, offer),
             Command::RequestResupply { aaa, x, y, kind } => {
                 self.request_resupply(Some(player), aaa, x, y, kind)

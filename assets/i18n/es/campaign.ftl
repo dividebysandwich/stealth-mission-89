@@ -229,6 +229,7 @@ ce-not-friendly-base = No es una base amiga
 ce-too-many-points = Demasiados puntos de ruta
 ce-not-planning = No está planificando esa misión
 ce-route-locked = La ruta está bloqueada mientras se vuela la misión
+ce-not-plan-lead = Solo el planificador de la misión puede compartir el armamento
 ce-resupply-requested = Reabastecimiento ya solicitado
 ce-resupply-on-way = Un helicóptero de reabastecimiento está en camino
 ce-no-supply-airfield = Ningún aeródromo amigo desde el que volarlo

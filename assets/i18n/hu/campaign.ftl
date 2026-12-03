@@ -230,6 +230,7 @@ ce-not-friendly-base = Nem baráti bázis
 ce-too-many-points = Túl sok útvonalpont
 ce-not-planning = Ezt a küldetést nem tervezed
 ce-route-locked = Az útvonal zárolva van, amíg a küldetés repül
+ce-not-plan-lead = Csak a küldetés tervezője oszthatja meg a fegyverzetet
 ce-resupply-requested = Az utánpótlás már kérve van
 ce-resupply-on-way = Egy utánpótlás-helikopter úton van
 ce-no-supply-airfield = Nincs baráti repülőtér, ahonnan repülhetne

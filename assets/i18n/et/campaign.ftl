@@ -230,6 +230,7 @@ ce-not-friendly-base = See ei ole oma baas
 ce-too-many-points = Liiga palju marsruudipunkte
 ce-not-planning = Seda missiooni ei planeerita
 ce-route-locked = Marsruut on lukus, kuni missiooni lendatakse
+ce-not-plan-lead = Relvastust saab jagada ainult missiooni planeerija
 ce-resupply-requested = Täiendus on juba tellitud
 ce-resupply-on-way = Täiendushelikopter on teel
 ce-no-supply-airfield = Pole oma lennuvälja, kust seda lennata

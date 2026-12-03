@@ -230,6 +230,7 @@ ce-not-friendly-base = Keine eigene Basis
 ce-too-many-points = Zu viele Routenpunkte
 ce-not-planning = Sie planen diese Mission nicht
 ce-route-locked = Die Route ist gesperrt, solange die Mission geflogen wird
+ce-not-plan-lead = Nur der Planer der Mission kann die Bewaffnung teilen
 ce-resupply-requested = Nachschub bereits angefordert
 ce-resupply-on-way = Ein Nachschubhubschrauber ist unterwegs
 ce-no-supply-airfield = Kein eigener Flugplatz, von dem aus er fliegen kann

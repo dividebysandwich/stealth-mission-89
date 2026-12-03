@@ -230,6 +230,7 @@ ce-not-friendly-base = Ni zavezniška baza
 ce-too-many-points = Preveč točk poti
 ce-not-planning = Te misije ne načrtujete
 ce-route-locked = Pot je zaklenjena, dokler misija poteka
+ce-not-plan-lead = Oborožitev lahko deli samo načrtovalec misije
 ce-resupply-requested = Oskrba je že zahtevana
 ce-resupply-on-way = Oskrbovalni helikopter je na poti
 ce-no-supply-airfield = Ni zavezniškega letališča, s katerega bi letel

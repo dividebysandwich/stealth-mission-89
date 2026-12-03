@@ -230,6 +230,7 @@ ce-not-friendly-base = Tai ne draugiška bazė
 ce-too-many-points = Per daug maršruto taškų
 ce-not-planning = Ši misija neplanuojama
 ce-route-locked = Maršrutas užrakintas, kol misija skrendama
+ce-not-plan-lead = Ginkluote dalytis gali tik misijos planuotojas
 ce-resupply-requested = Papildymas jau užsakytas
 ce-resupply-on-way = Papildymo sraigtasparnis jau skrenda
 ce-no-supply-airfield = Nėra draugiško aerodromo, iš kurio galima skristi

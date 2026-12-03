@@ -899,9 +899,25 @@ pub struct MissionPlan {
     pub base: ObjectId,
     /// Empty: the mission's own route from the base.
     pub route: Vec<RoutePoint>,
-    /// In the briefing.
+    /// In the briefing (the first: the plan's planner).
     pub crew: Vec<PlayerId>,
     pub flying: Vec<PlayerId>,
+    /// The flight's loadout as its planner last shared it (`Command::ShareLoadout`): the
+    /// briefings of the others on the plan take it over.
+    #[serde(default)]
+    pub loadout: Option<SharedLoadout>,
+}
+
+/// An aircraft and its stores, shared by a plan's planner with the rest of its crew.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedLoadout {
+    pub aircraft: Aircraft,
+    /// The real F-117A's loadout (an F-117A only).
+    pub realistic: bool,
+    /// The weapon type on each hardpoint (None: empty).
+    pub stores: Vec<Option<u8>>,
+    /// Counts the shares: a briefing takes each one over once.
+    pub serial: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 84;
+pub const PROTOCOL: u16 = 85;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -98,6 +98,13 @@ pub enum ToServer {
         offer: u32,
         base: u16,
         route: Vec<RoutePoint>,
+    },
+    /// Share the planner's aircraft and stores with the others on his plan.
+    ShareLoadout {
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
     },
     /// End the sortie (the simulation's outcome codes: 0 landed, 1 crashed, 7 aborted).
     EndSortie {
@@ -493,6 +500,13 @@ mod tests {
             route: vec![RoutePoint { x: 1, y: -2, kind: stealth_campaign::RouteKind::Land }],
         };
         assert_eq!(decode::<ToServer>(&encode(&plan)), Some(plan));
+        let share = ToServer::ShareLoadout {
+            offer: 3,
+            aircraft: stealth_campaign::Aircraft::F16,
+            realistic: false,
+            stores: vec![Some(2), None, Some(9)],
+        };
+        assert_eq!(decode::<ToServer>(&encode(&share)), Some(share));
         let chat = ToServer::Chat { text: "Wheels up".into() };
         assert_eq!(decode::<ToServer>(&encode(&chat)), Some(chat));
         let big = ToClient::Error(stealth_i18n::Text::raw("x".repeat(5000)));

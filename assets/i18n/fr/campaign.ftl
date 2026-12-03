@@ -229,6 +229,7 @@ ce-not-friendly-base = Ce n'est pas une base amie
 ce-too-many-points = Trop de points de route
 ce-not-planning = Vous ne planifiez pas cette mission
 ce-route-locked = La route est verrouillée pendant le vol de la mission
+ce-not-plan-lead = Seul le planificateur de la mission peut partager l'armement
 ce-resupply-requested = Ravitaillement déjà demandé
 ce-resupply-on-way = Un hélicoptère de ravitaillement est en route
 ce-no-supply-airfield = Aucun aérodrome ami d'où le faire partir

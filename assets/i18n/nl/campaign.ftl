@@ -230,6 +230,7 @@ ce-not-friendly-base = Geen bevriende basis
 ce-too-many-points = Te veel routepunten
 ce-not-planning = Je plant die missie niet
 ce-route-locked = De route is vergrendeld terwijl de missie wordt gevlogen
+ce-not-plan-lead = Alleen de planner van de missie kan de bewapening delen
 ce-resupply-requested = Bevoorrading is al aangevraagd
 ce-resupply-on-way = Een bevoorradingshelikopter is onderweg
 ce-no-supply-airfield = Geen bevriend vliegveld om vanaf te vliegen

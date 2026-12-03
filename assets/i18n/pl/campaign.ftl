@@ -230,6 +230,7 @@ ce-not-friendly-base = To nie jest sojusznicza baza
 ce-too-many-points = Za dużo punktów trasy
 ce-not-planning = Ta misja nie jest planowana
 ce-route-locked = Trasa jest zablokowana podczas wykonywania misji
+ce-not-plan-lead = Tylko planista misji może udostępnić uzbrojenie
 ce-resupply-requested = Zaopatrzenie już zamówione
 ce-resupply-on-way = Śmigłowiec z zaopatrzeniem jest w drodze
 ce-no-supply-airfield = Brak sojuszniczego lotniska, z którego można wystartować

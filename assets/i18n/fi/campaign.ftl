@@ -230,6 +230,7 @@ ce-not-friendly-base = Ei oma tukikohta
 ce-too-many-points = Liian monta reittipistettä
 ce-not-planning = Tätä tehtävää ei suunnitella
 ce-route-locked = Reitti on lukittu tehtävän lennon ajaksi
+ce-not-plan-lead = Vain tehtävän suunnittelija voi jakaa aseistuksen
 ce-resupply-requested = Täydennystä on jo pyydetty
 ce-resupply-on-way = Täydennyshelikopteri on matkalla
 ce-no-supply-airfield = Ei omaa lentokenttää, josta lentää

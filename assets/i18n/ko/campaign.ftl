@@ -230,6 +230,7 @@ ce-not-friendly-base = 아군 기지가 아닙니다
 ce-too-many-points = 경로 점이 너무 많습니다
 ce-not-planning = 해당 임무를 계획 중이 아닙니다
 ce-route-locked = 임무 수행 중에는 경로가 고정됩니다
+ce-not-plan-lead = 무장은 임무 계획자만 공유할 수 있습니다
 ce-resupply-requested = 보급이 이미 요청되었습니다
 ce-resupply-on-way = 보급 헬기가 이동 중입니다
 ce-no-supply-airfield = 출발할 아군 비행장이 없습니다

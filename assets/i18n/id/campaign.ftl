@@ -230,6 +230,7 @@ ce-not-friendly-base = Bukan pangkalan kawan
 ce-too-many-points = Terlalu banyak titik rute
 ce-not-planning = Tidak sedang merencanakan misi itu
 ce-route-locked = Rute terkunci selama misi diterbangkan
+ce-not-plan-lead = Hanya perencana misi yang dapat membagikan persenjataan
 ce-resupply-requested = Pasokan ulang sudah diminta
 ce-resupply-on-way = Helikopter pasokan sedang dalam perjalanan
 ce-no-supply-airfield = Tidak ada pangkalan udara kawan untuk memberangkatkannya

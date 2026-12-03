@@ -230,6 +230,7 @@ ce-not-friendly-base = 友軍の基地ではありません
 ce-too-many-points = ルートポイントが多すぎます
 ce-not-planning = その任務は計画中ではありません
 ce-route-locked = 任務の飛行中はルートがロックされます
+ce-not-plan-lead = 兵装を共有できるのは任務の立案者だけです
 ce-resupply-requested = 補給はすでに要請されています
 ce-resupply-on-way = 補給ヘリコプターが向かっています
 ce-no-supply-airfield = 出撃できる友軍の飛行場がありません

@@ -230,6 +230,7 @@ ce-not-friendly-base = Nav draudzīga bāze
 ce-too-many-points = Pārāk daudz maršruta punktu
 ce-not-planning = Šī misija netiek plānota
 ce-route-locked = Maršruts ir slēgts, kamēr misija tiek lidota
+ce-not-plan-lead = Bruņojumu var kopīgot tikai misijas plānotājs
 ce-resupply-requested = Papildinājums jau pieprasīts
 ce-resupply-on-way = Papildinājuma helikopters ir ceļā
 ce-no-supply-airfield = Nav draudzīga lidlauka, no kura lidot

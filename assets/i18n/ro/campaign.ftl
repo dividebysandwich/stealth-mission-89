@@ -230,6 +230,7 @@ ce-not-friendly-base = Nu este o bază prietenă
 ce-too-many-points = Prea multe puncte de rută
 ce-not-planning = Misiunea nu este planificată de dumneavoastră
 ce-route-locked = Ruta este blocată cât timp misiunea este zburată
+ce-not-plan-lead = Doar planificatorul misiunii poate partaja armamentul
 ce-resupply-requested = Reaprovizionarea a fost deja cerută
 ce-resupply-on-way = Un elicopter de reaprovizionare este în drum
 ce-no-supply-airfield = Niciun aerodrom prieten de unde să se zboare

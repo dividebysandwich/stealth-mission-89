@@ -9,6 +9,9 @@ use stealth_i18n::{Text, text};
 
 /// The AC-130 takes a mission only with its target this far (map units) from every live enemy
 /// SAM site: out of their immediate reach, where it can orbit.
+/// The most hardpoints a shared loadout has.
+const MAX_SHARED_STORES: usize = 32;
+
 pub const GUNSHIP_SAM_CLEARANCE: i32 = 25 * 64;
 
 impl CampaignState {
@@ -109,6 +112,7 @@ impl CampaignState {
                 route: Vec::new(),
                 crew: Vec::new(),
                 flying: vec![player],
+                loadout: None,
             }),
         }
         ev.extend([CampaignEvent::SortieStarted { player, sortie }, self.plans_changed()]);
@@ -159,6 +163,7 @@ impl CampaignState {
                 route: Vec::new(),
                 crew: Vec::new(),
                 flying: vec![player],
+                loadout: None,
             }),
         }
         Ok(vec![CampaignEvent::SortieRetasked { player, sortie }, self.plans_changed()])
@@ -353,6 +358,7 @@ impl CampaignState {
                     route: Vec::new(),
                     crew: vec![player],
                     flying: Vec::new(),
+                    loadout: None,
                 }),
             }
         }
@@ -389,6 +395,35 @@ impl CampaignState {
         } else {
             p.route = route;
         }
+        Ok(vec![self.plans_changed()])
+    }
+
+    /// The planner of a plan (the first of its crew) shares his aircraft and stores with the
+    /// others on it: their briefings take them over.
+    pub(crate) fn share_loadout(
+        &mut self,
+        player: PlayerId,
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    ) -> Result<Vec<CampaignEvent>, Text> {
+        if stores.len() > MAX_SHARED_STORES {
+            return Err(text!("ce-not-plan-lead"));
+        }
+        let Some(p) = self.plans.iter_mut().find(|p| p.offer == offer) else {
+            return Err(text!("ce-off-board"));
+        };
+        if p.crew.first() != Some(&player) {
+            return Err(text!("ce-not-plan-lead"));
+        }
+        let serial = p.loadout.as_ref().map_or(0, |l| l.serial).wrapping_add(1);
+        p.loadout = Some(SharedLoadout {
+            aircraft,
+            realistic: realistic && aircraft == Aircraft::F117,
+            stores,
+            serial,
+        });
         Ok(vec![self.plans_changed()])
     }
 
