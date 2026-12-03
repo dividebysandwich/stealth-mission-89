@@ -212,7 +212,7 @@ fn add_gl_vr(app: &mut App, plugins: bevy::app::PluginGroupBuilder, fovea: Strin
     .add_plugins((glvr::GlVrPlugin(fovea), vr_menu::VrMenuPlugin));
 }
 
-#[cfg(not(all(feature = "glvr", target_os = "linux")))]
+#[cfg(all(feature = "xr", not(all(feature = "glvr", target_os = "linux"))))]
 fn add_gl_vr(app: &mut App, plugins: bevy::app::PluginGroupBuilder, _: String) {
     app.add_plugins(plugins);
 }

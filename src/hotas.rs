@@ -1320,6 +1320,7 @@ impl Hotas {
 
     /// Counts the stick's or the throttle's moves (past `FLOWN_MOVE`): the VR controllers put
     /// down are put away when it changes (`cockpit3d::park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn flown(&self) -> u32 {
         self.flown
     }

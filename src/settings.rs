@@ -456,6 +456,7 @@ impl Settings {
 
     /// Scale of the VR hand offsets: as the rig's, in the units of the cockpit frame
     /// (`AircraftSpec::cockpit_model_scale`, `cockpit3d::CONSOLE_MODEL_SCALE`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn vr_hand_scale(&self, console: bool) -> f32 {
         let model = if console {
             crate::cockpit3d::CONSOLE_MODEL_SCALE

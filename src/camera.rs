@@ -285,6 +285,7 @@ impl RigOffset {
 
     /// The offset of the hands into the cockpit frame (at a console, the frame of its model,
     /// which sits `VR_CONSOLE_DROP` below the eye).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn hands(&self, settings: &crate::settings::Settings, console: bool) -> Transform {
         use crate::cockpit3d::{CONSOLE_MODEL_SCALE, VR_CONSOLE_DROP};
         let drop = if console { VR_CONSOLE_DROP * CONSOLE_MODEL_SCALE } else { 0.0 };
@@ -334,6 +335,7 @@ pub const TRACKCAM_BACKGROUND_LAYER: usize = 1;
 /// the view's bias): negative picks sharper levels. The headset's eye buffers pick coarser
 /// levels for the same apparent size, so they get more.
 pub const DESKTOP_MIP_BIAS: f32 = -0.5;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const VR_MIP_BIAS: f32 = -1.25;
 
 /// Render layers of model detail levels picked by only one view (`models::LodShown`); levels

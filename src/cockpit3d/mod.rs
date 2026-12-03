@@ -192,6 +192,7 @@ pub struct HandsUpdate;
 pub struct Hands {
     pub hands: [Hand; 2],
     /// `Hotas::flown` when the hands last looked (`park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub flown_seen: u32,
 }
 
@@ -203,7 +204,9 @@ pub const BUTTON_MENU: u8 = 8;
 /// The OpenXR extension with the Steam Frame controller's own interaction profile (its right
 /// hand's menu button is in no other profile), nul-terminated as `openxr::ExtensionSet::other`
 /// holds it, and that profile.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const FRAME_CONTROLLER_EXT: &[u8] = b"XR_VALVE_frame_controller_interaction\0";
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const FRAME_CONTROLLER_PROFILE: &str = "/interaction_profiles/valve/frame_controller";
 /// Thumbstick pushed up / down / left / right.
 pub const BUTTON_STICK_UP: u8 = 16;
@@ -250,12 +253,16 @@ pub struct Hand {
     pub scrolling: bool,
     /// The grip pose in the tracking space while the runtime really tracks it (not a pose it
     /// only extrapolates or pins to the head): set by the VR backends for `park_idle_hands`.
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub tracked: Option<Transform>,
     /// Put down while the HOTAS flies: hidden and its inputs ignored until its grip is
     /// pressed or its trigger pulled (`park_idle_hands`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub parked: bool,
     /// Seconds without input or movement, and the tracked pose it was last still at.
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub idle: f32,
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub rest: Option<Transform>,
 }
 
@@ -270,6 +277,7 @@ impl Hand {
         self.trigger > 0.7 && self.prev_trigger <= 0.7
     }
     /// Parked: hidden, its inputs dropped (but the menu button: recentring, the flight menu).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     fn put_away(&mut self) {
         self.active = false;
         self.aim_raw = None;
@@ -286,12 +294,16 @@ impl Hand {
 
 /// The grip counts as pressed past this, and a held grab lets go below `GRIP_RELEASE`.
 const GRIP_PRESS: f32 = 0.6;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const GRIP_RELEASE: f32 = 0.4;
 
 /// A controller untouched this long (s) is put away when the HOTAS stick or throttle moves.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_IDLE: f32 = 2.0;
 /// Moving more than this from where it lay (m, rad) is using it.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_STILL_M: f32 = 0.02;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 const PARK_STILL_RAD: f32 = 0.1;
 
 /// Puts the controllers the player has put down away when he flies with the HOTAS (the VR
@@ -301,6 +313,7 @@ const PARK_STILL_RAD: f32 = 0.1;
 /// the face (the runtime pins it to the head). A parked hand is hidden and does nothing
 /// until its grip is pressed or its trigger pulled (that press only wakes it). Only in a
 /// cockpit view: the menus' pointers stay.
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub fn park_idle_hands(hands: &mut Hands, flown: u32, dt: f32, cockpit_view: bool) {
     let flew = std::mem::replace(&mut hands.flown_seen, flown) != flown;
     for hand in &mut hands.hands {
@@ -351,6 +364,7 @@ pub fn park_idle_hands(hands: &mut Hands, flown: u32, dt: f32, cockpit_view: boo
 
 /// Sets `Hand::grab` from the hands' grab inputs (the VR backends, after reading the
 /// controllers): held, or toggled by a press (and let go when the grab took nothing).
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub fn update_grabs(hands: &mut Hands, config: &crate::hotas::InputConfig) {
     use crate::hotas::{VrHand, VrInput};
     for (hand, side) in hands.hands.iter_mut().zip([VrHand::Left, VrHand::Right]) {

@@ -68,6 +68,7 @@ pub fn alt_enter(keys: &ButtonInput<KeyCode>) -> bool {
         && keys.any_pressed([KeyCode::Enter, KeyCode::NumpadEnter])
 }
 
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn pressed(keys: &ButtonInput<KeyCode>) -> bool {
     keys.just_pressed(KeyCode::F11)
         || (keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight])
@@ -75,6 +76,7 @@ fn pressed(keys: &ButtonInput<KeyCode>) -> bool {
 }
 
 /// Alt Enter, F11: the other window mode (applied by `apply`).
+#[cfg(not(target_arch = "wasm32"))]
 fn toggle(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<Settings>) {
     if pressed(&keys) {
         settings.fullscreen = !settings.fullscreen;
