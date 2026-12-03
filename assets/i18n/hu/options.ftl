@@ -184,6 +184,9 @@ options-keys-joystick = BILLENTYŰK ÉS JOYSTICK
     .facts =
         A billentyűk, a joystick és a HOTAS tengelyeinek és gombjainak kiosztása
         Mentve a következő repülésekhez
+options-mfd-panels = MFD PANELEK
+    .facts =
+        Saját MFD-k: a pilótafülke kijelzőit mutató monitorok és a gombjaik
 options-section-head-tracking = Fej- és szemkövetés
 options-head-tracking = Fej-/szemkövetés
     .facts =

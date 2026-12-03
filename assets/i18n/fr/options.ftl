@@ -184,6 +184,9 @@ options-keys-joystick = TOUCHES ET JOYSTICK
     .facts =
         Affecter les touches, les axes et les boutons du joystick et du HOTAS
         Enregistré pour les prochains vols
+options-mfd-panels = PANNEAUX MFD
+    .facts =
+        Vos propres MFD : les moniteurs qui affichent les écrans du cockpit, et leurs boutons
 options-section-head-tracking = Suivi de la tête et des yeux
 options-head-tracking = Suivi de la tête et des yeux
     .facts =

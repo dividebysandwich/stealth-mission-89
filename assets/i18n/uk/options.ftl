@@ -184,6 +184,9 @@ options-keys-joystick = КЛАВІШІ ТА ДЖОЙСТИК
     .facts =
         Клавіші карти, осі та кнопки джойстика й HOTAS
         Зберігається для наступних польотів
+options-mfd-panels = ПАНЕЛІ MFD
+    .facts =
+        Ваші власні MFD: монітори з дисплеями кабіни та їхні кнопки
 options-section-head-tracking = Трекінг голови/очей
 options-head-tracking = Трекінг голови/очей
     .facts =

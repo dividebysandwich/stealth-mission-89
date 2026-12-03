@@ -211,6 +211,9 @@ options-keys-joystick = KEYS AND JOYSTICK
     .facts =
         Map keys, joystick and HOTAS axes and buttons
         Saved for the next flights
+options-mfd-panels = MFD PANELS
+    .facts =
+        Your own MFDs: monitors that show the cockpit's displays, and their bezel buttons
 options-section-head-tracking = Head/eye tracking
 options-tracking-mouse = Mouse look while tracking
     .facts =

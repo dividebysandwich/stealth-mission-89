@@ -184,6 +184,9 @@ options-keys-joystick = ΠΛΗΚΤΡΑ ΚΑΙ JOYSTICK
     .facts =
         Πλήκτρα χάρτη, άξονες και κουμπιά joystick και HOTAS
         Αποθηκεύονται για τις επόμενες πτήσεις
+options-mfd-panels = ΠΑΝΕΛ MFD
+    .facts =
+        Τα δικά σας MFD: οθόνες με τις οθόνες του πιλοτηρίου και τα κουμπιά τους
 options-section-head-tracking = Παρακολούθηση κεφαλιού/ματιών
 options-head-tracking = Παρακολούθηση κεφαλιού/ματιών
     .facts =

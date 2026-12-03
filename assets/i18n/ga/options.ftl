@@ -184,6 +184,9 @@ options-keys-joystick = EOCHRACHA AGUS JOYSTICK
     .facts =
         Eochracha, aiseanna agus cnaipí an joystick agus an HOTAS a cheangal
         Sábháilte do na heitiltí seo chugainn
+options-mfd-panels = PAINÉIL MFD
+    .facts =
+        Do MFDanna féin: monatóirí a thaispeánann taispeáintí an chábáin, agus a gcnaipí
 options-section-head-tracking = Rianú cinn agus súl
 options-head-tracking = Rianú cinn agus súl
     .facts =

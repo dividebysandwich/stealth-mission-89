@@ -184,6 +184,9 @@ options-keys-joystick = TASTEN UND JOYSTICK
     .facts =
         Tasten, Joystick- und HOTAS-Achsen und -Knöpfe belegen
         Für die nächsten Flüge gespeichert
+options-mfd-panels = MFD-PANELS
+    .facts =
+        Eigene MFDs: Monitore, die die Displays des Cockpits zeigen, und ihre Randtasten
 options-section-head-tracking = Kopf-/Augen-Tracking
 options-head-tracking = Kopf-/Augen-Tracking
     .facts =

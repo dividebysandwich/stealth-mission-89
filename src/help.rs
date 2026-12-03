@@ -170,6 +170,7 @@ Testing and screenshots
                                start with that screen or window open
   --open-options <tab>         start with OPTIONS open: game, graphics, sound, controls
   --open-input                 start with the input mapping dialog open
+  --open-mfd-panels            start with its MFD PANELS page open
   --open-reference [name]      start with the REFERENCE open, on the unit of that name
   --reference-view <yaw,pitch,zoom>
                                hold its preview at that view (degrees)

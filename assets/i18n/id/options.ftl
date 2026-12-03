@@ -184,6 +184,9 @@ options-keys-joystick = TOMBOL DAN JOYSTICK
     .facts =
         Atur tombol peta, sumbu dan tombol joystick serta HOTAS
         Disimpan untuk penerbangan berikutnya
+options-mfd-panels = PANEL MFD
+    .facts =
+        MFD Anda sendiri: monitor yang menampilkan layar kokpit, dan tombolnya
 options-section-head-tracking = Pelacakan kepala/mata
 options-head-tracking = Pelacakan Kepala/Mata
     .facts =

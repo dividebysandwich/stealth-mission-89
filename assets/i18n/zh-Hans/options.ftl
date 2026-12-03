@@ -184,6 +184,9 @@ options-keys-joystick = 按键和摇杆
     .facts =
         地图按键、摇杆和 HOTAS 的轴与按钮
         保存后用于之后的飞行
+options-mfd-panels = MFD 面板
+    .facts =
+        你自己的 MFD：显示座舱屏幕的显示器及其按钮
 options-section-head-tracking = 头部/眼部追踪
 options-head-tracking = 头部/眼部追踪
     .facts =

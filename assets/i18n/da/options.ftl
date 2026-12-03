@@ -184,6 +184,9 @@ options-keys-joystick = TASTER OG JOYSTICK
     .facts =
         Tildel taster samt joystickets og HOTAS'ens akser og knapper
         Gemmes til de næste flyvninger
+options-mfd-panels = MFD-PANELER
+    .facts =
+        Dine egne MFD'er: skærme der viser cockpittets displays, og deres knapper
 options-section-head-tracking = Hoved- og øjensporing
 options-head-tracking = Hoved- og øjensporing
     .facts =

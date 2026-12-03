@@ -1818,6 +1818,7 @@ fn bindings_ui(
     hotas: Res<crate::hotas::Hotas>,
     keys: Res<ButtonInput<KeyCode>>,
     settings: Res<Settings>,
+    mut panel_screens: crate::mfd_windows::PanelScreens,
 ) -> Result {
     if !menu.bindings {
         return Ok(());
@@ -1830,7 +1831,15 @@ fn bindings_ui(
         ctx.all_styles_mut(crate::menu::apply_terminal_style);
     }
     let config = config.bypass_change_detection();
-    crate::input_dialog::show(ctx, &mut dialog, config, &hotas, &keys, settings.vr);
+    crate::input_dialog::show(
+        ctx,
+        &mut dialog,
+        config,
+        &hotas,
+        &keys,
+        settings.vr,
+        &mut panel_screens,
+    );
     Ok(())
 }
 

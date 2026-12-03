@@ -184,6 +184,9 @@ options-keys-joystick = TASTI U JOYSTICK
     .facts =
         Tasti tal-mappa, joystick u assi u buttuni tal-HOTAS
         Maħżuna għat-titjiriet li jmiss
+options-mfd-panels = PANNELLI MFD
+    .facts =
+        L-MFDs tiegħek stess: monitors li juru l-iskrins tal-cockpit, u l-buttuni tagħhom
 options-section-head-tracking = Traċċar tar-ras u tal-għajnejn
 options-head-tracking = Traċċar tar-Ras u tal-Għajnejn
     .facts =

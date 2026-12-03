@@ -1982,7 +1982,11 @@ pub(crate) fn menu_ui(
     mut settings: ResMut<crate::settings::Settings>,
     mut next: ResMut<NextState<AppState>>,
     mut exit: MessageWriter<AppExit>,
-    (vr, head): (Res<VrAvailable>, Res<crate::headtrack::HeadTrack>),
+    (vr, head, mut panel_screens): (
+        Res<VrAvailable>,
+        Res<crate::headtrack::HeadTrack>,
+        crate::mfd_windows::PanelScreens,
+    ),
     mut dialog: ResMut<crate::input_dialog::InputDialog>,
     mut input_config: ResMut<crate::hotas::InputConfig>,
     hotas: Res<crate::hotas::Hotas>,
@@ -2444,6 +2448,7 @@ pub(crate) fn menu_ui(
         &hotas,
         &keys,
         settings.vr,
+        &mut panel_screens,
     );
     crate::planner::planner_ui(ctx, &mut planner, &mut state, settings.aircraft);
     let aircraft = settings.aircraft;

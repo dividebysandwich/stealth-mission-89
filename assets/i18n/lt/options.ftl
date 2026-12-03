@@ -184,6 +184,9 @@ options-keys-joystick = KLAVIŠAI IR JOYSTICK
     .facts =
         Žemėlapio klavišai, joystick ir HOTAS ašys bei mygtukai
         Išsaugoma kitiems skrydžiams
+options-mfd-panels = MFD PANELĖS
+    .facts =
+        Jūsų pačių MFD: monitoriai su kabinos ekranais ir jų mygtukai
 options-section-head-tracking = Galvos / akių sekimas
 options-head-tracking = Galvos / akių sekimas
     .facts =

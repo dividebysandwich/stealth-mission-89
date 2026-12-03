@@ -184,6 +184,9 @@ options-keys-joystick = TAUSTIŅI UN JOYSTICK
     .facts =
         Piesaistīt taustiņus, joystick un HOTAS asis un pogas
         Saglabāts nākamajiem lidojumiem
+options-mfd-panels = MFD PANEĻI
+    .facts =
+        Jūsu pašu MFD: monitori ar kabīnes displejiem un to pogas
 options-section-head-tracking = Galvas un acu izsekošana
 options-head-tracking = Galvas un acu izsekošana
     .facts =

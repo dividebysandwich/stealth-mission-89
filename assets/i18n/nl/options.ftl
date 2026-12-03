@@ -184,6 +184,9 @@ options-keys-joystick = TOETSEN EN JOYSTICK
     .facts =
         Toetsen, joystick- en HOTAS-assen en -knoppen toewijzen
         Bewaard voor de volgende vluchten
+options-mfd-panels = MFD-PANELEN
+    .facts =
+        Uw eigen MFD's: monitors die de cockpitschermen tonen, en hun knoppen
 options-section-head-tracking = Hoofd-/oogtracking
 options-head-tracking = Hoofd-/oogtracking
     .facts =

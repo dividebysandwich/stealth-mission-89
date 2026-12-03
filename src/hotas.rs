@@ -1640,6 +1640,19 @@ pub fn action_name(a: Action) -> String {
 mod tests {
     use super::*;
 
+    /// An MFD panel's bezel buttons are saved and read back, one input each.
+    #[test]
+    fn panel_buttons_round_trip() {
+        let mut c = InputConfig::default();
+        let source = Source::Button(0x10126);
+        c.bind_button(ButtonTarget::Osb(1, 7), "Panel".into(), source);
+        c.bind_button(ButtonTarget::Osb(2, 7), "Panel".into(), source);
+        assert_eq!(c.button(ButtonTarget::Osb(1, 7)), None, "the input moved to MFD3's button");
+        let back: InputConfig = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.button(ButtonTarget::Osb(2, 7)).map(|m| m.source), Some(source));
+        assert_eq!(target_name(ButtonTarget::Osb(2, 7)), "MFD3 OSB 7");
+    }
+
     #[test]
     fn browser_gamepad_names() {
         let chrome = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";

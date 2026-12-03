@@ -184,6 +184,9 @@ options-keys-joystick = キーとジョイスティック
     .facts =
         マップのキー、ジョイスティックと HOTAS の軸とボタン
         次回以降の飛行に保存されます
+options-mfd-panels = MFDパネル
+    .facts =
+        自分のMFD：コクピットの画面を表示するモニターとそのボタン
 options-section-head-tracking = ヘッド/アイトラッキング
 options-head-tracking = ヘッド/アイトラッキング
     .facts =

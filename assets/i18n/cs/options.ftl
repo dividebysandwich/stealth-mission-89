@@ -184,6 +184,9 @@ options-keys-joystick = KLÁVESY A JOYSTICK
     .facts =
         Klávesy mapy, osy a tlačítka joysticku a HOTAS
         Uloženo pro další lety
+options-mfd-panels = PANELY MFD
+    .facts =
+        Vaše vlastní MFD: monitory zobrazující displeje kokpitu a jejich tlačítka
 options-section-head-tracking = Sledování hlavy / očí
 options-head-tracking = Sledování hlavy / očí
     .facts =

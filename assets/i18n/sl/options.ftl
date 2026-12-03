@@ -184,6 +184,9 @@ options-keys-joystick = TIPKE IN JOYSTICK
     .facts =
         Tipke zemljevida, osi in gumbi joysticka in HOTAS
         Shranjeno za naslednje lete
+options-mfd-panels = PLOŠČE MFD
+    .facts =
+        Vaši lastni MFD-ji: monitorji, ki kažejo zaslone kokpita, in njihovi gumbi
 options-section-head-tracking = Sledenje glavi/očem
 options-head-tracking = Sledenje glavi/očem
     .facts =

@@ -17,9 +17,6 @@ use crate::cockpit3d::physical::{ExternalScreens, SLOTS};
 
 const FILE: &str = "mfd_displays.json";
 
-/// How long IDENTIFY shows a panel's number (seconds).
-const IDENTIFY_S: f32 = 3.0;
-
 /// One panel's screen.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(default)]
@@ -82,9 +79,20 @@ fn parse_arg(v: &str) -> Option<(usize, SlotDisplay)> {
     })
 }
 
-/// IDENTIFY pressed in the dialog: the panel's number shown big on its screen for a while.
+/// What the MFD PANELS page of the bindings dialog shows and changes (`input_dialog::panels`):
+/// the screens' choices and the monitors to pick from (None and empty where there are no
+/// panel screens: VR, the browser).
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct PanelScreens<'w, 's> {
+    pub displays: Option<ResMut<'w, MfdDisplays>>,
+    pub numbers: Option<ResMut<'w, ShowNumbers>>,
+    pub monitors: Query<'w, 's, &'static Monitor>,
+}
+
+/// The MFD PANELS page is open (set by it each frame it is drawn): each panel's screen shows
+/// its number big, turned with the picture, so the player sees which is which.
 #[derive(Resource, Default)]
-pub struct Identify(pub [f32; SLOTS]);
+pub struct ShowNumbers(pub bool);
 
 /// A monitor's name as the choices keep it (winit's; an unnamed one by its place).
 pub fn monitor_name(m: &Monitor) -> String {
@@ -96,7 +104,7 @@ pub struct MfdWindowsPlugin;
 impl Plugin for MfdWindowsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(MfdDisplays::load())
-            .init_resource::<Identify>()
+            .init_resource::<ShowNumbers>()
             .add_systems(Update, (manage, show).chain());
     }
 }
@@ -198,16 +206,23 @@ fn manage(
             Picture,
             PanelPart(k),
         ));
-        commands.spawn((
-            Text2d::new(format!("MFD{}", k + 1)),
-            TextFont::from_font_size(160.0),
-            TextColor(Color::srgb(0.2, 1.0, 0.3)),
-            Transform::from_xyz(0.0, 0.0, 2.0),
-            Visibility::Hidden,
-            layer,
-            Label,
-            PanelPart(k),
-        ));
+        // The number over a dark plate (over the picture too).
+        commands
+            .spawn((
+                Sprite::from_color(Color::srgba(0.0, 0.0, 0.0, 0.8), Vec2::new(620.0, 240.0)),
+                Transform::from_xyz(0.0, 0.0, 2.0),
+                Visibility::Hidden,
+                layer.clone(),
+                Label,
+                PanelPart(k),
+            ))
+            .with_child((
+                Text2d::new(format!("MFD{}", k + 1)),
+                TextFont::from_font_size(160.0),
+                TextColor(Color::srgb(0.2, 1.0, 0.3)),
+                Transform::from_xyz(0.0, 0.0, 0.1),
+                layer,
+            ));
     }
     let open: [bool; SLOTS] = std::array::from_fn(|k| opened[k].is_some());
     if ext.open != open {
@@ -229,22 +244,19 @@ fn fit(size: Vec2, win: Vec2, rotation: u16, stretch: bool) -> Vec2 {
 /// Shows each panel's display (and the pod's picture under it) in its window.
 #[allow(clippy::type_complexity)]
 fn show(
-    time: Res<Time<Real>>,
     displays: Res<MfdDisplays>,
     ext: Res<ExternalScreens>,
     pod_image: Option<Res<crate::trackcam::TrackCamImage>>,
-    mut identify: ResMut<Identify>,
+    mut numbers: ResMut<ShowNumbers>,
     windows: Query<(&Window, &PanelWindow)>,
     mut pictures: Query<
         (&PanelPart, &mut Sprite, &mut Transform, &mut Visibility, Has<Pod>),
-        Or<(With<Picture>, With<Pod>)>,
+        (Or<(With<Picture>, With<Pod>)>, Without<Label>),
     >,
-    mut labels: Query<(&PanelPart, &mut Visibility), (With<Label>, Without<Sprite>)>,
+    mut labels: Query<(&PanelPart, &mut Transform, &mut Visibility), With<Label>>,
 ) {
-    let dt = time.delta_secs();
-    for t in &mut identify.0 {
-        *t = (*t - dt).max(0.0);
-    }
+    // Until the page draws again.
+    let shown = std::mem::take(&mut numbers.0);
     for (part, mut sprite, mut tf, mut vis, pod) in &mut pictures {
         let k = part.0;
         let Some((window, _)) = windows.iter().find(|(_, w)| w.0 == k) else { continue };
@@ -276,15 +288,13 @@ fn show(
             tf.rotation = turn;
         }
     }
-    for (part, mut vis) in &mut labels {
-        let shown = identify.0[part.0] > 0.0;
+    for (part, mut tf, mut vis) in &mut labels {
         vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+        let turn = Quat::from_rotation_z(-(displays.slots[part.0].rotation as f32).to_radians());
+        if tf.rotation != turn {
+            tf.rotation = turn;
+        }
     }
-}
-
-/// Shows the panel's number on its screen (IDENTIFY).
-pub fn identify(identify: &mut Identify, k: usize) {
-    identify.0[k] = IDENTIFY_S;
 }
 
 #[cfg(test)]

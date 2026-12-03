@@ -184,6 +184,9 @@ options-keys-joystick = 키와 조이스틱
     .facts =
         지도 키, 조이스틱과 HOTAS의 축 및 버튼
         다음 비행을 위해 저장됩니다
+options-mfd-panels = MFD 패널
+    .facts =
+        자신의 MFD: 조종석 화면을 보여 주는 모니터와 그 버튼
 options-section-head-tracking = 헤드/아이 트래킹
 options-head-tracking = 헤드/아이 트래킹
     .facts =

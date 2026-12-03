@@ -184,6 +184,9 @@ options-keys-joystick = TANGENTER OCH JOYSTICK
     .facts =
         Koppla tangenter, joystick- och HOTAS-axlar och knappar
         Sparas till nästa flygningar
+options-mfd-panels = MFD-PANELER
+    .facts =
+        Dina egna MFD:er: skärmar som visar cockpitens displayer, och deras knappar
 options-section-head-tracking = Huvud-/ögonspårning
 options-head-tracking = Huvud-/ögonspårning
     .facts =

@@ -184,6 +184,9 @@ options-keys-joystick = TASTE ȘI JOYSTICK
     .facts =
         Taste pentru hartă, axe și butoane de joystick și HOTAS
         Salvate pentru zborurile următoare
+options-mfd-panels = PANOURI MFD
+    .facts =
+        MFD-urile proprii: monitoare care arată afișajele cockpitului și butoanele lor
 options-section-head-tracking = Urmărirea capului/ochilor
 options-head-tracking = Urmărirea capului/ochilor
     .facts =

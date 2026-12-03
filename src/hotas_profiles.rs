@@ -122,6 +122,27 @@ impl Platform {
         }
     }
 
+    /// The 1-based number of a button's raw source (`source`'s `In::B` back), None for an axis
+    /// or a code outside the joystick buttons.
+    pub fn number(self, s: Source) -> Option<u16> {
+        let Source::Button(c) = s else { return None };
+        match self {
+            Platform::Linux if c & !0xffff == EV_KEY => {
+                let code = c & 0xffff;
+                let i = match code {
+                    _ if (BTN_JOYSTICK..BTN_JOYSTICK + 16).contains(&code) => code - BTN_JOYSTICK,
+                    _ if (BTN_TRIGGER_HAPPY..=BTN_TRIGGER_HAPPY40).contains(&code) => {
+                        16 + code - BTN_TRIGGER_HAPPY
+                    }
+                    _ => return None,
+                };
+                u16::try_from(i + 1).ok()
+            }
+            Platform::Windows if c >> 16 == 0 => u16::try_from(c + 1).ok(),
+            _ => None,
+        }
+    }
+
     /// The raw source of a button or hat direction.
     pub fn source(self, input: In) -> Option<Source> {
         match (self, input) {
@@ -1017,6 +1038,14 @@ mod tests {
         assert_eq!(l.source(B(17)), Some(Source::Button(0x102c0)));
         assert_eq!(l.source(B(56)), Some(Source::Button(0x102e7)));
         assert_eq!(l.source(B(57)), None);
+        // And back: every button's number from its code.
+        for n in 1..=56 {
+            assert_eq!(l.number(l.source(B(n)).unwrap()), Some(n));
+            let w = Platform::Windows;
+            assert_eq!(w.number(w.source(B(n)).unwrap()), Some(n));
+        }
+        assert_eq!(l.number(Source::Button(0x10130)), None);
+        assert_eq!(l.number(Source::AxisPositive(0x30011)), None);
         assert_eq!(l.source(Hat(0, Up)), Some(Source::AxisNegative(0x30011)));
         assert_eq!(l.source(Hat(1, Right)), Some(Source::AxisPositive(0x30012)));
     }

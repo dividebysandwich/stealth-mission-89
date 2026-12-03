@@ -853,6 +853,19 @@ fn control_options(
     .clicked()
     {
         dialog.open = true;
+        dialog.panels = false;
+    }
+    // The player's own MFD panels: their screens and bezel buttons.
+    if facts(
+        ui.add(
+            big_button(t!("options-mfd-panels")).icon(icon::KEYS).min_size(egui::vec2(300.0, 44.0)),
+        ),
+        t_lines!("options-mfd-panels.facts"),
+    )
+    .clicked()
+    {
+        dialog.open = true;
+        dialog.panels = true;
     }
     // The browser build hears no tracking program.
     if cfg!(target_arch = "wasm32") {
