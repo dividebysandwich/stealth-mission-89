@@ -30,13 +30,29 @@ pub struct SlotDisplay {
     pub stretch: bool,
     /// 0.1..1.
     pub brightness: f32,
+    /// The picture moved right and up, as the screen is seen (turned), by these fractions of
+    /// its width and height (-0.5..0.5), and sized by `scale` (0.5..1.5): fitted to the part of
+    /// the screen a panel's cover leaves visible (a Winwing MFD-1's).
+    pub offset: [f32; 2],
+    pub scale: f32,
 }
 
 impl Default for SlotDisplay {
     fn default() -> Self {
-        Self { monitor: None, rotation: 0, stretch: false, brightness: 1.0 }
+        Self {
+            monitor: None,
+            rotation: 0,
+            stretch: false,
+            brightness: 1.0,
+            offset: [0.0, 0.0],
+            scale: 1.0,
+        }
     }
 }
+
+/// The ranges of `SlotDisplay::offset` and `scale`.
+pub const OFFSET_RANGE: std::ops::RangeInclusive<f32> = -0.5..=0.5;
+pub const SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.5..=1.5;
 
 /// The screens of MFD1..MFD4.
 #[derive(Resource, Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -230,15 +246,39 @@ fn manage(
     }
 }
 
+/// The window as the picture sees it, turned with it.
+fn room(win: Vec2, rotation: u16) -> Vec2 {
+    if rotation % 180 == 90 { Vec2::new(win.y, win.x) } else { win }
+}
+
+/// How a panel's picture (and its number) is turned and where its centre is in the window:
+/// the offset is along the turned screen's own right and up.
+fn placement(d: &SlotDisplay, win: Vec2) -> (Quat, Vec2) {
+    let turn = Quat::from_rotation_z(-(d.rotation as f32).to_radians());
+    let offset = Vec2::from(d.offset).clamp(Vec2::splat(-0.5), Vec2::splat(0.5));
+    let at = turn * (offset * room(win, d.rotation)).extend(0.0);
+    (turn, at.truncate())
+}
+
 /// The size and turn of a picture `size` (texels) in a window `win` (logical pixels): the
 /// sprite's size before it is turned.
 fn fit(size: Vec2, win: Vec2, rotation: u16, stretch: bool) -> Vec2 {
-    // The window as the picture sees it, turned with it.
-    let room = if rotation % 180 == 90 { Vec2::new(win.y, win.x) } else { win };
+    let room = room(win, rotation);
     if stretch || size.x <= 0.0 || size.y <= 0.0 {
         return room;
     }
     size * (room.x / size.x).min(room.y / size.y)
+}
+
+/// Turns and moves a picture's transform (its depth kept).
+fn place(tf: &mut Transform, (turn, at): (Quat, Vec2)) {
+    if tf.rotation != turn {
+        tf.rotation = turn;
+    }
+    let at = at.extend(tf.translation.z);
+    if tf.translation != at {
+        tf.translation = at;
+    }
 }
 
 /// Shows each panel's display (and the pod's picture under it) in its window.
@@ -274,7 +314,8 @@ fn show(
         if sprite.image != image {
             sprite.image = image;
         }
-        let size = fit(ext.size[k].as_vec2(), window.size(), d.rotation, d.stretch);
+        let scale = d.scale.clamp(*SCALE_RANGE.start(), *SCALE_RANGE.end());
+        let size = fit(ext.size[k].as_vec2(), window.size(), d.rotation, d.stretch) * scale;
         if sprite.custom_size != Some(size) {
             sprite.custom_size = Some(size);
         }
@@ -283,17 +324,12 @@ fn show(
         if sprite.color != colour {
             sprite.color = colour;
         }
-        let turn = Quat::from_rotation_z(-(d.rotation as f32).to_radians());
-        if tf.rotation != turn {
-            tf.rotation = turn;
-        }
+        place(&mut tf, placement(d, window.size()));
     }
     for (part, mut tf, mut vis) in &mut labels {
         vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
-        let turn = Quat::from_rotation_z(-(displays.slots[part.0].rotation as f32).to_radians());
-        if tf.rotation != turn {
-            tf.rotation = turn;
-        }
+        let Some((window, _)) = windows.iter().find(|(_, w)| w.0 == part.0) else { continue };
+        place(&mut tf, placement(&displays.slots[part.0], window.size()));
     }
 }
 
@@ -322,5 +358,20 @@ mod tests {
         assert_eq!(fit(mfd, win, 90, false), mfd * (768.0 / 462.0));
         assert_eq!(fit(mfd, win, 270, true), Vec2::new(768.0, 1024.0));
         assert_eq!(fit(mfd, win, 180, true), win);
+    }
+
+    /// The offset moves the picture along the screen as it is seen: right on a screen turned
+    /// 90° clockwise is down in the window.
+    #[test]
+    fn offsets_follow_the_turn() {
+        let win = Vec2::new(1024.0, 768.0);
+        let d = |rotation, offset| SlotDisplay { rotation, offset, ..default() };
+        let at = |s: &SlotDisplay| placement(s, win).1;
+        assert!(at(&d(0, [0.1, 0.0])).abs_diff_eq(Vec2::new(102.4, 0.0), 1e-3));
+        assert!(at(&d(0, [0.0, -0.1])).abs_diff_eq(Vec2::new(0.0, -76.8), 1e-3));
+        // Turned 90°: the seen width is the window's height.
+        assert!(at(&d(90, [0.1, 0.0])).abs_diff_eq(Vec2::new(0.0, -76.8), 1e-3));
+        assert!(at(&d(270, [0.1, 0.0])).abs_diff_eq(Vec2::new(0.0, 76.8), 1e-3));
+        assert!(at(&d(180, [0.0, 0.1])).abs_diff_eq(Vec2::new(0.0, -102.4 * 0.75), 1e-3));
     }
 }

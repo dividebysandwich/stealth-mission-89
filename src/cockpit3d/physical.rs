@@ -96,9 +96,23 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
 }
 
 /// `screens` on the panels the player has (`configured`: a screen or a bound bezel button):
-/// without an MFD3 the centre display goes on MFD1 if the cockpit has none there.
+/// - without an MFD3 the centre display goes on MFD1 if the cockpit has none there;
+/// - one panel alone shows a display wherever the cockpit has none in its place: MFD3 the
+///   left one (else the right one) in a cockpit without a centre display, MFD1 or MFD2 the
+///   centre one in a cockpit with only that.
 pub fn resolve(style: PanelStyle, configured: [bool; SLOTS]) -> [Option<Screen>; SLOTS] {
     let mut s = screens(style);
+    let mut on = (0..SLOTS).filter(|&k| configured[k]);
+    if let (Some(k), None) = (on.next(), on.next()) {
+        let own = s[k].or(match k {
+            2 => s[0].or(s[1]),
+            0 | 1 => s[2],
+            _ => None,
+        });
+        let mut alone = [None; SLOTS];
+        alone[k] = own;
+        return alone;
+    }
     if !configured[2] && s[0].is_none() {
         s[0] = s[2].take();
     }
@@ -317,6 +331,22 @@ mod tests {
             [Some(Screen::F14Vdi), None, None, Some(Screen::F14Hsd)]
         );
         assert_eq!(resolve(PanelStyle::F16, [true, true, false, false]), screens(PanelStyle::F16));
+        // One panel alone: MFD3 shows the F-16's left MFD; MFD2 the Tornado's centre display
+        // (and MFD1 the F-14 pilot's VDI); MFD4 alone keeps only what is there.
+        let left = Some(Screen::Mfd(MfdSide::Left));
+        let only = |k: usize| std::array::from_fn(|i| i == k);
+        assert_eq!(resolve(PanelStyle::F16, only(2)), [None, None, left, None]);
+        assert_eq!(resolve(PanelStyle::Tornado, only(1)), [None, tornado, None, None]);
+        assert_eq!(resolve(PanelStyle::Tornado, only(0)), [tornado, None, None, None]);
+        assert_eq!(resolve(PanelStyle::F14, only(0)), [Some(Screen::F14Vdi), None, None, None]);
+        assert_eq!(resolve(PanelStyle::F16, only(3)), [None; 4]);
+        // A panel with a display of its own keeps it.
+        let right = Some(Screen::Mfd(MfdSide::Right));
+        assert_eq!(resolve(PanelStyle::F16, only(1)), [None, right, None, None]);
+        assert_eq!(
+            resolve(PanelStyle::Fa18e, only(2)),
+            [None, None, Some(Screen::Mfd(MfdSide::Third)), None]
+        );
         assert_eq!(
             resolve(PanelStyle::Fa18e, [true, true, false, true]),
             screens(PanelStyle::Fa18e)

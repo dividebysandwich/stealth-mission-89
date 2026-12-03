@@ -5,6 +5,8 @@
 //! button to that one (right click clears it). While the page is open each panel's screen shows
 //! its number (`mfd_windows::ShowNumbers`).
 
+use std::ops::RangeInclusive;
+
 use stealth_i18n::t;
 
 use bevy::prelude::*;
@@ -14,8 +16,8 @@ use super::{Binding, Capture, Found, InputDialog, binding_label};
 use crate::cockpit3d::physical::SLOTS;
 use crate::hotas::{ButtonTarget, Hotas, InputConfig, Source};
 use crate::hotas_profiles::{In, PLATFORM};
-use crate::menu::{AMBER, DIM, GREEN, big_button, icon};
-use crate::mfd_windows::{MfdDisplays, PanelScreens, monitor_name};
+use crate::menu::{AMBER, DIM, GREEN, big_button, icon, icon_text};
+use crate::mfd_windows::{MfdDisplays, OFFSET_RANGE, PanelScreens, SCALE_RANGE, monitor_name};
 
 /// A panel's bezel buttons.
 const OSBS: u8 = 20;
@@ -91,6 +93,7 @@ pub(super) fn page(
     start: &mut Option<Binding>,
 ) {
     ui.label(egui::RichText::new(t!("input-panels-help")).color(DIM));
+    ui.label(egui::RichText::new(t!("input-panels-single")).color(DIM));
     match &dialog.status {
         Some(text) => ui.colored_label(AMBER, text),
         None => ui.label(egui::RichText::new(t!("input-panel-buttons-help")).color(DIM)),
@@ -229,6 +232,34 @@ fn screen_row(
             .suffix("%");
         if ui.add(slider).changed() {
             d.brightness = percent / 100.0;
+            changed = true;
+        }
+    });
+    // Fitting the picture to the part of the screen a panel's cover leaves visible.
+    ui.horizontal(|ui| {
+        ui.spacing_mut().slider_width = 90.0;
+        let mut percent = |ui: &mut egui::Ui, v: &mut f32, range: RangeInclusive<f32>, id| {
+            ui.label(t!(id));
+            let mut p = *v * 100.0;
+            let range = range.start() * 100.0..=range.end() * 100.0;
+            let slider =
+                egui::Slider::new(&mut p, range).step_by(1.0).fixed_decimals(0).suffix("%");
+            if ui.add(slider).on_hover_text(t!("input-panel-fit.facts")).changed() {
+                *v = p / 100.0;
+                changed = true;
+            }
+        };
+        percent(ui, &mut d.offset[0], OFFSET_RANGE, "input-panel-offset-x");
+        percent(ui, &mut d.offset[1], OFFSET_RANGE, "input-panel-offset-y");
+        percent(ui, &mut d.scale, SCALE_RANGE, "input-panel-scale");
+        let moved = d.offset != [0.0, 0.0] || d.scale != 1.0;
+        if ui
+            .add_enabled(moved, egui::Button::new(icon_text(ui, icon::RESET, "")))
+            .on_hover_text(t!("input-panel-fit-reset"))
+            .clicked()
+        {
+            d.offset = [0.0, 0.0];
+            d.scale = 1.0;
             changed = true;
         }
     });
