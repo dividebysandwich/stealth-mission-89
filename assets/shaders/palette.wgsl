@@ -2913,6 +2913,12 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         let r = (length(in.dot_uv.xy) * in.dot_uv.z - 1.0) / (in.dot_uv.z - 1.0);
         let k = clamp(1.0 - r, 0.0, 1.0);
         alpha = select(0.6 * k * k, 1.0, r <= 0.0);
+#ifdef DOT_DEPTH
+        // Its depth is written (an aircraft's, for the water's mirror): not round it.
+        if (alpha < 0.02) {
+            discard;
+        }
+#endif
     }
 #endif
 #ifdef PALETTE_WORLD_LIGHT

@@ -48,6 +48,10 @@ pub const FLAG_OCEAN: u32 = 512;
 /// alpha 0), so they need no drawing order. Their dot batch carries a packed word per lamp
 /// (`dots::glow_word`).
 pub const FLAG_GLOW: u32 = 1024;
+/// With `FLAG_DOT`: an aircraft's lights and spotting dot while the water mirrors the picture
+/// (`water_ssr::active`): their depth written, so the mirror sees them in front of the sky
+/// (else, drawn without, they show in the water where the sky beyond them would).
+pub const FLAG_DOT_DEPTH: u32 = 2048;
 /// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
 /// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;
@@ -291,6 +295,7 @@ pub struct PaletteKey {
     kind: u8,
     lit: u8,
     fx: u16,
+    depth: bool,
 }
 
 const KIND_OBJECT: u8 = 0;
@@ -310,7 +315,12 @@ impl From<&PaletteMaterial> for PaletteKey {
         } else {
             KIND_OBJECT
         };
-        Self { kind, lit: m.params.lit as u8, fx: m.params.fx as u16 }
+        Self {
+            kind,
+            lit: m.params.lit as u8,
+            fx: m.params.fx as u16,
+            depth: f & FLAG_DOT_DEPTH != 0,
+        }
     }
 }
 
@@ -417,6 +427,14 @@ impl Material for PaletteMaterial {
         }
         let vertex_layout = layout.0.get_layout(&attributes)?;
         descriptor.vertex.buffers = vec![vertex_layout];
+        if key.bind_group_data.depth {
+            if let Some(depth) = descriptor.depth_stencil.as_mut() {
+                depth.depth_write_enabled = Some(true);
+            }
+            if let Some(fragment) = descriptor.fragment.as_mut() {
+                fragment.shader_defs.push("DOT_DEPTH".into());
+            }
+        }
         // Back faces are culled like the classic plane visibility test (the converter
         // winds polygons towards their plane's visible side; dot billboards face the camera).
         descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
