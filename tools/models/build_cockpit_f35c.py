@@ -22,6 +22,7 @@
 #   RECOVERY, MASTER CAUTION, the bay doors and the target buttons on the right.
 # - The consoles: the side stick on the right one, the throttle on the left one; the walls up to
 #   the glass' sill with a rail along it, the floor, the rudder pedals, the turtle deck aft.
+# - The canopy's bow arching over ahead of the eye, inside the glass.
 #
 # It fits the exterior's one-piece canopy (tools/models/aircraft.py `f35c`, f35.blend's
 # `f35_body`, measured: `F35_CANOPY`) with the eye at s 3.75, 0.98 above the nose tip.
@@ -641,6 +642,43 @@ for s in (-1, 1):
         sl, hw, _ = canopy(y)
         secs.append([Vector((s * 0.395, y, sl - 0.014)), Vector((s * (hw + 0.012), y, sl - 0.012))])
     loft("shield", "shield", secs, closed=False, caps=False)
+
+# --- the canopy's bow: the frame arching over inside the glass from sill to sill ahead of the
+# eye, its shape the glass' section there (f35.blend `f35_body` sliced at s 3.2: half width and
+# height above the nose tip, the sill up to the top), BOW_W wide, BOW_D deep, BOW_GAP inside it.
+BOW_S = 3.20
+BOW_SECTION = [(0.557, 0.601), (0.515, 0.706), (0.480, 0.800), (0.437, 0.897), (0.395, 0.985),
+               (0.350, 1.078), (0.285, 1.162), (0.216, 1.216), (0.146, 1.250), (0.050, 1.275), (0.0, 1.277)]
+BOW_W, BOW_D, BOW_GAP = 0.045, 0.03, 0.008
+# Points the section is smoothed to between two measured ones (Catmull-Rom).
+BOW_STEPS = 4
+
+
+def bow():
+    y = EYE_S - BOW_S
+    pts = [Vector((px, 0.0, pz - EYE_Z)) for px, pz in mirrored(BOW_SECTION[::-1])]
+    ends = [pts[0] * 2 - pts[1]] + pts + [pts[-1] * 2 - pts[-2]]
+    path = []
+    for p0, p1, p2, p3 in zip(ends, ends[1:], ends[2:], ends[3:]):
+        for k in range(BOW_STEPS):
+            t = k / BOW_STEPS
+            path.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                               + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    path.append(pts[-1])
+    rings = []
+    for i, p in enumerate(path):
+        a, b = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        t = (b - a).normalized()
+        inward = Vector((-t.z, 0.0, t.x))
+        if inward.dot(Vector((0.0, 0.0, -0.3)) - p) < 0:
+            inward = -inward
+        o, n = p + inward * BOW_GAP, p + inward * (BOW_GAP + BOW_D)
+        rings.append([Vector((o.x, y - BOW_W / 2, o.z)), Vector((o.x, y + BOW_W / 2, o.z)),
+                      Vector((n.x, y + BOW_W / 2, n.z)), Vector((n.x, y - BOW_W / 2, n.z))])
+    loft("bow", "dark", rings)
+
+
+bow()
 
 # --- the tub: the floor, the walls up to the sill with a rail along it, the rear bulkhead and the
 # turtle deck behind it, the front bulkhead, the rudder pedals
