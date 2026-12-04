@@ -140,7 +140,8 @@ class Station:
     half wide (`depth` 0: straight off the structure there, a rail of its own); `part`: under
     that outer wing part (the pylon a part of its own on it, turning back against the sweep);
     `side`: on a rail on the side of that station's pylon, `out` m from its middle. `kind`
-    "bay": inside a weapon bay (the F-35C's), nothing hung (the bay's own load is drawn)."""
+    "bay": inside a weapon bay (the F-35C's), no pylon, the stores' lugs `depth` m under the
+    belly (negative: up in the bay); src/stores.rs shows them while the bay doors are open."""
 
     def __init__(self, depth, chord=1.4, w=0.07, kind="pylon", part=None, side=None, out=0.32, rail=None, top=None,
                  edge=False, outboard=False):
@@ -214,9 +215,12 @@ def hang_stations(craft, paint):
     # Where the pylons go: the body, or the craft's conditional pylons.
     target = craft.body if craft.pylons is None else craft.pylons
     for i, ((x, aft, _), st) in enumerate(zip(spots, stations)):
-        if st.side is not None or st.kind == "bay":
+        if st.side is not None:
             continue
         y = nose - aft
+        if st.kind == "bay":
+            hung.append((i, None, (x, y, underside([craft.body], x, y) - st.depth), 0.0))
+            continue
         if st.edge:
             s = 1.0 if x > 0 else -1.0
             hung.append((i, None, (x - s * TIP_RAIL_INSET, y, st.top), -90.0 * s))
@@ -3314,9 +3318,10 @@ F35_NOZZLE = (13.55, -0.11, 0.56)
 
 # The stations (src/loadout.rs F35C_STATIONS): the wing pylons (outer ones with launcher rails
 # for the air-to-air missiles), the bays' four.
+# The bays' stores up in them: the outboard stations' (the bombs) deeper than the AMRAAMs inboard.
 F35_STATIONS = [Station(0.22, chord=1.3, rail=RailPylon(F35_GREY)), Station(0.36, chord=1.9),
-                Station(0, kind="bay"), Station(0, kind="bay"), Station(0, kind="bay"), Station(0, kind="bay"),
-                Station(0.36, chord=1.9), Station(0.22, chord=1.3, rail=RailPylon(F35_GREY))]
+                Station(-0.10, kind="bay"), Station(-0.05, kind="bay"), Station(-0.05, kind="bay"),
+                Station(-0.10, kind="bay"), Station(0.36, chord=1.9), Station(0.22, chord=1.3, rail=RailPylon(F35_GREY))]
 F35_PYLON_SLOT = 26
 
 
@@ -3356,7 +3361,7 @@ def f35_belly(body, x, s):
 def f35_bay(body, state):
     """The weapon bays at state 0 shut (their doors' seams), 1 half open, 2 open: each bay dark
     inside, its outer door hinged at its outer edge, the inner at the keel strip, both swinging
-    down; with the doors open a GBU-31 and an AIM-120 hang in each."""
+    down (the stores loaded in them are hung at the bay stations: `F35_STATIONS`)."""
     g = Geo()
     (s0, s1), (x0, x1), xm = F35_BAY_S, F35_BAY_X, F35_BAY_SPLIT
     steps = [s0 + (s1 - s0) * k / 8 for k in range(9)]
@@ -3382,37 +3387,6 @@ def f35_bay(body, state):
             for a, b in zip(steps, steps[1:]):
                 ha, hb = p(hinge, a), p(hinge, b)
                 g.face2([ha, hb, hb + d, ha + d], F35_GREY)
-        if state == 2:
-            zb = f35_belly(body, sx * 0.6, (s0 + s1) / 2)
-            g.add(f35_bomb(sx * 0.62, s0 + 0.35, zb - 0.30))
-            g.add(f35_missile(sx * 0.30, s0 + 0.25, f35_belly(body, sx * 0.3, s0 + 1.5) - 0.16))
-    return g
-
-
-def f35_bomb(x, s, z):
-    """A GBU-31 (2,000 lb JDAM) with its nose at station s."""
-    g = Geo()
-    y0, y1 = -s, -s - 3.85
-    body = [(y0, 0.06), (y0 - 0.45, 0.22), (y0 - 1.0, 0.23), (y1 + 0.9, 0.23), (y1 + 0.35, 0.17), (y1, 0.17)]
-    for (ya, ra), (yb, rb) in zip(body, body[1:]):
-        g.add(frustum((x, ya, z), (x, yb, z), ra, rb, F22_BOMB, n=8, caps=False))
-    for a in (45, 135, 225, 315):
-        d = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
-        g.face2([Vector((x, y1 + 0.6, z)) + d * 0.17, Vector((x, y1, z)) + d * 0.17, Vector((x, y1 + 0.05, z)) + d * 0.36],
-                GREY_L)
-    return g
-
-
-def f35_missile(x, s, z):
-    """An AIM-120 with its nose at station s."""
-    g = Geo()
-    y, r, length = -s, 0.09, 3.66
-    g.add(frustum((x, y - 0.0, z), (x, y - 0.3, z), 0.01, r, GREY_L, n=6, caps=False))
-    g.add(frustum((x, y - 0.3, z), (x, y - length, z), r, r, GREY_L, n=6))
-    for a in (45, 135, 225, 315):
-        d = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
-        c = Vector((x, y - length + 0.05, z))
-        g.face2([c + d * r, c + Vector((0, 0.35, 0)) + d * r, c + d * (r + 0.17)], GREY_L)
     return g
 
 

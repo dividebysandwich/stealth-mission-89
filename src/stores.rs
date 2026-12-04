@@ -28,6 +28,9 @@ const CAMERA: i32 = 16;
 const FUEL_TANK: i32 = 17;
 /// The JP233 dispenser's: it stays on its pylon, empty, after dispensing.
 const JP233: i32 = stealth_sim::jp233::JP233_WEAPON;
+/// State slot of the bay doors (0 shut, 1 half open, 2 open): a bay station's stores show only
+/// while they are open.
+const BAY_SLOT: usize = 8;
 /// State slot showing a missile's motor flame (`_s14v1`).
 const MOTOR_SLOT: usize = 14;
 /// A SLAM-ER's wings: folded on the pylon (0), open once it has dropped clear (1)
@@ -52,6 +55,9 @@ struct Station {
     /// (the store's top turned right).
     at: [f32; 3],
     roll: f32,
+    /// "bay": in a weapon bay (the F-35C's), drawn while the bay doors are open.
+    #[serde(default)]
+    kind: String,
     /// Weapon type -> its rack's model and its rounds' lugs (x, y, z, roll), the last one
     /// first to leave.
     loads: HashMap<u8, Load>,
@@ -189,13 +195,20 @@ fn hang_stores(
     mut library: ResMut<ModelLibrary>,
     server: Res<AssetServer>,
     assets: ModelAssets,
-    mut holders: Query<(Entity, &StoreLoads, Option<&mut Hung>, Has<OwnModelInterior>)>,
+    mut holders: Query<(
+        Entity,
+        &StoreLoads,
+        Option<&mut Hung>,
+        Has<OwnModelInterior>,
+        Option<&ModelState>,
+    )>,
     names: Query<(Entity, &Name)>,
     parents: Query<&ChildOf>,
     mut shown: Query<&mut Visibility>,
 ) {
     let file = library.load(&server, "aircraft");
-    for (holder, loads, hung, interior) in &mut holders {
+    for (holder, loads, hung, interior, state) in &mut holders {
+        let bay_open = state.is_some_and(|s| s.0[BAY_SLOT] != 0);
         let Some(stations) = stations(loads.model) else { continue };
         let Some(mut hung) = hung else {
             commands.entity(holder).insert(Hung::default());
@@ -256,10 +269,11 @@ fn hang_stores(
             // an empty JP233 and a rocket pod, a round its rockets, stay on).
             let stays =
                 matches!(w, CAMERA | FUEL_TANK | JP233) || stealth_sim::rockets::rocket_weapon(w);
+            let shut = st.kind == "bay" && !bay_open;
             if let Some((_, rounds, _)) = &hung.stations[k] {
                 for (i, &e) in rounds.iter().enumerate() {
                     if let Ok(mut v) = shown.get_mut(e) {
-                        v.set_if_neq(if stays || (i as i32) < left {
+                        v.set_if_neq(if !shut && (stays || (i as i32) < left) {
                             Visibility::Inherited
                         } else {
                             Visibility::Hidden
@@ -447,6 +461,7 @@ mod tests {
             AircraftKind::Tornado,
             AircraftKind::A10,
             AircraftKind::AV8B,
+            AircraftKind::F35C,
         ] {
             let hung = stations(kind.spec().model).unwrap_or_else(|| panic!("{kind:?}"));
             let lay = crate::loadout::layout(kind);

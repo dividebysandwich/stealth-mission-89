@@ -19,8 +19,8 @@ the same ground (the source's nose wheels stand lower). Its parts:
 - `f35_doors`: the gear doors shut (shown with the gear up).
 
 Dropped: the cockpit interior (the game has its own), the wing pylons with their triple rails
-(the game builds its own pylons at the stations), the landing light and nav light lenses (the
-game draws its lights). The empty `f35_frame` holds measured values (custom properties).
+and the outboard pylons' fairings and rails left in the airframe's mesh (the game builds its own
+pylons at the stations), the landing light and nav light lenses (the game draws its lights). The empty `f35_frame` holds measured values (custom properties).
 """
 
 import math
@@ -47,6 +47,9 @@ GEAR_FLAT_DEG = 25.0
 # A hull is taken of its island's points snapped to a grid this fine (metres): fewer facets.
 GEAR_GRID_M = 0.04
 WHEEL_SIDES = 14
+# The outboard pylons' remains in the airframe's mesh (a fairing and a rail under each wing):
+# small islands this far out (|x|), this far aft (-y) and below this height (metres).
+OUTBOARD_PYLON = ((4.4, 5.2), (8.4, 11.5), 2.6)
 # Source node names (the glTF's) of the parts.
 AIRFRAME, CANOPY, SENSOR_GLASS = "f35c_airframe_0", "f35c_canopy_1", "f35c_instrGlass_sensor_4"
 GEAR_UP, GEAR_DOWN = "f35c_landingOff_5", "f35c_landingOn_6"
@@ -260,7 +263,13 @@ def main():
 
     # The airframe and its glass.
     bm, roles = coloured_bmesh(air, frame, img)
-    body = faces_of(bm, roles)
+    (x0, x1), (s0, s1), top = OUTBOARD_PYLON
+    pylon = {f for part in islands(list(bm.faces)) if len(part) < 300
+             for lo, hi in [extent(part)]
+             if x0 < abs(lo.x + hi.x) / 2 < x1 and s0 < -hi.y and -lo.y < s1 and hi.z < top
+             for f in part}
+    body = [fc for f, fc in zip(bm.faces, faces_of(bm, roles)) if f not in pylon]
+    print("outboard pylons:", len(pylon), "faces dropped")
     print("airframe", len(body), "faces; roles", {r: sum(1 for x in roles.values() if x == r) for r in sorted(set(roles.values()))})
     bm.free()
     for node, rl in ((CANOPY, GLASS), (SENSOR_GLASS, SENSOR)):

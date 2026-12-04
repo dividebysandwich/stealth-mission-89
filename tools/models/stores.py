@@ -935,10 +935,11 @@ RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau
 
 def rack_for(kind, weapon, rounds):
     """The rack a station of `kind` ("rail": a missile rail of its own, "pylon", "side": a rail
-    on a pylon's side) hangs weapon `weapon` on, `rounds` of it; None: straight on the pylon."""
+    on a pylon's side, "bay": an ejector in a weapon bay) hangs weapon `weapon` on, `rounds` of
+    it; None: straight on the pylon."""
     if kind == "cft":
         return {3: "cft3", 2: "cft2"}.get(rounds)
-    if kind in ("rail", "side") or weapon in ROCKET_PODS:
+    if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
     if weapon in (0, 1, 37):
         return "rail"

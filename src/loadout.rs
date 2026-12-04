@@ -1259,21 +1259,22 @@ const F35C_BAY: [u8; 8] = [1, 6, 9, CBU105, JSOW, MK83, MK84, 16];
 const F35C_BAY_INNER: [u8; 1] = [1];
 const F35C_PYLON: [u8; 9] = [1, 5, 6, 9, 17, CBU105, JSOW, MK83, MK84];
 const F35C_OUTER: [u8; 2] = [0, 1];
-/// One of each to a bay station or a pylon (the Mk 82 too: no ejector racks).
-const F35C_QTY: [(u8, u8); 6] = [(1, 1), (6, 1), (9, 1), (CBU105, 1), (16, 1), (5, 1)];
+/// One of each to a bay station or a pylon (the Mk 82 too: no ejector racks; a Mk 83 fills a
+/// bay station).
+const F35C_QTY: [(u8, u8); 7] = [(1, 1), (6, 1), (9, 1), (CBU105, 1), (16, 1), (5, 1), (MK83, 1)];
 /// The F-35C's stations 2 (left outer wing) to 10 (right outer wing); 1, 6 and 11 (the
 /// outboard Sidewinder pylons, the centreline gun pod) are left out.
 static F35C_STATIONS: [Hardpoint; 8] = [
     pylon("hardpoint-station-2-left-outer-wing", "2", -4.25, 9.96, Some(7), &F35C_OUTER),
     pylon("hardpoint-station-3-left-wing", "3", -3.07, 9.29, Some(6), &F35C_PYLON)
         .carrying(&F35C_QTY),
-    bay("hardpoint-f35c-4-left-outer-bay", "4", -0.62, 8.15, false, 5, &F35C_BAY)
+    bay("hardpoint-f35c-4-left-outer-bay", "4", -0.72, 8.15, false, 5, &F35C_BAY)
         .carrying(&F35C_QTY),
-    bay("hardpoint-f35c-5-left-inner-bay", "5", -0.30, 8.15, false, 4, &F35C_BAY_INNER)
+    bay("hardpoint-f35c-5-left-inner-bay", "5", -0.22, 8.15, false, 4, &F35C_BAY_INNER)
         .carrying(&F35C_QTY),
-    bay("hardpoint-f35c-7-right-inner-bay", "7", 0.30, 8.15, false, 3, &F35C_BAY_INNER)
+    bay("hardpoint-f35c-7-right-inner-bay", "7", 0.22, 8.15, false, 3, &F35C_BAY_INNER)
         .carrying(&F35C_QTY),
-    bay("hardpoint-f35c-8-right-outer-bay", "8", 0.62, 8.15, false, 2, &F35C_BAY)
+    bay("hardpoint-f35c-8-right-outer-bay", "8", 0.72, 8.15, false, 2, &F35C_BAY)
         .carrying(&F35C_QTY),
     pylon("hardpoint-a10-9-right-wing", "9", 3.07, 9.29, Some(1), &F35C_PYLON).carrying(&F35C_QTY),
     pylon("hardpoint-fa18e-10-right-outer-wing", "10", 4.25, 9.96, Some(0), &F35C_OUTER),
