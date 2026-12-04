@@ -213,6 +213,23 @@ pub fn find(usb_id: (u16, u16)) -> Option<&'static Profile> {
     PROFILES.iter().find(|p| p.ids.contains(&usb_id))
 }
 
+/// MFD panels whose bezel buttons are not the device's buttons 1 to 20: by their USB ids, the
+/// device's button numbers of the bezel buttons 1 to 20 (clockwise from the top left).
+const PANELS: &[((u16, u16), [u16; 20])] = &[
+    // Winwing MFD1-C: 50 buttons (the bezel's, its rockers' and switches'); the bezel buttons
+    // as an owner's panel has them.
+    ((0x4098, 0xbee0), [42, 40, 38, 36, 34, 31, 29, 27, 25, 23, 20, 18, 16, 14, 12, 9, 7, 5, 3, 1]),
+];
+
+/// The device's button numbers of an MFD panel's bezel buttons 1 to 20 (ASSIGN PANEL): its own
+/// order for a known panel, else its buttons 1 to 20.
+pub fn panel_buttons(usb_id: Option<(u16, u16)>) -> [u16; 20] {
+    PANELS
+        .iter()
+        .find(|(ids, _)| Some(*ids) == usb_id)
+        .map_or(std::array::from_fn(|i| i as u16 + 1), |(_, b)| *b)
+}
+
 use Action as A;
 use AxisControl as C;
 use Dir::*;
@@ -1025,6 +1042,28 @@ const X5X_THROTTLE_BUTTONS: &[(ButtonTarget, In)] = &[
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    /// The Winwing MFD1-C's bezel: its buttons as an owner's panel has them bound on Linux
+    /// (evdev codes), any other device's buttons 1 to 20.
+    #[test]
+    fn winwing_mfd_bezel() {
+        let codes: Vec<u32> = panel_buttons(Some((0x4098, 0xbee0)))
+            .iter()
+            .map(|&b| match Platform::Linux.source(In::B(b)) {
+                Some(Source::Button(c)) => c,
+                _ => panic!("button {b}"),
+            })
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                66265, 66263, 66261, 66259, 66257, 66254, 66252, 66250, 66248, 66246, 66243, 66241,
+                65839, 65837, 65835, 65832, 65830, 65828, 65826, 65824
+            ]
+        );
+        assert_eq!(panel_buttons(Some((0x044f, 0xb351))), std::array::from_fn(|i| i as u16 + 1));
+        assert_eq!(panel_buttons(None)[19], 20);
+    }
 
     #[test]
     fn linux_codes() {

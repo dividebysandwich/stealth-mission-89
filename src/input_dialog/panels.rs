@@ -68,20 +68,23 @@ pub(super) fn start_assign(dialog: &mut InputDialog, hotas: &Hotas, k: usize) {
 }
 
 /// The button an ASSIGN PANEL capture found: the device's buttons 1 to 20 become the panel's
-/// bezel buttons 1 to 20 (numbered clockwise from the top left one, as Thrustmaster's and
-/// Winwing's panels number them).
+/// bezel buttons 1 to 20 (numbered clockwise from the top left one, as Thrustmaster's panels
+/// number them), a known panel's own buttons in its order (`hotas_profiles::panel_buttons`).
 pub(super) fn assign(
     dialog: &mut InputDialog,
     config: &mut InputConfig,
+    hotas: &Hotas,
     k: usize,
     device: &str,
     found: Found,
 ) {
     let Found::Button(Source::Button(_)) = found else { return };
     let Some(platform) = PLATFORM else { return };
+    let usb_id = hotas.devices().into_iter().find(|d| d.key == device).and_then(|d| d.usb_id());
+    let buttons = crate::hotas_profiles::panel_buttons(usb_id);
     let before = config.clone();
-    for n in 1..=OSBS {
-        if let Some(source) = platform.source(In::B(u16::from(n))) {
+    for (n, &b) in (1..=OSBS).zip(&buttons) {
+        if let Some(source) = platform.source(In::B(b)) {
             config.bind_button(ButtonTarget::Osb(k as u8, n), device.to_string(), source);
         }
     }
