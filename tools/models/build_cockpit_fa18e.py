@@ -12,8 +12,8 @@
 # approach indexer and the flood lamps. Built here, low-poly: the flat main panel with the
 # up-front controller raised along its top under the HUD, one flush glass touchscreen (the
 # scratchpad and the soft keys: flat caps flush with the glass, `soft_key`); the two DDIs high
-# either side of it, the large centre display under it and the engine and fuel display lower left
-# of that in square bezels; the round RWR scope and the standby instruments; the low glare shield
+# either side of it, the large centre display under it in square bezels, the engine fuel display
+# (an LCD in a plain bezel) lower left of that; the round RWR scope and the standby instruments; the low glare shield
 # with the HUD body and its combiner just behind the windscreen's bow, the approach indexer left
 # of it; the consoles with their switch panels, the two throttles on the left one; the centre
 # stick on its long shaft from the floor between the knees; the canopy jettison handle left of
@@ -251,9 +251,8 @@ def material(name, like):
 
 
 for n, like in (
-    ("ded", "adi"), ("screen_third", "screen_right"), ("screen_fourth", "screen_right"),
-    ("screen_rwr", "adi"), ("trackcam_left", "trackcam"), ("trackcam_third", "trackcam"),
-    ("trackcam_fourth", "trackcam"),
+    ("ded", "adi"), ("screen_third", "screen_right"), ("screen_rwr", "adi"),
+    ("trackcam_left", "trackcam"), ("trackcam_third", "trackcam"),
 ):
     material(n, like)
 # Guard covers and red buttons (not a shared material: the game takes its colour from the model).
@@ -698,7 +697,7 @@ toggle(x + w / 2, y + h / 2, PLATE + 0.001)
 # black recess; twenty push buttons round it (layout faces) with ridges between them, rocker
 # switches at the corners, brightness knobs along the bottom.
 BEZEL = 0.012
-for key in ("left", "right", "third", "fourth"):
+for key in ("left", "right", "third"):
     x, y, w, h = scr[key]
     outer = (x - 16.0, y - 20.0, w + 32.0, h + 50.0)
     hole = (x - 3.0, y - 3.0, w + 6.0, h + 6.0)
@@ -723,7 +722,12 @@ for key in ("left", "right", "third", "fourth"):
 screen("screen_left", scr["left"], BEZEL - 0.006, "trackcam_left")
 screen("screen_right", scr["right"], BEZEL - 0.006, "trackcam")
 screen("screen_third", scr["third"], BEZEL - 0.006, "trackcam_third")
-screen("screen_fourth", scr["fourth"], BEZEL - 0.006, "trackcam_fourth")
+# The engine fuel display lower left of the centre display: an LCD (an atlas face) in one
+# black bezel standing off the panel, a screw in each corner.
+x, y, w, h = faces["Item(StrikeEagle(Emd))"]
+frame("black", (x - 8.0, y - 8.0, w + 16.0, h + 16.0), (x, y, w, h), 0.0, PLATE + 0.006)
+for u, v in ((x - 4.0, y - 4.0), (x + w + 4.0, y - 4.0), (x - 4.0, y + h + 4.0), (x + w + 4.0, y + h + 4.0)):
+    knob(u, v, 0.0015, 0.001, "metal", PLATE + 0.006)
 # The round standby attitude indicator and RWR scope in bezels.
 screen("adi", scr["adi"], PLATE, round=True)
 screen("screen_rwr", scr["rwr"], PLATE, round=True)

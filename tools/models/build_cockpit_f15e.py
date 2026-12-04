@@ -973,14 +973,13 @@ screen("screen_third", scr["third"], 0.0035, "trackcam_third")
 screen("adi", scr["adi"], PLATE + 0.0005)
 screen("ded", scr["ded"], 0.0045)
 # Plates: black instrument plates on the grey panel (layout mm): the standby instruments' and
-# the armament panel's, the clock's and the cabin altimeter's, the EMD's housing, FUEL QTY's,
+# the armament panel's, the clock's and the cabin altimeter's, FUEL QTY's,
 # the DTM receptacle's, BRAKEHOLD and the JFS handle's, the caution lights', the fire panel's,
 # the hydraulic indicators', the lights over the left MPD, the gear's.
 plates = [
     (-246.0, 104.0, 160.0, 108.0),
     (-296.0, 104.0, 48.0, 116.0),
     (79.0, 118.0, 54.0, 102.0),
-    (139.0, 136.0, 88.0, 79.0),
     (225.0, 129.0, 74.0, 94.0),
     (146.0, 104.0, 120.0, 24.0),
     (212.0, 230.0, 86.0, 38.0),
@@ -996,9 +995,11 @@ for r in plates:
     x, y, w, h = r
     for u, v in ((x + 4.0, y + 4.0), (x + w - 4.0, y + 4.0), (x + 4.0, y + h - 4.0), (x + w - 4.0, y + h - 4.0)):
         screw_at(u, v, PLATE)
-# The EMD's bezel round its screen.
+# The EMD's housing: one bezel round its screen, standing off the panel, a screw in each corner.
 x, y, w, h = faces["Item(StrikeEagle(Emd))"]
-frame("black", (x - 7.0, y - 7.0, w + 14.0, h + 14.0), (x, y, w, h), PLATE, PLATE + 0.008)
+frame("black", (x - 10.0, y - 10.0, w + 20.0, h + 20.0), (x, y, w, h), 0.0, PLATE + 0.008)
+for u, v in ((x - 5.0, y - 5.0), (x + w + 5.0, y - 5.0), (x - 5.0, y + h + 5.0), (x + w + 5.0, y + h + 5.0)):
+    screw_at(u, v, PLATE + 0.008)
 for f in layout["faces"]:
     key, r = f["key"], f["rect"]
     if f["control"] is None:

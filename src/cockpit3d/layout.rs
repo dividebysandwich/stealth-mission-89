@@ -69,8 +69,9 @@ pub enum PanelStyle {
     /// flight management keyboards and the AFCS panel on the centre console.
     Mh60r,
     /// The F/A-18E's: the two DDIs high either side of the up-front controller (one glass
-    /// touchscreen) under the HUD, the large centre display under it with the engine and fuel
-    /// display lower left of it and the standby instruments right; a centre stick.
+    /// touchscreen) under the HUD, the large centre display under it with the engine fuel
+    /// display (an LCD panel item, not an MFD) lower left of it and the standby instruments
+    /// right; a centre stick.
     Fa18e,
     /// The EA-18G's electronic warfare officer's (rear) cockpit: the up-front controller's
     /// touchscreen high on the centre line, the large centre display (the third MFD) under it,
@@ -647,12 +648,12 @@ impl PanelStyle {
             | PanelStyle::Oh58
             | PanelStyle::Oh58Cpg
             | PanelStyle::Mh60r
-            | PanelStyle::Fa18e
             | PanelStyle::TornadoWso
             | PanelStyle::F15eWso
             | PanelStyle::F35c => 4,
             PanelStyle::Modern
             | PanelStyle::Ah64Cpg
+            | PanelStyle::Fa18e
             | PanelStyle::Ea18gEwo
             | PanelStyle::F111
             | PanelStyle::F111Wso
@@ -2617,7 +2618,7 @@ impl PanelLayout {
     ///   TIME, ORD, EMCON).
     /// - The left and right DDIs (the left and right MFDs) high either side of it; the large
     ///   centre display (the third MFD, the HSI at first) under it, between the knees, and the
-    ///   engine and fuel display (the fourth MFD, the engines) lower left of that.
+    ///   engine fuel display (an LCD in its own bezel, the F-15E's EMD) lower left of that.
     /// - Outboard of the left DDI: the fire light and the master caution, the stall and lock
     ///   lights, the master mode keys (A/A, A/G, NAV), the master arm on its stripes. Outboard
     ///   of the right DDI: the RWR scope with its keys, the warning and caution lights.
@@ -2773,11 +2774,18 @@ impl PanelLayout {
             None,
             false,
         );
+        // Lower left of the centre display: the engine fuel display, both engines' readings.
+        put(
+            Elem::StrikeEagle(crate::strike_eagle::Face::Emd),
+            rect(-227.0, 35.0, 96.0, 84.0),
+            None,
+            false,
+        );
 
         // The HIRES canvas' shape: the DDIs 140 mm wide high either side of the controller,
-        // the centre display 170 under it, the engine and fuel display 110 lower left of that.
+        // the centre display 170 under it.
         let hires = crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32;
-        let (dw, cw, ew) = (140.0, 170.0, 110.0);
+        let (dw, cw) = (140.0, 170.0);
         let unit = |side, screen| MfdUnit { side, screen, osbs: true };
         Self {
             style: PanelStyle::Fa18e,
@@ -2787,7 +2795,6 @@ impl PanelLayout {
                 unit(MfdSide::Left, rect(-118.0 - dw, -150.0, dw, dw * hires)),
                 unit(MfdSide::Right, rect(118.0, -150.0, dw, dw * hires)),
                 unit(MfdSide::Third, rect(-cw / 2.0, 22.0, cw, cw * hires)),
-                unit(MfdSide::Fourth, rect(-124.0 - ew, 34.0, ew, ew * hires)),
             ],
             rwr: Some(rwr),
             hsi: None,

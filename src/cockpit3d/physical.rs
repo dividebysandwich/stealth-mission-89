@@ -70,13 +70,13 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
         // The F-117A's: the right MFD is the large centre one, the third right of it.
         P::Modern => [m(Left), m(Third), m(Right), None, None],
         P::F22 => [m(Left), m(Third), m(Right), m(Fourth), None],
-        // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs and
-        // the engine display lower left; the Tornado WSO's centre MFD and the small one under
-        // it; the side by side cockpits' other seat's pair (the C-5's between the pilots).
-        P::Ah64Cpg | P::Ea18gEwo | P::F111 | P::F111Wso | P::F15e => {
+        // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs; the
+        // Tornado WSO's centre MFD and the small one under it; the side by side cockpits' other
+        // seat's pair (the C-5's between the pilots).
+        P::Ah64Cpg | P::Fa18e | P::Ea18gEwo | P::F111 | P::F111Wso | P::F15e => {
             [m(Left), m(Right), m(Third), None, None]
         }
-        P::Fa18e | P::TornadoWso | P::C5 | P::Oh58 | P::Oh58Cpg | P::Mh60r | P::F15eWso => {
+        P::TornadoWso | P::C5 | P::Oh58 | P::Oh58Cpg | P::Mh60r | P::F15eWso => {
             [m(Left), m(Right), m(Third), m(Fourth), None]
         }
         // One display in the middle of the panel.

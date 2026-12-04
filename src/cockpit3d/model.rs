@@ -1518,12 +1518,10 @@ mod tests {
                 ],
                 PanelStyle::Fa18e => vec![
                     "screen_third",
-                    "screen_fourth",
                     "screen_rwr",
                     "ded",
                     "trackcam_left",
                     "trackcam_third",
-                    "trackcam_fourth",
                     "label_NEAR",
                 ],
                 PanelStyle::C130 => vec!["screen_lmpd", "ded", "trackcam_left", "label_NEAR"],

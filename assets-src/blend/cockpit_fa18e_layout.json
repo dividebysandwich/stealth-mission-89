@@ -967,6 +967,18 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(StrikeEagle(Emd))",
+      "kind": null,
+      "rect": [
+        -227.0,
+        35.0,
+        96.0,
+        84.0
+      ],
+      "round": false
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",
@@ -1685,246 +1697,6 @@
         12.0
       ],
       "round": false
-    },
-    {
-      "control": "Osb(Fourth, 0)",
-      "key": "Osb(Fourth, 0)",
-      "kind": "osb",
-      "rect": [
-        -229.0,
-        22.5,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 1)",
-      "key": "Osb(Fourth, 1)",
-      "kind": "osb",
-      "rect": [
-        -207.0,
-        22.5,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 2)",
-      "key": "Osb(Fourth, 2)",
-      "kind": "osb",
-      "rect": [
-        -185.0,
-        22.5,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 3)",
-      "key": "Osb(Fourth, 3)",
-      "kind": "osb",
-      "rect": [
-        -163.0,
-        22.5,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 4)",
-      "key": "Osb(Fourth, 4)",
-      "kind": "osb",
-      "rect": [
-        -141.0,
-        22.5,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 5)",
-      "key": "Osb(Fourth, 5)",
-      "kind": "osb",
-      "rect": [
-        -229.0,
-        121.21428680419922,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 6)",
-      "key": "Osb(Fourth, 6)",
-      "kind": "osb",
-      "rect": [
-        -207.0,
-        121.21428680419922,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 7)",
-      "key": "Osb(Fourth, 7)",
-      "kind": "osb",
-      "rect": [
-        -185.0,
-        121.21428680419922,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 8)",
-      "key": "Osb(Fourth, 8)",
-      "kind": "osb",
-      "rect": [
-        -163.0,
-        121.21428680419922,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 9)",
-      "key": "Osb(Fourth, 9)",
-      "kind": "osb",
-      "rect": [
-        -141.0,
-        121.21428680419922,
-        12.0,
-        10.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 10)",
-      "key": "Osb(Fourth, 10)",
-      "kind": "osb",
-      "rect": [
-        -248.0,
-        36.57142639160156,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 11)",
-      "key": "Osb(Fourth, 11)",
-      "kind": "osb",
-      "rect": [
-        -248.0,
-        53.71428680419922,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 12)",
-      "key": "Osb(Fourth, 12)",
-      "kind": "osb",
-      "rect": [
-        -248.0,
-        70.85714721679688,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 13)",
-      "key": "Osb(Fourth, 13)",
-      "kind": "osb",
-      "rect": [
-        -248.0,
-        88.0,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 14)",
-      "key": "Osb(Fourth, 14)",
-      "kind": "osb",
-      "rect": [
-        -248.0,
-        105.14286041259766,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 15)",
-      "key": "Osb(Fourth, 15)",
-      "kind": "osb",
-      "rect": [
-        -120.0,
-        36.57142639160156,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 16)",
-      "key": "Osb(Fourth, 16)",
-      "kind": "osb",
-      "rect": [
-        -120.0,
-        53.71428680419922,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 17)",
-      "key": "Osb(Fourth, 17)",
-      "kind": "osb",
-      "rect": [
-        -120.0,
-        70.85714721679688,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 18)",
-      "key": "Osb(Fourth, 18)",
-      "kind": "osb",
-      "rect": [
-        -120.0,
-        88.0,
-        10.0,
-        12.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Osb(Fourth, 19)",
-      "key": "Osb(Fourth, 19)",
-      "kind": "osb",
-      "rect": [
-        -120.0,
-        105.14286041259766,
-        10.0,
-        12.0
-      ],
-      "round": false
     }
   ],
   "screen_instruments": {
@@ -1942,12 +1714,6 @@
       -175.0,
       97.0,
       40.30743408203125
-    ],
-    "fourth": [
-      -234.0,
-      34.0,
-      110.0,
-      85.71428680419922
     ],
     "left": [
       -258.0,
