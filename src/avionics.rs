@@ -3279,23 +3279,24 @@ fn tsd_rings(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let av = &p.state.av;
     let o = view.origin;
     let range = HSD_RANGES[av.hsd_range];
+    // The rings, their ranges and the bearings small and dark grey: the contacts stand out.
     for k in 1..=4 {
         let r = view.radius * k as f32 / 4.0;
-        c.ring(o, r, 1.0, GREY);
+        c.ring(o, r, 1.0, DARK);
         // The ring's range up and right of the aircraft.
-        let q = o + Vec2::new(0.62, -0.78) * (r + 6.0);
+        let q = o + Vec2::new(0.62, -0.78) * (r + 5.0);
         let label = format!("{}", (range * k as f32 / 4.0).round() as i32);
-        stroke_text_at(c, q.x, q.y, &label, 7.0, 1.0, WHITE, Align::Centre);
+        stroke_text_at(c, q.x, q.y, &label, 5.0, 1.0, DARK, Align::Centre);
     }
     let r2 = view.radius / 2.0;
     for k in 0..36 {
         let d = view.dir((k as f64 * 10.0).to_radians());
         let len = if k % 3 == 0 { 4.0 } else { 2.0 };
-        c.stroke(o + d * r2, o + d * (r2 - len), 1.0, GREY);
+        c.stroke(o + d * r2, o + d * (r2 - len), 1.0, DARK);
         if k % 3 == 0 {
             let label = if k == 0 { "360".to_string() } else { format!("{}", k * 10) };
-            let q = o + d * (r2 - 11.0);
-            stroke_text_at(c, q.x, q.y, &label, 6.0, 1.0, GREY, Align::Centre);
+            let q = o + d * (r2 - 9.5);
+            stroke_text_at(c, q.x, q.y, &label, 4.5, 1.0, DARK, Align::Centre);
         }
     }
     // The A-A radar's coverage: its scan's edges out to its range.
