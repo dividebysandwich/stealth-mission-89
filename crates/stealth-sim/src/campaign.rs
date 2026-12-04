@@ -2000,11 +2000,9 @@ impl Sim {
                     self.flights[i].spec,
                     crate::ai_missions::TORNADO | crate::ai_missions::F111
                 ) || self.campaign_flight(i).is_some_and(|f| {
-                        // A cargo aircraft flies its approach low, as the strike aircraft.
-                        matches!(f.role, Role::Strike | Role::Recon | Role::Transport)
-                            && !f.kamikaze
-                    })
-                {
+                    // A cargo aircraft flies its approach low, as the strike aircraft.
+                    matches!(f.role, Role::Strike | Role::Recon | Role::Transport) && !f.kamikaze
+                }) {
                     Some(STRIKE_SAM_REACH)
                 } else {
                     None

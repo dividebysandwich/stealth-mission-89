@@ -2430,7 +2430,11 @@ mod tests {
         assert!(k().afterburner() && k().aero.swing_wing.is_some() && k().terrain_following);
         let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
         let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
-        println!("F-111F: dry max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        println!(
+            "F-111F: dry max speed at 1000 ft: {:.0} kt, sweep {:.2}",
+            a.knots(),
+            a.wing_sweep
+        );
         assert!((540.0..660.0).contains(&a.knots()), "dry sea level {}", a.knots());
         let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
         println!("F-111F: max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);

@@ -12,8 +12,8 @@ use crate::input::{Action, ActionEvent};
 use crate::world::{WorldPos, bevy_to_wu};
 
 pub mod classic;
-pub mod modern;
 pub mod lcoss;
+pub mod modern;
 pub mod vdig;
 
 pub use classic::draw;

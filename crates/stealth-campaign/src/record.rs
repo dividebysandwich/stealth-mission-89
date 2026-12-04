@@ -1,9 +1,9 @@
 //! The pilots' record in the campaign: points for each sortie, the package bonus for
 //! objectives flown together, and every pilot's totals (who has left the server too).
 
-use crate::{CampaignEvent, Report};
 use crate::state::*;
 use crate::tuning::*;
+use crate::{CampaignEvent, Report};
 use stealth_i18n::text;
 
 /// A pilot's totals over the campaign.
@@ -79,8 +79,8 @@ impl CampaignState {
             let p = &mut all[k];
             p.air_kills += c.air_kills;
             p.ground_kills += c.ground_kills;
-            p.points += c.air_kills as i32 * POINTS_AIR_KILL
-                + c.ground_kills as i32 * POINTS_GROUND_KILL;
+            p.points +=
+                c.air_kills as i32 * POINTS_AIR_KILL + c.ground_kills as i32 * POINTS_GROUND_KILL;
         }
         for s in &self.players {
             if !all.iter().any(|p| p.name.eq_ignore_ascii_case(&s.name)) {
@@ -104,8 +104,7 @@ impl CampaignState {
             return;
         }
         let Some(name) = self.player_name(by).map(str::to_string) else { return };
-        let k = match self.console_kills.iter().position(|c| c.pilot.eq_ignore_ascii_case(&name))
-        {
+        let k = match self.console_kills.iter().position(|c| c.pilot.eq_ignore_ascii_case(&name)) {
             Some(k) => k,
             None => {
                 self.console_kills.push(ConsoleKills { pilot: name, ..Default::default() });

@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicI32;
 use std::sync::{Mutex, OnceLock};
 
-use bevy::log::{BoxedFmtLayer, BoxedLayer};
 use bevy::log::tracing_subscriber::fmt;
+use bevy::log::{BoxedFmtLayer, BoxedLayer};
 
 /// Earlier starts' logs kept (`.1.log`, the last, and on).
 const KEEP: u32 = 4;

@@ -2261,8 +2261,7 @@ fn publish(
     // display, in every cockpit view, as a fixed gun's with a full helmet display (the OH-58D's
     // gun pods) while it is selected.
     let turret = settings.aircraft.spec().turret;
-    let helmet_gun = turret
-        || (settings.aircraft.spec().hmd.full() && sim.gun_selected());
+    let helmet_gun = turret || (settings.aircraft.spec().hmd.full() && sim.gun_selected());
     let hud_gun = cockpit && sim.gun_selected();
     if hud_gun || (helmet_gun && is_cockpit_view(view.view)) {
         // The locked aircraft (position and velocity over the last sim frame) or ground
@@ -2304,8 +2303,7 @@ fn publish(
     }
     // The rocket reticle: on the HUD in the AG mode, on a full helmet display in every
     // cockpit view.
-    let helmet_rockets =
-        settings.aircraft.spec().hmd.full() && is_cockpit_view(view.view);
+    let helmet_rockets = settings.aircraft.spec().hmd.full() && is_cockpit_view(view.view);
     if stealth_sim::rockets::rocket_spec(spec)
         && !sim.gun_selected()
         && ((cockpit && hud.mode == HudMode::Gnd) || helmet_rockets)

@@ -24,17 +24,17 @@ mod controls;
 mod displays;
 mod f111_layout;
 mod f14_layout;
-mod f4e_layout;
 mod f15e_layout;
 mod f15e_wso_layout;
 mod f35c_layout;
+mod f4e_layout;
 pub(crate) mod hud_glass;
 mod instruments;
 pub mod layout;
 pub mod levers;
 mod model;
-pub mod physical;
 mod occlusion;
+pub mod physical;
 mod pick;
 pub mod scene;
 mod shading;
@@ -147,11 +147,13 @@ impl Plugin for Cockpit3dPlugin {
         )
         .add_systems(
             PreUpdate,
-            ((mouse_look, controls::interact, levers::grab_levers)
-                .chain()
-                .after(crate::input::InputSystemsSet)
-                .after(HandsUpdate),
-                physical::press.after(crate::input::InputSystemsSet))
+            (
+                (mouse_look, controls::interact, levers::grab_levers)
+                    .chain()
+                    .after(crate::input::InputSystemsSet)
+                    .after(HandsUpdate),
+                physical::press.after(crate::input::InputSystemsSet),
+            )
                 .run_if(in_state(AppState::Flight)),
         )
         .add_systems(
@@ -1350,9 +1352,7 @@ fn initial_look(mut look: ResMut<HeadLook>, mut state: ResMut<ViewState>) {
     }
 }
 
-fn release_cursor(
-    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
-) {
+fn release_cursor(mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>) {
     // Only when held: setting it again asks winit, which can't on Android and logs that.
     if let Ok(mut c) = cursor.single_mut()
         && (c.grab_mode != CursorGrabMode::None || !c.visible)
