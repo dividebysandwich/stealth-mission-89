@@ -1170,6 +1170,15 @@ impl Sim {
                 self.gun_hit_pilot(k, Self::round_point(&self.pilot_ref(k as usize).p));
                 self.bullets[i].x = 0;
             }
+            // Realistic damage: a round strikes a vehicle or an object where its path enters it.
+            if self.bullets[i].x != 0
+                && self.opts.realistic_damage
+                && let Some((x, y)) = self.round_strikes_ground(&b)
+            {
+                self.bullets[i].x = 0;
+                let f = 32 * ROUND_FINE;
+                self.round_impact(x, y, (x / f, y / f));
+            }
             self.round_on_ground(i);
         }
         self.credit = None;
@@ -1181,7 +1190,7 @@ impl Sim {
     }
 
     /// The airborne flight units a round's path over this frame passes within the hit radius
-    /// of.
+    /// of (realistic damage: through their hit boxes, [`crate::hitbox`]).
     pub(crate) fn round_hits(&self, b: &Bullet) -> Vec<usize> {
         (0..self.flights.len())
             .filter(|&j| {
@@ -1189,17 +1198,29 @@ impl Sim {
                 // A falling wreck is not shot down again.
                 u.flags & fflags::AIRBORNE != 0
                     && u.flags & fflags::DESTROYED == 0
-                    && self.round_passes(b, (u.wx, u.wy, u.alt))
+                    && if self.opts.realistic_damage {
+                        let hb = self.type_hitbox(u.spec);
+                        Self::round_in_box(b, (u.wx, u.wy, u.alt), hb, (u.heading, u.pitch, u.bank))
+                    } else {
+                        self.round_passes(b, (u.wx, u.wy, u.alt))
+                    }
             })
             .collect()
     }
 
     /// The other pilots in the air a round's path over this frame passes within the hit
-    /// radius of.
+    /// radius of (realistic damage: through their aircraft's hit boxes).
     pub(crate) fn round_hits_pilots(&self, b: &Bullet) -> Vec<u8> {
         self.other_pilots()
             .into_iter()
-            .filter(|(_, p)| self.round_passes(b, Self::round_point(p)))
+            .filter(|(k, p)| {
+                if self.opts.realistic_damage {
+                    let attitude = (p.heading, p.pitch, p.roll);
+                    Self::round_in_box(b, Self::round_point(p), self.pilot_hitbox(*k), attitude)
+                } else {
+                    self.round_passes(b, Self::round_point(p))
+                }
+            })
             .map(|(k, _)| k)
             .collect()
     }
@@ -1323,11 +1344,15 @@ impl Sim {
             }
             let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
             let d = approx(tx - bx, ty - by);
-            // A round in reach strikes now and then, and takes a few strikes to destroy it.
-            if self.gun_effect(o) * 6 / (self.diff + 2) > d
-                && self.rng.random(crate::cannon::STRIKE_ODDS) == 0
-                && self.wear_object(o, crate::cannon::punch(&self.pl))
-            {
+            // A round in reach strikes now and then, and takes a few strikes to destroy it;
+            // with realistic damage a round that came down on it strikes it.
+            let struck = if self.opts.realistic_damage {
+                self.gun_effect(o) > 0 && self.round_struck_object(o, (x, y))
+            } else {
+                self.gun_effect(o) * 6 / (self.diff + 2) > d
+                    && self.rng.random(crate::cannon::STRIKE_ODDS) == 0
+            };
+            if struck && self.wear_object(o, crate::cannon::punch(&self.pl)) {
                 self.destroy_ground(o);
                 let n = self.place_name(o as usize);
                 self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));

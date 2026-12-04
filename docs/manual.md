@@ -2611,6 +2611,11 @@ radar in standby for the run-in.
   eight; heavier rounds (the Tornado's 27 mm, the AV-8B's 25 mm, the A-10's and the AH-64's 30 mm)
   take fewer, the OH-58D's .50 cal twice as many. Only the A-10's and the AH-64's guns destroy
   tanks.
+- **Aiming the gun:** with realistic damage a round hits only what its path passes through: an
+  aircraft's own outline (span, length and height, turned as it flies), a vehicle's hull along
+  its heading, a parked aircraft, launcher, radar or boat where it stands. Every round that
+  strikes counts. With classic damage a round brings down an aircraft it passes within 60 to
+  150 m of (by the opponents' skill) and strikes now and then what it lands near.
 
 **The launch zone.** With a missile selected and a target locked, the HUD's scale shows the
 range at which it can reach the target: a line from the shortest to the longest range with a

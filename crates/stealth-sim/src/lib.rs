@@ -26,6 +26,8 @@ pub mod era;
 pub mod ground;
 pub mod guidance;
 pub mod gunship;
+mod hitbox;
+mod hitbox_table;
 pub use stealth_mission::hills;
 pub mod jamming;
 pub mod jp233;

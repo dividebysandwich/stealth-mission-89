@@ -290,7 +290,7 @@ fn single_player_parity() {
     const GOLDEN: &[u64] = &[
         0x00da406205f9adaa,
         0x524683521483f130,
-        0x374cfb8f8120e6fd,
+        0x966b83bef3e3d727,
         0xf482d2f3bd12ec15,
         0x88d235ed462da1ac,
         0x1a9c5dbcbe8624f9,
@@ -308,7 +308,7 @@ fn single_player_parity() {
         0xce067fcf02279f6f,
         0x6f627a5d9722660b,
         0xb1ad56269b8ed749,
-        0x6d4e81e1340338a4,
+        0x6cc570dd68bf8d4c,
         0xe14acd34d19fba63,
         0xe443475cfc1bf57c,
         0x60f512dd17c2faa7,
