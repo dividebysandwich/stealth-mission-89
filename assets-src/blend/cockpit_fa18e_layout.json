@@ -968,13 +968,109 @@
     },
     {
       "control": null,
-      "key": "Item(StrikeEagle(Emd))",
+      "key": "Item(Ifei(Engine))",
       "kind": null,
       "rect": [
-        -227.0,
-        35.0,
-        96.0,
-        84.0
+        -272.0,
+        38.0,
+        76.0,
+        80.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MODE\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        38.5,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"QTY\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        52.29999923706055,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Ifei(Up)",
+      "key": "Item(Arrow(Up, 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -190.0,
+        66.0999984741211,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Ifei(Down)",
+      "key": "Item(Arrow(Down, 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -190.0,
+        79.9000015258789,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"ZONE\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        93.69999694824219,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Ifei(Et)",
+      "key": "Item(Label(\"ET\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -190.0,
+        107.5,
+        22.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Ifei(Fuel))",
+      "kind": null,
+      "rect": [
+        -162.0,
+        38.0,
+        52.0,
+        46.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Ifei(Time))",
+      "kind": null,
+      "rect": [
+        -162.0,
+        90.0,
+        52.0,
+        28.0
       ],
       "round": false
     },

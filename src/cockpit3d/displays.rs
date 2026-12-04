@@ -1135,6 +1135,32 @@ pub(super) fn update_displays(
                 }
                 true
             }
+            // The F/A-18E's integrated fuel/engine indicator's windows.
+            Face::Item(Elem::Ifei(face)) => {
+                let (lo, hi) = (
+                    Vec2::new(r[0] as f32, r[1] as f32),
+                    Vec2::new((r[0] + r[2]) as f32, (r[1] + r[3]) as f32),
+                );
+                match face {
+                    crate::ifei::Face::Engine => {
+                        if let Ok((a, _)) = d.mfd.aircraft.single() {
+                            let kind = d.mfd.state.av.aircraft;
+                            let e = crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
+                            crate::emd::draw_ifei(c, lo, hi, &e);
+                        }
+                    }
+                    crate::ifei::Face::Fuel => {
+                        let fuel = d.mfd.aircraft.single().map_or(0.0, |(a, _)| a.fuel);
+                        crate::ifei::draw_fuel(c, lo, hi, fuel, fuel, d.panel.bingo());
+                    }
+                    crate::ifei::Face::Time => {
+                        let day = d.panel.dial_value(Dial::Clock);
+                        let now = d.panel.time.elapsed_secs_f64();
+                        crate::ifei::draw_time(c, lo, hi, day, d.panel.ifei.elapsed(now));
+                    }
+                }
+                true
+            }
             // The A-10C's clock and countermeasures set control windows: what lights them.
             Face::Item(Elem::A10(face)) => {
                 let on = |id: LampId| lit[id as usize];

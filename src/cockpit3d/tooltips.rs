@@ -535,6 +535,8 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
         // The A-10C's clock buttons: the legend and what it does.
+        // The F/A-18E's IFEI keys: the legend and what it does.
+        Effect::Ifei(k) => (k.label().to_string(), t!(k.tip()).to_string()),
         Effect::A10Clock(k) => {
             let id = match k {
                 crate::warthog::ClockKey::Sel => "tip-a10-clock-sel",
@@ -744,6 +746,15 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.
         Elem::StrikeEagle(crate::strike_eagle::Face::Emd) => ("EMD".to_string(), t!("tip-f15-emd")),
+        // The F/A-18E's integrated fuel/engine indicator's windows.
+        Elem::Ifei(face) => {
+            let id = match face {
+                crate::ifei::Face::Engine => "tip-f15-emd",
+                crate::ifei::Face::Fuel => "tip-ifei-fuel",
+                crate::ifei::Face::Time => "tip-ifei-time",
+            };
+            (face.label().to_string(), t!(id))
+        }
         Elem::A10(crate::warthog::Face::Clock) => {
             return Some(tip("tip-dial-clock", &[]).reading(Readout::Dial(Dial::Clock)));
         }

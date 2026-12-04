@@ -67,9 +67,9 @@ impl ClockKey {
     }
 }
 
-/// The elapsed time's timer.
+/// The elapsed time's timer (also the F/A-18E's IFEI's, `ifei`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-enum Timer {
+pub(crate) enum Timer {
     #[default]
     Reset,
     /// Counting since this time (seconds of the game's clock).
@@ -91,13 +91,7 @@ impl Clock {
     pub fn press(&mut self, key: ClockKey, now: f64) {
         match key {
             ClockKey::Sel => self.elapsed = !self.elapsed,
-            ClockKey::Ctrl if self.elapsed => {
-                self.timer = match self.timer {
-                    Timer::Reset => Timer::Running(now),
-                    Timer::Running(start) => Timer::Stopped((now - start).max(0.0)),
-                    Timer::Stopped(_) => Timer::Reset,
-                }
-            }
+            ClockKey::Ctrl if self.elapsed => self.timer = self.timer.next(now),
             ClockKey::Ctrl => {}
         }
     }
@@ -107,7 +101,24 @@ impl Clock {
         if !self.elapsed {
             return day as f64;
         }
-        match self.timer {
+        self.timer.seconds(now)
+    }
+}
+
+impl Timer {
+    /// Its button pressed at `now` (seconds of the game's clock): started, stopped and set
+    /// back to zero in turn.
+    pub(crate) fn next(self, now: f64) -> Self {
+        match self {
+            Timer::Reset => Timer::Running(now),
+            Timer::Running(start) => Timer::Stopped((now - start).max(0.0)),
+            Timer::Stopped(_) => Timer::Reset,
+        }
+    }
+
+    /// The seconds it counted at `now`.
+    pub(crate) fn seconds(self, now: f64) -> f64 {
+        match self {
             Timer::Reset => 0.0,
             Timer::Running(start) => (now - start).max(0.0),
             Timer::Stopped(s) => s,

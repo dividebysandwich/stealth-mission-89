@@ -240,6 +240,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::tomcat::PressKey>,
     MessageWriter<'w, crate::phantom::PressKey>,
     MessageWriter<'w, crate::strike_eagle::ufc::PressKey>,
+    MessageWriter<'w, crate::ifei::PressKey>,
 );
 
 fn apply(
@@ -309,6 +310,13 @@ fn apply(
             {
                 // An F-15E up-front control's key (`press=StrikeEagle(Menu)`).
                 presses.4.write(crate::strike_eagle::ufc::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Ifei(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::ifei::Key::parse)
+            {
+                // An F/A-18E IFEI key (`press=Ifei(Up)`).
+                presses.5.write(crate::ifei::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }

@@ -12,8 +12,8 @@
 # approach indexer and the flood lamps. Built here, low-poly: the flat main panel with the
 # up-front controller raised along its top under the HUD, one flush glass touchscreen (the
 # scratchpad and the soft keys: flat caps flush with the glass, `soft_key`); the two DDIs high
-# either side of it, the large centre display under it in square bezels, the engine fuel display
-# (an LCD in a plain bezel) lower left of that; the round RWR scope and the standby instruments; the low glare shield
+# either side of it, the large centre display under it in square bezels, the integrated
+# fuel/engine indicator (its windows and keys in one housing) lower left of that; the round RWR scope and the standby instruments; the low glare shield
 # with the HUD body and its combiner just behind the windscreen's bow, the approach indexer left
 # of it; the consoles with their switch panels, the two throttles on the left one; the centre
 # stick on its long shaft from the floor between the knees; the canopy jettison handle left of
@@ -722,12 +722,21 @@ for key in ("left", "right", "third"):
 screen("screen_left", scr["left"], BEZEL - 0.006, "trackcam_left")
 screen("screen_right", scr["right"], BEZEL - 0.006, "trackcam")
 screen("screen_third", scr["third"], BEZEL - 0.006, "trackcam_third")
-# The engine fuel display lower left of the centre display: an LCD (an atlas face) in one
-# black bezel standing off the panel, a screw in each corner.
-x, y, w, h = faces["Item(StrikeEagle(Emd))"]
-frame("black", (x - 8.0, y - 8.0, w + 16.0, h + 16.0), (x, y, w, h), 0.0, PLATE + 0.006)
-for u, v in ((x - 4.0, y - 4.0), (x + w + 4.0, y - 4.0), (x - 4.0, y + h + 4.0), (x + w + 4.0, y + h + 4.0)):
-    knob(u, v, 0.0015, 0.001, "metal", PLATE + 0.006)
+# The integrated fuel/engine indicator lower left of the centre display: one black housing
+# on the panel, its engine, fuel and time windows (atlas faces) in dark frames, the column of
+# keys between them (the ones the game doesn't wire raised caps too), a screw in each corner.
+IFEI_KEYS = ('Item(Label("MODE", 15, 5))', 'Item(Label("QTY", 15, 5))', 'Item(Label("ZONE", 15, 5))')
+IFEI_CAP = 0.004
+ifei = [faces[k] for k in ("Item(Ifei(Engine))", "Item(Ifei(Fuel))", "Item(Ifei(Time))")]
+x0, y0 = min(r[0] for r in ifei) - 6.0, min(r[1] for r in ifei) - 6.0
+x1, y1 = max(r[0] + r[2] for r in ifei) + 6.0, max(r[1] + r[3] for r in ifei) + 6.0
+panel_box("black", "black", (x0, y0, x1 - x0, y1 - y0), PLATE)
+for x, y, w, h in ifei:
+    frame("dark", (x - 2.5, y - 2.5, w + 5.0, h + 5.0), (x, y, w, h), PLATE, PLATE + 0.003)
+for key in IFEI_KEYS:
+    panel_box("dark", "dark", faces[key], IFEI_CAP, 0.0, PLATE)
+for u, v in ((x0 + 3.0, y0 + 3.0), (x1 - 3.0, y0 + 3.0), (x0 + 3.0, y1 - 3.0), (x1 - 3.0, y1 - 3.0)):
+    knob(u, v, 0.0015, 0.001, "metal", PLATE)
 # The round standby attitude indicator and RWR scope in bezels.
 screen("adi", scr["adi"], PLATE, round=True)
 screen("screen_rwr", scr["rwr"], PLATE, round=True)
@@ -735,7 +744,8 @@ screen("ded", scr["ded"], GLASS_T + 0.0003)
 for f in layout["faces"]:
     on_glass = in_ufc(*centre(f["rect"]))
     if f["control"] is None:
-        face(f["key"], f["rect"], GLASS_T + 0.0004 if on_glass else PLATE + 0.0005, f["round"])
+        offset = GLASS_T + 0.0004 if on_glass else PLATE + 0.0005
+        face(f["key"], f["rect"], offset + IFEI_CAP if f["key"] in IFEI_KEYS else offset, f["round"])
         if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)

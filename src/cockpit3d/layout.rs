@@ -69,9 +69,9 @@ pub enum PanelStyle {
     /// flight management keyboards and the AFCS panel on the centre console.
     Mh60r,
     /// The F/A-18E's: the two DDIs high either side of the up-front controller (one glass
-    /// touchscreen) under the HUD, the large centre display under it with the engine fuel
-    /// display (an LCD panel item, not an MFD) lower left of it and the standby instruments
-    /// right; a centre stick.
+    /// touchscreen) under the HUD, the large centre display under it with the integrated
+    /// fuel/engine indicator (panel windows, not an MFD) lower left of it and the standby
+    /// instruments right; a centre stick.
     Fa18e,
     /// The EA-18G's electronic warfare officer's (rear) cockpit: the up-front controller's
     /// touchscreen high on the centre line, the large centre display (the third MFD) under it,
@@ -224,6 +224,8 @@ pub enum Effect {
     Mfd(crate::mfd::MfdCmd),
     /// A button of the A-10C's digital clock (`warthog::Clock`).
     A10Clock(crate::warthog::ClockKey),
+    /// A key of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
+    Ifei(crate::ifei::Key),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -328,6 +330,8 @@ pub enum Elem {
     A10(crate::warthog::Face),
     /// An F-15E face drawn live (the engine monitor display).
     StrikeEagle(crate::strike_eagle::Face),
+    /// A window of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
+    Ifei(crate::ifei::Face),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -2618,7 +2622,8 @@ impl PanelLayout {
     ///   TIME, ORD, EMCON).
     /// - The left and right DDIs (the left and right MFDs) high either side of it; the large
     ///   centre display (the third MFD, the HSI at first) under it, between the knees, and the
-    ///   engine fuel display (an LCD in its own bezel, the F-15E's EMD) lower left of that.
+    ///   integrated fuel/engine indicator (`ifei`: the engine window, its keys, the fuel and
+    ///   time windows) lower left of that.
     /// - Outboard of the left DDI: the fire light and the master caution, the stall and lock
     ///   lights, the master mode keys (A/A, A/G, NAV), the master arm on its stripes. Outboard
     ///   of the right DDI: the RWR scope with its keys, the warning and caution lights.
@@ -2774,13 +2779,26 @@ impl PanelLayout {
             None,
             false,
         );
-        // Lower left of the centre display: the engine fuel display, both engines' readings.
-        put(
-            Elem::StrikeEagle(crate::strike_eagle::Face::Emd),
-            rect(-227.0, 35.0, 96.0, 84.0),
-            None,
-            false,
-        );
+        // Lower left of the centre display: the integrated fuel/engine indicator, its engine
+        // window, the column of keys (the bingo arrows and ET wired), the fuel window over the
+        // time window.
+        put(Elem::Ifei(crate::ifei::Face::Engine), rect(-272.0, 38.0, 76.0, 80.0), None, false);
+        for (k, (elem, key)) in [
+            (Elem::Label("MODE", 15, 5), None),
+            (Elem::Label("QTY", 15, 5), None),
+            (Elem::Arrow(Arrow::Up, 15, 5), Some(crate::ifei::Key::Up)),
+            (Elem::Arrow(Arrow::Down, 15, 5), Some(crate::ifei::Key::Down)),
+            (Elem::Label("ZONE", 15, 5), None),
+            (Elem::Label("ET", 15, 5), Some(crate::ifei::Key::Et)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = rect(-190.0, 38.5 + 13.8 * k as f32, 22.0, 11.0);
+            put(elem, r, key.map(E::Ifei), false);
+        }
+        put(Elem::Ifei(crate::ifei::Face::Fuel), rect(-162.0, 38.0, 52.0, 46.0), None, false);
+        put(Elem::Ifei(crate::ifei::Face::Time), rect(-162.0, 90.0, 52.0, 28.0), None, false);
 
         // The HIRES canvas' shape: the DDIs 140 mm wide high either side of the controller,
         // the centre display 170 under it.

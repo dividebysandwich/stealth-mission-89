@@ -75,6 +75,7 @@ mod hotas_evdev;
 mod hotas_profiles;
 mod hud;
 mod i18n;
+mod ifei;
 mod input;
 mod input_dialog;
 mod intruder;
@@ -418,6 +419,7 @@ pub fn run() {
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
             strike_eagle::StrikeEaglePlugin,
+            ifei::IfeiPlugin,
             f35::F35Plugin,
             tornado::TornadoPlugin,
         ))

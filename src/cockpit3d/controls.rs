@@ -122,7 +122,8 @@ impl Effect {
             | Effect::Tomcat(_)
             | Effect::Phantom(_)
             | Effect::StrikeEagle(_)
-            | Effect::A10Clock(_) => {
+            | Effect::A10Clock(_)
+            | Effect::Ifei(_) => {
                 return None;
             }
             Effect::Mfd(c) => cmd_action(c),
@@ -329,6 +330,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
         ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
         ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
+        ("Ifei", [key]) => Effect::Ifei(crate::ifei::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -436,6 +438,11 @@ pub(super) struct Fire<'w, 's> {
     ufc_keys: MessageReader<'w, 's, crate::strike_eagle::ufc::PressKey>,
     /// The A-10C's digital clock, timed by the game's clock.
     a10_clock: ResMut<'w, crate::warthog::Clock>,
+    /// The F/A-18E's integrated fuel/engine indicator, and the flown aircraft (its own bingo
+    /// fuel).
+    ifei: ResMut<'w, crate::ifei::Ifei>,
+    ifei_keys: MessageReader<'w, 's, crate::ifei::PressKey>,
+    settings: Res<'w, crate::settings::Settings>,
     time: Res<'w, Time>,
 }
 
@@ -511,6 +518,10 @@ impl Fire<'_, '_> {
                 self.mfd_commands.write(MfdCommand(c));
             }
             Effect::A10Clock(key) => self.a10_clock.press(key, self.time.elapsed_secs_f64()),
+            Effect::Ifei(key) => {
+                let bingo = self.ifei.bingo.unwrap_or(self.settings.aircraft.spec().flight().bingo);
+                self.ifei.press(key, self.time.elapsed_secs_f64(), bingo);
+            }
         }
     }
 
@@ -627,6 +638,7 @@ pub(super) fn interact(
         .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
         .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
         .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
+        .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {

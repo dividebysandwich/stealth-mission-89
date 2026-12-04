@@ -837,12 +837,20 @@ pub struct PanelParams<'w, 's> {
     pub phantom_status: Res<'w, crate::phantom::PhantomStatus>,
     /// The F-15E's up-front control (`strike_eagle::ufc`).
     pub ufc: Res<'w, crate::strike_eagle::ufc::Ufc>,
+    /// The F/A-18E's and EA-18G's integrated fuel/engine indicator (its bingo fuel).
+    pub ifei: Res<'w, crate::ifei::Ifei>,
 }
 
 impl PanelParams<'_, '_> {
-    /// The flown aircraft's bingo fuel (lbs), below which the low-fuel light blinks.
+    /// The flown aircraft's bingo fuel (lbs), below which the low-fuel light blinks: the
+    /// IFEI's setting in the Super Hornets.
     pub fn bingo(&self) -> f32 {
-        self.settings.aircraft.spec().flight().bingo
+        use crate::aircraft::AircraftKind as K;
+        let own = self.settings.aircraft.spec().flight().bingo;
+        match self.settings.aircraft {
+            K::FA18E | K::EA18G => self.ifei.bingo.unwrap_or(own),
+            _ => own,
+        }
     }
 
     /// Which lamps are lit, indexed by `LampId`.

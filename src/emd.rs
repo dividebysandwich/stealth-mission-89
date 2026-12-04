@@ -21,16 +21,34 @@ const SEGMENTS: [u8; 10] = [
     0b1111111, 0b1101111,
 ];
 
-/// A number in seven-segment figures, right-aligned at `x` (its top at `y`, `h` tall), the
-/// segments `pen` wide.
+/// A number in seven-segment figures, right-aligned at `x` (its top at `y`, `h` tall).
 fn figures(c: &mut Canvas, x: f32, y: f32, h: f32, value: i32, colour: u8) {
-    let text = value.max(0).to_string();
+    digits(c, x, y, h, &value.max(0).to_string(), colour);
+}
+
+/// Seven-segment figures (digits, a blank for a space, a colon's two dots for ':'),
+/// right-aligned at `x`, their top at `y`, `h` tall.
+pub(crate) fn digits(c: &mut Canvas, x: f32, y: f32, h: f32, text: &str, colour: u8) {
     let w = h * 0.52;
     let gap = h * 0.16;
     let pen = (h * 0.11).max(1.0);
-    let n = text.len() as f32;
-    let mut left = x - n * w - (n - 1.0) * gap;
+    let colon = h * 0.12;
+    let width: f32 = text.bytes().map(|ch| if ch == b':' { colon } else { w }).sum::<f32>()
+        + (text.len().max(1) - 1) as f32 * gap;
+    let mut left = x - width;
     for ch in text.bytes() {
+        if ch == b':' {
+            for dy in [0.3, 0.7] {
+                let q = Vec2::new(left + colon / 2.0, y + h * dy);
+                c.stroke(q - Vec2::Y * pen * 0.5, q + Vec2::Y * pen * 0.5, pen, colour);
+            }
+            left += colon + gap;
+            continue;
+        }
+        if !ch.is_ascii_digit() {
+            left += w + gap;
+            continue;
+        }
         let bits = SEGMENTS[(ch - b'0') as usize];
         let (l, r, t, m, b) = (left, left + w, y, y + h / 2.0, y + h);
         let inset = pen * 0.6;
@@ -54,6 +72,17 @@ fn figures(c: &mut Canvas, x: f32, y: f32, h: f32, value: i32, colour: u8) {
 
 /// Draws the EMD in the box from `lo` to `hi` of `c` (cleared black).
 pub fn draw_in(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
+    draw_style(c, lo, hi, e, false);
+}
+
+/// Draws the engine window of the F/A-18E's and EA-18G's integrated fuel/engine indicator
+/// (`ifei`) in the box from `lo` to `hi` of `c`: the EMD's readings with the IFEI's legends,
+/// the fuel flow in hundreds of pounds an hour.
+pub fn draw_ifei(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
+    draw_style(c, lo, hi, e, true);
+}
+
+fn draw_style(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng, ifei: bool) {
     c.fill_rect(lo.x as i32, lo.y as i32, (hi.x - lo.x) as i32, (hi.y - lo.y) as i32, BLACK);
     let (w, h) = (hi.x - lo.x, hi.y - lo.y);
     let at = |x: f32, y: f32| lo + Vec2::new(x * w, y * h);
@@ -73,15 +102,17 @@ pub fn draw_in(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
     let rq = at(0.94, 0.04);
     stroke_text_at(c, rq.x, rq.y, "R", small, 1.0, WHITE, Align::Right);
     label(c, 0.05, "ENGINE");
-    let per = e.flow / e.engines.max(1) as f32;
-    let rows = [(0.08, "RPM %", e.core), (0.24, "TEMP C", e.temp), (0.40, "FF", [per; 4])];
+    // (The IFEI's fuel flow in hundreds of pounds an hour.)
+    let per = e.flow / e.engines.max(1) as f32 / if ifei { 100.0 } else { 1.0 };
+    let names = if ifei { ["RPM", "TEMP", "FF"] } else { ["RPM %", "TEMP C", "FF"] };
+    let rows = [(0.08, names[0], e.core), (0.24, names[1], e.temp), (0.40, names[2], [per; 4])];
     for (y, name, v) in rows {
         let fire = |i: usize| e.fire && i == 0;
         value(c, 0, y, v[0], fire(0));
         value(c, 1, y, v[1.min(e.engines.max(1) - 1)], fire(1));
         label(c, y + 0.06, name);
     }
-    label(c, 0.52, "PPH");
+    label(c, 0.52, if ifei { "X100" } else { "PPH" });
     // The nozzles: quarter arcs round a centre high and outboard, from 0 (pointing inboard,
     // level with the centre) down to 100 (straight under it), a pointer out from the centre.
     let r = w.min(h) * 0.21;
@@ -100,11 +131,16 @@ pub fn draw_in(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
         for f in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
             c.stroke(o + dir(f) * r, o + dir(f) * (r - 5.0), 1.2, WHITE);
         }
-        // The legends: 0 over the arc's top end, 50 inside its middle, 100 outboard of its
-        // foot.
+        // The legends: 0 over the arc's top end (inboard of it on the IFEI), 50 inside its
+        // middle, 100 outboard of its foot.
         let small = small * 0.8;
+        let zero = if ifei {
+            o + dir(0.0) * (r + small * 0.5 + 3.0)
+        } else {
+            o + dir(0.0) * r - Vec2::new(0.0, small + 3.0)
+        };
         for (q, s) in [
-            (o + dir(0.0) * r - Vec2::new(0.0, small + 3.0), "0"),
+            (zero, "0"),
             (o + dir(0.5) * (r - small - 8.0), "50"),
             (o + dir(1.0) * r + Vec2::new(side * (small * 2.0 + 3.0), 0.0), "100"),
         ] {
@@ -113,13 +149,17 @@ pub fn draw_in(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
         let k = (e.nozzle[i.min(e.engines.max(1) - 1)] / 100.0).clamp(0.0, 1.0);
         c.stroke(o + dir(k) * (r * 0.45), o + dir(k) * (r - 3.0), 1.6, WHITE);
     }
-    label(c, 0.63, "NOZ");
-    label(c, 0.68, "POS");
-    label(c, 0.73, "%");
+    if ifei {
+        label(c, 0.68, "NOZ");
+    } else {
+        label(c, 0.63, "NOZ");
+        label(c, 0.68, "POS");
+        label(c, 0.73, "%");
+    }
     for i in 0..2 {
         value(c, i, 0.85, e.oil[i.min(e.engines.max(1) - 1)], false);
     }
-    label(c, 0.90, "OIL PSI");
+    label(c, 0.90, if ifei { "OIL" } else { "OIL PSI" });
 }
 
 #[cfg(test)]
