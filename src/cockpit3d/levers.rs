@@ -66,6 +66,10 @@ pub struct CockpitAnchors {
     /// The stick senses the controller's tilt wherever it stands (the model's `tilt`: the
     /// F-14 RIO's hand controller on its pedestal on the centre line), not the hand's position.
     pub tilt_stick: bool,
+    /// The stick is linked to the other seat's (the model's `follows`: the F-15E's back
+    /// seat's): it shows the stick the flight model applies, the seat's own input moves it
+    /// not.
+    pub follows_pilot: bool,
     pub throttle_idle: Vec3,
     pub throttle_full: Vec3,
     /// The pivot of a collective or of a throttle swinging on its quadrant (none: the throttle
@@ -95,6 +99,7 @@ impl Default for CockpitAnchors {
             stick_pivot: Vec3::new(0.40, -0.48, -0.22),
             grip_height: GRIP_HEIGHT,
             tilt_stick: false,
+            follows_pilot: false,
             throttle_idle: Vec3::new(-0.40, -0.40, -0.12),
             throttle_full: Vec3::new(-0.40, -0.40, -0.30),
             throttle_pivot: None,
@@ -921,9 +926,15 @@ pub(super) fn animate_levers(
         let tilt = stick_tilt(anchors.stick_pivot, anchors.grip_height, anchors.tilt_stick);
         // A gunner's cockpit's stick (the A-6's slew stick) as his hand has it: it slews the
         // pod, the AI flies.
-        let (pitch, roll, yaw) = match gunner.stick {
-            Some(s) => (s.y.clamp(-1.0, 1.0), s.x.clamp(-1.0, 1.0), 0.0),
-            None => (controls.pitch, controls.roll, controls.yaw),
+        let (pitch, roll, yaw) = match (gunner.stick, aircraft.single()) {
+            // A stick linked to the pilot's (the F-15E's back seat's, the model's `follows`):
+            // it moves as he (or the AI flying) moves his.
+            (_, Ok(a)) if anchors.follows_pilot => {
+                let s = a.applied_stick();
+                (s.y, s.x, 0.0)
+            }
+            (Some(s), _) => (s.y.clamp(-1.0, 1.0), s.x.clamp(-1.0, 1.0), 0.0),
+            _ => (controls.pitch, controls.roll, controls.yaw),
         };
         tf.rotation = Quat::from_rotation_x(pitch * tilt)
             * Quat::from_rotation_z(-roll * tilt)

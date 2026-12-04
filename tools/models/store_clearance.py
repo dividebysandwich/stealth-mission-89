@@ -34,7 +34,7 @@ GROUND = {23: lambda y: aircraft.F16_GROUND, 32: lambda y: aircraft.A10_GROUND, 
           47: lambda y: aircraft.harrier_ground(y), 79: lambda y: aircraft.FA18E_GROUND,
           81: lambda y: aircraft.FA18E_GROUND, 27: lambda y: aircraft.A6_GROUND,
           5: lambda y: aircraft.F14_GROUND, 29: lambda y: aircraft.F111_GROUND,
-          8: lambda y: aircraft.F4_GROUND}
+          8: lambda y: aircraft.F4_GROUND, 34: lambda y: aircraft.F15_GROUND}
 # Full aft sweep of the swing-wing jets' outer wings (degrees from fully forward): the
 # Tornado's, the F-14's (68 degrees, 48.9 in the model: its stores hang from the gloves
 # and the body, which the wings sweep past).

@@ -159,7 +159,7 @@ impl crate::pilot::Pilot {
 
     /// The height (ft) below which ground radars lose the aircraft in the ground clutter.
     pub(crate) fn low_level_ft(&self) -> i32 {
-        if self.tornado { TORNADO_LOW_LEVEL_FT } else { LOW_LEVEL_FT }
+        if self.tornado || self.strike_eagle { TORNADO_LOW_LEVEL_FT } else { LOW_LEVEL_FT }
     }
 }
 

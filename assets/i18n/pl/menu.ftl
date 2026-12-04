@@ -305,6 +305,11 @@ aircraft-f4e =
         Myśliwiec-bombowiec z epoki Wietnamu, pilot i oficer systemów uzbrojenia
         Mach 2,2, działko M61 pod nosem
         Sparrowy w czterech gniazdach pod kadłubem, Sidewindery
+aircraft-f15e =
+    .facts =
+        Dwurolowy myśliwiec uderzeniowy, pilot i oficer systemów uzbrojenia
+        Mach 2,3, działko M61, radar śledzenia rzeźby terenu
+        Bomby w rzędach na zbiornikach konforemnych, zasobniki LANTIRN
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

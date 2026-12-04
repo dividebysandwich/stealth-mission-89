@@ -305,6 +305,11 @@ aircraft-f4e =
         Vietnamo epochos naikintuvas-bombonešis, pilotas ir ginklų sistemų karininkas
         Machas 2,2, M61 patranka po nosimi
         Sparrow keturiuose lizduose po fiuzeliažu, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvejopos paskirties smogiamasis naikintuvas, pilotas ir ginklų sistemų karininkas
+        Machas 2,3, M61 patranka, reljefo sekimo radaras
+        Bombos eilėmis ant konforminių bakų, „LANTIRN“ konteineriai
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

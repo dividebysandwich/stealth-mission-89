@@ -159,7 +159,7 @@ const ORBIT_CLEARANCE: f32 = 300.0;
 fn cruise_least(kind: crate::aircraft::AircraftKind) -> f32 {
     use crate::aircraft::AircraftKind as K;
     match kind {
-        K::Tornado | K::F111 => 480.0,
+        K::Tornado | K::F111 | K::F15E => 480.0,
         K::F4E => 450.0,
         _ => 420.0,
     }
@@ -190,7 +190,9 @@ pub fn seat_gunner(
     let Some(p) = combat.sim.remote_pilots().into_iter().find(|p| p.id == owner) else { return };
     let (at, rot) = crate::sim_render::remote_pose(combat, &p);
     let v = combat.remote_track.view_at(owner, combat.remote_time, p.view);
-    let engine = combat.sim.crew_view(combat.sim.active_pilot()).map(|c| c.engine);
+    let crew = combat.sim.crew_view(combat.sim.active_pilot());
+    let engine = crew.as_ref().map(|c| c.engine);
+    let stick = crew.as_ref().map(|c| c.stick);
     if let Ok((mut pos, mut a, mut tf)) = player.single_mut() {
         pos.0 = at;
         a.orientation = rot;
@@ -202,6 +204,11 @@ pub fn seat_gunner(
         a.velocity = v.velocity as f32;
         if let Some(e) = engine {
             a.show_engine(p.helicopter, e, dt);
+        }
+        // The owner's stick as his flight model applies it (the back seat's stick follows it).
+        if let Some([pitch, roll]) = stick {
+            a.pitch_input = pitch as f32 / 100.0 * 42.0;
+            a.roll_input = roll as f32 / 100.0 * 126.0;
         }
         a.on_ground = false;
         a.ended = None;
@@ -526,6 +533,7 @@ pub(crate) fn orbit(
             | crate::aircraft::AircraftKind::Tornado
             | crate::aircraft::AircraftKind::F111
             | crate::aircraft::AircraftKind::F4E
+            | crate::aircraft::AircraftKind::F15E
     );
     // The gunship the AI took off flies the route the same way until the pod holds a point.
     if state.route && (crew_jet || held.is_some()) {

@@ -305,6 +305,11 @@ aircraft-f4e =
         Avion de vânătoare-bombardament din epoca Vietnamului, pilot și ofițer de sisteme de armament
         Mach 2,2, tun M61 sub bot
         Sparrow în patru locașuri sub fuzelaj, Sidewinder
+aircraft-f15e =
+    .facts =
+        Avion de vânătoare-bombardament cu rol dublu, pilot și ofițer de sisteme de armament
+        Mach 2,3, tun M61, radar de urmărire a terenului
+        Bombe în rânduri pe rezervoarele conformale, containere LANTIRN
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături

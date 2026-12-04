@@ -45,6 +45,7 @@ LIGHTS = {
     19: FIGHTER_WHITE,  # Mirage F1
     20: FIGHTER_WHITE,  # F-5
     21: [(SINGLE, "fin")],  # F-15
+    34: [(SINGLE, "fin")],  # F-15E
     22: TWIN_RED,  # Su-27
     23: [(SINGLE, "fin")],  # F-16
     45: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # Tornado IDS: spine and belly beacons

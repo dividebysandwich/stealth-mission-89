@@ -250,9 +250,43 @@ impl MfdState {
     pub fn map_shown(&self) -> bool {
         if self.modern {
             self.av.shown(crate::avionics::Format::Map).is_some() && !self.av.map_way
+                || self.tsd_shown()
         } else {
             self.left == LeftMfd::Map
         }
+    }
+
+    /// The F-15E's TSD is up (its moving map from the map's raster, at the HSD's scale).
+    pub fn tsd_shown(&self) -> bool {
+        self.modern
+            && self.av.f15e()
+            && !self.av.declutter
+            && self.av.shown(crate::avionics::Format::Hsd).is_some()
+    }
+
+    /// The map raster's zoom: the F-15E's TSD's for its range (the one whose scale is the
+    /// nearest), else the MAP's.
+    pub fn raster_zoom(&self) -> i32 {
+        if self.tsd_shown() && self.av.shown(crate::avionics::Format::Map).is_none() {
+            let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
+            let view = crate::avionics::HsdView::new(
+                DVec2::ZERO,
+                0.0,
+                crate::avionics::HSD_RANGES[self.av.hsd_range],
+                self.av.hsd_centred,
+                size,
+            );
+            // Map units (32 wu) per display pixel.
+            let want = 1.0 / view.scale / 32.0;
+            return (0..=10)
+                .min_by(|&a, &b| {
+                    (hires_scale(a).ln() - want.ln())
+                        .abs()
+                        .total_cmp(&(hires_scale(b).ln() - want.ln()).abs())
+                })
+                .unwrap_or(self.map_zoom);
+        }
+        self.map_zoom
     }
 
     /// The SMS page's ripple for the simulation: bombs per release and their spacing (ft);
@@ -358,6 +392,14 @@ pub enum MfdCmd {
     /// WAY page: nudges the selected waypoint one step over the map (screen x right, y up), as
     /// the keypad does (`edit_waypoints`).
     WaypointNudge(i8, i8),
+    /// The F-15E's M button: MENU 1 on a display, or shut again.
+    Menu(MfdSide),
+    /// The F-15E's MENU 1 PROG: programming the display's sequence of three pages on or off.
+    Prog(MfdSide),
+    /// The F-15E's MENU 1: a page picked (up on the display, or into its sequence with PROG).
+    Page(MfdSide, crate::avionics::Format),
+    /// The F-15E's DCL: its pages decluttered or not.
+    Declutter,
 }
 
 /// Sent by the cockpit's bezel buttons.
@@ -539,7 +581,8 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ToggleOrient => Action::MapOrientation,
         MfdCmd::Flir => Action::Flir,
         MfdCmd::Ils => Action::Ils,
-        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => f.action(),
+        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => f.action(),
+        MfdCmd::Menu(_) | MfdCmd::Prog(_) | MfdCmd::Declutter => Action::Maps,
         MfdCmd::Row(..) => Action::Maps,
         MfdCmd::Soi(_) | MfdCmd::SwapSoi => Action::SwapSoi,
         MfdCmd::HsdRange(d)
@@ -889,6 +932,9 @@ fn reset_mfd(
     if settings.aircraft.strike_systems() {
         av.tornado_start();
     }
+    if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+        av.f15e_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -974,6 +1020,9 @@ fn mfd_keys(
         }
         if settings.aircraft == crate::aircraft::AircraftKind::F4E {
             state.av.phantom_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+            state.av.f15e_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();
@@ -1501,7 +1550,7 @@ fn render_map(
     }
     let (x, y) = map_units(pos);
     let (h, _, _) = a.euler();
-    let zoom = state.map_zoom;
+    let zoom = state.raster_zoom();
     let map16 = palette
         .remaps
         .iter()
@@ -1517,7 +1566,7 @@ fn render_map(
             DVec2::new(bx, by),
             h as f64,
             zoom,
-            state.map_heading_up,
+            state.map_heading_up || state.tsd_shown(),
             Vec2::new(HIRES.0 as f32, HIRES.1 as f32),
         );
         if raster.buf_valid && raster.buf_view.scale == view.scale {
@@ -2270,6 +2319,47 @@ impl MfdParams<'_, '_> {
     }
 
     // --- Modern (231x180) pages ---------------------------------------------------------------
+
+    /// The F-15E's TSD's moving map: the map's raster under the HSD's `view` (its own colours;
+    /// black where the raster has nothing).
+    pub(crate) fn draw_tsd_map(
+        &self,
+        c: &mut Canvas,
+        view: &crate::avionics::HsdView,
+        muted: bool,
+    ) {
+        let r = &self.raster;
+        // (The green MPD's: the MAP format's muted terrain, dark under the symbols.)
+        let tones = if muted {
+            // Water navy, the land dark: dim green through the phosphor.
+            self.modern_tones().map(|t| if t == 2 { 2 } else { 8 })
+        } else {
+            std::array::from_fn(|i| i as u8)
+        };
+        if !r.buf_valid {
+            c.clear(5);
+            return;
+        }
+        let (w, ht, s) = (c.pw(), c.ph(), c.scale as f32);
+        let (sin, cos) = view.heading.sin_cos();
+        for y in 0..ht {
+            for x in 0..w {
+                // Display pixel -> world units (east, north) -> map units -> the buffer.
+                let q = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / s - view.origin;
+                let (right, ahead) = (q.x as f64 / view.scale, -q.y as f64 / view.scale);
+                let east = view.own.x + right * cos + ahead * sin;
+                let north = view.own.y - right * sin + ahead * cos;
+                let b = r.buf_view.to_screen(east / 32.0, 0x8000 as f64 - north / 32.0);
+                let (bx, by) = (b.x.floor() as i32, b.y.floor() as i32);
+                c.px[y * w + x] =
+                    if bx >= 0 && by >= 0 && (bx as usize) < BUFFER && (by as usize) < BUFFER {
+                        tones[r.buffer.px[by as usize * BUFFER + bx as usize] as usize]
+                    } else {
+                        5
+                    };
+            }
+        }
+    }
 
     /// The modern map; `modern`: the modern avionics' MAP format (muted terrain, no orientation
     /// tag: it is on a bezel button).

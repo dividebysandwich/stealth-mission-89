@@ -25,6 +25,8 @@ mod displays;
 mod f111_layout;
 mod f14_layout;
 mod f4e_layout;
+mod f15e_layout;
+mod f15e_wso_layout;
 pub(crate) mod hud_glass;
 mod instruments;
 pub mod layout;

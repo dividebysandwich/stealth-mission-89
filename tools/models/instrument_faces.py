@@ -762,6 +762,60 @@ def fuel_panel_face(model):
     return p.image()
 
 
+def fuel_f15e_face(model):
+    """The F-15E's FUEL QTY: the title, the internal fuel's dial (0-14 thousand pounds, INTL
+    LBS/1000), TOTAL LBS under the total's counter, the LEFT and RIGHT counters, the selector's
+    legends round its knob, BINGO by its knob (instrument_spec.py FUEL_F15E)."""
+    x, y, w, h = S.slot_rect(model)
+    p = Painter(w, h, (46, 47, 50))
+    L = S.FUEL_F15E
+    grey = (214, 214, 206)
+    p.text(0.0, L["title"], "FUEL QTY", 0.11, MEDIUM, fill=grey, glow=160, track=0.02)
+    (cx, cy), R = L["dial"], L["radius"]
+    # The dial: a black disc cut off flat over the total's counter.
+    pts = []
+    for i in range(49):
+        a = 2 * math.pi * i / 48
+        pts.append((cx + math.sin(a) * R, max(cy + math.cos(a) * R, L["total"][2] + 0.03)))
+    p.poly(pts, S.FACE, 0)
+    table = S.FUEL_INTL
+    for v in range(0, 29):
+        a = math.radians(S.interp(table, v / 2.0))
+        major = v % 4 == 0
+        d0, d1 = R * (0.74 if major else 0.84), R * 0.95
+        wd = (0.035 if major else 0.022) * R
+        s_, c_ = math.sin(a), math.cos(a)
+        p.poly([(cx + s_ * d0 - c_ * wd, cy + c_ * d0 + s_ * wd), (cx + s_ * d1 - c_ * wd, cy + c_ * d1 + s_ * wd),
+                (cx + s_ * d1 + c_ * wd, cy + c_ * d1 - s_ * wd), (cx + s_ * d0 + c_ * wd, cy + c_ * d0 - s_ * wd)], S.INK, 255)
+    for v in range(0, 15, 2):
+        a = math.radians(S.interp(table, v))
+        p.text(cx + math.sin(a) * R * 0.56, cy + math.cos(a) * R * 0.56, str(v), R * 0.17)
+    p.text(cx, cy + R * 0.20, "INTL", R * 0.15)
+    p.text(cx, cy + R * 0.02, "LBS/1000", R * 0.08, MEDIUM)
+    # The total's counter: a window of five cells, the last two printed 0.
+    tx, lo, hi, cell = L["total"]
+    x0 = tx - 2.5 * cell
+    p.rect(x0, x0 + 5 * cell, lo, hi, (12, 12, 12), 0)
+    for k in (3, 4):
+        p.text(x0 + cell * (k + 0.5), (lo + hi) / 2, "0", (hi - lo) * 0.62)
+    p.text(tx, L["total_label"], "TOTAL LBS", 0.075, BOLD, fill=grey, glow=160, track=0.01)
+    lo, hi, cell = L["side_window"]
+    for sx, name in L["sides"]:
+        x0 = sx - 2.0 * cell
+        p.rect(x0, x0 + 4 * cell, lo, hi, (12, 12, 12), 0)
+        for k in (2, 3):
+            p.text(x0 + cell * (k + 0.5), (lo + hi) / 2, "0", (hi - lo) * 0.62)
+        p.text(sx, L["side_label"], name, 0.065, BOLD, fill=grey, glow=160)
+    kx, ky, kr = L["knob"]
+    for text, deg in L["legends"]:
+        a = math.radians(deg)
+        r = kr + 0.16 + 0.04 * len(text) / 4
+        p.text(kx + math.sin(a) * r, ky + math.cos(a) * r * 0.6, text, 0.05, MEDIUM, fill=grey, glow=120)
+    bx, by, br = L["bingo"]
+    p.text(bx - 0.05, by + br + 0.10, "BINGO", 0.06, MEDIUM, fill=grey, glow=120)
+    return p.image()
+
+
 def main():
     atlas = Image.new("RGBA", (S.ATLAS, S.ATLAS_H), S.FACE + (0,))
     painters = {
@@ -776,6 +830,7 @@ def main():
         "pointer_scale": pointer_scale_face,
         "slip": lambda m: slip_face(),
         "fuel_panel": fuel_panel_face,
+        "fuel_f15e": fuel_f15e_face,
     }
     for model, spec in S.MODELS.items():
         x, y, _, _ = S.slot_rect(model)

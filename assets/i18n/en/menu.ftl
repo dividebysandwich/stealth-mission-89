@@ -305,6 +305,11 @@ aircraft-f4e =
         Vietnam-era fighter-bomber, pilot and weapon systems officer
         Mach 2.2, M61 cannon under the nose
         Sparrows in four wells under the belly, Sidewinders
+aircraft-f15e =
+    .facts =
+        Dual-role strike fighter, pilot and weapon systems officer
+        Mach 2.3, M61 cannon, terrain following radar
+        Bombs in rows on its conformal tanks, LANTIRN pods
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

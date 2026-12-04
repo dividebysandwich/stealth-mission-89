@@ -305,6 +305,11 @@ aircraft-f4e =
         Vietnami korszakbeli vadászbombázó, pilóta és fegyverrendszer-tiszt
         Mach 2,2, M61-es gépágyú az orr alatt
         Sparrow-k négy fészekben a törzs alatt, Sidewinderek
+aircraft-f15e =
+    .facts =
+        Kettős szerepkörű csapásmérő vadászgép, pilóta és fegyverrendszer-tiszt
+        Mach 2,3, M61-es gépágyú, terepkövető radar
+        Bombák sorokban a konform tartályokon, LANTIRN konténerek
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

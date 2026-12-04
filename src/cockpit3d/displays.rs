@@ -369,7 +369,9 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F111
         | PanelStyle::F111Wso
         | PanelStyle::F4e
-        | PanelStyle::F4eWso => MM_TEXELS,
+        | PanelStyle::F4eWso
+        | PanelStyle::F15e
+        | PanelStyle::F15eWso => MM_TEXELS,
     }
 }
 
@@ -864,10 +866,30 @@ pub(super) fn update_displays(
                     MfdSide::Third => d.mfd.draw_third(&mut tex.canvas, &art, &fonts),
                     MfdSide::Fourth => d.mfd.draw_fourth(&mut tex.canvas, &art, &fonts),
                 }
+                // The F-15E's: the MPDs green (the phosphor), the MPCDs in colour; the HUD
+                // repeater's symbols over its page.
+                if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+                    use crate::strike_eagle::mpd;
+                    tex.mono = mpd::mono(side).then_some(mpd::PHOSPHOR);
+                    let av = &d.mfd.state.av;
+                    if av.format(side) == crate::avionics::Format::Hud
+                        && av.menu(side).is_none()
+                        && let Some(frame) = d.hud.frame(d.mfd.state.camera_shown())
+                    {
+                        crate::strike_eagle::pages::hud_repeat(&mut tex.canvas, &frame);
+                    }
+                } else {
+                    tex.mono = None;
+                }
                 // The radar's ground map under the page's symbols.
                 let (pw, ph, scale) = (tex.canvas.pw(), tex.canvas.ph(), tex.canvas.scale as f32);
                 tex.backdrop =
                     crate::avionics::gm_backdrop(&d.mfd, side, tex.backdrop.take(), pw, ph, scale);
+                if settings.aircraft == crate::aircraft::AircraftKind::F15E
+                    && let Some(palette) = d.mfd.palette.as_deref()
+                {
+                    crate::strike_eagle::mpd::dump_png(tex, palette, side);
+                }
             }
             CanvasRole::Adi => {
                 let style = settings.cockpit().0;
@@ -1051,6 +1073,19 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::Gauge) => {
                 draw_gauge(c, r, emv, egr, ear);
+                true
+            }
+            // The F-15E's engine monitor display: both engines' readings.
+            Face::Item(Elem::StrikeEagle(crate::strike_eagle::Face::Emd)) => {
+                if let Ok((a, _)) = d.mfd.aircraft.single() {
+                    let kind = d.mfd.state.av.aircraft;
+                    let e = crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
+                    let (lo, hi) = (
+                        Vec2::new(r[0] as f32, r[1] as f32),
+                        Vec2::new((r[0] + r[2]) as f32, (r[1] + r[3]) as f32),
+                    );
+                    crate::emd::draw_in(c, lo, hi, &e);
+                }
                 true
             }
             // The A-10C's clock and countermeasures set control windows: what lights them.
@@ -1312,6 +1347,8 @@ mod tests {
             PanelStyle::F111Wso,
             PanelStyle::F4e,
             PanelStyle::F4eWso,
+            PanelStyle::F15e,
+            PanelStyle::F15eWso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);

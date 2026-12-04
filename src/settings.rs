@@ -343,6 +343,13 @@ const F4E_DESK_VIEW: DeskView = DeskView { lean: 0.10, drop: 0.0, pitch: 0.22 };
 /// The F-4E's weapon systems officer's: tilted down to his radar scope and instruments.
 const F4E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
 
+/// The F-15E's weapon systems officer's: tilted down to his four displays and the standby row
+/// under them, the arch and the pilot's headbox still in the picture.
+const F15E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+/// The F-15E pilot's: tilted down to the UFC and the MPDs under the HUD, the combiner still
+/// whole under the bow.
+const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.22 };
+
 /// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
 /// to keep the displays and the flight instruments in the picture.
 const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
@@ -442,6 +449,8 @@ impl Settings {
             AircraftKind::F111 => F111_DESK_VIEW,
             AircraftKind::F4E if self.gunner_seat().is_some() => F4E_WSO_DESK_VIEW,
             AircraftKind::F4E => F4E_DESK_VIEW,
+            AircraftKind::F15E if self.gunner_seat().is_some() => F15E_WSO_DESK_VIEW,
+            AircraftKind::F15E => F15E_DESK_VIEW,
             AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
             _ => DeskView::default(),
         }

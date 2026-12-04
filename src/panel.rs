@@ -835,6 +835,8 @@ pub struct PanelParams<'w, 's> {
     /// The F-4E's panel (`phantom`) and what lights its lights.
     pub phantom: Res<'w, crate::phantom::PhantomPanel>,
     pub phantom_status: Res<'w, crate::phantom::PhantomStatus>,
+    /// The F-15E's up-front control (`strike_eagle::ufc`).
+    pub ufc: Res<'w, crate::strike_eagle::ufc::Ufc>,
 }
 
 impl PanelParams<'_, '_> {
@@ -1012,11 +1014,42 @@ impl PanelParams<'_, '_> {
         Some((km, t + if ms > 1.0 { km * 1000.0 / ms * self.clock.rate } else { 0.0 }))
     }
 
+    /// What the F-15E's UFC shows of the aircraft: the steerpoint's bearing, range and times,
+    /// the speeds, the autopilot, the fuel.
+    fn ufc_data(&self) -> crate::strike_eagle::ufc::UfcData {
+        let mut d = crate::strike_eagle::ufc::UfcData::default();
+        let Ok(a) = self.aircraft.single() else { return d };
+        let t = self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time);
+        d.time = t;
+        d.steer = (!self.waypoints.points.is_empty()).then_some(self.waypoints.current);
+        if let Some((km, eta)) = self.leg(a, t) {
+            d.range_nm = Some(km / 1.852);
+            d.eta = Some(eta);
+            d.ete = Some((eta - t).max(0.0));
+            d.bearing = Some(crate::flight::bam(a.waypoint_bearing).to_degrees().rem_euclid(360.0));
+        }
+        d.autopilot = a.autopilot();
+        d.terrain_following = a.terrain_following();
+        d.hold_ft = a.autopilot_alt;
+        d.ils = self.mfd.ils;
+        d.tas = a.knots();
+        d.gs = a.ground_knots();
+        d.radar_alt_ft = (a.altitude - a.ground_altitude).max(0.0);
+        d.fuel = a.fuel.max(0.0);
+        d
+    }
+
     /// The F-16's data entry display: a CNI-style page with the radio channels (fixed), the
     /// steerpoint and the target, the clock, the leg to the steerpoint and the time on target
     /// or the fuel, 24 columns of 5 lines in amber (green on the F/A-18E's touchscreen).
     pub fn draw_ded(&self, c: &mut Canvas, fonts: &Fonts) {
         use crate::cockpit3d::layout::{DED_COLS, DED_SCALE};
+        // The F-15E's up-front control.
+        if self.settings.aircraft == crate::aircraft::AircraftKind::F15E {
+            let data = self.ufc_data();
+            crate::strike_eagle::ufc::draw(c, &self.ufc, &data);
+            return;
+        }
         const AMBER: u8 = 18;
         // The F/A-18E's scratchpad (and the EA-18G's back seat's) is on the up-front
         // controller's green touchscreen.
@@ -1396,6 +1429,33 @@ pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
         Dial::AltTapes => a.altitude.max(0.0),
         Dial::StbyAttitude | Dial::Adi => a.euler().1.to_degrees(),
         Dial::Hsi => a.euler().0.to_degrees(),
+        Dial::Hydraulic(i) => hydraulic_psi(&engines_of(c.kind, a), i),
+        Dial::CabinAlt => cabin_altitude(a.altitude.max(0.0)),
+    }
+}
+
+/// A hydraulic system's pressure (psi): its engine driven pumps' (the utility system's on
+/// both engines, PC1 on the left one, PC2 on the right one) full 3000 psi from idle up,
+/// falling off as the engines spool down.
+fn hydraulic_psi(e: &crate::eng_page::Eng, system: u8) -> f32 {
+    let pump = |i: usize| (e.core[i.min(e.engines.max(1) - 1)] / 60.0).clamp(0.0, 1.0) * 3000.0;
+    match system {
+        1 => pump(0),
+        2 => pump(1),
+        _ => pump(0).max(pump(1)),
+    }
+}
+
+/// The cabin's pressure altitude (feet) at an altitude: unpressurised up to 8000 ft, held at
+/// 8000 ft up to 23,000 ft, then the cabin's 5 psi differential lets it climb (roughly half as
+/// fast).
+pub fn cabin_altitude(feet: f32) -> f32 {
+    if feet < 8000.0 {
+        feet
+    } else if feet < 23000.0 {
+        8000.0
+    } else {
+        8000.0 + (feet - 23000.0) * 0.5
     }
 }
 

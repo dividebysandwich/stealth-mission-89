@@ -305,6 +305,11 @@ aircraft-f4e =
         Pesawat tempur-pengebom era Vietnam, pilot dan perwira sistem senjata
         Mach 2,2, kanon M61 di bawah hidung
         Sparrow di empat ceruk di bawah perut, Sidewinder
+aircraft-f15e =
+    .facts =
+        Pesawat tempur serang peran ganda, pilot dan perwira sistem senjata
+        Mach 2,3, kanon M61, radar pengikut medan
+        Bom berjajar di tangki konformal, pod LANTIRN
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

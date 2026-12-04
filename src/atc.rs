@@ -1032,6 +1032,7 @@ pub(crate) fn callsign(
         K::F14 => "Tomcat",
         K::F111 => "Aardvark",
         K::F4E => "Phantom",
+        K::F15E => "Dude",
         K::C5 => "Reach",
         K::AC130 => "Spectre",
         K::AH64 => "Apache",

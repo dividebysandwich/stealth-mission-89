@@ -305,6 +305,11 @@ aircraft-f4e =
         越战时代的战斗轰炸机，飞行员和武器系统军官
         马赫 2.2，机鼻下方 M61 机炮
         机腹下四个半埋位置挂 Sparrow，以及 Sidewinder
+aircraft-f15e =
+    .facts =
+        双重任务战斗轰炸机，飞行员和武器系统军官
+        马赫 2.3，M61 机炮，地形跟随雷达
+        保形油箱上成排挂弹，LANTIRN 吊舱
 aircraft-a6 =
     .facts =
         舰载全天候攻击机，双人并列座舱

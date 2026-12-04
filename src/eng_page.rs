@@ -230,9 +230,11 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         }
         AircraftKind::F117 => sweep_arcs(c, w, top, e),
         AircraftKind::F16 => round_dials(c, w, top, e),
-        AircraftKind::Tornado | AircraftKind::F14 | AircraftKind::F111 | AircraftKind::F4E => {
-            horizontal_bars(c, w, top, e)
-        }
+        AircraftKind::Tornado
+        | AircraftKind::F14
+        | AircraftKind::F111
+        | AircraftKind::F4E
+        | AircraftKind::F15E => horizontal_bars(c, w, top, e),
         AircraftKind::A10 | AircraftKind::A6 => pointer_scales(c, w, top, bottom - 14.0, e),
         AircraftKind::AV8B => harrier(c, w, top, e),
         AircraftKind::AH1Z => horizontal_pointers(c, w, top, e),
@@ -240,8 +242,10 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ah64_groups(e));
         }
         AircraftKind::OH58 => half_dials(c, w, top, e),
-        AircraftKind::RAH66 | AircraftKind::F22 | AircraftKind::FA18E | AircraftKind::EA18G => {
-            thick_bars(c, w, top, bottom - 12.0, e)
+        AircraftKind::RAH66 | AircraftKind::F22 => thick_bars(c, w, top, bottom - 12.0, e),
+        // The Super Hornets' engine screen: the engine monitor display's (as the F-15E's).
+        AircraftKind::FA18E | AircraftKind::EA18G => {
+            crate::emd::draw_in(c, v2(8.0, top - 6.0), v2(w - 8.0, bottom - 10.0), e)
         }
         AircraftKind::C5 => four_columns(c, w, top, bottom - 12.0, e, JET_LABELS),
         AircraftKind::AC130 => four_columns(c, w, top, bottom - 12.0, e, TURBOPROP_LABELS),
@@ -961,7 +965,9 @@ mod tests {
             assert_eq!(e.engines, kind.engines());
             let mut c = Canvas::scaled(crate::mfd::HIRES.0, crate::mfd::HIRES.1, 2);
             draw(&mut c, kind, &e);
-            assert!(c.px.contains(&GREEN), "{kind:?}");
+            // (The Super Hornets' engine monitor display is white on black.)
+            let emd = matches!(kind, AircraftKind::FA18E | AircraftKind::EA18G);
+            assert!(c.px.contains(&GREEN) || emd && c.px.contains(&15), "{kind:?}");
             if let Ok(dir) = std::env::var("SM89_ENG_PNG") {
                 dump(&c, &format!("{dir}/eng_{kind:?}.png"));
             }
@@ -970,7 +976,7 @@ mod tests {
         for (i, (k1, p1)) in pages.iter().enumerate() {
             for (k2, p2) in &pages[i + 1..] {
                 // The F-22's own page is avionics' (this one is the RAH-66's fallback); the
-                // F/A-18E shares the RAH-66's two thick bars, the A-6 the A-10's pointer scales
+                // F/A-18E and the EA-18G share the engine monitor display, the A-6 the A-10's pointer scales
                 // (its cockpit is the A-10's for now), the F-14 and the F-111 the Tornado's bars (their
                 // engines' own instruments are dials on the panel).
                 let own = |k: &AircraftKind| {
@@ -983,6 +989,7 @@ mod tests {
                             | AircraftKind::F14
                             | AircraftKind::F111
                             | AircraftKind::F4E
+                            | AircraftKind::F15E
                     )
                 };
                 if !own(k1) && !own(k2) {

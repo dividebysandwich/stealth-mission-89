@@ -235,7 +235,7 @@ fn vr_available() -> bool {
 }
 
 /// Flyable aircraft.
-pub(crate) const AIRCRAFT: [AircraftKind; 21] = [
+pub(crate) const AIRCRAFT: [AircraftKind; 22] = [
     AircraftKind::F117,
     AircraftKind::F16,
     AircraftKind::F22,
@@ -245,6 +245,7 @@ pub(crate) const AIRCRAFT: [AircraftKind; 21] = [
     AircraftKind::A6,
     AircraftKind::F111,
     AircraftKind::F4E,
+    AircraftKind::F15E,
     AircraftKind::Tornado,
     AircraftKind::A10,
     AircraftKind::AV8B,

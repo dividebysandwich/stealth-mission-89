@@ -305,6 +305,11 @@ aircraft-f4e =
         Lovac-bombarder iz razdoblja Vijetnama, pilot i časnik oružnih sustava
         Mach 2,2, top M61 ispod nosa
         Sparrow u četiri ležišta ispod trupa, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvonamjenski jurišni lovac, pilot i časnik oružnih sustava
+        Mach 2,3, top M61, radar za praćenje terena
+        Bombe u redovima na konformnim spremnicima, kontejneri LANTIRN
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga

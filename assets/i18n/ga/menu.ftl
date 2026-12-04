@@ -305,6 +305,11 @@ aircraft-f4e =
         Trodaire-buamadóir ó ré Vítneam, píolóta agus oifigeach córas arm
         Mach 2.2, gunna M61 faoin tsrón
         Sparrow i gceithre log faoin mbolg, Sidewinder
+aircraft-f15e =
+    .facts =
+        Trodaire stailce déróil, píolóta agus oifigeach córas arm
+        Mach 2.3, gunna M61, radar leanúna tír-raoin
+        Buamaí i sraitheanna ar a umair chomhfhoirmeacha, podanna LANTIRN
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh

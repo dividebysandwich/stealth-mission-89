@@ -476,6 +476,7 @@ impl<'a> Spawner<'a> {
                 self.anchors.grip_height = g as f32;
             }
             self.anchors.tilt_stick = extras["tilt"].as_bool() == Some(true);
+            self.anchors.follows_pilot = extras["follows"].as_bool() == Some(true);
         }
         if extras["yoke"].as_bool() == Some(true) {
             ec.insert((Yoke, tooltips::stick_tip()));
@@ -1278,6 +1279,8 @@ mod tests {
             (PanelStyle::F111Wso, "cockpit_f111_wso", "build_cockpit_f111"),
             (PanelStyle::F4e, "cockpit_f4e", "build_cockpit_f4e"),
             (PanelStyle::F4eWso, "cockpit_f4e_wso", "build_cockpit_f4e"),
+            (PanelStyle::F15e, "cockpit_f15e", "build_cockpit_f15e"),
+            (PanelStyle::F15eWso, "cockpit_f15e_wso", "build_cockpit_f15e_wso"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1326,6 +1329,8 @@ mod tests {
             ("cockpit_f111_wso", PanelStyle::F111Wso),
             ("cockpit_f4e", PanelStyle::F4e),
             ("cockpit_f4e_wso", PanelStyle::F4eWso),
+            ("cockpit_f15e", PanelStyle::F15e),
+            ("cockpit_f15e_wso", PanelStyle::F15eWso),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1399,6 +1404,7 @@ mod tests {
                         | PanelStyle::TornadoWso
                         | PanelStyle::F111Wso
                         | PanelStyle::F4eWso
+                        | PanelStyle::F15eWso
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
@@ -1416,6 +1422,7 @@ mod tests {
                     | PanelStyle::TornadoWso
                     | PanelStyle::F111Wso
                     | PanelStyle::F4eWso
+                    | PanelStyle::F15eWso
             ) {
                 required.push("hud_glass");
             }
@@ -1444,6 +1451,16 @@ mod tests {
                 ],
                 // The F-4E's: the radar warning scope and the HSI (the back seat's BDHI).
                 PanelStyle::F4e | PanelStyle::F4eWso => vec!["screen_rwr", "hsi"],
+                // The F-15E's: the MPCD under the UFC; the back seat's two MPCDs.
+                PanelStyle::F15e => vec!["screen_third", "ded", "trackcam_left", "trackcam_third"],
+                PanelStyle::F15eWso => vec![
+                    "screen_third",
+                    "screen_fourth",
+                    "ded",
+                    "trackcam_left",
+                    "trackcam_third",
+                    "trackcam_fourth",
+                ],
                 PanelStyle::TornadoWso => vec![
                     "screen_third",
                     "screen_fourth",

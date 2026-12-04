@@ -638,6 +638,10 @@ pub struct PlayerState {
     /// lift.
     #[serde(default, skip_serializing_if = "is_zero_engine")]
     pub engine: [u8; 3],
+    /// The stick as the flight model applies it (pitch, roll; -100..100), for the crew's
+    /// cockpit (the F-15E's back seat's stick follows it).
+    #[serde(default, skip_serializing_if = "is_zero_stick")]
+    pub stick: [i8; 2],
     /// The SLAM-ER page (`crate::slam`): the channel selected, each channel's program and the
     /// slew steering the selected missile once its seeker is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -669,6 +673,10 @@ pub struct PlayerState {
 
 fn is_zero_engine(v: &[u8; 3]) -> bool {
     *v == [0; 3]
+}
+
+fn is_zero_stick(v: &[i8; 2]) -> bool {
+    *v == [0; 2]
 }
 
 fn is_zero_i32(v: &i32) -> bool {
@@ -834,6 +842,10 @@ pub struct Airframe {
     /// officer's seat behind the pilot.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub phantom: bool,
+    /// The F-15E Strike Eagle (external stores, as the F-16): a cannon, a weapon systems
+    /// officer's seat, low-level flying behind its terrain following radar as the Tornado's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
 }
 
 /// Landing option.
@@ -927,6 +939,10 @@ pub struct SimOptions {
     /// The aircraft is the F-4E Phantom II: seen as one by the other pilots, a second seat.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub phantom: bool,
+    /// The aircraft is the F-15E Strike Eagle: seen as one by the other pilots, a second seat,
+    /// the Tornado's low-level flying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -987,6 +1003,7 @@ impl Default for SimOptions {
             tomcat: false,
             aardvark: false,
             phantom: false,
+            strike_eagle: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

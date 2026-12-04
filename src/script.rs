@@ -232,6 +232,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::intruder::PressKey>,
     MessageWriter<'w, crate::tomcat::PressKey>,
     MessageWriter<'w, crate::phantom::PressKey>,
+    MessageWriter<'w, crate::strike_eagle::ufc::PressKey>,
 );
 
 fn apply(
@@ -293,6 +294,13 @@ fn apply(
             {
                 // An F-4E control (`press=Phantom(Station(Li))`).
                 presses.3.write(crate::phantom::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("StrikeEagle(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::strike_eagle::ufc::Key::parse)
+            {
+                // An F-15E up-front control's key (`press=StrikeEagle(Menu)`).
+                presses.4.write(crate::strike_eagle::ufc::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }

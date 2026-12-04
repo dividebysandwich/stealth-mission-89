@@ -305,6 +305,11 @@ aircraft-f4e =
         Ajruplan tal-ġlied u bumbardament tal-era tal-Vjetnam, pilota u uffiċjal tas-sistemi tal-armi
         Mach 2.2, kanun M61 taħt il-geddum
         Sparrow f'erba' niċeċ taħt iż-żaqq, Sidewinder
+aircraft-f15e =
+    .facts =
+        Ajruplan tal-ġlied u attakk b'rwol doppju, pilota u uffiċjal tas-sistemi tal-armi
+        Mach 2.3, kanun M61, radar li jsegwi t-terren
+        Bombi f'ringieli fuq it-tankijiet konformi, pods LANTIRN
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin

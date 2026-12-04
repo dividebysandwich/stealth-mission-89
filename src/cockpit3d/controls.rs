@@ -121,6 +121,7 @@ impl Effect {
             | Effect::Intruder(_)
             | Effect::Tomcat(_)
             | Effect::Phantom(_)
+            | Effect::StrikeEagle(_)
             | Effect::A10Clock(_) => {
                 return None;
             }
@@ -152,6 +153,7 @@ impl Effect {
             Effect::Intruder(k) => Some(PanelKey::kind(k)),
             Effect::Tomcat(k) => Some(PanelKey::kind(k)),
             Effect::Phantom(k) => Some(PanelKey::kind(k)),
+            Effect::StrikeEagle(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -325,6 +327,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
+        ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
         ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
@@ -428,6 +431,9 @@ pub(super) struct Fire<'w, 's> {
     /// The F-4E's.
     phantom: ResMut<'w, crate::phantom::PhantomPanel>,
     phantom_keys: MessageReader<'w, 's, crate::phantom::PressKey>,
+    /// The F-15E's up-front control (this seat's).
+    ufc: ResMut<'w, crate::strike_eagle::ufc::Ufc>,
+    ufc_keys: MessageReader<'w, 's, crate::strike_eagle::ufc::PressKey>,
     /// The A-10C's digital clock, timed by the game's clock.
     a10_clock: ResMut<'w, crate::warthog::Clock>,
     time: Res<'w, Time>,
@@ -497,6 +503,10 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.phantom, key);
                 self.out(out);
             }
+            Effect::StrikeEagle(key) => {
+                let out = PanelKeys::press(&mut *self.ufc, key);
+                self.out(out);
+            }
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
@@ -533,6 +543,7 @@ impl Fire<'_, '_> {
             Effect::Intruder(k) => Some(shown(&*self.intruder, k)),
             Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
             Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
+            Effect::StrikeEagle(k) => Some(shown(&*self.ufc, k)),
             _ => None,
         }
     }
@@ -609,6 +620,7 @@ pub(super) fn interact(
         .map(|k| Effect::Intruder(k.0))
         .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
         .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
+        .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {

@@ -340,9 +340,11 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 59);
-        // The eras' enemy aircraft, appended: the Mi-8 last, in the remake's drones.glb.
+        assert_eq!(t.aircraft.len(), 60);
+        // The eras' enemy aircraft, appended: the Mi-8 last of them, in the remake's drones.glb.
         assert_eq!((t.aircraft[58].name.as_str(), t.aircraft[58].model), ("Mi-8", 107));
+        // The F-15E after them.
+        assert_eq!(t.aircraft[59].name, "F-15E");
         assert_eq!(t.aircraft[crate::ai_missions::SU24 as usize].name, "Su-24");
         assert_eq!(t.aircraft[crate::strike_missiles::ISKANDER as usize].name, "Iskander");
         assert_eq!(t.aircraft[crate::strike_missiles::FLAMINGO as usize].name, "Flamingo");
@@ -353,6 +355,7 @@ mod tests {
         assert_eq!(t.aircraft[crate::ai_missions::A6 as usize].model, 27);
         assert_eq!(t.aircraft[crate::ai_missions::F111 as usize].model, 29);
         assert_eq!(t.aircraft[crate::ai_missions::F4E as usize].model, 8);
+        assert_eq!(t.aircraft[crate::ai_missions::F15E as usize].model, 34);
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));

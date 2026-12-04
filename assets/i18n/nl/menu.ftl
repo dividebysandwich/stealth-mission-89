@@ -305,6 +305,11 @@ aircraft-f4e =
         Jachtbommenwerper uit het Vietnamtijdperk, piloot en wapensysteemofficier
         Mach 2,2, M61-kanon onder de neus
         Sparrows in vier nissen onder de romp, Sidewinders
+aircraft-f15e =
+    .facts =
+        Jachtbommenwerper met dubbele rol, piloot en wapensysteemofficier
+        Mach 2,3, M61-kanon, terreinvolgradar
+        Bommen in rijen op de conformale tanks, LANTIRN-pods
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

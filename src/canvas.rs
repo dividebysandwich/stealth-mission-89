@@ -878,6 +878,9 @@ pub struct CanvasTexture {
     /// Colours of its own (8-bit sRGB RGBA words, in memory order) instead of the live palette:
     /// the in-flight menu keeps its greens at every time of day.
     pub colours: Option<Arc<[u32; 256]>>,
+    /// A monochrome tube (the F-15E's MPDs): every colour, and the backdrop's, drawn as the
+    /// phosphor's (its dark and its bright sRGB colour) at the colour's luminance.
+    pub mono: Option<Phosphor>,
     /// Colours (8-bit sRGB RGBA words) of the indices from `RAMP` on, over the palette's.
     ramp: Option<[u32; RAMP_LEVELS]>,
     /// Brightness of the palette's (or `colours`') colours, linear (not the ramp's): the
@@ -955,6 +958,7 @@ impl CanvasTexture {
             pictures: Vec::new(),
             backdrop: None,
             colours: None,
+            mono: None,
             ramp: None,
             gain: 1.0,
             dirty: true,
@@ -1149,6 +1153,38 @@ fn changed_rows(old: &[u8], new: &[u8], pw: usize) -> Option<std::ops::Range<usi
     Some(top..new.len() / pw - below)
 }
 
+/// A monochrome tube's phosphor: its colour when dark and when fully lit (8-bit sRGB).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Phosphor {
+    pub dark: [u8; 3],
+    pub bright: [u8; 3],
+}
+
+impl Phosphor {
+    /// The colour word (8-bit sRGB RGBA) the tube shows for `word`: the phosphor at the
+    /// colour's relative luminance, up to the bright colour by 0.85 and on towards white;
+    /// alpha kept (index 0 stays see-through).
+    pub fn colour(&self, word: u32) -> u32 {
+        let [r, g, b, a] = word.to_le_bytes();
+        let lin = |v: u8| LinearRgba::from(Srgba::gray(v as f32 / 255.0)).red;
+        let y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        // Back to a perceptual level: mid greys stay mid-bright on the tube.
+        let t = Srgba::from(LinearRgba::gray(y)).red.clamp(0.0, 1.0);
+        let (lo, hi, f) = if t < 0.85 {
+            (self.dark.map(f32::from), self.bright.map(f32::from), t / 0.85)
+        } else {
+            (self.bright.map(f32::from), [235.0, 255.0, 225.0], (t - 0.85) / 0.15 * 0.5)
+        };
+        let [r, g, b] = std::array::from_fn(|c| (lo[c] + (hi[c] - lo[c]) * f).round() as u8);
+        u32::from_le_bytes([r, g, b, a])
+    }
+
+    /// `lut` through the tube.
+    pub fn lut(&self, lut: &[u32; 256]) -> [u32; 256] {
+        lut.map(|w| self.colour(w))
+    }
+}
+
 /// The colour words (8-bit sRGB RGBA) with their colours `gain` as bright (linear), alpha
 /// kept.
 fn dim_lut(lut: &[u32; 256], gain: f32) -> [u32; 256] {
@@ -1182,6 +1218,14 @@ fn first_level(
                 l
             };
             (&**own, &own_see)
+        }
+        None => (lut, see_lut),
+    };
+    let phosphor;
+    let (lut, see_lut) = match &ct.mono {
+        Some(m) => {
+            phosphor = (m.lut(lut), m.lut(see_lut));
+            (&phosphor.0, &phosphor.1)
         }
         None => (lut, see_lut),
     };
@@ -1232,7 +1276,12 @@ fn first_level(
             if c == TRANSPARENT
                 && let Some(t) = under.get(i * 4..i * 4 + 4)
             {
-                o.copy_from_slice(t);
+                match &ct.mono {
+                    Some(m) => {
+                        *o = m.colour(u32::from_le_bytes([t[0], t[1], t[2], t[3]])).to_le_bytes()
+                    }
+                    None => o.copy_from_slice(t),
+                }
             }
         }
     }

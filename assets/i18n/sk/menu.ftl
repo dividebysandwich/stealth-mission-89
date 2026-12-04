@@ -305,6 +305,11 @@ aircraft-f4e =
         Stíhací bombardér z éry Vietnamu, pilot a operátor zbraňových systémov
         Mach 2,2, kanón M61 pod prídou
         Sparrow v štyroch lôžkach pod trupom, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvojúčelové úderné stíhacie lietadlo, pilot a operátor zbraňových systémov
+        Mach 2,3, kanón M61, radar na sledovanie terénu
+        Bomby v radoch na konformných nádržiach, kontajnery LANTIRN
 aircraft-a6 =
     .facts =
         Palubné útočné lietadlo do každého počasia, dvaja členovia posádky vedľa seba

@@ -1748,6 +1748,87 @@ seat from the FLIGHTS tab.
 **Best for.** The Vietnam-era war, air to air and air to ground, alone or with a friend in the back
 seat.
 
+## 3.18 F-15E STRIKE EAGLE
+
+<img src="images/units/fly_f15e.png" width="480" alt="F-15E STRIKE EAGLE">
+
+The **McDonnell Douglas F-15 Eagle** was built to win air superiority and nothing else: "not a
+pound for air to ground" was the motto of its makers. In the early 1980s McDonnell Douglas showed
+the Air Force that the Eagle's big wing and two engines could do much more. A two-seat F-15B with
+conformal fuel tanks and a weapon systems officer's cockpit full of displays won the competition
+for a new long-range, all-weather strike aircraft against the F-16XL, and the **F-15E Strike Eagle**
+first flew on 11 December 1986. Its APG-70 radar maps the ground in high resolution, and its LANTIRN
+pods let it fly low at night behind a terrain following radar and drop laser-guided bombs on what
+its targeting pod sees.
+
+The Strike Eagle went to war in Desert Storm, hunting Scud launchers at night over western Iraq,
+and has since flown over Bosnia, Kosovo, Afghanistan, Iraq, Libya and Syria. More than 400 have
+been built, including the F-15I of Israel, the F-15K of South Korea and the F-15SG of Singapore.
+
+| **McDONNELL DOUGLAS F-15E STRIKE EAGLE** | |
+|---|---|
+| *Role* | Dual-role strike fighter, two crew in tandem |
+| *Manufacturer* | McDonnell Douglas (Boeing), USA |
+| *First flight* | 11 December 1986 |
+| *Wingspan / length / height* | 13.05 m / 19.43 m / 5.63 m |
+| *Engines* | 2 × Pratt & Whitney F100-PW-229, 129 kN (29,000 lbf) with afterburner each |
+| *Maximum take-off weight* | 36,700 kg (81,000 lb) |
+| *Maximum speed* | Mach 2.5 at altitude (clean); about Mach 1.2 at low level |
+| *Armament* | M61A1 20 mm cannon; two wing pylons with missile rails, the centreline, twelve tangential stations and four missile stations on the conformal fuel tanks |
+
+**IN THE GAME.** The F-15E carries a lot a long way: 22,900 lb of fuel in its internal and
+conformal tanks, about Mach 1.2 on the deck and past Mach 2 high up with the afterburners, 9 g
+(it bleeds speed when heavy). Like the Tornado and the F-111 it can fly low behind its **terrain
+following radar** (the autopilot follows the terrain; the TF page shows it), and the ground radars
+lose it low down as they lose the Tornado. Fly the approach at about 150 kt.
+
+**Weapons.** The M61 fires from the right wing root. The **wing pylons** (stations 2 and 8) carry
+the 610 gallon tanks, one bomb each (Mk 82, Mk 83, Mk 84, CBU, GBU-12), the Mavericks or a JSOW;
+a **missile rail** either side of each (2A, 2B, 8B, 8A) takes a Sidewinder or an AMRAAM. Each
+**conformal tank** has two rows of tangential stations, each row loaded as one: three 500 lb bombs
+or cluster bombs, two GBU-12s or Mk 83s, or one Mk 84 (no Snakeyes on the inner rows), and two
+**AMRAAM stations** (3C, 4C; 6C, 7C) under its inner side, which take the inner row's place. The
+**centreline** (5) takes a tank or one bomb. The targeting pod under the left intake guides the
+laser-guided bombs; the navigation pod under the right one carries the terrain following radar.
+
+**Displays.** Three in the pilot's cockpit, four in the back: the **MPDs** are green monochrome,
+the **MPCDs** (the pilot's under the up-front control, the WSO's two outboard ones) show the same
+pages in colour. Each display's **M** button (bottom right) brings up **MENU 1**, the pages along
+its edges: **ADI** (the attitude), **HSI** (the compass rose, the steerpoint, the course), **TSD**
+(the tactical situation display: the moving map with the route, the threats and the cursor), **ENG**
+(the engines and the cruise data), **A/A RDR** (the air-to-air radar's B-scope), **A/G RDR** (the
+real beam map, **RBM**, and the high resolution map, **HRM**: the SAR patch), **TEWS** (the threats
+on the radar warning receiver, the chaff and flares left), **TF** (the terrain following radar),
+**TPOD** (the targeting pod), **ARMT** (the stores) and **HUD** (the HUD's repeater). With **PROG**
+on, the next three pages picked become the display's sequence, which **F3** (the castle switch)
+steps through on the left display. **DCL** declutters the TSD, the A/G radar and TEWS.
+
+**The up-front control (UFC).** Six lines of red and white text under the HUD (in the back seat low
+on the right), five buttons either side of the upper five and a keypad under them. **MENU 1** shows
+the low altitude warning (**LAW**: type the height on the keypad, then press the button beside it),
+the steerpoint (**STR**: the next one), the autopilot (**A/P**) and the terrain following (**TF**),
+the radios. **MENU** turns to MENU 2 (the ILS), **DATA** to the steerpoint's bearing, range and
+times, the speeds and the fuel, **A/P** to the autopilot's modes, **CLR** clears the scratchpad (and
+then goes back to MENU 1). **EMIS LMT** puts the radar to standby.
+
+**Cockpit.** In the pilot's: the UFC under the HUD between the two MPDs, the MPCD under it, the
+standby instruments low on the left, the **engine monitor display** (both engines' speed,
+temperature, fuel flow, nozzles and oil pressure) and the fuel quantity low on the right; the
+heavy windscreen bow with its mirrors and the standby compass in front. In the back: the four
+displays in a row under the glare shield, the standby instruments under them, the UFC low on the
+right.
+
+![The F-15E's panel from the pilot's seat](images/cockpit_f15e.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the back seat: the AI
+pilot flies on, and the stick and throttles in front of you move as it flies. Your hand controller
+slews the sensor of interest (the targeting pod, the radar's cursor, the TSD's); lock a point and
+the AI pilot flies the bomb run, as in the Tornado, the F-111 and the F-4E. In multiplayer another
+player can take the seat from the FLIGHTS tab.
+
+**Best for.** Long-range strikes by day or night, low down behind the terrain following radar,
+with a friend (or the AI) in the other seat; it can still fight its way home.
+
 
 ---
 

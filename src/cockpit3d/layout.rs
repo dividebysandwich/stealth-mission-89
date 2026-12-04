@@ -120,6 +120,16 @@ pub enum PanelStyle {
     /// also the Pave Spike's picture), his smaller flight instruments; no HUD, the antenna hand
     /// controller on the right console slews the sensor of interest.
     F4eWso,
+    /// The F-15E Strike Eagle's pilot's (front) cockpit: the up-front control (the DED) top
+    /// centre under the HUD between the two green MPDs (the left and right MFDs), the colour
+    /// MPCD (the third) under it, the standby instruments, the engine monitor display and the
+    /// fuel quantity round them (`f15e_layout`).
+    F15e,
+    /// The F-15E's weapon systems officer's (rear) cockpit: four displays across the panel, the
+    /// colour MPCDs outboard (the third left, the fourth right) of the green MPDs (the left and
+    /// right MFDs), the standby instruments under them, his up-front control low on the right
+    /// (`f15e_wso_layout`); a stick and throttles, his hand controllers on the consoles.
+    F15eWso,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -146,9 +156,8 @@ impl PanelStyle {
             // Goggle-compatible: the F-16, the F/A-18E and EA-18G, the F-22A, the A-10C, the
             // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
-            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 => {
-                NightLight::NvisGreen
-            }
+            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
+            | F15eWso => NightLight::NvisGreen,
         }
     }
 }
@@ -203,6 +212,8 @@ pub enum Effect {
     /// A control of the F-4E's cockpits (`phantom`): a knob, a switch, a lit pushbutton, a
     /// station select button or a key.
     Phantom(crate::phantom::Key),
+    /// An F-15E up-front control's key (`strike_eagle::ufc`).
+    StrikeEagle(crate::strike_eagle::ufc::Key),
     /// A display command from a panel cap instead of a bezel button (the F-4E's radar scopes:
     /// their mode buttons, the radar's standby).
     Mfd(crate::mfd::MfdCmd),
@@ -310,6 +321,8 @@ pub enum Elem {
     /// An A-10C face (`warthog`): the digital clock, the countermeasures set control's windows,
     /// the UHF repeater.
     A10(crate::warthog::Face),
+    /// An F-15E face drawn live (the engine monitor display).
+    StrikeEagle(crate::strike_eagle::Face),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -405,6 +418,11 @@ pub enum Dial {
     /// aircraft's pitch and heading (degrees).
     Adi,
     Hsi,
+    /// The F-15E's hydraulic pressure indicators (psi): the utility system's (0) and the power
+    /// control systems' (1 PC1 on the left engine, 2 PC2 on the right one).
+    Hydraulic(u8),
+    /// The F-15E's cabin pressure altimeter: the cabin's pressure altitude (feet).
+    CabinAlt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -599,10 +617,18 @@ impl PanelStyle {
         matches!(self, PanelStyle::F4e | PanelStyle::F4eWso)
     }
 
-    /// The pod's picture on its screens is black and white (the F-14's LANTIRN, the F-4E's
-    /// Pave Spike's television camera).
+    /// The pod's picture on its screens is black and white (the F-14's and the F-15E's
+    /// LANTIRN, the F-4E's Pave Spike's television camera).
     pub fn mono_pod(self) -> bool {
-        matches!(self, PanelStyle::F14 | PanelStyle::F14Rio | PanelStyle::F4e | PanelStyle::F4eWso)
+        matches!(
+            self,
+            PanelStyle::F14
+                | PanelStyle::F14Rio
+                | PanelStyle::F4e
+                | PanelStyle::F4eWso
+                | PanelStyle::F15e
+                | PanelStyle::F15eWso
+        )
     }
 
     /// The cockpit's MFDs: 3 with a third (`MfdSide::Third`), 4 with a fourth too
@@ -616,12 +642,14 @@ impl PanelStyle {
             | PanelStyle::Oh58Cpg
             | PanelStyle::Mh60r
             | PanelStyle::Fa18e
-            | PanelStyle::TornadoWso => 4,
+            | PanelStyle::TornadoWso
+            | PanelStyle::F15eWso => 4,
             PanelStyle::Modern
             | PanelStyle::Ah64Cpg
             | PanelStyle::Ea18gEwo
             | PanelStyle::F111
-            | PanelStyle::F111Wso => 3,
+            | PanelStyle::F111Wso
+            | PanelStyle::F15e => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
             // The A-6 and the F-14 have none.
@@ -663,6 +691,8 @@ impl PanelLayout {
             PanelStyle::F111Wso => Self::f111_wso(),
             PanelStyle::F4e => Self::f4e(),
             PanelStyle::F4eWso => Self::f4e_wso(),
+            PanelStyle::F15e => Self::f15e(),
+            PanelStyle::F15eWso => Self::f15e_wso(),
         }
     }
 
@@ -679,6 +709,9 @@ impl PanelLayout {
         }
         if self.style == PanelStyle::Modern {
             return modern_osbs(unit);
+        }
+        if self.style == PanelStyle::F15e {
+            return super::f15e_layout::f15e_osbs(s);
         }
         (0..OSB_COUNT)
             .map(|slot| {
@@ -3920,8 +3953,15 @@ pub const DED4_CANVAS: (usize, usize) =
 
 /// The data entry display's canvas in a panel style.
 pub fn ded_canvas(style: PanelStyle) -> (usize, usize) {
-    if style == PanelStyle::Modern { DED4_CANVAS } else { DED_CANVAS }
+    match style {
+        PanelStyle::Modern => DED4_CANVAS,
+        PanelStyle::F15e | PanelStyle::F15eWso => UFC_CANVAS,
+        _ => DED_CANVAS,
+    }
 }
+
+/// The F-15E's up-front control's display (`strike_eagle::ufc`): six lines.
+pub const UFC_CANVAS: (usize, usize) = (360, 264);
 
 #[cfg(test)]
 mod tests {
@@ -3949,7 +3989,7 @@ mod tests {
         }
     }
 
-    fn all() -> [PanelLayout; 28] {
+    fn all() -> [PanelLayout; 29] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -3979,6 +4019,7 @@ mod tests {
             PanelLayout::f111_wso(),
             PanelLayout::f4e(),
             PanelLayout::f4e_wso(),
+            PanelLayout::f15e(),
         ]
     }
 

@@ -118,6 +118,9 @@
         (id: "su24", name: "Su-24", nato: "Fencer", mach: 1.35, radius_km: 615, agility: 2, radar: "none", model: 31, from: 1974),
         (id: "su25", name: "Su-25", nato: "Frogfoot", mach: 0.8, radius_km: 375, agility: 3, radar: "none", model: 33, from: 1981),
         (id: "mi8", name: "Mi-8", nato: "Hip", kmh: 250, radius_km: 250, agility: 1, radar: "none", model: 107, kind: Helicopter, from: 1967),
+        // The F-15E Strike Eagle, a player's aircraft with its weapon systems officer, flown by
+        // the AI on strikes too (appended).
+        (id: "f15e", name: "F-15E", nato: "Strike Eagle", mach: 2.3, radius_km: 1270, agility: 4, radar: "friendly", model: 34, from: 1988),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,

@@ -102,6 +102,14 @@ pub enum Format {
     /// The Tornado's terrain page: the terrain following radar's picture of what lies ahead
     /// over the route's vertical profile (`crate::tf_page`).
     Tf,
+    /// The F-15E's attitude director indicator page (`strike_eagle::pages`).
+    Adi,
+    /// The F-15E's HUD repeater: the HUD's symbols on a display (drawn with the HUD's frame,
+    /// `cockpit3d::displays`).
+    Hud,
+    /// The F-15E's tactical electronic warfare system: the radar warning receiver's picture
+    /// with the countermeasures left.
+    Tews,
 }
 
 /// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
@@ -160,7 +168,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 15] = [
+pub const ALL_FORMATS: [Format; 18] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -176,6 +184,9 @@ pub const ALL_FORMATS: [Format; 15] = [
     Format::Slam,
     Format::Jam,
     Format::Tf,
+    Format::Adi,
+    Format::Hud,
+    Format::Tews,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -211,6 +222,9 @@ impl Format {
             Format::Slam => "SLAM",
             Format::Jam => "JAM",
             Format::Tf => "TF",
+            Format::Adi => "ADI",
+            Format::Hud => "HUD",
+            Format::Tews => "TEWS",
         }
     }
 
@@ -241,7 +255,10 @@ impl Format {
             | Format::Mad
             | Format::Slam
             | Format::Jam
-            | Format::Tf => Action::Maps,
+            | Format::Tf
+            | Format::Adi
+            | Format::Hud
+            | Format::Tews => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -293,7 +310,24 @@ static FCR_EL_LABELS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::ne
 });
 
 /// The antenna elevation's readout for `el` degrees.
-fn fcr_el_label(el: f32) -> &'static str {
+/// The A-A radar's scan width, bars and range legends (the F-15E's pages' buttons).
+pub(crate) fn fcr_az_label(av: &AvionicsState) -> &'static str {
+    FCR_AZ_LABELS[av.fcr_az.min(FCR_AZ_LABELS.len() - 1)]
+}
+pub(crate) fn fcr_bars_label(av: &AvionicsState) -> &'static str {
+    FCR_BAR_LABELS[av.fcr_bars.min(FCR_BAR_LABELS.len() - 1)]
+}
+pub(crate) fn fcr_range_label(av: &AvionicsState) -> &'static str {
+    FCR_RANGE_LABELS[av.fcr_range.min(FCR_RANGE_LABELS.len() - 1)]
+}
+pub(crate) fn gm_range_label(av: &AvionicsState) -> &'static str {
+    GM_RANGE_LABELS[av.gm_range.min(GM_RANGE_LABELS.len() - 1)]
+}
+pub(crate) fn hsd_range_label(av: &AvionicsState) -> &'static str {
+    HSD_RANGE_LABELS[av.hsd_range.min(HSD_RANGE_LABELS.len() - 1)]
+}
+
+pub(crate) fn fcr_el_label(el: f32) -> &'static str {
     let max = FCR_EL_MAX as i32;
     &FCR_EL_LABELS[((el.round() as i32).clamp(-max, max) + max) as usize]
 }
@@ -346,6 +380,11 @@ pub struct AvionicsState {
     pub rows: [Option<[Format; 5]>; 4],
     /// The format menu on an MFD, for the bottom button (0..5) it was opened from.
     pub menu: [Option<u8>; 4],
+    /// The F-15E's MENU 1 programming a display's sequence (PROG): the place (0..3) the next
+    /// page picked takes.
+    pub prog: [Option<u8>; 4],
+    /// The F-15E's pages decluttered (DCL: the TSD's, the A/G radar's, TEWS').
+    pub declutter: bool,
     /// The sensor of interest (a format on one of the MFDs).
     pub soi: Option<Format>,
     pub hsd_range: usize,
@@ -719,6 +758,8 @@ impl Default for AvionicsState {
             bare: false,
             rows: [None; 4],
             menu: [None; 4],
+            prog: [None; 4],
+            declutter: false,
             soi: Some(Format::Hsd),
             hsd_range: 2,
             hsd_centred: false,
@@ -866,6 +907,11 @@ impl AvionicsState {
 
     /// The formats on an MFD's bottom bezel buttons.
     pub fn formats(&self, side: MfdSide) -> [Format; 5] {
+        if self.f15e() {
+            let wso = self.mfds >= 4;
+            return self.rows[index(side)]
+                .unwrap_or_else(|| crate::strike_eagle::mpd::sequence(side, wso));
+        }
         self.rows[index(side)].unwrap_or_else(|| {
             let mut row = formats(side, self.radar, self.cargo);
             // The F/A-18E's right DDI: the SLAM-ER page instead of the map.
@@ -942,6 +988,10 @@ impl AvionicsState {
             && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
             && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
             && (f != Format::Tf || self.aircraft.strike_systems())
+            // The F-15E's pages: its own (ADI, HUD repeater, TEWS), no MAP (the TSD is its
+            // moving map), no HARM or RCS page.
+            && (!self.f15e() || crate::strike_eagle::mpd::has(f))
+            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews) || self.f15e())
             // The F-4E's engine instruments are on its panels, not on its radar scopes.
             && (f != Format::Eng || self.aircraft != crate::aircraft::AircraftKind::F4E)
     }
@@ -951,6 +1001,9 @@ impl AvionicsState {
     /// HSD -> FCR -> GM -> MAP -> HSD; the F-4E's scope A/A -> MAP -> TV); None without
     /// another.
     pub fn next_left_format(&self) -> Option<Format> {
+        if self.f15e() {
+            return self.next_in_sequence(MfdSide::Left);
+        }
         let row = self.formats(MfdSide::Left);
         let now = self.format(MfdSide::Left);
         let at = row.iter().position(|&f| f == now).unwrap_or(row.len() - 1);
@@ -965,6 +1018,45 @@ impl AvionicsState {
                 && f != now
                 && self.shown(f).is_none_or(|s| s == MfdSide::Left)
         })
+    }
+
+    /// The aircraft is the F-15E: its MPDs' and MPCDs' pages (`strike_eagle::mpd`).
+    pub fn f15e(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::F15E
+    }
+
+    /// The F-15E's castle switch: the next page of a display's sequence (its row's first
+    /// three) after the one it shows.
+    pub fn next_in_sequence(&self, side: MfdSide) -> Option<Format> {
+        let row = self.formats(side);
+        let seq = &row[..3];
+        let at = seq.iter().position(|&f| f == self.format(side)).unwrap_or(seq.len() - 1);
+        (1..=seq.len())
+            .map(|k| seq[(at + k) % seq.len()])
+            .find(|&f| self.offered(f) && f != self.format(side))
+    }
+
+    /// The place PROG fills next on a display's MENU 1 (None: PROG is off).
+    pub fn prog(&self, side: MfdSide) -> Option<u8> {
+        self.prog[index(side)]
+    }
+
+    /// The F-15E's displays at the start (and in the other seat): each its sequence's first
+    /// page, the menus shut.
+    pub fn f15e_start(&mut self) {
+        let wso = self.mfds >= 4;
+        let sides = [MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth];
+        self.rows = [None; 4];
+        for (i, side) in sides.into_iter().enumerate() {
+            self.formats[i] = crate::strike_eagle::mpd::sequence(side, wso)[0];
+        }
+        self.menu = [None; 4];
+        self.prog = [None; 4];
+        self.modes = [None; 3];
+        // ARMT: the stores (the PACS), not the mission orders.
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
     }
 
     /// The bottom button (0..5) an MFD's format menu was opened from, if it is open.
@@ -1177,6 +1269,9 @@ impl AvionicsState {
         self.menu = [None; 4];
         self.modes = [None; 3];
         self.fix_soi();
+        if self.f15e() {
+            self.f15e_start();
+        }
     }
 
     /// The sensor of interest if it is on an MFD.
@@ -1275,6 +1370,38 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 raster.invalidate();
             }
         }
+        // The F-15E's M button: MENU 1 up (for the sequence's place of the page shown), or
+        // shut again.
+        MfdCmd::Menu(side) => {
+            let i = index(side);
+            let at = av.formats(side)[..3].iter().position(|&f| f == av.format(side));
+            av.menu[i] = if av.menu[i].is_some() { None } else { Some(at.unwrap_or(0) as u8) };
+            av.prog[i] = None;
+        }
+        MfdCmd::Prog(side) => {
+            let i = index(side);
+            av.prog[i] = if av.prog[i].is_some() { None } else { Some(0) };
+        }
+        // A page picked on MENU 1: up on the display, or with PROG on into the sequence's next
+        // place (after the third PROG goes off, the menu stays up).
+        MfdCmd::Page(side, f) => {
+            let i = index(side);
+            if let Some(k) = av.prog[i] {
+                let mut row = av.formats(side);
+                if let Some(j) = row.iter().position(|&g| g == f) {
+                    row[j] = row[k as usize];
+                }
+                row[k as usize] = f;
+                av.rows[i] = Some(row);
+                av.prog[i] = (k < 2).then_some(k + 1);
+                return;
+            }
+            av.select(side, f);
+            if f == Format::Map {
+                raster.invalidate();
+            }
+        }
+        MfdCmd::Declutter => av.declutter = !av.declutter,
         MfdCmd::Soi(side) => {
             let f = av.format(side);
             if av.soi_capable(f) {
@@ -1436,9 +1563,12 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
 /// the bottom, the format's own functions along the top (SOI top right); the side rows (10..20)
 /// are free but for the waypoint table's.
 pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn, bool)> {
-    use crate::input::Action as A;
     use OsbFn::*;
     let av = &s.av;
+    // The F-15E's displays: MENU 1 and its pages' own buttons.
+    if av.f15e() {
+        return crate::strike_eagle::mpd::osb(side, slot, s);
+    }
     let f = av.format(side);
     let menu = av.menu(side);
     if (5..10).contains(&slot) {
@@ -1458,6 +1588,19 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         let g = av.available().nth(slot.checked_sub(10)? as usize)?;
         return Some((g.label(), Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
     }
+    page_osb(side, f, slot, s)
+}
+
+/// A format's own bezel buttons (top, sides; the bottom ones are the format row's).
+pub(crate) fn page_osb(
+    side: MfdSide,
+    f: Format,
+    slot: u8,
+    s: &MfdState,
+) -> Option<(&'static str, OsbFn, bool)> {
+    use crate::input::Action as A;
+    use OsbFn::*;
+    let av = &s.av;
     let soi = ("SOI", Cmd(MfdCmd::Soi(side)), av.soi_format() == Some(f));
     Some(match (f, slot) {
         (Format::Hsd, 0) => {
@@ -1638,15 +1781,20 @@ fn draw_page(
     let f = av.format(side);
     let ac = p.aircraft.single().ok();
     let soi = av.soi_format() == Some(f);
-    // The format menu: just the formats along the sides.
+    // The format menu: just the formats along the sides (the F-15E's MENU 1 with its own
+    // marks).
     if av.menu(side).is_some() {
         c.clear(BLACK);
+        if av.f15e() {
+            crate::strike_eagle::mpd::draw_menu(c, side, s);
+        }
         if edges {
             draw_labels(c, side, s);
         }
         return;
     }
     match f {
+        _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
         Format::Eng => draw_eng_page(p, c, fonts),
         Format::Hsd => draw_hsd(p, c, ac, soi),
         Format::Harm => draw_harm(p, c, soi),
@@ -2166,7 +2314,7 @@ pub fn draw_hsi_page(p: &MfdParams, c: &mut Canvas, fonts: &Fonts) {
 }
 
 /// The SOI's cursor: two short vertical lines.
-fn draw_cursor(c: &mut Canvas, p: Vec2) {
+pub(crate) fn draw_cursor(c: &mut Canvas, p: Vec2) {
     for dx in [-3.0, 3.0] {
         c.stroke(p + Vec2::new(dx, -6.0), p + Vec2::new(dx, 6.0), 1.5, WHITE);
     }
@@ -2379,7 +2527,12 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
 /// scope, its range arcs and azimuth marks, the beam's position, the steerpoints, where the pod
 /// looks and the locked target, the cursor as the SOI (and the zoomed window while the lock is
 /// held).
-fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, soi: bool) {
+pub(crate) fn draw_gm(
+    p: &MfdParams,
+    c: &mut Canvas,
+    ac: Option<(&Aircraft, &WorldPos)>,
+    soi: bool,
+) {
     let av = &p.state.av;
     let (Some(view), Some(radar)) = (gm_view(av, ac), p.radar.as_deref()) else {
         c.clear(BLACK);
@@ -2505,7 +2658,7 @@ pub fn fcr_scope() -> (Vec2, Vec2) {
 
 /// A point on the B-scope: azimuth off the nose (radians) and range as a fraction of the
 /// display's.
-fn fcr_point(az: f32, k: f32) -> Vec2 {
+pub(crate) fn fcr_point(az: f32, k: f32) -> Vec2 {
     let (lo, hi) = fcr_scope();
     let x = lo.x + (az / crate::aa_radar::GIMBAL + 1.0) / 2.0 * (hi.x - lo.x);
     Vec2::new(x, hi.y - k * (hi.y - lo.y))
@@ -2625,7 +2778,7 @@ fn cover_colour(kft: i32) -> u8 {
 /// The A-A radar's search bricks (old ones dimmer, friendly ones green) and the locked
 /// aircraft (a filled square with its heading and its altitude in thousands of feet under it),
 /// placed by `at` (azimuth, range as a fraction of the display's).
-fn fcr_contacts(
+pub(crate) fn fcr_contacts(
     c: &mut Canvas,
     radar: &crate::aa_radar::AaRadar,
     range: f32,
@@ -2731,7 +2884,7 @@ pub fn gm_backdrop(
 }
 
 /// Everything on the HSD but the cursor, through `view`.
-fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
+pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let av = &p.state.av;
     let o = view.origin;
     // Range rings (the inner ones dashed) and the compass rose on the outer one.

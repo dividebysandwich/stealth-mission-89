@@ -93,6 +93,9 @@ pub struct RemotePilot {
     /// The F-4E Phantom II (with `external_stores`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub phantom: bool,
+    /// The F-15E Strike Eagle (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -183,7 +186,10 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.growler as u8) << 6
                 | (p.intruder as u8) << 7,
             p.catapult,
-            p.tomcat as u8 | (p.aardvark as u8) << 1 | (p.phantom as u8) << 2,
+            p.tomcat as u8
+                | (p.aardvark as u8) << 1
+                | (p.phantom as u8) << 2
+                | (p.strike_eagle as u8) << 3,
             p.sweep,
         )
     }
@@ -264,6 +270,7 @@ impl From<RemoteWire> for RemotePilot {
             tomcat: kinds2 & 1 != 0,
             aardvark: kinds2 & 2 != 0,
             phantom: kinds2 & 4 != 0,
+            strike_eagle: kinds2 & 8 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -500,6 +507,7 @@ impl Sim {
                     tomcat: p.tomcat,
                     aardvark: p.aardvark,
                     phantom: p.phantom,
+                    strike_eagle: p.strike_eagle,
                     sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,

@@ -376,6 +376,7 @@ fn start_combat(
     // (The F-111 flies as the Tornado in the simulation: low under the radars, two seats.)
     let aardvark = settings.aircraft == crate::aircraft::AircraftKind::F111;
     let phantom = settings.aircraft == crate::aircraft::AircraftKind::F4E;
+    let strike_eagle = settings.aircraft == crate::aircraft::AircraftKind::F15E;
     let tornado = aardvark || settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     let a10 = settings.aircraft == crate::aircraft::AircraftKind::A10;
     let comanche = settings.aircraft == crate::aircraft::AircraftKind::RAH66;
@@ -417,6 +418,7 @@ fn start_combat(
             tomcat,
             aardvark,
             phantom,
+            strike_eagle,
             ..c.rules.sim_options()
         },
         None => SimOptions {
@@ -442,6 +444,7 @@ fn start_combat(
             tomcat,
             aardvark,
             phantom,
+            strike_eagle,
             realistic_damage: settings.realistic_damage,
             realistic_guidance: settings.realistic_guidance,
             realistic_ai_flight: settings.realistic_ai_flight,
@@ -771,6 +774,7 @@ fn player_state(
         sweep: (a.wing_sweep * 255.0).round().clamp(0.0, 255.0) as u8,
         catapult: a.catapult_report(),
         engine: [0; 3],
+        stick: [0; 2],
         // Realistic avionics: each weapon in its own HUD mode, no automatic locks.
         mode_weapons: mfd.modern,
         radar: mfd.modern && mfd.av.radar_emitting(),
@@ -1000,6 +1004,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             );
             ps.mode_weapons &= !settings.gunner_cockpit;
             ps.engine = a.engine_report(settings.aircraft.spec().helicopter);
+            ps.stick = a.stick_report();
             if let Some(r) = awg9.as_deref() {
                 crate::awg9::report(r, &combat.sim, &mut ps);
             }
@@ -1098,6 +1103,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         // The AH-64's gunner fires whatever the pilot's master mode (`gunner`).
         ps.mode_weapons &= !settings.gunner_cockpit;
         ps.engine = a.engine_report(settings.aircraft.spec().helicopter);
+        ps.stick = a.stick_report();
         if let Some(r) = awg9.as_deref() {
             crate::awg9::report(r, &combat.sim, &mut ps);
         }
@@ -1348,6 +1354,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "F-111F"
     } else if p.phantom {
         "F-4E"
+    } else if p.strike_eagle {
+        "F-15E"
     } else if p.tornado {
         "Tornado"
     } else if p.a10 {

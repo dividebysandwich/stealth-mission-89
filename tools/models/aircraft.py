@@ -348,6 +348,45 @@ F15_LIP = [(0.62, 5.24, 0.83), (1.44, 5.24, 0.81), (1.60, 7.47, -0.15), (0.78, 7
 F15_TRUNK = [(0.62, 7.66, 1.04), (1.68, 7.66, 0.92), (1.66, 7.66, -0.36), (0.78, 7.66, -0.36)]
 F15_ENGINE = (0.69, 0.22)
 F15_FIN_X = 1.73
+# The fins' tips (z of their tops) and the pods along them (radius).
+F15_FIN_TOP = 3.73
+F15_FIN_POD_R = 0.083
+
+# The F-15E Strike Eagle (model 34) from the user's three-view (~/f15e_blueprint.gif: side
+# 74.5 px/m, plan 75.6, front 76.2): the F-15C's airframe with the two-seat canopy, the conformal
+# fuel tanks and the LANTIRN pods under the intakes. The drawing has the cockpit and the intakes'
+# lips 0.35 m further aft than the F-15C's (its wings and tails agree): the E keeps the C's, its
+# canopy shaped from the drawing relative to the windscreen's bow: higher, staying high over the
+# back seat, the arch between the seats 1.6 m behind the bow.
+F15E_CANOPY = [(3.10, 1.04, 0.12, 1.07), (3.45, 0.99, 0.36, 1.27), (3.80, 1.00, 0.43, 1.45), (4.15, 1.03, 0.46, 1.64),
+               (4.70, 1.07, 0.47, 1.83), (5.26, 1.11, 0.47, 1.90), (5.75, 1.157, 0.47, 1.92), (6.30, 1.20, 0.46, 1.90),
+               (6.80, 1.25, 0.44, 1.82), (7.20, 1.27, 0.416, 1.68), (7.47, 1.28, 0.40, 1.52)]
+F15E_SPINE = [(7.47, 1.28, 0.40, 1.52), (7.75, 1.25, 0.40, 1.46), (8.30, 1.17, 0.40, 1.34), (9.13, 1.07, 0.38, 1.20),
+              (10.50, 0.96, 0.32, 1.03), (11.60, 0.90, 0.22, 0.93), (12.20, 0.87, 0.10, 0.89)]
+# The frames across the glass (s, width): the windscreen's bow, the arch between the seats, the
+# canopy's back edge.
+F15E_FRAMES = [(4.15, 0.06), (5.75, 0.05), (7.41, 0.06)]
+# The conformal fuel tanks along the intakes' and the body's flanks under the wing roots:
+# (s, inner x, outer x, bottom z, top z), the inner side inside the body, the top in the wing.
+F15E_CFT = [(7.05, 1.52, 1.80, 0.50, 0.68), (7.40, 1.52, 2.10, 0.34, 0.80), (8.00, 1.56, 2.34, 0.16, 0.82),
+            (8.80, 1.58, 2.48, 0.04, 0.82), (9.60, 1.58, 2.54, 0.00, 0.82), (13.80, 1.56, 2.54, 0.00, 0.80),
+            (14.80, 1.40, 2.44, 0.08, 0.76), (15.50, 1.38, 2.20, 0.22, 0.70), (15.95, 1.38, 1.84, 0.38, 0.62)]
+# How square the tanks' sections are (the exponent of their superellipse's sine and cosine).
+F15E_CFT_ROUND = 0.3
+# The LANTIRN pods under the intakes (x, s of the nose, s of the tail, z of the axis, radius):
+# the targeting pod (AAQ-14) on the left, the navigation pod (AAQ-13) on the right.
+F15E_TGP = (-1.15, 6.45, 8.95, -0.66, 0.19)
+F15E_NVP = (1.15, 6.75, 8.80, -0.62, 0.16)
+# The F-15E's stations (src/loadout.rs `F15E_STATIONS`): the wing pylons with their missile rails
+# either side, the conformal tanks' rows of tangential stations (a row's stubs are its rack) and
+# missile stations, the centreline pylon.
+F15E_STATIONS = [Station(0.0, side=1, out=0.32, outboard=True), Station(0.70, chord=1.8, w=0.07),
+                 Station(0.0, side=1, out=0.32), Station(0.08, chord=0.6, w=0.05, kind="cft"),
+                 Station(0.08, chord=0.6, w=0.05, kind="cft"), Station(0.14, chord=0.8, w=0.05),
+                 Station(0.14, chord=0.8, w=0.05), Station(0.30, chord=1.8, w=0.07), Station(0.14, chord=0.8, w=0.05),
+                 Station(0.14, chord=0.8, w=0.05), Station(0.08, chord=0.6, w=0.05, kind="cft"),
+                 Station(0.08, chord=0.6, w=0.05, kind="cft"), Station(0.0, side=13, out=0.32),
+                 Station(0.70, chord=1.8, w=0.07), Station(0.0, side=13, out=0.32, outboard=True)]
 
 
 def f15_p(x, s, z):
@@ -403,19 +442,69 @@ def f15_panel(sections, paint):
     return tube(rings, paint)
 
 
-def f15():
+def f15_canopy_at(table, s):
+    """The canopy's (sill z, half width, top) at s along `table`."""
+    for (s0, *a), (s1, *b) in zip(table, table[1:]):
+        if s <= s1:
+            t = (s - s0) / (s1 - s0)
+            return tuple(u + (v - u) * t for u, v in zip(a, b))
+    return tuple(table[-1][1:])
+
+
+def f15_cft():
+    """The right conformal fuel tank: rounded box sections along the flank, closed at the nose
+    and the tail."""
+    rings = []
+    for s, x0, x1, z0, z1 in F15E_CFT:
+        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+        ring = []
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            c, n = math.cos(a), math.sin(a)
+            e = F15E_CFT_ROUND
+            ring.append(f15_p(cx + hx * math.copysign(abs(c) ** e, c), s, cz + hz * math.copysign(abs(n) ** e, n)))
+        rings.append(ring)
+    return tube(rings, GREY, wound=True)
+
+
+def f15_pod(x, s0, s1, z, r, nav):
+    """A LANTIRN pod on its pylon under an intake: the targeting pod's turret window at its nose,
+    the navigation pod's terrain following radar's square nose over its FLIR window."""
+    g = loft([(F15_NOSE - s0 - 0.10, z, 0.55 * r, 0.55 * r), (F15_NOSE - s0 - 0.30, z, r, r),
+              (F15_NOSE - s1 + 0.30, z, r, r), (F15_NOSE - s1, z, 0.50 * r, 0.50 * r)], GREY_L, n=10, x=x)
+    if nav:
+        g.add(block(x - 0.15, x + 0.15, F15_NOSE - s0 - 0.40, F15_NOSE - s0 + 0.05, z - 0.13, z + 0.17, GREY_L))
+        g.face([f15_p(x - 0.12, s0 - 0.06, z + 0.03), f15_p(x + 0.12, s0 - 0.06, z + 0.03),
+                f15_p(x + 0.12, s0 - 0.06, z + 0.15), f15_p(x - 0.12, s0 - 0.06, z + 0.15)], DARK,
+               f15_p(x, s0 + 1.0, z))
+    else:
+        g.add(frustum(tuple(f15_p(x, s0 - 0.02, z)), tuple(f15_p(x, s0 + 0.12, z)), 0.42 * r, 0.62 * r, DARK, n=10))
+    # The pylon up into the intake's floor.
+    top = -0.30
+    g.add(hexa([(x - 0.05, F15_NOSE - 7.70, z + 0.5 * r), (x + 0.05, F15_NOSE - 7.70, z + 0.5 * r),
+                (x + 0.05, F15_NOSE - 8.60, z + 0.5 * r), (x - 0.05, F15_NOSE - 8.60, z + 0.5 * r),
+                (x - 0.05, F15_NOSE - 7.75, top), (x + 0.05, F15_NOSE - 7.75, top),
+                (x + 0.05, F15_NOSE - 8.55, top), (x - 0.05, F15_NOSE - 8.55, top)], GREY))
+    return g
+
+
+def f15(strike=False):
+    """The F-15C; `strike`: the F-15E (two seats, conformal tanks, LANTIRN, stations)."""
+    canopy, spine = (F15E_CANOPY, F15E_SPINE) if strike else (F15_CANOPY, F15_SPINE)
     table = f15_rings()
     rings = [[f15_p(x, s, z) for x, z in f15_ring(right)] for s, right in table]
     # The radome as far as the windscreen's foot.
     paints = [RADOME if s < 3.0 else GREY for s, _ in table[:-1]]
     g = Geo().add(tube(rings, GREY, cap1=False, paints=paints, wound=True))
     g.face(rings[-1], DARK, f15_p(0, 15.0, 0.2))
-    g.add(tube([f15_glass(*r) for r in F15_CANOPY], CANOPY, cap1=False))
-    bow = [p + Vector((0, 0, 0.012)) for p in f15_glass(4.15, 1.03, 0.47, 1.65)]
-    g.add(tube([bow, [p - Vector((0, 0.06, 0)) for p in bow]], DARK, cap0=False, cap1=False))
-    g.add(tube([f15_glass(*r) for r in F15_SPINE], GREY, cap0=False))
+    g.add(tube([f15_glass(*r) for r in canopy], CANOPY, cap1=False))
+    for s, w in F15E_FRAMES if strike else [(4.15, 0.06)]:
+        sill, hw, top = f15_canopy_at(canopy, s)
+        bow = [p + Vector((0, 0, 0.012)) for p in f15_glass(s, sill, hw + 0.01, top + 0.01)]
+        g.add(tube([bow, [p - Vector((0, w, 0)) for p in bow]], DARK, cap0=False, cap1=False))
+    g.add(tube([f15_glass(*r) for r in spine], GREY, cap0=False))
     # A skirt from the glass' and the spine's sills down into the fuselage.
-    sills = F15_CANOPY + F15_SPINE[1:]
+    sills = canopy + spine[1:]
     for sx in (-1, 1):
         edge = [(f15_p(sx * hw, s, sill), f15_p(sx * hw, s, sill - 0.10)) for s, sill, hw, _ in sills]
         for (a, b), (c, d) in zip(edge, edge[1:]):
@@ -439,13 +528,17 @@ def f15():
     g.add(mirror(f15_panel([(2.67, 16.46, 19.12, 0.19, 0.10), (3.80, 17.75, 19.39, 0.175, 0.06),
                             (4.10, 18.08, 19.15, 0.17, 0.04), (4.26, 18.27, 18.85, 0.17, 0.03),
                             (4.31, 18.42, 18.62, 0.17, 0.02)], GREY)))
-    g.add(wing(tuple(f15_p(F15_FIN_X, 14.76, 0.45)), 3.15, tuple(f15_p(F15_FIN_X, 17.15, 3.73)), 1.01, GREY, t=0.05,
+    g.add(wing(tuple(f15_p(F15_FIN_X, 14.76, 0.45)), 3.15, tuple(f15_p(F15_FIN_X, 17.15, F15_FIN_TOP)), 1.01, GREY, t=0.05,
                vertical=True))
-    # The fin tips' pods: the left one's long, the right one's short.
-    for x, s0, s1, r in ((-F15_FIN_X, 16.85, 18.25, 0.085), (F15_FIN_X, 17.05, 17.75, 0.06)):
-        z = 3.885 - r
-        g.add(frustum(tuple(f15_p(x, s0, z)), tuple(f15_p(x, s1, z)), r, r, GREY, n=6))
-        g.add(frustum(tuple(f15_p(x, s0 - 0.2, z)), tuple(f15_p(x, s0, z)), 0.01, r, GREY, n=6, caps=False))
+    # The fin tips' pods, alike on both fins (both drawings): pencils from s 16.70 to 18.25 resting
+    # on the tips (their bottoms 2 cm into the fins' tops at z 3.73), the fronts pointed, the
+    # backs rounded off.
+    r = F15_FIN_POD_R
+    z = F15_FIN_TOP + r - 0.02
+    for x in (-F15_FIN_X, F15_FIN_X):
+        g.add(frustum(tuple(f15_p(x, 17.05, z)), tuple(f15_p(x, 18.17, z)), r, r, GREY, n=8, caps=False))
+        g.add(frustum(tuple(f15_p(x, 16.70, z)), tuple(f15_p(x, 17.05, z)), 0.008, r, GREY, n=8, caps=False))
+        g.add(frustum(tuple(f15_p(x, 18.17, z)), tuple(f15_p(x, 18.25, z)), r, 0.55 * r, GREY, n=8))
     # The booms outboard of the nozzles and the fairing between them.
     boom = [(16.60, 1.25, 1.93, 0.10, 0.46), (17.55, 1.24, 1.85, 0.08, 0.45), (18.20, 1.50, 1.81, 0.10, 0.40),
             (18.93, 1.74, 1.80, 0.15, 0.20)]
@@ -467,7 +560,12 @@ def f15():
     gear = tricycle(F15_GROUND, (F15_NOSE - 6.56, -0.28, 0.28, False), (F15_NOSE - 11.77, 1.30, -0.50, 1.375, 0.44), GREY)
     tip = lambda sx: (sx * 6.50, F15_NOSE - 13.85, 0.58)
     fin = lambda sx: (sx * F15_FIN_X, F15_NOSE - 17.6, 3.80)
-    return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=gear)
+    if not strike:
+        return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=gear)
+    g.add(mirror(f15_cft()))
+    g.add(f15_pod(*F15E_TGP, nav=False))
+    g.add(f15_pod(*F15E_NVP, nav=True))
+    return Craft(g, tip(-1), tip(1), [fin(-1), fin(1)], fl, gear=gear, stations=("F15E_STATIONS", F15E_STATIONS, GREY))
 
 
 # The F-16C from the three-view in "Aviatsiya i Vremya" 3/99 (Block 50/52): stations along y,
@@ -4097,6 +4195,7 @@ BUILDERS = {
     30: c5,
     31: su24,
     32: a10,
+    34: lambda: f15(strike=True),
     33: su25,
     45: tornado,
     47: harrier,
@@ -4109,7 +4208,7 @@ STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missi
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo.
 STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5"}
 # Models no part of the game draws.
-UNUSED = [34, 35, 36, 37, 38, 39, 40, 41, 42]
+UNUSED = [37, 38, 39, 40, 41, 42]
 K = 16.384
 MAX_DIST = 32769
 
@@ -4233,6 +4332,8 @@ def station_kind(st):
     """How a station hangs its stores (stores.py `rack_for`)."""
     if st.side is not None:
         return "side"
+    if st.kind == "cft":
+        return "cft"
     if st.depth == 0 or st.rail is not None:
         return "rail"
     return "pylon"

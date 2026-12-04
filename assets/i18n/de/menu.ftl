@@ -305,6 +305,11 @@ aircraft-f4e =
         Jagdbomber der Vietnam-Ära, Pilot und Waffensystemoffizier
         Mach 2,2, M61-Bordkanone unter der Nase
         Sparrows in vier Mulden unter dem Rumpf, Sidewinder
+aircraft-f15e =
+    .facts =
+        Mehrzweck-Jagdbomber, Pilot und Waffensystemoffizier
+        Mach 2,3, M61-Bordkanone, Geländefolgeradar
+        Bomben in Reihen an den konformen Tanks, LANTIRN-Behälter
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

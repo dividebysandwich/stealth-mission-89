@@ -1378,6 +1378,149 @@ static F4_STATIONS: [Hardpoint; 13] = [
     pylon("hardpoint-f4-8a-right-outer-rail", "8A", 2.52, 9.42, Some(1), &F14_RAIL),
     pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 11.07, Some(0), &F4_OUTER),
 ];
+/// The F-15E's wing pylons (2, 8) and centreline (5): tanks, bombs one to a station, the
+/// Mavericks, the JSOW.
+const F15E_PYLON: [u8; 12] = [5, 6, 7, 9, 10, 11, 13, 17, CBU105, JSOW, MK83, MK84];
+/// One of each bomb to a pylon (no ejector racks on the F-15E's).
+const F15E_PYLON_QTY: [(u8, u8); 4] = [(7, 1), (9, 1), (10, 1), (11, 1)];
+/// The missile rails on the wing pylons' sides (2A, 2B, 8B, 8A): Sidewinders, AMRAAMs.
+const F15E_RAIL: [u8; 2] = [0, 1];
+/// A conformal tank's row of three tangential stations, loaded as one: three 500 lb bombs or
+/// cluster bombs, two GBU-12s or Mk 83s, one Mk 84.
+const F15E_CFT: [u8; 8] = [6, 7, 9, 10, 11, CBU105, MK83, MK84];
+/// The inner rows, close beside the intakes: no Snakeyes (their retarding fins reach the trunk).
+const F15E_CFT_INNER: [u8; 7] = [6, 7, 9, 11, CBU105, MK83, MK84];
+const F15E_CFT_QTY: [(u8, u8); 8] =
+    [(6, 2), (7, 3), (9, 3), (10, 3), (11, 3), (CBU105, 3), (MK83, 2), (MK84, 1)];
+/// The conformal tanks' missile stations under their inboard sides (3C, 4C; 6C, 7C): AMRAAMs, a
+/// missile there taking the inner row's place.
+const F15E_CFT_MISSILE: [u8; 1] = [1];
+/// The F-15E's stations: the wing pylons (2, 8) with a missile rail on each side (2A outboard,
+/// 2B inboard; 8B, 8A), each conformal fuel tank's outer and inner rows of tangential stations
+/// and its forward and aft missile stations (3C, 4C; 6C, 7C), the centreline (5). Positions from
+/// tools/models/aircraft.py `f15e` (metres right of the centreline, aft of the model's nose).
+static F15E_STATIONS: [Hardpoint; 15] = [
+    pylon("hardpoint-f15e-2a-left-outer-rail", "2A", -3.52, 11.00, Some(14), &F15E_RAIL),
+    pylon("hardpoint-f15e-2-left-wing", "2", -3.20, 11.00, Some(13), &F15E_PYLON)
+        .carrying(&F15E_PYLON_QTY),
+    pylon("hardpoint-f15e-2b-left-inner-rail", "2B", -2.88, 11.00, Some(12), &F15E_RAIL),
+    pylon("hardpoint-f15e-lcft-outer", "LO", -2.46, 11.50, Some(11), &F15E_CFT)
+        .carrying(&F15E_CFT_QTY),
+    pylon("hardpoint-f15e-lcft-inner", "LI", -1.92, 11.50, Some(10), &F15E_CFT_INNER)
+        .carrying(&F15E_CFT_QTY)
+        .excluding(&[5, 6]),
+    pylon("hardpoint-f15e-3c-left-forward-cft", "3C", -1.92, 8.90, Some(9), &F15E_CFT_MISSILE)
+        .excluding(&[4]),
+    pylon("hardpoint-f15e-4c-left-aft-cft", "4C", -1.92, 14.10, Some(8), &F15E_CFT_MISSILE)
+        .excluding(&[4]),
+    pylon("hardpoint-f4-5-centreline", "5", 0.0, 11.40, None, &F15E_PYLON)
+        .carrying(&F15E_PYLON_QTY),
+    pylon("hardpoint-f15e-7c-right-aft-cft", "7C", 1.92, 14.10, Some(6), &F15E_CFT_MISSILE)
+        .excluding(&[10]),
+    pylon("hardpoint-f15e-6c-right-forward-cft", "6C", 1.92, 8.90, Some(5), &F15E_CFT_MISSILE)
+        .excluding(&[10]),
+    pylon("hardpoint-f15e-rcft-inner", "RI", 1.92, 11.50, Some(4), &F15E_CFT_INNER)
+        .carrying(&F15E_CFT_QTY)
+        .excluding(&[8, 9]),
+    pylon("hardpoint-f15e-rcft-outer", "RO", 2.46, 11.50, Some(3), &F15E_CFT)
+        .carrying(&F15E_CFT_QTY),
+    pylon("hardpoint-f15e-8b-right-inner-rail", "8B", 2.88, 11.00, Some(2), &F15E_RAIL),
+    pylon("hardpoint-f15e-8-right-wing", "8", 3.20, 11.00, Some(1), &F15E_PYLON)
+        .carrying(&F15E_PYLON_QTY),
+    pylon("hardpoint-f15e-8a-right-outer-rail", "8A", 3.52, 11.00, Some(0), &F15E_RAIL),
+];
+/// aircraft_034 (tools/models/aircraft.py `f15(strike=True)`) seen from above: half span
+/// 6.50 m, length 19.32 m.
+const F15E_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.34, 1.10),
+    (0.52, 2.16),
+    (0.62, 3.00),
+    (0.68, 5.20),
+    (1.42, 5.22),
+    (1.58, 6.92),
+    (1.62, 7.02),
+    (1.78, 7.02),
+    (2.08, 7.36),
+    (2.30, 7.90),
+    (2.46, 8.72),
+    (2.52, 9.68),
+    (2.92, 10.06),
+    (3.26, 9.98),
+    (3.28, 10.08),
+    (3.50, 10.08),
+    (3.50, 10.64),
+    (6.18, 13.28),
+    (6.50, 13.70),
+    (6.50, 13.90),
+    (5.86, 15.20),
+    (4.06, 14.84),
+    (2.40, 14.84),
+    (2.20, 15.44),
+    (1.96, 15.74),
+    (1.96, 16.08),
+    (2.12, 16.26),
+    (2.46, 16.62),
+    (2.66, 16.62),
+    (2.68, 16.46),
+    (4.24, 18.24),
+    (4.30, 18.40),
+    (4.24, 18.82),
+    (4.10, 19.10),
+    (3.84, 19.32),
+    (1.60, 18.90),
+    (1.60, 18.46),
+    (1.30, 17.72),
+    (1.10, 17.72),
+    (1.08, 17.86),
+    (0.28, 17.86),
+    (0.26, 17.72),
+    (0.06, 17.72),
+    (0.00, 17.90),
+    (-0.06, 17.72),
+    (-0.26, 17.72),
+    (-0.28, 17.86),
+    (-1.08, 17.86),
+    (-1.10, 17.72),
+    (-1.30, 17.72),
+    (-1.60, 18.46),
+    (-1.60, 18.90),
+    (-3.84, 19.32),
+    (-4.10, 19.10),
+    (-4.24, 18.82),
+    (-4.30, 18.40),
+    (-4.24, 18.24),
+    (-2.68, 16.46),
+    (-2.66, 16.62),
+    (-2.46, 16.62),
+    (-2.12, 16.26),
+    (-1.96, 16.08),
+    (-1.96, 15.74),
+    (-2.20, 15.44),
+    (-2.40, 14.84),
+    (-4.06, 14.84),
+    (-5.86, 15.20),
+    (-6.50, 13.90),
+    (-6.50, 13.70),
+    (-6.18, 13.28),
+    (-3.50, 10.64),
+    (-3.50, 10.08),
+    (-3.28, 10.08),
+    (-3.26, 9.98),
+    (-2.92, 10.06),
+    (-2.52, 9.68),
+    (-2.46, 8.72),
+    (-2.30, 7.90),
+    (-2.08, 7.36),
+    (-1.78, 7.02),
+    (-1.62, 7.02),
+    (-1.58, 6.92),
+    (-1.42, 5.22),
+    (-0.68, 5.20),
+    (-0.62, 3.00),
+    (-0.52, 2.16),
+    (-0.34, 1.10),
+];
 /// aircraft_008 (tools/models/aircraft.py `f4e`) seen from above: half span 5.86 m, length
 /// 19.14 m.
 const F4_OUTLINE: &[(f32, f32)] = &[
@@ -1620,6 +1763,8 @@ static A6_LAYOUT: Layout =
     Layout { outline: A6_OUTLINE, half_span: 8.12, length: 16.36, hardpoints: &A6_STATIONS };
 static F4_LAYOUT: Layout =
     Layout { outline: F4_OUTLINE, half_span: 5.86, length: 19.14, hardpoints: &F4_STATIONS };
+static F15E_LAYOUT: Layout =
+    Layout { outline: F15E_OUTLINE, half_span: 6.50, length: 19.32, hardpoints: &F15E_STATIONS };
 static F14_LAYOUT: Layout =
     Layout { outline: F14_OUTLINE, half_span: 9.64, length: 19.12, hardpoints: &F14_STATIONS };
 /// The EA-18G's stations 2 to 10 (its wingtips hold the ALQ-218 receivers): the ALQ-99 pods on
@@ -2091,6 +2236,7 @@ pub fn layout(aircraft: AircraftKind, realistic: bool) -> &'static Layout {
         AircraftKind::F14 => &F14_LAYOUT,
         AircraftKind::F111 => &F111_LAYOUT,
         AircraftKind::F4E => &F4_LAYOUT,
+        AircraftKind::F15E => &F15E_LAYOUT,
         AircraftKind::UH60 => &UH60_LAYOUT,
         AircraftKind::MH60R => &MH60R_LAYOUT,
         AircraftKind::AH1Z => &AH1Z_LAYOUT,
@@ -2335,6 +2481,7 @@ impl PlannedLoadout {
             | AircraftKind::Tornado
             | AircraftKind::F111
             | AircraftKind::F4E
+            | AircraftKind::F15E
             | AircraftKind::A10
             | AircraftKind::AV8B => {
                 let tornado = aircraft == AircraftKind::Tornado;
@@ -2344,6 +2491,12 @@ impl PlannedLoadout {
                     for i in [4, 5, 7, 8] {
                         stores[i] = Some(SPARROW);
                     }
+                }
+                let strike_eagle = aircraft == AircraftKind::F15E;
+                // The F-15E's AMRAAMs on the wing pylons' inner rails, whatever the briefing.
+                if strike_eagle {
+                    stores[2] = Some(1);
+                    stores[12] = Some(1);
                 }
                 let aardvark = aircraft == AircraftKind::F111;
                 let hornet = aircraft == AircraftKind::FA18E;
@@ -2388,6 +2541,13 @@ impl PlannedLoadout {
                         // bombs on the inner pylons first.
                         // The F-4E's: the Sidewinders on the inboard pylons' rails, the tanks
                         // outboard and on the centreline, the bombs inboard first.
+                        // The F-15E's: the Sidewinders on the outer rails, the AMRAAMs on the
+                        // inner rails and the conformal tanks, the tanks on the wings and the
+                        // centreline, the bombs in rows on the conformal tanks first.
+                        0 if strike_eagle => &[0],
+                        1 if strike_eagle => &[2, 5, 6],
+                        17 if strike_eagle => &[1, 7],
+                        _ if strike_eagle => &[3, 4, 1, 7],
                         0 if phantom => &[1, 3],
                         16 if phantom => &[6],
                         17 if phantom => &[0, 6],

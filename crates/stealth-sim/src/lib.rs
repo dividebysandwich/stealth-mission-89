@@ -492,6 +492,7 @@ impl Sim {
         let tomcat = opts.tomcat;
         let aardvark = opts.aardvark;
         let phantom = opts.phantom;
+        let strike_eagle = opts.strike_eagle;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -551,6 +552,7 @@ impl Sim {
                 tomcat,
                 aardvark,
                 phantom,
+                strike_eagle,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],

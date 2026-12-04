@@ -133,6 +133,10 @@ impl Rules {
             Aircraft::F4E => {
                 Airframe { external_stores: true, phantom: true, ..Airframe::default() }
             }
+            // Stores outside, the cannon, the second seat, the low-level flying.
+            Aircraft::F15E => {
+                Airframe { external_stores: true, strike_eagle: true, ..Airframe::default() }
+            }
             Aircraft::A10 => Airframe { external_stores: true, a10: true, ..Airframe::default() },
             Aircraft::AV8B => {
                 Airframe { external_stores: true, harrier: true, ..Airframe::default() }

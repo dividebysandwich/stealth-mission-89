@@ -83,6 +83,9 @@ pub struct Pilot {
     /// The aircraft is the F-4E (`SimOptions::phantom` for pilot 0).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) phantom: bool,
+    /// The aircraft is the F-15E (`SimOptions::strike_eagle` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) strike_eagle: bool,
     /// The AC-130's side guns.
     #[serde(default, skip_serializing_if = "crate::gunship::SideGuns::is_default")]
     pub(crate) side_guns: crate::gunship::SideGuns,
@@ -435,6 +438,7 @@ impl Sim {
             tomcat: p0.tomcat,
             aardvark: p0.aardvark,
             phantom: p0.phantom,
+            strike_eagle: p0.strike_eagle,
             hits: 2,
             air_lock: -1,
             gnd_lock: -1,

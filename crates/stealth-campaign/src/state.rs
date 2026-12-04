@@ -70,6 +70,9 @@ pub enum Aircraft {
     /// The F-4E Phantom II: the fighter-bomber of the Vietnam era, the cannon in its nose,
     /// Sparrows under its belly and a weapon systems officer's seat behind the pilot.
     F4E,
+    /// The F-15E Strike Eagle: the dual-role fighter with its weapon systems officer, bombs in
+    /// rows along its conformal tanks, the LANTIRN pods under its intakes.
+    F15E,
 }
 
 impl Aircraft {
@@ -99,6 +102,7 @@ impl Aircraft {
             F14 => Years::between(1974, 2006),
             F111 => Years::between(1967, 1998),
             F4E => Years::since(1960),
+            F15E => Years::since(1988),
         }
     }
 
@@ -125,6 +129,7 @@ impl Aircraft {
             Aircraft::F14 => "F-14B",
             Aircraft::F111 => "F-111F",
             Aircraft::F4E => "F-4E",
+            Aircraft::F15E => "F-15E",
         }
     }
 
@@ -167,6 +172,7 @@ impl Aircraft {
                 | Aircraft::Tornado
                 | Aircraft::F111
                 | Aircraft::F4E
+                | Aircraft::F15E
         )
     }
 
@@ -414,20 +420,22 @@ impl MissionKind {
         use Aircraft::*;
         match self {
             MissionKind::Recon | MissionKind::Strike => {
-                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111, F4E]
+                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111, F4E, F15E]
             }
-            MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6, F4E],
-            MissionKind::Interdiction => &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14, F4E],
+            MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6, F4E, F15E],
+            MissionKind::Interdiction => {
+                &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14, F4E, F15E]
+            }
             MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6, F4E],
             MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => {
-                &[F16, F22, FA18E, F14, F4E]
+                &[F16, F22, FA18E, F14, F4E, F15E]
             }
-            MissionKind::Intercept => &[F16, F22, FA18E, F14, F4E, AH1Z, AH64, RAH66, OH58],
+            MissionKind::Intercept => &[F16, F22, FA18E, F14, F4E, F15E, AH1Z, AH64, RAH66, OH58],
             MissionKind::Cas => {
-                &[A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6, F4E]
+                &[A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6, F4E, F15E]
             }
             MissionKind::Escort => {
-                &[AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14, F4E]
+                &[AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14, F4E, F15E]
             }
             MissionKind::Insertion => &[UH60, CH47, C5],
             MissionKind::Csar => &[UH60],

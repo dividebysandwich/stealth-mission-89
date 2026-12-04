@@ -305,6 +305,11 @@ aircraft-f4e =
         Vietnami sõja aegne hävituspommitaja, piloot ja relvasüsteemide ohvitser
         Mach 2,2, M61 kahur nina all
         Sparrow'd neljas süvendis kere all, Sidewinderid
+aircraft-f15e =
+    .facts =
+        Kahe rolliga ründehävitaja, piloot ja relvasüsteemide ohvitser
+        Mach 2,3, M61 kahur, maastikujälgimisradar
+        Pommid ridadena konformpaakidel, LANTIRNi konteinerid
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

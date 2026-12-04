@@ -305,6 +305,11 @@ aircraft-f4e =
         Jagerbomber fra Vietnamkrigens tid, pilot og våbensystemofficer
         Mach 2,2, M61-kanon under næsen
         Sparrow i fire fordybninger under bugen, Sidewinder
+aircraft-f15e =
+    .facts =
+        Jagerbomber med dobbeltrolle, pilot og våbensystemofficer
+        Mach 2,3, M61-kanon, terrænfølgeradar
+        Bomber i rækker på konformtankene, LANTIRN-pods
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

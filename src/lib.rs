@@ -21,6 +21,7 @@ mod atc;
 mod awacs;
 mod autoshot;
 mod avionics;
+mod strike_eagle;
 mod barrage;
 mod boss_key;
 mod camera;
@@ -44,6 +45,7 @@ mod dots;
 mod effects;
 mod era;
 mod eng_page;
+mod emd;
 mod explosions;
 mod ffb;
 mod fires;
@@ -414,6 +416,7 @@ pub fn run() {
             intruder::IntruderPlugin,
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
+            strike_eagle::StrikeEaglePlugin,
             tornado::TornadoPlugin,
         ))
         .add_plugins((

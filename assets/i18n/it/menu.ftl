@@ -305,6 +305,11 @@ aircraft-f4e =
         Cacciabombardiere dell'epoca del Vietnam, pilota e ufficiale sistemi d'arma
         Mach 2,2, cannone M61 sotto il muso
         Sparrow in quattro alloggiamenti sotto la fusoliera, Sidewinder
+aircraft-f15e =
+    .facts =
+        Caccia d'attacco a doppio ruolo, pilota e ufficiale sistemi d'arma
+        Mach 2,3, cannone M61, radar per il volo radente
+        Bombe in file sui serbatoi conformi, pod LANTIRN
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati

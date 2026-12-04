@@ -305,6 +305,11 @@ aircraft-f4e =
         Vietnamin sodan aikainen hävittäjäpommittaja, lentäjä ja asejärjestelmäupseeri
         Mach 2,2, M61-tykki nokan alla
         Sparrowit neljässä syvennyksessä rungon alla, Sidewinderit
+aircraft-f15e =
+    .facts =
+        Kaksoisroolin rynnäkköhävittäjä, lentäjä ja asejärjestelmäupseeri
+        Mach 2,3, M61-tykki, maastonseurantatutka
+        Pommit riveittäin konformaalitankeissa, LANTIRN-säiliöt
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain
