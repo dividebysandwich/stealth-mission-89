@@ -82,32 +82,40 @@ pub fn draw_in(c: &mut Canvas, lo: Vec2, hi: Vec2, e: &Eng) {
         label(c, y + 0.06, name);
     }
     label(c, 0.52, "PPH");
-    // The nozzles: quarter arcs from 0 (at the top, inboard) to 100 (at the side, outboard),
-    // a pointer from each arc's centre.
+    // The nozzles: quarter arcs round a centre high and outboard, from 0 (pointing inboard,
+    // level with the centre) down to 100 (straight under it), a pointer out from the centre.
     let r = w.min(h) * 0.21;
     for (i, side) in [(0usize, -1.0f32), (1, 1.0)] {
-        let o = at(0.5 + side * 0.10, 0.78);
+        let o = at(0.5 + side * 0.10, 0.59) + Vec2::new(side * r, 0.0);
         let dir = |f: f32| {
             let t = f * std::f32::consts::FRAC_PI_2;
-            Vec2::new(side * t.sin(), -t.cos())
+            Vec2::new(-side * t.cos(), t.sin())
         };
         let (a0, a1) = if side < 0.0 {
-            (-std::f32::consts::PI, -std::f32::consts::FRAC_PI_2)
+            (0.0, std::f32::consts::FRAC_PI_2)
         } else {
-            (-std::f32::consts::FRAC_PI_2, 0.0)
+            (std::f32::consts::FRAC_PI_2, std::f32::consts::PI)
         };
         c.arc(o, r, a0, a1, 1.2, WHITE);
-        for (f, s) in [(0.0f32, "0"), (0.5, "50"), (1.0, "100")] {
+        for f in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
             c.stroke(o + dir(f) * r, o + dir(f) * (r - 5.0), 1.2, WHITE);
-            let q = o + dir(f) * (r + 7.0);
-            stroke_text_at(c, q.x, q.y, s, small * 0.8, 1.0, GREY, Align::Centre);
+        }
+        // The legends: 0 over the arc's top end, 50 inside its middle, 100 outboard of its
+        // foot.
+        let small = small * 0.8;
+        for (q, s) in [
+            (o + dir(0.0) * r - Vec2::new(0.0, small + 3.0), "0"),
+            (o + dir(0.5) * (r - small - 8.0), "50"),
+            (o + dir(1.0) * r + Vec2::new(side * (small * 2.0 + 3.0), 0.0), "100"),
+        ] {
+            stroke_text_at(c, q.x, q.y, s, small, 1.0, GREY, Align::Centre);
         }
         let k = (e.nozzle[i.min(e.engines.max(1) - 1)] / 100.0).clamp(0.0, 1.0);
-        c.stroke(o + dir(k) * (r * 0.25), o + dir(k) * (r - 3.0), 1.6, WHITE);
+        c.stroke(o + dir(k) * (r * 0.45), o + dir(k) * (r - 3.0), 1.6, WHITE);
     }
-    label(c, 0.62, "NOZ");
-    label(c, 0.67, "POS");
-    label(c, 0.72, "%");
+    label(c, 0.63, "NOZ");
+    label(c, 0.68, "POS");
+    label(c, 0.73, "%");
     for i in 0..2 {
         value(c, i, 0.85, e.oil[i.min(e.engines.max(1) - 1)], false);
     }
