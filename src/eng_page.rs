@@ -229,7 +229,7 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ch47_groups(e, true));
         }
         AircraftKind::F117 | AircraftKind::F117Retro => sweep_arcs(c, w, top, e),
-        AircraftKind::F16 => round_dials(c, w, top, e),
+        AircraftKind::F16 | AircraftKind::F35C => round_dials(c, w, top, e),
         AircraftKind::Tornado
         | AircraftKind::F14
         | AircraftKind::F111

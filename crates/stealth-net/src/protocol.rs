@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 91;
+pub const PROTOCOL: u16 = 93;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -296,6 +296,7 @@ pub fn merge_commands(a: &mut Commands, b: &Commands) {
     a.nearest_target |= b.nearest_target;
     a.clear_target |= b.clear_target;
     a.camera_dir = b.camera_dir.or(a.camera_dir);
+    a.select = b.select.or(a.select);
     a.eject |= b.eject;
     a.lock_object = b.lock_object.or(a.lock_object);
     a.lock_unit = b.lock_unit.or(a.lock_unit);
@@ -617,6 +618,7 @@ mod tests {
             aardvark: false,
             phantom: false,
             strike_eagle: false,
+            lightning: false,
             sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
@@ -792,6 +794,13 @@ mod tests {
             ..f
         };
         let w = WorldFast { pilots: vec![e.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![e]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![e.clone()]);
+        // The F-35C's, its wing pylons loaded (then with `external_stores`) and clean.
+        let l = RemotePilot { strike_eagle: false, lightning: true, ..e };
+        let w = WorldFast { pilots: vec![l.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l.clone()]);
+        let l = RemotePilot { external_stores: false, stores: vec![], ..l };
+        let w = WorldFast { pilots: vec![l.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l]);
     }
 }

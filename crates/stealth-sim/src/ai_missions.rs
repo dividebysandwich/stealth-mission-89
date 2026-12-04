@@ -37,6 +37,9 @@ pub const F111: i32 = 26;
 pub const F4E: i32 = 13;
 /// The F-15E Strike Eagle: the AI's friendly F-15E (units.ron `f15e`), flown by players too.
 pub const F15E: i32 = 59;
+/// The F-35C Lightning II: the AI's friendly F-35C (units.ron `f35c`, appended), flown by
+/// players too.
+pub const F35C: i32 = 60;
 /// The eras' Su-24M Fencer (units.ron `su24`, appended), a low-level strike jet.
 pub const SU24: i32 = 56;
 

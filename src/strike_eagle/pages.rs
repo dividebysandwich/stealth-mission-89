@@ -79,13 +79,24 @@ fn deg360(a: f32) -> i32 {
 /// a blue sky and a tan ground in stripes; on the MPD black over a hatched ground), the
 /// ladder every 10 degrees ("1-0"), the fixed W, the bank scale round its bottom with the
 /// pointer, the airspeed's box left and the altitude's right.
-fn adi(c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, mono: bool) {
+pub(crate) fn adi(c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, mono: bool) {
     c.clear(BLACK);
     let Some((a, _)) = ac else { return };
     let (heading, pitch, roll) = a.euler();
     let (w, h) = (c.w as f32, c.h as f32);
-    let o = Vec2::new(w / 2.0, h * 0.54);
-    let r = h * 0.31;
+    // A small canvas (one of the F-35C's windows): the speed and altitude boxes in the top
+    // corners either side of a shorter heading tape, the ball below them as large as fits, no
+    // slip ball.
+    let compact = h < 150.0 || w < 180.0;
+    let top = if compact { 5.0 } else { 24.0 };
+    let (box_w, box_h, box_text) = if compact { (30.0, 11.0, 5.5) } else { (0.0, 12.0, 7.0) };
+    let (o, r) = if compact {
+        let ball_top = top + 20.0;
+        let r = ((h - ball_top - 13.0) / 2.0).min(w * 0.44);
+        (Vec2::new(w / 2.0, ball_top + r), r)
+    } else {
+        (Vec2::new(w / 2.0, h * 0.54), h * 0.31)
+    };
     // Pixels per degree of pitch: +-28 degrees inside the ball.
     let ppd = r / 28.0;
     let along = Vec2::new(roll.cos(), -roll.sin());
@@ -184,23 +195,28 @@ fn adi(c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, mono: bool) {
     let tip = o + dir * (r + 2.0);
     c.triangle([tip, tip + dir * 8.0 + side * 4.0, tip + dir * 8.0 - side * 4.0], WHITE);
     // The slip indicator under it.
-    let base = Vec2::new(o.x, (o.y + r + 18.0).min(h - 24.0));
-    c.frame(base - Vec2::new(14.0, 4.0), base + Vec2::new(14.0, 4.0), 1.0, WHITE);
-    c.circle(base.x, base.y, 3.0, WHITE);
+    if !compact {
+        let base = Vec2::new(o.x, (o.y + r + 18.0).min(h - 24.0));
+        c.frame(base - Vec2::new(14.0, 4.0), base + Vec2::new(14.0, 4.0), 1.0, WHITE);
+        c.circle(base.x, base.y, 3.0, WHITE);
+    }
     // The heading tape on top: tens of degrees labelled, 5 degree ticks, the caret.
-    let top = 24.0;
     let px_deg = 2.2;
+    let tape_half = if compact { w / 2.0 - box_w - 6.0 } else { w * 0.32 };
     let hd = heading.to_degrees();
     for k in -20..=20 {
         let d = (hd / 5.0).round() * 5.0 + k as f32 * 5.0;
         let x = w / 2.0 + (d - hd) * px_deg;
-        if (x - w / 2.0).abs() > w * 0.32 {
+        if (x - w / 2.0).abs() > tape_half {
             continue;
         }
         let ten = (d.rem_euclid(360.0) / 10.0).round() as i32 % 36;
         if (d.rem_euclid(10.0)) < 0.5 {
             c.stroke(Vec2::new(x, top + 6.0), Vec2::new(x, top + 11.0), 1.0, WHITE);
-            text(c, x, top, &format!("{ten:02}"), 6.0, WHITE, Align::Centre);
+            // (A label kept clear of the small canvas' boxes.)
+            if !compact || (x - w / 2.0).abs() <= tape_half - 6.0 {
+                text(c, x, top, &format!("{ten:02}"), 6.0, WHITE, Align::Centre);
+            }
         } else {
             c.stroke(Vec2::new(x, top + 8.0), Vec2::new(x, top + 11.0), 1.0, WHITE);
         }
@@ -208,13 +224,18 @@ fn adi(c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, mono: bool) {
     let caret = Vec2::new(w / 2.0, top + 12.0);
     c.polyline(&[caret + Vec2::new(-4.0, 6.0), caret, caret + Vec2::new(4.0, 6.0)], 1.2, WHITE);
     // The airspeed (knots) and the altitude (feet) in their boxes.
-    let row = top + 20.0;
     let knots = format!("{}", a.knots().round() as i32);
     let alt = format!("{}", a.altitude.max(0.0).round() as i32);
-    c.frame(Vec2::new(20.0, row - 6.0), Vec2::new(54.0, row + 6.0), 1.0, WHITE);
-    text(c, 37.0, row, &knots, 7.0, WHITE, Align::Centre);
-    c.frame(Vec2::new(w - 62.0, row - 6.0), Vec2::new(w - 20.0, row + 6.0), 1.0, WHITE);
-    text(c, w - 41.0, row, &alt, 7.0, WHITE, Align::Centre);
+    let ((x0, x1), (x2, x3), row) = if compact {
+        let row = top + 6.0;
+        ((2.0, 2.0 + box_w), (w - 2.0 - box_w, w - 2.0), row)
+    } else {
+        ((20.0, 54.0), (w - 62.0, w - 20.0), top + 20.0)
+    };
+    for ((x0, x1), v) in [((x0, x1), knots), ((x2, x3), alt)] {
+        c.frame(Vec2::new(x0, row - box_h / 2.0), Vec2::new(x1, row + box_h / 2.0), 1.0, WHITE);
+        text(c, (x0 + x1) / 2.0, row, &v, box_text, WHITE, Align::Centre);
+    }
 }
 
 // ------------------------------------------------------------------------------------------
@@ -509,7 +530,7 @@ fn ag_radar(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
 /// heading, the nose up), each emitter's symbol on its bearing (the air ones with a hat, the
 /// tracking ones boxed, the launching ones flashing in red), nearer the middle the closer it
 /// is to its missile's reach; the chaff and flares left top right, the dispensing program.
-fn tews(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
+pub(crate) fn tews(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
     c.clear(BLACK);
     let (w, h) = (c.w as f32, c.h as f32);
     let o = Vec2::new(w / 2.0, h * 0.52);

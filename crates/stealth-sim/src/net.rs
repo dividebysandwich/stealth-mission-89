@@ -96,6 +96,9 @@ pub struct RemotePilot {
     /// The F-15E Strike Eagle (with `external_stores`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strike_eagle: bool,
+    /// The F-35C Lightning II (with `external_stores` when its wing pylons are loaded).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -121,7 +124,8 @@ pub struct RemotePilot {
 /// the nozzle angle, the OH-58D's pylons (left in the low four bits), a jet's stores, more
 /// aircraft types (bit 0 the F-22A, bit 1 the C-5, bit 2 the AC-130, bit 3 the AH-64, bit 4
 /// the MH-60R, bit 5 the F/A-18E, bit 6 the EA-18G, bit 7 the A-6), the catapult launch, still
-/// more aircraft types (bit 0 the F-14B), a swing wing's sweep.
+/// more aircraft types (bit 0 the F-14B, bit 1 the F-111F, bit 2 the F-4E, bit 3 the F-15E,
+/// bit 4 the F-35C), a swing wing's sweep.
 
 #[derive(Serialize, Deserialize)]
 struct RemoteWire(
@@ -189,7 +193,8 @@ impl From<RemotePilot> for RemoteWire {
             p.tomcat as u8
                 | (p.aardvark as u8) << 1
                 | (p.phantom as u8) << 2
-                | (p.strike_eagle as u8) << 3,
+                | (p.strike_eagle as u8) << 3
+                | (p.lightning as u8) << 4,
             p.sweep,
         )
     }
@@ -271,6 +276,7 @@ impl From<RemoteWire> for RemotePilot {
             aardvark: kinds2 & 2 != 0,
             phantom: kinds2 & 4 != 0,
             strike_eagle: kinds2 & 8 != 0,
+            lightning: kinds2 & 16 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -508,6 +514,7 @@ impl Sim {
                     aardvark: p.aardvark,
                     phantom: p.phantom,
                     strike_eagle: p.strike_eagle,
+                    lightning: p.lightning,
                     sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,

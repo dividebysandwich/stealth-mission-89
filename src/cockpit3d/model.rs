@@ -722,7 +722,8 @@ impl<'a> Spawner<'a> {
             "screen_left" | "screen_right" | "screen_third" | "screen_fourth" | "adi"
             | "approach" | "screen_rwr" | "hsi" | "screen_tfr" | "ded" | "screen_lmpd"
             | "screen_rmpd" | "screen_vdi" | "screen_phd" | "screen_dvri" | "screen_sensor"
-            | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid" | "screen_ecmd" => {
+            | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid" | "screen_ecmd"
+            | "screen_pcd" => {
                 let role = match name {
                     "screen_left" => CanvasRole::Left,
                     "screen_right" => CanvasRole::Right,
@@ -744,6 +745,7 @@ impl<'a> Spawner<'a> {
                     "screen_ddd" => CanvasRole::Ddd,
                     "screen_tid" => CanvasRole::Tid,
                     "screen_ecmd" => CanvasRole::Ecmd,
+                    "screen_pcd" => CanvasRole::Pcd,
                     _ => CanvasRole::Approach,
                 };
                 let (tex, m) =
@@ -769,6 +771,13 @@ impl<'a> Spawner<'a> {
                 ec.insert((TrackCamScreen(crate::mfd::MfdSide::Right), Visibility::Hidden));
                 still = false;
                 displays::trackcam_material(self.materials, self.tc_wide.as_ref(), false)
+            }
+            // The F-35C's: the pod's picture behind its panoramic display, where a portal shows
+            // it (`f35::pcd_trackcam` moves the picture there).
+            "trackcam_pcd" => {
+                ec.insert((crate::f35::PcdTrackCam, Visibility::Hidden));
+                still = false;
+                displays::trackcam_material(self.materials, self.tc_image, false)
             }
             "trackcam" | "trackcam_left" | "trackcam_third" | "trackcam_fourth" => {
                 let side = match name {
@@ -1237,6 +1246,7 @@ mod tests {
             (f14.ddd, "ddd"),
             (f14.tid, "tid"),
             (f14.ecmd, "ecmd"),
+            (l.pcd, "pcd"),
         ] {
             if let Some(rect) = rect {
                 screens[key] = r(&rect);
@@ -1281,6 +1291,7 @@ mod tests {
             (PanelStyle::F4eWso, "cockpit_f4e_wso", "build_cockpit_f4e"),
             (PanelStyle::F15e, "cockpit_f15e", "build_cockpit_f15e"),
             (PanelStyle::F15eWso, "cockpit_f15e_wso", "build_cockpit_f15e_wso"),
+            (PanelStyle::F35c, "cockpit_f35c", "build_cockpit_f35c"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1331,6 +1342,7 @@ mod tests {
             ("cockpit_f4e_wso", PanelStyle::F4eWso),
             ("cockpit_f15e", PanelStyle::F15e),
             ("cockpit_f15e_wso", PanelStyle::F15eWso),
+            ("cockpit_f35c", PanelStyle::F35c),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1377,6 +1389,11 @@ mod tests {
                 PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => {
                     vec!["atlas", "screen_left", "adi", "trackcam_left"]
                 }
+                // The F-35C's panoramic display (the pod's picture behind it) and its square
+                // standby flight display.
+                PanelStyle::F35c => {
+                    vec!["atlas", "screen_pcd", "adi", "trackcam_pcd", "label_NEAR"]
+                }
                 _ => vec!["atlas", "screen_left", "screen_right", "adi", "trackcam"],
             };
             if matches!(style, PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso) {
@@ -1405,6 +1422,7 @@ mod tests {
                         | PanelStyle::F111Wso
                         | PanelStyle::F4eWso
                         | PanelStyle::F15eWso
+                        | PanelStyle::F35c
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
@@ -1423,6 +1441,7 @@ mod tests {
                     | PanelStyle::F111Wso
                     | PanelStyle::F4eWso
                     | PanelStyle::F15eWso
+                    | PanelStyle::F35c
             ) {
                 required.push("hud_glass");
             }
@@ -1512,9 +1531,11 @@ mod tests {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
                 }
                 PanelStyle::Classic => vec!["swatch", "label_MENU"],
-                PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio => {
-                    Vec::new()
-                }
+                PanelStyle::A6
+                | PanelStyle::A6Bn
+                | PanelStyle::F14
+                | PanelStyle::F14Rio
+                | PanelStyle::F35c => Vec::new(),
             });
             // The attitude indicator and the HSI where they are library instruments: placed by
             // reference, no screen.

@@ -1252,6 +1252,32 @@ static F22_STATIONS: [Hardpoint; 4] = [
     bay("hardpoint-f22-right-side-bay", "RS", 1.75, 8.85, false, 0, &SIDEWINDER)
         .carrying(&F22_SIDE_QTY),
 ];
+/// The F-35C's bays: the outboard stations the 2,000 lb bombs and the guided weapons, or an
+/// AMRAAM; the inboard ones (on the doors) an AMRAAM. Its wing pylons (which give up its small
+/// radar return) the heavier stores inboard, the air-to-air missiles outboard.
+const F35C_BAY: [u8; 8] = [1, 6, 9, CBU105, JSOW, MK83, MK84, 16];
+const F35C_BAY_INNER: [u8; 1] = [1];
+const F35C_PYLON: [u8; 9] = [1, 5, 6, 9, 17, CBU105, JSOW, MK83, MK84];
+const F35C_OUTER: [u8; 2] = [0, 1];
+/// One of each to a bay station or a pylon (the Mk 82 too: no ejector racks).
+const F35C_QTY: [(u8, u8); 6] = [(1, 1), (6, 1), (9, 1), (CBU105, 1), (16, 1), (5, 1)];
+/// The F-35C's stations 2 (left outer wing) to 10 (right outer wing); 1, 6 and 11 (the
+/// outboard Sidewinder pylons, the centreline gun pod) are left out.
+static F35C_STATIONS: [Hardpoint; 8] = [
+    pylon("hardpoint-station-2-left-outer-wing", "2", -4.25, 9.96, Some(7), &F35C_OUTER),
+    pylon("hardpoint-station-3-left-wing", "3", -3.07, 9.29, Some(6), &F35C_PYLON)
+        .carrying(&F35C_QTY),
+    bay("hardpoint-f35c-4-left-outer-bay", "4", -0.62, 8.15, false, 5, &F35C_BAY)
+        .carrying(&F35C_QTY),
+    bay("hardpoint-f35c-5-left-inner-bay", "5", -0.30, 8.15, false, 4, &F35C_BAY_INNER)
+        .carrying(&F35C_QTY),
+    bay("hardpoint-f35c-7-right-inner-bay", "7", 0.30, 8.15, false, 3, &F35C_BAY_INNER)
+        .carrying(&F35C_QTY),
+    bay("hardpoint-f35c-8-right-outer-bay", "8", 0.62, 8.15, false, 2, &F35C_BAY)
+        .carrying(&F35C_QTY),
+    pylon("hardpoint-a10-9-right-wing", "9", 3.07, 9.29, Some(1), &F35C_PYLON).carrying(&F35C_QTY),
+    pylon("hardpoint-fa18e-10-right-outer-wing", "10", 4.25, 9.96, Some(0), &F35C_OUTER),
+];
 /// The F/A-18E's wing pylons take anything but the camera and the cargo, its outer ones the
 /// lighter stores and the air-to-air missiles; AMRAAMs on the nacelle stations, the camera pod,
 /// a tank or the cargo on the centreline; Sidewinders on the wingtips.
@@ -1789,6 +1815,8 @@ static EA18G_LAYOUT: Layout =
     Layout { outline: FA18E_OUTLINE, half_span: 6.80, length: 18.14, hardpoints: &EA18G_STATIONS };
 static F22_LAYOUT: Layout =
     Layout { outline: F22_OUTLINE, half_span: 6.76, length: 18.62, hardpoints: &F22_STATIONS };
+static F35C_LAYOUT: Layout =
+    Layout { outline: F35C_OUTLINE, half_span: 6.55, length: 15.67, hardpoints: &F35C_STATIONS };
 static TORNADO_LAYOUT: Layout = Layout {
     outline: TORNADO_OUTLINE,
     half_span: 6.98,
@@ -1868,6 +1896,54 @@ static FA18E_LAYOUT: Layout =
     Layout { outline: FA18E_OUTLINE, half_span: 6.80, length: 18.14, hardpoints: &FA18E_STATIONS };
 /// aircraft_075 (tools/models/aircraft.py `f22`) seen from above, the bays shut: half span 6.76
 /// m, length 18.62 m.
+const F35C_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.44, 1.02),
+    (0.76, 3.74),
+    (0.94, 4.50),
+    (1.18, 4.52),
+    (1.46, 4.24),
+    (1.64, 4.56),
+    (1.76, 7.10),
+    (4.66, 9.10),
+    (4.88, 9.08),
+    (4.88, 8.68),
+    (5.00, 8.54),
+    (5.04, 9.34),
+    (6.52, 10.36),
+    (6.52, 11.78),
+    (2.42, 12.82),
+    (2.46, 13.08),
+    (3.96, 14.10),
+    (3.96, 15.10),
+    (0.98, 15.64),
+    (0.70, 13.80),
+    (0.48, 13.78),
+    (0.36, 14.04),
+    (0.00, 14.04),
+    (-0.36, 14.04),
+    (-0.48, 13.78),
+    (-0.70, 13.80),
+    (-0.98, 15.64),
+    (-3.96, 15.10),
+    (-3.96, 14.10),
+    (-2.46, 13.08),
+    (-2.42, 12.82),
+    (-6.52, 11.78),
+    (-6.52, 10.36),
+    (-5.04, 9.34),
+    (-5.00, 8.54),
+    (-4.88, 8.68),
+    (-4.88, 9.08),
+    (-4.66, 9.10),
+    (-1.76, 7.10),
+    (-1.64, 4.56),
+    (-1.46, 4.24),
+    (-1.18, 4.52),
+    (-0.94, 4.50),
+    (-0.76, 3.74),
+    (-0.44, 1.02),
+];
 const F22_OUTLINE: &[(f32, f32)] = &[
     (0.00, 0.00),
     (0.48, 1.10),
@@ -2230,6 +2306,7 @@ pub fn layout(aircraft: AircraftKind) -> &'static Layout {
         AircraftKind::A10 => &A10_LAYOUT,
         AircraftKind::AV8B => &AV8B_LAYOUT,
         AircraftKind::F22 => &F22_LAYOUT,
+        AircraftKind::F35C => &F35C_LAYOUT,
         AircraftKind::FA18E => &FA18E_LAYOUT,
         AircraftKind::EA18G => &EA18G_LAYOUT,
         AircraftKind::A6 => &A6_LAYOUT,
@@ -2384,6 +2461,16 @@ impl PlannedLoadout {
                 let main: Vec<u8> = briefed.filter(|w| F22_MAIN.contains(w)).take(2).collect();
                 for (i, &w) in [1usize, 2].into_iter().zip(main.iter().cycle()) {
                     stores[i] = Some(w);
+                }
+            }
+            // AMRAAMs on the inboard bay stations, the first two briefed stores that fit on the
+            // outboard ones (else AMRAAMs too); the wing pylons empty (stealthy).
+            AircraftKind::F35C => {
+                stores[3] = Some(1);
+                stores[4] = Some(1);
+                let main: Vec<u8> = briefed.filter(|w| F35C_BAY.contains(w)).take(2).collect();
+                for (k, i) in [2usize, 5].into_iter().enumerate() {
+                    stores[i] = Some(main.get(k).or(main.first()).copied().unwrap_or(1));
                 }
             }
             AircraftKind::UH60 | AircraftKind::AC130 => {}
@@ -2692,6 +2779,12 @@ impl PlannedLoadout {
     }
 
     /// The simulation's stations: (weapon type, rounds), -1 empty.
+    /// Stores on a station outside a bay of an aircraft that has bays (the F-35C's wing pylons).
+    pub fn on_pylons(&self) -> bool {
+        let hp = self.layout().hardpoints;
+        hp.iter().any(|h| h.bay) && hp.iter().zip(&self.stores).any(|(h, s)| !h.bay && s.is_some())
+    }
+
     pub fn stations(&self) -> Vec<(i32, i32)> {
         self.layout()
             .hardpoints

@@ -315,6 +315,11 @@ aircraft-f15e =
         Ajruplan tal-ġlied u attakk b'rwol doppju, pilota u uffiċjal tas-sistemi tal-armi
         Mach 2.3, kanun M61, radar li jsegwi t-terren
         Bombi f'ringieli fuq it-tankijiet konformi, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Ġellied multirole stealth tal-ġarrieri tal-ajruplani
+        Mach 1.6, 7.5 g, cockpit panoramiku bl-iskrin tal-mess
+        Kompartimenti interni tal-armi, pylons tal-ġwienaħ għal tagħbijiet tqal
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin

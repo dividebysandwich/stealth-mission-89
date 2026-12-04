@@ -351,6 +351,8 @@ pub struct Emitter {
 
 /// Fine units of a gun round's position and velocity per world unit (1/256 wu).
 pub const ROUND_FINE: i32 = 256;
+/// `Commands::select`'s station for the cannon.
+pub const SELECT_GUN: u8 = u8::MAX;
 
 /// Gun round, in fine units ([`ROUND_FINE`] per world unit, x east and y south like the map,
 /// velocities per frame); x == 0 is a free slot.
@@ -518,6 +520,10 @@ pub struct Commands {
     pub clear_target: bool,
     /// Camera keys `/` `,` `.` `m`: 0 / 0x4000 / 0x8000 / 0xC000.
     pub camera_dir: Option<u16>,
+    /// Select the weapon on this station (`bays` index; `SELECT_GUN`: the cannon): a touch on
+    /// the F-35C's stores page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<u8>,
     /// Shift-F10.
     pub eject: bool,
     /// Alt-T: toggle invulnerability (marks the mission as training).
@@ -846,6 +852,10 @@ pub struct Airframe {
     /// officer's seat, low-level flying behind its terrain following radar as the Tornado's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strike_eagle: bool,
+    /// The F-35C Lightning II: internal bays and a small radar return as the F-22A's (wing
+    /// pylons give both up: then `external_stores` too).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
 }
 
 /// Landing option.
@@ -943,6 +953,10 @@ pub struct SimOptions {
     /// the Tornado's low-level flying.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strike_eagle: bool,
+    /// The aircraft is the F-35C Lightning II: seen as one by the other pilots, the F-22A's
+    /// small radar return while its stores are inside.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -1004,6 +1018,7 @@ impl Default for SimOptions {
             aardvark: false,
             phantom: false,
             strike_eagle: false,
+            lightning: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

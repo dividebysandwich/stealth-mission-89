@@ -1027,10 +1027,13 @@ def _hardpoints(table):
     start = text.index(f"static {table}:")
     body = text[start:text.index("];", start)]
     out = []
-    for x, aft, loads, tail in re.findall(
-            r"pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+    # Pylons, and bays (the F-35C's mixes them: its bay stations hang nothing, aircraft.py).
+    for px, paft, ploads, bx, baft, bloads, tail in re.findall(
+            r"(?:pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+            r"|bay\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:true|false),\s*\d+,\s*&([A-Z0-9_]+),?\s*\))"
             r"((?:\s*\.(?:excluding\(&\[[\d, ]*\]\)|carrying\(&[A-Z0-9_]+\)|taking\(&\[[^\]]*\]\)))*)",
             body):
+        x, aft, loads = (px, paft, ploads) if ploads else (bx, baft, bloads)
         ex = re.search(r"excluding\(&\[([\d, ]*)\]\)", tail)
         own = re.search(r"carrying\(&([A-Z0-9_]+)\)", tail)
         took = re.search(r"taking\(&\[([^\]]*)\]\)", tail)

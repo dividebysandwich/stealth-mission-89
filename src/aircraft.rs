@@ -33,6 +33,8 @@ pub enum AircraftKind {
     F111,
     F4E,
     F15E,
+    /// The F-35C Lightning II: the carriers' stealth fighter, its weapons in two bays.
+    F35C,
     /// The F-117A of the classic game: the classic cockpit, four bays with a cannon and
     /// air-to-air missiles, and a larger radar return than the real one's.
     F117Retro,
@@ -249,6 +251,16 @@ pub enum Hmd {
     Full,
     /// The F-16's HMCS: only the horizon, the route, the lock and the Sidewinder seeker.
     Hmcs,
+    /// The F-35's helmet mounted display system: the full helmet's symbols and, the aircraft
+    /// having no HUD, the HUD's own where the HUD would be (a virtual HUD fixed to the nose).
+    Hmds,
+}
+
+impl Hmd {
+    /// The full set of helmet symbols (the reticle, the gun, the pod): the AH-1Z's and the F-35's.
+    pub fn full(self) -> bool {
+        matches!(self, Hmd::Full | Hmd::Hmds)
+    }
 }
 
 impl AircraftSpec {
@@ -317,6 +329,7 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         32 => Some(A10_LIFT - RUNWAY_Y),
         47 => Some(HARRIER_LIFT - RUNWAY_Y),
         75 => Some(F22_LIFT - RUNWAY_Y),
+        37 => Some(F35C_LIFT - RUNWAY_Y),
         79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
         27 => Some(A6_LIFT - RUNWAY_Y),
         5 => Some(F14_LIFT - RUNWAY_Y),
@@ -356,6 +369,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         77 => ah64_point(0.0, 4.05, 1.35) - Vec3::Y * AH64_LIFT,
         49 => ch47_point(0.0, 6.4, 1.38) - Vec3::Y * CH47_LIFT,
         75 => f22_point(0.0, 5.30, -1.05) - Vec3::Y * F22_LIFT,
+        37 => f35c_point(0.0, 4.0, -0.80) - Vec3::Y * F35C_LIFT,
         79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
@@ -1214,6 +1228,57 @@ static AV8B: AircraftSpec = AircraftSpec {
     flight: FlightConstants::av8b,
 };
 
+/// The F-35C's wheels are 2.45 m below its model origin (tools/models/aircraft.py `F35_LIFT`:
+/// the origin at the nose tip's height).
+const F35C_LIFT: f32 = 2.45 + RUNWAY_Y;
+/// A point of the F-35C's builder (tools/models/aircraft.py `f35c`: metres, x right, s aft of the
+/// nose, z up from the nose tip) in the aircraft frame: the model is centred on its length, its
+/// middle 7.868 m behind the nose.
+const fn f35c_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(F35C_LIFT, x * K, z * K, -(7.8684 - s) * K)
+}
+
+static F35C: AircraftSpec = AircraftSpec {
+    model: "aircraft_037",
+    model_lift: F35C_LIFT,
+    // Under the one-piece canopy (s 1.9..4.8 m, its top 1.29 m above the nose tip at s 3.2..3.6),
+    // 0.30 m under its top.
+    eye: f35c_point(0.0, 3.75, 0.98),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        cut: (Vec3::new(-0.45, -1.15, -1.25), Vec3::new(0.45, 0.40, 0.80)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpit: (PanelStyle::F35c, "cockpit_f35c"),
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    hud_scale: 2080.0,
+    vr_hud_scale: 2080.0,
+    bomb_bay: true,
+    helicopter: false,
+    turret: false,
+    // The EOTS under the nose.
+    pod: Some(f35c_point(0.0, 1.75, -0.45)),
+    hmd: Hmd::Hmds,
+    // The 25 mm gun pod on the centreline (the F-35C has no gun of its own).
+    muzzle: Some(f35c_point(0.0, 6.4, -1.0)),
+    sight: None,
+    exhaust: f35c_point(0.0, 13.55, -0.11),
+    nozzles: &[f35c_point(0.0, 13.55, -0.11)],
+    nozzle_radius: 0.46,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    gunner_seat: None,
+    console: None,
+    flight: FlightConstants::f35c,
+};
+
 /// The F-22A's wheels are 2.05 m below its model origin (tools/models/aircraft.py `F22_GROUND`).
 const F22_LIFT: f32 = 2.05 + RUNWAY_Y;
 /// A point of the F-22A's builder (tools/models/aircraft.py `f22`: metres, x right, s aft of the
@@ -1710,7 +1775,11 @@ impl AircraftKind {
     pub fn rcs_page(self) -> bool {
         matches!(
             self,
-            AircraftKind::F117 | AircraftKind::F117Retro | AircraftKind::F22 | AircraftKind::RAH66
+            AircraftKind::F117
+                | AircraftKind::F117Retro
+                | AircraftKind::F22
+                | AircraftKind::F35C
+                | AircraftKind::RAH66
         )
     }
 
@@ -1720,11 +1789,12 @@ impl AircraftKind {
         self == AircraftKind::F117
     }
 
-    pub const ALL: [AircraftKind; 23] = [
+    pub const ALL: [AircraftKind; 24] = [
         AircraftKind::F117,
         AircraftKind::F117Retro,
         AircraftKind::F16,
         AircraftKind::F22,
+        AircraftKind::F35C,
         AircraftKind::FA18E,
         AircraftKind::EA18G,
         AircraftKind::F14,
@@ -1776,6 +1846,8 @@ impl AircraftKind {
             AircraftKind::AV8B
         } else if p.raptor {
             AircraftKind::F22
+        } else if p.lightning {
+            AircraftKind::F35C
         } else if p.growler {
             AircraftKind::EA18G
         } else if p.hornet {
@@ -1822,6 +1894,7 @@ impl AircraftKind {
             AircraftKind::F111 => &F111,
             AircraftKind::F4E => &F4E,
             AircraftKind::F15E => &F15E,
+            AircraftKind::F35C => &F35C,
         }
     }
 
@@ -1851,6 +1924,7 @@ impl AircraftKind {
             AircraftKind::F111 => "f111",
             AircraftKind::F4E => "f4e",
             AircraftKind::F15E => "f15e",
+            AircraftKind::F35C => "f35c",
         }
     }
 
@@ -1877,6 +1951,8 @@ impl AircraftKind {
                     && *k == AircraftKind::OH58)
                 || (matches!(s.as_str(), "chinook" | "ch47f" | "ch47d") && *k == AircraftKind::CH47)
                 || (matches!(s.as_str(), "f22a" | "raptor") && *k == AircraftKind::F22)
+                || (matches!(s.as_str(), "f35" | "lightning" | "lightningii" | "f35a" | "f35b")
+                    && *k == AircraftKind::F35C)
                 || (matches!(
                     s.as_str(),
                     "f18" | "f18e" | "fa18" | "f/a18e" | "superhornet" | "hornet"
@@ -1927,6 +2003,7 @@ impl AircraftKind {
             AircraftKind::F111 => "F-111F Aardvark",
             AircraftKind::F4E => "F-4E Phantom II",
             AircraftKind::F15E => "F-15E Strike Eagle",
+            AircraftKind::F35C => "F-35C Lightning II",
         }
     }
 }
@@ -2014,6 +2091,7 @@ mod tests {
             AircraftKind::F111,
             AircraftKind::F4E,
             AircraftKind::F15E,
+            AircraftKind::F35C,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(

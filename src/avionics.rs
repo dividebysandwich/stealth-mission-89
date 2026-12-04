@@ -108,8 +108,15 @@ pub enum Format {
     /// `cockpit3d::displays`).
     Hud,
     /// The F-15E's tactical electronic warfare system: the radar warning receiver's picture
-    /// with the countermeasures left.
+    /// with the countermeasures left (the F-35C's TWD portal, its threat warning display).
     Tews,
+    /// The F-35C's portals (`f35::pages`): the fuel system, the integrated caution, advisory
+    /// and warning list (ICAWS), the flight control surfaces, the radios and navigation aids
+    /// (communication, navigation and identification).
+    Fuel,
+    Icaws,
+    Fcs,
+    Cni,
 }
 
 /// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
@@ -168,7 +175,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 18] = [
+pub const ALL_FORMATS: [Format; 22] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -187,6 +194,10 @@ pub const ALL_FORMATS: [Format; 18] = [
     Format::Adi,
     Format::Hud,
     Format::Tews,
+    Format::Fuel,
+    Format::Icaws,
+    Format::Fcs,
+    Format::Cni,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -225,6 +236,25 @@ impl Format {
             Format::Adi => "ADI",
             Format::Hud => "HUD",
             Format::Tews => "TEWS",
+            Format::Fuel => "FUEL",
+            Format::Icaws => "ICAWS",
+            Format::Fcs => "FCS",
+            Format::Cni => "CNI",
+        }
+    }
+
+    /// The F-35C's name of the format on its portals: the tactical situation display, the
+    /// synthetic aperture radar (the ground map), the targeting system's infrared picture, the
+    /// electronic flight instruments (the attitude page), the threat warning display.
+    pub fn f35_label(self) -> &'static str {
+        match self {
+            Format::Hsd => "TSD",
+            Format::Gm => "SAR",
+            Format::Tgp => "TFLIR",
+            Format::Adi => "EFI",
+            Format::Tews => "TWD",
+            Format::Sms => "SMS",
+            f => f.label(),
         }
     }
 
@@ -258,7 +288,11 @@ impl Format {
             | Format::Tf
             | Format::Adi
             | Format::Hud
-            | Format::Tews => Action::Maps,
+            | Format::Tews
+            | Format::Fuel
+            | Format::Icaws
+            | Format::Fcs
+            | Format::Cni => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -437,6 +471,9 @@ pub struct AvionicsState {
     /// on its ground point).
     pub gm_cursor: Vec2,
     gm_view: Option<HsdView>,
+    /// The page the ground map fills (display pixels; None: an MFD's, `HIRES`): the F-35C's
+    /// portal showing it, set as the panoramic display is split (`f35::gm_page`).
+    pub gm_page: Option<Vec2>,
     /// The A-A radar's range, scan width and bars (indices into `FCR_RANGES_NM`, `FCR_AZ_DEG`,
     /// `FCR_BARS`), antenna elevation (degrees over the horizon) and cursor (display pixels).
     pub fcr_range: usize,
@@ -788,6 +825,7 @@ impl Default for AvionicsState {
             sar: None,
             gm_cursor: centre - Vec2::Y * 20.0,
             gm_view: None,
+            gm_page: None,
             fcr_range: 2,
             fcr_az: 0,
             fcr_bars: 0,
@@ -907,6 +945,9 @@ impl AvionicsState {
 
     /// The formats on an MFD's bottom bezel buttons.
     pub fn formats(&self, side: MfdSide) -> [Format; 5] {
+        if self.f35() {
+            return self.rows[index(side)].unwrap_or_else(|| crate::f35::pages::row(side));
+        }
         if self.f15e() {
             let wso = self.mfds >= 4;
             return self.rows[index(side)]
@@ -991,7 +1032,9 @@ impl AvionicsState {
             // The F-15E's pages: its own (ADI, HUD repeater, TEWS), no MAP (the TSD is its
             // moving map), no HARM or RCS page.
             && (!self.f15e() || crate::strike_eagle::mpd::has(f))
-            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews) || self.f15e())
+            && (!self.f35() || crate::f35::pages::has(f))
+            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews) || self.f15e() || self.f35())
+            && (!matches!(f, Format::Fuel | Format::Icaws | Format::Fcs | Format::Cni) || self.f35())
             // The F-4E's engine instruments are on its panels, not on its radar scopes.
             && (f != Format::Eng || self.aircraft != crate::aircraft::AircraftKind::F4E)
     }
@@ -1018,6 +1061,26 @@ impl AvionicsState {
                 && f != now
                 && self.shown(f).is_none_or(|s| s == MfdSide::Left)
         })
+    }
+
+    /// The aircraft is the F-35C: its panoramic display's portals (`f35`).
+    pub fn f35(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::F35C
+    }
+
+    /// The F-35C's portals at the start: each its row's first format.
+    pub fn f35_start(&mut self) {
+        let sides = [MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth];
+        self.rows = [None; 4];
+        for (i, side) in sides.into_iter().enumerate() {
+            self.formats[i] = crate::f35::pages::row(side)[0];
+        }
+        self.menu = [None; 4];
+        self.modes = [None; 3];
+        // SMS: the stores, not the mission orders.
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
     }
 
     /// The aircraft is the F-15E: its MPDs' and MPCDs' pages (`strike_eagle::mpd`).
@@ -1271,6 +1334,9 @@ impl AvionicsState {
         self.fix_soi();
         if self.f15e() {
             self.f15e_start();
+        }
+        if self.f35() {
+            self.f35_start();
         }
     }
 
@@ -1581,12 +1647,14 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         if !av.offered(g) {
             return Some(("", Cmd(MfdCmd::Row(side, k)), menu == Some(k)));
         }
-        return Some((g.label(), Cmd(MfdCmd::Row(side, k)), lit));
+        let label = if av.f35() { g.f35_label() } else { g.label() };
+        return Some((label, Cmd(MfdCmd::Row(side, k)), lit));
     }
     // The format menu: every format down the sides (the one on the button it came from lit).
     if let Some(k) = menu {
         let g = av.available().nth(slot.checked_sub(10)? as usize)?;
-        return Some((g.label(), Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
+        let label = if av.f35() { g.f35_label() } else { g.label() };
+        return Some((label, Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
     }
     page_osb(side, f, slot, s)
 }
@@ -1766,6 +1834,12 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
     }
 }
 
+/// Draws an MFD's page on the whole canvas, however tall (the F-35C's portrait portals: the
+/// formats that lay themselves out on any height), with its bezel labels and the SOI frame.
+pub fn draw_full(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
+    draw_page(p, side, c, art, fonts, true);
+}
+
 /// Draws a format's page, with its bezel labels and the SOI frame when `edges`.
 fn draw_page(
     p: &MfdParams,
@@ -1795,6 +1869,7 @@ fn draw_page(
     }
     match f {
         _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
+        _ if av.f35() && crate::f35::pages::draw(p, side, f, c, ac, fonts) => {}
         Format::Eng => draw_eng_page(p, c, fonts),
         Format::Hsd => draw_hsd(p, c, ac, soi),
         Format::Harm => draw_harm(p, c, soi),
@@ -1832,8 +1907,17 @@ fn draw_page(
                     2,
                 );
                 let o = Vec2::new(c.w as f32 / 2.0, c.h as f32 / 2.0);
-                for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-                    c.stroke(o + d * 6.0, o + d * 22.0, 1.3, col);
+                if av.f35() {
+                    // The F-35C's: the target point a red triangle, the crosshair's arms clear
+                    // of it.
+                    target_triangle(c, o, 9.0);
+                    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                        c.stroke(o + d * 14.0, o + d * 40.0, 1.0, col);
+                    }
+                } else {
+                    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                        c.stroke(o + d * 6.0, o + d * 22.0, 1.3, col);
+                    }
                 }
                 if let Some(g) = p.cues.side_guns {
                     draw_side_gun_scope(p, c, fonts, g, col);
@@ -1850,6 +1934,18 @@ fn draw_page(
             c.frame(Vec2::splat(1.0), Vec2::new(c.w as f32 - 2.0, c.h as f32 - 2.0), 2.0, WHITE);
         }
     }
+}
+
+/// The F-35C's target point: a red triangle, point up, round `o` (`r` from its middle to its
+/// corners), a dark line inside it to stand out on a bright picture.
+pub(crate) fn target_triangle(c: &mut Canvas, o: Vec2, r: f32) {
+    let corner = |k: f32, r: f32| {
+        let a = -std::f32::consts::FRAC_PI_2 + k * std::f32::consts::TAU / 3.0;
+        o + Vec2::from_angle(a) * r
+    };
+    let tri = |r: f32| [corner(0.0, r), corner(1.0, r), corner(2.0, r), corner(0.0, r)];
+    c.polyline(&tri(r), 2.2, RED);
+    c.polyline(&tri(r - 2.4), 0.8, BLACK);
 }
 
 /// A short notice across a page's lower part (the Tornado's: the weapon just selected) in a
@@ -1873,42 +1969,69 @@ const LABEL_GLYPH: f32 = 7.0;
 /// in the label bands, centred over their buttons; the side ones against the edges, kept
 /// between the bands.
 fn draw_labels(c: &mut Canvas, side: MfdSide, s: &MfdState) {
-    use crate::mfd::OsbEdge;
-    let h = LABEL_GLYPH as i32;
-    for slot in 0..crate::mfd::OSB_COUNT {
-        let Some((label, _, lit)) = osb(side, slot, s) else { continue };
-        let (edge, k) = crate::mfd::osb_edge(slot);
-        let k = k as i32;
-        // (An unassigned bottom button's lit box marks the one the format menu is for.)
-        let w = if label.is_empty() {
-            h
-        } else {
-            crate::font::stroke_width(label, LABEL_GLYPH).ceil() as i32
-        };
-        // Vertical middles: of the label bands, and of the side buttons (clear of the bands).
-        let row = ((c.h as i32 * (2 * k + 1)) / 10)
-            .clamp(BAND + 2 + h / 2, c.h as i32 - BAND - 2 - h / 2);
-        let col = (c.w as i32 * (2 * k + 1)) / 10 - w / 2;
-        let (x, mid) = match edge {
-            OsbEdge::Top => (col, BAND / 2),
-            OsbEdge::Bottom => (col, c.h as i32 - BAND / 2),
-            OsbEdge::Left => (4, row),
-            OsbEdge::Right => (c.w as i32 - 4 - w, row),
-        };
-        let y = mid - h / 2;
+    for (slot, [x, y, w, h], lit) in label_boxes(c.w, c.h, c.text_scale, side, s) {
+        let Some((label, ..)) = osb(side, slot, s) else { continue };
         if lit {
-            c.fill_rect(x - 2, y - 2, w + 4, h + 4, GREEN);
+            c.fill_rect(x, y, w, h, GREEN);
         }
+        let pad = label_pad(c.text_scale);
         stroke_text(
             c,
-            x as f32,
-            y as f32,
+            (x + pad) as f32,
+            (y + pad) as f32,
             label,
             LABEL_GLYPH,
             1.0,
             if lit { BLACK } else { GREEN },
         );
     }
+}
+
+/// The room round a bezel label inside its lit box, for a canvas' `text_scale`.
+fn label_pad(text: f32) -> i32 {
+    ((2.0 * text).round() as i32).max(1)
+}
+
+/// Where the bezel labels of display `side` sit on a page `w` x `h` units: (slot, the box a lit
+/// label fills (x, y, width, height), lit). The top and bottom ones in the label bands,
+/// centred over their buttons; the side ones against the edges, kept between the bands. (The
+/// F-35C's portals take them for their touch buttons.) `text`: the canvas' `text_scale`.
+pub fn label_boxes(
+    w: usize,
+    h: usize,
+    text: f32,
+    side: MfdSide,
+    s: &MfdState,
+) -> Vec<(u8, [i32; 4], bool)> {
+    use crate::mfd::OsbEdge;
+    let glyph = LABEL_GLYPH * text;
+    let gh = glyph.round() as i32;
+    let (cw, ch) = (w as i32, h as i32);
+    let mut out = Vec::new();
+    for slot in 0..crate::mfd::OSB_COUNT {
+        let Some((label, _, lit)) = osb(side, slot, s) else { continue };
+        let (edge, k) = crate::mfd::osb_edge(slot);
+        let k = k as i32;
+        // (An unassigned bottom button's lit box marks the one the format menu is for.)
+        let lw = if label.is_empty() {
+            gh
+        } else {
+            crate::font::stroke_width(label, glyph).ceil() as i32
+        };
+        // Vertical middles: of the label bands, and of the side buttons (clear of the bands).
+        let row = ((ch * (2 * k + 1)) / 10).clamp(BAND + 2 + gh / 2, ch - BAND - 2 - gh / 2);
+        let col = (cw * (2 * k + 1)) / 10 - lw / 2;
+        let (x, mid) = match edge {
+            OsbEdge::Top => (col, BAND / 2),
+            OsbEdge::Bottom => (col, ch - BAND / 2),
+            OsbEdge::Left => (4, row),
+            OsbEdge::Right => (cw - 4 - lw, row),
+        };
+        let y = mid - gh / 2;
+        let pad = label_pad(text);
+        out.push((slot, [x - pad, y - pad, lw + 2 * pad, gh + 2 * pad], lit));
+    }
+    out
 }
 
 /// The SMS inventory (F-16 style): the master mode, the selected weapon and its rounds, and
@@ -2364,6 +2487,17 @@ impl HsdView {
         Self { own, heading, origin: o, scale, radius }
     }
 
+    /// The F-35C's ground map, filling the page `size`: heading up, the aircraft under the
+    /// page's bottom, as far as puts its corners `SCAN_HALF` either side of the nose; the
+    /// range out to its top corners.
+    pub fn filled(own: DVec2, heading: f64, range_km: f32, size: Vec2) -> Self {
+        let below = size.x / 2.0 / crate::ground_radar::SCAN_HALF.tan();
+        let o = Vec2::new(size.x / 2.0, size.y + below);
+        let radius = o.length();
+        let scale = radius as f64 / (range_km as f64 * 1000.0 / WU);
+        Self { own, heading, origin: o, scale, radius }
+    }
+
     /// This view magnified `zoom` times around display point `cursor`, which lands on `at`.
     pub fn zoomed(self, cursor: Vec2, at: Vec2, zoom: f32) -> Self {
         Self {
@@ -2409,8 +2543,12 @@ pub fn gm_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Option
         return Some(view);
     }
     let (e, n, _) = bevy_to_wu(pos.0);
-    let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
-    Some(HsdView::wedge(DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km(), size))
+    let (own, heading, range) = (DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km());
+    Some(if av.f35() {
+        HsdView::filled(own, heading, range, av.gm_size())
+    } else {
+        HsdView::wedge(own, heading, range, av.gm_size())
+    })
 }
 
 impl AvionicsState {
@@ -2421,13 +2559,21 @@ impl AvionicsState {
         let sar = self.sar?;
         let (centre, heading) = sar.at?;
         let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        let size = self.gm_size();
+        // (The F-35C's fills its portal, the square's sides cut off a tall one.)
+        let px = if self.f35() { size.x.max(size.y) } else { SAR_SIDE_PX };
         Some(HsdView {
             own: centre,
             heading,
-            origin: Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0),
-            scale: SAR_SIDE_PX as f64 / (side / WU),
-            radius: SAR_SIDE_PX / 2.0,
+            origin: size / 2.0,
+            scale: px as f64 / (side / WU),
+            radius: px / 2.0,
         })
+    }
+
+    /// The ground map's page (display pixels): an MFD's, or the F-35C's portal's.
+    pub fn gm_size(&self) -> Vec2 {
+        self.gm_page.unwrap_or(Vec2::new(HIRES.0 as f32, HIRES.1 as f32))
     }
 
     /// The radar places the SAR patch just switched on: on the ground under the cursor, the
@@ -2439,7 +2585,7 @@ impl AvionicsState {
         let d = centre - own;
         sar.at = Some((centre, d.x.atan2(d.y)));
         sar.lock = lock;
-        self.gm_cursor = Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0);
+        self.gm_cursor = self.gm_size() / 2.0;
         self.gm_view = None;
     }
 
@@ -2495,7 +2641,13 @@ fn draw_hsd(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
 /// mark in its corner.
 pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>, standby: bool) {
     let (o, r) = (view.origin, view.radius);
-    c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+    let (w, h) = (c.w as f32, c.h as f32);
+    // The F-35C's picture fills the page: its legends along its middle, under the top label
+    // band and over the bottom one.
+    let fills = o.x - r < 0.0 || o.y - r < 0.0 || o.x + r > w || o.y + r > h;
+    if !fills {
+        c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+    }
     let side = SAR_SIDES_M[(level.clamp(1, 3) - 1) as usize];
     let size = if side < 1000.0 {
         format!("SAR {side:.0} M")
@@ -2504,11 +2656,20 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
     };
     // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
     let top = o.y - r + 6.0;
-    stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+    if fills {
+        stroke_text_at(c, w / 2.0, BAND as f32 + 8.0, &size, 7.0, 1.1, WHITE, Align::Centre);
+    } else {
+        stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+    }
     match progress {
         Some(k) if k < 1.0 => {
             let pct = format!("PAINT {:.0}", k * 100.0);
-            stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            if fills {
+                let y = BAND as f32 + 18.0;
+                stroke_text_at(c, w / 2.0, y, &pct, 7.0, 1.1, AMBER, Align::Centre);
+            } else {
+                stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            }
         }
         Some(_) => {}
         None => {
@@ -2516,7 +2677,11 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
             stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
         }
     }
-    let n = o + Vec2::new(r + 12.0, -r + 14.0);
+    let n = if fills {
+        Vec2::new(w / 2.0, h - BAND as f32 - 14.0)
+    } else {
+        o + Vec2::new(r + 12.0, -r + 14.0)
+    };
     let d = view.dir(0.0);
     c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
     let side_ = Vec2::new(-d.y, d.x);
@@ -2546,6 +2711,25 @@ pub(crate) fn draw_gm(
         gm_symbols(p, c, view);
         if soi {
             draw_cursor(c, av.gm_cursor);
+        }
+        return;
+    }
+    // The F-35C's fills the page, whole passes of its beam at a time: no scope, no beam.
+    if av.f35() {
+        if !radar.on {
+            let label = if av.radar_standby { "STBY" } else { "NO RAD" };
+            let mid = Vec2::new(c.w as f32, c.h as f32) / 2.0;
+            stroke_text_at(c, mid.x, mid.y, label, 10.0, 1.4, GREEN, Align::Centre);
+        }
+        gm_symbols(p, c, view);
+        if soi {
+            draw_cursor(c, av.gm_cursor);
+            if av.zoom_window() {
+                let cursor = av.gm_cursor;
+                draw_zoom_window(c, cursor, 0, |c, at| {
+                    gm_symbols(p, c, view.zoomed(cursor, at, ZOOM))
+                });
+            }
         }
         return;
     }
@@ -2625,7 +2809,9 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     if let Some(g) = av.tgp.los_ground.filter(|_| av.shown(Format::Tgp).is_some()) {
         let (e, n, _) = bevy_to_wu(g);
         let q = view.to_screen(e, n);
-        if in_scope(q) {
+        if in_scope(q) && av.f35() {
+            target_triangle(c, q, 7.0);
+        } else if in_scope(q) {
             c.polyline(
                 &[
                     q + Vec2::new(0.0, -5.0),
@@ -2844,7 +3030,7 @@ pub fn gm_backdrop(
     let radar = p.radar.as_deref()?;
     // On a taller screen: the page's picture in its middle (`tall_offset`).
     let page_h = (HIRES.1 as f32 * scale).round() as usize;
-    if ph > page_h {
+    if ph > page_h && av.gm_page.is_none() {
         let page = gm_backdrop(p, side, None, pw, page_h, scale)?;
         let off =
             (tall_offset((ph as f32 / scale).round() as usize) as f32 * scale).round() as usize;
@@ -2875,7 +3061,7 @@ pub fn gm_backdrop(
     // The zoomed window's picture, inside its frame.
     if av.soi_format() == Some(Format::Gm) && av.zoom_window() {
         let cursor = av.gm_cursor;
-        let (a, b) = zoom_window_rect(Vec2::new(HIRES.0 as f32, HIRES.1 as f32), cursor);
+        let (a, b) = zoom_window_rect(av.gm_size(), cursor);
         let texel = |v: f32| (v * scale).round().max(0.0) as usize;
         let rect = (texel(a.x + 1.0), texel(a.y + 1.0), texel(b.x - 1.0), texel(b.y - 1.0));
         radar.draw_in(&view.zoomed(cursor, (a + b) / 2.0, ZOOM), scale, pic_mut, rect);
@@ -2887,8 +3073,12 @@ pub fn gm_backdrop(
 pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let av = &p.state.av;
     let o = view.origin;
+    let f35 = av.f35();
+    if f35 {
+        tsd_rings(p, c, view);
+    }
     // Range rings (the inner ones dashed) and the compass rose on the outer one.
-    for k in 1..3 {
+    for k in (1..3).filter(|_| !f35) {
         let r = view.radius * k as f32 / 3.0;
         let steps = 36;
         for i in (0..steps).step_by(2) {
@@ -2897,8 +3087,10 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
             c.arc(o, r, a0, a1, 1.0, DARK);
         }
     }
-    c.ring(o, view.radius, 1.0, GREY);
-    for k in 0..36 {
+    if !f35 {
+        c.ring(o, view.radius, 1.0, GREY);
+    }
+    for k in (0..36).filter(|_| !f35) {
         let h = (k as f64 * 10.0).to_radians();
         let d = view.dir(h);
         let len = if k % 3 == 0 { 7.0 } else { 4.0 };
@@ -2938,7 +3130,19 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                         threat_ring(c, q, t.km * px_per_km, t.doppler, ring);
                     }
                     let text = String::from_utf8_lossy(&t.label).trim_end_matches('\0').to_string();
-                    stroke_text_at(c, q.x, q.y, &text, 9.0, 1.3, colour, Align::Centre);
+                    if f35 {
+                        // The F-35C's: a triangle on the site, its system under it.
+                        let tri = [
+                            q + Vec2::new(0.0, -5.0),
+                            q + Vec2::new(4.5, 3.0),
+                            q + Vec2::new(-4.5, 3.0),
+                            q + Vec2::new(0.0, -5.0),
+                        ];
+                        c.polyline(&tri, 1.2, colour);
+                        stroke_text_at(c, q.x, q.y + 9.0, &text, 6.0, 1.0, colour, Align::Centre);
+                    } else {
+                        stroke_text_at(c, q.x, q.y, &text, 9.0, 1.3, colour, Align::Centre);
+                    }
                 } else {
                     c.fill_rect(q.x as i32 - 2, q.y as i32 - 2, 4, 4, colour);
                 }
@@ -3029,22 +3233,82 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         let (e, n, _) = bevy_to_wu(g);
         let q = view.to_screen(e, n);
         c.dashed(o, q, 4.0, 3.0, 1.0, GREEN);
-        c.polyline(
-            &[
-                q + Vec2::new(0.0, -6.0),
-                q + Vec2::new(6.0, 0.0),
-                q + Vec2::new(0.0, 6.0),
-                q + Vec2::new(-6.0, 0.0),
-                q + Vec2::new(0.0, -6.0),
-            ],
-            1.5,
-            GREEN,
-        );
+        if av.f35() {
+            target_triangle(c, q, 7.0);
+        } else {
+            c.polyline(
+                &[
+                    q + Vec2::new(0.0, -6.0),
+                    q + Vec2::new(6.0, 0.0),
+                    q + Vec2::new(0.0, 6.0),
+                    q + Vec2::new(-6.0, 0.0),
+                    q + Vec2::new(0.0, -6.0),
+                ],
+                1.5,
+                GREEN,
+            );
+        }
     }
     // Own aircraft.
+    if f35 {
+        // The F-35C's: its planform, nose up.
+        let half = [
+            (0.0, -8.0),
+            (1.2, -3.0),
+            (5.5, 1.5),
+            (5.5, 2.8),
+            (2.0, 3.4),
+            (3.4, 6.5),
+            (1.0, 7.0),
+            (0.0, 6.0),
+        ];
+        let mut pts: Vec<Vec2> = half.iter().map(|&(x, y)| o + Vec2::new(x, y)).collect();
+        pts.extend(half.iter().rev().map(|&(x, y)| o + Vec2::new(-x, y)));
+        c.polyline(&pts, 1.3, CYAN);
+        return;
+    }
     c.stroke(o + Vec2::new(0.0, -6.0), o + Vec2::new(0.0, 6.0), 1.6, CYAN);
     c.stroke(o + Vec2::new(-6.0, -1.0), o + Vec2::new(6.0, -1.0), 1.6, CYAN);
     c.stroke(o + Vec2::new(-3.0, 5.0), o + Vec2::new(3.0, 5.0), 1.6, CYAN);
+}
+
+/// The F-35C's tactical situation display's scale: four range rings with their ranges (its
+/// range's quarters), the bearings every 30 degrees round the second one, ticks every 10; the
+/// A-A radar's scan from the aircraft out to its range while it is on.
+fn tsd_rings(p: &MfdParams, c: &mut Canvas, view: HsdView) {
+    let av = &p.state.av;
+    let o = view.origin;
+    let range = HSD_RANGES[av.hsd_range];
+    for k in 1..=4 {
+        let r = view.radius * k as f32 / 4.0;
+        c.ring(o, r, 1.0, GREY);
+        // The ring's range up and right of the aircraft.
+        let q = o + Vec2::new(0.62, -0.78) * (r + 6.0);
+        let label = format!("{}", (range * k as f32 / 4.0).round() as i32);
+        stroke_text_at(c, q.x, q.y, &label, 7.0, 1.0, WHITE, Align::Centre);
+    }
+    let r2 = view.radius / 2.0;
+    for k in 0..36 {
+        let d = view.dir((k as f64 * 10.0).to_radians());
+        let len = if k % 3 == 0 { 4.0 } else { 2.0 };
+        c.stroke(o + d * r2, o + d * (r2 - len), 1.0, GREY);
+        if k % 3 == 0 {
+            let label = if k == 0 { "360".to_string() } else { format!("{}", k * 10) };
+            let q = o + d * (r2 - 11.0);
+            stroke_text_at(c, q.x, q.y, &label, 6.0, 1.0, GREY, Align::Centre);
+        }
+    }
+    // The A-A radar's coverage: its scan's edges out to its range.
+    if p.aa_radar.as_deref().is_some_and(|r| r.on) && !av.radar_standby {
+        let half = FCR_AZ_DEG[av.fcr_az.min(FCR_AZ_DEG.len() - 1)].to_radians();
+        let reach = (av.fcr_range_m() as f64 / WU * view.scale) as f32;
+        let reach = reach.min(view.radius * 1.5);
+        let up = -std::f32::consts::FRAC_PI_2;
+        for a in [-half, half] {
+            c.stroke(o, o + Vec2::from_angle(up + a) * reach, 1.0, GREEN);
+        }
+        c.arc(o, reach, up - half, up + half, 1.0, GREEN);
+    }
 }
 
 /// A threat ring: solid around a Doppler radar, dotted around a pulse one.
@@ -3849,7 +4113,9 @@ fn slew_and_lock(
     let mut view = hsd_view(&state.av, ac);
     follow_view(&mut state.av, view, lo, hi);
     let mut gm = gm_view(&state.av, ac);
-    follow_gm(&mut state.av, gm, lo, hi);
+    // (The ground map's page: an MFD's, or the F-35C's portal's.)
+    let (gm_lo, gm_hi) = (lo, state.av.gm_size() - lo);
+    follow_gm(&mut state.av, gm, gm_lo, gm_hi);
     let f = state
         .av
         .soi_format()
@@ -3898,7 +4164,7 @@ fn slew_and_lock(
             a.gm_range = range;
             gm_view(&a, ac)
         };
-        if edge_zoom(&mut range, size, &mut cursor, &mut placed, delta.y, lo, hi, view_at) {
+        if edge_zoom(&mut range, size, &mut cursor, &mut placed, delta.y, gm_lo, gm_hi, view_at) {
             (av.gm_range, av.gm_cursor, av.gm_view) = (range, cursor, placed);
             gm = gm_view(av, ac);
         }
@@ -3934,6 +4200,7 @@ fn slew_and_lock(
         _ => &mut av.harm_cursor,
     };
     if delta != Vec2::ZERO {
+        let (lo, hi) = if f == Format::Gm { (gm_lo, gm_hi) } else { (lo, hi) };
         *cursor = (*cursor + delta).clamp(lo, hi);
     }
     if !lock && !release {

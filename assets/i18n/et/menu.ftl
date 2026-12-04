@@ -315,6 +315,11 @@ aircraft-f15e =
         Kahe rolliga ründehävitaja, piloot ja relvasüsteemide ohvitser
         Mach 2,3, M61 kahur, maastikujälgimisradar
         Pommid ridadena konformpaakidel, LANTIRNi konteinerid
+aircraft-f35c =
+    .facts =
+        Lennukikandjal baseeruv varjatud mitmeotstarbeline hävitaja
+        Mach 1,6, 7,5 g, panoraamne puutetundlik kokpit
+        Sisemised relvaruumid, tiivapüloonid raskete koormate jaoks
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

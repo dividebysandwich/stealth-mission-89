@@ -315,6 +315,11 @@ aircraft-f15e =
         Dual-role strike fighter, pilot and weapon systems officer
         Mach 2.3, M61 cannon, terrain following radar
         Bombs in rows on its conformal tanks, LANTIRN pods
+aircraft-f35c =
+    .facts =
+        Carrier-based stealth multirole fighter
+        Mach 1.6, 7.5 g, the panoramic touchscreen cockpit
+        Internal weapons bays, wing pylons for heavy loads
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

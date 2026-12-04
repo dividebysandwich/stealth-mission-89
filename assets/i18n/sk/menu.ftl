@@ -315,6 +315,11 @@ aircraft-f15e =
         Dvojúčelové úderné stíhacie lietadlo, pilot a operátor zbraňových systémov
         Mach 2,3, kanón M61, radar na sledovanie terénu
         Bomby v radoch na konformných nádržiach, kontajnery LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubná viacúčelová stealth stíhačka
+        Mach 1,6, 7,5 g, panoramatický dotykový kokpit
+        Vnútorné pumovnice, krídlové pylóny pre ťažké náklady
 aircraft-a6 =
     .facts =
         Palubné útočné lietadlo do každého počasia, dvaja členovia posádky vedľa seba

@@ -157,6 +157,26 @@ pub struct GroundRadar {
     tiles_theater: Option<String>,
     /// The synthetic aperture mode's picture, while it is on.
     sar: Option<SarPicture>,
+    /// The F-35C's electronically scanned radar: twice as fast a scan, its picture shown a
+    /// whole pass at a time (`held`, the last pass done), no beam seen sweeping across it.
+    pub whole: bool,
+    held: Option<Held>,
+}
+
+/// The picture as the last whole pass left it: `grid` round `anchor` in cells `cell` across.
+struct Held {
+    grid: Vec<u8>,
+    anchor: DVec2,
+    cell: f64,
+}
+
+/// The cell of a picture `GRID` cells across, round `anchor` in cells `cell` metres across, at
+/// a point (metres east, north), if it is on the picture.
+fn grid_cell(anchor: DVec2, cell: f64, e: f64, n: f64) -> Option<usize> {
+    let x = ((e - anchor.x) / cell).floor() + (GRID / 2) as f64;
+    let y = ((n - anchor.y) / cell).floor() + (GRID / 2) as f64;
+    let inside = (0.0..GRID as f64).contains(&x) && (0.0..GRID as f64).contains(&y);
+    inside.then(|| y as usize * GRID + x as usize)
 }
 
 /// The SAR picture's cells a side (two a display pixel).
@@ -467,6 +487,8 @@ impl Default for GroundRadar {
             tiles: Vec::new(),
             tiles_theater: None,
             sar: None,
+            whole: false,
+            held: None,
         }
     }
 }
@@ -486,6 +508,7 @@ impl GroundRadar {
         self.rays.clear();
         self.returns.clear();
         self.range = 0.0;
+        self.held = None;
     }
 
     /// The angle between rays.
@@ -529,10 +552,7 @@ impl GroundRadar {
 
     /// The picture's cell at a point (metres east, north), if it is on the picture.
     fn cell_at(&self, e: f64, n: f64) -> Option<usize> {
-        let x = ((e - self.anchor.x) / self.cell).floor() + (GRID / 2) as f64;
-        let y = ((n - self.anchor.y) / self.cell).floor() + (GRID / 2) as f64;
-        let inside = (0.0..GRID as f64).contains(&x) && (0.0..GRID as f64).contains(&y);
-        inside.then(|| y as usize * GRID + x as usize)
+        grid_cell(self.anchor, self.cell, e, n)
     }
 
     /// The picture's brightness at a point (metres east, north): 0 dark, 1 the brightest.
@@ -542,6 +562,11 @@ impl GroundRadar {
 
     /// The picture's brightness at a point as stored: 0 dark, 255 the brightest.
     pub fn level(&self, e: f64, n: f64) -> u8 {
+        if self.whole {
+            // (Dark until the first pass is done.)
+            let Some(h) = &self.held else { return 0 };
+            return grid_cell(h.anchor, h.cell, e, n).map_or(0, |i| h.grid[i]);
+        }
         self.cell_at(e, n).map_or(0, |i| self.grid[i])
     }
 
@@ -562,7 +587,11 @@ impl GroundRadar {
         self.on = true;
         self.place(own, range);
         let step = Self::ray_step();
-        let mut to = self.beam + self.dir * SCAN_RATE * dt;
+        let rate = if self.whole { 2.0 * SCAN_RATE } else { SCAN_RATE };
+        let mut to = self.beam + self.dir * rate * dt;
+        if !self.whole {
+            self.held = None;
+        }
         let mut rays = 0;
         loop {
             // Rays up to where the beam is now, or the scan's edge.
@@ -577,7 +606,17 @@ impl GroundRadar {
             if end == to || rays >= MAX_RAYS {
                 break;
             }
-            // Back the other way from the edge: a new pass.
+            // Back the other way from the edge: a new pass (the one done shown whole).
+            if self.whole {
+                let (anchor, cell) = (self.anchor, self.cell);
+                match &mut self.held {
+                    Some(h) => {
+                        h.grid.copy_from_slice(&self.grid);
+                        (h.anchor, h.cell) = (anchor, cell);
+                    }
+                    None => self.held = Some(Held { grid: self.grid.clone(), anchor, cell }),
+                }
+            }
             self.dir = -self.dir;
             self.sweeps = self.sweeps.wrapping_add(1);
             self.rays.clear();
@@ -1098,6 +1137,7 @@ fn sweep(
     let ground = TheaterGround { hills: &hills, relief: &relief, scenery: scenery.as_deref() };
     let found = candidates(&combat.sim, &radar.tiles, own, range);
     let heading = a.euler().0;
+    radar.whole = state.av.f35();
     radar.scan(time.delta_secs(), own, pos.0.y as f32, heading, range, &ground, &found);
     // The SAR mode: a patch just switched on is placed under the cursor, its picture painted;
     // then it follows the ground lock and the aircraft.

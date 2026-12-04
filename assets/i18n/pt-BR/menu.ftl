@@ -315,6 +315,11 @@ aircraft-f15e =
         Caça de ataque de dupla função, piloto e oficial de sistemas de armas
         Mach 2,3, canhão M61, radar de acompanhamento do terreno
         Bombas em fileiras nos tanques conformais, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Caça furtivo multifunção embarcado
+        Mach 1,6, 7,5 g, cabine panorâmica com tela sensível ao toque
+        Compartimentos internos de armas, pilones nas asas para cargas pesadas
 aircraft-a6 =
     .facts =
         Aeronave de ataque embarcada para qualquer tempo, dois tripulantes lado a lado

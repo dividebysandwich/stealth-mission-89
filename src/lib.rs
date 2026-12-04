@@ -22,6 +22,7 @@ mod awacs;
 mod autoshot;
 mod avionics;
 mod strike_eagle;
+mod f35;
 mod barrage;
 mod boss_key;
 mod camera;
@@ -417,6 +418,7 @@ pub fn run() {
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
             strike_eagle::StrikeEaglePlugin,
+            f35::F35Plugin,
             tornado::TornadoPlugin,
         ))
         .add_plugins((

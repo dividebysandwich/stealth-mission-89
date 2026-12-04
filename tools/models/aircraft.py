@@ -64,6 +64,9 @@ class Craft:
         # pylons built by `hang_stations`; `groups`: (conditions, geometry) shown on conditions.
         self.body, self.flames, self.part, self.gear, self.parts = body, flames, part, gear, list(parts)
         self.stations, self.groups = stations, list(groups)
+        # Pylons shown only on a condition (the F-35C's wing pylons, slot 26): `hang_stations`
+        # builds them here instead of on the body.
+        self.pylons = None
         # Parts on parts: (parent part's index, geometry about its pivot, pivot, state slot).
         self.subparts = []
         # Light dots sit just outboard of the wingtips so the tip itself doesn't hide them.
@@ -136,7 +139,8 @@ class Station:
     """How a loadout station's stores hang: under a pylon `depth` m deep and `chord` long, `w`
     half wide (`depth` 0: straight off the structure there, a rail of its own); `part`: under
     that outer wing part (the pylon a part of its own on it, turning back against the sweep);
-    `side`: on a rail on the side of that station's pylon, `out` m from its middle."""
+    `side`: on a rail on the side of that station's pylon, `out` m from its middle. `kind`
+    "bay": inside a weapon bay (the F-35C's), nothing hung (the bay's own load is drawn)."""
 
     def __init__(self, depth, chord=1.4, w=0.07, kind="pylon", part=None, side=None, out=0.32, rail=None, top=None,
                  edge=False, outboard=False):
@@ -207,8 +211,10 @@ def hang_stations(craft, paint):
     assert len(spots) == len(stations), table
     hung = []
     pylons = {}
+    # Where the pylons go: the body, or the craft's conditional pylons.
+    target = craft.body if craft.pylons is None else craft.pylons
     for i, ((x, aft, _), st) in enumerate(zip(spots, stations)):
-        if st.side is not None:
+        if st.side is not None or st.kind == "bay":
             continue
         y = nose - aft
         if st.edge:
@@ -220,11 +226,11 @@ def hang_stations(craft, paint):
                 top = pylon_top([craft.body], x, y, st.chord, st.w, z)
                 if top < z + 0.059:
                     print(f"{table} station {i + 1}: pylon top {top - z:.3f} m into the structure")
-                craft.body.add(store_pylon(x, y, st.chord, top, z - st.depth, st.w, paint))
+                target.add(store_pylon(x, y, st.chord, top, z - st.depth, st.w, paint))
                 # A pylon on the body: rails on its sides hang from the body too.
                 pylons[i] = (None, Vector((x, y, z)))
             if st.rail is not None:
-                craft.body.add(st.rail(x, y, z - st.depth))
+                target.add(st.rail(x, y, z - st.depth))
                 hung.append((i, None, (x, y, z - st.depth - st.rail.depth), 0.0))
             else:
                 hung.append((i, None, (x, y, z - st.depth), 0.0))
@@ -241,7 +247,7 @@ def hang_stations(craft, paint):
             craft.subparts.append([st.part, g, tuple(local), other])
             hung.append((i, (st.part, pylons[i][0]), (0.0, 0.0, -st.depth), 0.0))
     for i, ((x, aft, _), st) in enumerate(zip(spots, stations)):
-        if st.side is None:
+        if st.side is None or st.kind == "bay":
             continue
         # A rail on the pylon's side toward the centreline, the missile beside it lying on its
         # side (its lugs on the rail).
@@ -255,7 +261,7 @@ def hang_stations(craft, paint):
                        z - 0.05, z + 0.05, paint))
         if sub is None:
             # On a pylon of the body's: the rail at the pylon's place, the store hung from the body.
-            craft.body.add(rail.transformed(lambda q: q + local))
+            target.add(rail.transformed(lambda q: q + local))
             hung.append((i, None, tuple(local + Vector((inboard * st.out, 0.0, z))), -90.0 * inboard))
             continue
         craft.subparts[sub][1].add(rail)
@@ -3285,6 +3291,131 @@ def f22_gear():
 
 
 
+# The F-35C Lightning II from the Sketchfab "F-35 Lightning II" by CloudHubOmniTeam (CC BY 4.0),
+# converted by f35_source.py into assets-src/blend/f35.blend (metres, x right, y forward with the
+# nose tip at y 0, z 0 the ground): 15.67 m long, 13.11 m span. Here z is lifted so the nose
+# tip's height (`F35_LIFT` above the ground) is z 0. The gear down and its doors shut come from
+# the source (simplified there); the weapon bays' doors, their insides and loads, the nozzle's
+# glow and the afterburner flame are built here.
+F35_BLEND = os.path.join(ROOT, "assets-src", "blend", "f35.blend")
+F35_GREY = Ramp(232, 238)
+F35_WHITE = Ramp(224, 230)
+F35_BAY = Ramp(226, 232)
+F35_PAINTS = {232: F35_GREY, 224: F35_WHITE, 235: DARK, 239: BLACK, 144: CANOPY, 145: CANOPY}
+F35_LIFT = 2.45
+# The weapon bays (each side of the keel): s from the nose, x from the keel strip's edge to the
+# bay's outer edge; the outer door hinged at the bay's outer edge, the inner at the keel strip.
+F35_BAY_S = (6.20, 10.10)
+F35_BAY_X = (0.16, 1.00)
+F35_BAY_SPLIT = 0.42
+# The nozzle's exit (s, z, radius) and how deep its glow sits.
+F35_NOZZLE = (13.55, -0.11, 0.56)
+
+
+# The stations (src/loadout.rs F35C_STATIONS): the wing pylons (outer ones with launcher rails
+# for the air-to-air missiles), the bays' four.
+F35_STATIONS = [Station(0.22, chord=1.3, rail=RailPylon(F35_GREY)), Station(0.36, chord=1.9),
+                Station(0, kind="bay"), Station(0, kind="bay"), Station(0, kind="bay"), Station(0, kind="bay"),
+                Station(0.36, chord=1.9), Station(0.22, chord=1.3, rail=RailPylon(F35_GREY))]
+F35_PYLON_SLOT = 26
+
+
+def f35_p(x, s, z):
+    return Vector((x, -s, z))
+
+
+def f35c():
+    lift = Vector((0, 0, F35_LIFT))
+    def load(name):
+        return modelled(F35_BLEND, name, F35_PAINTS).transformed(lambda p: p - lift)
+    g = load("f35_body")
+    gear = load("f35_gear")
+    doors = load("f35_doors")
+    s, z, r = F35_NOZZLE
+    ring = lambda rad, s1: [f35_p(rad * math.cos(a), s1, z + rad * math.sin(a))
+                            for a in (2 * math.pi * k / 10 for k in range(10))]
+    g.face(ring(r * 0.82, s - 0.25), FLAME, f35_p(0, s - 1.0, z))
+    fl = frustum(tuple(f35_p(0, s - 0.1, z)), tuple(f35_p(0, s + 3.8, z)), r * 0.8, 0.08, FLAME, n=8, r0b=r * 0.35,
+                 r1b=0.04)
+    groups = [([(5, 0)], doors)] + [([(8, state)], f35_bay(g, state)) for state in range(3)]
+    span = max(p.x for pts, _ in g.faces for p in pts)
+    tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]
+    tip = sum(tips, Vector()) / len(tips)
+    craft = Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear, groups=groups,
+                  stations=("F35C_STATIONS", F35_STATIONS, F35_GREY))
+    # The wing pylons show only when they are loaded (slot 26, `F35_PYLON_SLOT`).
+    craft.pylons = Geo()
+    return craft
+
+
+def f35_belly(body, x, s):
+    """The belly's height under (x, s), just below its skin."""
+    return underside([body], x, -s) - 0.008
+
+
+def f35_bay(body, state):
+    """The weapon bays at state 0 shut (their doors' seams), 1 half open, 2 open: each bay dark
+    inside, its outer door hinged at its outer edge, the inner at the keel strip, both swinging
+    down; with the doors open a GBU-31 and an AIM-120 hang in each."""
+    g = Geo()
+    (s0, s1), (x0, x1), xm = F35_BAY_S, F35_BAY_X, F35_BAY_SPLIT
+    steps = [s0 + (s1 - s0) * k / 8 for k in range(9)]
+    angle = math.radians((0, 50, 88)[state])
+    for sx in (-1, 1):
+        def p(x, s):
+            return f35_p(sx * x, s, f35_belly(body, sx * x, s))
+        if state == 0:
+            for xa in (x0, xm, x1):
+                for a, b in zip(steps, steps[1:]):
+                    g.line(p(xa, a), p(xa, b), DARK.lo)
+            for sa in (s0, s1):
+                g.line(p(x0, sa), p(x1, sa), DARK.lo)
+            continue
+        # The dark inside, a skin just under the belly's over the bay.
+        for a, b in zip(steps, steps[1:]):
+            quad = [p(x0, a), p(x1, a), p(x1, b), p(x0, b)]
+            g.face(quad, BLACK, sum(quad, Vector()) / 4 + Vector((0, 0, 1)))
+        # The doors: their hinge lines along the belly, swung down.
+        for hinge, width, toward in ((x1, x1 - xm, -1), (x0, xm - x0, 1)):
+            out = Vector((sx * toward, 0, 0))
+            d = (out * math.cos(angle) + Vector((0, 0, -1)) * math.sin(angle)) * width
+            for a, b in zip(steps, steps[1:]):
+                ha, hb = p(hinge, a), p(hinge, b)
+                g.face2([ha, hb, hb + d, ha + d], F35_GREY)
+        if state == 2:
+            zb = f35_belly(body, sx * 0.6, (s0 + s1) / 2)
+            g.add(f35_bomb(sx * 0.62, s0 + 0.35, zb - 0.30))
+            g.add(f35_missile(sx * 0.30, s0 + 0.25, f35_belly(body, sx * 0.3, s0 + 1.5) - 0.16))
+    return g
+
+
+def f35_bomb(x, s, z):
+    """A GBU-31 (2,000 lb JDAM) with its nose at station s."""
+    g = Geo()
+    y0, y1 = -s, -s - 3.85
+    body = [(y0, 0.06), (y0 - 0.45, 0.22), (y0 - 1.0, 0.23), (y1 + 0.9, 0.23), (y1 + 0.35, 0.17), (y1, 0.17)]
+    for (ya, ra), (yb, rb) in zip(body, body[1:]):
+        g.add(frustum((x, ya, z), (x, yb, z), ra, rb, F22_BOMB, n=8, caps=False))
+    for a in (45, 135, 225, 315):
+        d = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
+        g.face2([Vector((x, y1 + 0.6, z)) + d * 0.17, Vector((x, y1, z)) + d * 0.17, Vector((x, y1 + 0.05, z)) + d * 0.36],
+                GREY_L)
+    return g
+
+
+def f35_missile(x, s, z):
+    """An AIM-120 with its nose at station s."""
+    g = Geo()
+    y, r, length = -s, 0.09, 3.66
+    g.add(frustum((x, y - 0.0, z), (x, y - 0.3, z), 0.01, r, GREY_L, n=6, caps=False))
+    g.add(frustum((x, y - 0.3, z), (x, y - length, z), r, r, GREY_L, n=6))
+    for a in (45, 135, 225, 315):
+        d = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
+        c = Vector((x, y - length + 0.05, z))
+        g.face2([c + d * r, c + Vector((0, 0.35, 0)) + d * r, c + d * (r + 0.17)], GREY_L)
+    return g
+
+
 # The F/A-18E Super Hornet from its three-view (18.31 m long, 13.62 m span over the wingtip
 # rails, 4.88 m high; the plan view 37.47 px/m, the side 39.65, the front 48.5): points as (x,
 # s m aft of the nose, z), z 0 the nose tip's height (1.80 m above the ground).
@@ -4196,6 +4327,7 @@ BUILDERS = {
     31: su24,
     32: a10,
     34: lambda: f15(strike=True),
+    37: f35c,
     33: su25,
     45: tornado,
     47: harrier,
@@ -4208,7 +4340,7 @@ STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missi
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo.
 STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5"}
 # Models no part of the game draws.
-UNUSED = [37, 38, 39, 40, 41, 42]
+UNUSED = [38, 39, 40, 41, 42]
 K = 16.384
 MAX_DIST = 32769
 
@@ -4241,6 +4373,8 @@ def build_craft(index, craft):
     root = fresh_root(index)
     if craft.stations is not None:
         HUNG[index] = hang_stations(craft, craft.stations[2])
+        if craft.pylons is not None:
+            craft.groups.append(([(F35_PYLON_SLOT, 1)], craft.pylons))
     lo, hi = craft.body.bounds()
     shift = Vector((0, -(lo.y + hi.y) / 2, 0))
     body = centred(craft.body, shift)
@@ -4334,6 +4468,8 @@ def station_kind(st):
         return "side"
     if st.kind == "cft":
         return "cft"
+    if st.kind == "bay":
+        return "bay"
     if st.depth == 0 or st.rail is not None:
         return "rail"
     return "pylon"

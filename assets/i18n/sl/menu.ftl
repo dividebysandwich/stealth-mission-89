@@ -315,6 +315,11 @@ aircraft-f15e =
         Dvovlogovni jurišni lovec, pilot in častnik orožnih sistemov
         Mach 2,3, top M61, radar za sledenje terenu
         Bombe v vrstah na konformnih rezervoarjih, zabojniki LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubni nevidni večnamenski lovec
+        Mach 1,6, 7,5 g, panoramski kokpit z zaslonom na dotik
+        Notranji prostori za orožje, krilni piloni za težke tovore
 aircraft-a6 =
     .facts =
         Palubno jurišno letalo za vse vremenske razmere, dva člana posadke drug ob drugem

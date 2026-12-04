@@ -315,6 +315,11 @@ aircraft-f15e =
         Kaksoisroolin rynnäkköhävittäjä, lentäjä ja asejärjestelmäupseeri
         Mach 2,3, M61-tykki, maastonseurantatutka
         Pommit riveittäin konformaalitankeissa, LANTIRN-säiliöt
+aircraft-f35c =
+    .facts =
+        Lentotukialuksen häivetekniikkaa käyttävä monitoimihävittäjä
+        Mach 1,6, 7,5 g, panoraamakosketusnäyttöohjaamo
+        Sisäiset asekuilut, siipikannattimet raskaille kuormille
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain

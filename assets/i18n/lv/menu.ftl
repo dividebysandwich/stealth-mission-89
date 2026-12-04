@@ -315,6 +315,11 @@ aircraft-f15e =
         Divu lomu trieciena iznīcinātājs, pilots un ieroču sistēmu virsnieks
         Mahs 2,3, M61 lielgabals, reljefa sekošanas radars
         Bumbas rindās uz konformajām tvertnēm, LANTIRN konteineri
+aircraft-f35c =
+    .facts =
+        Bāzeskuģa neredzamais daudzfunkcionālais iznīcinātājs
+        Mahs 1,6, 7,5 g, panorāmas skārienjutīga kabīne
+        Iekšējie ieroču nodalījumi, spārnu piloni smagām kravām
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus

@@ -320,6 +320,9 @@ pub struct Canvas {
     /// Texels per drawing unit: pixel-art drawing (`set`, `line`, fonts, sprites) fills blocks,
     /// the strokes, rings and triangles of the high-resolution displays use the finer texels.
     pub scale: usize,
+    /// The text's size against what it is asked for (1: as asked): a page drawn larger (the
+    /// F-35C's large portal) keeps its writing the size it is elsewhere.
+    pub text_scale: f32,
 }
 
 impl Canvas {
@@ -336,12 +339,13 @@ impl Canvas {
             px: vec![0; w * h * scale * scale],
             clip: [0, 0, w as i32 - 1, h as i32 - 1],
             scale,
+            text_scale: 1.0,
         }
     }
 
     pub fn from_pixels(w: usize, h: usize, px: Vec<u8>) -> Self {
         assert_eq!(px.len(), w * h);
-        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1 }
+        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1, text_scale: 1.0 }
     }
 
     /// Size in texels.
@@ -1270,10 +1274,16 @@ fn first_level(
             }
         }
     }
-    if let Some(b) = ct.backdrop.as_ref().filter(|b| b.w == pw && !ct.transparent) {
+    // The backdrop under index 0, but where a transparent canvas sees through (all of it, or
+    // where its mask says).
+    let see = |i: usize| ct.transparent && ct.mask.as_ref().is_none_or(|m| m[first + i]);
+    if let Some(b) =
+        ct.backdrop.as_ref().filter(|b| b.w == pw && (!ct.transparent || ct.mask.is_some()))
+    {
         let under = &b.rgba[first * 4..];
         for (i, (o, &c)) in out.as_chunks_mut::<4>().0.iter_mut().zip(px).enumerate() {
             if c == TRANSPARENT
+                && !see(i)
                 && let Some(t) = under.get(i * 4..i * 4 + 4)
             {
                 match &ct.mono {

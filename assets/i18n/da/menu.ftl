@@ -315,6 +315,11 @@ aircraft-f15e =
         Jagerbomber med dobbeltrolle, pilot og våbensystemofficer
         Mach 2,3, M61-kanon, terrænfølgeradar
         Bomber i rækker på konformtankene, LANTIRN-pods
+aircraft-f35c =
+    .facts =
+        Hangarskibsbaseret stealth-multirolle-jager
+        Mach 1,6, 7,5 g, panoramisk berøringsskærm-cockpit
+        Indvendige våbenrum, vingepyloner til tunge laster
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

@@ -453,6 +453,7 @@ impl PanelLayout {
                 sensor: Some(SENSOR),
             }),
             f14: None,
+            pcd: None,
         }
     }
 

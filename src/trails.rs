@@ -247,6 +247,8 @@ pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Optio
         F4E => (5.87, 4.0),
         // The raked tips, 4.15 m behind the middle.
         F15E => (6.50, 4.15),
+        // The tips, 3.2 m behind the middle.
+        F35C => (6.55, 3.2),
         UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
     };
     Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])

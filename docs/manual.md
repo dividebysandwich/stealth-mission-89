@@ -1832,6 +1832,74 @@ player can take the seat from the FLIGHTS tab.
 **Best for.** Long-range strikes by day or night, low down behind the terrain following radar,
 with a friend (or the AI) in the other seat; it can still fight its way home.
 
+## 3.19 F-35C LIGHTNING II
+
+The **Lockheed Martin F-35 Lightning II** came out of the Joint Strike Fighter programme of the
+1990s: one stealthy, single-engined design in three versions, the F-35A for the air forces, the
+short take-off and vertical landing F-35B for the Marines and the F-35C for the Navy's carriers.
+The **F-35C** has a larger, folding wing, larger tail surfaces, a stronger landing gear with a
+twin-wheel nose leg for the catapult and an arresting hook. It first flew on 6 June 2010 and
+reached the fleet in 2019. Its cockpit has no head-up display: the pilot's helmet shows the flight
+symbols wherever he looks, and one touchscreen fills the whole instrument panel.
+
+| **LOCKHEED MARTIN F-35C LIGHTNING II** | |
+|---|---|
+| *Role* | Carrier-based stealth multirole fighter, one crew |
+| *Manufacturer* | Lockheed Martin, USA |
+| *First flight* | 6 June 2010 |
+| *Wingspan / length / height* | 13.1 m / 15.7 m / 4.48 m |
+| *Engine* | 1 × Pratt & Whitney F135-PW-100, 191 kN (43,000 lbf) with afterburner |
+| *Maximum take-off weight* | 31,800 kg (70,000 lb) |
+| *Maximum speed* | Mach 1.6 at altitude |
+| *Armament* | Four stations in two internal weapon bays, six wing pylons; a 25 mm gun pod on the centreline |
+
+**IN THE GAME.** The F-35C carries 19,750 lb of fuel inside, flies at about Mach 1.6 high up with
+the afterburner and pulls 7.5 g. It launches from the carrier's catapults and traps on its deck like
+the Navy's other jets; fly the approach at about 140 kt. With its stores in the bays its radar return
+is a little more than the F-22A's; the **wing pylons** carry more, but anything on them gives that
+up (the bays then count as open to the enemy's radars).
+
+**Weapons.** Each **bay** has two stations: the outboard one (4, 8) takes a 2,000 lb Mk 84 (as the
+GBU-31), a Mk 83, a Mk 82, a GBU-12, a JSOW, a CBU-105 or an AMRAAM; the inboard one (5, 7, on the
+bay door) an AMRAAM. The **wing pylons** take tanks, bombs, Mavericks and JSOWs (3, 9) and the
+air-to-air missiles (2, 10). Open the bays (the bay doors button) before you fire from them. The
+cannon is the centreline gun pod's.
+
+**The panoramic display.** One touchscreen across the panel: a **top bar** over two halves, each
+one **large portal** or split into two **medium portals**. Each portal shows a format: **TSD** (the
+tactical situation display), **FCR** (the air-to-air radar), **SAR** (the ground map), **TFLIR** (the
+targeting system's picture), **SMS** (the stores), **ENG** (the engine), **FUEL**, **EFI** (the flight
+instruments), **TWD** (the threat warning), **ICAWS** (the cautions and warnings), **FCS** (the flight
+controls), **CNI** (the radios and navigation aids) and **RCS** (your radar return). Click (or touch,
+or in VR tap) the screen:
+- the labels along a portal's edges are its buttons: its formats along the bottom, the format's
+  own controls round the sides and the top;
+- the **triangle** in a portal's bottom corner joins it with its neighbour into one large portal,
+  or splits a large portal again;
+- the small **window icon** in a medium portal's top left corner opens two small windows under its
+  page (the flight instruments, the engine, the fuel, the cautions...); tap a window to put its
+  format up in the portal;
+- **MENU** on the top bar lists every format: tap one, then the portal to put it in;
+- **SWAP** swaps the two halves, **AP** engages the autopilot, **ICAWS** shows the cautions list.
+The top bar also shows the fuel, the weapons left, the gear and bay doors, the radios, the
+recorder's clock, the heading and speed, the time and the wind.
+
+**The helmet.** The F-35C has no HUD: its helmet shows the HUD's symbols where the nose points (a
+virtual HUD), and wherever you look the helmet's own: the line of sight reticle, the horizon, the
+steerpoints, the lock, the targeting pod's point and the speed and altitude boxes.
+
+**Cockpit.** The panoramic display under the glare shield; under it in the centre column the
+brightness panel, MASTER ARM and the square **standby flight display** (attitude, speed and altitude
+tapes, heading, Mach and g), the keypad with its MENU key below; the landing gear panel on the left,
+the red AUTO RECOVERY handle and MASTER CAUTION on the right, the side stick on the right console.
+
+**MFD5.** If you have a monitor for it, give it to **MFD5** (OPTIONS > CONTROLS > MFD PANELS): it
+shows the whole panoramic display, and the mouse or a touchscreen on it presses its controls as in
+the cockpit.
+
+**Best for.** Stealthy strikes and air defence from the carrier, deep into defended airspace with
+the weapons in the bays.
+
 
 ---
 
@@ -5658,12 +5726,13 @@ the starts before are kept as `.1.log` to `.4.log`.
 
 ## Appendix D: Acknowledgements
 
-Two of the game's models are based on the work of other artists:
+Three of the game's models are based on the work of other artists:
 
 | Model | Based on | Licence |
 |---|---|---|
 | The aircraft carrier | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The Mi-8 helicopter | ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| The F-35C | ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by CloudHubOmniTeam | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-Both were recoloured to the game's palette and adapted to its models. The other third-party
+All three were recoloured to the game's palette and adapted to its models. The other third-party
 files and their licences are listed in `assets/LICENSE.md`.

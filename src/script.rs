@@ -16,7 +16,8 @@
 //! F-14 control, `tomcat::Key`) and `osb=r2`
 //! pushes an MFD bezel button (`l` / `r` / `t`: the left, right or third MFD; 0..4 along the
 //! top, 5..9 along the bottom, 10..14 down the left edge, 15..19 down the right); `posb=1:6`
-//! pushes button 6 of the player's MFD1 panel, as a bound button does (`cockpit3d::physical`). In a coop game `say=Hello there` sends a chat message and
+//! pushes button 6 of the player's MFD1 panel, as a bound button does (`cockpit3d::physical`);
+//! `touch=0.5/0.2` taps the F-35C's panoramic display there (across / down, 0..1). In a coop game `say=Hello there` sends a chat message and
 //! `type=Hello` opens the chat field with that text (no commas in either).
 
 use bevy::prelude::*;
@@ -80,6 +81,8 @@ enum Step {
     /// Pushes a bezel button of the player's MFD panel (`posb=1:6`: MFD1's button 6, numbered
     /// like a real one), as a bound button does (`cockpit3d::physical`).
     PanelOsb(u8, u8),
+    /// Taps the F-35C's panoramic display (`touch=0.5/0.2`: across, down, 0..1).
+    Touch(Vec2),
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
@@ -126,6 +129,7 @@ struct Axes {
     lock_pilot: Option<u8>,
     osb: Option<(crate::mfd::MfdSide, u8)>,
     panel_osb: Option<(u8, u8)>,
+    touch: Option<Vec2>,
     radio: Option<u8>,
 }
 
@@ -169,6 +173,9 @@ fn parse_step(what: &str) -> Option<Step> {
         let (panel, n) = x.split_once(':')?;
         let panel: u8 = panel.parse().ok()?;
         Step::PanelOsb(panel.checked_sub(1)?, n.parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("touch=") {
+        let (u, v) = x.split_once('/')?;
+        Step::Touch(Vec2::new(u.parse().ok()?, v.parse().ok()?))
     } else if let Some(x) = what.strip_prefix("radio=") {
         // `radio=n` the wingman's call on key n, `radio=an` the AWACS's, `radio=tn` the ATC's.
         let (base, n) = match x.as_bytes().first()? {
@@ -267,6 +274,7 @@ fn apply(
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
         Step::PanelOsb(panel, n) => axes.panel_osb = Some((*panel, *n)),
+        Step::Touch(uv) => axes.touch = Some(*uv),
         Step::Radio(k) => axes.radio = Some(*k),
         Step::Say(text) => notices.outbox.push(text.clone()),
         Step::Type(text) => notices.typing = Some(text.clone()),
@@ -328,9 +336,10 @@ fn run_script(
     mut locks: MessageWriter<crate::avionics::LockRequest>,
     mut hud: ResMut<crate::hud::HudState>,
     mfd: Res<crate::mfd::MfdState>,
-    (mut mfd_cmds, mut panel_osbs): (
+    (mut mfd_cmds, mut panel_osbs, mut pcd_taps): (
         MessageWriter<crate::mfd::MfdCommand>,
         MessageWriter<crate::cockpit3d::physical::PanelOsb>,
+        MessageWriter<crate::f35::pcd::PcdTouch>,
     ),
     mut notices: ResMut<crate::player_notices::PlayerNotices>,
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
@@ -404,6 +413,9 @@ fn run_script(
         hud.mode = crate::hud::HudMode::Air;
         locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Pilot(k)));
     }
+    if let Some(uv) = script.axes.touch.take() {
+        pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+    }
     if let Some((panel, n)) = script.axes.panel_osb.take() {
         panel_osbs.write(crate::cockpit3d::physical::PanelOsb(panel, n));
     }
@@ -457,6 +469,7 @@ fn step_name(s: &Step) -> String {
         Step::LockPilot(k) => format!("lockpilot={k}"),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
         Step::PanelOsb(panel, n) => format!("posb={}:{n}", panel + 1),
+        Step::Touch(uv) => format!("touch={}/{}", uv.x, uv.y),
         Step::Say(t) => format!("say={t}"),
         Step::Radio(k) => match k / 10 {
             1 => format!("radio=a{}", k % 10),

@@ -315,6 +315,11 @@ aircraft-f15e =
         Kettős szerepkörű csapásmérő vadászgép, pilóta és fegyverrendszer-tiszt
         Mach 2,3, M61-es gépágyú, terepkövető radar
         Bombák sorokban a konform tartályokon, LANTIRN konténerek
+aircraft-f35c =
+    .facts =
+        Hordozóalapú lopakodó sokoldalú vadászgép
+        Mach 1,6, 7,5 g, panoráma érintőképernyős pilótafülke
+        Belső fegyverterek, szárny alatti pilonok nehéz terhekhez
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

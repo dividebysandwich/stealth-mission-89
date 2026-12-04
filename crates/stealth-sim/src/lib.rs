@@ -493,6 +493,7 @@ impl Sim {
         let aardvark = opts.aardvark;
         let phantom = opts.phantom;
         let strike_eagle = opts.strike_eagle;
+        let lightning = opts.lightning;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -553,6 +554,7 @@ impl Sim {
                 aardvark,
                 phantom,
                 strike_eagle,
+                lightning,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],
@@ -1473,6 +1475,12 @@ impl Sim {
     /// The aircraft has a cannon (the real F-117A, the A-6 and the transport helicopter have
     /// none), or
     /// a helicopter without a turret a machine gun pod on a pylon.
+    /// The active pilot carries stores outside (pylons; the F-35C when its wing pylons are
+    /// loaded).
+    pub fn external_stores(&self) -> bool {
+        self.pl.external_stores
+    }
+
     pub fn has_gun(&self) -> bool {
         !self.pl.lockheed
             && !self.pl.galaxy

@@ -604,6 +604,7 @@ impl Sim {
             aardvark: self.pl.aardvark,
             phantom: self.pl.phantom,
             strike_eagle: self.pl.strike_eagle,
+            lightning: self.pl.lightning,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -640,6 +641,7 @@ impl Sim {
             aardvark,
             phantom,
             strike_eagle,
+            lightning,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -674,6 +676,7 @@ impl Sim {
         self.pl.aardvark = aardvark;
         self.pl.phantom = phantom;
         self.pl.strike_eagle = strike_eagle;
+        self.pl.lightning = lightning;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;

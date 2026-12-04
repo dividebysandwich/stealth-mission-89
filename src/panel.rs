@@ -953,6 +953,13 @@ impl PanelParams<'_, '_> {
         match style {
             PanelStyle::Classic => adi(c, p, r),
             PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130 => adi_square(c, p, r),
+            PanelStyle::F35c => {
+                let s = self
+                    .aircraft
+                    .single()
+                    .map_or_else(|_| Default::default(), crate::f35::isfd::Isfd::of);
+                crate::f35::isfd::draw(c, &s)
+            }
             _ => adi_ball(c, p, r),
         }
     }

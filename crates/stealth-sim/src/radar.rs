@@ -56,6 +56,11 @@ pub const F117_RCS: i32 = 20;
 /// (where the F-117A keeps the classic return) it is as much lower against the classic one.
 pub const F22_RCS: i32 = 12;
 
+/// The F-35C's radar return in a campaign, in 32nds, with its stores inside: a little more
+/// than the F-22A's. Outside campaigns it is as much lower against the classic one; wing pylons
+/// give it the usual return.
+pub const F35_RCS: i32 = 14;
+
 /// The C-5 Galaxy's radar return, in 32nds of a fighter's: a big airframe, four big engines.
 pub const GALAXY_RCS: i32 = 80;
 
@@ -123,15 +128,18 @@ pub fn aspect_factor(a: f32, pose: &Pose) -> f32 {
 }
 
 impl crate::pilot::Pilot {
-    /// The stealth types' pose for [`aspect_factor`]: the F-22A and the RAH-66, and the F-117A
-    /// in a campaign (the classic missions keep its classic return); None for the others.
+    /// The stealth types' pose for [`aspect_factor`]: the F-22A, the F-35C with its stores
+    /// inside and the RAH-66, and the F-117A in a campaign (the classic missions keep its
+    /// classic return); None for the others.
     pub(crate) fn pose(&self, campaign: bool) -> Option<Pose> {
         let f117 = !self.lockheed
             && !self.external_stores
             && !self.helicopter
             && !self.raptor
+            && !self.lightning
             && !self.galaxy;
-        (self.raptor || self.comanche || (campaign && f117)).then(|| {
+        let f35 = self.lightning && !self.external_stores;
+        (self.raptor || f35 || self.comanche || (campaign && f117)).then(|| {
             let rad = |b: i32| s16(b) as f32 * std::f32::consts::PI / 32768.0;
             Pose {
                 gear_down: self.pflags & pflags::GEAR_UP == 0,
@@ -143,11 +151,14 @@ impl crate::pilot::Pilot {
     }
 
     /// The aircraft's radar return in 32nds of the usual one: in a campaign [`F117_RCS`] for
-    /// the F-117A with its bays, [`F22_RCS`] for the F-22A; the F-22A's as much under the
-    /// classic return in the other missions; the C-5's [`GALAXY_RCS`] everywhere.
+    /// the F-117A with its bays, [`F22_RCS`] for the F-22A, [`F35_RCS`] for the F-35C without
+    /// stores on its wing pylons; the F-22A's and the F-35C's as much under the classic return
+    /// in the other missions; the C-5's [`GALAXY_RCS`] everywhere.
     pub(crate) fn rcs(&self, campaign: bool) -> i32 {
         if self.raptor {
             if campaign { F22_RCS } else { 32 * F22_RCS / F117_RCS }
+        } else if self.lightning && !self.external_stores {
+            if campaign { F35_RCS } else { 32 * F35_RCS / F117_RCS }
         } else if self.galaxy {
             GALAXY_RCS
         } else if !campaign || self.lockheed || self.external_stores || self.helicopter {

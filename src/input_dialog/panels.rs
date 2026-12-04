@@ -27,8 +27,15 @@ const CELL: egui::Vec2 = egui::vec2(58.0, 34.0);
 const GAP: f32 = 6.0;
 
 /// Where each panel is in a cockpit (the panels' numbering).
-const WHERE: [&str; SLOTS] =
-    ["input-panel-left", "input-panel-right", "input-panel-centre", "input-panel-fourth"];
+const WHERE: [&str; SLOTS] = [
+    "input-panel-left",
+    "input-panel-right",
+    "input-panel-centre",
+    "input-panel-fourth",
+    "input-panel-large",
+];
+/// The large display's panel (MFD5): a touchscreen, no bezel buttons.
+const LARGE: usize = 4;
 
 /// The short text of a bezel button's binding: "B7" (a joystick's button 7), a key's label.
 fn short(config: &InputConfig, target: ButtonTarget) -> Option<(String, String)> {
@@ -122,7 +129,9 @@ pub(super) fn page(
         ui.separator();
         // The bezel drawn on the left, the panel's choices right of it.
         ui.horizontal_top(|ui| {
-            bezel(ui, dialog, config, k, start);
+            if k != LARGE {
+                bezel(ui, dialog, config, k, start);
+            }
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(format!("MFD{}", k + 1)).color(GREEN).size(18.0));
@@ -130,6 +139,9 @@ pub(super) fn page(
                 });
                 if let Some(displays) = screens.displays.as_deref_mut() {
                     changed |= screen_row(ui, displays, &monitors, k);
+                }
+                if k == LARGE {
+                    return;
                 }
                 ui.horizontal_wrapped(|ui| {
                     let assigning = dialog.assign.as_ref().is_some_and(|(a, _)| *a == k);

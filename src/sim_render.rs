@@ -1920,6 +1920,12 @@ fn world_model_state(
         }
     });
     let (left_pylon, right_pylon) = crate::aircraft::PYLON_SLOTS;
+    // The F-35C's wing pylons (slot 26) when they are loaded.
+    let pylons = if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+        [combat.as_ref().is_some_and(|c| c.sim.external_stores()) as u8, 0]
+    } else {
+        pylons
+    };
     // The AH-64's stores on its stations, its chin gun and TADS as they point.
     let apache = settings.aircraft.apache().then(|| {
         // In another's: his, as his gunner is told.
@@ -2429,6 +2435,14 @@ pub(crate) fn sync_remote_pilots(
                     });
                     if s.0[crate::aircraft::FLAP_SLOT] != f {
                         s.0[crate::aircraft::FLAP_SLOT] = f;
+                    }
+                }
+                // An F-35C's wing pylons when they are loaded.
+                if p.lightning {
+                    let (l, _) = crate::aircraft::PYLON_SLOTS;
+                    let v = p.external_stores as i16;
+                    if s.0[l] != v {
+                        s.0[l] = v;
                     }
                 }
                 // His pylons and what is left on them.

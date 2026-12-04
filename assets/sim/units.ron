@@ -121,6 +121,9 @@
         // The F-15E Strike Eagle, a player's aircraft with its weapon systems officer, flown by
         // the AI on strikes too (appended).
         (id: "f15e", name: "F-15E", nato: "Strike Eagle", mach: 2.3, radius_km: 1270, agility: 4, radar: "friendly", model: 34, from: 1988),
+        // The F-35C Lightning II, a player's aircraft, flown by the AI on strikes and patrols too
+        // (appended).
+        (id: "f35c", name: "F-35C", nato: "Lightning II", mach: 1.6, radius_km: 1100, agility: 5, radar: "friendly", model: 37, stealth: 45, from: 2019),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,

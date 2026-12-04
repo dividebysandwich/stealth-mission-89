@@ -112,6 +112,9 @@ impl Rules {
             }
             // Weapons in bays as the F-117A's, a cannon, a lower radar return.
             Aircraft::F22 => Airframe { raptor: true, ..Airframe::default() },
+            // Weapons in bays as the F-22A's, a smaller radar return while they are all inside
+            // (the client says when its wing pylons are loaded: then `external_stores`).
+            Aircraft::F35C => Airframe { lightning: true, ..Airframe::default() },
             // No weapons, no cannon; cargo inside, dropped over the ramp (its "bay").
             Aircraft::C5 => Airframe { galaxy: true, ..Airframe::default() },
             // No cannon of its own: the side guns, fired at where the pod looks.

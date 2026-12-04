@@ -935,6 +935,9 @@ fn reset_mfd(
     if settings.aircraft == crate::aircraft::AircraftKind::F15E {
         av.f15e_start();
     }
+    if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+        av.f35_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -1023,6 +1026,9 @@ fn mfd_keys(
         }
         if settings.aircraft == crate::aircraft::AircraftKind::F15E {
             state.av.f15e_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+            state.av.f35_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();
@@ -1754,6 +1760,9 @@ pub struct MfdParams<'w, 's> {
     pub mad: Res<'w, crate::asw::mad::MadTrace>,
     /// The F-4E's panel: its back seat's scope's mode knob (`phantom::dscg`).
     pub phantom: Res<'w, crate::phantom::PhantomPanel>,
+    /// The warning lights and those the master caution acknowledged (the F-35C's ICAWS).
+    pub warnings: Res<'w, crate::panel::Warnings>,
+    pub wca_ack: Res<'w, crate::mpd::WcaAck>,
 }
 
 /// MFD text helper: x = 4*col, y = 6*row in the display.

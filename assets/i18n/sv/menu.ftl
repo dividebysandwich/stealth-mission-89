@@ -315,6 +315,11 @@ aircraft-f15e =
         Attackjaktplan med dubbla roller, pilot och vapensystemofficer
         Mach 2,3, M61-kanon, terrängföljningsradar
         Bomber i rader på konformtankarna, LANTIRN-kapslar
+aircraft-f35c =
+    .facts =
+        Hangarfartygsbaserat smygande mångsidigt jaktflygplan
+        Mach 1,6, 7,5 g, panoramisk pekskärmscockpit
+        Interna vapenrum, vingpyloner för tunga laster
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida

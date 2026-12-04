@@ -76,7 +76,9 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         // The attitude indicators: none where the layout's is a screen (the F-22A's, the
         // transports' standby flight displays, the Tornado pilot's digital attitude display, the
         // RAH-66's); the large ADI in the panels built round it, a standby ball in the others.
-        (Dial::Adi, P::F22 | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => None,
+        (Dial::Adi, P::F22 | P::F35c | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => {
+            None
+        }
         // The F-16's and the A-10's: two-axis balls (no heading on them) in their own colours.
         (Dial::Adi, P::F16) => Some("adi_f16"),
         // (The A-10C's standby attitude indicator has the same two-axis ball as its ADI; the

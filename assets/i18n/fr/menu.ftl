@@ -315,6 +315,11 @@ aircraft-f15e =
         Chasseur d'attaque à double rôle, pilote et officier systèmes d'armes
         Mach 2,3, canon M61, radar de suivi de terrain
         Bombes en rangées sur ses réservoirs conformes, nacelles LANTIRN
+aircraft-f35c =
+    .facts =
+        Chasseur multirôle furtif embarqué
+        Mach 1,6, 7,5 g, cockpit panoramique à écran tactile
+        Soutes à armement internes, pylônes d'aile pour charges lourdes
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte

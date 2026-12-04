@@ -315,6 +315,11 @@ aircraft-f15e =
         Pesawat tempur serang peran ganda, pilot dan perwira sistem senjata
         Mach 2,3, kanon M61, radar pengikut medan
         Bom berjajar di tangki konformal, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Pesawat tempur siluman multiperan berbasis kapal induk
+        Mach 1,6, 7,5 g, kokpit layar sentuh panorama
+        Ruang senjata internal, pylon sayap untuk muatan berat
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

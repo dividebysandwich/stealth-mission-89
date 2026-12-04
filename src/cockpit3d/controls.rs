@@ -571,8 +571,14 @@ pub(super) fn interact(
     screens: Query<&super::displays::ConsoleCanvas>,
     mut clicks: MessageWriter<ScreenClick>,
     (mut drags, mut dragging): (MessageWriter<ScreenDrag>, Local<Dragging>),
+    (roles, mut pcd_taps): (
+        Query<&super::displays::CanvasRole>,
+        MessageWriter<crate::f35::pcd::PcdTouch>,
+    ),
 ) {
     let dt = time.delta_secs();
+    // The F-35C's panoramic display: a touchscreen.
+    let is_pcd = |e: Entity| roles.get(e).is_ok_and(|r| *r == super::displays::CanvasRole::Pcd);
     // The cockpit is not there (VR, the campaign's Ops screen): nothing to touch.
     if hide.is_some_and(|h| h.0) {
         presses.clear();
@@ -658,11 +664,19 @@ pub(super) fn interact(
             drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
             dragging.0 = Some((e, None, uv));
         }
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && is_pcd(e)
+            && let Some((_, uv)) = picker.uv_at(e, ray)
+        {
+            pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+        }
     }
 
     // VR: a fingertip on a console screen and the trigger taps it there (seen from the eye, so
     // where the finger shows on the picture).
-    if cockpit_view && !menu.open && !screens.is_empty() {
+    let pcd = roles.iter().any(|r| *r == super::displays::CanvasRole::Pcd);
+    if cockpit_view && !menu.open && (!screens.is_empty() || pcd) {
         for (h, hand) in hands.hands.iter_mut().enumerate() {
             if !hand.active || hand.touching || !hand.trigger_pulled() {
                 continue;
@@ -681,6 +695,13 @@ pub(super) fn interact(
                 clicks.write(ScreenClick { screen: screen.0, uv });
                 drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
                 dragging.0 = Some((e, Some(h), uv));
+            } else if let Some(Pointed::Tip(e)) = picked
+                && is_pcd(e)
+                && let Some((t, uv)) = picker.uv_at(e, ray)
+                && t > reach - SCREEN_TAP
+            {
+                hand.haptic = hand.haptic.max(0.4);
+                pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
             }
         }
     }

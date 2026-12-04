@@ -315,6 +315,11 @@ aircraft-f15e =
         Avion de vânătoare-bombardament cu rol dublu, pilot și ofițer de sisteme de armament
         Mach 2,3, tun M61, radar de urmărire a terenului
         Bombe în rânduri pe rezervoarele conformale, containere LANTIRN
+aircraft-f35c =
+    .facts =
+        Avion de vânătoare multirol stealth îmbarcat
+        Mach 1,6, 7,5 g, cockpit panoramic cu ecran tactil
+        Compartimente interne de armament, piloni sub aripi pentru încărcături grele
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături

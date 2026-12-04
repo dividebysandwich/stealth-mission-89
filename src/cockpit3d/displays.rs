@@ -101,6 +101,8 @@ pub(super) enum CanvasRole {
     Ecmd,
     /// An air defence console's screens (`station` draws them).
     Console(ConsoleScreen),
+    /// The F-35C's panoramic cockpit display (`f35::pcd`).
+    Pcd,
 }
 
 /// The screens of an air defence console (and the drone command center's).
@@ -352,6 +354,7 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::Oh58
         | PanelStyle::Ch47
         | PanelStyle::F22
+        | PanelStyle::F35c
         | PanelStyle::C5
         | PanelStyle::C130
         | PanelStyle::Ah64
@@ -423,6 +426,15 @@ pub(super) fn screen(
         }
         CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth => {
             (Canvas::scaled(CLASSIC.0, CLASSIC.1, crate::mfd::CLASSIC_SCALE), false)
+        }
+        CanvasRole::Pcd => {
+            use crate::f35::pcd::{SCALE, UNITS};
+            let canvas = if layout.pcd.is_some() {
+                Canvas::scaled(UNITS.0, UNITS.1, SCALE)
+            } else {
+                Canvas::new(8, 8)
+            };
+            (canvas, false)
         }
         CanvasRole::Adi | CanvasRole::Rwr | CanvasRole::Hsi | CanvasRole::Tfr => {
             let r = match role {
@@ -756,6 +768,11 @@ pub(super) fn update_displays(
     palette: Option<Res<crate::palette::Palette>>,
     manning: Option<Res<crate::station::Manning>>,
     share: Res<super::NightShare>,
+    (pcd, mut touch_map, mut pod_page): (
+        Res<crate::f35::pcd::PcdState>,
+        ResMut<crate::f35::pcd::TouchMap>,
+        Local<Option<Rect>>,
+    ),
     mut frame: Local<u32>,
 ) {
     // Instrument lighting: with continuous time of day the unlit green lamps and buttons glow
@@ -837,6 +854,7 @@ pub(super) fn update_displays(
         CanvasRole::Ddd,
         CanvasRole::Tid,
         CanvasRole::Ecmd,
+        CanvasRole::Pcd,
     ] {
         if alternate && half(role).is_some_and(|h| h != *frame % 2) {
             continue;
@@ -891,11 +909,44 @@ pub(super) fn update_displays(
                     crate::strike_eagle::mpd::dump_png(tex, palette, side);
                 }
             }
+            CanvasRole::Pcd => {
+                use crate::f35::pcd;
+                let m = &d.mfd;
+                let ac = m.aircraft.single().ok().map(|(a, _)| a);
+                let bingo = m.constants.as_deref().map_or(3000.0, |k| k.bingo);
+                let alerts = crate::mpd::alerts(&m.warnings, ac, &m.cm, bingo);
+                let bar = pcd::Bar {
+                    autopilot: ac.is_some_and(|a| a.autopilot()),
+                    cautions: alerts.iter().filter(|e| e.0 != crate::mpd::Level::Advisory).count(),
+                    warning: alerts.iter().any(|e| e.0 == crate::mpd::Level::Warning),
+                };
+                let now = m.time.elapsed_secs();
+                pcd::draw(&mut tex.canvas, m, &pcd, &bar, &art, &fonts, &mut touch_map, now);
+                // The pod's picture through the portal showing it; the radar's ground map
+                // under the portals' symbols.
+                // (See-through only on the pod's page: elsewhere the ground map's picture.)
+                tex.transparent = pcd::SIDES
+                    .iter()
+                    .any(|&s| pcd.portal_of(s).is_some() && m.camera_see_through(s));
+                let size = (tex.canvas.pw(), tex.canvas.ph()) == pcd::TEXELS;
+                let area = pcd::pod_area(&pcd, &m.state).filter(|_| tex.transparent && size);
+                if *pod_page != area || (area.is_some() && tex.mask.is_none()) {
+                    *pod_page = area;
+                    tex.mask = area.map(pcd::see_through);
+                }
+                tex.backdrop = pcd::backdrop(m, &pcd, tex.backdrop.take());
+                if let Some(palette) = m.palette.as_deref() {
+                    pcd::dump_png(tex, palette);
+                }
+            }
             CanvasRole::Adi => {
                 let style = settings.cockpit().0;
                 d.panel.draw_adi(&mut tex.canvas, style);
                 // A ball (not a standby flight display's screen) is lit like the dials.
-                let ball = !matches!(style, PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130);
+                let ball = !matches!(
+                    style,
+                    PanelStyle::F22 | PanelStyle::F35c | PanelStyle::C5 | PanelStyle::C130
+                );
                 let mono = mono.filter(|_| ball);
                 tex.set_ramp(mono.map(|m| m.1));
                 if let Some((table, ..)) = &mono {

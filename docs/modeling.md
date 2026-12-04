@@ -504,7 +504,10 @@ A textured download is converted the same way. The Mi-8 (`tools/models/mi8_sourc
 a 7,300 triangle Sketchfab model) gives each face the paint its texture shows there, makes
 the painted round windows and stars faces of their own, gives open sheets back faces, splits
 off the rotors, decimates the far levels and writes `assets-src/blend/mi8.blend`; `mi8.py`
-maps its paints and adds the lights. A third-party model also gets a row in
+maps its paints and adds the lights. The F-35C (`tools/models/f35_source.py`, a 41,000
+triangle Sketchfab model) is painted from its texture the same way; its 14,000 triangle
+landing gear becomes plain wheels and one convex hull per part (about 2,100 triangles), and
+`aircraft.py`'s `f35c()` adds the weapon bays, the nozzle's glow and the flame. A third-party model also gets a row in
 `assets/LICENSE.md` and a credit in the README's and the manual's acknowledgements.
 
 ---

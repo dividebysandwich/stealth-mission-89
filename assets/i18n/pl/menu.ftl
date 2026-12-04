@@ -315,6 +315,11 @@ aircraft-f15e =
         Dwurolowy myśliwiec uderzeniowy, pilot i oficer systemów uzbrojenia
         Mach 2,3, działko M61, radar śledzenia rzeźby terenu
         Bomby w rzędach na zbiornikach konforemnych, zasobniki LANTIRN
+aircraft-f35c =
+    .facts =
+        Pokładowy wielozadaniowy myśliwiec stealth
+        Mach 1,6, 7,5 g, panoramiczny dotykowy kokpit
+        Wewnętrzne komory uzbrojenia, pylony podskrzydłowe na ciężkie ładunki
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

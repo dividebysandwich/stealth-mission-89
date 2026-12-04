@@ -315,6 +315,11 @@ aircraft-f15e =
         Jachtbommenwerper met dubbele rol, piloot en wapensysteemofficier
         Mach 2,3, M61-kanon, terreinvolgradar
         Bommen in rijen op de conformale tanks, LANTIRN-pods
+aircraft-f35c =
+    .facts =
+        Stealth-multirole-jager voor vliegdekschepen
+        Mach 1,6, 7,5 g, panoramische touchscreen-cockpit
+        Interne wapenruimen, vleugelpylons voor zware lasten
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

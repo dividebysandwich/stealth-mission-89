@@ -315,6 +315,11 @@ aircraft-f15e =
         Dvejopos paskirties smogiamasis naikintuvas, pilotas ir ginklų sistemų karininkas
         Machas 2,3, M61 patranka, reljefo sekimo radaras
         Bombos eilėmis ant konforminių bakų, „LANTIRN“ konteineriai
+aircraft-f35c =
+    .facts =
+        Lėktuvnešio nematomas daugiafunkcis naikintuvas
+        Machas 1,6, 7,5 g, panoraminė jutiklinė kabina
+        Vidiniai ginklų skyriai, sparnų pilonai sunkiems kroviniams
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

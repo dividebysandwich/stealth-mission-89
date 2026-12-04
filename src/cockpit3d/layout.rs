@@ -130,6 +130,10 @@ pub enum PanelStyle {
     /// right MFDs), the standby instruments under them, his up-front control low on the right
     /// (`f15e_wso_layout`); a stick and throttles, his hand controllers on the consoles.
     F15eWso,
+    /// The F-35C Lightning II's: the panoramic cockpit display (one touchscreen across the
+    /// panel, its portals, `crate::f35`), the square standby flight display under it in
+    /// the centre column, no HUD (the helmet draws its symbols), a side stick (`f35c_layout`).
+    F35c,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -157,7 +161,7 @@ impl PanelStyle {
             // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
             | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
-            | F15eWso => NightLight::NvisGreen,
+            | F15eWso | F35c => NightLight::NvisGreen,
         }
     }
 }
@@ -465,6 +469,8 @@ pub struct PanelLayout {
     pub a6: Option<A6Screens>,
     /// The F-14's displays (`f14_layout`).
     pub f14: Option<F14Screens>,
+    /// The F-35C's panoramic cockpit display (`crate::f35`).
+    pub pcd: Option<PxRect>,
 }
 
 /// The F-14's displays: the pilot's vertical display indicator (VDI, a square tube) and his
@@ -643,7 +649,8 @@ impl PanelStyle {
             | PanelStyle::Mh60r
             | PanelStyle::Fa18e
             | PanelStyle::TornadoWso
-            | PanelStyle::F15eWso => 4,
+            | PanelStyle::F15eWso
+            | PanelStyle::F35c => 4,
             PanelStyle::Modern
             | PanelStyle::Ah64Cpg
             | PanelStyle::Ea18gEwo
@@ -693,6 +700,7 @@ impl PanelLayout {
             PanelStyle::F4eWso => Self::f4e_wso(),
             PanelStyle::F15e => Self::f15e(),
             PanelStyle::F15eWso => Self::f15e_wso(),
+            PanelStyle::F35c => Self::f35c(),
         }
     }
 
@@ -903,6 +911,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1112,6 +1121,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1293,6 +1303,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1373,6 +1384,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1453,6 +1465,7 @@ impl PanelLayout {
             rmpd: Some(rect(-685.0, -95.0, 130.0, 182.0)),
             a6: None,
             f14: None,
+            pcd: None,
             // Centred over the engine gauges (x -370..-278), its top level with the attitude
             // indicator's and the warning lights', 8 mm above them as they are apart.
             rwr: Some(rect(-360.0, -125.0, 72.0, 72.0)),
@@ -1779,6 +1792,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1892,6 +1906,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2153,6 +2168,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2398,6 +2414,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2585,6 +2602,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2779,6 +2797,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2880,6 +2899,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3085,6 +3105,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3276,6 +3297,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3415,6 +3437,7 @@ impl PanelLayout {
             rmpd: Some(rect(278.0, -44.0, 100.0, 140.0)),
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3558,6 +3581,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3931,6 +3955,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 }

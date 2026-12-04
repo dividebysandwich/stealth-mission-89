@@ -315,6 +315,11 @@ aircraft-f15e =
         Mehrzweck-Jagdbomber, Pilot und Waffensystemoffizier
         Mach 2,3, M61-Bordkanone, Geländefolgeradar
         Bomben in Reihen an den konformen Tanks, LANTIRN-Behälter
+aircraft-f35c =
+    .facts =
+        Trägergestützter Tarnkappen-Mehrzweckjäger
+        Mach 1,6, 7,5 g, Panorama-Touchscreen-Cockpit
+        Interne Waffenschächte, Flügelpylone für schwere Lasten
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

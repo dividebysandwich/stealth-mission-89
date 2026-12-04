@@ -64,6 +64,9 @@ impl Sim {
             self.pl.bay_pending = false;
             self.sound(0x1F, 1);
         }
+        if let Some(s) = c.select {
+            self.select_station(ps, s);
+        }
         if c.next_bay {
             let before = (self.pl.gun_selected, self.pl.cur_bay);
             self.next_weapon(ps);
@@ -310,6 +313,41 @@ impl Sim {
             }
             None => {}
         }
+    }
+
+    /// Selects the weapon on station `s` (its first station, as the next weapon's key does;
+    /// `SELECT_GUN`: the cannon), if it carries one that can be selected; with realistic
+    /// avionics only in its HUD mode, else the message which mode it wants.
+    fn select_station(&mut self, ps: &PlayerState, s: u8) {
+        if self.pl.spectre {
+            return;
+        }
+        if s == SELECT_GUN {
+            if !self.has_gun() {
+                return;
+            }
+            if !self.usable_in_mode(ps, None) {
+                self.msg(text!("sim-select-aa-ag"));
+                return;
+            }
+            self.pl.gun_selected = true;
+            self.pl.gun_pod = false;
+            return;
+        }
+        let Some(&(w, n)) = self.pl.bays.get(s as usize) else { return };
+        if w < 0 || n <= 0 || self.gun_pod(w) || w == crate::jamming::ALQ99_WEAPON {
+            return;
+        }
+        let first = self.pl.bays.iter().position(|b| b.0 == w).unwrap_or(s as usize);
+        if !self.usable_in_mode(ps, Some(first)) {
+            self.msg(match self.store_mode(w) {
+                Some(HudMode::Air) => text!("sim-select-aa"),
+                _ => text!("sim-select-ag"),
+            });
+            return;
+        }
+        self.pl.cur_bay = first;
+        self.pl.gun_selected = false;
     }
 
     /// The selected weapon (-1 none or the cannon) and its rounds on all stations.

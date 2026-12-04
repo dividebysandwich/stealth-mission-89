@@ -315,6 +315,11 @@ aircraft-f15e =
         Caccia d'attacco a doppio ruolo, pilota e ufficiale sistemi d'arma
         Mach 2,3, cannone M61, radar per il volo radente
         Bombe in file sui serbatoi conformi, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Caccia multiruolo stealth imbarcato
+        Mach 1,6, 7,5 g, cabina panoramica touchscreen
+        Stive armi interne, piloni alari per carichi pesanti
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati

@@ -315,6 +315,11 @@ aircraft-f15e =
         Trodaire stailce déróil, píolóta agus oifigeach córas arm
         Mach 2.3, gunna M61, radar leanúna tír-raoin
         Buamaí i sraitheanna ar a umair chomhfhoirmeacha, podanna LANTIRN
+aircraft-f35c =
+    .facts =
+        Trodaire il-róil stealth ó na hiompróirí
+        Mach 1.6, 7.5 g, cockpit lánléargais le scáileán tadhaill
+        Bánna inmheánacha arm, pylons sciatháin d'ualaí troma
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh
