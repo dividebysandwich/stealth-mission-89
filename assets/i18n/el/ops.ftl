@@ -79,7 +79,6 @@ ops-rule-damage = ρεαλιστικές ζημιές
 ops-rule-guidance = ρεαλιστική καθοδήγηση
 ops-rule-no-crashes = χωρίς συντριβές
 ops-rule-time = συνεχής χρόνος
-ops-rule-weapons = ρεαλιστικά όπλα F-117A
 ops-rule-friendly-fire = φίλια πυρά
 ops-rule-airframe-losses = οι απώλειες κοστίζουν πόρους
 ops-rule-no-ai-missions = χωρίς φιλικές αποστολές ΤΝ

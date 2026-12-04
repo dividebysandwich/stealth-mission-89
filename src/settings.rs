@@ -73,9 +73,6 @@ pub struct Settings {
     /// `--sun-moon`: without continuous time of day, the sky still shows the sun by day and the
     /// moon and stars by night (sky.rs).
     pub sun_moon: bool,
-    /// `--classic-cockpit`: the classic instrument panel layout and 77x60 displays instead
-    /// of the modern panel with high-resolution displays and bezel buttons.
-    pub classic_cockpit: bool,
     /// `--classic-avionics`: the classic MFD pages (MAP/TAC left, camera/WAY/WPN/ORD right)
     /// instead of the modern formats (HSD, HARM, targeting pod, MAP, SMS on either MFD).
     pub classic_avionics: bool,
@@ -363,11 +360,11 @@ struct DeskView {
 }
 
 impl Settings {
-    /// The cockpit flown: the classic cockpit only where the aircraft has one.
+    /// The cockpit flown: the aircraft's, or the gunner's seat.
     pub fn cockpit(&self) -> (crate::cockpit3d::layout::PanelStyle, &'static str) {
         match self.gunner_seat() {
             Some(g) => (g.style, g.model),
-            None => self.aircraft.spec().cockpit(self.classic_cockpit),
+            None => self.aircraft.spec().cockpit,
         }
     }
 
@@ -436,7 +433,6 @@ impl Settings {
     /// small combiner likewise (`AircraftSpec::hud_scale` is the symbols' size from there).
     fn desk_view(&self) -> DeskView {
         use crate::aircraft::AircraftKind;
-        use crate::cockpit3d::layout::PanelStyle;
         if self.vr || self.asw_console {
             return DeskView::default();
         }
@@ -451,7 +447,7 @@ impl Settings {
             AircraftKind::F4E => F4E_DESK_VIEW,
             AircraftKind::F15E if self.gunner_seat().is_some() => F15E_WSO_DESK_VIEW,
             AircraftKind::F15E => F15E_DESK_VIEW,
-            AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
+            AircraftKind::F117 => F117_DESK_VIEW,
             _ => DeskView::default(),
         }
     }
@@ -508,7 +504,6 @@ impl Settings {
                 .map_or(1.0, render_scale),
             continuous_time: has("--continuous-time"),
             sun_moon: has("--sun-moon"),
-            classic_cockpit: has("--classic-cockpit"),
             classic_hud: has("--classic-hud"),
             classic_avionics: has("--classic-avionics"),
             classic_flight: has("--classic-flight") || (has("--script") && !has("--modern-flight")),

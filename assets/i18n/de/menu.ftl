@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Tarnkappen-Angriffsflugzeug
         Unterschall, 7 g
-        Modernes und klassisches Cockpit
+        Wie das echte: 2 Schächte, keine Kanone
+aircraft-f117retro =
+    .facts =
+        Die F-117A des klassischen Spiels
+        Klassisches Cockpit, 4 Schächte, Kanone
+        Luft-Luft-Raketen, größere Radarsignatur
 aircraft-f16 =
     .facts =
         Mehrzweckjäger
@@ -402,12 +407,6 @@ menu-start-slider =
         Startzeit
         Nacht von 18:00 bis 06:00
         Bleibt bei NEUE MISSION erhalten
-menu-realistic-weapons = Realistische Bewaffnung
-    .facts =
-        Die Grenzen des echten Flugzeugs
-        2 Waffenschächte statt 4
-        Keine AIM-9- oder AIM-120-Raketen
-        Keine Starts und Landungen auf Flugzeugträgern
 menu-crash-protection = Absturzschutz
     .facts =
         Zieht in Bodennähe automatisch hoch (Fahrwerk eingefahren)

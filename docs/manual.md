@@ -192,7 +192,7 @@ mouse on an option for a short description.
 |---|---|
 | **Mission** | *Era*: the theater's own, or the **Vietnam era** (1960-1975), the **Cold War** (1976-1999) or **today** (2000-2030): only the theaters fought in that era are listed, the enemy flies and fields that era's aircraft and air defences, and you choose from the aircraft and stores of the time unless you tick *Any aircraft* (chapter 12.13). *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). |
 | **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Clouds block optical seekers and eyes on both sides; radar sees through them. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
-| **Vehicle** | The aircraft of chapter 3. *Realistic weapons* (F-117A only): two bays, no gun, no AIM-9 or AIM-120, no carrier operations. |
+| **Vehicle** | The aircraft of chapter 3. The **F-117A** flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120, no carrier operations); the **Retro F-117** is the classic game's, in the classic cockpit with four bays, the gun and air-to-air missiles. |
 | **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. |
 
 | Button | Function |
@@ -215,7 +215,7 @@ stay as they are.
 
 | Tab | Settings |
 |---|---|
-| **Game** | *Cockpit*, *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern. This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* and their size (multiplayer). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
+| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* and their size (multiplayer). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
@@ -366,7 +366,7 @@ enemy shoots at you, but hits do you no harm, and **Alt R** reloads your weapons
 - *Theater*: **Central Europe**. *Situation*: **Cold War**. *Opponents*: **Green**.
 - *Mission*: **Strike training**.
 - *Weather*: **Clear**. *Start time*: **22:00**: the F-117A is a creature of the night.
-- *Vehicle*: **F-117A**, *Realistic weapons* off.
+- *Vehicle*: **F-117A**.
 
 Read the briefing under the mission summary: the primary target, the secondary, and the base you land at.
 Press **PLAN ROUTE** to see the route over the map with the radars' reach in orange (chapter 8.2), then
@@ -529,22 +529,25 @@ to bleed off an incoming missile's energy.
 around: an attack aircraft radars only see at short range, provided its bay doors stay shut.
 It is subsonic (about 560 kt at sea level, drag rising steeply above Mach 0.85), has no afterburner, 
 pulls 7 g and stalls at about 120 kt clean. It has no radar warning scope; instead the fictional EGR/EAR 
-**radar bar graph** shows how close each radar sweep came to finding you (chapter 7.2). In the campaign
-its faceted shape returns only about five eighths of the usual signal to every radar, ground and
-airborne, so it can slip deep into enemy country low and with its bays shut. Open the bays or climb and
-it shows up again; pulse and Doppler radars still see it at their best aspects (chapter 7.4).
+**radar bar graph** shows how close each radar sweep came to finding you (chapter 7.2). Its faceted
+shape returns only half the usual signal to every radar, ground and airborne, so it can slip deep into
+enemy country with its bays shut. Open the bays and it shows up again.
 
-**Weapons.** Two internal bays, with *Realistic weapons* on, or four (the two wing bays are marked
-*Not on the real aircraft*). Each bay takes one kind of store, several of the smaller ones: up to four
-Sidewinders, three AMRAAMs, two Mavericks, two Paveways, three Mk 82s, one HARM or Harpoon and so
-on (the LOADOUT page shows the count). The bays open with **BAY** (8); nothing leaves a closed bay,
-and an open one adds 24 to your EMV. The F-117A has the 20 mm gun (510 rounds) in the game's own
-version only: with *Realistic weapons* there is no gun, no AIM-9 and AIM-120, and no carrier
-operations.
+**Weapons.** Two internal bays, as on the real aircraft. Each bay takes one kind of store, several of
+the smaller ones: two Mavericks, two Paveways, three Mk 82s, one HARM or Harpoon and so on (the
+LOADOUT page shows the count). The bays open with **BAY** (8); nothing leaves a closed bay, and an open
+one adds 24 to your EMV. Like the real F-117A it has no gun and no AIM-9 or AIM-120, and it flies no
+carrier operations.
 
 **Cockpit.** A modern panel laid out roughly like the real aircraft's, with a large centre display between
-two MFDs and the third MFD on the HSI (chapter 4.11), or the DOS era classic panel (OPTIONS > GAME >
-*Cockpit*).
+two MFDs and the third MFD on the HSI (chapter 4.11).
+
+**Retro F-117.** The F-117A as the classic game had it, a separate aircraft in the list: the DOS era
+classic panel (chapter 4), four bays (the two wing bays are marked *Not on the real aircraft*) that also
+take up to four Sidewinders or three AMRAAMs, the 20 mm gun (510 rounds), and carrier operations. It
+pays for them with a larger radar return: the classic one in single missions, and in the campaign
+about five eighths of it, which climbing or the pulse and Doppler radars' best aspects bring back
+(chapter 7.4).
 
 **Best for.** Reconnaissance, strike, interdiction, anti-ship and SEAD deep in enemy country; CAS if
 nothing better is free. Fly it low, slow and at night, and the enemy will rarely know you were there.
@@ -1851,7 +1854,7 @@ you simply look around, and press the cockpit's buttons with a fingertip. The ri
 menu button opens the in-flight menu (and backs out of it like Esc); the left one recentres the
 view.
 
-For comparison, the **classic cockpit** (menu: *Cockpit: Classic*) uses a DOS era panel with
+For comparison, the **classic cockpit** of the Retro F-117 uses a DOS era panel with
 the 77×60-pixel displays and lit lamps instead of labelled bezel buttons:
 
 ![Classic cockpit](images/cockpit_classic.png)
@@ -2043,7 +2046,7 @@ back a page; on the first page they close the menu.
 
 | Page | Entries |
 |---|---|
-| Game | *Cockpit* (F-117A only), *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
+| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
 | Graphics | *Shaders*, *Shadows*, *Point lights*, *Time of day*, *Anti-aliasing*, *Sun and moon* (with the classic time of day), *Auto scenery detail* (in VR), *Scenery distance* and *City-light distance* (7–30 km, left / right or the < > arrows). |
 | Effects | The effect switches of OPTIONS > GRAPHICS: shake, flashes, barrage, night lighting, NVG, snow, mist, cloud shadows, sunbeams, vapour, night sky; VGA colours, scanlines and pixelize. |
 | Display | *Fullscreen*, *Vertical sync* and *Frame rate limit* (desktop, not in VR). |
@@ -2285,7 +2288,7 @@ weapons page. The HUD shows the mode at the bottom left (in AG mode).
 
 **Gun:** select it with **WPN** (Space) after the last weapon, or fire it with Backspace
 whatever is selected. Hold the trigger (Enter, gamepad A, VR: right trigger) with the target in
-the gun pipper (chapter 6.3). The real F-117A has no gun: with *Realistic weapons* there is none.
+the gun pipper (chapter 6.3). The real F-117A has no gun: only the Retro F-117 has one.
 
 **Weapon view:** Shift F4 follows your newest missile or bomb in flight from behind (above a
 falling bomb); pressed again it switches to your next weapon in flight. After the impact the camera
@@ -2583,10 +2586,10 @@ farther head-on.
 | Hydra 70 rockets | Vehicles, troops, soft targets | 1-5 km, by the rocket reticle | Hover to a shallow dive | AH-64D, AH-1Z (19-tube pods on the wing pylons), OH-58D, A-10C, AV-8B (7-tube pods) |
 | APKWS rockets | Vehicles (laser) | Up to 6 km with the pod on the target | Hover to a shallow dive | As the Hydra 70 |
 | IR/optical camera | Recon target | Photos from 2-8 km | Any | F-117A, F-16C, Tornado, A-10C, AV-8B (centreline) |
-| 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the real F-117A and the UH-60, OH-58D and CH-47 (510 rounds) |
+| 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the F-117A (the Retro F-117 has it) and the UH-60, OH-58D and CH-47 (510 rounds) |
 | M3P .50 cal pod | Air and ground | Up to 2 km (ground: 4 km) | Any | OH-58D (500 rounds per pod, along the nose) |
 
-\* Not with *Realistic weapons*. Which station of each aircraft takes which store is in chapter 3; the
+\* Not on the F-117A (the Retro F-117 carries them). Which station of each aircraft takes which store is in chapter 3; the
 LOADOUT page greys out what a station can't carry.
 
 ## 6.3 Air-to-air: Sidewinder, AMRAAM, Stinger and the gun
@@ -3854,7 +3857,7 @@ Russian Geran drones are on their way to a friendly city, or one time in four to
 (South Ukraine, Loviisa or Ignalina). They start already in
 the air from the two nearest launch sites; the first arrives 9-12 minutes after you start, the others 30-75
 seconds apart. You take off from the nearest airfield with air-to-air missiles, the gun and two Paveways
-(with *Realistic weapons*: the Paveways and extra fuel).
+(the F-117A: the Paveways and extra fuel; the Retro F-117 carries the missiles).
 
 | | Drone | In the game |
 |---|---|---|
@@ -4081,13 +4084,11 @@ when you play alone.
 ## 11.4 Who decides what
 
 The server decides how the war is fought, for everybody: realistic damage, realistic guidance, no
-crashes, time of day (moonlit nights shorten the enemy's visual range), realistic F-117A
-weapons, friendly fire, whether losses cost resources, whether the friendly AI flies missions, and of course the campaign's own options. The weather is the same for
-everybody: the same clouds in the same places, and the same lightning strikes. Each player keeps their own cockpit (classic or
-modern), flight model, avionics, HUD, shaders, shadows and lights, and picks their aircraft for each sortie on the briefing's LOADOUT page.
-In an F-117A, the LOADOUT page's *Realistic F-117A loadout* switch flies that sortie as the real
-aircraft (two bays, no gun, no AIM-9 or AIM-120); under the server's realistic F-117A weapons it is
-always on.
+crashes, time of day (moonlit nights shorten the enemy's visual range), friendly fire, whether losses cost resources, whether the friendly AI flies missions, and of course the campaign's own options. The weather is the same for
+everybody: the same clouds in the same places, and the same lightning strikes. Each player keeps their own flight model, avionics, HUD, shaders, shadows and lights, and picks their aircraft for each sortie in the briefing.
+The F-117A flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120); the Retro F-117 is the
+same airframe from the base's F-117As, flown as the classic game's (four bays, gun, air-to-air
+missiles, classic cockpit).
 
 ## 11.5 On the Ops screen
 
@@ -4160,7 +4161,7 @@ stealth-mission-89 --dedicated --theater ukraine --name "Friday night ops" --por
 | `--sky-ratio <x>` | The sky runs x times faster than real time (default 24: a day per hour). |
 | `--clear-sky` | A new campaign without weather (else it changes once or twice a day). |
 | `--classic-damage`, `--classic-guidance`, `--classic-time` | Classic damage, guidance and a fixed time of day instead of the default realistic damage, realistic guidance and moving sun and moon. |
-| `--no-crashes`, `--realistic-weapons`, `--friendly-fire` | The other rules. |
+| `--no-crashes`, `--friendly-fire` | The other rules. |
 | `--airframe-losses` | A new campaign where a player's lost aircraft comes out of your side's AI fighters or helicopters. |
 | `--no-crew-scaling` | The enemy's tempo stays the same however many players are connected (11.5). |
 | `--classic-terrain` | The classic flat ground instead of the default rolling hills and highlands; the players see and fly the server's terrain. |
@@ -4434,7 +4435,7 @@ models further out than other objects. Every ship shows on the HSD, where the cu
 | <img src="images/units/ship_cargo.png" width="200"> | **Cargo ship** | Freighter. NC; merchant ships also appear in CU, ME, DS and KO. |
 | <img src="images/units/ship_trawler.png" width="200"> | **Trawler** | Intelligence trawler. CU. |
 | <img src="images/units/ship_fishing.png" width="200"> | **Armed fishing boat** | KO. |
-| <img src="images/units/ship_carrier.png" width="200"> | **Aircraft carrier** | US carriers (USS America, Nimitz, Kennedy, ...). Friendly; takeoff and landing base in carrier missions (not with *Realistic weapons*). |
+| <img src="images/units/ship_carrier.png" width="200"> | **Aircraft carrier** | US carriers (USS America, Nimitz, Kennedy, ...). Friendly; takeoff and landing base in carrier missions (not for the F-117A; the Retro F-117 flies them). |
 
 Only the missile boats and patrol boats carry air defences. The other ships have no air defences in
 the game.

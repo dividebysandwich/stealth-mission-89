@@ -991,7 +991,6 @@ pub struct CampaignRules {
     pub realistic_guidance: bool,
     pub no_crashes: bool,
     pub continuous_time: bool,
-    pub realistic_weapons: bool,
     #[serde(default)]
     pub friendly_fire: bool,
     #[serde(default)]

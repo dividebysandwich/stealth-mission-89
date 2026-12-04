@@ -215,10 +215,9 @@ pub fn from_args(app: &mut App) {
         .and_then(MissionKind::from_id)
         .unwrap_or(MissionKind::Strike);
     let opponents = get("--opponents").and_then(|s| s.parse().ok()).unwrap_or(1);
-    // Realistic weapons are the F-117A's limits.
+    // The real F-117A's limits (not the Retro F-117's).
     let aircraft = get("--aircraft").and_then(|s| crate::aircraft::AircraftKind::parse(&s));
-    let f16 = aircraft.is_some_and(|k| k != crate::aircraft::AircraftKind::F117);
-    let lockheed = args.iter().any(|a| a == "--lockheed") && !f16;
+    let lockheed = aircraft.unwrap_or_default().lockheed();
     let weather = crate::settings::weather_arg(&args);
     let cloud_cover = crate::settings::cover_arg(&args);
     let data = MissionData::load().expect("mission data");

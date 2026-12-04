@@ -11,10 +11,6 @@ options-footer = Shranjeno za naslednje lete; stikala realizma se izberejo ob vs
 
 options-section-language = Jezik
 options-section-classic-modern = Klasično / Sodobno
-options-cockpit = Kabina
-    .facts =
-        Sodobno: zasloni visoke ločljivosti z gumbi ob okvirju
-        Klasično: razporeditev instrumentne plošče iz dobe DOS in zasloni 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Sodobno: zeleni HUD visoke ločljivosti v slogu F-16 z načini NAV, AA in AG

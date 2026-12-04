@@ -79,7 +79,6 @@ ops-rule-damage = realistiska skador
 ops-rule-guidance = realistisk målsökning
 ops-rule-no-crashes = inga haverier
 ops-rule-time = kontinuerlig tid
-ops-rule-weapons = realistiska F-117A-vapen
 ops-rule-friendly-fire = vådabeskjutning
 ops-rule-airframe-losses = förluster kostar resurser
 ops-rule-no-ai-missions = inga egna AI-uppdrag

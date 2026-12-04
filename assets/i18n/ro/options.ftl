@@ -11,10 +11,6 @@ options-footer = Salvate pentru zborurile următoare; comutatoarele de realism s
 
 options-section-language = Limba
 options-section-classic-modern = Clasic / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: afișaje de înaltă rezoluție cu butoane pe margine
-        Clasic: dispunerea panoului de instrumente din epoca DOS și afișaje 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: HUD verde de înaltă rezoluție, în stil F-16, cu modurile NAV, AA și AG

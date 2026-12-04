@@ -34,7 +34,6 @@ stealth-mission-89 --dedicated [switches]
   --classic-time         fixed time of day (default: moving sun and moon; moonlight
                          sets the enemy's visual range)
   --no-crashes           collisions bounce, crashes do not end the flight
-  --realistic-weapons    the F-117A as it was: no cannon, two bays
   --friendly-fire        the players' missiles and gunfire damage each other
   --classic-terrain      the classic flat ground (default: rolling hills and highlands)
   --airframe-losses      a player's lost aircraft comes out of the friendly side's fighters or

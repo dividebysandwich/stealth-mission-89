@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Slaptas atakos orlaivis
         Požeminis greitis, 7 g
-        Moderni ir klasikinė kabina
+        Kaip tikras: 2 ginklų skyriai, be patrankos
+aircraft-f117retro =
+    .facts =
+        Klasikinio žaidimo F-117A
+        Klasikinė kabina, 4 ginklų skyriai, patranka
+        Oras-oras raketos, didesnis radaro atspindys
 aircraft-f16 =
     .facts =
         Daugiafunkcis naikintuvas
@@ -402,12 +407,6 @@ menu-start-slider =
         Pakilimo laikas
         Naktis nuo 18:00 iki 06:00
         Išlaikomas paspaudus NAUJA MISIJA
-menu-realistic-weapons = Realistiški ginklai
-    .facts =
-        Tikro orlaivio apribojimai
-        2 ginklų skyriai vietoj 4
-        Be AIM-9 ar AIM-120 raketų
-        Be pakilimų nuo lėktuvnešio ir nusileidimų ant jo
 menu-crash-protection = Apsauga nuo sudužimo
     .facts =
         Prie žemės automatiškai pakyla (važiuoklė įtraukta)

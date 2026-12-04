@@ -37,7 +37,6 @@ fm-auto-detail = DETALHE AUTO DO CENÁRIO
 fm-fullscreen = TELA CHEIA
 fm-vsync = SINCRONIZAÇÃO VERTICAL
 fm-fps-cap = LIMITE DE QUADROS
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIÔNICOS
 fm-auto-trim = TRIM AUTO

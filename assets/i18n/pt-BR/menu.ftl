@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Aeronave de ataque furtiva
         Subsônica, 7 g
-        Cockpit moderno e clássico
+        Como o real: 2 compartimentos, sem canhão
+aircraft-f117retro =
+    .facts =
+        O F-117A do jogo clássico
+        Cockpit clássico, 4 compartimentos, canhão
+        Mísseis ar-ar, assinatura de radar maior
 aircraft-f16 =
     .facts =
         Caça multifunção
@@ -402,12 +407,6 @@ menu-start-slider =
         Hora da decolagem
         Noite das 18:00 às 06:00
         Mantida por NOVA MISSÃO
-menu-realistic-weapons = Armas realistas
-    .facts =
-        Os limites da aeronave real
-        2 compartimentos de armas em vez de 4
-        Sem mísseis AIM-9 ou AIM-120
-        Sem decolagens nem pousos em porta-aviões
 menu-crash-protection = Proteção contra colisão
     .facts =
         Arremete automaticamente perto do solo (trem recolhido)

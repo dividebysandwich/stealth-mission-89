@@ -87,7 +87,6 @@ mp-address-note = Andere spelers nemen deel met het adres van deze computer; ope
 mp-list-public = Op de openbare serverlijst plaatsen (anderen vinden het spel in hun serverlijst)
 mp-rules = Regels voor iedereen
 mp-time-of-day = Tijd van de dag (nachten met maanlicht)
-mp-realistic-weapons = Realistische F-117A-wapens
 mp-friendly-fire = Friendly fire
 mp-airframe-losses = Verliezen kosten middelen
 mp-ai-missions = Eigen AI-missies

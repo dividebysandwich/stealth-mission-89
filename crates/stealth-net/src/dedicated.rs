@@ -61,7 +61,7 @@ impl Config {
     /// From the command line: `--name`, `--port`, `--max-players`, `--theater`, `--era`, `--any-aircraft`, `--roe`,
     /// `--opponents`, `--seed`, `--sky-ratio`, `--start-hour`, `--clear-sky`, `--no-crew-scaling`, `--save <file>` and the rules
     /// `--classic-damage`, `--classic-guidance`, `--classic-time` (realistic damage and guidance
-    /// and continuous time are the default), `--no-crashes`, `--realistic-weapons`,
+    /// and continuous time are the default), `--no-crashes`,
     /// `--friendly-fire`, `--classic-terrain`, `--airframe-losses`, `--no-ai-missions`, and
     /// `--no-rotate`.
     pub fn from_args(args: &[String]) -> Result<Self> {
@@ -109,7 +109,6 @@ impl Config {
                 realistic_guidance: !has("--classic-guidance"),
                 no_crashes: has("--no-crashes"),
                 continuous_time: !has("--classic-time"),
-                realistic_weapons: has("--realistic-weapons"),
                 friendly_fire: has("--friendly-fire"),
                 classic_terrain: has("--classic-terrain"),
                 classic_ai_flight: has("--classic-ai-flight"),

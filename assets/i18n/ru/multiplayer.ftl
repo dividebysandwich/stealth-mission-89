@@ -87,7 +87,6 @@ mp-address-note = Другие игроки подключаются по адр
 mp-list-public = Показывать в общем списке серверов (другие найдут игру в своём списке)
 mp-rules = Правила для всех
 mp-time-of-day = Время суток (лунные ночи)
-mp-realistic-weapons = Реалистичное вооружение F-117A
 mp-friendly-fire = Огонь по своим
 mp-airframe-losses = Потери стоят ресурсов
 mp-ai-missions = Задания союзного ИИ

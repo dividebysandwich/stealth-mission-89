@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Ajruplan stealth tal-attakk
         Subsoniku, 7 g
-        Kokpit modern u klassiku
+        Bħal dak veru: 2 weapon bays, bla kanun
+aircraft-f117retro =
+    .facts =
+        L-F-117A tal-logħba klassika
+        Kokpit klassiku, 4 weapon bays, kanun
+        Missili ajru-ajru, firma tar-radar akbar
 aircraft-f16 =
     .facts =
         Ġellied multirole
@@ -402,12 +407,6 @@ menu-start-slider =
         Ħin tat-tluq
         Lejl minn 18:00 sa 06:00
         Jinżamm minn NEW MISSION
-menu-realistic-weapons = Armi realistiċi
-    .facts =
-        Il-limiti tal-ajruplan veru
-        2 weapon bays minflok 4
-        L-ebda missili AIM-9 jew AIM-120
-        L-ebda tluq jew inżul fuq carrier
 menu-crash-protection = Protezzjoni mill-ħabtiet
     .facts =
         Titla' awtomatikament qrib l-art (gear mgħolli)

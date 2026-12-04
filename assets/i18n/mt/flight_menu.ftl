@@ -37,7 +37,6 @@ fm-auto-detail = DETALL AWTOMATIKU TAX-XENA
 fm-fullscreen = SKRIN SĦIĦ
 fm-vsync = SINKRONIZZAZZJONI VERTIKALI
 fm-fps-cap = LIMITU TAR-RATA TAL-FREJMS
-fm-cockpit = KOKPIT
 fm-hud = HUD
 fm-avionics = AVJONIKA
 fm-auto-trim = TRIM AWTOMATIKU

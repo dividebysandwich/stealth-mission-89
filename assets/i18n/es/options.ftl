@@ -11,10 +11,6 @@ options-footer = Se guarda para los próximos vuelos; los ajustes de realismo se
 
 options-section-language = Idioma
 options-section-classic-modern = Clásico / Moderno
-options-cockpit = Cabina
-    .facts =
-        Moderna: pantallas de alta resolución con botones en el marco
-        Clásica: el panel de instrumentos de la era DOS y sus pantallas de 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderno: HUD de alta resolución en verde estilo F-16, con los modos NAV, AA y AG

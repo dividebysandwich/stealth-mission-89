@@ -1,6 +1,6 @@
 //! Loadout editor (otherwise the mission generator picks the stores): the stores on each
-//! hardpoint, the F-117A's bays (two real ones, two more inside the wings without realistic
-//! weapons), the F-16's nine pylon stations, the A-10's eleven, the AH-1Z's six or the OH-58D's
+//! hardpoint, the F-117A's bays (two real ones, two more inside the wings on the Retro
+//! F-117), the F-16's nine pylon stations, the A-10's eleven, the AH-1Z's six or the OH-58D's
 //! two.
 
 use bevy::prelude::*;
@@ -124,7 +124,7 @@ fn employment(w: usize) -> &'static [&'static str] {
     }
 }
 
-/// Weapon types kept out of the real F-117A's bays (realistic weapons).
+/// Weapon types kept out of the real F-117A's bays (the Retro F-117 carries them).
 pub(crate) const AIR_TO_AIR: [u8; 5] = [0, 1, STINGER, PHOENIX, SPARROW];
 /// Rounds of each weapon a bay holds.
 const BAY_QTY: [u8; 40] = [
@@ -2220,11 +2220,11 @@ fn insertion(m: &Mission) -> bool {
     m.primary.type_name == "INSERTION"
 }
 
-/// The hardpoints of an aircraft (`realistic`: the F-117A's real two bays).
-pub fn layout(aircraft: AircraftKind, realistic: bool) -> &'static Layout {
+/// The hardpoints of an aircraft (the F-117A's real two bays, the Retro F-117's four).
+pub fn layout(aircraft: AircraftKind) -> &'static Layout {
     match aircraft {
-        AircraftKind::F117 if realistic => &F117_REAL_LAYOUT,
-        AircraftKind::F117 => &F117_FANTASY_LAYOUT,
+        AircraftKind::F117 => &F117_REAL_LAYOUT,
+        AircraftKind::F117Retro => &F117_FANTASY_LAYOUT,
         AircraftKind::F16 => &F16_LAYOUT,
         AircraftKind::Tornado => &TORNADO_LAYOUT,
         AircraftKind::A10 => &A10_LAYOUT,
@@ -2309,7 +2309,6 @@ pub struct PlannedLoadout {
     /// The mission it belongs to (`PlannedRoute::key`).
     pub mission: (String, u8, u32),
     pub aircraft: AircraftKind,
-    pub realistic: bool,
     pub stores: Vec<Option<u8>>,
 }
 
@@ -2327,7 +2326,6 @@ struct Remembered {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct RememberedLoadout {
     aircraft: AircraftKind,
-    realistic: bool,
     kind: stealth_mission::MissionKind,
     stores: Vec<Option<u8>>,
 }
@@ -2342,11 +2340,7 @@ impl Remembered {
     fn stores(&self, lo: &PlannedLoadout, m: &Mission) -> Option<&Vec<Option<u8>>> {
         self.loadouts
             .iter()
-            .find(|r| {
-                r.aircraft == lo.aircraft
-                    && r.realistic == lo.realistic
-                    && r.kind == m.settings.kind
-            })
+            .find(|r| r.aircraft == lo.aircraft && r.kind == m.settings.kind)
             .map(|r| &r.stores)
     }
 
@@ -2357,13 +2351,10 @@ impl Remembered {
         if needs_equipment(m) {
             return;
         }
-        self.loadouts.retain(|r| {
-            !(r.aircraft == lo.aircraft && r.realistic == lo.realistic && r.kind == m.settings.kind)
-        });
+        self.loadouts.retain(|r| !(r.aircraft == lo.aircraft && r.kind == m.settings.kind));
         if lo.stores != PlannedLoadout::of(m, lo.aircraft).stores {
             self.loadouts.push(RememberedLoadout {
                 aircraft: lo.aircraft,
-                realistic: lo.realistic,
                 kind: m.settings.kind,
                 stores: lo.stores.clone(),
             });
@@ -2377,12 +2368,11 @@ impl PlannedLoadout {
     /// wingtips or rails; the AH-1Z and the AH-64 full, the RAH-66 with Hellfires in both bays, the OH-58D
     /// with Hellfires on the left and a gun pod on the right.
     pub fn of(m: &Mission, aircraft: AircraftKind) -> Self {
-        let realistic = m.settings.plane == Plane::Lockheed;
-        let lay = layout(aircraft, realistic);
+        let lay = layout(aircraft);
         let briefed = m.loadout.bays.iter().take(m.loadout.usable_bays).map(|b| b.weapon as u8);
         let mut stores = vec![None; lay.hardpoints.len()];
         match aircraft {
-            AircraftKind::F117 => {
+            AircraftKind::F117 | AircraftKind::F117Retro => {
                 for (s, w) in stores.iter_mut().zip(briefed) {
                     *s = Some(w);
                 }
@@ -2609,7 +2599,7 @@ impl PlannedLoadout {
                     .find(|&x| h.loads.contains(&x) && in_era(m, x));
             }
         }
-        Self { mission: crate::mission::PlannedRoute::key(m), aircraft, realistic, stores }
+        Self { mission: crate::mission::PlannedRoute::key(m), aircraft, stores }
     }
 
     /// The stores the player flew last on this aircraft for this kind of mission (`remember`),
@@ -2657,12 +2647,17 @@ impl PlannedLoadout {
     pub fn fits(&self, m: &Mission, aircraft: AircraftKind) -> bool {
         self.mission == crate::mission::PlannedRoute::key(m)
             && self.aircraft == aircraft
-            && self.realistic == (m.settings.plane == Plane::Lockheed)
+            && self.realistic() == (m.settings.plane == Plane::Lockheed)
             && self.stores.len() == self.layout().hardpoints.len()
     }
 
     pub fn layout(&self) -> &'static Layout {
-        layout(self.aircraft, self.realistic)
+        layout(self.aircraft)
+    }
+
+    /// The real F-117A's stores (the mission's Lockheed plane).
+    pub fn realistic(&self) -> bool {
+        self.aircraft.lockheed()
     }
 
     /// Puts `store` on station `i` (and its mirror too with `mirror`), emptying the stations
@@ -3132,7 +3127,7 @@ pub fn editor_large(
 
 /// An aircraft's outline from above, fitted into `rect` (the briefing's aircraft cards).
 pub fn silhouette(p: &egui::Painter, rect: egui::Rect, kind: AircraftKind, colour: egui::Color32) {
-    let lay = layout(kind, false);
+    let lay = layout(kind);
     let s = (rect.width() / (2.0 * lay.half_span + 1.0)).min(rect.height() / (lay.length + 1.0));
     let origin = egui::pos2(rect.center().x, rect.center().y - lay.length * s / 2.0);
     let pts: Vec<egui::Pos2> =
@@ -3401,10 +3396,10 @@ mod tests {
 
     #[test]
     fn the_f117_flies_the_briefed_bays() {
-        for realistic in [false, true] {
-            let m = mission(7, realistic);
-            let lo = PlannedLoadout::of(&m, AircraftKind::F117);
-            assert!(lo.fits(&m, AircraftKind::F117));
+        for kind in [AircraftKind::F117Retro, AircraftKind::F117] {
+            let m = mission(7, kind.lockheed());
+            let lo = PlannedLoadout::of(&m, kind);
+            assert!(lo.fits(&m, kind));
             let bays: Vec<(i32, i32)> = m
                 .loadout
                 .bays

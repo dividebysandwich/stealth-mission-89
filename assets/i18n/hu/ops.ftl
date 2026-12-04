@@ -79,7 +79,6 @@ ops-rule-damage = valósághű sérülések
 ops-rule-guidance = valósághű irányítás
 ops-rule-no-crashes = nincs lezuhanás
 ops-rule-time = folyamatos idő
-ops-rule-weapons = valósághű F-117A fegyverzet
 ops-rule-friendly-fire = baráti tűz
 ops-rule-airframe-losses = a veszteségek erőforrásba kerülnek
 ops-rule-no-ai-missions = nincsenek baráti MI-küldetések

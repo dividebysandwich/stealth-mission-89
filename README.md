@@ -171,10 +171,9 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--weather random\|clear\|scattered\|broken\|overcast\|storm` | the mission's weather (default: rolled from the seed, odds by theater) |
 | `--cloud-cover <percent>` | coverage of the weather's main cloud layer (default: rolled) |
 | `--modern` | modern rendering touches (smooth gradients and haze, subtle shading, MSAA) |
-| `--aircraft f117\|f16\|uh60\|ah1z\|rah66` | the aircraft to fly: the F-117A (default), the F-16C, which has its own cockpit (with an RWR scope instead of the radar bar graph) and flight model, the UH-60A Black Hawk helicopter (cyclic and collective; the throttle controls move the collective; its missions are insertions: land near the targets), the AH-1Z Viper attack helicopter (a turret gun and Hellfires that follow the targeting pod, AIM-9s; it flies the normal missions), or the RAH-66 Comanche stealth helicopter (Hellfires or Stingers in bays whose doors open as it fires, retractable wheels, nearly invisible to radar when slow or hovering) |
+| `--aircraft f117\|f117retro\|f16\|uh60\|ah1z\|rah66` | the aircraft to fly: the F-117A (default; the real aircraft's 2 bays, no air-to-air missiles, no carrier operations, its small radar return), the Retro F-117 (the classic game's F-117A: the DOS era panel arrangement with 77x60 displays, 4 bays, a cannon and air-to-air missiles, a larger radar return), the F-16C, which has its own cockpit (with an RWR scope instead of the radar bar graph) and flight model, the UH-60A Black Hawk helicopter (cyclic and collective; the throttle controls move the collective; its missions are insertions: land near the targets), the AH-1Z Viper attack helicopter (a turret gun and Hellfires that follow the targeting pod, AIM-9s; it flies the normal missions), or the RAH-66 Comanche stealth helicopter (Hellfires or Stingers in bays whose doors open as it fires, retractable wheels, nearly invisible to radar when slow or hovering) |
 | `--classic-avionics` | DOS era MFD pages instead of the F-16 style formats (HSD, HARM, targeting pod, map, stores on either MFD, with a slewable cursor) |
 | `--classic-hud` | DOS era low-resolution HUD instead of the green F-16 style one |
-| `--classic-cockpit` | DOS era panel arrangement with 77x60 displays, instead of the modern panel (high-resolution map and displays, labelled MFD bezel buttons); F-117A only |
 | `--shadows` / `--local-lights` | sun shadows; local lights (cockpit lamps, explosions, flares, missile motors, runway lights) |
 | `--classic-flight` | DOS era flight model instead of the modern one (aerodynamic model with fly-by-wire: the stick commands pitch and roll rate, released the nose stays where it was left and the settled flight path is held); `--script` runs default to it, `--modern-flight` overrides |
 | `--classic-guidance` | DOS era missile guidance instead of the default realistic guidance (proportional navigation, motors that burn out: the missiles glide on, smoke only while burning; lofted SAM and AIM-120 shots, a Hellfire flying straight for 1 s so it can be lobbed) |
@@ -183,7 +182,6 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--no-crashes` | crash protection: automatic pull-up near the ground with the gear up, ground contact and collisions are not fatal |
 | `--keep-time-accel` | the time acceleration is no longer cut by a detection, a weapon release or being shot down: only the TIME button and Shift-Z / Shift-X change it; also the *Keep time acceleration* option |
 | `--tacview-real-time [--tacview-address <ip[:port]>] [--tacview-password <text>]` | Tacview real-time telemetry: the flight is shown in Tacview (*Record > Real-Time Telemetry*) while it is flown; hosted on 127.0.0.1:42674 by default, `0.0.0.0` lets another computer join |
-| `--lockheed` | realistic weapons: the real aircraft's 2 bays, no air-to-air missiles, no carrier operations |
 | `--head-tracking` | head/eye tracking: infrared, eye, webcam or phone trackers move the cockpit view through a tracking program such as OpenTrack (FreeTrack output on Windows, or UDP to 127.0.0.1 port 4242); Home recentres |
 | `--tracking-tilt` | keep the 2D forward cockpit view tilted down to the panel while a head tracker sends (by default it looks level with the horizon, the option "Level view while tracking") |
 | `--vr` | OpenXR headset (without a runtime it runs on the desktop); the menu and the debrief are a panel in the headset, operated with a controller |
@@ -221,8 +219,8 @@ NDK's `llvm-strip` first for a smaller APK.)
 | Training / resupply / quit | Alt T / Alt R / Alt Q |
 
 The full key list is in [docs/keys.md](docs/keys.md). A gamepad works as stick and throttle as
-well (right stick: rudder). The menu's Classic / Modern switches (shaders, shadows, lighting, cockpit, flight model) and
-its Aircraft options match the options above. Shaders, shadows, lighting, cockpit and HUD can
+well (right stick: rudder). The menu's Classic / Modern switches (shaders, shadows, lighting, flight model) and
+its Aircraft options match the options above. Shaders, shadows, lighting and HUD can
 also be switched in flight (Esc).
 
 ### Editing the cockpits

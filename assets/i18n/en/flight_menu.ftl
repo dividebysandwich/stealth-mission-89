@@ -40,7 +40,6 @@ fm-auto-detail = AUTO SCENERY DETAIL
 fm-fullscreen = FULLSCREEN
 fm-vsync = VERTICAL SYNC
 fm-fps-cap = FRAME RATE LIMIT
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONICS
 fm-auto-trim = AUTO TRIM

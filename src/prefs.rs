@@ -51,7 +51,6 @@ pub struct Prefs {
     pub air_defences: stealth_mission::Amount,
     pub enemy_aircraft: stealth_mission::Amount,
     pub sead: bool,
-    pub lockheed: bool,
     pub friendly_fire: bool,
     pub airframe_losses: bool,
     pub ai_missions: bool,
@@ -93,12 +92,15 @@ pub struct Prefs {
     pub continuous_time: bool,
     #[serde(default)]
     pub sun_moon: bool,
-    pub classic_cockpit: bool,
     pub classic_hud: bool,
     pub classic_avionics: bool,
     pub classic_flight: bool,
     pub vr_cockpit_scale: f32,
     pub aircraft: crate::aircraft::AircraftKind,
+    /// The classic cockpit switch of earlier versions, read once: an F-117A flown in the classic
+    /// cockpit is the Retro F-117 now.
+    #[serde(skip_serializing)]
+    classic_cockpit: bool,
     /// 0, 1: `vr_cockpit_scale` is relative to life size or to one size for every aircraft,
     /// 2: relative to the aircraft's own (`AircraftSpec::vr_scale`).
     #[serde(default)]
@@ -169,7 +171,6 @@ impl Default for Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
-            lockheed: menu.lockheed,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -206,12 +207,12 @@ impl Default for Prefs {
             render_scale: Some(1.0),
             continuous_time: true,
             sun_moon: true,
-            classic_cockpit: false,
             classic_hud: false,
             classic_avionics: false,
             classic_flight: false,
             vr_cockpit_scale: DEFAULT_VR_COCKPIT_SCALE,
             aircraft: Default::default(),
+            classic_cockpit: false,
             vr_scale_version: VR_SCALE_VERSION,
             player_name: menu.player_name,
             server_addr: menu.server_addr,
@@ -270,6 +271,11 @@ impl Prefs {
     /// A VR cockpit size saved before the sizes were the aircraft's own goes back to 100%; the
     /// Steam Frame's effects saved before their own defaults take those up.
     fn migrate(&mut self) {
+        if std::mem::take(&mut self.classic_cockpit)
+            && self.aircraft == crate::aircraft::AircraftKind::F117
+        {
+            self.aircraft = crate::aircraft::AircraftKind::F117Retro;
+        }
         if self.vr_scale_version < VR_SCALE_VERSION {
             self.vr_cockpit_scale = DEFAULT_VR_COCKPIT_SCALE;
             self.vr_scale_version = VR_SCALE_VERSION;
@@ -310,7 +316,6 @@ impl Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
-            lockheed: menu.lockheed,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -345,12 +350,12 @@ impl Prefs {
             render_scale: Some(s.render_scale),
             continuous_time: s.continuous_time,
             sun_moon: s.sun_moon,
-            classic_cockpit: s.classic_cockpit,
             classic_hud: s.classic_hud,
             classic_avionics: s.classic_avionics,
             classic_flight: s.classic_flight,
             vr_cockpit_scale: s.vr_cockpit_scale,
             aircraft: s.aircraft,
+            classic_cockpit: false,
             vr_scale_version: VR_SCALE_VERSION,
             player_name: menu.player_name.clone(),
             server_addr: menu.server_addr.clone(),
@@ -406,7 +411,6 @@ impl Prefs {
         menu.free_flight = self.free_flight;
         (menu.air_defences, menu.enemy_aircraft, menu.sead) =
             (self.air_defences, self.enemy_aircraft, self.sead);
-        menu.lockheed = self.lockheed;
         menu.friendly_fire = self.friendly_fire;
         menu.airframe_losses = self.airframe_losses;
         menu.ai_missions = self.ai_missions;
@@ -454,7 +458,6 @@ impl Prefs {
             self.city_light_distance.clamp(*distances.start(), *distances.end());
         s.continuous_time |= self.continuous_time;
         s.sun_moon |= self.sun_moon;
-        s.classic_cockpit |= self.classic_cockpit;
         s.classic_hud |= self.classic_hud;
         s.classic_avionics |= self.classic_avionics;
         s.classic_flight |= self.classic_flight;
@@ -540,7 +543,6 @@ impl Prefs {
         self.render_scale = Some(s.render_scale);
         self.continuous_time = s.continuous_time;
         self.sun_moon = s.sun_moon;
-        self.classic_cockpit = s.classic_cockpit;
         self.classic_hud = s.classic_hud;
         self.classic_avionics = s.classic_avionics;
         self.classic_flight = s.classic_flight;

@@ -11,10 +11,6 @@ options-footer = Enregistré pour les prochains vols ; les réglages de réalism
 
 options-section-language = Langue
 options-section-classic-modern = Classique / Moderne
-options-cockpit = Cockpit
-    .facts =
-        Moderne : écrans haute résolution avec boutons en bordure
-        Classique : le tableau de bord de l'ère DOS et ses écrans 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderne : HUD haute résolution vert façon F-16, avec les modes NAV, AA et AG

@@ -88,7 +88,6 @@ mp-address-note = Οι άλλοι παίκτες συνδέονται με τη 
 mp-list-public = Εμφάνιση στη δημόσια λίστα servers (οι άλλοι βρίσκουν το παιχνίδι στη λίστα τους)
 mp-rules = Κανόνες για όλους
 mp-time-of-day = Ώρα της ημέρας (νύχτες με φεγγάρι)
-mp-realistic-weapons = Ρεαλιστικά όπλα F-117A
 mp-friendly-fire = Φίλια πυρά
 mp-airframe-losses = Οι απώλειες κοστίζουν πόρους
 mp-ai-missions = Φιλικές αποστολές ΤΝ

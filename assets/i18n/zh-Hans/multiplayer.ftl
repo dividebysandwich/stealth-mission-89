@@ -87,7 +87,6 @@ mp-address-note = 其他玩家使用这台电脑的地址加入；如需通过�
 mp-list-public = 列入公开服务器列表（其他人可在服务器列表中找到此游戏）
 mp-rules = 适用于所有人的规则
 mp-time-of-day = 时间段（有月光的夜晚）
-mp-realistic-weapons = 真实的 F-117A 武器
 mp-friendly-fire = 友军误伤
 mp-airframe-losses = 损失消耗资源
 mp-ai-missions = 友军 AI 任务

@@ -37,7 +37,6 @@ fm-auto-detail = SAMODEJNA PODROBNOST OKOLJA
 fm-fullscreen = CELOZASLONSKI NAČIN
 fm-vsync = NAVPIČNA SINHRONIZACIJA
 fm-fps-cap = OMEJITEV HITROSTI SLIČIC
-fm-cockpit = KABINA
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = SAMODEJNI TRIM

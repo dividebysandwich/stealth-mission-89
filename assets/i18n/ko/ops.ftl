@@ -79,7 +79,6 @@ ops-rule-damage = 사실적인 피해
 ops-rule-guidance = 사실적인 유도
 ops-rule-no-crashes = 추락 없음
 ops-rule-time = 연속 시간
-ops-rule-weapons = 사실적인 F-117A 무장
 ops-rule-friendly-fire = 아군 피해
 ops-rule-airframe-losses = 손실은 자원 소모
 ops-rule-no-ai-missions = 아군 AI 임무 없음

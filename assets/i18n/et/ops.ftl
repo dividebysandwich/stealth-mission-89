@@ -79,7 +79,6 @@ ops-rule-damage = realistlik kahju
 ops-rule-guidance = realistlik juhtimine
 ops-rule-no-crashes = ilma allakukkumisteta
 ops-rule-time = pidev aeg
-ops-rule-weapons = realistlikud F-117A relvad
 ops-rule-friendly-fire = oma tuli
 ops-rule-airframe-losses = kaotused maksavad ressursse
 ops-rule-no-ai-missions = sõbraliku AI missioonideta

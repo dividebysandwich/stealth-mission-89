@@ -11,10 +11,6 @@ options-footer = Saglabāts nākamajiem lidojumiem; reālisma slēdži tiek izv�
 
 options-section-language = Valoda
 options-section-classic-modern = Klasisks / Moderns
-options-cockpit = Kabīne
-    .facts =
-        Moderns: augstas izšķirtspējas displeji ar apmales pogām
-        Klasisks: DOS laikmeta instrumentu paneļa izkārtojums un 77x60 displeji (F-117A)
 options-hud = HUD
     .facts =
         Moderns: augstas izšķirtspējas zaļš F-16 stila HUD ar NAV, AA un AG režīmiem

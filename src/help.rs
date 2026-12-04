@@ -50,13 +50,13 @@ Starting
                                view direction (default 0, -15)
 
 Aircraft and rules
-  --aircraft f117|f16|f22|fa18e|ea18g|f14|a6|f111|tornado|a10|av8b|c5|ac130|uh60|mh60r|ch47|ah1z|ah64|
-             rah66|oh58
-                               the flown aircraft (default f117)
+  --aircraft f117|f117retro|f16|f22|fa18e|ea18g|f14|a6|f111|f4e|f15e|tornado|a10|av8b|c5|ac130|
+             uh60|mh60r|ch47|ah1z|ah64|rah66|oh58
+                               the flown aircraft (default f117: the real F-117A's 2 bays, no
+                               air-to-air missiles, no carrier operations; f117retro: the
+                               classic cockpit, 4 bays, cannon, air-to-air missiles)
   --asw-scenario blockade|convoy|carrier
                                the MH-60R's submarine hunt (default: by the seed)
-  --lockheed                   realistic weapons: the real F-117A's 2 bays, no air-to-air
-                               missiles, no carrier operations
   --classic-guidance           DOS era missile guidance instead of the realistic
   --realistic-damage           realistic weapon damage
   --no-crashes                 crash protection: collisions and ground contact are not fatal
@@ -71,7 +71,6 @@ Aircraft and rules
   --wind <strength>            random, calm, light, moderate, strong, gale (default: random)
 
 Cockpit and graphics
-  --classic-cockpit            DOS era instrument panel (F-117A only)
   --classic-hud                DOS era low-resolution HUD
   --classic-avionics           DOS era MFD pages
   --classic-flight             DOS era flight model (default for --script runs)

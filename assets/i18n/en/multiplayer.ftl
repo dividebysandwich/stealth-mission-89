@@ -90,7 +90,6 @@ mp-address-note = Other players join with this computer's address; open the UDP 
 mp-list-public = List on the public server list (others find the game in their server list)
 mp-rules = Rules for everybody
 mp-time-of-day = Time of day (moonlit nights)
-mp-realistic-weapons = Realistic F-117A weapons
 mp-friendly-fire = Friendly fire
 mp-airframe-losses = Losses cost resources
 mp-ai-missions = Friendly AI missions

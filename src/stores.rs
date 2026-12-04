@@ -449,7 +449,7 @@ mod tests {
             AircraftKind::AV8B,
         ] {
             let hung = stations(kind.spec().model).unwrap_or_else(|| panic!("{kind:?}"));
-            let lay = crate::loadout::layout(kind, false);
+            let lay = crate::loadout::layout(kind);
             assert_eq!(hung.len(), lay.hardpoints.len(), "{kind:?}");
             for (i, (h, st)) in lay.hardpoints.iter().zip(hung).enumerate() {
                 assert_eq!(st.station, i, "{kind:?}");

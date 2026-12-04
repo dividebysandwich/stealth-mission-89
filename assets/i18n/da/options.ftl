@@ -11,10 +11,6 @@ options-footer = Gemmes til de næste flyvninger; realismeindstillingerne vælge
 
 options-section-language = Sprog
 options-section-classic-modern = Klassisk / Moderne
-options-cockpit = Cockpit
-    .facts =
-        Moderne: højopløselige skærme med knapper i kanten
-        Klassisk: instrumentpanelet fra DOS-tiden og 77x60-skærme (F-117A)
 options-hud = HUD
     .facts =
         Moderne: højopløselig grøn HUD i F-16-stil med tilstandene NAV, AA og AG

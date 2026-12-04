@@ -231,7 +231,7 @@ pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Optio
         return Some([Vec3::new(-20.3, 5.4, -1.8), Vec3::new(20.3, 5.4, -1.8)]);
     }
     let (x, z) = match kind {
-        F117 => (6.6, 3.5),
+        F117 | F117Retro => (6.6, 3.5),
         F16 => (4.7, 1.5),
         F22 => (6.8, 3.7),
         FA18E | EA18G => (6.6, 3.2),

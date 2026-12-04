@@ -79,7 +79,6 @@ ops-rule-damage = ħsara realistika
 ops-rule-guidance = gwida realistika
 ops-rule-no-crashes = l-ebda waqgħat
 ops-rule-time = ħin kontinwu
-ops-rule-weapons = armi realistiċi tal-F-117A
 ops-rule-friendly-fire = nar alleat
 ops-rule-airframe-losses = it-telf jiswa riżorsi
 ops-rule-no-ai-missions = l-ebda missjoni tal-IA alleata

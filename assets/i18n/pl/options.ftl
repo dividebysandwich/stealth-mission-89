@@ -11,10 +11,6 @@ options-footer = Zapisywane na kolejne loty; przełączniki realizmu wybiera si�
 
 options-section-language = Język
 options-section-classic-modern = Klasyczny / Nowoczesny
-options-cockpit = Kokpit
-    .facts =
-        Nowoczesny: wyświetlacze wysokiej rozdzielczości z przyciskami na ramce
-        Klasyczny: układ tablicy przyrządów z czasów DOS-a i wyświetlacze 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Nowoczesny: zielony HUD wysokiej rozdzielczości w stylu F-16, z trybami NAV, AA i AG

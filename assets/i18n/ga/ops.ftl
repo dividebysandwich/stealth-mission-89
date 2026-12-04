@@ -79,7 +79,6 @@ ops-rule-damage = damáiste réalaíoch
 ops-rule-guidance = treoir réalaíoch
 ops-rule-no-crashes = gan tuairteanna
 ops-rule-time = am leanúnach
-ops-rule-weapons = airm réalaíocha F-117A
 ops-rule-friendly-fire = tine chairdiúil
 ops-rule-airframe-losses = costaíonn caillteanais acmhainní
 ops-rule-no-ai-missions = gan misin IS chairdiúla

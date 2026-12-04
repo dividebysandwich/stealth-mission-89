@@ -79,7 +79,6 @@ ops-rule-damage = dégâts réalistes
 ops-rule-guidance = guidage réaliste
 ops-rule-no-crashes = protection anti-crash
 ops-rule-time = temps continu
-ops-rule-weapons = armement réaliste du F-117A
 ops-rule-friendly-fire = tirs fratricides
 ops-rule-airframe-losses = les pertes coûtent des ressources
 ops-rule-no-ai-missions = pas de missions de l'IA alliée

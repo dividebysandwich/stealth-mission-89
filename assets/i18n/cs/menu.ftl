@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Útočný letoun stealth
         Podzvukový, 7 g
-        Moderní a klasický kokpit
+        Jako skutečný: 2 šachty, bez kanónu
+aircraft-f117retro =
+    .facts =
+        F-117A z klasické hry
+        Klasický kokpit, 4 šachty, kanón
+        Střely vzduch-vzduch, větší radarový odraz
 aircraft-f16 =
     .facts =
         Víceúčelová stíhačka
@@ -402,12 +407,6 @@ menu-start-slider =
         Čas vzletu
         Noc od 18:00 do 06:00
         Zachová se při NOVÉ MISI
-menu-realistic-weapons = Realistické zbraně
-    .facts =
-        Omezení skutečného letounu
-        2 zbraňové šachty místo 4
-        Žádné střely AIM-9 ani AIM-120
-        Žádné starty ani přistání na lodi
 menu-crash-protection = Ochrana před nárazem
     .facts =
         U země automaticky přejde do stoupání (podvozek zasunut)

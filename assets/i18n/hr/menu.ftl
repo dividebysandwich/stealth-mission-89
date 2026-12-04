@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth jurišni zrakoplov
         Podzvučni, 7 g
-        Moderni i klasični kokpit
+        Kao pravi: 2 odjeljka, bez topa
+aircraft-f117retro =
+    .facts =
+        F-117A iz klasične igre
+        Klasični kokpit, 4 odjeljka, top
+        Projektili zrak-zrak, veći radarski odraz
 aircraft-f16 =
     .facts =
         Višenamjenski lovac
@@ -402,12 +407,6 @@ menu-start-slider =
         Vrijeme polijetanja
         Noć od 18:00 do 06:00
         Zadržava ga NOVA MISIJA
-menu-realistic-weapons = Realistično naoružanje
-    .facts =
-        Ograničenja stvarnog zrakoplova
-        2 odjeljka za naoružanje umjesto 4
-        Bez projektila AIM-9 ili AIM-120
-        Bez polijetanja i slijetanja na nosač zrakoplova
 menu-crash-protection = Zaštita od sudara
     .facts =
         Automatski izvlači blizu tla (podvozje uvučeno)

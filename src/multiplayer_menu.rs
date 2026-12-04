@@ -202,7 +202,7 @@ fn host_rules(settings: &crate::settings::Settings, state: &MenuState) -> stealt
         friendly_fire: state.friendly_fire,
         airframe_losses: state.airframe_losses,
         no_ai_missions: !state.ai_missions,
-        ..crate::campaign::rules_of(settings, state.lockheed)
+        ..crate::campaign::rules_of(settings)
     }
 }
 
@@ -555,7 +555,6 @@ fn multiplayer_window(
                         section(ui, t!("mp-rules"));
                         crate::menu::realism_options(ui, &mut settings);
                         ui.checkbox(&mut settings.continuous_time, t!("mp-time-of-day"));
-                        ui.checkbox(&mut state.lockheed, t!("mp-realistic-weapons"));
                         ui.checkbox(&mut state.friendly_fire, t!("mp-friendly-fire"));
                         ui.checkbox(&mut state.airframe_losses, t!("mp-airframe-losses"));
                         ui.checkbox(&mut state.ai_missions, t!("mp-ai-missions"));

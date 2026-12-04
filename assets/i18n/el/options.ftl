@@ -11,10 +11,6 @@ options-footer = Αποθηκεύονται για τις επόμενες πτ�
 
 options-section-language = Γλώσσα
 options-section-classic-modern = Κλασικό / Μοντέρνο
-options-cockpit = Πιλοτήριο
-    .facts =
-        Μοντέρνο: οθόνες υψηλής ανάλυσης με κουμπιά στο πλαίσιο
-        Κλασικό: η διάταξη του πίνακα οργάνων της εποχής DOS και οθόνες 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Μοντέρνο: πράσινο HUD υψηλής ανάλυσης τύπου F-16 με λειτουργίες NAV, AA και AG

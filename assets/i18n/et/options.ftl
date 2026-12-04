@@ -11,10 +11,6 @@ options-footer = Salvestatakse järgmisteks lendudeks; realismilülitid valitaks
 
 options-section-language = Keel
 options-section-classic-modern = Klassikaline / kaasaegne
-options-cockpit = Cockpit
-    .facts =
-        Kaasaegne: kõrglahutusega ekraanid raami nuppudega
-        Klassikaline: DOS-ajastu instrumendipaneeli paigutus ja 77x60 ekraanid (F-117A)
 options-hud = HUD
     .facts =
         Kaasaegne: kõrglahutusega F-16 stiilis roheline HUD režiimidega NAV, AA ja AG

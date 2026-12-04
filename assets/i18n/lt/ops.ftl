@@ -79,7 +79,6 @@ ops-rule-damage = realistiški pažeidimai
 ops-rule-guidance = realistiškas valdymas
 ops-rule-no-crashes = be avarijų
 ops-rule-time = nuolatinis laikas
-ops-rule-weapons = realistiški F-117A ginklai
 ops-rule-friendly-fire = draugiška ugnis
 ops-rule-airframe-losses = nuostoliai kainuoja išteklių
 ops-rule-no-ai-missions = be draugiškų DI misijų

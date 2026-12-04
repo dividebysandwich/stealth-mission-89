@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth attack aircraft
         Subsonic, 7 g
-        Modern and classic cockpit
+        As the real one: 2 bays, no gun
+aircraft-f117retro =
+    .facts =
+        The classic game's F-117A
+        Classic cockpit, 4 bays, cannon
+        Air-to-air missiles, larger radar return
 aircraft-f16 =
     .facts =
         Multirole fighter
@@ -402,12 +407,6 @@ menu-start-slider =
         Takeoff time
         Night from 18:00 to 06:00
         Kept by NEW MISSION
-menu-realistic-weapons = Realistic weapons
-    .facts =
-        The real aircraft's limits
-        2 weapon bays instead of 4
-        No AIM-9 or AIM-120 missiles
-        No carrier takeoffs or landings
 menu-crash-protection = Crash protection
     .facts =
         Pulls up automatically near the ground (gear up)

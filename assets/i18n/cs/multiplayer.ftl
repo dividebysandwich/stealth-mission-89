@@ -87,7 +87,6 @@ mp-address-note = Ostatní hráči se připojují na adresu tohoto počítače; 
 mp-list-public = Zveřejnit ve veřejném seznamu serverů (ostatní hru najdou ve svém seznamu serverů)
 mp-rules = Pravidla pro všechny
 mp-time-of-day = Denní doba (noci za měsíčního svitu)
-mp-realistic-weapons = Realistická výzbroj F-117A
 mp-friendly-fire = Palba do vlastních
 mp-airframe-losses = Ztráty stojí zdroje
 mp-ai-missions = Spojenecké mise UI

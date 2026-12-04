@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Aereo d'attacco stealth
         Subsonico, 7 g
-        Cockpit moderno e classico
+        Come quello reale: 2 vani, niente cannone
+aircraft-f117retro =
+    .facts =
+        L'F-117A del gioco classico
+        Cockpit classico, 4 vani, cannone
+        Missili aria-aria, traccia radar più grande
 aircraft-f16 =
     .facts =
         Caccia multiruolo
@@ -402,12 +407,6 @@ menu-start-slider =
         Ora di decollo
         Notte dalle 18:00 alle 06:00
         Mantenuta da NUOVA MISSIONE
-menu-realistic-weapons = Armi realistiche
-    .facts =
-        I limiti dell'aereo reale
-        2 vani armi invece di 4
-        Niente missili AIM-9 né AIM-120
-        Niente decolli né appontaggi su portaerei
 menu-crash-protection = Protezione anti-schianto
     .facts =
         Richiamata automatica vicino al suolo (carrello retratto)

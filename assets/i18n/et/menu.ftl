@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth-ründelennuk
         Alahelikiirus, 7 g
-        Kaasaegne ja klassikaline cockpit
+        Nagu päris: 2 relvaruumi, kahurita
+aircraft-f117retro =
+    .facts =
+        Klassikalise mängu F-117A
+        Klassikaline cockpit, 4 relvaruumi, kahur
+        Õhk-õhk raketid, suurem radarijälg
 aircraft-f16 =
     .facts =
         Mitmeotstarbeline hävitaja
@@ -402,12 +407,6 @@ menu-start-slider =
         Õhkutõusu aeg
         Öö kell 18:00 kuni 06:00
         Säilib nupuga UUS MISSIOON
-menu-realistic-weapons = Realistlikud relvad
-    .facts =
-        Päris lennuki piirangud
-        2 relvaruumi 4 asemel
-        AIM-9 ja AIM-120 rakette pole
-        Lennukikandjalt õhkutõusu ega maandumist pole
 menu-crash-protection = Kokkupõrkekaitse
     .facts =
         Tõmbab maa lähedal automaatselt üles (telik sees)

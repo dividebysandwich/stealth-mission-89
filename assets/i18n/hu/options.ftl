@@ -11,10 +11,6 @@ options-footer = Mentve a következő repülésekhez; a realizmus kapcsolóit mi
 
 options-section-language = Nyelv
 options-section-classic-modern = Klasszikus / Modern
-options-cockpit = Pilótafülke
-    .facts =
-        Modern: nagy felbontású kijelzők peremgombokkal
-        Klasszikus: a DOS-kor műszerfal-elrendezése és 77x60-as kijelzői (F-117A)
 options-hud = HUD
     .facts =
         Modern: nagy felbontású, zöld F-16-stílusú HUD NAV, AA és AG módokkal

@@ -33,6 +33,9 @@ pub enum AircraftKind {
     F111,
     F4E,
     F15E,
+    /// The F-117A of the classic game: the classic cockpit, four bays with a cannon and
+    /// air-to-air missiles, and a larger radar return than the real one's.
+    F117Retro,
 }
 
 /// The exterior model drawn from the cockpit: without its canopy glass, and without the parts
@@ -58,8 +61,8 @@ pub struct AircraftSpec {
     pub eye: Vec3,
     /// The exterior model as seen from the cockpit: the pilot looks out over its nose and wings.
     pub cockpit_view: Option<CockpitView>,
-    /// Cockpit models (glb stem under `models/`): one, or the modern and the classic one.
-    pub cockpits: &'static [(PanelStyle, &'static str)],
+    /// The cockpit's style and model (glb stem under `models/`).
+    pub cockpit: (PanelStyle, &'static str),
     /// How much larger than life the cockpit models are built (the F-117A's, after the classic
     /// one): drawn at life size, in the exterior model's canopy.
     pub cockpit_size: f32,
@@ -279,15 +282,6 @@ impl AircraftSpec {
     pub fn pod_origin(&self) -> Vec3 {
         self.sight.or(self.pod).unwrap_or(Vec3::ZERO)
     }
-
-    /// The cockpit flown with the cockpit style setting (aircraft with one cockpit ignore it).
-    pub fn cockpit(&self, classic: bool) -> (PanelStyle, &'static str) {
-        self.cockpits
-            .iter()
-            .copied()
-            .find(|(s, _)| (*s == PanelStyle::Classic) == classic)
-            .unwrap_or(self.cockpits[0])
-    }
 }
 
 /// A point of the aircraft model (model units, -Z forward) in the aircraft frame, m.
@@ -405,7 +399,13 @@ const F117_EXHAUST: Vec3 = Vec3::new(0.0, F117_LIFT + 0.55, 5.2);
 const F117_VR_HUD_SCALE: f32 = 3500.0;
 const F117_HUD_SCALE: f32 = 2150.0;
 
-static F117: AircraftSpec = AircraftSpec {
+static F117: AircraftSpec = F117_SPEC;
+
+/// The Retro F-117: the same jet in the classic cockpit.
+static F117_RETRO: AircraftSpec =
+    AircraftSpec { cockpit: (PanelStyle::Classic, "cockpit_classic"), ..F117_SPEC };
+
+const F117_SPEC: AircraftSpec = AircraftSpec {
     model: "aircraft_024",
     model_lift: F117_LIFT,
     // The contributed model's pilot's (tools/models/f117_source.py `EYE`, under the canopy's
@@ -415,13 +415,13 @@ static F117: AircraftSpec = AircraftSpec {
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
         // Nothing is cut: the modern cockpit is the same contributed model's, inside its
-        // canopy at life size, the classic one's walls stand outside the canopy, and the
-        // canopy's own faces look away from the pilot.
+        // canopy at life size, the classic one's (the Retro F-117's) walls stand outside the
+        // canopy, and the canopy's own faces look away from the pilot.
         cut: (Vec3::ZERO, Vec3::ZERO),
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::Modern, "cockpit_modern"), (PanelStyle::Classic, "cockpit_classic")],
+    cockpit: (PanelStyle::Modern, "cockpit_modern"),
     // tools/models/build_cockpit_f117.py SCALE.
     cockpit_size: 1.4706,
     // Life size, as the F-16's.
@@ -463,7 +463,7 @@ static F16: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::F16, "cockpit_f16")],
+    cockpit: (PanelStyle::F16, "cockpit_f16"),
     cockpit_size: 1.0,
     // The symbology (about 920 x 470 canvas pixels) inside the combiner (x +-0.1675, z -0.12 ..
     // 0.095 at 0.70 m in front of the eye, tools/models/build_cockpit_f16.py).
@@ -516,7 +516,7 @@ static UH60: AircraftSpec = AircraftSpec {
         parts: true,
     }),
     // The MH-60R's glass cockpit (no HUD: the helmet display).
-    cockpits: &[(PanelStyle::Mh60r, "cockpit_mh60r")],
+    cockpit: (PanelStyle::Mh60r, "cockpit_mh60r"),
     cockpit_size: 1.0,
     // Life size, as the F-16's.
     vr_scale: 1.25 * 0.7,
@@ -555,7 +555,7 @@ static MH60R: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Mh60r, "cockpit_mh60r")],
+    cockpit: (PanelStyle::Mh60r, "cockpit_mh60r"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -605,7 +605,7 @@ static AH1Z: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Ah1z, "cockpit_ah1z")],
+    cockpit: (PanelStyle::Ah1z, "cockpit_ah1z"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -655,7 +655,7 @@ static RAH66: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Rah66, "cockpit_rah66")],
+    cockpit: (PanelStyle::Rah66, "cockpit_rah66"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -710,7 +710,7 @@ static OH58: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Oh58, "cockpit_oh58")],
+    cockpit: (PanelStyle::Oh58, "cockpit_oh58"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -766,7 +766,7 @@ static AH64: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Ah64, "cockpit_ah64")],
+    cockpit: (PanelStyle::Ah64, "cockpit_ah64"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -824,7 +824,7 @@ static CH47: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Ch47, "cockpit_ch47")],
+    cockpit: (PanelStyle::Ch47, "cockpit_ch47"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -878,7 +878,7 @@ static TORNADO: AircraftSpec = AircraftSpec {
         // The outer wings.
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Tornado, "cockpit_tornado")],
+    cockpit: (PanelStyle::Tornado, "cockpit_tornado"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -945,7 +945,7 @@ static F111: AircraftSpec = AircraftSpec {
         // The outer wings.
         parts: true,
     }),
-    cockpits: &[(PanelStyle::F111, "cockpit_f111")],
+    cockpit: (PanelStyle::F111, "cockpit_f111"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1007,7 +1007,7 @@ static F4E: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::F4e, "cockpit_f4e")],
+    cockpit: (PanelStyle::F4e, "cockpit_f4e"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1072,7 +1072,7 @@ static F15E: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::F15e, "cockpit_f15e")],
+    cockpit: (PanelStyle::F15e, "cockpit_f15e"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1130,7 +1130,7 @@ static A10: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::A10, "cockpit_a10")],
+    cockpit: (PanelStyle::A10, "cockpit_a10"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1184,7 +1184,7 @@ static AV8B: AircraftSpec = AircraftSpec {
         // The front nozzles show beside the intakes.
         parts: true,
     }),
-    cockpits: &[(PanelStyle::Av8b, "cockpit_av8b")],
+    cockpit: (PanelStyle::Av8b, "cockpit_av8b"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1235,7 +1235,7 @@ static F22: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::F22, "cockpit_f22")],
+    cockpit: (PanelStyle::F22, "cockpit_f22"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1288,7 +1288,7 @@ static FA18E: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::Fa18e, "cockpit_fa18e")],
+    cockpit: (PanelStyle::Fa18e, "cockpit_fa18e"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1332,7 +1332,7 @@ static EA18G: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::Fa18e, "cockpit_fa18e")],
+    cockpit: (PanelStyle::Fa18e, "cockpit_fa18e"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1393,7 +1393,7 @@ static A6: AircraftSpec = AircraftSpec {
         two_sided: false,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::A6, "cockpit_a6")],
+    cockpit: (PanelStyle::A6, "cockpit_a6"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1458,7 +1458,7 @@ static F14: AircraftSpec = AircraftSpec {
         // The outer wings.
         parts: true,
     }),
-    cockpits: &[(PanelStyle::F14, "cockpit_f14")],
+    cockpit: (PanelStyle::F14, "cockpit_f14"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1528,7 +1528,7 @@ static C5: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: false,
     }),
-    cockpits: &[(PanelStyle::C5, "cockpit_c5")],
+    cockpit: (PanelStyle::C5, "cockpit_c5"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1594,7 +1594,7 @@ static AC130: AircraftSpec = AircraftSpec {
         two_sided: true,
         parts: true,
     }),
-    cockpits: &[(PanelStyle::C130, "cockpit_c130")],
+    cockpit: (PanelStyle::C130, "cockpit_c130"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -1708,11 +1708,21 @@ impl AircraftKind {
     }
 
     pub fn rcs_page(self) -> bool {
-        matches!(self, AircraftKind::F117 | AircraftKind::F22 | AircraftKind::RAH66)
+        matches!(
+            self,
+            AircraftKind::F117 | AircraftKind::F117Retro | AircraftKind::F22 | AircraftKind::RAH66
+        )
     }
 
-    pub const ALL: [AircraftKind; 22] = [
+    /// The real F-117A's limits (the mission's Lockheed plane): two bays, no cannon, no
+    /// air-to-air missiles, and its own, smaller radar return.
+    pub fn lockheed(self) -> bool {
+        self == AircraftKind::F117
+    }
+
+    pub const ALL: [AircraftKind; 23] = [
         AircraftKind::F117,
+        AircraftKind::F117Retro,
         AircraftKind::F16,
         AircraftKind::F22,
         AircraftKind::FA18E,
@@ -1780,14 +1790,17 @@ impl AircraftKind {
             AircraftKind::AC130
         } else if p.external_stores {
             AircraftKind::F16
-        } else {
+        } else if p.lockheed {
             AircraftKind::F117
+        } else {
+            AircraftKind::F117Retro
         }
     }
 
     pub fn spec(self) -> &'static AircraftSpec {
         match self {
             AircraftKind::F117 => &F117,
+            AircraftKind::F117Retro => &F117_RETRO,
             AircraftKind::F16 => &F16,
             AircraftKind::UH60 => &UH60,
             AircraftKind::AH1Z => &AH1Z,
@@ -1816,6 +1829,7 @@ impl AircraftKind {
     pub fn id(self) -> &'static str {
         match self {
             AircraftKind::F117 => "f117",
+            AircraftKind::F117Retro => "f117retro",
             AircraftKind::F16 => "f16",
             AircraftKind::UH60 => "uh60",
             AircraftKind::AH1Z => "ah1z",
@@ -1845,6 +1859,8 @@ impl AircraftKind {
         Self::ALL.into_iter().find(|k| {
             k.id() == s
                 || (s == "f117a" && *k == AircraftKind::F117)
+                || (matches!(s.as_str(), "retro" | "retrof117" | "f117r")
+                    && *k == AircraftKind::F117Retro)
                 || (s == "f16c" && *k == AircraftKind::F16)
                 || (matches!(s.as_str(), "uh60a" | "blackhawk") && *k == AircraftKind::UH60)
                 || (matches!(s.as_str(), "ah1" | "viper") && *k == AircraftKind::AH1Z)
@@ -1889,6 +1905,7 @@ impl AircraftKind {
     pub fn name(self) -> &'static str {
         match self {
             AircraftKind::F117 => "F-117A Nighthawk",
+            AircraftKind::F117Retro => "Retro F-117",
             AircraftKind::F16 => "F-16C Fighting Falcon",
             AircraftKind::UH60 => "UH-60A Black Hawk",
             AircraftKind::AH1Z => "AH-1Z Viper",
@@ -1920,9 +1937,7 @@ pub fn cockpit_files() -> Vec<&'static str> {
         .iter()
         .flat_map(|k| {
             let s = k.spec();
-            s.cockpits
-                .iter()
-                .map(|(_, f)| *f)
+            std::iter::once(s.cockpit.1)
                 .chain(s.gunner_seat.as_ref().map(|g| g.model))
                 .chain(s.console.as_ref().map(|c| c.model))
         })
@@ -2127,7 +2142,6 @@ mod tests {
     fn names_round_trip() {
         for k in AircraftKind::ALL {
             assert_eq!(AircraftKind::parse(k.id()), Some(k));
-            assert!(!k.spec().cockpits.is_empty());
         }
         assert_eq!(AircraftKind::parse("F-16"), Some(AircraftKind::F16));
         assert_eq!(AircraftKind::parse("UH-60"), Some(AircraftKind::UH60));

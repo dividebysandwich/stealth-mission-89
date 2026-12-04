@@ -372,9 +372,8 @@ pub fn sim_objective(sortie: &Sortie) -> Option<(i32, usize)> {
 pub fn sortie_mission(base: &Mission, state: &CampaignState, sortie: &Sortie) -> Mission {
     use stealth_mission::{Base, Bay, MapPoint, OrdersLine, Plane};
     let mut m = base.clone();
-    // The real F-117A: chosen for the sortie, or the campaign's rule.
-    let realistic = sortie.aircraft == Aircraft::F117
-        && (sortie.realistic || state.rules.is_some_and(|r| r.realistic_weapons));
+    // The real F-117A (not the Retro F-117), chosen for the sortie.
+    let realistic = sortie.aircraft == Aircraft::F117 && sortie.realistic;
     m.settings.plane = if realistic { Plane::Lockheed } else { Plane::Fictional };
     let o = &sortie.offer;
     let b = state.site(sortie.base);

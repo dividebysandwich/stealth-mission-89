@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Aeronavă de atac stealth
         Subsonică, 7 g
-        Cockpit modern și clasic
+        Ca cel real: 2 compartimente, fără tun
+aircraft-f117retro =
+    .facts =
+        F-117A din jocul clasic
+        Cockpit clasic, 4 compartimente, tun
+        Rachete aer-aer, amprentă radar mai mare
 aircraft-f16 =
     .facts =
         Avion de vânătoare multirol
@@ -402,12 +407,6 @@ menu-start-slider =
         Ora decolării
         Noapte de la 18:00 la 06:00
         Păstrată de MISIUNE NOUĂ
-menu-realistic-weapons = Armament realist
-    .facts =
-        Limitele aeronavei reale
-        2 compartimente de armament în loc de 4
-        Fără rachete AIM-9 sau AIM-120
-        Fără decolări sau apuntări pe portavion
 menu-crash-protection = Protecție la impact
     .facts =
         Redresează automat aproape de sol (tren retras)

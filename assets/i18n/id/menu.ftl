@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Pesawat serang siluman
         Subsonik, 7 g
-        Kokpit modern dan klasik
+        Seperti aslinya: 2 bay, tanpa kanon
+aircraft-f117retro =
+    .facts =
+        F-117A dari game klasik
+        Kokpit klasik, 4 bay, kanon
+        Rudal udara-ke-udara, jejak radar lebih besar
 aircraft-f16 =
     .facts =
         Pesawat tempur multiperan
@@ -402,12 +407,6 @@ menu-start-slider =
         Waktu lepas landas
         Malam dari 18:00 sampai 06:00
         Dipertahankan oleh MISI BARU
-menu-realistic-weapons = Senjata realistis
-    .facts =
-        Batas pesawat aslinya
-        2 bay senjata, bukan 4
-        Tanpa rudal AIM-9 atau AIM-120
-        Tanpa lepas landas atau pendaratan di kapal induk
 menu-crash-protection = Proteksi tabrakan
     .facts =
         Menarik naik otomatis di dekat tanah (roda pendarat naik)

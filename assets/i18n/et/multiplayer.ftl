@@ -87,7 +87,6 @@ mp-address-note = Teised mängijad liituvad selle arvuti aadressiga; interneti k
 mp-list-public = Lisa avalikku serverite nimekirja (teised leiavad mängu oma serverite nimekirjast)
 mp-rules = Reeglid kõigile
 mp-time-of-day = Kellaaeg (kuuvalged ööd)
-mp-realistic-weapons = Realistlikud F-117A relvad
 mp-friendly-fire = Oma tuli
 mp-airframe-losses = Kaotused maksavad ressursse
 mp-ai-missions = Sõbraliku AI missioonid

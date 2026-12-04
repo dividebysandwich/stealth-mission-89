@@ -37,7 +37,6 @@ fm-auto-detail = AUTOMATIKUS TÁJDETAIL
 fm-fullscreen = TELJES KÉPERNYŐ
 fm-vsync = FÜGGŐLEGES SZINKRON
 fm-fps-cap = KÉPKOCKASEBESSÉG-KORLÁT
-fm-cockpit = PILÓTAFÜLKE
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTOMATIKUS TRIM

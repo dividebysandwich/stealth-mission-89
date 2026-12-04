@@ -1015,7 +1015,7 @@ pub(crate) fn callsign(
 ) -> String {
     use crate::aircraft::AircraftKind as K;
     let name = match kind {
-        K::F117 => "Nighthawk",
+        K::F117 | K::F117Retro => "Nighthawk",
         K::F16 => "Viper",
         K::UH60 => "Hawk",
         K::AH1Z => "Cobra",

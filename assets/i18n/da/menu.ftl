@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth-angrebsfly
         Subsonisk, 7 g
-        Moderne og klassisk cockpit
+        Som det rigtige: 2 skakte, ingen kanon
+aircraft-f117retro =
+    .facts =
+        Det klassiske spils F-117A
+        Klassisk cockpit, 4 skakte, kanon
+        Luft-til-luft-missiler, større radarsignatur
 aircraft-f16 =
     .facts =
         Multirolle-jager
@@ -402,12 +407,6 @@ menu-start-slider =
         Starttidspunkt
         Nat fra 18:00 til 06:00
         Bevares af NY MISSION
-menu-realistic-weapons = Realistiske våben
-    .facts =
-        Det rigtige flys begrænsninger
-        2 våbenskakte i stedet for 4
-        Ingen AIM-9- eller AIM-120-missiler
-        Ingen start eller landing på hangarskib
 menu-crash-protection = Havariværn
     .facts =
         Trækker automatisk op nær jorden (understel oppe)

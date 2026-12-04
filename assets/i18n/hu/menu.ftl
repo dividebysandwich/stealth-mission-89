@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Lopakodó csapásmérő repülőgép
         Szubszonikus, 7 g
-        Modern és klasszikus pilótafülke
+        Mint a valódi: 2 fegyverterem, gépágyú nélkül
+aircraft-f117retro =
+    .facts =
+        A klasszikus játék F-117A-ja
+        Klasszikus pilótafülke, 4 fegyverterem, gépágyú
+        Levegő-levegő rakéták, nagyobb radarkeresztmetszet
 aircraft-f16 =
     .facts =
         Sokoldalú vadászgép
@@ -402,12 +407,6 @@ menu-start-slider =
         Felszállás ideje
         Éjszaka 18:00-tól 06:00-ig
         Az ÚJ KÜLDETÉS megtartja
-menu-realistic-weapons = Valósághű fegyverzet
-    .facts =
-        A valódi repülőgép korlátai
-        2 fegyverterem 4 helyett
-        Nincsenek AIM-9 vagy AIM-120 rakéták
-        Nincs repülőgép-hordozós fel- és leszállás
 menu-crash-protection = Ütközésvédelem
     .facts =
         Automatikusan felhúz a talaj közelében (behúzott futóval)

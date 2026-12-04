@@ -37,7 +37,6 @@ fm-auto-detail = 地形ディテール自動調整
 fm-fullscreen = フルスクリーン
 fm-vsync = 垂直同期
 fm-fps-cap = フレームレート上限
-fm-cockpit = コックピット
 fm-hud = HUD
 fm-avionics = アビオニクス
 fm-auto-trim = オートトリム

@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Prikrito jurišno letalo
         Podzvočno, 7 g
-        Sodobna in klasična kabina
+        Kot pravo: 2 prostora, brez topa
+aircraft-f117retro =
+    .facts =
+        F-117A iz klasične igre
+        Klasična kabina, 4 prostori, top
+        Rakete zrak-zrak, večji radarski odboj
 aircraft-f16 =
     .facts =
         Večnamenski lovec
@@ -402,12 +407,6 @@ menu-start-slider =
         Ura vzleta
         Noč od 18:00 do 06:00
         Ohrani jo NOVA MISIJA
-menu-realistic-weapons = Realistično orožje
-    .facts =
-        Omejitve pravega letala
-        2 oborožitvena prostora namesto 4
-        Brez izstrelkov AIM-9 ali AIM-120
-        Brez vzletov in pristankov na letalonosilki
 menu-crash-protection = Zaščita pred strmoglavljenjem
     .facts =
         Samodejno izravna blizu tal (podvozje uvlečeno)

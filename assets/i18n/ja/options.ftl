@@ -11,10 +11,6 @@ options-footer = 次回以降の飛行に保存されます。リアリズムの
 
 options-section-language = 言語
 options-section-classic-modern = クラシック / モダン
-options-cockpit = コックピット
-    .facts =
-        モダン：ベゼルボタン付きの高解像度ディスプレイ
-        クラシック：DOS時代の計器盤レイアウトと 77x60 ディスプレイ（F-117A）
 options-hud = HUD
     .facts =
         モダン：NAV、AA、AG モードを備えた緑色の高解像度 F-16 スタイル HUD

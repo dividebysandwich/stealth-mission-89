@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         스텔스 공격기
         아음속, 7 g
-        모던 및 클래식 조종석
+        실제와 같이: 무장 베이 2개, 기관포 없음
+aircraft-f117retro =
+    .facts =
+        클래식 게임의 F-117A
+        클래식 조종석, 무장 베이 4개, 기관포
+        공대공 미사일, 더 큰 레이더 반사
 aircraft-f16 =
     .facts =
         다목적 전투기
@@ -402,12 +407,6 @@ menu-start-slider =
         이륙 시각
         밤은 18:00부터 06:00까지
         새 임무를 눌러도 유지됨
-menu-realistic-weapons = 현실적인 무장
-    .facts =
-        실제 항공기의 제한 적용
-        무장 베이 4개 대신 2개
-        AIM-9, AIM-120 미사일 없음
-        항공모함 이착륙 없음
 menu-crash-protection = 추락 방지
     .facts =
         지면 근처에서 자동으로 기수를 듦 (기어 올림 상태)

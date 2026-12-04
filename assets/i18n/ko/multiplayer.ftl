@@ -87,7 +87,6 @@ mp-address-note = 다른 플레이어는 이 컴퓨터의 주소로 참가합니
 mp-list-public = 공개 서버 목록에 등록 (다른 플레이어가 서버 목록에서 이 게임을 찾을 수 있음)
 mp-rules = 모든 참가자에게 적용되는 규칙
 mp-time-of-day = 시간대 (달빛 밤)
-mp-realistic-weapons = 사실적인 F-117A 무장
 mp-friendly-fire = 아군 피해
 mp-airframe-losses = 손실은 자원 소모
 mp-ai-missions = 아군 AI 임무

@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth-aanvalsvliegtuig
         Subsonisch, 7 g
-        Moderne en klassieke cockpit
+        Zoals het echte: 2 schachten, geen kanon
+aircraft-f117retro =
+    .facts =
+        De F-117A van het klassieke spel
+        Klassieke cockpit, 4 schachten, kanon
+        Lucht-luchtraketten, grotere radarsignatuur
 aircraft-f16 =
     .facts =
         Multirole-jager
@@ -402,12 +407,6 @@ menu-start-slider =
         Tijdstip van de start
         Nacht van 18:00 tot 06:00
         Behouden door NIEUWE MISSIE
-menu-realistic-weapons = Realistische wapens
-    .facts =
-        De beperkingen van het echte vliegtuig
-        2 wapenschachten in plaats van 4
-        Geen AIM-9- of AIM-120-raketten
-        Geen starts of landingen op een vliegdekschip
 menu-crash-protection = Crashbeveiliging
     .facts =
         Trekt automatisch op vlak bij de grond (landingsgestel ingetrokken)

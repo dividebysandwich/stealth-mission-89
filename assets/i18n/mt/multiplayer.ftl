@@ -87,7 +87,6 @@ mp-address-note = Plejers oħra jingħaqdu bl-indirizz ta' dan il-kompjuter; ift
 mp-list-public = Elenka fil-lista pubblika tas-servers (l-oħrajn isibu l-logħba fil-lista tas-servers)
 mp-rules = Regoli għal kulħadd
 mp-time-of-day = Ħin tal-jum (iljieli bil-qamar)
-mp-realistic-weapons = Armi realistiċi tal-F-117A
 mp-friendly-fire = Nar alleat
 mp-airframe-losses = It-telf jiswa riżorsi
 mp-ai-missions = Missjonijiet tal-IA alleata

@@ -79,7 +79,6 @@ ops-rule-damage = kerusakan realistis
 ops-rule-guidance = pemanduan realistis
 ops-rule-no-crashes = tanpa kecelakaan
 ops-rule-time = waktu berkelanjutan
-ops-rule-weapons = senjata F-117A realistis
 ops-rule-friendly-fire = tembakan kawan
 ops-rule-airframe-losses = kehilangan memakan sumber daya
 ops-rule-no-ai-missions = tanpa misi AI kawan

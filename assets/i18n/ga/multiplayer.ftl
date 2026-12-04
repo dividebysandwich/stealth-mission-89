@@ -87,7 +87,6 @@ mp-address-note = Tagann imreoirí eile isteach le seoladh an ríomhaire seo; os
 mp-list-public = Liostáil ar liosta poiblí na bhfreastalaithe (aimsíonn daoine eile an cluiche ina liosta)
 mp-rules = Rialacha do chách
 mp-time-of-day = Am an lae (oícheanta gealaí)
-mp-realistic-weapons = Airm réalaíocha F-117A
 mp-friendly-fire = Tine chairdiúil
 mp-airframe-losses = Costaíonn caillteanais acmhainní
 mp-ai-missions = Misin IS chairdiúla

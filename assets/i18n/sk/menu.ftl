@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Neviditeľné útočné lietadlo
         Podzvukové, 7 g
-        Moderný a klasický kokpit
+        Ako skutočné: 2 priestory, bez kanóna
+aircraft-f117retro =
+    .facts =
+        F-117A z klasickej hry
+        Klasický kokpit, 4 priestory, kanón
+        Strely vzduch-vzduch, väčší radarový odraz
 aircraft-f16 =
     .facts =
         Viacúčelová stíhačka
@@ -402,12 +407,6 @@ menu-start-slider =
         Čas vzletu
         Noc od 18:00 do 06:00
         Zachová sa pri NOVEJ MISII
-menu-realistic-weapons = Realistické zbrane
-    .facts =
-        Obmedzenia skutočného lietadla
-        2 zbraňové priestory namiesto 4
-        Žiadne rakety AIM-9 ani AIM-120
-        Žiadne vzlety a pristátia na lodi
 menu-crash-protection = Ochrana pred nárazom
     .facts =
         Pri zemi automaticky vyberie (podvozok zasunutý)

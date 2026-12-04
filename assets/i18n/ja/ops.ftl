@@ -79,7 +79,6 @@ ops-rule-damage = リアルな被害
 ops-rule-guidance = リアルな誘導
 ops-rule-no-crashes = 墜落なし
 ops-rule-time = 連続時間
-ops-rule-weapons = リアルなF-117A兵装
 ops-rule-friendly-fire = 友軍誤射
 ops-rule-airframe-losses = 損失は資源を消費
 ops-rule-no-ai-missions = 味方AI任務なし

@@ -79,7 +79,6 @@ ops-rule-damage = 真实损伤
 ops-rule-guidance = 真实制导
 ops-rule-no-crashes = 无坠毁
 ops-rule-time = 连续时间
-ops-rule-weapons = 真实的 F-117A 武器
 ops-rule-friendly-fire = 友军误伤
 ops-rule-airframe-losses = 损失消耗资源
 ops-rule-no-ai-missions = 无友军 AI 任务

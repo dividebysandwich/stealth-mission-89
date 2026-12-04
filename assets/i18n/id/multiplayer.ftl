@@ -86,7 +86,6 @@ mp-address-note = Pemain lain bergabung dengan alamat komputer ini; buka port UD
 mp-list-public = Tampilkan di daftar server publik (pemain lain menemukan game di daftar server mereka)
 mp-rules = Aturan untuk semua
 mp-time-of-day = Waktu hari (malam berbulan)
-mp-realistic-weapons = Senjata F-117A realistis
 mp-friendly-fire = Tembakan kawan
 mp-airframe-losses = Kehilangan memakan sumber daya
 mp-ai-missions = Misi AI kawan

@@ -274,7 +274,6 @@ impl Page {
             ],
             Page::Game => &[
                 Language,
-                Cockpit,
                 Hud,
                 Avionics,
                 AutoTrim,
@@ -476,7 +475,6 @@ enum Item {
     Fullscreen,
     Vsync,
     FpsCap,
-    Cockpit,
     Hud,
     Avionics,
     AutoTrim,
@@ -552,7 +550,6 @@ impl Item {
             Item::SceneryDistance => "options-scenery-distance",
             Item::CityLightDistance => "options-city-light-distance",
             Item::RenderScale => "fm-render-scale",
-            Item::Cockpit => "fm-cockpit",
             Item::Hud => "fm-hud",
             Item::Avionics => "fm-avionics",
             Item::AutoTrim => "fm-auto-trim",
@@ -606,7 +603,6 @@ impl Item {
             Item::RenderScale => format!("< {:.0} % >", s.render_scale * 100.0),
             Item::CityLightDistance => format!("< {:.0} KM >", s.city_light_distance / 1000.0),
             Item::Clouds => format!("< {} >", s.cloud_quality.name().to_uppercase()),
-            Item::Cockpit => style(s.classic_cockpit),
             Item::Hud => style(s.classic_hud),
             Item::Avionics => style(s.classic_avionics),
             Item::AutoTrim => on(s.auto_trim),
@@ -675,7 +671,6 @@ impl Item {
             Item::LabelSize => s.player_labels,
             Item::PixelSize => crate::palette::pixelized(s),
             Item::RenderScale => !s.vr && !crate::palette::pixelized(s),
-            Item::Cockpit => s.aircraft.spec().cockpits.len() > 1,
             Item::SunMoon => !s.continuous_time,
             Item::HeadTracking => !s.vr && !cfg!(target_arch = "wasm32"),
             Item::TrackingMouse | Item::TrackingLevel => {
@@ -1612,7 +1607,6 @@ fn navigate(
             s.fps_cap = caps[(i + dir as isize).rem_euclid(caps.len() as isize) as usize];
         }
         Item::SunMoon => s.sun_moon = !s.sun_moon,
-        Item::Cockpit => s.classic_cockpit = !s.classic_cockpit,
         Item::Hud => s.classic_hud = !s.classic_hud,
         Item::Avionics => s.classic_avionics = !s.classic_avionics,
         Item::AutoTrim => s.auto_trim = !s.auto_trim,

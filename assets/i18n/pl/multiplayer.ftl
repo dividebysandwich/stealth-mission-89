@@ -87,7 +87,6 @@ mp-address-note = Inni gracze dołączają przez adres tego komputera; aby grać
 mp-list-public = Pokazać na publicznej liście serwerów (inni znajdą grę na swojej liście serwerów)
 mp-rules = Zasady dla wszystkich
 mp-time-of-day = Pora dnia (noce przy księżycu)
-mp-realistic-weapons = Realistyczne uzbrojenie F-117A
 mp-friendly-fire = Ogień do swoich
 mp-airframe-losses = Straty kosztują zasoby
 mp-ai-missions = Misje sojuszniczej SI

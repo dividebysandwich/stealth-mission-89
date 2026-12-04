@@ -228,7 +228,7 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         AircraftKind::CH47 => {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ch47_groups(e, true));
         }
-        AircraftKind::F117 => sweep_arcs(c, w, top, e),
+        AircraftKind::F117 | AircraftKind::F117Retro => sweep_arcs(c, w, top, e),
         AircraftKind::F16 => round_dials(c, w, top, e),
         AircraftKind::Tornado
         | AircraftKind::F14
@@ -978,11 +978,13 @@ mod tests {
                 // The F-22's own page is avionics' (this one is the RAH-66's fallback); the
                 // F/A-18E and the EA-18G share the engine monitor display, the A-6 the A-10's pointer scales
                 // (its cockpit is the A-10's for now), the F-14 and the F-111 the Tornado's bars (their
-                // engines' own instruments are dials on the panel).
+                // engines' own instruments are dials on the panel). The Retro F-117 is the
+                // F-117A's airframe.
                 let own = |k: &AircraftKind| {
                     matches!(
                         k,
-                        AircraftKind::F22
+                        AircraftKind::F117Retro
+                            | AircraftKind::F22
                             | AircraftKind::FA18E
                             | AircraftKind::EA18G
                             | AircraftKind::A6

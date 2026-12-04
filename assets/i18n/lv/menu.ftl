@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Slepenā triecienlidmašīna
         Zemskaņas, 7 g
-        Moderna un klasiska kabīne
+        Kā īstā: 2 nodalījumi, bez lielgabala
+aircraft-f117retro =
+    .facts =
+        Klasiskās spēles F-117A
+        Klasiska kabīne, 4 nodalījumi, lielgabals
+        Gaiss-gaiss raķetes, lielāks radara atstarojums
 aircraft-f16 =
     .facts =
         Daudzfunkcionāls iznīcinātājs
@@ -402,12 +407,6 @@ menu-start-slider =
         Pacelšanās laiks
         Nakts no 18:00 līdz 06:00
         Saglabā JAUNA MISIJA
-menu-realistic-weapons = Reālistisks bruņojums
-    .facts =
-        Īstās lidmašīnas ierobežojumi
-        2 ieroču nodalījumi 4 vietā
-        Nav AIM-9 un AIM-120 raķešu
-        Nav pacelšanās un nolaišanās uz lidmašīnu bāzes kuģa
 menu-crash-protection = Aizsardzība pret avārijām
     .facts =
         Automātiski paceļas tuvu zemei (šasija ievilkta)

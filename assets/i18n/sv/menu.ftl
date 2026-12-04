@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Attackflygplan med smygteknik
         Underljud, 7 g
-        Modern och klassisk cockpit
+        Som det riktiga: 2 vapenutrymmen, ingen kanon
+aircraft-f117retro =
+    .facts =
+        Det klassiska spelets F-117A
+        Klassisk cockpit, 4 vapenutrymmen, kanon
+        Jaktrobotar, större radarsignatur
 aircraft-f16 =
     .facts =
         Mångsidigt jaktflygplan
@@ -402,12 +407,6 @@ menu-start-slider =
         Starttid
         Natt från 18:00 till 06:00
         Behålls av NYTT UPPDRAG
-menu-realistic-weapons = Realistiska vapen
-    .facts =
-        Det verkliga flygplanets begränsningar
-        2 vapenutrymmen i stället för 4
-        Inga AIM-9- eller AIM-120-robotar
-        Inga starter eller landningar på hangarfartyg
 menu-crash-protection = Kraschskydd
     .facts =
         Rättar upp automatiskt nära marken (med infällt landningsställ)

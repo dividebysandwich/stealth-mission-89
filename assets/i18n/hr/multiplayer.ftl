@@ -87,7 +87,6 @@ mp-address-note = Ostali igrači se pridružuju adresom ovog računala; za igru 
 mp-list-public = Prikaži na javnom popisu poslužitelja (ostali pronalaze igru u svom popisu poslužitelja)
 mp-rules = Pravila za sve
 mp-time-of-day = Doba dana (mjesečeve noći)
-mp-realistic-weapons = Realistično naoružanje F-117A
 mp-friendly-fire = Prijateljska paljba
 mp-airframe-losses = Gubici koštaju resurse
 mp-ai-missions = Prijateljske misije UI

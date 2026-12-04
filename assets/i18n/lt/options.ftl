@@ -11,10 +11,6 @@ options-footer = Išsaugoma kitiems skrydžiams; realizmo jungikliai pasirenkami
 
 options-section-language = Kalba
 options-section-classic-modern = Klasikinis / moderni
-options-cockpit = Kabina
-    .facts =
-        Moderni: didelės raiškos ekranai su apvadų mygtukais
-        Klasikinė: DOS eros prietaisų skydelio išdėstymas ir 77x60 ekranai (F-117A)
 options-hud = HUD
     .facts =
         Moderni: didelės raiškos F-16 stiliaus žalias HUD su NAV, AA ir AG režimais

@@ -130,7 +130,7 @@ pub fn campaign(
     let rules = stealth_host::Rules {
         no_ai_missions: true,
         airframe_losses: false,
-        ..super::rules_of(settings, false)
+        ..super::rules_of(settings)
     };
     let mut c = ActiveCampaign::new(format!("quick-{}", station.name()), setup, data, rules)?;
     c.quick = Some(Quick::new(station));

@@ -307,8 +307,10 @@ pub struct ActiveCampaign {
     ending: bool,
     /// Base the player is parked at between sorties.
     pub parked: Option<usize>,
-    /// The aircraft of the next sortie (the briefing's choice).
+    /// The aircraft of the next sortie (the briefing's choice), and for an F-117A whether it
+    /// is the Retro F-117.
     pub aircraft: Airframe,
+    pub retro: bool,
     /// The players (a coop game's).
     pub roster: Vec<PlayerInfo>,
     /// Asked for by the Ops screen, carried out next frame.
@@ -339,6 +341,11 @@ pub struct ActiveCampaign {
 }
 
 impl ActiveCampaign {
+    /// The game aircraft of the next sortie (the briefing's choice).
+    pub fn kind(&self) -> crate::aircraft::AircraftKind {
+        flown_kind(self.aircraft, self.retro)
+    }
+
     /// A new campaign alone on a theater.
     pub fn new(
         name: String,
@@ -401,6 +408,7 @@ impl ActiveCampaign {
             landed: None,
             parked: None,
             aircraft: Airframe::F117,
+            retro: false,
             roster: Vec::new(),
             actions: Vec::new(),
             resume: None,
@@ -511,13 +519,12 @@ pub fn start(
 }
 
 /// The rules of a campaign alone or served from this game: the game's own settings.
-pub fn rules_of(s: &crate::settings::Settings, realistic_weapons: bool) -> Rules {
+pub fn rules_of(s: &crate::settings::Settings) -> Rules {
     Rules {
         realistic_damage: s.realistic_damage,
         realistic_guidance: s.realistic_guidance,
         no_crashes: s.no_crashes,
         continuous_time: s.continuous_time,
-        realistic_weapons,
         friendly_fire: false,
         classic_terrain: !s.realistic_terrain,
         classic_ai_flight: !s.realistic_ai_flight,
@@ -544,7 +551,7 @@ pub fn from_args(app: &mut App) {
     let data = MissionData::load().expect("mission data");
     let tables = crate::flight::SimTables::load();
     let settings = crate::settings::Settings::from_args();
-    let rules = rules_of(&settings, args.iter().any(|a| a == "--lockheed"));
+    let rules = rules_of(&settings);
     // A quick air defence mission: a campaign of its own, never saved.
     if let Some(station) = quick_station {
         let code = get("--theater").unwrap_or_else(|| "central_europe".into()).to_ascii_lowercase();
@@ -651,6 +658,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.started = true;
     let c = &mut *c;
     c.aircraft = airframe_of(s.settings.aircraft);
+    c.retro = s.settings.aircraft == crate::aircraft::AircraftKind::F117Retro;
     c.wingmen = s.settings.wingmen;
     match c.role {
         Role::Client => s.combat.sim.make_mirror(c.me.0),
@@ -899,7 +907,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
         };
         c.ui.test_taken = pick.is_some() || flown.is_empty();
         if let Some(&(offer, _)) = pick {
-            let loadout = briefed_loadout(c, offer, None, c.aircraft);
+            let loadout = briefed_loadout(c, offer, None, c.kind());
             if let Some(loadout) = loadout {
                 let aircraft = c.aircraft;
                 let wingmen = c.wingmen;
@@ -1349,22 +1357,34 @@ pub fn briefed_loadout(
     c: &ActiveCampaign,
     offer: u32,
     base: Option<u16>,
-    aircraft: Airframe,
+    kind: crate::aircraft::AircraftKind,
 ) -> Option<crate::loadout::PlannedLoadout> {
     let o = c.state().board.iter().find(|o| o.id == offer)?.clone();
-    let m = sortie_mission(&c.mission, c.state(), &preview(&o, base.unwrap_or(o.base), aircraft));
-    Some(crate::loadout::PlannedLoadout::of(&m, kind_of(aircraft)))
+    let m = sortie_mission(&c.mission, c.state(), &preview_flown(&o, base.unwrap_or(o.base), kind));
+    Some(crate::loadout::PlannedLoadout::of(&m, kind))
 }
 
 /// The stores the briefing gives the mission of the AI aircraft `tag` (as on its pylons).
 pub fn control_loadout(c: &ActiveCampaign, tag: u32) -> Option<crate::loadout::PlannedLoadout> {
     let m = c.state().ai_missions.iter().find(|m| m.open() && m.tags.contains(&tag))?;
     let stealth_campaign::AiAirframe::Blue(aircraft) = m.airframe else { return None };
-    let m = sortie_mission(&c.mission, c.state(), &preview(&m.offer, m.from, aircraft));
-    Some(crate::loadout::PlannedLoadout::of(&m, kind_of(aircraft)))
+    // The AI's F-117As fly the Retro F-117's stores, and so does the player who takes one over.
+    let kind = flown_kind(aircraft, true);
+    let m = sortie_mission(&c.mission, c.state(), &preview_flown(&m.offer, m.from, kind));
+    Some(crate::loadout::PlannedLoadout::of(&m, kind))
 }
 
-/// A sortie not taken yet (for its briefing).
+/// A sortie not taken yet (for its briefing) in a game aircraft: the real F-117A or the Retro
+/// F-117.
+pub fn preview_flown(
+    o: &stealth_campaign::MissionOffer,
+    base: u16,
+    kind: crate::aircraft::AircraftKind,
+) -> Sortie {
+    Sortie { realistic: kind.lockheed(), ..preview(o, base, airframe_of(kind)) }
+}
+
+/// A sortie not taken yet (for its briefing); an F-117A's is the real one's.
 pub fn preview(o: &stealth_campaign::MissionOffer, base: u16, aircraft: Airframe) -> Sortie {
     Sortie {
         id: 0,
@@ -1376,7 +1396,7 @@ pub fn preview(o: &stealth_campaign::MissionOffer, base: u16, aircraft: Airframe
         flight: 0,
         position: 0,
         crew: Vec::new(),
-        realistic: false,
+        realistic: aircraft == Airframe::F117,
     }
 }
 
@@ -1402,7 +1422,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
-                    realistic: loadout.realistic,
+                    realistic: loadout.realistic(),
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
@@ -1500,7 +1520,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
-                    realistic: loadout.realistic,
+                    realistic: loadout.realistic(),
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
@@ -1593,7 +1613,9 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
 /// The campaign's airframe of a game aircraft, and back.
 pub fn airframe_of(k: crate::aircraft::AircraftKind) -> Airframe {
     match k {
-        crate::aircraft::AircraftKind::F117 => Airframe::F117,
+        crate::aircraft::AircraftKind::F117 | crate::aircraft::AircraftKind::F117Retro => {
+            Airframe::F117
+        }
         crate::aircraft::AircraftKind::F16 => Airframe::F16,
         crate::aircraft::AircraftKind::UH60 => Airframe::UH60,
         crate::aircraft::AircraftKind::AH1Z => Airframe::AH1Z,
@@ -1643,6 +1665,11 @@ pub fn kind_of(a: Airframe) -> crate::aircraft::AircraftKind {
         Airframe::AH64 => crate::aircraft::AircraftKind::AH64,
         Airframe::MH60R => crate::aircraft::AircraftKind::MH60R,
     }
+}
+
+/// The game aircraft flown in a campaign airframe: an F-117A is the Retro F-117 with `retro`.
+pub fn flown_kind(a: Airframe, retro: bool) -> crate::aircraft::AircraftKind {
+    if a == Airframe::F117 && retro { crate::aircraft::AircraftKind::F117Retro } else { kind_of(a) }
 }
 
 /// The host's events for this player and everybody.
@@ -1775,8 +1802,9 @@ fn retask_sortie(c: &ActiveCampaign, s: &mut Session, sortie: &Sortie) {
 fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start: &PlayerState) {
     let base = sortie.base as usize;
     let m = sortie_mission(&c.mission, c.state(), sortie);
-    let aircraft = kind_of(sortie.aircraft);
+    let aircraft = flown_kind(sortie.aircraft, !sortie.realistic);
     c.aircraft = sortie.aircraft;
+    c.retro = aircraft == crate::aircraft::AircraftKind::F117Retro;
     c.callsign = (sortie.flight > 0).then_some((sortie.flight, sortie.position.max(1)));
     // Another aircraft than the last sortie's: its cockpit, model and flight model.
     if s.settings.aircraft != aircraft {
@@ -1851,7 +1879,7 @@ fn leave(
     }
     if let Some(c) = c {
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
-        settings.aircraft = kind_of(c.aircraft);
+        settings.aircraft = c.kind();
         settings.wingmen = c.wingmen;
         c.save();
         commands.remove_resource::<ActiveCampaign>();
