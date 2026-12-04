@@ -488,9 +488,17 @@ pub(super) fn map(
     if !designating && let Some(pos) = hover {
         let mark =
             marks.iter().find(|m| m.rect.expand(4.0).contains(pos) || m.at.distance(pos) < 14.0);
-        let site = super::air_defence::hit(&view, sites, pos, map_draw::BIG * 2.0)
-            .filter(|_| layers.shows(Layer::DefenceReach) || preset != MapPreset::AirDefence);
         let picked = super::picture::pick(&view, &pic, pos, k);
+        // A site only when it is the unit under the pointer or nearer than any other: the
+        // tanks of a column, not the Gepard or M163 driving with them.
+        let site = super::air_defence::hit(&view, sites, pos, map_draw::BIG * 2.0)
+            .filter(|_| layers.shows(Layer::DefenceReach) || preset != MapPreset::AirDefence)
+            .filter(|&(u, d)| match &picked {
+                Some((super::unit_view::UnitRef::Aaa(a), _, _)) if *a == u => true,
+                Some((_, _, near)) => d < *near,
+                None => true,
+            })
+            .map(|(u, _)| u);
         if let Some(m) = mark {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             tips.show(&resp, Some(t!("mt-click-missions")));
@@ -511,7 +519,7 @@ pub(super) fn map(
             }
         } else {
             tips.show(&resp, picked.as_ref().map(|_| t!("mt-click-watch")));
-            if let Some((unit, name)) = picked {
+            if let Some((unit, name, _)) = picked {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 if resp.clicked() {
                     unit_view.watch(unit, name);

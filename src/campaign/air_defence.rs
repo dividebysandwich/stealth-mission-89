@@ -232,14 +232,13 @@ pub(super) fn overlay(
     }
 }
 
-/// The site under the pointer on the map.
-pub(super) fn hit(view: &MapView, sites: &[Site], pos: egui::Pos2, k: f32) -> Option<usize> {
+/// The site under the pointer on the map, and how far from it the pointer is (points).
+pub(super) fn hit(view: &MapView, sites: &[Site], pos: egui::Pos2, k: f32) -> Option<(usize, f32)> {
     sites
         .iter()
         .map(|s| (s.unit, view.to_screen(s.x as f32, s.y as f32).distance(pos)))
         .filter(|(_, d)| *d < 10.0 * k)
         .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(u, _)| u)
 }
 
 /// A site's one-line name ("P2 PATRIOT near Hatzerim") and its state ("auto, radar clear").
