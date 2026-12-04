@@ -54,6 +54,8 @@ pub struct Sky {
     /// only), and the strength of the red glow it leaves at the horizon.
     pub dark: f32,
     pub glow: f32,
+    /// The cockpit's darkness 0 .. 1 (`cockpit_darkness`): deeper than the night's.
+    pub cockpit_dark: f32,
     /// Mission date: days since 1970-01-01 (the moon's phase, the stars), and the theater's
     /// longitude and latitude.
     days: f64,
@@ -84,6 +86,7 @@ impl Default for Sky {
             day: 1.0,
             dark: 0.0,
             glow: 0.0,
+            cockpit_dark: 0.0,
             days: 0.0,
             lon: 0.0,
             lat: 45.0,
@@ -333,6 +336,18 @@ pub fn darkness(elev: f64, moonlight: f64) -> f64 {
     (1.0 - moonlight) * (1.0 - smoothstep(-14.0, -5.0, elev))
 }
 
+/// How much of the cockpit's darkness the moonlight lifts at most: the moon lights the panels
+/// down in the shade of the glare shield only dimly (lit as much as the world outside, they
+/// stood out far too bright).
+const COCKPIT_MOON: f64 = 0.3;
+
+/// How dark the cockpit is (0 .. 1) at a sun elevation (degrees): like the night's
+/// (`darkness`), but from earlier in the dusk, and the moonlight leaves most of it dark.
+pub fn cockpit_darkness(elev: f64, moonlight: f64) -> f64 {
+    let night = 1.0 - smoothstep(-12.0, -2.0, elev);
+    (1.0 - COCKPIT_MOON * moonlight) * night
+}
+
 fn test_arg(name: &str) -> Option<f64> {
     let a: Vec<String> = std::env::args().collect();
     a.windows(2).find(|w| w[0] == name).and_then(|w| w[1].parse().ok())
@@ -381,6 +396,7 @@ impl Sky {
             star_frame: self.star_frame_at(hours),
             day: day as f32,
             dark: darkness(elev, ground_moon) as f32,
+            cockpit_dark: cockpit_darkness(elev, ground_moon) as f32,
             glow: horizon_glow(elev, self.lat, self.summer) as f32,
             ..self.clone()
         };
@@ -421,7 +437,7 @@ impl Sky {
 fn classic_bodies(sky: &mut Sky, on: bool, night: bool) {
     sky.classic_bodies = on;
     // The classic palette is the sky: no darkness or glow over it.
-    (sky.dark, sky.glow) = (0.0, 0.0);
+    (sky.dark, sky.glow, sky.cockpit_dark) = (0.0, 0.0, 0.0);
     if !night {
         (sky.sun, sky.moon, sky.stars) = (crate::lighting::sun_direction(), Vec3::NEG_Y, 0.0);
         return;
@@ -568,6 +584,11 @@ mod tests {
         assert!((darkness(-30.0, 0.5) - 0.5).abs() < 1e-9);
         assert_eq!(darkness(0.0, 0.0), 0.0);
         assert!(darkness(-9.0, 0.0) > 0.2 && darkness(-9.0, 0.0) < 0.8);
+        // The cockpit stays darker: a full moon lifts little of it, the dusk darkens it sooner.
+        assert_eq!(cockpit_darkness(-30.0, 0.0), 1.0);
+        assert!((cockpit_darkness(-30.0, 1.0) - 0.7).abs() < 1e-9);
+        assert_eq!(cockpit_darkness(0.0, 0.0), 0.0);
+        assert!(cockpit_darkness(-6.0, 1.0) > darkness(-6.0, 1.0));
     }
 
     #[test]

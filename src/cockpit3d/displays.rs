@@ -539,9 +539,8 @@ pub(super) fn screen(
         }
         _ => None,
     };
-    // How it dims at night: the tubes keep their phosphors' glow a little brighter; the
-    // backlit instruments (the attitude ball, the HSI) have the instrument lighting's ink, the
-    // air defence consoles' shelter is dark day and night.
+    // What kind of screen it is: the backlit instruments (the attitude ball, the HSI) have the
+    // instrument lighting's ink, the air defence consoles' shelter is dark day and night.
     let kind = match role {
         CanvasRole::Adi | CanvasRole::Hsi | CanvasRole::Console(_) => None,
         CanvasRole::Approach => Some(ScreenKind::Lamp),
@@ -1055,9 +1054,6 @@ pub(super) fn update_displays(
     let (k, t) = (info.texels, TEXT_SCALE);
     a.set_ramp(ink.map(|i| i.1));
     g.set_ramp(ink.map(|i| i.2));
-    // The lamps, the lit buttons and the readouts dim at night (the backlit dials' ink, the
-    // ramp, keeps the instrument lighting's brightness).
-    g.set_gain(share.lamp_gain());
     let (c, glow) = (&mut a.canvas, &mut g.canvas);
     for &(face, r) in &info.faces {
         // A 3D instrument's (`super::instruments`).
