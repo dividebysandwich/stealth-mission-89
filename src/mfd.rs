@@ -856,6 +856,8 @@ pub struct Contact {
     pub own: bool,
     /// An enemy aircraft with a self-protection jammer (`stealth_sim::radar::jammer_type`).
     pub jammer: bool,
+    /// An aircraft's or a drone's speed (m/s; 0 for the others).
+    pub speed: f32,
 }
 
 /// A radar's threat ring on the HSD.

@@ -2625,6 +2625,9 @@ fn draw_hsd(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
     let av = &p.state.av;
     let Some(view) = hsd_view(av, ac) else { return };
     hsd_picture(p, c, view);
+    if av.f35() {
+        f35_track_table(p, c, ac);
+    }
     if soi {
         draw_cursor(c, av.hsd_cursor);
         if av.zoom_window() {
@@ -3188,6 +3191,25 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                     CYAN,
                 );
             }
+            ContactKind::Aircraft | ContactKind::Drone if f35 => {
+                let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
+                let locked = k.target.is_some() && k.target == p.contacts.locked;
+                if locked {
+                    c.stroke(o, q, 1.0, WHITE);
+                }
+                f35_air_track(c, q, d, k.friendly, locked);
+                // Its altitude (thousands of feet) right of it; the locked one's Mach left.
+                let kft = contact_feet(k) / 1000.0;
+                let col = if k.friendly { GREEN } else { WHITE };
+                let z = c.text_scale;
+                let (right, up) = (q.x + 7.0 * z, q.y - 4.0 * z);
+                stroke_text_at(c, right, up, &format!("{kft:.0}"), 5.0, 1.0, col, Align::Left);
+                if locked {
+                    let mach = format!("{:.2}", contact_mach(p, k));
+                    stroke_text_at(c, q.x - 7.0 * z, up, &mach, 5.0, 1.0, WHITE, Align::Right);
+                }
+                continue;
+            }
             ContactKind::Aircraft => {
                 let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
                 if k.friendly {
@@ -3310,6 +3332,176 @@ fn tsd_rings(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
         c.arc(o, reach, up - half, up + half, 1.0, GREEN);
     }
+}
+
+/// The F-35C's air track on its TSD: a friendly one a green arc open at the bottom, any other
+/// a red square, each with its velocity vector along `d`; the locked one filled white in the
+/// middle. (As large as the text: a large portal's page draws both at half its scale.)
+fn f35_air_track(c: &mut Canvas, q: Vec2, d: Vec2, friendly: bool, locked: bool) {
+    let z = c.text_scale;
+    let pen = (1.3 * z).max(0.8);
+    if friendly {
+        let up = -std::f32::consts::FRAC_PI_2;
+        c.arc(q + Vec2::new(0.0, 1.5 * z), 4.5 * z, up - 1.75, up + 1.75, pen, GREEN);
+        c.stroke(q + d * 4.0 * z, q + d * 10.0 * z, pen, GREEN);
+    } else {
+        c.frame(q - Vec2::splat(4.0 * z), q + Vec2::splat(4.0 * z), pen, RED);
+        // (From the square's edge along its heading.)
+        let edge = 4.0 * z / d.x.abs().max(d.y.abs()).max(0.1);
+        c.stroke(q + d * edge, q + d * (edge + 6.0 * z), pen, RED);
+    }
+    if locked {
+        let r = 2.0 * z;
+        c.fill_rect(
+            (q.x - r) as i32,
+            (q.y - r) as i32,
+            (2.0 * r).max(1.0) as i32,
+            (2.0 * r).max(1.0) as i32,
+            WHITE,
+        );
+    }
+}
+
+/// The radar's track of the locked aircraft, if the lock is the radar's.
+fn locked_track(p: &MfdParams) -> Option<crate::aa_radar::Track> {
+    let t = p.aa_radar.as_deref()?.track?;
+    (Some(t.target) == p.contacts.locked).then_some(t)
+}
+
+/// An aircraft contact's altitude in feet (contacts carry the simulation's compressed viewZ:
+/// feet up to 8192, half as fine up to 16384, a quarter above).
+fn contact_feet(k: &crate::mfd::Contact) -> f64 {
+    let v = k.alt as f64;
+    if v < 8192.0 {
+        v
+    } else if v < 12288.0 {
+        8192.0 + (v - 8192.0) * 2.0
+    } else {
+        16384.0 + (v - 12288.0) * 4.0
+    }
+}
+
+/// An aircraft contact's Mach number: the radar's track of it when that is the lock, else its
+/// speed on the datalink.
+fn contact_mach(p: &MfdParams, k: &crate::mfd::Contact) -> f64 {
+    let alt = contact_feet(k) * 0.3048;
+    let speed = locked_track(p)
+        .filter(|t| Some(t.target) == k.target)
+        .map_or(k.speed as f64, |t| t.speed as f64);
+    speed / sound_speed(alt)
+}
+
+/// The speed of sound (m/s) at `alt` metres (the standard atmosphere).
+fn sound_speed(alt: f64) -> f64 {
+    let t = (288.15 - 0.0065 * alt.clamp(0.0, 11_000.0)).max(216.65);
+    340.29 * (t / 288.15).sqrt()
+}
+
+/// The F-35C's TSD: the locked aircraft's track data in a table at the page's lower right,
+/// over its bottom legends: its symbol in a box on top, the fused track's (made up) ID and
+/// confidence, what the radar, the ESM and the IFF make of it, its bearing, range, heading and
+/// closing speed, its altitude and Mach.
+fn f35_track_table(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
+    let Some(crate::mfd::ContactRef::Unit(j)) = p.contacts.locked else { return };
+    let Some(k) = p.contacts.shown().find(|k| {
+        matches!(k.kind, ContactKind::Aircraft | ContactKind::Drone)
+            && k.target == Some(crate::mfd::ContactRef::Unit(j))
+    }) else {
+        return;
+    };
+    let Some((a, pos)) = ac else { return };
+    let track = locked_track(p);
+    let (e, n, _) = bevy_to_wu(pos.0);
+    let (dx, dy) = ((k.east - e) * WU, (k.north - n) * WU);
+    let range_m = dx.hypot(dy);
+    let bearing = (dx.atan2(dy).to_degrees().round() as i32).rem_euclid(360);
+    let heading = (k.heading as f64 / 65536.0 * 360.0).round() as i32 % 360;
+    let id = 100 + (j * 53 + 29) % 900;
+    let km = range_m / 1000.0;
+    let confidence = match track {
+        Some(_) => (0.97 - km / 200.0).clamp(0.55, 0.97),
+        None => (0.60 - km / 300.0).clamp(0.30, 0.60),
+    };
+    // Closing speed: the radar's, else from both velocities (level) along the line between.
+    let closure = track.map_or_else(
+        || {
+            let own_h = a.euler().0 as f64;
+            let own = DVec2::new(own_h.sin(), own_h.cos()) * (a.velocity as f64 / 27.0 * 0.514_444);
+            let h = k.heading as f64 / 65536.0 * std::f64::consts::TAU;
+            let tgt = DVec2::new(h.sin(), h.cos()) * k.speed as f64;
+            let los = DVec2::new(dx, dy).normalize_or_zero();
+            (own - tgt).dot(los)
+        },
+        |t| t.closure as f64,
+    );
+    let vc = format!("{:.0}", closure * 1.943_84);
+    let feet = contact_feet(k);
+    let mach = format!("{:.2}", contact_mach(p, k));
+    let rows: [(&str, String, u8); 5] = [
+        ("FUSION ID", format!("{id}"), WHITE),
+        ("CONFIDENCE", format!("{confidence:.2}"), WHITE),
+        ("RADAR", if track.is_some() { "STT".into() } else { String::new() }, WHITE),
+        ("ESM", if k.friendly { String::new() } else { format!("{id}") }, YELLOW),
+        (
+            "IFF",
+            if k.friendly { "FRND".into() } else { "UNKN".into() },
+            if k.friendly { GREEN } else { YELLOW },
+        ),
+    ];
+    let lines = [
+        format!("{bearing:03}°/{:.1}/HDG {heading:03}°/VC{vc}", range_m / 1852.0),
+        format!("ALT {:.1}K  M{mach}", feet / 1000.0),
+    ];
+    // In text units (a large portal's page draws its text half size, `Canvas::text_scale`).
+    let s = c.text_scale;
+    let (row, text) = (8.0 * s, 4.0);
+    let (w, h) = (c.w as f32, c.h as f32);
+    let width = 104.0 * s;
+    let (x1, bottom) = (w - 6.0, h - BAND as f32 - 2.0);
+    let x0 = x1 - width;
+    let top = bottom - row * (rows.len() + lines.len()) as f32;
+    // The rows and the lines under them.
+    c.fill_rect(x0 as i32, top as i32, width as i32, (bottom - top) as i32, BLACK);
+    c.frame(Vec2::new(x0, top), Vec2::new(x1, bottom), 1.0, WHITE);
+    for (i, (label, value, col)) in rows.iter().enumerate() {
+        let y = top + row * (i as f32 + 0.5);
+        if i > 0 {
+            c.stroke(Vec2::new(x0, y - row * 0.5), Vec2::new(x1, y - row * 0.5), 1.0, WHITE);
+        }
+        stroke_text_at(c, x0 + 3.0 * s, y, label, text, 1.0, WHITE, Align::Left);
+        stroke_text_at(c, x0 + 58.0 * s, y, value, text, 1.0, *col, Align::Left);
+    }
+    let y = top + row * rows.len() as f32;
+    c.stroke(Vec2::new(x0, y), Vec2::new(x1, y), 1.0, WHITE);
+    for (i, line) in lines.iter().enumerate() {
+        let y = y + row * (i as f32 + 0.5);
+        stroke_text_at(c, x0 + 3.0 * s, y, line, text, 1.0, WHITE, Align::Left);
+    }
+    // Over the rows: a step, and on it at the right the track's symbol in its box.
+    let step = row * 0.8;
+    let mid = x0 + width * 0.45;
+    let side = 20.0 * s;
+    c.fill_rect(
+        mid as i32,
+        (top - step - side) as i32,
+        (x1 - mid) as i32,
+        (step + side) as i32,
+        BLACK,
+    );
+    c.polyline(
+        &[
+            Vec2::new(mid, top),
+            Vec2::new(mid, top - step),
+            Vec2::new(x1 - side, top - step),
+            Vec2::new(x1 - side, top - step - side),
+            Vec2::new(x1, top - step - side),
+            Vec2::new(x1, top),
+        ],
+        1.0,
+        WHITE,
+    );
+    let q = Vec2::new(x1 - side / 2.0, top - step - side / 2.0);
+    f35_air_track(c, q, Vec2::new(0.0, -1.0), k.friendly, true);
 }
 
 /// A threat ring: solid around a Doppler radar, dotted around a pulse one.
@@ -5573,6 +5765,7 @@ mod tests {
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         };
         let contacts = Contacts {
             list: vec![
@@ -5602,6 +5795,7 @@ mod tests {
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         };
         let contacts =
             Contacts { list: vec![at(1000.0, true, 1), at(1100.0, false, 2)], ..default() };

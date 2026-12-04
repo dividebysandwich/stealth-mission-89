@@ -1857,6 +1857,7 @@ fn publish(
             seen,
             own: false,
             jammer,
+            speed: (u.speed as f64 * crate::world::WU) as f32,
         });
     }
     // The other players: friendly aircraft, and their weapons in flight.
@@ -1876,6 +1877,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: (v.knots as f64 * 0.514_444) as f32,
             });
         }
         for (_, m) in &p.missiles {
@@ -1892,6 +1894,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
@@ -1911,6 +1914,7 @@ fn publish(
             seen: true,
             own,
             jammer: false,
+            speed: 0.0,
         });
     }
     let objects = sim.objects();
@@ -1950,6 +1954,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
@@ -1982,6 +1987,7 @@ fn publish(
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         });
         ship_at.push((ob.x, ob.y));
     }
@@ -2014,6 +2020,7 @@ fn publish(
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         });
     }
     let heading_bam = to_bam(a.euler().0);
@@ -2076,6 +2083,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
