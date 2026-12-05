@@ -2337,7 +2337,12 @@ impl PanelLayout {
         for (k, label) in ["MODE", "FUZ", "QTY", "MULT", "INTV"].into_iter().enumerate() {
             put(legend(label), rect(-280.0 + 35.0 * k as f32, 51.0, 28.0, 10.0), None, false);
         }
-        put(Elem::Label("JETT", WARN.0, WARN.1), rect(-170.0, 150.0, 34.0, 13.0), None, false);
+        put(
+            Elem::Label("JETT", WARN.0, WARN.1),
+            rect(-170.0, 150.0, 34.0, 13.0),
+            Some(E::Action(Action::EmergencyJettison)),
+            false,
+        );
 
         // Right of the right MFD: the engine display panel (the nozzle angle needle over the
         // windows), the RWR and ECM lights and switches outboard of it, the countermeasures
@@ -2696,7 +2701,12 @@ impl PanelLayout {
         }
         put(Elem::Hazard, rect(-360.0, -72.0, 26.0, 30.0), None, false);
         put(Elem::Label("MASTER\nARM", 15, 5), rect(-360.0, -38.0, 26.0, 12.0), None, false);
-        put(Elem::Label("EMERG\nJETT", 17, 5), rect(-326.0, -70.0, 30.0, 14.0), None, false);
+        put(
+            Elem::Label("EMERG\nJETT", 17, 5),
+            rect(-326.0, -70.0, 30.0, 14.0),
+            Some(E::Action(Action::EmergencyJettison)),
+            false,
+        );
         // Outboard of the right DDI: the RWR scope, its keys under it, the warning and caution
         // lights two across under them.
         let rwr = rect(290.0, -176.0, 70.0, 70.0);

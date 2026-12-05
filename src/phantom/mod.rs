@@ -160,6 +160,23 @@ const WEAPON_LABELS: [&str; 8] = ["AGM\n12", "BOMBS", "RKTS\nDISP", "ARM", "TV",
 const JETTISON_LABELS: [&str; 8] =
     ["L\nWING", "L\nAFT", "L\nFWD", "OFF", "STORES", "R\nFWD", "R\nAFT", "R\nWING"];
 const JETTISON_OFF: u8 = 3;
+
+/// The stations (bit k: station k of the loadout, 1 2A 2 2B 3 4 5 6 7 8B 8 8A 9) the selective
+/// jettison knob's position lets go: a wing's pylons and rails, a Sparrow well, or every store
+/// on the wings and the centreline (STORES).
+fn jettison_stations(knob: u8) -> u32 {
+    let bits = |s: &[u32]| s.iter().fold(0, |m, &k| m | 1 << k);
+    match JETTISON_LABELS.get(knob as usize).copied().unwrap_or("OFF") {
+        "L\nWING" => bits(&[0, 1, 2, 3]),
+        "L\nAFT" => bits(&[5]),
+        "L\nFWD" => bits(&[4]),
+        "STORES" => bits(&[0, 1, 2, 3, 6, 9, 10, 11, 12]),
+        "R\nFWD" => bits(&[8]),
+        "R\nAFT" => bits(&[7]),
+        "R\nWING" => bits(&[9, 10, 11, 12]),
+        _ => 0,
+    }
+}
 /// The Pave Spike's range indicator's mode knob.
 const RANGE_MODE_LABELS: [&str; 3] = ["WRCS", "SET", "ROR"];
 
@@ -505,7 +522,12 @@ impl PhantomPanel {
             Key::CwPower => self.cw = step(self.cw, 3),
             Key::Interlock => self.interlock_out = !self.interlock_out,
             Key::Jettison => self.jettison = step(self.jettison, JETTISON_LABELS.len()),
-            Key::JettisonPush | Key::PodBit | Key::PodReject => {
+            // PUSH TO JETT: the stations the selective jettison knob is at.
+            Key::JettisonPush => {
+                let mask = jettison_stations(self.jettison);
+                return (mask != 0).then_some(PanelOut::Jettison(mask));
+            }
+            Key::PodBit | Key::PodReject => {
                 if key == Key::PodBit {
                     self.pod_bit = self.pod_bit % 4 + 1;
                 }

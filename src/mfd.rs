@@ -627,7 +627,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         // The keypad slew is no action: the mode it works in.
         MfdCmd::WaypointNudge(..) => Action::ChangeWaypoint,
         MfdCmd::Sms(true) => Action::MissionOrders,
-        MfdCmd::Jett | MfdCmd::JettStation(_) => Action::Ordnance,
+        MfdCmd::Jett | MfdCmd::JettStation(_) => Action::JettisonSelect,
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }

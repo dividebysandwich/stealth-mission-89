@@ -50,6 +50,7 @@ impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TimeAccel>()
             .add_message::<SelectStation>()
+            .add_message::<JettisonStations>()
             .init_resource::<PlayerCollision>()
             .init_resource::<crate::hud::DamageFlash>()
             .add_systems(
@@ -639,6 +640,35 @@ fn stop_combat(
     accel.level = 0;
 }
 
+/// Jettison these stations' stores (bit k: station k): a cockpit's jettison control.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct JettisonStations(pub u32);
+
+/// The station after `from` (from the first without) that has stores to jettison.
+fn next_jett_station(loaded: &[bool], from: Option<u8>) -> Option<usize> {
+    let n = loaded.len();
+    let start = from.map_or(0, |k| k as usize + 1);
+    (0..n).map(|i| (start + i) % n).find(|&k| loaded[k])
+}
+
+/// The stations an emergency jettison empties (bit k: station k): every loaded one under the
+/// wings and the fuselage, the fuel tanks too, but not the air-to-air missiles nor a bay's.
+pub fn emergency_jettison(
+    stores: &crate::hud::Stores,
+    aircraft: crate::aircraft::AircraftKind,
+) -> u32 {
+    let points = crate::loadout::layout(aircraft).hardpoints;
+    let mut mask = 0;
+    for (k, &(g, n)) in stores.stations.iter().enumerate().take(32) {
+        let bay = points.get(k).is_some_and(|h| h.bay);
+        let Some(b) = g.and_then(|g| stores.bays.get(g)) else { continue };
+        if n > 0 && !bay && !b.air_to_air {
+            mask |= 1 << k;
+        }
+    }
+    mask
+}
+
 /// Select the weapon on this station (the simulation's index; `stealth_sim::SELECT_GUN` the
 /// cannon): a touch on the F-35C's stores page.
 #[derive(Message, Debug, Clone, Copy)]
@@ -660,6 +690,8 @@ fn collect_commands(
     manning: Option<Res<crate::station::Manning>>,
     mut select: MessageReader<SelectStation>,
     mut mfd: Option<ResMut<crate::mfd::MfdState>>,
+    stores: Res<crate::hud::Stores>,
+    mut jettison: MessageReader<JettisonStations>,
 ) {
     // The helicopters, the C-5 and the AC-130 have no ejection seats.
     let no_seat = settings.aircraft.spec().helicopter
@@ -683,6 +715,9 @@ fn collect_commands(
     if let Some(SelectStation(s)) = select.read().last() {
         c.select = Some(*s);
     }
+    for JettisonStations(mask) in jettison.read() {
+        c.jettison |= mask;
+    }
     for crate::avionics::LockRequest(target) in locks.read() {
         match *target {
             ContactRef::Unit(i) => c.lock_unit = u16::try_from(i).ok(),
@@ -693,7 +728,36 @@ fn collect_commands(
     }
     for ActionEvent(a) in actions.read() {
         match a {
+            // Selective jettison: the next weapon key steps through the stations to jettison.
+            Action::SelectWeapon if mfd.as_ref().is_some_and(|m| m.av.sms_jett) => {
+                if let Some(m) = mfd.as_mut()
+                    && let Some(k) = next_jett_station(&m.jett_stations, m.av.jett_station)
+                {
+                    m.av.jett_station = Some(k as u8);
+                    let store = stores
+                        .stations
+                        .get(k)
+                        .and_then(|&(g, _)| stores.bays.get(g?))
+                        .map_or(String::new(), |b| b.name.clone());
+                    msgs.show(tf!("hud-jett-station", station = k as u32 + 1, store = store));
+                }
+            }
             Action::SelectWeapon => c.next_bay = true,
+            Action::JettisonSelect => {
+                if let Some(m) = mfd.as_mut() {
+                    m.av.sms_jett = !m.av.sms_jett;
+                    m.av.sms_ord = false;
+                    m.av.jett_station = None;
+                    msgs.show(if m.av.sms_jett {
+                        tf!("hud-jett-select")
+                    } else {
+                        tf!("hud-jett-off")
+                    });
+                }
+            }
+            Action::EmergencyJettison => {
+                c.jettison |= emergency_jettison(&stores, settings.aircraft);
+            }
             // At a console the trigger is the Gepard's (`station`), not the parked aircraft's;
             // in another's gunner's cockpit his (`gunner::send_aim`).
             Action::FireWeapon

@@ -274,6 +274,8 @@ pub fn action_text(a: Action) -> (String, &'static str) {
         ClearTarget => "tip-clear-target",
         SelectWeapon => "tip-select-weapon",
         FireWeapon => "tip-fire-weapon",
+        JettisonSelect => "tip-jettison-select",
+        EmergencyJettison => "tip-emergency-jettison",
         Flare => "tip-flare",
         Chaff => "tip-chaff",
         Decoy => "tip-decoy",

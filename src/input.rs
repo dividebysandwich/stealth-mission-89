@@ -81,6 +81,12 @@ pub enum Action {
     WingSweepAuto,
     SelectWeapon,
     FireWeapon,
+    /// Selective jettison on or off (the SMS page's S-J): the next weapon key then steps
+    /// through the stations, the trigger jettisons the one chosen.
+    JettisonSelect,
+    /// Emergency jettison: every store under the wings and the fuselage (not the air-to-air
+    /// missiles, not what is in a bay) at once.
+    EmergencyJettison,
     Flare,
     Chaff,
     IrJammer,
@@ -519,6 +525,8 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::Digit3, IrJammer),
         (None, K::Digit4, Ecm),
         (None, K::Digit5, Decoy),
+        (Alt, K::KeyJ, JettisonSelect),
+        (Shift, K::KeyJ, EmergencyJettison),
         (Alt, K::KeyW, RwrPriority),
         (Alt, K::KeyE, RwrSeparate),
         (None, K::Digit6, Gear),

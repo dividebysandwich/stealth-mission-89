@@ -57,7 +57,11 @@ impl PanelLayout {
         // -178; the builder's plates.)
         put(key("HOOK\nSTOVL"), rect(-250.0, 24.0, 30.0, 16.0), None);
         put(Elem::Hazard, rect(-255.0, 50.0, 40.0, 36.0), None);
-        put(Elem::Label("JETTISON", 47, 5), rect(-255.0, 90.0, 40.0, 10.0), None);
+        put(
+            Elem::Label("JETTISON", 47, 5),
+            rect(-255.0, 90.0, 40.0, 10.0),
+            Some(E::Action(Action::EmergencyJettison)),
+        );
         put(Elem::GearLights, rect(-193.0, 50.0, 30.0, 30.0), None);
         put(Elem::Label("REMAINING\nBRK APPL", 47, 5), rect(-257.0, 110.0, 44.0, 14.0), None);
         put(

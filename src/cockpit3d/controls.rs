@@ -32,6 +32,8 @@ pub enum PanelOut {
     Mfd(MfdCmd),
     /// The HUD's mode (0 NAV, 1 A-A, 2 A-G; the F-4E's sight mode knob).
     HudMode(u8),
+    /// Jettison these stations' stores (bit k: station k; the F-4E's PUSH TO JETT).
+    Jettison(u32),
 }
 
 /// A control of a cockpit's own panel (the A-6's `intruder::Key`, the F-14's `tomcat::Key`): how
@@ -421,6 +423,7 @@ fn parse_mfd_cmd(s: &str) -> Option<MfdCmd> {
 pub(super) struct Fire<'w, 's> {
     actions: MessageWriter<'w, ActionEvent>,
     mfd_commands: MessageWriter<'w, MfdCommand>,
+    jettison: MessageWriter<'w, crate::combat::JettisonStations>,
     hud: Res<'w, HudState>,
     mfd: Res<'w, MfdState>,
     console: MessageWriter<'w, ConsoleButton>,
@@ -533,6 +536,9 @@ impl Fire<'_, '_> {
             }
             Some(PanelOut::Mfd(c)) => {
                 self.mfd_commands.write(MfdCommand(c));
+            }
+            Some(PanelOut::Jettison(mask)) => {
+                self.jettison.write(crate::combat::JettisonStations(mask));
             }
             Some(PanelOut::HudMode(target)) => {
                 let cur = match self.hud.mode {

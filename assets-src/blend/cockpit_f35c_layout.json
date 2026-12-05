@@ -241,9 +241,9 @@
       "round": false
     },
     {
-      "control": null,
+      "control": "Action(EmergencyJettison)",
       "key": "Item(Label(\"JETTISON\", 47, 5))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
         -255.0,
         90.0,

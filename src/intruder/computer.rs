@@ -229,11 +229,21 @@ pub(super) fn drive(
     // The switches moved: the selection follows them to the weapon of the station switched in.
     if before.stations.is_some_and(|s| s != panel.stations) {
         let was = before.stations.unwrap_or(panel.stations);
-        before.want = STATION_BAYS.iter().enumerate().find_map(|(i, bay)| {
-            let (w, n) = *bays.get((*bay)?)?;
+        let switched_in = STATION_BAYS.iter().enumerate().find_map(|(i, bay)| {
+            let b = (*bay)?;
+            let (w, n) = *bays.get(b)?;
             (panel.stations[i] != StationSelect::Off && was[i] == StationSelect::Off && n > 0)
-                .then_some(w)
+                .then_some((b, w))
         });
+        if mfd.av.sms_jett {
+            // Selective jettison: the station switched in is the one to jettison.
+            if let Some((b, _)) = switched_in {
+                mfd.av.jett_station = Some(b as u8);
+            }
+            before.want = None;
+        } else {
+            before.want = switched_in.map(|(_, w)| w);
+        }
     } else if before.weapon.is_some_and(|w| w != weapon) && before.want.is_none() && weapon >= 0 {
         // The weapon was stepped by its key: the switches follow.
         select(&mut panel, &bays, weapon);

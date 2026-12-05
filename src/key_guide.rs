@@ -64,6 +64,8 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
             &[
                 (Actions(&[SelectWeapon]), "kg-select-weapon"),
                 (Actions(&[FireWeapon]), "kg-fire-weapon"),
+                (Actions(&[JettisonSelect]), "kg-jettison-select"),
+                (Actions(&[EmergencyJettison]), "kg-emergency-jettison"),
                 (Gun, "kg-gun"),
                 (Actions(&[BombMode]), "kg-bomb-mode"),
             ],
