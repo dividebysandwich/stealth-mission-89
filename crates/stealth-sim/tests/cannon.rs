@@ -80,3 +80,31 @@ fn only_the_a10_and_the_apache_destroy_tanks() {
     // The others' rounds still destroy what is softer.
     assert!(rounds_to_destroy(&cobra, GroundKind::Technical, 0).is_some());
 }
+
+/// Realistic damage: a round counts only where it comes down on the vehicle (no reach, no
+/// strike rolls): a truck takes three 20 mm hits; rounds 10 m off it (inside the classic reach)
+/// do nothing.
+#[test]
+fn realistic_rounds_must_land_on_the_vehicle() {
+    let d = data();
+    let s = MissionSettings { theater: 3, kind: MissionKind::Strike, ..Default::default() };
+    let m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(0x4321)).unwrap();
+    let opts = SimOptions { realistic_damage: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let at = (16384.0 * M_PER_MAP, 16384.0 * M_PER_MAP);
+    let fine = Some(Fine { e: at.0 as f32, n: at.1 as f32, heading: 0.0 });
+    let kind = GroundKind::ArmyTruck;
+    *sim.units_mut() = vec![GroundUnit { kind, x: 16384, y: 16384, fine, ..Default::default() }];
+    let (x, y) = sim.units()[0].map_xy();
+    // 10 m east of its middle (it is 2.5 m wide).
+    for _ in 0..50 {
+        sim.drop_gun_round((x + 10.0 / M_PER_MAP, y));
+    }
+    assert!(!sim.units()[0].destroyed);
+    // 2 m ahead of its middle, on it.
+    for n in 1..=3 {
+        assert!(!sim.units()[0].destroyed, "destroyed after {n} hits");
+        sim.drop_gun_round((x, y - 2.0 / M_PER_MAP));
+    }
+    assert!(sim.units()[0].destroyed);
+}

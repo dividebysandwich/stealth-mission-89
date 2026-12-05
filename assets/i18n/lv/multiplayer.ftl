@@ -87,7 +87,6 @@ mp-address-note = Citi spēlētāji pievienojas ar šī datora adresi; lai spēl
 mp-list-public = Iekļaut publiskajā serveru sarakstā (citi atrod spēli savā serveru sarakstā)
 mp-rules = Noteikumi visiem
 mp-time-of-day = Diennakts laiks (mēness apgaismotas naktis)
-mp-realistic-weapons = Reālistisks F-117A bruņojums
 mp-friendly-fire = Draudzīgā uguns
 mp-airframe-losses = Zaudējumi maksā resursus
 mp-ai-missions = Draudzīgās MI misijas

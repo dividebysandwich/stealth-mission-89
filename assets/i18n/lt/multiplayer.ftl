@@ -87,7 +87,6 @@ mp-address-note = Kiti žaidėjai jungiasi šio kompiuterio adresu; norėdami ž
 mp-list-public = Rodyti viešajame serverių sąraše (kiti suras žaidimą savo serverių sąraše)
 mp-rules = Taisyklės visiems
 mp-time-of-day = Paros laikas (mėnesienos naktys)
-mp-realistic-weapons = Realistiški F-117A ginklai
 mp-friendly-fire = Draugiška ugnis
 mp-airframe-losses = Nuostoliai kainuoja išteklių
 mp-ai-missions = Draugiškos DI misijos

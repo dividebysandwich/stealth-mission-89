@@ -51,8 +51,9 @@ pub struct HmdPlugin;
 
 impl Plugin for HmdPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (switch_mode, attach).chain().run_if(in_state(AppState::Flight)))
-            .add_systems(OnExit(AppState::Flight), despawn)
+        app.init_resource::<Boarded>()
+            .add_systems(Update, (switch_mode, attach).chain().run_if(in_state(AppState::Flight)))
+            .add_systems(OnExit(AppState::Flight), (despawn, |mut b: ResMut<Boarded>| b.0 = None))
             .add_systems(
                 PostUpdate,
                 draw.after(bevy::transform::TransformSystems::Propagate)
@@ -117,14 +118,26 @@ impl HmdMode {
     }
 }
 
+/// The aircraft flown since the flight began (`switch_mode`).
+#[derive(Resource, Default)]
+struct Boarded(Option<crate::aircraft::AircraftKind>);
+
 /// Steps the helmet display's mode (aircraft with one), remembered between runs when the game
-/// started into the menu.
+/// started into the menu. The F-35's helmet, its only head-up display, is on whenever one is
+/// boarded (the mode remembered off, say from another aircraft's helmet, turned on).
 fn switch_mode(
     mut actions: MessageReader<ActionEvent>,
     mut settings: ResMut<Settings>,
     mut msg: ResMut<HudMessages>,
+    mut boarded: ResMut<Boarded>,
 ) {
     let hmd = settings.aircraft.spec().hmd;
+    if boarded.0 != Some(settings.aircraft) {
+        boarded.0 = Some(settings.aircraft);
+        if hmd == Hmd::Hmds && settings.hmd_mode == HmdMode::Off {
+            settings.hmd_mode = HmdMode::On;
+        }
+    }
     let mut changed = false;
     for ActionEvent(a) in actions.read() {
         if *a == Action::HmdMode && hmd != Hmd::None {
@@ -277,6 +290,7 @@ pub(crate) fn draw_scene(
         waypoints: Vec::new(),
         gun_line: line,
         blink,
+        readouts: true,
         knots,
         alt,
     };
@@ -367,6 +381,7 @@ fn draw(
     glass: Query<(&GlobalTransform, &Mesh3d), With<HudGlass>>,
     meshes: Res<Assets<Mesh>>,
     mut blank: Local<bool>,
+    hud: crate::hud::HudParams,
 ) {
     let Ok((parent, mut tex, vis)) = visors.single_mut() else { return };
     if *vis == Visibility::Hidden {
@@ -398,7 +413,13 @@ fn draw(
     *blank = false;
     let head = head.rotation;
     tex.canvas.px.fill(0);
-    let full = settings.aircraft.spec().hmd == Hmd::Full;
+    let full = settings.aircraft.spec().hmd.full();
+    // The F-35's virtual HUD: the HUD's symbols where the nose is (the speed and altitude
+    // boxes the visor carries step aside while they are in view).
+    let virtual_hud = (settings.aircraft.spec().hmd == Hmd::Hmds)
+        .then(|| hud.frame(mfd.camera_shown()))
+        .flatten();
+    let nose_in_view = (head.inverse() * (a.orientation * Vec3::NEG_Z)).z < -READOUTS_COS;
     let waypoints = waypoints
         .points
         .iter()
@@ -442,13 +463,12 @@ fn draw(
         }),
         pod: mfd
             .av
-            .tgp
-            .los_ground
+            .sight_ground()
             .and_then(|p| {
                 let eye = pos.0 + (a.orientation * settings.cockpit_eye()).as_dvec3();
                 (p - eye).as_vec3().try_normalize()
             })
-            .or(mfd.av.tgp.los),
+            .or(mfd.av.sight_direction()),
         waypoints,
         gun_line: (full && stores.gun_selected).then(|| {
             let rounds = stores.gun_rounds.unwrap_or(0);
@@ -460,8 +480,15 @@ fn draw(
         blink: crate::hud::blink(&time),
         knots: a.knots().max(0.0),
         alt: a.altitude.clamp(0.0, 65535.0),
+        readouts: virtual_hud.is_none() || !nose_in_view,
     };
     draw_visor(&mut tex.canvas, &frame);
+    if let Some(mut f) = virtual_hud {
+        f.field_bottom = None;
+        let mut h = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
+        crate::hud::modern::draw(&mut h, &f);
+        draw_virtual_hud(&mut tex.canvas, &h, head.inverse() * a.orientation);
+    }
     tex.dirty = true;
 }
 
@@ -491,7 +518,9 @@ struct Frame {
     waypoints: Vec<(Vec3, usize, bool)>,
     gun_line: Option<String>,
     blink: bool,
-    /// Airspeed (knots) and altitude (feet), boxed either side of the visor's centre.
+    /// Airspeed (knots) and altitude (feet), boxed either side of the visor's centre (unless
+    /// not `readouts`: the virtual HUD's are in view).
+    readouts: bool,
     knots: f32,
     alt: f32,
 }
@@ -599,10 +628,47 @@ fn draw_visor(c: &mut Canvas, f: &Frame) {
         Vec2::new(CX - READOUT_SLACK, MARGIN + 20.0),
         Vec2::new(CX + READOUT_SLACK, HEIGHT as f32 - MARGIN - 20.0),
     );
+    if !f.readouts {
+        return;
+    }
     let speed = format!("{}", f.knots.round() as i32);
     crate::hud::modern::boxed(c, at.x - READOUT, at.y, &speed, 3, Align::Left);
     let alt = crate::hud::modern::altitude_text(f.alt);
     crate::hud::modern::boxed(c, at.x + READOUT, at.y, &alt, 6, Align::Right);
+}
+
+/// The virtual HUD's symbols are drawn while the nose is within this cosine of the line of
+/// sight (about 55 degrees: the HUD canvas's corners); its boxes replace the visor's within it.
+const VIRTUAL_HUD_COS: f32 = 0.57;
+/// The virtual HUD's speed and altitude boxes are on the visor while the nose is within this
+/// cosine of the line of sight (about 12 degrees): the visor's own step aside for them.
+const READOUTS_COS: f32 = 0.978;
+
+/// The HUD canvas `hud` (`hud::modern`'s angular canvas, its centre the nose) drawn on the visor
+/// where it lies seen from the head (`to_head`: the aircraft's frame to the head's): each visor
+/// pixel looks along its direction into the HUD's.
+fn draw_virtual_hud(c: &mut Canvas, hud: &Canvas, to_head: Quat) {
+    use crate::hud::modern::{CX as HX, CY as HY, SCALE as HS};
+    let nose = to_head * Vec3::NEG_Z;
+    if -nose.z < VIRTUAL_HUD_COS {
+        return;
+    }
+    let m = Mat3::from_quat(to_head.inverse());
+    let (hw, hh) = (hud.w as i32, hud.h as i32);
+    for y in 0..HEIGHT {
+        let dy = (CY - y as f32 - 0.5) / SCALE;
+        for x in 0..WIDTH {
+            let d = m * Vec3::new((x as f32 + 0.5 - CX) / SCALE, dy, -1.0);
+            if d.z > -1e-3 {
+                continue;
+            }
+            let hx = (HX + HS * d.x / -d.z) as i32;
+            let hy = (HY - HS * d.y / -d.z) as i32;
+            if hx >= 0 && hy >= 0 && hx < hw && hy < hh && hud.px[(hy * hw + hx) as usize] != 0 {
+                c.px[y * WIDTH + x] = INK;
+            }
+        }
+    }
 }
 
 /// The horizon: the level great circle round the head's heading, as far as the visor reaches.
@@ -682,9 +748,31 @@ mod tests {
             waypoints: Vec::new(),
             gun_line: None,
             blink: true,
+            readouts: true,
             knots: 0.0,
             alt: 0.0,
         }
+    }
+
+    /// The virtual HUD's symbols lie where the nose is: straight ahead in the middle of the
+    /// visor, off it looking aside.
+    #[test]
+    fn virtual_hud_follows_the_nose() {
+        let mut hud = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
+        let (hx, hy) = (crate::hud::modern::CX as usize, crate::hud::modern::CY as usize);
+        hud.px[hy * hud.w + hx] = 1;
+        let lit = |to_head: Quat| {
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            draw_virtual_hud(&mut c, &hud, to_head);
+            c.px.iter().position(|&p| p == INK).map(|i| (i % WIDTH, i / WIDTH))
+        };
+        let (x, y) = lit(Quat::IDENTITY).unwrap();
+        assert!((x as f32 - CX).abs() <= 1.0 && (y as f32 - CY).abs() <= 1.0, "{x} {y}");
+        // The head turned 10 degrees left: the nose to the right of the visor's middle.
+        let (x, _) = lit(Quat::from_rotation_y(-10f32.to_radians())).unwrap();
+        assert!(x as f32 > CX + 150.0, "{x}");
+        // Looking back: nothing.
+        assert!(lit(Quat::from_rotation_y(std::f32::consts::PI)).is_none());
     }
 
     /// The line of sight through a triangle ahead, not one behind or beside it.

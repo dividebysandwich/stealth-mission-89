@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Avión de ataque furtivo
         Subsónico, 7 g
-        Cabina moderna y clásica
+        Como el real: 2 bodegas, sin cañón
+aircraft-f117retro =
+    .facts =
+        El F-117A del juego clásico
+        Cabina clásica, 4 bodegas, cañón
+        Misiles aire-aire, mayor firma de radar
 aircraft-f16 =
     .facts =
         Caza polivalente
@@ -305,6 +310,16 @@ aircraft-f4e =
         Cazabombardero de la época de Vietnam, piloto y oficial de sistemas de armas
         Mach 2,2, cañón M61 bajo el morro
         Sparrow en cuatro alojamientos bajo el vientre, Sidewinder
+aircraft-f15e =
+    .facts =
+        Caza de ataque de doble función, piloto y oficial de sistemas de armas
+        Mach 2,3, cañón M61, radar de seguimiento del terreno
+        Bombas en filas sobre sus tanques conformes, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Caza furtivo polivalente embarcado
+        Mach 1,6, 7,5 g, cabina panorámica con pantalla táctil
+        Bodegas de armas internas, pilones alares para cargas pesadas
 aircraft-a6 =
     .facts =
         Avión de ataque embarcado todo tiempo, dos tripulantes lado a lado
@@ -397,12 +412,6 @@ menu-start-slider =
         Hora de despegue
         Noche de 18:00 a 06:00
         Se conserva con NUEVA MISIÓN
-menu-realistic-weapons = Armamento realista
-    .facts =
-        Los límites del avión real
-        2 bodegas de armas en lugar de 4
-        Sin misiles AIM-9 ni AIM-120
-        Sin despegues ni apontajes en portaaviones
 menu-crash-protection = Protección anticolisión
     .facts =
         Recupera automáticamente cerca del suelo (tren arriba)

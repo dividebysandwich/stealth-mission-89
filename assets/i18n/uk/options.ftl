@@ -11,10 +11,6 @@ options-footer = Зберігається для наступних польот
 
 options-section-language = Мова
 options-section-classic-modern = Класичний / Сучасний
-options-cockpit = Кабіна
-    .facts =
-        Сучасна: дисплеї високої роздільності з кнопками по краях
-        Класична: розташування приладів епохи DOS і дисплеї 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Сучасний: зелений HUD високої роздільності в стилі F-16 з режимами NAV, AA і AG

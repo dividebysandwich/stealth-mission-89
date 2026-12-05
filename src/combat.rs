@@ -49,6 +49,7 @@ pub struct CombatPlugin;
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TimeAccel>()
+            .add_message::<SelectStation>()
             .init_resource::<PlayerCollision>()
             .init_resource::<crate::hud::DamageFlash>()
             .add_systems(
@@ -370,12 +371,27 @@ fn start_combat(
         .and_then(|p| p.tour)
         .map(|t| t.damage);
     let prior_tiles = prior_damage.as_ref().map(|d| d.tiles.clone()).unwrap_or_default();
-    let external_stores = !settings.aircraft.spec().bomb_bay;
+    // The stores chosen in the menu, else the briefed ones on this aircraft.
+    let mut loadout = loadout
+        .filter(|l| l.fits(m, settings.aircraft))
+        .map(|l| l.clone())
+        .unwrap_or_else(|| crate::loadout::PlannedLoadout::of(m, settings.aircraft));
+    // Test aid `--stores 2,2,-,36`: the weapon on each station (`-` none), whatever fits.
+    if let Some(list) = std::env::args().skip_while(|a| a != "--stores").nth(1) {
+        for (s, w) in loadout.stores.iter_mut().zip(list.split(',')) {
+            *s = w.trim().parse().ok();
+        }
+    }
+    // (The F-35C carries its stores outside, giving up its small radar return, when its wing
+    // pylons are loaded.)
+    let external_stores = !settings.aircraft.spec().bomb_bay || loadout.on_pylons();
     let helicopter = settings.aircraft.spec().helicopter;
     let gunship = settings.aircraft.spec().turret;
     // (The F-111 flies as the Tornado in the simulation: low under the radars, two seats.)
     let aardvark = settings.aircraft == crate::aircraft::AircraftKind::F111;
     let phantom = settings.aircraft == crate::aircraft::AircraftKind::F4E;
+    let strike_eagle = settings.aircraft == crate::aircraft::AircraftKind::F15E;
+    let lightning = settings.aircraft == crate::aircraft::AircraftKind::F35C;
     let tornado = aardvark || settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     let a10 = settings.aircraft == crate::aircraft::AircraftKind::A10;
     let comanche = settings.aircraft == crate::aircraft::AircraftKind::RAH66;
@@ -417,6 +433,8 @@ fn start_combat(
             tomcat,
             aardvark,
             phantom,
+            strike_eagle,
+            lightning,
             ..c.rules.sim_options()
         },
         None => SimOptions {
@@ -442,6 +460,8 @@ fn start_combat(
             tomcat,
             aardvark,
             phantom,
+            strike_eagle,
+            lightning,
             realistic_damage: settings.realistic_damage,
             realistic_guidance: settings.realistic_guidance,
             realistic_ai_flight: settings.realistic_ai_flight,
@@ -459,17 +479,6 @@ fn start_combat(
         _ => default(),
     };
     let mut sim = Sim::with_water(&data, m, opts, water);
-    // The stores chosen in the menu, else the briefed ones on this aircraft.
-    let mut loadout = loadout
-        .filter(|l| l.fits(m, settings.aircraft))
-        .map(|l| l.clone())
-        .unwrap_or_else(|| crate::loadout::PlannedLoadout::of(m, settings.aircraft));
-    // Test aid `--stores 2,2,-,36`: the weapon on each station (`-` none), whatever fits.
-    if let Some(list) = std::env::args().skip_while(|a| a != "--stores").nth(1) {
-        for (s, w) in loadout.stores.iter_mut().zip(list.split(',')) {
-            *s = w.trim().parse().ok();
-        }
-    }
     let start_loadout = (loadout.stations(), loadout.first_choice(m));
     sim.set_loadout(&start_loadout.0);
     sim.select_bay(start_loadout.1);
@@ -630,6 +639,11 @@ fn stop_combat(
     accel.level = 0;
 }
 
+/// Select the weapon on this station (the simulation's index; `stealth_sim::SELECT_GUN` the
+/// cannon): a touch on the F-35C's stores page.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct SelectStation(pub u8);
+
 /// Keys -> one-shot simulation commands, collected until the next frame.
 #[allow(clippy::too_many_arguments)]
 fn collect_commands(
@@ -644,6 +658,7 @@ fn collect_commands(
     settings: Res<crate::settings::Settings>,
     mut msgs: ResMut<HudMessages>,
     manning: Option<Res<crate::station::Manning>>,
+    mut select: MessageReader<SelectStation>,
 ) {
     // The helicopters, the C-5 and the AC-130 have no ejection seats.
     let no_seat = settings.aircraft.spec().helicopter
@@ -663,6 +678,9 @@ fn collect_commands(
     }
     if unlocks.read().count() > 0 {
         c.clear_target = true;
+    }
+    if let Some(SelectStation(s)) = select.read().last() {
+        c.select = Some(*s);
     }
     for crate::avionics::LockRequest(target) in locks.read() {
         match *target {
@@ -758,21 +776,22 @@ fn player_state(
         collided,
         hud_mode: sim_hud_mode(hud.mode),
         // The gunship's pod is always up, its page shown or not: the target keys pick with it.
-        camera_mfd: mfd.camera_shown() || mfd.av.tgp.los.is_some(),
+        camera_mfd: mfd.camera_shown() || mfd.av.sight_direction().is_some(),
         external_view: !is_cockpit_view(view.view),
         hud_visible: view.view == View::Cockpit,
         ccrp: hud.ccrp,
         ripple: mfd.ripple().0,
         ripple_ft: mfd.ripple().1,
         burst_ft: mfd.burst_ft(),
-        pod: pod_aim(&mfd.av.tgp),
-        lgb_laser: mfd.av.tgp.lgb_laser(),
-        sigint: mfd.av.tgp.sigint_track(),
+        pod: mfd.av.sight_direction().map(|d| sight_aim(d, mfd.av.sight_ground())),
+        lgb_laser: mfd.av.f117.as_ref().and_then(crate::f117::IradsState::lgb_laser),
+        sigint: mfd.av.f117.as_ref().and_then(crate::f117::IradsState::sigint_track),
         helmet: mfd.av.helmet.map(|d| sight_aim(d, None)),
         nozzle: a.nozzle.to_degrees().round().clamp(0.0, 255.0) as u8,
         sweep: (a.wing_sweep * 255.0).round().clamp(0.0, 255.0) as u8,
         catapult: a.catapult_report(),
         engine: [0; 3],
+        stick: [0; 2],
         // Realistic avionics: each weapon in its own HUD mode, no automatic locks.
         mode_weapons: mfd.modern,
         radar: mfd.modern && mfd.av.radar_emitting(),
@@ -1002,6 +1021,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             );
             ps.mode_weapons &= !settings.gunner_cockpit;
             ps.engine = a.engine_report(settings.aircraft.spec().helicopter);
+            ps.stick = a.stick_report();
             if let Some(r) = awg9.as_deref() {
                 crate::awg9::report(r, &combat.sim, &mut ps);
             }
@@ -1100,6 +1120,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         // The AH-64's gunner fires whatever the pilot's master mode (`gunner`).
         ps.mode_weapons &= !settings.gunner_cockpit;
         ps.engine = a.engine_report(settings.aircraft.spec().helicopter);
+        ps.stick = a.stick_report();
         if let Some(r) = awg9.as_deref() {
             crate::awg9::report(r, &combat.sim, &mut ps);
         }
@@ -1350,6 +1371,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "F-111F"
     } else if p.phantom {
         "F-4E"
+    } else if p.strike_eagle {
+        "F-15E"
     } else if p.tornado {
         "Tornado"
     } else if p.a10 {
@@ -1358,6 +1381,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "AV-8B"
     } else if p.raptor {
         "F-22A"
+    } else if p.lightning {
+        "F-35C"
     } else if p.growler {
         "EA-18G"
     } else if p.hornet {
@@ -1654,16 +1679,10 @@ fn publish(
         .map(|&(w, count)| {
             let wt = &data.weapons[(w.max(0) as usize).min(data.weapons.len() - 1)];
             Bay {
-                name: if wt.spec == -1 && mfd.av.tgp.sensor.is_some() {
-                    "SIGINT POD".into()
-                } else {
-                    wt.long_name.clone()
-                },
-                short: if wt.spec == -1 && mfd.av.tgp.sensor.is_some() {
-                    "SIGINT".into()
-                } else {
-                    wt.short_name.clone()
-                },
+                name: crate::f117::store_name(&mfd.av, wt.spec, false)
+                    .map_or_else(|| wt.long_name.clone(), str::to_owned),
+                short: crate::f117::store_name(&mfd.av, wt.spec, true)
+                    .map_or_else(|| wt.short_name.clone(), str::to_owned),
                 count: count.max(0) as u32,
                 picture: wt.picture.max(0) as usize,
                 air_to_air: wt.spec > 0 && data.missile(wt.spec as i32).class == 7,
@@ -1842,6 +1861,7 @@ fn publish(
             seen,
             own: false,
             jammer,
+            speed: (u.speed as f64 * crate::world::WU) as f32,
         });
     }
     // The other players: friendly aircraft, and their weapons in flight.
@@ -1861,6 +1881,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: (v.knots as f64 * 0.514_444) as f32,
             });
         }
         for (_, m) in &p.missiles {
@@ -1877,6 +1898,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
@@ -1896,6 +1918,7 @@ fn publish(
             seen: true,
             own,
             jammer: false,
+            speed: 0.0,
         });
     }
     let objects = sim.objects();
@@ -1935,6 +1958,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
@@ -1967,6 +1991,7 @@ fn publish(
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         });
         ship_at.push((ob.x, ob.y));
     }
@@ -1999,6 +2024,7 @@ fn publish(
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         });
     }
     let heading_bam = to_bam(a.euler().0);
@@ -2061,6 +2087,7 @@ fn publish(
                 seen: true,
                 own: false,
                 jammer: false,
+                speed: 0.0,
             });
         }
     }
@@ -2246,8 +2273,7 @@ fn publish(
     // display, in every cockpit view, as a fixed gun's with a full helmet display (the OH-58D's
     // gun pods) while it is selected.
     let turret = settings.aircraft.spec().turret;
-    let helmet_gun = turret
-        || (settings.aircraft.spec().hmd == crate::aircraft::Hmd::Full && sim.gun_selected());
+    let helmet_gun = turret || (settings.aircraft.spec().hmd.full() && sim.gun_selected());
     let hud_gun = cockpit && sim.gun_selected();
     if hud_gun || (helmet_gun && is_cockpit_view(view.view)) {
         // The locked aircraft (position and velocity over the last sim frame) or ground
@@ -2289,8 +2315,7 @@ fn publish(
     }
     // The rocket reticle: on the HUD in the AG mode, on a full helmet display in every
     // cockpit view.
-    let helmet_rockets =
-        settings.aircraft.spec().hmd == crate::aircraft::Hmd::Full && is_cockpit_view(view.view);
+    let helmet_rockets = settings.aircraft.spec().hmd.full() && is_cockpit_view(view.view);
     if stealth_sim::rockets::rocket_spec(spec)
         && !sim.gun_selected()
         && ((cockpit && hud.mode == HudMode::Gnd) || helmet_rockets)

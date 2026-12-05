@@ -27,12 +27,6 @@ use crate::panel::{
 
 /// Emissive strength of the displays and lit lights when the cockpit is lit.
 const GLOW_NITS: f32 = 1.0;
-/// Phosphor tint shared by the F-117 centre MFD's picture and symbology.
-const IRADS_TINT: Color = Color::srgb(0.35, 1.0, 0.4);
-
-pub(super) fn screen_tint(style: PanelStyle, side: MfdSide) -> Color {
-    if style == PanelStyle::Modern && side == MfdSide::Right { IRADS_TINT } else { Color::WHITE }
-}
 /// Instrument atlas texels per panel pixel, classic panel.
 pub(super) const TEXELS: i32 = 3;
 /// Instrument atlas texels per millimetre on the F-16 and F-117A panels (their large round
@@ -107,6 +101,8 @@ pub(super) enum CanvasRole {
     Ecmd,
     /// An air defence console's screens (`station` draws them).
     Console(ConsoleScreen),
+    /// The F-35C's panoramic cockpit display (`f35::pcd`).
+    Pcd,
 }
 
 /// The screens of an air defence console (and the drone command center's).
@@ -358,6 +354,7 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::Oh58
         | PanelStyle::Ch47
         | PanelStyle::F22
+        | PanelStyle::F35c
         | PanelStyle::C5
         | PanelStyle::C130
         | PanelStyle::Ah64
@@ -375,7 +372,9 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F111
         | PanelStyle::F111Wso
         | PanelStyle::F4e
-        | PanelStyle::F4eWso => MM_TEXELS,
+        | PanelStyle::F4eWso
+        | PanelStyle::F15e
+        | PanelStyle::F15eWso => MM_TEXELS,
     }
 }
 
@@ -427,6 +426,15 @@ pub(super) fn screen(
         }
         CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth => {
             (Canvas::scaled(CLASSIC.0, CLASSIC.1, crate::mfd::CLASSIC_SCALE), false)
+        }
+        CanvasRole::Pcd => {
+            use crate::f35::pcd::{SCALE, UNITS};
+            let canvas = if layout.pcd.is_some() {
+                Canvas::scaled(UNITS.0, UNITS.1, SCALE)
+            } else {
+                Canvas::new(8, 8)
+            };
+            (canvas, false)
         }
         CanvasRole::Adi | CanvasRole::Rwr | CanvasRole::Hsi | CanvasRole::Tfr => {
             let r = match role {
@@ -531,14 +539,8 @@ pub(super) fn screen(
         }
         _ => None,
     };
-    let tint = if role == CanvasRole::Right {
-        screen_tint(layout.style, MfdSide::Right)
-    } else {
-        Color::WHITE
-    };
-    // How it dims at night: the tubes keep their phosphors' glow a little brighter; the
-    // backlit instruments (the attitude ball, the HSI) have the instrument lighting's ink, the
-    // air defence consoles' shelter is dark day and night.
+    // What kind of screen it is: the backlit instruments (the attitude ball, the HSI) have the
+    // instrument lighting's ink, the air defence consoles' shelter is dark day and night.
     let kind = match role {
         CanvasRole::Adi | CanvasRole::Hsi | CanvasRole::Console(_) => None,
         CanvasRole::Approach => Some(ScreenKind::Lamp),
@@ -549,10 +551,9 @@ pub(super) fn screen(
     let material = materials.add(as_screen(
         cockpit_part(
             StandardMaterial {
-                base_color: tint,
                 base_color_texture: Some(tex.image.clone()),
                 emissive_texture: Some(tex.image.clone()),
-                emissive: tint.to_linear() * GLOW_NITS,
+                emissive: LinearRgba::rgb(GLOW_NITS, GLOW_NITS, GLOW_NITS),
                 alpha_mode: AlphaMode::Mask(0.5),
                 perceptual_roughness: 0.3,
                 cull_mode: None,
@@ -564,6 +565,13 @@ pub(super) fn screen(
         ),
         kind,
     ));
+    if role == CanvasRole::Right {
+        crate::f117::camera::tint(
+            layout.style,
+            MfdSide::Right,
+            &mut materials.get_mut(&material).unwrap().base,
+        );
+    }
     (tex, material)
 }
 
@@ -573,10 +581,8 @@ pub(super) fn trackcam_material(
     materials: &mut Assets<CockpitMaterial>,
     tc_image: Option<&crate::trackcam::TrackCamImage>,
     mono: bool,
-    tint: Color,
 ) -> Handle<CockpitMaterial> {
     let mut m = cockpit_material_bright(StandardMaterial {
-        base_color: tint,
         base_color_texture: tc_image.map(|i| i.0.clone()),
         unlit: true,
         cull_mode: None,
@@ -768,6 +774,11 @@ pub(super) fn update_displays(
     palette: Option<Res<crate::palette::Palette>>,
     manning: Option<Res<crate::station::Manning>>,
     share: Res<super::NightShare>,
+    (pcd, mut touch_map, mut pod_page): (
+        Res<crate::f35::pcd::PcdState>,
+        ResMut<crate::f35::pcd::TouchMap>,
+        Local<Option<Rect>>,
+    ),
     mut frame: Local<u32>,
 ) {
     // Instrument lighting: with continuous time of day the unlit green lamps and buttons glow
@@ -819,7 +830,7 @@ pub(super) fn update_displays(
     *frame = frame.wrapping_add(1);
     let half = |r: CanvasRole| match r {
         CanvasRole::Hud | CanvasRole::Adi | CanvasRole::Vdi => None,
-        // The F-117's moving airframe mask must match this frame's camera image.
+        // The F-117 aperture mask follows this frame's camera pose.
         CanvasRole::Right if d.mfd.state.av.irads() => None,
         CanvasRole::Left
         | CanvasRole::Third
@@ -851,6 +862,7 @@ pub(super) fn update_displays(
         CanvasRole::Ddd,
         CanvasRole::Tid,
         CanvasRole::Ecmd,
+        CanvasRole::Pcd,
     ] {
         if alternate && half(role).is_some_and(|h| h != *frame % 2) {
             continue;
@@ -880,16 +892,69 @@ pub(super) fn update_displays(
                     MfdSide::Third => d.mfd.draw_third(&mut tex.canvas, &art, &fonts),
                     MfdSide::Fourth => d.mfd.draw_fourth(&mut tex.canvas, &art, &fonts),
                 }
+                // The F-15E's: the MPDs green (the phosphor), the MPCDs in colour; the HUD
+                // repeater's symbols over its page.
+                if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+                    use crate::strike_eagle::mpd;
+                    tex.mono = mpd::mono(side).then_some(mpd::PHOSPHOR);
+                    let av = &d.mfd.state.av;
+                    if av.format(side) == crate::avionics::Format::Hud
+                        && av.menu(side).is_none()
+                        && let Some(frame) = d.hud.frame(d.mfd.state.camera_shown())
+                    {
+                        crate::strike_eagle::pages::hud_repeat(&mut tex.canvas, &frame);
+                    }
+                } else {
+                    tex.mono = None;
+                }
                 // The radar's ground map under the page's symbols.
                 let (pw, ph, scale) = (tex.canvas.pw(), tex.canvas.ph(), tex.canvas.scale as f32);
                 tex.backdrop =
                     crate::avionics::gm_backdrop(&d.mfd, side, tex.backdrop.take(), pw, ph, scale);
+                if settings.aircraft == crate::aircraft::AircraftKind::F15E
+                    && let Some(palette) = d.mfd.palette.as_deref()
+                {
+                    crate::strike_eagle::mpd::dump_png(tex, palette, side);
+                }
+            }
+            CanvasRole::Pcd => {
+                use crate::f35::pcd;
+                let m = &d.mfd;
+                let ac = m.aircraft.single().ok().map(|(a, _)| a);
+                let bingo = m.constants.as_deref().map_or(3000.0, |k| k.bingo);
+                let alerts = crate::mpd::alerts(&m.warnings, ac, &m.cm, bingo);
+                let bar = pcd::Bar {
+                    autopilot: ac.is_some_and(|a| a.autopilot()),
+                    cautions: alerts.iter().filter(|e| e.0 != crate::mpd::Level::Advisory).count(),
+                    warning: alerts.iter().any(|e| e.0 == crate::mpd::Level::Warning),
+                };
+                let now = m.time.elapsed_secs();
+                pcd::draw(&mut tex.canvas, m, &pcd, &bar, &art, &fonts, &mut touch_map, now);
+                // The pod's picture through the portal showing it; the radar's ground map
+                // under the portals' symbols.
+                // (See-through only on the pod's page: elsewhere the ground map's picture.)
+                tex.transparent = pcd::SIDES
+                    .iter()
+                    .any(|&s| pcd.portal_of(s).is_some() && m.camera_see_through(s));
+                let size = (tex.canvas.pw(), tex.canvas.ph()) == pcd::TEXELS;
+                let area = pcd::pod_area(&pcd, &m.state).filter(|_| tex.transparent && size);
+                if *pod_page != area || (area.is_some() && tex.mask.is_none()) {
+                    *pod_page = area;
+                    tex.mask = area.map(pcd::see_through);
+                }
+                tex.backdrop = pcd::backdrop(m, &pcd, tex.backdrop.take());
+                if let Some(palette) = m.palette.as_deref() {
+                    pcd::dump_png(tex, palette);
+                }
             }
             CanvasRole::Adi => {
                 let style = settings.cockpit().0;
                 d.panel.draw_adi(&mut tex.canvas, style);
                 // A ball (not a standby flight display's screen) is lit like the dials.
-                let ball = !matches!(style, PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130);
+                let ball = !matches!(
+                    style,
+                    PanelStyle::F22 | PanelStyle::F35c | PanelStyle::C5 | PanelStyle::C130
+                );
                 let mono = mono.filter(|_| ball);
                 tex.set_ramp(mono.map(|m| m.1));
                 if let Some((table, ..)) = &mono {
@@ -998,9 +1063,6 @@ pub(super) fn update_displays(
     let (k, t) = (info.texels, TEXT_SCALE);
     a.set_ramp(ink.map(|i| i.1));
     g.set_ramp(ink.map(|i| i.2));
-    // The lamps, the lit buttons and the readouts dim at night (the backlit dials' ink, the
-    // ramp, keeps the instrument lighting's brightness).
-    g.set_gain(share.lamp_gain());
     let (c, glow) = (&mut a.canvas, &mut g.canvas);
     for &(face, r) in &info.faces {
         // A 3D instrument's (`super::instruments`).
@@ -1024,7 +1086,8 @@ pub(super) fn update_displays(
             _ => false,
         };
         let glows = match face {
-            Face::Item(Elem::Lamp(id, _)) | Face::Button(id, _)
+            // (The A-10C's PRI and SEP, labelled, are plain lit buttons.)
+            Face::Item(Elem::Lamp(id, None)) | Face::Button(id, None)
                 if matches!(id, LampId::RwrPri | LampId::RwrSep) =>
             {
                 crate::panel::draw_rwr_cap(c, &fonts, r, id, lit[id as usize], k, t)
@@ -1066,6 +1129,62 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::Gauge) => {
                 draw_gauge(c, r, emv, egr, ear);
+                true
+            }
+            // The F-15E's engine monitor display: both engines' readings.
+            Face::Item(Elem::StrikeEagle(crate::strike_eagle::Face::Emd)) => {
+                if let Ok((a, _)) = d.mfd.aircraft.single() {
+                    let kind = d.mfd.state.av.aircraft;
+                    let e = crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
+                    let (lo, hi) = (
+                        Vec2::new(r[0] as f32, r[1] as f32),
+                        Vec2::new((r[0] + r[2]) as f32, (r[1] + r[3]) as f32),
+                    );
+                    crate::emd::draw_in(c, lo, hi, &e);
+                }
+                true
+            }
+            // The F/A-18E's integrated fuel/engine indicator's windows.
+            Face::Item(Elem::Ifei(face)) => {
+                let (lo, hi) = (
+                    Vec2::new(r[0] as f32, r[1] as f32),
+                    Vec2::new((r[0] + r[2]) as f32, (r[1] + r[3]) as f32),
+                );
+                match face {
+                    crate::ifei::Face::Engine => {
+                        if let Ok((a, _)) = d.mfd.aircraft.single() {
+                            let kind = d.mfd.state.av.aircraft;
+                            let e = crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
+                            crate::emd::draw_ifei(c, lo, hi, &e);
+                        }
+                    }
+                    crate::ifei::Face::Fuel => {
+                        let fuel = d.mfd.aircraft.single().map_or(0.0, |(a, _)| a.fuel);
+                        crate::ifei::draw_fuel(c, lo, hi, fuel, fuel, d.panel.bingo());
+                    }
+                    crate::ifei::Face::Time => {
+                        let day = d.panel.dial_value(Dial::Clock);
+                        let now = d.panel.time.elapsed_secs_f64();
+                        crate::ifei::draw_time(c, lo, hi, day, d.panel.ifei.elapsed(now));
+                    }
+                }
+                true
+            }
+            // The A-10C's clock and countermeasures set control windows: what lights them.
+            Face::Item(Elem::A10(face)) => {
+                let on = |id: LampId| lit[id as usize];
+                let status = crate::warthog::Cmsc {
+                    chaff: d.panel.cm.chaff,
+                    flares: d.panel.cm.flares,
+                    ecm: d.panel.cm.ecm,
+                    tracked: on(LampId::Trak),
+                    launch: on(LampId::Rad) || on(LampId::Ir),
+                    releasing: on(LampId::ChaffAct) || on(LampId::FlareAct),
+                    blink: crate::hud::blink(&d.panel.time),
+                };
+                let day = d.panel.dial_value(Dial::Clock);
+                let now = d.panel.time.elapsed_secs_f64();
+                crate::warthog::draw(c, r, face, &d.panel.a10_clock, day, now, &status);
                 true
             }
             Face::LedBars => {
@@ -1310,6 +1429,8 @@ mod tests {
             PanelStyle::F111Wso,
             PanelStyle::F4e,
             PanelStyle::F4eWso,
+            PanelStyle::F15e,
+            PanelStyle::F15eWso,
         ] {
             let layout = PanelLayout::for_style(style);
             let k = atlas_scale(style);

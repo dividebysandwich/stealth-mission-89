@@ -11,10 +11,6 @@ options-footer = Saved for the next flights; the realism switches are chosen wit
 
 options-section-language = Language
 options-section-classic-modern = Classic / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: high-resolution displays with bezel buttons
-        Classic: the DOS-era instrument panel layout and 77x60 displays (F-117A)
 options-hud = HUD
     .facts =
         Modern: high-resolution F-16 style HUD in green with NAV, AA and AG modes

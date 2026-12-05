@@ -11,10 +11,6 @@ options-footer = Disimpan untuk penerbangan berikutnya; pengaturan realisme dipi
 
 options-section-language = Bahasa
 options-section-classic-modern = Klasik / Modern
-options-cockpit = Kokpit
-    .facts =
-        Modern: layar beresolusi tinggi dengan tombol di bingkai
-        Klasik: tata letak panel instrumen era DOS dan layar 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: HUD hijau beresolusi tinggi ala F-16 dengan mode NAV, AA dan AG

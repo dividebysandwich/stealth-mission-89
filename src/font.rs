@@ -182,6 +182,8 @@ pub fn draw_text_scaled(
     bg: Option<u8>,
     scale: i32,
 ) -> i32 {
+    // (Smaller on a canvas whose text is (`Canvas::text_scale`), down to a pixel a dot.)
+    let scale = ((scale as f32 * c.text_scale).round() as i32).max(1);
     let rows = if bg.is_some() { (f.height + f.extra_height) as i32 } else { f.height as i32 };
     for &b in s {
         if b == 0 {
@@ -402,7 +404,8 @@ pub fn capital(ch: char) -> char {
 /// Draws `s` (upper-cased) with the stroke font, top-left at (x, y), glyph height `h`, pen
 /// width `w`. Returns the x after the text.
 pub fn stroke_text(c: &mut Canvas, x: f32, y: f32, s: &str, h: f32, w: f32, col: u8) -> f32 {
-    stroke_chars(c, x, y, stroke_safe(s).chars().map(capital), h, w, col)
+    let k = c.text_scale;
+    stroke_chars(c, x, y, stroke_safe(s).chars().map(capital), h * k, w * k, col)
 }
 
 /// [`stroke_text`] keeping the accented small letters small: the key labels of the layouts
@@ -625,13 +628,15 @@ pub fn stroke_text_at(
     col: u8,
     align: Align,
 ) -> f32 {
+    // (Its size on this canvas: `Canvas::text_scale`.)
+    let (h, w) = (h * c.text_scale, w * c.text_scale);
     let width = stroke_width(s, h);
     let x0 = match align {
         Align::Left => x,
         Align::Centre => x - width / 2.0,
         Align::Right => x - width,
     };
-    stroke_text(c, x0, y - h / 2.0, s, h, w, col)
+    stroke_chars(c, x0, y - h / 2.0, stroke_safe(s).chars().map(capital), h, w, col)
 }
 
 #[cfg(test)]

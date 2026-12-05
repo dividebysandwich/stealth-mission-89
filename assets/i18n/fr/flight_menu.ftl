@@ -37,7 +37,6 @@ fm-auto-detail = DÉTAIL AUTO DU DÉCOR
 fm-fullscreen = PLEIN ÉCRAN
 fm-vsync = SYNCHRONISATION VERTICALE
 fm-fps-cap = LIMITE D'IMAGES
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONIQUE
 fm-auto-trim = TRIM AUTO

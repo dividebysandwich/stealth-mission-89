@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Slaptas atakos orlaivis
         Požeminis greitis, 7 g
-        Moderni ir klasikinė kabina
+        Kaip tikras: 2 ginklų skyriai, be patrankos
+aircraft-f117retro =
+    .facts =
+        Klasikinio žaidimo F-117A
+        Klasikinė kabina, 4 ginklų skyriai, patranka
+        Oras-oras raketos, didesnis radaro atspindys
 aircraft-f16 =
     .facts =
         Daugiafunkcis naikintuvas
@@ -305,6 +310,16 @@ aircraft-f4e =
         Vietnamo epochos naikintuvas-bombonešis, pilotas ir ginklų sistemų karininkas
         Machas 2,2, M61 patranka po nosimi
         Sparrow keturiuose lizduose po fiuzeliažu, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvejopos paskirties smogiamasis naikintuvas, pilotas ir ginklų sistemų karininkas
+        Machas 2,3, M61 patranka, reljefo sekimo radaras
+        Bombos eilėmis ant konforminių bakų, „LANTIRN“ konteineriai
+aircraft-f35c =
+    .facts =
+        Lėktuvnešio nematomas daugiafunkcis naikintuvas
+        Machas 1,6, 7,5 g, panoraminė jutiklinė kabina
+        Vidiniai ginklų skyriai, sparnų pilonai sunkiems kroviniams
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta
@@ -397,12 +412,6 @@ menu-start-slider =
         Pakilimo laikas
         Naktis nuo 18:00 iki 06:00
         Išlaikomas paspaudus NAUJA MISIJA
-menu-realistic-weapons = Realistiški ginklai
-    .facts =
-        Tikro orlaivio apribojimai
-        2 ginklų skyriai vietoj 4
-        Be AIM-9 ar AIM-120 raketų
-        Be pakilimų nuo lėktuvnešio ir nusileidimų ant jo
 menu-crash-protection = Apsauga nuo sudužimo
     .facts =
         Prie žemės automatiškai pakyla (važiuoklė įtraukta)

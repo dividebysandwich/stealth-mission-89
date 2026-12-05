@@ -81,7 +81,6 @@ pub struct MenuState {
     /// Single missions: a SEAD package takes off ahead of the player (his wingman is
     /// `Settings::wingman`).
     pub sead: bool,
-    pub lockheed: bool,
     /// A hosted coop campaign's friendly fire.
     pub friendly_fire: bool,
     /// A campaign's players' lost aircraft come out of the friendly side's.
@@ -124,16 +123,10 @@ impl MenuState {
     /// Career mode: the next sortie of the pilot's tour.
     pub fn start_career(&mut self, p: &crate::career::Pilot, t: &crate::career::Tour) {
         self.career = Some(p.key());
-        (self.theater, self.roe, self.opponents, self.lockheed) =
-            (t.theater, t.roe, t.opponents, t.lockheed);
+        (self.theater, self.roe, self.opponents) = (t.theater, t.roe, t.opponents);
         self.era = stealth_mission::Era::Native;
         self.seed = rand::random();
         self.dirty = true;
-    }
-
-    /// Realistic weapons: only the F-117A has the real aircraft's limits.
-    pub fn realistic(&self, aircraft: AircraftKind) -> bool {
-        self.lockheed && aircraft == AircraftKind::F117
     }
 
     /// Generate a new mission next frame.
@@ -157,7 +150,6 @@ impl MenuState {
         self.free_flight = s.free_flight;
         (self.air_defences, self.enemy_aircraft, self.sead) =
             (s.air_defences, s.enemy_aircraft, s.sead);
-        self.lockheed = s.plane == stealth_mission::Plane::Lockheed;
         (self.weather, self.cloud_cover, self.wind) = (s.weather, s.cloud_cover, s.wind);
         (self.start_hour, self.moon) = (s.start_hour, s.moon);
         self.seed = seed;
@@ -183,7 +175,6 @@ impl Default for MenuState {
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
-            lockheed: false,
             friendly_fire: false,
             airframe_losses: false,
             ai_missions: true,
@@ -235,16 +226,19 @@ fn vr_available() -> bool {
 }
 
 /// Flyable aircraft.
-pub(crate) const AIRCRAFT: [AircraftKind; 21] = [
+pub(crate) const AIRCRAFT: [AircraftKind; 24] = [
     AircraftKind::F117,
+    AircraftKind::F117Retro,
     AircraftKind::F16,
     AircraftKind::F22,
+    AircraftKind::F35C,
     AircraftKind::FA18E,
     AircraftKind::EA18G,
     AircraftKind::F14,
     AircraftKind::A6,
     AircraftKind::F111,
     AircraftKind::F4E,
+    AircraftKind::F15E,
     AircraftKind::Tornado,
     AircraftKind::A10,
     AircraftKind::AV8B,
@@ -317,9 +311,6 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
     // Career sorties start at the rolled time.
     if let Some(h) = state.start_hour.filter(|_| state.career.is_none()) {
         cmd.args(["--start-hour", &h.to_string()]);
-    }
-    if state.realistic(settings.aircraft) {
-        cmd.arg("--lockheed");
     }
     settings_args(&mut cmd, settings);
     if let Some(key) = &state.career {
@@ -395,7 +386,6 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (!settings.vr_auto_detail, "--no-auto-detail"),
         (settings.continuous_time, "--continuous-time"),
         (settings.sun_moon, "--sun-moon"),
-        (settings.classic_cockpit, "--classic-cockpit"),
         (settings.classic_hud, "--classic-hud"),
         (settings.classic_avionics, "--classic-avionics"),
         (settings.classic_flight, "--classic-flight"),
@@ -1545,22 +1535,6 @@ pub(crate) fn vehicle_options(
     }
 }
 
-/// "Realistic weapons", the F-117A's real bays: only shown for the F-117A, the other aircraft
-/// have no such limits (the F-16 carries AIM-9s and AIM-120s on its pylons anyway). It is not in
-/// a card with a long list, so showing it or not never changes how the lists are shown.
-pub(crate) fn realistic_weapons_option(
-    ui: &mut egui::Ui,
-    aircraft: AircraftKind,
-    lockheed: &mut bool,
-) {
-    if aircraft == AircraftKind::F117 {
-        facts(
-            ui.checkbox(lockheed, t!("menu-realistic-weapons")),
-            t_lines!("menu-realistic-weapons.facts"),
-        );
-    }
-}
-
 /// The realism switches with crash protection and what `extra` adds: the settings each game is
 /// set up with (the player's own settings are in OPTIONS, `options.rs`).
 pub(crate) fn simulation_options(
@@ -2073,7 +2047,7 @@ pub(crate) fn menu_ui(
                 state.roe,
                 state.kind,
                 state.opponents,
-                state.realistic(settings.aircraft),
+                settings.aircraft.lockheed(),
                 state.weather,
                 state.cloud_cover,
             );
@@ -2132,7 +2106,6 @@ pub(crate) fn menu_ui(
         state.kind,
         state.opponents,
         state.free_flight,
-        state.lockheed,
         state.weather,
         state.cloud_cover,
         state.wind,
@@ -2140,7 +2113,7 @@ pub(crate) fn menu_ui(
         state.moon,
         (state.air_defences, state.enemy_aircraft, state.sead),
     );
-    let realistic_before = state.realistic(settings.aircraft);
+    let realistic_before = settings.aircraft.lockheed();
     // One window at a time: the open dialog replaces the screen it was opened from.
     let dialogs = dialog.open
         || options.open
@@ -2231,10 +2204,7 @@ pub(crate) fn menu_ui(
                             start_time_options(ui, state);
                             ui.add_enabled_ui(flight, |ui| moon_options(ui, &mut state.moon));
                         });
-                        let aircraft = settings.aircraft;
-                        simulation_options(ui, &mut settings, None, |ui| {
-                            realistic_weapons_option(ui, aircraft, &mut state.lockheed);
-                        });
+                        simulation_options(ui, &mut settings, None, |_| {});
                     });
                     let vehicle = flow.card(ui, Span::Fixed(VEHICLE_WIDTH), |ui| {
                         group(ui, t!("group-vehicle"), |ui| {
@@ -2483,7 +2453,6 @@ pub(crate) fn menu_ui(
             state.kind,
             state.opponents,
             state.free_flight,
-            state.lockheed,
             state.weather,
             state.cloud_cover,
             state.wind,
@@ -2495,8 +2464,9 @@ pub(crate) fn menu_ui(
         // Changing the mission's options leaves career mode.
         state.dirty = true;
         state.career = None;
-    } else if realistic_before != state.realistic(settings.aircraft) {
-        // Another aircraft: the same mission with or without the F-117A's limits.
+    } else if realistic_before != settings.aircraft.lockheed() {
+        // The F-117A and the Retro F-117: the same mission with or without the real one's
+        // limits.
         state.dirty = true;
     }
     // A save loaded: its mission and choices, not a new mission from them.

@@ -23,6 +23,9 @@ const CLAIMS_PER_STEP: u8 = 4;
 const REACH: f64 = 4000.0;
 /// A reported round may be this many hit radii from where the unit was (it hit within one).
 const SLACK: f64 = 1.5;
+/// With realistic damage, the least distance (m) a reported round may be from the aircraft
+/// it hit (the round flies some 70 m a frame).
+const REALISTIC_CLAIM_M: f64 = 160.0;
 /// A unit is reported hit once in this many steps.
 const CLAIM_AGAIN: u32 = 15;
 
@@ -114,6 +117,14 @@ impl Sim {
         at.get(j).copied()
     }
 
+    /// How far (world units) a reported round may be from where the aircraft it hit was: with
+    /// realistic damage the client tested its hit box, and the round's position reported is
+    /// the end of its path over that frame.
+    fn claim_radius(&self) -> f64 {
+        let r = self.gun_hit_radius() * SLACK;
+        if self.opts.realistic_damage { r.max(REALISTIC_CLAIM_M / WU_METRES) } else { r }
+    }
+
     /// The reports of this step, checked, as the pilots' hits.
     pub(crate) fn apply_claims(&mut self, present: &[usize]) {
         let claims = std::mem::take(&mut self.pending_claims);
@@ -151,7 +162,7 @@ impl Sim {
                         continue;
                     }
                     let Some(was) = self.flight_at(j, step) else { continue };
-                    let r = self.gun_hit_radius() * SLACK;
+                    let r = self.claim_radius();
                     let d = [(at.0 - was.0) as f64, (at.1 - was.1) as f64, (at.2 - was.2) as f64];
                     if d.iter().map(|v| v * v).sum::<f64>() > r * r || far(was) {
                         continue;
@@ -163,7 +174,7 @@ impl Sim {
                         continue;
                     }
                     let Some(was) = self.pilot_at(victim, step) else { continue };
-                    let r = self.gun_hit_radius() * SLACK;
+                    let r = self.claim_radius();
                     let d = [(at.0 - was.0) as f64, (at.1 - was.1) as f64, (at.2 - was.2) as f64];
                     if d.iter().map(|v| v * v).sum::<f64>() > r * r || far(was) {
                         continue;
@@ -238,7 +249,16 @@ impl Sim {
                     out.push(GunHit::Pilot { id: k, step, at: (b.x / f, b.y / f, b.alt / f) });
                 }
             }
-            if let Some((x, y)) = self.bullets[i].ground_crossing(&self.hills()) {
+            // Realistic damage: where it strikes a vehicle or an object (reported as where it
+            // came down, the host strikes what stands there).
+            let b = self.bullets[i];
+            if let Some((x, y)) = self
+                .opts
+                .realistic_damage
+                .then(|| self.round_strikes_ground(&b))
+                .flatten()
+                .or_else(|| self.bullets[i].ground_crossing(&self.hills()))
+            {
                 self.bullets[i].x = 0;
                 out.push(GunHit::Ground { x, y });
             }

@@ -5,7 +5,9 @@
 //! place: MFD1 the left one of a cockpit with two, MFD2 the right one, MFD3 the centre one and
 //! MFD4 a fourth one wherever the aircraft has it. Each cockpit puts its displays on these
 //! (`screens`); a cockpit's one display (the Tornado pilot's, the F-4E's scope) goes on MFD3,
-//! on MFD1 when the player has no MFD3 (`resolve`).
+//! on MFD1 when the player has no MFD3 (`resolve`). MFD5 is for the large displays: the
+//! F-35C's panoramic cockpit display, whose screen controls the mouse or a touchscreen press
+//! there (`crate::mfd_windows`).
 
 use bevy::prelude::*;
 
@@ -16,8 +18,8 @@ use super::layout::{PanelLayout, PanelStyle};
 use crate::canvas::CanvasTexture;
 use crate::mfd::MfdSide;
 
-/// MFD1..MFD4.
-pub const SLOTS: usize = 4;
+/// MFD1..MFD4, MFD5 (a large display).
+pub const SLOTS: usize = 5;
 
 /// A cockpit display a panel can show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +36,8 @@ pub enum Screen {
     Ddd,
     Tid,
     Ecmd,
+    /// The F-35C's panoramic cockpit display (MFD5).
+    Pcd,
 }
 
 impl Screen {
@@ -52,6 +56,7 @@ impl Screen {
             Screen::Ddd => CanvasRole::Ddd,
             Screen::Tid => CanvasRole::Tid,
             Screen::Ecmd => CanvasRole::Ecmd,
+            Screen::Pcd => CanvasRole::Pcd,
         }
     }
 }
@@ -63,25 +68,29 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
     let m = |s| Some(Screen::Mfd(s));
     match style {
         // The F-117A's: the right MFD is the large centre one, the third right of it.
-        P::Modern => [m(Left), m(Third), m(Right), None],
-        P::F22 => [m(Left), m(Third), m(Right), m(Fourth)],
-        // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs and
-        // the engine display lower left; the Tornado WSO's centre MFD and the small one under
-        // it; the side by side cockpits' other seat's pair (the C-5's between the pilots).
-        P::Ah64Cpg | P::Ea18gEwo | P::F111 | P::F111Wso => [m(Left), m(Right), m(Third), None],
-        P::Fa18e | P::TornadoWso | P::C5 | P::Oh58 | P::Oh58Cpg | P::Mh60r => {
-            [m(Left), m(Right), m(Third), m(Fourth)]
+        P::Modern => [m(Left), m(Third), m(Right), None, None],
+        P::F22 => [m(Left), m(Third), m(Right), m(Fourth), None],
+        // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs; the
+        // Tornado WSO's centre MFD and the small one under it; the side by side cockpits' other
+        // seat's pair (the C-5's between the pilots).
+        P::Ah64Cpg | P::Fa18e | P::Ea18gEwo | P::F111 | P::F111Wso | P::F15e => {
+            [m(Left), m(Right), m(Third), None, None]
+        }
+        P::TornadoWso | P::C5 | P::Oh58 | P::Oh58Cpg | P::Mh60r | P::F15eWso => {
+            [m(Left), m(Right), m(Third), m(Fourth), None]
         }
         // One display in the middle of the panel.
-        P::Tornado | P::F4e | P::F4eWso => [None, None, m(Left), None],
+        P::Tornado | P::F4e | P::F4eWso => [None, None, m(Left), None, None],
         // The A-6 pilot's VDI over his horizontal display; the B/N's radar indicator with the
         // sensor scope right of it.
-        P::A6 => [None, None, Some(Screen::Vdi), Some(Screen::Phd)],
-        P::A6Bn => [None, Some(Screen::Sensor), Some(Screen::Dvri), None],
+        P::A6 => [None, None, Some(Screen::Vdi), Some(Screen::Phd), None],
+        P::A6Bn => [None, Some(Screen::Sensor), Some(Screen::Dvri), None, None],
         // The F-14 pilot's VDI over his HSD; the RIO's TID, the DDD over it and the ECM display
         // right of it.
-        P::F14 => [None, None, Some(Screen::F14Vdi), Some(Screen::F14Hsd)],
-        P::F14Rio => [None, Some(Screen::Ecmd), Some(Screen::Tid), Some(Screen::Ddd)],
+        P::F14 => [None, None, Some(Screen::F14Vdi), Some(Screen::F14Hsd), None],
+        P::F14Rio => [None, Some(Screen::Ecmd), Some(Screen::Tid), Some(Screen::Ddd), None],
+        // The panoramic display on MFD5, the large display's panel.
+        P::F35c => [None, None, None, None, Some(Screen::Pcd)],
         P::Classic
         | P::F16
         | P::Ah1z
@@ -91,7 +100,7 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
         | P::Av8b
         | P::Ch47
         | P::C130
-        | P::Ah64 => [m(Left), m(Right), None, None],
+        | P::Ah64 => [m(Left), m(Right), None, None, None],
     }
 }
 
@@ -104,11 +113,14 @@ pub fn resolve(style: PanelStyle, configured: [bool; SLOTS]) -> [Option<Screen>;
     let mut s = screens(style);
     let mut on = (0..SLOTS).filter(|&k| configured[k]);
     if let (Some(k), None) = (on.next(), on.next()) {
-        let own = s[k].or(match k {
-            2 => s[0].or(s[1]),
-            0 | 1 => s[2],
-            _ => None,
-        });
+        // (The F-35C's panoramic display on whichever panel is there.)
+        let own = s[k]
+            .or(match k {
+                2 => s[0].or(s[1]),
+                0 | 1 => s[2],
+                _ => None,
+            })
+            .or(s[4]);
         let mut alone = [None; SLOTS];
         alone[k] = own;
         return alone;
@@ -153,6 +165,9 @@ pub struct ExternalScreens {
     pub pod: [bool; SLOTS],
     /// The display's canvas size in texels.
     pub size: [UVec2; SLOTS],
+    /// Where on the display the pod's picture goes (fractions of it: x, y, width, height), the
+    /// panoramic display's portal showing it; None: all of it.
+    pub pod_area: [Option<Rect>; SLOTS],
 }
 
 impl ExternalScreens {
@@ -163,6 +178,9 @@ impl ExternalScreens {
             self.open[k]
                 && match self.screen[k] {
                     Some(Screen::Mfd(side)) => mfd.camera_on(side),
+                    Some(Screen::Pcd) => {
+                        crate::f35::pcd::SIDES.iter().any(|&side| mfd.camera_on(side))
+                    }
                     Some(Screen::Sensor | Screen::Tid | Screen::F14Vdi) => true,
                     _ => false,
                 }
@@ -177,6 +195,7 @@ pub(super) fn publish(
     config: Res<crate::hotas::InputConfig>,
     roles: Query<(&CanvasRole, &CanvasTexture)>,
     cam: Res<crate::mfd::TrackCam>,
+    (pcd, mfd): (Res<crate::f35::pcd::PcdState>, Res<crate::mfd::MfdState>),
 ) {
     let on = resolve(settings.cockpit().0, configured(&config, ext.open));
     if ext.screen != on {
@@ -196,6 +215,11 @@ pub(super) fn publish(
             tex.map_or(UVec2::ZERO, |t| UVec2::new(t.canvas.pw() as u32, t.canvas.ph() as u32));
         if ext.size[k] != size {
             ext.size[k] = size;
+        }
+        let area =
+            (on[k] == Some(Screen::Pcd)).then(|| crate::f35::pcd::pod_area(&pcd, &mfd)).flatten();
+        if ext.pod_area[k] != area {
+            ext.pod_area[k] = area;
         }
     }
 }
@@ -250,7 +274,7 @@ mod tests {
         [
             Classic, Modern, F16, Ah1z, Tornado, A10, Rah66, Av8b, Oh58, Ch47, F22, C5, C130, Ah64,
             Ah64Cpg, Oh58Cpg, Rah66Cpg, Mh60r, Fa18e, Ea18gEwo, A6, A6Bn, F14, F14Rio, TornadoWso,
-            F111, F111Wso, F4e, F4eWso,
+            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c,
         ]
     };
 
@@ -260,6 +284,9 @@ mod tests {
         for &style in STYLES {
             let layout = PanelLayout::for_style(style);
             let mut want: Vec<Screen> = layout.mfds.iter().map(|u| Screen::Mfd(u.side)).collect();
+            if layout.pcd.is_some() {
+                want.push(Screen::Pcd);
+            }
             if let Some(a) = layout.a6 {
                 for (s, r) in [
                     (Screen::Vdi, a.vdi),
@@ -321,35 +348,46 @@ mod tests {
     #[test]
     fn centre_display_falls_back_to_mfd1() {
         let tornado = Some(Screen::Mfd(MfdSide::Left));
-        assert_eq!(resolve(PanelStyle::Tornado, [true; 4]), [None, None, tornado, None]);
+        assert_eq!(resolve(PanelStyle::Tornado, [true; 5]), [None, None, tornado, None, None]);
         assert_eq!(
-            resolve(PanelStyle::Tornado, [true, true, false, false]),
-            [tornado, None, None, None]
+            resolve(PanelStyle::Tornado, [true, true, false, false, false]),
+            [tornado, None, None, None, None]
         );
         assert_eq!(
-            resolve(PanelStyle::F14, [false; 4]),
-            [Some(Screen::F14Vdi), None, None, Some(Screen::F14Hsd)]
+            resolve(PanelStyle::F14, [false; 5]),
+            [Some(Screen::F14Vdi), None, None, Some(Screen::F14Hsd), None]
         );
-        assert_eq!(resolve(PanelStyle::F16, [true, true, false, false]), screens(PanelStyle::F16));
+        assert_eq!(
+            resolve(PanelStyle::F16, [true, true, false, false, false]),
+            screens(PanelStyle::F16)
+        );
         // One panel alone: MFD3 shows the F-16's left MFD; MFD2 the Tornado's centre display
         // (and MFD1 the F-14 pilot's VDI); MFD4 alone keeps only what is there.
         let left = Some(Screen::Mfd(MfdSide::Left));
         let only = |k: usize| std::array::from_fn(|i| i == k);
-        assert_eq!(resolve(PanelStyle::F16, only(2)), [None, None, left, None]);
-        assert_eq!(resolve(PanelStyle::Tornado, only(1)), [None, tornado, None, None]);
-        assert_eq!(resolve(PanelStyle::Tornado, only(0)), [tornado, None, None, None]);
-        assert_eq!(resolve(PanelStyle::F14, only(0)), [Some(Screen::F14Vdi), None, None, None]);
-        assert_eq!(resolve(PanelStyle::F16, only(3)), [None; 4]);
+        assert_eq!(resolve(PanelStyle::F16, only(2)), [None, None, left, None, None]);
+        assert_eq!(resolve(PanelStyle::Tornado, only(1)), [None, tornado, None, None, None]);
+        assert_eq!(resolve(PanelStyle::Tornado, only(0)), [tornado, None, None, None, None]);
+        assert_eq!(
+            resolve(PanelStyle::F14, only(0)),
+            [Some(Screen::F14Vdi), None, None, None, None]
+        );
+        assert_eq!(resolve(PanelStyle::F16, only(3)), [None; 5]);
         // A panel with a display of its own keeps it.
         let right = Some(Screen::Mfd(MfdSide::Right));
-        assert_eq!(resolve(PanelStyle::F16, only(1)), [None, right, None, None]);
+        assert_eq!(resolve(PanelStyle::F16, only(1)), [None, right, None, None, None]);
         assert_eq!(
             resolve(PanelStyle::Fa18e, only(2)),
-            [None, None, Some(Screen::Mfd(MfdSide::Third)), None]
+            [None, None, Some(Screen::Mfd(MfdSide::Third)), None, None]
         );
         assert_eq!(
-            resolve(PanelStyle::Fa18e, [true, true, false, true]),
+            resolve(PanelStyle::Fa18e, [true, true, false, true, false]),
             screens(PanelStyle::Fa18e)
         );
+        // The F-35C's panoramic display on MFD5, or on whichever panel the player has alone.
+        let pcd = Some(Screen::Pcd);
+        assert_eq!(resolve(PanelStyle::F35c, [true; 5]), [None, None, None, None, pcd]);
+        assert_eq!(resolve(PanelStyle::F35c, only(0)), [pcd, None, None, None, None]);
+        assert_eq!(resolve(PanelStyle::F16, only(4)), [None; 5]);
     }
 }

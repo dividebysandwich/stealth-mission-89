@@ -10,8 +10,7 @@ use stealth_i18n::{Text, t};
 use super::{
     AMBER, Action, ActiveCampaign, BG, BRIGHT, DIM, FRIENDLY_BLUE, GREEN, MISSILE_RED, MapLayers,
     MapTips, MapView, MapWeather, Role, affiliation, describe_offer, dist, group, group_label,
-    icon, kind_colour, kind_name, kind_of, km, place_legend, place_tip, preview, shell,
-    shows_place,
+    icon, kind_colour, kind_name, km, place_legend, place_tip, shell, shows_place,
 };
 use crate::map_draw;
 
@@ -47,8 +46,9 @@ impl Step {
 pub struct Briefing {
     pub(super) offer: u32,
     pub(super) base: u16,
-    /// The aircraft to fly it in.
+    /// The aircraft to fly it in, and for an F-117A whether it is the Retro F-117.
     aircraft: Airframe,
+    retro: bool,
     loadout: crate::loadout::PlannedLoadout,
     window: crate::loadout::LoadoutWindow,
     step: Step,
@@ -86,6 +86,7 @@ impl Briefing {
             offer,
             base,
             aircraft,
+            retro: loadout.aircraft == crate::aircraft::AircraftKind::F117Retro,
             loadout,
             window: Default::default(),
             step,
@@ -99,6 +100,11 @@ impl Briefing {
             synced: 0,
             synced_from: None,
         }
+    }
+
+    /// The game aircraft chosen: the real F-117A or the Retro F-117 for an F-117A.
+    fn kind(&self) -> crate::aircraft::AircraftKind {
+        super::super::flown_kind(self.aircraft, self.retro)
     }
 
     fn go(&mut self, step: Step) {
@@ -153,11 +159,9 @@ pub(super) fn briefing(
         b.route = None;
     }
     let taken = plan.as_ref().is_some_and(|p| p.crew.len() > 1 || !p.flying.is_empty());
-    // The sortie as briefed: the real F-117A's when its loadout is.
+    // The sortie as briefed: the real F-117A's or the Retro F-117's.
     let brief = |c: &ActiveCampaign, b: &Briefing| {
-        let mut s = preview(&o, b.base, b.aircraft);
-        s.realistic = b.aircraft == Airframe::F117 && b.loadout.realistic;
-        sortie_mission(&c.mission, c.state(), &s)
+        sortie_mission(&c.mission, c.state(), &super::super::preview_flown(&o, b.base, b.kind()))
     };
     let mut m = brief(c, &b);
     // The planner (the first on the plan) shared his aircraft and stores: the others take them
@@ -169,15 +173,17 @@ pub(super) fn briefing(
     {
         b.synced = l.serial;
         if !planner_me {
-            if l.aircraft != b.aircraft && c.state().offer_flyable(&o, l.aircraft).is_ok() {
-                b.aircraft = l.aircraft;
+            let retro = l.aircraft == Airframe::F117 && !l.realistic;
+            if (l.aircraft, retro) != (b.aircraft, b.retro)
+                && c.state().offer_flyable(&o, l.aircraft).is_ok()
+            {
+                (b.aircraft, b.retro) = (l.aircraft, retro);
                 b.route = None;
                 planner.refit();
             }
-            if l.aircraft == b.aircraft {
-                b.loadout.realistic = l.realistic;
+            if (l.aircraft, retro) == (b.aircraft, b.retro) {
                 m = brief(c, &b);
-                let mut lo = crate::loadout::PlannedLoadout::of(&m, kind_of(b.aircraft));
+                let mut lo = crate::loadout::PlannedLoadout::of(&m, b.kind());
                 if lo.stores.len() == l.stores.len() {
                     lo.stores = l.stores.clone();
                 }
@@ -268,10 +274,8 @@ pub(super) fn briefing(
                                     let changed = aircraft_step(ui, c, &o, &mut b, taken, now);
                                     if changed {
                                         m = brief(c, &b);
-                                        b.loadout = crate::loadout::PlannedLoadout::of(
-                                            &m,
-                                            kind_of(b.aircraft),
-                                        );
+                                        b.loadout =
+                                            crate::loadout::PlannedLoadout::of(&m, b.kind());
                                         b.route = None;
                                         planner.refit();
                                     }
@@ -297,33 +301,9 @@ pub(super) fn briefing(
                             let title = format!(
                                 "{}  ·  {}",
                                 t!("menu-loadout"),
-                                kind_of(b.aircraft).name().to_uppercase()
+                                b.kind().name().to_uppercase()
                             );
                             step_heading(ui, Step::Loadout, &title);
-                            // The real F-117A: two bays, no air-to-air missiles, no cannon
-                            // (always, under the campaign's realistic weapons rule).
-                            let real = b.aircraft == Airframe::F117;
-                            if real {
-                                let forced = c.rules.realistic_weapons;
-                                let mut on = b.loadout.realistic;
-                                let flipped = ui
-                                    .add_enabled_ui(!forced, |ui| {
-                                        shell::switch(ui, &mut on, t!("loadout-realistic-f117"))
-                                    })
-                                    .inner;
-                                let flipped = crate::menu::facts(
-                                    flipped,
-                                    stealth_i18n::t_lines!("menu-realistic-weapons.facts"),
-                                )
-                                .clicked();
-                                if flipped {
-                                    b.loadout.realistic = on;
-                                    m = brief(c, &b);
-                                    b.loadout =
-                                        crate::loadout::PlannedLoadout::of(&m, kind_of(b.aircraft));
-                                }
-                                ui.add_space(4.0);
-                            }
                             // AI wingmen of the same aircraft and stores (out of the base's
                             // stock too).
                             let max = crate::menu::max_wingmen();
@@ -355,7 +335,7 @@ pub(super) fn briefing(
                                     c.actions.push(Action::ShareLoadout {
                                         offer: o.id,
                                         aircraft: b.aircraft,
-                                        realistic: b.loadout.realistic,
+                                        realistic: b.loadout.realistic(),
                                         stores: b.loadout.stores.clone(),
                                     });
                                 }
@@ -368,8 +348,7 @@ pub(super) fn briefing(
                                 );
                                 ui.add_space(4.0);
                             }
-                            let extra =
-                                shell::TARGET + 4.0 + if real { shell::TARGET + 4.0 } else { 0.0 };
+                            let extra = shell::TARGET + 4.0;
                             let size = egui::vec2(w - 36.0, (h - 24.0 - 160.0 - extra).max(300.0));
                             ui.allocate_ui(size, |ui| {
                                 ui.set_min_size(size);
@@ -382,8 +361,7 @@ pub(super) fn briefing(
                                     &stock,
                                 );
                             });
-                            let briefed =
-                                crate::loadout::PlannedLoadout::of(&m, kind_of(b.aircraft));
+                            let briefed = crate::loadout::PlannedLoadout::of(&m, b.kind());
                             if step_footer(ui, &mut b, Some(t!("loadout-briefed"))) {
                                 b.loadout = briefed;
                             }
@@ -406,7 +384,7 @@ pub(super) fn briefing(
             c.actions.push(Action::EditPlan { offer: o.id, base: b.base, route });
         }
         c.ui.error = None;
-        c.aircraft = b.aircraft;
+        (c.aircraft, c.retro) = (b.aircraft, b.retro);
         c.actions.push(Action::TakeMission {
             offer: o.id,
             base: Some(b.base),
@@ -533,7 +511,7 @@ fn summary(
         };
         let from = t!(
             "brief-from",
-            aircraft = kind_of(b.aircraft).name(),
+            aircraft = b.kind().name(),
             base = m.takeoff.name.as_str(),
             km = d.round() as i64
         );
@@ -657,12 +635,16 @@ fn aircraft_step(
         ui,
         &t!("brief-aircraft-for", base = base.as_str(), kind = kind_name(o.kind)),
     );
-    // The aircraft that can fly it first, then those that cannot (and why).
-    let mut all: Vec<(Airframe, Option<String>)> = crate::aircraft::AircraftKind::ALL
-        .into_iter()
-        .map(super::super::airframe_of)
-        .map(|a| (a, c.state().offer_flyable(o, a).err().map(|e| e.tr())))
-        .collect();
+    // The aircraft that can fly it first, then those that cannot (and why); the F-117A's
+    // airframe is the real one and the Retro F-117.
+    let mut all: Vec<(crate::aircraft::AircraftKind, Option<String>)> =
+        crate::aircraft::AircraftKind::ALL
+            .into_iter()
+            .map(|k| {
+                let a = super::super::airframe_of(k);
+                (k, c.state().offer_flyable(o, a).err().map(|e| e.tr()))
+            })
+            .collect();
     all.sort_by_key(|a| a.1.is_some());
     let w = ui.available_width();
     let per_row = ((w + 10.0) / 220.0).floor().max(1.0) as usize;
@@ -670,11 +652,10 @@ fn aircraft_step(
     for row in all.chunks(per_row) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            for (a, why) in row {
-                if aircraft_card(ui, *a, b.aircraft == *a, why.as_deref(), card_w)
-                    && b.aircraft != *a
-                {
-                    b.aircraft = *a;
+            for (k, why) in row {
+                if aircraft_card(ui, *k, b.kind() == *k, why.as_deref(), card_w) && b.kind() != *k {
+                    b.aircraft = super::super::airframe_of(*k);
+                    b.retro = *k == crate::aircraft::AircraftKind::F117Retro;
                     changed = true;
                 }
             }
@@ -686,8 +667,13 @@ fn aircraft_step(
 
 /// An aircraft's card: its outline, name and what it is for; greyed out with the reason when
 /// it cannot fly the mission. Whether it was clicked.
-fn aircraft_card(ui: &mut egui::Ui, a: Airframe, on: bool, why: Option<&str>, w: f32) -> bool {
-    let kind = kind_of(a);
+fn aircraft_card(
+    ui: &mut egui::Ui,
+    kind: crate::aircraft::AircraftKind,
+    on: bool,
+    why: Option<&str>,
+    w: f32,
+) -> bool {
     let enabled = why.is_none();
     let (rect, resp) = ui.allocate_exact_size(
         egui::vec2(w, 150.0),
@@ -752,6 +738,7 @@ fn route_map(
     take_off: &mut bool,
 ) -> Option<Vec<crate::mission::RoutePoint>> {
     let now = ui.input(|i| i.time);
+    let kind = b.kind();
     let plan = c.state().plan(b.offer).filter(|_| c.role != Role::Local);
     let locked = plan.is_some_and(|p| !p.flying.is_empty());
     let route = b.route.get_or_insert_with(|| {
@@ -810,7 +797,7 @@ fn route_map(
         place_legend(ui, layers);
         super::super::picture::legend(ui, layers, None);
     };
-    planner.fly(kind_of(b.aircraft), true);
+    planner.fly(kind, true);
     let panel = 420.0_f32.min(rect.width() * 0.32);
     *take_off = crate::planner::route_screen(
         ui,

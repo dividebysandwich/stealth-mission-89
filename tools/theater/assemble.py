@@ -175,6 +175,19 @@ def wu(x_m):
     return x_m / geo.WU
 
 
+def in_mountain(x, y, margin=300.0):
+    """The point (theater metres) on a mountain range of the region (its footprint, ragged
+    out to 1.04 of its ellipse, and `margin` metres round it)."""
+    for lon, lat, length, width, _, bearing in geo.MOUNTAINS:
+        cx, cy = geo.ll(lon, lat)
+        b = math.radians(bearing)
+        along = (x - cx) * math.sin(b) + (y - cy) * math.cos(b)
+        across = (x - cx) * math.cos(b) - (y - cy) * math.sin(b)
+        if math.hypot(along / (length * 520.0 + margin), across / (width * 520.0 + margin)) < 1.0:
+            return True
+    return False
+
+
 class Layout:
     def __init__(self, meta):
         self.meta = meta
@@ -242,9 +255,11 @@ class Layout:
             self.land(x + r * math.cos(k * math.tau / 8), y + r * math.sin(k * math.tau / 8)) for k in range(8))
 
     def template_dry(self, name, c1, r1):
-        """Every object of a LOD1 template in cell (c1, r1) on dry land."""
+        """Every object of a LOD1 template in cell (c1, r1) on dry land, clear of the mountain
+        ranges."""
         cx, cy = self.centre_m(1, c1, r1)
-        return all(self.dry(cx + dx, cy + dy) for dx, dy, kind in TEMPLATES[name] if K(kind) is not None)
+        return all(self.dry(cx + dx, cy + dy) and not in_mountain(cx + dx, cy + dy)
+                   for dx, dy, kind in TEMPLATES[name] if K(kind) is not None)
 
     def land_cell(self, lod, c, r, n=5, margin=0.0):
         size = 4096 * UNIT_WU[lod] * geo.WU
@@ -423,11 +438,14 @@ class Layout:
 
     def site_cell(self, x, y, name):
         """LOD1 cell for a site: the one under it, or the nearest one with all of the site's
-        template on land."""
+        template on land (within 3 cells, else within 8: off a mountain range)."""
+        return self.site_cell_within(x, y, name, 3) or self.site_cell_within(x, y, name, 8)
+
+    def site_cell_within(self, x, y, name, n):
         c1, r1 = self.cell(1, x, y)
         best = None
-        for dc in range(-3, 4):
-            for dr in range(-3, 4):
+        for dc in range(-n, n + 1):
+            for dr in range(-n, n + 1):
                 cx, cy = self.centre_m(1, c1 + dc, r1 + dr)
                 if (self.land_cell(1, c1 + dc, r1 + dr, 3) and self.template_dry(name, c1 + dc, r1 + dr)
                         and (c1 + dc, r1 + dr) not in self.objs[1]

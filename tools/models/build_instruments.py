@@ -1128,6 +1128,47 @@ def fuel_panel(model, x):
     return o
 
 
+def fuel_f15e(model, x):
+    """The F-15E's FUEL QTY (instrument_spec.py FUEL_F15E): the internal fuel's pointer and the
+    bingo index on its dial, the total's counter drums, the LEFT and RIGHT counters' (the total
+    halved, up to the feed tanks' fuel), the tank selector's knob, the BINGO knob."""
+    o, ro, H = rect_root(model, x)
+    L = S.FUEL_F15E
+    tx, lo, hi, cell = L["total"]
+    slo, shi, scell = L["side_window"]
+    holes = [(tx - 2.5 * cell + 0.01, tx + 0.5 * cell - 0.005, lo + 0.02, hi - 0.02)]
+    for sx, _ in L["sides"]:
+        holes.append((sx - 2.0 * scell + 0.01, sx - 0.005, slo + 0.02, shi - 0.02))
+    rect_body(o, model, ro, H, holes)
+    cells = [(tx - 2.5 * cell + cell * (i + 0.5), cell) for i in range(3)]
+    counter_drums(o, ro, cells, lo + 0.02, hi - 0.02, [10000, 1000, 100], 100, "value", S.FACE_Y - 0.0003)
+    for sx, _ in L["sides"]:
+        cells = [(sx - 2.0 * scell + scell * (i + 0.5), scell) for i in range(2)]
+        half = (shi - slo - 0.04) / 2
+        r = half / 0.34
+        for (ccx, cw), place in zip(cells, (1000, 100)):
+            at = (ccx * ro, -(S.FACE_Y - 0.0003 - r * ro), (slo + shi) / 2 * ro)
+            props = {"part": "drum", "role": "value", "place": float(place), "lowest": 100.0, "divide": 2.0, "limit": L["feed"], "no_shadow": True}
+            obj("drum_value", drum("inst_face", "white", ro, cw * 0.94, r), o, at, props)
+    (cx, cy), R = L["dial"], L["radius"]
+    full = [(0.0, S.interp(S.FUEL_INTL, 0.0)), (S.FUEL_INTL_FULL, S.interp(S.FUEL_INTL, S.FUEL_INTL_FULL))]
+    needle(o, "value", ro * R, mirrored(S.NEEDLES["fuel"]), full, at=(cx / R, cy / R), props={"divide": 1000.0}, name="needle_value")
+    needle(o, "aux", ro * R, mirrored(S.NEEDLES["bug"]), S.FUEL_INTL, lift=-0.0012, at=(cx / R, cy / R), props={"divide": 1000.0}, name="needle_bingo")
+    obj("black", cylinder("black", "black", 0.09 * R * ro, -S.NEEDLE_Y + 0.0002, -S.HUB_Y, 16), o, (cx * ro, 0.0, cy * ro), props={"no_shadow": True})
+    hw, hh = ro, H * ro
+    for sx, sz in ((-1, 1), (1, -1), (-1, -1)):
+        screw(o, sx * (hw - 0.0035), sz * (hh - 0.0035), -S.CASE_Y, 0.0016)
+    # The tank selector: a pointer knob over its legends; the BINGO knob.
+    kx, ky, kr = L["knob"]
+    obj("dark", cylinder("dark", "dark", kr * ro, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.004, 16), o, (kx * ro, 0.0, ky * ro))
+    bar = flat("metal", box_pts(-0.25 * kr * ro, 0.25 * kr * ro, -1.25 * kr * ro, 1.25 * kr * ro), 0.0, "metal", patch("hub"), 0.008)
+    kn = obj("metal", bar, o, (kx * ro, -S.CASE_Y - 0.004, ky * ro))
+    kn.rotation_euler = (0.0, math.radians(-35.0), 0.0)
+    bx, by, br = L["bingo"]
+    obj("rubber", cylinder("rubber", "rubber", br * ro, -S.CASE_Y + 0.0005, -S.CASE_Y - 0.007, 16, 0.0003), o, (bx * ro, 0.0, by * ro))
+    return o
+
+
 x = 0.0
 for model, spec in S.MODELS.items():
     builders = {
@@ -1142,6 +1183,7 @@ for model, spec in S.MODELS.items():
         "pointer_scale": pointer_scale,
         "slip": slip,
         "fuel_panel": fuel_panel,
+        "fuel_f15e": fuel_f15e,
     }
     builders[spec["kind"]](model, x)
     x += 0.12

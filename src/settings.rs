@@ -73,9 +73,6 @@ pub struct Settings {
     /// `--sun-moon`: without continuous time of day, the sky still shows the sun by day and the
     /// moon and stars by night (sky.rs).
     pub sun_moon: bool,
-    /// `--classic-cockpit`: the classic instrument panel layout and 77x60 displays instead
-    /// of the modern panel with high-resolution displays and bezel buttons.
-    pub classic_cockpit: bool,
     /// `--classic-avionics`: the classic MFD pages (MAP/TAC left, camera/WAY/WPN/ORD right)
     /// instead of the modern formats (HSD, HARM, targeting pod, MAP, SMS on either MFD).
     pub classic_avionics: bool,
@@ -343,6 +340,13 @@ const F4E_DESK_VIEW: DeskView = DeskView { lean: 0.10, drop: 0.0, pitch: 0.22 };
 /// The F-4E's weapon systems officer's: tilted down to his radar scope and instruments.
 const F4E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
 
+/// The F-15E's weapon systems officer's: tilted down to his four displays and the standby row
+/// under them, the arch and the pilot's headbox still in the picture.
+const F15E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+/// The F-15E pilot's: tilted down to the UFC and the MPDs under the HUD, the combiner still
+/// whole under the bow.
+const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.22 };
+
 /// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
 /// to keep the displays and the flight instruments in the picture.
 const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
@@ -356,11 +360,11 @@ struct DeskView {
 }
 
 impl Settings {
-    /// The cockpit flown: the classic cockpit only where the aircraft has one.
+    /// The cockpit flown: the aircraft's, or the gunner's seat.
     pub fn cockpit(&self) -> (crate::cockpit3d::layout::PanelStyle, &'static str) {
         match self.gunner_seat() {
             Some(g) => (g.style, g.model),
-            None => self.aircraft.spec().cockpit(self.classic_cockpit),
+            None => self.aircraft.spec().cockpit,
         }
     }
 
@@ -429,7 +433,6 @@ impl Settings {
     /// small combiner likewise (`AircraftSpec::hud_scale` is the symbols' size from there).
     fn desk_view(&self) -> DeskView {
         use crate::aircraft::AircraftKind;
-        use crate::cockpit3d::layout::PanelStyle;
         if self.vr || self.asw_console {
             return DeskView::default();
         }
@@ -442,7 +445,9 @@ impl Settings {
             AircraftKind::F111 => F111_DESK_VIEW,
             AircraftKind::F4E if self.gunner_seat().is_some() => F4E_WSO_DESK_VIEW,
             AircraftKind::F4E => F4E_DESK_VIEW,
-            AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
+            AircraftKind::F15E if self.gunner_seat().is_some() => F15E_WSO_DESK_VIEW,
+            AircraftKind::F15E => F15E_DESK_VIEW,
+            AircraftKind::F117 => F117_DESK_VIEW,
             _ => DeskView::default(),
         }
     }
@@ -499,7 +504,6 @@ impl Settings {
                 .map_or(1.0, render_scale),
             continuous_time: has("--continuous-time"),
             sun_moon: has("--sun-moon"),
-            classic_cockpit: has("--classic-cockpit"),
             classic_hud: has("--classic-hud"),
             classic_avionics: has("--classic-avionics"),
             classic_flight: has("--classic-flight") || (has("--script") && !has("--modern-flight")),

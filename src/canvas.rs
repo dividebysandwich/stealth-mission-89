@@ -320,6 +320,9 @@ pub struct Canvas {
     /// Texels per drawing unit: pixel-art drawing (`set`, `line`, fonts, sprites) fills blocks,
     /// the strokes, rings and triangles of the high-resolution displays use the finer texels.
     pub scale: usize,
+    /// The text's size against what it is asked for (1: as asked): a page drawn larger (the
+    /// F-35C's large portal) keeps its writing the size it is elsewhere.
+    pub text_scale: f32,
 }
 
 impl Canvas {
@@ -336,12 +339,13 @@ impl Canvas {
             px: vec![0; w * h * scale * scale],
             clip: [0, 0, w as i32 - 1, h as i32 - 1],
             scale,
+            text_scale: 1.0,
         }
     }
 
     pub fn from_pixels(w: usize, h: usize, px: Vec<u8>) -> Self {
         assert_eq!(px.len(), w * h);
-        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1 }
+        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1, text_scale: 1.0 }
     }
 
     /// Size in texels.
@@ -878,11 +882,11 @@ pub struct CanvasTexture {
     /// Colours of its own (8-bit sRGB RGBA words, in memory order) instead of the live palette:
     /// the in-flight menu keeps its greens at every time of day.
     pub colours: Option<Arc<[u32; 256]>>,
+    /// A monochrome tube (the F-15E's MPDs): every colour, and the backdrop's, drawn as the
+    /// phosphor's (its dark and its bright sRGB colour) at the colour's luminance.
+    pub mono: Option<Phosphor>,
     /// Colours (8-bit sRGB RGBA words) of the indices from `RAMP` on, over the palette's.
     ramp: Option<[u32; RAMP_LEVELS]>,
-    /// Brightness of the palette's (or `colours`') colours, linear (not the ramp's): the
-    /// instrument glow's lamps dimmed at night.
-    gain: f32,
     pub dirty: bool,
     /// Mip levels of the texture (1: none; the others are built from the canvas on every upload).
     mips: usize,
@@ -902,17 +906,6 @@ impl CanvasTexture {
     pub fn set_ramp(&mut self, ramp: Option<[u32; RAMP_LEVELS]>) {
         if self.ramp != ramp {
             self.ramp = ramp;
-            self.shown = None;
-            self.dirty = true;
-        }
-    }
-
-    /// Sets the brightness of its colours but the ramp's (linear, 1: as they are), in 1/64
-    /// steps. A change uploads the whole texture again.
-    pub fn set_gain(&mut self, gain: f32) {
-        let gain = (gain.clamp(0.0, 1.0) * 64.0).round() / 64.0;
-        if self.gain != gain {
-            self.gain = gain;
             self.shown = None;
             self.dirty = true;
         }
@@ -955,8 +948,8 @@ impl CanvasTexture {
             pictures: Vec::new(),
             backdrop: None,
             colours: None,
+            mono: None,
             ramp: None,
-            gain: 1.0,
             dirty: true,
             mips,
             coverage,
@@ -1149,17 +1142,36 @@ fn changed_rows(old: &[u8], new: &[u8], pw: usize) -> Option<std::ops::Range<usi
     Some(top..new.len() / pw - below)
 }
 
-/// The colour words (8-bit sRGB RGBA) with their colours `gain` as bright (linear), alpha
-/// kept.
-fn dim_lut(lut: &[u32; 256], gain: f32) -> [u32; 256] {
-    let byte: [u8; 256] = std::array::from_fn(|b| {
-        let lin = LinearRgba::from(Srgba::gray(b as f32 / 255.0)).red * gain;
-        (Srgba::from(LinearRgba::gray(lin)).red * 255.0).round() as u8
-    });
-    lut.map(|w| {
-        let [r, g, b, a] = w.to_le_bytes();
-        u32::from_le_bytes([byte[r as usize], byte[g as usize], byte[b as usize], a])
-    })
+/// A monochrome tube's phosphor: its colour when dark and when fully lit (8-bit sRGB).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Phosphor {
+    pub dark: [u8; 3],
+    pub bright: [u8; 3],
+}
+
+impl Phosphor {
+    /// The colour word (8-bit sRGB RGBA) the tube shows for `word`: the phosphor at the
+    /// colour's relative luminance, up to the bright colour by 0.85 and on towards white;
+    /// alpha kept (index 0 stays see-through).
+    pub fn colour(&self, word: u32) -> u32 {
+        let [r, g, b, a] = word.to_le_bytes();
+        let lin = |v: u8| LinearRgba::from(Srgba::gray(v as f32 / 255.0)).red;
+        let y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        // Back to a perceptual level: mid greys stay mid-bright on the tube.
+        let t = Srgba::from(LinearRgba::gray(y)).red.clamp(0.0, 1.0);
+        let (lo, hi, f) = if t < 0.85 {
+            (self.dark.map(f32::from), self.bright.map(f32::from), t / 0.85)
+        } else {
+            (self.bright.map(f32::from), [235.0, 255.0, 225.0], (t - 0.85) / 0.15 * 0.5)
+        };
+        let [r, g, b] = std::array::from_fn(|c| (lo[c] + (hi[c] - lo[c]) * f).round() as u8);
+        u32::from_le_bytes([r, g, b, a])
+    }
+
+    /// `lut` through the tube.
+    pub fn lut(&self, lut: &[u32; 256]) -> [u32; 256] {
+        lut.map(|w| self.colour(w))
+    }
 }
 
 /// Rows of the canvas through the palette (with its pictures), or its coverage, into `out`.
@@ -1185,12 +1197,13 @@ fn first_level(
         }
         None => (lut, see_lut),
     };
-    let dimmed;
-    let (lut, see_lut) = if ct.gain < 1.0 {
-        dimmed = (dim_lut(lut, ct.gain), dim_lut(see_lut, ct.gain));
-        (&dimmed.0, &dimmed.1)
-    } else {
-        (lut, see_lut)
+    let phosphor;
+    let (lut, see_lut) = match &ct.mono {
+        Some(m) => {
+            phosphor = (m.lut(lut), m.lut(see_lut));
+            (&phosphor.0, &phosphor.1)
+        }
+        None => (lut, see_lut),
     };
     let ramped;
     let (lut, see_lut) = match &ct.ramp {
@@ -1226,13 +1239,24 @@ fn first_level(
             }
         }
     }
-    if let Some(b) = ct.backdrop.as_ref().filter(|b| b.w == pw && !ct.transparent) {
+    // The backdrop under index 0, but where a transparent canvas sees through (all of it, or
+    // where its mask says).
+    let see = |i: usize| ct.transparent && ct.mask.as_ref().is_none_or(|m| m[first + i]);
+    if let Some(b) =
+        ct.backdrop.as_ref().filter(|b| b.w == pw && (!ct.transparent || ct.mask.is_some()))
+    {
         let under = &b.rgba[first * 4..];
         for (i, (o, &c)) in out.as_chunks_mut::<4>().0.iter_mut().zip(px).enumerate() {
             if c == TRANSPARENT
+                && !see(i)
                 && let Some(t) = under.get(i * 4..i * 4 + 4)
             {
-                o.copy_from_slice(t);
+                match &ct.mono {
+                    Some(m) => {
+                        *o = m.colour(u32::from_le_bytes([t[0], t[1], t[2], t[3]])).to_le_bytes()
+                    }
+                    None => o.copy_from_slice(t),
+                }
             }
         }
     }

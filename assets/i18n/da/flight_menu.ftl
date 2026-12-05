@@ -37,7 +37,6 @@ fm-auto-detail = AUTO LANDSKABSDETALJE
 fm-fullscreen = FULD SKÆRM
 fm-vsync = LODRET SYNKRONISERING
 fm-fps-cap = GRÆNSE FOR BILLEDFREKVENS
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONIK
 fm-auto-trim = AUTO TRIM

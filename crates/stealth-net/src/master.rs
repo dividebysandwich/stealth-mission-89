@@ -270,7 +270,6 @@ pub fn rules_list(r: &stealth_host::Rules) -> Vec<String> {
         (r.realistic_guidance, "realistic guidance"),
         (r.no_crashes, "no crashes"),
         (r.continuous_time, "continuous time"),
-        (r.realistic_weapons, "realistic weapons"),
         (r.friendly_fire, "friendly fire"),
         (r.classic_terrain, "classic terrain"),
         (r.classic_ai_flight, "classic AI flight"),

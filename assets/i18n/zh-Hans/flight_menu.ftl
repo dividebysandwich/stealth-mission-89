@@ -36,7 +36,6 @@ fm-auto-detail = 自动场景细节
 fm-fullscreen = 全屏
 fm-vsync = 垂直同步
 fm-fps-cap = 帧率上限
-fm-cockpit = 座舱
 fm-hud = HUD
 fm-avionics = 航电
 fm-auto-trim = 自动配平

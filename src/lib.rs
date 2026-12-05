@@ -4,11 +4,11 @@
 pub const WEBGL2: bool = cfg!(all(target_arch = "wasm32", not(feature = "webgpu")));
 
 mod aa_radar;
-mod awg9;
-mod f14_scopes;
 mod afterburner_flame;
 mod aircraft;
 mod aircraft_preview;
+mod awg9;
+mod f14_scopes;
 // Its mapping is tested on every platform; only the Android app reads gamepads with it.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod android_gamepad;
@@ -18,23 +18,27 @@ mod app6;
 mod asset_path;
 mod asw;
 mod atc;
-mod awacs;
 mod autoshot;
 mod avionics;
+mod awacs;
 mod barrage;
+mod blast_deflectors;
+mod bomb_run;
 mod boss_key;
 mod camera;
 mod campaign;
 mod canvas;
 mod career;
 mod cargo_page;
-mod blast_deflectors;
 mod catapult_crew;
 mod chat;
 mod cockpit;
 mod cockpit3d;
 mod combat;
 mod crash_log;
+mod crew_combat;
+mod crew_landing;
+mod crew_takeoff;
 mod csar_view;
 mod debrief;
 #[cfg(not(target_arch = "wasm32"))]
@@ -42,9 +46,12 @@ mod dedicated;
 mod detail_benchmark;
 mod dots;
 mod effects;
-mod era;
+mod emd;
 mod eng_page;
+mod era;
 mod explosions;
+mod f117;
+mod f35;
 mod ffb;
 mod fires;
 mod flashes;
@@ -59,11 +66,6 @@ mod glvr;
 mod goggles;
 mod ground_fire;
 mod ground_radar;
-mod sar_scene;
-mod bomb_run;
-mod crew_combat;
-mod crew_landing;
-mod crew_takeoff;
 mod gunner;
 mod headtrack;
 mod help;
@@ -74,10 +76,10 @@ mod hotas_evdev;
 mod hotas_profiles;
 mod hud;
 mod i18n;
+mod ifei;
 mod input;
 mod input_dialog;
 mod intruder;
-mod irads;
 mod jam_page;
 mod jp233;
 mod key_guide;
@@ -118,6 +120,7 @@ mod palette;
 mod palette_material;
 mod pallet_chute;
 mod panel;
+mod phantom;
 mod pixelize;
 mod planner;
 mod player;
@@ -127,13 +130,15 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod recon;
-mod render_scale;
 mod recorder;
 mod reference;
+mod render_scale;
 mod restart;
 mod rockets;
 mod rotor_blur;
 mod rwr;
+mod sam_models;
+mod sar_scene;
 mod savegame;
 mod scenery;
 mod scorch;
@@ -152,6 +157,7 @@ mod stage;
 mod stars;
 mod station;
 mod stores;
+mod strike_eagle;
 mod sunbeams;
 mod tacview;
 mod tacview_real_time;
@@ -160,7 +166,6 @@ mod text_entry;
 mod tf_page;
 mod tfr;
 mod tomcat;
-mod phantom;
 mod tornado;
 mod touch;
 mod trackcam;
@@ -173,6 +178,7 @@ mod voice;
 mod voice_dialog;
 #[cfg(feature = "xr")]
 mod vr_menu;
+mod warthog;
 mod water_ssr;
 mod weather;
 #[cfg(target_arch = "wasm32")]
@@ -180,7 +186,6 @@ mod web_loading;
 #[cfg(windows)]
 mod win_console;
 mod wind;
-mod sam_models;
 mod world;
 #[cfg(feature = "xr")]
 mod xr;
@@ -414,6 +419,9 @@ pub fn run() {
             intruder::IntruderPlugin,
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
+            strike_eagle::StrikeEaglePlugin,
+            ifei::IfeiPlugin,
+            f35::F35Plugin,
             tornado::TornadoPlugin,
         ))
         .add_plugins((
@@ -433,6 +441,7 @@ pub fn run() {
             recon::ReconPlugin,
             tacview_real_time::TacviewRealTimePlugin,
         ))
+        .add_plugins(f117::F117Plugin)
         // The atmosphere effects (effects.rs).
         .add_plugins((
             shake::ShakePlugin,

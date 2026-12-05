@@ -47,7 +47,7 @@ root = bpy.data.objects["cockpit"]
 F117_SCALE = 1.4706
 # The main panel: the layout's origin (the attitude indicator's centre), the top leaning away.
 PANEL_TILT = math.radians(20.0)
-PANEL_CENTRE = Vector((0.0, 0.68, -0.42))
+PANEL_CENTRE = Vector((0.0, 0.68, -0.45))
 FLOOR = -1.0
 # The walls' inner faces; their tops (the canopy sills) along SILL_LINE ((y, z), from the rear
 # bulkhead to the glare shield's back), under the exterior's sills.
@@ -62,20 +62,23 @@ CONSOLE_Y = (-0.30, 0.42)
 CONSOLE_TOP = -0.646
 # The panel's outline (layout mm): the centre column (|x| <= HINGE) standing up to TOP_CENTRE,
 # a slanted step STEP wide down to the wings' top TOP_WING, their outer corners bevelled BEVEL
-# (45 degrees) out to WING; under SHOULDER the lower panel out to LOWER, down to BOTTOM.
-HINGE = 165.0
-STEP = 40.0
+# (45 degrees) out to WING; under SHOULDER the lower panel out to LOWER, down to BOTTOM; the
+# centre stack (|x| <= STACK) on down to STACK_BOTTOM.
+HINGE = 172.0
+STEP = 30.0
 WING = 395.0
-TOP_CENTRE = -160.0
-TOP_WING = -135.0
+TOP_CENTRE = -202.0
+TOP_WING = -125.0
 BEVEL = 30.0
 SHOULDER = 60.0
-LOWER = 420.0
+LOWER = 400.0
 BOTTOM = 240.0
+STACK = 75.0
+STACK_BOTTOM = 316.0
 # The up-front controller (layout y < UFC_LINE) on the HUD body's face just over the glare
 # shield, nearly upright; layout y UFC_V0 at UFC_CENTRE.
-UFC_LINE = -170.0
-UFC_V0 = -226.0
+UFC_LINE = -205.0
+UFC_V0 = -276.0
 UFC_TILT = math.radians(5.0)
 UFC_CENTRE = Vector((0.0, 0.735, -0.19))
 # The glare shield reaches forward to COAMING_BACK, sloping down COAMING_DROP from the panel's top.
@@ -423,9 +426,10 @@ def knob(u, v, r=0.006, h=0.012, mat="metal", offset=0.0):
 def toggle(u, v, offset=0.0, up=True):
     """A toggle switch: a round base and a lever leaning up or down the panel."""
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), point(u, v, offset), rotation(u, v))
+    # The lever pivots at the base's centre, leaning up or down the panel from there.
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
-    mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
+    mesh_object("metal", me, point(u, v, offset + 0.002), rotation(u, v))
 
 
 def prism(name, mat, yz, x0, x1):
@@ -560,14 +564,19 @@ for key in ("left", "right"):
 plate("panel_grey", "panel_grey", [
     [(-HINGE, TOP_CENTRE), (HINGE, TOP_CENTRE), (HINGE, SHOULDER), (-HINGE, SHOULDER)],
     [(-LOWER, SHOULDER), (LOWER, SHOULDER), (LOWER, BOTTOM), (-LOWER, BOTTOM)],
+    [(-STACK, BOTTOM), (STACK, BOTTOM), (STACK, STACK_BOTTOM), (-STACK, STACK_BOTTOM)],
 ], 0.03)
 # Dark recesses out to the walls beside the wings, under the glare shield.
 for s_ in (-1, 1):
     u0, u1 = sorted((s_ * WING, s_ * WALL_X * 1000))
     plane_box("dark", "dark", (u0, TOP_WING, u1 - u0, SHOULDER - TOP_WING), -0.04, -0.02)
-# Rims standing out along the panel's lower edge, down the wings' and the lower panel's outer
-# edges.
-panel_box("dark", "dark", (-LOWER, BOTTOM - 6.0, 2 * LOWER, 6.0), 0.007)
+# Rims standing out along the panel's lower edge (round the centre stack), down the wings' and
+# the lower panel's outer edges.
+panel_box("dark", "dark", (-STACK, STACK_BOTTOM - 6.0, 2 * STACK, 6.0), 0.007)
+for s_ in (-1, 1):
+    u0, u1 = sorted((s_ * LOWER, s_ * STACK))
+    panel_box("dark", "dark", (u0, BOTTOM - 6.0, u1 - u0, 6.0), 0.007)
+    panel_box("dark", "dark", (s_ * (STACK - 3.0) - 3.0, BOTTOM, 6.0, STACK_BOTTOM - BOTTOM - 6.0), 0.007)
 for s_ in (-1, 1):
     panel_box("dark", "dark", (s_ * (WING - 3.0) - 3.0, bevel_v, 6.0, SHOULDER - bevel_v), 0.007)
     panel_box("dark", "dark", (s_ * (LOWER - 3.0) - 3.0, SHOULDER, 6.0, BOTTOM - 6.0 - SHOULDER), 0.007)
@@ -611,10 +620,10 @@ box("dark", "dark", (0.0, wall + WELL_DEPTH, (LEGS[1] + FLOOR) / 2), (2 * LEGS[0
 # Under the panel's lower edge back to the knee wall.
 box("dark", "dark", (0.0, (low.y + wall) / 2, low.z - 0.01), (2 * WALL_X, wall - low.y + 0.02, 0.02))
 # Centre pedestal between the legs: a panel of knobs and toggles down its face.
-col = point(0.0, BOTTOM, -0.03)
+col = point(0.0, STACK_BOTTOM, -0.03)
 PEDESTAL = 0.07  # half width
 pfront = col.y - 0.004
-ptop = LEGS[1] - 0.01
+ptop = point(0.0, STACK_BOTTOM).z
 box("panel_grey", "panel_grey", (0.0, (pfront + wall + WELL_DEPTH) / 2, (ptop + FLOOR) / 2), (2 * PEDESTAL, wall + WELL_DEPTH - pfront, ptop - FLOOR))
 zt = ptop - 0.02
 box("black", "black", (0.0, pfront - 0.002, zt - 0.06), (0.12, 0.004, 0.12))
@@ -624,7 +633,7 @@ for r in range(3):
         if (r + c) % 3 == 2:
             mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), p)
             lean = Euler((math.radians(-30.0 if r % 2 else 30.0), 0, 0)).to_quaternion()
-            mesh_object("metal", box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.008, 0.0), lean), p - Vector((0, 0.003, 0)))
+            mesh_object("metal", box_mesh("metal", (0.004, 0.016, 0.004), "metal", lean @ Vector((0.0, -0.008, 0.0)), lean), p - Vector((0, 0.003, 0)))
         else:
             mesh_object("metal", cylinder_mesh("metal", 0.009 if r == 0 else 0.007, 0.012, "metal", n=KNOB), p)
 
@@ -641,48 +650,50 @@ prism("dark", "dark", [(HUD_Y - 0.01, HUD_BODY_TOP), (HUD_BODY_BACK, HUD_BODY_TO
 # --- plates, bezels, faces and displays
 PLATE = 0.004
 plates = [
-    ("black", (-134.0, -262.0, 262.0, 68.0)),  # up-front controller
-    ("dark", (-154.0, -161.0, 308.0, 18.0)),  # fire handles
-    ("dark", (-161.0, -141.0, 82.0, 30.0)),  # threat lights
-    ("dark", (79.0, -141.0, 82.0, 30.0)),  # engine and flight control lights
-    ("black", (-70.0, -141.0, 140.0, 51.0)),  # countermeasures
-    ("dark", (-416.0, 66.0, 48.0, 94.0)),  # gear lights, flaps, brakes, autopilot
-    ("black", (-366.0, 76.0, 40.0, 86.0)),  # gear handle, downlock override
-    ("black", (-322.0, 64.0, 154.0, 172.0)),  # armament panel
-    ("dark", (-156.0, 54.0, 88.0, 64.0)),  # clock, AOA
-    ("black", (-156.0, 122.0, 88.0, 112.0)),  # switches under them
-    ("dark", (-86.0, 196.0, 172.0, 36.0)),  # target buttons
-    ("dark", (77.0, 59.0, 104.0, 104.0)),  # engine instruments
-    ("black", (77.0, 168.0, 104.0, 66.0)),  # switches under them
-    ("dark", (192.0, 66.0, 124.0, 57.0)),  # caution lights
-    ("black", (192.0, 128.0, 136.0, 106.0)),  # fuel display selector, switches
-    ("dark", (332.0, 90.0, 66.0, 66.0)),  # fuel quantity
-    ("black", (332.0, 160.0, 66.0, 74.0)),  # under it
+    ("black", (-134.0, -312.0, 262.0, 68.0)),  # up-front controller
+    ("dark", (-166.0, -201.0, 332.0, 19.0)),  # fire handles
+    ("dark", (-166.0, -140.0, 88.0, 18.0)),  # gun ready and nose wheel steering lights
+    ("dark", (78.0, -140.0, 88.0, 18.0)),  # marker beacon and canopy lights
+    ("black", (-75.0, -162.0, 150.0, 77.0)),  # countermeasures set control
+    ("black", (-147.0, 78.0, 64.0, 46.0)),  # UHF repeater
+    ("black", (-215.0, 131.0, 66.0, 68.0)),  # digital clock
+    ("dark", (-398.0, 70.0, 78.0, 164.0)),  # landing gear and flap panel
+    ("black", (-319.0, 66.0, 102.0, 168.0)),  # armament HUD control panel
+    ("dark", (77.0, 53.0, 222.0, 165.0)),  # engine monitoring instruments
+    ("dark", (303.0, 56.0, 88.0, 27.0)),  # hydraulic pressure indicators
+    ("dark", (303.0, 84.0, 88.0, 76.0)),  # fuel quantity
+    ("black", (303.0, 162.0, 88.0, 72.0)),  # fuel display selector
+    ("dark", (-75.0, 220.0, 150.0, 24.0)),  # navigation mode select panel
+    ("black", (-76.0, 245.0, 152.0, 66.0)),  # the game's caps and lights
 ]
 for mat, r in plates:
     panel_box(mat, mat, r, PLATE)
+# The engine monitoring instruments' dividers: between the engines' and the fuel flow / APU
+# columns, over the APU's row.
+panel_box("frame", "frame", (186.0, 55.0, 2.0, 161.0), 0.002, 0.0, PLATE)
+panel_box("frame", "frame", (189.0, 165.0, 108.0, 2.0), 0.002, 0.0, PLATE)
 # Up-front controller: blank function keys round the master caution and the HUD mode lamps,
 # rocker switches either side of the keypad and the data entry display, two thumb wheels.
 for k in range(12):
     col_, row = k % 3, k // 3
     if col_ < 2 and row < 2:
         continue
-    panel_box("dark", "dark", (24.0 + 34.0 * col_, -256.0 + 15.0 * row, 30.0, 13.0), 0.005, 0.0, PLATE)
+    panel_box("dark", "dark", (24.0 + 34.0 * col_, -306.0 + 15.0 * row, 30.0, 13.0), 0.005, 0.0, PLATE)
 for u in (-130.0, 125.0):
-    for v in (-250.0, -222.0):
+    for v in (-300.0, -272.0):
         panel_box("dark", "dark", (u - 1.0, v - 6.0, 3.0, 20.0), 0.004, 0.0, PLATE)
 for u in (-118.0, -84.0):
-    mesh_object("metal", cylinder_mesh("metal", 0.006, 0.006, "metal", n=12), point(u, -272.0), rotation(u, -272.0))
+    mesh_object("metal", cylinder_mesh("metal", 0.006, 0.006, "metal", n=12), point(u, -322.0), rotation(u, -322.0))
 # The HUD's own controls on the body's face over the up-front controller: brightness and
 # contrast knobs, the standby reticle and test switches.
-panel_box("black", "black", (-80.0, -306.0, 160.0, 30.0), PLATE)
+panel_box("black", "black", (-80.0, -356.0, 160.0, 30.0), PLATE)
 for u in (-60.0, -30.0):
-    knob(u, -291.0, 0.007, 0.010, offset=PLATE)
+    knob(u, -341.0, 0.007, 0.010, offset=PLATE)
 for u in (10.0, 34.0, 58.0):
-    toggle(u, -291.0, PLATE, up=(u != 34.0))
+    toggle(u, -341.0, PLATE, up=(u != 34.0))
 # Fire handles: a red T handle under each light.
-for x in (-150.0, -38.0, 74.0):
-    panel_box("red", "red", (x + 18.0, -145.0, 40.0, 3.0), 0.010, 0.0, PLATE)
+for x in (-163.0, -41.0, 81.0):
+    panel_box("red", "red", (x + 21.0, -184.0, 40.0, 3.0), 0.010, 0.0, PLATE)
 # Jettison button outboard of the left MFD, the fire extinguisher discharge switch under its red
 # guard outboard of the right one (on the wings' strips between the wells and the rims, clear of
 # the bezels).
@@ -690,40 +701,44 @@ mesh_object("red", cylinder_mesh("red", 0.006, 0.008, "red", n=12), point(-381.0
 mesh_object("dark", cylinder_mesh("dark", 0.008, 0.003, "dark", n=12), point(-381.0, -80.0), rotation(-381.0, -80.0))
 toggle(381.0, -80.0)
 mesh_object("red", box_mesh("red", (0.014, 0.012, 0.022), "red", (0.0, -0.006, -0.002)), point(381.0, -80.0), rotation(381.0, -80.0))
+# Countermeasures set control: the brightness and audio knobs under the jammer and missile
+# warning windows, the missile launch light by the RWR's buttons.
+for u in (-60.0, -34.0):
+    knob(u, -101.0, 0.0065, 0.010, offset=PLATE)
+panel_box("dark", "dark", (12.0, -107.0, 9.0, 7.0), 0.003, 0.0, PLATE)
 # Downlock override: a red button on the stripes.
 x, y, w, h = faces["Item(Hazard)"]
 mesh_object("red", cylinder_mesh("red", 0.006, 0.010, "red", n=KNOB), point(x + w / 2, y + h / 2, PLATE + 0.001), rotation(x, y))
-# Lights switches by the gear handle; the armament panel's switches (master arm, gun / pylons,
-# laser, targeting pod, the HUD's modes) and knobs.
-for v in (178.0, 204.0, 226.0):
-    toggle(-400.0, v, PLATE, up=(v != 204.0))
-    toggle(-380.0, v, PLATE, up=(v == 204.0))
-for v in (190.0, 216.0):
-    toggle(-346.0, v, PLATE)
+# The landing gear and flap panel's anti-skid and landing / taxi light switches over the gear
+# lights; the flap position indicator's knob under the caps.
+for u in (-384.0, -358.0, -334.0):
+    toggle(u, 88.0, PLATE, up=(u != -358.0))
+knob(-376.0, 215.0, 0.007, 0.010, "dark", offset=PLATE)
+# The armament HUD control panel: three columns of switches (master arm under its guard, gun /
+# PAC arm, laser arm, targeting pod, altitude source, HUD mode, CICU, JTRS, IFFCC), a red guard
+# over the master arm.
 for r_ in range(4):
-    for c_ in range(4):
-        u, v = -302.0 + 38.0 * c_, 86.0 + 40.0 * r_
-        if (r_, c_) in ((2, 3), (3, 0)):
-            knob(u, v, 0.007, 0.012, offset=PLATE)
-        else:
-            toggle(u, v, PLATE, up=(r_ + c_) % 2 == 0)
-mesh_object("red", box_mesh("red", (0.014, 0.012, 0.022), "red", (0.0, -0.006, -0.002)), point(-302.0, 86.0, PLATE), rotation(-302.0, 86.0))
-# Under the clock: the HARS switches and the slaving knobs.
-for v in (140.0, 172.0, 204.0):
-    toggle(-136.0, v, PLATE, up=(v != 172.0))
-    knob(-100.0, v, 0.006, 0.010, offset=PLATE)
-# Under the engine instruments: the engine start, fuel flow and APU switches.
-for u in (92.0, 116.0, 140.0, 164.0):
-    toggle(u, 186.0, PLATE, up=(u < 120.0))
-    knob(u, 214.0, 0.005, 0.009, "dark", offset=PLATE)
-# Fuel display selector (a large knob), test buttons and switches; the fuel test button.
-knob(240.0, 170.0, 0.016, 0.016, offset=PLATE)
-for u in (290.0, 310.0):
-    toggle(u, 150.0, PLATE)
-for u in (210.0, 240.0, 270.0, 300.0):
-    toggle(u, 214.0, PLATE, up=(u != 240.0))
-knob(365.0, 180.0, 0.007, 0.010, "dark", offset=PLATE)
-toggle(365.0, 212.0, PLATE)
+    for c_ in range(3):
+        u, v = -298.0 + 32.0 * c_, 92.0 + 40.0 * r_
+        if (r_, c_) in ((0, 2), (1, 2)):
+            continue
+        toggle(u, v, PLATE, up=(r_ + c_) % 2 == 0)
+mesh_object("red", box_mesh("red", (0.014, 0.012, 0.022), "red", (0.0, -0.006, -0.002)), point(-298.0, 92.0, PLATE), rotation(-298.0, 92.0))
+# The standby attitude indicator's cage knob at its lower right.
+knob(-158.0, 128.0, 0.0055, 0.010, "dark", offset=PLATE)
+# The hydraulic pressure indicators over the fuel quantity: two small dials.
+for u in (325.0, 369.0):
+    mesh_object("black", cylinder_mesh("black", 0.0115, 0.005, "black", n=ROUND), point(u, 70.0, PLATE), rotation(u, 70.0))
+    me = disc_mesh("panel_grey", 0.0095, "panel_grey", -0.0052)
+    mesh_object("panel_grey", me, point(u, 70.0, PLATE), rotation(u, 70.0))
+# Fuel display selector (a large knob), the fuel gauge test button, the fill disable switches.
+knob(334.0, 192.0, 0.016, 0.016, offset=PLATE)
+knob(376.0, 178.0, 0.006, 0.008, "dark", offset=PLATE)
+for u in (318.0, 350.0):
+    toggle(u, 224.0, PLATE)
+# The navigation mode select panel's switches either side of the target buttons.
+toggle(-70.0, 232.0, PLATE)
+toggle(70.0, 232.0, PLATE, up=False)
 # MFD bezels: a housing standing out of the well to the bezel's face (BEZEL off the panel), the
 # screen back in a black recess; twenty push buttons round the screen with ridges between them
 # and rocker switches at the corners.
@@ -748,7 +763,7 @@ for key in ("left", "right"):
 
 
 # Setting knobs at instrument corners: airspeed and altimeter, the attitude indicator, the HSI
-# (heading and course) and the clock.
+# (heading and course) and the fuel quantity (none where a library instrument has its own).
 def corner(r, sx, sy, inset=3.0):
     x, y, w, h = r
     return (x + w - inset if sx > 0 else x + inset, y + h - inset if sy > 0 else y + inset)
@@ -760,7 +775,6 @@ for r, sx, sy in (
     (scr["adi"], 1, 1),
     (scr["hsi"], -1, 1),
     (scr["hsi"], 1, 1),
-    (faces["Item(Dial(Clock))"], -1, 1),
     (faces["Item(Dial(Fuel))"], -1, 1),
 ):
     if instrument_ref.covers(INSTRUMENTS, faces, r):
@@ -803,7 +817,7 @@ def fitting(c, p):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + Vector((0.0, 0.0, 0.003)))
     elif c == "g":
         mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p)
     elif c == "r":
@@ -848,6 +862,111 @@ for s, y in ((-1, 0.20), (1, 0.06)):
     for dz in (-0.03, 0.03):
         box("yellow", "yellow", (s * (CONSOLE_X[0] - 0.011), y, CONSOLE_TOP - 0.07 + dz), (0.022, 0.01, 0.01))
 
+# --- the windscreen's frames from inside (the exterior's are seen only from outside): the heavy
+# arch the canopy closes on, standing between the pilot and the panel (its legs down beside the
+# panel's outer edges to the consoles' fronts, a row of bolts on its face), the centre pane's
+# posts from the arch's top forward and down to the bar across the nose, the standby compass and
+# a gauge on brackets under the posts' tops, the canopy opening assist handle at the right foot.
+# The arch's plane (y, its depth along y) and its outline: an arch over the glass's sill (the
+# exterior's canopy at the arch, tools/models/aircraft.py A10_CANOPY: sill, half width, top),
+# ARCH_WIDTH across; the legs on down to ARCH_FOOT.
+ARCH_Y = 0.56
+ARCH_DEPTH = 0.07
+ARCH_WIDTH = 0.05
+ARCH_SILL, ARCH_HW, ARCH_TOP = -0.322, 0.44, 0.29
+ARCH_FOOT = -0.66
+# The centre pane's posts (half way apart) and the bar across the nose at its foot (y, z).
+POST_X = 0.18
+POST = (0.035, 0.030)
+NOSE = (2.11, -0.53)
+
+
+def arch_point(t, inner):
+    """A point (x, z) of the arch's outline at t (0 the right foot, 1 the left), on its outer
+    or inner edge: up the right leg, over the top, down the left leg."""
+    legs = ARCH_SILL - ARCH_FOOT
+    curve = math.pi * math.hypot(ARCH_HW, ARCH_TOP - ARCH_SILL) / math.sqrt(2.0)
+    total = 2 * legs + curve
+    d = t * total
+    a, b = ARCH_HW - (ARCH_WIDTH if inner else 0.0), ARCH_TOP - ARCH_SILL - (ARCH_WIDTH if inner else 0.0)
+    if d <= legs:
+        return Vector((a, ARCH_FOOT + d))
+    if d >= legs + curve:
+        return Vector((-a, ARCH_SILL - (d - legs - curve)))
+    theta = math.pi * (d - legs) / curve
+    return Vector((a * math.cos(theta), ARCH_SILL + b * math.sin(theta)))
+
+
+def arch_mesh(n=48):
+    me = bpy.data.meshes.new("frame")
+    bm = bmesh.new()
+    ts = [k / n for k in range(n + 1)]
+    # The legs' straight runs need only their ends: ts include the sills' points.
+    rows = []
+    for y in (ARCH_Y - ARCH_DEPTH / 2, ARCH_Y + ARCH_DEPTH / 2):
+        rows.append([[bm.verts.new((p.x, y, p.y)) for p in (arch_point(t, False), arch_point(t, True))] for t in ts])
+    aft, fore = rows
+    for i in range(n):
+        j = i + 1
+        bm.faces.new((aft[i][0], aft[j][0], aft[j][1], aft[i][1]))
+        bm.faces.new((fore[i][1], fore[j][1], fore[j][0], fore[i][0]))
+        bm.faces.new((aft[i][1], aft[j][1], fore[j][1], fore[i][1]))
+        bm.faces.new((fore[i][0], fore[j][0], aft[j][0], aft[i][0]))
+    for i in (0, n):
+        bm.faces.new((aft[i][0], aft[i][1], fore[i][1], fore[i][0]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (0.0, 0.0)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mats["dark"])
+    return me
+
+
+mesh_object("dark", arch_mesh(), (0.0, 0.0, 0.0))
+# Bolts along the arch's face, the canopy's seal round it.
+for k in range(1, 26):
+    t = k / 26
+    p = (arch_point(t, False) + arch_point(t, True)) / 2
+    mesh_object("metal", cylinder_mesh("metal", 0.0065, 0.004, "metal", n=8), (p.x, ARCH_Y - ARCH_DEPTH / 2, p.y))
+
+
+def bar(a, b, size, mat="dark"):
+    """A bar of section size (across, deep) from a to b, its width across in the xy plane."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    me = box_mesh(mat, (size[0], d.length, size[1]), mat)
+    rot = Vector((0.0, 1.0, 0.0)).rotation_difference(d.normalized())
+    return mesh_object(mat, me, (a + b) / 2, rot)
+
+
+# The posts: from the arch's inner edge over them, forward and down to the nose.
+top_z = ARCH_SILL + (ARCH_TOP - ARCH_SILL - ARCH_WIDTH) * math.sqrt(1.0 - (POST_X / (ARCH_HW - ARCH_WIDTH)) ** 2)
+for s in (-1, 1):
+    bar((s * POST_X, ARCH_Y + ARCH_DEPTH / 2 - 0.01, top_z + 0.012), (s * POST_X, NOSE[0], NOSE[1]), POST)
+    # A gusset into the arch over the post's top.
+    bar((s * (POST_X + 0.01), ARCH_Y, top_z + 0.03), (s * (POST_X + 0.07), ARCH_Y, top_z - 0.005), (0.03, ARCH_DEPTH * 0.8))
+bar((-POST_X - 0.13, NOSE[0], NOSE[1] - 0.01), (POST_X + 0.13, NOSE[0], NOSE[1] - 0.01), (0.04, 0.03))
+# The standby compass under the right post's top (a dark case, its card in a window towards the
+# pilot), a round gauge under the left one, each on a bracket from its post.
+post_z = lambda y: top_z + 0.012 + (NOSE[1] - top_z - 0.012) * (y - ARCH_Y) / (NOSE[0] - ARCH_Y)  # noqa: E731
+for s in (-1, 1):
+    y = ARCH_Y + 0.09
+    c = Vector((s * (POST_X - 0.045), y, post_z(y) - 0.06))
+    bar((s * POST_X, y, post_z(y) - 0.012), (c.x, c.y, c.z + 0.025), (0.012, 0.012))
+    if s > 0:
+        box("dark", "dark", c, (0.060, 0.050, 0.048))
+        box("panel_grey", "panel_grey", c - Vector((0.0, 0.0255, 0.0)), (0.042, 0.002, 0.020))
+        box("black", "black", c - Vector((0.0, 0.0262, 0.0)), (0.002, 0.002, 0.020))
+    else:
+        mesh_object("dark", cylinder_mesh("dark", 0.028, 0.045, "dark", n=ROUND), c + Vector((0.0, 0.022, 0.0)))
+        mesh_object("black", disc_mesh("black", 0.024, "black", 0.0), c - Vector((0.0, 0.0235, 0.0)))
+# The canopy opening assist handle, yellow, at the right leg's foot.
+box("yellow", "yellow", (ARCH_HW - ARCH_WIDTH - 0.006, ARCH_Y - 0.01, ARCH_FOOT + 0.05), (0.012, 0.025, 0.06))
+
+
 # --- the kept parts
 # Seat: its cushion's top at SEAT_TOP, on a pedestal from the floor.
 seat = [o for o in old if o.name.startswith(SEAT)]
@@ -880,18 +999,18 @@ for n in RAILS:
     k = (y1 - y0) / (max(vs) - min(vs))
     o.data.transform(Matrix.Diagonal((1.0, k, 1.0, 1.0)))
     o.location.y = (y0 + y1) / 2
-# Target buttons in a row under the HSI; the gear handle on the lower left panel right of the
-# gear lights.
+# Target buttons in a row on the navigation mode select panel under the HSI; the gear handle on
+# the landing gear panel right of the gear lights, under the downlock override.
 for i, n in enumerate(["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]):
     o = objs[n]
-    u, v = -64.0 + 32.0 * i, 214.0
+    u, v = -50.0 + 25.0 * i, 232.0
     o.location = point(u, v, PLATE)
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = rotation(u, v)
 g = objs["control_Action_Gear_.001"]
-g.location = point(-346.0, 100.0, PLATE)
+g.location = point(-343.0, 172.0, PLATE)
 g.rotation_mode = "QUATERNION"
-g.rotation_quaternion = rotation(-346.0, 100.0)
+g.rotation_quaternion = rotation(-343.0, 172.0)
 # HUD glass: the combiner over the body (its vertices are absolute), a frame of bars along its
 # outline (posts down to the glare shield, chamfered top corners, top), outside it by half a bar.
 hud = next(o for o in old if o.name.startswith("hud_glass"))

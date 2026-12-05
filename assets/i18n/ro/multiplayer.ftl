@@ -87,7 +87,6 @@ mp-address-note = Ceilalți jucători se alătură cu adresa acestui calculator;
 mp-list-public = Afișare în lista publică de servere (ceilalți găsesc jocul în lista lor de servere)
 mp-rules = Reguli pentru toți
 mp-time-of-day = Ora din zi (nopți cu lună)
-mp-realistic-weapons = Armament realist F-117A
 mp-friendly-fire = Foc prietenesc
 mp-airframe-losses = Pierderile costă resurse
 mp-ai-missions = Misiuni IA aliate

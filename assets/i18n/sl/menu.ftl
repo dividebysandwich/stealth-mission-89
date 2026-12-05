@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Prikrito jurišno letalo
         Podzvočno, 7 g
-        Sodobna in klasična kabina
+        Kot pravo: 2 prostora, brez topa
+aircraft-f117retro =
+    .facts =
+        F-117A iz klasične igre
+        Klasična kabina, 4 prostori, top
+        Rakete zrak-zrak, večji radarski odboj
 aircraft-f16 =
     .facts =
         Večnamenski lovec
@@ -305,6 +310,16 @@ aircraft-f4e =
         Lovski bombnik iz obdobja Vietnama, pilot in častnik orožnih sistemov
         Mach 2,2, top M61 pod nosom
         Sparrow v štirih ležiščih pod trupom, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvovlogovni jurišni lovec, pilot in častnik orožnih sistemov
+        Mach 2,3, top M61, radar za sledenje terenu
+        Bombe v vrstah na konformnih rezervoarjih, zabojniki LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubni nevidni večnamenski lovec
+        Mach 1,6, 7,5 g, panoramski kokpit z zaslonom na dotik
+        Notranji prostori za orožje, krilni piloni za težke tovore
 aircraft-a6 =
     .facts =
         Palubno jurišno letalo za vse vremenske razmere, dva člana posadke drug ob drugem
@@ -397,12 +412,6 @@ menu-start-slider =
         Ura vzleta
         Noč od 18:00 do 06:00
         Ohrani jo NOVA MISIJA
-menu-realistic-weapons = Realistično orožje
-    .facts =
-        Omejitve pravega letala
-        2 oborožitvena prostora namesto 4
-        Brez izstrelkov AIM-9 ali AIM-120
-        Brez vzletov in pristankov na letalonosilki
 menu-crash-protection = Zaščita pred strmoglavljenjem
     .facts =
         Samodejno izravna blizu tal (podvozje uvlečeno)

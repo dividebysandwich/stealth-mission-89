@@ -14,9 +14,10 @@ import math
 
 # Texture atlas: ATLAS texels wide, ATLAS_H high; SLOT texels a round face (rows 0-5); the
 # rectangular instruments' faces in row 6, the tape drums' strips and patches in row 7; the
-# two-axis attitude balls' maps and their mask in row 8.
+# two-axis attitude balls' maps and their mask in row 8; the F-15E's instruments in row 9 (and
+# the last slot of row 8).
 ATLAS = 2048
-ATLAS_H = 4608
+ATLAS_H = 5120
 SLOT = 512
 
 # Colours (sRGB 0..255): the dial's matte black, the ink, the red and the flag grey.
@@ -132,6 +133,13 @@ MODELS = {
     "fuel_flow": {"d": 0.046, "slot": (2, 3, 0), "case": "square", "side": 1.10, "kind": "dial"},
     # The AV-8B's nozzle angle indicator.
     "nozzle_angle": {"d": 0.046, "slot": (2, 3, 1), "case": "square", "side": 1.10, "kind": "dial"},
+    # The F-15E's: its small standby airspeed indicator (knots x100), its angle of attack
+    # indicator (0-45 units), the cabin pressure altimeter and the hydraulic pressure
+    # indicators (psi x1000, small round gauges).
+    "asi_x100": {"d": 0.046, "slot": (1, 9), "case": "square", "side": 1.13, "kind": "dial"},
+    "aoa_f15": {"d": 0.046, "slot": (2, 9), "case": "square", "side": 1.13, "kind": "dial"},
+    "cabin_alt": {"d": 0.046, "slot": (3, 8), "case": "square", "side": 1.13, "kind": "dial"},
+    "hyd_press": {"d": 0.030, "slot": (2, 3, 2), "case": "round", "side": 1.14, "kind": "dial"},
 }
 
 # The Mach card's picture's slot (the airspeed / Mach indicator's inner disc).
@@ -206,6 +214,19 @@ VERNIER = [(0, 0), (10, 360)]
 FUEL_L = [(0, 195), (8, 340)]
 FUEL_R = [(0, 165), (8, 20)]
 
+# The F-15E's: the standby airspeed indicator's knots (a turn's worth from 60 kt at 12
+# o'clock, spread out low down), the angle of attack indicator's units (0 at 9 o'clock round
+# anticlockwise), the cabin pressure altimeter's thousands of feet (0 at 6 o'clock) and the
+# hydraulic pressure indicators' psi (0 at 4 o'clock round clockwise to 4000 at 2).
+ASI_X100 = [(0, -12), (60, 0), (100, 80), (150, 140), (200, 190), (300, 240), (400, 268), (500, 288), (600, 304), (700, 318), (800, 330), (850, 335)]
+AOA_F15 = [(0, 270), (45, -72)]
+CABIN = [(0, 180), (50, 450)]
+HYD = [(0, 100), (4000, 430)]
+# The F-15E's FUEL QTY's internal fuel pointer (thousands of pounds) and where it stops: the
+# internal tanks full (the conformal and external tanks' fuel is used first).
+FUEL_INTL = [(0, 228), (14, 460)]
+FUEL_INTL_FULL = 13.1
+
 # Needle shapes: their right halves [(along, across)] in Ro, tip last.
 NEEDLES = {
     "sword": [(-0.13, 0.0), (-0.13, 0.016), (0.40, 0.0115), (0.47, 0.03), (0.70, 0.026), (0.86, 0.0)],
@@ -219,6 +240,7 @@ NEEDLES = {
     "gauge": [(-0.14, 0.0), (-0.14, 0.03), (0.72, 0.022), (0.84, 0.0)],
     "sub": [(-0.04, 0.0), (-0.04, 0.018), (0.15, 0.012), (0.19, 0.0)],
     "fuel": [(-0.10, 0.0), (-0.10, 0.026), (0.62, 0.02), (0.78, 0.0)],
+    "bug": [(0.99, 0.0), (0.99, 0.075), (0.86, 0.0)],
 }
 
 
@@ -410,6 +432,68 @@ DIALS = {
         # radius, in Ro), the printed zeros after them.
         "total": {"places": [10000, 1000, 100], "x": [-0.15, -0.05, 0.05], "w": 0.095, "window": (0.24, 0.38), "r": 0.20, "zeros": [0.15, 0.25]},
     },
+    "asi_x100": {
+        "table": ASI_X100,
+        "ticks": [(60, 200, 10, "minor"), (100, 200, 50, "major"), (200, 300, 20, "minor"), (300, 850, 50, "minor"), (300, 800, 100, "major")],
+        "figures": [(60, ".6"), (100, "1"), (150, "1.5"), (200, "2"), (300, "3"), (400, "4"), (500, "5"), (600, "6"), (700, "7"), (800, "8")],
+        "cap": 0.13,
+        "edge": 0.76,
+        "names": [("KNOTS", 0.16, -0.12, 0.09), ("X100", 0.16, -0.26, 0.08)],
+        "needles": [("value", "long", ASI_X100)],
+        "hub": 0.07,
+    },
+    "aoa_f15": {
+        "table": AOA_F15,
+        "ticks": [(0, 45, 1, "minor"), (0, 45, 5, "medium"), (0, 40, 10, "major")],
+        "figures": [(v, str(v)) for v in range(0, 41, 10)],
+        "cap": 0.13,
+        "edge": 0.76,
+        "names": [("ANGLE OF", 0.0, 0.33, 0.085), ("ATTACK", 0.0, 0.19, 0.085)],
+        "needles": [("value", "long", AOA_F15)],
+        "hub": 0.08,
+    },
+    "cabin_alt": {
+        "table": CABIN,
+        "ticks": [(0, 50, 1, "minor"), (0, 50, 5, "medium"), (0, 50, 10, "major")],
+        "figures": [(v, str(v)) for v in range(0, 51, 10)],
+        "cap": 0.13,
+        "edge": 0.76,
+        "names": [("PRESS ALT", 0.0, -0.24, 0.075), ("X1000", 0.0, -0.37, 0.07)],
+        "needles": [("value", "long", CABIN, {"divide": 1000.0})],
+        "hub": 0.08,
+    },
+    "hyd_press": {
+        "table": HYD,
+        "ticks": [(0, 4000, 500, "minor"), (0, 4000, 1000, "major")],
+        "figures": [(0, "0"), (2000, "2"), (4000, "4")],
+        "cap": 0.20,
+        "edge": 0.74,
+        "names": [("HYD", 0.0, 0.24, 0.15), ("X1000", 0.0, -0.30, 0.12)],
+        "arcs": [(2500, 2850, AMBER), (2850, 3250, GREEN), (3250, 3600, RED)],
+        "needles": [("value", "gauge", HYD)],
+        "hub": 0.10,
+    },
+}
+
+# The F-15E's FUEL QTY (a rectangular instrument, Ro its half width, y up to H = h / w): the
+# title, the internal fuel's dial (centre, radius) with the bingo index round its rim, the
+# total's counter (three drums and two printed zeros: x of its middle, window bottom and top,
+# a cell's width) under TOTAL LBS, the LEFT and RIGHT feed tanks' counters (two drums and two
+# zeros each: the total halved, up to the feed tanks' 6400 lbs), the tank selector knob's
+# legends round it at the bottom and the BINGO knob at the top right.
+FUEL_F15E = {
+    "title": 1.17,
+    "dial": (-0.10, 0.36),
+    "radius": 0.66,
+    "total": (0.0, -0.33, -0.15, 0.16),
+    "total_label": -0.42,
+    "sides": [(-0.56, "LEFT"), (0.56, "RIGHT")],
+    "side_window": (-0.72, -0.56, 0.15),
+    "side_label": -0.49,
+    "feed": 6400.0,
+    "knob": (0.0, -1.08, 0.13),
+    "bingo": (0.80, 0.86, 0.10),
+    "legends": [("BIT", 238.0), ("FEED", 262.0), ("INTL WNG", 292.0), ("TANK 1", 330.0), ("EXT WNG", 30.0), ("EXT CTR", 70.0), ("CONF TANK", 105.0)],
 }
 
 
@@ -640,6 +724,7 @@ MODELS["hsi"] = {"d": 0.100, "slot": (3, 4), "case": "square", "side": 1.10, "ki
 MODELS["slip_tube"] = {"w": 0.072, "h": 0.018, "rect": SLIP_FACE, "kind": "slip"}
 MODELS["fuel_panel"] = {"w": 0.080, "h": 0.080, "rect": (2 * SLOT, 5 * SLOT, SLOT, SLOT), "kind": "fuel_panel"}
 MODELS["fuel_panel_tall"] = {"w": 0.088, "h": 0.105, "rect": (3 * SLOT, 5 * SLOT, 430, SLOT), "kind": "fuel_panel"}
+MODELS["fuel_f15e"] = {"w": 0.064, "h": 0.0819, "rect": (0, 9 * SLOT, 400, SLOT), "kind": "fuel_f15e"}
 # The compass card's picture.
 HSI_CARD_SLOT = (2, 4)
 # The tapes' drum strips by model and column.

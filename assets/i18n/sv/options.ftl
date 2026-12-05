@@ -11,10 +11,6 @@ options-footer = Sparas till nästa flygningar; realismreglagen väljs för varj
 
 options-section-language = Språk
 options-section-classic-modern = Klassisk / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: högupplösta skärmar med ramknappar
-        Klassisk: instrumentpanelen från DOS-eran och skärmar på 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: högupplöst grön HUD i F-16-stil med lägena NAV, AA och AG

@@ -24,14 +24,17 @@ mod controls;
 mod displays;
 mod f111_layout;
 mod f14_layout;
+mod f15e_layout;
+mod f15e_wso_layout;
+mod f35c_layout;
 mod f4e_layout;
 pub(crate) mod hud_glass;
 mod instruments;
 pub mod layout;
 pub mod levers;
 mod model;
-pub mod physical;
 mod occlusion;
+pub mod physical;
 mod pick;
 pub mod scene;
 mod shading;
@@ -86,6 +89,7 @@ impl Plugin for Cockpit3dPlugin {
             PropagateSet::<RenderLayers>::default().before(VisibilitySystems::CheckVisibility),
         )
         .init_resource::<Hands>()
+        .init_resource::<crate::warthog::Clock>()
         .init_resource::<NightShare>()
         .init_resource::<physical::ExternalScreens>()
         .init_resource::<ConsolePanel>()
@@ -143,11 +147,13 @@ impl Plugin for Cockpit3dPlugin {
         )
         .add_systems(
             PreUpdate,
-            ((mouse_look, controls::interact, levers::grab_levers)
-                .chain()
-                .after(crate::input::InputSystemsSet)
-                .after(HandsUpdate),
-                physical::press.after(crate::input::InputSystemsSet))
+            (
+                (mouse_look, controls::interact, levers::grab_levers)
+                    .chain()
+                    .after(crate::input::InputSystemsSet)
+                    .after(HandsUpdate),
+                physical::press.after(crate::input::InputSystemsSet),
+            )
                 .run_if(in_state(AppState::Flight)),
         )
         .add_systems(
@@ -156,7 +162,6 @@ impl Plugin for Cockpit3dPlugin {
                 set_projection,
                 displays::restyle_hud,
                 hud_glass::recolour,
-                hud_brightness,
                 displays::update_displays,
                 physical::publish.after(displays::update_displays),
                 controls::animate,
@@ -652,7 +657,7 @@ fn sync_shading(
     let q = |v: f32| (v * 64.0).round() / 64.0;
     // A combat flash nearby lifts the darkness for a moment (in quarter steps: few re-uploads).
     let lift = (bursts.cockpit.min(1.0) * 4.0).round() / 4.0;
-    let dark = if sky.on && !nvg { q(sky.dark * (1.0 - lift)) } else { 0.0 };
+    let dark = if sky.on && !nvg { q(sky.cockpit_dark * (1.0 - lift)) } else { 0.0 };
     // An air defence console's shelter has no windows: dark but for its screens and buttons.
     let console = manning.as_ref().is_some_and(|m| m.console())
         || scene.as_ref().is_some_and(|s| s.kind().is_none());
@@ -697,13 +702,13 @@ fn sync_shading(
         Vec4::new(sharp as u32 as f32, mono, 0.0, 0.0)
     };
     let flood_of = |m: &CockpitMaterial| if m.extension.bright { Vec4::ZERO } else { flood };
-    // Self-lit screens dim as the daylight goes (with the night lighting).
+    // How far the night lighting is in (the instruments' backlit ink).
     let night_share = if settings.effects.cockpit_night && !console {
         q16(((FLOOD_DUSK - lighting.daylight) / FLOOD_DUSK).clamp(0.0, 1.0))
     } else {
         0.0
     };
-    share.set_if_neq(NightShare { night: night_share, nvg });
+    share.set_if_neq(NightShare { night: night_share });
     // The sky's light from above, the ground's from below.
     let (sky, ground) = if settings.effects.cockpit_sky {
         (lighting.cockpit_sky.extend(1.0), lighting.cockpit_ground.extend(0.0))
@@ -724,10 +729,10 @@ fn sync_shading(
             _ => None,
         }
     };
+    // The screens stay at full brightness at night: dimmed, they were hard to read in VR.
     let glow_of = |m: &CockpitMaterial| {
-        let gain = m.extension.screen.map_or(1.0, |k| screen_gain(k, night_share, nvg));
         let glass = glass_of(m).map_or(0.0, |g| g as u32 as f32);
-        Vec4::new(gain, glass, m.extension.glow_twin as u32 as f32, 0.0)
+        Vec4::new(1.0, glass, m.extension.glow_twin as u32 as f32, 0.0)
     };
     let stale: Vec<_> = materials
         .iter()
@@ -766,65 +771,10 @@ fn sync_shading(
 }
 
 /// How far the cockpit is in its night lighting (`sync_shading`): `night` 0 by day .. 1 at
-/// night (0 with the night lighting off and at an air defence console), the night vision
-/// goggles on.
+/// night (0 with the night lighting off and at an air defence console).
 #[derive(Resource, Default, Clone, Copy, PartialEq)]
 pub(super) struct NightShare {
     pub night: f32,
-    pub nvg: bool,
-}
-
-impl NightShare {
-    /// The annunciators', lamps' and lit readouts' brightness: their DIM setting at night.
-    pub fn lamp_gain(self) -> f32 {
-        screen_gain(ScreenKind::Lamp, self.night, self.nvg)
-    }
-}
-
-/// A self-lit screen's brightness at night (full by day), dimmed as pilots dim them so the
-/// night outside stays visible; dimmer still under the night vision goggles.
-fn screen_night(kind: ScreenKind, nvg: bool) -> f32 {
-    match (kind, nvg) {
-        (ScreenKind::Lcd, false) => 0.3,
-        (ScreenKind::Tube, false) => 0.45,
-        (ScreenKind::Lamp, false) => 0.4,
-        (ScreenKind::Lcd, true) => 0.15,
-        (ScreenKind::Tube, true) => 0.2,
-        (ScreenKind::Lamp, true) => 0.25,
-    }
-}
-
-/// A self-lit screen's brightness: full by day, `screen_night`'s at night (`night`: the night
-/// lighting's share, 0..1).
-fn screen_gain(kind: ScreenKind, night: f32, nvg: bool) -> f32 {
-    1.0 + (screen_night(kind, nvg) - 1.0) * night
-}
-
-/// The HUD's and the helmet display's brightness at night (a share of the day's).
-const HUD_NIGHT: f32 = 0.3;
-const HUD_NIGHT_NVG: f32 = 0.2;
-
-/// The HUD and the helmet display dim as the daylight goes, like the screens (in 1/16 steps:
-/// a change re-uploads the material).
-fn hud_brightness(
-    share: Res<NightShare>,
-    mut huds: ResMut<Assets<hud_glass::HudGlassMaterial>>,
-    mut hmds: ResMut<Assets<hud_glass::HmdMaterial>>,
-) {
-    let night = if share.nvg { HUD_NIGHT_NVG } else { HUD_NIGHT };
-    let y = 1.0 + (night - 1.0) * share.night;
-    let stale: Vec<_> = huds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
-    for id in stale {
-        if let Some(mut m) = huds.get_mut(id) {
-            m.style.y = y;
-        }
-    }
-    let stale: Vec<_> = hmds.iter().filter(|(_, m)| m.style.y != y).map(|(id, _)| id).collect();
-    for id in stale {
-        if let Some(mut m) = hmds.get_mut(id) {
-            m.style.y = y;
-        }
-    }
 }
 
 /// The lighter panel face's colour by day (linear: about sRGB 0.30 / 0.32 / 0.34, the F-117A's
@@ -1346,9 +1296,7 @@ fn initial_look(mut look: ResMut<HeadLook>, mut state: ResMut<ViewState>) {
     }
 }
 
-fn release_cursor(
-    mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>,
-) {
+fn release_cursor(mut cursor: Query<&mut CursorOptions, With<bevy::window::PrimaryWindow>>) {
     // Only when held: setting it again asks winit, which can't on Android and logs that.
     if let Ok(mut c) = cursor.single_mut()
         && (c.grab_mode != CursorGrabMode::None || !c.visible)

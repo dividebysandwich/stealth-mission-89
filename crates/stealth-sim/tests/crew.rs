@@ -639,6 +639,36 @@ fn the_tomcats_rio_shares_the_panel() {
     assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(panel), "the RIO's panel");
 }
 
+/// The F-15E's weapon systems officer: his seat is free, he joins, his pod is the aircraft's,
+/// his trigger fires nothing (the pilot keeps his), the crew's panel (the Tornado's WSO's) and
+/// the pilot's stick reach him (his own stick follows it).
+#[test]
+fn the_strike_eagles_wso_shares_the_panel_and_the_stick() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe = Airframe { external_stores: true, strike_eagle: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert!(sim.gunner_seat_free(0));
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let pod = pod_on(at, 40);
+    let aim = GunnerAim { pod: Some(pod), trigger: true, ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    let flying = PlayerState { stick: [-30, 55], ..orbit(at, false) };
+    sim.step_pilots(&[(0, flying.clone())], 15);
+    assert_eq!(sim.pilot_input(0).pod, Some(pod), "the WSO's pod");
+    assert!(!sim.pilot_input(0).cmd.trigger, "his trigger fires nothing");
+    assert_eq!(sim.crew_view(1).expect("crew view").stick, [-30, 55], "the pilot's stick");
+    sim.step_pilots(&[(0, orbit(at, true))], 15);
+    assert!(sim.pilot_input(0).cmd.trigger, "the pilot keeps his trigger");
+    let panel = SharedPanel { by: 1, bits: [9; 16] };
+    sim.crew_command(1, CrewCmd::Panel(panel)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(panel), "the WSO's panel");
+}
+
 #[test]
 fn the_gunner_releases_the_flares_and_hears_the_cockpit() {
     let (mut sim, at) = crewed();

@@ -603,6 +603,8 @@ impl Sim {
             tomcat: self.pl.tomcat,
             aardvark: self.pl.aardvark,
             phantom: self.pl.phantom,
+            strike_eagle: self.pl.strike_eagle,
+            lightning: self.pl.lightning,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -638,6 +640,8 @@ impl Sim {
             tomcat,
             aardvark,
             phantom,
+            strike_eagle,
+            lightning,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -671,6 +675,8 @@ impl Sim {
         self.pl.tomcat = tomcat;
         self.pl.aardvark = aardvark;
         self.pl.phantom = phantom;
+        self.pl.strike_eagle = strike_eagle;
+        self.pl.lightning = lightning;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;
@@ -1995,11 +2001,9 @@ impl Sim {
                     self.flights[i].spec,
                     crate::ai_missions::TORNADO | crate::ai_missions::F111
                 ) || self.campaign_flight(i).is_some_and(|f| {
-                        // A cargo aircraft flies its approach low, as the strike aircraft.
-                        matches!(f.role, Role::Strike | Role::Recon | Role::Transport)
-                            && !f.kamikaze
-                    })
-                {
+                    // A cargo aircraft flies its approach low, as the strike aircraft.
+                    matches!(f.role, Role::Strike | Role::Recon | Role::Transport) && !f.kamikaze
+                }) {
                     Some(STRIKE_SAM_REACH)
                 } else {
                     None

@@ -36,7 +36,6 @@ fm-auto-detail = АВТОДЕТАЛІЗАЦІЯ МІСЦЕВОСТІ
 fm-fullscreen = ПОВНИЙ ЕКРАН
 fm-vsync = ВЕРТИКАЛЬНА СИНХРОНІЗАЦІЯ
 fm-fps-cap = ОБМЕЖЕННЯ ЧАСТОТИ КАДРІВ
-fm-cockpit = КАБІНА
 fm-hud = HUD
 fm-avionics = АВІОНІКА
 fm-auto-trim = АВТОТРИМ

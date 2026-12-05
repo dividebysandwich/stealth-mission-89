@@ -87,7 +87,6 @@ mp-address-note = Muut pelaajat liittyvät tämän tietokoneen osoitteella; avaa
 mp-list-public = Näytä julkisella palvelinlistalla (muut löytävät pelin palvelinlistastaan)
 mp-rules = Säännöt kaikille
 mp-time-of-day = Vuorokaudenaika (kuutamoyöt)
-mp-realistic-weapons = Realistiset F-117A-aseet
 mp-friendly-fire = Omien tulitus
 mp-airframe-losses = Menetykset maksavat resursseja
 mp-ai-missions = Omat tekoälytehtävät

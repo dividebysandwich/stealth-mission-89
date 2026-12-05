@@ -37,7 +37,6 @@ fm-auto-detail = AUTOM. SZCZEGÓŁOWOŚĆ SCENERII
 fm-fullscreen = PEŁNY EKRAN
 fm-vsync = SYNCHRONIZACJA PIONOWA
 fm-fps-cap = LIMIT KLATEK
-fm-cockpit = KOKPIT
 fm-hud = HUD
 fm-avionics = AWIONIKA
 fm-auto-trim = AUTOM. TRYM

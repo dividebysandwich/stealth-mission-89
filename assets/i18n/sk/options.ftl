@@ -11,10 +11,6 @@ options-footer = Uložené pre ďalšie lety; prepínače realizmu sa volia pri 
 
 options-section-language = Jazyk
 options-section-classic-modern = Klasický / Moderný
-options-cockpit = Kokpit
-    .facts =
-        Moderný: displeje s vysokým rozlíšením a tlačidlami po obvode
-        Klasický: rozloženie prístrojovej dosky z čias DOSu a displeje 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderný: zelený HUD s vysokým rozlíšením v štýle F-16 s režimami NAV, AA a AG

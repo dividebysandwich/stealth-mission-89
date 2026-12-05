@@ -14,8 +14,6 @@ pub struct Rules {
     pub no_crashes: bool,
     /// The sun and the moon move: moonlight sets how far enemy pilots see at night.
     pub continuous_time: bool,
-    /// The F-117A as it was: no cannon, only two bays.
-    pub realistic_weapons: bool,
     /// The players' missiles and gunfire damage each other.
     #[serde(default)]
     pub friendly_fire: bool,
@@ -41,7 +39,6 @@ impl From<CampaignRules> for Rules {
             realistic_guidance: r.realistic_guidance,
             no_crashes: r.no_crashes,
             continuous_time: r.continuous_time,
-            realistic_weapons: r.realistic_weapons,
             friendly_fire: r.friendly_fire,
             classic_terrain: r.classic_terrain,
             classic_ai_flight: r.classic_ai_flight,
@@ -58,7 +55,6 @@ impl From<Rules> for CampaignRules {
             realistic_guidance: r.realistic_guidance,
             no_crashes: r.no_crashes,
             continuous_time: r.continuous_time,
-            realistic_weapons: r.realistic_weapons,
             friendly_fire: r.friendly_fire,
             classic_terrain: r.classic_terrain,
             classic_ai_flight: r.classic_ai_flight,
@@ -84,17 +80,18 @@ impl Rules {
         }
     }
 
-    /// A sortie's aircraft: the real F-117A also when chosen for the sortie.
+    /// A sortie's aircraft: the real F-117A when chosen for the sortie (not the Retro F-117).
     pub fn sortie_airframe(&self, sortie: &stealth_campaign::Sortie) -> Airframe {
         let mut a = self.airframe(sortie.aircraft);
         a.lockheed |= sortie.aircraft == Aircraft::F117 && sortie.realistic;
         a
     }
 
-    /// An aircraft's simulation traits under these rules (the real F-117A without a cannon).
+    /// An aircraft's simulation traits under these rules (the F-117A: the Retro F-117's, unless
+    /// the sortie chose the real one).
     pub fn airframe(&self, aircraft: Aircraft) -> Airframe {
         match aircraft {
-            Aircraft::F117 => Airframe { lockheed: self.realistic_weapons, ..Airframe::default() },
+            Aircraft::F117 => Airframe::default(),
             Aircraft::F16 => Airframe { external_stores: true, ..Airframe::default() },
             Aircraft::FA18E => {
                 Airframe { external_stores: true, hornet: true, ..Airframe::default() }
@@ -115,6 +112,9 @@ impl Rules {
             }
             // Weapons in bays as the F-117A's, a cannon, a lower radar return.
             Aircraft::F22 => Airframe { raptor: true, ..Airframe::default() },
+            // Weapons in bays as the F-22A's, a smaller radar return while they are all inside
+            // (the client says when its wing pylons are loaded: then `external_stores`).
+            Aircraft::F35C => Airframe { lightning: true, ..Airframe::default() },
             // No weapons, no cannon; cargo inside, dropped over the ramp (its "bay").
             Aircraft::C5 => Airframe { galaxy: true, ..Airframe::default() },
             // No cannon of its own: the side guns, fired at where the pod looks.
@@ -132,6 +132,10 @@ impl Rules {
             // Stores outside as the F-16's, the cannon, the second seat.
             Aircraft::F4E => {
                 Airframe { external_stores: true, phantom: true, ..Airframe::default() }
+            }
+            // Stores outside, the cannon, the second seat, the low-level flying.
+            Aircraft::F15E => {
+                Airframe { external_stores: true, strike_eagle: true, ..Airframe::default() }
             }
             Aircraft::A10 => Airframe { external_stores: true, a10: true, ..Airframe::default() },
             Aircraft::AV8B => {

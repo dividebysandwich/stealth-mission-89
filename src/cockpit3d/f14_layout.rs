@@ -551,6 +551,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: Some(F14Screens { vdi: Some(VDI), hsd: Some(HSD), ..Default::default() }),
+            pcd: None,
         }
     }
 
@@ -577,6 +578,7 @@ impl PanelLayout {
                 ecmd: Some(ECMD),
                 ..Default::default()
             }),
+            pcd: None,
         }
     }
 }

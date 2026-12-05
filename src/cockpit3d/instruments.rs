@@ -55,16 +55,20 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
             | P::Rah66Cpg,
         ) => Some("asi_heli"),
         (Dial::Airspeed, P::A10 | P::C5 | P::C130) => Some("asi_kts"),
+        // The F-15E's standby airspeed indicator (knots x100).
+        (Dial::Airspeed, P::F15e | P::F15eWso) => Some("asi_x100"),
         (Dial::Airspeed | Dial::Mach, _) => Some("asi_mach"),
         (Dial::Climb, _) => Some("vvi"),
+        // The F-15's angle of attack indicator: 0-45 units round from 9 o'clock.
+        (Dial::AoaUnits, P::F15e | P::F15eWso) => Some("aoa_f15"),
         (Dial::AoaUnits, _) => Some("aoa_units"),
         (Dial::GMeter, _) => Some("g_meter"),
         (Dial::Clock, _) => Some("clock"),
         (Dial::TurnSlip, _) => Some("turn_slip"),
         // The engine and fuel instruments.
-        (Dial::Rpm | Dial::EngRpm(_), _) => Some("eng_rpm"),
-        (Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_), _) => Some("eng_temp"),
-        (Dial::Oil, _) => Some("oil_press"),
+        (Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm, _) => Some("eng_rpm"),
+        (Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt, _) => Some("eng_temp"),
+        (Dial::Oil | Dial::EngOil(_), _) => Some("oil_press"),
         (Dial::Nozzle | Dial::EngNozzle(_), _) => Some("nozzle"),
         (Dial::EngFlow(_), _) => Some("fuel_flow"),
         (Dial::NozzleAngle, _) => Some("nozzle_angle"),
@@ -72,10 +76,14 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         // The attitude indicators: none where the layout's is a screen (the F-22A's, the
         // transports' standby flight displays, the Tornado pilot's digital attitude display, the
         // RAH-66's); the large ADI in the panels built round it, a standby ball in the others.
-        (Dial::Adi, P::F22 | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => None,
+        (Dial::Adi, P::F22 | P::F35c | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg) => {
+            None
+        }
         // The F-16's and the A-10's: two-axis balls (no heading on them) in their own colours.
         (Dial::Adi, P::F16) => Some("adi_f16"),
-        (Dial::Adi, P::A10) => Some("adi_a10"),
+        // (The A-10C's standby attitude indicator has the same two-axis ball as its ADI; the
+        // F-15E's standby attitude indicators in both seats are the same instrument.)
+        (Dial::Adi | Dial::StbyAttitude, P::A10 | P::F15e | P::F15eWso) => Some("adi_a10"),
         (Dial::Adi, P::A6 | P::A6Bn | P::F111 | P::F111Wso | P::F14 | P::F4e | P::F4eWso) => {
             Some("adi")
         }
@@ -96,11 +104,16 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         (Dial::AoaTape, _) => Some("scale_aoa"),
         (Dial::AntennaEl, _) => Some("scale_antenna"),
         (Dial::Slip, _) => Some("slip_tube"),
-        // The fuel quantity panels (the F-117A's taller).
+        // The fuel quantity panels (the F-117A's taller, the F-15E's FUEL QTY: the internal
+        // fuel's pointer over the total's and the feed tanks' counters).
         (Dial::FuelQuantity, P::Modern) => Some("fuel_panel_tall"),
+        (Dial::FuelQuantity, P::F15e) => Some("fuel_f15e"),
         (Dial::FuelQuantity, _) => Some("fuel_panel"),
         // The F-117A's engine counters stay on the atlas.
         (Dial::Engines, _) => None,
+        // The F-15E's hydraulic pressure indicators (psi x1000) and cabin pressure altimeter.
+        (Dial::Hydraulic(_), _) => Some("hyd_press"),
+        (Dial::CabinAlt, _) => Some("cabin_alt"),
     }
 }
 
@@ -305,6 +318,9 @@ pub struct InstrumentPart {
     /// 0: none); a counter drum's place and its counter's lowest.
     pub divide: f32,
     pub modulo: f32,
+    /// The most it reads (the F-15E's internal fuel's pointer and feed tanks' counters read
+    /// the total up to what those tanks hold).
+    pub limit: f32,
     pub place: f32,
     pub lowest: f32,
     /// What it shows now (smoothed: the needles' and flags' movement); the most / least the
@@ -331,6 +347,7 @@ impl InstrumentPart {
             park: extras["park"].as_f64().unwrap_or(0.0) as f32,
             divide: extras["divide"].as_f64().unwrap_or(1.0) as f32,
             modulo: extras["modulo"].as_f64().unwrap_or(0.0) as f32,
+            limit: extras["limit"].as_f64().map_or(f32::INFINITY, |v| v as f32),
             place: extras["place"].as_f64().unwrap_or(1.0) as f32,
             lowest: extras["lowest"].as_f64().unwrap_or(1.0) as f32,
             shown: f32::NAN,
@@ -446,7 +463,7 @@ fn target(part: &mut InstrumentPart, r: Readings, value: f32, aux: f32) -> f32 {
         Role::CourseDegrees => r.bearing.map_or(0.0, |b| b.rem_euclid(360.0)),
         Role::Aoa => r.aoa,
     };
-    let v = reading / part.divide;
+    let v = reading.min(part.limit) / part.divide;
     let v = if part.modulo > 0.0 { v.rem_euclid(part.modulo) } else { v };
     match part.motion {
         Motion::Counter => drum_digits(v, part.place, part.lowest),
@@ -958,7 +975,7 @@ mod tests {
         assert!((target(&mut fine, r, 7750.0, 0.0) + 1.0 / 12.0).abs() < 1e-5);
     }
 
-    const STYLES: [PanelStyle; 29] = [
+    const STYLES: [PanelStyle; 31] = [
         PanelStyle::Classic,
         PanelStyle::Modern,
         PanelStyle::F16,
@@ -988,6 +1005,8 @@ mod tests {
         PanelStyle::F111Wso,
         PanelStyle::F4e,
         PanelStyle::F4eWso,
+        PanelStyle::F15e,
+        PanelStyle::F15eWso,
     ];
 
     /// The JSON part of a .glb file.

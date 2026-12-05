@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Lopakodó csapásmérő repülőgép
         Szubszonikus, 7 g
-        Modern és klasszikus pilótafülke
+        Mint a valódi: 2 fegyverterem, gépágyú nélkül
+aircraft-f117retro =
+    .facts =
+        A klasszikus játék F-117A-ja
+        Klasszikus pilótafülke, 4 fegyverterem, gépágyú
+        Levegő-levegő rakéták, nagyobb radarkeresztmetszet
 aircraft-f16 =
     .facts =
         Sokoldalú vadászgép
@@ -305,6 +310,16 @@ aircraft-f4e =
         Vietnami korszakbeli vadászbombázó, pilóta és fegyverrendszer-tiszt
         Mach 2,2, M61-es gépágyú az orr alatt
         Sparrow-k négy fészekben a törzs alatt, Sidewinderek
+aircraft-f15e =
+    .facts =
+        Kettős szerepkörű csapásmérő vadászgép, pilóta és fegyverrendszer-tiszt
+        Mach 2,3, M61-es gépágyú, terepkövető radar
+        Bombák sorokban a konform tartályokon, LANTIRN konténerek
+aircraft-f35c =
+    .facts =
+        Hordozóalapú lopakodó sokoldalú vadászgép
+        Mach 1,6, 7,5 g, panoráma érintőképernyős pilótafülke
+        Belső fegyverterek, szárny alatti pilonok nehéz terhekhez
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett
@@ -397,12 +412,6 @@ menu-start-slider =
         Felszállás ideje
         Éjszaka 18:00-tól 06:00-ig
         Az ÚJ KÜLDETÉS megtartja
-menu-realistic-weapons = Valósághű fegyverzet
-    .facts =
-        A valódi repülőgép korlátai
-        2 fegyverterem 4 helyett
-        Nincsenek AIM-9 vagy AIM-120 rakéták
-        Nincs repülőgép-hordozós fel- és leszállás
 menu-crash-protection = Ütközésvédelem
     .facts =
         Automatikusan felhúz a talaj közelében (behúzott futóval)

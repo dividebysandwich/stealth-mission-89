@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Pesawat serang siluman
         Subsonik, 7 g
-        Kokpit modern dan klasik
+        Seperti aslinya: 2 bay, tanpa kanon
+aircraft-f117retro =
+    .facts =
+        F-117A dari game klasik
+        Kokpit klasik, 4 bay, kanon
+        Rudal udara-ke-udara, jejak radar lebih besar
 aircraft-f16 =
     .facts =
         Pesawat tempur multiperan
@@ -305,6 +310,16 @@ aircraft-f4e =
         Pesawat tempur-pengebom era Vietnam, pilot dan perwira sistem senjata
         Mach 2,2, kanon M61 di bawah hidung
         Sparrow di empat ceruk di bawah perut, Sidewinder
+aircraft-f15e =
+    .facts =
+        Pesawat tempur serang peran ganda, pilot dan perwira sistem senjata
+        Mach 2,3, kanon M61, radar pengikut medan
+        Bom berjajar di tangki konformal, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Pesawat tempur siluman multiperan berbasis kapal induk
+        Mach 1,6, 7,5 g, kokpit layar sentuh panorama
+        Ruang senjata internal, pylon sayap untuk muatan berat
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan
@@ -397,12 +412,6 @@ menu-start-slider =
         Waktu lepas landas
         Malam dari 18:00 sampai 06:00
         Dipertahankan oleh MISI BARU
-menu-realistic-weapons = Senjata realistis
-    .facts =
-        Batas pesawat aslinya
-        2 bay senjata, bukan 4
-        Tanpa rudal AIM-9 atau AIM-120
-        Tanpa lepas landas atau pendaratan di kapal induk
 menu-crash-protection = Proteksi tabrakan
     .facts =
         Menarik naik otomatis di dekat tanah (roda pendarat naik)

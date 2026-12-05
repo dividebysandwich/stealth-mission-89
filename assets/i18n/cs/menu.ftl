@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Útočný letoun stealth
         Podzvukový, 7 g
-        Moderní a klasický kokpit
+        Jako skutečný: 2 šachty, bez kanónu
+aircraft-f117retro =
+    .facts =
+        F-117A z klasické hry
+        Klasický kokpit, 4 šachty, kanón
+        Střely vzduch-vzduch, větší radarový odraz
 aircraft-f16 =
     .facts =
         Víceúčelová stíhačka
@@ -305,6 +310,16 @@ aircraft-f4e =
         Stíhací bombardér z éry Vietnamu, pilot a operátor zbraňových systémů
         Mach 2,2, kanón M61 pod přídí
         Sparrow ve čtyřech lůžkách pod trupem, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvouúčelový úderný stíhací letoun, pilot a operátor zbraňových systémů
+        Mach 2,3, kanón M61, radar pro sledování terénu
+        Pumy v řadách na konformních nádržích, kontejnery LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubní víceúčelová stealth stíhačka
+        Mach 1,6, 7,5 g, panoramatický dotykový kokpit
+        Vnitřní pumovnice, křídlové pylony pro těžké náklady
 aircraft-a6 =
     .facts =
         Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe
@@ -397,12 +412,6 @@ menu-start-slider =
         Čas vzletu
         Noc od 18:00 do 06:00
         Zachová se při NOVÉ MISI
-menu-realistic-weapons = Realistické zbraně
-    .facts =
-        Omezení skutečného letounu
-        2 zbraňové šachty místo 4
-        Žádné střely AIM-9 ani AIM-120
-        Žádné starty ani přistání na lodi
 menu-crash-protection = Ochrana před nárazem
     .facts =
         U země automaticky přejde do stoupání (podvozek zasunut)

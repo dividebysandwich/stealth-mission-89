@@ -191,8 +191,15 @@ fn read(name: &str) -> anyhow::Result<SavedFlight> {
     let key = key(name);
     let text =
         stealth_host::store::read(&key)?.ok_or_else(|| anyhow::anyhow!("the save is gone"))?;
-    let save: SavedFlight = serde_json::from_str(&text)?;
+    let mut save: SavedFlight = serde_json::from_str(&text)?;
     anyhow::ensure!(save.summary.version == VERSION, "a save of another version of the game");
+    // Saved before the Retro F-117: an F-117A without the real one's limits is that.
+    if save.summary.aircraft == AircraftKind::F117
+        && save.mission.settings.plane != stealth_mission::Plane::Lockheed
+    {
+        save.summary.aircraft = AircraftKind::F117Retro;
+        save.loadout.aircraft = AircraftKind::F117Retro;
+    }
     Ok(save)
 }
 

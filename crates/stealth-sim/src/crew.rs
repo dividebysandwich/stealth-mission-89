@@ -128,6 +128,9 @@ pub struct CrewView {
     /// The owner's engines (`PlayerState::engine`), for the gunner's sound.
     #[serde(default)]
     pub engine: [u8; 3],
+    /// The owner's stick as his flight model applies it (`PlayerState::stick`).
+    #[serde(default)]
+    pub stick: [i8; 2],
     /// The crew's targeting pod as the one who last moved it has it (None: neither has yet).
     #[serde(default)]
     pub shared_pod: Option<SharedPod>,
@@ -218,7 +221,8 @@ impl Sim {
                             || p.intruder
                             || p.tomcat
                             || p.tornado
-                            || p.phantom,
+                            || p.phantom
+                            || p.strike_eagle,
                     )
                     && p.chute.is_none()
             })
@@ -237,7 +241,8 @@ impl Sim {
                         || p.intruder
                         || p.tomcat
                         || p.tornado
-                        || p.phantom,
+                        || p.phantom
+                        || p.strike_eagle,
                 )
         };
         spectre && self.owner_seat(owner) == Seat::Pilot && self.gunner_of(owner).is_none()
@@ -329,7 +334,8 @@ impl Sim {
                             || p.intruder
                             || p.tomcat
                             || p.tornado
-                            || p.phantom,
+                            || p.phantom
+                            || p.strike_eagle,
                     ) {
                         return Err(text!("crew-no-such-seat"));
                     }
@@ -478,6 +484,7 @@ impl Sim {
             && !self.pilot_ref(k).tomcat
             && !self.pilot_ref(k).tornado
             && !self.pilot_ref(k).phantom
+            && !self.pilot_ref(k).strike_eagle
         {
             // (The Growler's EWO fires nothing: its pilot keeps his weapons. Nor does the A-6's
             // bombardier/navigator: he lays the pod and designates; nor the F-14's RIO, whose
@@ -534,6 +541,7 @@ impl Sim {
             }),
             gun_firing: owner.gun_firing,
             engine: owner.last_input.engine,
+            stick: owner.last_input.stick,
             shared_pod: owner.crew_pod.filter(|_| c.gunner.is_some()),
             shared_panel: owner.crew_panel.filter(|_| c.gunner.is_some()),
             countermeasures: {

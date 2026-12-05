@@ -237,10 +237,7 @@ pub fn campaign_window(
                         let rules = stealth_host::Rules {
                             airframe_losses: state.airframe_losses,
                             no_ai_missions: !state.ai_missions,
-                            ..super::rules_of(
-                                &settings,
-                                state.realistic(crate::aircraft::AircraftKind::F117),
-                            )
+                            ..super::rules_of(&settings)
                         };
                         match ActiveCampaign::new(format!("{code}-{secs}"), setup, &data, rules) {
                             Ok(c) => start = Some(c),
@@ -266,10 +263,7 @@ pub fn campaign_window(
                                         .add(big_button(t!("continue")).icon(icon::CONTINUE))
                                         .clicked()
                                     {
-                                        let rules = super::rules_of(
-                                            &settings,
-                                            state.realistic(crate::aircraft::AircraftKind::F117),
-                                        );
+                                        let rules = super::rules_of(&settings);
                                         match stealth_host::save::load(&name) {
                                             Ok(Some(st)) => match ActiveCampaign::resume(
                                                 name.clone(),

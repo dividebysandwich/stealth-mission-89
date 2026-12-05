@@ -6,7 +6,7 @@
       "kind": "cap",
       "rect": [
         -126.0,
-        -256.0,
+        -306.0,
         16.0,
         13.0
       ],
@@ -18,7 +18,7 @@
       "kind": null,
       "rect": [
         -108.0,
-        -256.0,
+        -306.0,
         16.0,
         13.0
       ],
@@ -30,7 +30,7 @@
       "kind": null,
       "rect": [
         -90.0,
-        -256.0,
+        -306.0,
         16.0,
         13.0
       ],
@@ -42,7 +42,7 @@
       "kind": "cap",
       "rect": [
         -126.0,
-        -241.0,
+        -291.0,
         16.0,
         13.0
       ],
@@ -54,7 +54,7 @@
       "kind": null,
       "rect": [
         -108.0,
-        -241.0,
+        -291.0,
         16.0,
         13.0
       ],
@@ -66,7 +66,7 @@
       "kind": "cap",
       "rect": [
         -90.0,
-        -241.0,
+        -291.0,
         16.0,
         13.0
       ],
@@ -78,7 +78,7 @@
       "kind": "cap",
       "rect": [
         -126.0,
-        -226.0,
+        -276.0,
         16.0,
         13.0
       ],
@@ -90,7 +90,7 @@
       "kind": null,
       "rect": [
         -108.0,
-        -226.0,
+        -276.0,
         16.0,
         13.0
       ],
@@ -102,7 +102,7 @@
       "kind": null,
       "rect": [
         -90.0,
-        -226.0,
+        -276.0,
         16.0,
         13.0
       ],
@@ -114,7 +114,7 @@
       "kind": null,
       "rect": [
         -126.0,
-        -211.0,
+        -261.0,
         16.0,
         13.0
       ],
@@ -126,7 +126,7 @@
       "kind": null,
       "rect": [
         -108.0,
-        -211.0,
+        -261.0,
         16.0,
         13.0
       ],
@@ -138,7 +138,7 @@
       "kind": null,
       "rect": [
         -90.0,
-        -211.0,
+        -261.0,
         16.0,
         13.0
       ],
@@ -150,7 +150,7 @@
       "kind": "cap",
       "rect": [
         -68.0,
-        -211.0,
+        -261.0,
         20.0,
         13.0
       ],
@@ -162,7 +162,7 @@
       "kind": "cap",
       "rect": [
         -46.0,
-        -211.0,
+        -261.0,
         20.0,
         13.0
       ],
@@ -174,7 +174,7 @@
       "kind": "cap",
       "rect": [
         -24.0,
-        -211.0,
+        -261.0,
         20.0,
         13.0
       ],
@@ -186,7 +186,7 @@
       "kind": "cap",
       "rect": [
         -2.0,
-        -211.0,
+        -261.0,
         20.0,
         13.0
       ],
@@ -198,7 +198,7 @@
       "kind": "cap",
       "rect": [
         24.0,
-        -256.0,
+        -306.0,
         30.0,
         13.0
       ],
@@ -210,7 +210,7 @@
       "kind": "cap",
       "rect": [
         58.0,
-        -256.0,
+        -306.0,
         30.0,
         13.0
       ],
@@ -222,7 +222,7 @@
       "kind": "cap",
       "rect": [
         24.0,
-        -241.0,
+        -291.0,
         30.0,
         13.0
       ],
@@ -234,7 +234,7 @@
       "kind": "cap",
       "rect": [
         58.0,
-        -241.0,
+        -291.0,
         30.0,
         13.0
       ],
@@ -245,9 +245,9 @@
       "key": "Item(Lamp(Fire, Some(\"FIRE\\nL ENG\")))",
       "kind": null,
       "rect": [
-        -150.0,
-        -158.0,
-        76.0,
+        -163.0,
+        -198.0,
+        82.0,
         13.0
       ],
       "round": false
@@ -257,9 +257,9 @@
       "key": "Item(Label(\"FIRE\\nAPU\", 54, 55))",
       "kind": null,
       "rect": [
-        -38.0,
-        -158.0,
-        76.0,
+        -41.0,
+        -198.0,
+        82.0,
         13.0
       ],
       "round": false
@@ -269,82 +269,10 @@
       "key": "Item(Lamp(Fire, Some(\"FIRE\\nR ENG\")))",
       "kind": null,
       "rect": [
-        74.0,
-        -158.0,
-        76.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Rad, Some(\"LAUNCH\")))",
-      "kind": null,
-      "rect": [
-        -158.0,
-        -138.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Trak, Some(\"TRACK\")))",
-      "kind": null,
-      "rect": [
-        -130.0,
-        -138.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Ir, Some(\"IR\")))",
-      "kind": null,
-      "rect": [
-        -158.0,
-        -125.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Stall, None))",
-      "kind": null,
-      "rect": [
-        -130.0,
-        -125.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Eng, Some(\"ENGINE\")))",
-      "kind": null,
-      "rect": [
+        81.0,
+        -198.0,
         82.0,
-        -138.0,
-        36.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Fc, Some(\"FLT\\nCTL\")))",
-      "kind": null,
-      "rect": [
-        122.0,
-        -138.0,
-        36.0,
-        11.0
+        13.0
       ],
       "round": false
     },
@@ -353,10 +281,10 @@
       "key": "Item(Label(\"GUN\\nREADY\", 45, 44))",
       "kind": null,
       "rect": [
-        82.0,
-        -125.0,
-        36.0,
-        11.0
+        -163.0,
+        -137.0,
+        40.0,
+        12.0
       ],
       "round": false
     },
@@ -365,202 +293,178 @@
       "key": "Item(Label(\"NWS\", 45, 44))",
       "kind": null,
       "rect": [
-        122.0,
-        -125.0,
-        36.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Action(RwrPriority)",
-      "key": "Button(RwrPri, None)",
-      "kind": "cap",
-      "rect": [
-        -102.0,
-        -138.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Action(RwrSeparate)",
-      "key": "Button(RwrSep, None)",
-      "kind": "cap",
-      "rect": [
-        -102.0,
-        -125.0,
-        26.0,
-        11.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Action(Chaff)",
-      "key": "Item(Label(\"CHAFF\", 47, 38))",
-      "kind": "cap",
-      "rect": [
-        -66.0,
-        -138.0,
-        28.0,
-        13.0
+        -121.0,
+        -137.0,
+        40.0,
+        12.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Led(Chaff))",
+      "key": "Item(Label(\"MARKER\\nBEACON\", 45, 44))",
       "kind": null,
       "rect": [
-        -35.0,
-        -138.0,
-        22.0,
-        13.0
+        81.0,
+        -137.0,
+        40.0,
+        12.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Lamp(ChaffAct, None))",
+      "key": "Item(Label(\"CANOPY\", 16, 43))",
       "kind": null,
       "rect": [
-        -10.0,
-        -138.0,
-        14.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Action(Flare)",
-      "key": "Item(Label(\"FLARE\", 47, 38))",
-      "kind": "cap",
-      "rect": [
-        -66.0,
-        -122.0,
-        28.0,
-        13.0
+        123.0,
+        -137.0,
+        40.0,
+        12.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Led(Flares))",
+      "key": "Item(Label(\"JMR\", 15, 5))",
       "kind": null,
       "rect": [
-        -35.0,
-        -122.0,
-        22.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(FlareAct, None))",
-      "kind": null,
-      "rect": [
-        -10.0,
-        -122.0,
-        14.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": "Action(Decoy)",
-      "key": "Item(Label(\"DECOY\", 47, 38))",
-      "kind": "cap",
-      "rect": [
-        -66.0,
-        -106.0,
-        28.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Led(Decoys))",
-      "kind": null,
-      "rect": [
-        -35.0,
-        -106.0,
-        22.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(DecoyAct, None))",
-      "kind": null,
-      "rect": [
-        -10.0,
-        -106.0,
-        14.0,
-        13.0
+        -45.0,
+        -158.0,
+        34.0,
+        6.0
       ],
       "round": false
     },
     {
       "control": "Action(Ecm)",
-      "key": "Button(Ecm, None)",
+      "key": "Item(Arrow(Right, 5, 14))",
       "kind": "cap",
       "rect": [
-        10.0,
-        -138.0,
-        28.0,
+        -71.0,
+        -150.0,
+        11.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(A10(Jmr))",
+      "kind": null,
+      "rect": [
+        -57.0,
+        -151.0,
+        60.0,
         13.0
       ],
       "round": false
     },
     {
-      "control": "Action(IrJammer)",
-      "key": "Button(Irj, None)",
+      "control": null,
+      "key": "Item(Label(\"MWS\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -45.0,
+        -137.0,
+        34.0,
+        6.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Arrow(Right, 5, 14))",
+      "kind": null,
+      "rect": [
+        -71.0,
+        -129.0,
+        11.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(A10(Mws))",
+      "kind": null,
+      "rect": [
+        -57.0,
+        -130.0,
+        60.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CHAFF - FLARE\", 15, 5))",
+      "kind": null,
+      "rect": [
+        6.0,
+        -158.0,
+        64.0,
+        6.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(A10(ChaffFlare))",
+      "kind": null,
+      "rect": [
+        6.0,
+        -151.0,
+        64.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"RWR\", 15, 5))",
+      "kind": null,
+      "rect": [
+        22.0,
+        -137.0,
+        32.0,
+        6.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RwrPriority)",
+      "key": "Button(RwrPri, Some(\"PRI\"))",
       "kind": "cap",
       "rect": [
-        10.0,
-        -122.0,
-        28.0,
-        13.0
+        8.0,
+        -129.0,
+        19.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RwrSeparate)",
+      "key": "Button(RwrSep, Some(\"SEP\"))",
+      "kind": "cap",
+      "rect": [
+        30.0,
+        -129.0,
+        19.0,
+        12.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Lamp(Jam, None))",
+      "key": "Item(Label(\"UNK\", 47, 44))",
       "kind": null,
       "rect": [
-        42.0,
-        -138.0,
-        24.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Av, None))",
-      "kind": null,
-      "rect": [
-        42.0,
-        -122.0,
-        24.0,
-        13.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(EmvWarn, Some(\"EMV\")))",
-      "kind": null,
-      "rect": [
-        10.0,
-        -106.0,
-        40.0,
-        13.0
+        52.0,
+        -129.0,
+        19.0,
+        12.0
       ],
       "round": false
     },
@@ -570,10 +474,23 @@
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
-        -142.0,
-        -20.0,
-        56.0,
-        56.0
+        -158.5,
+        -28.5,
+        73.0,
+        73.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "vvi",
+      "key": "Item(Dial(Climb))",
+      "kind": null,
+      "rect": [
+        85.5,
+        -114.5,
+        73.0,
+        73.0
       ],
       "round": true
     },
@@ -583,61 +500,108 @@
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
-        86.0,
-        -20.0,
-        56.0,
-        56.0
+        85.5,
+        -28.5,
+        73.0,
+        73.0
       ],
       "round": true
     },
     {
       "control": null,
-      "instrument": "tape_vvi",
-      "key": "Item(Dial(Vvi))",
+      "instrument": "adi_a10",
+      "key": "Item(Dial(StbyAttitude))",
       "kind": null,
       "rect": [
-        106.0,
-        -104.0,
-        22.0,
-        64.0
+        -208.0,
+        74.0,
+        52.0,
+        52.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(A10(Uhf))",
+      "kind": null,
+      "rect": [
+        -137.0,
+        92.0,
+        44.0,
+        12.0
       ],
       "round": false
     },
     {
       "control": null,
-      "instrument": "clock",
-      "key": "Item(Dial(Clock))",
+      "key": "Item(Label(\"UHF\", 15, 5))",
       "kind": null,
       "rect": [
-        -148.0,
-        62.0,
-        42.0,
-        42.0
+        -125.0,
+        107.0,
+        20.0,
+        6.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(A10(Clock))",
+      "kind": null,
+      "rect": [
+        -205.0,
+        136.0,
+        46.0,
+        46.0
       ],
       "round": true
     },
     {
-      "control": null,
-      "instrument": "tape_aoa",
-      "key": "Item(Dial(Aoa))",
-      "kind": null,
+      "control": "A10Clock(Sel)",
+      "key": "Item(Label(\"SEL\", 15, 5))",
+      "kind": "cap",
       "rect": [
-        -92.0,
-        58.0,
+        -209.0,
+        186.0,
         18.0,
-        56.0
+        8.0
       ],
       "round": false
+    },
+    {
+      "control": "A10Clock(Ctrl)",
+      "key": "Item(Label(\"CTRL\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -173.0,
+        186.0,
+        18.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "instrument": "aoa_units",
+      "key": "Item(Dial(AoaUnits))",
+      "kind": null,
+      "rect": [
+        -142.0,
+        139.0,
+        54.0,
+        54.0
+      ],
+      "round": true
     },
     {
       "control": null,
       "key": "Item(GearLights)",
       "kind": null,
       "rect": [
-        -412.0,
-        70.0,
-        40.0,
-        32.0
+        -394.0,
+        112.0,
+        36.0,
+        30.0
       ],
       "round": false
     },
@@ -646,9 +610,9 @@
       "key": "Button(Flaps, None)",
       "kind": "cap",
       "rect": [
-        -412.0,
-        112.0,
-        38.0,
+        -394.0,
+        150.0,
+        36.0,
         14.0
       ],
       "round": false
@@ -658,9 +622,9 @@
       "key": "Button(Brake, None)",
       "kind": "cap",
       "rect": [
-        -412.0,
-        130.0,
-        38.0,
+        -394.0,
+        167.0,
+        36.0,
         14.0
       ],
       "round": false
@@ -670,9 +634,9 @@
       "key": "Button(Auto, None)",
       "kind": "cap",
       "rect": [
-        -412.0,
-        148.0,
-        38.0,
+        -394.0,
+        184.0,
+        36.0,
         14.0
       ],
       "round": false
@@ -682,9 +646,9 @@
       "key": "Item(Hazard)",
       "kind": null,
       "rect": [
-        -364.0,
-        136.0,
-        32.0,
+        -353.0,
+        120.0,
+        30.0,
         20.0
       ],
       "round": false
@@ -692,64 +656,277 @@
     {
       "control": null,
       "instrument": "eng_temp",
-      "key": "Item(Dial(Ftit))",
+      "key": "Item(Dial(EngTbt(0)))",
       "kind": null,
       "rect": [
-        82.0,
-        64.0,
-        42.0,
-        42.0
+        80.5,
+        56.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_temp",
+      "key": "Item(Dial(EngTbt(1)))",
+      "kind": null,
+      "rect": [
+        135.5,
+        56.5,
+        47.0,
+        47.0
       ],
       "round": true
     },
     {
       "control": null,
       "instrument": "eng_rpm",
-      "key": "Item(Dial(Rpm))",
+      "key": "Item(Dial(EngFan(0)))",
       "kind": null,
       "rect": [
-        134.0,
-        64.0,
-        42.0,
-        42.0
+        190.5,
+        56.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(EngFan(1)))",
+      "kind": null,
+      "rect": [
+        245.5,
+        56.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(EngRpm(0)))",
+      "kind": null,
+      "rect": [
+        80.5,
+        111.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(EngRpm(1)))",
+      "kind": null,
+      "rect": [
+        135.5,
+        111.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "fuel_flow",
+      "key": "Item(Dial(EngFlow(0)))",
+      "kind": null,
+      "rect": [
+        190.5,
+        111.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "fuel_flow",
+      "key": "Item(Dial(EngFlow(1)))",
+      "kind": null,
+      "rect": [
+        245.5,
+        111.5,
+        47.0,
+        47.0
       ],
       "round": true
     },
     {
       "control": null,
       "instrument": "oil_press",
-      "key": "Item(Dial(Oil))",
+      "key": "Item(Dial(EngOil(0)))",
       "kind": null,
       "rect": [
-        82.0,
-        116.0,
-        42.0,
-        42.0
+        80.5,
+        166.5,
+        47.0,
+        47.0
       ],
       "round": true
     },
     {
       "control": null,
-      "instrument": "nozzle",
-      "key": "Item(Dial(Nozzle))",
+      "instrument": "oil_press",
+      "key": "Item(Dial(EngOil(1)))",
       "kind": null,
       "rect": [
-        134.0,
-        116.0,
-        42.0,
-        42.0
+        135.5,
+        166.5,
+        47.0,
+        47.0
       ],
       "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(ApuRpm))",
+      "kind": null,
+      "rect": [
+        190.5,
+        166.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_temp",
+      "key": "Item(Dial(ApuEgt))",
+      "kind": null,
+      "rect": [
+        245.5,
+        166.5,
+        47.0,
+        47.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "fuel_qty",
+      "key": "Item(Dial(Fuel))",
+      "kind": null,
+      "rect": [
+        312.0,
+        87.0,
+        66.0,
+        66.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Action(Chaff)",
+      "key": "Item(Label(\"CHAFF\", 47, 38))",
+      "kind": "cap",
+      "rect": [
+        -74.0,
+        248.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flare)",
+      "key": "Item(Label(\"FLARE\", 47, 38))",
+      "kind": "cap",
+      "rect": [
+        -37.0,
+        248.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Decoy)",
+      "key": "Item(Label(\"DECOY\", 47, 38))",
+      "kind": "cap",
+      "rect": [
+        0.0,
+        248.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(IrJammer)",
+      "key": "Button(Irj, None)",
+      "kind": "cap",
+      "rect": [
+        37.0,
+        248.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Led(Decoys))",
+      "kind": null,
+      "rect": [
+        -74.0,
+        264.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(DecoyAct, None))",
+      "kind": null,
+      "rect": [
+        -37.0,
+        264.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Jam, None))",
+      "kind": null,
+      "rect": [
+        0.0,
+        264.0,
+        35.0,
+        13.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Av, None))",
+      "kind": null,
+      "rect": [
+        37.0,
+        264.0,
+        35.0,
+        13.0
+      ],
+      "round": false
     },
     {
       "control": null,
       "key": "Item(Lamp(Fuel, None))",
       "kind": null,
       "rect": [
-        196.0,
-        70.0,
-        36.0,
-        14.0
+        -74.0,
+        280.0,
+        35.0,
+        13.0
       ],
       "round": false
     },
@@ -758,117 +935,68 @@
       "key": "Item(Lamp(LowFuel, Some(\"LOW\\nFUEL\")))",
       "kind": null,
       "rect": [
-        236.0,
-        70.0,
-        36.0,
-        14.0
+        -37.0,
+        280.0,
+        35.0,
+        13.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Label(\"ELEC\\nGEN\", 16, 43))",
+      "key": "Item(Lamp(Eng, Some(\"ENGINE\")))",
       "kind": null,
       "rect": [
-        276.0,
-        70.0,
-        36.0,
-        14.0
+        0.0,
+        280.0,
+        35.0,
+        13.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Label(\"HYD\\nPRESS\", 16, 43))",
+      "key": "Item(Lamp(Fc, Some(\"FLT\\nCTL\")))",
       "kind": null,
       "rect": [
-        196.0,
-        87.0,
-        36.0,
-        14.0
+        37.0,
+        280.0,
+        35.0,
+        13.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Label(\"OIL\\nPRESS\", 16, 43))",
+      "key": "Item(Lamp(Stall, None))",
       "kind": null,
       "rect": [
-        236.0,
-        87.0,
-        36.0,
-        14.0
+        -74.0,
+        296.0,
+        35.0,
+        13.0
       ],
       "round": false
     },
     {
       "control": null,
-      "key": "Item(Label(\"ANTI\\nSKID\", 16, 43))",
+      "key": "Item(Lamp(EmvWarn, Some(\"EMV\")))",
       "kind": null,
       "rect": [
-        276.0,
-        87.0,
-        36.0,
-        14.0
+        -37.0,
+        296.0,
+        35.0,
+        13.0
       ],
       "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Label(\"CANOPY\", 16, 43))",
-      "kind": null,
-      "rect": [
-        196.0,
-        104.0,
-        36.0,
-        14.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Label(\"SEAT NOT\\nARMED\", 16, 43))",
-      "kind": null,
-      "rect": [
-        236.0,
-        104.0,
-        36.0,
-        14.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "key": "Item(Lamp(Blank, None))",
-      "kind": null,
-      "rect": [
-        276.0,
-        104.0,
-        36.0,
-        14.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
-      "instrument": "fuel_qty",
-      "key": "Item(Dial(Fuel))",
-      "kind": null,
-      "rect": [
-        340.0,
-        98.0,
-        50.0,
-        50.0
-      ],
-      "round": true
     },
     {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",
       "rect": [
-        -342.0,
-        -111.5,
+        -338.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -879,8 +1007,8 @@
       "key": "Osb(Left, 1)",
       "kind": "osb",
       "rect": [
-        -310.0,
-        -111.5,
+        -308.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -892,7 +1020,7 @@
       "kind": "osb",
       "rect": [
         -278.0,
-        -111.5,
+        -100.0,
         12.0,
         10.0
       ],
@@ -903,8 +1031,8 @@
       "key": "Osb(Left, 3)",
       "kind": "osb",
       "rect": [
-        -246.0,
-        -111.5,
+        -248.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -915,8 +1043,8 @@
       "key": "Osb(Left, 4)",
       "kind": "osb",
       "rect": [
-        -214.0,
-        -111.5,
+        -218.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -927,8 +1055,8 @@
       "key": "Osb(Left, 5)",
       "kind": "osb",
       "rect": [
-        -342.0,
-        26.175323486328125,
+        -338.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -939,8 +1067,8 @@
       "key": "Osb(Left, 6)",
       "kind": "osb",
       "rect": [
-        -310.0,
-        26.175323486328125,
+        -308.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -952,7 +1080,7 @@
       "kind": "osb",
       "rect": [
         -278.0,
-        26.175323486328125,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -963,8 +1091,8 @@
       "key": "Osb(Left, 8)",
       "kind": "osb",
       "rect": [
-        -246.0,
-        26.175323486328125,
+        -248.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -975,8 +1103,8 @@
       "key": "Osb(Left, 9)",
       "kind": "osb",
       "rect": [
-        -214.0,
-        26.175323486328125,
+        -218.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -987,8 +1115,8 @@
       "key": "Osb(Left, 10)",
       "kind": "osb",
       "rect": [
-        -366.0,
-        -93.532470703125,
+        -361.0,
+        -82.81169128417969,
         10.0,
         12.0
       ],
@@ -999,8 +1127,8 @@
       "key": "Osb(Left, 11)",
       "kind": "osb",
       "rect": [
-        -366.0,
-        -68.59740447998047,
+        -361.0,
+        -59.43506622314453,
         10.0,
         12.0
       ],
@@ -1011,8 +1139,8 @@
       "key": "Osb(Left, 12)",
       "kind": "osb",
       "rect": [
-        -366.0,
-        -43.6623420715332,
+        -361.0,
+        -36.058441162109375,
         10.0,
         12.0
       ],
@@ -1023,8 +1151,8 @@
       "key": "Osb(Left, 13)",
       "kind": "osb",
       "rect": [
-        -366.0,
-        -18.727272033691406,
+        -361.0,
+        -12.681816101074219,
         10.0,
         12.0
       ],
@@ -1035,8 +1163,8 @@
       "key": "Osb(Left, 14)",
       "kind": "osb",
       "rect": [
-        -366.0,
-        6.207786560058594,
+        -361.0,
+        10.694801330566406,
         10.0,
         12.0
       ],
@@ -1047,8 +1175,8 @@
       "key": "Osb(Left, 15)",
       "kind": "osb",
       "rect": [
-        -188.0,
-        -93.532470703125,
+        -193.0,
+        -82.81169128417969,
         10.0,
         12.0
       ],
@@ -1059,8 +1187,8 @@
       "key": "Osb(Left, 16)",
       "kind": "osb",
       "rect": [
-        -188.0,
-        -68.59740447998047,
+        -193.0,
+        -59.43506622314453,
         10.0,
         12.0
       ],
@@ -1071,8 +1199,8 @@
       "key": "Osb(Left, 17)",
       "kind": "osb",
       "rect": [
-        -188.0,
-        -43.6623420715332,
+        -193.0,
+        -36.058441162109375,
         10.0,
         12.0
       ],
@@ -1083,8 +1211,8 @@
       "key": "Osb(Left, 18)",
       "kind": "osb",
       "rect": [
-        -188.0,
-        -18.727272033691406,
+        -193.0,
+        -12.681816101074219,
         10.0,
         12.0
       ],
@@ -1095,8 +1223,8 @@
       "key": "Osb(Left, 19)",
       "kind": "osb",
       "rect": [
-        -188.0,
-        6.207786560058594,
+        -193.0,
+        10.694801330566406,
         10.0,
         12.0
       ],
@@ -1107,8 +1235,8 @@
       "key": "Osb(Right, 0)",
       "kind": "osb",
       "rect": [
-        202.0,
-        -111.5,
+        206.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -1119,8 +1247,8 @@
       "key": "Osb(Right, 1)",
       "kind": "osb",
       "rect": [
-        234.0,
-        -111.5,
+        236.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -1132,7 +1260,7 @@
       "kind": "osb",
       "rect": [
         266.0,
-        -111.5,
+        -100.0,
         12.0,
         10.0
       ],
@@ -1143,8 +1271,8 @@
       "key": "Osb(Right, 3)",
       "kind": "osb",
       "rect": [
-        298.0,
-        -111.5,
+        296.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -1155,8 +1283,8 @@
       "key": "Osb(Right, 4)",
       "kind": "osb",
       "rect": [
-        330.0,
-        -111.5,
+        326.0,
+        -100.0,
         12.0,
         10.0
       ],
@@ -1167,8 +1295,8 @@
       "key": "Osb(Right, 5)",
       "kind": "osb",
       "rect": [
-        202.0,
-        26.175323486328125,
+        206.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -1179,8 +1307,8 @@
       "key": "Osb(Right, 6)",
       "kind": "osb",
       "rect": [
-        234.0,
-        26.175323486328125,
+        236.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -1192,7 +1320,7 @@
       "kind": "osb",
       "rect": [
         266.0,
-        26.175323486328125,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -1203,8 +1331,8 @@
       "key": "Osb(Right, 8)",
       "kind": "osb",
       "rect": [
-        298.0,
-        26.175323486328125,
+        296.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -1215,8 +1343,8 @@
       "key": "Osb(Right, 9)",
       "kind": "osb",
       "rect": [
-        330.0,
-        26.175323486328125,
+        326.0,
+        29.88311767578125,
         12.0,
         10.0
       ],
@@ -1227,8 +1355,8 @@
       "key": "Osb(Right, 10)",
       "kind": "osb",
       "rect": [
-        178.0,
-        -93.532470703125,
+        183.0,
+        -82.81169128417969,
         10.0,
         12.0
       ],
@@ -1239,8 +1367,8 @@
       "key": "Osb(Right, 11)",
       "kind": "osb",
       "rect": [
-        178.0,
-        -68.59740447998047,
+        183.0,
+        -59.43506622314453,
         10.0,
         12.0
       ],
@@ -1251,8 +1379,8 @@
       "key": "Osb(Right, 12)",
       "kind": "osb",
       "rect": [
-        178.0,
-        -43.6623420715332,
+        183.0,
+        -36.058441162109375,
         10.0,
         12.0
       ],
@@ -1263,8 +1391,8 @@
       "key": "Osb(Right, 13)",
       "kind": "osb",
       "rect": [
-        178.0,
-        -18.727272033691406,
+        183.0,
+        -12.681816101074219,
         10.0,
         12.0
       ],
@@ -1275,8 +1403,8 @@
       "key": "Osb(Right, 14)",
       "kind": "osb",
       "rect": [
-        178.0,
-        6.207786560058594,
+        183.0,
+        10.694801330566406,
         10.0,
         12.0
       ],
@@ -1287,8 +1415,8 @@
       "key": "Osb(Right, 15)",
       "kind": "osb",
       "rect": [
-        356.0,
-        -93.532470703125,
+        351.0,
+        -82.81169128417969,
         10.0,
         12.0
       ],
@@ -1299,8 +1427,8 @@
       "key": "Osb(Right, 16)",
       "kind": "osb",
       "rect": [
-        356.0,
-        -68.59740447998047,
+        351.0,
+        -59.43506622314453,
         10.0,
         12.0
       ],
@@ -1311,8 +1439,8 @@
       "key": "Osb(Right, 17)",
       "kind": "osb",
       "rect": [
-        356.0,
-        -43.6623420715332,
+        351.0,
+        -36.058441162109375,
         10.0,
         12.0
       ],
@@ -1323,8 +1451,8 @@
       "key": "Osb(Right, 18)",
       "kind": "osb",
       "rect": [
-        356.0,
-        -18.727272033691406,
+        351.0,
+        -12.681816101074219,
         10.0,
         12.0
       ],
@@ -1335,8 +1463,8 @@
       "key": "Osb(Right, 19)",
       "kind": "osb",
       "rect": [
-        356.0,
-        6.207786560058594,
+        351.0,
+        10.694801330566406,
         10.0,
         12.0
       ],
@@ -1349,40 +1477,40 @@
   },
   "screens": {
     "adi": [
-      -58.0,
-      -58.0,
-      116.0,
-      116.0
+      -68.0,
+      -68.0,
+      136.0,
+      136.0
     ],
     "ded": [
       -68.0,
-      -256.0,
+      -306.0,
       86.0,
       35.736488342285156
     ],
     "hsi": [
-      -56.0,
-      72.0,
-      112.0,
-      112.0
+      -56.5,
+      98.5,
+      113.0,
+      113.0
     ],
     "left": [
-      -352.0,
-      -100.0,
-      160.0,
-      124.67532348632812
+      -347.0,
+      -88.5,
+      150.0,
+      116.88311767578125
     ],
     "right": [
-      192.0,
-      -100.0,
-      160.0,
-      124.67532348632812
+      197.0,
+      -88.5,
+      150.0,
+      116.88311767578125
     ],
     "rwr": [
-      -150.0,
-      -106.0,
-      66.0,
-      66.0
+      -157.0,
+      -113.0,
+      70.0,
+      70.0
     ]
   }
 }

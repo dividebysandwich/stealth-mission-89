@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Avion d'attaque furtif
         Subsonique, 7 g
-        Cockpit moderne et classique
+        Comme le vrai : 2 soutes, sans canon
+aircraft-f117retro =
+    .facts =
+        Le F-117A du jeu classique
+        Cockpit classique, 4 soutes, canon
+        Missiles air-air, signature radar plus grande
 aircraft-f16 =
     .facts =
         Chasseur multirôle
@@ -305,6 +310,16 @@ aircraft-f4e =
         Chasseur-bombardier de l'époque du Vietnam, pilote et officier systèmes d'armes
         Mach 2,2, canon M61 sous le nez
         Sparrow dans quatre logements sous le ventre, Sidewinder
+aircraft-f15e =
+    .facts =
+        Chasseur d'attaque à double rôle, pilote et officier systèmes d'armes
+        Mach 2,3, canon M61, radar de suivi de terrain
+        Bombes en rangées sur ses réservoirs conformes, nacelles LANTIRN
+aircraft-f35c =
+    .facts =
+        Chasseur multirôle furtif embarqué
+        Mach 1,6, 7,5 g, cockpit panoramique à écran tactile
+        Soutes à armement internes, pylônes d'aile pour charges lourdes
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte
@@ -397,12 +412,6 @@ menu-start-slider =
         Heure de décollage
         Nuit de 18:00 à 06:00
         Conservée par NOUVELLE MISSION
-menu-realistic-weapons = Armement réaliste
-    .facts =
-        Les limites de l'avion réel
-        2 soutes au lieu de 4
-        Pas de missiles AIM-9 ni AIM-120
-        Pas de décollage ni d'appontage sur porte-avions
 menu-crash-protection = Protection anti-crash
     .facts =
         Redresse automatiquement près du sol (train rentré)

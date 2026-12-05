@@ -5447,12 +5447,12 @@ fn a_frag_needs_a_known_enemy_target_in_range() {
     let refuse = |c: &CampaignState, kind, target: FragTarget| {
         c.frag_refusal(P0, kind, &target).map(|t| t.en()).unwrap_or_default()
     };
-    // A SAM site nobody has seen.
+    // A SAM site nobody has seen (nor a SEAD offer of the board's names).
     let hidden = c
         .sites
         .iter()
-        .find(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
-        .filter(|s| !c.site_known(s))
+        .filter(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .find(|s| !c.site_known(s))
         .unwrap()
         .object;
     assert!(refuse(&c, MissionKind::Sead, FragTarget::Sites(vec![hidden])).contains("not known"));
@@ -5696,4 +5696,230 @@ fn frags_are_saved_with_the_campaign() {
     old.as_object_mut().unwrap().remove("frags");
     let e: CampaignState = serde_json::from_value(old).unwrap();
     assert!(e.frags.is_empty());
+}
+
+/// What a frag of a board offer's kind goes for to take on the offer's target (None: not a
+/// kind players frag). An objective of such an offer that frags have no target for fails the
+/// parity test: a new kind of board target needs its frag target too.
+fn board_frag_target(o: &MissionOffer) -> Option<FragTarget> {
+    if !FRAG_KINDS.contains(&o.kind) {
+        return None;
+    }
+    Some(match &o.objective {
+        Objective::Sead { sites, .. } => FragTarget::Sites(vec![*sites.first()?]),
+        Objective::Strike { airfield, .. } => FragTarget::Object(*airfield),
+        Objective::Interdict { object, .. } => FragTarget::Object(*object),
+        Objective::AntiShip { ship } => FragTarget::Object(*ship),
+        Objective::Recon { place, .. } | Objective::Cas { place, .. } => FragTarget::Place(*place),
+        Objective::Battery { battery, .. } => FragTarget::Battery(*battery),
+        Objective::Armour { convoy, .. } | Objective::Support { convoy, .. } => {
+            FragTarget::Convoy(*convoy)
+        }
+        Objective::Facility { facility, .. } => FragTarget::Facility(*facility),
+        Objective::Cap { x, y } => FragTarget::Point { x: *x, y: *y },
+        other => panic!("{}: a {:?} offer frags have no target for: {other:?}", o.title, o.kind),
+    })
+}
+
+/// Every board offer of a kind players frag: a frag of that kind may go for its target (in
+/// frag range), the map rings it, and the frag's offer has the board's objective. The names
+/// of the objectives checked.
+fn frags_cover_the_board(
+    c: &CampaignState,
+    view: &WorldView,
+) -> std::collections::BTreeSet<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for o in c.board.iter().filter(|o| o.fragged_by.is_none()) {
+        let Some(t) = board_frag_target(o) else { continue };
+        let why = c.frag_refusal(P0, o.kind, &t).map(|w| w.en());
+        if why.as_deref().is_some_and(|w| w.contains("out of range")) {
+            continue;
+        }
+        assert_eq!(why, None, "{}: {t:?}", o.title);
+        if o.kind != MissionKind::Cap {
+            let map = c.frag_candidates(o.kind, view);
+            assert!(map.iter().any(|(k, ..)| *k == t), "{}: {t:?} not on the map", o.title);
+        }
+        let mut f = c.clone();
+        f.apply(P0, Command::Frag { kind: o.kind, target: t.clone() }).unwrap();
+        f.board_at = f64::MIN;
+        f.tick(0.1, view, &[]);
+        let id = f.frags.last().unwrap().id;
+        let mine = f.board.iter().find(|m| m.id == id).expect("the frag's offer");
+        assert_eq!(
+            std::mem::discriminant(&mine.objective),
+            std::mem::discriminant(&o.objective),
+            "{}",
+            o.title
+        );
+        let name = format!("{:?}", o.objective);
+        seen.insert(name.split([' ', '{']).next().unwrap_or("").to_string());
+    }
+    seen
+}
+
+/// The frags go for every kind of target the board offers for their kinds of mission (deep
+/// cities and airfields, strategic facilities, a place's guns, batteries, TELs and launch
+/// sites, armour columns, ...).
+#[test]
+fn frags_go_for_every_target_the_board_offers() {
+    let mut seen = std::collections::BTreeSet::new();
+    // The enemy's places with guns, its strategic facilities, an Iskander TEL on its way to
+    // fire and an Iskander launch site.
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let mut view = facility_view(&c);
+    for p in c.places.iter().filter(|p| p.owner == Side::Red) {
+        view.units.push(GroundView::gun(p.x + 10, p.y, Side::Red, true));
+    }
+    let red = c.places.iter().find(|p| p.owner == Side::Red && p.airfield.is_some()).unwrap();
+    let (rx, ry, airfield) = (red.x, red.y, red.airfield.unwrap());
+    let tel = c.id();
+    c.missile_strikes.push(crate::missile_strikes::MissileStrike {
+        id: tel,
+        side: Side::Red,
+        missile: crate::missile_strikes::StrikeMissile::Iskander,
+        target: c.player_bases()[0],
+        place: None,
+        from: (rx, ry),
+        base: airfield,
+        firing: (rx + 0x40, ry),
+        count: 2,
+        state: crate::missile_strikes::StrikeState::Moving,
+        unit: Some(0),
+        hits: 0,
+        down: 0,
+        site: None,
+        ended_at: 0.0,
+        away: false,
+        facility: None,
+    });
+    let mut site = c.new_site(DefenceKind::IskanderSite, rx - 0x40, ry);
+    (site.built, site.seen, site.unit) = (true, true, Some(1));
+    c.deployments.push(site);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    // The columns: the enemy's to stop, ours to clear the way for.
+    let (mut c, k) = launched();
+    let red = c.convoys.iter().find(|v| v.side == Side::Red).unwrap().id;
+    let mut view = at_target(&c, k, &[ConvoyUnit::Tank, ConvoyUnit::Carrier], true);
+    let mut enemy = GroundView::gun(1000, 1000, Side::Red, true);
+    enemy.vehicle = Some(ConvoyUnit::Tank);
+    enemy.convoy = red;
+    view.units.push(enemy);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    // A forward battery.
+    let mut c = campaign_on_terrain("desert_storm", 6);
+    let (_, x, y) = deployed(&mut c).expect("battery");
+    let view = WorldView {
+        units: (0..4).map(|k| GroundView::gun(x + 10 * k, y, Side::Red, true)).collect(),
+        ..Default::default()
+    };
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    for kind in
+        ["Sead", "Strike", "Interdict", "Facility", "Recon", "Cas", "Battery", "Armour", "Support"]
+    {
+        assert!(seen.contains(kind), "no {kind} offer checked: {seen:?}");
+    }
+}
+
+/// An interdiction frag on a strategic facility: its building's unit is the objective, and
+/// the frag closes once it is destroyed. One just rebuilt is left alone a while, as the board
+/// does.
+#[test]
+fn an_interdiction_frag_goes_for_a_facility() {
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let view = facility_view(&c);
+    let (target, ..) = c
+        .frag_candidates(MissionKind::Interdiction, &view)
+        .into_iter()
+        .find(|(t, ..)| matches!(t, FragTarget::Facility(_)))
+        .expect("an enemy facility in reach");
+    let FragTarget::Facility(id) = target else { unreachable!() };
+    let title = c.frag_title(MissionKind::Interdiction, &target).en();
+    assert!(title.starts_with("Strike - "), "{title}");
+    c.apply(P0, Command::Frag { kind: MissionKind::Interdiction, target: target.clone() }).unwrap();
+    c.tick(1.0, &view, &[]);
+    let o = frag_offer(&c, fragged(&c));
+    let k = c.facilities.iter().position(|f| f.id == id).unwrap() as u32;
+    assert_eq!(o.objective, Objective::Facility { facility: id, aaa: vec![k] });
+    // Destroyed: the frag closes.
+    let at = c.facilities[k as usize].clone();
+    c.facilities[k as usize].destroyed_at = Some(c.clock);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    assert!(c.frags.is_empty());
+    // Rebuilt just now: not yet.
+    c.facilities[k as usize] = Facility { restored_at: Some(c.clock), ..at };
+    let why = c.frag_refusal(P0, MissionKind::Interdiction, &target).unwrap();
+    assert!(why.contains("valid target"), "{why}");
+    assert!(
+        !c.frag_candidates(MissionKind::Interdiction, &view).iter().any(|(t, ..)| *t == target)
+    );
+}
+
+/// An interdiction frag on an airfield is a deep strike (the board's): its runway is the
+/// objective.
+#[test]
+fn an_interdiction_frag_on_an_airfield_is_a_deep_strike() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let (target, ..) = c
+        .frag_candidates(MissionKind::Interdiction, &WorldView::default())
+        .into_iter()
+        .find(|(t, ..)| {
+            matches!(t, FragTarget::Object(k) if c.site(*k).unwrap().kind == SiteKind::Airfield)
+        })
+        .expect("an enemy airfield in reach");
+    let FragTarget::Object(airfield) = target else { unreachable!() };
+    assert!(c.frag_title(MissionKind::Interdiction, &target).en().starts_with("Deep strike"));
+    c.apply(P0, Command::Frag { kind: MissionKind::Interdiction, target }).unwrap();
+    c.tick(1.0, &WorldView::default(), &[]);
+    let o = frag_offer(&c, fragged(&c));
+    assert_eq!(o.kind, MissionKind::Interdiction);
+    assert!(matches!(o.objective, Objective::Strike { airfield: a, .. } if a == airfield));
+}
+
+/// A CAS frag on the enemy's armour column takes the board's offer for it; the column stopped,
+/// the frag closes.
+#[test]
+fn a_cas_frag_goes_for_an_armour_column() {
+    let (mut c, k) = launched();
+    let red = c.convoys.iter().find(|v| v.side == Side::Red).unwrap().id;
+    let mut view = at_target(&c, k, &[ConvoyUnit::Tank], true);
+    let mut enemy = GroundView::gun(1000, 1000, Side::Red, true);
+    enemy.vehicle = Some(ConvoyUnit::Tank);
+    enemy.convoy = red;
+    view.units.push(enemy);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    let board = c
+        .board
+        .iter()
+        .find(|o| matches!(o.objective, Objective::Armour { convoy, .. } if convoy == red))
+        .expect("the board's armour offer")
+        .clone();
+    let target = FragTarget::Convoy(red);
+    if c.frag_refusal(P0, MissionKind::Cas, &target).is_some_and(|w| w.contains("out of range")) {
+        return;
+    }
+    c.apply(P0, Command::Frag { kind: MissionKind::Cas, target }).unwrap();
+    // It took the board offer's place, with its id.
+    assert_eq!(fragged(&c), board.id);
+    c.tick(1.0, &view, &[]);
+    let o = frag_offer(&c, board.id);
+    assert_eq!(o.fragged_by, Some(P0));
+    assert_eq!(o.objective, board.objective);
+    assert_eq!(c.board.iter().filter(|o| o.objective == board.objective).count(), 1);
+    // Its vehicles all down: closed.
+    view.units.last_mut().unwrap().alive = false;
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    assert!(c.frags.is_empty());
 }

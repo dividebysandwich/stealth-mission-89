@@ -1480,14 +1480,16 @@ impl Sim {
                 let d = (x - ux).hypot(y - uy);
                 let destroyed = match round {
                     None => d < r,
-                    // A gun round strikes only now and then, and takes a few strikes.
+                    // A gun round strikes only now and then, and takes a few strikes; with
+                    // realistic damage one that came down on it strikes it.
                     Some((punch, anti)) => {
                         let tough = cannon::unit_toughness(u.kind, anti);
-                        d < 1.0
-                            && tough.is_some_and(|t| {
-                                rng.random(cannon::STRIKE_ODDS) == 0
-                                    && self.wear_unit(k, cannon::wear(punch, t))
-                            })
+                        let struck = if self.opts.realistic_damage {
+                            Self::round_struck_unit(&u, (x, y))
+                        } else {
+                            d < 1.0 && rng.random(cannon::STRIKE_ODDS) == 0
+                        };
+                        struck && tough.is_some_and(|t| self.wear_unit(k, cannon::wear(punch, t)))
                     }
                 };
                 if destroyed {

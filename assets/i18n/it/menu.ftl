@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Aereo d'attacco stealth
         Subsonico, 7 g
-        Cockpit moderno e classico
+        Come quello reale: 2 vani, niente cannone
+aircraft-f117retro =
+    .facts =
+        L'F-117A del gioco classico
+        Cockpit classico, 4 vani, cannone
+        Missili aria-aria, traccia radar più grande
 aircraft-f16 =
     .facts =
         Caccia multiruolo
@@ -305,6 +310,16 @@ aircraft-f4e =
         Cacciabombardiere dell'epoca del Vietnam, pilota e ufficiale sistemi d'arma
         Mach 2,2, cannone M61 sotto il muso
         Sparrow in quattro alloggiamenti sotto la fusoliera, Sidewinder
+aircraft-f15e =
+    .facts =
+        Caccia d'attacco a doppio ruolo, pilota e ufficiale sistemi d'arma
+        Mach 2,3, cannone M61, radar per il volo radente
+        Bombe in file sui serbatoi conformi, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Caccia multiruolo stealth imbarcato
+        Mach 1,6, 7,5 g, cabina panoramica touchscreen
+        Stive armi interne, piloni alari per carichi pesanti
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati
@@ -397,12 +412,6 @@ menu-start-slider =
         Ora di decollo
         Notte dalle 18:00 alle 06:00
         Mantenuta da NUOVA MISSIONE
-menu-realistic-weapons = Armi realistiche
-    .facts =
-        I limiti dell'aereo reale
-        2 vani armi invece di 4
-        Niente missili AIM-9 né AIM-120
-        Niente decolli né appontaggi su portaerei
 menu-crash-protection = Protezione anti-schianto
     .facts =
         Richiamata automatica vicino al suolo (carrello retratto)

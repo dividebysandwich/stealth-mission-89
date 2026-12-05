@@ -87,7 +87,6 @@ mp-address-note = De andre spillere tilslutter sig med denne computers adresse; 
 mp-list-public = Vis på den offentlige serverliste (andre finder spillet i deres serverliste)
 mp-rules = Regler for alle
 mp-time-of-day = Tid på dagen (måneskinsnætter)
-mp-realistic-weapons = Realistiske F-117A-våben
 mp-friendly-fire = Egenbeskydning
 mp-airframe-losses = Tab koster ressourcer
 mp-ai-missions = Venlige AI-missioner

@@ -11,10 +11,6 @@ options-footer = Sábháilte do na heitiltí seo chugainn; roghnaítear na lasca
 
 options-section-language = Teanga
 options-section-classic-modern = Clasaiceach / Nua-aimseartha
-options-cockpit = Cábán
-    .facts =
-        Nua-aimseartha: scáileáin ardtaifigh le cnaipí ar an imeall
-        Clasaiceach: leagan amach painéal uirlisí ré an DOS agus scáileáin 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Nua-aimseartha: HUD ardtaifigh uaine i stíl F-16 le modhanna NAV, AA agus AG

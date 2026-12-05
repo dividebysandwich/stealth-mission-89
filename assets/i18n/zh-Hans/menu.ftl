@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         隐形攻击机
         亚音速，7 g
-        现代和经典座舱
+        与真机相同：2 个弹舱，无机炮
+aircraft-f117retro =
+    .facts =
+        经典游戏中的 F-117A
+        经典座舱，4 个弹舱，机炮
+        空对空导弹，雷达反射更大
 aircraft-f16 =
     .facts =
         多用途战斗机
@@ -305,6 +310,16 @@ aircraft-f4e =
         越战时代的战斗轰炸机，飞行员和武器系统军官
         马赫 2.2，机鼻下方 M61 机炮
         机腹下四个半埋位置挂 Sparrow，以及 Sidewinder
+aircraft-f15e =
+    .facts =
+        双重任务战斗轰炸机，飞行员和武器系统军官
+        马赫 2.3，M61 机炮，地形跟随雷达
+        保形油箱上成排挂弹，LANTIRN 吊舱
+aircraft-f35c =
+    .facts =
+        舰载隐身多用途战斗机
+        马赫 1.6，7.5 g，全景触摸屏座舱
+        内置弹舱，翼下挂架可挂重型弹药
 aircraft-a6 =
     .facts =
         舰载全天候攻击机，双人并列座舱
@@ -397,12 +412,6 @@ menu-start-slider =
         起飞时间
         夜间为 18:00 至 06:00
         新任务时保留此设置
-menu-realistic-weapons = 真实武器
-    .facts =
-        真实飞机的限制
-        2 个弹舱而不是 4 个
-        没有 AIM-9 或 AIM-120 导弹
-        不能在航母上起降
 menu-crash-protection = 防撞保护
     .facts =
         在近地面时自动拉起（起落架收起）

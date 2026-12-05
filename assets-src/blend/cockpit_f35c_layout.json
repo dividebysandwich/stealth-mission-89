@@ -1,0 +1,451 @@
+{
+  "faces": [
+    {
+      "control": null,
+      "key": "Item(Label(\"HMD\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -64.0,
+        30.0,
+        30.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MFD\", 47, 5))",
+      "kind": null,
+      "rect": [
+        34.0,
+        30.0,
+        30.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MASTER\\nARM\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -40.0,
+        52.0,
+        32.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"C/BUR\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -76.0,
+        84.0,
+        28.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"ALIGN\", 47, 5))",
+      "kind": null,
+      "rect": [
+        8.0,
+        112.0,
+        24.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"BRT\", 47, 5))",
+      "kind": null,
+      "rect": [
+        40.0,
+        112.0,
+        24.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -74.0,
+        132.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"1\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -50.0,
+        132.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"2\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -26.0,
+        132.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"3\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -2.0,
+        132.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"4\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -74.0,
+        150.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"5\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -50.0,
+        150.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"6\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -26.0,
+        150.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"7\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -2.0,
+        150.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"8\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -74.0,
+        168.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"9\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -50.0,
+        168.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"0\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -26.0,
+        168.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"ENT\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -2.0,
+        168.0,
+        20.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"HOOK\\nSTOVL\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -250.0,
+        24.0,
+        30.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Hazard)",
+      "kind": null,
+      "rect": [
+        -255.0,
+        50.0,
+        40.0,
+        36.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"JETTISON\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -255.0,
+        90.0,
+        40.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(GearLights)",
+      "kind": null,
+      "rect": [
+        -193.0,
+        50.0,
+        30.0,
+        30.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"REMAINING\\nBRK APPL\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -257.0,
+        110.0,
+        44.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Brakes)",
+      "key": "Button(Brake, Some(\"PARKING\\nBRAKE\"))",
+      "kind": "cap",
+      "rect": [
+        -257.0,
+        130.0,
+        44.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flaps)",
+      "key": "Button(Flaps, Some(\"FLAPS\"))",
+      "kind": "cap",
+      "rect": [
+        -193.0,
+        174.0,
+        30.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"EMER GEAR\\nEXTENSION\", 16, 43))",
+      "kind": null,
+      "rect": [
+        -198.0,
+        110.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"LAND/TAXI\\nLIGHTS\", 47, 5))",
+      "kind": null,
+      "rect": [
+        -198.0,
+        130.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Hazard)",
+      "kind": null,
+      "rect": [
+        161.0,
+        24.0,
+        40.0,
+        40.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"AUTO\\nRECOVERY\", 47, 5))",
+      "kind": null,
+      "rect": [
+        161.0,
+        68.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(MasterCaution)",
+      "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
+      "kind": "cap",
+      "rect": [
+        218.0,
+        24.0,
+        40.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"AIRCRAFT\\nZEROIZE\", 47, 5))",
+      "kind": null,
+      "rect": [
+        218.0,
+        46.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"FTA\", 47, 5))",
+      "kind": null,
+      "rect": [
+        216.0,
+        90.0,
+        18.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"B/U\\nBATT\", 47, 5))",
+      "kind": null,
+      "rect": [
+        240.0,
+        90.0,
+        18.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(BayDoors)",
+      "key": "Button(Bay, None)",
+      "kind": "cap",
+      "rect": [
+        161.0,
+        88.0,
+        40.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Nvg)",
+      "key": "Item(Label(\"NVG\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        161.0,
+        105.0,
+        40.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HmdMode)",
+      "key": "Button(Hmd, None)",
+      "kind": "cap",
+      "rect": [
+        161.0,
+        120.0,
+        40.0,
+        12.0
+      ],
+      "round": false
+    }
+  ],
+  "screen_instruments": {},
+  "screens": {
+    "adi": [
+      4.0,
+      44.0,
+      64.0,
+      64.0
+    ],
+    "pcd": [
+      -254.0,
+      -215.51515197753906,
+      508.0,
+      215.51515197753906
+    ]
+  }
+}

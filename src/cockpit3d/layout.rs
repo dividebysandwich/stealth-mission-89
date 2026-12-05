@@ -69,8 +69,9 @@ pub enum PanelStyle {
     /// flight management keyboards and the AFCS panel on the centre console.
     Mh60r,
     /// The F/A-18E's: the two DDIs high either side of the up-front controller (one glass
-    /// touchscreen) under the HUD, the large centre display under it with the engine and fuel
-    /// display lower left of it and the standby instruments right; a centre stick.
+    /// touchscreen) under the HUD, the large centre display under it with the integrated
+    /// fuel/engine indicator (panel windows, not an MFD) lower left of it and the standby
+    /// instruments right; a centre stick.
     Fa18e,
     /// The EA-18G's electronic warfare officer's (rear) cockpit: the up-front controller's
     /// touchscreen high on the centre line, the large centre display (the third MFD) under it,
@@ -120,6 +121,20 @@ pub enum PanelStyle {
     /// also the Pave Spike's picture), his smaller flight instruments; no HUD, the antenna hand
     /// controller on the right console slews the sensor of interest.
     F4eWso,
+    /// The F-15E Strike Eagle's pilot's (front) cockpit: the up-front control (the DED) top
+    /// centre under the HUD between the two green MPDs (the left and right MFDs), the colour
+    /// MPCD (the third) under it, the standby instruments, the engine monitor display and the
+    /// fuel quantity round them (`f15e_layout`).
+    F15e,
+    /// The F-15E's weapon systems officer's (rear) cockpit: four displays across the panel, the
+    /// colour MPCDs outboard (the third left, the fourth right) of the green MPDs (the left and
+    /// right MFDs), the standby instruments under them, his up-front control low on the right
+    /// (`f15e_wso_layout`); a stick and throttles, his hand controllers on the consoles.
+    F15eWso,
+    /// The F-35C Lightning II's: the panoramic cockpit display (one touchscreen across the
+    /// panel, its portals, `crate::f35`), the square standby flight display under it in
+    /// the centre column, no HUD (the helmet draws its symbols), a side stick (`f35c_layout`).
+    F35c,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -146,9 +161,8 @@ impl PanelStyle {
             // Goggle-compatible: the F-16, the F/A-18E and EA-18G, the F-22A, the A-10C, the
             // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
-            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 => {
-                NightLight::NvisGreen
-            }
+            | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
+            | F15eWso | F35c => NightLight::NvisGreen,
         }
     }
 }
@@ -203,9 +217,15 @@ pub enum Effect {
     /// A control of the F-4E's cockpits (`phantom`): a knob, a switch, a lit pushbutton, a
     /// station select button or a key.
     Phantom(crate::phantom::Key),
+    /// An F-15E up-front control's key (`strike_eagle::ufc`).
+    StrikeEagle(crate::strike_eagle::ufc::Key),
     /// A display command from a panel cap instead of a bezel button (the F-4E's radar scopes:
     /// their mode buttons, the radar's standby).
     Mfd(crate::mfd::MfdCmd),
+    /// A button of the A-10C's digital clock (`warthog::Clock`).
+    A10Clock(crate::warthog::ClockKey),
+    /// A key of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
+    Ifei(crate::ifei::Key),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -305,6 +325,13 @@ pub enum Elem {
     PhantomPlate(crate::phantom::Key),
     PhantomLight(crate::phantom::Light),
     PhantomReadout(crate::phantom::Readout),
+    /// An A-10C face (`warthog`): the digital clock, the countermeasures set control's windows,
+    /// the UHF repeater.
+    A10(crate::warthog::Face),
+    /// An F-15E face drawn live (the engine monitor display).
+    StrikeEagle(crate::strike_eagle::Face),
+    /// A window of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
+    Ifei(crate::ifei::Face),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -385,6 +412,14 @@ pub enum Dial {
     /// the exhaust gas temperature (degrees C) and the fuel flow (lb/h).
     EngEgt(u8),
     EngFlow(u8),
+    /// The A-10C's engine monitoring instruments besides the core speed (`EngRpm`), the
+    /// interstage turbine temperature (`EngTbt`) and the fuel flow (`EngFlow`): each engine's
+    /// fan speed (%) and oil pressure (psi), the APU's speed (%) and exhaust gas temperature
+    /// (degrees C).
+    EngFan(u8),
+    EngOil(u8),
+    ApuRpm,
+    ApuEgt,
     /// The F-4E pilot's standby attitude indicator: a small ball (pitch, roll in degrees).
     StbyAttitude,
     /// The attitude indicator and the horizontal situation indicator where they are 3D
@@ -392,6 +427,11 @@ pub enum Dial {
     /// aircraft's pitch and heading (degrees).
     Adi,
     Hsi,
+    /// The F-15E's hydraulic pressure indicators (psi): the utility system's (0) and the power
+    /// control systems' (1 PC1 on the left engine, 2 PC2 on the right one).
+    Hydraulic(u8),
+    /// The F-15E's cabin pressure altimeter: the cabin's pressure altitude (feet).
+    CabinAlt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -434,6 +474,8 @@ pub struct PanelLayout {
     pub a6: Option<A6Screens>,
     /// The F-14's displays (`f14_layout`).
     pub f14: Option<F14Screens>,
+    /// The F-35C's panoramic cockpit display (`crate::f35`).
+    pub pcd: Option<PxRect>,
 }
 
 /// The F-14's displays: the pilot's vertical display indicator (VDI, a square tube) and his
@@ -586,10 +628,18 @@ impl PanelStyle {
         matches!(self, PanelStyle::F4e | PanelStyle::F4eWso)
     }
 
-    /// The pod's picture on its screens is black and white (the F-14's LANTIRN, the F-4E's
-    /// Pave Spike's television camera).
+    /// The pod's picture on its screens is black and white (the F-14's and the F-15E's
+    /// LANTIRN, the F-4E's Pave Spike's television camera).
     pub fn mono_pod(self) -> bool {
-        matches!(self, PanelStyle::F14 | PanelStyle::F14Rio | PanelStyle::F4e | PanelStyle::F4eWso)
+        matches!(
+            self,
+            PanelStyle::F14
+                | PanelStyle::F14Rio
+                | PanelStyle::F4e
+                | PanelStyle::F4eWso
+                | PanelStyle::F15e
+                | PanelStyle::F15eWso
+        )
     }
 
     /// The cockpit's MFDs: 3 with a third (`MfdSide::Third`), 4 with a fourth too
@@ -602,13 +652,16 @@ impl PanelStyle {
             | PanelStyle::Oh58
             | PanelStyle::Oh58Cpg
             | PanelStyle::Mh60r
-            | PanelStyle::Fa18e
-            | PanelStyle::TornadoWso => 4,
+            | PanelStyle::TornadoWso
+            | PanelStyle::F15eWso
+            | PanelStyle::F35c => 4,
             PanelStyle::Modern
             | PanelStyle::Ah64Cpg
+            | PanelStyle::Fa18e
             | PanelStyle::Ea18gEwo
             | PanelStyle::F111
-            | PanelStyle::F111Wso => 3,
+            | PanelStyle::F111Wso
+            | PanelStyle::F15e => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
             // The A-6 and the F-14 have none.
@@ -650,6 +703,9 @@ impl PanelLayout {
             PanelStyle::F111Wso => Self::f111_wso(),
             PanelStyle::F4e => Self::f4e(),
             PanelStyle::F4eWso => Self::f4e_wso(),
+            PanelStyle::F15e => Self::f15e(),
+            PanelStyle::F15eWso => Self::f15e_wso(),
+            PanelStyle::F35c => Self::f35c(),
         }
     }
 
@@ -666,6 +722,9 @@ impl PanelLayout {
         }
         if self.style == PanelStyle::Modern {
             return modern_osbs(unit);
+        }
+        if self.style == PanelStyle::F15e {
+            return super::f15e_layout::f15e_osbs(s);
         }
         (0..OSB_COUNT)
             .map(|slot| {
@@ -857,6 +916,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1066,6 +1126,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1247,6 +1308,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1327,6 +1389,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1407,6 +1470,7 @@ impl PanelLayout {
             rmpd: Some(rect(-685.0, -95.0, 130.0, 182.0)),
             a6: None,
             f14: None,
+            pcd: None,
             // Centred over the engine gauges (x -370..-278), its top level with the attitude
             // indicator's and the warning lights', 8 mm above them as they are apart.
             rwr: Some(rect(-360.0, -125.0, 72.0, 72.0)),
@@ -1733,6 +1797,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -1846,40 +1911,50 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
     /// The A-10C's panel (millimetres, x right and y down, life size, the origin at the attitude
-    /// indicator's centre; `tools/models/build_cockpit_a10.py`), after the A-10C's front panel:
-    /// - The up-front controller under the HUD (y < -170, on the HUD's body above the glare
+    /// indicator's centre; `tools/models/build_cockpit_a10.py`), after the A-10C's front dash
+    /// (the DCS A-10C II manual's figures 73, 87, 93, 101 and the Air Force museum's cockpit):
+    /// - The up-front controller under the HUD (y < -205, on the HUD's body above the glare
     ///   shield): the keypad left (T-ILS, STPT, TIME and MARK work), the data entry display in
     ///   the middle with DCLT, NVG, MENU and COM1 (volume) under it, the master caution and the
     ///   HUD mode lamps (NAV, A-A, A-G) right among the function keys (modelled blank).
-    /// - Along the top of the centre column under the glare shield: the engine and APU fire
+    /// - Under the glare shield: the left engine's, the APU's and the right engine's fire
     ///   handles' lights.
-    /// - The centre column (|x| <= 165): the large attitude indicator with the HSI under it;
-    ///   over it the countermeasures panel (release caps, counts, released lights; the jammers);
-    ///   left of it the RWR scope over the airspeed indicator (the threat lights over the scope),
-    ///   the clock and the AOA tape under them; right of it the vertical velocity tape over the
-    ///   altimeter (the engine and flight control lights over them).
-    /// - The wings (165 < |x| <= 395): the two MFDs, 160 mm screens.
-    /// - The lower panel, wider (|x| <= 420, y > 60): left the gear lights over the flap, brake
-    ///   and autopilot caps, the downlock override and the gear handle (modelled), the armament
-    ///   switches (modelled); right the engine instruments (FTIT, RPM, oil, nozzle), the caution
-    ///   lights and the fuel quantity. The target buttons (modelled) under the HSI.
+    /// - The centre stack (|x| <= 75): the countermeasures set control (the jammer and missile
+    ///   warning windows with their buttons, the chaff and flare window, the RWR's PRI, SEP and
+    ///   UNK buttons), the large attitude indicator, the HSI, under it the navigation mode
+    ///   select panel's place (the target buttons, modelled) and the game's own caps and lights
+    ///   (chaff, flare, decoy, IR jammer; the jammer, emission and caution lights).
+    /// - Left of it (|x| 80..165): the gun ready and nose wheel steering lights, the RWR scope,
+    ///   the airspeed indicator; right of it the marker and canopy lights, the vertical velocity
+    ///   indicator and the altimeter.
+    /// - The wings (172 < |x| <= 395): the two MFCDs, 150 mm screens.
+    /// - The lower panel, wider (|x| <= 400, y > 60): left the landing gear and flap panel (the
+    ///   gear lights, the flap, brake and autopilot caps, the downlock override; the handle
+    ///   modelled), the armament HUD control panel (modelled), the standby attitude indicator
+    ///   and the UHF repeater over the digital clock and the AOA indicator; right the engine
+    ///   monitoring instruments (twelve: each engine's ITT and fan speed, core speed and fuel
+    ///   flow, oil pressure; the APU's speed and EGT) and the fuel quantity indicator.
     pub fn a10() -> Self {
+        use crate::warthog::{ClockKey, Face as W};
         use Effect as E;
         use LampId::*;
         let mut items = Vec::new();
         let mut put = |elem: Elem, rect: PxRect, cap: Option<Effect>, round: bool| {
             items.push(Placed { elem, rect, cap, round })
         };
-        // Black on grey keys; unlit legends of the lights the game doesn't drive (red, amber,
-        // green).
+        // Black on grey keys, white on black legends; unlit legends of the lights the game
+        // doesn't drive (red, amber, green).
         const KEY: (u8, u8) = (5, 14);
+        const LEGEND: (u8, u8) = (15, 5);
         const WARN: (u8, u8) = (54, 55);
         const CAUTION: (u8, u8) = (16, 43);
         const ADVISORY: (u8, u8) = (45, 44);
+        let legend = |label| Elem::Label(label, LEGEND.0, LEGEND.1);
         // Up-front controller: the keypad (as the F-16's), the keys under the data entry
         // display, the master caution and the HUD modes right (the function keys round them are
         // modelled blank).
@@ -1900,7 +1975,7 @@ impl PanelLayout {
         for (k, (label, cap)) in KEYS.into_iter().enumerate() {
             put(
                 Elem::Label(label, KEY.0, KEY.1),
-                rect(-126.0 + 18.0 * (k % 3) as f32, -256.0 + 15.0 * (k / 3) as f32, 16.0, 13.0),
+                rect(-126.0 + 18.0 * (k % 3) as f32, -306.0 + 15.0 * (k / 3) as f32, 16.0, 13.0),
                 cap,
                 false,
             );
@@ -1916,7 +1991,7 @@ impl PanelLayout {
         {
             put(
                 Elem::Label(label, KEY.0, KEY.1),
-                rect(-68.0 + 22.0 * k as f32, -211.0, 20.0, 13.0),
+                rect(-68.0 + 22.0 * k as f32, -261.0, 20.0, 13.0),
                 Some(cap),
                 false,
             );
@@ -1931,92 +2006,75 @@ impl PanelLayout {
         .into_iter()
         .enumerate()
         {
-            let r = rect(24.0 + 34.0 * (k % 2) as f32, -256.0 + 15.0 * (k / 2) as f32, 30.0, 13.0);
+            let r = rect(24.0 + 34.0 * (k % 2) as f32, -306.0 + 15.0 * (k / 2) as f32, 30.0, 13.0);
             put(elem, r, cap, false);
         }
-        // The fire handles' lights across the top of the centre column (both engines' light
-        // with an engine fire).
-        put(Elem::Lamp(Fire, Some("FIRE\nL ENG")), rect(-150.0, -158.0, 76.0, 13.0), None, false);
-        put(Elem::Label("FIRE\nAPU", WARN.0, WARN.1), rect(-38.0, -158.0, 76.0, 13.0), None, false);
-        put(Elem::Lamp(Fire, Some("FIRE\nR ENG")), rect(74.0, -158.0, 76.0, 13.0), None, false);
-        // Threat lights over the RWR scope; engine and flight control lights over the vertical
-        // velocity tape.
-        for (k, elem) in [
-            Elem::Lamp(Rad, Some("LAUNCH")),
-            Elem::Lamp(Trak, Some("TRACK")),
-            Elem::Lamp(Ir, Some("IR")),
-            Elem::Lamp(Stall, None),
-            Elem::Lamp(Eng, Some("ENGINE")),
-            Elem::Lamp(Fc, Some("FLT\nCTL")),
-            Elem::Label("GUN\nREADY", ADVISORY.0, ADVISORY.1),
-            Elem::Label("NWS", ADVISORY.0, ADVISORY.1),
+        // The fire handles' lights under the glare shield (both engines' light with an engine
+        // fire): the left engine's over the RWR, the APU's over the CMSC, the right engine's
+        // over the vertical velocity indicator.
+        put(Elem::Lamp(Fire, Some("FIRE\nL ENG")), rect(-163.0, -198.0, 82.0, 13.0), None, false);
+        put(Elem::Label("FIRE\nAPU", WARN.0, WARN.1), rect(-41.0, -198.0, 82.0, 13.0), None, false);
+        put(Elem::Lamp(Fire, Some("FIRE\nR ENG")), rect(81.0, -198.0, 82.0, 13.0), None, false);
+        // The gun ready and nose wheel steering lights over the RWR scope, the marker beacon
+        // and canopy lights over the vertical velocity indicator.
+        for (k, (label, (fg, bg))) in [
+            ("GUN\nREADY", ADVISORY),
+            ("NWS", ADVISORY),
+            ("MARKER\nBEACON", ADVISORY),
+            ("CANOPY", CAUTION),
         ]
         .into_iter()
         .enumerate()
         {
-            let (side, i) = (k / 4, k % 4);
-            let y = -138.0 + 13.0 * (i / 2) as f32;
-            let r = match side {
-                // Narrower over the RWR scope, room for its keys beside them.
-                0 => rect(-158.0 + 28.0 * (i % 2) as f32, y, 26.0, 11.0),
-                _ => rect(82.0 + 40.0 * (i % 2) as f32, y, 36.0, 11.0),
-            };
-            put(elem, r, None, false);
+            let x = [-163.0, -121.0, 81.0, 123.0][k];
+            put(Elem::Label(label, fg, bg), rect(x, -137.0, 40.0, 12.0), None, false);
         }
-        // The RWR's priority mode and target separate keys, as the F-16's: a third column of the
-        // threat lights over the scope (no room beside it between the MFD and the scope's case).
-        for (k, (id, action)) in
-            [(RwrPri, Action::RwrPriority), (RwrSep, Action::RwrSeparate)].into_iter().enumerate()
-        {
-            let r = rect(-102.0, -138.0 + 13.0 * k as f32, 26.0, 11.0);
-            put(Elem::Lamp(id, None), r, Some(E::Action(action)), false);
-        }
-        // Countermeasures over the attitude indicator: release caps, counts and released lights
-        // left, the jammers and their lights right.
-        for (k, (label, action, led, act)) in [
-            ("CHAFF", Action::Chaff, LedId::Chaff, ChaffAct),
-            ("FLARE", Action::Flare, LedId::Flares, FlareAct),
-            ("DECOY", Action::Decoy, LedId::Decoys, DecoyAct),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = -138.0 + 16.0 * k as f32;
-            put(
-                Elem::Label(label, 47, 38),
-                rect(-66.0, y, 28.0, 13.0),
-                Some(E::Action(action)),
-                false,
-            );
-            put(Elem::Led(led), rect(-35.0, y, 22.0, 13.0), None, false);
-            put(Elem::Lamp(act, None), rect(-10.0, y, 14.0, 13.0), None, false);
-        }
+        // The countermeasures set control over the attitude indicator: the jammer's window with
+        // its button (the jammer on and off) over the missile warning system's, the chaff and
+        // flare window right over the RWR's priority, separate and unknown buttons.
+        put(legend("JMR"), rect(-45.0, -158.0, 34.0, 6.0), None, false);
         put(
-            Elem::Lamp(Ecm, None),
-            rect(10.0, -138.0, 28.0, 13.0),
+            Elem::Arrow(Arrow::Right, KEY.0, KEY.1),
+            rect(-71.0, -150.0, 11.0, 11.0),
             Some(E::Action(Action::Ecm)),
             false,
         );
-        put(
-            Elem::Lamp(Irj, None),
-            rect(10.0, -122.0, 28.0, 13.0),
-            Some(E::Action(Action::IrJammer)),
-            false,
-        );
-        put(Elem::Lamp(Jam, None), rect(42.0, -138.0, 24.0, 13.0), None, false);
-        put(Elem::Lamp(Av, None), rect(42.0, -122.0, 24.0, 13.0), None, false);
-        put(Elem::Lamp(EmvWarn, Some("EMV")), rect(10.0, -106.0, 40.0, 13.0), None, false);
-        // Flight instruments round the attitude indicator: airspeed left, altimeter right, the
-        // vertical velocity tape over the altimeter; the clock and the AOA tape under the
-        // airspeed.
-        put(Elem::Dial(Dial::Airspeed), rect(-142.0, -20.0, 56.0, 56.0), None, true);
-        put(Elem::Dial(Dial::Altimeter), rect(86.0, -20.0, 56.0, 56.0), None, true);
-        put(Elem::Dial(Dial::Vvi), rect(106.0, -104.0, 22.0, 64.0), None, false);
-        put(Elem::Dial(Dial::Clock), rect(-148.0, 62.0, 42.0, 42.0), None, true);
-        put(Elem::Dial(Dial::Aoa), rect(-92.0, 58.0, 18.0, 56.0), None, false);
-        // Lower left: the gear lights over the flap, brake and autopilot caps, the downlock
-        // override right of them.
-        put(Elem::GearLights, rect(-412.0, 70.0, 40.0, 32.0), None, false);
+        put(Elem::A10(W::Jmr), rect(-57.0, -151.0, 60.0, 13.0), None, false);
+        put(legend("MWS"), rect(-45.0, -137.0, 34.0, 6.0), None, false);
+        put(Elem::Arrow(Arrow::Right, KEY.0, KEY.1), rect(-71.0, -129.0, 11.0, 11.0), None, false);
+        put(Elem::A10(W::Mws), rect(-57.0, -130.0, 60.0, 13.0), None, false);
+        put(legend("CHAFF - FLARE"), rect(6.0, -158.0, 64.0, 6.0), None, false);
+        put(Elem::A10(W::ChaffFlare), rect(6.0, -151.0, 64.0, 13.0), None, false);
+        put(legend("RWR"), rect(22.0, -137.0, 32.0, 6.0), None, false);
+        for (k, (id, label, action)) in
+            [(RwrPri, "PRI", Action::RwrPriority), (RwrSep, "SEP", Action::RwrSeparate)]
+                .into_iter()
+                .enumerate()
+        {
+            let r = rect(8.0 + 22.0 * k as f32, -129.0, 19.0, 12.0);
+            put(Elem::Lamp(id, Some(label)), r, Some(E::Action(action)), false);
+        }
+        put(Elem::Label("UNK", 47, 44), rect(52.0, -129.0, 19.0, 12.0), None, false);
+        // Flight instruments: the RWR scope (the layout's `rwr`) over the airspeed indicator
+        // left of the attitude indicator, the vertical velocity indicator over the altimeter
+        // right of it (3 inch instruments).
+        put(Elem::Dial(Dial::Airspeed), rect(-158.5, -28.5, 73.0, 73.0), None, true);
+        put(Elem::Dial(Dial::Climb), rect(85.5, -114.5, 73.0, 73.0), None, true);
+        put(Elem::Dial(Dial::Altimeter), rect(85.5, -28.5, 73.0, 73.0), None, true);
+        // Under the left MFCD: the standby attitude indicator and the UHF repeater over the
+        // digital clock (its SEL and CTRL buttons under the display) and the AOA indicator.
+        put(Elem::Dial(Dial::StbyAttitude), rect(-208.0, 74.0, 52.0, 52.0), None, true);
+        put(Elem::A10(W::Uhf), rect(-137.0, 92.0, 44.0, 12.0), None, false);
+        put(legend("UHF"), rect(-125.0, 107.0, 20.0, 6.0), None, false);
+        put(Elem::A10(W::Clock), rect(-205.0, 136.0, 46.0, 46.0), None, true);
+        for (k, key) in [ClockKey::Sel, ClockKey::Ctrl].into_iter().enumerate() {
+            let r = rect(-209.0 + 36.0 * k as f32, 186.0, 18.0, 8.0);
+            put(Elem::Label(key.label(), LEGEND.0, LEGEND.1), r, Some(E::A10Clock(key)), false);
+        }
+        put(Elem::Dial(Dial::AoaUnits), rect(-142.0, 139.0, 54.0, 54.0), None, true);
+        // The landing gear and flap panel: the gear lights over the flap, brake and autopilot
+        // caps, the downlock override right of them (the handle modelled under it).
+        put(Elem::GearLights, rect(-394.0, 112.0, 36.0, 30.0), None, false);
         for (k, (id, action)) in
             [(Flaps, Action::Flaps), (Brake, Action::Brakes), (Auto, Action::Autopilot)]
                 .into_iter()
@@ -2024,63 +2082,98 @@ impl PanelLayout {
         {
             put(
                 Elem::Lamp(id, None),
-                rect(-412.0, 112.0 + 18.0 * k as f32, 38.0, 14.0),
+                rect(-394.0, 150.0 + 17.0 * k as f32, 36.0, 14.0),
                 Some(E::Action(action)),
                 false,
             );
         }
-        put(Elem::Hazard, rect(-364.0, 136.0, 32.0, 20.0), None, false);
-        // Lower right: the engine instruments, the caution lights, the fuel quantity.
-        for (k, dial) in [Dial::Ftit, Dial::Rpm, Dial::Oil, Dial::Nozzle].into_iter().enumerate() {
-            let (col, row) = ((k % 2) as f32, (k / 2) as f32);
-            put(
-                Elem::Dial(dial),
-                rect(82.0 + 52.0 * col, 64.0 + 52.0 * row, 42.0, 42.0),
-                None,
-                true,
-            );
-        }
-        for (k, elem) in [
-            Elem::Lamp(Fuel, None),
-            Elem::Lamp(LowFuel, Some("LOW\nFUEL")),
-            Elem::Label("ELEC\nGEN", CAUTION.0, CAUTION.1),
-            Elem::Label("HYD\nPRESS", CAUTION.0, CAUTION.1),
-            Elem::Label("OIL\nPRESS", CAUTION.0, CAUTION.1),
-            Elem::Label("ANTI\nSKID", CAUTION.0, CAUTION.1),
-            Elem::Label("CANOPY", CAUTION.0, CAUTION.1),
-            Elem::Label("SEAT NOT\nARMED", CAUTION.0, CAUTION.1),
-            Elem::Lamp(Blank, None),
+        put(Elem::Hazard, rect(-353.0, 120.0, 30.0, 20.0), None, false);
+        // The engine monitoring instruments under the altimeter and the right MFCD (2 inch
+        // instruments, three rows of four): the engines' interstage turbine temperatures and
+        // fan speeds, core speeds and fuel flows, oil pressures and the APU's speed and EGT.
+        for (k, dial) in [
+            Dial::EngTbt(0),
+            Dial::EngTbt(1),
+            Dial::EngFan(0),
+            Dial::EngFan(1),
+            Dial::EngRpm(0),
+            Dial::EngRpm(1),
+            Dial::EngFlow(0),
+            Dial::EngFlow(1),
+            Dial::EngOil(0),
+            Dial::EngOil(1),
+            Dial::ApuRpm,
+            Dial::ApuEgt,
         ]
         .into_iter()
         .enumerate()
         {
+            let (col, row) = ((k % 4) as f32, (k / 4) as f32);
             put(
-                elem,
-                rect(196.0 + 40.0 * (k % 3) as f32, 70.0 + 17.0 * (k / 3) as f32, 36.0, 14.0),
+                Elem::Dial(dial),
+                rect(80.5 + 55.0 * col, 56.5 + 55.0 * row, 47.0, 47.0),
                 None,
-                false,
+                true,
             );
         }
-        put(Elem::Dial(Dial::Fuel), rect(340.0, 98.0, 50.0, 50.0), None, true);
+        // The fuel quantity indicator right of them.
+        put(Elem::Dial(Dial::Fuel), rect(312.0, 87.0, 66.0, 66.0), None, true);
+        // Down the centre stack under the navigation mode select panel's target buttons: the
+        // game's countermeasure caps (chaff, flare, decoy, IR jammer), the decoys left and the
+        // lights (jammer, avionics; fuel, low fuel, engine, flight controls; stall, emission).
+        for (k, (label, action)) in
+            [("CHAFF", Action::Chaff), ("FLARE", Action::Flare), ("DECOY", Action::Decoy)]
+                .into_iter()
+                .enumerate()
+        {
+            let r = rect(-74.0 + 37.0 * k as f32, 248.0, 35.0, 13.0);
+            put(Elem::Label(label, 47, 38), r, Some(E::Action(action)), false);
+        }
+        put(
+            Elem::Lamp(Irj, None),
+            rect(37.0, 248.0, 35.0, 13.0),
+            Some(E::Action(Action::IrJammer)),
+            false,
+        );
+        put(Elem::Led(LedId::Decoys), rect(-74.0, 264.0, 35.0, 13.0), None, false);
+        for (k, elem) in [
+            Elem::Lamp(DecoyAct, None),
+            Elem::Lamp(Jam, None),
+            Elem::Lamp(Av, None),
+            Elem::Lamp(Fuel, None),
+            Elem::Lamp(LowFuel, Some("LOW\nFUEL")),
+            Elem::Lamp(Eng, Some("ENGINE")),
+            Elem::Lamp(Fc, Some("FLT\nCTL")),
+            Elem::Lamp(Stall, None),
+            Elem::Lamp(EmvWarn, Some("EMV")),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let i = k + 1;
+            let r = rect(-74.0 + 37.0 * (i % 4) as f32, 264.0 + 16.0 * (i / 4) as f32, 35.0, 13.0);
+            put(elem, r, None, false);
+        }
 
-        // The HIRES canvas' shape, 160 mm wide (larger than the F-16's).
-        let (w, h) = (160.0, 160.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
+        // The MFCDs' screens: the HIRES canvas' shape, 150 mm wide.
+        let (w, h) = (150.0, 150.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
         Self {
             style: PanelStyle::A10,
             items,
-            adi: rect(-58.0, -58.0, 116.0, 116.0),
+            adi: rect(-68.0, -68.0, 136.0, 136.0),
             mfds: vec![
-                MfdUnit { side: MfdSide::Left, screen: rect(-352.0, -100.0, w, h), osbs: true },
-                MfdUnit { side: MfdSide::Right, screen: rect(192.0, -100.0, w, h), osbs: true },
+                MfdUnit { side: MfdSide::Left, screen: rect(-347.0, -88.5, w, h), osbs: true },
+                MfdUnit { side: MfdSide::Right, screen: rect(197.0, -88.5, w, h), osbs: true },
             ],
-            rwr: Some(rect(-150.0, -106.0, 66.0, 66.0)),
-            hsi: Some(rect(-56.0, 72.0, 112.0, 112.0)),
+            rwr: Some(rect(-157.0, -113.0, 70.0, 70.0)),
+            hsi: Some(rect(-56.5, 98.5, 113.0, 113.0)),
             tfr: None,
-            ded: Some(rect(-68.0, -256.0, 86.0, 86.0 * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
+            ded: Some(rect(-68.0, -306.0, 86.0, 86.0 * DED_CANVAS.1 as f32 / DED_CANVAS.0 as f32)),
             lmpd: None,
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2326,6 +2419,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2513,6 +2607,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2527,7 +2622,8 @@ impl PanelLayout {
     ///   TIME, ORD, EMCON).
     /// - The left and right DDIs (the left and right MFDs) high either side of it; the large
     ///   centre display (the third MFD, the HSI at first) under it, between the knees, and the
-    ///   engine and fuel display (the fourth MFD, the engines) lower left of that.
+    ///   integrated fuel/engine indicator (`ifei`: the engine window, its keys, the fuel and
+    ///   time windows) lower left of that.
     /// - Outboard of the left DDI: the fire light and the master caution, the stall and lock
     ///   lights, the master mode keys (A/A, A/G, NAV), the master arm on its stripes. Outboard
     ///   of the right DDI: the RWR scope with its keys, the warning and caution lights.
@@ -2683,11 +2779,31 @@ impl PanelLayout {
             None,
             false,
         );
+        // Lower left of the centre display: the integrated fuel/engine indicator, its engine
+        // window, the column of keys (the bingo arrows and ET wired), the fuel window over the
+        // time window.
+        put(Elem::Ifei(crate::ifei::Face::Engine), rect(-272.0, 38.0, 76.0, 80.0), None, false);
+        for (k, (elem, key)) in [
+            (Elem::Label("MODE", 15, 5), None),
+            (Elem::Label("QTY", 15, 5), None),
+            (Elem::Arrow(Arrow::Up, 15, 5), Some(crate::ifei::Key::Up)),
+            (Elem::Arrow(Arrow::Down, 15, 5), Some(crate::ifei::Key::Down)),
+            (Elem::Label("ZONE", 15, 5), None),
+            (Elem::Label("ET", 15, 5), Some(crate::ifei::Key::Et)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = rect(-190.0, 38.5 + 13.8 * k as f32, 22.0, 11.0);
+            put(elem, r, key.map(E::Ifei), false);
+        }
+        put(Elem::Ifei(crate::ifei::Face::Fuel), rect(-162.0, 38.0, 52.0, 46.0), None, false);
+        put(Elem::Ifei(crate::ifei::Face::Time), rect(-162.0, 90.0, 52.0, 28.0), None, false);
 
         // The HIRES canvas' shape: the DDIs 140 mm wide high either side of the controller,
-        // the centre display 170 under it, the engine and fuel display 110 lower left of that.
+        // the centre display 170 under it.
         let hires = crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32;
-        let (dw, cw, ew) = (140.0, 170.0, 110.0);
+        let (dw, cw) = (140.0, 170.0);
         let unit = |side, screen| MfdUnit { side, screen, osbs: true };
         Self {
             style: PanelStyle::Fa18e,
@@ -2697,7 +2813,6 @@ impl PanelLayout {
                 unit(MfdSide::Left, rect(-118.0 - dw, -150.0, dw, dw * hires)),
                 unit(MfdSide::Right, rect(118.0, -150.0, dw, dw * hires)),
                 unit(MfdSide::Third, rect(-cw / 2.0, 22.0, cw, cw * hires)),
-                unit(MfdSide::Fourth, rect(-124.0 - ew, 34.0, ew, ew * hires)),
             ],
             rwr: Some(rwr),
             hsi: None,
@@ -2707,6 +2822,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -2808,6 +2924,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3013,6 +3130,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3204,6 +3322,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3343,6 +3462,7 @@ impl PanelLayout {
             rmpd: Some(rect(278.0, -44.0, 100.0, 140.0)),
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3486,6 +3606,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -3859,6 +3980,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 }
@@ -3881,8 +4003,15 @@ pub const DED4_CANVAS: (usize, usize) =
 
 /// The data entry display's canvas in a panel style.
 pub fn ded_canvas(style: PanelStyle) -> (usize, usize) {
-    if style == PanelStyle::Modern { DED4_CANVAS } else { DED_CANVAS }
+    match style {
+        PanelStyle::Modern => DED4_CANVAS,
+        PanelStyle::F15e | PanelStyle::F15eWso => UFC_CANVAS,
+        _ => DED_CANVAS,
+    }
 }
+
+/// The F-15E's up-front control's display (`strike_eagle::ufc`): six lines.
+pub const UFC_CANVAS: (usize, usize) = (360, 264);
 
 #[cfg(test)]
 mod tests {
@@ -3910,7 +4039,7 @@ mod tests {
         }
     }
 
-    fn all() -> [PanelLayout; 28] {
+    fn all() -> [PanelLayout; 29] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -3940,6 +4069,7 @@ mod tests {
             PanelLayout::f111_wso(),
             PanelLayout::f4e(),
             PanelLayout::f4e_wso(),
+            PanelLayout::f15e(),
         ]
     }
 

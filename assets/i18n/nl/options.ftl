@@ -11,10 +11,6 @@ options-footer = Bewaard voor de volgende vluchten; de realisme-instellingen kie
 
 options-section-language = Taal
 options-section-classic-modern = Klassiek / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: displays met hoge resolutie en bezelknoppen
-        Klassiek: de indeling van het instrumentenpaneel uit het DOS-tijdperk en 77x60-displays (F-117A)
 options-hud = HUD
     .facts =
         Modern: groene HUD met hoge resolutie in F-16-stijl, met NAV-, AA- en AG-modi

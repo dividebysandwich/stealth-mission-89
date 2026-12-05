@@ -102,6 +102,21 @@ pub enum Format {
     /// The Tornado's terrain page: the terrain following radar's picture of what lies ahead
     /// over the route's vertical profile (`crate::tf_page`).
     Tf,
+    /// The F-15E's attitude director indicator page (`strike_eagle::pages`).
+    Adi,
+    /// The F-15E's HUD repeater: the HUD's symbols on a display (drawn with the HUD's frame,
+    /// `cockpit3d::displays`).
+    Hud,
+    /// The F-15E's tactical electronic warfare system: the radar warning receiver's picture
+    /// with the countermeasures left (the F-35C's TWD portal, its threat warning display).
+    Tews,
+    /// The F-35C's portals (`f35::pages`): the fuel system, the integrated caution, advisory
+    /// and warning list (ICAWS), the flight control surfaces, the radios and navigation aids
+    /// (communication, navigation and identification).
+    Fuel,
+    Icaws,
+    Fcs,
+    Cni,
 }
 
 /// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
@@ -160,7 +175,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 15] = [
+pub const ALL_FORMATS: [Format; 22] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -176,6 +191,13 @@ pub const ALL_FORMATS: [Format; 15] = [
     Format::Slam,
     Format::Jam,
     Format::Tf,
+    Format::Adi,
+    Format::Hud,
+    Format::Tews,
+    Format::Fuel,
+    Format::Icaws,
+    Format::Fcs,
+    Format::Cni,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -211,6 +233,28 @@ impl Format {
             Format::Slam => "SLAM",
             Format::Jam => "JAM",
             Format::Tf => "TF",
+            Format::Adi => "ADI",
+            Format::Hud => "HUD",
+            Format::Tews => "TEWS",
+            Format::Fuel => "FUEL",
+            Format::Icaws => "ICAWS",
+            Format::Fcs => "FCS",
+            Format::Cni => "CNI",
+        }
+    }
+
+    /// The F-35C's name of the format on its portals: the tactical situation display, the
+    /// synthetic aperture radar (the ground map), the targeting system's infrared picture, the
+    /// electronic flight instruments (the attitude page), the threat warning display.
+    pub fn f35_label(self) -> &'static str {
+        match self {
+            Format::Hsd => "TSD",
+            Format::Gm => "SAR",
+            Format::Tgp => "TFLIR",
+            Format::Adi => "EFI",
+            Format::Tews => "TWD",
+            Format::Sms => "SMS",
+            f => f.label(),
         }
     }
 
@@ -241,7 +285,14 @@ impl Format {
             | Format::Mad
             | Format::Slam
             | Format::Jam
-            | Format::Tf => Action::Maps,
+            | Format::Tf
+            | Format::Adi
+            | Format::Hud
+            | Format::Tews
+            | Format::Fuel
+            | Format::Icaws
+            | Format::Fcs
+            | Format::Cni => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -293,7 +344,24 @@ static FCR_EL_LABELS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::ne
 });
 
 /// The antenna elevation's readout for `el` degrees.
-fn fcr_el_label(el: f32) -> &'static str {
+/// The A-A radar's scan width, bars and range legends (the F-15E's pages' buttons).
+pub(crate) fn fcr_az_label(av: &AvionicsState) -> &'static str {
+    FCR_AZ_LABELS[av.fcr_az.min(FCR_AZ_LABELS.len() - 1)]
+}
+pub(crate) fn fcr_bars_label(av: &AvionicsState) -> &'static str {
+    FCR_BAR_LABELS[av.fcr_bars.min(FCR_BAR_LABELS.len() - 1)]
+}
+pub(crate) fn fcr_range_label(av: &AvionicsState) -> &'static str {
+    FCR_RANGE_LABELS[av.fcr_range.min(FCR_RANGE_LABELS.len() - 1)]
+}
+pub(crate) fn gm_range_label(av: &AvionicsState) -> &'static str {
+    GM_RANGE_LABELS[av.gm_range.min(GM_RANGE_LABELS.len() - 1)]
+}
+pub(crate) fn hsd_range_label(av: &AvionicsState) -> &'static str {
+    HSD_RANGE_LABELS[av.hsd_range.min(HSD_RANGE_LABELS.len() - 1)]
+}
+
+pub(crate) fn fcr_el_label(el: f32) -> &'static str {
     let max = FCR_EL_MAX as i32;
     &FCR_EL_LABELS[((el.round() as i32).clamp(-max, max) + max) as usize]
 }
@@ -346,6 +414,11 @@ pub struct AvionicsState {
     pub rows: [Option<[Format; 5]>; 4],
     /// The format menu on an MFD, for the bottom button (0..5) it was opened from.
     pub menu: [Option<u8>; 4],
+    /// The F-15E's MENU 1 programming a display's sequence (PROG): the place (0..3) the next
+    /// page picked takes.
+    pub prog: [Option<u8>; 4],
+    /// The F-15E's pages decluttered (DCL: the TSD's, the A/G radar's, TEWS').
+    pub declutter: bool,
     /// The sensor of interest (a format on one of the MFDs).
     pub soi: Option<Format>,
     pub hsd_range: usize,
@@ -398,6 +471,9 @@ pub struct AvionicsState {
     /// on its ground point).
     pub gm_cursor: Vec2,
     gm_view: Option<HsdView>,
+    /// The page the ground map fills (display pixels; None: an MFD's, `HIRES`): the F-35C's
+    /// portal showing it, set as the panoramic display is split (`f35::gm_page`).
+    pub gm_page: Option<Vec2>,
     /// The A-A radar's range, scan width and bars (indices into `FCR_RANGES_NM`, `FCR_AZ_DEG`,
     /// `FCR_BARS`), antenna elevation (degrees over the horizon) and cursor (display pixels).
     pub fcr_range: usize,
@@ -418,9 +494,11 @@ pub struct AvionicsState {
     pub ripple_spacing: usize,
     /// The CBU-105's burst altitude (index into `BURST_FT`).
     pub burst: usize,
-    /// Format before ILS was switched on (right MFD, or an F-117 side display).
+    /// Right format before ILS was switched on.
     pub before_ils: Option<Format>,
     pub tgp: TgpState,
+    /// Realistic F-117 avionics, absent on every other aircraft.
+    pub f117: Option<crate::f117::IradsState>,
     /// The helmet sight (with a helmet-mounted display): where the pilot looks from the
     /// cockpit (world direction; None in the outside views).
     pub helmet: Option<Vec3>,
@@ -435,37 +513,18 @@ pub enum TgpMode {
     /// At the locked target (else ahead and down, or the camera key's direction).
     #[default]
     Slaved,
-    /// IRADS search: a unit direction in aircraft axes, without a ground or target track.
-    Search(Vec3),
-    /// Ground-stabilized area (Bevy world position). Other pods also use a distant point
-    /// above the horizon while slewing.
+    /// Turned by the slew controls, the aircraft's motion not turning it: the ground point it
+    /// looks at (Bevy world position), or above the horizon a point far out on its line of sight.
     Area(DVec3),
     /// Holding a ground point (Bevy world position).
     Point(DVec3),
     /// Snowplow: fixed ahead of the nose (`SP_EL` down), nothing locked, no ground track.
     Snowplow,
-    /// IRADS preset: straight along the aircraft's nose, following pitch.
-    Horizon,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct TgpState {
     pub mode: TgpMode,
-    /// The F-117's selected IRADS aperture (None on other aircraft / classic avionics).
-    pub sensor: Option<crate::irads::Sensor>,
-    pub sensor_status: crate::irads::Status,
-    /// Stabilization selected for manual slewing, independent of the SP/HRZ preset.
-    pub sensor_slew: crate::irads::SlewMode,
-    sensor_slew_changed: bool,
-    /// Last visible aim point, retained if the airframe masks a moving target.
-    pub sensor_memory: Option<DVec3>,
-    /// Tracking was interrupted: a fixed remembered point, until slewed or reacquired.
-    pub sensor_hold: bool,
-    /// The designation actually covered during the last optical update. A new simulation
-    /// lock must first be covered by DLIR before it can inherit illumination or collection.
-    sensor_target: stealth_sim::LaserDesignation,
-    /// Dedicated IRADS LOCK bezel request, consumed by update_pod.
-    sensor_lock: bool,
     /// Seconds since the last slew in area track.
     idle: f32,
     /// Seconds the current slew has been held.
@@ -488,65 +547,13 @@ pub struct TgpState {
     pub moved: bool,
 }
 
-impl TgpState {
-    /// None preserves other aircraft's implicit laser; IRADS always reports an explicit
-    /// designation or Off. Recheck the controls in case they changed since the optical step.
-    pub(crate) fn lgb_laser(&self) -> Option<stealth_sim::LaserDesignation> {
-        self.sensor.map(|_| self.irads_target(self.sensor_target, self.los_ground))
-    }
-
-    /// SIGINT uses the optical track even with the laser off and no weapon in flight.
-    pub(crate) fn sigint_track(&self) -> Option<stealth_sim::sigint::Track> {
-        use stealth_sim::sigint::Track;
-        self.sensor.map(|sensor| {
-            if sensor != crate::irads::Sensor::Dlir {
-                Track::None
-            } else if self.sensor_status != crate::irads::Status::Clear {
-                Track::Masked
-            } else if self.sensor_hold {
-                Track::Memory
-            } else {
-                match self.irads_target(self.sensor_target, self.los_ground) {
-                    stealth_sim::LaserDesignation::Object(o) => Track::Object(o as u16),
-                    _ => Track::None,
-                }
-            }
-        })
-    }
-
-    fn irads_target(
-        &self,
-        designation: stealth_sim::LaserDesignation,
-        at: Option<DVec3>,
-    ) -> stealth_sim::LaserDesignation {
-        use stealth_sim::LaserDesignation;
-        if self.sensor != Some(crate::irads::Sensor::Dlir)
-            || self.sensor_status != crate::irads::Status::Clear
-            || self.sensor_hold
-            || at.is_none()
-        {
-            return LaserDesignation::Off;
-        }
-        match self.mode {
-            TgpMode::Slaved => designation,
-            TgpMode::Point(_) if self.track.is_some() => match designation {
-                LaserDesignation::Unit(k) if self.track == Some(k as usize) => designation,
-                _ => LaserDesignation::Off,
-            },
-            _ => LaserDesignation::Off,
-        }
-    }
-}
-
 impl TgpMode {
     pub(crate) fn label(self) -> &'static str {
         match self {
             TgpMode::Slaved => "SLV",
-            TgpMode::Search(_) => "SRCH",
             TgpMode::Area(_) => "AREA",
             TgpMode::Point(_) => "PNT",
             TgpMode::Snowplow => "SP",
-            TgpMode::Horizon => "HRZ",
         }
     }
 }
@@ -556,7 +563,7 @@ const POD_RATE: f32 = 0.5;
 /// Seconds without slewing before an area track becomes a point track.
 const POD_SETTLE: f32 = 0.15;
 /// Farthest ground point the pod tracks (m).
-const POD_RANGE: f64 = 40_000.0;
+pub(crate) const POD_RANGE: f64 = 40_000.0;
 /// How far out an area track above the horizon puts its point (m): far enough that flying
 /// does not turn the line of sight.
 const POD_SKY: f64 = 1.0e7;
@@ -629,7 +636,7 @@ const HILLS_STEP: f64 = 5.0;
 const HILLS_STEP_GROWTH: f64 = 0.02;
 
 /// Distance along a line of sight to the ground, at any range; None when it does not meet it.
-fn ground_distance(origin: DVec3, dir: Vec3, ground: &Terrain) -> Option<f64> {
+pub(crate) fn ground_distance(origin: DVec3, dir: Vec3, ground: &Terrain) -> Option<f64> {
     let d = dir.as_dvec3().normalize_or_zero();
     if ground.hills.is_flat() {
         if d.y > -1e-4 {
@@ -669,7 +676,7 @@ fn ground_distance(origin: DVec3, dir: Vec3, ground: &Terrain) -> Option<f64> {
 
 /// The slew's share of the full pod rate per axis, with the ground point `range` (m) away
 /// (None: the pod looks above the horizon, slewing coarsely) and the slew held `held` seconds.
-fn slew_gain(slew: Vec2, range: Option<f64>, held: f32) -> Vec2 {
+pub(crate) fn slew_gain(slew: Vec2, range: Option<f64>, held: f32) -> Vec2 {
     let far =
         range.map_or(0.0, |r| ((r as f32 - SLEW_NEAR) / (SLEW_FAR - SLEW_NEAR)).clamp(0.0, 1.0));
     let expo = 1.0 + (SLEW_EXPO_FAR - 1.0) * far;
@@ -684,8 +691,7 @@ fn slew_gain(slew: Vec2, range: Option<f64>, held: f32) -> Vec2 {
 /// ground it moves the ground point, right and away from the aircraft, at a pace by its range (so
 /// at a shallow angle the line of sight rises and falls finely); above the horizon it turns the
 /// line of sight. `POD_SETTLE` seconds after the slew stops it holds the ground point it looks
-/// at. IRADS uses its selected AREA/SRCH stabilization without automatic target acquisition.
-/// Returns the ground point on its line of sight.
+/// at. Returns the ground point on its line of sight.
 #[allow(clippy::too_many_arguments)]
 pub fn pod_step(
     tgp: &mut TgpState,
@@ -697,43 +703,7 @@ pub fn pod_step(
     looking: Option<Vec3>,
     ground: &Terrain,
 ) -> Option<DVec3> {
-    let mode_changed = std::mem::take(&mut tgp.sensor_slew_changed);
-    if let Some(sensor) = tgp.sensor
-        && ((mode_changed && matches!(tgp.mode, TgpMode::Search(_) | TgpMode::Area(_)))
-            || (tgp.sensor_slew == crate::irads::SlewMode::Area
-                && matches!(tgp.mode, TgpMode::Search(_))))
-    {
-        // Changing stabilization preserves the current sight line. AREA looking at sky
-        // temporarily holds gimbal angles, then captures the ground when it enters view.
-        let dir = pod_direction(tgp, orientation, origin)
-            .or(looking)
-            .unwrap_or(orientation * Vec3::from_array(sensor.boresight()));
-        irads_free(tgp, orientation, origin, dir, ground);
-    }
-    if let Some(sensor) = tgp.sensor
-        && slew.length() > 0.05
-    {
-        // Slew in picture axes, then hold either the ground point (AREA) or gimbal angles
-        // (SRCH). Neither mode automatically acquires an object.
-        let dir = pod_direction(tgp, orientation, origin)
-            .or(looking)
-            .unwrap_or(orientation * Vec3::from_array(sensor.boresight()));
-        let (body, _) = sensor.point((orientation.inverse() * dir).to_array());
-        let dir = orientation * Vec3::from_array(body);
-        let camera = crate::trackcam::irads_rotation(sensor, orientation, dir);
-        let right = camera * Vec3::X;
-        let up = camera * Vec3::Y;
-        let slew = slew_gain(slew, ground_distance(origin, dir, ground), tgp.held);
-        tgp.held += dt;
-        let rate = POD_RATE / crate::mfd::cam_magnification(zoom) * dt;
-        let moved = Quat::from_axis_angle(up, -slew.x * rate)
-            * Quat::from_axis_angle(right, slew.y * rate)
-            * dir;
-        return irads_free(tgp, orientation, origin, moved, ground);
-    }
     let to_world = |az: f32, el: f32| orientation * pod_dir(az, el);
-    let search =
-        orientation * tgp.sensor.map_or(pod_dir(0.0, SP_EL), |s| Vec3::from_array(s.boresight()));
     // An area track's ground point (as it is when on the ground, not rounded through its
     // direction).
     let area_ground = |p: DVec3| {
@@ -746,10 +716,8 @@ pub fn pod_step(
     if slew.length() > 0.05 {
         let dir = match tgp.mode {
             TgpMode::Area(p) | TgpMode::Point(p) => (p - origin).as_vec3(),
-            TgpMode::Search(body) => orientation * body,
-            TgpMode::Slaved => looking.unwrap_or(search),
-            TgpMode::Snowplow => search,
-            TgpMode::Horizon => orientation * Vec3::NEG_Z,
+            TgpMode::Slaved => looking.unwrap_or_else(|| to_world(0.0, SP_EL)),
+            TgpMode::Snowplow => to_world(0.0, SP_EL),
         }
         .normalize_or(orientation * Vec3::NEG_Z);
         let range = ground_distance(origin, dir, ground);
@@ -779,8 +747,7 @@ pub fn pod_step(
             }
         };
         // Within the pod's gimbal limits and range.
-        let body = orientation.inverse() * (moved - origin).as_vec3();
-        let (az, el) = pod_angles(body);
+        let (az, el) = pod_angles(orientation.inverse() * (moved - origin).as_vec3());
         let (caz, cel) =
             (az.clamp(-POD_AZ_LIMIT, POD_AZ_LIMIT), el.clamp(POD_EL_LIMITS.0, POD_EL_LIMITS.1));
         let on_ground = area_ground(moved).is_some_and(|p| p == moved);
@@ -794,9 +761,7 @@ pub fn pod_step(
         tgp.idle = 0.0;
     } else {
         tgp.held = 0.0;
-        if tgp.sensor.is_none()
-            && let TgpMode::Area(p) = tgp.mode
-        {
+        if let TgpMode::Area(p) = tgp.mode {
             tgp.idle += dt;
             if tgp.idle >= POD_SETTLE
                 && let Some(p) = area_ground(p)
@@ -806,11 +771,9 @@ pub fn pod_step(
         }
     }
     match tgp.mode {
-        TgpMode::Search(body) => ground_hit(origin, orientation * body, ground),
         TgpMode::Point(p) => Some(p),
         TgpMode::Area(p) => area_ground(p),
-        TgpMode::Snowplow => ground_hit(origin, search, ground),
-        TgpMode::Horizon => ground_hit(origin, orientation * Vec3::NEG_Z, ground),
+        TgpMode::Snowplow => ground_hit(origin, to_world(0.0, SP_EL), ground),
         TgpMode::Slaved => looking.and_then(|d| ground_hit(origin, d, ground)),
     }
 }
@@ -820,83 +783,9 @@ pub fn pod_step(
 pub fn pod_direction(tgp: &TgpState, orientation: Quat, origin: DVec3) -> Option<Vec3> {
     match tgp.mode {
         TgpMode::Slaved => None,
-        TgpMode::Search(body) => Some(orientation * body),
-        TgpMode::Horizon => Some(orientation * Vec3::NEG_Z),
-        TgpMode::Snowplow => Some(
-            orientation
-                * tgp.sensor.map_or(pod_dir(0.0, SP_EL), |s| Vec3::from_array(s.boresight())),
-        ),
+        TgpMode::Snowplow => Some(orientation * pod_dir(0.0, SP_EL)),
         TgpMode::Area(p) | TgpMode::Point(p) => (p - origin).as_vec3().try_normalize(),
     }
-}
-
-/// A pointing preset temporarily overrides stabilization without changing the selection.
-fn irads_preset(tgp: &mut TgpState, preset: crate::irads::Preset) {
-    use crate::irads::{Preset, Sensor};
-    if preset == Preset::Horizon && tgp.sensor != Some(Sensor::Flir) {
-        return;
-    }
-    *tgp = TgpState {
-        sensor: tgp.sensor,
-        sensor_slew: tgp.sensor_slew,
-        mode: match preset {
-            Preset::Snowplow => TgpMode::Snowplow,
-            Preset::Horizon => TgpMode::Horizon,
-        },
-        clear: preset == Preset::Snowplow,
-        ..default()
-    };
-}
-
-fn irads_sensor(tgp: &mut TgpState, sensor: crate::irads::Sensor) {
-    tgp.sensor = Some(sensor);
-    // HRZ belongs only to FLIR. Use the downward preset on this handoff, rather than
-    // leaving DLIR stuck against its forward stop. Other modes keep their existing aim.
-    if sensor == crate::irads::Sensor::Dlir && tgp.mode == TgpMode::Horizon {
-        tgp.mode = TgpMode::Snowplow;
-    }
-}
-
-/// Hold this line of sight using the selected stabilization, without acquiring a target.
-fn irads_free(
-    tgp: &mut TgpState,
-    orientation: Quat,
-    origin: DVec3,
-    dir: Vec3,
-    ground: &Terrain,
-) -> Option<DVec3> {
-    let sensor = tgp.sensor?;
-    let (body, _) = sensor.point((orientation.inverse() * dir).to_array());
-    let body = Vec3::from_array(body);
-    let at = ground_hit(origin, orientation * body, ground);
-    tgp.mode = match (tgp.sensor_slew, at) {
-        (crate::irads::SlewMode::Area, Some(p)) => TgpMode::Area(p),
-        _ => TgpMode::Search(body),
-    };
-    tgp.track = None;
-    tgp.sensor_memory = None;
-    tgp.sensor_hold = false;
-    tgp.idle = 0.0;
-    at
-}
-
-/// Drop target returns to the selected stabilization at the current optical direction.
-fn irads_drop(
-    tgp: &mut TgpState,
-    orientation: Quat,
-    origin: DVec3,
-    looking: Option<Vec3>,
-    ground: &Terrain,
-) {
-    if matches!(tgp.mode, TgpMode::Snowplow | TgpMode::Horizon) {
-        return;
-    }
-    let dir = tgp
-        .los
-        .or_else(|| pod_direction(tgp, orientation, origin))
-        .or(looking)
-        .unwrap_or(orientation * Vec3::NEG_Z);
-    irads_free(tgp, orientation, origin, dir, ground);
 }
 
 impl Default for AvionicsState {
@@ -908,6 +797,8 @@ impl Default for AvionicsState {
             bare: false,
             rows: [None; 4],
             menu: [None; 4],
+            prog: [None; 4],
+            declutter: false,
             soi: Some(Format::Hsd),
             hsd_range: 2,
             hsd_centred: false,
@@ -936,6 +827,7 @@ impl Default for AvionicsState {
             sar: None,
             gm_cursor: centre - Vec2::Y * 20.0,
             gm_view: None,
+            gm_page: None,
             fcr_range: 2,
             fcr_az: 0,
             fcr_bars: 0,
@@ -949,6 +841,7 @@ impl Default for AvionicsState {
             burst: 2,
             before_ils: None,
             tgp: default(),
+            f117: None,
             helmet: None,
             helmet_body: None,
         }
@@ -971,41 +864,25 @@ const BURST_LABELS: [&str; 6] = ["500FT", "1000FT", "1500FT", "2000FT", "2500FT"
 const MARK_HOLD: f32 = 0.3;
 
 impl AvionicsState {
-    /// The F-117's centre display is permanently assigned to its two infrared sensors.
     pub fn irads(&self) -> bool {
-        self.tgp.sensor.is_some()
+        self.f117.is_some()
     }
 
-    pub fn set_irads(&mut self, enabled: bool) {
-        if enabled == self.irads() {
-            return;
-        }
-        self.tgp = TgpState {
-            sensor: enabled.then_some(crate::irads::Sensor::Flir),
-            mode: if enabled { TgpMode::Snowplow } else { TgpMode::Slaved },
-            ..default()
-        };
+    /// Reset saved page selections when replacing an aircraft-specific display suite.
+    pub(crate) fn reset_pages(&mut self) {
         self.menu = [None; 4];
         self.modes = [None; 3];
+        self.master = None;
         self.before_ils = None;
         self.rows = [None; 4];
-        if enabled {
-            self.formats = [Format::Hsd, Format::Tgp, Format::Sms, Format::Eng];
-            self.sms_ord = false;
-            self.soi = Some(Format::Tgp);
-        }
-        self.fix_soi();
     }
 
-    /// Both camera placement and terrain intersection use the same optical centre.
-    pub fn pod_origin(&self) -> Vec3 {
-        match self.tgp.sensor {
-            Some(sensor) => {
-                let [x, s, z] = sensor.mount();
-                crate::aircraft::f117_point(x, s, z)
-            }
-            None => self.aircraft.spec().pod_origin(),
-        }
+    /// Current sight output for common HUD and map symbology.
+    pub fn sight_ground(&self) -> Option<DVec3> {
+        self.f117.as_ref().map_or(self.tgp.los_ground, |s| s.los_ground)
+    }
+    pub fn sight_direction(&self) -> Option<Vec3> {
+        self.f117.as_ref().map_or(self.tgp.los, |s| s.los)
     }
 
     /// The zoomed window around the SOI's cursor is up.
@@ -1092,14 +969,16 @@ impl AvionicsState {
 
     /// The formats on an MFD's bottom bezel buttons.
     pub fn formats(&self, side: MfdSide) -> [Format; 5] {
-        if self.irads() {
-            return self.rows[index(side)].filter(|row| !row.contains(&Format::Tgp)).unwrap_or([
-                Format::Hsd,
-                Format::Hsi,
-                Format::Map,
-                Format::Sms,
-                Format::Rcs,
-            ]);
+        if let Some(row) = crate::f117::formats(self, self.rows[index(side)]) {
+            return row;
+        }
+        if self.f35() {
+            return self.rows[index(side)].unwrap_or_else(|| crate::f35::pages::row(side));
+        }
+        if self.f15e() {
+            let wso = self.mfds >= 4;
+            return self.rows[index(side)]
+                .unwrap_or_else(|| crate::strike_eagle::mpd::sequence(side, wso));
         }
         self.rows[index(side)].unwrap_or_else(|| {
             let mut row = formats(side, self.radar, self.cargo);
@@ -1142,7 +1021,7 @@ impl AvionicsState {
     /// The formats the format menu offers: all of them, the radar's with the radar only, the
     /// RCS page on the stealth types only, the weapons' pages with those weapons loaded.
     pub fn available(&self) -> impl Iterator<Item = Format> + '_ {
-        ALL_FORMATS.into_iter().filter(|&f| self.offered(f) && !(self.irads() && f == Format::Tgp))
+        ALL_FORMATS.into_iter().filter(|&f| self.offered(f) && crate::f117::assignable(self, f))
     }
 
     /// The aircraft has format `f` and it applies to the stores loaded: the HARM display with
@@ -1177,6 +1056,12 @@ impl AvionicsState {
             && (f != Format::Slam || self.aircraft == crate::aircraft::AircraftKind::FA18E)
             && (f != Format::Jam || self.aircraft == crate::aircraft::AircraftKind::EA18G)
             && (f != Format::Tf || self.aircraft.strike_systems())
+            // The F-15E's pages: its own (ADI, HUD repeater, TEWS), no MAP (the TSD is its
+            // moving map), no HARM or RCS page.
+            && (!self.f15e() || crate::strike_eagle::mpd::has(f))
+            && (!self.f35() || crate::f35::pages::has(f))
+            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews) || self.f15e() || self.f35())
+            && (!matches!(f, Format::Fuel | Format::Icaws | Format::Fcs | Format::Cni) || self.f35())
             // The F-4E's engine instruments are on its panels, not on its radar scopes.
             && (f != Format::Eng || self.aircraft != crate::aircraft::AircraftKind::F4E)
     }
@@ -1186,6 +1071,9 @@ impl AvionicsState {
     /// HSD -> FCR -> GM -> MAP -> HSD; the F-4E's scope A/A -> MAP -> TV); None without
     /// another.
     pub fn next_left_format(&self) -> Option<Format> {
+        if self.f15e() {
+            return self.next_in_sequence(MfdSide::Left);
+        }
         let row = self.formats(MfdSide::Left);
         let now = self.format(MfdSide::Left);
         let at = row.iter().position(|&f| f == now).unwrap_or(row.len() - 1);
@@ -1200,6 +1088,65 @@ impl AvionicsState {
                 && f != now
                 && self.shown(f).is_none_or(|s| s == MfdSide::Left)
         })
+    }
+
+    /// The aircraft is the F-35C: its panoramic display's portals (`f35`).
+    pub fn f35(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::F35C
+    }
+
+    /// The F-35C's portals at the start: each its row's first format.
+    pub fn f35_start(&mut self) {
+        let sides = [MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth];
+        self.rows = [None; 4];
+        for (i, side) in sides.into_iter().enumerate() {
+            self.formats[i] = crate::f35::pages::row(side)[0];
+        }
+        self.menu = [None; 4];
+        self.modes = [None; 3];
+        // SMS: the stores, not the mission orders.
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
+    }
+
+    /// The aircraft is the F-15E: its MPDs' and MPCDs' pages (`strike_eagle::mpd`).
+    pub fn f15e(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::F15E
+    }
+
+    /// The F-15E's castle switch: the next page of a display's sequence (its row's first
+    /// three) after the one it shows.
+    pub fn next_in_sequence(&self, side: MfdSide) -> Option<Format> {
+        let row = self.formats(side);
+        let seq = &row[..3];
+        let at = seq.iter().position(|&f| f == self.format(side)).unwrap_or(seq.len() - 1);
+        (1..=seq.len())
+            .map(|k| seq[(at + k) % seq.len()])
+            .find(|&f| self.offered(f) && f != self.format(side))
+    }
+
+    /// The place PROG fills next on a display's MENU 1 (None: PROG is off).
+    pub fn prog(&self, side: MfdSide) -> Option<u8> {
+        self.prog[index(side)]
+    }
+
+    /// The F-15E's displays at the start (and in the other seat): each its sequence's first
+    /// page, the menus shut.
+    pub fn f15e_start(&mut self) {
+        let wso = self.mfds >= 4;
+        let sides = [MfdSide::Left, MfdSide::Right, MfdSide::Third, MfdSide::Fourth];
+        self.rows = [None; 4];
+        for (i, side) in sides.into_iter().enumerate() {
+            self.formats[i] = crate::strike_eagle::mpd::sequence(side, wso)[0];
+        }
+        self.menu = [None; 4];
+        self.prog = [None; 4];
+        self.modes = [None; 3];
+        // ARMT: the stores (the PACS), not the mission orders.
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
     }
 
     /// The bottom button (0..5) an MFD's format menu was opened from, if it is open.
@@ -1412,8 +1359,12 @@ impl AvionicsState {
         self.menu = [None; 4];
         self.modes = [None; 3];
         self.fix_soi();
-        if self.irads() {
-            self.formats[1] = Format::Tgp;
+        crate::f117::keep_sensor_page(self);
+        if self.f15e() {
+            self.f15e_start();
+        }
+        if self.f35() {
+            self.f35_start();
         }
     }
 
@@ -1433,7 +1384,7 @@ impl AvionicsState {
     pub fn select(&mut self, side: MfdSide, f: Format) {
         let i = index(side);
         self.menu[i] = None;
-        if self.irads() && (side == MfdSide::Right || f == Format::Tgp) {
+        if crate::f117::reserved(self, side, f) {
             return;
         }
         // The F-4E's radar scope shows the radar's two pictures and the pod's only.
@@ -1456,19 +1407,17 @@ impl AvionicsState {
             return;
         }
         if self.shown(f).is_none() {
-            let side = if self.irads() {
-                if self.mfds >= 3 { MfdSide::Third } else { MfdSide::Left }
-            } else if self.mfds == 1 {
+            let side = crate::f117::general_display(self).unwrap_or(if self.mfds == 1 {
                 MfdSide::Left
             } else {
                 MfdSide::Right
-            };
+            });
             self.select(side, f);
         }
     }
 
     /// The SOI stays on a displayed format that can be one.
-    fn fix_soi(&mut self) {
+    pub(crate) fn fix_soi(&mut self) {
         if self.soi_format().is_none() {
             self.soi = self.sides().iter().map(|&s| self.format(s)).find(|&f| self.soi_capable(f));
         }
@@ -1477,8 +1426,12 @@ impl AvionicsState {
 
 /// Applies a display command with the modern avionics.
 pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
+    if crate::f117::apply(state, cmd) {
+        return;
+    }
     let av = &mut state.av;
     match cmd {
+        MfdCmd::F117(_) => {}
         MfdCmd::Format(side, f) => {
             av.select(side, f);
             if f == Format::Map {
@@ -1488,9 +1441,6 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         // A bottom button: its format; pressed again on the format it shows, the format menu
         // (pressed on the menu, back to the format).
         MfdCmd::Row(side, k) => {
-            if av.irads() && side == MfdSide::Right {
-                return;
-            }
             let f = av.formats(side)[k as usize];
             // An unused (blank) button: the format menu, to put a format on it (pressed on its
             // menu, the menu closes).
@@ -1513,9 +1463,6 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         // A format picked in the menu: onto the bottom button it was opened from (swapping
         // places with that format elsewhere on the row), and up on the MFD.
         MfdCmd::Assign(side, f) => {
-            if av.irads() && (side == MfdSide::Right || f == Format::Tgp) {
-                return;
-            }
             let Some(k) = av.menu(side) else { return };
             let mut row = av.formats(side);
             if let Some(j) = row.iter().position(|&g| g == f) {
@@ -1528,6 +1475,38 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 raster.invalidate();
             }
         }
+        // The F-15E's M button: MENU 1 up (for the sequence's place of the page shown), or
+        // shut again.
+        MfdCmd::Menu(side) => {
+            let i = index(side);
+            let at = av.formats(side)[..3].iter().position(|&f| f == av.format(side));
+            av.menu[i] = if av.menu[i].is_some() { None } else { Some(at.unwrap_or(0) as u8) };
+            av.prog[i] = None;
+        }
+        MfdCmd::Prog(side) => {
+            let i = index(side);
+            av.prog[i] = if av.prog[i].is_some() { None } else { Some(0) };
+        }
+        // A page picked on MENU 1: up on the display, or with PROG on into the sequence's next
+        // place (after the third PROG goes off, the menu stays up).
+        MfdCmd::Page(side, f) => {
+            let i = index(side);
+            if let Some(k) = av.prog[i] {
+                let mut row = av.formats(side);
+                if let Some(j) = row.iter().position(|&g| g == f) {
+                    row[j] = row[k as usize];
+                }
+                row[k as usize] = f;
+                av.rows[i] = Some(row);
+                av.prog[i] = (k < 2).then_some(k + 1);
+                return;
+            }
+            av.select(side, f);
+            if f == Format::Map {
+                raster.invalidate();
+            }
+        }
+        MfdCmd::Declutter => av.declutter = !av.declutter,
         MfdCmd::Soi(side) => {
             let f = av.format(side);
             if av.soi_capable(f) {
@@ -1633,63 +1612,23 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
             }
         }
         MfdCmd::Flir => {
-            if let Some(sensor) = av.tgp.sensor {
-                irads_sensor(&mut av.tgp, sensor.next());
-                av.soi = Some(Format::Tgp);
-            } else {
-                state.flir = !state.flir;
-            }
+            state.flir = !state.flir;
             av.show(Format::Tgp);
-        }
-        MfdCmd::IrSensor(sensor) => {
-            if av.irads() {
-                irads_sensor(&mut av.tgp, sensor);
-                av.soi = Some(Format::Tgp);
-            }
-        }
-        MfdCmd::IrLock => {
-            if av.irads() {
-                av.soi = Some(Format::Tgp);
-                av.tgp.sensor_lock = true;
-            }
-        }
-        MfdCmd::IrPreset(preset) => {
-            if av.irads() {
-                irads_preset(&mut av.tgp, preset);
-                av.soi = Some(Format::Tgp);
-            }
-        }
-        MfdCmd::IrSlewMode => {
-            if av.irads() {
-                av.tgp.sensor_slew = av.tgp.sensor_slew.next();
-                av.tgp.sensor_slew_changed = true;
-                av.soi = Some(Format::Tgp);
-            }
         }
         MfdCmd::Cam(d) => {
             state.cam_dir = d;
             av.tgp.mode = TgpMode::Slaved;
-            av.tgp.sensor_memory = None;
-            av.tgp.sensor_hold = false;
             av.show(Format::Tgp);
         }
         // Snowplow, with the pod the SOI.
         MfdCmd::TgpSp => {
-            if av.irads() {
-                av.soi = Some(Format::Tgp);
-                irads_preset(&mut av.tgp, crate::irads::Preset::Snowplow);
-            } else if av.soi_format() == Some(Format::Tgp) {
+            if av.soi_format() == Some(Format::Tgp) {
                 av.tgp.mode = TgpMode::Snowplow;
                 av.tgp.clear = true;
-                av.tgp.sensor_hold = false;
             }
         }
         // A target key or a display lock: the pod follows the lock again.
-        MfdCmd::TgpSlave => {
-            av.tgp.mode = TgpMode::Slaved;
-            av.tgp.sensor_memory = None;
-            av.tgp.sensor_hold = false;
-        }
+        MfdCmd::TgpSlave => av.tgp.mode = TgpMode::Slaved,
         MfdCmd::TgpCz => av.tgp.cz = true,
         // Applied before (`mfd::cam_zoom`).
         MfdCmd::CamZoom(_) | MfdCmd::CamZoomCycle => {}
@@ -1697,18 +1636,6 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         MfdCmd::WaypointNudge(..) => {}
         MfdCmd::Ils => {
             state.ils = !state.ils;
-            // The IRADS screen remains a physical sensor view; ILS still drives the flight
-            // instruments, with the HSI alongside it, without an unrestricted runway camera.
-            if av.irads() {
-                let side = if av.mfds >= 3 { MfdSide::Third } else { MfdSide::Left };
-                if state.ils {
-                    av.before_ils = Some(av.format(side));
-                    av.show(Format::Hsi);
-                } else if let Some(f) = av.before_ils.take() {
-                    av.select(side, f);
-                }
-                return;
-            }
             if state.ils {
                 av.before_ils = Some(av.format(MfdSide::Right));
                 av.select(MfdSide::Right, Format::Tgp);
@@ -1741,44 +1668,15 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
 /// the bottom, the format's own functions along the top (SOI top right); the side rows (10..20)
 /// are free but for the waypoint table's.
 pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn, bool)> {
-    use crate::input::Action as A;
     use OsbFn::*;
     let av = &s.av;
+    // The F-15E's displays: MENU 1 and its pages' own buttons.
+    if av.f15e() {
+        return crate::strike_eagle::mpd::osb(side, slot, s);
+    }
     let f = av.format(side);
-    if av.irads() && side == MfdSide::Right {
-        use crate::irads::{Preset, Sensor};
-        return Some(match slot {
-            0 => ("FLIR", Cmd(MfdCmd::IrSensor(Sensor::Flir)), av.tgp.sensor == Some(Sensor::Flir)),
-            1 => ("DLIR", Cmd(MfdCmd::IrSensor(Sensor::Dlir)), av.tgp.sensor == Some(Sensor::Dlir)),
-            2 => (
-                crate::mfd::cam_zoom_label(s.cam_zoom),
-                Cmd(MfdCmd::CamZoomCycle),
-                s.cam_zoom.is_some(),
-            ),
-            3 => (
-                av.tgp.sensor_slew.label(),
-                Cmd(MfdCmd::IrSlewMode),
-                av.tgp.sensor_slew == crate::irads::SlewMode::Area,
-            ),
-            4 => ("SOI", Cmd(MfdCmd::Soi(side)), av.soi_format() == Some(Format::Tgp)),
-            5 => ("SLV", Cmd(MfdCmd::TgpSlave), av.tgp.mode == TgpMode::Slaved),
-            6 => ("CZ", Cmd(MfdCmd::TgpCz), false),
-            7 => ("ZM-", Cmd(MfdCmd::CamZoom(-1)), false),
-            8 => ("ZM+", Cmd(MfdCmd::CamZoom(1)), false),
-            9 => ("LOCK", Cmd(MfdCmd::IrLock), false),
-            // Clockwise OSBs 20 and 19: first and second down the left edge.
-            10 if av.tgp.sensor == Some(Sensor::Flir) => (
-                Preset::Horizon.label(),
-                Cmd(MfdCmd::IrPreset(Preset::Horizon)),
-                av.tgp.mode == TgpMode::Horizon,
-            ),
-            11 => (
-                Preset::Snowplow.label(),
-                Cmd(MfdCmd::IrPreset(Preset::Snowplow)),
-                av.tgp.mode == TgpMode::Snowplow,
-            ),
-            _ => return None,
-        });
+    if crate::f117::sensor_page(av, side) {
+        return crate::f117::display::osb(side, slot, s);
     }
     let menu = av.menu(side);
     if (5..10).contains(&slot) {
@@ -1791,13 +1689,28 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         if !av.offered(g) {
             return Some(("", Cmd(MfdCmd::Row(side, k)), menu == Some(k)));
         }
-        return Some((g.label(), Cmd(MfdCmd::Row(side, k)), lit));
+        let label = if av.f35() { g.f35_label() } else { g.label() };
+        return Some((label, Cmd(MfdCmd::Row(side, k)), lit));
     }
     // The format menu: every format down the sides (the one on the button it came from lit).
     if let Some(k) = menu {
         let g = av.available().nth(slot.checked_sub(10)? as usize)?;
-        return Some((g.label(), Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
+        let label = if av.f35() { g.f35_label() } else { g.label() };
+        return Some((label, Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
     }
+    page_osb(side, f, slot, s)
+}
+
+/// A format's own bezel buttons (top, sides; the bottom ones are the format row's).
+pub(crate) fn page_osb(
+    side: MfdSide,
+    f: Format,
+    slot: u8,
+    s: &MfdState,
+) -> Option<(&'static str, OsbFn, bool)> {
+    use crate::input::Action as A;
+    use OsbFn::*;
+    let av = &s.av;
     let soi = ("SOI", Cmd(MfdCmd::Soi(side)), av.soi_format() == Some(f));
     Some(match (f, slot) {
         (Format::Hsd, 0) => {
@@ -1915,17 +1828,17 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
 // Drawing
 
 /// Height of the bezel label bands at the top and bottom of the display.
-const BAND: i32 = 16;
+pub(crate) const BAND: i32 = 16;
 /// Colours (palette 0..15, the same at every time of day).
-const BLACK: u8 = 5;
+pub(crate) const BLACK: u8 = 5;
 const DARK: u8 = 8;
-const GREY: u8 = 7;
+pub(crate) const GREY: u8 = 7;
 const NAVY: u8 = 2;
 const BLUE: u8 = 9;
 const GREEN: u8 = 10;
 const CYAN: u8 = 11;
 const RED: u8 = 13;
-const WHITE: u8 = 15;
+pub(crate) const WHITE: u8 = 15;
 const YELLOW: u8 = 17;
 const AMBER: u8 = 18;
 const DEEP_RED: u8 = 16;
@@ -1963,6 +1876,12 @@ pub fn draw(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, font
     }
 }
 
+/// Draws an MFD's page on the whole canvas, however tall (the F-35C's portrait portals: the
+/// formats that lay themselves out on any height), with its bezel labels and the SOI frame.
+pub fn draw_full(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
+    draw_page(p, side, c, art, fonts, true);
+}
+
 /// Draws a format's page, with its bezel labels and the SOI frame when `edges`.
 fn draw_page(
     p: &MfdParams,
@@ -1978,15 +1897,22 @@ fn draw_page(
     let f = av.format(side);
     let ac = p.aircraft.single().ok();
     let soi = av.soi_format() == Some(f);
-    // The format menu: just the formats along the sides.
+    // The format menu: just the formats along the sides (the F-15E's MENU 1 with its own
+    // marks).
     if av.menu(side).is_some() {
         c.clear(BLACK);
+        if av.f15e() {
+            crate::strike_eagle::mpd::draw_menu(c, side, s);
+        }
         if edges {
             draw_labels(c, side, s);
         }
         return;
     }
     match f {
+        _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
+        _ if av.f35() && crate::f35::pages::draw(p, side, f, c, ac, fonts) => {}
+        Format::Tgp if av.irads() => crate::f117::display::draw(p, c),
         Format::Eng => draw_eng_page(p, c, fonts),
         Format::Hsd => draw_hsd(p, c, ac, soi),
         Format::Harm => draw_harm(p, c, soi),
@@ -2000,7 +1926,6 @@ fn draw_page(
         Format::Jam => crate::jam_page::draw(p, c),
         Format::Tf => crate::tf_page::draw(p, c),
         Format::Sms if !av.sms_ord => draw_sms(p, c),
-        Format::Tgp if av.irads() => draw_irads(p, c),
         _ => {
             // The classic pages, between the label bands.
             let mut page = Canvas::scaled(c.w, c.h - 2 * BAND as usize, c.scale);
@@ -2025,8 +1950,17 @@ fn draw_page(
                     2,
                 );
                 let o = Vec2::new(c.w as f32 / 2.0, c.h as f32 / 2.0);
-                for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-                    c.stroke(o + d * 6.0, o + d * 22.0, 1.3, col);
+                if av.f35() {
+                    // The F-35C's: the target point a red triangle, the crosshair's arms clear
+                    // of it.
+                    target_triangle(c, o, 9.0);
+                    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                        c.stroke(o + d * 14.0, o + d * 40.0, 1.0, col);
+                    }
+                } else {
+                    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                        c.stroke(o + d * 6.0, o + d * 22.0, 1.3, col);
+                    }
                 }
                 if let Some(g) = p.cues.side_guns {
                     draw_side_gun_scope(p, c, fonts, g, col);
@@ -2045,175 +1979,16 @@ fn draw_page(
     }
 }
 
-/// The dedicated centre screen: the aperture mask is in image coordinates, so it moves
-/// with pitch/roll and zoom exactly as the rendered camera does. Symbology remains legible
-/// over both a bright infrared scene and the black airframe mask.
-fn draw_irads(p: &MfdParams, c: &mut Canvas) {
-    let tgp = &p.state.av.tgp;
-    c.clear(if p.cam.live { 0 } else { BLACK });
-    if let Some(view) = &p.cam.irads {
-        for y in 0..c.h {
-            for x in 0..c.w {
-                let uv = Vec2::new((x as f32 + 0.5) / c.w as f32, (y as f32 + 0.5) / c.h as f32);
-                if !view.visible(uv) {
-                    c.set(x as i32, y as i32, BLACK);
-                }
-            }
-        }
-    }
-    c.fill_rect(0, 0, c.w as i32, BAND, BLACK);
-    c.fill_rect(0, c.h as i32 - BAND, c.w as i32, BAND, BLACK);
-    let o = Vec2::new(c.w as f32 / 2.0, c.h as f32 / 2.0);
-    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-        c.stroke(o + d * 6.0, o + d * 20.0, 3.0, BLACK);
-        c.stroke(o + d * 6.0, o + d * 20.0, 1.0, WHITE);
-    }
-    let mode = if tgp.sensor_hold { "MEM" } else { tgp.mode.label() };
-    let sensor = tgp.sensor.unwrap_or_default().label();
-    let label = format!("{sensor}  {mode}");
-    c.fill_rect(44, BAND + 3, c.w as i32 - 88, 14, BLACK);
-    stroke_text_at(c, o.x, (BAND + 6) as f32, &label, 8.0, 1.2, WHITE, Align::Centre);
-    let lasing = tgp
-        .lgb_laser()
-        .is_some_and(|laser| p.combat.as_deref().is_some_and(|c| c.sim.lgb_lasing(Some(laser))));
-    if lasing && crate::hud::blink(&p.time) {
-        c.fill_rect(c.w as i32 - 29, BAND + 3, 18, 14, BLACK);
-        stroke_text_at(
-            c,
-            c.w as f32 - 20.0,
-            (BAND + 6) as f32,
-            "L",
-            8.0,
-            1.2,
-            WHITE,
-            Align::Centre,
-        );
-    }
-    let status = match tgp.sensor_status {
-        crate::irads::Status::Clear if tgp.sensor_hold => "MEMORY",
-        crate::irads::Status::Clear => "",
-        crate::irads::Status::Masked => "MASKED",
-        crate::irads::Status::Limit => "GIMBAL LIMIT",
+/// The F-35C's target point: a red triangle, point up, round `o` (`r` from its middle to its
+/// corners), a dark line inside it to stand out on a bright picture.
+pub(crate) fn target_triangle(c: &mut Canvas, o: Vec2, r: f32) {
+    let corner = |k: f32, r: f32| {
+        let a = -std::f32::consts::FRAC_PI_2 + k * std::f32::consts::TAU / 3.0;
+        o + Vec2::from_angle(a) * r
     };
-    let y = c.h as i32 - BAND - 38;
-    if !status.is_empty() {
-        c.fill_rect(38, y - 2, c.w as i32 - 76, 14, BLACK);
-        stroke_text_at(c, o.x, y as f32, status, 8.0, 1.2, WHITE, Align::Centre);
-    }
-    if let Some((cue, signal)) = p.combat.as_deref().and_then(|c| c.sim.sigint_display()) {
-        let text = sigint_text(cue);
-        let y = c.h as i32 - BAND - 50;
-        c.fill_rect(36, y - 2, c.w as i32 - 72, 13, BLACK);
-        let size = (7.0 * (c.w as f32 - 76.0) / crate::font::stroke_width(&text, 7.0)).min(7.0);
-        stroke_text_at(c, o.x, y as f32, &text, size, 1.0, WHITE, Align::Centre);
-        draw_sigint_signal(c, cue, signal, p.time.elapsed_secs_f64());
-    }
-    if let Some(r) = p.cam.range_km {
-        c.fill_rect(6, c.h as i32 - BAND - 22, 118, 13, BLACK);
-        stroke_text_at(
-            c,
-            9.0,
-            (c.h as i32 - BAND - 19) as f32,
-            &format!("RNG {r:.1} KM"),
-            7.0,
-            1.0,
-            WHITE,
-            Align::Left,
-        );
-    }
-    let zoom = crate::mfd::cam_zoom_label(Some(p.cam.zoom.saturating_sub(1)));
-    c.fill_rect(c.w as i32 - 40, c.h as i32 - BAND - 22, 34, 13, BLACK);
-    stroke_text_at(
-        c,
-        c.w as f32 - 36.0,
-        (c.h as i32 - BAND - 19) as f32,
-        zoom,
-        7.0,
-        1.0,
-        WHITE,
-        Align::Left,
-    );
-}
-
-/// A scrolling receiver trace in the upper-right corner. The range sets its amplitude;
-/// deterministic noise only supplies the texture, never a gameplay result.
-fn draw_sigint_signal(
-    c: &mut Canvas,
-    cue: stealth_sim::sigint::Cue,
-    signal: Option<f32>,
-    seconds: f64,
-) {
-    let left = c.w as f32 - 76.0;
-    let top = BAND as f32 + 25.0;
-    let width = 68.0;
-    let height = 41.0;
-    c.fill_rect(left as i32, top as i32, width as i32, height as i32, BLACK);
-    c.frame(Vec2::new(left, top), Vec2::new(left + width, top + height), 0.6, GREY);
-    stroke_text_at(c, left + 4.0, top + 4.0, "SIG", 5.5, 0.8, WHITE, Align::Left);
-    stroke_text_at(c, left + width - 4.0, top + 4.0, "THR", 5.0, 0.8, GREY, Align::Right);
-    let x = left + 4.0;
-    let base = top + height - 4.0;
-    let span = 24.0;
-    let threshold = base - span * 0.5;
-    let samples = 60;
-    for dx in (0..samples).step_by(5) {
-        c.stroke(
-            Vec2::new(x + dx as f32, threshold),
-            Vec2::new(x + dx as f32 + 2.0, threshold),
-            0.7,
-            GREY,
-        );
-    }
-    let amplitude = if cue.status == stealth_sim::sigint::Status::Off {
-        0.0
-    } else {
-        signal.map_or(0.08, |s| {
-            // Leave a visible gap either side of THR, even just inside/outside range.
-            // Noise cannot falsely cross the threshold when collection is out of range.
-            if s > 1.0 { (0.60 + (s - 1.0) * 0.30).min(0.94) } else { 0.44 * s.max(0.0) }
-        })
-    };
-    let head = (seconds * 24.0) as u64;
-    let mut prev = None;
-    for i in 0..=samples {
-        let n = head.wrapping_add(i as u64);
-        let noise = sigint_noise(n);
-        let at = Vec2::new(x + i as f32, base - span * amplitude * noise);
-        if let Some(prev) = prev {
-            c.stroke(prev, at, 0.8, WHITE);
-        }
-        prev = Some(at);
-    }
-}
-
-fn sigint_noise(n: u64) -> f32 {
-    // Regular full-height samples keep the amplitude legible at the range boundary.
-    if n % 11 == 0 {
-        return 1.0;
-    }
-    let mut hash = (n as u32).wrapping_mul(0x9E37_79B9);
-    hash ^= hash >> 16;
-    hash = hash.wrapping_mul(0x85EB_CA6B);
-    hash ^= hash >> 13;
-    0.15 + 0.85 * (hash & 0xFFFF) as f32 / 65535.0
-}
-
-/// Collection is shown separately from the laser's blinking L.
-fn sigint_text(cue: stealth_sim::sigint::Cue) -> String {
-    use stealth_sim::sigint::Status;
-    let state = match cue.status {
-        Status::Off => "OFF",
-        Status::BayClosed => "OPEN BAY",
-        Status::TrackRequired => "DLIR TRACK REQUIRED",
-        Status::Masked => "MASKED",
-        Status::Memory => "MEMORY",
-        Status::TargetRequired => "RECON TARGET REQUIRED",
-        Status::OutOfRange => "OUT OF RANGE",
-        Status::Obscured => "OBSCURED",
-        Status::Collecting => "COLLECT",
-        Status::Complete => "COMPLETE",
-    };
-    format!("SIGINT {state} {}%", cue.percent)
+    let tri = |r: f32| [corner(0.0, r), corner(1.0, r), corner(2.0, r), corner(0.0, r)];
+    c.polyline(&tri(r), 2.2, RED);
+    c.polyline(&tri(r - 2.4), 0.8, BLACK);
 }
 
 /// A short notice across a page's lower part (the Tornado's: the weapon just selected) in a
@@ -2237,42 +2012,69 @@ const LABEL_GLYPH: f32 = 7.0;
 /// in the label bands, centred over their buttons; the side ones against the edges, kept
 /// between the bands.
 fn draw_labels(c: &mut Canvas, side: MfdSide, s: &MfdState) {
-    use crate::mfd::OsbEdge;
-    let h = LABEL_GLYPH as i32;
-    for slot in 0..crate::mfd::OSB_COUNT {
-        let Some((label, _, lit)) = osb(side, slot, s) else { continue };
-        let (edge, k) = crate::mfd::osb_edge(slot);
-        let k = k as i32;
-        // (An unassigned bottom button's lit box marks the one the format menu is for.)
-        let w = if label.is_empty() {
-            h
-        } else {
-            crate::font::stroke_width(label, LABEL_GLYPH).ceil() as i32
-        };
-        // Vertical middles: of the label bands, and of the side buttons (clear of the bands).
-        let row = ((c.h as i32 * (2 * k + 1)) / 10)
-            .clamp(BAND + 2 + h / 2, c.h as i32 - BAND - 2 - h / 2);
-        let col = (c.w as i32 * (2 * k + 1)) / 10 - w / 2;
-        let (x, mid) = match edge {
-            OsbEdge::Top => (col, BAND / 2),
-            OsbEdge::Bottom => (col, c.h as i32 - BAND / 2),
-            OsbEdge::Left => (4, row),
-            OsbEdge::Right => (c.w as i32 - 4 - w, row),
-        };
-        let y = mid - h / 2;
+    for (slot, [x, y, w, h], lit) in label_boxes(c.w, c.h, c.text_scale, side, s) {
+        let Some((label, ..)) = osb(side, slot, s) else { continue };
         if lit {
-            c.fill_rect(x - 2, y - 2, w + 4, h + 4, GREEN);
+            c.fill_rect(x, y, w, h, GREEN);
         }
+        let pad = label_pad(c.text_scale);
         stroke_text(
             c,
-            x as f32,
-            y as f32,
+            (x + pad) as f32,
+            (y + pad) as f32,
             label,
             LABEL_GLYPH,
             1.0,
             if lit { BLACK } else { GREEN },
         );
     }
+}
+
+/// The room round a bezel label inside its lit box, for a canvas' `text_scale`.
+fn label_pad(text: f32) -> i32 {
+    ((2.0 * text).round() as i32).max(1)
+}
+
+/// Where the bezel labels of display `side` sit on a page `w` x `h` units: (slot, the box a lit
+/// label fills (x, y, width, height), lit). The top and bottom ones in the label bands,
+/// centred over their buttons; the side ones against the edges, kept between the bands. (The
+/// F-35C's portals take them for their touch buttons.) `text`: the canvas' `text_scale`.
+pub fn label_boxes(
+    w: usize,
+    h: usize,
+    text: f32,
+    side: MfdSide,
+    s: &MfdState,
+) -> Vec<(u8, [i32; 4], bool)> {
+    use crate::mfd::OsbEdge;
+    let glyph = LABEL_GLYPH * text;
+    let gh = glyph.round() as i32;
+    let (cw, ch) = (w as i32, h as i32);
+    let mut out = Vec::new();
+    for slot in 0..crate::mfd::OSB_COUNT {
+        let Some((label, _, lit)) = osb(side, slot, s) else { continue };
+        let (edge, k) = crate::mfd::osb_edge(slot);
+        let k = k as i32;
+        // (An unassigned bottom button's lit box marks the one the format menu is for.)
+        let lw = if label.is_empty() {
+            gh
+        } else {
+            crate::font::stroke_width(label, glyph).ceil() as i32
+        };
+        // Vertical middles: of the label bands, and of the side buttons (clear of the bands).
+        let row = ((ch * (2 * k + 1)) / 10).clamp(BAND + 2 + gh / 2, ch - BAND - 2 - gh / 2);
+        let col = (cw * (2 * k + 1)) / 10 - lw / 2;
+        let (x, mid) = match edge {
+            OsbEdge::Top => (col, BAND / 2),
+            OsbEdge::Bottom => (col, ch - BAND / 2),
+            OsbEdge::Left => (4, row),
+            OsbEdge::Right => (cw - 4 - lw, row),
+        };
+        let y = mid - gh / 2;
+        let pad = label_pad(text);
+        out.push((slot, [x - pad, y - pad, lw + 2 * pad, gh + 2 * pad], lit));
+    }
+    out
 }
 
 /// The SMS inventory (F-16 style): the master mode, the selected weapon and its rounds, and
@@ -2678,7 +2480,7 @@ pub fn draw_hsi_page(p: &MfdParams, c: &mut Canvas, fonts: &Fonts) {
 }
 
 /// The SOI's cursor: two short vertical lines.
-fn draw_cursor(c: &mut Canvas, p: Vec2) {
+pub(crate) fn draw_cursor(c: &mut Canvas, p: Vec2) {
     for dx in [-3.0, 3.0] {
         c.stroke(p + Vec2::new(dx, -6.0), p + Vec2::new(dx, 6.0), 1.5, WHITE);
     }
@@ -2728,6 +2530,17 @@ impl HsdView {
         Self { own, heading, origin: o, scale, radius }
     }
 
+    /// The F-35C's ground map, filling the page `size`: heading up, the aircraft under the
+    /// page's bottom, as far as puts its corners `SCAN_HALF` either side of the nose; the
+    /// range out to its top corners.
+    pub fn filled(own: DVec2, heading: f64, range_km: f32, size: Vec2) -> Self {
+        let below = size.x / 2.0 / crate::ground_radar::SCAN_HALF.tan();
+        let o = Vec2::new(size.x / 2.0, size.y + below);
+        let radius = o.length();
+        let scale = radius as f64 / (range_km as f64 * 1000.0 / WU);
+        Self { own, heading, origin: o, scale, radius }
+    }
+
     /// This view magnified `zoom` times around display point `cursor`, which lands on `at`.
     pub fn zoomed(self, cursor: Vec2, at: Vec2, zoom: f32) -> Self {
         Self {
@@ -2773,8 +2586,12 @@ pub fn gm_view(av: &AvionicsState, ac: Option<(&Aircraft, &WorldPos)>) -> Option
         return Some(view);
     }
     let (e, n, _) = bevy_to_wu(pos.0);
-    let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
-    Some(HsdView::wedge(DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km(), size))
+    let (own, heading, range) = (DVec2::new(e, n), a.euler().0 as f64, av.gm_range_km());
+    Some(if av.f35() {
+        HsdView::filled(own, heading, range, av.gm_size())
+    } else {
+        HsdView::wedge(own, heading, range, av.gm_size())
+    })
 }
 
 impl AvionicsState {
@@ -2785,13 +2602,21 @@ impl AvionicsState {
         let sar = self.sar?;
         let (centre, heading) = sar.at?;
         let side = SAR_SIDES_M[(sar.level.clamp(1, 3) - 1) as usize];
+        let size = self.gm_size();
+        // (The F-35C's fills its portal, the square's sides cut off a tall one.)
+        let px = if self.f35() { size.x.max(size.y) } else { SAR_SIDE_PX };
         Some(HsdView {
             own: centre,
             heading,
-            origin: Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0),
-            scale: SAR_SIDE_PX as f64 / (side / WU),
-            radius: SAR_SIDE_PX / 2.0,
+            origin: size / 2.0,
+            scale: px as f64 / (side / WU),
+            radius: px / 2.0,
         })
+    }
+
+    /// The ground map's page (display pixels): an MFD's, or the F-35C's portal's.
+    pub fn gm_size(&self) -> Vec2 {
+        self.gm_page.unwrap_or(Vec2::new(HIRES.0 as f32, HIRES.1 as f32))
     }
 
     /// The radar places the SAR patch just switched on: on the ground under the cursor, the
@@ -2803,7 +2628,7 @@ impl AvionicsState {
         let d = centre - own;
         sar.at = Some((centre, d.x.atan2(d.y)));
         sar.lock = lock;
-        self.gm_cursor = Vec2::new(HIRES.0 as f32 / 2.0, HIRES.1 as f32 / 2.0);
+        self.gm_cursor = self.gm_size() / 2.0;
         self.gm_view = None;
     }
 
@@ -2843,6 +2668,9 @@ fn draw_hsd(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
     let av = &p.state.av;
     let Some(view) = hsd_view(av, ac) else { return };
     hsd_picture(p, c, view);
+    if av.f35() {
+        f35_track_table(p, c, ac);
+    }
     if soi {
         draw_cursor(c, av.hsd_cursor);
         if av.zoom_window() {
@@ -2859,7 +2687,13 @@ fn draw_hsd(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
 /// mark in its corner.
 pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>, standby: bool) {
     let (o, r) = (view.origin, view.radius);
-    c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+    let (w, h) = (c.w as f32, c.h as f32);
+    // The F-35C's picture fills the page: its legends along its middle, under the top label
+    // band and over the bottom one.
+    let fills = o.x - r < 0.0 || o.y - r < 0.0 || o.x + r > w || o.y + r > h;
+    if !fills {
+        c.frame(o - Vec2::splat(r + 1.0), o + Vec2::splat(r + 1.0), 1.0, GREY);
+    }
     let side = SAR_SIDES_M[(level.clamp(1, 3) - 1) as usize];
     let size = if side < 1000.0 {
         format!("SAR {side:.0} M")
@@ -2868,11 +2702,20 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
     };
     // (Inside the frame: the bezel buttons' legends run along the page's edge over it.)
     let top = o.y - r + 6.0;
-    stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+    if fills {
+        stroke_text_at(c, w / 2.0, BAND as f32 + 8.0, &size, 7.0, 1.1, WHITE, Align::Centre);
+    } else {
+        stroke_text_at(c, o.x - r + 3.0, top, &size, 7.0, 1.1, WHITE, Align::Left);
+    }
     match progress {
         Some(k) if k < 1.0 => {
             let pct = format!("PAINT {:.0}", k * 100.0);
-            stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            if fills {
+                let y = BAND as f32 + 18.0;
+                stroke_text_at(c, w / 2.0, y, &pct, 7.0, 1.1, AMBER, Align::Centre);
+            } else {
+                stroke_text_at(c, o.x + r - 3.0, top, &pct, 7.0, 1.1, AMBER, Align::Right);
+            }
         }
         Some(_) => {}
         None => {
@@ -2880,7 +2723,11 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
             stroke_text_at(c, o.x, o.y, label, 10.0, 1.4, GREEN, Align::Centre);
         }
     }
-    let n = o + Vec2::new(r + 12.0, -r + 14.0);
+    let n = if fills {
+        Vec2::new(w / 2.0, h - BAND as f32 - 14.0)
+    } else {
+        o + Vec2::new(r + 12.0, -r + 14.0)
+    };
     let d = view.dir(0.0);
     c.stroke(n - d * 7.0, n + d * 7.0, 1.2, GREEN);
     let side_ = Vec2::new(-d.y, d.x);
@@ -2891,7 +2738,12 @@ pub fn sar_frame(c: &mut Canvas, view: HsdView, level: u8, progress: Option<f32>
 /// scope, its range arcs and azimuth marks, the beam's position, the steerpoints, where the pod
 /// looks and the locked target, the cursor as the SOI (and the zoomed window while the lock is
 /// held).
-fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, soi: bool) {
+pub(crate) fn draw_gm(
+    p: &MfdParams,
+    c: &mut Canvas,
+    ac: Option<(&Aircraft, &WorldPos)>,
+    soi: bool,
+) {
     let av = &p.state.av;
     let (Some(view), Some(radar)) = (gm_view(av, ac), p.radar.as_deref()) else {
         c.clear(BLACK);
@@ -2905,6 +2757,25 @@ fn draw_gm(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, so
         gm_symbols(p, c, view);
         if soi {
             draw_cursor(c, av.gm_cursor);
+        }
+        return;
+    }
+    // The F-35C's fills the page, whole passes of its beam at a time: no scope, no beam.
+    if av.f35() {
+        if !radar.on {
+            let label = if av.radar_standby { "STBY" } else { "NO RAD" };
+            let mid = Vec2::new(c.w as f32, c.h as f32) / 2.0;
+            stroke_text_at(c, mid.x, mid.y, label, 10.0, 1.4, GREEN, Align::Centre);
+        }
+        gm_symbols(p, c, view);
+        if soi {
+            draw_cursor(c, av.gm_cursor);
+            if av.zoom_window() {
+                let cursor = av.gm_cursor;
+                draw_zoom_window(c, cursor, 0, |c, at| {
+                    gm_symbols(p, c, view.zoomed(cursor, at, ZOOM))
+                });
+            }
         }
         return;
     }
@@ -2981,10 +2852,12 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
     }
     // Where the pod looks: a diamond.
-    if let Some(g) = av.tgp.los_ground.filter(|_| av.shown(Format::Tgp).is_some()) {
+    if let Some(g) = av.sight_ground().filter(|_| av.shown(Format::Tgp).is_some()) {
         let (e, n, _) = bevy_to_wu(g);
         let q = view.to_screen(e, n);
-        if in_scope(q) {
+        if in_scope(q) && av.f35() {
+            target_triangle(c, q, 7.0);
+        } else if in_scope(q) {
             c.polyline(
                 &[
                     q + Vec2::new(0.0, -5.0),
@@ -3017,7 +2890,7 @@ pub fn fcr_scope() -> (Vec2, Vec2) {
 
 /// A point on the B-scope: azimuth off the nose (radians) and range as a fraction of the
 /// display's.
-fn fcr_point(az: f32, k: f32) -> Vec2 {
+pub(crate) fn fcr_point(az: f32, k: f32) -> Vec2 {
     let (lo, hi) = fcr_scope();
     let x = lo.x + (az / crate::aa_radar::GIMBAL + 1.0) / 2.0 * (hi.x - lo.x);
     Vec2::new(x, hi.y - k * (hi.y - lo.y))
@@ -3137,7 +3010,7 @@ fn cover_colour(kft: i32) -> u8 {
 /// The A-A radar's search bricks (old ones dimmer, friendly ones green) and the locked
 /// aircraft (a filled square with its heading and its altitude in thousands of feet under it),
 /// placed by `at` (azimuth, range as a fraction of the display's).
-fn fcr_contacts(
+pub(crate) fn fcr_contacts(
     c: &mut Canvas,
     radar: &crate::aa_radar::AaRadar,
     range: f32,
@@ -3203,7 +3076,7 @@ pub fn gm_backdrop(
     let radar = p.radar.as_deref()?;
     // On a taller screen: the page's picture in its middle (`tall_offset`).
     let page_h = (HIRES.1 as f32 * scale).round() as usize;
-    if ph > page_h {
+    if ph > page_h && av.gm_page.is_none() {
         let page = gm_backdrop(p, side, None, pw, page_h, scale)?;
         let off =
             (tall_offset((ph as f32 / scale).round() as usize) as f32 * scale).round() as usize;
@@ -3234,7 +3107,7 @@ pub fn gm_backdrop(
     // The zoomed window's picture, inside its frame.
     if av.soi_format() == Some(Format::Gm) && av.zoom_window() {
         let cursor = av.gm_cursor;
-        let (a, b) = zoom_window_rect(Vec2::new(HIRES.0 as f32, HIRES.1 as f32), cursor);
+        let (a, b) = zoom_window_rect(av.gm_size(), cursor);
         let texel = |v: f32| (v * scale).round().max(0.0) as usize;
         let rect = (texel(a.x + 1.0), texel(a.y + 1.0), texel(b.x - 1.0), texel(b.y - 1.0));
         radar.draw_in(&view.zoomed(cursor, (a + b) / 2.0, ZOOM), scale, pic_mut, rect);
@@ -3243,11 +3116,15 @@ pub fn gm_backdrop(
 }
 
 /// Everything on the HSD but the cursor, through `view`.
-fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
+pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let av = &p.state.av;
     let o = view.origin;
+    let f35 = av.f35();
+    if f35 {
+        tsd_rings(p, c, view);
+    }
     // Range rings (the inner ones dashed) and the compass rose on the outer one.
-    for k in 1..3 {
+    for k in (1..3).filter(|_| !f35) {
         let r = view.radius * k as f32 / 3.0;
         let steps = 36;
         for i in (0..steps).step_by(2) {
@@ -3256,8 +3133,10 @@ fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
             c.arc(o, r, a0, a1, 1.0, DARK);
         }
     }
-    c.ring(o, view.radius, 1.0, GREY);
-    for k in 0..36 {
+    if !f35 {
+        c.ring(o, view.radius, 1.0, GREY);
+    }
+    for k in (0..36).filter(|_| !f35) {
         let h = (k as f64 * 10.0).to_radians();
         let d = view.dir(h);
         let len = if k % 3 == 0 { 7.0 } else { 4.0 };
@@ -3297,7 +3176,19 @@ fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                         threat_ring(c, q, t.km * px_per_km, t.doppler, ring);
                     }
                     let text = String::from_utf8_lossy(&t.label).trim_end_matches('\0').to_string();
-                    stroke_text_at(c, q.x, q.y, &text, 9.0, 1.3, colour, Align::Centre);
+                    if f35 {
+                        // The F-35C's: a triangle on the site, its system under it.
+                        let tri = [
+                            q + Vec2::new(0.0, -5.0),
+                            q + Vec2::new(4.5, 3.0),
+                            q + Vec2::new(-4.5, 3.0),
+                            q + Vec2::new(0.0, -5.0),
+                        ];
+                        c.polyline(&tri, 1.2, colour);
+                        stroke_text_at(c, q.x, q.y + 9.0, &text, 6.0, 1.0, colour, Align::Centre);
+                    } else {
+                        stroke_text_at(c, q.x, q.y, &text, 9.0, 1.3, colour, Align::Centre);
+                    }
                 } else {
                     c.fill_rect(q.x as i32 - 2, q.y as i32 - 2, 4, 4, colour);
                 }
@@ -3343,6 +3234,25 @@ fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                     CYAN,
                 );
             }
+            ContactKind::Aircraft | ContactKind::Drone if f35 => {
+                let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
+                let locked = k.target.is_some() && k.target == p.contacts.locked;
+                if locked {
+                    c.stroke(o, q, 1.0, WHITE);
+                }
+                f35_air_track(c, q, d, k.friendly, locked);
+                // Its altitude (thousands of feet) right of it; the locked one's Mach left.
+                let kft = contact_feet(k) / 1000.0;
+                let col = if k.friendly { GREEN } else { WHITE };
+                let z = c.text_scale;
+                let (right, up) = (q.x + 7.0 * z, q.y - 4.0 * z);
+                stroke_text_at(c, right, up, &format!("{kft:.0}"), 5.0, 1.0, col, Align::Left);
+                if locked {
+                    let mach = format!("{:.2}", contact_mach(p, k));
+                    stroke_text_at(c, q.x - 7.0 * z, up, &mach, 5.0, 1.0, WHITE, Align::Right);
+                }
+                continue;
+            }
             ContactKind::Aircraft => {
                 let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
                 if k.friendly {
@@ -3384,26 +3294,257 @@ fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
     }
     // Where the targeting pod looks: a diamond on its ground point, a dashed line to it.
-    if let Some(g) = av.tgp.los_ground.filter(|_| av.shown(Format::Tgp).is_some()) {
+    if let Some(g) = av.sight_ground().filter(|_| av.shown(Format::Tgp).is_some()) {
         let (e, n, _) = bevy_to_wu(g);
         let q = view.to_screen(e, n);
         c.dashed(o, q, 4.0, 3.0, 1.0, GREEN);
-        c.polyline(
-            &[
-                q + Vec2::new(0.0, -6.0),
-                q + Vec2::new(6.0, 0.0),
-                q + Vec2::new(0.0, 6.0),
-                q + Vec2::new(-6.0, 0.0),
-                q + Vec2::new(0.0, -6.0),
-            ],
-            1.5,
-            GREEN,
-        );
+        if av.f35() {
+            target_triangle(c, q, 7.0);
+        } else {
+            c.polyline(
+                &[
+                    q + Vec2::new(0.0, -6.0),
+                    q + Vec2::new(6.0, 0.0),
+                    q + Vec2::new(0.0, 6.0),
+                    q + Vec2::new(-6.0, 0.0),
+                    q + Vec2::new(0.0, -6.0),
+                ],
+                1.5,
+                GREEN,
+            );
+        }
     }
     // Own aircraft.
+    if f35 {
+        // The F-35C's: its planform, nose up.
+        let half = [
+            (0.0, -8.0),
+            (1.2, -3.0),
+            (5.5, 1.5),
+            (5.5, 2.8),
+            (2.0, 3.4),
+            (3.4, 6.5),
+            (1.0, 7.0),
+            (0.0, 6.0),
+        ];
+        let mut pts: Vec<Vec2> = half.iter().map(|&(x, y)| o + Vec2::new(x, y)).collect();
+        pts.extend(half.iter().rev().map(|&(x, y)| o + Vec2::new(-x, y)));
+        c.polyline(&pts, 1.3, CYAN);
+        return;
+    }
     c.stroke(o + Vec2::new(0.0, -6.0), o + Vec2::new(0.0, 6.0), 1.6, CYAN);
     c.stroke(o + Vec2::new(-6.0, -1.0), o + Vec2::new(6.0, -1.0), 1.6, CYAN);
     c.stroke(o + Vec2::new(-3.0, 5.0), o + Vec2::new(3.0, 5.0), 1.6, CYAN);
+}
+
+/// The F-35C's tactical situation display's scale: four range rings with their ranges (its
+/// range's quarters), the bearings every 30 degrees round the second one, ticks every 10; the
+/// A-A radar's scan from the aircraft out to its range while it is on.
+fn tsd_rings(p: &MfdParams, c: &mut Canvas, view: HsdView) {
+    let av = &p.state.av;
+    let o = view.origin;
+    let range = HSD_RANGES[av.hsd_range];
+    // The rings, their ranges and the bearings small and dark grey: the contacts stand out.
+    for k in 1..=4 {
+        let r = view.radius * k as f32 / 4.0;
+        c.ring(o, r, 1.0, DARK);
+        // The ring's range up and right of the aircraft.
+        let q = o + Vec2::new(0.62, -0.78) * (r + 5.0);
+        let label = format!("{}", (range * k as f32 / 4.0).round() as i32);
+        stroke_text_at(c, q.x, q.y, &label, 5.0, 1.0, DARK, Align::Centre);
+    }
+    let r2 = view.radius / 2.0;
+    for k in 0..36 {
+        let d = view.dir((k as f64 * 10.0).to_radians());
+        let len = if k % 3 == 0 { 4.0 } else { 2.0 };
+        c.stroke(o + d * r2, o + d * (r2 - len), 1.0, DARK);
+        if k % 3 == 0 {
+            let label = if k == 0 { "360".to_string() } else { format!("{}", k * 10) };
+            let q = o + d * (r2 - 9.5);
+            stroke_text_at(c, q.x, q.y, &label, 4.5, 1.0, DARK, Align::Centre);
+        }
+    }
+    // The A-A radar's coverage: its scan's edges out to its range.
+    if p.aa_radar.as_deref().is_some_and(|r| r.on) && !av.radar_standby {
+        let half = FCR_AZ_DEG[av.fcr_az.min(FCR_AZ_DEG.len() - 1)].to_radians();
+        let reach = (av.fcr_range_m() as f64 / WU * view.scale) as f32;
+        let reach = reach.min(view.radius * 1.5);
+        let up = -std::f32::consts::FRAC_PI_2;
+        for a in [-half, half] {
+            c.stroke(o, o + Vec2::from_angle(up + a) * reach, 1.0, GREEN);
+        }
+        c.arc(o, reach, up - half, up + half, 1.0, GREEN);
+    }
+}
+
+/// The F-35C's air track on its TSD: a friendly one a green arc open at the bottom, any other
+/// a red square, each with its velocity vector along `d`; the locked one filled white in the
+/// middle. (As large as the text: a large portal's page draws both at half its scale.)
+fn f35_air_track(c: &mut Canvas, q: Vec2, d: Vec2, friendly: bool, locked: bool) {
+    let z = c.text_scale;
+    let pen = (1.3 * z).max(0.8);
+    if friendly {
+        let up = -std::f32::consts::FRAC_PI_2;
+        c.arc(q + Vec2::new(0.0, 1.5 * z), 4.5 * z, up - 1.75, up + 1.75, pen, GREEN);
+        c.stroke(q + d * 4.0 * z, q + d * 10.0 * z, pen, GREEN);
+    } else {
+        c.frame(q - Vec2::splat(4.0 * z), q + Vec2::splat(4.0 * z), pen, RED);
+        // (From the square's edge along its heading.)
+        let edge = 4.0 * z / d.x.abs().max(d.y.abs()).max(0.1);
+        c.stroke(q + d * edge, q + d * (edge + 6.0 * z), pen, RED);
+    }
+    if locked {
+        let r = 2.0 * z;
+        c.fill_rect(
+            (q.x - r) as i32,
+            (q.y - r) as i32,
+            (2.0 * r).max(1.0) as i32,
+            (2.0 * r).max(1.0) as i32,
+            WHITE,
+        );
+    }
+}
+
+/// The radar's track of the locked aircraft, if the lock is the radar's.
+fn locked_track(p: &MfdParams) -> Option<crate::aa_radar::Track> {
+    let t = p.aa_radar.as_deref()?.track?;
+    (Some(t.target) == p.contacts.locked).then_some(t)
+}
+
+/// An aircraft contact's altitude in feet (contacts carry the simulation's compressed viewZ:
+/// feet up to 8192, half as fine up to 16384, a quarter above).
+fn contact_feet(k: &crate::mfd::Contact) -> f64 {
+    let v = k.alt as f64;
+    if v < 8192.0 {
+        v
+    } else if v < 12288.0 {
+        8192.0 + (v - 8192.0) * 2.0
+    } else {
+        16384.0 + (v - 12288.0) * 4.0
+    }
+}
+
+/// An aircraft contact's Mach number: the radar's track of it when that is the lock, else its
+/// speed on the datalink.
+fn contact_mach(p: &MfdParams, k: &crate::mfd::Contact) -> f64 {
+    let alt = contact_feet(k) * 0.3048;
+    let speed = locked_track(p)
+        .filter(|t| Some(t.target) == k.target)
+        .map_or(k.speed as f64, |t| t.speed as f64);
+    speed / sound_speed(alt)
+}
+
+/// The speed of sound (m/s) at `alt` metres (the standard atmosphere).
+fn sound_speed(alt: f64) -> f64 {
+    let t = (288.15 - 0.0065 * alt.clamp(0.0, 11_000.0)).max(216.65);
+    340.29 * (t / 288.15).sqrt()
+}
+
+/// The F-35C's TSD: the locked aircraft's track data in a table at the page's lower right,
+/// over its bottom legends: its symbol in a box on top, the fused track's (made up) ID and
+/// confidence, what the radar, the ESM and the IFF make of it, its bearing, range, heading and
+/// closing speed, its altitude and Mach.
+fn f35_track_table(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
+    let Some(crate::mfd::ContactRef::Unit(j)) = p.contacts.locked else { return };
+    let Some(k) = p.contacts.shown().find(|k| {
+        matches!(k.kind, ContactKind::Aircraft | ContactKind::Drone)
+            && k.target == Some(crate::mfd::ContactRef::Unit(j))
+    }) else {
+        return;
+    };
+    let Some((a, pos)) = ac else { return };
+    let track = locked_track(p);
+    let (e, n, _) = bevy_to_wu(pos.0);
+    let (dx, dy) = ((k.east - e) * WU, (k.north - n) * WU);
+    let range_m = dx.hypot(dy);
+    let bearing = (dx.atan2(dy).to_degrees().round() as i32).rem_euclid(360);
+    let heading = (k.heading as f64 / 65536.0 * 360.0).round() as i32 % 360;
+    let id = 100 + (j * 53 + 29) % 900;
+    let km = range_m / 1000.0;
+    let confidence = match track {
+        Some(_) => (0.97 - km / 200.0).clamp(0.55, 0.97),
+        None => (0.60 - km / 300.0).clamp(0.30, 0.60),
+    };
+    // Closing speed: the radar's, else from both velocities (level) along the line between.
+    let closure = track.map_or_else(
+        || {
+            let own_h = a.euler().0 as f64;
+            let own = DVec2::new(own_h.sin(), own_h.cos()) * (a.velocity as f64 / 27.0 * 0.514_444);
+            let h = k.heading as f64 / 65536.0 * std::f64::consts::TAU;
+            let tgt = DVec2::new(h.sin(), h.cos()) * k.speed as f64;
+            let los = DVec2::new(dx, dy).normalize_or_zero();
+            (own - tgt).dot(los)
+        },
+        |t| t.closure as f64,
+    );
+    let vc = format!("{:.0}", closure * 1.943_84);
+    let feet = contact_feet(k);
+    let mach = format!("{:.2}", contact_mach(p, k));
+    let rows: [(&str, String, u8); 5] = [
+        ("FUSION ID", format!("{id}"), WHITE),
+        ("CONFIDENCE", format!("{confidence:.2}"), WHITE),
+        ("RADAR", if track.is_some() { "STT".into() } else { String::new() }, WHITE),
+        ("ESM", if k.friendly { String::new() } else { format!("{id}") }, YELLOW),
+        (
+            "IFF",
+            if k.friendly { "FRND".into() } else { "UNKN".into() },
+            if k.friendly { GREEN } else { YELLOW },
+        ),
+    ];
+    let lines = [
+        format!("{bearing:03}°/{:.1}/HDG {heading:03}°/VC{vc}", range_m / 1852.0),
+        format!("ALT {:.1}K  M{mach}", feet / 1000.0),
+    ];
+    // In text units (a large portal's page draws its text half size, `Canvas::text_scale`).
+    let s = c.text_scale;
+    let (row, text) = (8.0 * s, 4.0);
+    let (w, h) = (c.w as f32, c.h as f32);
+    let width = 104.0 * s;
+    let (x1, bottom) = (w - 6.0, h - BAND as f32 - 2.0);
+    let x0 = x1 - width;
+    let top = bottom - row * (rows.len() + lines.len()) as f32;
+    // The rows and the lines under them.
+    c.fill_rect(x0 as i32, top as i32, width as i32, (bottom - top) as i32, BLACK);
+    c.frame(Vec2::new(x0, top), Vec2::new(x1, bottom), 1.0, WHITE);
+    for (i, (label, value, col)) in rows.iter().enumerate() {
+        let y = top + row * (i as f32 + 0.5);
+        if i > 0 {
+            c.stroke(Vec2::new(x0, y - row * 0.5), Vec2::new(x1, y - row * 0.5), 1.0, WHITE);
+        }
+        stroke_text_at(c, x0 + 3.0 * s, y, label, text, 1.0, WHITE, Align::Left);
+        stroke_text_at(c, x0 + 58.0 * s, y, value, text, 1.0, *col, Align::Left);
+    }
+    let y = top + row * rows.len() as f32;
+    c.stroke(Vec2::new(x0, y), Vec2::new(x1, y), 1.0, WHITE);
+    for (i, line) in lines.iter().enumerate() {
+        let y = y + row * (i as f32 + 0.5);
+        stroke_text_at(c, x0 + 3.0 * s, y, line, text, 1.0, WHITE, Align::Left);
+    }
+    // Over the rows: a step, and on it at the right the track's symbol in its box.
+    let step = row * 0.8;
+    let mid = x0 + width * 0.45;
+    let side = 20.0 * s;
+    c.fill_rect(
+        mid as i32,
+        (top - step - side) as i32,
+        (x1 - mid) as i32,
+        (step + side) as i32,
+        BLACK,
+    );
+    c.polyline(
+        &[
+            Vec2::new(mid, top),
+            Vec2::new(mid, top - step),
+            Vec2::new(x1 - side, top - step),
+            Vec2::new(x1 - side, top - step - side),
+            Vec2::new(x1, top - step - side),
+            Vec2::new(x1, top),
+        ],
+        1.0,
+        WHITE,
+    );
+    let q = Vec2::new(x1 - side / 2.0, top - step - side / 2.0);
+    f35_air_track(c, q, Vec2::new(0.0, -1.0), k.friendly, true);
 }
 
 /// A threat ring: solid around a Doppler radar, dotted around a pulse one.
@@ -3797,13 +3938,16 @@ pub(crate) fn update_pod(
     mut locks: MessageWriter<LockRequest>,
     (waypoints, theater): (Res<crate::hud::Waypoints>, Option<Res<crate::world::Theater>>),
 ) {
+    if crate::f117::active(&settings) {
+        actions.clear();
+        return;
+    }
     let (mut lock, mut clear, mut to_helmet) = (false, false, false);
     for ActionEvent(a) in actions.read() {
         lock |= *a == Action::LockCursor;
         clear |= *a == Action::ClearTarget;
         to_helmet |= *a == Action::PodToHelmet;
     }
-    lock |= std::mem::take(&mut state.av.tgp.sensor_lock);
     state.av.tgp.moved = false;
     let Ok((a, pos)) = aircraft.single() else { return };
     // The helmet sight, with a helmet-mounted display: the gunship's slaved pod follows it
@@ -3823,7 +3967,7 @@ pub(crate) fn update_pod(
     if !state.modern && !turret {
         return;
     }
-    let origin = pos.0 + (a.orientation * state.av.pod_origin()).as_dvec3();
+    let origin = pos.0 + (a.orientation * settings.aircraft.spec().pod_origin()).as_dvec3();
     // Snowplow: nothing stays locked (nor is acquired until the next target key).
     if std::mem::take(&mut state.av.tgp.clear)
         && let Some(combat) = &mut combat
@@ -3831,29 +3975,13 @@ pub(crate) fn update_pod(
         combat.clear_target();
     }
     let shown = state.camera_shown();
-    let sensor_target =
-        state.av.irads().then(|| slaved_point(combat.as_deref(), theater.as_deref())).flatten();
-    let looking =
-        if let Some(sensor) = state.av.tgp.sensor {
-            // The legacy direction keys still command a bearing, subject to the same physical
-            // stops as a slewed or tracked target. Ahead uses this aperture's search depression.
-            let az = match state.cam_dir {
-                crate::mfd::CamDir::Ahead => 0.0,
-                crate::mfd::CamDir::Right => std::f32::consts::FRAC_PI_2,
-                crate::mfd::CamDir::Rear => std::f32::consts::PI,
-                crate::mfd::CamDir::Left => -std::f32::consts::FRAC_PI_2,
-            };
-            let search = a.orientation * pod_dir(az, sensor.boresight()[1].asin());
-            Some(sensor_target.map_or(search, |p| {
-                (p - origin).as_vec3().normalize_or(a.orientation * Vec3::NEG_Z)
-            }))
-        } else if turret {
-            slaved_sight(combat.as_deref(), origin, theater.as_deref())
-                .or(state.av.helmet)
-                .or_else(|| Some(a.orientation * pod_dir(0.0, -0.05)))
-        } else {
-            camera.single().ok().filter(|_| shown && info.live).map(|t| t.forward().as_vec3())
-        };
+    let looking = if turret {
+        slaved_sight(combat.as_deref(), origin, theater.as_deref())
+            .or(state.av.helmet)
+            .or_else(|| Some(a.orientation * pod_dir(0.0, -0.05)))
+    } else {
+        camera.single().ok().filter(|_| shown && info.live).map(|t| t.forward().as_vec3())
+    };
     let ground = pod_terrain(a, pos.0, theater.as_deref());
     // The pod to where the helmet sight looks, as if slewed there (it settles into a point
     // track, onto a unit there).
@@ -3872,22 +4000,15 @@ pub(crate) fn update_pod(
     if let Some(wp) = state.av.tgp.cue.take().or(steerpoint) {
         cz = true;
         let p = crate::world::wu_to_bevy(wp.east, wp.north, a.ground_altitude as f64);
-        state.av.tgp.mode = if state.av.irads() {
-            TgpMode::Area(ground.on(p))
-        } else {
-            TgpMode::Point(ground.on(p))
-        };
+        state.av.tgp.mode = TgpMode::Point(ground.on(p));
         state.av.tgp.idle = 0.0;
         if shown {
             state.av.soi = Some(Format::Tgp);
         }
     }
-    // IRADS drops the track at its current aim. Other pods hold the steerpoint (the gunship
-    // follows the helmet), without snapping onto a unit there and locking it again.
-    if clear && state.av.irads() {
-        irads_drop(&mut state.av.tgp, a.orientation, origin, looking, &ground);
-        lock = false;
-    } else if clear
+    // Target cleared: the pod holds the current steerpoint (not the gunship's, which follows the
+    // helmet), without snapping onto a unit there (that would lock it again).
+    if clear
         && !turret
         && let Some(wp) = waypoints.target()
     {
@@ -3906,13 +4027,6 @@ pub(crate) fn update_pod(
     };
     let tgp = &mut state.av.tgp;
     tgp.moved |= cz || slew.length() > 0.05 || (lock && soi) || (clear && !turret);
-    if tgp.sensor.is_some() && (cz || clear || slew.length() > 0.05) {
-        tgp.sensor_hold = false;
-        tgp.sensor_memory = None;
-        if cz {
-            tgp.track = None;
-        }
-    }
     // A point track on a unit follows it, until slewed off or it is gone.
     if let Some(k) = tgp.track {
         let at = combat.as_deref().and_then(|c| vehicle_at(c, k, &ground));
@@ -3922,45 +4036,10 @@ pub(crate) fn update_pod(
         }
     }
     let slewed = matches!(tgp.mode, TgpMode::Area(_));
-    let mut los =
-        pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground);
-    if tgp.sensor.is_some() {
-        if tgp.mode == TgpMode::Slaved {
-            los = sensor_target.or(los);
-        }
-        let desired = pod_direction(tgp, a.orientation, origin)
-            .or(looking)
-            .unwrap_or(a.orientation * Vec3::NEG_Z);
-        los = irads_track(tgp, a.orientation, desired, los);
-        // Capture the covered designation before LOCK can request a different one. The
-        // sim checks that this identity still matches its lock for guidance and collection.
-        let designation = combat
-            .as_deref()
-            .map_or(stealth_sim::LaserDesignation::Off, |c| c.sim.ground_designation());
-        tgp.sensor_target = tgp.irads_target(designation, los);
-        if lock && soi {
-            let target = los.and_then(|p| combat.as_deref().and_then(|c| unit_near(c, p, &ground)));
-            if let Some(pick) = irads_lock(tgp, los, target) {
-                hud.mode = HudMode::Gnd;
-                match pick {
-                    Snap::Object(i) => {
-                        locks.write(LockRequest(ContactRef::Object(i)));
-                    }
-                    Snap::Tile(x, y) => {
-                        designate.write(PodDesignate(x, y, false));
-                    }
-                    Snap::Gun(k, _) => {
-                        track.write(PodTrack(k));
-                    }
-                }
-            }
-        }
-    }
+    let los = pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground);
     // Settled near a unit, or CZ'd onto a steerpoint on one: the pod snaps onto it, locked as
     // by the lock key (a gun or vehicle held in point track, the simulation's point on it).
-    if tgp.sensor.is_none()
-        && (slewed || cz)
-        && los.is_some()
+    if (slewed || cz)
         && let TgpMode::Point(p) = tgp.mode
         && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, p, &ground))
     {
@@ -3984,11 +4063,8 @@ pub(crate) fn update_pod(
         }
     }
     tgp.los_ground = los.filter(|_| shown || turret);
-    if tgp.sensor.is_none() {
-        tgp.los = pod_direction(tgp, a.orientation, origin).or(looking).filter(|_| shown || turret);
-    }
-    if tgp.sensor.is_none() && lock && soi && tgp.mode != TgpMode::Slaved {
-        tgp.sensor_hold = false;
+    tgp.los = pod_direction(tgp, a.orientation, origin).or(looking).filter(|_| shown || turret);
+    if lock && soi && tgp.mode != TgpMode::Slaved {
         match los {
             // A gun or vehicle: the simulation's point follows it.
             Some(_) if tgp.track.is_some() => {
@@ -4009,56 +4085,6 @@ pub(crate) fn update_pod(
             None => tgp.mode = TgpMode::Slaved,
         }
     }
-}
-
-/// Designate only acquires a target. Repeated presses leave an existing track alone;
-/// empty ground, masked and sky views retain the current stabilization/preset.
-fn irads_lock(tgp: &mut TgpState, at: Option<DVec3>, target: Option<Snap>) -> Option<Snap> {
-    tgp.sensor?;
-    if tgp.mode == TgpMode::Slaved || tgp.track.is_some() {
-        return None;
-    }
-    let at = at.filter(|_| tgp.sensor_status == crate::irads::Status::Clear)?;
-    let target = target?;
-    tgp.track = None;
-    tgp.mode = match target {
-        Snap::Object(_) | Snap::Tile(..) => TgpMode::Slaved,
-        Snap::Gun(k, p) => {
-            tgp.track = Some(k);
-            TgpMode::Point(p)
-        }
-    };
-    tgp.sensor_hold = false;
-    tgp.sensor_memory = Some(at);
-    tgp.idle = 0.0;
-    Some(target)
-}
-
-/// Enforce the physical sensor independently of whether it is slewing or holding a target.
-/// A lost moving track becomes a remembered world point, so the camera never follows it
-/// through the airframe. SLV/LOCK can reacquire it once the pilot has restored coverage.
-fn irads_track(
-    tgp: &mut TgpState,
-    orientation: Quat,
-    desired: Vec3,
-    at: Option<DVec3>,
-) -> Option<DVec3> {
-    let sensor = tgp.sensor?;
-    let (body, status) = sensor.point((orientation.inverse() * desired).to_array());
-    tgp.sensor_status = status;
-    tgp.los = Some(orientation * Vec3::from_array(body));
-    if status == crate::irads::Status::Clear {
-        tgp.sensor_memory = at;
-        return at;
-    }
-    if tgp.mode == TgpMode::Slaved || tgp.track.is_some() {
-        if let Some(p) = tgp.sensor_memory.or(at) {
-            tgp.mode = TgpMode::Point(p);
-            tgp.sensor_hold = true;
-        }
-        tgp.track = None;
-    }
-    None
 }
 
 /// The ground the pod looks at round the aircraft at `pos`: the flat world or the deck under
@@ -4096,7 +4122,7 @@ const POD_SNAP: f64 = 30.0;
 
 /// What the settled pod snaps onto.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Snap {
+pub(crate) enum Snap {
     /// A world object, locked.
     Object(usize),
     /// A theater tile object at this map point, designated.
@@ -4106,7 +4132,7 @@ enum Snap {
 }
 
 /// Where gun or vehicle `k` is now (Bevy world, on the ground), None once destroyed.
-fn vehicle_at(c: &crate::combat::Combat, k: usize, ground: &Terrain) -> Option<DVec3> {
+pub(crate) fn vehicle_at(c: &crate::combat::Combat, k: usize, ground: &Terrain) -> Option<DVec3> {
     let u = c.sim.units().get(k).filter(|u| !u.destroyed)?;
     // A gun stands in the middle of its map unit (as drawn).
     let (x, y) = if u.fine.is_some() { u.map_xy() } else { (u.x as f64 + 0.5, u.y as f64 + 0.5) };
@@ -4114,7 +4140,7 @@ fn vehicle_at(c: &crate::combat::Combat, k: usize, ground: &Terrain) -> Option<D
 }
 
 /// The unit nearest the pod's ground point `p` within `POD_SNAP`, friend or foe.
-fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -> Option<Snap> {
+pub(crate) fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -> Option<Snap> {
     use stealth_sim::oflags;
     let centre = |x: i32, y: i32| {
         let (e, n) = crate::combat::map_wu(x, y);
@@ -4226,13 +4252,6 @@ fn slaved_sight(
     eye: DVec3,
     theater: Option<&crate::world::Theater>,
 ) -> Option<Vec3> {
-    (slaved_point(combat, theater)? - eye).as_vec3().try_normalize()
-}
-
-fn slaved_point(
-    combat: Option<&crate::combat::Combat>,
-    theater: Option<&crate::world::Theater>,
-) -> Option<DVec3> {
     // As the tracking camera: the ground lock, else the aircraft or pilot locked.
     combat.and_then(|c| {
         let (sim, t) = (&c.sim, c.sim.targeting());
@@ -4248,7 +4267,7 @@ fn slaved_point(
             let ((e, n, z), _, _) = t.pilot.and_then(|k| crate::combat::remote_motion(c, k))?;
             crate::world::wu_to_bevy(e, n, z)
         };
-        Some(at)
+        (at - eye).as_vec3().try_normalize()
     })
 }
 
@@ -4335,7 +4354,9 @@ fn slew_and_lock(
     let mut view = hsd_view(&state.av, ac);
     follow_view(&mut state.av, view, lo, hi);
     let mut gm = gm_view(&state.av, ac);
-    follow_gm(&mut state.av, gm, lo, hi);
+    // (The ground map's page: an MFD's, or the F-35C's portal's.)
+    let (gm_lo, gm_hi) = (lo, state.av.gm_size() - lo);
+    follow_gm(&mut state.av, gm, gm_lo, gm_hi);
     let f = state
         .av
         .soi_format()
@@ -4384,7 +4405,7 @@ fn slew_and_lock(
             a.gm_range = range;
             gm_view(&a, ac)
         };
-        if edge_zoom(&mut range, size, &mut cursor, &mut placed, delta.y, lo, hi, view_at) {
+        if edge_zoom(&mut range, size, &mut cursor, &mut placed, delta.y, gm_lo, gm_hi, view_at) {
             (av.gm_range, av.gm_cursor, av.gm_view) = (range, cursor, placed);
             gm = gm_view(av, ac);
         }
@@ -4420,6 +4441,7 @@ fn slew_and_lock(
         _ => &mut av.harm_cursor,
     };
     if delta != Vec2::ZERO {
+        let (lo, hi) = if f == Format::Gm { (gm_lo, gm_hi) } else { (lo, hi) };
         *cursor = (*cursor + delta).clamp(lo, hi);
     }
     if !lock && !release {
@@ -4474,9 +4496,6 @@ fn slew_and_lock(
     };
     if let Some(target) = picked {
         av.tgp.mode = TgpMode::Slaved;
-        av.tgp.sensor_memory = None;
-        av.tgp.sensor_hold = false;
-        av.tgp.track = None;
         hud.mode = match target {
             ContactRef::Unit(_) | ContactRef::Pilot(_) => HudMode::Air,
             ContactRef::Object(_) | ContactRef::Point(..) => HudMode::Gnd,
@@ -4710,541 +4729,6 @@ fn nearest(
 mod tests {
     use super::*;
     use crate::mfd::Contact;
-
-    fn f117_displays() -> MfdState {
-        let mut s = MfdState { modern: true, ..default() };
-        s.av.set_mfds(3);
-        s.av.set_rcs(true);
-        s.av.set_irads(true);
-        s
-    }
-
-    #[test]
-    fn irads_presets_keep_stabilization_and_hrz_follows_pitch() {
-        use crate::irads::{Preset, Sensor, SlewMode};
-        let mut s = f117_displays();
-        let mut raster = MapRaster::default();
-        s.cam_zoom = Some(3);
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
-        assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
-        assert_eq!(osb(MfdSide::Right, 3, &s).unwrap().0, "AREA");
-        // Clockwise OSBs 20 and 19 are the top two left-edge buttons: HRZ and SP.
-        assert!(matches!(crate::mfd::osb_edge(10), (crate::mfd::OsbEdge::Left, 0)));
-        assert!(matches!(crate::mfd::osb_edge(11), (crate::mfd::OsbEdge::Left, 1)));
-        let ("HRZ", OsbFn::Cmd(hrz), false) = osb(MfdSide::Right, 10, &s).unwrap() else {
-            panic!()
-        };
-        let ("SP", OsbFn::Cmd(sp), true) = osb(MfdSide::Right, 11, &s).unwrap() else { panic!() };
-        assert_eq!(hrz, MfdCmd::IrPreset(Preset::Horizon));
-        assert_eq!(sp, MfdCmd::IrPreset(Preset::Snowplow));
-        s.av.tgp.sensor = Some(Sensor::Dlir);
-        s.av.tgp.sensor_hold = true;
-        s.av.tgp.track = Some(7);
-        assert!(osb(MfdSide::Right, 10, &s).is_none());
-        apply(&mut s, &mut raster, hrz);
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Dlir), "HRZ must not switch sensors");
-        assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
-        assert!(s.av.tgp.sensor_hold && s.av.tgp.track == Some(7));
-        apply(&mut s, &mut raster, MfdCmd::IrSensor(Sensor::Flir));
-        apply(&mut s, &mut raster, hrz);
-        apply(&mut s, &mut raster, hrz); // Repeated presses select HRZ, never cycle away.
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
-        assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
-        assert_eq!(osb(MfdSide::Right, 10, &s).unwrap().0, "HRZ");
-        assert_eq!(s.cam_zoom, Some(3));
-        assert!(!s.av.tgp.sensor_hold && s.av.tgp.track.is_none());
-        let eye = DVec3::Y * 1000.0;
-        let pose = Quat::from_euler(EulerRot::YXZ, 0.6, -0.15, 0.3);
-        let dir = pod_direction(&s.av.tgp, pose, eye).unwrap();
-        assert!((dir - pose * Vec3::NEG_Z).length() < 1e-6);
-        assert!(dir.y < -0.1, "HRZ follows nose pitch");
-        // Even with ground visible and AREA selected, a preset stays aircraft-relative.
-        assert!(
-            pod_step(&mut s.av.tgp, Vec2::ZERO, 10.0, 3, pose, eye, None, &Terrain::flat(0.0))
-                .is_some()
-        );
-        assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
-        let (_, OsbFn::Cmd(toggle), _) = osb(MfdSide::Right, 3, &s).unwrap() else { panic!() };
-        apply(&mut s, &mut raster, toggle);
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Search);
-        pod_step(&mut s.av.tgp, Vec2::ZERO, 10.0, 3, pose, eye, None, &Terrain::flat(0.0));
-        assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
-        apply(&mut s, &mut raster, sp);
-        assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Search);
-        apply(&mut s, &mut raster, toggle);
-        pod_step(&mut s.av.tgp, Vec2::ZERO, 10.0, 3, pose, eye, None, &Terrain::flat(0.0));
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
-        assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
-    }
-
-    #[test]
-    fn irads_slewing_leaves_either_preset_in_the_selected_mode() {
-        use crate::irads::{Preset, Sensor, SlewMode};
-        let ground = Terrain::flat(0.0);
-        let eye = DVec3::Y * 1000.0;
-        let pose = Quat::from_rotation_x(-0.12);
-        for preset in [Preset::Snowplow, Preset::Horizon] {
-            for sensor_slew in [SlewMode::Area, SlewMode::Search] {
-                let mut tgp = TgpState { sensor: Some(Sensor::Flir), sensor_slew, ..default() };
-                irads_preset(&mut tgp, preset);
-                let at = pod_step(&mut tgp, Vec2::X, 0.1, 0, pose, eye, None, &ground).unwrap();
-                assert_eq!(tgp.mode.label(), sensor_slew.label());
-                assert!(tgp.track.is_none());
-                let moved = pod_step(
-                    &mut tgp,
-                    Vec2::ZERO,
-                    10.0,
-                    0,
-                    Quat::from_rotation_y(0.2) * pose,
-                    eye + DVec3::X * 100.0,
-                    None,
-                    &ground,
-                )
-                .unwrap();
-                match sensor_slew {
-                    SlewMode::Area => {
-                        assert_eq!(moved, at);
-                        assert_eq!(tgp.mode, TgpMode::Area(at));
-                    }
-                    SlewMode::Search => assert!((moved - at).length() > 100.0),
-                }
-                assert!(tgp.track.is_none(), "letting go must not automatically acquire a target");
-            }
-        }
-    }
-
-    #[test]
-    fn irads_stabilization_toggle_preserves_the_current_sight_line() {
-        use crate::irads::SlewMode;
-        let mut s = f117_displays();
-        let mut raster = MapRaster::default();
-        let eye = DVec3::Y * 1000.0;
-        let ground = Terrain::flat(0.0);
-        let at = DVec3::new(0.0, 0.0, -6000.0);
-        s.av.tgp.mode = TgpMode::Area(at);
-        let before = pod_direction(&s.av.tgp, Quat::IDENTITY, eye).unwrap();
-        apply(&mut s, &mut raster, MfdCmd::IrSlewMode);
-        let after = pod_step(&mut s.av.tgp, Vec2::ZERO, 1.0, 0, Quat::IDENTITY, eye, None, &ground)
-            .unwrap();
-        assert!(matches!(s.av.tgp.mode, TgpMode::Search(_)));
-        assert!((after - at).length() < 0.01);
-        assert!((pod_direction(&s.av.tgp, Quat::IDENTITY, eye).unwrap() - before).length() < 1e-6);
-        apply(&mut s, &mut raster, MfdCmd::IrSlewMode);
-        let held = pod_step(&mut s.av.tgp, Vec2::ZERO, 1.0, 0, Quat::IDENTITY, eye, None, &ground)
-            .unwrap();
-        assert_eq!(s.av.tgp.sensor_slew, SlewMode::Area);
-        assert_eq!(s.av.tgp.mode, TgpMode::Area(held));
-        assert!((held - at).length() < 0.01);
-        // A coincident area cue has no direction; changing mode safely uses boresight.
-        s.av.tgp.mode = TgpMode::Area(eye);
-        apply(&mut s, &mut raster, MfdCmd::IrSlewMode);
-        pod_step(&mut s.av.tgp, Vec2::ZERO, 1.0, 0, Quat::IDENTITY, eye, None, &ground);
-        let TgpMode::Search(body) = s.av.tgp.mode else { panic!() };
-        assert!(body.is_finite() && (body.length() - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn irads_designate_never_drops_an_existing_track_and_drop_uses_selected_mode() {
-        use crate::irads::{Sensor, SlewMode};
-        let eye = DVec3::Y * 1000.0;
-        let at = DVec3::new(0.0, 0.0, -6000.0);
-        let dir = (at - eye).as_vec3().normalize();
-        let ground = Terrain::flat(0.0);
-        for sensor_slew in [SlewMode::Area, SlewMode::Search] {
-            for target in [Snap::Object(3), Snap::Tile(120, 450), Snap::Gun(7, at)] {
-                let mut tgp = TgpState { sensor: Some(Sensor::Flir), sensor_slew, ..default() };
-                irads_free(&mut tgp, Quat::IDENTITY, eye, dir, &ground);
-                tgp.los = Some(dir);
-                let free = tgp.mode;
-                assert_eq!(irads_lock(&mut tgp, Some(at), None), None);
-                assert_eq!(tgp.mode, free, "empty ground must not change mode");
-                assert_eq!(irads_lock(&mut tgp, Some(at), Some(target)), Some(target));
-                let tracking = (tgp.mode, tgp.track);
-                assert!(matches!(tgp.mode, TgpMode::Slaved | TgpMode::Point(_)));
-                // Repeated designation neither drops the target nor jumps to a neighbour.
-                assert_eq!(irads_lock(&mut tgp, Some(at), Some(Snap::Object(9))), None);
-                assert_eq!(irads_lock(&mut tgp, Some(at), None), None);
-                assert_eq!((tgp.mode, tgp.track), tracking);
-                irads_drop(&mut tgp, Quat::IDENTITY, eye, None, &ground);
-                assert_eq!(tgp.mode.label(), sensor_slew.label());
-                assert!(tgp.track.is_none() && !tgp.sensor_hold);
-                let held =
-                    pod_step(&mut tgp, Vec2::ZERO, 10.0, 0, Quat::IDENTITY, eye, None, &ground)
-                        .unwrap();
-                assert!((held - at).length() < 0.01, "drop must not jump to the steerpoint");
-            }
-        }
-    }
-
-    #[test]
-    fn irads_designate_requires_visible_ground() {
-        use crate::irads::{Sensor, Status};
-        let at = DVec3::new(0.0, 0.0, -6000.0);
-        let mut tgp = TgpState { sensor: Some(Sensor::Flir), ..default() };
-        for mode in
-            [TgpMode::Snowplow, TgpMode::Horizon, TgpMode::Search(Vec3::NEG_Z), TgpMode::Area(at)]
-        {
-            tgp.mode = mode;
-            for status in [Status::Masked, Status::Limit] {
-                tgp.sensor_status = status;
-                assert_eq!(irads_lock(&mut tgp, Some(at), Some(Snap::Object(3))), None);
-                assert_eq!(tgp.mode, mode);
-            }
-            tgp.sensor_status = Status::Clear;
-            assert_eq!(irads_lock(&mut tgp, None, Some(Snap::Object(3))), None);
-            assert_eq!(tgp.mode, mode);
-        }
-    }
-
-    #[test]
-    fn irads_dlir_search_slews_in_picture_axes_through_nadir() {
-        for z in [-0.1, 0.0, 0.1] {
-            let body = Vec3::new(0.0, -1.0, z).normalize();
-            for (slew, axis) in [(Vec2::X, Vec3::X), (Vec2::Y, Vec3::NEG_Z)] {
-                let mut tgp = TgpState {
-                    sensor: Some(crate::irads::Sensor::Dlir),
-                    sensor_slew: crate::irads::SlewMode::Search,
-                    mode: TgpMode::Search(body),
-                    ..default()
-                };
-                pod_step(
-                    &mut tgp,
-                    slew,
-                    0.1,
-                    0,
-                    Quat::IDENTITY,
-                    DVec3::Y * 1000.0,
-                    None,
-                    &Terrain::flat(0.0),
-                );
-                let TgpMode::Search(next) = tgp.mode else { panic!() };
-                assert!((next - body).dot(axis) > 0.0, "{z}: {slew} moved to {next}");
-            }
-        }
-    }
-
-    #[test]
-    fn irads_centre_survives_page_keys_menus_and_master_modes() {
-        let mut s = f117_displays();
-        let mut raster = MapRaster::default();
-        assert_eq!(s.av.formats[..3], [Format::Hsd, Format::Tgp, Format::Sms]);
-        assert_eq!(s.av.soi_format(), Some(Format::Tgp));
-        assert!(!s.av.available().any(|f| f == Format::Tgp));
-        for cmd in [
-            MfdCmd::Format(MfdSide::Left, Format::Tgp),
-            MfdCmd::Format(MfdSide::Right, Format::Sms),
-            MfdCmd::Row(MfdSide::Right, 0),
-            MfdCmd::RightPage(crate::mfd::RightMfd::Wpn),
-            MfdCmd::RightPage(crate::mfd::RightMfd::Ord),
-            MfdCmd::RightPage(crate::mfd::RightMfd::Way),
-            MfdCmd::Ils,
-            MfdCmd::Ils,
-        ] {
-            apply(&mut s, &mut raster, cmd);
-            assert_eq!(s.av.shown(Format::Tgp), Some(MfdSide::Right), "{cmd:?}");
-            assert!(s.camera_on(MfdSide::Right));
-            assert_eq!(s.av.menu(MfdSide::Right), None);
-        }
-        for mode in [HudMode::Nav, HudMode::Gnd, HudMode::Air, HudMode::Nav] {
-            s.av.set_master(mode);
-            assert_eq!(s.av.shown(Format::Tgp), Some(MfdSide::Right));
-        }
-        // The side displays retain normal format menus and swapping.
-        apply(&mut s, &mut raster, MfdCmd::Format(MfdSide::Third, Format::Hsd));
-        assert_eq!(s.av.format(MfdSide::Third), Format::Hsd);
-        assert_eq!(s.av.format(MfdSide::Right), Format::Tgp);
-        s.av.menu[index(MfdSide::Third)] = Some(0);
-        apply(&mut s, &mut raster, MfdCmd::Assign(MfdSide::Third, Format::Eng));
-        assert_eq!(s.av.formats(MfdSide::Third)[0], Format::Eng);
-        assert_eq!(s.av.format(MfdSide::Third), Format::Eng);
-        s.av.set_irads(false);
-        s.av.select(MfdSide::Right, Format::Sms);
-        assert_eq!(s.av.format(MfdSide::Right), Format::Sms);
-        assert!(s.av.tgp.sensor.is_none());
-    }
-
-    #[test]
-    fn irads_buttons_handoff_the_same_world_point_and_stay_infrared() {
-        use crate::irads::Sensor;
-        let mut s = f117_displays();
-        let mut raster = MapRaster::default();
-        let target = DVec3::new(0.0, 0.0, -4000.0);
-        s.av.tgp.mode = TgpMode::Point(target);
-        s.cam_zoom = Some(2);
-        let flir_origin = s.av.pod_origin();
-        let (_, OsbFn::Cmd(cmd), _) = osb(MfdSide::Right, 1, &s).unwrap() else { panic!() };
-        apply(&mut s, &mut raster, cmd);
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Dlir));
-        assert_eq!(s.av.tgp.mode, TgpMode::Point(target));
-        assert_ne!(s.av.pod_origin(), flir_origin);
-        assert_eq!(s.cam_zoom, Some(2));
-        assert!(s.flir_on());
-        apply(&mut s, &mut raster, MfdCmd::Flir);
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
-        assert_eq!(s.av.tgp.mode, TgpMode::Point(target));
-        assert!(s.flir_on());
-        for (slot, label) in
-            [(0, "FLIR"), (1, "DLIR"), (3, "AREA"), (5, "SLV"), (6, "CZ"), (9, "LOCK")]
-        {
-            assert_eq!(osb(MfdSide::Right, slot, &s).unwrap().0, label);
-        }
-        s.av.soi = Some(Format::Hsd);
-        apply(&mut s, &mut raster, MfdCmd::IrLock);
-        assert_eq!(s.av.soi_format(), Some(Format::Tgp));
-        assert!(s.av.tgp.sensor_lock);
-    }
-
-    #[test]
-    fn irads_laser_requires_an_unmasked_dlir_track_of_the_designated_target() {
-        use crate::irads::{Sensor, Status};
-        use stealth_sim::LaserDesignation as Laser;
-        let at = DVec3::new(0.0, 0.0, -1000.0);
-        let mut tgp = TgpState {
-            sensor: Some(Sensor::Dlir),
-            mode: TgpMode::Slaved,
-            sensor_target: Laser::Object(5),
-            los_ground: Some(at),
-            ..default()
-        };
-        assert_eq!(tgp.lgb_laser(), Some(Laser::Object(5)));
-        for sensor in [Sensor::Flir, Sensor::Dlir] {
-            for status in [Status::Clear, Status::Masked, Status::Limit] {
-                tgp.sensor = Some(sensor);
-                tgp.sensor_status = status;
-                assert_eq!(
-                    tgp.lgb_laser(),
-                    Some(if sensor == Sensor::Dlir && status == Status::Clear {
-                        Laser::Object(5)
-                    } else {
-                        Laser::Off
-                    }),
-                );
-            }
-        }
-        tgp.sensor_status = Status::Clear;
-        for mode in [
-            TgpMode::Area(at),
-            TgpMode::Search(Vec3::NEG_Y),
-            TgpMode::Snowplow,
-            TgpMode::Horizon,
-            TgpMode::Point(at),
-        ] {
-            tgp.mode = mode;
-            assert_eq!(tgp.lgb_laser(), Some(Laser::Off), "{mode:?}");
-        }
-        tgp.track = Some(7);
-        assert_eq!(tgp.irads_target(Laser::Object(5), Some(at)), Laser::Off);
-        assert_eq!(tgp.irads_target(Laser::Unit(8), Some(at)), Laser::Off);
-        tgp.sensor_target = tgp.irads_target(Laser::Unit(7), Some(at));
-        assert_eq!(tgp.lgb_laser(), Some(Laser::Unit(7)));
-        tgp.sensor_hold = true;
-        assert_eq!(tgp.lgb_laser(), Some(Laser::Off), "MEM cannot illuminate");
-        tgp.sensor_hold = false;
-        tgp.los_ground = None;
-        assert_eq!(tgp.lgb_laser(), Some(Laser::Off));
-        tgp.sensor = None;
-        assert_eq!(tgp.lgb_laser(), None, "other aircraft keep implicit illumination");
-    }
-
-    #[test]
-    fn sigint_reports_only_a_live_dlir_object_track() {
-        use crate::irads::{Sensor, Status};
-        use stealth_sim::{LaserDesignation, sigint::Track};
-        let at = DVec3::new(0.0, 0.0, -1000.0);
-        let mut tgp = TgpState {
-            sensor: Some(Sensor::Dlir),
-            mode: TgpMode::Slaved,
-            sensor_target: LaserDesignation::Object(5),
-            los_ground: Some(at),
-            ..default()
-        };
-        assert_eq!(tgp.sigint_track(), Some(Track::Object(5)));
-        tgp.sensor = Some(Sensor::Flir);
-        assert_eq!(tgp.sigint_track(), Some(Track::None));
-        tgp.sensor = Some(Sensor::Dlir);
-        for status in [Status::Masked, Status::Limit] {
-            tgp.sensor_status = status;
-            assert_eq!(tgp.sigint_track(), Some(Track::Masked));
-        }
-        tgp.sensor_status = Status::Clear;
-        tgp.sensor_hold = true;
-        assert_eq!(tgp.sigint_track(), Some(Track::Memory));
-        tgp.sensor_hold = false;
-        for mode in
-            [TgpMode::Area(at), TgpMode::Search(Vec3::NEG_Y), TgpMode::Snowplow, TgpMode::Horizon]
-        {
-            tgp.mode = mode;
-            assert_eq!(tgp.sigint_track(), Some(Track::None));
-        }
-        tgp.mode = TgpMode::Slaved;
-        tgp.los_ground = None;
-        assert_eq!(tgp.sigint_track(), Some(Track::None));
-        tgp.sensor = None;
-        assert_eq!(tgp.sigint_track(), None, "other aircraft keep their cameras");
-    }
-
-    #[test]
-    fn irads_hrz_handoff_uses_dlir_snowplow_as_the_aircraft_moves() {
-        use crate::irads::{Sensor, Status};
-        let mut s = f117_displays();
-        let mut raster = MapRaster::default();
-        apply(&mut s, &mut raster, MfdCmd::IrPreset(crate::irads::Preset::Horizon));
-        assert_eq!(s.av.tgp.mode, TgpMode::Horizon);
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Flir));
-        apply(&mut s, &mut raster, MfdCmd::Flir);
-        assert_eq!(s.av.tgp.sensor, Some(Sensor::Dlir));
-        assert!(osb(MfdSide::Right, 10, &s).is_none());
-        let ground = Terrain::flat(0.0);
-        let eye = DVec3::Y * 3000.0;
-        // HRZ is unavailable on DLIR; the handoff should use its downward preset,
-        // with a stable picture and no artificial masking at the forward stop.
-        let expected = Quat::from_rotation_x(-70_f32.to_radians());
-        for frame in 0..300 {
-            let t = frame as f32 * 0.001;
-            let pose = Quat::from_euler(EulerRot::YXZ, 0.75 + t, 0.15 + t * 0.1, 0.4 - t);
-            let at = pod_step(&mut s.av.tgp, Vec2::ZERO, 0.02, 0, pose, eye, None, &ground);
-            let desired = pod_direction(&s.av.tgp, pose, eye).unwrap();
-            assert!(irads_track(&mut s.av.tgp, pose, desired, at).is_some());
-            assert_eq!(s.av.tgp.sensor_status, Status::Clear);
-            assert_eq!(s.av.tgp.mode, TgpMode::Snowplow);
-            let camera = crate::trackcam::irads_rotation(Sensor::Dlir, pose, s.av.tgp.los.unwrap());
-            let body = pose.inverse() * camera;
-            for axis in [Vec3::X, Vec3::Y, Vec3::NEG_Z] {
-                assert!(
-                    (body * axis - expected * axis).length() < 1e-5,
-                    "HRZ handoff changed the picture at frame {frame}: {body:?}",
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn irads_handoff_keeps_the_aim_but_stops_the_camera_at_the_new_sensors_limits() {
-        use crate::irads::{Sensor, Status};
-        let aircraft_pos = DVec3::Y * 3000.0;
-        for orientation in [Quat::IDENTITY, Quat::from_euler(EulerRot::YXZ, 1.0, -0.15, 0.6)] {
-            for (from, depression, expected) in [
-                (Sensor::Flir, 3.0_f32, Status::Limit),
-                (Sensor::Flir, 7.0, Status::Masked),
-                (Sensor::Flir, 15.0, Status::Clear),
-                (Sensor::Dlir, 15.0, Status::Clear),
-                (Sensor::Dlir, 30.0, Status::Masked),
-                (Sensor::Dlir, 70.0, Status::Limit),
-                (Sensor::Dlir, 90.0, Status::Limit),
-                (Sensor::Dlir, 140.0, Status::Limit),
-            ] {
-                let mut s = f117_displays();
-                s.av.tgp.sensor = Some(from);
-                let eye = aircraft_pos + (orientation * s.av.pod_origin()).as_dvec3();
-                let angle = depression.to_radians();
-                let dir = orientation * Vec3::new(0.0, -angle.sin(), -angle.cos());
-                let aim = eye + dir.as_dvec3() * 5000.0;
-                let ground = Terrain::flat(aim.y);
-                // AREA, a remembered point, and a live target all hand over the same aim.
-                for mode in [TgpMode::Area(aim), TgpMode::Point(aim), TgpMode::Slaved] {
-                    s.av.tgp = TgpState { sensor: Some(from), mode, ..default() };
-                    assert_eq!(irads_track(&mut s.av.tgp, orientation, dir, Some(aim)), Some(aim));
-                    let to = from.next();
-                    apply(&mut s, &mut MapRaster::default(), MfdCmd::IrSensor(to));
-                    let eye = aircraft_pos + (orientation * s.av.pod_origin()).as_dvec3();
-                    let looking = (aim - eye).as_vec3().normalize();
-                    // The handoff frame and subsequent frames must use the destination's
-                    // mount and stops, while retaining the inaccessible world aim for return.
-                    for _ in 0..3 {
-                        let at = pod_step(
-                            &mut s.av.tgp,
-                            Vec2::ZERO,
-                            0.02,
-                            0,
-                            orientation,
-                            eye,
-                            Some(looking),
-                            &ground,
-                        );
-                        let at = if s.av.tgp.mode == TgpMode::Slaved { Some(aim) } else { at };
-                        let desired = pod_direction(&s.av.tgp, orientation, eye).unwrap_or(looking);
-                        let at = irads_track(&mut s.av.tgp, orientation, desired, at);
-                        assert_eq!(
-                            s.av.tgp.sensor_status, expected,
-                            "{from:?} {depression} {mode:?}"
-                        );
-                        assert_eq!(at.is_some(), expected == Status::Clear);
-                        assert_eq!(s.av.tgp.sensor_memory, Some(aim));
-                        let camera =
-                            crate::trackcam::irads_rotation(to, orientation, s.av.tgp.los.unwrap());
-                        let body = orientation.inverse() * (camera * Vec3::NEG_Z);
-                        let (local, side, low, high) = match to {
-                            Sensor::Flir => (Vec3::new(body.x, body.y, -body.z), 65.0, -40.0, 35.0),
-                            Sensor::Dlir => {
-                                (Vec3::new(body.x, -body.z, -body.y), 75.0, -75.0, 85.0)
-                            }
-                        };
-                        let az = local.x.atan2(local.z).to_degrees();
-                        let el = local.y.atan2(local.x.hypot(local.z)).to_degrees();
-                        assert!(
-                            az.abs() <= side + 0.001 && el >= low - 0.001 && el <= high + 0.001
-                        );
-                        assert_eq!(to.visible(body.to_array()), expected == Status::Clear);
-                        if expected == Status::Masked {
-                            assert!((body - orientation.inverse() * looking).length() < 1e-5);
-                        }
-                        if mode == TgpMode::Slaved && expected != Status::Clear {
-                            assert_eq!(s.av.tgp.mode, TgpMode::Point(aim));
-                            assert!(s.av.tgp.sensor_hold);
-                        } else {
-                            assert_eq!(s.av.tgp.mode, mode);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn irads_masks_tracking_in_aircraft_axes_and_retains_last_seen_point() {
-        use crate::irads::{Sensor, Status};
-        let mut tgp = TgpState { sensor: Some(Sensor::Flir), ..default() };
-        let origin = DVec3::new(0.0, 1000.0, 0.0);
-        let seen = DVec3::new(0.0, 0.0, -6000.0);
-        let sight = (seen - origin).as_vec3().normalize();
-        assert_eq!(irads_track(&mut tgp, Quat::IDENTITY, sight, Some(seen)), Some(seen));
-        // A pitch-up buries the previously visible line of sight behind the nose.
-        let pitch = Quat::from_rotation_x(25_f32.to_radians());
-        let moving = seen + DVec3::X * 100.0;
-        let desired = (moving - origin).as_vec3().normalize();
-        assert_eq!(irads_track(&mut tgp, pitch, desired, Some(moving)), None);
-        assert_ne!(tgp.sensor_status, Status::Clear);
-        assert_eq!(tgp.mode, TgpMode::Point(seen));
-        assert!(tgp.sensor_hold);
-        assert!(tgp.track.is_none());
-        // Level again: the remembered point is visible, but has not followed the vehicle.
-        assert_eq!(irads_track(&mut tgp, Quat::IDENTITY, sight, Some(seen)), Some(seen));
-        assert_eq!(tgp.mode, TgpMode::Point(seen));
-        // A bank changes masking too, even though the world aim point has not moved.
-        let bank = Quat::from_rotation_z(std::f32::consts::PI);
-        let down = Vec3::new(0.0, -0.5, -1.0).normalize();
-        assert_ne!(Sensor::Flir.point((bank.inverse() * down).to_array()).1, Status::Clear);
-    }
-
-    #[test]
-    fn irads_ventral_sensor_covers_nadir_without_pointing_singularity() {
-        let mut tgp = TgpState {
-            sensor: Some(crate::irads::Sensor::Dlir),
-            mode: TgpMode::Point(DVec3::ZERO),
-            ..default()
-        };
-        let eye = DVec3::Y * 1000.0;
-        assert_eq!(
-            irads_track(&mut tgp, Quat::IDENTITY, Vec3::NEG_Y, Some(DVec3::ZERO)),
-            Some(DVec3::ZERO),
-        );
-        assert!((tgp.los.unwrap() - Vec3::NEG_Y).length() < 1e-5);
-        tgp.mode = TgpMode::Snowplow;
-        let look = pod_direction(&tgp, Quat::IDENTITY, eye).unwrap();
-        assert!(look.y < -0.9 && look.z < 0.0);
-    }
 
     #[test]
     fn selecting_the_other_mfds_format_swaps() {
@@ -6329,6 +5813,7 @@ mod tests {
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         };
         let contacts = Contacts {
             list: vec![
@@ -6358,6 +5843,7 @@ mod tests {
             seen: true,
             own: false,
             jammer: false,
+            speed: 0.0,
         };
         let contacts =
             Contacts { list: vec![at(1000.0, true, 1), at(1100.0, false, 2)], ..default() };

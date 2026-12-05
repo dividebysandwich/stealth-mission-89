@@ -385,7 +385,10 @@ const TILES: [(UnitName, Category, Side, &str, u16); 23] = {
 /// Every unit of the list, in its order.
 pub(crate) fn catalogue() -> Vec<Entry> {
     let mut list = Vec::new();
-    for kind in crate::menu::AIRCRAFT {
+    // (The Retro F-117 is the F-117A's airframe.)
+    for kind in
+        crate::menu::AIRCRAFT.into_iter().filter(|&k| k != crate::aircraft::AircraftKind::F117Retro)
+    {
         let spec = kind.spec();
         list.push(Entry {
             name: UnitName::Plain(kind.name()),
@@ -1086,8 +1089,11 @@ mod tests {
         let mut sorted = types.clone();
         sorted.sort_by_key(|c| Category::ALL.iter().position(|x| x == c));
         assert_eq!(types, sorted);
-        // Every flyable aircraft is in it.
-        for kind in crate::aircraft::AircraftKind::ALL {
+        // Every flyable aircraft is in it (the Retro F-117 as the F-117A).
+        for kind in crate::aircraft::AircraftKind::ALL
+            .into_iter()
+            .filter(|&k| k != crate::aircraft::AircraftKind::F117Retro)
+        {
             assert!(list.iter().any(|e| e.name == UnitName::Plain(kind.name())), "{kind:?}");
         }
     }

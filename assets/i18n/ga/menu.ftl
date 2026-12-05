@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Aerárthach ionsaithe lúbtha
         Fodhuaineach, 7 g
-        Cockpit nua-aimseartha agus clasaiceach
+        Mar an ceann fíor: 2 chlós, gan ghunna mór
+aircraft-f117retro =
+    .facts =
+        F-117A an chluiche chlasaicigh
+        Cockpit clasaiceach, 4 chlós, gunna mór
+        Diúracáin aer-go-haer, lorg radair níos mó
 aircraft-f16 =
     .facts =
         Trodaire il-róil
@@ -305,6 +310,16 @@ aircraft-f4e =
         Trodaire-buamadóir ó ré Vítneam, píolóta agus oifigeach córas arm
         Mach 2.2, gunna M61 faoin tsrón
         Sparrow i gceithre log faoin mbolg, Sidewinder
+aircraft-f15e =
+    .facts =
+        Trodaire stailce déróil, píolóta agus oifigeach córas arm
+        Mach 2.3, gunna M61, radar leanúna tír-raoin
+        Buamaí i sraitheanna ar a umair chomhfhoirmeacha, podanna LANTIRN
+aircraft-f35c =
+    .facts =
+        Trodaire il-róil stealth ó na hiompróirí
+        Mach 1.6, 7.5 g, cockpit lánléargais le scáileán tadhaill
+        Bánna inmheánacha arm, pylons sciatháin d'ualaí troma
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh
@@ -397,12 +412,6 @@ menu-start-slider =
         Am an éirí den talamh
         Oíche ó 18:00 go 06:00
         Coinnithe ag MISEAN NUA
-menu-realistic-weapons = Airm réadúla
-    .facts =
-        Teorainneacha an aerárthaigh fhíor
-        2 chlós arm in ionad 4
-        Gan diúracáin AIM-9 ná AIM-120
-        Gan éirí den talamh ná tuirlingt ar iompróirí aerárthaigh
 menu-crash-protection = Cosaint in aghaidh tuairteanna
     .facts =
         Tarraingíonn suas go huathoibríoch gar don talamh (gear suas)

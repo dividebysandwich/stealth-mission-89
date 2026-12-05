@@ -37,7 +37,6 @@ fm-auto-detail = DETAIL PEMANDANGAN OTOMATIS
 fm-fullscreen = LAYAR PENUH
 fm-vsync = SINKRONISASI VERTIKAL
 fm-fps-cap = BATAS LAJU BINGKAI
-fm-cockpit = KOKPIT
 fm-hud = HUD
 fm-avionics = AVIONIK
 fm-auto-trim = TRIM OTOMATIS

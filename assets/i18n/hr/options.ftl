@@ -11,10 +11,6 @@ options-footer = Spremljeno za sljedeće letove; prekidači realizma biraju se u
 
 options-section-language = Jezik
 options-section-classic-modern = Klasično / Moderno
-options-cockpit = Kokpit
-    .facts =
-        Moderno: zasloni visoke razlučivosti s tipkama na rubu
-        Klasično: raspored instrumentne ploče iz DOS-ova doba i zasloni 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderno: zeleni HUD visoke razlučivosti u stilu F-16 s načinima NAV, AA i AG

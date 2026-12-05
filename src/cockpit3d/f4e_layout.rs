@@ -385,6 +385,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 
@@ -516,6 +517,7 @@ impl PanelLayout {
             rmpd: None,
             a6: None,
             f14: None,
+            pcd: None,
         }
     }
 }

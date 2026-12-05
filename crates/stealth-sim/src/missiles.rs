@@ -472,7 +472,8 @@ impl Sim {
             if spec == 28 && gl >= 0 && (gl as usize) < self.objects.len() {
                 let o = self.obj(gl);
                 // The laser spot needs the designator's line of sight too.
-                if self.lgb_illuminated(self.pl.last_input.lgb_laser)
+                if self.f117_laser_allows_guidance()
+                    && self.player_sees(o.x, o.y, 0)
                     && self.acquire(s, o.x, o.y, 0, 28)
                 {
                     aim = self.acq_aim;
@@ -803,34 +804,21 @@ impl Sim {
         })
     }
 
-    /// Whether the current ground lock can be illuminated, including the designator's
-    /// weather visibility. Both bomb flight models use this when they need guidance.
-    /// None keeps the implicit laser used by aircraft without an explicit designator.
-    pub fn lgb_illuminated(&self, laser: Option<LaserDesignation>) -> bool {
-        let Some(g) = self.valid_gnd() else { return false };
-        if laser.is_some_and(|d| d == LaserDesignation::Off || d != self.ground_designation()) {
-            return false;
-        }
-        let o = self.objects[g];
-        self.player_sees(o.x, o.y, 0)
-    }
-
-    /// Automatic lasing is needed only while this pilot has a live laser-guided bomb.
-    /// Other pilots' weapons and non-laser stores must not light the cockpit indication.
-    pub fn lgb_lasing(&self, laser: Option<LaserDesignation>) -> bool {
-        Self::own_slots().any(|s| self.proj[s].ttl > 0 && self.proj[s].spec == 28)
-            && self.lgb_illuminated(laser)
-    }
-
     /// A falling laser-guided bomb at `p` (ft: east, south, up) steering its velocity `v` for
     /// `dt` s toward the laser spot on the ground lock while the designator sees it: across
     /// its path, for where it would land, with its fins' limited pull.
     fn steer_lgb(&self, p: &[f64; 3], v: &mut [f64; 3], dt: f64) {
-        if !self.lgb_illuminated(self.pl.last_input.lgb_laser) {
+        if !self.f117_laser_allows_guidance() {
             return;
         }
         let gl = self.pl.gnd_lock;
+        if gl < 0 || gl as usize >= self.objects.len() {
+            return;
+        }
         let o = self.obj(gl);
+        if !self.player_sees(o.x, o.y, 0) {
+            return;
+        }
         let (tx, ty) = ((o.x as f64 + 0.5) * 32.0, (o.y as f64 + 0.5) * 32.0);
         let h = p[2] - self.hill_alt(o.x, o.y) as f64;
         if h <= 0.0 {

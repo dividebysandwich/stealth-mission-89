@@ -410,6 +410,52 @@ impl Aero {
         vtol: None,
     };
 
+    /// F-35C Lightning II: one F135 (28,000 lb dry, 43,000 lb in afterburner) against
+    /// 55,000 lb with its internal fuel (19,750 lb), the carrier variant's big wing (668 ft^2,
+    /// 82 lb/ft^2) and its high angle of attack: a slow approach, Mach 1.6 high up, 7.5 g. Its
+    /// stores ride in the bays, so they add no drag (`cd_bay` while the doors are open).
+    pub const F35C: Aero = Aero {
+        wing_loading: 82.0,
+        dry_weight: 34_800.0,
+        ref_weight: 55_000.0,
+        thrust_ratio: 0.51,
+        ab_thrust_ratio: 0.78,
+        ab_thrust_mach: 0.7,
+        thrust_mach: 0.0,
+        cl_alpha: 4.3,
+        alpha_stall: 0.50,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.45,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.38,
+        alpha_flaps: 0.04,
+        cd0: 0.021,
+        cd_k: 0.13,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.05,
+        cd_speed_brake: 0.08,
+        cd_bay: 0.012,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.88,
+            peak_mach: 1.1,
+            peak: 0.030,
+            supersonic: 0.019,
+        },
+        n_max: 7.5,
+        n_min: -3.0,
+        roll_rate: 3.3,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
     /// The F/A-18E: two F414s (about 26,000 lbf dry, 44,000 lbf with the afterburners) on
     /// 47,000 lb, 500 ft^2 of wing with big leading edge extensions, so it flies to a high angle
     /// of attack and comes aboard slowly with its flaps down; draggy through the transonic
@@ -560,6 +606,52 @@ impl Aero {
         pitch_rate_max: 0.70,
         push_rate: 0.55,
         yaw_rate_max: 0.45,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    /// F-15E Strike Eagle: two F100-PW-229s (17,800 lb dry, 29,100 lb with the afterburners
+    /// each) against 54,600 lb with full internal and conformal fuel on 608 ft^2 of wing (90
+    /// lb/ft^2). About Mach 1.2 on the deck and past Mach 2 high up even with its conformal
+    /// tanks, 9 g (it bleeds speed when heavy), a big wing for a 130 kt approach.
+    pub const F15E: Aero = Aero {
+        wing_loading: 90.0,
+        dry_weight: 31_700.0,
+        ref_weight: 54_600.0,
+        thrust_ratio: 0.55,
+        ab_thrust_ratio: 0.88,
+        ab_thrust_mach: 1.2,
+        thrust_mach: 0.05,
+        cl_alpha: 3.9,
+        alpha_stall: 0.40,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.36,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.15,
+        alpha_flaps: 0.04,
+        cd0: 0.022,
+        cd_k: 0.12,
+        cd_sep: 0.55,
+        cl_sep: 1.1,
+        cd_gear: 0.022,
+        cd_flaps: 0.05,
+        cd_speed_brake: 0.14,
+        cd_bay: 0.0,
+        cd_idle: 0.024,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.82,
+            peak_mach: 1.08,
+            peak: 0.040,
+            supersonic: 0.022,
+        },
+        n_max: 9.0,
+        n_min: -3.0,
+        roll_rate: 3.2,
+        pitch_rate_max: 0.65,
+        push_rate: 0.6,
+        yaw_rate_max: 0.5,
         rotate_rate: ROTATE_RATE,
         swing_wing: None,
         vtol: None,

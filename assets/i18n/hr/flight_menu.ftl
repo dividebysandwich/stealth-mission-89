@@ -37,7 +37,6 @@ fm-auto-detail = AUTO DETALJI OKOLIŠA
 fm-fullscreen = CIJELI ZASLON
 fm-vsync = VERTIKALNA SINKRONIZACIJA
 fm-fps-cap = OGRANIČENJE BROJA SLIČICA
-fm-cockpit = KOKPIT
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTO TRIM

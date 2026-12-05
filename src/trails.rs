@@ -231,7 +231,7 @@ pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Optio
         return Some([Vec3::new(-20.3, 5.4, -1.8), Vec3::new(20.3, 5.4, -1.8)]);
     }
     let (x, z) = match kind {
-        F117 => (6.6, 3.5),
+        F117 | F117Retro => (6.6, 3.5),
         F16 => (4.7, 1.5),
         F22 => (6.8, 3.7),
         FA18E | EA18G => (6.6, 3.2),
@@ -245,6 +245,10 @@ pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Optio
         F111 => (9.5 - 4.6 * sweep, 4.1 + 5.3 * sweep),
         // The tips of the outer panels (12 degrees of dihedral), behind the middle.
         F4E => (5.87, 4.0),
+        // The raked tips, 4.15 m behind the middle.
+        F15E => (6.50, 4.15),
+        // The tips, 3.2 m behind the middle.
+        F35C => (6.55, 3.2),
         UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
     };
     Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])

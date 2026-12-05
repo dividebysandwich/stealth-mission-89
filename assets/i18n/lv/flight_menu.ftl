@@ -37,7 +37,6 @@ fm-auto-detail = AUTO AINAVAS DETALIZĀCIJA
 fm-fullscreen = PILNEKRĀNS
 fm-vsync = VERTIKĀLĀ SINHRONIZĀCIJA
 fm-fps-cap = KADRU NOMAIŅAS IEROBEŽOJUMS
-fm-cockpit = KABĪNE
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTO TRIM

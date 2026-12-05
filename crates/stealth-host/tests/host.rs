@@ -179,58 +179,44 @@ fn a_campaign_keeps_its_rules() {
     assert_eq!(Host::resume(old, &data, easy).unwrap().rules, easy);
 }
 
-/// The real F-117A, chosen for one sortie or by the campaign's rule: two bays without the
+/// The real F-117A, chosen for one sortie (not the Retro F-117): two bays without the
 /// air-to-air missiles in its briefing, only for the F-117A.
 #[test]
 fn a_sortie_briefs_the_real_f117() {
     use stealth_campaign::{MissionKind, Progress, Sortie};
     use stealth_mission::Plane;
     let data = theater::game_data().unwrap();
-    for rule in [false, true] {
-        let rules = Rules { realistic_weapons: rule, ..Default::default() };
-        let mut host = Host::new(setup("central_europe"), &data, rules).unwrap();
-        host.state.tick(0.1, &stealth_campaign::WorldView::default(), &[]);
-        for chosen in [false, true] {
-            for aircraft in [Aircraft::F117, Aircraft::F16] {
-                for kind in [MissionKind::Recon, MissionKind::Strike] {
-                    let offer = host.state.board.iter().find(|o| o.kind == kind).cloned().unwrap();
-                    let sortie = Sortie {
-                        id: 1,
-                        base: offer.base,
-                        offer,
-                        aircraft,
-                        started: 0.0,
-                        progress: Progress::default(),
-                        flight: 0,
-                        position: 0,
-                        crew: Vec::new(),
-                        realistic: chosen,
-                    };
-                    let m = stealth_host::glue::sortie_mission(&host.mission, &host.state, &sortie);
-                    let real = (rule || chosen) && aircraft == Aircraft::F117;
-                    assert_eq!(
-                        m.settings.plane,
-                        if real { Plane::Lockheed } else { Plane::Fictional }
-                    );
-                    assert_eq!(m.loadout.usable_bays, if real { 2 } else { 4 });
-                    let weapons: Vec<_> = m
-                        .loadout
-                        .bays
-                        .iter()
-                        .take(m.loadout.usable_bays)
-                        .map(|b| b.weapon)
-                        .collect();
-                    let expected = match (kind, real) {
-                        (MissionKind::Recon, true) => vec![16, 2],
-                        (MissionKind::Recon, false) => vec![16, 0, 2, 0],
-                        (_, true) => vec![6, 8],
-                        (_, false) => vec![6, 8, 6, 0],
-                    };
-                    assert_eq!(
-                        weapons, expected,
-                        "{aircraft:?} {kind:?} rule={rule} chosen={chosen}"
-                    );
-                }
+    let mut host = Host::new(setup("central_europe"), &data, Rules::default()).unwrap();
+    host.state.tick(0.1, &stealth_campaign::WorldView::default(), &[]);
+    for chosen in [false, true] {
+        for aircraft in [Aircraft::F117, Aircraft::F16] {
+            for kind in [MissionKind::Recon, MissionKind::Strike] {
+                let offer = host.state.board.iter().find(|o| o.kind == kind).cloned().unwrap();
+                let sortie = Sortie {
+                    id: 1,
+                    base: offer.base,
+                    offer,
+                    aircraft,
+                    started: 0.0,
+                    progress: Progress::default(),
+                    flight: 0,
+                    position: 0,
+                    crew: Vec::new(),
+                    realistic: chosen,
+                };
+                let m = stealth_host::glue::sortie_mission(&host.mission, &host.state, &sortie);
+                let real = chosen && aircraft == Aircraft::F117;
+                assert_eq!(m.settings.plane, if real { Plane::Lockheed } else { Plane::Fictional });
+                assert_eq!(m.loadout.usable_bays, if real { 2 } else { 4 });
+                let weapons: Vec<_> =
+                    m.loadout.bays.iter().take(m.loadout.usable_bays).map(|b| b.weapon).collect();
+                let expected = match (kind, real) {
+                    (MissionKind::Recon, true) => vec![16, 2],
+                    (MissionKind::Recon, false) => vec![16, 0, 2, 0],
+                    (_, true) => vec![6, 8],
+                    (_, false) => vec![6, 8, 6, 0],
+                };
+                assert_eq!(weapons, expected, "{aircraft:?} {kind:?} chosen={chosen}");
             }
         }
     }
@@ -1503,4 +1489,32 @@ fn air_defence_goes_offline_without_power_and_fuel() {
     }
     assert_eq!(sim.objects()[site.object as usize].flags & offline, 0);
     assert!(cut.iter().all(|&k| !sim.units()[k].offline()));
+}
+
+/// The frag mode's view of the simulation (a coop client's, without the host) tags the strategic
+/// facilities' buildings as the host does: the same unit for each facility, and no other.
+#[test]
+fn a_client_tags_the_facility_buildings_as_the_host_does() {
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let view = stealth_host::glue::campaign_view(&host.state, &sim);
+    let tagged = view.units.iter().filter(|u| u.facility.is_some()).count();
+    assert_eq!(tagged, host.state.facilities.len());
+    for f in &host.state.facilities {
+        let k = host.facility_unit(f.id).unwrap();
+        assert_eq!(view.units[k].facility, Some(f.id));
+    }
+    // An interdiction frag may go for the enemy's facilities in reach with it; the untagged
+    // view has none (the buildings are not known for what they are).
+    let facilities = |view: &stealth_campaign::WorldView| {
+        let kind = stealth_campaign::MissionKind::Interdiction;
+        let all = host.state.frag_candidates(kind, view);
+        all.iter().filter(|(t, ..)| matches!(t, stealth_campaign::FragTarget::Facility(_))).count()
+    };
+    assert!(facilities(&view) > 0);
+    assert_eq!(facilities(&stealth_host::glue::world_view(&sim)), 0);
 }

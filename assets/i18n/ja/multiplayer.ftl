@@ -87,7 +87,6 @@ mp-address-note = 他のプレイヤーはこのコンピューターのアド�
 mp-list-public = 公開サーバーリストに掲載（他のプレイヤーがサーバーリストでゲームを見つけられます）
 mp-rules = 全員共通のルール
 mp-time-of-day = 時刻（月明かりの夜）
-mp-realistic-weapons = リアルなF-117A兵装
 mp-friendly-fire = 友軍誤射
 mp-airframe-losses = 損失は資源を消費
 mp-ai-missions = 味方AIの任務

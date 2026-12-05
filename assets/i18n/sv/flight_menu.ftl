@@ -37,7 +37,6 @@ fm-auto-detail = AUTO TERRÄNGDETALJ
 fm-fullscreen = HELSKÄRM
 fm-vsync = VERTIKAL SYNKRONISERING
 fm-fps-cap = BILDFREKVENSGRÄNS
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONIK
 fm-auto-trim = AUTOTRIM

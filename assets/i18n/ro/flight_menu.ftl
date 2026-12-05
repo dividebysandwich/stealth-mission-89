@@ -37,7 +37,6 @@ fm-auto-detail = DETALII AUTO PEISAJ
 fm-fullscreen = ECRAN COMPLET
 fm-vsync = SINCRONIZARE VERTICALĂ
 fm-fps-cap = LIMITĂ DE CADRE
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONICĂ
 fm-auto-trim = TRIM AUTO

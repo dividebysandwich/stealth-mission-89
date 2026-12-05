@@ -37,7 +37,6 @@ fm-auto-detail = AUTOM. APLINKOS DETALUMAS
 fm-fullscreen = VISAS EKRANAS
 fm-vsync = VERTIKALIOJI SINCHRONIZACIJA
 fm-fps-cap = KADRŲ DAŽNIO RIBA
-fm-cockpit = KABINA
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTOM. TRIM

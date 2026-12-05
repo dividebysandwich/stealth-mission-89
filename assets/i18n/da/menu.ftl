@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Stealth-angrebsfly
         Subsonisk, 7 g
-        Moderne og klassisk cockpit
+        Som det rigtige: 2 skakte, ingen kanon
+aircraft-f117retro =
+    .facts =
+        Det klassiske spils F-117A
+        Klassisk cockpit, 4 skakte, kanon
+        Luft-til-luft-missiler, større radarsignatur
 aircraft-f16 =
     .facts =
         Multirolle-jager
@@ -305,6 +310,16 @@ aircraft-f4e =
         Jagerbomber fra Vietnamkrigens tid, pilot og våbensystemofficer
         Mach 2,2, M61-kanon under næsen
         Sparrow i fire fordybninger under bugen, Sidewinder
+aircraft-f15e =
+    .facts =
+        Jagerbomber med dobbeltrolle, pilot og våbensystemofficer
+        Mach 2,3, M61-kanon, terrænfølgeradar
+        Bomber i rækker på konformtankene, LANTIRN-pods
+aircraft-f35c =
+    .facts =
+        Hangarskibsbaseret stealth-multirolle-jager
+        Mach 1,6, 7,5 g, panoramisk berøringsskærm-cockpit
+        Indvendige våbenrum, vingepyloner til tunge laster
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side
@@ -397,12 +412,6 @@ menu-start-slider =
         Starttidspunkt
         Nat fra 18:00 til 06:00
         Bevares af NY MISSION
-menu-realistic-weapons = Realistiske våben
-    .facts =
-        Det rigtige flys begrænsninger
-        2 våbenskakte i stedet for 4
-        Ingen AIM-9- eller AIM-120-missiler
-        Ingen start eller landing på hangarskib
 menu-crash-protection = Havariværn
     .facts =
         Trækker automatisk op nær jorden (understel oppe)

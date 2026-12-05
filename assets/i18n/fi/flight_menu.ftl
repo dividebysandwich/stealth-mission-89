@@ -37,7 +37,6 @@ fm-auto-detail = MAISEMAN AUTOM. YKSITYISKOHDAT
 fm-fullscreen = KOKO NÄYTTÖ
 fm-vsync = PYSTYTAHDISTUS
 fm-fps-cap = KUVATAAJUUDEN RAJA
-fm-cockpit = OHJAAMO
 fm-hud = HUD
 fm-avionics = AVIONIIKKA
 fm-auto-trim = AUTOTRIMMI

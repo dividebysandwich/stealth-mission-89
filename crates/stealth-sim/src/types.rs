@@ -351,6 +351,8 @@ pub struct Emitter {
 
 /// Fine units of a gun round's position and velocity per world unit (1/256 wu).
 pub const ROUND_FINE: i32 = 256;
+/// `Commands::select`'s station for the cannon.
+pub const SELECT_GUN: u8 = u8::MAX;
 
 /// Gun round, in fine units ([`ROUND_FINE`] per world unit, x east and y south like the map,
 /// velocities per frame); x == 0 is a free slot.
@@ -518,6 +520,10 @@ pub struct Commands {
     pub clear_target: bool,
     /// Camera keys `/` `,` `.` `m`: 0 / 0x4000 / 0x8000 / 0xC000.
     pub camera_dir: Option<u16>,
+    /// Select the weapon on this station (`bays` index; `SELECT_GUN`: the cannon): a touch on
+    /// the F-35C's stores page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<u8>,
     /// Shift-F10.
     pub eject: bool,
     /// Alt-T: toggle invulnerability (marks the mission as training).
@@ -646,6 +652,10 @@ pub struct PlayerState {
     /// lift.
     #[serde(default, skip_serializing_if = "is_zero_engine")]
     pub engine: [u8; 3],
+    /// The stick as the flight model applies it (pitch, roll; -100..100), for the crew's
+    /// cockpit (the F-15E's back seat's stick follows it).
+    #[serde(default, skip_serializing_if = "is_zero_stick")]
+    pub stick: [i8; 2],
     /// The SLAM-ER page (`crate::slam`): the channel selected, each channel's program and the
     /// slew steering the selected missile once its seeker is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -679,6 +689,10 @@ fn is_zero_engine(v: &[u8; 3]) -> bool {
     *v == [0; 3]
 }
 
+fn is_zero_stick(v: &[i8; 2]) -> bool {
+    *v == [0; 2]
+}
+
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
@@ -701,16 +715,7 @@ pub struct PodAim {
     pub ground: Option<(i32, i32)>,
 }
 
-/// What an explicit laser designator is illuminating. Identity is retained across moving
-/// unit updates, but a new lock cannot inherit illumination of the previous target.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum LaserDesignation {
-    #[default]
-    Off,
-    Object(usize),
-    Point(i32, i32),
-    Unit(u16),
-}
+pub use crate::f117::LaserDesignation;
 
 /// An attack helicopter's turret: how far it turns from the nose and how far its gun lowers
 /// and raises (BAM; the AH-1Z's: 110 degrees each side, 50 down, 20 up).
@@ -853,6 +858,14 @@ pub struct Airframe {
     /// officer's seat behind the pilot.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub phantom: bool,
+    /// The F-15E Strike Eagle (external stores, as the F-16): a cannon, a weapon systems
+    /// officer's seat, low-level flying behind its terrain following radar as the Tornado's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
+    /// The F-35C Lightning II: internal bays and a small radar return as the F-22A's (wing
+    /// pylons give both up: then `external_stores` too).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
 }
 
 /// Landing option.
@@ -946,6 +959,14 @@ pub struct SimOptions {
     /// The aircraft is the F-4E Phantom II: seen as one by the other pilots, a second seat.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub phantom: bool,
+    /// The aircraft is the F-15E Strike Eagle: seen as one by the other pilots, a second seat,
+    /// the Tornado's low-level flying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
+    /// The aircraft is the F-35C Lightning II: seen as one by the other pilots, the F-22A's
+    /// small radar return while its stores are inside.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -1006,6 +1027,8 @@ impl Default for SimOptions {
             tomcat: false,
             aardvark: false,
             phantom: false,
+            strike_eagle: false,
+            lightning: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

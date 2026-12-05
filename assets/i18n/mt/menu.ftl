@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Ajruplan stealth tal-attakk
         Subsoniku, 7 g
-        Kokpit modern u klassiku
+        Bħal dak veru: 2 weapon bays, bla kanun
+aircraft-f117retro =
+    .facts =
+        L-F-117A tal-logħba klassika
+        Kokpit klassiku, 4 weapon bays, kanun
+        Missili ajru-ajru, firma tar-radar akbar
 aircraft-f16 =
     .facts =
         Ġellied multirole
@@ -305,6 +310,16 @@ aircraft-f4e =
         Ajruplan tal-ġlied u bumbardament tal-era tal-Vjetnam, pilota u uffiċjal tas-sistemi tal-armi
         Mach 2.2, kanun M61 taħt il-geddum
         Sparrow f'erba' niċeċ taħt iż-żaqq, Sidewinder
+aircraft-f15e =
+    .facts =
+        Ajruplan tal-ġlied u attakk b'rwol doppju, pilota u uffiċjal tas-sistemi tal-armi
+        Mach 2.3, kanun M61, radar li jsegwi t-terren
+        Bombi f'ringieli fuq it-tankijiet konformi, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Ġellied multirole stealth tal-ġarrieri tal-ajruplani
+        Mach 1.6, 7.5 g, cockpit panoramiku bl-iskrin tal-mess
+        Kompartimenti interni tal-armi, pylons tal-ġwienaħ għal tagħbijiet tqal
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin
@@ -397,12 +412,6 @@ menu-start-slider =
         Ħin tat-tluq
         Lejl minn 18:00 sa 06:00
         Jinżamm minn NEW MISSION
-menu-realistic-weapons = Armi realistiċi
-    .facts =
-        Il-limiti tal-ajruplan veru
-        2 weapon bays minflok 4
-        L-ebda missili AIM-9 jew AIM-120
-        L-ebda tluq jew inżul fuq carrier
 menu-crash-protection = Protezzjoni mill-ħabtiet
     .facts =
         Titla' awtomatikament qrib l-art (gear mgħolli)

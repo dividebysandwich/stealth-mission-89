@@ -37,7 +37,6 @@ fm-auto-detail = ΑΥΤΟΜΑΤΗ ΛΕΠΤΟΜΕΡΕΙΑ ΤΟΠΙΟΥ
 fm-fullscreen = ΠΛΗΡΗΣ ΟΘΟΝΗ
 fm-vsync = ΚΑΘΕΤΟΣ ΣΥΓΧΡΟΝΙΣΜΟΣ
 fm-fps-cap = ΟΡΙΟ ΡΥΘΜΟΥ ΚΑΡΕ
-fm-cockpit = ΠΙΛΟΤΗΡΙΟ
 fm-hud = HUD
 fm-avionics = ΗΛΕΚΤΡΟΝΙΚΑ ΠΤΗΣΗΣ
 fm-auto-trim = AUTO TRIM

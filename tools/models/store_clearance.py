@@ -4,7 +4,8 @@ aircraft.py) clear the airframe, each other and the ground:
     blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/store_clearance.py
 
 For every jet, every station and every load it takes (its rack and all its rounds), the posed
-meshes must not cut into the airframe (its body, parts and pylons; the Tornado's at full forward
+meshes must not cut into the airframe (its body, parts and pylons, but a weapon bay's stores
+up in their bay; the Tornado's at full forward
 and full aft sweep), nor into the gear when down, nor reach below the ground under the wheels,
 no two stations' loads may cut into each other (but those never loaded together, nor a long
 store and the station it takes too), nor the rounds
@@ -34,7 +35,8 @@ GROUND = {23: lambda y: aircraft.F16_GROUND, 32: lambda y: aircraft.A10_GROUND, 
           47: lambda y: aircraft.harrier_ground(y), 79: lambda y: aircraft.FA18E_GROUND,
           81: lambda y: aircraft.FA18E_GROUND, 27: lambda y: aircraft.A6_GROUND,
           5: lambda y: aircraft.F14_GROUND, 29: lambda y: aircraft.F111_GROUND,
-          8: lambda y: aircraft.F4_GROUND}
+          8: lambda y: aircraft.F4_GROUND, 34: lambda y: aircraft.F15_GROUND,
+          37: lambda y: -aircraft.F35_LIFT}
 # Full aft sweep of the swing-wing jets' outer wings (degrees from fully forward): the
 # Tornado's, the F-14's (68 degrees, 48.9 in the model: its stores hang from the gloves
 # and the body, which the wings sweep past).
@@ -148,7 +150,8 @@ def check(table):
                     rtree = tree(rounds_only(table, jet, frames, s["station"], w, inset=0.012))
                     lt = load_tris(table, jet, frames, s["station"], w)
                     name = f"aircraft_{jet:03} sweep {sweep:.0f} station {s['station'] + 1} weapon {w}"
-                    if body_t.overlap(rtree):
+                    # A bay's stores sit up in it (the bay has no hollow of its own).
+                    if s.get("kind") != "bay" and body_t.overlap(rtree):
                         failures.append(f"{name}: into the airframe")
                     rounds = [rounds_only(table, jet, frames, s["station"], w, inset=0.012, only=k)
                               for k in range(len(s["loads"][str(w)]["rounds"]))]

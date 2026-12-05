@@ -1,7 +1,8 @@
 //! The player's MFD panels' own screens (a Winwing MFD-1's, any small monitor's): a borderless
-//! fullscreen window on each monitor given to MFD1..MFD4 shows the cockpit's display on that
+//! fullscreen window on each monitor given to MFD1..MFD5 shows the cockpit's display on that
 //! panel (`cockpit3d::physical`), the pod's picture under it, turned the way the monitor is
-//! mounted.
+//! mounted. MFD5 shows a large display (the F-35C's panoramic one), a touchscreen: the mouse
+//! or a touch on its window presses its controls (`window_touch`).
 //!
 //! The choices are the machine's (`config/mfd_displays.json`, the MFD PANELS dialog); for tests
 //! `--mfd-display 1=HEADLESS-2:270` puts MFD1 on that monitor turned 270° (clockwise).
@@ -54,11 +55,19 @@ impl Default for SlotDisplay {
 pub const OFFSET_RANGE: std::ops::RangeInclusive<f32> = -0.5..=0.5;
 pub const SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.5..=1.5;
 
-/// The screens of MFD1..MFD4.
+/// The screens of MFD1..MFD5.
 #[derive(Resource, Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
 pub struct MfdDisplays {
+    /// (A file saved with fewer panels, before MFD5, keeps its screens.)
+    #[serde(deserialize_with = "any_slots")]
     pub slots: [SlotDisplay; SLOTS],
+}
+
+/// The panels' screens from a list of any length: the missing ones unset, extra ones dropped.
+fn any_slots<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[SlotDisplay; SLOTS], D::Error> {
+    let v: Vec<SlotDisplay> = Vec::deserialize(d)?;
+    Ok(std::array::from_fn(|k| v.get(k).cloned().unwrap_or_default()))
 }
 
 impl MfdDisplays {
@@ -69,7 +78,7 @@ impl MfdDisplays {
         for w in args.windows(2).filter(|w| w[0] == "--mfd-display") {
             match parse_arg(&w[1]) {
                 Some((k, s)) => d.slots[k] = s,
-                None => warn!("--mfd-display {}: expected <1..4>=<monitor>[:<degrees>]", w[1]),
+                None => warn!("--mfd-display {}: expected <1..5>=<monitor>[:<degrees>]", w[1]),
             }
         }
         d
@@ -121,7 +130,7 @@ impl Plugin for MfdWindowsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(MfdDisplays::load())
             .init_resource::<ShowNumbers>()
-            .add_systems(Update, (manage, show).chain());
+            .add_systems(Update, (manage, show, window_touch).chain());
     }
 }
 
@@ -332,6 +341,7 @@ fn show(
         (With<Outline>, Without<Edge>),
     >,
     mut edges: Query<(&Edge, &mut Sprite, &mut Transform), Without<Picture>>,
+    images: Res<Assets<Image>>,
 ) {
     // Until the page draws again.
     let shown = std::mem::take(&mut numbers.0);
@@ -352,7 +362,22 @@ fn show(
         if sprite.image != image {
             sprite.image = image;
         }
-        let size = picture_size(ext.size[k], window.size(), d);
+        let mut size = picture_size(ext.size[k], window.size(), d);
+        let (turn, mut at) = placement(d, window.size());
+        // The pod's picture in the part of a panoramic display showing it, its shape kept.
+        let mut rect = None;
+        if pod
+            && let Some(area) = ext.pod_area[k]
+            && let Some(img) = images.get(&sprite.image)
+        {
+            let (s, centre, r) = pod_part(size, area, img.size_f32());
+            size = s;
+            at += (turn * centre.extend(0.0)).truncate();
+            rect = Some(r);
+        }
+        if sprite.rect != rect {
+            sprite.rect = rect;
+        }
         if sprite.custom_size != Some(size) {
             sprite.custom_size = Some(size);
         }
@@ -361,7 +386,7 @@ fn show(
         if sprite.color != colour {
             sprite.color = colour;
         }
-        place(&mut tf, placement(d, window.size()));
+        place(&mut tf, (turn, at));
     }
     for (part, mut tf, mut vis) in &mut labels {
         vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
@@ -394,6 +419,67 @@ fn show(
     }
 }
 
+/// Where on a panel's picture a point of its window is (logical pixels from the window's top
+/// left): the picture's uv (0..1 across, 0..1 down, as the display is drawn), None off it.
+fn picture_uv(cursor: Vec2, win: Vec2, d: &SlotDisplay, size: UVec2) -> Option<Vec2> {
+    let world = Vec2::new(cursor.x - win.x / 2.0, win.y / 2.0 - cursor.y);
+    let (turn, at) = placement(d, win);
+    let local = (turn.inverse() * (world - at).extend(0.0)).truncate();
+    let s = picture_size(size, win, d);
+    let uv = Vec2::new(local.x / s.x + 0.5, 0.5 - local.y / s.y);
+    (uv.cmpge(Vec2::ZERO).all() && uv.cmple(Vec2::ONE).all()).then_some(uv)
+}
+
+/// The mouse's left button or a touch on a panel's window showing the panoramic display (a
+/// touchscreen): a tap there.
+fn window_touch(
+    displays: Res<MfdDisplays>,
+    ext: Res<ExternalScreens>,
+    windows: Query<(&Window, &PanelWindow)>,
+    mut buttons: MessageReader<bevy::input::mouse::MouseButtonInput>,
+    mut touches: MessageReader<bevy::input::touch::TouchInput>,
+    mut taps: MessageWriter<crate::f35::pcd::PcdTouch>,
+) {
+    use crate::cockpit3d::physical::Screen;
+    let presses = buttons
+        .read()
+        .filter(|b| b.button == MouseButton::Left && b.state.is_pressed())
+        .filter_map(|b| {
+            windows.get(b.window).ok().and_then(|(w, p)| Some((w, p, w.cursor_position()?)))
+        })
+        .map(|(w, p, at)| (w.size(), p.0, at))
+        .collect::<Vec<_>>();
+    let touched = touches
+        .read()
+        .filter(|t| t.phase == bevy::input::touch::TouchPhase::Started)
+        .filter_map(|t| windows.get(t.window).ok().map(|(w, p)| (w.size(), p.0, t.position)))
+        .collect::<Vec<_>>();
+    for (win, k, at) in presses.into_iter().chain(touched) {
+        if ext.screen[k] != Some(Screen::Pcd) {
+            continue;
+        }
+        if let Some(uv) = picture_uv(at, win, &displays.slots[k], ext.size[k]) {
+            taps.write(crate::f35::pcd::PcdTouch { uv });
+        }
+    }
+}
+
+/// The pod's picture under a panel showing it in part of its display (the panoramic display's
+/// portal: `area`, fractions of it), cropped to that part's shape: the sprite's size, its
+/// centre's offset from the picture's (before it is turned) and the image's rectangle.
+fn pod_part(picture: Vec2, area: Rect, image: Vec2) -> (Vec2, Vec2, Rect) {
+    let size = picture * area.size();
+    let centre = picture * (area.center() - Vec2::splat(0.5)) * Vec2::new(1.0, -1.0);
+    let (want, have) = (size.x / size.y.max(1.0), image.x / image.y.max(1.0));
+    let crop = if want < have {
+        Vec2::new(image.y * want, image.y)
+    } else {
+        Vec2::new(image.x, image.x / want.max(1e-3))
+    };
+    let min = (image - crop) / 2.0;
+    (size, centre, Rect::from_corners(min, min + crop))
+}
+
 /// A panel's picture's size in its window (before it is turned): the display's canvas (`size`
 /// texels; none up: an MFD's) fitted, then sized by the panel's `scale`.
 fn picture_size(size: UVec2, win: Vec2, d: &SlotDisplay) -> Vec2 {
@@ -416,8 +502,56 @@ mod tests {
         let (k, s) = parse_arg("4=DVI-I-1").unwrap();
         assert_eq!((k, s.monitor.as_deref(), s.rotation), (3, Some("DVI-I-1"), 0));
         assert!(parse_arg("0=DP-1").is_none());
-        assert!(parse_arg("5=DP-1").is_none());
+        assert!(parse_arg("5=DP-1").is_some());
+        assert!(parse_arg("6=DP-1").is_none());
         assert!(parse_arg("1=DP-1:45").is_none());
+    }
+
+    /// A file saved before MFD5 (four panels) keeps its screens.
+    #[test]
+    fn reads_four_panels() {
+        let json = r#"{"slots":[{"monitor":"DP-1"},{},{"monitor":"DVI-I-1","rotation":90},{}]}"#;
+        let d: MfdDisplays = serde_json::from_str(json).unwrap();
+        assert_eq!(d.slots[0].monitor.as_deref(), Some("DP-1"));
+        assert_eq!(d.slots[2].rotation, 90);
+        assert_eq!(d.slots[4], SlotDisplay::default());
+        let back: MfdDisplays = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(back, d);
+    }
+
+    /// A point of the window back to the picture: the middle, the corners, turned screens.
+    #[test]
+    fn window_points_find_the_picture() {
+        let win = Vec2::new(1024.0, 768.0);
+        let size = UVec2::new(1848, 784);
+        for rotation in [0u16, 90, 180, 270] {
+            let d = SlotDisplay { rotation, offset: [0.1, -0.05], scale: 0.9, ..default() };
+            let (turn, at) = placement(&d, win);
+            let s = picture_size(size, win, &d);
+            for uv in [Vec2::new(0.5, 0.5), Vec2::new(0.1, 0.2), Vec2::new(0.9, 0.95)] {
+                let local = Vec2::new((uv.x - 0.5) * s.x, (0.5 - uv.y) * s.y);
+                let world = at + (turn * local.extend(0.0)).truncate();
+                let cursor = Vec2::new(world.x + win.x / 2.0, win.y / 2.0 - world.y);
+                let back = picture_uv(cursor, win, &d, size).unwrap();
+                assert!(back.abs_diff_eq(uv, 1e-3), "{rotation} {uv} {back}");
+            }
+        }
+        assert!(picture_uv(Vec2::new(1.0, 1.0), win, &SlotDisplay::default(), size).is_none());
+    }
+
+    /// The pod's picture fills its portal's part of the picture, the image cropped to its shape.
+    #[test]
+    fn pod_fills_its_portal() {
+        let picture = Vec2::new(1000.0, 400.0);
+        let area = Rect::new(0.25, 0.1, 0.5, 1.0);
+        let (size, centre, r) = pod_part(picture, area, Vec2::new(640.0, 480.0));
+        assert_eq!(size, Vec2::new(250.0, 360.0));
+        assert!(centre.abs_diff_eq(Vec2::new(-125.0, -20.0), 1e-3));
+        // A portrait part: the image's middle, its full height.
+        assert!(
+            (r.height() - 480.0).abs() < 1e-3
+                && (r.width() / r.height() - 250.0 / 360.0).abs() < 1e-3
+        );
     }
 
     /// The picture keeps its shape inside the window, turned with the monitor.

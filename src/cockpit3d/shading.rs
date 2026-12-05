@@ -89,10 +89,10 @@ pub struct CockpitShading {
     /// 2: `mono` inverted (black hot).
     #[uniform(103)]
     pub sharp: Vec4,
-    /// A self-lit screen: dimmed as the daylight goes (`super::screen_gain`).
+    /// A self-lit screen (its glass: `GlassKind`).
     pub screen: Option<ScreenKind>,
     /// The instrument atlas: its emissive texture is the glow twin, the lamps as bright as
-    /// they glow (dimmed at night), shown over the base colour where it glows when unlit.
+    /// they glow, shown over the base colour where it glows when unlit.
     pub glow_twin: bool,
     /// An instrument's cover glass (`instruments`): catches the sun and the sky
     /// (`Effects::dial_glass`).
@@ -110,15 +110,14 @@ pub struct CockpitShading {
     pub ground: Vec4,
 }
 
-/// What kind of self-lit screen a material is: how far it dims at night.
+/// What kind of self-lit screen a material is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenKind {
-    /// A flat panel display (an MFD, the DED): dimmed well down at night.
+    /// A flat panel display (an MFD, the DED).
     Lcd,
-    /// A cathode ray tube (the A-6's, the F-14's and the F-4's scopes, the RWR): its phosphor
-    /// glow kept a little brighter.
+    /// A cathode ray tube (the A-6's, the F-14's and the F-4's scopes, the RWR).
     Tube,
-    /// Lamps (the approach indexer, the annunciators): their DIM setting at night.
+    /// Lamps (the approach indexer, the annunciators).
     Lamp,
 }
 

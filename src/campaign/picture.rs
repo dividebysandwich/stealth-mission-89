@@ -919,13 +919,13 @@ pub fn legend(ui: &mut egui::Ui, layers: &mut MapLayers, pic: Option<&Picture>) 
 }
 
 /// The unit nearest a screen point on the map (within a few points, `k` times as many for
-/// symbols drawn `k` times their size), and its name.
+/// symbols drawn `k` times their size), its name, and how far from it the point is.
 pub fn pick(
     view: &MapView,
     pic: &Picture,
     at: egui::Pos2,
     k: f32,
-) -> Option<(super::unit_view::UnitRef, String)> {
+) -> Option<(super::unit_view::UnitRef, String, f32)> {
     use super::unit_view::UnitRef;
     let screen = |x: i32, y: i32| view.to_screen(x as f32, y as f32);
     let mut best: Option<(f32, UnitRef, String)> = None;
@@ -954,5 +954,5 @@ pub fn pick(
     for d in &pic.defences {
         consider(screen(d.x, d.y), UnitRef::Aaa(d.index), defence_name(d.kind).to_string());
     }
-    best.map(|b| (b.1, b.2))
+    best.map(|b| (b.1, b.2, b.0))
 }

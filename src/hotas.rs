@@ -894,6 +894,11 @@ impl Device {
         }
     }
 
+    /// The USB vendor and product ids, where the platform tells them.
+    pub fn usb_id(&self) -> Option<(u16, u16)> {
+        self.usb_id
+    }
+
     /// A buttons-only joystick read from its evdev node: no gamepad layout.
     #[cfg(target_os = "linux")]
     fn evdev(name: String, usb_id: Option<(u16, u16)>) -> Self {

@@ -45,6 +45,7 @@ LIGHTS = {
     19: FIGHTER_WHITE,  # Mirage F1
     20: FIGHTER_WHITE,  # F-5
     21: [(SINGLE, "fin")],  # F-15
+    34: [(SINGLE, "fin")],  # F-15E
     22: TWIN_RED,  # Su-27
     23: [(SINGLE, "fin")],  # F-16
     45: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # Tornado IDS: spine and belly beacons
@@ -56,6 +57,7 @@ LIGHTS = {
     32: [(SINGLE, "wingtips")],  # A-10
     47: [(SINGLE, "fin")],  # AV-8B: strobe on the fin tip
     75: [(SINGLE, "fin")],  # F-22A: strobes on both fin tips
+    37: [(SINGLE, "fin")],  # F-35C: strobes on both fin tips
     79: [(SINGLE, "fin")],  # F/A-18E: strobes on both fin tips
     81: [(SINGLE, "fin")],  # EA-18G: the same
     76: [(BEACON, "top", -32), (BEACON, "bottom", 0), (DOUBLE, "wingtips")],  # AC-130

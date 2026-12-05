@@ -87,7 +87,6 @@ mp-address-note = Andra spelare går med via den här datorns adress; öppna UDP
 mp-list-public = Visa i den publika serverlistan (andra hittar spelet i sin serverlista)
 mp-rules = Regler för alla
 mp-time-of-day = Tid på dygnet (månljusa nätter)
-mp-realistic-weapons = Realistiska F-117A-vapen
 mp-friendly-fire = Vådabeskjutning
 mp-airframe-losses = Förluster kostar resurser
 mp-ai-missions = Egna AI-uppdrag

@@ -13,6 +13,7 @@
 //! The texts are in `assets/i18n/*/tooltips.ftl`: the descriptions in the player's language,
 //! the titles that are the cockpit's own labels (lamps, bezel and console buttons) in English.
 
+use crate::cockpit3d::PanelKey;
 use std::sync::LazyLock;
 
 use bevy::camera::RenderTarget;
@@ -193,9 +194,9 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::Altimeter => format!("{v} ft"),
         Dial::Aoa => format!("{value:.1}°"),
         Dial::Vvi => format!("{} ft/min", signed(v)),
-        Dial::Rpm | Dial::EngRpm(_) => format!("{v} %"),
-        Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) => format!("{v} °C"),
-        Dial::Oil => format!("{v} psi"),
+        Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm => format!("{v} %"),
+        Dial::Ftit | Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt => format!("{v} °C"),
+        Dial::Oil | Dial::EngOil(_) => format!("{v} psi"),
         Dial::Nozzle | Dial::EngNozzle(_) => t!("tip-nozzle-open", value = v),
         Dial::Fuel => format!("{} lbs", v.max(0)),
         Dial::Clock => {
@@ -220,6 +221,8 @@ fn dial_text(dial: Dial, value: f32) -> String {
         Dial::SpeedTapes => format!("{v} kt"),
         Dial::AltTapes => format!("{v} ft"),
         Dial::EngFlow(_) => format!("{v} lb/h"),
+        Dial::Hydraulic(_) => format!("{v} psi"),
+        Dial::CabinAlt => format!("{v} ft"),
     }
 }
 
@@ -335,9 +338,6 @@ fn osb_title(label: &str, f: OsbFn, style: PanelStyle) -> String {
 /// What a display command does.
 fn cmd_text(c: MfdCmd) -> String {
     use crate::avionics::Format;
-    if let MfdCmd::IrSensor(sensor) = c {
-        return format!("{}: {}", sensor.label(), t!("tip-cmd-tgp"));
-    }
     t!(match c {
         MfdCmd::LeftPage(LeftMfd::Map) => "tip-cmd-map-page",
         MfdCmd::LeftPage(LeftMfd::Tac) => "tip-cmd-tac-page",
@@ -349,18 +349,17 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::ZoomOut | MfdCmd::MapZoom(..=0) => "tip-cmd-map-zoom-out",
         MfdCmd::ToggleOrient => "tip-cmd-orientation",
         MfdCmd::Flir => "tip-cmd-flir",
-        MfdCmd::IrSensor(_) => "tip-cmd-tgp",
-        MfdCmd::IrLock => "tip-lock-cursor",
-        MfdCmd::IrPreset(crate::irads::Preset::Horizon) => "tip-cmd-cam-ahead",
-        MfdCmd::IrPreset(crate::irads::Preset::Snowplow) => "tip-cmd-tgp-sp",
-        MfdCmd::IrSlewMode => "tip-cmd-tgp",
+        MfdCmd::F117(command) => return command.tooltip(),
         MfdCmd::Cam(CamDir::Ahead) => "tip-cmd-cam-ahead",
         MfdCmd::Cam(CamDir::Right) => "tip-cmd-cam-right",
         MfdCmd::Cam(CamDir::Rear) => "tip-cmd-cam-rear",
         MfdCmd::Cam(CamDir::Left) => "tip-cmd-cam-left",
         MfdCmd::Ils => "tip-cmd-ils",
         MfdCmd::Row(..) => "tip-cmd-format-row",
-        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => match f {
+        MfdCmd::Menu(_) => "tip-cmd-mpd-menu",
+        MfdCmd::Prog(_) => "tip-cmd-mpd-prog",
+        MfdCmd::Declutter => "tip-cmd-declutter",
+        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => match f {
             Format::Hsd => "tip-cmd-hsd",
             Format::Harm => "tip-cmd-harm",
             Format::Tgp => "tip-cmd-tgp",
@@ -376,6 +375,13 @@ fn cmd_text(c: MfdCmd) -> String {
             Format::Slam => "tip-cmd-slam",
             Format::Jam => "tip-cmd-jam",
             Format::Tf => "tip-cmd-tf",
+            Format::Adi => "tip-cmd-adi",
+            Format::Hud => "tip-cmd-hud-repeater",
+            Format::Tews => "tip-cmd-tews",
+            Format::Fuel => "tip-cmd-fuel",
+            Format::Icaws => "tip-cmd-icaws",
+            Format::Fcs => "tip-cmd-fcs",
+            Format::Cni => "tip-cmd-cni",
         },
         MfdCmd::Jam(crate::jam_page::JamOsb::Pick(_)) => "tip-cmd-jam-pick",
         MfdCmd::Jam(crate::jam_page::JamOsb::Pod(_)) => "tip-cmd-jam-pod",
@@ -521,8 +527,24 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         Effect::Tomcat(k) => (tomcat_title(k), t!(k.tip()).to_string()),
         // An F-4E control: its legend and what it does.
         Effect::Phantom(k) => phantom_title(k),
+        // An F-15E up-front control's key: its legend and what it does.
+        Effect::StrikeEagle(k) => {
+            let legend = PanelKey::label(k).replace('\n', " ");
+            let title = if legend.is_empty() { "UFC".to_string() } else { format!("UFC {legend}") };
+            (title, t!(PanelKey::tip(k)).to_string())
+        }
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
+        // The A-10C's clock buttons: the legend and what it does.
+        // The F/A-18E's IFEI keys: the legend and what it does.
+        Effect::Ifei(k) => (k.label().to_string(), t!(k.tip()).to_string()),
+        Effect::A10Clock(k) => {
+            let id = match k {
+                crate::warthog::ClockKey::Sel => "tip-a10-clock-sel",
+                crate::warthog::ClockKey::Ctrl => "tip-a10-clock-ctrl",
+            };
+            (k.label().to_string(), t!(id).to_string())
+        }
         Effect::Osb(side, slot) => {
             let (label, f, _) = osb(side, slot, mfd)?;
             // An unassigned bottom button (modern avionics): it opens the format menu.
@@ -622,6 +644,10 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
     let Face::Item(elem) = face else {
         return matches!(face, Face::LedBars).then(radar_bars);
     };
+    // The F-15E back seat's legends the game doesn't light.
+    if let (Elem::Label(text, ..), Some(id)) = (elem, super::f15e_wso_layout::tip_of(elem)) {
+        return Some(Tip::new(text.replace('\n', " "), t!(id), &[]));
+    }
     let (title, detail): (String, &str) = match elem {
         Elem::Lamp(id, label) => {
             let lamp = match id {
@@ -670,11 +696,11 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::Altimeter => "tip-dial-altimeter",
                 Dial::Aoa => "tip-dial-aoa",
                 Dial::Vvi => "tip-dial-vvi",
-                Dial::Rpm | Dial::EngRpm(_) => "tip-dial-rpm",
-                Dial::EngTbt(_) | Dial::EngEgt(_) => "tip-dial-egt",
+                Dial::Rpm | Dial::EngRpm(_) | Dial::EngFan(_) | Dial::ApuRpm => "tip-dial-rpm",
+                Dial::EngTbt(_) | Dial::EngEgt(_) | Dial::ApuEgt => "tip-dial-egt",
                 Dial::EngFlow(_) => "tip-dial-fuel-flow",
                 Dial::Ftit => "tip-dial-ftit",
-                Dial::Oil => "tip-dial-oil",
+                Dial::Oil | Dial::EngOil(_) => "tip-dial-oil",
                 Dial::Nozzle | Dial::EngNozzle(_) => "tip-dial-nozzle",
                 Dial::Fuel => "tip-dial-fuel",
                 Dial::Clock => "tip-dial-clock",
@@ -697,6 +723,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
                 Dial::AltTapes => "tip-dial-altimeter",
                 Dial::StbyAttitude | Dial::Adi => "tip-display-adi",
                 Dial::Hsi => "tip-display-hsi",
+                Dial::Hydraulic(_) => "tip-f15-hyd",
+                Dial::CabinAlt => "tip-f15-cabin-alt",
             };
             // The balls show no number.
             if matches!(dial, Dial::Slip | Dial::StbyAttitude | Dial::Adi | Dial::Hsi) {
@@ -715,6 +743,31 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
         Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
         Elem::Phantom(..) | Elem::PhantomPlate(..) => return None,
+        // The A-10C's clock (the time of day), the countermeasures set control's windows and
+        // the UHF repeater: the legend and what they show.
+        // The F-15E's engine monitor display.
+        Elem::StrikeEagle(crate::strike_eagle::Face::Emd) => ("EMD".to_string(), t!("tip-f15-emd")),
+        // The F/A-18E's integrated fuel/engine indicator's windows.
+        Elem::Ifei(face) => {
+            let id = match face {
+                crate::ifei::Face::Engine => "tip-f15-emd",
+                crate::ifei::Face::Fuel => "tip-ifei-fuel",
+                crate::ifei::Face::Time => "tip-ifei-time",
+            };
+            (face.label().to_string(), t!(id))
+        }
+        Elem::A10(crate::warthog::Face::Clock) => {
+            return Some(tip("tip-dial-clock", &[]).reading(Readout::Dial(Dial::Clock)));
+        }
+        Elem::A10(face) => {
+            let id = match face {
+                crate::warthog::Face::Jmr => "tip-a10-jmr",
+                crate::warthog::Face::Mws => "tip-a10-mws",
+                crate::warthog::Face::ChaffFlare => "tip-a10-chaff-flare",
+                _ => "tip-a10-uhf",
+            };
+            (face.label().to_string(), t!(id))
+        }
         Elem::Label(..)
         | Elem::SoftKey(..)
         | Elem::Arrow(..)
@@ -761,6 +814,7 @@ pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
         CanvasRole::Ddd => "tip-display-ddd",
         CanvasRole::Tid => "tip-display-tid",
         CanvasRole::Ecmd => "tip-display-ecmd",
+        CanvasRole::Pcd => "tip-display-pcd",
         CanvasRole::Console(ConsoleScreen::Scope) => "tip-display-scope",
         CanvasRole::Console(ConsoleScreen::Board) => "tip-display-board",
         CanvasRole::Console(ConsoleScreen::Eo) => "tip-display-eo",
@@ -1285,6 +1339,8 @@ mod tests {
             PanelStyle::F111Wso,
             PanelStyle::F4e,
             PanelStyle::F4eWso,
+            PanelStyle::F15e,
+            PanelStyle::F15eWso,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));

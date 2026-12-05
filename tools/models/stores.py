@@ -915,13 +915,31 @@ def ter():
     return Rack(g, [((-sx, 0.0, sz), 45.0), ((sx, 0.0, sz), -45.0), ((0.0, TER_STAGGER, -d), 0.0)])
 
 
-RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau118), "ter": (73, ter)}
+def cft_row(n, spacing):
+    """A row of `n` tangential stations along an F-15E conformal tank, `spacing` m apart: the
+    ejector stubs under the tank, the stores in a line, the front one first."""
+    g = Geo()
+    mounts = []
+    for k in range(n):
+        y = ((n - 1) / 2 - k) * spacing
+        g.add(block(-0.05, 0.05, y - 0.30, y + 0.30, -0.07, 0.0, GREY))
+        mounts.append(((0.0, y, -0.07), 0.0))
+    return Rack(g, mounts)
+
+
+# The conformal tanks' rows: three 500 lb bombs or cluster bombs, two GBU-12s or Mk 83s.
+CFT_SPACING = {3: 2.55, 2: 3.50}
+RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau118), "ter": (73, ter),
+         "cft3": (35, lambda: cft_row(3, CFT_SPACING[3])), "cft2": (36, lambda: cft_row(2, CFT_SPACING[2]))}
 
 
 def rack_for(kind, weapon, rounds):
     """The rack a station of `kind` ("rail": a missile rail of its own, "pylon", "side": a rail
-    on a pylon's side) hangs weapon `weapon` on, `rounds` of it; None: straight on the pylon."""
-    if kind in ("rail", "side") or weapon in ROCKET_PODS:
+    on a pylon's side, "bay": an ejector in a weapon bay) hangs weapon `weapon` on, `rounds` of
+    it; None: straight on the pylon."""
+    if kind == "cft":
+        return {3: "cft3", 2: "cft2"}.get(rounds)
+    if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
     if weapon in (0, 1, 37):
         return "rail"
@@ -997,7 +1015,7 @@ def taken_stations(table):
 def _qty_lists(text):
     """The `[(u8, u8); n]` constants: weapon type -> rounds."""
     out = {}
-    for name, body in re.findall(r"^const ([A-Z0-9_]+): \[\(u8, u8\); \d+\] = \[([^\]]*)\];", text, re.M):
+    for name, body in re.findall(r"^const ([A-Z0-9_]+): \[\(u8, u8\); \d+\] =\s*\[([^\]]*)\];", text, re.M):
         pairs = re.findall(r"\(\s*([A-Z0-9_]+)\s*,\s*(\d+)\s*\)", body)
         out[name] = {NAMED[w] if w in NAMED else int(w): int(n) for w, n in pairs}
     return out
@@ -1010,10 +1028,13 @@ def _hardpoints(table):
     start = text.index(f"static {table}:")
     body = text[start:text.index("];", start)]
     out = []
-    for x, aft, loads, tail in re.findall(
-            r"pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+    # Pylons, and bays (the F-35C's mixes them: its bay stations hang nothing, aircraft.py).
+    for px, paft, ploads, bx, baft, bloads, tail in re.findall(
+            r"(?:pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+            r"|bay\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:true|false),\s*\d+,\s*&([A-Z0-9_]+),?\s*\))"
             r"((?:\s*\.(?:excluding\(&\[[\d, ]*\]\)|carrying\(&[A-Z0-9_]+\)|taking\(&\[[^\]]*\]\)))*)",
             body):
+        x, aft, loads = (px, paft, ploads) if ploads else (bx, baft, bloads)
         ex = re.search(r"excluding\(&\[([\d, ]*)\]\)", tail)
         own = re.search(r"carrying\(&([A-Z0-9_]+)\)", tail)
         took = re.search(r"taking\(&\[([^\]]*)\]\)", tail)

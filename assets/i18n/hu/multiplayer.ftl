@@ -87,7 +87,6 @@ mp-address-note = A többiek ennek a számítógépnek a címével csatlakoznak;
 mp-list-public = Megjelenés a nyilvános szerverlistán (a többiek a szerverlistájukban találják meg a játékot)
 mp-rules = Mindenki szabályai
 mp-time-of-day = Napszak (holdfényes éjszakák)
-mp-realistic-weapons = Valósághű F-117A fegyverzet
 mp-friendly-fire = Baráti tűz
 mp-airframe-losses = A veszteségek erőforrásba kerülnek
 mp-ai-missions = Baráti MI-küldetések

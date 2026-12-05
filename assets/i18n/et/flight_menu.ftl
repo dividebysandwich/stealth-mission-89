@@ -37,7 +37,6 @@ fm-auto-detail = AUTOMAATNE MAASTIKU DETAILSUS
 fm-fullscreen = TÄISEKRAAN
 fm-vsync = VERTIKAALNE SÜNKROONIMINE
 fm-fps-cap = KAADRISAGEDUSE PIIR
-fm-cockpit = COCKPIT
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTO TRIM

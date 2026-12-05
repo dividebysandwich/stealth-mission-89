@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Samolot szturmowy stealth
         Poddźwiękowy, 7 g
-        Kokpit nowoczesny i klasyczny
+        Jak prawdziwy: 2 komory, bez działka
+aircraft-f117retro =
+    .facts =
+        F-117A z klasycznej gry
+        Klasyczny kokpit, 4 komory, działko
+        Pociski powietrze-powietrze, większa sygnatura radarowa
 aircraft-f16 =
     .facts =
         Wielozadaniowy myśliwiec
@@ -305,6 +310,16 @@ aircraft-f4e =
         Myśliwiec-bombowiec z epoki Wietnamu, pilot i oficer systemów uzbrojenia
         Mach 2,2, działko M61 pod nosem
         Sparrowy w czterech gniazdach pod kadłubem, Sidewindery
+aircraft-f15e =
+    .facts =
+        Dwurolowy myśliwiec uderzeniowy, pilot i oficer systemów uzbrojenia
+        Mach 2,3, działko M61, radar śledzenia rzeźby terenu
+        Bomby w rzędach na zbiornikach konforemnych, zasobniki LANTIRN
+aircraft-f35c =
+    .facts =
+        Pokładowy wielozadaniowy myśliwiec stealth
+        Mach 1,6, 7,5 g, panoramiczny dotykowy kokpit
+        Wewnętrzne komory uzbrojenia, pylony podskrzydłowe na ciężkie ładunki
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie
@@ -397,12 +412,6 @@ menu-start-slider =
         Godzina startu
         Noc od 18:00 do 06:00
         Zachowywana przez NOWA MISJA
-menu-realistic-weapons = Realistyczne uzbrojenie
-    .facts =
-        Ograniczenia prawdziwego samolotu
-        2 komory uzbrojenia zamiast 4
-        Bez pocisków AIM-9 i AIM-120
-        Bez startów i lądowań na lotniskowcu
 menu-crash-protection = Ochrona przed rozbiciem
     .facts =
         Automatycznie wyprowadza w pobliżu ziemi (podwozie schowane)

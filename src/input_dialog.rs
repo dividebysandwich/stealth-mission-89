@@ -863,7 +863,7 @@ pub fn show(
             cap.poll(hotas.devices(), ctx.input(|i| i.time), &mut dialog.spikes)
         {
             dialog.assign = None;
-            panels::assign(dialog, config, k, &device, found);
+            panels::assign(dialog, config, hotas, k, &device, found);
         }
         ctx.request_repaint();
     }

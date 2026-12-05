@@ -37,7 +37,6 @@ fm-auto-detail = AUTO DETAIL KRAJINY
 fm-fullscreen = CELÁ OBRAZOVKA
 fm-vsync = VERTIKÁLNÍ SYNCHRONIZACE
 fm-fps-cap = OMEZENÍ SNÍMKOVÉ FREKVENCE
-fm-cockpit = KOKPIT
 fm-hud = HUD
 fm-avionics = AVIONIKA
 fm-auto-trim = AUTO TRIM

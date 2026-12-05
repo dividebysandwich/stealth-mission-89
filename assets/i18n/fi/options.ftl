@@ -11,10 +11,6 @@ options-footer = Tallennetaan seuraavia lentoja varten; realismikytkimet valitaa
 
 options-section-language = Kieli
 options-section-classic-modern = Klassinen / moderni
-options-cockpit = Ohjaamo
-    .facts =
-        Moderni: korkearesoluutioiset näytöt ja reunapainikkeet
-        Klassinen: DOS-ajan mittaristo ja 77x60-näytöt (F-117A)
 options-hud = HUD
     .facts =
         Moderni: korkearesoluutioinen vihreä F-16-tyylinen HUD, tilat NAV, AA ja AG

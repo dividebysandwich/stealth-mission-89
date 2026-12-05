@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Slepenā triecienlidmašīna
         Zemskaņas, 7 g
-        Moderna un klasiska kabīne
+        Kā īstā: 2 nodalījumi, bez lielgabala
+aircraft-f117retro =
+    .facts =
+        Klasiskās spēles F-117A
+        Klasiska kabīne, 4 nodalījumi, lielgabals
+        Gaiss-gaiss raķetes, lielāks radara atstarojums
 aircraft-f16 =
     .facts =
         Daudzfunkcionāls iznīcinātājs
@@ -305,6 +310,16 @@ aircraft-f4e =
         Vjetnamas laikmeta iznīcinātājs-bumbvedējs, pilots un ieroču sistēmu virsnieks
         Mahs 2,2, M61 lielgabals zem deguna
         Sparrow četrās nišās zem fizelāžas, Sidewinder
+aircraft-f15e =
+    .facts =
+        Divu lomu trieciena iznīcinātājs, pilots un ieroču sistēmu virsnieks
+        Mahs 2,3, M61 lielgabals, reljefa sekošanas radars
+        Bumbas rindās uz konformajām tvertnēm, LANTIRN konteineri
+aircraft-f35c =
+    .facts =
+        Bāzeskuģa neredzamais daudzfunkcionālais iznīcinātājs
+        Mahs 1,6, 7,5 g, panorāmas skārienjutīga kabīne
+        Iekšējie ieroču nodalījumi, spārnu piloni smagām kravām
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus
@@ -397,12 +412,6 @@ menu-start-slider =
         Pacelšanās laiks
         Nakts no 18:00 līdz 06:00
         Saglabā JAUNA MISIJA
-menu-realistic-weapons = Reālistisks bruņojums
-    .facts =
-        Īstās lidmašīnas ierobežojumi
-        2 ieroču nodalījumi 4 vietā
-        Nav AIM-9 un AIM-120 raķešu
-        Nav pacelšanās un nolaišanās uz lidmašīnu bāzes kuģa
 menu-crash-protection = Aizsardzība pret avārijām
     .facts =
         Automātiski paceļas tuvu zemei (šasija ievilkta)

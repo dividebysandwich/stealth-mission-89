@@ -37,7 +37,6 @@ fm-auto-detail = 지형 디테일 자동
 fm-fullscreen = 전체 화면
 fm-vsync = 수직 동기화
 fm-fps-cap = 프레임 속도 제한
-fm-cockpit = 조종석
 fm-hud = HUD
 fm-avionics = 항전
 fm-auto-trim = 자동 트림

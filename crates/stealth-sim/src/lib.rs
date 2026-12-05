@@ -26,7 +26,10 @@ pub mod era;
 pub mod ground;
 pub mod guidance;
 pub mod gunship;
+mod hitbox;
+mod hitbox_table;
 pub use stealth_mission::hills;
+pub mod f117;
 pub mod jamming;
 pub mod jp233;
 pub mod lights;
@@ -43,7 +46,8 @@ pub mod rockets;
 pub mod score;
 pub mod sead;
 pub mod sfw;
-pub mod sigint;
+// Public aliases preserve callers and recording/protocol compatibility.
+pub use f117::sigint;
 pub mod slam;
 pub mod standoff;
 pub mod station;
@@ -493,6 +497,8 @@ impl Sim {
         let tomcat = opts.tomcat;
         let aardvark = opts.aardvark;
         let phantom = opts.phantom;
+        let strike_eagle = opts.strike_eagle;
+        let lightning = opts.lightning;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -552,6 +558,8 @@ impl Sim {
                 tomcat,
                 aardvark,
                 phantom,
+                strike_eagle,
+                lightning,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],
@@ -1473,6 +1481,12 @@ impl Sim {
     /// The aircraft has a cannon (the real F-117A, the A-6 and the transport helicopter have
     /// none), or
     /// a helicopter without a turret a machine gun pod on a pylon.
+    /// The active pilot carries stores outside (pylons; the F-35C when its wing pylons are
+    /// loaded).
+    pub fn external_stores(&self) -> bool {
+        self.pl.external_stores
+    }
+
     pub fn has_gun(&self) -> bool {
         !self.pl.lockheed
             && !self.pl.galaxy
@@ -1633,18 +1647,6 @@ impl Sim {
 
     pub fn targeting(&self) -> TargetingState {
         self.pl.targeting
-    }
-
-    /// Identity of the current ground designation, including a vehicle or scratch tile.
-    pub fn ground_designation(&self) -> LaserDesignation {
-        match self.valid_gnd() {
-            None => LaserDesignation::Off,
-            Some(0) => match self.pl.spi_unit {
-                Some(k) => LaserDesignation::Unit(k),
-                None => LaserDesignation::Point(self.objects[0].x, self.objects[0].y),
-            },
-            Some(k) => LaserDesignation::Object(k),
-        }
     }
 
     /// Where the helmet-slaved Sidewinder seeker looks (unit vector east, north, up), None unless it

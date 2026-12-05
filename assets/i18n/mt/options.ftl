@@ -11,10 +11,6 @@ options-footer = Maħżuna għat-titjiriet li jmiss; l-iswiċċijiet tar-realiż
 
 options-section-language = Lingwa
 options-section-classic-modern = Klassiku / Modern
-options-cockpit = Kokpit
-    .facts =
-        Modern: skrins b'riżoluzzjoni għolja bi buttuni madwar il-ħitan
-        Klassiku: il-pannell tal-istrumenti tal-era tad-DOS u skrins 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: HUD stil F-16 b'riżoluzzjoni għolja bl-aħdar bil-modi NAV, AA u AG

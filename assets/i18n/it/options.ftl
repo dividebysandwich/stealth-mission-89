@@ -11,10 +11,6 @@ options-footer = Salvate per i voli successivi; le impostazioni di realismo si s
 
 options-section-language = Lingua
 options-section-classic-modern = Classico / Moderno
-options-cockpit = Cockpit
-    .facts =
-        Moderno: display ad alta risoluzione con pulsanti sulla cornice
-        Classico: il cruscotto dell'era DOS e i suoi display 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderno: HUD verde ad alta risoluzione in stile F-16, con i modi NAV, AA e AG

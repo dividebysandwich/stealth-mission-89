@@ -11,10 +11,6 @@ options-footer = 保存后用于之后的飞行；拟真度开关在每次游戏
 
 options-section-language = 语言
 options-section-classic-modern = 经典 / 现代
-options-cockpit = 座舱
-    .facts =
-        现代：带边框按钮的高分辨率显示器
-        经典：DOS 时代的仪表盘布局和 77x60 显示器（F-117A）
 options-hud = HUD
     .facts =
         现代：绿色的高分辨率 F-16 风格 HUD，带 NAV、AA 和 AG 模式

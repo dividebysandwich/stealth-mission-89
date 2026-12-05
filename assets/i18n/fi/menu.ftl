@@ -269,7 +269,12 @@ aircraft-f117 =
     .facts =
         Häivehyökkäyskone
         Aliääninen, 7 g
-        Moderni ja klassinen ohjaamo
+        Kuten oikea: 2 asekuilua, ei tykkiä
+aircraft-f117retro =
+    .facts =
+        Klassisen pelin F-117A
+        Klassinen ohjaamo, 4 asekuilua, tykki
+        Ilmataisteluohjukset, suurempi tutkapoikkipinta
 aircraft-f16 =
     .facts =
         Monitoimihävittäjä
@@ -305,6 +310,16 @@ aircraft-f4e =
         Vietnamin sodan aikainen hävittäjäpommittaja, lentäjä ja asejärjestelmäupseeri
         Mach 2,2, M61-tykki nokan alla
         Sparrowit neljässä syvennyksessä rungon alla, Sidewinderit
+aircraft-f15e =
+    .facts =
+        Kaksoisroolin rynnäkköhävittäjä, lentäjä ja asejärjestelmäupseeri
+        Mach 2,3, M61-tykki, maastonseurantatutka
+        Pommit riveittäin konformaalitankeissa, LANTIRN-säiliöt
+aircraft-f35c =
+    .facts =
+        Lentotukialuksen häivetekniikkaa käyttävä monitoimihävittäjä
+        Mach 1,6, 7,5 g, panoraamakosketusnäyttöohjaamo
+        Sisäiset asekuilut, siipikannattimet raskaille kuormille
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain
@@ -397,12 +412,6 @@ menu-start-slider =
         Lentoonlähdön aika
         Yö klo 18:00-06:00
         UUSI TEHTÄVÄ säilyttää sen
-menu-realistic-weapons = Realistiset aseet
-    .facts =
-        Oikean koneen rajoitukset
-        2 asekuilua 4:n sijaan
-        Ei AIM-9- tai AIM-120-ohjuksia
-        Ei lentotukialuksen lentoonlähtöjä eikä laskuja
 menu-crash-protection = Törmäyssuoja
     .facts =
         Nostaa koneen automaattisesti lähellä maata (teline sisällä)

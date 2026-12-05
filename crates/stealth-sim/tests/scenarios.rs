@@ -834,24 +834,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0xfeaa09da3eed6fe5,
-        0xd56fb48361301e92,
-        0xd00b217fe6bcfbf9,
-        0x2d19a8816e2fb58e,
-        0x6e80f03559eb947f,
-        0x1b84fcc82e88b5a7,
-        0x0c46a2b35886932d,
-        0x0210c05ec5a0af6c,
-        0x1ceb97647f4bf94b,
-        0xbd1bdeac73474419,
-        0x0b47bb1c805fe34f,
-        0xe9fc261f1d5693f4,
-        0x3a8d55bbe0449c41,
-        0x379e72cfb31e29fe,
-        0xac9ba05d43704661,
-        0x2c41278ab48ff99f,
-        0x55b0a58bf9e1dfd8,
-        0xe83004487bac2000,
+        0x289b9f432ce5b1b8,
+        0xb9ef395a095eb1b9,
+        0x92c76f89a0c84967,
+        0xedd8d0465f90f0c4,
+        0x3163e61a478ef861,
+        0x30eb01c6e42fe946,
+        0x84ce23dada838f2b,
+        0x52fa968f15c1ea12,
+        0x302e38964068a0d9,
+        0x3e861d88818bc62f,
+        0xabfbea445c6413c3,
+        0x67011c921289e5ce,
+        0xdc8139dc3c7493c3,
+        0x1640a8c0a261db05,
+        0x93b5afe4bd3c6388,
+        0x389e25d31ec80a4d,
+        0x5ee94f987dee326e,
+        0x05cbcd3af48f11ba,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -2358,6 +2358,7 @@ fn a_fixed_camera_photographs_without_page_or_lock() {
 fn sigint_pass(opponents: u8) -> (Sim, PlayerState) {
     let d = data();
     let mut m = mission(d, 3, 0x1234, opponents);
+    m.settings.plane = stealth_mission::Plane::Lockheed;
     m.weather = Weather::default();
     let mut sim = Sim::new(&d.sim, &m);
     sim.set_training(true);

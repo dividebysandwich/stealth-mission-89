@@ -11,10 +11,6 @@ options-footer = 다음 비행을 위해 저장됩니다. 현실성 스위치는
 
 options-section-language = 언어
 options-section-classic-modern = 클래식 / 모던
-options-cockpit = 조종석
-    .facts =
-        모던: 베젤 버튼이 있는 고해상도 디스플레이
-        클래식: DOS 시대의 계기판 배치와 77x60 디스플레이 (F-117A)
 options-hud = HUD
     .facts =
         모던: NAV, AA, AG 모드를 갖춘 녹색 고해상도 F-16 스타일 HUD

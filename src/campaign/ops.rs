@@ -21,7 +21,7 @@ mod flights;
 use briefing::{Briefing, Step};
 
 use super::shell;
-use super::{Action, ActiveCampaign, Phase, Role, describe, kind_of, preview};
+use super::{Action, ActiveCampaign, Phase, Role, describe, kind_of};
 use crate::map_draw::{
     self, FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView, MapWeather,
 };
@@ -451,9 +451,9 @@ pub fn ops_ui(
         && !std::mem::replace(&mut c.ui.test_taken, true)
         && let Some(o) = c.state().board.iter().find(|o| o.kind.flyable_by(c.aircraft)).cloned()
     {
-        let sortie = preview(&o, o.base, c.aircraft);
+        let sortie = super::preview_flown(&o, o.base, c.kind());
         let m = sortie_mission(&c.mission, c.state(), &sortie);
-        let loadout = crate::loadout::PlannedLoadout::of(&m, kind_of(c.aircraft));
+        let loadout = crate::loadout::PlannedLoadout::of(&m, c.kind());
         c.ui.briefing = Some(Briefing::new(o.id, o.base, c.aircraft, loadout, page));
         if c.role != Role::Local {
             c.actions.push(Action::SelectMission { offer: Some(o.id), base: o.base });
@@ -1379,10 +1379,11 @@ fn offer_detail(
     if taken {
         ui.label(egui::RichText::new(t!("ops-planned-by-group")).small().color(DIM));
     }
-    let sortie = preview(&o, chosen, aircraft);
+    let kind = super::flown_kind(aircraft, c.retro);
+    let sortie = super::preview_flown(&o, chosen, kind);
     let m = sortie_mission(&c.mission, c.state(), &sortie);
-    let loadout = crate::loadout::PlannedLoadout::of(&m, kind_of(aircraft));
-    let text = t!("ops-stores", aircraft = kind_of(aircraft).name(), stores = loadout.summary());
+    let loadout = crate::loadout::PlannedLoadout::of(&m, kind);
+    let text = t!("ops-stores", aircraft = kind.name(), stores = loadout.summary());
     ui.label(egui::RichText::new(&text).small().color(DIM));
     let from = bases
         .iter()
@@ -1845,7 +1846,6 @@ fn rules_text(r: &stealth_host::Rules) -> String {
         (r.realistic_guidance, "ops-rule-guidance"),
         (r.no_crashes, "ops-rule-no-crashes"),
         (r.continuous_time, "ops-rule-time"),
-        (r.realistic_weapons, "ops-rule-weapons"),
         (r.friendly_fire, "ops-rule-friendly-fire"),
         (r.classic_terrain, "ops-rule-classic-terrain"),
         (r.classic_ai_flight, "ops-rule-classic-ai-flight"),

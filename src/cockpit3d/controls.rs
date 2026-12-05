@@ -117,7 +117,13 @@ impl Effect {
             Effect::LeftPage(_) => Action::Maps,
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
-            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) | Effect::Phantom(_) => {
+            Effect::Console(_)
+            | Effect::Intruder(_)
+            | Effect::Tomcat(_)
+            | Effect::Phantom(_)
+            | Effect::StrikeEagle(_)
+            | Effect::A10Clock(_)
+            | Effect::Ifei(_) => {
                 return None;
             }
             Effect::Mfd(c) => cmd_action(c),
@@ -148,6 +154,7 @@ impl Effect {
             Effect::Intruder(k) => Some(PanelKey::kind(k)),
             Effect::Tomcat(k) => Some(PanelKey::kind(k)),
             Effect::Phantom(k) => Some(PanelKey::kind(k)),
+            Effect::StrikeEagle(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -321,6 +328,9 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
+        ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
+        ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
+        ("Ifei", [key]) => Effect::Ifei(crate::ifei::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -423,6 +433,17 @@ pub(super) struct Fire<'w, 's> {
     /// The F-4E's.
     phantom: ResMut<'w, crate::phantom::PhantomPanel>,
     phantom_keys: MessageReader<'w, 's, crate::phantom::PressKey>,
+    /// The F-15E's up-front control (this seat's).
+    ufc: ResMut<'w, crate::strike_eagle::ufc::Ufc>,
+    ufc_keys: MessageReader<'w, 's, crate::strike_eagle::ufc::PressKey>,
+    /// The A-10C's digital clock, timed by the game's clock.
+    a10_clock: ResMut<'w, crate::warthog::Clock>,
+    /// The F/A-18E's integrated fuel/engine indicator, and the flown aircraft (its own bingo
+    /// fuel).
+    ifei: ResMut<'w, crate::ifei::Ifei>,
+    ifei_keys: MessageReader<'w, 's, crate::ifei::PressKey>,
+    settings: Res<'w, crate::settings::Settings>,
+    time: Res<'w, Time>,
 }
 
 impl Fire<'_, '_> {
@@ -489,8 +510,17 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.phantom, key);
                 self.out(out);
             }
+            Effect::StrikeEagle(key) => {
+                let out = PanelKeys::press(&mut *self.ufc, key);
+                self.out(out);
+            }
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
+            }
+            Effect::A10Clock(key) => self.a10_clock.press(key, self.time.elapsed_secs_f64()),
+            Effect::Ifei(key) => {
+                let bingo = self.ifei.bingo.unwrap_or(self.settings.aircraft.spec().flight().bingo);
+                self.ifei.press(key, self.time.elapsed_secs_f64(), bingo);
             }
         }
     }
@@ -524,6 +554,7 @@ impl Fire<'_, '_> {
             Effect::Intruder(k) => Some(shown(&*self.intruder, k)),
             Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
             Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
+            Effect::StrikeEagle(k) => Some(shown(&*self.ufc, k)),
             _ => None,
         }
     }
@@ -551,8 +582,14 @@ pub(super) fn interact(
     screens: Query<&super::displays::ConsoleCanvas>,
     mut clicks: MessageWriter<ScreenClick>,
     (mut drags, mut dragging): (MessageWriter<ScreenDrag>, Local<Dragging>),
+    (roles, mut pcd_taps): (
+        Query<&super::displays::CanvasRole>,
+        MessageWriter<crate::f35::pcd::PcdTouch>,
+    ),
 ) {
     let dt = time.delta_secs();
+    // The F-35C's panoramic display: a touchscreen.
+    let is_pcd = |e: Entity| roles.get(e).is_ok_and(|r| *r == super::displays::CanvasRole::Pcd);
     // The cockpit is not there (VR, the campaign's Ops screen): nothing to touch.
     if hide.is_some_and(|h| h.0) {
         presses.clear();
@@ -600,6 +637,8 @@ pub(super) fn interact(
         .map(|k| Effect::Intruder(k.0))
         .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
         .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
+        .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
+        .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {
@@ -637,11 +676,19 @@ pub(super) fn interact(
             drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
             dragging.0 = Some((e, None, uv));
         }
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && is_pcd(e)
+            && let Some((_, uv)) = picker.uv_at(e, ray)
+        {
+            pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+        }
     }
 
     // VR: a fingertip on a console screen and the trigger taps it there (seen from the eye, so
     // where the finger shows on the picture).
-    if cockpit_view && !menu.open && !screens.is_empty() {
+    let pcd = roles.iter().any(|r| *r == super::displays::CanvasRole::Pcd);
+    if cockpit_view && !menu.open && (!screens.is_empty() || pcd) {
         for (h, hand) in hands.hands.iter_mut().enumerate() {
             if !hand.active || hand.touching || !hand.trigger_pulled() {
                 continue;
@@ -660,6 +707,13 @@ pub(super) fn interact(
                 clicks.write(ScreenClick { screen: screen.0, uv });
                 drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
                 dragging.0 = Some((e, Some(h), uv));
+            } else if let Some(Pointed::Tip(e)) = picked
+                && is_pcd(e)
+                && let Some((t, uv)) = picker.uv_at(e, ray)
+                && t > reach - SCREEN_TAP
+            {
+                hand.haptic = hand.haptic.max(0.4);
+                pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
             }
         }
     }

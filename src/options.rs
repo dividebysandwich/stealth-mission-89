@@ -164,7 +164,6 @@ fn defaults() -> Settings {
 fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
     match tab {
         Tab::Game => {
-            s.classic_cockpit = d.classic_cockpit;
             s.classic_hud = d.classic_hud;
             s.classic_avionics = d.classic_avionics;
             s.classic_flight = d.classic_flight;
@@ -287,19 +286,17 @@ fn game_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
 fn style_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     section(ui, t!("options-section-classic-modern"));
     let s = settings.bypass_change_detection();
-    let (mut cockpit, mut hud) = (!s.classic_cockpit, !s.classic_hud);
+    let mut hud = !s.classic_hud;
     let (mut avionics, mut flight) = (!s.classic_avionics, !s.classic_flight);
     let toggled = switches(
         ui,
         [
-            (&mut cockpit, "options-cockpit"),
             (&mut hud, "options-hud"),
             (&mut avionics, "options-avionics"),
             (&mut flight, "options-flight-model"),
         ],
     );
     let s = settings.bypass_change_detection();
-    s.classic_cockpit = !cockpit;
     s.classic_hud = !hud;
     s.classic_avionics = !avionics;
     s.classic_flight = !flight;

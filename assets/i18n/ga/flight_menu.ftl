@@ -37,7 +37,6 @@ fm-auto-detail = UATH-MHIONSONRAÍ TÍRDHREACHA
 fm-fullscreen = LÁNSCÁILEÁN
 fm-vsync = SIONCRÓNÚ INGEARACH
 fm-fps-cap = TEORAINN RÁTA FRÁMAÍ
-fm-cockpit = CÁBÁN
 fm-hud = HUD
 fm-avionics = AVIONICS
 fm-auto-trim = UATH-TRIM

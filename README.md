@@ -63,6 +63,7 @@ See the [User Manual](docs/manual.md) for details.
 |---|---|---|---|
 | **F-117A Nighthawk** | Stealth, internal weapon bays, reconnaissance camera | No | |
 | **F-22A Raptor** | Stealth, supercruise, internal weapon bays | No | |
+| **F-35C Lightning II** | Stealth, internal weapon bays, carrier operations, the panoramic touchscreen display with its portals (also on an MFD5 monitor), helmet-only HUD | No | |
 | **F-16C Fighting Falcon** | Multirole, helmet sight (HMCS), HARM for SEAD, JSOW and MALD | No | |
 | **F/A-18E Super Hornet** | Carrier operations (catapult and arrested landing), SLAM-ER and JSOW stand-off weapons | No | |
 | **EA-18G Growler** | Electronic warfare: ALQ-99 jamming pods, HARM and MALD; carrier operations | Yes | Electronic warfare officer: works the jammers from the back seat |
@@ -70,6 +71,7 @@ See the [User Manual](docs/manual.md) for details.
 | **A-6C Intruder** | All-weather attack without MFDs: search radar, attack computer, TRIM sensor turret; carrier operations | Yes | Bombardier/navigator: finds and designates the target, the pilot (or the AI) flies the bomb run |
 | **F-111F Aardvark** | Swing wings, terrain following radar, Pave Tack pod, attack radar with SAR on the large display | Yes | Weapon systems officer (right seat): pod, ground radar, targeting and weapons |
 | **F-4E Phantom II** | Vietnam-era fighter-bomber: M61 cannon, Sparrows in belly wells, LCOSS gunsight and radar scopes instead of HUD and MFDs | Yes | Weapon systems officer (back seat): radar, Pave Spike pod, targeting and weapons |
+| **F-15E Strike Eagle** | Dual-role strike fighter: conformal tanks with rows of bombs, LANTIRN pods, terrain following radar, green MPDs and colour MPCDs, the UFC | Yes | Weapon systems officer (back seat): four displays, targeting pod, radars and weapons |
 | **Tornado IDS** | Terrain following radar, swing wings, JP233 runway denial dispenser, JSOW | Yes | Weapon systems officer: ground radar, targeting and weapons from the back seat |
 | **A-10C Thunderbolt II** | Close air support: 30 mm tank-killing cannon, eleven stations, sensor fuzed weapons | No | |
 | **AV-8B Harrier II** | V/STOL: vectored thrust, hovers, lands anywhere and on the carriers | No | |
@@ -170,10 +172,9 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--weather random\|clear\|scattered\|broken\|overcast\|storm` | the mission's weather (default: rolled from the seed, odds by theater) |
 | `--cloud-cover <percent>` | coverage of the weather's main cloud layer (default: rolled) |
 | `--modern` | modern rendering touches (smooth gradients and haze, subtle shading, MSAA) |
-| `--aircraft f117\|f16\|uh60\|ah1z\|rah66` | the aircraft to fly: the F-117A (default), the F-16C, which has its own cockpit (with an RWR scope instead of the radar bar graph) and flight model, the UH-60A Black Hawk helicopter (cyclic and collective; the throttle controls move the collective; its missions are insertions: land near the targets), the AH-1Z Viper attack helicopter (a turret gun and Hellfires that follow the targeting pod, AIM-9s; it flies the normal missions), or the RAH-66 Comanche stealth helicopter (Hellfires or Stingers in bays whose doors open as it fires, retractable wheels, nearly invisible to radar when slow or hovering) |
+| `--aircraft f117\|f117retro\|f16\|uh60\|ah1z\|rah66` | the aircraft to fly: the F-117A (default; the real aircraft's 2 bays, no air-to-air missiles, no carrier operations, its small radar return), the Retro F-117 (the classic game's F-117A: the DOS era panel arrangement with 77x60 displays, 4 bays, a cannon and air-to-air missiles, a larger radar return), the F-16C, which has its own cockpit (with an RWR scope instead of the radar bar graph) and flight model, the UH-60A Black Hawk helicopter (cyclic and collective; the throttle controls move the collective; its missions are insertions: land near the targets), the AH-1Z Viper attack helicopter (a turret gun and Hellfires that follow the targeting pod, AIM-9s; it flies the normal missions), or the RAH-66 Comanche stealth helicopter (Hellfires or Stingers in bays whose doors open as it fires, retractable wheels, nearly invisible to radar when slow or hovering) |
 | `--classic-avionics` | DOS era MFD pages instead of the F-16 style formats (HSD, HARM, targeting pod, map, stores on either MFD, with a slewable cursor) |
 | `--classic-hud` | DOS era low-resolution HUD instead of the green F-16 style one |
-| `--classic-cockpit` | DOS era panel arrangement with 77x60 displays, instead of the modern panel (high-resolution map and displays, labelled MFD bezel buttons); F-117A only |
 | `--shadows` / `--local-lights` | sun shadows; local lights (cockpit lamps, explosions, flares, missile motors, runway lights) |
 | `--classic-flight` | DOS era flight model instead of the modern one (aerodynamic model with fly-by-wire: the stick commands pitch and roll rate, released the nose stays where it was left and the settled flight path is held); `--script` runs default to it, `--modern-flight` overrides |
 | `--classic-guidance` | DOS era missile guidance instead of the default realistic guidance (proportional navigation, motors that burn out: the missiles glide on, smoke only while burning; lofted SAM and AIM-120 shots, a Hellfire flying straight for 1 s so it can be lobbed) |
@@ -182,7 +183,6 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--no-crashes` | crash protection: automatic pull-up near the ground with the gear up, ground contact and collisions are not fatal |
 | `--keep-time-accel` | the time acceleration is no longer cut by a detection, a weapon release or being shot down: only the TIME button and Shift-Z / Shift-X change it; also the *Keep time acceleration* option |
 | `--tacview-real-time [--tacview-address <ip[:port]>] [--tacview-password <text>]` | Tacview real-time telemetry: the flight is shown in Tacview (*Record > Real-Time Telemetry*) while it is flown; hosted on 127.0.0.1:42674 by default, `0.0.0.0` lets another computer join |
-| `--lockheed` | realistic weapons: the real aircraft's 2 bays, no air-to-air missiles, no carrier operations |
 | `--head-tracking` | head/eye tracking: infrared, eye, webcam or phone trackers move the cockpit view through a tracking program such as OpenTrack (FreeTrack output on Windows, or UDP to 127.0.0.1 port 4242); Home recentres |
 | `--tracking-tilt` | keep the 2D forward cockpit view tilted down to the panel while a head tracker sends (by default it looks level with the horizon, the option "Level view while tracking") |
 | `--vr` | OpenXR headset (without a runtime it runs on the desktop); the menu and the debrief are a panel in the headset, operated with a controller |
@@ -220,8 +220,8 @@ NDK's `llvm-strip` first for a smaller APK.)
 | Training / resupply / quit | Alt T / Alt R / Alt Q |
 
 The full key list is in [docs/keys.md](docs/keys.md). A gamepad works as stick and throttle as
-well (right stick: rudder). The menu's Classic / Modern switches (shaders, shadows, lighting, cockpit, flight model) and
-its Aircraft options match the options above. Shaders, shadows, lighting, cockpit and HUD can
+well (right stick: rudder). The menu's Classic / Modern switches (shaders, shadows, lighting, flight model) and
+its Aircraft options match the options above. Shaders, shadows, lighting and HUD can
 also be switched in flight (Esc).
 
 ### Editing the cockpits
@@ -278,14 +278,16 @@ CC BY-NC-SA 4.0.
 
 ## Acknowledgements
 
-Two of the game's models are based on the work of other artists:
+Three of the game's models are based on the work of other artists:
 
 * The aircraft carrier: ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by
   Larcenie Grant, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 * The Mi-8 helicopter: ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako, licensed under
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+* The F-35C: ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by
+  CloudHubOmniTeam, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Both were recoloured to the game's palette and adapted to its models. The fonts, the
+All three were recoloured to the game's palette and adapted to its models. The fonts, the
 pronouncing dictionary and the star catalogue the game uses are listed in
 [assets/LICENSE.md](assets/LICENSE.md).
 

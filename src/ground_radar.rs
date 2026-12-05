@@ -47,18 +47,34 @@ impl Plugin for GroundRadarPlugin {
 /// The scan's half width either side of the nose (radians) and its rate (radians per second).
 pub const SCAN_HALF: f32 = 60.0 * std::f32::consts::PI / 180.0;
 const SCAN_RATE: f32 = 60.0 * std::f32::consts::PI / 180.0;
-/// The beam's width (radians): a point return is smeared across it.
+/// The beam's width (radians): a point return is smeared across it (narrower on the fine
+/// radars, their Doppler beam sharpening: `GroundRadar::fine`).
 const BEAM: f32 = 2.5 * std::f32::consts::PI / 180.0;
-/// Range bins along a ray.
+/// Range bins along a ray (times `GroundRadar::fine`).
 const BINS: usize = 256;
 /// Picture cells along a side, and cells per range (the picture reaches 1.25 ranges round its
-/// centre, so the aircraft flies a quarter range before it is moved).
+/// centre, so the aircraft flies a quarter range before it is moved; both times
+/// `GroundRadar::fine`).
 const GRID: usize = 320;
 const CELLS_PER_RANGE: f64 = 128.0;
 /// Rays per cell at the full range: the rays leave no cell out.
 const RAY_SPACING: f32 = 0.6;
-/// Most rays a frame (a long frame's sweep is cut short).
+/// Most rays a frame (a long frame's sweep is cut short; times `GroundRadar::fine`).
 const MAX_RAYS: usize = 64;
+
+/// The ground map's resolution factor in an aircraft (`GroundRadar::fine`): cells, range bins
+/// and rays this many times as many, the beam this many times narrower. The modern radars (the
+/// F-16C's, the F-15E's, the F-22A's and the RAH-66's) 2; the F-35C's 3, its picture a cell a
+/// texel in a large portal (the page at scale 4), which a player can enlarge a long way on an
+/// MFD5 screen.
+pub fn fine_for(kind: crate::aircraft::AircraftKind) -> usize {
+    use crate::aircraft::AircraftKind as K;
+    match kind {
+        K::F35C => 3,
+        K::F16 | K::F15E | K::F22 | K::RAH66 => 2,
+        _ => 1,
+    }
+}
 /// The display's dynamic range: returns (`backscatter`'s units) from the dimmest
 /// shown to the brightest.
 const P_MIN: f32 = 0.003;
@@ -157,6 +173,28 @@ pub struct GroundRadar {
     tiles_theater: Option<String>,
     /// The synthetic aperture mode's picture, while it is on.
     sar: Option<SarPicture>,
+    /// The F-35C's electronically scanned radar: twice as fast a scan, its picture shown a
+    /// whole pass at a time (`held`, the last pass done), no beam seen sweeping across it.
+    pub whole: bool,
+    held: Option<Held>,
+    /// The resolution factor (`fine_for`): 1 the older radars' picture.
+    fine: usize,
+}
+
+/// The picture as the last whole pass left it: `grid` round `anchor` in cells `cell` across.
+struct Held {
+    grid: Vec<u8>,
+    anchor: DVec2,
+    cell: f64,
+}
+
+/// The cell of a picture `side` cells across, round `anchor` in cells `cell` metres across, at
+/// a point (metres east, north), if it is on the picture.
+fn grid_cell(side: usize, anchor: DVec2, cell: f64, e: f64, n: f64) -> Option<usize> {
+    let x = ((e - anchor.x) / cell).floor() + (side / 2) as f64;
+    let y = ((n - anchor.y) / cell).floor() + (side / 2) as f64;
+    let inside = (0.0..side as f64).contains(&x) && (0.0..side as f64).contains(&y);
+    inside.then(|| y as usize * side + x as usize)
 }
 
 /// The SAR picture's cells a side (two a display pixel).
@@ -467,6 +505,9 @@ impl Default for GroundRadar {
             tiles: Vec::new(),
             tiles_theater: None,
             sar: None,
+            whole: false,
+            held: None,
+            fine: 1,
         }
     }
 }
@@ -486,16 +527,37 @@ impl GroundRadar {
         self.rays.clear();
         self.returns.clear();
         self.range = 0.0;
+        self.held = None;
+    }
+
+    /// Sets the resolution factor (`fine_for`): a new one starts the picture afresh.
+    pub fn set_fine(&mut self, fine: usize) {
+        let fine = fine.max(1);
+        if fine != self.fine {
+            self.fine = fine;
+            self.clear();
+            self.grid = vec![0; self.side() * self.side()];
+        }
+    }
+
+    /// Picture cells along a side.
+    fn side(&self) -> usize {
+        GRID * self.fine
+    }
+
+    /// Range bins along a ray.
+    fn bins(&self) -> usize {
+        BINS * self.fine
     }
 
     /// The angle between rays.
-    fn ray_step() -> f32 {
-        RAY_SPACING / CELLS_PER_RANGE as f32
+    fn ray_step(&self) -> f32 {
+        RAY_SPACING / (CELLS_PER_RANGE as f32 * self.fine as f32)
     }
 
     /// Rays per beam width.
-    fn beam_rays() -> usize {
-        ((BEAM / Self::ray_step()).round() as usize).max(1)
+    fn beam_rays(&self) -> usize {
+        ((BEAM / self.fine as f32 / self.ray_step()).round() as usize).max(1)
     }
 
     /// Readies the picture for `range` metres round the aircraft at `own`: cleared at a new
@@ -504,7 +566,7 @@ impl GroundRadar {
         if range != self.range {
             self.clear();
             self.range = range;
-            self.cell = range / CELLS_PER_RANGE;
+            self.cell = range / (CELLS_PER_RANGE * self.fine as f64);
             self.anchor = own;
             return;
         }
@@ -513,13 +575,14 @@ impl GroundRadar {
         }
         let shift = ((own - self.anchor) / self.cell).round();
         let (dx, dy) = (shift.x as i64, shift.y as i64);
-        let mut grid = vec![0; GRID * GRID];
-        for y in 0..GRID as i64 {
-            for x in 0..GRID as i64 {
+        let side = self.side();
+        let mut grid = vec![0; side * side];
+        for y in 0..side as i64 {
+            for x in 0..side as i64 {
                 let (sx, sy) = (x + dx, y + dy);
-                if (0..GRID as i64).contains(&sx) && (0..GRID as i64).contains(&sy) {
-                    grid[(y as usize) * GRID + x as usize] =
-                        self.grid[sy as usize * GRID + sx as usize];
+                if (0..side as i64).contains(&sx) && (0..side as i64).contains(&sy) {
+                    grid[(y as usize) * side + x as usize] =
+                        self.grid[sy as usize * side + sx as usize];
                 }
             }
         }
@@ -529,19 +592,22 @@ impl GroundRadar {
 
     /// The picture's cell at a point (metres east, north), if it is on the picture.
     fn cell_at(&self, e: f64, n: f64) -> Option<usize> {
-        let x = ((e - self.anchor.x) / self.cell).floor() + (GRID / 2) as f64;
-        let y = ((n - self.anchor.y) / self.cell).floor() + (GRID / 2) as f64;
-        let inside = (0.0..GRID as f64).contains(&x) && (0.0..GRID as f64).contains(&y);
-        inside.then(|| y as usize * GRID + x as usize)
+        grid_cell(self.side(), self.anchor, self.cell, e, n)
     }
 
     /// The picture's brightness at a point (metres east, north): 0 dark, 1 the brightest.
+    #[cfg(test)]
     pub fn brightness(&self, e: f64, n: f64) -> f32 {
         self.level(e, n) as f32 / 255.0
     }
 
     /// The picture's brightness at a point as stored: 0 dark, 255 the brightest.
     pub fn level(&self, e: f64, n: f64) -> u8 {
+        if self.whole {
+            // (Dark until the first pass is done.)
+            let Some(h) = &self.held else { return 0 };
+            return grid_cell(self.side(), h.anchor, h.cell, e, n).map_or(0, |i| h.grid[i]);
+        }
         self.cell_at(e, n).map_or(0, |i| self.grid[i])
     }
 
@@ -556,62 +622,113 @@ impl GroundRadar {
         alt: f32,
         heading: f32,
         range: f64,
-        ground: &impl Ground,
+        ground: &(impl Ground + Sync),
         candidates: &[Candidate],
     ) {
         self.on = true;
         self.place(own, range);
-        let step = Self::ray_step();
-        let mut to = self.beam + self.dir * SCAN_RATE * dt;
+        let step = self.ray_step();
+        let max_rays = MAX_RAYS * self.fine;
+        let rate = if self.whole { 2.0 * SCAN_RATE } else { SCAN_RATE };
+        let mut to = self.beam + self.dir * rate * dt;
+        if !self.whole {
+            self.held = None;
+        }
+        // The beam's way this frame: the rays it passes (their azimuths), and the scan's edges
+        // it turns back at (None).
+        let mut steps = Vec::new();
         let mut rays = 0;
         loop {
             // Rays up to where the beam is now, or the scan's edge.
             let edge = SCAN_HALF * self.dir;
             let end = if (to - edge) * self.dir > 0.0 { edge } else { to };
-            while (end - self.next_ray) * self.dir >= 0.0 && rays < MAX_RAYS {
-                let az = self.next_ray;
-                self.ray(own, alt, heading + az, range, ground, candidates);
+            while (end - self.next_ray) * self.dir >= 0.0 && rays < max_rays {
+                steps.push(Some(self.next_ray));
                 self.next_ray += step * self.dir;
                 rays += 1;
             }
-            if end == to || rays >= MAX_RAYS {
+            if end == to || rays >= max_rays {
                 break;
             }
-            // Back the other way from the edge: a new pass.
+            steps.push(None);
             self.dir = -self.dir;
-            self.sweeps = self.sweeps.wrapping_add(1);
-            self.rays.clear();
             self.next_ray = edge + step * self.dir;
             to = edge + (edge - to);
         }
         self.beam = to.clamp(-SCAN_HALF, SCAN_HALF);
+        // The rays' ground, looked at side by side on the compute threads (the costly part);
+        // then their targets painted in order.
+        let bearings: Vec<f32> = steps.iter().flatten().map(|az| heading + az).collect();
+        let this = &*self;
+        let pool = bevy::tasks::ComputeTaskPool::get_or_init(bevy::tasks::TaskPool::default);
+        let chunk = bearings.len().div_ceil(pool.thread_num().max(1)).max(1);
+        let grounds = pool.scope(|scope| {
+            for part in bearings.chunks(chunk) {
+                scope.spawn(async move {
+                    part.iter()
+                        .map(|&bearing| this.ground_ray(own, alt, bearing, range, ground))
+                        .collect::<Vec<_>>()
+                });
+            }
+        });
+        let mut grounds = grounds.into_iter().flatten();
+        for step in steps {
+            if step.is_some() {
+                let Some((out, before)) = grounds.next() else { break };
+                self.ray(out, &before, alt, range, ground, candidates);
+                continue;
+            }
+            // Back the other way from the edge: a new pass (the one done shown whole).
+            if self.whole {
+                let (anchor, cell) = (self.anchor, self.cell);
+                match &mut self.held {
+                    Some(h) => {
+                        h.grid.copy_from_slice(&self.grid);
+                        (h.anchor, h.cell) = (anchor, cell);
+                    }
+                    None => self.held = Some(Held { grid: self.grid.clone(), anchor, cell }),
+                }
+            }
+            self.sweeps = self.sweeps.wrapping_add(1);
+            self.rays.clear();
+        }
         // Returns not seen for two passes are gone (the aircraft turned away from them).
         let sweeps = self.sweeps;
         self.returns.retain(|r| sweeps.wrapping_sub(r.sweep) <= 2);
     }
 
-    /// Paints one ray at `bearing` (radians clockwise from north).
-    fn ray(
-        &mut self,
+    /// One ray at `bearing` (radians clockwise from north): the ground's return per range bin,
+    /// and the steepest sight line down to the ground before each bin.
+    fn ground_ray(
+        &self,
         own: DVec2,
         alt: f32,
         bearing: f32,
         range: f64,
         ground: &impl Ground,
-        candidates: &[Candidate],
-    ) {
+    ) -> (Ray, Vec<f32>) {
         let dir = DVec2::new(bearing.sin() as f64, bearing.cos() as f64);
-        let bin = range / BINS as f64;
+        let bins = self.bins();
+        let bin = range / bins as f64;
         let res = bin.max(self.cell);
         let mut out =
-            Ray { bearing, origin: own, ground: vec![0.0; BINS], targets: vec![0.0; BINS] };
+            Ray { bearing, origin: own, ground: vec![0.0; bins], targets: vec![0.0; bins] };
+        // The ground's height at each bin (its slope along the ray from the bins either side).
+        let heights: Vec<f32> = (0..bins)
+            .map(|b| {
+                let p = own + dir * ((b as f64 + 0.5) * bin);
+                ground.height(p.x, p.y)
+            })
+            .collect();
+        // Across the ray (right of it): one sample half a resolution cell aside.
+        let (across, s) = (DVec2::new(dir.y, -dir.x), res * 0.5);
         // The steepest sight line down to the ground so far, before each bin.
         let mut sight = f32::NEG_INFINITY;
-        let mut before = [f32::NEG_INFINITY; BINS];
+        let mut before = vec![f32::NEG_INFINITY; bins];
         for (b, slot) in out.ground.iter_mut().enumerate() {
             let d = (b as f64 + 0.5) * bin;
             let p = own + dir * d;
-            let h = ground.height(p.x, p.y);
+            let h = heights[b];
             let angle = (h - alt).atan2(d as f32);
             before[b] = sight;
             let shadow = angle < sight;
@@ -620,18 +737,37 @@ impl GroundRadar {
                 continue;
             }
             // The local surface's normal against the way to the radar.
-            let s = res * 0.5;
-            let de = (ground.height(p.x + s, p.y) - ground.height(p.x - s, p.y)) / (2.0 * s) as f32;
-            let dn = (ground.height(p.x, p.y + s) - ground.height(p.x, p.y - s)) / (2.0 * s) as f32;
-            let normal = Vec3::new(-de, -dn, 1.0).normalize();
+            let (b0, b1) = (b.saturating_sub(1), (b + 1).min(bins - 1));
+            let along = (heights[b1] - heights[b0]) / ((b1 - b0) as f64 * bin) as f32;
+            let q = p + across * s;
+            let side = (ground.height(q.x, q.y) - h) / s as f32;
+            let slope = dir.as_vec2() * along + across.as_vec2() * side;
+            let normal = Vec3::new(-slope.x, -slope.y, 1.0).normalize();
             let to_radar = Vec3::new(-dir.x as f32 * d as f32, -dir.y as f32 * d as f32, alt - h)
                 .normalize_or(Vec3::Z);
             let incidence = normal.dot(to_radar).max(0.0);
             let grazing = to_radar.z.max(MIN_GRAZING);
             *slot = backscatter(ground.cover(p.x, p.y, res), incidence) / grazing.powf(STC);
         }
+        (out, before)
+    }
+
+    /// Paints a ray (`ground_ray`): the targets in its slice that the ground leaves in sight,
+    /// then the picture.
+    fn ray(
+        &mut self,
+        mut out: Ray,
+        before: &[f32],
+        alt: f32,
+        range: f64,
+        ground: &impl Ground,
+        candidates: &[Candidate],
+    ) {
+        let (bearing, own) = (out.bearing, out.origin);
+        let bins = self.bins();
+        let bin = range / bins as f64;
         // The targets in the ray's slice that the ground leaves in sight.
-        let step = Self::ray_step();
+        let step = self.ray_step();
         let mut seen = Vec::new();
         for c in candidates {
             let v = DVec2::new(c.east, c.north) - own;
@@ -643,7 +779,7 @@ impl GroundRadar {
             if az.abs() > step * 0.5 {
                 continue;
             }
-            let b = ((d / bin) as usize).min(BINS - 1);
+            let b = ((d / bin) as usize).min(bins - 1);
             let h = ground.height(c.east, c.north) + c.height;
             if (h - alt).atan2(d as f32) < before[b] {
                 continue;
@@ -666,7 +802,7 @@ impl GroundRadar {
             az.abs() > step * 0.5 || v.length() >= range || seen.contains(&r.target)
         });
         self.rays.push_back(out);
-        if self.rays.len() >= Self::beam_rays() {
+        if self.rays.len() >= self.beam_rays() {
             self.paint();
             self.rays.pop_front();
         }
@@ -674,15 +810,23 @@ impl GroundRadar {
 
     /// Paints the ray in the middle of the last beam width of them: the ground's return
     /// averaged across the beam, a target's as strong anywhere in it (the beam's width smears
-    /// it), then the speckle, the noise and the display's log scale.
+    /// it), then the speckle, the noise and the display's log scale; the bins falling in one
+    /// cell of the picture averaged (the later one no longer hides a target in the earlier).
     fn paint(&mut self) {
         let n = self.rays.len();
         let mid = &self.rays[n / 2];
         let (bearing, origin) = (mid.bearing, mid.origin);
         let dir = DVec2::new(bearing.sin() as f64, bearing.cos() as f64);
-        let bin = self.range / BINS as f64;
+        let bins = self.bins();
+        let bin = self.range / bins as f64;
         let (lo, hi) = (P_MIN.ln(), P_MAX.ln());
-        for b in 0..BINS {
+        let level = |power: f32| {
+            let v = ((power.max(1e-9).ln() - lo) / (hi - lo)).clamp(0.0, 1.0);
+            1 + (v * 254.0) as u8
+        };
+        // The cell being painted: its power summed over its bins so far, and their count.
+        let mut run: Option<(usize, f32, u32)> = None;
+        for b in 0..bins {
             let mut ground = 0.0;
             let mut target = 0.0f32;
             for (k, r) in self.rays.iter().enumerate() {
@@ -695,6 +839,10 @@ impl GroundRadar {
             ground /= n as f32;
             let p = origin + dir * ((b as f64 + 0.5) * bin);
             let Some(i) = self.cell_at(p.x, p.y) else { continue };
+            if let Some((j, sum, count)) = run.filter(|r| r.0 != i) {
+                self.grid[j] = level(sum / count as f32);
+                run = None;
+            }
             // Speckle and noise by the ground cell, the same until the next pass.
             let (cx, cy) = ((p.x / self.cell).floor() as i64, (p.y / self.cell).floor() as i64);
             let key =
@@ -702,8 +850,11 @@ impl GroundRadar {
             let speckle = -(1..=4).map(|k| unit(key(k)).ln()).sum::<f32>() / 4.0;
             let noise = -unit(key(5)).ln() * NOISE;
             let power = (ground + target) * speckle + noise;
-            let v = ((power.max(1e-9).ln() - lo) / (hi - lo)).clamp(0.0, 1.0);
-            self.grid[i] = 1 + (v * 254.0) as u8;
+            let (sum, count) = run.map_or((0.0, 0), |r| (r.1, r.2));
+            run = Some((i, sum + power, count + 1));
+        }
+        if let Some((j, sum, count)) = run {
+            self.grid[j] = level(sum / count as f32);
         }
     }
 
@@ -820,8 +971,42 @@ impl GroundRadar {
         let (w, h) = (pic.w, pic.h);
         let (rx0, ry0) = (rect.0.min(w), rect.1.min(h));
         let (rx1, ry1) = (rect.2.clamp(rx0, w), rect.3.clamp(ry0, h));
-        for y in ry0..ry1 {
-            for px in pic.rgba[(y * w + rx0) * 4..(y * w + rx1) * 4].as_chunks_mut::<4>().0 {
+        if ry0 == ry1 {
+            return;
+        }
+        // The picture is looked up once a block of `k` texels, about a cell (a display pixel
+        // on the older radars at every range, half of one on the fine ones), the wedge's edges
+        // cut by the texel.
+        let k = ((scale / self.fine as f32).round() as usize).max(1);
+        // Bands of rows (whole blocks) drawn side by side on the compute threads.
+        let pool = bevy::tasks::ComputeTaskPool::get_or_init(bevy::tasks::TaskPool::default);
+        let rows = (ry1 - ry0).div_ceil(pool.thread_num().max(1)).div_ceil(k).max(1) * k;
+        let rgba = &mut pic.rgba[ry0 * w * 4..ry1 * w * 4];
+        pool.scope(|scope| {
+            for (n, band) in rgba.chunks_mut(rows * w * 4).enumerate() {
+                let y0 = ry0 + n * rows;
+                let y1 = (y0 + rows).min(ry1);
+                scope.spawn(async move {
+                    self.draw_band(view, scale, k, band, w, (rx0, y0, rx1, y1));
+                });
+            }
+        });
+    }
+
+    /// `draw_in`'s rows `y0..y1` (`band`: their texels, `w` a row), the picture looked up a
+    /// block of `k` texels at a time.
+    fn draw_band(
+        &self,
+        view: &HsdView,
+        scale: f32,
+        k: usize,
+        band: &mut [u8],
+        w: usize,
+        (rx0, y0, rx1, y1): (usize, usize, usize, usize),
+    ) {
+        for y in y0..y1 {
+            let at = ((y - y0) * w + rx0) * 4;
+            for px in band[at..at + (rx1 - rx0) * 4].as_chunks_mut::<4>().0 {
                 *px = [0, 0, 0, 255];
             }
         }
@@ -831,11 +1016,9 @@ impl GroundRadar {
         let ramp = &*RAMP;
         let (r2, tan) = ((view.radius * scale).powi(2), SCAN_HALF.tan());
         let o = view.origin * scale;
-        // The picture is looked up once a display pixel (a cell is about one at every range),
-        // the wedge's edges cut by the texel.
-        let k = (scale.round() as usize).max(1);
-        let cols = w.div_ceil(k);
-        let mut row = vec![[0u8, 0, 0, 255]; cols];
+        // A block's middle in display pixels.
+        let mid = |b: usize| (b * k) as f32 / scale + 0.5 * k as f32 / scale;
+        let mut row = vec![[0u8, 0, 0, 255]; w.div_ceil(k)];
         // A texel row's span inside the wedge (and the rectangle).
         let span = |y: usize| {
             let up = o.y - (y as f32 + 0.5);
@@ -844,24 +1027,24 @@ impl GroundRadar {
             let x1 = ((o.x + half).ceil().min(w as f32)) as usize;
             (x0.max(rx0), x1.min(rx1))
         };
-        for y in ry0..ry1 {
+        for y in y0..y1 {
             let up = o.y - (y as f32 + 0.5);
             let (x0, x1) = span(y);
-            if y % k == 0 || y == ry0 {
-                // The display pixels' row, as wide as its widest texel row.
-                let (b0, b1) = (y..((y / k + 1) * k).min(ry1))
+            if y % k == 0 || y == y0 {
+                // The blocks' row, as wide as its widest texel row.
+                let (b0, b1) = (y..((y / k + 1) * k).min(y1))
                     .map(span)
                     .filter(|(a, b)| a < b)
                     .fold((usize::MAX, 0), |(a, b), (c, d)| (a.min(c), b.max(d)));
                 if b0 < b1 {
-                    // The world (metres) along the row, in steps of one pixel.
-                    let py = (y / k) as f32 + 0.5;
-                    let at = |c: usize| view.to_world(Vec2::new(c as f32 + 0.5, py)) * WU;
+                    // The world (metres) along the row, in steps of one block.
+                    let py = mid(y / k);
+                    let at = |c: usize| view.to_world(Vec2::new(mid(c), py)) * WU;
                     let (c0, c1) = (b0 / k, (b1 - 1) / k + 1);
                     let (start, step) = (at(c0), at(c0 + 1) - at(c0));
                     for (c, slot) in row.iter_mut().enumerate().take(c1).skip(c0) {
                         let g = start + step * (c - c0) as f64;
-                        *slot = ramp[(self.brightness(g.x, g.y) * 255.0) as usize];
+                        *slot = ramp[self.level(g.x, g.y) as usize];
                     }
                 }
             }
@@ -870,8 +1053,8 @@ impl GroundRadar {
                 if d.length_squared() > r2 || d.x.abs() > up * tan {
                     continue;
                 }
-                let i = (y * w + x) * 4;
-                pic.rgba[i..i + 4].copy_from_slice(&row[x / k]);
+                let i = ((y - y0) * w + x) * 4;
+                band[i..i + 4].copy_from_slice(&row[x / k]);
             }
         }
     }
@@ -1098,6 +1281,8 @@ fn sweep(
     let ground = TheaterGround { hills: &hills, relief: &relief, scenery: scenery.as_deref() };
     let found = candidates(&combat.sim, &radar.tiles, own, range);
     let heading = a.euler().0;
+    radar.whole = state.av.f35();
+    radar.set_fine(fine_for(settings.aircraft));
     radar.scan(time.delta_secs(), own, pos.0.y as f32, heading, range, &ground, &found);
     // The SAR mode: a patch just switched on is placed under the cursor, its picture painted;
     // then it follows the ground lock and the aircraft.
@@ -1322,6 +1507,28 @@ mod tests {
 
     fn vehicle(e: f64, n: f64) -> Candidate {
         Candidate { east: e, north: n, height: 3.0, rcs: 14.0, target: RadarTarget::Unit(7) }
+    }
+
+    /// A fine radar (`fine_for`) smears a point target over a narrower arc, in smaller cells.
+    #[test]
+    fn a_fine_radar_paints_a_point_narrower() {
+        // (Over water, only the target shows.)
+        let ground = TestGround { ridge: None, water: Some(-1e9) };
+        let width = |fine: usize| {
+            let mut radar = GroundRadar::default();
+            radar.set_fine(fine);
+            pass(&mut radar, &ground, &[vehicle(0.0, 4000.0)]);
+            assert_eq!(radar.returns.len(), 1);
+            (-400..=400).filter(|e| radar.brightness(*e as f64, 4000.0) > 0.5).count()
+        };
+        let (coarse, fine) = (width(1), width(2));
+        assert!(
+            fine > 0 && (fine as f32) < coarse as f32 * 0.7,
+            "coarse {coarse} m, fine {fine} m"
+        );
+        assert_eq!(fine_for(crate::aircraft::AircraftKind::F35C), 3);
+        assert_eq!(fine_for(crate::aircraft::AircraftKind::F16), 2);
+        assert_eq!(fine_for(crate::aircraft::AircraftKind::Tornado), 1);
     }
 
     #[test]
