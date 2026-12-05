@@ -31,7 +31,6 @@ sim-bay-closed = Ruim gesloten
 sim-ramp-closed = Laadklep dicht
 sim-insufficient-altitude = Onvoldoende hoogte
 sim-below-burst-altitude = Onder de openingshoogte ({ $feet } ft)
-sim-fuel-transfer = Brandstofoverdracht
 sim-stores-exhausted = Voorraad op
 sim-hit-gunfire = Geraakt door kanonvuur
 sim-hit-aaa = Geraakt door AAA

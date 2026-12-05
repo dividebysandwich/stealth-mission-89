@@ -282,10 +282,12 @@ impl Sim {
         // Entries: the first station of each weapon, then the cannon (index n).
         let n = self.pl.bays.len();
         // Gun pods are the cannon's entry, not stations of their own.
-        // The jammer pods are not selected: they are worked on the JAM page.
+        // The jammer pods are not selected: they are worked on the JAM page. Nor are the fuel
+        // tanks: they feed the engines.
         let first_of = |b: &[(i32, i32)], i: usize| {
             b[i].0 >= 0
                 && !self.gun_pod(b[i].0)
+                && !self.fuel_tank(b[i].0)
                 && b[i].0 != crate::jamming::ALQ99_WEAPON
                 && !b[..i].iter().any(|o| o.0 == b[i].0)
         };
@@ -335,7 +337,12 @@ impl Sim {
             return;
         }
         let Some(&(w, n)) = self.pl.bays.get(s as usize) else { return };
-        if w < 0 || n <= 0 || self.gun_pod(w) || w == crate::jamming::ALQ99_WEAPON {
+        if w < 0
+            || n <= 0
+            || self.gun_pod(w)
+            || self.fuel_tank(w)
+            || w == crate::jamming::ALQ99_WEAPON
+        {
             return;
         }
         let first = self.pl.bays.iter().position(|b| b.0 == w).unwrap_or(s as usize);
@@ -356,7 +363,7 @@ impl Sim {
             return (-1, 0);
         }
         let w = self.pl.bays.get(self.pl.cur_bay).map_or(-1, |b| b.0);
-        if w < 0 {
+        if w < 0 || self.fuel_tank(w) {
             return (-1, 0);
         }
         (w, self.pl.bays.iter().filter(|b| b.0 == w).map(|b| b.1).sum())
@@ -658,7 +665,8 @@ impl Sim {
         let bay = self.firing_station(w);
         let wt = self.weapon_types[(w.max(0) as usize).min(self.weapon_types.len() - 1)].clone();
         let spec = wt.spec as i32;
-        if spec == 0 || spec == -1 {
+        // (Fuel tanks are not fired: their fuel is burnt first.)
+        if spec == 0 || spec == -1 || spec == -2 {
             return;
         }
         // Stores fall out of the bay only near wings level; an air-to-air missile leaves its
@@ -667,7 +675,7 @@ impl Sim {
         if abs16(self.pl.p.roll) > 0x3000 && !air {
             return;
         }
-        if self.pl.pflags & pflags::BAY_OPEN == 0 && spec != -2 {
+        if self.pl.pflags & pflags::BAY_OPEN == 0 {
             // The RAH-66 opens its doors and fires as they are open.
             if self.pl.comanche {
                 if !self.pl.bay_req {
@@ -707,12 +715,6 @@ impl Sim {
             self.pl.bays[bay].1 -= 1;
             self.log_event(4, bay as i32);
             self.drop_torpedo();
-            return;
-        }
-        if spec == -2 {
-            self.pl.bays[bay].1 -= 1;
-            self.emit(SimEvent::FuelTransfer { lbs: 0x76C });
-            self.msg(text!("sim-fuel-transfer"));
             return;
         }
         // A free slot, else one of a missile spent and falling: a missile that missed glides

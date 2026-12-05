@@ -32,7 +32,6 @@ sim-bay-closed = Bombnik zaprt
 sim-ramp-closed = Rampa zaprta
 sim-insufficient-altitude = Premajhna višina
 sim-below-burst-altitude = Pod višino odprtja ({ $feet } ft)
-sim-fuel-transfer = Pretakanje goriva
 sim-stores-exhausted = Oborožitev porabljena
 sim-hit-gunfire = Zadet s streli
 sim-hit-aaa = Zadet od AAA

@@ -335,7 +335,6 @@ impl SimEvent {
                 | SimEvent::DamageFlash
                 | SimEvent::ObjectiveDone { .. }
                 | SimEvent::PhotoTaken { .. }
-                | SimEvent::FuelTransfer { .. }
                 | SimEvent::Resupplied
                 | SimEvent::Ejected { .. }
                 | SimEvent::PilotDown { .. }

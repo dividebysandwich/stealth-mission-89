@@ -32,7 +32,6 @@ sim-bay-closed = Komora zamknięta
 sim-ramp-closed = Rampa zamknięta
 sim-insufficient-altitude = Zbyt mała wysokość
 sim-below-burst-altitude = Poniżej wysokości otwarcia ({ $feet } ft)
-sim-fuel-transfer = Przetaczanie paliwa
 sim-stores-exhausted = Uzbrojenie wyczerpane
 sim-hit-gunfire = Trafiony ogniem działek
 sim-hit-aaa = Trafiony przez AAA

@@ -32,7 +32,6 @@ sim-bay-closed = Bomberum lukket
 sim-ramp-closed = Rampe lukket
 sim-insufficient-altitude = For lav højde
 sim-below-burst-altitude = Under åbningshøjden ({ $feet } ft)
-sim-fuel-transfer = Brændstofoverførsel
 sim-stores-exhausted = Bevæbning opbrugt
 sim-hit-gunfire = Ramt af skud
 sim-hit-aaa = Ramt af AAA

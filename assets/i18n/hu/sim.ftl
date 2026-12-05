@@ -32,7 +32,6 @@ sim-bay-closed = A rekesz zárva
 sim-ramp-closed = Rámpa zárva
 sim-insufficient-altitude = Nincs elég magasság
 sim-below-burst-altitude = A nyitási magasság alatt ({ $feet } ft)
-sim-fuel-transfer = Üzemanyag-átfejtés
 sim-stores-exhausted = A fegyverzet elfogyott
 sim-hit-gunfire = Géppuskatűz találta el
 sim-hit-aaa = AAA találat

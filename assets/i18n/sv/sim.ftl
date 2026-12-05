@@ -31,7 +31,6 @@ sim-bay-closed = Bombutrymmet stängt
 sim-ramp-closed = Rampen stängd
 sim-insufficient-altitude = För låg höjd
 sim-below-burst-altitude = Under öppningshöjden ({ $feet } ft)
-sim-fuel-transfer = Bränsleöverföring
 sim-stores-exhausted = Lasten slut
 sim-hit-gunfire = Träffad av eld
 sim-hit-aaa = Träffad av AAA

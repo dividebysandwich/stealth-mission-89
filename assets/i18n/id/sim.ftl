@@ -31,7 +31,6 @@ sim-bay-closed = Ruang senjata tertutup
 sim-ramp-closed = Rampa tertutup
 sim-insufficient-altitude = Ketinggian tidak cukup
 sim-below-burst-altitude = Di bawah ketinggian ledak ({ $feet } ft)
-sim-fuel-transfer = Transfer BBM
 sim-stores-exhausted = Persenjataan habis
 sim-hit-gunfire = Terkena tembakan kanon
 sim-hit-aaa = Terkena AAA

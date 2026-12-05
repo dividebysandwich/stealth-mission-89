@@ -532,9 +532,10 @@ fn draw_bar(
     let ac = p.aircraft.single().ok().map(|(a, _)| a);
     // The fuel (thousands of lb).
     let fuel = ac.map_or(0.0, |a| a.fuel.max(0.0));
+    let int = ac.map_or(0.0, |a| a.internal_fuel());
     let k = |v: f32| format!("{:.1}", v / 1000.0);
     for (row, (name, v)) in
-        [("TOT", k(fuel)), ("INT", k(fuel)), ("EXT", k(0.0))].into_iter().enumerate()
+        [("TOT", k(fuel)), ("INT", k(int)), ("EXT", k(fuel - int))].into_iter().enumerate()
     {
         let y = 6.0 + 9.0 * row as f32;
         text(c, 4.0, y, name, 6.0, GREEN, Align::Left);
@@ -544,7 +545,7 @@ fn draw_bar(
     let mut mrm = 0;
     let mut srm = 0;
     let mut ag = 0;
-    for b in &p.stores.bays {
+    for b in p.stores.bays.iter().filter(|b| !b.fuel_tank) {
         match b.short.as_str() {
             s if s.contains("120") || s.contains("AMR") => mrm += b.count,
             s if s.contains("9") && s.contains("AIM") || s.contains("SWD") => srm += b.count,

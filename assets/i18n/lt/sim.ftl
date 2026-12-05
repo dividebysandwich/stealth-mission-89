@@ -32,7 +32,6 @@ sim-bay-closed = Skyrius uždarytas
 sim-ramp-closed = Rampa uždaryta
 sim-insufficient-altitude = Per mažas aukštis
 sim-below-burst-altitude = Žemiau atsidarymo aukščio ({ $feet } ft)
-sim-fuel-transfer = Kuro perpylimas
 sim-stores-exhausted = Ginkluotė išnaudota
 sim-hit-gunfire = Pataikė šaudmenys
 sim-hit-aaa = Pataikė AAA

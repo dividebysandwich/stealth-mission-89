@@ -134,12 +134,18 @@ pub struct Bay {
     pub sfw: bool,
     /// Weapon type (`units.ron` weapons index; -1 unknown).
     pub weapon: i32,
+    /// An external fuel tank: no weapon, never selected.
+    pub fuel_tank: bool,
 }
+
+/// `Stores::selected` with no weapon selected.
+pub const NO_STORE: usize = usize::MAX;
 
 /// Weapon stores (mirrored from the combat simulation every frame; defaults to a typical load).
 #[derive(Resource, Debug, Clone)]
 pub struct Stores {
     pub bays: Vec<Bay>,
+    /// The selected weapon's index in `bays` (`NO_STORE`: none, e.g. only tanks aboard).
     pub selected: usize,
     pub gun_rounds: Option<u32>,
     /// The gun is the selected weapon (no bay is).
@@ -163,6 +169,7 @@ impl Default for Stores {
             range_km: 0.0,
             sfw: false,
             weapon: -1,
+            fuel_tank: false,
         };
         Self {
             bays: vec![

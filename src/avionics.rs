@@ -2167,7 +2167,7 @@ pub fn draw_eng_page(p: &MfdParams, c: &mut Canvas, _fonts: &Fonts) {
         c,
         mid + 34.0,
         144.0,
-        &format!("{:.0}", a.fuel.max(0.0)),
+        &format!("{:.0}", a.internal_fuel()),
         9.0,
         1.3,
         fuel_col,

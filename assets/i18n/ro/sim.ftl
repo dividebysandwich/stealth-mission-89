@@ -32,7 +32,6 @@ sim-bay-closed = Soută închisă
 sim-ramp-closed = Rampă închisă
 sim-insufficient-altitude = Altitudine insuficientă
 sim-below-burst-altitude = Sub altitudinea de deschidere ({ $feet } ft)
-sim-fuel-transfer = Transfer de combustibil
 sim-stores-exhausted = Armament epuizat
 sim-hit-gunfire = Lovit de focul tunurilor
 sim-hit-aaa = Lovit de AAA

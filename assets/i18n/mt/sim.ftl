@@ -32,7 +32,6 @@ sim-bay-closed = Bay magħluq
 sim-ramp-closed = Ir-rampa magħluqa
 sim-insufficient-altitude = Altitudni insuffiċjenti
 sim-below-burst-altitude = Taħt l-altitudni tal-ftuħ ({ $feet } ft)
-sim-fuel-transfer = Trasferiment ta' fuel
 sim-stores-exhausted = Armi mistekkija
 sim-hit-gunfire = Milqut minn nar tal-kanun
 sim-hit-aaa = Milqut minn AAA

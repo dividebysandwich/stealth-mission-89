@@ -834,11 +834,11 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0x289b9f432ce5b1b8,
+        0x07d9dea41f51cee9,
         0xb9ef395a095eb1b9,
         0x92c76f89a0c84967,
         0xedd8d0465f90f0c4,
-        0x3163e61a478ef861,
+        0x46f4250a97a7f737,
         0x30eb01c6e42fe946,
         0x84ce23dada838f2b,
         0x52fa968f15c1ea12,

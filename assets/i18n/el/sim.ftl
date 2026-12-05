@@ -32,7 +32,6 @@ sim-bay-closed = Το καμπαρτίνο είναι κλειστό
 sim-ramp-closed = Ράμπα κλειστή
 sim-insufficient-altitude = Ανεπαρκές ύψος
 sim-below-burst-altitude = Κάτω από το ύψος διασποράς ({ $feet } ft)
-sim-fuel-transfer = Μεταφορά καυσίμου
 sim-stores-exhausted = Τα φορτία εξαντλήθηκαν
 sim-hit-gunfire = Πλήγμα από πυρά
 sim-hit-aaa = Πλήγμα από AAA

@@ -35,7 +35,6 @@ sim-bay-closed = Bay closed
 sim-ramp-closed = Ramp closed
 sim-insufficient-altitude = Insufficient Altitude
 sim-below-burst-altitude = Below burst altitude ({ $feet } ft)
-sim-fuel-transfer = Fuel transfer
 sim-stores-exhausted = Stores exhausted
 sim-hit-gunfire = Hit by gunfire
 sim-hit-aaa = Hit by AAA

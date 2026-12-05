@@ -32,7 +32,6 @@ sim-bay-closed = Відсік закрито
 sim-ramp-closed = Рампа закрита
 sim-insufficient-altitude = Недостатня висота
 sim-below-burst-altitude = Нижче висоти розкриття ({ $feet } ft)
-sim-fuel-transfer = Передача палива
 sim-stores-exhausted = Підвіски вичерпано
 sim-hit-gunfire = Влучання зі стрілецької зброї
 sim-hit-aaa = Влучання зенітної артилерії (AAA)

@@ -31,7 +31,6 @@ sim-bay-closed = Soute fermée
 sim-ramp-closed = Rampe fermée
 sim-insufficient-altitude = Altitude insuffisante
 sim-below-burst-altitude = Sous l'altitude d'ouverture ({ $feet } ft)
-sim-fuel-transfer = Transfert de carburant
 sim-stores-exhausted = Emports épuisés
 sim-hit-gunfire = Touché par des tirs
 sim-hit-aaa = Touché par la DCA

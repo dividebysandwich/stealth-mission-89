@@ -255,6 +255,7 @@ fn fuel(p: &MfdParams, c: &mut Canvas, a: Option<&Aircraft>, bands: bool) {
     let bingo = k.map_or(3000.0, |k| k.bingo);
     let dry = k.map_or(34_800.0, |k| k.aero.dry_weight);
     let fuel = a.fuel.max(0.0);
+    let int = a.internal_fuel();
     let gw = dry + fuel;
     // The readouts down the right.
     let bx = x0 + w * 0.60;
@@ -264,8 +265,8 @@ fn fuel(p: &MfdParams, c: &mut Canvas, a: Option<&Aircraft>, bands: bool) {
     for (name, v, col) in [
         ("GW", gw, WHITE),
         ("TOT", fuel, WHITE),
-        ("INT", fuel, WHITE),
-        ("EXT", 0.0, WHITE),
+        ("INT", int, WHITE),
+        ("EXT", fuel - int, WHITE),
         ("JOKER", bingo + 2000.0, CYAN),
         ("BINGO", bingo, if fuel < bingo { AMBER } else { CYAN }),
     ] {
@@ -282,7 +283,7 @@ fn fuel(p: &MfdParams, c: &mut Canvas, a: Option<&Aircraft>, bands: bool) {
     let tw = w * 0.5;
     let ty = y0 + th * 2.2;
     let tank_h = (h - th * 3.0) / 3.2;
-    let frac = (fuel / full).clamp(0.0, 1.0);
+    let frac = (int / full).clamp(0.0, 1.0);
     let wing = ((frac - 0.6) / 0.4).clamp(0.0, 1.0);
     let body = (frac / 0.6).clamp(0.0, 1.0);
     let tanks: [(f32, f32, f32, f32, f32); 7] = [

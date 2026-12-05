@@ -1264,10 +1264,6 @@ pub enum SimEvent {
     PhotoTaken {
         frame: i32,
     },
-    /// Extra fuel tank transferred (fuel += lbs).
-    FuelTransfer {
-        lbs: i32,
-    },
     /// Resupply (training): fuel = 5000.
     Resupplied,
     Ejected {

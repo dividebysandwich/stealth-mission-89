@@ -288,13 +288,13 @@ fn campaign_run() -> u64 {
 #[test]
 fn single_player_parity() {
     const GOLDEN: &[u64] = &[
-        0x00da406205f9adaa,
+        0x8a995d57b320fab4,
         0x524683521483f130,
         0x966b83bef3e3d727,
         0xf482d2f3bd12ec15,
         0x88d235ed462da1ac,
-        0x1a9c5dbcbe8624f9,
-        0x38f075698a33fe5b,
+        0xcf84e60c005fff73,
+        0xa56e54a15c7b6443,
         0x426e059f35e8cdc2,
         0xfb11dec2368387ce,
         0xaba9e36ef2b57ede,
@@ -335,7 +335,7 @@ fn ai_flight_parity() {
         0xf9d6162a32e5cb5a,
         0x1388d54cf29023bc,
         0x5a10b460eb03b725,
-        0xd79521a8baa8d628,
+        0x352acdf6cf7b9f67,
         0x31d6f66138537f95,
     ];
     let d = data();

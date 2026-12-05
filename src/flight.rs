@@ -570,7 +570,14 @@ pub struct Aircraft {
     pub gees: f32,
     /// velocity units
     pub stall_speed: f32,
+    /// lb, the external tanks' included.
     pub fuel: f32,
+    /// lb of `fuel` in the external tanks: burnt first.
+    #[serde(default)]
+    pub ext_fuel: f32,
+    /// External tanks whose fuel `ext_fuel` holds (`Aircraft::hang_tanks`).
+    #[serde(default)]
+    pub tanks: u8,
     pub gear_down: bool,
     pub flaps: bool,
     pub brakes: bool,
@@ -646,6 +653,9 @@ pub struct Aircraft {
     heli: heli::State,
 }
 
+/// Fuel in a full external tank (lb; the classic game's transfer, 0x76C).
+pub const TANK_LBS: f32 = 1900.0;
+
 impl Aircraft {
     /// The throttle lever (0 idle .. 1 full) of the setting; with an afterburner (`ab`) dry
     /// thrust takes the travel up to its detent (`AB_DETENT`), the afterburner the travel past
@@ -675,6 +685,41 @@ impl Aircraft {
         }
     }
 
+    /// Internal fuel `fuel` (lb), the external tanks empty until `hang_tanks` fills those
+    /// hanging (refuelled, rearmed, resupplied).
+    pub fn refuel(&mut self, fuel: f32) {
+        self.fuel = fuel;
+        self.ext_fuel = 0.0;
+        self.tanks = 0;
+    }
+
+    /// The external fuel tanks on the stations now: one hung since is full (`TANK_LBS`), one
+    /// gone (jettisoned) takes its share of the external fuel along.
+    pub fn hang_tanks(&mut self, tanks: u8) {
+        if tanks > self.tanks {
+            let more = (tanks - self.tanks) as f32 * TANK_LBS;
+            self.fuel += more;
+            self.ext_fuel += more;
+        } else if tanks < self.tanks {
+            let gone = self.ext_fuel * (self.tanks - tanks) as f32 / self.tanks as f32;
+            self.fuel = (self.fuel - gone).max(0.0);
+            self.ext_fuel -= gone;
+        }
+        self.tanks = tanks;
+        self.ext_fuel = self.ext_fuel.clamp(0.0, self.fuel.max(0.0));
+    }
+
+    /// lb in the internal tanks.
+    pub fn internal_fuel(&self) -> f32 {
+        (self.fuel - self.ext_fuel).max(0.0)
+    }
+
+    /// Burns `lbs` of fuel: the external tanks' first.
+    pub fn burn(&mut self, lbs: f32) {
+        self.fuel -= lbs;
+        self.ext_fuel = (self.ext_fuel - lbs).max(0.0);
+    }
+
     pub fn new_on_runway(fuel: f32) -> Self {
         Self {
             orientation: Quat::IDENTITY,
@@ -697,6 +742,8 @@ impl Aircraft {
             gees: 16.0,
             stall_speed: 0.0,
             fuel,
+            ext_fuel: 0.0,
+            tanks: 0,
             gear_down: true,
             flaps: false,
             brakes: false,
@@ -1494,12 +1541,13 @@ fn engine(a: &mut Aircraft, controls: &FlightControls, k: &FlightConstants, dt: 
     while a.fuel_timer >= 2.0 {
         a.fuel_timer -= 2.0;
         if a.set_thrust != 0.0 {
-            a.fuel -= (a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak;
+            a.burn((a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak);
         }
-        a.fuel -= (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
+        a.burn((a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor());
     }
     if a.fuel <= 0.0 {
         a.fuel = 0.0;
+        a.ext_fuel = 0.0;
         a.thrust = 0.0;
         a.afterburner = 0.0;
     }

@@ -32,7 +32,6 @@ sim-bay-closed = Schacht geschlossen
 sim-ramp-closed = Rampe geschlossen
 sim-insufficient-altitude = Zu geringe Höhe
 sim-below-burst-altitude = Unter der Öffnungshöhe ({ $feet } ft)
-sim-fuel-transfer = Treibstoffumpumpen
 sim-stores-exhausted = Außenlasten verbraucht
 sim-hit-gunfire = Von Geschützfeuer getroffen
 sim-hit-aaa = Von AAA getroffen

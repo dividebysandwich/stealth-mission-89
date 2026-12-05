@@ -32,7 +32,6 @@ sim-bay-closed = Отсекът е затворен
 sim-ramp-closed = Рампата е затворена
 sim-insufficient-altitude = Недостатъчна височина
 sim-below-burst-altitude = Под височината на отваряне ({ $feet } ft)
-sim-fuel-transfer = Прехвърляне на гориво
 sim-stores-exhausted = Въоръжението е изчерпано
 sim-hit-gunfire = Поразен от оръдеен огън
 sim-hit-aaa = Поразен от AAA

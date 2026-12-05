@@ -31,7 +31,6 @@ sim-bay-closed = Šachta zatvorená
 sim-ramp-closed = Rampa zatvorená
 sim-insufficient-altitude = Nedostatočná výška
 sim-below-burst-altitude = Pod výškou otvorenia ({ $feet } ft)
-sim-fuel-transfer = Prečerpávanie paliva
 sim-stores-exhausted = Výzbroj vyčerpaná
 sim-hit-gunfire = Zásah paľbou z kanóna
 sim-hit-aaa = Zásah protilietadlovým delom

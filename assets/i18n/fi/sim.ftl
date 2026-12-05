@@ -32,7 +32,6 @@ sim-bay-closed = Ruuma kiinni
 sim-ramp-closed = Ramppi kiinni
 sim-insufficient-altitude = Riittämätön korkeus
 sim-below-burst-altitude = Avautumiskorkeuden alapuolella ({ $feet } ft)
-sim-fuel-transfer = Polttoaineen siirto
 sim-stores-exhausted = Aseistus loppu
 sim-hit-gunfire = Tykkitulen osuma
 sim-hit-aaa = AAA:n osuma

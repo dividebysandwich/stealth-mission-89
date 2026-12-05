@@ -1495,6 +1495,17 @@ impl Sim {
     }
 
     /// Weapon type `w` is fired as the cannon (a machine gun pod), not from its station.
+    /// External fuel tanks: not weapons (never selected nor fired), their fuel is burnt first
+    /// by the flight model.
+    pub fn fuel_tank(&self, w: i32) -> bool {
+        w >= 0 && self.weapon_types.get(w as usize).is_some_and(|t| t.spec == -2)
+    }
+
+    /// External fuel tanks hanging on the stations.
+    pub fn fuel_tanks(&self) -> usize {
+        self.pl.bays.iter().filter(|b| b.1 > 0 && self.fuel_tank(b.0)).count()
+    }
+
     pub fn gun_pod(&self, w: i32) -> bool {
         // (The paratroopers and the jammer pods fire nothing either: they are not guns.)
         w >= 0
@@ -1539,7 +1550,7 @@ impl Sim {
     }
 
     /// The weapons carried (weapon index, rounds on all stations), in station order, and the
-    /// selected one's index in this list (None: nothing carried).
+    /// selected one's index in this list (None: nothing carried, the gun or only tanks).
     pub fn weapon_groups(&self) -> (Vec<(i32, i32)>, Option<usize>) {
         let mut groups: Vec<(i32, i32)> = Vec::new();
         let mut selected = None;
@@ -1550,7 +1561,7 @@ impl Sim {
             match groups.iter().position(|g| g.0 == w) {
                 Some(k) => groups[k].1 += n,
                 None => {
-                    if i == self.pl.cur_bay && !self.pl.gun_selected {
+                    if i == self.pl.cur_bay && !self.pl.gun_selected && !self.fuel_tank(w) {
                         selected = Some(groups.len());
                     }
                     groups.push((w, n));
@@ -1583,7 +1594,11 @@ impl Sim {
         if pods > 0 && self.pl.helicopter && !self.pl.gunship {
             self.pl.gun_ammo = GUN_POD_ROUNDS * pods;
         }
-        let first = self.pl.bays.iter().position(|b| b.0 >= 0 && !self.gun_pod(b.0));
+        let first = self
+            .pl
+            .bays
+            .iter()
+            .position(|b| b.0 >= 0 && !self.gun_pod(b.0) && !self.fuel_tank(b.0));
         self.pl.cur_bay = first.unwrap_or(0);
         self.pl.gun_selected = self.has_gun() && first.is_none();
     }

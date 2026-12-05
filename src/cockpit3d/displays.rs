@@ -1150,8 +1150,12 @@ pub(super) fn update_displays(
                         }
                     }
                     crate::ifei::Face::Fuel => {
-                        let fuel = d.mfd.aircraft.single().map_or(0.0, |(a, _)| a.fuel);
-                        crate::ifei::draw_fuel(c, lo, hi, fuel, fuel, d.panel.bingo());
+                        let (fuel, int) = d
+                            .mfd
+                            .aircraft
+                            .single()
+                            .map_or((0.0, 0.0), |(a, _)| (a.fuel, a.internal_fuel()));
+                        crate::ifei::draw_fuel(c, lo, hi, fuel, int, d.panel.bingo());
                     }
                     crate::ifei::Face::Time => {
                         let day = d.panel.dial_value(Dial::Clock);

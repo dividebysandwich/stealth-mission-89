@@ -696,7 +696,8 @@ pub(super) fn step(
     // --- fuel
     if a.fuel > 0.0 {
         let leak = if c > 0.0 { a.damage.fuel_leak / 2.0 } else { 0.0 };
-        a.fuel = (a.fuel - (r.fuel_burn * torque + leak) * dt).max(0.0);
+        a.burn((r.fuel_burn * torque + leak) * dt);
+        a.fuel = a.fuel.max(0.0);
     }
 
     // --- integration and the ground

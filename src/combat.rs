@@ -1669,9 +1669,12 @@ fn publish(
         a.damage = damage;
     }
 
+    // The external tanks' fuel (filled as they are hung, lost with them).
+    a.hang_tanks(sim.fuel_tanks().min(u8::MAX as usize) as u8);
+
     // Stores (one entry per weapon carried) and gun.
     let (groups, cur) = sim.weapon_groups();
-    let cur = cur.unwrap_or(0);
+    let cur = cur.unwrap_or(crate::hud::NO_STORE);
     let new_bays: Vec<Bay> = groups
         .iter()
         .map(|&(w, count)| {
@@ -1689,6 +1692,7 @@ fn publish(
                 },
                 sfw: wt.spec as i32 == stealth_sim::CBU105_SPEC,
                 weapon: w,
+                fuel_tank: sim.fuel_tank(w),
             }
         })
         .collect();
@@ -2776,7 +2780,7 @@ fn end_overlay(
             let stores = c.data.stores_init.map(|v| v as i32);
             let (stations, select) = &c.start_loadout;
             c.sim.rearm_landed(stations, *select, stores, c.data.gun_ammo_init as i32);
-            a.fuel = constants.fuel;
+            a.refuel(constants.fuel);
             a.damage = FlightDamage::default();
             a.fly_on();
             msgs.show(tf!("hud-rearmed"));
@@ -3020,8 +3024,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
             fx.sounds
                 .write(crate::sound::PlaySound { id: crate::sound::rwr_id(tone), priority: 1 });
         }
-        SimEvent::FuelTransfer { lbs } => a.fuel += lbs as f32,
-        SimEvent::Resupplied => a.fuel = 5000.0,
+        SimEvent::Resupplied => a.refuel(5000.0),
         SimEvent::CollisionBounce => {
             a.altitude += 500.0;
             a.autopilot_alt = 0.0;

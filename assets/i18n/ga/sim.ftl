@@ -32,7 +32,6 @@ sim-bay-closed = Bá dúnta
 sim-ramp-closed = Rampa dúnta
 sim-insufficient-altitude = Airde easnamhach
 sim-below-burst-altitude = Faoi bhun airde pléasctha ({ $feet } ft)
-sim-fuel-transfer = Aistriú breosla
 sim-stores-exhausted = Stoic ídithe
 sim-hit-gunfire = Buailte ag tine ghunnaí
 sim-hit-aaa = Buailte ag AAA

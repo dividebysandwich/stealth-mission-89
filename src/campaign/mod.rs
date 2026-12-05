@@ -746,7 +746,7 @@ fn drain_sim(c: &mut ActiveCampaign, s: &mut Session) {
             SimEvent::Resupplied => {
                 let fuel = s.constants.fuel;
                 if let Ok((mut a, _)) = s.player.single_mut() {
-                    a.fuel = fuel;
+                    a.refuel(fuel);
                     a.ended = None;
                     a.has_flown = false;
                 }
@@ -1543,7 +1543,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                 c.landed = None;
                 let fuel = s.constants.fuel;
                 if let Ok((mut a, _)) = s.player.single_mut() {
-                    a.fuel = fuel;
+                    a.refuel(fuel);
                     a.ended = None;
                     a.has_flown = false;
                 }

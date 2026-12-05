@@ -32,7 +32,6 @@ sim-bay-closed = Nodalījums aizvērts
 sim-ramp-closed = Rampa aizvērta
 sim-insufficient-altitude = Nepietiekams augstums
 sim-below-burst-altitude = Zem atvēršanās augstuma ({ $feet } ft)
-sim-fuel-transfer = Degvielas pārsūknēšana
 sim-stores-exhausted = Bruņojums izlietots
 sim-hit-gunfire = Trāpījums no ložmetēju uguns
 sim-hit-aaa = Trāpījums no AAA
