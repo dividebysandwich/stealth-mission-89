@@ -7,6 +7,7 @@ use bevy::prelude::*;
 pub mod isfd;
 pub mod pages;
 pub mod pcd;
+pub mod rcs;
 pub mod sms;
 
 use crate::input::ActionEvent;

@@ -20,6 +20,9 @@ pub struct EmitterView {
     /// World units (east, north).
     pub east: f64,
     pub north: f64,
+    /// Altitude as the simulation's (viewZ, the units the models are placed in; 0 for the
+    /// sites on the ground).
+    pub alt: f32,
     /// Bearing relative to the nose (radians, clockwise).
     pub rel_bearing: f32,
     pub range_km: f32,
@@ -133,6 +136,7 @@ pub fn view(e: &Emitter, name: &str, heading_bam: f32) -> EmitterView {
         source: e.source,
         east,
         north,
+        alt: e.alt as f32,
         rel_bearing: rel,
         range_km: km(e.range),
         lock_range_km: km(e.lock_range),

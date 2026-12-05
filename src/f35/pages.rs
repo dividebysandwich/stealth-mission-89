@@ -70,6 +70,7 @@ pub fn own(f: Format) -> bool {
             | Format::Icaws
             | Format::Fcs
             | Format::Cni
+            | Format::Rcs
     )
 }
 
@@ -118,6 +119,7 @@ pub fn draw_own(
         Format::Icaws => icaws(p, c, a, bands),
         Format::Fcs => fcs(c, a, bands),
         Format::Cni => cni(p, c, ac, bands),
+        Format::Rcs => super::rcs::draw(p, c, a, area(c, bands)),
         _ => return false,
     }
     true

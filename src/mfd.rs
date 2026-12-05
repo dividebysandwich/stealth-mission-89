@@ -391,6 +391,9 @@ pub enum MfdCmd {
     JettStation(u8),
     /// The A/A radar page's IFF: an interrogation (`crate::iff`).
     Iff,
+    /// The F-35's RCS globe: its next view, its radars all or the tracking ones.
+    RcsView,
+    RcsFilter,
     HarmFilter,
     /// Tracking camera zoom step in / out, the next step round (auto, 1X..6X).
     CamZoom(i8),
@@ -638,6 +641,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::Sms(true) => Action::MissionOrders,
         MfdCmd::Jett | MfdCmd::JettStation(_) => Action::JettisonSelect,
         MfdCmd::Iff => Action::Iff,
+        MfdCmd::RcsView | MfdCmd::RcsFilter => Action::Maps,
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }

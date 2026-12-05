@@ -328,7 +328,7 @@ pub fn draw(
 /// stores' and the ground map, `AvionicsState::gm_page`); the A-A radar's and the pod's keep
 /// the MFD page's shape in the portal's middle.
 fn full_height(f: Format) -> bool {
-    pages::has(f) && !matches!(f, Format::Fcr | Format::Tgp | Format::Rcs)
+    pages::has(f) && !matches!(f, Format::Fcr | Format::Tgp)
 }
 
 /// The page (its canvas' units) of the first portal showing the ground map, which its picture

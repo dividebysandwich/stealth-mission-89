@@ -515,6 +515,29 @@ pub fn lobes(a: f32, th: &Threats) -> f32 {
     stealth_sim::aspect_lobes(a, &pose)
 }
 
+/// The radar return seen from direction `d` (the aircraft's frame: x right, y up, -z ahead;
+/// unit): about the horizon the simulation's aspect lobes (`lobes`) flying level, above and
+/// below the planform's, the belly's larger (and larger again with the gear down or the bays
+/// open), so a bank or a pitch showing the belly to a radar raises it as the simulation does.
+/// The F-35's RCS globe (`crate::f35::rcs`) draws it.
+pub fn rcs_dir(d: Vec3, gear_down: bool, bay_open: bool) -> f32 {
+    let pose = stealth_sim::Pose { gear_down, bay_open, pitch: 0.0, roll: 0.0 };
+    let az = d.x.atan2(-d.z);
+    let level = stealth_sim::aspect_lobes(az, &pose);
+    let up = d.y.clamp(-1.0, 1.0);
+    let plan = if up > 0.0 {
+        TOP_RCS
+    } else {
+        BELLY_RCS + 0.15 * gear_down as u8 as f32 + 0.25 * bay_open as u8 as f32
+    };
+    level * (1.0 - up * up) + plan * up * up
+}
+
+/// The planform's return seen from straight above and below, on the scale of `lobes` (0.65
+/// nose on, 1.2 abeam).
+const TOP_RCS: f32 = 0.8;
+const BELLY_RCS: f32 = 0.95;
+
 /// A ring of radius `r` about `p`, only where it lies inside the scope (`centre`, `scope`).
 fn ring_inside(c: &mut Canvas, p: Vec2, r: f32, centre: Vec2, scope: f32, w: f32, col: u8) {
     let n = ((r * 0.8) as usize).clamp(16, 96);
@@ -662,6 +685,7 @@ pub(crate) fn threat_fixture() -> (Vec<EmitterView>, Emv, ThreatHistory) {
         source,
         east: 0.0,
         north: 0.0,
+        alt: 0.0,
         rel_bearing: b,
         range_km: km,
         lock_range_km: 6.0,

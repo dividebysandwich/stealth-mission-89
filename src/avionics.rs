@@ -440,6 +440,10 @@ pub struct AvionicsState {
     pub map_way: bool,
     /// SMS shows the mission orders (else the weapons).
     pub sms_ord: bool,
+    /// The F-35's RCS globe (`crate::f35::rcs`): seen from the side, above or ahead
+    /// (`RCS_VIEWS`), and only the radars tracking the aircraft or all.
+    pub rcs_view: u8,
+    pub rcs_tracking: bool,
     /// Selective jettison (the SMS page's S-J): the trigger jettisons `jett_station`'s stores
     /// instead of firing.
     pub sms_jett: bool,
@@ -815,6 +819,8 @@ impl Default for AvionicsState {
             sms_ord: false,
             sms_jett: false,
             jett_station: None,
+            rcs_view: 0,
+            rcs_tracking: false,
             radar: false,
             rcs: false,
             cargo: false,
@@ -855,6 +861,9 @@ impl Default for AvionicsState {
 /// Most bombs a ripple releases (the simulation flies four of the player's stores at a time).
 pub const RIPPLE_MAX: u8 = 4;
 const RIPPLE_LABELS: [&str; RIPPLE_MAX as usize] = ["RP 1", "RP 2", "RP 3", "RP 4"];
+/// The F-35's RCS globe's views (`AvionicsState::rcs_view`): from the right side, from above,
+/// from ahead.
+pub const RCS_VIEWS: [&str; 3] = ["SIDE", "TOP", "FRNT"];
 /// The S-J page's station buttons.
 const STATION_LABELS: [&str; 13] =
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
@@ -1595,6 +1604,8 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         MfdCmd::Asw(_) => {}
         // An interrogation (`crate::iff`).
         MfdCmd::Iff => {}
+        MfdCmd::RcsView => av.rcs_view = (av.rcs_view + 1) % RCS_VIEWS.len() as u8,
+        MfdCmd::RcsFilter => av.rcs_tracking = !av.rcs_tracking,
         MfdCmd::Slam(o) => av.slam.apply(o),
         MfdCmd::Jam(o) => av.jam.apply(o),
         MfdCmd::Burst(d) => {
@@ -1769,6 +1780,14 @@ pub(crate) fn page_osb(
         (Format::Mad, 2) => ("DIP", Cmd(MfdCmd::Asw(AswOsb::Dip)), av.dip_down),
         (Format::Mad, 3) => ("GN-", Cmd(MfdCmd::Asw(AswOsb::Gain(-1))), false),
         (Format::Mad, 4) => ("GN+", Cmd(MfdCmd::Asw(AswOsb::Gain(1))), false),
+        // The F-35's RCS globe: its view and the radars shown.
+        (Format::Rcs, 0) if av.f35() => {
+            (RCS_VIEWS[av.rcs_view as usize % RCS_VIEWS.len()], Cmd(MfdCmd::RcsView), false)
+        }
+        (Format::Rcs, 1) if av.f35() => {
+            (if av.rcs_tracking { "F-TRK" } else { "F-ALL" }, Cmd(MfdCmd::RcsFilter), false)
+        }
+        (Format::Rcs, _) if av.f35() => return None,
         (Format::Rcs, 1) => ("RNG-", Cmd(MfdCmd::RcsRange(-1)), false),
         (Format::Rcs, 2) => (RCS_RANGE_LABELS[av.rcs_range], Readout, false),
         (Format::Rcs, 3) => ("RNG+", Cmd(MfdCmd::RcsRange(1)), false),

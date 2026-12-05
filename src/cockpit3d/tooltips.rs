@@ -419,6 +419,8 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::Jett => "tip-cmd-jett",
         MfdCmd::JettStation(_) => "tip-cmd-jett-station",
         MfdCmd::Iff => "tip-cmd-iff",
+        MfdCmd::RcsView => "tip-cmd-rcs-view",
+        MfdCmd::RcsFilter => "tip-cmd-rcs-filter",
         MfdCmd::Sms(false) => "tip-cmd-sms-weapons",
         MfdCmd::Ripple(1..) => "tip-cmd-ripple-up",
         MfdCmd::Ripple(..=0) => "tip-cmd-ripple-down",
