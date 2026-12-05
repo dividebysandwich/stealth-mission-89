@@ -11,8 +11,8 @@ use crate::mfd::{MfdCmd, MfdParams, MfdSide, MfdState, OsbFn};
 use bevy::prelude::*;
 
 /// The dedicated centre screen: the aperture mask is in image coordinates, so it moves
-/// with pitch/roll and zoom exactly as the rendered camera does. Symbology remains legible
-/// over both a bright infrared scene and the black airframe mask.
+/// with pitch/roll and zoom exactly as the rendered camera does. Symbology is drawn directly
+/// over the picture, with opaque bands reserved for the top and bottom buttons.
 pub(crate) fn draw(p: &MfdParams, c: &mut Canvas) {
     let tgp = p.state.av.f117.as_ref().expect("IRADS page");
     c.clear(if p.cam.live { 0 } else { BLACK });
@@ -37,11 +37,9 @@ pub(crate) fn draw(p: &MfdParams, c: &mut Canvas) {
     let mode = if tgp.sensor_hold { "MEM" } else { tgp.mode.label() };
     let sensor = tgp.sensor.label();
     let label = format!("{sensor}  {mode}");
-    c.fill_rect(44, BAND + 3, c.w as i32 - 88, 14, BLACK);
     stroke_text_at(c, o.x, (BAND + 6) as f32, &label, 8.0, 1.2, WHITE, Align::Centre);
     let lasing = tgp.lasing;
     if lasing && crate::hud::blink(&p.time) {
-        c.fill_rect(c.w as i32 - 29, BAND + 3, 18, 14, BLACK);
         stroke_text_at(
             c,
             c.w as f32 - 20.0,
@@ -61,11 +59,9 @@ pub(crate) fn draw(p: &MfdParams, c: &mut Canvas) {
     };
     let y = c.h as i32 - BAND - 38;
     if !status.is_empty() {
-        c.fill_rect(38, y - 2, c.w as i32 - 76, 14, BLACK);
         stroke_text_at(c, o.x, y as f32, status, 8.0, 1.2, WHITE, Align::Centre);
     }
     if let Some(r) = p.cam.range_km {
-        c.fill_rect(6, c.h as i32 - BAND - 22, 118, 13, BLACK);
         stroke_text_at(
             c,
             9.0,
@@ -78,7 +74,6 @@ pub(crate) fn draw(p: &MfdParams, c: &mut Canvas) {
         );
     }
     let zoom = crate::mfd::cam_zoom_label(Some(p.cam.zoom.saturating_sub(1)));
-    c.fill_rect(c.w as i32 - 40, c.h as i32 - BAND - 22, 34, 13, BLACK);
     stroke_text_at(
         c,
         c.w as f32 - 36.0,
