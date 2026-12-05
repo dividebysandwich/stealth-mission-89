@@ -357,6 +357,13 @@ options-tracking-level = Vaakasuora näkymä seurannassa
     .facts =
         Päällä: kun seurain lähettää, ohjaamon etunäkymä katsoo vaakasuoraan horisonttiin
         Pois: etunäkymä pysyy kallistettuna alas mittaritauluun
+options-tracking-zoom = Zoomaus nojaamalla
+    .facts =
+        Päällä: nojaa näyttöä kohti zoomataksesi, taakse laajentaaksesi näkymää (nojaus ei enää liikuta silmää)
+        Pois: nojaaminen liikuttaa silmää ohjaamossa
+options-tracking-fov-default = Näkökenttä, keskellä
+options-tracking-fov-min = Näkökenttä, eteen nojaten
+options-tracking-fov-max = Näkökenttä, taakse nojaten
 options-atc = Ilmaliikenteen ohjaus
     .facts =
         Tornin, lähestymisen ja GCA:n radiokutsut ystävällisillä lentokentillä

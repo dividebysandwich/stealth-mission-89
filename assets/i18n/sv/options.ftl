@@ -357,6 +357,13 @@ options-tracking-level = Vågrät blick vid tracking
     .facts =
         På: medan trackern sänder ser cockpitvyn framåt vågrätt mot horisonten
         Av: vyn framåt förblir nedåtlutad mot instrumentpanelen
+options-tracking-zoom = Zooma genom att luta dig
+    .facts =
+        På: luta dig mot skärmen för att zooma in, bakåt för vidare vy (lutningen flyttar inte längre ögat)
+        Av: lutning flyttar ögat i cockpit
+options-tracking-fov-default = Synfält, centrerat
+options-tracking-fov-min = Synfält, framåtlutad
+options-tracking-fov-max = Synfält, bakåtlutad
 options-atc = Flygledning
     .facts =
         Radioanrop från tornet, inflygningen och GCA på de vänliga flygfälten

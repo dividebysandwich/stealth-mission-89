@@ -355,6 +355,13 @@ options-tracking-level = 追踪时水平视角
     .facts =
         开：追踪器发送期间，座舱前视角与地平线保持水平
         关：前视角保持向下倾斜，对准仪表板
+options-tracking-zoom = 前倾缩放
+    .facts =
+        开：向屏幕前倾放大，后仰扩大视野（前后移动不再移动视点）
+        关：前后移动会移动座舱内的视点
+options-tracking-fov-default = 视野（居中）
+options-tracking-fov-min = 视野（前倾）
+options-tracking-fov-max = 视野（后仰）
 options-atc = 空中交通管制
     .facts =
         友军机场的塔台、进近和 GCA 无线电呼叫

@@ -357,6 +357,13 @@ options-tracking-level = Radharc cothrom i rianú
     .facts =
         Air: fad a sheolann an rianaitheoir, féachann radharc tosaigh na cábáin cothrom leis an léaslíne
         As: fanann an radharc tosaigh claonta síos chuig an bpainéal ionstraimí
+options-tracking-zoom = Zúmáil trí chlaonadh
+    .facts =
+        Air: claon i dtreo an scáileáin chun zúmáil isteach, siar chun an radharc a leathnú (ní bhogann an claonadh an tsúil a thuilleadh)
+        As: bogann an claonadh an tsúil sa chábán
+options-tracking-fov-default = Réimse radhairc, sa lár
+options-tracking-fov-min = Réimse radhairc, claonta isteach
+options-tracking-fov-max = Réimse radhairc, claonta siar
 options-atc = Rialú tráchta aeir
     .facts =
         Glaonna raidió an túir, na gcóngaracha agus GCA ag aerpháirceanna cairdiúla

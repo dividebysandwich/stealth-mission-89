@@ -104,6 +104,7 @@ fm-volume-music = MUSIK
 fm-radio-ducking = DÆMPNING VED RADIO
 fm-tracking-mouse = MUSEBLIK VED TRACKING
 fm-tracking-level = VANDRET BLIK VED TRACKING
+fm-tracking-zoom = TRACKER-ZOOM
 fm-effect-pixelize = PIXELERING
 fm-effect-sharp-hud = UDEN HUD
 fm-effect-sharp-cockpit = UDEN COCKPIT

@@ -357,6 +357,13 @@ options-tracking-level = Vandret blik ved tracking
     .facts =
         Til: mens trackeren sender, ser cockpitvisningen fremad vandret mod horisonten
         Fra: visningen fremad forbliver vippet ned mod instrumentpanelet
+options-tracking-zoom = Zoom ved at læne sig
+    .facts =
+        Til: læn dig mod skærmen for at zoome ind, tilbage for et bredere billede (læningen flytter ikke længere øjet)
+        Fra: at læne sig flytter øjet i cockpittet
+options-tracking-fov-default = Synsfelt, centreret
+options-tracking-fov-min = Synsfelt, lænet frem
+options-tracking-fov-max = Synsfelt, lænet tilbage
 options-atc = Flyveledelse
     .facts =
         Radioopkald fra tårnet, indflyvningen og GCA på de venlige flyvepladser

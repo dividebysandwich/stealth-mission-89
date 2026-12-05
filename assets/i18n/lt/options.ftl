@@ -357,6 +357,13 @@ options-tracking-level = Horizontalus vaizdas sekant
     .facts =
         Įjungta: kol sekiklis siunčia, kabinos vaizdas į priekį žiūri lygiai su horizontu
         Išjungta: vaizdas į priekį lieka pakreiptas žemyn į prietaisų skydelį
+options-tracking-zoom = Priartinimas pasilenkiant
+    .facts =
+        Įj.: pasilenkite prie ekrano priartinti, atgal – platesniam vaizdui (pasilenkimas nebejudina akies)
+        Išj.: pasilenkimas judina akį kabinoje
+options-tracking-fov-default = Matymo laukas, centre
+options-tracking-fov-min = Matymo laukas, pasilenkus į priekį
+options-tracking-fov-max = Matymo laukas, atsilošus
 options-atc = Oro eismo valdymas
     .facts =
         Bokšto, artėjimo ir GCA radijo iškvietimai draugiškuose aerodromuose

@@ -357,6 +357,13 @@ options-tracking-level = Waagrechter Blick beim Tracking
     .facts =
         Ein: solange der Tracker sendet, blickt die Cockpitansicht nach vorn waagrecht zum Horizont
         Aus: der Blick nach vorn bleibt zum Instrumentenbrett hin nach unten geneigt
+options-tracking-zoom = Zoom durch Vorbeugen
+    .facts =
+        Ein: zum Bildschirm vorbeugen zoomt hinein, zurücklehnen weitet die Sicht (das Vorbeugen bewegt das Auge nicht mehr)
+        Aus: Vorbeugen bewegt das Auge im Cockpit
+options-tracking-fov-default = Sichtfeld, mittig
+options-tracking-fov-min = Sichtfeld, vorgebeugt
+options-tracking-fov-max = Sichtfeld, zurückgelehnt
 options-atc = Flugverkehrskontrolle
     .facts =
         Funkrufe von Turm, Anflug und GCA auf den eigenen Flugplätzen

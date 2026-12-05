@@ -363,6 +363,13 @@ options-tracking-level = Vue horizontale pendant le tracking
     .facts =
         Activé : tant que le tracker émet, la vue avant du cockpit regarde à l'horizontale
         Désactivé : la vue avant reste inclinée vers le tableau de bord
+options-tracking-zoom = Zoom en se penchant
+    .facts =
+        Oui : penchez-vous vers l'écran pour zoomer, en arrière pour élargir la vue (se pencher ne déplace plus l'œil)
+        Non : se pencher déplace l'œil dans le cockpit
+options-tracking-fov-default = Champ de vision, centré
+options-tracking-fov-min = Champ de vision, penché en avant
+options-tracking-fov-max = Champ de vision, penché en arrière
 options-atc = Contrôle aérien
     .facts =
         Appels radio de la tour, de l'approche et du GCA sur les aérodromes amis

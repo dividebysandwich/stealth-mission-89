@@ -1041,7 +1041,10 @@ fn update_rig(
                 (yaw + look.yaw, base_pitch + look.pitch)
             };
             // Angles added, not rotations chained: the horizon stays level looking sideways.
-            *head = Transform::from_translation(eye + tracked.pos).with_rotation(
+            // Leaning in and out zooms instead with the tracker zoom
+            // (`cockpit3d::set_projection`).
+            let lean = if settings.tracking_zoom { Vec3::new(1.0, 1.0, 0.0) } else { Vec3::ONE };
+            *head = Transform::from_translation(eye + tracked.pos * lean).with_rotation(
                 Quat::from_rotation_y(y + tracked.yaw)
                     * Quat::from_rotation_x(p + tracked.pitch)
                     * Quat::from_rotation_z(tracked.roll),

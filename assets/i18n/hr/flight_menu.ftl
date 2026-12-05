@@ -104,6 +104,7 @@ fm-volume-music = GLAZBA
 fm-radio-ducking = STIŠAVANJE UZ RADIO
 fm-tracking-mouse = POGLED MIŠEM PRI PRAĆENJU
 fm-tracking-level = VODORAVNI POGLED PRI PRAĆENJU
+fm-tracking-zoom = ZUMIRANJE TRACKEROM
 fm-effect-pixelize = PIKSELIZACIJA
 fm-effect-sharp-hud = BEZ HUD-A
 fm-effect-sharp-cockpit = BEZ KOKPITA

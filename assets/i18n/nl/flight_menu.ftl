@@ -104,6 +104,7 @@ fm-volume-music = MUZIEK
 fm-radio-ducking = DEMPEN BIJ RADIO
 fm-tracking-mouse = MUISBLIK BIJ TRACKING
 fm-tracking-level = HORIZONTALE BLIK BIJ TRACKING
+fm-tracking-zoom = TRACKER-ZOOM
 fm-effect-pixelize = PIXELEREN
 fm-effect-sharp-hud = ZONDER HUD
 fm-effect-sharp-cockpit = ZONDER COCKPIT

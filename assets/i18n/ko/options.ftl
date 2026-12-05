@@ -357,6 +357,13 @@ options-tracking-level = 트래킹 중 수평 시점
     .facts =
         켜짐: 트래커가 송신하는 동안 조종석 전방 시점이 수평선과 수평이 됩니다
         꺼짐: 전방 시점이 계기판 쪽으로 아래로 기울어진 채 유지됩니다
+options-tracking-zoom = 몸을 기울여 확대
+    .facts =
+        켜기: 화면 쪽으로 기울이면 확대, 뒤로 기대면 시야가 넓어짐 (기울여도 눈 위치는 움직이지 않음)
+        끄기: 기울이면 조종석 안에서 눈이 움직임
+options-tracking-fov-default = 시야각, 중앙
+options-tracking-fov-min = 시야각, 앞으로 기울임
+options-tracking-fov-max = 시야각, 뒤로 기댐
 options-atc = 항공 교통 관제
     .facts =
         아군 비행장의 관제탑, 접근, GCA 무선 호출

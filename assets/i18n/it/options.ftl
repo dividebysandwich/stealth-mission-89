@@ -357,6 +357,13 @@ options-tracking-level = Vista orizzontale durante il tracking
     .facts =
         Attivo: finché il tracker trasmette, la vista frontale della cabina guarda in orizzontale
         Disattivo: la vista frontale resta inclinata verso il cruscotto
+options-tracking-zoom = Zoom sporgendosi
+    .facts =
+        Sì: sporgersi verso lo schermo ingrandisce, indietro allarga la vista (sporgersi non sposta più l'occhio)
+        No: sporgersi sposta l'occhio nell'abitacolo
+options-tracking-fov-default = Campo visivo, al centro
+options-tracking-fov-min = Campo visivo, sporto in avanti
+options-tracking-fov-max = Campo visivo, all'indietro
 options-atc = Controllo del traffico aereo
     .facts =
         Chiamate radio di torre, avvicinamento e GCA negli aeroporti amici

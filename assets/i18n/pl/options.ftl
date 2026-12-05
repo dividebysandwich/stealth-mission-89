@@ -357,6 +357,13 @@ options-tracking-level = Poziomy widok przy trackingu
     .facts =
         Włączone: gdy tracker nadaje, widok z kokpitu do przodu patrzy poziomo na horyzont
         Wyłączone: widok do przodu pozostaje pochylony w dół ku tablicy przyrządów
+options-tracking-zoom = Zoom przez pochylenie
+    .facts =
+        Wł.: pochyl się do ekranu, by przybliżyć, do tyłu, by poszerzyć widok (pochylenie nie przesuwa już oka)
+        Wył.: pochylenie przesuwa oko w kabinie
+options-tracking-fov-default = Pole widzenia, na środku
+options-tracking-fov-min = Pole widzenia, pochylony do przodu
+options-tracking-fov-max = Pole widzenia, odchylony do tyłu
 options-atc = Kontrola ruchu lotniczego
     .facts =
         Komunikaty radiowe wieży, podejścia i GCA na lotniskach sojuszniczych

@@ -1143,21 +1143,55 @@ fn damage_flash(
     }
 }
 
-/// Desktop: a normal perspective projection.
+/// Leaning this far in (or back, metres) with the tracker zoom reaches the narrowest (widest)
+/// field of view.
+const LEAN_FULL: f32 = 0.15;
+/// How fast the tracker zoom follows the lean (1/s).
+const LEAN_RATE: f32 = 12.0;
+
+/// The cockpit view's vertical field of view with the tracker zoom (`Settings::tracking_zoom`)
+/// for a lean `z` (metres, back positive): the centred one, narrowing leaning in, widening
+/// leaning back (even in the tangent, as a zoom).
+fn lean_fov(settings: &Settings, z: f32) -> f32 {
+    let tan = |deg: f32| (deg.to_radians() / 2.0).tan();
+    let t = (z / LEAN_FULL).clamp(-1.0, 1.0);
+    let (centre, end) = if t < 0.0 {
+        (tan(settings.tracking_fov_default), tan(settings.tracking_fov_min))
+    } else {
+        (tan(settings.tracking_fov_default), tan(settings.tracking_fov_max))
+    };
+    2.0 * (centre + (end - centre) * t.abs()).atan()
+}
+
+/// Desktop: a normal perspective projection (with the tracker zoom, the lean's field of view in
+/// the cockpit views).
 fn set_projection(
     settings: Res<Settings>,
     state: Res<ViewState>,
     mut cams: Query<(&mut Camera, &mut Projection), With<EyeCamera>>,
+    track: Res<crate::headtrack::HeadTrack>,
+    time: Res<Time<Real>>,
+    mut leaned: Local<Option<f32>>,
 ) {
     if settings.vr {
         return;
     }
+    let cockpit =
+        matches!(state.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear);
+    let lean = track
+        .pose()
+        .filter(|_| settings.head_tracking && settings.tracking_zoom && cockpit)
+        .map(|p| lean_fov(&settings, p.pos.z));
+    *leaned = lean.map(|want| {
+        let k = 1.0 - (-LEAN_RATE * time.delta_secs()).exp();
+        leaned.map_or(want, |was| was + (want - was) * k)
+    });
     for (mut camera, mut projection) in &mut cams {
         if camera.sub_camera_view.is_some() {
             camera.sub_camera_view = None;
         }
         if let Projection::Perspective(p) = projection.as_mut() {
-            let base = if state.wide { 85f32 } else { 65f32 }.to_radians();
+            let base = leaned.unwrap_or(if state.wide { 85f32 } else { 65f32 }.to_radians());
             let zooms = state.first_person() || state.view == View::Free;
             let magnify = if zooms { state.magnify } else { 1.0 };
             let fov = 2.0 * ((base / 2.0).tan() / magnify).atan();
@@ -1434,5 +1468,24 @@ mod park_tests {
         assert!(hands.hands[0].parked);
         park_idle_hands(&mut hands, 13, 0.5, false);
         assert!(!hands.hands[0].parked, "out of the cockpit the pointers come back");
+    }
+}
+
+#[cfg(test)]
+mod lean_tests {
+    use super::*;
+
+    /// Centred the default field of view; leaned fully in the narrowest, fully back the widest,
+    /// and no further; half way between in the tangent.
+    #[test]
+    fn leaning_zooms_between_the_limits() {
+        let s = Settings::from_args();
+        let deg = |z: f32| lean_fov(&s, z).to_degrees();
+        let (centre, min, max) = crate::settings::TRACKING_FOV;
+        assert!((deg(0.0) - centre).abs() < 0.01);
+        assert!((deg(-LEAN_FULL) - min).abs() < 0.01);
+        assert!((deg(-2.0 * LEAN_FULL) - min).abs() < 0.01);
+        assert!((deg(LEAN_FULL) - max).abs() < 0.01);
+        assert!(deg(-LEAN_FULL / 2.0) < centre && deg(-LEAN_FULL / 2.0) > min);
     }
 }

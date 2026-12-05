@@ -104,6 +104,7 @@ fm-volume-music = ΜΟΥΣΙΚΗ
 fm-radio-ducking = ΧΑΜΗΛΩΜΑ ΣΤΟΝ ΑΣΥΡΜΑΤΟ
 fm-tracking-mouse = ΠΑΝΟΡΑΜΑ ΜΕ ΠΟΝΤΙΚΙ ΣΤΟ TRACKING
 fm-tracking-level = ΟΡΙΖΟΝΤΙΑ ΠΡΟΒΟΛΗ ΣΤΟ TRACKING
+fm-tracking-zoom = ΖΟΥΜ ΜΕ TRACKER
 fm-effect-pixelize = ΠΙΞΕΛΟΠΟΙΗΣΗ
 fm-effect-sharp-hud = ΧΩΡΙΣ HUD
 fm-effect-sharp-cockpit = ΧΩΡΙΣ ΠΙΛΟΤΗΡΙΟ

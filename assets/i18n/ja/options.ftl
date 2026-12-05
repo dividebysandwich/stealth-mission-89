@@ -357,6 +357,13 @@ options-tracking-level = トラッキング中の水平視点
     .facts =
         オン：トラッカーが送信中、コックピットの前方視点は水平線と水平になります
         オフ：前方視点は計器盤に向けて下向きのままです
+options-tracking-zoom = 身を乗り出してズーム
+    .facts =
+        オン：画面に寄るとズームイン、離れると視野が広がる（前後の動きで視点は動かない）
+        オフ：前後の動きでコックピット内の視点が動く
+options-tracking-fov-default = 視野（中央）
+options-tracking-fov-min = 視野（前傾時）
+options-tracking-fov-max = 視野（後傾時）
 options-atc = 航空管制
     .facts =
         友軍飛行場でのタワー、アプローチ、GCAの無線呼び出し

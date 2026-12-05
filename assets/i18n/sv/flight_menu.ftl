@@ -104,6 +104,7 @@ fm-volume-music = MUSIK
 fm-radio-ducking = SÄNKNING VID RADIO
 fm-tracking-mouse = MUSBLICK VID TRACKING
 fm-tracking-level = VÅGRÄT BLICK VID TRACKING
+fm-tracking-zoom = SPÅRNINGSZOOM
 fm-effect-pixelize = PIXELERING
 fm-effect-sharp-hud = UTAN HUD
 fm-effect-sharp-cockpit = UTAN COCKPIT

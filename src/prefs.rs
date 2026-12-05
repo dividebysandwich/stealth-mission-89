@@ -77,6 +77,10 @@ pub struct Prefs {
     pub head_tracking: bool,
     pub tracking_mouse_look: bool,
     pub tracking_level_view: bool,
+    pub tracking_zoom: bool,
+    pub tracking_fov_default: f32,
+    pub tracking_fov_min: f32,
+    pub tracking_fov_max: f32,
     pub modern_shading: bool,
     pub msaa: bool,
     pub shadows: bool,
@@ -194,6 +198,10 @@ impl Default for Prefs {
             head_tracking: false,
             tracking_mouse_look: true,
             tracking_level_view: true,
+            tracking_zoom: false,
+            tracking_fov_default: crate::settings::TRACKING_FOV.0,
+            tracking_fov_min: crate::settings::TRACKING_FOV.1,
+            tracking_fov_max: crate::settings::TRACKING_FOV.2,
             // New players: modern shaders and time of day; classic shadows and lighting;
             // modern cockpit, HUD, avionics and flight model.
             modern_shading: true,
@@ -339,6 +347,10 @@ impl Prefs {
             head_tracking: s.head_tracking,
             tracking_mouse_look: s.tracking_mouse_look,
             tracking_level_view: s.tracking_level_view,
+            tracking_zoom: s.tracking_zoom,
+            tracking_fov_default: s.tracking_fov_default,
+            tracking_fov_min: s.tracking_fov_min,
+            tracking_fov_max: s.tracking_fov_max,
             modern_shading: s.modern_shading,
             msaa: s.msaa,
             shadows: s.shadows,
@@ -444,6 +456,9 @@ impl Prefs {
         s.head_tracking |= self.head_tracking;
         s.tracking_mouse_look = self.tracking_mouse_look;
         s.tracking_level_view &= self.tracking_level_view;
+        s.tracking_zoom |= self.tracking_zoom;
+        (s.tracking_fov_default, s.tracking_fov_min, s.tracking_fov_max) =
+            (self.tracking_fov_default, self.tracking_fov_min, self.tracking_fov_max);
         s.modern_shading |= self.modern_shading;
         s.msaa &= self.msaa;
         s.shadows |= self.shadows;
@@ -571,6 +586,9 @@ impl Prefs {
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
         self.tracking_level_view = s.tracking_level_view;
+        self.tracking_zoom = s.tracking_zoom;
+        (self.tracking_fov_default, self.tracking_fov_min, self.tracking_fov_max) =
+            (s.tracking_fov_default, s.tracking_fov_min, s.tracking_fov_max);
         self.master_volume = s.master_volume;
         self.engine_volume = s.engine_volume;
         self.effects_volume = s.effects_volume;

@@ -357,6 +357,13 @@ options-tracking-level = Horizontāls skats sekošanas laikā
     .facts =
         Ieslēgts: kamēr izsekotājs raida, kabīnes skats uz priekšu ir līdzens ar horizontu
         Izslēgts: skats uz priekšu paliek noliekts uz leju pret instrumentu paneli
+options-tracking-zoom = Tālummaiņa noliecoties
+    .facts =
+        Iesl.: noliecieties pret ekrānu, lai pietuvinātu, atpakaļ – plašākam skatam (noliekšanās vairs nekustina aci)
+        Izsl.: noliekšanās kustina aci kabīnē
+options-tracking-fov-default = Redzeslauks, centrā
+options-tracking-fov-min = Redzeslauks, noliecoties uz priekšu
+options-tracking-fov-max = Redzeslauks, atliecoties
 options-atc = Gaisa satiksmes vadība
     .facts =
         Torņa, tuvošanās un GCA radio izsaukumi draudzīgajos lidlaukos

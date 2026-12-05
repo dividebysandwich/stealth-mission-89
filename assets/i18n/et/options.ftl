@@ -357,6 +357,13 @@ options-tracking-level = Horisontaalne vaade jälgimisel
     .facts =
         Sees: kuni jälgija saadab, vaatab kabiini eesvaade horisondiga tasa
         Väljas: eesvaade jääb armatuurlaua poole alla kallutatuks
+options-tracking-zoom = Suum kallutades
+    .facts =
+        Sees: kaldu ekraani poole suurendamiseks, tagasi laiemaks vaateks (kallutus ei liiguta enam silma)
+        Väljas: kallutamine liigutab silma kokpitis
+options-tracking-fov-default = Vaateväli, keskel
+options-tracking-fov-min = Vaateväli, ettepoole kallutatult
+options-tracking-fov-max = Vaateväli, taha kallutatult
 options-atc = Lennuliikluse juhtimine
     .facts =
         Torni, lähenemise ja GCA raadiokutsed sõbralikel lennuväljadel

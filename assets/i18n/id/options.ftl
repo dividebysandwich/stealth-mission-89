@@ -357,6 +357,13 @@ options-tracking-level = Tampilan datar saat tracking
     .facts =
         Nyala: selama tracker mengirim, tampilan depan kokpit lurus sejajar cakrawala
         Mati: tampilan depan tetap miring ke bawah ke panel instrumen
+options-tracking-zoom = Zoom dengan mencondongkan badan
+    .facts =
+        Nyala: condong ke layar untuk memperbesar, ke belakang untuk memperlebar pandangan (condong tidak lagi menggeser mata)
+        Mati: condong menggeser mata di kokpit
+options-tracking-fov-default = Bidang pandang, di tengah
+options-tracking-fov-min = Bidang pandang, condong ke depan
+options-tracking-fov-max = Bidang pandang, condong ke belakang
 options-atc = Pengendalian lalu lintas udara
     .facts =
         Panggilan radio menara, pendekatan, dan GCA di lapangan terbang kawan

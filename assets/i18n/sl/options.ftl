@@ -357,6 +357,13 @@ options-tracking-level = Vodoraven pogled pri sledenju
     .facts =
         Vkl.: dokler sledilnik pošilja, pogled iz kabine naprej gleda vodoravno z obzorjem
         Izkl.: pogled naprej ostane nagnjen navzdol proti instrumentni plošči
+options-tracking-zoom = Povečava z nagibanjem
+    .facts =
+        Vklop: nagnite se proti zaslonu za povečavo, nazaj za širši pogled (nagib ne premika več očesa)
+        Izklop: nagib premika oko v pilotski kabini
+options-tracking-fov-default = Vidno polje, na sredini
+options-tracking-fov-min = Vidno polje, nagnjen naprej
+options-tracking-fov-max = Vidno polje, nagnjen nazaj
 options-atc = Kontrola zračnega prometa
     .facts =
         Radijski klici stolpa, približevanja in GCA na zavezniških letališčih

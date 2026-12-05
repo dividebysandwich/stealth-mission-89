@@ -41,6 +41,11 @@ pub fn configure(app: &mut App) {
     }
 }
 
+/// The tracker zoom's fields of view (degrees, vertical) by default: centred, leaned in, leaned
+/// back; and the range each may be set in.
+pub const TRACKING_FOV: (f32, f32, f32) = (65.0, 30.0, 90.0);
+pub const TRACKING_FOV_RANGE: std::ops::RangeInclusive<f32> = 15.0..=120.0;
+
 #[derive(Resource, Debug, Clone)]
 pub struct Settings {
     /// Modern shading: subtle directional shading, smooth haze.
@@ -124,6 +129,14 @@ pub struct Settings {
     /// The 2D forward cockpit view looks level with the horizon while a head tracker sends,
     /// without the usual tilt down to the panel (on by default, `--tracking-tilt` turns it off).
     pub tracking_level_view: bool,
+    /// Leaning towards the screen narrows the cockpit view, leaning back widens it, while a
+    /// head tracker sends (`--tracking-zoom`; the lean then no longer moves the eye).
+    pub tracking_zoom: bool,
+    /// The cockpit view's vertical field of view (degrees) with the head centred, leaned
+    /// fully in and leaned fully back (`tracking_zoom`).
+    pub tracking_fov_default: f32,
+    pub tracking_fov_min: f32,
+    pub tracking_fov_max: f32,
     /// `--vr-cockpit-scale <percent>`: size of the cockpit (and the world) in the headset,
     /// 100% = the flown aircraft's `AircraftSpec::vr_scale`.
     pub vr_cockpit_scale: f32,
@@ -528,6 +541,10 @@ impl Settings {
             head_tracking: has("--head-tracking"),
             tracking_mouse_look: true,
             tracking_level_view: !has("--tracking-tilt"),
+            tracking_zoom: has("--tracking-zoom"),
+            tracking_fov_default: TRACKING_FOV.0,
+            tracking_fov_min: TRACKING_FOV.1,
+            tracking_fov_max: TRACKING_FOV.2,
             vr_cockpit_scale: get(&a, "--vr-cockpit-scale")
                 .and_then(|s| s.parse::<f32>().ok())
                 .map_or(DEFAULT_VR_COCKPIT_SCALE, |p| {

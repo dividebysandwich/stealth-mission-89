@@ -104,6 +104,7 @@ fm-volume-music = 音楽
 fm-radio-ducking = 無線時の音量低下
 fm-tracking-mouse = トラッキング中のマウス視点
 fm-tracking-level = トラッキング中の水平視点
+fm-tracking-zoom = トラッカーズーム
 fm-effect-pixelize = ピクセル化
 fm-effect-sharp-hud = HUDを除外
 fm-effect-sharp-cockpit = コックピットを除外

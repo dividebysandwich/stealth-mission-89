@@ -104,6 +104,7 @@ fm-volume-music = CEOL
 fm-radio-ducking = ÍSLIÚ DON RAIDIÓ
 fm-tracking-mouse = BREATHNÚ LEIS AN LUCHÓG I RIANÚ
 fm-tracking-level = RADHARC COTHROM I RIANÚ
+fm-tracking-zoom = ZÚMÁIL RIANAIRE
 fm-effect-pixelize = PIXEALÚ
 fm-effect-sharp-hud = GAN HUD
 fm-effect-sharp-cockpit = GAN CÁBÁN AN PHÍOLÓTA

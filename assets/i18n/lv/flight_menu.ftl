@@ -104,6 +104,7 @@ fm-volume-music = MŪZIKA
 fm-radio-ducking = RADIO KLUSINĀŠANA
 fm-tracking-mouse = SKATĪŠANĀS AR PELI SEKOŠANAS LAIKĀ
 fm-tracking-level = HORIZONTĀLS SKATS SEKOŠANAS LAIKĀ
+fm-tracking-zoom = IZSEKOTĀJA TĀLUMMAIŅA
 fm-effect-pixelize = PIKSELIZĀCIJA
 fm-effect-sharp-hud = BEZ HUD
 fm-effect-sharp-cockpit = BEZ KABĪNES

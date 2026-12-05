@@ -357,6 +357,13 @@ options-tracking-level = Vista nivelada al seguir
     .facts =
         Activado: mientras el tracker envía, la vista frontal de cabina mira nivelada con el horizonte
         Desactivado: la vista frontal sigue inclinada hacia el panel de instrumentos
+options-tracking-zoom = Zoom al inclinarse
+    .facts =
+        Sí: inclínese hacia la pantalla para acercar, hacia atrás para ampliar la vista (la inclinación ya no mueve el ojo)
+        No: inclinarse mueve el ojo en la cabina
+options-tracking-fov-default = Campo de visión, centrado
+options-tracking-fov-min = Campo de visión, inclinado hacia delante
+options-tracking-fov-max = Campo de visión, inclinado hacia atrás
 options-atc = Control de tráfico aéreo
     .facts =
         Llamadas de radio de torre, aproximación y GCA en los aeródromos amigos

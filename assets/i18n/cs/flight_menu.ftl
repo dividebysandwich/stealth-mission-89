@@ -104,6 +104,7 @@ fm-volume-music = HUDBA
 fm-radio-ducking = ZTLUMENÍ PŘI RÁDIU
 fm-tracking-mouse = POHLED MYŠÍ PŘI TRACKINGU
 fm-tracking-level = VODOROVNÝ POHLED PŘI TRACKINGU
+fm-tracking-zoom = PŘIBLÍŽENÍ TRACKEREM
 fm-effect-pixelize = PIXELIZACE
 fm-effect-sharp-hud = BEZ HUD
 fm-effect-sharp-cockpit = BEZ KOKPITU

@@ -357,6 +357,13 @@ options-tracking-level = Vodorovný pohľad pri trackingu
     .facts =
         Zap.: kým tracker vysiela, pohľad z kabíny dopredu mieri vodorovne s horizontom
         Vyp.: pohľad dopredu zostáva sklonený nadol k prístrojovej doske
+options-tracking-zoom = Priblíženie náklonom
+    .facts =
+        Zap.: nakloňte sa k obrazovke na priblíženie, dozadu na širší pohľad (náklon už nehýbe okom)
+        Vyp.: náklon posúva oko v kokpite
+options-tracking-fov-default = Zorné pole, v strede
+options-tracking-fov-min = Zorné pole, v predklone
+options-tracking-fov-max = Zorné pole, v záklone
 options-atc = Riadenie letovej prevádzky
     .facts =
         Rádiové výzvy veže, priblíženia a GCA na spojeneckých letiskách

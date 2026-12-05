@@ -219,6 +219,13 @@ options-tracking-level = Level view while tracking
     .facts =
         On: while the tracker sends, the forward cockpit view looks level with the horizon
         Off: the forward view stays tilted down to the instrument panel
+options-tracking-zoom = Zoom by leaning
+    .facts =
+        On: lean towards the screen to zoom in, back to widen the view (the lean no longer moves the eye)
+        Off: leaning moves the eye in the cockpit
+options-tracking-fov-default = Field of view, centred
+options-tracking-fov-min = Field of view, leaned in
+options-tracking-fov-max = Field of view, leaned back
 options-head-tracking = Head/Eye Tracking
     .facts =
         Your head turns and moves the view in the cockpit (desktop; in VR the headset does)

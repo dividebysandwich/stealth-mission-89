@@ -357,6 +357,13 @@ options-tracking-level = Vedere orizontală la tracking
     .facts =
         Activat: cât timp trackerul transmite, vederea înainte din cabină privește orizontal spre orizont
         Dezactivat: vederea înainte rămâne înclinată în jos spre panoul de bord
+options-tracking-zoom = Zoom prin aplecare
+    .facts =
+        Pornit: aplecați-vă spre ecran pentru apropiere, înapoi pentru o vedere mai largă (aplecarea nu mai mută ochiul)
+        Oprit: aplecarea mută ochiul în cabină
+options-tracking-fov-default = Câmp vizual, centrat
+options-tracking-fov-min = Câmp vizual, aplecat în față
+options-tracking-fov-max = Câmp vizual, aplecat înapoi
 options-atc = Controlul traficului aerian
     .facts =
         Apeluri radio ale turnului, apropierii și GCA pe aerodromurile aliate

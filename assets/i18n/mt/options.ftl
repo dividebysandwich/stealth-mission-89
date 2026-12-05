@@ -357,6 +357,13 @@ options-tracking-level = Veduta livellata fit-tracking
     .facts =
         Mixgħul: sakemm it-tracker jibgħat, il-veduta 'l quddiem tal-kokpit tħares livellata mal-orizzont
         Maqful: il-veduta 'l quddiem tibqa' mxaqilba 'l isfel lejn il-pannell tal-istrumenti
+options-tracking-zoom = Żum billi tinxtref
+    .facts =
+        Mixgħul: inxtref lejn l-iskrin biex tkabbar, lura biex twessa' l-veduta (l-inxtar ma jiċċaqlaqx aktar l-għajn)
+        Mitfi: l-inxtar iċaqlaq l-għajn fil-cockpit
+options-tracking-fov-default = Kamp tal-viżjoni, fiċ-ċentru
+options-tracking-fov-min = Kamp tal-viżjoni, mixtref 'il quddiem
+options-tracking-fov-max = Kamp tal-viżjoni, mixtref lura
 options-atc = Kontroll tat-traffiku tal-ajru
     .facts =
         Telefonati tar-radju tat-torri, tal-approċċ u tal-GCA fl-ajrudromi alleati

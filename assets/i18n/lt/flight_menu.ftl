@@ -104,6 +104,7 @@ fm-volume-music = MUZIKA
 fm-radio-ducking = RADIJO PRISLOPINIMAS
 fm-tracking-mouse = ŽVALGYMASIS PELE SEKANT
 fm-tracking-level = HORIZONTALUS VAIZDAS SEKANT
+fm-tracking-zoom = SEKIKLIO PRIARTINIMAS
 fm-effect-pixelize = PIKSELIZACIJA
 fm-effect-sharp-hud = BE HUD
 fm-effect-sharp-cockpit = BE KABINOS

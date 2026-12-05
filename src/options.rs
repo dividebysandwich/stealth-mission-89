@@ -217,6 +217,10 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.head_tracking = d.head_tracking;
             s.tracking_mouse_look = d.tracking_mouse_look;
             s.tracking_level_view = d.tracking_level_view;
+            s.tracking_zoom = d.tracking_zoom;
+            s.tracking_fov_default = d.tracking_fov_default;
+            s.tracking_fov_min = d.tracking_fov_min;
+            s.tracking_fov_max = d.tracking_fov_max;
         }
     }
 }
@@ -893,6 +897,37 @@ fn control_options(
         ),
         t_lines!("options-tracking-level.facts"),
     );
+    facts(
+        ui.add_enabled(
+            s.head_tracking && !s.vr,
+            egui::Checkbox::new(&mut s.tracking_zoom, t!("options-tracking-zoom")),
+        ),
+        t_lines!("options-tracking-zoom.facts"),
+    );
+    // The fields of view the lean zooms between (kept in order: in <= centred <= back).
+    let on = s.head_tracking && !s.vr && s.tracking_zoom;
+    let fov = |ui: &mut egui::Ui, v: &mut f32, label: &str| {
+        let slider = egui::Slider::new(v, crate::settings::TRACKING_FOV_RANGE)
+            .step_by(1.0)
+            .fixed_decimals(0)
+            .suffix("°")
+            .text(label);
+        ui.add_enabled(on, slider).changed()
+    };
+    ui.indent("tracking_fov", |ui| {
+        if fov(ui, &mut s.tracking_fov_default, t!("options-tracking-fov-default")) {
+            s.tracking_fov_min = s.tracking_fov_min.min(s.tracking_fov_default);
+            s.tracking_fov_max = s.tracking_fov_max.max(s.tracking_fov_default);
+        }
+        if fov(ui, &mut s.tracking_fov_min, t!("options-tracking-fov-min")) {
+            s.tracking_fov_default = s.tracking_fov_default.max(s.tracking_fov_min);
+            s.tracking_fov_max = s.tracking_fov_max.max(s.tracking_fov_min);
+        }
+        if fov(ui, &mut s.tracking_fov_max, t!("options-tracking-fov-max")) {
+            s.tracking_fov_default = s.tracking_fov_default.min(s.tracking_fov_max);
+            s.tracking_fov_min = s.tracking_fov_min.min(s.tracking_fov_max);
+        }
+    });
     if s.head_tracking && !s.vr {
         match head {
             Some(src) => ui.colored_label(GREEN, t!("options-tracking", source = src.name())),

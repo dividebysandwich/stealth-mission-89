@@ -104,6 +104,7 @@ fm-volume-music = MUŻIKA
 fm-radio-ducking = TTAFFI GĦAR-RADJU
 fm-tracking-mouse = ĦARSA BIL-FEJRA FIT-TRACKING
 fm-tracking-level = VEDUTA LIVELLATA FIT-TRACKING
+fm-tracking-zoom = ŻUM BIT-TRACKER
 fm-effect-pixelize = PIXELIZZAZZJONI
 fm-effect-sharp-hud = MINGĦAJR HUD
 fm-effect-sharp-cockpit = MINGĦAJR IL-KOKPIT

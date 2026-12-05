@@ -357,6 +357,13 @@ options-tracking-level = Horizontale blik bij tracking
     .facts =
         Aan: zolang de tracker zendt, kijkt de cockpitweergave vooruit horizontaal naar de horizon
         Uit: de blik vooruit blijft omlaag gekanteld naar het instrumentenpaneel
+options-tracking-zoom = Zoomen door te leunen
+    .facts =
+        Aan: leun naar het scherm om in te zoomen, achterover voor een breder beeld (leunen verplaatst het oog niet meer)
+        Uit: leunen verplaatst het oog in de cockpit
+options-tracking-fov-default = Gezichtsveld, gecentreerd
+options-tracking-fov-min = Gezichtsveld, vooroverleunend
+options-tracking-fov-max = Gezichtsveld, achteroverleunend
 options-atc = Luchtverkeersleiding
     .facts =
         Radio-oproepen van toren, nadering en GCA op de eigen vliegvelden

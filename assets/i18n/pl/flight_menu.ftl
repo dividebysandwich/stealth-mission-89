@@ -104,6 +104,7 @@ fm-volume-music = MUZYKA
 fm-radio-ducking = ŚCISZANIE PRZY RADIU
 fm-tracking-mouse = ROZGLĄDANIE MYSZĄ PRZY TRACKINGU
 fm-tracking-level = POZIOMY WIDOK PRZY TRACKINGU
+fm-tracking-zoom = ZOOM TRACKERA
 fm-effect-pixelize = PIKSELIZACJA
 fm-effect-sharp-hud = BEZ HUD
 fm-effect-sharp-cockpit = BEZ KOKPITU

@@ -357,6 +357,13 @@ options-tracking-level = Vízszintes nézet követéskor
     .facts =
         Be: amíg a követő küld, a pilótafülke előre nézete vízszintesen a horizontra néz
         Ki: az előre nézet lefelé, a műszerfal felé döntve marad
+options-tracking-zoom = Nagyítás előrehajlással
+    .facts =
+        Be: a képernyő felé hajolva nagyít, hátradőlve tágítja a képet (a hajlás már nem mozgatja a szemet)
+        Ki: a hajlás mozgatja a szemet a pilótafülkében
+options-tracking-fov-default = Látómező, középen
+options-tracking-fov-min = Látómező, előrehajolva
+options-tracking-fov-max = Látómező, hátradőlve
 options-atc = Légiforgalmi irányítás
     .facts =
         Torony-, megközelítési és GCA rádióhívások a baráti repülőtereken
