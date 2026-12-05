@@ -171,6 +171,9 @@ pub struct MfdState {
     pub jett_stations: Vec<bool>,
     /// The IFF has just interrogated (its button lit; `crate::iff`).
     pub iff_asking: bool,
+    /// The countermeasures' state for their keys on the threat page: the radar jammer and the
+    /// infrared jammer on, decoys aboard (mirrored from `panel::Countermeasures`).
+    pub cm_keys: (bool, bool, bool),
     /// The WAY page is in edit mode (F8), mirrored from the waypoints for the editing buttons.
     pub way_editing: bool,
 }
@@ -203,6 +206,7 @@ impl Default for MfdState {
             sfw: false,
             jett_stations: Vec::new(),
             iff_asking: false,
+            cm_keys: (false, false, false),
             way_editing: false,
         }
     }
@@ -987,8 +991,13 @@ fn mfd_keys(
     stores: Res<crate::hud::Stores>,
     mut zoom_axis: MessageReader<crate::hotas::TgpZoomAxis>,
     combat: Option<Res<crate::combat::Combat>>,
+    cm: Option<Res<crate::panel::Countermeasures>>,
 ) {
     let auto_zoom = cam.zoom.saturating_sub(1);
+    let cm_keys = cm.map_or((false, false, false), |cm| (cm.ecm, cm.ir_jammer, cm.decoys > 0));
+    if state.cm_keys != cm_keys {
+        state.cm_keys = cm_keys;
+    }
     // The TGP zoom axis sets the zoom step outright.
     if let Some(crate::hotas::TgpZoomAxis(z)) = zoom_axis.read().last() {
         state.cam_zoom = Some(*z);

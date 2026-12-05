@@ -1837,6 +1837,12 @@ pub(crate) fn page_osb(
         (Format::Sms, 17) if !av.sms_ord => ("SPC-", Cmd(MfdCmd::RippleSpacing(-1)), false),
         (Format::Slam, _) => return crate::slam_page::osb(slot, s),
         (Format::Jam, _) => return crate::jam_page::osb(slot, s),
+        // The threat page (the F-35's TWD): the dispensers and the jammers along the top.
+        (Format::Tews, 0) => ("CHAFF", Action(A::Chaff), false),
+        (Format::Tews, 1) => ("FLARE", Action(A::Flare), false),
+        (Format::Tews, 2) if s.cm_keys.2 => ("DECOY", Action(A::Decoy), false),
+        (Format::Tews, 3) => ("ECM", Action(A::Ecm), s.cm_keys.0),
+        (Format::Tews, 4) => ("IRJ", Action(A::IrJammer), s.cm_keys.1),
         (Format::Hsi, 0) => ("WP-", Action(A::LastWaypoint), false),
         (Format::Hsi, 1) => ("WP+", Action(A::NextWaypoint), false),
         _ => return None,
