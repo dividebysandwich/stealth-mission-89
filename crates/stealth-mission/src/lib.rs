@@ -706,7 +706,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
 
 fn type_name(t: i32) -> &'static str {
     match t {
-        1 => "photo recon",
+        1 => "reconnaissance",
         2 => "destroy",
         3 => "airdrop supplies at beacon",
         4 => "land at secret airstrip",
