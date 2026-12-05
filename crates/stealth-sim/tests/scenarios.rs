@@ -303,6 +303,43 @@ fn f35_bay_doors_work_with_its_pylons_loaded() {
     assert!(!sim.bay_doors_open() && sim.bay_door_anim() == 0, "shut again");
 }
 
+/// A classic AI aircraft pitched up steeply (out of a climb over the mountains) and sent down
+/// comes down. The classic clamp of its pitch change took it over the vertical, where it stayed
+/// and climbed for ever (`fix_classic_bugs` off keeps that).
+#[test]
+fn a_steep_climb_sent_down_comes_down() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let highest = |fix: bool| {
+        let mut sim = Sim::with_options(
+            &d.sim,
+            &m,
+            SimOptions { fix_classic_bugs: fix, ..Default::default() },
+        );
+        let (mx, my) = sandbox(&mut sim, &m);
+        // On its way home from 20,000 high, a few km out.
+        let base = m.takeoff.object_index as usize;
+        let b = sim.objects()[base];
+        let u = &mut sim.flights_mut()[2];
+        u.flags = fflags::EXISTS | fflags::AIRBORNE | fflags::RTB;
+        u.wp = base as i32;
+        (u.x, u.y) = (b.x + 0x400, b.y);
+        (u.wx, u.wy) = (u.x << 5, u.y << 5);
+        (u.alt, u.pitch, u.bank, u.heading, u.speed, u.timer) = (20000, 0x3800, 0, 0, 300, 0x7FFF);
+        let p = player_at(mx, my, 3000, 0, 300);
+        let mut highest = 0;
+        for _ in 0..60 * 15 {
+            sim.step(&p, 15);
+            highest = highest.max(sim.flights()[2].alt);
+        }
+        (highest, sim.flights()[2].alt)
+    };
+    let (top, end) = highest(true);
+    assert!(top < 22000 && end < 15000, "down from 20,000: up to {top}, then {end}");
+    let (classic, _) = highest(false);
+    assert!(classic > 24000, "the classic quirk climbs on: {classic}");
+}
+
 /// A transmitting air-to-ground radar shows in the EMV while airborne, and stops with it.
 #[test]
 fn radar_raises_the_emv() {

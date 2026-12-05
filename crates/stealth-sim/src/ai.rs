@@ -562,7 +562,15 @@ impl Sim {
         {
             dp = 0x400;
         }
-        u.pitch = s16(u.pitch + cdiv(clamp_q(dp, -0x400, 0x400) * 4, fs));
+        // (The classic clamp turns a pitch error under -0x4000 into a pull up: a dive asked
+        // for after a steep climb, the terrain's, took the aircraft over the vertical, where it
+        // stayed, flipping round and climbing for ever. The classic dogfight keeps it.)
+        let dp = if self.opts.fix_classic_bugs && mode != 1 {
+            s16(dp).clamp(-0x400, 0x400)
+        } else {
+            clamp_q(dp, -0x400, 0x400)
+        };
+        u.pitch = s16(u.pitch + cdiv(dp * 4, fs));
         if abs16(u.pitch) > 0x4000 {
             u.heading = s16(u.heading + 0x8000);
             u.bank = s16(u.bank + 0x8000);
