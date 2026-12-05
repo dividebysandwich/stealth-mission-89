@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 95;
+pub const PROTOCOL: u16 = 96;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -297,6 +297,7 @@ pub fn merge_commands(a: &mut Commands, b: &Commands) {
     a.clear_target |= b.clear_target;
     a.camera_dir = b.camera_dir.or(a.camera_dir);
     a.select = b.select.or(a.select);
+    a.jettison |= b.jettison;
     a.eject |= b.eject;
     a.lock_object = b.lock_object.or(a.lock_object);
     a.lock_unit = b.lock_unit.or(a.lock_unit);

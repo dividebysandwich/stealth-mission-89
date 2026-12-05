@@ -10,7 +10,7 @@
 
 use bevy::prelude::*;
 
-use super::pages::{BLACK, CYAN, GREEN, GREY, WHITE};
+use super::pages::{AMBER, BLACK, CYAN, GREEN, GREY, WHITE};
 use crate::canvas::Canvas;
 use crate::font::{Align, stroke_text_at};
 use crate::mfd::MfdParams;
@@ -190,6 +190,7 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
     let a = p.aircraft.single().ok().map(|(a, _)| a);
     // The master mode, top left under the labels (over the side labels' first row).
     let master = super::pcd::master_mode(&p.state);
+    let master = if p.state.av.sms_jett { "S-J" } else { master };
     text(c, 4.0, BAND + 7.0, &format!("SMS {master}"), th, GREEN, Align::Left);
     let (k, at) = place(w, h);
     // The planform: its outline, its flaps' hinges and fins.
@@ -214,7 +215,9 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
     }
     // The stores on their stations, the numbers over them.
     let n = st.stations.len();
-    let sel = (!st.gun_selected).then_some(st.selected);
+    // Selective jettison (S-J): the station chosen to jettison lit amber instead.
+    let jett = p.state.av.sms_jett;
+    let sel = (!st.gun_selected && !jett).then_some(st.selected);
     let mut ready = None;
     for (i, &(bay, count)) in st.stations.iter().enumerate() {
         let x = station_x(i, n);
@@ -222,11 +225,16 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
         let b = bay.and_then(|b| st.bays.get(b).map(|bb| (b, bb))).filter(|_| count > 0);
         match b {
             Some((g, bb)) => {
-                let lit = sel == Some(g);
+                let lit =
+                    if jett { p.state.av.jett_station == Some(i as u8) } else { sel == Some(g) };
                 if lit && ready.is_none() {
                     ready = Some((num, bb.short.clone()));
                 }
-                let col = if lit { GREEN } else { WHITE };
+                let col = match (lit, jett) {
+                    (true, true) => AMBER,
+                    (true, false) => GREEN,
+                    _ => WHITE,
+                };
                 let (y, len) = store_span(i, n, bb.air_to_air);
                 store(c, at(x, y), len * k, bb.air_to_air, col);
                 let ny = at(0.0, NUMBER_Y + if in_bay(i, n) { 0.0 } else { PYLON_Y - STORE_Y }).y;
@@ -248,6 +256,8 @@ pub fn draw(p: &MfdParams, c: &mut Canvas) {
     }
     // The selected weapon (ready when there is one) across the wings' trailing edges.
     let label = match (&ready, st.gun_selected, st.gun_rounds) {
+        (Some((n, short)), ..) if jett => format!("JETT STA{n} {short}"),
+        _ if jett => "S-J SELECT STATION".to_string(),
         (Some((n, short)), ..) => format!("STA{n} {short} - RDY"),
         (None, true, Some(r)) => format!("GUN {r} - RDY"),
         _ => "NO WPN SELECTED".to_string(),

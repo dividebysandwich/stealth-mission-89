@@ -67,6 +67,9 @@ impl Sim {
         if let Some(s) = c.select {
             self.select_station(ps, s);
         }
+        if c.jettison != 0 {
+            self.jettison(c.jettison);
+        }
         if c.next_bay {
             let before = (self.pl.gun_selected, self.pl.cur_bay);
             self.next_weapon(ps);
@@ -355,6 +358,36 @@ impl Sim {
         }
         self.pl.cur_bay = first;
         self.pl.gun_selected = false;
+    }
+
+    /// Jettisons the stores on the stations of `mask` (bit k: station k): gone unarmed, the
+    /// selection moving on to the same weapon elsewhere, else the first weapon left, else the
+    /// cannon.
+    fn jettison(&mut self, mask: u32) {
+        let was = self.selected_weapon().0;
+        for k in 0..self.pl.bays.len().min(32) {
+            let (w, n) = self.pl.bays[k];
+            if mask & 1 << k == 0 || w < 0 || n <= 0 {
+                continue;
+            }
+            self.pl.bays[k] = (-1, 0);
+            self.emit(SimEvent::Jettisoned { station: k as u8, weapon: w, count: n });
+        }
+        if self.pl.gun_selected || self.pl.bays.get(self.pl.cur_bay).is_some_and(|b| b.0 >= 0) {
+            return;
+        }
+        let usable = |b: &(i32, i32)| {
+            b.0 >= 0
+                && b.1 > 0
+                && !self.gun_pod(b.0)
+                && !self.fuel_tank(b.0)
+                && b.0 != crate::jamming::ALQ99_WEAPON
+        };
+        let same = self.pl.bays.iter().position(|b| b.0 == was && usable(b));
+        match same.or_else(|| self.pl.bays.iter().position(usable)) {
+            Some(k) => self.pl.cur_bay = k,
+            None => self.pl.gun_selected = self.has_gun(),
+        }
     }
 
     /// The selected weapon (-1 none or the cannon) and its rounds on all stations.

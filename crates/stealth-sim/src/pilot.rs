@@ -337,6 +337,7 @@ impl SimEvent {
                 | SimEvent::PhotoTaken { .. }
                 | SimEvent::Resupplied
                 | SimEvent::Ejected { .. }
+                | SimEvent::Jettisoned { .. }
                 | SimEvent::PilotDown { .. }
                 | SimEvent::CollisionBounce
                 | SimEvent::MissionEnd(_)

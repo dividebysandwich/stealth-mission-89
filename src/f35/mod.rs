@@ -67,6 +67,12 @@ fn touches(
                 pcd::Effect::Format(side, f) => {
                     cmds.write(MfdCommand(MfdCmd::Format(side, f)));
                 }
+                // Selective jettison: the touch chooses the station to jettison.
+                pcd::Effect::Select(station) if mfd.av.sms_jett => {
+                    if station != stealth_sim::SELECT_GUN {
+                        cmds.write(MfdCommand(MfdCmd::JettStation(station)));
+                    }
+                }
                 pcd::Effect::Select(station) => {
                     // The HUD goes to the weapon's mode (the gun's: A-A from NAV), where the
                     // modern avionics let it be selected.

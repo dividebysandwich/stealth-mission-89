@@ -113,6 +113,7 @@ impl Plugin for StoresPlugin {
                         .after(own_loads)
                         .after(crate::sim_render::sync_objects)
                         .after(crate::sim_render::sync_remote_pilots),
+                    fall,
                 )
                     .in_set(crate::sim_render::SimRenderSystems)
                     .after(crate::combat::CombatSystems)
@@ -152,6 +153,53 @@ pub struct Hung {
     stations: Vec<Option<(i32, Vec<Entity>, Option<Entity>)>>,
     /// Frames spent looking for a station's node not spawned yet.
     waited: u32,
+    /// The model's world position a moment ago (and when: elapsed seconds) and its velocity
+    /// (m/s) since, which jettisoned stores fall away with.
+    world: Option<(bevy::math::DVec3, f64)>,
+    vel: Vec3,
+}
+
+/// A jettisoned store (or its rack) falling away unarmed until it reaches the ground.
+#[derive(Component)]
+struct Falling {
+    /// m/s, Bevy axes.
+    vel: Vec3,
+    age: f32,
+}
+
+/// Faster than this (m/s) a model is flying: stores emptied from its stations were jettisoned
+/// and fall (on the ground they were unloaded).
+const FLYING: f32 = 20.0;
+/// Seconds over which a model's velocity is measured.
+const VEL_SPAN: f64 = 0.25;
+/// Horizontal drag of a falling store (1/s).
+const FALL_DRAG: f32 = 0.12;
+
+/// Jettisoned stores fall (gravity, a little drag, a slow nose-down tumble) until they reach
+/// the ground or have fallen for a minute and a half.
+fn fall(
+    mut commands: Commands,
+    time: Res<Time>,
+    theater: Option<Res<crate::world::Theater>>,
+    mut q: Query<(Entity, &mut Falling, &mut WorldPos, &mut Transform)>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    for (e, mut f, mut p, mut tf) in &mut q {
+        f.age += dt;
+        f.vel.y -= 9.81 * dt;
+        let keep = 1.0 - FALL_DRAG * dt;
+        f.vel.x *= keep;
+        f.vel.z *= keep;
+        p.0 += (f.vel * dt).as_dvec3();
+        tf.rotate_local_x(-0.25 * dt);
+        let ground = theater.as_ref().map_or(0.0, |t| t.hills.ground_m(p.0.x, -p.0.z) as f64);
+        if p.0.y <= ground || f.age > 90.0 {
+            commands.entity(e).try_despawn();
+        }
+    }
 }
 
 /// Frames to wait for a model's nodes before giving up on the stations hung from them.
@@ -205,6 +253,11 @@ fn hang_stores(
     names: Query<(Entity, &Name)>,
     parents: Query<&ChildOf>,
     mut shown: Query<&mut Visibility>,
+    (globals, origin, time): (
+        Query<&GlobalTransform>,
+        Res<crate::world::FloatingOrigin>,
+        Res<Time>,
+    ),
 ) {
     let file = library.load(&server, "aircraft");
     for (holder, loads, hung, interior, state) in &mut holders {
@@ -214,14 +267,51 @@ fn hang_stores(
             commands.entity(holder).insert(Hung::default());
             continue;
         };
+        // How fast the model flies: from its world position over a quarter of a second (frame
+        // to frame its fixed-step motion jitters).
+        if let Ok(g) = globals.get(holder) {
+            let at = origin.origin + g.translation().as_dvec3();
+            let now = time.elapsed_secs_f64();
+            match hung.world {
+                Some((was, then)) if now - then >= VEL_SPAN => {
+                    let v = ((at - was) / (now - then)).as_vec3();
+                    hung.vel = if v.length() < 1500.0 { v } else { hung.vel };
+                    hung.world = Some((at, now));
+                }
+                Some(_) => {}
+                None => hung.world = Some((at, now)),
+            }
+        }
+        let flying = !interior && hung.vel.length() > FLYING;
         hung.stations.resize_with(stations.len(), || None);
         for (k, st) in stations.iter().enumerate() {
             let (w, left) = loads.loads.get(st.station).copied().unwrap_or((-1, 0));
             let load = u8::try_from(w).ok().and_then(|w| st.loads.get(&w));
             if hung.stations[k].as_ref().map(|h| h.0) != load.map(|_| w) {
                 if let Some((_, rounds, rack)) = hung.stations[k].take() {
+                    // Jettisoned in flight: what still hung there falls away.
+                    let jettisoned = flying && w < 0;
                     for e in rounds.into_iter().chain(rack) {
-                        commands.entity(e).try_despawn();
+                        let hidden = shown.get(e).is_ok_and(|v| *v == Visibility::Hidden);
+                        match globals.get(e) {
+                            Ok(g) if jettisoned && !hidden => {
+                                let (scale, rotation, translation) =
+                                    g.to_scale_rotation_translation();
+                                commands
+                                    .spawn((
+                                        Falling { vel: hung.vel, age: 0.0 },
+                                        WorldPos(origin.origin + translation.as_dvec3()),
+                                        Transform { translation, rotation, scale },
+                                        Visibility::Inherited,
+                                        DespawnOnExit(crate::settings::AppState::Flight),
+                                    ))
+                                    .add_child(e);
+                                commands.entity(e).insert(Transform::IDENTITY);
+                            }
+                            _ => {
+                                commands.entity(e).try_despawn();
+                            }
+                        }
                     }
                 }
                 let Some(load) = load else { continue };

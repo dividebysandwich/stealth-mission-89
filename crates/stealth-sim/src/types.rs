@@ -351,6 +351,10 @@ pub struct Emitter {
 
 /// Fine units of a gun round's position and velocity per world unit (1/256 wu).
 pub const ROUND_FINE: i32 = 256;
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 /// `Commands::select`'s station for the cannon.
 pub const SELECT_GUN: u8 = u8::MAX;
 
@@ -524,6 +528,10 @@ pub struct Commands {
     /// the F-35C's stores page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<u8>,
+    /// Jettison the stores on these stations (bit k: `bays` index k): the SMS page's S-J, the
+    /// jettison keys. They fall away unarmed.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub jettison: u32,
     /// Shift-F10.
     pub eject: bool,
     /// Alt-T: toggle invulnerability (marks the mission as training).
@@ -1268,6 +1276,13 @@ pub enum SimEvent {
     Resupplied,
     Ejected {
         success: bool,
+    },
+    /// The stores on a station were jettisoned (`Commands::jettison`): `count` rounds of
+    /// weapon type `weapon`.
+    Jettisoned {
+        station: u8,
+        weapon: i32,
+        count: i32,
     },
     /// "No Crashes" collision with a 3D object: the flight model adds 500 ft and drops the autopilot.
     CollisionBounce,

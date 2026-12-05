@@ -166,6 +166,9 @@ pub struct MfdState {
     /// The selected store is a CBU-105, mirrored from the stores (the SMS page sets its burst
     /// altitude).
     pub sfw: bool,
+    /// Per station whether it carries a store to jettison, mirrored from the stores (the SMS
+    /// page's S-J).
+    pub jett_stations: Vec<bool>,
     /// The WAY page is in edit mode (F8), mirrored from the waypoints for the editing buttons.
     pub way_editing: bool,
 }
@@ -196,6 +199,7 @@ impl Default for MfdState {
             air: false,
             ground: false,
             sfw: false,
+            jett_stations: Vec::new(),
             way_editing: false,
         }
     }
@@ -373,6 +377,11 @@ pub enum MfdCmd {
     RippleSpacing(i8),
     /// SMS page: the CBU-105's burst altitude up / down.
     Burst(i8),
+    /// SMS page: S-J (selective jettison) on or off.
+    Jett,
+    /// SMS page's S-J: this station (`bays` index) chosen to jettison with the trigger, or
+    /// not any more.
+    JettStation(u8),
     HarmFilter,
     /// Tracking camera zoom step in / out, the next step round (auto, 1X..6X).
     CamZoom(i8),
@@ -618,6 +627,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         // The keypad slew is no action: the mode it works in.
         MfdCmd::WaypointNudge(..) => Action::ChangeWaypoint,
         MfdCmd::Sms(true) => Action::MissionOrders,
+        MfdCmd::Jett | MfdCmd::JettStation(_) => Action::Ordnance,
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }
@@ -977,6 +987,16 @@ fn mfd_keys(
     let sfw = !stores.gun_selected && stores.bays.get(stores.selected).is_some_and(|b| b.sfw);
     if state.sfw != sfw {
         state.sfw = sfw;
+    }
+    let jett: Vec<bool> = stores.stations.iter().map(|&(g, n)| g.is_some() && n > 0).collect();
+    if state.jett_stations != jett {
+        // A station chosen to jettison that has nothing left is chosen no more.
+        if let Some(k) = state.av.jett_station
+            && !jett.get(k as usize).copied().unwrap_or(false)
+        {
+            state.av.jett_station = None;
+        }
+        state.jett_stations = jett;
     }
     if state.ccrp != hud.ccrp {
         state.ccrp = hud.ccrp;

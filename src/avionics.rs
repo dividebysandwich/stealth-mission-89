@@ -440,6 +440,11 @@ pub struct AvionicsState {
     pub map_way: bool,
     /// SMS shows the mission orders (else the weapons).
     pub sms_ord: bool,
+    /// Selective jettison (the SMS page's S-J): the trigger jettisons `jett_station`'s stores
+    /// instead of firing.
+    pub sms_jett: bool,
+    /// The station chosen to jettison (`bays` index).
+    pub jett_station: Option<u8>,
     /// The aircraft has an air-to-ground radar (the ground map format).
     pub radar: bool,
     /// The aircraft shows its own radar signature (the RCS format: the stealth types).
@@ -808,6 +813,8 @@ impl Default for AvionicsState {
             harm_filter: HarmFilter::All,
             map_way: false,
             sms_ord: true,
+            sms_jett: false,
+            jett_station: None,
             radar: false,
             rcs: false,
             cargo: false,
@@ -848,6 +855,25 @@ impl Default for AvionicsState {
 /// Most bombs a ripple releases (the simulation flies four of the player's stores at a time).
 pub const RIPPLE_MAX: u8 = 4;
 const RIPPLE_LABELS: [&str; RIPPLE_MAX as usize] = ["RP 1", "RP 2", "RP 3", "RP 4"];
+/// The S-J page's station buttons.
+const STATION_LABELS: [&str; 13] =
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
+
+/// The S-J page's button of station `k` of `n`: the left wing's down the left side, the right
+/// wing's down the right (the last at the top), those in the middle beyond five a side over
+/// the top (1..3).
+pub fn jett_slot(k: usize, n: usize) -> Option<u8> {
+    let left = n.div_ceil(2).min(5);
+    let right = (n - left).min(5);
+    if k < left {
+        Some(10 + k as u8)
+    } else if k + right >= n {
+        Some(15 + (n - 1 - k) as u8)
+    } else {
+        let top = k - left;
+        (top < 3).then_some(1 + top as u8)
+    }
+}
 /// Ripple spacings (ft between the bombs' impacts).
 pub const RIPPLE_SPACING_FT: [u16; 9] = [25, 50, 75, 100, 150, 200, 300, 400, 500];
 const SPACING_LABELS: [&str; 9] =
@@ -1545,7 +1571,19 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         }
         MfdCmd::Sms(ord) => {
             av.sms_ord = ord;
+            av.sms_jett = false;
+            av.jett_station = None;
             av.show(Format::Sms);
+        }
+        MfdCmd::Jett => {
+            av.sms_jett = !av.sms_jett;
+            av.sms_ord = false;
+            av.jett_station = None;
+            av.show(Format::Sms);
+        }
+        MfdCmd::JettStation(k) => {
+            av.sms_jett = true;
+            av.jett_station = if av.jett_station == Some(k) { None } else { Some(k) };
         }
         MfdCmd::Ripple(d) => {
             av.ripple = (av.ripple as i32 + d as i32).clamp(1, RIPPLE_MAX as i32) as u8;
@@ -1750,6 +1788,26 @@ pub(crate) fn page_osb(
         (Format::Map, 1) => ("ZM-", Cmd(MfdCmd::MapZoom(-1)), false),
         (Format::Map, 2) => ("ZM+", Cmd(MfdCmd::MapZoom(1)), false),
         (Format::Map, 3) => ("WAY", Cmd(MfdCmd::MapWay), av.map_way),
+        // S-J: the stations down the sides (and over the top past ten), JETT lit.
+        (Format::Sms, 0) if av.sms_jett => ("WPN", Cmd(MfdCmd::Sms(false)), false),
+        (Format::Sms, 4) if !av.sms_ord => ("JETT", Cmd(MfdCmd::Jett), av.sms_jett),
+        (Format::Sms, _) if av.sms_jett => {
+            // (The F-35C's stations are touched on its page.)
+            if av.f35() {
+                return None;
+            }
+            let n = s.jett_stations.len();
+            let k = (0..n).find(|&k| jett_slot(k, n) == Some(slot))?;
+            if !s.jett_stations[k] {
+                return None;
+            }
+            let k = k as u8;
+            (
+                STATION_LABELS.get(k as usize)?,
+                Cmd(MfdCmd::JettStation(k)),
+                av.jett_station == Some(k),
+            )
+        }
         (Format::Sms, 0) => ("WPN", Cmd(MfdCmd::Sms(false)), !av.sms_ord),
         (Format::Sms, 1) => ("ORD", Cmd(MfdCmd::Sms(true)), av.sms_ord),
         (Format::Sms, 2) if !av.sms_ord => ("SEL", Action(A::SelectWeapon), false),
@@ -2182,6 +2240,10 @@ pub fn draw_eng_page(p: &MfdParams, c: &mut Canvas, _fonts: &Fonts) {
 
 fn draw_sms(p: &MfdParams, c: &mut Canvas) {
     c.clear(BLACK);
+    if p.state.av.sms_jett {
+        draw_sj(p, c);
+        return;
+    }
     let s = &p.state;
     let st = &p.stores;
     let (w, h) = (c.w as f32, c.h as f32);
@@ -2267,6 +2329,69 @@ fn draw_sms(p: &MfdParams, c: &mut Canvas) {
             stroke_text_at(c, outer, ry, label, glyph, 1.2, col, oa);
             stroke_text_at(c, inner, ry, text, glyph, 1.2, col, ia);
         }
+    }
+}
+
+/// The SMS page's S-J (selective jettison): the station chosen (or a prompt) on top, each
+/// loaded station's stores beside its button (`jett_slot`), the chosen one lit; the trigger
+/// jettisons it.
+fn draw_sj(p: &MfdParams, c: &mut Canvas) {
+    use crate::mfd::OsbEdge;
+    let st = &p.stores;
+    let av = &p.state.av;
+    let (w, h) = (c.w as f32, c.h as f32);
+    let mid = w / 2.0;
+    stroke_text_at(c, mid, BAND as f32 + 6.0, "S-J", 8.0, 1.2, GREEN, Align::Centre);
+    // The choice between the second and the third rows of side buttons (the stations' stores
+    // beside them).
+    let y = h * 0.40 - 6.0;
+    let store = |k: usize| {
+        let &(g, n) = st.stations.get(k)?;
+        let b = st.bays.get(g?).filter(|_| n > 0)?;
+        Some(if b.fuel_tank { "FUEL TANK".to_string() } else { format!("{n} {}", b.short) })
+    };
+    match av.jett_station.and_then(|k| store(k as usize).map(|t| (k, t))) {
+        Some((k, t)) => {
+            let line = format!("STA {} {t}", k + 1);
+            stroke_text_at(c, mid, y, &line, 9.0, 1.3, WHITE, Align::Centre);
+            stroke_text_at(c, mid, y + 13.0, "TRIGGER: JETT", 7.0, 1.2, AMBER, Align::Centre);
+        }
+        None => {
+            stroke_text_at(c, mid, y, "SELECT STATION", 9.0, 1.3, AMBER, Align::Centre);
+        }
+    }
+    let n = st.stations.len();
+    let glyph = 6.5;
+    let gh = (LABEL_GLYPH).round() as i32;
+    let ch = h as i32;
+    for k in 0..n {
+        let (Some(slot), Some(text)) = (jett_slot(k, n), store(k)) else { continue };
+        let (edge, i) = crate::mfd::osb_edge(slot);
+        let i = i as i32;
+        let row = ((ch * (2 * i + 1)) / 10).clamp(BAND + 2 + gh / 2, ch - BAND - 2 - gh / 2);
+        let (x, ry, align) = match edge {
+            OsbEdge::Left => (24.0, row as f32, Align::Left),
+            OsbEdge::Right => (w - 24.0, row as f32, Align::Right),
+            _ => ((w * (2 * i + 1) as f32) / 10.0, BAND as f32 + 22.0, Align::Centre),
+        };
+        let lit = av.jett_station == Some(k as u8);
+        let col = if lit { BLACK } else { GREEN };
+        if lit {
+            let tw = crate::font::stroke_width(&text, glyph);
+            let x0 = match align {
+                Align::Left => x,
+                Align::Right => x - tw,
+                _ => x - tw / 2.0,
+            };
+            c.fill_rect(
+                x0 as i32 - 2,
+                (ry - glyph) as i32,
+                tw as i32 + 4,
+                (glyph * 2.0) as i32,
+                GREEN,
+            );
+        }
+        stroke_text_at(c, x, ry, &text, glyph, 1.2, col, align);
     }
 }
 
@@ -5423,6 +5548,24 @@ mod tests {
         assert_eq!(s.av.soi_format(), Some(Format::Map));
         apply(&mut s, &mut raster, MfdCmd::MapWay);
         assert_eq!(s.av.soi_format(), Some(Format::Hsd));
+    }
+
+    /// The S-J page gives each of up to 13 stations its own button, never WPN, JETT or the
+    /// format row's.
+    #[test]
+    fn every_station_has_its_jettison_button() {
+        for n in 1..=13 {
+            let slots: Vec<u8> = (0..n).map(|k| jett_slot(k, n).expect("a button")).collect();
+            for (k, &s) in slots.iter().enumerate() {
+                assert!(!matches!(s, 0 | 4..=9), "{n} stations: station {k} on {s}");
+                assert!(!slots[..k].contains(&s), "{n} stations: {s} twice");
+            }
+        }
+        // Mirrored: the left wing's down the left, the right wing's down the right.
+        assert_eq!(
+            (0..9).map(|k| jett_slot(k, 9).unwrap()).collect::<Vec<_>>(),
+            [10, 11, 12, 13, 14, 18, 17, 16, 15]
+        );
     }
 
     #[test]

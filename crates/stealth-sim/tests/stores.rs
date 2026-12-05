@@ -96,3 +96,33 @@ fn tanks_alone_select_nothing() {
     sim.set_loadout(&[(TANK, 1), (TANK, 1)]);
     assert_eq!(sim.weapon_groups().1, None);
 }
+
+/// Jettisoned stations are empty at once, each reported, none fired; the selection moves on
+/// from a jettisoned weapon to the same weapon elsewhere, else to what is left.
+#[test]
+fn jettisoned_stores_are_gone_unfired() {
+    let d = data();
+    let m = mission(d);
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    sim.set_training(true);
+    sim.set_loadout(&[(TANK, 1), (SIDEWINDER, 1), (1, 2), (SIDEWINDER, 1), (TANK, 1)]);
+    assert_eq!(sim.bays().1, 1);
+    let mut p = flying(HudMode::Air);
+    p.cmd.jettison = 1 << 0 | 1 << 1;
+    let events = step(&mut sim, &mut p);
+    let gone: Vec<(u8, i32, i32)> = events
+        .iter()
+        .filter_map(|e| match *e {
+            SimEvent::Jettisoned { station, weapon, count } => Some((station, weapon, count)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(gone, vec![(0, TANK, 1), (1, SIDEWINDER, 1)]);
+    assert_eq!(&sim.bays().0[..2], &[(-1, 0), (-1, 0)]);
+    assert_eq!(sim.fuel_tanks(), 1);
+    assert_eq!(sim.bays().1, 3, "the other Sidewinder selected");
+    assert!(sim.projectiles().iter().all(|m| m.ttl == 0), "something was fired");
+    // Empty stations jettison nothing.
+    p.cmd.jettison = 1 << 0;
+    assert!(!step(&mut sim, &mut p).iter().any(|e| matches!(e, SimEvent::Jettisoned { .. })));
+}

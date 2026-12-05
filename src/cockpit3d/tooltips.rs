@@ -413,6 +413,8 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::WaypointNudge(..=-1, _) => "tip-cmd-waypoint-left",
         MfdCmd::WaypointNudge(..) => "tip-cmd-waypoint-right",
         MfdCmd::Sms(true) => "tip-cmd-sms-orders",
+        MfdCmd::Jett => "tip-cmd-jett",
+        MfdCmd::JettStation(_) => "tip-cmd-jett-station",
         MfdCmd::Sms(false) => "tip-cmd-sms-weapons",
         MfdCmd::Ripple(1..) => "tip-cmd-ripple-up",
         MfdCmd::Ripple(..=0) => "tip-cmd-ripple-down",

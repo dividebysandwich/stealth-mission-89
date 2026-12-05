@@ -659,6 +659,7 @@ fn collect_commands(
     mut msgs: ResMut<HudMessages>,
     manning: Option<Res<crate::station::Manning>>,
     mut select: MessageReader<SelectStation>,
+    mut mfd: Option<ResMut<crate::mfd::MfdState>>,
 ) {
     // The helicopters, the C-5 and the AC-130 have no ejection seats.
     let no_seat = settings.aircraft.spec().helicopter
@@ -697,6 +698,14 @@ fn collect_commands(
             // in another's gunner's cockpit his (`gunner::send_aim`).
             Action::FireWeapon
                 if manning.as_deref().is_some_and(|m| m.console() || m.remote_gunner()) => {}
+            // Selective jettison: the trigger lets the chosen station's stores go.
+            Action::FireWeapon if mfd.as_ref().is_some_and(|m| m.av.sms_jett) => {
+                let chosen = mfd.as_mut().and_then(|m| m.av.jett_station.take());
+                match chosen {
+                    Some(k) if k < 32 => c.jettison |= 1 << k,
+                    _ => msgs.show(tf!("hud-jett-select")),
+                }
+            }
             Action::FireWeapon => c.fire = true,
             // In another's aircraft its dispensers are his (`gunner::send_aim`).
             Action::Flare | Action::Chaff
@@ -3025,6 +3034,9 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
                 .write(crate::sound::PlaySound { id: crate::sound::rwr_id(tone), priority: 1 });
         }
         SimEvent::Resupplied => a.refuel(5000.0),
+        SimEvent::Jettisoned { station, .. } => {
+            fx.msgs.show(tf!("hud-jettisoned", station = station as u32 + 1));
+        }
         SimEvent::CollisionBounce => {
             a.altitude += 500.0;
             a.autopilot_alt = 0.0;
