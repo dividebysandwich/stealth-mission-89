@@ -20,6 +20,7 @@ hud-jett-select = Valitse pudotettava ripustin
 hud-jettisoned = Ripustin { $station } pudotettu
 hud-jett-off = Valikoiva pudotus pois
 hud-jett-station = Pudotus: ripustin { $station } { $store }
+hud-iff = IFF-kysely
 hud-observing = Tarkkailu - lopeta tehtävä valikosta
 hud-landed-rearm = Laskeuduttu - aseista tai päätä lento
 hud-divert-accept = Uudelleenohjaus: { $title } - { $key } hyväksyy

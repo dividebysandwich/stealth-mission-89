@@ -1382,6 +1382,7 @@ struct Outputs<'w, 's> {
     warnings: ResMut<'w, Warnings>,
     cm: ResMut<'w, Countermeasures>,
     contacts: ResMut<'w, Contacts>,
+    iff: ResMut<'w, crate::iff::Iff>,
     cam: ResMut<'w, TrackCam>,
     cues: ResMut<'w, HudCues>,
     hud: Res<'w, HudState>,
@@ -1694,6 +1695,7 @@ fn publish(
         mut warnings,
         mut cm,
         mut contacts,
+        mut iff,
         mut cam,
         mut cues,
         hud,
@@ -1929,6 +1931,7 @@ fn publish(
             alt: alt as f32,
             heading: u.heading as u16,
             friendly,
+            identity: None,
             target: Some(ContactRef::Unit(i)),
             threat: None,
             seen,
@@ -1949,6 +1952,7 @@ fn publish(
                 alt: v.view_z as f32,
                 heading: v.heading as u16,
                 friendly: true,
+                identity: None,
                 target: Some(ContactRef::Pilot(p.id)),
                 threat: None,
                 seen: true,
@@ -1966,6 +1970,7 @@ fn publish(
                 alt: m.alt as f32,
                 heading: m.heading as u16,
                 friendly: true,
+                identity: None,
                 target: None,
                 threat: None,
                 seen: true,
@@ -1986,6 +1991,7 @@ fn publish(
             alt: m.alt as f32,
             heading: m.heading as u16,
             friendly: own,
+            identity: None,
             target: None,
             threat: None,
             seen: true,
@@ -2026,6 +2032,7 @@ fn publish(
                 alt: 0.0,
                 heading: 0,
                 friendly,
+                identity: None,
                 target: Some(ContactRef::Object(i)),
                 threat,
                 seen: true,
@@ -2059,6 +2066,7 @@ fn publish(
             alt: 0.0,
             heading: 0,
             friendly,
+            identity: None,
             target,
             threat,
             seen: true,
@@ -2092,6 +2100,7 @@ fn publish(
             alt: 0.0,
             heading: 0,
             friendly,
+            identity: None,
             target,
             threat: None,
             seen: true,
@@ -2155,6 +2164,7 @@ fn publish(
                 alt: 0.0,
                 heading: 0,
                 friendly: false,
+                identity: None,
                 target: Some(ContactRef::Object(i)),
                 threat: None,
                 seen: true,
@@ -2164,6 +2174,9 @@ fn publish(
             });
         }
     }
+    // IFF: what the displays show the aircraft as (`crate::iff`).
+    let (own_east, own_north, _) = bevy_to_wu(pos.0);
+    iff.apply(&mut contacts, own_east, own_north, a.euler().0);
     let locks = sim.targeting();
     let air = locks.air.map(ContactRef::Unit).or(locks.pilot.map(ContactRef::Pilot));
     contacts.locked = air.or(locks.ground.map(|g| {

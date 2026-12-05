@@ -9,6 +9,7 @@ action-select-weapon = Выбор оружия
 action-fire-weapon = Применение оружия
 action-jettison-select = Выборочный сброс
 action-emergency-jettison = Аварийный сброс
+action-iff = Опознавание (IFF)
 action-flare = Тепловая ловушка
 action-chaff = Chaff
 action-ir-jammer = ИК-помеха

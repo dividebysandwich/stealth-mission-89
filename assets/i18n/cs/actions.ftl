@@ -9,6 +9,7 @@ action-select-weapon = Výběr zbraně
 action-fire-weapon = Palba ze zbraně
 action-jettison-select = Selektivní odhoz
 action-emergency-jettison = Nouzový odhoz
+action-iff = IFF
 action-flare = Světlice
 action-chaff = Chaff
 action-ir-jammer = IR rušička

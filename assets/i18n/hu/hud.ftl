@@ -20,6 +20,7 @@ hud-jett-select = Válassza ki a ledobandó függesztési pontot
 hud-jettisoned = { $station }. függesztési pont ledobva
 hud-jett-off = Szelektív ledobás ki
 hud-jett-station = Ledobás: { $station }. pont { $store }
+hud-iff = IFF lekérdezés
 hud-observing = Megfigyelés - a küldetést a menüben fejezheted be
 hud-landed-rearm = Leszállt - fegyverezz újra, vagy fejezd be a bevetést
 hud-divert-accept = Átirányítás: { $title } - { $key } az elfogadáshoz

@@ -20,6 +20,7 @@ hud-jett-select = Odaberite nosač za odbacivanje
 hud-jettisoned = Nosač { $station } odbačen
 hud-jett-off = Selektivno odbacivanje isključeno
 hud-jett-station = Odbacivanje: nosač { $station } { $store }
+hud-iff = IFF upit
 hud-observing = Promatranje - misiju završite iz izbornika
 hud-landed-rearm = Sletjeli ste - naoružajte se ili završite borbeni let
 hud-divert-accept = Preusmjeravanje: { $title } - { $key } za prihvat

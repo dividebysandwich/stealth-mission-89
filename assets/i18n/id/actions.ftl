@@ -8,6 +8,7 @@ action-select-weapon = Pilih senjata
 action-fire-weapon = Tembakkan senjata
 action-jettison-select = Pembuangan selektif
 action-emergency-jettison = Pembuangan darurat
+action-iff = IFF
 action-flare = Suar
 action-chaff = Chaff
 action-ir-jammer = IR jammer

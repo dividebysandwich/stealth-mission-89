@@ -331,7 +331,7 @@ fn bandits(roll: u32, start: DVec3, heading: f32, t: f32) -> Vec<Target> {
                 target: ContactRef::Unit(i),
                 pos: at(az, range, r.range(4000.0, 9500.0), course, r.range(250.0, 310.0)),
                 heading: course,
-                friendly: false,
+                friendly: Some(false),
                 detect: 130_000.0,
                 jam: false,
             }
@@ -341,7 +341,7 @@ fn bandits(roll: u32, start: DVec3, heading: f32, t: f32) -> Vec<Target> {
         target: ContactRef::Unit(5),
         pos: at(0.55, 32_000.0, 8200.0, heading, 240.0),
         heading,
-        friendly: true,
+        friendly: Some(true),
         detect: 130_000.0,
         jam: false,
     });

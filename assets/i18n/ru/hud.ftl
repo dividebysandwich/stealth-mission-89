@@ -19,6 +19,7 @@ hud-jett-select = Выберите точку подвески для сброс
 hud-jettisoned = Подвеска { $station } сброшена
 hud-jett-off = Выборочный сброс выключен
 hud-jett-station = Сброс: подвеска { $station } { $store }
+hud-iff = Запрос опознавания
 hud-observing = Наблюдение - завершите миссию через меню
 hud-landed-rearm = Посадка - перевооружитесь или завершите вылет
 hud-divert-accept = Перенацеливание: { $title } - { $key }, чтобы принять

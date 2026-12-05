@@ -87,6 +87,8 @@ pub enum Action {
     /// Emergency jettison: every store under the wings and the fuselage (not the air-to-air
     /// missiles, not what is in a bay) at once.
     EmergencyJettison,
+    /// IFF: asks the aircraft ahead who they are (`crate::iff`; the F-14's AWG-9 IFF).
+    Iff,
     Flare,
     Chaff,
     IrJammer,
@@ -527,6 +529,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::Digit5, Decoy),
         (Alt, K::KeyJ, JettisonSelect),
         (Shift, K::KeyJ, EmergencyJettison),
+        (None, K::KeyI, Iff),
         (Alt, K::KeyW, RwrPriority),
         (Alt, K::KeyE, RwrSeparate),
         (None, K::Digit6, Gear),

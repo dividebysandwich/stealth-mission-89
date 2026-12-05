@@ -8,6 +8,7 @@ action-select-weapon = Välj vapen
 action-fire-weapon = Avfyra vapen
 action-jettison-select = Selektiv fällning
 action-emergency-jettison = Nödfällning
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR-störsändare

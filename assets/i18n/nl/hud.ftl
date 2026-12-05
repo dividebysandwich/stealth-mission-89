@@ -19,6 +19,7 @@ hud-jett-select = Kies een station om af te werpen
 hud-jettisoned = Station { $station } afgeworpen
 hud-jett-off = Selectief afwerpen uit
 hud-jett-station = Afwerpen: station { $station } { $store }
+hud-iff = IFF-ondervraging
 hud-observing = Toekijken - beëindig de missie via het menu
 hud-landed-rearm = Geland - herbewapen of beëindig de vlucht
 hud-divert-accept = Omleiding: { $title } - { $key } om te accepteren

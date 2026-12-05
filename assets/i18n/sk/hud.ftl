@@ -20,6 +20,7 @@ hud-jett-select = Zvoľte závesník na odhodenie
 hud-jettisoned = Závesník { $station } odhodený
 hud-jett-off = Selektívny odhoz vypnutý
 hud-jett-station = Odhoz: závesník { $station } { $store }
+hud-iff = Dopyt IFF
 hud-observing = Pozorovanie - misiu ukončíte z ponuky
 hud-landed-rearm = Pristáli ste - prezbrojte sa alebo ukončite bojový let
 hud-divert-accept = Presmerovanie: { $title } - { $key } na prijatie

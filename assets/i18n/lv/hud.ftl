@@ -20,6 +20,7 @@ hud-jett-select = Izvēlieties nometamo piekares punktu
 hud-jettisoned = Piekares punkts { $station } nomests
 hud-jett-off = Selektīva nomešana izslēgta
 hud-jett-station = Nomešana: punkts { $station } { $store }
+hud-iff = IFF vaicājums
 hud-observing = Vērošana - beidziet misiju izvēlnē
 hud-landed-rearm = Nosēdies - papildiniet bruņojumu vai beidziet lidojumu
 hud-divert-accept = Pārvirzīšana: { $title } - { $key }, lai pieņemtu

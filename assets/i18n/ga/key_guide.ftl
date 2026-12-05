@@ -77,6 +77,7 @@ kg-antenna = Claon aeróg an radair suas / síos (coinnithe)
 kg-lock-cursor = Glasáil ar an sprioc faoin gcúrsóir
 kg-swap-soi = An braiteoir spéise (SOI) chuig an MFD eile
 kg-pod-to-helmet = An pod díriúcháin chuig an áit a bhfuil radharc an chlogaid ag féachaint
+kg-iff = IFF: fiafraíonn sé de na haerárthaí romhat cé hiad (níl aithne ar theagmhálacha radair go dtí sin)
 kg-flare = Flare (diúracáin infridhearga)
 kg-chaff = Chaff (diúracáin radair)
 kg-decoy = Mealladh

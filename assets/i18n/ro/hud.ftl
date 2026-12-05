@@ -20,6 +20,7 @@ hud-jett-select = Selectați o stație de largat
 hud-jettisoned = Stația { $station } largată
 hud-jett-off = Largare selectivă oprită
 hud-jett-station = Largare: stația { $station } { $store }
+hud-iff = Interogare IFF
 hud-observing = Observare - încheiați misiunea din meniu
 hud-landed-rearm = Aterizat - reînarmați sau încheiați zborul
 hud-divert-accept = Redirecționare: { $title } - { $key } pentru a accepta

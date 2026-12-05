@@ -19,6 +19,7 @@ hud-jett-select = Choisissez une station à larguer
 hud-jettisoned = Station { $station } larguée
 hud-jett-off = Largage sélectif désactivé
 hud-jett-station = Largage : station { $station } { $store }
+hud-iff = Interrogation IFF
 hud-observing = Observation - terminez la mission depuis le menu
 hud-landed-rearm = Posé - réarmez ou terminez la sortie
 hud-divert-accept = Déroutement : { $title } - { $key } pour accepter

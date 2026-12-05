@@ -8,6 +8,7 @@ action-select-weapon = 选择武器
 action-fire-weapon = 发射武器
 action-jettison-select = 选择性抛弃
 action-emergency-jettison = 紧急抛弃
+action-iff = 敌我识别 (IFF)
 action-flare = 热诱弹
 action-chaff = Chaff
 action-ir-jammer = 红外干扰器

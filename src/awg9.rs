@@ -385,7 +385,7 @@ impl Awg9 {
         if std::mem::take(&mut self.asking) {
             for t in targets {
                 if held(self, t.target) && self.identity(t.target).is_none() {
-                    self.identified.push((t.target, t.friendly));
+                    self.identified.push((t.target, t.friendly == Some(true)));
                 }
             }
         }
@@ -818,7 +818,7 @@ fn targets(contacts: &Contacts) -> Vec<Target> {
                 target: k.target?,
                 pos: DVec3::new(k.east * WU, k.north * WU, k.alt as f64 * WU),
                 heading: (k.heading as f64 / 65536.0 * std::f64::consts::TAU) as f32,
-                friendly: k.friendly,
+                friendly: Some(k.friendly),
                 // The mode sets the reach; this tells a drone from a fighter.
                 detect: if k.kind == ContactKind::Drone { DRONE_PD } else { FIGHTER_PD },
                 jam: k.jammer,
@@ -872,7 +872,7 @@ mod tests {
             target: ContactRef::Unit(i),
             pos: DVec3::new(east, north, up),
             heading,
-            friendly: false,
+            friendly: Some(false),
             detect: FIGHTER_PD,
             jam: false,
         }
@@ -946,7 +946,7 @@ mod tests {
         let pi = std::f32::consts::PI;
         let mut t = vec![
             fighter(1, -10_000.0, 120_000.0, 9000.0, pi),
-            Target { friendly: true, ..fighter(2, 0.0, 90_000.0, 9000.0, pi) },
+            Target { friendly: Some(true), ..fighter(2, 0.0, 90_000.0, 9000.0, pi) },
         ];
         let frames = 4.0 * c.scan().frame();
         run(&mut radar, frames, &c, &mut t, 250.0, None);
@@ -970,7 +970,7 @@ mod tests {
         assert_eq!(track(&radar, 2).friendly, Some(true));
         assert!(radar.hits.iter().any(|h| h.friendly == Some(true)));
         // A newcomer is unknown until the next push.
-        t.push(Target { friendly: true, ..fighter(3, 10_000.0, 80_000.0, 9000.0, pi) });
+        t.push(Target { friendly: Some(true), ..fighter(3, 10_000.0, 80_000.0, 9000.0, pi) });
         run(&mut radar, frames, &c, &mut t, 250.0, None);
         assert_eq!(track(&radar, 3).friendly, None);
         assert_eq!(track(&radar, 1).friendly, Some(false));

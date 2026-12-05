@@ -20,6 +20,7 @@ hud-jett-select = Pasirinkite numetamą pakabinimo tašką
 hud-jettisoned = Pakabinimo taškas { $station } numestas
 hud-jett-off = Atrankinis numetimas išjungtas
 hud-jett-station = Numetimas: taškas { $station } { $store }
+hud-iff = IFF užklausa
 hud-observing = Stebėjimas - misiją baikite meniu
 hud-landed-rearm = Nusileista - papildykite arba baikite skrydį
 hud-divert-accept = Nukreipimas: { $title } - { $key } priimti

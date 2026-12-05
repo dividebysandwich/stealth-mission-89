@@ -146,6 +146,7 @@ fn page_osb(
         (Format::Fcr, 5) => ("HI", Readout, true),
         (Format::Fcr, 6) => ("RGH", Readout, false),
         (Format::Fcr, 7) => ("VCTR", Readout, false),
+        (Format::Fcr, 8) => ("IFF", Cmd(MfdCmd::Iff), s.iff_asking),
         // The A/G radar (p321, p344): real beam map or the high resolution patch (the SAR's
         // three zoom levels), its range, standby.
         (Format::Gm, 0) => (

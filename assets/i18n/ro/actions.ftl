@@ -9,6 +9,7 @@ action-select-weapon = Selectare armă
 action-fire-weapon = Tragere cu arma
 action-jettison-select = Largare selectivă
 action-emergency-jettison = Largare de urgență
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = Bruiaj IR

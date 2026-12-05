@@ -20,6 +20,7 @@ hud-jett-select = 투하할 스테이션을 선택하십시오
 hud-jettisoned = 스테이션 { $station } 투하됨
 hud-jett-off = 선택 투하 끔
 hud-jett-station = 투하: 스테이션 { $station } { $store }
+hud-iff = IFF 질의
 hud-observing = 관전 중 - 메뉴에서 임무를 종료하십시오
 hud-landed-rearm = 착륙 완료 - 재무장하거나 출격을 종료하십시오
 hud-divert-accept = 임무 전환: { $title } - { $key }로 수락

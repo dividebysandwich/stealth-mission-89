@@ -9,6 +9,7 @@ action-select-weapon = Izbira orožja
 action-fire-weapon = Streljanje z orožjem
 action-jettison-select = Selektivno odvrženje
 action-emergency-jettison = Odvrženje v sili
+action-iff = IFF
 action-flare = Toplotna vaba
 action-chaff = Chaff
 action-ir-jammer = IR motilec

@@ -8,6 +8,7 @@ action-select-weapon = Επιλογή όπλου
 action-fire-weapon = Βολή όπλου
 action-jettison-select = Επιλεκτική απόρριψη
 action-emergency-jettison = Απόρριψη έκτακτης ανάγκης
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR jammer

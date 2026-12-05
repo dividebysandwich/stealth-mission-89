@@ -8,6 +8,7 @@ action-select-weapon = Вибір зброї
 action-fire-weapon = Вогонь зі зброї
 action-jettison-select = Вибіркове скидання
 action-emergency-jettison = Аварійне скидання
+action-iff = Розпізнавання (IFF)
 action-flare = Теплова пастка
 action-chaff = Chaff
 action-ir-jammer = ІЧ-глушник

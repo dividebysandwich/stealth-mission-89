@@ -19,6 +19,7 @@ hud-jett-select = Pilih stasiun untuk dibuang
 hud-jettisoned = Stasiun { $station } dibuang
 hud-jett-off = Pembuangan selektif mati
 hud-jett-station = Buang: stasiun { $station } { $store }
+hud-iff = Interogasi IFF
 hud-observing = Mengamati - akhiri misi dari menu
 hud-landed-rearm = Mendarat - isi ulang persenjataan atau akhiri sorti
 hud-divert-accept = Pengalihan: { $title } - { $key } untuk menerima

@@ -20,6 +20,7 @@ hud-jett-select = Station zum Notabwurf wählen
 hud-jettisoned = Station { $station } abgeworfen
 hud-jett-off = Selektiver Notabwurf aus
 hud-jett-station = Abwurf: Station { $station } { $store }
+hud-iff = IFF-Abfrage
 hud-observing = Beobachter - Mission im Menü beenden
 hud-landed-rearm = Gelandet - aufmunitionieren oder Einsatz beenden
 hud-divert-accept = Umleitung: { $title } - { $key } zum Annehmen

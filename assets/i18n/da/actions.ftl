@@ -9,6 +9,7 @@ action-select-weapon = Vælg våben
 action-fire-weapon = Affyr våben
 action-jettison-select = Selektiv afkastning
 action-emergency-jettison = Nødafkastning
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR-jammer

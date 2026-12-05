@@ -8,6 +8,7 @@ action-select-weapon = Wybór broni
 action-fire-weapon = Odpalenie broni
 action-jettison-select = Selektywny zrzut
 action-emergency-jettison = Zrzut awaryjny
+action-iff = IFF
 action-flare = Flara
 action-chaff = Chaff
 action-ir-jammer = Zakłócacz IR

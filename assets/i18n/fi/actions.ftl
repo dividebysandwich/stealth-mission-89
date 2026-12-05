@@ -9,6 +9,7 @@ action-select-weapon = Valitse ase
 action-fire-weapon = Ammu ase
 action-jettison-select = Valikoiva pudotus
 action-emergency-jettison = Hätäpudotus
+action-iff = IFF
 action-flare = Häikäisyharhautin
 action-chaff = Chaff
 action-ir-jammer = IR-häirintälaite

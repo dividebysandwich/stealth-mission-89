@@ -22,6 +22,7 @@ hud-jett-select = Select a station to jettison
 hud-jettisoned = Station { $station } jettisoned
 hud-jett-off = Selective jettison off
 hud-jett-station = Jettison: station { $station } { $store }
+hud-iff = IFF interrogation
 hud-observing = Observing - end the mission from the menu
 hud-landed-rearm = Landed - rearm or end the sortie
 hud-divert-accept = Divert: { $title } - { $key } to accept

@@ -1593,6 +1593,8 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         }
         // The rest are the crew's sensor commands (`asw::mad::osb`).
         MfdCmd::Asw(_) => {}
+        // An interrogation (`crate::iff`).
+        MfdCmd::Iff => {}
         MfdCmd::Slam(o) => av.slam.apply(o),
         MfdCmd::Jam(o) => av.jam.apply(o),
         MfdCmd::Burst(d) => {
@@ -1758,6 +1760,7 @@ pub(crate) fn page_osb(
         (Format::Fcr, 15) => ("EL+", Cmd(MfdCmd::FcrElevation(1)), false),
         (Format::Fcr, 16) => (fcr_el_label(av.fcr_el), Readout, false),
         (Format::Fcr, 17) => ("EL-", Cmd(MfdCmd::FcrElevation(-1)), false),
+        (Format::Fcr, 18) => ("IFF", Cmd(MfdCmd::Iff), s.iff_asking),
         (Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr, 4) => soi,
         // The cargo page: the ramp up or down (the bay doors' key).
         (Format::Cgo, 0) => ("RAMP", OsbFn::Action(crate::input::Action::BayDoors), false),
@@ -3118,12 +3121,12 @@ pub(crate) fn fcr_contacts(
             continue;
         }
         let q = at(b.az, k);
-        let colour = if b.age > radar.frame {
-            GREY
-        } else if b.friendly {
-            GREEN
-        } else {
-            WHITE
+        let colour = match b.friendly {
+            _ if b.age > radar.frame => GREY,
+            Some(true) => GREEN,
+            Some(false) => WHITE,
+            // Not asked by IFF yet.
+            None => AMBER,
         };
         c.fill_rect(q.x as i32 - 3, q.y as i32 - 1, 6, 3, colour);
     }
@@ -3322,10 +3325,14 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                 if locked {
                     c.stroke(o, q, 1.0, WHITE);
                 }
-                f35_air_track(c, q, d, k.friendly, locked);
+                f35_air_track(c, q, d, k.identity, locked);
                 // Its altitude (thousands of feet) right of it; the locked one's Mach left.
                 let kft = contact_feet(k) / 1000.0;
-                let col = if k.friendly { GREEN } else { WHITE };
+                let col = match k.identity {
+                    Some(true) => GREEN,
+                    Some(false) => WHITE,
+                    None => YELLOW,
+                };
                 let z = c.text_scale;
                 let (right, up) = (q.x + 7.0 * z, q.y - 4.0 * z);
                 stroke_text_at(c, right, up, &format!("{kft:.0}"), 5.0, 1.0, col, Align::Left);
@@ -3337,9 +3344,13 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
             }
             ContactKind::Aircraft => {
                 let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
-                if k.friendly {
+                if k.identity == Some(true) {
                     c.ring(q, 4.0, 1.3, GREEN);
                     c.stroke(q + d * 4.0, q + d * 9.0, 1.3, GREEN);
+                } else if k.identity.is_none() {
+                    // Unknown (not asked by IFF yet): a yellow square with its heading.
+                    c.frame(q - Vec2::splat(3.5), q + Vec2::splat(3.5), 1.3, YELLOW);
+                    c.stroke(q + d * 4.0, q + d * 9.0, 1.3, YELLOW);
                 } else {
                     let side = Vec2::new(-d.y, d.x);
                     c.polyline(
@@ -3356,8 +3367,13 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
                 }
             }
             ContactKind::Drone => {
-                c.stroke(q - Vec2::splat(3.0), q + Vec2::splat(3.0), 1.2, RED);
-                c.stroke(q + Vec2::new(-3.0, 3.0), q + Vec2::new(3.0, -3.0), 1.2, RED);
+                let col = match k.identity {
+                    Some(true) => GREEN,
+                    Some(false) => RED,
+                    None => YELLOW,
+                };
+                c.stroke(q - Vec2::splat(3.0), q + Vec2::splat(3.0), 1.2, col);
+                c.stroke(q + Vec2::new(-3.0, 3.0), q + Vec2::new(3.0, -3.0), 1.2, col);
             }
             ContactKind::Missile => {
                 let d = view.dir(k.heading as f64 / 65536.0 * std::f64::consts::TAU);
@@ -3462,18 +3478,21 @@ fn tsd_rings(p: &MfdParams, c: &mut Canvas, view: HsdView) {
 /// The F-35C's air track on its TSD: a friendly one a green arc open at the bottom, any other
 /// a red square, each with its velocity vector along `d`; the locked one filled white in the
 /// middle. (As large as the text: a large portal's page draws both at half its scale.)
-fn f35_air_track(c: &mut Canvas, q: Vec2, d: Vec2, friendly: bool, locked: bool) {
+/// An air track on the F-35's TSD: a friend's green arc, a hostile's red square, an unknown's
+/// (not asked by IFF yet) yellow square, each with its heading.
+fn f35_air_track(c: &mut Canvas, q: Vec2, d: Vec2, identity: Option<bool>, locked: bool) {
     let z = c.text_scale;
     let pen = (1.3 * z).max(0.8);
-    if friendly {
+    if identity == Some(true) {
         let up = -std::f32::consts::FRAC_PI_2;
         c.arc(q + Vec2::new(0.0, 1.5 * z), 4.5 * z, up - 1.75, up + 1.75, pen, GREEN);
         c.stroke(q + d * 4.0 * z, q + d * 10.0 * z, pen, GREEN);
     } else {
-        c.frame(q - Vec2::splat(4.0 * z), q + Vec2::splat(4.0 * z), pen, RED);
+        let col = if identity.is_none() { YELLOW } else { RED };
+        c.frame(q - Vec2::splat(4.0 * z), q + Vec2::splat(4.0 * z), pen, col);
         // (From the square's edge along its heading.)
         let edge = 4.0 * z / d.x.abs().max(d.y.abs()).max(0.1);
-        c.stroke(q + d * edge, q + d * (edge + 6.0 * z), pen, RED);
+        c.stroke(q + d * edge, q + d * (edge + 6.0 * z), pen, col);
     }
     if locked {
         let r = 2.0 * z;
@@ -3567,11 +3586,11 @@ fn f35_track_table(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldP
         ("CONFIDENCE", format!("{confidence:.2}"), WHITE),
         ("RADAR", if track.is_some() { "STT".into() } else { String::new() }, WHITE),
         ("ESM", if k.friendly { String::new() } else { format!("{id}") }, YELLOW),
-        (
-            "IFF",
-            if k.friendly { "FRND".into() } else { "UNKN".into() },
-            if k.friendly { GREEN } else { YELLOW },
-        ),
+        match k.identity {
+            Some(true) => ("IFF", "FRND".into(), GREEN),
+            Some(false) => ("IFF", "HOST".into(), RED),
+            None => ("IFF", "UNKN".into(), YELLOW),
+        },
     ];
     let lines = [
         format!("{bearing:03}°/{:.1}/HDG {heading:03}°/VC{vc}", range_m / 1852.0),
@@ -3626,7 +3645,7 @@ fn f35_track_table(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldP
         WHITE,
     );
     let q = Vec2::new(x1 - side / 2.0, top - step - side / 2.0);
-    f35_air_track(c, q, Vec2::new(0.0, -1.0), k.friendly, true);
+    f35_air_track(c, q, Vec2::new(0.0, -1.0), k.identity, true);
 }
 
 /// A threat ring: solid around a Doppler radar, dotted around a pulse one.
@@ -4777,17 +4796,18 @@ pub fn pick_contact(
     cursor: Vec2,
     radius: f32,
 ) -> Option<ContactRef> {
-    let pick = |friendly: bool| {
+    let pick = |identity: Option<bool>| {
         nearest(
             contacts
                 .shown()
-                .filter(|k| k.friendly == friendly)
+                .filter(|k| k.identity == identity)
                 .filter_map(|k| Some((view.to_screen(k.east, k.north), k.target?))),
             cursor,
             radius,
         )
     };
-    pick(false).or_else(|| pick(true))
+    // Hostile first, then unknown (not asked by IFF yet), a friend last.
+    pick(Some(false)).or_else(|| pick(None)).or_else(|| pick(Some(true)))
 }
 
 fn nearest(
@@ -5903,6 +5923,7 @@ mod tests {
             alt: 0.0,
             heading: 0,
             friendly: false,
+            identity: None,
             target,
             threat: None,
             seen: true,
@@ -5933,6 +5954,7 @@ mod tests {
             alt: 0.0,
             heading: 0,
             friendly,
+            identity: Some(friendly),
             target: Some(ContactRef::Unit(unit)),
             threat: None,
             seen: true,
@@ -5943,6 +5965,10 @@ mod tests {
         let contacts =
             Contacts { list: vec![at(1000.0, true, 1), at(1100.0, false, 2)], ..default() };
         let p = v.to_screen(0.0, 1000.0);
+        assert_eq!(pick_contact(&contacts, &v, p, PICK_RADIUS), Some(ContactRef::Unit(2)));
+        // Not asked by IFF yet: an unknown before the friend.
+        let unknown = Contact { identity: None, ..at(1100.0, false, 2) };
+        let contacts = Contacts { list: vec![at(1000.0, true, 1), unknown], ..default() };
         assert_eq!(pick_contact(&contacts, &v, p, PICK_RADIUS), Some(ContactRef::Unit(2)));
         // A friendly alone is lockable.
         let contacts = Contacts { list: vec![at(1000.0, true, 1)], ..default() };

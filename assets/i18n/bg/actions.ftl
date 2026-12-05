@@ -9,6 +9,7 @@ action-select-weapon = Избор на оръжие
 action-fire-weapon = Стрелба с оръжие
 action-jettison-select = Избирателно изхвърляне
 action-emergency-jettison = Аварийно изхвърляне
+action-iff = IFF
 action-flare = Топлинен капан
 action-chaff = Chaff
 action-ir-jammer = IR заглушител

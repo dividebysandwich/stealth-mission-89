@@ -20,6 +20,7 @@ hud-jett-select = Izberite nosilec za odvrženje
 hud-jettisoned = Nosilec { $station } odvržen
 hud-jett-off = Selektivno odvrženje izklopljeno
 hud-jett-station = Odvrženje: nosilec { $station } { $store }
+hud-iff = Poizvedba IFF
 hud-observing = Opazovanje - misijo končajte v meniju
 hud-landed-rearm = Pristali - ponovno oborožite ali končajte bojni let
 hud-divert-accept = Preusmeritev: { $title } - { $key } za sprejem

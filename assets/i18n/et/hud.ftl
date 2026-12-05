@@ -20,6 +20,7 @@ hud-jett-select = Vali äraheidetav riputuspunkt
 hud-jettisoned = Riputuspunkt { $station } ära heidetud
 hud-jett-off = Valikuline äraheide väljas
 hud-jett-station = Äraheide: punkt { $station } { $store }
+hud-iff = IFF küsitlus
 hud-observing = Vaatlemine - lõpeta missioon menüüst
 hud-landed-rearm = Maandutud - relvasta uuesti või lõpeta lend
 hud-divert-accept = Ümbersuunamine: { $title } - { $key } nõustumiseks

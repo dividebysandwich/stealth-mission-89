@@ -77,6 +77,7 @@ kg-antenna = Naklonenie antény radaru hore / dole (držať)
 kg-lock-cursor = Zamknúť cieľ pod kurzorom
 kg-swap-soi = Snímač záujmu (SOI) na druhé MFD
 kg-pod-to-helmet = Zameriavací pod tam, kam sa pozerá prilbový zameriavač
+kg-iff = IFF: opýta sa lietadiel vpredu, kto sú (radarové kontakty sú do opýtania neznáme)
 kg-flare = Flare (infračervené rakety)
 kg-chaff = Chaff (radarové rakety)
 kg-decoy = Návnada

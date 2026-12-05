@@ -9,6 +9,7 @@ action-select-weapon = Fegyver kiválasztása
 action-fire-weapon = Fegyver kilövése
 action-jettison-select = Szelektív ledobás
 action-emergency-jettison = Vészledobás
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR zavaró

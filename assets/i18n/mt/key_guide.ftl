@@ -78,6 +78,7 @@ kg-antenna = Imejjel l-antenna tar-radar 'il fuq / 'l isfel (maħsub)
 kg-lock-cursor = Illokkja l-mira taħt il-kursur
 kg-swap-soi = Sensor of interest lejn l-MFD l-ieħor
 kg-pod-to-helmet = Il-pod tal-immirar lejn fejn qed iħares il-mira tal-elmu
+kg-iff = IFF: staqsi lill-ajruplani ta' quddiem min huma (il-kuntatti tar-radar mhumiex magħrufa sa dakinhar)
 kg-flare = Flare (missili infrared)
 kg-chaff = Chaff (missili tar-radar)
 kg-decoy = Decoy

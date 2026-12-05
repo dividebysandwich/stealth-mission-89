@@ -77,6 +77,7 @@ kg-antenna = Radari antenni kallutamine üles / alla (hoitud)
 kg-lock-cursor = Lukusta sihtmärk kursori all
 kg-swap-soi = Sensor of interest teisele MFD-le
 kg-pod-to-helmet = Sihtimiskonteiner sinna, kuhu kiivrisiht vaatab
+kg-iff = IFF: küsib eesolevatelt lennukitelt, kes nad on (radarikontaktid on kuni küsimiseni tundmatud)
 kg-flare = Flare (infrapunaraketid)
 kg-chaff = Chaff (radariraketid)
 kg-decoy = Peibutis

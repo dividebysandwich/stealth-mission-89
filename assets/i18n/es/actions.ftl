@@ -9,6 +9,7 @@ action-select-weapon = Seleccionar arma
 action-fire-weapon = Disparar arma
 action-jettison-select = Lanzamiento selectivo
 action-emergency-jettison = Lanzamiento de emergencia
+action-iff = IFF
 action-flare = Bengala
 action-chaff = Chaff
 action-ir-jammer = Perturbador IR

@@ -77,6 +77,7 @@ kg-antenna = Kallista tutka-antennia ylös / alas (pidetty)
 kg-lock-cursor = Lukitse kursorin alla oleva maali
 kg-swap-soi = Kiinnostuksen kohteena oleva anturi toiselle MFD:lle
 kg-pod-to-helmet = Maalinosoitin sinne, minne kypärätähtäin katsoo
+kg-iff = IFF: kysyy edessä olevilta koneilta, keitä ne ovat (tutkamaalit ovat tuntemattomia kysymiseen asti)
 kg-flare = Häikäisyharhautin (infrapunaohjukset)
 kg-chaff = Chaff (tutkaohjukset)
 kg-decoy = Harhamaali

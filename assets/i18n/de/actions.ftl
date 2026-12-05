@@ -9,6 +9,7 @@ action-select-weapon = Waffe wählen
 action-fire-weapon = Waffe abfeuern
 action-jettison-select = Selektiver Notabwurf
 action-emergency-jettison = Notabwurf
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR-Störsender

@@ -78,6 +78,7 @@ kg-antenna = Miringkan antena radar ke atas / bawah (ditahan)
 kg-lock-cursor = Kunci sasaran di bawah kursor
 kg-swap-soi = Sensor of interest (SOI) ke MFD lain
 kg-pod-to-helmet = Pod penjejak ke arah pandangan bidikan helm
+kg-iff = IFF: tanyakan pesawat di depan siapa mereka (kontak radar tidak dikenal sampai ditanya)
 kg-flare = Flare (rudal inframerah)
 kg-chaff = Chaff (rudal radar)
 kg-decoy = Umpan

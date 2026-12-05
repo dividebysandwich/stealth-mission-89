@@ -76,6 +76,7 @@ kg-antenna = 雷达天线上仰 / 下俯（按住）
 kg-lock-cursor = 锁定光标下的目标
 kg-swap-soi = 将 sensor of interest 切换到另一块 MFD
 kg-pod-to-helmet = 瞄准吊舱转向头盔瞄准具所看之处
+kg-iff = 敌我识别：询问前方飞机身份（询问前雷达目标为不明）
 kg-flare = 热诱弹（红外导弹）
 kg-chaff = Chaff（雷达导弹）
 kg-decoy = 诱饵

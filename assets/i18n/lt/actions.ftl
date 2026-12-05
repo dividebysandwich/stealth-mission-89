@@ -8,6 +8,7 @@ action-select-weapon = Ginklo pasirinkimas
 action-fire-weapon = Ginklo šūvis
 action-jettison-select = Atrankinis numetimas
 action-emergency-jettison = Avarinis numetimas
+action-iff = IFF
 action-flare = Šiluminis spąstas
 action-chaff = Chaff
 action-ir-jammer = IR trukdytuvas

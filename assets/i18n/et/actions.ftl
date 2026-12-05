@@ -9,6 +9,7 @@ action-select-weapon = Relva valik
 action-fire-weapon = Relva tulistamine
 action-jettison-select = Valikuline äraheide
 action-emergency-jettison = Hädaäraheide
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR-jammer

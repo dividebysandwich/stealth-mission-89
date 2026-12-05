@@ -8,6 +8,7 @@ action-select-weapon = 무기 선택
 action-fire-weapon = 무기 발사
 action-jettison-select = 선택 투하
 action-emergency-jettison = 비상 투하
+action-iff = IFF
 action-flare = 플레어
 action-chaff = 채프
 action-ir-jammer = IR 재머

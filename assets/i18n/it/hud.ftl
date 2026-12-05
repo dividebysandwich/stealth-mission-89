@@ -19,6 +19,7 @@ hud-jett-select = Selezionare una stazione da sganciare
 hud-jettisoned = Stazione { $station } sganciata
 hud-jett-off = Sgancio selettivo disattivato
 hud-jett-station = Sgancio: stazione { $station } { $store }
+hud-iff = Interrogazione IFF
 hud-observing = Osservazione - terminare la missione dal menu
 hud-landed-rearm = Atterrato - riarmare o terminare la sortita
 hud-divert-accept = Dirottamento: { $title } - { $key } per accettare

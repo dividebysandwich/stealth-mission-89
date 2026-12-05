@@ -75,6 +75,7 @@ kg-antenna = Luta radarantennen upp / ned (hållen)
 kg-lock-cursor = Lås på målet under markören
 kg-swap-soi = Intressesensor (SOI) till den andra MFD:n
 kg-pod-to-helmet = Målpoden dit hjälmsiktet tittar
+kg-iff = IFF: fråga flygplanen framför vilka de är (radarkontakter är okända tills de frågats)
 kg-flare = Flare (infraröda robotar)
 kg-chaff = Chaff (radarrobotar)
 kg-decoy = Skenmål

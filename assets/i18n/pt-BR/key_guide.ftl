@@ -78,6 +78,7 @@ kg-antenna = Inclinar a antena do radar para cima / baixo (segurado)
 kg-lock-cursor = Travar o alvo sob o cursor
 kg-swap-soi = Sensor de interesse (SOI) no outro MFD
 kg-pod-to-helmet = Pod de designação para onde a mira do capacete olha
+kg-iff = IFF: pergunta às aeronaves à frente quem são (contatos de radar são desconhecidos até perguntar)
 kg-flare = Flare (mísseis infravermelhos)
 kg-chaff = Chaff (mísseis radar)
 kg-decoy = Isca

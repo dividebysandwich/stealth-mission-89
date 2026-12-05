@@ -8,6 +8,7 @@ action-select-weapon = Sélection de l'arme
 action-fire-weapon = Tir de l'arme
 action-jettison-select = Largage sélectif
 action-emergency-jettison = Largage d'urgence
+action-iff = IFF
 action-flare = Leurre thermique
 action-chaff = Chaff
 action-ir-jammer = Brouilleur IR

@@ -20,6 +20,7 @@ hud-jett-select = Wybierz węzeł do zrzutu awaryjnego
 hud-jettisoned = Węzeł { $station } zrzucony
 hud-jett-off = Selektywny zrzut wyłączony
 hud-jett-station = Zrzut: węzeł { $station } { $store }
+hud-iff = Zapytanie IFF
 hud-observing = Obserwacja - zakończ misję w menu
 hud-landed-rearm = Wylądowano - uzupełnij uzbrojenie lub zakończ lot bojowy
 hud-divert-accept = Zmiana zadania: { $title } - { $key }, aby przyjąć

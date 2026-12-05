@@ -74,6 +74,7 @@ mod hotas;
 mod hotas_evdev;
 mod hotas_profiles;
 mod hud;
+mod iff;
 mod i18n;
 mod ifei;
 mod input;
@@ -406,6 +407,7 @@ pub fn run() {
             script::ScriptPlugin,
             sound::SoundPlugin,
         ))
+        .add_plugins(iff::IffPlugin)
         .add_plugins((
             hud::HudPlugin,
             hmd::HmdPlugin,

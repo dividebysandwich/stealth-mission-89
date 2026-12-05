@@ -20,6 +20,7 @@ hud-jett-select = Επιλέξτε σταθμό για απόρριψη
 hud-jettisoned = Σταθμός { $station } απορρίφθηκε
 hud-jett-off = Επιλεκτική απόρριψη ανενεργή
 hud-jett-station = Απόρριψη: σταθμός { $station } { $store }
+hud-iff = Ερώτηση IFF
 hud-observing = Παρατήρηση - τερματίστε την αποστολή από το μενού
 hud-landed-rearm = Προσγειωθήκατε - επανοπλίστε ή τερματίστε την εξόρμηση
 hud-divert-accept = Εκτροπή: { $title } - { $key } για αποδοχή

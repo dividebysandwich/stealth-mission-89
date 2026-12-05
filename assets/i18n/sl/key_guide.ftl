@@ -77,6 +77,7 @@ kg-antenna = Nagibanje antene radarja gor / dol (držanje)
 kg-lock-cursor = Zakleni cilj pod kazalcem
 kg-swap-soi = Sensor of interest (SOI) na drugi MFD
 kg-pod-to-helmet = Ciljni pod tja, kamor gleda merek na čeladi
+kg-iff = IFF: vpraša letala spredaj, kdo so (radarski stiki so do vprašanja neznani)
 kg-flare = Toplotna vaba (infrardeči izstrelki)
 kg-chaff = Chaff (radarski izstrelki)
 kg-decoy = Vaba

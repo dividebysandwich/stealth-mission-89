@@ -77,6 +77,7 @@ kg-antenna = レーダーアンテナを上下に傾ける (長押し)
 kg-lock-cursor = カーソル下の目標をロック
 kg-swap-soi = SOI をもう一方の MFD へ
 kg-pod-to-helmet = ターゲティングポッドをヘルメット照準の方向へ
+kg-iff = IFF：前方の航空機に識別を問い合わせる（問い合わせまでレーダー目標は不明）
 kg-flare = フレア（赤外線ミサイル用）
 kg-chaff = チャフ（レーダーミサイル用）
 kg-decoy = デコイ

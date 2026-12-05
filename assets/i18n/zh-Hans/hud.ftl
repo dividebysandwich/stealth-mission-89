@@ -19,6 +19,7 @@ hud-jett-select = 选择要抛弃的挂点
 hud-jettisoned = 挂点 { $station } 已抛弃
 hud-jett-off = 选择性抛弃 关
 hud-jett-station = 抛弃：挂点 { $station } { $store }
+hud-iff = 敌我识别询问
 hud-observing = 观察中 - 从菜单结束任务
 hud-landed-rearm = 已着陆 - 重新挂弹或结束出击
 hud-divert-accept = 改派：{ $title } - 按 { $key } 接受

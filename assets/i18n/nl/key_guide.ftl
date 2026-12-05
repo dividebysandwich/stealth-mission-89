@@ -75,6 +75,7 @@ kg-antenna = De radarantenne omhoog / omlaag kantelen (ingedrukt)
 kg-lock-cursor = Het doel onder de cursor vergrendelen
 kg-swap-soi = Sensor of interest (SOI) naar de andere MFD
 kg-pod-to-helmet = Targeting pod naar waar het helmvizier kijkt
+kg-iff = IFF: vraag de vliegtuigen vooruit wie ze zijn (radarcontacten zijn onbekend tot ze gevraagd zijn)
 kg-flare = Flare (infraroodraketten)
 kg-chaff = Chaff (radarraketten)
 kg-decoy = Lokvogel

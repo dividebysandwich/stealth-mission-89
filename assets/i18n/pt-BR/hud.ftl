@@ -20,6 +20,7 @@ hud-jett-select = Selecione uma estação para alijar
 hud-jettisoned = Estação { $station } alijada
 hud-jett-off = Alijamento seletivo desligado
 hud-jett-station = Alijar: estação { $station } { $store }
+hud-iff = Interrogação IFF
 hud-observing = Observando - encerre a missão pelo menu
 hud-landed-rearm = Pousado - rearme ou encerre a surtida
 hud-divert-accept = Desvio: { $title } - { $key } para aceitar

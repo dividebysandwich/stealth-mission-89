@@ -77,6 +77,7 @@ kg-antenna = Înclinarea antenei radarului în sus / jos (ținut)
 kg-lock-cursor = Blocare pe ținta de sub cursor
 kg-swap-soi = Senzorul de interes pe celălalt MFD
 kg-pod-to-helmet = Containerul de ochire spre unde privește vizorul de pe cască
+kg-iff = IFF: întreabă avioanele din față cine sunt (contactele radar sunt necunoscute până atunci)
 kg-flare = Flare (rachete cu infraroșu)
 kg-chaff = Chaff (rachete radar)
 kg-decoy = Momeală

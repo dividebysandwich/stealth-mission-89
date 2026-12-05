@@ -75,6 +75,7 @@ kg-antenna = Pochylanie anteny radaru w górę / w dół (trzymane)
 kg-lock-cursor = Namierzyć cel pod kursorem
 kg-swap-soi = Czujnik główny (SOI) na drugi MFD
 kg-pod-to-helmet = Zasobnik celowniczy tam, gdzie patrzy celownik nahełmowy
+kg-iff = IFF: odpytuje samoloty z przodu (kontakty radarowe są nieznane do odpytania)
 kg-flare = Flara (pociski na podczerwień)
 kg-chaff = Chaff (pociski radarowe)
 kg-decoy = Wabik

@@ -75,6 +75,7 @@ kg-antenna = Noliekt radara antenu uz augšu / leju (turot)
 kg-lock-cursor = Notvert mērķi zem kursora
 kg-swap-soi = Sensors SOI uz otru MFD
 kg-pod-to-helmet = Mērķēšanas konteiners turp, kur skatās ķiveres tēmēklis
+kg-iff = IFF: vaicā priekšā esošajām lidmašīnām, kas tās ir (radara kontakti līdz vaicājumam ir nezināmi)
 kg-flare = Siltuma lamatas (infrasarkanās raķetes)
 kg-chaff = Chaff (radara raķetes)
 kg-decoy = Mānekļi

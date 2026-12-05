@@ -8,6 +8,7 @@ action-select-weapon = Ieroča izvēle
 action-fire-weapon = Ieroča šaušana
 action-jettison-select = Selektīva nomešana
 action-emergency-jettison = Avārijas nomešana
+action-iff = IFF
 action-flare = Siltuma lamatas
 action-chaff = Chaff
 action-ir-jammer = IR traucētājs

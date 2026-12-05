@@ -20,6 +20,7 @@ hud-jett-select = Vælg en station at kaste af
 hud-jettisoned = Station { $station } kastet af
 hud-jett-off = Selektiv afkastning fra
 hud-jett-station = Afkastning: station { $station } { $store }
+hud-iff = IFF-forespørgsel
 hud-observing = Observerer - afslut missionen fra menuen
 hud-landed-rearm = Landet - genbevæbn eller afslut flyvningen
 hud-divert-accept = Omdirigering: { $title } - { $key } for at acceptere

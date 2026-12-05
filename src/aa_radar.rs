@@ -106,7 +106,8 @@ pub struct Target {
     pub pos: DVec3,
     /// Its heading (radians clockwise from north).
     pub heading: f32,
-    pub friendly: bool,
+    /// Friendly, hostile, None unknown (not asked by IFF yet: `Contact::identity`).
+    pub friendly: Option<bool>,
     /// Its detection range (metres).
     pub detect: f64,
     /// It jams the radar (an enemy fighter's self-protection jammer).
@@ -130,7 +131,8 @@ pub struct Brick {
     pub az: f32,
     pub range: f32,
     pub target: ContactRef,
-    pub friendly: bool,
+    /// As `Target::friendly`.
+    pub friendly: Option<bool>,
     /// Seconds since it was painted.
     pub age: f32,
 }
@@ -402,7 +404,7 @@ fn targets(contacts: &Contacts) -> Vec<Target> {
                 target: k.target?,
                 pos: DVec3::new(k.east * WU, k.north * WU, k.alt as f64 * WU),
                 heading: (k.heading as f64 / 65536.0 * std::f64::consts::TAU) as f32,
-                friendly: k.friendly,
+                friendly: k.identity,
                 detect: if k.kind == ContactKind::Drone { DRONE_M } else { FIGHTER_M },
                 jam: k.jammer,
             })
@@ -465,7 +467,7 @@ mod tests {
             target: ContactRef::Unit(i),
             pos: DVec3::new(east, north, up),
             heading,
-            friendly: false,
+            friendly: Some(false),
             detect: FIGHTER_M,
             jam: false,
         }

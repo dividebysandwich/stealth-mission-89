@@ -169,6 +169,8 @@ pub struct MfdState {
     /// Per station whether it carries a store to jettison, mirrored from the stores (the SMS
     /// page's S-J).
     pub jett_stations: Vec<bool>,
+    /// The IFF has just interrogated (its button lit; `crate::iff`).
+    pub iff_asking: bool,
     /// The WAY page is in edit mode (F8), mirrored from the waypoints for the editing buttons.
     pub way_editing: bool,
 }
@@ -200,6 +202,7 @@ impl Default for MfdState {
             ground: false,
             sfw: false,
             jett_stations: Vec::new(),
+            iff_asking: false,
             way_editing: false,
         }
     }
@@ -382,6 +385,8 @@ pub enum MfdCmd {
     /// SMS page's S-J: this station (`bays` index) chosen to jettison with the trigger, or
     /// not any more.
     JettStation(u8),
+    /// The A/A radar page's IFF: an interrogation (`crate::iff`).
+    Iff,
     HarmFilter,
     /// Tracking camera zoom step in / out, the next step round (auto, 1X..6X).
     CamZoom(i8),
@@ -628,6 +633,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::WaypointNudge(..) => Action::ChangeWaypoint,
         MfdCmd::Sms(true) => Action::MissionOrders,
         MfdCmd::Jett | MfdCmd::JettStation(_) => Action::JettisonSelect,
+        MfdCmd::Iff => Action::Iff,
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }
@@ -855,6 +861,9 @@ pub struct Contact {
     pub heading: u16,
     /// Friendly (a lock prefers hostile contacts under the cursor).
     pub friendly: bool,
+    /// What the displays show it as: friendly, hostile, None unknown (an aircraft not yet
+    /// asked by IFF, `crate::iff`).
+    pub identity: Option<bool>,
     /// What a lock on it locks (aircraft: flight unit; sites and targets: world object).
     pub target: Option<ContactRef>,
     /// Ground radar or armed ship: its threat ring.

@@ -9,6 +9,7 @@ action-select-weapon = Select weapon
 action-fire-weapon = Fire weapon
 action-jettison-select = Selective jettison
 action-emergency-jettison = Emergency jettison
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = Ir jammer

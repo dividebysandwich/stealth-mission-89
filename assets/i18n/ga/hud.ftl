@@ -20,6 +20,7 @@ hud-jett-select = Roghnaigh stáisiún le caitheamh uait
 hud-jettisoned = Stáisiún { $station } caite uait
 hud-jett-off = Caitheamh roghnach as
 hud-jett-station = Caitheamh: stáisiún { $station } { $store }
+hud-iff = Fiafraí IFF
 hud-observing = Ag breathnú - críochnaigh an misean ón roghchlár
 hud-landed-rearm = Tuirlingthe - athairm nó cuir deireadh leis an eitilt
 hud-divert-accept = Atreorú: { $title } - { $key } le glacadh leis

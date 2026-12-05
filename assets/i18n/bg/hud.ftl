@@ -20,6 +20,7 @@ hud-jett-select = Изберете точка за аварийно изхвър
 hud-jettisoned = Точка { $station } изхвърлена
 hud-jett-off = Избирателно изхвърляне изключено
 hud-jett-station = Изхвърляне: точка { $station } { $store }
+hud-iff = IFF запитване
 hud-observing = Наблюдение - завършете мисията от менюто
 hud-landed-rearm = Кацнал - превъоръжете или завършете полета
 hud-divert-accept = Пренасочване: { $title } - { $key } за приемане

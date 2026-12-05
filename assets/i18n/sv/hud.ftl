@@ -19,6 +19,7 @@ hud-jett-select = Välj en station att fälla
 hud-jettisoned = Station { $station } fälld
 hud-jett-off = Selektiv fällning av
 hud-jett-station = Fällning: station { $station } { $store }
+hud-iff = IFF-förfrågan
 hud-observing = Observerar - avsluta uppdraget från menyn
 hud-landed-rearm = Landad - beväpna om eller avsluta flygningen
 hud-divert-accept = Omdirigering: { $title } - { $key } för att acceptera

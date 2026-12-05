@@ -77,6 +77,7 @@ kg-antenna = 레이더 안테나 위 / 아래로 기울이기 (길게 누름)
 kg-lock-cursor = 커서 아래 표적 락온
 kg-swap-soi = 관심 센서를 다른 MFD로
 kg-pod-to-helmet = 표적 포드를 헬멧 조준기가 보는 곳으로
+kg-iff = IFF: 전방 항공기에 피아 식별 질의 (질의 전까지 레이더 접촉은 미상)
 kg-flare = 플레어 (적외선 미사일)
 kg-chaff = 채프 (레이더 미사일)
 kg-decoy = 디코이

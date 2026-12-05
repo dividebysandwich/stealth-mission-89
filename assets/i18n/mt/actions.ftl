@@ -9,6 +9,7 @@ action-select-weapon = Agħżel arma
 action-fire-weapon = Spara l-arma
 action-jettison-select = Rimi selettiv
 action-emergency-jettison = Rimi ta' emerġenza
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = Jammer tal-IR

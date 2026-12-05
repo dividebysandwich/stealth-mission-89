@@ -9,6 +9,7 @@ action-select-weapon = 兵装選択
 action-fire-weapon = 兵装発射
 action-jettison-select = 選択投棄
 action-emergency-jettison = 緊急投棄
+action-iff = IFF
 action-flare = フレア
 action-chaff = チャフ
 action-ir-jammer = IRジャマー

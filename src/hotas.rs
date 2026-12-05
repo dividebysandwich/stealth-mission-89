@@ -605,8 +605,8 @@ pub struct InputConfig {
 /// display mode key (H). 16: the HUD colour key (Shift + H). 17: the padlock and fly-by view keys
 /// (Shift + P, Shift + F12). 18: the cursor slew keys, fixed before (the keypad). 19: the radar
 /// antenna elevation keys (Alt + PageUp / PageDown). 20: the wing sweep keys (Alt + G / F / H).
-/// 21: the jettison keys (Alt + J, Shift + J).
-const VERSION: u32 = 21;
+/// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I).
+const VERSION: u32 = 22;
 
 impl Default for InputConfig {
     fn default() -> Self {

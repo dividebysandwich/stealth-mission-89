@@ -20,6 +20,7 @@ hud-jett-select = Agħżel stazzjon biex tarmi
 hud-jettisoned = Stazzjon { $station } mormi
 hud-jett-off = Rimi selettiv mitfi
 hud-jett-station = Rimi: stazzjon { $station } { $store }
+hud-iff = Mistoqsija IFF
 hud-observing = Qed tosserva - temm il-missjoni mill-menu
 hud-landed-rearm = Inżilt - erġa' armi jew għalaq it-titjira
 hud-divert-accept = Devjazzjoni: { $title } - { $key } biex taċċetta

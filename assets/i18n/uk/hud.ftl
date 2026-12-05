@@ -20,6 +20,7 @@ hud-jett-select = Виберіть точку підвіски для скида
 hud-jettisoned = Підвіску { $station } скинуто
 hud-jett-off = Вибіркове скидання вимкнено
 hud-jett-station = Скидання: підвіска { $station } { $store }
+hud-iff = Запит розпізнавання
 hud-observing = Спостереження - завершіть місію через меню
 hud-landed-rearm = Посадка виконана - переозброюйтесь або завершіть вильот
 hud-divert-accept = Перенацілювання: { $title } - { $key }, щоб прийняти

@@ -87,6 +87,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[LockCursor]), "kg-lock-cursor"),
                 (Actions(&[SwapSoi]), "kg-swap-soi"),
                 (Actions(&[PodToHelmet]), "kg-pod-to-helmet"),
+                (Actions(&[Iff]), "kg-iff"),
             ],
         ),
         (

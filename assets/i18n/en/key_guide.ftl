@@ -78,6 +78,7 @@ kg-antenna = Tilt the radar antenna up / down (held)
 kg-lock-cursor = Lock the target under the cursor
 kg-swap-soi = Sensor of interest to the other MFD
 kg-pod-to-helmet = Targeting pod to where the helmet sight looks
+kg-iff = IFF: ask the aircraft ahead who they are (radar contacts are unknown until asked)
 kg-flare = Flare (infrared missiles)
 kg-chaff = Chaff (radar missiles)
 kg-decoy = Decoy

@@ -78,6 +78,7 @@ kg-antenna = A radarantenna döntése fel / le (nyomva tartva)
 kg-lock-cursor = A kurzor alatti célpont befogása
 kg-swap-soi = Az érdekes érzékelő (SOI) a másik MFD-re
 kg-pod-to-helmet = A célzókonténer oda, ahová a sisakcélzó néz
+kg-iff = IFF: lekérdezi az elöl lévő gépeket (a radarcélok a lekérdezésig ismeretlenek)
 kg-flare = Flare (infravörös rakéták ellen)
 kg-chaff = Chaff (radarrakéták ellen)
 kg-decoy = Csalétek

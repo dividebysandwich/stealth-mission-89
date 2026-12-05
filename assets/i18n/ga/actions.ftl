@@ -8,6 +8,7 @@ action-select-weapon = Roghnú an airm
 action-fire-weapon = Lámhach an airm
 action-jettison-select = Caitheamh roghnach
 action-emergency-jettison = Caitheamh éigeandála
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = Brúchtóir IR

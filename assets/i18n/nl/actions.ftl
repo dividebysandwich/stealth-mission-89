@@ -8,6 +8,7 @@ action-select-weapon = Wapen kiezen
 action-fire-weapon = Wapen afvuren
 action-jettison-select = Selectief afwerpen
 action-emergency-jettison = Noodafwerpen
+action-iff = IFF
 action-flare = Flare
 action-chaff = Chaff
 action-ir-jammer = IR-jammer

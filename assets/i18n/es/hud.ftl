@@ -19,6 +19,7 @@ hud-jett-select = Seleccione una estación para lanzar
 hud-jettisoned = Estación { $station } lanzada
 hud-jett-off = Lanzamiento selectivo desactivado
 hud-jett-station = Lanzar: estación { $station } { $store }
+hud-iff = Interrogación IFF
 hud-observing = Observando - termine la misión desde el menú
 hud-landed-rearm = En tierra - rearme o termine la salida
 hud-divert-accept = Desvío: { $title } - { $key } para aceptar
