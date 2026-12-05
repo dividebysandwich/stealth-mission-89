@@ -50,6 +50,7 @@ mod emd;
 mod eng_page;
 mod era;
 mod explosions;
+mod f117;
 mod f35;
 mod ffb;
 mod fires;
@@ -440,6 +441,7 @@ pub fn run() {
             recon::ReconPlugin,
             tacview_real_time::TacviewRealTimePlugin,
         ))
+        .add_plugins(f117::F117Plugin)
         // The atmosphere effects (effects.rs).
         .add_plugins((
             shake::ShakePlugin,

@@ -565,6 +565,13 @@ pub(super) fn screen(
         ),
         kind,
     ));
+    if role == CanvasRole::Right {
+        crate::f117::camera::tint(
+            layout.style,
+            MfdSide::Right,
+            &mut materials.get_mut(&material).unwrap().base,
+        );
+    }
     (tex, material)
 }
 
@@ -823,6 +830,8 @@ pub(super) fn update_displays(
     *frame = frame.wrapping_add(1);
     let half = |r: CanvasRole| match r {
         CanvasRole::Hud | CanvasRole::Adi | CanvasRole::Vdi => None,
+        // The F-117 aperture mask follows this frame's camera pose.
+        CanvasRole::Right if d.mfd.state.av.irads() => None,
         CanvasRole::Left
         | CanvasRole::Third
         | CanvasRole::Rwr

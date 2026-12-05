@@ -71,14 +71,14 @@
   ],
   "objectives": {
     "photo_at": [
-      "Photograph the {what} at {place}",
-      "Take pictures of the {what} at {place}",
-      "Get reconnaissance photos of the {what} at {place}"
+      "Collect intelligence on the {what} at {place}",
+      "Gather intelligence on the {what} at {place}",
+      "Conduct reconnaissance of the {what} at {place}"
     ],
     "photo": [
-      "Photograph the {what}",
-      "Take pictures of the {what}",
-      "Get reconnaissance photos of the {what}"
+      "Collect intelligence on the {what}",
+      "Gather intelligence on the {what}",
+      "Conduct reconnaissance of the {what}"
     ],
     "destroy_at": [
       "Destroy the {what} at {place}",

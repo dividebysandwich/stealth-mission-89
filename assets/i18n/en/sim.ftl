@@ -122,3 +122,7 @@ wing-reply-no-harm = Unable, no HARM left
 wing-reply-no-sam = Unable, no SAM site in reach
 wing-reply-winchester = Winchester, nothing left for the ground
 wing-reply-none = No wingman with you
+
+sim-sigint-on = SIGINT pod on.
+sim-sigint-off = SIGINT pod off.
+sim-sigint-complete = SIGINT collection complete.

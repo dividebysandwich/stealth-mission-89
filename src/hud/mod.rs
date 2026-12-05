@@ -923,10 +923,9 @@ impl HudParams<'_, '_> {
             steerpoint: steer.map(|s| s.0),
             steerpoint_dir: steer.map(|s| s.1),
             // Where the pod looks on the ground, else (above the horizon) along its sight.
-            tgp_dir: self
-                .mfd
-                .as_ref()
-                .and_then(|m| m.av.tgp.los_ground.map(|p| (p - eye).as_vec3()).or(m.av.tgp.los)),
+            tgp_dir: self.mfd.as_ref().and_then(|m| {
+                m.av.sight_ground().map(|p| (p - eye).as_vec3()).or(m.av.sight_direction())
+            }),
             weapon_range_km: bay.filter(|b| b.range_km > 0.0).map(|b| b.range_km),
             target_range_km: self.cam.as_ref().and_then(|c| c.range_km),
             vtol: self.settings.aircraft.spec().vtol.then(|| {

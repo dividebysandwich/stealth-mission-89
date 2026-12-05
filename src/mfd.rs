@@ -230,7 +230,7 @@ impl MfdState {
     /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's seeker (always).
     pub fn flir_on(&self) -> bool {
         // (The F-14's TCS is a television camera.)
-        (self.flir && self.tcs.is_none()) || self.slam_picture()
+        (self.modern && self.av.irads()) || (self.flir && self.tcs.is_none()) || self.slam_picture()
     }
 
     /// The SLAM-ER page's report to the simulation (the F/A-18E with the modern avionics).
@@ -332,6 +332,8 @@ pub enum MfdCmd {
     ZoomOut,
     ToggleOrient,
     Flir,
+    /// Aircraft-specific controls for the realistic F-117.
+    F117(crate::f117::Command),
     Cam(CamDir),
     Ils,
     /// Modern avionics: a format on an MFD (swapping with the other MFD if it shows it).
@@ -580,6 +582,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ZoomOut => Action::MapZoomOut,
         MfdCmd::ToggleOrient => Action::MapOrientation,
         MfdCmd::Flir => Action::Flir,
+        MfdCmd::F117(c) => c.action(),
         MfdCmd::Ils => Action::Ils,
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => f.action(),
         MfdCmd::Menu(_) | MfdCmd::Prog(_) | MfdCmd::Declutter => Action::Maps,
@@ -903,7 +906,7 @@ impl Default for MissionClock {
     }
 }
 
-fn reset_mfd(
+pub(crate) fn reset_mfd(
     mut state: ResMut<MfdState>,
     mut raster: ResMut<MapRaster>,
     settings: Res<crate::settings::Settings>,
@@ -934,6 +937,7 @@ fn reset_mfd(
     if settings.aircraft.strike_systems() {
         av.tornado_start();
     }
+    crate::f117::configure(&mut av, crate::f117::active(&settings));
     if settings.aircraft == crate::aircraft::AircraftKind::F15E {
         av.f15e_start();
     }
@@ -957,7 +961,7 @@ fn reset_mfd(
 const HARM_PAGE_WEAPONS: [i32; 2] = [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON];
 
 #[allow(clippy::too_many_arguments)]
-fn mfd_keys(
+pub(crate) fn mfd_keys(
     mut actions: MessageReader<ActionEvent>,
     mut commands: MessageReader<MfdCommand>,
     mut state: ResMut<MfdState>,
@@ -1017,6 +1021,8 @@ fn mfd_keys(
     }
     if state.av.aircraft != settings.aircraft {
         state.av.aircraft = settings.aircraft;
+        // Retire the F-117's dedicated sensor before the new aircraft installs its pages.
+        crate::f117::configure(&mut state.av, false);
         if settings.aircraft.seahawk() {
             state.av.seahawk_start();
         }
@@ -1037,6 +1043,8 @@ fn mfd_keys(
     if state.av.mfds != mfds {
         state.av.set_mfds(mfds);
     }
+    crate::f117::configure(&mut state.av, crate::f117::active(&settings));
+    crate::f117::pages::sync_stores(&mut state.av, &stores);
     let bare = settings.cockpit().0.bare_scopes();
     if state.av.bare != bare {
         state.av.bare = bare;

@@ -74,7 +74,7 @@ fn wide_projection(z: u8) -> PerspectiveProjection {
 
 /// Projection for zoom step z: f = 256 times its magnification in pixels, vertical 0.75 f,
 /// 77x60 viewport.
-fn projection(z: u8) -> PerspectiveProjection {
+pub(crate) fn projection(z: u8) -> PerspectiveProjection {
     let f = 256.0 * crate::mfd::cam_magnification(z);
     let half_h = 30.0 / (0.75 * f);
     let half_w = 38.5 / f;
@@ -249,6 +249,19 @@ pub(crate) fn update_camera(
         *info = TrackCam { live: true, zoom: zoom + 1, ..default() };
         aim(&mut tf, &mut pos, &mut proj, dir, None, eye, zoom, false);
         return unsite(&mut sites);
+    }
+    if let Some(irads) = &mfd.av.f117 {
+        crate::f117::camera::aim(
+            irads,
+            a.orientation,
+            apos.0,
+            mfd.cam_zoom,
+            &mut tf,
+            &mut pos,
+            &mut proj,
+            &mut info,
+        );
+        return stream_footprint(&mut sites, irads.los_ground, pos.0, tf.rotation, &proj);
     }
     // The camera looks from the mast-mounted sight above the rotor where there is one.
     let eye = apos.0 + (a.orientation * settings.aircraft.spec().pod_origin()).as_dvec3();

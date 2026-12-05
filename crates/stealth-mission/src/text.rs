@@ -432,7 +432,7 @@ impl TextCtx<'_> {
     /// Orders MFD page.
     pub fn orders(&self) -> Orders {
         const VERBS: [&str; 8] = [
-            "Recon photos of",
+            "Collect intelligence on",
             "Strike the",
             "Supply drop near",
             "Land and load at",

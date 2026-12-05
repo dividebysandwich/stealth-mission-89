@@ -310,7 +310,7 @@ const RUNWAY_Y: f32 = 0.34;
 const F117_LIFT: f32 = 1.25 + RUNWAY_Y;
 /// A point of the F-117A's builder (tools/models/f117.py: metres, x right, s aft of the nose, z
 /// above the underside) in the aircraft frame.
-const fn f117_point(x: f32, s: f32, z: f32) -> Vec3 {
+pub(crate) const fn f117_point(x: f32, s: f32, z: f32) -> Vec3 {
     const K: f32 = 16.384;
     model_point(F117_LIFT, x * K, z * K, -(10.6 - s) * K)
 }

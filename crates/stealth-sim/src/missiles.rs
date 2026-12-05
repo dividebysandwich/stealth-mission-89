@@ -472,7 +472,10 @@ impl Sim {
             if spec == 28 && gl >= 0 && (gl as usize) < self.objects.len() {
                 let o = self.obj(gl);
                 // The laser spot needs the designator's line of sight too.
-                if self.player_sees(o.x, o.y, 0) && self.acquire(s, o.x, o.y, 0, 28) {
+                if self.f117_laser_allows_guidance()
+                    && self.player_sees(o.x, o.y, 0)
+                    && self.acquire(s, o.x, o.y, 0, 28)
+                {
                     aim = self.acq_aim;
                     best = self.acq_range;
                     hit = gl;
@@ -805,6 +808,9 @@ impl Sim {
     /// `dt` s toward the laser spot on the ground lock while the designator sees it: across
     /// its path, for where it would land, with its fins' limited pull.
     fn steer_lgb(&self, p: &[f64; 3], v: &mut [f64; 3], dt: f64) {
+        if !self.f117_laser_allows_guidance() {
+            return;
+        }
         let gl = self.pl.gnd_lock;
         if gl < 0 || gl as usize >= self.objects.len() {
             return;

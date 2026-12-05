@@ -788,11 +788,17 @@ impl<'a> Spawner<'a> {
                 };
                 ec.insert((TrackCamScreen(side), Visibility::Hidden));
                 still = false;
-                displays::trackcam_material(
+                let material = displays::trackcam_material(
                     self.materials,
                     self.tc_image,
                     self.layout.style.mono_pod(),
-                )
+                );
+                crate::f117::camera::tint(
+                    self.layout.style,
+                    side,
+                    &mut self.materials.get_mut(&material).unwrap().base,
+                );
+                material
             }
             "hud_glass" => {
                 let (tex, m) = displays::hud_material(

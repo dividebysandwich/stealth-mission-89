@@ -349,6 +349,7 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::ZoomOut | MfdCmd::MapZoom(..=0) => "tip-cmd-map-zoom-out",
         MfdCmd::ToggleOrient => "tip-cmd-orientation",
         MfdCmd::Flir => "tip-cmd-flir",
+        MfdCmd::F117(command) => return command.tooltip(),
         MfdCmd::Cam(CamDir::Ahead) => "tip-cmd-cam-ahead",
         MfdCmd::Cam(CamDir::Right) => "tip-cmd-cam-right",
         MfdCmd::Cam(CamDir::Rear) => "tip-cmd-cam-rear",
@@ -359,6 +360,7 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::Prog(_) => "tip-cmd-mpd-prog",
         MfdCmd::Declutter => "tip-cmd-declutter",
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => match f {
+            Format::F117(page) => page.tooltip(),
             Format::Hsd => "tip-cmd-hsd",
             Format::Harm => "tip-cmd-harm",
             Format::Tgp => "tip-cmd-tgp",

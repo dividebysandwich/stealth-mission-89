@@ -29,6 +29,7 @@ pub mod gunship;
 mod hitbox;
 mod hitbox_table;
 pub use stealth_mission::hills;
+pub mod f117;
 pub mod jamming;
 pub mod jp233;
 pub mod lights;
@@ -45,6 +46,8 @@ pub mod rockets;
 pub mod score;
 pub mod sead;
 pub mod sfw;
+// Public aliases preserve callers and recording/protocol compatibility.
+pub use f117::sigint;
 pub mod slam;
 pub mod standoff;
 pub mod station;
@@ -652,6 +655,7 @@ impl Sim {
                 cue_timers: [0; 2],
                 photo_timer: 0,
                 photo_frames: 0,
+                sigint: sigint::Collector::default(),
                 deadline_done: [false; 2],
                 time_expired_shown: false,
                 target_escaped: false,

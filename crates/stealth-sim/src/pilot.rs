@@ -260,6 +260,8 @@ pub struct Pilot {
     pub(crate) cue_timers: [i32; 2],
     pub(crate) photo_timer: i32,
     pub(crate) photo_frames: i32,
+    #[serde(default, skip_serializing_if = "crate::sigint::Collector::is_default")]
+    pub(crate) sigint: crate::sigint::Collector,
     pub(crate) deadline_done: [bool; 2],
     pub(crate) time_expired_shown: bool,
     pub(crate) target_escaped: bool,
