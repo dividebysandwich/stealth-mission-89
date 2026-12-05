@@ -556,10 +556,9 @@ fn ring_inside(c: &mut Canvas, p: Vec2, r: f32, centre: Vec2, scope: f32, w: f32
 pub fn strip_chart(c: &mut Canvas, h: &ThreatHistory, x: i32, y: i32, w: i32, ht: i32) {
     c.rect(x, y, w, ht, DARK);
     let k = c.scale as i32;
-    let pw = c.pw();
     let (x0, cols) = ((x + 1) * k, (w - 2) * k);
     let (bottom, rows) = ((y + ht - 1) * k - 1, (ht - 2) * k);
-    let mut put = |tx: i32, ty: i32, col: u8| c.px[ty as usize * pw + tx as usize] = col;
+    let mut put = |tx: i32, ty: i32, col: u8| c.set_texel(tx, ty, col);
     let level = |v: f32| (v.clamp(0.0, 1.0) * rows as f32).round() as i32;
     let n = h.samples.len() as i32;
     for (i, &(emv, signal)) in h.samples.iter().enumerate() {

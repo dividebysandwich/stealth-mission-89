@@ -359,7 +359,7 @@ impl Canvas {
 
     /// Sets one texel (texel coordinates), inside the clip rectangle.
     #[inline]
-    fn set_texel(&mut self, x: i32, y: i32, c: u8) {
+    pub(crate) fn set_texel(&mut self, x: i32, y: i32, c: u8) {
         let s = self.scale as i32;
         let [x0, y0, x1, y1] = self.clip;
         if x >= x0 * s && y >= y0 * s && x < (x1 + 1) * s && y < (y1 + 1) * s {

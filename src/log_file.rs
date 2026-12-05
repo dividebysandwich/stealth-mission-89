@@ -17,6 +17,7 @@
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::sync::atomic::AtomicI32;
 use std::sync::{Mutex, OnceLock};
 
@@ -28,6 +29,7 @@ const KEEP: u32 = 4;
 
 /// The open log file's descriptor (-1: none), for the fatal signal handler's last line
 /// (`crash_log`), which may not take locks.
+#[cfg(unix)]
 pub static LOG_FD: AtomicI32 = AtomicI32::new(-1);
 
 static PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -115,6 +117,7 @@ pub fn start(redirect: bool) {
 }
 
 /// Whether the launcher asks for the standard output and error in the log (AppRun).
+#[cfg(not(windows))]
 pub fn asked_to_redirect() -> bool {
     std::env::var_os("SM89_LOG_STDERR").is_some_and(|v| v == "1")
 }
