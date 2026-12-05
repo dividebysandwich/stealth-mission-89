@@ -812,7 +812,7 @@ impl Default for AvionicsState {
             radar_lock: false,
             harm_filter: HarmFilter::All,
             map_way: false,
-            sms_ord: true,
+            sms_ord: false,
             sms_jett: false,
             jett_station: None,
             radar: false,
