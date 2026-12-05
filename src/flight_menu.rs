@@ -73,7 +73,16 @@ impl Plugin for FlightMenuPlugin {
             .add_systems(OnExit(AppState::Flight), close_on_exit)
             .add_systems(
                 Update,
-                (toggle, spawn_screen, type_search, scroll_guide, navigate, dialog_overlay, draw)
+                (
+                    toggle,
+                    spawn_screen,
+                    anchor_screen,
+                    type_search,
+                    scroll_guide,
+                    navigate,
+                    dialog_overlay,
+                    draw,
+                )
                     .chain()
                     .run_if(in_state(AppState::Flight)),
             )
@@ -1069,6 +1078,36 @@ fn spawn_screen(
     });
 }
 
+/// VR outside the cockpit views (the cockpit, and the screen in it, is hidden there): the menu
+/// screen hangs in front of the head instead.
+fn at_head(settings: &Settings, view: &ViewState) -> bool {
+    settings.vr
+        && !matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear)
+}
+
+/// VR: the menu screen goes with the head outside the cockpit views (under the parachute after
+/// an ejection the view stays on the pilot, and MISSION OVER must still be seen and chosen) and
+/// back into the cockpit in them.
+fn anchor_screen(
+    mut commands: Commands,
+    settings: Res<Settings>,
+    view: Res<ViewState>,
+    screens: Query<(Entity, &ChildOf), With<MenuScreen>>,
+    roots: Query<Entity, With<CockpitRoot>>,
+    heads: Query<Entity, With<crate::camera::HeadAnchor>>,
+) {
+    if !settings.vr {
+        return;
+    }
+    let Ok((screen, parent)) = screens.single() else { return };
+    let wanted = if at_head(&settings, &view) { heads.single() } else { roots.single() };
+    if let Ok(wanted) = wanted
+        && parent.parent() != wanted
+    {
+        commands.entity(wanted).add_child(screen);
+    }
+}
+
 /// Canvas pixel of a point in the screen's local frame (None off the screen).
 fn to_canvas(local: Vec3) -> Option<Vec2> {
     let u = local.x / SIZE.x + 0.5;
@@ -1350,9 +1389,10 @@ fn navigate(
     mouse: Res<ButtonInput<MouseButton>>,
     gamepads: Query<&Gamepad, Without<crate::hotas::Joystick>>,
     mut hands: ResMut<Hands>,
-    (windows, mirror): (
+    (windows, mirror, view): (
         Query<&Window, With<bevy::window::PrimaryWindow>>,
         Res<crate::camera::MirrorRay>,
+        Res<ViewState>,
     ),
     cams: Query<(&Camera, &GlobalTransform), With<EyeCamera>>,
     screen: Query<(&GlobalTransform, &Transform), With<MenuScreen>>,
@@ -1398,7 +1438,12 @@ fn navigate(
         select = true;
     }
     let back = pad(GamepadButton::East);
-    for hand in hands.hands.iter().filter(|h| h.active) {
+    // In VR outside the cockpit (under the parachute, observing) the screen hangs in front of
+    // the head (`anchor_screen`): the controllers work there although they fly nothing, and
+    // their fingertips (cockpit frame) touch nothing, the trigger presses.
+    let at_head = at_head(&settings, &view);
+    let usable = |h: &&crate::cockpit3d::Hand| h.active || at_head;
+    for hand in hands.hands.iter().filter(usable) {
         if hand.just_pressed(BUTTON_STICK_UP) {
             step -= 1;
         }
@@ -1433,7 +1478,9 @@ fn navigate(
         // A click off the overlay goes back too.
         let mut pressed = click.then(|| hover.unwrap_or(Spot::List));
         let mut trigger_away = false;
-        if let Ok((_, screen_tf)) = screen.single() {
+        if at_head {
+            trigger_away = hands.hands.iter().any(|h| h.trigger_pulled());
+        } else if let Ok((_, screen_tf)) = screen.single() {
             // Fingertips are in the cockpit frame, the screen's parent.
             let local_from_cockpit = screen_tf.compute_affine().inverse();
             for hand in hands.hands.iter_mut().filter(|h| h.active) {
@@ -1462,7 +1509,7 @@ fn navigate(
         }
         menu.hover = hover;
         let primary = pad(GamepadButton::South)
-            || hands.hands.iter().any(|h| h.active && h.just_pressed(BUTTON_PRIMARY));
+            || hands.hands.iter().any(|h| usable(&h) && h.just_pressed(BUTTON_PRIMARY));
         match pressed {
             Some(Spot::Clear) => clear_search(&mut menu),
             Some(Spot::Field) => {
@@ -1515,7 +1562,7 @@ fn navigate(
         }
         // Fingertips are in the cockpit frame, the screen's parent.
         let local_from_cockpit = screen_tf.compute_affine().inverse();
-        for hand in hands.hands.iter_mut().filter(|h| h.active) {
+        for hand in hands.hands.iter_mut().filter(|h| h.active && !at_head) {
             let l = local_from_cockpit.transform_point3(hand.finger);
             let hit = (l.z < TOUCH_FRONT && l.z > -TOUCH_BEHIND)
                 .then(|| to_canvas(l))
@@ -1538,6 +1585,9 @@ fn navigate(
                 }
             }
         }
+    }
+    if at_head && hands.hands.iter().any(|h| h.trigger_pulled()) {
+        select = true;
     }
 
     let (index, press) = match clicked {
