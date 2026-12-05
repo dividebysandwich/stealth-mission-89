@@ -56,7 +56,8 @@ impl Plugin for HmdPlugin {
             .add_systems(OnExit(AppState::Flight), (despawn, |mut b: ResMut<Boarded>| b.0 = None))
             .add_systems(
                 PostUpdate,
-                draw.after(bevy::transform::TransformSystems::Propagate)
+                (draw, crate::hmd_cues::cues)
+                    .after(bevy::transform::TransformSystems::Propagate)
                     .before(CanvasUpload)
                     .run_if(in_state(AppState::Flight)),
             );
@@ -69,9 +70,9 @@ const WIDTH: usize = 880;
 const HEIGHT: usize = 640;
 const CX: f32 = WIDTH as f32 / 2.0;
 const CY: f32 = HEIGHT as f32 / 2.0;
-const SCALE: f32 = 1200.0;
+pub(crate) const SCALE: f32 = 1200.0;
 /// The visor quad's distance in front of the eye (m); its size covers the canvas.
-const DISTANCE: f32 = 0.6;
+pub(crate) const DISTANCE: f32 = 0.6;
 /// Symbols stay this many pixels inside the canvas edge.
 const MARGIN: f32 = 30.0;
 /// The speed and altitude boxes' inner edges from the centre (pixels, about 15 degrees).
@@ -81,10 +82,10 @@ const OFF_VISOR: f32 = 250.0;
 /// How far the boxes follow the sight sideways and stay on the visor (pixels).
 const READOUT_SLACK: f32 = 80.0;
 /// Ink (any colour but the transparent 0) and pen widths.
-const INK: u8 = 15;
-const PEN: f32 = 2.4;
+pub(crate) const INK: u8 = 15;
+pub(crate) const PEN: f32 = 2.4;
 const THIN: f32 = 1.8;
-const TEXT: f32 = 15.0;
+pub(crate) const TEXT: f32 = 15.0;
 
 #[derive(Component)]
 struct Visor;
@@ -92,7 +93,10 @@ struct Visor;
 /// When the helmet display shows (`Settings::hmd_mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum HmdMode {
+    /// On, with the targets' cues wherever they are in view (the F-35's helmet,
+    /// `crate::hmd_cues`; the other helmets show it as `On`).
     #[default]
+    Cues,
     On,
     /// Blanked while the head looks through the HUD glass.
     Auto,
@@ -100,10 +104,13 @@ pub enum HmdMode {
 }
 
 impl HmdMode {
-    fn next(self) -> Self {
+    /// The mode after this one on helmet `hmd` (CUES only on the F-35's).
+    fn next(self, hmd: Hmd) -> Self {
         match self {
+            HmdMode::Cues => HmdMode::On,
             HmdMode::On => HmdMode::Auto,
             HmdMode::Auto => HmdMode::Off,
+            HmdMode::Off if hmd == Hmd::Hmds => HmdMode::Cues,
             HmdMode::Off => HmdMode::On,
         }
     }
@@ -111,6 +118,7 @@ impl HmdMode {
     /// Its name on the HUD's message line and lit on the cockpit's cap (not off).
     pub fn name(self) -> &'static str {
         match self {
+            HmdMode::Cues => "CUES",
             HmdMode::On => "ON",
             HmdMode::Auto => "AUTO",
             HmdMode::Off => "OFF",
@@ -135,13 +143,13 @@ fn switch_mode(
     if boarded.0 != Some(settings.aircraft) {
         boarded.0 = Some(settings.aircraft);
         if hmd == Hmd::Hmds && settings.hmd_mode == HmdMode::Off {
-            settings.hmd_mode = HmdMode::On;
+            settings.hmd_mode = HmdMode::Cues;
         }
     }
     let mut changed = false;
     for ActionEvent(a) in actions.read() {
         if *a == Action::HmdMode && hmd != Hmd::None {
-            settings.hmd_mode = settings.hmd_mode.next();
+            settings.hmd_mode = settings.hmd_mode.next(hmd);
             let name = if hmd == Hmd::Hmcs { "HMCS" } else { "HMD" };
             msg.show(format!("{name} {}", settings.hmd_mode.name()));
             changed = true;
@@ -153,16 +161,16 @@ fn switch_mode(
 }
 
 /// The eye camera: whether it is a camera itself (else the VR tracking root) and its children.
-type Eyes<'w, 's> =
+pub(crate) type Eyes<'w, 's> =
     Query<'w, 's, (Entity, Has<Camera3d>, Option<&'static Children>), With<EyeCamera>>;
 
 /// What turns with the head in VR: the headset cameras, or glvr's head.
-type Heads<'w, 's> = Query<'w, 's, (), Or<(With<Camera3d>, With<XrHead>)>>;
+pub(crate) type Heads<'w, 's> = Query<'w, 's, (), Or<(With<Camera3d>, With<XrHead>)>>;
 
 /// The entity turning with the head: in VR (where the eye camera is the tracking root) its
 /// head (`XrHead`, `--gl-vr`, whose root is a camera itself) or first headset camera, else the
 /// eye camera.
-fn head_camera(eyes: &Eyes, heads: &Heads) -> Option<Entity> {
+pub(crate) fn head_camera(eyes: &Eyes, heads: &Heads) -> Option<Entity> {
     let (e, camera, children) = eyes.iter().next()?;
     let head = children.and_then(|c| c.iter().find(|&c| heads.contains(c)));
     head.or(camera.then_some(e))
@@ -701,7 +709,7 @@ fn horizon(c: &mut Canvas, to_head: Quat) {
     }
 }
 
-fn diamond(c: &mut Canvas, p: Vec2, r: f32, w: f32) {
+pub(crate) fn diamond(c: &mut Canvas, p: Vec2, r: f32, w: f32) {
     c.polyline(
         &[
             p + Vec2::new(0.0, -r),
@@ -793,10 +801,14 @@ mod tests {
     #[test]
     fn mode_cycles() {
         let m = HmdMode::default();
+        let f35 = |m: HmdMode| m.next(Hmd::Hmds);
         assert_eq!(
-            [m, m.next(), m.next().next(), m.next().next().next()],
-            [HmdMode::On, HmdMode::Auto, HmdMode::Off, HmdMode::On]
+            [m, f35(m), f35(f35(m)), f35(f35(f35(m))), f35(f35(f35(f35(m))))],
+            [HmdMode::Cues, HmdMode::On, HmdMode::Auto, HmdMode::Off, HmdMode::Cues]
         );
+        // The other helmets skip CUES.
+        assert_eq!(HmdMode::Off.next(Hmd::Hmcs), HmdMode::On);
+        assert_eq!(HmdMode::Cues.next(Hmd::Hmcs), HmdMode::On);
     }
 
     fn ink(c: &Canvas, x0: usize, x1: usize, y0: usize, y1: usize) -> usize {

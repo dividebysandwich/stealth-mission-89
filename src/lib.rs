@@ -69,6 +69,7 @@ mod gunner;
 mod headtrack;
 mod help;
 mod hmd;
+mod hmd_cues;
 mod hotas;
 #[cfg(target_os = "linux")]
 mod hotas_evdev;
