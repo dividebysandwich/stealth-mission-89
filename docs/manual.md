@@ -2269,8 +2269,12 @@ off with each press), F7 the waypoint table.
 
 **F-117A infrared sensors (realistic variant).** With modern avionics the middle MFD is reserved for **FLIR**
 (below the windshield) and **DLIR** (the underside sensor). Both always show infrared.
-The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP, SMS and RCS,
-with the other formats available through their format menus. Stores, orders and waypoint
+The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP, SMS and WPN,
+with the other formats, including RCS and ORD, available through their format menus. **SMS**
+(F5) keeps store selection and the existing release settings; its **WPN** button opens the
+selected weapon's page. **WPN** shows the SIGINT receiver when the pod is selected in GND mode,
+or the existing HARM emitter display and controls when HARM is selected. Other stores have no
+WPN functions yet. **ORD** (F10) is a separate mission-orders page. Stores, orders and waypoint
 shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
 
 The green-tinted centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
@@ -2884,12 +2888,13 @@ long as the pod stays on it. Cheap enough to fire one pair per vehicle.
 ## 6.8 Camera, fuel tank and cargo
 
 **SIGINT POD (F-117A).** A fictional bay-mounted intelligence collection package, using
-DLIR to identify and track the recon target. Select the pod and press **Enter** to toggle it
-on or off, then open the bay and lock the assigned target in DLIR. The center MFD shows
-collection progress and why collection is paused while the pod is selected. A running signal
-trace in the upper-right corner grows with received strength: peaks cross the dashed **THR**
-line when in collection range. Blocked tracking shows only low noise; the pod off shows a flat
-line. Selecting another store hides the SIGINT overlay without turning off collection.
+DLIR to identify and track the recon target. In GND mode, select the pod and open **WPN** on a
+side MFD. Press **Enter** or the page's **PWR** button to toggle it on or off, then open the bay
+and lock the assigned target in DLIR. WPN shows collection progress and why collection is
+paused; the center MFD keeps the sensor picture. A running signal trace grows with received
+strength: peaks cross the dashed **THR** line when in collection range. Blocked tracking shows
+only low noise; the pod off shows a flat line. SIGINT symbology appears only in GND mode with
+the pod selected. Changing pages or selecting another store does not turn off collection.
 The pod needs an unmasked target track;
 AREA, SRCH, MEM and FLIR do not collect. Clouds/weather, loss of track, closed bay doors and
 exceeding the slant-range limit pause collection. Progress is kept separately for each

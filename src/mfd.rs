@@ -1044,6 +1044,7 @@ pub(crate) fn mfd_keys(
         state.av.set_mfds(mfds);
     }
     crate::f117::configure(&mut state.av, crate::f117::active(&settings));
+    crate::f117::pages::sync_stores(&mut state.av, &stores);
     let bare = settings.cockpit().0.bare_scopes();
     if state.av.bare != bare {
         state.av.bare = bare;

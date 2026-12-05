@@ -31,6 +31,7 @@ pub enum Mode {
 #[derive(Debug, Clone, Default)]
 pub struct IradsState {
     pub mode: Mode,
+    pub(super) pages: super::pages::State,
     /// Selected physical aperture.
     pub sensor: crate::f117::aperture::Sensor,
     pub sensor_status: crate::f117::aperture::Status,
@@ -141,6 +142,7 @@ pub(super) fn irads_preset(tgp: &mut IradsState, preset: crate::f117::aperture::
         sensor: tgp.sensor,
         sensor_slew: tgp.sensor_slew,
         before_ils: tgp.before_ils,
+        pages: tgp.pages,
         mode: match preset {
             Preset::Snowplow => Mode::Snowplow,
             Preset::Horizon => Mode::Horizon,

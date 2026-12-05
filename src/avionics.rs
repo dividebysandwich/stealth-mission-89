@@ -77,6 +77,8 @@ impl Plugin for AvionicsPlugin {
 pub enum Format {
     #[default]
     Hsd,
+    /// Pages owned by the realistic F-117's display suite.
+    F117(crate::f117::pages::Page),
     Harm,
     Tgp,
     Map,
@@ -218,6 +220,7 @@ pub fn formats(side: MfdSide, radar: bool, cargo: bool) -> [Format; 5] {
 impl Format {
     pub fn label(self) -> &'static str {
         match self {
+            Format::F117(page) => page.label(),
             Format::Hsd => "HSD",
             Format::Harm => "HARM",
             Format::Tgp => "TGP",
@@ -274,6 +277,7 @@ impl Format {
     /// The key that brings the format up (script `press=` lookups).
     pub fn action(self) -> Action {
         match self {
+            Format::F117(page) => page.action(),
             Format::Hsd
             | Format::Harm
             | Format::Map
@@ -1021,7 +1025,10 @@ impl AvionicsState {
     /// The formats the format menu offers: all of them, the radar's with the radar only, the
     /// RCS page on the stealth types only, the weapons' pages with those weapons loaded.
     pub fn available(&self) -> impl Iterator<Item = Format> + '_ {
-        ALL_FORMATS.into_iter().filter(|&f| self.offered(f) && crate::f117::assignable(self, f))
+        ALL_FORMATS
+            .into_iter()
+            .chain(crate::f117::pages::available(self))
+            .filter(|&f| self.offered(f) && crate::f117::assignable(self, f))
     }
 
     /// The aircraft has format `f` and it applies to the stores loaded: the HARM display with
@@ -1049,7 +1056,7 @@ impl AvionicsState {
 
     /// The aircraft has format `f`.
     pub fn has(&self, f: Format) -> bool {
-        (!f.radar() || self.radar)
+        crate::f117::pages::has(self, f) && (!f.radar() || self.radar)
             && (f != Format::Rcs || self.rcs)
             && (f != Format::Cgo || self.cargo)
             && (f != Format::Mad || self.aircraft.seahawk())
@@ -1376,7 +1383,9 @@ impl AvionicsState {
     /// Formats that can be the SOI: those with a cursor or a pod, and the MAP while it shows
     /// the waypoint table (the slew keys then move the waypoint being edited).
     pub fn soi_capable(&self, f: Format) -> bool {
-        f.soi_capable() || f == Format::Map && self.map_way
+        crate::f117::pages::soi_capable(self, f)
+            || f.soi_capable()
+            || f == Format::Map && self.map_way
     }
 
     /// Puts a format on an MFD (closing its format menu); the MFD showing the new one gets this
@@ -1698,6 +1707,9 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         let label = if av.f35() { g.f35_label() } else { g.label() };
         return Some((label, Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
     }
+    if let Some(button) = crate::f117::pages::osb(side, slot, s) {
+        return button;
+    }
     page_osb(side, f, slot, s)
 }
 
@@ -1910,6 +1922,7 @@ fn draw_page(
         return;
     }
     match f {
+        _ if crate::f117::pages::draw(p, c, f, soi, fonts) => {}
         _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
         _ if av.f35() && crate::f35::pages::draw(p, side, f, c, ac, fonts) => {}
         Format::Tgp if av.irads() => crate::f117::display::draw(p, c),
@@ -3569,7 +3582,7 @@ fn threat_ring(c: &mut Canvas, centre: Vec2, r: f32, doppler: bool, colour: u8) 
 }
 
 /// HARM display: the radars painting the aircraft (filtered), placed by danger like the RWR.
-fn draw_harm(p: &MfdParams, c: &mut Canvas, soi: bool) {
+pub(crate) fn draw_harm(p: &MfdParams, c: &mut Canvas, soi: bool) {
     c.clear(BLACK);
     let av = &p.state.av;
     let (centre, r) = harm_scope();
@@ -4322,7 +4335,7 @@ const PICK_RADIUS: f32 = 14.0;
 /// switching the HUD to the matching mode. The radar formats lock when the button is let go,
 /// and let go of a lock pressed again on it.
 #[allow(clippy::too_many_arguments)]
-fn slew_and_lock(
+pub(crate) fn slew_and_lock(
     time: Res<Time>,
     controls: Res<FlightControls>,
     mut actions: MessageReader<ActionEvent>,
@@ -4360,6 +4373,7 @@ fn slew_and_lock(
     let f = state
         .av
         .soi_format()
+        .map(|f| crate::f117::pages::cursor_format(&state.av, f))
         .filter(|f| matches!(f, Format::Hsd | Format::Harm | Format::Gm | Format::Fcr));
     let av = &mut state.av;
     // The antenna elevation knob (keys, buttons, an axis), whatever format is up.

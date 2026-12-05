@@ -360,6 +360,7 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::Prog(_) => "tip-cmd-mpd-prog",
         MfdCmd::Declutter => "tip-cmd-declutter",
         MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => match f {
+            Format::F117(page) => page.tooltip(),
             Format::Hsd => "tip-cmd-hsd",
             Format::Harm => "tip-cmd-harm",
             Format::Tgp => "tip-cmd-tgp",

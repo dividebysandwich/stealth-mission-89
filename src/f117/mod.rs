@@ -8,6 +8,7 @@ use bevy::prelude::*;
 pub(crate) mod aperture;
 pub(crate) mod camera;
 pub(crate) mod display;
+pub(crate) mod pages;
 mod sensor;
 use aperture::{Preset, Sensor};
 pub use sensor::IradsState;
@@ -54,21 +55,14 @@ pub fn configure(av: &mut AvionicsState, enabled: bool) {
 }
 
 pub fn formats(av: &AvionicsState, row: Option<[Format; 5]>) -> Option<[Format; 5]> {
-    av.f117.as_ref().map(|_| {
-        row.filter(|r| !r.contains(&Format::Tgp)).unwrap_or([
-            Format::Hsd,
-            Format::Hsi,
-            Format::Map,
-            Format::Sms,
-            Format::Rcs,
-        ])
-    })
+    av.f117.as_ref().map(|_| pages::row(row))
 }
 pub fn assignable(av: &AvionicsState, f: Format) -> bool {
     !av.irads() || f != Format::Tgp
 }
 pub fn reserved(av: &AvionicsState, side: MfdSide, f: Format) -> bool {
-    av.irads() && (side == MfdSide::Right || f == Format::Tgp)
+    (matches!(f, Format::F117(_)) && !av.irads())
+        || (av.irads() && (side == MfdSide::Right || matches!(f, Format::Tgp | Format::Harm)))
 }
 pub fn sensor_page(av: &AvionicsState, side: MfdSide) -> bool {
     av.irads() && side == MfdSide::Right
@@ -92,6 +86,9 @@ pub enum Command {
 
 /// Returns true when the aircraft handled this command.
 pub fn apply(state: &mut MfdState, cmd: MfdCmd) -> bool {
+    if state.av.irads() && pages::apply(state, cmd) {
+        return true;
+    }
     let av = &mut state.av;
     let Some(ir) = &mut av.f117 else {
         return matches!(cmd, MfdCmd::F117(_));
@@ -128,7 +125,8 @@ pub fn apply(state: &mut MfdState, cmd: MfdCmd) -> bool {
         }
         MfdCmd::TgpCz => ir.cz = true,
         MfdCmd::Row(MfdSide::Right, _) => {}
-        MfdCmd::Assign(side, f) if side == MfdSide::Right || f == Format::Tgp => {}
+        MfdCmd::Assign(side, f)
+            if side == MfdSide::Right || matches!(f, Format::Tgp | Format::Harm) => {}
         MfdCmd::Ils => {
             state.ils = !state.ils;
             let side = if av.mfds >= 3 { MfdSide::Third } else { MfdSide::Left };
