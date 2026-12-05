@@ -9,7 +9,7 @@
 //!   declutter) and the master mode buttons (A/A, A/G, NAV; INST the ILS) at its foot.
 //! - The upper part (y < 94), its top under the glare shield's hood: the two green MPDs
 //!   either side of the UFC (150 mm screens), EMIS LMT and MASTER CAUTION over the left one;
-//!   outboard (|x| > 312) the fire panel (the discharge switch, the AMAD's and the engines'
+//!   outboard (|x| > 328) the fire panel (the discharge switch, the AMAD's and the engines'
 //!   FIRE PUSH lights, BURN THRU) on the left, LASER ARMED and the hydraulic pressure
 //!   indicators (UTIL, PC1, PC2) on the right.
 //! - The lower part (y >= 94): the colour MPCD in the middle under the UFC; left of it the
@@ -84,6 +84,11 @@ pub fn ufc_height(w: f32) -> f32 {
     w * UFC_CANVAS.1 as f32 / UFC_CANVAS.0 as f32
 }
 
+/// The MPDs' middles off the centre line: their inner bezel buttons clear of the UFC's box,
+/// which stands out of the panel between them and hides what lies close beside it from the
+/// eye.
+const MPD_X: f32 = 225.0;
+
 /// The F-15E pilot's MPDs' and MPCD's bezel buttons: five a side, 0.15 of the screen apart,
 /// close round it (`PanelLayout::osbs`).
 pub(super) fn f15e_osbs(s: PxRect) -> Vec<(u8, PxRect)> {
@@ -142,47 +147,47 @@ impl PanelLayout {
         // Over the left MPD: EMIS LMT (lit by the UFC's key) and MASTER CAUTION.
         put(
             Elem::Label("EMIS\nLMT", CAUTION.0, CAUTION.1),
-            rect(-236.0, -124.0, 30.0, 20.0),
+            rect(-256.0, -124.0, 30.0, 20.0),
             None,
             false,
         );
         put(
             Elem::Lamp(Mw, Some("MASTER\nCAUTION")),
-            rect(-198.0, -124.0, 34.0, 20.0),
+            rect(-218.0, -124.0, 34.0, 20.0),
             Some(E::Action(Action::MasterCaution)),
             false,
         );
         // The fire panel on the left wing: the extinguisher's DISCHARGE / TEST switch on its
         // striped plate, the AMAD's FIRE PUSH light, the engines' under L ENGINE R (lit with
         // an engine fire), their afterburners' BURN THRU lights.
-        put(legend("DISCHARGE"), rect(-372.0, -84.0, 52.0, 7.0), None, false);
-        put(Elem::Hazard, rect(-372.0, -75.0, 52.0, 24.0), None, false);
-        put(legend("AMAD"), rect(-356.0, -47.0, 20.0, 6.0), None, false);
+        put(legend("DISCHARGE"), rect(-371.0, -76.0, 42.0, 7.0), None, false);
+        put(Elem::Hazard, rect(-371.0, -67.0, 42.0, 24.0), None, false);
+        put(legend("AMAD"), rect(-360.0, -39.0, 20.0, 6.0), None, false);
         put(
             Elem::Label("FIRE\nPUSH", WARN.0, WARN.1),
-            rect(-357.0, -39.0, 22.0, 16.0),
+            rect(-361.0, -31.0, 22.0, 16.0),
             None,
             false,
         );
-        put(legend("L  ENGINE  R"), rect(-372.0, -19.0, 52.0, 6.0), None, false);
-        for x in [-371.0, -345.0] {
-            put(Elem::Lamp(Fire, Some("FIRE\nPUSH")), rect(x, -11.0, 22.0, 16.0), None, false);
-            put(Elem::Label("BURN\nTHRU", WARN.0, WARN.1), rect(x, 9.0, 22.0, 10.0), None, false);
+        put(legend("L  ENGINE  R"), rect(-371.0, -11.0, 42.0, 6.0), None, false);
+        for x in [-371.0, -349.0] {
+            put(Elem::Lamp(Fire, Some("FIRE\nPUSH")), rect(x, -3.0, 20.0, 16.0), None, false);
+            put(Elem::Label("BURN\nTHRU", WARN.0, WARN.1), rect(x, 17.0, 20.0, 10.0), None, false);
         }
         // The right wing: LASER ARMED, the hydraulic pressure indicators (UTIL over PC1 and
         // PC2).
         put(
             Elem::Label("LASER\nARMED", CAUTION.0, CAUTION.1),
-            rect(318.0, -66.0, 24.0, 14.0),
+            rect(332.0, -66.0, 24.0, 14.0),
             None,
             false,
         );
-        put(legend("UTIL"), rect(328.0, -42.0, 20.0, 6.0), None, false);
-        put(Elem::Dial(Dial::Hydraulic(0)), rect(323.0, -34.0, 30.0, 30.0), None, true);
+        put(legend("UTIL"), rect(342.0, -42.0, 20.0, 6.0), None, false);
+        put(Elem::Dial(Dial::Hydraulic(0)), rect(337.0, -34.0, 30.0, 30.0), None, true);
         for (k, label) in ["PC1", "PC2"].into_iter().enumerate() {
-            let x = 316.0 + 30.0 * k as f32;
-            put(legend(label), rect(x + 3.0, 0.0, 20.0, 6.0), None, false);
-            put(Elem::Dial(Dial::Hydraulic(1 + k as u8)), rect(x, 8.0, 26.0, 26.0), None, true);
+            let x = 331.0 + 26.0 * k as f32;
+            put(legend(label), rect(x + 2.0, 0.0, 20.0, 6.0), None, false);
+            put(Elem::Dial(Dial::Hydraulic(1 + k as u8)), rect(x, 8.0, 24.0, 24.0), None, true);
         }
         // The lower part, left: the standby instruments (2-inch), airspeed, attitude (the
         // layout's `adi`) and the altimeter over the angle of attack and the vertical velocity
@@ -256,8 +261,8 @@ impl PanelLayout {
             items,
             adi: rect(col(1.0), 111.0, 44.0, 44.0),
             mfds: vec![
-                unit(MfdSide::Left, rect(-205.0 - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
-                unit(MfdSide::Right, rect(205.0 - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
+                unit(MfdSide::Left, rect(-MPD_X - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
+                unit(MfdSide::Right, rect(MPD_X - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
                 unit(MfdSide::Third, rect(-60.0, 116.0, 120.0, 120.0)),
             ],
             rwr: None,

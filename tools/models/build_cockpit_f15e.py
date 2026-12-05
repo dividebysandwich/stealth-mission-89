@@ -984,9 +984,9 @@ plates = [
     (146.0, 104.0, 120.0, 24.0),
     (212.0, 230.0, 86.0, 38.0),
     (300.0, 136.0, 60.0, 96.0),
-    (-376.0, -90.0, 60.0, 114.0),
-    (314.0, -72.0, 64.0, 112.0),
-    (-242.0, -128.0, 82.0, 28.0),
+    (-375.0, -82.0, 48.0, 114.0),
+    (328.0, -72.0, 56.0, 112.0),
+    (-262.0, -128.0, 82.0, 28.0),
     (-346.0, 194.0, 86.0, 38.0),
     (-366.0, 144.0, 64.0, 36.0),
 ]
@@ -1037,7 +1037,7 @@ plane_box("white", "white", (220.0, 238.0, 14.0, 24.0), PLATE, PLATE + 0.016)
 # FUEL QTY's surround, the clock's and cabin altimeter's knobs.
 # The fire panel's discharge switch on its stripes; the hook switch; the emergency landing gear
 # handle (a striped pull handle).
-toggle(-346.0, -63.0, PLATE)
+toggle(-350.0, -55.0, PLATE)
 toggle(-316.0, 158.0, PLATE, up=True)
 u, v = -347.0, 158.0
 mesh_object("black", cylinder_mesh("black", 0.008, 0.010, "black", n=KNOB), point(u, v, PLATE), rotation(u, v))
