@@ -897,10 +897,25 @@ impl CampaignState {
 
     /// After loading a save: the AI flights that were in the air are back on the ground (their
     /// offers go up again `AI_MISSION_WAIT` from now).
-    pub(crate) fn ground_ai_missions(&mut self) {
+    pub(crate) fn ground_ai_missions(&mut self, restored: &[u32]) {
         let now = self.clock;
         let mut back = Vec::new();
         for m in self.ai_missions.iter_mut().filter(|m| m.open()) {
+            // Some of it back in the air: it flies on, with those still waiting to take off;
+            // the others that were up are back on the ground (or, a player's, lost).
+            if m.tags.iter().any(|t| restored.contains(t)) {
+                for k in 0..m.tags.len() {
+                    let waiting = m.due.get(k).copied().flatten().is_some();
+                    if m.alive[k] && !waiting && !restored.contains(&m.tags[k]) {
+                        if m.pooled[k] {
+                            back.push((m.side, m.airframe.helicopter()));
+                        }
+                        m.alive[k] = false;
+                    }
+                    m.controlled[k] = None;
+                }
+                continue;
+            }
             for k in 0..m.tags.len() {
                 if m.alive[k] && m.pooled[k] {
                     back.push((m.side, m.airframe.helicopter()));

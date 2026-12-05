@@ -81,6 +81,15 @@ pub struct Stores {
     pub realistic: bool,
 }
 
+/// What a save keeps of an AI aircraft in the air (`Host::state_to_save`): the simulation's
+/// flight unit and record, and the ground munition it took off with.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct HostAirborne {
+    flight: stealth_sim::campaign::AirborneFlight,
+    #[serde(default)]
+    load: Option<stealth_campaign::Munition>,
+}
+
 pub struct Host {
     pub state: CampaignState,
     /// The campaign's own mission (its world is the theater's), the base of the sorties'.
@@ -284,8 +293,41 @@ impl Host {
             self.count_site_demand(sim);
         }
         sim.record_shells(true);
-        let events = self.state.after_load();
+        // The AI's aircraft the save kept in the air fly on where they were.
+        let mut restored = Vec::new();
+        for saved in self.state.take_airborne() {
+            let Ok(a) = serde_json::from_value::<HostAirborne>(saved.data) else { continue };
+            if a.flight.flight.tag != saved.tag {
+                continue;
+            }
+            sim.restore_flight(&a.flight);
+            sim.set_cas_units(saved.tag, &glue::cas_units(&self.state, saved.tag));
+            if let Some(m) = a.load {
+                self.ground_loads.retain(|l| l.0 != saved.tag);
+                self.ground_loads.push((saved.tag, m));
+            }
+            restored.push(saved.tag);
+        }
+        let events = self.state.after_load_keeping(&restored);
         self.apply(sim, events)
+    }
+
+    /// The campaign as it is to be saved: with the AI's aircraft in the air now (`sim`'s), so
+    /// a load puts them back (`begin`).
+    pub fn state_to_save(&self, sim: &Sim) -> CampaignState {
+        let mut state = self.state.clone();
+        state.airborne = sim
+            .airborne_flights()
+            .into_iter()
+            .filter(|f| self.state.keeps_in_air(f.flight.tag))
+            .filter_map(|flight| {
+                let tag = flight.flight.tag;
+                let load = self.ground_loads.iter().find(|l| l.0 == tag).map(|l| l.1);
+                let data = serde_json::to_value(HostAirborne { flight, load }).ok()?;
+                Some(stealth_campaign::SavedAirborne { tag, data })
+            })
+            .collect();
+        state
     }
 
     /// Patriot batteries at the friendly airfields in the rear that have none yet (batteries

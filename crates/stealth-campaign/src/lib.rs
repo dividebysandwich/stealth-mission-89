@@ -697,14 +697,49 @@ impl CampaignState {
     /// After loading a save: the simulation starts afresh, so whatever was in the air is gone.
     /// Insertions in flight start over, sorties end as aborted.
     pub fn after_load(&mut self) -> Vec<CampaignEvent> {
-        self.ground_everything();
+        self.after_load_keeping(&[])
+    }
+
+    /// The aircraft the save kept in the air (`airborne`, taken) that still fly for the
+    /// campaign (a patrol's, a CAP's, a raid's, an insertion's, the AWACS, an AI mission's),
+    /// for the host to put back in the simulation before `after_load_keeping`.
+    pub fn take_airborne(&mut self) -> Vec<SavedAirborne> {
+        let saved = std::mem::take(&mut self.airborne);
+        saved.into_iter().filter(|a| self.keeps_in_air(a.tag)).collect()
+    }
+
+    /// The aircraft `tag` flies for one of the campaign's flights in the air.
+    pub fn keeps_in_air(&self, tag: u32) -> bool {
+        let up =
+            |tags: &[u32], alive: &[bool]| tags.iter().zip(alive).any(|(&t, &a)| a && t == tag);
+        self.patrols.iter().any(|p| p.0 == tag)
+            || self.caps.iter().any(|c| c.tags.contains(&tag))
+            || self.raids.iter().any(|r| r.state == RaidState::Enroute && up(&r.aircraft, &r.alive))
+            || self
+                .insertions
+                .iter()
+                .any(|i| i.state == InsertionState::Enroute && up(&i.helicopters, &i.alive))
+            || self.awacs.as_ref().is_some_and(|a| a.tag == tag)
+            || self.ai_missions.iter().any(|m| m.open() && up(&m.tags, &m.alive))
+    }
+
+    /// After loading a save (`after_load`), the aircraft `restored` back in the air: theirs
+    /// fly on (the patrols, CAPs, raids, insertions, the AWACS and the AI missions they are
+    /// in); the others of those that were up are back on the ground (or lost) as before.
+    pub fn after_load_keeping(&mut self, restored: &[u32]) -> Vec<CampaignEvent> {
+        let kept = |tags: &[u32]| tags.iter().any(|t| restored.contains(t));
+        self.ground_everything(restored);
         // An older save: the sides as they stand now count as the start.
         if self.start == StartBalance::default() {
             self.start = self.measure_start();
         }
         let lead = self.clock + tuning::INSERTION_LEAD;
         for ins in &mut self.insertions {
-            if ins.state == InsertionState::Enroute {
+            if ins.state == InsertionState::Enroute && kept(&ins.helicopters) {
+                for (t, a) in ins.helicopters.iter().zip(ins.alive.iter_mut()) {
+                    *a &= restored.contains(t);
+                }
+            } else if ins.state == InsertionState::Enroute {
                 ins.state = InsertionState::Pending { launch_at: lead };
                 ins.helicopters.clear();
                 ins.alive.clear();
@@ -714,7 +749,13 @@ impl CampaignState {
         }
         let lead = self.clock + tuning::RAID_LEAD;
         for r in &mut self.raids {
-            if r.state == RaidState::Enroute {
+            if r.state == RaidState::Enroute && kept(&r.aircraft) {
+                // (The ones still waiting for their turn take off as they would have.)
+                for (k, t) in r.aircraft.iter().enumerate() {
+                    let waiting = r.due.get(k).copied().flatten().is_some();
+                    r.alive[k] &= waiting || restored.contains(t);
+                }
+            } else if r.state == RaidState::Enroute {
                 r.state = RaidState::Pending { launch_at: lead };
                 r.aircraft.clear();
                 r.alive.clear();
@@ -723,10 +764,15 @@ impl CampaignState {
                 r.enroute_at = None;
             }
         }
-        self.patrols.clear();
-        self.caps.clear();
-        // The AWACS went down with the simulation: another one goes up soon.
-        self.awacs = None;
+        self.patrols.retain(|p| restored.contains(&p.0));
+        for c in &mut self.caps {
+            c.tags.retain(|t| restored.contains(t));
+        }
+        self.caps.retain(|c| !c.tags.is_empty());
+        // An AWACS that went down with the simulation: another one goes up soon.
+        if self.awacs.as_ref().is_some_and(|a| !restored.contains(&a.tag)) {
+            self.awacs = None;
+        }
         // The batteries' guns are placed again.
         for b in &mut self.batteries {
             b.seen = false;
@@ -762,7 +808,7 @@ impl CampaignState {
         for p in &mut self.plans {
             p.crew.clear();
         }
-        self.ground_ai_missions();
+        self.ground_ai_missions(restored);
         self.ground_missile_strikes();
         self.ground_cargo();
         let players: Vec<PlayerId> =

@@ -467,14 +467,15 @@ impl ActiveCampaign {
         self.ui.open(Some(ops::Pane::Exit));
     }
 
-    /// Saves the campaign (alone or as the listen server).
-    pub fn save(&self) {
+    /// Saves the campaign (alone or as the listen server), with the AI's aircraft in the air
+    /// in `sim` (the campaign's simulation, if it runs) for a load to put back.
+    pub fn save(&self, sim: Option<&stealth_sim::Sim>) {
         if self.quick.is_some() {
             return;
         }
-        if let Some(h) = &self.host
-            && let Err(e) = save::save(&self.name, &h.state)
-        {
+        let Some(h) = &self.host else { return };
+        let state = sim.map(|sim| h.state_to_save(sim));
+        if let Err(e) = save::save(&self.name, state.as_ref().unwrap_or(&h.state)) {
             warn!("saving campaign {}: {e:#}", self.name);
         }
     }
@@ -1251,7 +1252,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.save_timer += dt;
     if c.save_timer > SAVE_EVERY {
         c.save_timer = 0.0;
-        c.save();
+        c.save(Some(&s.combat.sim));
     }
 }
 
@@ -1857,6 +1858,7 @@ fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start:
 fn leave(
     mut commands: Commands,
     c: Option<Res<ActiveCampaign>>,
+    combat: Option<Res<crate::combat::Combat>>,
     mut settings: ResMut<crate::settings::Settings>,
     cams: Query<Entity, With<ops::OpsCamera>>,
     mut view: ResMut<UnitView>,
@@ -1883,7 +1885,12 @@ fn leave(
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
         settings.aircraft = c.kind();
         settings.wingmen = c.wingmen;
-        c.save();
+        // (SAVE & EXIT saved it with the aircraft in the air already.)
+        match combat.as_deref() {
+            Some(combat) => c.save(Some(&combat.sim)),
+            None if !c.exit => c.save(None),
+            None => {}
+        }
         commands.remove_resource::<ActiveCampaign>();
     }
 }

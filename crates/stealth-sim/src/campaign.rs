@@ -167,6 +167,13 @@ pub enum Role {
     Missile,
 }
 
+/// A campaign aircraft as a save keeps it ([`Sim::airborne_flights`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AirborneFlight {
+    pub unit: FlightUnit,
+    pub flight: CampaignFlight,
+}
+
 /// An aircraft the campaign launched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampaignFlight {
@@ -1377,6 +1384,38 @@ impl Sim {
     /// Campaign: AAA unit `k` is friendly.
     pub fn aaa_blue(&self, k: usize) -> bool {
         self.campaign.as_ref().is_some_and(|c| c.aaa_blue.get(k).copied().unwrap_or(false))
+    }
+
+    /// Campaign: the AI's aircraft up now (flying, or rolling to take off), for a save that
+    /// keeps them in the air ([`Self::restore_flight`]); not the missiles, nor the pilots'
+    /// wingmen.
+    pub fn airborne_flights(&self) -> Vec<AirborneFlight> {
+        let Some(c) = self.campaign.as_ref() else { return Vec::new() };
+        self.flights
+            .iter()
+            .zip(&c.flights)
+            .filter_map(|(u, f)| {
+                let f = (*f)?;
+                let live = u.flags & fflags::EXISTS != 0 && u.flags & fflags::DESTROYED == 0;
+                (live && f.role != Role::Missile && f.wing.is_none())
+                    .then_some(AirborneFlight { unit: *u, flight: f })
+            })
+            .collect()
+    }
+
+    /// Campaign: an aircraft of a save back where it was, doing what it did (`airborne_flights`)
+    /// in a free flight unit, which it returns. What it went for (another flight unit, a ground
+    /// unit for CAS) it picks again.
+    pub fn restore_flight(&mut self, a: &AirborneFlight) -> usize {
+        let i = self.campaign_slot();
+        let mut f = a.flight;
+        f.target = None;
+        if f.strike_unit {
+            f.strike = Some(0);
+        }
+        self.flights[i] = a.unit;
+        self.campaign.as_mut().expect("campaign").flights[i] = Some(f);
+        i
     }
 
     /// A free flight unit for a campaign aircraft (reusing finished ones).

@@ -1518,3 +1518,72 @@ fn a_client_tags_the_facility_buildings_as_the_host_does() {
     assert!(facilities(&view) > 0);
     assert_eq!(facilities(&stealth_host::glue::world_view(&sim)), 0);
 }
+
+/// A save keeps the AI's aircraft in the air: loaded, each flies on from where it was, its
+/// flight (patrol, CAP, raid, AI mission) still on, and the side's aircraft on the ground no
+/// more than before.
+#[test]
+fn a_save_keeps_the_aircraft_in_the_air() {
+    use stealth_campaign::Side;
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let airborne = stealth_sim::fflags::AIRBORNE;
+    let mut up = Vec::new();
+    for _ in 0..15 * 60 * 30 {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        up = sim
+            .airborne_flights()
+            .into_iter()
+            .filter(|f| f.unit.flags & airborne != 0 && host.state.keeps_in_air(f.flight.tag))
+            .collect();
+        if up.len() >= 2 {
+            break;
+        }
+    }
+    assert!(up.len() >= 2, "no AI aircraft up in half an hour");
+    let saved = host.state_to_save(&sim);
+    assert!(saved.airborne.len() >= up.len());
+    let fighters = |s: &stealth_campaign::CampaignState| {
+        [Side::Blue, Side::Red].map(|side| s.forces(side).fighters)
+    };
+    let before = fighters(&host.state);
+    let json = serde_json::to_string(&saved).unwrap();
+    let state: stealth_campaign::CampaignState = serde_json::from_str(&json).unwrap();
+    let mut host2 = Host::resume(state, &data, Rules::default()).unwrap();
+    let mut again = host2.new_sim(&sim_data);
+    host2.begin(&mut again);
+    assert!(host2.state.airborne.is_empty(), "the saved aircraft are taken");
+    for f in &up {
+        let tag = f.flight.tag;
+        let back = again
+            .airborne_flights()
+            .into_iter()
+            .find(|g| g.flight.tag == tag)
+            .unwrap_or_else(|| panic!("tag {tag} not back in the air"));
+        assert_eq!((back.unit.wx, back.unit.wy, back.unit.alt), (f.unit.wx, f.unit.wy, f.unit.alt));
+        assert_eq!(back.flight.role, f.flight.role);
+        assert!(host2.state.keeps_in_air(tag), "tag {tag}'s flight ended");
+    }
+    let after = fighters(&host2.state);
+    assert!(after[0] <= before[0] && after[1] <= before[1], "{before:?} -> {after:?}");
+    // They fly on (the campaign's sim takes them on).
+    for _ in 0..15 * 10 {
+        let e = again.step_pilots(&[], 15);
+        let mut e2 = host2.take_sim_events(&mut again);
+        e2.extend(e);
+        host2.tick(&mut again, 1.0 / 15.0, &e2);
+    }
+    let moved = up.iter().any(|f| {
+        again.airborne_flights().iter().any(|g| {
+            g.flight.tag == f.flight.tag && (g.unit.wx, g.unit.wy) != (f.unit.wx, f.unit.wy)
+        })
+    });
+    assert!(moved, "the restored aircraft stand still");
+}

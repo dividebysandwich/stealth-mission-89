@@ -343,7 +343,7 @@ pub fn campaign_window(
         }
     }
     if let Some(c) = start {
-        c.save();
+        c.save(None);
         super::start(&mut commands, c, &mut setup, &tables.start_dir);
         w.open = false;
         next.set(AppState::Flight);

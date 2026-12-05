@@ -605,7 +605,7 @@ pub fn ops_ui(
     }
     super::designate::confirm(ctx, c);
     if std::mem::take(&mut c.ui.leave) {
-        c.save();
+        c.save(Some(&combat.sim));
         c.exit = true;
         next.set(AppState::Menu);
     }

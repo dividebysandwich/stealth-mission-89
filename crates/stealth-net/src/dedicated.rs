@@ -335,7 +335,7 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
         save_timer += dt as f32;
         if save_timer >= SAVE_EVERY {
             save_timer = 0.0;
-            if let Err(e) = save::save_to(&cfg.save, &host.state) {
+            if let Err(e) = save::save_to(&cfg.save, &host.state_to_save(&sim)) {
                 con.say(format!("saving: {e:#}"));
             }
         }
@@ -343,7 +343,7 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
     con.close();
     con.say("stopping");
     server.shutdown(stealth_i18n::text!("net-shutting-down"));
-    save::save_to(&cfg.save, &host.state)?;
+    save::save_to(&cfg.save, &host.state_to_save(&sim))?;
     con.say(format!("saved to {}", cfg.save.display()));
     Ok(())
 }

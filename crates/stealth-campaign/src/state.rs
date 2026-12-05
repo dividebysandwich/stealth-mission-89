@@ -1272,6 +1272,10 @@ pub struct CampaignState {
     /// The enemy's AWACS in the air, when the last one went up, and the ones shot down.
     #[serde(default)]
     pub awacs: Option<Awacs>,
+    /// A save's AI aircraft in the air (the simulation's state of each, for the host to put
+    /// back on loading: `take_airborne`, `after_load_keeping`); empty in a running campaign.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub airborne: Vec<SavedAirborne>,
     #[serde(default)]
     pub awacs_at: f64,
     #[serde(default)]
@@ -1824,6 +1828,14 @@ pub struct Awacs {
     pub until: f64,
 }
 
+/// An AI aircraft in the air when the campaign was saved: its tag and what the host keeps of it
+/// (the simulation's flight unit and record, opaque here).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedAirborne {
+    pub tag: u32,
+    pub data: serde_json::Value,
+}
+
 /// What a campaign fighter takes off for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum FighterTask {
@@ -1997,6 +2009,7 @@ impl CampaignState {
             downed: Vec::new(),
             rules: None,
             awacs: None,
+            airborne: Vec::new(),
             awacs_at: 0.0,
             awacs_down: Vec::new(),
             drones_at: 0.0,

@@ -750,7 +750,7 @@ fn multiplayer_window(
                         server.list_on(&master_url());
                     }
                     let c = ActiveCampaign::with_host(name, h, Role::Host);
-                    c.save();
+                    c.save(None);
                     commands.insert_resource(NetLink::Host(Box::new(server)));
                     crate::campaign::start(&mut commands, c, &mut setup, &tables.start_dir);
                     w.open = false;
