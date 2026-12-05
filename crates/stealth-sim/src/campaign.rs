@@ -702,7 +702,7 @@ impl Sim {
         self.pl.bay_pending = false;
         self.pl.bay_close = 0;
         self.pl.door_anim = 0;
-        if external_stores {
+        if self.pl.doors_always_open() {
             self.pl.bay_req = true;
             self.pl.door_anim = 2;
             self.pl.pflags |= pflags::BAY_OPEN;

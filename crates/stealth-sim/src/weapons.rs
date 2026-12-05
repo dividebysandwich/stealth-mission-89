@@ -57,7 +57,7 @@ impl Sim {
         if c.toggle_ecm {
             self.pl.pflags ^= pflags::ECM;
         }
-        if c.toggle_bay && self.pl.damage & dmg::BD == 0 && !self.pl.external_stores {
+        if c.toggle_bay && self.pl.damage & dmg::BD == 0 && !self.pl.doors_always_open() {
             self.pl.bay_req = !self.pl.bay_req;
             // Set by hand, the RAH-66's doors stay as they are.
             self.pl.bay_close = 0;
@@ -708,7 +708,7 @@ impl Sim {
         if abs16(self.pl.p.roll) > 0x3000 && !air {
             return;
         }
-        if self.pl.pflags & pflags::BAY_OPEN == 0 {
+        if self.pl.pflags & pflags::BAY_OPEN == 0 && self.pl.behind_doors(bay) {
             // The RAH-66 opens its doors and fires as they are open.
             if self.pl.comanche {
                 if !self.pl.bay_req {
@@ -967,16 +967,17 @@ impl Sim {
         bay
     }
 
-    /// The aircraft keeps its stores in internal bays (the F-117A): they all drop clear.
-    fn internal_bays(&self) -> bool {
-        !self.pl.external_stores && !self.pl.helicopter
+    /// Station `bay` is in an internal bay (the F-117A's, the F-35C's): its stores drop clear.
+    fn internal_bay(&self, bay: usize) -> bool {
+        !self.pl.helicopter
+            && (!self.pl.external_stores || (self.pl.lightning && self.pl.behind_doors(bay)))
     }
 
     /// Missile `pr` leaving station `bay`: dropped clear first off a pylon (the Maverick, the
     /// Harpoon, the Penguin) or out of the bays (all of them), its motor lighting after.
     pub(crate) fn drop_clear(&self, pr: &mut Projectile, bay: usize) {
         pr.station = Some(bay as u8);
-        let drop = if self.internal_bays() {
+        let drop = if self.internal_bay(bay) {
             BAY_DROP_SECS
         } else if matches!(pr.weapon, 3..=5) {
             DROP_SECS
@@ -1015,7 +1016,8 @@ impl Sim {
 
     /// Missile `pm` under realistic guidance dropping clear: pushed down by the bay's ejectors.
     pub(crate) fn eject(&self, pm: &mut Projectile) {
-        if let Some(f) = pm.flight.as_mut().filter(|_| pm.drop > 0 && self.internal_bays()) {
+        let in_bay = pm.station.is_some_and(|b| self.internal_bay(b as usize));
+        if let Some(f) = pm.flight.as_mut().filter(|_| pm.drop > 0 && in_bay) {
             f.sink = (EJECT_SPEED * ROUND_FINE as f64).round() as i32;
         }
     }

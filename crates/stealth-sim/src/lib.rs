@@ -778,7 +778,7 @@ impl Sim {
         if let Some(d) = sim.opts.prior_damage.clone() {
             sim.apply_damage(&d);
         }
-        if sim.pl.external_stores {
+        if sim.pl.doors_always_open() {
             sim.pl.bay_req = true;
             sim.pl.door_anim = 2;
             sim.pl.pflags |= pflags::BAY_OPEN;

@@ -312,6 +312,24 @@ pub struct Pilot {
     pub(crate) crew_rounds: Vec<bool>,
 }
 
+/// The F-35C's stations in its weapon bays (4, 5, 7 and 8 between the wing pylons' 2, 3, 9 and
+/// 10: `F35C_STATIONS` in the game's loadout.rs).
+const F35_BAY_STATIONS: std::ops::RangeInclusive<usize> = 2..=5;
+
+impl Pilot {
+    /// The stores hang outside and there are no bay doors to work: they stand open. (The
+    /// F-35C's doors still work with its wing pylons loaded.)
+    pub(crate) fn doors_always_open(&self) -> bool {
+        self.external_stores && !self.lightning
+    }
+
+    /// Station `k`'s store goes only with the bay doors open: the F-35C's on its wing pylons
+    /// need none.
+    pub(crate) fn behind_doors(&self, k: usize) -> bool {
+        !(self.lightning && self.external_stores) || F35_BAY_STATIONS.contains(&k)
+    }
+}
+
 /// An event of a step and the pilot it happened to (whose turn it was): private events
 /// ([`SimEvent::is_private`]) are his alone, the others everybody's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -264,6 +264,45 @@ fn external_stores_always_open() {
     assert_eq!(open_emv, closed.emv() + 24);
 }
 
+/// The F-35C with its wing pylons loaded (`external_stores`) still works its bay doors: shut at
+/// the start, opened and shut by the key; a pylon's store goes with them shut, a bay's only
+/// with them open.
+#[test]
+fn f35_bay_doors_work_with_its_pylons_loaded() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { external_stores: true, lightning: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    // A store on the left wing pylon (station 3) and one in the left outer bay (station 4).
+    let mut stations = vec![(-1, 0); 8];
+    (stations[1], stations[2]) = ((9, 1), (9, 1));
+    sim.set_loadout(&stations);
+    let idle = player_at(0x4000, 0x4000, 3000, 0, 300);
+    let press = |sim: &mut Sim, cmd: Commands| {
+        let ev = sim.step(&PlayerState { cmd, ..idle.clone() }, 15);
+        for _ in 0..30 {
+            sim.step(&idle, 15);
+        }
+        ev
+    };
+    sim.step(&idle, 15);
+    assert!(!sim.bay_doors_open(), "shut at the start");
+    sim.select_bay(2);
+    let ev = press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert!(ev.iter().any(|e| is_msg(e, "Bay closed")));
+    assert_eq!(sim.bays().0[2].1, 1, "the bay's store stays with the doors shut");
+    sim.select_bay(1);
+    press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert_eq!(sim.bays().0[1].1, 0, "the pylon's store goes with the doors shut");
+    press(&mut sim, Commands { toggle_bay: true, ..Default::default() });
+    assert!(sim.bay_doors_open());
+    sim.select_bay(2);
+    press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert_eq!(sim.bays().0[2].1, 0, "the bay's store goes with the doors open");
+    press(&mut sim, Commands { toggle_bay: true, ..Default::default() });
+    assert!(!sim.bay_doors_open() && sim.bay_door_anim() == 0, "shut again");
+}
+
 /// A transmitting air-to-ground radar shows in the EMV while airborne, and stops with it.
 #[test]
 fn radar_raises_the_emv() {
