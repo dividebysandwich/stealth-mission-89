@@ -167,7 +167,7 @@ pub(super) fn scan(
                 let q = p + across * o;
                 let h = hill(q);
                 ground = ground.max(h);
-                hull_top(&near, q, step * 0.5).max(h)
+                hull_top(&near, q, step * 0.5, -origin.y as f32).max(h)
             })
             .fold(0.0, f32::max);
         if let Some(s) = &scenery {
@@ -184,7 +184,7 @@ pub(super) fn scan(
             a.radar_ground = Some(top / WU as f32);
         }
         least = (least.0.max(ground - slope * d), least.1.max(top - slope * d));
-        profile.push((d, top - here.y));
+        profile.push((d, top - pos.0.y as f32));
         // On along the curving track (a positive angle turns right, north to east).
         let left = (to_go - turned).max(0.0);
         let turn = (turn_rate * step / speed).clamp(-left, left);
@@ -235,15 +235,16 @@ struct NearHull<'a> {
 }
 
 /// The highest hull top (metres) within `w` of ground point `p` (Bevy x, z), 0 for none. A
-/// hull smaller than the circle counts by its top over its centre.
-fn hull_top(near: &[NearHull], p: Vec2, w: f32) -> f32 {
+/// hull smaller than the circle counts by its top over its centre. `sea_y` is sea level in
+/// render space, so the ray's distance to the top is an absolute altitude.
+fn hull_top(near: &[NearHull], p: Vec2, w: f32, sea_y: f32) -> f32 {
     let mut top = 0.0f32;
     for h in near {
         if p.distance(h.c) > h.r + w {
             continue;
         }
         let q = if h.r < w { h.c } else { p };
-        let o = h.inv.transform_point3(Vec3::new(q.x, 0.0, q.y));
+        let o = h.inv.transform_point3(Vec3::new(q.x, sea_y, q.y));
         if let Some(t) = h.hull.top(o, h.up) {
             top = top.max(t);
         }
@@ -255,6 +256,33 @@ fn hull_top(near: &[NearHull], p: Vec2, w: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::input::FlightControls;
+
+    #[test]
+    fn hull_altitude_is_independent_of_render_origin() {
+        let hull = crate::models::CollisionHull {
+            planes: vec![
+                [1.0, 0.0, 0.0, -10.0],
+                [-1.0, 0.0, 0.0, -10.0],
+                [0.0, 0.0, 1.0, -10.0],
+                [0.0, 0.0, -1.0, -10.0],
+                [0.0, 1.0, 0.0, -60.0],
+                [0.0, -1.0, 0.0, 0.0],
+            ],
+            radius: 65.0,
+            surface: None,
+        };
+        for origin_y in [0.0, 9000.0, 12_000.0] {
+            let inv = Transform::from_xyz(0.0, 300.0 - origin_y, 0.0).compute_affine().inverse();
+            let near = [NearHull {
+                hull: &hull,
+                inv,
+                c: Vec2::ZERO,
+                r: hull.radius,
+                up: inv.transform_vector3(Vec3::Y),
+            }];
+            assert_eq!(hull_top(&near, Vec2::ZERO, 10.0, -origin_y), 360.0);
+        }
+    }
 
     /// A ridge 600 m high 15 km north (2 km wide each side), a 60 m mast at 23 km, flat ground
     /// otherwise (metres north -> metres).

@@ -618,6 +618,7 @@ fn update_globals(
     (g.burst, g.burst_colour) = bursts.globals(origin.origin);
     let theater = theater.as_ref().map_or("", |t| t.id.as_str());
     g.atmos = weather.atmos(&settings, theater, lighting.daylight, lighting.moonlit);
+    g.atmos.w -= origin.origin.y as f32;
     let sh = &weather.shadows;
     (g.shadow_grid, g.shadow_far) = (sh.grid, sh.far);
     (g.shadow_cells, g.shadow_clouds) = (sh.cells, sh.clouds);
@@ -640,10 +641,11 @@ fn update_globals(
             * ((CITY_DUSK - lighting.daylight) / CITY_DUSK).clamp(CITY_DUSK_LEAST, 1.0);
         let near = budget.as_ref().map_or(0.0, |b| b.town_radius(&settings) as f32);
         g.city = Vec4::new(night, near, 1.0, 0.0);
-        g.city_origin = origin.origin.as_vec3().extend(0.0);
     } else {
         g.city = Vec4::ZERO;
     }
+    // Also supplies sea level and absolute heights to the shaders when city lights are off.
+    g.city_origin = origin.origin.as_vec3().extend(0.0);
     g.sea = weather.sea_globals();
     (g.ocean, g.ocean_mask, g.ocean_levels) = ocean.globals(origin.origin);
     g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.slots);

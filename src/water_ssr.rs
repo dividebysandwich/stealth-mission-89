@@ -54,7 +54,7 @@ impl Plugin for WaterSsrPlugin {
             ExtractResourcePlugin::<MirrorFrame>::default(),
         ))
         .init_resource::<MirrorFrame>()
-        .add_systems(PostUpdate, frame);
+        .add_systems(PostUpdate, frame.after(crate::world::apply_world_positions));
         // WebGL2 has no pass (its GLSL can't load from a depth texture: building the pipeline
         // there stops the game).
         if crate::WEBGL2 {
