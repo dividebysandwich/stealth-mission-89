@@ -794,7 +794,7 @@ fn sync_aaa(
             .iter()
             .filter(|(_, c, r, _)| c.distance(q2) < *r)
             .filter_map(|(h, _, _, inv)| {
-                let o = inv.transform_point3(Vec3::new(q.x, 0.0, q.z));
+                let o = inv.transform_point3(Vec3::new(q.x, -origin.y as f32, q.z));
                 h.top(o, inv.transform_vector3(Vec3::Y))
             })
             .fold(hill, f32::max) as f64

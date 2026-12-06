@@ -291,15 +291,15 @@ impl WeatherState {
         }
     }
 
-    /// Shader globals: (stratus base m, stratus top m, stratus present, whiteout),
+    /// Shader globals: (stratus base and top in render metres, stratus present, whiteout),
     /// (haze scale, flash, cloud visibility m, gloom), the cloud texture's origin and seed, and
     /// the stratus coverage field (threshold, seed, floating origin x / z).
     pub fn globals(&self, origin: DVec3) -> (Vec4, Vec4, Vec4, Vec4) {
         let w = &self.weather;
         let l = w.stratus;
         let clouds = Vec4::new(
-            l.base_ft as f32 * WU as f32,
-            l.top_ft as f32 * WU as f32,
+            (l.base_ft as f64 * WU - origin.y) as f32,
+            (l.top_ft as f64 * WU - origin.y) as f32,
             (self.cover[1] > 0.0) as u32 as f32,
             self.whiteout,
         );
@@ -317,6 +317,21 @@ impl WeatherState {
             self.cover[1] / 100.0,
         );
         (clouds, Vec4::new(self.haze_scale(), self.flash, vis_m, self.gloom), noise, stratus)
+    }
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    #[test]
+    fn cloud_heights_follow_the_render_origin() {
+        let state = WeatherState::default();
+        let (base, _, _, _) = state.globals(DVec3::ZERO);
+        let (shifted, _, _, _) = state.globals(DVec3::new(200_000.0, 9000.0, -300_000.0));
+        assert_eq!(shifted.x + 9000.0, base.x);
+        assert_eq!(shifted.y + 9000.0, base.y);
+        assert_eq!(shifted.zw(), base.zw());
     }
 }
 

@@ -71,7 +71,11 @@ impl SarScene<'_, '_> {
         let (n, per_m) = (SAR_CELLS as f32, SAR_CELLS as f32 / patch.side as f32);
         let cells = |p: Vec3| {
             let d = Vec2::new(p.x, -p.z) - mid;
-            Vec3::new(d.dot(right) * per_m + n * 0.5, d.dot(up) * per_m + n * 0.5, p.y)
+            Vec3::new(
+                d.dot(right) * per_m + n * 0.5,
+                d.dot(up) * per_m + n * 0.5,
+                (p.y as f64 + origin.y) as f32,
+            )
         };
         // Each model's finest detail level.
         let mut finest: HashMap<Entity, u32> = HashMap::new();
@@ -106,8 +110,10 @@ impl SarScene<'_, '_> {
             };
             // Not what is in flight over the patch, nor what is drawn flat on the ground (a
             // runway's markings float a little over it to be seen from afar).
-            let over =
-                |p: Vec3| p.y - ground.height(p.x as f64 + origin.x, -(p.z as f64 + origin.z));
+            let over = |p: Vec3| {
+                (p.y as f64 + origin.y) as f32
+                    - ground.height(p.x as f64 + origin.x, -(p.z as f64 + origin.z))
+            };
             if over(at.translation()) > AIRBORNE_M {
                 continue;
             }

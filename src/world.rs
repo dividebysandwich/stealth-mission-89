@@ -356,6 +356,10 @@ pub struct FloatingOrigin {
     pub origin: DVec3,
 }
 
+// Keep even the cockpit's millimetre details precise in the f32 transform hierarchy. All
+// three axes matter: leaving the origin at sea level made the panel jitter during a climb.
+const ORIGIN_REACH: f64 = 128.0;
+
 /// Loaded theater data (assets/theaters/<id>.ron).
 #[derive(Resource, Deserialize)]
 pub struct Theater {
@@ -563,9 +567,8 @@ fn recenter_origin(
 ) {
     let Ok(p) = anchor.single() else { return };
     let p = sites.eye(p.0);
-    // Re-centre when the viewpoint is more than 2 km away from the origin.
-    if (p - origin.origin).length() > 2000.0 {
-        origin.origin = DVec3::new(p.x.round(), 0.0, p.z.round());
+    if p.distance_squared(origin.origin) > ORIGIN_REACH * ORIGIN_REACH {
+        origin.origin = p.round();
     }
 }
 
@@ -837,4 +840,97 @@ pub struct TileObject {
     pub order: u16,
     /// Drawn as wreck or rubble (lights off).
     pub destroyed: bool,
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugins(TransformPlugin)
+            .init_resource::<FloatingOrigin>()
+            .init_resource::<StreamSites>()
+            .add_systems(
+                PostUpdate,
+                (recenter_origin, apply_world_positions)
+                    .chain()
+                    .before(TransformSystems::Propagate),
+            );
+        app
+    }
+
+    #[test]
+    fn origin_follows_climbs_and_free_views_without_repeated_recentering() {
+        let mut app = app();
+        let start = DVec3::new(200_000.25, 9000.4, -300_000.1);
+        let anchor =
+            app.world_mut().spawn((WorldAnchor, WorldPos(start), Transform::default())).id();
+        // A stationary ground object must move with the origin too.
+        let ground_pos = DVec3::new(start.x + 10.0, 25.0, start.z);
+        let ground = app.world_mut().spawn((WorldPos(ground_pos), Transform::default())).id();
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, start.round());
+
+        // Climbing alone triggers a shift. Small movements at altitude do not move the origin.
+        let high = start + DVec3::Y * 300.0;
+        app.world_mut().get_mut::<WorldPos>(anchor).unwrap().0 = high;
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, high.round());
+        app.world_mut().get_mut::<WorldPos>(anchor).unwrap().0 += DVec3::new(2.0, 1.0, 0.0);
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, high.round());
+        assert_eq!(
+            app.world().get::<Transform>(ground).unwrap().translation,
+            (ground_pos - high.round()).as_vec3(),
+        );
+
+        let free = start + DVec3::new(8000.0, 5000.0, -6000.0);
+        app.world_mut().resource_mut::<StreamSites>().view = Some(free);
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, free.round());
+        app.world_mut().resource_mut::<StreamSites>().view = None;
+        app.update();
+        let at = app.world().get::<WorldPos>(anchor).unwrap().0;
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, at.round());
+    }
+
+    #[test]
+    fn f117_panel_stays_precise_during_flight() {
+        let mut app = app();
+        let spec = crate::aircraft::AircraftKind::F117.spec();
+        let aircraft =
+            app.world_mut().spawn((WorldAnchor, WorldPos::default(), Transform::default())).id();
+        let head = Transform::from_translation(spec.eye).with_rotation(Quat::from_rotation_x(-0.1));
+        let camera = app.world_mut().spawn((head, ChildOf(aircraft))).id();
+        let panel = Transform::from_translation(spec.eye)
+            .with_scale(Vec3::splat(1.0 / spec.cockpit_model_scale()));
+        let root = app.world_mut().spawn((panel, ChildOf(aircraft))).id();
+        let cap = Transform::from_xyz(0.31, -0.27, -0.8);
+        let button = app.world_mut().spawn((cap, ChildOf(root))).id();
+        let vertex = Vec3::new(0.004, 0.003, 0.002);
+        let expected = head.compute_affine().inverse().transform_point3(
+            (panel.compute_affine() * cap.compute_affine()).transform_point3(vertex),
+        );
+        let mut worst = 0.0f32;
+        for i in 0..1200 {
+            let t = i as f32;
+            let at = DVec3::new(250_000.0 + t as f64 * 3.13, t as f64 * 10.07, -180_000.0);
+            app.world_mut().get_mut::<WorldPos>(aircraft).unwrap().0 = at;
+            app.world_mut().get_mut::<Transform>(aircraft).unwrap().rotation =
+                Quat::from_euler(EulerRot::YXZ, t * 0.003, 0.12, (t * 0.01).sin() * 0.3);
+            app.update();
+            let world = app.world().get::<GlobalTransform>(button).unwrap().transform_point(vertex);
+            let viewed = app
+                .world()
+                .get::<GlobalTransform>(camera)
+                .unwrap()
+                .affine()
+                .inverse()
+                .transform_point3(world);
+            worst = worst.max(viewed.distance(expected));
+        }
+        // Subpixel at panel distance, including between origin shifts and at 12 km altitude.
+        assert!(worst < 0.00005, "panel drifted by {worst} metres");
+    }
 }
