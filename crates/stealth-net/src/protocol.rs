@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 97;
+pub const PROTOCOL: u16 = 98;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -261,11 +261,27 @@ pub fn encode<T: Serialize>(msg: &T) -> Vec<u8> {
     }
 }
 
+/// Bytes a client's message is at most once unpacked (they are all small), and a server's
+/// (the whole campaign comes so).
+pub const MAX_FROM_CLIENT: usize = 1 << 20;
+pub const MAX_FROM_SERVER: usize = 64 << 20;
+
+/// A server's message (unpacked to `MAX_FROM_SERVER` bytes at most).
 pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    decode_within(bytes, MAX_FROM_SERVER)
+}
+
+/// A message that unpacks to `max` bytes at most (None if it says it is bigger: its size
+/// comes first and is believed only that far).
+pub fn decode_within<T: DeserializeOwned>(bytes: &[u8], max: usize) -> Option<T> {
     let (&flag, body) = bytes.split_first()?;
     match flag {
-        0 => ciborium::from_reader(body).ok(),
+        0 if body.len() <= max => ciborium::from_reader(body).ok(),
         1 => {
+            let size = u32::from_le_bytes(body.get(..4)?.try_into().ok()?) as usize;
+            if size > max {
+                return None;
+            }
             let raw = lz4_flex::decompress_size_prepended(body).ok()?;
             ciborium::from_reader(raw.as_slice()).ok()
         }
@@ -523,6 +539,24 @@ mod tests {
         let bytes = encode(&big);
         assert!(bytes.len() < 500 && bytes[0] == 1);
         assert_eq!(format!("{:?}", decode::<ToClient>(&bytes)), format!("{:?}", Some(big)));
+    }
+
+    #[test]
+    fn a_message_that_says_it_is_huge_is_not_unpacked() {
+        let hello = ToServer::Hello { protocol: PROTOCOL, name: "x".repeat(300) };
+        let bytes = encode(&hello);
+        assert_eq!(bytes[0], 1, "compressed");
+        assert_eq!(decode_within::<ToServer>(&bytes, MAX_FROM_CLIENT), Some(hello));
+        // 4 GiB said, a few bytes sent: refused before anything is allocated.
+        let mut bomb = vec![1];
+        bomb.extend_from_slice(&u32::MAX.to_le_bytes());
+        bomb.extend_from_slice(&[0x1f, 0, 1, 0]);
+        assert_eq!(decode_within::<ToServer>(&bomb, MAX_FROM_CLIENT), None);
+        assert_eq!(decode::<ToServer>(&bomb), None);
+        // Uncompressed, too big.
+        let mut raw = vec![0];
+        raw.extend(std::iter::repeat_n(0u8, 64));
+        assert_eq!(decode_within::<ToServer>(&raw, 16), None);
     }
 
     #[test]

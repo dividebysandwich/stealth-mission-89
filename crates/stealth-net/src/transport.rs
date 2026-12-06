@@ -6,10 +6,17 @@
 //! (the latest number and a bitfield of the 32 before it). Reliable messages ride in packets
 //! until a packet carrying them is acknowledged.
 //!
+//! A server takes a connection only from an address that has shown it receives the server's
+//! packets: the first request gets a cookie (a keyed hash of the address and the request's
+//! salt), and only a request that carries it back opens the connection. A request is padded
+//! to be bigger than that answer, so nobody can use a server to flood an address they spoof.
+//!
 //! The packets go through [`Datagrams`]: a UDP socket, or in the browser build a WebSocket to
 //! the master server's relay, which passes each message on as one datagram (`websocket.rs`).
 
+use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::hash::BuildHasher;
 use std::io::ErrorKind;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::Duration;
@@ -29,12 +36,26 @@ const CONNECT_EVERY: Duration = Duration::from_millis(250);
 const WINDOW: usize = 256 * 1024;
 /// An unreliable message larger than this is not sent.
 const MAX_UNRELIABLE: usize = 255 * (MTU - 32);
+/// A connection request's body: the server's cookie (zeros before the server sent one) and
+/// padding, so that the server's answer to an address not yet heard from is never bigger
+/// than the request (a request with less is not answered).
+const CONNECT_BODY: usize = 32;
+/// A cookie is good for the period it was made in and the next (seconds).
+const COOKIE_PERIOD: u64 = 30;
+/// A server's limits by default: a reliable message from a client (and what waits out of
+/// order to make one up), and its data not yet acknowledged before it is dropped.
+pub const SERVER_MAX_MESSAGE: usize = 1 << 20;
+pub const MAX_BACKLOG: usize = 16 << 20;
+/// A client's limit for a reliable message from the server (the whole campaign comes so).
+pub const CLIENT_MAX_MESSAGE: usize = 64 << 20;
 
 const CONNECT: u8 = 0;
 const ACCEPT: u8 = 1;
 const DENY: u8 = 2;
 const DATA: u8 = 3;
 const CLOSE: u8 = 4;
+/// The server's answer to a connection request without its cookie: the cookie.
+const CHALLENGE: u8 = 5;
 
 const RELIABLE: u8 = 0;
 const UNRELIABLE: u8 = 1;
@@ -80,11 +101,14 @@ struct Conn {
     got_any: bool,
     /// Sent packets not yet acknowledged: the reliable parts they carried and when.
     sent: HashMap<u16, (Instant, Vec<u16>)>,
-    /// Reliable parts to send and resend.
+    /// Reliable parts to send and resend, and their bytes.
     out: VecDeque<Pending>,
+    out_bytes: usize,
     next_out: u16,
-    /// Reliable parts received out of order, the next one expected, the message so far.
+    /// Reliable parts received out of order (and their bytes), the next one expected, the
+    /// message so far.
     inbox: BTreeMap<u16, (bool, Vec<u8>)>,
+    inbox_bytes: usize,
     next_in: u16,
     assembling: Vec<u8>,
     /// Unreliable messages to send this flush, the next number, and a message being put
@@ -94,6 +118,8 @@ struct Conn {
     fragments: Option<(u16, Vec<Option<Vec<u8>>>)>,
     rtt: f32,
     closing: Option<String>,
+    /// A client's: the server's cookie for its connection request (0 before it came).
+    cookie: u64,
 }
 
 impl Conn {
@@ -111,8 +137,10 @@ impl Conn {
             got_any: false,
             sent: HashMap::new(),
             out: VecDeque::new(),
+            out_bytes: 0,
             next_out: 0,
             inbox: BTreeMap::new(),
+            inbox_bytes: 0,
             next_in: 0,
             assembling: Vec::new(),
             unreliable: Vec::new(),
@@ -120,6 +148,7 @@ impl Conn {
             fragments: None,
             rtt: 0.1,
             closing: None,
+            cookie: 0,
         }
     }
 
@@ -173,29 +202,49 @@ impl Conn {
             }
         }
         if !acked.is_empty() {
-            self.out.retain(|p| !acked.contains(&p.id));
+            let mut freed = 0;
+            self.out.retain(|p| {
+                let keep = !acked.contains(&p.id);
+                if !keep {
+                    freed += p.data.len();
+                }
+                keep
+            });
+            self.out_bytes -= freed;
         }
         // Forget packets too old to be acknowledged any more (their parts get resent).
         let horizon = Duration::from_secs(5);
         self.sent.retain(|_, (at, _)| now.duration_since(*at) < horizon);
     }
 
-    /// A reliable part arrived: the whole messages it completes.
-    fn receive_reliable(&mut self, id: u16, last: bool, data: Vec<u8>) -> Vec<Vec<u8>> {
+    /// A reliable part arrived: the whole messages it completes, or Err when the message
+    /// being put together and the parts waiting for it would pass `max` bytes.
+    fn receive_reliable(
+        &mut self,
+        id: u16,
+        last: bool,
+        data: Vec<u8>,
+        max: usize,
+    ) -> Result<Vec<Vec<u8>>, ()> {
         let ahead = id.wrapping_sub(self.next_in);
-        if ahead >= 0x8000 {
-            return Vec::new();
+        if ahead >= 0x8000 || self.inbox.contains_key(&id) {
+            return Ok(Vec::new());
         }
-        self.inbox.entry(id).or_insert((last, data));
+        if self.assembling.len() + self.inbox_bytes + data.len() > max {
+            return Err(());
+        }
+        self.inbox_bytes += data.len();
+        self.inbox.insert(id, (last, data));
         let mut done = Vec::new();
         while let Some((last, data)) = self.inbox.remove(&self.next_in) {
+            self.inbox_bytes -= data.len();
             self.next_in = self.next_in.wrapping_add(1);
             self.assembling.extend_from_slice(&data);
             if last {
                 done.push(std::mem::take(&mut self.assembling));
             }
         }
-        done
+        Ok(done)
     }
 
     /// An unreliable fragment arrived: the message if it is complete.
@@ -267,6 +316,13 @@ pub struct Endpoint {
     max_conns: usize,
     /// A client's last connection request.
     connect_at: Option<Instant>,
+    /// The key of a server's cookies, and the time they count from.
+    secret: RandomState,
+    started: Instant,
+    /// Bytes of a reliable message (with the parts waiting out of order for it) taken from a
+    /// peer at most, and of data not yet acknowledged by one: past either it is dropped.
+    pub max_message: usize,
+    pub max_backlog: usize,
 }
 
 impl Endpoint {
@@ -321,6 +377,10 @@ impl Endpoint {
             rng: seed,
             max_conns,
             connect_at: None,
+            secret: RandomState::new(),
+            started: Instant::now(),
+            max_message: if server { SERVER_MAX_MESSAGE } else { CLIENT_MAX_MESSAGE },
+            max_backlog: MAX_BACKLOG,
         }
     }
 
@@ -355,15 +415,17 @@ impl Endpoint {
 
     /// Reliable data not yet acknowledged (bytes).
     pub fn backlog(&self, id: ConnId) -> usize {
-        self.conns
-            .iter()
-            .find(|c| c.id == id)
-            .map_or(0, |c| c.out.iter().map(|p| p.data.len()).sum())
+        self.conns.iter().find(|c| c.id == id).map_or(0, |c| c.out_bytes)
     }
 
     /// Queues a message for the next flush.
     pub fn send(&mut self, id: ConnId, channel: Channel, data: &[u8]) {
+        let max_backlog = self.max_backlog;
+        let mut dropped = false;
         let Some(c) = self.conn(id) else { return };
+        if c.closing.is_some() {
+            return;
+        }
         match channel {
             Channel::Reliable => {
                 let part = MTU - 40;
@@ -379,6 +441,10 @@ impl Endpoint {
                         sent: None,
                     });
                 }
+                c.out_bytes += data.len();
+                // A peer that doesn't take what is sent (or doesn't acknowledge it) isn't kept
+                // up with for ever.
+                dropped = c.out_bytes > max_backlog;
             }
             Channel::Unreliable => {
                 if data.len() <= MAX_UNRELIABLE {
@@ -386,6 +452,34 @@ impl Endpoint {
                 }
             }
         }
+        if dropped {
+            self.drop_conn(id, "Too far behind");
+        }
+    }
+
+    /// Ends connection `id` for breaking the limits: the peer is told, and it is gone now
+    /// (nothing more is taken from it).
+    fn drop_conn(&mut self, id: ConnId, why: &str) {
+        let Some(c) = self.conn(id) else { return };
+        if c.closing.is_some() {
+            return;
+        }
+        c.closing = Some(why.to_string());
+        c.out.clear();
+        c.out_bytes = 0;
+        c.unreliable.clear();
+        self.events.push(NetEvent::Disconnected(id, why.to_string()));
+    }
+
+    /// A server's cookie for a connection request from `addr` with `salt`, made in time
+    /// period `period`.
+    fn cookie(&self, addr: SocketAddr, salt: u32, period: u64) -> u64 {
+        self.secret.hash_one((addr, salt, period)) | 1
+    }
+
+    /// The cookie period at `now`.
+    fn period(&self, now: Instant) -> u64 {
+        now.duration_since(self.started).as_secs() / COOKIE_PERIOD
     }
 
     /// Closes a connection (the peer is told).
@@ -435,16 +529,32 @@ impl Endpoint {
         let known = self.conns.iter().position(|c| c.addr == from);
         match kind {
             CONNECT if self.server => {
+                // Too short to be answered (or an older game's): nothing.
+                if body.len() < CONNECT_BODY {
+                    return;
+                }
                 let i = match known {
+                    // Its connection is there already (the request came again before the
+                    // answer reached it).
                     Some(i) if self.conns[i].salt == salt => i,
-                    Some(i) => {
-                        // The same address with a new salt: a new client there.
-                        let id = self.conns[i].id;
-                        self.conns.remove(i);
-                        self.events.push(NetEvent::Disconnected(id, "Reconnected".into()));
-                        return self.receive(p, from, now);
-                    }
-                    None => {
+                    _ => {
+                        // A new connection only from an address that got its cookie.
+                        let cookie = u64::from_le_bytes(body[..8].try_into().expect("8 bytes"));
+                        let period = self.period(now);
+                        let good = cookie != 0
+                            && (cookie == self.cookie(from, salt, period)
+                                || period > 0 && cookie == self.cookie(from, salt, period - 1));
+                        if !good {
+                            let cookie = self.cookie(from, salt, period);
+                            self.raw(from, CHALLENGE, salt, &cookie.to_le_bytes());
+                            return;
+                        }
+                        if let Some(i) = known {
+                            // The same address with a new salt: a new client there.
+                            let id = self.conns[i].id;
+                            self.conns.remove(i);
+                            self.events.push(NetEvent::Disconnected(id, "Reconnected".into()));
+                        }
                         if self.conns.len() >= self.max_conns {
                             self.raw(from, DENY, salt, b"The server is full");
                             return;
@@ -463,6 +573,16 @@ impl Endpoint {
                     self.events.push(NetEvent::Connected(id));
                 }
                 self.raw(from, ACCEPT, salt, &[]);
+            }
+            CHALLENGE if !self.server => {
+                // The server's cookie: the request again at once, with it.
+                if let Some(i) = known.filter(|&i| self.conns[i].salt == salt)
+                    && !self.conns[i].connected
+                    && let Some(cookie) = body.get(..8)
+                {
+                    self.conns[i].cookie = u64::from_le_bytes(cookie.try_into().expect("8 bytes"));
+                    self.connect_request(i);
+                }
             }
             ACCEPT if !self.server => {
                 if let Some(i) = known.filter(|&i| self.conns[i].salt == salt) {
@@ -493,21 +613,27 @@ impl Endpoint {
             }
             DATA => {
                 let Some(i) = known.filter(|&i| self.conns[i].salt == salt) else { return };
-                if !self.conns[i].connected {
+                if !self.conns[i].connected || self.conns[i].closing.is_some() {
                     return;
                 }
                 let mut events = Vec::new();
-                self.data(i, body, now, &mut events);
+                let fine = self.data(i, body, now, &mut events);
                 self.events.extend(events);
+                if !fine {
+                    let id = self.conns[i].id;
+                    self.drop_conn(id, "Message too large");
+                }
             }
             _ => {}
         }
     }
 
-    fn data(&mut self, i: usize, b: &[u8], now: Instant, events: &mut Vec<NetEvent>) {
+    /// A data packet on connection `i`: false when it broke the limits.
+    fn data(&mut self, i: usize, b: &[u8], now: Instant, events: &mut Vec<NetEvent>) -> bool {
+        let max = self.max_message;
         let c = &mut self.conns[i];
         if b.len() < 10 {
-            return;
+            return true;
         }
         c.last_recv = now;
         let seq = u16::from_le_bytes([b[0], b[1]]);
@@ -521,40 +647,52 @@ impl Endpoint {
         let fresh = c.note_received(seq);
         let mut at = 10;
         for _ in 0..n {
-            let Some(&ty) = b.get(at) else { return };
+            let Some(&ty) = b.get(at) else { return true };
             match ty {
                 RELIABLE => {
                     if b.len() < at + 6 {
-                        return;
+                        return true;
                     }
                     let id = u16::from_le_bytes([b[at + 1], b[at + 2]]);
                     let last = b[at + 3] != 0;
                     let len = u16::from_le_bytes([b[at + 4], b[at + 5]]) as usize;
                     at += 6;
-                    let Some(data) = b.get(at..at + len) else { return };
+                    let Some(data) = b.get(at..at + len) else { return true };
                     at += len;
-                    for m in c.receive_reliable(id, last, data.to_vec()) {
+                    let Ok(done) = c.receive_reliable(id, last, data.to_vec(), max) else {
+                        return false;
+                    };
+                    for m in done {
                         events.push(NetEvent::Message(c.id, Channel::Reliable, m));
                     }
                 }
                 UNRELIABLE => {
                     if b.len() < at + 7 {
-                        return;
+                        return true;
                     }
                     let msg = u16::from_le_bytes([b[at + 1], b[at + 2]]);
                     let frag = b[at + 3];
                     let count = b[at + 4];
                     let len = u16::from_le_bytes([b[at + 5], b[at + 6]]) as usize;
                     at += 7;
-                    let Some(data) = b.get(at..at + len) else { return };
+                    let Some(data) = b.get(at..at + len) else { return true };
                     at += len;
                     if fresh && let Some(m) = c.receive_fragment(msg, frag, count, data.to_vec()) {
                         events.push(NetEvent::Message(c.id, Channel::Unreliable, m));
                     }
                 }
-                _ => return,
+                _ => return true,
             }
         }
+        true
+    }
+
+    /// A client's connection request on connection `i`: the cookie it has, padded.
+    fn connect_request(&mut self, i: usize) {
+        let (addr, salt) = (self.conns[i].addr, self.conns[i].salt);
+        let mut body = [0u8; CONNECT_BODY];
+        body[..8].copy_from_slice(&self.conns[i].cookie.to_le_bytes());
+        self.raw(addr, CONNECT, salt, &body);
     }
 
     fn raw(&mut self, to: SocketAddr, kind: u8, salt: u32, body: &[u8]) {
@@ -584,9 +722,8 @@ impl Endpoint {
             if self.connect_at.is_none() {
                 c.last_recv = now;
             }
-            let (addr, salt) = (c.addr, c.salt);
             self.connect_at = Some(now);
-            self.raw(addr, CONNECT, salt, &[]);
+            self.connect_request(0);
         }
         let mut closed = Vec::new();
         for i in 0..self.conns.len() {
@@ -810,6 +947,134 @@ mod tests {
             }
         }
         assert_eq!(why.as_deref(), Some("The server is full"));
+    }
+
+    /// A packet of `kind` as a client sends it.
+    fn packet(kind: u8, salt: u32, body: &[u8]) -> Vec<u8> {
+        let mut p = MAGIC.to_vec();
+        p.push(kind);
+        p.extend_from_slice(&salt.to_le_bytes());
+        p.extend_from_slice(body);
+        p
+    }
+
+    /// What `sock` got within a short wait.
+    fn answers(sock: &UdpSocket) -> Vec<Vec<u8>> {
+        std::thread::sleep(Duration::from_millis(5));
+        let mut out = Vec::new();
+        let mut buf = [0u8; 2048];
+        while let Ok(n) = sock.recv(&mut buf) {
+            out.push(buf[..n].to_vec());
+        }
+        out
+    }
+
+    #[test]
+    fn a_connection_opens_only_with_the_cookie_and_answers_are_never_bigger() {
+        let mut s = Endpoint::server("127.0.0.1:0", 4).unwrap();
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        sock.connect(s.local_addr().unwrap()).unwrap();
+        sock.set_nonblocking(true).unwrap();
+        let now = Instant::now();
+        // An older game's bare request: no answer.
+        sock.send(&packet(CONNECT, 7, &[])).unwrap();
+        assert!(s.poll(now).is_empty());
+        assert!(answers(&sock).is_empty());
+        // Without the cookie: the cookie, in a packet no bigger than the request, and no
+        // connection.
+        let request = packet(CONNECT, 7, &[0; CONNECT_BODY]);
+        sock.send(&request).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(s.poll(now).is_empty());
+        let got = answers(&sock);
+        assert_eq!(got.len(), 1);
+        assert!(got[0].len() <= request.len());
+        assert_eq!(got[0][4], CHALLENGE);
+        let cookie = &got[0][9..17];
+        // A wrong cookie: still nothing.
+        let mut body = [0u8; CONNECT_BODY];
+        body[..8].copy_from_slice(&[9; 8]);
+        sock.send(&packet(CONNECT, 7, &body)).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(s.poll(now).is_empty());
+        assert_eq!(answers(&sock)[0][4], CHALLENGE);
+        // Another salt can't use it.
+        body[..8].copy_from_slice(cookie);
+        sock.send(&packet(CONNECT, 8, &body)).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(s.poll(now).is_empty());
+        let _ = answers(&sock);
+        // With it: connected.
+        sock.send(&packet(CONNECT, 7, &body)).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(matches!(&s.poll(now)[..], [NetEvent::Connected(_)]));
+        assert_eq!(answers(&sock)[0][4], ACCEPT);
+        // Still good in the next period, not after.
+        let next = now + Duration::from_secs(COOKIE_PERIOD);
+        let late = now + Duration::from_secs(2 * COOKIE_PERIOD);
+        let (addr, c) =
+            (sock.local_addr().unwrap(), u64::from_le_bytes(cookie.try_into().unwrap()));
+        assert!(
+            c == s.cookie(addr, 7, s.period(next)) || c == s.cookie(addr, 7, s.period(next) - 1)
+        );
+        assert!(
+            c != s.cookie(addr, 7, s.period(late)) && c != s.cookie(addr, 7, s.period(late) - 1)
+        );
+    }
+
+    #[test]
+    fn a_message_past_the_limit_drops_the_peer() {
+        let (mut s, mut c, sid, _) = pair(0.0);
+        s.max_message = 10_000;
+        c.send(0, Channel::Reliable, &vec![7u8; 9_000]);
+        let mut now = Instant::now();
+        let mut got = None;
+        for _ in 0..20 {
+            now += Duration::from_millis(20);
+            let (se, _) = pump(&mut s, &mut c, now);
+            got = got.or(se.into_iter().find(|e| matches!(e, NetEvent::Message(..))));
+        }
+        assert!(got.is_some(), "under the limit");
+        // A message that never ends.
+        for _ in 0..20 {
+            c.send(0, Channel::Reliable, &vec![7u8; 900]);
+        }
+        let parts: Vec<u16> = c.conns[0].out.iter().map(|p| p.id).collect();
+        for p in c.conns[0].out.iter_mut() {
+            p.last = false;
+        }
+        assert!(parts.len() >= 12);
+        let mut gone = None;
+        for _ in 0..40 {
+            now += Duration::from_millis(20);
+            let (se, _) = pump(&mut s, &mut c, now);
+            gone = gone.or(se.into_iter().find_map(|e| match e {
+                NetEvent::Disconnected(id, why) if id == sid => Some(why),
+                _ => None,
+            }));
+        }
+        assert_eq!(gone.as_deref(), Some("Message too large"));
+        assert!(s.connections().is_empty());
+    }
+
+    #[test]
+    fn a_peer_that_never_acknowledges_is_dropped() {
+        let (mut s, _c, sid, _) = pair(0.0);
+        s.max_backlog = 100_000;
+        for _ in 0..50 {
+            s.send(sid, Channel::Reliable, &[1u8; 1000]);
+        }
+        assert_eq!(s.backlog(sid), 50_000);
+        assert!(s.poll(Instant::now()).is_empty());
+        for _ in 0..60 {
+            s.send(sid, Channel::Reliable, &[1u8; 1000]);
+        }
+        let ev = s.poll(Instant::now());
+        assert!(
+            ev.iter().any(|e| matches!(e, NetEvent::Disconnected(id, w) if *id == sid && w == "Too far behind")),
+            "{ev:?}"
+        );
+        assert_eq!(s.backlog(sid), 0);
     }
 
     /// A relay that has closed.

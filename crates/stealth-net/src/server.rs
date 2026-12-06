@@ -200,7 +200,9 @@ impl Server {
                     }
                 }
                 NetEvent::Message(conn, _, bytes) => {
-                    let Some(msg) = decode::<ToServer>(&bytes) else { continue };
+                    let Some(msg) = decode_within::<ToServer>(&bytes, MAX_FROM_CLIENT) else {
+                        continue;
+                    };
                     out.extend(self.message(conn, msg, host, sim, now));
                 }
             }
