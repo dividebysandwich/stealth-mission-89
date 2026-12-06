@@ -82,3 +82,4 @@ radio-awacs-nearest-base = 最寄りの友軍基地
 radio-atc-title = ATC
 radio-atc-approach = 進入を要請
 radio-atc-weather = 気象を要請
+radio-panel-hint = タッチ + トリガー、またはスティック：上/下、右 = 呼出、左 = 戻る

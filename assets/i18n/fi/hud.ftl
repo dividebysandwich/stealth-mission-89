@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Lähin oma tukikohta
 radio-atc-title = ATC
 radio-atc-approach = Pyydä lähestymistä
 radio-atc-weather = Pyydä säätiedot
+radio-panel-hint = KOSKETA + LIIPAISIN, TAI SAUVA: YLÖS/ALAS, OIKEA = KUTSU, VASEN = TAKAISIN

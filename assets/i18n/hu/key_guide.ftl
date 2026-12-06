@@ -13,6 +13,7 @@ kg-vr-left-stick = BAL_STICK
 kg-vr-stick = STICK
     .desc = A lista görgetése (ujj a kneeboardon)
 kg-gun-target = Gépágyú
+kg-vr-radio = Rádió: rövid nyomás a rádiómenühöz, nyomva tartás a beszédhez (többjátékos)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = EGÉR
 kg-mouse-point = MUTATÁS

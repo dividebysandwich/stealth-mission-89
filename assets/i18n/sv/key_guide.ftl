@@ -10,6 +10,7 @@ kg-vr-left-stick = VÄNSTER_STICK
 kg-vr-stick = STICK
     .desc = Rulla i den här listan (finger på kneeboard)
 kg-gun-target = Kanon
+kg-vr-radio = Radio: tryck kort för radiomenyn, håll för att prata (flerspelare)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MUS
 kg-mouse-point = PEKA

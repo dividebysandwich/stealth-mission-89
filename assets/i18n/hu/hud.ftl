@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Legközelebbi baráti bázis
 radio-atc-title = ATC
 radio-atc-approach = Megközelítés kérése
 radio-atc-weather = Időjárás kérése
+radio-panel-hint = ÉRINTÉS + RAVASZ, VAGY KAR: FEL/LE, JOBBRA = HÍVÁS, BALRA = VISSZA

@@ -133,6 +133,7 @@ mod player_notices;
 mod prefs;
 mod profile;
 mod radio_menu;
+mod radio_panel;
 mod recon;
 mod recorder;
 mod reference;
@@ -478,6 +479,7 @@ pub fn run() {
         ))
         .add_plugins((
             radio_menu::RadioMenuPlugin,
+            radio_panel::RadioPanelPlugin,
             crew_chatter::CrewChatterPlugin,
             crew_orders::CrewOrdersPlugin,
             crew_wso::CrewWsoPlugin,

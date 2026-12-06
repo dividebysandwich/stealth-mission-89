@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Πλησιέστερη φίλια βάση
 radio-atc-title = ATC
 radio-atc-approach = Ζήτηση προσέγγισης
 radio-atc-weather = Ζήτηση καιρού
+radio-panel-hint = ΑΓΓΙΓΜΑ + ΣΚΑΝΔΑΛΗ, Ή ΜΟΧΛΟΣ: ΠΑΝΩ/ΚΑΤΩ, ΔΕΞΙΑ = ΚΛΗΣΗ, ΑΡΙΣΤΕΡΑ = ΠΙΣΩ

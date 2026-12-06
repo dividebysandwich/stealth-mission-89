@@ -82,3 +82,4 @@ radio-awacs-nearest-base = An bunáit chairdiúil is gaire
 radio-atc-title = ATC
 radio-atc-approach = Iarr cur chuige
 radio-atc-weather = Iarr an aimsir
+radio-panel-hint = TEAGMHÁIL + TRUICEAR, NÓ BATA: SUAS/SÍOS, DEIS = GLAO, CLÉ = SIAR

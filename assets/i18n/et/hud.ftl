@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Lähim oma baas
 radio-atc-title = ATC
 radio-atc-approach = Küsi lähenemist
 radio-atc-weather = Küsi ilma
+radio-panel-hint = PUUDUTA + PÄÄSTIK, VÕI PULK: ÜLES/ALLA, PAREMALE = KUTSU, VASAKULE = TAGASI

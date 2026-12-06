@@ -10,6 +10,7 @@ kg-vr-left-stick = ЛІВИЙ_СТІК
 kg-vr-stick = СТІК
     .desc = Прокручувати цей список (палець на планшеті)
 kg-gun-target = Гармата
+kg-vr-radio = Радіо: коротке натискання — меню радіо, утримання — розмова (мультиплеєр)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = МИША
 kg-mouse-point = НАВЕДЕННЯ

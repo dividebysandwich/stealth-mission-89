@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Най-близка своя база
 radio-atc-title = ATC
 radio-atc-approach = Поискай подход
 radio-atc-weather = Поискай времето
+radio-panel-hint = ДОКОСНИ + СПУСЪК, ИЛИ СТИК: ГОРЕ/ДОЛУ, ДЯСНО = ПОВИКВАНЕ, ЛЯВО = НАЗАД

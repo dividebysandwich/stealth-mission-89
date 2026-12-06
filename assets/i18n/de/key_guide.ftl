@@ -10,6 +10,7 @@ kg-vr-left-stick = LINKER_STICK
 kg-vr-stick = STICK
     .desc = Diese Liste blättern (Finger auf dem Kniebrett)
 kg-gun-target = Bordkanone
+kg-vr-radio = Funk: kurz tippen für das Funkmenü, halten zum Sprechen (Mehrspieler)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MAUS
 kg-mouse-point = ZEIGEN

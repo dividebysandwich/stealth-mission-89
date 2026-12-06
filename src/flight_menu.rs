@@ -778,7 +778,7 @@ const TOUCH_BEHIND: f32 = 0.10;
 
 /// The menu screen's colours (its own palette, `colours`): a ramp from near black to a pale
 /// mint, by percent.
-mod ink {
+pub(crate) mod ink {
     /// The colour `pct` percent up the ramp.
     pub const fn shade(pct: u8) -> u8 {
         1 + (pct as u16 * 99 / 100) as u8
@@ -803,7 +803,7 @@ mod ink {
 }
 
 /// The ramp of `ink`: index 0 see-through, 1 to 100 through these colours (8-bit sRGB).
-fn colours() -> std::sync::Arc<[u32; 256]> {
+pub(crate) fn colours() -> std::sync::Arc<[u32; 256]> {
     const STOPS: [(f32, [f32; 3]); 8] = [
         (0.0, [2.0, 8.0, 6.0]),
         (0.12, [6.0, 21.0, 15.0]),
@@ -2102,7 +2102,7 @@ fn draw(
 }
 
 /// The glyph height (at most `h`) that fits `s` in `width` pixels.
-fn fit(s: &str, h: f32, width: f32) -> f32 {
+pub(crate) fn fit(s: &str, h: f32, width: f32) -> f32 {
     let w = crate::font::stroke_width(s, h);
     if w <= width { h } else { h * width / w }
 }
@@ -2117,7 +2117,7 @@ fn outline(inset: f32) -> [Vec2; 8] {
 }
 
 /// A convex polygon, filled.
-fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
+pub(crate) fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
     for i in 1..pts.len().saturating_sub(1) {
         c.triangle([pts[0], pts[i], pts[i + 1]], col);
     }
@@ -2125,13 +2125,13 @@ fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
 
 /// A slanted bar from its bottom-left corner: `w` wide, `h` tall, its top `lean` to the right
 /// (to the left if negative).
-fn slash(c: &mut Canvas, at: Vec2, w: f32, h: f32, lean: f32, col: u8) {
+pub(crate) fn slash(c: &mut Canvas, at: Vec2, w: f32, h: f32, lean: f32, col: u8) {
     let quad = [Vec2::ZERO, Vec2::new(w, 0.0), Vec2::new(w + lean, -h), Vec2::new(lean, -h)];
     fill_poly(c, &quad.map(|p| at + p), col);
 }
 
 /// A rectangle filled from `top` at its top to `bottom` at its bottom (palette ramp indices).
-fn fill_gradient(c: &mut Canvas, [x0, y0, x1, y1]: [f32; 4], top: u8, bottom: u8) {
+pub(crate) fn fill_gradient(c: &mut Canvas, [x0, y0, x1, y1]: [f32; 4], top: u8, bottom: u8) {
     let (ya, yb) = (y0.round() as i32, y1.round() as i32);
     let (xa, w) = (x0.round() as i32, (x1 - x0).round() as i32);
     for y in ya..yb {
@@ -2228,7 +2228,7 @@ fn draw_frame(c: &mut Canvas, crumb: &str, title: &str, note: &str, back: Option
 }
 
 /// An entry's framed row, lit up (a gradient, a glowing frame) while highlighted.
-fn draw_row(c: &mut Canvas, r: [f32; 4], lit: bool) {
+pub(crate) fn draw_row(c: &mut Canvas, r: [f32; 4], lit: bool) {
     let [x0, y0, x1, y1] = r;
     let (a, b) = (Vec2::new(x0, y0), Vec2::new(x1, y1));
     if lit {

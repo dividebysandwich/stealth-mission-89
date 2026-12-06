@@ -11,6 +11,7 @@ kg-vr-left-stick = 左摇杆
 kg-vr-stick = 摇杆
     .desc = 滚动此列表（手指放在膝板上）
 kg-gun-target = 机炮
+kg-vr-radio = 无线电：短按打开无线电菜单，按住通话（多人游戏）
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = 鼠标
 kg-mouse-point = 指向

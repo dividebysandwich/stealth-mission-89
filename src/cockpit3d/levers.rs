@@ -239,6 +239,29 @@ pub(super) struct Grabs {
     rumble: Option<(Rumble, f32)>,
     /// The stick's stall buffet: seconds left of the current knock or gap, and its amplitude.
     buffet: (f32, f32),
+    /// Each hand's radio button (bound to push-to-talk) held since (real seconds).
+    radio: [Option<f32>; 2],
+}
+
+/// A radio button pressed for less than this (s) is a tap: it opens or closes the radio menu
+/// (`radio_menu.rs`, in VR its panel `radio_panel.rs`); held longer it talks.
+pub(super) const RADIO_TAP: f32 = 0.3;
+
+/// A VR button bound to push-to-talk, `held` or not at `now` (real seconds), pressed `since`:
+/// (talks, tapped: the radio menu).
+pub(super) fn radio_button(since: &mut Option<f32>, held: bool, now: f32) -> (bool, bool) {
+    match (held, *since) {
+        (true, None) => {
+            *since = Some(now);
+            (false, false)
+        }
+        (true, Some(t)) => (now - t >= RADIO_TAP, false),
+        (false, Some(t)) => {
+            *since = None;
+            (false, now - t < RADIO_TAP)
+        }
+        (false, None) => (false, false),
+    }
 }
 
 /// A haptic pattern: (start s, end s, amplitude at start, at end) pulses.
@@ -456,6 +479,7 @@ pub(super) fn grab_levers(
     ),
     k: Res<FlightConstants>,
     time: Res<Time>,
+    real: Res<Time<Real>>,
 ) {
     // The cockpit is not there (VR, the campaign's Ops screen): nothing is held, and of the
     // mapped buttons only the in-flight menu's works.
@@ -757,6 +781,7 @@ pub(super) fn grab_levers(
         [(VrHand::Left, &*left, left_holds), (VrHand::Right, &*right, right_holds)]
     {
         if !hand.active {
+            grabs.radio[side as usize] = None;
             continue;
         }
         for m in
@@ -823,8 +848,16 @@ pub(super) fn grab_levers(
                         actions.write(ActionEvent(Action::LockCursor));
                     }
                 }
-                // The radio talks while the button is held, also at a console or the menu.
-                ButtonTarget::Action(Action::Ptt) => controls.talk |= held,
+                // The radio: a tap opens the radio menu (not over the flight menu), held it
+                // talks, also at a console or the menu.
+                ButtonTarget::Action(Action::Ptt) => {
+                    let since = &mut grabs.radio[side as usize];
+                    let (talk, tap) = radio_button(since, held, real.elapsed_secs());
+                    controls.talk |= talk;
+                    if tap && !block.0 {
+                        actions.write(ActionEvent(Action::RadioMenu));
+                    }
+                }
                 ButtonTarget::Action(a) if a.trim_direction().is_some() => {
                     if held && !block.0 {
                         controls.trim += a.trim_direction().unwrap_or_default();
@@ -957,6 +990,21 @@ pub(super) fn animate_levers(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The radio button: a tap opens the radio menu without talking, held it talks from
+    /// `RADIO_TAP` on and opens nothing when let go.
+    #[test]
+    fn radio_button_taps_or_talks() {
+        let mut since = None;
+        assert_eq!(radio_button(&mut since, true, 10.0), (false, false));
+        assert_eq!(radio_button(&mut since, true, 10.1), (false, false));
+        assert_eq!(radio_button(&mut since, false, 10.15), (false, true));
+        assert_eq!(radio_button(&mut since, false, 10.2), (false, false));
+        assert_eq!(radio_button(&mut since, true, 11.0), (false, false));
+        assert_eq!(radio_button(&mut since, true, 11.0 + RADIO_TAP), (true, false));
+        assert_eq!(radio_button(&mut since, true, 13.0), (true, false));
+        assert_eq!(radio_button(&mut since, false, 13.1), (false, false));
+    }
 
     /// The yoke: pulling the hand back 12 cm (about the floor pivot) is full nose up and tilts
     /// the column so its wheel follows the hand; the wheel turns the right way; the throttles

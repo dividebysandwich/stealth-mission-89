@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Nearest friendly base
 radio-atc-title = ATC
 radio-atc-approach = Request approach
 radio-atc-weather = Request weather
+radio-panel-hint = TOUCH + TRIGGER, OR STICK: UP/DOWN, RIGHT = CALL, LEFT = BACK

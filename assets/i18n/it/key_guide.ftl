@@ -10,6 +10,7 @@ kg-vr-left-stick = STICK_SINISTRO
 kg-vr-stick = STICK
     .desc = Scorrere questo elenco (dito sul kneeboard)
 kg-gun-target = Cannone
+kg-vr-radio = Radio: tocco breve per il menu radio, tieni premuto per parlare (multigiocatore)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = PUNTARE

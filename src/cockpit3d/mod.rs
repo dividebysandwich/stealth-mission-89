@@ -151,7 +151,8 @@ impl Plugin for Cockpit3dPlugin {
                 (mouse_look, controls::interact, levers::grab_levers)
                     .chain()
                     .after(crate::input::InputSystemsSet)
-                    .after(HandsUpdate),
+                    .after(HandsUpdate)
+                    .after(crate::radio_panel::PanelInput),
                 physical::press.after(crate::input::InputSystemsSet),
             )
                 .run_if(in_state(AppState::Flight)),

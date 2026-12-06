@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Artimiausia sava bazė
 radio-atc-title = ATC
 radio-atc-approach = Prašyti artėjimo
 radio-atc-weather = Prašyti orų
+radio-panel-hint = PALIESK + GAIDUKAS, ARBA SVIRTIS: AUKŠTYN/ŽEMYN, DEŠINĖN = KVIESTI, KAIRĖN = ATGAL

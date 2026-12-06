@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Nærmeste venlige base
 radio-atc-title = ATC
 radio-atc-approach = Anmod om indflyvning
 radio-atc-weather = Anmod om vejr
+radio-panel-hint = BERØR + AFTRÆKKER, ELLER STICK: OP/NED, HØJRE = KALD, VENSTRE = TILBAGE

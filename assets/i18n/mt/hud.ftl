@@ -82,3 +82,4 @@ radio-awacs-nearest-base = L-eqreb bażi ħabiba
 radio-atc-title = ATC
 radio-atc-approach = Itlob l-avviċinament
 radio-atc-weather = Itlob it-temp
+radio-panel-hint = MISS + GRILLU, JEW STICK: FUQ/ISFEL, LEMIN = SEJĦA, XELLUG = LURA

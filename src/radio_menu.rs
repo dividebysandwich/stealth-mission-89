@@ -8,6 +8,10 @@
 //! after it, and shown on the message panel: the AWACS's in the controllers' voice (`atc.rs`),
 //! the wingman's in the pilot's (`crew_chatter.rs`).
 //!
+//! In VR the page is on a panel in the cockpit instead (`radio_panel.rs`), picked with a
+//! fingertip and the trigger or a thumbstick; a tap of the radio button (push-to-talk, the right
+//! thumbstick click by default) opens and closes it.
+//!
 //! A single mission's (or a career's) wingmen and fighters fly in this simulation; a
 //! campaign's call goes to its host (`campaign::Action::Wing`, `Action::Reinforce`). The
 //! AWACS's picture, bogey dope and nearest field are read off this simulation (`awacs.rs`).
@@ -37,6 +41,7 @@ impl Plugin for RadioMenuPlugin {
                 PreUpdate,
                 radio_menu
                     .after(InputSystemsSet)
+                    .after(crate::radio_panel::PanelInput)
                     .run_if(in_state(AppState::Flight))
                     .run_if(resource_exists::<Combat>),
             )
@@ -112,6 +117,23 @@ pub struct RadioMenu {
     /// A script's call (`radio=n`: the wingman's call on key n; `radio=an` the AWACS's,
     /// `radio=tn` the ATC's: 10 + n, 20 + n), the menu open or not.
     pub script_pick: Option<u8>,
+    /// The page open now (None: the menu is closed), for the VR panel (`radio_panel.rs`).
+    pub shown: Option<Page>,
+    /// What the VR panel chose this frame.
+    pub panel_pick: Option<PanelPick>,
+    /// The VR panel is being used (a fingertip on it, its thumbstick moved): the menu stays
+    /// open.
+    pub panel_busy: bool,
+}
+
+/// A choice on the VR panel (`radio_panel.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelPick {
+    /// The entry on this key (0 for the radio's 1).
+    Key(usize),
+    /// The page before (on the stations page: close).
+    Back,
+    Close,
 }
 
 /// A call's message id (hud.ftl): the menu's line and what the pilot says.
@@ -159,54 +181,80 @@ impl Reach {
     }
 }
 
+/// A page of the menu, as the message panel and the VR panel (`radio_panel.rs`) show it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Page {
+    /// The title's message id; `caps`: a line of the page before (shown in capitals, without
+    /// its "...").
+    pub title: &'static str,
+    pub caps: bool,
+    /// The entries offered: their key (0 for the radio's 1) and message id.
+    pub entries: Vec<(usize, &'static str)>,
+    /// A station's page or a sub-page: BACK goes to the page before (on the stations page it
+    /// closes the menu).
+    pub sub: bool,
+}
+
+impl Page {
+    /// The title in a language (`tr`: `tf!` for the HUD font, `ts!` for the stroke font).
+    pub fn title_text(&self, tr: impl Fn(&str) -> String) -> String {
+        let t = tr(self.title);
+        if self.caps { title(&t) } else { t }
+    }
+}
+
 /// A page's title: a line of the page before, in capitals (without its "...").
 fn title(label: &str) -> String {
     label.trim_end_matches(['.', '…', ' ']).to_uppercase()
 }
 
-/// The menu's lines: its title, then each station or call offered on its key.
-fn lines(page: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
-    match page {
+/// The menu's page: its title, then each station or call offered on its key.
+fn page(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Option<Page> {
+    match station {
         None => {
-            let mut out = vec![tf!("radio-menu-title").to_string()];
-            for (k, &st) in Station::ALL.iter().enumerate() {
-                if reach.offers(st) {
-                    let label = match (st, reach.crew) {
-                        (Station::Crew, Some(role)) => role.name(),
-                        _ => tf!(st.id()).to_string(),
-                    };
-                    out.push(format!("{}  {label}", k + 1));
-                }
-            }
-            out
+            let entries = Station::ALL
+                .iter()
+                .enumerate()
+                .filter(|&(_, &st)| reach.offers(st))
+                .map(|(k, &st)| match (st, reach.crew) {
+                    (Station::Crew, Some(role)) => (k, role.name_id()),
+                    _ => (k, st.id()),
+                })
+                .collect();
+            Some(Page { title: "radio-menu-title", caps: false, entries, sub: false })
         }
         Some(Station::Crew) => {
-            let Some(role) = reach.crew else { return Vec::new() };
-            let head = match group {
-                Some(g) => title(&tf!(g.id())),
-                None => title(&role.name()),
+            let role = reach.crew?;
+            let title = match group {
+                Some(g) => g.id(),
+                None => role.name_id(),
             };
-            let mut out = vec![head];
-            for (k, item) in crate::crew_orders::page(role, group).into_iter().enumerate() {
-                let label = match item {
-                    Some(Item::Group(g)) => tf!(g.id()),
-                    Some(Item::Call(c)) => tf!(c.id()),
-                    None => continue,
-                };
-                out.push(format!("{}  {label}", k + 1));
-            }
-            out
+            let entries = crate::crew_orders::page(role, group)
+                .into_iter()
+                .enumerate()
+                .filter_map(|(k, item)| match item? {
+                    Item::Group(g) => Some((k, g.id())),
+                    Item::Call(c) => Some((k, c.id())),
+                })
+                .collect();
+            Some(Page { title, caps: true, entries, sub: true })
         }
         Some(st) => {
-            let mut out = vec![tf!(st.title_id()).to_string()];
-            for k in 0..st.calls() {
-                if reach.offers_call(st, k) {
-                    out.push(format!("{}  {}", k + 1, tf!(st.call_id(k))));
-                }
-            }
-            out
+            let entries = (0..st.calls())
+                .filter(|&k| reach.offers_call(st, k))
+                .map(|k| (k, st.call_id(k)))
+                .collect();
+            Some(Page { title: st.title_id(), caps: false, entries, sub: true })
         }
     }
+}
+
+/// The menu's lines on the message panel: its title, then each entry on its key.
+fn lines(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
+    let Some(p) = page(station, group, reach) else { return Vec::new() };
+    let mut out = vec![p.title_text(|id| tf!(id).to_string())];
+    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", k + 1, tf!(id))));
+    out
 }
 
 /// The pilot's callsign on the radio.
@@ -257,6 +305,23 @@ fn radio_menu(
         menu.station = None;
         menu.group = None;
     }
+    // The VR panel: in use it keeps the menu open; its BACK goes up a page, its CLOSE closes.
+    let panel = menu.panel_pick.take();
+    if menu.open.is_some() && std::mem::take(&mut menu.panel_busy) {
+        menu.open = Some(now);
+    }
+    match panel {
+        Some(PanelPick::Back) if menu.group.is_some() => {
+            menu.group = None;
+            menu.open = Some(now);
+        }
+        Some(PanelPick::Back) if menu.station.is_some() => {
+            menu.station = None;
+            menu.open = Some(now);
+        }
+        Some(PanelPick::Back | PanelPick::Close) => menu.open = None,
+        _ => {}
+    }
     if menu.open.is_some_and(|t| now - t > OPEN_SECS) {
         menu.open = None;
     }
@@ -267,7 +332,12 @@ fn radio_menu(
         atc: atc.as_ref().is_some_and(|a| a.callsign().is_some()),
         crew: crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), &combat.sim),
     };
-    let key = menu.open.and_then(|_| RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)));
+    let key = menu.open.and_then(|_| {
+        RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)).or(match panel {
+            Some(PanelPick::Key(k)) => Some(k),
+            _ => None,
+        })
+    });
     // A script's call goes straight to its station.
     let scripted = menu.script_pick.take().and_then(|n| {
         let st = Station::ALL.get(n as usize / 10)?;
@@ -401,7 +471,13 @@ fn radio_menu(
     if capture.0 != open {
         capture.0 = open;
     }
-    let want = if open { lines(menu.station, menu.group, &reach) } else { Vec::new() };
+    let shown = if open { page(menu.station, menu.group, &reach) } else { None };
+    if menu.shown != shown {
+        menu.shown = shown;
+    }
+    // In VR the panel shows it (`radio_panel.rs`), the message panel not.
+    let want =
+        if open && !settings.vr { lines(menu.station, menu.group, &reach) } else { Vec::new() };
     if notices.menu != want {
         notices.menu = want;
     }
@@ -466,6 +542,9 @@ fn close(
     menu.open = None;
     menu.station = None;
     menu.group = None;
+    menu.shown = None;
+    menu.panel_pick = None;
+    menu.panel_busy = false;
     capture.0 = false;
     notices.menu.clear();
 }

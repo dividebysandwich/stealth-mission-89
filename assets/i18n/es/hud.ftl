@@ -81,3 +81,4 @@ radio-awacs-nearest-base = Base amiga más cercana
 radio-atc-title = ATC
 radio-atc-approach = Solicitar aproximación
 radio-atc-weather = Solicitar meteorología
+radio-panel-hint = TOCAR + GATILLO, O STICK: ARRIBA/ABAJO, DERECHA = LLAMAR, IZQUIERDA = ATRÁS

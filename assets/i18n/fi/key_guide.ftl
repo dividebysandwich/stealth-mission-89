@@ -12,6 +12,7 @@ kg-vr-left-stick = VASEN_SAUVA
 kg-vr-stick = SAUVA
     .desc = Selaa tätä luetteloa (sormi kneeboardilla)
 kg-gun-target = Tykki
+kg-vr-radio = Radio: napautus avaa radiovalikon, pidä pohjassa puhuaksesi (moninpeli)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = HIIRI
 kg-mouse-point = OSOITA

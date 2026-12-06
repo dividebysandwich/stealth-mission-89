@@ -12,6 +12,7 @@ kg-vr-left-stick = VASAK_STICK
 kg-vr-stick = STICK
     .desc = Keri seda loendit (sõrm planšetil)
 kg-gun-target = Kahur
+kg-vr-radio = Raadio: lühike vajutus avab raadiomenüü, hoia all rääkimiseks (mitmikmäng)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = HIIR
 kg-mouse-point = OSUTA

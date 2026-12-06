@@ -88,3 +88,4 @@ radio-awacs-nearest-base = Najbliższa własna baza
 radio-atc-title = ATC
 radio-atc-approach = Poproś o podejście
 radio-atc-weather = Poproś o pogodę
+radio-panel-hint = DOTKNIJ + SPUST, LUB DRĄŻEK: GÓRA/DÓŁ, PRAWO = WYWOŁAJ, LEWO = WSTECZ

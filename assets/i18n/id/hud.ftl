@@ -81,3 +81,4 @@ radio-awacs-nearest-base = Pangkalan kawan terdekat
 radio-atc-title = ATC
 radio-atc-approach = Minta pendekatan
 radio-atc-weather = Minta cuaca
+radio-panel-hint = SENTUH + PELATUK, ATAU STIK: ATAS/BAWAH, KANAN = PANGGIL, KIRI = KEMBALI

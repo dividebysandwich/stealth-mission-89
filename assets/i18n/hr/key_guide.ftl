@@ -12,6 +12,7 @@ kg-vr-left-stick = LIJEVI_STICK
 kg-vr-stick = STICK
     .desc = Pomicati ovaj popis (prst na kneeboardu)
 kg-gun-target = Top
+kg-vr-radio = Radio: kratki pritisak za radijski izbornik, držanje za govor (više igrača)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MIŠ
 kg-mouse-point = POKAZIVANJE

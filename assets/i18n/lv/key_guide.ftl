@@ -10,6 +10,7 @@ kg-vr-left-stick = KREISAIS_STICK
 kg-vr-stick = STICK
     .desc = Ritināt šo sarakstu (pirksts uz kneeboard)
 kg-gun-target = Lielgabals
+kg-vr-radio = Radio: īss spiediens atver radio izvēlni, turi, lai runātu (vairāku spēlētāju)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = PELE
 kg-mouse-point = NORĀDĪT

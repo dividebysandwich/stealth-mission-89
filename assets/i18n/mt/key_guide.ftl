@@ -13,6 +13,7 @@ kg-vr-left-stick = STICK_XELLUGIJA
 kg-vr-stick = STICK
     .desc = Skrollja din il-lista (subgħa fuq il-kneeboard)
 kg-gun-target = Kanun
+kg-vr-radio = Radju: agħfas malajr għall-menu tar-radju, żomm biex titkellem (multiplayer)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MAWS
 kg-mouse-point = ISSEWWA

@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Nächste eigene Basis
 radio-atc-title = ATC
 radio-atc-approach = Anflug anfordern
 radio-atc-weather = Wetter anfordern
+radio-panel-hint = BERÜHREN + ABZUG, ODER STICK: AUF/AB, RECHTS = RUFEN, LINKS = ZURÜCK

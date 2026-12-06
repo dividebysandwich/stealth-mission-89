@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Cea mai apropiată bază prietenă
 radio-atc-title = ATC
 radio-atc-approach = Cere apropierea
 radio-atc-weather = Cere vremea
+radio-panel-hint = ATINGE + TRĂGACI, SAU MANȘĂ: SUS/JOS, DREAPTA = APEL, STÂNGA = ÎNAPOI

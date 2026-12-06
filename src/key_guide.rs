@@ -241,6 +241,10 @@ pub fn lines(config: &InputConfig, vr: bool) -> Vec<Line> {
                 let keys = format!("{side}_{}", m.input.name(hand).replace(' ', "_"));
                 let what = match m.target {
                     ButtonTarget::Gun => ts!("kg-gun-target").to_string(),
+                    // A tap opens the radio menu, held it talks (`cockpit3d::levers`).
+                    ButtonTarget::Action(crate::input::Action::Ptt) => {
+                        ts!("kg-vr-radio").to_string()
+                    }
                     ButtonTarget::Action(a) => crate::cockpit3d::tooltips::action_text(a).0,
                     t @ ButtonTarget::Osb(..) => crate::hotas::target_name(t),
                 };

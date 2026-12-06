@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Najbliža prijateljska baza
 radio-atc-title = ATC
 radio-atc-approach = Zatraži prilaz
 radio-atc-weather = Zatraži vrijeme
+radio-panel-hint = DODIR + OKIDAČ, ILI PALICA: GORE/DOLJE, DESNO = POZOVI, LIJEVO = NATRAG

@@ -81,3 +81,4 @@ radio-awacs-nearest-base = Närmaste egna bas
 radio-atc-title = ATC
 radio-atc-approach = Begär inflygning
 radio-atc-weather = Begär väder
+radio-panel-hint = RÖR + AVTRYCKARE, ELLER SPAK: UPP/NER, HÖGER = ANROP, VÄNSTER = TILLBAKA

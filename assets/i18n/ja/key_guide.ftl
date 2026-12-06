@@ -12,6 +12,7 @@ kg-vr-left-stick = 左スティック
 kg-vr-stick = スティック
     .desc = この一覧をスクロール（ニーボード上に指があるとき）
 kg-gun-target = 機関砲
+kg-vr-radio = 無線：短く押すと無線メニュー、長押しで通話（マルチプレイ）
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = マウス
 kg-mouse-point = ポイント

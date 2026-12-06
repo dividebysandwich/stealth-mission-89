@@ -81,3 +81,4 @@ radio-awacs-nearest-base = Base amica più vicina
 radio-atc-title = ATC
 radio-atc-approach = Richiedi avvicinamento
 radio-atc-weather = Richiedi meteo
+radio-panel-hint = TOCCA + GRILLETTO, O STICK: SU/GIÙ, DESTRA = CHIAMA, SINISTRA = INDIETRO

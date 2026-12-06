@@ -12,6 +12,7 @@ kg-vr-left-stick = STICK_CLÉ
 kg-vr-stick = STICK
     .desc = Scrollaigh an liosta seo (méar ar an kneeboard)
 kg-gun-target = Gunna
+kg-vr-radio = Raidió: brúigh go gearr don roghchlár raidió, coinnigh síos chun labhairt (ilimreoir)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = LUCH
 kg-mouse-point = POINTEÁIL

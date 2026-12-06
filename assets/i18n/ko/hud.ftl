@@ -82,3 +82,4 @@ radio-awacs-nearest-base = 가장 가까운 아군 기지
 radio-atc-title = ATC
 radio-atc-approach = 접근 요청
 radio-atc-weather = 기상 요청
+radio-panel-hint = 터치 + 트리거, 또는 스틱: 위/아래, 오른쪽 = 호출, 왼쪽 = 뒤로

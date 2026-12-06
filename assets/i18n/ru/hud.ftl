@@ -81,3 +81,4 @@ radio-awacs-nearest-base = Ближайшая своя база
 radio-atc-title = ATC
 radio-atc-approach = Запросить заход
 radio-atc-weather = Запросить погоду
+radio-panel-hint = КАСАНИЕ + КУРОК, ИЛИ СТИК: ВВЕРХ/ВНИЗ, ВПРАВО = ВЫЗОВ, ВЛЕВО = НАЗАД

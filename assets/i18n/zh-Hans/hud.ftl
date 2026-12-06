@@ -81,3 +81,4 @@ radio-awacs-nearest-base = 最近的友军基地
 radio-atc-title = ATC
 radio-atc-approach = 请求进近
 radio-atc-weather = 请求天气
+radio-panel-hint = 触摸 + 扳机，或摇杆：上/下，右 = 呼叫，左 = 返回

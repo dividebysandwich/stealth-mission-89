@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Tuvākā draudzīgā bāze
 radio-atc-title = ATC
 radio-atc-approach = Pieprasīt pieeju
 radio-atc-weather = Pieprasīt laikapstākļus
+radio-panel-hint = PIESKARIES + MĒLĪTE, VAI SVIRA: AUGŠUP/LEJUP, PA LABI = SAUKT, PA KREISI = ATPAKAĻ

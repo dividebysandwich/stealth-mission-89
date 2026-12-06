@@ -13,6 +13,7 @@ kg-vr-left-stick = STICK_IZQUIERDO
 kg-vr-stick = STICK
     .desc = Desplazar esta lista (dedo sobre la tablilla)
 kg-gun-target = Cañón
+kg-vr-radio = Radio: toque para el menú de radio, mantener para hablar (multijugador)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = RATÓN
 kg-mouse-point = SEÑALAR

@@ -12,6 +12,7 @@ kg-vr-left-stick = STICK_STÂNGA
 kg-vr-stick = STICK
     .desc = Derulați această listă (degetul pe planșetă)
 kg-gun-target = Tun
+kg-vr-radio = Radio: apăsare scurtă pentru meniul radio, ține apăsat pentru a vorbi (multiplayer)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MOUSE
 kg-mouse-point = INDICARE

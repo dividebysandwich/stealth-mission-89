@@ -12,6 +12,7 @@ kg-vr-left-stick = LEVÝ_STICK
 kg-vr-stick = STICK
     .desc = Posouvat tento seznam (prst na kneeboardu)
 kg-gun-target = Kanón
+kg-vr-radio = Rádio: klepnutím rádiové menu, podržením mluvit (multiplayer)
 kg-osb-target = MFD{ $mfd } OSB { $osb }
 kg-mouse = MYŠ
 kg-mouse-point = UKAZOVAT

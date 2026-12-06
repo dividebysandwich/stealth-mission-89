@@ -82,3 +82,4 @@ radio-awacs-nearest-base = Najbližšia vlastná základňa
 radio-atc-title = ATC
 radio-atc-approach = Vyžiadať priblíženie
 radio-atc-weather = Vyžiadať počasie
+radio-panel-hint = DOTYK + SPÚŠŤ, ALEBO PÁKA: HORE/DOLE, VPRAVO = VOLAŤ, VĽAVO = SPÄŤ
