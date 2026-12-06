@@ -117,6 +117,8 @@ pub enum Format {
     Icaws,
     Fcs,
     Cni,
+    /// The Maverick's seeker picture (`crate::mav_page`), with Mavericks aboard.
+    Mav,
 }
 
 /// The MAD page's bezel buttons (`MfdCmd::Asw`): the towed body out or in, a mark, the
@@ -175,7 +177,7 @@ pub const CARGO_FOURTH_FORMATS: [Format; 5] =
 
 /// Every format, in the order the format menu lists them down its sides (the radar's only with
 /// the radar, the cargo page only on the cargo jet): an aircraft has ten at most.
-pub const ALL_FORMATS: [Format; 22] = [
+pub const ALL_FORMATS: [Format; 23] = [
     Format::Hsd,
     Format::Harm,
     Format::Tgp,
@@ -198,6 +200,7 @@ pub const ALL_FORMATS: [Format; 22] = [
     Format::Icaws,
     Format::Fcs,
     Format::Cni,
+    Format::Mav,
 ];
 
 /// The formats an MFD's bottom bezel buttons start with (`radar`: the aircraft has a ground map
@@ -240,6 +243,7 @@ impl Format {
             Format::Icaws => "ICAWS",
             Format::Fcs => "FCS",
             Format::Cni => "CNI",
+            Format::Mav => "MAV",
         }
     }
 
@@ -267,7 +271,13 @@ impl Format {
     pub fn soi_capable(self) -> bool {
         matches!(
             self,
-            Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr | Format::Slam
+            Format::Hsd
+                | Format::Harm
+                | Format::Tgp
+                | Format::Gm
+                | Format::Fcr
+                | Format::Slam
+                | Format::Mav
         )
     }
 
@@ -292,7 +302,8 @@ impl Format {
             | Format::Fuel
             | Format::Icaws
             | Format::Fcs
-            | Format::Cni => Action::Maps,
+            | Format::Cni
+            | Format::Mav => Action::Maps,
             Format::Tgp => Action::CamAhead,
             Format::Sms => Action::Ordnance,
             Format::Hsi => Action::SelectWaypoint,
@@ -459,6 +470,9 @@ pub struct AvionicsState {
     /// only then (`offered`).
     pub harm_loaded: bool,
     pub slam_loaded: bool,
+    /// Mavericks aboard (the MAV page), and its narrow field of view (`crate::mav_page`).
+    pub mav_loaded: bool,
+    pub mav_narrow: bool,
     /// Jammer pods are loaded (the JAM page).
     pub jam_loaded: bool,
     /// The aircraft flown: its own engine instruments on the ENG format (`eng_page`).
@@ -830,6 +844,8 @@ impl Default for AvionicsState {
             cargo: false,
             harm_loaded: true,
             slam_loaded: false,
+            mav_loaded: false,
+            mav_narrow: false,
             jam_loaded: false,
             slam: default(),
             jam: default(),
@@ -994,6 +1010,10 @@ impl AvionicsState {
         }
         self.rows[index(side)].unwrap_or_else(|| {
             let mut row = formats(side, self.radar, self.cargo);
+            // With Mavericks aboard: their page on the right MFD instead of the map.
+            if side == MfdSide::Right && self.offered(Format::Mav) {
+                row[3] = Format::Mav;
+            }
             // The F/A-18E's right DDI: the SLAM-ER page instead of the map.
             if side == MfdSide::Right && self.offered(Format::Slam) {
                 row[3] = Format::Slam;
@@ -1043,15 +1063,17 @@ impl AvionicsState {
             && (f != Format::Harm || self.harm_loaded)
             && (f != Format::Slam || self.slam_loaded)
             && (f != Format::Jam || self.jam_loaded)
+            && (f != Format::Mav || self.mav_loaded)
     }
 
     /// The stores loaded changed (a new flight, a rearm): the weapons' formats come and go as
     /// with `set_radar`, the rows keeping their buttons (blank while not offered).
-    pub fn set_stores(&mut self, harm: bool, slam: bool, jam: bool) {
+    pub fn set_stores(&mut self, harm: bool, slam: bool, jam: bool, mav: bool) {
         let old = self.clone();
         self.harm_loaded = harm;
         self.slam_loaded = slam;
         self.jam_loaded = jam;
+        self.mav_loaded = mav;
         self.refit(&old);
         // The jammer pods aboard: the JAM page up on the centre display.
         if jam && !old.jam_loaded && self.mfds > 2 && self.shown(Format::Jam).is_none() {
@@ -1648,6 +1670,8 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
         MfdCmd::TgpCz => av.tgp.cz = true,
         // Applied before (`mfd::cam_zoom`).
         MfdCmd::CamZoom(_) | MfdCmd::CamZoomCycle => {}
+        // The Maverick's field of view: the other one, the narrow one, the wide one.
+        MfdCmd::MavFov(d) => av.mav_narrow = if d == 0 { !av.mav_narrow } else { d > 0 },
         // Moves the waypoint (`mfd::edit_waypoints`).
         MfdCmd::WaypointNudge(..) => {}
         MfdCmd::Ils => {
@@ -1776,7 +1800,12 @@ pub(crate) fn page_osb(
         (Format::Fcr, 16) => (fcr_el_label(av.fcr_el), Readout, false),
         (Format::Fcr, 17) => ("EL-", Cmd(MfdCmd::FcrElevation(-1)), false),
         (Format::Fcr, 18) => ("IFF", Cmd(MfdCmd::Iff), s.iff_asking),
-        (Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr, 4) => soi,
+        (Format::Hsd | Format::Harm | Format::Tgp | Format::Gm | Format::Fcr | Format::Mav, 4) => {
+            soi
+        }
+        (Format::Mav, 0) => {
+            (if av.mav_narrow { "NFOV" } else { "WFOV" }, Cmd(MfdCmd::MavFov(0)), av.mav_narrow)
+        }
         // The cargo page: the ramp up or down (the bay doors' key).
         (Format::Cgo, 0) => ("RAMP", OsbFn::Action(crate::input::Action::BayDoors), false),
         (Format::Mad, 0) => ("MAD", Cmd(MfdCmd::Asw(AswOsb::Mad)), av.mad_out),
@@ -1970,6 +1999,7 @@ fn draw_page(
         Format::Mad => crate::asw::mad::draw(c, &p.mad, p.state.av.mad_gain),
         Format::Cgo => crate::cargo_page::draw(c, p.cues.drop.as_ref(), crate::hud::blink(&p.time)),
         Format::Slam => crate::slam_page::draw(p, c, p.camera_see_through(side)),
+        Format::Mav => crate::mav_page::draw(p, c, p.camera_see_through(side)),
         Format::Jam => crate::jam_page::draw(p, c),
         Format::Tf => crate::tf_page::draw(p, c),
         Format::Sms if !av.sms_ord => draw_sms(p, c),
@@ -4153,8 +4183,9 @@ pub(crate) fn update_pod(
         state.av.tgp.track = None;
         state.av.tgp.idle = 0.0;
     }
-    let soi = state.av.soi_format() == Some(Format::Tgp);
-    let zoom = state.cam_zoom.unwrap_or(info.zoom.saturating_sub(1));
+    // (The Maverick page shares the pod's line of sight: slewed and locked from it the same.)
+    let soi = state.av.soi_format() == Some(Format::Tgp) || state.mav_picture();
+    let zoom = state.zoom_setting().unwrap_or(info.zoom.saturating_sub(1));
     // Not while the slew keys move a waypoint (the classic avionics have no SOI).
     let slew = if soi && shown && !crate::mfd::editing_waypoints(&state, &waypoints) {
         controls.slew
@@ -5014,7 +5045,7 @@ mod tests {
     #[test]
     fn unused_bottom_button_takes_a_format() {
         let mut s = MfdState { modern: true, ..default() };
-        s.av.set_stores(false, false, false);
+        s.av.set_stores(false, false, false, false);
         let mut raster = MapRaster::default();
         let press = |s: &mut MfdState, raster: &mut MapRaster, slot| {
             let Some((_, OsbFn::Cmd(cmd), _)) = osb(MfdSide::Left, slot, s) else { panic!() };
@@ -5068,25 +5099,25 @@ mod tests {
         let mut av = AvionicsState::default();
         av.select(MfdSide::Right, Format::Harm);
         assert_eq!(label(&av, MfdSide::Left, 1), Some("HARM"));
-        av.set_stores(false, false, false);
+        av.set_stores(false, false, false, false);
         assert_ne!(av.format(MfdSide::Right), Format::Harm);
         assert_eq!(label(&av, MfdSide::Left, 1), Some(""));
         assert!(av.available().all(|f| f != Format::Harm));
         assert_ne!(av.next_left_format(), Some(Format::Harm));
-        av.set_stores(true, false, false);
+        av.set_stores(true, false, false, false);
         assert!(av.available().any(|f| f == Format::Harm));
 
         // The F/A-18E: the SLAM page on the right DDI's row with SLAM-ERs, else the map.
         let mut av = AvionicsState { aircraft: crate::aircraft::AircraftKind::FA18E, ..default() };
-        av.set_stores(true, false, false);
+        av.set_stores(true, false, false, false);
         assert_eq!(av.formats(MfdSide::Right)[3], Format::Map);
         assert!(av.available().all(|f| f != Format::Slam));
-        av.set_stores(true, true, false);
+        av.set_stores(true, true, false, false);
         assert_eq!(av.formats(MfdSide::Right)[3], Format::Slam);
         assert!(av.available().any(|f| f == Format::Slam));
         // Not on another aircraft, loaded or not.
         let mut av = AvionicsState::default();
-        av.set_stores(true, true, false);
+        av.set_stores(true, true, false, false);
         assert!(!av.offered(Format::Slam));
     }
 

@@ -4974,8 +4974,18 @@ The C-5 and the CH-47 can fly an insertion and drop paratroopers instead of land
 ## 15.7 Pages that come with their weapons
 
 The modern avionics offer a weapon's page only with that weapon aboard: the HARM display with
-HARMs or Sidearms, the SLAM page with SLAM-ERs, the JAM page with jammer pods. A bottom button whose page
-is not offered stays blank.
+HARMs or Sidearms, the SLAM page with SLAM-ERs, the JAM page with jammer pods, the MAV page with
+Mavericks. A bottom button whose page is not offered stays blank.
+
+The MAV page (on the right MFD's bottom row instead of the map) shows the Maverick seeker's
+infrared picture under its white cross. It looks where the targeting pod and the locks do: make it
+the SOI to slew it and to lock what it holds with the lock key, as on the pod's page. While
+nothing is locked the cross leaves a wide gap in its middle; locked, the gap closes round the
+target. The small pointing cross shows where the seeker looks off the nose: steady on a lock
+within the launch limits, flashing outside them. The first top button (and the zoom keys with the
+page the SOI) switches between the wide and the narrow field of view; the wide one shows the
+narrow one's corners. With the pod's page up beside it, the picture goes to whichever of the two
+is the SOI (the other waits: STBY).
 
 # 16. THE A-6C INTRUDER
 

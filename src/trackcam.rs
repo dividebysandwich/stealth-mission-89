@@ -291,7 +291,7 @@ pub(crate) fn update_camera(
             crate::avionics::TgpMode::Slaved => info.zoom > 0,
             _ => false,
         };
-        let zoom = mfd.cam_zoom.unwrap_or_else(|| match range_m.filter(|_| targeted) {
+        let zoom = mfd.zoom_setting().unwrap_or_else(|| match range_m.filter(|_| targeted) {
             Some(r) => crate::combat::camera_zoom((r / (32.0 * crate::world::WU as f32)) as i32),
             None => crate::mfd::CAM_ZOOM_DEFAULT,
         });
@@ -348,7 +348,7 @@ pub(crate) fn update_camera(
         }
     };
     // A manual zoom; AUTO with nothing locked: 4X.
-    if let Some(z) = mfd.cam_zoom {
+    if let Some(z) = mfd.zoom_setting() {
         info.zoom = z + 1;
     } else if target.is_none() {
         info.zoom = crate::mfd::CAM_ZOOM_DEFAULT + 1;

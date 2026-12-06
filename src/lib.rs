@@ -99,6 +99,7 @@ mod loadout;
 mod log_file;
 mod lso;
 mod map_draw;
+mod mav_page;
 mod meatball;
 #[cfg(all(feature = "dev", target_os = "linux", target_env = "gnu"))]
 mod memory;

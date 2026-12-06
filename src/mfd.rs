@@ -225,7 +225,9 @@ impl MfdState {
             return tv;
         }
         if self.modern {
-            self.slam_picture() || self.av.shown(crate::avionics::Format::Tgp).is_some()
+            self.slam_picture()
+                || self.av.shown(crate::avionics::Format::Tgp).is_some()
+                || self.av.shown(crate::avionics::Format::Mav).is_some()
         } else {
             self.right == RightMfd::Camera
         }
@@ -238,10 +240,33 @@ impl MfdState {
             && self.av.slam.picture().is_some()
     }
 
-    /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's seeker (always).
+    /// The Maverick's seeker picture is up: its page shown, and the SOI or without the pod's
+    /// page beside it (which keeps the camera otherwise); a SLAM-ER's seeker takes it first.
+    pub fn mav_picture(&self) -> bool {
+        use crate::avionics::Format;
+        self.modern
+            && self.tomcat_tv.is_none()
+            && !self.slam_picture()
+            && self.av.shown(Format::Mav).is_some()
+            && (self.av.soi_format() == Some(Format::Mav) || self.av.shown(Format::Tgp).is_none())
+    }
+
+    /// The tracking camera's zoom as set (None: AUTO): the Maverick's field of view while its
+    /// picture is up.
+    pub fn zoom_setting(&self) -> Option<u8> {
+        if self.mav_picture() {
+            let narrow = self.av.mav_narrow;
+            Some(if narrow { crate::mav_page::ZOOM_NARROW } else { crate::mav_page::ZOOM_WIDE })
+        } else {
+            self.cam_zoom
+        }
+    }
+
+    /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's or a Maverick's
+    /// seeker (always).
     pub fn flir_on(&self) -> bool {
         // (The F-14's TCS is a television camera.)
-        (self.flir && self.tcs.is_none()) || self.slam_picture()
+        (self.flir && self.tcs.is_none()) || self.slam_picture() || self.mav_picture()
     }
 
     /// The SLAM-ER page's report to the simulation (the F/A-18E with the modern avionics).
@@ -321,9 +346,11 @@ impl MfdState {
     /// The tracking camera page is on this MFD (not covered by its format menu).
     pub fn camera_on(&self, side: MfdSide) -> bool {
         if self.modern {
-            // A SLAM-ER's seeker picture takes the camera from the pod.
+            // A SLAM-ER's seeker picture takes the camera from the pod, a Maverick's too.
             let page = if self.slam_picture() {
                 crate::avionics::Format::Slam
+            } else if self.mav_picture() {
+                crate::avionics::Format::Mav
             } else {
                 crate::avionics::Format::Tgp
             };
@@ -398,6 +425,8 @@ pub enum MfdCmd {
     /// Tracking camera zoom step in / out, the next step round (auto, 1X..6X).
     CamZoom(i8),
     CamZoomCycle,
+    /// The Maverick page's field of view: 0 the other one, above the narrow, below the wide.
+    MavFov(i8),
     /// Targeting pod snowplow (with the pod the SOI): locks dropped, fixed ahead.
     TgpSp,
     /// Targeting pod back to slaved (a target key).
@@ -632,6 +661,13 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
             }
         }
         MfdCmd::CamZoomCycle => Action::CameraZoomIn,
+        MfdCmd::MavFov(d) => {
+            if d >= 0 {
+                Action::CameraZoomIn
+            } else {
+                Action::CameraZoomOut
+            }
+        }
         MfdCmd::TgpSp => Action::ClearTarget,
         MfdCmd::TgpSlave => Action::SelectTarget,
         MfdCmd::TgpCz => Action::SelectWaypoint,
@@ -1054,8 +1090,10 @@ fn mfd_keys(
     let harm = HARM_PAGE_WEAPONS.into_iter().any(loaded);
     let slam = loaded(stealth_sim::SLAMER_WEAPON);
     let jam = crate::jam_page::pods_aboard(&stores, combat.as_deref()) > 0;
-    if (state.av.harm_loaded, state.av.slam_loaded, state.av.jam_loaded) != (harm, slam, jam) {
-        state.av.set_stores(harm, slam, jam);
+    let mav = loaded(crate::mav_page::MAVERICK_WEAPON);
+    let av = &state.av;
+    if (av.harm_loaded, av.slam_loaded, av.jam_loaded, av.mav_loaded) != (harm, slam, jam, mav) {
+        state.av.set_stores(harm, slam, jam, mav);
     }
     if state.av.aircraft != settings.aircraft {
         state.av.aircraft = settings.aircraft;
@@ -1147,6 +1185,7 @@ fn soi_zoom(state: &MfdState, a: Action) -> Option<MfdCmd> {
     };
     match state.av.soi_format().filter(|_| state.modern)? {
         Format::Tgp => Some(MfdCmd::CamZoom(d)),
+        Format::Mav => Some(MfdCmd::MavFov(d)),
         Format::Hsd | Format::Gm | Format::Fcr if d > 0 => Some(MfdCmd::ZoomIn),
         Format::Hsd | Format::Gm | Format::Fcr => Some(MfdCmd::ZoomOut),
         _ => None,
