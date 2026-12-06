@@ -139,4 +139,4 @@ kg-pan = 둘러보기 (길게 누름), 마우스와 같음
 kg-mouse-look = 마우스로 둘러보기 (길게 누름, 외부: 카메라 궤도 회전), 휠로 확대
 kg-click-control = 마우스 포인터 아래의 조종석 스위치나 버튼, 니보드 탭 누르기
 kg-ptt = 무선, 누르고 있으면 송신 (멀티플레이)
-kg-radio-menu = 무선 메뉴: 윙맨, AWACS, ATC(1-3, 다음 1-7)
+kg-radio-menu = 무선 메뉴: 윙맨, AWACS, ATC, 승무원(1-4, 다음 1-7)

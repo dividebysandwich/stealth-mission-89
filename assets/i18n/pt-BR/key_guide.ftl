@@ -140,4 +140,4 @@ kg-pan = Olhar ao redor (segurado), como o mouse
 kg-mouse-look = Olhar ao redor com o mouse (segurado; fora: orbitar a câmera), a roda faz zoom
 kg-click-control = Apertar o interruptor ou botão da cabine, ou a aba da prancheta, sob o ponteiro do mouse
 kg-ptt = Rádio, segure para falar (multijogador)
-kg-radio-menu = Menu de rádio: ala, AWACS, ATC (1-3, depois 1-7)
+kg-radio-menu = Menu de rádio: ala, AWACS, ATC, tripulação (1-4, depois 1-7)

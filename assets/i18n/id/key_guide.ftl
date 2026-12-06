@@ -140,4 +140,4 @@ kg-pan = Melihat sekeliling (ditahan), seperti mouse
 kg-mouse-look = Lihat sekeliling dengan mouse (ditahan; di luar: kamera mengorbit), roda memperbesar
 kg-click-control = Tekan sakelar atau tombol kokpit, atau tab kneeboard, di bawah penunjuk mouse
 kg-ptt = Radio, tahan untuk berbicara (multipemain)
-kg-radio-menu = Menu radio: wingman, AWACS, ATC (1-3, lalu 1-7)
+kg-radio-menu = Menu radio: wingman, AWACS, ATC, awak (1-4, lalu 1-7)

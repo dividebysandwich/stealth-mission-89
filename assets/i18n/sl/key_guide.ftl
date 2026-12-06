@@ -139,4 +139,4 @@ kg-pan = Razgledovanje (držanje), kot miška
 kg-mouse-look = Razgledovanje z miško (držanje; zunaj: kroženje kamere), kolesce povečuje
 kg-click-control = Pritisk stikala ali gumba v kabini, ali zavihka kolenske plošče, pod kazalcem miške
 kg-ptt = Radio, držite za govor (več igralcev)
-kg-radio-menu = Radijski meni: krilni pilot, AWACS, ATC (1-3, nato 1-7)
+kg-radio-menu = Radijski meni: krilni pilot, AWACS, ATC, posadka (1-4, nato 1-7)

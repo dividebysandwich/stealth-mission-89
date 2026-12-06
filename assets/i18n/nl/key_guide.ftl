@@ -137,4 +137,4 @@ kg-pan = Rondkijken (ingedrukt), zoals met de muis
 kg-mouse-look = Rondkijken met de muis (ingedrukt; buiten: de camera draait rond), het wiel zoomt
 kg-click-control = De schakelaar of knop in de cockpit, of het tabblad van het kniebord, onder de muisaanwijzer indrukken
 kg-ptt = Radio, ingedrukt houden om te praten (multiplayer)
-kg-radio-menu = Radiomenu: wingman, AWACS, ATC (1-3, dan 1-7)
+kg-radio-menu = Radiomenu: wingman, AWACS, ATC, bemanning (1-4, dan 1-7)

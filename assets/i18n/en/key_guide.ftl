@@ -139,4 +139,4 @@ kg-training = Go to training
 kg-resupply = Resupply
 kg-accept-tasking = Accept divert
 kg-quit = Quit
-kg-radio-menu = Radio menu: wingman, AWACS, ATC (1-3, then 1-7)
+kg-radio-menu = Radio menu: wingman, AWACS, ATC, crew (1-4, then 1-7)
