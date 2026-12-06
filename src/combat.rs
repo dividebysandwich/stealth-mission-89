@@ -1753,8 +1753,37 @@ fn publish(
     // The external tanks' fuel (filled as they are hung, lost with them).
     a.hang_tanks(sim.fuel_tanks().min(u8::MAX as usize) as u8);
 
-    // Stores (one entry per weapon carried) and gun.
-    let (groups, cur) = sim.weapon_groups();
+    // Stores (one entry per weapon carried) and gun. In another's aircraft (his gunner) the
+    // stores are his as the crew is told (the player's own aircraft waits parked, empty): the
+    // weapon selected is the gunner's own in a gunner's cockpit, else the owner's.
+    let me = sim.active_pilot();
+    let ridden = sim.crew_view(me).filter(|v| v.owner != me);
+    let crew_station = gunner.as_deref().and_then(|g| g.crew_station()).flatten();
+    let own_choice = ridden.is_some() && settings.gunner_cockpit;
+    let (bays, groups, cur) = match &ridden {
+        Some(v) => {
+            let bays: Vec<(i32, i32)> =
+                v.stores.iter().map(|&(w, n)| (w as i32, n as i32)).collect();
+            let mut groups: Vec<(i32, i32)> = Vec::new();
+            for &(w, n) in bays.iter().filter(|b| b.0 >= 0) {
+                match groups.iter_mut().find(|g| g.0 == w) {
+                    Some(g) => g.1 += n,
+                    None => groups.push((w, n)),
+                }
+            }
+            let kind = if own_choice {
+                crew_station.and_then(|s| bays.get(s as usize)).map(|b| b.0)
+            } else {
+                v.weapon.map(|w| w.0 as i32)
+            };
+            let cur = kind.and_then(|k| groups.iter().position(|g| g.0 == k));
+            (bays, groups, cur)
+        }
+        None => {
+            let (groups, cur) = sim.weapon_groups();
+            (sim.bays().0.to_vec(), groups, cur)
+        }
+    };
     let cur = cur.unwrap_or(crate::hud::NO_STORE);
     let new_bays: Vec<Bay> = groups
         .iter()
@@ -1777,13 +1806,16 @@ fn publish(
             }
         })
         .collect();
-    let gun = sim.has_gun().then(|| sim.gun_ammo().max(0) as u32);
-    let gun_selected = sim.gun_selected();
-    let gun_slave =
-        settings.aircraft.spec().turret.then_some(if gun_on_pod { "TGP" } else { "HMS" });
-    let stations: Vec<(Option<usize>, u32)> = sim
-        .bays()
-        .0
+    let turret = settings.aircraft.spec().turret;
+    let (gun, gun_selected) = match &ridden {
+        Some(v) => (
+            (turret || v.gun_ammo > 0).then_some(v.gun_ammo.max(0) as u32),
+            if own_choice { turret && crew_station.is_none() } else { v.weapon.is_none() },
+        ),
+        None => (sim.has_gun().then(|| sim.gun_ammo().max(0) as u32), sim.gun_selected()),
+    };
+    let gun_slave = turret.then_some(if gun_on_pod { "TGP" } else { "HMS" });
+    let stations: Vec<(Option<usize>, u32)> = bays
         .iter()
         .map(|&(w, n)| (groups.iter().position(|g| g.0 == w && w >= 0), n.max(0) as u32))
         .collect();

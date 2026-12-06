@@ -130,6 +130,14 @@ impl GunnerState {
     }
 }
 
+impl GunnerState {
+    /// In another's aircraft: the station whose missiles the player selected in its gunner's
+    /// cockpit (inner None: its gun, or a console). None in his own aircraft.
+    pub fn crew_station(&self) -> Option<Option<u8>> {
+        (self.at == Some(true)).then_some(self.station)
+    }
+}
+
 /// The chin gun is slaved to the pod (else to the helmet sight): another's gunner's own choice,
 /// else the simulation's.
 pub fn gun_on_pod(sim: &stealth_sim::Sim, state: Option<&GunnerState>) -> bool {
