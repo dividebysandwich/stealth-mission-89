@@ -133,7 +133,7 @@ impl CrewCombat {
 }
 
 /// The smaller angle `a` (rad) either way round.
-fn wrap(a: f32) -> f32 {
+pub(crate) fn wrap(a: f32) -> f32 {
     (a + PI).rem_euclid(TAU) - PI
 }
 

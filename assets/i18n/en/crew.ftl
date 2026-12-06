@@ -76,3 +76,29 @@ crew-say-break-right = Missile, breaking right
 crew-say-rolling-in = Rolling in
 crew-say-popping-up = Popping up
 crew-say-pulling-up = Pulling up
+
+## The AI back-seater's answers and calls (src/crew_wso.rs)
+
+crew-ack-attack-primary = Copy, working the primary
+crew-ack-attack-secondary = Copy, working the secondary
+crew-ack-engage-air = Copy, bandit at { $clock } o'clock, { $miles } miles
+crew-ack-engage-ground = Copy, threat at { $clock } o'clock, { $miles } miles
+crew-ack-hold-fire = Holding fire
+crew-unable-primary-done = The primary is done
+crew-unable-secondary-done = The secondary is done
+crew-unable-no-bandit = No bandit on the scope
+crew-unable-no-threat = No ground threat in sight
+crew-say-designated = Target designated, { $clock } o'clock, { $miles } miles
+crew-say-locked = Locked, { $clock } o'clock, { $miles } miles
+crew-say-primary-destroyed = Primary destroyed
+crew-say-secondary-destroyed = Secondary destroyed
+crew-say-splash = Splash one
+crew-say-threat-destroyed = Target destroyed
+crew-say-resuming = Resuming
+crew-say-rifle = Rifle
+crew-say-guns = Guns
+crew-say-winchester = Winchester
+crew-say-no-gimbal = Out of the gimbal, bring her round to the left
+crew-say-bandit = Bandit, { $clock } o'clock, { $miles } miles
+crew-say-spike = Spike, { $label }, { $clock } o'clock
+crew-say-launch = Launch, { $clock } o'clock

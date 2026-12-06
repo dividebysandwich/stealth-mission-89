@@ -901,7 +901,7 @@ pub struct Threat {
 }
 
 /// A lockable simulation object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContactRef {
     /// Flight unit index.
     Unit(usize),

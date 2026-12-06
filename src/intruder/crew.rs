@@ -245,6 +245,7 @@ pub(super) fn automatic(
     mut panel: ResMut<IntruderPanel>,
     mut combat: Option<ResMut<crate::combat::Combat>>,
     aircraft: Query<&crate::world::WorldPos, With<crate::flight::Player>>,
+    orders: Res<crate::crew_orders::CrewOrders>,
     mut wait: Local<f32>,
 ) {
     *wait -= time.delta_secs();
@@ -255,7 +256,10 @@ pub(super) fn automatic(
     let (Some(combat), Ok(pos)) = (combat.as_deref_mut(), aircraft.single()) else { return };
     let me = combat.sim.active_pilot();
     let aboard = combat.sim.crew_view(me).is_some_and(|v| v.gunner.is_some());
-    if aboard || panel.attack.is_none() || computer.designated {
+    // (Told to attack the primary or the secondary, `crew_orders`: that one, an attack on or
+    // not.)
+    let ordered = crate::crew_wso::CrewWso::ordered_target(&orders);
+    if aboard || (panel.attack.is_none() && ordered.is_none()) || computer.designated {
         return;
     }
     // The coordinates keyed, else the mission's targets (the route's primary and secondary
@@ -264,9 +268,10 @@ pub(super) fn automatic(
     let own = bevy::math::DVec2::new(pos.0.x, -pos.0.z);
     let steered = panel.keyed_waypoint().or_else(|| waypoints.target());
     let nose = aircraft_heading(&computer, own, steered);
-    let candidates: Vec<Waypoint> = match panel.keyed_waypoint() {
-        Some(k) => vec![k],
-        None => [anchor(1), anchor(2), waypoints.current]
+    let candidates: Vec<Waypoint> = match (ordered, panel.keyed_waypoint()) {
+        (Some(k), _) => waypoints.points.get(anchor(k + 1)).copied().into_iter().collect(),
+        (None, Some(k)) => vec![k],
+        (None, None) => [anchor(1), anchor(2), waypoints.current]
             .into_iter()
             .filter_map(|i| waypoints.points.get(i).copied())
             .collect(),

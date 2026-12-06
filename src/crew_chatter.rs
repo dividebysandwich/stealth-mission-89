@@ -105,6 +105,7 @@ impl Chatter {
     }
 
     /// The lines waiting.
+    #[cfg(test)]
     pub fn waiting(&self) -> impl Iterator<Item = &Line> {
         self.queue.iter()
     }

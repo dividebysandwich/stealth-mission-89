@@ -41,6 +41,7 @@ mod crew_combat;
 mod crew_landing;
 mod crew_orders;
 mod crew_takeoff;
+mod crew_wso;
 mod csar_view;
 mod debrief;
 #[cfg(not(target_arch = "wasm32"))]
@@ -479,6 +480,7 @@ pub fn run() {
             radio_menu::RadioMenuPlugin,
             crew_chatter::CrewChatterPlugin,
             crew_orders::CrewOrdersPlugin,
+            crew_wso::CrewWsoPlugin,
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,
