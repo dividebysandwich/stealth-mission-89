@@ -97,6 +97,7 @@ pub struct CrewWso {
     /// The target was set up (designated or locked) and said so.
     set_up: bool,
     lock_wait: f32,
+    tries: u8,
     select_wait: f32,
     shot_wait: f32,
     /// The trigger a gunner holds (the gunship's side guns, the chin gun).
@@ -449,7 +450,9 @@ fn work(
         d < DESIGNATE_RANGE && (off.abs() as f64) < DESIGNATE_CONE
     };
     if !held && in_reach && !own_set && state.lock_wait <= 0.0 {
-        state.lock_wait = LOCK_EVERY;
+        // (Asked less often while it will not hold: the target in cloud, say.)
+        state.tries = (state.tries + 1).min(5);
+        state.lock_wait = LOCK_EVERY * state.tries as f32;
         // (The pod follows the lock.)
         if role.fires() && mfd.av.tgp.mode != crate::avionics::TgpMode::Slaved {
             mfd.av.tgp.mode = crate::avionics::TgpMode::Slaved;
@@ -472,6 +475,9 @@ fn work(
                 combat.designate_at(x.round() as i32, y.round() as i32);
             }
         }
+    }
+    if held {
+        state.tries = 0;
     }
     if held && !state.set_up {
         state.set_up = true;

@@ -30,6 +30,7 @@ pub const CREW_TALKER: u8 = 252;
 /// The spoken talkers are this one and above (the coop players' ids below).
 pub const FIRST_SPOKEN: u8 = CREW_TALKER;
 /// Every spoken talker.
+#[cfg(not(target_arch = "wasm32"))]
 pub const SPOKEN: [u8; 3] = [ATC_TALKER, PILOT_TALKER, CREW_TALKER];
 
 pub struct TtsPlugin;
