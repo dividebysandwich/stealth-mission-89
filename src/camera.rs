@@ -1005,7 +1005,12 @@ fn update_rig(
     track: Res<crate::headtrack::HeadTrack>,
     manning: Option<Res<crate::station::Manning>>,
     theater: Option<Res<crate::world::Theater>>,
+    time: Res<Time>,
+    mut chase: Local<Option<f32>>,
 ) {
+    if state.view != View::Chase {
+        *chase = None;
+    }
     let (Ok(mut head), Ok(mut cam_tf)) = (head.single_mut(), cam.single_mut()) else { return };
     // The tracked head on top of the views' own direction (none in VR).
     let tracked = track.pose().unwrap_or_default();
@@ -1057,16 +1062,12 @@ fn update_rig(
             };
         }
         View::Chase => {
-            // Behind and above, looking along the flight direction (camera stays in the aircraft frame).
+            // Behind and above, level with the world, looking at the aircraft (centred however
+            // the camera is orbited); the orbit turns about the world's vertical.
             let d = 40.0 * 2f32.powf(-state.external_zoom());
-            *head = Transform::IDENTITY;
-            *cam_tf = orbited(
-                Vec3::new(0.0, d * 0.25, d),
-                Vec3::new(0.0, 0.0, -20.0),
-                &orbit,
-                a.orientation,
-                &floor,
-            );
+            let world_rot = Quat::from_rotation_y(-chase_heading(&mut chase, a, time.delta_secs()));
+            *head = Transform::from_rotation(a.orientation.inverse() * world_rot);
+            *cam_tf = orbited(Vec3::new(0.0, d * 0.25, d), Vec3::ZERO, &orbit, world_rot, &floor);
         }
         View::Side => {
             let d = 40.0 * 2f32.powf(-state.external_zoom());
@@ -1111,6 +1112,33 @@ fn update_rig(
     }
     // Projection (FOV, off-centre frustum) is set by the cockpit module from the classic
     // focal length.
+}
+
+/// How quickly the chase camera swings round behind a new heading (1/s, flying level).
+const CHASE_FOLLOW: f32 = 6.0;
+
+/// The chase camera's heading (radians, as `Aircraft::euler`): the nose's, followed the more
+/// slowly the steeper the nose points, so that it holds through a vertical climb or dive and
+/// swings round after the top of a loop instead of flipping. Snaps to the nose on entry (`last`
+/// none); straight up or down there, the belly's side decides.
+fn chase_heading(last: &mut Option<f32>, a: &Aircraft, dt: f32) -> f32 {
+    let f = a.orientation * Vec3::NEG_Z;
+    let w = Vec2::new(f.x, f.z).length();
+    let to = f.x.atan2(-f.z);
+    let h = match *last {
+        Some(h) => {
+            let diff = (to - h + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            h + diff * (1.0 - (-CHASE_FOLLOW * w * w * dt).exp())
+        }
+        None if w < 0.05 => {
+            let u = a.orientation * Vec3::Y;
+            (-u.x).atan2(u.z)
+        }
+        None => to,
+    };
+    *last = Some(h);
+    h
 }
 
 /// An external camera at `pos` looking at `target` (rig frame), orbited around the aircraft:
