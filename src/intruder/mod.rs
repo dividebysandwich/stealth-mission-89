@@ -372,6 +372,9 @@ pub enum Key {
     /// The bombardier/navigator's camera button: a frame from the camera pod, whatever is
     /// selected.
     Camera,
+    /// POD FWD beside it: the targeting pod straight ahead of the nose (and a little down), the
+    /// locks dropped, as SP on a targeting pod page.
+    PodForward,
 }
 
 pub(crate) const VDI_DISPLAYS: [VdiDisplay; 4] =
@@ -442,6 +445,7 @@ impl Key {
         v.extend((0..QUANTITY_KEYS).map(Key::Quantity));
         v.extend((0..ACTION_KEYS).map(Key::Action));
         v.push(Key::Camera);
+        v.push(Key::PodForward);
         v
     }
 
@@ -485,7 +489,8 @@ impl Key {
             | Key::Clear
             | Key::Quantity(_)
             | Key::Action(_)
-            | Key::Camera => "cap",
+            | Key::Camera
+            | Key::PodForward => "cap",
         }
     }
 
@@ -559,6 +564,7 @@ impl Key {
             Key::Quantity(n) => QUANTITY_LABELS[n.min(QUANTITY_KEYS - 1) as usize],
             Key::Action(n) => ACTION_LABELS[n.min(ACTION_KEYS - 1) as usize],
             Key::Camera => "CAMERA",
+            Key::PodForward => "POD FWD",
         }
     }
 
@@ -603,6 +609,7 @@ impl Key {
             },
             Key::Action(0) => "tip-a6-pos",
             Key::Camera => "tip-a6-camera",
+            Key::PodForward => "tip-a6-pod-forward",
             // They latch or move, and that is all.
             Key::OneScan
             | Key::Erase
@@ -675,6 +682,10 @@ pub struct IntruderPanel {
     /// new target (`computer::drive`). Not shared: the other seat's pod follows this one's.
     #[serde(skip)]
     pub cue_pod: bool,
+    /// POD FWD was pressed here: the pod is to look straight ahead (`computer::drive`). Not
+    /// shared either: the other seat's pod follows this one's.
+    #[serde(skip)]
+    pub pod_forward: bool,
 }
 
 /// Coordinates as they are keyed: the field the digits go to, each field's value so far (None
@@ -747,6 +758,7 @@ impl Default for IntruderPanel {
             keying: None,
             keyed: None,
             cue_pod: false,
+            pod_forward: false,
         }
     }
 }
@@ -789,6 +801,7 @@ impl IntruderPanel {
             Key::OneScan => self.one_scan = !self.one_scan,
             Key::Erase => self.erases = self.erases.wrapping_add(1),
             Key::Camera => self.photos = self.photos.wrapping_add(1),
+            Key::PodForward => self.pod_forward = true,
             Key::Clearance => self.clearance = next(&CLEARANCES, self.clearance),
             Key::TrackFunction => self.track = next(&TRACKS, self.track),
             Key::DisplayScale => self.scale = next(&SCALES, self.scale),
@@ -1454,5 +1467,18 @@ mod tests {
         p.press(Key::Station(4));
         let text = serde_json::to_string(&p).unwrap();
         assert_eq!(serde_json::from_str::<IntruderPanel>(&text).unwrap(), p);
+    }
+
+    #[test]
+    fn pod_forward_asks_for_the_pod_ahead_once_and_is_not_shared() {
+        let mut p = IntruderPanel::default();
+        assert!(Key::all().contains(&Key::PodForward));
+        assert_eq!(Key::PodForward.label(), "POD FWD");
+        p.press(Key::PodForward);
+        assert!(p.pod_forward);
+        // Local to the seat that pressed it (the other follows the shared pod).
+        let back: IntruderPanel =
+            serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert!(!back.pod_forward);
     }
 }

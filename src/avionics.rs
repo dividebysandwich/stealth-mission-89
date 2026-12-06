@@ -547,6 +547,10 @@ pub struct TgpState {
     cz: bool,
     /// A point the pod is to hold as CZ holds the steerpoint (the A-6's keyed target).
     pub cue: Option<crate::hud::Waypoint>,
+    /// Snowplow asked for without the pod's page (the A-6 bombardier/navigator's POD FWD key):
+    /// `update_pod` takes it as SP after the crew's shared pod is followed, so it wins, and the
+    /// other seat's pod follows it.
+    pub snowplow: bool,
     /// The gun or vehicle (`Sim::units` index) the point track follows.
     pub track: Option<usize>,
     /// The player moved it this frame (slewed, locked, sent to a steerpoint or to the helmet
@@ -4128,6 +4132,16 @@ pub(crate) fn update_pod(
             state.av.soi = Some(Format::Tgp);
         }
     }
+    // POD FWD: as SP, from the panel.
+    let forward = std::mem::take(&mut state.av.tgp.snowplow);
+    if forward {
+        state.av.tgp.mode = TgpMode::Snowplow;
+        state.av.tgp.track = None;
+        state.av.tgp.idle = 0.0;
+        if let Some(combat) = &mut combat {
+            combat.clear_target();
+        }
+    }
     // Target cleared: the pod holds the current steerpoint (not the gunship's, which follows the
     // helmet), without snapping onto a unit there (that would lock it again).
     if clear
@@ -4148,7 +4162,7 @@ pub(crate) fn update_pod(
         Vec2::ZERO
     };
     let tgp = &mut state.av.tgp;
-    tgp.moved |= cz || slew.length() > 0.05 || (lock && soi) || (clear && !turret);
+    tgp.moved |= cz || forward || slew.length() > 0.05 || (lock && soi) || (clear && !turret);
     // A point track on a unit follows it, until slewed off or it is gone.
     if let Some(k) = tgp.track {
         let at = combat.as_deref().and_then(|c| vehicle_at(c, k, &ground));

@@ -222,6 +222,11 @@ pub(super) fn drive(
             );
         }
     }
+    // POD FWD: the pod straight ahead, as SP.
+    if std::mem::take(&mut panel.pod_forward) {
+        mfd.av.tgp.cue = None;
+        mfd.av.tgp.snowplow = true;
+    }
     let Some(combat) = combat.as_deref_mut() else { return };
     let (bays, cur) = combat.sim.bays();
     let bays = bays.to_vec();

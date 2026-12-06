@@ -330,6 +330,8 @@ mod tests {
             q.key_presses = p.key_presses;
             q.entry = p.entry;
             q.keying = p.keying;
+            // POD FWD stays with the seat that pressed it (the pod itself is shared).
+            q.pod_forward = p.pod_forward;
             assert_eq!(q, p, "after {key:?}");
         }
     }

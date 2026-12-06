@@ -295,6 +295,7 @@ tip-a6-digit = Broj točke rute ili sljedeća znamenka koordinate
 tip-a6-pos = S TARGET: unesi upisane koordinate
 tip-a6-no-effect = Bez učinka u igri
 tip-a6-camera = Snima kadar kamerom bez obzira na odabrano oružje
+tip-a6-pod-forward = Usmjerava ciljnički kontejner ravno naprijed i otpušta zahvate
 tip-a6-light-attack = Tipka napada je pritisnuta
 tip-a6-light-in-range = Ispuštanje je za manje od 20 s
 tip-a6-light-computer = Računalo isključeno, nema cilja ili su koordinate odbijene
