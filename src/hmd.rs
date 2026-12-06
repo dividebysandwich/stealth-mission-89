@@ -494,9 +494,14 @@ fn draw(
     draw_visor(&mut tex.canvas, &frame);
     if let Some(mut f) = virtual_hud {
         f.field_bottom = None;
+        // Drawn at a large combiner's scale (the aircraft's own is for a HUD glass it doesn't
+        // have): the text and tapes as large on the visor as on such a HUD. The visor reads
+        // the canvas back at the scale it was drawn at, or the pitch ladder, the horizon and
+        // the flight path marker would swing that many times too far.
+        f.scale = crate::hud::modern::SCALE;
         let mut h = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
         crate::hud::modern::draw(&mut h, &f);
-        draw_virtual_hud(&mut tex.canvas, &h, head.inverse() * a.orientation);
+        draw_virtual_hud(&mut tex.canvas, &h, f.scale, head.inverse() * a.orientation);
     }
     tex.dirty = true;
 }
@@ -653,11 +658,13 @@ const VIRTUAL_HUD_COS: f32 = 0.57;
 /// cosine of the line of sight (about 12 degrees): the visor's own step aside for them.
 const READOUTS_COS: f32 = 0.978;
 
-/// The HUD canvas `hud` (`hud::modern`'s angular canvas, its centre the nose) drawn on the visor
-/// where it lies seen from the head (`to_head`: the aircraft's frame to the head's): each visor
-/// pixel looks along its direction into the HUD's.
-fn draw_virtual_hud(c: &mut Canvas, hud: &Canvas, to_head: Quat) {
-    use crate::hud::modern::{CX as HX, CY as HY, SCALE as HS};
+/// The HUD canvas `hud` (`hud::modern`'s canvas, its centre the nose, drawn at `scale` pixels
+/// per unit of the tangent plane: its `HudFrame::scale`) drawn on the visor where it lies seen
+/// from the head (`to_head`: the aircraft's frame to the head's): each visor pixel looks along
+/// its direction into the HUD's.
+fn draw_virtual_hud(c: &mut Canvas, hud: &Canvas, scale: f32, to_head: Quat) {
+    use crate::hud::modern::{CX as HX, CY as HY};
+    let hs = scale;
     let nose = to_head * Vec3::NEG_Z;
     if -nose.z < VIRTUAL_HUD_COS {
         return;
@@ -671,8 +678,8 @@ fn draw_virtual_hud(c: &mut Canvas, hud: &Canvas, to_head: Quat) {
             if d.z > -1e-3 {
                 continue;
             }
-            let hx = (HX + HS * d.x / -d.z) as i32;
-            let hy = (HY - HS * d.y / -d.z) as i32;
+            let hx = (HX + hs * d.x / -d.z) as i32;
+            let hy = (HY - hs * d.y / -d.z) as i32;
             if hx >= 0 && hy >= 0 && hx < hw && hy < hh && hud.px[(hy * hw + hx) as usize] != 0 {
                 c.px[y * WIDTH + x] = INK;
             }
@@ -772,7 +779,7 @@ mod tests {
         hud.px[hy * hud.w + hx] = 1;
         let lit = |to_head: Quat| {
             let mut c = Canvas::new(WIDTH, HEIGHT);
-            draw_virtual_hud(&mut c, &hud, to_head);
+            draw_virtual_hud(&mut c, &hud, crate::hud::modern::SCALE, to_head);
             c.px.iter().position(|&p| p == INK).map(|i| (i % WIDTH, i / WIDTH))
         };
         let (x, y) = lit(Quat::IDENTITY).unwrap();
@@ -782,6 +789,75 @@ mod tests {
         assert!(x as f32 > CX + 150.0, "{x}");
         // Looking back: nothing.
         assert!(lit(Quat::from_rotation_y(std::f32::consts::PI)).is_none());
+    }
+
+    /// The virtual HUD is conformal: a symbol drawn at an angle off the nose is on the visor at
+    /// that angle, whatever scale the HUD's canvas was drawn at.
+    #[test]
+    fn virtual_hud_symbols_lie_at_their_angles() {
+        // (Within the canvas's top at both scales.)
+        let el = 5f32.to_radians();
+        for scale in [crate::hud::modern::SCALE, 2080.0] {
+            let mut hud = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
+            let (hx, hy) = (crate::hud::modern::CX, crate::hud::modern::CY - scale * el.tan());
+            hud.px[hy as usize * hud.w + hx as usize] = 1;
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            draw_virtual_hud(&mut c, &hud, scale, Quat::IDENTITY);
+            let lit: Vec<usize> =
+                c.px.iter()
+                    .enumerate()
+                    .filter(|(_, p)| **p == INK)
+                    .map(|(i, _)| i / WIDTH)
+                    .collect();
+            let want = CY - SCALE * el.tan();
+            assert!(
+                !lit.is_empty() && lit.iter().all(|&y| (y as f32 - want).abs() <= 2.0),
+                "{scale}: {lit:?} {want}"
+            );
+        }
+    }
+
+    /// The helmet HUD, nose 6 degrees up and the head level: its horizon line is on the real
+    /// horizon (the visor's middle row), not twice as far below it (the F-35's canvas scale read
+    /// back at the large combiner's), whatever scale it is drawn at.
+    #[test]
+    fn virtual_hud_horizon_is_the_horizon() {
+        for scale in [crate::hud::modern::SCALE, 2080.0] {
+            horizon_at(scale);
+        }
+    }
+
+    fn horizon_at(scale: f32) {
+        use crate::hud::modern;
+        // (The horizon inside the HUD's field at both scales.)
+        let pitch = 6f32.to_radians();
+        let nose_up = Quat::from_rotation_x(pitch);
+        let f = crate::hud::HudFrame {
+            scale,
+            orientation: nose_up,
+            path_dir: nose_up * Vec3::NEG_Z,
+            pitch: (pitch / std::f32::consts::TAU * 65536.0) as i16,
+            knots: 420,
+            alt: 12_000,
+            gees: 16,
+            ..Default::default()
+        };
+        let mut h = Canvas::new(modern::WIDTH, modern::HEIGHT);
+        modern::draw(&mut h, &f);
+        let mut c = Canvas::new(WIDTH, HEIGHT);
+        // The aircraft's frame to the level head's.
+        draw_virtual_hud(&mut c, &h, f.scale, nose_up);
+        let row = |y: f32| {
+            (y as usize - 2..=y as usize + 2)
+                .map(|r| c.px[r * WIDTH..(r + 1) * WIDTH].iter().filter(|&&p| p == INK).count())
+                .sum::<usize>()
+        };
+        let horizon = row(CY);
+        let doubled = row(CY + SCALE * pitch.tan());
+        assert!(
+            horizon > 100 && horizon > 3 * doubled,
+            "{scale}: horizon {horizon}, doubled {doubled}"
+        );
     }
 
     /// The line of sight through a triangle ahead, not one behind or beside it.
