@@ -104,8 +104,10 @@ pub struct CrewWso {
     gun: bool,
     /// Rounds a gunner fired (the test aid's count).
     pub shots: u32,
-    /// The aircraft called already, and the mission's targets seen done.
+    /// The aircraft called already (the F-14's: as contacts its IFF has yet to ask), and the
+    /// mission's targets seen done.
     called: HashSet<ContactRef>,
+    asked: HashSet<ContactRef>,
     done: [bool; 2],
 }
 
@@ -131,12 +133,22 @@ fn miles(m: f64) -> u32 {
     (m / 1852.0).round().max(1.0) as u32
 }
 
-/// The nearest hostile aircraft on the displays: what locks it, and how far it is (m).
-fn nearest_air(contacts: &Contacts, east: f64, north: f64) -> Option<(ContactRef, Contact, f64)> {
+/// The nearest aircraft on the displays that is no friend: what locks it, and how far it is
+/// (m). The F-14's are friends or foes by what its own IFF found (`iff`: unknown until the RIO
+/// has interrogated them), the others' by what their displays show.
+fn nearest_air(
+    contacts: &Contacts,
+    iff: Option<&crate::awg9::Awg9>,
+    east: f64,
+    north: f64,
+) -> Option<(ContactRef, Contact, f64)> {
     contacts
         .shown()
-        .filter(|c| matches!(c.kind, ContactKind::Aircraft | ContactKind::Drone))
-        .filter(|c| !c.friendly && !c.own && c.identity != Some(true))
+        .filter(|c| matches!(c.kind, ContactKind::Aircraft | ContactKind::Drone) && !c.own)
+        .filter(|c| match (iff, c.target) {
+            (Some(iff), Some(r)) => iff.identity(r) != Some(true),
+            _ => !c.friendly && c.identity != Some(true),
+        })
         .filter_map(|c| match c.target {
             Some(r @ (ContactRef::Unit(_) | ContactRef::Pilot(_))) => {
                 Some((r, *c, (c.east - east).hypot(c.north - north) * WU))
@@ -208,6 +220,7 @@ fn work(
         MessageWriter<crate::avionics::LockRequest>,
         MessageWriter<crate::avionics::PodTrack>,
     ),
+    awg9: Option<Res<crate::awg9::Awg9>>,
     player: Query<(&Aircraft, &WorldPos), With<Player>>,
 ) {
     let dt = time.delta_secs();
@@ -220,7 +233,8 @@ fn work(
     else {
         if state.target.is_some() || orders.wso.is_some() || orders.hold_fire {
             let keep = (std::mem::take(&mut state.called), state.done, state.shots);
-            *state = CrewWso { called: keep.0, done: keep.1, shots: keep.2, ..default() };
+            let asked = std::mem::take(&mut state.asked);
+            *state = CrewWso { called: keep.0, asked, done: keep.1, shots: keep.2, ..default() };
             orders.wso = None;
             orders.hold_fire = false;
         }
@@ -249,6 +263,9 @@ fn work(
 
     let name = role.name();
     let t = |id: &str| tf!(id).to_string();
+    // The F-14's own IFF tells its friends from its foes (the RIO interrogates what the radar
+    // holds, `tomcat::crew`).
+    let iff = awg9.as_deref().filter(|_| kind == AircraftKind::F14);
     let (east, north, _) = bevy_to_wu(pos.0);
     let (heading, ..) = a.euler();
     let rel = |e: f64, n: f64| ((e - east) as f32).atan2((n - north) as f32) - heading;
@@ -274,7 +291,7 @@ fn work(
                     t(if k == 0 { "crew-ack-attack-primary" } else { "crew-ack-attack-secondary" })
                 }
             }
-            CrewCall::EngageAir => match nearest_air(&contacts, east, north) {
+            CrewCall::EngageAir => match nearest_air(&contacts, iff, east, north) {
                 Some((r, c, d)) => {
                     orders.wso = Some(WsoOrder::EngageAir);
                     state.target = Some(Target::Air(r));
@@ -377,9 +394,31 @@ fn work(
         if state.target.take().is_some() {
             orders.wso = None;
         }
-        callouts(&mut state, &mut chatter, &contacts, &emitters, &name, east, north, heading);
+        callouts(
+            &mut state,
+            &mut chatter,
+            &contacts,
+            iff,
+            &emitters,
+            &name,
+            (east, north),
+            heading,
+        );
         return;
     };
+    // The F-14's IFF found the aircraft he was told to engage a friend: off it.
+    if let (Some(Target::Air(r)), Some(iff)) = (state.target, iff)
+        && iff.identity(r) == Some(true)
+    {
+        chatter.crew(&name, t("crew-say-friendly"));
+        if state.set_up {
+            combat.clear_target();
+        }
+        state.target = None;
+        state.set_up = false;
+        orders.wso = None;
+        return;
+    }
     if gone {
         // Done: back to what he was doing.
         let said = match state.target {
@@ -527,20 +566,26 @@ fn callouts(
     state: &mut CrewWso,
     chatter: &mut Chatter,
     contacts: &Contacts,
+    iff: Option<&crate::awg9::Awg9>,
     emitters: &crate::rwr::Emitters,
     name: &str,
-    east: f64,
-    north: f64,
+    (east, north): (f64, f64),
     heading: f32,
 ) {
     let rel = |e: f64, n: f64| ((e - east) as f32).atan2((n - north) as f32) - heading;
-    if let Some((r, c, d)) = nearest_air(contacts, east, north)
-        && !state.called.contains(&r)
-        && chatter.may("crew-bandit", BANDIT_EVERY)
-    {
-        state.called.insert(r);
-        let text = tf!("crew-say-bandit", clock = clock(rel(c.east, c.north)), miles = miles(d));
-        chatter.crew(name, text.to_string());
+    if let Some((r, c, d)) = nearest_air(contacts, iff, east, north) {
+        // (The F-14's: a contact until its IFF has asked it, a bandit once it gave no answer.)
+        let unknown = iff.is_some_and(|i| i.identity(r).is_none());
+        let (said, id) = if unknown {
+            (&mut state.asked, "crew-say-contact")
+        } else {
+            (&mut state.called, "crew-say-bandit")
+        };
+        if !said.contains(&r) && chatter.may(id, BANDIT_EVERY) {
+            said.insert(r);
+            let text = tf!(id, clock = clock(rel(c.east, c.north)), miles = miles(d));
+            chatter.crew(name, text.to_string());
+        }
     }
     // (The list is sorted most dangerous first.)
     if let Some(e) = emitters.list.iter().find(|e| e.launch) {
@@ -602,12 +647,12 @@ mod tests {
         let mut unseen = air(ContactRef::Unit(4), 5.0 * km, false);
         unseen.seen = false;
         contacts.list.push(unseen);
-        let (r, _, d) = nearest_air(&contacts, 0.0, 0.0).unwrap();
+        let (r, _, d) = nearest_air(&contacts, None, 0.0, 0.0).unwrap();
         assert_eq!(r, ContactRef::Unit(3));
         assert!((d - 20_000.0).abs() < 1.0);
         // Too far: none.
         let mut far = Contacts::default();
         far.list.push(air(ContactRef::Unit(1), 200.0 * km, false));
-        assert!(nearest_air(&far, 0.0, 0.0).is_none());
+        assert!(nearest_air(&far, None, 0.0, 0.0).is_none());
     }
 }

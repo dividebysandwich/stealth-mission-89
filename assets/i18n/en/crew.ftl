@@ -102,3 +102,5 @@ crew-say-no-gimbal = Out of the gimbal, bring her round to the left
 crew-say-bandit = Bandit, { $clock } o'clock, { $miles } miles
 crew-say-spike = Spike, { $label }, { $clock } o'clock
 crew-say-launch = Launch, { $clock } o'clock
+crew-say-contact = Contact, { $clock } o'clock, { $miles } miles, interrogating
+crew-say-friendly = IFF says friendly, off him

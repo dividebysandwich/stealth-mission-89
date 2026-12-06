@@ -1,4 +1,5 @@
-//! IFF in the jets with an air-to-air radar (the F-14's AWG-9 has its own, `crate::awg9`): the
+//! IFF in the jets with an air-to-air radar (the F-14's AWG-9 has its own, `crate::awg9`, whose pushes
+//! go to the side's picture from `tomcat::avionics`): the
 //! aircraft on the displays are UNKNOWN until interrogated. The IFF key (`Action::Iff`, the A/A
 //! radar page's IFF button) asks every aircraft shown within the interrogator's reach ahead
 //! (`REACH_M`, `REACH_AZ` off the nose); their answers (friend, or no answer: hostile) stay with

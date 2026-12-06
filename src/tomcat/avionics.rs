@@ -373,7 +373,7 @@ pub(super) fn radar_controls(
     mut radar: ResMut<Awg9>,
     (mut hooks, mut iffs): (Local<Option<u8>>, Local<Option<u8>>),
     (mut acm, mut was_stt): (Local<Option<(Mode, f32)>>, Local<bool>),
-    (combat, hud): (Option<Res<crate::combat::Combat>>, Res<crate::hud::HudState>),
+    (mut combat, hud): (Option<ResMut<crate::combat::Combat>>, Res<crate::hud::HudState>),
     (mut locks, mut unlocks): (
         MessageWriter<crate::avionics::LockRequest>,
         MessageWriter<crate::avionics::Unlock>,
@@ -453,12 +453,20 @@ pub(super) fn radar_controls(
         }
     }
     *hooks = Some(panel.hooks);
-    // The IFF button pushed (in either seat: the push goes across with the panel, so both
-    // seats' radars interrogate what they hold and show the same friends and foes).
+    // The IFF button pushed (in either seat, or by the automatic RIO: the push goes across
+    // with the panel, so both seats' radars interrogate what they hold and show the same
+    // friends and foes). The answers go to the side's air picture too (`Commands::iff`), sent
+    // by the aircraft's owner: a remote RIO's push reaches him with the panel.
     let pushes = panel.iffs & 0xf;
     if iffs.is_some_and(|k| k != pushes) {
         panel.interrogating = IFF_SECS;
         radar.interrogate();
+        if let Some(c) = combat.as_deref_mut() {
+            let me = c.sim.active_pilot();
+            if c.sim.crew_view(me).is_none_or(|v| v.owner == me) {
+                c.interrogate();
+            }
+        }
     } else if panel.interrogating > 0.0 {
         panel.interrogating = (panel.interrogating - dt).max(0.0);
     }
