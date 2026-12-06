@@ -1,4 +1,5 @@
 pub mod aaa;
+pub mod air_picture;
 pub mod ai_loadout;
 pub mod asw;
 pub mod awacs;

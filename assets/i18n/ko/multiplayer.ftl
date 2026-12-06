@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = 아군 항공기
 pic-friendly-helicopter = 아군 헬기
 pic-enemy-fighter = 적 전투기 (레이더 포착)
+pic-unknown-aircraft = 미확인 항공기 (식별 전)
 pic-sam-known = SAM 기지 (확인됨)
 pic-guns-known = 대공포 / MANPADS (확인됨)
 pic-armour = 전차 / 보병전투차 (적: 시야 내)

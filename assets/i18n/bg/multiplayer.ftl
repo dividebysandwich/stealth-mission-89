@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Наш самолет
 pic-friendly-helicopter = Наш хеликоптер
 pic-enemy-fighter = Вражески изтребител (на радара)
+pic-unknown-aircraft = Неизвестен самолет (неидентифициран)
 pic-sam-known = SAM позиция (известна)
 pic-guns-known = Оръдия / MANPADS (известни)
 pic-armour = Танк / БМП (враг: в полезрение)

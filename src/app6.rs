@@ -21,16 +21,19 @@ pub fn with_ink(ink: egui::Color32, draw: impl FnOnce()) {
     INK.set(before);
 }
 
-/// APP-6's light fill colours: friend cyan, hostile red, neutral green.
+/// APP-6's light fill colours: friend cyan, hostile red, neutral green, unknown yellow.
 pub const FRIEND: egui::Color32 = egui::Color32::from_rgb(128, 224, 255);
 pub const HOSTILE: egui::Color32 = egui::Color32::from_rgb(255, 128, 128);
 pub const NEUTRAL: egui::Color32 = egui::Color32::from_rgb(170, 255, 170);
+pub const UNKNOWN: egui::Color32 = egui::Color32::from_rgb(255, 255, 128);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Affiliation {
     Friend,
     Hostile,
     Neutral,
+    /// Not identified (the air picture's tracks): a quatrefoil.
+    Unknown,
 }
 
 impl Affiliation {
@@ -39,6 +42,7 @@ impl Affiliation {
             Affiliation::Friend => FRIEND,
             Affiliation::Hostile => HOSTILE,
             Affiliation::Neutral => NEUTRAL,
+            Affiliation::Unknown => UNKNOWN,
         }
     }
 }
@@ -229,6 +233,13 @@ impl Symbol {
                 7.5,
                 15.0,
             ),
+            // Four lobes round the middle (the air frame their upper half).
+            (Dimension::Air, Affiliation::Unknown) => {
+                air(quatrefoil(8.0, 4.0, true), (0.0, 0.5, 4.0, 2.5), 16.0)
+            }
+            (_, Affiliation::Unknown) => {
+                ground(quatrefoil(7.0, 0.0, false), (0.0, 0.0, 4.0, 4.0), -7.0, 7.0, 14.0)
+            }
             (_, Affiliation::Neutral) => ground(
                 vec![(-5.5, -5.5), (5.5, -5.5), (5.5, 5.5), (-5.5, 5.5)],
                 (0.0, 0.0, 4.5, 4.5),
@@ -238,6 +249,34 @@ impl Symbol {
             ),
         }
     }
+}
+
+/// A quatrefoil `r` from its middle (0, `cy`) to its lobes' outer edges: four circular lobes
+/// `r` / 2 out, `r` / 2 across; `upper`: the half above its middle, from the left end of the
+/// base line over to the right (y down: angles grow clockwise).
+fn quatrefoil(r: f32, cy: f32, upper: bool) -> Vec<(f32, f32)> {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let d = r * 0.5;
+    // Each lobe: its direction (angle) and its arc's (from, to).
+    let lobes: &[(f32, f32, f32)] = if upper {
+        &[(PI, PI, 1.5 * PI), (1.5 * PI, PI, 2.0 * PI), (2.0 * PI, 1.5 * PI, 2.0 * PI)]
+    } else {
+        &[
+            (PI, FRAC_PI_2, 1.5 * PI),
+            (1.5 * PI, PI, 2.0 * PI),
+            (2.0 * PI, 1.5 * PI, 2.5 * PI),
+            (2.5 * PI, 2.0 * PI, 3.0 * PI),
+        ]
+    };
+    let mut pts = Vec::new();
+    for &(dir, a0, a1) in lobes {
+        let (cx, cyl) = (d * dir.cos(), cy + d * dir.sin());
+        for i in 0..=8 {
+            let t = a0 + (a1 - a0) * i as f32 / 8.0;
+            pts.push((cx + d * t.cos(), cyl + d * t.sin()));
+        }
+    }
+    pts
 }
 
 /// A frame's outline (symbol units, y down), open below (air), the icon's box (centre and

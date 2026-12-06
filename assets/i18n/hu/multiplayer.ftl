@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Baráti gép
 pic-friendly-helicopter = Baráti helikopter
 pic-enemy-fighter = Ellenséges vadász (radaron)
+pic-unknown-aircraft = Ismeretlen légi jármű (azonosítatlan)
 pic-sam-known = SAM-állás (ismert)
 pic-guns-known = Ágyúk / MANPADS (ismert)
 pic-armour = Harckocsi / gyalogsági harcjármű (ellenség: látótávolságban)

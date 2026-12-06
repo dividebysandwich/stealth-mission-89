@@ -1587,3 +1587,53 @@ fn a_save_keeps_the_aircraft_in_the_air() {
     });
     assert!(moved, "the restored aircraft stand still");
 }
+
+/// The friendly side's air picture: the enemy aircraft its sensors hold, unknown until a SAM
+/// radar, a fighter or sight identifies them; a pilot's interrogation identifies those ahead
+/// of him; the clients get it with the slow world.
+#[test]
+fn the_side_sees_and_identifies_enemy_aircraft() {
+    let s = setup("central_europe");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "central_europe").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let red = |sim: &stealth_sim::Sim, i: usize| {
+        let u = sim.flights()[i];
+        let up = stealth_sim::fflags::EXISTS | stealth_sim::fflags::AIRBORNE;
+        u.flags & up == up
+            && u.flags & stealth_sim::fflags::DESTROYED == 0
+            && !sim.friendly_unit(i, u.spec)
+    };
+    let (mut seen, mut unknown, mut hostile) = (0, 0, 0);
+    for _ in 0..15 * 60 * 60 {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        if sim.frame() % 15 != 1 {
+            continue;
+        }
+        let Some(pic) = sim.air_picture() else { continue };
+        for i in 0..pic.seen.len() {
+            let (s, h) = (pic.seen[i], pic.hostile[i]);
+            assert!(!(s || h) || red(&sim, i), "unit {i}: only enemy aircraft are tracked");
+            seen += s as usize;
+            unknown += (s && !h) as usize;
+            hostile += h as usize;
+        }
+        if unknown > 0 && hostile > 0 {
+            break;
+        }
+    }
+    assert!(
+        seen > 0 && unknown > 0 && hostile > 0,
+        "seen {seen} unknown {unknown} hostile {hostile}"
+    );
+    // The clients' copy.
+    let slow = sim.world_slow(&mut stealth_sim::net::SlowBase::default());
+    let air = slow.air.expect("the picture goes to the clients");
+    assert_eq!(air.hostile, sim.air_picture().unwrap().hostile);
+    assert!(air.since.is_empty() && air.radars.is_empty());
+}

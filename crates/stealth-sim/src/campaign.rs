@@ -368,6 +368,9 @@ pub struct CampaignSim {
     /// outnumbered friendly side's, `Sim::set_blue_garrison`).
     #[serde(default)]
     pub(crate) blue_garrison: u8,
+    /// The friendly side's air picture ([`crate::air_picture`]).
+    #[serde(default, skip_serializing_if = "crate::air_picture::AirPicture::is_empty")]
+    pub(crate) air: crate::air_picture::AirPicture,
 }
 
 /// Metres (east, north, up) of a flight unit.
@@ -439,6 +442,7 @@ impl Sim {
             site_rounds: Vec::new(),
             gun_rounds: Vec::new(),
             blue_garrison: 0,
+            air: Default::default(),
         }
     }
 
@@ -1868,6 +1872,7 @@ impl Sim {
         let fs = self.fs.max(1);
         if self.frame % fs == 0 {
             self.campaign_acquire();
+            self.air_look();
         }
         self.update_wingmen();
         self.update_strike_missiles();

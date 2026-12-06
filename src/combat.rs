@@ -586,6 +586,12 @@ fn start_combat(
 }
 
 impl Combat {
+    /// The pilot interrogated the aircraft ahead: the side's air picture learns the hostile
+    /// ones (`Commands::iff`).
+    pub fn interrogate(&mut self) {
+        self.pending.iff = true;
+    }
+
     /// Drops the locks at the next simulation frame (the targeting pod's snowplow).
     pub fn clear_target(&mut self) {
         self.pending.clear_target = true;
@@ -2176,7 +2182,8 @@ fn publish(
     }
     // IFF: what the displays show the aircraft as (`crate::iff`).
     let (own_east, own_north, _) = bevy_to_wu(pos.0);
-    iff.apply(&mut contacts, own_east, own_north, a.euler().0);
+    let side = sim.air_picture().map(|p| p.hostile.as_slice());
+    iff.apply(&mut contacts, own_east, own_north, a.euler().0, side);
     let locks = sim.targeting();
     let air = locks.air.map(ContactRef::Unit).or(locks.pilot.map(ContactRef::Pilot));
     contacts.locked = air.or(locks.ground.map(|g| {

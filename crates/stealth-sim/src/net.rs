@@ -363,6 +363,9 @@ pub struct WorldSlow {
     /// The ground war without the convoys' driving (when it changed).
     #[serde(default)]
     pub ground: Option<GroundState>,
+    /// The friendly side's air picture (when it changed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air: Option<crate::air_picture::AirPicture>,
 }
 
 /// The host's record of what a client has been sent of the slow state.
@@ -373,6 +376,7 @@ pub struct SlowBase {
     campaign_flights: Vec<Option<CampaignFlight>>,
     defence: Option<(DefenceState, Vec<i32>)>,
     ground: Option<GroundState>,
+    air: Option<crate::air_picture::AirPicture>,
     joined: bool,
 }
 
@@ -618,6 +622,11 @@ impl Sim {
                 base.ground.clone_from(&now);
                 out.ground = now;
             }
+            let now = Some(c.air.for_clients());
+            if base.air != now {
+                base.air.clone_from(&now);
+                out.air = now;
+            }
         }
         if !base.joined {
             out.tiles = Some(self.tile_damage.clone());
@@ -852,6 +861,9 @@ impl Sim {
             }
             if let Some(g) = &w.ground {
                 c.ground = g.clone();
+            }
+            if let Some(a) = &w.air {
+                c.air = a.clone();
             }
         }
         if let Some(t) = &w.tiles {

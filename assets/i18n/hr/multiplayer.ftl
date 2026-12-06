@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Saveznički zrakoplov
 pic-friendly-helicopter = Saveznički helikopter
 pic-enemy-fighter = Neprijateljski lovac (na radaru)
+pic-unknown-aircraft = Nepoznata letjelica (neidentificirana)
 pic-sam-known = SAM položaj (poznat)
 pic-guns-known = Topovi / MANPADS (poznati)
 pic-armour = Tenk / BVP (neprijatelj: na vidiku)

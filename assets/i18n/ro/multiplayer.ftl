@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Aeronavă prietenă
 pic-friendly-helicopter = Elicopter prieten
 pic-enemy-fighter = Avion de vânătoare inamic (pe radar)
+pic-unknown-aircraft = Aeronavă necunoscută (neidentificată)
 pic-sam-known = Poziție SAM (cunoscută)
 pic-guns-known = Tunuri / MANPADS (cunoscute)
 pic-armour = Tanc / MLI (inamic: la vedere)

@@ -49,6 +49,7 @@ cm-delete =
 pic-friendly-aircraft = Pesawat kawan
 pic-friendly-helicopter = Helikopter kawan
 pic-enemy-fighter = Pesawat tempur musuh (di radar)
+pic-unknown-aircraft = Pesawat tak dikenal (belum teridentifikasi)
 pic-sam-known = Situs SAM (diketahui)
 pic-guns-known = Kanon / MANPADS (diketahui)
 pic-armour = Tank / IFV (musuh: terlihat)

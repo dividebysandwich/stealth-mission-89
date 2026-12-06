@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Inġenju tal-ajru ħabib
 pic-friendly-helicopter = Ħelikopter ħabib
 pic-enemy-fighter = Fighter tal-għadu (fuq ir-radar)
+pic-unknown-aircraft = Inġenju tal-ajru mhux magħruf (mhux identifikat)
 pic-sam-known = Sit SAM (magħruf)
 pic-guns-known = Kanun / MANPADS (magħruf)
 pic-armour = Tank / IFV (għadu: jidher)

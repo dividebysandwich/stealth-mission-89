@@ -1772,6 +1772,24 @@ impl AircraftKind {
         )
     }
 
+    /// The jets on the tactical data link (Link 16, the F-22's IFDL, the A-10C's SADL, the
+    /// F-14's Link 4): they know which aircraft their side has identified as hostile
+    /// (`stealth_sim::air_picture`). The older ones know what they interrogate themselves.
+    pub fn datalink(self) -> bool {
+        matches!(
+            self,
+            AircraftKind::F16
+                | AircraftKind::F15E
+                | AircraftKind::F22
+                | AircraftKind::F35C
+                | AircraftKind::FA18E
+                | AircraftKind::EA18G
+                | AircraftKind::A10
+                | AircraftKind::Tornado
+                | AircraftKind::F14
+        )
+    }
+
     pub fn rcs_page(self) -> bool {
         matches!(
             self,

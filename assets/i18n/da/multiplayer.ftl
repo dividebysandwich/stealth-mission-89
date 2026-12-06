@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Egne fly
 pic-friendly-helicopter = Egen helikopter
 pic-enemy-fighter = Fjendtligt jagerfly (på radar)
+pic-unknown-aircraft = Ukendt fly (ikke identificeret)
 pic-sam-known = SAM-stilling (kendt)
 pic-guns-known = Kanoner / MANPADS (kendt)
 pic-armour = Kampvogn / pansret mandskabsvogn (fjende: inden for syne)

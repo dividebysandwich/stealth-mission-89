@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Oma kone
 pic-friendly-helicopter = Oma helikopteri
 pic-enemy-fighter = Vihollisen hävittäjä (tutkassa)
+pic-unknown-aircraft = Tuntematon ilma-alus (tunnistamaton)
 pic-sam-known = SAM-asema (tunnettu)
 pic-guns-known = Tykit / MANPADS (tunnettu)
 pic-armour = Panssarivaunu / rynnäkköpanssarivaunu (vihollinen: näkyvissä)

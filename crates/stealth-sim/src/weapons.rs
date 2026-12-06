@@ -70,6 +70,9 @@ impl Sim {
         if c.jettison != 0 {
             self.jettison(c.jettison);
         }
+        if c.iff {
+            self.air_interrogate();
+        }
         if c.next_bay {
             let before = (self.pl.gun_selected, self.pl.cur_bay);
             self.next_weapon(ps);

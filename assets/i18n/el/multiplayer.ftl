@@ -51,6 +51,7 @@ cm-delete =
 pic-friendly-aircraft = Φίλιο αεροσκάφος
 pic-friendly-helicopter = Φίλιο ελικόπτερο
 pic-enemy-fighter = Εχθρικό μαχητικό (στο radar)
+pic-unknown-aircraft = Άγνωστο αεροσκάφος (μη αναγνωρισμένο)
 pic-sam-known = Θέση SAM (γνωστή)
 pic-guns-known = Πυροβόλα / MANPADS (γνωστά)
 pic-armour = Άρμα / ΤΟΜΑ (εχθρικό: σε οπτική επαφή)

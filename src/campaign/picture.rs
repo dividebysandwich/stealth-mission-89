@@ -1,7 +1,8 @@
 //! The air picture the friendly side has, for the war map and the briefing map: its own
-//! aircraft and air defences (the Patriot and NASAMS batteries and Gepards a player can man), the enemy
-//! fighters its radars see, and the enemy air defences it knows of (from recon, or because they
-//! gave themselves away by painting the player or firing).
+//! aircraft and air defences (the Patriot and NASAMS batteries and Gepards a player can man), the
+//! other aircraft its sensors hold (`stealth_sim::air_picture`: unknown until identified as
+//! hostile), and the enemy air defences it knows of (from recon, or because they gave
+//! themselves away by painting the player or firing).
 
 use bevy_egui::egui;
 use stealth_campaign::{CampaignState, Side, SiteKind};
@@ -11,14 +12,14 @@ use stealth_sim::{AircraftKind, Sim, fflags, oflags};
 
 use super::unit_view::UnitRef;
 use crate::app6::{Affiliation, Dimension, Echelon, Icon, Symbol};
-use crate::map_draw::{self, FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView, app6};
+use crate::map_draw::{
+    self, FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView, UNKNOWN_AMBER, app6,
+};
 use crate::menu::{BRIGHT, GREEN};
 
 /// Radar cover: friendly places (ground radars) and SAM sites, Patriot batteries, Gepards,
 /// friendly aircraft, the player (map units).
-const GROUND_RADAR: i32 = 0x1400;
-const GEPARD_RADAR: i32 = 0x400;
-const AIR_RADAR: i32 = 0xA00;
+use stealth_sim::air_picture::{AIR_RADAR, GEPARD_RADAR, GROUND_RADAR};
 const PLAYER_RADAR: i32 = 0x1400;
 /// Guns this close to a reconned place are known (6 km).
 const RECON_GUNS: i32 = 0x180;
@@ -153,7 +154,9 @@ pub fn supply_convoys(sim: &Sim) -> Vec<SupplyConvoy> {
 #[derive(Default)]
 pub struct Picture {
     pub friendly: Vec<Aircraft>,
+    /// The other aircraft the side's sensors hold: identified as hostile, and not yet.
     pub fighters: Vec<Aircraft>,
+    pub unknown: Vec<Aircraft>,
     pub sams: Vec<SamSite>,
     pub guns: Vec<Gun>,
     pub defences: Vec<Defence>,
@@ -232,11 +235,13 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
     let mut pic = Picture::default();
     let mut eyes = friendly_eyes(Some(state), sim);
     // The player's radar too, unless in standby.
+    let mut own_eyes = 0;
     if !sim.player_absent() {
         let p = sim.player();
         pic.player = Some((p.mx, p.my));
         if !sim.player_radar_off() {
             eyes.push((p.mx, p.my, PLAYER_RADAR));
+            own_eyes = 1;
         }
     }
     let mut enemies = Vec::new();
@@ -260,7 +265,27 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
             enemies.push(a);
         }
     }
-    pic.fighters = enemies.into_iter().filter(|a| seen_by(&eyes, a.x, a.y)).collect();
+    // The side's picture (the simulation's: its radars, its sight, their identifications),
+    // and the player's own radar; without one (a briefing before the campaign runs) the
+    // radars' cover, the aircraft in it hostile.
+    let shared = sim.air_picture().is_some();
+    let own: Vec<(i32, i32, i32)> =
+        if shared { eyes.split_off(eyes.len() - own_eyes) } else { Vec::new() };
+    for a in enemies {
+        let seen = if shared {
+            sim.air_seen(a.unit) || seen_by(&own, a.x, a.y)
+        } else {
+            seen_by(&eyes, a.x, a.y)
+        };
+        if !seen {
+            continue;
+        }
+        if !shared || sim.air_hostile(a.unit) {
+            pic.fighters.push(a);
+        } else {
+            pic.unknown.push(a);
+        }
+    }
     // SAM sites: reconned, or once detected by a friendly aircraft (`CampaignState` spotted).
     let objects = sim.objects();
     for s in state.sites.iter().filter(|s| s.kind == SiteKind::Sam && s.alive()) {
@@ -460,7 +485,11 @@ pub(super) fn vehicle(painter: &egui::Painter, p: egui::Pos2, v: &Vehicle, k: f3
 /// a fixed or rotary wing air track, heading `None` for the legend's).
 pub(super) fn aircraft(painter: &egui::Painter, p: egui::Pos2, a: &Aircraft, col: egui::Color32) {
     if app6() {
-        let side = if col == MISSILE_RED { Affiliation::Hostile } else { Affiliation::Friend };
+        let side = match col {
+            MISSILE_RED => Affiliation::Hostile,
+            UNKNOWN_AMBER => Affiliation::Unknown,
+            _ => Affiliation::Friend,
+        };
         let icon = if a.helicopter { Icon::RotaryWing } else { Icon::FixedWing };
         let mut sym = Symbol::new(side, Dimension::Air, icon);
         if a.unit != usize::MAX {
@@ -701,6 +730,18 @@ pub fn draw(
             aircraft_tip(tips, p, a, false);
         }
     }
+    // Not identified: no type, nothing to watch.
+    if layers.shows(Layer::UnknownAircraft) {
+        for a in &pic.unknown {
+            let p = at(a.x, a.y);
+            scaled(p, &|pa, p| aircraft(pa, p, a, UNKNOWN_AMBER));
+            let heading = (a.heading as u16 as f32 / 65536.0 * 360.0).round() as i32 % 360;
+            let a = a.clone();
+            tips.add(p, t!("pic-unknown-aircraft"), "", UNKNOWN_AMBER)
+                .line(t!("mt-heading", heading = format!("{heading:03}")))
+                .symbol(move |p, c| aircraft(p, c, &a, UNKNOWN_AMBER));
+        }
+    }
     for a in &pic.friendly {
         let layer = if a.helicopter { Layer::FriendlyHelicopters } else { Layer::FriendlyAircraft };
         if layers.shows(layer) {
@@ -832,6 +873,9 @@ pub fn legend(ui: &mut egui::Ui, layers: &mut MapLayers, pic: Option<&Picture>) 
     });
     layers.legend(ui, Layer::EnemyFighters, t!("pic-enemy-fighter"), |p, c0| {
         aircraft(p, c0, &a(false), MISSILE_RED);
+    });
+    layers.legend(ui, Layer::UnknownAircraft, t!("pic-unknown-aircraft"), |p, c0| {
+        aircraft(p, c0, &a(false), UNKNOWN_AMBER);
     });
     layers.legend(ui, Layer::Patriots, t!("ops-patriot"), |p, c0| {
         defence(p, c0, GroundKind::PatriotRadar, 0.8)

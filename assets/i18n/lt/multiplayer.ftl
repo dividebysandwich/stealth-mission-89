@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Draugiškas orlaivis
 pic-friendly-helicopter = Draugiškas sraigtasparnis
 pic-enemy-fighter = Priešo naikintuvas (radare)
+pic-unknown-aircraft = Nežinomas orlaivis (neatpažintas)
 pic-sam-known = SAM pozicija (žinoma)
 pic-guns-known = Pabūklai / MANPADS (žinomi)
 pic-armour = Tankas / PKM (priešas: matomas)

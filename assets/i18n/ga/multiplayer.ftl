@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Aerárthach cairdiúil
 pic-friendly-helicopter = Héileacaptar cairdiúil
 pic-enemy-fighter = Trodaire namhad (ar radar)
+pic-unknown-aircraft = Aerárthach anaithnid (gan aitheantas)
 pic-sam-known = Suíomh SAM (ar eolas)
 pic-guns-known = Gunnaí / MANPADS (ar eolas)
 pic-armour = Umar / feithicil troda coisithe (namhaid: le feiceáil)

@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Egna flygplan
 pic-friendly-helicopter = Egen helikopter
 pic-enemy-fighter = Fientligt jaktplan (på radar)
+pic-unknown-aircraft = Okänt luftfartyg (ej identifierat)
 pic-sam-known = SAM-ställning (känd)
 pic-guns-known = Luftvärnskanoner / MANPADS (kända)
 pic-armour = Stridsvagn / stridsfordon (fiende: inom synhåll)

@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Draudzīga lidmašīna
 pic-friendly-helicopter = Draudzīgs helikopters
 pic-enemy-fighter = Ienaidnieka iznīcinātājs (uz radara)
+pic-unknown-aircraft = Nezināms gaisa kuģis (nav identificēts)
 pic-sam-known = SAM pozīcija (zināma)
 pic-guns-known = Lielgabali / MANPADS (zināmi)
 pic-armour = Tanks / KKM (ienaidnieks: redzamībā)

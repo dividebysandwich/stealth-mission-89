@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Дружній літак
 pic-friendly-helicopter = Дружній гелікоптер
 pic-enemy-fighter = Ворожий винищувач (на радарі)
+pic-unknown-aircraft = Невідомий літак (не розпізнаний)
 pic-sam-known = Позиція SAM (відома)
 pic-guns-known = Зенітні гармати / MANPADS (відомі)
 pic-armour = Танк / БМП (ворог: у полі зору)

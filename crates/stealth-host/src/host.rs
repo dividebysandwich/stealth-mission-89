@@ -1019,6 +1019,15 @@ impl Host {
         if let Some(f) = &mut self.forecast {
             sim.set_weather(f.at(self.state.clock).weather);
         }
+        // The friendly places' search radars, on the side's air picture.
+        let radars: Vec<(i32, i32)> = self
+            .state
+            .places
+            .iter()
+            .filter(|p| p.owner == Side::Blue)
+            .map(|p| (p.x, p.y))
+            .collect();
+        sim.set_place_radars(radars);
         out
     }
 

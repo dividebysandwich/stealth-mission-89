@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Bevriend toestel
 pic-friendly-helicopter = Bevriende helikopter
 pic-enemy-fighter = Vijandelijke jager (op radar)
+pic-unknown-aircraft = Onbekend luchtvaartuig (niet geïdentificeerd)
 pic-sam-known = SAM-site (bekend)
 pic-guns-known = Kanonnen / MANPADS (bekend)
 pic-armour = Tank / pantserinfanterievoertuig (vijand: in zicht)

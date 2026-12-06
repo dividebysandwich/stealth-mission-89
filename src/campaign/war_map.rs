@@ -66,6 +66,7 @@ impl MapPreset {
             ],
             MapPreset::Ground => vec![
                 EnemyFighters,
+                UnknownAircraft,
                 FriendlyAircraft,
                 FriendlyHelicopters,
                 Patriots,

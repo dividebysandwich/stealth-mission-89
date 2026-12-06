@@ -532,6 +532,10 @@ pub struct Commands {
     /// jettison keys. They fall away unarmed.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub jettison: u32,
+    /// Interrogate the aircraft ahead (the IFF key): a campaign's air picture learns the
+    /// hostile ones ([`crate::air_picture`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub iff: bool,
     /// Shift-F10.
     pub eject: bool,
     /// Alt-T: toggle invulnerability (marks the mission as training).

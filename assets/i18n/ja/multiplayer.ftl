@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = 友軍機
 pic-friendly-helicopter = 友軍ヘリコプター
 pic-enemy-fighter = 敵戦闘機（レーダー上）
+pic-unknown-aircraft = 不明機（未識別）
 pic-sam-known = SAM陣地（確認済み）
 pic-guns-known = 火砲 / MANPADS（確認済み）
 pic-armour = 戦車 / 歩兵戦闘車（敵：視認時）

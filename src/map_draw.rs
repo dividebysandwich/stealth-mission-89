@@ -20,6 +20,8 @@ use crate::menu::DIM;
 pub const MISSILE_RED: egui::Color32 = egui::Color32::from_rgb(255, 70, 50);
 pub const UAV_PINK: egui::Color32 = egui::Color32::from_rgb(255, 120, 200);
 pub const FRIENDLY_BLUE: egui::Color32 = egui::Color32::from_rgb(90, 160, 255);
+/// An aircraft on the friendly picture not identified yet.
+pub const UNKNOWN_AMBER: egui::Color32 = egui::Color32::from_rgb(255, 185, 50);
 pub const ENGAGE_YELLOW: egui::Color32 = egui::Color32::from_rgb(255, 220, 40);
 const BOLT_YELLOW: egui::Color32 = egui::Color32::from_rgb(255, 235, 90);
 /// Stratus and cumulonimbus on the map: the cloud ramp's light and dark greys.
@@ -503,6 +505,7 @@ pub fn side(side: Affiliation) -> (&'static str, egui::Color32) {
         Affiliation::Friend => (t!("mt-friendly"), FRIENDLY_BLUE),
         Affiliation::Neutral => (t!("mt-neutral"), DIM),
         Affiliation::Hostile => (t!("mt-enemy"), MISSILE_RED),
+        Affiliation::Unknown => (t!("pic-unknown-aircraft"), UNKNOWN_AMBER),
     }
 }
 
@@ -633,6 +636,8 @@ pub enum Layer {
     FriendlyAircraft,
     FriendlyHelicopters,
     EnemyFighters,
+    /// The aircraft on the friendly side's picture not identified yet.
+    UnknownAircraft,
     Patriots,
     PatriotReach,
     Nasams,

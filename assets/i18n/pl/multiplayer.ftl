@@ -50,6 +50,7 @@ cm-delete =
 pic-friendly-aircraft = Samolot sojuszniczy
 pic-friendly-helicopter = Śmigłowiec sojuszniczy
 pic-enemy-fighter = Myśliwiec wroga (na radarze)
+pic-unknown-aircraft = Nieznany statek powietrzny (niezidentyfikowany)
 pic-sam-known = Stanowisko SAM (znane)
 pic-guns-known = Działka / MANPADS (znane)
 pic-armour = Czołg / BWP (wróg: w zasięgu wzroku)
