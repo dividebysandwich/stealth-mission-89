@@ -556,6 +556,7 @@ impl Sim {
             fused
         } else {
             let mut m = self.proj[s];
+            let from = (m.x, m.y, m.alt);
             let fused = if m.drop > 0 {
                 self.classic_drop(&mut m);
                 false
@@ -563,8 +564,10 @@ impl Sim {
                 self.classic_step(&mut m, s < 8, locked && point.is_none(), aim, best, alt0)
             };
             self.proj[s] = m;
-            // Terrain contact: the flat world and the rolling hills, objects are not tested.
-            if m.alt < self.hill_alt(m.x, m.y) {
+            // Terrain contact: the flat world, the rolling hills and the mountains' sides,
+            // objects are not tested.
+            if m.alt < self.hill_alt(m.x, m.y) || self.terrain().struck_map(from, (m.x, m.y, m.alt))
+            {
                 self.ground_impact(s);
             }
             fused

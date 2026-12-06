@@ -921,14 +921,17 @@ impl Sim {
         }
         let dt = 1.0 / fs as f64;
         let mut down = Vec::new();
+        let terrain = self.terrain();
         let mut fly = |s: &mut Shell| {
+            let from = s.pos;
             s.pos = [s.pos[0] + s.vel[0] * dt, s.pos[1] + s.vel[1] * dt, s.pos[2] + s.vel[2] * dt];
             s.vel[2] -= 9.81 * dt;
             s.ttl -= 1;
-            if s.pos[2] < 0.0 {
+            let down_here = s.pos[2] < 0.0 || terrain.struck(from, s.pos);
+            if down_here {
                 down.push(([s.pos[0], s.pos[1]], s.flak));
             }
-            s.pos[2] >= 0.0 && s.ttl > 0
+            !down_here && s.ttl > 0
         };
         self.aaa_shells.retain_mut(&mut fly);
         if let Some(c) = self.campaign.as_mut() {

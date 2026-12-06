@@ -393,7 +393,16 @@ impl Sim {
         };
         let fs = self.fs;
         let ground = self.hill_alt(self.proj[s].x, self.proj[s].y) as f64;
-        match flight_step(&mut self.proj[s], vmax, radius, fs, guide, fuse, ground) {
+        let m = self.proj[s];
+        let from = (m.x, m.y, m.alt);
+        let step = flight_step(&mut self.proj[s], vmax, radius, fs, guide, fuse, ground);
+        let m = self.proj[s];
+        // Into a mountain's side.
+        let step = match step {
+            Step::Flying if self.terrain().struck_map(from, (m.x, m.y, m.alt)) => Step::Ground,
+            step => step,
+        };
+        match step {
             Step::Fused => true,
             Step::Flying => false,
             Step::Ground => {

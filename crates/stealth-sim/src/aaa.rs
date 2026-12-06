@@ -1336,16 +1336,18 @@ impl Sim {
         let mut bursts = Vec::new();
         let mut shells = std::mem::take(&mut self.aaa_shells);
         let mut down = Vec::new();
+        let terrain = self.terrain();
         shells.retain_mut(|s| {
             let n = tracks.iter().position(|t| t.k == s.pilot as usize);
             let (me, vel) = n.map_or(([f64::MAX; 3], [0.0; 3]), |n| (tracks[n].me, tracks[n].vel));
             let step = mul(s.vel, dt);
             let rel = sub(s.pos, me);
             let rel_step = sub(step, mul(vel, dt));
+            let from = s.pos;
             s.pos = add(s.pos, step);
             s.vel[2] -= G * dt;
             s.ttl -= 1;
-            if s.pos[2] < 0.0 {
+            if s.pos[2] < 0.0 || terrain.struck(from, s.pos) {
                 down.push(([s.pos[0], s.pos[1]], s.flak));
                 return false;
             }

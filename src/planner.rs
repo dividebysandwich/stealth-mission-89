@@ -717,7 +717,7 @@ mod map_style {
 
     impl Elevation {
         pub fn new(relief: &stealth_sim::relief::Relief) -> Self {
-            if relief.bytes().is_empty() {
+            if relief.cells().is_empty() {
                 return Self { cells: Vec::new() };
             }
             let raw: Vec<f32> = (0..DIM * DIM)

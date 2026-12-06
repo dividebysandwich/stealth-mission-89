@@ -46,7 +46,7 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
     let code = setup.theater_code.to_ascii_lowercase();
     let hills = if classic { Default::default() } else { crate::theater::hills(&code) };
     let relief = crate::theater::relief(&setup.theater_code.to_ascii_lowercase());
-    let relief = (!relief.bytes().is_empty()).then(|| std::sync::Arc::new(relief.bytes().to_vec()));
+    let relief = (!relief.cells().is_empty()).then(|| std::sync::Arc::new(relief.cells().to_vec()));
     stealth_campaign::Terrain::new(
         data.theaters.get(setup.theater).cloned().map(std::sync::Arc::new),
         relief,

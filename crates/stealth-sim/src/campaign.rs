@@ -31,6 +31,10 @@ use crate::{AircraftKind, ENEMY_SLOTS, Sim};
 
 pub(crate) const M_PER_WU: f64 = M_PER_MAP / 32.0;
 const G: f64 = 9.81;
+/// A strike aircraft's missile keeps this high over the ground (m) on its way, until this far
+/// from its target (m), where it dives at it.
+const STRIKE_CLEAR_M: f64 = 30.0;
+const STRIKE_DIVE_M: f64 = 1500.0;
 /// Detection range factor of a site with recon intelligence against it (tenths).
 pub const INTEL_DETECTION: i32 = 7;
 /// Seconds between a site's launches at AI aircraft, and a fighter's.
@@ -2663,6 +2667,7 @@ impl Sim {
     fn campaign_missiles(&mut self) {
         let dt = 1.0 / self.fs.max(1) as f64;
         let hills = self.hills();
+        let terrain = self.terrain();
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
         // Aircraft hit, the SAM radar credited and the console that fired, where they were hit.
@@ -2673,6 +2678,7 @@ impl Sim {
             c.defence.stations.iter().filter(|s| s.radar_off).map(|s| s.unit as usize).collect();
         c.missiles.retain_mut(|m| {
             m.ttl -= 1;
+            let start = m.pos;
             // A strike aircraft's weapon flies at its object (an anti-radiation missile at its
             // radar) and hits it there.
             if let Some(g) = m.ground {
@@ -2681,7 +2687,8 @@ impl Sim {
                     add(u.metres_on(&hills), [0.0, 0.0, 3.0])
                 } else {
                     let o = self.objects.get(g).copied().unwrap_or_default();
-                    [o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP, 5.0]
+                    let (e, n) = (o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP);
+                    [e, n, hills.ground_m(e, n) as f64 + 5.0]
                 };
                 let to = sub(at, m.pos);
                 if m.ground_aaa && !m.arm_checked && silent.contains(&g) {
@@ -2709,7 +2716,11 @@ impl Sim {
                 }
                 m.vel = mul(dir, speed);
                 m.pos = add(m.pos, step);
-                if m.arm_lost && m.pos[2] <= at[2] - 3.0 {
+                // Short of its target it keeps over the hills and mountains on the way.
+                if !m.arm_lost && (at[0] - m.pos[0]).hypot(at[1] - m.pos[1]) > STRIKE_DIVE_M {
+                    m.pos[2] = m.pos[2].max(terrain.ground_m(m.pos[0], m.pos[1]) + STRIKE_CLEAR_M);
+                }
+                if (m.arm_lost && m.pos[2] <= at[2] - 3.0) || terrain.struck(start, m.pos) {
                     pops.push(metres_map(m.pos));
                     return false;
                 }
@@ -2750,6 +2761,10 @@ impl Sim {
                         false
                     }
                     crate::guidance::Step::Ground => false,
+                    crate::guidance::Step::Flying if terrain.struck(start, m.pos) => {
+                        pops.push(metres_map(m.pos));
+                        false
+                    }
                     // Spent (too slow to catch anything): it falls and is gone.
                     crate::guidance::Step::Flying => pm.ttl > 0 && !f.stalled,
                 };
@@ -2779,6 +2794,10 @@ impl Sim {
             }
             m.vel = mul(dir, speed);
             m.pos = add(m.pos, step);
+            if terrain.struck(start, m.pos) {
+                pops.push(metres_map(m.pos));
+                return false;
+            }
             m.ttl > 0 && m.pos[2] > 0.0
         });
         c.rng = rng;
@@ -2810,15 +2829,17 @@ impl Sim {
         let mut kills = Vec::new();
         let mut bursts = Vec::new();
         let mut down = Vec::new();
+        let terrain = self.terrain();
         c.shells.retain_mut(|s| {
             let t = self.flights.get(s.target).copied().unwrap_or_default();
             let tp = flight_metres(&t);
             let step = mul(s.shell.vel, dt);
             let rel = sub(s.shell.pos, tp);
+            let from = s.shell.pos;
             s.shell.pos = add(s.shell.pos, step);
             s.shell.vel[2] -= G * dt;
             s.shell.ttl -= 1;
-            if s.shell.pos[2] < 0.0 {
+            if s.shell.pos[2] < 0.0 || terrain.struck(from, s.shell.pos) {
                 down.push(([s.shell.pos[0], s.shell.pos[1]], s.shell.flak));
                 return false;
             }

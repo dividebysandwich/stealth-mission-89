@@ -259,6 +259,9 @@ pub struct Ground {
     /// The highest raised ground of the coarse levels (mountains, hills) per relief cell, metres
     /// (`stealth_sim::relief`).
     pub relief: Vec<f32>,
+    /// Their surface sampled finely in the relief cells it covers (`relief::SUB` x `SUB`
+    /// metres per cell, row 0 north); only made for `--write-relief`.
+    pub surface: HashMap<usize, Vec<f32>>,
 }
 
 impl Ground {
@@ -452,7 +455,9 @@ impl Ground {
             runways: vec![],
             water_lines: vec![],
             relief: vec![0.0; relief::DIM * relief::DIM],
+            surface: HashMap::new(),
         };
+        let sample = std::env::args().any(|a| a == "--write-relief");
         let mut road_segments = Vec::new();
         let none = ShapeGeom::default();
         for &Placed { lod, k, shape, origin, scale } in &src.objects {
@@ -496,6 +501,9 @@ impl Ground {
                 for t in &geom.solid {
                     let t = t.map(|v| place(v.xy()).extend(v.z * scale));
                     raise(&mut g.relief, t);
+                    if sample {
+                        cover(&mut g.surface, t);
+                    }
                 }
             }
             if let Some(r) = geom.raised {
@@ -556,6 +564,42 @@ fn raise(relief: &mut [f32], t: [Vec3; 3]) {
         for j in 0..=n - i {
             let (a, b) = (i as f32 / n as f32, j as f32 / n as f32);
             at(t[0] + (t[1] - t[0]) * a + (t[2] - t[0]) * b);
+        }
+    }
+}
+
+/// Raises the fine surface samples under a triangle (ground metres, z up) to its height there.
+fn cover(surface: &mut HashMap<usize, Vec<f32>>, t: [Vec3; 3]) {
+    let top = super::network::THEATER_M;
+    let step = RELIEF_CELL as f64 / relief::SUB as f64;
+    let n = (relief::DIM * relief::SUB) as i64;
+    let p = t.map(|v| v.as_dvec3());
+    let (a, b, c) = (p[0], p[1], p[2]);
+    let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+    // Upright faces (walls) cover nothing.
+    if area.abs() < 1e-3 {
+        return;
+    }
+    let (lo, hi) = (a.min(b).min(c), a.max(b).max(c));
+    let i0 = ((lo.x / step - 0.5).ceil() as i64).max(0);
+    let i1 = ((hi.x / step - 0.5).floor() as i64).min(n - 1);
+    let j0 = (((top - hi.y) / step - 0.5).ceil() as i64).max(0);
+    let j1 = (((top - lo.y) / step - 0.5).floor() as i64).min(n - 1);
+    for j in j0..=j1 {
+        for i in i0..=i1 {
+            let (x, y) = ((i as f64 + 0.5) * step, top - (j as f64 + 0.5) * step);
+            let wb = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / area;
+            let wc = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / area;
+            let wa = 1.0 - wb - wc;
+            if wa < -1e-6 || wb < -1e-6 || wc < -1e-6 {
+                continue;
+            }
+            let z = (a.z * wa + b.z * wb + c.z * wc) as f32;
+            let (sub, cell) = (relief::SUB as i64, relief::DIM as i64);
+            let k = ((j / sub) * cell + i / sub) as usize;
+            let samples = surface.entry(k).or_insert_with(|| vec![0.0; relief::SUB * relief::SUB]);
+            let h = &mut samples[((j % sub) * sub + i % sub) as usize];
+            *h = h.max(z);
         }
     }
 }

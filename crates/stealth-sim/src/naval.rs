@@ -276,13 +276,15 @@ impl Sim {
         self.check_raids();
         self.update_mounts();
         let dt = 1.0 / self.fs.max(1) as f64;
+        let terrain = self.terrain();
         self.naval.shells.retain_mut(|s| {
+            let from = s.pos;
             for a in 0..3 {
                 s.pos[a] += s.vel[a] * dt;
             }
             s.vel[2] -= 9.81 * dt;
             s.ttl -= 1;
-            s.ttl > 0 && s.pos[2] > 0.0
+            s.ttl > 0 && s.pos[2] > 0.0 && !terrain.struck(from, s.pos)
         });
     }
 

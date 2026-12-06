@@ -512,7 +512,9 @@ fn build_scenery(
     // `--write-relief`: save the theater's relief for the simulation and quit.
     if std::env::args().any(|a| a == "--write-relief") {
         let path = stealth_host::assets::asset(&format!("theaters/{}.relief", theater.id));
-        let relief = stealth_sim::relief::Relief::from_metres(&ground.relief);
+        let relief = stealth_sim::relief::Relief::from_metres_fine(&ground.relief, &|k| {
+            ground.surface.get(&k).cloned()
+        });
         match std::fs::write(&path, relief.bytes()) {
             Ok(()) => info!("relief written to {}", path.display()),
             Err(e) => error!("{}: {e}", path.display()),

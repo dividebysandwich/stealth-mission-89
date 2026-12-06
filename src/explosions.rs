@@ -579,9 +579,12 @@ fn spawn_blasts(
         }
         blasts.push((pos, Blast::from_kind(kind), ground));
     }
+    // Rounds strike the hills or a mountain's side.
+    let relief = combat.sim.relief();
     for &(x, y, calibre) in &combat.round_impacts {
         let p = map_point(x, y, 0.0);
-        blasts.push((p + DVec3::Y * hill(p), Blast::Strike(calibre), true));
+        let ground = hill(p).max(relief.surface_m(x, y));
+        blasts.push((p + DVec3::Y * ground, Blast::Strike(calibre), true));
     }
     for b in std::mem::take(&mut ex.breakups) {
         breakup(&mut commands, p, &mut materials, &palette.globals, b);
