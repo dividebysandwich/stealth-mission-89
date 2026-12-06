@@ -40,6 +40,8 @@ use super::{
 const HARD_TURN_FROM: f32 = 0.15;
 const HARD_TURN_FULL: f32 = 0.4;
 const HARD_LOAD: f32 = 0.85;
+/// ... and no more than this many g of lift straight up at the most bank.
+const HARD_LIFT: f32 = 1.3;
 const HARD_SINK: f32 = 0.05;
 const HARD_EASE: f32 = 3.0;
 const HARD_EASE_MOST: f32 = 0.5;
@@ -1388,7 +1390,10 @@ pub(super) fn step(
             };
             let mut pull = 0.0;
             if hard > 0.0 {
-                let n_hard = 1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard;
+                // (No more load than the most bank keeps about level: a gentler hard turn, the
+                // AI pilot's bombing run's, would climb away under the full one.)
+                let n_hard = (1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard)
+                    .min(HARD_LIFT / most.cos().max(0.05));
                 let level = (1.0 / n_hard).acos().min(most);
                 let sink =
                     ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);

@@ -73,3 +73,6 @@ crew-say-fox-two = Fox two
 crew-say-fox-three = Fox three
 crew-say-break-left = Missile, breaking left
 crew-say-break-right = Missile, breaking right
+crew-say-rolling-in = Rolling in
+crew-say-popping-up = Popping up
+crew-say-pulling-up = Pulling up

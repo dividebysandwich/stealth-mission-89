@@ -14,6 +14,7 @@ use bevy::prelude::*;
 
 use crate::aircraft::AircraftKind;
 use crate::cockpit3d::layout::PanelStyle;
+use crate::crew_orders::Pattern;
 use crate::flight::{Aircraft, FlightSystems, Player};
 use crate::input::{Action, ActionEvent};
 use crate::intruder::{AttackMode, IntruderPanel, StationSelect};
@@ -48,6 +49,9 @@ const RUN_LEAST: f64 = 7_000.0;
 const LINED_UP: f64 = 0.35;
 /// On the run in the autopilot's heading error is the point's angle off the nose times this.
 const LINE_UP_GAIN: f64 = 4.0;
+/// ... and by this much more once the point is within this angle of the track (rad).
+const FINE: f64 = 0.06;
+const FINE_GAIN: f64 = 2.5;
 /// He flies out this far beyond the point before turning in again (m).
 const EXTEND: f64 = 9_000.0;
 /// He releases only when the bomb would fall this close beside the point (m): a free-fall
@@ -60,6 +64,12 @@ const LEVEL: f32 = 0.35;
 /// after (a ripple's bombs follow while it is held).
 const HOLD_BEFORE: f64 = 1.5;
 const HOLD_AFTER: f32 = 2.0;
+/// A level run starts this far short of the release point at least (m), and he flies out
+/// beyond the point by the bomb's throw and this much room to turn in (m).
+const LINE_UP_RUN: f64 = 3_000.0;
+const TURN_ROOM: f64 = 7_000.0;
+/// The autopilot's bank in the run's turns (rad).
+const RUN_BANK: f32 = 0.9;
 /// An attack broken off stays off while the designated point is this close to its point (m).
 const ABORT_REACH: f64 = 500.0;
 /// He bombs from at least this high over the ground (altitude units, ~4000 ft).
@@ -116,6 +126,13 @@ pub struct Attack {
     shot_wait: f32,
     arm: Option<bool>,
     log: f32,
+    /// The pattern of the run under way (the one told as it began) and where he is on it.
+    pattern: Pattern,
+    stage: Stage,
+    /// The autopilot's altitude (viewZ) before the attack, put back after it; the flight path
+    /// angle is this attack's (taken back with it).
+    alt_before: Option<f32>,
+    glide: bool,
 }
 
 impl Attack {
@@ -140,16 +157,178 @@ pub fn in_target_area(
 }
 
 /// The next phase: `d` metres from the point, which is `off` rad off the nose, flying
-/// `heading` (rad).
-pub fn next_phase(phase: Option<Phase>, d: f64, off: f64, heading: f32) -> Phase {
+/// `heading` (rad), the run `pattern`'s, its bomb falling `throw` metres ahead.
+pub fn next_phase(
+    phase: Option<Phase>,
+    d: f64,
+    off: f64,
+    heading: f32,
+    pattern: Pattern,
+    throw: f64,
+) -> Phase {
+    let (least, extend) = run_lengths(pattern, throw);
+    // (A run with a pull-up or a roll-in needs its length, lined up or not.)
+    let short = matches!(pattern, Pattern::Level | Pattern::Laydown) && off.abs() < LINED_UP;
     match phase {
         // A new attack: straight in from far enough or lined up, else out first.
-        None if d >= RUN_LEAST || off.abs() < LINED_UP => Phase::RunIn,
+        None if d >= least || short => Phase::RunIn,
         None => Phase::Extend(heading),
-        Some(Phase::Extend(_)) if d >= EXTEND && off.abs() > std::f64::consts::FRAC_PI_2 => {
+        Some(Phase::Extend(_)) if d >= extend && off.abs() > std::f64::consts::FRAC_PI_2 => {
             Phase::RunIn
         }
         Some(p) => p,
+    }
+}
+
+/// A pattern's run: the least distance to start it from, and how far he flies out beyond the
+/// point before turning in again (m). A level run from high up is longer by its bomb's
+/// `throw` (m): he has to be lined up before the release point.
+pub fn run_lengths(pattern: Pattern, throw: f64) -> (f64, f64) {
+    match pattern {
+        Pattern::Level | Pattern::Laydown => {
+            (RUN_LEAST.max(throw + LINE_UP_RUN), EXTEND.max(throw + TURN_ROOM))
+        }
+        Pattern::Dive => (10_000.0, 13_000.0),
+        Pattern::PopUp => (13_000.0, 16_000.0),
+        Pattern::Loft => (9_000.0, 12_000.0),
+    }
+}
+
+impl Attack {
+    /// The autopilot's bank in the run's turns (rad), while he attacks.
+    pub fn bank(&self) -> Option<f32> {
+        self.phase.map(|_| RUN_BANK)
+    }
+}
+
+/// Where the pilot is on his run in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stage {
+    /// To the point at the pattern's height.
+    #[default]
+    Ingress,
+    /// Pulling up (the pop-up's climb, the loft's toss).
+    Pull,
+    /// Down onto the point.
+    Dive,
+}
+
+/// What a pattern asks of the autopilot.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Leg {
+    /// Terrain following at this clearance (m).
+    pub follow: Option<f32>,
+    /// Else the height over the ground held (altitude units): this at least, or (`exact`)
+    /// this.
+    pub height: f32,
+    pub exact: bool,
+    /// Else the flight path angle flown (rad).
+    pub glide: Option<f32>,
+}
+
+/// The dive's: the height over the ground he rolls in from (altitude units) and the least to
+/// roll in from, the point beyond the target his flight path points at (m: the bomb falls
+/// short of it, onto the target from about half the height), the flight path's angle to that
+/// point he pushes over at (rad), and the height he pulls out at with no bomb gone.
+const DIVE_ENTRY: f32 = 8_000.0;
+const DIVE_ENTRY_LEAST: f32 = 5_000.0;
+const DIVE_AIM_PAST: f64 = 1_050.0;
+const DIVE_ROLL_IN: f32 = 0.40;
+const DIVE_FLOOR: f32 = 2_000.0;
+/// The pop-up's: in low at this clearance (m), the pull-up this far from the point (m) at this
+/// flight path angle (rad) to this height over the ground (altitude units), then down at a
+/// point this far beyond the target (m), out again with no bomb gone at this height.
+const POPUP_CLEARANCE: f32 = crate::crew_orders::LOW_CLEARANCE;
+const POPUP_PULL: f64 = 11_000.0;
+const POPUP_CLIMB: f32 = 0.26;
+const POPUP_APEX: f32 = 2_000.0;
+const POPUP_AIM_PAST: f64 = 2_000.0;
+const POPUP_FLOOR: f32 = 600.0;
+/// The laydown's clearance (m): some 400 ft.
+const LAYDOWN_CLEARANCE: f32 = 400.0 * WU as f32;
+/// The loft's: the pull-up this far from the point (m) to this flight path angle (rad); no
+/// release by this height over the ground (altitude units), he breaks off.
+const LOFT_PULL: f64 = 6_500.0;
+const LOFT_CLIMB: f32 = 0.52;
+const LOFT_APEX: f32 = 5_000.0;
+/// Out from a low run he holds this height over the ground (altitude units), and climbs away
+/// at this flight path angle (rad) while under the pattern's floor.
+const EXTEND_LOW: f32 = 1_500.0;
+const RECOVER: f32 = 0.17;
+
+/// The run in: the next stage and what the autopilot flies, `d` metres from the point and
+/// `agl` over the ground (altitude units). None: no release this time, out to come in again.
+pub fn run_in(pattern: Pattern, stage: Stage, d: f64, agl: f32) -> Option<(Stage, Leg)> {
+    let agl_m = agl as f64 * WU;
+    let at = |past: f64| (agl_m.atan2(d + past)) as f32;
+    let low = |c: f32| Leg { follow: Some(c), ..default() };
+    Some(match (pattern, stage) {
+        (Pattern::Level, _) => (Stage::Ingress, Leg { height: HEIGHT_LEAST, ..default() }),
+        (Pattern::Laydown, _) => (Stage::Ingress, low(LAYDOWN_CLEARANCE)),
+        (Pattern::Dive, Stage::Ingress | Stage::Pull) => {
+            if at(DIVE_AIM_PAST) >= DIVE_ROLL_IN && agl >= DIVE_ENTRY_LEAST {
+                return run_in(pattern, Stage::Dive, d, agl);
+            }
+            (Stage::Ingress, Leg { height: DIVE_ENTRY, exact: true, ..default() })
+        }
+        (Pattern::Dive, Stage::Dive) => {
+            if agl < DIVE_FLOOR {
+                return None;
+            }
+            let g = -at(DIVE_AIM_PAST).clamp(0.2, 0.8);
+            (Stage::Dive, Leg { glide: Some(g), ..default() })
+        }
+        (Pattern::PopUp, Stage::Ingress) => {
+            if d < POPUP_PULL {
+                return run_in(pattern, Stage::Pull, d, agl);
+            }
+            (Stage::Ingress, low(POPUP_CLEARANCE))
+        }
+        (Pattern::PopUp, Stage::Pull) => {
+            if agl >= POPUP_APEX {
+                return run_in(pattern, Stage::Dive, d, agl);
+            }
+            (Stage::Pull, Leg { glide: Some(POPUP_CLIMB), ..default() })
+        }
+        (Pattern::PopUp, Stage::Dive) => {
+            if agl < POPUP_FLOOR {
+                return None;
+            }
+            let g = -at(POPUP_AIM_PAST).clamp(0.05, 0.5);
+            (Stage::Dive, Leg { glide: Some(g), ..default() })
+        }
+        (Pattern::Loft, Stage::Ingress) => {
+            if d < LOFT_PULL {
+                return run_in(pattern, Stage::Pull, d, agl);
+            }
+            (Stage::Ingress, low(POPUP_CLEARANCE))
+        }
+        (Pattern::Loft, _) => {
+            if agl > LOFT_APEX {
+                return None;
+            }
+            (Stage::Pull, Leg { glide: Some(LOFT_CLIMB), ..default() })
+        }
+    })
+}
+
+/// Out beyond the point to come in again: what the autopilot flies, `agl` over the ground
+/// (altitude units).
+pub fn way_out(pattern: Pattern, agl: f32) -> Leg {
+    match pattern {
+        Pattern::Level => Leg { height: HEIGHT_LEAST, ..default() },
+        Pattern::Dive => Leg {
+            height: DIVE_ENTRY,
+            exact: true,
+            glide: (agl < DIVE_ENTRY_LEAST).then_some(RECOVER),
+            ..default()
+        },
+        Pattern::PopUp | Pattern::Laydown | Pattern::Loft => Leg {
+            height: EXTEND_LOW,
+            exact: true,
+            glide: (agl < EXTEND_LOW * 0.5).then_some(RECOVER),
+            ..default()
+        },
     }
 }
 
@@ -291,6 +470,15 @@ pub(crate) fn fly(
             let done = if killed { "crew-say-target-destroyed" } else { "crew-say-off-target" };
             say(&mut chatter, done);
             a.orbit = None;
+            if let Some(alt) = attack.alt_before.take()
+                && a.autopilot()
+            {
+                a.autopilot_alt = alt;
+            }
+            if std::mem::take(&mut attack.glide) {
+                a.glide = None;
+            }
+            attack.stage = Stage::Ingress;
             if let Some(s) = attack.steer.take()
                 && panel.steer == SteerMode::AirToGround
             {
@@ -304,9 +492,10 @@ pub(crate) fn fly(
     // The autopilot steers the pilot's heading, not the route's (`hud::advance_waypoints`),
     // high enough over the ground for the bomb.
     a.orbit = Some(crate::world::wu_to_bevy(target.0, target.1, a.ground_altitude as f64));
-    let least = crate::flight::view_z(a.ground_altitude + HEIGHT_LEAST);
-    if a.autopilot() && a.autopilot_alt < least {
-        a.autopilot_alt = least;
+    if attack.phase.is_none() {
+        attack.alt_before = Some(a.autopilot_alt).filter(|_| a.autopilot());
+        attack.pattern = orders.pilot.pattern;
+        attack.stage = Stage::Ingress;
     }
     // The F-14's HUD in A/G and a bomb selected (the A-6's attack button has its computer in
     // the mode, and its weapons are the armament panel's: the bombardier's).
@@ -361,7 +550,59 @@ pub(crate) fn fly(
     let (heading, _, roll) = a.euler();
     let off = (bearing - heading as f64 + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
         - std::f64::consts::PI;
-    let mut phase = next_phase(attack.phase, d, off, heading);
+    // A Shrike is fired level, whatever the pattern.
+    let pattern = if arm { Pattern::Level } else { attack.pattern };
+    // How far ahead a bomb released level from here would fall (m).
+    let agl_m = ((a.altitude - a.ground_altitude).max(0.0) as f64) * WU;
+    let throw = a.knots() as f64 * 0.514_444 * (2.0 * agl_m / 9.81).sqrt();
+    let mut phase = next_phase(attack.phase, d, off, heading, pattern, throw);
+    if phase == Phase::RunIn && attack.phase != Some(Phase::RunIn) {
+        // (Another pattern told meanwhile is the next run's.)
+        attack.pattern = orders.pilot.pattern;
+        attack.stage = Stage::Ingress;
+    }
+    let pattern = if arm { Pattern::Level } else { attack.pattern };
+    // The pattern's profile: its height, its terrain following or its flight path.
+    let agl = a.altitude - a.terrain_ahead.map_or(a.ground_altitude, |t| t.ground);
+    let leg = match phase {
+        Phase::RunIn => match run_in(pattern, attack.stage, d, agl) {
+            Some((stage, leg)) => {
+                if stage != attack.stage {
+                    match (pattern, stage) {
+                        (Pattern::Dive, Stage::Dive) => say(&mut chatter, "crew-say-rolling-in"),
+                        (Pattern::PopUp, Stage::Pull) => say(&mut chatter, "crew-say-popping-up"),
+                        (Pattern::Loft, Stage::Pull) => say(&mut chatter, "crew-say-pulling-up"),
+                        _ => {}
+                    }
+                }
+                attack.stage = stage;
+                leg
+            }
+            // Too low (or too high) with no bomb gone: out, to come in again.
+            None => {
+                say(&mut chatter, "crew-say-again");
+                phase = Phase::Extend(heading);
+                attack.stage = Stage::Ingress;
+                way_out(pattern, agl)
+            }
+        },
+        Phase::Extend(_) => way_out(pattern, agl),
+    };
+    a.crew_tf = Some(match leg.follow {
+        Some(c) => crate::flight::TfOrder::Follow(c),
+        None => crate::flight::TfOrder::Off,
+    });
+    if a.autopilot() && leg.follow.is_none() {
+        let ground = a.terrain_ahead.map_or(a.ground_altitude, |t| t.top.max(t.ground));
+        let alt = crate::flight::view_z(ground + leg.height);
+        if leg.exact || a.autopilot_alt < alt {
+            a.autopilot_alt = alt;
+        }
+    }
+    if leg.glide.is_some() || attack.glide {
+        a.glide = leg.glide;
+        attack.glide = leg.glide.is_some();
+    }
 
     // The release: where the bomb falls now against the point.
     let drag = stealth_sim::ballistics::drag(30, sim.opts.fix_classic_bugs);
@@ -393,7 +634,9 @@ pub(crate) fn fly(
         .filter(|_| !arm && selected && phase == Phase::RunIn)
         .and_then(|k| solution((east, north), height, v, target, half_stick, k));
     let mut along_now = None;
-    if let Some((along, beside, vh)) = solved {
+    // (A pop-up's bomb goes in the dive: on the way up it would be a loft's toss.)
+    let climbing = pattern == Pattern::PopUp && attack.stage == Stage::Pull;
+    if let Some((along, beside, vh)) = solved.filter(|_| !climbing) {
         along_now = Some(along);
         let most = if weapon == LGB { BESIDE_GUIDED } else { BESIDE_FREE };
         let good = beside.abs() * WU < most && roll.abs() < LEVEL;
@@ -411,8 +654,10 @@ pub(crate) fn fly(
             } else {
                 say(&mut chatter, "crew-say-again");
             }
-            // Over the point and out, to come in again.
-            phase = Phase::Extend(heading);
+            // Over the point and out, to come in again (a loft's toss: away from it).
+            let away = if pattern == Pattern::Loft { BREAK_AWAY } else { 0.0 };
+            phase = Phase::Extend(heading + away);
+            attack.stage = Stage::Ingress;
         }
     } else if phase == Phase::RunIn && d < 500.0 {
         // Over the point with nothing to drop yet.
@@ -424,13 +669,23 @@ pub(crate) fn fly(
         attack.hold -= dt;
         controls.fire = true;
     }
+    // Lined up by where the bomb would fall beside the point (the track's error: the nose's
+    // leaves the drift out), once that is known and small.
+    let aim = match solved {
+        Some((_, beside, _)) if off.abs() < LINED_UP && d > 1_000.0 => beside * WU / d,
+        _ => off,
+    };
     let steer = match phase {
         // (The autopilot banks gently on a small error: it is steered past the point's bearing
-        // to be lined up in time.)
-        Phase::RunIn => heading + (off * LINE_UP_GAIN).clamp(-1.0, 1.0) as f32,
+        // to be lined up in time, the more so on the last of it.)
+        Phase::RunIn => {
+            let gain = if aim.abs() < FINE { LINE_UP_GAIN * FINE_GAIN } else { LINE_UP_GAIN };
+            heading + (aim * gain).clamp(-1.0, 1.0) as f32
+        }
         Phase::Extend(h) => h,
     };
     a.waypoint_bearing = crate::flight::to_bam(steer).rem_euclid(65536.0);
+    a.ap_bank = Some(RUN_BANK);
     attack.phase = Some(phase);
 
     // Test aid `SM89_ATTACK_LOG`.
@@ -438,8 +693,13 @@ pub(crate) fn fly(
     if attack.log >= 1.0 && std::env::var_os("SM89_ATTACK_LOG").is_some() {
         attack.log = 0.0;
         eprintln!(
-            "attack {:?} d={:.0} off={:.2} alt={:.0} kt={:.0} weapon={} solved={:?} releases={}",
+            "attack {:?} {:?}/{:?} agl={:.0} gamma={:.1} glide={:?} d={:.0} off={:.2} alt={:.0} kt={:.0} weapon={} solved={:?} releases={}",
             phase,
+            pattern,
+            attack.stage,
+            agl,
+            a.path_dir().y.clamp(-1.0, 1.0).asin().to_degrees(),
+            a.glide.map(|g| (g.to_degrees() * 10.0).round() / 10.0),
             d,
             off,
             a.altitude,
@@ -477,15 +737,75 @@ mod tests {
 
     #[test]
     fn he_runs_in_from_afar_and_extends_when_close_and_off() {
-        assert_eq!(next_phase(None, 20_000.0, 2.0, 0.5), Phase::RunIn);
-        assert_eq!(next_phase(None, 3_000.0, 0.1, 0.5), Phase::RunIn);
-        assert_eq!(next_phase(None, 3_000.0, 1.0, 0.5), Phase::Extend(0.5));
+        let level = Pattern::Level;
+        assert_eq!(next_phase(None, 20_000.0, 2.0, 0.5, level, 0.0), Phase::RunIn);
+        assert_eq!(next_phase(None, 3_000.0, 0.1, 0.5, level, 0.0), Phase::RunIn);
+        assert_eq!(next_phase(None, 3_000.0, 1.0, 0.5, level, 0.0), Phase::Extend(0.5));
         // Out until far enough with the point behind.
         let out = Some(Phase::Extend(0.5));
-        assert_eq!(next_phase(out, 5_000.0, 3.0, 1.0), Phase::Extend(0.5));
-        assert_eq!(next_phase(out, 10_000.0, 1.0, 1.0), Phase::Extend(0.5));
-        assert_eq!(next_phase(out, 10_000.0, 3.0, 1.0), Phase::RunIn);
-        assert_eq!(next_phase(Some(Phase::RunIn), 100.0, 3.0, 1.0), Phase::RunIn);
+        assert_eq!(next_phase(out, 5_000.0, 3.0, 1.0, level, 0.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 10_000.0, 1.0, 1.0, level, 0.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 10_000.0, 3.0, 1.0, level, 0.0), Phase::RunIn);
+        assert_eq!(next_phase(Some(Phase::RunIn), 100.0, 3.0, 1.0, level, 0.0), Phase::RunIn);
+        // A pop-up needs its run, lined up or not, and flies out farther for it.
+        assert_eq!(next_phase(None, 3_000.0, 0.1, 0.5, Pattern::PopUp, 0.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 10_000.0, 3.0, 1.0, Pattern::PopUp, 0.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 16_500.0, 3.0, 1.0, Pattern::PopUp, 0.0), Phase::RunIn);
+        // From high up the bomb falls far ahead: a longer run to be lined up in time.
+        assert_eq!(next_phase(None, 8_000.0, 1.0, 0.5, level, 6_500.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 10_000.0, 3.0, 1.0, level, 6_500.0), Phase::Extend(0.5));
+        assert_eq!(next_phase(out, 13_600.0, 3.0, 1.0, level, 6_500.0), Phase::RunIn);
+    }
+
+    #[test]
+    fn a_dive_rolls_in_from_high_onto_a_point_past_the_target() {
+        // Far out: level at the entry height.
+        let (stage, leg) = run_in(Pattern::Dive, Stage::Ingress, 15_000.0, 8_000.0).unwrap();
+        assert_eq!(stage, Stage::Ingress);
+        assert_eq!((leg.height, leg.exact, leg.glide), (DIVE_ENTRY, true, None));
+        // Near enough: down, the flight path at the point beyond the target.
+        let (stage, leg) = run_in(Pattern::Dive, Stage::Ingress, 6_000.0, 8_000.0).unwrap();
+        assert_eq!(stage, Stage::Dive);
+        let g = leg.glide.unwrap();
+        assert!((-0.6..-0.4).contains(&g), "{g}");
+        // Too low to roll in: a level pass.
+        assert_eq!(
+            run_in(Pattern::Dive, Stage::Ingress, 3_000.0, 3_000.0).unwrap().0,
+            Stage::Ingress
+        );
+        // No release by the floor: out.
+        assert!(run_in(Pattern::Dive, Stage::Dive, 1_500.0, 1_900.0).is_none());
+        assert_eq!(way_out(Pattern::Dive, 2_500.0).glide, Some(RECOVER));
+        assert_eq!(way_out(Pattern::Dive, 7_000.0).glide, None);
+    }
+
+    #[test]
+    fn a_pop_up_comes_in_low_pulls_up_and_dives() {
+        let p = Pattern::PopUp;
+        let (stage, leg) = run_in(p, Stage::Ingress, 12_500.0, 500.0).unwrap();
+        assert_eq!((stage, leg.follow), (Stage::Ingress, Some(POPUP_CLEARANCE)));
+        let (stage, leg) = run_in(p, Stage::Ingress, 8_900.0, 500.0).unwrap();
+        assert_eq!((stage, leg.glide, leg.follow), (Stage::Pull, Some(POPUP_CLIMB), None));
+        let (stage, leg) = run_in(p, Stage::Pull, 5_000.0, 2_600.0).unwrap();
+        assert_eq!(stage, Stage::Dive);
+        assert!(leg.glide.unwrap() < -0.1);
+        assert!(run_in(p, Stage::Dive, 1_000.0, 500.0).is_none());
+    }
+
+    #[test]
+    fn a_laydown_stays_low_and_a_loft_pulls_up_short_of_the_point() {
+        let (stage, leg) = run_in(Pattern::Laydown, Stage::Ingress, 2_000.0, 400.0).unwrap();
+        assert_eq!((stage, leg.follow), (Stage::Ingress, Some(LAYDOWN_CLEARANCE)));
+        let (stage, leg) = run_in(Pattern::Loft, Stage::Ingress, 8_000.0, 500.0).unwrap();
+        assert_eq!((stage, leg.glide), (Stage::Ingress, None));
+        assert!(leg.follow.is_some());
+        let (stage, leg) = run_in(Pattern::Loft, Stage::Ingress, 6_000.0, 500.0).unwrap();
+        assert_eq!((stage, leg.glide), (Stage::Pull, Some(LOFT_CLIMB)));
+        assert!(run_in(Pattern::Loft, Stage::Pull, 3_000.0, 5_100.0).is_none());
+        assert_eq!(
+            run_in(Pattern::Level, Stage::Ingress, 5_000.0, 6_000.0).unwrap().1.height,
+            HEIGHT_LEAST
+        );
     }
 
     #[test]

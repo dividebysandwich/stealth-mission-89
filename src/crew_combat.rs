@@ -187,9 +187,10 @@ pub(crate) fn fight(
         Res<crate::hud::HudState>,
         Res<crate::mfd::MfdState>,
     ),
-    (takeoff, landing): (
+    (takeoff, landing, attack): (
         Res<crate::crew_takeoff::CrewTakeoff>,
         Res<crate::crew_landing::CrewLanding>,
+        Res<crate::bomb_run::Attack>,
     ),
     mut panel: ResMut<TomcatPanel>,
     mut gunner: ResMut<crate::gunner::GunnerState>,
@@ -204,6 +205,7 @@ pub(crate) fn fight(
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
     let sim = combat.as_deref().map(|c| &c.sim).filter(|_| own && !a.on_ground);
     let Some(sim) = sim.filter(|_| a.ended.is_none()) else {
+        a.ap_bank = None;
         release(&mut a, &mut fight, &mut panel);
         fight.radar = 0.0;
         fight.infrared = 0.0;
@@ -282,7 +284,9 @@ pub(crate) fn fight(
 
     let (heading, ..) = a.euler();
     let bearing_to = |e: f64, n: f64| ((e - east) as f32).atan2((n - north) as f32);
-    if fight.defending() && range < BEAM_RANGE && steering {
+    // (Test aid `SM89_NO_CREW_BREAK`: no break, to watch a bombing run through.)
+    let breaks = steering && std::env::var_os("SM89_NO_CREW_BREAK").is_none();
+    if fight.defending() && range < BEAM_RANGE && breaks {
         release(&mut a, &mut fight, &mut panel);
         // From the missile, else the radar the warning receiver hears launching.
         let from = missile
@@ -308,7 +312,7 @@ pub(crate) fn fight(
             } else {
                 "crew-say-break-left"
             };
-            chatter.crew_once("crew-break", 6.0, &pilot, stealth_i18n::tf!(id).to_string());
+            chatter.crew_once("crew-break", 20.0, &pilot, stealth_i18n::tf!(id).to_string());
         }
         a.waypoint_bearing = crate::flight::to_bam(steer).rem_euclid(65536.0);
         a.ap_bank = Some(if gunship {
@@ -329,7 +333,8 @@ pub(crate) fn fight(
         return;
     }
     fight.side = None;
-    a.ap_bank = None;
+    // (A bombing run's turns are its own, `bomb_run`.)
+    a.ap_bank = attack.bank();
 
     // The attack: the player's lock on a hostile aircraft, air-to-air missiles aboard.
     let (bays, cur) = sim.bays();
@@ -431,7 +436,6 @@ pub(crate) fn fight(
 /// Back to what the pilot was doing: the route (or the bombing run), the altitude and the F-14's
 /// steering as they were.
 fn release(a: &mut Aircraft, fight: &mut CrewCombat, panel: &mut TomcatPanel) {
-    a.ap_bank = None;
     let Some(e) = fight.engage.take() else { return };
     a.orbit = None;
     if a.autopilot() {

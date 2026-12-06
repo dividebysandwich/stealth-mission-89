@@ -218,7 +218,8 @@ pub(super) fn scan(
         Some(c) => c.is_some(),
         None => a.orbit.is_none(),
     };
-    if following && follow {
+    // (A flight path the AI pilot flies himself comes first: `Aircraft::glide`.)
+    if following && follow && a.glide.is_none() {
         a.tf_gamma = Some(gamma);
     }
     if !k.terrain_following {
