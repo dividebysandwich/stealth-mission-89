@@ -177,12 +177,13 @@ pub(crate) fn head_camera(eyes: &Eyes, heads: &Heads) -> Option<Entity> {
 }
 
 /// Spawns the visor on the head camera of an aircraft with a helmet-mounted display (and moves
-/// it to the camera when the rig is rebuilt), shown in the cockpit views.
+/// it to the camera when the rig is rebuilt), shown in the cockpit views (not at a console).
 #[allow(clippy::too_many_arguments)]
 fn attach(
     mut commands: Commands,
     settings: Res<Settings>,
     view: Res<ViewState>,
+    manning: Option<Res<crate::station::Manning>>,
     eyes: Eyes,
     heads: Heads,
     mut visors: Query<(Entity, Option<&ChildOf>, &mut Visibility), With<Visor>>,
@@ -197,9 +198,12 @@ fn attach(
         }
         return;
     };
+    // Not at a console (the AC-130 gunner's, the MH-60R sensor operator's, an air defence
+    // unit's): the helmet display is the pilot's seat's (and a gunner's cockpit's).
     let shown =
         matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear)
-            && settings.hmd_mode != HmdMode::Off;
+            && settings.hmd_mode != HmdMode::Off
+            && !manning.is_some_and(|m| m.console());
     if let Some((e, parent, mut vis)) = visors.iter_mut().next() {
         if parent.map(|p| p.parent()) != Some(head) {
             commands.entity(head).add_child(e);
