@@ -77,20 +77,23 @@ const PITCH_GAIN: f32 = 5.0;
 const STEER_GAIN: f32 = 4.0;
 /// Airborne once this high over the ground (altitude units): the autopilot climbs it then.
 const AIRBORNE: f32 = 10.0;
-/// The climb's path angle (rad): the full one from `CLIMB_FAST` times the stall speed, a
-/// fraction of it (at least `CLIMB_LEAST`) from `CLIMB_SLOW` times it, so it gathers speed.
+/// The climb's path angle (rad): the full one from `CLIMB_FAST` times the (1 g) stall speed,
+/// less of it under, none at `CLIMB_SLOW` times it: there it flies level and gathers speed (a
+/// weak jet, flaps down, would otherwise settle into a climb just over the stall, with no
+/// margin left for a turn).
 const CLIMB_GAMMA: f32 = 0.10;
 const CLIMB_SLOW: f32 = 1.2;
 const CLIMB_FAST: f32 = 1.7;
-const CLIMB_LEAST: f32 = 0.25;
 /// Off the runway it first climbs at `CLEAR_GAMMA` (rad) to `CLEAR_AGL` over the ground
 /// (altitude units, 120 m: over the trees and buildings past the runway's end), easing into the
 /// climb above over as much again; less of it under `CLEAR_MARGIN` times the stall speed, none
 /// at `CLEAR_SLOWEST` times it (it keeps its speed).
 const CLEAR_GAMMA: f32 = 0.14;
 const CLEAR_AGL: f32 = 250.0;
-const CLEAR_MARGIN: f32 = 1.15;
-const CLEAR_SLOWEST: f32 = 1.05;
+const CLEAR_MARGIN: f32 = 1.35;
+const CLEAR_SLOWEST: f32 = 1.2;
+/// It turns towards the waypoint only this much faster than the (1 g) stall.
+const TURN_MARGIN: f32 = 1.3;
 /// The gear goes up once this high over the ground (altitude units).
 const GEAR_UP_AGL: f32 = 30.0;
 /// The flaps go up once this high over the ground (altitude units) and this much faster than the
@@ -208,7 +211,8 @@ fn jet(
 ) {
     let (h, p, _) = a.euler();
     let agl = a.altitude - a.ground_altitude;
-    let stall = a.stall_speed / 27.0;
+    // The stall speed in level flight (the aircraft's own is at the load it pulls now).
+    let stall = a.stall_speed / 27.0 / (a.gees / 16.0).max(1.0).sqrt();
     let mut c = FlightControls { throttle: Some(lever), ..default() };
     if takeoff.phase == Some(Phase::Roll) {
         a.brakes = false;
@@ -230,7 +234,8 @@ fn jet(
         // Straight ahead until clear, then towards the waypoint (the HUD's bearing is not
         // written while `orbit` is set).
         a.orbit = Some(pos.0);
-        let bearing = match waypoints.target().filter(|_| agl > TURN_AGL) {
+        let turn = agl > TURN_AGL && a.knots() >= stall * TURN_MARGIN;
+        let bearing = match waypoints.target().filter(|_| turn) {
             Some(w) => {
                 let (e, n, _) = bevy_to_wu(pos.0);
                 ((w.east - e) as f32).atan2((w.north - n) as f32)
@@ -261,7 +266,7 @@ fn jet(
 /// end, then gathering speed.
 fn climb_gamma(agl: f32, knots: f32, stall: f32) -> f32 {
     let speed = knots / stall.max(1.0);
-    let fast = ((speed - CLIMB_SLOW) / (CLIMB_FAST - CLIMB_SLOW)).clamp(CLIMB_LEAST, 1.0);
+    let fast = ((speed - CLIMB_SLOW) / (CLIMB_FAST - CLIMB_SLOW)).clamp(0.0, 1.0);
     let climb = CLIMB_GAMMA * fast;
     let spare = ((speed - CLEAR_SLOWEST) / (CLEAR_MARGIN - CLEAR_SLOWEST)).clamp(0.0, 1.0);
     let clear = climb.max(CLEAR_GAMMA * spare);
@@ -334,20 +339,34 @@ mod tests {
         let stall = 120.0;
         // Just off the ground at a healthy speed: the steep clearance climb (not the slow
         // schedule's few degrees).
-        assert_eq!(climb_gamma(20.0, stall * 1.2, stall), CLEAR_GAMMA);
-        assert!(CLIMB_GAMMA * CLIMB_LEAST < 0.5 * CLEAR_GAMMA);
-        // Too slow for it: the schedule alone.
-        assert_eq!(climb_gamma(20.0, stall * CLEAR_SLOWEST, stall), CLIMB_GAMMA * CLIMB_LEAST);
+        assert_eq!(climb_gamma(20.0, stall * 1.4, stall), CLEAR_GAMMA);
         // Eased into the schedule above, without a step.
-        let schedule = climb_gamma(2.0 * CLEAR_AGL, stall * 1.3, stall);
+        let schedule = climb_gamma(2.0 * CLEAR_AGL, stall * 1.4, stall);
         assert!(schedule < CLEAR_GAMMA);
-        let mut last = climb_gamma(CLEAR_AGL, stall * 1.3, stall);
+        let mut last = climb_gamma(CLEAR_AGL, stall * 1.4, stall);
         assert_eq!(last, CLEAR_GAMMA);
         for k in 1..=50 {
-            let g = climb_gamma(CLEAR_AGL * (1.0 + k as f32 / 50.0), stall * 1.3, stall);
+            let g = climb_gamma(CLEAR_AGL * (1.0 + k as f32 / 50.0), stall * 1.4, stall);
             assert!(g <= last && last - g < 0.01, "{g} after {last}");
             last = g;
         }
         assert_eq!(last, schedule);
+    }
+
+    #[test]
+    fn it_flies_level_to_gather_speed_when_slow() {
+        let stall = 106.0;
+        for agl in [20.0, CLEAR_AGL, 2.0 * CLEAR_AGL, 1000.0] {
+            for s in [1.0, 1.1, CLEAR_SLOWEST, CLIMB_SLOW] {
+                assert_eq!(climb_gamma(agl, stall * s, stall), 0.0, "{agl} {s}");
+            }
+            // Less climb the slower.
+            let mut last = 0.0;
+            for k in 0..=20 {
+                let g = climb_gamma(agl, stall * (1.2 + k as f32 * 0.03), stall);
+                assert!(g >= last, "{agl}: {g} after {last}");
+                last = g;
+            }
+        }
     }
 }

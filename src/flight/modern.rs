@@ -45,6 +45,13 @@ const HARD_LIFT: f32 = 1.3;
 const HARD_SINK: f32 = 0.05;
 const HARD_EASE: f32 = 3.0;
 const HARD_EASE_MOST: f32 = 0.5;
+/// The autopilot's turns never stall the aircraft: no more bank (and load) than a level turn
+/// takes with the stall speed still this many times under the speed (at least `AP_LEAST_BANK`
+/// rad, a slow turn in level flight); and its altitude hold climbs only from `AP_STALL_MARGIN`
+/// times the stall speed, fully from `AP_CLIMB_MARGIN` times it (slower it gathers speed level).
+const AP_STALL_MARGIN: f32 = 1.2;
+const AP_CLIMB_MARGIN: f32 = 1.4;
+const AP_LEAST_BANK: f32 = 0.1;
 const G: f32 = 32.174;
 /// Sea level air density (slug/ft^3).
 const RHO0: f32 = 0.002_376_9;
@@ -1376,9 +1383,18 @@ pub(super) fn step(
             // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
             // turns), hold the altitude.
             let (most, rate) = a.ap_bank.map_or((0.52, 0.5), |b| (b, ae.roll_rate.min(2.0)));
+            // The stall margin: the bank and load it may take, the climb it may ask for.
+            let stall_1g =
+                (2.0 * ae.wing_loading * mass / (RHO0 * sigma * cl_avail.max(1e-3))).sqrt();
+            let margin = speed / stall_1g.max(1.0);
+            let n_safe = (margin / AP_STALL_MARGIN).powi(2);
+            let safe_bank = if n_safe > 1.0 { (1.0 / n_safe).acos() } else { 0.0 };
+            let most = if jet > 0.0 { most } else { most.min(safe_bank.max(AP_LEAST_BANK)) };
             let e = bam(bam_diff(a.waypoint_bearing, to_bam(heading)));
             let mut bank = (e * 1.5).clamp(-most, most);
-            let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17);
+            let climb_room =
+                ((margin - AP_STALL_MARGIN) / (AP_CLIMB_MARGIN - AP_STALL_MARGIN)).clamp(0.0, 1.0);
+            let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17 * climb_room);
             // A hard turn while the heading is well off: a load towards the limit at the bank
             // that keeps it level (eased off as the path sinks below the altitude hold's),
             // pulled as the bank comes in.
@@ -1393,7 +1409,8 @@ pub(super) fn step(
                 // (No more load than the most bank keeps about level: a gentler hard turn, the
                 // AI pilot's bombing run's, would climb away under the full one.)
                 let n_hard = (1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard)
-                    .min(HARD_LIFT / most.cos().max(0.05));
+                    .min(HARD_LIFT / most.cos().max(0.05))
+                    .min(n_safe.max(1.0));
                 let level = (1.0 / n_hard).acos().min(most);
                 let sink =
                     ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);
