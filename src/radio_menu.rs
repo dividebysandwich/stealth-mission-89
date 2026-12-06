@@ -4,8 +4,9 @@
 //! again (or a while without a call) closes it. A station is offered only while there is one
 //! to answer (a wingman with the pilot or on his way, the ATC with its radio on), its key left
 //! unused otherwise so the others keep theirs. "Engage SAMs" is there only while the wingman
-//! carries anti-radiation missiles. The pilot's call is spoken over the radio (`atc.rs`'s
-//! voices), and the answer after it, and shown on the HUD.
+//! carries anti-radiation missiles. The pilot's call is spoken over the radio, and the answer
+//! after it, and shown on the message panel: the AWACS's in the controllers' voice (`atc.rs`),
+//! the wingman's in the pilot's (`crew_chatter.rs`).
 //!
 //! A single mission's (or a career's) wingmen and fighters fly in this simulation; a
 //! campaign's call goes to its host (`campaign::Action::Wing`, `Action::Reinforce`). The
@@ -20,6 +21,7 @@ use stealth_sim::wingman::{Wing, WingCmd, WingReply};
 use crate::atc::AtcRequest;
 use crate::awacs::AwacsCall;
 use crate::combat::Combat;
+use crate::crew_orders::{CrewCall, Group, Item, Role};
 use crate::input::{Action, ActionEvent, InputBlock, InputSystemsSet, RADIO_KEYS, RadioCapture};
 use crate::settings::AppState;
 
@@ -46,22 +48,25 @@ impl Plugin for RadioMenuPlugin {
     }
 }
 
-/// The stations on the menu's first page, on keys 1, 2, 3.
+/// The stations on the menu's first page, on keys 1, 2, 3, 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Station {
     Wingman,
     Awacs,
     Atc,
+    /// The AI in the other seat (`crew_orders`), on the intercom.
+    Crew,
 }
 
 impl Station {
-    pub const ALL: [Station; 3] = [Station::Wingman, Station::Awacs, Station::Atc];
+    pub const ALL: [Station; 4] = [Station::Wingman, Station::Awacs, Station::Atc, Station::Crew];
 
     fn id(self) -> &'static str {
         match self {
             Station::Wingman => "radio-station-wingman",
             Station::Awacs => "radio-station-awacs",
             Station::Atc => "radio-station-atc",
+            Station::Crew => "radio-station-crew",
         }
     }
 
@@ -70,15 +75,17 @@ impl Station {
             Station::Wingman => "radio-wing-title",
             Station::Awacs => "radio-awacs-title",
             Station::Atc => "radio-atc-title",
+            Station::Crew => "radio-station-crew",
         }
     }
 
-    /// Its calls on the menu.
+    /// Its calls on the menu (the crew's are on its pages, `crew_orders::page`).
     fn calls(self) -> usize {
         match self {
             Station::Wingman => WingCmd::ALL.len(),
             Station::Awacs => AwacsCall::ALL.len(),
             Station::Atc => AtcRequest::ALL.len(),
+            Station::Crew => 0,
         }
     }
 
@@ -87,6 +94,7 @@ impl Station {
             Station::Wingman => call_id(WingCmd::ALL[k]),
             Station::Awacs => AwacsCall::ALL[k].id(),
             Station::Atc => AtcRequest::ALL[k].id(),
+            Station::Crew => "",
         }
     }
 }
@@ -97,6 +105,10 @@ impl Station {
 pub struct RadioMenu {
     open: Option<f64>,
     station: Option<Station>,
+    /// The crew station's sub-page.
+    group: Option<Group>,
+    /// A script's crew call (`crew=<name>`), the menu open or not.
+    pub crew_pick: Option<CrewCall>,
     /// A script's call (`radio=n`: the wingman's call on key n; `radio=an` the AWACS's,
     /// `radio=tn` the ATC's: 10 + n, 20 + n), the menu open or not.
     pub script_pick: Option<u8>,
@@ -123,6 +135,8 @@ struct Reach {
     wingman: bool,
     /// The ATC's radio is on.
     atc: bool,
+    /// The AI crewman in the other seat.
+    crew: Option<Role>,
 }
 
 impl Reach {
@@ -131,6 +145,7 @@ impl Reach {
             Station::Wingman => self.wingman,
             Station::Awacs => true,
             Station::Atc => self.atc,
+            Station::Crew => self.crew.is_some(),
         }
     }
 
@@ -144,15 +159,41 @@ impl Reach {
     }
 }
 
+/// A page's title: a line of the page before, in capitals (without its "...").
+fn title(label: &str) -> String {
+    label.trim_end_matches(['.', '…', ' ']).to_uppercase()
+}
+
 /// The menu's lines: its title, then each station or call offered on its key.
-fn lines(page: Option<Station>, reach: &Reach) -> Vec<String> {
+fn lines(page: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
     match page {
         None => {
             let mut out = vec![tf!("radio-menu-title").to_string()];
             for (k, &st) in Station::ALL.iter().enumerate() {
                 if reach.offers(st) {
-                    out.push(format!("{}  {}", k + 1, tf!(st.id())));
+                    let label = match (st, reach.crew) {
+                        (Station::Crew, Some(role)) => role.name(),
+                        _ => tf!(st.id()).to_string(),
+                    };
+                    out.push(format!("{}  {label}", k + 1));
                 }
+            }
+            out
+        }
+        Some(Station::Crew) => {
+            let Some(role) = reach.crew else { return Vec::new() };
+            let head = match group {
+                Some(g) => title(&tf!(g.id())),
+                None => title(&role.name()),
+            };
+            let mut out = vec![head];
+            for (k, item) in crate::crew_orders::page(role, group).into_iter().enumerate() {
+                let label = match item {
+                    Some(Item::Group(g)) => tf!(g.id()),
+                    Some(Item::Call(c)) => tf!(c.id()),
+                    None => continue,
+                };
+                out.push(format!("{}  {label}", k + 1));
             }
             out
         }
@@ -201,6 +242,11 @@ fn radio_menu(
     mut msgs: ResMut<crate::hud::HudMessages>,
     settings: Res<crate::settings::Settings>,
     places: (Option<Res<crate::mission::ActiveMission>>, Option<Res<crate::scenery::PapiSites>>),
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
+    (mut orders, manning): (
+        ResMut<crate::crew_orders::CrewOrders>,
+        Option<Res<crate::station::Manning>>,
+    ),
 ) {
     let now = time.elapsed_secs_f64();
     let pressed = actions.read().any(|a| a.0 == Action::RadioMenu);
@@ -209,6 +255,7 @@ fn radio_menu(
     } else if pressed {
         menu.open = if menu.open.is_some() { None } else { Some(now) };
         menu.station = None;
+        menu.group = None;
     }
     if menu.open.is_some_and(|t| now - t > OPEN_SECS) {
         menu.open = None;
@@ -218,6 +265,7 @@ fn radio_menu(
         wing: combat.sim.wing(me),
         wingman: combat.sim.wingman_of(me).is_some() || combat.sim.wingman_pending(me),
         atc: atc.as_ref().is_some_and(|a| a.callsign().is_some()),
+        crew: crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), &combat.sim),
     };
     let key = menu.open.and_then(|_| RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)));
     // A script's call goes straight to its station.
@@ -225,17 +273,46 @@ fn radio_menu(
         let st = Station::ALL.get(n as usize / 10)?;
         Some((*st, (n as usize % 10).checked_sub(1)?))
     });
+    let mut crew_call = menu.crew_pick.take();
     let picked = match (menu.station, key) {
         (None, Some(k)) => {
             if let Some(&st) = Station::ALL.get(k).filter(|&&st| reach.offers(st)) {
                 menu.station = Some(st);
+                menu.group = None;
                 menu.open = Some(now);
+            }
+            None
+        }
+        // The crew's pages: a sub-page, or a call.
+        (Some(Station::Crew), Some(k)) => {
+            let items = reach.crew.map(|r| crate::crew_orders::page(r, menu.group));
+            match items.and_then(|i| i.get(k).copied().flatten()) {
+                Some(Item::Group(g)) => {
+                    menu.group = Some(g);
+                    menu.open = Some(now);
+                }
+                Some(Item::Call(c)) => crew_call = Some(c),
+                None => {}
             }
             None
         }
         (Some(st), Some(k)) => Some((st, k)),
         _ => None,
     };
+    // A call to the crewman in the other seat: the player's on the intercom, then his answer
+    // (`crew_orders`, `crew_wso`).
+    if let (Some(c), Some(role)) = (crew_call, reach.crew)
+        && c.for_role(role)
+    {
+        menu.open = None;
+        menu.station = None;
+        chatter
+            .own(&crate::crew_orders::own_name(settings.aircraft, role), tf!(c.id()).to_string());
+        orders.pending.push(c);
+    }
+    if reach.crew.is_none() {
+        orders.pending.clear();
+    }
     let picked =
         picked.or(scripted).filter(|&(st, k)| reach.offers(st) && reach.offers_call(st, k));
     if let Some((st, k)) = picked {
@@ -246,10 +323,7 @@ fn radio_menu(
             Station::Wingman => {
                 let cmd = WingCmd::ALL[k];
                 // The pilot's call over the radio, then the wingman's answer (`answers`).
-                let call = tf!(call_id(cmd)).to_string();
-                if !atc.as_mut().is_some_and(|a| a.radio("", String::new(), Some(call.clone()))) {
-                    msgs.show(call);
-                }
+                chatter.own(&me_cs, tf!(call_id(cmd)).to_string());
                 match campaign.as_deref_mut() {
                     Some(c) => c.actions.push(crate::campaign::Action::Wing(cmd)),
                     // Its answer comes with the simulation's next step (`answers`).
@@ -316,16 +390,18 @@ fn radio_menu(
                     a.request(AtcRequest::ALL[k]);
                 }
             }
+            Station::Crew => {}
         }
     }
     let open = menu.open.is_some();
     if !open {
         menu.station = None;
+        menu.group = None;
     }
     if capture.0 != open {
         capture.0 = open;
     }
-    let want = if open { lines(menu.station, &reach) } else { Vec::new() };
+    let want = if open { lines(menu.station, menu.group, &reach) } else { Vec::new() };
     if notices.menu != want {
         notices.menu = want;
     }
@@ -340,14 +416,12 @@ fn answers(
     settings: Res<crate::settings::Settings>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
     mission: Option<Res<crate::mission::ActiveMission>>,
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
 ) {
+    // The wingman's, in the pilot's voice (`crew_chatter`).
     let replies: Vec<WingReply> = std::mem::take(&mut combat.wing_replies);
     for reply in replies {
-        let text = tf!(reply.id()).to_string();
-        let from = tf!("radio-wing-callsign").to_string();
-        if !atc.as_mut().is_some_and(|a| a.radio(&from, text.clone(), None)) {
-            msgs.show(format!("{from}: {text}"));
-        }
+        chatter.wing(&tf!("radio-wing-callsign"), tf!(reply.id()).to_string());
     }
     let replies: Vec<ReinforceReply> = std::mem::take(&mut combat.awacs_replies);
     for reply in replies {
@@ -391,6 +465,7 @@ fn close(
 ) {
     menu.open = None;
     menu.station = None;
+    menu.group = None;
     capture.0 = false;
     notices.menu.clear();
 }
@@ -403,13 +478,13 @@ mod tests {
     /// their keys.
     #[test]
     fn sams_only_with_anti_radiation_missiles() {
-        let none = Reach { wing: Some(Wing::default()), wingman: true, atc: true };
+        let none = Reach { wing: Some(Wing::default()), wingman: true, atc: true, crew: None };
         let armed = Reach { wing: Some(Wing { harms: 2, ..default() }), ..none };
         let sams = WingCmd::ALL.iter().position(|&c| c == WingCmd::Sams).unwrap();
         assert!(!Reach { wing: None, ..none }.offers_call(Station::Wingman, sams));
         assert!(!none.offers_call(Station::Wingman, sams));
         assert!(armed.offers_call(Station::Wingman, sams));
-        let shown = lines(Some(Station::Wingman), &none);
+        let shown = lines(Some(Station::Wingman), None, &none);
         assert_eq!(shown.len(), WingCmd::ALL.len());
         assert!(shown[2].starts_with("3 "), "{shown:?}");
     }
@@ -417,12 +492,29 @@ mod tests {
     /// The first page lists the stations there are to call, each on its own key.
     #[test]
     fn stations_page_lists_who_answers() {
-        let all = Reach { wing: None, wingman: true, atc: true };
-        assert_eq!(lines(None, &all).len(), 4);
-        let alone = Reach { wing: None, wingman: false, atc: false };
-        let shown = lines(None, &alone);
+        let all = Reach { wing: None, wingman: true, atc: true, crew: Some(Role::Rio) };
+        assert_eq!(lines(None, None, &all).len(), 5);
+        let alone = Reach { wing: None, wingman: false, atc: false, crew: None };
+        let shown = lines(None, None, &alone);
         assert_eq!(shown.len(), 2, "{shown:?}");
         assert!(shown[1].starts_with("2 "), "{shown:?}");
-        assert_eq!(lines(Some(Station::Awacs), &alone).len(), AwacsCall::ALL.len() + 1);
+        assert_eq!(lines(Some(Station::Awacs), None, &alone).len(), AwacsCall::ALL.len() + 1);
+    }
+
+    /// The crew station is on key 4, its pages the crewman's: a jet's back-seater holds no
+    /// fire (its key kept for "Resume"), the pilot's sub-pages list their calls.
+    #[test]
+    fn crew_pages() {
+        let wso = Reach { wing: None, wingman: false, atc: false, crew: Some(Role::Wso) };
+        let shown = lines(None, None, &wso);
+        assert_eq!(shown.len(), 3, "{shown:?}");
+        assert!(shown[2].starts_with("4 "), "{shown:?}");
+        let page = lines(Some(Station::Crew), None, &wso);
+        assert_eq!(page.len(), 6, "{page:?}");
+        assert!(page[5].starts_with("6 "), "{page:?}");
+        let pilot = Reach { crew: Some(Role::Pilot), ..wso };
+        assert_eq!(lines(Some(Station::Crew), None, &pilot).len(), 6);
+        assert_eq!(lines(Some(Station::Crew), Some(Group::Altitude), &pilot).len(), 5);
+        assert!(lines(Some(Station::Crew), None, &Reach { crew: None, ..wso }).is_empty());
     }
 }

@@ -88,6 +88,8 @@ enum Step {
     Type(String),
     /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29 (`radio=1`, `radio=a2`, `radio=t1`).
     Radio(u8),
+    /// Makes a crew station call (`crew=noe`, `crew=attack-primary`: `crew_orders::CrewCall`).
+    Crew(crate::crew_orders::CrewCall),
 }
 
 #[derive(Clone, Copy)]
@@ -131,6 +133,7 @@ struct Axes {
     panel_osb: Option<(u8, u8)>,
     touch: Option<Vec2>,
     radio: Option<u8>,
+    crew: Option<crate::crew_orders::CrewCall>,
 }
 
 fn parse_step(what: &str) -> Option<Step> {
@@ -185,6 +188,8 @@ fn parse_step(what: &str) -> Option<Step> {
         };
         let n: u8 = n.parse().ok()?;
         Step::Radio(base + n.min(9))
+    } else if let Some(x) = what.strip_prefix("crew=") {
+        Step::Crew(crate::crew_orders::CrewCall::from_name(x)?)
     } else if let Some(x) = what.strip_prefix("say=") {
         Step::Say(x.to_string())
     } else if let Some(x) = what.strip_prefix("type=") {
@@ -277,6 +282,7 @@ fn apply(
         Step::PanelOsb(panel, n) => axes.panel_osb = Some((*panel, *n)),
         Step::Touch(uv) => axes.touch = Some(*uv),
         Step::Radio(k) => axes.radio = Some(*k),
+        Step::Crew(c) => axes.crew = Some(*c),
         Step::Say(text) => notices.outbox.push(text.clone()),
         Step::Type(text) => notices.typing = Some(text.clone()),
         Step::Press(name) => {
@@ -417,6 +423,9 @@ fn run_script(
     if let Some(k) = script.axes.radio.take() {
         radio.script_pick = Some(k);
     }
+    if let Some(c) = script.axes.crew.take() {
+        radio.crew_pick = Some(c);
+    }
     if let Some(k) = script.axes.lock_pilot.take() {
         hud.mode = crate::hud::HudMode::Air;
         locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Pilot(k)));
@@ -485,6 +494,7 @@ fn step_name(s: &Step) -> String {
             _ => format!("radio={k}"),
         },
         Step::Type(t) => format!("type={t}"),
+        Step::Crew(c) => format!("crew={}", c.name()),
     }
 }
 

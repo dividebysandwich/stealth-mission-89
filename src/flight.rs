@@ -601,6 +601,10 @@ pub struct Aircraft {
     /// the way (`terrain_follow::scan`).
     #[serde(skip)]
     pub terrain_ahead: Option<TerrainAhead>,
+    /// The AI pilot's terrain following for the player in the other seat (`crate::crew_orders`'s
+    /// altitude band, a bombing run's low leg): None as the aircraft does by itself.
+    #[serde(skip)]
+    pub crew_tf: Option<TfOrder>,
     pub on_ground: bool,
     pub in_landing_corridor: bool,
     /// Has been airborne since the start (landing only counts afterwards).
@@ -753,6 +757,7 @@ impl Aircraft {
             glide: None,
             radar_ground: None,
             terrain_ahead: None,
+            crew_tf: None,
             on_ground: true,
             in_landing_corridor: true,
             has_flown: false,
@@ -927,6 +932,16 @@ pub fn view_z(alt: f32) -> f32 {
     } else {
         12288.0 + (alt - 16384.0) / 4.0
     }
+}
+
+/// How the AI pilot follows the terrain for the player in the other seat.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TfOrder {
+    /// The terrain following law at this clearance (metres), any aircraft, flying its own
+    /// heading or not.
+    Follow(f32),
+    /// No terrain following: the altitude hold (a terrain following aircraft's too).
+    Off,
 }
 
 /// The terrain ahead as the gunner's seat's autopilot sees it (`Aircraft::terrain_ahead`), in

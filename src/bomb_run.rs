@@ -29,6 +29,7 @@ impl Plugin for BombRunPlugin {
             Update,
             fly.after(crate::input::InputSystemsSet)
                 .after(crate::script::ScriptSet)
+                .after(crate::gunner::orbit)
                 .before(FlightSystems)
                 .run_if(in_state(crate::settings::AppState::Flight)),
         );
@@ -59,6 +60,8 @@ const LEVEL: f32 = 0.35;
 /// after (a ripple's bombs follow while it is held).
 const HOLD_BEFORE: f64 = 1.5;
 const HOLD_AFTER: f32 = 2.0;
+/// An attack broken off stays off while the designated point is this close to its point (m).
+const ABORT_REACH: f64 = 500.0;
 /// He bombs from at least this high over the ground (altitude units, ~4000 ft).
 const HEIGHT_LEAST: f32 = 4000.0;
 /// The point is designated again this long after the HUD went to A/G (s): the simulation has
@@ -113,6 +116,13 @@ pub struct Attack {
     shot_wait: f32,
     arm: Option<bool>,
     log: f32,
+}
+
+impl Attack {
+    /// The point of the attack under way (wu east, north).
+    pub fn point(&self) -> Option<(f64, f64)> {
+        self.point
+    }
 }
 
 /// The designated point (wu east, north) is in the primary's or the secondary's target area,
@@ -187,7 +197,15 @@ pub(crate) fn fly(
     mut actions: MessageWriter<ActionEvent>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
     mut attack: ResMut<Attack>,
+    (mut orders, mut chatter): (
+        ResMut<crate::crew_orders::CrewOrders>,
+        ResMut<crate::crew_chatter::Chatter>,
+    ),
 ) {
+    let pilot = crate::crew_orders::Role::Pilot.name();
+    let say = |chatter: &mut crate::crew_chatter::Chatter, id: &str| {
+        chatter.crew(&pilot, stealth_i18n::tf!(id).to_string());
+    };
     let dt = time.delta_secs();
     let Ok((mut a, pos)) = player.single_mut() else { return };
     // The player in his own aircraft's other seat: the F-14's with the LANTIRN's picture up,
@@ -227,9 +245,21 @@ pub(crate) fn fly(
     // The lock, else the point the release is computed for (the pod's point track, a gun or
     // vehicle it tracks).
     let aim = sim.and_then(|s| s.ccrp_aim()).map(|(x, y)| (x * 32.0, (0x8000 as f64 - y) * 32.0));
-    let target = contacts
-        .ground_lock
-        .or(aim)
+    let designated = contacts.ground_lock.or(aim);
+    // An attack the player told him to break off: not that point again until another is
+    // designated (`crew_orders`).
+    if let Some(ab) = orders.pilot.abort
+        && designated.is_none_or(|p| (p.0 - ab.0).hypot(p.1 - ab.1) * WU > ABORT_REACH)
+    {
+        orders.pilot.abort = None;
+    }
+    let aborted = orders.pilot.abort.is_some();
+    if aborted {
+        attack.point = None;
+        attack.again = None;
+    }
+    let target = designated
+        .filter(|_| !aborted)
         .filter(|_| rio && lantirn && bombs)
         // (Destroyed, it is done: the next designation is the next target.)
         .filter(|_| sim.is_some_and(|s| !s.targeting().target_killed))
@@ -258,6 +288,8 @@ pub(crate) fn fly(
     let (Some(target), Some(sim)) = (target, sim) else {
         // Back to the route, the steering as it was.
         if attack.phase.take().is_some() {
+            let done = if killed { "crew-say-target-destroyed" } else { "crew-say-off-target" };
+            say(&mut chatter, done);
             a.orbit = None;
             if let Some(s) = attack.steer.take()
                 && panel.steer == SteerMode::AirToGround
@@ -288,6 +320,9 @@ pub(crate) fn fly(
         if panel.steer != SteerMode::AirToGround {
             panel.steer = SteerMode::AirToGround;
         }
+    }
+    if attack.phase.is_none() {
+        say(&mut chatter, "crew-say-run-in");
     }
     attack.point = Some(target);
     // The Tornado's and the A-6's HUD in A/G too (the master mode key; the lock it lets go of is
@@ -348,6 +383,7 @@ pub(crate) fn fly(
             actions.write(ActionEvent(Action::FireWeapon));
             attack.releases += 1;
             attack.shot_wait = SHRIKE_GAP;
+            say(&mut chatter, "crew-say-shrike-away");
             phase = Phase::Extend(heading + BREAK_AWAY);
         } else if zone.is_some_and(|z| z.too_close()) || d < SHRIKE_LEAST {
             phase = Phase::Extend(heading + BREAK_AWAY);
@@ -371,6 +407,9 @@ pub(crate) fn fly(
                 actions.write(ActionEvent(Action::FireWeapon));
                 attack.hold = HOLD_AFTER;
                 attack.releases += 1;
+                say(&mut chatter, "crew-say-bombs-away");
+            } else {
+                say(&mut chatter, "crew-say-again");
             }
             // Over the point and out, to come in again.
             phase = Phase::Extend(heading);
@@ -378,6 +417,7 @@ pub(crate) fn fly(
     } else if phase == Phase::RunIn && d < 500.0 {
         // Over the point with nothing to drop yet.
         phase = Phase::Extend(heading);
+        say(&mut chatter, "crew-say-again");
     }
     attack.along = along_now;
     if attack.hold > 0.0 {

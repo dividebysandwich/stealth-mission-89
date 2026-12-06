@@ -184,7 +184,7 @@ fn land(
     attack: Res<crate::bomb_run::Attack>,
     mut gunner: ResMut<crate::gunner::GunnerState>,
     mut landing: ResMut<CrewLanding>,
-    mut msg: ResMut<crate::hud::HudMessages>,
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
@@ -233,7 +233,7 @@ fn land(
             site.at.y,
             site.at.distance(here)
         );
-        msg.show(stealth_i18n::tf!("hud-crew-landing"));
+        chatter.crew(&stealth_i18n::tf!("crew-name-pilot"), stealth_i18n::tf!("crew-say-landing"));
         *landing = CrewLanding {
             site: Some(site),
             phase: if heli { Phase::Transit } else { Phase::Join },

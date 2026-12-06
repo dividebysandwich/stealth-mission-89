@@ -36,8 +36,10 @@ mod cockpit;
 mod cockpit3d;
 mod combat;
 mod crash_log;
+mod crew_chatter;
 mod crew_combat;
 mod crew_landing;
+mod crew_orders;
 mod crew_takeoff;
 mod csar_view;
 mod debrief;
@@ -475,6 +477,8 @@ pub fn run() {
         ))
         .add_plugins((
             radio_menu::RadioMenuPlugin,
+            crew_chatter::CrewChatterPlugin,
+            crew_orders::CrewOrdersPlugin,
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,

@@ -122,6 +122,14 @@ pub struct GunnerState {
     pub stick: Option<Vec2>,
 }
 
+impl GunnerState {
+    /// The jet's cruise starts afresh (its speed and altitude taken again, the AI pilot's
+    /// orders taken back).
+    pub fn resume_cruise(&mut self) {
+        self.cruising = false;
+    }
+}
+
 /// The chin gun is slaved to the pod (else to the helmet sight): another's gunner's own choice,
 /// else the simulation's.
 pub fn gun_on_pod(sim: &stealth_sim::Sim, state: Option<&GunnerState>) -> bool {
@@ -458,12 +466,14 @@ pub(crate) fn orbit(
     asw: Option<Res<crate::asw::AswUi>>,
     settings: Res<crate::settings::Settings>,
     mut before_hover: Local<Option<f32>>,
-    (landing, takeoff): (
+    (landing, takeoff, orders): (
         Res<crate::crew_landing::CrewLanding>,
         Res<crate::crew_takeoff::CrewTakeoff>,
+        Res<crate::crew_orders::CrewOrders>,
     ),
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
+    a.crew_tf = None;
     // The AI flies the take-off (`crew_takeoff`) and the approach to the landing base
     // (`crew_landing`).
     if landing.active() || takeoff.active() {
@@ -496,10 +506,23 @@ pub(crate) fn orbit(
     if let Some(h) = before_hover.take().filter(|_| asw_seat) {
         state.height = Some(h);
     }
-    // A helicopter flies on with its autopilot or hovers, at its height over the ground.
+    // The point the player told the AI pilot to orbit (`crew_orders`).
+    let told_orbit = match orders.pilot.route {
+        Some(crate::crew_orders::RouteOrder::Orbit(c)) if own => Some(c),
+        _ => None,
+    };
+    // A helicopter flies on with its autopilot or hovers, at its height over the ground (the
+    // one the player told it, `crew_orders::Band`), round the point it was told to orbit.
     if k.heli.is_some() {
         if own && crate::flight::crew_autopilot(&mut a, &k) {
             hold_height(&mut a, &mut state.height);
+            match told_orbit {
+                Some(c) => {
+                    a.orbit = Some(c);
+                    a.waypoint_bearing = orbit_bearing(pos.0, c, HELI_ORBIT);
+                }
+                None => a.orbit = None,
+            }
         } else {
             state.height = None;
         }
@@ -558,9 +581,29 @@ pub(crate) fn orbit(
         if a.altitude - a.ground_altitude > CRUISE_CLEAN {
             crate::crew_takeoff::clean_up(&mut a);
         }
+        // The altitude band the player told (`crew_orders`): terrain following at its
+        // clearance, or an altitude held.
+        if let Some(band) = orders.band() {
+            let (tf, alt) = band.jet();
+            a.crew_tf = Some(tf);
+            if let Some(alt) = alt {
+                a.autopilot_alt = crate::flight::view_z(alt);
+            }
+        }
         if let Some(t) = a.terrain_ahead {
             let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
             a.autopilot_alt = a.autopilot_alt.max(clear);
+        }
+        // Round the point he was told to orbit, else on along the route.
+        match told_orbit {
+            Some(c) => {
+                let v = (a.knots() * 0.514_444).max(40.0);
+                let radius = (v * v / (9.81 * ORBIT_BANK.tan())).max(ORBIT_LEAST);
+                a.orbit = Some(c);
+                a.waypoint_bearing = orbit_bearing(pos.0, c, radius);
+            }
+            None if crew_jet => a.orbit = None,
+            None => {}
         }
         // (At most military power: no afterburner to cruise on.)
         let most = if k.afterburner() { crate::flight::AB_DETENT } else { 1.0 };
@@ -575,7 +618,7 @@ pub(crate) fn orbit(
         let hills = theater.as_deref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z).max(0.0));
         DVec3::new(p.x, flat_y.max(hills as f64), p.z)
     };
-    let centre = held.or(a.orbit).unwrap_or_else(|| ground_at(pos.0));
+    let centre = held.or(told_orbit).or(a.orbit).unwrap_or_else(|| ground_at(pos.0));
     let first = a.orbit.is_none();
     a.orbit = Some(centre);
     // The speed held: the one he left the seat at (well clear of the stall), the throttle from
@@ -599,19 +642,31 @@ pub(crate) fn orbit(
     } else {
         a.autopilot_alt = a.autopilot_alt.max(crate::flight::view_z(least_wu));
     }
+    // As high as the player told the AI pilot to fly (medium or high; lower the guns need).
+    if let Some(alt) = orders.band().and_then(|b| b.jet().1) {
+        a.autopilot_alt = a.autopilot_alt.max(crate::flight::view_z(alt));
+    }
     // Over whatever stands ahead on the way round.
     if let Some(t) = a.terrain_ahead {
         let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
         a.autopilot_alt = a.autopilot_alt.max(clear);
     }
-    // Tangent to the circle, the point on the left, turning in when outside it.
-    let (e0, n0, _) = bevy_to_wu(pos.0);
+    a.waypoint_bearing = orbit_bearing(pos.0, centre, radius);
+}
+
+/// A helicopter's orbit round a point (m).
+const HELI_ORBIT: f32 = 400.0;
+
+/// The autopilot's bearing (BAM) round a left-hand orbit of `radius` (m) round `centre` (both
+/// Bevy world): tangent to the circle, the point on the left, turning in when outside it.
+fn orbit_bearing(pos: DVec3, centre: DVec3, radius: f32) -> f32 {
+    let (e0, n0, _) = bevy_to_wu(pos);
     let (e1, n1, _) = bevy_to_wu(centre);
     let (de, dn) = ((e1 - e0) * WU, (n1 - n0) * WU);
     let d = de.hypot(dn) as f32;
     let brg = (de as f32).atan2(dn as f32);
     let heading = brg + std::f32::consts::FRAC_PI_2 - ((d - radius) / radius).clamp(-1.0, 1.0);
-    a.waypoint_bearing = crate::flight::to_bam(heading).rem_euclid(65536.0);
+    crate::flight::to_bam(heading).rem_euclid(65536.0)
 }
 
 /// A helicopter's autopilot in the gunner's seat: the altitude it holds kept at the height over

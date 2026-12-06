@@ -21,7 +21,7 @@
 use bevy::math::DVec2;
 use bevy::prelude::*;
 
-use super::{Aircraft, FlightConstants, Player};
+use super::{Aircraft, FlightConstants, Player, TfOrder};
 use crate::world::{FloatingOrigin, WU, WorldPos};
 
 /// Clearance over the obstacles (metres): 65 ft in altitude units.
@@ -60,9 +60,11 @@ pub fn template(d: f32, speed: f32) -> f32 {
 }
 
 /// The flight path angle (rad) to fly at `speed` (m/s) over a profile of (distance ahead,
-/// obstacle height relative to the aircraft) in metres (`stealth_sim::terrain_follow`).
-pub fn command(profile: &[(f32, f32)], speed: f32) -> f32 {
-    stealth_sim::terrain_follow::command(profile, speed, CLEARANCE)
+/// obstacle height relative to the aircraft) in metres (`stealth_sim::terrain_follow`), at a
+/// clearance (metres): `CLEARANCE`, or the AI pilot's for the player in the other seat
+/// (`Aircraft::crew_tf`).
+pub fn command_at(profile: &[(f32, f32)], speed: f32, clearance: f32) -> f32 {
+    stealth_sim::terrain_follow::command(profile, speed, clearance)
 }
 
 /// What the terrain following radar sees, for the E-scope (`crate::tfr`).
@@ -197,17 +199,30 @@ pub(super) fn scan(
         let u = WU as f32;
         a.terrain_ahead = Some(super::TerrainAhead { ground: least.0 / u, top: least.1 / u });
     }
-    if !k.terrain_following {
+    // The AI pilot told to follow the terrain (any aircraft, its own heading too), or not to.
+    let ordered = match a.crew_tf.filter(|_| crew) {
+        Some(TfOrder::Follow(c)) => Some(Some(c)),
+        Some(TfOrder::Off) => Some(None),
+        None => None,
+    };
+    if !k.terrain_following && !matches!(ordered, Some(Some(_))) {
         return;
     }
-    let mut gamma = command(&profile, speed);
+    let mut gamma = command_at(&profile, speed, ordered.flatten().unwrap_or(CLEARANCE));
     if a.gear_down || a.knots() < DESCENT_LEAST_KNOTS {
         gamma = gamma.max(0.0);
     }
     // (Not while the AI pilot flies his own heading for the other seat, a bombing run:
-    // `bomb_run` has him hold an altitude the bombs can be dropped from.)
-    if following && a.orbit.is_none() {
+    // `bomb_run` has him hold an altitude the bombs can be dropped from; unless told to.)
+    let follow = match ordered {
+        Some(c) => c.is_some(),
+        None => a.orbit.is_none(),
+    };
+    if following && follow {
         a.tf_gamma = Some(gamma);
+    }
+    if !k.terrain_following {
+        return;
     }
     // The beam sees what no nearer return hides: a return above the steepest sight line so far
     // (less the beam's half width, which still catches the ground just behind a tree).
@@ -255,6 +270,10 @@ fn hull_top(near: &[NearHull], p: Vec2, w: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::input::FlightControls;
+
+    fn command(profile: &[(f32, f32)], speed: f32) -> f32 {
+        command_at(profile, speed, CLEARANCE)
+    }
 
     /// A ridge 600 m high 15 km north (2 km wide each side), a 60 m mast at 23 km, flat ground
     /// otherwise (metres north -> metres).

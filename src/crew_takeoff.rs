@@ -119,7 +119,7 @@ pub(crate) fn take_off(
     landing: Res<crate::crew_landing::CrewLanding>,
     mut gunner: ResMut<crate::gunner::GunnerState>,
     mut takeoff: ResMut<CrewTakeoff>,
-    mut msg: ResMut<crate::hud::HudMessages>,
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
@@ -152,7 +152,8 @@ pub(crate) fn take_off(
             if heli { "lift" } else { "roll" },
             heading.to_degrees()
         );
-        msg.show(stealth_i18n::tf!("hud-crew-takeoff"));
+        chatter
+            .crew(&stealth_i18n::tf!("crew-name-pilot"), stealth_i18n::tf!("crew-say-taking-off"));
         *takeoff = CrewTakeoff {
             phase: Some(if heli { Phase::Lift } else { Phase::Roll }),
             heading,

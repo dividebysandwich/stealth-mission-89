@@ -1198,6 +1198,38 @@ pub(crate) fn speak(tts: &mut crate::tts::Tts, s: &crate::settings::Settings, c:
     }
 }
 
+/// The aircrew's pace with a one-speaker pilot's voice: slower than the player's own calls,
+/// to tell them apart.
+const CREW_TEMPO: f32 = RADIO_TEMPO * 0.93;
+
+/// Says an aircrew's line (a wingman on the radio, the crew on the intercom) in the pilot's
+/// voice: another of its speakers than the player's, each crewman his own; false without the
+/// voice.
+pub(crate) fn speak_aircrew(
+    tts: &mut crate::tts::Tts,
+    s: &crate::settings::Settings,
+    from: &str,
+    text: &str,
+) -> bool {
+    let speakers = tts.speakers(&s.pilot_voice);
+    let (speaker, tempo) = if speakers > 1 {
+        (crew_speaker(from, s.pilot_speaker, speakers), RADIO_TEMPO)
+    } else {
+        (s.pilot_speaker, CREW_TEMPO)
+    };
+    tts.say(crate::tts::CREW_TALKER, &s.pilot_voice, speaker, tempo, text)
+}
+
+/// An aircrew's speaker of a multi-speaker pilot's voice: never the player's, the same for the
+/// same name each time.
+pub(crate) fn crew_speaker(from: &str, player: u32, speakers: u32) -> u32 {
+    if speakers < 2 {
+        return player;
+    }
+    let h = from.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
+    (player + 1 + h % (speakers - 1)) % speakers
+}
+
 /// A station's own speaker of a multi-speaker voice: the chosen one for the tower, others for
 /// the rest, the same each time.
 fn station_speaker(station: &str, chosen: u32, speakers: u32) -> u32 {

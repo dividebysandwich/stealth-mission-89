@@ -146,6 +146,16 @@ fn choice(d: f64, aboard: &[i32]) -> Option<i32> {
     order.into_iter().find(|w| aboard.contains(w))
 }
 const STINGER: i32 = crate::loadout::STINGER as i32;
+
+/// The brevity call for a missile fired: a semi-active radar one, an infrared one, an active
+/// radar one.
+fn fox(weapon: i32) -> &'static str {
+    match weapon {
+        SPARROW => "crew-say-fox-one",
+        SIDEWINDER | STINGER => "crew-say-fox-two",
+        _ => "crew-say-fox-three",
+    }
+}
 const PHOENIX: i32 = stealth_sim::PHOENIX_WEAPON;
 const SPARROW: i32 = stealth_sim::SPARROW_WEAPON;
 
@@ -186,8 +196,10 @@ pub(crate) fn fight(
     mut actions: MessageWriter<ActionEvent>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
     mut fight: ResMut<CrewCombat>,
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
 ) {
     let dt = time.delta_secs();
+    let pilot = crate::crew_orders::Role::Pilot.name();
     let Ok((mut a, pos)) = player.single_mut() else { return };
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
     let sim = combat.as_deref().map(|c| &c.sim).filter(|_| own && !a.on_ground);
@@ -277,6 +289,7 @@ pub(crate) fn fight(
             .map(|m| (m.1, m.2))
             .or_else(|| emitters.list.iter().find(|e| e.launch).map(|e| (e.east, e.north)))
             .map(|(e, n)| bearing_to(e, n));
+        let breaking = fight.side.is_none();
         let steer = match from {
             Some(b) => {
                 let side = *fight.side.get_or_insert_with(|| break_side(b, heading));
@@ -288,6 +301,15 @@ pub(crate) fn fight(
                 heading + side * FRAC_PI_2
             }
         };
+        if breaking {
+            // (A positive angle turns to the right.)
+            let id = if wrap(steer - heading) >= 0.0 {
+                "crew-say-break-right"
+            } else {
+                "crew-say-break-left"
+            };
+            chatter.crew_once("crew-break", 6.0, &pilot, stealth_i18n::tf!(id).to_string());
+        }
         a.waypoint_bearing = crate::flight::to_bam(steer).rem_euclid(65536.0);
         a.ap_bank = Some(if gunship {
             BREAK_BANK_HEAVY
@@ -335,6 +357,7 @@ pub(crate) fn fight(
     };
     if fight.engage.is_none() {
         info!("crew combat: engages");
+        chatter.crew(&pilot, stealth_i18n::tf!("crew-say-engaging").to_string());
         fight.engage = Some(Engage { alt: a.autopilot_alt, steer: tomcat.then_some(panel.steer) });
     }
     // The HUD in A/A: the F-14's by its steering mode, the others' by the master mode key.
@@ -353,6 +376,8 @@ pub(crate) fn fight(
     let d = (target.east - east).hypot(target.north - north) * WU;
     let off = wrap(bearing_to(target.east, target.north) - heading);
     a.orbit = Some(crate::world::wu_to_bevy(target.east, target.north, target.alt as f64));
+    // (At the target's altitude, whatever band he was told to fly.)
+    a.crew_tf = None;
     let steer = heading + (off * LINE_UP_GAIN).clamp(-1.2, 1.2);
     a.waypoint_bearing = crate::flight::to_bam(steer).rem_euclid(65536.0);
     a.ap_bank = Some(ENGAGE_BANK);
@@ -391,6 +416,7 @@ pub(crate) fn fight(
         fight.shot_wait = SHOT_GAP;
         fight.shots += 1;
         info!("crew combat: fires weapon {selected} at {:.0} m", d);
+        chatter.crew(&pilot, stealth_i18n::tf!(fox(selected)).to_string());
         actions.write(ActionEvent(Action::FireWeapon));
     }
     log(&mut fight, dt, &a, "engage", Some(off.to_degrees()));

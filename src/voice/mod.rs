@@ -205,7 +205,7 @@ fn receive(
     }
     // Players only (not the spoken ATC).
     voice.talking =
-        voice.mix.talking().into_iter().filter(|&k| k < crate::tts::PILOT_TALKER).collect();
+        voice.mix.talking().into_iter().filter(|&k| k < crate::tts::FIRST_SPOKEN).collect();
 }
 
 /// The loudspeaker plays in coop, and once the spoken ATC has said something.

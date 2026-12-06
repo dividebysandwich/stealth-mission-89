@@ -24,6 +24,13 @@ use bevy::prelude::*;
 /// The radio talkers of the voices (beside the coop players' ids).
 pub const ATC_TALKER: u8 = 254;
 pub const PILOT_TALKER: u8 = 253;
+/// The aircrew's voices: the wingmen on the radio and the crew on the intercom (the pilot's
+/// voice, another of its speakers).
+pub const CREW_TALKER: u8 = 252;
+/// The spoken talkers are this one and above (the coop players' ids below).
+pub const FIRST_SPOKEN: u8 = CREW_TALKER;
+/// Every spoken talker.
+pub const SPOKEN: [u8; 3] = [ATC_TALKER, PILOT_TALKER, CREW_TALKER];
 
 pub struct TtsPlugin;
 
