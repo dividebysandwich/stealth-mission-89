@@ -112,7 +112,7 @@ li .what { color: var(--dim); }
 .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 6px;
   padding: 28px 16px; text-align: center; color: var(--dim); }
 .map { grid-column: 1 / -1; }
-.map svg { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #06160b;
+.map svg { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #11212f;
   border: 1px solid var(--line); border-radius: 4px; }
 .map svg text { font-family: ui-monospace, Menlo, Consolas, monospace; paint-order: stroke;
   stroke: #000; stroke-linejoin: round; }
@@ -325,7 +325,7 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
     let (side, x0, y0) = if lo.0 > hi.0 {
         (THEATER, 0.0, 0.0)
     } else {
-        let side = ((hi.0 - lo.0).max(hi.1 - lo.1) * 1.2).clamp(4096.0, THEATER);
+        let side = ((hi.0 - lo.0).max(hi.1 - lo.1) * 1.2).clamp(6144.0, THEATER);
         let at = |lo: f32, hi: f32| ((lo + hi - side) / 2.0).clamp(0.0, THEATER - side);
         (side, at(lo.0, hi.0), at(lo.1, hi.1))
     };
@@ -336,9 +336,7 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
          <svg viewBox=\"{x0:.0} {y0:.0} {side:.0} {side:.0}\" role=\"img\" \
          aria-label=\"Map of the campaign with the flying players\">\
          <image href=\"/maps/{theater}.png\" x=\"0\" y=\"0\" width=\"{THEATER}\" \
-         height=\"{THEATER}\" style=\"image-rendering:pixelated\"/>\
-         <rect x=\"0\" y=\"0\" width=\"{THEATER}\" height=\"{THEATER}\" fill=\"#000\" \
-         opacity=\"0.3\"/>",
+         height=\"{THEATER}\"/>",
     );
     // The places: airfields squares, the others rings.
     let font = u * 1.6;

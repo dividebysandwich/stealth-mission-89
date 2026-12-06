@@ -44,8 +44,6 @@ const THEATER: egui::Rect =
 const DETAIL_BELOW: f32 = 24.0;
 /// Map legend colours of the scenery: the built-up area of a town, its streets, the roads.
 const MAP_TOWN: u8 = 8;
-/// The map legend's open land.
-const MAP_LAND: u8 = 4;
 const MAP_STREET: u8 = 7;
 const MAP_ROAD: u8 = 0;
 /// Most route points.
@@ -273,9 +271,11 @@ struct MapSource {
     theater: Theater,
     models: HashMap<u8, MapModel>,
     scenery: crate::scenery::MapScenery,
-    /// The day palette (the MFD map's colours), and the map16 remap of its indices.
-    pal: VgaPalette,
+    /// The map16 remap of the day palette's indices (to the map legend's colours).
     remap: Vec<u8>,
+    /// The mountains' heights as the map draws them (`map_style::Elevation`; the hills are
+    /// the theater's).
+    elevation: map_style::Elevation,
 }
 
 /// A part of the map drawn closer up: the theater, the map units it covers, and the map units
@@ -389,7 +389,7 @@ impl MapExport {
 }
 
 /// Side of an exported map picture (pixels).
-const EXPORT_PX: u32 = 512;
+const EXPORT_PX: u32 = 1024;
 
 /// Writes each theater's map picture as `<dir>/<id>.png`, then exits.
 #[allow(clippy::too_many_arguments)]
@@ -462,11 +462,13 @@ impl MapSource {
             (0..=255u8).map(|c| map16.get(c as usize).map_or(c, |w| (*w & 0xFF) as u8)).collect();
         let pal: VgaPalette = load_theater_palettes(&theater.id).day;
         let scenery = crate::scenery::map_scenery(&theater, assets, files, &pal, MAP_PX, layouts);
-        Self { theater, models, scenery, pal, remap }
+        let elevation = map_style::Elevation::new(&stealth_host::theater::relief(&theater.id));
+        Self { theater, models, scenery, remap, elevation }
     }
 
     /// The map picture of `region` (map units) on `w` x `h` square pixels: the theater top-down
-    /// in the day palette, with the scenery's towns and roads.
+    /// in the map's own colours ([`MapSource::abstract_picture`]), with the scenery's towns
+    /// and roads.
     fn render(&self, region: egui::Rect, w: usize, h: usize) -> egui::ColorImage {
         let mut c = Canvas::new(w, h);
         // Map units per pixel.
@@ -496,6 +498,9 @@ impl MapSource {
         };
         let (cw, ch) = (w as i32, h as i32);
         let px_m = px * 32.0 * crate::world::WU;
+        // The scenery on a layer of its own (255: none): the map legend's black and greys are
+        // the theater's too (its tiles' edges, its mountains' shading).
+        let mut c = (c, Canvas::from_pixels(w, h, vec![u8::MAX; w * h]));
         for &(centre, r) in &self.scenery.towns {
             let (x, y) = at(centre);
             let rp = (r / px_m).max(1.2) as f32;
@@ -506,7 +511,7 @@ impl MapSource {
             for dy in -n..=n {
                 for dx in -n..=n {
                     if ((dx * dx + dy * dy) as f32) <= rp * rp {
-                        c.set(x + dx, y + dy, MAP_TOWN);
+                        c.1.set(x + dx, y + dy, MAP_TOWN);
                     }
                 }
             }
@@ -521,42 +526,255 @@ impl MapSource {
                     if x0.max(x1) < 0 || y0.max(y1) < 0 || x0.min(x1) >= cw || y0.min(y1) >= ch {
                         continue;
                     }
-                    c.line(x0, y0, x1, y1, colour);
+                    c.1.line(x0, y0, x1, y1, colour);
                 }
             }
         }
-        // Woods: the land's own colour, darker. The forest grid (MAP_PX cells a side) is
-        // blended between its cells' centres: closer up, its edges don't show its cells.
-        let forest = &self.scenery.forest;
-        let has_forest = forest.len() == MAP_PX * MAP_PX;
-        let cell = 0x8000 as f64 / MAP_PX as f64;
-        let wooded = |k: usize| {
-            let gx = (x0 + ((k % w) as f64 + 0.5) * px) / cell - 0.5;
-            let gy = (y0 + ((k / w) as f64 + 0.5) * px) / cell - 0.5;
-            let (fx, fy) = (gx - gx.floor(), gy - gy.floor());
-            let at = |dx: f64, dy: f64| {
-                let i = ((gx.floor() + dx) as i64).clamp(0, MAP_PX as i64 - 1) as usize;
-                let j = ((gy.floor() + dy) as i64).clamp(0, MAP_PX as i64 - 1) as usize;
-                forest[j * MAP_PX + i] as u8 as f64
+        let rgba = self.abstract_picture(&c.0, &c.1, region, w, h);
+        egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba)
+    }
+
+    /// The picture's colours: not the terrain's, the map's own (`map_style`): water and land,
+    /// the land lighter the higher it lies, the height's contour lines over it, the towns,
+    /// roads in greys. `c`: the theater rasterised in the map legend's colours over `region`
+    /// (map units), `scenery` the towns and roads (255 elsewhere).
+    fn abstract_picture(
+        &self,
+        c: &Canvas,
+        scenery: &Canvas,
+        region: egui::Rect,
+        w: usize,
+        h: usize,
+    ) -> Vec<u8> {
+        use map_style::*;
+        let px = region.width() as f64 / w as f64;
+        let px_m = px * stealth_sim::aaa::M_PER_MAP;
+        let (x0, y0) = (region.min.x as f64, region.min.y as f64);
+        // The ground's height at each pixel's corner grid (w + 1 by h + 1 points): the
+        // mountains, and the hills (far out their region's mean height: their rolls would be
+        // noise at this scale).
+        let fine = px_m < HILL_ROLLS_BELOW_M;
+        let hills = &self.theater.hills;
+        let height = |x: f64, y: f64| {
+            let e = x * stealth_sim::aaa::M_PER_MAP;
+            let n = (0x8000 as f64 - y) * stealth_sim::aaa::M_PER_MAP;
+            let hill = if hills.is_flat() {
+                0.0
+            } else if fine {
+                hills.height_m(e, n)
+            } else {
+                hills.mask(e, n) * stealth_mission::hills::MAX_M * 0.55
             };
-            let top = at(0.0, 0.0) * (1.0 - fx) + at(1.0, 0.0) * fx;
-            let bottom = at(0.0, 1.0) * (1.0 - fx) + at(1.0, 1.0) * fx;
-            top * (1.0 - fy) + bottom * fy > 0.5
+            self.elevation.at(x, y).max(hill)
         };
-        let rgba: Vec<u8> =
-            c.px.iter()
-                .enumerate()
-                .flat_map(|(k, &i)| {
-                    let [r, g, b] = self.pal.colors.get(i as usize).copied().unwrap_or([0, 0, 0]);
-                    let [r, g, b] = [r * 4 + r / 16, g * 4 + g / 16, b * 4 + b / 16];
-                    if i == MAP_LAND && has_forest && wooded(k) {
-                        [r * 3 / 5, g * 3 / 5, b * 3 / 5, 255]
-                    } else {
-                        [r, g, b, 255]
+        let gw = w + 1;
+        let grid: Vec<f32> = (0..(h + 1) * gw)
+            .map(|k| height(x0 + (k % gw) as f64 * px, y0 + (k / gw) as f64 * px))
+            .collect();
+        let interval = contour_interval(px_m);
+        let class: Vec<Ground> =
+            c.px.iter().zip(&scenery.px).map(|(&i, &s)| classify(i, s)).collect();
+        let at = |x: usize, y: usize| class[y * w + x];
+        let water = |x: i32, y: i32| {
+            x >= 0
+                && y >= 0
+                && (x as usize) < w
+                && (y as usize) < h
+                && at(x as usize, y as usize) == Ground::Water
+        };
+        const SIDES: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+        // Open water (lakes, the sea) has water on two sides or more; with less it is a
+        // river's thread of pixels: drawn as a line, no shore round it.
+        let open = |x: i32, y: i32| {
+            water(x, y) && SIDES.iter().filter(|&&(dx, dy)| water(x + dx, y + dy)).count() >= 2
+        };
+        let mut rgba = Vec::with_capacity(w * h * 4);
+        for y in 0..h {
+            for x in 0..w {
+                let k = y * gw + x;
+                let (a, b, cc, d) = (grid[k], grid[k + 1], grid[k + gw], grid[k + gw + 1]);
+                let mean = (a + b + cc + d) * 0.25;
+                let ground = at(x, y);
+                let (xi, yi) = (x as i32, y as i32);
+                let mut col = match ground {
+                    Ground::Water if !open(xi, yi) => RIVER,
+                    Ground::Water => WATER,
+                    Ground::Land => land(mean),
+                    Ground::Town => mix(land(mean), TOWN, 0.75),
+                    Ground::Street => STREET,
+                    Ground::Road => ROAD,
+                };
+                // The shore: land beside open water.
+                if ground != Ground::Water && SIDES.iter().any(|&(dx, dy)| open(xi + dx, yi + dy)) {
+                    col = SHORE;
+                }
+                // The contour lines: how far (pixels) the pixel's middle is from the nearest
+                // contour's height, along the slope; anti-aliased.
+                if matches!(ground, Ground::Land | Ground::Town) && mean > interval * 0.5 {
+                    let gx = ((b - a) + (d - cc)) * 0.5;
+                    let gy = ((cc - a) + (d - b)) * 0.5;
+                    let slope = gx.hypot(gy).max(1e-3);
+                    let v = mean / interval;
+                    let level = v.round();
+                    let dist = (v - level).abs() * interval / slope;
+                    let major = (level as i64) % MAJOR_EVERY == 0;
+                    let (width, ink) =
+                        if major { (MAJOR_WIDTH, MAJOR_INK) } else { (MINOR_WIDTH, MINOR_INK) };
+                    // Lines closer together than a few pixels fade out (the minor ones first):
+                    // a steep slope keeps its major lines, not a solid fill.
+                    let apart = interval / slope * if major { MAJOR_EVERY as f32 } else { 1.0 };
+                    let room = ((apart - MIN_GAP_PX) / MIN_GAP_PX).clamp(0.0, 1.0);
+                    let cover = (width * 0.5 + 0.5 - dist).clamp(0.0, 1.0) * room;
+                    if cover > 0.0 {
+                        col = mix(col, ink, cover * if ground == Ground::Town { 0.5 } else { 1.0 });
                     }
+                }
+                rgba.extend_from_slice(&[col[0], col[1], col[2], 255]);
+            }
+        }
+        rgba
+    }
+}
+
+/// The map's own look: dark and plain, the ground's height in contour lines (not the
+/// terrain's colours, which belong to the MFD map).
+mod map_style {
+    pub type Rgb = [u8; 3];
+    pub const WATER: Rgb = [17, 33, 50];
+    pub const SHORE: Rgb = [74, 112, 140];
+    pub const RIVER: Rgb = [46, 82, 112];
+    /// Land at sea level and at `HIGH_M` and above, lighter in steps of `BAND_M` (a layer
+    /// tint: the mountains read as terraces where their contour lines crowd together).
+    const LAND_LOW: Rgb = [31, 36, 41];
+    const LAND_HIGH: Rgb = [86, 94, 100];
+    const HIGH_M: f32 = 3000.0;
+    const BAND_M: f32 = 250.0;
+    pub const TOWN: Rgb = [78, 82, 90];
+    pub const STREET: Rgb = [64, 68, 76];
+    pub const ROAD: Rgb = [50, 55, 60];
+    /// Every this many contour lines a major one, broader and brighter.
+    pub const MAJOR_EVERY: i64 = 5;
+    pub const MINOR_INK: Rgb = [60, 70, 74];
+    pub const MAJOR_INK: Rgb = [92, 106, 110];
+    pub const MINOR_WIDTH: f32 = 0.7;
+    /// Contour lines this close (pixels) are not drawn; twice as far apart fully.
+    pub const MIN_GAP_PX: f32 = 3.0;
+    pub const MAJOR_WIDTH: f32 = 1.1;
+    /// Finer than this (metres a pixel), the rolling hills' own heights are contoured.
+    pub const HILL_ROLLS_BELOW_M: f64 = 150.0;
+
+    /// What a pixel of the rasterised map (its legend colour) is.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Ground {
+        Water,
+        Land,
+        Town,
+        Street,
+        Road,
+    }
+
+    /// A pixel's ground: the scenery's town or road (`scenery`), else water (the legend's
+    /// blues: lakes and rivers 1, the sea 2) or land (the rest: fields, sand, woods, and the
+    /// theater's own lines and shading).
+    pub fn classify(legend: u8, scenery: u8) -> Ground {
+        match (scenery, legend) {
+            (super::MAP_TOWN, _) => Ground::Town,
+            (super::MAP_STREET, _) => Ground::Street,
+            (super::MAP_ROAD, _) => Ground::Road,
+            (_, 1 | 2) => Ground::Water,
+            _ => Ground::Land,
+        }
+    }
+
+    /// The land's colour `m` metres up (its band's).
+    pub fn land(m: f32) -> Rgb {
+        let band = (m.max(0.0) / BAND_M).floor() * BAND_M;
+        mix(LAND_LOW, LAND_HIGH, (band / HIGH_M).min(1.0).powf(0.6))
+    }
+
+    /// Contour interval (metres) for a picture of `px_m` metres a pixel.
+    pub fn contour_interval(px_m: f64) -> f32 {
+        if px_m >= 200.0 {
+            100.0
+        } else if px_m >= 40.0 {
+            50.0
+        } else {
+            20.0
+        }
+    }
+
+    /// The mountains' heights smoothed for the map (metres, on the relief's cells): the
+    /// relief keeps each 2 km cell's highest ground, so a mountain stands in it as a mesa with
+    /// sheer sides; blurred (`SMOOTH_CELLS`), it rises as a dome its contours spread over.
+    pub struct Elevation {
+        cells: Vec<f32>,
+    }
+
+    /// The blur's spread (relief cells, 2 km each).
+    const SMOOTH_CELLS: f32 = 1.5;
+    const DIM: usize = stealth_sim::relief::DIM;
+    const CELL_MAP: f64 = 0x8000 as f64 / DIM as f64;
+
+    impl Elevation {
+        pub fn new(relief: &stealth_sim::relief::Relief) -> Self {
+            if relief.bytes().is_empty() {
+                return Self { cells: Vec::new() };
+            }
+            let raw: Vec<f32> = (0..DIM * DIM)
+                .map(|k| {
+                    let (c, r) = ((k % DIM) as f64 + 0.5, (k / DIM) as f64 + 0.5);
+                    relief.smooth_m(c * CELL_MAP, r * CELL_MAP)
                 })
                 .collect();
-        egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba)
+            let reach = (SMOOTH_CELLS * 3.0).ceil() as i64;
+            let weights: Vec<f32> = (-reach..=reach)
+                .map(|d| (-(d * d) as f32 / (2.0 * SMOOTH_CELLS * SMOOTH_CELLS)).exp())
+                .collect();
+            let total: f32 = weights.iter().sum();
+            let blur = |src: &[f32], across: bool| -> Vec<f32> {
+                (0..DIM * DIM)
+                    .map(|k| {
+                        let (c, r) = ((k % DIM) as i64, (k / DIM) as i64);
+                        weights
+                            .iter()
+                            .enumerate()
+                            .map(|(i, w)| {
+                                let d = i as i64 - reach;
+                                let (cc, rr) = if across { (c + d, r) } else { (c, r + d) };
+                                let (cc, rr) =
+                                    (cc.clamp(0, DIM as i64 - 1), rr.clamp(0, DIM as i64 - 1));
+                                w * src[rr as usize * DIM + cc as usize]
+                            })
+                            .sum::<f32>()
+                            / total
+                    })
+                    .collect()
+            };
+            let cells = blur(&blur(&raw, true), false);
+            Self { cells }
+        }
+
+        /// The height (metres) at map point (`x`, `y` south), blended between the cells.
+        pub fn at(&self, x: f64, y: f64) -> f32 {
+            if self.cells.is_empty() {
+                return 0.0;
+            }
+            let cell = |c: i64, r: i64| {
+                let (c, r) = (c.clamp(0, DIM as i64 - 1), r.clamp(0, DIM as i64 - 1));
+                self.cells[r as usize * DIM + c as usize]
+            };
+            let (fx, fy) = (x / CELL_MAP - 0.5, y / CELL_MAP - 0.5);
+            let (c, r) = (fx.floor() as i64, fy.floor() as i64);
+            let (tx, ty) = ((fx - c as f64) as f32, (fy - r as f64) as f32);
+            let top = cell(c, r) * (1.0 - tx) + cell(c + 1, r) * tx;
+            let bottom = cell(c, r + 1) * (1.0 - tx) + cell(c + 1, r + 1) * tx;
+            top * (1.0 - ty) + bottom * ty
+        }
+    }
+
+    pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+        let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+        [f(a[0], b[0]), f(a[1], b[1]), f(a[2], b[2])]
     }
 }
 
@@ -2353,6 +2571,32 @@ fn vertical_view(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The map's ground: a mountain's mesa of a cell smoothed into a dome (lower, wider,
+    /// still highest in the middle), water beside the scenery, contours finer closer in.
+    #[test]
+    fn the_map_s_abstract_ground() {
+        use super::map_style::*;
+        let dim = stealth_sim::relief::DIM;
+        let mut heights = vec![0.0f32; dim * dim];
+        heights[100 * dim + 100] = 2000.0;
+        let e = Elevation::new(&stealth_sim::relief::Relief::from_metres(&heights));
+        let cell = 0x8000 as f64 / dim as f64;
+        let at = |c: f64, r: f64| e.at((c + 0.5) * cell, (r + 0.5) * cell);
+        let (peak, beside, far) = (at(100.0, 100.0), at(102.0, 100.0), at(110.0, 100.0));
+        assert!(
+            peak < 2000.0 && peak > beside && beside > 0.0 && far < 1.0,
+            "{peak} {beside} {far}"
+        );
+        assert_eq!(classify(2, u8::MAX), Ground::Water);
+        assert_eq!(classify(1, u8::MAX), Ground::Water);
+        assert_eq!(classify(0, u8::MAX), Ground::Land, "the theater's own black lines");
+        assert_eq!(classify(2, super::MAP_ROAD), Ground::Road, "a bridge");
+        assert!(contour_interval(500.0) > contour_interval(100.0));
+        assert!(contour_interval(100.0) > contour_interval(10.0));
+        assert!(land(0.0)[0] < land(1000.0)[0] && land(1000.0)[0] < land(3000.0)[0]);
+        assert_eq!(land(10.0), land(200.0), "one band");
+    }
 
     fn pt(x: i32, y: i32) -> RoutePoint {
         RoutePoint { x, y, kind: RouteKind::Nav }
