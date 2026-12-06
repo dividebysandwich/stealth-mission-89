@@ -1243,6 +1243,10 @@ fn spawn_block(
     root
 }
 
+/// The tree tiers' haze (`mesh_tag`): none within 2 km, two steps of the ramp where the
+/// distant tier ends in clear air (6 km), more in poor visibility.
+const TREE_HAZE: u32 = mesh_tag(2, 2, false);
+
 /// The meshes of a block's geometry (block-local positions); `lamp_tag` adds mesh tag bits to
 /// its lamps (`TAG_DOT_NEAR`).
 fn spawn_geom(
@@ -1256,12 +1260,15 @@ fn spawn_geom(
     // Haze like the theater's LOD1 objects, starting a little further out (whole blocks share
     // their centre's haze level); farmland is ground and hazes like the coarse terrain levels.
     // The coarse tiers' blocks are too big to share one haze level: theirs is per vertex.
+    // Trees haze a quarter as fast (`TREE_HAZE`): the haze pales a colour towards its ramp's
+    // light grey, and at the buildings' rate the far woods stood nearly white (white where the
+    // sun lit them) on ground that had not paled at all.
     let tag = MeshTag(match tier {
         Tier::Fields => mesh_tag(3, 4, false),
         Tier::Main | Tier::Lights => mesh_tag(1, 6, false),
         Tier::Town => mesh_tag(1, 6, false) | TAG_VERTEX_HAZE,
-        Tier::Distant => mesh_tag(1, 5, false) | TAG_VERTEX_HAZE,
-        Tier::Detail | Tier::Far => mesh_tag(1, 5, false),
+        Tier::Distant => TREE_HAZE | TAG_VERTEX_HAZE,
+        Tier::Detail | Tier::Far => TREE_HAZE,
     });
     let mut children = Vec::new();
     // Buildings and structures (main tier) are warm in the FLIR picture, trees are not.
