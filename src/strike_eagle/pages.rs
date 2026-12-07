@@ -559,8 +559,9 @@ pub(crate) fn tews(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldP
         let q = o + Vec2::new(t.cos(), t.sin()) * r * 0.5;
         c.circle(q.x, q.y, 0.6, DARK);
     }
-    // The nose's mark at the top, the aircraft in the middle, the azimuth arrows either side.
-    let top = o - Vec2::Y * (r + 16.0);
+    // The nose's mark at the top (clear of the rose's numbers), the aircraft in the middle,
+    // the azimuth arrows either side.
+    let top = o - Vec2::Y * (r + 20.0);
     c.triangle([top + Vec2::Y * 6.0, top + Vec2::new(-5.0, 0.0), top + Vec2::new(5.0, 0.0)], WHITE);
     for s in [-1.0f32, 1.0] {
         let q = o + Vec2::X * s * (r + 18.0);
@@ -570,10 +571,19 @@ pub(crate) fn tews(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldP
     c.stroke(o - Vec2::Y * 4.0, o + Vec2::Y * 4.0, 1.0, WHITE);
     let blink = crate::hud::blink(&p.time);
     let declutter = p.state.av.declutter;
-    for e in p.emitters.list.iter().filter(|e| !declutter || e.tracking || e.launch) {
+    // The launching ones first, then the tracking ones: they keep their places, the others
+    // step along their bearings off the symbols already there.
+    let mut shown: Vec<_> =
+        p.emitters.list.iter().filter(|e| !declutter || e.tracking || e.launch).collect();
+    shown.sort_by_key(|e| (!e.launch, !e.tracking));
+    let mut placed: Vec<(Vec2, Vec2)> = Vec::new();
+    for e in shown {
         // Within its reach: inside the inner ring; else out to the rose.
         let k = (e.range_km / e.lock_range_km.max(1.0)).clamp(0.2, 2.0) * 0.5;
-        let q = o + Vec2::new(e.rel_bearing.sin(), -e.rel_bearing.cos()) * r * k.min(0.92);
+        let along = Vec2::new(e.rel_bearing.sin(), -e.rel_bearing.cos());
+        let half = tews_symbol_half(e, c.text_scale);
+        let q = tews_symbol_place(o, along, r * k.min(0.92), r, half, &placed);
+        placed.push((q, half));
         let colour = if e.launch {
             RED
         } else if e.tracking {
@@ -596,21 +606,67 @@ pub(crate) fn tews(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldP
             c.frame(q - Vec2::splat(7.0), q + Vec2::splat(7.0), 1.0, colour);
         }
     }
-    // The countermeasures left, the program, top right.
+    // The countermeasures left and the program, top right above the bezel's legends; the
+    // built-in test top left.
     let cm = &p.cm;
-    text(c, w - 24.0, 24.0, &format!("CHF {}", cm.chaff), 6.0, WHITE, Align::Right);
-    text(c, w - 24.0, 32.0, &format!("FLR {}", cm.flares), 6.0, WHITE, Align::Right);
-    text(c, w - 24.0, 40.0, "CMD", 6.0, WHITE, Align::Right);
-    text(
-        c,
-        w - 24.0,
-        48.0,
-        if cm.ecm { "ICS XMIT" } else { "PFM" },
-        6.0,
-        if cm.ecm { CYAN } else { WHITE },
-        Align::Right,
-    );
-    text(c, 36.0, 24.0, "B3 BIT", 6.0, GREEN, Align::Left);
+    let rows = [
+        (format!("CHF {}", cm.chaff), WHITE),
+        (format!("FLR {}", cm.flares), WHITE),
+        if cm.ecm { ("ICS XMIT".to_string(), CYAN) } else { ("CMD PFM".to_string(), WHITE) },
+    ];
+    for (i, (s, colour)) in rows.iter().enumerate() {
+        let y = TEWS_ROW_TOP + TEWS_ROW_STEP * i as f32 * c.text_scale;
+        text(c, w - 24.0, y, s, 6.0, *colour, Align::Right);
+    }
+    text(c, 36.0, TEWS_ROW_TOP, "B3 BIT", 6.0, GREEN, Align::Left);
+}
+
+/// The first of the TEWS page's corner rows (their middle from the page's top) and the rows'
+/// spacing: three rows end above the right bezel's second legend.
+const TEWS_ROW_TOP: f32 = 9.0;
+const TEWS_ROW_STEP: f32 = 10.0;
+
+/// Half the room a TEWS symbol takes: its letters, the box round a tracking one, the hat
+/// over an airborne one.
+fn tews_symbol_half(e: &crate::rwr::EmitterView, text_scale: f32) -> Vec2 {
+    let wide = crate::font::stroke_width(&e.label, 7.0 * text_scale) / 2.0 + 1.0;
+    if e.tracking || e.launch {
+        Vec2::new(wide.max(8.0), 8.0)
+    } else {
+        Vec2::new(wide, if e.air { 7.0 } else { 5.0 })
+    }
+}
+
+/// Where a TEWS symbol goes: `out` from the middle `o` along its bearing, or the nearest place
+/// where it clears the symbols `placed` (middle, half size) already: a step along the bearing
+/// (out, then in, within the rose of radius `r`), then beside it; where it belongs if none
+/// does.
+fn tews_symbol_place(
+    o: Vec2,
+    along: Vec2,
+    out: f32,
+    r: f32,
+    half: Vec2,
+    placed: &[(Vec2, Vec2)],
+) -> Vec2 {
+    let clear = |q: Vec2| {
+        placed.iter().all(|&(at, h)| {
+            (q.x - at.x).abs() >= half.x + h.x || (q.y - at.y).abs() >= half.y + h.y
+        })
+    };
+    let (step, beside) = (4.0, Vec2::new(-along.y, along.x));
+    let reach = 0.22 * r..=0.92 * r;
+    [0.0f32, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]
+        .into_iter()
+        .flat_map(|m| {
+            (0..=32).flat_map(move |n| {
+                [out + n as f32 * step, out - n as f32 * step].map(|d| (d, m * 10.0))
+            })
+        })
+        .filter(|(d, _)| reach.contains(d))
+        .map(|(d, m)| o + along * d + beside * m)
+        .find(|&q| clear(q))
+        .unwrap_or(o + along * out)
 }
 
 // ------------------------------------------------------------------------------------------
