@@ -88,6 +88,9 @@ pub struct CockpitAnchors {
     /// The middle of the HUD combiner glass's lower edge (cockpit frame, metres from the eye):
     /// the modern HUD's field reaches down to it (`HudFrame::field_bottom`).
     pub hud_glass_bottom: Option<Vec3>,
+    /// The middle of its upper edge: the modern HUD's heading tape stays under it
+    /// (`HudFrame::field_top`).
+    pub hud_glass_top: Option<Vec3>,
     /// A yoke instead of a stick (the `yoke` object, its column pivoting about `stick_pivot`):
     /// its wheel's hub at rest (the `yoke_wheel` object).
     pub yoke_hub: Option<Vec3>,
@@ -109,6 +112,7 @@ impl Default for CockpitAnchors {
             eject: Vec3::new(0.0, -0.74, -0.20),
             eject_handle: true,
             hud_glass_bottom: None,
+            hud_glass_top: None,
             yoke_hub: None,
         }
     }

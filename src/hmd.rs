@@ -498,6 +498,7 @@ fn draw(
     draw_visor(&mut tex.canvas, &frame);
     if let Some(mut f) = virtual_hud {
         f.field_bottom = None;
+        f.field_top = None;
         // Drawn at a large combiner's scale (the aircraft's own is for a HUD glass it doesn't
         // have): the text and tapes as large on the visor as on such a HUD. The visor reads
         // the canvas back at the scale it was drawn at, or the pitch ladder, the horizon and

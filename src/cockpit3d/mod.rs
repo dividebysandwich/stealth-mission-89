@@ -1061,6 +1061,7 @@ fn spawn_cockpit(
     spawner.spawn(&mut commands, &assets, file, root);
     *anchors = spawner.anchors;
     anchors.hud_glass_bottom = anchors.hud_glass_bottom.map(|p| p / scale);
+    anchors.hud_glass_top = anchors.hud_glass_top.map(|p| p / scale);
 
     for i in 0..2 {
         let palm = commands

@@ -684,6 +684,7 @@ pub fn hud_repeat(c: &mut Canvas, f: &crate::hud::HudFrame) {
     use crate::hud::modern::{CX, CY, HEIGHT, WIDTH};
     let mut wide = f.clone();
     wide.field_bottom = None;
+    wide.field_top = None;
     let mut hud = Canvas::new(WIDTH, HEIGHT);
     crate::hud::modern::draw(&mut hud, &wide);
     let (pw, ph, hw) = (c.pw(), c.ph(), hud.pw());

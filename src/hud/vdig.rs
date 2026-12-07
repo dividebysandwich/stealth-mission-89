@@ -589,6 +589,7 @@ pub fn draw_vdi(c: &mut Canvas, f: &HudFrame, ink: u8) {
     let mut wide = f.clone();
     wide.scale = f.scale * VDI_ZOOM;
     wide.field_bottom = None;
+    wide.field_top = None;
     let mut hud = Canvas::new(super::modern::WIDTH, super::modern::HEIGHT);
     draw(&mut hud, &wide);
     c.clear(0);

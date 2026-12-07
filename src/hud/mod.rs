@@ -666,6 +666,9 @@ pub struct HudFrame {
     /// Modern HUD: the canvas row its field reaches down to, the combiner glass's lower edge
     /// (`modern::field`); None: the F-117A's.
     pub field_bottom: Option<f32>,
+    /// Modern HUD: the canvas row of the combiner glass's upper edge: the heading tape and
+    /// the readouts along the top stay under it (`modern::top_drop`); None: the F-117A's.
+    pub field_top: Option<f32>,
     pub state: HudState,
     /// Airspeed, knots.
     pub knots: i32,
@@ -885,6 +888,9 @@ impl HudParams<'_, '_> {
             tomcat,
             scale: self.settings.hud_scale(),
             field_bottom: self.anchors.as_ref().and_then(|a| a.hud_glass_bottom).and_then(|p| {
+                modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())
+            }),
+            field_top: self.anchors.as_ref().and_then(|a| a.hud_glass_top).and_then(|p| {
                 modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())
             }),
             state: self.state.clone(),

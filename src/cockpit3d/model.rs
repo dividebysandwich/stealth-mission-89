@@ -859,8 +859,9 @@ impl<'a> Spawner<'a> {
         if e[1] > 1e-6 { e[0] / e[1] } else { 28.0 / 11.0 }
     }
 
-    /// Notes the middle of the HUD glass's lower edge (`CockpitAnchors::hud_glass_bottom`, in
-    /// model units until `spawn_cockpit` scales it): its lowest vertices.
+    /// Notes the middles of the HUD glass's lower and upper edges
+    /// (`CockpitAnchors::hud_glass_bottom`, `hud_glass_top`, in model units until
+    /// `spawn_cockpit` scales them): its lowest and highest vertices.
     fn glass_bottom(&mut self, mesh: &Handle<Mesh>, at: Transform) {
         let Some(m) = self.meshes.get(mesh) else { return };
         let Some(VertexAttributeValues::Float32x3(ps)) = m.attribute(Mesh::ATTRIBUTE_POSITION)
@@ -869,13 +870,19 @@ impl<'a> Spawner<'a> {
         };
         let ps: Vec<Vec3> = ps.iter().map(|&p| at.transform_point(Vec3::from(p))).collect();
         let low = ps.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
-        let tol = 0.01 * ps.iter().map(|p| (p.y - low).abs()).fold(0.0, f32::max).max(1e-3);
-        let edge: Vec<Vec3> = ps.into_iter().filter(|p| p.y <= low + tol).collect();
-        if !edge.is_empty() {
+        let high = ps.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+        let tol = 0.01 * (high - low).max(1e-3);
+        let middle = |edge: Vec<Vec3>| {
             let (lo, hi) = edge
                 .iter()
                 .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), &p| (a.min(p), b.max(p)));
-            self.anchors.hud_glass_bottom = Some((lo + hi) / 2.0);
+            (!edge.is_empty()).then_some((lo + hi) / 2.0)
+        };
+        if let Some(p) = middle(ps.iter().copied().filter(|p| p.y <= low + tol).collect()) {
+            self.anchors.hud_glass_bottom = Some(p);
+        }
+        if let Some(p) = middle(ps.into_iter().filter(|p| p.y >= high - tol).collect()) {
+            self.anchors.hud_glass_top = Some(p);
         }
     }
 
