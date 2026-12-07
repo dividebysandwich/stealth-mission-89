@@ -26,6 +26,12 @@ Dimensions (m: length, body diameter, span):
     recon pod 4.0 x 0.40, 300 US gal tank 4.6 x 0.66, MXU-648 cargo pod 3.4 x 0.48
     Mk 83 LDGP 3.00 x 0.357, conical fin 0.48        Mk 84 LDGP 3.84 x 0.458, conical fin 0.64
     AGM-45 Shrike 3.05 x 0.203, wings 0.914          LAU-10/A (four 5 in Zunis) 2.36 x 0.36
+    BGM-109 Tomahawk 5.56 x 0.52, wings 2.67 (6.25 with its booster)
+    RIM-174 SM-6 6.55 x 0.34 with its 0.53 m Mk 72 booster; AIM-174B (and the SM-2MR) without it
+
+The Tomahawk and the SM-6 / AIM-174B are contributed models (assets-src/blend/tomahawk.blend,
+sm6.blend, by JustMob), drawn in their own scale with the nose towards -y: `contributed_missile`
+turns them round and scales them to their real length.
 """
 
 import math
@@ -34,6 +40,7 @@ import re
 
 from mathutils import Matrix, Vector
 
+import mklib
 from mklib import Geo, Ramp, block, frustum, hexa, loft, wing
 
 WHITE = Ramp(224, 229)
@@ -591,6 +598,69 @@ def flamingo_fp5():
     return Store(g, flame, groups=[(15, 0, booster)])
 
 
+BLEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets-src", "blend")
+
+
+def contributed_missile(blend, names, length, y0, y1, axis_z, paints):
+    """The objects `names` of a contributed missile file as Geos in metres, nose +y, about the
+    middle of its body's axis: the file has the nose at `y0` and the tail at `y1` (its own
+    units, `length` m apart) and the body's axis at height `axis_z`."""
+    faces = mklib.contributed(os.path.join(BLEND, blend), names)
+    k, mid = length / (y1 - y0), (y0 + y1) / 2
+
+    def metres(p):
+        return Vector((-p.x * k, -(p.y - mid) * k, (p.z - axis_z) * k))
+
+    return [mklib.painted(faces[n], paints, metres) for n in names]
+
+
+def tomahawk():
+    """BGM-109 Tomahawk (contributed): the long body with its chin intake and cruciform tail,
+    the straight wings out once its booster has dropped (state slot 15 = 1), the solid booster
+    on its tail for the launch from a ship's cell (slot 15 = 0) and its flame (slot 14)."""
+    paints = {227: GREY, 231: JET_GREY, 239: DARK}
+    hull, left, right = contributed_missile("tomahawk.blend", ["Tomahawk", "L Fin", "R Fin"], 5.56,
+                                            -2.418, 2.46, -0.073, paints)
+    wings = left.add(right)
+    t, r = -5.56 / 2, 0.21
+    booster = body([(t + 0.05, r * 0.95), (t - 0.45, r), (t - 0.62, r * 0.8)], GREY, n=10)
+    booster.add(frustum((0, t - 0.62, 0), (0, t - 0.8, 0), r * 0.5, r * 0.62, DARK, 8))
+    flame = frustum((0, t - 0.8, 0), (0, t - 3.6, 0), r * 0.6, r * 0.15, FLAME, 8)
+    return Store(hull, flame, groups=[(15, 0, booster), (15, 1, wings)])
+
+
+# The SM-6's paints: the white body, its grey strakes and bands, the dark nose and nozzle.
+SM6_PAINTS = {224: WHITE, 225: WHITE, 226: GREY, 239: DARK}
+SM6_LENGTH = 6.55
+# The file's nose, the body's tail, the booster's tail (its own units), and its axis' height.
+SM6_NOSE, SM6_BODY_TAIL, SM6_TAIL, SM6_AXIS = -2.49, 1.331, 2.329, 0.116
+
+
+def sm6_parts():
+    """The contributed missile's body and booster in metres, nose +y, about the body's middle;
+    the body's length, and the booster's tail."""
+    k = SM6_LENGTH / (SM6_TAIL - SM6_NOSE)
+    length = (SM6_BODY_TAIL - SM6_NOSE) * k
+    missile, booster = contributed_missile("sm6.blend", ["SM-6/AIM-174B", "Booster Section"], length,
+                                        SM6_NOSE, SM6_BODY_TAIL, SM6_AXIS, SM6_PAINTS)
+    return missile, booster, length, -length / 2 - (SM6_TAIL - SM6_BODY_TAIL) * k
+
+
+def aim174():
+    """AIM-174B (contributed): the SM-6 without its booster, hung from an F/A-18E's pylon; the
+    ships' SM-2MR in flight is drawn with it too."""
+    missile, _, length, _ = sm6_parts()
+    r = 0.1715
+    lugs(missile, 0.0, r, spacing=0.76)
+    return Store(hang(missile, 0.0, r), hang(motor_flame(-length / 2, r, 1.8), 0.0, r))
+
+
+def sm6():
+    """RIM-174 SM-6 (contributed) as a ship fires it: the missile on its Mk 72 booster."""
+    missile, booster, _, tail = sm6_parts()
+    return Store(missile.add(booster), motor_flame(tail, 0.24, 2.6))
+
+
 def maverick():
     """AGM-65: the glass seeker dome, the stubby body, the long-chord delta wings and the
     control fins behind them."""
@@ -833,6 +903,8 @@ WEAPON_MODELS = {
     37: (50, aim9),
     # The F-14's AIM-54C Phoenix and AIM-7M Sparrow.
     38: (95, aim54), 39: (96, aim7),
+    # The F/A-18E's AIM-174B.
+    40: (98, aim174),
 }
 # The rocket pods: hung as one pod whatever their rounds (the rockets inside it).
 ROCKET_PODS = (31, 32, 36)
@@ -840,7 +912,7 @@ ROCKET_PODS = (31, 32, 36)
 RADIUS = {0: 0.0635, 1: 0.089, 2: 0.127, 3: 0.14, 4: 0.1715, 5: 0.1525, 6: 0.1365, 7: 0.1675, 8: 0.1115, 9: 0.1365,
           10: 0.1365, 11: 0.1675, 12: 0.24, 13: 0.20, 14: 0.20, 15: 0.20, 16: 0.20, 17: 0.33, 18: 0.24,
           20: 0.089, 23: 0.20, 25: 0.1715, 26: 0.19, 27: 0.15, 29: 0.34, 30: 0.28, 31: 0.13, 32: 0.13,
-          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015}
+          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -970,7 +1042,7 @@ LOADOUT_RS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 # The weapon type constants of src/loadout.rs.
 NAMED = {"HELLFIRE": 20, "STINGER": 21, "GUN_POD": 22, "CBU105": 23, "MK54": 24, "SLAMER": 25, "JSOW": 26,
          "MALD": 27, "PARA": 28, "ALQ99": 29, "JP233": 30, "HYDRA": 31, "APKWS": 32,
-         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39}
+         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40}
 
 
 def _loadout_text():

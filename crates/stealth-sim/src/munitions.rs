@@ -32,6 +32,15 @@ pub fn long_range_sam(spec: i32) -> bool {
     matches!(spec, 1 | 2 | 4 | 6 | 10 | 41)
 }
 
+/// A SAM's missile that can engage a cruise missile low over the ground: the modern point
+/// defences (SA-15, SA-22), the Buk family (SA-11, SA-17, SA-N-7) and the S-300 family (SA-10,
+/// SA-12, SA-21, SA-N-6). The older systems (SA-2, SA-3, SA-5, SA-6, SA-8, SA-13, the old naval
+/// and Western ones) cannot: their sites leave a cruise missile to the guns, the MANPADS teams
+/// and the fighters.
+pub fn cruise_capable(spec: i32) -> bool {
+    matches!(spec, 4 | 5 | 6 | 10 | 11 | 41 | 42 | 43 | 44)
+}
+
 /// What a campaign aircraft brought back when it landed: its missiles left, and its ground
 /// weapons not fired.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

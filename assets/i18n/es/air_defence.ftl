@@ -26,6 +26,7 @@ ds-banner = Pulse en el mapa para colocar el emplazamiento { $kind }
 ds-not-open-ground = No está en terreno despejado
 ds-new-gepard = Nuevo emplazamiento Gepard - clic para designarlo
 ds-new-m163 = Nuevo emplazamiento M163 - clic para designarlo
+ds-new-chaparral = Nuevo emplazamiento Chaparral - clic para designarlo
 ds-new-patriot = Nuevo emplazamiento Patriot - clic para designarlo
 ds-new-hawk = Nuevo emplazamiento Hawk - clic para designarlo
 ds-new-nasams = Nuevo emplazamiento NASAMS - clic para designarlo

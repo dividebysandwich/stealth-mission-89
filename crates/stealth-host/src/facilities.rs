@@ -25,6 +25,7 @@ fn grid_unit(kind: GroundKind) -> bool {
                 | GroundKind::Zsu572
                 | GroundKind::Ks19
                 | GroundKind::FireCan
+                | GroundKind::Chaparral
         )
 }
 

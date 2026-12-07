@@ -292,5 +292,8 @@ weapon-role-39 = Luft-Luft, halbaktiver Radarsuchkopf, mittlere Reichweite
 employment-39 =
     Reichweite: 1-31 km, frontal weiter
     Die Einzelzielverfolgung des Radars bis zum Treffer halten
+# AIM-174B
+weapon-role-40 = Luft-Luft, radargelenkt, große Reichweite
+employment-40 = Reichweite: 3-112 km, frontal weiter
 loadout-wingmen = ROTTENFLIEGER
     .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle

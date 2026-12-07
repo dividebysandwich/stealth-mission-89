@@ -161,6 +161,9 @@ pub struct Combat {
     pub signal_flares: Vec<(i32, i32)>,
     /// Missiles SAM sites launched in the steps of this frame (Bevy world, where they left).
     pub sam_launches: Vec<DVec3>,
+    /// The campaign's AI missiles seen so far: the next new one's number
+    /// (`stealth_sim::campaign::AiMissile::id`).
+    ai_missiles_seen: u32,
     /// Tile objects destroyed in earlier missions of a tour, still to be shown destroyed.
     pub prior_tiles: Vec<stealth_sim::TileDamage>,
     /// Campaign: the simulation's events (all pilots') since the campaign last took them
@@ -569,6 +572,7 @@ fn start_combat(
         asw_fx: Vec::new(),
         signal_flares: Vec::new(),
         sam_launches: Vec::new(),
+        ai_missiles_seen: 0,
         kills: Vec::new(),
         own_kills: Vec::new(),
         wreck: None,
@@ -1255,6 +1259,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         combat.frame_gap = 1.0;
         combat.remote_time = combat.host_frame as f64 - 1.0 + combat.alpha as f64;
     }
+    ai_missile_launches(combat);
     crate::sim_render::smooth_projectiles(combat, time.delta_secs());
     // The flight model can end the flight on its own (its ground and runway model differs in
     // detail); if the simulation does not follow within 3 s, end the mission anyway.
@@ -1271,6 +1276,23 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             combat.end = Some(end_info(&combat.sim, Some(end)));
         }
     }
+}
+
+/// The AI's missiles drawn as missiles (a Chaparral's, a ship's: `sim_render::ai_missile_model`)
+/// that left since the last frame: each one's launch flashes and sounds where it is, as a SAM
+/// site's does.
+fn ai_missile_launches(combat: &mut Combat) {
+    let seen = combat.ai_missiles_seen;
+    let mut next = seen;
+    let mut launches = Vec::new();
+    for m in combat.sim.ai_missiles() {
+        if m.id >= seen && crate::sim_render::ai_missile_model(&combat.data, m.spec).is_some() {
+            launches.push(crate::sim_render::metres_point(m.pos));
+        }
+        next = next.max(m.id.wrapping_add(1));
+    }
+    combat.ai_missiles_seen = next;
+    combat.sam_launches.extend(launches);
 }
 
 /// One of the other pilots' weapons in flight: (pilot, slot) and its record.
@@ -2483,10 +2505,11 @@ fn publish(
     *cues = new_cues;
 }
 
-/// Test aid: `--launch-missile kind,secs[,km]` (iskander, kh101, fp7, flamingo): that long into
-/// the flight a strike missile leaves the ground `km` (3) ahead of the aircraft, for a point
-/// 80 km on along its heading: a Kh-101 straight off the ground, the others from their launcher
-/// standing there across the aircraft's way (it raises its erector first).
+/// Test aid: `--launch-missile kind,secs[,km]` (iskander, kh101, fp7, flamingo, tomahawk): that
+/// long into the flight a strike missile leaves the ground `km` (3) ahead of the aircraft, for
+/// a point 80 km on along its heading: a Kh-101 straight off the ground, a Tomahawk straight
+/// up as out of a ship's launch cell, the others from their launcher standing there across the
+/// aircraft's way (it raises its erector first).
 fn test_launch_missile(combat: &mut Combat, now: f32) {
     use std::sync::atomic::{AtomicBool, Ordering};
     use stealth_sim::strike_missiles::MissileKind;
@@ -2503,6 +2526,7 @@ fn test_launch_missile(combat: &mut Combat, now: f32) {
         "iskander" => MissileKind::Iskander,
         "kh101" => MissileKind::Kh101,
         "fp7" => MissileKind::Fp7,
+        "tomahawk" => MissileKind::Tomahawk,
         _ => MissileKind::Flamingo,
     };
     let secs: f32 = it.next().and_then(|s| s.parse().ok()).unwrap_or(2.0);
@@ -2520,10 +2544,14 @@ fn test_launch_missile(combat: &mut Combat, now: f32) {
         MissileKind::Iskander => Some(stealth_sim::aaa::GroundKind::IskanderTel),
         MissileKind::Fp7 => Some(stealth_sim::aaa::GroundKind::Fp7Launcher),
         MissileKind::Flamingo => Some(stealth_sim::aaa::GroundKind::FlamingoLauncher),
-        MissileKind::Kh101 => None,
+        MissileKind::Kh101 | MissileKind::Tomahawk => None,
     };
     let Some(l) = launcher else {
-        combat.sim.launch_strike_missile(kind, from, None, aim, None, 0x7F00_0000);
+        if kind == MissileKind::Tomahawk {
+            combat.sim.launch_strike_missile_up(kind, from, aim, 0x7F00_0000);
+        } else {
+            combat.sim.launch_strike_missile(kind, from, None, aim, None, 0x7F00_0000);
+        }
         return;
     };
     let unit = combat.sim.spawn_launcher(l, from, from, kind.blue(), true);

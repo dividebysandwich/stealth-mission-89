@@ -1,4 +1,5 @@
-"""Builds the remake's ground units in Blender: the low-level air defences (ZSU-23-4 Shilka, S-60 gun,
+"""Builds the remake's ground units in Blender: the low-level air defences (ZSU-23-4 Shilka (a
+contributed model, assets-src/blend/zsu234.blend), S-60 gun,
 MANPADS team, ZSU-57-2 (a contributed model, assets-src/blend/zsu572.blend), and the friendly
 Patriot launcher and radar, the Gepard, the drone command center and the NASAMS launcher and
 Sentinel radar, and a carrier's catapult officer and jet blast deflector)
@@ -6,7 +7,8 @@ and the campaign's strategic facilities (tools/models/facilities.py: models 137 
 and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley for the blue), for
 the air defence option and the campaign (crates/stealth-sim/src/aaa.rs), and the eras' units (models 144 to 152: KS-19,
 M163 VADS, I-Hawk launcher and radar, T-55, BTR-60, T-72, M48 Patton, M113; 153: the KS-19
-battery's SON-9 Fire Can radar):
+battery's SON-9 Fire Can radar; 154: the M48 Chaparral, a contributed model,
+assets-src/blend/chaparral.blend):
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/air_defence.py -- assets/models/aaa.glb
 
@@ -91,6 +93,8 @@ M48 = 151
 M113 = 152
 # The KS-19 battery's SON-9 Fire Can gun laying radar (appended after the eras' units).
 FIRE_CAN = 153
+# The friendly M48 Chaparral: four MIM-72 on a turning, elevating launch station on an M730.
+CHAPARRAL = 154
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -170,69 +174,71 @@ def sandbag_ring(r, h, n, gap=None, z0=0.0):
 # ------------------------------------------------------------------------------------ ZSU-23-4
 
 
-def zsu_hull(paint=OLIVE, wheels=RUBBER, dark=OLIVE_DARK, glass=GLASS, steel=STEEL):
-    """Hull 6.5 x 3.1 m on six road wheels a side, tracks round the drive sprocket in front and
-    the idler behind, track skirts, the sloped glacis in front."""
-    g = Geo()
-    g.add(mklib.side_prism([(-3.2, 0.45), (2.9, 0.45), (3.25, 0.95), (3.0, 1.45), (-3.25, 1.45)], -1.3, 1.3, paint))
-    for sx in (-1, 1):
-        x = sx * 1.4
-        g.add(running_gear(x, 0.32, [-2.35 + k * 0.94 for k in range(6)], 0.32, (2.95, 0.55, 0.27), (-2.95, 0.5, 0.26),
-                           dark, track=wheels, hub=steel))
-        # The skirt over the track's upper run.
-        g.add(block(x + sx * 0.19 - 0.03, x + sx * 0.19 + 0.03, -3.05, 3.0, 0.75, 1.15, paint))
-    # Engine deck louvres at the rear, a hatch and the driver's vision block in front.
-    g.add(block(-1.0, 1.0, -3.0, -1.6, 1.45, 1.5, dark))
-    g.add(block(-1.05, -0.45, 2.15, 2.6, 1.45, 1.55, paint))
-    g.add(block(-0.95, -0.55, 2.55, 2.62, 1.47, 1.53, glass))
-    return g
+# Contributed model (assets-src/blend/zsu234.blend, by JustMob): the hull, its two tracks, the
+# turret with the Gun Dish on its roof and the four barrels, modelled at about 0.6 size with the
+# guns towards -y. Turned round and scaled to the Shilka's 6.54 m hull here.
+ZSU_BLEND = os.path.join(ROOT, "assets-src", "blend", "zsu234.blend")
+ZSU_SCALE = 6.54 / 3.951
+# Pivots in the contributed file's frame: the turret ring's centre on the hull's top, the guns'
+# trunnions at the barrels' roots, the foot of the Gun Dish's mast on the turret roof.
+ZSU_TURRET = (0.0, 0.0, 1.17)
+ZSU_TRUNNION = (0.0, -0.57, 1.385)
+ZSU_DISH = (0.0, 0.70, 1.608)
 
 
-def zsu_turret(paint=OLIVE, dark=OLIVE_DARK, glass=GLASS):
-    """Flat, wide turret around its pivot (the turret ring's centre)."""
-    g = Geo()
-    g.add(block(-1.45, 1.45, -1.3, 1.5, 0.0, 0.72, paint, taper=0.18, taper_y=0.12))
-    # Gun housings either side, commander's hatch and periscopes.
-    for sx in (-1, 1):
-        g.add(block(sx * 1.45 - 0.2, sx * 1.45 + 0.2, -0.2, 1.55, 0.12, 0.6, paint))
-    g.add(frustum((0.6, -0.4, 0.72), (0.6, -0.4, 0.84), 0.32, 0.28, dark, n=8))
-    g.add(block(-0.3, 0.1, 1.2, 1.45, 0.72, 0.82, glass))
-    return g
+def contributed_frame(blend, names, tracks, scale):
+    """A contributed vehicle's faces by object (`mklib.contributed`) and the map from its file's
+    frame (front towards -y, its own scale) to this model's metres: nose +y, the lowest point
+    of its `tracks` on the ground."""
+    faces = mklib.contributed(blend, names)
+    ground = min(p.z for n in tracks for pts, _ in faces[n] for p in pts)
+
+    def metres(p):
+        return mklib.v3((-p[0] * scale, -p[1] * scale, (p[2] - ground) * scale))
+
+    return faces, metres
 
 
-def zsu_guns():
-    """Four 23 mm guns in two pairs around the trunnions (the part origin)."""
-    g = Geo()
-    for sx in (-1, 1):
-        for dz in (-0.09, 0.09):
-            g.add(barrel(0.0, 2.2, 0.035, x=sx * 1.45, z=dz))
-            g.add(barrel(1.7, 2.25, 0.06, x=sx * 1.45, z=dz))
-        g.add(block(sx * 1.45 - 0.12, sx * 1.45 + 0.12, -0.3, 0.35, -0.18, 0.18, OLIVE_DARK))
-    return g
+def zsu_dish_face(pts, pal):
+    """A face of the contributed turret is the Gun Dish's (its dish, mast and stays): welded to
+    the turret's mesh, it is told by its place on the roof."""
+    return pal == 175 and all(abs(p.x) < 0.28 and 0.54 < p.y < 0.92 and p.z > 1.6 for p in pts)
 
 
-def zsu_radar():
-    """The Gun Dish: a dish on a short mast (part origin at the mast foot)."""
-    g = Geo()
-    g.add(frustum((0, 0, 0), (0, 0, 0.35), 0.08, 0.08, STEEL, n=6))
-    g.add(frustum((0, 0.05, 0.75), (0, 0.22, 0.75), 0.62, 0.42, OLIVE_DARK, n=10, rot=0.0))
-    g.add(block(-0.08, 0.08, -0.05, 0.1, 0.35, 0.8, STEEL))
-    return g
+def zsu_parts(paint=OLIVE, dark=OLIVE_DARK, steel=STEEL, rubber=RUBBER):
+    """The contributed hull with its tracks, the turret, the guns and the Gun Dish in metres,
+    each about its pivot; then the turret's place on the hull and the guns' and the dish's on
+    the turret."""
+    faces, metres = contributed_frame(ZSU_BLEND, ["Shilka", "L Track", "R Track", "Turret", "Barrels"],
+                                      ["L Track", "R Track"], ZSU_SCALE)
+    turret_at, trunnion_at, dish_at = (metres(p) for p in (ZSU_TURRET, ZSU_TRUNNION, ZSU_DISH))
+    body = {168: paint, 175: dark, 239: rubber}
+    hull = Geo()
+    for n in ("Shilka", "L Track", "R Track"):
+        hull.add(mklib.painted(faces[n], body, metres))
+    roof = [f for f in faces["Turret"] if zsu_dish_face(*f)]
+    rest = [f for f in faces["Turret"] if not zsu_dish_face(*f)]
+    turret = mklib.painted(rest, body, lambda p: metres(p) - turret_at)
+    dish = mklib.painted(roof, body, lambda p: metres(p) - dish_at)
+    guns = mklib.painted(faces["Barrels"], {168: dark, 239: steel}, lambda p: metres(p) - trunnion_at)
+    return hull, turret, guns, dish, turret_at, trunnion_at - turret_at, dish_at - turret_at
 
 
 def zsu():
     root, lod0, lod1 = levels(ZSU, 16000)
-    intact = mesh_obj("aaa_110_lod0_s1v0", zsu_hull(), lod0)
-    turret = part("aaa_110_lod0_s1v0_part1", zsu_turret(), intact, (0, 0.3, 1.45), TURRET_SLOT, 0)
-    part("aaa_110_lod0_s1v0_part2", zsu_guns(), turret, (0, 0.9, 0.36), GUN_SLOT, 1)
-    part("aaa_110_lod0_s1v0_part3", zsu_radar(), turret, (0, -1.0, 0.72), RADAR_SLOT, 0)
-    # The wreck: burnt hull, the turret knocked askew, the guns drooping.
-    w = zsu_hull(BURNT, BURNT, BURNT, BURNT, BURNT)
-    w.add(zsu_turret(BURNT, BURNT, BURNT).rotated_z(0.45).transformed(lambda p: p + mklib.v3((0.2, 0.3, 1.4))))
-    guns = zsu_guns().recolour(BURNT).rotated_x(-0.25)
-    w.add(guns.rotated_z(0.45).transformed(lambda p: p + mklib.v3((0.0, 1.3, 1.65))))
+    hull, turret, guns, dish, turret_at, trunnion, dish_at = zsu_parts()
+    intact = mesh_obj("aaa_110_lod0_s1v0", hull, lod0)
+    t = part("aaa_110_lod0_s1v0_part1", turret, intact, turret_at, TURRET_SLOT, 0)
+    part("aaa_110_lod0_s1v0_part2", guns, t, trunnion, GUN_SLOT, 1)
+    part("aaa_110_lod0_s1v0_part3", dish, t, dish_at, RADAR_SLOT, 0)
+    # The wreck: burnt hull, the turret knocked askew, the guns drooping, the dish thrown down.
+    hull, turret, guns, dish, turret_at, trunnion, dish_at = zsu_parts(BURNT, BURNT, BURNT, BURNT)
+    w = hull
+    top = turret.add(guns.rotated_x(-0.25).transformed(lambda p: p + trunnion))
+    w.add(top.rotated_z(0.45).transformed(lambda p: p + turret_at + mklib.v3((0.2, 0.1, -0.05))))
+    w.add(dish.rotated_x(1.3).rotated_z(2.0).transformed(lambda p: p + mklib.v3((-2.6, -1.4, 0.5))))
     mesh_obj("aaa_110_lod0_s1v1", w, lod0)
-    far(lod1, "aaa_110", [(-1.5, 1.5, -3.2, 3.2, 0.2, 1.45), (-1.45, 1.45, -1.0, 1.8, 1.45, 2.15)])
+    far(lod1, "aaa_110", [(-1.78, 1.78, -3.08, 3.46, 0.2, 2.0), (-1.73, 1.73, -1.75, 1.95, 2.0, 2.7)])
 
 
 # ----------------------------------------------------------------------------------------- S-60
@@ -1977,47 +1983,6 @@ def zsu572_metres(p):
     return mklib.v3((-p[0] * ZSU572_SCALE, -p[1] * ZSU572_SCALE, (p[2] - ZSU572_GROUND) * ZSU572_SCALE))
 
 
-def outward(faces):
-    """`faces` ([(vertex indices, points)]) with each closed piece's faces turned to point out:
-    the file's tracks are mirrored copies with some pieces inside out (the belt on one side, the
-    road wheels on the other). A piece is closed when each of its edges has two faces; an open
-    one is kept as it is."""
-    by_vert = {}
-    for n, (idx, _) in enumerate(faces):
-        for i in idx:
-            by_vert.setdefault(i, []).append(n)
-    seen, out = set(), list(faces)
-    for n in range(len(faces)):
-        if n in seen:
-            continue
-        piece, stack = [], [n]
-        seen.add(n)
-        while stack:
-            m = stack.pop()
-            piece.append(m)
-            for i in faces[m][0]:
-                for k in by_vert[i]:
-                    if k not in seen:
-                        seen.add(k)
-                        stack.append(k)
-        edges = {}
-        for m in piece:
-            idx = faces[m][0]
-            for a, b in zip(idx, idx[1:] + idx[:1]):
-                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
-        if any(c != 2 for c in edges.values()):
-            continue
-        volume = 0.0
-        for m in piece:
-            pts = faces[m][1]
-            for a, b in zip(pts[1:], pts[2:]):
-                volume += pts[0].dot(a.cross(b))
-        if volume < 0:
-            for m in piece:
-                out[m] = (faces[m][0][::-1], faces[m][1][::-1])
-    return out
-
-
 def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
     """The contributed hull with its tracks, turret and guns in metres, each about its pivot (the
     turret's ring centre, the guns' trunnions); their materials `pal_NNN` take the builder's
@@ -2044,7 +2009,7 @@ def zsu572_parts(paint=OLIVE, steel=STEEL, rubber=RUBBER):
             faces = [(list(f.vertices), [pts[i] for i in f.vertices]) for f in me.polygons]
             # Turning round is a rotation, but the tracks' mirroring scales turn some pieces
             # inside out.
-            for f, (_, fpts) in zip(me.polygons, outward(faces)):
+            for f, (_, fpts) in zip(me.polygons, mklib.outward(faces)):
                 g.face(fpts, paints[int(mats[f.material_index].name[4:7])])
         out.append(g)
     for ob in dst.objects:
@@ -2761,8 +2726,90 @@ def fire_can():
     far(lod1, "aaa_153", [(-1.25, 1.25, -3.2, 3.2, 0.3, 3.1), (-0.9, 0.9, 0.9, 1.6, 3.1, 5.3), (3.4, 5.0, -2.4, 0.0, 0.2, 1.7)])
 
 
+# ------------------------------------------------------------------------------- M48 Chaparral
+
+# Contributed model (assets-src/blend/chaparral.blend, by JustMob): the M730 carrier with its
+# cab in front, its two tracks, the launch station on the rear deck and the launch rails either
+# side of it, modelled at about half size with the cab towards -y. Turned round and scaled to
+# the M730's 6.06 m here. The four MIM-72 on the rails are the Sidewinder's flight model
+# (stores.py), each drawn until it has left (slot 25, `erector_missiles`).
+CHAPARRAL_BLEND = os.path.join(ROOT, "assets-src", "blend", "chaparral.blend")
+CHAPARRAL_SCALE = 6.06 / 2.976
+# Pivots in the contributed file's frame: the launch station's ring on the deck, the rails'
+# trunnions.
+CHAPARRAL_TURRET = (0.0, 0.399, 0.765)
+CHAPARRAL_TRUNNION = (0.0, 0.366, 1.282)
+# The missile mounts, one each side of the station outboard of its (fixed) side plates: an
+# upright round plate on the trunnion (its inner and outer face from the centre line, its
+# radius, m) carrying two launch rails, one above and one below the trunnion, the upper
+# missile on top of its rail and the lower one hung under its own.
+CHAPARRAL_PLATE = (0.99, 1.04, 0.34)
+CHAPARRAL_RAIL = (1.09, 0.2)
+# The missiles' centres from the trunnions (m, rails level and forward), in firing order: the
+# upper pair, then the lower. `CHAPARRAL_*` in crates/stealth-sim/src/aaa.rs match these and
+# the pivots (printed by `chaparral`).
+CHAPARRAL_MISSILES = [(-1.09, 0.35, 0.33), (1.09, 0.35, 0.33), (-1.09, 0.35, -0.33), (1.09, 0.35, -0.33)]
+
+
+def chaparral_parts(paint=NATO, dark=NATO_DARK, steel=STEEL, rubber=RUBBER, glass=GLASS):
+    """The contributed carrier with its tracks, the launch station and the rails in metres, each
+    about its pivot; then the station's place on the hull and the trunnions' on the station."""
+    faces, metres = contributed_frame(
+        CHAPARRAL_BLEND, ["M48 Chapparel", "Track Left", "Track Right", "Turret", "Launchers"],
+        ["Track Left", "Track Right"], CHAPARRAL_SCALE)
+    turret_at, trunnion_at = metres(CHAPARRAL_TURRET), metres(CHAPARRAL_TRUNNION)
+    body = {172: paint, 175: dark, 235: steel, 239: steel, 11: glass}
+    hull = mklib.painted(faces["M48 Chapparel"], body, metres)
+    for n in ("Track Left", "Track Right"):
+        hull.add(mklib.painted(faces[n], {239: rubber}, metres))
+    # The file has the station in its travel position, turned to the rear: here it rests
+    # facing ahead (the gunner's windows and the missiles' noses forward), so it is turned
+    # half round about its ring.
+    def about(p):
+        return mklib.v3((-p[0], -p[1], p[2]))
+
+    turret = mklib.painted(faces["Turret"], body, lambda p: about(metres(p) - turret_at))
+    # The grey side plates are the station's own: they turn with it and do not pitch.
+    turret.add(mklib.painted(faces["Launchers"], body, lambda p: about(metres(p) - turret_at)))
+    return hull, turret, chaparral_mounts(steel, dark), turret_at, about(trunnion_at - turret_at)
+
+
+def chaparral_mounts(steel=STEEL, dark=NATO_DARK):
+    """The pitching missile mounts about the trunnions (see `CHAPARRAL_PLATE`): each side's
+    axle through the side plate's hub, its round plate and its two launch rails."""
+    inner, outer, r = CHAPARRAL_PLATE
+    x, dz = CHAPARRAL_RAIL
+    g = Geo()
+    for s in (-1, 1):
+        g.add(frustum((s * 0.8, 0, 0), (s * inner, 0, 0), 0.11, 0.11, steel, n=8))
+        g.add(frustum((s * inner, 0, 0), (s * outer, 0, 0), r, r, dark, n=16))
+        for z in (dz, -dz):
+            x0, x1 = sorted((s * outer, s * (x + 0.05)))
+            g.add(block(x0, x1, -0.75, 0.95, z - 0.045, z + 0.045, steel))
+    return g
+
+
+def chaparral():
+    root, lod0, lod1 = levels(CHAPARRAL, 16000)
+    hull, turret, rails, turret_at, trunnion = chaparral_parts()
+    print("CHAPARRAL_TURRET", tuple(round(c, 3) for c in turret_at),
+          "CHAPARRAL_TRUNNION", tuple(round(c, 3) for c in trunnion), "CHAPARRAL_MISSILES", CHAPARRAL_MISSILES)
+    intact = mesh_obj("aaa_154_lod0_s1v0", hull, lod0)
+    t = part("aaa_154_lod0_s1v0_part1", turret, intact, turret_at, TURRET_SLOT, 0)
+    r = part("aaa_154_lod0_s1v0_part2", rails, t, trunnion, GUN_SLOT, 1)
+    erector_missiles("aaa_154_lod0_s1v0_part2", r, stores.aim9(), CHAPARRAL_MISSILES)
+    # The wreck: burnt out, the station knocked round, the bare rails drooping.
+    hull, turret, rails, turret_at, trunnion = chaparral_parts(BURNT, BURNT, BURNT, BURNT, BURNT)
+    w = hull
+    top = turret.add(rails.rotated_x(-0.3).transformed(lambda p: p + trunnion))
+    w.add(top.rotated_z(0.6).transformed(lambda p: p + turret_at + mklib.v3((0.1, 0.05, -0.05))))
+    mesh_obj("aaa_154_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_154", [(-1.3, 1.3, -2.7, 3.36, 0.3, 1.58), (-1.25, 1.25, 1.7, 3.36, 1.58, 2.9),
+                          (-0.95, 0.95, -1.9, 0.55, 1.58, 3.1)], NATO)
+
+
 def era_units():
-    """The eras' units (models 144 to 153)."""
+    """The eras' units (models 144 to 154)."""
     ks19()
     m163()
     hawk_launcher()
@@ -2773,6 +2820,7 @@ def era_units():
     m48()
     m113()
     fire_can()
+    chaparral()
 
 
 def levels(index, near, far_level=True):

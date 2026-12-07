@@ -33,6 +33,7 @@ mod ops;
 pub(crate) mod picture;
 pub mod quick;
 pub(crate) mod shell;
+mod tomahawk;
 pub mod unit_view;
 mod war_map;
 
@@ -116,6 +117,13 @@ impl Plugin for CampaignPlugin {
             unit_view::follow
                 .after(crate::sim_render::SimRenderSystems)
                 .run_if(in_state(AppState::Flight)),
+        )
+        .add_systems(
+            Update,
+            tomahawk::watch_launch
+                .before(unit_view::follow)
+                .run_if(in_state(AppState::Flight))
+                .run_if(resource_exists::<ActiveCampaign>),
         )
         .add_systems(
             Update,
@@ -212,6 +220,11 @@ pub enum Action {
     /// Take back a frag of his (its id).
     CancelFrag {
         id: u32,
+    },
+    /// Order Tomahawks from the carrier group at the target picked on the map.
+    OrderTomahawks {
+        target: stealth_campaign::FragTarget,
+        count: u8,
     },
     /// The crate of load `leg` of new site `id` hooked under the helicopter (see `sling.rs`).
     HookCrate {
@@ -1442,6 +1455,9 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::FastTrackSite { id } => host.fast_track_site(sim, me, id),
             Action::Frag { kind, target } => host.frag(sim, me, kind, target),
             Action::CancelFrag { id } => host.cancel_frag(sim, me, id),
+            Action::OrderTomahawks { target, count } => {
+                host.order_tomahawks(sim, me, target, count)
+            }
             Action::HookCrate { id, leg } => host.hook_crate(sim, me, id, leg),
             Action::DropCrate { id, leg, east, north, heading } => {
                 host.drop_crate(sim, me, id, leg, east, north, heading)
@@ -1533,6 +1549,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             Action::FastTrackSite { id } => ToServer::FastTrackSite { id },
             Action::Frag { kind, target } => ToServer::Frag { kind, target },
             Action::CancelFrag { id } => ToServer::CancelFrag { id },
+            Action::OrderTomahawks { target, count } => ToServer::OrderTomahawks { target, count },
             Action::HookCrate { id, leg } => ToServer::HookCrate { id, leg },
             Action::DropCrate { id, leg, east, north, heading } => {
                 ToServer::DropCrate { id, leg, east, north, heading }

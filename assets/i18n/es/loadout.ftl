@@ -292,5 +292,8 @@ weapon-role-39 = Aire-aire, guiado radar semiactivo, medio alcance
 employment-39 =
     Alcance: 1-31 km, más de frente
     Mantenga el seguimiento de un solo blanco del radar hasta el impacto
+# AIM-174B
+weapon-role-40 = Aire-aire, guiado por radar, largo alcance
+employment-40 = Alcance: 3-112 km, más de frente
 loadout-wingmen = PUNTOS
     .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes

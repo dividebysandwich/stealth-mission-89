@@ -96,6 +96,9 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // Phoenix: a long-burning motor in a big, low-drag airframe, little pull; lofted high
         // it coasts down onto targets far beyond an AMRAAM's reach.
         PHOENIX_SPEC => Profile { drag: PHOENIX_DRAG, ..rocket(PHOENIX_BURN, 6.0, 18.0) },
+        // AIM-174B: the SM-6's dual thrust motor in the air, no booster: a long burn, a heavy
+        // low-drag body that keeps its speed, lofted like the Phoenix.
+        AIM174_SPEC => Profile { drag: AIM174_DRAG, ..rocket(AIM174_BURN, 6.0, 22.0) },
         41 => vertical(15.0, 4.0, 25.0), // SA-21
         43 => rocket(2.0, 2.0, 30.0),    // SA-22: a booster, then the dart glides
         44 => vertical(5.0, 2.0, 30.0),  // SA-15
@@ -110,6 +113,12 @@ pub fn profile(spec: i32) -> Option<Profile> {
         crate::aaa::HAWK => {
             Profile { drag: HAWK_DRAG, stall: HAWK_STALL, ..rocket(HAWK_BURN, 4.0, 20.0) }
         }
+        // MIM-72 Chaparral: the Sidewinder's airframe on a bigger motor, off a ground rail.
+        crate::aaa::MIM72 => Profile { drag: MIM72_DRAG, ..rocket(5.0, 1.5, 30.0) },
+        // The ships' Standard missiles, out of their vertical cells: the SM-2MR's dual thrust
+        // motor, the SM-6 on its booster and that motor after it.
+        crate::naval::SM2 => vertical(18.0, 4.0, 25.0),
+        crate::naval::SM6 => vertical(26.0, 5.0, 30.0),
         _ => return None,
     })
 }
@@ -151,10 +160,16 @@ const HAWK_STALL: f64 = 800.0;
 const PHOENIX_BURN: f64 = 20.0;
 const PHOENIX_DRAG: f64 = 0.55;
 const PHOENIX_LOFT: f64 = 0.85;
+const AIM174_BURN: f64 = 26.0;
+const AIM174_DRAG: f64 = 0.5;
+/// The AIM-174B's flight at most (s).
+pub(crate) const AIM174_SECS: i32 = 260;
 pub(crate) const PHOENIX_SECS: i32 = 200;
 /// AIM-9: drag as a multiple of [`DRAG`]. A small, finned airframe: burnt out it slows fast,
 /// some 18 km head-on from medium altitude, well under half that chasing a target's tail.
 const AIM9_DRAG: f64 = 12.0;
+/// The MIM-72: the Sidewinder's drag eased for the bigger motor's reach from the ground.
+const MIM72_DRAG: f64 = 6.0;
 
 /// The Sidearm's pop-up program ([`Popup`]): fired less than `POPUP_BELOW` ft above the ground
 /// at a radar, it climbs toward it at up to `POPUP_CLIMB` (radians). It pushes over once
@@ -362,7 +377,7 @@ impl Sim {
         let widest = match pm.spec {
             22 => LOFT_MAX,
             // The Phoenix climbs higher still.
-            PHOENIX_SPEC => PHOENIX_LOFT,
+            PHOENIX_SPEC | AIM174_SPEC => PHOENIX_LOFT,
             _ => return,
         };
         let Some(f) = pm.flight.as_mut() else { return };

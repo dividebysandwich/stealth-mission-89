@@ -218,7 +218,7 @@ fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
     if a.structure() || b.structure() {
         return None;
     }
-    let light = b.tracked_gun();
+    let light = b.tracked_gun() || b.sam_vehicle();
     if a.tank() {
         // The T-90's (and T-72's) autoloader is a little slower than the Leopard's loader; the
         // older tanks' (T-55, M48) loaders slower still, their sights shorter and their

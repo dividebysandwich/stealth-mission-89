@@ -26,6 +26,7 @@ ds-banner = Noklikšķiniet kartē, lai novietotu { $kind } pozīciju
 ds-not-open-ground = Nav atklātā apvidū
 ds-new-gepard = Jauna Gepard pozīcija - noklikšķiniet, lai norādītu
 ds-new-m163 = Jauna M163 pozīcija - noklikšķiniet, lai norādītu
+ds-new-chaparral = Jauna Chaparral pozīcija - noklikšķiniet, lai norādītu
 ds-new-patriot = Jauna Patriot pozīcija - noklikšķiniet, lai norādītu
 ds-new-hawk = Jauna Hawk pozīcija - noklikšķiniet, lai norādītu
 ds-new-nasams = Jauna NASAMS pozīcija - noklikšķiniet, lai norādītu

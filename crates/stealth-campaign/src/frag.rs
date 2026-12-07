@@ -48,7 +48,7 @@ pub enum FragTarget {
 }
 
 /// A CAS on a battery id: what it is.
-enum BatteryKind {
+pub(crate) enum BatteryKind {
     Guns,
     Tel,
     LaunchSite,
@@ -144,7 +144,7 @@ impl CampaignState {
     /// A battery id (`Objective::Battery`): what it is, where, and its title. An enemy forward
     /// battery; an Iskander TEL driving to its firing point or setting up there; an Iskander
     /// launch site built and seen (as `tel_hunts`).
-    fn battery_of(&self, id: u32) -> Option<(BatteryKind, i32, i32, Text)> {
+    pub(crate) fn battery_of(&self, id: u32) -> Option<(BatteryKind, i32, i32, Text)> {
         if let Some(b) = self.batteries.iter().find(|b| b.id == id) {
             return Some((
                 BatteryKind::Guns,
@@ -179,7 +179,7 @@ impl CampaignState {
     }
 
     /// An enemy facility the board would post: standing, not just rebuilt (`FACILITY_GRACE`).
-    fn facility_open(&self, id: u32) -> bool {
+    pub(crate) fn facility_open(&self, id: u32) -> bool {
         let now = self.clock;
         self.facility(id).is_some_and(|f| {
             f.alive()
@@ -205,6 +205,15 @@ impl CampaignState {
         kind: MissionKind,
         view: &WorldView,
     ) -> Vec<(FragTarget, i32, i32)> {
+        self.frag_targets(kind, view)
+            .into_iter()
+            .filter(|t| self.frag_in_reach(t))
+            .filter_map(|t| self.frag_point(&t).map(|(x, y)| (t, x, y)))
+            .collect()
+    }
+
+    /// The targets of [`CampaignState::frag_candidates`], in reach of a base or not.
+    pub(crate) fn frag_targets(&self, kind: MissionKind, view: &WorldView) -> Vec<FragTarget> {
         let enemy_sites = |what: SiteKind| {
             self.sites
                 .iter()
@@ -254,10 +263,7 @@ impl CampaignState {
             }
             _ => {}
         }
-        out.into_iter()
-            .filter(|t| self.frag_in_reach(t))
-            .filter_map(|t| self.frag_point(&t).map(|(x, y)| (t, x, y)))
-            .collect()
+        out
     }
 
     /// A CAS frag's objective now, as the board's offer on the same target would be, with

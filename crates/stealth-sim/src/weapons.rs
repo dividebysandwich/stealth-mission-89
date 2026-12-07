@@ -893,6 +893,10 @@ impl Sim {
             if spec == PHOENIX_SPEC {
                 self.proj[slot].ttl = crate::guidance::PHOENIX_SECS * self.fs;
             }
+            // And the AIM-174B's, longer still.
+            if spec == AIM174_SPEC {
+                self.proj[slot].ttl = crate::guidance::AIM174_SECS * self.fs;
+            }
         }
         self.pl.last_missile_slot = slot as i32;
         self.msg(text!("sim-fired", weapon = wt.long_name.clone()));

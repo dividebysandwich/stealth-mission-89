@@ -26,6 +26,7 @@ ds-banner = 지도를 클릭해 { $kind } 진지 배치
 ds-not-open-ground = 개활지가 아닙니다
 ds-new-gepard = 새 게파르트 진지 - 클릭하여 지정
 ds-new-m163 = 새 M163 진지 - 클릭하여 지정
+ds-new-chaparral = 새 Chaparral 진지 - 클릭하여 지정
 ds-new-patriot = 새 패트리엇 진지 - 클릭하여 지정
 ds-new-hawk = 새 호크 진지 - 클릭하여 지정
 ds-new-nasams = 새 NASAMS 진지 - 클릭하여 지정

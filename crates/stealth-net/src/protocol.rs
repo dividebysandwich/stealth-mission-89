@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 98;
+pub const PROTOCOL: u16 = 99;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -74,6 +74,11 @@ pub enum ToServer {
     /// Take back a frag of his (its id).
     CancelFrag {
         id: u32,
+    },
+    /// Order `count` Tomahawks from the carrier group at the target picked on the map.
+    OrderTomahawks {
+        target: FragTarget,
+        count: u8,
     },
     /// The crate of load `leg` of new site `id` hooked under his helicopter.
     HookCrate {

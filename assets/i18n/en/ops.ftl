@@ -261,6 +261,13 @@ fr-hint-anti-ship = Click an enemy ship on the map
 fr-hint-cap = Click the point to hold on the map
 fr-none-picked = No target selected
 fr-remove = Remove
+tk-strike = TOMAHAWK STRIKE
+    .facts = Order cruise missiles from the carrier group's escorts at a target on the map, for materiel
+tk-banner = TOMAHAWK STRIKE: click the target on the map
+tk-hint = Click a known enemy SAM site, an airfield, a ship, a facility or a battery on the map
+tk-missiles = Missiles
+tk-cost = { $cost } materiel · impact about { $mins } min after the order
+tk-order = ORDER
 fr-open = Your open frags: { $count } of { $max }
 fr-targets = { $count ->
     [one] 1 target

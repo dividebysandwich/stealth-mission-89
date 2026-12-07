@@ -546,7 +546,7 @@ impl Sim {
             if d > reach {
                 continue;
             }
-            armour |= u.kind.armour() || u.kind.tracked_gun();
+            armour |= u.kind.armour() || u.kind.tracked_gun() || u.kind.sam_vehicle();
             let (lo, hi) = SIDE_GUN_DAMAGE[gun][class];
             let dmg = lo as i32 + self.rng.random((hi - lo) as i32 + 1);
             if self.wear_unit(k, dmg) {

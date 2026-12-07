@@ -273,6 +273,9 @@ impl Server {
             (ToServer::FastTrackSite { id }, Some(p)) => host.fast_track_site(sim, p, id),
             (ToServer::Frag { kind, target }, Some(p)) => host.frag(sim, p, kind, target),
             (ToServer::CancelFrag { id }, Some(p)) => host.cancel_frag(sim, p, id),
+            (ToServer::OrderTomahawks { target, count }, Some(p)) => {
+                host.order_tomahawks(sim, p, target, count)
+            }
             (ToServer::HookCrate { id, leg }, Some(p)) => host.hook_crate(sim, p, id, leg),
             (ToServer::DropCrate { id, leg, east, north, heading }, Some(p)) => {
                 host.drop_crate(sim, p, id, leg, east, north, heading)

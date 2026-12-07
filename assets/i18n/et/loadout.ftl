@@ -292,5 +292,8 @@ weapon-role-39 = Õhk-õhk, poolaktiivne radarjuhtimine, keskmine laskekaugus
 employment-39 =
     Kaugus: 1-31 km, kaugemale otse vastu
     Hoidke radari ühe sihtmärgi jälgimist tabamuseni
+# AIM-174B
+weapon-role-40 = Õhk-õhk, radarjuhitav, suur laskekaugus
+employment-40 = Kaugus: 3-112 km, kaugemale otse vastu
 loadout-wingmen = TIIVAMEHED
     .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske

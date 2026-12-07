@@ -140,8 +140,8 @@ pub(crate) fn wrap(a: f32) -> f32 {
 /// The air-to-air missile he wants against a target `d` metres away, of the kinds `aboard`:
 /// a Sidewinder (a Stinger) close in, a radar missile farther out, the longest-reaching first.
 fn choice(d: f64, aboard: &[i32]) -> Option<i32> {
-    let close = [SIDEWINDER, STINGER, AMRAAM, SPARROW, PHOENIX];
-    let far = [PHOENIX, AMRAAM, SPARROW, SIDEWINDER, STINGER];
+    let close = [SIDEWINDER, STINGER, AMRAAM, SPARROW, PHOENIX, AIM174];
+    let far = [AIM174, PHOENIX, AMRAAM, SPARROW, SIDEWINDER, STINGER];
     let order = if d < IR_RANGE { close } else { far };
     order.into_iter().find(|w| aboard.contains(w))
 }
@@ -157,6 +157,7 @@ fn fox(weapon: i32) -> &'static str {
     }
 }
 const PHOENIX: i32 = stealth_sim::PHOENIX_WEAPON;
+const AIM174: i32 = stealth_sim::AIM174_WEAPON;
 const SPARROW: i32 = stealth_sim::SPARROW_WEAPON;
 
 /// The heading (rad) that puts a missile on bearing `bearing` (rad) on the beam, on `side`.

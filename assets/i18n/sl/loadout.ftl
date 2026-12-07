@@ -292,5 +292,8 @@ weapon-role-39 = Zrak-zrak, polaktivno radarsko samonavajanje, srednji doseg
 employment-39 =
     Doseg: 1-31 km, dlje čelno
     Držite radarsko sledenje enemu cilju do zadetka
+# AIM-174B
+weapon-role-40 = Zrak-zrak, radarsko vodena, velik doseg
+employment-40 = Doseg: 3-112 km, dlje čelno
 loadout-wingmen = KRILNI PILOTI
     .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze

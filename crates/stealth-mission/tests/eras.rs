@@ -39,6 +39,17 @@ fn eras_field_their_own_units() {
     assert!(wrong.is_empty(), "units out of their era:\n{}", wrong.join("\n"));
 }
 
+/// The period a theater is built in (`stealth_formats::native_period`, what the simulation and
+/// the campaign take "native" for) is its `native` in eras.ron.
+#[test]
+fn a_theaters_native_period_is_its_own_era() {
+    let d = data();
+    for (code, th) in stealth_formats::ALL_THEATERS.iter().zip(&d.theaters) {
+        assert_eq!(native_period(code), th.native_era, "{code}");
+        assert_eq!(Era::Native.in_theater(code), th.native_era, "{code}");
+    }
+}
+
 /// Each era period has theaters, and Vietnam-era and modern ones among the classic theaters.
 #[test]
 fn every_period_has_theaters() {

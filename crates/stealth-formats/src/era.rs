@@ -75,11 +75,23 @@ impl Era {
         *self == Era::Native
     }
 
+    /// The period flown in theater `code`: the era itself, or the theater's own period for
+    /// [`Era::Native`] (which by itself allows every unit).
+    pub fn in_theater(self, code: &str) -> Era {
+        if self.is_native() { native_period(code) } else { self }
+    }
+
     /// Attack and reconnaissance drones fly in it: today's (or the theater's own, whose
     /// theater decides), not in the Vietnam era or the Cold War.
     pub fn has_drones(self) -> bool {
         matches!(self, Era::Native | Era::Modern)
     }
+}
+
+/// The period theater `code` is built in (its `native` in `assets/mission/eras.ron`): today
+/// for the drone theaters, the late Cold War for the classic ones.
+pub fn native_period(code: &str) -> Era {
+    if crate::drone_theater(code) { Era::Modern } else { Era::ColdWar }
 }
 
 /// Years a unit is in service: from `from`, until `to` (none: still).
@@ -140,5 +152,12 @@ mod tests {
         assert_eq!(Era::of_year(1972), Era::Vietnam);
         assert_eq!(Era::of_year(1987), Era::ColdWar);
         assert_eq!(Era::of_year(2026), Era::Modern);
+    }
+
+    #[test]
+    fn native_resolves_to_the_theaters_period() {
+        assert_eq!(Era::Native.in_theater("libya"), Era::ColdWar);
+        assert_eq!(Era::Native.in_theater("ukraine"), Era::Modern);
+        assert_eq!(Era::Vietnam.in_theater("ukraine"), Era::Vietnam);
     }
 }

@@ -189,11 +189,11 @@ Testing and screenshots
   --map-view <x>,<y>,<scale>   frame the war map at map point x, y (map units per point)
   --fp2-strike [m]             an attack drone at the enemy column's Shilka once it drove m
                                (with --convoy-now)
-  --campaign-watch armour|fp2|zsu|nasams|supply|supply-road|facility|ks19|firecan|hawk|m163
+  --campaign-watch armour|fp2|zsu|nasams|supply|supply-road|facility|ks19|firecan|hawk|m163|chaparral
                                watch a tank on the move, the attack drone, the column's Shilka,
                                a friendly NASAMS launcher, an enemy strategic facility, an
-                               enemy KS-19 or its Fire Can radar, a friendly I-Hawk launcher or
-                               M163 (eras)
+                               enemy KS-19 or its Fire Can radar, a friendly I-Hawk launcher,
+                               M163 or Chaparral (eras)
   --watch-orbit <yaw>,<pitch>,<m>
                                the watching camera's place (radians from behind, above)
   --watch-ir                   the watching window starts in infrared
@@ -201,7 +201,11 @@ Testing and screenshots
   --campaign-ai-now            the AI flies the boards' missions at once (not 5 minutes after)
   --campaign-take-control [s]  take over the first friendly AI aircraft up s seconds (60)
   --campaign-leave [s]         leave the aircraft to the AI s seconds into the sortie (20)
-  --campaign-designate gepard|patriot|nasams|drones[+built]
+  --campaign-tomahawk [n|panel]
+                               order n (2) Tomahawks at the first target the campaign offers
+                               (a theater with a carrier group, from 1983 on), or open the
+                               MISSIONS pane's order with it picked
+  --campaign-designate gepard|patriot|nasams|drones|chaparral[+built]
                                designate a new air defence site near the parked base (and
                                fast-track it)
   --campaign-drones [front [n]] put (n) drone command centers near the front, man one

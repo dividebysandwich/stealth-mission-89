@@ -762,6 +762,10 @@ pub const PHOENIX_ACTIVE: i32 = 1186;
 /// target only while the launcher's radar holds it in a single target track (the air lock).
 pub const SPARROW_SPEC: i32 = 62;
 pub const SPARROW_WEAPON: i32 = 39;
+/// The AIM-174B's missile table entry and weapon type: the F/A-18E's very long range
+/// air-to-air missile (the ships' SM-6 without its booster), fire and forget like the AIM-120.
+pub const AIM174_SPEC: i32 = 72;
+pub const AIM174_WEAPON: i32 = 40;
 /// The AIM-9's and the air-launched Stinger's missile table entries.
 pub const AIM9_SPEC: i32 = 23;
 pub const STINGER_SPEC: i32 = 48;

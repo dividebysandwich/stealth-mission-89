@@ -507,6 +507,22 @@ impl Host {
         Ok(self.apply(sim, events))
     }
 
+    /// A player orders `count` Tomahawks from the carrier group's escorts at `target`, for
+    /// materiel: none without an Arleigh Burke in the group.
+    pub fn order_tomahawks(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        target: FragTarget,
+        count: u8,
+    ) -> Result<Vec<HostEvent>, Text> {
+        if self.state.tomahawk_refusal(Some(&target), count).is_none() && sim.burkes().is_empty() {
+            return Err(stealth_i18n::text!("ce-tomahawk-no-ships"));
+        }
+        let events = self.state.apply(player, Command::OrderTomahawks { target, count })?;
+        Ok(self.apply(sim, events))
+    }
+
     /// A player takes back a frag of his nobody flies.
     pub fn cancel_frag(
         &mut self,
@@ -800,7 +816,8 @@ impl Host {
                         | GroundKind::NasamsRadar
                         | GroundKind::HawkRadar
                         | GroundKind::Gepard
-                        | GroundKind::M163 => empty(&d.stock),
+                        | GroundKind::M163
+                        | GroundKind::Chaparral => empty(&d.stock),
                         GroundKind::DroneCenter => {
                             empty(&d.stock)
                                 || empty(&d.stock2)
@@ -1066,9 +1083,14 @@ impl Host {
                     let aims: Vec<((i32, i32), Option<usize>)> =
                         aims.iter().map(|&(p, o)| (p, o.map(usize::from))).collect();
                     let unit = self.launchers.iter().find(|l| l.0 == *strike).map(|l| l.1);
-                    let fired = unit.map_or(0, |u| {
-                        sim.fire_launcher(u, glue::sim_missile(*missile), &aims, *tag)
-                    });
+                    let kind = glue::sim_missile(*missile);
+                    // A carrier group's Tomahawks rise from its escorts' launch cells.
+                    let fired =
+                        if *missile == stealth_campaign::missile_strikes::StrikeMissile::Tomahawk {
+                            sim.fire_vls(kind, &aims, *tag)
+                        } else {
+                            unit.map_or(0, |u| sim.fire_launcher(u, kind, &aims, *tag))
+                        };
                     if fired == 0 {
                         self.pending.push(Report::LauncherLost { strike: *strike });
                     }

@@ -71,7 +71,7 @@ pub fn flies(era: Era, any: bool, k: AircraftKind) -> bool {
 /// first Sidewinders, Sparrows and Paveways).
 pub fn weapon_years(w: u8) -> Years {
     const ANY: Years = Years::ANY;
-    const YEARS: [Years; 40] = [
+    const YEARS: [Years; 41] = [
         Years::since(1956),         // AIM-9
         Years::since(1991),         // AIM-120
         Years::since(1985),         // HARM
@@ -112,6 +112,7 @@ pub fn weapon_years(w: u8) -> Years {
         Years::since(1986),         // Sidearm
         Years::since(1974),         // Phoenix
         Years::since(1958),         // Sparrow
+        Years::since(2024),         // AIM-174B
     ];
     YEARS.get(w as usize).copied().unwrap_or(ANY)
 }

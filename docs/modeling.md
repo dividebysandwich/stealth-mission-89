@@ -54,6 +54,7 @@ and `central_europe_038` is the SAM radar in Central Europe's `central_europe.gl
 | `central_europe`, `cuba`, `desert_storm`, `korea`, `libya`, `middle_east`, `north_cape`, `persian_gulf`, `vietnam`, `ukraine`, `gulf_of_finland`, `suwalki` | One per theater: terrain features, airbases, buildings, SAM sites, vehicles, ships | scenery level units |
 | `special_targets` | Stand-ins for recon photo targets | scenery level units |
 | `carrier` | The aircraft carrier, bow north (`carrier_000`) and turned about (`carrier_001`), built by `carrier.py`; every theater's carriers refer to it | scenery level units |
+| `ships` | The carrier groups' escorts: the Arleigh Burke class destroyer, bow north (`ships_000`) and turned about (`ships_001`), built by `ships.py`; the game draws it in place of the classic destroyers that escort a carrier from 1991 on (`src/ship_models.rs`) | scenery level 2 units (4 world units) |
 | `drones` | The remake's own aircraft (Geran drones, the Mi-24 Hind), numbered from 100 | aircraft units |
 | `aaa` | The remake's low-level air defences (Shilka, S-60, MANPADS, Patriot, Gepard, ZSU-57-2), from 110 | aircraft units |
 | `cockpit_modern`, `cockpit_classic`, `cockpit_f16`, `cockpit_ah1z`, `cockpit_tornado`, `cockpit_a10`, `cockpit_av8b`, `cockpit_rah66`, `cockpit_oh58`, `cockpit_ch47`, `cockpit_f22` | Flyable aircraft cockpits | metres |
@@ -490,6 +491,21 @@ the parts, and adds the wreck and the far level. The ZSU-57-2 (`aaa_135`,
 `assets-src/blend/zsu572.blend`: objects `Hull`, `L Track`, `L Track.001`, `Turret`, `Guns`, half size, guns
 towards -y) is the example: see `zsu572_parts` in `air_defence.py`. To update it, replace the
 `.blend` and rerun the builder.
+
+`mklib.contributed(path, names)` reads such a file for any builder: it links the objects so
+their own and their parents' scales count, applies their modifiers (a mirror), turns the faces
+of mirrored (negative) scales and of inside-out closed pieces to point out, and gives each
+object's faces in the file's own frame with their `pal_NNN` number; `mklib.painted` makes the
+geometry of them through the builder's turn and scale. JustMob's models of December 2026 come
+in this way: the ZSU-23-4 (`aaa_110`, `zsu234.blend`; its Gun Dish, welded to the turret's
+mesh, is told by its place on the roof and made the turning radar part) and the M48 Chaparral
+(`aaa_154`, `chaparral.blend`; the four MIM-72 on its rails are the Sidewinder's store model,
+each hidden once fired) in `air_defence.py`; the MiG-29 (`aircraft_016`, `mig29.blend`) in
+`aircraft.py`; the Tomahawk (`aircraft_097`, `tomahawk.blend`) and the SM-6 with its booster and
+without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) in `stores.py`; the Arleigh
+Burke (`burke.blend`) in `ships.py`. Where the simulation needs a model's pivots and mounts (the
+Chaparral's launch station and rails, the Burke's launch cells) the builder prints them, and
+`CHAPARRAL_*` in `crates/stealth-sim/src/aaa.rs` and `BURKE_VLS` in `naval.rs` repeat them.
 
 A contributed model far too detailed for the game is converted once, by a script of its own,
 into a small source file that the builder reads. The F-117A is the example

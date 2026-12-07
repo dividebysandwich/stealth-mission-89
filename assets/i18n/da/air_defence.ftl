@@ -26,6 +26,7 @@ ds-banner = Klik på kortet for at placere { $kind }-stillingen
 ds-not-open-ground = Ikke på åbent terræn
 ds-new-gepard = Ny Gepard-stilling - klik for at udpege
 ds-new-m163 = Ny M163-stilling - klik for at udpege
+ds-new-chaparral = Ny Chaparral-stilling - klik for at udpege
 ds-new-patriot = Ny Patriot-stilling - klik for at udpege
 ds-new-hawk = Ny Hawk-stilling - klik for at udpege
 ds-new-nasams = Ny NASAMS-stilling - klik for at udpege

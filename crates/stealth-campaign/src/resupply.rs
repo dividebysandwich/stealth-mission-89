@@ -55,6 +55,7 @@ impl CampaignState {
                     DefenceKind::Gepard => "cl-resupply-out-of-rounds",
                     DefenceKind::Patriot
                     | DefenceKind::Nasams
+                    | DefenceKind::Chaparral
                     | DefenceKind::Fp7Site
                     | DefenceKind::FlamingoSite
                     | DefenceKind::IskanderSite => "cl-resupply-out-of-missiles",

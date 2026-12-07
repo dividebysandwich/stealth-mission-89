@@ -206,6 +206,7 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         K::M48 => AAA_MODELS + 41,
         K::M113 => AAA_MODELS + 42,
         K::FireCan => AAA_MODELS + 43,
+        K::Chaparral => AAA_MODELS + 44,
         stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
         k => AAA_MODELS + k as i32,
     }
@@ -642,6 +643,9 @@ struct AaaVisuals {
     positions: Vec<Entity>,
     /// Campaign: the AI's missiles at AI aircraft (a glowing dot each).
     ai_missiles: Vec<Entity>,
+    /// Those drawn as missiles too ([`ai_missile_model`]): the missile's number (none: spare,
+    /// hidden), its model and the model's entity.
+    missile_models: Vec<(Option<u32>, i32, Entity)>,
     /// The ships' Phalanx mounts, and the submarines up on the surface (hidden when spare).
     mounts: Vec<Entity>,
     subs: Vec<Entity>,
@@ -879,6 +883,11 @@ fn sync_aaa(
             if let Some(er) = stealth_sim::strike_missiles::erector(u.kind) {
                 s.0[LAUNCHER_FIRED_SLOT] = (er.missiles.len() as i32 - u.rounds).max(0) as i16;
             }
+            // A Chaparral: the missiles gone off its rails.
+            if u.kind.sam_vehicle() {
+                let full = stealth_sim::station::gun_rounds(u.kind);
+                s.0[LAUNCHER_FIRED_SLOT] = (full - u.rounds).max(0) as i16;
+            }
         }
     }
 
@@ -1064,6 +1073,62 @@ fn sync_aaa(
         pos.0 = aaa_point(std::array::from_fn(|a| m.pos[a] - m.vel[a] * back));
         vis.set_if_neq(Visibility::Inherited);
     }
+
+    // Those with a model of their own: the missile along its flight, its motor's flame. Each
+    // keeps its model while it flies (the list's order changes as others go).
+    let modelled: Vec<(u32, i32, usize)> = missiles
+        .iter()
+        .enumerate()
+        .filter_map(|(k, m)| Some((m.id, ai_missile_model(&combat.data, m.spec)?, k)))
+        .collect();
+    for slot in av.missile_models.iter_mut() {
+        if slot.0.is_some_and(|id| !modelled.iter().any(|m| m.0 == id)) {
+            slot.0 = None;
+        }
+    }
+    for &(id, model, _) in &modelled {
+        if av.missile_models.iter().any(|s| s.0 == Some(id)) {
+            continue;
+        }
+        if let Some(spare) = av.missile_models.iter_mut().find(|s| s.0.is_none() && s.1 == model) {
+            spare.0 = Some(id);
+            continue;
+        }
+        let file = library.load(&server, model_file(model));
+        if let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) {
+            av.missile_models.push((Some(id), model, e));
+        }
+    }
+    for &(id, _, e) in &av.missile_models {
+        let Ok((mut pos, mut tf, state, mut vis)) = q.get_mut(e) else { continue };
+        let Some(m) = id.and_then(|id| modelled.iter().find(|m| m.0 == id)).map(|m| &missiles[m.2])
+        else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        pos.0 = aaa_point(std::array::from_fn(|a| m.pos[a] - m.vel[a] * back));
+        // The model's nose is its -z; a missile going straight up has no heading to keep.
+        let dir =
+            Vec3::new(m.vel[0] as f32, m.vel[2] as f32, -m.vel[1] as f32).normalize_or(Vec3::Y);
+        let up = if dir.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
+        tf.rotation = Transform::IDENTITY.looking_to(dir, up).rotation;
+        vis.set_if_neq(Visibility::Inherited);
+        if let Some(mut s) = state {
+            let burning = m.flight.is_none_or(|f| f.motor_visible()) as i16;
+            if s.0[14] != burning {
+                s.0[14] = burning;
+            }
+        }
+    }
+}
+
+/// The model an AI missile of type `spec` is drawn with besides its motor's glow: the missile
+/// table's model when it is one of the stores' or the missiles' own (the Chaparral's MIM-72,
+/// the ships' Standard missiles); none for the rest, which share the classic missile shapes
+/// and stay a glow.
+pub(crate) fn ai_missile_model(data: &stealth_sim::SimData, spec: i32) -> Option<i32> {
+    let model = data.missile(spec).model as i32;
+    (model >= 50).then_some(model)
 }
 
 /// A camera-facing dot of constant screen size (a parent carrying the position).

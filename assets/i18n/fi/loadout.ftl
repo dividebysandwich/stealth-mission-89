@@ -292,5 +292,8 @@ weapon-role-39 = Ilma-ilma, puoliaktiivinen tutkahakeutuva, keskipitkä kantama
 employment-39 =
     Kantama: 1-31 km, kauempana vastakkain
     Pidä tutkan yksittäismaalin seuranta osumaan asti
+# AIM-174B
+weapon-role-40 = Ilma-ilma, tutkaohjattu, pitkä kantama
+employment-40 = Kantama: 3-112 km, kauempana vastakkain
 loadout-wingmen = SIIPIMIEHET
     .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt

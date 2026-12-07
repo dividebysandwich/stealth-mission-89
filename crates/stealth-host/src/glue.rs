@@ -56,7 +56,8 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
 
 /// The simulation's vehicles of a side's convoy `id` (`garrison`: the side's tank and infantry
 /// fighting vehicle in the era, `Sim::garrison_kinds`): every other enemy column is covered by
-/// a ZSU-57-2 instead of a Shilka.
+/// a ZSU-57-2 instead of a Shilka, every other friendly one by a Chaparral instead of its gun
+/// (in the years it served: the simulation's `Fielder` gives the gun back in the others).
 pub fn convoy_kinds(
     id: u32,
     side: Side,
@@ -70,6 +71,7 @@ pub fn convoy_kinds(
         .map(|u| match u {
             ConvoyUnit::Tank => tank,
             ConvoyUnit::Carrier => ifv,
+            ConvoyUnit::Escort if blue && id % 2 == 1 => GroundKind::Chaparral,
             ConvoyUnit::Escort if blue => GroundKind::Gepard,
             ConvoyUnit::Escort if id % 2 == 1 => GroundKind::Zsu572,
             ConvoyUnit::Escort => GroundKind::Zsu,
@@ -676,6 +678,7 @@ pub fn defence_kind(kind: stealth_sim::aaa::GroundKind) -> Option<stealth_campai
         GroundKind::PatriotRadar | GroundKind::HawkRadar => Some(DefenceKind::Patriot),
         GroundKind::DroneCenter => Some(DefenceKind::Drones),
         GroundKind::NasamsRadar => Some(DefenceKind::Nasams),
+        GroundKind::Chaparral => Some(DefenceKind::Chaparral),
         _ => None,
     }
 }
@@ -692,6 +695,7 @@ pub fn station_unit(kind: stealth_campaign::DefenceKind) -> stealth_sim::aaa::Gr
         DefenceKind::Fp7Site => GroundKind::Fp7Launcher,
         DefenceKind::FlamingoSite => GroundKind::FlamingoLauncher,
         DefenceKind::IskanderSite => GroundKind::IskanderTel,
+        DefenceKind::Chaparral => GroundKind::Chaparral,
     }
 }
 
@@ -709,6 +713,7 @@ pub fn place_site(
         DefenceKind::Patriot => sim.place_patriot(x, y),
         DefenceKind::Drones => sim.place_drone_center(x, y),
         DefenceKind::Nasams => sim.place_nasams(x, y),
+        DefenceKind::Chaparral => sim.place_chaparral(x, y),
         // (The enemy's Iskander site: its TEL parked there.)
         DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite => {
             let blue = kind.side() == stealth_campaign::Side::Blue;
@@ -729,6 +734,7 @@ pub fn sim_missile(
         C::Kh101 => S::Kh101,
         C::Fp7 => S::Fp7,
         C::Flamingo => S::Flamingo,
+        C::Tomahawk => S::Tomahawk,
     }
 }
 
@@ -741,6 +747,7 @@ pub fn launcher_kind(
     match m {
         C::Iskander | C::Kh101 => K::IskanderTel,
         C::Fp7 => K::Fp7Launcher,
-        C::Flamingo => K::FlamingoLauncher,
+        // (A Tomahawk leaves a ship's cells: no launcher of its own.)
+        C::Flamingo | C::Tomahawk => K::FlamingoLauncher,
     }
 }

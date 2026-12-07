@@ -26,6 +26,7 @@ ds-banner = 在地图上点击放置 { $kind } 阵地
 ds-not-open-ground = 不在开阔地面上
 ds-new-gepard = 新 Gepard 阵地 - 点击指定
 ds-new-m163 = 新 M163 阵地 - 点击指定
+ds-new-chaparral = 新 Chaparral 阵地 - 点击指定
 ds-new-patriot = 新 Patriot 阵地 - 点击指定
 ds-new-hawk = 新 Hawk 阵地 - 点击指定
 ds-new-nasams = 新 NASAMS 阵地 - 点击指定

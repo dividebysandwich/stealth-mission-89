@@ -15,7 +15,7 @@ use stealth_i18n::{t, t_lines};
 
 /// The weapons (index = weapon type): name (the real one, in every language), the message of
 /// what it is for.
-pub const WEAPONS: [(&str, &str); 40] = [
+pub const WEAPONS: [(&str, &str); 41] = [
     ("AIM-9M Sidewinder", "weapon-role-0"),
     ("AIM-120A AMRAAM", "weapon-role-1"),
     ("AGM-88A HARM", "weapon-role-2"),
@@ -56,6 +56,7 @@ pub const WEAPONS: [(&str, &str); 40] = [
     ("AGM-122 Sidearm", "weapon-role-37"),
     ("AIM-54C Phoenix", "weapon-role-38"),
     ("AIM-7M Sparrow", "weapon-role-39"),
+    ("AIM-174B", "weapon-role-40"),
 ];
 /// How each weapon is used (index = weapon type; message ids, "" for nothing to say), shown
 /// under its role; ranges in the HUD's km.
@@ -68,7 +69,7 @@ pub const WEAPONS: [(&str, &str); 40] = [
 /// The window's size, frame included.
 const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
 
-const EMPLOYMENT: [&str; 40] = [
+const EMPLOYMENT: [&str; 41] = [
     "employment-0",
     "employment-1",
     "employment-2",
@@ -109,6 +110,7 @@ const EMPLOYMENT: [&str; 40] = [
     "employment-37",
     "employment-38",
     "employment-39",
+    "employment-40",
 ];
 const GUIDED_CLUSTER: &str = "employment-guided-cluster";
 const MEDIUM_RETARDED: &str = "employment-medium-retarded";
@@ -125,18 +127,18 @@ fn employment(w: usize) -> &'static [&'static str] {
 }
 
 /// Weapon types kept out of the real F-117A's bays (the Retro F-117 carries them).
-pub(crate) const AIR_TO_AIR: [u8; 5] = [0, 1, STINGER, PHOENIX, SPARROW];
+pub(crate) const AIR_TO_AIR: [u8; 6] = [0, 1, STINGER, PHOENIX, SPARROW, AIM174];
 /// Rounds of each weapon a bay holds.
-const BAY_QTY: [u8; 40] = [
+const BAY_QTY: [u8; 41] = [
     4, 3, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 4, 6, 1, 2, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 2, 1, 1, 4, 2, 1, 2,
+    7, 2, 1, 1, 4, 2, 1, 2, 1,
 ];
 /// Rounds on a pylon (with a triple ejector rack for the 500 lb bombs, a four-rail launcher for
 /// the Hellfires, a twin launcher for the Stingers, a 7-tube pod of 70 mm rockets, a 4-tube pod
 /// of Zunis; the 1,000 and 2,000 lb bombs one to a pylon).
-const PYLON_QTY: [u8; 40] = [
+const PYLON_QTY: [u8; 41] = [
     1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 1, 2, 1, 1, 1, 1, 1, 4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 1, 1, 1, 4, 1, 1, 1,
+    7, 1, 1, 1, 4, 1, 1, 1, 1,
 ];
 /// The Hellfire's, the Stinger's, the machine gun pod's and the CBU-105's weapon types.
 pub const HELLFIRE: u8 = 20;
@@ -174,6 +176,8 @@ pub const SIDEARM: u8 = 37;
 /// `SPARROW_WEAPON`): radar guided, one to a station.
 pub const PHOENIX: u8 = 38;
 pub const SPARROW: u8 = 39;
+/// The F/A-18E's AIM-174B (`stealth_sim::AIM174_WEAPON`): very long range, one to a pylon.
+pub const AIM174: u8 = 40;
 
 /// A rocket pod: hung as one pod, its rounds the rockets in it.
 #[cfg(test)]
@@ -1283,9 +1287,9 @@ static F35C_STATIONS: [Hardpoint; 8] = [
 /// lighter stores and the air-to-air missiles; AMRAAMs on the nacelle stations, the camera pod,
 /// a tank or the cargo on the centreline; Sidewinders on the wingtips.
 const FA18E_OUTER: [u8; 16] = [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, CBU105, MALD];
-const FA18E_WING: [u8; 23] = [
+const FA18E_WING: [u8; 24] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, CBU105, SLAMER, JSOW, MALD, MK83,
-    MK84,
+    MK84, AIM174,
 ];
 const FA18E_NACELLE: [u8; 1] = [1];
 /// The middle wing pylons' Fireyes and fuel-air bombs one to a pylon: a rack of them reaches
@@ -3477,7 +3481,8 @@ mod tests {
     #[test]
     fn missile_ranges_match_the_lock_ranges() {
         let sim = stealth_host::theater::sim_tables().expect("sim tables");
-        for w in [0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW].map(|w| w as usize)
+        for w in [0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW, AIM174]
+            .map(|w| w as usize)
         {
             let lock = sim.missile(sim.weapons[w].spec as i32).lock_range as f64;
             // 7/8 of it against the ground, less a little for the height.

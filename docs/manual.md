@@ -2641,6 +2641,7 @@ farther head-on.
 |---|---|---|---|---|
 | AIM-9M Sidewinder | Aircraft (IR) | 1-12 km | Any | F-117A*, F-16C, Tornado, A-10C, AV-8B, AH-1Z (wingtips) |
 | AIM-120A AMRAAM | Aircraft (radar) | 1-38 km | Any | F-117A*, F-16C, Tornado (wing rails) |
+| AIM-174B (from 2024) | Aircraft (radar, fire and forget) | 3-112 km | Any; it lofts against a distant target | F/A-18E (wing pylons 3, 4, 8, 9, one each) |
 | FIM-92 Stinger | Aircraft (IR) | 1-6 km | Any | RAH-66 (6 per bay door), OH-58D (2 per pylon) |
 | AGM-88A HARM | Radars | 9-50 km | 5,000-20,000 ft | F-117A, F-16C, Tornado |
 | AGM-122 Sidearm | Radars | 1-10 km | Any; pops up below 1,000 ft | AH-1Z, AH-64D (wingtips), RAH-66 (1 per bay door), AV-8B (rails, outer pylons) |
@@ -3300,7 +3301,8 @@ hands). Every SAM site and radar belongs to the nearest place of its side.
 **What defends a place.** An enemy place has its SAM sites and radars, anti-aircraft guns and MANPADS
 teams (chapter 13.3), and a **garrison** of armour: two tanks and an IFV, three tanks and an IFV at an
 airfield, standing between 400 m and 1.25 km from it. Your own places have a garrison too, and their own
-point defence: two Gepards and two Stinger teams at each airfield, a Stinger team in each city.
+point defence: two Gepards and two Stinger teams at each airfield (and an M48 Chaparral in the
+years it served, 1969 to 1998: the Vietnam era and the Cold War theaters), a Stinger team in each city.
 
 The **front** is the up to three enemy places nearest your own, within 150 km (else the nearest one).
 The board offers the front places' missions, each with its **threat**: three for each live SAM site,
@@ -3478,6 +3480,7 @@ the enemy's places by land, and each place is defended by a garrison of its own.
 | <img src="images/units/gnd_leopard2.png" width="200"> | **Leopard 2** main battle tank | Friendly | 120 mm gun, out to 3 km, a round every 6 s |
 | <img src="images/units/gnd_bradley.png" width="200"> | **M2 Bradley** infantry fighting vehicle | Friendly | 25 mm autocannon, out to 2 km, bursts of 3-5 rounds; carries the infantry |
 | <img src="images/units/gnd_gepard.png" width="200"> | **Gepard** anti-aircraft tank | Friendly | Twin 35 mm guns against aircraft, and against vehicles out to 1.5 km |
+| | **M48 Chaparral** missile carrier (1969-1998) | Friendly | Four MIM-72 infrared missiles on a launch station that turns and elevates onto the target before it fires, out to 6 km and 3,000 m up; every other friendly column has one in place of its gun |
 | <img src="images/units/gnd_t90.png" width="200"> | **T-90** main battle tank | Enemy | 125 mm gun, out to 3 km, a round every 7.5 s |
 | <img src="images/units/gnd_bmp2.png" width="200"> | **BMP-2** infantry fighting vehicle | Enemy | 30 mm autocannon, out to 2 km, bursts of 3-5 rounds; carries the infantry |
 | <img src="images/units/gnd_shilka.png" width="200"> | **ZSU-23-4 Shilka** anti-aircraft tank | Enemy | Quad 23 mm guns against aircraft, and against vehicles out to 1.5 km |
@@ -3665,6 +3668,7 @@ radar. It has guarded Washington, D.C. since 2005 and has defended Ukraine since
 | Site | Cargo loads | Armament |
 |---|---|---|
 | **Gepard** | 1 | Twin 35 mm guns firing airburst rounds, out to 8 km. 640 rounds ready, 640 in stock. |
+| **Chaparral** (1969-1998 only) | 1 | An M730 carrier with four MIM-72 infrared missiles on its rails, out to 6 km. 8 missiles in stock. It fights by itself (no console): its launch station turns and elevates onto the target, the seeker locks, and the missiles leave one by one, six seconds apart; empty, its crew reloads it in four minutes. |
 | **NASAMS** | 2 | A Sentinel radar with three launchers of six AIM-120s each, out to 40 km. 12 missiles in stock. |
 | **Patriot** | 3 | A radar with launchers of four missiles each, out to 120 km. 8 missiles in stock. |
 | **Drones** | 1 | 4 Stork, 8 FP-2, 6 interceptor and 4 X-12 drones (10.4). |
@@ -4000,8 +4004,36 @@ cargo loads, as an air defence site; the AI's helicopters fly them if no player 
 site sets up for 15 minutes and fires at the nearest enemy SAM site in reach (an airfield when there
 is none): two FP-7 ballistic missiles (200 km) or one Flamingo cruise missile, which leaves its ramp
 on a rocket booster in a column of smoke, drops it after ten seconds and cruises on its turbofan.
-The enemy's long range SAMs can shoot them down. A site rests 40 minutes between salvos and draws
+The enemy's SAMs made for such targets can shoot them down: the S-300 family (SA-10, SA-12, SA-21),
+the Buk (SA-11, SA-17) and the point defences (SA-15, SA-22); the older systems (SA-2, SA-3, SA-5,
+SA-6, SA-8, SA-13) cannot engage a cruise missile low over the ground, and leave it to the guns,
+the MANPADS teams and the fighters. A site rests 40 minutes between salvos and draws
 its missiles from its supply base's stock (LOGISTICS tab).
+
+## 10.3b Tomahawk strikes
+
+Where a carrier group sails with you (every theater with a friendly carrier, from 1983 on: not in
+the Vietnam era), its escorts carry **BGM-109 Tomahawk** cruise missiles, and any player can order
+them at a target of his choice, for materiel.
+
+On the **MISSIONS** pane press **TOMAHAWK STRIKE**. The map rings what the missiles may be aimed
+at: the enemy SAM sites you know of, his airfields, ships, strategic facilities, forward batteries
+and launch sites, anywhere in the theater. Click one, set the number of missiles (1 to 4, 10
+materiel each) and press **ORDER**. The ships take five minutes to programme the missiles; then
+they rise one by one from the destroyers' launch cells on their boosters, tip over, drop the
+booster, spread their wings and fly to the target low over the ground at some 880 km/h (around a
+dogleg on a long flight). On the Ops screen of the player who ordered them the unit view opens at the
+launch: the destroyer, the first missile leaving it, then the missile all the way to its target
+(close the window any time). The log gives the launch with the time to impact, and the result: how
+many hit and how many were shot down. An order whose target is destroyed before the launch is
+called off and its materiel returned. The ships take the next order 20 minutes after the last.
+
+The first missile is aimed at the target itself and destroys it; the others come down round it,
+on what stands there (the guns of a battery, a site's launchers). What can stop them is what
+stops the Flamingo (10.3a): the enemy's modern SAMs (SA-10, SA-11, SA-12, SA-15, SA-17, SA-21,
+SA-22) within about 8 km of the missile's path, his guns and MANPADS teams, and his fighters. In
+the Cold War theaters few sites have such systems; against a target ringed by SA-15s or S-300s
+send more than one, or send the SEAD first.
 
 ## 10.4 The drone command center
 
@@ -4937,7 +4969,16 @@ datalink shows it only where a friendly radar burns through its noise.
 
 ## 15.5 The fleet's defence
 
-The carriers and their escorts defend themselves with Phalanx mounts: two on each carrier, on
+From 1991 on (the Cold War theaters and today; not the Vietnam era) the destroyers that escort a
+carrier are **Arleigh Burke** class ships. In a campaign they defend the group with their
+**Standard missiles**, out of the vertical launch cells fore and aft: the SM-2MR, out to 35 km,
+and from 2013 the **SM-6** on its booster, out to 50 km. They go for the sea-skimming missiles on
+their way at the ships first (from 20 km out), then for the enemy's aircraft and cruise missiles
+in reach (the SM-6 for his ballistic missiles too). A ship has twelve ready, fires one every eight
+seconds and makes another ready every ten minutes. The same ships fire the Tomahawks you order
+(10.3b).
+
+The carriers and their escorts defend themselves with Phalanx mounts too: two on each carrier, on
 sponsons just under the flight deck, one on each escort. A mount fights the nearest threat in
 its reach with bursts of its 20 mm gun (you hear the tearing buzz, you see the tracers) and may
 knock it down. It is the last line, not the only one: some always get through.

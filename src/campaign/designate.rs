@@ -18,10 +18,16 @@ use crate::scenery::Scenery;
 const GROUND_ROOM: f64 = 60.0;
 
 /// The kinds of new site, in the buttons' order.
-const KINDS: [DefenceKind; 4] =
-    [DefenceKind::Gepard, DefenceKind::Nasams, DefenceKind::Patriot, DefenceKind::Drones];
+const KINDS: [DefenceKind; 5] = [
+    DefenceKind::Gepard,
+    DefenceKind::Chaparral,
+    DefenceKind::Nasams,
+    DefenceKind::Patriot,
+    DefenceKind::Drones,
+];
 
-/// The GEPARD / NASAMS / PATRIOT / DRONES new site buttons (the one active again: cancel).
+/// The GEPARD / CHAPARRAL / NASAMS / PATRIOT / DRONES new site buttons, those the era fields
+/// (the one active again: cancel).
 pub(super) fn buttons(ui: &mut egui::Ui, c: &mut ActiveCampaign) {
     section(ui, t!("ds-new-site"));
     // Framed buttons sharing the column's width, the one being designated lit: all in a row,
@@ -85,6 +91,7 @@ pub(super) fn kind_label(kind: DefenceKind, stand_in: bool) -> &'static str {
         DefenceKind::Fp7Site => "FP-7",
         DefenceKind::FlamingoSite => "FLAMINGO",
         DefenceKind::IskanderSite => "ISKANDER",
+        DefenceKind::Chaparral => "CHAPARRAL",
     }
 }
 
@@ -235,6 +242,7 @@ pub(super) fn pointer(
             DefenceKind::Patriot => "ds-new-patriot",
             DefenceKind::Drones => "ds-new-drones",
             DefenceKind::Nasams => "ds-new-nasams",
+            DefenceKind::Chaparral => "ds-new-chaparral",
             // (Launch sites are not designated by the players.)
             DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite => {
                 "ds-new-nasams"
@@ -289,6 +297,7 @@ pub(super) fn test_aid(c: &mut ActiveCampaign, sim: &Sim, scenery: Option<&Scene
         "patriot" | "hawk" => DefenceKind::Patriot,
         "drones" => DefenceKind::Drones,
         "nasams" => DefenceKind::Nasams,
+        "chaparral" => DefenceKind::Chaparral,
         _ => DefenceKind::Gepard,
     };
     let st = c.state();

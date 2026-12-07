@@ -35,6 +35,8 @@ const AIR_SEARCH: i32 = 0x12C0;
 /// The Phoenix's: the AWG-9 tracks far beyond, and the Phoenix reaches some 150 km (map units,
 /// about 176 km).
 const PHOENIX_SEARCH: i32 = 0x2C00;
+/// And the AIM-174B's (240 km).
+const AIM174_SEARCH: i32 = 0x3C00;
 /// Map units an aircraft target draws away from a missile's closest approach before the
 /// missile counts as beaten (more than the rounding of the positions).
 const DRAWING_AWAY: i32 = 4;
@@ -216,7 +218,11 @@ impl Sim {
             let d = (r / NEAR_MISS_SPREAD).max(NEAR_MISS_MIN);
             hits(r, v) || (hits(r - d, v) && hits(r + d, v))
         };
-        let search = if spec == PHOENIX_SPEC { PHOENIX_SEARCH } else { AIR_SEARCH };
+        let search = match spec {
+            PHOENIX_SPEC => PHOENIX_SEARCH,
+            AIM174_SPEC => AIM174_SEARCH,
+            _ => AIR_SEARCH,
+        };
         let zone = find_zone(search, 1, |r| at(r, tg.v));
         // Turning tail: away from the launch at its speed.
         let vh = tg.v[0].hypot(tg.v[1]);

@@ -292,5 +292,8 @@ weapon-role-39 = Ajru-ajru, homing bir-radar semi-attiv, firxa medja
 employment-39 =
     Firxa: 1-31 km, aktar bogħod head-on
     Żomm it-traċċar ta' mira waħda tar-radar sakemm jolqot
+# AIM-174B
+weapon-role-40 = Ajru-ajru, iggwidat bir-radar, firxa twila
+employment-40 = Firxa: 3-112 km, aktar bogħod head-on
 loadout-wingmen = WINGMEN
     .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet

@@ -509,7 +509,7 @@ impl Sim {
         let from = [at[0] + fwd[0] * ahead, at[1] + fwd[1] * ahead, at[2]];
         let dir = [-fwd[0], -fwd[1], 0.0];
         let m = self.ai_missile(AIM120, from, dir, i, false);
-        self.campaign.as_mut().expect("campaign").missiles.push(m);
+        self.campaign.as_mut().expect("campaign").launch(m);
     }
 
     /// Flight unit `i` is defending against a missile it has seen coming (cranking, beaming,

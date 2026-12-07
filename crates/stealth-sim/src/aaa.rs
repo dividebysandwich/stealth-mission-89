@@ -123,6 +123,17 @@ pub const NASAMS: i32 = 51;
 /// The I-Hawk battery's MIM-23B (the eras before the Patriot); not the enemy's Hawk sites'
 /// missile, which keeps the classic flight.
 pub const HAWK: i32 = 68;
+/// The Chaparral's MIM-72 (missile table index), its slant range and highest target (m).
+pub const MIM72: i32 = 69;
+const CHAPARRAL_REACH: f64 = 6000.0;
+const CHAPARRAL_CEILING: f64 = 3000.0;
+/// The Chaparral's launch station (tools/models/air_defence.py `chaparral`, m: x right, y
+/// forward, z up): its ring's centre from the vehicle's origin, the rails' trunnions from the
+/// ring's centre, and each missile on its rail from the trunnions (rails level), in firing order.
+pub const CHAPARRAL_TURRET: [f64; 3] = [0.0, -0.812, 1.584];
+pub const CHAPARRAL_TRUNNION: [f64; 3] = [0.0, -0.067, 1.053];
+pub const CHAPARRAL_MISSILES: [[f64; 3]; 4] =
+    [[-1.09, 0.35, 0.33], [1.09, 0.35, 0.33], [-1.09, 0.35, -0.33], [1.09, 0.35, -0.33]];
 /// The KS-19's slant range and highest target (m).
 const KS19_REACH: f64 = 12_500.0;
 const KS19_CEILING: f64 = 9_000.0;
@@ -229,6 +240,11 @@ pub enum GroundKind {
     /// It tracks for the guns around it, which fire on its track by day or night and through
     /// cloud; without it they lay by eye, far less accurately. No gun of its own.
     FireCan,
+    /// M48 Chaparral: four MIM-72 infrared missiles on a launch station that turns and
+    /// elevates, on an M730 tracked carrier. The friendly short range missile of the Vietnam
+    /// era and the Cold War (1969 to 1998): it turns its rails onto the target before it fires
+    /// (`campaign_sam_vehicles`).
+    Chaparral,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -374,6 +390,7 @@ impl GroundKind {
             GroundKind::M48 => "M48 Patton",
             GroundKind::M113 => "M113",
             GroundKind::FireCan => "SON-9 Fire Can",
+            GroundKind::Chaparral => "M48 Chaparral",
         }
     }
 
@@ -489,9 +506,15 @@ impl GroundKind {
         self.tank() || self.carrier()
     }
 
-    /// Goes with a convoy: armour and the tracked air defence guns.
+    /// Goes with a convoy: armour, the tracked air defence guns and missile vehicles.
     pub fn mobile(self) -> bool {
-        self.armour() || self.supply() || self.tracked_gun()
+        self.armour() || self.supply() || self.tracked_gun() || self.sam_vehicle()
+    }
+
+    /// A tracked air defence missile vehicle (the Chaparral): its launch station turns and
+    /// elevates onto the target, and it fires once it points at it.
+    pub fn sam_vehicle(self) -> bool {
+        self == GroundKind::Chaparral
     }
 
     /// A tracked air defence gun (an anti-aircraft tank).
@@ -525,6 +548,7 @@ impl GroundKind {
             GroundKind::Technical => (840.0, 600.0, 500.0),
             GroundKind::Ks19 => (1000.0, KS19_REACH, KS19_CEILING),
             GroundKind::M163 => (1030.0, 2000.0, 1500.0),
+            GroundKind::Chaparral => (0.0, CHAPARRAL_REACH, CHAPARRAL_CEILING),
             _ => (0.0, 0.0, 0.0),
         }
     }
@@ -1309,7 +1333,8 @@ impl Sim {
                 | GroundKind::T72
                 | GroundKind::M48
                 | GroundKind::M113
-                | GroundKind::FireCan => {}
+                | GroundKind::FireCan
+                | GroundKind::Chaparral => {}
             }
         }
         self.units = units;

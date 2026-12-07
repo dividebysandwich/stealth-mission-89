@@ -61,6 +61,21 @@ const CARRIER_MOUNTS: [(f64, f64, f64); 3] =
     [(-22.5, 89.4, 14.64), (22.9, 89.3, 14.64), (-15.5, -147.0, 9.44)];
 /// The mount on an escort (ft).
 const ESCORT_MOUNT_ALT: f64 = 30.0;
+/// An Arleigh Burke class escort (the destroyers of a carrier's group from 1991 on, drawn with
+/// tools/models/ships.py's model; m from amidships: to starboard, forward, up from the
+/// waterline): the middles of its fore and aft vertical launch cells, where its missiles rise
+/// from.
+pub const BURKE_VLS: [(f64, f64, f64); 2] = [(0.0, 39.45, 8.65), (0.0, -43.69, 7.21)];
+/// The Burkes' Standard missiles (missile table indices): the SM-2MR, and from 2013 the SM-6.
+pub const SM2: i32 = 70;
+pub const SM6: i32 = 71;
+/// The SM-6 is in service.
+pub const SM6_YEARS: stealth_formats::Years = stealth_formats::Years::since(2013);
+
+/// A ship's own missile (the Burkes' Standard missiles).
+pub fn fleet_missile(spec: i32) -> bool {
+    spec == SM2 || spec == SM6
+}
 
 /// The fleet's blasts go off this high (viewZ): above where a blast hurts the ground units round
 /// it (`aaa_damage`), so a boat blowing up does not take its neighbours with it.
@@ -87,6 +102,19 @@ pub enum Threat {
     Missile(u8),
     /// An attack boat (`Sim::units` index).
     Boat(u16),
+}
+
+/// An escort of a carrier's group among the theater's tile objects ([`Sim::burkes`]): its
+/// level 2 cell and its place in the cell's list, where it lies in map units and in metres
+/// (east, north).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Escort {
+    pub col: i32,
+    pub row: i32,
+    pub index: u16,
+    pub x: i32,
+    pub y: i32,
+    pub at: [f64; 2],
 }
 
 /// A Phalanx mount: on its ship (world object), where it stands (m east, north, up), where
@@ -134,7 +162,27 @@ pub struct Naval {
     /// The campaign sorties' raids (the host's).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub raids: Vec<Raid>,
+    /// The Arleigh Burke escorts' Standard missiles (a campaign's, the host's).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sams: Vec<ShipSam>,
 }
+
+/// An Arleigh Burke's Standard missiles: the ship (its level 2 cell and place in the cell's
+/// list, as [`Escort`]), the missiles ready in its cells, the seconds until it may fire the
+/// next and the seconds since one was last made ready again.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ShipSam {
+    pub ship: (i32, i32, u16),
+    pub rounds: i32,
+    pub cooldown: i32,
+    pub restock: i32,
+}
+
+/// A Burke's Standard missiles ready, the seconds between two of them, and the seconds it takes
+/// to make one more ready (another cell assigned) up to those.
+pub const SHIP_SAM_ROUNDS: i32 = 12;
+pub const SHIP_SAM_INTERVAL: i32 = 8;
+pub const SHIP_SAM_RESTOCK: i32 = 600;
 
 impl Naval {
     pub fn is_empty(&self) -> bool {
@@ -185,6 +233,89 @@ impl Sim {
             }
         }
         out
+    }
+
+    /// The fleet's Arleigh Burke class destroyers: the theater's destroyers (tile objects of its
+    /// destroyer model, scenery to the rest of the simulation) that escort a carrier, not
+    /// sunk, in a period that has the class. The enemy's destroyers (armed: world objects with
+    /// a radar) are none. The client draws the same ships as Burkes (`ship_models.rs`).
+    pub fn burkes(&self) -> Vec<Escort> {
+        let code = stealth_formats::ALL_THEATERS.get(self.theater).copied().unwrap_or("");
+        let Some((shape, _)) = stealth_formats::destroyer_shape(code) else { return Vec::new() };
+        let Some(tiles) = self.tiles.as_ref() else { return Vec::new() };
+        if !self.period().allows(stealth_formats::BURKE_YEARS) {
+            return Vec::new();
+        }
+        let carriers: Vec<(i32, i32)> = self
+            .objects
+            .iter()
+            .filter(|g| g.flags & oflags::CARRIER != 0 && g.flags & oflags::DESTROYED == 0)
+            .map(|g| (g.x, g.y))
+            .collect();
+        if carriers.is_empty() {
+            return Vec::new();
+        }
+        let armed: Vec<(i32, i32)> =
+            self.objects.iter().filter(|g| g.unit_type != 0).map(|g| (g.x, g.y)).collect();
+        // The ships are on level 2: 4 world units to its unit.
+        let (level, wu) = (2usize, M_PER_MAP / 32.0);
+        let dim = stealth_formats::terrain::GRID_DIM[level];
+        let mut out = Vec::new();
+        for row in 0..dim {
+            for col in 0..dim {
+                let cell = tiles.cell(level, col, row);
+                for (index, &(ox, oy, sh)) in tiles.objects_of(level, cell).iter().enumerate() {
+                    let sunk = self.tile_damage.iter().any(|t| {
+                        t.level as usize == level
+                            && t.index as usize == index
+                            && t.col == col
+                            && t.row == row
+                    });
+                    if sh & 0x7F != shape || sunk {
+                        continue;
+                    }
+                    let (east, north) =
+                        ((col * 4096 + 2048 + ox as i32) * 4, (row * 4096 + 2048 + oy as i32) * 4);
+                    let (x, y) = (east >> 5, 0x8000 - (north >> 5));
+                    let near = |c: &(i32, i32)| {
+                        (x - c.0).abs() < ESCORT_REACH && (y - c.1).abs() < ESCORT_REACH
+                    };
+                    if carriers.iter().any(near) && !armed.contains(&(x, y)) {
+                        out.push(Escort {
+                            col,
+                            row,
+                            index: index as u16,
+                            x,
+                            y,
+                            at: [east as f64 * wu, north as f64 * wu],
+                        });
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The Standard missile the Burkes fire in this period: the SM-6 once it is in service,
+    /// the SM-2MR before.
+    pub fn fleet_sam(&self) -> i32 {
+        if self.period().allows(SM6_YEARS) { SM6 } else { SM2 }
+    }
+
+    /// A ship's missile brought the sea-skimmer in enemy missile slot `slot` down.
+    pub(crate) fn sea_missile_down(&mut self, slot: usize, p: [f64; 3]) {
+        let (x, y) = ((p[0] / M_PER_MAP) as i32, (0x8000 as f64 - p[1] / M_PER_MAP) as i32);
+        let alt = (crate::math::view_z_f(p[2] / FT_M) as i32).max(SEA_BLAST_ALT);
+        self.proj[slot].ttl = 0;
+        self.emit(SimEvent::Explosion { x, y, alt, kind: 0x10 });
+    }
+
+    /// Where a missile rises from Burke `ship`: the middle of its fore (`cell` even) or aft
+    /// launch cells (m east, north, up); the theater's ships point north or south (`ns`).
+    pub fn vls_point(&self, ship: &Escort, cell: usize) -> [f64; 3] {
+        let s = if self.ns < 0 { -1.0 } else { 1.0 };
+        let p = BURKE_VLS[cell % 2];
+        [ship.at[0] + p.0 * s, ship.at[1] + p.1 * s, p.2]
     }
 
     /// Places the fleet's mounts (once, at the start or on the first threat): three on each
@@ -380,7 +511,7 @@ impl Sim {
     }
 
     /// Where a threat is now (m east, north, up) and its velocity (m/s), if it is still there.
-    fn threat_at(&self, t: Threat) -> Option<([f64; 3], [f64; 3])> {
+    pub(crate) fn threat_at(&self, t: Threat) -> Option<([f64; 3], [f64; 3])> {
         match t {
             Threat::Missile(k) => {
                 let m = self.proj.get(k as usize).filter(|m| m.ttl != 0 && m.sea.is_some())?;
@@ -410,7 +541,7 @@ impl Sim {
     }
 
     /// Every threat at sea now.
-    fn threats(&self) -> Vec<Threat> {
+    pub(crate) fn threats(&self) -> Vec<Threat> {
         let mut out: Vec<Threat> = (0..ENEMY_SLOTS)
             .filter(|&k| self.proj[k].ttl != 0 && self.proj[k].sea.is_some())
             .map(|k| Threat::Missile(k as u8))

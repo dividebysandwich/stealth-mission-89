@@ -210,6 +210,10 @@ fn years_of(name: &str) -> Years {
         "Geran-2" => (2021, None),
         "Iskander-M" | "Iskander TEL" => (2006, None),
         "Kh-101" => (2012, None),
+        "BGM-109 Tomahawk" => (1983, None),
+        "RIM-66 SM-2MR" => (1983, None),
+        "RIM-174 SM-6" => (2013, None),
+        "Arleigh Burke" => (1991, None),
         "Leopard 2" => (1979, None),
         "M2 Bradley" => (1981, None),
         "FP-7 launcher" | "Flamingo launcher" => (2025, None),
@@ -231,6 +235,7 @@ fn years_of(name: &str) -> Years {
         "M48 Patton" => (1953, Some(1997)),
         "M113" => (1960, None),
         "M163 VADS" => (1969, Some(2000)),
+        "M48 Chaparral" => (1969, Some(1998)),
         "I-Hawk launcher" | "I-Hawk radar" => (1960, Some(2010)),
         "KS-19" => (1949, None),
         "SON-9 Fire Can" => (1955, None),
@@ -254,21 +259,22 @@ impl Entry {
     fn scale(&self) -> f32 {
         match self.file {
             "aircraft" | "drones" | "aaa" => crate::player::AIRCRAFT_MODEL_SCALE as f32,
-            // (The carriers are built 4 world units to the model unit.)
-            "carrier" => crate::models::tile_model_scale(&self.node, 4.0),
+            // (The carriers and the escorts are built 4 world units to the model unit.)
+            "carrier" | "ships" => crate::models::tile_model_scale(&self.node, 4.0),
             _ => crate::models::tile_model_scale(&self.node, 1.0),
         }
     }
 
     /// The theater whose palette colours it (None: the menu scene's own).
     fn theater(&self) -> Option<&'static str> {
-        (!matches!(self.file, "aircraft" | "drones" | "aaa" | "carrier")).then_some(self.file)
+        (!matches!(self.file, "aircraft" | "drones" | "aaa" | "carrier" | "ships"))
+            .then_some(self.file)
     }
 }
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
 /// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 35] = {
+const FLIGHTS: [(&str, Category, Side, u16); 38] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
@@ -305,13 +311,16 @@ const FLIGHTS: [(&str, Category, Side, u16); 35] = {
         ("Geran-3", D, R, 101),
         ("FP-7", M, B, 89),
         ("FP-5 Flamingo", M, B, 90),
+        ("BGM-109 Tomahawk", M, B, 97),
+        ("RIM-66 SM-2MR", M, B, 98),
+        ("RIM-174 SM-6", M, B, 99),
         ("Iskander-M", M, R, 87),
         ("Kh-101", M, R, 88),
     ]
 };
 
 /// The simulation's ground units (`sim_render::unit_model`), named by the simulation.
-const UNITS: [(GroundKind, Category, Side); 30] = {
+const UNITS: [(GroundKind, Category, Side); 31] = {
     use Category::{AirDefence as D, Ship as S, Vehicle as V};
     use GroundKind as K;
     use Side::{Blue as B, Red as R};
@@ -337,6 +346,7 @@ const UNITS: [(GroundKind, Category, Side); 30] = {
         (K::NasamsLauncher, D, B),
         (K::NasamsRadar, D, B),
         (K::M163, D, B),
+        (K::Chaparral, D, B),
         (K::HawkLauncher, D, B),
         (K::HawkRadar, D, B),
         (K::Zsu, D, R),
@@ -443,6 +453,14 @@ pub(crate) fn catalogue() -> Vec<Entry> {
         file: "carrier",
         node: "carrier_000".into(),
         years: Years::ANY,
+    });
+    list.push(Entry {
+        name: UnitName::Plain("Arleigh Burke"),
+        category: Category::Ship,
+        side: Side::Blue,
+        file: crate::ship_models::FILE,
+        node: "ships_000".into(),
+        years: years_of("Arleigh Burke"),
     });
     list.push(Entry {
         name: UnitName::Id("ref-submarine"),

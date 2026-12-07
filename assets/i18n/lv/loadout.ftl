@@ -292,5 +292,8 @@ weapon-role-39 = Gaiss-gaiss, pusaktīva radara vadība, vidējs rādiuss
 employment-39 =
     Rādiuss: 1-31 km, tālāk pret pretinieku
     Turiet radara viena mērķa sekošanu līdz trāpījumam
+# AIM-174B
+weapon-role-40 = Gaiss-gaiss, radara vadīta, liels rādiuss
+employment-40 = Rādiuss: 3-112 km, tālāk pret pretinieku
 loadout-wingmen = PĀRINIEKI
     .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles

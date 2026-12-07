@@ -30,6 +30,7 @@ ds-banner = Kliknij mapę, aby umieścić stanowisko { $kind }
 ds-not-open-ground = Nie na otwartym terenie
 ds-new-gepard = Nowe stanowisko Gepard - kliknij, by wskazać
 ds-new-m163 = Nowe stanowisko M163 - kliknij, by wskazać
+ds-new-chaparral = Nowe stanowisko Chaparral - kliknij, by wskazać
 ds-new-patriot = Nowe stanowisko Patriot - kliknij, by wskazać
 ds-new-hawk = Nowe stanowisko Hawk - kliknij, by wskazać
 ds-new-nasams = Nowe stanowisko NASAMS - kliknij, by wskazać

@@ -67,6 +67,8 @@ pub enum Munition {
     /// The F-14's AIM-54C Phoenix long-range air-to-air missile (its AIM-7M Sparrow is the
     /// AIM-7's stock).
     Aim54,
+    /// The F/A-18E's AIM-174B very long range air-to-air missile.
+    Aim174,
     /// The drone command centers' drones (made by the side's drone factory): Stork surveillance
     /// drones, FP-2 attack drones, interceptor drones and X-12s.
     Stork,
@@ -77,7 +79,7 @@ pub enum Munition {
     Geran,
 }
 
-const BLUE: [Munition; 30] = [
+const BLUE: [Munition; 31] = [
     Munition::Aim120,
     Munition::Aim7,
     Munition::Harm,
@@ -104,6 +106,7 @@ const BLUE: [Munition; 30] = [
     Munition::Zuni,
     Munition::Sidearm,
     Munition::Aim54,
+    Munition::Aim174,
     Munition::Stork,
     Munition::Fp2,
     Munition::Interceptor,
@@ -179,6 +182,7 @@ impl Munition {
             Zuni => "Zuni",
             Sidearm => "AGM-122 Sidearm",
             Aim54 => "AIM-54C Phoenix",
+            Aim174 => "AIM-174B",
             Stork => "Stork",
             Fp2 => "FP-2",
             Interceptor => "Interceptor",
@@ -231,6 +235,7 @@ impl Munition {
             Zuni => 64.0,
             Sidearm => 16.0,
             Aim54 => 24.0,
+            Aim174 => 12.0,
             // A drone command center's load of each.
             Stork => DRONE_CENTER_STOCK[0] as f64,
             Fp2 => DRONE_CENTER_STOCK[1] as f64,
@@ -274,6 +279,7 @@ impl Munition {
             Zuni => 16.0,
             Sidearm => 8.0,
             Aim54 => 4.0,
+            Aim174 => 2.0,
             Stork => DRONES_PER_HOUR[0],
             Fp2 => DRONES_PER_HOUR[1],
             Interceptor => DRONES_PER_HOUR[2],
@@ -303,6 +309,7 @@ impl Munition {
     pub fn fallback(self) -> Option<Munition> {
         match self {
             Munition::Aim120 => Some(Munition::Aim7),
+            Munition::Aim174 => Some(Munition::Aim120),
             Munition::Harm | Munition::Shrike => Some(Munition::Agm65),
             Munition::As11 => Some(Munition::As10),
             Munition::Harpoon => Some(Munition::Penguin),
@@ -340,6 +347,7 @@ impl Munition {
             37 => Sidearm,
             38 => Aim54,
             39 => Aim7,
+            40 => Aim174,
             _ => return None,
         })
     }

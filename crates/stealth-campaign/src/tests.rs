@@ -3664,6 +3664,7 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
         (36, Munition::Zuni, 64),
         (37, Munition::Sidearm, 16),
         (38, Munition::Aim54, 24),
+        (40, Munition::Aim174, 12),
     ] {
         assert_eq!(Munition::of_weapon(w), Some(m));
         assert!(Munition::of_side(Side::Blue).contains(&m));
@@ -5793,6 +5794,7 @@ fn frags_go_for_every_target_the_board_offers() {
         ended_at: 0.0,
         away: false,
         facility: None,
+        ordered: None,
     });
     let mut site = c.new_site(DefenceKind::IskanderSite, rx - 0x40, ry);
     (site.built, site.seen, site.unit) = (true, true, Some(1));
@@ -5922,4 +5924,103 @@ fn a_cas_frag_goes_for_an_armour_column() {
     c.board_at = f64::MIN;
     c.tick(1.0, &view, &[]);
     assert!(c.frags.is_empty());
+}
+
+/// The players order Tomahawks from a carrier group's escorts at a target of their choice, for
+/// materiel: not without it, not in the Vietnam era or without a carrier, not twice in a row;
+/// the ships fire once they are programmed, an order still waiting survives a save, and one
+/// whose target is gone meanwhile is called off with its materiel back.
+#[test]
+fn tomahawks_are_ordered_for_materiel() {
+    use crate::missile_strikes::{StrikeMissile, StrikeState};
+    let view = WorldView::default();
+    let mut c = campaign("persian_gulf", 1);
+    assert!(c.tomahawks_offered());
+    let cands = c.tomahawk_candidates(&view);
+    let (target, x, y) = cands
+        .iter()
+        .find(|t| matches!(&t.0, FragTarget::Object(k) if c.site(*k).unwrap().kind == SiteKind::Airfield))
+        .cloned()
+        .expect("an enemy airfield to aim at");
+    // Every candidate is the enemy's, and none is a city or a point.
+    assert!(cands.iter().all(|t| !matches!(t.0, FragTarget::Point { .. } | FragTarget::Place(_))));
+    let order = |c: &mut CampaignState, t: &FragTarget, n: u8| {
+        c.apply(P0, Command::OrderTomahawks { target: t.clone(), count: n })
+    };
+    // Not without the materiel, nor more than a salvo, nor at a friendly base or a bare point.
+    c.blue.materiel = 3.0 * tuning::TOMAHAWK_COST - 1.0;
+    assert!(order(&mut c, &target, 3).is_err());
+    c.blue.materiel = 100.0;
+    assert!(order(&mut c, &target, tuning::TOMAHAWK_MAX + 1).is_err());
+    assert!(order(&mut c, &target, 0).is_err());
+    let own = c.bases(Side::Blue)[0];
+    assert!(order(&mut c, &FragTarget::Object(own), 2).is_err());
+    assert!(order(&mut c, &FragTarget::Point { x, y }, 2).is_err());
+    assert_eq!(c.blue.materiel, 100.0);
+    // Ordered: paid for, on the log, the ships preparing.
+    let ev = order(&mut c, &target, 3).unwrap();
+    assert_eq!(c.blue.materiel, 100.0 - 3.0 * tuning::TOMAHAWK_COST);
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(_))));
+    let s = c.missile_strikes.last().unwrap().clone();
+    assert_eq!((s.missile, s.count, s.side), (StrikeMissile::Tomahawk, 3, Side::Blue));
+    assert!(matches!(s.state, StrikeState::Preparing { .. }));
+    // The ships are busy with it for a while.
+    assert!(order(&mut c, &target, 1).is_err());
+    // It survives a save while it waits.
+    let mut loaded: CampaignState =
+        serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    loaded.after_load();
+    assert!(loaded.missile_strikes.last().unwrap().open());
+    // Programmed, the missiles leave: aimed at the airfield's object, the rest round it.
+    let ev = c.tick(tuning::TOMAHAWK_PREPARE + 1.0, &view, &[]);
+    let fire = ev.iter().find_map(|e| match e {
+        CampaignEvent::LauncherFire { missile: StrikeMissile::Tomahawk, aims, tag, .. } => {
+            Some((aims.clone(), *tag))
+        }
+        _ => None,
+    });
+    let (aims, tag) = fire.expect("the ships never fired");
+    assert_eq!(aims.len(), 3);
+    assert_eq!(
+        aims[0],
+        (
+            (x, y),
+            Some(match target {
+                FragTarget::Object(k) => k,
+                _ => 0,
+            })
+        )
+    );
+    assert!(aims[1..].iter().all(|a| a.1.is_none()));
+    // Two hit, one is shot down: the strike is over.
+    let reports = [
+        Report::MissilesAway { tag },
+        Report::MissileImpact { tag: tag + 1, kills: 1 },
+        Report::MissileImpact { tag: tag + 2, kills: 0 },
+        Report::FlightDestroyed { tag: tag + 3, side: Side::Blue, x, y, by: None },
+    ];
+    c.tick(1.0, &view, &reports);
+    let s = c.missile_strikes.iter().find(|s| s.ordered.is_some()).unwrap();
+    assert_eq!((s.hits, s.down, s.state), (2, 1, StrikeState::Ended));
+    // The next order only after the ships' rest.
+    assert!(order(&mut c, &target, 1).is_err());
+    c.tick(tuning::TOMAHAWK_REST, &view, &[]);
+    c.blue.materiel = 100.0;
+    order(&mut c, &target, 2).unwrap();
+    // Its target destroyed before the launch: called off, the materiel back.
+    let FragTarget::Object(k) = target else { unreachable!() };
+    c.sites.iter_mut().find(|s| s.object == k).unwrap().destroyed_at = Some(c.clock);
+    let before = c.blue.materiel;
+    let ev = c.tick(tuning::TOMAHAWK_PREPARE + 1.0, &view, &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::LauncherFire { .. })));
+    assert!(c.blue.materiel >= before + 2.0 * tuning::TOMAHAWK_COST);
+
+    // None in the Vietnam era, and none where no carrier group sails.
+    let t = theater("vietnam");
+    let mut setup = campaign("vietnam", 4).setup.clone();
+    setup.era = stealth_mission::Era::Vietnam;
+    let v = CampaignState::new(setup, &t.world);
+    assert!(!v.tomahawks_offered() && v.tomahawk_refusal(None, 2).is_some());
+    let ce = campaign("central_europe", 3);
+    assert!(!ce.tomahawks_offered() && ce.tomahawk_refusal(None, 2).is_some());
 }

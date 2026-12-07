@@ -26,6 +26,7 @@ ds-banner = Kliknite do mapy na umiestnenie stanovišťa { $kind }
 ds-not-open-ground = Nie je na otvorenom teréne
 ds-new-gepard = Nové stanovište Gepard - kliknite na určenie
 ds-new-m163 = Nové stanovište M163 - kliknite na určenie
+ds-new-chaparral = Nové stanovište Chaparral - kliknite na určenie
 ds-new-patriot = Nové stanovište Patriot - kliknite na určenie
 ds-new-hawk = Nové stanovište Hawk - kliknite na určenie
 ds-new-nasams = Nové stanovište NASAMS - kliknite na určenie

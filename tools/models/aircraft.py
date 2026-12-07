@@ -888,8 +888,24 @@ def twin_nacelle_fighter(L, span, flanker=False, paint=GREY_B):
     return Craft(g, (-tip[0], tip[1], tip[2]), tip, [(-1.95 * k, -6.4 * k, 3.4 * k), (1.95 * k, -6.4 * k, 3.4 * k)], fl)
 
 
+# Contributed model (assets-src/blend/mig29.blend, by JustMob): one mesh, drawn at about a
+# quarter size with the nose towards -y; turned round and scaled to the MiG-29's 17.32 m here
+# (its span then comes out about a tenth wide).
+MIG29_SCALE = 17.32 / 4.259
+
+
 def mig29():
-    return twin_nacelle_fighter(17.3, 11.4)
+    faces = mklib.contributed(os.path.join(ROOT, "assets-src", "blend", "mig29.blend"), ["Cube"])["Cube"]
+    k = MIG29_SCALE
+    # Paints: the two greys of its camouflage, the dark intakes and nozzles, the canopy, black.
+    g = mklib.painted(faces, {227: GREY_B, 225: GREY_L, 234: DARK, 144: CANOPY, 239: BLACK},
+                      lambda p: Vector((-p.x * k, -p.y * k, p.z * k)))
+    fl = Geo()
+    for s in (-1, 1):
+        fl.add(flame(s * 0.23 * k, -1.88 * k, -0.055 * k, 0.1 * k, 3.0))
+    tip = (1.561 * k, -0.994 * k, 0.0)
+    fins = [(s * 0.552 * k, -1.70 * k, 0.806 * k) for s in (-1, 1)]
+    return Craft(g, (-tip[0], tip[1], tip[2]), tip, fins, fl)
 
 
 def su27():
@@ -4311,8 +4327,12 @@ BUILDERS = {
     81: lambda: fa18e(growler=True),
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
-# The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo.
-STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5"}
+# The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo,
+# Tomahawk; and the ships' SM-6 in flight.
+STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5",
+                   # The carrier groups' Tomahawk, and the SM-6 on its booster as their escorts
+                   # fire it (98, the AIM-174B store, is the SM-2MR without one).
+                   97: "tomahawk", 99: "sm6"}
 # Models no part of the game draws.
 UNUSED = [38, 39, 40, 41, 42]
 K = 16.384

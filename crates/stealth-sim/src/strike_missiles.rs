@@ -36,6 +36,8 @@ pub const ISKANDER: i32 = 48;
 pub const KH101: i32 = 49;
 pub const FP7: i32 = 50;
 pub const FLAMINGO: i32 = 51;
+/// The carrier groups' Tomahawk (appended after the aircraft).
+pub const TOMAHAWK: i32 = 61;
 /// The Kh-101's carrier: the Tu-95.
 pub const TU95: i32 = 15;
 
@@ -74,6 +76,12 @@ const SALVO_REACH: i32 = 0x40;
 /// away; a ballistic missile's motor burns over this share of its arc.
 pub const BOOSTER_SECS: f64 = 10.0;
 const BALLISTIC_BURN: f64 = 0.35;
+/// A ship's missiles leave its launch cells this long apart (s), straight up.
+const VLS_GAP: f64 = 1.5;
+const VLS_PITCH: i16 = 0x4000;
+/// A Tomahawk comes down from its launch climb to its cruise height no steeper than this
+/// (the share of its speed).
+const TOMAHAWK_DESCENT: f64 = 0.25;
 /// Radars find a cruise missile only this close (m).
 pub const CRUISE_DETECT_M: f64 = 25_000.0;
 
@@ -85,6 +93,9 @@ pub enum MissileKind {
     Kh101,
     Fp7,
     Flamingo,
+    /// BGM-109 Tomahawk: the carrier groups' cruise missile, out of their escorts' launch
+    /// cells on a campaign's players' order.
+    Tomahawk,
 }
 
 impl MissileKind {
@@ -95,6 +106,7 @@ impl MissileKind {
             MissileKind::Kh101 => KH101,
             MissileKind::Fp7 => FP7,
             MissileKind::Flamingo => FLAMINGO,
+            MissileKind::Tomahawk => TOMAHAWK,
         }
     }
 
@@ -104,6 +116,7 @@ impl MissileKind {
             KH101 => MissileKind::Kh101,
             FP7 => MissileKind::Fp7,
             FLAMINGO => MissileKind::Flamingo,
+            TOMAHAWK => MissileKind::Tomahawk,
             _ => return None,
         })
     }
@@ -115,7 +128,7 @@ impl MissileKind {
 
     /// The side that fires it.
     pub fn blue(self) -> bool {
-        matches!(self, MissileKind::Fp7 | MissileKind::Flamingo)
+        matches!(self, MissileKind::Fp7 | MissileKind::Flamingo | MissileKind::Tomahawk)
     }
 
     /// Its speed (m/s): a ballistic missile's average along its arc.
@@ -125,6 +138,7 @@ impl MissileKind {
             MissileKind::Fp7 => 1200.0,
             MissileKind::Kh101 => 220.0,
             MissileKind::Flamingo => 250.0,
+            MissileKind::Tomahawk => 245.0,
         }
     }
 
@@ -135,6 +149,7 @@ impl MissileKind {
             MissileKind::Fp7 => 200_000.0,
             MissileKind::Kh101 => 1_500_000.0,
             MissileKind::Flamingo => 1_500_000.0,
+            MissileKind::Tomahawk => 1_600_000.0,
         }
     }
 
@@ -145,6 +160,7 @@ impl MissileKind {
             MissileKind::Fp7 => 50.0,
             MissileKind::Kh101 => 40.0,
             MissileKind::Flamingo => 70.0,
+            MissileKind::Tomahawk => 45.0,
         }
     }
 }
@@ -276,6 +292,25 @@ impl Sim {
         tag: u32,
     ) -> usize {
         self.launch_missile_from(kind, from, alt, aim, object, tag, None)
+    }
+
+    /// As [`Sim::launch_strike_missile`], straight up from the ground at `from` as out of a
+    /// ship's launch cell (a test's, without a ship).
+    pub fn launch_strike_missile_up(
+        &mut self,
+        kind: MissileKind,
+        from: (i32, i32),
+        aim: (i32, i32),
+        tag: u32,
+    ) -> usize {
+        let [e, n] = metres(from);
+        let at = (
+            (e / M_PER_WU).round() as i32,
+            ((0x8000 as f64 * M_PER_MAP - n) / M_PER_WU).round() as i32,
+            self.hill_alt(from.0, from.1) + (8.0 / M_PER_WU) as i32,
+        );
+        let heading = crate::math::bearing(aim.0 - from.0, s16(from.1 - aim.1));
+        self.launch_missile_from(kind, from, None, aim, None, tag, Some((at, heading, VLS_PITCH)))
     }
 
     /// As [`Sim::launch_strike_missile`], lifting off at `lift`: (wu east, south, up), heading
@@ -483,12 +518,99 @@ impl Sim {
         aims.len()
     }
 
+    /// The fleet's Arleigh Burke class escorts fire `kind` missiles at `aims` (map units; the
+    /// objects there) out of their vertical launch cells: one every [`VLS_GAP`] s, each from
+    /// the next ship and its fore or aft cells in turn, straight up and over onto its course.
+    /// Campaign tags `tag` + 1 + k (`SimEvent::StrikeMissilesAway` with the first). Returns how
+    /// many will leave: none without a Burke.
+    pub fn fire_vls(
+        &mut self,
+        kind: MissileKind,
+        aims: &[((i32, i32), Option<usize>)],
+        tag: u32,
+    ) -> usize {
+        if aims.is_empty() || self.burkes().is_empty() {
+            return 0;
+        }
+        let mut order =
+            FireOrder { kind, count: aims.len().min(6) as u8, tag, ..Default::default() };
+        for (k, &(p, o)) in aims.iter().take(6).enumerate() {
+            order.aims[k] = p;
+            order.objects[k] = o.map(|o| o as u16);
+        }
+        self.vls.push(order);
+        order.count as usize
+    }
+
+    /// The escorts' salvos: the next missile of each leaves when its turn has come.
+    fn work_vls(&mut self, dt: f64) {
+        if self.vls.is_empty() {
+            return;
+        }
+        let ships = self.burkes();
+        let mut orders = std::mem::take(&mut self.vls);
+        for order in &mut orders {
+            order.wait -= dt;
+            if order.wait > 0.0 {
+                continue;
+            }
+            let n = order.fired as usize;
+            let tag = order.tag + 1 + n as u32;
+            order.fired += 1;
+            order.wait = VLS_GAP;
+            // Its ships sunk since the order: the missile never leaves.
+            let Some(ship) = ships.get(n % ships.len().max(1)).copied() else {
+                self.emit(SimEvent::CampaignFlightDestroyed {
+                    unit: usize::MAX,
+                    tag,
+                    by_player: false,
+                    by: None,
+                    radar: None,
+                });
+                continue;
+            };
+            // Fore and aft cells in turn, each ship's own turn after the others'.
+            let at = self.vls_point(&ship, n / ships.len());
+            let (aim, from) = (order.aims[n], (ship.x, ship.y));
+            let lift = (
+                (
+                    (at[0] / M_PER_WU).round() as i32,
+                    ((0x8000 as f64 * M_PER_MAP - at[1]) / M_PER_WU).round() as i32,
+                    (at[2] / M_PER_WU).round() as i32,
+                ),
+                crate::math::bearing(aim.0 - from.0, s16(from.1 - aim.1)),
+                VLS_PITCH,
+            );
+            self.launch_missile_from(
+                order.kind,
+                from,
+                None,
+                aim,
+                order.objects[n].map(usize::from),
+                tag,
+                Some(lift),
+            );
+            if n == 0 {
+                self.emit(SimEvent::StrikeMissilesAway {
+                    tag: order.tag,
+                    count: order.count,
+                    x: from.0,
+                    y: from.1,
+                    blue: order.kind.blue(),
+                });
+            }
+        }
+        orders.retain(|o| o.fired < o.count);
+        self.vls = orders;
+    }
+
     /// The TELs on their way, and the carriers' salvos (once a frame, the host's).
     pub(crate) fn update_strike_missiles(&mut self) {
         if self.mirror {
             return;
         }
         let dt = 1.0 / self.fs.max(1) as f64;
+        self.work_vls(dt);
         let mut arrived = Vec::new();
         for k in 0..self.launchers.len() {
             let l = self.launchers[k];
@@ -667,6 +789,12 @@ impl Sim {
         let secs = m.frame as f64 / self.fs.max(1) as f64;
         Some(match m.kind {
             MissileKind::Flamingo => (secs < BOOSTER_SECS, secs < BOOSTER_SECS),
+            // A Tomahawk out of a launch cell rides its booster up; one let go in the air
+            // has none.
+            MissileKind::Tomahawk => {
+                let boosted = m.origin.is_some() && secs < BOOSTER_SECS;
+                (boosted, boosted)
+            }
             k if k.ballistic() => ((m.frame as f64) < m.frames as f64 * BALLISTIC_BURN, false),
             _ => (false, false),
         })
@@ -758,6 +886,9 @@ impl Sim {
                 let w = ((secs - RAIL_HOLD) / (BOOSTER_SECS - RAIL_HOLD)).clamp(0.0, 1.0);
                 let rail = crate::ai_flight::rad(m.lift as i32).sin();
                 share = rail + (share.clamp(-0.15, 0.15) - rail) * w;
+            }
+            if m.kind == MissileKind::Tomahawk && m.origin.is_some() && to_aim > DIVE_FROM {
+                share = share.max(-TOMAHAWK_DESCENT);
             }
             let climb = share * step;
             u.alt = (u.alt as f64 + climb).round() as i32;

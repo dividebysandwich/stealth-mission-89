@@ -30,6 +30,8 @@ pub enum StrikeMissile {
     Kh101,
     Fp7,
     Flamingo,
+    /// The carrier groups' Tomahawk: the players order it (`CampaignState::order_tomahawks`).
+    Tomahawk,
 }
 
 impl StrikeMissile {
@@ -39,6 +41,7 @@ impl StrikeMissile {
             StrikeMissile::Kh101 => "Kh-101",
             StrikeMissile::Fp7 => "FP-7",
             StrikeMissile::Flamingo => "Flamingo",
+            StrikeMissile::Tomahawk => "Tomahawk",
         }
     }
 
@@ -52,7 +55,9 @@ impl StrikeMissile {
         match self {
             StrikeMissile::Iskander => ISKANDER_RANGE,
             StrikeMissile::Fp7 => FP7_RANGE,
-            StrikeMissile::Kh101 | StrikeMissile::Flamingo => CRUISE_RANGE,
+            StrikeMissile::Kh101 | StrikeMissile::Flamingo | StrikeMissile::Tomahawk => {
+                CRUISE_RANGE
+            }
         }
     }
 
@@ -63,6 +68,7 @@ impl StrikeMissile {
             StrikeMissile::Fp7 => 1200.0,
             StrikeMissile::Kh101 => 220.0,
             StrikeMissile::Flamingo => 250.0,
+            StrikeMissile::Tomahawk => 245.0,
         }
     }
 }
@@ -121,6 +127,20 @@ pub struct MissileStrike {
     /// Aimed at this strategic facility (its building), not at `target`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facility: Option<u32>,
+    /// A player ordered it (a carrier group's Tomahawks): at what, not at `target`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordered: Option<Ordered>,
+}
+
+/// A missile strike a player ordered: who, when (campaign s), at what (the target picked on
+/// the map, and its name for the log), and what it cost.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ordered {
+    pub by: PlayerId,
+    pub at: f64,
+    pub target: crate::FragTarget,
+    pub title: Text,
+    pub cost: f64,
 }
 
 impl MissileStrike {
@@ -321,6 +341,7 @@ impl CampaignState {
             ended_at: 0.0,
             away: false,
             facility,
+            ordered: None,
         };
         let aims = self.strike_aims(&strike);
         match missile {
@@ -347,12 +368,25 @@ impl CampaignState {
     /// Where a strike's missiles go (map units) and the object each is aimed at: the target,
     /// the rest of a salvo a little apart round it.
     pub(crate) fn strike_aims(&self, s: &MissileStrike) -> Vec<((i32, i32), Option<ObjectId>)> {
-        // A facility's building (no world object), or the target object.
-        let (at, object) = match s.facility.and_then(|f| self.facility(f)) {
-            Some(f) => ((f.x, f.y), None),
-            None => {
-                let Some(t) = self.site(s.target) else { return Vec::new() };
-                ((t.x, t.y), Some(s.target))
+        // What a player picked; a facility's building (no world object); or the target object.
+        let (at, object) = if let Some(o) = &s.ordered {
+            if !self.tomahawk_target_stands(&o.target) {
+                return Vec::new();
+            }
+            let Some(at) = self.frag_point(&o.target) else { return Vec::new() };
+            let object = match &o.target {
+                crate::FragTarget::Sites(v) => v.first().copied(),
+                crate::FragTarget::Object(k) => Some(*k),
+                _ => None,
+            };
+            (at, object)
+        } else {
+            match s.facility.and_then(|f| self.facility(f)) {
+                Some(f) => ((f.x, f.y), None),
+                None => {
+                    let Some(t) = self.site(s.target) else { return Vec::new() };
+                    ((t.x, t.y), Some(s.target))
+                }
             }
         };
         (0..s.count as i32)
@@ -482,12 +516,20 @@ impl CampaignState {
 
     /// The launch is on the board: the place it is aimed at, the time to impact.
     fn launch_warning(&mut self, s: &MissileStrike, ev: &mut Vec<CampaignEvent>) {
-        let Some(t) = self.site(s.target) else { return };
-        let d = dist(t.x - s.firing.0, t.y - s.firing.1) as f64 * MAP_UNIT_M;
-        // A launcher's missiles leave once its erector is up.
-        let erect = if s.missile == StrikeMissile::Kh101 { 0.0 } else { LAUNCHER_ERECT_SECS };
+        let at = match &s.ordered {
+            Some(o) => self.frag_point(&o.target),
+            None => self.site(s.target).map(|t| (t.x, t.y)),
+        };
+        let Some(t) = at else { return };
+        let d = dist(t.0 - s.firing.0, t.1 - s.firing.1) as f64 * MAP_UNIT_M;
+        // A launcher's missiles leave once its erector is up (a bomber's and a ship's at once).
+        let erect = match s.missile {
+            StrikeMissile::Kh101 | StrikeMissile::Tomahawk => 0.0,
+            _ => LAUNCHER_ERECT_SECS,
+        };
         let secs = (d / s.missile.speed() + erect).round() as i64;
-        let target = self.target_name(s.target);
+        let target =
+            s.ordered.as_ref().map_or_else(|| self.target_name(s.target), |o| o.title.clone());
         let id = match (s.side, s.missile.ballistic()) {
             (Side::Red, true) => "cl-tbm-launch",
             (Side::Red, false) => "cl-cm-launch",
@@ -518,7 +560,8 @@ impl CampaignState {
         let text = text!(
             id,
             missile = s.missile.name(),
-            target = self.target_name(s.target),
+            target =
+                s.ordered.as_ref().map_or_else(|| self.target_name(s.target), |o| o.title.clone()),
             hits = s.hits as i64,
             down = s.down as i64
         );
@@ -541,6 +584,15 @@ impl CampaignState {
             if aims.is_empty() {
                 self.missile_strikes[k].state = StrikeState::Ended;
                 self.missile_strikes[k].ended_at = self.clock;
+                // A player's order whose target is gone meanwhile: called off, its materiel
+                // back.
+                if let Some(o) = &s.ordered {
+                    self.forces_mut(s.side).materiel += o.cost;
+                    self.forces_mut(s.side).ledger.operations -= o.cost;
+                    let text = text!("cl-tomahawk-called-off", target = o.title.clone());
+                    self.note(text.clone());
+                    ev.push(CampaignEvent::Message(text));
+                }
                 continue;
             }
             // Fired, and announced.
@@ -562,11 +614,173 @@ impl CampaignState {
         });
     }
 
+    /// A living friendly carrier (its group's escorts fire the Tomahawks).
+    fn tomahawk_carrier(&self) -> Option<&Site> {
+        self.sites.iter().find(|s| {
+            s.kind == SiteKind::Carrier && s.alive() && self.owner(s.object) == Some(Side::Blue)
+        })
+    }
+
+    /// The campaign has Tomahawks to order at all: a friendly carrier group, in the missile's
+    /// years (from 1983). The button shows only then.
+    pub fn tomahawks_offered(&self) -> bool {
+        self.period().allows(stealth_mission::Years::since(1983))
+            && self.sites.iter().any(|s| s.kind == SiteKind::Carrier && s.side == Side::Blue)
+    }
+
+    /// What a player's Tomahawks may be aimed at is still there: an enemy SAM site he knows of,
+    /// airfield or ship, an enemy strategic facility, a forward battery or launch site.
+    fn tomahawk_target_stands(&self, target: &crate::FragTarget) -> bool {
+        use crate::FragTarget as T;
+        let enemy = |k: ObjectId| {
+            self.site(k).is_some_and(|s| s.alive()) && self.owner(k) == Some(Side::Red)
+        };
+        match target {
+            T::Sites(v) => v.len() == 1 && enemy(v[0]),
+            T::Object(k) => {
+                enemy(*k)
+                    && self
+                        .site(*k)
+                        .is_some_and(|s| matches!(s.kind, SiteKind::Airfield | SiteKind::Ship))
+            }
+            T::Facility(f) => self.facility_open(*f),
+            T::Battery(b) => self.battery_of(*b).is_some(),
+            _ => false,
+        }
+    }
+
+    /// The name of a Tomahawk order's target for the log.
+    fn tomahawk_title(&self, target: &crate::FragTarget) -> Text {
+        use crate::FragTarget as T;
+        match target {
+            T::Sites(v) => self.target_name(v.first().copied().unwrap_or_default()),
+            T::Object(k) => self.target_name(*k),
+            T::Battery(b) => {
+                self.battery_of(*b).map_or_else(|| text!("cl-target-generic"), |(_, _, _, t)| t)
+            }
+            t => self.frag_title(crate::MissionKind::Interdiction, t),
+        }
+    }
+
+    /// The targets the players may order Tomahawks at now, with where they are: the enemy's
+    /// known SAM sites, airfields, ships, strategic facilities, forward batteries and launch
+    /// sites, wherever they are (the missile reaches the whole theater).
+    pub fn tomahawk_candidates(
+        &self,
+        view: &crate::WorldView,
+    ) -> Vec<(crate::FragTarget, i32, i32)> {
+        use crate::MissionKind as K;
+        let mut out: Vec<crate::FragTarget> = Vec::new();
+        for kind in [K::Sead, K::Strike, K::AntiShip, K::Interdiction, K::Cas] {
+            for t in self.frag_targets(kind, view) {
+                if self.tomahawk_target_stands(&t) && !out.contains(&t) {
+                    out.push(t);
+                }
+            }
+        }
+        out.into_iter().filter_map(|t| self.frag_point(&t).map(|(x, y)| (t, x, y))).collect()
+    }
+
+    /// Seconds until the ships may take the next Tomahawk order (0: now).
+    pub fn tomahawk_wait(&self) -> f64 {
+        self.missile_strikes
+            .iter()
+            .filter_map(|s| s.ordered.as_ref())
+            .map(|o| o.at + TOMAHAWK_REST - self.clock)
+            .fold(0.0, f64::max)
+    }
+
+    /// Why `count` Tomahawks may not be ordered now (at `target`, if one is picked yet); None
+    /// if they may.
+    pub fn tomahawk_refusal(&self, target: Option<&crate::FragTarget>, count: u8) -> Option<Text> {
+        if self.outcome.is_some() {
+            return Some(text!("ce-war-over"));
+        }
+        if !self.period().allows(stealth_mission::Years::since(1983)) {
+            return Some(text!("ce-tomahawk-no-ships"));
+        }
+        if self.tomahawk_carrier().is_none() {
+            return Some(text!("ce-tomahawk-no-ships"));
+        }
+        if !(1..=TOMAHAWK_MAX).contains(&count) {
+            return Some(text!("ce-tomahawk-target"));
+        }
+        let wait = self.tomahawk_wait();
+        if wait > 0.0 {
+            return Some(text!("ce-tomahawk-busy", mins = (wait / 60.0).ceil() as i64));
+        }
+        if target.is_some_and(|t| !self.tomahawk_target_stands(t)) {
+            return Some(text!("ce-tomahawk-target"));
+        }
+        if self.forces(Side::Blue).materiel < count as f64 * TOMAHAWK_COST {
+            return Some(text!("ce-no-materiel"));
+        }
+        None
+    }
+
+    /// A player orders `count` Tomahawks at `target` for materiel: the carrier group's escorts
+    /// fire them once they are programmed (`TOMAHAWK_PREPARE`).
+    pub(crate) fn order_tomahawks(
+        &mut self,
+        player: PlayerId,
+        target: crate::FragTarget,
+        count: u8,
+    ) -> Result<Vec<CampaignEvent>, Text> {
+        if let Some(why) = self.tomahawk_refusal(Some(&target), count) {
+            return Err(why);
+        }
+        let carrier = self.tomahawk_carrier().map(|s| (s.object, (s.x, s.y))).expect("checked");
+        let cost = count as f64 * TOMAHAWK_COST;
+        if !self.pay(Side::Blue, cost, Spend::Operations) {
+            return Err(text!("ce-no-materiel"));
+        }
+        let title = self.tomahawk_title(&target);
+        let id = self.id();
+        self.missile_strikes.push(MissileStrike {
+            id,
+            side: Side::Blue,
+            missile: StrikeMissile::Tomahawk,
+            target: carrier.0,
+            place: None,
+            from: carrier.1,
+            base: carrier.0,
+            firing: carrier.1,
+            count,
+            state: StrikeState::Preparing { ready_at: self.clock + TOMAHAWK_PREPARE },
+            unit: None,
+            hits: 0,
+            down: 0,
+            site: None,
+            ended_at: 0.0,
+            away: false,
+            facility: None,
+            ordered: Some(Ordered {
+                by: player,
+                at: self.clock,
+                target,
+                title: title.clone(),
+                cost,
+            }),
+        });
+        let text = text!(
+            "cl-tomahawk-ordered",
+            who = self.who(player),
+            count = count as i64,
+            target = title,
+            cost = cost.round() as i64,
+            mins = (TOMAHAWK_PREPARE / 60.0).round() as i64
+        );
+        self.note(text.clone());
+        Ok(vec![CampaignEvent::Message(text)])
+    }
+
     /// A strike's launcher left over from before the campaign was saved is gone with the
     /// simulation (loading): the strike ends.
     pub(crate) fn ground_missile_strikes(&mut self) {
         for s in &mut self.missile_strikes {
-            if s.open() && s.site.is_none() {
+            // (A player's order still being prepared has nothing in the world yet: it stands.)
+            let waiting = s.ordered.is_some() && matches!(s.state, StrikeState::Preparing { .. });
+            if s.open() && s.site.is_none() && !waiting {
                 s.state = StrikeState::Ended;
             }
         }
@@ -806,6 +1020,7 @@ impl CampaignState {
                 ended_at: 0.0,
                 away: false,
                 facility: None,
+                ordered: None,
             });
             // A loaded launcher at the site (the last one left empty).
             ev.push(CampaignEvent::LauncherDeploy {

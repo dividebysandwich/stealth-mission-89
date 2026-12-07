@@ -292,5 +292,8 @@ weapon-role-39 = Air-to-air, semi-active radar homing, medium range
 employment-39 =
     Range: 1-31 km, farther head-on
     Hold the radar's single target track until it hits
+# AIM-174B
+weapon-role-40 = Air-to-air, radar guided, long range
+employment-40 = Range: 3-112 km, farther head-on
 loadout-wingmen = WINGMEN
     .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders

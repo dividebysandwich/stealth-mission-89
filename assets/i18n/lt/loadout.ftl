@@ -292,5 +292,8 @@ weapon-role-39 = Oras-oras, pusiau aktyvus radaro vedimas, vidutinis nuotolis
 employment-39 =
     Nuotolis: 1-31 km, toliau iš priekio
     Laikykite radaro vieno taikinio sekimą iki pataikymo
+# AIM-174B
+weapon-role-40 = Oras-oras, radaru valdoma, didelis nuotolis
+employment-40 = Nuotolis: 3-112 km, toliau iš priekio
 loadout-wingmen = SPARNININKAI
     .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus

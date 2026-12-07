@@ -26,6 +26,7 @@ ds-banner = Clique no mapa para colocar o local { $kind }
 ds-not-open-ground = Não está em terreno aberto
 ds-new-gepard = Novo local de Gepard - clique para designar
 ds-new-m163 = Novo local de M163 - clique para designar
+ds-new-chaparral = Novo local de Chaparral - clique para designar
 ds-new-patriot = Novo local de Patriot - clique para designar
 ds-new-hawk = Novo local de Hawk - clique para designar
 ds-new-nasams = Novo local de NASAMS - clique para designar

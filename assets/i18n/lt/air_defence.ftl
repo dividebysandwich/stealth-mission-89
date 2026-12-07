@@ -26,6 +26,7 @@ ds-banner = Spustelėkite žemėlapyje, kad pastatytumėte { $kind } poziciją
 ds-not-open-ground = Ne atviroje vietovėje
 ds-new-gepard = Nauja Gepard pozicija - spustelėkite, kad nurodytumėte
 ds-new-m163 = Nauja M163 pozicija - spustelėkite, kad nurodytumėte
+ds-new-chaparral = Nauja Chaparral pozicija - spustelėkite, kad nurodytumėte
 ds-new-patriot = Nauja Patriot pozicija - spustelėkite, kad nurodytumėte
 ds-new-hawk = Nauja Hawk pozicija - spustelėkite, kad nurodytumėte
 ds-new-nasams = Nauja NASAMS pozicija - spustelėkite, kad nurodytumėte

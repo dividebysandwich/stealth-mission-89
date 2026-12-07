@@ -292,5 +292,8 @@ weapon-role-39 = Aria-aria, guida radar semiattiva, medio raggio
 employment-39 =
     Portata: 1-31 km, di più frontalmente
     Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
+# AIM-174B
+weapon-role-40 = Aria-aria, guida radar, lungo raggio
+employment-40 = Portata: 3-112 km, di più frontalmente
 loadout-wingmen = GREGARI
     .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini

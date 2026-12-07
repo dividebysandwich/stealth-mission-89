@@ -344,6 +344,104 @@ def area(poly):
 PALETTE = {}
 
 
+def outward(faces):
+    """`faces` ([(vertex indices, points)]) with each closed piece's faces turned to point out:
+    the file's tracks are mirrored copies with some pieces inside out (the belt on one side, the
+    road wheels on the other). A piece is closed when each of its edges has two faces; an open
+    one is kept as it is."""
+    by_vert = {}
+    for n, (idx, _) in enumerate(faces):
+        for i in idx:
+            by_vert.setdefault(i, []).append(n)
+    seen, out = set(), list(faces)
+    for n in range(len(faces)):
+        if n in seen:
+            continue
+        piece, stack = [], [n]
+        seen.add(n)
+        while stack:
+            m = stack.pop()
+            piece.append(m)
+            for i in faces[m][0]:
+                for k in by_vert[i]:
+                    if k not in seen:
+                        seen.add(k)
+                        stack.append(k)
+        edges = {}
+        for m in piece:
+            idx = faces[m][0]
+            for a, b in zip(idx, idx[1:] + idx[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        if any(c != 2 for c in edges.values()):
+            continue
+        volume = 0.0
+        for m in piece:
+            pts = faces[m][1]
+            for a, b in zip(pts[1:], pts[2:]):
+                volume += pts[0].dot(a.cross(b))
+        if volume < 0:
+            for m in piece:
+                out[m] = (faces[m][0][::-1], faces[m][1][::-1])
+    return out
+
+
+def contributed(path, names):
+    """The meshes of a contributor's file as they stand in it: for each object of `names`, its
+    faces [(points, palette number)] in the file's world space, modifiers (a mirror) applied.
+    The objects' own scales and their parents' only count once they are in a scene, so they
+    are linked for the reading; a mirrored (negative) scale turns the faces round, and closed
+    pieces are turned to point out (`outward`). A material `pal_NNN[.00x]` gives the number,
+    none gives None."""
+    before = {x.as_pointer() for x in bpy.data.materials}
+    with bpy.data.libraries.load(path) as (src, dst):
+        missing = [n for n in names if n not in src.objects]
+        if missing:
+            raise KeyError("%s has no %s" % (path, missing))
+        dst.objects = list(names)
+    obs = list(dst.objects)
+    for ob in obs:
+        bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    out = {}
+    for name, ob in zip(names, obs):
+        ev = ob.evaluated_get(graph)
+        me = ev.to_mesh()
+        world = ob.matrix_world.copy()
+        flip = world.determinant() < 0
+        pal = [int(m.name[4:7]) if m is not None and m.name.startswith("pal_") else None for m in me.materials]
+        pts = [world @ v.co for v in me.vertices]
+        faces = []
+        for f in me.polygons:
+            idx = list(f.vertices)
+            if flip:
+                idx.reverse()
+            faces.append((idx, [pts[i] for i in idx]))
+        mats = [pal[f.material_index] if pal else None for f in me.polygons]
+        out[name] = [(fp, m) for (_, fp), m in zip(outward(faces), mats)]
+        ev.to_mesh_clear()
+    for ob in obs:
+        me = ob.data
+        bpy.data.objects.remove(ob)
+        if me is not None and me.users == 0:
+            bpy.data.meshes.remove(me)
+    # The file's materials go with it (the contributor's palette script keeps them with a fake
+    # user), so the builder's own `pal_NNN` are the only ones.
+    for m in list(bpy.data.materials):
+        if m.as_pointer() not in before:
+            bpy.data.materials.remove(m)
+    return out
+
+
+def painted(faces, paints, to=lambda p: p):
+    """`contributed` faces as a Geo: each point through `to` (a rotation and scale, which keep
+    the faces' sides), each palette number's paint from `paints`."""
+    g = Geo()
+    for pts, pal in faces:
+        g.face([to(p) for p in pts], paints[pal])
+    return g
+
+
 def load_palette(path):
     """Day colours of a theater palette file (RON), 6-bit VGA -> sRGB floats."""
     import re

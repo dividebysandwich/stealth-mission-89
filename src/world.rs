@@ -158,6 +158,36 @@ impl ShapeHandles {
                 swaps.insert(key, shape);
             }
         }
+        // A carrier's escorts as Arleigh Burkes in the eras that have them.
+        {
+            let library = crate::models::library_of(&theater.id);
+            let era = mission.map_or(stealth_formats::Era::Native, |m| m.settings.era);
+            let objects: Vec<(i32, i32, i16, i16)> = match mission {
+                Some(m) => m
+                    .world
+                    .objects
+                    .iter()
+                    .map(|o| (o.x as i32, o.y as i32, o.unit_type, o.flags))
+                    .collect(),
+                None => theater
+                    .world
+                    .objects
+                    .iter()
+                    .map(|o| (o.x as i32, o.y as i32, o.unit_type, o.target_flags))
+                    .collect(),
+            };
+            for (key, n) in crate::ship_models::swaps(theater, library, era, &objects) {
+                let model = (crate::ship_models::FILE.to_string(), n);
+                let shape = match models.iter().position(|m| *m == model) {
+                    Some(k) => k,
+                    None => {
+                        models.push(model);
+                        models.len() - 1
+                    }
+                };
+                swaps.insert(key, shape);
+            }
+        }
         Self { models, followed: false, swaps }
     }
 
@@ -167,9 +197,12 @@ impl ShapeHandles {
         self.swaps.get(&key).copied().unwrap_or(shape as usize)
     }
 
-    /// Model files besides the theater's it draws from (the SAM systems' models).
+    /// Model files besides the theater's it draws from (the SAM systems' models, the
+    /// escorts'): those of the models swapped in.
     fn extra_files(&self) -> impl Iterator<Item = &str> {
-        (!self.swaps.is_empty()).then_some(crate::sam_models::FILE).into_iter()
+        [crate::sam_models::FILE, crate::ship_models::FILE]
+            .into_iter()
+            .filter(|f| self.swaps.values().any(|&shape| self.models[shape].0 == *f))
     }
 
     pub fn model(&self, shape: usize) -> Option<(&str, String)> {

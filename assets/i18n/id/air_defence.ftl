@@ -26,6 +26,7 @@ ds-banner = Klik peta untuk menempatkan situs { $kind }
 ds-not-open-ground = Tidak di tanah terbuka
 ds-new-gepard = Posisi Gepard baru - klik untuk menentukan
 ds-new-m163 = Posisi M163 baru - klik untuk menentukan
+ds-new-chaparral = Posisi Chaparral baru - klik untuk menentukan
 ds-new-patriot = Posisi Patriot baru - klik untuk menentukan
 ds-new-hawk = Posisi Hawk baru - klik untuk menentukan
 ds-new-nasams = Posisi NASAMS baru - klik untuk menentukan

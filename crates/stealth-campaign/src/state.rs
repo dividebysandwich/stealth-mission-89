@@ -1400,6 +1400,9 @@ pub enum DefenceKind {
     FlamingoSite,
     /// The enemy's Iskander brigade site: its TELs drive out from there to fire.
     IskanderSite,
+    /// An M48 Chaparral: four short range infrared missiles on a tracked carrier, the years it
+    /// served (1969 to 1998); it fires by itself.
+    Chaparral,
 }
 
 impl DefenceKind {
@@ -1410,6 +1413,7 @@ impl DefenceKind {
             DefenceKind::Gepard => Some("Gepard"),
             DefenceKind::Patriot => Some("Patriot"),
             DefenceKind::Nasams => Some("Nasams"),
+            DefenceKind::Chaparral => Some("Chaparral"),
             _ => None,
         }
     }
@@ -1434,6 +1438,7 @@ impl DefenceKind {
             DefenceKind::Fp7Site => "FP-7 launch site",
             DefenceKind::FlamingoSite => "Flamingo launch site",
             DefenceKind::IskanderSite => "Iskander site",
+            DefenceKind::Chaparral => "Chaparral",
         }
     }
 
@@ -1447,6 +1452,7 @@ impl DefenceKind {
             DefenceKind::Fp7Site => "FP-7",
             DefenceKind::FlamingoSite => "Flamingo",
             DefenceKind::IskanderSite => "Iskander",
+            DefenceKind::Chaparral => "Chaparral",
         }
     }
 
@@ -1484,6 +1490,7 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Fp7Site,
             FlamingoSite,
             IskanderSite,
+            Chaparral,
         }
         #[derive(Deserialize)]
         #[serde(untagged)]
@@ -1499,6 +1506,7 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Either::Kind(Named::Fp7Site) => DefenceKind::Fp7Site,
             Either::Kind(Named::FlamingoSite) => DefenceKind::FlamingoSite,
             Either::Kind(Named::IskanderSite) => DefenceKind::IskanderSite,
+            Either::Kind(Named::Chaparral) => DefenceKind::Chaparral,
         })
     }
 }
@@ -1577,6 +1585,7 @@ impl SupplyRequest {
             DefenceKind::Fp7Site => "cl-supply-fp7",
             DefenceKind::FlamingoSite => "cl-supply-flamingo",
             DefenceKind::IskanderSite => "cl-supply-iskander",
+            DefenceKind::Chaparral => "cl-supply-chaparral",
         };
         text!(id, place = self.name.as_str())
     }
@@ -1652,6 +1661,7 @@ impl Deployment {
             DefenceKind::Fp7Site => "FP-7 launch site",
             DefenceKind::FlamingoSite => "Flamingo launch site",
             DefenceKind::IskanderSite => "Iskander site",
+            DefenceKind::Chaparral => "Chaparral site",
         };
         format!("{what} near {}", self.name)
     }
@@ -1668,6 +1678,7 @@ impl Deployment {
             DefenceKind::Fp7Site => "cl-supply-fp7",
             DefenceKind::FlamingoSite => "cl-supply-flamingo",
             DefenceKind::IskanderSite => "cl-supply-iskander",
+            DefenceKind::Chaparral => "cl-supply-chaparral",
         };
         text!(id, place = self.name.as_str())
     }

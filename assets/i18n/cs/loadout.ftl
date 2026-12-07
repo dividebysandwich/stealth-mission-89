@@ -292,5 +292,8 @@ weapon-role-39 = Vzduch-vzduch, poloaktivní radarové navádění, střední do
 employment-39 =
     Dosah: 1-31 km, při čelním útoku dále
     Držte radarové sledování jediného cíle až do zásahu
+# AIM-174B
+weapon-role-40 = Vzduch-vzduch, radarové navádění, dlouhý dosah
+employment-40 = Dosah: 3-112 km, při čelním útoku dále
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani ve stejném letounu se stejnou výzbrojí vzlétnou s vámi v odstupech (nebo se připojí ve vzduchu) a letí ve formaci V; rádiové menu (\) jim dává rozkazy

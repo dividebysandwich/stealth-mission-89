@@ -304,6 +304,9 @@ pub enum Command {
     Frag { kind: MissionKind, target: FragTarget },
     /// Take back a frag of his (its id) nobody flies.
     CancelFrag { id: u32 },
+    /// Order `count` Tomahawks from the carrier group's escorts at a target picked on the map,
+    /// for materiel (`CampaignState::order_tomahawks`).
+    OrderTomahawks { target: FragTarget, count: u8 },
 }
 
 /// What the authority has to do or show.
@@ -635,6 +638,9 @@ impl CampaignState {
             }
             Command::Frag { kind, target } => self.frag(player, kind, target),
             Command::CancelFrag { id } => self.cancel_frag(player, id),
+            Command::OrderTomahawks { target, count } => {
+                self.order_tomahawks(player, target, count)
+            }
         }
     }
 

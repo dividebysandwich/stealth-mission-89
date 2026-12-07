@@ -40,6 +40,9 @@ pub const GEPARD_STOCK: i32 = 640;
 /// An M163's 20 mm rounds ready (its linked feed), and in its stockpile.
 pub const M163_ROUNDS: i32 = 1100;
 pub const M163_STOCK: i32 = 1000;
+/// A Chaparral's missiles on its rails, and in its stockpile (two reloads).
+pub const CHAPARRAL_ROUNDS: i32 = 4;
+pub const CHAPARRAL_STOCK: i32 = 8;
 /// The I-Hawk's MIM-23B reach (m): no shots at a track further out.
 pub const HAWK_MAX_RANGE: f64 = 40_000.0;
 /// Missiles in a Hawk battery's stockpile (three launchers' worth).
@@ -81,13 +84,21 @@ pub fn gun_ballistics(kind: GroundKind) -> (f64, f64) {
     if kind == GroundKind::M163 { (M163_V0, M163_REACH) } else { (GEPARD_V0, GEPARD_REACH) }
 }
 
-/// The rounds a friendly gun carries ready (none for what is no friendly gun).
+/// The rounds a friendly gun carries ready, the missiles a Chaparral has on its rails (none
+/// for anything else).
 pub fn gun_rounds(kind: GroundKind) -> i32 {
     match kind {
         GroundKind::Gepard => GEPARD_ROUNDS,
         GroundKind::M163 => M163_ROUNDS,
+        GroundKind::Chaparral => CHAPARRAL_ROUNDS,
         _ => 0,
     }
+}
+
+/// A friendly unit with a stockpile of its own that a supply load fills: a missile battery's
+/// radar, a gun, a Chaparral.
+pub fn stocked(kind: GroundKind) -> bool {
+    kind.battery_radar().is_some() || kind.blue_gun() || kind.sam_vehicle()
 }
 /// Hand-fired rounds self-destruct this far out (m); a round passes close to an aircraft no
 /// more than this far off its line of fire (rad).
@@ -273,6 +284,7 @@ pub fn initial_stock(kind: GroundKind) -> i32 {
     match kind {
         GroundKind::Gepard => GEPARD_STOCK,
         GroundKind::M163 => M163_STOCK,
+        GroundKind::Chaparral => CHAPARRAL_STOCK,
         GroundKind::DroneCenter => STORK_STOCK,
         _ => 0,
     }
@@ -637,7 +649,7 @@ impl Sim {
         a.rounds -= 1;
         a.cooldown = LAUNCH_INTERVAL * fs;
         a.aim_az = az as f32;
-        self.campaign.as_mut().expect("campaign").missiles.push(m);
+        self.campaign.as_mut().expect("campaign").launch(m);
         Ok(())
     }
 

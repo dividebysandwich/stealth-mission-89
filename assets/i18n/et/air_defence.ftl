@@ -26,6 +26,7 @@ ds-banner = Klõpsake kaardil, et paigutada { $kind } positsioon
 ds-not-open-ground = Pole lagedal maastikul
 ds-new-gepard = Uus Gepard'i positsioon - klõpsa määramiseks
 ds-new-m163 = Uus M163'i positsioon - klõpsa määramiseks
+ds-new-chaparral = Uus Chaparrali positsioon - klõpsa määramiseks
 ds-new-patriot = Uus Patrioti positsioon - klõpsa määramiseks
 ds-new-hawk = Uus Hawki positsioon - klõpsa määramiseks
 ds-new-nasams = Uus NASAMS-i positsioon - klõpsa määramiseks

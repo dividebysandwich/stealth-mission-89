@@ -292,5 +292,8 @@ weapon-role-39 = Aer-aer, ghidare radar semiactivă, rază medie
 employment-39 =
     Distanță: 1-31 km, mai mare din față
     Păstrați urmărirea radar a unei singure ținte până la impact
+# AIM-174B
+weapon-role-40 = Aer-aer, ghidat radar, rază lungă
+employment-40 = Distanță: 3-112 km, mai mare din față
 loadout-wingmen = COECHIPIERI
     .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine

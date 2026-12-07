@@ -26,6 +26,7 @@ ds-banner = Napsauta karttaa sijoittaaksesi { $kind }-aseman
 ds-not-open-ground = Ei avoimessa maastossa
 ds-new-gepard = Uusi Gepard-asema - osoita napsauttamalla
 ds-new-m163 = Uusi M163-asema - osoita napsauttamalla
+ds-new-chaparral = Uusi Chaparral-asema - osoita napsauttamalla
 ds-new-patriot = Uusi Patriot-asema - osoita napsauttamalla
 ds-new-hawk = Uusi Hawk-asema - osoita napsauttamalla
 ds-new-nasams = Uusi NASAMS-asema - osoita napsauttamalla

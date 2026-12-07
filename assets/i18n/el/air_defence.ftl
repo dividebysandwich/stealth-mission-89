@@ -26,6 +26,7 @@ ds-banner = Κάντε κλικ στον χάρτη για να τοποθετή
 ds-not-open-ground = Όχι σε ανοιχτό έδαφος
 ds-new-gepard = Νέα θέση Gepard - κλικ για ορισμό
 ds-new-m163 = Νέα θέση M163 - κλικ για ορισμό
+ds-new-chaparral = Νέα θέση Chaparral - κλικ για ορισμό
 ds-new-patriot = Νέα θέση Patriot - κλικ για ορισμό
 ds-new-hawk = Νέα θέση Hawk - κλικ για ορισμό
 ds-new-nasams = Νέα θέση NASAMS - κλικ για ορισμό

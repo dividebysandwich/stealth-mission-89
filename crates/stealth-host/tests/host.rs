@@ -1637,3 +1637,182 @@ fn the_side_sees_and_identifies_enemy_aircraft() {
     assert_eq!(air.hostile, sim.air_picture().unwrap().hostile);
     assert!(air.since.is_empty() && air.radars.is_empty());
 }
+
+/// In the Persian Gulf the carrier's escorts are Arleigh Burkes: a player orders Tomahawks at
+/// an enemy airfield, the missiles rise from the ships' launch cells one by one and fly to it,
+/// each coming down on it or shot down on the way.
+#[test]
+fn a_tomahawk_order_plays_out() {
+    use stealth_campaign::missile_strikes::{StrikeMissile, StrikeState};
+    use stealth_campaign::{FragTarget, SiteKind, tuning};
+    use stealth_sim::strike_missiles::TOMAHAWK;
+    let s = setup("persian_gulf");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "persian_gulf").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 0.1, &[]);
+    let me = host.join(&mut sim, "Ace", |_| true).unwrap();
+    // The five destroyers round the carrier, not the two Iranian ones.
+    let ships = sim.burkes();
+    assert_eq!(ships.len(), 5, "{ships:?}");
+    let carrier = host.state.sites.iter().find(|s| s.kind == SiteKind::Carrier).unwrap().clone();
+    assert!(ships.iter().all(|e| (e.x - carrier.x).abs() < 768 && (e.y - carrier.y).abs() < 768));
+    // The nearest enemy airfield.
+    let view = stealth_host::glue::campaign_view(&host.state, &sim);
+    let (target, x, y) = host
+        .state
+        .tomahawk_candidates(&view)
+        .into_iter()
+        .filter(|t| {
+            matches!(&t.0, FragTarget::Object(k)
+                if host.state.site(*k).unwrap().kind == SiteKind::Airfield)
+        })
+        .min_by_key(|t| stealth_campaign::dist(t.1 - carrier.x, t.2 - carrier.y))
+        .expect("an enemy airfield");
+    host.state.blue.materiel = 100.0;
+    host.order_tomahawks(&mut sim, me, target, 3).unwrap();
+    assert_eq!(host.state.blue.materiel, 100.0 - 3.0 * tuning::TOMAHAWK_COST);
+    let mut seen = Vec::new();
+    let mut climbed = false;
+    let secs = (tuning::TOMAHAWK_PREPARE as usize + 60 * 60) * 15;
+    for _ in 0..secs {
+        let e = sim.step_pilots(&[], 15);
+        let mut e2 = host.take_sim_events(&mut sim);
+        e2.extend(e);
+        host.tick(&mut sim, 1.0 / 15.0, &e2);
+        for (i, u) in sim.flights().iter().enumerate() {
+            if u.spec == TOMAHAWK && u.flags & 1 != 0 {
+                if !seen.contains(&i) {
+                    // Out of a ship's cells: beside one of the escorts, low over its deck.
+                    assert!(
+                        ships.iter().any(|e| (u.x - e.x).abs() <= 4 && (u.y - e.y).abs() <= 4),
+                        "{u:?} {ships:?}"
+                    );
+                    seen.push(i);
+                }
+                // Straight up first.
+                climbed |= u.pitch > 0x3000;
+            }
+        }
+        let s = host
+            .state
+            .missile_strikes
+            .iter()
+            .find(|s| s.missile == StrikeMissile::Tomahawk)
+            .expect("the order");
+        if s.state == StrikeState::Ended {
+            assert_eq!(seen.len(), 3, "missiles launched");
+            assert!(climbed, "none rose from its cell");
+            assert_eq!(s.hits + s.down, 3, "{s:?}");
+            // What came through hit the airfield.
+            let hit = host.state.sites.iter().find(|t| (t.x, t.y) == (x, y)).unwrap();
+            assert!(s.hits == 0 || !hit.alive(), "{} hits and it stands", s.hits);
+            return;
+        }
+    }
+    panic!("{:?}", host.state.missile_strikes);
+}
+
+/// A campaign on theater `code` (one with a carrier) in `era`, and its carrier's map position.
+fn carrier_war(code: &str, era: stealth_mission::Era) -> (Host, stealth_sim::Sim, (i32, i32)) {
+    let mut s = setup(code);
+    s.era = era;
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, code).unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    let c = host
+        .state
+        .sites
+        .iter()
+        .find(|s| s.kind == stealth_campaign::SiteKind::Carrier)
+        .map(|s| (s.x, s.y))
+        .unwrap();
+    (host, sim, c)
+}
+
+/// The carrier group's Arleigh Burkes shoot down an enemy aircraft that comes near with their
+/// Standard missiles: SM-2s in the theater's own Cold War, SM-6s today; in the Vietnam era the
+/// group's destroyers are no Burkes and have none.
+#[test]
+fn the_burkes_defend_their_carrier_with_standard_missiles() {
+    use stealth_mission::Era;
+    use stealth_sim::ai_loadout::FighterTask;
+    use stealth_sim::naval::{SM2, SM6};
+    use stealth_sim::{SimEvent, fflags};
+    for (code, era, missile) in [
+        ("persian_gulf", Era::Native, Some(SM2)),
+        ("persian_gulf", Era::Modern, Some(SM6)),
+        ("vietnam", Era::Vietnam, None),
+    ] {
+        let (_, mut sim, (cx, cy)) = carrier_war(code, era);
+        assert_eq!(sim.burkes().len(), if missile.is_some() { 5 } else { 0 }, "{era:?}");
+        let base = (3..sim.objects().len())
+            .find(|&i| sim.objects()[i].flags & 0xF0F == 0x001)
+            .expect("an enemy airfield");
+        let f = sim.spawn_fighter(base, cx, cy, 77, false, FighterTask::Patrol);
+        sim.set_fighter_loadout(f, Default::default());
+        let mut seen = Vec::new();
+        let mut down = false;
+        for _ in 0..180 * 15 {
+            // Held 15 km east of the carrier, 3000 m up (all but still: one that stands still
+            // counts as parked, one teleported back at speed fools the missiles' lead).
+            let u = &mut sim.flights_mut()[f];
+            if u.flags & fflags::DESTROYED == 0 {
+                (u.x, u.y, u.alt, u.speed) = (cx + 960, cy, 6000, 1);
+                (u.wx, u.wy) = (u.x << 5, u.y << 5);
+                u.flags |= fflags::AIRBORNE;
+            }
+            let ev = sim.step_pilots(&[], 15);
+            for m in sim.ai_missiles() {
+                if m.blue && !seen.contains(&m.spec) {
+                    seen.push(m.spec);
+                }
+            }
+            down |= ev
+                .iter()
+                .any(|e| matches!(e.event, SimEvent::CampaignFlightDestroyed { tag: 77, .. }));
+            if down {
+                break;
+            }
+        }
+        match missile {
+            Some(m) => {
+                assert_eq!(seen, vec![m], "{era:?}");
+                assert!(down, "{era:?}: the raider got away");
+            }
+            None => assert!(seen.is_empty() && !down, "{era:?}: {seen:?}"),
+        }
+    }
+}
+
+/// Sea-skimming missiles on their way at the carrier: the Burkes' missiles go for them and
+/// bring some down before the Phalanx mounts have to.
+#[test]
+fn the_burkes_engage_sea_skimmers() {
+    let (_, mut sim, _) = carrier_war("persian_gulf", stealth_mission::Era::Modern);
+    assert_eq!(sim.test_sea_salvo(4, 60.0), 4);
+    let live = |sim: &stealth_sim::Sim| {
+        sim.projectiles().iter().filter(|m| m.ttl != 0 && m.sea.is_some()).count()
+    };
+    let mut at_them = 0;
+    let mut far_kill = false;
+    for _ in 0..400 * 15 {
+        let before = live(&sim);
+        sim.step_pilots(&[], 15);
+        let shots = sim.ai_missiles().iter().filter(|m| m.sea.is_some()).count();
+        at_them = at_them.max(shots);
+        // One gone while a ship's missile was at it and no gun fired: the missile's.
+        if live(&sim) < before && shots > 0 && !sim.naval().mounts.iter().any(|m| m.firing) {
+            far_kill = true;
+        }
+        if live(&sim) == 0 {
+            break;
+        }
+    }
+    assert!(at_them > 0, "no ship fired at them");
+    assert!(far_kill, "no sea-skimmer fell to a ship's missile");
+}

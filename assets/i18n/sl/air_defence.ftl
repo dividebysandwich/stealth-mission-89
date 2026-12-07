@@ -26,6 +26,7 @@ ds-banner = Kliknite na zemljevid za postavitev položaja { $kind }
 ds-not-open-ground = Ni na odprtem terenu
 ds-new-gepard = Novo mesto Gepard - kliknite za določitev
 ds-new-m163 = Novo mesto M163 - kliknite za določitev
+ds-new-chaparral = Novo mesto Chaparral - kliknite za določitev
 ds-new-patriot = Novo mesto Patriot - kliknite za določitev
 ds-new-hawk = Novo mesto Hawk - kliknite za določitev
 ds-new-nasams = Novo mesto NASAMS - kliknite za določitev

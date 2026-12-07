@@ -281,6 +281,8 @@ enum Source {
     Rocket(u16),
     /// A strike missile (flight unit) while its motor or booster burns.
     StrikeMissile(usize),
+    /// One of the AI's missiles drawn as a missile (its number) while its motor burns.
+    AiMissile(u32),
 }
 
 /// On an aircraft of the menu's scene: it trails contrails from these points (its frame,
@@ -564,6 +566,17 @@ fn update_trails(
         let (east, north, alt) = unit_position(prev, &u, alpha);
         let style = if booster { &BOOSTER_SMOKE } else { &SMOKE };
         emitters.push((Source::StrikeMissile(i), style, wu_to_bevy(east, north, alt)));
+    }
+    // The AI's missiles drawn as missiles (a Chaparral's, a ship's) while their motors burn:
+    // a ship's Standard missile out of its cell on a thick column.
+    for m in sim.ai_missiles() {
+        if crate::sim_render::ai_missile_model(&combat.data, m.spec).is_none()
+            || !m.flight.is_none_or(|f| f.motor_visible())
+        {
+            continue;
+        }
+        let style = if stealth_sim::naval::fleet_missile(m.spec) { &BOOSTER_SMOKE } else { &SMOKE };
+        emitters.push((Source::AiMissile(m.id), style, crate::sim_render::metres_point(m.pos)));
     }
     for (i, u, _) in sim.active_aircraft() {
         if u.flags & fflags::DESTROYED != 0 || (u.wx == 0 && u.wy == 0) || u.alt < CONTRAIL_VIEW_Z {

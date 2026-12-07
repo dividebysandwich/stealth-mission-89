@@ -62,6 +62,9 @@ pub struct UnitView {
     orbit: f32,
     pitch: f32,
     distance: f32,
+    /// A launch watched: the camera starts far off (the ship in the picture) and closes in to
+    /// this distance (m), until the viewer zooms.
+    settle: Option<f32>,
     /// VR: the hand carrying the panel and the panel in that hand's aim frame.
     grab: Option<(usize, Transform)>,
     placed: bool,
@@ -85,6 +88,7 @@ impl Default for UnitView {
             orbit: 0.0,
             pitch: 0.25,
             distance: 60.0,
+            settle: None,
             grab: None,
             placed: false,
             info: None,
@@ -104,11 +108,20 @@ impl UnitView {
         let aircraft = matches!(unit, UnitRef::Flight { .. });
         self.target = Some(unit);
         self.title = title;
+        self.settle = None;
         self.last = None;
         self.lost = 0.0;
         self.orbit = if aircraft { 0.0 } else { 0.6 };
         self.pitch = if aircraft { 0.15 } else { 0.35 };
         self.distance = if aircraft { 45.0 } else { 90.0 };
+    }
+
+    /// Watch a missile leave its ship: from the side and further off than an aircraft, so the
+    /// ship, the launch and the climb are in the picture.
+    pub fn watch_launch(&mut self, unit: UnitRef, title: String) {
+        self.watch(unit, title);
+        (self.orbit, self.pitch, self.distance) = (1.9, 0.12, 320.0);
+        self.settle = Some(90.0);
     }
 
     /// Test aid: `--watch-orbit <yaw>,<pitch>,<metres>` places the camera (radians from
@@ -237,6 +250,9 @@ pub fn follow(
         }
     }
     let Some((target, heading)) = view.last else { return };
+    if let Some(to) = view.settle {
+        view.distance += (to - view.distance) * (time.delta_secs() * 0.25).min(1.0);
+    }
     sites.follow = Some(target);
     // Behind the unit (its heading turned by the orbit), above it by the pitch.
     let yaw = heading + view.orbit;
@@ -464,6 +480,9 @@ pub fn vr_panel(
         }
         if on_picture {
             view.orbit += h.thumb.x * dt * 1.5;
+            if h.thumb.y.abs() > 0.2 {
+                view.settle = None;
+            }
             view.distance = (view.distance * (-h.thumb.y * dt * 1.2).exp()).clamp(10.0, 2000.0);
         }
     }
@@ -510,6 +529,9 @@ pub fn window(
             }
             if resp.hovered() {
                 let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                if scroll != 0.0 {
+                    view.settle = None;
+                }
                 view.distance = (view.distance * (-scroll * 0.003).exp()).clamp(10.0, 2000.0);
             }
             ui.horizontal(|ui| {

@@ -153,6 +153,7 @@ mod sea;
 mod settings;
 mod sfw;
 mod shake;
+mod ship_models;
 mod side_guns;
 mod sim_render;
 mod sky;

@@ -26,6 +26,7 @@ ds-banner = Ikklikkja fuq il-mappa biex tqiegħed is-sit { $kind }
 ds-not-open-ground = Mhux fuq art miftuħa
 ds-new-gepard = Sit Gepard ġdid - ikklikkja biex tagħżlu
 ds-new-m163 = Sit M163 ġdid - ikklikkja biex tagħżlu
+ds-new-chaparral = Sit Chaparral ġdid - ikklikkja biex tagħżlu
 ds-new-patriot = Sit Patriot ġdid - ikklikkja biex tagħżlu
 ds-new-hawk = Sit Hawk ġdid - ikklikkja biex tagħżlu
 ds-new-nasams = Sit NASAMS ġdid - ikklikkja biex tagħżlu

@@ -292,5 +292,8 @@ weapon-role-39 = Lucht-lucht, semi-actieve radargeleiding, middellange afstand
 employment-39 =
     Bereik: 1-31 km, verder van voren
     Houd de enkeldoelvolging van de radar vast tot de inslag
+# AIM-174B
+weapon-role-40 = Lucht-lucht, radargeleid, groot bereik
+employment-40 = Bereik: 3-112 km, verder van voren
 loadout-wingmen = WINGMEN
     .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten

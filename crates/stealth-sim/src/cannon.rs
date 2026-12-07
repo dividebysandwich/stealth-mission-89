@@ -54,7 +54,7 @@ pub(crate) fn unit_toughness(kind: GroundKind, anti_armour: bool) -> Option<f64>
         // The armoured personnel carriers' thinner armour.
         k if k.apc() => 6.0,
         k if k.carrier() => 8.0,
-        Zsu | Gepard | Zsu572 | M163 => 6.0,
+        Zsu | Gepard | Zsu572 | M163 | Chaparral => 6.0,
         Manpads => 2.0,
         CivTruck | ArmyTruck | Technical | Usv => 3.0,
         _ => 4.0,

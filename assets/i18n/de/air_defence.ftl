@@ -26,6 +26,7 @@ ds-banner = Auf die Karte klicken, um die { $kind }-Stellung zu setzen
 ds-not-open-ground = Nicht auf freiem Gelände
 ds-new-gepard = Neuer Gepard-Standort - zum Bestimmen klicken
 ds-new-m163 = Neuer M163-Standort - zum Bestimmen klicken
+ds-new-chaparral = Neuer Chaparral-Standort - zum Bestimmen klicken
 ds-new-patriot = Neuer Patriot-Standort - zum Bestimmen klicken
 ds-new-hawk = Neuer Hawk-Standort - zum Bestimmen klicken
 ds-new-nasams = Neuer NASAMS-Standort - zum Bestimmen klicken

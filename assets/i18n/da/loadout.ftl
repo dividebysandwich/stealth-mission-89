@@ -292,5 +292,8 @@ weapon-role-39 = Luft-til-luft, semiaktiv radarmålsøgning, mellemlang rækkevi
 employment-39 =
     Rækkevidde: 1-31 km, længere forfra
     Hold radarens enkeltmålsfølgning, til den rammer
+# AIM-174B
+weapon-role-40 = Luft-til-luft, radarstyret, lang rækkevidde
+employment-40 = Rækkevidde: 3-112 km, længere forfra
 loadout-wingmen = WINGMEN
     .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer

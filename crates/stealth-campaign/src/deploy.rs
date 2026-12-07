@@ -13,7 +13,7 @@ use crate::{CampaignEvent, GroundView, Report, WorldView};
 /// The ground a site takes (map units from its unit).
 pub fn footprint(kind: DefenceKind) -> i32 {
     match kind {
-        DefenceKind::Gepard => DEPLOY_FOOTPRINT_GEPARD,
+        DefenceKind::Gepard | DefenceKind::Chaparral => DEPLOY_FOOTPRINT_GEPARD,
         DefenceKind::Patriot => DEPLOY_FOOTPRINT_PATRIOT,
         DefenceKind::Drones => DEPLOY_FOOTPRINT_DRONES,
         DefenceKind::Nasams => DEPLOY_FOOTPRINT_NASAMS,
@@ -31,7 +31,7 @@ pub fn fast_track_cost(d: &Deployment) -> f64 {
 /// The loads of cargo a site needs.
 pub fn loads(kind: DefenceKind) -> u8 {
     match kind {
-        DefenceKind::Gepard => DEPLOY_LOADS_GEPARD,
+        DefenceKind::Gepard | DefenceKind::Chaparral => DEPLOY_LOADS_GEPARD,
         DefenceKind::Patriot => DEPLOY_LOADS_PATRIOT,
         DefenceKind::Drones => DEPLOY_LOADS_DRONES,
         DefenceKind::Nasams => DEPLOY_LOADS_NASAMS,
@@ -43,8 +43,14 @@ pub fn loads(kind: DefenceKind) -> u8 {
 impl CampaignState {
     /// Why a new site may not go to (x, y) (the helipad; a site of `kind`), None
     /// if it may: on land in friendly territory, clear of the towns, airfields and other world
-    /// A side fields air defence site `kind` in the era, or the unit standing in for it (every
-    /// one in the theater's own).
+    /// The period the campaign is fought in: the era's, or the theater's own when it is flown
+    /// as built.
+    pub fn period(&self) -> stealth_mission::Era {
+        self.setup.era.in_theater(&self.setup.theater_code)
+    }
+
+    /// A side fields air defence site `kind` in the era, or the unit standing in for it (in
+    /// the theater's own: every one in service in its period).
     pub fn fields(&self, side: Side, kind: DefenceKind) -> bool {
         if kind == DefenceKind::Drones {
             return self.setup.era.has_drones();
@@ -54,6 +60,10 @@ impl CampaignState {
                 let r = r.side(side == Side::Blue);
                 r.fields(name) || kind.stand_in_name().is_some_and(|s| r.fields(s))
             }
+            (None, Some(name)) => stealth_mission::eras::AIR_DEFENCE
+                .iter()
+                .find(|a| a.0 == name)
+                .is_none_or(|a| self.period().allows(a.1)),
             _ => true,
         }
     }

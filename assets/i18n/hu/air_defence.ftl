@@ -26,6 +26,7 @@ ds-banner = Kattintson a térképre a(z) { $kind } állás elhelyezéséhez
 ds-not-open-ground = Nem nyílt terepen van
 ds-new-gepard = Új Gepard-állás - kattints a kijelöléshez
 ds-new-m163 = Új M163-állás - kattints a kijelöléshez
+ds-new-chaparral = Új Chaparral-állás - kattints a kijelöléshez
 ds-new-patriot = Új Patriot-állás - kattints a kijelöléshez
 ds-new-hawk = Új Hawk-állás - kattints a kijelöléshez
 ds-new-nasams = Új NASAMS-állás - kattints a kijelöléshez

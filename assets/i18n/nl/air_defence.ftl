@@ -26,6 +26,7 @@ ds-banner = Klik op de kaart om de { $kind }-stelling te plaatsen
 ds-not-open-ground = Niet op open terrein
 ds-new-gepard = Nieuwe Gepard-stelling - klik om aan te wijzen
 ds-new-m163 = Nieuwe M163-stelling - klik om aan te wijzen
+ds-new-chaparral = Nieuwe Chaparral-stelling - klik om aan te wijzen
 ds-new-patriot = Nieuwe Patriot-stelling - klik om aan te wijzen
 ds-new-hawk = Nieuwe Hawk-stelling - klik om aan te wijzen
 ds-new-nasams = Nieuwe NASAMS-stelling - klik om aan te wijzen

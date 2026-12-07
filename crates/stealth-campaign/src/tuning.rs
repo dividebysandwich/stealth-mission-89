@@ -546,6 +546,14 @@ pub const FLAMINGO_SALVO: u8 = 1;
 pub const DEPLOY_LOADS_ISKANDER_SITE: u8 = 3;
 pub const RED_CARGO_GAP: f64 = 10.0 * 60.0;
 
+/// A carrier group's Tomahawks, ordered by the players at a target of their choice: the
+/// materiel each costs, the most in one order, how long the ships take to programme and fire
+/// them (campaign s), and how long after an order the next may follow.
+pub const TOMAHAWK_COST: f64 = 10.0;
+pub const TOMAHAWK_MAX: u8 = 4;
+pub const TOMAHAWK_PREPARE: f64 = 5.0 * 60.0;
+pub const TOMAHAWK_REST: f64 = 20.0 * 60.0;
+
 // ------------------------------------------------------------------- strategic facilities
 
 /// In-game days each kind of facility is out of action once destroyed (`facilities.rs`).

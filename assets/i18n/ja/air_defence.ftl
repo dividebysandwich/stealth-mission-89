@@ -26,6 +26,7 @@ ds-banner = マップをクリックして{ $kind }陣地を配置
 ds-not-open-ground = 開けた土地ではありません
 ds-new-gepard = 新しいゲパルト陣地 - クリックして指定
 ds-new-m163 = 新しいM163陣地 - クリックして指定
+ds-new-chaparral = 新しいChaparral陣地 - クリックして指定
 ds-new-patriot = 新しいパトリオット陣地 - クリックして指定
 ds-new-hawk = 新しいホーク陣地 - クリックして指定
 ds-new-nasams = 新しいNASAMS陣地 - クリックして指定

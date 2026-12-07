@@ -292,5 +292,8 @@ weapon-role-39 = Zrak-zrak, poluaktivno radarsko samonavođenje, srednji domet
 employment-39 =
     Domet: 1-31 km, dalje čeono
     Držite radarsko praćenje jednog cilja do pogotka
+# AIM-174B
+weapon-role-40 = Zrak-zrak, radarski vođen, veliki domet
+employment-40 = Domet: 3-112 km, dalje čeono
 loadout-wingmen = PRATITELJI
     .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi

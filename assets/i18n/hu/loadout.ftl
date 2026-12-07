@@ -292,5 +292,8 @@ weapon-role-39 = Levegő-levegő, félaktív radaros önirányítás, közepes h
 employment-39 =
     Hatótávolság: 1-31 km, szemből nagyobb
     Tartsa a radar egycélos követését a találatig
+# AIM-174B
+weapon-role-40 = Levegő-levegő, radarirányítású, nagy hatótávolság
+employment-40 = Hatótávolság: 3-112 km, szemből nagyobb
 loadout-wingmen = KÍSÉRŐK
     .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat

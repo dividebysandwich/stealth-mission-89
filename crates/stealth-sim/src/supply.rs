@@ -20,7 +20,9 @@ use crate::ai_loadout::{AiLoadout, FighterTask};
 use crate::campaign::{CampaignFlight, Role};
 use crate::csar::{BLACKHAWK, HIND};
 use crate::math::{bearing, cdiv, clamp_q, s16};
-use crate::station::{initial_stock, initial_stock2, initial_stock3, initial_stock4, mannable};
+use crate::station::{
+    initial_stock, initial_stock2, initial_stock3, initial_stock4, mannable, stocked,
+};
 use crate::types::*;
 
 /// A drop counts within this distance of the unit (m), this low over the ground (m), after
@@ -432,7 +434,7 @@ impl Sim {
             let a = &self.units[k];
             let c = unit_centre(a);
             !a.destroyed
-                && mannable(a.kind)
+                && (mannable(a.kind) || stocked(a.kind))
                 && self.aaa_blue(k)
                 && ((east - c.0) as f64).hypot((south - c.1) as f64) * M_PER_WU <= DROP_RADIUS
         })
@@ -442,7 +444,7 @@ impl Sim {
     /// radar's battery's, a Gepard's; 0 for anything else).
     pub fn stock_missing(&self, k: usize) -> i32 {
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return 0 };
-        if kind.battery_radar().is_none() && !kind.blue_gun() {
+        if !stocked(kind) {
             return 0;
         }
         (initial_stock(kind) - self.stockpile(k)).max(0)
@@ -490,7 +492,7 @@ impl Sim {
             return;
         }
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return };
-        if kind.battery_radar().is_none() && !kind.blue_gun() {
+        if !stocked(kind) {
             self.restock(k);
             return;
         }
@@ -507,7 +509,7 @@ impl Sim {
         }
         self.defence_sizes();
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return };
-        if !mannable(kind) {
+        if !mannable(kind) && !stocked(kind) {
             return;
         }
         let d = &mut self.campaign.as_mut().expect("campaign").defence;

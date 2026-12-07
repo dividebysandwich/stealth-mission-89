@@ -26,6 +26,7 @@ ds-banner = Faceți clic pe hartă pentru a plasa poziția { $kind }
 ds-not-open-ground = Nu este pe teren deschis
 ds-new-gepard = Amplasament Gepard nou - clic pentru a-l desemna
 ds-new-m163 = Amplasament M163 nou - clic pentru a-l desemna
+ds-new-chaparral = Amplasament Chaparral nou - clic pentru a-l desemna
 ds-new-patriot = Amplasament Patriot nou - clic pentru a-l desemna
 ds-new-hawk = Amplasament Hawk nou - clic pentru a-l desemna
 ds-new-nasams = Amplasament NASAMS nou - clic pentru a-l desemna

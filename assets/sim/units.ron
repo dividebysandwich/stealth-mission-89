@@ -124,6 +124,9 @@
         // The F-35C Lightning II, a player's aircraft, flown by the AI on strikes and patrols too
         // (appended).
         (id: "f35c", name: "F-35C", nato: "Lightning II", mach: 1.6, radius_km: 1100, agility: 5, radar: "friendly", model: 37, stealth: 45, from: 2019),
+        // The carrier groups' Tomahawk (appended), flown by strike_missiles.rs: a campaign's
+        // players order it from the escorts' launch cells.
+        (id: "tomahawk", name: "Tomahawk", nato: "BGM-109", kmh: 880, radius_km: 1600, agility: 1, radar: "none", model: 97, kind: Drone, from: 1983),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,
@@ -227,6 +230,15 @@
         // The friendly I-Hawk batteries' MIM-23B (the eras before the Patriot, appended; the
         // enemy's Hawk sites keep "hawk" and its classic flight).
         (id: "mim23", name: "MIM-23 Hawk", family: Sam, range_km: 40, mach: 2.4, g: 20, seeker: SemiActive, model: 15, from: 1960),
+        // The friendly M48 Chaparral's missile (appended): the Sidewinder off a ground rail,
+        // drawn with its store model.
+        (id: "mim72", name: "MIM-72 Chaparral", family: Sam, range_km: 9, mach: 1.5, g: 25, seeker: Ir, model: 50, from: 1969, to: 1998),
+        // The Arleigh Burke escorts' Standard missiles (appended): the SM-2MR, and from 2013
+        // the SM-6 on its booster (the contributed model, with and without it).
+        (id: "sm2", name: "RIM-66 SM-2MR", family: Sam, range_km: 74, mach: 3.5, g: 25, seeker: SemiActive, model: 98, from: 1983),
+        (id: "sm6", name: "RIM-174 SM-6", family: Sam, range_km: 240, mach: 3.5, g: 30, seeker: TrackViaMissile, model: 99, from: 2013),
+        // The F/A-18E's AIM-174B (appended): the SM-6 hung from a pylon, without its booster.
+        (id: "aim174", name: "AIM-174B", family: Air, range_km: 240, mach: 3.5, g: 22, seeker: PlayerAam, model: 1, from: 2024),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well
@@ -343,6 +355,8 @@
         // The F-14's long-range and medium-range air-to-air missiles (the AMRAAM's picture).
         (id: "aim54", short: "AIM-54C", long: "Phoenix", missile: "aim54", picture: 3, bay: 1),
         (id: "aim7m", short: "AIM-7M", long: "Sparrow", missile: "aim7m", picture: 3, bay: 2),
+        // The F/A-18E's very long range air-to-air missile (the AMRAAM's picture).
+        (id: "aim174", short: "AIM-174B", long: "Gunslinger", missile: "aim174", picture: 3, bay: 1),
     ],
     // What the player carries besides the stores: the dispensers' flares, chaff and towed
     // decoys, and the cannon's rounds (an F-16's ALE-40 and M61).

@@ -444,7 +444,9 @@ impl Sim {
                             || u.kind.missile_launcher()
                             || u.burst > 0
                             || self.manned_by(i).is_some()
-                            || u.kind.mobile() && self.ground_busy(i))
+                            || u.kind.mobile() && self.ground_busy(i)
+                            // A Chaparral's launch station on its way to the target or back.
+                            || self.sam_vehicle_busy(i))
                 })
                 .map(|(i, u)| (i as u16, u.aim_az, u.aim_el, u.burst, u.tracking))
                 .collect(),

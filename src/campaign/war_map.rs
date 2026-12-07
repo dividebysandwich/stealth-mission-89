@@ -316,6 +316,7 @@ pub(super) fn map(
     test_watch(sim, unit_view, &pic, test_taken);
     super::designate::waiting(&painter, &view, st);
     super::frag::draw(&painter, &view, c, sim);
+    super::tomahawk::draw(&painter, &view, c, sim);
     if pic.player.is_none()
         && let Some(b) = parked.and_then(|b| st.site(b as u16))
     {
@@ -446,6 +447,7 @@ pub(super) fn map(
             Some(t!("ds-banner", kind = super::designate::era_label(c.state(), kind)).to_string())
         }
         (None, Some(d)) => Some(t!("fr-banner", kind = super::ops::kind_name(d.kind)).to_string()),
+        _ if c.ui.tomahawk.is_some() => Some(t!("tk-banner").to_string()),
         _ => None,
     };
     if let Some(text) = banner {
@@ -472,6 +474,7 @@ pub(super) fn map(
                         {
                             c.ui.designate = None;
                             c.ui.frag = None;
+                            c.ui.tomahawk = None;
                         }
                     });
                 });
@@ -484,7 +487,7 @@ pub(super) fn map(
         c.ui.preset_before = None;
     }
     // What is under the pointer (not the controls): its tooltip; a click picks it.
-    let designating = c.ui.designate.is_some() || c.ui.frag.is_some();
+    let designating = c.ui.designate.is_some() || c.ui.frag.is_some() || c.ui.tomahawk.is_some();
     let hover = resp.hover_pos().filter(|&p| !over.iter().any(|r| r.contains(p)));
     if !designating && let Some(pos) = hover {
         let mark =
@@ -531,6 +534,7 @@ pub(super) fn map(
     layers.keep(ui.ctx(), preset.id());
     super::designate::pointer(ui, &painter, &view, &resp, c, sim, scenery);
     super::frag::pointer(ui, &painter, &view, &resp, c, sim);
+    super::tomahawk::pointer(ui, &painter, &view, &resp, c, sim);
 }
 
 /// The colour of the selection's outline now: black to white and back, once a second.
@@ -644,13 +648,15 @@ fn test_watch(
             Some(k) => (UnitRef::Aaa(k), "NASAMS".to_string(), true),
             None => return,
         },
-        // The eras' units: an enemy KS-19 or its Fire Can, a friendly I-Hawk launcher or M163.
-        Some(w @ ("ks19" | "firecan" | "hawk" | "m163")) => {
+        // The eras' units: an enemy KS-19 or its Fire Can, a friendly I-Hawk launcher, M163 or
+        // Chaparral.
+        Some(w @ ("ks19" | "firecan" | "hawk" | "m163" | "chaparral")) => {
             use stealth_sim::aaa::GroundKind as K;
             let (kind, blue) = match w {
                 "ks19" => (K::Ks19, false),
                 "firecan" => (K::FireCan, false),
                 "hawk" => (K::HawkLauncher, true),
+                "chaparral" => (K::Chaparral, true),
                 _ => (K::M163, true),
             };
             match ground(kind, blue, false) {

@@ -349,6 +349,7 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
                     | GroundKind::HawkRadar
                     | GroundKind::Gepard
                     | GroundKind::M163
+                    | GroundKind::Chaparral
                     | GroundKind::Manpads
                     | GroundKind::DroneCenter
             ) {
@@ -797,6 +798,7 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
                 sym(Icon::AirDefenceMissile).echelon(Echelon::Battery)
             }
             GroundKind::Gepard | GroundKind::M163 => sym(Icon::AirDefenceGun).tracked(),
+            GroundKind::Chaparral => sym(Icon::AirDefenceMissile).tracked(),
             GroundKind::DroneCenter => {
                 Symbol::new(Affiliation::Friend, Dimension::Installation, Icon::Uav)
             }
@@ -827,6 +829,15 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
             painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
             for dx in [-1.5, 1.5] {
                 painter.line_segment([p + egui::vec2(dx, -3.5), p + egui::vec2(dx, -7.5)], stroke);
+            }
+        }
+        // A Chaparral: a square with its two pairs of rails raised either side.
+        GroundKind::Chaparral => {
+            let r = egui::Rect::from_center_size(p, egui::vec2(7.0, 7.0));
+            painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
+            for dx in [-3.5, 3.5] {
+                let foot = p + egui::vec2(dx, 1.5);
+                painter.line_segment([foot, foot + egui::vec2(dx * 0.6, -8.0)], stroke);
             }
         }
         // A drone command center: a square with a drone's wings in it.

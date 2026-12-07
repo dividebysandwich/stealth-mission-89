@@ -292,5 +292,8 @@ weapon-role-39 = Powietrze-powietrze, półaktywne naprowadzanie radarowe, śred
 employment-39 =
     Zasięg: 1-31 km, większy przy ataku z przedniej półsfery
     Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
+# AIM-174B
+weapon-role-40 = Powietrze-powietrze, naprowadzany radarowo, duży zasięg
+employment-40 = Zasięg: 3-112 km, większy przy ataku z przedniej półsfery
 loadout-wingmen = SKRZYDŁOWI
     .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy

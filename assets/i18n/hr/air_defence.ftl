@@ -26,6 +26,7 @@ ds-banner = Kliknite na kartu za postavljanje položaja { $kind }
 ds-not-open-ground = Nije na otvorenom terenu
 ds-new-gepard = Novi položaj Gepard - kliknite za određivanje
 ds-new-m163 = Novi položaj M163 - kliknite za određivanje
+ds-new-chaparral = Novi položaj Chaparral - kliknite za određivanje
 ds-new-patriot = Novi položaj Patriot - kliknite za određivanje
 ds-new-hawk = Novi položaj Hawk - kliknite za određivanje
 ds-new-nasams = Novi položaj NASAMS - kliknite za određivanje

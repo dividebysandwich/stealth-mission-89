@@ -102,12 +102,16 @@ fn vietnam_war_in_its_own_time() {
     }
     assert!(!flown.iter().any(|f| f == "a50" || f == "e767"), "{flown:?}");
     for (blue, n) in &ad {
-        assert!(!blue || ["Manpads", "M163", "Hawk"].contains(&n.as_str()), "blue {n}");
+        assert!(
+            !blue || ["Manpads", "M163", "Hawk", "Chaparral"].contains(&n.as_str()),
+            "blue {n}"
+        );
         assert!(*blue || n != "Gepard" && n != "Patriot" && n != "Nasams", "red {n}");
     }
     let has = |blue: bool, n: &str| ad.contains(&(blue, n.to_string()));
     assert!(has(false, "Ks19"), "no KS-19 batteries: {ad:?}");
     assert!(has(true, "M163"), "no M163s: {ad:?}");
+    assert!(has(true, "Chaparral"), "no Chaparrals: {ad:?}");
     assert!(has(true, "Hawk"), "no Hawk batteries: {ad:?}");
     let tanks = |blue: bool| {
         let mut v: Vec<&str> =

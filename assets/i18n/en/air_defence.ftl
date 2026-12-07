@@ -27,6 +27,7 @@ ds-not-open-ground = Not on open ground
 ds-too-steep = Too steep a hillside
 ds-new-gepard = New Gepard site - click to designate
 ds-new-m163 = New M163 site - click to designate
+ds-new-chaparral = New Chaparral site - click to designate
 ds-new-patriot = New Patriot site - click to designate
 ds-new-hawk = New Hawk site - click to designate
 ds-new-nasams = New NASAMS site - click to designate

@@ -92,7 +92,7 @@ fn sam_label(st: &CampaignState, sim: &Sim, k: ObjectId) -> String {
 
 /// A target's name: a SAM site's type and place, else the title its frag would have (the
 /// board's own titles: "Strike - Drone factory near Radom").
-fn label(st: &CampaignState, sim: &Sim, kind: MissionKind, t: &FragTarget) -> String {
+pub(super) fn label(st: &CampaignState, sim: &Sim, kind: MissionKind, t: &FragTarget) -> String {
     match t {
         FragTarget::Sites(v) if v.len() == 1 => sam_label(st, sim, v[0]),
         _ => crate::mission::clean_text(&st.frag_title(kind, t).tr()),

@@ -327,6 +327,9 @@ pub struct Sim {
     /// The TELs on their way to their firing points ([`strike_missiles`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) launchers: Vec<strike_missiles::Launcher>,
+    /// The escorts' salvos leaving their launch cells one by one ([`Sim::fire_vls`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) vls: Vec<strike_missiles::FireOrder>,
     /// Apron parking spots for the parked base traffic: world x, y and heading;
     /// empty = parked on the base object (classic).
     #[serde(default)]
@@ -735,6 +738,7 @@ impl Sim {
             awacs_replies: Vec::new(),
             scrambles: Vec::new(),
             launchers: Vec::new(),
+            vls: Vec::new(),
             drones: m.drones.as_ref().map(|d| drones::Drones {
                 defend: d.defend,
                 target: d.target as i32,

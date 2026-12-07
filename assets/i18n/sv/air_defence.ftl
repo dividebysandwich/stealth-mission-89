@@ -26,6 +26,7 @@ ds-banner = Klicka på kartan för att placera { $kind }-platsen
 ds-not-open-ground = Inte på öppen mark
 ds-new-gepard = Ny Gepard-gruppering - klicka för att utse
 ds-new-m163 = Ny M163-gruppering - klicka för att utse
+ds-new-chaparral = Ny Chaparral-gruppering - klicka för att utse
 ds-new-patriot = Ny Patriot-gruppering - klicka för att utse
 ds-new-hawk = Ny Hawk-gruppering - klicka för att utse
 ds-new-nasams = Ny NASAMS-gruppering - klicka för att utse

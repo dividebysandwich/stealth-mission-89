@@ -134,6 +134,12 @@ pub struct OpsUi {
     filter: Filter,
     /// The frag being put together on the MISSIONS pane and the map (None: none).
     pub(super) frag: Option<super::frag::FragDraft>,
+    /// The Tomahawk order being put together there (None: none).
+    pub(super) tomahawk: Option<super::tomahawk::TomahawkDraft>,
+    /// `--campaign-tomahawk` gave its order.
+    pub(super) test_tomahawk: bool,
+    /// The ordered Tomahawk strikes whose launch was shown (or missed) already.
+    pub(super) tomahawks_shown: Vec<u32>,
     /// Chat messages read, the debrief seen (its sortie's id).
     chat_seen: usize,
     debrief_seen: Option<u32>,
@@ -465,6 +471,7 @@ pub fn ops_ui(
         return Ok(());
     }
     super::designate::test_aid(c, &combat.sim, scenery.as_deref());
+    super::tomahawk::test_aid(c, &combat.sim);
     let screen = ctx.content_rect();
     let room = shell::Room::of(screen.width());
     let now = ctx.input(|i| i.time);
@@ -969,6 +976,10 @@ fn missions(
         frag_panel(ui, c, sim, deck, bar);
         return;
     }
+    if c.ui.tomahawk.is_some() {
+        tomahawk_panel(ui, c, sim, deck, bar);
+        return;
+    }
     let from = |c: &ActiveCampaign, o: &MissionOffer| {
         c.state().site(o.base).map(|b| (b.x, b.y)).unwrap_or((o.x, o.y))
     };
@@ -1004,6 +1015,19 @@ fn missions(
         c.ui.frag = Some(super::frag::FragDraft::new(MissionKind::Sead));
         c.ui.designate = None;
         c.ui.error = None;
+    }
+    // Cruise missiles from the carrier group's escorts, where the campaign has them.
+    if c.state().tomahawks_offered() {
+        ui.add_space(4.0);
+        let strike = ui.add_enabled_ui(!over, |ui| {
+            shell::button(ui, Some(icon::SINGLE_MISSION), t!("tk-strike"), false, 44.0, Some(w))
+                .on_hover_text(t!("tk-strike.facts"))
+        });
+        if strike.inner.clicked() {
+            c.ui.tomahawk = Some(Default::default());
+            c.ui.designate = None;
+            c.ui.error = None;
+        }
     }
     ui.add_space(8.0);
     let front = c.state().front(Side::Blue);
@@ -1171,6 +1195,98 @@ fn frag_panel(
     )
     .primary();
     go.why = why;
+    deck.push(go);
+}
+
+/// The MISSIONS pane while a Tomahawk strike is ordered: what to click on the map, the target
+/// picked, how many missiles and what they cost; CANCEL and ORDER go to the action bar.
+fn tomahawk_panel(
+    ui: &mut egui::Ui,
+    c: &mut ActiveCampaign,
+    sim: &stealth_sim::Sim,
+    deck: &mut Vec<Deed>,
+    bar: &mut Option<(String, String)>,
+) {
+    use stealth_campaign::tuning::{TOMAHAWK_MAX, TOMAHAWK_PREPARE};
+    let Some(d) = c.ui.tomahawk.clone() else { return };
+    section(ui, t!("tk-strike"));
+    ui.label(egui::RichText::new(t!("tk-hint")).color(DIM));
+    ui.add_space(8.0);
+    let picked = super::tomahawk::picked(c.state(), sim, &d);
+    let mut remove = false;
+    let mut focus = None;
+    match &picked {
+        None => {
+            ui.label(egui::RichText::new(t!("fr-none-picked")).small().color(DIM));
+        }
+        Some(p) => {
+            egui::Frame::new()
+                .fill(ROW)
+                .stroke(egui::Stroke::new(1.0, crate::menu::FRAME))
+                .inner_margin(egui::Margin::symmetric(10, 4))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let r = ui.add(
+                            egui::Label::new(egui::RichText::new(&p.label).color(BRIGHT))
+                                .sense(egui::Sense::click()),
+                        );
+                        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            focus = Some(egui::vec2(p.x as f32, p.y as f32));
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if shell::square_button(ui, icon::CANCEL, t!("fr-remove")).clicked() {
+                                remove = true;
+                            }
+                        });
+                    });
+                });
+        }
+    }
+    if focus.is_some() {
+        c.ui.focus = focus;
+    }
+    ui.add_space(8.0);
+    // How many missiles.
+    ui.label(egui::RichText::new(t!("tk-missiles")).small().color(DIM));
+    let numbers: Vec<String> = (1..=TOMAHAWK_MAX).map(|n| n.to_string()).collect();
+    let options: Vec<(u8, Option<char>, &str)> =
+        numbers.iter().enumerate().map(|(k, n)| (k as u8 + 1, None, n.as_str())).collect();
+    let count = shell::segmented(ui, d.count, &options, 44.0);
+    if let Some(d) = c.ui.tomahawk.as_mut() {
+        if let Some(n) = count {
+            d.count = n;
+        }
+        if remove {
+            d.picked = None;
+        }
+    }
+    let d = c.ui.tomahawk.clone().unwrap_or_default();
+    ui.add_space(8.0);
+    // Its flight from the ships to the target, after they have programmed it.
+    let st = c.state();
+    let flight = picked.as_ref().and_then(|p| {
+        let ship = st.sites.iter().find(|s| {
+            s.kind == stealth_campaign::SiteKind::Carrier && s.side == Side::Blue && s.alive()
+        })?;
+        let m = km(dist(ship.x, ship.y, p.x, p.y)) as f64 * 1000.0;
+        Some(m / stealth_campaign::missile_strikes::StrikeMissile::Tomahawk.speed())
+    });
+    let mins = ((TOMAHAWK_PREPARE + flight.unwrap_or(0.0)) / 60.0).round() as i64;
+    let cost = super::tomahawk::cost(&d).round() as i64;
+    let line = t!("tk-cost", cost = cost, mins = mins).to_string();
+    ui.label(egui::RichText::new(&line).small().color(DIM));
+    let title = picked.as_ref().map_or_else(String::new, |p| p.label.clone());
+    *bar = Some((format!("{} - {title}", t!("tk-strike")), line));
+    deck.push(Deed::new(Todo::StopTomahawk, t!("cancel"), icon::CANCEL, ""));
+    let mut go = Deed::new(
+        Todo::OrderTomahawks { target: d.picked.clone(), count: d.count },
+        t!("tk-order"),
+        icon::SINGLE_MISSION,
+        t!("tk-strike.facts"),
+    )
+    .primary();
+    go.why = super::tomahawk::refusal(c, &d);
     deck.push(go);
 }
 
@@ -1438,6 +1554,13 @@ enum Todo {
     },
     /// Stop putting a frag together.
     StopFrag,
+    /// Order the Tomahawks at the target picked.
+    OrderTomahawks {
+        target: Option<stealth_campaign::FragTarget>,
+        count: u8,
+    },
+    /// Stop ordering Tomahawks.
+    StopTomahawk,
     /// Take back a frag of the player's.
     CancelFrag {
         id: u32,
@@ -1518,6 +1641,13 @@ fn do_deed(c: &mut ActiveCampaign, unit_view: &mut super::UnitView, todo: Todo) 
             }
         }
         Todo::StopFrag => c.ui.frag = None,
+        Todo::OrderTomahawks { target, count } => {
+            if let Some(target) = target {
+                c.actions.push(Action::OrderTomahawks { target, count });
+                c.ui.tomahawk = None;
+            }
+        }
+        Todo::StopTomahawk => c.ui.tomahawk = None,
         Todo::CancelFrag { id } => c.actions.push(Action::CancelFrag { id }),
         Todo::Accept { offer, base, aircraft, loadout } => {
             if c.role != Role::Local {

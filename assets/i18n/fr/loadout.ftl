@@ -292,5 +292,8 @@ weapon-role-39 = Air-air, autoguidage radar semi-actif, moyenne portée
 employment-39 =
     Portée : 1-31 km, plus de face
     Gardez la poursuite monocible du radar jusqu'à l'impact
+# AIM-174B
+weapon-role-40 = Air-air, guidage radar, longue portée
+employment-40 = Portée : 3-112 km, plus de face
 loadout-wingmen = AILIERS
     .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres

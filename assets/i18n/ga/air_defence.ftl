@@ -26,6 +26,7 @@ ds-banner = Cliceáil ar an léarscáil chun láithreán { $kind } a chur
 ds-not-open-ground = Ní ar thalamh oscailte
 ds-new-gepard = Suíomh Gepard nua - cliceáil chun é a ainmniú
 ds-new-m163 = Suíomh M163 nua - cliceáil chun é a ainmniú
+ds-new-chaparral = Suíomh Chaparral nua - cliceáil chun é a ainmniú
 ds-new-patriot = Suíomh Patriot nua - cliceáil chun é a ainmniú
 ds-new-hawk = Suíomh Hawk nua - cliceáil chun é a ainmniú
 ds-new-nasams = Suíomh NASAMS nua - cliceáil chun é a ainmniú
