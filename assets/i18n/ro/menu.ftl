@@ -174,6 +174,19 @@ enemy-aircraft-high = Multe
     .facts =
         O a doua patrulă lângă fiecare
         Decolări de alarmă de două ori mai dese
+section-length = Durata misiunii
+length-short = Scurtă
+    .facts =
+        Ținte aproape de baze
+        Segmente scurte, cam jumătate din ruta obișnuită
+length-medium = Medie
+    .facts =
+        Distanțele obișnuite
+        Setare standard
+length-long = Lungă
+    .facts =
+        Baze și ținte îndepărtate
+        Segmente lungi, cam o dată și jumătate ruta obișnuită
 section-support = Sprijin
 support-none = Deloc
     .facts =

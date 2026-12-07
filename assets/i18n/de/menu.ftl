@@ -174,6 +174,19 @@ enemy-aircraft-high = Viele
     .facts =
         Eine zweite Patrouille neben jeder
         Doppelt so häufige Alarmstarts
+section-length = Einsatzlänge
+length-short = Kurz
+    .facts =
+        Ziele nahe den Stützpunkten
+        Kurze Etappen, etwa die halbe übliche Strecke
+length-medium = Mittel
+    .facts =
+        Die üblichen Entfernungen
+        Standardstufe
+length-long = Lang
+    .facts =
+        Weit entfernte Stützpunkte und Ziele
+        Lange Etappen, etwa das Anderthalbfache der üblichen Strecke
 section-support = Unterstützung
 support-none = Keine
     .facts =

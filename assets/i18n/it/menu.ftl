@@ -174,6 +174,19 @@ enemy-aircraft-high = Molti
     .facts =
         Una seconda pattuglia accanto a ciascuna
         Decolli su allarme due volte più frequenti
+section-length = Durata della missione
+length-short = Breve
+    .facts =
+        Obiettivi vicini alle basi
+        Tratte brevi, circa metà della rotta abituale
+length-medium = Media
+    .facts =
+        Le distanze abituali
+        Impostazione standard
+length-long = Lunga
+    .facts =
+        Basi e obiettivi lontani
+        Tratte lunghe, circa una volta e mezza la rotta abituale
 section-support = Supporto
 support-none = Nessuna
     .facts =

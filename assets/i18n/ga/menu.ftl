@@ -174,6 +174,19 @@ enemy-aircraft-high = Go leor
     .facts =
         Dara patról in aice le gach ceann
         Éirí aláraim dhá uair chomh minic
+section-length = Fad an mhisin
+length-short = Gearr
+    .facts =
+        Spriocanna gar do na bunáiteanna
+        Céimeanna gearra, thart ar leath an ghnáthbhealaigh
+length-medium = Meánach
+    .facts =
+        Na gnáthfhaid
+        Gnáthshocrú
+length-long = Fada
+    .facts =
+        Bunáiteanna agus spriocanna i bhfad uait
+        Céimeanna fada, thart ar uair go leith an ghnáthbhealaigh
 section-support = Tacaíocht
 support-none = Dada
     .facts =

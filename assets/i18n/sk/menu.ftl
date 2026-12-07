@@ -174,6 +174,19 @@ enemy-aircraft-high = Veľa
     .facts =
         Druhá hliadka vedľa každej
         Poplachové štarty dvakrát častejšie
+section-length = Dĺžka misie
+length-short = Krátka
+    .facts =
+        Ciele blízko základní
+        Krátke úseky, asi polovica zvyčajnej trasy
+length-medium = Stredná
+    .facts =
+        Zvyčajné vzdialenosti
+        Predvolené nastavenie
+length-long = Dlhá
+    .facts =
+        Vzdialené základne a ciele
+        Dlhé úseky, asi jedenapolnásobok zvyčajnej trasy
 section-support = Podpora
 support-none = Žiadna
     .facts =

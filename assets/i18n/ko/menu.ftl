@@ -174,6 +174,19 @@ enemy-aircraft-high = 많음
     .facts =
         초계마다 한 편대 더
         긴급 출격 두 배로 잦음
+section-length = 임무 길이
+length-short = 짧음
+    .facts =
+        기지 가까운 목표
+        짧은 구간, 평소 경로의 절반 정도
+length-medium = 보통
+    .facts =
+        평소 거리
+        표준 설정
+length-long = 김
+    .facts =
+        멀리 떨어진 기지와 목표
+        긴 구간, 평소 경로의 1.5배 정도
 section-support = 지원
 support-none = 없음
     .facts =

@@ -174,6 +174,19 @@ enemy-aircraft-high = Paljon
     .facts =
         Toinen partio jokaisen viereen
         Hälytyslähtöjä kaksi kertaa useammin
+section-length = Tehtävän pituus
+length-short = Lyhyt
+    .facts =
+        Kohteet lähellä tukikohtia
+        Lyhyet osuudet, noin puolet tavallisesta reitistä
+length-medium = Keskipitkä
+    .facts =
+        Tavalliset etäisyydet
+        Vakioasetus
+length-long = Pitkä
+    .facts =
+        Kaukaiset tukikohdat ja kohteet
+        Pitkät osuudet, noin puolitoistakertainen reitti
 section-support = Tuki
 support-none = Ei mitään
     .facts =

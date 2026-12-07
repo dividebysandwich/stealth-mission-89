@@ -174,6 +174,19 @@ enemy-aircraft-high = Palju
     .facts =
         Teine patrull iga patrulli kõrval
         Häirestardid kaks korda sagedamini
+section-length = Missiooni pikkus
+length-short = Lühike
+    .facts =
+        Sihtmärgid baaside lähedal
+        Lühikesed lõigud, umbes pool tavalisest marsruudist
+length-medium = Keskmine
+    .facts =
+        Tavalised vahemaad
+        Tavaseade
+length-long = Pikk
+    .facts =
+        Kauged baasid ja sihtmärgid
+        Pikad lõigud, umbes poolteist korda tavaline marsruut
 section-support = Toetus
 support-none = Puudub
     .facts =

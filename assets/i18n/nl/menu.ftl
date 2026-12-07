@@ -174,6 +174,19 @@ enemy-aircraft-high = Veel
     .facts =
         Een tweede patrouille naast elke
         Twee keer zo vaak alarmstarts
+section-length = Missieduur
+length-short = Kort
+    .facts =
+        Doelen dicht bij de bases
+        Korte trajecten, ongeveer de helft van de gebruikelijke route
+length-medium = Gemiddeld
+    .facts =
+        De gebruikelijke afstanden
+        Standaardinstelling
+length-long = Lang
+    .facts =
+        Verre bases en doelen
+        Lange trajecten, ongeveer anderhalf keer de gebruikelijke route
 section-support = Steun
 support-none = Geen
     .facts =

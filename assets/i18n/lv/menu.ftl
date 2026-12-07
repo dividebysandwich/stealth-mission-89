@@ -174,6 +174,19 @@ enemy-aircraft-high = Daudz
     .facts =
         Otra patruļa blakus katrai
         Trauksmes pacelšanās divreiz biežāk
+section-length = Misijas garums
+length-short = Īsa
+    .facts =
+        Mērķi tuvu bāzēm
+        Īsi posmi, apmēram puse no parastā maršruta
+length-medium = Vidēja
+    .facts =
+        Parastie attālumi
+        Standarta iestatījums
+length-long = Gara
+    .facts =
+        Tālas bāzes un mērķi
+        Gari posmi, apmēram pusotru reizi garāks maršruts
 section-support = Atbalsts
 support-none = Nav
     .facts =

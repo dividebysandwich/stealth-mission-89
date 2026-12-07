@@ -174,6 +174,19 @@ enemy-aircraft-high = Dużo
     .facts =
         Drugi patrol obok każdego
         Starty alarmowe dwa razy częściej
+section-length = Długość misji
+length-short = Krótka
+    .facts =
+        Cele blisko baz
+        Krótkie odcinki, około połowy zwykłej trasy
+length-medium = Średnia
+    .facts =
+        Zwykłe odległości
+        Ustawienie standardowe
+length-long = Długa
+    .facts =
+        Odległe bazy i cele
+        Długie odcinki, około półtorej zwykłej trasy
 section-support = Wsparcie
 support-none = Brak
     .facts =

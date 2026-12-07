@@ -174,6 +174,19 @@ enemy-aircraft-high = Veliko
     .facts =
         Druga patrulja ob vsaki
         Alarmni vzleti dvakrat pogosteje
+section-length = Dolžina misije
+length-short = Kratka
+    .facts =
+        Cilji blizu oporišč
+        Kratki odseki, približno polovica običajne poti
+length-medium = Srednja
+    .facts =
+        Običajne razdalje
+        Privzeta nastavitev
+length-long = Dolga
+    .facts =
+        Oddaljena oporišča in cilji
+        Dolgi odseki, približno poldruga običajna pot
 section-support = Podpora
 support-none = Brez
     .facts =

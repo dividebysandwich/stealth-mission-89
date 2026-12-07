@@ -174,6 +174,19 @@ enemy-aircraft-high = Mnogo
     .facts =
         Druga ophodnja uz svaku
         Uzbunska polijetanja dvostruko češće
+section-length = Duljina misije
+length-short = Kratka
+    .facts =
+        Ciljevi blizu baza
+        Kratke dionice, oko polovice uobičajene rute
+length-medium = Srednja
+    .facts =
+        Uobičajene udaljenosti
+        Zadana postavka
+length-long = Duga
+    .facts =
+        Udaljene baze i ciljevi
+        Duge dionice, oko jedne i pol uobičajene rute
 section-support = Potpora
 support-none = Bez
     .facts =

@@ -174,6 +174,19 @@ enemy-aircraft-high = Mange
     .facts =
         En ekstra patrulje ved siden af hver
         Dobbelt så hyppige alarmstarter
+section-length = Missionslængde
+length-short = Kort
+    .facts =
+        Mål tæt på baserne
+        Korte ben, omkring halvdelen af den sædvanlige rute
+length-medium = Mellem
+    .facts =
+        De sædvanlige afstande
+        Standardindstilling
+length-long = Lang
+    .facts =
+        Fjerne baser og mål
+        Lange ben, omkring halvanden gang den sædvanlige rute
 section-support = Støtte
 support-none = Intet
     .facts =

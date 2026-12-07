@@ -6,7 +6,7 @@ use bevy_egui::{
     PrimaryEguiContext, egui,
 };
 
-use stealth_mission::{Amount, Mission, MissionKind, Sky};
+use stealth_mission::{Amount, Length, Mission, MissionKind, Sky};
 
 use crate::aircraft::AircraftKind;
 use crate::campaign::quick::QuickStation;
@@ -81,6 +81,8 @@ pub struct MenuState {
     /// Single missions: a SEAD package takes off ahead of the player (his wingman is
     /// `Settings::wingman`).
     pub sead: bool,
+    /// Single missions: how long the route is.
+    pub length: Length,
     /// A hosted coop campaign's friendly fire.
     pub friendly_fire: bool,
     /// A campaign's players' lost aircraft come out of the friendly side's.
@@ -150,6 +152,7 @@ impl MenuState {
         self.free_flight = s.free_flight;
         (self.air_defences, self.enemy_aircraft, self.sead) =
             (s.air_defences, s.enemy_aircraft, s.sead);
+        self.length = s.length;
         (self.weather, self.cloud_cover, self.wind) = (s.weather, s.cloud_cover, s.wind);
         (self.start_hour, self.moon) = (s.start_hour, s.moon);
         self.seed = seed;
@@ -175,6 +178,7 @@ impl Default for MenuState {
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
+            length: Length::Medium,
             friendly_fire: false,
             airframe_losses: false,
             ai_missions: true,
@@ -296,6 +300,7 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
     .args(["--air-defences", state.air_defences.name()])
     .args(["--enemy-aircraft", state.enemy_aircraft.name()])
     .args(state.sead.then_some("--sead"))
+    .args(["--length", state.length.name()])
     .args(["--era", state.era.code()])
     .args(state.any_aircraft.then_some("--any-aircraft"))
     .args(["--weather", state.weather.map_or("random", Sky::name)]);
@@ -1427,6 +1432,16 @@ fn amount_options(ui: &mut egui::Ui, amount: &mut Amount, id: &str) {
     dropdown(ui, id, amount, options);
 }
 
+/// A single mission's length: how far the targets are, how long the route's legs.
+fn length_options(ui: &mut egui::Ui, length: &mut Length) {
+    section(ui, t!("section-length"));
+    let options = Length::ALL.into_iter().map(|l| {
+        let key = format!("length-{}", l.name());
+        (l, t!(&key), t_lines!(&format!("{key}.facts")))
+    });
+    dropdown(ui, "length", length, options);
+}
+
 /// The most AI wingmen a player takes along (a four-ship).
 pub(crate) fn max_wingmen() -> u8 {
     stealth_sim::wingman::MAX_WINGMEN
@@ -2056,6 +2071,7 @@ pub(crate) fn menu_ui(
             mission_settings.era = state.era;
             mission_settings.any_aircraft = state.any_aircraft;
             mission_settings.wind = state.wind;
+            mission_settings.length = state.length;
             if state.free_flight {
                 mission_settings.free_flight = true;
                 mission_settings.opponents = 0;
@@ -2111,7 +2127,7 @@ pub(crate) fn menu_ui(
         state.wind,
         state.start_hour,
         state.moon,
-        (state.air_defences, state.enemy_aircraft, state.sead),
+        (state.air_defences, state.enemy_aircraft, state.sead, state.length),
     );
     let realistic_before = settings.aircraft.lockheed();
     // One window at a time: the open dialog replaces the screen it was opened from.
@@ -2176,6 +2192,9 @@ pub(crate) fn menu_ui(
                                 opponent_options(ui, &mut state.opponents);
                             });
                             mission_options(ui, state);
+                            ui.add_enabled_ui(state.station.is_none(), |ui| {
+                                length_options(ui, &mut state.length);
+                            });
                             // (A quick air defence mission has none of these.)
                             let flight = state.station.is_none();
                             ui.add_enabled_ui(!state.free_flight && flight, |ui| {
@@ -2458,7 +2477,7 @@ pub(crate) fn menu_ui(
             state.wind,
             state.start_hour,
             state.moon,
-            (state.air_defences, state.enemy_aircraft, state.sead),
+            (state.air_defences, state.enemy_aircraft, state.sead, state.length),
         )
     {
         // Changing the mission's options leaves career mode.

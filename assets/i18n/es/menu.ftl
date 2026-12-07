@@ -174,6 +174,19 @@ enemy-aircraft-high = Muchos
     .facts =
         Una segunda patrulla junto a cada una
         Despegues de alerta el doble de frecuentes
+section-length = Duración de la misión
+length-short = Corta
+    .facts =
+        Objetivos cerca de las bases
+        Tramos cortos, cerca de la mitad de la ruta habitual
+length-medium = Media
+    .facts =
+        Las distancias habituales
+        Ajuste estándar
+length-long = Larga
+    .facts =
+        Bases y objetivos lejanos
+        Tramos largos, cerca de una vez y media la ruta habitual
 section-support = Apoyo
 support-none = Ninguna
     .facts =

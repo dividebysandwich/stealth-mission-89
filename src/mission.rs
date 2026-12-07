@@ -236,6 +236,9 @@ pub fn from_args(app: &mut App) {
         settings.enemy_aircraft = amount("--enemy-aircraft").unwrap_or_default();
         settings.sead = args.iter().any(|a| a == "--sead");
     }
+    // `--length short|medium|long`: how long the mission's route is.
+    settings.length =
+        get("--length").and_then(|s| stealth_mission::Length::parse(&s)).unwrap_or_default();
     // `--era <native|vietnam|cold_war|modern>`, `--any-aircraft`: the era flown in.
     settings.era = get("--era").and_then(|e| stealth_mission::Era::parse(&e)).unwrap_or_default();
     settings.any_aircraft = args.iter().any(|a| a == "--any-aircraft");

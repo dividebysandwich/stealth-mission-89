@@ -169,6 +169,8 @@ pub(crate) struct Gen<'a> {
     start_hour: Option<u8>,
     /// Helicopter missions ([`Gen::helicopter`]).
     helicopter: bool,
+    /// How long the mission is ([`Gen::length`]).
+    length: crate::Length,
     /// No carriers ([`Gen::land_bases`]).
     land_bases: bool,
     /// Their candidates ([`Gen::heli_tile_targets`]).
@@ -181,6 +183,9 @@ pub(crate) struct Gen<'a> {
     swap: &'a [(i16, i16)],
 }
 
+/// How far from its target a long mission's base is, where the theater has one (map units:
+/// 400 km).
+const LONG_BASE: i32 = 0x6400;
 /// Helicopter missions: the primary target this far from the takeoff base (map units, 10 to
 /// 48 km) and the secondary this close to the primary (16 km); targets picked this many times
 /// at most before the classic mission is generated instead.
@@ -251,6 +256,7 @@ impl<'a> Gen<'a> {
             special_start: special_start as i32,
             start_hour: None,
             helicopter: false,
+            length: crate::Length::Medium,
             land_bases: false,
             heli_tiles: None,
             patrol_fighter: th.patrol_fighter.as_deref(),
@@ -280,6 +286,33 @@ impl<'a> Gen<'a> {
     pub fn helicopter(mut self, on: bool) -> Self {
         self.helicopter = on;
         self
+    }
+
+    /// How long the mission is: the route's whole length a jet's targets and bases are picked
+    /// for, how far from a friendly base a helicopter's targets are.
+    pub fn length(mut self, length: crate::Length) -> Self {
+        self.length = length;
+        self
+    }
+
+    /// The route lengths (km: both bases' distances to their targets and the targets' to
+    /// each other) a mission is accepted with: the least, the most.
+    fn route_window(&self) -> (i32, i32) {
+        match self.length {
+            crate::Length::Short => (150, 450),
+            crate::Length::Medium => (450, 900),
+            crate::Length::Long => (900, 1600),
+        }
+    }
+
+    /// How far from a friendly base a helicopter's targets are (map units): the least, the
+    /// most.
+    fn heli_window(&self) -> (i32, i32) {
+        match self.length {
+            crate::Length::Short => (HELI_MIN, HELI_REACH * 5 / 8),
+            crate::Length::Medium => (HELI_MIN, HELI_REACH),
+            crate::Length::Long => (HELI_REACH * 3 / 4, HELI_REACH * 2),
+        }
     }
 
     /// Takes off and lands on land bases only (the cargo jet), as the Lockheed realism does.
@@ -621,6 +654,14 @@ impl<'a> Gen<'a> {
             return None;
         }
         let nearest = |g: &Self, t: i32| *bases.iter().min_by_key(|&&b| g.dist(t, b)).unwrap();
+        // (An airfield any near: the classic choice.)
+        let (least, far) = self.heli_window();
+        let near = if self.length == crate::Length::Long { least } else { 0 };
+        let forward = match self.length {
+            crate::Length::Short => HELI_FORWARD.min(far),
+            crate::Length::Medium => HELI_FORWARD,
+            crate::Length::Long => far * 3 / 4,
+        };
         let found = |g: &mut Self, t0: i32, b: i32, forward: bool| {
             let t1 = g.heli_secondary(t0, strike, forward, &bases)?;
             Some([t0, t1, b, nearest(g, t1)])
@@ -629,7 +670,7 @@ impl<'a> Gen<'a> {
             let fields: Vec<(i32, i32)> = (3..self.woc())
                 .filter(|&i| self.o(i).flags & 0xD01 == 1)
                 .flat_map(|i| bases.iter().map(move |&b| (i, b)))
-                .filter(|&(i, b)| self.dist(i, b) <= HELI_REACH)
+                .filter(|&(i, b)| (near..=far).contains(&self.dist(i, b)))
                 .collect();
             if !fields.is_empty() {
                 let (t0, b) = fields[self.r.r(fields.len() as i32) as usize];
@@ -640,8 +681,24 @@ impl<'a> Gen<'a> {
         }
         let mut tiles: Vec<_> =
             self.heli_tile_targets(&bases).iter().filter(|t| t.dist >= HELI_MIN).copied().collect();
-        let in_reach: Vec<_> = tiles.iter().filter(|t| t.dist <= HELI_REACH).copied().collect();
         tiles.sort_by_key(|t| t.dist);
+        // (With nothing in a medium mission's reach, a long one's is no farther than the
+        // medium one's nearest: it goes beyond them.)
+        let nearest_far = tiles.first().is_some_and(|t| t.dist > HELI_REACH);
+        let long = self.length == crate::Length::Long;
+        let in_reach: Vec<_> = tiles
+            .iter()
+            .filter(|t| (least..=far).contains(&t.dist) && !(long && nearest_far))
+            .copied()
+            .collect();
+        // (The nearest; on a long mission the nearest of those beyond them, up to twice as
+        // far.)
+        if long && let Some(first) = tiles.first().map(|t| t.dist) {
+            let beyond = least.max(first + first / 4)..=far.max(2 * first);
+            if tiles.iter().any(|t| beyond.contains(&t.dist)) {
+                tiles.retain(|t| beyond.contains(&t.dist));
+            }
+        }
         tiles.truncate(HELI_NEAREST);
         // A kind of target first (bridges may outnumber everything else), then one of them.
         let pick = |g: &mut Self, list: &[HeliTile]| {
@@ -664,14 +721,17 @@ impl<'a> Gen<'a> {
         if let Some(f) = pick(self, &in_reach) {
             return Some(f);
         }
-        for _ in 0..HELI_POINTS {
+        // (No forward position on a long mission whose targets are all far.)
+        let points = if long && nearest_far { 0 } else { HELI_POINTS };
+        for _ in 0..points {
             let b = bases[self.r.r(bases.len() as i32) as usize];
-            let (x, y) = self.heli_point(self.o(b).x as i32, self.o(b).y as i32, HELI_FORWARD);
+            let (x, y) = self.heli_point(self.o(b).x as i32, self.o(b).y as i32, forward);
             let t0 = self.find_or_place(x, y, 1);
             // Clear of every friendly base.
             if !self.heli_target(t0, strike)
                 || !self.heli_forward(t0)
-                || self.dist(t0, b) > HELI_FORWARD
+                || self.dist(t0, b) > forward
+                || self.dist(t0, b) < near
                 || bases.iter().any(|&f| self.dist(t0, f) < HELI_MIN)
             {
                 continue;
@@ -687,7 +747,8 @@ impl<'a> Gen<'a> {
     pub fn run(mut self) -> GenResult {
         let mut t = [RawTarget::default(); 2];
         let mut mtime: i32 = 0; // deadline in ticks
-        let (mut min_dist, mut attempt, limit) = (450i32, 900i32, 900i32);
+        let (mut min_dist, mut limit) = self.route_window();
+        let mut attempt = 900i32;
         let mut shape: usize = 0;
         let mut bd = [0x7FFFi32; 2];
         let mut stage = Stage::Restart;
@@ -813,6 +874,9 @@ impl<'a> Gen<'a> {
                 // bases
                 for slot in 0..2 {
                     bd[slot] = 0x7FFF;
+                    // (What the bases are picked by: the nearest's distance; on a long
+                    // mission how far off `LONG_BASE` one is.)
+                    let mut best = 0x7FFF;
                     for i in self.woc()..self.n() {
                         let o = *self.o(i);
                         let f = o.flags as i32;
@@ -844,11 +908,17 @@ impl<'a> Gen<'a> {
                             0x7FFF
                         };
                         if d < 0x7FFF {
-                            let r = s16(self.r.r(0x500) + d);
-                            let thr = s16(bd[slot] + if f & 0x200 != 0 { 0xC80 } else { 0 });
+                            let by = if self.length == crate::Length::Long {
+                                (LONG_BASE - d).abs()
+                            } else {
+                                d
+                            };
+                            let r = s16(self.r.r(0x500) + by);
+                            let thr = s16(best + if f & 0x200 != 0 { 0xC80 } else { 0 });
                             if thr > r {
                                 t[slot].base = i;
                                 bd[slot] = d;
+                                best = by;
                             }
                         }
                     }
@@ -863,6 +933,11 @@ impl<'a> Gen<'a> {
                 total = s16((self.dist(t[0].idx, t[1].idx) >> 6) + (bd[1] >> 6) + (bd[0] >> 6));
                 if total > limit + attempt || total < min_dist {
                     min_dist = s16(min_dist + self.diff - 5);
+                    // (A short mission's most grows as a long one's least shrinks: a theater
+                    // may have nothing that near.)
+                    if self.length == crate::Length::Short {
+                        limit += 2;
+                    }
                     stage = Stage::Restart;
                     continue;
                 }

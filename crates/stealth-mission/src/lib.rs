@@ -137,6 +137,36 @@ impl Amount {
     }
 }
 
+/// How long a single mission is: how far the targets are from the bases and from each other
+/// (the route's legs and its whole length). `Medium` is the classic game's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Length {
+    Short,
+    #[default]
+    Medium,
+    Long,
+}
+
+impl Length {
+    pub const ALL: [Length; 3] = [Self::Short, Self::Medium, Self::Long];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Short => "short",
+            Self::Medium => "medium",
+            Self::Long => "long",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.name().eq_ignore_ascii_case(s))
+    }
+
+    pub fn is_medium(&self) -> bool {
+        *self == Self::Medium
+    }
+}
+
 /// Player choices that feed the generator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MissionSettings {
@@ -191,6 +221,10 @@ pub struct MissionSettings {
     /// at the SAM sites along his route (the simulation's).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sead: bool,
+    /// How long the mission is: the route's legs and its whole length (the generator's choice
+    /// of targets and bases, a free flight's legs).
+    #[serde(default, skip_serializing_if = "Length::is_medium")]
+    pub length: Length,
     /// The era flown in ([`eras`]): the theater's date, aircraft and air defences of that time.
     #[serde(default, skip_serializing_if = "Era::is_native")]
     pub era: Era,
@@ -224,6 +258,7 @@ impl Default for MissionSettings {
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
+            length: Length::Medium,
             era: Era::Native,
             any_aircraft: false,
         }
@@ -550,6 +585,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     .start_hour(s.start_hour)
     .helicopter(s.helicopter)
     .land_bases(s.land_bases)
+    .length(s.length)
     .era(variant, &steps)
     .run();
     let mut g = g;

@@ -174,6 +174,19 @@ enemy-aircraft-high = Banyak
     .facts =
         Patroli kedua di samping masing-masing
         Lepas landas darurat dua kali lebih sering
+section-length = Durasi misi
+length-short = Pendek
+    .facts =
+        Sasaran dekat pangkalan
+        Etape pendek, sekitar setengah rute biasa
+length-medium = Sedang
+    .facts =
+        Jarak biasa
+        Pengaturan standar
+length-long = Panjang
+    .facts =
+        Pangkalan dan sasaran jauh
+        Etape panjang, sekitar satu setengah kali rute biasa
 section-support = Dukungan
 support-none = Tidak ada
     .facts =

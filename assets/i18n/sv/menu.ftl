@@ -174,6 +174,19 @@ enemy-aircraft-high = Många
     .facts =
         En andra patrull bredvid varje
         Dubbelt så täta larmstarter
+section-length = Uppdragslängd
+length-short = Kort
+    .facts =
+        Mål nära baserna
+        Korta sträckor, ungefär halva den vanliga rutten
+length-medium = Medel
+    .facts =
+        De vanliga avstånden
+        Standardinställning
+length-long = Lång
+    .facts =
+        Avlägsna baser och mål
+        Långa sträckor, ungefär en och en halv gång den vanliga rutten
 section-support = Understöd
 support-none = Inget
     .facts =

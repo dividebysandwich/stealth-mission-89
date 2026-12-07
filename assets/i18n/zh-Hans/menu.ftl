@@ -174,6 +174,19 @@ enemy-aircraft-high = 多
     .facts =
         每支巡逻旁再加一支
         紧急起飞频率加倍
+section-length = 任务长度
+length-short = 短
+    .facts =
+        目标靠近基地
+        航段较短，约为通常航线的一半
+length-medium = 中
+    .facts =
+        通常的距离
+        标准设置
+length-long = 长
+    .facts =
+        基地和目标较远
+        航段较长，约为通常航线的一倍半
 section-support = 支援
 support-none = 无
     .facts =

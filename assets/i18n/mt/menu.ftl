@@ -174,6 +174,19 @@ enemy-aircraft-high = Ħafna
     .facts =
         It-tieni pattulja ħdejn kull waħda
         Tluq ta' allarm darbtejn aktar spiss
+section-length = Tul tal-missjoni
+length-short = Qasira
+    .facts =
+        Miri qrib il-bażijiet
+        Partijiet qosra, madwar nofs ir-rotta tas-soltu
+length-medium = Medja
+    .facts =
+        Id-distanzi tas-soltu
+        Issettjar standard
+length-long = Twila
+    .facts =
+        Bażijiet u miri mbiegħda
+        Partijiet twal, madwar darba u nofs ir-rotta tas-soltu
 section-support = Appoġġ
 support-none = Xejn
     .facts =

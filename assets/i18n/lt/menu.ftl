@@ -174,6 +174,19 @@ enemy-aircraft-high = Daug
     .facts =
         Antras patrulis šalia kiekvieno
         Kilimai pagal aliarmą dvigubai dažniau
+section-length = Misijos trukmė
+length-short = Trumpa
+    .facts =
+        Taikiniai arti bazių
+        Trumpi etapai, maždaug pusė įprasto maršruto
+length-medium = Vidutinė
+    .facts =
+        Įprasti atstumai
+        Standartinis nustatymas
+length-long = Ilga
+    .facts =
+        Tolimos bazės ir taikiniai
+        Ilgi etapai, maždaug pusantro karto ilgesnis maršrutas
 section-support = Parama
 support-none = Nėra
     .facts =

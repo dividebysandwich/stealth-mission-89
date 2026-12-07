@@ -174,6 +174,19 @@ enemy-aircraft-high = Beaucoup
     .facts =
         Une deuxième patrouille près de chacune
         Décollages d'alerte deux fois plus fréquents
+section-length = Durée de la mission
+length-short = Courte
+    .facts =
+        Cibles proches des bases
+        Branches courtes, environ la moitié du trajet habituel
+length-medium = Moyenne
+    .facts =
+        Les distances habituelles
+        Réglage standard
+length-long = Longue
+    .facts =
+        Bases et cibles éloignées
+        Longues branches, environ une fois et demie le trajet habituel
 section-support = Soutien
 support-none = Aucune
     .facts =

@@ -65,6 +65,13 @@ pub fn for_free_flight(m: &mut Mission, data: &GameData) {
     let w = &m.world;
     let home = (m.takeoff.position.x, m.takeoff.position.y);
     let (lo, hi) = if m.settings.helicopter { HELI_LEG } else { LEG };
+    // (A short flight's legs half as long, a long one's twice.)
+    let k = match m.settings.length {
+        crate::Length::Short => 0.5,
+        crate::Length::Medium => 1.0,
+        crate::Length::Long => 2.0,
+    };
+    let (lo, hi) = (lo * k, hi * k);
     let mut rng =
         MscRand::new(m.rng.holdrand_entry ^ 0x4652_4545 ^ ((m.settings.theater as u32) << 20));
     let places: Vec<usize> = (3..w.objects.len()).filter(|&i| place(&w.objects[i])).collect();

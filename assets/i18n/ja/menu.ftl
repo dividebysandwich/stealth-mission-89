@@ -174,6 +174,19 @@ enemy-aircraft-high = 多数
     .facts =
         各哨戒にもう1隊
         緊急発進が2倍の頻度
+section-length = ミッションの長さ
+length-short = 短い
+    .facts =
+        目標は基地の近く
+        短い区間、通常の経路の約半分
+length-medium = 普通
+    .facts =
+        通常の距離
+        標準設定
+length-long = 長い
+    .facts =
+        遠くの基地と目標
+        長い区間、通常の経路の約1.5倍
 section-support = 支援
 support-none = なし
     .facts =

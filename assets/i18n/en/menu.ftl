@@ -174,6 +174,19 @@ enemy-aircraft-high = Many
     .facts =
         A second patrol beside each
         Bases scramble twice as often
+section-length = Mission length
+length-short = Short
+    .facts =
+        Targets close to the bases
+        Short legs, about half the usual route
+length-medium = Medium
+    .facts =
+        The usual distances
+        Standard setting
+length-long = Long
+    .facts =
+        Distant bases and targets
+        Long legs, about one and a half times the usual route
 section-support = Support
 support-none = None
     .facts =

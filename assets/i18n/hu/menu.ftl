@@ -174,6 +174,19 @@ enemy-aircraft-high = Sok
     .facts =
         Egy második járőr mindegyik mellett
         Kétszer gyakoribb riasztásos felszállások
+section-length = Küldetés hossza
+length-short = Rövid
+    .facts =
+        Célpontok a bázisok közelében
+        Rövid szakaszok, a szokásos útvonal körülbelül fele
+length-medium = Közepes
+    .facts =
+        A szokásos távolságok
+        Alapbeállítás
+length-long = Hosszú
+    .facts =
+        Távoli bázisok és célpontok
+        Hosszú szakaszok, a szokásos útvonal körülbelül másfélszerese
 section-support = Támogatás
 support-none = Nincs
     .facts =

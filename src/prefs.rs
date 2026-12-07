@@ -51,6 +51,8 @@ pub struct Prefs {
     pub air_defences: stealth_mission::Amount,
     pub enemy_aircraft: stealth_mission::Amount,
     pub sead: bool,
+    /// Single missions: how long the route is.
+    pub length: stealth_mission::Length,
     pub friendly_fire: bool,
     pub airframe_losses: bool,
     pub ai_missions: bool,
@@ -175,6 +177,7 @@ impl Default for Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
+            length: menu.length,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -324,6 +327,7 @@ impl Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
+            length: menu.length,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -423,6 +427,7 @@ impl Prefs {
         menu.free_flight = self.free_flight;
         (menu.air_defences, menu.enemy_aircraft, menu.sead) =
             (self.air_defences, self.enemy_aircraft, self.sead);
+        menu.length = self.length;
         menu.friendly_fire = self.friendly_fire;
         menu.airframe_losses = self.airframe_losses;
         menu.ai_missions = self.ai_missions;
