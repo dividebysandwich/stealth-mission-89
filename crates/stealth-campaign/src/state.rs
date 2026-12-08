@@ -1872,7 +1872,7 @@ impl CampaignState {
         let gu = world.ground_unit_count as usize;
         let mut sites: Vec<Site> = Vec::new();
         for (i, o) in world.objects.iter().enumerate().skip(3) {
-            let (x, y) = (o.x as u16 as i32, o.y as u16 as i32);
+            let (x, y) = (o.x, o.y);
             if (x, y) == (0, 0) {
                 continue;
             }

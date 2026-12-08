@@ -525,7 +525,7 @@ const TOWN_REACH: f32 = 192.0;
 pub fn landmark_tips(view: &MapView, m: &Mission, tips: &mut MapTips) {
     let w = &m.world;
     for (i, o) in w.objects.iter().enumerate().skip(w.ground_unit_count as usize) {
-        let (x, y) = (o.x as u16 as f32, o.y as u16 as f32);
+        let (x, y) = (o.x as f32, o.y as f32);
         if o.flags & (F::AIRFIELD | F::SHIP | F::CARRIER) != 0
             || (x, y) == (0.0, 0.0)
             || w.name(o.name as i32).is_empty()
@@ -551,7 +551,7 @@ pub fn landmark_tips(view: &MapView, m: &Mission, tips: &mut MapTips) {
 /// The mission's airfields: blue friendly, dim neutral, red hostile squares; and their `tips`.
 pub fn airfields(painter: &egui::Painter, view: &MapView, m: &Mission, tips: &mut MapTips) {
     for (i, o) in m.world.objects.iter().enumerate().filter(|(_, o)| o.flags & F::AIRFIELD != 0) {
-        let p = view.to_screen(o.x as u16 as f32, o.y as u16 as f32);
+        let p = view.to_screen(o.x as f32, o.y as f32);
         let kind = if o.flags & F::CARRIER != 0 { t!("mt-carrier") } else { t!("mt-airfield") };
         let owner = affiliation_of(o.flags);
         let (name, colour) = side(owner);

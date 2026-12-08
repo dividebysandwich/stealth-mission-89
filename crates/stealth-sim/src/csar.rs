@@ -149,7 +149,7 @@ impl Sim {
     /// as before.
     pub(crate) fn start_csar(&mut self) -> bool {
         let (x, y, _) = self.pl.chute;
-        let cell = ((y >> 11).clamp(0, 15) * 16 + (x >> 11).clamp(0, 15)) as usize;
+        let cell = self.span.index_clamped(x, y, 16);
         // A campaign's front moves: the side of the nearest airfield anyone holds.
         let enemy = if self.opts.campaign {
             self.objects

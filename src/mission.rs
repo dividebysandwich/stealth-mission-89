@@ -267,10 +267,7 @@ pub fn from_args(app: &mut App) {
                 m.takeoff = stealth_mission::Base {
                     object_index: i as i16,
                     name: w.name(o.name as i32).into(),
-                    position: stealth_mission::MapPoint {
-                        x: o.x as u16 as i32,
-                        y: o.y as u16 as i32,
-                    },
+                    position: stealth_mission::MapPoint { x: o.x, y: o.y },
                     carrier: o.flags & stealth_mission::world::flags::CARRIER != 0,
                     neutral: false,
                     distance: 0,

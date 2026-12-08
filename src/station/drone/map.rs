@@ -138,7 +138,9 @@ pub fn buttons(ui: &DroneUi, uavs: &[Uav]) -> Vec<(Button, [f32; 4], &'static st
                 let at = [4.0 + k as f32 * (kw + 4.0), 150.0, kw, 22.0];
                 out.push((Button::Kind(kind), at, kind.short(), on));
             }
-            let ok = stealth_sim::uav::route_refusal(p.kind, &p.route).is_none();
+            let ok =
+                stealth_sim::uav::route_refusal(p.kind, &p.route, stealth_formats::Span::CLASSIC)
+                    .is_none();
             out.push((Button::Launch, [4.0, 206.0, w, 28.0], "LAUNCH", ok));
             out.push((Button::Cancel, [8.0 + w, 206.0, w, 28.0], "CANCEL", true));
         }
@@ -927,7 +929,7 @@ fn plan(cv: &mut Canvas, p: &super::Plan) {
     let lines = [
         format!("{} KT  {time}", (perf.cruise / 0.514).round()),
         format!("{} WAYPOINTS", p.route.len()),
-        match stealth_sim::uav::route_refusal(p.kind, &p.route) {
+        match stealth_sim::uav::route_refusal(p.kind, &p.route, stealth_formats::Span::CLASSIC) {
             Some(why) => why.to_uppercase(),
             None => "READY".into(),
         },

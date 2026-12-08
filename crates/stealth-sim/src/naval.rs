@@ -259,7 +259,7 @@ impl Sim {
             self.objects.iter().filter(|g| g.unit_type != 0).map(|g| (g.x, g.y)).collect();
         // The ships are on level 2: 4 world units to its unit.
         let (level, wu) = (2usize, M_PER_MAP / 32.0);
-        let dim = stealth_formats::terrain::GRID_DIM[level];
+        let dim = tiles.grid.dim(level);
         let mut out = Vec::new();
         for row in 0..dim {
             for col in 0..dim {

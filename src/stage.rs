@@ -74,10 +74,8 @@ pub fn chase_start(m: &Mission) -> Option<(DVec3, f32, f32, f32)> {
     let u = m.world.flights.get(chased_unit(m)?)?;
     let h = u.heading as u16 as f64 / 65536.0 * std::f64::consts::TAU;
     let d = metres / WU;
-    let (east, north) = (
-        (u.x as u16 as f64) * 32.0 - h.sin() * d,
-        (0x8000 as f64 - u.y as u16 as f64) * 32.0 - h.cos() * d,
-    );
+    let (east, north) =
+        ((u.x as f64) * 32.0 - h.sin() * d, (0x8000 as f64 - u.y as f64) * 32.0 - h.cos() * d);
     let alt = u.alt as f64;
     Some((wu_to_bevy(east, north, alt), h as f32, alt as f32, kts))
 }

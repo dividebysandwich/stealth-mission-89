@@ -372,7 +372,7 @@ impl TheaterTiles {
 
     /// LOD1/LOD2 tile type at (col, row) (row counted north-up), -1 outside the grid.
     pub fn cell(&self, level: usize, col: i32, row: i32) -> i32 {
-        let dim = terrain::GRID_DIM[level];
+        let dim = self.grid.dim(level);
         if col < 0 || row < 0 || col >= dim || row >= dim {
             return -1;
         }

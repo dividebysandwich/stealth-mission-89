@@ -1,6 +1,6 @@
 pub mod aaa;
-pub mod air_picture;
 pub mod ai_loadout;
+pub mod air_picture;
 pub mod asw;
 pub mod awacs;
 pub mod ballistics;
@@ -206,6 +206,9 @@ pub struct Sim {
     /// Tile objects destroyed, per base shape.
     pub(crate) tile_hits: Vec<u8>,
     pub(crate) grid: Vec<u8>,
+    /// The theater's size (left out: classic).
+    #[serde(default, skip_serializing_if = "stealth_formats::Span::is_classic")]
+    pub span: stealth_formats::Span,
     pub(crate) names: Vec<String>,
     pub(crate) land_rubble: i32,
     pub(crate) water_rubble: i32,
@@ -438,8 +441,8 @@ impl Sim {
             .iter()
             .map(|o| GroundObject {
                 name: o.name as i32,
-                x: o.x as u16 as i32,
-                y: o.y as u16 as i32,
+                x: o.x,
+                y: o.y,
                 unit_type: o.unit_type as i32,
                 flags: o.flags as u16 as i32,
                 alert: o.occupant_type as i32,
@@ -452,8 +455,8 @@ impl Sim {
             .iter()
             .map(|f| FlightUnit {
                 wp: f.waypoint as i32,
-                x: f.x as u16 as i32,
-                y: f.y as u16 as i32,
+                x: f.x,
+                y: f.y,
                 alt: f.alt as i32,
                 wx: f.xp,
                 wy: f.yp,
@@ -686,6 +689,7 @@ impl Sim {
             shape_class: w.shape_class.clone(),
             tile_hits: vec![0; w.shape_class.len()],
             grid: w.grid.clone(),
+            span: w.span,
             names: w.names.clone(),
             land_rubble: w.land_rubble as i32,
             water_rubble: w.water_rubble as i32,

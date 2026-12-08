@@ -389,10 +389,9 @@ pub fn metres_of(x: i32, y: i32) -> [f64; 2] {
     [x as f64 * M_PER_MAP, (0x8000 - y) as f64 * M_PER_MAP]
 }
 
-fn place(u: &mut GroundUnit, p: [f64; 2], heading: f64) {
+fn place(u: &mut GroundUnit, p: [f64; 2], heading: f64, span: stealth_formats::Span) {
     let (x, y) = map_of(p);
-    u.x = x.clamp(0x40, 0x7FC0);
-    u.y = y.clamp(0x40, 0x7FC0);
+    (u.x, u.y) = span.clamp(x, y, 0x40);
     u.fine = Some(Fine { e: p[0] as f32, n: p[1] as f32, heading: heading as f32 });
 }
 
@@ -537,7 +536,7 @@ impl Sim {
                     rounds: crate::station::gun_rounds(kind),
                     ..Default::default()
                 };
-                place(&mut u, p, heading);
+                place(&mut u, p, heading, self.span);
                 let k = match free.pop() {
                     Some(k) => k,
                     None if self.units.len() < MAX_GROUND => {
@@ -854,6 +853,7 @@ impl Sim {
 
     /// One frame of a convoy's driving.
     fn drive(&mut self, v: &mut Convoy, speed: f64, dt: f64, look: bool) {
+        let span = self.span;
         let hills = self.hills();
         let alive: Vec<usize> =
             v.units.iter().map(|&k| k as usize).filter(|&k| !self.units[k].destroyed).collect();
@@ -879,7 +879,7 @@ impl Sim {
                     continue;
                 }
                 let (p, heading) = lane_at(&v.route, v.along - i as f64 * v.gap());
-                place(&mut self.units[k], p, heading);
+                place(&mut self.units[k], p, heading, span);
             }
             return;
         }
@@ -904,7 +904,7 @@ impl Sim {
                     }
                     let (p, heading) = point_at(&v.route, v.along - i as f64 * GAP);
                     let u = &mut self.units[k];
-                    place(u, p, heading);
+                    place(u, p, heading, span);
                     if u.kind.armour() {
                         u.aim_az = heading as f32;
                     }
@@ -938,7 +938,7 @@ impl Sim {
                             at[0] + (slot[0] - at[0]) / left * step,
                             at[1] + (slot[1] - at[1]) / left * step,
                         ];
-                        place(&mut self.units[k], p, heading);
+                        place(&mut self.units[k], p, heading, span);
                     }
                 }
             }

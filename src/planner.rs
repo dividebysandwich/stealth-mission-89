@@ -895,7 +895,7 @@ fn threat_rings(
             }
             let t = sim.threat(o.unit_type as i32)?;
             let missile = sim.missile(t.missile.map_or(o.unit_type as i32, i32::from));
-            let (x, y) = (o.x as u16 as i32, o.y as u16 as i32);
+            let (x, y) = (o.x, o.y);
             let terrain = (w.grid[((y >> 11).clamp(0, 15) * 16 + (x >> 11).clamp(0, 15)) as usize]
                 & 0xC) as f32;
             let peak = terrain * (2 * diff + t.tier as i32 + 1) as f32
@@ -1634,14 +1634,14 @@ fn map_view(
     if let Some(d) = m.drones.as_ref().filter(|_| layers.shows(Layer::Drones)) {
         let t = &m.world.objects[d.target as usize];
         for f in m.world.flights.iter().skip(d.first_unit).take(d.count) {
-            let p = to_screen(f.x as u16 as f32, f.y as u16 as f32);
+            let p = to_screen(f.x as f32, f.y as f32);
             drone_cross(&painter, p);
             let target = crate::mission::clean_text(&d.target_name);
             tips.add(p, t!("planner-uav"), "", UAV_PINK)
                 .line(t!("mt-flying-at", target = target))
                 .symbol(drone_cross);
             painter.extend(egui::Shape::dashed_line(
-                &[p, to_screen(t.x as u16 as f32, t.y as u16 as f32)],
+                &[p, to_screen(t.x as f32, t.y as f32)],
                 egui::Stroke::new(0.8, UAV_PINK.gamma_multiply(0.5)),
                 3.0,
                 4.0,
@@ -2149,6 +2149,7 @@ impl VerticalProfile {
                         continue;
                     }
                     let ctx = stealth_sim::DetectCtx {
+                        span: relief.span(),
                         px: x,
                         py: y,
                         alt: alt as i32,

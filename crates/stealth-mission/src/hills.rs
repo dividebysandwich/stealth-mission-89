@@ -11,9 +11,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Mask cells per side.
+/// Mask cells per side of a classic (512 km) theater; a larger one has as many per 512 km.
 pub const DIM: usize = 1024;
-/// The theater's side, metres.
+/// A classic theater's side, metres: map y (south) is counted down from this far north of the
+/// south edge in every theater.
 pub const THEATER_M: f64 = 512_000.0;
 /// Metres per mask cell side.
 pub const CELL_M: f64 = THEATER_M / DIM as f64;
@@ -106,7 +107,19 @@ impl std::fmt::Debug for Hills {
 impl Hills {
     /// A hills file's contents (None if it is not one).
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
-        (bytes.len() == DIM * DIM).then(|| Self(Arc::new(bytes), None))
+        let side = bytes.len().isqrt();
+        (side != 0 && side * side == bytes.len() && side % DIM == 0)
+            .then(|| Self(Arc::new(bytes), None))
+    }
+
+    /// Mask cells per side (the theater's side over `CELL_M`).
+    pub fn dim(&self) -> usize {
+        self.0.len().isqrt()
+    }
+
+    /// The theater's side in metres (a flat one's: the classic side).
+    pub fn side_m(&self) -> f64 {
+        if self.0.is_empty() { THEATER_M } else { self.dim() as f64 * CELL_M }
     }
 
     /// These hills without their level pads.
@@ -193,13 +206,14 @@ impl Hills {
         if self.0.is_empty() {
             return 0.0;
         }
+        let dim = self.dim();
         let cell = |c: i64, r: i64| {
-            if !(0..DIM as i64).contains(&c) || !(0..DIM as i64).contains(&r) {
+            if !(0..dim as i64).contains(&c) || !(0..dim as i64).contains(&r) {
                 return 0.0;
             }
-            self.0[r as usize * DIM + c as usize] as f32 * (1.0 / 255.0)
+            self.0[r as usize * dim + c as usize] as f32 * (1.0 / 255.0)
         };
-        let (fx, fy) = (e / CELL_M - 0.5, (THEATER_M - n) / CELL_M - 0.5);
+        let (fx, fy) = (e / CELL_M - 0.5, (self.side_m() - n) / CELL_M - 0.5);
         let (c, r) = (fx.floor() as i64, fy.floor() as i64);
         let (tx, ty) = ((fx - c as f64) as f32, (fy - r as f64) as f32);
         let top = cell(c, r) * (1.0 - tx) + cell(c + 1, r) * tx;
@@ -324,12 +338,13 @@ impl Hills {
         if self.0.is_empty() {
             return false;
         }
-        let col = |e: f64| ((e / CELL_M - 0.5).floor() as i64).clamp(0, DIM as i64 - 1);
-        let row =
-            |n: f64| (((THEATER_M - n) / CELL_M - 0.5).floor() as i64).clamp(0, DIM as i64 - 1);
-        let (c0, c1) = (col(e - r), (col(e + r) + 1).min(DIM as i64 - 1));
-        let (r0, r1) = (row(n + r), (row(n - r) + 1).min(DIM as i64 - 1));
-        (r0..=r1).any(|r| (c0..=c1).any(|c| self.0[r as usize * DIM + c as usize] != 0))
+        let (dim, side) = (self.dim(), self.side_m());
+        let last = dim as i64 - 1;
+        let col = |e: f64| ((e / CELL_M - 0.5).floor() as i64).clamp(0, last);
+        let row = |n: f64| (((side - n) / CELL_M - 0.5).floor() as i64).clamp(0, last);
+        let (c0, c1) = (col(e - r), (col(e + r) + 1).min(last));
+        let (r0, r1) = (row(n + r), (row(n - r) + 1).min(last));
+        (r0..=r1).any(|r| (c0..=c1).any(|c| self.0[r as usize * dim + c as usize] != 0))
     }
 }
 

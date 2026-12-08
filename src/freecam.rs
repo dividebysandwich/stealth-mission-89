@@ -50,7 +50,7 @@ fn spawn(
             "secondary" => &m.0.secondary,
             _ => return None,
         };
-        let (e, n) = crate::world::map_to_wu(t.position.x as u16, t.position.y as u16);
+        let (e, n) = crate::world::map_to_wu(t.position.x, t.position.y);
         Some(crate::world::wu_to_bevy(e, n, 0.0))
     });
     // "--pos x,z": Bevy ground position in metres.

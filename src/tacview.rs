@@ -274,7 +274,7 @@ impl AcmiWriter {
                 w,
                 "{:x},T={},Type=Ground+Static+Aerodrome,Name={},Coalition={coalition},Color={colour}",
                 AIRFIELDS + i as u32,
-                geo.map_t(o.x as u16 as f64, o.y as u16 as f64, 0.0),
+                geo.map_t(o.x as f64, o.y as f64, 0.0),
                 escape(&crate::mission::clean_text(name)),
             );
         }

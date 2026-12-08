@@ -1088,7 +1088,7 @@ fn flight_sounds(
         && !a.on_ground
     {
         let base = &m.0.landing.position;
-        let (be, bn) = crate::world::map_to_wu(base.x as u16, base.y as u16);
+        let (be, bn) = crate::world::map_to_wu(base.x, base.y);
         let (e, n, _) = crate::world::bevy_to_wu(pos.0);
         // On approach: back within range 5000 of the landing base, descending with the gear
         // down.

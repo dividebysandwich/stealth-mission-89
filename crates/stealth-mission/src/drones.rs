@@ -55,7 +55,7 @@ fn dist(a: (i32, i32), b: (i32, i32)) -> f64 {
 }
 
 fn pos(o: &WorldObject) -> (i32, i32) {
-    (o.x as u16 as i32, o.y as u16 as i32)
+    (o.x, o.y)
 }
 
 /// Heading (0 north, clockwise, 16 bits) from a to b in map units (y grows south).
@@ -78,8 +78,8 @@ fn drone(m: &Mission, r: &mut R, ty: i16, target: i32, from: (i32, i32), eta: i3
     let y = (tp.1 as f64 + uy * along + ux * side).clamp(0x100 as f64, 0x7F00 as f64) as i32;
     FlightUnit {
         waypoint: target as i16,
-        x: x as i16,
-        y: y as i16,
+        x: x,
+        y: y,
         alt: if jet { 2500 + r.r(2500) } else { 600 + r.r(900) } as i16,
         xp: x << 5,
         yp: y << 5,

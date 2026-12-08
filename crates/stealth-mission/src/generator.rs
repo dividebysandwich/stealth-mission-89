@@ -437,8 +437,8 @@ impl<'a> Gen<'a> {
             }
         }
         let o = self.om(slot);
-        o.x = x as i16;
-        o.y = y as i16;
+        o.x = x;
+        o.y = y;
         o.object_idx = (sh as i32 + 0x100) as i16;
         slot
     }
@@ -482,8 +482,8 @@ impl<'a> Gen<'a> {
         let o = *self.o(loc);
         let f = &mut self.w.flights[u];
         let p = self.x.plane(f.plane_type);
-        f.x = (o.x as i32 + 9) as i16;
-        f.y = (o.y as i32 - 12) as i16;
+        f.x = o.x + 9;
+        f.y = o.y - 12;
         f.xp = ((f.x as u16 as u32) << 5) as i32;
         f.yp = ((f.y as u16 as u32) << 5) as i32;
         f.alt = if o.flags & F::CARRIER != 0 { crate::CARRIER_AI_ALT } else { 12 };
@@ -1118,15 +1118,12 @@ impl<'a> Gen<'a> {
         t[0].dist = mtime >> 4;
         let b0 = *self.o(t[0].base);
         let b1 = *self.o(t[1].base);
-        let base_xp = (b0.x as u16 as i32) << 5;
+        let base_xp = (b0.x) << 5;
         let base_yp =
             s32(((0x8000 - b0.y as i64) << 5) - if b0.flags & F::CARRIER != 0 { 0 } else { 0x708 });
         let p0 = *self.o(t[0].idx);
         let (mut tx, mut ty) = (p0.x as i32, p0.y as i32);
-        let mid = (
-            ((b0.x as u16 as i32) >> 1) + ((tx & 0xFFFF) >> 1),
-            ((b0.y as u16 as i32) >> 1) + ((ty & 0xFFFF) >> 1),
-        );
+        let mid = (((b0.x) >> 1) + ((tx & 0xFFFF) >> 1), ((b0.y) >> 1) + ((ty & 0xFFFF) >> 1));
         if t[0].code & 0x10 != 0 {
             tx = (tx & 0xFC00) + 0x200;
             ty = (ty & 0xFC00) + 0x200;

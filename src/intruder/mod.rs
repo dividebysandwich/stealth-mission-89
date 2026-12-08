@@ -1450,7 +1450,7 @@ mod tests {
     /// The kneeboard's coordinates key back to the point they were made of.
     #[test]
     fn grid_round_trip() {
-        let (x, y) = (12_000u16, 20_000u16);
+        let (x, y) = (12_000, 20_000);
         let g = grid_of(x as i32, y as i32);
         assert_eq!(grid_text(g), format!("N{:05} E{:05}", g[1], g[0]));
         let w = grid_waypoint(g);

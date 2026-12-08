@@ -140,10 +140,8 @@ impl ShapeHandles {
         let mut swaps = HashMap::new();
         if sam_sites {
             let library = crate::models::library_of(&theater.id);
-            let objects: Vec<(u16, u16, i16)> = match mission {
-                Some(m) => {
-                    m.world.objects.iter().map(|o| (o.x as u16, o.y as u16, o.unit_type)).collect()
-                }
+            let objects: Vec<(i32, i32, i16)> = match mission {
+                Some(m) => m.world.objects.iter().map(|o| (o.x, o.y, o.unit_type)).collect(),
                 None => theater.world.objects.iter().map(|o| (o.x, o.y, o.unit_type)).collect(),
             };
             for (key, n) in crate::sam_models::swaps(theater, library, objects.into_iter()) {
@@ -372,7 +370,7 @@ pub fn bevy_to_wu(p: DVec3) -> (f64, f64, f64) {
 }
 
 /// Map units (theater data) -> world units (east, north).
-pub fn map_to_wu(x: u16, y: u16) -> (f64, f64) {
+pub fn map_to_wu(x: i32, y: i32) -> (f64, f64) {
     ((x as f64) * 32.0, (0x8000 as f64 - y as f64) * 32.0)
 }
 

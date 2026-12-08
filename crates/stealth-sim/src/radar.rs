@@ -197,8 +197,10 @@ pub struct DetectCtx<'a> {
     /// A stealth type: its return depends on where the radar sees it from ([`aspect_factor`]);
     /// None: the classic rule (pulse radars see the beam best).
     pub aspect: Option<Pose>,
-    /// Theater terrain grid (16 x 16 cells, 256 bytes).
+    /// Theater terrain grid (16 x 16 cells for a classic theater).
     pub grid: &'a [u8],
+    /// The theater's size (the grid has 16 cells per 512 km).
+    pub span: stealth_formats::Span,
     /// The mountains, which hide the player from radars behind them.
     pub relief: Option<&'a Relief>,
     /// The rolling hills, which do too (low flyers behind them).
@@ -225,8 +227,8 @@ pub fn detect(
     let dy = s16(c.py - sy);
     let dx = s16(c.px - sx);
     let rng = approx(dx, dy) >> 6;
-    let gi = (((c.py & 0xFFFF) >> 11) * 16 + ((c.px & 0xFFFF) >> 11)) as usize;
-    let t = c.grid.get(gi).map_or(0, |&g| (g & 0xC) as i32);
+    let gi = c.span.index(c.px, c.py, 16);
+    let t = gi.and_then(|gi| c.grid.get(gi)).map_or(0, |&g| (g & 0xC) as i32);
     let cx = s16(2 * c.diff + tier + 1);
     let num = (leth - rng) * (t * cx);
     let mut score = s16(cdiv(num, leth));
@@ -307,6 +309,7 @@ impl Sim {
             low_level_ft: self.pl.low_level_ft(),
             aspect: self.pl.pose(self.opts.campaign),
             grid: &self.grid,
+            span: self.span,
             relief: self.tiles.as_ref().map(|t| &t.relief),
             hills: self.tiles.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat()),
         }
@@ -1110,6 +1113,7 @@ mod tests {
 
     fn ctx(grid: &[u8], heading: i32, vel: i32) -> DetectCtx<'_> {
         DetectCtx {
+            span: Default::default(),
             px: 0x4000,
             py: 0x4000,
             alt: 0,
@@ -1210,6 +1214,7 @@ mod tests {
         for ((sx, sy, salt, typ, px, py, vz, h, v, d, l, t, th), want) in cases {
             let grid = vec![t; 256];
             let c = DetectCtx {
+                span: Default::default(),
                 px,
                 py,
                 alt: vz,

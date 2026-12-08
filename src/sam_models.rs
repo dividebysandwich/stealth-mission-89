@@ -112,7 +112,7 @@ fn model(system: System, role: Role, desert: bool) -> u16 {
 pub fn swaps(
     theater: &Theater,
     library: &str,
-    objects: impl Iterator<Item = (u16, u16, i16)>,
+    objects: impl Iterator<Item = (i32, i32, i16)>,
 ) -> HashMap<(usize, i32, i32, u16), u16> {
     let mut out = HashMap::new();
     let Some(radars) = RADARS.get() else { return out };

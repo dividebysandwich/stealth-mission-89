@@ -307,7 +307,8 @@ mod tests {
         // In range fit16 is the identity, so bearing is unchanged there.
         assert_eq!(fit16(-0x7FFF, 0x7FFF), (-0x7FFF, 0x7FFF));
         // Beyond it the direction survives the halving to within the table's resolution.
-        for (x, y) in [(0x30000, 0x10000), (-0x50000, 0x20000), (0x9000, -0x48000), (-0x8000, -0x8000)]
+        for (x, y) in
+            [(0x30000, 0x10000), (-0x50000, 0x20000), (0x9000, -0x48000), (-0x8000, -0x8000)]
         {
             let (sx, sy) = (x / 16, y / 16);
             let d = s16(bearing(x, y) - bearing(sx, sy)).abs();

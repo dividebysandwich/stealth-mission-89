@@ -9,7 +9,9 @@
 
 use std::sync::Arc;
 
-/// Cells per side.
+use stealth_formats::Span;
+
+/// Cells per side of a classic (512 km) theater; a larger one has as many per 512 km.
 pub const DIM: usize = 256;
 /// Metres per height step.
 pub const STEP_M: f64 = 32.0;
@@ -26,6 +28,8 @@ const MAP_M: f64 = 15.625;
 
 #[derive(Default)]
 struct Cells {
+    /// The theater's size: `span.cells(DIM)` cells a side.
+    span: Span,
     /// The highest ground per cell in `STEP_M` steps.
     coarse: Vec<u8>,
     /// Per cell: 1 + its block in `fine`, 0 for none.
@@ -46,20 +50,36 @@ impl std::fmt::Debug for Relief {
 impl Relief {
     /// A relief file's contents (None if it is not one). A file without the fine surface (or
     /// a damaged one) keeps the cells only.
-    pub fn from_bytes(mut bytes: Vec<u8>) -> Option<Self> {
-        if bytes.len() < DIM * DIM {
-            return None;
-        }
-        let rest = bytes.split_off(DIM * DIM);
-        let raised = bytes.iter().filter(|&&b| b != 0).count();
-        if rest.len() != raised * SUB * SUB * 2 {
-            return Some(Self(Arc::new(Cells { coarse: bytes, ..Default::default() })));
-        }
-        let fine = rest.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
-        Some(Self::with_fine(bytes, fine))
+    pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
+        Self::from_bytes_of(bytes, Span::CLASSIC)
     }
 
-    fn with_fine(coarse: Vec<u8>, fine: Vec<u16>) -> Self {
+    /// As [`Self::from_bytes`], for a theater of this size.
+    pub fn from_bytes_of(mut bytes: Vec<u8>, span: Span) -> Option<Self> {
+        let cells = span.cells(DIM).pow(2);
+        if bytes.len() < cells {
+            return None;
+        }
+        let rest = bytes.split_off(cells);
+        let raised = bytes.iter().filter(|&&b| b != 0).count();
+        if rest.len() != raised * SUB * SUB * 2 {
+            return Some(Self(Arc::new(Cells { span, coarse: bytes, ..Default::default() })));
+        }
+        let fine = rest.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+        Some(Self::with_fine(span, bytes, fine))
+    }
+
+    /// The theater's size.
+    pub fn span(&self) -> Span {
+        self.0.span
+    }
+
+    /// Cells per side.
+    pub fn dim(&self) -> usize {
+        self.0.span.cells(DIM)
+    }
+
+    fn with_fine(span: Span, coarse: Vec<u8>, fine: Vec<u16>) -> Self {
         let mut n = 0;
         let block = coarse
             .iter()
@@ -71,7 +91,7 @@ impl Relief {
                 n
             })
             .collect();
-        Self(Arc::new(Cells { coarse, block, fine }))
+        Self(Arc::new(Cells { span, coarse, block, fine }))
     }
 
     /// Heights in metres per cell (row 0 north), rounded up to the steps.
@@ -80,8 +100,10 @@ impl Relief {
     }
 
     /// Heights in metres per cell (row 0 north) and the mountains' surface of the cells that
-    /// have one (`SUB` x `SUB` metres, row 0 north), kept for the cells that are not flat.
+    /// have one (`SUB` x `SUB` metres, row 0 north), kept for the cells that are not flat. The
+    /// theater's size is taken from the number of cells.
     pub fn from_metres_fine(heights: &[f32], fine: &dyn Fn(usize) -> Option<Vec<f32>>) -> Self {
+        let span = Span((heights.len().isqrt() / DIM).max(1) as u8);
         let step = |h: f32| (h.max(0.0) as f64 / STEP_M).ceil().min(255.0) as u8;
         let mut coarse = Vec::with_capacity(heights.len());
         let mut samples = Vec::new();
@@ -98,7 +120,7 @@ impl Relief {
         if samples.iter().all(|&m| m == 0) {
             samples.clear();
         }
-        Self::with_fine(coarse, samples)
+        Self::with_fine(span, coarse, samples)
     }
 
     /// The file's contents.
@@ -122,19 +144,19 @@ impl Relief {
     /// samples (0 off the mountains, or without the surface).
     pub fn surface_m(&self, x: f64, y: f64) -> f64 {
         let c = &self.0;
-        if c.fine.is_empty()
-            || !(0.0..0x8000 as f64).contains(&x)
-            || !(0.0..0x8000 as f64).contains(&y)
-        {
+        let y = y - c.span.top() as f64;
+        let side = c.span.side() as f64;
+        if c.fine.is_empty() || !(0.0..side).contains(&x) || !(0.0..side).contains(&y) {
             return 0.0;
         }
-        let n = (DIM * SUB) as i64;
+        let dim = self.dim();
+        let n = (dim * SUB) as i64;
         let sample = |i: i64, j: i64| {
             if !(0..n).contains(&i) || !(0..n).contains(&j) {
                 return 0.0;
             }
             let (i, j) = (i as usize, j as usize);
-            match c.block[(j / SUB) * DIM + i / SUB] {
+            match c.block[(j / SUB) * dim + i / SUB] {
                 0 => 0.0,
                 b => c.fine[(b as usize - 1) * SUB * SUB + (j % SUB) * SUB + i % SUB] as f64,
             }
@@ -150,11 +172,11 @@ impl Relief {
     /// The highest ground in the cell of map point (`x`, `y` south), in altitude units (0 for
     /// the flat theaters or outside the theater).
     pub fn height(&self, x: i32, y: i32) -> i32 {
-        if self.0.coarse.is_empty() || !(0..0x8000).contains(&x) || !(0..0x8000).contains(&y) {
+        if self.0.coarse.is_empty() {
             return 0;
         }
-        let (col, row) = ((x / CELL_MAP) as usize, (y / CELL_MAP) as usize);
-        (self.0.coarse[row * DIM + col] as f64 * STEP_M / WU_M) as i32
+        let Some(i) = self.0.span.index(x, y, DIM) else { return 0 };
+        (self.0.coarse[i] as f64 * STEP_M / WU_M) as i32
     }
 
     /// The ground's height in metres at map point (`x`, `y` south), blended between the cells'
@@ -163,10 +185,12 @@ impl Relief {
         if self.0.coarse.is_empty() {
             return 0.0;
         }
+        let dim = self.dim();
         let cell = |c: i64, r: i64| {
-            let (c, r) = (c.clamp(0, DIM as i64 - 1), r.clamp(0, DIM as i64 - 1));
-            self.0.coarse[r as usize * DIM + c as usize] as f32
+            let (c, r) = (c.clamp(0, dim as i64 - 1), r.clamp(0, dim as i64 - 1));
+            self.0.coarse[r as usize * dim + c as usize] as f32
         };
+        let y = y - self.0.span.top() as f64;
         let (fx, fy) = (x / CELL_MAP as f64 - 0.5, y / CELL_MAP as f64 - 0.5);
         let (c, r) = (fx.floor() as i64, fy.floor() as i64);
         let (tx, ty) = ((fx - c as f64) as f32, (fy - r as f64) as f32);

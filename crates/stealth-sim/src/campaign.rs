@@ -959,6 +959,7 @@ impl Sim {
         let town = self.town_ring(x, y);
         let around = |lo, hi| town.unwrap_or((x, y, lo, hi));
         let water = self.water.clone();
+        let span = self.span;
         let fielder = self.fielder(blue);
         let (tank, ifv) = self.garrison_kinds(blue);
         let mut put = |kind, spot: Option<(i32, i32, f64)>| {
@@ -1007,7 +1008,7 @@ impl Sim {
             }
         };
         let spot = |rng: &mut Rng, x: i32, y: i32, lo: i32, hi: i32| {
-            crate::aaa::ring_spot(rng, &water, (x, y), lo, hi)
+            crate::aaa::ring_spot(rng, &water, span, (x, y), lo, hi)
         };
         // A town's MANPADS and guns together in a sandbagged position on its edge.
         let mut position = crate::aaa::Positions::default();
@@ -1031,11 +1032,11 @@ impl Sim {
             (false, false) => {
                 let (tx, ty, lo, hi) = around(15, 80);
                 for _ in 0..1 + rng.random(war + 1) {
-                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                     put(GroundKind::Manpads, cell);
                 }
                 if rng.random(3) < war {
-                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                     put(GroundKind::Zsu, cell);
                 }
             }
@@ -1052,7 +1053,7 @@ impl Sim {
             }
             (true, false) => {
                 let (tx, ty, lo, hi) = around(15, 60);
-                let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                 put(GroundKind::Manpads, cell);
             }
         }
@@ -1108,9 +1109,11 @@ impl Sim {
         if self.units.len() + 7 <= MAX_UNITS {
             let mut rng = c.rng;
             let water = self.water.clone();
+            let span = self.span;
             let fielder = self.fielder(false);
             let mut add = |rng: &mut Rng, kind, x: i32, y: i32, lo: i32, hi: i32| {
-                let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, (x, y), lo, hi) else {
+                let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, span, (x, y), lo, hi)
+                else {
                     return;
                 };
                 let Some(kind) = fielder.kind(kind) else { return };
@@ -1251,8 +1254,8 @@ impl Sim {
             let facing = rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             let unit = |kind: GroundKind, x: i32, y: i32| GroundUnit {
                 kind,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 aim_el: b.elevation(),
                 rounds: if kind == b.launcher() { b.rounds() } else { 0 },
@@ -1287,8 +1290,8 @@ impl Sim {
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             self.units.push(GroundUnit {
                 kind,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 aim_el: 0.3,
                 rounds: crate::station::gun_rounds(kind),
@@ -1313,11 +1316,12 @@ impl Sim {
         if self.units.len() < MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
-            let [e, n] = crate::ground::metres_of(x.clamp(0x40, 0x7FC0), y.clamp(0x40, 0x7FC0));
+            let [e, n] =
+                crate::ground::metres_of(self.span.clamp_x(x, 0x40), self.span.clamp_y(y, 0x40));
             self.units.push(GroundUnit {
                 kind,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 aim_el: if kind.sam_vehicle() { 0.0 } else { 0.3 },
                 rounds: crate::station::gun_rounds(kind),
@@ -1347,8 +1351,8 @@ impl Sim {
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             self.units.push(GroundUnit {
                 kind: GroundKind::DroneCenter,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 ..Default::default()
             });
@@ -1379,8 +1383,8 @@ impl Sim {
         c.aaa_blue.resize(self.units.len(), false);
         self.units.push(GroundUnit {
             kind,
-            x: x.clamp(0x40, 0x7FC0),
-            y: y.clamp(0x40, 0x7FC0),
+            x: self.span.clamp_x(x, 0x40),
+            y: self.span.clamp_y(y, 0x40),
             aim_az: heading,
             ..Default::default()
         });
@@ -1404,8 +1408,8 @@ impl Sim {
     /// was overrun): it stands there in ruins until it is rebuilt.
     pub fn move_structure(&mut self, k: usize, x: i32, y: i32) {
         if let Some(u) = self.units.get_mut(k).filter(|u| u.kind.structure()) {
-            u.x = x.clamp(0x40, 0x7FC0);
-            u.y = y.clamp(0x40, 0x7FC0);
+            u.x = self.span.clamp_x(x, 0x40);
+            u.y = self.span.clamp_y(y, 0x40);
             u.destroyed = true;
         }
         self.level_structures();

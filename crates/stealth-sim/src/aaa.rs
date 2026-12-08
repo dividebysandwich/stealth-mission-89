@@ -19,6 +19,7 @@ use crate::radar::DetectCtx;
 use crate::radar::detect;
 use crate::rng::Rng;
 use crate::types::*;
+use stealth_formats::Span;
 
 /// Metres per map unit (32 world units of 0.48828125 m).
 pub const M_PER_MAP: f64 = 15.625;
@@ -62,6 +63,7 @@ const LAND_TRIES: usize = 12;
 pub(crate) fn ring_spot(
     rng: &mut Rng,
     water: &Water,
+    span: Span,
     (x, y): (i32, i32),
     lo: i32,
     hi: i32,
@@ -69,8 +71,8 @@ pub(crate) fn ring_spot(
     (0..LAND_TRIES).find_map(|_| {
         let t = rng.random(0x4000) as f64 * 4.0 / 65536.0 * std::f64::consts::TAU;
         let r = (lo + rng.random(hi - lo)) as f64;
-        let ux = (x + (t.sin() * r) as i32).clamp(0x40, 0x7FC0);
-        let uy = (y - (t.cos() * r) as i32).clamp(0x40, 0x7FC0);
+        let ux = span.clamp_x(x + (t.sin() * r) as i32, 0x40);
+        let uy = span.clamp_y(y - (t.cos() * r) as i32, 0x40);
         (!water.wet(ux, uy)).then_some((ux, uy, t))
     })
 }
@@ -92,16 +94,17 @@ impl Positions {
         &mut self,
         rng: &mut Rng,
         water: &Water,
+        span: Span,
         centre: (i32, i32),
         lo: i32,
         hi: i32,
     ) -> Option<(i32, i32, f64)> {
         if self.0.is_empty() {
-            let (x, y, t) = ring_spot(rng, water, centre, lo, hi)?;
+            let (x, y, t) = ring_spot(rng, water, span, centre, lo, hi)?;
             let mut cells: Vec<_> = POSITION_CELLS
                 .iter()
                 .rev()
-                .map(|&(dx, dy)| ((x + dx).clamp(0x40, 0x7FC0), (y + dy).clamp(0x40, 0x7FC0), t))
+                .map(|&(dx, dy)| (span.clamp_x(x + dx, 0x40), span.clamp_y(y + dy, 0x40), t))
                 .filter(|&(x, y, _)| !water.wet(x, y))
                 .collect();
             cells.dedup_by_key(|c| (c.0, c.1));
@@ -921,6 +924,7 @@ impl Sim {
             low_level_ft: t.low_level_ft,
             aspect: t.aspect,
             grid: &self.grid,
+            span: self.span,
             relief: self.tiles.as_ref().map(|t| &t.relief),
             hills: self.tiles.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat()),
         }
@@ -937,6 +941,7 @@ impl Sim {
         let war = self.roe;
         let mut units = Vec::new();
         let water = self.water.clone();
+        let span = self.span;
         let at = |units: &mut Vec<GroundUnit>, kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
             units.push(GroundUnit {
@@ -957,7 +962,7 @@ impl Sim {
         };
         let around =
             |rng: &mut Rng, units: &mut Vec<GroundUnit>, x: i32, y: i32, kind, lo: i32, hi: i32| {
-                at(units, kind, ring_spot(rng, &water, (x, y), lo, hi));
+                at(units, kind, ring_spot(rng, &water, span, (x, y), lo, hi));
             };
         let hostile = |o: &GroundObject| o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) == 0;
         // The era's guns and MANPADS (all of them in the theater's own).
@@ -1017,7 +1022,7 @@ impl Sim {
             let (x, y, lo, hi) = self.town_ring(o.x, o.y).unwrap_or((o.x, o.y, 15, 80));
             let mut position = Positions::default();
             for _ in 0..rng.random(war + 2) {
-                let spot = position.next(&mut rng, &water, (x, y), lo, hi);
+                let spot = position.next(&mut rng, &water, span, (x, y), lo, hi);
                 at(&mut units, GroundKind::Manpads, spot);
             }
         }
@@ -1036,7 +1041,7 @@ impl Sim {
                 let extra: Vec<GroundUnit> = units
                     .iter()
                     .filter_map(|u| {
-                        let (x, y, t) = ring_spot(&mut rng, &water, (u.x, u.y), 3, 12)?;
+                        let (x, y, t) = ring_spot(&mut rng, &water, span, (u.x, u.y), 3, 12)?;
                         Some(GroundUnit { x, y, aim_az: t as f32, ..*u })
                     })
                     .collect();

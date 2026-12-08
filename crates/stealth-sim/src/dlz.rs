@@ -276,8 +276,7 @@ impl Sim {
             let p: [f64; 3] = std::array::from_fn(|k| track.p[k] + track.v[k] * t);
             let talt = track.alt + (track.v[2] * t) as i32;
             t += dt;
-            let (tx, ty) =
-                ((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32);
+            let (tx, ty) = ((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32);
             let (r, aim, off) = seeker_geometry(&m, tx, ty);
             let seen = off <= cone;
             // Out of the seeker's view the missile flies straight on: it never sees a target

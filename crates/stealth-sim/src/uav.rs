@@ -565,14 +565,18 @@ pub enum Seen {
 }
 
 /// What is wrong with a route (None: it may be flown).
-pub fn route_refusal(kind: UavKind, route: &[UavWp]) -> Option<&'static str> {
+pub fn route_refusal(
+    kind: UavKind,
+    route: &[UavWp],
+    span: stealth_formats::Span,
+) -> Option<&'static str> {
     if route.is_empty() {
         return Some("No waypoints");
     }
     if route.len() > MAX_WAYPOINTS {
         return Some("Too many waypoints");
     }
-    if route.iter().any(|w| !(0..0x8000).contains(&w.x) || !(0..0x8000).contains(&w.y)) {
+    if route.iter().any(|w| !span.contains(w.x, w.y)) {
         return Some("Waypoint off the map");
     }
     if kind != UavKind::Fp2 && route.iter().any(|w| w.kind == WpKind::Terminate) {
@@ -880,7 +884,7 @@ impl Sim {
         if self.units[k].cooldown > 0 {
             return Some(format!("Rail ready in {} s", self.uav_rail_wait(k)));
         }
-        route_refusal(kind, route).map(String::from)
+        route_refusal(kind, route, self.span).map(String::from)
     }
 
     /// The drone with id `id` of station `st`'s center (its index).
@@ -908,7 +912,7 @@ impl Sim {
             C::Route { uav, route } => {
                 let k = self.station_uav(st, uav)?;
                 let kind = self.uavs()[k].kind;
-                if let Some(why) = route_refusal(kind, &route) {
+                if let Some(why) = route_refusal(kind, &route, self.span) {
                     return Err(why.into());
                 }
                 let d = self.defence_mut();

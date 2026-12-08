@@ -25,9 +25,9 @@ pub struct WorldObject {
     /// Place name index.
     pub name: i16,
     /// Map units, east.
-    pub x: i16,
-    /// Map units, south.
-    pub y: i16,
+    pub x: i32,
+    /// Map units, south (negative north of the classic edge in a larger theater).
+    pub y: i32,
     /// SAM / radar type, 0 = none.
     pub unit_type: i16,
     pub flags: i16,
@@ -50,8 +50,8 @@ impl WorldObject {
 pub struct FlightUnit {
     /// Waypoint object index.
     pub waypoint: i16,
-    pub x: i16,
-    pub y: i16,
+    pub x: i32,
+    pub y: i32,
     pub alt: i16,
     pub xp: i32,
     pub yp: i32,
@@ -84,8 +84,11 @@ pub struct MissionWorld {
     pub shape_class: Vec<u8>,
     /// Target role per shape (none: not a target).
     pub roles: Vec<Option<Role>>,
-    /// 16x16 territory grid, `grid[row*16+col]`; `&3 == 0` enemy, 0x10 hostile concentration.
+    /// Territory grid (16x16 for a classic theater, row 0 north), `grid[row*16+col]`; `&3 == 0` enemy, 0x10 hostile concentration.
     pub grid: Vec<u8>,
+    /// The theater's size (left out: classic); the territory grid has 16 cells per 512 km.
+    #[serde(default, skip_serializing_if = "stealth_formats::Span::is_classic")]
+    pub span: stealth_formats::Span,
     /// Place and type names, by name index.
     pub names: Vec<String>,
 }
