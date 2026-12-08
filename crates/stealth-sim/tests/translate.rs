@@ -395,3 +395,79 @@ fn a_moved_theater_flies_the_same_realistic() {
         run(&format!("ai-flight-{th}"), th, 3, 3, opts, 15 * 600);
     }
 }
+
+/// The parity test's campaign: sorties from a friendly base towards the front, the war going on.
+fn campaign(sim_data: &SimData, m: &Mission) -> Vec<String> {
+    let opts = SimOptions {
+        campaign: true,
+        air_defence: true,
+        realistic_guidance: true,
+        ..Default::default()
+    };
+    let mut sim = Sim::with_options(sim_data, m, opts);
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let enemy = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x001)
+        .expect("enemy base");
+    let mut trace = Vec::new();
+    let idle = PlayerState { on_ground: true, fuel: 10000, ..Default::default() };
+    for round in 0..2u32 {
+        for n in 0..2 {
+            sim.spawn_insertion(base, enemy, 10 + round * 4 + n, n as usize);
+        }
+        let t = sim.objects()[base];
+        sim.spawn_fighter(
+            enemy,
+            t.x,
+            t.y,
+            20 + round,
+            false,
+            stealth_sim::ai_loadout::FighterTask::Patrol,
+        );
+        for _ in 0..15 * 30 {
+            let ev = sim.step(&idle, 15);
+            trace.push(frame_line(&sim, &ev));
+        }
+        let _ = sim.respawn_player(base, Some((2, enemy)));
+        sim.set_loadout(&[(6, 1), (1, 2), (6, 1), (-1, 0)]);
+        let mut target = m.clone();
+        let e = sim.objects()[enemy];
+        target.waypoints[1] = stealth_mission::MapPoint { x: e.x, y: e.y };
+        target.waypoints[2] = target.waypoints[1];
+        trace.extend(scripted(&mut sim, &target, 900 + round, 15 * 400));
+        if !sim.player_absent() {
+            sim.end_sortie(7);
+            let ev = sim.take_events();
+            trace.push(frame_line(&sim, &ev));
+        }
+    }
+    for _ in 0..15 * 60 {
+        let ev = sim.step(&idle, 15);
+        trace.push(frame_line(&sim, &ev));
+    }
+    trace
+}
+
+#[test]
+fn a_moved_theater_fights_the_same_campaign() {
+    let d = data();
+    for theater in [3, 0, 8] {
+        let s = MissionSettings {
+            theater,
+            roe: 2,
+            opponents: 2,
+            kind: MissionKind::Strike,
+            ..Default::default()
+        };
+        let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(77)).unwrap();
+        m.world = d.gdata.theaters[theater].world.clone();
+        m.weather = Default::default();
+        let classic = campaign(&d.sim, &m);
+        let mut far = d.sim.clone();
+        far.theaters[theater] = moved_tiles(&d.sim.theaters[theater]);
+        let moved = campaign(&far, &moved_mission(&m));
+        compare(&format!("campaign-{theater}"), &classic, &moved);
+    }
+}
