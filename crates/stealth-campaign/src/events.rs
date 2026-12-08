@@ -102,8 +102,7 @@ impl CampaignState {
             let r = (BATTERY_NEAR + self.rng.below(BATTERY_FAR - BATTERY_NEAR)) as f64;
             let (x, y) = (b.0 + (a.cos() * r) as i32, b.1 + (a.sin() * r) as i32);
             let clear = |px: i32, py: i32, d: i32| dist(px - x, py - y) >= d;
-            if !(0x200..0x7E00).contains(&x)
-                || !(0x200..0x7E00).contains(&y)
+            if !self.span().inside(x, y, 0x200)
                 || !self.sites.iter().all(|s| s.removed || clear(s.x, s.y, BATTERY_CLEAR))
                 || !self.places.iter().all(|p| clear(p.x, p.y, BATTERY_CLEAR))
                 || !bases.iter().all(|&(bx, by)| clear(bx, by, BATTERY_NEAR))
@@ -165,8 +164,11 @@ impl CampaignState {
             return;
         };
         let d = dist(p.x - b.x, p.y - b.y).max(1);
-        let x = (p.x + (p.x - b.x) * AWACS_STANDOFF / d).clamp(0x200, 0x7E00);
-        let y = (p.y + (p.y - b.y) * AWACS_STANDOFF / d).clamp(0x200, 0x7E00);
+        let (x, y) = self.span().clamp(
+            p.x + (p.x - b.x) * AWACS_STANDOFF / d,
+            p.y + (p.y - b.y) * AWACS_STANDOFF / d,
+            0x200,
+        );
         let name = p.name.clone();
         let Some(from) = self.nearest_base(Side::Red, x, y) else { return };
         if !self.pay(Side::Red, AWACS_COST, Spend::Operations) {

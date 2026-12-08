@@ -65,6 +65,13 @@ impl Span {
         (0..self.side()).contains(&x) && (self.top()..BLOCK_MAP).contains(&y)
     }
 
+    /// Whether map point (`x`, `y` south) is at least `margin` map units inside the theater's
+    /// edges.
+    pub fn inside(self, x: i32, y: i32, margin: i32) -> bool {
+        (margin..self.side() - margin).contains(&x)
+            && (self.top() + margin..BLOCK_MAP - margin).contains(&y)
+    }
+
     /// Map point (`x`, `y` south) kept `margin` map units inside the theater's edges.
     pub fn clamp(self, x: i32, y: i32, margin: i32) -> (i32, i32) {
         (self.clamp_x(x, margin), self.clamp_y(y, margin))

@@ -26,7 +26,9 @@ pub const CARRIER_AI_ALT: i16 = 80;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use stealth_formats::ALL_THEATERS;
-pub use stealth_formats::{DRONE_THEATERS, Era, Years, drone_theater, native_period};
+pub use stealth_formats::{
+    DRONE_THEATERS, Era, Span, Years, drone_theater, native_period, theater_span, theater_span_at,
+};
 
 pub use drones::DroneWave;
 pub use rng::MscRand;

@@ -293,7 +293,7 @@ impl TheaterData {
             return vec![false; dim * dim];
         }
         // World units per cell (north up).
-        let cell_wu = 1_048_576.0 / dim as f64;
+        let cell_wu = self.world.span.side_wu() as f64 / dim as f64;
         for lv in 1..=4usize {
             let unit = [0.0, 1.0, 4.0, 16.0, 64.0][lv];
             let gs = self.grid_size[lv] as i32;

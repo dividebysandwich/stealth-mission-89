@@ -95,7 +95,7 @@ impl CampaignState {
         if !self.fields(side, kind) {
             return Some(format!("No {} in this era", kind.name()));
         }
-        if !(0x200..0x7E00).contains(&x) || !(0x200..0x7E00).contains(&y) {
+        if !self.span().inside(x, y, 0x200) {
             return Some("Too close to the edge of the map".into());
         }
         // (The war's own launch sites do not count against the players'.)

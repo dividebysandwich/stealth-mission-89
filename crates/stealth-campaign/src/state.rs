@@ -1812,7 +1812,12 @@ impl Terrain {
         let world = self.0.as_ref()?;
         Some(self.2.get_or_init(|| {
             let water = world.water_grid(crate::ground::DIM);
-            crate::ground::GroundGrid::build(&water, self.1.as_deref().map(Vec::as_slice), &self.3)
+            crate::ground::GroundGrid::build(
+                &water,
+                self.1.as_deref().map(Vec::as_slice),
+                &self.3,
+                world.world.span,
+            )
         }))
     }
 }
@@ -1867,6 +1872,11 @@ pub struct CapFlight {
 }
 
 impl CampaignState {
+    /// The theater's size.
+    pub fn span(&self) -> stealth_mission::Span {
+        stealth_mission::theater_span(&self.setup.theater_code)
+    }
+
     /// A new campaign on a theater's world (its friendly and neutral flags give the sides).
     pub fn new(setup: CampaignSetup, world: &MissionWorld) -> Self {
         let gu = world.ground_unit_count as usize;

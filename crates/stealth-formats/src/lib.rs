@@ -29,6 +29,11 @@ pub fn theater_span(id: &str) -> Span {
     }
 }
 
+/// The size of the theater with this index in [`ALL_THEATERS`] (classic for one not there).
+pub fn theater_span_at(index: usize) -> Span {
+    ALL_THEATERS.get(index).map_or(Span::CLASSIC, |id| theater_span(id))
+}
+
 /// All theater ids: the nine classic theaters, then the newer ones.
 pub const ALL_THEATERS: [&str; 12] = [
     "libya",
