@@ -24,6 +24,7 @@ const MAPS: [(&str, &[u8]); 12] = [
     ("suwalki", include_bytes!("../maps/suwalki.png")),
 ];
 /// Map units across the theater.
+/// A classic theater's side in map units.
 const THEATER: f32 = 32768.0;
 /// Seconds between the page's looks for news.
 const POLL_MS: u32 = 5000;
@@ -322,12 +323,16 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
         lo = (lo.0.min(x), lo.1.min(y));
         hi = (hi.0.max(x), hi.1.max(y));
     }
+    // The whole theater: a larger one grows east and north of the classic square.
+    let whole = THEATER * m.blocks();
+    let top = THEATER - whole;
     let (side, x0, y0) = if lo.0 > hi.0 {
-        (THEATER, 0.0, 0.0)
+        (whole, 0.0, top)
     } else {
-        let side = ((hi.0 - lo.0).max(hi.1 - lo.1) * 1.2).clamp(6144.0, THEATER);
-        let at = |lo: f32, hi: f32| ((lo + hi - side) / 2.0).clamp(0.0, THEATER - side);
-        (side, at(lo.0, hi.0), at(lo.1, hi.1))
+        let side = ((hi.0 - lo.0).max(hi.1 - lo.1) * 1.2).clamp(6144.0, whole);
+        let at =
+            |lo: f32, hi: f32, edge: f32| ((lo + hi - side) / 2.0).clamp(edge, edge + whole - side);
+        (side, at(lo.0, hi.0, 0.0), at(lo.1, hi.1, top))
     };
     let u = side / 100.0;
     let _ = write!(
@@ -335,8 +340,8 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
         "<section class=\"map\"><h2>Live map</h2>\
          <svg viewBox=\"{x0:.0} {y0:.0} {side:.0} {side:.0}\" role=\"img\" \
          aria-label=\"Map of the campaign with the flying players\">\
-         <image href=\"/maps/{theater}.png\" x=\"0\" y=\"0\" width=\"{THEATER}\" \
-         height=\"{THEATER}\"/>",
+         <image href=\"/maps/{theater}.png\" x=\"0\" y=\"{top}\" width=\"{whole}\" \
+         height=\"{whole}\"/>",
     );
     // The places: airfields squares, the others rings.
     let font = u * 1.6;

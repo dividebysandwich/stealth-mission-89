@@ -330,6 +330,7 @@ mod tests {
         let mut r: ServerReport = serde_json::from_slice(&report("Alpha", 28989, 2)).unwrap();
         r.map = Some(stealth_master_proto::LiveMap {
             theater: "central_europe".into(),
+            span: 0,
             places: vec![stealth_master_proto::MapPlace {
                 name: "Fulda".into(),
                 x: 12000,

@@ -346,6 +346,7 @@ pub fn report(server: &Server, host: &Host, sim: &Sim, dedicated: bool) -> Serve
         players,
         map: Some(LiveMap {
             theater: setup.theater_code.to_ascii_lowercase(),
+            span: host.state.span().0,
             places: host
                 .state
                 .places

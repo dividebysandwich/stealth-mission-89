@@ -34,8 +34,10 @@ use crate::models::ModelLibrary;
 use crate::palette::{VgaPalette, load_theater_palettes};
 use crate::world::Theater;
 
-/// Side of the rendered theater map (pixels; 32 map units, 500 m, each in a classic theater).
-const MAP_PX: usize = 1024;
+/// Side of the rendered theater map (pixels; 32 map units, 500 m, each).
+fn map_px() -> usize {
+    1024 * crate::world::span().blocks() as usize
+}
 /// The whole theater (map units: x east, y south).
 fn theater_rect() -> egui::Rect {
     let span = crate::world::span();
@@ -367,7 +369,7 @@ pub fn prepare_map(
     };
     let Some(theater) = planner.theater.take() else { return };
     let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
-    let image = Arc::new(source.render(theater_rect(), MAP_PX, MAP_PX));
+    let image = Arc::new(source.render(theater_rect(), map_px(), map_px()));
     let Ok(ctx) = contexts.ctx_mut() else { return };
     let tex =
         ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
@@ -437,9 +439,9 @@ pub fn export_maps(
         &library.files,
         &mut crate::scenery::LayoutCache::default(),
     );
-    let image = source.render(theater_rect(), MAP_PX, MAP_PX);
+    let image = source.render(theater_rect(), map_px(), map_px());
     let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
-    let saved = image::RgbaImage::from_raw(MAP_PX as u32, MAP_PX as u32, rgba)
+    let saved = image::RgbaImage::from_raw(map_px() as u32, map_px() as u32, rgba)
         .map(|i| {
             image::imageops::resize(&i, EXPORT_PX, EXPORT_PX, image::imageops::FilterType::Triangle)
         })
@@ -466,7 +468,7 @@ impl MapSource {
         let remap =
             (0..=255u8).map(|c| map16.get(c as usize).map_or(c, |w| (*w & 0xFF) as u8)).collect();
         let pal: VgaPalette = load_theater_palettes(&theater.id).day;
-        let scenery = crate::scenery::map_scenery(&theater, assets, files, &pal, MAP_PX, layouts);
+        let scenery = crate::scenery::map_scenery(&theater, assets, files, &pal, map_px(), layouts);
         let elevation = map_style::Elevation::new(&stealth_host::theater::relief(&theater.id));
         Self { theater, models, scenery, remap, elevation }
     }
@@ -486,7 +488,7 @@ impl MapSource {
             )
         };
         // The MFD's zoom of this scale, 2^(10 - zoom) map units a pixel (the whole theater on
-        // MAP_PX pixels: 5): closer, its finer tiles too.
+        // 1024 pixels: 5): closer, its finer tiles too.
         let zoom = (10.0 - px.log2()).floor().clamp(5.0, 9.0) as i32;
         let centre = region.center();
         let visible = (
