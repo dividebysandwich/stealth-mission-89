@@ -176,7 +176,7 @@ impl Deck {
     /// for it (its pivot: the nearest of the finer levels' objects, whatever its model's class
     /// — the theaters' carriers are not all of the ship classes), else the object itself.
     pub fn find(t: &crate::world::Theater) -> Vec<Deck> {
-        use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+        use stealth_formats::terrain::LEVEL_UNIT;
         t.world
             .objects
             .iter()
@@ -194,7 +194,7 @@ impl Deck {
                     let (cx, cy) = ((oe / cell).floor() as i32, (on / cell).floor() as i32);
                     for row in cy - 1..=cy + 1 {
                         for col in cx - 1..=cx + 1 {
-                            if col < 0 || row < 0 || col >= GRID_DIM[lod] || row >= GRID_DIM[lod] {
+                            if col < 0 || row < 0 || col >= t.grid.dim(lod) || row >= t.grid.dim(lod) {
                                 continue;
                             }
                             let tile = t.grid.tile(lod, col, row) as usize;

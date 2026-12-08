@@ -17,7 +17,7 @@ use bevy::gltf::Gltf;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use serde::Deserialize;
-use stealth_formats::terrain::{GRID_DIM, Grid, LEVEL_UNIT, TileSets};
+use stealth_formats::terrain::{Grid, LEVEL_UNIT, TileSets};
 use stealth_formats::wld::World;
 
 use crate::models::{ModelAssets, ModelLibrary};
@@ -481,8 +481,8 @@ impl Theater {
         let mut out = Vec::new();
         for lod in 1..=2usize {
             let unit = LEVEL_UNIT[lod];
-            for row in 0..GRID_DIM[lod] {
-                for col in 0..GRID_DIM[lod] {
+            for row in 0..self.grid.dim(lod) {
+                for col in 0..self.grid.dim(lod) {
                     let t = self.grid.tile(lod, col, row) as usize;
                     let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                         continue;
@@ -522,8 +522,8 @@ impl Theater {
     pub fn find_tile_object(&self, mx: i32, my: i32) -> Option<(usize, i32, i32, u16)> {
         for lod in 1..=3usize {
             let unit = LEVEL_UNIT[lod] as i64;
-            for row in 0..GRID_DIM[lod] {
-                for col in 0..GRID_DIM[lod] {
+            for row in 0..self.grid.dim(lod) {
+                for col in 0..self.grid.dim(lod) {
                     let t = self.grid.tile(lod, col, row) as usize;
                     let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                         continue;
@@ -547,8 +547,8 @@ impl Theater {
         let lod = 1usize;
         let unit = LEVEL_UNIT[lod];
         let mut best: Option<(f64, (f64, f64))> = None;
-        for row in 0..GRID_DIM[lod] {
-            for col in 0..GRID_DIM[lod] {
+        for row in 0..self.grid.dim(lod) {
+            for col in 0..self.grid.dim(lod) {
                 let t = self.grid.tile(lod, col, row) as usize;
                 let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                     continue;
@@ -702,8 +702,8 @@ fn stream_tiles(
                 for col in cx - far..=cx + far {
                     if col >= lo
                         && row >= lo
-                        && col < GRID_DIM[lod] + lo
-                        && row < GRID_DIM[lod] + lo
+                        && col < theater.grid.dim(lod) + lo
+                        && row < theater.grid.dim(lod) + lo
                     {
                         let ships_only = (col - cx).abs() > r || (row - cy).abs() > r;
                         *wanted.entry((lod, col, row)).or_insert(ships_only) &= ships_only;

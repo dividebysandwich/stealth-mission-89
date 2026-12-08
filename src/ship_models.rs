@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 use stealth_formats::{BURKE_YEARS, Era};
 
 use crate::world::Theater;
@@ -44,8 +44,8 @@ pub fn swaps(
     // The ships are on level 2.
     let lod = 2usize;
     let unit = LEVEL_UNIT[lod] as i32;
-    for row in 0..GRID_DIM[lod] {
-        for col in 0..GRID_DIM[lod] {
+    for row in 0..theater.grid.dim(lod) {
+        for col in 0..theater.grid.dim(lod) {
             let t = theater.grid.tile(lod, col, row) as usize;
             let Some(objs) = theater.tiles.tiles.get(lod).and_then(|l| l.get(t)) else { continue };
             for (k, o) in objs.iter().enumerate().filter(|(_, o)| o.shape & 0x7F == shape) {

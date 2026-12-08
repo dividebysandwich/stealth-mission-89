@@ -1215,12 +1215,12 @@ pub fn candidates(
 
 /// The theater's tile objects (all levels): metres east, north and the map point.
 fn tile_objects(theater: &crate::world::Theater) -> Vec<(DVec2, (i32, i32))> {
-    use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+    use stealth_formats::terrain::LEVEL_UNIT;
     let mut out = Vec::new();
     for lod in 1..=3usize {
         let unit = LEVEL_UNIT[lod] as i64;
-        for row in 0..GRID_DIM[lod] {
-            for col in 0..GRID_DIM[lod] {
+        for row in 0..theater.grid.dim(lod) {
+            for col in 0..theater.grid.dim(lod) {
                 let t = theater.grid.tile(lod, col, row) as usize;
                 let Some(objs) = theater.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                     continue;

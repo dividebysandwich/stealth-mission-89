@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 
 use crate::world::Theater;
 
@@ -122,8 +122,8 @@ pub fn swaps(
     let lod = 1usize;
     let unit = LEVEL_UNIT[lod];
     let mut sam = Vec::new();
-    for row in 0..GRID_DIM[lod] {
-        for col in 0..GRID_DIM[lod] {
+    for row in 0..theater.grid.dim(lod) {
+        for col in 0..theater.grid.dim(lod) {
             let t = theater.grid.tile(lod, col, row) as usize;
             let Some(objs) = theater.tiles.tiles.get(lod).and_then(|l| l.get(t)) else { continue };
             for (k, o) in objs.iter().enumerate() {

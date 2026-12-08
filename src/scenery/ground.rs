@@ -10,7 +10,7 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfNode};
 use bevy::math::DVec2;
 use bevy::mesh::{PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 use stealth_sim::relief;
 
 use crate::models::ModelAssets;
@@ -205,8 +205,8 @@ impl GroundSource {
             let unit = LEVEL_UNIT[lod];
             let scale = (unit * WU) as f32;
             let lo = if lod == 4 { -2 } else { 0 };
-            for row in lo..GRID_DIM[lod] + lo {
-                for col in lo..GRID_DIM[lod] + lo {
+            for row in lo..theater.grid.dim(lod) + lo {
+                for col in lo..theater.grid.dim(lod) + lo {
                     let tile = theater.grid.tile(lod, col, row) as usize;
                     let Some(objects) = theater.tiles.tiles.get(lod).and_then(|t| t.get(tile))
                     else {

@@ -24,7 +24,7 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
 use bevy::math::DVec2;
 use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 
 use crate::canvas::Canvas;
 use crate::cockpit::CockpitArt;
@@ -1744,8 +1744,8 @@ pub(crate) fn rasterise_map(
         let range = |a: f64, b: f64| ((a / tile).floor() as i32 - 1, (b / tile).floor() as i32 + 1);
         let (c0, c1) = range(cx - half_w, cx + half_w);
         let (r0, r1) = range(cn - half_h, cn + half_h);
-        for row in r0.max(lo)..=r1.min(GRID_DIM[level] + lo - 1) {
-            for col in c0.max(lo)..=c1.min(GRID_DIM[level] + lo - 1) {
+        for row in r0.max(lo)..=r1.min(theater.grid.dim(level) + lo - 1) {
+            for col in c0.max(lo)..=c1.min(theater.grid.dim(level) + lo - 1) {
                 let tile_type = theater.grid.tile(level, col, row) as usize;
                 let Some(objects) = theater.tiles.tiles.get(level).and_then(|t| t.get(tile_type))
                 else {
