@@ -431,9 +431,42 @@ pub struct TownSite {
     pub ruined: f64,
 }
 
+/// The size of the theater last loaded ([`Theater::load`]): the one being flown, planned or
+/// shown, for everything that lays things out over the whole theater.
+static SPAN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+thread_local! {
+    /// The size for the work on this thread ([`with_span`]; 0: the loaded theater's).
+    static SPAN_HERE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+pub fn span() -> stealth_formats::Span {
+    let here = SPAN_HERE.get();
+    stealth_formats::Span(if here != 0 {
+        here
+    } else {
+        SPAN.load(std::sync::atomic::Ordering::Relaxed)
+    })
+}
+
+/// Runs `f` with [`span`] as a given theater's on this thread: work made ahead for a theater
+/// that is not (or no longer) the loaded one, on another thread.
+pub fn with_span<R>(span: stealth_formats::Span, f: impl FnOnce() -> R) -> R {
+    let old = SPAN_HERE.replace(span.0.max(1));
+    let r = f();
+    SPAN_HERE.set(old);
+    r
+}
+
+/// That theater's side in metres.
+pub fn theater_m() -> f64 {
+    span().side_m()
+}
+
 impl Theater {
     pub fn load(id: &str) -> Theater {
         let mut t: Theater = crate::asset_path::load_ron(&format!("theaters/{id}.ron"));
+        SPAN.store(t.grid.span.0.max(1), std::sync::atomic::Ordering::Relaxed);
         t.hills = stealth_host::theater::hills(id);
         t.decks = crate::sea::Deck::find(&t);
         t

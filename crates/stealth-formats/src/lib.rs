@@ -20,6 +20,15 @@ pub const THEATERS: [&str; 9] = [
     "korea",
 ];
 
+/// A theater's size by its id: the builder's `SPAN` of its region (`tools/theater/regions`), as
+/// its theater file's grid has it. Classic unless listed.
+pub fn theater_span(id: &str) -> Span {
+    match id.to_ascii_lowercase().as_str() {
+        "ukraine" => Span(2),
+        _ => Span::CLASSIC,
+    }
+}
+
 /// All theater ids: the nine classic theaters, then the newer ones.
 pub const ALL_THEATERS: [&str; 12] = [
     "libya",

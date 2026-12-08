@@ -194,7 +194,11 @@ impl Deck {
                     let (cx, cy) = ((oe / cell).floor() as i32, (on / cell).floor() as i32);
                     for row in cy - 1..=cy + 1 {
                         for col in cx - 1..=cx + 1 {
-                            if col < 0 || row < 0 || col >= t.grid.dim(lod) || row >= t.grid.dim(lod) {
+                            if col < 0
+                                || row < 0
+                                || col >= t.grid.dim(lod)
+                                || row >= t.grid.dim(lod)
+                            {
                                 continue;
                             }
                             let tile = t.grid.tile(lod, col, row) as usize;

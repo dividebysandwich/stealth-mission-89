@@ -8,7 +8,8 @@ use bevy::math::DVec2;
 use super::ground::{Ground, Index};
 use super::style::Style;
 
-/// Theater size in metres (2^20 world units).
+/// A classic theater's side in metres (2^20 world units); the theater's own is
+/// [`crate::world::theater_m`].
 pub const THEATER_M: f64 = 512_000.0;
 
 /// splitmix64.
@@ -366,7 +367,7 @@ impl Network {
 
     fn place_towns(&mut self, ground: &Ground, style: &Style) {
         let spacing = 6500.0;
-        let cells = (THEATER_M / spacing) as i64;
+        let cells = (crate::world::theater_m() / spacing) as i64;
         for gy in 0..cells {
             for gx in 0..cells {
                 let mut rng = Rng::new(hash(style.seed, gx, gy, 1));
@@ -794,7 +795,7 @@ impl Network {
         }
         // Radio masts on open land.
         let spacing = 16_000.0;
-        let cells = (THEATER_M / spacing) as i64;
+        let cells = (crate::world::theater_m() / spacing) as i64;
         for gy in 0..cells {
             for gx in 0..cells {
                 let mut rng = Rng::new(hash(style.seed, gx, gy, 5));

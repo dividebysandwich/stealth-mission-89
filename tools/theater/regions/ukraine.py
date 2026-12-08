@@ -1,8 +1,7 @@
 """Geography of the Ukraine theater: projection, coasts, rivers, the front line and the places.
 
-The theater squeezes 31.0-42.6 E, 44.1-52.0 N (about 860 km square) into the 512 km of a
-theater, like the other compressed theaters. Coordinates here are (lon, lat) degrees;
-`ll` turns them into theater metres (x east, y north, 0..512000).
+The theater is 1024 km square at true scale: 31.0-44.7 E, 44.1-53.3 N. Coordinates here are
+(lon, lat) degrees; `ll` turns them into theater metres (x east, y north, 0..1024000).
 
 Front line: roughly the line of contact in 2026, from the Sumy and Kharkiv border areas through
 Kupiansk, Lyman, Kostiantynivka, Pokrovsk and Huliaipole to the Dnipro below Zaporizhzhia, then
@@ -16,7 +15,10 @@ import re
 
 # The south-west corner of the theater, the latitude the scale is taken at, and how many real
 # km a theater km stands for.
-PROJECTION = dict(lon0=31.0, lat0=44.1, lat_ref=48.0, squeeze=1.72)
+PROJECTION = dict(lon0=31.0, lat0=44.1, lat_ref=48.0, squeeze=1.0)
+
+# The theater is two 512 km blocks a side.
+SPAN = 2
 
 # The object models (tools/theater/libraries), and the rubble a destroyed object leaves on land
 # (the theater's own model).

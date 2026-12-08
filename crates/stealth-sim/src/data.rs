@@ -339,7 +339,11 @@ impl TheaterTiles {
         code: &str,
     ) -> crate::relief::Relief {
         let name = format!("../theaters/{}.relief", code.to_ascii_lowercase());
-        read(&name).ok().and_then(crate::relief::Relief::from_bytes).unwrap_or_default()
+        let span = stealth_formats::theater_span(code);
+        read(&name)
+            .ok()
+            .and_then(|b| crate::relief::Relief::from_bytes_of(b, span))
+            .unwrap_or_default()
     }
 
     /// A theater's hills (`theaters/<code>.hills` through `read`, from `assets/sim`): flat

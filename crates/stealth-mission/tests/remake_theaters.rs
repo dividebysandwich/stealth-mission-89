@@ -39,8 +39,8 @@ fn ukraine_generates_missions() {
                 assert!(m.briefing.date.ends_with("2026"), "{}", m.briefing.date);
                 if kind.is_strike() {
                     for t in [&m.primary, &m.secondary] {
-                        let (col, row) = (t.position.x >> 11, t.position.y >> 11);
-                        let g = th.world.grid[(row * 16 + col) as usize];
+                        let cell = th.world.span.index(t.position.x, t.position.y, 16).unwrap();
+                        let g = th.world.grid[cell];
                         assert_eq!(
                             g & 3,
                             0,
@@ -385,4 +385,16 @@ fn asw_hunts_start_from_the_carrier_with_submarines_at_sea() {
     assert!(seen.get("Carrier").copied().unwrap_or(0) >= 8);
     assert!(seen.get("Blockade").copied().unwrap_or(0) >= 3, "{seen:?}");
     assert!(seen.get("Convoy").copied().unwrap_or(0) >= 3, "{seen:?}");
+}
+
+/// The size listed for a theater's id is the size its files were built with.
+#[test]
+fn listed_theater_sizes_are_the_built_ones() {
+    let data = data();
+    for (i, id) in stealth_formats::ALL_THEATERS.iter().enumerate() {
+        let span = stealth_formats::theater_span(id);
+        let w = &data.theaters[i].world;
+        assert_eq!(w.span, span, "{id}");
+        assert_eq!(w.grid.len(), span.cells(16).pow(2), "{id}: territory grid");
+    }
 }

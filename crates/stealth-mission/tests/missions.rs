@@ -154,11 +154,13 @@ fn helicopter_missions_are_short() {
                 longest = longest.max(route);
                 let g = &m.world.grid;
                 let p = m.primary.position;
-                forward += (g[((p.y >> 11) * 16 + (p.x >> 11)) as usize] & 3 != 0) as i32;
+                forward += (g[m.world.span.index(p.x, p.y, 16).unwrap()] & 3 != 0) as i32;
                 n += 1;
                 total += route;
                 assert!(
-                    route < 350.0,
+                    // A larger theater is at true scale: its bases are as far from the front as
+                    // the real ones.
+                    route < if m.world.span.is_classic() { 350.0 } else { 400.0 },
                     "{} seed {seed} {kind:?}: {route:.0} km ({} -> {} / {} -> {})",
                     m.theater_code,
                     m.takeoff.name,

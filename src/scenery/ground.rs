@@ -454,7 +454,7 @@ impl Ground {
             highways: vec![],
             runways: vec![],
             water_lines: vec![],
-            relief: vec![0.0; relief::DIM * relief::DIM],
+            relief: vec![0.0; crate::world::span().cells(relief::DIM).pow(2)],
             surface: HashMap::new(),
         };
         let sample = std::env::args().any(|a| a == "--write-relief");
@@ -549,12 +549,13 @@ const RELIEF_SAMPLE: f32 = 400.0;
 
 /// Raises the relief cells under a triangle (ground metres, z up) to its height there.
 fn raise(relief: &mut [f32], t: [Vec3; 3]) {
-    let top = super::network::THEATER_M as f32;
+    let top = crate::world::theater_m() as f32;
+    let dim = crate::world::span().cells(relief::DIM);
     let mut at = |p: Vec3| {
         let (col, row) = ((p.x / RELIEF_CELL).floor(), ((top - p.y) / RELIEF_CELL).floor());
-        let n = relief::DIM as f32;
+        let n = dim as f32;
         if (0.0..n).contains(&col) && (0.0..n).contains(&row) {
-            let h = &mut relief[row as usize * relief::DIM + col as usize];
+            let h = &mut relief[row as usize * dim + col as usize];
             *h = h.max(p.z);
         }
     };
@@ -570,9 +571,10 @@ fn raise(relief: &mut [f32], t: [Vec3; 3]) {
 
 /// Raises the fine surface samples under a triangle (ground metres, z up) to its height there.
 fn cover(surface: &mut HashMap<usize, Vec<f32>>, t: [Vec3; 3]) {
-    let top = super::network::THEATER_M;
+    let top = crate::world::theater_m();
+    let dim = crate::world::span().cells(relief::DIM);
     let step = RELIEF_CELL as f64 / relief::SUB as f64;
-    let n = (relief::DIM * relief::SUB) as i64;
+    let n = (dim * relief::SUB) as i64;
     let p = t.map(|v| v.as_dvec3());
     let (a, b, c) = (p[0], p[1], p[2]);
     let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
@@ -595,7 +597,7 @@ fn cover(surface: &mut HashMap<usize, Vec<f32>>, t: [Vec3; 3]) {
                 continue;
             }
             let z = (a.z * wa + b.z * wb + c.z * wc) as f32;
-            let (sub, cell) = (relief::SUB as i64, relief::DIM as i64);
+            let (sub, cell) = (relief::SUB as i64, dim as i64);
             let k = ((j / sub) * cell + i / sub) as usize;
             let samples = surface.entry(k).or_insert_with(|| vec![0.0; relief::SUB * relief::SUB]);
             let h = &mut samples[((j % sub) * sub + i % sub) as usize];

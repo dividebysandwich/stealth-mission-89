@@ -578,7 +578,7 @@ fn build_scenery(
 /// The airfields' helipads as the simulation reads them (`TheaterTiles::read_helipads`): a RON
 /// list of world unit points, x east, y south.
 fn helipads_ron(fields: &[airfield::Airfield]) -> String {
-    let wu = network::THEATER_M / 1_048_576.0;
+    let wu = crate::world::WU;
     let pads: Vec<String> = fields
         .iter()
         .filter_map(|a| a.helipad)
@@ -630,6 +630,8 @@ pub struct Layout {
 /// neither (it takes seconds, on another thread).
 struct LayoutSource {
     ground: ground::GroundSource,
+    /// The theater's size.
+    span: stealth_formats::Span,
     index: usize,
     towns: Vec<crate::world::TownSite>,
     style: Option<style::Style>,
@@ -649,6 +651,7 @@ impl LayoutSource {
         let remap = &assets.palette.remaps[REMAP_DETAIL_HIGH].entries;
         Self {
             ground: ground::GroundSource::gather(theater, handles, assets, files, remap, day),
+            span: theater.grid.span,
             index: theater.index,
             towns: theater.towns.clone(),
             style: style::Style::for_theater(&theater.id, theater.index),
@@ -723,7 +726,8 @@ const LAYOUTS_KEPT: usize = 3;
 fn make_layout(source: LayoutSource) -> Task<Layout> {
     AsyncComputeTaskPool::get().spawn(async move {
         let start = bevy::platform::time::Instant::now();
-        let layout = source.build();
+        let span = source.span;
+        let layout = crate::world::with_span(span, || source.build());
         debug!(
             "scenery: {} airfields, {} towns, {} roads, {} buildings, {} power lines in {:.2?}",
             layout.airfields.len(),
@@ -947,7 +951,7 @@ pub fn map_scenery(
     }
     out.towns = net.towns.iter().map(|t| (t.c, t.r)).collect();
     // Woods where the flight's trees grow densely (see content::trees).
-    let cell = network::THEATER_M / n as f64;
+    let cell = crate::world::theater_m() / n as f64;
     out.forest = (0..n * n)
         .map(|i| {
             let p =
