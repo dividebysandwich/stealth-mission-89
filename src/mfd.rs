@@ -1197,6 +1197,7 @@ const WAYPOINT_SLEW_PX: f64 = 30.0;
 /// A click on a bezel slew button moves the waypoint this far, in map pixels.
 const WAYPOINT_NUDGE_PX: f64 = 5.0;
 /// The theater's side, in map units (a waypoint stays on the map).
+/// Map y (south) of the theater's south edge: north = `MAP_SIZE` - y in every theater.
 const MAP_SIZE: f64 = 0x8000 as f64;
 
 /// The WAY page is up (with the modern avionics: the MAP showing the waypoint table).
@@ -1229,8 +1230,9 @@ fn move_waypoint(wps: &mut Waypoints, state: &MfdState, heading: f64, d: Vec2, p
     let (sx, sy) = (d.x as f64, -d.y as f64);
     let (s, c) = rot.sin_cos();
     let (dx, dy) = ((sx * c - sy * s) * step, (sx * s + sy * c) * step);
-    let x = (wp.east / 32.0 + dx).clamp(0.0, MAP_SIZE);
-    let y = (MAP_SIZE - wp.north / 32.0 + dy).clamp(0.0, MAP_SIZE);
+    let span = crate::world::span();
+    let x = (wp.east / 32.0 + dx).clamp(0.0, span.side() as f64);
+    let y = (MAP_SIZE - wp.north / 32.0 + dy).clamp(span.top() as f64, MAP_SIZE);
     let i = wps.current;
     wps.points[i] = crate::hud::Waypoint { east: x * 32.0, north: (MAP_SIZE - y) * 32.0 };
 }
@@ -1422,9 +1424,12 @@ pub fn hires_view(p: DVec2, h: f64, zoom: i32, heading_up: bool, size: Vec2) -> 
     }
     let mut centre = p + ahead * (0.2 * size.y.min(size.x) as f64 * scale);
     let half = DVec2::new(size.x as f64, size.y as f64) / 2.0 * scale;
-    for (c, hf) in [(&mut centre.x, half.x), (&mut centre.y, half.y)] {
-        if hf < 16384.0 {
-            *c = c.clamp(hf, 32768.0 - hf);
+    // Kept on the theater while the view is smaller than it.
+    let span = crate::world::span();
+    let (side, top) = (span.side() as f64, span.top() as f64);
+    for (c, hf, lo) in [(&mut centre.x, half.x, 0.0), (&mut centre.y, half.y, top)] {
+        if hf < side / 2.0 {
+            *c = c.clamp(lo + hf, lo + side - hf);
         }
     }
     MapView { centre, scale, rot: 0.0, size }

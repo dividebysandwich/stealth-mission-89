@@ -34,11 +34,16 @@ use crate::models::ModelLibrary;
 use crate::palette::{VgaPalette, load_theater_palettes};
 use crate::world::Theater;
 
-/// Side of the rendered theater map (pixels; 32 map units, 500 m, each).
+/// Side of the rendered theater map (pixels; 32 map units, 500 m, each in a classic theater).
 const MAP_PX: usize = 1024;
-/// The whole theater (map units).
-const THEATER: egui::Rect =
-    egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(0x8000 as f32, 0x8000 as f32) };
+/// The whole theater (map units: x east, y south).
+fn theater_rect() -> egui::Rect {
+    let span = crate::world::span();
+    egui::Rect {
+        min: egui::pos2(0.0, span.top() as f32),
+        max: egui::pos2(span.side() as f32, 0x8000 as f32),
+    }
+}
 /// Closer than this (map units per screen pixel), the part of the map in view is drawn at the
 /// screen's resolution: the map picture's pixels blur.
 const DETAIL_BELOW: f32 = 24.0;
@@ -202,7 +207,7 @@ impl Planner {
             view.to_map(view.rect.min).to_pos2(),
             view.to_map(view.rect.max).to_pos2(),
         )
-        .intersect(THEATER);
+        .intersect(theater_rect());
         // (To a map unit: the drawn region's float rounding.)
         let fits = |k: &DetailKey| {
             k.id == id && k.region.contains_rect(seen.shrink(1.0)) && (k.px / px - 1.0).abs() < 0.1
@@ -237,7 +242,7 @@ impl Planner {
             && let Some(source) = self.source.clone()
         {
             // With a margin round the view: panning a little needs no new drawing.
-            let region = seen.expand2(seen.size() * 0.2).intersect(THEATER);
+            let region = seen.expand2(seen.size() * 0.2).intersect(theater_rect());
             let side = ctx.input(|i| i.max_texture_side) as f32;
             let scale = px.max(region.width().max(region.height()) / side);
             // (Not over the texture size limit, whatever the float rounding.)
@@ -362,7 +367,7 @@ pub fn prepare_map(
     };
     let Some(theater) = planner.theater.take() else { return };
     let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
-    let image = Arc::new(source.render(THEATER, MAP_PX, MAP_PX));
+    let image = Arc::new(source.render(theater_rect(), MAP_PX, MAP_PX));
     let Ok(ctx) = contexts.ctx_mut() else { return };
     let tex =
         ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
@@ -432,7 +437,7 @@ pub fn export_maps(
         &library.files,
         &mut crate::scenery::LayoutCache::default(),
     );
-    let image = source.render(THEATER, MAP_PX, MAP_PX);
+    let image = source.render(theater_rect(), MAP_PX, MAP_PX);
     let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
     let saved = image::RgbaImage::from_raw(MAP_PX as u32, MAP_PX as u32, rgba)
         .map(|i| {
@@ -708,22 +713,26 @@ mod map_style {
     /// sheer sides; blurred (`SMOOTH_CELLS`), it rises as a dome its contours spread over.
     pub struct Elevation {
         cells: Vec<f32>,
+        /// Cells a side, and map y (south) of the north edge.
+        dim: usize,
+        top: f64,
     }
 
     /// The blur's spread (relief cells, 2 km each).
     const SMOOTH_CELLS: f32 = 1.5;
-    const DIM: usize = stealth_sim::relief::DIM;
-    const CELL_MAP: f64 = 0x8000 as f64 / DIM as f64;
+    /// Map units per relief cell.
+    const CELL_MAP: f64 = 0x8000 as f64 / stealth_sim::relief::DIM as f64;
 
     impl Elevation {
         pub fn new(relief: &stealth_sim::relief::Relief) -> Self {
+            let (dim, top) = (relief.dim(), relief.span().top() as f64);
             if relief.cells().is_empty() {
-                return Self { cells: Vec::new() };
+                return Self { cells: Vec::new(), dim, top };
             }
-            let raw: Vec<f32> = (0..DIM * DIM)
+            let raw: Vec<f32> = (0..dim * dim)
                 .map(|k| {
-                    let (c, r) = ((k % DIM) as f64 + 0.5, (k / DIM) as f64 + 0.5);
-                    relief.smooth_m(c * CELL_MAP, r * CELL_MAP)
+                    let (c, r) = ((k % dim) as f64 + 0.5, (k / dim) as f64 + 0.5);
+                    relief.smooth_m(c * CELL_MAP, top + r * CELL_MAP)
                 })
                 .collect();
             let reach = (SMOOTH_CELLS * 3.0).ceil() as i64;
@@ -732,9 +741,9 @@ mod map_style {
                 .collect();
             let total: f32 = weights.iter().sum();
             let blur = |src: &[f32], across: bool| -> Vec<f32> {
-                (0..DIM * DIM)
+                (0..dim * dim)
                     .map(|k| {
-                        let (c, r) = ((k % DIM) as i64, (k / DIM) as i64);
+                        let (c, r) = ((k % dim) as i64, (k / dim) as i64);
                         weights
                             .iter()
                             .enumerate()
@@ -742,8 +751,8 @@ mod map_style {
                                 let d = i as i64 - reach;
                                 let (cc, rr) = if across { (c + d, r) } else { (c, r + d) };
                                 let (cc, rr) =
-                                    (cc.clamp(0, DIM as i64 - 1), rr.clamp(0, DIM as i64 - 1));
-                                w * src[rr as usize * DIM + cc as usize]
+                                    (cc.clamp(0, dim as i64 - 1), rr.clamp(0, dim as i64 - 1));
+                                w * src[rr as usize * dim + cc as usize]
                             })
                             .sum::<f32>()
                             / total
@@ -751,7 +760,7 @@ mod map_style {
                     .collect()
             };
             let cells = blur(&blur(&raw, true), false);
-            Self { cells }
+            Self { cells, dim, top }
         }
 
         /// The height (metres) at map point (`x`, `y` south), blended between the cells.
@@ -759,11 +768,12 @@ mod map_style {
             if self.cells.is_empty() {
                 return 0.0;
             }
+            let dim = self.dim;
             let cell = |c: i64, r: i64| {
-                let (c, r) = (c.clamp(0, DIM as i64 - 1), r.clamp(0, DIM as i64 - 1));
-                self.cells[r as usize * DIM + c as usize]
+                let (c, r) = (c.clamp(0, dim as i64 - 1), r.clamp(0, dim as i64 - 1));
+                self.cells[r as usize * dim + c as usize]
             };
-            let (fx, fy) = (x / CELL_MAP - 0.5, y / CELL_MAP - 0.5);
+            let (fx, fy) = (x / CELL_MAP - 0.5, (y - self.top) / CELL_MAP - 0.5);
             let (c, r) = (fx.floor() as i64, fy.floor() as i64);
             let (tx, ty) = ((fx - c as f64) as f32, (fy - r as f64) as f32);
             let top = cell(c, r) * (1.0 - tx) + cell(c + 1, r) * tx;
@@ -1698,8 +1708,8 @@ fn map_view(
                 && let Some(pos) = resp.interact_pointer_pos()
             {
                 let p = to_map(pos + offset);
-                route.points[i].x = p.x.clamp(0x100 as f32, 0x7F00 as f32) as i32;
-                route.points[i].y = p.y.clamp(0x100 as f32, 0x7F00 as f32) as i32;
+                let (x, y) = crate::world::span().clamp(p.x as i32, p.y as i32, 0x100);
+                (route.points[i].x, route.points[i].y) = (x, y);
             }
         }
         // Wheel zoom around the cursor; a drag that grabbed no point pans.

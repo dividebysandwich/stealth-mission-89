@@ -758,7 +758,7 @@ fn press(
         }
         B::Launch => {
             let Some(p) = ui.plan.clone() else { return };
-            if let Some(why) = route_refusal(p.kind, &p.route, stealth_formats::Span::CLASSIC) {
+            if let Some(why) = route_refusal(p.kind, &p.route, crate::world::span()) {
                 ui.say(why);
                 return;
             }
