@@ -356,6 +356,23 @@ impl<'a> Gen<'a> {
         self.th.closed_bases.contains(&o.name)
     }
 
+    /// A map coordinate as the generator keeps it: wrapped to 16 bits in a classic theater (its
+    /// missions stay as they were), as it is in a larger one.
+    fn p16(&self, v: i32) -> i32 {
+        if self.w.span.is_classic() { s16(v) } else { v }
+    }
+
+    /// Map position (x, y south) of a world point (world units, y north).
+    fn map_of(&self, xx: i32, yy: i32) -> (i32, i32) {
+        (self.p16(xx >> 5), self.p16(-(self.p16(yy >> 5) - 0x8000)))
+    }
+
+    /// A drawn map point kept off the theater's edges.
+    fn inland(&self, x: i32, y: i32) -> (i32, i32) {
+        let s = self.w.span;
+        (self.p16(x).clamp(0x840, s.side() - 0x841), self.p16(y).clamp(s.top() + 0x840, 0x77BF))
+    }
+
     /// Approximate map distance between objects a and b.
     fn dist(&self, a: i32, b: i32) -> i32 {
         let (a, b) = (self.o(a), self.o(b));
@@ -428,8 +445,7 @@ impl<'a> Gen<'a> {
     /// Reuse an object at the found position, or put the tile object into scratch `slot`.
     fn place(&mut self, res: Option<(u8, i32, i32)>, slot: i32) -> i32 {
         let Some((sh, xx, yy)) = res else { return -1 };
-        let x = s16(xx >> 5);
-        let y = s16(-(s16(yy >> 5) - 0x8000));
+        let (x, y) = self.map_of(xx, yy);
         for i in 3..self.n() {
             let o = self.o(i);
             if o.x as i32 == x && o.y as i32 == y {
@@ -457,16 +473,21 @@ impl<'a> Gen<'a> {
         let (offx, offy) = (*offx, *offy);
         let pre = letters.as_bytes();
         let mut c = [pre[0] as i32, pre[1] as i32, b'0' as i32, b'0' as i32];
-        let mut vx = s16(s16((x >> 5) * 20) >> 10) + offx;
+        // A larger theater's squares run on past the classic two letters, east and north.
+        let mut vx = self.p16(self.p16((x >> 5) * 20) >> 10) + offx;
         while vx > 9 {
             vx -= 10;
             c[0] += 1;
         }
         c[2] += vx;
-        let mut vy = s16(s16((y >> 5) * 20) >> 10) + offy;
+        let mut vy = self.p16(self.p16((y >> 5) * 20) >> 10) + offy;
         while vy > 9 {
             vy -= 10;
             c[1] -= 1;
+        }
+        while vy < 0 {
+            vy += 10;
+            c[1] += 1;
         }
         c[3] += 9 - vy;
         c.map(|v| v as u8)
@@ -569,9 +590,9 @@ impl<'a> Gen<'a> {
 
     /// A random map point within `reach` of (x, y) on each axis.
     fn heli_point(&mut self, x: i32, y: i32, reach: i32) -> (i32, i32) {
-        let px = s16(self.r.r(2 * reach) + x - reach).clamp(0x840, 0x77BF);
-        let py = s16(self.r.r(2 * reach) + y - reach).clamp(0x840, 0x77BF);
-        (px, py)
+        let px = self.r.r(2 * reach) + x - reach;
+        let py = self.r.r(2 * reach) + y - reach;
+        self.inland(px, py)
     }
 
     /// The secondary target near the primary `t0` (into scratch slot 2): a target on enemy
@@ -626,7 +647,7 @@ impl<'a> Gen<'a> {
             for sh in (0..TABLE).filter(|&sh| target(self.role(sh))) {
                 for c in self.shape_candidates(sh) {
                     let (x, y) = candidate_world(c);
-                    let (mx, my) = (s16(x >> 5), s16(-(s16(y >> 5) - 0x8000)));
+                    let (mx, my) = self.map_of(x, y);
                     let near = bases.iter().map(|&b| {
                         let o = self.o(b);
                         (b, approx(mx - o.x as i32, my - o.y as i32))
@@ -842,11 +863,11 @@ impl<'a> Gen<'a> {
                     // target deep in friendly ground: then another primary).
                     let mut draws = 0;
                     loop {
-                        x = s16(self.r.r(0x3200) + p0x - 0x1900).clamp(0x840, 0x77BF);
-                        y = s16(self.r.r(0x3200) + p0y - 0x1900).clamp(0x840, 0x77BF);
+                        let dx = self.r.r(0x3200);
+                        let dy = self.r.r(0x3200);
+                        (x, y) = self.inland(dx + p0x - 0x1900, dy + p0y - 0x1900);
                         draws += 1;
-                        if self.w.grid[((y >> 11) * 16 + (x >> 11)) as usize] & 3 == 0
-                            || draws > 1000
+                        if self.w.grid[self.w.span.index_clamped(x, y, 16)] & 3 == 0 || draws > 1000
                         {
                             break;
                         }
@@ -1216,9 +1237,10 @@ impl<'a> Gen<'a> {
                 self.om(i).unit_type = 0;
             }
         }
-        for col in 0..16 {
-            for row in 0..16 {
-                let g = row * 16 + col;
+        let cells = self.w.span.cells(16);
+        for col in 0..cells {
+            for row in 0..cells {
+                let g = row * cells + col;
                 if self.w.grid[g] & 0x10 != 0 && self.r.r(5) >= self.diff {
                     self.w.grid[g] &= 0xEF;
                 }

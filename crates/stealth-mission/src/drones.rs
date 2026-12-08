@@ -74,8 +74,11 @@ fn drone(m: &Mission, r: &mut R, ty: i16, target: i32, from: (i32, i32), eta: i3
     let along = (speed as f64 / 32.0 * eta as f64).min(d);
     let (ux, uy) = ((from.0 - tp.0) as f64 / d, (from.1 - tp.1) as f64 / d);
     let side = (r.r(0x400) - 0x200) as f64;
-    let x = (tp.0 as f64 + ux * along - uy * side).clamp(0x100 as f64, 0x7F00 as f64) as i32;
-    let y = (tp.1 as f64 + uy * along + ux * side).clamp(0x100 as f64, 0x7F00 as f64) as i32;
+    let (x, y) = m.world.span.clamp(
+        (tp.0 as f64 + ux * along - uy * side).floor() as i32,
+        (tp.1 as f64 + uy * along + ux * side).floor() as i32,
+        0x100,
+    );
     FlightUnit {
         waypoint: target as i16,
         x: x,
