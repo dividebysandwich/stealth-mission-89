@@ -353,7 +353,7 @@ impl Sim {
         };
         let ground_m = |sim: &Self, c: [f64; 2]| {
             let (x, y) = ((c[0] / M_PER_MAP) as i32, (c[1] / M_PER_MAP) as i32);
-            view_z_m(sim.ground_z(x & 0xFFFF, y & 0xFFFF) as f64)
+            view_z_m(sim.ground_z(x, y) as f64)
         };
         let mut best: Option<f64> = None;
         let anti = crate::cannon::anti_armour(&self.pl);
@@ -383,7 +383,7 @@ impl Sim {
         // found by place).
         for p in [p1, p0] {
             let (mx, my) = ((p[0] / M_PER_MAP) as i32, (p[1] / M_PER_MAP) as i32);
-            let o = self.find_object_at(mx & 0xFFFF, my & 0xFFFF);
+            let o = self.find_object_at(mx, my);
             if o < 0 || self.obj(o).flags & oflags::DESTROYED != 0 || self.gun_effect(o) == 0 {
                 continue;
             }

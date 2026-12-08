@@ -1071,8 +1071,8 @@ impl Sim {
         let f = &mut self.flights[u.flight as usize];
         f.wx = (u.pos[0] / M_PER_WU) as i32;
         f.wy = 0x10_0000 - (u.pos[1] / M_PER_WU) as i32;
-        f.x = (f.wx >> 5) & 0xFFFF;
-        f.y = (f.wy >> 5) & 0xFFFF;
+        f.x = f.wx >> 5;
+        f.y = f.wy >> 5;
         f.alt = (u.pos[2] / M_PER_WU).max(1.0) as i32;
         f.heading = bam(u.heading);
         f.pitch = sbam(u.pitch);

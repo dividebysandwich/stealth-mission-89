@@ -731,8 +731,8 @@ impl Sim {
             m.pitch = s16(m.pitch - cdiv(0x800, fs)).max(s16(m.launcher));
         }
         let step = cdiv(self.trig.cos_mul(m.pitch, m.speed) * 4, fs);
-        m.x = (m.x + self.trig.sin_mul(m.heading, step)) & 0xFFFF;
-        m.y = (m.y - self.trig.cos_mul(m.heading, step)) & 0xFFFF;
+        m.x = m.x + self.trig.sin_mul(m.heading, step);
+        m.y = m.y - self.trig.cos_mul(m.heading, step);
         m.alt += self.trig.sin_mul(m.pitch, cdiv(m.speed << 7, fs));
         m.ttl -= 1;
         locked && (s16(alt0 - m.alt).abs() >> 5) + best < cdiv(m.speed << 3, fs)
@@ -780,8 +780,8 @@ impl Sim {
         let bam = 65536.0 / std::f64::consts::TAU;
         let pm = &mut self.proj[s];
         pm.fall = Some(nf);
-        pm.x = (nf.x / (32 * ROUND_FINE)) & 0xFFFF;
-        pm.y = (nf.y / (32 * ROUND_FINE)) & 0xFFFF;
+        pm.x = nf.x / (32 * ROUND_FINE);
+        pm.y = nf.y / (32 * ROUND_FINE);
         pm.alt = if landed { -1 } else { view_z_f(p[2]) as i32 };
         pm.heading = s16((v[0].atan2(-v[1]) * bam) as i32);
         pm.pitch = s16((v[2].atan2(v[0].hypot(v[1])) * bam) as i32);

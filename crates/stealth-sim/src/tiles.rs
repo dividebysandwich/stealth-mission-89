@@ -135,7 +135,6 @@ impl Sim {
         self.pl.last_tile = res;
         let Some(t) = res else { return -1 };
         let (mx, my) = t.map_pos();
-        let (mx, my) = (mx & 0xFFFF, my & 0xFFFF);
         if let Some(i) = self.objects.iter().skip(1).position(|o| o.x == mx && o.y == my) {
             return i as i32 + 1;
         }

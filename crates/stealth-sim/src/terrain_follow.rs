@@ -112,7 +112,7 @@ impl Sim {
         let speed = (v as f32 * m).max(50.0);
         let ahead = (speed * AHEAD_SECS).max(MIN_AHEAD);
         let ground = |x: f64, y: f64| {
-            let (mx, my) = ((x as i32 >> 5) & 0xFFFF, (y as i32 >> 5) & 0xFFFF);
+            let (mx, my) = ((x as i32 >> 5), (y as i32 >> 5));
             t.relief.height(mx, my).max(t.hills.ground_alt(mx, my)) as f32 * m
         };
         let here = pos[2] as f32 * m;

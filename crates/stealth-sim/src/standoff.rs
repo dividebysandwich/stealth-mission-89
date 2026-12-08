@@ -562,7 +562,7 @@ impl Sim {
     fn shoot_down(&mut self, s: usize, p: V3) {
         let m = self.proj[s];
         self.proj[s].ttl = 0;
-        let (x, y) = (((p[0] / 32.0) as i32) & 0xFFFF, ((p[1] / 32.0) as i32) & 0xFFFF);
+        let (x, y) = ((p[0] / 32.0) as i32, (p[1] / 32.0) as i32);
         let alt = crate::math::view_z_f(p[2]) as i32;
         let long = self.weapon_types[(m.weapon.max(0) as usize).min(self.weapon_types.len() - 1)]
             .long_name
@@ -601,8 +601,8 @@ fn collision_secs(r: V3, v: V3, speed: f64) -> Option<f64> {
 /// Sets a projectile's map position and attitude from its exact flight (`p` wu, `d` its
 /// direction, `speed` wu/s).
 fn set_pose(pm: &mut Projectile, p: V3, d: V3, speed: f64) {
-    pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-    pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+    pm.x = (p[0] / 32.0).floor() as i32;
+    pm.y = (p[1] / 32.0).floor() as i32;
     pm.alt = crate::math::view_z_f(p[2]) as i32;
     pm.speed = (speed / 128.0).round() as i32;
     let (heading, pitch) = crate::guidance::heading_pitch(d);

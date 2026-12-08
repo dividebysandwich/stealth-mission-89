@@ -363,8 +363,8 @@ impl Sim {
             spec: kind.spec(),
             wx,
             wy,
-            x: (wx >> 5) & 0xFFFF,
-            y: (wy >> 5) & 0xFFFF,
+            x: (wx >> 5),
+            y: (wy >> 5),
             alt: start_alt,
             heading,
             pitch,
@@ -873,7 +873,7 @@ impl Sim {
             u.wx = (e / M_PER_WU) as i32;
             u.wy = 0x10_0000 - (n / M_PER_WU) as i32;
             let to_aim = (e1 - e).hypot(n1 - n);
-            let ground = self.hill_alt((u.wx >> 5) & 0xFFFF, (u.wy >> 5) & 0xFFFF) as f64;
+            let ground = self.hill_alt(u.wx >> 5, u.wy >> 5) as f64;
             let target_alt = if m.via.is_none() && to_aim < DIVE_FROM {
                 m.ground.1 as f64 + (CRUISE_AGL / M_PER_WU) * (to_aim / DIVE_FROM)
             } else {
@@ -899,8 +899,8 @@ impl Sim {
             };
             to_aim < v * dt * 1.5
         };
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.speed = (m.kind.speed() / M_PER_WU) as i32;
         u.bank = 0;
         self.flights[i] = u;

@@ -667,8 +667,8 @@ fn store_flight(
     f.vy = q(v[1]);
     f.vz = q(v[2]);
     pm.flight = Some(f);
-    pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-    pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+    pm.x = (p[0] / 32.0).floor() as i32;
+    pm.y = (p[1] / 32.0).floor() as i32;
     pm.alt = view_z_f(p[2]) as i32;
     pm.speed = (speed / 128.0).round() as i32;
     if v[0].hypot(v[1]) > 1.0 {

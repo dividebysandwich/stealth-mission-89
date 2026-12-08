@@ -587,8 +587,8 @@ impl Sim {
         u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, h));
         u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, h));
         u.alt += self.trig.sin_mul(u.pitch, mv);
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         if u.alt > 30000 {
             u.pitch = 0;
         }
@@ -685,8 +685,8 @@ impl Sim {
             let (e, n) = crate::catapult::deck_point((o.x, o.y), ns, crate::catapult::DECK_START);
             u.wx = e.round() as i32;
             u.wy = (0x8000 as f64 * 32.0 - n).round() as i32;
-            u.x = (u.wx >> 5) & 0xFFFF;
-            u.y = (u.wy >> 5) & 0xFFFF;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
             u.alt = crate::catapult::AI_DECK_ALT;
             u.speed = 100;
             u.heading = s16(u.heading - 0x400);
@@ -813,8 +813,8 @@ impl Sim {
                     crate::catapult::deck_point((o.x, o.y), self.ns, crate::catapult::PARKING[n]);
                 u.wx = e.round() as i32;
                 u.wy = (0x8000 as f64 * 32.0 - no).round() as i32;
-                u.x = (u.wx >> 5) & 0xFFFF;
-                u.y = (u.wy >> 5) & 0xFFFF;
+                u.x = u.wx >> 5;
+                u.y = u.wy >> 5;
                 u.heading = if self.ns == 1 { 0 } else { s16(0x8000) };
             } else {
                 u.x = o.x + 2 + 2 * n as i32;

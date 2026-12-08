@@ -83,8 +83,8 @@ impl Sim {
         u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, h));
         u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, h));
         u.alt += self.trig.sin_mul(u.pitch, mv);
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         self.flights[i] = u;
         if d < IMPACT_RANGE || u.alt <= self.hill_alt(u.x, u.y) {
             self.drone_impact(i, d < IMPACT_RANGE);

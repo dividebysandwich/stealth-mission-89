@@ -371,8 +371,8 @@ impl Sim {
         let heading = (to[0] - p[0]).atan2(-(to[1] - p[1]));
         let d = [heading.sin() * 0.5, -heading.cos() * 0.5, 0.87];
         let mut pm = Projectile {
-            x: ((p[0] / 32.0) as i32) & 0xFFFF,
-            y: ((p[1] / 32.0) as i32) & 0xFFFF,
+            x: ((p[0] / 32.0) as i32),
+            y: ((p[1] / 32.0) as i32),
             speed: 1,
             spec: SEA_MISSILE_SPEC,
             target: -1,
@@ -470,8 +470,8 @@ impl Sim {
         let pm = &mut self.proj[k];
         pm.flight = Some(f);
         pm.sea = Some(g);
-        pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-        pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+        pm.x = (p[0] / 32.0).floor() as i32;
+        pm.y = (p[1] / 32.0).floor() as i32;
         pm.alt = crate::math::view_z_f(p[2]) as i32;
         pm.speed = (speed / 128.0).round() as i32;
         let (heading, pitch) = crate::guidance::heading_pitch(d);
@@ -921,7 +921,7 @@ fn mix(mut x: u64) -> u64 {
 
 /// A wu position's map point.
 fn pm_map(p: [f64; 3]) -> (i32, i32) {
-    (((p[0] / 32.0) as i32) & 0xFFFF, ((p[1] / 32.0) as i32) & 0xFFFF)
+    ((p[0] / 32.0) as i32, (p[1] / 32.0) as i32)
 }
 
 /// An attack boat's top speed (m/s).

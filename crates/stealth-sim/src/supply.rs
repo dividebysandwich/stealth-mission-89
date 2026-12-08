@@ -157,8 +157,8 @@ impl Sim {
         u.spec = spec;
         u.wx = p.x;
         u.wy = 0x10_0000 - p.y;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         // The AI flies at viewZ, the pilot at the true altitude.
         u.alt = crate::math::view_z(p.altitude).max(1);
         u.heading = s16(p.heading as i32);
@@ -247,8 +247,8 @@ impl Sim {
             timer: 0x7FFF,
             ..Default::default()
         };
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.flags = fflags::EXISTS | fflags::AIRBORNE | fflags::TAKEOFF;
         self.flights[i] = u;
         let c = self.campaign.as_mut().expect("campaign");
@@ -359,8 +359,8 @@ impl Sim {
             let mv = if d < THERE { 0 } else { cdiv(u.speed, fs).max(1).min(d as i32) };
             u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, mv));
             u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, mv));
-            u.x = (u.wx >> 5) & 0xFFFF;
-            u.y = (u.wy >> 5) & 0xFFFF;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
         }
         // Nose down with speed, banked into turns (attitude only).
         u.pitch = -(u.speed * 0x600 / max.max(1));

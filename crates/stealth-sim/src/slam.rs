@@ -278,8 +278,8 @@ impl Sim {
         let pm = &mut self.proj[s];
         pm.flight = Some(f);
         pm.slam = Some(g);
-        pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-        pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+        pm.x = (p[0] / 32.0).floor() as i32;
+        pm.y = (p[1] / 32.0).floor() as i32;
         pm.alt = crate::math::view_z_f(p[2]) as i32;
         pm.speed = (speed / 128.0).round() as i32;
         let (heading, pitch) = crate::guidance::heading_pitch(d);
@@ -374,7 +374,7 @@ impl Sim {
     pub(crate) fn slam_impact(&mut self, s: usize, p: V3) {
         let m = self.proj[s];
         self.proj[s].ttl = 0;
-        let (ex, ey) = (((p[0] / 32.0) as i32) & 0xFFFF, ((p[1] / 32.0) as i32) & 0xFFFF);
+        let (ex, ey) = ((p[0] / 32.0) as i32, (p[1] / 32.0) as i32);
         let long = self.weapon_types[(m.weapon.max(0) as usize).min(self.weapon_types.len() - 1)]
             .long_name
             .clone();

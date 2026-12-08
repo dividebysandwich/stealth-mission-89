@@ -455,8 +455,8 @@ impl Sim {
             spec: p.spec,
             wx,
             wy,
-            x: (wx >> 5) & 0xFFFF,
-            y: (wy >> 5) & 0xFFFF,
+            x: (wx >> 5),
+            y: (wy >> 5),
             alt: alt.max(20),
             heading: s16(l.heading),
             speed: speed.max(if heli { 1 } else { t.max_speed as i32 / 2 }),
@@ -561,7 +561,7 @@ impl Sim {
         let l = self.lead(w.lead);
         // A little ahead of the station, so it flies along with its lead.
         let (x, y, z) = self.station(&l, w.form, self.flights[i].spec, w.slot, -300.0);
-        Some((((x as i32) >> 5) & 0xFFFF, ((y as i32) >> 5) & 0xFFFF, z))
+        Some(((x as i32) >> 5, (y as i32) >> 5, z))
     }
 
     /// The speed (wu/s) a wingman flying to its station holds: its lead's, more when behind.
@@ -624,8 +624,8 @@ impl Sim {
         let ny = py - h.cos() * mv + dy * k;
         u.wx = nx.round() as i32;
         u.wy = ny.round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.alt += if heli {
             let climb = HELI_CLIMB * dt;
             ((z - u.alt) as f64 * (k * 4.0).min(1.0)).clamp(-climb, climb).round() as i32
@@ -716,8 +716,8 @@ impl Sim {
         let mv = u.speed as f64 * dt;
         u.wx = (u.wx as f64 + h.sin() * mv).round() as i32;
         u.wy = (u.wy as f64 - h.cos() * mv).round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         let climb = HELI_CLIMB * dt;
         let z = self.heli_wing_alt(&u, &w);
         u.alt += ((z - u.alt) as f64).clamp(-climb, climb).round() as i32;

@@ -407,8 +407,8 @@ impl AiFlight {
         u.wx = self.pos[0].round() as i32;
         u.wy = self.pos[1].round() as i32;
         u.alt = self.pos[2].round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.heading = bam(self.psi);
         u.pitch = bam(self.gamma);
         u.bank = bam(self.mu);

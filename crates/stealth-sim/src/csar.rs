@@ -439,8 +439,8 @@ impl Sim {
         let mv = cdiv(u.speed, fs);
         u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, mv));
         u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, mv));
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         // Landed back at base.
         if hover && u.flags & fflags::RTB != 0 && d < 0x10 {
             let ground = self.hill_alt(u.x, u.y);

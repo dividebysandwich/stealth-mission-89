@@ -1033,8 +1033,8 @@ impl Sim {
         self.pl.p = PlayerView {
             wx: ps.x,
             wy: ps.y,
-            mx: (ps.x >> 5) & 0xFFFF,
-            my: (0x8000 - (ps.y >> 5)) & 0xFFFF,
+            mx: (ps.x >> 5),
+            my: 0x8000 - (ps.y >> 5),
             alt,
             view_z: view_z(ps.altitude),
             heading: s16(ps.heading as i32),

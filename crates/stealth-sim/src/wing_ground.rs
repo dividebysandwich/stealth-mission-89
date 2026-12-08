@@ -161,7 +161,7 @@ impl Sim {
     }
 
     fn ground_at(&self, e: f64, n: f64) -> i32 {
-        self.ground_z(((e as i32) >> 5) & 0xFFFF, ((n as i32) >> 5) & 0xFFFF)
+        self.ground_z((e as i32) >> 5, (n as i32) >> 5)
     }
 
     /// The wingman of flight unit `i` (its lead and slot).
@@ -598,8 +598,8 @@ impl Sim {
         let u = &mut self.flights[i];
         u.wx = e.round() as i32;
         u.wy = n.round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.alt = z;
         u.heading = p.heading;
         u.pitch = p.pitch;

@@ -325,8 +325,8 @@ impl Sim {
         let u = &mut self.flights[i];
         u.wx = e.round() as i32;
         u.wy = (0x8000 as f64 * 32.0 - n).round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.heading = crate::math::s16(p.heading as i32);
         u.speed = 0;
         u.cat = AiLaunch { cat, phase, frames: 0, carrier: b }.encode();
@@ -347,8 +347,8 @@ impl Sim {
         let set = |u: &mut crate::types::FlightUnit, (e, n): (f64, f64)| {
             u.wx = e.round() as i32;
             u.wy = (0x8000 as f64 * 32.0 - n).round() as i32;
-            u.x = (u.wx >> 5) & 0xFFFF;
-            u.y = (u.wy >> 5) & 0xFFFF;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
         };
         u.pitch = 0;
         u.bank = 0;
