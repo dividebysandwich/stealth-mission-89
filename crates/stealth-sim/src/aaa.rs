@@ -644,12 +644,13 @@ fn is_zero(v: &u8) -> bool {
     *v == 0
 }
 
-/// A vehicle's position in metres (east, north) and its hull's heading (rad, clockwise from
+/// A vehicle's position in metres (east, north; whole metres are too coarse and 32-bit floats
+/// lose centimetres far out in a large theater) and its hull's heading (rad, clockwise from
 /// north).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Fine {
-    pub e: f32,
-    pub n: f32,
+    pub e: f64,
+    pub n: f64,
     pub heading: f32,
 }
 

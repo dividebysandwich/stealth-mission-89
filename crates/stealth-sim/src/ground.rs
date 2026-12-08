@@ -392,7 +392,7 @@ pub fn metres_of(x: i32, y: i32) -> [f64; 2] {
 fn place(u: &mut GroundUnit, p: [f64; 2], heading: f64, span: stealth_formats::Span) {
     let (x, y) = map_of(p);
     (u.x, u.y) = span.clamp(x, y, 0x40);
-    u.fine = Some(Fine { e: p[0] as f32, n: p[1] as f32, heading: heading as f32 });
+    u.fine = Some(Fine { e: p[0], n: p[1], heading: heading as f32 });
 }
 
 impl Sim {

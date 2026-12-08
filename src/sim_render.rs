@@ -846,7 +846,7 @@ fn sync_aaa(
                 let heading = h0 + turn * a as f32;
                 // Driving (a frame's move, at the simulation's rate): dust behind the hull.
                 let gap = combat.frame_gap.max(1.0) / crate::combat::FS as f32;
-                let speed = (f.e - e0).hypot(f.n - n0) / gap;
+                let speed = (f.e - e0).hypot(f.n - n0) as f32 / gap;
                 if !u.destroyed && speed > 1.0 && u.kind != stealth_sim::aaa::GroundKind::Usv {
                     let dir = Vec3::new(heading.sin(), 0.0, -heading.cos());
                     dust.0.push((i, at - (dir * VEHICLE_REAR).as_dvec3(), dir, speed));

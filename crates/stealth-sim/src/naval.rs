@@ -796,7 +796,7 @@ impl Sim {
             let (e, n) =
                 (c[0] + dir.sin() * r + dir.cos() * side, c[1] + dir.cos() * r - dir.sin() * side);
             let heading = (dir + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) as f32;
-            let fine = crate::aaa::Fine { e: e as f32, n: n as f32, heading };
+            let fine = crate::aaa::Fine { e: e, n: n, heading };
             let x = (e / M_PER_MAP) as i32;
             let y = (0x8000 as f64 - n / M_PER_MAP) as i32;
             self.units.push(crate::aaa::GroundUnit {
@@ -870,8 +870,8 @@ impl Sim {
             let (mx, my) =
                 ((next[0] / M_PER_MAP) as i32, (0x8000 as f64 - next[1] / M_PER_MAP) as i32);
             if !water.known() || water.wet(mx, my) {
-                f.e = next[0] as f32;
-                f.n = next[1] as f32;
+                f.e = next[0];
+                f.n = next[1];
             } else {
                 // Land ahead: round it.
                 f.heading = (f.heading as f64 + USV_TURN * 2.0 * dt)

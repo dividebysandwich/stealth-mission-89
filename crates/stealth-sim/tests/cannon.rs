@@ -30,7 +30,7 @@ fn rounds_to_destroy(opts: &SimOptions, kind: GroundKind, seed: usize) -> Option
     let m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(0x4321)).unwrap();
     let mut sim = Sim::with_options(&d.sim, &m, opts.clone());
     let at = (16384.0 * M_PER_MAP, 16384.0 * M_PER_MAP);
-    let fine = Some(Fine { e: at.0 as f32, n: at.1 as f32, heading: 0.0 });
+    let fine = Some(Fine { e: at.0, n: at.1, heading: 0.0 });
     *sim.units_mut() = vec![GroundUnit { kind, x: 16384, y: 16384, fine, ..Default::default() }];
     // Vary the strike rolls on a unit elsewhere.
     for _ in 0..seed {
@@ -92,7 +92,7 @@ fn realistic_rounds_must_land_on_the_vehicle() {
     let opts = SimOptions { realistic_damage: true, ..Default::default() };
     let mut sim = Sim::with_options(&d.sim, &m, opts);
     let at = (16384.0 * M_PER_MAP, 16384.0 * M_PER_MAP);
-    let fine = Some(Fine { e: at.0 as f32, n: at.1 as f32, heading: 0.0 });
+    let fine = Some(Fine { e: at.0, n: at.1, heading: 0.0 });
     let kind = GroundKind::ArmyTruck;
     *sim.units_mut() = vec![GroundUnit { kind, x: 16384, y: 16384, fine, ..Default::default() }];
     let (x, y) = sim.units()[0].map_xy();

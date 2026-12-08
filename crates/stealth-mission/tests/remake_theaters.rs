@@ -128,8 +128,7 @@ fn the_water_grid_agrees_with_the_point_test() {
         let (mut wet, mut checked) = (0, 0);
         for r in (0..dim).step_by(7) {
             for c in (0..dim).step_by(5) {
-                let (x, y) =
-                    (c as i32 * step + step / 2, span.top() + r as i32 * step + step / 2);
+                let (x, y) = (c as i32 * step + step / 2, span.top() + r as i32 * step + step / 2);
                 let w = th.is_water(x, y);
                 assert_eq!(grid[r * dim + c], w, "theater {i} at ({x}, {y})");
                 wet += w as i32;

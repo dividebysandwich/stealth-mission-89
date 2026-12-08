@@ -64,7 +64,7 @@ fn crewed() -> (Sim, (i32, i32)) {
         kind: GroundKind::Bmp2,
         x: at.0,
         y: at.1,
-        fine: Some(Fine { e: e as f32, n: n as f32, heading: 0.0 }),
+        fine: Some(Fine { e: e, n: n, heading: 0.0 }),
         ..Default::default()
     }];
     sim.step_pilots(&[(0, orbit(at, false))], 15);
@@ -218,7 +218,7 @@ fn apache() -> (Sim, (i32, i32)) {
     let (e, n) = (at.0 as f64 * M_PER_MAP, (0x8000 - at.1) as f64 * M_PER_MAP);
     let u = &mut sim.units_mut()[0];
     (u.x, u.y) = at;
-    u.fine = Some(Fine { e: e as f32, n: n as f32, heading: 0.0 });
+    u.fine = Some(Fine { e: e, n: n, heading: 0.0 });
     let airframe = Airframe {
         external_stores: true,
         helicopter: true,

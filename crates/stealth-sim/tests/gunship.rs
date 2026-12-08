@@ -61,7 +61,7 @@ fn vehicle(kind: GroundKind, at: (i32, i32)) -> GroundUnit {
         kind,
         x: at.0,
         y: at.1,
-        fine: Some(Fine { e: e as f32, n: n as f32, heading: 0.0 }),
+        fine: Some(Fine { e: e, n: n, heading: 0.0 }),
         ..Default::default()
     }
 }

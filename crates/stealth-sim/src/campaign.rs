@@ -983,7 +983,7 @@ impl Sim {
             // Armour faces out, its gun level.
             if kind.armour() {
                 let [e, n] = crate::ground::metres_of(unit.x, unit.y);
-                unit.fine = Some(Fine { e: e as f32, n: n as f32, heading: t as f32 });
+                unit.fine = Some(Fine { e: e, n: n, heading: t as f32 });
                 unit.aim_el = 0.0;
             }
             match free.pop() {
@@ -1326,11 +1326,7 @@ impl Sim {
                 aim_el: if kind.sam_vehicle() { 0.0 } else { 0.3 },
                 rounds: crate::station::gun_rounds(kind),
                 // The Chaparral's hull points the way its rails rest.
-                fine: kind.sam_vehicle().then_some(Fine {
-                    e: e as f32,
-                    n: n as f32,
-                    heading: facing,
-                }),
+                fine: kind.sam_vehicle().then_some(Fine { e: e, n: n, heading: facing }),
                 ..Default::default()
             });
             c.aaa_blue.resize(self.units.len(), true);

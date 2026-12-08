@@ -447,7 +447,7 @@ impl Sim {
             kind,
             x: at.0,
             y: at.1,
-            fine: Some(crate::aaa::Fine { e: e as f32, n: n as f32, heading: 0.0 }),
+            fine: Some(crate::aaa::Fine { e: e, n: n, heading: 0.0 }),
             rounds: erector(kind).map_or(0, |r| r.missiles.len() as i32),
             ..Default::default()
         };
@@ -627,13 +627,13 @@ impl Sim {
             let d = de.hypot(dn);
             let step = TEL_SPEED * dt;
             if d <= step {
-                f.e = l.to[0] as f32;
-                f.n = l.to[1] as f32;
+                f.e = l.to[0];
+                f.n = l.to[1];
                 self.launchers[k].arrived = true;
                 arrived.push(l.unit as usize);
             } else {
-                f.e += (de / d * step) as f32;
-                f.n += (dn / d * step) as f32;
+                f.e += de / d * step;
+                f.n += dn / d * step;
                 f.heading = de.atan2(dn) as f32;
             }
             let (e, n) = (f.e as f64, f.n as f64);

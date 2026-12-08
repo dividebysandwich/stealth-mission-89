@@ -1484,8 +1484,8 @@ fn clear_units(
             taken.insert(at);
             // A vehicle standing still moves with its fine position.
             if let Some(f) = u.fine.as_mut() {
-                f.e += ((at.0 - u.x) as f64 * m) as f32;
-                f.n -= ((at.1 - u.y) as f64 * m) as f32;
+                f.e += (at.0 - u.x) as f64 * m;
+                f.n -= (at.1 - u.y) as f64 * m;
             }
             (u.x, u.y) = at;
         }

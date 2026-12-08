@@ -4748,7 +4748,7 @@ fn jp233_mines_wait_for_vehicles() {
         kind: GroundKind::Bmp2,
         x: at.0,
         y: at.1,
-        fine: Some(aaa::Fine { e: m.p[0] + 3.0, n: m.p[1], heading: 0.0 }),
+        fine: Some(aaa::Fine { e: m.p[0] as f64 + 3.0, n: m.p[1] as f64, heading: 0.0 }),
         ..Default::default()
     });
     let mut went_off = false;

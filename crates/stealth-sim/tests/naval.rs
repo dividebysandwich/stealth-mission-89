@@ -247,7 +247,7 @@ fn a_raid_sunk_is_the_players_objective() {
             // One straight onto the carrier.
             let f = sim.units()[boats[0]].fine.unwrap();
             sim.units_mut()[boats[0]].fine =
-                Some(stealth_sim::aaa::Fine { e: c[0] as f32 + 20.0, n: c[1] as f32, ..f });
+                Some(stealth_sim::aaa::Fine { e: c[0] + 20.0, n: c[1], ..f });
             sim.step(&ps, FS);
         }
         for &b in &boats {
