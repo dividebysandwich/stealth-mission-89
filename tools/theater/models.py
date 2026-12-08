@@ -186,14 +186,15 @@ def clip(a, b, x0, y0, x1, y1):
 
 
 def water_cells(water):
-    """Overlay geometry of each LOD4 cell (cols/rows -2..5): shape number per cell."""
+    """Overlay geometry of each LOD4 cell (the theater's, 4 per 512 km, and a border of 2):
+    shape number per cell."""
     cell = CELL_M[4]
     unit = LEVEL_M[4]
     polys = water.polygons()
     shapes = {}
     next_shape = WATER_BASE
-    for row in range(-2, 6):
-        for col in range(-2, 6):
+    for row in range(-2, 4 * geo.SPAN + 2):
+        for col in range(-2, 4 * geo.SPAN + 2):
             x0, y0 = col * cell, row * cell
             x1, y1 = x0 + cell, y0 + cell
             cx, cy = x0 + cell / 2, y0 + cell / 2

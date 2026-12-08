@@ -1,7 +1,7 @@
 """Shared geography for the theater builder: the projection, water, sides and the front.
 
 A region module (regions/<id>.py) holds a theater's geography as (lon, lat) data; `load(id)`
-imports it and gives it `ll`/`lls` (lon, lat -> theater metres, x east, y north, 0..512000)
+imports it and gives it `ll`/`lls` (lon, lat -> theater metres, x east, y north, 0..THEATER_M)
 and `Water()`, `Sides()`, `front_m()`, `dist_to_front()` bound to it.
 """
 
@@ -14,6 +14,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+# A classic theater's side; a region with `SPAN = n` is n such blocks a side (`region.THEATER_M`).
 THEATER_M = 512_000.0
 WU = 512_000.0 / 1_048_576.0  # metres per world unit
 
@@ -154,7 +155,8 @@ def load(region_id):
     r = importlib.import_module("regions." + region_id)
     proj = Projection(**r.PROJECTION)
     r.ID = region_id
-    r.THEATER_M, r.WU = THEATER_M, WU
+    r.SPAN = getattr(r, "SPAN", 1)
+    r.THEATER_M, r.WU = THEATER_M * r.SPAN, WU
     r.ll, r.lls = proj.ll, proj.lls
     r.bbox, r.point_in = bbox, point_in
     r.Water = functools.partial(Water, r)

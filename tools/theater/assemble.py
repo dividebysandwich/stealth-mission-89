@@ -35,7 +35,8 @@ UNIT_WU = {1: 1, 2: 4, 3: 16, 4: 64}
 MOUNTAIN_BASE = 110  # models.py's mountain ranges
 THEATER_IDS = ["libya", "persian_gulf", "north_cape", "central_europe", "vietnam", "middle_east", "desert_storm", "cuba",
                "korea", "ukraine", "gulf_of_finland", "suwalki"]
-DIM = {1: 256, 2: 64, 3: 16}
+SPAN = geo.SPAN  # 512 km blocks a side
+DIM = {1: 256 * SPAN, 2: 64 * SPAN, 3: 16 * SPAN}
 
 LIBRARY = json.load(open(os.path.join(HERE, "libraries", geo.LIBRARY + ".json")))
 # The region's own names for library models (the kinds its layouts use) come on top.
@@ -674,8 +675,8 @@ class Layout:
         patterns = FILLER
         sparse = getattr(geo, "SPARSE_FOREST", True)
         self.pattern_cells = {}
-        for r2 in range(64):
-            for c2 in range(64):
+        for r2 in range(DIM[2]):
+            for c2 in range(DIM[2]):
                 if (c2, r2) in busy2:
                     continue
                 if not self.land_cell(2, c2, r2, 5):
@@ -702,7 +703,7 @@ class Layout:
     # --- grids ---------------------------------------------------------------------------
 
     def grids(self):
-        """Tile types per level, deduplicated (types are bytes)."""
+        """Tile types per level, deduplicated (types are 16-bit words)."""
         lod1_types = {(): 0}
         lod1_list = [[]]
 
@@ -727,8 +728,8 @@ class Layout:
         lod3_list = []
         lod3_types = {}
         lod3 = []
-        for r in range(16):
-            for c in range(16):
+        for r in range(DIM[3]):
+            for c in range(DIM[3]):
                 subs = tuple(t2(c * 4 + (k & 3), r * 4 + (k >> 2)) for k in range(16))
                 key = (tuple(self.objs[3].get((c, r), [])), subs)
                 if key not in lod3_types:
@@ -738,8 +739,9 @@ class Layout:
         lod4_types = {}
         lod4_list = []
         lod4 = []
-        for r in range(-2, 6):
-            for c in range(-2, 6):
+        n4 = 4 * SPAN
+        for r in range(-2, n4 + 2):
+            for c in range(-2, n4 + 2):
                 shape = self.meta["lod4"]["%d,%d" % (c, r)]
                 key = ((0, 0, shape),) + tuple(self.objs[4].get((c, r), []))
                 if key not in lod4_types:
@@ -747,20 +749,21 @@ class Layout:
                     lod4_list.append(list(key))
                 lod4.append(lod4_types[key])
         print("tile types: lod1 %d, lod2 %d, lod3 %d, lod4 %d" % (len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)))
-        assert max(len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)) <= 256, "too many tile types"
+        assert max(len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)) <= 65536, "too many tile types"
         g2 = [t for _, subs in lod3_list for t in subs]
         g1 = [t for _, subs in lod2_list for t in subs]
         tiles = [[[]], lod1_list, [o for o, _ in lod2_list], [o for o, _ in lod3_list], lod4_list]
-        inner4 = [lod4[(c + 2) + (r + 2) * 8] for r in range(4) for c in range(4)]
+        inner4 = [lod4[(c + 2) + (r + 2) * (n4 + 4)] for r in range(n4) for c in range(n4)]
         return {"lod4": lod4, "lod3": lod3, "lod2": g2, "lod1": g1, "inner4": inner4, "tiles": tiles}
 
     def territory(self):
-        """16x16 grid, row 0 north: side (3 friendly, 0 enemy), terrain class (8 land, 4 water)
-        and 0x10 for enemy forces massed near the front."""
-        grid = [0] * 256
+        """Grid of 32 km cells (16x16 per 512 km), row 0 north: side (3 friendly, 0 enemy),
+        terrain class (8 land, 4 water) and 0x10 for enemy forces massed near the front."""
+        cells = 16 * SPAN
+        grid = [0] * (cells * cells)
         size = 32_000.0
-        for row in range(16):
-            for col in range(16):
+        for row in range(cells):
+            for col in range(cells):
                 land = blue = 0
                 n = 8
                 for i in range(n):
@@ -772,14 +775,14 @@ class Layout:
                 friendly = blue * 2 > land if land else self.sides.blue_at((col + 0.5) * size, (row + 0.5) * size)
                 # A cell holding an enemy airfield (and no friendly one) is the enemy's, however
                 # much of it is friendly ground (a base on a border river).
-                cell_of = lambda t: Layout.map_pos(t)[0] // 2048 == col and 15 - Layout.map_pos(t)[1] // 2048 == row
+                cell_of = lambda t: Layout.map_pos(t)[0] // 2048 == col and (0x7FFF - Layout.map_pos(t)[1]) // 2048 == row
                 if friendly and any(cell_of(t) for _, t in self.red_bases) and not any(cell_of(t) for _, t in self.blue_bases):
                     friendly = False
                 v = (3 if friendly else 0) | (8 if land * 3 >= n * n else 4)
                 cx, cy = (col + 0.5) * size, (row + 0.5) * size
                 if not friendly and land and geo.dist_to_front(cx, cy, self.front) < 40_000:
                     v |= 0x10
-                grid[(15 - row) * 16 + col] = v
+                grid[(cells - 1 - row) * cells + col] = v
         return grid
 
 
@@ -967,10 +970,11 @@ def write_ron(lay, grids, world, model_count, model_attr):
     towns = ",\n        ".join(
         "(name: %s, x: %.1f, y: %.1f, r: %.1f, kind: %d, ruined: %.2f)" % (ron_str(n), x, y, r, k, ru)
         for n, x, y, r, k, ru in lay.town_sites)
+    span = "\n        span: %d," % SPAN if SPAN > 1 else ""
     text = f"""(
     id: "{geo.ID}",
     index: {THEATER_IDS.index(geo.ID)},
-    grid: (
+    grid: ({span}
         lod4: {ron_list(grids['lod4'])},
         lod3: {ron_list(grids['lod3'])},
         lod2: {ron_list(grids['lod2'])},
@@ -1038,7 +1042,7 @@ def write_json(grids, world, launch, road_net=None):
         "world": world,
         "g": [[0] * 512, grids["lod1"], grids["lod2"], grids["lod3"], grids["inner4"]],
         "tiles": [[[list(o) for o in t] for t in lv] for lv in grids["tiles"]],
-        "grid_size": [1024, 256, 64, 16, 4],
+        "grid_size": [1024 * SPAN, 256 * SPAN, 64 * SPAN, 16 * SPAN, 4 * SPAN],
     }
     jsonfmt.write(os.path.join(ROOT, "assets", "mission", "theaters", geo.ID + ".json"), td)
 
@@ -1051,6 +1055,8 @@ def main():
     grids = lay.grids()
     world, launch = build_world(lay)
     world["grid"] = lay.territory()
+    if SPAN > 1:
+        world["span"] = SPAN
     model_count, model_attr = merge_models(new_glb, meta)
     write_ron(lay, grids, world, model_count, model_attr)
     write_json(grids, world, launch, lay.road_net)
