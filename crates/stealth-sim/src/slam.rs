@@ -374,7 +374,7 @@ impl Sim {
     pub(crate) fn slam_impact(&mut self, s: usize, p: V3) {
         let m = self.proj[s];
         self.proj[s].ttl = 0;
-        let (ex, ey) = ((p[0] / 32.0) as i32, (p[1] / 32.0) as i32);
+        let (ex, ey) = ((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32);
         let long = self.weapon_types[(m.weapon.max(0) as usize).min(self.weapon_types.len() - 1)]
             .long_name
             .clone();

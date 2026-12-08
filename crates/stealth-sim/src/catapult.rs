@@ -108,7 +108,7 @@ pub const TRACKS: [((f64, f64), (f64, f64)); CATAPULTS] = [
 const HOLD_BACK_WU: f64 = 12.0;
 
 /// The carriers' tile objects (their ships' middles) off their world objects: world object
-/// (map x, y) -> (east, north) wu. Without one the world object is the middle. The client's
+/// (map x, y in its 512 km block) -> (east, north) wu. Without one the world object is the middle. The client's
 /// `sea::Deck::find` finds the same (a test there keeps the two in step).
 pub const PIVOTS: [((i32, i32), (f64, f64)); 10] = [
     ((19200, 9594), (20.0, 16.0)),
@@ -138,10 +138,10 @@ pub const TAXI_WU_S: f64 = 30.0;
 
 /// A carrier's middle (wu east, north) from its world object (map units).
 pub fn pivot(obj_x: i32, obj_y: i32) -> (f64, f64) {
-    let (de, dn) = PIVOTS
-        .iter()
-        .find(|((x, y), _)| (*x, *y) == (obj_x, obj_y))
-        .map_or((0.0, 0.0), |&(_, d)| d);
+    // By the place in its 512 km block: the same ship wherever the block lies in a larger theater.
+    let key = (obj_x.rem_euclid(0x8000), obj_y.rem_euclid(0x8000));
+    let (de, dn) =
+        PIVOTS.iter().find(|((x, y), _)| (*x, *y) == key).map_or((0.0, 0.0), |&(_, d)| d);
     (obj_x as f64 * 32.0 + de, (0x8000 - obj_y) as f64 * 32.0 + dn)
 }
 

@@ -837,7 +837,7 @@ impl Sim {
             }
             return;
         }
-        let p = (ix as i32, iy as i32);
+        let p = (ix.floor() as i32, iy.floor() as i32);
         self.pl.targeting.ccip = Some(p);
         if let Some(g) = self.valid_gnd() {
             let o = self.objects[g];

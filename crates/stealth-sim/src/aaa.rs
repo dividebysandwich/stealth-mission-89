@@ -558,8 +558,10 @@ impl GroundKind {
 }
 
 /// The guns of a 57 mm battery at (x, y): S-60s, or about one time in three ZSU-57-2s. Picked
-/// by the spot (which is random already), so the placements' random draws stay as they were.
+/// by the spot in its 512 km block (which is random already), so the placements' random draws
+/// stay as they were.
 pub fn flak_battery(x: i32, y: i32) -> GroundKind {
+    let (x, y) = (x & 0x7FFF, y & 0x7FFF);
     let h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
     if (h >> 16).is_multiple_of(3) { GroundKind::Zsu572 } else { GroundKind::S60 }
 }
@@ -567,6 +569,7 @@ pub fn flak_battery(x: i32, y: i32) -> GroundKind {
 /// A battery of 57 mm guns at (x, y) in an era that fields the KS-19: about half of them are
 /// 100 mm KS-19 batteries instead (by the spot, as [`flak_battery`]).
 pub fn heavy_flak_battery(x: i32, y: i32) -> bool {
+    let (x, y) = (x & 0x7FFF, y & 0x7FFF);
     let h = (x as u32).wrapping_mul(0x27D4_EB2F) ^ (y as u32).wrapping_mul(0x1656_67B1);
     (h >> 13) & 1 == 0
 }

@@ -757,10 +757,12 @@ impl Sim {
         ballistics::step(&mut p, &mut v, k, dt);
         // The CBU-105 opens at its burst altitude.
         let opens = sfw
-            && p[2] - self.hill_alt((p[0] / 32.0) as i32, (p[1] / 32.0) as i32) as f64
+            && p[2]
+                - self.hill_alt((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32) as f64
                 <= crate::sfw::burst_of(&m) as f64;
         // The ground (the rolling hills) where the bomb is now.
-        let ground = self.hill_alt((p[0] / 32.0) as i32, (p[1] / 32.0) as i32) as f64;
+        let ground =
+            self.hill_alt((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32) as f64;
         let landed = p[2] <= ground;
         if landed {
             // Where the step crossed the ground.
@@ -780,8 +782,8 @@ impl Sim {
         let bam = 65536.0 / std::f64::consts::TAU;
         let pm = &mut self.proj[s];
         pm.fall = Some(nf);
-        pm.x = nf.x / (32 * ROUND_FINE);
-        pm.y = nf.y / (32 * ROUND_FINE);
+        pm.x = nf.x.div_euclid(32 * ROUND_FINE);
+        pm.y = nf.y.div_euclid(32 * ROUND_FINE);
         pm.alt = if landed { -1 } else { view_z_f(p[2]) as i32 };
         pm.heading = s16((v[0].atan2(-v[1]) * bam) as i32);
         pm.pitch = s16((v[2].atan2(v[0].hypot(v[1])) * bam) as i32);
@@ -842,7 +844,7 @@ impl Sim {
     pub(crate) fn steer_sfw(&self, m: &Projectile, p: &[f64; 3], v: &mut [f64; 3], dt: f64) {
         let Some((ax, ay)) = m.aim else { return };
         let (ax, ay) = (ax as f64, ay as f64);
-        let open = self.hill_alt((ax / 32.0) as i32, (ay / 32.0) as i32) as f64
+        let open = self.hill_alt((ax / 32.0).floor() as i32, (ay / 32.0).floor() as i32) as f64
             + crate::sfw::burst_of(m) as f64;
         let h = p[2] - open;
         if h <= 0.0 {

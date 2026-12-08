@@ -379,7 +379,7 @@ impl Bullet {
 
     /// Map units (x, y).
     pub(crate) fn map_xy(&self) -> (i32, i32) {
-        (self.x / (32 * ROUND_FINE), self.y / (32 * ROUND_FINE))
+        (self.x.div_euclid(32 * ROUND_FINE), self.y.div_euclid(32 * ROUND_FINE))
     }
 
     /// The ground under the round (fine altitude units, the rolling hills').
@@ -1111,8 +1111,8 @@ pub struct MissionEnd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogEvent {
     pub tick: i32,
-    pub x: u8,
-    pub y: u8,
+    pub x: i16,
+    pub y: i16,
     /// Event type with 0x80 primary / 0x40 secondary.
     pub kind: u8,
     pub arg: u8,

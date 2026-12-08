@@ -938,8 +938,8 @@ impl Sim {
     pub(crate) fn log_event(&mut self, kind: i32, arg: i32) {
         let e = LogEvent {
             tick: self.mission_tick,
-            x: (self.pl.p.mx >> 7) as u8,
-            y: (self.pl.p.my >> 7) as u8,
+            x: (self.pl.p.mx >> 7) as i16,
+            y: (self.pl.p.my >> 7) as i16,
             kind: kind as u8,
             arg: arg as u8,
         };

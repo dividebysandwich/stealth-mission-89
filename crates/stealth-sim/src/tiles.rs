@@ -26,7 +26,7 @@ pub struct TileHit {
 impl TileHit {
     /// Map position of the tile object.
     pub fn map_pos(&self) -> (i32, i32) {
-        (s16(self.wx >> 5), s16(-(s16(self.wy >> 5) - 0x8000)))
+        (self.wx >> 5, 0x8000 - (self.wy >> 5))
     }
 }
 
