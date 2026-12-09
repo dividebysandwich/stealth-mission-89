@@ -672,12 +672,16 @@ pub struct IntruderPanel {
     #[serde(default)]
     pub entry: Option<u8>,
     /// Target coordinates being keyed (TARGET in, N or S, the north, E or W, the east), and
-    /// the target's grid coordinates (hundredths of a kilometre east and north, `grid_of`)
-    /// that POS entered: the computer steers to them.
+    /// the target's grid coordinates (grid units east and north, `grid_of`) that POS entered:
+    /// the computer steers to them.
     #[serde(default)]
     pub keying: Option<Keying>,
     #[serde(default)]
     pub keyed: Option<[u16; 2]>,
+    /// The mission target those coordinates stand for (world units east, north), with the
+    /// coordinates it was found for (`snap_keyed`): the computer steers to the target itself.
+    #[serde(skip)]
+    pub snapped: Option<([u16; 2], [f64; 2])>,
     /// POS (or TARGET and a route point's number) was pressed here: the pod is to look at the
     /// new target (`computer::drive`). Not shared: the other seat's pod follows this one's.
     #[serde(skip)]
@@ -700,16 +704,29 @@ pub struct Keying {
     pub error: bool,
 }
 
-/// The largest grid coordinate (the map's 512 km, in hundredths of a kilometre).
+/// The largest grid coordinate (the map's side, in grid units).
 pub const GRID_MAX: u32 = 51_200;
 /// The largest value a field takes (five digits).
 const FIELD_MAX: u32 = 99_999;
+/// Keyed coordinates this close to a mission target (metres, on a 512 km map) are the target's:
+/// what the grid's steps and the other seat's copy (`crew::KEYED_STEP`) lose at most.
+const SNAP_M: f64 = 100.0;
+
+/// The 512 km blocks in the map's side: a grid unit is that many hundredths of a kilometre (the
+/// five digits cover the map whatever its size).
+fn grid_blocks() -> u32 {
+    crate::world::span().blocks() as u32
+}
 
 /// A map point's grid coordinates, as the kneeboard gives them and the keyboard takes them:
-/// hundredths of a kilometre east and north of the map's south-west corner.
+/// grid units (10 m on a 512 km map, 20 m on a 1024 km one) east and north of the map's
+/// south-west corner.
 pub fn grid_of(x: i32, y: i32) -> [u16; 2] {
-    let km100 = |u: i32| ((u.clamp(0, 0x8000) as u32 * 25 + 8) / 16).min(GRID_MAX) as u16;
-    [km100(x), km100(0x8000 - y)]
+    let b = grid_blocks();
+    let units = |u: i32| {
+        ((u.clamp(0, 0x8000 * b as i32) as u32 * 25 + 8 * b) / (16 * b)).min(GRID_MAX) as u16
+    };
+    [units(x), units(0x8000 - y)]
 }
 
 /// Grid coordinates as written on the kneeboard and keyed: `N12345 E06789`.
@@ -720,7 +737,8 @@ pub fn grid_text(g: [u16; 2]) -> String {
 /// The point at grid coordinates `g`, in world units.
 pub fn grid_waypoint(g: [u16; 2]) -> crate::hud::Waypoint {
     // A map unit is 32 world units and 1/64 km.
-    let wu = |v: u16| v as f64 * 0.64 * 32.0;
+    let b = grid_blocks() as f64;
+    let wu = |v: u16| v as f64 * 0.64 * 32.0 * b;
     crate::hud::Waypoint { east: wu(g[0]), north: wu(g[1]) }
 }
 
@@ -757,6 +775,7 @@ impl Default for IntruderPanel {
             entry: None,
             keying: None,
             keyed: None,
+            snapped: None,
             cue_pod: false,
             pod_forward: false,
         }
@@ -898,9 +917,36 @@ impl IntruderPanel {
         self.address_in(Address::Target) && self.keying.is_some_and(|k| k.error)
     }
 
-    /// The point the keyed coordinates are at (world units).
+    /// The point the keyed coordinates are at (world units): the mission target they stand
+    /// for, if `snap_keyed` found one.
     pub fn keyed_waypoint(&self) -> Option<crate::hud::Waypoint> {
-        self.keyed.map(grid_waypoint)
+        self.keyed.map(|g| match self.snapped {
+            Some((of, [east, north])) if of == g => crate::hud::Waypoint { east, north },
+            _ => grid_waypoint(g),
+        })
+    }
+
+    /// The keyed coordinates are approximate (a grid unit is wider on a larger map, and the
+    /// other seat's copy coarser still): with one of `targets` within what they lose, they
+    /// stand for that target.
+    pub fn snap_keyed(&mut self, targets: &[crate::hud::Waypoint]) {
+        let Some(g) = self.keyed else {
+            if self.snapped.is_some() {
+                self.snapped = None;
+            }
+            return;
+        };
+        if self.snapped.is_some_and(|(of, _)| of == g) {
+            return;
+        }
+        let at = grid_waypoint(g);
+        let reach = SNAP_M * grid_blocks() as f64 / crate::world::WU;
+        let off = |t: &&crate::hud::Waypoint| (t.east - at.east).hypot(t.north - at.north);
+        let near =
+            targets.iter().filter(|t| off(t) <= reach).min_by(|a, b| off(a).total_cmp(&off(b)));
+        // (None near: remembered too, so the search is not repeated.)
+        let p = near.unwrap_or(&at);
+        self.snapped = Some((g, [p.east, p.north]));
     }
 
     /// The control stays in (a pushbutton turned 45 degrees, an address key down).
@@ -1457,6 +1503,44 @@ mod tests {
         let (east, north) = crate::world::map_to_wu(x, y);
         assert!((w.east - east).abs() < 32.0 && (w.north - north).abs() < 32.0);
         assert_eq!(grid_of(0x8000, 0), [GRID_MAX as u16, GRID_MAX as u16]);
+    }
+
+    /// A larger map's coordinates keep their five digits in wider steps, and stand for the
+    /// mission target they are at; coordinates away from every target stay what was keyed.
+    #[test]
+    fn grid_of_a_larger_map_snaps_to_the_target() {
+        crate::world::with_span(stealth_formats::Span(2), || {
+            // In the map's northern half (south coordinates below zero).
+            let (x, y) = (50_001, -20_003);
+            let g = grid_of(x, y);
+            assert_eq!(grid_of(0x10000, -0x8000), [GRID_MAX as u16, GRID_MAX as u16]);
+            let (east, north) = crate::world::map_to_wu(x, y);
+            let w = grid_waypoint(g);
+            assert!((w.east - east).abs() < 32.0 && (w.north - north).abs() < 32.0);
+            assert!((w.east - east).abs() > 0.5, "the test's point is on the grid");
+            let target = crate::hud::Waypoint { east, north };
+            let far = crate::hud::Waypoint { east: east + 2000.0, north };
+            let mut p = IntruderPanel { keyed: Some(g), ..default() };
+            p.snap_keyed(&[far, target]);
+            let k = p.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (east, north));
+            // The other seat's coarser copy too.
+            let mut q = IntruderPanel::default();
+            q.unpack(&p.pack());
+            assert_ne!(q.keyed, p.keyed);
+            q.snap_keyed(&[far, target]);
+            let k = q.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (east, north));
+            // No target near: the coordinates' own point.
+            p.snapped = None;
+            p.snap_keyed(&[far]);
+            let k = p.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (w.east, w.north));
+            // Cleared, nothing is left.
+            p.keyed = None;
+            p.snap_keyed(&[target]);
+            assert_eq!((p.snapped, p.keyed_waypoint().map(|k| k.east)), (None, None));
+        });
     }
 
     /// The panel goes to the other crew member as it is.

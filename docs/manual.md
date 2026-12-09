@@ -5291,7 +5291,9 @@ miles (three digits). The long **RELEASE** bar lets the address keys up again.
 
 **Keying target coordinates:** the kneeboard's TARGET page gives each ground target's grid
 coordinates under its photo, such as `N38969 E38780`: hundredths of a kilometre north and east
-of the map's south-west corner. With **TARGET** down, press **N/+**, the five digits, **E**, the
+of the map's south-west corner (on a 1024 km theater the five digits step in fiftieths of a
+kilometre, 20 m). Coordinates keyed within about 100 m of the mission's primary or secondary
+target stand for the target itself. With **TARGET** down, press **N/+**, the five digits, **E**, the
 five digits, and **POS**. The digits shift in from the right of the TEMPORARY STORAGE window as
 you type, which shows the coordinate being keyed. The computer then steers to that point until
 a lock or the pod's point takes over, and the automatic B/N looks for that target. If POS

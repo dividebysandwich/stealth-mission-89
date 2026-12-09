@@ -209,6 +209,14 @@ pub(super) fn drive(
         panel.keyed = None;
         mfd.av.tgp.cue = waypoints.target();
     }
+    // The coordinates keyed stand for the mission's target they are at (the route's primary
+    // and secondary points).
+    if panel.keyed != panel.snapped.map(|(g, _)| g) {
+        let anchor = |i: usize| waypoints.anchors.get(i).copied().unwrap_or(i);
+        let targets: Vec<_> =
+            [1, 2].into_iter().filter_map(|i| waypoints.points.get(anchor(i)).copied()).collect();
+        panel.snap_keyed(&targets);
+    }
     // POS entered coordinates: the pod looks at them (and locks what stands there), the
     // release is computed for them.
     if panel.cue_pod {
