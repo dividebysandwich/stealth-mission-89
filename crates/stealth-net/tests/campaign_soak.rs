@@ -588,14 +588,21 @@ fn campaign_soak() {
                 SimEvent::CampaignFlightLanded { tag, x, y, .. } => {
                     if let Some(tr) = tracks.get_mut(tag) {
                         let kind = sim.aircraft_kind(tr.spec);
-                        // Nearest airfield of its side.
+                        // Nearest airfield of its side (a helicopter's: or forward arming and
+                        // refuelling point).
+                        let pads = if kind == AircraftKind::Plane {
+                            0
+                        } else {
+                            stealth_sim::types::oflags::FARP
+                        };
                         let field = sim
                             .objects()
                             .iter()
                             .enumerate()
                             .skip(3)
                             .filter(|(_, o)| {
-                                o.flags & 0x101 == 1
+                                (o.flags & 0x101 == 1
+                                    || o.flags & (pads | 0x100) == pads && pads != 0)
                                     && (o.flags & stealth_sim::types::oflags::FRIENDLY != 0)
                                         == tr.blue
                             })
