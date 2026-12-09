@@ -58,6 +58,7 @@ mt-missile-site = Sit tal-missili
 mt-city = Belt
 mt-carrier = Vettura tal-ajruplani
 mt-airfield = Ajrudrom
+mt-farp = FARP
 mt-your-takeoff = Il-bażi tat-tlugħ tiegħek
 mt-your-landing = Il-bażi tal-inżul tiegħek
 mt-parked = L-ajruplan tiegħek (ipparkjat)

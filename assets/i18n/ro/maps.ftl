@@ -58,6 +58,7 @@ mt-missile-site = Amplasament de rachete
 mt-city = Oraș
 mt-carrier = Portavion
 mt-airfield = Aerodrom
+mt-farp = FARP
 mt-your-takeoff = Baza dvs. de decolare
 mt-your-landing = Baza dvs. de aterizare
 mt-parked = Avionul dvs. (parcat)

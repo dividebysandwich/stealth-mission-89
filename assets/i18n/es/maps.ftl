@@ -58,6 +58,7 @@ mt-missile-site = Sitio de misiles
 mt-city = Ciudad
 mt-carrier = Portaaviones
 mt-airfield = Aeródromo
+mt-farp = FARP
 mt-your-takeoff = Su base de despegue
 mt-your-landing = Su base de aterrizaje
 mt-parked = Su avión (estacionado)

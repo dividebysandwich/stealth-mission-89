@@ -58,6 +58,7 @@ mt-missile-site = Raketikoht
 mt-city = Linn
 mt-carrier = Lennukikandja
 mt-airfield = Lennuväli
+mt-farp = FARP
 mt-your-takeoff = Sinu stardibaas
 mt-your-landing = Sinu maandumisbaas
 mt-parked = Sinu lennuk (pargitud)

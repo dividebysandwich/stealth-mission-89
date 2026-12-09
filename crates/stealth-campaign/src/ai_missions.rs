@@ -604,6 +604,19 @@ impl CampaignState {
         if side == Side::Red && d > RAID_RANGE {
             return Err(Short::Offer);
         }
+        // A friendly helicopter flies from a forward arming and refuelling point nearer the
+        // target than the base.
+        let (bx, by) = (b.x, b.y);
+        let pad = (side == Side::Blue)
+            .then(|| {
+                self.farps()
+                    .into_iter()
+                    .filter_map(|k| self.site(k).map(|s| (k, dist(s.x - o.x, s.y - o.y))))
+                    .min_by_key(|&(_, fd)| fd)
+            })
+            .flatten()
+            .filter(|&(_, fd)| fd < dist(bx - o.x, by - o.y));
+        let d = pad.map_or(d, |(_, fd)| fd);
         // A cargo aircraft is the jets' to catch.
         let close = d <= AI_HELO_RANGE && !matches!(o.objective, Objective::Cargo { .. });
         let air = self.air_threat(side, o.x, o.y, view);
@@ -632,6 +645,10 @@ impl CampaignState {
         if (pool as usize) < n {
             return Err(Short::Aircraft);
         }
+        let from = match pad {
+            Some((k, _)) if airframe.helicopter() => k,
+            _ => from,
+        };
         self.pay(side, AI_MISSION_COST, Spend::Operations);
         let f = self.forces_mut(side);
         let pool = if airframe.helicopter() { &mut f.helicopters } else { &mut f.fighters };
@@ -954,10 +971,10 @@ impl CampaignState {
             return Err(text!("ce-no-ai-aircraft"));
         }
         let offer = m.offer.clone();
-        let base = if self.player_bases().contains(&m.from) {
+        let base = if self.player_bases_for(aircraft).contains(&m.from) {
             m.from
         } else {
-            self.nearest_player_base(offer.x, offer.y).unwrap_or(m.from)
+            self.nearest_player_base_for(aircraft, offer.x, offer.y).unwrap_or(m.from)
         };
         let (flight, position) = self.callsign_numbers(offer.id);
         let sortie = Sortie {

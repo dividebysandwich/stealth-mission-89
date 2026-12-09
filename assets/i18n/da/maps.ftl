@@ -58,6 +58,7 @@ mt-missile-site = Missilsted
 mt-city = By
 mt-carrier = Hangarskib
 mt-airfield = Flyveplads
+mt-farp = FARP
 mt-your-takeoff = Din startbase
 mt-your-landing = Din landingsbase
 mt-parked = Dit fly (parkeret)

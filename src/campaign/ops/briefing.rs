@@ -595,10 +595,11 @@ fn aircraft_step(
     now: f64,
 ) -> bool {
     let mut changed = false;
-    // The bases, nearest first.
+    // The bases of the aircraft chosen (a helicopter's: the forward arming and refuelling
+    // points too), nearest first.
     let mut bases: Vec<(u16, String, i32)> = c
         .state()
-        .player_bases()
+        .player_bases_for(b.aircraft)
         .into_iter()
         .filter_map(|id| {
             let site = c.state().site(id)?;
@@ -606,6 +607,19 @@ fn aircraft_step(
         })
         .collect();
     bases.sort_by_key(|x| x.2);
+    // The base is not the new aircraft's (a jet after a helicopter): its nearest.
+    if !taken
+        && !bases.iter().any(|x| x.0 == b.base)
+        && let Some(&(id, ..)) = bases.first()
+    {
+        b.base = id;
+        c.ui.base = Some(id);
+        b.base_hold_until = now + HOLD;
+        if c.role != Role::Local {
+            c.actions.push(Action::SelectMission { offer: Some(o.id), base: id });
+        }
+        changed = true;
+    }
     crate::menu::section(ui, t!("ops-from"));
     ui.add_enabled_ui(!taken, |ui| {
         ui.horizontal_wrapped(|ui| {

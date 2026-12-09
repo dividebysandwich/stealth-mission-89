@@ -571,7 +571,7 @@ fn primary_target(
     };
     let name = object.and_then(|k| state.site(k)).map_or(String::new(), |s| {
         t!(match s.kind {
-            SiteKind::Airfield => "brief-shape-airfield",
+            SiteKind::Airfield | SiteKind::Farp => "brief-shape-airfield",
             SiteKind::Carrier => "brief-shape-carrier",
             SiteKind::City => "brief-shape-city",
             SiteKind::Sam => "brief-shape-sam",

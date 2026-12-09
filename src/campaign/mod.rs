@@ -727,7 +727,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
 /// ones it lands on), as the simulation has them.
 fn mark_friendly(t: &mut crate::world::Theater, sim: &stealth_sim::Sim) {
     for (i, so) in sim.objects().iter().enumerate().skip(3) {
-        if so.flags & (oflags::AIRFIELD | oflags::CARRIER) == 0 {
+        if so.flags & (oflags::AIRFIELD | oflags::CARRIER | oflags::FARP) == 0 {
             continue;
         }
         let Some(o) = t.world.objects.get_mut(i) else { continue };

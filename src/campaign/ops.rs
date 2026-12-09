@@ -1458,10 +1458,10 @@ fn offer_detail(
     // The aircraft that flies it: the one last flown if it is made for it, else the best
     // one for it.
     let aircraft = o.kind.pick(c.aircraft);
-    // From which base.
+    // From which base (a helicopter: the forward arming and refuelling points too).
     let mut bases: Vec<(u16, String, i32)> = c
         .state()
-        .player_bases()
+        .player_bases_for(aircraft)
         .into_iter()
         .filter_map(|b| {
             let site = c.state().site(b)?;
@@ -1476,7 +1476,14 @@ fn offer_detail(
     let planned = plan.map(|p| p.base).filter(|b| bases.iter().any(|x| x.0 == *b));
     let chosen = match planned {
         Some(b) if taken => b,
-        _ => c.ui.base.filter(|b| bases.iter().any(|x| x.0 == *b)).or(planned).unwrap_or(o.base),
+        _ => {
+            c.ui.base
+                .filter(|b| bases.iter().any(|x| x.0 == *b))
+                .or(planned)
+                // (A helicopter: its nearest base, the offer's is the jets'.)
+                .or_else(|| bases.first().filter(|_| aircraft.helicopter()).map(|b| b.0))
+                .unwrap_or(o.base)
+        }
     };
     ui.add_space(4.0);
     ui.label(egui::RichText::new(t!("ops-from")).small().color(AMBER));

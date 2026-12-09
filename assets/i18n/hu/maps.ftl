@@ -58,6 +58,7 @@ mt-missile-site = Rakétaállás
 mt-city = Város
 mt-carrier = Repülőgép-hordozó
 mt-airfield = Repülőtér
+mt-farp = FARP
 mt-your-takeoff = A felszállóbázisod
 mt-your-landing = A leszállóbázisod
 mt-parked = A repülőgéped (parkol)

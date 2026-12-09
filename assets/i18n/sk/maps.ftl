@@ -58,6 +58,7 @@ mt-missile-site = Raketové stanovište
 mt-city = Mesto
 mt-carrier = Lietadlová loď
 mt-airfield = Letisko
+mt-farp = FARP
 mt-your-takeoff = Vaša odletová základňa
 mt-your-landing = Vaša pristávacia základňa
 mt-parked = Vaše lietadlo (zaparkované)

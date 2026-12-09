@@ -58,6 +58,7 @@ mt-missile-site = Ракетная позиция
 mt-city = Город
 mt-carrier = Авианосец
 mt-airfield = Аэродром
+mt-farp = FARP
 mt-your-takeoff = Ваша база взлёта
 mt-your-landing = Ваша база посадки
 mt-parked = Ваш самолёт (на стоянке)

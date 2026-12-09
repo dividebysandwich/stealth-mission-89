@@ -158,9 +158,7 @@ fn helicopter_missions_are_short() {
                 n += 1;
                 total += route;
                 assert!(
-                    // A larger theater is at true scale: its bases are as far from the front as
-                    // the real ones.
-                    route < if m.world.span.is_classic() { 350.0 } else { 400.0 },
+                    route < 350.0,
                     "{} seed {seed} {kind:?}: {route:.0} km ({} -> {} / {} -> {})",
                     m.theater_code,
                     m.takeoff.name,

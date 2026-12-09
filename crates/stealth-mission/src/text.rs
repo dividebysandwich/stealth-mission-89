@@ -187,10 +187,14 @@ impl TextCtx<'_> {
         let n = self.g.world.objects.len() as i32;
         &self.g.world.objects[i.rem_euclid(n) as usize]
     }
-    /// Base/landmark display name: place name, or the shape name if unnamed.
+    /// Base/landmark display name: place name, or the shape name if unnamed; a forward arming
+    /// and refuelling point's is the town it is named for with "FARP".
     pub fn base_name(&self, i: i32) -> String {
         let o = self.obj(i);
         let k = if o.name != 0 { o.name as i32 } else { (o.object_idx & 0xFF) as i32 };
+        if o.flags & crate::world::flags::FARP != 0 && o.name != 0 {
+            return format!("FARP {}", self.name(k));
+        }
         self.name(k).to_string()
     }
 

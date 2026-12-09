@@ -166,7 +166,7 @@ def load(region_id):
     for name, default in (("SEAS", []), ("LANDS", []), ("NEUTRAL", set()), ("CITY_SAMS", []), ("SLAG_HEAP_TOWNS", set()),
                           ("LAKES", []), ("RIVERS", []), ("FRONT", []), ("MOUNTAINS", []),
                           ("FORESTS", []), ("NPPS", []), ("LAUNCH_SITES", []), ("SITES", []), ("BOATS", []),
-                          ("AIRSTRIPS", []), ("CARRIER", None), ("OBJECTS", []), ("SHIPS", [])):
+                          ("AIRSTRIPS", []), ("FARPS", []), ("CARRIER", None), ("OBJECTS", []), ("SHIPS", [])):
         if not hasattr(r, name):
             setattr(r, name, default)
     return r

@@ -58,6 +58,7 @@ mt-missile-site = Suíomh diúracán
 mt-city = Cathair
 mt-carrier = Iompróir aerárthach
 mt-airfield = Aerpháirc
+mt-farp = FARP
 mt-your-takeoff = Do bhunáit éirí de thalamh
 mt-your-landing = Do bhunáit tuirlingthe
 mt-parked = D'aerárthach (páirceáilte)

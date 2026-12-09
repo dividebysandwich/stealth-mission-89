@@ -58,6 +58,7 @@ mt-missile-site = ミサイルサイト
 mt-city = 都市
 mt-carrier = 空母
 mt-airfield = 飛行場
+mt-farp = FARP
 mt-your-takeoff = あなたの離陸基地
 mt-your-landing = あなたの着陸基地
 mt-parked = あなたの機体 (駐機中)

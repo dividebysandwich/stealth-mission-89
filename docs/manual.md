@@ -204,7 +204,7 @@ mouse on an option for a short description.
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
-Helicopter missions are short ones near a friendly base; in the UH-60 and the CH-47, the targets become insertions. The C-5 takes off from a land base and flies an airlift: an airdrop, then a landing with the cargo (chapter 3.12). The AC-130 takes off from a land base against an enemy column (chapter 3.13).
+Helicopter missions are short ones near a friendly base; in the UH-60 and the CH-47, the targets become insertions. In Ukraine, a 1024 km theater at true scale, the helicopters fly from forward arming and refuelling points (FARPs) some 20 km behind the front: three pads, fuel bladders and tents, no runway. Only helicopters use them, in single missions and in the campaign (where a FARP is yours while the nearest friendly place holds). The C-5 takes off from a land base and flies an airlift: an airdrop, then a landing with the cargo (chapter 3.12). The AC-130 takes off from a land base against an enemy column (chapter 3.13).
 
 ## 1.3 Options
 

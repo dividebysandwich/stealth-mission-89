@@ -308,10 +308,11 @@ impl<'a> Gen<'a> {
     /// How far from a friendly base a helicopter's targets are (map units): the least, the
     /// most.
     fn heli_window(&self) -> (i32, i32) {
+        let reach = HELI_REACH;
         match self.length {
-            crate::Length::Short => (HELI_MIN, HELI_REACH * 5 / 8),
-            crate::Length::Medium => (HELI_MIN, HELI_REACH),
-            crate::Length::Long => (HELI_REACH * 3 / 4, HELI_REACH * 2),
+            crate::Length::Short => (HELI_MIN, reach * 5 / 8),
+            crate::Length::Medium => (HELI_MIN, reach),
+            crate::Length::Long => (reach * 3 / 4, reach * 2),
         }
     }
 
@@ -555,14 +556,15 @@ impl<'a> Gen<'a> {
 
     // --- helicopter missions ----------------------------------------------------------------
 
-    /// Friendly airfields and carriers a helicopter flies from.
+    /// Friendly airfields, carriers and forward arming and refuelling points a helicopter
+    /// flies from.
     fn heli_bases(&self) -> Vec<i32> {
         (self.woc()..self.n())
             .filter(|&i| {
                 let o = self.o(i);
                 let f = o.flags;
                 f & F::FRIENDLY != 0
-                    && f & (F::AIRFIELD | F::CARRIER) != 0
+                    && f & (F::AIRFIELD | F::CARRIER | F::FARP) != 0
                     && f & F::NEUTRAL == 0
                     && !self.closed(o)
                     && !((self.realism != 0 || self.land_bases) && f & F::CARRIER != 0)
@@ -738,6 +740,17 @@ impl<'a> Gen<'a> {
                 }
             }
             None
+        };
+        // (A larger theater: one of the bases with targets in reach first, so the missions
+        // spread along the front whichever stretch has the most targets.)
+        let in_reach = if self.w.span.is_classic() || in_reach.is_empty() {
+            in_reach
+        } else {
+            let mut of: Vec<i32> = in_reach.iter().map(|t| t.base).collect();
+            of.sort_unstable();
+            of.dedup();
+            let b = of[self.r.r(of.len() as i32) as usize];
+            in_reach.into_iter().filter(|t| t.base == b).collect()
         };
         if let Some(f) = pick(self, &in_reach) {
             return Some(f);

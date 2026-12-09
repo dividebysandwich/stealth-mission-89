@@ -58,6 +58,7 @@ mt-missile-site = Ohjuspaikka
 mt-city = Kaupunki
 mt-carrier = Lentotukialus
 mt-airfield = Lentokenttä
+mt-farp = FARP
 mt-your-takeoff = Lähtötukikohtasi
 mt-your-landing = Laskeutumistukikohtasi
 mt-parked = Lentokoneesi (pysäköitynä)

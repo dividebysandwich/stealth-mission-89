@@ -793,11 +793,13 @@ impl Sim {
         });
     }
 
-    /// Nearest friendly / neutral base (every 8 frames).
+    /// Nearest friendly / neutral base (every 8 frames); a helicopter's may be a forward
+    /// arming and refuelling point.
     pub(crate) fn find_nearest_base(&mut self) {
         let (mut best, mut bd) = (-1, 0x7FFF);
+        let kinds = 0x201 | if self.pl.helicopter { oflags::FARP } else { 0 };
         for (i, o) in self.objects.iter().enumerate().skip(3) {
-            if o.flags & 0x201 != 0 && (o.flags >> 8) & 5 != 0 {
+            if o.flags & kinds != 0 && (o.flags >> 8) & 5 != 0 {
                 let d = approx(self.pl.p.mx - o.x, self.pl.p.my - o.y);
                 if d < bd {
                     bd = d;

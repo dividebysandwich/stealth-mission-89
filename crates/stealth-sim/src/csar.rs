@@ -130,14 +130,15 @@ impl Sim {
         i
     }
 
-    /// Nearest airfield (not disabled) to a point, friendly or enemy.
+    /// Nearest airfield (not disabled) to a point, friendly or enemy; a friendly forward arming
+    /// and refuelling point too.
     fn nearest_airfield(&self, x: i32, y: i32, friendly: bool) -> Option<usize> {
         self.objects
             .iter()
             .enumerate()
             .skip(3)
             .filter(|(_, o)| {
-                o.flags & oflags::AIRFIELD != 0
+                o.flags & (oflags::AIRFIELD | if friendly { oflags::FARP } else { 0 }) != 0
                     && o.flags & (oflags::DISABLED | oflags::NEUTRAL | oflags::CARRIER) == 0
                     && (o.flags & oflags::FRIENDLY != 0) == friendly
             })

@@ -50,6 +50,7 @@ RUINS = [99, 100, 101]
 RUBBLE = 102
 TERRIKON = 103
 FORESTS = [104, 105, 106, 107]
+FARP = 126  # after the mountain ranges and the Crimean bridge
 PLAIN_LAND, PLAIN_SEA = 108, 109  # for a library without a plain land or sea ground
 MOUNTAIN_BASE = 110
 WATER_BASE = 128
@@ -637,6 +638,45 @@ def terrikon(lod):
     return scaled(g, LEVEL_M[1])
 
 
+def farp(lod):
+    """A forward arming and refuelling point: three helicopter pads on a gravel yard (the
+    middle one at the model's origin, where a helicopter starts; the others 94 m east and west,
+    the simulation's spot for a base's second helicopter), fuel bladders, tents and trucks."""
+    g = Geo()
+    OLIVE = Ramp(0x75, 0x77)
+
+    def sheet(x0, y0, x1, y1, z, c):
+        g.faces.append(flat([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], c))
+
+    sheet(-135, -80, 135, 80, 0.05, 0xE7)
+    for px in (-94, 0, 94):
+        sheet(px - 18, -18, px + 18, 18, 0.06, 0xE3)
+        # The H.
+        for x0, y0, x1, y1 in ((-5, -7, -3, 7), (3, -7, 5, 7), (-3, -1, 3, 1)):
+            sheet(px + x0, y0, px + x1, y1, 0.07, 0xE0)
+    # Tents along the south side, their ridges east-west.
+    for k in range(5 if lod == 0 else 3):
+        x = -110 + k * 22
+        g.add(block(x, x + 14, -68, -60, 0, 3.2, OLIVE, taper_y=3.2))
+    if lod == 0:
+        # Fuel bladders in their berms along the north side, the pump between them.
+        for k in range(4):
+            x = -100 + k * 26
+            g.add(block(x - 2, x + 16, 50, 66, 0, 0.8, RUBBLE_C, taper=1.2, taper_y=1.2))
+            g.add(block(x, x + 14, 53, 63, 0.3, 1.5, DARK, taper=1.5, taper_y=1.5))
+        g.add(block(8, 12, 56, 60, 0, 1.8, GREY))
+        # Fuel and ammunition trucks, crates by the pads.
+        for x, y in ((40, 52), (52, 52), (64, 52), (70, -62), (84, -62)):
+            g.add(block(x, x + 2.6, y, y + 5.5, 0.4, 3.0, OLIVE))
+            g.add(block(x + 0.1, x + 2.5, y + 5.5, y + 7.5, 0.4, 2.4, OLIVE, taper_y=0.3))
+        for x, y in ((-47, 30), (-44, 30), (47, -32), (50, -32), (47, 30)):
+            g.add(block(x, x + 2.4, y, y + 2.4, 0, 1.4, OLIVE))
+        # The windsock's mast.
+        g.line((125, 70, 0), (125, 70, 8), STRIPE)
+        g.line((125, 70, 8), (129, 70, 7.4), STRIPE)
+    return scaled(g, LEVEL_M[1])
+
+
 # ---------------------------------------------------------------------------------------------
 # The Crimean bridge over the Kerch Strait (layout in kerch.py), built in bridge coordinates:
 # s metres along, n metres to the left (north), z metres up from the sea
@@ -1059,6 +1099,9 @@ def main():
         model(RUBBLE, [(rubble_pile(0), 2048), (rubble_pile(1), 32769)], 3, "_s1v0")
     if "terrikon" in extras:
         model(TERRIKON, [(terrikon(0), 6000), (terrikon(1), 32769)], 6, "_s1v0")
+    if geo.FARPS:
+        assert MOUNTAIN_BASE + len(geo.MOUNTAINS) <= FARP and FARP not in kerch.MODELS, "the FARP's model number"
+        model(FARP, [(farp(0), 2500), (farp(1), 32769)], 5, "_s1v0")
     assert MOUNTAIN_BASE + len(geo.MOUNTAINS) <= WATER_BASE, "at most 18 mountain ranges"
     for k, (_, _, length, width, height, bearing) in enumerate(geo.MOUNTAINS):
         g = mountain(7100 + k, length * 1000.0, width * 1000.0, height, bearing)

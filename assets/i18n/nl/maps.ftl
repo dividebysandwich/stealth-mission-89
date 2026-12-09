@@ -58,6 +58,7 @@ mt-missile-site = Raketsite
 mt-city = Stad
 mt-carrier = Vliegdekschip
 mt-airfield = Vliegveld
+mt-farp = FARP
 mt-your-takeoff = Uw startbasis
 mt-your-landing = Uw landingsbasis
 mt-parked = Uw vliegtuig (geparkeerd)

@@ -58,6 +58,7 @@ mt-missile-site = Robotplats
 mt-city = Stad
 mt-carrier = Hangarfartyg
 mt-airfield = Flygfält
+mt-farp = FARP
 mt-your-takeoff = Din startbas
 mt-your-landing = Din landningsbas
 mt-parked = Ditt flygplan (parkerat)

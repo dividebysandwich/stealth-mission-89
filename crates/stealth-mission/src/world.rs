@@ -17,6 +17,9 @@ pub mod flags {
     pub const CARRIER: i16 = 0x200;
     pub const FRIENDLY: i16 = 0x400;
     pub const DISABLED: i16 = 0x800;
+    /// A forward arming and refuelling point: a base of helicopters only (pads, no runway),
+    /// and not an `AIRFIELD`, so everything that looks for an airfield passes it by.
+    pub const FARP: i16 = 0x2000;
 }
 
 /// World object (base, landmark or ground unit). Values are kept as the raw signed words.
@@ -218,6 +221,17 @@ impl TheaterData {
     /// Decode a theater exported with [`serde_json`] and rebuild the candidate lists.
     pub fn from_json(json: &[u8]) -> Result<Self> {
         let mut td: Self = serde_json::from_slice(json)?;
+        // The modern SAM systems' shapes come without names (the builder's name table has no
+        // room for them): their kind's, as the orders and the kneeboard call a target.
+        for sh in 0..TABLE.min(td.world.names.len()) {
+            if td.world.names[sh].is_empty() {
+                td.world.names[sh] = match td.world.role(sh) {
+                    Some(Role::SamRadar) => "SAM Radar".into(),
+                    Some(Role::SamMissile) => "SA Missile".into(),
+                    _ => continue,
+                };
+            }
+        }
         td.build_candidates();
         Ok(td)
     }

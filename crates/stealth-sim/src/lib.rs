@@ -850,7 +850,8 @@ impl Sim {
         self.ns
     }
 
-    /// The start state on the runway (or carrier deck) of base object `b`.
+    /// The start state on the runway (or carrier deck, or a forward arming and refuelling
+    /// point's middle pad) of base object `b`.
     pub fn start_state_at(&self, b: usize) -> PlayerState {
         let o = self.objects.get(b).copied().unwrap_or_default();
         let t = self.ns;
@@ -862,6 +863,9 @@ impl Sim {
         if carrier {
             // On a free catapult, held back for the launch (queued behind one when none is).
             (x, y, heading, catapult) = self.catapult_start(b, self.pl.id);
+        } else if o.flags & oflags::FARP != 0 {
+            // (The object is its middle pad.)
+            x = o.x << 5;
         } else {
             y -= t * 0x708;
         }

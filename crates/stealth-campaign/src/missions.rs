@@ -70,9 +70,18 @@ impl CampaignState {
         };
         let base = match airlift.and_then(|r| self.cargo_runs.iter().find(|c| c.id == r)) {
             Some(r) => r.from,
-            None => base.unwrap_or(o.base),
+            // (A helicopter with no base chosen: its nearest, a forward arming and refuelling
+            // point if there is one.)
+            None => base
+                .or_else(|| {
+                    aircraft
+                        .helicopter()
+                        .then(|| self.nearest_player_base_for(aircraft, o.x, o.y))
+                        .flatten()
+                })
+                .unwrap_or(o.base),
         };
-        if !self.player_bases().contains(&base) {
+        if !self.player_bases_for(aircraft).contains(&base) {
             return Err(text!("ce-not-friendly-base"));
         }
         let mut progress = Progress { heli: aircraft.cargo(), ..Progress::default() };
@@ -336,7 +345,8 @@ impl CampaignState {
             if self.sortie(player).is_some() {
                 return Err(text!("ce-already-flying"));
             }
-            if !self.player_bases().contains(&base) {
+            // (A plan's base may be a helicopter's: taking the mission checks the aircraft.)
+            if !self.player_bases().contains(&base) && !self.farps().contains(&base) {
                 return Err(text!("ce-not-friendly-base"));
             }
         }
@@ -377,7 +387,7 @@ impl CampaignState {
         if route.len() > ROUTE_POINTS {
             return Err(text!("ce-too-many-points"));
         }
-        if !self.player_bases().contains(&base) {
+        if !self.player_bases().contains(&base) && !self.farps().contains(&base) {
             return Err(text!("ce-not-friendly-base"));
         }
         let Some(p) = self.plans.iter_mut().find(|p| p.offer == offer) else {

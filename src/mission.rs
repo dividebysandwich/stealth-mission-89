@@ -167,6 +167,14 @@ pub fn start_pose(m: &Mission, start_dir: &[i16]) -> StartPose {
         let p = pose((m.takeoff.position.x, m.takeoff.position.y), t as i32, 0);
         (east, north, heading) = (p.east, p.north, p.heading as f64);
         catapult = report(0, Phase::Tension);
+    } else if m
+        .world
+        .objects
+        .get(m.takeoff.object_index.max(0) as usize)
+        .is_some_and(|o| o.flags & stealth_mission::world::flags::FARP != 0)
+    {
+        // A forward arming and refuelling point: on its middle pad (the object).
+        east = bx * 32.0;
     } else {
         north -= t * 0x708 as f64;
     }

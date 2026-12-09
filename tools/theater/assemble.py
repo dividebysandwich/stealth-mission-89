@@ -33,6 +33,9 @@ geo = common.load(sys.argv[1])
 
 UNIT_WU = {1: 1, 2: 4, 3: 16, 4: 64}
 MOUNTAIN_BASE = 110  # models.py's mountain ranges
+FARP = 126  # models.py's forward arming and refuelling point
+# World object flags of one: friendly, a helicopter base (`stealth_mission::world::F::FARP`).
+FARP_FLAGS = 0x2400
 THEATER_IDS = ["libya", "persian_gulf", "north_cape", "central_europe", "vietnam", "middle_east", "desert_storm", "cuba",
                "korea", "ukraine", "gulf_of_finland", "suwalki"]
 SPAN = geo.SPAN  # 512 km blocks a side
@@ -289,10 +292,12 @@ class Layout:
         self.field_of = {}  # airbase name -> runway centre (metres)
         self.airstrips = []
         self.carriers = []
+        self.farps = []  # (name, placement)
         self.airbases()
         self.npps()
         self.towns()
         self.sites()
+        self.farp_sites()
         self.kerch_bridge()
         self.road_net = self.roads()
         self.city_sams()
@@ -344,6 +349,26 @@ class Layout:
         for name, lon, lat in [groups] if groups and isinstance(groups[0], str) else groups:
             x, y = geo.ll(lon, lat)
             self.carriers.append((name, self.put(2, x, y, CARRIER)))
+
+    def farp_sites(self):
+        """The forward arming and refuelling points: each in the middle of a free LOD1 cell
+        (the nearest to its place within 3) on friendly dry land off the airfields."""
+        for name, lon, lat in geo.FARPS:
+            x, y = geo.ll(lon, lat)
+            c1, r1 = self.cell(1, x, y)
+            best = None
+            for dc in range(-3, 4):
+                for dr in range(-3, 4):
+                    c, r = c1 + dc, r1 + dr
+                    cx, cy = self.centre_m(1, c, r)
+                    if ((c, r) not in self.objs[1] and self.land_cell(1, c, r, 3) and self.dry(cx, cy, 250)
+                            and not in_mountain(cx, cy) and not self.red(cx, cy) and not self.on_field(cx, cy, 900)
+                            and (best is None or dc * dc + dr * dr < best[0])):
+                        best = (dc * dc + dr * dr, c, r)
+            if best is None:
+                print("no room for the FARP of", name)
+                continue
+            self.farps.append((name, self.put_at_cell(1, best[1], best[2], 0, 0, FARP)))
 
     def npps(self):
         for name, lon, lat, kind in geo.NPPS:
@@ -810,6 +835,8 @@ def build_world(lay):
     fixed = {i: m["name"] for i, m in models.items() if not m.get("unnamed")}
     # The names of the special target models standing in for a target.
     fixed.update({92: "Special Object 1", 93: "Special Object 2"})
+    if lay.farps:
+        fixed[FARP] = "FARP"
     # The Crimean bridge's arches are bridges to strike, like the library's (by role: their
     # names would crowd towns out of the name table).
     arches = [kerch.ROAD_ARCH, kerch.RAIL_ARCH] if "kerch_bridge" in geo.EXTRA_MODELS else []
@@ -877,6 +904,9 @@ def build_world(lay):
     for name, t, friendly in lay.airstrips:
         if friendly:
             objects.append(obj(name, t, 0, 0xC01, K("airstrip")))
+    # (Before the airfields: the first friendly object from the end is still an airfield.)
+    for name, t in lay.farps:
+        objects.append(obj(name, t, 0, FARP_FLAGS, FARP))
     for name, t in lay.blue_bases:
         objects.append(obj(name, t, 0, 0x401, BASE))
     for name, t in lay.carriers:

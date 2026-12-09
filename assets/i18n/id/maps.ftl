@@ -58,6 +58,7 @@ mt-missile-site = Lokasi rudal
 mt-city = Kota
 mt-carrier = Kapal induk
 mt-airfield = Lapangan terbang
+mt-farp = FARP
 mt-your-takeoff = Pangkalan lepas landas Anda
 mt-your-landing = Pangkalan pendaratan Anda
 mt-parked = Pesawat Anda (terparkir)

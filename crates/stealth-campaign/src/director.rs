@@ -428,11 +428,21 @@ impl CampaignState {
         })
     }
 
-    /// The side's base nearest to a point within helicopter range.
+    /// The side's helicopter bases: its bases, and the friendly side's forward arming and
+    /// refuelling points.
+    fn heli_bases(&self, side: Side) -> Vec<ObjectId> {
+        let mut v = self.bases(side);
+        if side == Side::Blue {
+            v.extend(self.farps());
+        }
+        v
+    }
+
+    /// The side's helicopter base nearest to a point within helicopter range.
     fn insertion_base(&self, side: Side, x: i32, y: i32) -> Option<ObjectId> {
-        let b = self.nearest_base(side, x, y)?;
-        let s = self.site(b)?;
-        (dist(s.x - x, s.y - y) <= INSERTION_RANGE).then_some(b)
+        let near = |b: &ObjectId| self.site(*b).map_or(i32::MAX, |s| dist(s.x - x, s.y - y));
+        let b = self.heli_bases(side).into_iter().min_by_key(near)?;
+        (near(&b) <= INSERTION_RANGE).then_some(b)
     }
 
     pub(crate) fn run_insertions(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
@@ -448,7 +458,7 @@ impl CampaignState {
                 }
                 InsertionState::Pending { launch_at } if self.clock >= launch_at => {
                     // The base may have been lost meanwhile: fly from the nearest one.
-                    let from = if self.bases(side).contains(&ins.from) {
+                    let from = if self.heli_bases(side).contains(&ins.from) {
                         Some(ins.from)
                     } else {
                         self.insertion_base(side, place.x, place.y)
@@ -628,7 +638,9 @@ impl CampaignState {
             return;
         }
         let owner = |s: &Site| match (s.kind, s.place) {
-            (SiteKind::City | SiteKind::Airfield, Some(p)) => self.places[p as usize].owner,
+            (SiteKind::City | SiteKind::Airfield | SiteKind::Farp, Some(p)) => {
+                self.places[p as usize].owner
+            }
             _ => s.side,
         };
         let owners: Vec<Side> = self.sites.iter().map(owner).collect();
@@ -687,7 +699,7 @@ impl CampaignState {
             let cost = match kind {
                 SiteKind::Airfield => REPAIR_COST_AIRFIELD,
                 SiteKind::Sam => REPAIR_COST_SAM,
-                SiteKind::City => REPAIR_COST_CITY,
+                SiteKind::City | SiteKind::Farp => REPAIR_COST_CITY,
                 SiteKind::Ship | SiteKind::Carrier => REPAIR_COST_SHIP,
             };
             let side = self.owner(self.sites[k].object).unwrap_or(Side::Neutral);

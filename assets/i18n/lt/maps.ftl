@@ -58,6 +58,7 @@ mt-missile-site = Raketų vieta
 mt-city = Miestas
 mt-carrier = Lėktuvnešis
 mt-airfield = Aerodromas
+mt-farp = FARP
 mt-your-takeoff = Jūsų pakilimo bazė
 mt-your-landing = Jūsų nusileidimo bazė
 mt-parked = Jūsų lėktuvas (pastatytas)

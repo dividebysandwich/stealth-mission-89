@@ -6024,3 +6024,50 @@ fn tomahawks_are_ordered_for_materiel() {
     let ce = campaign("central_europe", 3);
     assert!(!ce.tomahawks_offered() && ce.tomahawk_refusal(None, 2).is_some());
 }
+
+/// Ukraine's forward arming and refuelling points are the helicopters' bases: a helicopter
+/// with no base chosen flies from the one nearest its target, a jet from none of them; they
+/// are no places, and one behind the enemy's line is not flown from.
+#[test]
+fn helicopters_fly_from_the_forward_points() {
+    let mut c = campaign("ukraine", 9);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let farps = c.farps();
+    assert_eq!(farps.len(), 8);
+    for &f in &farps {
+        let s = c.site(f).unwrap();
+        assert!(s.name.starts_with("FARP "), "{s:?}");
+        assert!(c.places.iter().all(|p| !p.members.contains(&f)));
+    }
+    assert!(
+        farps.iter().all(|f| !c.player_bases().contains(f) && !c.bases(Side::Blue).contains(f))
+    );
+    assert!(farps.iter().all(|f| c.player_bases_for(Aircraft::AH64).contains(f)));
+    assert_eq!(c.player_bases_for(Aircraft::F117), c.player_bases());
+    // An offer a gunship may fly, nearer a forward point than its airfield.
+    let near = |c: &CampaignState, k: ObjectId, o: &MissionOffer| {
+        let s = c.site(k).unwrap();
+        dist(s.x - o.x, s.y - o.y)
+    };
+    let o = c
+        .board
+        .iter()
+        .find(|o| {
+            o.kind.flyable_by(Aircraft::AH64)
+                && o.kind.flyable_by(Aircraft::F117)
+                && c.offer_flyable(o, Aircraft::AH64).is_ok()
+                && farps.iter().any(|&f| near(&c, f, o) < near(&c, o.base, o))
+        })
+        .cloned()
+        .expect("an offer near the front");
+    assert!(c.apply(P0, take_offer(o.id, Some(farps[0]), Aircraft::F117)).is_err());
+    c.apply(P0, take_offer(o.id, None, Aircraft::AH64)).unwrap();
+    let base = c.sortie(P0).unwrap().base;
+    assert!(farps.contains(&base), "{base}");
+    assert!(farps.iter().all(|&f| near(&c, f, &o) >= near(&c, base, &o)));
+    // The front passes one: it is the enemy's.
+    let p = c.site(farps[0]).unwrap().place.unwrap();
+    c.places[p as usize].owner = Side::Red;
+    assert!(!c.farps().contains(&farps[0]));
+    assert_eq!(c.owner(farps[0]), Some(Side::Red));
+}

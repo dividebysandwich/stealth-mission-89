@@ -205,6 +205,10 @@ pub enum SiteKind {
     /// SAM site or radar (a ground unit with a radar type).
     Sam,
     Ship,
+    /// A forward arming and refuelling point: a helicopter base near the front, held by
+    /// whoever holds its place (the nearest friendly one at the start). Not a place's member, and
+    /// not an airfield to anything that counts, stocks, strikes or captures those.
+    Farp,
 }
 
 /// One world object the campaign tracks.
@@ -1893,6 +1897,8 @@ impl CampaignState {
                 SiteKind::Ship
             } else if f & flags::AIRFIELD != 0 {
                 SiteKind::Airfield
+            } else if f & flags::FARP != 0 {
+                SiteKind::Farp
             } else if i < gu && o.unit_type > 0 {
                 SiteKind::Sam
             } else if i < gu {
@@ -1909,7 +1915,11 @@ impl CampaignState {
             };
             sites.push(Site {
                 object: i as ObjectId,
-                name: world.name(o.name as i32).to_string(),
+                name: if kind == SiteKind::Farp {
+                    format!("FARP {}", world.name(o.name as i32))
+                } else {
+                    world.name(o.name as i32).to_string()
+                },
                 x,
                 y,
                 kind,
@@ -1973,6 +1983,16 @@ impl CampaignState {
                 places[p].y = s.y;
             }
             s.place = Some(p as PlaceId);
+        }
+        // A forward arming and refuelling point stands on the ground of the nearest place of
+        // its side: whoever holds that holds it (`owner`).
+        for s in sites.iter_mut().filter(|s| s.kind == SiteKind::Farp) {
+            s.place = places
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.owner == s.side)
+                .min_by_key(|(_, p)| dist(p.x - s.x, p.y - s.y))
+                .map(|(i, _)| i as PlaceId);
         }
         // SAM sites defend the nearest place of their side.
         for s in sites.iter_mut().filter(|s| s.kind == SiteKind::Sam) {
@@ -2115,8 +2135,40 @@ impl CampaignState {
     pub fn owner(&self, object: ObjectId) -> Option<Side> {
         let s = self.site(object)?;
         Some(match (s.kind, s.place) {
-            (SiteKind::City | SiteKind::Airfield, Some(p)) => self.places[p as usize].owner,
+            (SiteKind::City | SiteKind::Airfield | SiteKind::Farp, Some(p)) => {
+                self.places[p as usize].owner
+            }
             _ => s.side,
+        })
+    }
+
+    /// The forward arming and refuelling points the players' helicopters fly from: those on
+    /// friendly ground.
+    pub fn farps(&self) -> Vec<ObjectId> {
+        self.sites
+            .iter()
+            .filter(|s| s.kind == SiteKind::Farp && s.alive())
+            .filter(|s| self.owner(s.object) == Some(Side::Blue))
+            .map(|s| s.object)
+            .collect()
+    }
+
+    /// Bases a player flies `aircraft` from: the players' bases, and for a helicopter the
+    /// forward arming and refuelling points.
+    pub fn player_bases_for(&self, aircraft: Aircraft) -> Vec<ObjectId> {
+        let mut v = self.player_bases();
+        if aircraft.helicopter() {
+            v.extend(self.farps());
+        }
+        v
+    }
+
+    /// The base of `aircraft` nearest to a point: a helicopter's may be a forward arming and
+    /// refuelling point.
+    pub fn nearest_player_base_for(&self, aircraft: Aircraft, x: i32, y: i32) -> Option<ObjectId> {
+        self.player_bases_for(aircraft).into_iter().min_by_key(|&b| {
+            let s = self.site(b).expect("base is a site");
+            dist(s.x - x, s.y - y)
         })
     }
 

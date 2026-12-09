@@ -305,6 +305,18 @@ pub(super) fn map(
         }
         place_tip(&mut tips, c0, p, st.clock, true, production);
     }
+    // The helicopters' forward arming and refuelling points on friendly ground.
+    if !dim {
+        for s in st.farps().into_iter().filter_map(|f| st.site(f)) {
+            let c0 = at(s.x, s.y);
+            map_draw::scaled(&painter, c0, k * 0.7, |pa, c| {
+                map_draw::place_symbol(pa, c, crate::app6::Affiliation::Friend, true, true);
+            });
+            tips.add(c0, t!("mt-farp"), s.name.clone(), FRIENDLY_BLUE).symbol(|p, c| {
+                map_draw::place_symbol(p, c, crate::app6::Affiliation::Friend, true, false)
+            });
+        }
+    }
     super::front::recent(&painter, &view, st, &layers, &mut tips, k);
     // What the friendly side sees: its aircraft, enemy fighters on radar, known defences.
     let pic = super::picture::picture(st, sim);

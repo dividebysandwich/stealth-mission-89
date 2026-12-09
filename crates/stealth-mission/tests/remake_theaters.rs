@@ -36,6 +36,12 @@ fn ukraine_generates_missions() {
                     "takeoff from {} is not friendly",
                     m.takeoff.name
                 );
+                // (The forward arming and refuelling points are the helicopters'.)
+                assert!(
+                    base.flags & world::flags::AIRFIELD != 0,
+                    "a jet takes off from {}",
+                    m.takeoff.name
+                );
                 assert!(m.briefing.date.ends_with("2026"), "{}", m.briefing.date);
                 if kind.is_strike() {
                     for t in [&m.primary, &m.secondary] {

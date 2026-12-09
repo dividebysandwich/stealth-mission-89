@@ -98,7 +98,7 @@ fn drone(m: &Mission, r: &mut R, ty: i16, target: i32, from: (i32, i32), eta: i3
 
 fn friendly_place(o: &WorldObject) -> bool {
     o.flags & F::FRIENDLY != 0
-        && o.flags & (F::AIRFIELD | F::NEUTRAL | F::DISABLED) == 0
+        && o.flags & (F::AIRFIELD | F::FARP | F::NEUTRAL | F::DISABLED) == 0
         && o.name != 0
 }
 

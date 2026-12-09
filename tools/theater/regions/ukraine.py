@@ -378,6 +378,19 @@ AIRBASES = [
     ("Luhansk", 39.37, 48.42, False),
 ]
 
+# Forward arming and refuelling points, the helicopters' bases some 20 km behind the front:
+# (the town each is named for, lon, lat).
+FARPS = [
+    ("Sumy", 34.67, 51.00),
+    ("Kharkiv", 36.20, 50.07),
+    ("Izium", 37.47, 49.25),
+    ("Kramatorsk", 37.46, 48.62),
+    ("Mezhova", 36.66, 48.25),
+    ("Zaporizhzhia", 35.05, 47.83),
+    ("Nikopol", 34.31, 47.65),
+    ("Kherson", 32.75, 46.87),
+]
+
 # Supply roads the enemy's trucks drive (assemble.py `roads`): named junctions, then roads as
 # lists of junction names and (lon, lat) bends. "Kerch bridge" joins its two ends over the road
 # deck of the Crimean bridge (kerch.py). R-280 runs along the Azov coast from Rostov to
@@ -441,6 +454,16 @@ SITES = [
     ("oth", 41.12, 45.10, "Armavir"),
     ("bridge", 39.72, 47.21, "Rostov"), ("bridge", 40.10, 47.37, "Novocherkassk"), ("bridge", 38.42, 48.915, "Lysychansk"),
     ("bridge", 40.27, 48.32, "Kamensk"), ("bridge", 39.42, 47.11, "Azov"),
+    # Armour and its supply dump just behind the line, opposite each forward arming and
+    # refuelling point (`FARPS`): a helicopter's targets.
+    ("armor", 34.86, 51.33, "Tetkino"), ("depot", 34.72, 51.34, "Tetkino"),
+    ("armor", 36.47, 50.27, "Lyptsi"), ("depot", 36.43, 50.38, "Lyptsi"),
+    ("armor", 37.93, 49.32, "Borova"), ("depot", 37.92, 49.42, "Borova"),
+    ("armor", 37.71, 48.40, "Toretsk"), ("depot", 37.87, 48.41, "Toretsk"),
+    ("armor", 36.92, 48.04, "Velyka Novosilka"), ("depot", 37.08, 48.06, "Velyka Novosilka"),
+    ("armor", 35.07, 47.52, "Vasylivka"), ("depot", 35.21, 47.50, "Vasylivka"),
+    ("armor", 34.48, 47.40, "Kamianka-Dniprovska"), ("depot", 34.64, 47.39, "Kamianka-Dniprovska"),
+    ("armor", 32.85, 46.60, "Oleshky"), ("depot", 33.00, 46.57, "Oleshky"),
     ("msam", 35.10, 46.70, "Melitopol"), ("msam", 37.10, 47.70, "Volnovakha"), ("msam", 38.60, 49.00, "Lysychansk"),
     ("msam", 34.70, 45.30, "Simferopol"), ("msam", 36.30, 50.75, "Belgorod"),
 ]

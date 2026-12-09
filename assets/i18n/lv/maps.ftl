@@ -58,6 +58,7 @@ mt-missile-site = Raķešu vieta
 mt-city = Pilsēta
 mt-carrier = Lidmašīnu bāzeskuģis
 mt-airfield = Lidlauks
+mt-farp = FARP
 mt-your-takeoff = Jūsu pacelšanās bāze
 mt-your-landing = Jūsu nosēšanās bāze
 mt-parked = Jūsu lidmašīna (novietota)

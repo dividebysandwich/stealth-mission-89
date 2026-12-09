@@ -745,6 +745,10 @@ impl Sim {
             self.traffic_base = -1;
             return;
         }
+        // No jets at a helicopter's forward arming and refuelling point.
+        if o.flags & oflags::FARP != 0 {
+            return;
+        }
         let carrier = o.flags & oflags::CARRIER != 0;
         let friendly = o.flags & oflags::FRIENDLY != 0;
         let neutral = o.flags & oflags::NEUTRAL != 0 && !friendly;
