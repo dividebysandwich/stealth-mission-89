@@ -230,9 +230,7 @@ fn drive(
     }
     feel.on_ground = a.on_ground;
     feel.climb = a.climb_rate;
-    let gun = combat
-        .as_deref()
-        .is_some_and(|c| c.sim.gun_firing() && c.end.is_none() && !c.sim.player_absent());
+    let gun = combat.as_deref().is_some_and(crate::shake::gun_felt);
     let mut f = forces(&FlightFeel {
         knots: a.velocity / 27.0,
         on_ground: a.on_ground,

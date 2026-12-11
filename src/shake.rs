@@ -81,6 +81,14 @@ pub fn stall_buffet(a: &Aircraft) -> f32 {
     ((BUFFET_FROM - r) / (BUFFET_FROM - 1.0)).max(0.0)
 }
 
+/// The gun of the aircraft the player sits in is firing: his own, or as another's crew member
+/// (a gunner, a WSO) the owner's.
+pub fn gun_felt(c: &crate::combat::Combat) -> bool {
+    let me = c.sim.active_pilot();
+    let crew = c.sim.crew_view(me).is_some_and(|v| v.owner != me && v.gun_firing);
+    c.end.is_none() && ((c.sim.gun_firing() && !c.sim.player_absent()) || crew)
+}
+
 /// A blast's trauma at `d` metres: its strength, halved at its reach.
 fn blast_trauma(kind: i32, d: f64) -> f32 {
     let (strength, reach) = match kind {
@@ -143,7 +151,7 @@ fn shake(
             let p = crate::sim_render::map_point(x as f64 + 0.5, y as f64 + 0.5, alt.max(0) as f64);
             s.trauma += blast_trauma(kind, p.distance(me));
         }
-        if c.sim.gun_firing() && c.end.is_none() && !c.sim.player_absent() {
+        if gun_felt(c) {
             held = held.max(GUN);
         }
     }
