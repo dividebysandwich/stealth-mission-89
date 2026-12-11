@@ -236,6 +236,17 @@ pub(super) fn drive(
         mfd.av.tgp.snowplow = true;
     }
     let Some(combat) = combat.as_deref_mut() else { return };
+    // In another's A-6 (his bombardier/navigator) the stores are the pilot's, not on this
+    // client: the station switches go across with the panel and the pilot's client selects
+    // and arms from them (from his own parked aircraft's stores here, they would switch the
+    // crew's stations off).
+    let me = combat.sim.active_pilot();
+    if combat.sim.crew_view(me).is_some_and(|v| v.owner != me) {
+        before.stations = None;
+        before.weapon = None;
+        before.want = None;
+        return;
+    }
     let (bays, cur) = combat.sim.bays();
     let bays = bays.to_vec();
     let weapon = bays.get(cur).map_or(-1, |b| b.0);
