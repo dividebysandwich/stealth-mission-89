@@ -312,6 +312,8 @@ pub struct ActiveCampaign {
     pub debrief: Option<SortieDebrief>,
     /// The debrief is of the sortie this player was crew in (shown when he leaves the seat).
     crew_debrief: bool,
+    /// The owner's sortie (and its mission) this crew member has as his mission.
+    crew_sortie: Option<(u32, u32)>,
     /// Landed and stopped at this friendly base: rearm, fly on or end the sortie (the in-flight
     /// menu's MISSION OVER page).
     pub landed: Option<usize>,
@@ -421,6 +423,7 @@ impl ActiveCampaign {
             ui: ops::OpsUi::default(),
             debrief: None,
             crew_debrief: false,
+            crew_sortie: None,
             landed: None,
             parked: None,
             aircraft: Airframe::F117,
@@ -1361,6 +1364,7 @@ fn crew_phase(c: &mut ActiveCampaign, s: &mut Session) {
     match (c.phase, seat) {
         (Phase::Ops, Some(owner)) => {
             c.phase = Phase::Crew { owner };
+            c.crew_sortie = None;
             crew_sortie(c, s, owner);
         }
         (Phase::Crew { .. }, None) => {
@@ -1379,8 +1383,11 @@ fn crew_phase(c: &mut ActiveCampaign, s: &mut Session) {
         }
         (Phase::Crew { owner }, Some(now)) if owner != now => {
             c.phase = Phase::Crew { owner: now };
+            c.crew_sortie = None;
             crew_sortie(c, s, now);
         }
+        // Aboard before the owner took his sortie, or retasked: its mission now.
+        (Phase::Crew { owner }, Some(_)) => crew_sortie(c, s, owner),
         _ => {}
     }
 }
@@ -1388,8 +1395,13 @@ fn crew_phase(c: &mut ActiveCampaign, s: &mut Session) {
 /// A crew member takes his seat in `owner`'s aircraft: the owner's sortie is his mission too
 /// (its briefing, orders, kneeboard and steerpoints; the steerpoints then follow the crew's,
 /// `gunner::share_steer`).
-fn crew_sortie(c: &ActiveCampaign, s: &mut Session, owner: u8) {
+fn crew_sortie(c: &mut ActiveCampaign, s: &mut Session, owner: u8) {
     let Some(sortie) = c.state().sortie(PlayerId(owner)).cloned() else { return };
+    let key = (sortie.id, sortie.offer.id);
+    if c.crew_sortie == Some(key) {
+        return;
+    }
+    c.crew_sortie = Some(key);
     let m = sortie_mission(&c.mission, c.state(), &sortie);
     let route = PlannedRoute::of(&m);
     *s.wps = Waypoints::planned(
