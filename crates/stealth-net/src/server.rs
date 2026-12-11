@@ -526,9 +526,13 @@ impl Server {
     pub fn route(&mut self, events: &[HostEvent]) {
         for e in events {
             let to = match e {
-                HostEvent::SortieStarted { player, .. }
-                | HostEvent::SortieFinished { player, .. }
-                | HostEvent::Landed { player, .. } => Some(*player),
+                HostEvent::SortieStarted { player, .. } | HostEvent::Landed { player, .. } => {
+                    Some(vec![*player])
+                }
+                // His crew get his debrief too.
+                HostEvent::SortieFinished { player, crew, .. } => {
+                    Some([*player].into_iter().chain(crew.iter().copied()).collect())
+                }
                 HostEvent::Campaign(_) => None,
             };
             // The plans come whole with the event (and change often while dragging).
@@ -537,7 +541,9 @@ impl Server {
             }
             let msg = encode(&ToClient::Host(e.clone()));
             for r in self.remotes.values() {
-                if r.player.is_some() && to.is_none_or(|p| r.player == Some(p)) {
+                if r.player.is_some()
+                    && to.as_ref().is_none_or(|to| r.player.is_some_and(|p| to.contains(&p)))
+                {
                     self.net.send(r.conn, Channel::Reliable, &msg);
                 }
             }

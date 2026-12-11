@@ -310,6 +310,8 @@ pub struct ActiveCampaign {
     pub phase: Phase,
     pub ui: ops::OpsUi,
     pub debrief: Option<SortieDebrief>,
+    /// The debrief is of the sortie this player was crew in (shown when he leaves the seat).
+    crew_debrief: bool,
     /// Landed and stopped at this friendly base: rearm, fly on or end the sortie (the in-flight
     /// menu's MISSION OVER page).
     pub landed: Option<usize>,
@@ -418,6 +420,7 @@ impl ActiveCampaign {
             phase: Phase::Ops,
             ui: ops::OpsUi::default(),
             debrief: None,
+            crew_debrief: false,
             landed: None,
             parked: None,
             aircraft: Airframe::F117,
@@ -1233,7 +1236,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     handle(c, &mut s, events);
     drain_sim(c, &mut s);
     station_phase(c, &s);
-    crew_phase(c, &s);
+    crew_phase(c, &mut s);
     // A few seconds after the end (the chute is down by then) MISSION OVER asks: watch the
     // world go on, or the debrief.
     if let Some(t) = c.end_timer.as_mut() {
@@ -1352,18 +1355,58 @@ fn station_phase(c: &mut ActiveCampaign, s: &Session) {
 
 /// At another's gunner's console or not, as the simulation (the server's, on a client) has it;
 /// his aircraft gone, the gunner is back on the Ops screen.
-fn crew_phase(c: &mut ActiveCampaign, s: &Session) {
+fn crew_phase(c: &mut ActiveCampaign, s: &mut Session) {
     let sim = &s.combat.sim;
     let seat = sim.crew_of(c.me.0).filter(|&(owner, _)| owner != c.me.0).map(|(o, _)| o);
     match (c.phase, seat) {
-        (Phase::Ops, Some(owner)) => c.phase = Phase::Crew { owner },
+        (Phase::Ops, Some(owner)) => {
+            c.phase = Phase::Crew { owner };
+            crew_sortie(c, s, owner);
+        }
         (Phase::Crew { .. }, None) => {
             c.phase = Phase::Ops;
-            c.ui.error = Some(stealth_i18n::text!("crew-seat-left"));
+            // The sortie over: its debrief; else the owner left or the seat was lost.
+            if std::mem::take(&mut c.crew_debrief) {
+                c.ui.open(Some(ops::Pane::Debrief));
+            } else {
+                c.ui.error = Some(stealth_i18n::text!("crew-seat-left"));
+            }
+            // The campaign's own mission again (the Ops screen's).
+            s.commands.insert_resource(PlannedRoute::of(&c.mission));
+            s.commands.insert_resource(ActiveMission(c.mission.clone()));
+            *s.wps = Waypoints::default();
+            s.kneeboard.new_mission();
         }
-        (Phase::Crew { owner }, Some(now)) if owner != now => c.phase = Phase::Crew { owner: now },
+        (Phase::Crew { owner }, Some(now)) if owner != now => {
+            c.phase = Phase::Crew { owner: now };
+            crew_sortie(c, s, now);
+        }
         _ => {}
     }
+}
+
+/// A crew member takes his seat in `owner`'s aircraft: the owner's sortie is his mission too
+/// (its briefing, orders, kneeboard and steerpoints; the steerpoints then follow the crew's,
+/// `gunner::share_steer`).
+fn crew_sortie(c: &ActiveCampaign, s: &mut Session, owner: u8) {
+    let Some(sortie) = c.state().sortie(PlayerId(owner)).cloned() else { return };
+    let m = sortie_mission(&c.mission, c.state(), &sortie);
+    let route = PlannedRoute::of(&m);
+    *s.wps = Waypoints::planned(
+        route
+            .points
+            .iter()
+            .map(|p| Waypoint { east: p.x as f64 * 32.0, north: (0x8000 - p.y) as f64 * 32.0 })
+            .collect(),
+        route.anchors(),
+    );
+    s.orders.set(
+        m.orders.lines.iter().map(|l| (l.color, crate::mission::clean_text(&l.text))).collect(),
+    );
+    s.commands.insert_resource(route);
+    s.commands.insert_resource(ActiveMission(m));
+    s.kneeboard.new_mission();
+    s.msgs.show(sortie.offer.title.tr_flight());
 }
 
 /// The stores the briefing would give a mission of the board.
@@ -1705,7 +1748,16 @@ fn handle(c: &mut ActiveCampaign, s: &mut Session, events: Vec<HostEvent>) {
             {
                 retask_sortie(c, s, &sortie);
             }
-            HostEvent::SortieFinished { player, debrief } if player == me => {
+            // The sortie of the aircraft this player is crew in: its debrief is his too, shown
+            // when he is back on the Ops screen.
+            HostEvent::SortieFinished { debrief, crew, .. }
+                if crew.contains(&me) && matches!(c.phase, Phase::Crew { .. }) =>
+            {
+                s.msgs.show(debrief.title.tr_flight());
+                c.debrief = Some(debrief);
+                c.crew_debrief = true;
+            }
+            HostEvent::SortieFinished { player, debrief, .. } if player == me => {
                 s.msgs.show(debrief.title.tr_flight());
                 // Down under the parachute: the debrief at once (the pilotless aircraft is
                 // nothing to watch); else the end stays in view a few seconds.

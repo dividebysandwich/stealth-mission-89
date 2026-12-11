@@ -651,7 +651,7 @@ fn a_gunner_crews_another_players_gunship_and_takes_it_over() {
     let (mut handed, mut taken) = (None, None);
     assert!(until(&mut w, &mut [&mut a, &mut b], &mut now, |k, e| {
         match e {
-            ClientEvent::Host(HostEvent::SortieFinished { debrief, player }) if k == 0 => {
+            ClientEvent::Host(HostEvent::SortieFinished { debrief, player, .. }) if k == 0 => {
                 assert_eq!(*player, pa);
                 handed = Some(debrief.record.end);
             }

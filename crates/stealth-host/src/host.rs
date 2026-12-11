@@ -62,6 +62,10 @@ pub enum HostEvent {
     SortieFinished {
         player: PlayerId,
         debrief: Debrief,
+        /// The other players aboard at the end (his gunner, WSO, RIO): they get the debrief
+        /// too.
+        #[serde(default)]
+        crew: Vec<PlayerId>,
     },
     /// A player came to a stop on a friendly runway (rearm, or end the sortie).
     Landed {
@@ -1007,6 +1011,14 @@ impl Host {
             }
             self.landed.retain(|l| l.0 != player);
             let started = self.state.sortie(player).map_or(self.state.clock, |s| s.started);
+            let crew: Vec<PlayerId> = sim
+                .crew_of(player.0)
+                .and_then(|(owner, _)| sim.crews().iter().find(|c| c.owner == owner).copied())
+                .into_iter()
+                .flat_map(|c| [c.owner, c.gunner.unwrap_or(c.owner)])
+                .filter(|&p| p != player.0)
+                .map(PlayerId)
+                .collect();
             if let Ok(events) = self.state.apply(player, Command::EndSortie { end }) {
                 for ev in events {
                     if let CampaignEvent::PlansChanged(_) = ev {
@@ -1022,6 +1034,7 @@ impl Host {
                         out.push(HostEvent::SortieFinished {
                             player,
                             debrief: Debrief { record, title: text!(title), news },
+                            crew: crew.clone(),
                         });
                     }
                 }

@@ -356,7 +356,7 @@ fn log_events(con: &mut Console, events: &[HostEvent]) {
             HostEvent::SortieStarted { player, sortie, .. } => {
                 con.say(format!("player {} took off: {}", player.0 + 1, sortie.offer.title))
             }
-            HostEvent::SortieFinished { player, debrief } => con.say(format!(
+            HostEvent::SortieFinished { player, debrief, .. } => con.say(format!(
                 "player {} back: {} ({})",
                 player.0 + 1,
                 debrief.record.title,
