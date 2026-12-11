@@ -379,11 +379,15 @@ pub(super) fn radar_controls(
         MessageWriter<crate::avionics::Unlock>,
     ),
     mut actions: MessageReader<crate::input::ActionEvent>,
-    mut flying: Local<Vec<usize>>,
+    (mut flying, mut soi): (Local<Vec<usize>>, Local<Option<(bool, Cursor)>>),
 ) {
     // The lock control (the targeting pod's and the radar's lock: a key, a HOTAS button, a VR
     // controller's): with a cursor up it hooks, as the HOOK button does.
-    let lock = actions.read().filter(|a| a.0 == crate::input::Action::LockCursor).count() > 0;
+    let (mut lock, mut swap) = (false, false);
+    for a in actions.read() {
+        lock |= a.0 == crate::input::Action::LockCursor;
+        swap |= a.0 == crate::input::Action::SwapSoi;
+    }
     if settings.aircraft != AircraftKind::F14 {
         return;
     }
@@ -418,8 +422,17 @@ pub(super) fn radar_controls(
     controls.set_if_neq(want);
     // The RIO's hand controller: with the TID in TV it slews the pod (`avionics::update_pod`),
     // else it moves the DDD's cursor (the search modes) or the TID's.
+    // SWAP SOI moves it to the other scope's cursor (and back), until the radar's mode changes.
     let rio = settings.gunner_cockpit;
-    let active = (rio && !tv_shown(&panel, PanelStyle::F14Rio)).then(|| cursor_for(mode));
+    let base = cursor_for(mode);
+    let (other, since) = soi.unwrap_or((false, base));
+    let other = (other ^ swap) && since == base;
+    *soi = Some((other, base));
+    let active = (rio && !tv_shown(&panel, PanelStyle::F14Rio)).then(|| match (base, other) {
+        (Cursor::Ddd, true) => Cursor::Tid,
+        (Cursor::Tid, true) => Cursor::Ddd,
+        (c, false) => c,
+    });
     let dt = time.delta_secs();
     let mut k = *cursor;
     k.active = active;

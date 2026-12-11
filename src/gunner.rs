@@ -83,6 +83,8 @@ pub struct GunnerState {
     /// (the pod needs the modern ones), the MFD formats and the sensor of interest.
     at: Option<bool>,
     saved: Option<(bool, [Format; 4], Option<Format>)>,
+    /// The pod's page was put up as the sensor of interest on taking the seat.
+    soi_given: bool,
     /// The aim last sent (another's console) and seconds since.
     sent: Option<GunnerAim>,
     since: f32,
@@ -312,6 +314,7 @@ fn console(
             (None, Some(_)) => {
                 state.saved = Some((mfd.modern, mfd.av.formats, mfd.av.soi));
                 state.sent = None;
+                state.soi_given = false;
             }
             // Back: the avionics as they were, the autopilot off.
             (Some(_), None) => {
@@ -355,14 +358,23 @@ fn console(
     // map, the air-to-air radar, the pod): the hand controller slews whichever it is.
     let own_soi = cockpit && settings.aircraft.wso_systems();
     // On the console's screen, the AH-64 gunner's TEDAC (his third, centre display), else the
-    // gunner's right MFD.
-    if !own_soi {
-        if mfd.av.shown(Format::Tgp).is_none() {
-            let tedac = settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
-            let i = if cockpit && tedac { 2 } else { 1 };
-            mfd.av.formats[i] = Format::Tgp;
+    // gunner's right MFD. Put up as the sensor of interest on taking the seat, and whenever
+    // no format shown can be one; in between SWAP SOI and the format keys are his own.
+    let entered = std::mem::replace(&mut state.soi_given, true);
+    if !own_soi && (!entered || mfd.av.soi_format().is_none()) {
+        let shown = mfd.av.sides().iter().map(|&s| mfd.av.format(s)).find(|&f| mfd.av.soi_capable(f));
+        match shown.filter(|_| entered) {
+            Some(f) => mfd.av.soi = Some(f),
+            None => {
+                if mfd.av.shown(Format::Tgp).is_none() {
+                    let tedac =
+                        settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
+                    let i = if cockpit && tedac { 2 } else { 1 };
+                    mfd.av.formats[i] = Format::Tgp;
+                }
+                mfd.av.soi = Some(Format::Tgp);
+            }
         }
-        mfd.av.soi = Some(Format::Tgp);
     }
     // The stick slews the pod, as fine near the centre as the Gepard's turret: pushed (the up
     // arrow) the pod looks up, as the slew keys move it, not as the nose goes.

@@ -1131,7 +1131,8 @@ fn mfd_keys(
                 Some(f) => MfdCmd::Format(MfdSide::Left, f),
                 None => continue,
             },
-            Action::SwapSoi => MfdCmd::SwapSoi,
+            // (Without MFDs, the F-14's and the A-6's, the aircraft's own scopes take it.)
+            Action::SwapSoi if state.av.mfds > 0 => MfdCmd::SwapSoi,
             // Every zoom key pair (Z / X, the camera's and the map's) zooms the sensor of
             // interest: the targeting pod, or the HSD's range.
             Action::Zoom
