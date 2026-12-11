@@ -569,8 +569,8 @@ impl Sim {
         }
         let sigma = crate::guidance::density(a.pos[2]);
         // --- what the pilot flies for ---
-        let dx = s16(st.tx - u.x) as f64;
-        let dy = s16(st.ty - u.y) as f64;
+        let dx = self.d16(st.tx - u.x) as f64;
+        let dy = self.d16(st.ty - u.y) as f64;
         let brg = dx.atan2(-dy);
         let mut cmd = Cmd {
             dpsi: wrap(brg - a.psi),
@@ -649,7 +649,7 @@ impl Sim {
             // It flies on straight until it can turn onto it.
             let n = (ae.n_avail(a.v, sigma) * cmd.g).max(1.05);
             let radius = a.v * a.v / (G * (n * n - 1.0).sqrt());
-            let to = (s16(st.tx - u.x) as f64 * 32.0, s16(st.ty - u.y) as f64 * 32.0);
+            let to = (self.d16(st.tx - u.x) as f64 * 32.0, self.d16(st.ty - u.y) as f64 * 32.0);
             if inside_turn(to, a.psi, cmd.dpsi, radius) {
                 cmd.dpsi = 0.0;
             }
