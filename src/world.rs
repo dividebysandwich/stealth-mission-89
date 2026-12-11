@@ -276,8 +276,9 @@ impl TileOverrides {
 pub const WU: f64 = 512_000.0 / 1_048_576.0;
 
 /// Longitude and latitude of a theater's south-west corner, the map laid on the globe at game
-/// scale around one real airbase (Tacview, the sun and the moon). The game's maps squeeze the
-/// real distances, so places away from that airbase land only roughly where they really are.
+/// scale around one real airbase (Tacview, the sun and the moon). The classic maps squeeze the
+/// real distances, so places away from that airbase land only roughly where they really are; the
+/// larger theaters are at true scale, their corner the region's (`tools/theater/regions`).
 pub fn geo_origin(id: &str) -> (f64, f64) {
     match id {
         // Mittenwalde.
@@ -296,12 +297,9 @@ pub fn geo_origin(id: &str) -> (f64, f64) {
         "north_cape" => (25.51, 66.10),
         // Bushehr.
         "persian_gulf" => (48.67, 26.48),
-        // Dzhankoi.
-        "ukraine" => (32.51, 44.78),
-        // Helsinki-Vantaa.
-        "gulf_of_finland" => (22.73, 57.56),
-        // Kaunas.
-        "suwalki" => (19.54, 52.15),
+        "ukraine" => (31.0, 44.1),
+        "gulf_of_finland" => (19.0, 55.1),
+        "suwalki" => (15.6, 49.8),
         // Gia Lam (Hanoi).
         "vietnam" => (101.84, 17.04),
         _ => (10.0, 45.0),

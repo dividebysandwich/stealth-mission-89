@@ -21,13 +21,15 @@ pub fn latitude(code: &str) -> f64 {
         "middle_east" => 32.62,
         "north_cape" => 66.10,
         "persian_gulf" => 26.48,
-        "ukraine" => 44.78,
-        "gulf_of_finland" => 57.56,
-        "suwalki" => 52.15,
+        "ukraine" => 44.1,
+        "gulf_of_finland" => 55.1,
+        "suwalki" => 49.8,
         "vietnam" => 17.04,
         _ => 45.0,
     };
-    lat0 + 256.0 / 111.2
+    // (The south-west corner of `src/world.rs`'s `geo_origin`, half the theater's side south of
+    // its middle.)
+    lat0 + stealth_formats::theater_span(code).side_m() / 2000.0 / 111.2
 }
 
 /// Days since 1970-01-01 of a civil date.

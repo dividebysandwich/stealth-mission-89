@@ -419,9 +419,10 @@ impl Sky {
         let date = mission.and_then(|m| crate::tacview::parse_briefing_date(&m.briefing.date));
         let days = date.map_or(0.0, |(y, mo, d)| crate::tacview::days_from_civil(y, mo, d) as f64);
         let chosen = mission.and_then(|m| m.settings.moon).map(|e| (e % 8) as f64 / 8.0);
-        // The middle of the theater, 256 km north of its corner.
-        let lat = lat0 + 256.0 / 111.2;
-        let lon = lon0 + 256.0 / (111.2 * lat.to_radians().cos());
+        // The middle of the theater, half its side north and east of its corner.
+        let half_km = stealth_formats::theater_span(theater).side_m() / 2000.0;
+        let lat = lat0 + half_km / 111.2;
+        let lon = lon0 + half_km / (111.2 * lat.to_radians().cos());
         let summer = date.map_or(1.0, |_| season(days, lat));
         Sky { lon, lat, days, summer, chosen, ..default() }
     }
