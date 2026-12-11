@@ -65,6 +65,8 @@ jobs:
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
+          # Runner images preconfigure packages.microsoft.com; we don't need it, and its outages fail apt-get update.
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           # libx11-dev: the OpenXR-SDK's configure step wants Xlib headers (default backend).
           # libxkbcommon-x11-0, libxcb-xkb1: bundled in the AppImage (see packaging/linux/AppRun).
