@@ -356,9 +356,9 @@ const F4E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36
 /// The F-15E's weapon systems officer's: tilted down to his four displays and the standby row
 /// under them, the arch and the pilot's headbox still in the picture.
 const F15E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
-/// The F-15E pilot's: tilted down to the UFC and the MPDs under the HUD, the combiner still
-/// whole under the bow.
-const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.22 };
+/// The F-15E pilot's: a little lower in the seat and tilted down less, the HUD nearer the
+/// picture's middle with the UFC, the MPDs and the instruments under them still in it.
+const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.08, pitch: 0.12 };
 
 /// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
 /// to keep the displays and the flight instruments in the picture.
