@@ -352,6 +352,18 @@ CLEAR = [
     # The clock's pod (it stands flush on the wing).
     ((-1554.0, 86.0, -1438.0, 202.0), 0.2, NOTHING_STAYS),
 ]
+# The side MFDs' bezel buttons, and the ridges between them, are spread from the model's
+# pitch (SPREAD's first) to that of the labels the game draws on the screen beside them (a fifth
+# of its 148 mm: `modern_osbs` in src/cockpit3d/layout.rs), about each MFD's middle (layout mm,
+# `MODERN_MFD_X`/`_Y`): a loose part of SPREAD_FACES faces no larger than SPREAD_LIMIT m within
+# SPREAD_REACH mm of the middle across and up, its offset from the middle along its row or
+# column. The round knobs in the bezels' lower corners, which the lowest side buttons would
+# then stand on, go down level with the bottom row (the model's at KNOB_ROW mm under the
+# middle).
+SIDE_MFDS = ((-231.5, 29.0), (231.5, 29.0))
+SPREAD = (21.0, 148.0 / 5)
+SPREAD_FACES, SPREAD_LIMIT, SPREAD_REACH = 10, 0.019, 95.0
+KNOB_ROW = 84.0
 # The angle of attack and vertical velocity tapes (layout mm, both).
 TAPES = (-1354.0, 156.0, 48.0, 60.0)
 # The model's pod for them stands a little off them (up and outboard of the other
@@ -482,6 +494,34 @@ def boxify(part, sec, face=None, pod=False):
     return m, max(area, key=area.get)
 
 
+def spread(part, vs, size, c):
+    """Moves a side MFD's bezel button, a ridge between two, or a corner knob where `SPREAD`
+    and KNOB_ROW have it; whether it was one."""
+    o, h, n, up = SECTIONS[0]
+    if size > SPREAD_LIMIT or abs((c - o).dot(n)) >= CLEAR_DEPTH:
+        return False
+    u0, v0, u1, v1 = layout_bounds(vs, 0)
+    du, dv = (u0 + u1) / 2, (v0 + v1) / 2
+    for mx, my in SIDE_MFDS:
+        ou, ov = du - mx, dv - my
+        if max(abs(ou), abs(ov)) > SPREAD_REACH:
+            continue
+        if len(part) != SPREAD_FACES:
+            # A corner knob (and its cap): level with the bottom row.
+            if abs(ou) < 0.75 * SPREAD_REACH or ov < 0.4 * SPREAD_REACH:
+                return False
+            mu, mv = 0.0, KNOB_ROW - ov
+        elif abs(ov) > abs(ou):
+            mu, mv = ou * (SPREAD[1] / SPREAD[0] - 1.0), 0.0
+        else:
+            mu, mv = 0.0, ov * (SPREAD[1] / SPREAD[0] - 1.0)
+        shift = h * (mu / 1000) - up * (mv / 1000)
+        for v in vs:
+            v.co += shift
+        return True
+    return False
+
+
 def clear():
     bm = bmesh.new()
     bm.from_mesh(shell.data)
@@ -506,6 +546,8 @@ def clear():
         plate = len(part) <= 10 and size >= PLATE_M
         face_plate = len(part) <= 2
         c = (lo + hi) / 2
+        if spread(part, vs, size, c):
+            continue
         boxed = False
         for k, ((x0, y0, x1, y1), limit) in enumerate(BOXED):
             sec = section(x0)
@@ -806,6 +848,9 @@ colour_panel()
 # How far off its plane the model can stand under a face (m): what is further out is in front
 # of the panel, not on it (the up-front display stands a good way out of the panel's middle).
 PROUD = (-0.15, 0.36)
+# A bezel button stands no further out than this (m): the dashboard's coaming reaches over the
+# side MFDs' outer top corners.
+OSB_PROUD = 0.1
 REACH = 0.5
 
 
@@ -826,7 +871,7 @@ class Seat:
 TOP = 0.003
 
 
-def seat(r, inset=1.0, step=5.0, round=False):
+def seat(r, inset=1.0, step=5.0, round=False, proud=PROUD[1]):
     """The model's surface under the rectangle r (layout mm, less `inset`; under its inscribed
     circle for a round face): the highest of what is there, as it lies (the model's cases
     and bezels do not all lie in their part's plane)."""
@@ -842,7 +887,7 @@ def seat(r, inset=1.0, step=5.0, round=False):
                 continue
             p = point(x + w / 2 + (w - 2 * inset) * fu, y + h / 2 + (h - 2 * inset) * fv, REACH)
             hit, normal, _, _ = surface.ray_cast(p, -n, REACH - PROUD[0])
-            if hit is not None and (hit - o).dot(n) <= PROUD[1]:
+            if hit is not None and (hit - o).dot(n) <= proud:
                 hits.append(((hit - o).dot(n), hit, normal))
     centre = rect_point(r)
     if not hits:
@@ -1070,7 +1115,8 @@ def stand(r, round=False, key=None):
     for (px, py, pw, ph), at in plates:
         if px <= x and x + w <= px + pw and py <= y and y + h <= py + ph:
             return Seat(at.point(x + w / 2 - px - pw / 2, y + h / 2 - py - ph / 2), at.h, at.n, at.up), LIFT
-    return seat(r, inset=SUNK.get(key, 1.0), round=round), 0.0
+    proud = OSB_PROUD if key is not None and key.startswith("Osb(") else PROUD[1]
+    return seat(r, inset=SUNK.get(key, 1.0), round=round, proud=proud), 0.0
 
 
 # --- displays and faces

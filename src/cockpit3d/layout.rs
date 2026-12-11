@@ -574,20 +574,23 @@ fn tedac_labels(s: PxRect) -> Vec<Placed> {
 const MODERN_MFD_X: f32 = 231.5;
 const MODERN_MFD_Y: f32 = 29.0;
 
-/// The bezel buttons of the F-117A's modern panel, where the cockpit model has its own. A side
-/// MFD's are 21 mm apart in rows over and under the glass and in columns either side of it, the
-/// glass taller than the picture; the centre display has none in the model: its buttons are on
-/// its case's frame round the picture.
+/// The bezel buttons of the F-117A's modern panel. A side MFD's stand in rows over and under the
+/// glass and in columns either side of it (the model's buttons, which
+/// `tools/models/build_cockpit_f117.py` spreads to match), as far apart as the labels the
+/// screen shows beside them (a fifth of its width and height: `avionics::label_boxes`); the
+/// centre display has none in the model: its buttons are on its case's frame round the picture,
+/// the columns as far from its edges as the rows.
 fn modern_osbs(unit: &MfdUnit) -> Vec<(u8, PxRect)> {
     use crate::mfd::OsbEdge;
     let s = unit.screen;
     let (cx, cy) = (s.x + s.w / 2.0, s.y + s.h / 2.0);
-    // (rows' and columns' distance from the middle, the buttons' pitch along and down: the
-    // model's buttons round its glass).
+    // (rows' and columns' distance from the middle, the buttons' pitch along and down.)
     let (top, bottom, side, px, py) = if unit.side == MfdSide::Right {
-        (83.5, 85.5, 127.0, 41.6, 29.8)
+        let (top, bottom) = (83.5, 85.5);
+        let gap = (top + bottom) / 2.0 - s.h / 2.0;
+        (top, bottom, s.w / 2.0 + gap, 41.6, 29.8)
     } else {
-        (85.0, 84.0, 84.5, 21.0, 21.0)
+        (85.0, 84.0, 84.5, s.w / 5.0, s.h / 5.0)
     };
     (0..OSB_COUNT)
         .map(|slot| {
