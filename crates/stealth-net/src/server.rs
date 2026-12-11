@@ -642,7 +642,10 @@ impl Server {
     /// be in any of them, and his client draws them between their frames (`present` lists
     /// them all, or it would drop them as gone).
     fn seen_by(world: &WorldFast, sim: &Sim, me: u8, round: u32) -> WorldFast {
-        let Some(at) = sim.pilot_view(me).filter(|_| !sim.pilot_absent(me)) else {
+        // A crew member in another's aircraft sees from it (his own parked aircraft can stand
+        // far away), its owner always.
+        let owner = sim.crew_of(me).map_or(me, |(o, _)| o);
+        let Some(at) = sim.pilot_view(owner).filter(|_| !sim.pilot_absent(owner)) else {
             return WorldFast {
                 present: world.pilots.iter().map(|p| p.id).collect(),
                 ..world.clone()
@@ -650,6 +653,7 @@ impl Server {
         };
         let near = |p: &RemotePilot| {
             p.id == me
+                || p.id == owner
                 || (p.view.wx - at.wx).abs().max((p.view.wy - at.wy).abs()) < FAR
                 || (round + p.id as u32).is_multiple_of(FAR_EVERY)
         };

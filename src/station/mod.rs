@@ -374,7 +374,7 @@ fn shelter(combat: &Combat, unit: usize) -> Option<(DVec3, f32)> {
 
 /// The operator sits in the shelter (the parked aircraft stands there unseen), looking from the
 /// cockpit.
-fn seat_operator(
+pub(crate) fn seat_operator(
     manning: Option<Res<Manning>>,
     combat: Option<Res<Combat>>,
     mut player: Query<(&mut WorldPos, &mut Aircraft, &mut Transform), With<Player>>,

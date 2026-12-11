@@ -58,8 +58,10 @@ impl Plugin for AvionicsPlugin {
             )
             .add_systems(
                 Update,
+                // (In another's aircraft, from where it is this frame.)
                 update_pod
                     .after(crate::combat::CombatSystems)
+                    .after(crate::station::seat_operator)
                     .before(crate::trackcam::update_camera)
                     .run_if(in_state(crate::settings::AppState::Flight)),
             )
