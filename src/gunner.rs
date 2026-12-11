@@ -369,7 +369,8 @@ fn console(
     // no format shown can be one; in between SWAP SOI and the format keys are his own.
     let entered = std::mem::replace(&mut state.soi_given, true);
     if !own_soi && (!entered || mfd.av.soi_format().is_none()) {
-        let shown = mfd.av.sides().iter().map(|&s| mfd.av.format(s)).find(|&f| mfd.av.soi_capable(f));
+        let shown =
+            mfd.av.sides().iter().map(|&s| mfd.av.format(s)).find(|&f| mfd.av.soi_capable(f));
         match shown.filter(|_| entered) {
             Some(f) => mfd.av.soi = Some(f),
             None => {
@@ -895,7 +896,9 @@ fn share_steer(
         *last = None;
         return;
     };
-    let same = |a: &SharedSteer, b: &SharedSteer| SharedSteer { by: 0, ..*a } == SharedSteer { by: 0, ..*b };
+    let same = |a: &SharedSteer, b: &SharedSteer| {
+        SharedSteer { by: 0, ..*a } == SharedSteer { by: 0, ..*b }
+    };
     // The other's change, not seen yet: mine follow it.
     if let Some(theirs) = shared.filter(|s| s.by != me && last.is_none_or(|l| !same(&l, s))) {
         let points: Vec<crate::hud::Waypoint> = theirs.points[..theirs.len as usize]

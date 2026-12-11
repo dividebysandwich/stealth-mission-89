@@ -94,7 +94,10 @@ pub fn pods_aboard(stores: &crate::hud::Stores, combat: Option<&crate::combat::C
 /// The stores aboard (weapon type, count by station): the player's own, or in another's
 /// aircraft (its crew member) its pilot's, as everyone sees them (the crew's view has only the
 /// first six stations).
-pub fn aboard(stores: &crate::hud::Stores, combat: Option<&crate::combat::Combat>) -> Vec<(i32, i32)> {
+pub fn aboard(
+    stores: &crate::hud::Stores,
+    combat: Option<&crate::combat::Combat>,
+) -> Vec<(i32, i32)> {
     let ridden = combat.and_then(|c| {
         let me = c.sim.active_pilot();
         c.sim.crew_view(me).filter(|v| v.owner != me)
@@ -168,7 +171,8 @@ pub fn share(
         return;
     }
     if *last != Some(mine) {
-        c.actions.push(crate::campaign::Action::Crew(CrewCmd::Jam(SharedJam { by: me, jam: mine })));
+        c.actions
+            .push(crate::campaign::Action::Crew(CrewCmd::Jam(SharedJam { by: me, jam: mine })));
         *last = Some(mine);
     }
 }
