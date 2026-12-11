@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } úton: { $place }
 cl-raid-inbound = { $raid } közeledik: { $place }!
 cl-raid-hit = { $raid } csapást mért { $target }
 cl-sead-hit = Ellenséges SEAD-gépek eltalálták a SAM-üteget: { $place }
+cl-sam-battery-restored = { $place }: a SAM-üteg ismét bevethető
 cl-infra-hit = Ellenséges gépek eltalálták állásunkat ({ $site })
 cl-site-destroyed = Állásunk megsemmisült ({ $site })
 cl-ai-site-ordered = A parancsnokság új állást rendel el a légitámadások ellen ({ $site }): a rakománya a táblán van

@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } în drum spre { $place }
 cl-raid-inbound = { $raid } se apropie de { $place }!
 cl-raid-hit = { $raid } a lovit { $target }
 cl-sead-hit = Aeronave SEAD inamice au lovit bateria SAM de lângă { $place }
+cl-sam-battery-restored = { $place }: bateria SAM este din nou operațională
 cl-infra-hit = Avioane inamice au lovit poziția noastră { $site }
 cl-site-destroyed = Poziția noastră { $site } a fost distrusă
 cl-ai-site-ordered = Comandamentul ordonă o nouă poziție { $site } împotriva atacurilor aeriene: încărcătura ei este pe tablă

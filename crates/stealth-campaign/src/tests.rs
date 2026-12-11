@@ -770,17 +770,66 @@ fn enemy_sead_scores_no_hit_on_a_radar_a_player_destroyed() {
 }
 
 #[test]
-fn a_destroyed_patriot_battery_stays_gone() {
+fn a_destroyed_patriot_battery_is_gone_until_its_repair() {
     let mut c = campaign("central_europe", 3);
-    let (place, _, _) = c.patriot_sites()[0];
+    let (place, x, y) = c.patriot_sites()[0];
     let guns: Vec<u8> = c.places.iter().map(|p| p.guns_lost).collect();
-    c.tick(1.0, &patriot_view(&c, false), &[Report::AaaDestroyed { index: 0, by: None }]);
+    let dead = patriot_view(&c, false);
+    c.tick(1.0, &dead, &[Report::AaaDestroyed { index: 0, by: None }]);
     assert!(c.patriot_sites().iter().all(|s| s.0 != place));
     // No garrison gun to replace.
     assert_eq!(c.places.iter().map(|p| p.guns_lost).collect::<Vec<_>>(), guns);
     // Saved with the campaign.
     let d: CampaignState = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
     assert_eq!(d.patriots_lost, vec![place]);
+    assert_eq!(d.patriot_repairs.len(), 1);
+    // Back in action once repaired (and paid for), where it stood.
+    let ev = c.tick(tuning::PATRIOT_REPAIR / 2.0, &dead, &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::BatteryRestored { .. })));
+    let materiel = c.blue.materiel;
+    let ev = c.tick(tuning::PATRIOT_REPAIR / 2.0, &dead, &[]);
+    assert!(ev.contains(&CampaignEvent::BatteryRestored { place, x, y }), "{ev:?}");
+    assert!(c.patriot_sites().iter().any(|s| s.0 == place));
+    assert!(c.patriots_lost.is_empty() && c.patriot_repairs.is_empty());
+    assert!(c.blue.materiel < materiel);
+}
+
+#[test]
+fn a_patriot_battery_lost_in_an_older_save_gets_its_repair() {
+    let mut c = campaign("central_europe", 3);
+    let (place, x, y) = c.patriot_sites()[0];
+    c.patriots_lost.push(place);
+    c.tick(1.0, &WorldView::default(), &[]);
+    assert_eq!(c.patriot_repairs.len(), 1);
+    let ev = c.tick(tuning::PATRIOT_REPAIR, &WorldView::default(), &[]);
+    assert!(ev.contains(&CampaignEvent::BatteryRestored { place, x, y }), "{ev:?}");
+}
+
+#[test]
+fn a_full_board_keeps_the_sead_of_the_nearest_sam_sites() {
+    // Ukraine's front places have no SAM sites of their own: those behind them get the SEAD.
+    for code in ["central_europe", "ukraine", "korea", "suwalki"] {
+        let mut c = campaign(code, 3);
+        c.tick(1.0, &WorldView::default(), &[]);
+        let sead: Vec<&Vec<ObjectId>> = c
+            .board
+            .iter()
+            .filter_map(|o| match &o.objective {
+                Objective::Sead { sites, .. } => Some(sites),
+                _ => None,
+            })
+            .collect();
+        assert!(sead.len() >= tuning::SEAD_OFFERS_KEPT, "{code}: {} SEAD offers", sead.len());
+        // The red SAM sites nearest the friendly places are among them.
+        let mut reach: Vec<(i32, ObjectId)> = c
+            .sites
+            .iter()
+            .filter(|s| s.kind == SiteKind::Sam && s.alive() && s.side == Side::Red)
+            .map(|s| (c.sam_reach(&[s.object]), s.object))
+            .collect();
+        reach.sort();
+        assert!(sead.iter().any(|v| v.contains(&reach[0].1)), "{code}: nearest SAM site left out");
+    }
 }
 
 #[test]

@@ -1237,9 +1237,13 @@ pub struct CampaignState {
     #[serde(default)]
     pub sead_at: f64,
     /// The friendly places whose Patriot battery the enemy destroyed: it stands no more (a
-    /// reloaded simulation does not place it again) until the place changes hands.
+    /// reloaded simulation does not place it again) until its repair is done or the place
+    /// changes hands.
     #[serde(default)]
     pub patriots_lost: Vec<PlaceId>,
+    /// The lost batteries' repairs: place, where its radar stood, when it is back in action.
+    #[serde(default)]
+    pub patriot_repairs: Vec<(PlaceId, i32, i32, f64)>,
     /// The players flying the war, for the enemy's tempo (`crew`).
     #[serde(default)]
     pub crew: crate::Crew,
@@ -2037,6 +2041,7 @@ impl CampaignState {
             raid_at: 0.0,
             sead_at: f64::MIN,
             patriots_lost: Vec::new(),
+            patriot_repairs: Vec::new(),
             crew: crate::Crew::default(),
             start: Default::default(),
             helo_cover: Vec::new(),

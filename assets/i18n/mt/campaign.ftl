@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } fi triqu lejn { $place }
 cl-raid-inbound = { $raid } ġej lejn { $place }!
 cl-raid-hit = { $raid } laqat { $target }
 cl-sead-hit = Inġenji tal-ajru SEAD tal-għadu laqtu l-batterija SAM qrib { $place }
+cl-sam-battery-restored = { $place }: il-batterija SAM lura fis-servizz
 cl-infra-hit = Ajruplani tal-għadu laqtu l-pożizzjoni tagħna { $site }
 cl-site-destroyed = Il-pożizzjoni tagħna { $site } inqerdet
 cl-ai-site-ordered = Il-kmand jordna pożizzjoni ġdida { $site } kontra l-attakki mill-ajru: il-merkanzija tagħha qiegħda fuq il-bord

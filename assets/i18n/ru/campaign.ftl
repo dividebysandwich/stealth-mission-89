@@ -60,6 +60,7 @@ cl-raid-on-way = { $raid }: на пути к { $place }
 cl-raid-inbound = { $raid }: на подходе к { $place }!
 cl-raid-hit = { $raid }: поражена цель - { $target }
 cl-sead-hit = Самолёты SEAD противника поразили батарею SAM { $place }
+cl-sam-battery-restored = { $place }: батарея SAM снова в строю
 cl-infra-hit = Самолёты противника поразили нашу позицию { $site }
 cl-site-destroyed = Наша позиция { $site } уничтожена
 cl-ai-site-ordered = Командование приказывает развернуть новую позицию { $site } против авиаударов: её груз на доске

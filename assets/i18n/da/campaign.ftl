@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } på vej til { $place }
 cl-raid-inbound = { $raid } indflyvende mod { $place }!
 cl-raid-hit = { $raid } ramte { $target }
 cl-sead-hit = Fjendtlige SEAD-fly har ramt SAM-batteriet ved { $place }
+cl-sam-battery-restored = { $place }: SAM-batteriet er klar igen
 cl-infra-hit = Fjendtlige fly ramte vores stilling { $site }
 cl-site-destroyed = Vores stilling { $site } er ødelagt
 cl-ai-site-ordered = Kommandoen beordrer en ny { $site } mod luftangrebene: dens last er på tavlen

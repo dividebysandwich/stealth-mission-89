@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } onderweg naar { $place }
 cl-raid-inbound = { $raid } nadert { $place }!
 cl-raid-hit = { $raid } raakte { $target }
 cl-sead-hit = Vijandelijke SEAD-toestellen hebben de SAM-batterij bij { $place } geraakt
+cl-sam-battery-restored = { $place }: SAM-batterij weer inzetbaar
 cl-infra-hit = Vijandelijke toestellen troffen onze stelling { $site }
 cl-site-destroyed = Onze stelling { $site } is vernietigd
 cl-ai-site-ordered = Het commando beveelt een nieuwe stelling { $site } tegen de luchtaanvallen: de vracht staat op het bord

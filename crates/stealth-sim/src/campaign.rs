@@ -1230,6 +1230,30 @@ impl Sim {
         }
     }
 
+    /// Campaign: the friendly missile battery whose radar stands at (x, y) is back in action:
+    /// its destroyed radar and launchers stand again, the launchers full.
+    pub fn restore_battery(&mut self, x: i32, y: i32) {
+        let Some(c) = self.campaign.as_ref() else { return };
+        for k in 0..self.units.len() {
+            let u = &mut self.units[k];
+            if !c.aaa_blue.get(k).copied().unwrap_or(false)
+                || u.kind.battery().is_none()
+                || !u.destroyed
+                || u.gone
+                || approx(u.x - x, u.y - y) >= 0x30
+            {
+                continue;
+            }
+            u.destroyed = false;
+            u.tracking = false;
+            u.cooldown = 0;
+            u.burst = 0;
+            if let Some(b) = u.kind.battery_launcher() {
+                u.rounds = b.rounds();
+            }
+        }
+    }
+
     /// Campaign: a friendly Patriot battery at (x, y): its radar and three launchers around it.
     pub fn place_patriot(&mut self, x: i32, y: i32) {
         self.place_sam_battery(SamBattery::Patriot, x, y);

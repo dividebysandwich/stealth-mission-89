@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } καθ' οδόν προς { $place }
 cl-raid-inbound = { $raid } πλησιάζει προς { $place }!
 cl-raid-hit = { $raid } έπληξε: { $target }
 cl-sead-hit = Εχθρικά αεροσκάφη SEAD έπληξαν τη συστοιχία SAM κοντά σε { $place }
+cl-sam-battery-restored = { $place }: η συστοιχία SAM είναι ξανά επιχειρησιακή
 cl-infra-hit = Εχθρικά αεροσκάφη έπληξαν τη θέση μας { $site }
 cl-site-destroyed = Η θέση μας { $site } καταστράφηκε
 cl-ai-site-ordered = Η διοίκηση διατάζει νέα θέση { $site } κατά των αεροπορικών επιθέσεων: το φορτίο της είναι στον πίνακα

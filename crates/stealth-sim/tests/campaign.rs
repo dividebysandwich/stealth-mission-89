@@ -438,6 +438,31 @@ fn a_patriot_battery_shoots_down_raiders() {
 }
 
 #[test]
+fn a_restored_patriot_battery_stands_again_and_reloaded() {
+    let (_, mut sim) = campaign();
+    let home = find(&sim, 0x401, Some("Neuburg"));
+    let o = sim.objects()[home];
+    let (x, y) = (o.x + 0x100, o.y);
+    sim.place_patriot(x, y);
+    sim.place_patriot(x + 0x400, y);
+    let n = sim.units().len();
+    // The first battery's radar and a launcher destroyed, the other launchers fired out.
+    for (k, u) in sim.units_mut().iter_mut().enumerate().take(4) {
+        if k < 2 {
+            u.destroyed = true;
+        }
+        u.rounds = 0;
+    }
+    sim.units_mut()[4].destroyed = true;
+    sim.restore_battery(x, y);
+    assert_eq!(sim.units().len(), n, "no new units");
+    assert!(sim.units()[..4].iter().all(|u| !u.destroyed));
+    assert!(sim.units()[1].rounds > 0, "the restored launcher is full");
+    assert_eq!(sim.units()[2].rounds, 0, "a launcher that stood keeps what it has");
+    assert!(sim.units()[4].destroyed, "the other battery stays as it is");
+}
+
+#[test]
 fn a_nasams_battery_shoots_down_raiders() {
     let (_, mut sim) = campaign();
     quiet(&mut sim);

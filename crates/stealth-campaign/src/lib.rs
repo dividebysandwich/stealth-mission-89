@@ -359,6 +359,13 @@ pub enum CampaignEvent {
     Repaired {
         object: ObjectId,
     },
+    /// The friendly missile battery of a place whose radar stood at (x, y) is back in action
+    /// (`patriots_lost` no more).
+    BatteryRestored {
+        place: PlaceId,
+        x: i32,
+        y: i32,
+    },
     /// One of a place's destroyed guns or MANPADS teams is replaced.
     GunRepaired {
         place: PlaceId,

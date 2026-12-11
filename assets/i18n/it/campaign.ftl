@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } in rotta verso { $place }
 cl-raid-inbound = { $raid } in avvicinamento a { $place }!
 cl-raid-hit = { $raid }: colpito { $target }
 cl-sead-hit = Aerei SEAD nemici hanno colpito la batteria SAM vicino a { $place }
+cl-sam-battery-restored = { $place }: batteria SAM di nuovo operativa
 cl-infra-hit = Aerei nemici hanno colpito il nostro sito { $site }
 cl-site-destroyed = Il nostro sito { $site } è distrutto
 cl-ai-site-ordered = Il comando ordina un nuovo sito { $site } contro gli attacchi aerei: il suo carico è sulla bacheca

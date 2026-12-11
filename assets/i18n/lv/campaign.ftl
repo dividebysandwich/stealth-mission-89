@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } ceļā uz: { $place }
 cl-raid-inbound = { $raid } tuvojas: { $place }!
 cl-raid-hit = { $raid } trāpīja mērķim: { $target }
 cl-sead-hit = Ienaidnieka SEAD lidmašīnas trāpīja SAM baterijai ({ $place })
+cl-sam-battery-restored = { $place }: SAM baterija atkal kaujas gatavībā
 cl-infra-hit = Ienaidnieka lidmašīnas trāpīja mūsu pozīcijai { $site }
 cl-site-destroyed = Mūsu pozīcija { $site } ir iznīcināta
 cl-ai-site-ordered = Pavēlniecība pavēl izveidot jaunu pozīciju { $site } pret uzlidojumiem: tās krava ir uz tāfeles

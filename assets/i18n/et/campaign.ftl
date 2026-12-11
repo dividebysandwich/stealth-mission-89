@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } teel: { $place }
 cl-raid-inbound = { $raid } läheneb: { $place }!
 cl-raid-hit = { $raid } tabas: { $target }
 cl-sead-hit = Vaenlase SEAD-lennukid tabasid SAM-patareid { $place }
+cl-sam-battery-restored = { $place }: SAM-patarei on taas lahinguvalmis
 cl-infra-hit = Vaenlase lennukid tabasid meie positsiooni { $site }
 cl-site-destroyed = Meie positsioon { $site } on hävitatud
 cl-ai-site-ordered = Juhatus käsib rajada uue positsiooni { $site } õhurünnakute vastu: selle last on tahvlil

@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } je na poti proti { $place }
 cl-raid-inbound = { $raid } se približuje: { $place }!
 cl-raid-hit = { $raid } je zadel: { $target }
 cl-sead-hit = Sovražna letala SEAD so zadela baterijo SAM pri { $place }
+cl-sam-battery-restored = { $place }: baterija SAM je spet pripravljena
 cl-infra-hit = Sovražna letala so zadela naš položaj { $site }
 cl-site-destroyed = Naš položaj { $site } je uničen
 cl-ai-site-ordered = Poveljstvo ukazuje nov položaj { $site } proti letalskim napadom: njegov tovor je na tabli

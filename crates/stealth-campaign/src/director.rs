@@ -221,6 +221,7 @@ impl CampaignState {
         ev: &mut Vec<CampaignEvent>,
     ) {
         self.patriots_lost.retain(|&k| k != place);
+        self.patriot_repairs.retain(|r| r.0 != place);
         self.log_war(side, MOMENTUM_CAPTURE);
         let facilities = self.facility_sides();
         let now = self.clock;
@@ -722,6 +723,7 @@ impl CampaignState {
             }
             ev.push(CampaignEvent::Repaired { object });
         }
+        self.repair_patriots(ev);
         let relief: Vec<f64> = self.places.iter().map(|p| self.repair_relief(p.owner)).collect();
         for k in 0..self.places.len() {
             let p = &self.places[k];
@@ -761,6 +763,103 @@ impl CampaignState {
         }
     }
 
+    /// The enemy's SAM sites up by the place they defend (a lone one: the enemy's place
+    /// nearest it), for the SEAD offers: those of the front's places, and the
+    /// `SEAD_OFFERS_KEPT` others nearest the friendly places (the belt the friendly flights
+    /// cross, deeper or standing alone).
+    fn sead_targets(&self, front: &[PlaceId]) -> Vec<(PlaceId, Vec<ObjectId>)> {
+        let mut groups: Vec<(PlaceId, Vec<ObjectId>)> = Vec::new();
+        for s in self.sites.iter().filter(|s| s.kind == SiteKind::Sam && s.alive()) {
+            if self.owner(s.object) != Some(Side::Red) {
+                continue;
+            }
+            let place = s.place.or_else(|| {
+                (0..self.places.len())
+                    .filter(|&k| self.places[k].owner == Side::Red)
+                    .min_by_key(|&k| dist(self.places[k].x - s.x, self.places[k].y - s.y))
+                    .map(|k| k as PlaceId)
+            });
+            let Some(place) = place else { continue };
+            match groups.iter_mut().find(|g| g.0 == place) {
+                Some(g) => g.1.push(s.object),
+                None => groups.push((place, vec![s.object])),
+            }
+        }
+        let (mut on_front, mut rest): (Vec<_>, Vec<_>) =
+            groups.into_iter().partition(|g| front.contains(&g.0));
+        rest.sort_by_cached_key(|g| self.sam_reach(&g.1));
+        rest.truncate(SEAD_OFFERS_KEPT);
+        on_front.extend(rest);
+        on_front
+    }
+
+    /// A SEAD offer on SAM sites of a place: its title, objective, where and how dangerous.
+    fn sead_offer(
+        &self,
+        view: &WorldView,
+        (place, sites): &(PlaceId, Vec<ObjectId>),
+    ) -> Option<(Text, Objective, i32, i32, i32)> {
+        let s = self.site(*sites.first()?)?;
+        let threat = self.threat_of(*place, Some(view)).max(sites.len() as i32 * SAM_THREAT);
+        let name = self.places[*place as usize].name.as_str();
+        let objective = Objective::Sead { place: *place, sites: sites.clone() };
+        Some((text!("cb-sead", place = name), objective, s.x, s.y, threat))
+    }
+
+    /// How close the nearest of these SAM sites stands to a friendly place (map units).
+    pub(crate) fn sam_reach(&self, sites: &[ObjectId]) -> i32 {
+        sites
+            .iter()
+            .filter_map(|&k| self.site(k))
+            .flat_map(|s| {
+                self.places
+                    .iter()
+                    .filter(|p| p.owner == Side::Blue)
+                    .map(move |p| dist(p.x - s.x, p.y - s.y))
+            })
+            .min()
+            .unwrap_or(i32::MAX)
+    }
+
+    /// How long the friendly Patriot battery of `place` takes to be back in action.
+    fn patriot_repair_time(&self, place: PlaceId) -> f64 {
+        let p = &self.places[place as usize];
+        PATRIOT_REPAIR * self.power_slow(Side::Blue, p.x, p.y) / self.repair_relief(Side::Blue)
+    }
+
+    /// The friendly Patriot batteries the enemy destroyed are back in action once their
+    /// repair is done and paid for (the enemy repairs its SAM sites too). One lost in an older
+    /// save gets its repair under way.
+    fn repair_patriots(&mut self, ev: &mut Vec<CampaignEvent>) {
+        let now = self.clock;
+        for place in self.patriots_lost.clone() {
+            if self.patriot_repairs.iter().any(|r| r.0 == place) {
+                continue;
+            }
+            let p = &self.places[place as usize];
+            let (x, y) = self
+                .patriot_spots()
+                .into_iter()
+                .find(|s| s.0 == place)
+                .map_or((p.x, p.y), |s| (s.1, s.2));
+            let due = now + self.patriot_repair_time(place);
+            self.patriot_repairs.push((place, x, y, due));
+        }
+        let mut k = 0;
+        while k < self.patriot_repairs.len() {
+            let (place, x, y, due) = self.patriot_repairs[k];
+            if now < due || !self.pay(Side::Blue, PATRIOT_REPAIR_COST, Spend::Repairs) {
+                k += 1;
+                continue;
+            }
+            self.patriot_repairs.remove(k);
+            self.patriots_lost.retain(|&p| p != place);
+            let name = self.places[place as usize].name.clone();
+            self.note(text!("cl-sam-battery-restored", place = name));
+            ev.push(CampaignEvent::BatteryRestored { place, x, y });
+        }
+    }
+
     /// A gun or MANPADS team (AAA unit `index`) destroyed: one less at its place until it is
     /// replaced.
     fn gun_lost(&mut self, index: u32, view: &WorldView) {
@@ -779,6 +878,8 @@ impl CampaignState {
         {
             if (a.x, a.y) == (x, y) && !self.patriots_lost.contains(&place) {
                 self.patriots_lost.push(place);
+                let due = self.clock + self.patriot_repair_time(place);
+                self.patriot_repairs.push((place, x, y, due));
             }
             return;
         }
@@ -1848,6 +1949,7 @@ impl CampaignState {
             add(self, MissionKind::Logistics, title, objective, x, y, 0);
         }
         let front = self.front(side);
+        let sead = self.sead_targets(&front);
         for &pid in &front {
             let p = self.places[pid as usize].clone();
             let threat = self.threat_of(pid, Some(view));
@@ -1864,23 +1966,10 @@ impl CampaignState {
                     threat,
                 );
             }
-            let sites: Vec<ObjectId> = p
-                .defences
-                .iter()
-                .copied()
-                .filter(|&d| self.site(d).is_some_and(Site::alive))
-                .collect();
-            if !sites.is_empty() {
-                let (sx, sy) = self.site(sites[0]).map_or((x, y), |s| (s.x, s.y));
-                add(
-                    self,
-                    MissionKind::Sead,
-                    text!("cb-sead", place = name.as_str()),
-                    Objective::Sead { place: pid, sites },
-                    sx,
-                    sy,
-                    threat,
-                );
+            if let Some((title, o, sx, sy, threat)) =
+                sead.iter().find(|g| g.0 == pid).and_then(|g| self.sead_offer(view, g))
+            {
+                add(self, MissionKind::Sead, title, o, sx, sy, threat);
             }
             let aaa = self.guns_near(view, x, y, p.owner);
             if !aaa.is_empty() {
@@ -2149,6 +2238,13 @@ impl CampaignState {
                 0,
             );
         }
+        // SEAD on the SAM sites nearest the friendly places off the front (deeper, or
+        // standing alone; the front's are offered with its places).
+        for g in sead.iter().filter(|g| !front.contains(&g.0)) {
+            if let Some((title, o, sx, sy, threat)) = self.sead_offer(view, g) {
+                add(self, MissionKind::Sead, title, o, sx, sy, threat);
+            }
+        }
         // Only what the era's aircraft fly (an anti-submarine hunt needs the Seahawk).
         let era = self.setup.era;
         if !self.setup.any_aircraft {
@@ -2157,12 +2253,23 @@ impl CampaignState {
         // Too many: the urgent ones stay, the front's furthest places go first.
         let board_size = self.board_size();
         if offers.len() > board_size {
-            let rank = |o: &MissionOffer| match o.kind {
+            // The SEAD on the SAM sites nearest the friendly places stays with the urgent ones
+            // (the AI flies only what is on the board).
+            let mut sead: Vec<(i32, usize)> = (0..offers.len())
+                .filter_map(|k| match &offers[k].objective {
+                    Objective::Sead { sites, .. } => Some((self.sam_reach(sites), k)),
+                    _ => None,
+                })
+                .collect();
+            sead.sort_unstable();
+            sead.truncate(SEAD_OFFERS_KEPT);
+            let rank = |k: usize| match offers[k].kind {
+                _ if sead.iter().any(|s| s.1 == k) => 2,
                 // Near the bases for the helicopters, when nothing else is.
-                _ if matches!(o.objective, Objective::Battery { .. }) => 2,
+                _ if matches!(offers[k].objective, Objective::Battery { .. }) => 2,
                 // An enemy column on its way, our own one in a fight.
-                _ if matches!(o.objective, Objective::Armour { .. }) => 0,
-                _ if matches!(o.objective, Objective::Support { .. }) => 1,
+                _ if matches!(offers[k].objective, Objective::Armour { .. }) => 0,
+                _ if matches!(offers[k].objective, Objective::Support { .. }) => 1,
                 MissionKind::Intercept
                 | MissionKind::Defend
                 | MissionKind::Csar
@@ -2175,10 +2282,10 @@ impl CampaignState {
                 MissionKind::FleetDefence => 2,
                 MissionKind::Interdiction => 2,
                 MissionKind::Cap | MissionKind::AntiShip => 3,
-                _ => 4 + front_index(&front, &o.objective),
+                _ => 4 + front_index(&front, &offers[k].objective),
             };
             let mut keep: Vec<usize> = (0..offers.len()).collect();
-            keep.sort_by_key(|&k| rank(&offers[k]));
+            keep.sort_by_key(|&k| rank(k));
             keep.truncate(board_size);
             keep.sort_unstable();
             offers = keep.into_iter().map(|k| offers[k].clone()).collect();

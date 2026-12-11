@@ -127,6 +127,10 @@ fn campaign_soak() {
     let mut threats: BTreeMap<usize, Vec<i32>> = BTreeMap::new();
     let mut news: Vec<String> = Vec::new();
     let mut missions: BTreeMap<u32, stealth_campaign::AiMission> = BTreeMap::new();
+    // Air defence: every raid seen, SAM sites destroyed/repaired by owner, and what got them.
+    let mut raids: BTreeMap<u32, stealth_campaign::Raid> = BTreeMap::new();
+    let mut sam_alive: BTreeMap<u16, bool> = BTreeMap::new();
+    let mut sam_events: BTreeMap<(&str, &str, String), usize> = BTreeMap::new();
     let mut shelled: BTreeMap<usize, usize> = BTreeMap::new();
     let mut cargo: BTreeMap<u32, (stealth_campaign::CargoRun, f64)> = BTreeMap::new();
     // The enemy's SAM sites by class (object, class), their launches since the last sample,
@@ -268,6 +272,39 @@ fn campaign_soak() {
         }
         for m in &host.state.ai_missions {
             missions.insert(m.id, m.clone());
+        }
+        for r in &host.state.raids {
+            raids.insert(r.id, r.clone());
+        }
+        if frame % FS as u64 == 0 {
+            let st = &host.state;
+            for s in st.sites.iter().filter(|s| s.kind == stealth_campaign::SiteKind::Sam) {
+                let alive = s.alive();
+                let was = sam_alive.insert(s.object, alive);
+                if was.is_none() || was == Some(alive) || s.removed {
+                    continue;
+                }
+                let owner = s.place.map_or(s.side, |p| st.places[p as usize].owner);
+                let side = if owner == Side::Blue { "blue" } else { "red" };
+                let cause = if alive {
+                    "repaired".to_string()
+                } else {
+                    (0..sim.flights().len())
+                        .filter(|&i| sim.flights()[i].flags & fflags::EXISTS != 0)
+                        .filter_map(|i| Some((i, sim.campaign_flight(i)?)))
+                        .filter(|(_, f)| f.blue != (owner == Side::Blue))
+                        .map(|(i, f)| {
+                            let a = sim.flights()[i];
+                            let d = ((a.x - s.x) as f64).hypot((a.y - s.y) as f64);
+                            (d, format!("air {:?}", f.role))
+                        })
+                        .filter(|(d, _)| *d < 1536.0)
+                        .min_by(|a, b| a.0.total_cmp(&b.0))
+                        .map_or("other".to_string(), |(_, c)| c)
+                };
+                *sam_events.entry((side, if alive { "up" } else { "down" }, cause)).or_insert(0) +=
+                    1;
+            }
         }
         if frame % FS as u64 == 0 {
             let st = &host.state;
@@ -531,8 +568,12 @@ fn campaign_soak() {
                     Some(format!("{:?}@{:.0}s base {}", o.kind, at - st.clock, o.base))
                 })
                 .collect();
+            let mut on_board: BTreeMap<String, usize> = BTreeMap::new();
+            for o in &st.board {
+                *on_board.entry(format!("{:?}", o.kind)).or_default() += 1;
+            }
             line += &format!(
-                "\n           board {} (AI {flyable}), open blue AI {}, player bases {:?}, next {queue:?}",
+                "\n           board {} {on_board:?} (AI {flyable}), open blue AI {}, player bases {:?}, next {queue:?}",
                 st.board.len(),
                 st.ai_missions.iter().filter(|m| m.side == Side::Blue && m.open()).count(),
                 st.player_bases()
@@ -1032,6 +1073,50 @@ fn campaign_soak() {
         let f = fates.get(&k).copied().unwrap_or_default();
         println!("{n:4} {k}  ({} / {} / {})", f[0], f[1], f[2]);
     }
+    println!("\n== Air defence (SAM sites, SEAD, raids)");
+    for ((side, what, cause), n) in &sam_events {
+        println!("{side:4} SAM site {what:4} {n:4}  {cause}");
+    }
+    let mut raid_fates: BTreeMap<String, usize> = BTreeMap::new();
+    for r in raids.values() {
+        let what = match (r.sam.is_some(), r.drones) {
+            (true, _) => "SEAD",
+            (_, true) => "drones",
+            _ => "strike",
+        };
+        let state = match r.state {
+            stealth_campaign::RaidState::Pending { .. } => "Pending".to_string(),
+            s => format!("{s:?}"),
+        };
+        *raid_fates.entry(format!("{:?} {what} raid {state}", r.side)).or_insert(0) += 1;
+    }
+    for (k, n) in &raid_fates {
+        println!("{n:4} {k}");
+    }
+    let mut kinds: BTreeMap<String, [usize; 3]> = BTreeMap::new();
+    for m in missions.values() {
+        let e = kinds.entry(format!("{:?} {:?}", m.side, m.offer.kind)).or_default();
+        e[0] += 1;
+        e[1] += m.achieved as usize;
+        e[2] += m.wiped_out() as usize;
+    }
+    for (k, n) in &kinds {
+        println!("{k:24} flown {:3} achieved {:3} wiped out {:3}", n[0], n[1], n[2]);
+    }
+    let red_sams = |st: &stealth_campaign::CampaignState| {
+        st.sites
+            .iter()
+            .filter(|s| s.kind == stealth_campaign::SiteKind::Sam && !s.removed)
+            .filter(|s| s.place.map_or(s.side, |p| st.places[p as usize].owner) == Side::Red)
+            .map(|s| s.alive() as usize)
+            .fold((0, 0), |(a, n), x| (a + x, n + 1))
+    };
+    let (ra, rn) = red_sams(&host.state);
+    println!(
+        "red SAM sites up {ra}/{rn} at the end; blue Patriot batteries up {} (lost {:?})",
+        host.state.patriot_sites().len(),
+        host.state.patriots_lost
+    );
     println!("{t:.0} s simulated");
     // One line to compare runs by (`grep BALANCE`).
     let st = &host.state;

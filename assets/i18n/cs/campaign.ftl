@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } na cestě: { $place }
 cl-raid-inbound = { $raid } se blíží: { $place }!
 cl-raid-hit = { $raid } zasáhl: { $target }
 cl-sead-hit = Nepřátelské letouny SEAD zasáhly baterii SAM { $place }
+cl-sam-battery-restored = { $place }: baterie SAM je opět v bojové pohotovosti
 cl-infra-hit = Nepřátelské letouny zasáhly naše stanoviště { $site }
 cl-site-destroyed = Naše stanoviště { $site } je zničeno
 cl-ai-site-ordered = Velení nařizuje nové stanoviště { $site } proti náletům: jeho náklad je na tabuli

@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } matkalla, kohde: { $place }
 cl-raid-inbound = { $raid } lähestyy, kohde: { $place }!
 cl-raid-hit = { $raid } iski: { $target }
 cl-sead-hit = Vihollisen SEAD-koneet osuivat SAM-patteriin, paikka { $place }
+cl-sam-battery-restored = { $place }: SAM-patteri jälleen toimintakunnossa
 cl-infra-hit = Vihollisen koneet osuivat asemaamme { $site }
 cl-site-destroyed = Asemamme { $site } on tuhottu
 cl-ai-site-ordered = Johto määrää uuden aseman { $site } ilmahyökkäyksiä vastaan: sen lasti on taululla

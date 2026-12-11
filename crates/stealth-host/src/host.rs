@@ -1217,6 +1217,16 @@ impl Host {
                     }
                 }
                 CampaignEvent::BatteryDeployed { x, y, .. } => sim.place_battery(*x, *y),
+                // The battery's destroyed radar and launchers stand again (placed anew in a
+                // simulation reloaded while it was lost).
+                CampaignEvent::BatteryRestored { place, x, y } => {
+                    if self.patriots.contains(place) {
+                        sim.restore_battery(*x, *y);
+                    } else {
+                        self.patriots.push(*place);
+                        sim.place_patriot(*x, *y);
+                    }
+                }
                 CampaignEvent::GunRepaired { place } => {
                     if let Some(p) = self.state.place(*place) {
                         sim.restore_defence(p.x, p.y, p.owner == Side::Blue);

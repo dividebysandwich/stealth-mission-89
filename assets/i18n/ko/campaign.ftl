@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid }: { $place } 향해 이동 중
 cl-raid-inbound = { $raid }: { $place }(으)로 접근 중!
 cl-raid-hit = { $raid }: { $target } 타격
 cl-sead-hit = 적 SEAD 항공기가 { $place } 인근 SAM 포대를 타격
+cl-sam-battery-restored = { $place }: SAM 포대 작전 복귀
 cl-infra-hit = 적기가 아군 { $site }을(를) 타격
 cl-site-destroyed = 아군 { $site }이(가) 파괴되었다
 cl-ai-site-ordered = 사령부가 공습에 대비해 새 { $site } 배치를 명령했다: 화물은 게시판에 있다

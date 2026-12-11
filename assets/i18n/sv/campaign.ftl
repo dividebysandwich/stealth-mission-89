@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } på väg mot { $place }
 cl-raid-inbound = { $raid } på anflygning mot { $place }!
 cl-raid-hit = { $raid } träffade { $target }
 cl-sead-hit = Fientliga SEAD-flygplan har träffat SAM-batteriet vid { $place }
+cl-sam-battery-restored = { $place }: SAM-batteriet är stridsklart igen
 cl-infra-hit = Fientliga flygplan träffade vår ställning { $site }
 cl-site-destroyed = Vår ställning { $site } är förstörd
 cl-ai-site-ordered = Ledningen beordrar en ny ställning { $site } mot flygangreppen: dess last finns på tavlan

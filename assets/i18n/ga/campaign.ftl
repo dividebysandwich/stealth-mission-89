@@ -61,6 +61,7 @@ cl-raid-on-way = { $raid } ar an mbealach chuig { $place }
 cl-raid-inbound = { $raid } ag teacht chuig { $place }!
 cl-raid-hit = Bhuail { $raid } an sprioc: { $target }
 cl-sead-hit = Bhuail aerárthaigh SEAD namhad an ceallra SAM gar do { $place }
+cl-sam-battery-restored = { $place }: ceallra SAM i mbun oibre arís
 cl-infra-hit = Bhuail aerárthaí an namhad ár láithreán { $site }
 cl-site-destroyed = Tá ár láithreán { $site } scriosta
 cl-ai-site-ordered = Ordaíonn an cheannasaíocht láithreán nua { $site } in aghaidh na n-ionsaithe aeir: tá a lasta ar an gclár

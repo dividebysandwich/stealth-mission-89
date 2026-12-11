@@ -145,6 +145,15 @@ pub const RAID_KEEP: f64 = 3600.0;
 /// `RAID_AIRCRAFT` with anti-radiation missiles (escorted, paid like a raid), no sooner than
 /// this after the last one, by the opponents' skill.
 pub const SEAD_EVERY: [f64; 4] = [30.0 * 60.0, 20.0 * 60.0, 15.0 * 60.0, 10.0 * 60.0];
+/// A friendly Patriot battery whose radar the enemy destroyed is back in action this long
+/// after (a new radar brought up; shorter in a comeback, longer with the power out), and
+/// costs this much (once the friendly side has it).
+pub const PATRIOT_REPAIR: f64 = 60.0 * 60.0;
+pub const PATRIOT_REPAIR_COST: f64 = 15.0;
+/// The friendly board keeps the SEAD offers of this many of the front's nearest places with
+/// SAM sites up among its urgent ones when it is trimmed (else the interdictions, CAPs and
+/// anti-ship strikes always crowd them out and the AI never flies them).
+pub const SEAD_OFFERS_KEPT: usize = 2;
 
 /// Guns and MANPADS teams of a place: one destroyed comes back this long after the last one
 /// came back (or was lost).
