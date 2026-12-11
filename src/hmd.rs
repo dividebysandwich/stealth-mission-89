@@ -475,13 +475,12 @@ fn draw(
         }),
         pod: mfd
             .av
-            .tgp
-            .los_ground
+            .sight_ground()
             .and_then(|p| {
                 let eye = pos.0 + (a.orientation * settings.cockpit_eye()).as_dvec3();
                 (p - eye).as_vec3().try_normalize()
             })
-            .or(mfd.av.tgp.los),
+            .or(mfd.av.sight_direction()),
         waypoints,
         gun_line: (full && stores.gun_selected).then(|| {
             let rounds = stores.gun_rounds.unwrap_or(0);

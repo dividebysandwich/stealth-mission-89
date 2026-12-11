@@ -297,3 +297,11 @@ weapon-role-40 = Levegő-levegő, radarirányítású, nagy hatótávolság
 employment-40 = Hatótávolság: 3-112 km, szemből nagyobb
 loadout-wingmen = KÍSÉRŐK
     .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Hírszerzési adatgyűjtés a DLIR-rel követett célról
+employment-sigint =
+    Válaszd a SIGINT POD-ot; az Enter be- és kikapcsolja a gyűjtést.
+    Nyisd ki a bombateret, és tartsd a felderítési célt befogva a DLIR-ben, gyűjtési távolságon belül.
+    Takarás, memória, elvesztett követés, időjárás és zárt ajtók szüneteltetik a gyűjtést; a haladás célonként megmarad.
+    A szükséges távolság és idő a nehézségtől függ; a haladást a középső MFD mutatja.

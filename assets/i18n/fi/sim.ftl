@@ -121,3 +121,7 @@ wing-reply-no-harm = Kielteinen, HARM loppu
 wing-reply-no-sam = Kielteinen, ei SAM-asemaa kantamalla
 wing-reply-winchester = Winchester, ei mitään maamaaleja vastaan
 wing-reply-none = Sinulla ei ole siipimiestä
+
+sim-sigint-on = SIGINT-säiliö päällä.
+sim-sigint-off = SIGINT-säiliö pois.
+sim-sigint-complete = SIGINT-keräys valmis.

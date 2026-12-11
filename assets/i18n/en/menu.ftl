@@ -84,7 +84,7 @@ roe-2 = Conventional War
 
 kind-strike = Strike
     .facts =
-        Destroy, photograph or reach a ground target
+        Destroy, reconnoitre or reach a ground target
         Primary and secondary objective
         Air-to-ground loadout
 kind-air = Air to air

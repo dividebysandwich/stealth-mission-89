@@ -297,3 +297,11 @@ weapon-role-40 = Udara-ke-udara, dipandu radar, jarak jauh
 employment-40 = Jangkauan: 3-112 km, lebih jauh dari depan
 loadout-wingmen = WINGMAN
     .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Kumpulkan intelijen atas sasaran yang dilacak DLIR
+employment-sigint =
+    Pilih SIGINT POD; Enter menyalakan dan mematikan pengumpulan.
+    Buka ruang bom dan pertahankan kuncian sasaran pengintaian di DLIR, dalam jarak pengumpulan.
+    Tertutup medan, memori, pelacakan hilang, cuaca, dan pintu tertutup menjeda pengumpulan; kemajuan disimpan per sasaran.
+    Jarak dan waktu yang dibutuhkan bergantung pada kesulitan; lihat kemajuan di MFD tengah.

@@ -121,3 +121,7 @@ wing-reply-no-harm = Nevaru, HARM vairs nav
 wing-reply-no-sam = Nevaru, neviens SAM nav sasniedzams
 wing-reply-winchester = Winchester, pret zemes mērķiem nekā vairs
 wing-reply-none = Tev nav pārinieka
+
+sim-sigint-on = SIGINT konteiners ieslēgts.
+sim-sigint-off = SIGINT konteiners izslēgts.
+sim-sigint-complete = SIGINT vākšana pabeigta.

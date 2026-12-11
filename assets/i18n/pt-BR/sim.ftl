@@ -120,3 +120,7 @@ wing-reply-no-harm = Negativo, sem HARM
 wing-reply-no-sam = Negativo, nenhum SAM ao alcance
 wing-reply-winchester = Winchester, nada mais contra o solo
 wing-reply-none = Nenhum ala com você
+
+sim-sigint-on = Pod SIGINT ligado.
+sim-sigint-off = Pod SIGINT desligado.
+sim-sigint-complete = Coleta SIGINT concluída.

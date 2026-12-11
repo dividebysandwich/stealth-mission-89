@@ -297,3 +297,11 @@ weapon-role-40 = Aire-aire, guiado por radar, largo alcance
 employment-40 = Alcance: 3-112 km, más de frente
 loadout-wingmen = PUNTOS
     .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Reunir inteligencia sobre un objetivo seguido con el DLIR
+employment-sigint =
+    Selecciona SIGINT POD; Enter activa o desactiva la recogida.
+    Abre la bodega y mantén el objetivo de reconocimiento fijado en el DLIR, dentro del alcance de recogida.
+    El enmascaramiento, la memoria, la pérdida del seguimiento, el tiempo y las compuertas cerradas pausan la recogida; el progreso se guarda por objetivo.
+    El alcance y el tiempo necesarios dependen de la dificultad; el progreso se ve en el MFD central.

@@ -297,3 +297,11 @@ weapon-role-40 = Oras-oras, radaru valdoma, didelis nuotolis
 employment-40 = Nuotolis: 3-112 km, toliau iš priekio
 loadout-wingmen = SPARNININKAI
     .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Rinkti žvalgybos duomenis apie DLIR sekamą taikinį
+employment-sigint =
+    Pasirinkite SIGINT POD; Enter įjungia ir išjungia rinkimą.
+    Atidarykite skyrių ir laikykite žvalgybos taikinį užfiksuotą DLIR, rinkimo nuotolyje.
+    Maskavimas, atmintis, prarastas sekimas, oras ir uždarytos durys sustabdo rinkimą; pažanga saugoma kiekvienam taikiniui.
+    Reikiamas nuotolis ir laikas priklauso nuo sudėtingumo; pažangą rodo vidurinis MFD.

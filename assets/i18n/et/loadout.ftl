@@ -297,3 +297,11 @@ weapon-role-40 = Õhk-õhk, radarjuhitav, suur laskekaugus
 employment-40 = Kaugus: 3-112 km, kaugemale otse vastu
 loadout-wingmen = TIIVAMEHED
     .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Luureandmete kogumine DLIR-iga jälgitava sihtmärgi kohta
+employment-sigint =
+    Vali SIGINT POD; Enter lülitab kogumise sisse ja välja.
+    Ava pommiruum ja hoia luuresihtmärk DLIR-is lukustatuna, kogumisulatuses.
+    Varjamine, mälu, kaotatud jälgimine, ilm ja suletud luugid peatavad kogumise; edenemine säilib iga sihtmärgi kohta.
+    Vajalik kaugus ja aeg sõltuvad raskusastmest; edenemist näitab keskmine MFD.

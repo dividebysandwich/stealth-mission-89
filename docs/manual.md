@@ -539,8 +539,9 @@ LOADOUT page shows the count). The bays open with **BAY** (8); nothing leaves a 
 one adds 24 to your EMV. Like the real F-117A it has no gun and no AIM-9 or AIM-120, and it flies no
 carrier operations.
 
-**Cockpit.** A modern panel laid out roughly like the real aircraft's, with a large centre display between
-two MFDs and the third MFD on the HSI (chapter 4.11).
+**Cockpit.** A modern panel laid out roughly like the real aircraft's, with three MFDs. With
+modern avionics, the centre display is reserved for FLIR/DLIR; the side displays start on HSD
+and SMS (chapter 4.10).
 
 **Retro F-117.** The F-117A as the classic game had it, a separate aircraft in the list: the DOS era
 classic panel (chapter 4), four bays (the two wing bays are marked *Not on the real aircraft*) that also
@@ -2256,14 +2257,78 @@ buildings appear bright.</td>
 
 ## 4.10 Modern avionics
 
-With the modern avionics each MFD can show any of five F-16 style formats, chosen with the
+With the modern avionics the general-purpose MFDs can show five F-16 style formats, chosen with the
 bottom row of bezel buttons: **HSD**, **HARM**, **TGP**, **MAP** and **SMS**; the third MFD
-(F-117A, Tornado) offers **HSI** in place of TGP. On the aircraft with a radar the left MFD's row
+(Tornado) offers **HSI** in place of TGP. The F-117A has the dedicated sensor display described
+below. On the aircraft with a radar the left MFD's row
 is **HSD**, **FCR**, **GM**, **TGP** and **MAP** (chapter 5.5). The buttons' functions are written on the display next
 to them (lit = selected); the bezel caps are blank. Choosing a format another MFD shows swaps
 the two. F3 cycles the left MFD through HSD, MAP
 and HARM; F5 / F10 bring up SMS, the camera keys the TGP (F6 too, switching its FLIR on or
 off with each press), F7 the waypoint table.
+
+**F-117A infrared sensors (realistic variant).** With modern avionics the middle MFD is reserved for **FLIR**
+(below the windshield) and **DLIR** (the underside sensor). Both always show infrared.
+The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP, SMS and WPN,
+with the other formats, including RCS and ORD, available through their format menus. **SMS**
+(F5) keeps store selection and the existing release settings; its **WPN** button opens the
+selected weapon's page. **WPN** shows the SIGINT receiver when the pod is selected in GND mode,
+or the existing HARM emitter display and controls when HARM is selected. Other stores have no
+WPN functions yet. **ORD** (F10) is a separate mission-orders page. Stores, orders and waypoint
+shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
+
+The green-tinted centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
+the bottom buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. **AREA** stabilization
+is selected by default. F6 switches between FLIR and DLIR. Switching sensors during a track
+keeps the same world aim point and zoom, so acquire ahead with FLIR and hand over to DLIR as
+the target moves underneath. **CZ** cues the steerpoint in AREA; **SLV** reacquires the
+selected target.
+
+**HRZ** is on OSB 20, the uppermost button on the left edge, and **SP** on OSB 19 just below
+it, numbering clockwise from the top-left button. **SP** clears the target lock and
+looks along the selected sensor's fixed direction (forward/down for FLIR, steeply down for
+DLIR). **HRZ** is available only in FLIR and points straight along the aircraft's nose,
+following pitch. Switching from HRZ to DLIR selects DLIR's SP direction. The status line
+shows SP or HRZ while that preset is active, and the corresponding button is highlighted.
+
+Presets preserve the **AREA / SRCH** selection. Slewing leaves the preset and uses that mode:
+**AREA** holds the ground location as the aircraft moves; **SRCH** holds camera angles
+relative to the aircraft. Neither automatically acquires an object. While freely slewing or
+holding an area, changing AREA / SRCH changes stabilization without jumping the sight line.
+While a preset or target track is active, it selects the mode to use after leaving it.
+If AREA has no ground intersection, the camera holds its angles until ground comes into view.
+
+Slew directions follow the picture: right aims toward its right edge, up toward its top,
+including in DLIR through an overflight or while banked. The crosshair stays centred as the
+scene moves past it. **LOCK** makes the sensor the SOI and attempts to acquire a visible
+target near the crosshair (**SLV** for a site, **PNT** for a vehicle). If none is present, the
+current mode is retained. Repeated LOCK presses keep an established track. **Drop target**
+(Shift+B by default) releases it and returns to the selected AREA / SRCH mode at the current
+aim; slewing off a tracked target also returns to that mode. A masked sight line or a view of
+the sky cannot acquire a target.
+
+The nose and window edges can cover part of the picture. **MASKED** means the aircraft blocks
+the sight line; **GIMBAL LIMIT** means the desired point is beyond the sensor's mechanical
+reach. Pitch and bank affect both. A blocked moving track becomes **MEM**, a fixed last-seen
+point: it stops receiving optical position updates and cannot make a new sensor designation
+through the obstruction. Restore coverage, switch sensors, then use SLV to reacquire the
+designated target, or LOCK to acquire a visible target near the remembered point.
+An existing simulation target/weapon cue is retained, but laser-guided bombs steer only while
+**DLIR** actively tracks that designated target (**SLV** or a vehicle **PNT**) with an unmasked,
+in-limit sight line and clear weather visibility. A blinking **L** at the upper right of the
+DLIR picture indicates automatic lasing while one of your laser-guided bombs is in flight;
+a lock alone does not blink the L. It stops after the last bomb hits or expires.
+FLIR, AREA, SRCH, SP, HRZ and MEM do not illuminate.
+Slewing off, switching to FLIR, masking or losing the track interrupts guidance; restoring an
+active DLIR track resumes it. Dropping the lock stops guidance, and changing it requires DLIR
+to cover the new target. F9 still enables ILS instruments and brings up the HSI alongside the
+sensor, without replacing its picture with an unrestricted runway view. The Retro F-117 retains
+its original tracking-camera/TGP pages and implicit laser guidance. Classic avionics also retain
+their original tracking-camera pages.
+
+The optical centres and viewing envelopes are approximations, not verified historical IRADS
+specifications. The picture uses a geometric aperture mask rather than the exterior model's
+opaque decorative sensor windows; the parameters live in `src/f117/aperture.rs`.
 
 **Weapons by master mode.** With the modern avionics each weapon belongs to a HUD mode, as in
 the F-16: the air-to-air missiles (AIM-9, AIM-120, Stinger) to **AA**, the bombs, Mavericks,
@@ -2659,7 +2724,8 @@ farther head-on.
 | JP233 | Runways, vehicles, parked aircraft | A 500 m strip behind you, from overhead | 1,000 ft or lower | Tornado (forward shoulder pylons) |
 | Hydra 70 rockets | Vehicles, troops, soft targets | 1-5 km, by the rocket reticle | Hover to a shallow dive | AH-64D, AH-1Z (19-tube pods on the wing pylons), OH-58D, A-10C, AV-8B (7-tube pods) |
 | APKWS rockets | Vehicles (laser) | Up to 6 km with the pod on the target | Hover to a shallow dive | As the Hydra 70 |
-| IR/optical camera | Recon target | Photos from 2-8 km | Any | F-117A, F-16C, Tornado, A-10C, AV-8B (centreline) |
+| SIGINT POD | Recon target | DLIR collection: 8–15 km, 20–60 seconds | Any | F-117A |
+| IR/optical camera | Recon target | Photos from 2-8 km | Any | Retro F-117, F-16C, Tornado, A-10C, AV-8B (centreline) |
 | 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the F-117A (the Retro F-117 has it) and the UH-60, OH-58D and CH-47 (510 rounds) |
 | M3P .50 cal pod | Air and ground | Up to 2 km (ground: 4 km) | Any | OH-58D (500 rounds per pod, along the nose) |
 
@@ -2757,14 +2823,16 @@ The GBU-12 Paveway, the Mk 20 Rockeye II and the CBU-72 fuel-air bomb glide down
 **locked ground target**, steering all the way. The laser is assumed to be yours: the bomb guides
 as long as you can see the target, whichever way you locked it (T, B, N, the HSD or the pod; the
 pod's picture is not needed), and a cloud between you and the target leaves it falling blind.
-Changing the lock in flight sends the bomb to the new target.
+Changing the lock in flight sends the bomb to the new target. With the modern **F-117A IRADS**,
+illumination additionally requires an active, unmasked **DLIR** track of that same designated
+target (chapter 4.10); its blinking **L** confirms illumination. AREA and MEM do not lase.
 
 1. Lock the target in GND mode. The HUD shows the azimuth steering line and the release cue.
 2. Fly the flight path marker onto the steering line and bring the target into range: the LOCK
    lamp lights within 5 times your height, **IN RNG** shows within 2.5 times the height (at
    least 1.5 km).
 3. Release with the LOCK lamp steady, and keep the lock (and the target clear of clouds) until
-   the bomb hits.
+   the bomb hits. In the modern F-117A, keep DLIR tracking with its **L** blinking as well.
 
 The GBU-12 is dropped from high up (15,000-25,000 ft: 14 km from 15,000 ft, 18 km from 25,000 ft),
 out of reach of the guns and MANPADS; the cluster bombs from 3,000-5,000 ft.
@@ -2819,6 +2887,32 @@ the nose: after a moment each rocket turns onto the pod's laser spot, and it kee
 long as the pod stays on it. Cheap enough to fire one pair per vehicle.
 
 ## 6.8 Camera, fuel tank and cargo
+
+**SIGINT POD (F-117A).** A fictional bay-mounted intelligence collection package, using
+DLIR to identify and track the recon target. In GND mode, select the pod and open **WPN** on a
+side MFD. Press **Enter** or the page's **PWR** button to toggle it on or off, then open the bay
+and lock the assigned target in DLIR. WPN shows collection progress and why collection is
+paused; the center MFD keeps the sensor picture. A running signal trace grows with received
+strength: peaks cross the dashed **THR** line when in collection range. Blocked tracking shows
+only low noise; the pod off shows a flat line. SIGINT symbology appears only in GND mode with
+the pod selected. Changing pages or selecting another store does not turn off collection.
+The pod needs an unmasked target track;
+AREA, SRCH, MEM and FLIR do not collect. Clouds/weather, loss of track, closed bay doors and
+exceeding the slant-range limit pause collection. Progress is kept separately for each
+objective, including when switching targets or turning the pod off. Once switched on, it
+continues working if another store is selected. Collection does not require the laser or a
+bomb in flight. Open doors increase your radar visibility throughout the pass.
+
+| Opponents | Maximum slant range | Valid collection time |
+|---|---|---|
+| Green | 15 km | 20 seconds |
+| Regular | 12.5 km | 30 seconds |
+| Veteran | 10 km | 40 seconds |
+| Elite | 8 km | 60 seconds |
+
+Completion satisfies the recon objective and grants the usual campaign intelligence. A new
+sortie starts with the pod off and no collected progress. The Retro F-117 and classic avionics
+retain the legacy camera procedure below.
 
 **IR/optical camera.** For reconnaissance objectives: open the bay, bring up the camera page (TC
 or TGP), lock the recon target and put the nose on it (the camera looks about 10° down). The HUD's cue walks you through it

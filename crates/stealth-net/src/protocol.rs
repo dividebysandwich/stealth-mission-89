@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 102;
+pub const PROTOCOL: u16 = 103;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -511,6 +511,34 @@ mod tests {
             recent: vec![(6, Commands { fire: true, ..Default::default() })],
         };
         assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        // Explicit DLIR illumination, including its off state, survives the pilot input.
+        for laser in [
+            stealth_sim::LaserDesignation::Off,
+            stealth_sim::LaserDesignation::Object(5),
+            stealth_sim::LaserDesignation::Point(100, 200),
+            stealth_sim::LaserDesignation::Unit(7),
+        ] {
+            let m = ToServer::Input {
+                seq: 8,
+                state: PlayerState { lgb_laser: Some(laser), ..Default::default() },
+                recent: Vec::new(),
+            };
+            assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        }
+        // SIGINT reports DLIR independently of laser illumination, including interruptions.
+        for track in [
+            stealth_sim::sigint::Track::None,
+            stealth_sim::sigint::Track::Masked,
+            stealth_sim::sigint::Track::Memory,
+            stealth_sim::sigint::Track::Object(5),
+        ] {
+            let m = ToServer::Input {
+                seq: 9,
+                state: PlayerState { sigint: Some(track), ..Default::default() },
+                recent: Vec::new(),
+            };
+            assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        }
         // The SLAM-ER page's channels and slew.
         let prog = stealth_sim::slam::SlamProgram { flt: 2, seeker_nm: 8, target: 1 };
         let slam = stealth_sim::slam::SlamInput { sel: 3, prog: [prog; 4], steer: (-90, 40) };

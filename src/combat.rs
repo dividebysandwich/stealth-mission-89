@@ -859,14 +859,16 @@ fn player_state(
         collided,
         hud_mode: sim_hud_mode(hud.mode),
         // The gunship's pod is always up, its page shown or not: the target keys pick with it.
-        camera_mfd: mfd.camera_shown() || mfd.av.tgp.los.is_some(),
+        camera_mfd: mfd.camera_shown() || mfd.av.sight_direction().is_some(),
         external_view: !is_cockpit_view(view.view),
         hud_visible: view.view == View::Cockpit,
         ccrp: hud.ccrp,
         ripple: mfd.ripple().0,
         ripple_ft: mfd.ripple().1,
         burst_ft: mfd.burst_ft(),
-        pod: pod_aim(&mfd.av.tgp),
+        pod: mfd.av.sight_direction().map(|d| sight_aim(d, mfd.av.sight_ground())),
+        lgb_laser: mfd.av.f117.as_ref().and_then(crate::f117::IradsState::lgb_laser),
+        sigint: mfd.av.f117.as_ref().and_then(crate::f117::IradsState::sigint_track),
         helmet: mfd.av.helmet.map(|d| sight_aim(d, None)),
         nozzle: a.nozzle.to_degrees().round().clamp(0.0, 255.0) as u8,
         sweep: (a.wing_sweep * 255.0).round().clamp(0.0, 255.0) as u8,
@@ -1812,8 +1814,10 @@ fn publish(
         .map(|&(w, count)| {
             let wt = &data.weapons[(w.max(0) as usize).min(data.weapons.len() - 1)];
             Bay {
-                name: wt.long_name.clone(),
-                short: wt.short_name.clone(),
+                name: crate::f117::store_name(&mfd.av, wt.spec, false)
+                    .map_or_else(|| wt.long_name.clone(), str::to_owned),
+                short: crate::f117::store_name(&mfd.av, wt.spec, true)
+                    .map_or_else(|| wt.short_name.clone(), str::to_owned),
                 count: count.max(0) as u32,
                 picture: wt.picture.max(0) as usize,
                 air_to_air: wt.spec > 0 && data.missile(wt.spec as i32).class == 7,

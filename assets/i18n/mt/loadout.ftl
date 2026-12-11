@@ -297,3 +297,11 @@ weapon-role-40 = Ajru-ajru, iggwidat bir-radar, firxa twila
 employment-40 = Firxa: 3-112 km, aktar bogħod head-on
 loadout-wingmen = WINGMEN
     .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Iġbor intelliġenza fuq mira segwita bid-DLIR
+employment-sigint =
+    Agħżel SIGINT POD; Enter ixgħel u jitfi l-ġbir.
+    Iftaħ il-bajja u żomm il-mira tar-rikonixximent imsakkra fid-DLIR, fil-medda tal-ġbir.
+    Ħabi, memorja, traċċar mitluf, temp u bibien magħluqa jwaqqfu l-ġbir; il-progress jinżamm għal kull mira.
+    Il-medda u l-ħin meħtieġa jiddependu mid-diffikultà; il-progress jidher fuq l-MFD tan-nofs.

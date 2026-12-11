@@ -126,3 +126,7 @@ wing-reply-no-harm = Negatyw, brak HARM
 wing-reply-no-sam = Negatyw, żaden SAM w zasięgu
 wing-reply-winchester = Winchester, nic więcej na cele naziemne
 wing-reply-none = Nie masz skrzydłowego
+
+sim-sigint-on = Zasobnik SIGINT włączony.
+sim-sigint-off = Zasobnik SIGINT wyłączony.
+sim-sigint-complete = Zbieranie SIGINT zakończone.

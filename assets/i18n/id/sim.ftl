@@ -120,3 +120,7 @@ wing-reply-no-harm = Tidak bisa, HARM habis
 wing-reply-no-sam = Tidak bisa, tidak ada SAM dalam jangkauan
 wing-reply-winchester = Winchester, tidak ada lagi untuk sasaran darat
 wing-reply-none = Kamu tidak membawa wingman
+
+sim-sigint-on = Pod SIGINT menyala.
+sim-sigint-off = Pod SIGINT mati.
+sim-sigint-complete = Pengumpulan SIGINT selesai.

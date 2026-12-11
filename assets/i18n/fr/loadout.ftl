@@ -297,3 +297,11 @@ weapon-role-40 = Air-air, guidage radar, longue portée
 employment-40 = Portée : 3-112 km, plus de face
 loadout-wingmen = AILIERS
     .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Recueillir du renseignement sur une cible suivie au DLIR
+employment-sigint =
+    Choisir SIGINT POD ; Entrée active ou coupe la collecte.
+    Ouvrir la soute et garder la cible de reconnaissance accrochée au DLIR, à portée de collecte.
+    Masquage, mémoire, perte de suivi, météo et trappes fermées suspendent la collecte ; la progression est gardée pour chaque cible.
+    La portée et la durée requises dépendent de la difficulté ; la progression s'affiche sur le MFD central.

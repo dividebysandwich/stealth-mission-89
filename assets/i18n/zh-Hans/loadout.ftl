@@ -297,3 +297,11 @@ weapon-role-40 = 空对空，雷达制导，远程
 employment-40 = 射程：3-112 km，迎头时更远
 loadout-wingmen = 僚机
     .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = 收集 DLIR 跟踪目标的情报
+employment-sigint =
+    选择 SIGINT POD；Enter 开启或关闭收集。
+    打开弹舱，在收集距离内保持侦察目标锁定于 DLIR。
+    遮蔽、记忆、跟踪丢失、天气和关闭的舱门会暂停收集；每个目标的进度都会保留。
+    所需距离和时间取决于难度；进度显示在中央 MFD 上。

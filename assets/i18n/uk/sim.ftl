@@ -121,3 +121,7 @@ wing-reply-no-harm = Не можу, ПРР скінчилися
 wing-reply-no-sam = Не можу, немає ЗРК у досяжності
 wing-reply-winchester = Порожньо, по землі нічим
 wing-reply-none = З тобою немає веденого
+
+sim-sigint-on = Контейнер SIGINT увімкнено.
+sim-sigint-off = Контейнер SIGINT вимкнено.
+sim-sigint-complete = Збір SIGINT завершено.

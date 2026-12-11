@@ -297,3 +297,11 @@ weapon-role-40 = Vzduch-vzduch, radarové navádění, dlouhý dosah
 employment-40 = Dosah: 3-112 km, při čelním útoku dále
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani ve stejném letounu se stejnou výzbrojí vzlétnou s vámi v odstupech (nebo se připojí ve vzduchu) a letí ve formaci V; rádiové menu (\) jim dává rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Sběr zpravodajských dat o cíli sledovaném v DLIR
+employment-sigint =
+    Zvolte SIGINT POD; Enter zapíná a vypíná sběr.
+    Otevřete pumovnici a držte průzkumný cíl zachycený v DLIR, v dosahu sběru.
+    Maskování, paměť, ztráta sledování, počasí a zavřená dvířka sběr přeruší; postup se u každého cíle uchová.
+    Potřebný dosah a doba sběru závisí na obtížnosti; postup ukazuje prostřední MFD.

@@ -121,3 +121,7 @@ wing-reply-no-harm = Negaliu, HARM nebeliko
 wing-reply-no-sam = Negaliu, jokio SAM nepasiekiama
 wing-reply-winchester = Winchester, prieš žemės taikinius nieko neliko
 wing-reply-none = Neturi sparnininko
+
+sim-sigint-on = SIGINT konteineris įjungtas.
+sim-sigint-off = SIGINT konteineris išjungtas.
+sim-sigint-complete = SIGINT rinkimas baigtas.

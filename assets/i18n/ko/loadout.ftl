@@ -297,3 +297,11 @@ weapon-role-40 = 공대공, 레이더 유도, 장거리
 employment-40 = 사거리: 3-112 km, 정면 교전 시 더 멀리
 loadout-wingmen = 윙맨
     .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴(\)로 명령한다
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = DLIR로 추적하는 목표의 정보 수집
+employment-sigint =
+    SIGINT POD를 선택하고 Enter로 수집을 켜고 끕니다.
+    무장창을 열고 수집 거리 안에서 정찰 목표를 DLIR에 계속 고정하십시오.
+    차폐, 메모리, 추적 상실, 날씨, 닫힌 문은 수집을 멈춥니다. 진행도는 목표마다 유지됩니다.
+    필요한 거리와 시간은 난이도에 따라 다릅니다. 진행도는 가운데 MFD에 표시됩니다.

@@ -120,3 +120,7 @@ wing-reply-no-harm = Negativt, ingen HARM kvar
 wing-reply-no-sam = Negativt, ingen SAM inom räckvidd
 wing-reply-winchester = Winchester, inget kvar mot markmål
 wing-reply-none = Ingen rotekamrat med dig
+
+sim-sigint-on = SIGINT-kapsel på.
+sim-sigint-off = SIGINT-kapsel av.
+sim-sigint-complete = SIGINT-insamling klar.

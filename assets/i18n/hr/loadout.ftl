@@ -297,3 +297,11 @@ weapon-role-40 = Zrak-zrak, radarski vođen, veliki domet
 employment-40 = Domet: 3-112 km, dalje čeono
 loadout-wingmen = PRATITELJI
     .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Prikupljanje obavještajnih podataka o cilju praćenom DLIR-om
+employment-sigint =
+    Odaberite SIGINT POD; Enter uključuje i isključuje prikupljanje.
+    Otvorite odjeljak i držite izviđački cilj zaključan u DLIR-u, u dometu prikupljanja.
+    Maskiranje, memorija, izgubljeno praćenje, vrijeme i zatvorena vrata prekidaju prikupljanje; napredak se čuva za svaki cilj.
+    Potrebni domet i vrijeme ovise o težini; napredak prikazuje srednji MFD.

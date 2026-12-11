@@ -120,3 +120,7 @@ wing-reply-no-harm = Negatief, geen HARM meer
 wing-reply-no-sam = Negatief, geen SAM binnen bereik
 wing-reply-winchester = Winchester, niets meer tegen grondoelen
 wing-reply-none = Geen wingman bij je
+
+sim-sigint-on = SIGINT-pod aan.
+sim-sigint-off = SIGINT-pod uit.
+sim-sigint-complete = SIGINT-verzameling voltooid.

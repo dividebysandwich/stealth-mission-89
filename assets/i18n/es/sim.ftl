@@ -119,3 +119,7 @@ wing-reply-no-harm = Negativo, sin HARM
 wing-reply-no-sam = Negativo, ningún SAM al alcance
 wing-reply-winchester = Winchester, nada más contra tierra
 wing-reply-none = No llevas punto
+
+sim-sigint-on = Contenedor SIGINT activado.
+sim-sigint-off = Contenedor SIGINT desactivado.
+sim-sigint-complete = Recogida SIGINT completada.

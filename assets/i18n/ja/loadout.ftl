@@ -297,3 +297,11 @@ weapon-role-40 = 空対空、レーダー誘導、長射程
 employment-40 = 射程：3-112 km、正面ならさらに遠く
 loadout-wingmen = 僚機
     .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー(\)で指示を出す
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = DLIRで追尾する目標の情報を収集
+employment-sigint =
+    SIGINT PODを選択し、Enterで収集をオン/オフ。
+    ウェポンベイを開き、収集距離内で偵察目標をDLIRにロックし続ける。
+    遮蔽、メモリー、追尾喪失、天候、扉の閉鎖で収集は中断する。進捗は目標ごとに保持される。
+    必要な距離と時間は難易度による。進捗は中央MFDに表示。

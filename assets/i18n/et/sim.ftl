@@ -121,3 +121,7 @@ wing-reply-no-harm = Ei saa, HARM-e pole
 wing-reply-no-sam = Ei saa, ükski SAM pole ulatuses
 wing-reply-winchester = Winchester, maasihtmärkide vastu pole midagi
 wing-reply-none = Sul pole tiivameest
+
+sim-sigint-on = SIGINT-konteiner sees.
+sim-sigint-off = SIGINT-konteiner väljas.
+sim-sigint-complete = SIGINT-kogumine lõpetatud.

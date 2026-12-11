@@ -297,3 +297,11 @@ weapon-role-40 = Ar-ar, guiado por radar, longo alcance
 employment-40 = Alcance: 3-112 km, mais de frente
 loadout-wingmen = ALAS
     .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio (\) dá as ordens
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Coletar inteligência sobre um alvo rastreado no DLIR
+employment-sigint =
+    Selecione SIGINT POD; Enter liga e desliga a coleta.
+    Abra o compartimento e mantenha o alvo de reconhecimento travado no DLIR, dentro do alcance de coleta.
+    Mascaramento, memória, rastreio perdido, clima e portas fechadas pausam a coleta; o progresso é mantido por alvo.
+    Alcance e tempo necessários dependem da dificuldade; veja o progresso no MFD central.

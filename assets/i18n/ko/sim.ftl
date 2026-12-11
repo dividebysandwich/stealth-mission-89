@@ -120,3 +120,7 @@ wing-reply-no-harm = 불가, HARM 없음
 wing-reply-no-sam = 불가, 사거리 내 SAM 없음
 wing-reply-winchester = 윈체스터, 대지 무장 없음
 wing-reply-none = 윙맨이 없다
+
+sim-sigint-on = SIGINT 포드 켜짐.
+sim-sigint-off = SIGINT 포드 꺼짐.
+sim-sigint-complete = SIGINT 수집 완료.
