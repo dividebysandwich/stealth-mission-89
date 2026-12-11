@@ -412,6 +412,9 @@ fn no_glass_corner(style: PanelStyle) -> Vec3 {
         PanelStyle::F4eWso => Vec3::new(0.06, -0.12, -0.50),
         // The F-15E's back seat: over the grab bar on his glare shield, under the arch.
         PanelStyle::F15eWso => Vec3::new(0.06, -0.10, -0.62),
+        // The F-14's back seat: over the AWG-9's radar section and its hood, which stand
+        // higher and nearer than the default corner.
+        PanelStyle::F14Rio => Vec3::new(0.06, -0.085, -0.50),
         _ => NO_GLASS_CORNER,
     }
 }
