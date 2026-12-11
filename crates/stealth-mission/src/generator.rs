@@ -32,6 +32,18 @@ pub(crate) fn approx(dx: i32, dy: i32) -> i32 {
     r.min(0x7FFF)
 }
 
+/// [`approx`] in a theater of this size: a classic theater's deltas wrapped to 16 bits as they
+/// always were, a larger theater's whole (they reach past 16 bits; wrapped, a base 700 km off
+/// would seem 300 km near).
+fn approx_in(span: stealth_formats::Span, dx: i32, dy: i32) -> i32 {
+    if span.is_classic() {
+        return approx(dx, dy);
+    }
+    let (dx, dy) = (dx.abs(), dy.abs());
+    let r = if dy < dx { (dy >> 1) + dx } else { (dx >> 1) + dy };
+    r.min(0x7FFF)
+}
+
 /// Bearing of (dx, dy) as a 16-bit angle (0x4000 = 90 degrees), polynomial atan approximation.
 pub(crate) fn bearing(dx: i32, dy: i32) -> i32 {
     let (dx, dy) = (s16(dx), s16(dy));
@@ -377,7 +389,7 @@ impl<'a> Gen<'a> {
     /// Approximate map distance between objects a and b.
     fn dist(&self, a: i32, b: i32) -> i32 {
         let (a, b) = (self.o(a), self.o(b));
-        approx(a.x as i32 - b.x as i32, a.y as i32 - b.y as i32)
+        approx_in(self.w.span, a.x as i32 - b.x as i32, a.y as i32 - b.y as i32)
     }
 
     // --- tile-object search -----------------------------------------------------------------
@@ -608,11 +620,12 @@ impl<'a> Gen<'a> {
         bases: &[i32],
     ) -> Option<i32> {
         let (x0, y0) = (self.o(t0).x as i32, self.o(t0).y as i32);
+        let span = self.w.span;
         let cat = self.obj_role(t0);
         let near: Vec<HeliTile> = self
             .heli_tile_targets(bases)
             .iter()
-            .filter(|t| approx(t.mx - x0, t.my - y0) <= 2 * HELI_SPREAD)
+            .filter(|t| approx_in(span, t.mx - x0, t.my - y0) <= 2 * HELI_SPREAD)
             .copied()
             .collect();
         let near: Vec<_> =
@@ -644,6 +657,7 @@ impl<'a> Gen<'a> {
     /// once.
     fn heli_tile_targets(&mut self, bases: &[i32]) -> &[HeliTile] {
         if self.heli_tiles.is_none() {
+            let span = self.w.span;
             let mut v = Vec::new();
             let target = |r: Option<Role>| r.is_some_and(|r| r != Role::Airbase);
             for sh in (0..TABLE).filter(|&sh| target(self.role(sh))) {
@@ -652,7 +666,7 @@ impl<'a> Gen<'a> {
                     let (mx, my) = self.map_of(x, y);
                     let near = bases.iter().map(|&b| {
                         let o = self.o(b);
-                        (b, approx(mx - o.x as i32, my - o.y as i32))
+                        (b, approx_in(span, mx - o.x as i32, my - o.y as i32))
                     });
                     if let Some((base, dist)) = near.min_by_key(|n| n.1) {
                         v.push(HeliTile { shape: sh as u8, wx: x, wy: y, mx, my, base, dist });
@@ -947,7 +961,10 @@ impl<'a> Gen<'a> {
                             } else {
                                 d
                             };
-                            let r = s16(self.r.r(0x500) + by);
+                            // (A classic theater's wraps a far base's draw to a near one, as it
+                            // always did; a larger theater has many that far.)
+                            let draw = self.r.r(0x500);
+                            let r = self.p16(draw + by);
                             let thr = s16(best + if f & 0x200 != 0 { 0xC80 } else { 0 });
                             if thr > r {
                                 t[slot].base = i;
@@ -1181,7 +1198,7 @@ impl<'a> Gen<'a> {
                     if o.flags & F::NEUTRAL != 0 {
                         continue;
                     }
-                    let d = approx(mid.0 - o.x as i32, mid.1 - o.y as i32);
+                    let d = approx_in(self.w.span, mid.0 - o.x as i32, mid.1 - o.y as i32);
                     rng = s16(rng + 16);
                     if d <= rng {
                         break r;
