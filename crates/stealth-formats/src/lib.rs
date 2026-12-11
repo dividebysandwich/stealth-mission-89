@@ -24,7 +24,7 @@ pub const THEATERS: [&str; 9] = [
 /// its theater file's grid has it. Classic unless listed.
 pub fn theater_span(id: &str) -> Span {
     match id.to_ascii_lowercase().as_str() {
-        "ukraine" => Span(2),
+        "ukraine" | "gulf_of_finland" | "suwalki" => Span(2),
         _ => Span::CLASSIC,
     }
 }
