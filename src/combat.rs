@@ -356,7 +356,7 @@ fn start_combat(
     // Remake theaters have no tiles in the exported classic data: take them from the theater file.
     let data = if data.theaters.get(m.settings.theater).is_none() {
         let mut d = (*data).clone();
-        let theater = crate::world::Theater::load(&m.theater_code.to_ascii_lowercase());
+        let theater = crate::world::Theater::read(&m.theater_code.to_ascii_lowercase());
         let tiles = theater.sim_tiles();
         d.theaters.resize(m.settings.theater, tiles.clone());
         d.theaters.push(tiles);

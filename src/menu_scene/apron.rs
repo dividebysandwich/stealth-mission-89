@@ -170,7 +170,7 @@ pub(super) const TOD_SEED: u8 = 3;
 fn tower() -> (f64, f64) {
     static TOWER: std::sync::OnceLock<(f64, f64)> = std::sync::OnceLock::new();
     *TOWER.get_or_init(|| {
-        let t = crate::world::Theater::load(THEATER);
+        let t = crate::world::Theater::read(THEATER);
         let w = &t.world;
         w.objects
             .iter()

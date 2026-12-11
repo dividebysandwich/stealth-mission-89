@@ -177,17 +177,20 @@ impl Planner {
     /// closer up, the part in view drawn at the screen's resolution over it: every zoomable map
     /// (the planner's, the debrief's, the campaign's war and air defence maps).
     pub fn draw_map(&mut self, painter: &egui::Painter, view: &MapView, id: &str) {
-        map_draw::picture(painter, view, self.map_texture(id));
-        if self.map_texture(id).is_some()
-            && let Some((tex, region)) = self.detail(painter.ctx(), view)
-        {
-            let screen = egui::Rect::from_min_max(
-                view.to_screen(region.min.x, region.min.y),
-                view.to_screen(region.max.x, region.max.y),
-            );
-            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-            painter.image(tex, screen, uv, egui::Color32::WHITE);
-        }
+        // (The picture's theater's size, whatever theater a menu scene behind it shows.)
+        crate::world::with_span(stealth_formats::theater_span(id), || {
+            map_draw::picture(painter, view, self.map_texture(id));
+            if self.map_texture(id).is_some()
+                && let Some((tex, region)) = self.detail(painter.ctx(), view)
+            {
+                let screen = egui::Rect::from_min_max(
+                    view.to_screen(region.min.x, region.min.y),
+                    view.to_screen(region.max.x, region.max.y),
+                );
+                let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+                painter.image(tex, screen, uv, egui::Color32::WHITE);
+            }
+        })
     }
 
     /// The part of the map in `view` drawn at the screen's resolution, to draw over the map
@@ -252,9 +255,10 @@ impl Planner {
             let (w, h) = (side_px(region.width()), side_px(region.height()));
             let region = egui::Rect::from_min_size(region.min, egui::vec2(w, h) * scale);
             let (w, h) = (w as usize, h as usize);
+            let span = crate::world::span();
             let task = AsyncComputeTaskPool::get().spawn(async move {
                 let start = bevy::platform::time::Instant::now();
-                let image = source.render(region, w, h);
+                let image = crate::world::with_span(span, || source.render(region, w, h));
                 debug!("planner: map detail {w}x{h} in {:.2?}", start.elapsed());
                 image
             });
@@ -334,51 +338,57 @@ pub fn prepare_map(
     let Some(code) = code else { return };
     let id = code.to_ascii_lowercase();
     let Ok(context) = egui_context.single() else { return };
-    if planner.texture.as_ref().is_some_and(|(t, _, c)| *t == id && *c == context) {
-        return;
-    }
-    if planner.sim.is_none() {
-        planner.sim = stealth_host::theater::sim_tables().map_err(|e| warn!("planner: {e:#}")).ok();
-    }
-    if let Some((_, image)) = planner.image.as_ref().filter(|(t, _)| *t == id) {
-        let image = image.clone();
+    // The picture is made at its own theater's size: the menu's scene behind the planner may
+    // show another theater.
+    crate::world::with_span(stealth_formats::theater_span(&id), || {
+        if planner.texture.as_ref().is_some_and(|(t, _, c)| *t == id && *c == context) {
+            return;
+        }
+        if planner.sim.is_none() {
+            planner.sim =
+                stealth_host::theater::sim_tables().map_err(|e| warn!("planner: {e:#}")).ok();
+        }
+        if let Some((_, image)) = planner.image.as_ref().filter(|(t, _)| *t == id) {
+            let image = image.clone();
+            let Ok(ctx) = contexts.ctx_mut() else { return };
+            let tex =
+                ctx.load_texture(format!("planner_{id}"), image, egui::TextureOptions::LINEAR);
+            planner.texture = Some((id, tex, context));
+            return;
+        }
+        // Once the scenery layout being made (in a flight on this theater, the flight's) is there:
+        // laying it out again takes seconds.
+        let in_flight = *app_state.get() == crate::settings::AppState::Flight
+            && flight_theater.is_some_and(|t| t.id == id);
+        if layouts.making(&id) || (in_flight && built.is_none()) {
+            return;
+        }
+        if planner.theater.as_ref().is_none_or(|t| t.id != id) {
+            planner.theater = Some(Theater::read(&id));
+            planner.gltf = Some(library.load(&server, &id));
+        }
+        if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &id) {
+            return;
+        }
+        let files = &library.files;
+        let Some(models) =
+            map_models(&id, files, &assets.gltfs, &assets.nodes, &assets.meshes, &assets.mesh_data)
+        else {
+            return;
+        };
+        let Some(theater) = planner.theater.take() else { return };
+        let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
+        let image = Arc::new(source.render(theater_rect(), map_px(), map_px()));
         let Ok(ctx) = contexts.ctx_mut() else { return };
-        let tex = ctx.load_texture(format!("planner_{id}"), image, egui::TextureOptions::LINEAR);
-        planner.texture = Some((id, tex, context));
-        return;
-    }
-    // Once the scenery layout being made (in a flight on this theater, the flight's) is there:
-    // laying it out again takes seconds.
-    let in_flight = *app_state.get() == crate::settings::AppState::Flight
-        && flight_theater.is_some_and(|t| t.id == id);
-    if layouts.making(&id) || (in_flight && built.is_none()) {
-        return;
-    }
-    if planner.theater.as_ref().is_none_or(|t| t.id != id) {
-        planner.theater = Some(Theater::load(&id));
-        planner.gltf = Some(library.load(&server, &id));
-    }
-    if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &id) {
-        return;
-    }
-    let files = &library.files;
-    let Some(models) =
-        map_models(&id, files, &assets.gltfs, &assets.nodes, &assets.meshes, &assets.mesh_data)
-    else {
-        return;
-    };
-    let Some(theater) = planner.theater.take() else { return };
-    let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
-    let image = Arc::new(source.render(theater_rect(), map_px(), map_px()));
-    let Ok(ctx) = contexts.ctx_mut() else { return };
-    let tex =
-        ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
-    planner.texture = Some((id.clone(), tex, context));
-    planner.image = Some((id, image));
-    // The previous theater's part drawn closer up goes with its source.
-    planner.source = Some(Arc::new(source));
-    planner.detail = None;
-    planner.drawing = None;
+        let tex =
+            ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
+        planner.texture = Some((id.clone(), tex, context));
+        planner.image = Some((id, image));
+        // The previous theater's part drawn closer up goes with its source.
+        planner.source = Some(Arc::new(source));
+        planner.detail = None;
+        planner.drawing = None;
+    })
 }
 
 /// `--export-maps`: the theaters still to write, the one loading, and where to.
@@ -413,7 +423,7 @@ pub fn export_maps(
             exit.write(AppExit::Success);
             return;
         };
-        export.loading = Some((Theater::load(id), library.load(&server, id)));
+        export.loading = Some((Theater::read(id), library.load(&server, id)));
     }
     let Some((theater, _)) = export.loading.as_ref() else { return };
     if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &theater.id) {
@@ -432,25 +442,33 @@ pub fn export_maps(
         return;
     };
     let path = export.dir.join(format!("{}.png", theater.id));
-    let source = MapSource::new(
-        theater,
-        models,
-        &assets,
-        &library.files,
-        &mut crate::scenery::LayoutCache::default(),
-    );
-    let image = source.render(theater_rect(), map_px(), map_px());
-    let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
-    let saved = image::RgbaImage::from_raw(map_px() as u32, map_px() as u32, rgba)
-        .map(|i| {
-            image::imageops::resize(&i, EXPORT_PX, EXPORT_PX, image::imageops::FilterType::Triangle)
-        })
-        .ok_or_else(|| "bad picture".to_string())
-        .and_then(|i| i.save(&path).map_err(|e| e.to_string()));
-    match saved {
-        Ok(()) => info!("map picture {}", path.display()),
-        Err(e) => error!("map picture {}: {e}", path.display()),
-    }
+    let span = theater.grid.span;
+    crate::world::with_span(span, || {
+        let source = MapSource::new(
+            theater,
+            models,
+            &assets,
+            &library.files,
+            &mut crate::scenery::LayoutCache::default(),
+        );
+        let image = source.render(theater_rect(), map_px(), map_px());
+        let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+        let saved = image::RgbaImage::from_raw(map_px() as u32, map_px() as u32, rgba)
+            .map(|i| {
+                image::imageops::resize(
+                    &i,
+                    EXPORT_PX,
+                    EXPORT_PX,
+                    image::imageops::FilterType::Triangle,
+                )
+            })
+            .ok_or_else(|| "bad picture".to_string())
+            .and_then(|i| i.save(&path).map_err(|e| e.to_string()));
+        match saved {
+            Ok(()) => info!("map picture {}", path.display()),
+            Err(e) => error!("map picture {}: {e}", path.display()),
+        }
+    });
     export.next += 1;
 }
 
@@ -1014,13 +1032,17 @@ pub fn planner_ui(
     let mut open = true;
     let window = screen_window(ctx, "Mission planner", PLANNER_SIZE);
     let note = crate::mission::clean_text(&m.briefing.title).to_ascii_uppercase();
+    let span = stealth_formats::theater_span(&m.theater_code);
     crate::menu::Panel::new(t!("planner-title")).note(note).window(window, ctx, |ui| {
         let size = ui.available_size();
-        route_panel(ui, planner, m, route, &|_| true, None, None, size, true, |ui| {
-            ui.add_space(12.0);
-            if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {
-                open = false;
-            }
+        // (The mission's theater's size, whatever the menu's scene behind shows.)
+        crate::world::with_span(span, || {
+            route_panel(ui, planner, m, route, &|_| true, None, None, size, true, |ui| {
+                ui.add_space(12.0);
+                if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {
+                    open = false;
+                }
+            });
         });
     });
     if !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {

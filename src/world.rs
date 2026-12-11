@@ -464,9 +464,17 @@ pub fn theater_m() -> f64 {
 }
 
 impl Theater {
+    /// The theater flown or shown in 3D from now on: [`span`] is its size.
     pub fn load(id: &str) -> Theater {
-        let mut t: Theater = crate::asset_path::load_ron(&format!("theaters/{id}.ron"));
+        let t = Theater::read(id);
         SPAN.store(t.grid.span.0.max(1), std::sync::atomic::Ordering::Relaxed);
+        t
+    }
+
+    /// A theater read beside the one flown or shown (a map picture, a layout made ahead):
+    /// [`span`] stays the other's, work on this one goes in [`with_span`].
+    pub fn read(id: &str) -> Theater {
+        let mut t: Theater = crate::asset_path::load_ron(&format!("theaters/{id}.ron"));
         t.hills = stealth_host::theater::hills(id);
         t.decks = crate::sea::Deck::find(&t);
         t

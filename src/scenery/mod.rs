@@ -776,14 +776,17 @@ fn request(
         return;
     }
     if theater.as_ref().is_none_or(|(k, _)| *k != key) {
-        *theater = Some((key.clone(), Theater::load(id)));
+        *theater = Some((key.clone(), Theater::read(id)));
     }
     let loaded = assets.gltfs.get(&library.load(server, "special_targets")).is_some()
         && library.load_with_refs(server, &assets.gltfs, &assets.nodes, id);
     let Some((_, t)) = theater.as_ref().filter(|_| loaded) else { return };
     let day = crate::palette::load_theater_palettes(id).day;
-    let handles = ShapeHandles::for_map(t, assets, &library.files);
-    let source = LayoutSource::gather(t, &handles, assets, &library.files, &day);
+    // (Its own size, not the shown theater's: a menu scene of another one is behind.)
+    let source = crate::world::with_span(t.grid.span, || {
+        let handles = ShapeHandles::for_map(t, assets, &library.files);
+        LayoutSource::gather(t, &handles, assets, &library.files, &day)
+    });
     cache.making.push((key, make_layout(source)));
     *theater = None;
 }
