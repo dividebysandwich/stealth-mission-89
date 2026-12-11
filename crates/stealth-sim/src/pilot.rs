@@ -306,6 +306,9 @@ pub struct Pilot {
     /// The A-6 crew's panel as last moved (`CrewCmd::Panel`).
     #[serde(skip)]
     pub(crate) crew_panel: Option<crate::crew::SharedPanel>,
+    /// The crew's steerpoints as last changed (`CrewCmd::Steer`).
+    #[serde(skip)]
+    pub(crate) crew_steer: Option<crate::crew::SharedSteer>,
     #[serde(skip)]
     pub(crate) crew_launch: Option<u8>,
     #[serde(skip)]

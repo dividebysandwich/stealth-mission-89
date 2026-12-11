@@ -72,6 +72,22 @@ pub struct SharedPod {
     pub track: Option<u16>,
 }
 
+/// Most steerpoints a crew shares (the campaign's route points).
+pub const STEER_POINTS: usize = 16;
+
+/// The crew's steerpoints, one route for both seats: as the crew member who last changed it
+/// (moved, added or removed a point, or picked the steerpoint flown to) has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SharedSteer {
+    /// The player who changed it (the server sets it to the sender).
+    pub by: u8,
+    /// The steerpoint flown to.
+    pub current: u8,
+    /// The points (world units east, north), `len` of them.
+    pub len: u8,
+    pub points: [(i32, i32); STEER_POINTS],
+}
+
 /// The A-6 crew's panel, one for both seats: the switches and buttons as the crew member who
 /// last moved one has them (packed by the client, `intruder::crew`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -103,6 +119,8 @@ pub enum CrewCmd {
     Panel(SharedPanel),
     /// The gunner releases the aircraft's flares or chaff (the owner's dispensers).
     Dispense { flare: bool, chaff: bool },
+    /// The owner or his crew member changed the crew's steerpoints.
+    Steer(SharedSteer),
 }
 
 /// What a crew member's client is told of the aircraft he is in (with his own state): the
@@ -137,6 +155,9 @@ pub struct CrewView {
     /// The A-6 crew's panel as the one who last moved a control has it.
     #[serde(default)]
     pub shared_panel: Option<SharedPanel>,
+    /// The crew's steerpoints as the one who last changed them has them.
+    #[serde(default)]
+    pub shared_steer: Option<SharedSteer>,
     /// The aircraft's flares, chaff and decoys left (`Sim::stores`), for its crew's panel.
     #[serde(default)]
     pub countermeasures: (i16, i16, i16),
@@ -308,6 +329,7 @@ impl Sim {
                 self.with_pilot(owner, |sim| {
                     sim.pl.crew_pod = None;
                     sim.pl.crew_panel = None;
+                    sim.pl.crew_steer = None;
                 });
                 Ok(())
             }
@@ -382,6 +404,19 @@ impl Sim {
                 if let Some(owner) = owner {
                     self.with_pilot(owner, |sim| {
                         sim.pl.crew_pod = Some(SharedPod { by: player, ..pod })
+                    });
+                }
+                Ok(())
+            }
+            CrewCmd::Steer(steer) => {
+                let owner = self
+                    .crews()
+                    .iter()
+                    .find(|c| c.gunner.is_some() && (c.owner == player || c.gunner == Some(player)))
+                    .map(|c| c.owner);
+                if let Some(owner) = owner {
+                    self.with_pilot(owner, |sim| {
+                        sim.pl.crew_steer = Some(SharedSteer { by: player, ..steer })
                     });
                 }
                 Ok(())
@@ -544,6 +579,7 @@ impl Sim {
             stick: owner.last_input.stick,
             shared_pod: owner.crew_pod.filter(|_| c.gunner.is_some()),
             shared_panel: owner.crew_panel.filter(|_| c.gunner.is_some()),
+            shared_steer: owner.crew_steer.filter(|_| c.gunner.is_some()),
             countermeasures: {
                 let n = |i: usize| owner.stores[i].clamp(0, i16::MAX as i32) as i16;
                 (n(1), n(2), n(3))
@@ -610,6 +646,7 @@ impl Sim {
         p.crew_cmd = Commands::default();
         p.crew_pod = None;
         p.crew_panel = None;
+        p.crew_steer = None;
         let start = p.last_input.clone();
         self.pl = p;
         self.pl.rounds.resize(nb, Bullet::default());

@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use stealth_mission::{GameData, MissionKind, MissionSettings, Seed};
 use stealth_sim::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP};
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPanel, SharedPod};
+use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPanel, SharedPod, SharedSteer};
 use stealth_sim::*;
 
 struct Data {
@@ -356,6 +356,27 @@ fn the_crew_shares_the_pod_moved_last() {
     sim.crew_command(1, CrewCmd::Leave).unwrap();
     sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
     assert_eq!(sim.crew_view(0).unwrap().shared_pod, None);
+}
+
+/// The crew's steerpoints are one route: whoever changed them last has them, the other's
+/// client is told (a stranger's change is ignored), and a new crew starts with none shared.
+#[test]
+fn the_crew_shares_the_steerpoints_changed_last() {
+    let (mut sim, _) = apache();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_steer, None);
+    let mut steer = SharedSteer { by: 9, current: 1, len: 3, ..Default::default() };
+    steer.points[..3].copy_from_slice(&[(1000, 2000), (3000, 4000), (5000, 6000)]);
+    sim.crew_command(0, CrewCmd::Steer(steer)).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_steer, Some(SharedSteer { by: 0, ..steer }));
+    sim.crew_command(1, CrewCmd::Steer(SharedSteer { current: 2, ..steer })).unwrap();
+    let seen = sim.crew_view(0).unwrap().shared_steer.expect("the gunner's route");
+    assert_eq!((seen.by, seen.current), (1, 2));
+    sim.crew_command(2, CrewCmd::Steer(steer)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_steer.map(|s| s.by), Some(1));
+    sim.crew_command(1, CrewCmd::Leave).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_steer, None);
 }
 
 /// The gunner's Hellfire goes from the station he selected (the pilot's Stingers stay

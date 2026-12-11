@@ -21,7 +21,7 @@
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPod};
+use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPod, SharedSteer};
 
 use crate::avionics::{Format, LockRequest, PodDesignate, PodTrack, TgpMode};
 use crate::camera::{View, ViewState};
@@ -56,6 +56,7 @@ impl Plugin for GunnerPlugin {
                         .after(crate::combat::CombatSystems)
                         .before(crate::avionics::update_pod),
                     share_pod.after(crate::avionics::update_pod),
+                    share_steer.after(crate::combat::CombatSystems),
                     (send_aim, panel, draw_screen, draw_info)
                         .chain()
                         .after(crate::trackcam::update_camera),
@@ -855,6 +856,66 @@ fn follow_pod(
     let at = pod.at.map(|(e, n)| crate::world::wu_to_bevy(e as f64, n as f64, 0.0));
     let track = pod.track.map(|k| k as usize);
     crate::avionics::follow_pod(&mut mfd.av.tgp, origin, dir, at, track, &ground);
+}
+
+/// The steerpoints as shared with the crew.
+fn steer_of(wps: &crate::hud::Waypoints) -> SharedSteer {
+    use stealth_sim::crew::STEER_POINTS;
+    let mut s = SharedSteer::default();
+    for (k, p) in wps.points.iter().take(STEER_POINTS).enumerate() {
+        s.points[k] = (p.east.round() as i32, p.north.round() as i32);
+    }
+    s.len = wps.points.len().min(STEER_POINTS) as u8;
+    s.current = wps.current.min(u8::MAX as usize) as u8;
+    s
+}
+
+/// One route for the whole crew: a change in either seat (a point moved, added or removed, or
+/// another steerpoint picked, by hand or as the aircraft passes one) goes to the server, and the
+/// other seat's steerpoints follow it; the one who changed them last wins.
+fn share_steer(
+    combat: Option<Res<Combat>>,
+    mut wps: ResMut<crate::hud::Waypoints>,
+    mut campaign: Option<ResMut<crate::campaign::ActiveCampaign>>,
+    mut last: Local<Option<SharedSteer>>,
+) {
+    let crew = combat.as_deref().and_then(|c| {
+        let me = c.sim.active_pilot();
+        let v = c.sim.crew_view(me)?;
+        let other = if v.owner == me { v.gunner } else { Some(v.owner) };
+        other.filter(|&o| o != me).map(|_| (me, v.owner == me, v.shared_steer))
+    });
+    let (Some((me, owner, shared)), Some(c)) = (crew, campaign.as_deref_mut()) else {
+        *last = None;
+        return;
+    };
+    let same = |a: &SharedSteer, b: &SharedSteer| SharedSteer { by: 0, ..*a } == SharedSteer { by: 0, ..*b };
+    // The other's change, not seen yet: mine follow it.
+    if let Some(theirs) = shared.filter(|s| s.by != me && last.is_none_or(|l| !same(&l, s))) {
+        let points: Vec<crate::hud::Waypoint> = theirs.points[..theirs.len as usize]
+            .iter()
+            .map(|&(e, n)| crate::hud::Waypoint { east: e as f64, north: n as f64 })
+            .collect();
+        if !points.is_empty() {
+            if wps.points.len() != points.len() {
+                wps.passed.resize(points.len(), false);
+            }
+            wps.points = points;
+            wps.current = (theirs.current as usize).min(wps.points.len() - 1);
+        }
+        *last = Some(theirs);
+        return;
+    }
+    let mine = SharedSteer { by: me, ..steer_of(&wps) };
+    // A crew member just aboard takes the owner's route first.
+    if mine.len == 0 || (!owner && shared.is_none()) {
+        return;
+    }
+    // Mine changed (or nothing was shared yet): to the server.
+    if last.is_none_or(|l| !same(&l, &mine)) {
+        c.actions.push(crate::campaign::Action::Crew(CrewCmd::Steer(mine)));
+        *last = Some(mine);
+    }
 }
 
 /// I moved the pod (or it is mine still, as I moved it last): it goes to the server for the
