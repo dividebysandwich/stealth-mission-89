@@ -294,3 +294,11 @@ employment-39 =
     Håll radarns enmålsföljning tills den träffar
 loadout-wingmen = ROTEKAMRATER
     .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Samla underrättelser om ett mål som följs i DLIR
+employment-sigint =
+    Välj SIGINT POD; Enter slår på och av insamlingen.
+    Öppna bombutrymmet och håll spaningsmålet låst i DLIR inom insamlingsavstånd.
+    Maskering, minne, förlorad följning, väder och stängda luckor pausar insamlingen; framstegen sparas per mål.
+    Avstånd och tid som krävs beror på svårighetsgraden; framstegen visas på mitt-MFD:n.

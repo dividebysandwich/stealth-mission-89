@@ -294,3 +294,11 @@ employment-39 =
     Păstrați urmărirea radar a unei singure ținte până la impact
 loadout-wingmen = COECHIPIERI
     .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Colectează informații despre o țintă urmărită în DLIR
+employment-sigint =
+    Selectați SIGINT POD; Enter pornește și oprește colectarea.
+    Deschideți compartimentul și țineți ținta de recunoaștere blocată în DLIR, în raza de colectare.
+    Mascarea, memoria, urmărirea pierdută, vremea și ușile închise opresc colectarea; progresul se păstrează pentru fiecare țintă.
+    Raza și timpul necesare depind de dificultate; progresul apare pe MFD-ul din mijloc.

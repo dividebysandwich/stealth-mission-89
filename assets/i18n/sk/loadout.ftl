@@ -294,3 +294,11 @@ employment-39 =
     Držte radarové sledovanie jedného cieľa až do zásahu
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zber spravodajských údajov o cieli sledovanom v DLIR
+employment-sigint =
+    Zvoľte SIGINT POD; Enter zapína a vypína zber.
+    Otvorte pumovnicu a držte prieskumný cieľ zachytený v DLIR, v dosahu zberu.
+    Maskovanie, pamäť, strata sledovania, počasie a zatvorené dvierka zber prerušia; postup sa pre každý cieľ zachová.
+    Potrebný dosah a čas závisia od obťažnosti; postup ukazuje stredný MFD.

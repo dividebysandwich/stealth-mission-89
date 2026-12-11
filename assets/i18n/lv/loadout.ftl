@@ -294,3 +294,11 @@ employment-39 =
     Turiet radara viena mērķa sekošanu līdz trāpījumam
 loadout-wingmen = PĀRINIEKI
     .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Vākt izlūkdatus par mērķi, ko seko DLIR
+employment-sigint =
+    Izvēlieties SIGINT POD; Enter ieslēdz un izslēdz vākšanu.
+    Atveriet nodalījumu un turiet izlūkošanas mērķi fiksētu DLIR, vākšanas attālumā.
+    Maskēšana, atmiņa, zaudēta sekošana, laikapstākļi un aizvērtas durvis aptur vākšanu; progress tiek saglabāts katram mērķim.
+    Vajadzīgais attālums un laiks atkarīgs no grūtības; progresu rāda vidējais MFD.

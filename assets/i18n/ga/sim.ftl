@@ -122,3 +122,7 @@ wing-reply-no-harm = Ní féidir, níl HARM fágtha
 wing-reply-no-sam = Ní féidir, níl SAM ar bith i raon
 wing-reply-winchester = Winchester, faic fágtha don talamh
 wing-reply-none = Níl sciathánaí leat
+
+sim-sigint-on = Pod SIGINT air.
+sim-sigint-off = Pod SIGINT as.
+sim-sigint-complete = Bailiú SIGINT críochnaithe.

@@ -122,3 +122,7 @@ wing-reply-no-harm = Αρνητικό, δεν έμειναν HARM
 wing-reply-no-sam = Αρνητικό, κανένα SAM σε εμβέλεια
 wing-reply-winchester = Winchester, τίποτα πια για στόχους εδάφους
 wing-reply-none = Δεν έχεις σμηνία μαζί σου
+
+sim-sigint-on = Ο σάκος SIGINT ενεργός.
+sim-sigint-off = Ο σάκος SIGINT ανενεργός.
+sim-sigint-complete = Η συλλογή SIGINT ολοκληρώθηκε.

@@ -294,3 +294,11 @@ employment-39 =
     Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
 loadout-wingmen = SKRZYDŁOWI
     .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zbieranie danych wywiadowczych o celu śledzonym w DLIR
+employment-sigint =
+    Wybierz SIGINT POD; Enter włącza i wyłącza zbieranie.
+    Otwórz komorę i trzymaj cel rozpoznania namierzony w DLIR, w zasięgu zbierania.
+    Maskowanie, pamięć, utrata śledzenia, pogoda i zamknięte drzwi wstrzymują zbieranie; postęp jest zachowany dla każdego celu.
+    Wymagany zasięg i czas zależą od poziomu trudności; postęp pokazuje środkowy MFD.

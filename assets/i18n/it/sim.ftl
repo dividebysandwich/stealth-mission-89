@@ -121,3 +121,7 @@ wing-reply-no-harm = Negativo, niente più HARM
 wing-reply-no-sam = Negativo, nessun SAM a portata
 wing-reply-winchester = Winchester, niente più contro terra
 wing-reply-none = Nessun gregario con te
+
+sim-sigint-on = Pod SIGINT acceso.
+sim-sigint-off = Pod SIGINT spento.
+sim-sigint-complete = Raccolta SIGINT completata.

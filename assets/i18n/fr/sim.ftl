@@ -120,3 +120,7 @@ wing-reply-no-harm = Négatif, plus de HARM
 wing-reply-no-sam = Négatif, pas de SAM à portée
 wing-reply-winchester = Winchester, plus rien contre le sol
 wing-reply-none = Pas d'ailier avec vous
+
+sim-sigint-on = Nacelle SIGINT en marche.
+sim-sigint-off = Nacelle SIGINT arrêtée.
+sim-sigint-complete = Collecte SIGINT terminée.

@@ -294,3 +294,11 @@ employment-39 =
     Houd de enkeldoelvolging van de radar vast tot de inslag
 loadout-wingmen = WINGMEN
     .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Inlichtingen verzamelen over een doel gevolgd in de DLIR
+employment-sigint =
+    Kies SIGINT POD; Enter zet het verzamelen aan en uit.
+    Open het bommenruim en houd het verkenningsdoel vergrendeld in de DLIR, binnen verzamelbereik.
+    Maskering, geheugen, verloren volgen, weer en gesloten luiken pauzeren het verzamelen; de voortgang blijft per doel bewaard.
+    Benodigd bereik en tijd hangen af van de moeilijkheid; de voortgang staat op de middelste MFD.

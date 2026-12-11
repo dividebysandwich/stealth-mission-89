@@ -120,3 +120,7 @@ wing-reply-no-harm = 无法执行,HARM已用完
 wing-reply-no-sam = 无法执行,射程内没有防空导弹
 wing-reply-winchester = 弹药耗尽,无对地武器
 wing-reply-none = 你没有僚机
+
+sim-sigint-on = SIGINT 吊舱开启。
+sim-sigint-off = SIGINT 吊舱关闭。
+sim-sigint-complete = SIGINT 收集完成。

@@ -294,3 +294,11 @@ employment-39 =
     Die Einzelzielverfolgung des Radars bis zum Treffer halten
 loadout-wingmen = ROTTENFLIEGER
     .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Aufklärungsdaten über ein im DLIR verfolgtes Ziel sammeln
+employment-sigint =
+    SIGINT POD wählen; Enter schaltet die Erfassung ein und aus.
+    Schacht öffnen und das Aufklärungsziel im DLIR aufgeschaltet halten, in Erfassungsreichweite.
+    Maskierung, Speicher, verlorene Verfolgung, Wetter und geschlossene Klappen unterbrechen die Erfassung; der Fortschritt bleibt je Ziel erhalten.
+    Nötige Reichweite und Erfassungszeit hängen vom Schwierigkeitsgrad ab; den Fortschritt zeigt das mittlere MFD.

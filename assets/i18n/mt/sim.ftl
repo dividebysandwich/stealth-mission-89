@@ -122,3 +122,7 @@ wing-reply-no-harm = Ma nistax, m'hemmx aktar HARM
 wing-reply-no-sam = Ma nistax, l-ebda SAM fil-firxa
 wing-reply-winchester = Winchester, xejn għall-art
 wing-reply-none = M'għandekx wingman miegħek
+
+sim-sigint-on = Pod SIGINT mixgħul.
+sim-sigint-off = Pod SIGINT mitfi.
+sim-sigint-complete = Ġbir SIGINT lest.

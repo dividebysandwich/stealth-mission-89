@@ -122,3 +122,7 @@ wing-reply-no-harm = Ne morem, ni več HARM
 wing-reply-no-sam = Ne morem, noben SAM ni v dosegu
 wing-reply-winchester = Winchester, proti zemeljskim ciljem nič več
 wing-reply-none = Nimaš krilnega pilota
+
+sim-sigint-on = SIGINT zabojnik vklopljen.
+sim-sigint-off = SIGINT zabojnik izklopljen.
+sim-sigint-complete = Zbiranje SIGINT končano.

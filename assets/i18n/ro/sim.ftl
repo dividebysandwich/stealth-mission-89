@@ -122,3 +122,7 @@ wing-reply-no-harm = Negativ, nu mai am HARM
 wing-reply-no-sam = Negativ, niciun SAM în rază
 wing-reply-winchester = Winchester, nimic rămas contra solului
 wing-reply-none = Nu ai coechipier
+
+sim-sigint-on = Containerul SIGINT pornit.
+sim-sigint-off = Containerul SIGINT oprit.
+sim-sigint-complete = Colectarea SIGINT încheiată.

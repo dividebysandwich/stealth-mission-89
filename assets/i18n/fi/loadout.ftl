@@ -294,3 +294,11 @@ employment-39 =
     Pidä tutkan yksittäismaalin seuranta osumaan asti
 loadout-wingmen = SIIPIMIEHET
     .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Kerää tiedustelutietoa DLIR:llä seuratusta maalista
+employment-sigint =
+    Valitse SIGINT POD; Enter kytkee keräyksen päälle ja pois.
+    Avaa pommikuilu ja pidä tiedustelumaali lukittuna DLIR:ssä keräysetäisyydellä.
+    Peittyminen, muisti, menetetty seuranta, sää ja suljetut luukut keskeyttävät keräyksen; edistyminen säilyy maalikohtaisesti.
+    Vaadittu etäisyys ja aika riippuvat vaikeustasosta; edistyminen näkyy keskimmäisessä MFD:ssä.

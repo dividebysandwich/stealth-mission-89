@@ -294,3 +294,11 @@ employment-39 =
     Hold radarens enkeltmålsfølgning, til den rammer
 loadout-wingmen = WINGMEN
     .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Indsaml efterretninger om et mål fulgt i DLIR
+employment-sigint =
+    Vælg SIGINT POD; Enter slår indsamlingen til og fra.
+    Åbn bomberummet og hold rekognosceringsmålet låst i DLIR inden for indsamlingsafstand.
+    Maskering, hukommelse, tabt sporing, vejr og lukkede luger afbryder indsamlingen; fremskridtet gemmes for hvert mål.
+    Krævet afstand og tid afhænger af sværhedsgraden; se fremskridtet på den midterste MFD.

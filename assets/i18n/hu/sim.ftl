@@ -122,3 +122,7 @@ wing-reply-no-harm = Nem megy, nincs több HARM
 wing-reply-no-sam = Nem megy, nincs SAM hatótávon belül
 wing-reply-winchester = Winchester, földi célok ellen nincs több
 wing-reply-none = Nincs veled kísérő
+
+sim-sigint-on = SIGINT konténer be.
+sim-sigint-off = SIGINT konténer ki.
+sim-sigint-complete = SIGINT gyűjtés kész.

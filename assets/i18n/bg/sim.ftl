@@ -122,3 +122,7 @@ wing-reply-no-harm = Отрицателно, няма HARM
 wing-reply-no-sam = Отрицателно, няма ЗРК в обхват
 wing-reply-winchester = Winchester, нищо срещу наземни цели
 wing-reply-none = Нямаш водомий
+
+sim-sigint-on = SIGINT контейнерът е включен.
+sim-sigint-off = SIGINT контейнерът е изключен.
+sim-sigint-complete = Събирането на SIGINT е завършено.

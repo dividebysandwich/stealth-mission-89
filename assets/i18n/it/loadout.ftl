@@ -294,3 +294,11 @@ employment-39 =
     Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
 loadout-wingmen = GREGARI
     .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Raccogliere informazioni su un bersaglio seguito con il DLIR
+employment-sigint =
+    Seleziona SIGINT POD; Invio attiva o disattiva la raccolta.
+    Apri la stiva e tieni il bersaglio da ricognizione agganciato nel DLIR, entro la portata di raccolta.
+    Mascheramento, memoria, inseguimento perso, meteo e portelli chiusi sospendono la raccolta; il progresso resta per ogni bersaglio.
+    Portata e tempo richiesti dipendono dalla difficoltà; il progresso è sull'MFD centrale.

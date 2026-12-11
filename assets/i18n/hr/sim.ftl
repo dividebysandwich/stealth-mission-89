@@ -122,3 +122,7 @@ wing-reply-no-harm = Ne mogu, nema više HARM-a
 wing-reply-no-sam = Ne mogu, nijedan SAM u dometu
 wing-reply-winchester = Winchester, ništa više protiv zemaljskih ciljeva
 wing-reply-none = Nemaš pratitelja
+
+sim-sigint-on = SIGINT kontejner uključen.
+sim-sigint-off = SIGINT kontejner isključen.
+sim-sigint-complete = SIGINT prikupljanje dovršeno.

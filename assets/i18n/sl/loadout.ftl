@@ -294,3 +294,11 @@ employment-39 =
     Držite radarsko sledenje enemu cilju do zadetka
 loadout-wingmen = KRILNI PILOTI
     .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zbiranje obveščevalnih podatkov o cilju, sledenem z DLIR
+employment-sigint =
+    Izberite SIGINT POD; Enter vklopi in izklopi zbiranje.
+    Odprite prostor in držite izvidniški cilj zaklenjen v DLIR, v dosegu zbiranja.
+    Zakritje, pomnilnik, izgubljeno sledenje, vreme in zaprta vrata prekinejo zbiranje; napredek se ohrani za vsak cilj.
+    Potrebni doseg in čas sta odvisna od težavnosti; napredek kaže srednji MFD.
