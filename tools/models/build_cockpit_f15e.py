@@ -1046,15 +1046,15 @@ mesh_object("orange", cylinder_mesh("orange", 0.010, 0.030, "orange", n=KNOB), p
 for v in (-60.0, -45.0):
     pass
 # The emergency brake / steering handle under the MPCD; circuit breakers down the pedestal.
-u, v = 0.0, 272.0
+u, v = 0.0, 288.0
 plane_box("orange", "orange", (u - 26.0, v - 10.0, 52.0, 8.0), PLATE, PLATE + 0.002)
 bar(point(u - 18.0, v, PLATE + 0.012), point(u + 18.0, v, PLATE + 0.012), (0.010, 0.010), "orange")
 for side in (-1, 1):
     bar(point(side * 18.0, v, PLATE), point(side * 18.0, v, PLATE + 0.012), (0.006, 0.006), "metal")
 for k in range(6):
     for side in (-1, 1):
-        mesh_object("black", cylinder_mesh("black", 0.004, 0.008, "black", n=6), point(side * 40.0, 300.0 + 18.0 * k, PLATE), rotation(0.0, 300.0))
-mesh_object("white", cylinder_mesh("white", 0.011, 0.010, "white", n=ROUND), point(60.0, 268.0, PLATE), rotation(60.0, 268.0))
+        mesh_object("black", cylinder_mesh("black", 0.004, 0.008, "black", n=6), point(side * 40.0, 316.0 + 17.0 * k, PLATE), rotation(0.0, 316.0))
+mesh_object("white", cylinder_mesh("white", 0.011, 0.010, "white", n=ROUND), point(60.0, 284.0, PLATE), rotation(60.0, 284.0))
 
 # --- the kept parts
 # Seat: its cushion's top at SEAT_TOP under the eye, on a pedestal from the floor; a copy

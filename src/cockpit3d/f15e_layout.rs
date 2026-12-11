@@ -88,6 +88,8 @@ pub fn ufc_height(w: f32) -> f32 {
 /// which stands out of the panel between them and hides what lies close beside it from the
 /// eye.
 const MPD_X: f32 = 225.0;
+/// The MPCD screen's top edge (mm down from the MPDs' middle).
+const MPCD_TOP: f32 = 132.0;
 
 /// The F-15E pilot's MPDs' and MPCD's bezel buttons: five a side, 0.15 of the screen apart,
 /// close round it (`PanelLayout::osbs`).
@@ -263,7 +265,9 @@ impl PanelLayout {
             mfds: vec![
                 unit(MfdSide::Left, rect(-MPD_X - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
                 unit(MfdSide::Right, rect(MPD_X - mpd / 2.0, -mpd / 2.0, mpd, mpd)),
-                unit(MfdSide::Third, rect(-60.0, 116.0, 120.0, 120.0)),
+                // (Low enough that its top row of buttons is seen under the UFC, which
+                // stands 17 cm proud of the panel over it.)
+                unit(MfdSide::Third, rect(-60.0, MPCD_TOP, 120.0, 120.0)),
             ],
             rwr: None,
             hsi: None,
