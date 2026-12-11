@@ -648,7 +648,11 @@ fn update_globals(
     g.city_origin = origin.origin.as_vec3().extend(0.0);
     g.sea = weather.sea_globals();
     (g.ocean, g.ocean_mask, g.ocean_levels) = ocean.globals(origin.origin);
-    g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.slots);
+    // Taken before this frame's origin shift: moved into the shifted render space.
+    g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| {
+        let shift = (d.origin - origin.origin).as_vec3();
+        d.slots.map(|s| if s.w > 0.0 { (s.truncate() + shift).extend(s.w) } else { s })
+    });
     g.wash_vel = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.vel);
     let on = |b: bool| b as u32 as f32;
     // The main view's size while its water mirrors the picture (water_ssr.rs): the window's,
