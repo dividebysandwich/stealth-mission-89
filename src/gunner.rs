@@ -54,6 +54,7 @@ impl Plugin for GunnerPlugin {
                     orbit.before(FlightSystems).after(console),
                     follow_pod
                         .after(crate::combat::CombatSystems)
+                        .after(crate::station::seat_operator)
                         .before(crate::avionics::update_pod),
                     share_pod.after(crate::avionics::update_pod),
                     share_steer.after(crate::combat::CombatSystems),
@@ -312,10 +313,15 @@ fn console(
     if now != state.at {
         match (state.at, now) {
             // To the console: the pod's page up as the sensor of interest.
-            (None, Some(_)) => {
+            (None, Some(remote)) => {
                 state.saved = Some((mfd.modern, mfd.av.formats, mfd.av.soi));
                 state.sent = None;
                 state.soi_given = false;
+                // In another's aircraft: the pod is his (it followed my own jet till now, a
+                // point where that is parked).
+                if remote {
+                    mfd.av.tgp = Default::default();
+                }
             }
             // Back: the avionics as they were, the autopilot off.
             (Some(_), None) => {
@@ -938,7 +944,10 @@ fn share_pod(
         state.pod_moved = Some(now);
     }
     let moving = state.pod_moved.is_some_and(|t| now - t < POD_GRACE);
-    if !moving && shared.is_none_or(|s| s.by != me) {
+    // The owner's pod is the crew's until one of them moves it: a crew member just aboard
+    // takes it over.
+    let owner = combat.as_deref().and_then(|c| c.sim.crew_view(me)).is_some_and(|v| v.owner == me);
+    if !moving && !(owner && shared.is_none()) && shared.is_none_or(|s| s.by != me) {
         state.pod_sent = None;
         return;
     }
