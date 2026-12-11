@@ -358,7 +358,7 @@ pub struct FloatingOrigin {
 
 // Keep even the cockpit's millimetre details precise in the f32 transform hierarchy. All
 // three axes matter: leaving the origin at sea level made the panel jitter during a climb.
-const ORIGIN_REACH: f64 = 128.0;
+const ORIGIN_REACH: f64 = 256.0;
 
 /// Loaded theater data (assets/theaters/<id>.ron).
 #[derive(Resource, Deserialize)]
