@@ -309,6 +309,9 @@ pub struct Pilot {
     /// The crew's steerpoints as last changed (`CrewCmd::Steer`).
     #[serde(skip)]
     pub(crate) crew_steer: Option<crate::crew::SharedSteer>,
+    /// The Growler crew's JAM page as last pressed (`CrewCmd::Jam`).
+    #[serde(skip)]
+    pub(crate) crew_jam: Option<crate::crew::SharedJam>,
     #[serde(skip)]
     pub(crate) crew_launch: Option<u8>,
     #[serde(skip)]

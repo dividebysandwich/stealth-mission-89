@@ -84,25 +84,30 @@ impl JamPage {
 /// The jammer pods aboard: the player's own, or in another's aircraft (its electronic warfare
 /// officer) its pilot's, as the crew is told.
 pub fn pods_aboard(stores: &crate::hud::Stores, combat: Option<&crate::combat::Combat>) -> u32 {
+    aboard(stores, combat)
+        .into_iter()
+        .filter(|&(w, _)| w == stealth_sim::jamming::ALQ99_WEAPON)
+        .map(|(_, n)| n.max(0) as u32)
+        .sum()
+}
+
+/// The stores aboard (weapon type, count by station): the player's own, or in another's
+/// aircraft (its crew member) its pilot's, as everyone sees them (the crew's view has only the
+/// first six stations).
+pub fn aboard(stores: &crate::hud::Stores, combat: Option<&crate::combat::Combat>) -> Vec<(i32, i32)> {
     let ridden = combat.and_then(|c| {
         let me = c.sim.active_pilot();
         c.sim.crew_view(me).filter(|v| v.owner != me)
     });
-    // (Its stores by station as everyone sees them: the crew's view has only the first six.)
     match ridden.zip(combat) {
-        Some((v, c)) => c.sim.remote_pilots().iter().find(|p| p.id == v.owner).map_or(0, |p| {
-            p.stores
-                .iter()
-                .filter(|&&(w, _)| w as i32 == stealth_sim::jamming::ALQ99_WEAPON)
-                .map(|&(_, n)| n as u32)
-                .sum()
-        }),
-        None => stores
-            .bays
+        Some((v, c)) => c
+            .sim
+            .remote_pilots()
             .iter()
-            .filter(|b| b.weapon == stealth_sim::jamming::ALQ99_WEAPON)
-            .map(|b| b.count)
-            .sum(),
+            .find(|p| p.id == v.owner)
+            .map(|p| p.stores.iter().map(|&(w, n)| (w as i32, n as i32)).collect())
+            .unwrap_or_default(),
+        None => stores.bays.iter().map(|b| (b.weapon, b.count as i32)).collect(),
     }
 }
 
@@ -120,6 +125,51 @@ pub fn update(
         let page = &mut state.av.jam;
         page.loaded = pods.min(255) as u8;
         page.list = list;
+    }
+}
+
+/// One JAM page for the Growler's crew: a press in either seat goes to the server, and the other
+/// seat's page follows it; the one who pressed last wins.
+pub fn share(
+    combat: Option<bevy::prelude::Res<crate::combat::Combat>>,
+    mut state: bevy::prelude::ResMut<MfdState>,
+    mut campaign: Option<bevy::prelude::ResMut<crate::campaign::ActiveCampaign>>,
+    mut last: bevy::prelude::Local<Option<JamInput>>,
+    settings: bevy::prelude::Res<crate::settings::Settings>,
+) {
+    use stealth_sim::crew::{CrewCmd, SharedJam};
+    let growler = settings.aircraft == crate::aircraft::AircraftKind::EA18G;
+    let crew = combat.as_deref().filter(|_| growler).and_then(|c| {
+        let me = c.sim.active_pilot();
+        let v = c.sim.crew_view(me)?;
+        let other = if v.owner == me { v.gunner } else { Some(v.owner) };
+        other.filter(|&o| o != me).map(|_| (me, v.owner == me, v.shared_jam))
+    });
+    let (Some((me, owner, shared)), Some(c)) = (crew, campaign.as_deref_mut()) else {
+        *last = None;
+        return;
+    };
+    // (A sector pod's bearing is the aircraft's own: not compared.)
+    let mine = state.av.jam.input(0);
+    if let Some(theirs) = shared.filter(|s| s.by != me && *last != Some(s.jam)) {
+        let page = &mut state.av.jam;
+        page.on = theirs.jam.on;
+        page.pods = theirs.jam.pods.map(|p| {
+            p.map(|t| match t {
+                JamTarget::Site(s) => PodSet::Site(s),
+                JamTarget::Sector(_) => PodSet::Ahead,
+            })
+        });
+        *last = Some(theirs.jam);
+        return;
+    }
+    // A crew member just aboard takes the owner's page first.
+    if !owner && shared.is_none() {
+        return;
+    }
+    if *last != Some(mine) {
+        c.actions.push(crate::campaign::Action::Crew(CrewCmd::Jam(SharedJam { by: me, jam: mine })));
+        *last = Some(mine);
     }
 }
 

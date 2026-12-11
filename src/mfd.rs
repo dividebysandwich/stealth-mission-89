@@ -1085,8 +1085,10 @@ fn mfd_keys(
     if state.av.cargo != cargo {
         state.av.set_cargo(cargo);
     }
-    // The weapons' pages come with those weapons loaded (fired or not).
-    let loaded = |w| stores.bays.iter().any(|b| b.weapon == w);
+    // The weapons' pages come with those weapons loaded (fired or not); in another's aircraft
+    // (his crew member), with his.
+    let aboard = crate::jam_page::aboard(&stores, combat.as_deref());
+    let loaded = |w| aboard.iter().any(|&(k, _)| k == w);
     let harm = HARM_PAGE_WEAPONS.into_iter().any(loaded);
     let slam = loaded(stealth_sim::SLAMER_WEAPON);
     let jam = crate::jam_page::pods_aboard(&stores, combat.as_deref()) > 0;

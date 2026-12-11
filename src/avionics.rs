@@ -65,7 +65,7 @@ impl Plugin for AvionicsPlugin {
             )
             .add_systems(
                 Update,
-                (crate::slam_page::update, crate::jam_page::update)
+                (crate::slam_page::update, crate::jam_page::update, crate::jam_page::share)
                     .after(crate::combat::CombatSystems)
                     .before(crate::trackcam::update_camera)
                     .run_if(in_state(crate::settings::AppState::Flight)),

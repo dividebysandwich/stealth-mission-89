@@ -680,6 +680,7 @@ impl Sim {
                 crew_pod: None,
                 crew_panel: None,
                 crew_steer: None,
+                crew_jam: None,
                 crew_launch: None,
                 crew_rounds: Vec::new(),
             },

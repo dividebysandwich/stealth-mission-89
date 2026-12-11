@@ -88,6 +88,15 @@ pub struct SharedSteer {
     pub points: [(i32, i32); STEER_POINTS],
 }
 
+/// The Growler crew's JAM page, one for both seats: as the crew member who last pressed one of
+/// its buttons has it (a sector pod's bearing is not kept: it is the aircraft's heading).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SharedJam {
+    /// The player who pressed it (the server sets it to the sender).
+    pub by: u8,
+    pub jam: crate::jamming::JamInput,
+}
+
 /// The A-6 crew's panel, one for both seats: the switches and buttons as the crew member who
 /// last moved one has them (packed by the client, `intruder::crew`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -121,6 +130,8 @@ pub enum CrewCmd {
     Dispense { flare: bool, chaff: bool },
     /// The owner or his crew member changed the crew's steerpoints.
     Steer(SharedSteer),
+    /// The Growler's pilot or EWO pressed a button of the JAM page.
+    Jam(SharedJam),
 }
 
 /// What a crew member's client is told of the aircraft he is in (with his own state): the
@@ -158,6 +169,9 @@ pub struct CrewView {
     /// The crew's steerpoints as the one who last changed them has them.
     #[serde(default)]
     pub shared_steer: Option<SharedSteer>,
+    /// The Growler's JAM page as the one who last pressed one of its buttons has it.
+    #[serde(default)]
+    pub shared_jam: Option<SharedJam>,
     /// The aircraft's flares, chaff and decoys left (`Sim::stores`), for its crew's panel.
     #[serde(default)]
     pub countermeasures: (i16, i16, i16),
@@ -330,6 +344,7 @@ impl Sim {
                     sim.pl.crew_pod = None;
                     sim.pl.crew_panel = None;
                     sim.pl.crew_steer = None;
+                    sim.pl.crew_jam = None;
                 });
                 Ok(())
             }
@@ -404,6 +419,19 @@ impl Sim {
                 if let Some(owner) = owner {
                     self.with_pilot(owner, |sim| {
                         sim.pl.crew_pod = Some(SharedPod { by: player, ..pod })
+                    });
+                }
+                Ok(())
+            }
+            CrewCmd::Jam(jam) => {
+                let owner = self
+                    .crews()
+                    .iter()
+                    .find(|c| c.gunner.is_some() && (c.owner == player || c.gunner == Some(player)))
+                    .map(|c| c.owner);
+                if let Some(owner) = owner {
+                    self.with_pilot(owner, |sim| {
+                        sim.pl.crew_jam = Some(SharedJam { by: player, ..jam })
                     });
                 }
                 Ok(())
@@ -580,6 +608,7 @@ impl Sim {
             shared_pod: owner.crew_pod.filter(|_| c.gunner.is_some()),
             shared_panel: owner.crew_panel.filter(|_| c.gunner.is_some()),
             shared_steer: owner.crew_steer.filter(|_| c.gunner.is_some()),
+            shared_jam: owner.crew_jam.filter(|_| c.gunner.is_some()),
             countermeasures: {
                 let n = |i: usize| owner.stores[i].clamp(0, i16::MAX as i32) as i16;
                 (n(1), n(2), n(3))
@@ -647,6 +676,7 @@ impl Sim {
         p.crew_pod = None;
         p.crew_panel = None;
         p.crew_steer = None;
+        p.crew_jam = None;
         let start = p.last_input.clone();
         self.pl = p;
         self.pl.rounds.resize(nb, Bullet::default());
