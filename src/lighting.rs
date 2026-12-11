@@ -634,14 +634,17 @@ fn collect_local_lights(
 fn mirror_point_lights(
     settings: Res<Settings>,
     state: Res<LightingState>,
-    mut q: Query<(&MirrorLight, &mut PointLight, &mut Transform)>,
+    mut q: Query<(&MirrorLight, &mut PointLight, &mut Transform, &mut GlobalTransform)>,
 ) {
-    for (m, mut light, mut tf) in &mut q {
+    for (m, mut light, mut tf, mut gt) in &mut q {
         // Not the spotlights (they shine away from the cockpit), nor what lights only the world.
         let inside = !state.outside.get(m.0).copied().unwrap_or(false);
         match state.lights.get(m.0).filter(|(_, c)| settings.local_lights && c.w == 0.0 && inside) {
             Some((p, c)) => {
                 tf.translation = p.truncate();
+                // Set after the propagation: a frame late, the light was off by a whole
+                // floating origin shift on the frame it moved.
+                *gt = GlobalTransform::from(*tf);
                 light.range = p.w;
                 light.color = Color::linear_rgb(c.x, c.y, c.z);
                 // Point light intensity in lumens for roughly the same effect as the shader.

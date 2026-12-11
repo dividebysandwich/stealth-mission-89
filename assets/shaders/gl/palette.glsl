@@ -59,7 +59,7 @@ layout(std140) uniform Globals {
     // World lighting (palette.wgsl `world_sky`, `world_ground`; unused here).
     vec4 world_sky;
     vec4 world_ground;
-    // The towns' lights (palette.wgsl `city`, `city_origin`).
+    // The towns' lights and floating origin (also for absolute heights; always supplied).
     vec4 city;
     vec4 city_origin;
     vec4 ground_detail;
@@ -185,7 +185,7 @@ vec4 ocean_vertex(vec3 cell) {
     }
     d *= rise;
     v_ocean = vec4(p, float(l), rise);
-    return vec4(p.x + d.x, d.y, p.y + d.z, 1.0);
+    return vec4(p.x + d.x, d.y - g.city_origin.y, p.y + d.z, 1.0);
 }
 flat out uint v_fog;
 flat out float v_fog_f;
@@ -656,7 +656,7 @@ float stratus_cover(vec3 world) {
 }
 
 float cloud_noise(vec3 world, float dist) {
-    vec3 p = world + vec3(g.noise.x, 0.0, g.noise.y);
+    vec3 p = world + vec3(g.noise.x, g.city_origin.y, g.noise.y);
     float sum = 0.0;
     float amp = 0.6;
     float cell = NOISE_CELL;
@@ -1278,7 +1278,7 @@ vec3 water_dots(vec3 rgb, vec3 world, vec3 face, float foot, vec2 gdx, vec2 gdy,
 // The desert theaters' ground gradient (g.sky_fx.w): the water's specks in earth colours, a
 // darker brown and a pale sand, on the ground plane at `xz`.
 vec3 sand_dots(vec3 rgb, vec2 xz, float foot, vec2 gdx, vec2 gdy, bool modern) {
-    vec2 s = specks(xz, eye_pos().y, foot, gdx, gdy, modern);
+    vec2 s = specks(xz, eye_pos().y + g.city_origin.y, foot, gdx, gdy, modern);
     vec3 tone = s.y > 0.5 ? mix(rgb, SAND_LIGHT, 0.5) : rgb * SAND_DARK;
     return mix(rgb, tone, s.x);
 }
@@ -1826,19 +1826,20 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         bg = pal(band(dir).x);
     }
     vec3 eye = eye_pos();
-    if (g.sky_fx.w != 0.0 && dir.y < 0.0 && eye.y > 0.0) {
-        bg = sand_dots(bg, eye.xz + dir.xz * (eye.y / -dir.y), foot, gdx, gdy, modern);
+    float altitude = eye.y + g.city_origin.y;
+    if (g.sky_fx.w != 0.0 && dir.y < 0.0 && altitude > 0.0) {
+        bg = sand_dots(bg, eye.xz + dir.xz * (altitude / -dir.y), foot, gdx, gdy, modern);
     }
 #ifdef DETAIL
-    if (dir.y < 0.0 && eye.y > 0.0) {
-        bg = ground_detail(bg, eye + dir * (eye.y / -dir.y), foot, 0u);
+    if (dir.y < 0.0 && altitude > 0.0) {
+        bg = ground_detail(bg, eye + dir * (altitude / -dir.y), foot, 0u);
     }
 #endif
     bool ground_lit = false;
 #ifdef LIT
     uint flags = uint(g.ambient.w);
-    if (flags != 0u && dir.y < 0.0 && eye.y > 0.0) {
-        vec3 ground = eye + dir * (-eye.y / dir.y);
+    if (flags != 0u && dir.y < 0.0 && altitude > 0.0) {
+        vec3 ground = eye + dir * (-altitude / dir.y);
         bg = lit_surface(bg, ground, vec3(0.0, 1.0, 0.0), dir, flags, night_dark(), GLOSS_GROUND);
         ground_lit = true;
     }
@@ -1876,9 +1877,9 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     float bolt_d = length(to_bolt);
     float along = min(bolt_d, 60000.0);
     float sheet = pow(max(dot(normalize(dir), to_bolt / max(bolt_d, 1.0)), 0.0), 6.0) * g.bolt_a.w * 0.25 * flash_scale();
-    // The ground gradient lies on the plane y = 0; the sky is far.
+    // The ground gradient lies at sea level; the sky is far.
     vec3 nd = normalize(dir);
-    float haze_d = nd.y < 0.0 ? max(eye.y, 0.0) / -nd.y : 1e9;
+    float haze_d = nd.y < 0.0 ? max(altitude, 0.0) / -nd.y : 1e9;
     if (nd.y < 0.0) {
         vec3 ground = eye + nd * haze_d;
         bg = ground_mist(bg * cloud_shadow(ground), ground, haze_d);
@@ -1912,7 +1913,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         rgb = pal(lo);
     } else if (hi == 0xFEu || hi == 0xFDu) {
         // On the hills: the gradient of the flat ground under the point.
-        vec3 gdir = (v_warm & 8u) != 0u ? vec3(dir.x, -max(eye_pos().y, 0.5), dir.z) : dir;
+        vec3 gdir = (v_warm & 8u) != 0u ? vec3(dir.x, -max(eye_pos().y + g.city_origin.y, 0.5), dir.z) : dir;
         if (modern) {
             vec3 b = band_f(gdir);
             uint k = uint(b.x) + uint(b.y);
@@ -1933,7 +1934,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
 #ifdef DETAIL
     if (!is_line && (v_warm & 39u) == 0u && (u_flags & FLAG_WATER) == 0u
-        && ((v_warm & 264u) != 0u || v_world.y < 1.0)
+        && ((v_warm & 264u) != 0u || v_world.y + g.city_origin.y < 1.0)
         && abs(normalize(face).y) > 0.8) {
         rgb = ground_detail(rgb, v_world, foot, (v_warm >> 6u) & 3u);
     }
@@ -2041,10 +2042,10 @@ void main() {
         }
     }
 #ifdef BACKGROUND
-    // The background sphere: the ground plane (y = 0) where the view ray meets it (the
+    // The background sphere: the sea-level plane where the view ray meets it (the
     // desert's specks).
     vec3 ray = v_world - eye_pos();
-    vec3 ground = eye_pos() + ray * (eye_pos().y / max(-ray.y, 1e-4));
+    vec3 ground = eye_pos() + ray * ((eye_pos().y + g.city_origin.y) / max(-ray.y, 1e-4));
     foot = length(fwidth(ground));
     gdx = dFdx(ground.xz);
     gdy = dFdy(ground.xz);

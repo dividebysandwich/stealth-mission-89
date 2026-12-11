@@ -553,7 +553,8 @@ pub struct Globals {
     /// the lights tier only show beyond it; z 1 while the walls show their windows (their
     /// panes by day).
     pub city: Vec4,
-    /// The floating origin (xyz, metres): the windows' pattern stays put on the walls.
+    /// The floating origin (xyz, metres): absolute heights and the windows' pattern, even
+    /// with city lights off. Sea level in render space is minus its y.
     pub city_origin: Vec4,
     pub ground_detail: Vec4,
     /// Reflections (`FX_GLASS`, `FX_WATER`): x 1 on glass, y 1 on water; zw the main view's

@@ -151,7 +151,7 @@ struct Globals {
     // The towns' lights (`PALETTE_CITY`): x the lit windows' strength, y the range inside which
     // the walls show their windows (the window lamps only beyond it).
     city: vec4<f32>,
-    // The floating origin (xyz): the windows stay put on the walls.
+    // The floating origin (xyz): absolute heights and the windows' pattern. Always supplied.
     city_origin: vec4<f32>,
     ground_detail: vec4<f32>,
     // Reflections (`PALETTE_GLASS`, `PALETTE_WATER`): x 1 on glass, y 1 on water; zw the main
@@ -882,7 +882,7 @@ fn stratus_cover(world: vec3<f32>) -> f32 {
 }
 
 fn cloud_noise(world: vec3<f32>, dist: f32) -> f32 {
-    let p = world + vec3<f32>(globals.noise.x, 0.0, globals.noise.y);
+    let p = world + vec3<f32>(globals.noise.x, globals.city_origin.y, globals.noise.y);
     var sum = 0.0;
     var amp = 0.6;
     var cell = NOISE_CELL;
@@ -1056,7 +1056,7 @@ fn ocean_vertex(cell: vec3<f32>) -> array<vec4<f32>, 2> {
     }
     d *= rise;
     return array<vec4<f32>, 2>(
-        vec4<f32>(p.x + d.x, d.y, p.y + d.z, 1.0),
+        vec4<f32>(p.x + d.x, d.y - globals.city_origin.y, p.y + d.z, 1.0),
         vec4<f32>(p, f32(l), rise),
     );
 }
@@ -1793,7 +1793,7 @@ fn water_dots(rgb: vec3<f32>, world: vec3<f32>, deriv: Deriv, modern: bool) -> v
 // The desert theaters' ground gradient (globals.sky_fx.w): the water's specks in earth
 // colours, a darker brown and a pale sand, on the ground plane at `xz`.
 fn sand_dots(rgb: vec3<f32>, xz: vec2<f32>, deriv: Deriv, modern: bool) -> vec3<f32> {
-    let s = specks(xz, view.world_position.y, deriv, modern);
+    let s = specks(xz, view.world_position.y + globals.city_origin.y, deriv, modern);
     let tone = select(rgb * SAND_DARK, mix(rgb, SAND_LIGHT, 0.5), s.y > 0.5);
     return mix(rgb, tone, s.x);
 }
@@ -2530,10 +2530,11 @@ fn colour_word(in: VertexOutput) -> u32 {
 #endif
 }
 
-// The background sphere's derivatives on the ground plane (y = 0) where the view ray meets it.
+// The background sphere's derivatives on the sea-level plane where the view ray meets it.
 fn background_ground(world: vec3<f32>, deriv: ptr<function, Deriv>) {
     let ray = world - view.world_position;
-    let ground = view.world_position + ray * (view.world_position.y / max(-ray.y, 1e-4));
+    let altitude = view.world_position.y + globals.city_origin.y;
+    let ground = view.world_position + ray * (altitude / max(-ray.y, 1e-4));
     (*deriv).foot = length(fwidth(ground));
     (*deriv).ground_dx = dpdx(ground.xz);
     (*deriv).ground_dy = dpdy(ground.xz);
@@ -2672,23 +2673,24 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             bg = pal(band(dir).x);
         }
         let eye = view.world_position;
+        let altitude = eye.y + globals.city_origin.y;
 #ifdef PALETTE_SAND
-        if (globals.sky_fx.w != 0.0 && dir.y < 0.0 && eye.y > 0.0) {
-            bg = sand_dots(bg, eye.xz + dir.xz * (eye.y / -dir.y), deriv, modern);
+        if (globals.sky_fx.w != 0.0 && dir.y < 0.0 && altitude > 0.0) {
+            bg = sand_dots(bg, eye.xz + dir.xz * (altitude / -dir.y), deriv, modern);
         }
 #endif
 #ifdef PALETTE_DETAIL
-        if (dir.y < 0.0 && eye.y > 0.0) {
-            bg = ground_detail(bg, eye + dir * (eye.y / -dir.y), deriv.foot, 0u);
+        if (dir.y < 0.0 && altitude > 0.0) {
+            bg = ground_detail(bg, eye + dir * (altitude / -dir.y), deriv.foot, 0u);
         }
 #endif
         // Lighting options: the ground gradient is lit like flat ground where the view ray
-        // meets the ground plane (y = 0), so it takes shadows and local lights.
+        // meets the sea-level plane, so it takes shadows and local lights.
         var ground_lit = false;
 #ifdef PALETTE_LIT
         let flags = u32(globals.ambient.w);
-        if (flags != 0u && dir.y < 0.0 && eye.y > 0.0) {
-            let ground = eye + dir * (-eye.y / dir.y);
+        if (flags != 0u && dir.y < 0.0 && altitude > 0.0) {
+            let ground = eye + dir * (-altitude / dir.y);
             bg = lit_surface(bg, ground, vec3<f32>(0.0, 1.0, 0.0), dir, in.clip_position, flags, night_dark(), GLOSS_GROUND);
             ground_lit = true;
         }
@@ -2730,9 +2732,9 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         let bolt_d = length(to_bolt);
         let along = min(bolt_d, 60000.0);
         let sheet = pow(max(dot(normalize(dir), to_bolt / max(bolt_d, 1.0)), 0.0), 6.0) * globals.bolt_a.w * 0.25 * flash_scale();
-        // The ground gradient lies on the plane y = 0; the sky is far.
+        // The ground gradient lies at sea level; the sky is far.
         let nd = normalize(dir);
-        let haze_d = select(1e9, max(eye.y, 0.0) / -nd.y, nd.y < 0.0);
+        let haze_d = select(1e9, max(altitude, 0.0) / -nd.y, nd.y < 0.0);
         // The ground gradient's mist and cloud shadows, where the ray meets the ground.
         if (nd.y < 0.0) {
             let ground = eye + nd * haze_d;
@@ -2787,7 +2789,7 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         // ground under the point (else hillsides above the eye took the sky's bands).
         var gdir = dir;
         if ((in.warm & 8u) != 0u) {
-            gdir = vec3<f32>(dir.x, -max(view.world_position.y, 0.5), dir.z);
+            gdir = vec3<f32>(dir.x, -max(view.world_position.y + globals.city_origin.y, 0.5), dir.z);
         }
         if (modern) {
             let b = band_f(gdir);
@@ -2823,7 +2825,7 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
     // Flat ground: the hills, the scenery's ground and what lies at the flat world's level (not
     // a ship's deck); not warm objects, aircraft, dots or water.
     if (!is_line && (in.warm & 39u) == 0u && (material.flags & FLAG_WATER) == 0u
-        && ((in.warm & 264u) != 0u || in.world_position.y < 1.0)
+        && ((in.warm & 264u) != 0u || in.world_position.y + globals.city_origin.y < 1.0)
         && abs(normalize(deriv.face).y) > 0.8) {
         rgb = ground_detail(rgb, in.world_position, deriv.foot, (in.warm >> 6u) & 3u);
     }
