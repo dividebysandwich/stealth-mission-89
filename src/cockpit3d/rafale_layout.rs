@@ -5,14 +5,14 @@
 //! - The head-level display (the third MFD) under the HUD: its lens in the hood of the centre
 //!   column (the screen is the lens itself, `build_cockpit_rafale.py`; its picture collimated
 //!   through it, `model`), the rectangle round it its canvas's shape (`rafale::pages::HLD_UNITS`),
-//!   and the two lateral touch displays
-//!   either side of it (the left and right MFDs, the MFD canvases' shape, 231 x 180,
-//!   letterboxed in the model's squarer glasses); none has bezel buttons (touch screens).
+//!   and the two lateral touch displays either side of it (the left and right MFDs) filling the
+//!   model's glasses (their canvases' shape, `rafale::pages::LATERAL_UNITS`: the MFD page in the
+//!   middle, the touch tabs above and below it); none has bezel buttons (touch screens).
 //! - The left wing: the brakes and flaps caps where the model has its SPOILER lamps, MENU
 //!   (the flight menu), the small touch MENU screen (the `lmpd`, portrait) over the autopilot
 //!   display (the `rmpd`, touched too), JETTISON on its stripes, the gear lights by the gear handle.
-//! - The right wing: the standby attitude display (the `adi`, square), the five target
-//!   buttons under it and the fuel display under them (the `aux`).
+//! - The right wing: the standby attitude display (the `adi`, square) and the fuel display under
+//!   it (the `aux`).
 //! - Over each lateral display, three lamps on the glare shield's face: MASTER CAUTION,
 //!   FIRE and FUEL on the left, LOCK, ENGINE and the night vision goggles on the right.
 
@@ -21,22 +21,22 @@ use crate::input::Action;
 use crate::mfd::MfdSide;
 use crate::panel::LampId;
 
-/// The MFD canvases' aspect (231 x 180).
-const MFD_ASPECT: f32 = 231.0 / 180.0;
 /// White legends on black keys.
 const KEY: (u8, u8) = (15, 5);
 
-/// A screen `w` wide of the MFD canvases' shape, centred on (cx, cy).
-fn mfd_screen(cx: f32, cy: f32, w: f32) -> PxRect {
-    let h = w / MFD_ASPECT;
-    rect(cx - w / 2.0, cy - h / 2.0, w, h)
+/// A lateral display's screen: `LD_W` wide, its canvas's shape, centred on (cx, cy).
+fn lateral_screen(cx: f32, cy: f32) -> PxRect {
+    let u = crate::rafale::pages::LATERAL_UNITS;
+    let h = LD_W * u.y / u.x;
+    rect(cx - LD_W / 2.0, cy - h / 2.0, LD_W, h)
 }
 
-/// The lateral displays' glass (the left one's middle; the right one's mirrors it), the
+/// The lateral displays' glass (the left one's middle and width, 100.8 x 107.5 mm in the model;
+/// the right one's mirrors it), the
 /// head-level display's lens (138 mm across at its top, 84.5 mm above the origin, narrowing to
 /// 112 at its bottom, 78 mm below it).
-const LD_MIDDLE: (f32, f32) = (-138.5, 6.75);
-const LD_W: f32 = 104.0;
+const LD_MIDDLE: (f32, f32) = (-139.1, 7.15);
+const LD_W: f32 = 100.8;
 const HLD_MIDDLE: (f32, f32) = (0.0, -3.25);
 const HLD_W: f32 = 138.0;
 /// The glare shield's lamps over each lateral display: their middles across, their top.
@@ -103,9 +103,9 @@ impl PanelLayout {
         let adi = rect(219.5, 97.75, 61.0, 61.0);
         // The fuel display in the recess under it (its glass).
         let aux = rect(233.4, 199.6, 73.8, 64.5);
-        let screen = |side, (cx, cy): (f32, f32), w| MfdUnit {
+        let screen = |side, (cx, cy): (f32, f32)| MfdUnit {
             side,
-            screen: mfd_screen(cx, cy, w),
+            screen: lateral_screen(cx, cy),
             osbs: false,
         };
         Self {
@@ -113,8 +113,8 @@ impl PanelLayout {
             items,
             adi,
             mfds: vec![
-                screen(MfdSide::Left, LD_MIDDLE, LD_W),
-                screen(MfdSide::Right, (-LD_MIDDLE.0, LD_MIDDLE.1), LD_W),
+                screen(MfdSide::Left, LD_MIDDLE),
+                screen(MfdSide::Right, (-LD_MIDDLE.0, LD_MIDDLE.1)),
                 MfdUnit { side: MfdSide::Third, screen: hld_screen(), osbs: false },
             ],
             rwr: None,

@@ -22,8 +22,12 @@ pub const WHITE: u8 = 15;
 pub const YELLOW: u8 = 17;
 pub const AMBER: u8 = 18;
 
-/// The tab bands' height (canvas units).
+/// The Rafale's own pages' margin along their top and bottom (page units).
 pub const TAB: f32 = 15.0;
+/// A lateral display's canvas (units): the page's width, the shape of the display's glass
+/// (`cockpit3d::rafale_layout`): the page (`units`) in its middle (`avionics::draw_bare`), the
+/// tabs in the bands above and below it.
+pub const LATERAL_UNITS: Vec2 = Vec2::new(231.0, 246.0);
 /// The tabs along the bottom and along the top, and the format each brings up.
 pub const BOTTOM_TABS: [(&str, Format); 5] = [
     ("NAV", Format::Hsi),
@@ -35,9 +39,14 @@ pub const BOTTOM_TABS: [(&str, Format); 5] = [
 pub const TOP_TABS: [(&str, Format); 4] =
     [("TGP", Format::Tgp), ("GM", Format::Gm), ("FCR", Format::Fcr), ("EW", Format::Tews)];
 
-/// A lateral display's canvas (units: an MFD's, `mfd::HIRES`).
+/// A page's canvas (units: an MFD's, `mfd::HIRES`).
 pub fn units() -> Vec2 {
     Vec2::new(crate::mfd::HIRES.0 as f32, crate::mfd::HIRES.1 as f32)
+}
+
+/// The page's top on a lateral display (units): the tab bands' height.
+pub fn page_top() -> f32 {
+    ((LATERAL_UNITS.y - units().y) / 2.0).floor()
 }
 
 /// The formats the Rafale's displays show.
@@ -53,12 +62,14 @@ pub enum Tab {
     Hld,
 }
 
-/// A tab's rectangle (min, max): `k` of `n` along the top or the bottom.
+/// A tab's rectangle (min, max; lateral display units): `k` of `n` in the band over the page or
+/// the one under it.
 fn tab_rect(k: usize, n: usize, top: bool) -> (Vec2, Vec2) {
-    let u = units();
+    let u = LATERAL_UNITS;
     let w = u.x / n as f32;
-    let y0 = if top { 0.0 } else { u.y - TAB };
-    (Vec2::new(k as f32 * w, y0), Vec2::new((k + 1) as f32 * w, y0 + TAB))
+    let band = page_top();
+    let y0 = if top { 0.0 } else { u.y - band };
+    (Vec2::new(k as f32 * w, y0), Vec2::new((k + 1) as f32 * w, y0 + band))
 }
 
 /// The tabs of a row: (label, tab).
@@ -70,7 +81,7 @@ fn row(top: bool) -> Vec<(&'static str, Tab)> {
     }
 }
 
-/// The tab at a point of a lateral display (units).
+/// The tab at a point of a lateral display (`LATERAL_UNITS`).
 pub fn tab_at(at: Vec2) -> Option<Tab> {
     for top in [true, false] {
         let tabs = row(top);
@@ -93,28 +104,29 @@ fn text(c: &mut Canvas, x: f32, y: f32, s: &str, h: f32, col: u8, align: Align) 
     stroke_text_at(c, x, y, s, h, (h / 7.0).max(1.0), col, align);
 }
 
-/// The lateral display's tab bands over its page: the page's tab lit (green on dark), the
+/// The lateral display's tabs in the bands over and under its page: the page's tab lit (green on dark), the
 /// others cyan in their frames (HLD last along the top); the page framed green while it is the
 /// sensor of interest.
 pub fn chrome(c: &mut Canvas, f: Format, soi: bool) {
-    let u = units();
-    c.fill_rect(0, 0, u.x as i32, TAB as i32, BLACK);
-    c.fill_rect(0, (u.y - TAB) as i32, u.x as i32, TAB as i32 + 1, BLACK);
+    let u = LATERAL_UNITS;
+    let band = page_top();
+    c.fill_rect(0, 0, u.x as i32, band as i32, BLACK);
+    c.fill_rect(0, (u.y - band) as i32, u.x as i32, band as i32 + 1, BLACK);
     if soi {
-        soi_frame(c, Vec2::new(0.0, TAB), Vec2::new(u.x, u.y - TAB));
+        soi_frame(c, Vec2::new(0.0, band), Vec2::new(u.x, u.y - band));
     }
     for top in [true, false] {
         let tabs = row(top);
         for (k, &(label, tab)) in tabs.iter().enumerate() {
             let (a, b) = tab_rect(k, tabs.len(), top);
-            let (a, b) = (a + Vec2::splat(1.5), b - Vec2::splat(1.5));
+            let (a, b) = (a + Vec2::splat(2.5), b - Vec2::splat(2.5));
             let on = tab == Tab::Page(f);
             if on {
                 c.fill_rect(a.x as i32, a.y as i32, (b.x - a.x) as i32, (b.y - a.y) as i32, DARK);
             }
             c.frame(a, b, 1.0, if on { GREEN } else { GREY });
             let mid = (a + b) / 2.0;
-            text(c, mid.x, mid.y, label, 7.0, if on { GREEN } else { CYAN }, Align::Centre);
+            text(c, mid.x, mid.y, label, 8.5, if on { GREEN } else { CYAN }, Align::Centre);
         }
     }
 }

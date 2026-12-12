@@ -369,16 +369,23 @@ def control(key, r, at, effect, kind):
         mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -height, cz), parent=hl, props={"no_shadow": True})
 
 
+# The MFD page's shape (`mfd::HIRES`): a lateral display's page is its whole width, in its
+# middle (the touch tabs above and below it, `rafale::pages::LATERAL_UNITS`).
+PAGE_ASPECT = 231.0 / 180.0
+
+
 def screen(mat, r, behind=None):
     """A display over the rectangle r on the model's glass under it; the tracking camera's
-    picture just behind it."""
+    picture just behind its page."""
     if instrument_ref.screen(lambda key, rr: face(key, rr, seat(rr), LIFT), mat, r):
         return
     x, y, w, h = r
     at = seat(r, inset=2.0)
     mesh_object(mat, quad_mesh(mat, w / 1000, h / 1000, mat), at.point(off=2 * LIFT), at.rot, props={"no_shadow": True})
     if behind:
-        mesh_object(behind, quad_mesh(behind, w / 1000, h / 1000, behind), at.point(off=LIFT), at.rot, props={"no_shadow": True})
+        ph = min(h, w / PAGE_ASPECT)
+        mesh_object(behind, quad_mesh(behind, w / 1000, ph / 1000, behind), at.point(off=LIFT), at.rot,
+                    props={"no_shadow": True})
     print(f"{mat}: {w:.1f} x {h:.1f} mm at {tuple(round(c, 3) for c in at.at)}")
 
 

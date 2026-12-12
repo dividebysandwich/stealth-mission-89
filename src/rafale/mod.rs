@@ -87,7 +87,7 @@ pub fn touch(
 ) -> Option<Effect> {
     match t.screen.side() {
         Some(side) => {
-            let at = t.uv * pages::units();
+            let at = t.uv * pages::LATERAL_UNITS;
             match pages::tab_at(at) {
                 Some(pages::Tab::Page(f)) => return Some(Effect::Format(side, f)),
                 // The page over to the head-level display (the avionics swap them).
@@ -96,6 +96,8 @@ pub fn touch(
                 }
                 None => {}
             }
+            // (On the page: its units.)
+            let at = at - Vec2::new(0.0, pages::page_top());
             if av.format(side) == Format::Sms && !av.sms_ord {
                 return pages::station_at(at, stations).map(Effect::Select);
             }
@@ -214,7 +216,9 @@ mod tests {
         );
         // A store: on the weapons page it selects its station (the centre line's, a
         // wingtip's); on another page a touch makes the page the sensor of interest.
-        let at = |i: usize| pages::store_at(i).unwrap() / pages::units();
+        // (A page point's place on the display.)
+        let on_display = |p: Vec2| (p + Vec2::new(0.0, pages::page_top())) / pages::LATERAL_UNITS;
+        let at = |i: usize| on_display(pages::store_at(i).unwrap());
         let (centre, tip) = (at(5), at(0));
         assert_eq!(
             touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0),
@@ -226,7 +230,7 @@ mod tests {
             Some(Effect::Select(5))
         );
         assert_eq!(touch(tap(Screen::Left, tip.x, tip.y), &av, 11, 0), Some(Effect::Select(0)));
-        let gun = Vec2::new(165.0, 48.0) / pages::units();
+        let gun = on_display(Vec2::new(165.0, 48.0));
         assert_eq!(
             touch(tap(Screen::Left, gun.x, gun.y), &av, 11, 0),
             Some(Effect::Select(stealth_sim::SELECT_GUN))
