@@ -64,6 +64,7 @@ See the [User Manual](docs/manual.md) for details.
 | **F-117A Nighthawk** | Stealth, internal weapon bays, reconnaissance camera | No | |
 | **F-22A Raptor** | Stealth, supercruise, internal weapon bays | No | |
 | **F-35C Lightning II** | Stealth, internal weapon bays, carrier operations, the panoramic touchscreen display with its portals (also on an MFD5 monitor), helmet-only HUD | No | |
+| **Rafale C** | Canard delta, MICA IR/EM and AASM Hammer, terrain following, touchscreen lateral displays and touch menu, head-level situation display, working side stick and throttle | No | |
 | **F-16C Fighting Falcon** | Multirole, helmet sight (HMCS), HARM for SEAD, JSOW and MALD | No | |
 | **F/A-18E Super Hornet** | Carrier operations (catapult and arrested landing), SLAM-ER and JSOW stand-off weapons | No | |
 | **EA-18G Growler** | Electronic warfare: ALQ-99 jamming pods, HARM and MALD; carrier operations | Yes | Electronic warfare officer: works the jammers from the back seat |
@@ -278,7 +279,7 @@ CC BY-NC-SA 4.0.
 
 ## Acknowledgements
 
-Three of the game's models are based on the work of other artists:
+Five of the game's models are based on the work of other artists:
 
 * The aircraft carrier: ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by
   Larcenie Grant, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -286,8 +287,12 @@ Three of the game's models are based on the work of other artists:
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 * The F-35C: ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by
   CloudHubOmniTeam, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* The Rafale's airframe: ["Rafale Low Poly"](https://sketchfab.com/3d-models/rafale-low-poly-fae2d4d5d3c142dea63c9323f4631342) by Waroxed, licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* The Rafale's canopy, landing gear, cockpit and stores (MICA, AASM Hammer, tanks):
+  ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-All three were recoloured to the game's palette and adapted to its models. The fonts, the
+All five were recoloured to the game's palette and adapted to its models. The fonts, the
 pronouncing dictionary and the star catalogue the game uses are listed in
 [assets/LICENSE.md](assets/LICENSE.md).
 

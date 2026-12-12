@@ -1901,6 +1901,60 @@ the cockpit.
 **Best for.** Stealthy strikes and air defence from the carrier, deep into defended airspace with
 the weapons in the bays.
 
+## 3.20 RAFALE
+
+The **Dassault Rafale** is France's omnirole fighter: a close-coupled canard delta with two Snecma
+M88 engines, designed in the 1980s to replace seven types in the French Air Force and Navy. The
+demonstrator Rafale A flew in 1986, the production aircraft entered service from 2001 (the Navy's
+Rafale M) and 2006 (the Air Force's single-seat Rafale C and two-seat Rafale B). Its SPECTRA
+self-protection suite, RBE2 radar and front sector optronics are built into the airframe; the
+pilot works its systems through the head-level display under the HUD, two touchscreen lateral
+displays and the touch panel on the left.
+
+| **DASSAULT RAFALE C** | |
+|---|---|
+| *Role* | Omnirole fighter, one crew |
+| *Manufacturer* | Dassault Aviation, France |
+| *First flight* | 4 July 1986 (Rafale A) |
+| *Wingspan / length / height* | 10.9 m / 15.3 m / 5.3 m |
+| *Engines* | 2 × Snecma M88-2, 75 kN (16,900 lbf) each with afterburner |
+| *Maximum take-off weight* | 24,500 kg (54,000 lb) |
+| *Maximum speed* | Mach 1.8 at altitude; Mach 1.1 at low level |
+| *Armament* | 30 mm GIAT 30M791 cannon; 14 hardpoints (11 in the game) |
+
+**IN THE GAME.** The Rafale carries 10,360 lb of fuel inside, flies at Mach 1.1 low down and Mach 1.8
+high up with the afterburners, and supercruises past Mach 1.2 high up without them; it pulls 9 g and
+approaches at about 130 kt. Like the Tornado it follows the terrain (the TF page and low-level
+routes in the planner) and the enemy's ground radars lose it in the clutter low down.
+
+**Weapons.** The **wingtips** (1, 11) take MICAs; the **outer wing** pylons (2, 10) the air-to-air
+missiles; the **middle wing** pylons (3, 9) MICAs, one Hammer, GBU-12, Mk 82 or a tank; the **inner
+wing** pylons (4, 8) three Hammers on their rack, a GBU-12, Mk 82s, a Mk 83 or the 2,000 l tank; the
+**fuselage** stations under the engines (5, 7) MICAs; the **centreline** (6) a tank, a Hammer, a
+GBU-12, Mk 82s or the reconnaissance pod.
+
+**The lateral displays.** The two screens either side of the head-level display are touchscreens:
+click (or touch, or in VR tap) a tab along the bottom (**NAV**, **TF**, **ENG**, **FUEL**, **WPNS**) or
+the top (**TGP**, **GM**, **FCR**, **EW**) to bring its page up. On the **WPNS** page touch a store to
+select its station's weapon (the HUD goes to its mode), or the **GUN** box for the cannon.
+
+**The head-level display.** Under the HUD: the tactical situation, the heading arc over your half of
+the plan view with the route, the air tracks and the enemy's threat rings; below it the locked
+target's close-up and the vertical profile of the tracks against your height.
+
+**The small screens.** Left of the left display the **touch menu**: **UPD** (on to the next
+steerpoint), **COM** (the radio menu), **IFF**, **A/A** and **A/S** (the HUD's modes), **EMC**
+(emission control: the radar to standby), **APP** (the ILS), **FPL** (the navigation page on the left
+display) and **>2** for its second page (**NAV**, **A/P**, **NVG**, **JAM**, **DCY**, **MAP**,
+**CAUT**, **TGT**); the mission's clock under the keys. Under it the **fuel** readout (inside, tanks
+aboard, flow, bingo), right of the right display the **standby** attitude display.
+
+**MFD panels.** Given to an MFD panel's monitor, a lateral display is a touchscreen there too: the
+mouse or a touch on it works its tabs.
+
+**Best for.** Everything: air superiority with MICAs, strikes with Hammers from far out, low-level
+penetration behind its terrain following.
+
 
 ---
 
@@ -2707,10 +2761,13 @@ farther head-on.
 | AIM-9M Sidewinder | Aircraft (IR) | 1-12 km | Any | F-117A*, F-16C, Tornado, A-10C, AV-8B, AH-1Z (wingtips) |
 | AIM-120A AMRAAM | Aircraft (radar) | 1-38 km | Any | F-117A*, F-16C, Tornado (wing rails) |
 | AIM-174B (from 2024) | Aircraft (radar, fire and forget) | 3-112 km | Any; it lofts against a distant target | F/A-18E (wing pylons 3, 4, 8, 9, one each) |
+| MICA IR (from 2001) | Aircraft (IR) | 1-22 km | Any | Rafale (wingtips, wing and fuselage stations) |
+| MICA EM (from 2001) | Aircraft (radar, fire and forget) | 1-36 km | Any | Rafale (wingtips, wing and fuselage stations) |
 | FIM-92 Stinger | Aircraft (IR) | 1-6 km | Any | RAH-66 (6 per bay door), OH-58D (2 per pylon) |
 | AGM-88A HARM | Radars | 9-50 km | 5,000-20,000 ft | F-117A, F-16C, Tornado |
 | AGM-122 Sidearm | Radars | 1-10 km | Any; pops up below 1,000 ft | AH-1Z, AH-64D (wingtips), RAH-66 (1 per bay door), AV-8B (rails, outer pylons) |
 | ALARM (from 1990) | Radars | 9-32 km at a locked radar; loiters over any other point | Any | Tornado (wing pylons, forward shoulder pylons) |
+| AASM Hammer (from 2008) | Ground (GPS/INS, rocket boosted) | 2.5-14 km from low level, up to 55 km from high up | Any | Rafale (three on each inner wing pylon, one on the middle wing pylons and the centreline) |
 | Penguin 3 | Ships | 6-14 km (classic guidance 13-14) | 100-500 ft | F-117A, F-16C, Tornado |
 | AGM-84A Harpoon | Ships | 6-41 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, AV-8B (inboard) |
 | AGM-65 Maverick | Ground (TV) | 5-10 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, A-10C, AV-8B |
@@ -2771,6 +2828,17 @@ press Lock cursor target: the HUD goes to GND with the site locked. T and B also
 Fire from 9-50 km, from 5,000 to 20,000 ft; a high, fast launch reaches farthest. A radar must be
 on the air to show on the HARM display, so the HARM is fired at sites that are looking for you:
 fire before they see you, from beyond their missile range (chapter 13.2).
+
+**MICA** (Rafale). The Rafale's air-to-air missile in two versions with one airframe: the **MICA
+IR** with an imaging infrared seeker (it growls and follows the target like a Sidewinder; flares draw
+it off) and the **MICA EM** with an active radar seeker (fire and forget, like the AMRAAM, a little
+shorter reaching). Both pull harder than either thanks to their thrust vectoring.
+
+**AASM Hammer** (Rafale). A 250 kg bomb with a guidance kit on its nose and a rocket motor in its
+tail kit. Released, its motor burns for four seconds and then it glides like the JSOW to the point
+it was aimed at (the targeting pod's ground point or the ground lock, else the mission's primary
+target) and dives onto it. From low down its motor takes it some 14 km, from high and fast some 55
+km; too far or too close (2.5 km) it stays on its pylon (*AASM: target out of range*).
 
 **ALARM** (Tornado). The RAF's Air Launched Anti-Radiation Missile, with two ways of attacking.
 With a radar locked that it can reach (on the HARM display, or in GND mode with T or B) it flies
@@ -3866,7 +3934,7 @@ refilling (RLD).</li>
 
 Every airbase keeps a stock of munitions. AIM-9 Sidewinders (the enemy's AA-8s), unguided bombs,
 guns, flares and fuel never run out; everything else does: AIM-120, AIM-7, HARM, Maverick, GBU-12,
-Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, ALARM, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
+Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, ALARM, MICA IR, MICA EM, AASM Hammer, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
 Patriots' PAC-3s, the Gepards' 35 mm rounds and the drone command centers' drones (the NASAMS batteries fire AIM-120s from the same stock as the fighters). The war starts with every airbase fully stocked. Your loadout comes out of
 the stock of the base you take off from: the briefing's loadout shows how many each base has
 left (*(12 at base)*) and greys out what it can't supply. What you bring back unfired goes into the
@@ -5896,13 +5964,15 @@ the starts before are kept as `.1.log` to `.4.log`.
 
 ## Appendix D: Acknowledgements
 
-Three of the game's models are based on the work of other artists:
+Five of the game's models are based on the work of other artists:
 
 | Model | Based on | Licence |
 |---|---|---|
 | The aircraft carrier | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The Mi-8 helicopter | ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | The F-35C | ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by CloudHubOmniTeam | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Rafale's airframe | ["Rafale Low Poly"](https://sketchfab.com/3d-models/rafale-low-poly-fae2d4d5d3c142dea63c9323f4631342) by Waroxed | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Rafale's canopy, gear, cockpit and stores | ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-All three were recoloured to the game's palette and adapted to its models. The other third-party
+All five were recoloured to the game's palette and adapted to its models. The other third-party
 files and their licences are listed in `assets/LICENSE.md`.
