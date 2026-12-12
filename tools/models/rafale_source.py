@@ -4,17 +4,17 @@ which aircraft.py's `rafale()` builds the Rafale (`aircraft_200`, in aircraft_bl
     blender -b --factory-startup --python-exit-code 1 --python tools/models/rafale_source.py -- \\
         <dir>/source/model.gltf <dir>/scene.gltf
 
-- The exterior and its gear: "Low poly Dassault Rafale" by SIpriv (CC BY 4.0,
+- The exterior with its canopy, and its gear: "Low poly Dassault Rafale" by SIpriv (CC BY 4.0,
   https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b), a
   Blockbench model of 10,000 triangles in parts on bones, a two-seat Rafale B with its stores
   hung (the first argument: its source/model.gltf). Its proportions are its own: scaled to the
   Rafale's length its wings and canards reach out 30% too far, so whatever lies
   outboard of the fuselage is drawn in to the real span (`SPAN`).
-- The canopy, the stores and (`cockpit`) the cockpit: "Rafale Fighter Jet" by ALI1388 (CC BY 4.0,
+- The stores and (`cockpit`) the cockpit: "Rafale Fighter Jet" by ALI1388 (CC BY 4.0,
   https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f), a
   single-seat Rafale C of a million triangles (the second argument, its scene.gltf).
 
-Both models are brought into one frame: scaled to the Rafale's length (nose tip to the fin's
+The stores and the cockpit are brought into the exterior's frame: scaled to the Rafale's length (nose tip to the fin's
 trailing edge tip), the nose tip at y 0, the fin's top at z `LOW_FIN_Z`. The game frame: metres,
 x right, y forward, z up, z 0 about the fuselage's middle (the wheels touch the ground `lift` m
 below it, measured off the low-poly model's wheels: `rafale_frame`).
@@ -22,11 +22,8 @@ below it, measured off the low-poly model's wheels: `rafale_frame`).
 Objects written:
 - `rafale_body`: the low-poly airframe without its stores (`STORE_BONES`; the game hangs its
   own), each face in a paint role from its texture colour (material `pal_NNN`, NNN the
-  role's colour byte; `rafale()` maps them to paints), the nozzles' exits glowing. The two-seat
-  canopy's hump is pulled in under the high-poly canopy and the spine behind it (`pull_in`) and
-  painted as the airframe: it reads as the single-seat Rafale C.
-- `rafale_glass`, `rafale_canopy_frame`: the high-poly canopy's glass and its frame, the
-  windscreen's and the canopy's arches and sills and the fairing behind (decimated), over it.
+  role's colour byte; `rafale()` maps them to paints), the nozzles' exits glowing, its own
+  two-seat canopy as modelled (its glass, `CANOPY_MATERIAL`, painted GLASS).
 - `rafale_gear`: the low-poly model's gear down: its legs, wheels and open doors (`GEAR_BONES`).
 - `rafale_mica_ir`, `rafale_mica_em`, `rafale_hammer`, `rafale_tank`: the stores (stores.py hangs
   them): the high-poly MICA IR (the MICA EM the same with its radome nose), one AASM Hammer off
@@ -75,28 +72,10 @@ WELD_M = 0.0005
 # Faces turned outwards (`outward`): rays over each side, how many more must leave from the
 # back for it to turn, and how many from each side make it a sheet drawn from both.
 RAYS, SEEN_MARGIN, SEEN_BOTH = 64, 2, 12
-# The canopy hump of the low-poly model, pulled in this far under the high-poly canopy and
-# spine (m), between these y (game frame, m aft of the nose: from the windscreen's foot to where
-# the two-seater's hump has run into the spine) and above this height.
-PULL_INSET = 0.03
-PULL_S = (2.20, 8.30)
-PULL_Z = 0.45
-# ... and no further round from straight up than this (sine of the elevation over the axis);
-# under the windscreen (ahead of SEAT_S) points within this of the middle (m) go straight down.
-PULL_UP = 0.5
-FOOT_X = 0.4
-# The high-poly objects: the canopy's glass, its frame and the fairing behind it, the fuselage's
-# skin (for the spine).
-HIGH_GLASS, HIGH_FRAME, HIGH_SKIN = "Object_6", "Object_25", ("Object_21", "Object_2")
-# The canopy's glass and frame: their faces above this height (m).
-CANOPY_Z = 0.40
-# The windscreen's foot: the low-poly nose top lies lower than the high-poly one's where the
-# windscreen starts, so the glass's edge (and the frame) is lowered onto it there (`seat_on`):
-# measured over the glass's edge in bins this long (m) ahead of SEAT_S, then sunk SEAT_SINK
-# into the skin.
-SEAT_BIN, SEAT_S, SEAT_SINK = 0.1, 3.4, 0.01
-# Triangles left of the canopy's glass and its frame.
-GLASS_TRIS, FRAME_TRIS = 400, 1600
+# The low-poly model's canopy glass: the faces of this material, painted GLASS. (The high-poly
+# glass object is the cockpit step's.)
+CANOPY_MATERIAL = "Material_2"
+HIGH_GLASS = "Object_6"
 # The stores: (object, source objects, the middle (y, high-poly frame) of the round taken, or None
 # for all of it, triangles left, without what stands above its body: the tank's pylon). Islands
 # of the source smaller than STORE_MIN (units) are left out.
@@ -253,78 +232,8 @@ def decimated(ob, tris):
     return out
 
 
-def pull_in(bm, shells):
-    """Pulls the low-poly canopy hump's points in under the high-poly canopy and spine
-    (`shells`, a BVH in the game frame): along the line from the cabin's axis (x 0, at `PULL_Z`)
-    out through the point, the point goes `PULL_INSET` inside the first shell it meets."""
-    moved = 0
-    for v in bm.verts:
-        s = -v.co.y
-        if not (PULL_S[0] < s < PULL_S[1]) or v.co.z < PULL_Z:
-            continue
-        axis = Vector((0.0, v.co.y, PULL_Z))
-        d = v.co - axis
-        # Only up and out over the cabin (not the fuselage's sides below the sills).
-        if d.length < 1e-6 or d.z < PULL_UP * d.length:
-            continue
-        hit = shells.ray_cast(axis, d.normalized())
-        if hit[0] is None:
-            continue
-        reach = (hit[0] - axis).length - PULL_INSET
-        if d.length > reach:
-            v.co = axis + d.normalized() * reach
-            moved += 1
-    # Under the windscreen's foot (lower than the axis there): straight down.
-    for v in bm.verts:
-        if not (PULL_S[0] < -v.co.y < SEAT_S) or abs(v.co.x) > FOOT_X:
-            continue
-        hit = shells.ray_cast(Vector((v.co.x, v.co.y, 5.0)), Vector((0.0, 0.0, -1.0)))
-        if hit[0] is not None and v.co.z > hit[0].z - PULL_INSET:
-            v.co.z = hit[0].z - PULL_INSET
-            moved += 1
-    return moved
-
-
 def high_object(name):
     return bpy.data.objects[name]
-
-
-def seat_profile(bm, tree):
-    """How far the glass's foot (`bm`'s lowest point at each station) stands above the low-poly
-    airframe (`tree`) ahead of SEAT_S: [(s, gap)] by SEAT_BIN (none under 0)."""
-    low = {}
-    for v in bm.verts:
-        s = -v.co.y
-        if v.co.z < CANOPY_Z or s > SEAT_S:
-            continue
-        k = round(s / SEAT_BIN)
-        if k not in low or v.co.z < low[k].z:
-            low[k] = v.co.copy()
-    out = []
-    for k, p in sorted(low.items()):
-        hit = tree.ray_cast(Vector((p.x, p.y, 10.0)), Vector((0, 0, -1)))
-        if hit[0] is not None:
-            out.append((k * SEAT_BIN, max(0.0, p.z - hit[0].z)))
-    return out
-
-
-def seat_on(bm, profile):
-    """Lowers `bm`'s points by the gap of `seat_profile` at their station (interpolated, none
-    past its ends) and SEAT_SINK more where there is one: the windscreen's foot on the skin."""
-    if not profile:
-        return 0
-    moved = 0
-    for v in bm.verts:
-        s = -v.co.y
-        if s < profile[0][0] - SEAT_BIN or s > profile[-1][0] + SEAT_BIN:
-            continue
-        pts = [(profile[0][0] - SEAT_BIN, profile[0][1])] + profile + [(profile[-1][0] + SEAT_BIN, 0.0)]
-        drop = next(g0 + (g1 - g0) * (s - s0) / (s1 - s0) for (s0, g0), (s1, g1) in zip(pts, pts[1:])
-                    if s0 <= s <= s1)
-        if drop > 0.0:
-            v.co.z -= drop + SEAT_SINK
-            moved += 1
-    return moved
 
 
 def faces_object(name, faces):
@@ -419,12 +328,17 @@ def image_roles(ob, bm):
     out = {}
     for p, f in zip(me.polygons, bm.faces):
         k = p.material_index
+        mat = me.materials[k] if k < len(me.materials) else None
         if k not in images:
-            mat = me.materials[k] if k < len(me.materials) else None
             img = texture_of(mat) if mat is not None and mat.use_nodes else None
             images[k] = image_array(img) if img is not None else None
         img = images[k]
-        out[f] = role(sample(img, [tuple(uv[i].uv) for i in p.loop_indices])) if img is not None else BODY
+        # At the face's middle only (its corners lie on the texture's edges between colours).
+        mid = np.mean([tuple(uv[i].uv) for i in p.loop_indices], axis=0)
+        if mat is not None and mat.name == CANOPY_MATERIAL:
+            out[f] = GLASS
+        else:
+            out[f] = role(sample(img, [mid])) if img is not None else BODY
     return out
 
 
@@ -857,71 +771,10 @@ def main():
     low_path, high_path = args[:2]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=high_path)
-    # The low-poly airframe (the windscreen's foot is seated on it).
-    low_bm, low_roles, gear = exterior(low_path)
-    low_tree = BVHTree.FromBMesh(low_bm)
-    profile = None
-
-    # The canopy's glass and frame, decimated, in the game frame.
-    shells = []
-    parts = {}
-    for name, tris, rl in ((HIGH_GLASS, GLASS_TRIS, GLASS), (HIGH_FRAME, FRAME_TRIS, None)):
-        ob = high_object(name)
-        me = decimated(ob, tris)
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        roles = {f: BODY for f in bm.faces}
-        if rl is None:
-            # The frame takes its texture's colours (before decimation: by its nearest source face).
-            src = object_bmesh(ob, lambda p: p)
-            src_roles = mesh_role(ob, src)
-            tree = BVHTree.FromBMesh(src)
-            src.faces.ensure_lookup_table()
-            for f in bm.faces:
-                hit = tree.find_nearest(f.calc_center_median())
-                roles[f] = src_roles[src.faces[hit[2]]] if hit[2] is not None else BODY
-            src.free()
-        for v in bm.verts:
-            v.co = high_to_game(v.co)
-        # The canopy's only (the source's glass object has the lights' lenses too, its frame
-        # object bits under the fuselage), chosen before the foot is lowered (a clean edge).
-        keep = {f for f in bm.faces if f.calc_center_median().z > CANOPY_Z}
-        # The glass's edge sets how far the windscreen's foot comes down, for the frame too.
-        if profile is None:
-            profile = seat_profile(bm, low_tree)
-            print("windscreen foot gaps:", [(round(s, 2), round(g, 3)) for s, g in profile])
-        print(name, "points seated:", seat_on(bm, profile))
-        bm.normal_update()
-        parts[name] = [([v.co.copy() for v in f.verts], rl if rl is not None else roles[f]) for f in bm.faces
-                       if f in keep]
-        shells.append(bm)
-        print(name, len(bm.faces), "faces")
-    skin = []
-    for name in HIGH_SKIN:
-        bm = object_bmesh(high_object(name), high_to_game)
-        skin.append(bm)
-
-    def bvh(bms):
-        verts, polys = [], []
-        for b in bms:
-            for f in b.faces:
-                polys.append(list(range(len(verts), len(verts) + len(f.verts))))
-                verts.extend(v.co.copy() for v in f.verts)
-        return BVHTree.FromPolygons(verts, polys)
-
-    over = bvh(shells + skin)
-
+    # The low-poly airframe, its gear, its own canopy (its glass in the canopy's role).
+    bm, roles, gear = exterior(low_path)
     ground = min(p.z for pts, _ in gear for p in pts)
     print("gear: ground z", round(ground, 3))
-
-    # The low-poly airframe, the two-seater's hump pulled in under the canopy and spine.
-    bm, roles = low_bm, low_roles
-    moved = pull_in(bm, over)
-    print("canopy hump points pulled in:", moved)
-    for f in bm.faces:
-        c = f.calc_center_median()
-        if PULL_S[0] < -c.y < PULL_S[1] and c.z > PULL_Z:
-            roles[f] = BODY
     tail = nozzle_exits(bm, roles)
     # (Triangulating keeps each face's role: the new faces are looked up by their source.)
     old = {f: roles[f] for f in bm.faces}
@@ -954,15 +807,13 @@ def main():
     new_object("rafale_body", body)
     for name, faces in stores.items():
         new_object(name, faces)
-    new_object("rafale_glass", parts[HIGH_GLASS])
-    new_object("rafale_canopy_frame", parts[HIGH_FRAME])
     new_object("rafale_gear", gear)
     fr = bpy.data.objects.new("rafale_frame", None)
     bpy.context.scene.collection.objects.link(fr)
     fr["lift"] = -ground
     fr["high_m"] = HIGH_M
     fr["nozzle_y"] = tail
-    keep = {"rafale_body", "rafale_glass", "rafale_canopy_frame", "rafale_gear", "rafale_frame"} | set(stores)
+    keep = {"rafale_body", "rafale_gear", "rafale_frame"} | set(stores)
     for o in list(bpy.data.objects):
         if o.name not in keep:
             bpy.data.objects.remove(o)

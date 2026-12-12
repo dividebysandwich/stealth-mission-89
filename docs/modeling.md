@@ -529,12 +529,12 @@ maps its paints and adds the lights. The F-35C (`tools/models/f35_source.py`, a 
 triangle Sketchfab model) is painted from its texture the same way; its 14,000 triangle
 landing gear becomes plain wheels and one convex hull per part (about 2,100 triangles), and
 `aircraft.py`'s `f35c()` adds the weapon bays, the nozzle's glow and the flame. The Rafale
-(`tools/models/rafale_source.py`) is made of two Sketchfab models: the low-poly airframe and gear
-(10,000 triangles of Blockbench parts, a two-seater, its span drawn in to the real one) without
-its stores, and from a million-triangle one the canopy's glass and frame, the cockpit and the
-stores. The high-poly model is put on the low-poly one by length and fin height; the low-poly canopy hump is pulled in under the high-poly canopy and spine
-(`pull_in`) and the windscreen's foot lowered onto the low-poly nose (`seat_on`); the stores are
-turned onto their own axis (`in_store_frame`, their lugs on top halfway along). `aircraft.py`'s
+(`tools/models/rafale_source.py`) is made of two Sketchfab models: the low-poly airframe, canopy
+and gear (10,000 triangles of Blockbench parts, a two-seater, its span drawn in to the real one,
+its canopy glass found by its material) without its stores, and from a million-triangle one the
+cockpit and the stores. The high-poly model is put on the low-poly one by length and fin height
+(no part of one is laid over the other's skin: that never fits); the stores are turned onto their
+own axis (`in_store_frame`, their lugs on top halfway along). `aircraft.py`'s
 `rafale()` builds model 200 of `aircraft_blue`. A third-party model also gets a row in
 `assets/LICENSE.md` and a credit in the README's and the manual's acknowledgements.
 

@@ -287,9 +287,9 @@ Five of the game's models are based on the work of other artists:
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 * The F-35C: ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by
   CloudHubOmniTeam, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-* The Rafale's airframe and landing gear: ["Low poly Dassault Rafale"](https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b) by SIpriv, licensed under
+* The Rafale's airframe, canopy and landing gear: ["Low poly Dassault Rafale"](https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b) by SIpriv, licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-* The Rafale's canopy, cockpit and stores (MICA, AASM Hammer, tanks):
+* The Rafale's cockpit and stores (MICA, AASM Hammer, tanks):
   ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 All five were recoloured to the game's palette and adapted to its models. The fonts, the

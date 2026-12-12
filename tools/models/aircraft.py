@@ -3417,8 +3417,7 @@ def f35_bay(body, state):
 
 
 # The Rafale (C): contributed models (tools/models/rafale_source.py writes assets-src/blend/rafale.blend
-# from them): the low-poly airframe and gear by SIpriv, the canopy's glass and frame from ALI1388's
-# high-poly model (both CC BY 4.0). In metres, x right, y forward, the nose tip at y 0; z 0 the
+# from them): the low-poly airframe, canopy and gear by SIpriv (CC BY 4.0). In metres, x right, y forward, the nose tip at y 0; z 0 the
 # fuselage's middle, the wheels `RAFALE_LIFT` below it (the source's `rafale_frame` "lift").
 RAFALE_BLEND = os.path.join(ROOT, "assets-src", "blend", "rafale.blend")
 RAFALE_GREY = Ramp(231, 237)
@@ -3433,8 +3432,6 @@ def rafale():
     def load(name):
         return modelled(RAFALE_BLEND, name, RAFALE_PAINTS)
     g = load("rafale_body")
-    g.add(load("rafale_glass"))
-    g.add(load("rafale_canopy_frame"))
     gear = load("rafale_gear")
     # The nozzles' glowing exits (the source paints them FLAME): a plume behind each.
     fl = Geo()

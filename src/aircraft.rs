@@ -1297,7 +1297,7 @@ const fn rafale_point(x: f32, s: f32, z: f32) -> Vec3 {
 static RAFALE: AircraftSpec = AircraftSpec {
     model: "aircraft_200",
     model_lift: RAFALE_LIFT,
-    // Under the canopy (glass s 2.46..5.94 m, its top 1.17 m), a head's length in front of the
+    // Under the canopy (its front seat's glass s 2.3..4.7 m, its top 1.03..1.09 m), a head's length in front of the
     // cockpit model's head rest (tools/models/rafale_source.py `COCKPIT_EYE`).
     eye: rafale_point(0.0, 4.04, 0.88),
     cockpit_view: Some(CockpitView {
