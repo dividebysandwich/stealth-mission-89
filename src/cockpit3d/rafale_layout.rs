@@ -98,10 +98,10 @@ impl PanelLayout {
         put(Elem::GearLights, rect(-265.0, 288.5, 20.0, 15.0), None);
         let lmpd = rect(-280.25, 76.25, 45.0, 60.0);
         let rmpd = rect(-296.75, 157.9, 67.0, 50.25);
-        // The right wing: the standby attitude display; the target buttons under it are the
-        // modelled ones.
+        // The right wing: the standby attitude display (the target functions are the touch
+        // menu's keys).
         let adi = rect(219.5, 97.75, 61.0, 61.0);
-        // The fuel display in the recess under the target buttons (its glass).
+        // The fuel display in the recess under it (its glass).
         let aux = rect(233.4, 199.6, 73.8, 64.5);
         let screen = |side, (cx, cy): (f32, f32), w| MfdUnit {
             side,

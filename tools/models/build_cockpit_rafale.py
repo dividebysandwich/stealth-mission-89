@@ -23,14 +23,13 @@
 # highest of it, as that surface lies (`seat`): the displays on their glasses (the head-level
 # display's in the centre column, well in front of the plane), the caps and lamps on the model's
 # lamps and plates. Where the model's own parts are in the way they go first (`CLEAR`: a knob
-# where MENU goes, the jettison pushbutton where its stripes go, the knob under the standby
-# display where the target buttons go).
+# where MENU goes, the jettison pushbutton where its stripes go).
 #
 # From the parts file (cockpit_base.blend, at the F-117A cockpit's size, brought to life size):
 # the seat with the ejection handle (leaning back as the Rafale's does, on a pedestal), the gear
-# handle beside the model's GEAR lamp, the five target buttons under the standby display, the
-# approach indexer on the glare shield left of the HUD and the flood lamps; the HUD glass's
-# material.
+# handle beside the model's GEAR lamp, the approach indexer on the glare shield left of the HUD
+# and the flood lamps; the HUD glass's material. (The target buttons are the touch menu's third
+# page's keys, src/rafale/small.rs.)
 #
 # Blender frame: eye at the origin, x right, y forward, z up, metres. A control's face points
 # along its local -Y (towards the pilot), local Z is up the panel.
@@ -81,10 +80,9 @@ def layout_uv(p):
 # --- the parts file: keep, drop
 KEEP = (
     "seat_", "cushion_", "metal_98", "metal_99", "control_Action_Eject_", "lamp", "hud_glass", "approach",
-    "control_Action_Gear_.001", "button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL",
+    "control_Action_Gear_.001",
 )
 SEAT = ("seat_", "cushion_", "metal_98", "metal_99", "control_Action_Eject_")
-TARGETS = ["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]
 
 
 def drop(o):
@@ -183,7 +181,6 @@ hud.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
 CLEAR = [
     ((-240.0, 48.0, -203.0, 74.0), 0.04),  # a knob where MENU goes
     ((-264.0, 224.0, -218.0, 268.0), 0.05),  # the jettison pushbutton, where its stripes go
-    ((204.0, 162.0, 240.0, 194.0), 0.04),  # the knob under the standby display
 ]
 CLEAR_DEPTH = 0.08
 
@@ -506,16 +503,7 @@ for o in seat_parts:
 seat_at = pivot.location.copy()
 bpy.data.objects.remove(pivot)
 
-# --- the target buttons under the standby display, two rows; the gear handle by the GEAR lamp
-for i, n_ in enumerate(TARGETS):
-    o = objs[n_]
-    u = 226.0 + 25.0 * (i % 3)
-    v = 172.0 + 18.0 * (i // 3)
-    at = seat((u - 11.0, v - 7.0, 22.0, 14.0))
-    o.location = at.point(off=0.001)
-    o.rotation_mode = "QUATERNION"
-    o.rotation_quaternion = at.rot
-    print(n_, "half", list(o["half"]))
+# --- the gear handle by the GEAR lamp
 GEAR = (-232.5, 292.0)
 g = objs["control_Action_Gear_.001"]
 at = seat((GEAR[0] - 8.0, GEAR[1] - 8.0, 16.0, 16.0))

@@ -1672,14 +1672,14 @@ mod tests {
                     "label_NEAR",
                 ],
                 PanelStyle::C130 => vec!["screen_lmpd", "ded", "trackcam_left", "label_NEAR"],
-                // The Rafale's head-level display (the third), its touch menu and fuel screens.
+                // The Rafale's head-level display (the third), its touch menu and fuel screens
+                // (the target buttons are the touch menu's keys).
                 PanelStyle::Rafale => vec![
                     "screen_third",
                     "screen_lmpd",
                     "screen_rmpd",
                     "trackcam_left",
                     "trackcam_third",
-                    "label_NEAR",
                 ],
                 PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
