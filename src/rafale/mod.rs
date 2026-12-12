@@ -8,7 +8,8 @@
 //!   or a lateral display's page sent there by its HLD tab (the pod's picture with it, collimated
 //!   alike: `cockpit3d::model`); HLD on the display that got the situation sends it back.
 //! - The small screens left of the left display: the touch menu (UPD, COM, IFF, A/A, A/S, EMC,
-//!   APP, FPL and a second page) over the autopilot display (touched too); right of the right
+//!   APP, FPL, a second page and a third with the sensor of interest, the pod's infrared and the
+//!   targets) over the autopilot display (touched too); right of the right
 //!   display the standby attitude display over the fuel display (`small`).
 //!
 //! Touches come from the cockpit (a click, a VR fingertip), an MFD panel's own screen or a
@@ -95,15 +96,16 @@ pub fn touch(
                 }
                 None => {}
             }
-            (av.format(side) == Format::Sms && !av.sms_ord)
-                .then(|| pages::station_at(at, stations))
-                .flatten()
-                .map(Effect::Select)
+            if av.format(side) == Format::Sms && !av.sms_ord {
+                return pages::station_at(at, stations).map(Effect::Select);
+            }
+            // Anywhere on the page: it is the sensor of interest (if it can be).
+            Some(Effect::Mfd(MfdCmd::Soi(side)))
         }
         None if t.screen == Screen::Autopilot => {
             small::ap_key_at(t.uv * small::ap_units()).map(|k| k.effect())
         }
-        None => small::menu_key_at(t.uv * small::menu_units(), menu).map(|k| k.effect()),
+        None => small::menu_key_at(t.uv * small::menu_units(), menu).and_then(|k| k.effect()),
     }
 }
 
@@ -190,7 +192,7 @@ mod tests {
 
     /// The lateral displays' tabs bring up their pages, HLD sends the page to the head-level
     /// display; on the weapons page a touch on a store selects its station, one on the gun's
-    /// box the gun.
+    /// box the gun, elsewhere a touch makes the page the sensor of interest.
     #[test]
     fn lateral_tabs_and_stations() {
         let mut av = crate::avionics::AvionicsState::default();
@@ -210,11 +212,14 @@ mod tests {
             touch(tap(Screen::Right, 0.95, 0.03), &av, 11, 0),
             Some(Effect::Format(MfdSide::Third, av.format(MfdSide::Right)))
         );
-        // A store: nothing but on the weapons page, where it selects its station (the
-        // centre line's, a wingtip's).
+        // A store: on the weapons page it selects its station (the centre line's, a
+        // wingtip's); on another page a touch makes the page the sensor of interest.
         let at = |i: usize| pages::store_at(i).unwrap() / pages::units();
         let (centre, tip) = (at(5), at(0));
-        assert_eq!(touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0), None);
+        assert_eq!(
+            touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0),
+            Some(Effect::Mfd(MfdCmd::Soi(MfdSide::Left)))
+        );
         av.formats[0] = Format::Sms;
         assert_eq!(
             touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0),
@@ -282,7 +287,13 @@ mod tests {
         assert_eq!(key(3, 0), Some(Effect::Action(Action::HudAir)));
         assert_eq!(key(5, 0), Some(Effect::Mfd(MfdCmd::RadarStandby)));
         assert_eq!(key(8, 0), Some(Effect::MenuPage(1)));
-        assert_eq!(key(8, 1), Some(Effect::MenuPage(0)));
+        assert_eq!(key(8, 1), Some(Effect::MenuPage(2)));
+        assert_eq!(key(8, 2), Some(Effect::MenuPage(0)));
+        // The third page: the sensor of interest, the pod's infrared, the targets.
+        assert_eq!(key(0, 2), Some(Effect::Mfd(MfdCmd::SwapSoi)));
+        assert_eq!(key(1, 2), Some(Effect::Mfd(MfdCmd::Flir)));
+        assert_eq!(key(3, 2), Some(Effect::Action(Action::SelectTarget)));
+        assert_eq!(key(7, 2), None);
         assert_eq!(key(1, 1), Some(Effect::Action(Action::Autopilot)));
     }
 

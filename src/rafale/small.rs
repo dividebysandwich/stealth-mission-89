@@ -27,7 +27,9 @@ pub fn ap_units() -> Vec2 {
 }
 
 /// The touch menu's keys (after the Rafale's): its first page's UPD, COM, IFF / A/A, A/S, EMC
-/// / APP, FPL, page 2; its second page's NAV, A/P, NVG / JAM, DCY, MAP / CAUT, TGT, page 1.
+/// / APP, FPL, page 2; its second page's NAV, A/P, NVG / JAM, DCY, MAP / CAUT, TGT, page 3; its
+/// third page's SOI, FLIR, NEAR / NEXT, NONE, WPN / DTL, (none), page 1: the sensors and the
+/// targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuKey {
     /// The navigation updated: on to the next steerpoint.
@@ -50,16 +52,37 @@ pub enum MenuKey {
     Map,
     Caution,
     Target,
+    /// The sensor of interest over to the next display with a picture that can be it.
+    Soi,
+    /// The pod's infrared picture on and off.
+    Flir,
+    Near,
+    /// The next target.
+    Next,
+    /// The target dropped.
+    NoTarget,
+    /// The next weapon.
+    Weapon,
+    /// The target's detail view.
+    Detail,
+    /// A key with nothing on it.
+    Blank,
     Page(u8),
 }
 
-const PAGES: [[MenuKey; 9]; 2] = {
+const PAGES: [[MenuKey; 9]; 3] = {
     use MenuKey::*;
     [
         [Upd, Com, Iff, AirToAir, AirToSurface, Emc, App, Fpl, Page(1)],
-        [Nav, Autopilot, Nvg, Jam, Decoy, Map, Caution, Target, Page(0)],
+        [Nav, Autopilot, Nvg, Jam, Decoy, Map, Caution, Target, Page(2)],
+        [Soi, Flir, Near, Next, NoTarget, Weapon, Detail, Blank, Page(0)],
     ]
 };
+
+/// The touch menu's page `page` (the last for any past it).
+fn page_keys(page: u8) -> [MenuKey; 9] {
+    PAGES[(page as usize).min(PAGES.len() - 1)]
+}
 
 impl MenuKey {
     pub fn label(self) -> &'static str {
@@ -81,14 +104,24 @@ impl MenuKey {
             Map => "MAP",
             Caution => "CAUT",
             Target => "TGT",
+            Soi => "SOI",
+            Flir => "FLIR",
+            Near => "NEAR",
+            Next => "NEXT",
+            NoTarget => "NONE",
+            Weapon => "WPN",
+            Detail => "DTL",
+            Blank => "",
             Page(1) => ">2",
+            Page(2) => ">3",
             Page(_) => ">1",
         }
     }
 
-    pub fn effect(self) -> Effect {
+    /// What the key does (None: nothing).
+    pub fn effect(self) -> Option<Effect> {
         use MenuKey::*;
-        match self {
+        Some(match self {
             Upd => Effect::Action(Action::NextWaypoint),
             Com => Effect::Action(Action::RadioMenu),
             Iff => Effect::Action(Action::Iff),
@@ -104,9 +137,16 @@ impl MenuKey {
             Decoy => Effect::Action(Action::Decoy),
             Map => Effect::Action(Action::Maps),
             Caution => Effect::Action(Action::MasterCaution),
-            Target => Effect::Action(Action::NearestTarget),
+            Target | Near => Effect::Action(Action::NearestTarget),
+            Soi => Effect::Mfd(MfdCmd::SwapSoi),
+            Flir => Effect::Mfd(MfdCmd::Flir),
+            Next => Effect::Action(Action::SelectTarget),
+            NoTarget => Effect::Action(Action::ClearTarget),
+            Weapon => Effect::Action(Action::SelectWeapon),
+            Detail => Effect::Action(Action::Detail),
+            Blank => return None,
             Page(p) => Effect::MenuPage(p),
-        }
+        })
     }
 }
 
@@ -124,8 +164,7 @@ const KEY_H: f32 = 25.0;
 pub fn menu_key_at(at: Vec2, page: u8) -> Option<MenuKey> {
     (0..9).find_map(|k| {
         let (a, b) = key_rect(k);
-        (at.x >= a.x && at.x <= b.x && at.y >= a.y && at.y <= b.y)
-            .then(|| PAGES[page.min(1) as usize][k])
+        (at.x >= a.x && at.x <= b.x && at.y >= a.y && at.y <= b.y).then(|| page_keys(page)[k])
     })
 }
 
@@ -137,14 +176,15 @@ fn text(c: &mut Canvas, x: f32, y: f32, s: &str, h: f32, col: u8, align: Align) 
 /// legends white, a lit one yellow with a black legend; the mission's clock under them.
 pub fn draw_menu(c: &mut Canvas, p: &MfdParams, page: u8, hud: crate::hud::HudMode) {
     c.clear(BLACK);
-    for (k, key) in PAGES[page.min(1) as usize].into_iter().enumerate() {
+    for (k, key) in page_keys(page).into_iter().enumerate() {
         let (a, b) = key_rect(k);
         let lit = matches!(
             (key, hud),
             (MenuKey::AirToAir, crate::hud::HudMode::Air)
                 | (MenuKey::AirToSurface, crate::hud::HudMode::Gnd)
                 | (MenuKey::Nav, crate::hud::HudMode::Nav)
-        ) || (key == MenuKey::Emc && p.state.av.radar_standby);
+        ) || (key == MenuKey::Emc && p.state.av.radar_standby)
+            || (key == MenuKey::Flir && p.state.flir);
         if lit {
             c.fill_rect(
                 a.x as i32 + 2,

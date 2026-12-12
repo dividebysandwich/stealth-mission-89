@@ -84,16 +84,25 @@ pub fn tab_at(at: Vec2) -> Option<Tab> {
     None
 }
 
+/// The sensor of interest's frame round a page (min, max: units).
+pub fn soi_frame(c: &mut Canvas, a: Vec2, b: Vec2) {
+    c.frame(a + Vec2::splat(1.0), b - Vec2::splat(1.0), 1.5, GREEN);
+}
+
 fn text(c: &mut Canvas, x: f32, y: f32, s: &str, h: f32, col: u8, align: Align) {
     stroke_text_at(c, x, y, s, h, (h / 7.0).max(1.0), col, align);
 }
 
 /// The lateral display's tab bands over its page: the page's tab lit (green on dark), the
-/// others cyan in their frames (HLD last along the top).
-pub fn chrome(c: &mut Canvas, f: Format) {
+/// others cyan in their frames (HLD last along the top); the page framed green while it is the
+/// sensor of interest.
+pub fn chrome(c: &mut Canvas, f: Format, soi: bool) {
     let u = units();
     c.fill_rect(0, 0, u.x as i32, TAB as i32, BLACK);
     c.fill_rect(0, (u.y - TAB) as i32, u.x as i32, TAB as i32 + 1, BLACK);
+    if soi {
+        soi_frame(c, Vec2::new(0.0, TAB), Vec2::new(u.x, u.y - TAB));
+    }
     for top in [true, false] {
         let tabs = row(top);
         for (k, &(label, tab)) in tabs.iter().enumerate() {

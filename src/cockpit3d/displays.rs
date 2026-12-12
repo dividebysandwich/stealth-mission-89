@@ -917,10 +917,25 @@ pub(super) fn update_displays(
                     _ if rafale => {
                         tex.canvas.reset_clip();
                         crate::avionics::draw_bare(&d.mfd, side, &mut tex.canvas, &art, &fonts);
+                        let av = &d.mfd.state.av;
+                        let f = av.format(side);
+                        let soi = av.soi_format() == Some(f);
                         if side != MfdSide::Third {
-                            crate::rafale::pages::chrome(
+                            crate::rafale::pages::chrome(&mut tex.canvas, f, soi);
+                        } else if soi {
+                            // (Round the page: the tactical situation fills the display, the
+                            // others are in its middle.)
+                            let (w, h) = (tex.canvas.w as f32, tex.canvas.h as f32);
+                            let (top, bottom) = if f == crate::avionics::Format::Hsd {
+                                (0.0, h)
+                            } else {
+                                let top = crate::avionics::tall_offset(tex.canvas.h) as f32;
+                                (top, top + crate::mfd::HIRES.1 as f32)
+                            };
+                            crate::rafale::pages::soi_frame(
                                 &mut tex.canvas,
-                                d.mfd.state.av.format(side),
+                                Vec2::new(0.0, top),
+                                Vec2::new(w, bottom),
                             );
                         }
                     }
