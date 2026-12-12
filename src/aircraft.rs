@@ -2064,7 +2064,7 @@ mod tests {
     /// Accessor bounds of the primitives of `node` drawn in the given palette colours (glTF JSON
     /// chunk only).
     fn primitive_bounds(node: &str, colours: &[u8]) -> (Vec3, Vec3) {
-        let path = crate::asset_path::asset("models/aircraft.glb");
+        let path = crate::model_files::glb_of_node(node);
         let data = std::fs::read(&path).unwrap();
         let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
@@ -2291,7 +2291,7 @@ mod tests {
     /// flap angle lowers their trailing edges.
     #[test]
     fn c5_flaps_are_parts() {
-        let path = crate::asset_path::asset("models/aircraft.glb");
+        let path = crate::model_files::glb_of_node(AircraftKind::C5.spec().model);
         let data = std::fs::read(&path).unwrap();
         let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
@@ -2313,7 +2313,7 @@ mod tests {
     /// fuselage's sides; a positive nozzle angle turns their exits down.
     #[test]
     fn harrier_nozzles_are_parts() {
-        let path = crate::asset_path::asset("models/aircraft.glb");
+        let path = crate::model_files::glb_of_node(AircraftKind::AV8B.spec().model);
         let data = std::fs::read(&path).unwrap();
         let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
@@ -2341,7 +2341,7 @@ mod tests {
     /// either side of the centreline in the gloves.
     #[test]
     fn tornado_wings_are_parts() {
-        let path = crate::asset_path::asset("models/aircraft.glb");
+        let path = crate::model_files::glb_of_node(AircraftKind::Tornado.spec().model);
         let data = std::fs::read(&path).unwrap();
         let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
@@ -2370,7 +2370,7 @@ mod tests {
     /// in line with the glove's).
     #[test]
     fn f14_wings_are_parts() {
-        let path = crate::asset_path::asset("models/aircraft.glb");
+        let path = crate::model_files::glb_of_node(AircraftKind::F14.spec().model);
         let data = std::fs::read(&path).unwrap();
         let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();

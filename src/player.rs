@@ -343,7 +343,7 @@ fn attach_own_model(
     }
     let Ok(player) = player.single() else { return };
     let spec = settings.aircraft.spec();
-    let file = library.load(&server, "aircraft");
+    let file = library.load(&server, crate::model_files::file_of_node(spec.model));
     let transform = Transform::from_xyz(0.0, spec.model_lift, 0.0)
         .with_scale(Vec3::splat(AIRCRAFT_MODEL_SCALE as f32));
     let Some(model) = assets.spawn(

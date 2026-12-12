@@ -37,7 +37,8 @@ const QUIET_FRAMES: u32 = 8;
 const MAX_PIPELINE_WAIT: f32 = 55.0;
 
 /// The model files the menu's scenes draw from (besides the theater's own).
-const FILES: [&str; 4] = ["aircraft", "drones", "aaa", "special_targets"];
+const FILES: [&str; 6] =
+    ["aircraft", "aircraft_blue", "aircraft_red", "drones", "aaa", "special_targets"];
 /// Frames the scenery's words are up before the layout begins (painted before the page
 /// blocks).
 const SHOWN_FRAMES: u32 = 3;

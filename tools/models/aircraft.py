@@ -1,8 +1,13 @@
-"""Builds the aircraft of aircraft.blend from their builders and saves it:
+"""Builds the aircraft of the aircraft blends from their builders and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/aircraft.py
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/anticollision.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/aircraft.py
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/anticollision.py
+    tools/models/export.sh aircraft_blue
+
+The aircraft family is split by faction (tools/models/model_files.py): aircraft_blue.blend holds the
+western aircraft, aircraft_red.blend the Soviet and Russian ones, aircraft.blend the stores, their
+racks, the missiles in flight and the wreck. Run on one of them, this builds only that file's
+models (the stores table, assets/models/stores.json, keeps the jets of the other runs).
 
 Each aircraft builder returns a `Craft` built from three-view proportions in metres (nose along +y,
 z up): the airframe, optional afterburner flames, the anchors for the navigation light dots (147
@@ -35,6 +40,7 @@ sys.path.insert(0, HERE)
 import c130 as c130mod  # noqa: E402
 import heli  # noqa: E402
 import mklib  # noqa: E402
+import model_files  # noqa: E402
 
 from mklib import Geo, Ramp, area, block, cut, frustum, hexa, loft, ring, tube, v3, wing  # noqa: E402
 
@@ -4492,6 +4498,10 @@ def write_stores_table(path):
 
     out = {"models": {str(w): m for w, (m, _) in sorted(stores.WEAPON_MODELS.items())},
            "racks": {name: m for name, (m, _) in sorted(stores.RACKS.items())}, "jets": {}}
+    # The jets built by the runs on the other blends stay as they were.
+    if os.path.exists(path):
+        with open(path) as f:
+            out["jets"] = {j: v for j, v in json.load(f)["jets"].items() if int(j) not in HUNG}
     racks = {name: make() for name, (_, make) in stores.RACKS.items()}
     for index, (hung, (table, stations, _)) in sorted(HUNG.items()):
         spots = stores.loadout_stations(table)
@@ -4525,38 +4535,45 @@ def write_stores_table(path):
                 entry["takes"] = {str(w): js for w, js in sorted(takes.items())}
             jet.append(entry)
         out["jets"][str(index)] = jet
+    out["jets"] = dict(sorted(out["jets"].items(), key=lambda j: int(j[0])))
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
         f.write("\n")
 
 
 def build():
+    # This blend's models only (tools/models/model_files.py).
+    here = lambda index: model_files.here(index, bpy.data.filepath)
     for index in UNUSED:
         name = f"aircraft_{index:03}"
-        if name in bpy.data.objects:
+        if here(index) and name in bpy.data.objects:
             mklib.delete_tree(bpy.data.objects[name])
     for index, make in sorted(BUILDERS.items()):
-        lod = build_craft(index, make())
-        print(f"{lod.name}: radius {lod['radius']}")
+        if here(index):
+            lod = build_craft(index, make())
+            print(f"{lod.name}: radius {lod['radius']}")
     for index, make in sorted(STORES.items()):
-        lod = build_store(index, make())
-        print(f"{lod.name}: radius {lod['radius']}")
+        if here(index):
+            lod = build_store(index, make())
+            print(f"{lod.name}: radius {lod['radius']}")
     import stores
 
     built = set()
     for w, (index, make) in sorted(stores.WEAPON_MODELS.items()):
         # A store drawn as another (the Sidearm as the Sidewinder) is built once.
-        if index in built:
+        if index in built or not here(index):
             continue
         built.add(index)
         lod = build_store(index, make())
         print(f"{lod.name}: radius {lod['radius']} (weapon {w})")
     for name, (index, make) in sorted(stores.RACKS.items()):
-        lod = build_store(index, stores.Store(make().body))
-        print(f"{lod.name}: radius {lod['radius']} ({name})")
+        if here(index):
+            lod = build_store(index, stores.Store(make().body))
+            print(f"{lod.name}: radius {lod['radius']} ({name})")
     for index, name in sorted(STRIKE_MISSILES.items()):
-        lod = build_store(index, getattr(stores, name)())
-        print(f"{lod.name}: radius {lod['radius']} ({name})")
+        if here(index):
+            lod = build_store(index, getattr(stores, name)())
+            print(f"{lod.name}: radius {lod['radius']} ({name})")
     write_stores_table(os.path.join(ROOT, "assets", "models", "stores.json"))
 
 

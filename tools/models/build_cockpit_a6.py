@@ -564,7 +564,7 @@ loft("dark", "dark", [[C(x, s, z - 0.012) for x, z in outline] for s in (FOOT_S 
 # --- the canopy's frames. From inside, the exterior model is drawn without its glass and without
 # the skin round the cockpit (`CockpitView::cut` in src/aircraft.rs), which the panes lie on: the
 # frames between the panes go with it. They are put back here, lying on the exterior's skin
-# (`aircraft_027_lod0` of assets-src/blend/aircraft.blend) just inside it: a strip of frame
+# (`aircraft_027_lod0` of assets-src/blend/aircraft_blue.blend) just inside it: a strip of frame
 # along every pane's outline (tools/models/a6_canopy.json, as tools/models/aircraft.py
 # `a6_panes` lays them on the skin: a point of a pane and the skin's point under it are at the
 # same s and the same angle about the fuselage's axis at PANE_AXIS), and between the strips the
@@ -585,7 +585,7 @@ def canopy_frames():
     from mathutils.bvhtree import BVHTree
 
     here = os.path.dirname(os.path.abspath(__file__))
-    blend = os.path.join(os.path.dirname(os.path.abspath(out)), "aircraft.blend")
+    blend = os.path.join(os.path.dirname(os.path.abspath(out)), "aircraft_blue.blend")
     with bpy.data.libraries.load(blend) as (src, dst):
         dst.objects = ["aircraft_027_lod0"]
     ext = dst.objects[0].data

@@ -1,7 +1,7 @@
 """Checks that the stores the flyable jets hang (assets/models/stores.json, written by
 aircraft.py) clear the airframe, each other and the ground:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/store_clearance.py
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/store_clearance.py
 
 For every jet, every station and every load it takes (its rack and all its rounds), the posed
 meshes must not cut into the airframe (its body, parts and pylons, but a weapon bay's stores
@@ -28,6 +28,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
 import aircraft  # noqa: E402
+import model_files  # noqa: E402
 
 K = aircraft.K
 # The ground under the wheels (m below the origin), the Harrier's along its nose-up attitude.
@@ -181,6 +182,8 @@ def check(table):
 
 
 if __name__ == "__main__":
+    # The jets are in aircraft_blue.blend, their stores and racks in aircraft.blend.
+    model_files.append_others(bpy.data.filepath)
     with open(os.path.join(ROOT, "assets", "models", "stores.json")) as f:
         table = json.load(f)
     failures = check(table)

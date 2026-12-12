@@ -1,6 +1,7 @@
-# Adds anti-collision lights (dots shown while a state slot is 1) to the aircraft models of
-# aircraft.blend and saves it; run again after changing the table (it replaces its own nodes):
-#   blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/anticollision.py
+# Adds anti-collision lights (dots shown while a state slot is 1) to the aircraft models of one
+# of the aircraft blends (aircraft_blue.blend, aircraft_red.blend: tools/models/model_files.py)
+# and saves it; run again after changing the table (it replaces its own nodes):
+#   blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/anticollision.py
 #
 # Slots (driven by sim_render.rs): 18 = white strobe, single flash (fighters' fin tips, the
 # A-10's wingtips), 19 = white strobe, double flash (transports' wingtips), 20 = red beacon.
@@ -11,10 +12,16 @@
 # (24) from tools/models/f117.py.
 # Also removes the stock models' steady white tail lights (colour 149 on the navigation-light
 # slot 12), leaving the red/green wingtip lights and the flashing anti-collision lights.
+import os
+import sys
+
 import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import model_files  # noqa: E402
 
 WHITE, RED = 15, 147
 SINGLE, DOUBLE, BEACON = 18, 19, 20
@@ -127,6 +134,9 @@ for o in [o for o in bpy.data.objects if "_s12v1_dots_pal_149" in o.name]:
     remove(o)
 
 for model, specs in LIGHTS.items():
+    # This blend's models only.
+    if not model_files.here(model, bpy.data.filepath):
+        continue
     name = f"aircraft_{model:03}_lod0"
     lod0 = bpy.data.objects[name]
     for o in [o for o in lod0.children_recursive if any(f"_s{s}v1" in o.name for s in (SINGLE, DOUBLE, BEACON))]:

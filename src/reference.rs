@@ -262,7 +262,9 @@ impl Entry {
     /// Metres per model unit, as the game draws it.
     fn scale(&self) -> f32 {
         match self.file {
-            "aircraft" | "drones" | "aaa" => crate::player::AIRCRAFT_MODEL_SCALE as f32,
+            "aircraft" | "aircraft_blue" | "aircraft_red" | "drones" | "aaa" => {
+                crate::player::AIRCRAFT_MODEL_SCALE as f32
+            }
             // (The carriers and the escorts are built 4 world units to the model unit.)
             "carrier" | "ships" => crate::models::tile_model_scale(&self.node, 4.0),
             _ => crate::models::tile_model_scale(&self.node, 1.0),
@@ -271,8 +273,11 @@ impl Entry {
 
     /// The theater whose palette colours it (None: the menu scene's own).
     fn theater(&self) -> Option<&'static str> {
-        (!matches!(self.file, "aircraft" | "drones" | "aaa" | "carrier" | "ships"))
-            .then_some(self.file)
+        (!matches!(
+            self.file,
+            "aircraft" | "aircraft_blue" | "aircraft_red" | "drones" | "aaa" | "carrier" | "ships"
+        ))
+        .then_some(self.file)
     }
 }
 
@@ -412,14 +417,14 @@ pub(crate) fn catalogue() -> Vec<Entry> {
             name: UnitName::Plain(kind.name()),
             category: if spec.helicopter { Category::Helicopter } else { Category::Aircraft },
             side: Side::Blue,
-            file: "aircraft",
+            file: crate::model_files::file_of_node(spec.model),
             node: spec.model.to_string(),
             years: crate::era::aircraft_years(kind),
         });
     }
     for (name, category, side, model) in FLIGHTS {
-        let file = if model >= 100 { "drones" } else { "aircraft" };
-        let node = format!("{file}_{model:03}");
+        let file = crate::model_files::file_of(model.into());
+        let node = crate::model_files::node_of(model.into());
         let years = years_of(name);
         list.push(Entry { name: UnitName::Plain(name), category, side, file, node, years });
     }

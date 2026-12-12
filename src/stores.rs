@@ -74,6 +74,13 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
         .expect("assets/models/stores.json")
 });
 
+/// Every model the stores table draws: the stores, their racks and the jets they hang on.
+#[cfg(test)]
+pub fn table_models() -> Vec<i32> {
+    let racks = TABLE.jets.values().flatten().flat_map(|s| s.loads.values().filter_map(|l| l.rack));
+    TABLE.models.values().copied().chain(TABLE.jets.keys().copied()).chain(racks).collect()
+}
+
 /// The model drawn for a store of weapon type `w` that has left a station.
 pub fn weapon_model(w: i32) -> Option<i32> {
     u8::try_from(w).ok().and_then(|w| TABLE.models.get(&w).copied())

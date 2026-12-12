@@ -18,6 +18,12 @@ pub const AIRCRAFT: &str = "aircraft";
 pub const DRONES: &str = "drones";
 pub const AAA: &str = "aaa";
 
+/// The files a stage's file stands for: `AIRCRAFT`, the aircraft family's (split by faction,
+/// `crate::model_files`), the others themselves.
+fn family(file: &str) -> Vec<&str> {
+    if file == AIRCRAFT { crate::model_files::AIRCRAFT_FILES.to_vec() } else { vec![file] }
+}
+
 /// A model's root: where it is (`WorldPos`) and how it is turned; the model is its child,
 /// lifted by `model_lift` and scaled to the world.
 #[derive(Component)]
@@ -53,7 +59,7 @@ impl Stage<'_, '_> {
     pub fn ready(&mut self, files: &[&str]) -> bool {
         self.theater.is_some()
             && (self.scenery.is_some() || self.director.t > scenery_wait())
-            && files.iter().all(|f| {
+            && files.iter().flat_map(|&f| family(f)).all(|f| {
                 let h = self.library.load(&self.server, f);
                 self.assets.gltfs.get(&h).is_some()
             })
@@ -80,6 +86,7 @@ impl Stage<'_, '_> {
         lift: f32,
         state: ModelState,
     ) -> Option<Entity> {
+        let file = if file == AIRCRAFT { crate::model_files::file_of_node(name) } else { file };
         let h = self.library.load(&self.server, file);
         let model = self.assets.spawn(&mut self.commands, &h, name, LEVEL_AIRCRAFT, true)?;
         let scale = crate::player::AIRCRAFT_MODEL_SCALE as f32;

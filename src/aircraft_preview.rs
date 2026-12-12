@@ -224,7 +224,7 @@ fn update(
     }
     if preview.model.is_none() {
         let spec = kind.spec();
-        let file = library.load(&server, "aircraft");
+        let file = library.load(&server, crate::model_files::file_of_node(spec.model));
         let Some(model) = assets.spawn(
             &mut commands,
             &file,

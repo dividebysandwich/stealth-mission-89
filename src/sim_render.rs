@@ -239,13 +239,7 @@ fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
 
 /// Model file (stem) holding a model number.
 fn model_file(model: i32) -> &'static str {
-    if model >= AAA_MODELS {
-        "aaa"
-    } else if model >= REMAKE_MODELS {
-        "drones"
-    } else {
-        "aircraft"
-    }
+    crate::model_files::file_of(model)
 }
 
 struct Cartridge {
@@ -625,7 +619,7 @@ fn spawn_model(
     let e = assets.spawn(
         commands,
         file,
-        &format!("{}_{:03}", model_file(model), model.clamp(0, 999)),
+        &crate::model_files::node_of(model),
         LEVEL_AIRCRAFT,
         no_fog,
     )?;
@@ -1382,7 +1376,6 @@ pub(crate) fn sync_objects(
     let vis = &mut *vis;
     let sim = &combat.sim;
     let alpha = combat.alpha;
-    let file = library.load(&server, "aircraft");
     let lights = assets.palette.lights_on();
     let globals = assets.palette.globals.clone();
     let dt = time.delta_secs();
@@ -1576,6 +1569,7 @@ pub(crate) fn sync_objects(
             continue;
         }
         if vis.proj[s].is_none() {
+            let file = library.load(&server, model_file(model));
             let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) else {
                 continue;
             };
@@ -1812,6 +1806,7 @@ pub(crate) fn sync_objects(
         }
     } else if w.alt > 0 && w.x != 0 {
         if vis.wreck.is_none() {
+            let file = library.load(&server, model_file(WRECK_MODEL));
             vis.wreck = spawn_model(&mut commands, &assets, &file, WRECK_MODEL, false);
         }
         if let Some(e) = vis.wreck
@@ -2156,8 +2151,8 @@ fn own_shadow(
 ) {
     let Ok((a, pos)) = player.single() else { return };
     let Ok((mut spos, mut tf, mut vis)) = shadow.single_mut() else {
-        let file = library.load(&server, "aircraft");
         let spec = settings.aircraft.spec();
+        let file = library.load(&server, crate::model_files::file_of_node(spec.model));
         // The exterior model squashed flat, in the shadow colour.
         let Some(mesh) = assets.flattened(&file, &format!("{}_lod0", spec.model)) else {
             return;
@@ -2369,7 +2364,6 @@ pub(crate) fn sync_remote_pilots(
     let ridden = manning.filter(|m| m.remote_gunner()).map(|m| m.unit as u8);
     let others: Vec<_> =
         sim.remote_pilots().into_iter().filter(|p| p.id != me && Some(p.id) != ridden).collect();
-    let file = library.load(&server, "aircraft");
     vis.planes.retain(|id, (e, ..)| {
         let keep = others.iter().any(|p| p.id == *id && p.chute.is_none());
         if !keep {
@@ -2388,6 +2382,7 @@ pub(crate) fn sync_remote_pilots(
             commands.entity(e).try_despawn();
         }
         if !vis.planes.contains_key(&p.id) {
+            let file = library.load(&server, crate::model_files::file_of_node(spec.model));
             let Some(e) = assets.spawn(&mut commands, &file, spec.model, LEVEL_AIRCRAFT, true)
             else {
                 continue;

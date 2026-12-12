@@ -112,6 +112,7 @@ mod menu_video;
 mod mfd;
 mod mfd_windows;
 mod mission;
+mod model_files;
 mod models;
 mod mpd;
 mod multiplayer_menu;

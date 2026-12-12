@@ -1,8 +1,8 @@
-"""Rebuilds the UH-60A Black Hawk (`aircraft_025`) in aircraft.blend with
+"""Rebuilds the UH-60A Black Hawk (`aircraft_025`) in aircraft_blue.blend with
 three detail levels, and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/uh60.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/uh60.py
+    tools/models/export.sh aircraft_blue
 
 Proportions are taken from a three-view drawing (fuselage 15.3 m, rotor 16.4 m, hub 3.5 m above
 the ground, wheel track 2.7 m, wheelbase 8.8 m). The origin is on the ground under the rotor

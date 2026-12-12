@@ -1,7 +1,7 @@
-"""Builds the F-117A Nighthawk (`aircraft_024`) in aircraft.blend and saves it:
+"""Builds the F-117A Nighthawk (`aircraft_024`) in aircraft_blue.blend and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/f117.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/f117.py
+    tools/models/export.sh aircraft_blue
 
 The airframe is the contributed model's skin (assets-src/blend/f117a.blend, which
 tools/models/f117_source.py makes of the Sketchfab "F-117 Nighthawk (War Thunder)" by Köjf,
@@ -39,8 +39,6 @@ from mklib import Geo, Ramp, frustum, v3  # noqa: E402
 
 NAME = "aircraft_024"
 SOURCE = os.path.join(ROOT, "assets-src", "blend", "f117a.blend")
-# Unused variants of the F-117 left over in the file.
-OBSOLETE = ["aircraft_031", "aircraft_033"]
 K = 16.384
 MAX_DIST = 32769
 
@@ -276,9 +274,6 @@ def group(parent, slot, value, geo):
 
 
 def build():
-    for name in OBSOLETE:
-        if name in bpy.data.objects:
-            mklib.delete_tree(bpy.data.objects[name])
     root = bpy.data.objects[NAME]
     for c in list(root.children):
         mklib.delete_tree(c)

@@ -1,7 +1,7 @@
-"""Builds the AH-1Z Viper (`aircraft_043`) in aircraft.blend with three detail levels, and saves it:
+"""Builds the AH-1Z Viper (`aircraft_043`) in aircraft_blue.blend with three detail levels, and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/ah1z.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/ah1z.py
+    tools/models/export.sh aircraft_blue
 
 A narrow tandem fuselage: the gunner in front, the pilot behind and higher under a stepped
 canopy whose side panels reach down to the elbows, a sensor turret on the nose and the three-

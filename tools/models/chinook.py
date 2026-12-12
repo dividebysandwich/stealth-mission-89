@@ -1,7 +1,7 @@
-"""Builds the CH-47 Chinook (`aircraft_049`) in aircraft.blend with three detail levels, and saves it:
+"""Builds the CH-47 Chinook (`aircraft_049`) in aircraft_blue.blend with three detail levels, and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/chinook.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/chinook.py
+    tools/models/export.sh aircraft_blue
 
 The long boxy fuselage with its rounded corners, the bulbous nose under the steep windshield,
 the forward pylon over the cockpit carrying the front rotor and the tall aft pylon carrying the

@@ -1,6 +1,6 @@
 """Outlines of the flyable aircraft seen from above, for the loadout editor (src/loadout.rs).
 
-Projects every triangle of the exterior model in assets/models/aircraft.glb onto the ground plane,
+Projects every triangle of the exterior model in its aircraft model file (assets/models/aircraft*.glb) onto the ground plane,
 fills them into a fine grid, traces the outline of the filled area and simplifies it. Prints the
 outline (from the nose down the right side and back up the left) as Rust constants in metres: x
 right of the centreline, y aft of the nose.
@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 import glbio  # noqa: E402
+import model_files  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 # AIRCRAFT_MODEL_SCALE (src/player.rs): world units / 8, a world unit 512000 / 2^20 m.
@@ -179,8 +180,12 @@ def outline(js, binary, name):
 
 
 def main():
-    js, binary = glbio.read(os.path.join(ROOT, "assets", "models", "aircraft.glb"))
+    files = {}
     for const, name in AIRCRAFT:
+        stem = model_files.file_of_name(name)
+        if stem not in files:
+            files[stem] = glbio.read(os.path.join(ROOT, "assets", "models", f"{stem}.glb"))
+        js, binary = files[stem]
         pts, half_span, length = outline(js, binary, name)
         print(f"/// {name} seen from above: half span {half_span:.2f} m, length {length:.2f} m.")
         body = ", ".join(f"({x:.2f}, {y:.2f})" for x, y in pts)
