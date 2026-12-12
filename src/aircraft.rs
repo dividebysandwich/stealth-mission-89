@@ -1284,7 +1284,8 @@ static F35C: AircraftSpec = AircraftSpec {
 };
 
 /// The Rafale's wheels are 2.718 m below its model origin (tools/models/aircraft.py
-/// `RAFALE_LIFT`: the origin at the fuselage's middle).
+/// `RAFALE_LIFT`: the origin at the fuselage's middle). (A measured height, not e.)
+#[allow(clippy::approx_constant)]
 const RAFALE_LIFT: f32 = 2.718 + RUNWAY_Y;
 /// A point of the Rafale's builder (tools/models/aircraft.py `rafale`: metres, x right, s aft
 /// of the nose, z up from the fuselage's middle) in the aircraft frame: the model is centred

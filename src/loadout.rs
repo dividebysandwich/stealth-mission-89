@@ -1677,7 +1677,8 @@ const F4_OUTLINE: &[(f32, f32)] = &[
     (-0.02, 0.66),
 ];
 /// aircraft_005 (tools/models/aircraft.py `f14`) seen from above, its wings forward: half span
-/// 9.64 m, length 19.12 m.
+/// 9.64 m, length 19.12 m. (Measured points: 3.14 and 6.28 are not pi and tau.)
+#[allow(clippy::approx_constant)]
 const F14_OUTLINE: &[(f32, f32)] = &[
     (0.00, 0.00),
     (0.00, 0.32),
