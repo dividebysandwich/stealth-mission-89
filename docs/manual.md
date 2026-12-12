@@ -53,8 +53,7 @@ centers and remotely pilot recon, attack and interceptor drones, quadrotors and 
 | [13. Know Your Enemy](#13-know-your-enemy) | Aircraft, air defences, ships and armour |
 | [14. Anti-Submarine Warfare](#14-anti-submarine-warfare) | The MH-60R's hunt: MAD, sonobuoys, the dipping sonar, the operator's console, torpedoes |
 | [15. Electronic War, Stand-off Weapons and the Fleet](#15-electronic-war-stand-off-weapons-and-the-fleet) | JSOW, MALD, the EA-18G Growler, enemy jammers, the fleet's defence, paratroopers |
-| [16. The A-6C Intruder](#16-the-a-6c-intruder) | Two seats and no MFDs: the VDI, the round scopes, the sight, the armament panel, and how to attack with each weapon and mode |
-| [17. The F-14B Tomcat](#17-the-f-14b-tomcat) | Swing wings, the AWG-9 radar and its two displays, six Phoenixes at six targets, the LANTIRN pod, and the RIO in the back seat |
+| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display |
 | [Appendices](#appendices) | Keys, your files, glossary |
 
 
@@ -1883,7 +1882,8 @@ or in VR tap) the screen:
 - **MENU** on the top bar lists every format: tap one, then the portal to put it in;
 - **SWAP** swaps the two halves, **AP** engages the autopilot, **ICAWS** shows the cautions list.
 The top bar also shows the fuel, the weapons left, the gear and bay doors, the radios, the
-recorder's clock, the heading and speed, the time and the wind.
+recorder's clock, the heading and speed, the time and the wind. Chapter 16.3 explains the portals
+step by step.
 
 **The helmet.** The F-35C has no HUD: its helmet shows the HUD's symbols where the nose points (a
 virtual HUD), and wherever you look the helmet's own: the line of sight reticle, the horizon, the
@@ -1942,7 +1942,8 @@ the jammers, the radars heard round the aircraft and the chaff, decoys and flare
 
 **The head-level display.** Under the HUD, in its hood: the tactical situation, a compass rose round
 the aircraft over the moving map with the route, the air tracks and the enemy's threat rings, the
-steering to the waypoint, the safety height and the speed in its corners. Its picture is collimated
+steering to the waypoint, the safety height and the speed in its corners. A lateral display's
+**HLD** tab (top right) sends that display's page up there instead. Its picture is collimated
 like the HUD's: it hangs at infinity behind the lens, so in VR it keeps its size as you move your
 head; lean back and the hood cuts off more of its edges, lean in and you see all of it.
 
@@ -1950,14 +1951,15 @@ head; lean back and the hood cuts off more of its edges, lean in and you see all
 steerpoint), **COM** (the radio menu), **IFF**, **A/A** and **A/S** (the HUD's modes), **EMC**
 (emission control: the radar to standby), **APP** (the ILS), **FPL** (the navigation page on the left
 display) and **>2** for its second page (**NAV**, **A/P**, **NVG**, **JAM**, **DCY**, **MAP**,
-**CAUT**, **TGT**); the mission's clock under the keys. Under it the **autopilot** display: its **A/P**,
+**CAUT**, **TGT**) and **>3** for its third (**SOI**, **FLIR** and the target keys); the mission's
+clock under the keys. Under it the **autopilot** display: its **A/P**,
 **ALT SEL** (**TF** while it follows the terrain) and **NAV** keys engage and leave the autopilot,
 under them the height it holds, the speed, the waypoint's bearing and number. Right of the right
 display the **standby** attitude display and under it the **fuel** display: the feeder tanks, the
 total (kg), the fuel flow (t/h) and the engines' N2.
 
 **MFD panels.** Given to an MFD panel's monitor, a lateral display is a touchscreen there too: the
-mouse or a touch on it works its tabs.
+mouse or a touch on it works its tabs. Chapter 16.4 explains the displays in full.
 
 **Best for.** Everything: air superiority with MICAs, strikes with Hammers from far out, low-level
 penetration behind its terrain following.
@@ -5215,7 +5217,14 @@ page the SOI) switches between the wide and the narrow field of view; the wide o
 narrow one's corners. With the pod's page up beside it, the picture goes to whichever of the two
 is the SOI (the other waits: STBY).
 
-# 16. THE A-6C INTRUDER
+# 16. AIRCRAFT OPERATIONS
+
+The flight line (chapter 3) introduces every aircraft, and most of them share the avionics of
+chapters 4 and 5. This chapter is for the aircraft that work differently enough to need their own
+instructions: the A-6C and the F-14B, flown from their panels without MFD pages, and the F-35C
+and the Rafale, flown through their touchscreens.
+
+## 16.1 THE A-6C INTRUDER
 
 The Grumman A-6 was the US Navy's all-weather attack aircraft from Vietnam to Desert Storm: a
 blunt, subsonic twin-jet that carried a heavy bomb load off a carrier deck, at night, under the
@@ -5233,11 +5242,11 @@ holds the sensor turret.
 
 ![The pilot's cockpit in an attack: the VDI over the horizontal display, the armament panel at the right](images/cockpit_a6.png)
 
-## 16.1 The crew
+### 16.1.1 The crew
 
 The pilot sits on the left, the B/N on the right and a little aft. You can fly it three ways:
 
-- **Alone, in the left seat.** An **automatic B/N** works the right seat for you (16.6).
+- **Alone, in the left seat.** An **automatic B/N** works the right seat for you (16.1.6).
 - **Alone, in the right seat.** The in-flight menu's **GUNNER'S SEAT** entry moves you across
   (`--seat gunner[@seconds]`); the autopilot then flies on along the route, climbing over
   ground in its way. **LEAVE SEAT** takes you back.
@@ -5254,9 +5263,9 @@ Every control is worked by clicking it. The square **pushbuttons** stay in when 
 each group one button is in at a time. A click on a **toggle switch** or a **knob** moves it to
 its next position.
 
-## 16.2 The pilot's displays
+### 16.1.2 The pilot's displays
 
-### The VDI
+#### The VDI
 
 The vertical display indicator in the middle of the panel is the pilot's main flight
 instrument: a red television picture of the world as the computer has it, seen through the
@@ -5284,7 +5293,7 @@ Four lights sit under it:
 | **COMPUTER** | An attack is on with no target to steer to, or the computer is off. |
 | **PLATFORM** | Only in the lamp test (flight mode TEST). |
 
-### The control box
+#### The control box
 
 Under the right of the VDI is the box that sets what the two displays show.
 
@@ -5303,7 +5312,7 @@ Under the right of the VDI is the box that sets what the two displays show.
 - **ONE SCAN**, **ERASE** and the DISPLAY / TRACK / BORE SGT switch move but change nothing in
   the game.
 
-### The horizontal display
+#### The horizontal display
 
 The round tube under the VDI, in a compass ring that turns with your heading. Its windows show
 the **TIME** in seconds to the release (to the target, with no release coming) and the **RANGE**
@@ -5317,7 +5326,7 @@ to the target in tenths of a nautical mile.
 | **TCPPI** | A plan of the ground 30 degrees either side of the nose that stands higher than your altitude less the clearance: what is lit is in your way. |
 | **E-SCAN** | A side view along the nose, from the aircraft at the left: the ground as a bright line, your flight path as a straight line, and under it the clearance line. Keep the ground under the clearance line. |
 
-### The sight
+#### The sight
 
 The Intruder has no HUD. On the glare shield stands an optical sight that shows reticles and
 nothing else: speed, altitude and heading are on the round instruments.
@@ -5337,7 +5346,7 @@ nothing else: speed, altitude and heading are on the round instruments.
 The three lamps beside the control box (**NAV**, **A-A**, **A-G**) show the master mode; F2
 steps it, and an attack button sets A-G by itself.
 
-## 16.3 The armament panel
+### 16.1.3 The armament panel
 
 Between the seats, in reach of both. Nothing leaves the aircraft unless this panel says so.
 
@@ -5347,22 +5356,22 @@ Between the seats, in reach of both. Nothing leaves the aircraft unless this pan
 |---|---|
 | **Station switches** (five, the middle one unused) | Up **BOMBS**, middle off, down **ROCKETS** (rockets and missiles). Only stations switched in release. Selecting a weapon with Space sets the switches for its stations; switching a station in selects its weapon. |
 | **RESELECT** light | An attack is on and no station that holds the selected weapon is switched in. |
-| **ATTACK** buttons | The computer's attack: LAB TGT, LAB IP, ROCKET, HI LOFT, STRAIGHT, GENERAL (16.4). A second press lets the button out. |
+| **ATTACK** buttons | The computer's attack: LAB TGT, LAB IP, ROCKET, HI LOFT, STRAIGHT, GENERAL (16.1.4). A second press lets the button out. |
 | **G** buttons (5 to 3) | The pull-up you plan for a high loft. |
 | **FT OR SEC** counter, **INCR** / **DECR** | The spacing of a train of bombs in feet, in steps of 10. |
 | **SALVO / TRN / STEP** | **STEP**: one bomb a release. **SALVO**: one from every station switched in, together. **TRN** (train): a stick of up to four, the counter's feet apart, laid across the target. |
 | **MASTER ARM** | Off when you take the aircraft. Until it is on, and a station is switched in, the trigger does nothing. |
 
-## 16.4 Attacking
+### 16.1.4 Attacking
 
 Every attack starts the same way:
 
 1. **Select the weapon** (Space). Its stations' switches go to BOMBS or ROCKETS.
 2. Set the **release switch** (bombs) and the counter.
 3. **MASTER ARM** on.
-4. Get a **target** into the computer (16.5). Flying alone, the automatic B/N does it.
+4. Get a **target** into the computer (16.1.5). Flying alone, the automatic B/N does it.
 
-### Bombs with the computer: GENERAL
+#### Bombs with the computer: GENERAL
 
 For the free-fall and retarded bombs: Mk 82, Mk 83, Mk 84, Snakeye, Rockeye, the incendiaries
 and mines.
@@ -5381,7 +5390,7 @@ and mines.
 In TRN the stick is laid so that its middle falls on the target. **STRAIGHT**, **LAB TGT** and
 **LAB IP** release in the same way as GENERAL in the game.
 
-### High loft: HI LOFT
+#### High loft: HI LOFT
 
 To throw bombs at a defended target without flying over it. Press **HI LOFT** and the **G**
 button for the pull you intend, and run in low and fast, wings level, trigger held. When the
@@ -5389,7 +5398,7 @@ arrowhead blinks on the VDI and the breakaway bars on the sight, pull up at that
 ahead. The computer lets the bombs go in the climb when they will reach; then roll away and get
 back down.
 
-### Rockets: ROCKET
+#### Rockets: ROCKET
 
 For the **Zuni** (four 127 mm rockets in a LAU-10 pod) and the Hydra 70 pods.
 
@@ -5400,13 +5409,13 @@ For the **Zuni** (four 127 mm rockets in a LAU-10 pod) and the Hydra 70 pods.
    fires a pair, one from each side.
 4. Pull out at once. The breakaway bars warn you when the ground is four seconds away.
 
-### Bombs by eye
+#### Bombs by eye
 
 With no attack button in, set the master mode to A-G (F2) and the movable reticle shows the
 point where a bomb released now would land. Dive, put it on the target and press the trigger:
 the bomb goes at once. It is the quick way for a target you come upon.
 
-### AGM-45 Shrike
+#### AGM-45 Shrike
 
 The Shrike is the HARM's small forerunner: it homes on a radar that is transmitting, and on
 nothing else. It reaches about 40 % as far as the HARM and its warhead is lighter, so it is fired
@@ -5419,13 +5428,13 @@ from inside the range of most of the sites it is meant for.
 
 A radar that stops transmitting is lost to it. Fire it at a site that is looking at you.
 
-### The other guided weapons
+#### The other guided weapons
 
 The HARM, Maverick, Harpoon and the laser-guided bombs are locked and fired as chapters 6.4 to
 6.6 describe, with the keys or with the sensor turret from the right seat. The panel's part is
 the same: stations in, master arm on. The Sidewinder is fired in A-A.
 
-### The bombs
+#### The bombs
 
 | Bomb | Weight | Carried | |
 |---|---|---|---|
@@ -5433,7 +5442,7 @@ the same: stations in, master arm on. The Sidewinder is fired in A-A.
 | **Mk 83** | 1,000 lb | One to a station | A wider blast: a near miss still kills. |
 | **Mk 84** | 2,000 lb | One to a station | The widest blast, for hardened and large targets. Stay well above it. |
 
-## 16.5 The bombardier/navigator
+### 16.1.5 The bombardier/navigator
 
 ![The B/N's cockpit](images/cockpit_a6_bn.png)
 
@@ -5495,7 +5504,7 @@ The **flight mode** buttons beside the armament panel belong to the B/N too:
 
 ![The flight and navigation mode panel](images/a6_mode_panel.png)
 
-- **LAND** switches the landing system on and turns the VDI's road into the glide path (16.7).
+- **LAND** switches the landing system on and turns the VDI's road into the glide path (16.1.7).
 - **FLIGHT** is the normal mode. **OFF** lights the COMPUTER lamp and **TEST** the advisory
   lamps; neither changes anything else.
 - The other buttons and the navigation column latch but change nothing in the game.
@@ -5509,7 +5518,7 @@ stays and bombs are left he comes round for another pass, which takes two to thr
 When the target is destroyed, or when you let the attack button out or drop the lock, he
 flies on along the route.
 
-## 16.6 The automatic B/N
+### 16.1.6 The automatic B/N
 
 With nobody in the right seat, an automatic B/N does the least a real one would. As soon as an
 **attack button is in** he:
@@ -5519,14 +5528,14 @@ With nobody in the right seat, an automatic B/N does the least a real one would.
 3. and, once the target is on the scope, puts the cursors on it and locks it.
 
 He takes the nearest of the mission's primary and secondary targets and the route point you are
-steering to that lies ahead. From then on the computer steers and releases as in 16.4. He does
+steering to that lies ahead. From then on the computer steers and releases as in 16.1.4. He does
 not touch the armament panel: the weapon, the release switch and MASTER ARM are yours. He stops
 the moment anyone sits in the right seat.
 
 For a target that is not on the route, lock it yourself with T or B before or after pressing the
 attack button; a lock of your own is never replaced.
 
-## 16.7 Flying it home
+### 16.1.7 Flying it home
 
 Press **LAND**. On an approach to a runway, or within a few miles behind the carrier,
 the VDI's road becomes the glide path: a strip running to the touchdown, whose square marks
@@ -5541,7 +5550,7 @@ the far end.
 Approach at about 115 kt with flaps and gear down. On the carrier the meatball and the LSO
 (chapter 7.9) still have the last word.
 
-## 16.8 What it does not have
+### 16.1.8 What it does not have
 
 - No gun, no HUD symbols, no MFD pages, no data entry display and no radar warning scope: threats
   show only as the lights of the countermeasures column between the seats.
@@ -5549,7 +5558,7 @@ Approach at about 115 kt with flaps and gear down. On the carrier the meatball a
 - The keyboard takes only target coordinates and route point numbers: no check points, aim
   points, wind or altitudes.
 
-# 17. THE F-14B TOMCAT
+## 16.2 THE F-14B TOMCAT
 
 The Grumman F-14 was the US Navy's fleet defence fighter: a big twin-engined jet with wings that
 sweep back as it accelerates, built round the AWG-9 radar and the AIM-54 Phoenix missile so that
@@ -5567,7 +5576,7 @@ mission against a target on the ground or at sea comes with laser-guided bombs i
 the LANTIRN to guide, whatever weapon the briefing names; one against aircraft with Phoenixes
 there.
 
-## 17.1 The wings
+### 16.2.1 The wings
 
 The wings sweep by themselves: forward (20 degrees) below Mach 0.6, fully aft (68 degrees) by
 Mach 0.95. The tape beside the ACM panel shows where they are.
@@ -5578,10 +5587,10 @@ Mach 0.95. The tape beside the ACM panel shows where they are.
 
 Swept wings turn worse and land faster: let them come forward for the approach.
 
-## 17.2 The crew
+### 16.2.2 The crew
 
-The pilot sits in front, the RIO behind. As in the A-6 (16.1) you can fly it alone in front
-with an **automatic RIO** (17.8), alone in the back seat with the autopilot flying the route
+The pilot sits in front, the RIO behind. As in the A-6 (16.1.1) you can fly it alone in front
+with an **automatic RIO** (16.2.8), alone in the back seat with the autopilot flying the route
 (**GUNNER'S SEAT** in the in-flight menu, `--seat gunner[@seconds]`), or with a friend who joins
 from the campaign's FLIGHTS tab. There is **one panel for both of you**: a control either moves,
 moves in the other's cockpit.
@@ -5595,7 +5604,7 @@ The pilot's DISPLAYS panel uses the A-6's square pushbuttons that turn 45 degree
 RIO's lit pushbuttons sink and light their legend. Switches and knobs go to their next position
 at a click.
 
-## 17.3 The radar
+### 16.2.3 The radar
 
 The **WCS MODE** buttons on the RIO's radar panel set the AWG-9:
 
@@ -5619,7 +5628,7 @@ the first aircraft inside 5 nmi by itself. The antenna keys then step the mode d
 vertical scan low, or up to the boresight (lock what the nose points at) and the vertical scan
 high (for a target above you in a turn). Closing the cover gives the radar back to the RIO.
 
-## 17.4 The RIO's displays
+### 16.2.4 The RIO's displays
 
 **The DDD** (detail data display, above) is the radar's raw picture on a lit tube: azimuth
 across, range up (in PD SRCH closing speed up), a dark bar for each return, the scan's limits
@@ -5699,7 +5708,7 @@ three times a second when the missile's own seeker has come on.
 **The ECMD** (the small round tube) shows the radars painting you round your aircraft, the most
 dangerous in a diamond near the middle, those tracking you inside the others; a launch flashes.
 
-## 17.5 The pilot's displays
+### 16.2.5 The pilot's displays
 
 **The VDI** repeats the HUD's symbols on its tube (a wider view of them), or with its switch at
 **TV** shows the pod's video.
@@ -5758,7 +5767,7 @@ The HUD's mode keys and the buttons follow each other: A-A and A-G press A/A and
 back to CRUISE (or stays in T.O. or LDG). You start in T.O. on the ground; raising the gear in
 the air moves on to CRUISE, and lowering it in flight in CRUISE goes to LDG.
 
-## 17.6 Phoenix and Sparrow
+### 16.2.6 Phoenix and Sparrow
 
 **AIM-54 Phoenix.** In track while scan, select the Phoenix and fire (or the RIO presses LAUNCH).
 Each press sends one missile at the next ranked track that has none flying at it, so six presses
@@ -5780,7 +5789,7 @@ scan**: a missile whose track is dropped flies to where the target was last and 
 target (single target track), fire, and hold the lock until it hits. Break the lock and the
 missile is lost.
 
-## 17.7 The LANTIRN pod
+### 16.2.7 The LANTIRN pod
 
 On the RIO's LANTIRN panel set **POWER** to ON and **VIDEO** to the pod, then turn the TID to
 TV (the pilot: the VDI to TV). The picture is always black and white; the FLIR key switches
@@ -5814,7 +5823,7 @@ round for another pass, which takes two to three minutes. When the target is des
 when you turn the TID away from TV, switch VIDEO to TCS or drop the lock, he flies on along
 the route.
 
-## 17.8 The automatic RIO
+### 16.2.8 The automatic RIO
 
 With nobody in the back seat an automatic RIO does the routine work:
 
@@ -5834,9 +5843,287 @@ With nobody in the back seat an automatic RIO does the routine work:
 He never touches the radar while your ACM cover is up, never fires, and stops the moment anyone
 sits in the back seat.
 
-## 17.9 What it does not have
+### 16.2.9 What it does not have
 
 - No MFD pages: the radar, the stores and the pod are worked from the panels only.
+
+## 16.3 THE F-35C LIGHTNING II
+
+The F-35C has no HUD and no MFDs with buttons round their edges. One touchscreen fills the
+panel: the **panoramic cockpit display** (PCD). You divide it into windows called **portals**, and
+each portal shows one **format**: the tactical situation, the radar, the targeting pod, the stores,
+the engine and so on. You work it by touch: click it with the mouse, touch it on a touchscreen, or
+tap it with a fingertip in VR. The flight symbols are on your helmet (chapter 3.19).
+
+![The F-35C's cockpit: the panoramic display across the panel, the standby flight display and the keypad under it](images/cockpit_f35c.png)
+
+### 16.3.1 The panoramic display
+
+![The panoramic display at the start: the top bar over four medium portals, TSD (with its two windows), SMS, ENG and FUEL](images/f35_pcd.png)
+
+The **top bar** runs across the top. Under it the display has two **halves**. Each half is either
+one **large portal** or two **medium portals**, so you can have two, three or four portals at a
+time. The four medium portals work like four MFDs: each one shows one format, keeps its own
+settings, and can be the **sensor of interest** (SOI), as on the F-16C's MFDs (chapter 4.10).
+
+At the start all four portals are medium. From left to right they show the **TSD**, the
+**SMS**, **ENG** and **FUEL**, and the TSD portal has two small windows under its page.
+
+**A portal's labels are its buttons.** Each portal has its own row of five format tabs along
+the bottom, and the format's own controls round its top and sides. These are the same labels the
+other jets' MFD pages put beside their bezel buttons (chapter 4.10): RNG- and RNG+ on the TSD,
+WPN, ORD, SEL and CCIP on the SMS. Touch a tab to bring its format up. Touch **SOI** (top right on
+the pages that can have it) to make that portal the sensor of interest. The SOI then has its SOI
+label lit, and the slew controls move its cursor.
+
+| Portal (at the start) | Format tabs along its bottom |
+|---|---|
+| Far left (TSD) | TSD, FCR, SAR, TWD, RCS |
+| Left middle (SMS) | SMS, TFLIR, SAR, FCR, TSD |
+| Right middle (ENG) | ENG, FCS, ICAWS, CNI, TFLIR |
+| Far right (FUEL) | FUEL, EFI, ICAWS, ENG, SMS |
+
+If you choose a format that another portal already shows, the two portals swap formats, as the
+MFDs do.
+
+### 16.3.2 The formats
+
+| Format | What it shows |
+|---|---|
+| **TSD** | The tactical situation display: the F-35's own TSD, with range rings round your aircraft, the route, the air tracks, threat triangles and the radar's coverage (the HSD of chapter 4.10). |
+| **FCR** | The air-to-air radar (chapter 5.5). |
+| **SAR** | The ground map radar (chapter 5.5). The F-35's scans twice as fast as the other jets' radars. It shows the picture one whole pass at a time, and stays dark until the first pass is done. |
+| **TFLIR** | The targeting system's picture (chapter 5.2), filling the portal under its symbols. |
+| **SMS** | The stores. **WPN** shows the jet from above with its bays and pylons. Touch a store to select it: the HUD goes to that weapon's mode (A-A for missiles, A-G for bombs). **ORD** shows the mission orders, **JETT** the selective jettison (then touch the station to jettison). |
+| **ENG** | The engine: thrust, EGT, nozzle, N2, oil, fuel flow and the hydraulics. |
+| **FUEL** | The tanks, the gross weight, the total, internal and external fuel, JOKER and BINGO. |
+| **EFI** | The electronic flight instruments: the attitude, the speed and the altitude. |
+| **TWD** | The threat warning display: the radars painting you, round your aircraft. |
+| **ICAWS** | The list of cautions, advisories and warnings. |
+| **FCS** | The flight controls: the control surfaces, AoA, g, the flaps and the gear. |
+| **CNI** | The radios and the navigation aids. |
+| **RCS** | Your radar return round the aircraft as a globe. The aspects where an enemy radar can see you are hatched red in a yellow outline, and so are the emitters that can see you now. Your RCS, the strongest signal and the margin are shown with a strip chart under them; **DETECTED** lights top right. Open the bays or hang stores on the pylons and you will see the globe grow. |
+
+### 16.3.3 Joining and splitting portals
+
+![The left half joined into one large TSD portal](images/f35_pcd_large.png)
+
+Each medium portal has a small **triangle** in the bottom corner next to the other portal of
+its half. Touch it to **join** the two into one large portal. The large portal shows the format
+of the half's left portal at twice the size. Its labels stay the same size, so it has room for
+more picture. Formats such as ENG, FUEL and the stores' page use the large portal's whole width.
+
+A large portal has a triangle in **both** bottom corners: touch either one to **split** it into
+two medium portals again.
+
+### 16.3.4 The small windows
+
+The little **window icon** in a medium portal's top left corner opens two small windows under its
+page, or closes them. The windows show the formats that fit in a small space: **EFI**, **ENG**,
+**FUEL**, **ICAWS**, **FCS**, **CNI** and **TWD**. Touch a window to put its format up in the
+portal. If the portal's own format is one that fits in a window, it goes into that window: the
+two change places.
+
+### 16.3.5 MENU, SWAP and the top bar
+
+![MENU (top) lists every format; after you pick one, each portal says where it will go (bottom)](images/f35_pcd_menu.png)
+
+**MENU** on the top bar opens a list of every format over the portals. Touch a format, and each
+portal says **TFLIR HERE** (or the name of the format you picked): touch the portal you want it
+in. **CANCEL**, or MENU again, closes the list without changing anything.
+
+**SWAP** swaps the two halves: their formats, how they are split and their windows.
+
+The top bar, from left to right:
+
+| Item | What it shows, and what a touch does |
+|---|---|
+| **TOT / INT / EXT** | The fuel: total, internal and external (thousands of lb). |
+| **MRM / SRM / A-G**, **GUN** | The weapons left: AMRAAMs, Sidewinders, air-to-ground weapons, and the gun's rounds. |
+| The aircraft symbol | **GEAR** while the gear is down, **DOORS** (amber) while the bays are open. |
+| **ICAWS** | The number of cautions: green, amber with cautions, red with a warning. Touch it to put the ICAWS list up in the right-hand portal. |
+| **AP** | The autopilot: touch to engage it or leave it (lit while it flies). |
+| **SWAP** | Swaps the two halves. |
+| **1**, **2** | The two radios' frequencies. |
+| **NAV / TCN** | The navigation source. |
+| **RECORD** | The recorder's clock: the time since the mission started. |
+| **MENU** | The list of formats. |
+| **HDG / SPD** | Your heading and speed. |
+| **MAN** / **ALT HOLD**, **GCAS AUTO** | Hand flying or the autopilot's altitude hold, and the ground collision avoidance system. |
+| **NAV** / **A/A** / **A/S** | The master mode: each touch steps to the next one (as the HUD mode keys do). |
+| Time, **W** | The clock, and the wind (kt). |
+
+### 16.3.6 A strike, step by step
+
+![Ready to strike: SAR with the target triangle on the left, SMS, TFLIR in a medium portal, FUEL with its windows](images/f35_pcd_tflir.png)
+
+1. Leave the TSD up on the left, and put **TFLIR** into one of the middle portals: either with its
+   tab, or with MENU, TFLIR and a touch on the portal.
+2. Touch **A/S** (the master mode button on the top bar, or the HUD mode key). The first time,
+   the left portal shows **SAR**. Each master mode remembers how you set up the portals after that.
+3. Lock the target (**T**, or slew and lock on the SAR or TFLIR, whichever is the SOI). The red
+   triangle marks it on the TSD, the SAR and the TFLIR.
+4. On the **SMS** portal touch the store you want, open the bays, and release as with any
+   guided weapon (chapter 6).
+5. For the fuel and the engine at a glance, open the right portal's windows, or join the right
+   half and put the fuel up large.
+
+**MFD5 and the MFD panels.** Give a monitor to **MFD5** (OPTIONS > CONTROLS > MFD PANELS) and it
+shows the whole panoramic display: the mouse, or a touchscreen, works its portals there as in the
+cockpit.
+
+## 16.4 THE RAFALE
+
+The Rafale's cockpit has three main displays and four small ones. Of the main displays, two are
+touchscreens, and the third is a collimated screen:
+
+- The **lateral displays** left and right are touchscreens. Each shows one **page** with its
+  tabs in bands above and below it.
+- The **head-level display** (HLD) in the middle, under the HUD, sits in its own hood. It is
+  collimated like a HUD: its picture lies at infinity, so you can read it without refocusing from
+  the world outside. It shows the tactical situation, or any lateral display's page that you send
+  to it. It is not a touchscreen.
+- The **small screens**: the **touch menu** left of the left display with the **autopilot**
+  display under it; the **standby** attitude display right of the right display with the
+  **fuel** display under it.
+
+You work the touchscreens by clicking them with the mouse, touching them on a touchscreen, or
+tapping them with a fingertip in VR.
+
+![The Rafale's cockpit: the head-level display with the tactical situation in the middle, the lateral displays either side, the touch menu and the autopilot display on the left, the standby and fuel displays on the right](images/cockpit_rafale.png)
+
+### 16.4.1 The lateral displays
+
+![At the start: terrain following on the left display, the tactical situation on the head-level display, the engines on the right display](images/rafale_displays.png)
+
+Each lateral display has **five tabs along the bottom** and **five along the top**. Touch one to
+bring its page up. The lit tab (green on grey) is the page shown.
+
+| Tab | Page |
+|---|---|
+| **NAV** | The navigation page: the HSI with the steerpoint, its distance, ETA, course, ground speed and the wind. |
+| **TF** | Terrain following: the terrain profile ahead, and the route's height profile under it. |
+| **ENG** | The engines: N1, T4, N2 and A8 for each engine, the fuel flow, the oil and the fuel. |
+| **FUEL** | The tanks, the gross weight and the total, internal and external fuel. |
+| **WPNS** | The weapons (see below). |
+| **TGP** | The targeting pod's picture (chapter 5.2). |
+| **GM** | The ground map radar (chapter 5.5). |
+| **FCR** | The air-to-air radar (chapter 5.5). |
+| **EW** | SPECTRA, the self-protection suite: its modes, the radars heard round the aircraft, and the chaff, decoys and flares left. |
+| **HLD** | Not a page: it sends this display's page to the head-level display (16.4.3). |
+
+![The lateral display's pages. Top: NAV, TF, ENG. Middle: FUEL, WPNS, TGP. Bottom: GM, FCR, EW](images/rafale_pages.png)
+
+If you choose a page that the other display (or the HLD) already shows, the two displays swap
+pages.
+
+**The sensor of interest.** Touch a lateral display anywhere on its page (not on a tab) to make
+that page the **sensor of interest** (SOI) if it can be one: the TGP, GM and FCR pages and the
+situation display. A green frame round the page marks the SOI, on the lateral displays and on the
+HLD. The slew controls move the SOI's cursor and the lock key locks what is under it, as on the
+F-16C's MFDs (chapter 4.10). **SOI** on the touch menu's third page moves the SOI to the next
+display that can have it.
+
+**The weapons page.** WPNS shows the Rafale from above, each station's store where it hangs: the
+selected weapon green, the other weapons cyan, the tanks white, an empty station a small grey
+ring. A number under a store is how many it carries, as on a triple Hammer rack. The gun's box,
+right of the nose, shows its rounds. On the left the page shows **REAL** (**JETT** while you
+choose stores to jettison) and whether the selected weapon is **A/A** or **A/G**; on the right
+**SEL** and the selected weapon. **Touch a store** to select its station's weapon, or the gun's
+box for the cannon. The HUD goes to that weapon's mode: A-A for a missile, A-G for a bomb or a
+Hammer.
+
+### 16.4.2 The master modes
+
+The touch menu's **A/A** and **A/S** keys (or the HUD mode keys) set the master mode. The first
+time you select **A/A**, the left display shows the **FCR** as the SOI; the first time you select
+**A/S**, it shows the **GM**. **NAV** leaves the displays as they are, because the situation is
+already on the HLD. After that, each master mode remembers how you set up the three displays, and
+brings that setup back when you return to it.
+
+### 16.4.3 Changing the centre display
+
+The head-level display starts with the **tactical situation** (TAC):
+
+- a compass rose round your aircraft, heading up, over the dark moving map; your heading is boxed
+  at the top;
+- the route and its waypoint, the air tracks and the threats' rings; the rose's edge is 40 km
+  out;
+- top left, the steering to the waypoint (bearing / nautical miles) and the waypoint's number,
+  bearing and range;
+- top right, the safety height (**SFTY**, 1,000 ft over the ground under you), the map's scale
+  and your speed;
+- along the bottom, the display's mode legends **BTM**, **MOV** and **T**. They are only
+  legends: the HLD is not a touchscreen.
+
+**To put a page on the HLD,** bring it up on either lateral display and touch that display's
+**HLD** tab (the last one along the top). The page moves to the HLD and the HLD's page moves to
+that lateral display: the two swap. Touch **HLD** on the same display again to swap them back.
+
+![The targeting pod sent to the head-level display: its picture, collimated, in the middle; the situation now on the right display; the GM on the left display as the SOI](images/rafale_hld_pod.png)
+
+For example, to watch the targeting pod at head level:
+
+1. Touch **TGP** on the right display: the pod's page comes up there.
+2. Touch **HLD** on the right display: the pod's picture goes to the HLD, and the situation comes
+   down to the right display (as a plain situation page, heading up).
+3. Fly the attack with the pod at head level. You look from the HUD to the picture under it
+   without refocusing.
+4. Touch **HLD** on the right display again: the situation goes back to the HLD and the pod comes
+   back down.
+
+The HLD shows any page, the pod's picture included. The tactical situation with its compass rose
+is drawn only there. In VR the HLD's picture keeps its size as you move your head: lean back and
+the hood cuts off more of its edges, lean in and you see all of it.
+
+### 16.4.4 The touch menu
+
+![The touch menu's three pages, the autopilot display (top right) and the fuel display (bottom right)](images/rafale_small.png)
+
+The touch menu, left of the left display, has nine keys and the mission's clock under them. The
+last key turns to the next page (**>2**, **>3**, **>1**). A key lights yellow while its mode is on.
+
+| Page | Key | What it does |
+|---|---|---|
+| 1 | **UPD** | On to the next steerpoint. |
+| | **COM** | The radio menu (chapter 4.7a). |
+| | **IFF** | Asks the aircraft ahead who they are. |
+| | **A/A**, **A/S** | The HUD's air-to-air and air-to-ground modes (16.4.2). |
+| | **EMC** | Emission control: the radar to standby and back. |
+| | **APP** | The approach: the ILS. |
+| | **FPL** | The flight plan: the NAV page on the left display. |
+| 2 | **NAV** | The HUD's navigation mode. |
+| | **A/P** | The autopilot on and off. |
+| | **NVG** | The night vision goggles. |
+| | **JAM** | The jammer on and off. |
+| | **DCY** | Releases a decoy. |
+| | **MAP** | Steps the left display's page, as F3 does. |
+| | **CAUT** | Master caution: silences the alarms. |
+| | **TGT** | Locks the nearest target ahead. |
+| 3 | **SOI** | Moves the sensor of interest to the next display that can have it. |
+| | **FLIR** | The pod's infrared picture on and off. |
+| | **NEAR** | Locks the nearest target ahead. |
+| | **NEXT** | The next target. |
+| | **NONE** | Drops the target. |
+| | **WPN** | The next weapon. |
+| | **DTL** | The graphics detail level (Alt D). |
+
+### 16.4.5 The autopilot, standby and fuel displays
+
+**The autopilot display**, under the touch menu, has three hexagonal keys: **A/P**, **ALT SEL**
+(**TF** while the autopilot follows the terrain) and **NAV**. Each one engages the autopilot, or
+leaves it. Under them it shows the height the autopilot holds (**ALT**), your speed (**KT**), the
+waypoint's bearing (**HDG**) and its number (**WP**).
+
+**The standby display**, right of the right display, is the standby attitude indicator: the
+horizon with the speed and altitude tapes, the heading under them, Mach and g.
+
+**The fuel display** under it shows the two feeder tanks as bars with their contents (kg), the
+**TOTAL** fuel (kg), the **FUEL FLOW** (tonnes an hour) and each engine's **N2**.
+
+**MFD panels.** If you give a lateral display to an MFD panel's monitor (OPTIONS > CONTROLS > MFD
+PANELS), it is a touchscreen there too: the mouse, or a touch, works its tabs, its stores and the
+SOI as in the cockpit.
 
 # APPENDICES
 

@@ -217,6 +217,8 @@ fn attach(
         image: tex.image.clone(),
         proj: Vec4::new(CX, CY, SCALE, SCALE),
         style: Vec4::new(1.0, 1.0, 0.0, 0.0),
+        video: None,
+        video_proj: Vec4::ZERO,
         sharp: false,
         ink_depth: false,
     });
@@ -254,6 +256,8 @@ pub(crate) fn spawn_scene_visor(
         image: tex.image.clone(),
         proj: Vec4::new(CX, CY, SCALE, SCALE),
         style: Vec4::new(1.0, 1.0, 0.0, 0.0),
+        video: None,
+        video_proj: Vec4::ZERO,
         sharp: false,
         ink_depth: false,
     });
