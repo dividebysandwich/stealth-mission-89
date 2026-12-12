@@ -86,13 +86,13 @@ SEAT_TOP = -0.78
 # Side consoles: inboard and outboard edges, aft and forward ends, top.
 CONSOLE_X = (0.31, 0.50)
 CONSOLE_Y = (-0.35, 0.58)
-CONSOLE_TOP = -0.58
+CONSOLE_TOP = -0.64
 # Cyclic: pivot on the right console, its grip raised on a short shaft.
-CYCLIC_PIVOT = Vector((0.38, 0.14, CONSOLE_TOP))
+CYCLIC_PIVOT = Vector((0.38, 0.29, CONSOLE_TOP))
 CYCLIC_RAISE = 0.06
 # Collective: handle (lowered) and pivot left of the seat, swing (degrees).
-COLLECTIVE_HANDLE = Vector((-0.27, 0.12, -0.62))
-COLLECTIVE_PIVOT = Vector((-0.27, -0.25, -0.70))
+COLLECTIVE_HANDLE = Vector((-0.27, 0.27, -0.68))
+COLLECTIVE_PIVOT = Vector((-0.27, -0.10, -0.76))
 COLLECTIVE_SWING = 28.0
 # Where the hand holds the collective's grip, in the grip's frame (mm, negated).
 GRIP_HAND = Vector((0.0, -50.0, 4.0))
