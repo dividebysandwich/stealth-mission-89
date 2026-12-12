@@ -12,9 +12,13 @@ uniform vec4 u_tint;
 // Canvas pixel of the boresight (xy), canvas pixels per unit of the tangent plane (zw).
 uniform vec4 u_proj;
 // x: 1 = modern HUD (monochrome ink drawn in the HUD colour), y: brightness, z: the colour
-// (`HudColour`: green, amber, cyan, white, red, purple).
+// (`HudColour`: green, amber, cyan, white, red, purple), w: 1 = the video under the blank texels.
 uniform vec4 u_style;
 uniform sampler2D u_base_tex;
+// A picture under the canvas (the Rafale's pod picture on its head-level display) and its
+// projection (as `u_proj`, in its pixels).
+uniform sampler2D u_video_tex;
+uniform vec4 u_video_proj;
 
 #ifdef VERTEX
 #ifndef SINGLE
@@ -73,14 +77,22 @@ void main() {
         o_colour = vec4(HUD_COLOURS[clamp(int(u_style.z), 0, 5)] * u_style.y * (0.75 + 0.6 * c.r), a);
         return;
     }
-    // The ink over the tint over what is behind.
+    // The ink over the tint (or the video) over what is behind.
+    vec4 under = u_tint;
+    if (u_style.w > 0.5) {
+        vec2 v = vec2(u_video_proj.x + u_video_proj.z * v_dir.x / z, u_video_proj.y - u_video_proj.w * v_dir.y / z);
+        vec2 vsize = vec2(textureSize(u_video_tex, 0));
+        if (v.x >= 0.0 && v.y >= 0.0 && v.x < vsize.x && v.y < vsize.y) {
+            under = vec4(textureLod(u_video_tex, v / vsize, 0.0).rgb, 1.0);
+        }
+    }
     float a = inside ? c.a : 0.0;
     if (a <= 0.01) {
-        if (u_tint.a <= 0.0) { discard; }
-        o_colour = u_tint;
+        if (under.a <= 0.0) { discard; }
+        o_colour = under;
         return;
     }
-    float out_a = a + (1.0 - a) * u_tint.a;
-    o_colour = vec4((c.rgb * u_style.y + (1.0 - a) * u_tint.a * u_tint.rgb) / out_a, out_a);
+    float out_a = a + (1.0 - a) * under.a;
+    o_colour = vec4((c.rgb * u_style.y + (1.0 - a) * under.a * under.rgb) / out_a, out_a);
 }
 #endif

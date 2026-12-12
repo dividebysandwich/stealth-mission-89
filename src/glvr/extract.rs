@@ -85,6 +85,9 @@ pub struct GlassItem {
     pub proj: Vec4,
     pub style: Vec4,
     pub texture: AssetId<Image>,
+    /// A picture under the canvas's blank texels (the Rafale's pod picture on its head-level
+    /// display, `style.w`) and its projection (as `proj`, in its pixels).
+    pub video: Option<(AssetId<Image>, Vec4)>,
 }
 
 /// An effect's kind (its program in render.rs): explosion particles, trails, rotor discs,
@@ -891,13 +894,15 @@ impl Extractor {
         let materials = world.resource::<Assets<HudGlassMaterial>>();
         for (common, material) in q.hud.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let glass = (m.tint, m.proj, m.style, m.image.id());
+            let video =
+                m.video.as_ref().filter(|_| m.style.w > 0.5).map(|v| (v.id(), m.video_proj));
+            let glass = (m.tint, m.proj, m.style, m.image.id(), video);
             self.glass_item(cull, list, meshes, images, &common, glass);
         }
         let materials = world.resource::<Assets<HmdMaterial>>();
         for (common, material) in q.hmd.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let glass = (m.tint, m.proj, m.style, m.image.id());
+            let glass = (m.tint, m.proj, m.style, m.image.id(), None);
             self.glass_item(cull, list, meshes, images, &common, glass);
         }
     }
@@ -928,7 +933,13 @@ impl Extractor {
         meshes: &Assets<Mesh>,
         images: &Assets<Image>,
         common: &CommonItem,
-        (tint, proj, style, texture): (Vec4, Vec4, Vec4, AssetId<Image>),
+        (tint, proj, style, texture, video): (
+            Vec4,
+            Vec4,
+            Vec4,
+            AssetId<Image>,
+            Option<(AssetId<Image>, Vec4)>,
+        ),
     ) {
         if cull.seen(common) != Some(true) {
             return;
@@ -938,6 +949,9 @@ impl Extractor {
             return;
         }
         self.send_image(images, texture);
+        if let Some((v, _)) = video {
+            self.send_image(images, v);
+        }
         list.glass.push(GlassItem {
             mesh: id,
             model: common.1.to_matrix(),
@@ -945,6 +959,7 @@ impl Extractor {
             proj,
             style,
             texture,
+            video,
         });
     }
 

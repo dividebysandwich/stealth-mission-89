@@ -96,6 +96,7 @@ pub(super) struct Program {
     tint: Option<glow::UniformLocation>,
     proj: Option<glow::UniformLocation>,
     style: Option<glow::UniformLocation>,
+    video_proj: Option<glow::UniformLocation>,
     viewport: Option<glow::UniformLocation>,
     proj_y: Option<glow::UniformLocation>,
     dot_colour: Option<glow::UniformLocation>,
@@ -466,6 +467,7 @@ pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result
         gl.use_program(Some(program));
         gl.uniform_1_i32(at("u_base_tex").as_ref(), 0);
         gl.uniform_1_i32(at("u_emissive_tex").as_ref(), 1);
+        gl.uniform_1_i32(at("u_video_tex").as_ref(), 1);
         gl.uniform_1_i32(at("u_stars").as_ref(), STAR_UNIT as i32);
         for (name, unit) in
             ["u_ocean_disp", "u_ocean_deriv", "u_ocean_mask"].iter().zip(OCEAN_UNITS)
@@ -491,6 +493,7 @@ pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result
             tint: at("u_tint"),
             proj: at("u_proj"),
             style: at("u_style"),
+            video_proj: at("u_video_proj"),
             viewport: at("u_viewport"),
             proj_y: at("u_proj_y"),
             dot_colour: at("u_dot_colour"),
@@ -2070,6 +2073,10 @@ impl Renderer {
 
     fn draw_glass(&self, item: &GlassItem) {
         let Some(&(texture, _, _)) = self.textures.get(&item.texture) else { return };
+        // The picture under the blank texels, if it is drawn yet (else the tint: `style.w` 0).
+        let video = item.video.and_then(|(id, proj)| Some((self.textures.get(&id)?.0, proj)));
+        let mut style = item.style;
+        style.w = if video.is_some() { 1.0 } else { 0.0 };
         let p = &self.glass;
         let gl = &self.gl;
         // SAFETY: the context is current; the texture is this renderer's.
@@ -2082,9 +2089,14 @@ impl Renderer {
             );
             gl.uniform_4_f32_slice(p.tint.as_ref(), &item.tint.to_array());
             gl.uniform_4_f32_slice(p.proj.as_ref(), &item.proj.to_array());
-            gl.uniform_4_f32_slice(p.style.as_ref(), &item.style.to_array());
+            gl.uniform_4_f32_slice(p.style.as_ref(), &style.to_array());
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+            if let Some((video, proj)) = video {
+                gl.uniform_4_f32_slice(p.video_proj.as_ref(), &proj.to_array());
+                gl.active_texture(glow::TEXTURE1);
+                gl.bind_texture(glow::TEXTURE_2D, Some(video));
+            }
         }
         if let Some(m) = self.bind_mesh(item.mesh) {
             self.submit(m);
