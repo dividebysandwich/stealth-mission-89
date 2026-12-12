@@ -374,7 +374,8 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F4e
         | PanelStyle::F4eWso
         | PanelStyle::F15e
-        | PanelStyle::F15eWso => MM_TEXELS,
+        | PanelStyle::F15eWso
+        | PanelStyle::Rafale => MM_TEXELS,
     }
 }
 
@@ -463,7 +464,14 @@ pub(super) fn screen(
         }
         // Only the RAH-66, the CH-47F and the F-22A have the multipurpose displays.
         CanvasRole::Lmpd | CanvasRole::Rmpd => (
-            if (if role == CanvasRole::Lmpd { layout.lmpd } else { layout.rmpd }).is_some() {
+            if layout.style == PanelStyle::Rafale && layout.lmpd.is_some() {
+                // The Rafale's touch menu and fuel readout (rafale::small).
+                if role == CanvasRole::Lmpd {
+                    Canvas::scaled(75, 100, 2)
+                } else {
+                    Canvas::scaled(80, 60, 2)
+                }
+            } else if (if role == CanvasRole::Lmpd { layout.lmpd } else { layout.rmpd }).is_some() {
                 let (w, h) = crate::mpd::MPD_CANVAS;
                 Canvas::scaled(w, h, crate::mpd::MPD_SCALE)
             } else {

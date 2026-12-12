@@ -36,6 +36,7 @@ mod model;
 mod occlusion;
 pub mod physical;
 mod pick;
+mod rafale_layout;
 pub mod scene;
 mod shading;
 pub mod tooltips;

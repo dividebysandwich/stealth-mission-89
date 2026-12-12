@@ -12,7 +12,8 @@
 //! `build_cockpit_mh60r.py`, the F/A-18E's by `build_cockpit_fa18e.py`, the A-6's two by
 //! `build_cockpit_a6.py`: `cockpit_a6.glb`, the pilot's, and `cockpit_a6_bn.glb`, the
 //! bombardier/navigator's, the F-14's two by `build_cockpit_f14.py`: `cockpit_f14.glb`, the
-//! pilot's, and `cockpit_f14_rio.glb`, the radar intercept officer's).
+//! pilot's, and `cockpit_f14_rio.glb`, the radar intercept officer's, the Rafale's
+//! `cockpit_rafale.glb` by `build_cockpit_rafale.py` from the contributed model's cockpit).
 //!
 //! Every visible part comes from the model. The game binds behaviour to it by material name
 //! and by object custom properties (glTF extras):
@@ -1305,6 +1306,7 @@ mod tests {
             (PanelStyle::F15e, "cockpit_f15e", "build_cockpit_f15e"),
             (PanelStyle::F15eWso, "cockpit_f15e_wso", "build_cockpit_f15e_wso"),
             (PanelStyle::F35c, "cockpit_f35c", "build_cockpit_f35c"),
+            (PanelStyle::Rafale, "cockpit_rafale", "build_cockpit_rafale"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1356,6 +1358,7 @@ mod tests {
             ("cockpit_f15e", PanelStyle::F15e),
             ("cockpit_f15e_wso", PanelStyle::F15eWso),
             ("cockpit_f35c", PanelStyle::F35c),
+            ("cockpit_rafale", PanelStyle::Rafale),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1538,6 +1541,15 @@ mod tests {
                     "label_NEAR",
                 ],
                 PanelStyle::C130 => vec!["screen_lmpd", "ded", "trackcam_left", "label_NEAR"],
+                // The Rafale's head-level display (the third), its touch menu and fuel screens.
+                PanelStyle::Rafale => vec![
+                    "screen_third",
+                    "screen_lmpd",
+                    "screen_rmpd",
+                    "trackcam_left",
+                    "trackcam_third",
+                    "label_NEAR",
+                ],
                 PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
                 }

@@ -135,6 +135,10 @@ pub enum PanelStyle {
     /// panel, its portals, `crate::f35`), the square standby flight display under it in
     /// the centre column, no HUD (the helmet draws its symbols), a side stick (`f35c_layout`).
     F35c,
+    /// The Rafale C's: the head-level display under the HUD between the two lateral touch
+    /// displays, the small touch menu and fuel screens left, the standby attitude display
+    /// right; a side stick (`rafale_layout`).
+    Rafale,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -162,7 +166,7 @@ impl PanelStyle {
             // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
             | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
-            | F15eWso | F35c => NightLight::NvisGreen,
+            | F15eWso | F35c | Rafale => NightLight::NvisGreen,
         }
     }
 }
@@ -664,7 +668,8 @@ impl PanelStyle {
             | PanelStyle::Ea18gEwo
             | PanelStyle::F111
             | PanelStyle::F111Wso
-            | PanelStyle::F15e => 3,
+            | PanelStyle::F15e
+            | PanelStyle::Rafale => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
             // The A-6 and the F-14 have none.
@@ -709,6 +714,7 @@ impl PanelLayout {
             PanelStyle::F15e => Self::f15e(),
             PanelStyle::F15eWso => Self::f15e_wso(),
             PanelStyle::F35c => Self::f35c(),
+            PanelStyle::Rafale => Self::rafale(),
         }
     }
 
@@ -4052,7 +4058,7 @@ mod tests {
         }
     }
 
-    fn all() -> [PanelLayout; 29] {
+    fn all() -> [PanelLayout; 30] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -4083,6 +4089,7 @@ mod tests {
             PanelLayout::f4e(),
             PanelLayout::f4e_wso(),
             PanelLayout::f15e(),
+            PanelLayout::rafale(),
         ]
     }
 

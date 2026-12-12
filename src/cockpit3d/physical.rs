@@ -69,6 +69,8 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
     match style {
         // The F-117A's: the right MFD is the large centre one, the third right of it.
         P::Modern => [m(Left), m(Third), m(Right), None, None],
+        // The Rafale's head-level display between its two lateral displays.
+        P::Rafale => [m(Left), m(Third), m(Right), None, None],
         P::F22 => [m(Left), m(Third), m(Right), m(Fourth), None],
         // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs; the
         // Tornado WSO's centre MFD and the small one under it; the side by side cockpits' other
@@ -274,7 +276,7 @@ mod tests {
         [
             Classic, Modern, F16, Ah1z, Tornado, A10, Rah66, Av8b, Oh58, Ch47, F22, C5, C130, Ah64,
             Ah64Cpg, Oh58Cpg, Rah66Cpg, Mh60r, Fa18e, Ea18gEwo, A6, A6Bn, F14, F14Rio, TornadoWso,
-            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c,
+            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c, Rafale,
         ]
     };
 

@@ -1297,16 +1297,16 @@ const fn rafale_point(x: f32, s: f32, z: f32) -> Vec3 {
 static RAFALE: AircraftSpec = AircraftSpec {
     model: "aircraft_200",
     model_lift: RAFALE_LIFT,
-    // Under the canopy (glass s 2.46..5.94 m, its top 1.17 m), where the cockpit model's pilot
-    // sits (tools/models/rafale_source.py).
-    eye: rafale_point(0.0, 4.14, 0.88),
+    // Under the canopy (glass s 2.46..5.94 m, its top 1.17 m), a head's length in front of the
+    // cockpit model's head rest (tools/models/rafale_source.py `COCKPIT_EYE`).
+    eye: rafale_point(0.0, 4.04, 0.88),
     cockpit_view: Some(CockpitView {
         canopy_colours: &[144, 145],
-        cut: (Vec3::new(-0.50, -1.10, -1.55), Vec3::new(0.50, 0.45, 1.90)),
+        cut: (Vec3::new(-0.50, -1.10, -1.45), Vec3::new(0.50, 0.45, 2.00)),
         two_sided: false,
         parts: false,
     }),
-    cockpit: (PanelStyle::F22, "cockpit_f22"),
+    cockpit: (PanelStyle::Rafale, "cockpit_rafale"),
     cockpit_size: 1.0,
     vr_scale: 1.25 * 0.7,
     vr_eye_height: None,
@@ -2180,6 +2180,7 @@ mod tests {
             AircraftKind::F4E,
             AircraftKind::F15E,
             AircraftKind::F35C,
+            AircraftKind::Rafale,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(

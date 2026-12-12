@@ -797,7 +797,14 @@ fn radar_bars() -> Tip {
 
 /// The tooltip of a live display (None: the HUD and the atlases).
 pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
+    let rafale = style == PanelStyle::Rafale;
     let id = match role {
+        // The Rafale's lateral displays, head-level display, touch menu and fuel readout.
+        CanvasRole::Left if rafale => "tip-display-lateral-left",
+        CanvasRole::Right if rafale => "tip-display-lateral-right",
+        CanvasRole::Third if rafale => "tip-display-hld",
+        CanvasRole::Lmpd if rafale => "tip-display-touch-menu",
+        CanvasRole::Rmpd if rafale => "tip-display-fuel",
         CanvasRole::Left => "tip-display-left",
         CanvasRole::Right if style == PanelStyle::Modern => "tip-display-centre",
         CanvasRole::Right if style == PanelStyle::F22 => "tip-display-centre-mfd",
@@ -1352,6 +1359,7 @@ mod tests {
             PanelStyle::F4eWso,
             PanelStyle::F15e,
             PanelStyle::F15eWso,
+            PanelStyle::Rafale,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));
