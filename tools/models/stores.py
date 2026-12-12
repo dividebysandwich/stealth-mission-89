@@ -633,7 +633,7 @@ def tomahawk():
 SM6_PAINTS = {224: WHITE, 225: WHITE, 226: GREY, 239: DARK}
 SM6_LENGTH = 6.55
 # The file's nose, the body's tail, the booster's tail (its own units), and its axis' height.
-SM6_NOSE, SM6_BODY_TAIL, SM6_TAIL, SM6_AXIS = -2.49, 1.331, 2.329, 0.116
+SM6_NOSE, SM6_BODY_TAIL, SM6_TAIL, SM6_AXIS = -2.49, 1.310, 2.329, 0.116
 
 
 def sm6_parts():
