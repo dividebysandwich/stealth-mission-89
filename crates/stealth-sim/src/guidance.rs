@@ -79,6 +79,8 @@ pub fn profile(spec: i32) -> Option<Profile> {
         20 | 36 => rocket(12.0, 4.0, 15.0), // AA-9
         21 | 37 => rocket(6.0, 3.0, 30.0), // AA-10
         22 => rocket(8.0, 3.0, 35.0), // AIM-120
+        // R-77: the AMRAAM's class, its lattice fins pulling harder.
+        crate::ai_loadout::AA12 => rocket(8.0, 3.0, 40.0),
         23 | 32 => Profile { drag: AIM9_DRAG, ..rocket(5.0, 2.0, 35.0) }, // AIM-9
         24 => rocket(6.0, 3.0, 20.0), // HARM
         // Shrike: a short burn and little pull, so it reaches well under half as far.

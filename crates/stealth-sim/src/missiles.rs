@@ -297,7 +297,9 @@ impl Sim {
                 if l > 2 && self.obj(l).flags & oflags::TRACKING == 0 {
                     locked = false;
                 }
+                // (The R-77 is fire and forget: its own radar finds the target.)
                 if l <= 0
+                    && spec != crate::ai_loadout::AA12
                     && self
                         .flights
                         .get((-l) as usize)

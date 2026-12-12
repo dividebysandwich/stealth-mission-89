@@ -367,7 +367,11 @@ mod tests {
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 73);
+        assert_eq!(t.missiles.len(), 74);
+        // The R-77, appended: farther and harder turning than the AA-10, its own model.
+        let (aa10, aa12) = (&t.missiles[21], &t.missiles[crate::ai_loadout::AA12 as usize]);
+        assert_eq!((aa12.name.as_str(), aa12.model), ("AA-12", 41));
+        assert!(aa12.lock_range > aa10.lock_range && aa12.turn > aa10.turn);
         // The Chaparral's and the Burkes' missiles, appended.
         assert_eq!(t.missiles[crate::aaa::MIM72 as usize].name, "MIM-72 Chaparral");
         assert_eq!(t.missiles[crate::naval::SM2 as usize].name, "RIM-66 SM-2MR");

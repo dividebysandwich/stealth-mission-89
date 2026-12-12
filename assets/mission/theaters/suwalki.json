@@ -176,7 +176,7 @@
     "fuel":0,
     "plane_type":32,
     "flags":129,
-    "reserved":[21,0,0]
+    "reserved":[73,0,0]
    },
    {
     "waypoint":0,
@@ -254,7 +254,7 @@
     "roll":0,
     "speed":0,
     "fuel":0,
-    "plane_type":32,
+    "plane_type":63,
     "flags":257,
     "reserved":[37,0,0]
    },

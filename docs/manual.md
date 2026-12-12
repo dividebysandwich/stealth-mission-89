@@ -3046,7 +3046,7 @@ light warns of any missile.
 |---|---|---|
 | Radar command | SA-2, SA-5, Tiger, Seacat | Chaff; ECM (always works). |
 | Semi-active radar | SA-8B, SA-11, SA-15, SA-17, SA-22, SA-N-4, SA-N-7, Hawk, Rapier, AA-6, AA-7, AA-9, AIM-7 | Chaff; ECM beyond a minimum distance. |
-| Active radar | SA-10, SA-12, SA-21, SA-N-6, AA-10 | ECM beyond a minimum distance; chaff only while flying at right angles to the missile. |
+| Active radar | SA-10, SA-12, SA-21, SA-N-6, AA-10, AA-12 | ECM beyond a minimum distance; chaff only while flying at right angles to the missile. |
 | Infrared, all-aspect | AA-2, AA-6 (IR), SA-N-5, SA-14 | Flares; IR jammer (always works). |
 | Infrared, rear-aspect | SA-13, AA-8, AA-10 (IR), AIM-9 (older) | Flares; IR jammer beyond a minimum distance. Can only lock on from behind you. |
 
@@ -4553,8 +4553,8 @@ East, DS Desert Storm, CU Cuba, KO Korea, UA Ukraine, GF Gulf of Finland, SG Suw
 | <img src="images/units/ac_mig29.png" width="200"> | **MiG-29 Fulcrum** | Fighter. Doppler radar, 80 km. Armament: AA-10 (active radar, 64 km) in CE, NC; AA-10 (IR rear-aspect, 64 km) in CU, KO, DS, LB, ME. |
 | <img src="images/units/ac_su27.png" width="200"> | **Su-27 Flanker** | Fighter. Doppler radar, 80 km. Armament: AA-10 (IR rear-aspect, 64 km). Theaters: CE, KO, NC, UA, GF, SG. |
 | <img src="images/units/ac_su27.png" width="200"> | **Su-34 Fullback** | The modern theaters' strike fighter (drawn with the Su-27 model). Doppler radar 80 km, AA-8 (IR rear-aspect, 12 km). Theaters: UA, GF, SG. |
-| <img src="images/units/ac_su27.png" width="200"> | **Su-35 Flanker-E** | The modern theaters' fighter: taller fins and a longer tail sting than the Su-27. Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG; the Modern era of CE, NC and ME. |
-| <img src="images/units/ac_su27.png" width="200"> | **Su-30SM Flanker-H** | Two-seat multirole fighter with canards, from 2012. Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG; the Modern era of CE and ME. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-35 Flanker-E** | The modern theaters' fighter: taller fins and a longer tail sting than the Su-27. Doppler radar 100 km, AA-12 (active radar, fire and forget, 72 km). Theaters: UA, GF, SG; the Modern era of CE and NC, and of ME with the AA-10. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-30SM Flanker-H** | Two-seat multirole fighter with canards, from 2012. Doppler radar 100 km, AA-12 (active radar, fire and forget, 72 km). Theaters: UA, GF, SG; the Modern era of CE, and of ME with the AA-10. |
 | <img src="images/units/ac_su27.png" width="200"> | **Su-33 Flanker-D** | The Northern Fleet's carrier fighter with canards and folding wings, from 1998, flying from shore bases here. Doppler radar 80 km, AA-10 (active radar, 64 km). Theater: the Modern era of NC. |
 | <img src="images/units/ac_yak38.png" width="200"> | **Yak-38 Forger** | Carrier-based fighter. Pulse radar, 50 km. Armament: AA-2 (IR, 14 km) in VN; AA-8 (IR rear-aspect, 12 km) in NC. |
 | <img src="images/units/ac_mirage_f1.png" width="200"> | **Mirage F-1** | Fighter (Iraq). Doppler radar, 100 km. Armament: AA-6 (semi-active radar, 50 km). Theater: DS. |

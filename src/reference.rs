@@ -216,6 +216,7 @@ fn years_of(name: &str) -> Years {
         "BGM-109 Tomahawk" => (1983, None),
         "RIM-66 SM-2MR" => (1983, None),
         "RIM-174 SM-6" => (2013, None),
+        "R-77 (AA-12 Adder)" => (1994, None),
         "Arleigh Burke" => (1991, None),
         "Leopard 2" => (1979, None),
         "M2 Bradley" => (1981, None),
@@ -277,7 +278,7 @@ impl Entry {
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
 /// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 41] = {
+const FLIGHTS: [(&str, Category, Side, u16); 42] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
@@ -322,6 +323,7 @@ const FLIGHTS: [(&str, Category, Side, u16); 41] = {
         ("RIM-174 SM-6", M, B, 99),
         ("Iskander-M", M, R, 87),
         ("Kh-101", M, R, 88),
+        ("R-77 (AA-12 Adder)", M, R, 41),
     ]
 };
 

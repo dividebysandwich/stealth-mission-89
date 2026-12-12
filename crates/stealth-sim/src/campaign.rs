@@ -1829,10 +1829,15 @@ impl Sim {
         };
         let types = self.era_types(blue, Job::Fighter).filter(|v| !v.is_empty());
         let spec = self.pick_reaching(types.as_deref().unwrap_or(classic), from, (x, y));
-        // Its missile: radar-guided air-to-air of its era.
+        // Its missile: radar-guided air-to-air of its era (the Su-35's and Su-30SM's the R-77).
         let missile = match spec {
             0 | 25 => 19,
             21 | 22 => 31,
+            crate::ai_missions::SU35 | crate::ai_missions::SU30
+                if (crate::ai_loadout::AA12 as usize) < self.missile_types.len() =>
+            {
+                crate::ai_loadout::AA12
+            }
             _ => 21,
         };
         let loadout = self.era_loadout(blue, AiLoadout::for_task(spec, missile, task));

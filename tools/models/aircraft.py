@@ -4336,13 +4336,15 @@ BUILDERS = {
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo,
-# Tomahawk; and the ships' SM-6 in flight.
+# Tomahawk; the ships' SM-6 and the enemy fighters' R-77 in flight.
 STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "flamingo_fp5",
                    # The carrier groups' Tomahawk, and the SM-6 on its booster as their escorts
                    # fire it (98, the AIM-174B store, is the SM-2MR without one).
-                   97: "tomahawk", 99: "sm6"}
+                   97: "tomahawk", 99: "sm6",
+                   # The enemy fighters' R-77 (AA-12) in flight (the old unused 41).
+                   41: "r77"}
 # Models no part of the game draws.
-UNUSED = [41, 42]
+UNUSED = [42]
 K = 16.384
 MAX_DIST = 32769
 

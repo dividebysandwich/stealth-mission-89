@@ -661,6 +661,14 @@ def sm6():
     return Store(missile.add(booster), motor_flame(tail, 0.24, 2.6))
 
 
+def r77():
+    """R-77 (AA-12 Adder, contributed): the enemy fighters' active radar missile in flight, its
+    small wings mid-body and the lattice fins at its tail; its motor's flame (slot 14)."""
+    paints = {224: WHITE, 227: GREY, 233: JET_GREY, 239: DARK}
+    (missile,) = contributed_missile("r77.blend", ["Cube"], 3.6, -2.191, 2.189, -0.004, paints)
+    return Store(missile, motor_flame(-1.8, 0.1, 1.6))
+
+
 def maverick():
     """AGM-65: the glass seeker dome, the stubby body, the long-chord delta wings and the
     control fins behind them."""

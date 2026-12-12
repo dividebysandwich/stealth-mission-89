@@ -1124,12 +1124,15 @@ fn sync_aaa(
 
 /// The model an AI missile of type `spec` is drawn with besides its motor's glow: the missile
 /// table's model when it is one of the stores' or the missiles' own (the Chaparral's MIM-72,
-/// the ships' Standard missiles); none for the rest, which share the classic missile shapes
-/// and stay a glow.
+/// the ships' Standard missiles, the enemy fighters' R-77); none for the rest, which share the
+/// classic missile shapes (models 1, 10, 11, 12 and 15) and stay a glow.
 pub(crate) fn ai_missile_model(data: &stealth_sim::SimData, spec: i32) -> Option<i32> {
     let model = data.missile(spec).model as i32;
-    (model >= 50).then_some(model)
+    (model >= 50 || model == R77_MODEL).then_some(model)
 }
+
+/// The R-77's own model (tools/models/stores.py `r77`, in the old unused aircraft.glb slot).
+const R77_MODEL: i32 = 41;
 
 /// A camera-facing dot of constant screen size (a parent carrying the position).
 pub(crate) fn spawn_dot(

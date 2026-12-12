@@ -243,6 +243,11 @@
         (id: "sm6", name: "RIM-174 SM-6", family: Sam, range_km: 240, mach: 3.5, g: 30, seeker: TrackViaMissile, model: 99, from: 2013),
         // The F/A-18E's AIM-174B (appended): the SM-6 hung from a pylon, without its booster.
         (id: "aim174", name: "AIM-174B", family: Air, range_km: 240, mach: 3.5, g: 22, seeker: PlayerAam, model: 1, from: 2024),
+        // The R-77 (AA-12 Adder) of the enemy's later fighters (appended): an active radar,
+        // fire-and-forget missile with lattice tail fins, longer reaching and more agile than
+        // the AA-10, drawn with JustMob's model. Its own radar guides it (the SAMs' active
+        // class): chaff draws it off only while beaming it.
+        (id: "aa12", name: "AA-12", family: Air, range_km: 80, mach: 4.0, g: 40, seeker: TrackViaMissile, model: 41, from: 1994),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well

@@ -503,7 +503,8 @@ turning radar part) and the M48 Chaparral
 each hidden once fired) in `air_defence.py`; the MiG-29 (`aircraft_016`, `mig29.blend`) and the Su-27 family (`su27.blend`, the
 variants side by side in one file: the Su-27 `aircraft_022`, Su-35 `038`, Su-33 `039` and Su-30SM
 `040`; its Su-30MKK is not used) in `aircraft.py`; the Tomahawk (`aircraft_097`, `tomahawk.blend`) and the SM-6 with its booster and
-without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) in `stores.py`; the Arleigh
+without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) and the R-77 (`aircraft_041`,
+`r77.blend`, drawn in flight) in `stores.py`; the Arleigh
 Burke (`burke.blend`) in `ships.py`. Where the simulation needs a model's pivots and mounts (the
 Chaparral's launch station and rails, the Burke's launch cells) the builder prints them, and
 `CHAPARRAL_*` in `crates/stealth-sim/src/aaa.rs` and `BURKE_VLS` in `naval.rs` repeat them.

@@ -12,6 +12,8 @@ pub const AIM7: i32 = 31;
 /// The enemy's short range infrared missiles: the AA-8, and the later fighters' AA-11.
 pub const AA8: i32 = 17;
 pub const AA11: i32 = 50;
+/// The R-77 (AA-12 Adder): the later enemy fighters' fire-and-forget radar missile.
+pub const AA12: i32 = 73;
 /// Missiles of a patrol: its era's radar missile, and infrared ones for the close fight.
 const PATROL_MISSILES: i32 = 2;
 const PATROL_IR: i32 = 2;
