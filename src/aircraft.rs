@@ -1814,7 +1814,10 @@ impl AircraftKind {
     /// the low-level penetration under the radars. The F-111F and the F-15E (its LANTIRN
     /// navigation pod's radar) have them too.
     pub fn strike_systems(self) -> bool {
-        matches!(self, AircraftKind::Tornado | AircraftKind::F111 | AircraftKind::F15E)
+        matches!(
+            self,
+            AircraftKind::Tornado | AircraftKind::F111 | AircraftKind::F15E | AircraftKind::Rafale
+        )
     }
 
     /// A weapon systems officer in the other seat as the Tornado's: his own sensor of interest,

@@ -1130,8 +1130,14 @@ impl AvionicsState {
             // moving map), no HARM or RCS page.
             && (!self.f15e() || crate::strike_eagle::mpd::has(f))
             && (!self.f35() || crate::f35::pages::has(f))
-            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews) || self.f15e() || self.f35())
-            && (!matches!(f, Format::Fuel | Format::Icaws | Format::Fcs | Format::Cni) || self.f35())
+            && (!self.rafale() || crate::rafale::pages::has(f))
+            && (!matches!(f, Format::Adi | Format::Hud | Format::Tews)
+                || self.f15e()
+                || self.f35()
+                || (self.rafale() && f == Format::Tews))
+            && (!matches!(f, Format::Fuel | Format::Icaws | Format::Fcs | Format::Cni)
+                || self.f35()
+                || (self.rafale() && f == Format::Fuel))
             // The F-4E's engine instruments are on its panels, not on its radar scopes.
             && (f != Format::Eng || self.aircraft != crate::aircraft::AircraftKind::F4E)
     }
@@ -1175,6 +1181,23 @@ impl AvionicsState {
         self.menu = [None; 4];
         self.modes = [None; 3];
         // SMS: the stores, not the mission orders.
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
+    }
+
+    /// The aircraft is the Rafale: its touchscreens' pages (`rafale::pages`).
+    pub fn rafale(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::Rafale
+    }
+
+    /// The Rafale's displays at the start: the terrain following page on the left one, the
+    /// engines on the right one, the tactical situation on the head-level display.
+    pub fn rafale_start(&mut self) {
+        self.rows = [None; 4];
+        self.formats = [Format::Tf, Format::Eng, Format::Hsd, Format::Sms];
+        self.menu = [None; 4];
+        self.modes = [None; 3];
         self.sms_ord = false;
         self.soi = Some(Format::Hsd);
         self.fix_soi();
@@ -1349,6 +1372,8 @@ impl AvionicsState {
                 let f = match mode {
                     // (The F-4E's scope keeps what it shows: it has no situation display.)
                     HudMode::Nav if self.aircraft == crate::aircraft::AircraftKind::F4E => None,
+                    // (The Rafale's situation is on its head-level display.)
+                    HudMode::Nav if self.rafale() => None,
                     HudMode::Nav => Some(Format::Hsd),
                     HudMode::Air => self.radar.then_some(Format::Fcr),
                     HudMode::Gnd => self.radar.then_some(Format::Gm),
@@ -1435,6 +1460,9 @@ impl AvionicsState {
         }
         if self.f35() {
             self.f35_start();
+        }
+        if self.rafale() {
+            self.rafale_start();
         }
     }
 
@@ -2015,6 +2043,11 @@ pub fn draw_full(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt,
     draw_page(p, side, c, art, fonts, true);
 }
 
+/// Draws a side's format page without its bezel legends (a touchscreen's: the Rafale's).
+pub fn draw_bare(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
+    draw_page(p, side, c, art, fonts, false);
+}
+
 /// Draws a format's page, with its bezel labels and the SOI frame when `edges`.
 fn draw_page(
     p: &MfdParams,
@@ -2046,6 +2079,7 @@ fn draw_page(
         _ if crate::f117::pages::draw(p, c, f, soi, fonts) => {}
         _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
         _ if av.f35() && crate::f35::pages::draw(p, side, f, c, ac, fonts) => {}
+        _ if av.rafale() && crate::rafale::pages::draw(p, side, f, c, ac) => {}
         Format::Tgp if av.irads() => crate::f117::display::draw(p, c),
         Format::Eng => draw_eng_page(p, c, fonts),
         Format::Hsd => draw_hsd(p, c, ac, soi),

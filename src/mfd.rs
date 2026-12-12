@@ -1010,6 +1010,9 @@ pub(crate) fn reset_mfd(
     if settings.aircraft == crate::aircraft::AircraftKind::F35C {
         av.f35_start();
     }
+    if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
+        av.rafale_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -1123,6 +1126,9 @@ pub(crate) fn mfd_keys(
         }
         if settings.aircraft == crate::aircraft::AircraftKind::F35C {
             state.av.f35_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
+            state.av.rafale_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();

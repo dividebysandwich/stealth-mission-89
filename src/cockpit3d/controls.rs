@@ -588,14 +588,28 @@ pub(super) fn interact(
     screens: Query<&super::displays::ConsoleCanvas>,
     mut clicks: MessageWriter<ScreenClick>,
     (mut drags, mut dragging): (MessageWriter<ScreenDrag>, Local<Dragging>),
-    (roles, mut pcd_taps): (
+    (roles, mut pcd_taps, mut rafale_taps, settings): (
         Query<&super::displays::CanvasRole>,
         MessageWriter<crate::f35::pcd::PcdTouch>,
+        MessageWriter<crate::rafale::RafaleTouch>,
+        Res<crate::settings::Settings>,
     ),
 ) {
     let dt = time.delta_secs();
     // The F-35C's panoramic display: a touchscreen.
     let is_pcd = |e: Entity| roles.get(e).is_ok_and(|r| *r == super::displays::CanvasRole::Pcd);
+    // The Rafale's touchscreens: its lateral displays and its touch menu.
+    let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
+    let rafale_screen = |e: Entity| {
+        use super::displays::CanvasRole as R;
+        use crate::rafale::Screen;
+        match roles.get(e).ok().filter(|_| rafale)? {
+            R::Left => Some(Screen::Left),
+            R::Right => Some(Screen::Right),
+            R::Lmpd => Some(Screen::Menu),
+            _ => None,
+        }
+    };
     // The cockpit is not there (VR, the campaign's Ops screen): nothing to touch.
     if hide.is_some_and(|h| h.0) {
         presses.clear();
@@ -689,11 +703,18 @@ pub(super) fn interact(
         {
             pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
         }
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && let Some(screen) = rafale_screen(e)
+            && let Some((_, uv)) = picker.uv_at(e, ray)
+        {
+            rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
+        }
     }
 
     // VR: a fingertip on a console screen and the trigger taps it there (seen from the eye, so
     // where the finger shows on the picture).
-    let pcd = roles.iter().any(|r| *r == super::displays::CanvasRole::Pcd);
+    let pcd = roles.iter().any(|r| *r == super::displays::CanvasRole::Pcd) || rafale;
     if cockpit_view && !menu.open && (!screens.is_empty() || pcd) {
         for (h, hand) in hands.hands.iter_mut().enumerate() {
             if !hand.active || hand.touching || !hand.trigger_pulled() {
@@ -720,6 +741,13 @@ pub(super) fn interact(
             {
                 hand.haptic = hand.haptic.max(0.4);
                 pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+            } else if let Some(Pointed::Tip(e)) = picked
+                && let Some(screen) = rafale_screen(e)
+                && let Some((t, uv)) = picker.uv_at(e, ray)
+                && t > reach - SCREEN_TAP
+            {
+                hand.haptic = hand.haptic.max(0.4);
+                rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
             }
         }
     }

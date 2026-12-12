@@ -644,7 +644,7 @@ fn round_dials(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
 
 /// The Rafale's engine page: for each M88 a column of arc gauges (N1, T4, N2, A8: the fan, the
 /// turbine temperature, the core, the nozzle), their readouts inside the arcs and their names
-/// between the columns; the fuel flow under them.
+/// between the columns (the fuel and its flow under them, as on every page).
 fn rafale_arcs(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
     let rows = [
         ("N1", e.fan, (0.0, 110.0), JET_CORE),
@@ -669,9 +669,6 @@ fn rafale_arcs(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
             text(c, o.x, o.y + 1.0, &format!("{:.0}", v[i]), 7.0, col, Align::Centre);
         }
     }
-    let y = top + 18.0 + 31.0 * 4.0 - 6.0;
-    text(c, w / 2.0, y, "F/F", 7.0, CYAN, Align::Centre);
-    text(c, w / 2.0, y + 10.0, &format!("{:.0}", e.flow), 7.0, CYAN, Align::Centre);
 }
 
 // --- horizontal bar graphs (Tornado)

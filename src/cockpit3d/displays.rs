@@ -779,6 +779,7 @@ pub(super) fn update_displays(
         ResMut<crate::f35::pcd::TouchMap>,
         Local<Option<Rect>>,
     ),
+    (rafale_menu, rafale_hud): (Res<crate::rafale::MenuPage>, Res<crate::hud::HudState>),
     mut frame: Local<u32>,
 ) {
     // Instrument lighting: with continuous time of day the unlit green lamps and buttons glow
@@ -886,11 +887,29 @@ pub(super) fn update_displays(
                 } else {
                     d.mfd.camera_see_through(side)
                 };
+                let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale
+                    && d.mfd.state.modern
+                    && side != MfdSide::Fourth;
                 match side {
+                    // The Rafale's touchscreens: their pages bare under their tabs (the
+                    // head-level display has none), `rafale::pages`.
+                    _ if rafale => {
+                        tex.canvas.reset_clip();
+                        crate::avionics::draw_bare(&d.mfd, side, &mut tex.canvas, &art, &fonts);
+                        if side != MfdSide::Third {
+                            crate::rafale::pages::chrome(
+                                &mut tex.canvas,
+                                d.mfd.state.av.format(side),
+                            );
+                        }
+                    }
                     MfdSide::Left => d.mfd.draw_left(&mut tex.canvas, &art, &fonts),
                     MfdSide::Right => d.mfd.draw_right(&mut tex.canvas, &art, &fonts),
                     MfdSide::Third => d.mfd.draw_third(&mut tex.canvas, &art, &fonts),
                     MfdSide::Fourth => d.mfd.draw_fourth(&mut tex.canvas, &art, &fonts),
+                }
+                if rafale && let Some(palette) = d.mfd.palette.as_deref() {
+                    crate::rafale::dump_png(&tex.canvas, palette, &format!("{side:?}"));
                 }
                 // The F-15E's: the MPDs green (the phosphor), the MPCDs in colour; the HUD
                 // repeater's symbols over its page.
@@ -947,6 +966,14 @@ pub(super) fn update_displays(
                     pcd::dump_png(tex, palette);
                 }
             }
+            CanvasRole::Adi if settings.aircraft == crate::aircraft::AircraftKind::Rafale => {
+                // The Rafale's standby display: the F-35C's.
+                let isfd = d.mfd.aircraft.single().ok().map(|(a, _)| crate::f35::isfd::Isfd::of(a));
+                crate::f35::isfd::draw(&mut tex.canvas, &isfd.unwrap_or_default());
+                if let Some(palette) = d.mfd.palette.as_deref() {
+                    crate::rafale::dump_png(&tex.canvas, palette, "Adi");
+                }
+            }
             CanvasRole::Adi => {
                 let style = settings.cockpit().0;
                 d.panel.draw_adi(&mut tex.canvas, style);
@@ -973,6 +1000,19 @@ pub(super) fn update_displays(
             }
             CanvasRole::Tfr => crate::tfr::draw(&mut tex.canvas, &fonts, &d.panel.radar),
             CanvasRole::Ded => d.panel.draw_ded(&mut tex.canvas, &fonts),
+            CanvasRole::Lmpd | CanvasRole::Rmpd
+                if settings.aircraft == crate::aircraft::AircraftKind::Rafale =>
+            {
+                use crate::rafale::small;
+                if role == CanvasRole::Lmpd {
+                    small::draw_menu(&mut tex.canvas, &d.mfd, rafale_menu.0, rafale_hud.mode);
+                } else {
+                    small::draw_fuel(&mut tex.canvas, &d.mfd);
+                }
+                if let Some(palette) = d.mfd.palette.as_deref() {
+                    crate::rafale::dump_png(&tex.canvas, palette, &format!("{role:?}"));
+                }
+            }
             CanvasRole::Lmpd => d.panel.draw_lmpd(&mut tex.canvas, &fonts),
             CanvasRole::Rmpd => d.panel.draw_engines(&mut tex.canvas, &fonts),
             CanvasRole::Vdi => d.panel.draw_vdi(&mut tex.canvas, &fonts),

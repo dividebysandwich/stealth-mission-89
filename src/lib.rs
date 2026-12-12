@@ -138,6 +138,7 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod radio_panel;
+mod rafale;
 mod recon;
 mod recorder;
 mod reference;
@@ -435,6 +436,7 @@ pub fn run() {
             f35::F35Plugin,
             tornado::TornadoPlugin,
         ))
+        .add_plugins(rafale::RafalePlugin)
         .add_plugins((
             combat::CombatPlugin,
             sim_render::SimRenderPlugin,

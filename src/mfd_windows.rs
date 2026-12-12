@@ -439,6 +439,10 @@ fn window_touch(
     mut buttons: MessageReader<bevy::input::mouse::MouseButtonInput>,
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
     mut taps: MessageWriter<crate::f35::pcd::PcdTouch>,
+    (mut rafale_taps, settings): (
+        MessageWriter<crate::rafale::RafaleTouch>,
+        Res<crate::settings::Settings>,
+    ),
 ) {
     use crate::cockpit3d::physical::Screen;
     let presses = buttons
@@ -454,12 +458,28 @@ fn window_touch(
         .filter(|t| t.phase == bevy::input::touch::TouchPhase::Started)
         .filter_map(|t| windows.get(t.window).ok().map(|(w, p)| (w.size(), p.0, t.position)))
         .collect::<Vec<_>>();
+    // The Rafale's lateral displays on a panel's screen: touchscreens too.
+    let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
     for (win, k, at) in presses.into_iter().chain(touched) {
-        if ext.screen[k] != Some(Screen::Pcd) {
-            continue;
-        }
+        let screen = match ext.screen[k] {
+            Some(Screen::Pcd) => None,
+            Some(Screen::Mfd(crate::mfd::MfdSide::Left)) if rafale => {
+                Some(crate::rafale::Screen::Left)
+            }
+            Some(Screen::Mfd(crate::mfd::MfdSide::Right)) if rafale => {
+                Some(crate::rafale::Screen::Right)
+            }
+            _ => continue,
+        };
         if let Some(uv) = picture_uv(at, win, &displays.slots[k], ext.size[k]) {
-            taps.write(crate::f35::pcd::PcdTouch { uv });
+            match screen {
+                Some(screen) => {
+                    rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
+                }
+                None => {
+                    taps.write(crate::f35::pcd::PcdTouch { uv });
+                }
+            }
         }
     }
 }
