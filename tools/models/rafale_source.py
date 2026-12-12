@@ -2,31 +2,32 @@
 which aircraft.py's `rafale()` builds the Rafale (`aircraft_200`, in aircraft_blue.blend) from:
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/rafale_source.py -- \\
-        <dir>/rafale_lowpoly.glb <dir>/scene.gltf
+        <dir>/source/model.gltf <dir>/scene.gltf
 
-- The exterior: "Rafale" low poly by Waroxed (https://sketchfab.com/Waroxed), 1,672 triangles at
-  its true size (15.3 m), one textured mesh of loose panels, a two-seat Rafale B with its stores
-  hung (the first argument, the glb inside its zip's source/rafale_lowpoly_gltf.zip).
-- The canopy, the gear and (`cockpit`) the cockpit: "Rafale Fighter Jet" by ALI1388 (CC BY 4.0,
+- The exterior and its gear: "Low poly Dassault Rafale" by SIpriv (CC BY 4.0,
+  https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b), a
+  Blockbench model of 10,000 triangles in parts on bones, a two-seat Rafale B with its stores
+  hung (the first argument: its source/model.gltf). Its proportions are its own: scaled to the
+  Rafale's length its wings and canards reach out 30% too far, so whatever lies
+  outboard of the fuselage is drawn in to the real span (`SPAN`).
+- The canopy, the stores and (`cockpit`) the cockpit: "Rafale Fighter Jet" by ALI1388 (CC BY 4.0,
   https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f), a
   single-seat Rafale C of a million triangles (the second argument, its scene.gltf).
 
-The high-poly model is brought onto the low-poly one: scaled to the same length (`HIGH_M`
-metres per unit), its nose on the low-poly nose and its fin tip at the same height. The game
-frame: metres, x right, y forward, z up, the nose tip at y 0, z 0 the low-poly model's own zero
-(the fuselage's middle; the wheels touch the ground `LIFT` m below it, measured off the
-high-poly wheels).
+Both models are brought into one frame: scaled to the Rafale's length (nose tip to the fin's
+trailing edge tip), the nose tip at y 0, the fin's top at z `LOW_FIN_Z`. The game frame: metres,
+x right, y forward, z up, z 0 about the fuselage's middle (the wheels touch the ground `lift` m
+below it, measured off the low-poly model's wheels: `rafale_frame`).
 
 Objects written:
-- `rafale_body`: the low-poly airframe without its stores and pylons (`store_island`; the game
-  hangs its own), each face in a paint role from its texture colour (material `pal_NNN`, NNN the
+- `rafale_body`: the low-poly airframe without its stores (`STORE_BONES`; the game hangs its
+  own), each face in a paint role from its texture colour (material `pal_NNN`, NNN the
   role's colour byte; `rafale()` maps them to paints), the nozzles' exits glowing. The two-seat
   canopy's hump is pulled in under the high-poly canopy and the spine behind it (`pull_in`) and
   painted as the airframe: it reads as the single-seat Rafale C.
 - `rafale_glass`, `rafale_canopy_frame`: the high-poly canopy's glass and its frame, the
   windscreen's and the canopy's arches and sills and the fairing behind (decimated), over it.
-- `rafale_gear`: the high-poly gear down, simplified like the F-35C's (each wheel a cylinder,
-  every other part its convex hull, the wheel wells left out).
+- `rafale_gear`: the low-poly model's gear down: its legs, wheels and open doors (`GEAR_BONES`).
 - `rafale_mica_ir`, `rafale_mica_em`, `rafale_hammer`, `rafale_tank`: the stores (stores.py hangs
   them): the high-poly MICA IR (the MICA EM the same with its radome nose), one AASM Hammer off
   its triple rack and the wing tank, decimated, each in the store frame (metres, nose along +y,
@@ -61,10 +62,16 @@ LOW_NOSE_Y, LOW_FIN_Z = -7.6619, 3.1990
 HIGH_NOSE_X, HIGH_FIN_Z = -100.0, 42.22
 # The high-poly model's length over the low-poly's (nose to the fin's trailing edge tip).
 HIGH_M = 15.3433 / 198.16
+# The low-poly model (its bones' names): the gear's parts (legs, wheels, doors) and the stores.
+GEAR_BONES = {"bone8", "bone9", "bone10", "bone11", "bone12", "bone13", "bone14", "bone15", "bone16", "bone17",
+              "bone18", "bone20", "bone22"}
+STORE_BONES = {"bone23", "bone25", "bone26"}
+# The length the low-poly model is scaled to (m, the nose tip to the fin's trailing edge tip),
+# and its span drawn in outboard of the fuselage's half width (m): its wingtips' edges to the
+# Rafale's (without the tip missiles), (half width, half span).
+LOW_LENGTH = 15.3433
+SPAN = (1.5, 5.25)
 WELD_M = 0.0005
-# Stores and pylons: islands wholly under the wing's underside (z below this, imported frame),
-# outboard of the fuselage and less than this wide.
-STORE_TOP_Z, STORE_X, STORE_W = -0.25, 1.4, 1.2
 # Faces turned outwards (`outward`): rays over each side, how many more must leave from the
 # back for it to turn, and how many from each side make it a sheet drawn from both.
 RAYS, SEEN_MARGIN, SEEN_BOTH = 64, 2, 12
@@ -74,14 +81,13 @@ RAYS, SEEN_MARGIN, SEEN_BOTH = 64, 2, 12
 PULL_INSET = 0.03
 PULL_S = (2.20, 8.30)
 PULL_Z = 0.45
-# ... and no further round from straight up than this (sine of the elevation over the axis).
+# ... and no further round from straight up than this (sine of the elevation over the axis);
+# under the windscreen (ahead of SEAT_S) points within this of the middle (m) go straight down.
 PULL_UP = 0.5
+FOOT_X = 0.4
 # The high-poly objects: the canopy's glass, its frame and the fairing behind it, the fuselage's
-# skin (for the spine), the gear's legs and wheels.
+# skin (for the spine).
 HIGH_GLASS, HIGH_FRAME, HIGH_SKIN = "Object_6", "Object_25", ("Object_21", "Object_2")
-HIGH_NOSE_GEAR = ("Object_3", "Object_47", "Object_48", "Object_50")
-HIGH_MAIN_GEAR = ("Object_33", "Object_34", "Object_35", "Object_36", "Object_37", "Object_39", "Object_40",
-                  "Object_41", "Object_43")
 # The canopy's glass and frame: their faces above this height (m).
 CANOPY_Z = 0.40
 # The windscreen's foot: the low-poly nose top lies lower than the high-poly one's where the
@@ -91,24 +97,14 @@ CANOPY_Z = 0.40
 SEAT_BIN, SEAT_S, SEAT_SINK = 0.1, 3.4, 0.01
 # Triangles left of the canopy's glass and its frame.
 GLASS_TRIS, FRAME_TRIS = 400, 1600
-# The gear's simplification (as the F-35C's): parts smaller than this (m) dropped, hull facets
-# within this angle merged, points snapped to this grid; wheels' sides.
-GEAR_MIN_M = 0.2
-GEAR_FLAT_DEG = 35.0
-GEAR_GRID_M = 0.05
-WHEEL_SIDES = 14
-# A round island at least this tall (m) is a wheel (its tyre, rim or hub: one cylinder each
-# wheel, the widest).
-WHEEL_MIN_M = 0.3
 # The stores: (object, source objects, the middle (y, high-poly frame) of the round taken, or None
-# for all of it, triangles left, without what stands above its body: the tank's pylon). Islands of the source smaller than STORE_MIN (units) are left out.
+# for all of it, triangles left, without what stands above its body: the tank's pylon). Islands
+# of the source smaller than STORE_MIN (units) are left out.
 STORES = [("rafale_mica_ir", ("Object_11",), None, 900, False), ("rafale_hammer", ("Object_13",), -35.2, 500, False),
           ("rafale_tank", ("Object_8",), None, 360, True)]
 STORE_MIN = 1.5
 # The MICA EM's radome: the nose's share of the MICA's length painted light.
 RADOME_SHARE = 0.10
-# A gear island this flat and this wide is a wheel well's wall or a door: left out (m).
-WELL_FLAT, WELL_M = 0.06, 0.5
 
 
 def role(c):
@@ -257,11 +253,6 @@ def decimated(ob, tris):
     return out
 
 
-def store_island(part):
-    lo, hi = extent(part)
-    return hi.z < STORE_TOP_Z and abs(lo.x + hi.x) / 2 > STORE_X and hi.x - lo.x < STORE_W
-
-
 def pull_in(bm, shells):
     """Pulls the low-poly canopy hump's points in under the high-poly canopy and spine
     (`shells`, a BVH in the game frame): along the line from the cabin's axis (x 0, at `PULL_Z`)
@@ -283,64 +274,15 @@ def pull_in(bm, shells):
         if d.length > reach:
             v.co = axis + d.normalized() * reach
             moved += 1
+    # Under the windscreen's foot (lower than the axis there): straight down.
+    for v in bm.verts:
+        if not (PULL_S[0] < -v.co.y < SEAT_S) or abs(v.co.x) > FOOT_X:
+            continue
+        hit = shells.ray_cast(Vector((v.co.x, v.co.y, 5.0)), Vector((0.0, 0.0, -1.0)))
+        if hit[0] is not None and v.co.z > hit[0].z - PULL_INSET:
+            v.co.z = hit[0].z - PULL_INSET
+            moved += 1
     return moved
-
-
-def is_wheel(lo, hi, n):
-    size = hi - lo
-    # Round seen from the side (its axle along x).
-    return (n >= 150 and size.z > WHEEL_MIN_M and abs(size.y - size.z) < 0.12 * size.z
-            and size.x < 0.6 * size.z)
-
-
-def wheel(lo, hi):
-    """A plain cylinder in place of a wheel island: [(points, role)]."""
-    c = (lo + hi) / 2
-    r = (hi.z - lo.z) / 2
-    half = (hi.x - lo.x) / 2
-    ring = [(math.cos(2 * math.pi * k / WHEEL_SIDES), math.sin(2 * math.pi * k / WHEEL_SIDES))
-            for k in range(WHEEL_SIDES)]
-    left = [c + Vector((-half, a * r, b * r)) for a, b in ring]
-    right = [c + Vector((half, a * r, b * r)) for a, b in ring]
-    hub_l = [c + Vector((-half - 0.005, a * r * 0.55, b * r * 0.55)) for a, b in ring]
-    hub_r = [c + Vector((half + 0.005, a * r * 0.55, b * r * 0.55)) for a, b in ring]
-    faces = [([left[k], left[(k + 1) % WHEEL_SIDES], right[(k + 1) % WHEEL_SIDES], right[k]], BLACK)
-             for k in range(WHEEL_SIDES)]
-    faces += [(left, BLACK), (right, BLACK), (hub_l, LIGHT), (hub_r, LIGHT)]
-    out = []
-    for pts, rl in faces:
-        n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
-        mid = sum(pts, Vector()) / len(pts)
-        out.append((pts if n.dot(mid - c) >= 0 else pts[::-1], rl))
-    return out
-
-
-def hull(part, roles):
-    """The convex hull of an island, its near-flat facets merged, in its commonest role."""
-    pts = {tuple(round(c / GEAR_GRID_M) * GEAR_GRID_M for c in v.co) for f in part for v in f.verts}
-    counts = {}
-    for f in part:
-        counts[roles[f]] = counts.get(roles[f], 0) + f.calc_area()
-    rl = max(counts, key=counts.get)
-    bm = bmesh.new()
-    for p in pts:
-        bm.verts.new(Vector(p))
-    if len(bm.verts) < 4:
-        bm.free()
-        return []
-    bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    for v in [v for v in bm.verts if not v.link_faces]:
-        bm.verts.remove(v)
-    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(GEAR_FLAT_DEG), verts=bm.verts[:], edges=bm.edges[:])
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bm.normal_update()
-    c = sum((v.co for v in bm.verts), Vector()) / max(1, len(bm.verts))
-    out = []
-    for f in bm.faces:
-        q = [v.co.copy() for v in f.verts]
-        out.append((q if f.normal.dot(f.calc_center_median() - c) >= 0 else q[::-1], rl))
-    bm.free()
-    return out
 
 
 def high_object(name):
@@ -465,27 +407,89 @@ def in_store_frame(faces):
     return [([p - shift for p in ps], rl) for ps, rl in moved]
 
 
+def image_roles(ob, bm):
+    """Each face of `ob` (as `bm`, the same faces in order) in its texture colour's role, each
+    by its own material's texture."""
+    me = ob.data
+    if not me.uv_layers:
+        return {f: BODY for f in bm.faces}
+    images = {}
+    uv = me.uv_layers.active.data
+    bm.faces.ensure_lookup_table()
+    out = {}
+    for p, f in zip(me.polygons, bm.faces):
+        k = p.material_index
+        if k not in images:
+            mat = me.materials[k] if k < len(me.materials) else None
+            img = texture_of(mat) if mat is not None and mat.use_nodes else None
+            images[k] = image_array(img) if img is not None else None
+        img = images[k]
+        out[f] = role(sample(img, [tuple(uv[i].uv) for i in p.loop_indices])) if img is not None else BODY
+    return out
+
+
 def exterior(low_path):
-    """The low-poly airframe (game frame), its stores dropped: (bmesh, roles)."""
+    """The low-poly model in the game frame: the airframe ((bmesh, roles)), its stores dropped,
+    and the gear's faces [(points, role)]."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=low_path)
-    ob = next(o for o in set(bpy.data.objects) - before if o.type == "MESH")
-    ob.name = "low_airframe"
+    obs = [o for o in set(bpy.data.objects) - before if o.type == "MESH"]
+    bone = lambda o: o.parent.name if o.parent else ""
+    main = max(obs, key=lambda o: len(o.data.polygons))
+    pts = [main.matrix_world @ v.co for v in main.data.vertices]
+    nose = max(pts, key=lambda v: v.x)
+    top = max(v.z for v in pts)
+    fin = min((v for v in pts if v.z > top - 0.3), key=lambda v: v.x)
+    k = LOW_LENGTH / (nose.x - fin.x)
+
+    def scaled(p):
+        # Imported: the nose towards +x, its left towards +y, z up.
+        q = p - nose
+        return Vector((-q.y, q.x, q.z)) * k
+
+    # The span drawn in: the airframe's tips (without the stores) to the Rafale's.
+    tip = max(abs(scaled(o.matrix_world @ v.co).x) for o in obs
+              if bone(o) not in STORE_BONES | GEAR_BONES for v in o.data.vertices)
+    half, span = SPAN
+    squeeze = (span - half) / (tip - half)
+    dz = LOW_FIN_Z - (top - nose.z) * k
+
+    def frame(p):
+        q = scaled(p)
+        if abs(q.x) > half:
+            q.x = math.copysign(half + (abs(q.x) - half) * squeeze, q.x)
+        return Vector((q.x, q.y, q.z + dz))
+
+    print("low-poly model: %.4f m a unit, span outboard of %.1f m squeezed %.3f" % (k, half, squeeze))
     bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    roles = mesh_role(ob, bm)
-    for v in bm.verts:
-        v.co = low_to_game(ob.matrix_world @ v.co)
-    stores = [f for part in islands(list(bm.faces)) if store_island([*part]) for f in part]
-    print("stores and pylons:", len(stores), "faces dropped")
-    bmesh.ops.delete(bm, geom=stores, context="FACES")
-    roles = {f: r for f, r in roles.items() if f.is_valid}
+    roles = {}
+    gear = []
+    dropped = 0
+    for ob in obs:
+        if bone(ob) in STORE_BONES:
+            dropped += 1
+            continue
+        part = bmesh.new()
+        part.from_mesh(ob.data)
+        rl = image_roles(ob, part)
+        if bone(ob) in GEAR_BONES:
+            gear += [([frame(ob.matrix_world @ v.co) for v in f.verts], rl[f]) for f in part.faces]
+            part.free()
+            continue
+        verts = {v: bm.verts.new(frame(ob.matrix_world @ v.co)) for v in part.verts}
+        for f in part.faces:
+            try:
+                roles[bm.faces.new([verts[v] for v in f.verts])] = rl[f]
+            except ValueError:
+                continue
+        part.free()
+    print("stores dropped:", dropped, "objects; gear", sum(len(p) - 2 for p, _ in gear), "triangles")
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD_M)
     roles = {f: r for f, r in roles.items() if f.is_valid}
     for f in bm.faces:
         roles.setdefault(f, BODY)
     bm.normal_update()
-    return bm, roles
+    return bm, roles, gear
 
 
 def directions(n):
@@ -854,7 +858,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=high_path)
     # The low-poly airframe (the windscreen's foot is seated on it).
-    low_bm, low_roles = exterior(low_path)
+    low_bm, low_roles, gear = exterior(low_path)
     low_tree = BVHTree.FromBMesh(low_bm)
     profile = None
 
@@ -879,16 +883,17 @@ def main():
             src.free()
         for v in bm.verts:
             v.co = high_to_game(v.co)
+        # The canopy's only (the source's glass object has the lights' lenses too, its frame
+        # object bits under the fuselage), chosen before the foot is lowered (a clean edge).
+        keep = {f for f in bm.faces if f.calc_center_median().z > CANOPY_Z}
         # The glass's edge sets how far the windscreen's foot comes down, for the frame too.
         if profile is None:
             profile = seat_profile(bm, low_tree)
             print("windscreen foot gaps:", [(round(s, 2), round(g, 3)) for s, g in profile])
         print(name, "points seated:", seat_on(bm, profile))
         bm.normal_update()
-        # The canopy's only (the source's glass object has the lights' lenses too, its frame
-        # object bits under the fuselage).
         parts[name] = [([v.co.copy() for v in f.verts], rl if rl is not None else roles[f]) for f in bm.faces
-                       if f.calc_center_median().z > CANOPY_Z]
+                       if f in keep]
         shells.append(bm)
         print(name, len(bm.faces), "faces")
     skin = []
@@ -906,38 +911,8 @@ def main():
 
     over = bvh(shells + skin)
 
-    # The gear down.
-    gear, hulls, wheel_boxes = [], 0, []
-    for name in HIGH_NOSE_GEAR + HIGH_MAIN_GEAR:
-        ob = high_object(name)
-        bm = object_bmesh(ob, high_to_game)
-        roles = mesh_role(ob, bm)
-        for part in islands(list(bm.faces)):
-            lo, hi = extent(part)
-            size = hi - lo
-            n = sum(len(f.verts) - 2 for f in part)
-            if is_wheel(lo, hi, n):
-                c = (lo + hi) / 2
-                same = [w for w in wheel_boxes if (((w[0] + w[1]) / 2) - c).length < 0.1]
-                if same:
-                    w = same[0]
-                    w[0] = Vector(map(min, w[0], lo))
-                    w[1] = Vector(map(max, w[1], hi))
-                else:
-                    wheel_boxes.append([lo.copy(), hi.copy()])
-            elif max(size) < GEAR_MIN_M:
-                continue
-            elif min(size) < WELL_FLAT and sorted(size)[1] > WELL_M:
-                continue
-            else:
-                gear += hull(part, roles)
-                hulls += 1
-        bm.free()
-    for lo, hi in wheel_boxes:
-        gear += wheel(lo, hi)
-    wheels = len(wheel_boxes)
     ground = min(p.z for pts, _ in gear for p in pts)
-    print("gear:", sum(len(p) - 2 for p, _ in gear), "triangles,", hulls, "hulls,", wheels, "wheels; ground z", round(ground, 3))
+    print("gear: ground z", round(ground, 3))
 
     # The low-poly airframe, the two-seater's hump pulled in under the canopy and spine.
     bm, roles = low_bm, low_roles

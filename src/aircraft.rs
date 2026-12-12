@@ -1283,9 +1283,9 @@ static F35C: AircraftSpec = AircraftSpec {
     flight: FlightConstants::f35c,
 };
 
-/// The Rafale's wheels are 2.095 m below its model origin (tools/models/aircraft.py
+/// The Rafale's wheels are 2.718 m below its model origin (tools/models/aircraft.py
 /// `RAFALE_LIFT`: the origin at the fuselage's middle).
-const RAFALE_LIFT: f32 = 2.095 + RUNWAY_Y;
+const RAFALE_LIFT: f32 = 2.718 + RUNWAY_Y;
 /// A point of the Rafale's builder (tools/models/aircraft.py `rafale`: metres, x right, s aft
 /// of the nose, z up from the fuselage's middle) in the aircraft frame: the model is centred
 /// on its length, its middle 7.672 m behind the nose.
@@ -1316,14 +1316,14 @@ static RAFALE: AircraftSpec = AircraftSpec {
     helicopter: false,
     turret: false,
     // The Damocles pod on the right forward fuselage station, under the intake.
-    pod: Some(rafale_point(0.55, 5.6, -0.95)),
+    pod: Some(rafale_point(0.55, 5.6, -1.35)),
     hmd: Hmd::None,
     // The 30 mm GIAT 30M791 in the right wing root, by the intake.
     muzzle: Some(rafale_point(0.95, 6.6, -0.25)),
     sight: None,
-    exhaust: rafale_point(0.0, 14.24, 0.0),
-    nozzles: &[rafale_point(0.72, 14.24, 0.0), rafale_point(-0.72, 14.24, 0.0)],
-    nozzle_radius: 0.40,
+    exhaust: rafale_point(0.0, 15.0, 0.0),
+    nozzles: &[rafale_point(0.79, 15.0, 0.0), rafale_point(-0.79, 15.0, 0.0)],
+    nozzle_radius: 0.45,
     nozzle_rect: None,
     swing_wing: false,
     vtol: false,

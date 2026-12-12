@@ -3417,14 +3417,14 @@ def f35_bay(body, state):
 
 
 # The Rafale (C): contributed models (tools/models/rafale_source.py writes assets-src/blend/rafale.blend
-# from them): the low-poly airframe by Waroxed, the canopy's glass and frame and the gear from
-# ALI1388's high-poly model (CC BY 4.0). In metres, x right, y forward, the nose tip at y 0; z 0 the
+# from them): the low-poly airframe and gear by SIpriv, the canopy's glass and frame from ALI1388's
+# high-poly model (both CC BY 4.0). In metres, x right, y forward, the nose tip at y 0; z 0 the
 # fuselage's middle, the wheels `RAFALE_LIFT` below it (the source's `rafale_frame` "lift").
 RAFALE_BLEND = os.path.join(ROOT, "assets-src", "blend", "rafale.blend")
 RAFALE_GREY = Ramp(231, 237)
 RAFALE_LIGHT = Ramp(227, 233)
 RAFALE_PAINTS = {232: RAFALE_GREY, 226: RAFALE_LIGHT, 235: DARK, 239: BLACK, 144: CANOPY, 145: CANOPY, 13: FLAME}
-RAFALE_LIFT = 2.095
+RAFALE_LIFT = 2.718
 # The afterburner plume's length behind each nozzle (m).
 RAFALE_PLUME = 3.6
 
@@ -3452,7 +3452,7 @@ def rafale():
     # wing pylons, the fuselage stations under the engines, the centreline pylon.
     stations = [Station(0.0, top=tip.z, edge=True), Station(0.36, chord=1.2, w=0.05,
                                                                 rail=RailPylon(RAFALE_GREY, aft=1.0)),
-                Station(0.38, chord=1.6), Station(0.42, chord=1.9), Station(0.12, chord=1.4, w=0.05)]
+                Station(0.43, chord=1.6), Station(0.42, chord=1.9), Station(0.12, chord=1.4, w=0.05)]
     stations = stations + [Station(0.36, chord=1.8)] + stations[::-1]
     return Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear,
                  stations=("RAFALE_STATIONS", stations, RAFALE_GREY))
