@@ -562,6 +562,7 @@ tip-display-hld = Wyświetlacz na wysokości głowy
 tip-display-touch-menu = Menu dotykowe
     .desc = Ekran dotykowy menu
 tip-display-fuel = Wyświetlacz paliwa
+tip-display-autopilot = Wyświetlacz autopilota
     .desc = Pozostałe paliwo
 tip-f4-sight-mode = Tryb celownika: wyłączony, gotowość, zablokowany (NAV HUD), powietrze-ziemia lub powietrze-powietrze
 tip-f4-gun-station = Wybiera działko; zielony, dopóki jest wybrane, ARM przy włączonym master arm

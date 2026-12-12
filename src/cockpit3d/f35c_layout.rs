@@ -121,6 +121,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: Some(rect(-PCD_W / 2.0, -PCD_H, PCD_W, PCD_H)),
+            aux: None,
         }
     }
 }

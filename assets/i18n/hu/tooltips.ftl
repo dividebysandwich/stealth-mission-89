@@ -563,6 +563,7 @@ tip-display-hld = Fejmagasságú kijelző
 tip-display-touch-menu = Érintőmenü
     .desc = Menü érintőképernyő
 tip-display-fuel = Üzemanyag-kijelző
+tip-display-autopilot = Robotpilóta-kijelző
     .desc = Hátralévő üzemanyag
 tip-f4-sight-mode = A célzókészülék módja: ki, készenlét, rögzített (a HUD NAV módja), levegő-föld vagy levegő-levegő
 tip-f4-gun-station = Kiválasztja a gépágyút; zöld, amíg ki van választva, ARM bekapcsolt master armmal

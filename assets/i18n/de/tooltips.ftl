@@ -563,6 +563,7 @@ tip-display-hld = Head-Level-Display
 tip-display-touch-menu = Touch-Menü
     .desc = Menü-Touchscreen
 tip-display-fuel = Kraftstoffanzeige
+tip-display-autopilot = Autopilot-Anzeige
     .desc = Verbleibender Kraftstoff
 tip-f4-sight-mode = Visiermodus: aus, Bereitschaft, fixiert (NAV des HUD), Luft-Boden oder Luft-Luft
 tip-f4-gun-station = Wählt die Kanone; grün, solange sie gewählt ist, ARM bei scharfgeschaltetem Master Arm

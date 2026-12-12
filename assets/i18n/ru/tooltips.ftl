@@ -563,6 +563,7 @@ tip-display-hld = Дисплей на уровне головы
 tip-display-touch-menu = Сенсорное меню
     .desc = Сенсорный экран меню
 tip-display-fuel = Дисплей топлива
+tip-display-autopilot = Дисплей автопилота
     .desc = Остаток топлива
 tip-f4-sight-mode = Режим прицела: выкл., готовность, арретирован (NAV на HUD), воздух-земля или воздух-воздух
 tip-f4-gun-station = Выбирает пушку; горит зелёным, пока она выбрана, ARM при включённом master arm

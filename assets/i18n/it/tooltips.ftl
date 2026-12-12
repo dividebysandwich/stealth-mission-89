@@ -562,6 +562,7 @@ tip-display-hld = Display a livello della testa
 tip-display-touch-menu = Menu touch
     .desc = Touchscreen del menu
 tip-display-fuel = Display carburante
+tip-display-autopilot = Display del pilota automatico
     .desc = Carburante rimanente
 tip-f4-sight-mode = Modo del collimatore: spento, attesa, bloccato (NAV dell'HUD), aria-suolo o aria-aria
 tip-f4-gun-station = Seleziona il cannone; verde finché è selezionato, ARM con il master arm inserito

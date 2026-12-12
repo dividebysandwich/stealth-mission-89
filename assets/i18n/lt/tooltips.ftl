@@ -563,6 +563,7 @@ tip-display-hld = Galvos lygio ekranas
 tip-display-touch-menu = Jutiklinis meniu
     .desc = Meniu jutiklinis ekranas
 tip-display-fuel = Degalų ekranas
+tip-display-autopilot = Autopiloto ekranas
     .desc = Likę degalai
 tip-f4-sight-mode = Taikiklio režimas: išjungtas, budėjimas, užfiksuotas (HUD NAV), oras-žemė arba oras-oras
 tip-f4-gun-station = Pasirenka patranką; žalia, kol pasirinkta, ARM su įjungtu master arm

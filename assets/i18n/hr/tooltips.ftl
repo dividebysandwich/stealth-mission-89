@@ -562,6 +562,7 @@ tip-display-hld = Zaslon u razini glave
 tip-display-touch-menu = Izbornik na dodir
     .desc = Zaslon izbornika na dodir
 tip-display-fuel = Zaslon goriva
+tip-display-autopilot = Zaslon autopilota
     .desc = Preostalo gorivo
 tip-f4-sight-mode = Način nišana: isključen, pripravnost, zaključan (NAV HUD-a), zrak-zemlja ili zrak-zrak
 tip-f4-gun-station = Odabire top; zeleno dok je odabran, ARM s uključenim master arm

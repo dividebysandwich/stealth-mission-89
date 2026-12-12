@@ -563,6 +563,7 @@ tip-display-hld = Дисплей на нивото на главата
 tip-display-touch-menu = Сензорно меню
     .desc = Сензорен екран с меню
 tip-display-fuel = Дисплей за горивото
+tip-display-autopilot = Дисплей на автопилота
     .desc = Оставащо гориво
 tip-f4-sight-mode = Режим на мерника: изключен, готовност, застопорен (NAV на HUD), въздух-земя или въздух-въздух
 tip-f4-gun-station = Избира оръдието; зелено, докато е избрано, ARM при включен master arm

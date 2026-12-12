@@ -290,6 +290,7 @@ impl MfdState {
         if self.modern {
             self.av.shown(crate::avionics::Format::Map).is_some() && !self.av.map_way
                 || self.tsd_shown()
+                || self.rafale_tac_shown()
         } else {
             self.left == LeftMfd::Map
         }
@@ -303,9 +304,23 @@ impl MfdState {
             && self.av.shown(crate::avionics::Format::Hsd).is_some()
     }
 
+    /// The Rafale's tactical situation is up on its head-level display, over the moving map
+    /// (`rafale::pages::tac`).
+    pub fn rafale_tac_shown(&self) -> bool {
+        self.modern
+            && self.av.rafale()
+            && !self.av.declutter
+            && self.av.format(MfdSide::Third) == crate::avionics::Format::Hsd
+    }
+
     /// The map raster's zoom: the F-15E's TSD's for its range (the one whose scale is the
-    /// nearest), else the MAP's.
+    /// nearest), the Rafale's tactical situation's (the finest no finer than it), else the
+    /// MAP's.
     pub fn raster_zoom(&self) -> i32 {
+        if self.rafale_tac_shown() && self.av.shown(crate::avionics::Format::Map).is_none() {
+            let (want, _, _) = crate::rafale::pages::tac_map_area();
+            return (0..=10).rev().find(|&z| hires_scale(z) >= want * 0.999).unwrap_or(0);
+        }
         if self.tsd_shown() && self.av.shown(crate::avionics::Format::Map).is_none() {
             let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
             let view = crate::avionics::HsdView::new(
@@ -1677,13 +1692,27 @@ fn render_map(
 
     if state.hires {
         let (bx, by) = bevy_to_map(pos);
-        let view = hires_view(
-            DVec2::new(bx, by),
-            h as f64,
-            zoom,
-            state.map_heading_up || state.tsd_shown(),
-            Vec2::new(HIRES.0 as f32, HIRES.1 as f32),
-        );
+        let view =
+            if state.rafale_tac_shown() && state.av.shown(crate::avionics::Format::Map).is_none() {
+                // The ground under the Rafale's plan view, heading up (at the raster's scale).
+                let (per_unit, size, ahead) = crate::rafale::pages::tac_map_area();
+                let scale = hires_scale(zoom);
+                let dir = DVec2::new((h as f64).sin(), -(h as f64).cos());
+                MapView {
+                    centre: DVec2::new(bx, by) + dir * (ahead as f64 * per_unit),
+                    scale,
+                    rot: h as f64,
+                    size: size * (per_unit / scale) as f32,
+                }
+            } else {
+                hires_view(
+                    DVec2::new(bx, by),
+                    h as f64,
+                    zoom,
+                    state.map_heading_up || state.tsd_shown(),
+                    Vec2::new(HIRES.0 as f32, HIRES.1 as f32),
+                )
+            };
         if raster.buf_valid && raster.buf_view.scale == view.scale {
             // Re-render when the display gets near the buffer's edge.
             let corners =

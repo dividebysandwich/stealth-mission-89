@@ -83,6 +83,8 @@ pub(super) enum CanvasRole {
     /// (`crate::mpd`).
     Lmpd,
     Rmpd,
+    /// A small display of its own (`PanelLayout::aux`): the Rafale's fuel display.
+    Aux,
     Ded,
     /// The A-6's displays (`intruder`): the pilot's vertical display indicator and his
     /// horizontal display, the bombardier/navigator's direct view radar indicator and his
@@ -465,13 +467,23 @@ pub(super) fn screen(
         // Only the RAH-66, the CH-47F and the F-22A have the multipurpose displays.
         CanvasRole::Lmpd | CanvasRole::Rmpd => (
             if layout.style == PanelStyle::Rafale && layout.lmpd.is_some() {
-                // The Rafale's touch menu and fuel readout (rafale::small).
-                use crate::rafale::small::{FUEL_CANVAS, MENU_CANVAS};
-                let (w, h, k) = if role == CanvasRole::Lmpd { MENU_CANVAS } else { FUEL_CANVAS };
+                // The Rafale's touch menu and autopilot display (rafale::small).
+                use crate::rafale::small::{AP_CANVAS, MENU_CANVAS};
+                let (w, h, k) = if role == CanvasRole::Lmpd { MENU_CANVAS } else { AP_CANVAS };
                 Canvas::scaled(w, h, k)
             } else if (if role == CanvasRole::Lmpd { layout.lmpd } else { layout.rmpd }).is_some() {
                 let (w, h) = crate::mpd::MPD_CANVAS;
                 Canvas::scaled(w, h, crate::mpd::MPD_SCALE)
+            } else {
+                Canvas::new(8, 8)
+            },
+            false,
+        ),
+        // Only the Rafale has one: its fuel display.
+        CanvasRole::Aux => (
+            if layout.aux.is_some() {
+                let (w, h, k) = crate::rafale::small::FUEL_CANVAS;
+                Canvas::scaled(w, h, k)
             } else {
                 Canvas::new(8, 8)
             },
@@ -860,6 +872,7 @@ pub(super) fn update_displays(
         CanvasRole::Ded,
         CanvasRole::Lmpd,
         CanvasRole::Rmpd,
+        CanvasRole::Aux,
         CanvasRole::Vdi,
         CanvasRole::Phd,
         CanvasRole::Dvri,
@@ -1006,14 +1019,16 @@ pub(super) fn update_displays(
             }
             CanvasRole::Tfr => crate::tfr::draw(&mut tex.canvas, &fonts, &d.panel.radar),
             CanvasRole::Ded => d.panel.draw_ded(&mut tex.canvas, &fonts),
-            CanvasRole::Lmpd | CanvasRole::Rmpd
+            CanvasRole::Lmpd | CanvasRole::Rmpd | CanvasRole::Aux
                 if settings.aircraft == crate::aircraft::AircraftKind::Rafale =>
             {
                 use crate::rafale::small;
-                if role == CanvasRole::Lmpd {
-                    small::draw_menu(&mut tex.canvas, &d.mfd, rafale_menu.0, rafale_hud.mode);
-                } else {
-                    small::draw_fuel(&mut tex.canvas, &d.mfd);
+                match role {
+                    CanvasRole::Lmpd => {
+                        small::draw_menu(&mut tex.canvas, &d.mfd, rafale_menu.0, rafale_hud.mode)
+                    }
+                    CanvasRole::Rmpd => small::draw_ap(&mut tex.canvas, &d.mfd),
+                    _ => small::draw_fuel(&mut tex.canvas, &d.mfd),
                 }
                 if let Some(palette) = d.mfd.palette.as_deref() {
                     crate::rafale::dump_png(&tex.canvas, palette, &format!("{role:?}"));

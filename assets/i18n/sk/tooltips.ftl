@@ -562,6 +562,7 @@ tip-display-hld = Displej v úrovni hlavy
 tip-display-touch-menu = Dotykové menu
     .desc = Dotyková obrazovka ponuky
 tip-display-fuel = Displej paliva
+tip-display-autopilot = Displej autopilota
     .desc = Zostávajúce palivo
 tip-f4-sight-mode = Režim zameriavača: vypnutý, pohotovosť, aretovaný (NAV HUD), vzduch-zem alebo vzduch-vzduch
 tip-f4-gun-station = Volí kanón; zelený, kým je zvolený, ARM so zapnutým master arm

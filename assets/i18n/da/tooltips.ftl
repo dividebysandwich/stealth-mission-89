@@ -562,6 +562,7 @@ tip-display-hld = Display i hovedhøjde
 tip-display-touch-menu = Berøringsmenu
     .desc = Berøringsskærm med menu
 tip-display-fuel = Brændstofdisplay
+tip-display-autopilot = Autopilotdisplay
     .desc = Resterende brændstof
 tip-f4-sight-mode = Sigtets tilstand: slukket, standby, låst (HUD'ens NAV), luft-jord eller luft-luft
 tip-f4-gun-station = Vælger kanonen; grøn mens den er valgt, ARM med master arm slået til

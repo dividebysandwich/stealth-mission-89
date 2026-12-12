@@ -480,6 +480,8 @@ pub struct PanelLayout {
     pub f14: Option<F14Screens>,
     /// The F-35C's panoramic cockpit display (`crate::f35`).
     pub pcd: Option<PxRect>,
+    /// A small display of its own: the Rafale's fuel display under its standby display.
+    pub aux: Option<PxRect>,
 }
 
 /// The F-14's displays: the pilot's vertical display indicator (VDI, a square tube) and his
@@ -926,6 +928,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -1136,6 +1139,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -1318,6 +1322,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -1399,6 +1404,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -1480,6 +1486,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
             // Centred over the engine gauges (x -370..-278), its top level with the attitude
             // indicator's and the warning lights', 8 mm above them as they are apart.
             rwr: Some(rect(-360.0, -125.0, 72.0, 72.0)),
@@ -1807,6 +1814,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -1921,6 +1929,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -2183,6 +2192,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -2434,6 +2444,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -2622,6 +2633,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -2842,6 +2854,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -2944,6 +2957,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -3150,6 +3164,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -3342,6 +3357,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -3482,6 +3498,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -3626,6 +3643,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 
@@ -4000,6 +4018,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 }
@@ -4106,7 +4125,7 @@ mod tests {
                 .collect();
             rects.push(l.adi);
             rects.extend(l.rwr.iter().chain(&l.hsi).chain(&l.tfr).chain(&l.ded));
-            rects.extend(l.lmpd.iter().chain(&l.rmpd));
+            rects.extend(l.lmpd.iter().chain(&l.rmpd).chain(&l.aux));
             let f14 = l.f14.unwrap_or_default();
             rects.extend([f14.vdi, f14.hsd, f14.ddd, f14.tid, f14.ecmd].into_iter().flatten());
             for m in &l.mfds {

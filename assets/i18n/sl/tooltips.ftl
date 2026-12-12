@@ -562,6 +562,7 @@ tip-display-hld = Zaslon v višini glave
 tip-display-touch-menu = Meni na dotik
     .desc = Zaslon menija na dotik
 tip-display-fuel = Zaslon goriva
+tip-display-autopilot = Zaslon avtopilota
     .desc = Preostalo gorivo
 tip-f4-sight-mode = Način merilnika: izklopljen, pripravljenost, zaklenjen (NAV HUD), zrak-zemlja ali zrak-zrak
 tip-f4-gun-station = Izbere top; zelen, dokler je izbran, ARM z vklopljenim master arm

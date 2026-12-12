@@ -563,6 +563,7 @@ tip-display-hld = Wiri fil-livell tar-ras
 tip-display-touch-menu = Menu tal-mess
     .desc = Skrin tal-mess tal-menu
 tip-display-fuel = Wiri tal-fjuwil
+tip-display-autopilot = Wiri tal-pilota awtomatiku
     .desc = Fjuwil li fadal
 tip-f4-sight-mode = Il-modalità tal-mira: mitfija, stennija, imsakkra (NAV tal-HUD), arja-art jew arja-arja
 tip-f4-gun-station = Jagħżel il-kanun; aħdar sakemm ikun magħżul, ARM bil-master arm mixgħul

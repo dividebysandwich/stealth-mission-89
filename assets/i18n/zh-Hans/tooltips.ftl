@@ -561,6 +561,7 @@ tip-display-hld = 平视高度显示器
 tip-display-touch-menu = 触摸菜单
     .desc = 菜单触摸屏
 tip-display-fuel = 燃油显示器
+tip-display-autopilot = 自动驾驶显示器
     .desc = 剩余燃油
 tip-f4-sight-mode = 瞄准具模式：关、待机、锁定（HUD 的 NAV）、空对地或空对空
 tip-f4-gun-station = 选择航炮；选中时亮绿灯，主保险打开时亮 ARM

@@ -2044,8 +2044,20 @@ pub fn draw_full(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt,
 }
 
 /// Draws a side's format page without its bezel legends (a touchscreen's: the Rafale's).
+/// On a taller screen the page in its middle, but the Rafale's tactical situation, which fills
+/// its head-level display's portrait glass.
 pub fn draw_bare(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
-    draw_page(p, side, c, art, fonts, false);
+    let off = tall_offset(c.h);
+    if off == 0
+        || p.state.av.rafale() && side == MfdSide::Third && p.state.av.format(side) == Format::Hsd
+    {
+        draw_page(p, side, c, art, fonts, false);
+        return;
+    }
+    let mut page = Canvas::scaled(c.w, HIRES.1, c.scale);
+    draw_page(p, side, &mut page, art, fonts, false);
+    c.clear(if p.camera_see_through(side) { 0 } else { BLACK });
+    c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, off as i32);
 }
 
 /// Draws a format's page, with its bezel labels and the SOI frame when `edges`.

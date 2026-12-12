@@ -2,15 +2,17 @@
 //! contributed cockpit model's panel (`tools/models/build_cockpit_rafale.py`): x right of the
 //! centre line, y down the panel from the glare shield's lip (the plane of the side wings'
 //! faces, leaning back 16.7 degrees), each face then stood on the model's surface under it.
-//! - The head-level display (the third MFD) under the HUD, in the centre column's glass, and
-//!   the two lateral touch displays either side of it (the left and right MFDs); none has
-//!   bezel buttons (touch screens). The screens are the MFD canvases' shape (231 x 180),
-//!   letterboxed in the model's squarer glasses.
+//! - The head-level display (the third MFD) under the HUD: its lens in the hood of the centre
+//!   column (the screen is the lens itself, `build_cockpit_rafale.py`; its picture collimated
+//!   through it, `model`), the rectangle round it its canvas's shape (`rafale::pages::HLD_UNITS`),
+//!   and the two lateral touch displays
+//!   either side of it (the left and right MFDs, the MFD canvases' shape, 231 x 180,
+//!   letterboxed in the model's squarer glasses); none has bezel buttons (touch screens).
 //! - The left wing: the brakes and flaps caps where the model has its SPOILER lamps, MENU
-//!   (the flight menu), the small touch MENU screen (the `lmpd`, portrait) over the fuel
-//!   readout (the `rmpd`), JETTISON on its stripes, the gear lights by the gear handle.
-//! - The right wing: the standby attitude display (the `adi`, square) and the five target
-//!   buttons under it.
+//!   (the flight menu), the small touch MENU screen (the `lmpd`, portrait) over the autopilot
+//!   display (the `rmpd`, touched too), JETTISON on its stripes, the gear lights by the gear handle.
+//! - The right wing: the standby attitude display (the `adi`, square), the five target
+//!   buttons under it and the fuel display under them (the `aux`).
 //! - Over each lateral display, three lamps on the glare shield's face: MASTER CAUTION,
 //!   FIRE and FUEL on the left, LOCK, ENGINE and the night vision goggles on the right.
 
@@ -31,14 +33,22 @@ fn mfd_screen(cx: f32, cy: f32, w: f32) -> PxRect {
 }
 
 /// The lateral displays' glass (the left one's middle; the right one's mirrors it), the
-/// head-level display's.
+/// head-level display's lens (138 mm across at its top, 84.5 mm above the origin, narrowing to
+/// 112 at its bottom, 78 mm below it).
 const LD_MIDDLE: (f32, f32) = (-138.5, 6.75);
 const LD_W: f32 = 104.0;
-const HLD_MIDDLE: (f32, f32) = (0.0, 0.75);
-const HLD_W: f32 = 118.0;
+const HLD_MIDDLE: (f32, f32) = (0.0, -3.25);
+const HLD_W: f32 = 138.0;
 /// The glare shield's lamps over each lateral display: their middles across, their top.
 const LAMPS_X: [f32; 3] = [-161.0, -143.5, -125.5];
 const LAMPS_Y: f32 = -77.0;
+
+/// The head-level display's screen: `HLD_W` wide, its canvas' shape.
+fn hld_screen() -> PxRect {
+    let u = crate::rafale::pages::HLD_UNITS;
+    let h = HLD_W * u.y / u.x;
+    rect(HLD_MIDDLE.0 - HLD_W / 2.0, HLD_MIDDLE.1 - h / 2.0, HLD_W, h)
+}
 
 impl PanelLayout {
     pub fn rafale() -> Self {
@@ -91,6 +101,8 @@ impl PanelLayout {
         // The right wing: the standby attitude display; the target buttons under it are the
         // modelled ones.
         let adi = rect(219.5, 97.75, 61.0, 61.0);
+        // The fuel display in the recess under the target buttons (its glass).
+        let aux = rect(233.4, 199.6, 73.8, 64.5);
         let screen = |side, (cx, cy): (f32, f32), w| MfdUnit {
             side,
             screen: mfd_screen(cx, cy, w),
@@ -103,7 +115,7 @@ impl PanelLayout {
             mfds: vec![
                 screen(MfdSide::Left, LD_MIDDLE, LD_W),
                 screen(MfdSide::Right, (-LD_MIDDLE.0, LD_MIDDLE.1), LD_W),
-                screen(MfdSide::Third, HLD_MIDDLE, HLD_W),
+                MfdUnit { side: MfdSide::Third, screen: hld_screen(), osbs: false },
             ],
             rwr: None,
             hsi: None,
@@ -114,6 +126,7 @@ impl PanelLayout {
             a6: None,
             f14: None,
             pcd: None,
+            aux: Some(aux),
         }
     }
 }

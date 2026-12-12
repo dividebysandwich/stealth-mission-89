@@ -562,6 +562,7 @@ tip-display-hld = Tela na altura da cabeça
 tip-display-touch-menu = Menu de toque
     .desc = Tela sensível ao toque do menu
 tip-display-fuel = Tela de combustível
+tip-display-autopilot = Tela do piloto automático
     .desc = Combustível restante
 tip-f4-sight-mode = Modo da mira: desligada, espera, travada (NAV do HUD), ar-solo ou ar-ar
 tip-f4-gun-station = Seleciona o canhão; verde enquanto selecionado, ARM com o master arm ligado

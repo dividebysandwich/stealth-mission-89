@@ -562,6 +562,7 @@ tip-display-hld = Taispeáint ar leibhéal an chinn
 tip-display-touch-menu = Roghchlár tadhaill
     .desc = Scáileán tadhaill an roghchláir
 tip-display-fuel = Taispeáint breosla
+tip-display-autopilot = Taispeáint an uathphíolóta
     .desc = Breosla fágtha
 tip-f4-sight-mode = Mód an amharc: as, fuireachas, glasáilte (NAV an HUD), aer go talamh nó aer go haer
 tip-f4-gun-station = Roghnaíonn sé an gunna; glas fad atá sé roghnaithe, ARM leis an master arm air

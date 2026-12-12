@@ -562,6 +562,7 @@ tip-display-hld = 헤드 레벨 디스플레이
 tip-display-touch-menu = 터치 메뉴
     .desc = 메뉴 터치스크린
 tip-display-fuel = 연료 디스플레이
+tip-display-autopilot = 오토파일럿 디스플레이
     .desc = 남은 연료
 tip-f4-sight-mode = 조준기 모드: 꺼짐, 대기, 고정(HUD의 NAV), 공대지 또는 공대공
 tip-f4-gun-station = 기관포를 선택합니다. 선택되어 있는 동안 녹색, 마스터 암이 켜지면 ARM 점등

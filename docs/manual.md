@@ -1936,18 +1936,25 @@ GBU-12, Mk 82s or the reconnaissance pod.
 **The lateral displays.** The two screens either side of the head-level display are touchscreens:
 click (or touch, or in VR tap) a tab along the bottom (**NAV**, **TF**, **ENG**, **FUEL**, **WPNS**) or
 the top (**TGP**, **GM**, **FCR**, **EW**) to bring its page up. On the **WPNS** page touch a store to
-select its station's weapon (the HUD goes to its mode), or the **GUN** box for the cannon.
+select its station's weapon (the HUD goes to its mode: the page shows the stores where they hang
+on the aircraft), or the gun's box right of the nose for the cannon. The **EW** page is SPECTRA's:
+the jammers, the radars heard round the aircraft and the chaff, decoys and flares left.
 
-**The head-level display.** Under the HUD: the tactical situation, the heading arc over your half of
-the plan view with the route, the air tracks and the enemy's threat rings; below it the locked
-target's close-up and the vertical profile of the tracks against your height.
+**The head-level display.** Under the HUD, in its hood: the tactical situation, a compass rose round
+the aircraft over the moving map with the route, the air tracks and the enemy's threat rings, the
+steering to the waypoint, the safety height and the speed in its corners. Its picture is collimated
+like the HUD's: it hangs at infinity behind the lens, so in VR it keeps its size as you move your
+head; lean back and the hood cuts off more of its edges, lean in and you see all of it.
 
 **The small screens.** Left of the left display the **touch menu**: **UPD** (on to the next
 steerpoint), **COM** (the radio menu), **IFF**, **A/A** and **A/S** (the HUD's modes), **EMC**
 (emission control: the radar to standby), **APP** (the ILS), **FPL** (the navigation page on the left
 display) and **>2** for its second page (**NAV**, **A/P**, **NVG**, **JAM**, **DCY**, **MAP**,
-**CAUT**, **TGT**); the mission's clock under the keys. Under it the **fuel** readout (inside, tanks
-aboard, flow, bingo), right of the right display the **standby** attitude display.
+**CAUT**, **TGT**); the mission's clock under the keys. Under it the **autopilot** display: its **A/P**,
+**ALT SEL** (**TF** while it follows the terrain) and **NAV** keys engage and leave the autopilot,
+under them the height it holds, the speed, the waypoint's bearing and number. Right of the right
+display the **standby** attitude display and under it the **fuel** display: the feeder tanks, the
+total (kg), the fuel flow (t/h) and the engines' N2.
 
 **MFD panels.** Given to an MFD panel's monitor, a lateral display is a touchscreen there too: the
 mouse or a touch on it works its tabs.

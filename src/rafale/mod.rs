@@ -6,8 +6,8 @@
 //!   page is the Rafale's own: its stores across, a touch selecting one.
 //! - The head-level display (`MfdSide::Third`) under the HUD: the tactical situation (`pages`).
 //! - The small screens left of the left display: the touch menu (UPD, COM, IFF, A/A, A/S, EMC,
-//!   APP, FPL and a second page) over the fuel readout; the standby attitude display right of
-//!   the right display (`small`).
+//!   APP, FPL and a second page) over the autopilot display (touched too); right of the right
+//!   display the standby attitude display over the fuel display (`small`).
 //!
 //! Touches come from the cockpit (a click, a VR fingertip), an MFD panel's own screen or a
 //! script as [`RafaleTouch`]es (uv on the screen's picture).
@@ -41,6 +41,8 @@ pub enum Screen {
     Left,
     Right,
     Menu,
+    /// The autopilot display under the touch menu.
+    Autopilot,
 }
 
 impl Screen {
@@ -48,7 +50,7 @@ impl Screen {
         match self {
             Screen::Left => Some(MfdSide::Left),
             Screen::Right => Some(MfdSide::Right),
-            Screen::Menu => None,
+            Screen::Menu | Screen::Autopilot => None,
         }
     }
 }
@@ -90,6 +92,9 @@ pub fn touch(
                 .then(|| pages::station_at(at, stations))
                 .flatten()
                 .map(Effect::Select)
+        }
+        None if t.screen == Screen::Autopilot => {
+            small::ap_key_at(t.uv * small::ap_units()).map(|k| k.effect())
         }
         None => small::menu_key_at(t.uv * small::menu_units(), menu).map(|k| k.effect()),
     }
@@ -192,12 +197,18 @@ mod tests {
             touch(tap(Screen::Right, 0.05, 0.03), &av, 11, 0),
             Some(Effect::Format(MfdSide::Right, Format::Tgp))
         );
-        // The middle of the page: nothing but on the weapons page.
-        assert_eq!(touch(tap(Screen::Left, 0.5, 0.4), &av, 11, 0), None);
+        // A store: nothing but on the weapons page, where it selects its station (the
+        // centre line's, a wingtip's).
+        let at = |i: usize| pages::store_at(i).unwrap() / pages::units();
+        let (centre, tip) = (at(5), at(0));
+        assert_eq!(touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0), None);
         av.formats[0] = Format::Sms;
-        assert_eq!(touch(tap(Screen::Left, 0.5, 0.4), &av, 11, 0), Some(Effect::Select(5)));
-        assert_eq!(touch(tap(Screen::Left, 0.02, 0.4), &av, 11, 0), Some(Effect::Select(0)));
-        let gun = Vec2::new(30.0, 147.0) / pages::units();
+        assert_eq!(
+            touch(tap(Screen::Left, centre.x, centre.y), &av, 11, 0),
+            Some(Effect::Select(5))
+        );
+        assert_eq!(touch(tap(Screen::Left, tip.x, tip.y), &av, 11, 0), Some(Effect::Select(0)));
+        let gun = Vec2::new(165.0, 48.0) / pages::units();
         assert_eq!(
             touch(tap(Screen::Left, gun.x, gun.y), &av, 11, 0),
             Some(Effect::Select(stealth_sim::SELECT_GUN))
@@ -228,7 +239,7 @@ mod tests {
         let av = crate::avionics::AvionicsState::default();
         let at = |k: usize| {
             let (col, row) = ((k % 3) as f32, (k / 3) as f32);
-            (Vec2::new(13.0 + col * 24.0, 16.0 + row * 24.0) / small::menu_units()).into()
+            (Vec2::new(12.5 + col * 25.0, 12.5 + row * 25.0) / small::menu_units()).into()
         };
         let key = |k: usize, page: u8| {
             let uv: Vec2 = at(k);
@@ -239,5 +250,18 @@ mod tests {
         assert_eq!(key(8, 0), Some(Effect::MenuPage(1)));
         assert_eq!(key(8, 1), Some(Effect::MenuPage(0)));
         assert_eq!(key(1, 1), Some(Effect::Action(Action::Autopilot)));
+    }
+
+    /// The autopilot display's keys engage the autopilot; its table under them is not touched.
+    #[test]
+    fn autopilot_keys() {
+        let av = crate::avionics::AvionicsState::default();
+        let ap = |x: f32, y: f32| {
+            let uv = Vec2::new(x, y) / small::ap_units();
+            touch(tap(Screen::Autopilot, uv.x, uv.y), &av, 11, 0)
+        };
+        assert_eq!(ap(14.0, 15.0), Some(Effect::Action(Action::Autopilot)));
+        assert_eq!(ap(66.0, 15.0), Some(Effect::Action(Action::Autopilot)));
+        assert_eq!(ap(40.0, 50.0), None);
     }
 }

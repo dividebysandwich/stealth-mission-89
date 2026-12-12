@@ -562,6 +562,7 @@ tip-display-hld = Display i huvudhöjd
 tip-display-touch-menu = Pekmeny
     .desc = Menypekskärm
 tip-display-fuel = Bränsledisplay
+tip-display-autopilot = Autopilotdisplay
     .desc = Återstående bränsle
 tip-f4-sight-mode = Siktets läge: av, beredskap, låst (HUD:ens NAV), luft-mark eller luft-luft
 tip-f4-gun-station = Väljer automatkanonen; grön medan den är vald, ARM med master arm på

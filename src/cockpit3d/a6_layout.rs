@@ -455,6 +455,7 @@ impl PanelLayout {
             }),
             f14: None,
             pcd: None,
+            aux: None,
         }
     }
 

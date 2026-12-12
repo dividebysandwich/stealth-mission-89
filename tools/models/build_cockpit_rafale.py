@@ -148,7 +148,8 @@ def coloured(name, like, rgb, roughness=None):
 
 
 for n, like in (("screen_third", "screen_right"), ("trackcam_third", "trackcam"), ("trackcam_left", "trackcam"),
-                ("screen_lmpd", "screen_right"), ("screen_rmpd", "screen_right")):
+                ("screen_lmpd", "screen_right"), ("screen_rmpd", "screen_right"),
+                ("screen_aux", "screen_right")):
     material(n, like)
 coloured("red", "yellow", (0.55, 0.04, 0.03))
 
@@ -384,14 +385,45 @@ def screen(mat, r, behind=None):
     print(f"{mat}: {w:.1f} x {h:.1f} mm at {tuple(round(c, 3) for c in at.at)}")
 
 
+# The head-level display: its lens's faces in the hood, `LENS_DEPTH` m in front of the plane
+# (the hood's rim 20 mm before it), copied just over it: the game draws its picture collimated
+# through it (`cockpit3d::model`, the hood's walls cutting it off as the head moves).
+LENS_DEPTH = (0.140, 0.153)
+# (Not the slivers in the hood's corners.)
+LENS_MIN_AREA = 1e-4
+
+
+def lens(mat, r, behind=None, margin=6.0):
+    x, y, w, h = r
+    me = shell.data
+    tris = []
+    for p in me.polygons:
+        u, v, d = layout_uv(p.center)
+        if (x - margin < u < x + w + margin and y - margin < v < y + h + margin and LENS_DEPTH[0] < d < LENS_DEPTH[1]
+                and p.normal.dot(PANEL_N) > 0.85 and p.area > LENS_MIN_AREA):
+            tris.append([me.vertices[i].co.copy() for i in p.vertices])
+    for name, off in ((mat, 2 * LIFT), (behind, LIFT)):
+        if name is None:
+            continue
+        m = bpy.data.meshes.new(name)
+        verts = [q + PANEL_N * off for t in tris for q in t]
+        m.from_pydata(verts, [], [tuple(range(3 * k, 3 * k + 3)) for k in range(len(tris))])
+        m.materials.append(mats[name])
+        mesh_object(name, m, (0.0, 0.0, 0.0), props={"no_shadow": True})
+    pts = [layout_uv(q) for t in tris for q in t]
+    print(f"{mat}: the lens, {len(tris)} faces, {min(p[0] for p in pts):.1f}..{max(p[0] for p in pts):.1f} x "
+          f"{min(p[1] for p in pts):.1f}..{max(p[1] for p in pts):.1f} mm")
+
+
 # --- displays
 scr = layout["screens"]
 screen("screen_left", scr["left"], "trackcam_left")
 screen("screen_right", scr["right"], "trackcam")
-screen("screen_third", scr["third"], "trackcam_third")
+lens("screen_third", scr["third"], "trackcam_third")
 screen("adi", scr["adi"])
 screen("screen_lmpd", scr["lmpd"])
 screen("screen_rmpd", scr["rmpd"])
+screen("screen_aux", scr["aux"])
 
 # --- faces and caps; the glare shield's lamps and JETTISON's stripes on black plates
 for f in layout["faces"]:

@@ -107,6 +107,10 @@ use super::{CockpitLamp, CockpitMaterials, bake, occlusion};
 use crate::effects::ViewPart;
 use crate::font::Fonts;
 
+/// The Rafale's head-level display's picture from the design eye, over its lens's size: its
+/// edges just out of sight there.
+const HLD_OVERSCAN: f32 = 1.08;
+
 /// The cockpit models of the flyable aircraft, by file stem.
 #[derive(Resource)]
 pub struct CockpitModels(pub std::collections::HashMap<&'static str, Handle<Gltf>>);
@@ -594,6 +598,14 @@ impl<'a> Spawner<'a> {
                         self.spills.push(s);
                     }
                 }
+                // The Rafale's head-level display: collimated through its lens.
+                if name == "screen_third"
+                    && single
+                    && self.layout.style == super::layout::PanelStyle::Rafale
+                {
+                    self.collimated(commands, e, &prim.mesh, at, parent);
+                    continue;
+                }
                 let still = self.primitive(commands, target, name, prim, &extras, assets);
                 if let Some((mesh, material)) = still.filter(|_| !moves) {
                     let entity = target;
@@ -722,9 +734,9 @@ impl<'a> Spawner<'a> {
             }
             "screen_left" | "screen_right" | "screen_third" | "screen_fourth" | "adi"
             | "approach" | "screen_rwr" | "hsi" | "screen_tfr" | "ded" | "screen_lmpd"
-            | "screen_rmpd" | "screen_vdi" | "screen_phd" | "screen_dvri" | "screen_sensor"
-            | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid" | "screen_ecmd"
-            | "screen_pcd" => {
+            | "screen_rmpd" | "screen_aux" | "screen_vdi" | "screen_phd" | "screen_dvri"
+            | "screen_sensor" | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid"
+            | "screen_ecmd" | "screen_pcd" => {
                 let role = match name {
                     "screen_left" => CanvasRole::Left,
                     "screen_right" => CanvasRole::Right,
@@ -737,6 +749,7 @@ impl<'a> Spawner<'a> {
                     "ded" => CanvasRole::Ded,
                     "screen_lmpd" => CanvasRole::Lmpd,
                     "screen_rmpd" => CanvasRole::Rmpd,
+                    "screen_aux" => CanvasRole::Aux,
                     "screen_vdi" => CanvasRole::Vdi,
                     "screen_phd" => CanvasRole::Phd,
                     "screen_dvri" => CanvasRole::Dvri,
@@ -869,6 +882,85 @@ impl<'a> Spawner<'a> {
     /// Notes the middles of the HUD glass's lower and upper edges
     /// (`CockpitAnchors::hud_glass_bottom`, `hud_glass_top`, in model units until
     /// `spawn_cockpit` scales them): its lowest and highest vertices.
+    /// The Rafale's head-level display (its lens, `mesh` at `at` under `parent`): its picture
+    /// collimated to infinity through the lens as the HUD's through its glass (the HUD glass's
+    /// material, `hud_glass.wgsl`): each point of the lens shows the canvas in the direction it
+    /// is seen from the eye, so the picture keeps its size wherever the head is, and the hood
+    /// cuts off more of its edges as the head draws back. From the design eye the picture is
+    /// `HLD_OVERSCAN` times the lens: leaning in shows all of it. The lens's mesh is turned to
+    /// look along the display's axis (the design eye to the lens's middle: the lookup's -Z).
+    fn collimated(
+        &mut self,
+        commands: &mut Commands,
+        e: Entity,
+        mesh: &Handle<Mesh>,
+        at: Transform,
+        parent: Transform,
+    ) {
+        let Some(m) = self.meshes.get(mesh) else { return };
+        let Some(VertexAttributeValues::Float32x3(ps)) = m.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            return;
+        };
+        let ps: Vec<Vec3> = ps.iter().map(|&p| at.transform_point(Vec3::from(p))).collect();
+        let (lo, hi) =
+            ps.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), &p| (a.min(p), b.max(p)));
+        // The display's axis frame (the design eye at the cockpit's origin): x right, y up,
+        // -z along the axis.
+        let back = -((lo + hi) / 2.0).normalize();
+        let up = (Vec3::Y - back * Vec3::Y.dot(back)).normalize();
+        let q = Quat::from_mat3(&Mat3::from_cols(up.cross(back), up, back));
+        let local: Vec<Vec3> = ps.iter().map(|&p| q.inverse() * p).collect();
+        // The lens seen from the design eye (tangents of the angles off the axis).
+        let (tlo, thi) = local
+            .iter()
+            .map(|p| Vec2::new(p.x, p.y) / -p.z)
+            .fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(a, b), t| (a.min(t), b.max(t)));
+        let (mid, half) = ((tlo + thi) / 2.0, (thi - tlo) / 2.0);
+        let mut lens = m.clone();
+        lens.insert_attribute(
+            Mesh::ATTRIBUTE_POSITION,
+            local.iter().map(|p| p.to_array()).collect::<Vec<[f32; 3]>>(),
+        );
+        lens.remove_attribute(Mesh::ATTRIBUTE_NORMAL);
+        lens.remove_attribute(Mesh::ATTRIBUTE_TANGENT);
+        let lens = self.meshes.add(lens);
+        let (tex, _) = displays::screen(
+            CanvasRole::Third,
+            self.layout,
+            self.hires,
+            self.materials,
+            self.images,
+        );
+        let (w, h) = (tex.canvas.pw() as f32, tex.canvas.ph() as f32);
+        // Canvas pixels a unit of tangent, alike both ways (circles stay round).
+        let s = (w / (2.0 * half.x * HLD_OVERSCAN)).min(h / (2.0 * half.y * HLD_OVERSCAN));
+        let material = self.hud_materials.add(HudGlassMaterial {
+            // The hood's black round the picture.
+            tint: Vec4::new(0.0, 0.0, 0.0, 1.0),
+            image: tex.image.clone(),
+            proj: Vec4::new(w / 2.0 - s * mid.x, h / 2.0 + s * mid.y, s, s),
+            style: Vec4::new(0.0, 1.0, 0.0, 0.0),
+            sharp: false,
+            ink_depth: false,
+        });
+        let local_frame = Transform::from_matrix(parent.to_matrix().inverse() * Mat4::from_quat(q));
+        let mut ec = commands.entity(e);
+        ec.insert((
+            local_frame,
+            CanvasRole::Third,
+            tex,
+            Mesh3d(lens),
+            MeshMaterial3d(material),
+            NotShadowCaster,
+            NoFrustumCulling,
+            Solid,
+        ));
+        if let Some(tip) = tooltips::display_tip(CanvasRole::Third, self.layout.style) {
+            ec.insert(tip);
+        }
+    }
+
     fn glass_bottom(&mut self, mesh: &Handle<Mesh>, at: Transform) {
         let Some(m) = self.meshes.get(mesh) else { return };
         let Some(VertexAttributeValues::Float32x3(ps)) = m.attribute(Mesh::ATTRIBUTE_POSITION)
@@ -1261,6 +1353,7 @@ mod tests {
             (f14.tid, "tid"),
             (f14.ecmd, "ecmd"),
             (l.pcd, "pcd"),
+            (l.aux, "aux"),
         ] {
             if let Some(rect) = rect {
                 screens[key] = r(&rect);

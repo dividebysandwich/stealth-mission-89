@@ -562,6 +562,7 @@ tip-display-hld = Afișaj la nivelul capului
 tip-display-touch-menu = Meniu tactil
     .desc = Ecran tactil de meniu
 tip-display-fuel = Afișaj combustibil
+tip-display-autopilot = Afișaj pilot automat
     .desc = Combustibil rămas
 tip-f4-sight-mode = Modul vizorului: oprit, așteptare, blocat (NAV al HUD), aer-sol sau aer-aer
 tip-f4-gun-station = Selectează tunul; verde cât timp e selectat, ARM cu master arm pornit

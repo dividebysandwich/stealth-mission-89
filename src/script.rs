@@ -187,6 +187,7 @@ fn parse_step(what: &str) -> Option<Step> {
             Some("l:") => Some(Screen::Left),
             Some("r:") => Some(Screen::Right),
             Some("m:") => Some(Screen::Menu),
+            Some("a:") => Some(Screen::Autopilot),
             _ => None,
         };
         let (u, v) = x.get(if screen.is_some() { 2 } else { 0 }..)?.split_once('/')?;

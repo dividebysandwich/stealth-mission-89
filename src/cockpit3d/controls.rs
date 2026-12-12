@@ -598,7 +598,8 @@ pub(super) fn interact(
     let dt = time.delta_secs();
     // The F-35C's panoramic display: a touchscreen.
     let is_pcd = |e: Entity| roles.get(e).is_ok_and(|r| *r == super::displays::CanvasRole::Pcd);
-    // The Rafale's touchscreens: its lateral displays and its touch menu.
+    // The Rafale's touchscreens: its lateral displays, its touch menu and its autopilot
+    // display.
     let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
     let rafale_screen = |e: Entity| {
         use super::displays::CanvasRole as R;
@@ -607,6 +608,7 @@ pub(super) fn interact(
             R::Left => Some(Screen::Left),
             R::Right => Some(Screen::Right),
             R::Lmpd => Some(Screen::Menu),
+            R::Rmpd => Some(Screen::Autopilot),
             _ => None,
         }
     };

@@ -563,6 +563,7 @@ tip-display-hld = Display op hoofdhoogte
 tip-display-touch-menu = Aanraakmenu
     .desc = Menu-aanraakscherm
 tip-display-fuel = Brandstofdisplay
+tip-display-autopilot = Display van de automatische piloot
     .desc = Resterende brandstof
 tip-f4-sight-mode = Modus van het vizier: uit, stand-by, vastgezet (NAV van de HUD), lucht-grond of lucht-lucht
 tip-f4-gun-station = Selecteert het kanon; groen zolang het geselecteerd is, ARM met master arm aan

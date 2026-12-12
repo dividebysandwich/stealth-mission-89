@@ -562,6 +562,7 @@ tip-display-hld = Galvas līmeņa displejs
 tip-display-touch-menu = Skārienizvēlne
     .desc = Izvēlnes skārienekrāns
 tip-display-fuel = Degvielas displejs
+tip-display-autopilot = Autopilota displejs
     .desc = Atlikusī degviela
 tip-f4-sight-mode = Tēmēkļa režīms: izslēgts, gaidstāve, fiksēts (HUD NAV), gaiss-zeme vai gaiss-gaiss
 tip-f4-gun-station = Izvēlas lielgabalu; zaļš, kamēr izvēlēts, ARM ar ieslēgtu master arm

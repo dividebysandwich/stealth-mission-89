@@ -562,6 +562,7 @@ tip-display-hld = Visualisation tête moyenne
 tip-display-touch-menu = Menu tactile
     .desc = Écran tactile du menu
 tip-display-fuel = Écran carburant
+tip-display-autopilot = Écran du pilote automatique
     .desc = Carburant restant
 tip-f4-sight-mode = Mode du viseur : arrêt, veille, calé (NAV du HUD), air-sol ou air-air
 tip-f4-gun-station = Sélectionne le canon ; vert tant qu'il est sélectionné, ARM avec le master arm

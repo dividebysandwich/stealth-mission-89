@@ -563,6 +563,7 @@ tip-display-hld = Peakõrguse ekraan
 tip-display-touch-menu = Puutemenüü
     .desc = Menüü puuteekraan
 tip-display-fuel = Kütuseekraan
+tip-display-autopilot = Autopiloodi ekraan
     .desc = Järelejäänud kütus
 tip-f4-sight-mode = Sihiku režiim: väljas, ooterežiim, lukus (HUD-i NAV), õhk-maa või õhk-õhk
 tip-f4-gun-station = Valib kahuri; roheline, kui see on valitud, ARM sisselülitatud master armiga

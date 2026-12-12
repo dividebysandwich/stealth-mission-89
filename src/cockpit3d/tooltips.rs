@@ -799,12 +799,14 @@ fn radar_bars() -> Tip {
 pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
     let rafale = style == PanelStyle::Rafale;
     let id = match role {
-        // The Rafale's lateral displays, head-level display, touch menu and fuel readout.
+        // The Rafale's lateral displays, head-level display, touch menu, autopilot display and
+        // fuel display.
         CanvasRole::Left if rafale => "tip-display-lateral-left",
         CanvasRole::Right if rafale => "tip-display-lateral-right",
         CanvasRole::Third if rafale => "tip-display-hld",
         CanvasRole::Lmpd if rafale => "tip-display-touch-menu",
-        CanvasRole::Rmpd if rafale => "tip-display-fuel",
+        CanvasRole::Rmpd if rafale => "tip-display-autopilot",
+        CanvasRole::Aux => "tip-display-fuel",
         CanvasRole::Left => "tip-display-left",
         CanvasRole::Right if style == PanelStyle::Modern => "tip-display-centre",
         CanvasRole::Right if style == PanelStyle::F22 => "tip-display-centre-mfd",

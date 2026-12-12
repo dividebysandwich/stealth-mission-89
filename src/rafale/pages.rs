@@ -14,6 +14,7 @@ use crate::world::WorldPos;
 pub const BLACK: u8 = 5;
 pub const DARK: u8 = 8;
 pub const GREY: u8 = 7;
+pub const BLUE: u8 = 9;
 pub const GREEN: u8 = 10;
 pub const CYAN: u8 = 11;
 pub const RED: u8 = 13;
@@ -103,7 +104,15 @@ pub fn draw(
             wpns(p, c);
             true
         }
-        Format::Fuel | Format::Tews => crate::f35::pages::draw_own(p, f, c, ac, true),
+        Format::Fuel => crate::f35::pages::draw_own(p, f, c, ac, true),
+        Format::Tews => {
+            spectra(p, c);
+            true
+        }
+        Format::Eng => {
+            eng(p, c, ac);
+            true
+        }
         Format::Hsd if side == MfdSide::Third => {
             tac(p, c, ac);
             true
@@ -114,217 +123,392 @@ pub fn draw(
 
 // --- the weapons page
 
-/// The stores' row: their middle's height, the drawings' length and the station numbers'
-/// height (units).
-const STORE_Y: f32 = 70.0;
-const STORE_LEN: f32 = 62.0;
-const NUMBER_Y: f32 = 112.0;
-/// The gun's box (min, max).
-const GUN_BOX: (Vec2, Vec2) = (Vec2::new(6.0, 136.0), Vec2::new(70.0, 158.0));
+/// The planform's scale (units a metre), its nose and centre line (units).
+const PLAN_K: f32 = 9.0;
+const PLAN_NOSE: f32 = TAB + 5.0;
+const PLAN_X: f32 = 115.5;
+/// The gun's box (min, max): over the gun's place right of the nose.
+const GUN_BOX: (Vec2, Vec2) = (Vec2::new(150.0, 40.0), Vec2::new(184.0, 56.0));
 
-fn station_x(i: usize, n: usize) -> f32 {
-    (i as f32 + 0.5) / n.max(1) as f32 * units().x
+/// A planform point (metres right of the centre line, aft of the nose) on the page.
+fn plan(x: f32, y: f32) -> Vec2 {
+    Vec2::new(PLAN_X + x * PLAN_K, PLAN_NOSE + y * PLAN_K)
 }
 
-/// The station (or `SELECT_GUN`) touched at a point of the weapons page.
+/// A store's length on the page (units): its kind's.
+fn store_len(missile: bool, tank: bool) -> f32 {
+    if tank {
+        52.0
+    } else if missile {
+        28.0
+    } else {
+        24.0
+    }
+}
+
+/// Where station `i`'s store is drawn: its middle (the pylon's place, the store hung forward of
+/// it as the real ones are).
+pub(super) fn store_at(i: usize) -> Option<Vec2> {
+    let hp = crate::loadout::layout(crate::aircraft::AircraftKind::Rafale).hardpoints.get(i)?;
+    Some(plan(hp.pos.0, hp.pos.1 - 1.2))
+}
+
+/// The station (or `SELECT_GUN`) touched at a point of the weapons page: the store nearest it
+/// (within its length and a few units across).
 pub fn station_at(at: Vec2, n: usize) -> Option<u8> {
     let (a, b) = GUN_BOX;
     if at.x >= a.x && at.x <= b.x && at.y >= a.y && at.y <= b.y {
         return Some(stealth_sim::SELECT_GUN);
     }
-    if !(TAB..NUMBER_Y + 8.0).contains(&at.y) || n == 0 {
-        return None;
-    }
-    let i = (at.x / units().x * n as f32).floor() as usize;
-    (i < n).then_some(i as u8)
+    (0..n)
+        .filter_map(|i| {
+            let o = store_at(i)?;
+            let d = (at - o).abs();
+            (d.x < 6.0 && d.y < 18.0).then_some((i, d.x * 3.0 + d.y))
+        })
+        .min_by(|x, y| x.1.total_cmp(&y.1))
+        .map(|(i, _)| i as u8)
 }
 
-/// Fills a convex polygon (a fan from its first point).
-fn fill(c: &mut Canvas, pts: &[Vec2], col: u8) {
-    for k in 1..pts.len().saturating_sub(1) {
-        c.triangle([pts[0], pts[k], pts[k + 1]], col);
-    }
-}
-
-/// A store's side view, nose up, its middle at `o`: a missile thin with its strakes and
-/// fins, a tank fat and round-ended, a bomb in between with its tail kit.
+/// A store's outline seen from above, nose up, its middle at `o`: a missile thin with its
+/// strakes and fins, a tank fat and round-ended, a bomb in between with its tail kit.
 fn store(c: &mut Canvas, o: Vec2, missile: bool, tank: bool, col: u8) {
-    let len = if tank { STORE_LEN * 1.15 } else { STORE_LEN };
+    let len = store_len(missile, tank);
     let at = |x: f32, y: f32| Vec2::new(o.x + x * len, o.y - len / 2.0 + y * len);
-    if missile {
-        let r = 0.028;
-        fill(c, &[at(0.0, 0.0), at(r, 0.07), at(r, 0.97), at(-r, 0.97), at(-r, 0.07)], col);
-        fill(c, &[at(0.0, 0.35), at(0.07, 0.72), at(-0.07, 0.72)], col);
-        fill(c, &[at(0.0, 0.85), at(0.08, 1.0), at(-0.08, 1.0)], col);
+    let pts: Vec<Vec2> = if missile {
+        let r = 0.045;
+        vec![
+            at(0.0, 0.0),
+            at(r, 0.08),
+            at(r, 0.35),
+            at(0.11, 0.55),
+            at(r, 0.58),
+            at(r, 0.86),
+            at(0.13, 1.0),
+            at(-0.13, 1.0),
+            at(-r, 0.86),
+            at(-r, 0.58),
+            at(-0.11, 0.55),
+            at(-r, 0.35),
+            at(-r, 0.08),
+        ]
     } else if tank {
-        let r = 0.075;
-        fill(
-            c,
-            &[at(0.0, 0.0), at(r, 0.15), at(r, 0.85), at(0.0, 1.0), at(-r, 0.85), at(-r, 0.15)],
-            col,
-        );
+        let r = 0.085;
+        vec![
+            at(0.0, 0.0),
+            at(r * 0.7, 0.06),
+            at(r, 0.18),
+            at(r, 0.82),
+            at(r * 0.6, 0.95),
+            at(0.0, 1.0),
+            at(-r * 0.6, 0.95),
+            at(-r, 0.82),
+            at(-r, 0.18),
+            at(-r * 0.7, 0.06),
+        ]
     } else {
-        let r = 0.06;
-        fill(c, &[at(0.0, 0.0), at(r, 0.12), at(r, 0.85), at(-r, 0.85), at(-r, 0.12)], col);
-        fill(c, &[at(0.0, 0.78), at(0.11, 1.0), at(-0.11, 1.0)], col);
-        fill(c, &[at(0.0, 0.10), at(0.07, 0.30), at(-0.07, 0.30)], col);
-    }
+        let r = 0.09;
+        vec![
+            at(0.0, 0.0),
+            at(r, 0.15),
+            at(r, 0.78),
+            at(0.2, 1.0),
+            at(-0.2, 1.0),
+            at(-r, 0.78),
+            at(-r, 0.15),
+        ]
+    };
+    let mut ring = pts;
+    ring.push(ring[0]);
+    c.polyline(&ring, 1.2, col);
 }
 
-/// The weapons page (after the Rafale's): the stations across, each with its stores' side
-/// view and how many (the selected weapon's green, the others white), the station numbers
-/// under them; the selected weapon's name and rounds; the gun's box with its rounds.
+/// A boxed legend (min corner, label): framed in `col`.
+fn tag(c: &mut Canvas, a: Vec2, label: &str, col: u8) {
+    let w = 6.0 + 4.6 * label.chars().count() as f32;
+    c.frame(a, a + Vec2::new(w, 11.0), 1.0, col);
+    text(c, a.x + w / 2.0, a.y + 5.5, label, 6.0, col, Align::Centre);
+}
+
+/// The weapons page (after the Rafale's): the aircraft's planform dashed blue, each station's
+/// store over it where it hangs (the selected weapon's green, the others cyan, the tanks
+/// white) with its rounds; the gun's box with its rounds right of the nose; the master mode
+/// and the selected weapon's kind left (REAL, A/A, A/G), the selected weapon right.
 fn wpns(p: &MfdParams, c: &mut Canvas) {
     c.clear(BLACK);
     let s = &p.stores;
-    let n = s.stations.len();
     let selected = (!s.gun_selected).then_some(s.selected);
-    // The aircraft's line across behind the pylons.
-    let u = units();
-    c.stroke(Vec2::new(8.0, TAB + 12.0), Vec2::new(u.x - 8.0, TAB + 12.0), 1.0, GREY);
+    // The planform, dashed.
+    let outline = crate::loadout::layout(crate::aircraft::AircraftKind::Rafale).outline;
+    for k in 0..outline.len() {
+        let (a, b) = (outline[k], outline[(k + 1) % outline.len()]);
+        c.dashed(plan(a.0, a.1), plan(b.0, b.1), 2.0, 2.0, 1.0, BLUE);
+    }
     for (i, &(bay, rounds)) in s.stations.iter().enumerate() {
-        let x = station_x(i, n);
-        c.stroke(Vec2::new(x, TAB + 12.0), Vec2::new(x, TAB + 20.0), 1.0, GREY);
-        let Some(b) = bay.and_then(|b| s.bays.get(b).map(|bay| (b, bay))) else {
-            text(c, x, NUMBER_Y, &format!("{}", i + 1), 6.0, GREY, Align::Centre);
+        let Some(o) = store_at(i) else { continue };
+        let Some((k, bay)) = bay.and_then(|b| s.bays.get(b).map(|bay| (b, bay))) else {
+            c.ring(o, 1.5, 1.0, GREY);
             continue;
         };
-        let (k, bay) = b;
+        if rounds == 0 {
+            c.ring(o, 1.5, 1.0, GREY);
+            continue;
+        }
+        let missile = bay.air_to_air || bay.weapon == crate::loadout::HAMMER as i32;
         let col = if Some(k) == selected {
             GREEN
-        } else if rounds == 0 {
-            GREY
-        } else {
+        } else if bay.fuel_tank {
             WHITE
+        } else {
+            CYAN
         };
-        if rounds > 0 {
-            store(c, Vec2::new(x, STORE_Y), bay.air_to_air, bay.fuel_tank, col);
-        }
+        store(c, o, missile, bay.fuel_tank, col);
         if rounds > 1 {
-            text(
-                c,
-                x,
-                STORE_Y + STORE_LEN / 2.0 + 8.0,
-                &format!("X{rounds}"),
-                6.0,
-                col,
-                Align::Centre,
-            );
-        }
-        text(c, x, NUMBER_Y, &format!("{}", i + 1), 6.0, col, Align::Centre);
-        if Some(k) == selected {
-            let (a, b) = (Vec2::new(x - 9.0, NUMBER_Y - 5.0), Vec2::new(x + 9.0, NUMBER_Y + 5.0));
-            c.frame(a, b, 1.0, GREEN);
+            let y = o.y + store_len(missile, bay.fuel_tank) / 2.0 + 5.0;
+            text(c, o.x, y, &format!("{rounds}"), 5.5, col, Align::Centre);
         }
     }
-    // The selected weapon.
-    let line = match selected.and_then(|k| s.bays.get(k)) {
-        Some(b) => format!("SEL {}  {}", b.short.to_uppercase(), b.count),
-        None if s.gun_selected => "SEL GUN".to_string(),
-        None => "SEL ---".to_string(),
-    };
-    text(c, u.x / 2.0, 128.0, &line, 8.0, GREEN, Align::Centre);
+    // The gun.
     let (a, b) = GUN_BOX;
-    c.frame(a, b, 1.0, if s.gun_selected { GREEN } else { GREY });
-    let gun = format!("GUN {}", s.gun_rounds.unwrap_or(0));
+    let gun_col = if s.gun_selected { GREEN } else { WHITE };
+    c.frame(a, b, 1.0, gun_col);
     text(
         c,
         (a.x + b.x) / 2.0,
         (a.y + b.y) / 2.0,
-        &gun,
+        &format!("{}", s.gun_rounds.unwrap_or(0)),
         7.0,
-        if s.gun_selected { GREEN } else { WHITE },
+        gun_col,
         Align::Centre,
     );
-    let master = if p.state.av.sms_jett { "JETT" } else { "SIM" };
-    text(c, u.x - 8.0, 147.0, master, 7.0, CYAN, Align::Right);
+    c.stroke(Vec2::new(a.x, (a.y + b.y) / 2.0), plan(0.95, 6.6), 1.0, GREY);
+    // The master mode and the selected weapon's kind, left.
+    let bay = selected.and_then(|k| s.bays.get(k));
+    let air = bay.is_some_and(|b| b.air_to_air) || s.gun_selected;
+    let master = if p.state.av.sms_jett { "JETT" } else { "REAL" };
+    text(c, 8.0, TAB + 12.0, master, 6.5, WHITE, Align::Left);
+    tag(c, Vec2::new(6.0, TAB + 22.0), "A/A", if air { YELLOW } else { GREY });
+    tag(c, Vec2::new(6.0, TAB + 37.0), "A/G", if bay.is_some() && !air { YELLOW } else { GREY });
+    // The selected weapon, right.
+    let line = match bay {
+        Some(b) => format!("{} {}", b.short.to_uppercase(), b.count),
+        None if s.gun_selected => "GUN".to_string(),
+        None => "---".to_string(),
+    };
+    text(c, 225.0, TAB + 12.0, "SEL", 6.0, WHITE, Align::Right);
+    text(c, 225.0, TAB + 22.0, &line, 6.5, GREEN, Align::Right);
+}
+
+// --- the engine page
+
+/// The engine page (after the Rafale's): for each M88 a column of dials, N1 (the fan), T4
+/// (the turbine temperature), N2 (the core) and A8 (the nozzle), its reading inside; between
+/// the columns the fuel flows (tonnes an hour) and the oil pressures.
+fn eng(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
+    c.clear(BLACK);
+    let Some((a, _)) = ac else { return };
+    let e =
+        crate::eng_page::Eng::of(crate::aircraft::AircraftKind::Rafale, a, p.constants.as_deref());
+    let rows: [(&str, [f32; 2], (f32, f32), f32); 4] = [
+        ("N1", [e.fan[0], e.fan[1]], (0.0, 110.0), 104.0),
+        ("T4", [e.temp[0], e.temp[1]], (200.0, 1100.0), 1000.0),
+        ("N2", [e.core[0], e.core[1]], (0.0, 110.0), 104.0),
+        ("A8", [e.nozzle[0], e.nozzle[1]], (0.0, 100.0), f32::INFINITY),
+    ];
+    let r = 11.0;
+    let a0 = 135f32.to_radians();
+    let span = 270f32.to_radians();
+    for (k, (name, v, (lo, hi), amber)) in rows.into_iter().enumerate() {
+        let y = TAB + 20.0 + 32.0 * k as f32;
+        for (i, x) in [36.0, units().x - 36.0].into_iter().enumerate() {
+            let o = Vec2::new(x, y);
+            let share = ((v[i] - lo) / (hi - lo)).clamp(0.0, 1.0);
+            let col = if v[i] > amber { AMBER } else { GREEN };
+            c.arc(o, r, a0, a0 + span, 1.0, DARK);
+            if share > 0.0 {
+                c.arc(o, r, a0, a0 + span * share, 2.4, col);
+            }
+            // The limit's tick.
+            if amber.is_finite() {
+                let t = a0 + span * ((amber - lo) / (hi - lo)).clamp(0.0, 1.0);
+                let d = Vec2::new(t.cos(), t.sin());
+                c.stroke(o + d * (r - 3.0), o + d * (r + 2.0), 1.2, WHITE);
+            }
+            text(c, x, y, &format!("{:.0}", v[i]), 5.5, WHITE, Align::Centre);
+            text(c, x, y + r + 5.0, name, 5.0, WHITE, Align::Centre);
+        }
+    }
+    let mid = units().x / 2.0;
+    let flow = e.flow / 2.2046 / 1000.0 / e.engines.max(1) as f32;
+    let y = TAB + 20.0;
+    text(c, mid, y, "F/F", 7.0, WHITE, Align::Centre);
+    text(c, mid - 26.0, y, &format!("{flow:.1}"), 7.0, GREEN, Align::Centre);
+    text(c, mid + 26.0, y, &format!("{flow:.1}"), 7.0, GREEN, Align::Centre);
+    text(c, mid - 26.0, y + 32.0, "L", 7.0, WHITE, Align::Centre);
+    text(c, mid + 26.0, y + 32.0, "R", 7.0, WHITE, Align::Centre);
+    text(c, mid, y + 64.0, "OIL", 7.0, WHITE, Align::Centre);
+    text(c, mid - 26.0, y + 64.0, &format!("{:.0}", e.oil[0]), 7.0, GREEN, Align::Centre);
+    text(c, mid + 26.0, y + 64.0, &format!("{:.0}", e.oil[1]), 7.0, GREEN, Align::Centre);
+    text(c, mid, y + 96.0, "FUEL", 7.0, WHITE, Align::Centre);
+    text(c, mid, y + 106.0, &format!("{:.0}", a.fuel / 2.2046), 7.0, GREEN, Align::Centre);
+}
+
+// --- the self-protection page
+
+/// The countermeasures' bars: their names and what fills each (rounds).
+const CM_FULL: [f32; 4] = [112.0, 4.0, 1.0, 32.0];
+
+/// The self-protection page (after the Rafale's SPECTRA page): left its settings (the jammer
+/// off or on, its EM jammer, laser warner and infrared jammer, inhibition, the threat library
+/// and the dispensing programmes), the lit ones green; right the aircraft dashed blue in its
+/// sectors' rings with the radars heard round it on their bearings (green searching, yellow
+/// tracking, red launching), the countermeasures' bars under it: chaff (CD), decoys (EM),
+/// the infrared jammer (EO) and flares (IR).
+fn spectra(p: &MfdParams, c: &mut Canvas) {
+    c.clear(BLACK);
+    let cm = &*p.cm;
+    let row = |k: usize| TAB + 12.0 + 19.0 * k as f32;
+    // Settings: a name, then options boxed (lit green, else framed grey).
+    let opts: [(&str, &[(&str, bool)]); 6] = [
+        ("", &[("OFF", !cm.ecm), ("ON", cm.ecm)]),
+        ("", &[("EM-J", cm.ecm), ("LAS", true), ("IR-D", cm.ir_jammer)]),
+        ("INIB", &[("AUTO", true)]),
+        ("SA", &[("SSA", true)]),
+        ("MAN", &[]),
+        ("1DIS", &[("4DIS", true)]),
+    ];
+    for (k, (name, boxes)) in opts.into_iter().enumerate() {
+        let y = row(k);
+        let mut x = 6.0;
+        if !name.is_empty() {
+            text(c, x, y, name, 6.0, WHITE, Align::Left);
+            x += 5.6 * name.len() as f32 + 5.0;
+        }
+        if name == "MAN" {
+            text(c, x, y, &format!("{}", cm.decoys.min(9)), 6.0, AMBER, Align::Left);
+        }
+        for &(label, lit) in boxes {
+            let w = 6.0 + 5.6 * label.len() as f32;
+            let (a, b) = (Vec2::new(x, y - 5.5), Vec2::new(x + w, y + 5.5));
+            c.frame(a, b, 1.0, if lit { GREEN } else { GREY });
+            text(c, x + w / 2.0, y, label, 6.0, if lit { GREEN } else { WHITE }, Align::Centre);
+            x += w + 4.0;
+        }
+    }
+    // The aircraft in its sectors' rings.
+    let o = Vec2::new(162.0, 80.0);
+    let k = 3.4;
+    let outline = crate::loadout::layout(crate::aircraft::AircraftKind::Rafale).outline;
+    let at = |(x, y): (f32, f32)| o + Vec2::new(x * k, (y - 7.7) * k);
+    for i in 0..outline.len() {
+        c.dashed(at(outline[i]), at(outline[(i + 1) % outline.len()]), 1.5, 1.5, 1.0, BLUE);
+    }
+    for (r, start) in [(32.0f32, 0.0f32), (40.0, 0.0), (48.0, 0.0)] {
+        for side in [-1.0f32, 1.0] {
+            let mid = -std::f32::consts::FRAC_PI_2 + side * (std::f32::consts::FRAC_PI_4 + start);
+            c.arc(o, r, mid - 0.5, mid + 0.5, 1.0, DARK);
+            let aft = std::f32::consts::FRAC_PI_2 + side * std::f32::consts::FRAC_PI_4;
+            c.arc(o, r, aft - 0.45, aft + 0.45, 1.0, DARK);
+        }
+    }
+    for e in &p.emitters.list {
+        let col = if e.launch {
+            RED
+        } else if e.tracking {
+            YELLOW
+        } else {
+            GREEN
+        };
+        let r = 24.0 + 24.0 * (e.range_km / e.lock_range_km.max(1.0)).clamp(0.0, 1.0);
+        let q = o + Vec2::new(e.rel_bearing.sin(), -e.rel_bearing.cos()) * r;
+        text(c, q.x, q.y, &e.label, 6.0, col, Align::Centre);
+        if e.air {
+            c.stroke(q + Vec2::new(-4.0, -5.0), q + Vec2::new(4.0, -5.0), 1.0, col);
+        }
+    }
+    // The countermeasures' bars.
+    let n =
+        [cm.chaff as f32, cm.decoys as f32, if cm.ir_jammer { 1.0 } else { 0.0 }, cm.flares as f32];
+    for (i, name) in ["CD", "EM", "EO", "IR"].into_iter().enumerate() {
+        let x = 128.0 + 18.0 * i as f32 + if i >= 2 { 14.0 } else { 0.0 };
+        let (top, bottom) = (134.0, 152.0);
+        let fill = (n[i] / CM_FULL[i]).clamp(0.0, 1.0) * (bottom - top);
+        c.frame(Vec2::new(x - 4.0, top), Vec2::new(x + 4.0, bottom), 1.0, GREEN);
+        if fill > 0.0 {
+            c.fill_rect(x as i32 - 3, (bottom - fill) as i32, 7, fill.ceil() as i32, GREEN);
+        }
+        text(c, x, bottom + 6.0, name, 5.5, GREEN, Align::Centre);
+    }
 }
 
 // --- the head-level display's tactical situation
 
-/// The situation's range (km from the aircraft to its arc), and the vertical profile's ceiling
-/// (thousands of feet).
-const TAC_KM: f64 = 80.0;
-const PROFILE_KFT: f32 = 45.0;
+/// The head-level display's canvas (units): the MFDs' width, its lens's shape
+/// (`cockpit3d::rafale_layout`).
+pub const HLD_UNITS: Vec2 = Vec2::new(231.0, 272.0);
+/// The situation's compass rose: its middle (the aircraft) and radius (units), and the range
+/// out to it (km).
+const ROSE_O: Vec2 = Vec2::new(115.5, 140.0);
+const ROSE_R: f32 = 82.0;
+const TAC_KM: f32 = 40.0;
+const TAC_PER_KM: f32 = ROSE_R / TAC_KM;
+/// Nautical miles a kilometre; feet a metre.
+const NM_KM: f32 = 1.0 / 1.852;
 
-/// The tactical situation (after the Rafale's head-level display): the heading arc over the
-/// aircraft's half of the plan view, the route, the air tracks and the threat rings in it;
-/// under it a close-up of the locked target (left) and the vertical profile of the tracks
-/// against the aircraft's height (right).
+/// The plan view of the situation for the aircraft at `own` (wu east, north) heading
+/// `heading`: heading up, the aircraft in the rose's middle.
+pub fn tac_view(own: bevy::math::DVec2, heading: f64) -> crate::avionics::HsdView {
+    crate::avionics::HsdView {
+        own,
+        heading,
+        origin: ROSE_O,
+        scale: (TAC_PER_KM as f64) * crate::world::WU / 1000.0,
+        radius: ROSE_R,
+    }
+}
+
+/// The moving map's ground under the head-level display (`mfd::update_map_raster`): its map
+/// units a canvas unit, the canvas's size (units) and how far its middle lies ahead of the
+/// aircraft (units).
+pub fn tac_map_area() -> (f64, Vec2, f32) {
+    let per_unit = 1000.0 / (TAC_PER_KM as f64 * crate::world::WU) / 32.0;
+    (per_unit, HLD_UNITS, ROSE_O.y - HLD_UNITS.y / 2.0)
+}
+
+/// A boxed legend (the display's buttons along its bottom): yellow on when `on`.
+fn boxed(c: &mut Canvas, o: Vec2, label: &str, on: bool) {
+    let half = Vec2::new(4.0 + 3.4 * label.len() as f32, 6.0);
+    let col = if on { YELLOW } else { WHITE };
+    c.frame(o - half, o + half, 1.0, col);
+    text(c, o.x, o.y, label, 7.0, col, Align::Centre);
+}
+
+/// The tactical situation (after the Rafale's head-level display, filling its lens): over the
+/// moving map (dark) the compass rose round the aircraft, heading up, its heading boxed over
+/// it; the route and its waypoint, the air tracks and the threats' rings; the steering to the
+/// waypoint top left (bearing / nautical miles), the safety height, the speed and the
+/// waypoint's number, bearing and range top right; the display's mode buttons along the
+/// bottom. The lens's edges cut its corners: everything stays well inside.
 fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
     c.clear(BLACK);
-    let u = units();
     let Some((a, pos)) = ac else { return };
     let (e, n, _) = crate::world::bevy_to_wu(pos.0);
     let heading = a.euler().0 as f64;
-    let split = 118.0;
-    let o = Vec2::new(u.x / 2.0, split - 6.0);
-    let radius = split - 14.0;
-    let size = Vec2::new(u.x, u.y);
-    let mut view = crate::avionics::HsdView::new(
-        bevy::math::DVec2::new(e, n),
-        heading,
-        TAC_KM as f32,
-        false,
-        size,
-    );
-    view.origin = o;
-    view.scale = radius as f64 / (TAC_KM * 1000.0 / crate::world::WU);
-    view.radius = radius;
-    // The heading arc: ticks every 5 degrees, numbers every 30 (in tens, N for north).
-    let hdg = heading.to_degrees();
-    c.set_clip(0, 0, u.x as i32, split as i32);
-    for k in -18..=18 {
-        let d = (hdg / 5.0).round() * 5.0 + k as f64 * 5.0;
-        let off = (d - hdg).to_radians();
-        if off.abs() > 1.45 {
-            continue;
-        }
-        let dir = Vec2::new(off.sin() as f32, -(off.cos() as f32));
-        let big = (d.rem_euclid(30.0)).abs() < 0.01;
-        c.stroke(o + dir * radius, o + dir * (radius - if big { 6.0 } else { 3.0 }), 1.0, WHITE);
-        if big {
-            let v = d.rem_euclid(360.0).round() as i32;
-            let label = if v == 0 { "N".to_string() } else { format!("{:02}", v / 10) };
-            let q = o + dir * (radius + 6.0);
-            text(c, q.x, q.y, &label, 6.0, WHITE, Align::Centre);
-        }
+    let view = tac_view(bevy::math::DVec2::new(e, n), heading);
+    let (w, h) = (HLD_UNITS.x, c.h as f32);
+    let o = ROSE_O;
+    // The moving map, dark (`MfdState::rafale_tac_shown` keeps its raster).
+    if !p.state.av.declutter {
+        p.draw_tsd_map(c, &view, true);
     }
-    c.arc(
-        o,
-        radius,
-        -std::f32::consts::FRAC_PI_2 - 1.45,
-        -std::f32::consts::FRAC_PI_2 + 1.45,
-        1.0,
-        YELLOW,
-    );
-    c.arc(
-        o,
-        radius / 2.0,
-        -std::f32::consts::FRAC_PI_2 - 1.45,
-        -std::f32::consts::FRAC_PI_2 + 1.45,
-        1.0,
-        DARK,
-    );
-    // The route.
-    let wps: Vec<Vec2> =
-        p.waypoints.points.iter().map(|w| view.to_screen(w.east, w.north)).collect();
-    if let Some(&q) = wps.get(p.waypoints.current) {
-        c.stroke(o, q, 1.0, CYAN);
-        c.ring(q, 3.0, 1.0, CYAN);
-    }
-    for pair in wps.windows(2) {
-        c.dashed(pair[0], pair[1], 3.0, 3.0, 1.0, GREY);
-    }
-    // Threats and tracks.
-    let px_per_km = (view.scale * 1000.0 / crate::world::WU) as f32;
-    let mut profile = Vec::new();
+    // Threats and tracks (under the rose's ticks).
     for k in p.contacts.shown() {
         let q = view.to_screen(k.east, k.north);
         match k.kind {
             ContactKind::GroundRadar | ContactKind::Ship => {
                 if let Some(t) = k.threat.filter(|t| t.ring && !k.friendly) {
-                    c.ring(q, t.km * px_per_km, 1.0, RED);
+                    c.ring(q, t.km * TAC_PER_KM, 1.2, RED);
+                    text(c, q.x, q.y, "S", 6.0, RED, Align::Centre);
                 }
             }
             ContactKind::Aircraft | ContactKind::Drone if k.seen => {
@@ -333,56 +517,85 @@ fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
                     Some(false) => YELLOW,
                     None => WHITE,
                 };
-                let dir = {
-                    let h = (k.heading as f32 / 65536.0) * std::f32::consts::TAU - heading as f32;
-                    Vec2::new(h.sin(), -h.cos())
-                };
-                c.frame(q - Vec2::splat(2.5), q + Vec2::splat(2.5), 1.0, col);
-                c.stroke(q, q + dir * 7.0, 1.0, col);
-                let km = ((k.east - e).hypot(k.north - n) * crate::world::WU / 1000.0) as f32;
-                profile.push((km, k.alt * 3.28084 / 1000.0, col));
+                let hd = (k.heading as f32 / 65536.0) * std::f32::consts::TAU - heading as f32;
+                let dir = Vec2::new(hd.sin(), -hd.cos());
+                let side = Vec2::new(-dir.y, dir.x);
+                // A track: its half circle, open aft, and its heading stroke.
+                c.arc(q, 4.0, hd - std::f32::consts::PI, hd, 1.2, col);
+                c.stroke(q - side * 4.0, q + side * 4.0, 1.2, col);
+                c.stroke(q, q + dir * 9.0, 1.2, col);
             }
             _ => {}
         }
     }
-    c.reset_clip();
-    // The aircraft.
+    // The route and the waypoint steered to.
+    let wps: Vec<Vec2> =
+        p.waypoints.points.iter().map(|w| view.to_screen(w.east, w.north)).collect();
+    for pair in wps.windows(2) {
+        c.stroke(pair[0], pair[1], 1.0, WHITE);
+    }
+    for (i, &q) in wps.iter().enumerate() {
+        let current = i == p.waypoints.current;
+        let col = if current { CYAN } else { WHITE };
+        c.ring(q, 2.5, 1.2, col);
+        text(c, q.x + 6.0, q.y, &format!("WP{}", i + 1), 6.0, col, Align::Left);
+    }
+    if let Some(&q) = wps.get(p.waypoints.current) {
+        c.stroke(o, q, 1.2, CYAN);
+    }
+    // The rose: its ring, ticks every 5 degrees (longer every 10), numbers every 30.
+    let hdg = heading.to_degrees();
+    c.ring(o, ROSE_R, 1.4, WHITE);
+    for k in 0..72 {
+        let d = k as f64 * 5.0;
+        let off = (d - hdg).to_radians() as f32;
+        let dir = Vec2::new(off.sin(), -off.cos());
+        let len = if k % 2 == 0 { 7.0 } else { 3.5 };
+        c.stroke(o + dir * ROSE_R, o + dir * (ROSE_R - len), 1.2, WHITE);
+        if k % 6 == 0 {
+            let v = k / 2;
+            let label = if v == 0 { "N".to_string() } else { format!("{v:02}") };
+            let q = o + dir * (ROSE_R - 15.0);
+            text(c, q.x, q.y, &label, 8.0, WHITE, Align::Centre);
+        }
+    }
+    // The aircraft in the middle.
     c.polyline(
-        &[o + Vec2::new(-5.0, 5.0), o + Vec2::new(0.0, -5.0), o + Vec2::new(5.0, 5.0)],
-        1.2,
-        GREEN,
+        &[
+            o + Vec2::new(0.0, -8.0),
+            o + Vec2::new(6.0, 6.0),
+            o + Vec2::new(-6.0, 6.0),
+            o + Vec2::new(0.0, -8.0),
+        ],
+        1.4,
+        WHITE,
     );
-    // The split and the lower boxes.
-    c.stroke(Vec2::new(0.0, split + 2.0), Vec2::new(u.x, split + 2.0), 1.2, WHITE);
-    c.stroke(Vec2::new(62.0, split + 2.0), Vec2::new(62.0, u.y), 1.2, WHITE);
-    let zc = Vec2::new(31.0, split + 31.0);
-    c.ring(zc, 24.0, 1.0, GREY);
-    let target = p.state.av.soi.is_some();
-    if target {
-        c.frame(zc - Vec2::splat(4.0), zc + Vec2::splat(4.0), 1.0, YELLOW);
-    }
-    // The vertical profile: 0 to the ceiling up, 0 to the situation's range across.
-    let (x0, x1, y0, y1) = (78.0, u.x - 6.0, u.y - 8.0, split + 10.0);
-    c.stroke(Vec2::new(x0, y0), Vec2::new(x1, y0), 1.0, GREEN);
-    c.stroke(Vec2::new(x0, y0), Vec2::new(x0, y1), 1.0, GREEN);
-    for (k, label) in [(0.0, "0"), (15.0, "15"), (30.0, "30"), (45.0, "45")] {
-        let y = y0 + (y1 - y0) * k / PROFILE_KFT;
-        text(c, x0 - 3.0, y, label, 5.5, GREEN, Align::Right);
-    }
-    let at = |km: f32, kft: f32| {
-        Vec2::new(
-            x0 + (x1 - x0) * (km / TAC_KM as f32).clamp(0.0, 1.0),
-            y0 + (y1 - y0) * (kft / PROFILE_KFT).clamp(0.0, 1.0),
-        )
-    };
-    let own = at(0.0, a.altitude / 1000.0);
-    c.stroke(own, Vec2::new(x1, own.y), 1.0, WHITE);
-    c.triangle(
-        [own + Vec2::new(-4.0, -3.0), own + Vec2::new(-4.0, 3.0), own + Vec2::new(1.0, 0.0)],
-        GREEN,
-    );
-    for (km, kft, col) in profile {
-        let q = at(km, kft);
-        c.frame(q - Vec2::splat(2.0), q + Vec2::splat(2.0), 1.0, col);
-    }
+    // The heading, boxed over the rose.
+    let hv = (hdg.rem_euclid(360.0).round() as i32) % 360;
+    c.fill_rect((o.x - 16.0) as i32, 20, 32, 16, BLACK);
+    c.frame(Vec2::new(o.x - 16.0, 20.0), Vec2::new(o.x + 16.0, 36.0), 1.2, WHITE);
+    text(c, o.x, 28.0, &format!("{hv:03}"), 9.0, WHITE, Align::Centre);
+    c.stroke(Vec2::new(o.x, 36.0), Vec2::new(o.x, o.y - ROSE_R - 2.0), 1.2, WHITE);
+    // The steering top left: the waypoint's bearing and range.
+    let wp = p.waypoints.points.get(p.waypoints.current);
+    let (brg, nm) = wp.map_or((0, 0.0), |w| {
+        let (de, dn) = (w.east - e, w.north - n);
+        let b = (de.atan2(dn).to_degrees().rem_euclid(360.0).round() as i32) % 360;
+        (b, (de.hypot(dn) * crate::world::WU / 1000.0) as f32 * NM_KM)
+    });
+    text(c, 16.0, 28.0, &format!("{brg:03}° / {nm:03.0}"), 7.0, CYAN, Align::Left);
+    // Top right: the safety height, the speed, the waypoint's number, bearing and range.
+    let safety = ((a.ground_altitude + 1000.0) / 100.0).round() * 100.0;
+    let x = w - 14.0;
+    text(c, x, 22.0, &format!("SFTY {safety:.0}"), 6.5, YELLOW, Align::Right);
+    text(c, x, 33.0, &format!("- {TAC_KM:.0} +"), 6.5, YELLOW, Align::Right);
+    text(c, x, 44.0, &format!("{:03.0} KT", a.knots()), 6.5, YELLOW, Align::Right);
+    text(c, 16.0, 40.0, &format!("N{:03}", p.waypoints.current + 1), 6.0, CYAN, Align::Left);
+    text(c, 16.0, 50.0, &format!("B{brg:03}"), 6.0, CYAN, Align::Left);
+    text(c, 16.0, 60.0, &format!("R{:.0}", nm.min(999.0)), 6.0, CYAN, Align::Left);
+    // The mode buttons along the bottom (inside the lens's narrower foot).
+    let y = h - 28.0;
+    boxed(c, Vec2::new(w / 2.0 - 40.0, y), "BTM", false);
+    boxed(c, Vec2::new(w / 2.0, y), "MOV", true);
+    boxed(c, Vec2::new(w / 2.0 + 40.0, y), "T", false);
 }

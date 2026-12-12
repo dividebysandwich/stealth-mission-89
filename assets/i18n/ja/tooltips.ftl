@@ -563,6 +563,7 @@ tip-display-hld = ヘッドレベルディスプレイ
 tip-display-touch-menu = タッチメニュー
     .desc = メニューのタッチスクリーン
 tip-display-fuel = 燃料表示
+tip-display-autopilot = オートパイロット表示
     .desc = 残燃料
 tip-f4-sight-mode = 照準器のモード：オフ、スタンバイ、固定（HUDのNAV）、空対地または空対空
 tip-f4-gun-station = 機関砲を選択。選択中は緑に点灯、マスターアームがオンならARMも点灯

@@ -563,6 +563,7 @@ tip-display-hld = Layar setinggi kepala
 tip-display-touch-menu = Menu sentuh
     .desc = Layar sentuh menu
 tip-display-fuel = Layar bahan bakar
+tip-display-autopilot = Layar autopilot
     .desc = Sisa bahan bakar
 tip-f4-sight-mode = Mode bidikan: mati, siaga, terkunci (NAV HUD), udara ke darat atau udara ke udara
 tip-f4-gun-station = Memilih meriam; hijau selama dipilih, ARM dengan master arm menyala

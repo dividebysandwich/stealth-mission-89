@@ -562,6 +562,7 @@ tip-display-hld = Pään korkeuden näyttö
 tip-display-touch-menu = Kosketusvalikko
     .desc = Valikon kosketusnäyttö
 tip-display-fuel = Polttoainenäyttö
+tip-display-autopilot = Autopilotin näyttö
     .desc = Jäljellä oleva polttoaine
 tip-f4-sight-mode = Tähtäimen tila: pois, valmius, lukittu (HUD:n NAV), ilmasta maahan tai ilmasta ilmaan
 tip-f4-gun-station = Valitsee tykin; vihreä kun se on valittuna, ARM kun master arm on päällä
