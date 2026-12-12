@@ -1321,9 +1321,10 @@ static RAFALE: AircraftSpec = AircraftSpec {
     // The 30 mm GIAT 30M791 in the right wing root, by the intake.
     muzzle: Some(rafale_point(0.95, 6.6, -0.25)),
     sight: None,
-    exhaust: rafale_point(0.0, 15.0, 0.0),
-    nozzles: &[rafale_point(0.79, 15.0, 0.0), rafale_point(-0.79, 15.0, 0.0)],
-    nozzle_radius: 0.45,
+    // The nozzles' exits (tools/models/rafale_source.py `nozzle_exits` prints them).
+    exhaust: rafale_point(0.0, 15.15, -0.257),
+    nozzles: &[rafale_point(0.984, 15.15, -0.257), rafale_point(-0.984, 15.15, -0.257)],
+    nozzle_radius: 0.44,
     nozzle_rect: None,
     swing_wing: false,
     vtol: false,

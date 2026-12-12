@@ -22,7 +22,7 @@ below it, measured off the low-poly model's wheels: `rafale_frame`).
 Objects written:
 - `rafale_body`: the low-poly airframe without its stores (`STORE_BONES`; the game hangs its
   own), each face in a paint role from its texture colour (material `pal_NNN`, NNN the
-  role's colour byte; `rafale()` maps them to paints), the nozzles' exits glowing, its own
+  role's colour byte; `rafale()` maps them to paints), the nozzles' turbine faces glowing, its own
   two-seat canopy as modelled (its glass, `CANOPY_MATERIAL`, painted GLASS).
 - `rafale_gear`: the low-poly model's gear down: its legs, wheels and open doors (`GEAR_BONES`).
 - `rafale_mica_ir`, `rafale_mica_em`, `rafale_hammer`, `rafale_tank`: the stores (stores.py hangs
@@ -444,15 +444,29 @@ def outward(bm):
 
 
 def nozzle_exits(bm, roles):
-    """The nozzles' exit discs (flat faces facing aft at the tail) glow."""
-    tail = min(v.co.y for v in bm.verts if abs(v.co.z) < 0.6 and 0.2 < abs(v.co.x) < 1.3)
+    """The nozzles' turbine faces glow: each nozzle is a tube whose back end is a disc facing aft
+    (its rim, the flat ring at the tail, keeps its colour). Each side's nozzle axis is the middle
+    of its rim; the disc is the aftmost aft-facing face inside the tube's radius, ahead of the
+    rim."""
+    tail = min(v.co.y for v in bm.verts if abs(v.co.z) < 0.9 and 0.2 < abs(v.co.x) < 1.6)
+    aft = [f for f in bm.faces if f.normal.y < -0.95]
     n = 0
-    for f in bm.faces:
-        c = f.calc_center_median()
-        if f.normal.y < -0.95 and abs(c.y - tail) < 0.05 and 0.2 < abs(c.x) < 1.3 and abs(c.z) < 0.5:
-            roles[f] = FLAME
-            n += 1
-    print("nozzle exit faces:", n, "at y", round(tail, 3))
+    for sx in (-1, 1):
+        rim = [v.co for f in aft if abs(f.calc_center_median().y - tail) < 0.02 and f.calc_center_median().x * sx > 0.2
+               for v in f.verts]
+        cx = (min(p.x for p in rim) + max(p.x for p in rim)) / 2
+        cz = (min(p.z for p in rim) + max(p.z for p in rim)) / 2
+        r = min(math.hypot(p.x - cx, p.z - cz) for p in rim)
+        inside = [f for f in aft if f.calc_center_median().y > tail + 0.05
+                  and all(math.hypot(v.co.x - cx, v.co.z - cz) < r + 0.01 for v in f.verts)]
+        back = min(f.calc_center_median().y for f in inside)
+        for f in inside:
+            if abs(f.calc_center_median().y - back) < 0.02:
+                roles[f] = FLAME
+                n += 1
+        print("nozzle", sx, "axis x", round(cx, 3), "z", round(cz, 3), "radius", round(r, 3), "exit y", round(tail, 3),
+              "turbine face y", round(back, 3))
+    print("turbine faces:", n)
     return tail
 
 # --- the cockpit (`-- --cockpit <scene.gltf>`: assets-src/blend/rafale_cockpit.blend)

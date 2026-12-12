@@ -3433,13 +3433,15 @@ def rafale():
         return modelled(RAFALE_BLEND, name, RAFALE_PAINTS)
     g = load("rafale_body")
     gear = load("rafale_gear")
-    # The nozzles' glowing exits (the source paints them FLAME): a plume behind each.
+    # The nozzles' glowing turbine faces deep in their tubes (the source paints them FLAME): a
+    # plume from each out of its tube's exit (the tail's aftmost point) and on behind it.
     fl = Geo()
+    tail = min(p.y for pts, _ in g.faces for p in pts)
     for sx in (-1, 1):
-        exit_pts = [p for pts, paint in g.faces if paint == FLAME for p in pts if p.x * sx > 0]
-        c = sum(exit_pts, Vector()) / len(exit_pts)
-        r = max((Vector((p.x, 0, p.z)) - Vector((c.x, 0, c.z))).length for p in exit_pts)
-        fl.add(frustum(tuple(c + Vector((0, 0.1, 0))), tuple(c - Vector((0, RAFALE_PLUME, 0))), r * 0.8, 0.06,
+        face_pts = [p for pts, paint in g.faces if paint == FLAME for p in pts if p.x * sx > 0]
+        c = sum(face_pts, Vector()) / len(face_pts)
+        r = max((Vector((p.x, 0, p.z)) - Vector((c.x, 0, c.z))).length for p in face_pts)
+        fl.add(frustum(tuple(c + Vector((0, 0.1, 0))), (c.x, tail - RAFALE_PLUME, c.z), r * 0.8, 0.06,
                        FLAME, n=8, r0b=r * 0.35, r1b=0.04))
     span = max(p.x for pts, _ in g.faces for p in pts)
     tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]
