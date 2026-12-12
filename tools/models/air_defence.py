@@ -175,15 +175,15 @@ def sandbag_ring(r, h, n, gap=None, z0=0.0):
 
 
 # Contributed model (assets-src/blend/zsu234.blend, by JustMob): the hull, its two tracks, the
-# turret with the Gun Dish on its roof and the four barrels, modelled at about 0.6 size with the
-# guns towards -y. Turned round and scaled to the Shilka's 6.54 m hull here.
+# turret, the four barrels and the Gun Dish radar on the turret's roof, modelled at about 0.6
+# size with the guns towards -y. Turned round and scaled to the Shilka's 6.54 m hull here.
 ZSU_BLEND = os.path.join(ROOT, "assets-src", "blend", "zsu234.blend")
 ZSU_SCALE = 6.54 / 3.951
 # Pivots in the contributed file's frame: the turret ring's centre on the hull's top, the guns'
-# trunnions at the barrels' roots, the foot of the Gun Dish's mast on the turret roof.
+# trunnions (the barrels' origin), the middle of the Gun Dish's base on the turret roof.
 ZSU_TURRET = (0.0, 0.0, 1.17)
-ZSU_TRUNNION = (0.0, -0.57, 1.385)
-ZSU_DISH = (0.0, 0.70, 1.608)
+ZSU_TRUNNION = (0.0, -0.56, 1.3575)
+ZSU_DISH = (0.0, 0.778, 1.64)
 
 
 def contributed_frame(blend, names, tracks, scale):
@@ -199,27 +199,19 @@ def contributed_frame(blend, names, tracks, scale):
     return faces, metres
 
 
-def zsu_dish_face(pts, pal):
-    """A face of the contributed turret is the Gun Dish's (its dish, mast and stays): welded to
-    the turret's mesh, it is told by its place on the roof."""
-    return pal == 175 and all(abs(p.x) < 0.28 and 0.54 < p.y < 0.92 and p.z > 1.6 for p in pts)
-
-
 def zsu_parts(paint=OLIVE, dark=OLIVE_DARK, steel=STEEL, rubber=RUBBER):
     """The contributed hull with its tracks, the turret, the guns and the Gun Dish in metres,
     each about its pivot; then the turret's place on the hull and the guns' and the dish's on
     the turret."""
-    faces, metres = contributed_frame(ZSU_BLEND, ["Shilka", "L Track", "R Track", "Turret", "Barrels"],
+    faces, metres = contributed_frame(ZSU_BLEND, ["Shilka", "L Track", "R Track", "Turret", "Barrels", "Radar"],
                                       ["L Track", "R Track"], ZSU_SCALE)
     turret_at, trunnion_at, dish_at = (metres(p) for p in (ZSU_TURRET, ZSU_TRUNNION, ZSU_DISH))
-    body = {168: paint, 175: dark, 239: rubber}
+    body = {168: paint, 171: dark, 175: dark, 239: rubber}
     hull = Geo()
     for n in ("Shilka", "L Track", "R Track"):
         hull.add(mklib.painted(faces[n], body, metres))
-    roof = [f for f in faces["Turret"] if zsu_dish_face(*f)]
-    rest = [f for f in faces["Turret"] if not zsu_dish_face(*f)]
-    turret = mklib.painted(rest, body, lambda p: metres(p) - turret_at)
-    dish = mklib.painted(roof, body, lambda p: metres(p) - dish_at)
+    turret = mklib.painted(faces["Turret"], body, lambda p: metres(p) - turret_at)
+    dish = mklib.painted(faces["Radar"], body, lambda p: metres(p) - dish_at)
     guns = mklib.painted(faces["Barrels"], {168: dark, 239: steel}, lambda p: metres(p) - trunnion_at)
     return hull, turret, guns, dish, turret_at, trunnion_at - turret_at, dish_at - turret_at
 
