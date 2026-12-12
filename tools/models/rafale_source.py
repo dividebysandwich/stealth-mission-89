@@ -32,6 +32,12 @@ Objects written:
   its triple rack and the wing tank, decimated, each in the store frame (metres, nose along +y,
   z up, the origin on the top of the body halfway along: its lugs).
 - `rafale_frame`: an empty holding measured values (custom properties).
+
+The cockpit is a step of its own, writing assets-src/blend/rafale_cockpit.blend (which
+tools/models/build_cockpit_rafale.py builds the game's cockpit from; see `cockpit`):
+
+    blender -b --factory-startup --python-exit-code 1 --python tools/models/rafale_source.py -- \
+        --cockpit <dir>/scene.gltf
 """
 
 import math
@@ -531,9 +537,320 @@ def nozzle_exits(bm, roles):
     print("nozzle exit faces:", n, "at y", round(tail, 3))
     return tail
 
+# --- the cockpit (`-- --cockpit <scene.gltf>`: assets-src/blend/rafale_cockpit.blend)
+COCKPIT_OUT = os.path.join(ROOT, "assets-src", "blend", "rafale_cockpit.blend")
+# The pilot's eye (game frame: s aft of the nose, z), a head's length in front of the model's
+# head rest (`AircraftSpec::eye` of src/aircraft.rs's RAFALE is the same point).
+COCKPIT_EYE = Vector((0.0, -4.04, 0.88))
+# The high-poly model's cockpit: the panel, its displays' bezels, the consoles and their
+# switches, the throttle and the side stick (Set_4), the canopy's inner frame with its mirrors'
+# housings, the tub, the coaming and the deck behind the seat (Set_6), the mirrors' glass. Not
+# its seat (Object_4, Object_5: the game stands its own) nor its gear handle (Object_59: the
+# game's is a control), nor the nose gear's bay under the floor (Object_26).
+COCKPIT_SOURCES = ("Object_53", "Object_54", "Object_55", "Object_56", "Object_57", "Object_58", "Object_60",
+                   "Object_61", "Object_62", "Object_63", "Object_7")
+# The side stick and the throttle are objects of their own.
+STICK_SOURCE, THROTTLE_SOURCE = "Object_56", "Object_58"
+# The canopy's inner frame (its arch's section is kept finer).
+ARCH_SOURCE = "Object_60"
+# The HUD's combiner glass: the glass object's island in this box (m about the eye).
+HUD_BOX = (Vector((-0.15, 0.50, -0.25)), Vector((0.15, 0.80, 0.15)))
+# A thin rail along the canopy's crown over the pilot's head (and its mounts) is left out: the
+# loose parts over the eye no wider than this and their middle this near the centre line (m).
+CROWN_W, CROWN_X, CROWN_Z = 0.03, 0.02, 0.10
+# What is this far under the eye or lower (the mirrors' object has the lights' lenses under the
+# fuselage) is left out.
+COCKPIT_FLOOR = -1.0
+# The game's cockpit materials, by the colour the source's picture paints a face (`cockpit_role`).
+COCKPIT_ROLES = ["black", "dark", "frame", "panel_grey", "metal", "yellow", "red"]
+# Where a face's colour is taken: its corners' weights.
+COCKPIT_SAMPLES = [(1 / 3, 1 / 3, 1 / 3), (0.6, 0.2, 0.2), (0.2, 0.6, 0.2), (0.2, 0.2, 0.6)]
+# Simplification: loose parts smaller than DUST_M across go (screws, rivets); those smaller than
+# HULL_M with more than HULL_TRIS triangles become their convex hulls (switches, knobs, the
+# little lamps), facets within HULL_FLAT_DEG merged; then the faces within FLAT_DEG of their
+# neighbours (and of one material) are merged and the whole collapsed to its budget: the arch,
+# the rest of the shell, the stick and the throttle; the HUD's glass is one flat plate.
+DUST_M, HULL_M, HULL_TRIS, HULL_FLAT_DEG = 0.006, 0.035, 24, 20.0
+FLAT_DEG = 1.0
+ARCH_TRIS, SHELL_TRIS, STICK_TRIS, THROTTLE_TRIS = 3500, 17000, 1400, 1400
+# Smooth shading but for edges sharper than this.
+SHARP_DEG = 35.0
+
+
+def cockpit_role(c):
+    """The game's cockpit material (`COCKPIT_ROLES` index) for a colour (sRGB) of the source's
+    picture."""
+    r, g, b = c
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if r > 0.35 and g > 0.28 and b < 0.6 * min(r, g):
+        return 5
+    if r > 0.25 and r > 1.8 * g and r > 1.8 * b:
+        return 6
+    if lum < 0.06:
+        return 0
+    if lum < 0.20:
+        return 1
+    if lum < 0.32:
+        return 2
+    if lum < 0.50:
+        return 3
+    return 4
+
+
+def eye_frame(p):
+    return high_to_game(p) - COCKPIT_EYE
+
+
+def cockpit_bmesh(ob):
+    """`ob`'s faces about the eye, welded, each with its material (`role` layer)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    layer = bm.faces.layers.int.new("role")
+    me = ob.data
+    img = texture_of(me.materials[0]) if me.materials else None
+    if img is not None and me.uv_layers:
+        img = image_array(img)
+        h, w, _ = img.shape
+        uv = bm.loops.layers.uv.active
+        for f in bm.faces:
+            uvs = [l[uv].uv for l in f.loops][:3]
+            cs = []
+            for ws in COCKPIT_SAMPLES:
+                u = sum(k * p.x for k, p in zip(ws, uvs))
+                v = sum(k * p.y for k, p in zip(ws, uvs))
+                cs.append(img[min(h - 1, int((v % 1.0) * h)), min(w - 1, int((u % 1.0) * w)), :3])
+            f[layer] = cockpit_role(np.median(cs, axis=0))
+    else:
+        for f in bm.faces:
+            f[layer] = 1
+    for v in bm.verts:
+        v.co = eye_frame(ob.matrix_world @ v.co)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD_M)
+    bm.normal_update()
+    return bm
+
+
+def part_hull(part, layer):
+    """A loose part's convex hull (its facets within HULL_FLAT_DEG merged), in its material with
+    the most area: [(points, role)]."""
+    area = {}
+    for f in part:
+        area[f[layer]] = area.get(f[layer], 0.0) + f.calc_area()
+    rl = max(area, key=area.get)
+    bm = bmesh.new()
+    for v in {v for f in part for v in f.verts}:
+        bm.verts.new(v.co)
+    if len(bm.verts) < 4:
+        bm.free()
+        return []
+    try:
+        bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    except RuntimeError:
+        bm.free()
+        return []
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(HULL_FLAT_DEG), verts=bm.verts[:], edges=bm.edges[:])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.normal_update()
+    c = sum((v.co for v in bm.verts), Vector()) / max(1, len(bm.verts))
+    out = []
+    for f in bm.faces:
+        q = [v.co.copy() for v in f.verts]
+        out.append((q if f.normal.dot(f.calc_center_median() - c) >= 0 else q[::-1], rl))
+    bm.free()
+    return out
+
+
+def role_mesh(name, faces):
+    """A mesh of [(points, role)] in the cockpit materials (slots in `COCKPIT_ROLES` order)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for pts, rl in faces:
+        try:
+            f = bm.faces.new([bm.verts.new(p) for p in pts])
+        except ValueError:
+            continue
+        f.material_index = rl
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(me)
+    bm.free()
+    for n in COCKPIT_ROLES:
+        me.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
+    return me
+
+
+def simplified(me, tris, flat=True):
+    """`me` with its near-flat faces of one material merged, then collapsed to about `tris`
+    triangles (a new mesh)."""
+    tmp = bpy.data.objects.new("tmp", me)
+    bpy.context.scene.collection.objects.link(tmp)
+    if flat:
+        m = tmp.modifiers.new("flat", "DECIMATE")
+        m.decimate_type = "DISSOLVE"
+        m.angle_limit = math.radians(FLAT_DEG)
+        m.delimit = {"MATERIAL"}
+    t = tmp.modifiers.new("tri", "TRIANGULATE")
+    dg = bpy.context.evaluated_depsgraph_get()
+    mid = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    now = len(mid.polygons)
+    tmp.modifiers.clear()
+    tmp.data = mid
+    if now > tris:
+        m = tmp.modifiers.new("dec", "DECIMATE")
+        m.ratio = tris / now
+        m.use_collapse_triangulate = True
+        dg = bpy.context.evaluated_depsgraph_get()
+        out = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    else:
+        out = mid.copy()
+    bpy.data.objects.remove(tmp)
+    for d in (me, mid):
+        if d.users == 0:
+            bpy.data.meshes.remove(d)
+    print(f"  {now} -> {len(out.polygons)} triangles")
+    return out
+
+
+def smooth(me):
+    """Smooth shading but for the edges sharper than SHARP_DEG."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0.0) < math.radians(SHARP_DEG)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def cockpit(high_path):
+    """The high-poly model's cockpit about the pilot's eye (metres, x right, y forward, z up) in
+    the game's cockpit materials (`cockpit_role`; none of the source's pictures is kept: its
+    lettering is gone, the displays' glasses blank for the game's own screens), simplified
+    (DUST_M, HULL_M, the budgets) into assets-src/blend/rafale_cockpit.blend:
+    - `rafale_cockpit`: the tub, the panel, the consoles, the canopy's inner frame;
+    - `rafale_stick`: the side stick, its origin the foot of its column (where it tilts);
+    - `rafale_throttle`: the throttle's grip on its block, its origin the block's foot (where the
+      model has it: full thrust);
+    - `rafale_hud_glass`: the HUD's combiner, one plate."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=high_path)
+    shell, arch, levers = [], [], {STICK_SOURCE: [], THROTTLE_SOURCE: []}
+    dust = hulls = 0
+    for name in COCKPIT_SOURCES:
+        bm = cockpit_bmesh(high_object(name))
+        layer = bm.faces.layers.int["role"]
+        for part in islands(list(bm.faces)):
+            lo, hi = extent(part)
+            if hi.z < COCKPIT_FLOOR:
+                continue
+            if hi.x - lo.x < CROWN_W and abs(lo.x + hi.x) / 2 < CROWN_X and lo.z > CROWN_Z:
+                continue
+            size = max(hi - lo)
+            to = levers.get(name, arch if name == ARCH_SOURCE else shell)
+            if size < DUST_M and name not in levers:
+                dust += 1
+                continue
+            if size < HULL_M and sum(len(f.verts) - 2 for f in part) > HULL_TRIS and name not in levers:
+                to += part_hull(part, layer)
+                hulls += 1
+                continue
+            to += [([v.co.copy() for v in f.verts], f[layer]) for f in part]
+        bm.free()
+    print(f"cockpit: {dust} specks left out, {hulls} small parts made hulls")
+    out = {}
+    for name, faces, tris in (("rafale_cockpit", shell, SHELL_TRIS), ("rafale_arch", arch, ARCH_TRIS),
+                              ("rafale_stick", levers[STICK_SOURCE], STICK_TRIS),
+                              ("rafale_throttle", levers[THROTTLE_SOURCE], THROTTLE_TRIS)):
+        print(name)
+        out[name] = simplified(role_mesh(name, faces), tris)
+    # The arch is part of the shell.
+    bm = bmesh.new()
+    bm.from_mesh(out["rafale_cockpit"])
+    bm.from_mesh(out.pop("rafale_arch"))
+    bm.to_mesh(out["rafale_cockpit"])
+    bm.free()
+    # The HUD's combiner: its glass island's faces flattened onto their mean plane, one face
+    # over their outline.
+    bm = cockpit_bmesh(high_object(HIGH_GLASS))
+    lo_b, hi_b = HUD_BOX
+    hud = [f for part in islands(list(bm.faces)) for f in part
+           if all(lo_b[i] <= c <= hi_b[i] for v in f.verts for i, c in enumerate(v.co))]
+    pts = [v.co.copy() for v in {v for f in hud for v in f.verts}]
+    mid = sum(pts, Vector()) / len(pts)
+    n = Vector(np.linalg.svd(np.array([p - mid for p in pts]))[2][2])
+    if n.y > 0:
+        n = -n
+    across = Vector((1.0, 0.0, 0.0))
+    up = n.cross(across).normalized()
+    if up.z < 0:
+        up = -up
+    flat = [((p - mid).dot(across), (p - mid).dot(up)) for p in pts]
+    ring = convex_ring(flat)
+    bm.free()
+    me = bpy.data.meshes.new("rafale_hud_glass")
+    me.from_pydata([mid + across * a + up * b for a, b in ring], [], [list(range(len(ring)))])
+    me.polygons[0].flip() if me.polygons[0].normal.dot(n) < 0 else None
+    out["rafale_hud_glass"] = me
+    print(f"HUD glass: {len(ring)} corners, its middle {tuple(round(c, 3) for c in mid)}, normal {tuple(round(c, 3) for c in n)}")
+    # The levers' origins: the stick's column foot, the throttle block's foot.
+    origins = {}
+    for name in ("rafale_stick", "rafale_throttle"):
+        me = out[name]
+        vs = [v.co.copy() for v in me.vertices]
+        low = min(v.z for v in vs)
+        base = [v for v in vs if v.z < low + 0.01]
+        o = sum(base, Vector()) / len(base)
+        o.z = low
+        me.transform(Matrix.Translation(-o))
+        origins[name] = o
+        print(f"{name}: origin {tuple(round(c, 3) for c in o)}, top {round(max(v.z for v in vs) - low, 3)} above it")
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    total = 0
+    for name, me in out.items():
+        smooth(me)
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.location = origins.get(name, Vector())
+        n = sum(len(p.vertices) - 2 for p in me.polygons)
+        total += n
+        print(f"{name}: {n} triangles")
+    print("cockpit total:", total, "triangles")
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.textures):
+        for d in list(coll):
+            if d.users == 0:
+                coll.remove(d)
+    bpy.ops.wm.save_as_mainfile(filepath=COCKPIT_OUT)
+    print("wrote", COCKPIT_OUT)
+
+
+def convex_ring(pts):
+    """The convex hull of 2D points, anticlockwise (indices into the points' values)."""
+    ps = sorted(set(pts))
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in ps:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(ps):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
 
 def main():
-    low_path, high_path = sys.argv[sys.argv.index("--") + 1:][:2]
+    args = sys.argv[sys.argv.index("--") + 1:]
+    if args[0] == "--cockpit":
+        cockpit(args[1])
+        return
+    low_path, high_path = args[:2]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=high_path)
     # The low-poly airframe (the windscreen's foot is seated on it).
