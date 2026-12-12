@@ -42,6 +42,7 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
   working eject handle and kneeboard
 * **HOTAS** support - but also supports keyboard-only flight
 * **Head and Eye tracking** via FreeTrack
+* **Voice Chat** built in
 * **Air traffic control:** takeoff clearances, overhead recoveries and GCA talkdowns in bad weather, spoken over the radio with downloadable voices
 * **Weather:** layered volumetric clouds and thunderstorms that block seekers and visual ID
 * **Theaters** including Ukraine 2026, the Gulf of Finland and the Suwałki Gap 2027, with drone defense missions against Geran attack drones
