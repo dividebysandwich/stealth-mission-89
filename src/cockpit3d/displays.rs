@@ -466,11 +466,9 @@ pub(super) fn screen(
         CanvasRole::Lmpd | CanvasRole::Rmpd => (
             if layout.style == PanelStyle::Rafale && layout.lmpd.is_some() {
                 // The Rafale's touch menu and fuel readout (rafale::small).
-                if role == CanvasRole::Lmpd {
-                    Canvas::scaled(75, 100, 2)
-                } else {
-                    Canvas::scaled(80, 60, 2)
-                }
+                use crate::rafale::small::{FUEL_CANVAS, MENU_CANVAS};
+                let (w, h, k) = if role == CanvasRole::Lmpd { MENU_CANVAS } else { FUEL_CANVAS };
+                Canvas::scaled(w, h, k)
             } else if (if role == CanvasRole::Lmpd { layout.lmpd } else { layout.rmpd }).is_some() {
                 let (w, h) = crate::mpd::MPD_CANVAS;
                 Canvas::scaled(w, h, crate::mpd::MPD_SCALE)
