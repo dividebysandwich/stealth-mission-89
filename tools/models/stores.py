@@ -669,6 +669,19 @@ def r77():
     return Store(missile, motor_flame(-1.8, 0.1, 1.6))
 
 
+# The ALARM's body radius (m): the contributed file's 0.096 at its 4.30 m length.
+ALARM_RADIUS = 0.111
+
+
+def alarm():
+    """ALARM (contributed): the Tornado's anti-radiation missile, its four canards, the long
+    mid-body wings and the tail fins in an X; hung by its back from the pylon."""
+    paints = {224: WHITE, 226: GREY, 233: DARK, 239: DARK}
+    (missile,) = contributed_missile("alarm.blend", ["Cube"], 4.30, -1.882, 1.84, 0.002, paints)
+    lugs(missile, 0.0, ALARM_RADIUS)
+    return Store(hang(missile, 0.0, ALARM_RADIUS), hang(motor_flame(-2.15, ALARM_RADIUS, 1.6), 0.0, ALARM_RADIUS))
+
+
 def maverick():
     """AGM-65: the glass seeker dome, the stubby body, the long-chord delta wings and the
     control fins behind them."""
@@ -913,6 +926,8 @@ WEAPON_MODELS = {
     38: (95, aim54), 39: (96, aim7),
     # The F/A-18E's AIM-174B.
     40: (98, aim174),
+    # The Tornado's ALARM (the old unused 42).
+    41: (42, alarm),
 }
 # The rocket pods: hung as one pod whatever their rounds (the rockets inside it).
 ROCKET_PODS = (31, 32, 36)
@@ -920,7 +935,7 @@ ROCKET_PODS = (31, 32, 36)
 RADIUS = {0: 0.0635, 1: 0.089, 2: 0.127, 3: 0.14, 4: 0.1715, 5: 0.1525, 6: 0.1365, 7: 0.1675, 8: 0.1115, 9: 0.1365,
           10: 0.1365, 11: 0.1675, 12: 0.24, 13: 0.20, 14: 0.20, 15: 0.20, 16: 0.20, 17: 0.33, 18: 0.24,
           20: 0.089, 23: 0.20, 25: 0.1715, 26: 0.19, 27: 0.15, 29: 0.34, 30: 0.28, 31: 0.13, 32: 0.13,
-          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715}
+          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715, 41: ALARM_RADIUS}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1050,7 +1065,8 @@ LOADOUT_RS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 # The weapon type constants of src/loadout.rs.
 NAMED = {"HELLFIRE": 20, "STINGER": 21, "GUN_POD": 22, "CBU105": 23, "MK54": 24, "SLAMER": 25, "JSOW": 26,
          "MALD": 27, "PARA": 28, "ALQ99": 29, "JP233": 30, "HYDRA": 31, "APKWS": 32,
-         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40}
+         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40,
+         "ALARM": 41}
 
 
 def _loadout_text():

@@ -204,6 +204,9 @@ pub struct Projectile {
     /// A Sidearm fired low: its pop-up program ([`Popup`]).
     #[serde(default, skip_serializing_if = "Popup::is_off")]
     pub popup: Popup,
+    /// An ALARM in its loiter mode (`crate::alarm`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loiter: Option<crate::alarm::Loiter>,
 }
 
 /// A Phoenix's midcourse guidance: the launcher's radar tracks its target and tells it where
@@ -779,6 +782,10 @@ pub const SPARROW_WEAPON: i32 = 39;
 /// air-to-air missile (the ships' SM-6 without its booster), fire and forget like the AIM-120.
 pub const AIM174_SPEC: i32 = 72;
 pub const AIM174_WEAPON: i32 = 40;
+/// The ALARM's missile table entry and weapon type: the Tornado's anti-radiation missile, flown
+/// at a locked radar as the HARM, else in its loiter mode (`crate::alarm`).
+pub const ALARM_SPEC: i32 = 74;
+pub const ALARM_WEAPON: i32 = 41;
 /// The AIM-9's and the air-launched Stinger's missile table entries.
 pub const AIM9_SPEC: i32 = 23;
 pub const STINGER_SPEC: i32 = 48;

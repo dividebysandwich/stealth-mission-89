@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Zrak-zrak, radarski vođen, veliki domet
 employment-40 = Domet: 3-112 km, dalje čeono
+# ALARM
+weapon-role-41 = Proturadarski projektil s načinom čekanja: radari i SAM položaji
+employment-41 =
+    Domet: 9-32 km na zaključani radar
+    Inače se penje iznad točke, visi 30 s na padobranu i obrušava se na radar koji se uključi ispod
 loadout-wingmen = PRATITELJI
     .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi
 

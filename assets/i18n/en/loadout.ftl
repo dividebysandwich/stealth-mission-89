@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Air-to-air, radar guided, long range
 employment-40 = Range: 3-112 km, farther head-on
+# ALARM
+weapon-role-41 = Anti-radiation missile with a loiter mode: radars and SAM sites
+employment-41 =
+    Range: 9-32 km at a locked radar
+    Else it climbs over the point, hangs under its chute for 30 s and dives on a radar that comes on below
 loadout-wingmen = WINGMEN
     .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
 

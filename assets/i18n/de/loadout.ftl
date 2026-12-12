@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Luft-Luft, radargelenkt, große Reichweite
 employment-40 = Reichweite: 3-112 km, frontal weiter
+# ALARM
+weapon-role-41 = Radarbekämpfungsrakete mit Lauermodus: Radare und SAM-Stellungen
+employment-41 =
+    Reichweite: 9-32 km gegen ein aufgeschaltetes Radar
+    Sonst steigt sie über den Punkt, hängt 30 s am Fallschirm und stürzt sich auf ein Radar, das darunter einschaltet
 loadout-wingmen = ROTTENFLIEGER
     .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
 

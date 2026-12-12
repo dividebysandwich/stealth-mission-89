@@ -218,6 +218,10 @@ impl Sim {
             self.slam_frame(s);
             return;
         }
+        if self.proj[s].loiter.is_some() {
+            self.loiter_frame(s);
+            return;
+        }
         if self.proj[s].glide.is_some() {
             self.glide_frame(s);
             return;

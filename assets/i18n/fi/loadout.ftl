@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Ilma-ilma, tutkaohjattu, pitkä kantama
 employment-40 = Kantama: 3-112 km, kauempana vastakkain
+# ALARM
+weapon-role-41 = Tutkantorjuntaohjus odotustilalla: tutkat ja SAM-asemat
+employment-41 =
+    Kantama: 9-32 km lukittuun tutkaan
+    Muuten se nousee pisteen yläpuolelle, roikkuu 30 s laskuvarjossaan ja syöksyy alla käynnistyvään tutkaan
 loadout-wingmen = SIIPIMIEHET
     .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
 

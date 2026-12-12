@@ -285,7 +285,7 @@ fn wing_stores(sim: &Sim, bays: &[(i32, i32)]) -> (AiLoadout, u8, i32, u8) {
             1 => radar += n,
             0 => ir += n,
             21 => stingers += n,
-            HARM_WEAPON | SHRIKE_WEAPON | SIDEARM_WEAPON => {
+            HARM_WEAPON | SHRIKE_WEAPON | SIDEARM_WEAPON | ALARM_WEAPON => {
                 harms = harms.saturating_add(n as u8);
                 let spec = sim.weapon_types.get(w as usize).map_or(0, |t| t.spec as i32);
                 if arm == 0 || sim.missile(spec).lock_range > sim.missile(arm).lock_range {

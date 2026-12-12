@@ -7,6 +7,7 @@ mod aa_radar;
 mod afterburner_flame;
 mod aircraft;
 mod aircraft_preview;
+mod alarm;
 mod awg9;
 mod f14_scopes;
 // Its mapping is tested on every platform; only the Android app reads gamepads with it.

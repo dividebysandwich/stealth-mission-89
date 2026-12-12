@@ -1,6 +1,7 @@
 pub mod aaa;
 pub mod ai_loadout;
 pub mod air_picture;
+pub mod alarm;
 pub mod asw;
 pub mod awacs;
 pub mod ballistics;

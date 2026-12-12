@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Õhk-õhk, radarjuhitav, suur laskekaugus
 employment-40 = Kaugus: 3-112 km, kaugemale otse vastu
+# ALARM
+weapon-role-41 = Radarivastane rakett ootusrežiimiga: radarid ja SAM-kohad
+employment-41 =
+    Ulatus: 9-32 km lukustatud radari vastu
+    Muidu tõuseb punkti kohale, ripub 30 s langevarju all ja sööstab radarile, mis all sisse lülitub
 loadout-wingmen = TIIVAMEHED
     .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
 

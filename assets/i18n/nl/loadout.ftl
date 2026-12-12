@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Lucht-lucht, radargeleid, groot bereik
 employment-40 = Bereik: 3-112 km, verder van voren
+# ALARM
+weapon-role-41 = Anti-radarraket met wachtstand: radars en SAM-stellingen
+employment-41 =
+    Bereik: 9-32 km op een vergrendelde radar
+    Anders klimt hij boven het punt, hangt 30 s aan zijn parachute en duikt op een radar die eronder aangaat
 loadout-wingmen = WINGMEN
     .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
 

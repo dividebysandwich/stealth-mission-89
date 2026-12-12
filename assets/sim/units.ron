@@ -248,6 +248,10 @@
         // the AA-10, drawn with JustMob's model. Its own radar guides it (the SAMs' active
         // class): chaff draws it off only while beaming it.
         (id: "aa12", name: "AA-12", family: Air, range_km: 80, mach: 4.0, g: 40, seeker: TrackViaMissile, model: 41, from: 1994),
+        // The Tornado's ALARM (appended): an anti-radiation missile that flies at a locked radar
+        // as the HARM does, or climbs high over the point it was fired at, hangs there under its
+        // parachute and falls on a radar that comes on below (alarm.rs).
+        (id: "alarm", name: "ALARM", family: Ground, range_km: 93, mach: 2.3, g: 10, seeker: AntiRadiation, model: 1, from: 1990),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well
@@ -366,6 +370,10 @@
         (id: "aim7m", short: "AIM-7M", long: "Sparrow", missile: "aim7m", picture: 3, bay: 2),
         // The F/A-18E's very long range air-to-air missile (the AMRAAM's picture).
         (id: "aim174", short: "AIM-174B", long: "Gunslinger", missile: "aim174", picture: 3, bay: 1),
+        // The Tornado's ALARM (the HARM's picture): its blast fragmentation warhead is meant for
+        // radars.
+        (id: "alarm", short: "ALARM", long: "ALARM", missile: "alarm", picture: 7, bay: 1,
+            effect: {"radar": 8, "launcher": 2, "small_ship": 2, "large_ship": 2}),
     ],
     // What the player carries besides the stores: the dispensers' flares, chaff and towed
     // decoys, and the cannon's rounds (an F-16's ALE-40 and M61).

@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Vzduch-vzduch, radarom navádzaná, veľký dosah
 employment-40 = Dosah: 3-112 km, vo vzájomnom čelnom kurze väčší
+# ALARM
+weapon-role-41 = Protiradarová raketa s režimom čakania: radary a pozície SAM
+employment-41 =
+    Dosah: 9-32 km na zameraný radar
+    Inak vystúpi nad bod, 30 s visí na padáku a strmhlav zaútočí na radar, ktorý sa pod ňou zapne
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
 

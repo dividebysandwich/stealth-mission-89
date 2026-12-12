@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Aer-aer, ghidat radar, rază lungă
 employment-40 = Distanță: 3-112 km, mai mare din față
+# ALARM
+weapon-role-41 = Rachetă antiradiație cu mod de așteptare: radare și situri SAM
+employment-41 =
+    Bătaie: 9-32 km spre un radar înțintit
+    Altfel urcă deasupra punctului, atârnă 30 s la parașută și plonjează asupra unui radar care pornește dedesubt
 loadout-wingmen = COECHIPIERI
     .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
 

@@ -554,6 +554,8 @@ impl Sim {
                     self.release_sfw(ps);
                 } else if self.selected_spec() == SLAMER_SPEC {
                     self.release_slam(ps);
+                } else if self.selected_spec() == ALARM_SPEC {
+                    self.release_alarm(ps);
                 } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC) {
                     self.release_standoff(ps);
                 } else {
@@ -943,6 +945,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if matches!(spec, 28 | 29 | 30 | 38 | CBU105_SPEC) {
             pr.speed >>= 1;

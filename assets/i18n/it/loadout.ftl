@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Aria-aria, guida radar, lungo raggio
 employment-40 = Portata: 3-112 km, di più frontalmente
+# ALARM
+weapon-role-41 = Missile antiradiazione con modalità di attesa: radar e siti SAM
+employment-41 =
+    Gittata: 9-32 km contro un radar agganciato
+    Altrimenti sale sopra il punto, resta 30 s appeso al paracadute e si tuffa su un radar che si accende sotto
 loadout-wingmen = GREGARI
     .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
 

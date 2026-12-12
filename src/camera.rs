@@ -187,6 +187,9 @@ const PLAYER_SLOTS: std::ops::Range<usize> = 8..stealth_sim::N_PROJ;
 const IMPACT_SECONDS: f32 = 10.0;
 /// How far back (m) the weapon view follows a CBU-105's submunitions.
 const SFW_CAM_BACK: f64 = 220.0;
+/// How far to the side of an ALARM hanging under its chute the weapon view looks at it from,
+/// and how high over its middle it looks (m).
+const CHUTE_CAM: (f64, f64) = (28.0, 3.0);
 /// Seconds the view takes to glide from where the weapon was last seen to its explosion.
 const GLIDE_SECONDS: f32 = 0.6;
 /// Distance behind and above the weapon in flight, and how far back and up the camera pulls
@@ -635,7 +638,17 @@ fn track_weapon(
                     }
                     None => (rot * Vec3::NEG_Z).as_dvec3(),
                 };
-                weapon.last = Some((p, dir));
+                // An ALARM hanging under its chute: seen from the side, level, the canopy over
+                // it in the picture (from above the eye would be inside the canopy).
+                let hanging = combat.sim.projectiles()[s]
+                    .loiter
+                    .is_some_and(|g| g.phase == stealth_sim::alarm::Phase::Chute);
+                weapon.last = Some(if hanging {
+                    let flat = DVec3::new(dir.x, 0.0, dir.z).normalize_or(DVec3::NEG_Z);
+                    (p - flat * (CHUTE_CAM.0 - WEAPON_CAM.0 as f64) + DVec3::Y * CHUTE_CAM.1, flat)
+                } else {
+                    (p, dir)
+                });
             }
             // A CBU-105 opened: on with its submunitions while they come down, far enough back
             // to see their whole pattern (a few hundred metres long).

@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Ajru-ajru, iggwidat bir-radar, firxa twila
 employment-40 = Firxa: 3-112 km, aktar bogħod head-on
+# ALARM
+weapon-role-41 = Missila kontra r-radar b'mod ta' stennija: radars u siti SAM
+employment-41 =
+    Firxa: 9-32 km fuq radar imqabbad
+    Inkella titla' fuq il-punt, iddendel 30 s taħt il-paraxut tagħha u tiġġerra fuq radar li jinxtegħel taħtha
 loadout-wingmen = WINGMEN
     .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
 

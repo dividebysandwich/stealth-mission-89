@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Udara-ke-udara, dipandu radar, jarak jauh
 employment-40 = Jangkauan: 3-112 km, lebih jauh dari depan
+# ALARM
+weapon-role-41 = Rudal anti-radiasi dengan mode menunggu: radar dan situs SAM
+employment-41 =
+    Jangkauan: 9-32 km ke radar yang terkunci
+    Jika tidak, ia naik di atas titik, menggantung 30 s di parasutnya dan menukik ke radar yang menyala di bawah
 loadout-wingmen = WINGMAN
     .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
 

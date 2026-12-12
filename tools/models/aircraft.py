@@ -4344,7 +4344,7 @@ STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "fl
                    # The enemy fighters' R-77 (AA-12) in flight (the old unused 41).
                    41: "r77"}
 # Models no part of the game draws.
-UNUSED = [42]
+UNUSED = []
 K = 16.384
 MAX_DIST = 32769
 

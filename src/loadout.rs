@@ -15,7 +15,7 @@ use stealth_i18n::{t, t_lines};
 
 /// The weapons (index = weapon type): name (the real one, in every language), the message of
 /// what it is for.
-pub const WEAPONS: [(&str, &str); 41] = [
+pub const WEAPONS: [(&str, &str); 42] = [
     ("AIM-9M Sidewinder", "weapon-role-0"),
     ("AIM-120A AMRAAM", "weapon-role-1"),
     ("AGM-88A HARM", "weapon-role-2"),
@@ -57,6 +57,7 @@ pub const WEAPONS: [(&str, &str); 41] = [
     ("AIM-54C Phoenix", "weapon-role-38"),
     ("AIM-7M Sparrow", "weapon-role-39"),
     ("AIM-174B", "weapon-role-40"),
+    ("ALARM", "weapon-role-41"),
 ];
 /// The F-117 uses its recon store as a bay-mounted SIGINT pod; other aircraft retain
 /// their optical camera equipment.
@@ -79,7 +80,7 @@ fn aircraft_employment(aircraft: AircraftKind, w: usize) -> &'static [&'static s
 /// The window's size, frame included.
 const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
 
-const EMPLOYMENT: [&str; 41] = [
+const EMPLOYMENT: [&str; 42] = [
     "employment-0",
     "employment-1",
     "employment-2",
@@ -121,6 +122,7 @@ const EMPLOYMENT: [&str; 41] = [
     "employment-38",
     "employment-39",
     "employment-40",
+    "employment-41",
 ];
 const GUIDED_CLUSTER: &str = "employment-guided-cluster";
 const MEDIUM_RETARDED: &str = "employment-medium-retarded";
@@ -139,16 +141,16 @@ fn employment(w: usize) -> &'static [&'static str] {
 /// Weapon types kept out of the real F-117A's bays (the Retro F-117 carries them).
 pub(crate) const AIR_TO_AIR: [u8; 6] = [0, 1, STINGER, PHOENIX, SPARROW, AIM174];
 /// Rounds of each weapon a bay holds.
-const BAY_QTY: [u8; 41] = [
+const BAY_QTY: [u8; 42] = [
     4, 3, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 4, 6, 1, 2, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 2, 1, 1, 4, 2, 1, 2, 1,
+    7, 2, 1, 1, 4, 2, 1, 2, 1, 1,
 ];
 /// Rounds on a pylon (with a triple ejector rack for the 500 lb bombs, a four-rail launcher for
 /// the Hellfires, a twin launcher for the Stingers, a 7-tube pod of 70 mm rockets, a 4-tube pod
 /// of Zunis; the 1,000 and 2,000 lb bombs one to a pylon).
-const PYLON_QTY: [u8; 41] = [
+const PYLON_QTY: [u8; 42] = [
     1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 1, 2, 1, 1, 1, 1, 1, 4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 1, 1, 1, 4, 1, 1, 1, 1,
+    7, 1, 1, 1, 4, 1, 1, 1, 1, 1,
 ];
 /// The Hellfire's, the Stinger's, the machine gun pod's and the CBU-105's weapon types.
 pub const HELLFIRE: u8 = 20;
@@ -188,6 +190,9 @@ pub const PHOENIX: u8 = 38;
 pub const SPARROW: u8 = 39;
 /// The F/A-18E's AIM-174B (`stealth_sim::AIM174_WEAPON`): very long range, one to a pylon.
 pub const AIM174: u8 = 40;
+/// The Tornado's ALARM (`stealth_sim::ALARM_WEAPON`): an anti-radiation missile with a loiter
+/// mode under a parachute (`stealth_sim::alarm`), one to a pylon.
+pub const ALARM: u8 = 41;
 
 /// A rocket pod: hung as one pod, its rounds the rockets in it.
 #[cfg(test)]
@@ -1155,10 +1160,11 @@ static F16_STATIONS: [Hardpoint; 9] = [
 
 /// The Tornado's wing pylons (swivelling with the sweep) carry the tanks, the fuselage's
 /// forward shoulder pylons the heavy stores and the camera; its Sidewinders go on the wing
-/// pylons' rails.
-const TORNADO_WING: [u8; 17] = [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 0, CBU105, JSOW];
-const TORNADO_BELLY: [u8; 19] =
-    [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, CBU105, JSOW, JP233];
+/// pylons' rails. ALARMs on both.
+const TORNADO_WING: [u8; 18] =
+    [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 0, CBU105, JSOW, ALARM];
+const TORNADO_BELLY: [u8; 20] =
+    [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, CBU105, JSOW, JP233, ALARM];
 /// The Tornado IDS's stations: the Sidewinder rails and pylons under the outer wings, and the
 /// fuselage's shoulder pylons fore and aft. The rail is drawn further out than its pylon's
 /// side, where it is apart from the pylon.

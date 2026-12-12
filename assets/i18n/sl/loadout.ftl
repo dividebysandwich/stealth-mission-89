@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Zrak-zrak, radarsko vodena, velik doseg
 employment-40 = Doseg: 3-112 km, dlje čelno
+# ALARM
+weapon-role-41 = Protiradarski izstrelek z načinom čakanja: radarji in položaji SAM
+employment-41 =
+    Doseg: 9-32 km na zaklenjen radar
+    Sicer se dvigne nad točko, 30 s visi na padalu in se strmoglavi na radar, ki se vklopi spodaj
 loadout-wingmen = KRILNI PILOTI
     .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
 

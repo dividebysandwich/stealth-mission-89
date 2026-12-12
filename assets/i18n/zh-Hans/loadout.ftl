@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = 空对空，雷达制导，远程
 employment-40 = 射程：3-112 km，迎头时更远
+# ALARM
+weapon-role-41 = 带待机模式的反辐射导弹：打击雷达和 SAM 阵地
+employment-41 =
+    射程：对锁定的雷达 9-32 km
+    否则爬升到该点上空，挂在降落伞下 30 秒，俯冲攻击下方开机的雷达
 loadout-wingmen = 僚机
     .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
 

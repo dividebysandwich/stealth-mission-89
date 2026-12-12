@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Levegő-levegő, radarirányítású, nagy hatótávolság
 employment-40 = Hatótávolság: 3-112 km, szemből nagyobb
+# ALARM
+weapon-role-41 = Radarelhárító rakéta várakozó üzemmóddal: radarok és SAM-állások
+employment-41 =
+    Hatótáv: 9-32 km rávezetett radarra
+    Különben a pont fölé emelkedik, 30 s-ig ejtőernyőn lóg, és rázuhan az alatta bekapcsoló radarra
 loadout-wingmen = KÍSÉRŐK
     .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat
 

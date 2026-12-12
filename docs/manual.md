@@ -2710,6 +2710,7 @@ farther head-on.
 | FIM-92 Stinger | Aircraft (IR) | 1-6 km | Any | RAH-66 (6 per bay door), OH-58D (2 per pylon) |
 | AGM-88A HARM | Radars | 9-50 km | 5,000-20,000 ft | F-117A, F-16C, Tornado |
 | AGM-122 Sidearm | Radars | 1-10 km | Any; pops up below 1,000 ft | AH-1Z, AH-64D (wingtips), RAH-66 (1 per bay door), AV-8B (rails, outer pylons) |
+| ALARM (from 1990) | Radars | 9-32 km at a locked radar; loiters over any other point | Any | Tornado (wing pylons, forward shoulder pylons) |
 | Penguin 3 | Ships | 6-14 km (classic guidance 13-14) | 100-500 ft | F-117A, F-16C, Tornado |
 | AGM-84A Harpoon | Ships | 6-41 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, AV-8B (inboard) |
 | AGM-65 Maverick | Ground (TV) | 5-10 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, A-10C, AV-8B |
@@ -2770,6 +2771,20 @@ press Lock cursor target: the HUD goes to GND with the site locked. T and B also
 Fire from 9-50 km, from 5,000 to 20,000 ft; a high, fast launch reaches farthest. A radar must be
 on the air to show on the HARM display, so the HARM is fired at sites that are looking for you:
 fire before they see you, from beyond their missile range (chapter 13.2).
+
+**ALARM** (Tornado). The RAF's Air Launched Anti-Radiation Missile, with two ways of attacking.
+With a radar locked that it can reach (on the HARM display, or in GND mode with T or B) it flies
+straight at it like the HARM (**direct mode**). Fired at anything else, the targeting pod's ground
+point, an object, a radar out of its reach or one that is silent, or with nothing locked at all, it
+goes into its **loiter mode** over that point (with nothing locked, a point some 15 km straight
+ahead): it climbs on its motor until it is 30,000 ft above the point, opens a parachute there and
+hangs under it, nose down, for about 30 seconds while its seeker listens below. When an enemy radar
+comes on the air underneath it, close enough to reach in a free fall steered by its fins (out to
+the side no farther than about 0.6 times its height above the radar), it cuts the parachute away
+and falls onto that radar. If no radar comes on before the half minute is over, it destroys itself
+in the air. Fire it into an area the enemy defends, then let them switch on: the loiter shot
+punishes a radar that waits until you are close. The weapon view (Shift F4) watches it from the side
+while it hangs under its chute.
 
 **AGM-122 Sidearm** (AH-1Z, AH-64D, RAH-66, AV-8B). A Sidewinder with a radar seeker in place of its
 infrared one: the attack helicopters' and the Harrier's own anti-radiation missile. Like the HARM it
@@ -3851,7 +3866,7 @@ refilling (RLD).</li>
 
 Every airbase keeps a stock of munitions. AIM-9 Sidewinders (the enemy's AA-8s), unguided bombs,
 guns, flares and fuel never run out; everything else does: AIM-120, AIM-7, HARM, Maverick, GBU-12,
-Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
+Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, ALARM, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
 Patriots' PAC-3s, the Gepards' 35 mm rounds and the drone command centers' drones (the NASAMS batteries fire AIM-120s from the same stock as the fighters). The war starts with every airbase fully stocked. Your loadout comes out of
 the stock of the base you take off from: the briefing's loadout shows how many each base has
 left (*(12 at base)*) and greys out what it can't supply. What you bring back unfired goes into the

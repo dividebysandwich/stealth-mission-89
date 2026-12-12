@@ -1022,9 +1022,10 @@ pub(crate) fn reset_mfd(
     raster.geometry_theater.clear();
 }
 
-/// The weapons that bring the HARM display: the HARM and the Sidearm, which home on the radars
-/// it shows (and lock them from it).
-const HARM_PAGE_WEAPONS: [i32; 2] = [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON];
+/// The weapons that bring the HARM display: the HARM, the Sidearm and the ALARM, which home on
+/// the radars it shows (and lock them from it).
+const HARM_PAGE_WEAPONS: [i32; 3] =
+    [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON, stealth_sim::ALARM_WEAPON];
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn mfd_keys(

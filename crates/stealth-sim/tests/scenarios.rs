@@ -910,24 +910,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0xa7be6dce371fb086,
-        0x648ccf5f7da762dc,
-        0x689159252aeea5d6,
-        0xe3a347f3ef6dd5e3,
-        0xb8032d6eaf467b5a,
-        0xebba71ff52dba4af,
-        0xe9f270691bbac9a0,
-        0xc2303e9eac192a45,
-        0xb2d816c30d5d549a,
-        0xb04622199c837248,
-        0x31775fb2724b5806,
-        0x7d24fb74887bf645,
-        0x57c506a022257c2e,
-        0xb8cde25f61eb66b4,
-        0x91d9a776758c9cfd,
-        0x67b8892e57f3cf89,
-        0x299174cd58b84e2b,
-        0x1e93063da98f4cf7,
+        0x885daae0b7447c7d,
+        0xc156eb69def85e05,
+        0x2c377bf3d90565bb,
+        0x832edc4ccc0565c8,
+        0xc343cc16ba3c79d7,
+        0xa9c7c25b2d7fd4f0,
+        0x570e98d681ea97b7,
+        0xd1f6cff9676a1a96,
+        0xc86f1afe3ccde395,
+        0xf41af4591f93aa93,
+        0x8cadfcc4447285ff,
+        0x7393b313a7ac6d9a,
+        0x041370dcc15abfbf,
+        0x43d4f4805c983579,
+        0x82c1e651a5786bec,
+        0xf91c0b4f7af8dbf6,
+        0xe594575c48ef53ca,
+        0xd2847bdb30fb1276,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -6397,6 +6397,116 @@ fn shrike_picks_the_radar_the_pod_points_at() {
     assert_eq!(shrike_pick((400, -400), (600, -600), point), Some(6), "pod point");
     // The pod's radar far beyond the Shrike's reach: the one ahead within it.
     assert_eq!(shrike_pick((400, -400), (2500, -2500), lock6), Some(5), "pod radar too far");
+}
+
+/// What became of an ALARM fired from 2,000 ft at 450 kt heading north, with an SA-2 site
+/// (`radar`: map units east and north of the point straight ahead it loiters over without a
+/// lock) and how it was aimed: at the locked radar itself, at a targeting pod's ground point
+/// (`pod`, map units from the player), or at nothing.
+#[derive(Debug, Default)]
+struct AlarmShot {
+    destroyed: bool,
+    /// Its loiter program ran, and the phases it went through.
+    loitered: bool,
+    chute: bool,
+    fell: bool,
+    /// The highest it flew (altitude units) and when it was gone (s after launch).
+    top: f64,
+    gone: Option<f64>,
+}
+
+fn alarm_shot(
+    guided: bool,
+    radar: Option<(i32, i32)>,
+    lock_radar: bool,
+    pod: Option<(i32, i32)>,
+) -> AlarmShot {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(ALARM_WEAPON, 1)]);
+    // Straight ahead (north) the 30,000 wu a loiter shot climbs over without a lock.
+    let ahead = (mx, my - 937);
+    let t = 5;
+    if let Some((e, n)) = radar {
+        place_site(&mut sim, t, 1, ahead.0 + e, ahead.1 - n);
+        // On the air the whole time.
+        sim.objects_mut()[t].alert = 0x7F;
+    }
+    let mut p = player_at(mx, my, 2000, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    if lock_radar {
+        p.cmd.lock_object = Some(t as u16);
+    }
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    if lock_radar {
+        // The nose on the radar.
+        let o = sim.objects()[t];
+        let run = (((o.x - mx) as f64).hypot((o.y - my) as f64) * 32.0).max(1.0);
+        p.pitch = (-(2000.0f64).atan2(run) * 65536.0 / std::f64::consts::TAU) as i16;
+        sim.step(&p, 15);
+    }
+    p.pod = pod.map(|(e, n)| PodAim { heading: 0, pitch: 0, ground: Some((mx + e, my - n)) });
+    p.cmd.fire = true;
+    let mut shot = AlarmShot::default();
+    let mut seen = false;
+    for k in 0..15 * 240 {
+        for e in sim.step(&p, 15) {
+            shot.destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+        let live: Vec<_> = sim.projectiles()[8..]
+            .iter()
+            .filter(|m| m.ttl > 0 && m.weapon == ALARM_WEAPON)
+            .collect();
+        for m in &live {
+            seen = true;
+            shot.top = shot.top.max(m.map_pos().2);
+            if let Some(g) = m.loiter {
+                shot.loitered = true;
+                shot.chute |= g.phase == alarm::Phase::Chute;
+                shot.fell |= g.phase == alarm::Phase::Fall;
+            }
+        }
+        if seen && live.is_empty() && shot.gone.is_none() {
+            shot.gone = Some(k as f64 / 15.0);
+        }
+    }
+    shot
+}
+
+/// The ALARM at a locked radar flies straight at it as the HARM does; at a targeting pod's
+/// point, or with nothing locked at the point straight ahead, it climbs high over that point,
+/// hangs under its chute and falls on a radar on the air below (within its reach of the
+/// vertical); with none there it destroys itself once its half minute under the chute is over.
+#[test]
+fn alarm_flies_direct_or_loiters_over_its_point() {
+    for guided in [false, true] {
+        // (A little off the nose: the classic seeker misses a radar dead ahead.)
+        let direct = alarm_shot(guided, Some((40, 600)), true, None);
+        assert!(direct.destroyed && !direct.loitered, "guided {guided}: {direct:?}");
+        // A pod's point 300 map units short of the radar: it comes down on the radar.
+        let pod = alarm_shot(guided, Some((0, 0)), false, Some((0, 637)));
+        assert!(pod.loitered && pod.chute && pod.fell && pod.destroyed, "guided {guided}: {pod:?}");
+        assert!(pod.top > alarm::LOITER_HEIGHT * 0.9, "guided {guided}: {pod:?}");
+        // Nothing locked: over the point ahead, the radar a little off to the side.
+        let ahead = alarm_shot(guided, Some((150, 0)), false, None);
+        assert!(ahead.fell && ahead.destroyed, "guided {guided}: {ahead:?}");
+        // No radar anywhere near: it hangs its half minute, then is gone without a kill.
+        let none = alarm_shot(guided, None, false, None);
+        assert!(none.chute && !none.fell && !none.destroyed, "guided {guided}: {none:?}");
+        assert!(none.gone.is_some_and(|t| t < 150.0), "guided {guided}: {none:?}");
+        // A radar too far out to the side to reach falling from its height: left alone.
+        let wide = alarm_shot(guided, Some((1200, 0)), false, None);
+        assert!(wide.chute && !wide.fell && !wide.destroyed, "guided {guided}: {wide:?}");
+    }
 }
 
 /// Bomb `w` dropped from a hover over the primary target of strike mission `m`, a truck

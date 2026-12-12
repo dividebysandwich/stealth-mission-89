@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Gaiss-gaiss, radara vadīta, liels rādiuss
 employment-40 = Rādiuss: 3-112 km, tālāk pret pretinieku
+# ALARM
+weapon-role-41 = Pretradara raķete ar gaidīšanas režīmu: radari un SAM pozīcijas
+employment-41 =
+    Darbības tālums: 9-32 km uz noķertu radaru
+    Citādi tā paceļas virs punkta, 30 s karājas izpletnī un niršo uz radaru, kas ieslēdzas zemāk
 loadout-wingmen = PĀRINIEKI
     .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
 

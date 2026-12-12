@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Air-air, guidage radar, longue portée
 employment-40 = Portée : 3-112 km, plus de face
+# ALARM
+weapon-role-41 = Missile antiradar avec mode d'attente : radars et sites SAM
+employment-41 =
+    Portée : 9-32 km contre un radar verrouillé
+    Sinon il monte au-dessus du point, reste 30 s sous son parachute et plonge sur un radar qui s'allume en dessous
 loadout-wingmen = AILIERS
     .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
 

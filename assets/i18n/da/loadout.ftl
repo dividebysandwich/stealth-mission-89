@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Luft-til-luft, radarstyret, lang rækkevidde
 employment-40 = Rækkevidde: 3-112 km, længere forfra
+# ALARM
+weapon-role-41 = Antiradarmissil med ventetilstand: radarer og SAM-stillinger
+employment-41 =
+    Rækkevidde: 9-32 km mod en låst radar
+    Ellers stiger den op over punktet, hænger i sin faldskærm i 30 s og dykker mod en radar, der tænder nedenunder
 loadout-wingmen = WINGMEN
     .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
 

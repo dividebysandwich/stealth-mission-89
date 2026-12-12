@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Powietrze-powietrze, naprowadzany radarowo, duży zasięg
 employment-40 = Zasięg: 3-112 km, większy przy ataku z przedniej półsfery
+# ALARM
+weapon-role-41 = Pocisk przeciwradarowy z trybem oczekiwania: radary i stanowiska SAM
+employment-41 =
+    Zasięg: 9-32 km do namierzonego radaru
+    W przeciwnym razie wznosi się nad punkt, wisi 30 s na spadochronie i nurkuje na radar, który włączy się poniżej
 loadout-wingmen = SKRZYDŁOWI
     .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
 

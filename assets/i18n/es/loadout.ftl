@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Aire-aire, guiado por radar, largo alcance
 employment-40 = Alcance: 3-112 km, más de frente
+# ALARM
+weapon-role-41 = Misil antirradiación con modo de espera: radares y emplazamientos SAM
+employment-41 =
+    Alcance: 9-32 km contra un radar fijado
+    Si no, asciende sobre el punto, cuelga 30 s de su paracaídas y se lanza sobre un radar que se encienda debajo
 loadout-wingmen = PUNTOS
     .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes
 

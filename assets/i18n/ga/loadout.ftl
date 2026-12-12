@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Aer-go-haer, faoi stiúir radair, raon fada
 employment-40 = Raon: 3-112 km, níos faide ar aghaidh
+# ALARM
+weapon-role-41 = Diúracán frith-radair le mód fanachta: radair agus láithreáin SAM
+employment-41 =
+    Raon: 9-32 km ar radar faoi ghlas
+    Seachas sin dreapann sé os cionn an phointe, crochann sé 30 s faoina pharaisiút agus tumann sé ar radar a lasann thíos
 loadout-wingmen = SCIATHÁNAITHE
     .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh
 

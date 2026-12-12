@@ -295,6 +295,11 @@ employment-39 =
 # AIM-174B
 weapon-role-40 = Luft-luft, radarstyrd, lång räckvidd
 employment-40 = Räckvidd: 3-112 km, längre rakt framifrån
+# ALARM
+weapon-role-41 = Antiradarrobot med vänteläge: radarer och SAM-ställningar
+employment-41 =
+    Räckvidd: 9-32 km mot en låst radar
+    Annars stiger den över punkten, hänger 30 s i sin fallskärm och dyker mot en radar som slås på nedanför
 loadout-wingmen = ROTEKAMRATER
     .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
 

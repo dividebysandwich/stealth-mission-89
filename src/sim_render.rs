@@ -32,6 +32,7 @@ impl Plugin for SimRenderPlugin {
             .init_resource::<DrawnUnits>()
             .init_resource::<crate::ground_fire::GroundRounds>()
             .init_resource::<crate::sfw::SfwVisuals>()
+            .init_resource::<crate::alarm::AlarmChutes>()
             .init_resource::<crate::jp233::Jp233Visuals>()
             .init_resource::<crate::rockets::RocketVisuals>()
             .init_resource::<RemoteVisuals>()
@@ -46,6 +47,9 @@ impl Plugin for SimRenderPlugin {
                         .after(sync_aaa)
                         .run_if(resource_exists::<Combat>),
                     crate::sfw::sync_sfw.run_if(resource_exists::<Combat>),
+                    crate::alarm::sync_alarm_chutes
+                        .after(sync_objects)
+                        .run_if(resource_exists::<Combat>),
                     crate::jp233::sync_jp233.run_if(resource_exists::<Combat>),
                     crate::rockets::sync_rockets.run_if(resource_exists::<Combat>),
                     sync_remote_pilots.run_if(resource_exists::<Combat>),
@@ -355,6 +359,7 @@ fn cleanup(
     mut remote: ResMut<RemoteVisuals>,
     mut rounds: ResMut<crate::ground_fire::GroundRounds>,
     mut sfw: ResMut<crate::sfw::SfwVisuals>,
+    mut alarm: ResMut<crate::alarm::AlarmChutes>,
     mut jp233: ResMut<crate::jp233::Jp233Visuals>,
     mut rockets: ResMut<crate::rockets::RocketVisuals>,
     mut chutes: ResMut<crate::pallet_chute::PalletChutes>,
@@ -363,6 +368,7 @@ fn cleanup(
     *chutes = Default::default();
     *rounds = Default::default();
     *sfw = Default::default();
+    *alarm = Default::default();
     *jp233 = Default::default();
     *rockets = Default::default();
     *remote = RemoteVisuals::default();

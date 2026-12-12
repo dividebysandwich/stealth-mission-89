@@ -639,6 +639,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if self.guided(spec) {
             let tgt = self.player_target().p;
@@ -776,6 +777,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if self.guided(u.missile) {
             let pos = [u.wx as f64, u.wy as f64, (u.alt - 25) as f64];
