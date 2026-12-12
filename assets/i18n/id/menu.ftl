@@ -333,6 +333,11 @@ aircraft-f35c =
         Pesawat tempur siluman multiperan berbasis kapal induk
         Mach 1,6, 7,5 g, kokpit layar sentuh panorama
         Ruang senjata internal, pylon sayap untuk muatan berat
+aircraft-rafale =
+    .facts =
+        Pesawat tempur multiperan bersayap delta dengan canard
+        Mach 1,8, 9 g, kanon 30 mm, terrain following
+        Kokpit layar sentuh; rudal MICA, bom Hammer
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

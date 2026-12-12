@@ -300,6 +300,17 @@ weapon-role-41 = Proturadarski projektil s načinom čekanja: radari i SAM polo�
 employment-41 =
     Domet: 9-32 km na zaključani radar
     Inače se penje iznad točke, visi 30 s na padobranu i obrušava se na radar koji se uključi ispod
+# MICA IR
+weapon-role-42 = Zrak-zrak, infracrveno samonavođenje, srednji domet
+employment-42 = Domet: 1-22 km, dalje čeono
+# MICA EM
+weapon-role-43 = Zrak-zrak, radarsko samonavođenje, srednji domet
+employment-43 = Domet: 1-36 km, dalje čeono
+# AASM Hammer
+weapon-role-44 = Klizna bomba: klizi do označene točke; domet raste s visinom i brzinom odbacivanja
+employment-44 =
+    Cilja točku kontejnera ili zemaljsko zaključavanje, inače primarni cilj
+    Domet: oko 14 km nisko, do 55 km s visine; protuzračna obrana može je oboriti
 loadout-wingmen = PRATITELJI
     .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi
 

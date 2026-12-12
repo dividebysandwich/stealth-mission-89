@@ -300,6 +300,17 @@ weapon-role-41 = Rachetă antiradiație cu mod de așteptare: radare și situri 
 employment-41 =
     Bătaie: 9-32 km spre un radar înțintit
     Altfel urcă deasupra punctului, atârnă 30 s la parașută și plonjează asupra unui radar care pornește dedesubt
+# MICA IR
+weapon-role-42 = Aer-aer, ghidare în infraroșu, rază medie
+employment-42 = Distanță: 1-22 km, mai mare din față
+# MICA EM
+weapon-role-43 = Aer-aer, ghidare radar, rază medie
+employment-43 = Distanță: 1-36 km, mai mare din față
+# AASM Hammer
+weapon-role-44 = Bombă planantă: planează până la punctul desemnat; raza crește cu înălțimea și viteza de lansare
+employment-44 =
+    Țintește punctul containerului sau fixarea la sol, altfel ținta principală
+    Rază: circa 14 km la joasă înălțime, până la 55 km de sus; apărarea antiaeriană o poate doborî
 loadout-wingmen = COECHIPIERI
     .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
 

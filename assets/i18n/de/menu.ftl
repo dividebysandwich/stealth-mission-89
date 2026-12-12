@@ -333,6 +333,11 @@ aircraft-f35c =
         Trägergestützter Tarnkappen-Mehrzweckjäger
         Mach 1,6, 7,5 g, Panorama-Touchscreen-Cockpit
         Interne Waffenschächte, Flügelpylone für schwere Lasten
+aircraft-rafale =
+    .facts =
+        Omnirole-Kampfflugzeug mit Canard-Deltaflügel
+        Mach 1,8, 9 g, 30-mm-Kanone, Geländefolgeflug
+        Touchscreen-Cockpit; MICA-Raketen, Hammer-Bomben
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

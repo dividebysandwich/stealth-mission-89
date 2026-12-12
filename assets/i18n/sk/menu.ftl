@@ -333,6 +333,11 @@ aircraft-f35c =
         Palubná viacúčelová stealth stíhačka
         Mach 1,6, 7,5 g, panoramatický dotykový kokpit
         Vnútorné pumovnice, krídlové pylóny pre ťažké náklady
+aircraft-rafale =
+    .facts =
+        Viacúčelová stíhačka s delta krídlom a kačicovými plochami
+        Mach 1,8, 9 g, kanón 30 mm, sledovanie terénu
+        Kokpit s dotykovými displejmi; strely MICA, bomby Hammer
 aircraft-a6 =
     .facts =
         Palubné útočné lietadlo do každého počasia, dvaja členovia posádky vedľa seba

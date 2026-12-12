@@ -333,6 +333,11 @@ aircraft-f35c =
         Chasseur multirôle furtif embarqué
         Mach 1,6, 7,5 g, cockpit panoramique à écran tactile
         Soutes à armement internes, pylônes d'aile pour charges lourdes
+aircraft-rafale =
+    .facts =
+        Avion de combat omnirôle à aile delta et plans canard
+        Mach 1,8, 9 g, canon de 30 mm, suivi de terrain
+        Cockpit à écrans tactiles ; missiles MICA, bombes Hammer
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte

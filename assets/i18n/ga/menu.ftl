@@ -333,6 +333,11 @@ aircraft-f35c =
         Trodaire il-róil stealth ó na hiompróirí
         Mach 1.6, 7.5 g, cockpit lánléargais le scáileán tadhaill
         Bánna inmheánacha arm, pylons sciatháin d'ualaí troma
+aircraft-rafale =
+    .facts =
+        Trodaire ilróil le sciathán deilte agus canard
+        Mach 1.8, 9 g, gunna 30 mm, leanúint tír-raon
+        Cábán le scáileáin tadhaill; diúracáin MICA, buamaí Hammer
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh

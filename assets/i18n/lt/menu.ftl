@@ -333,6 +333,11 @@ aircraft-f35c =
         Lėktuvnešio nematomas daugiafunkcis naikintuvas
         Machas 1,6, 7,5 g, panoraminė jutiklinė kabina
         Vidiniai ginklų skyriai, sparnų pilonai sunkiems kroviniams
+aircraft-rafale =
+    .facts =
+        Daugiafunkcis naikintuvas su delta sparnu ir priekiniais vairais
+        Mach 1,8, 9 g, 30 mm patranka, skrydis vietovės reljefu
+        Kabina su jutikliniais ekranais; MICA raketos, Hammer bombos
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

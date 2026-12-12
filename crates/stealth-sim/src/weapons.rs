@@ -556,7 +556,7 @@ impl Sim {
                     self.release_slam(ps);
                 } else if self.selected_spec() == ALARM_SPEC {
                     self.release_alarm(ps);
-                } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC) {
+                } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC | HAMMER_SPEC) {
                     self.release_standoff(ps);
                 } else {
                     self.fire_missile();

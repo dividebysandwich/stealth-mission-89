@@ -300,6 +300,17 @@ weapon-role-41 = Anti-radarraket met wachtstand: radars en SAM-stellingen
 employment-41 =
     Bereik: 9-32 km op een vergrendelde radar
     Anders klimt hij boven het punt, hangt 30 s aan zijn parachute en duikt op een radar die eronder aangaat
+# MICA IR
+weapon-role-42 = Lucht-lucht, infraroodgeleiding, middellange afstand
+employment-42 = Bereik: 1-22 km, verder van voren
+# MICA EM
+weapon-role-43 = Lucht-lucht, radargeleiding, middellange afstand
+employment-43 = Bereik: 1-36 km, verder van voren
+# AASM Hammer
+weapon-role-44 = Glijbom: glijdt naar het aangewezen punt; het bereik groeit met afwerphoogte en snelheid
+employment-44 =
+    Gericht op het punt van de pod of de grondvergrendeling, anders op het primaire doel
+    Bereik: zo'n 14 km laag, tot 55 km van grote hoogte; de luchtverdediging kan hem neerschieten
 loadout-wingmen = WINGMEN
     .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
 

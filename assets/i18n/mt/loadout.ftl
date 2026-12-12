@@ -300,6 +300,17 @@ weapon-role-41 = Missila kontra r-radar b'mod ta' stennija: radars u siti SAM
 employment-41 =
     Firxa: 9-32 km fuq radar imqabbad
     Inkella titla' fuq il-punt, iddendel 30 s taħt il-paraxut tagħha u tiġġerra fuq radar li jinxtegħel taħtha
+# MICA IR
+weapon-role-42 = Ajru-ajru, homing infrared, firxa medja
+employment-42 = Firxa: 1-22 km, aktar bogħod head-on
+# MICA EM
+weapon-role-43 = Ajru-ajru, homing bir-radar, firxa medja
+employment-43 = Firxa: 1-36 km, aktar bogħod head-on
+# AASM Hammer
+weapon-role-44 = Bomba li tiżżerżaq: tiżżerżaq sal-punt magħżul; il-firxa tikber mal-għoli u l-veloċità tar-rilaxx
+employment-44 =
+    Immirata lejn il-punt tal-pod jew is-sakkatura fl-art, inkella l-mira primarja
+    Firxa: madwar 14 km baxx, sa 55 km minn għoli; id-difiża tal-ajru tista' twaqqagħha
 loadout-wingmen = WINGMEN
     .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
 

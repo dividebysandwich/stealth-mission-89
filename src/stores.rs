@@ -61,6 +61,9 @@ struct Station {
     /// Weapon type -> its rack's model and its rounds' lugs (x, y, z, roll), the last one
     /// first to leave.
     loads: HashMap<u8, Load>,
+    /// Weapon type -> the jet's own model of that store (the Rafale's tanks).
+    #[serde(default)]
+    models: HashMap<u8, i32>,
 }
 
 #[derive(Deserialize)]
@@ -78,7 +81,15 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
 #[cfg(test)]
 pub fn table_models() -> Vec<i32> {
     let racks = TABLE.jets.values().flatten().flat_map(|s| s.loads.values().filter_map(|l| l.rack));
-    TABLE.models.values().copied().chain(TABLE.jets.keys().copied()).chain(racks).collect()
+    let own = TABLE.jets.values().flatten().flat_map(|s| s.models.values().copied());
+    TABLE
+        .models
+        .values()
+        .copied()
+        .chain(TABLE.jets.keys().copied())
+        .chain(racks)
+        .chain(own)
+        .collect()
 }
 
 /// The model drawn for a store of weapon type `w` that has left a station.
@@ -355,7 +366,8 @@ fn hang_stores(
                     commands.entity(parent).add_child(e);
                     Some(e)
                 };
-                let model = TABLE.models[&(w as u8)];
+                // The jet's own model of the store (the Rafale's tanks), else the store's.
+                let model = st.models.get(&(w as u8)).copied().unwrap_or(TABLE.models[&(w as u8)]);
                 let rounds: Option<Vec<Entity>> =
                     load.rounds.iter().map(|r| spawn(model, [r[0], r[1], r[2]], r[3])).collect();
                 let Some(rounds) = rounds else { continue };

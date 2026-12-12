@@ -300,6 +300,17 @@ weapon-role-41 = Míssil antirradiação com modo de espera: radares e sítios S
 employment-41 =
     Alcance: 9-32 km contra um radar travado
     Senão sobe acima do ponto, fica 30 s pendurado no paraquedas e mergulha num radar que ligar abaixo
+# MICA IR
+weapon-role-42 = Ar-ar, guiagem infravermelha, médio alcance
+employment-42 = Alcance: 1-22 km, mais de frente
+# MICA EM
+weapon-role-43 = Ar-ar, guiagem por radar, médio alcance
+employment-43 = Alcance: 1-36 km, mais de frente
+# AASM Hammer
+weapon-role-44 = Bomba planadora: plana até o ponto designado; o alcance cresce com a altura e a velocidade de lançamento
+employment-44 =
+    Mira o ponto do pod ou o travamento no solo, senão o alvo primário
+    Alcance: cerca de 14 km em baixa altitude, até 55 km do alto; a defesa aérea pode abatê-la
 loadout-wingmen = ALAS
     .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio (\) dá as ordens
 

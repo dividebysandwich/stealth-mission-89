@@ -300,6 +300,17 @@ weapon-role-41 = Priešradarinė raketa su laukimo režimu: radarai ir SAM objek
 employment-41 =
     Nuotolis: 9-32 km į užfiksuotą radarą
     Kitaip ji pakyla virš taško, 30 s kabo ant parašiuto ir smigia į apačioje įsijungusį radarą
+# MICA IR
+weapon-role-42 = Oras-oras, infraraudonųjų spindulių vedimas, vidutinis nuotolis
+employment-42 = Nuotolis: 1-22 km, toliau iš priekio
+# MICA EM
+weapon-role-43 = Oras-oras, radaro vedimas, vidutinis nuotolis
+employment-43 = Nuotolis: 1-36 km, toliau iš priekio
+# AASM Hammer
+weapon-role-44 = Sklandanti bomba: sklendžia į nurodytą tašką; nuotolis auga su numetimo aukščiu ir greičiu
+employment-44 =
+    Taikoma į konteinerio tašką arba žemės užrakinimą, kitaip į pagrindinį taikinį
+    Nuotolis: apie 14 km žemai, iki 55 km iš aukštai; oro gynyba gali ją numušti
 loadout-wingmen = SPARNININKAI
     .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus
 

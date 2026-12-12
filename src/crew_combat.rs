@@ -140,8 +140,8 @@ pub(crate) fn wrap(a: f32) -> f32 {
 /// The air-to-air missile he wants against a target `d` metres away, of the kinds `aboard`:
 /// a Sidewinder (a Stinger) close in, a radar missile farther out, the longest-reaching first.
 fn choice(d: f64, aboard: &[i32]) -> Option<i32> {
-    let close = [SIDEWINDER, STINGER, AMRAAM, SPARROW, PHOENIX, AIM174];
-    let far = [AIM174, PHOENIX, AMRAAM, SPARROW, SIDEWINDER, STINGER];
+    let close = [SIDEWINDER, MICA_IR, STINGER, MICA_EM, AMRAAM, SPARROW, PHOENIX, AIM174];
+    let far = [AIM174, PHOENIX, AMRAAM, MICA_EM, SPARROW, MICA_IR, SIDEWINDER, STINGER];
     let order = if d < IR_RANGE { close } else { far };
     order.into_iter().find(|w| aboard.contains(w))
 }
@@ -152,13 +152,15 @@ const STINGER: i32 = crate::loadout::STINGER as i32;
 fn fox(weapon: i32) -> &'static str {
     match weapon {
         SPARROW => "crew-say-fox-one",
-        SIDEWINDER | STINGER => "crew-say-fox-two",
+        SIDEWINDER | STINGER | MICA_IR => "crew-say-fox-two",
         _ => "crew-say-fox-three",
     }
 }
 const PHOENIX: i32 = stealth_sim::PHOENIX_WEAPON;
 const AIM174: i32 = stealth_sim::AIM174_WEAPON;
 const SPARROW: i32 = stealth_sim::SPARROW_WEAPON;
+const MICA_IR: i32 = stealth_sim::MICA_IR_WEAPON;
+const MICA_EM: i32 = stealth_sim::MICA_EM_WEAPON;
 
 /// The heading (rad) that puts a missile on bearing `bearing` (rad) on the beam, on `side`.
 fn beam(bearing: f32, side: f32) -> f32 {

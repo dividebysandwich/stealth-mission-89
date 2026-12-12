@@ -333,6 +333,11 @@ aircraft-f35c =
         Hordozóalapú lopakodó sokoldalú vadászgép
         Mach 1,6, 7,5 g, panoráma érintőképernyős pilótafülke
         Belső fegyverterek, szárny alatti pilonok nehéz terhekhez
+aircraft-rafale =
+    .facts =
+        Többfeladatú kacsa-delta vadászgép
+        Mach 1,8, 9 g, 30 mm-es gépágyú, terepkövetés
+        Érintőképernyős pilótafülke; MICA rakéták, Hammer bombák
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

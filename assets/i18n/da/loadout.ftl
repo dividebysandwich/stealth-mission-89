@@ -300,6 +300,17 @@ weapon-role-41 = Antiradarmissil med ventetilstand: radarer og SAM-stillinger
 employment-41 =
     Rækkevidde: 9-32 km mod en låst radar
     Ellers stiger den op over punktet, hænger i sin faldskærm i 30 s og dykker mod en radar, der tænder nedenunder
+# MICA IR
+weapon-role-42 = Luft-til-luft, infrarød målsøgning, mellemlang rækkevidde
+employment-42 = Rækkevidde: 1-22 km, længere forfra
+# MICA EM
+weapon-role-43 = Luft-til-luft, radarmålsøgning, mellemlang rækkevidde
+employment-43 = Rækkevidde: 1-36 km, længere forfra
+# AASM Hammer
+weapon-role-44 = Glidebombe: glider til det udpegede punkt; rækkevidden vokser med udløsningshøjde og fart
+employment-44 =
+    Rettet mod podens punkt eller jordlåsningen, ellers det primære mål
+    Rækkevidde: omkring 14 km lavt, op til 55 km fra stor højde; luftforsvaret kan skyde den ned
 loadout-wingmen = WINGMEN
     .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
 

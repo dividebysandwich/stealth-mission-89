@@ -232,6 +232,26 @@ impl FlightConstants {
         }
     }
 
+    /// Rafale C: two M88s, Mach 1.1 on the deck and Mach 1.8 high up, supersonic at altitude
+    /// without the afterburners, 9 g, a fast roll, 10,400 lb of fuel inside; its terrain
+    /// following.
+    pub fn rafale() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.4,
+            max_knots: 1150.0,
+            stall_knots: 115.0,
+            fuel_div: 900.0,
+            fuel: 10360.0,
+            bingo: 2000.0,
+            max_gees: 144.0,
+            roll_rate: 1.7,
+            aero: modern::Aero::RAFALE,
+            terrain_following: true,
+            ..default()
+        }
+    }
+
     /// F/A-18E: slower than the F-16 (Mach 1.6), 7.5 g, a slower roll, 14,400 lb of fuel for its
     /// two F414s.
     pub fn fa18e() -> Self {
@@ -2210,6 +2230,41 @@ mod tests {
         });
         println!("F-35C modern: peak load {peak:.1} g");
         assert!((6.5..7.6).contains(&peak), "peak {peak}");
+    }
+
+    /// Rafale: Mach 1.1 low down and Mach 1.8 high up with the afterburners, supersonic high up
+    /// without them; about 115 kt for the approach; 9 g.
+    #[test]
+    fn rafale_performance() {
+        let k = FlightConstants::rafale;
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("Rafale modern: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((600.0..720.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        // Supercruise: past Mach 1.2 at altitude without the afterburners.
+        let a = run(airborne(36000.0, 700.0, 100.0), 400.0);
+        println!("Rafale modern: dry max speed at 36000 ft: {:.0} kt", a.knots());
+        assert!((700.0..860.0).contains(&a.knots()), "supercruise {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 600.0, 100.0)), 240.0);
+        println!("Rafale modern: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((690.0..800.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(36000.0, 900.0, 100.0)), 300.0);
+        println!("Rafale modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb", a.knots(), a.fuel);
+        assert!((960.0..1100.0).contains(&a.knots()), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("Rafale: stall {clean:.0} kt clean, {flaps:.0} kt in the approach setting");
+        assert!((90.0..125.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("Rafale modern: peak load {peak:.1} g");
+        assert!((8.0..9.05).contains(&peak), "peak {peak}");
     }
 
     /// F/A-18E: subsonic without the afterburner, about Mach 1.1 low down and Mach 1.6 high up

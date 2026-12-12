@@ -333,6 +333,11 @@ aircraft-f35c =
         Caza furtivo polivalente embarcado
         Mach 1,6, 7,5 g, cabina panorámica con pantalla táctil
         Bodegas de armas internas, pilones alares para cargas pesadas
+aircraft-rafale =
+    .facts =
+        Caza polivalente de ala delta con canards
+        Mach 1,8, 9 g, cañón de 30 mm, seguimiento del terreno
+        Cabina con pantallas táctiles; misiles MICA, bombas Hammer
 aircraft-a6 =
     .facts =
         Avión de ataque embarcado todo tiempo, dos tripulantes lado a lado

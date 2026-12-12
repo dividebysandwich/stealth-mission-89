@@ -38,6 +38,8 @@ pub enum AircraftKind {
     /// The F-117A of the classic game: the classic cockpit, four bays with a cannon and
     /// air-to-air missiles, and a larger radar return than the real one's.
     F117Retro,
+    /// The Rafale (C): the French canard delta, its MICAs and Hammers, its touchscreens.
+    Rafale,
 }
 
 /// The exterior model drawn from the cockpit: without its canopy glass, and without the parts
@@ -330,6 +332,7 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         47 => Some(HARRIER_LIFT - RUNWAY_Y),
         75 => Some(F22_LIFT - RUNWAY_Y),
         37 => Some(F35C_LIFT - RUNWAY_Y),
+        200 => Some(RAFALE_LIFT - RUNWAY_Y),
         79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
         27 => Some(A6_LIFT - RUNWAY_Y),
         5 => Some(F14_LIFT - RUNWAY_Y),
@@ -370,6 +373,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         49 => ch47_point(0.0, 6.4, 1.38) - Vec3::Y * CH47_LIFT,
         75 => f22_point(0.0, 5.30, -1.05) - Vec3::Y * F22_LIFT,
         37 => f35c_point(0.0, 4.0, -0.80) - Vec3::Y * F35C_LIFT,
+        200 => rafale_point(0.0, 3.6, -1.15) - Vec3::Y * RAFALE_LIFT,
         79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
@@ -1279,6 +1283,57 @@ static F35C: AircraftSpec = AircraftSpec {
     flight: FlightConstants::f35c,
 };
 
+/// The Rafale's wheels are 2.095 m below its model origin (tools/models/aircraft.py
+/// `RAFALE_LIFT`: the origin at the fuselage's middle).
+const RAFALE_LIFT: f32 = 2.095 + RUNWAY_Y;
+/// A point of the Rafale's builder (tools/models/aircraft.py `rafale`: metres, x right, s aft
+/// of the nose, z up from the fuselage's middle) in the aircraft frame: the model is centred
+/// on its length, its middle 7.672 m behind the nose.
+const fn rafale_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(RAFALE_LIFT, x * K, z * K, -(7.6717 - s) * K)
+}
+
+static RAFALE: AircraftSpec = AircraftSpec {
+    model: "aircraft_200",
+    model_lift: RAFALE_LIFT,
+    // Under the canopy (glass s 2.46..5.94 m, its top 1.17 m), where the cockpit model's pilot
+    // sits (tools/models/rafale_source.py).
+    eye: rafale_point(0.0, 4.14, 0.88),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        cut: (Vec3::new(-0.50, -1.10, -1.55), Vec3::new(0.50, 0.45, 1.90)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpit: (PanelStyle::F22, "cockpit_f22"),
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    hud_scale: 2080.0,
+    vr_hud_scale: 2080.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    // The Damocles pod on the right forward fuselage station, under the intake.
+    pod: Some(rafale_point(0.55, 5.6, -0.95)),
+    hmd: Hmd::None,
+    // The 30 mm GIAT 30M791 in the right wing root, by the intake.
+    muzzle: Some(rafale_point(0.95, 6.6, -0.25)),
+    sight: None,
+    exhaust: rafale_point(0.0, 14.24, 0.0),
+    nozzles: &[rafale_point(0.72, 14.24, 0.0), rafale_point(-0.72, 14.24, 0.0)],
+    nozzle_radius: 0.40,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    gunner_seat: None,
+    console: None,
+    flight: FlightConstants::rafale,
+};
+
 /// The F-22A's wheels are 2.05 m below its model origin (tools/models/aircraft.py `F22_GROUND`).
 const F22_LIFT: f32 = 2.05 + RUNWAY_Y;
 /// A point of the F-22A's builder (tools/models/aircraft.py `f22`: metres, x right, s aft of the
@@ -1783,6 +1838,7 @@ impl AircraftKind {
                 | AircraftKind::F15E
                 | AircraftKind::F22
                 | AircraftKind::F35C
+                | AircraftKind::Rafale
                 | AircraftKind::FA18E
                 | AircraftKind::EA18G
                 | AircraftKind::A10
@@ -1810,12 +1866,13 @@ impl AircraftKind {
         self == AircraftKind::F117
     }
 
-    pub const ALL: [AircraftKind; 24] = [
+    pub const ALL: [AircraftKind; 25] = [
         AircraftKind::F117,
         AircraftKind::F117Retro,
         AircraftKind::F16,
         AircraftKind::F22,
         AircraftKind::F35C,
+        AircraftKind::Rafale,
         AircraftKind::FA18E,
         AircraftKind::EA18G,
         AircraftKind::F14,
@@ -1869,6 +1926,8 @@ impl AircraftKind {
             AircraftKind::F22
         } else if p.lightning {
             AircraftKind::F35C
+        } else if p.rafale {
+            AircraftKind::Rafale
         } else if p.growler {
             AircraftKind::EA18G
         } else if p.hornet {
@@ -1916,6 +1975,7 @@ impl AircraftKind {
             AircraftKind::F4E => &F4E,
             AircraftKind::F15E => &F15E,
             AircraftKind::F35C => &F35C,
+            AircraftKind::Rafale => &RAFALE,
         }
     }
 
@@ -1946,6 +2006,7 @@ impl AircraftKind {
             AircraftKind::F4E => "f4e",
             AircraftKind::F15E => "f15e",
             AircraftKind::F35C => "f35c",
+            AircraftKind::Rafale => "rafale",
         }
     }
 
@@ -1994,6 +2055,8 @@ impl AircraftKind {
                 ) && *k == AircraftKind::F15E)
                 || (matches!(s.as_str(), "galaxy" | "c5a" | "c5b" | "c5m")
                     && *k == AircraftKind::C5)
+                || (matches!(s.as_str(), "rafalec" | "rafalem" | "rafaleb")
+                    && *k == AircraftKind::Rafale)
                 || (matches!(s.as_str(), "c130" | "gunship" | "spectre" | "ac130h" | "ac130u")
                     && *k == AircraftKind::AC130)
         })
@@ -2025,6 +2088,7 @@ impl AircraftKind {
             AircraftKind::F4E => "F-4E Phantom II",
             AircraftKind::F15E => "F-15E Strike Eagle",
             AircraftKind::F35C => "F-35C Lightning II",
+            AircraftKind::Rafale => "Rafale C",
         }
     }
 }

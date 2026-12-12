@@ -396,6 +396,7 @@ fn start_combat(
     let phantom = settings.aircraft == crate::aircraft::AircraftKind::F4E;
     let strike_eagle = settings.aircraft == crate::aircraft::AircraftKind::F15E;
     let lightning = settings.aircraft == crate::aircraft::AircraftKind::F35C;
+    let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
     let tornado = aardvark || settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     let a10 = settings.aircraft == crate::aircraft::AircraftKind::A10;
     let comanche = settings.aircraft == crate::aircraft::AircraftKind::RAH66;
@@ -439,6 +440,7 @@ fn start_combat(
             phantom,
             strike_eagle,
             lightning,
+            rafale,
             ..c.rules.sim_options()
         },
         None => SimOptions {
@@ -466,6 +468,7 @@ fn start_combat(
             phantom,
             strike_eagle,
             lightning,
+            rafale,
             realistic_damage: settings.realistic_damage,
             realistic_guidance: settings.realistic_guidance,
             realistic_ai_flight: settings.realistic_ai_flight,
@@ -1485,6 +1488,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "F-22A"
     } else if p.lightning {
         "F-35C"
+    } else if p.rafale {
+        "Rafale"
     } else if p.growler {
         "EA-18G"
     } else if p.hornet {

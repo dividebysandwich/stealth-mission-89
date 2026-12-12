@@ -300,6 +300,17 @@ weapon-role-41 = 带待机模式的反辐射导弹：打击雷达和 SAM 阵地
 employment-41 =
     射程：对锁定的雷达 9-32 km
     否则爬升到该点上空，挂在降落伞下 30 秒，俯冲攻击下方开机的雷达
+# MICA IR
+weapon-role-42 = 空对空，红外制导，中程
+employment-42 = 射程：1-22 km，迎头时更远
+# MICA EM
+weapon-role-43 = 空对空，雷达制导，中程
+employment-43 = 射程：1-36 km，迎头时更远
+# AASM Hammer
+weapon-role-44 = 滑翔炸弹：滑翔至指定点，射程随投放高度和速度增加
+employment-44 =
+    瞄准吊舱点或地面锁定，否则瞄准主要目标
+    射程：低空约 14 公里，高空最远 55 公里；可被防空火力击落
 loadout-wingmen = 僚机
     .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
 

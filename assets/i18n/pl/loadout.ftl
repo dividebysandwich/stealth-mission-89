@@ -300,6 +300,17 @@ weapon-role-41 = Pocisk przeciwradarowy z trybem oczekiwania: radary i stanowisk
 employment-41 =
     Zasięg: 9-32 km do namierzonego radaru
     W przeciwnym razie wznosi się nad punkt, wisi 30 s na spadochronie i nurkuje na radar, który włączy się poniżej
+# MICA IR
+weapon-role-42 = Powietrze-powietrze, naprowadzanie na podczerwień, średni zasięg
+employment-42 = Zasięg: 1-22 km, większy przy ataku z przedniej półsfery
+# MICA EM
+weapon-role-43 = Powietrze-powietrze, naprowadzanie radarowe, średni zasięg
+employment-43 = Zasięg: 1-36 km, większy przy ataku z przedniej półsfery
+# AASM Hammer
+weapon-role-44 = Bomba szybująca: szybuje do wskazanego punktu; zasięg rośnie z wysokością i prędkością zrzutu
+employment-44 =
+    Celuje w punkt zasobnika lub namiar naziemny, inaczej w cel główny
+    Zasięg: ok. 14 km nisko, do 55 km z dużej wysokości; obrona przeciwlotnicza może ją zestrzelić
 loadout-wingmen = SKRZYDŁOWI
     .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
 

@@ -333,6 +333,11 @@ aircraft-f35c =
         Lentotukialuksen häivetekniikkaa käyttävä monitoimihävittäjä
         Mach 1,6, 7,5 g, panoraamakosketusnäyttöohjaamo
         Sisäiset asekuilut, siipikannattimet raskaille kuormille
+aircraft-rafale =
+    .facts =
+        Monitoimihävittäjä, deltasiipi ja canard-siivekkeet
+        Mach 1,8, 9 g, 30 mm:n tykki, maastonseuranta
+        Kosketusnäyttöohjaamo; MICA-ohjukset, Hammer-pommit
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain

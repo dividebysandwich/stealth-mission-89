@@ -27,6 +27,10 @@ Objects written:
   windscreen's and the canopy's arches and sills and the fairing behind (decimated), over it.
 - `rafale_gear`: the high-poly gear down, simplified like the F-35C's (each wheel a cylinder,
   every other part its convex hull, the wheel wells left out).
+- `rafale_mica_ir`, `rafale_mica_em`, `rafale_hammer`, `rafale_tank`: the stores (stores.py hangs
+  them): the high-poly MICA IR (the MICA EM the same with its radome nose), one AASM Hammer off
+  its triple rack and the wing tank, decimated, each in the store frame (metres, nose along +y,
+  z up, the origin on the top of the body halfway along: its lugs).
 - `rafale_frame`: an empty holding measured values (custom properties).
 """
 
@@ -85,6 +89,13 @@ WHEEL_SIDES = 14
 # A round island at least this tall (m) is a wheel (its tyre, rim or hub: one cylinder each
 # wheel, the widest).
 WHEEL_MIN_M = 0.3
+# The stores: (object, source objects, the middle (y, high-poly frame) of the round taken, or None
+# for all of it, triangles left, without what stands above its body: the tank's pylon). Islands of the source smaller than STORE_MIN (units) are left out.
+STORES = [("rafale_mica_ir", ("Object_11",), None, 900, False), ("rafale_hammer", ("Object_13",), -35.2, 500, False),
+          ("rafale_tank", ("Object_8",), None, 360, True)]
+STORE_MIN = 1.5
+# The MICA EM's radome: the nose's share of the MICA's length painted light.
+RADOME_SHARE = 0.10
 # A gear island this flat and this wide is a wheel well's wall or a door: left out (m).
 WELL_FLAT, WELL_M = 0.06, 0.5
 
@@ -325,6 +336,86 @@ def high_object(name):
     return bpy.data.objects[name]
 
 
+def faces_object(name, faces):
+    """A temporary mesh object of [points] (no materials)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for pts in faces:
+        try:
+            bm.faces.new([bm.verts.new(p) for p in pts])
+        except ValueError:
+            continue
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def store(name, sources, middle, tris, below_body):
+    """A store's faces [(points, role)] in the store frame: the source islands (of the round
+    whose middle is at `middle`; `below_body`: none standing above its largest island's top),
+    decimated, coloured by the source's texture."""
+    pts_faces, src_faces = [], []
+    for src_name in sources:
+        ob = high_object(src_name)
+        bm = object_bmesh(ob, lambda p: p)
+        roles = mesh_role(ob, bm)
+        parts = islands(list(bm.faces))
+        body_top = max(extent(p)[1].z for p in parts if len(p) == max(len(q) for q in parts if
+                                                                    max(extent(q)[1] - extent(q)[0]) > 10))
+        for part in parts:
+            lo, hi = extent(part)
+            if max(hi - lo) < STORE_MIN:
+                continue
+            if middle is not None and abs((lo.y + hi.y) / 2 - middle) > 2.5:
+                continue
+            if below_body and hi.z > body_top + 0.05:
+                continue
+            for f in part:
+                pts_faces.append([v.co.copy() for v in f.verts])
+                src_faces.append((f.calc_center_median(), roles[f]))
+        bm.free()
+    tmp = faces_object(name + "_src", pts_faces)
+    me = decimated(tmp, tris)
+    bpy.data.objects.remove(tmp)
+    out = []
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        rl = min(src_faces, key=lambda s: (s[0] - c).length_squared)[1]
+        out.append(([high_to_game(v.co) - high_to_game(Vector()) for v in f.verts], rl))
+    bm.free()
+    bpy.data.meshes.remove(me)
+    return in_store_frame(out)
+
+
+def in_store_frame(faces):
+    """A store's faces turned so its body's axis (the points' principal axis: the fins are
+    symmetric about it) runs along y, its nose +y as before, then moved so its lugs are the
+    origin: the top of the body (the axis plus the body's radius, the commonest distance from
+    the axis along its middle) halfway along."""
+    pts = np.array([[p.x, p.y, p.z] for ps, _ in faces for p in ps])
+    centre = pts.mean(axis=0)
+    _, _, vt = np.linalg.svd(pts - centre)
+    axis = Vector(vt[0])
+    if axis.y < 0:
+        axis = -axis
+    turn = axis.rotation_difference(Vector((0, 1, 0))).to_matrix()
+    c = Vector(centre)
+    moved = [([turn @ (p - c) for p in ps], rl) for ps, rl in faces]
+    ys = [p.y for ps, _ in moved for p in ps]
+    mid_y = (min(ys) + max(ys)) / 2
+    length = max(ys) - min(ys)
+    radial = sorted((Vector((p.x, 0, p.z))).length for ps, _ in moved for p in ps
+                    if abs(p.y - mid_y) < 0.2 * length)
+    radius = radial[len(radial) // 3]
+    shift = Vector((0.0, mid_y, radius))
+    return [([p - shift for p in ps], rl) for ps, rl in moved]
+
+
 def exterior(low_path):
     """The low-poly airframe (game frame), its stores dropped: (bmesh, roles)."""
     before = set(bpy.data.objects)
@@ -504,7 +595,21 @@ def main():
     print("airframe", len(body), "faces; roles", {r: sum(1 for x in roles.values() if x == r) for r in sorted(set(roles.values()))})
     bm.free()
 
+    stores = {}
+    for name, sources, middle, tris, below_body in STORES:
+        stores[name] = store(name, sources, middle, tris, below_body)
+        lo = min(p.y for pts, _ in stores[name] for p in pts)
+        hi = max(p.y for pts, _ in stores[name] for p in pts)
+        print(name, sum(len(p) - 2 for p, _ in stores[name]), "triangles, length", round(hi - lo, 3))
+    # The MICA EM: the IR one with a radome nose.
+    ir = stores["rafale_mica_ir"]
+    nose = max(p.y for pts, _ in ir for p in pts)
+    length = nose - min(p.y for pts, _ in ir for p in pts)
+    stores["rafale_mica_em"] = [(pts, LIGHT if min(p.y for p in pts) > nose - RADOME_SHARE * length else rl)
+                                for pts, rl in ir]
     new_object("rafale_body", body)
+    for name, faces in stores.items():
+        new_object(name, faces)
     new_object("rafale_glass", parts[HIGH_GLASS])
     new_object("rafale_canopy_frame", parts[HIGH_FRAME])
     new_object("rafale_gear", gear)
@@ -513,7 +618,7 @@ def main():
     fr["lift"] = -ground
     fr["high_m"] = HIGH_M
     fr["nozzle_y"] = tail
-    keep = {"rafale_body", "rafale_glass", "rafale_canopy_frame", "rafale_gear", "rafale_frame"}
+    keep = {"rafale_body", "rafale_glass", "rafale_canopy_frame", "rafale_gear", "rafale_frame"} | set(stores)
     for o in list(bpy.data.objects):
         if o.name not in keep:
             bpy.data.objects.remove(o)

@@ -300,6 +300,17 @@ weapon-role-41 = Radarelhárító rakéta várakozó üzemmóddal: radarok és S
 employment-41 =
     Hatótáv: 9-32 km rávezetett radarra
     Különben a pont fölé emelkedik, 30 s-ig ejtőernyőn lóg, és rázuhan az alatta bekapcsoló radarra
+# MICA IR
+weapon-role-42 = Levegő-levegő, infravörös önirányítás, közepes hatótávolság
+employment-42 = Hatótávolság: 1-22 km, szemből nagyobb
+# MICA EM
+weapon-role-43 = Levegő-levegő, radaros önirányítás, közepes hatótávolság
+employment-43 = Hatótávolság: 1-36 km, szemből nagyobb
+# AASM Hammer
+weapon-role-44 = Siklóbomba: a kijelölt pontig siklik; hatótávja a kioldási magassággal és sebességgel nő
+employment-44 =
+    A konténer pontjára vagy a földi rávezetésre céloz, különben az elsődleges célra
+    Hatótáv: alacsonyan kb. 14 km, magasról akár 55 km; a légvédelem lelőheti
 loadout-wingmen = KÍSÉRŐK
     .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat
 

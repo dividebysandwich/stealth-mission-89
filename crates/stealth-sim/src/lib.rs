@@ -507,6 +507,7 @@ impl Sim {
         let phantom = opts.phantom;
         let strike_eagle = opts.strike_eagle;
         let lightning = opts.lightning;
+        let rafale = opts.rafale;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -568,6 +569,7 @@ impl Sim {
                 phantom,
                 strike_eagle,
                 lightning,
+                rafale,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],

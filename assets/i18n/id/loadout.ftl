@@ -300,6 +300,17 @@ weapon-role-41 = Rudal anti-radiasi dengan mode menunggu: radar dan situs SAM
 employment-41 =
     Jangkauan: 9-32 km ke radar yang terkunci
     Jika tidak, ia naik di atas titik, menggantung 30 s di parasutnya dan menukik ke radar yang menyala di bawah
+# MICA IR
+weapon-role-42 = Udara-ke-udara, pemandu inframerah, jarak menengah
+employment-42 = Jangkauan: 1-22 km, lebih jauh dari depan
+# MICA EM
+weapon-role-43 = Udara-ke-udara, pemandu radar, jarak menengah
+employment-43 = Jangkauan: 1-36 km, lebih jauh dari depan
+# AASM Hammer
+weapon-role-44 = Bom luncur: meluncur ke titik yang ditentukan; jangkauannya bertambah dengan ketinggian dan kecepatan pelepasan
+employment-44 =
+    Diarahkan ke titik pod atau kuncian darat, jika tidak ke sasaran utama
+    Jangkauan: sekitar 14 km rendah, hingga 55 km dari ketinggian; pertahanan udara bisa menembaknya jatuh
 loadout-wingmen = WINGMAN
     .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
 

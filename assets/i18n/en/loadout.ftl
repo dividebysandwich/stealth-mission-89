@@ -300,6 +300,17 @@ weapon-role-41 = Anti-radiation missile with a loiter mode: radars and SAM sites
 employment-41 =
     Range: 9-32 km at a locked radar
     Else it climbs over the point, hangs under its chute for 30 s and dives on a radar that comes on below
+# MICA IR
+weapon-role-42 = Air-to-air, infrared homing, medium range
+employment-42 = Range: 1-22 km, farther head-on
+# MICA EM
+weapon-role-43 = Air-to-air, radar homing, medium range
+employment-43 = Range: 1-36 km, farther head-on
+# AASM Hammer
+weapon-role-44 = Glide bomb with a rocket motor: glides to the designated point, its reach growing with release height and speed
+employment-44 =
+    Aimed at the pod's point or the ground lock, else the primary target
+    Range: some 14 km low, up to 55 km from high; air defences can shoot it down
 loadout-wingmen = WINGMEN
     .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
 

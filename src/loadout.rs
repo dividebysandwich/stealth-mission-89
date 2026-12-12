@@ -15,7 +15,7 @@ use stealth_i18n::{t, t_lines};
 
 /// The weapons (index = weapon type): name (the real one, in every language), the message of
 /// what it is for.
-pub const WEAPONS: [(&str, &str); 42] = [
+pub const WEAPONS: [(&str, &str); 45] = [
     ("AIM-9M Sidewinder", "weapon-role-0"),
     ("AIM-120A AMRAAM", "weapon-role-1"),
     ("AGM-88A HARM", "weapon-role-2"),
@@ -58,6 +58,9 @@ pub const WEAPONS: [(&str, &str); 42] = [
     ("AIM-7M Sparrow", "weapon-role-39"),
     ("AIM-174B", "weapon-role-40"),
     ("ALARM", "weapon-role-41"),
+    ("MICA IR", "weapon-role-42"),
+    ("MICA EM", "weapon-role-43"),
+    ("AASM Hammer", "weapon-role-44"),
 ];
 /// The F-117 uses its recon store as a bay-mounted SIGINT pod; other aircraft retain
 /// their optical camera equipment.
@@ -80,7 +83,7 @@ fn aircraft_employment(aircraft: AircraftKind, w: usize) -> &'static [&'static s
 /// The window's size, frame included.
 const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
 
-const EMPLOYMENT: [&str; 42] = [
+const EMPLOYMENT: [&str; 45] = [
     "employment-0",
     "employment-1",
     "employment-2",
@@ -123,6 +126,9 @@ const EMPLOYMENT: [&str; 42] = [
     "employment-39",
     "employment-40",
     "employment-41",
+    "employment-42",
+    "employment-43",
+    "employment-44",
 ];
 const GUIDED_CLUSTER: &str = "employment-guided-cluster";
 const MEDIUM_RETARDED: &str = "employment-medium-retarded";
@@ -139,18 +145,18 @@ fn employment(w: usize) -> &'static [&'static str] {
 }
 
 /// Weapon types kept out of the real F-117A's bays (the Retro F-117 carries them).
-pub(crate) const AIR_TO_AIR: [u8; 6] = [0, 1, STINGER, PHOENIX, SPARROW, AIM174];
+pub(crate) const AIR_TO_AIR: [u8; 8] = [0, 1, STINGER, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM];
 /// Rounds of each weapon a bay holds.
-const BAY_QTY: [u8; 42] = [
+const BAY_QTY: [u8; 45] = [
     4, 3, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 4, 6, 1, 2, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 2, 1, 1, 4, 2, 1, 2, 1, 1,
+    7, 2, 1, 1, 4, 2, 1, 2, 1, 1, 2, 2, 1,
 ];
 /// Rounds on a pylon (with a triple ejector rack for the 500 lb bombs, a four-rail launcher for
 /// the Hellfires, a twin launcher for the Stingers, a 7-tube pod of 70 mm rockets, a 4-tube pod
 /// of Zunis; the 1,000 and 2,000 lb bombs one to a pylon).
-const PYLON_QTY: [u8; 42] = [
+const PYLON_QTY: [u8; 45] = [
     1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 1, 2, 1, 1, 1, 1, 1, 4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 1, 1, 1, 4, 1, 1, 1, 1, 1,
+    7, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 3,
 ];
 /// The Hellfire's, the Stinger's, the machine gun pod's and the CBU-105's weapon types.
 pub const HELLFIRE: u8 = 20;
@@ -193,6 +199,13 @@ pub const AIM174: u8 = 40;
 /// The Tornado's ALARM (`stealth_sim::ALARM_WEAPON`): an anti-radiation missile with a loiter
 /// mode under a parachute (`stealth_sim::alarm`), one to a pylon.
 pub const ALARM: u8 = 41;
+/// The Rafale's MICA IR and MICA EM (`stealth_sim::MICA_IR_WEAPON`, `MICA_EM_WEAPON`), one to a
+/// pylon or rail.
+pub const MICA_IR: u8 = 42;
+pub const MICA_EM: u8 = 43;
+/// The Rafale's AASM Hammer (`stealth_sim::HAMMER_WEAPON`): three to a pylon on its triple
+/// rack, as the Rafale carries them.
+pub const HAMMER: u8 = 44;
 
 /// A rocket pod: hung as one pod, its rounds the rockets in it.
 #[cfg(test)]
@@ -1299,6 +1312,38 @@ static F35C_STATIONS: [Hardpoint; 8] = [
     pylon("hardpoint-a10-9-right-wing", "9", 3.07, 9.29, Some(1), &F35C_PYLON).carrying(&F35C_QTY),
     pylon("hardpoint-fa18e-10-right-outer-wing", "10", 4.25, 9.96, Some(0), &F35C_OUTER),
 ];
+/// The Rafale's wingtip rails take the MICAs (and the Sidewinder), its outer wing pylons the
+/// air-to-air missiles; the middle and inner wing pylons (wet) the tanks, the Hammers (three
+/// to an inner pylon on its rack), the Paveways and the Mk 82s; the fuselage stations the
+/// MICAs (and the AMRAAM) under the engines; the centreline a tank, a Hammer or the
+/// reconnaissance pod.
+const RAFALE_TIP: [u8; 3] = [0, MICA_IR, MICA_EM];
+const RAFALE_OUTER: [u8; 4] = [0, 1, MICA_IR, MICA_EM];
+const RAFALE_MID: [u8; 8] = [0, 1, MICA_IR, MICA_EM, 6, 9, 17, HAMMER];
+const RAFALE_INNER: [u8; 5] = [6, 9, MK83, 17, HAMMER];
+const RAFALE_BODY: [u8; 4] = [0, 1, MICA_IR, MICA_EM];
+const RAFALE_CENTRE: [u8; 5] = [6, 9, 16, 17, HAMMER];
+/// One Hammer on a middle wing pylon and on the centreline (no triple rack there), one Mk 82
+/// on a middle pylon (a rack of them reaches the inner pylon's).
+const RAFALE_ONE_HAMMER: [(u8, u8); 1] = [(HAMMER, 1)];
+const RAFALE_MID_QTY: [(u8, u8); 2] = [(HAMMER, 1), (9, 1)];
+/// The Rafale's stations 1 (left wingtip) to 11 (right wingtip).
+static RAFALE_STATIONS: [Hardpoint; 11] = [
+    pylon("hardpoint-station-1-left-wingtip", "1", -5.36, 11.70, Some(10), &RAFALE_TIP),
+    pylon("hardpoint-station-2-left-outer-wing", "2", -3.79, 11.95, Some(9), &RAFALE_OUTER),
+    pylon("hardpoint-station-3-left-wing", "3", -3.19, 10.00, Some(8), &RAFALE_MID)
+        .carrying(&RAFALE_MID_QTY),
+    pylon("hardpoint-station-4-left-inner-wing", "4", -2.27, 9.80, Some(7), &RAFALE_INNER),
+    pylon("hardpoint-a10-5-left-fuselage", "5", -0.65, 12.30, Some(6), &RAFALE_BODY),
+    pylon("hardpoint-a10-6-centreline", "6", 0.00, 9.20, None, &RAFALE_CENTRE)
+        .carrying(&RAFALE_ONE_HAMMER),
+    pylon("hardpoint-a10-7-right-fuselage", "7", 0.65, 12.30, Some(4), &RAFALE_BODY),
+    pylon("hardpoint-fa18e-8-right-inner-wing", "8", 2.27, 9.80, Some(3), &RAFALE_INNER),
+    pylon("hardpoint-a10-9-right-wing", "9", 3.19, 10.00, Some(2), &RAFALE_MID)
+        .carrying(&RAFALE_MID_QTY),
+    pylon("hardpoint-fa18e-10-right-outer-wing", "10", 3.79, 11.95, Some(1), &RAFALE_OUTER),
+    pylon("hardpoint-fa18e-11-right-wingtip", "11", 5.36, 11.70, Some(0), &RAFALE_TIP),
+];
 /// The F/A-18E's wing pylons take anything but the camera and the cargo, its outer ones the
 /// lighter stores and the air-to-air missiles; AMRAAMs on the nacelle stations, the camera pod,
 /// a tank or the cargo on the centreline; Sidewinders on the wingtips.
@@ -1915,6 +1960,75 @@ const FA18E_OUTLINE: &[(f32, f32)] = &[
 ];
 static FA18E_LAYOUT: Layout =
     Layout { outline: FA18E_OUTLINE, half_span: 6.80, length: 18.14, hardpoints: &FA18E_STATIONS };
+static RAFALE_LAYOUT: Layout = Layout {
+    outline: RAFALE_OUTLINE,
+    half_span: 5.40,
+    length: 15.32,
+    hardpoints: &RAFALE_STATIONS,
+};
+/// aircraft_200 seen from above: half span 5.18 m, length 15.32 m.
+const RAFALE_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.52, 2.36),
+    (0.74, 2.38),
+    (1.02, 2.20),
+    (1.06, 1.72),
+    (1.10, 1.66),
+    (1.14, 1.72),
+    (1.12, 2.16),
+    (0.64, 2.58),
+    (0.64, 2.82),
+    (1.22, 5.14),
+    (2.64, 6.38),
+    (2.64, 6.98),
+    (1.92, 6.74),
+    (1.64, 6.76),
+    (1.84, 7.80),
+    (5.18, 11.16),
+    (5.18, 12.70),
+    (3.84, 12.80),
+    (3.82, 12.94),
+    (3.74, 12.94),
+    (3.72, 12.82),
+    (3.52, 12.82),
+    (1.50, 12.98),
+    (1.48, 13.86),
+    (1.24, 13.88),
+    (1.14, 14.22),
+    (0.18, 14.22),
+    (0.08, 14.54),
+    (0.08, 15.32),
+    (0.00, 15.32),
+    (-0.08, 15.32),
+    (-0.08, 14.54),
+    (-0.18, 14.22),
+    (-1.14, 14.22),
+    (-1.24, 13.88),
+    (-1.48, 13.86),
+    (-1.50, 12.98),
+    (-3.52, 12.82),
+    (-3.72, 12.82),
+    (-3.74, 12.94),
+    (-3.82, 12.94),
+    (-3.84, 12.80),
+    (-5.18, 12.70),
+    (-5.18, 11.16),
+    (-1.84, 7.80),
+    (-1.64, 6.76),
+    (-1.92, 6.74),
+    (-2.64, 6.98),
+    (-2.64, 6.38),
+    (-1.22, 5.14),
+    (-0.64, 2.82),
+    (-0.64, 2.58),
+    (-1.12, 2.16),
+    (-1.14, 1.72),
+    (-1.10, 1.66),
+    (-1.06, 1.72),
+    (-1.02, 2.20),
+    (-0.74, 2.38),
+    (-0.52, 2.36),
+];
 /// aircraft_075 (tools/models/aircraft.py `f22`) seen from above, the bays shut: half span 6.76
 /// m, length 18.62 m.
 const F35C_OUTLINE: &[(f32, f32)] = &[
@@ -2328,6 +2442,7 @@ pub fn layout(aircraft: AircraftKind) -> &'static Layout {
         AircraftKind::AV8B => &AV8B_LAYOUT,
         AircraftKind::F22 => &F22_LAYOUT,
         AircraftKind::F35C => &F35C_LAYOUT,
+        AircraftKind::Rafale => &RAFALE_LAYOUT,
         AircraftKind::FA18E => &FA18E_LAYOUT,
         AircraftKind::EA18G => &EA18G_LAYOUT,
         AircraftKind::A6 => &A6_LAYOUT,
@@ -2369,18 +2484,20 @@ fn out_of_stock(m: &Mission, w: u8) -> bool {
 fn stand_ins(w: u8) -> &'static [u8] {
     match w {
         // Against ships: the anti-ship missiles, then what hits a point.
-        3 | 4 | SLAMER => &[4, 3, SLAMER, 5, JSOW, 6, HELLFIRE, MK84, MK83, 9],
+        3 | 4 | SLAMER => &[4, 3, SLAMER, 5, JSOW, HAMMER, 6, HELLFIRE, MK84, MK83, 9],
         // Against radars.
-        2 | SHRIKE | SIDEARM => &[2, SHRIKE, SIDEARM, 5, JSOW, 6, HELLFIRE, CBU105, 11, 7, 9],
+        2 | SHRIKE | SIDEARM => {
+            &[2, SHRIKE, SIDEARM, 5, JSOW, HAMMER, 6, HELLFIRE, CBU105, 11, 7, 9]
+        }
         // Against vehicles and small hard targets.
         5 | HELLFIRE | APKWS | CBU105 => {
-            &[5, HELLFIRE, 6, CBU105, APKWS, 11, 7, HYDRA, ZUNI, MK83, 9]
+            &[5, HELLFIRE, 6, HAMMER, CBU105, APKWS, 11, 7, HYDRA, ZUNI, MK83, 9]
         }
         // Against runways.
-        8 | JP233 => &[8, JP233, 6, MK84, MK83, 9],
+        8 | JP233 => &[8, JP233, 6, HAMMER, MK84, MK83, 9],
         // Bombs: the laser-guided one, then the heavier free-fall ones.
-        6 | 7 | 9..=15 | MK83 | MK84 | JSOW | HYDRA | ZUNI => {
-            &[6, JSOW, 5, MK84, MK83, 9, 10, 11, 7, CBU105]
+        6 | 7 | 9..=15 | MK83 | MK84 | JSOW | HAMMER | HYDRA | ZUNI => {
+            &[6, JSOW, HAMMER, 5, MK84, MK83, 9, 10, 11, 7, CBU105]
         }
         _ => &[],
     }
@@ -2492,6 +2609,32 @@ impl PlannedLoadout {
                 let main: Vec<u8> = briefed.filter(|w| F35C_BAY.contains(w)).take(2).collect();
                 for (k, i) in [2usize, 5].into_iter().enumerate() {
                     stores[i] = Some(main.get(k).or(main.first()).copied().unwrap_or(1));
+                }
+            }
+            // MICA IRs on the wingtips and MICA EMs on the fuselage stations whatever the
+            // briefing; the camera or a tank on the centreline; the briefed stores on the inner
+            // wing pylons first, then the middle ones; air-to-air missiles briefed: MICA EMs on
+            // the outer wing pylons.
+            AircraftKind::Rafale => {
+                stores[0] = Some(MICA_IR);
+                stores[10] = Some(MICA_IR);
+                stores[4] = Some(MICA_EM);
+                stores[6] = Some(MICA_EM);
+                let carried: Vec<u8> =
+                    lay.hardpoints.iter().flat_map(|h| h.loads).copied().collect();
+                let mut briefed: Vec<u8> = briefed.collect();
+                briefed.sort_by_key(|w| !matches!(w, 16 | 18));
+                let mut pairs = [(3usize, 7usize), (2, 8)].into_iter();
+                for w in briefed.into_iter().filter_map(|w| flown_for(m, w, &carried, false)) {
+                    if AIR_TO_AIR.contains(&w) {
+                        stores[1] = Some(MICA_EM);
+                        stores[9] = Some(MICA_EM);
+                    } else if matches!(w, 16 | 17) {
+                        stores[5].get_or_insert(w);
+                    } else if let Some((i, j)) = pairs.next() {
+                        stores[i] = Some(w);
+                        stores[j] = Some(w);
+                    }
                 }
             }
             AircraftKind::UH60 | AircraftKind::AC130 => {}
@@ -3504,8 +3647,9 @@ mod tests {
     #[test]
     fn missile_ranges_match_the_lock_ranges() {
         let sim = stealth_host::theater::sim_tables().expect("sim tables");
-        for w in [0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW, AIM174]
-            .map(|w| w as usize)
+        for w in
+            [0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM]
+                .map(|w| w as usize)
         {
             let lock = sim.missile(sim.weapons[w].spec as i32).lock_range as f64;
             // 7/8 of it against the ground, less a little for the height.

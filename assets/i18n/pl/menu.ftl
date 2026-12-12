@@ -333,6 +333,11 @@ aircraft-f35c =
         Pokładowy wielozadaniowy myśliwiec stealth
         Mach 1,6, 7,5 g, panoramiczny dotykowy kokpit
         Wewnętrzne komory uzbrojenia, pylony podskrzydłowe na ciężkie ładunki
+aircraft-rafale =
+    .facts =
+        Wielozadaniowy myśliwiec w układzie kaczki z deltą
+        Mach 1,8, 9 g, działko 30 mm, lot z omijaniem terenu
+        Kabina z ekranami dotykowymi; pociski MICA, bomby Hammer
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

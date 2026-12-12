@@ -300,6 +300,17 @@ weapon-role-41 = Protiradarski izstrelek z načinom čakanja: radarji in položa
 employment-41 =
     Doseg: 9-32 km na zaklenjen radar
     Sicer se dvigne nad točko, 30 s visi na padalu in se strmoglavi na radar, ki se vklopi spodaj
+# MICA IR
+weapon-role-42 = Zrak-zrak, infrardeče samonavajanje, srednji doseg
+employment-42 = Doseg: 1-22 km, dlje čelno
+# MICA EM
+weapon-role-43 = Zrak-zrak, radarsko samonavajanje, srednji doseg
+employment-43 = Doseg: 1-36 km, dlje čelno
+# AASM Hammer
+weapon-role-44 = Jadralna bomba: jadra do določene točke; doseg raste z višino in hitrostjo odmeta
+employment-44 =
+    Meri na točko vsebnika ali zemeljsko zaklepanje, sicer na glavni cilj
+    Doseg: okoli 14 km nizko, do 55 km z višine; zračna obramba jo lahko sestreli
 loadout-wingmen = KRILNI PILOTI
     .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
 

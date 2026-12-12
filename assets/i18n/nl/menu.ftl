@@ -333,6 +333,11 @@ aircraft-f35c =
         Stealth-multirole-jager voor vliegdekschepen
         Mach 1,6, 7,5 g, panoramische touchscreen-cockpit
         Interne wapenruimen, vleugelpylons voor zware lasten
+aircraft-rafale =
+    .facts =
+        Multirole-gevechtsvliegtuig met deltavleugel en canards
+        Mach 1,8, 9 g, 30 mm-kanon, terreinvolgend vliegen
+        Cockpit met aanraakschermen; MICA-raketten, Hammer-bommen
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

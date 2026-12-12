@@ -300,6 +300,17 @@ weapon-role-41 = Missile antiradar avec mode d'attente : radars et sites SAM
 employment-41 =
     Portée : 9-32 km contre un radar verrouillé
     Sinon il monte au-dessus du point, reste 30 s sous son parachute et plonge sur un radar qui s'allume en dessous
+# MICA IR
+weapon-role-42 = Air-air, guidage infrarouge, moyenne portée
+employment-42 = Portée : 1-22 km, plus de face
+# MICA EM
+weapon-role-43 = Air-air, guidage radar, moyenne portée
+employment-43 = Portée : 1-36 km, plus de face
+# AASM Hammer
+weapon-role-44 = Bombe planante propulsée : plane jusqu'au point désigné, sa portée croît avec l'altitude et la vitesse de largage
+employment-44 =
+    Visée sur le point de la nacelle ou l'accrochage sol, sinon l'objectif principal
+    Portée : environ 14 km à basse altitude, jusqu'à 55 km de haut ; la défense aérienne peut l'abattre
 loadout-wingmen = AILIERS
     .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
 

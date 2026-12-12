@@ -333,6 +333,11 @@ aircraft-f35c =
         Hangarskibsbaseret stealth-multirolle-jager
         Mach 1,6, 7,5 g, panoramisk berøringsskærm-cockpit
         Indvendige våbenrum, vingepyloner til tunge laster
+aircraft-rafale =
+    .facts =
+        Multirolle-kampfly med deltavinge og canards
+        Mach 1,8, 9 g, 30 mm-kanon, terrænfølgning
+        Cockpit med berøringsskærme; MICA-missiler, Hammer-bomber
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

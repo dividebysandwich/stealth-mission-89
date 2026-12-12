@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 104;
+pub const PROTOCOL: u16 = 105;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -688,6 +688,7 @@ mod tests {
             phantom: false,
             strike_eagle: false,
             lightning: false,
+            rafale: false,
             sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
@@ -870,6 +871,10 @@ mod tests {
         assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l.clone()]);
         let l = RemotePilot { external_stores: false, stores: vec![], ..l };
         let w = WorldFast { pilots: vec![l.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l.clone()]);
+        // The Rafale's, with its stores outside.
+        let r = RemotePilot { lightning: false, rafale: true, external_stores: true, ..l };
+        let w = WorldFast { pilots: vec![r.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![r]);
     }
 }

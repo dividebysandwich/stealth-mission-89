@@ -614,6 +614,43 @@ def contributed_missile(blend, names, length, y0, y1, axis_z, paints):
     return [mklib.painted(faces[n], paints, metres) for n in names]
 
 
+# The Rafale's stores (contributed: ALI1388's high-poly Rafale, tools/models/rafale_source.py puts
+# them in assets-src/blend/rafale.blend in metres, nose +y, their lugs (the body's top halfway
+# along) at the origin): paints of its roles.
+RAFALE_STORE_PAINTS = {232: GREY, 226: WHITE, 235: DARK, 239: DARK}
+MICA_RADIUS, HAMMER_RADIUS, RAFALE_TANK_RADIUS = 0.08, 0.1365, 0.29
+
+
+def rafale_store(name):
+    faces = mklib.contributed(os.path.join(BLEND, "rafale.blend"), [name])[name]
+    return mklib.painted(faces, RAFALE_STORE_PAINTS)
+
+
+def tail_of(g):
+    return min(p.y for pts, _ in g.faces for p in pts)
+
+
+def mica(em):
+    """MICA IR or MICA EM (contributed): the long strakes along the body, the tail fins in an X;
+    the EM one's radome nose painted light. Its motor's flame behind the nozzle."""
+    g = rafale_store("rafale_mica_em" if em else "rafale_mica_ir")
+    flame = motor_flame(tail_of(g), MICA_RADIUS, 1.6).transformed(lambda p: p - Vector((0, 0, MICA_RADIUS)))
+    return Store(g, flame)
+
+
+def hammer():
+    """AASM Hammer (contributed): a 250 kg bomb with the guidance kit's strakes on its nose and
+    the range extension kit's wings and rocket motor on its tail; its motor's flame."""
+    g = rafale_store("rafale_hammer")
+    flame = motor_flame(tail_of(g), HAMMER_RADIUS * 0.6, 1.2).transformed(lambda p: p - Vector((0, 0, HAMMER_RADIUS)))
+    return Store(g, flame)
+
+
+def rafale_tank():
+    """The Rafale's 2,000 l supersonic drop tank (contributed)."""
+    return Store(rafale_store("rafale_tank"))
+
+
 def tomahawk():
     """BGM-109 Tomahawk (contributed): the long body with its chin intake and cruciform tail,
     the straight wings out once its booster has dropped (state slot 15 = 1), the solid booster
@@ -928,14 +965,21 @@ WEAPON_MODELS = {
     40: (98, aim174),
     # The Tornado's ALARM (the old unused 42).
     41: (42, alarm),
+    # The Rafale's MICA IR, MICA EM and AASM Hammer (the first stores numbered after the hundred,
+    # in aircraft.blend: tools/models/model_files.py).
+    42: (201, lambda: mica(em=False)), 43: (202, lambda: mica(em=True)), 44: (203, hammer),
 }
+# Stores a jet hangs in a model of its own (jet model -> weapon type -> (model index, builder)):
+# the Rafale's tanks.
+JET_STORE_MODELS = {200: {17: (204, lambda: rafale_tank())}}
 # The rocket pods: hung as one pod whatever their rounds (the rockets inside it).
 ROCKET_PODS = (31, 32, 36)
 # Body radius (m) of each store, and its length: for the racks' spacing and the checks.
 RADIUS = {0: 0.0635, 1: 0.089, 2: 0.127, 3: 0.14, 4: 0.1715, 5: 0.1525, 6: 0.1365, 7: 0.1675, 8: 0.1115, 9: 0.1365,
           10: 0.1365, 11: 0.1675, 12: 0.24, 13: 0.20, 14: 0.20, 15: 0.20, 16: 0.20, 17: 0.33, 18: 0.24,
           20: 0.089, 23: 0.20, 25: 0.1715, 26: 0.19, 27: 0.15, 29: 0.34, 30: 0.28, 31: 0.13, 32: 0.13,
-          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715, 41: ALARM_RADIUS}
+          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715, 41: ALARM_RADIUS,
+          42: 0.08, 43: 0.08, 44: 0.1365}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1036,13 +1080,16 @@ def rack_for(kind, weapon, rounds):
         return {3: "cft3", 2: "cft2"}.get(rounds)
     if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
-    if weapon in (0, 1, 37):
+    if weapon in (0, 1, 37, 42, 43):
         return "rail"
     if weapon == 5:
         return "lau117"
     # The Shrike on the HARM's launcher.
     if weapon in (2, 35):
         return "lau118"
+    # The Rafale's Hammers on their rack, however many (their wings stand above their lugs).
+    if weapon == 44:
+        return "ter"
     if rounds >= 2:
         return "ter"
     return None
@@ -1066,7 +1113,7 @@ LOADOUT_RS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 NAMED = {"HELLFIRE": 20, "STINGER": 21, "GUN_POD": 22, "CBU105": 23, "MK54": 24, "SLAMER": 25, "JSOW": 26,
          "MALD": 27, "PARA": 28, "ALQ99": 29, "JP233": 30, "HYDRA": 31, "APKWS": 32,
          "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40,
-         "ALARM": 41}
+         "ALARM": 41, "MICA_IR": 42, "MICA_EM": 43, "HAMMER": 44}
 
 
 def _loadout_text():

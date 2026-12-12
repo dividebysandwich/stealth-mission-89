@@ -131,6 +131,9 @@
         // Northern Fleet's Su-33 and the Su-30SM, JustMob's models.
         (id: "su33", name: "Su-33", nato: "Flanker-D", mach: 2.17, radius_km: 1200, agility: 5, radar: "n019", model: 39, from: 1998),
         (id: "su30", name: "Su-30SM", nato: "Flanker-H", mach: 2.0, radius_km: 1500, agility: 5, radar: "zaslon", model: 40, from: 2012),
+        // The Rafale, a player's aircraft, flown by the AI on strikes and patrols too (appended):
+        // the first model numbered after the hundred (aircraft_blue.glb).
+        (id: "rafale", name: "Rafale", nato: "Rafale", mach: 1.8, radius_km: 1850, agility: 5, radar: "friendly", model: 200, from: 2006),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,
@@ -252,6 +255,16 @@
         // as the HARM does, or climbs high over the point it was fired at, hangs there under its
         // parachute and falls on a radar that comes on below (alarm.rs).
         (id: "alarm", name: "ALARM", family: Ground, range_km: 93, mach: 2.3, g: 10, seeker: AntiRadiation, model: 1, from: 1990),
+        // The Rafale's MICA (appended): the MICA IR with its imaging infrared seeker (a heat
+        // seeker as the Sidewinder's, flares draw it off) and the MICA EM with its active radar
+        // seeker (fire and forget as the AMRAAM); one airframe, thrust vectoring, a short hard
+        // burn: more pull than either; the EM one reaches nearly as far as the AMRAAM.
+        (id: "mica_ir", name: "MICA IR", family: Air, range_km: 40, mach: 3.0, g: 50, seeker: PlayerAam, model: 1, from: 2001),
+        (id: "mica_em", name: "MICA EM", family: Air, range_km: 71, mach: 3.5, g: 50, seeker: PlayerAam, model: 1, from: 2001),
+        // The Rafale's AASM Hammer (appended): a 250 kg bomb with a guidance kit and a rocket
+        // motor in its tail, flown as the JSOW glides to the point it was aimed at
+        // (standoff.rs), its motor taking it farther from low down.
+        (id: "hammer", name: "AASM Hammer", family: Ground, range_km: 57, mach: 0.9, g: 5, seeker: Optical, model: 12, from: 2008),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well
@@ -374,6 +387,14 @@
         // radars.
         (id: "alarm", short: "ALARM", long: "ALARM", missile: "alarm", picture: 7, bay: 1,
             effect: {"radar": 8, "launcher": 2, "small_ship": 2, "large_ship": 2}),
+        // The Rafale's MICA IR and MICA EM (the Sidewinder's and the AMRAAM's pictures).
+        (id: "mica_ir", short: "MICA IR", long: "MICA IR", missile: "mica_ir", picture: 0, bay: 2),
+        (id: "mica_em", short: "MICA EM", long: "MICA EM", missile: "mica_em", picture: 3, bay: 2),
+        // The Rafale's AASM Hammer (the JSOW's picture): a 250 kg bomb, as precise as a
+        // Paveway wherever it is aimed.
+        (id: "hammer", short: "AASM", long: "Hammer", missile: "hammer", picture: 1, bay: 1,
+            effect: {"shelter": 3, "runway": 3, "aircraft": 5, "building": 6, "bridge": 5, "bunker": 3, "depot": 6,
+                     "launcher": 6, "radar": 6, "rig": 4, "industry": 5, "pen": 1, "small_ship": 4, "large_ship": 3, "armour": 5}),
     ],
     // What the player carries besides the stores: the dispensers' flares, chaff and towed
     // decoys, and the cannon's rounds (an F-16's ALE-40 and M61).

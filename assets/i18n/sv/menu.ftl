@@ -333,6 +333,11 @@ aircraft-f35c =
         Hangarfartygsbaserat smygande mångsidigt jaktflygplan
         Mach 1,6, 7,5 g, panoramisk pekskärmscockpit
         Interna vapenrum, vingpyloner för tunga laster
+aircraft-rafale =
+    .facts =
+        Flerrollsjaktplan med deltavinge och nosvingar
+        Mach 1,8, 9 g, 30 mm automatkanon, terrängföljning
+        Cockpit med pekskärmar; MICA-robotar, Hammer-bomber
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida

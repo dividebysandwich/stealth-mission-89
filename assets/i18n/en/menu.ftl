@@ -333,6 +333,11 @@ aircraft-f35c =
         Carrier-based stealth multirole fighter
         Mach 1.6, 7.5 g, the panoramic touchscreen cockpit
         Internal weapons bays, wing pylons for heavy loads
+aircraft-rafale =
+    .facts =
+        Omnirole canard delta fighter
+        Mach 1.8, 9 g, 30 mm cannon, terrain following
+        Touchscreen cockpit; MICA missiles, Hammer bombs
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

@@ -300,6 +300,17 @@ weapon-role-41 = Pretradara raķete ar gaidīšanas režīmu: radari un SAM poz�
 employment-41 =
     Darbības tālums: 9-32 km uz noķertu radaru
     Citādi tā paceļas virs punkta, 30 s karājas izpletnī un niršo uz radaru, kas ieslēdzas zemāk
+# MICA IR
+weapon-role-42 = Gaiss-gaiss, infrasarkanā vadība, vidējs rādiuss
+employment-42 = Rādiuss: 1-22 km, tālāk pret pretinieku
+# MICA EM
+weapon-role-43 = Gaiss-gaiss, radara vadība, vidējs rādiuss
+employment-43 = Rādiuss: 1-36 km, tālāk pret pretinieku
+# AASM Hammer
+weapon-role-44 = Planējošā bumba: planē uz norādīto punktu; tāluma pieaug ar nomešanas augstumu un ātrumu
+employment-44 =
+    Tēmēta uz konteinera punktu vai zemes fiksāciju, citādi uz galveno mērķi
+    Tālums: ap 14 km zemu, līdz 55 km no liela augstuma; pretgaisa aizsardzība var to notriekt
 loadout-wingmen = PĀRINIEKI
     .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
 

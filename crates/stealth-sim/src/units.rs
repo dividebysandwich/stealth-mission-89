@@ -340,7 +340,7 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 64);
+        assert_eq!(t.aircraft.len(), 65);
         // The Su-27 family's Su-33 and Su-30SM, appended, and the Su-35 on its own model.
         assert_eq!(t.aircraft[crate::ai_missions::SU33 as usize].name, "Su-33");
         assert_eq!(t.aircraft[crate::ai_missions::SU30 as usize].name, "Su-30SM");
@@ -364,10 +364,31 @@ mod tests {
         assert_eq!(t.aircraft[crate::ai_missions::F4E as usize].model, 8);
         assert_eq!(t.aircraft[crate::ai_missions::F15E as usize].model, 34);
         assert_eq!(t.aircraft[crate::ai_missions::F35C as usize].model, 37);
+        // The Rafale, appended: the first model numbered after the hundred.
+        let rafale = &t.aircraft[crate::ai_missions::RAFALE as usize];
+        assert_eq!((rafale.name.as_str(), rafale.model), ("Rafale", 200));
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 75);
+        assert_eq!(t.missiles.len(), 78);
+        // The Rafale's MICA IR and MICA EM, and its Hammer, appended: their weapons fire them;
+        // the MICAs the player's air-to-air seeker, the IR one a heat seeker; the EM one
+        // reaching about as far as the AMRAAM, both turning as hard (harder in the realistic
+        // flight, `crate::guidance`).
+        use crate::types::{HAMMER_SPEC, HAMMER_WEAPON, MICA_EM_SPEC, MICA_EM_WEAPON};
+        use crate::types::{MICA_IR_SPEC, MICA_IR_WEAPON};
+        for (w, spec) in [
+            (MICA_IR_WEAPON, MICA_IR_SPEC),
+            (MICA_EM_WEAPON, MICA_EM_SPEC),
+            (HAMMER_WEAPON, HAMMER_SPEC),
+        ] {
+            assert_eq!(t.weapons[w as usize].spec as i32, spec);
+        }
+        let (mica_ir, mica_em) =
+            (&t.missiles[MICA_IR_SPEC as usize], &t.missiles[MICA_EM_SPEC as usize]);
+        assert_eq!((mica_ir.class, mica_em.class), (7, 7));
+        assert!(crate::types::ir_aam(MICA_IR_SPEC) && !crate::types::ir_aam(MICA_EM_SPEC));
+        assert!(mica_em.lock_range > mica_ir.lock_range && mica_ir.turn >= t.missiles[22].turn);
         // The ALARM, appended: its weapon fires it, an anti-radiation missile as the HARM is.
         let alarm = &t.missiles[crate::types::ALARM_SPEC as usize];
         assert_eq!(
@@ -386,7 +407,7 @@ mod tests {
         // The friendly I-Hawk batteries' missile, appended.
         assert_eq!(t.missiles[crate::aaa::HAWK as usize].name, "MIM-23 Hawk");
         assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
-        assert_eq!((t.weapons.len(), t.compat.len()), (42, 42));
+        assert_eq!((t.weapons.len(), t.compat.len()), (45, 45));
         // The F/A-18E's AIM-174B: the player's air-to-air seeker, reaching beyond the Phoenix.
         use crate::types::{AIM174_SPEC, AIM174_WEAPON};
         assert_eq!(t.weapons[AIM174_WEAPON as usize].spec as i32, AIM174_SPEC);

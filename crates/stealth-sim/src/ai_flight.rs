@@ -499,7 +499,7 @@ impl AiFlight {
 /// An IR missile (no launch warning to the target) of missile table entry `spec`.
 pub(crate) fn ir_seeker(sim: &Sim, spec: i32) -> bool {
     match sim.missile(spec).class {
-        7 => matches!(spec, 23 | 32 | STINGER_SPEC),
+        7 => matches!(spec, 23 | 32 | STINGER_SPEC | MICA_IR_SPEC),
         c => c <= 0,
     }
 }

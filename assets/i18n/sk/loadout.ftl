@@ -300,6 +300,17 @@ weapon-role-41 = Protiradarová raketa s režimom čakania: radary a pozície SA
 employment-41 =
     Dosah: 9-32 km na zameraný radar
     Inak vystúpi nad bod, 30 s visí na padáku a strmhlav zaútočí na radar, ktorý sa pod ňou zapne
+# MICA IR
+weapon-role-42 = Vzduch-vzduch, infračervené navádzanie, stredný dosah
+employment-42 = Dosah: 1-22 km, vo vzájomnom čelnom kurze väčší
+# MICA EM
+weapon-role-43 = Vzduch-vzduch, radarové navádzanie, stredný dosah
+employment-43 = Dosah: 1-36 km, vo vzájomnom čelnom kurze väčší
+# AASM Hammer
+weapon-role-44 = Kĺzavá bomba: kĺže k určenému bodu; dolet rastie s výškou a rýchlosťou zhodenia
+employment-44 =
+    Mieri na bod kontajnera alebo pozemné zameranie, inak na hlavný cieľ
+    Dolet: asi 14 km nízko, až 55 km z výšky; protivzdušná obrana ju môže zostreliť
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
 

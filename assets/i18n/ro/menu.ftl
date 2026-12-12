@@ -333,6 +333,11 @@ aircraft-f35c =
         Avion de vânătoare multirol stealth îmbarcat
         Mach 1,6, 7,5 g, cockpit panoramic cu ecran tactil
         Compartimente interne de armament, piloni sub aripi pentru încărcături grele
+aircraft-rafale =
+    .facts =
+        Avion de luptă multirol cu aripă delta și canarduri
+        Mach 1,8, 9 g, tun de 30 mm, urmărirea terenului
+        Cabină cu ecrane tactile; rachete MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături

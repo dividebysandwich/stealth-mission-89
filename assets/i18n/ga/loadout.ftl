@@ -300,6 +300,17 @@ weapon-role-41 = Diúracán frith-radair le mód fanachta: radair agus láithre�
 employment-41 =
     Raon: 9-32 km ar radar faoi ghlas
     Seachas sin dreapann sé os cionn an phointe, crochann sé 30 s faoina pharaisiút agus tumann sé ar radar a lasann thíos
+# MICA IR
+weapon-role-42 = Aer-go-haer, baile infridhearg, raon meánach
+employment-42 = Raon: 1-22 km, níos faide ar aghaidh
+# MICA EM
+weapon-role-43 = Aer-go-haer, baile radair, raon meánach
+employment-43 = Raon: 1-36 km, níos faide ar aghaidh
+# AASM Hammer
+weapon-role-44 = Buama faoileála: faoileálann go dtí an pointe ainmnithe; méadaíonn a raon le hairde agus luas scaoilte
+employment-44 =
+    Dírithe ar phointe an phoid nó ar an nglas talún, nó ar an bpríomhsprioc
+    Raon: thart ar 14 km íseal, suas le 55 km ó airde; is féidir leis an aerchosaint é a scaoileadh anuas
 loadout-wingmen = SCIATHÁNAITHE
     .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh
 

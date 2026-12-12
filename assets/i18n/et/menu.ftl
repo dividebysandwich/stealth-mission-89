@@ -333,6 +333,11 @@ aircraft-f35c =
         Lennukikandjal baseeruv varjatud mitmeotstarbeline hävitaja
         Mach 1,6, 7,5 g, panoraamne puutetundlik kokpit
         Sisemised relvaruumid, tiivapüloonid raskete koormate jaoks
+aircraft-rafale =
+    .facts =
+        Mitmeotstarbeline hävitaja, deltatiib ja eessabad
+        Mach 1,8, 9 g, 30 mm kahur, maastojälgimine
+        Puuteekraanidega kokpit; MICA raketid, Hammer pommid
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

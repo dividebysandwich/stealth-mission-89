@@ -333,6 +333,11 @@ aircraft-f35c =
         Bāzeskuģa neredzamais daudzfunkcionālais iznīcinātājs
         Mahs 1,6, 7,5 g, panorāmas skārienjutīga kabīne
         Iekšējie ieroču nodalījumi, spārnu piloni smagām kravām
+aircraft-rafale =
+    .facts =
+        Daudzfunkciju iznīcinātājs ar delta spārnu un priekšspārniem
+        Mach 1,8, 9 g, 30 mm lielgabals, reljefa sekošana
+        Kabīne ar skārienekrāniem; MICA raķetes, Hammer bumbas
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus

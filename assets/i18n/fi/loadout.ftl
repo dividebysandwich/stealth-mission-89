@@ -300,6 +300,17 @@ weapon-role-41 = Tutkantorjuntaohjus odotustilalla: tutkat ja SAM-asemat
 employment-41 =
     Kantama: 9-32 km lukittuun tutkaan
     Muuten se nousee pisteen yläpuolelle, roikkuu 30 s laskuvarjossaan ja syöksyy alla käynnistyvään tutkaan
+# MICA IR
+weapon-role-42 = Ilma-ilma, infrapunahakeutuva, keskipitkä kantama
+employment-42 = Kantama: 1-22 km, kauempana vastakkain
+# MICA EM
+weapon-role-43 = Ilma-ilma, tutkahakeutuva, keskipitkä kantama
+employment-43 = Kantama: 1-36 km, kauempana vastakkain
+# AASM Hammer
+weapon-role-44 = Liitopommi: liitää osoitettuun pisteeseen; kantama kasvaa pudotuskorkeuden ja nopeuden mukaan
+employment-44 =
+    Suunnataan podin pisteeseen tai maalukitukseen, muuten päämaaliin
+    Kantama: noin 14 km matalalta, jopa 55 km korkealta; ilmatorjunta voi ampua sen alas
 loadout-wingmen = SIIPIMIEHET
     .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
 

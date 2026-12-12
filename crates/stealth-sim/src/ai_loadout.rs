@@ -94,12 +94,12 @@ impl AiLoadout {
     /// Su-34 AA-10s and AA-11s); the F-117A nothing.
     pub fn self_defence(spec: i32, blue: bool) -> Self {
         use crate::ai_missions::{
-            A6, A10, AV8B, EA18G, F4E, F14, F15E, F16, F22, F35C, F111, FA18E, TORNADO,
+            A6, A10, AV8B, EA18G, F4E, F14, F15E, F16, F22, F35C, F111, FA18E, RAFALE, TORNADO,
         };
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match spec {
-            F16 | F22 | F35C | FA18E | EA18G | F14 | F15E => {
+            F16 | F22 | F35C | FA18E | EA18G | F14 | F15E | RAFALE => {
                 stores[0] = store(AIM120, 2, Seeker::Radar);
                 stores[1] = store(AIM9, 2, Seeker::Ir);
             }

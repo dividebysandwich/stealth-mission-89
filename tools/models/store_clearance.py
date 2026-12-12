@@ -37,7 +37,7 @@ GROUND = {23: lambda y: aircraft.F16_GROUND, 32: lambda y: aircraft.A10_GROUND, 
           81: lambda y: aircraft.FA18E_GROUND, 27: lambda y: aircraft.A6_GROUND,
           5: lambda y: aircraft.F14_GROUND, 29: lambda y: aircraft.F111_GROUND,
           8: lambda y: aircraft.F4_GROUND, 34: lambda y: aircraft.F15_GROUND,
-          37: lambda y: -aircraft.F35_LIFT}
+          37: lambda y: -aircraft.F35_LIFT, 200: lambda y: -aircraft.RAFALE_LIFT}
 # Full aft sweep of the swing-wing jets' outer wings (degrees from fully forward): the
 # Tornado's, the F-14's (68 degrees, 48.9 in the model: its stores hang from the gloves
 # and the body, which the wings sweep past).
@@ -118,7 +118,7 @@ def load_tris(table, jet, frames, st, w):
         tris += store_tris(load["rack"], m)
     for x, y, z, roll in load["rounds"]:
         m = f @ Matrix.Translation(Vector((x, y, z))) @ Matrix.Rotation(math.radians(roll), 4, "Y")
-        tris += store_tris(table["models"][str(w)], m)
+        tris += store_tris(s.get("models", {}).get(str(w), table["models"][str(w)]), m)
     return tris
 
 
@@ -133,7 +133,7 @@ def rounds_only(table, jet, frames, st, w, inset=0.0, only=None):
             continue
         m = (f @ Matrix.Translation(Vector((x, y, z))) @ Matrix.Rotation(math.radians(roll), 4, "Y")
              @ Matrix.Translation(Vector((0, 0, -inset * K))))
-        out += store_tris(table["models"][str(w)], m)
+        out += store_tris(s.get("models", {}).get(str(w), table["models"][str(w)]), m)
     return out
 
 

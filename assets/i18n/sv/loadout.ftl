@@ -300,6 +300,17 @@ weapon-role-41 = Antiradarrobot med vänteläge: radarer och SAM-ställningar
 employment-41 =
     Räckvidd: 9-32 km mot en låst radar
     Annars stiger den över punkten, hänger 30 s i sin fallskärm och dyker mot en radar som slås på nedanför
+# MICA IR
+weapon-role-42 = Luft-luft, infraröd målsökning, medellång räckvidd
+employment-42 = Räckvidd: 1-22 km, längre rakt framifrån
+# MICA EM
+weapon-role-43 = Luft-luft, radarmålsökning, medellång räckvidd
+employment-43 = Räckvidd: 1-36 km, längre rakt framifrån
+# AASM Hammer
+weapon-role-44 = Glidbomb: glider till den utpekade punkten; räckvidden växer med fällhöjd och fart
+employment-44 =
+    Riktas mot kapselns punkt eller marklåsningen, annars primärmålet
+    Räckvidd: cirka 14 km lågt, upp till 55 km från hög höjd; luftvärnet kan skjuta ned den
 loadout-wingmen = ROTEKAMRATER
     .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
 

@@ -300,6 +300,17 @@ weapon-role-41 = Radarivastane rakett ootusrežiimiga: radarid ja SAM-kohad
 employment-41 =
     Ulatus: 9-32 km lukustatud radari vastu
     Muidu tõuseb punkti kohale, ripub 30 s langevarju all ja sööstab radarile, mis all sisse lülitub
+# MICA IR
+weapon-role-42 = Õhk-õhk, infrapunajuhtimisega, keskmine laskekaugus
+employment-42 = Kaugus: 1-22 km, kaugemale otse vastu
+# MICA EM
+weapon-role-43 = Õhk-õhk, radarjuhtimisega, keskmine laskekaugus
+employment-43 = Kaugus: 1-36 km, kaugemale otse vastu
+# AASM Hammer
+weapon-role-44 = Liugpomm: liugleb määratud punkti; ulatus kasvab heitekõrguse ja kiirusega
+employment-44 =
+    Sihitakse kaabi punktile või maalukustusele, muidu põhisihtmärgile
+    Ulatus: umbes 14 km madalalt, kuni 55 km kõrgelt; õhutõrje võib selle alla tulistada
 loadout-wingmen = TIIVAMEHED
     .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
 

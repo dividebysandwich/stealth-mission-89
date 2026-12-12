@@ -91,6 +91,11 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // ALARM: a long-burning motor, as far as the HARM (its loiter mode flies on its own,
         // `crate::alarm`).
         ALARM_SPEC => rocket(8.0, 3.0, 20.0),
+        // MICA: one airframe with thrust vectoring and a short, hard burn: it pulls harder than
+        // the Sidewinder and the AMRAAM; the IR one slows as fast as a Sidewinder once burnt
+        // out, the EM one's longer burn reaches near the AMRAAM's.
+        MICA_IR_SPEC => Profile { drag: AIM9_DRAG, ..rocket(5.0, 3.0, 50.0) },
+        MICA_EM_SPEC => rocket(7.0, 3.0, 45.0),
         25 => cruise(1e9, 10.0),      // Penguin: a sustainer the whole way
         26 => cruise(3.0, 10.0),      // Harpoon: booster, then its turbojet
         27 => rocket(4.0, 1.0, 15.0), // Maverick

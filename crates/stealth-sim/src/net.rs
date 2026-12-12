@@ -99,6 +99,9 @@ pub struct RemotePilot {
     /// The F-35C Lightning II (with `external_stores` when its wing pylons are loaded).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lightning: bool,
+    /// The Rafale (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -194,7 +197,8 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.aardvark as u8) << 1
                 | (p.phantom as u8) << 2
                 | (p.strike_eagle as u8) << 3
-                | (p.lightning as u8) << 4,
+                | (p.lightning as u8) << 4
+                | (p.rafale as u8) << 5,
             p.sweep,
         )
     }
@@ -277,6 +281,7 @@ impl From<RemoteWire> for RemotePilot {
             phantom: kinds2 & 4 != 0,
             strike_eagle: kinds2 & 8 != 0,
             lightning: kinds2 & 16 != 0,
+            rafale: kinds2 & 32 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -521,6 +526,7 @@ impl Sim {
                     phantom: p.phantom,
                     strike_eagle: p.strike_eagle,
                     lightning: p.lightning,
+                    rafale: p.rafale,
                     sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,

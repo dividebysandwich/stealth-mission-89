@@ -333,6 +333,11 @@ aircraft-f35c =
         Ġellied multirole stealth tal-ġarrieri tal-ajruplani
         Mach 1.6, 7.5 g, cockpit panoramiku bl-iskrin tal-mess
         Kompartimenti interni tal-armi, pylons tal-ġwienaħ għal tagħbijiet tqal
+aircraft-rafale =
+    .facts =
+        Ġlied multirwol b'ġewnaħ delta u canards
+        Mach 1.8, 9 g, kanun ta' 30 mm, segwitu tat-terren
+        Kabina bi skrins tal-mess; missili MICA, bombi Hammer
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin

@@ -112,14 +112,16 @@ impl Sim {
         if count <= 0 || !matches!(cls, 4..=6) || spec == MALD_SPEC {
             return None;
         }
-        // The JSOW glides to its aim point from its glide reach down to its shortest release.
-        if spec == JSOW_SPEC {
+        // The JSOW (and the Hammer) glides to its aim point from its glide reach down to its
+        // shortest release.
+        if matches!(spec, JSOW_SPEC | HAMMER_SPEC) {
             let (range, reach) = self.jsow_reach()?;
             let reach = (reach / 32.0) as i32;
+            let min = crate::standoff::min_range(spec == HAMMER_SPEC);
             return Some(LaunchZone {
                 range: (range / 32.0) as i32,
                 lock_max: reach,
-                zone: Some(((crate::standoff::MIN_RANGE / 32.0) as i32, reach)),
+                zone: Some(((min / 32.0) as i32, reach)),
                 no_escape: None,
                 at_lock: true,
             });

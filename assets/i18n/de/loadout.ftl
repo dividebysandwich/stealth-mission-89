@@ -300,6 +300,17 @@ weapon-role-41 = Radarbekämpfungsrakete mit Lauermodus: Radare und SAM-Stellung
 employment-41 =
     Reichweite: 9-32 km gegen ein aufgeschaltetes Radar
     Sonst steigt sie über den Punkt, hängt 30 s am Fallschirm und stürzt sich auf ein Radar, das darunter einschaltet
+# MICA IR
+weapon-role-42 = Luft-Luft, Infrarotsuchkopf, mittlere Reichweite
+employment-42 = Reichweite: 1-22 km, frontal weiter
+# MICA EM
+weapon-role-43 = Luft-Luft, Radarsuchkopf, mittlere Reichweite
+employment-43 = Reichweite: 1-36 km, frontal weiter
+# AASM Hammer
+weapon-role-44 = Gleitbombe mit Raketenmotor: gleitet zum bezeichneten Punkt, Reichweite wächst mit Abwurfhöhe und Geschwindigkeit
+employment-44 =
+    Ziel: Punkt des Pods oder Bodenaufschaltung, sonst das Primärziel
+    Reichweite: etwa 14 km tief, bis 55 km aus großer Höhe; die Luftabwehr kann sie abschießen
 loadout-wingmen = ROTTENFLIEGER
     .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
 

@@ -333,6 +333,11 @@ aircraft-f35c =
         Palubni nevidljivi višenamjenski lovac
         Mach 1,6, 7,5 g, panoramski kokpit sa zaslonom na dodir
         Unutarnji odjeljci za oružje, podkrilni piloni za teške terete
+aircraft-rafale =
+    .facts =
+        Višenamjenski lovac s delta krilom i kanardima
+        Mach 1,8, 9 g, top 30 mm, praćenje terena
+        Kabina sa zaslonima osjetljivima na dodir; projektili MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga

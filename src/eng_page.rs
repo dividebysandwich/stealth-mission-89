@@ -230,6 +230,7 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         }
         AircraftKind::F117 | AircraftKind::F117Retro => sweep_arcs(c, w, top, e),
         AircraftKind::F16 | AircraftKind::F35C => round_dials(c, w, top, e),
+        AircraftKind::Rafale => rafale_arcs(c, w, top, e),
         AircraftKind::Tornado
         | AircraftKind::F14
         | AircraftKind::F111
@@ -637,6 +638,40 @@ fn round_dials(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
         e.oil[0],
         e.col(0, e.oil[0], JET_OIL),
     );
+}
+
+// --- arc gauges in two columns (Rafale)
+
+/// The Rafale's engine page: for each M88 a column of arc gauges (N1, T4, N2, A8: the fan, the
+/// turbine temperature, the core, the nozzle), their readouts inside the arcs and their names
+/// between the columns; the fuel flow under them.
+fn rafale_arcs(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
+    let rows = [
+        ("N1", e.fan, (0.0, 110.0), JET_CORE),
+        ("T4", e.temp, (200.0, 1100.0), JET_TEMP),
+        ("N2", e.core, (0.0, 110.0), JET_CORE),
+        ("A8", e.nozzle, (0.0, 100.0), NONE),
+    ];
+    let r = 13.0;
+    let a0 = 135f32.to_radians();
+    let span = 270f32.to_radians();
+    for (k, (name, v, (lo, hi), l)) in rows.into_iter().enumerate() {
+        let y = top + 18.0 + 31.0 * k as f32;
+        text(c, w / 2.0, y, name, 7.5, WHITE, Align::Centre);
+        for i in 0..e.engines.min(2) {
+            let o = v2(if i == 0 { w / 2.0 - 52.0 } else { w / 2.0 + 52.0 }, y);
+            let share = ((v[i] - lo) / (hi - lo)).clamp(0.0, 1.0);
+            let col = if l.amber.is_finite() { e.col(i, v[i], l) } else { GREEN };
+            c.arc(o, r, a0, a0 + span, 1.0, DARK);
+            if share > 0.0 {
+                c.arc(o, r, a0, a0 + span * share, 2.2, col);
+            }
+            text(c, o.x, o.y + 1.0, &format!("{:.0}", v[i]), 7.0, col, Align::Centre);
+        }
+    }
+    let y = top + 18.0 + 31.0 * 4.0 - 6.0;
+    text(c, w / 2.0, y, "F/F", 7.0, CYAN, Align::Centre);
+    text(c, w / 2.0, y + 10.0, &format!("{:.0}", e.flow), 7.0, CYAN, Align::Centre);
 }
 
 // --- horizontal bar graphs (Tornado)

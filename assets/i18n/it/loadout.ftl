@@ -300,6 +300,17 @@ weapon-role-41 = Missile antiradiazione con modalità di attesa: radar e siti SA
 employment-41 =
     Gittata: 9-32 km contro un radar agganciato
     Altrimenti sale sopra il punto, resta 30 s appeso al paracadute e si tuffa su un radar che si accende sotto
+# MICA IR
+weapon-role-42 = Aria-aria, guida a infrarossi, medio raggio
+employment-42 = Portata: 1-22 km, di più frontalmente
+# MICA EM
+weapon-role-43 = Aria-aria, guida radar, medio raggio
+employment-43 = Portata: 1-36 km, di più frontalmente
+# AASM Hammer
+weapon-role-44 = Bomba planante: plana fino al punto designato, la gittata cresce con quota e velocità di sgancio
+employment-44 =
+    Puntata sul punto del pod o sull'aggancio a terra, altrimenti sul bersaglio primario
+    Gittata: circa 14 km a bassa quota, fino a 55 km da alta quota; la difesa aerea può abbatterla
 loadout-wingmen = GREGARI
     .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
 

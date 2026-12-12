@@ -298,14 +298,14 @@ def tip_rail(s, edge, x, y0, y1, z, paint):
 
 class RailPylon:
     """A launcher rail of its own (the F-16's stations 2 and 8): its lugs `depth` m under
-    the pylon or the wingtip."""
-    def __init__(self, paint, depth=0.11):
-        self.paint, self.depth = paint, depth
+    the pylon or the wingtip, reaching `aft` m behind them (short of a missile's tail fins)."""
+    def __init__(self, paint, depth=0.11, aft=1.30):
+        self.paint, self.depth, self.aft = paint, depth, aft
 
     def __call__(self, x, y, z):
-        d = self.depth
-        g = block(x - 0.05, x + 0.05, y - 1.30, y + 1.10, z - d + 0.01, z + 0.02, self.paint)
-        g.add(block(x - 0.022, x + 0.022, y - 1.30, y + 0.95, z - d, z - d + 0.02, DARK))
+        d, a = self.depth, self.aft
+        g = block(x - 0.05, x + 0.05, y - a, y + 1.10, z - d + 0.01, z + 0.02, self.paint)
+        g.add(block(x - 0.022, x + 0.022, y - a, y + 0.95, z - d, z - d + 0.02, DARK))
         return g
 
 
@@ -3447,7 +3447,15 @@ def rafale():
     span = max(p.x for pts, _ in g.faces for p in pts)
     tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]
     tip = sum(tips, Vector()) / len(tips)
-    return Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear)
+    # The stations (src/loadout.rs RAFALE_STATIONS): the wingtip rails (the MICAs on their
+    # sides against the tips), the outer wing pylons with launcher rails, the middle and inner
+    # wing pylons, the fuselage stations under the engines, the centreline pylon.
+    stations = [Station(0.0, top=tip.z, edge=True), Station(0.36, chord=1.2, w=0.05,
+                                                                rail=RailPylon(RAFALE_GREY, aft=1.0)),
+                Station(0.38, chord=1.6), Station(0.42, chord=1.9), Station(0.12, chord=1.4, w=0.05)]
+    stations = stations + [Station(0.36, chord=1.8)] + stations[::-1]
+    return Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear,
+                 stations=("RAFALE_STATIONS", stations, RAFALE_GREY))
 
 
 # The F/A-18E Super Hornet from its three-view (18.31 m long, 13.62 m span over the wingtip
@@ -4569,6 +4577,11 @@ def write_stores_table(path):
             takes = stores.taken_stations(table)[i]
             if takes:
                 entry["takes"] = {str(w): js for w, js in sorted(takes.items())}
+            # Stores this jet hangs in a model of its own (the Rafale's tanks).
+            own = {str(w): m for w, (m, _) in sorted(stores.JET_STORE_MODELS.get(index, {}).items())
+                   if str(w) in loads}
+            if own:
+                entry["models"] = own
             jet.append(entry)
         out["jets"][str(index)] = jet
     out["jets"] = dict(sorted(out["jets"].items(), key=lambda j: int(j[0])))
@@ -4602,6 +4615,12 @@ def build():
         built.add(index)
         lod = build_store(index, make())
         print(f"{lod.name}: radius {lod['radius']} (weapon {w})")
+    for jet, models in sorted(stores.JET_STORE_MODELS.items()):
+        for w, (index, make) in sorted(models.items()):
+            if here(index) and index not in built:
+                built.add(index)
+                lod = build_store(index, make())
+                print(f"{lod.name}: radius {lod['radius']} (weapon {w} on {jet})")
     for name, (index, make) in sorted(stores.RACKS.items()):
         if here(index):
             lod = build_store(index, stores.Store(make().body))

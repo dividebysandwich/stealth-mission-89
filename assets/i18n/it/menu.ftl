@@ -333,6 +333,11 @@ aircraft-f35c =
         Caccia multiruolo stealth imbarcato
         Mach 1,6, 7,5 g, cabina panoramica touchscreen
         Stive armi interne, piloni alari per carichi pesanti
+aircraft-rafale =
+    .facts =
+        Caccia omniruolo con ala a delta e canard
+        Mach 1,8, 9 g, cannone da 30 mm, inseguimento del terreno
+        Cockpit con schermi tattili; missili MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati

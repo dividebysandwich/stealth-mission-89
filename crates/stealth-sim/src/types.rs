@@ -786,16 +786,26 @@ pub const AIM174_WEAPON: i32 = 40;
 /// at a locked radar as the HARM, else in its loiter mode (`crate::alarm`).
 pub const ALARM_SPEC: i32 = 74;
 pub const ALARM_WEAPON: i32 = 41;
+/// The Rafale's MICA IR and MICA EM: missile table entries and weapon types. The IR one is a
+/// heat seeker as the Sidewinder ([`ir_aam`]), the EM one fire and forget as the AMRAAM.
+pub const MICA_IR_SPEC: i32 = 75;
+pub const MICA_EM_SPEC: i32 = 76;
+pub const MICA_IR_WEAPON: i32 = 42;
+pub const MICA_EM_WEAPON: i32 = 43;
+/// The Rafale's AASM Hammer: missile table entry and weapon type; a guided bomb with a rocket
+/// motor, flown as the JSOW glides (`crate::standoff`).
+pub const HAMMER_SPEC: i32 = 77;
+pub const HAMMER_WEAPON: i32 = 44;
 /// The AIM-9's and the air-launched Stinger's missile table entries.
 pub const AIM9_SPEC: i32 = 23;
 pub const STINGER_SPEC: i32 = 48;
 /// Rounds in a machine gun pod (the OH-58D's M3P with its M296 .50 cal gun).
 pub const GUN_POD_ROUNDS: i32 = 500;
 
-/// An infrared air-to-air missile the player fires (the AIM-9 or the Stinger): its seeker
-/// growls, follows the helmet sight and needs to see the target.
+/// An infrared air-to-air missile the player fires (the AIM-9, the Stinger or the MICA IR): its
+/// seeker growls, follows the helmet sight and needs to see the target.
 pub fn ir_aam(spec: i32) -> bool {
-    spec == AIM9_SPEC || spec == STINGER_SPEC
+    spec == AIM9_SPEC || spec == STINGER_SPEC || spec == MICA_IR_SPEC
 }
 /// An object this close to the Hellfire's laser spot (map units) is what it homes on.
 pub const HELLFIRE_SPOT_RADIUS: i32 = 6;
@@ -892,6 +902,10 @@ pub struct Airframe {
     /// pylons give both up: then `external_stores` too).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lightning: bool,
+    /// The Rafale (external stores, as the F-16): a cannon, the Tornado's low-level flying
+    /// behind its terrain following.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
 }
 
 /// Landing option.
@@ -993,6 +1007,10 @@ pub struct SimOptions {
     /// small radar return while its stores are inside.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lightning: bool,
+    /// The aircraft is the Rafale: seen as one by the other pilots, the Tornado's low-level
+    /// flying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -1055,6 +1073,7 @@ impl Default for SimOptions {
             phantom: false,
             strike_eagle: false,
             lightning: false,
+            rafale: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

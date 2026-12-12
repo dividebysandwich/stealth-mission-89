@@ -910,24 +910,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0x885daae0b7447c7d,
-        0xc156eb69def85e05,
-        0x2c377bf3d90565bb,
-        0x832edc4ccc0565c8,
-        0xc343cc16ba3c79d7,
-        0xa9c7c25b2d7fd4f0,
-        0x570e98d681ea97b7,
-        0xd1f6cff9676a1a96,
-        0xc86f1afe3ccde395,
-        0xf41af4591f93aa93,
-        0x8cadfcc4447285ff,
-        0x7393b313a7ac6d9a,
-        0x041370dcc15abfbf,
-        0x43d4f4805c983579,
-        0x82c1e651a5786bec,
-        0xf91c0b4f7af8dbf6,
-        0xe594575c48ef53ca,
-        0xd2847bdb30fb1276,
+        0x94b42aec9e47379c,
+        0x4473c9b44c52050e,
+        0x26f25c11b66cd66c,
+        0x2a76611fee00b3a1,
+        0x9f05757a8493cf2c,
+        0x8f968c6773dac99d,
+        0xf2de43f9ae25a49e,
+        0xa24bdae572289e93,
+        0x4a6d0ed430162070,
+        0x2ea300c76800fabe,
+        0x0df0eabcc6687acc,
+        0x55bdcfa4ec9674d3,
+        0x0c9b3fe3e2acb688,
+        0xadf1cfc17e329dfa,
+        0x5e5dde8aef904d17,
+        0x0cb63459a0bc97fb,
+        0x4aca0e101e1b83a1,
+        0x37018f009b374c11,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -1269,6 +1269,40 @@ fn sidewinder_kills_a_drone() {
     }
     assert_eq!(sim.drones().unwrap().killed, 1, "{:?}", sim.flights()[w.first_unit]);
     assert_eq!(sim.mission_report().drones_killed, 1);
+}
+
+/// The Rafale's MICA IR and MICA EM each kill a drone 2 km ahead, as the Sidewinder does.
+#[test]
+fn micas_kill_a_drone() {
+    for w in [MICA_IR_WEAPON, MICA_EM_WEAPON] {
+        let d = data();
+        let m = drone_mission(d, 7, 0);
+        let drones = m.drones.clone().unwrap();
+        let mut sim = Sim::new(&d.sim, &m);
+        sim.set_training(true);
+        let u = sim.flights()[drones.first_unit];
+        let a = u.heading as u16 as f64 / 65536.0 * std::f64::consts::TAU;
+        let (px, py) = (u.x - (a.sin() * 128.0) as i32, u.y + (a.cos() * 128.0) as i32);
+        sim.set_bay(0, w, 2);
+        sim.select_bay(0);
+        let mut p = player_at(px, py, u.alt as u16, u.heading as u16, 200);
+        p.cmd.toggle_bay = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..5 {
+            sim.step(&p, 15);
+        }
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..15 * 20 {
+            sim.step(&p, 15);
+            if sim.drones().unwrap().killed > 0 {
+                break;
+            }
+        }
+        assert_eq!(sim.drones().unwrap().killed, 1, "weapon {w}");
+    }
 }
 
 /// Ejects at 2000 ft over map point (x, y) and steps until the chute is down.
@@ -4718,6 +4752,42 @@ fn jsow_glides_onto_its_target() {
     }
     let (x, y) = hit.expect("hit the ground with a blast");
     assert!((x - target.0).abs() <= 3 && (y - target.1).abs() <= 3, "{x},{y} vs {target:?}");
+}
+
+/// Released low within its motor's reach (some 9 km at 1,500 ft), the Hammer speeds up on its
+/// motor first, then glides and dives onto the primary target and hits it.
+#[test]
+fn hammer_flies_onto_its_target() {
+    let (mut sim, p, target, _) = standoff_run(HAMMER_WEAPON, 600, 1500, None);
+    assert_eq!(sim.standoff_rounds().len(), 1, "released");
+    let fine = ROUND_FINE as f64;
+    let (mut hit, mut first, mut fastest) = (None, None, 0.0f64);
+    for _ in 0..15 * 200 {
+        let ev = sim.step(&p, 15);
+        let Some((_, m)) = sim.standoff_rounds().into_iter().next() else {
+            hit = ev.iter().find_map(|e| match *e {
+                SimEvent::Explosion { x, y, kind: 0x10, .. } => Some((x, y)),
+                _ => None,
+            });
+            break;
+        };
+        let f = m.flight.unwrap();
+        let speed =
+            [f.vx, f.vy, f.vz].map(|c| c as f64 / fine).iter().map(|c| c * c).sum::<f64>().sqrt();
+        first.get_or_insert(speed);
+        fastest = fastest.max(speed);
+    }
+    assert!(fastest > first.unwrap() + 200.0, "its motor speeds it up: {first:?} -> {fastest}");
+    let (x, y) = hit.expect("hit the ground with a blast");
+    assert!((x - target.0).abs() <= 3 && (y - target.1).abs() <= 3, "{x},{y} vs {target:?}");
+}
+
+/// Beyond its reach from low down (some 23 km at 1,500 ft) the Hammer stays on its pylon.
+#[test]
+fn hammer_out_of_reach_stays_on_its_pylon() {
+    let (sim, _, _, ev) = standoff_run(HAMMER_WEAPON, 1500, 1500, None);
+    assert!(sim.standoff_rounds().is_empty());
+    assert!(ev.iter().any(|e| is_msg(e, "AASM: target out of range")), "{ev:?}");
 }
 
 /// Too far for its glide from low down, the JSOW stays on its pylon.
