@@ -47,7 +47,8 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
 * **Weather:** layered volumetric clouds and thunderstorms that block seekers and visual ID
 * **Theaters** including Ukraine 2026, the Gulf of Finland and the Suwałki Gap 2027, with drone defense missions against Geran attack drones
 * **Tacview** export and real-time telemetry plus ACMI recording
-* **19 flyable aircraft and helicopters**, nine of them with a second seat for another player: see [Flyable aircraft](#flyable-aircraft)
+* **19 flyable aircraft and helicopters**, many supporting a second seat for another player: see [Flyable aircraft](#flyable-aircraft)
+* **Anti-Submarine Warfare** with sonar buoys, torpedos, etc. in the spirit of Dangerous Waters
 * **Reference** of every unit of both sides with 3D models to turn and zoom
 * **Controllable Air Defenses:** Gepard (manual and radar-guided), Patriot (radar)
 * **Ukraine theater** with drone defense missions and famous landmarks like the Zaporizhzhia NPP
