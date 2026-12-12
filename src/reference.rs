@@ -196,7 +196,10 @@ fn years_of(name: &str) -> Years {
         "MiG-23 Flogger" => (1970, None),
         "MiG-25 Foxbat / MiG-31 Foxhound" => (1970, None),
         "MiG-29 Fulcrum" => (1983, None),
-        "Su-27 Flanker / Su-34 / Su-35" => (1985, None),
+        "Su-27 Flanker / Su-34" => (1985, None),
+        "Su-35 Flanker-E" => (2014, None),
+        "Su-33 Flanker-D" => (1998, None),
+        "Su-30SM Flanker-H" => (2012, None),
         "Yak-38 Forger" => (1976, Some(1991)),
         "Mirage F1" => (1973, None),
         "F-5 Tiger" => (1964, None),
@@ -274,7 +277,7 @@ impl Entry {
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
 /// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 38] = {
+const FLIGHTS: [(&str, Category, Side, u16); 41] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
@@ -288,7 +291,10 @@ const FLIGHTS: [(&str, Category, Side, u16); 38] = {
         ("MiG-23 Flogger", A, R, 7),
         ("MiG-25 Foxbat / MiG-31 Foxhound", A, R, 0),
         ("MiG-29 Fulcrum", A, R, 16),
-        ("Su-27 Flanker / Su-34 / Su-35", A, R, 22),
+        ("Su-27 Flanker / Su-34", A, R, 22),
+        ("Su-35 Flanker-E", A, R, 38),
+        ("Su-33 Flanker-D", A, R, 39),
+        ("Su-30SM Flanker-H", A, R, 40),
         ("Yak-38 Forger", A, R, 13),
         ("Mirage F1", A, R, 19),
         ("F-5 Tiger", A, R, 20),

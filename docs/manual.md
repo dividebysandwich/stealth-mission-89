@@ -4552,7 +4552,10 @@ East, DS Desert Storm, CU Cuba, KO Korea, UA Ukraine, GF Gulf of Finland, SG Suw
 | <img src="images/units/ac_mig25.png" width="200"> | **MiG-25 Foxbat / MiG-31 Foxhound** | Interceptors (same model). MiG-25: pulse radar 70 km, AA-6 (semi-active radar or IR, 50 km); CE, LB, NC. MiG-31: Doppler radar 100 km, AA-9 (semi-active radar, 82 km) in CE, NC, UA, GF, SG; AA-6 in ME, UA, GF, SG. |
 | <img src="images/units/ac_mig29.png" width="200"> | **MiG-29 Fulcrum** | Fighter. Doppler radar, 80 km. Armament: AA-10 (active radar, 64 km) in CE, NC; AA-10 (IR rear-aspect, 64 km) in CU, KO, DS, LB, ME. |
 | <img src="images/units/ac_su27.png" width="200"> | **Su-27 Flanker** | Fighter. Doppler radar, 80 km. Armament: AA-10 (IR rear-aspect, 64 km). Theaters: CE, KO, NC, UA, GF, SG. |
-| <img src="images/units/ac_su27.png" width="200"> | **Su-34 Fullback / Su-35 Flanker-E** | The modern theaters' strike fighter and fighter (drawn with the Su-27 model). Su-34: Doppler radar 80 km, AA-8 (IR rear-aspect, 12 km). Su-35: Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-34 Fullback** | The modern theaters' strike fighter (drawn with the Su-27 model). Doppler radar 80 km, AA-8 (IR rear-aspect, 12 km). Theaters: UA, GF, SG. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-35 Flanker-E** | The modern theaters' fighter: taller fins and a longer tail sting than the Su-27. Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG; the Modern era of CE, NC and ME. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-30SM Flanker-H** | Two-seat multirole fighter with canards, from 2012. Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG; the Modern era of CE and ME. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-33 Flanker-D** | The Northern Fleet's carrier fighter with canards and folding wings, from 1998, flying from shore bases here. Doppler radar 80 km, AA-10 (active radar, 64 km). Theater: the Modern era of NC. |
 | <img src="images/units/ac_yak38.png" width="200"> | **Yak-38 Forger** | Carrier-based fighter. Pulse radar, 50 km. Armament: AA-2 (IR, 14 km) in VN; AA-8 (IR rear-aspect, 12 km) in NC. |
 | <img src="images/units/ac_mirage_f1.png" width="200"> | **Mirage F-1** | Fighter (Iraq). Doppler radar, 100 km. Armament: AA-6 (semi-active radar, 50 km). Theater: DS. |
 | <img src="images/units/ac_f5.png" width="200"> | **F-5 Tiger** | Light fighter. Pulse radar, 40 km. Armament: AA-2 (IR, 14 km) in ME; AIM-7 (semi-active radar, 44 km) in PG. |
@@ -5056,7 +5059,7 @@ speed it had.
 
 ## 15.4 Enemy jammers
 
-The MiG-29, MiG-31, Su-27, Su-34 and Su-35 carry self-protection jammers. On the A-A radar's
+The MiG-29, MiG-31, Su-27, Su-30SM, Su-33, Su-34 and Su-35 carry self-protection jammers. On the A-A radar's
 B-scope a jamming fighter beyond about 26 km is a dashed strobe on its bearing marked JAM: you
 know where it is, not how far. The radar cannot track it until it burns through, and the
 datalink shows it only where a friendly radar burns through its noise.

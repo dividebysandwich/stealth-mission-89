@@ -857,37 +857,6 @@ def tornado_gear():
     return tricycle(TORNADO_GROUND, (3.85, -0.78, 0.25, True), (-1.18, 0.95, -0.62, 1.55, 0.42), TORNADO_GREY)
 
 
-def twin_nacelle_fighter(L, span, flanker=False, paint=GREY_B):
-    """MiG-29 / Su-27 layout: slim forebody, LERX, widely spaced nacelles under the wing, twin fins."""
-    k = L / 17.3
-    g = loft([(8.6 * k, 0.15, 0, 0), (7.8 * k, 0.15, 0.32, 0.32), (6.4 * k, 0.25, 0.55, 0.6), (4.2 * k, 0.3, 0.65, 0.7),
-              (2.0 * k, 0.25, 0.75, 0.55), (-1.5 * k, 0.15, 0.7, 0.4), (-5.0 * k, 0.1, 0.5, 0.35),
-              ((-8.7 if flanker else -6.5) * k, 0.1, 0.3, 0.25)], paint, n=8, power=2.4)
-    g.add(loft([(8.6 * k, 0.15, 0, 0), (7.8 * k, 0.15, 0.32, 0.32), (7.0 * k, 0.18, 0.45, 0.47)], RADOME, n=8))
-    nx = 1.05 * k
-    for s in (-1, 1):
-        g.add(box_intake(s * nx, 3.2 * k, 1.2 * k, -0.45, 0.42 * k, 0.48, slant=-0.5))
-        g.add(loft([(1.2 * k, -0.45, 0.42 * k, 0.48), (-2.0 * k, -0.3, 0.55 * k, 0.55), (-6.6 * k, -0.25, 0.55 * k, 0.5),
-                    (-7.6 * k, -0.25, 0.48 * k, 0.45)], paint, n=8, power=3.0, x=s * nx))
-        g.add(nozzle(s * nx, -7.6 * k, -0.25, 0.48 * k, 0.8 * k))
-    g.add(canopy(5.8 * k, 3.0 * k, 0.85, 0.4, 0.5))
-    # LERX and wing
-    g.add(wing((0.5, 6.0 * k, 0.15), 5.6 * k, (1.6 * k, 0.8 * k, 0.1), 2.0 * k, paint, t=0.035))
-    g.add(wing((1.5 * k, 0.9 * k, 0.1), 4.4 * k, (span / 2, -3.3 * k, 0.05), 1.2 * k, paint, t=0.05))
-    g.add(wing((1.6 * k, -5.2 * k, -0.1), 2.6 * k, (3.9 * k, -7.2 * k, -0.15), 1.0 * k, paint, t=0.05))
-    for s in (-1, 1):
-        g.add(wing((s * 1.55 * k, -3.0 * k, 0.45), 3.2 * k, (s * 1.95 * k, -5.8 * k, 3.4 * k), 1.3 * k, paint, t=0.06,
-                   vertical=True, mirror=False))
-    if flanker:
-        for s in (-1, 1):
-            g.add(missile(s * span / 2, -2.6 * k, 0.05, 3.6 * k, 0.1))
-    fl = Geo()
-    for s in (-1, 1):
-        fl.add(flame(s * nx, -8.4 * k, -0.25, 0.45 * k, 3.0))
-    tip = (span / 2, -3.9 * k, 0.05)
-    return Craft(g, (-tip[0], tip[1], tip[2]), tip, [(-1.95 * k, -6.4 * k, 3.4 * k), (1.95 * k, -6.4 * k, 3.4 * k)], fl)
-
-
 # Contributed model (assets-src/blend/mig29.blend, by JustMob): one mesh, drawn at about a
 # quarter size with the nose towards -y; turned round and scaled to the MiG-29's 17.32 m here
 # (its span then comes out about a tenth wide).
@@ -908,8 +877,43 @@ def mig29():
     return Craft(g, (-tip[0], tip[1], tip[2]), tip, fins, fl)
 
 
+# Contributed models (assets-src/blend/su27.blend, by JustMob): the Su-27 family side by side
+# in one file, each one mesh at about a seventh of its size with the nose towards -y, the
+# variants' canards in their own paint. All are drawn at one scale, the Su-27's 21.94 m (the
+# Su-33 then comes out at its 21.2 m, the Su-35 about 4% long).
+FLANKER_BLEND = os.path.join(ROOT, "assets-src", "blend", "su27.blend")
+FLANKER_SCALE = 21.94 / 3.135
+# Each variant's object in the file, and its nozzles' exits (y, centre's height, radius in the
+# file's units: the Su-35's AL-41F1S are wider).
+FLANKERS = {"su27": ("Su-27", 1.314, -0.024, 0.061), "su35": ("Su-35", 1.299, -0.025, 0.077),
+            "su33": ("Su-33", 1.314, -0.024, 0.061), "su30": ("Su-30MKI India/SM", 1.314, -0.024, 0.061)}
+# The right wingtip (its launch rail's end), the fin tips (x, y, z of the file).
+FLANKER_TIP = (1.027, 0.923, 0.031)
+FLANKER_NOZZLE_X = 0.168
+
+
+def flanker(variant):
+    """The Su-27 (`su27`), Su-35, Su-33 or Su-30SM (`su30`) from the contributed file."""
+    name, ny, nz, nr = FLANKERS[variant]
+    faces = mklib.contributed(FLANKER_BLEND, [name])[name]
+    # The variants stand side by side: each about its own centre line.
+    cx = (min(p.x for pts, _ in faces for p in pts) + max(p.x for pts, _ in faces for p in pts)) / 2
+    k = FLANKER_SCALE
+    # Paints: the blue-grey body and the canards, the darker nacelles and tunnel, the canopy,
+    # the black intake throats and nozzle insides.
+    g = mklib.painted(faces, {227: GREY_B, 230: GREY_B, 233: GREY_D, 144: CANOPY, 239: BLACK},
+                      lambda p: Vector((-(p.x - cx) * k, -p.y * k, p.z * k)))
+    fl = Geo()
+    for s in (-1, 1):
+        fl.add(flame(s * FLANKER_NOZZLE_X * k, -ny * k, nz * k, nr * k, 3.4))
+    tip = (FLANKER_TIP[0] * k, -FLANKER_TIP[1] * k, FLANKER_TIP[2] * k)
+    top = max(p.z for pts, _ in faces for p in pts)
+    fins = [(s * 0.285 * k, -1.03 * k, top * k) for s in (-1, 1)]
+    return Craft(g, (-tip[0], tip[1], tip[2]), tip, fins, fl)
+
+
 def su27():
-    return twin_nacelle_fighter(21.9, 14.7, flanker=True)
+    return flanker("su27")
 
 
 def f18(two_seat=False):
@@ -4308,6 +4312,10 @@ BUILDERS = {
     20: f5,
     21: f15,
     22: su27,
+    # The Su-27 family's Su-35, Su-33 and Su-30SM (the old unused 38-40).
+    38: lambda: flanker("su35"),
+    39: lambda: flanker("su33"),
+    40: lambda: flanker("su30"),
     23: f16,
     26: f18,
     27: a6,
@@ -4334,7 +4342,7 @@ STRIKE_MISSILES = {87: "iskander_9m723", 88: "kh101", 89: "fp7_missile", 90: "fl
                    # fire it (98, the AIM-174B store, is the SM-2MR without one).
                    97: "tomahawk", 99: "sm6"}
 # Models no part of the game draws.
-UNUSED = [38, 39, 40, 41, 42]
+UNUSED = [41, 42]
 K = 16.384
 MAX_DIST = 32769
 

@@ -59,6 +59,7 @@ pub struct AiLoadout {
 impl AiLoadout {
     /// The load of aircraft spec `spec` for `task`; `era_missile` is its era's radar missile.
     pub fn for_task(spec: i32, era_missile: i32, task: FighterTask) -> Self {
+        use crate::ai_missions::{SU30, SU33, SU35};
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match (task, spec) {
@@ -75,8 +76,8 @@ impl AiLoadout {
             (FighterTask::Patrol, _) => {
                 let ir = match spec {
                     21 | 22 => AIM9,
-                    // MiG-29, Su-27, Su-35.
-                    2 | 4 | 32 => AA11,
+                    // MiG-29, Su-27, Su-35, Su-33, Su-30SM.
+                    2 | 4 | SU35 | SU33 | SU30 => AA11,
                     _ => AA8,
                 };
                 stores[0] = store(era_missile, PATROL_MISSILES, Seeker::Radar);

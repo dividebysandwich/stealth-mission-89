@@ -79,7 +79,7 @@
         (id: "geran2", name: "Geran-2", nato: "Shahed", kmh: 185, radius_km: 2000, agility: 1, radar: "none", model: 100, kind: Drone, from: 2021),
         (id: "geran3", name: "Geran-3", nato: "Shahed", kmh: 600, radius_km: 1500, agility: 1, radar: "none", model: 101, kind: Drone, from: 2023),
         (id: "su34", name: "Su-34", nato: "Fullback", mach: 1.8, radius_km: 1100, agility: 3, radar: "n019", model: 22, from: 2014),
-        (id: "su35", name: "Su-35", nato: "Flanker-E", mach: 2.25, radius_km: 1600, agility: 5, radar: "zaslon", model: 22, from: 2014),
+        (id: "su35", name: "Su-35", nato: "Flanker-E", mach: 2.25, radius_km: 1600, agility: 5, radar: "zaslon", model: 38, from: 2014),
         (id: "fp2", name: "FP-2", nato: "FP-2", kmh: 190, radius_km: 100, agility: 2, radar: "none", model: 103, kind: Drone, from: 2023),
         (id: "stork100", name: "Stork-100", nato: "Stork", kmh: 90, radius_km: 50, agility: 2, radar: "none", model: 104, kind: Drone, from: 2023),
         (id: "interceptor", name: "Interceptor", nato: "Interceptor", kmh: 600, radius_km: 25, agility: 5, radar: "none", model: 105, kind: Drone, from: 2023),
@@ -127,6 +127,10 @@
         // The carrier groups' Tomahawk (appended), flown by strike_missiles.rs: a campaign's
         // players order it from the escorts' launch cells.
         (id: "tomahawk", name: "Tomahawk", nato: "BGM-109", kmh: 880, radius_km: 1600, agility: 1, radar: "none", model: 97, kind: Drone, from: 1983),
+        // The Su-27 family's carrier fighter and two-seat multirole fighter (appended): the
+        // Northern Fleet's Su-33 and the Su-30SM, JustMob's models.
+        (id: "su33", name: "Su-33", nato: "Flanker-D", mach: 2.17, radius_km: 1200, agility: 5, radar: "n019", model: 39, from: 1998),
+        (id: "su30", name: "Su-30SM", nato: "Flanker-H", mach: 2.0, radius_km: 1500, agility: 5, radar: "zaslon", model: 40, from: 2012),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,

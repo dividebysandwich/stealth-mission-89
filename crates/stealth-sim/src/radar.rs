@@ -1243,5 +1243,6 @@ mod tests {
 /// fly for the enemy: the MiG-29, MiG-31, Su-27, Su-34 and Su-35. A radar sees one only as a
 /// strobe on its bearing, without its range, until it burns through.
 pub fn jammer_type(spec: i32) -> bool {
-    matches!(spec, 2 | 3 | 4 | 31 | 32)
+    use crate::ai_missions::{SU30, SU33, SU35};
+    matches!(spec, 2 | 3 | 4 | 31 | SU35 | SU33 | SU30)
 }

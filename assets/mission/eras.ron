@@ -83,13 +83,13 @@
                     date: (3, 1, 2027),
                     flights: [
                         ("an72", "none"), ("su34", "aa8"), ("su35", "aa10"), ("mig29", "aa10"),
-                        ("a50", "aa10"), ("mig31", "aa9"), ("su24", "aa8"), ("su35", "aa10t"),
+                        ("a50", "aa10"), ("mig31", "aa9"), ("su24", "aa8"), ("su33", "aa10t"),
                         ("mig31", "aa9"),
                         ("f18", "none"), ("f18", "none"), ("f16", "none"), ("f16", "none"),
                     ],
                     sams: {"sa5": ["sa21"], "sa8": ["sa15"], "sa11": ["sa17"]},
                     roster: (
-                        red: (fighter: ["su35", "su34", "mig29", "mig31"], strike: ["su34", "su24", "su25"],
+                        red: (fighter: ["su35", "su33", "su34", "mig29", "mig31"], strike: ["su34", "su24", "su25"],
                             recon: ["su34"], helicopter: ["mi8", "mi24"], cargo: ["an72"], awacs: ["a50"],
                             radar_missile: "aa10", ir_missile: "aa11", manpads: "sa24",
                             air_defence: ["Zsu", "S60", "Manpads"],
@@ -138,13 +138,13 @@
                     date: (9, 8, 2026),
                     flights: [
                         ("an72", "none"), ("su34", "aa8"), ("su35", "aa10"), ("su27", "aa10t"),
-                        ("a50", "aa10"), ("mig31", "aa9"), ("mig31", "aa9"), ("su35", "aa10t"),
+                        ("a50", "aa10"), ("mig31", "aa9"), ("mig31", "aa9"), ("su30", "aa10t"),
                         ("su24", "aa8"),
                         ("f16", "none"), ("f16", "none"), ("f18", "none"), ("f18", "none"),
                     ],
                     sams: {"sa2": ["sa22"], "sa5": ["sa21"], "sa11": ["sa17"], "sa8": ["sa15"]},
                     roster: (
-                        red: (fighter: ["su35", "su34", "mig29", "mig31"], strike: ["su34", "su24", "su25"],
+                        red: (fighter: ["su35", "su30", "su34", "mig29", "mig31"], strike: ["su34", "su24", "su25"],
                             recon: ["su34"], helicopter: ["mi8", "mi24"], cargo: ["an72"], awacs: ["a50"],
                             radar_missile: "aa10", ir_missile: "aa11", manpads: "sa24",
                             air_defence: ["Zsu", "S60", "Manpads"],
@@ -225,7 +225,7 @@
                     ],
                     sams: {"sa2": ["sa2", "sa22", "sa17"], "sa5": ["sa5", "sa10"]},
                     roster: (
-                        red: (fighter: ["mig29", "su35", "mig23"], strike: ["su24", "su25", "su34"],
+                        red: (fighter: ["mig29", "su35", "su30", "mig23"], strike: ["su24", "su25", "su34"],
                             recon: ["mig25"], helicopter: ["mi8", "mi24"], cargo: ["an72"],
                             radar_missile: "aa10", ir_missile: "aa11", manpads: "sa24",
                             air_defence: ["Zsu", "S60", "Zsu572", "Manpads"],

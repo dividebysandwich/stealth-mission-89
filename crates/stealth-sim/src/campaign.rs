@@ -1822,7 +1822,8 @@ impl Sim {
         let classic: &[i32] = if blue {
             &[21, 22]
         } else if self.aircraft_types.len() > 32 && self.theater >= 9 {
-            &[32, 31, 2]
+            use crate::ai_missions::{SU30, SU35};
+            &[SU35, 31, 2, SU30]
         } else {
             &[0, 2, 4, 25]
         };

@@ -340,7 +340,11 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 62);
+        assert_eq!(t.aircraft.len(), 64);
+        // The Su-27 family's Su-33 and Su-30SM, appended, and the Su-35 on its own model.
+        assert_eq!(t.aircraft[crate::ai_missions::SU33 as usize].name, "Su-33");
+        assert_eq!(t.aircraft[crate::ai_missions::SU30 as usize].name, "Su-30SM");
+        assert_eq!(t.aircraft[crate::ai_missions::SU35 as usize].model, 38);
         // The eras' enemy aircraft, appended: the Mi-8 last of them, in the remake's drones.glb.
         assert_eq!((t.aircraft[58].name.as_str(), t.aircraft[58].model), ("Mi-8", 107));
         // The F-15E after them.

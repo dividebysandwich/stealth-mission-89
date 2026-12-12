@@ -106,6 +106,7 @@ pub fn rwr_label(name: &str, air: bool) -> String {
         ("IL76", "AW"),
         ("IL-76", "AW"),
         ("SON-9 FIRE CAN", "FC"),
+        ("SU-30SM", "30"),
     ];
     if let Some((_, l)) = named.iter().find(|(n, _)| up == *n) {
         return l.to_string();
@@ -323,6 +324,7 @@ mod tests {
         assert_eq!(rwr_label("MIG-29", true), "29");
         assert_eq!(rwr_label("F-14", true), "F14");
         assert_eq!(rwr_label("Su-27", true), "27");
+        assert_eq!(rwr_label("Su-30SM", true), "30");
         assert_eq!(rwr_label("", false), "U");
     }
 

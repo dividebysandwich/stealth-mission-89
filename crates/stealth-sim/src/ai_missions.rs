@@ -42,6 +42,11 @@ pub const F15E: i32 = 59;
 pub const F35C: i32 = 60;
 /// The eras' Su-24M Fencer (units.ron `su24`, appended), a low-level strike jet.
 pub const SU24: i32 = 56;
+/// The Su-27 family's later fighters: the Su-35, the Su-33 and the Su-30SM (units.ron `su35`,
+/// and `su33`, `su30` appended).
+pub const SU35: i32 = 32;
+pub const SU33: i32 = 62;
+pub const SU30: i32 = 63;
 
 /// The other side's ground units this close to a CAS flight's point are its targets (map
 /// units, 5 km).
@@ -146,7 +151,7 @@ impl Sim {
         let types: &[i32] = match job {
             RedType::Strike if late => &[31],
             RedType::Strike => &[11, 0],
-            RedType::Fighter if late => &[32, 31, 2],
+            RedType::Fighter if late => &[SU35, 31, 2, SU30],
             RedType::Fighter => &[0, 2, 4, 25],
             RedType::Recon => &[1],
             RedType::Helicopter => &[HIND],

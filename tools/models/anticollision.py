@@ -47,6 +47,9 @@ LIGHTS = {
     21: [(SINGLE, "fin")],  # F-15
     34: [(SINGLE, "fin")],  # F-15E
     22: TWIN_RED,  # Su-27
+    38: TWIN_RED,  # Su-35
+    39: TWIN_RED,  # Su-33
+    40: TWIN_RED,  # Su-30SM
     23: [(SINGLE, "fin")],  # F-16
     45: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # Tornado IDS: spine and belly beacons
     26: [(SINGLE, "fin")],  # F/A-18
