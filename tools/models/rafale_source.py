@@ -78,6 +78,11 @@ HIGH_MAIN_GEAR = ("Object_33", "Object_34", "Object_35", "Object_36", "Object_37
                   "Object_41", "Object_43")
 # The canopy's glass and frame: their faces above this height (m).
 CANOPY_Z = 0.40
+# The windscreen's foot: the low-poly nose top lies lower than the high-poly one's where the
+# windscreen starts, so the glass's edge (and the frame) is lowered onto it there (`seat_on`):
+# measured over the glass's edge in bins this long (m) ahead of SEAT_S, then sunk SEAT_SINK
+# into the skin.
+SEAT_BIN, SEAT_S, SEAT_SINK = 0.1, 3.4, 0.01
 # Triangles left of the canopy's glass and its frame.
 GLASS_TRIS, FRAME_TRIS = 400, 1600
 # The gear's simplification (as the F-35C's): parts smaller than this (m) dropped, hull facets
@@ -336,6 +341,44 @@ def high_object(name):
     return bpy.data.objects[name]
 
 
+def seat_profile(bm, tree):
+    """How far the glass's foot (`bm`'s lowest point at each station) stands above the low-poly
+    airframe (`tree`) ahead of SEAT_S: [(s, gap)] by SEAT_BIN (none under 0)."""
+    low = {}
+    for v in bm.verts:
+        s = -v.co.y
+        if v.co.z < CANOPY_Z or s > SEAT_S:
+            continue
+        k = round(s / SEAT_BIN)
+        if k not in low or v.co.z < low[k].z:
+            low[k] = v.co.copy()
+    out = []
+    for k, p in sorted(low.items()):
+        hit = tree.ray_cast(Vector((p.x, p.y, 10.0)), Vector((0, 0, -1)))
+        if hit[0] is not None:
+            out.append((k * SEAT_BIN, max(0.0, p.z - hit[0].z)))
+    return out
+
+
+def seat_on(bm, profile):
+    """Lowers `bm`'s points by the gap of `seat_profile` at their station (interpolated, none
+    past its ends) and SEAT_SINK more where there is one: the windscreen's foot on the skin."""
+    if not profile:
+        return 0
+    moved = 0
+    for v in bm.verts:
+        s = -v.co.y
+        if s < profile[0][0] - SEAT_BIN or s > profile[-1][0] + SEAT_BIN:
+            continue
+        pts = [(profile[0][0] - SEAT_BIN, profile[0][1])] + profile + [(profile[-1][0] + SEAT_BIN, 0.0)]
+        drop = next(g0 + (g1 - g0) * (s - s0) / (s1 - s0) for (s0, g0), (s1, g1) in zip(pts, pts[1:])
+                    if s0 <= s <= s1)
+        if drop > 0.0:
+            v.co.z -= drop + SEAT_SINK
+            moved += 1
+    return moved
+
+
 def faces_object(name, faces):
     """A temporary mesh object of [points] (no materials)."""
     me = bpy.data.meshes.new(name)
@@ -493,6 +536,10 @@ def main():
     low_path, high_path = sys.argv[sys.argv.index("--") + 1:][:2]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=high_path)
+    # The low-poly airframe (the windscreen's foot is seated on it).
+    low_bm, low_roles = exterior(low_path)
+    low_tree = BVHTree.FromBMesh(low_bm)
+    profile = None
 
     # The canopy's glass and frame, decimated, in the game frame.
     shells = []
@@ -515,6 +562,11 @@ def main():
             src.free()
         for v in bm.verts:
             v.co = high_to_game(v.co)
+        # The glass's edge sets how far the windscreen's foot comes down, for the frame too.
+        if profile is None:
+            profile = seat_profile(bm, low_tree)
+            print("windscreen foot gaps:", [(round(s, 2), round(g, 3)) for s, g in profile])
+        print(name, "points seated:", seat_on(bm, profile))
         bm.normal_update()
         # The canopy's only (the source's glass object has the lights' lenses too, its frame
         # object bits under the fuselage).
@@ -571,7 +623,7 @@ def main():
     print("gear:", sum(len(p) - 2 for p, _ in gear), "triangles,", hulls, "hulls,", wheels, "wheels; ground z", round(ground, 3))
 
     # The low-poly airframe, the two-seater's hump pulled in under the canopy and spine.
-    bm, roles = exterior(low_path)
+    bm, roles = low_bm, low_roles
     moved = pull_in(bm, over)
     print("canopy hump points pulled in:", moved)
     for f in bm.faces:
