@@ -3416,6 +3416,40 @@ def f35_bay(body, state):
     return g
 
 
+# The Rafale (C): contributed models (tools/models/rafale_source.py writes assets-src/blend/rafale.blend
+# from them): the low-poly airframe by Waroxed, the canopy's glass and frame and the gear from
+# ALI1388's high-poly model (CC BY 4.0). In metres, x right, y forward, the nose tip at y 0; z 0 the
+# fuselage's middle, the wheels `RAFALE_LIFT` below it (the source's `rafale_frame` "lift").
+RAFALE_BLEND = os.path.join(ROOT, "assets-src", "blend", "rafale.blend")
+RAFALE_GREY = Ramp(231, 237)
+RAFALE_LIGHT = Ramp(227, 233)
+RAFALE_PAINTS = {232: RAFALE_GREY, 226: RAFALE_LIGHT, 235: DARK, 239: BLACK, 144: CANOPY, 145: CANOPY, 13: FLAME}
+RAFALE_LIFT = 2.095
+# The afterburner plume's length behind each nozzle (m).
+RAFALE_PLUME = 3.6
+
+
+def rafale():
+    def load(name):
+        return modelled(RAFALE_BLEND, name, RAFALE_PAINTS)
+    g = load("rafale_body")
+    g.add(load("rafale_glass"))
+    g.add(load("rafale_canopy_frame"))
+    gear = load("rafale_gear")
+    # The nozzles' glowing exits (the source paints them FLAME): a plume behind each.
+    fl = Geo()
+    for sx in (-1, 1):
+        exit_pts = [p for pts, paint in g.faces if paint == FLAME for p in pts if p.x * sx > 0]
+        c = sum(exit_pts, Vector()) / len(exit_pts)
+        r = max((Vector((p.x, 0, p.z)) - Vector((c.x, 0, c.z))).length for p in exit_pts)
+        fl.add(frustum(tuple(c + Vector((0, 0.1, 0))), tuple(c - Vector((0, RAFALE_PLUME, 0))), r * 0.8, 0.06,
+                       FLAME, n=8, r0b=r * 0.35, r1b=0.04))
+    span = max(p.x for pts, _ in g.faces for p in pts)
+    tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]
+    tip = sum(tips, Vector()) / len(tips)
+    return Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear)
+
+
 # The F/A-18E Super Hornet from its three-view (18.31 m long, 13.62 m span over the wingtip
 # rails, 4.88 m high; the plan view 37.47 px/m, the side 39.65, the front 48.5): points as (x,
 # s m aft of the nose, z), z 0 the nose tip's height (1.80 m above the ground).
@@ -4339,6 +4373,8 @@ BUILDERS = {
     76: c130,
     79: fa18e,
     81: lambda: fa18e(growler=True),
+    # The first model numbered after the hundred (tools/models/model_files.py).
+    200: rafale,
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo,

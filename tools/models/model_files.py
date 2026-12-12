@@ -42,6 +42,7 @@ BLUE = {
     78,  # MH-60R
     79,  # F/A-18E
     81,  # EA-18G
+    200,  # Rafale
 }
 RED = {
     0,  # MiG-25

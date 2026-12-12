@@ -19,34 +19,35 @@ pub const AIRCRAFT_FILES: [&str; 3] = ["aircraft", "aircraft_blue", "aircraft_re
 
 /// The western aircraft (`aircraft_blue`).
 const BLUE: &[i32] = &[
-    3,  // F/A-18D
-    5,  // F-14
-    8,  // F-4E
-    19, // Mirage F1
-    20, // F-5
-    21, // F-15C
-    23, // F-16
-    24, // F-117A
-    25, // UH-60
-    26, // F/A-18C
-    27, // A-6
-    29, // F-111
-    30, // C-5
-    32, // A-10
-    34, // F-15E
-    37, // F-35C
-    43, // AH-1Z
-    45, // Tornado
-    46, // RAH-66
-    47, // AV-8B
-    48, // OH-58D
-    49, // CH-47
-    75, // F-22A
-    76, // C-130 / AC-130
-    77, // AH-64
-    78, // MH-60R
-    79, // F/A-18E
-    81, // EA-18G
+    3,   // F/A-18D
+    5,   // F-14
+    8,   // F-4E
+    19,  // Mirage F1
+    20,  // F-5
+    21,  // F-15C
+    23,  // F-16
+    24,  // F-117A
+    25,  // UH-60
+    26,  // F/A-18C
+    27,  // A-6
+    29,  // F-111
+    30,  // C-5
+    32,  // A-10
+    34,  // F-15E
+    37,  // F-35C
+    43,  // AH-1Z
+    45,  // Tornado
+    46,  // RAH-66
+    47,  // AV-8B
+    48,  // OH-58D
+    49,  // CH-47
+    75,  // F-22A
+    76,  // C-130 / AC-130
+    77,  // AH-64
+    78,  // MH-60R
+    79,  // F/A-18E
+    81,  // EA-18G
+    200, // Rafale
 ];
 /// The Soviet and Russian aircraft (`aircraft_red`).
 const RED: &[i32] = &[0, 2, 4, 6, 7, 9, 13, 14, 16, 17, 18, 22, 28, 31, 33, 38, 39, 40];
@@ -170,7 +171,7 @@ mod tests {
         assert_eq!(file_of(44), "aircraft");
         assert_eq!(file_of(102), "drones");
         assert_eq!(file_of(123), "aaa");
-        assert_eq!(file_of(200), "aircraft");
+        assert_eq!(file_of(200), "aircraft_blue");
         assert_eq!(node_of(5), "aircraft_005");
         assert_eq!(node_of(107), "drones_107");
         assert_eq!(node_of(153), "aaa_153");
