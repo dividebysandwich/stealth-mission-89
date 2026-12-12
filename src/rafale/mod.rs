@@ -4,7 +4,9 @@
 //!   the terrain following, the engines, the fuel, the weapons along the bottom; the pod, the
 //!   ground map, the air-to-air radar and the threats along the top (`pages`). The weapons
 //!   page is the Rafale's own: its stores across, a touch selecting one.
-//! - The head-level display (`MfdSide::Third`) under the HUD: the tactical situation (`pages`).
+//! - The head-level display (`MfdSide::Third`) under the HUD: the tactical situation (`pages`),
+//!   or a lateral display's page sent there by its HLD tab (the pod's picture with it, collimated
+//!   alike: `cockpit3d::model`); HLD on the display that got the situation sends it back.
 //! - The small screens left of the left display: the touch menu (UPD, COM, IFF, A/A, A/S, EMC,
 //!   APP, FPL and a second page) over the autopilot display (touched too); right of the right
 //!   display the standby attitude display over the fuel display (`small`).
@@ -85,8 +87,13 @@ pub fn touch(
     match t.screen.side() {
         Some(side) => {
             let at = t.uv * pages::units();
-            if let Some(f) = pages::tab_at(at) {
-                return Some(Effect::Format(side, f));
+            match pages::tab_at(at) {
+                Some(pages::Tab::Page(f)) => return Some(Effect::Format(side, f)),
+                // The page over to the head-level display (the avionics swap them).
+                Some(pages::Tab::Hld) => {
+                    return Some(Effect::Format(MfdSide::Third, av.format(side)));
+                }
+                None => {}
             }
             (av.format(side) == Format::Sms && !av.sms_ord)
                 .then(|| pages::station_at(at, stations))
@@ -181,8 +188,9 @@ mod tests {
         RafaleTouch { screen, uv: Vec2::new(u, v) }
     }
 
-    /// The lateral displays' tabs bring up their pages; on the weapons page a touch on a
-    /// store selects its station, one on the gun's box the gun.
+    /// The lateral displays' tabs bring up their pages, HLD sends the page to the head-level
+    /// display; on the weapons page a touch on a store selects its station, one on the gun's
+    /// box the gun.
     #[test]
     fn lateral_tabs_and_stations() {
         let mut av = crate::avionics::AvionicsState::default();
@@ -196,6 +204,11 @@ mod tests {
         assert_eq!(
             touch(tap(Screen::Right, 0.05, 0.03), &av, 11, 0),
             Some(Effect::Format(MfdSide::Right, Format::Tgp))
+        );
+        // The top row's last tab: HLD, the page over to the head-level display.
+        assert_eq!(
+            touch(tap(Screen::Right, 0.95, 0.03), &av, 11, 0),
+            Some(Effect::Format(MfdSide::Third, av.format(MfdSide::Right)))
         );
         // A store: nothing but on the weapons page, where it selects its station (the
         // centre line's, a wingtip's).
@@ -230,6 +243,27 @@ mod tests {
         assert_eq!(
             (av.format(MfdSide::Left), av.format(MfdSide::Third)),
             (Format::Sms, Format::Hsd)
+        );
+        // HLD on the right display (the pod): the pod's page up on the head-level display, the
+        // situation on the right one; HLD there again swaps them back.
+        av.select(MfdSide::Right, Format::Tgp);
+        let Some(Effect::Format(side, f)) = touch(tap(Screen::Right, 0.95, 0.03), &av, 11, 0)
+        else {
+            panic!("HLD");
+        };
+        av.select(side, f);
+        assert_eq!(
+            (av.format(MfdSide::Right), av.format(MfdSide::Third)),
+            (Format::Hsd, Format::Tgp)
+        );
+        let Some(Effect::Format(side, f)) = touch(tap(Screen::Right, 0.95, 0.03), &av, 11, 0)
+        else {
+            panic!("HLD");
+        };
+        av.select(side, f);
+        assert_eq!(
+            (av.format(MfdSide::Right), av.format(MfdSide::Third)),
+            (Format::Tgp, Format::Hsd)
         );
     }
 

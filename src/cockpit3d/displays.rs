@@ -732,6 +732,8 @@ pub(super) fn hud_material(
         style,
         sharp: false,
         ink_depth: false,
+        video: None,
+        video_proj: Vec4::ZERO,
     });
     (tex, material)
 }

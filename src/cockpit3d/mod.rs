@@ -166,6 +166,7 @@ impl Plugin for Cockpit3dPlugin {
                 hud_glass::recolour,
                 displays::update_displays,
                 physical::publish.after(displays::update_displays),
+                model::hld_see_through.after(displays::update_displays),
                 controls::animate,
                 instruments::animate,
                 levers::animate_levers,

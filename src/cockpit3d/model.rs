@@ -606,6 +606,12 @@ impl<'a> Spawner<'a> {
                     self.collimated(commands, e, &prim.mesh, at, parent);
                     continue;
                 }
+                // (Its pod picture is collimated with it.)
+                if name == "trackcam_third"
+                    && self.layout.style == super::layout::PanelStyle::Rafale
+                {
+                    continue;
+                }
                 let still = self.primitive(commands, target, name, prim, &extras, assets);
                 if let Some((mesh, material)) = still.filter(|_| !moves) {
                     let entity = target;
@@ -935,6 +941,12 @@ impl<'a> Spawner<'a> {
         let (w, h) = (tex.canvas.pw() as f32, tex.canvas.ph() as f32);
         // Canvas pixels a unit of tangent, alike both ways (circles stay round).
         let s = (w / (2.0 * half.x * HLD_OVERSCAN)).min(h / (2.0 * half.y * HLD_OVERSCAN));
+        // The pod's picture (its pixels a canvas pixel) and the page's top (canvas pixels).
+        let top = (crate::avionics::tall_offset(tex.canvas.h) * tex.canvas.scale) as f32;
+        let video = self.tc_image.and_then(|tc| {
+            let size = self.images.get(&tc.0)?.size_f32();
+            Some((tc.0.clone(), size.x / w))
+        });
         let material = self.hud_materials.add(HudGlassMaterial {
             // The hood's black round the picture.
             tint: Vec4::new(0.0, 0.0, 0.0, 1.0),
@@ -943,6 +955,13 @@ impl<'a> Spawner<'a> {
             style: Vec4::new(0.0, 1.0, 0.0, 0.0),
             sharp: false,
             ink_depth: false,
+            // The pod's picture under the page's blank texels while it is up (`style.w`,
+            // `hld_see_through`): where the page has it (`draw_bare`: the `HIRES` page in the
+            // tall canvas's middle).
+            video: video.as_ref().map(|(image, _)| image.clone()),
+            video_proj: video.as_ref().map_or(Vec4::ZERO, |&(_, k)| {
+                Vec4::new((w / 2.0 - s * mid.x) * k, (h / 2.0 + s * mid.y - top) * k, s * k, s * k)
+            }),
         });
         let local_frame = Transform::from_matrix(parent.to_matrix().inverse() * Mat4::from_quat(q));
         let mut ec = commands.entity(e);
@@ -1213,6 +1232,25 @@ impl Merged {
             m.insert_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangents);
         }
         m
+    }
+}
+
+/// The Rafale's head-level display: the pod's picture under the page's blank texels while it
+/// is up there (`update_displays` makes them clear).
+pub(super) fn hld_see_through(
+    screens: Query<(&CanvasRole, &crate::canvas::CanvasTexture, &MeshMaterial3d<HudGlassMaterial>)>,
+    mut materials: ResMut<Assets<HudGlassMaterial>>,
+) {
+    for (role, tex, material) in &screens {
+        if *role != CanvasRole::Third {
+            continue;
+        }
+        let on = if tex.transparent { 1.0 } else { 0.0 };
+        if materials.get(&material.0).is_some_and(|m| m.video.is_some() && m.style.w != on)
+            && let Some(mut m) = materials.get_mut(&material.0)
+        {
+            m.style.w = on;
+        }
     }
 }
 

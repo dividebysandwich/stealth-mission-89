@@ -45,6 +45,14 @@ pub fn has(f: Format) -> bool {
     BOTTOM_TABS.iter().chain(&TOP_TABS).any(|t| t.1 == f) || f == Format::Hsd
 }
 
+/// A lateral display's tab: a page, or HLD (its page over to the head-level display, the
+/// head-level display's back here).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Page(Format),
+    Hld,
+}
+
 /// A tab's rectangle (min, max): `k` of `n` along the top or the bottom.
 fn tab_rect(k: usize, n: usize, top: bool) -> (Vec2, Vec2) {
     let u = units();
@@ -53,13 +61,23 @@ fn tab_rect(k: usize, n: usize, top: bool) -> (Vec2, Vec2) {
     (Vec2::new(k as f32 * w, y0), Vec2::new((k + 1) as f32 * w, y0 + TAB))
 }
 
+/// The tabs of a row: (label, tab).
+fn row(top: bool) -> Vec<(&'static str, Tab)> {
+    if top {
+        TOP_TABS.iter().map(|&(l, f)| (l, Tab::Page(f))).chain([("HLD", Tab::Hld)]).collect()
+    } else {
+        BOTTOM_TABS.iter().map(|&(l, f)| (l, Tab::Page(f))).collect()
+    }
+}
+
 /// The tab at a point of a lateral display (units).
-pub fn tab_at(at: Vec2) -> Option<Format> {
-    for (top, tabs) in [(true, &TOP_TABS[..]), (false, &BOTTOM_TABS[..])] {
-        for (k, &(_, f)) in tabs.iter().enumerate() {
+pub fn tab_at(at: Vec2) -> Option<Tab> {
+    for top in [true, false] {
+        let tabs = row(top);
+        for (k, &(_, tab)) in tabs.iter().enumerate() {
             let (a, b) = tab_rect(k, tabs.len(), top);
             if at.x >= a.x && at.x < b.x && at.y >= a.y && at.y < b.y {
-                return Some(f);
+                return Some(tab);
             }
         }
     }
@@ -71,16 +89,17 @@ fn text(c: &mut Canvas, x: f32, y: f32, s: &str, h: f32, col: u8, align: Align) 
 }
 
 /// The lateral display's tab bands over its page: the page's tab lit (green on dark), the
-/// others cyan in their frames.
+/// others cyan in their frames (HLD last along the top).
 pub fn chrome(c: &mut Canvas, f: Format) {
     let u = units();
     c.fill_rect(0, 0, u.x as i32, TAB as i32, BLACK);
     c.fill_rect(0, (u.y - TAB) as i32, u.x as i32, TAB as i32 + 1, BLACK);
-    for (top, tabs) in [(true, &TOP_TABS[..]), (false, &BOTTOM_TABS[..])] {
-        for (k, &(label, tf)) in tabs.iter().enumerate() {
+    for top in [true, false] {
+        let tabs = row(top);
+        for (k, &(label, tab)) in tabs.iter().enumerate() {
             let (a, b) = tab_rect(k, tabs.len(), top);
             let (a, b) = (a + Vec2::splat(1.5), b - Vec2::splat(1.5));
-            let on = tf == f;
+            let on = tab == Tab::Page(f);
             if on {
                 c.fill_rect(a.x as i32, a.y as i32, (b.x - a.x) as i32, (b.y - a.y) as i32, DARK);
             }

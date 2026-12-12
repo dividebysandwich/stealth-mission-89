@@ -16,8 +16,13 @@
 // Canvas pixel of the boresight (xy), canvas pixels per unit of the tangent plane (zw).
 @group(#{MATERIAL_BIND_GROUP}) @binding(3) var<uniform> proj: vec4<f32>;
 // x: 1 = modern HUD (monochrome ink drawn in the HUD colour), y: brightness, z: the colour
-// (`HudColour`: green, amber, cyan, white, red, purple).
+// (`HudColour`: green, amber, cyan, white, red, purple), w: 1 = the video under the blank texels.
 @group(#{MATERIAL_BIND_GROUP}) @binding(4) var<uniform> style: vec4<f32>;
+// A picture under the canvas (the Rafale's pod picture on its head-level display) and its
+// projection (as `proj`, in its pixels).
+@group(#{MATERIAL_BIND_GROUP}) @binding(5) var video_texture: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(6) var video_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(7) var<uniform> video_proj: vec4<f32>;
 
 // The modern HUD's colours (linear), indexed by style.z.
 const HUD_COLOURS: array<vec3<f32>, 6> = array<vec3<f32>, 6>(
@@ -96,14 +101,22 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let rgb = colours[clamp(u32(style.z), 0u, 5u)] * style.y * (0.75 + 0.6 * core);
         return vec4<f32>(rgb, a);
     }
-    // The ink over the tint over what is behind.
+    // The ink over the tint (or the video) over what is behind.
+    var under = tint;
+    if style.w > 0.5 {
+        let v = vec2<f32>(video_proj.x + video_proj.z * in.dir.x / z, video_proj.y - video_proj.w * in.dir.y / z);
+        let vsize = vec2<f32>(textureDimensions(video_texture));
+        if v.x >= 0.0 && v.y >= 0.0 && v.x < vsize.x && v.y < vsize.y {
+            under = vec4<f32>(textureSampleLevel(video_texture, video_sampler, v / vsize, 0.0).rgb, 1.0);
+        }
+    }
     let a = select(0.0, c.a, inside);
     if a <= 0.01 {
-        if tint.a <= 0.0 {
+        if under.a <= 0.0 {
             discard;
         }
-        return tint;
+        return under;
     }
-    let out_a = a + (1.0 - a) * tint.a;
-    return vec4<f32>((c.rgb * style.y + (1.0 - a) * tint.a * tint.rgb) / out_a, out_a);
+    let out_a = a + (1.0 - a) * under.a;
+    return vec4<f32>((c.rgb * style.y + (1.0 - a) * under.a * under.rgb) / out_a, out_a);
 }
