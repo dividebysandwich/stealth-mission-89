@@ -286,6 +286,7 @@ impl CampaignState {
             achieved_at: s.progress.achieved_at,
             effects: s.progress.effects.clone(),
             crew: s.crew.iter().filter_map(|&p| self.player_name(p)).map(str::to_string).collect(),
+            kills: s.progress.kills.clone(),
         };
         let mut record = record;
         // Under the airframe rule his aircraft lost is one fewer of the friendly side's.
@@ -467,6 +468,11 @@ impl CampaignState {
                 }
                 (Report::AaaDestroyed { index, by }, _) if mine(by) => {
                     s.progress.aaa_destroyed.push(*index);
+                }
+                (Report::Kill { by, line }, _) if *by == slot.id => {
+                    if s.progress.kills.len() < KILLS_LISTED {
+                        s.progress.kills.push(line.clone());
+                    }
                 }
                 (Report::FlightDestroyed { side: Side::Red, x, y, by, .. }, obj) if mine(by) => {
                     s.progress.air_kills += 1;

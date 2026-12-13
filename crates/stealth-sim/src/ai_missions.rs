@@ -123,6 +123,7 @@ fn flight(
         reported: false,
         killed_by: None,
         killed_by_radar: None,
+        killed_with: None,
         strike: None,
         strike_aaa: false,
         kamikaze: false,

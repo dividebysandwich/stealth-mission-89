@@ -196,6 +196,9 @@ pub struct Sim {
     /// The pilot whose weapon is being flown (kills are his).
     #[serde(skip)]
     pub(crate) credit: Option<u8>,
+    /// The weapon (type index) being flown for him, for the kills' record.
+    #[serde(skip)]
+    pub(crate) credit_weapon: Option<i16>,
     /// The local player's radar is switched off (standby): the friendly side's air picture
     /// leaves out what it would see (set by the client).
     #[serde(skip)]
@@ -544,6 +547,7 @@ impl Sim {
             aaa_pilot: Vec::new(),
             alarm_pilot: 0,
             credit: None,
+            credit_weapon: None,
             player_radar_off: false,
             pl: Pilot {
                 id: 0,

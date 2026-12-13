@@ -291,6 +291,10 @@ pub const HOME_RADIUS: i32 = 0x40;
 pub const POINTS_AIR_KILL: i32 = 50;
 pub const POINTS_GROUND_KILL: i32 = 20;
 pub const POINTS_LANDED: i32 = 25;
+
+/// A sortie's debrief lists at most this many of its kills.
+pub const KILLS_LISTED: usize = 40;
+
 /// A package: objectives of two or more kinds achieved at one place within this time; each
 /// sortie of it earns this bonus (once).
 pub const PACKAGE_WINDOW: f64 = 15.0 * 60.0;

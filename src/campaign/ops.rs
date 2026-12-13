@@ -2298,6 +2298,10 @@ fn debrief(ui: &mut egui::Ui, c: &ActiveCampaign) {
     let mins = ((r.ended - r.started) / 60.0).round();
     ui.label(t!("ops-flight-time", mins = mins as i64));
     ui.label(t!("ops-kills", air = r.air_kills, ground = r.ground_kills));
+    // What they were, where, and an aircraft's weapon and range.
+    for k in &r.kills {
+        ui.label(egui::RichText::new(format!("  {}", k.tr())).color(GREEN));
+    }
     if !r.crew.is_empty() {
         ui.label(t!("ops-crew", names = r.crew.join(", ")));
     }

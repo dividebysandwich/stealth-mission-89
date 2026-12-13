@@ -1367,6 +1367,9 @@ pub enum SimEvent {
         /// The SAM radar (`Sim::units` index) whose missile shot it down.
         #[serde(default)]
         radar: Option<usize>,
+        /// The player's weapon (type index) that shot it down.
+        #[serde(default)]
+        weapon: Option<i16>,
     },
     /// Campaign: supply convoy `tag` is over: it reached its base with `trucks` trucks still
     /// running (0: all lost, or it turned back) and left the world.

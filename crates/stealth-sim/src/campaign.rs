@@ -233,6 +233,9 @@ pub struct CampaignFlight {
     /// The SAM radar (AAA unit) whose missile shot it down.
     #[serde(default)]
     pub killed_by_radar: Option<u16>,
+    /// The weapon (type index) of the pilot who shot it down.
+    #[serde(default)]
+    pub killed_with: Option<i16>,
     /// Strike aircraft: the object it attacks (None once it has fired).
     #[serde(default)]
     pub strike: Option<i32>,
@@ -1611,6 +1614,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -1713,6 +1717,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -1795,6 +1800,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: Some(target as i32),
             kamikaze,
@@ -1868,6 +1874,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -2030,6 +2037,7 @@ impl Sim {
                     by_player: !f.killed_by_ai,
                     by: if f.killed_by_ai { None } else { f.killed_by },
                     radar: f.killed_by_radar.map(usize::from),
+                    weapon: if f.killed_by_ai { None } else { f.killed_with },
                 });
             }
             // Down, or stopped at the end of its landing roll.

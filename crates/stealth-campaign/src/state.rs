@@ -788,6 +788,9 @@ pub struct Progress {
     /// What the sortie changed in the war (the debrief).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Text>,
+    /// What he destroyed, and where (the debrief).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kills: Vec<Text>,
     /// Flown in the helicopter: the player's own insertion (its id), seconds landed where it
     /// counts (unloading the troops, the downed pilot boarding), the downed pilot aboard and
     /// brought home.
@@ -894,6 +897,9 @@ pub struct SortieRecord {
     /// The other players aboard (their names), who share its credit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crew: Vec<String>,
+    /// What he destroyed, and where.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kills: Vec<Text>,
 }
 
 /// A player's kills from the consoles (the Patriot's, the NASAMS's and the Gepard's, the drone

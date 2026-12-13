@@ -1286,6 +1286,29 @@ fn finished(ev: &[CampaignEvent]) -> SortieRecord {
         .expect("finished")
 }
 
+/// The debrief lists what the pilot destroyed and where (the host's lines), not another's.
+#[test]
+fn the_sortie_record_lists_the_pilots_kills() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    take(&mut c, P0, MissionKind::Recon);
+    let line = stealth_i18n::text!(
+        "ops-kill-weapon",
+        what = "A-50",
+        place = "Orsha",
+        weapon = "AIM-174",
+        km = 287
+    );
+    let other = stealth_i18n::text!("ops-kill-near", what = "ZSU-23-4", place = "Orsha");
+    let kills = [
+        Report::Kill { by: P0, line: line.clone() },
+        Report::Kill { by: PlayerId(P0.0 + 1), line: other },
+    ];
+    c.tick(1.0, &WorldView::default(), &kills);
+    let r = finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    assert_eq!(r.kills, vec![line]);
+}
+
 #[test]
 fn sorties_earn_points_and_pilots_keep_their_record() {
     let mut c = campaign("central_europe", 3);

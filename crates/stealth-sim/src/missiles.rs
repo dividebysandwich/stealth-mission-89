@@ -146,10 +146,12 @@ impl Sim {
             self.credit = Some(self.pl.id);
             for s in Self::own_slots() {
                 if self.proj[s].ttl != 0 {
+                    self.credit_weapon = i16::try_from(self.proj[s].weapon).ok();
                     self.missile_frame(s);
                 }
             }
             self.credit = None;
+            self.credit_weapon = None;
         }
         // The other pilots' missiles homing on a pilot light his warnings.
         for (k, close) in std::mem::take(&mut self.pilot_threats) {
