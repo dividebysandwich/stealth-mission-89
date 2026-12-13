@@ -462,10 +462,15 @@ fn msaa_override() -> Option<Msaa> {
     })
 }
 
-/// The cameras that take the MSAA option: the main views and the menu scenes' pod cameras.
+/// The cameras that take the MSAA option: the main views, the menu scenes' pod cameras and the
+/// REFERENCE window's preview (its cockpits' buttons and lamps as smooth as in flight).
 type MsaaCameras = (
     With<Camera3d>,
-    Or<(Without<crate::camera::OffscreenCamera>, With<crate::menu_scene::pod::PodCamera>)>,
+    Or<(
+        Without<crate::camera::OffscreenCamera>,
+        With<crate::menu_scene::pod::PodCamera>,
+        With<crate::reference::ReferenceCamera>,
+    )>,
 );
 
 /// The MSAA option: 4x MSAA, 2x in VR (4x cost the Steam Frame 2 ms per frame, over its 72 Hz

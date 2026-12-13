@@ -346,6 +346,25 @@ fn console(
     );
 }
 
+/// The console's screens at a moment of the orbit (the REFERENCE window's preview cockpit):
+/// the crosshair on a vehicle below the left side, the 40 mm laid, the magazines full; the
+/// overlay on black (no pod picture behind it).
+pub(crate) fn draw_still_console(screens: &mut SceneScreens, t: f32) {
+    let los = Vec3::new(-0.55, -0.83, -0.1).normalize();
+    let range = HEIGHT / 0.83;
+    let tof = range as f64 / stealth_sim::gunship::SHELL_SPEED[0];
+    if let Some(mut tex) = screens.canvas(Screen::Console(ConsoleScreen::Eo)) {
+        let look = crate::gunner::gimbal_look(Quat::IDENTITY, los);
+        draw_eo(&mut tex.canvas, t, 0, MAGAZINE, tof, range, &look);
+        tex.transparent = false;
+        tex.dirty = true;
+    }
+    if let Some(mut tex) = screens.canvas(Screen::Console(ConsoleScreen::Info)) {
+        draw_info(&mut tex.canvas, HEIGHT, SPEED, 0, MAGAZINE);
+        tex.dirty = true;
+    }
+}
+
 /// The pod picture's overlay (as `gunner::draw_screen`'s): the crosshair, FLIR, the point
 /// track and the zoom, the guns and the solution, the gimbal's scope.
 fn draw_eo(

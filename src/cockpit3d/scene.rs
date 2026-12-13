@@ -3,6 +3,7 @@
 //! made-up pictures (the flight's display systems don't run in the menu).
 
 use bevy::app::Propagate;
+use bevy::camera::visibility::RenderLayers;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
@@ -22,7 +23,23 @@ pub enum Screen {
     /// The F-117A's and the Tornado's third MFD, the F-22A's fourth.
     Third,
     Fourth,
+    /// The other displays named after MFDs: the left and right ones of the F-22A, the C-5, the
+    /// C-130, the CH-47, the RAH-66 and the Rafale, the Rafale's auxiliary one.
+    Lmpd,
+    Rmpd,
+    Aux,
     Hud,
+    /// The instruments drawn on screens: the attitude display, the approach indexer, the RWR
+    /// scope, the terrain following radar's, the data entry display.
+    Adi,
+    Approach,
+    Rwr,
+    Tfr,
+    Ded,
+    /// The F-14 pilot's vertical and horizontal displays, the F-35C's panoramic display.
+    F14Vdi,
+    F14Hsd,
+    Pcd,
     /// The A-6's: the pilot's vertical and horizontal displays, the bombardier/navigator's
     /// radar indicator and sensor scope.
     Vdi,
@@ -43,7 +60,18 @@ impl Screen {
             Screen::Right => CanvasRole::Right,
             Screen::Third => CanvasRole::Third,
             Screen::Fourth => CanvasRole::Fourth,
+            Screen::Lmpd => CanvasRole::Lmpd,
+            Screen::Rmpd => CanvasRole::Rmpd,
+            Screen::Aux => CanvasRole::Aux,
             Screen::Hud => CanvasRole::Hud,
+            Screen::Adi => CanvasRole::Adi,
+            Screen::Approach => CanvasRole::Approach,
+            Screen::Rwr => CanvasRole::Rwr,
+            Screen::Tfr => CanvasRole::Tfr,
+            Screen::Ded => CanvasRole::Ded,
+            Screen::F14Vdi => CanvasRole::F14Vdi,
+            Screen::F14Hsd => CanvasRole::F14Hsd,
+            Screen::Pcd => CanvasRole::Pcd,
             Screen::Vdi => CanvasRole::Vdi,
             Screen::Phd => CanvasRole::Phd,
             Screen::Dvri => CanvasRole::Dvri,
@@ -128,6 +156,17 @@ impl SceneCockpits<'_> {
         seat: Seat,
         pod: Option<Handle<Image>>,
     ) -> Option<Entity> {
+        self.spawn_on_layer(commands, parent, seat, pod, super::eye_only())
+    }
+
+    pub fn spawn_on_layer(
+        &mut self,
+        commands: &mut Commands,
+        parent: Entity,
+        seat: Seat,
+        pod: Option<Handle<Image>>,
+        layers: RenderLayers,
+    ) -> Option<Entity> {
         if !self.ready(seat) {
             return None;
         }
@@ -139,7 +178,7 @@ impl SceneCockpits<'_> {
             .spawn((
                 Transform::from_translation(eye).with_scale(Vec3::splat(1.0 / scale)),
                 Visibility::default(),
-                Propagate(super::eye_only()),
+                Propagate(layers),
             ))
             .id();
         commands.entity(parent).add_child(root);
@@ -182,16 +221,35 @@ impl SceneCockpits<'_> {
 /// pictures behind them.
 #[derive(SystemParam)]
 pub struct SceneScreens<'w, 's> {
-    roles: Query<'w, 's, (Entity, &'static CanvasRole, &'static GlobalTransform)>,
+    roles: Query<
+        'w,
+        's,
+        (Entity, &'static CanvasRole, &'static GlobalTransform, Option<&'static RenderLayers>),
+    >,
     canvases: Query<'w, 's, &'static mut CanvasTexture>,
     pictures: Query<'w, 's, (&'static TrackCamScreen, &'static mut Visibility)>,
+    /// The REFERENCE window's preview cockpit's screens (`of_preview`), not the scene's.
+    preview: Local<'s, bool>,
 }
 
 impl SceneScreens<'_, '_> {
+    /// From now on this system's screens are the REFERENCE window's preview cockpit's (on the
+    /// preview's layer), not the scene's.
+    pub fn of_preview(&mut self) {
+        *self.preview = true;
+    }
+
     /// A screen's entity and where it is (its mesh's middle).
     pub fn find(&self, s: Screen) -> Option<(Entity, &GlobalTransform)> {
         let role = s.role();
-        self.roles.iter().find(|(_, r, _)| **r == role).map(|(e, _, g)| (e, g))
+        let preview = RenderLayers::layer(crate::camera::PREVIEW_LAYER);
+        let wanted = *self.preview;
+        self.roles
+            .iter()
+            .find(|(_, r, _, layers)| {
+                **r == role && layers.is_some_and(|l| l.intersects(&preview)) == wanted
+            })
+            .map(|(e, _, g, _)| (e, g))
     }
 
     /// A screen's canvas, to draw.

@@ -174,6 +174,8 @@ Testing and screenshots
   --open-reference [name]      start with the REFERENCE open, on the unit of that name
   --reference-view <yaw,pitch,zoom>
                                hold its preview at that view (degrees)
+  --reference-seat <front|back|side>
+                               show that seat's cockpit (--reference-view: its look)
   --open-voices                start with the VOICES dialog open
   --atc-voice, --pilot-voice <voice[:speaker]>
                                the spoken ATC's voices (test runs, which skip the prefs)
