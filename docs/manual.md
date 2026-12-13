@@ -1461,8 +1461,8 @@ on the target in the orbit.
 
 ![The AC-130's cockpit](images/cockpit_ac130.png)
 
-**The TGP page.** Slew the pod onto the target (it snaps onto a vehicle near where it settles) or
-press **CZ** to cue it to the steerpoint. The **gimbal scope** in its lower right shows where the
+**The TGP page.** Slew the pod onto the target and press **Lock cursor target** (it snaps onto a
+vehicle near the point) or press **CZ** to cue it to the steerpoint. The **gimbal scope** in its lower right shows where the
 guns can reach: the small box is the guns' reach off the left wing (forward to the left, as out of
 your window), the larger frame round it 35 degrees either way and 70 degrees down. The cross is
 where the pod looks; it turns green, and so does the box, when the guns bear. Under the scope are
@@ -2542,13 +2542,15 @@ bottom right the zoom; the cross in the middle is where the pod looks.
 4. **Zoom**: the zoom button steps AUTO, 1X .. 6X; `[` / `]` zoom out and in, and so do Z / X
    while the pod is the SOI. 1X shows about 17°, each step half of that; AUTO zooms in one step
    each time the range doubles from 500 m.
-5. **Let go.** The pod holds the point (PNT). Settled within 30 m of a vehicle, building or site
-   it locks it by itself: the HUD goes to GND and the pod to SLV, following the lock. An
-   anti-aircraft gun can't be locked; the pod just holds on it. On a **moving tank or IFV** the pod
-   point-tracks the vehicle as it drives, and the lock follows it until it is destroyed.
-6. Otherwise press **Lock cursor target** (keypad Enter, the left thumbstick click in VR, or a
-   bound button): it locks the object nearest the pod's point within about 125 m, else the
-   ground point itself (*GROUND POINT*), and the pod follows the lock (SLV). In SP it locks the
+5. **Let go.** The pod holds the point on the ground (PNT) and locks nothing by itself: a
+   Hellfire fired now goes for that point.
+6. Press **Lock cursor target** (keypad Enter, the left thumbstick click in VR, or a bound
+   button). Within 30 m of a vehicle, building or site the pod snaps onto it and locks it: the
+   HUD goes to GND and the pod to SLV, following the lock. An anti-aircraft gun can't be locked;
+   the pod just holds on it. On a **moving tank or IFV** the pod point-tracks the vehicle as it
+   drives, and the lock follows it until it is destroyed. With nothing that near it locks the
+   object nearest the pod's point within about 125 m, else the ground point itself
+   (*GROUND POINT*), and the pod follows the lock (SLV). In SP it locks the
    ground ahead of the snowplow line; in SLV the button does nothing. Under a cloud the HUD says
    *Target obscured* and nothing is locked.
 
@@ -2614,8 +2616,8 @@ with one it looks at the lock. So:
 - **A Hellfire fired without a lock goes where you are looking** (and keeps following the pod,
   so keep looking at the target until it hits).
 - **To lock a ground target by looking at it:** look at it, nudge the slew with the TGP the SOI
-  (the pod goes to AREA from your line of sight), and let go: it settles on the point and locks
-  what is there (5.2, step 5), or press **Lock cursor target**. T and B also pick targets in the
+  (the pod goes to AREA from your line of sight), let go and press **Lock cursor target**: it
+  locks what is there (5.2, step 6). T and B also pick targets in the
   pod's direction.
 - **Aircraft** lock as on the F-16C: the Sidewinder's seeker follows your eyes (5.3).
 

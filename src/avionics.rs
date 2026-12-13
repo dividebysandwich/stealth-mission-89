@@ -4307,7 +4307,7 @@ pub(crate) fn update_pod(
     };
     let ground = pod_terrain(a, pos.0, theater.as_deref());
     // The pod to where the helmet sight looks, as if slewed there (it settles into a point
-    // track, onto a unit there).
+    // track on the ground there; the lock key locks a unit there).
     if to_helmet && let Some(d) = state.av.helmet {
         let tgp = &mut state.av.tgp;
         tgp.mode = TgpMode::Area(
@@ -4369,14 +4369,23 @@ pub(crate) fn update_pod(
             _ => tgp.track = None,
         }
     }
-    let slewed = matches!(tgp.mode, TgpMode::Area(_));
     let los = pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground);
-    // Settled near a unit, or CZ'd onto a steerpoint on one: the pod snaps onto it, locked as
-    // by the lock key (a gun or vehicle held in point track, the simulation's point on it).
-    if (slewed || cz)
-        && let TgpMode::Point(p) = tgp.mode
+    let lock_now = lock && soi && tgp.mode != TgpMode::Slaved;
+    // The lock key with the pod's point near a unit, or a CZ onto a steerpoint on one: the pod
+    // snaps onto it, locked (a gun or vehicle held in point track, the simulation's point on
+    // it). Slewed and let go, it only holds its ground point: it locked whatever it settled
+    // near by itself, a vehicle when the crew wanted the ground point (a Hellfire's spot).
+    let at = match tgp.mode {
+        TgpMode::Point(p) => Some(p),
+        _ => los,
+    };
+    let mut snapped = false;
+    if (cz || lock_now)
+        && tgp.track.is_none()
+        && let Some(p) = at
         && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, p, &ground))
     {
+        snapped = true;
         match snap {
             Snap::Object(object) => {
                 tgp.mode = TgpMode::Slaved;
@@ -4398,7 +4407,7 @@ pub(crate) fn update_pod(
     }
     tgp.los_ground = los.filter(|_| shown || turret);
     tgp.los = pod_direction(tgp, a.orientation, origin).or(looking).filter(|_| shown || turret);
-    if lock && soi && tgp.mode != TgpMode::Slaved {
+    if lock_now && !snapped {
         match los {
             // A gun or vehicle: the simulation's point follows it.
             Some(_) if tgp.track.is_some() => {
