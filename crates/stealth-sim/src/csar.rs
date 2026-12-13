@@ -130,14 +130,15 @@ impl Sim {
         i
     }
 
-    /// Nearest airfield (not disabled) to a point, friendly or enemy.
+    /// Nearest airfield (not disabled) to a point, friendly or enemy; a friendly forward arming
+    /// and refuelling point too.
     fn nearest_airfield(&self, x: i32, y: i32, friendly: bool) -> Option<usize> {
         self.objects
             .iter()
             .enumerate()
             .skip(3)
             .filter(|(_, o)| {
-                o.flags & oflags::AIRFIELD != 0
+                o.flags & (oflags::AIRFIELD | if friendly { oflags::FARP } else { 0 }) != 0
                     && o.flags & (oflags::DISABLED | oflags::NEUTRAL | oflags::CARRIER) == 0
                     && (o.flags & oflags::FRIENDLY != 0) == friendly
             })
@@ -149,7 +150,7 @@ impl Sim {
     /// as before.
     pub(crate) fn start_csar(&mut self) -> bool {
         let (x, y, _) = self.pl.chute;
-        let cell = ((y >> 11).clamp(0, 15) * 16 + (x >> 11).clamp(0, 15)) as usize;
+        let cell = self.span.index_clamped(x, y, 16);
         // A campaign's front moves: the side of the nearest airfield anyone holds.
         let enemy = if self.opts.campaign {
             self.objects
@@ -439,8 +440,8 @@ impl Sim {
         let mv = cdiv(u.speed, fs);
         u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, mv));
         u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, mv));
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         // Landed back at base.
         if hover && u.flags & fflags::RTB != 0 && d < 0x10 {
             let ground = self.hill_alt(u.x, u.y);

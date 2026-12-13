@@ -19,7 +19,7 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
 use bevy::math::DVec2;
 use bevy::mesh::{PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 
 use crate::models::ModelLibrary;
 use crate::palette::{Palette, REMAP_DETAIL_HIGH, VgaPalette, index_from_name, is_water};
@@ -228,8 +228,8 @@ fn placements(theater: &Theater) -> (Vec<DVec2>, HashMap<usize, Vec<(DVec2, f64)
         let unit = LEVEL_UNIT[lod];
         let lo = if lod == 4 { -2 } else { 0 };
         let centre = |c: i32| (c as f64 * 4096.0 + 2048.0) * unit;
-        for row in lo..GRID_DIM[lod] + lo {
-            for col in lo..GRID_DIM[lod] + lo {
+        for row in lo..theater.grid.dim(lod) + lo {
+            for col in lo..theater.grid.dim(lod) + lo {
                 let tile = theater.grid.tile(lod, col, row) as usize;
                 for o in
                     theater.tiles.tiles.get(lod).and_then(|t| t.get(tile)).into_iter().flatten()

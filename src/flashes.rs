@@ -120,7 +120,7 @@ fn update(
     {
         for &(x, y, alt, kind) in &c.explosions {
             let look = match kind {
-                crate::explosions::FLAK => FLAK,
+                crate::explosions::FLAK | crate::explosions::HEAVY_FLAK => FLAK,
                 -6 => BOMB,
                 // Gun rounds hitting: too small to light anything.
                 -1 => continue,

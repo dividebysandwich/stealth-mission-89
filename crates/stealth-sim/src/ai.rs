@@ -19,6 +19,12 @@ const FINAL_ROOM: i32 = 150;
 const FINAL_FLAT: i32 = 0x80;
 /// Its climb then (about 8 degrees).
 const FINAL_CLIMB: i32 = 0x600;
+/// A jet off the runway climbs at least this steeply (BAM, the pitch held about 5 degrees above
+/// it) for each step of agility over the least, from `TAKEOFF_CLIMB.0`, until this high above
+/// the ground (250 m): clear of the trees and buildings past the runway's end, however far off
+/// its goal is.
+const TAKEOFF_CLIMB: (i32, i32) = (0x80, 0x100);
+const TAKEOFF_CLEAR: i32 = 512;
 /// A campaign aircraft chasing another leads it by a second for this many world units of
 /// range (about 500 m).
 const PURSUIT_LEAD: f32 = 1000.0;
@@ -32,6 +38,13 @@ const CIRCUIT_S: i32 = 520;
 const TRAFFIC_REST_S: i32 = 180;
 
 impl Sim {
+    /// A map delta (or a point the flights steer for) as they take it: wrapped to 16 bits on a
+    /// classic map, as it always was; whole on a larger one, whose deltas pass 16 bits (wrapped,
+    /// a base 700 km west reads as 300 km east).
+    pub(crate) fn d16(&self, v: i32) -> i32 {
+        if self.span.is_classic() { s16(v) } else { v }
+    }
+
     pub(crate) fn update_aircraft(&mut self, present: &[usize]) {
         for &k in present {
             self.activate(k);
@@ -110,7 +123,7 @@ impl Sim {
                 .present()
                 .into_iter()
                 .filter_map(|k| self.pilot_ref(k).seen.map(|(x, y, _)| (k, x, y)))
-                .min_by_key(|&(k, x, y)| (approx(s16(x - u.x), s16(y - u.y)), k))
+                .min_by_key(|&(k, x, y)| (approx(self.d16(x - u.x), self.d16(y - u.y)), k))
                 .map(|(k, _, _)| k as u8);
             seen.unwrap_or_else(|| self.nearest_pilot(self.alarm_pilot, true, u.x, u.y))
         } else {
@@ -138,7 +151,7 @@ impl Sim {
         // A campaign fighter's quarry nearer than the pilot the defences reported: it stays on it.
         let quarry_nearer = self.campaign_pursuit(i).is_some_and(|(x, y, _)| {
             let (sx, sy) = self.pl.seen.map_or((self.ref_x, self.ref_y), |(x, y, _)| (x, y));
-            approx(s16(x - u.x), s16(y - u.y)) < approx(s16(sx - u.x), s16(sy - u.y))
+            approx(self.d16(x - u.x), self.d16(y - u.y)) < approx(self.d16(sx - u.x), self.d16(sy - u.y))
         });
         // A strike aircraft pressed on its way home fights first.
         let pressed = self.campaign_defending(i) && u.flags & fflags::FINAL == 0;
@@ -149,7 +162,7 @@ impl Sim {
                 // it moves with the aircraft, which a fast jet that turns wide circles for
                 // ever).
                 let campaign = self.campaign_flight(i).is_some();
-                tx = if campaign { b.x } else { s16(b.x - 2 * s16(u.x - b.x)) };
+                tx = if campaign { b.x } else { self.d16(b.x - 2 * self.d16(u.x - b.x)) };
                 ty = b.y;
                 let glide = if (abs16(u.x - b.x) + b.flags) & 0x200 != 0 {
                     crate::catapult::AI_DECK_ALT
@@ -158,14 +171,14 @@ impl Sim {
                 };
                 // It keeps clear of the hills ahead on the way in, down to the runway's flat
                 // ground.
-                tz = if campaign && approx(s16(u.x - b.x), s16(u.y - b.y)) > FINAL_FLAT {
+                tz = if campaign && approx(self.d16(u.x - b.x), self.d16(u.y - b.y)) > FINAL_FLAT {
                     glide.max(self.ground_ahead(&u) + FINAL_ROOM)
                 } else {
                     glide
                 };
             } else {
                 tx = b.x;
-                ty = s16(b.y + self.ns * 0x280);
+                ty = self.d16(b.y + self.ns * 0x280);
                 tz = approx(u.x - tx, u.y - ty) + 2000;
             }
             mode = 2;
@@ -210,7 +223,7 @@ impl Sim {
             mode = 4;
             let e = self.flights[j];
             let v = self.flight_vel.get(j).copied().unwrap_or_default();
-            let d = approx(s16(e.x - u.x), s16(e.y - u.y)) as f32;
+            let d = approx(self.d16(e.x - u.x), self.d16(e.y - u.y)) as f32;
             let lead = (d * 32.0 / PURSUIT_LEAD).clamp(0.3, 3.0);
             tx = e.x + (v[0] * lead / 32.0) as i32;
             ty = e.y + (v[1] * lead / 32.0) as i32;
@@ -239,8 +252,8 @@ impl Sim {
             {
                 let l = self.flights[self.escort_leader as usize];
                 let a = s16((i as i32 & 7) * 0x800 + l.heading - 0x1800);
-                x = s16(l.x + self.trig.sin_mul(a, l.speed));
-                y = s16(l.y - self.trig.cos_mul(a, l.speed));
+                x = self.d16(l.x + self.trig.sin_mul(a, l.speed));
+                y = self.d16(l.y - self.trig.cos_mul(a, l.speed));
                 z = l.alt + (i as i32 & 7) * 0x40;
             } else {
                 if ((i as i32 * 8 + self.mission_tick) & 0xBF) == 0
@@ -293,16 +306,16 @@ impl Sim {
             tz = z;
         }
         u.mode = mode;
-        let dx = s16(tx - u.x);
-        let dy = s16(ty - u.y);
-        let brg = bearing(dx, s16(-dy));
+        let dx = self.d16(tx - u.x);
+        let dy = self.d16(ty - u.y);
+        let brg = bearing(dx, self.d16(-dy));
         let rng = approx(dx, dy);
         let mut pitch_cmd = clamp_q(bearing(s16(tz - u.alt) >> 5, rng), -0x2000, 0x1000);
         // A campaign aircraft on final under the ground ahead (it turned in low over the
         // hills): it climbs clear first (the glide's pitch is a shallow one so far out).
         if u.flags & fflags::FINAL != 0
             && self.campaign_flight(i).is_some()
-            && approx(s16(u.x - tx), s16(u.y - ty)) > FINAL_FLAT
+            && approx(self.d16(u.x - tx), self.d16(u.y - ty)) > FINAL_FLAT
             && u.alt < self.ground_ahead(&u) + FINAL_ROOM
         {
             pitch_cmd = pitch_cmd.max(FINAL_CLIMB);
@@ -361,7 +374,7 @@ impl Sim {
                 use crate::ai_flight::{inside_turn, rad};
                 let rate = (t.agility as f64 * 512.0).max(1.0) * std::f64::consts::PI / 32768.0;
                 let radius = u.speed.max(1) as f64 / rate;
-                let to = (s16(tx - u.x) as f64 * 32.0, s16(ty - u.y) as f64 * 32.0);
+                let to = (self.d16(tx - u.x) as f64 * 32.0, self.d16(ty - u.y) as f64 * 32.0);
                 if inside_turn(to, rad(u.heading), rad(s16(brg - u.heading)), radius) {
                     roll_cmd = 0;
                     if u.alt < self.ground_ahead(&u) + EXTEND_ROOM {
@@ -509,11 +522,19 @@ impl Sim {
         if u.flags & fflags::TAKEOFF != 0 && self.catapult_step(i, u) {
             return;
         }
+        let ground = self
+            .tiles
+            .as_ref()
+            .map_or(0, |t| t.relief.height(u.x, u.y).max(t.hills.ground_alt(u.x, u.y)));
         if u.flags & fflags::TAKEOFF != 0 {
             if u.speed < 150 {
                 u.pitch = 0;
             } else {
                 u.pitch = s16(u.pitch + 0x100);
+                if t.kind.is_plane() && u.alt - ground < TAKEOFF_CLEAR {
+                    let floor = TAKEOFF_CLIMB.0 + TAKEOFF_CLIMB.1 * agil.max(1);
+                    pitch_cmd = pitch_cmd.max(floor);
+                }
             }
             roll_cmd = 0;
             if u.speed < t.max_speed as i32 {
@@ -540,10 +561,6 @@ impl Sim {
                 self.add_smoke(slot, u.x, u.y, u.alt);
             }
         }
-        let ground = self
-            .tiles
-            .as_ref()
-            .map_or(0, |t| t.relief.height(u.x, u.y).max(t.hills.ground_alt(u.x, u.y)));
         // The room kept under a dive (a low flyer's terrain following keeps its own).
         let room = if noe { crate::terrain_follow::NOE_CLEARANCE / 2 } else { 200 };
         if u.pitch < 0
@@ -552,7 +569,15 @@ impl Sim {
         {
             dp = 0x400;
         }
-        u.pitch = s16(u.pitch + cdiv(clamp_q(dp, -0x400, 0x400) * 4, fs));
+        // (The classic clamp turns a pitch error under -0x4000 into a pull up: a dive asked
+        // for after a steep climb, the terrain's, took the aircraft over the vertical, where it
+        // stayed, flipping round and climbing for ever. The classic dogfight keeps it.)
+        let dp = if self.opts.fix_classic_bugs && mode != 1 {
+            s16(dp).clamp(-0x400, 0x400)
+        } else {
+            clamp_q(dp, -0x400, 0x400)
+        };
+        u.pitch = s16(u.pitch + cdiv(dp * 4, fs));
         if abs16(u.pitch) > 0x4000 {
             u.heading = s16(u.heading + 0x8000);
             u.bank = s16(u.bank + 0x8000);
@@ -569,8 +594,8 @@ impl Sim {
         u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, h));
         u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, h));
         u.alt += self.trig.sin_mul(u.pitch, mv);
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         if u.alt > 30000 {
             u.pitch = 0;
         }
@@ -667,8 +692,8 @@ impl Sim {
             let (e, n) = crate::catapult::deck_point((o.x, o.y), ns, crate::catapult::DECK_START);
             u.wx = e.round() as i32;
             u.wy = (0x8000 as f64 * 32.0 - n).round() as i32;
-            u.x = (u.wx >> 5) & 0xFFFF;
-            u.y = (u.wy >> 5) & 0xFFFF;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
             u.alt = crate::catapult::AI_DECK_ALT;
             u.speed = 100;
             u.heading = s16(u.heading - 0x400);
@@ -727,6 +752,10 @@ impl Sim {
             self.traffic_base = -1;
             return;
         }
+        // No jets at a helicopter's forward arming and refuelling point.
+        if o.flags & oflags::FARP != 0 {
+            return;
+        }
         let carrier = o.flags & oflags::CARRIER != 0;
         let friendly = o.flags & oflags::FRIENDLY != 0;
         let neutral = o.flags & oflags::NEUTRAL != 0 && !friendly;
@@ -740,6 +769,18 @@ impl Sim {
             (0, 0)
         };
         let park = if friendly || neutral { 10 } else { 11 };
+        // In another era: its own types (fighter and strike aircraft of the side).
+        let side = !(neutral || friendly) as usize;
+        let era = |job, classic: i32| {
+            let blue = side == 0;
+            self.era_type(blue, job, classic)
+        };
+        use crate::era::Job;
+        let (s1, s2, park) = if self.roster().is_some() {
+            (era(Job::Fighter, s1), era(Job::Strike, s2), era(Job::Strike, park))
+        } else {
+            (s1, s2, park)
+        };
         // The two apron spots nearest the base (within 4 km), if any.
         let mut spots: Vec<(i32, i32, i32)> = self
             .parking
@@ -783,8 +824,8 @@ impl Sim {
                     crate::catapult::deck_point((o.x, o.y), self.ns, crate::catapult::PARKING[n]);
                 u.wx = e.round() as i32;
                 u.wy = (0x8000 as f64 * 32.0 - no).round() as i32;
-                u.x = (u.wx >> 5) & 0xFFFF;
-                u.y = (u.wy >> 5) & 0xFFFF;
+                u.x = u.wx >> 5;
+                u.y = u.wy >> 5;
                 u.heading = if self.ns == 1 { 0 } else { s16(0x8000) };
             } else {
                 u.x = o.x + 2 + 2 * n as i32;

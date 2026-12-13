@@ -29,7 +29,8 @@ struct Globals {
 // Brightness of unlit smoke at night.
 const NIGHT: f32 = 0.18;
 
-// x: cloud mode, y: haze distance (metres), z: lightning flash (`ParticleMaterial::params`).
+// x: cloud mode, y: haze distance (metres), z: lightning flash, w: with the goggles' tube 1 +
+// the light the clouds keep outside it (`ParticleMaterial::params`, billboard.rs).
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: vec4<f32>;
 // Storage, or a uniform buffer where there are none (WebGL2: palette_material.rs).
 #if AVAILABLE_STORAGE_BUFFER_BINDINGS > 0
@@ -101,9 +102,21 @@ fn noise(p: vec2<f32>) -> f32 {
     return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), u.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
 }
 
+// Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`): with their tube (light_info.z
+// 3) only inside its circle (goggles.rs `TUBE_Y`, `TUBE_R`), the tracking camera's picture
+// whole.
+fn nvg_seen(frag: vec2<f32>) -> bool {
+    let z = globals.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    let vp = view.viewport;
+    if (all(abs(vp.zw - globals.dots.zw) < vec2<f32>(0.5))) { return true; }
+    let d = (frag - vp.xy - vec2<f32>(0.5 * vp.z, 0.35 * vp.w)) / (0.35 * vp.w);
+    return dot(d, d) < 1.0;
+}
+
 // Night vision goggles (light_info.z), as in trail.wgsl.
-fn nvg(rgb: vec3<f32>) -> vec3<f32> {
-    if (globals.light_info.z == 0.0) { return rgb; }
+fn nvg(rgb: vec3<f32>, clip: vec4<f32>) -> vec3<f32> {
+    if (!nvg_seen(clip.xy)) { return rgb; }
     let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     let gain = mix(14.0, 2.5, clamp(globals.light_info.y, 0.0, 1.0));
     let v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
@@ -136,6 +149,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         var c = in.colour.rgb * (0.86 + 0.24 * n + 0.08 * in.uv.y) + BOLT_COLOR * params.z;
         if (globals.params.z != 0.0 && all(abs(view.viewport.zw - globals.dots.zw) < vec2<f32>(0.5))) {
             c = vec3<f32>(0.2);
+        } else if (params.w > 0.0) {
+            // The goggles' tube: shaded unseen by them (weather.rs `shade_clouds`), seen
+            // through them inside it, in the night's light round it.
+            c = select(c * (params.w - 1.0), nvg(c, in.clip_position), nvg_seen(in.clip_position.xy));
         }
         if (globals.params.w == 0.0) {
             if (a < bayer4(vec2<u32>(in.clip_position.xy) + vec2<u32>(1u, 3u))) {
@@ -154,7 +171,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if (globals.params.z != 0.0 && all(abs(view.viewport.zw - globals.dots.zw) < vec2<f32>(0.5))) {
         rgb = mix(vec3<f32>(0.12), vec3<f32>(1.0), glow);
     } else {
-        rgb = nvg(rgb);
+        rgb = nvg(rgb, in.clip_position);
     }
     // Classic shading: no blending, an ordered dither of the coverage like the plumes.
     if (globals.params.w == 0.0) {

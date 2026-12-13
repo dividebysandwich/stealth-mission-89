@@ -11,10 +11,6 @@ options-footer = Maħżuna għat-titjiriet li jmiss; l-iswiċċijiet tar-realiż
 
 options-section-language = Lingwa
 options-section-classic-modern = Klassiku / Modern
-options-cockpit = Kokpit
-    .facts =
-        Modern: skrins b'riżoluzzjoni għolja bi buttuni madwar il-ħitan
-        Klassiku: il-pannell tal-istrumenti tal-era tad-DOS u skrins 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: HUD stil F-16 b'riżoluzzjoni għolja bl-aħdar bil-modi NAV, AA u AG
@@ -130,6 +126,9 @@ options-scenery-distance = Distanza tal-pajsaġġ
     .facts = Bliet imbiegħda: 7–30 km; għelieqi: 24–30 km. Id-distanzi tas-siġar ma jinbidlux. Id-dettall awtomatiku tal-VR jista’ jqassar id-distanzi tal-pajsaġġ.
 options-city-light-distance = Distanza tad-dwal tal-belt
     .facts = Lampi tat-toroq, twieqi u dwal ta’ twissija tal-bini, indipendenti mid-distanza tal-pajsaġġ. It-temp jista’ jillimita l-viżibbiltà.
+options-render-scale = Skala tar-rendering
+    .facts = Ipinġi l-veduta 3D b'riżoluzzjoni aktar baxxa u ġġebbidha mat-tieqa: aktar mgħaġġel fuq karti grafiċi dgħajfa u skrins b'riżoluzzjoni għolja, ftit aktar imċajpar. Il-menus jibqgħu ċari. Mhux fil-VR.
+options-render-scale-forced = Riżoluzzjoni sħiħa sakemm Pixelize (Retro) ikun mixgħul
 options-cloud-quality = Sħab
 cloud-quality-auto = Awtomatiku
     .facts = Baxx fil-VR, għoli fuq l-iskrin
@@ -181,6 +180,9 @@ options-keys-joystick = TASTI U JOYSTICK
     .facts =
         Tasti tal-mappa, joystick u assi u buttuni tal-HOTAS
         Maħżuna għat-titjiriet li jmiss
+options-mfd-panels = PANNELLI MFD
+    .facts =
+        L-MFDs tiegħek stess: monitors li juru l-iskrins tal-cockpit, u l-buttuni tagħhom
 options-section-head-tracking = Traċċar tar-ras u tal-għajnejn
 options-head-tracking = Traċċar tar-Ras u tal-Għajnejn
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Dawl tal-lejl tal-kokpit
     .facts =
         Dawl aħmar baxx fil-kokpit wara d-dlam (blu-aħdar taħt in-nuċċalijiet)
         Il-master caution jippulsa bl-ambra fuq il-pannell sakemm twissija tkun attiva
+effect-cockpit-sky = Dawl tas-sema fil-cockpit
+    .facts =
+        Is-sema jdawwal il-cockpit minn fuq u l-art minn isfel, mhux b'mod uniformi
+        Id-dawriet u l-inklinazzjonijiet ibiddlu liema uċuħ jaqbdu d-dawl
+effect-cockpit-occlusion = Okklużjoni ambjentali fil-cockpit
+    .facts =
+        Iddallam il-cockpit fejn il-partijiet tiegħu stess jaħbu s-sema: l-ispazju tas-saqajn, taħt it-tarka tad-dija
+        Tinħadem meta jitgħabba l-cockpit
+effect-screen-glare = Dawl tax-xemx fuq l-iskrins
+    .facts =
+        Ix-xemx u s-sema jirriflettu fil-ħġieġ tal-iskrins u jbahhtu l-istampa
+        Fid-dell, taħt it-tarka tad-dija, jibqgħu ċari
+effect-dial-glass = Ħġieġ tal-istrumenti
+    .facts =
+        Ix-xemx tleqq u s-sema jirrifletti fil-ħġieġ tal-istrumenti
+        Mhux fid-dell tat-tarka tad-dija
 effect-nvg = Nuċċalijiet tal-vista bil-lejl
     .facts =
         Id-dwal qawwija jinfirxu f'halos, l-immaġni tkun aktar granulari fid-dlam
@@ -229,6 +247,10 @@ effect-city-lights = Dwal tal-belt
     .facts =
         Shaders moderni: bil-lejl il-bliet jleqqu b'dwal rotob, l-aktar fitti fiċ-ċentri
         Il-bini għoli juri twieqi mixgħula
+effect-world-light = Dawl tad-dinja
+    .facts =
+        Shaders moderni: ix-xemx tixgħel id-dinja bil-kulur tagħha, is-sema u l-art jimlew id-dell
+        Iż-żebgħa tal-ajruplani tleqq u tirrifletti s-sema, iċ-ċpar jiddi lejn ix-xemx
 effect-glass = Riflessjonijiet fil-ħġieġ
     .facts =
         Shaders moderni: il-ħġieġ jirrifletti s-sema
@@ -246,6 +268,7 @@ effect-ocean-waves = Oċean simulat
 effect-vapour = Fwar u fluss tar-rotor
     .facts =
         F'manuvri ħorox, linji ta' fwar mill-ponot tal-ġwienaħ
+        Qrib il-veloċità tal-ħoss, kon ta' fwar idawwar il-ġett
         Ħelikopter f'hover baxx iqajjem it-trab, jew bexx fuq l-ilma
         Vetturi jimxu jqajmu t-trab warajhom
 effect-night-sky = Sema tal-lejl
@@ -330,6 +353,17 @@ options-tracking-mouse = Ħarsa bil-fejra fit-tracking
     .facts =
         Mixgħul: il-buttuna tal-lemin tal-ġurdien xorta ddur u tagħmel zoom tal-veduta tal-kokpit
         Maqful: sakemm it-tracker jibgħat, il-buttuna tal-lemin tal-ġurdien ma tagħmel xejn fil-kokpit
+options-tracking-level = Veduta livellata fit-tracking
+    .facts =
+        Mixgħul: sakemm it-tracker jibgħat, il-veduta 'l quddiem tal-kokpit tħares livellata mal-orizzont
+        Maqful: il-veduta 'l quddiem tibqa' mxaqilba 'l isfel lejn il-pannell tal-istrumenti
+options-tracking-zoom = Żum billi tinxtref
+    .facts =
+        Mixgħul: inxtref lejn l-iskrin biex tkabbar, lura biex twessa' l-veduta (l-inxtar ma jiċċaqlaqx aktar l-għajn)
+        Mitfi: l-inxtar iċaqlaq l-għajn fil-cockpit
+options-tracking-fov-default = Kamp tal-viżjoni, fiċ-ċentru
+options-tracking-fov-min = Kamp tal-viżjoni, mixtref 'il quddiem
+options-tracking-fov-max = Kamp tal-viżjoni, mixtref lura
 options-atc = Kontroll tat-traffiku tal-ajru
     .facts =
         Telefonati tar-radju tat-torri, tal-approċċ u tal-GCA fl-ajrudromi alleati
@@ -353,3 +387,5 @@ effect-sharp-gauges = Mingħajr MFDs, strumenti u Kneeboard
     .facts =
         Pixelizzazzjoni: L-MFDs, il-ballun tal-attitudni, l-istrumenti, il-bozoz, il-qari, t-tikketti u l-Kneeboard jinġibdu ċari
 options-needs-pixelize = Teħtieġ Pixelizzazzjoni
+options-needs-cockpit-lighting = Teħtieġ Dellijiet jew Dwal puntwali
+options-needs-shadows = Teħtieġ Dellijiet

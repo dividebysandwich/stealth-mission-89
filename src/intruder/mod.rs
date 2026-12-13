@@ -372,6 +372,9 @@ pub enum Key {
     /// The bombardier/navigator's camera button: a frame from the camera pod, whatever is
     /// selected.
     Camera,
+    /// POD FWD beside it: the targeting pod straight ahead of the nose (and a little down), the
+    /// locks dropped, as SP on a targeting pod page.
+    PodForward,
 }
 
 pub(crate) const VDI_DISPLAYS: [VdiDisplay; 4] =
@@ -442,6 +445,7 @@ impl Key {
         v.extend((0..QUANTITY_KEYS).map(Key::Quantity));
         v.extend((0..ACTION_KEYS).map(Key::Action));
         v.push(Key::Camera);
+        v.push(Key::PodForward);
         v
     }
 
@@ -485,7 +489,8 @@ impl Key {
             | Key::Clear
             | Key::Quantity(_)
             | Key::Action(_)
-            | Key::Camera => "cap",
+            | Key::Camera
+            | Key::PodForward => "cap",
         }
     }
 
@@ -559,6 +564,7 @@ impl Key {
             Key::Quantity(n) => QUANTITY_LABELS[n.min(QUANTITY_KEYS - 1) as usize],
             Key::Action(n) => ACTION_LABELS[n.min(ACTION_KEYS - 1) as usize],
             Key::Camera => "CAMERA",
+            Key::PodForward => "POD FWD",
         }
     }
 
@@ -597,13 +603,13 @@ impl Key {
             Key::Release => "tip-a6-release-bar",
             Key::Clear => "tip-a6-clear",
             Key::Quantity(n) => match QUANTITY_LABELS.get(n as usize).copied() {
-                Some("N/+") => "tip-a6-north",
+                Some("N/+" | "S/-") => "tip-a6-north",
                 Some("E") => "tip-a6-east",
-                Some("S/-" | "W") => "tip-a6-south-west",
                 _ => "tip-a6-digit",
             },
             Key::Action(0) => "tip-a6-pos",
             Key::Camera => "tip-a6-camera",
+            Key::PodForward => "tip-a6-pod-forward",
             // They latch or move, and that is all.
             Key::OneScan
             | Key::Erase
@@ -666,37 +672,61 @@ pub struct IntruderPanel {
     #[serde(default)]
     pub entry: Option<u8>,
     /// Target coordinates being keyed (TARGET in, N or S, the north, E or W, the east), and
-    /// the target's grid coordinates (hundredths of a kilometre east and north, `grid_of`)
-    /// that POS entered: the computer steers to them.
+    /// the target's grid coordinates (grid units east and north, `grid_of`) that POS entered:
+    /// the computer steers to them.
     #[serde(default)]
     pub keying: Option<Keying>,
     #[serde(default)]
     pub keyed: Option<[u16; 2]>,
+    /// The mission target those coordinates stand for (world units east, north), with the
+    /// coordinates it was found for (`snap_keyed`): the computer steers to the target itself.
+    #[serde(skip)]
+    pub snapped: Option<([u16; 2], [f64; 2])>,
+    /// POS (or TARGET and a route point's number) was pressed here: the pod is to look at the
+    /// new target (`computer::drive`). Not shared: the other seat's pod follows this one's.
+    #[serde(skip)]
+    pub cue_pod: bool,
+    /// POD FWD was pressed here: the pod is to look straight ahead (`computer::drive`). Not
+    /// shared either: the other seat's pod follows this one's.
+    #[serde(skip)]
+    pub pod_forward: bool,
 }
 
 /// Coordinates as they are keyed: the field the digits go to, each field's value so far (None
-/// until its N, S, E or W is pressed) and its sign (S, W), and whether POS refused them (until
-/// the next quantity key or CLEAR).
+/// until its N or E is pressed: the grid has no south or west, so S and W key the same fields),
+/// and whether POS refused them (until the next quantity key or CLEAR).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Keying {
     /// 0 north, 1 east.
     pub field: usize,
     pub value: [Option<u32>; 2],
-    pub negative: [bool; 2],
     #[serde(default)]
     pub error: bool,
 }
 
-/// The largest grid coordinate (the map's 512 km, in hundredths of a kilometre).
+/// The largest grid coordinate (the map's side, in grid units).
 pub const GRID_MAX: u32 = 51_200;
 /// The largest value a field takes (five digits).
 const FIELD_MAX: u32 = 99_999;
+/// Keyed coordinates this close to a mission target (metres, on a 512 km map) are the target's:
+/// what the grid's steps and the other seat's copy (`crew::KEYED_STEP`) lose at most.
+const SNAP_M: f64 = 100.0;
+
+/// The 512 km blocks in the map's side: a grid unit is that many hundredths of a kilometre (the
+/// five digits cover the map whatever its size).
+fn grid_blocks() -> u32 {
+    crate::world::span().blocks() as u32
+}
 
 /// A map point's grid coordinates, as the kneeboard gives them and the keyboard takes them:
-/// hundredths of a kilometre east and north of the map's south-west corner.
+/// grid units (10 m on a 512 km map, 20 m on a 1024 km one) east and north of the map's
+/// south-west corner.
 pub fn grid_of(x: i32, y: i32) -> [u16; 2] {
-    let km100 = |u: i32| ((u.clamp(0, 0x8000) as u32 * 25 + 8) / 16).min(GRID_MAX) as u16;
-    [km100(x), km100(0x8000 - y)]
+    let b = grid_blocks();
+    let units = |u: i32| {
+        ((u.clamp(0, 0x8000 * b as i32) as u32 * 25 + 8 * b) / (16 * b)).min(GRID_MAX) as u16
+    };
+    [units(x), units(0x8000 - y)]
 }
 
 /// Grid coordinates as written on the kneeboard and keyed: `N12345 E06789`.
@@ -707,7 +737,8 @@ pub fn grid_text(g: [u16; 2]) -> String {
 /// The point at grid coordinates `g`, in world units.
 pub fn grid_waypoint(g: [u16; 2]) -> crate::hud::Waypoint {
     // A map unit is 32 world units and 1/64 km.
-    let wu = |v: u16| v as f64 * 0.64 * 32.0;
+    let b = grid_blocks() as f64;
+    let wu = |v: u16| v as f64 * 0.64 * 32.0 * b;
     crate::hud::Waypoint { east: wu(g[0]), north: wu(g[1]) }
 }
 
@@ -744,6 +775,9 @@ impl Default for IntruderPanel {
             entry: None,
             keying: None,
             keyed: None,
+            snapped: None,
+            cue_pod: false,
+            pod_forward: false,
         }
     }
 }
@@ -786,6 +820,7 @@ impl IntruderPanel {
             Key::OneScan => self.one_scan = !self.one_scan,
             Key::Erase => self.erases = self.erases.wrapping_add(1),
             Key::Camera => self.photos = self.photos.wrapping_add(1),
+            Key::PodForward => self.pod_forward = true,
             Key::Clearance => self.clearance = next(&CLEARANCES, self.clearance),
             Key::TrackFunction => self.track = next(&TRACKS, self.track),
             Key::DisplayScale => self.scale = next(&SCALES, self.scale),
@@ -832,28 +867,25 @@ impl IntruderPanel {
         }
     }
 
-    /// A quantity key: with TARGET in, N, S, E and W start a coordinate and the digits go to
-    /// it (shifted in from the right, five at most); a digit with none started is the route's
-    /// point of that number.
+    /// A quantity key: with TARGET in, N (or S) and E (or W) start a coordinate and the digits
+    /// go to it (shifted in from the right, five at most); a digit with none started is the
+    /// route's point of that number.
     fn quantity(&mut self, n: u8) {
         let label = QUANTITY_LABELS.get(n as usize).copied().unwrap_or("");
         let digit: Option<u8> = label.parse().ok();
         self.entry = None;
         let letter = match label {
-            "N/+" => Some((0, false)),
-            "S/-" => Some((0, true)),
-            "E" => Some((1, false)),
-            "W" => Some((1, true)),
+            "N/+" | "S/-" => Some(0),
+            "E" | "W" => Some(1),
             _ => None,
         };
-        if let Some((field, negative)) = letter
+        if let Some(field) = letter
             && self.address_in(Address::Target)
         {
             let k = self.keying.get_or_insert_with(Keying::default);
             k.error = false;
             k.field = field;
             k.value[field] = Some(0);
-            k.negative[field] = negative;
         } else if let Some(k) = self.keying.as_mut() {
             k.error = false;
             if let (Some(d), Some(v)) = (digit, k.value[k.field])
@@ -869,11 +901,11 @@ impl IntruderPanel {
     /// POS: the coordinates keyed become the target, if both are and lie on the map.
     fn enter_position(&mut self) {
         let Some(k) = self.keying else { return };
-        let field =
-            |i: usize| k.value[i].filter(|v| !k.negative[i] || *v == 0).filter(|v| *v <= GRID_MAX);
+        let field = |i: usize| k.value[i].filter(|v| *v <= GRID_MAX);
         if let (Some(north), Some(east)) = (field(0), field(1)) {
             self.keyed = Some([east as u16, north as u16]);
             self.keying = None;
+            self.cue_pod = true;
         } else if let Some(k) = self.keying.as_mut() {
             k.error = true;
         }
@@ -885,9 +917,36 @@ impl IntruderPanel {
         self.address_in(Address::Target) && self.keying.is_some_and(|k| k.error)
     }
 
-    /// The point the keyed coordinates are at (world units).
+    /// The point the keyed coordinates are at (world units): the mission target they stand
+    /// for, if `snap_keyed` found one.
     pub fn keyed_waypoint(&self) -> Option<crate::hud::Waypoint> {
-        self.keyed.map(grid_waypoint)
+        self.keyed.map(|g| match self.snapped {
+            Some((of, [east, north])) if of == g => crate::hud::Waypoint { east, north },
+            _ => grid_waypoint(g),
+        })
+    }
+
+    /// The keyed coordinates are approximate (a grid unit is wider on a larger map, and the
+    /// other seat's copy coarser still): with one of `targets` within what they lose, they
+    /// stand for that target.
+    pub fn snap_keyed(&mut self, targets: &[crate::hud::Waypoint]) {
+        let Some(g) = self.keyed else {
+            if self.snapped.is_some() {
+                self.snapped = None;
+            }
+            return;
+        };
+        if self.snapped.is_some_and(|(of, _)| of == g) {
+            return;
+        }
+        let at = grid_waypoint(g);
+        let reach = SNAP_M * grid_blocks() as f64 / crate::world::WU;
+        let off = |t: &&crate::hud::Waypoint| (t.east - at.east).hypot(t.north - at.north);
+        let near =
+            targets.iter().filter(|t| off(t) <= reach).min_by(|a, b| off(a).total_cmp(&off(b)));
+        // (None near: remembered too, so the search is not repeated.)
+        let p = near.unwrap_or(&at);
+        self.snapped = Some((g, [p.east, p.north]));
     }
 
     /// The control stays in (a pushbutton turned 45 degrees, an address key down).
@@ -1099,7 +1158,7 @@ pub fn readout(r: Readout, panel: &IntruderPanel, computer: &computer::Computer)
         Readout::Storage if panel.keying_error() => "ERROR ".to_string(),
         Readout::Storage if panel.address_in(Address::Target) && panel.keying.is_some() => {
             let k = panel.keying.unwrap_or_default();
-            let letter = [["N", "S"], ["E", "W"]][k.field.min(1)][k.negative[k.field] as usize];
+            let letter = ["N", "E"][k.field.min(1)];
             format!("{letter}{:05}", k.value[k.field.min(1)].unwrap_or(0))
         }
         Readout::Storage if panel.address_in(Address::Target) && computer.target.is_some() => {
@@ -1398,31 +1457,38 @@ mod tests {
         p.press(Key::Action(0));
         assert_eq!(p.keyed, Some([6789, 12345]));
         assert_eq!(p.keying, None);
-        // Off the map, or south: not taken.
-        p.press(Key::Quantity(1));
-        digits(&mut p, "5");
-        // A sixth digit is not taken.
+        assert!(p.cue_pod);
+        p.cue_pod = false;
+        // A sixth digit is not taken; off the map, POS refuses.
         p.press(Key::Quantity(0));
         digits(&mut p, "999999");
         assert_eq!(readout(Readout::Storage, &p, &c), "N99999");
-        p.press(Key::Quantity(1));
-        digits(&mut p, "5");
         p.press(Key::Quantity(7));
         digits(&mut p, "5");
         p.press(Key::Action(0));
         assert_eq!(p.keyed, Some([6789, 12345]));
+        assert!(!p.cue_pod);
         // The refusal shows until the next key.
         assert!(p.keying_error());
         assert_eq!(readout(Readout::Storage, &p, &c), "ERROR ");
         assert!(lit(Light::VdiComputer, &p, &c, false));
+        // S and W key the north and east (the grid has no south or west).
         p.press(Key::Quantity(1));
         assert!(!p.keying_error());
-        assert_eq!(readout(Readout::Storage, &p, &c), "S00000");
+        assert_eq!(readout(Readout::Storage, &p, &c), "N00000");
+        digits(&mut p, "222");
+        p.press(Key::Quantity(8));
+        digits(&mut p, "1");
+        assert_eq!(readout(Readout::Storage, &p, &c), "E00001");
+        p.press(Key::Action(0));
+        assert_eq!(p.keyed, Some([1, 222]));
+        assert!(p.cue_pod);
+        p.press(Key::Quantity(0));
         digits(&mut p, "1");
         p.press(Key::Action(0));
         assert!(p.keying_error());
         p.press(Key::Clear);
-        assert_eq!((p.keying, p.keyed), (None, Some([6789, 12345])));
+        assert_eq!((p.keying, p.keyed), (None, Some([1, 222])));
         p.press(Key::Clear);
         assert_eq!(p.keyed, None);
     }
@@ -1430,13 +1496,51 @@ mod tests {
     /// The kneeboard's coordinates key back to the point they were made of.
     #[test]
     fn grid_round_trip() {
-        let (x, y) = (12_000u16, 20_000u16);
+        let (x, y) = (12_000, 20_000);
         let g = grid_of(x as i32, y as i32);
         assert_eq!(grid_text(g), format!("N{:05} E{:05}", g[1], g[0]));
         let w = grid_waypoint(g);
         let (east, north) = crate::world::map_to_wu(x, y);
         assert!((w.east - east).abs() < 32.0 && (w.north - north).abs() < 32.0);
         assert_eq!(grid_of(0x8000, 0), [GRID_MAX as u16, GRID_MAX as u16]);
+    }
+
+    /// A larger map's coordinates keep their five digits in wider steps, and stand for the
+    /// mission target they are at; coordinates away from every target stay what was keyed.
+    #[test]
+    fn grid_of_a_larger_map_snaps_to_the_target() {
+        crate::world::with_span(stealth_formats::Span(2), || {
+            // In the map's northern half (south coordinates below zero).
+            let (x, y) = (50_001, -20_003);
+            let g = grid_of(x, y);
+            assert_eq!(grid_of(0x10000, -0x8000), [GRID_MAX as u16, GRID_MAX as u16]);
+            let (east, north) = crate::world::map_to_wu(x, y);
+            let w = grid_waypoint(g);
+            assert!((w.east - east).abs() < 32.0 && (w.north - north).abs() < 32.0);
+            assert!((w.east - east).abs() > 0.5, "the test's point is on the grid");
+            let target = crate::hud::Waypoint { east, north };
+            let far = crate::hud::Waypoint { east: east + 2000.0, north };
+            let mut p = IntruderPanel { keyed: Some(g), ..default() };
+            p.snap_keyed(&[far, target]);
+            let k = p.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (east, north));
+            // The other seat's coarser copy too.
+            let mut q = IntruderPanel::default();
+            q.unpack(&p.pack());
+            assert_ne!(q.keyed, p.keyed);
+            q.snap_keyed(&[far, target]);
+            let k = q.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (east, north));
+            // No target near: the coordinates' own point.
+            p.snapped = None;
+            p.snap_keyed(&[far]);
+            let k = p.keyed_waypoint().unwrap();
+            assert_eq!((k.east, k.north), (w.east, w.north));
+            // Cleared, nothing is left.
+            p.keyed = None;
+            p.snap_keyed(&[target]);
+            assert_eq!((p.snapped, p.keyed_waypoint().map(|k| k.east)), (None, None));
+        });
     }
 
     /// The panel goes to the other crew member as it is.
@@ -1447,5 +1551,18 @@ mod tests {
         p.press(Key::Station(4));
         let text = serde_json::to_string(&p).unwrap();
         assert_eq!(serde_json::from_str::<IntruderPanel>(&text).unwrap(), p);
+    }
+
+    #[test]
+    fn pod_forward_asks_for_the_pod_ahead_once_and_is_not_shared() {
+        let mut p = IntruderPanel::default();
+        assert!(Key::all().contains(&Key::PodForward));
+        assert_eq!(Key::PodForward.label(), "POD FWD");
+        p.press(Key::PodForward);
+        assert!(p.pod_forward);
+        // Local to the seat that pressed it (the other follows the shared pod).
+        let back: IntruderPanel =
+            serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert!(!back.pod_forward);
     }
 }

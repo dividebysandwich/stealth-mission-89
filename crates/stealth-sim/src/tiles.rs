@@ -26,7 +26,7 @@ pub struct TileHit {
 impl TileHit {
     /// Map position of the tile object.
     pub fn map_pos(&self) -> (i32, i32) {
-        (s16(self.wx >> 5), s16(-(s16(self.wy >> 5) - 0x8000)))
+        (self.wx >> 5, 0x8000 - (self.wy >> 5))
     }
 }
 
@@ -135,7 +135,6 @@ impl Sim {
         self.pl.last_tile = res;
         let Some(t) = res else { return -1 };
         let (mx, my) = t.map_pos();
-        let (mx, my) = (mx & 0xFFFF, my & 0xFFFF);
         if let Some(i) = self.objects.iter().skip(1).position(|o| o.x == mx && o.y == my) {
             return i as i32 + 1;
         }
@@ -301,7 +300,8 @@ impl Sim {
             }
         }
         self.smoke_src = i;
-        self.sound(5, 2);
+        let o = self.objects[iu];
+        self.sound_at(5, 2, ((o.x << 5) + 16, (o.y << 5) + 16, 0));
         if self.pl.hud_mode == HudMode::Gnd && i == self.pl.gnd_lock {
             self.pl.targeting.target_killed = true;
         }
@@ -343,7 +343,8 @@ impl Sim {
             self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by: self.credit });
             self.drone_killed(j);
         }
-        self.sound(5, 2);
+        let u = self.flights[j];
+        self.sound_at(5, 2, (u.wx, u.wy, u.alt));
         if self.pl.hud_mode == HudMode::Air && j as i32 == self.pl.air_lock {
             self.pl.targeting.target_killed = true;
         }

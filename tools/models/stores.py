@@ -26,6 +26,12 @@ Dimensions (m: length, body diameter, span):
     recon pod 4.0 x 0.40, 300 US gal tank 4.6 x 0.66, MXU-648 cargo pod 3.4 x 0.48
     Mk 83 LDGP 3.00 x 0.357, conical fin 0.48        Mk 84 LDGP 3.84 x 0.458, conical fin 0.64
     AGM-45 Shrike 3.05 x 0.203, wings 0.914          LAU-10/A (four 5 in Zunis) 2.36 x 0.36
+    BGM-109 Tomahawk 5.56 x 0.52, wings 2.67 (6.25 with its booster)
+    RIM-174 SM-6 6.55 x 0.34 with its 0.53 m Mk 72 booster; AIM-174B (and the SM-2MR) without it
+
+The Tomahawk and the SM-6 / AIM-174B are contributed models (assets-src/blend/tomahawk.blend,
+sm6.blend, by JustMob), drawn in their own scale with the nose towards -y: `contributed_missile`
+turns them round and scales them to their real length.
 """
 
 import math
@@ -34,6 +40,7 @@ import re
 
 from mathutils import Matrix, Vector
 
+import mklib
 from mklib import Geo, Ramp, block, frustum, hexa, loft, wing
 
 WHITE = Ramp(224, 229)
@@ -591,6 +598,127 @@ def flamingo_fp5():
     return Store(g, flame, groups=[(15, 0, booster)])
 
 
+BLEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets-src", "blend")
+
+
+def contributed_missile(blend, names, length, y0, y1, axis_z, paints):
+    """The objects `names` of a contributed missile file as Geos in metres, nose +y, about the
+    middle of its body's axis: the file has the nose at `y0` and the tail at `y1` (its own
+    units, `length` m apart) and the body's axis at height `axis_z`."""
+    faces = mklib.contributed(os.path.join(BLEND, blend), names)
+    k, mid = length / (y1 - y0), (y0 + y1) / 2
+
+    def metres(p):
+        return Vector((-p.x * k, -(p.y - mid) * k, (p.z - axis_z) * k))
+
+    return [mklib.painted(faces[n], paints, metres) for n in names]
+
+
+# The Rafale's stores (contributed: ALI1388's high-poly Rafale, tools/models/rafale_source.py puts
+# them in assets-src/blend/rafale.blend in metres, nose +y, their lugs (the body's top halfway
+# along) at the origin): paints of its roles.
+RAFALE_STORE_PAINTS = {232: GREY, 226: WHITE, 235: DARK, 239: DARK}
+MICA_RADIUS, HAMMER_RADIUS, RAFALE_TANK_RADIUS = 0.08, 0.1365, 0.29
+
+
+def rafale_store(name):
+    faces = mklib.contributed(os.path.join(BLEND, "rafale.blend"), [name])[name]
+    return mklib.painted(faces, RAFALE_STORE_PAINTS)
+
+
+def tail_of(g):
+    return min(p.y for pts, _ in g.faces for p in pts)
+
+
+def mica(em):
+    """MICA IR or MICA EM (contributed): the long strakes along the body, the tail fins in an X;
+    the EM one's radome nose painted light. Its motor's flame behind the nozzle."""
+    g = rafale_store("rafale_mica_em" if em else "rafale_mica_ir")
+    flame = motor_flame(tail_of(g), MICA_RADIUS, 1.6).transformed(lambda p: p - Vector((0, 0, MICA_RADIUS)))
+    return Store(g, flame)
+
+
+def hammer():
+    """AASM Hammer (contributed): a 250 kg bomb with the guidance kit's strakes on its nose and
+    the range extension kit's wings and rocket motor on its tail; its motor's flame."""
+    g = rafale_store("rafale_hammer")
+    flame = motor_flame(tail_of(g), HAMMER_RADIUS * 0.6, 1.2).transformed(lambda p: p - Vector((0, 0, HAMMER_RADIUS)))
+    return Store(g, flame)
+
+
+def rafale_tank():
+    """The Rafale's 2,000 l supersonic drop tank (contributed)."""
+    return Store(rafale_store("rafale_tank"))
+
+
+def tomahawk():
+    """BGM-109 Tomahawk (contributed): the long body with its chin intake and cruciform tail,
+    the straight wings out once its booster has dropped (state slot 15 = 1), the solid booster
+    on its tail for the launch from a ship's cell (slot 15 = 0) and its flame (slot 14)."""
+    paints = {227: GREY, 231: JET_GREY, 239: DARK}
+    hull, left, right = contributed_missile("tomahawk.blend", ["Tomahawk", "L Fin", "R Fin"], 5.56,
+                                            -2.418, 2.46, -0.073, paints)
+    wings = left.add(right)
+    t, r = -5.56 / 2, 0.21
+    booster = body([(t + 0.05, r * 0.95), (t - 0.45, r), (t - 0.62, r * 0.8)], GREY, n=10)
+    booster.add(frustum((0, t - 0.62, 0), (0, t - 0.8, 0), r * 0.5, r * 0.62, DARK, 8))
+    flame = frustum((0, t - 0.8, 0), (0, t - 3.6, 0), r * 0.6, r * 0.15, FLAME, 8)
+    return Store(hull, flame, groups=[(15, 0, booster), (15, 1, wings)])
+
+
+# The SM-6's paints: the white body, its grey strakes and bands, the dark nose and nozzle.
+SM6_PAINTS = {224: WHITE, 225: WHITE, 226: GREY, 239: DARK}
+SM6_LENGTH = 6.55
+# The file's nose, the body's tail, the booster's tail (its own units), and its axis' height.
+SM6_NOSE, SM6_BODY_TAIL, SM6_TAIL, SM6_AXIS = -2.49, 1.310, 2.329, 0.116
+
+
+def sm6_parts():
+    """The contributed missile's body and booster in metres, nose +y, about the body's middle;
+    the body's length, and the booster's tail."""
+    k = SM6_LENGTH / (SM6_TAIL - SM6_NOSE)
+    length = (SM6_BODY_TAIL - SM6_NOSE) * k
+    missile, booster = contributed_missile("sm6.blend", ["SM-6/AIM-174B", "Booster Section"], length,
+                                        SM6_NOSE, SM6_BODY_TAIL, SM6_AXIS, SM6_PAINTS)
+    return missile, booster, length, -length / 2 - (SM6_TAIL - SM6_BODY_TAIL) * k
+
+
+def aim174():
+    """AIM-174B (contributed): the SM-6 without its booster, hung from an F/A-18E's pylon; the
+    ships' SM-2MR in flight is drawn with it too."""
+    missile, _, length, _ = sm6_parts()
+    r = 0.1715
+    lugs(missile, 0.0, r, spacing=0.76)
+    return Store(hang(missile, 0.0, r), hang(motor_flame(-length / 2, r, 1.8), 0.0, r))
+
+
+def sm6():
+    """RIM-174 SM-6 (contributed) as a ship fires it: the missile on its Mk 72 booster."""
+    missile, booster, _, tail = sm6_parts()
+    return Store(missile.add(booster), motor_flame(tail, 0.24, 2.6))
+
+
+def r77():
+    """R-77 (AA-12 Adder, contributed): the enemy fighters' active radar missile in flight, its
+    small wings mid-body and the lattice fins at its tail; its motor's flame (slot 14)."""
+    paints = {224: WHITE, 227: GREY, 233: JET_GREY, 239: DARK}
+    (missile,) = contributed_missile("r77.blend", ["Cube"], 3.6, -2.191, 2.189, -0.004, paints)
+    return Store(missile, motor_flame(-1.8, 0.1, 1.6))
+
+
+# The ALARM's body radius (m): the contributed file's 0.096 at its 4.30 m length.
+ALARM_RADIUS = 0.111
+
+
+def alarm():
+    """ALARM (contributed): the Tornado's anti-radiation missile, its four canards, the long
+    mid-body wings and the tail fins in an X; hung by its back from the pylon."""
+    paints = {224: WHITE, 226: GREY, 233: DARK, 239: DARK}
+    (missile,) = contributed_missile("alarm.blend", ["Cube"], 4.30, -1.882, 1.84, 0.002, paints)
+    lugs(missile, 0.0, ALARM_RADIUS)
+    return Store(hang(missile, 0.0, ALARM_RADIUS), hang(motor_flame(-2.15, ALARM_RADIUS, 1.6), 0.0, ALARM_RADIUS))
+
+
 def maverick():
     """AGM-65: the glass seeker dome, the stubby body, the long-chord delta wings and the
     control fins behind them."""
@@ -833,14 +961,25 @@ WEAPON_MODELS = {
     37: (50, aim9),
     # The F-14's AIM-54C Phoenix and AIM-7M Sparrow.
     38: (95, aim54), 39: (96, aim7),
+    # The F/A-18E's AIM-174B.
+    40: (98, aim174),
+    # The Tornado's ALARM (the old unused 42).
+    41: (42, alarm),
+    # The Rafale's MICA IR, MICA EM and AASM Hammer (the first stores numbered after the hundred,
+    # in aircraft.blend: tools/models/model_files.py).
+    42: (201, lambda: mica(em=False)), 43: (202, lambda: mica(em=True)), 44: (203, hammer),
 }
+# Stores a jet hangs in a model of its own (jet model -> weapon type -> (model index, builder)):
+# the Rafale's tanks.
+JET_STORE_MODELS = {200: {17: (204, lambda: rafale_tank())}}
 # The rocket pods: hung as one pod whatever their rounds (the rockets inside it).
 ROCKET_PODS = (31, 32, 36)
 # Body radius (m) of each store, and its length: for the racks' spacing and the checks.
 RADIUS = {0: 0.0635, 1: 0.089, 2: 0.127, 3: 0.14, 4: 0.1715, 5: 0.1525, 6: 0.1365, 7: 0.1675, 8: 0.1115, 9: 0.1365,
           10: 0.1365, 11: 0.1675, 12: 0.24, 13: 0.20, 14: 0.20, 15: 0.20, 16: 0.20, 17: 0.33, 18: 0.24,
           20: 0.089, 23: 0.20, 25: 0.1715, 26: 0.19, 27: 0.15, 29: 0.34, 30: 0.28, 31: 0.13, 32: 0.13,
-          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015}
+          33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715, 41: ALARM_RADIUS,
+          42: 0.08, 43: 0.08, 44: 0.1365}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -915,21 +1054,42 @@ def ter():
     return Rack(g, [((-sx, 0.0, sz), 45.0), ((sx, 0.0, sz), -45.0), ((0.0, TER_STAGGER, -d), 0.0)])
 
 
-RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau118), "ter": (73, ter)}
+def cft_row(n, spacing):
+    """A row of `n` tangential stations along an F-15E conformal tank, `spacing` m apart: the
+    ejector stubs under the tank, the stores in a line, the front one first."""
+    g = Geo()
+    mounts = []
+    for k in range(n):
+        y = ((n - 1) / 2 - k) * spacing
+        g.add(block(-0.05, 0.05, y - 0.30, y + 0.30, -0.07, 0.0, GREY))
+        mounts.append(((0.0, y, -0.07), 0.0))
+    return Rack(g, mounts)
+
+
+# The conformal tanks' rows: three 500 lb bombs or cluster bombs, two GBU-12s or Mk 83s.
+CFT_SPACING = {3: 2.55, 2: 3.50}
+RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau118), "ter": (73, ter),
+         "cft3": (35, lambda: cft_row(3, CFT_SPACING[3])), "cft2": (36, lambda: cft_row(2, CFT_SPACING[2]))}
 
 
 def rack_for(kind, weapon, rounds):
     """The rack a station of `kind` ("rail": a missile rail of its own, "pylon", "side": a rail
-    on a pylon's side) hangs weapon `weapon` on, `rounds` of it; None: straight on the pylon."""
-    if kind in ("rail", "side") or weapon in ROCKET_PODS:
+    on a pylon's side, "bay": an ejector in a weapon bay) hangs weapon `weapon` on, `rounds` of
+    it; None: straight on the pylon."""
+    if kind == "cft":
+        return {3: "cft3", 2: "cft2"}.get(rounds)
+    if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
-    if weapon in (0, 1, 37):
+    if weapon in (0, 1, 37, 42, 43):
         return "rail"
     if weapon == 5:
         return "lau117"
     # The Shrike on the HARM's launcher.
     if weapon in (2, 35):
         return "lau118"
+    # The Rafale's Hammers on their rack, however many (their wings stand above their lugs).
+    if weapon == 44:
+        return "ter"
     if rounds >= 2:
         return "ter"
     return None
@@ -952,7 +1112,8 @@ LOADOUT_RS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 # The weapon type constants of src/loadout.rs.
 NAMED = {"HELLFIRE": 20, "STINGER": 21, "GUN_POD": 22, "CBU105": 23, "MK54": 24, "SLAMER": 25, "JSOW": 26,
          "MALD": 27, "PARA": 28, "ALQ99": 29, "JP233": 30, "HYDRA": 31, "APKWS": 32,
-         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39}
+         "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40,
+         "ALARM": 41, "MICA_IR": 42, "MICA_EM": 43, "HAMMER": 44}
 
 
 def _loadout_text():
@@ -997,7 +1158,7 @@ def taken_stations(table):
 def _qty_lists(text):
     """The `[(u8, u8); n]` constants: weapon type -> rounds."""
     out = {}
-    for name, body in re.findall(r"^const ([A-Z0-9_]+): \[\(u8, u8\); \d+\] = \[([^\]]*)\];", text, re.M):
+    for name, body in re.findall(r"^const ([A-Z0-9_]+): \[\(u8, u8\); \d+\] =\s*\[([^\]]*)\];", text, re.M):
         pairs = re.findall(r"\(\s*([A-Z0-9_]+)\s*,\s*(\d+)\s*\)", body)
         out[name] = {NAMED[w] if w in NAMED else int(w): int(n) for w, n in pairs}
     return out
@@ -1010,10 +1171,13 @@ def _hardpoints(table):
     start = text.index(f"static {table}:")
     body = text[start:text.index("];", start)]
     out = []
-    for x, aft, loads, tail in re.findall(
-            r"pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+    # Pylons, and bays (the F-35C's mixes them: its bay stations hang nothing, aircraft.py).
+    for px, paft, ploads, bx, baft, bloads, tail in re.findall(
+            r"(?:pylon\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:Some\(\d+\)|None),\s*&([A-Z0-9_]+),?\s*\)"
+            r"|bay\(\s*\"[^\"]*\",\s*\"[^\"]*\",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(?:true|false),\s*\d+,\s*&([A-Z0-9_]+),?\s*\))"
             r"((?:\s*\.(?:excluding\(&\[[\d, ]*\]\)|carrying\(&[A-Z0-9_]+\)|taking\(&\[[^\]]*\]\)))*)",
             body):
+        x, aft, loads = (px, paft, ploads) if ploads else (bx, baft, bloads)
         ex = re.search(r"excluding\(&\[([\d, ]*)\]\)", tail)
         own = re.search(r"carrying\(&([A-Z0-9_]+)\)", tail)
         took = re.search(r"taking\(&\[([^\]]*)\]\)", tail)

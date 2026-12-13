@@ -15,9 +15,14 @@ use stealth_i18n::t;
 use crate::map_draw::{FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView};
 use crate::menu::DIM;
 
-/// Samples per side over the theater (0..0x8000 map units: 2 km each).
+/// Samples per side over the theater (2 km each in a classic theater).
 const GRID: usize = 256;
-const THEATER: f32 = 0x8000 as f32;
+
+/// The theater's side, and map y (south) of its north edge (map units).
+fn theater() -> (f32, f32) {
+    let span = crate::world::span();
+    (span.side() as f32, span.top() as f32)
+}
 /// Map units per km (15.625 m each).
 const PER_KM: f32 = 64.0;
 /// Half the contested band's width: where the nearest friendly and enemy places are within
@@ -54,12 +59,13 @@ fn field(st: &CampaignState) -> Option<(Vec<f32>, Vec<bool>)> {
     let nearest = |set: &[egui::Vec2], at: egui::Vec2| {
         set.iter().map(|p| (*p - at).length_sq()).fold(f32::MAX, f32::min).sqrt()
     };
-    let cell = THEATER / GRID as f32;
+    let (side, top) = theater();
+    let cell = side / GRID as f32;
     let mut diff = vec![0.0; (GRID + 1) * (GRID + 1)];
     let mut near = vec![false; (GRID + 1) * (GRID + 1)];
     for j in 0..=GRID {
         for i in 0..=GRID {
-            let at = egui::vec2(i as f32 * cell, j as f32 * cell);
+            let at = egui::vec2(i as f32 * cell, top + j as f32 * cell);
             let (b, r) = (nearest(&blue, at), nearest(&red, at));
             diff[j * (GRID + 1) + i] = (r - b) / PER_KM;
             near[j * (GRID + 1) + i] = b.min(r) / PER_KM <= REACH_KM;
@@ -93,8 +99,9 @@ fn band_image(diff: &[f32], near: &[bool]) -> egui::ColorImage {
 
 /// The zero crossing of the field as line segments (map units), within reach of a place.
 fn contour(diff: &[f32], near: &[bool]) -> Vec<[egui::Vec2; 2]> {
-    let cell = THEATER / GRID as f32;
-    let at = |i: usize, j: usize| egui::vec2(i as f32 * cell, j as f32 * cell);
+    let (side, top) = theater();
+    let cell = side / GRID as f32;
+    let at = |i: usize, j: usize| egui::vec2(i as f32 * cell, top + j as f32 * cell);
     let v = |i: usize, j: usize| diff[j * (GRID + 1) + i];
     let mut out = Vec::new();
     for j in 0..GRID {
@@ -156,8 +163,9 @@ pub(super) fn draw(
         ctx.data_mut(|d| d.insert_temp(id, front.clone()));
     }
     let Some(f) = front else { return };
+    let (side, top) = theater();
     let theater =
-        egui::Rect::from_min_max(view.to_screen(0.0, 0.0), view.to_screen(THEATER, THEATER));
+        egui::Rect::from_min_max(view.to_screen(0.0, top), view.to_screen(side, 0x8000 as f32));
     let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
     painter.image(f.band.id(), theater, uv, egui::Color32::WHITE);
     let dark = egui::Stroke::new(4.0, egui::Color32::from_black_alpha(140));
@@ -249,7 +257,7 @@ mod tests {
     fn the_line_runs_between_the_two_sides() {
         let mut diff = vec![0.0; (GRID + 1) * (GRID + 1)];
         let near = vec![true; (GRID + 1) * (GRID + 1)];
-        let cell = THEATER / GRID as f32;
+        let cell = theater().0 / GRID as f32;
         let (bx, rx) = (8000.0_f32, 16000.0_f32);
         for j in 0..=GRID {
             for i in 0..=GRID {

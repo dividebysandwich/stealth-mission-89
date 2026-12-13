@@ -51,7 +51,7 @@ pub struct MultiplayerWindow {
     /// The name is missing or refused: the name area flashes (since when, egui time).
     flash_name: bool,
     flash_since: Option<f64>,
-    saves: Vec<(String, String, f64)>,
+    saves: Vec<(String, String, f64, stealth_mission::Era)>,
     /// The save whose DELETE was clicked: (name, label), awaiting confirmation.
     confirm_delete: Option<(String, String)>,
     sky_ratio: f32,
@@ -202,7 +202,7 @@ fn host_rules(settings: &crate::settings::Settings, state: &MenuState) -> stealt
         friendly_fire: state.friendly_fire,
         airframe_losses: state.airframe_losses,
         no_ai_missions: !state.ai_missions,
-        ..crate::campaign::rules_of(settings, state.lockheed)
+        ..crate::campaign::rules_of(settings)
     }
 }
 
@@ -515,7 +515,9 @@ fn multiplayer_window(
                     let mut flow = Flow::new(ui);
                     if let Some(theater_list) = theater_list {
                         let theaters = flow.card(ui, Span::Fixed(210.0), |ui| {
-                            crate::menu::theater_options(ui, &mut state.theater, theater_list);
+                            let s = &mut *state;
+                            crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                            crate::menu::theater_options(ui, &mut s.theater, s.era, theater_list);
                         });
                         split.lists(ui, theater_list, theaters);
                     }
@@ -553,7 +555,6 @@ fn multiplayer_window(
                         section(ui, t!("mp-rules"));
                         crate::menu::realism_options(ui, &mut settings);
                         ui.checkbox(&mut settings.continuous_time, t!("mp-time-of-day"));
-                        ui.checkbox(&mut state.lockheed, t!("mp-realistic-weapons"));
                         ui.checkbox(&mut state.friendly_fire, t!("mp-friendly-fire"));
                         ui.checkbox(&mut state.airframe_losses, t!("mp-airframe-losses"));
                         ui.checkbox(&mut state.ai_missions, t!("mp-ai-missions"));
@@ -604,6 +605,8 @@ fn multiplayer_window(
                                 start_hour: w.start_hour,
                                 dynamic_weather: !w.clear_sky,
                                 crew_scaling: true,
+                                era: state.era,
+                                any_aircraft: state.any_aircraft,
                             };
                             let rules = host_rules(&settings, &state);
                             host = Some(
@@ -622,11 +625,8 @@ fn multiplayer_window(
                             .id_salt("mp_saves")
                             .max_height(crate::campaign::SAVES_HEIGHT);
                         scroll.show(ui, |ui| {
-                            for (name, code, hours) in w.saves.clone() {
-                                let theater = THEATERS
-                                    .iter()
-                                    .find(|t| t.0 == code)
-                                    .map_or(code.as_str(), |t| t.1);
+                            for (name, code, hours, era) in w.saves.clone() {
+                                let theater = crate::era::theater_name_of(&code, era);
                                 // Wrapped: the buttons go under the label in a narrow column.
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(format!("{theater:<22} {hours:>5.1} h"));
@@ -750,7 +750,7 @@ fn multiplayer_window(
                         server.list_on(&master_url());
                     }
                     let c = ActiveCampaign::with_host(name, h, Role::Host);
-                    c.save();
+                    c.save(None);
                     commands.insert_resource(NetLink::Host(Box::new(server)));
                     crate::campaign::start(&mut commands, c, &mut setup, &tables.start_dir);
                     w.open = false;

@@ -154,7 +154,7 @@ fn helicopter_missions_are_short() {
                 longest = longest.max(route);
                 let g = &m.world.grid;
                 let p = m.primary.position;
-                forward += (g[((p.y >> 11) * 16 + (p.x >> 11)) as usize] & 3 != 0) as i32;
+                forward += (g[m.world.span.index(p.x, p.y, 16).unwrap()] & 3 != 0) as i32;
                 n += 1;
                 total += route;
                 assert!(
@@ -191,7 +191,7 @@ fn water_under_carriers_not_cities() {
         let w = &th.world;
         let (mut wet, mut dry, mut towns) = (0, 0, 0);
         for o in &w.objects[3..] {
-            let (x, y) = (o.x as u16 as i32, o.y as u16 as i32);
+            let (x, y) = (o.x, o.y);
             if (x, y) == (0, 0) {
                 continue;
             }

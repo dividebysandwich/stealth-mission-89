@@ -11,10 +11,6 @@ options-footer = Tallennetaan seuraavia lentoja varten; realismikytkimet valitaa
 
 options-section-language = Kieli
 options-section-classic-modern = Klassinen / moderni
-options-cockpit = Ohjaamo
-    .facts =
-        Moderni: korkearesoluutioiset näytöt ja reunapainikkeet
-        Klassinen: DOS-ajan mittaristo ja 77x60-näytöt (F-117A)
 options-hud = HUD
     .facts =
         Moderni: korkearesoluutioinen vihreä F-16-tyylinen HUD, tilat NAV, AA ja AG
@@ -130,6 +126,9 @@ options-scenery-distance = Maiseman piirtoetäisyys
     .facts = Kaukaiset taajamat: 7–30 km; pellot: 24–30 km. Puiden etäisyydet eivät muutu. VR:n automaattinen yksityiskohtaisuus voi lyhentää maiseman etäisyyksiä.
 options-city-light-distance = Kaupunkivalojen etäisyys
     .facts = Katuvalot, ikkunat ja rakennusten varoitusvalot maiseman piirtoetäisyydestä riippumatta. Sää voi rajoittaa näkyvyyttä.
+options-render-scale = Renderöintiskaala
+    .facts = Piirtää 3D-näkymän pienemmällä resoluutiolla ja venyttää sen ikkunaan: nopeampi heikoilla näytönohjaimilla ja korkearesoluutioisilla näytöillä, hieman sumeampi. Valikot pysyvät terävinä. Ei VR:ssä.
+options-render-scale-forced = Täysi resoluutio, kun Pixelize (Retro) on päällä
 options-cloud-quality = Pilvet
 cloud-quality-auto = Auto
     .facts = Matala VR:ssä, korkea näytöllä
@@ -181,6 +180,9 @@ options-keys-joystick = NÄPPÄIMET JA OHJAUSSAUVA
     .facts =
         Näppäinten, ohjaussauvan ja HOTAS-akselien sekä -painikkeiden määritys
         Tallennetaan seuraavia lentoja varten
+options-mfd-panels = MFD-PANEELIT
+    .facts =
+        Omat MFD:t: ohjaamon näyttöjä näyttävät monitorit ja niiden painikkeet
 options-section-head-tracking = Pään/silmien seuranta
 options-head-tracking = Pään/silmien seuranta
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Ohjaamon yövalaistus
     .facts =
         Himmeä punainen valo ohjaamossa pimeän tultua (sinivihreä laseissa)
         Master caution sykkii meripihkanvärisenä paneelin yllä niin kauan kuin varoitus on päällä
+effect-cockpit-sky = Taivaan valo ohjaamossa
+    .facts =
+        Taivas valaisee ohjaamon ylhäältä ja maa alhaalta, ei tasaisesti
+        Kaarto ja kallistus muuttavat, mitkä pinnat saavat valoa
+effect-cockpit-occlusion = Ympäristövarjostus ohjaamossa
+    .facts =
+        Varjostaa ohjaamoa siellä, missä sen omat osat peittävät taivaan: jalkatila, häikäisysuojan alla
+        Lasketaan ohjaamon latautuessa
+effect-screen-glare = Auringonvalo näytöillä
+    .facts =
+        Aurinko ja taivas heijastuvat näyttöjen lasista ja haalistavat kuvan
+        Varjossa, häikäisysuojan alla, ne pysyvät selkeinä
+effect-dial-glass = Mittarilasi
+    .facts =
+        Aurinko kiiltää ja taivas heijastuu mittareiden suojalasista
+        Ei häikäisysuojan varjossa
 effect-nvg = Yönäkölasit
     .facts =
         Kirkkaat valot turpoavat sädekehiksi, kuva rakeistuu enemmän pimeässä
@@ -229,6 +247,10 @@ effect-city-lights = Kaupungin valot
     .facts =
         Modernit varjostimet: kaupungit kimaltelevat yöllä pehmeinä valoina, tiheimmin keskustoissa
         Korkeissa rakennuksissa näkyy valaistuja ikkunoita
+effect-world-light = Maailman valaistus
+    .facts =
+        Modernit varjostimet: aurinko valaisee maailman omalla värillään, taivas ja maa täyttävät varjot
+        Lentokoneiden maali kiiltää ja heijastaa taivasta, usva hehkuu aurinkoa kohti
 effect-glass = Lasin heijastukset
     .facts =
         Modernit varjostimet: lasi heijastaa taivasta
@@ -246,6 +268,7 @@ effect-ocean-waves = Simuloitu meri
 effect-vapour = Höyry ja roottorivirtaus
     .facts =
         Jyrkissä liikkeissä höyryvanat siivenkärjistä
+        Lähellä äänennopeutta höyrykartio verhoaa koneen
         Matalalla leijuva helikopteri nostaa pölyä, veden yllä vesisumua
         Liikkuvat ajoneuvot nostavat pölyä perässään
 effect-night-sky = Yötaivas
@@ -330,6 +353,17 @@ options-tracking-mouse = Hiirellä katselu seurannassa
     .facts =
         Päällä: hiiren oikea painike kääntää ja zoomaa edelleen ohjaamonäkymää
         Pois: kun seurain lähettää, hiiren oikea painike ei tee mitään ohjaamossa
+options-tracking-level = Vaakasuora näkymä seurannassa
+    .facts =
+        Päällä: kun seurain lähettää, ohjaamon etunäkymä katsoo vaakasuoraan horisonttiin
+        Pois: etunäkymä pysyy kallistettuna alas mittaritauluun
+options-tracking-zoom = Zoomaus nojaamalla
+    .facts =
+        Päällä: nojaa näyttöä kohti zoomataksesi, taakse laajentaaksesi näkymää (nojaus ei enää liikuta silmää)
+        Pois: nojaaminen liikuttaa silmää ohjaamossa
+options-tracking-fov-default = Näkökenttä, keskellä
+options-tracking-fov-min = Näkökenttä, eteen nojaten
+options-tracking-fov-max = Näkökenttä, taakse nojaten
 options-atc = Ilmaliikenteen ohjaus
     .facts =
         Tornin, lähestymisen ja GCA:n radiokutsut ystävällisillä lentokentillä
@@ -353,3 +387,5 @@ effect-sharp-gauges = Ilman MFD-näyttöjä, mittareita ja Kneeboardia
     .facts =
         Pikselöinti: MFD-näytöt, tekohorisontti, mittarit, merkkivalot, lukemat, tekstit ja Kneeboard piirretään teräviksi
 options-needs-pixelize = Vaatii pikselöinnin
+options-needs-cockpit-lighting = Vaatii varjot tai pistevalot
+options-needs-shadows = Vaatii varjot

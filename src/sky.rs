@@ -54,6 +54,8 @@ pub struct Sky {
     /// only), and the strength of the red glow it leaves at the horizon.
     pub dark: f32,
     pub glow: f32,
+    /// The cockpit's darkness 0 .. 1 (`cockpit_darkness`): deeper than the night's.
+    pub cockpit_dark: f32,
     /// Mission date: days since 1970-01-01 (the moon's phase, the stars), and the theater's
     /// longitude and latitude.
     days: f64,
@@ -84,6 +86,7 @@ impl Default for Sky {
             day: 1.0,
             dark: 0.0,
             glow: 0.0,
+            cockpit_dark: 0.0,
             days: 0.0,
             lon: 0.0,
             lat: 45.0,
@@ -323,8 +326,26 @@ pub fn horizon_glow(elev: f64, lat: f64, summer: f64) -> f64 {
     2.0 * smoothstep(-18.0, -9.0, elev) + ((elev - end) / (-9.0 - end)).clamp(0.0, 1.0).sqrt()
 }
 
+/// How deep the night is 0..1 by the sine of the sun's elevation: from 14 degrees under the
+/// horizon, the end of the dusk, to 30 degrees under it (as palette.wgsl `night_deep`).
+pub fn night_deep(sun_y: f64) -> f64 {
+    1.0 - smoothstep(-0.5, -0.24, sun_y)
+}
+
 pub fn darkness(elev: f64, moonlight: f64) -> f64 {
     (1.0 - moonlight) * (1.0 - smoothstep(-14.0, -5.0, elev))
+}
+
+/// How much of the cockpit's darkness the moonlight lifts at most: the moon lights the panels
+/// down in the shade of the glare shield only dimly (lit as much as the world outside, they
+/// stood out far too bright).
+const COCKPIT_MOON: f64 = 0.3;
+
+/// How dark the cockpit is (0 .. 1) at a sun elevation (degrees): like the night's
+/// (`darkness`), but from earlier in the dusk, and the moonlight leaves most of it dark.
+pub fn cockpit_darkness(elev: f64, moonlight: f64) -> f64 {
+    let night = 1.0 - smoothstep(-12.0, -2.0, elev);
+    (1.0 - COCKPIT_MOON * moonlight) * night
 }
 
 fn test_arg(name: &str) -> Option<f64> {
@@ -367,10 +388,15 @@ impl Sky {
             sun,
             moon,
             moonlight: moonlight as f32,
-            stars: ((1.0 - smoothstep(-14.0, -4.0, elev)) * (1.0 - 0.6 * moonlight)) as f32,
+            // The moonlit sky's blue fades as the night deepens (the shaders' `night_deep`), so
+            // the moon drowns fewer of them out.
+            stars: ((1.0 - smoothstep(-14.0, -4.0, elev))
+                * (1.0 - 0.6 * moonlight * (1.0 - 0.45 * night_deep(sun.y as f64))))
+                as f32,
             star_frame: self.star_frame_at(hours),
             day: day as f32,
             dark: darkness(elev, ground_moon) as f32,
+            cockpit_dark: cockpit_darkness(elev, ground_moon) as f32,
             glow: horizon_glow(elev, self.lat, self.summer) as f32,
             ..self.clone()
         };
@@ -393,9 +419,10 @@ impl Sky {
         let date = mission.and_then(|m| crate::tacview::parse_briefing_date(&m.briefing.date));
         let days = date.map_or(0.0, |(y, mo, d)| crate::tacview::days_from_civil(y, mo, d) as f64);
         let chosen = mission.and_then(|m| m.settings.moon).map(|e| (e % 8) as f64 / 8.0);
-        // The middle of the theater, 256 km north of its corner.
-        let lat = lat0 + 256.0 / 111.2;
-        let lon = lon0 + 256.0 / (111.2 * lat.to_radians().cos());
+        // The middle of the theater, half its side north and east of its corner.
+        let half_km = stealth_formats::theater_span(theater).side_m() / 2000.0;
+        let lat = lat0 + half_km / 111.2;
+        let lon = lon0 + half_km / (111.2 * lat.to_radians().cos());
         let summer = date.map_or(1.0, |_| season(days, lat));
         Sky { lon, lat, days, summer, chosen, ..default() }
     }
@@ -411,7 +438,7 @@ impl Sky {
 fn classic_bodies(sky: &mut Sky, on: bool, night: bool) {
     sky.classic_bodies = on;
     // The classic palette is the sky: no darkness or glow over it.
-    (sky.dark, sky.glow) = (0.0, 0.0);
+    (sky.dark, sky.glow, sky.cockpit_dark) = (0.0, 0.0, 0.0);
     if !night {
         (sky.sun, sky.moon, sky.stars) = (crate::lighting::sun_direction(), Vec3::NEG_Y, 0.0);
         return;
@@ -558,6 +585,11 @@ mod tests {
         assert!((darkness(-30.0, 0.5) - 0.5).abs() < 1e-9);
         assert_eq!(darkness(0.0, 0.0), 0.0);
         assert!(darkness(-9.0, 0.0) > 0.2 && darkness(-9.0, 0.0) < 0.8);
+        // The cockpit stays darker: a full moon lifts little of it, the dusk darkens it sooner.
+        assert_eq!(cockpit_darkness(-30.0, 0.0), 1.0);
+        assert!((cockpit_darkness(-30.0, 1.0) - 0.7).abs() < 1e-9);
+        assert_eq!(cockpit_darkness(0.0, 0.0), 0.0);
+        assert!(cockpit_darkness(-6.0, 1.0) > darkness(-6.0, 1.0));
     }
 
     #[test]

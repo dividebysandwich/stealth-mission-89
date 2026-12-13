@@ -184,3 +184,23 @@ fn options_off_change_nothing() {
     assert_eq!(serde_json::to_string(&a).unwrap(), serde_json::to_string(&b).unwrap());
     assert!(!serde_json::to_string(&a.settings).unwrap().contains("air_defences"));
 }
+
+/// A helicopter's mission in Ukraine starts on the middle pad of a forward arming and
+/// refuelling point near the front, and ends at one.
+#[test]
+fn a_helicopter_starts_on_a_forward_points_pad() {
+    let d = data();
+    for seed in [1u16, 7, 1234] {
+        let m = mission(9, seed, MissionKind::Strike, |s| s.helicopter = true);
+        let sim = Sim::new(&d.sim, &m);
+        for b in [&m.takeoff, &m.landing] {
+            let o = m.world.objects[b.object_index as usize];
+            assert_eq!(o.flags & (F::FARP | F::AIRFIELD | F::FRIENDLY), F::FARP | F::FRIENDLY);
+            assert!(b.name.starts_with("FARP "), "{}", b.name);
+        }
+        let o = m.world.objects[m.takeoff.object_index as usize];
+        let p = sim.start_state();
+        assert_eq!((p.x, p.y), (o.x << 5, (0x8000 - o.y) << 5));
+        assert!(p.on_ground);
+    }
+}

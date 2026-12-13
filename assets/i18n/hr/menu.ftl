@@ -105,6 +105,18 @@ kind-drone-defense = Obrana od dronova
         Samo Ukrajina, Finski zaljev i koridor Suwałki
         Zaustavite val napadačkih dronova Geran prije nego pogode grad ili nuklearnu elektranu
         Zatim bombardirajte njihovo lansirno mjesto
+quick-patriot = Baterija Patriot
+    .facts =
+        Preuzmi konzolu baterije Patriot
+        Neprijateljski jurišni zrakoplovi napadaju zračnu luku koju štiti
+quick-gepard = Gepard
+    .facts =
+        Preuzmi protuzračni top Gepard
+        Helikopteri, zrakoplovi i jurišni dronovi napadaju zračnu luku koju štiti
+quick-drones = Zapovjedni centar dronova
+    .facts =
+        Upravljaj izviđačkim, jurišnim i presretačkim dronovima s bojišnice
+        Pronađi i uništi obližnje neprijateljske topove i PZO rakete
 
 ## Protivnici
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Mnogo
     .facts =
         Druga ophodnja uz svaku
         Uzbunska polijetanja dvostruko češće
+section-length = Duljina misije
+length-short = Kratka
+    .facts =
+        Ciljevi blizu baza
+        Kratke dionice, oko polovice uobičajene rute
+length-medium = Srednja
+    .facts =
+        Uobičajene udaljenosti
+        Zadana postavka
+length-long = Duga
+    .facts =
+        Udaljene baze i ciljevi
+        Duge dionice, oko jedne i pol uobičajene rute
 section-support = Potpora
 support-none = Bez
     .facts =
         Letite sami
-support-wingman = Pratitelj
+support-wingman = Pratitelji
     .facts =
-        UI pratitelj u vašem tipu zrakoplova
-        Izvršava vaše radijske naredbe
+        1 do 3 UI pratitelja u vašem tipu zrakoplova
+        Izvršavaju vaše radijske naredbe
 support-sead = SEAD paket
     .facts =
         F-16 polijeću prije vas
         HARM-ovi na SAM položaje na vašoj ruti
-support-both = Pratitelj + SEAD
+support-both = Pratitelji + SEAD
     .facts =
-        UI pratitelj i F-16 ispred vas
+        UI pratitelji i F-16 ispred vas
         HARM-ovi na SAM položaje na vašoj ruti
 ff-title = Slobodan let
 ff-summary = Nigdje neprijateljskih snaga: samo prijateljski zrakoplovi i postrojbe. Letite kamo želite.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Stealth jurišni zrakoplov
         Podzvučni, 7 g
-        Moderni i klasični kokpit
+        Kao pravi: 2 odjeljka, bez topa
+aircraft-f117retro =
+    .facts =
+        F-117A iz klasične igre
+        Klasični kokpit, 4 odjeljka, top
+        Projektili zrak-zrak, veći radarski odraz
 aircraft-f16 =
     .facts =
         Višenamjenski lovac
@@ -283,6 +313,31 @@ aircraft-f14 =
         Palubni lovac za obranu flote, dva člana posade u tandemu
         Mach 1,9, krila promjenjive geometrije, projektili Phoenix
         Analogni kokpit, radarski zasloni RIO-a
+aircraft-f111 =
+    .facts =
+        Jurišni zrakoplov velikog dometa za niski let, dva člana posade jedan do drugoga
+        Mach 2, krila promjenjive strijele, radar za praćenje terena
+        Kontejner Pave Tack, analogna kabina s dva MFD-a
+aircraft-f4e =
+    .facts =
+        Lovac-bombarder iz razdoblja Vijetnama, pilot i časnik oružnih sustava
+        Mach 2,2, top M61 ispod nosa
+        Sparrow u četiri ležišta ispod trupa, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvonamjenski jurišni lovac, pilot i časnik oružnih sustava
+        Mach 2,3, top M61, radar za praćenje terena
+        Bombe u redovima na konformnim spremnicima, kontejneri LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubni nevidljivi višenamjenski lovac
+        Mach 1,6, 7,5 g, panoramski kokpit sa zaslonom na dodir
+        Unutarnji odjeljci za oružje, podkrilni piloni za teške terete
+aircraft-rafale =
+    .facts =
+        Višenamjenski lovac s delta krilom i kanardima
+        Mach 1,8, 9 g, top 30 mm, praćenje terena
+        Kabina sa zaslonima osjetljivima na dodir; projektili MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Odjeljci i skupine
 
 section-theater = Ratište
+section-era = Razdoblje
+era-native = Vlastito ratištu
+    .facts =
+        Svako ratište kako je izgrađeno, u svojoj godini
+        Svi zrakoplovi i naoružanje
+era-vietnam = Razdoblje Vijetnama (1960-1975)
+    .facts =
+        MiG-17, MiG-21 i SA-2
+        F-4, A-6 i F-111: bez AMRAAM-a, HARM-a i stealtha
+era-cold-war = Hladni rat (1976-1999)
+    .facts =
+        MiG-29, Flankeri i SA-10
+        Stealth, Tornado i F-16
+era-modern = Suvremeno doba (2000-2030)
+    .facts =
+        Su-35, S-400 i Pancir
+        F-22, Super Hornet i NASAMS
+era-any-aircraft = Bilo koji zrakoplov
+    .facts =
+        Letite zrakoplovima i naoružanjem bilo kojeg razdoblja
+        Neprijatelj i njegova PZO ostaju u razdoblju
 section-opponents = Protivnici
 section-situation = Situacija
 section-mission = Misija
@@ -354,12 +430,6 @@ menu-start-slider =
         Vrijeme polijetanja
         Noć od 18:00 do 06:00
         Zadržava ga NOVA MISIJA
-menu-realistic-weapons = Realistično naoružanje
-    .facts =
-        Ograničenja stvarnog zrakoplova
-        2 odjeljka za naoružanje umjesto 4
-        Bez projektila AIM-9 ili AIM-120
-        Bez polijetanja i slijetanja na nosač zrakoplova
 menu-crash-protection = Zaštita od sudara
     .facts =
         Automatski izvlači blizu tla (podvozje uvučeno)
@@ -417,6 +487,18 @@ menu-multiplayer = VIŠE IGRAČA
     .facts = Koop u dinamičnoj kampanji
     .join = Pridružite se poslužitelju s javnog popisa
     .host = Pridružite se poslužitelju ili ugostite kampanju i letite u njoj
+menu-reference = PREGLED
+    .facts =
+        Svi zrakoplovi, vozila, brodovi i protuzračna obrana obiju strana
+        Okrećite i zumirajte njihove 3D modele
+ref-helicopters = HELIKOPTERI
+ref-vehicles = KOPNENA VOZILA
+ref-ships = BRODOVI
+ref-missiles = PROJEKTILI
+ref-hint = Povucite za okretanje, kotačić za zum
+ref-fishing-boat = Naoružani ribarski brod
+ref-trawler = Koćarica
+ref-submarine = Podmornica
 menu-options = OPCIJE
     .facts =
         Igra: stil kokpita, HUD-a i avionike, automatski trim

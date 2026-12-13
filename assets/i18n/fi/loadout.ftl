@@ -6,6 +6,9 @@ loadout-briefed = TEHTÄVÄNANTO
 loadout-own = Oma aseistuksesi: se palaa seuraavissa tämänlaisissa tehtävissä tällä koneella. { loadout-briefed } palauttaa tehtävän omat.
 loadout-clear = TYHJENNÄ
     .facts = Kaikki kannattimet tyhjiksi
+loadout-sync = SYNKRONOI PARVI
+    .facts = Tämän tehtävän muut, jotka ovat vielä käskynannossa, saavat tämän koneen ja tämän aseistuksen
+loadout-synced = Kone ja aseistus tehtävän suunnittelijalta { $name }
 loadout-done = VALMIS
 loadout-no-hardpoints = Ei kannattimia
 loadout-no-stores = Tämä kone ei kanna asekuormaa
@@ -15,7 +18,6 @@ loadout-out-of-stock = Ei varastossa tälle tehtävälle
 loadout-mirror = Sama molemmin puolin
     .facts = Lataa myös { $station }
 loadout-stores = Asekuorma
-loadout-realistic-f117 = Realistinen F-117A-aseistus
 loadout-stations = Ripustimet
 loadout-click-drawing = Tai napsauta ripustinta piirroksessa
 loadout-needs-equipment = Tehtävä tarvitsee kameransa tai erikoisvarusteensa
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Vasen sivuasekuilu (Sidewinder)
 hardpoint-f22-left-main-bay = Pääasekuilu, vasen puolisko
 hardpoint-f22-right-main-bay = Pääasekuilu, oikea puolisko
 hardpoint-f22-right-side-bay = Oikea sivuasekuilu (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Asema 4, vasen asekuilu, ulompi
+hardpoint-f35c-5-left-inner-bay = Asema 5, vasen asekuilu, sisempi (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Asema 7, oikea asekuilu, sisempi (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Asema 8, oikea asekuilu, ulompi
 hardpoint-fa18e-8-right-inner-wing = Asema 8, oikea sisäsiipi
 hardpoint-fa18e-10-right-outer-wing = Asema 10, oikea ulkosiipi
 hardpoint-fa18e-11-right-wingtip = Asema 11, oikea siivenkärki
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Asema 6, etummainen tunneli, oikea
 hardpoint-f14-7-right-nacelle = Asema 7, oikea moottorigondoli
 hardpoint-f14-8b-right-glove = Asema 8B, oikea siiventyvipyloni
 hardpoint-f14-8a-right-shoulder = Asema 8A, oikea olkakisko
+hardpoint-f111-3a-left-rail = Asema 3A, vasen Sidewinder-kisko
+hardpoint-f111-3-left-outer-wing = Asema 3, vasen ulkosiipi
+hardpoint-f111-4-left-inner-wing = Asema 4, vasen sisäsiipi
+hardpoint-f111-5-right-inner-wing = Asema 5, oikea sisäsiipi
+hardpoint-f111-6-right-outer-wing = Asema 6, oikea ulkosiipi
+hardpoint-f111-6a-right-rail = Asema 6A, oikea Sidewinder-kisko
+hardpoint-f4-1-left-outboard = Asema 1, vasen ulompi pyloni
+hardpoint-f4-2a-left-outer-rail = Asema 2A, vasen ulompi Sidewinder-kisko
+hardpoint-f4-2-left-inboard = Asema 2, vasen sisempi pyloni
+hardpoint-f4-2b-left-inner-rail = Asema 2B, vasen sisempi Sidewinder-kisko
+hardpoint-f4-3-left-forward-well = Asema 3, vasen etummainen Sparrow-syvennys
+hardpoint-f4-4-left-aft-well = Asema 4, vasen takimmainen Sparrow-syvennys
+hardpoint-f4-5-centreline = Asema 5, keskilinja
+hardpoint-f4-6-right-aft-well = Asema 6, oikea takimmainen Sparrow-syvennys
+hardpoint-f4-7-right-forward-well = Asema 7, oikea etummainen Sparrow-syvennys
+hardpoint-f4-8b-right-inner-rail = Asema 8B, oikea sisempi Sidewinder-kisko
+hardpoint-f4-8-right-inboard = Asema 8, oikea sisempi pyloni
+hardpoint-f4-8a-right-outer-rail = Asema 8A, oikea ulompi Sidewinder-kisko
+hardpoint-f4-9-right-outboard = Asema 9, oikea ulompi pyloni
+hardpoint-f15e-2a-left-outer-rail = Asema 2A, vasen ulompi ohjuskisko
+hardpoint-f15e-2-left-wing = Asema 2, vasen siipipyloni
+hardpoint-f15e-2b-left-inner-rail = Asema 2B, vasen sisempi ohjuskisko
+hardpoint-f15e-lcft-outer = Vasen konformaalitankki, ulompi rivi
+hardpoint-f15e-lcft-inner = Vasen konformaalitankki, sisempi rivi
+hardpoint-f15e-3c-left-forward-cft = Asema 3C, vasen konformaalitankki, etummainen ohjus
+hardpoint-f15e-4c-left-aft-cft = Asema 4C, vasen konformaalitankki, takimmainen ohjus
+hardpoint-f15e-7c-right-aft-cft = Asema 7C, oikea konformaalitankki, takimmainen ohjus
+hardpoint-f15e-6c-right-forward-cft = Asema 6C, oikea konformaalitankki, etummainen ohjus
+hardpoint-f15e-rcft-inner = Oikea konformaalitankki, sisempi rivi
+hardpoint-f15e-rcft-outer = Oikea konformaalitankki, ulompi rivi
+hardpoint-f15e-8b-right-inner-rail = Asema 8B, oikea sisempi ohjuskisko
+hardpoint-f15e-8-right-wing = Asema 8, oikea siipipyloni
+hardpoint-f15e-8a-right-outer-rail = Asema 8A, oikea ulompi ohjuskisko
 hardpoint-c5-hold = Ruuma (pudotuslavat)
 hardpoint-ch47-cabin = Matkustamo (laskuvarjojääkärit)
 weapon-role-21 = Ilma-ilma, infrapunaohjaus, hyvin lyhyt kantama
@@ -253,5 +292,32 @@ weapon-role-39 = Ilma-ilma, puoliaktiivinen tutkahakeutuva, keskipitkä kantama
 employment-39 =
     Kantama: 1-31 km, kauempana vastakkain
     Pidä tutkan yksittäismaalin seuranta osumaan asti
-loadout-wingman = SIIPIMIES
-    .facts = Tekoälysiipimies samalla koneella ja samoilla aseilla liittyy seuraasi ilmassa; radiovalikko (\) antaa sille käskyt
+# AIM-174B
+weapon-role-40 = Ilma-ilma, tutkaohjattu, pitkä kantama
+employment-40 = Kantama: 3-112 km, kauempana vastakkain
+# ALARM
+weapon-role-41 = Tutkantorjuntaohjus odotustilalla: tutkat ja SAM-asemat
+employment-41 =
+    Kantama: 9-32 km lukittuun tutkaan
+    Muuten se nousee pisteen yläpuolelle, roikkuu 30 s laskuvarjossaan ja syöksyy alla käynnistyvään tutkaan
+# MICA IR
+weapon-role-42 = Ilma-ilma, infrapunahakeutuva, keskipitkä kantama
+employment-42 = Kantama: 1-22 km, kauempana vastakkain
+# MICA EM
+weapon-role-43 = Ilma-ilma, tutkahakeutuva, keskipitkä kantama
+employment-43 = Kantama: 1-36 km, kauempana vastakkain
+# AASM Hammer
+weapon-role-44 = Liitopommi: liitää osoitettuun pisteeseen; kantama kasvaa pudotuskorkeuden ja nopeuden mukaan
+employment-44 =
+    Suunnataan podin pisteeseen tai maalukitukseen, muuten päämaaliin
+    Kantama: noin 14 km matalalta, jopa 55 km korkealta; ilmatorjunta voi ampua sen alas
+loadout-wingmen = SIIPIMIEHET
+    .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Kerää tiedustelutietoa DLIR:llä seuratusta maalista
+employment-sigint =
+    Valitse SIGINT POD; Enter kytkee keräyksen päälle ja pois.
+    Avaa pommikuilu ja pidä tiedustelumaali lukittuna DLIR:ssä keräysetäisyydellä.
+    Peittyminen, muisti, menetetty seuranta, sää ja suljetut luukut keskeyttävät keräyksen; edistyminen säilyy maalikohtaisesti.
+    Vaadittu etäisyys ja aika riippuvat vaikeustasosta; edistyminen näkyy keskimmäisessä MFD:ssä.

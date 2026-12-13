@@ -53,8 +53,7 @@ centers and remotely pilot recon, attack and interceptor drones, quadrotors and 
 | [13. Know Your Enemy](#13-know-your-enemy) | Aircraft, air defences, ships and armour |
 | [14. Anti-Submarine Warfare](#14-anti-submarine-warfare) | The MH-60R's hunt: MAD, sonobuoys, the dipping sonar, the operator's console, torpedoes |
 | [15. Electronic War, Stand-off Weapons and the Fleet](#15-electronic-war-stand-off-weapons-and-the-fleet) | JSOW, MALD, the EA-18G Growler, enemy jammers, the fleet's defence, paratroopers |
-| [16. The A-6C Intruder](#16-the-a-6c-intruder) | Two seats and no MFDs: the VDI, the round scopes, the sight, the armament panel, and how to attack with each weapon and mode |
-| [17. The F-14B Tomcat](#17-the-f-14b-tomcat) | Swing wings, the AWG-9 radar and its two displays, six Phoenixes at six targets, the LANTIRN pod, and the RIO in the back seat |
+| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display |
 | [Appendices](#appendices) | Keys, your files, glossary |
 
 
@@ -162,6 +161,7 @@ On the debrief, Enter or A continues when no button is lit.
 | **CAREER** | A pilot's record over tours of duty of twelve sorties, with promotions, medals and a pilot who can be killed or captured (chapter 8.4). |
 | **DYNAMIC CAMPAIGN** | A whole theater at war, running on in real time: missions from a board, armour columns and helicopter insertions taking ground, an enemy that strikes back (chapter 9). |
 | **MULTIPLAYER** | The dynamic campaign together with up to 64 pilots: join a server or host one (chapter 11). |
+| **REFERENCE** | Every unit of both sides in a list, with buttons to show only one type (aircraft, helicopters, ground vehicles, air defense, drones, missiles, ships) or one side, and the chosen unit's 3D model: drag it with the mouse to turn it, scroll to zoom (in VR the controller's trigger and thumbstick). |
 | **OPTIONS** | Your own settings for every game: game, graphics, sound, controls (1.3). |
 | **QUIT** | Back to the desktop, after asking. (In the browser version: DOWNLOAD and DISCORD instead.) |
 
@@ -189,9 +189,9 @@ mouse on an option for a short description.
 
 | Group | Options |
 |---|---|
-| **Mission** | *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). |
+| **Mission** | *Era*: the theater's own, or the **Vietnam era** (1960-1975), the **Cold War** (1976-1999) or **today** (2000-2030): only the theaters fought in that era are listed, the enemy flies and fields that era's aircraft and air defences, and you choose from the aircraft and stores of the time unless you tick *Any aircraft* (chapter 12.13). *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). *Mission length*: Short, Medium or Long: how far the targets are from your bases and from each other, and so how long the route's legs and the whole flight are (about half, the usual, or one and a half times the usual distance; a free flight's legs are half or twice as long). A helicopter's targets move nearer or farther the same way, as far as the theater's front allows. |
 | **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Clouds block optical seekers and eyes on both sides; radar sees through them. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
-| **Vehicle** | The aircraft of chapter 3. *Realistic weapons* (F-117A only): two bays, no gun, no AIM-9 or AIM-120, no carrier operations. |
+| **Vehicle** | The aircraft of chapter 3. The **F-117A** flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120, no carrier operations); the **Retro F-117** is the classic game's, in the classic cockpit with four bays, the gun and air-to-air missiles. |
 | **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. |
 | **Tutorial** | *Interactive tutorial* (chapter 4): single missions only. |
 
@@ -204,7 +204,7 @@ mouse on an option for a short description.
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
-Helicopter missions are short ones near a friendly base; in the UH-60 and the CH-47, the targets become insertions. The C-5 takes off from a land base and flies an airlift: an airdrop, then a landing with the cargo (chapter 3.12). The AC-130 takes off from a land base against an enemy column (chapter 3.13).
+Helicopter missions are short ones near a friendly base; in the UH-60 and the CH-47, the targets become insertions. In Ukraine, a 1024 km theater at true scale, the helicopters fly from forward arming and refuelling points (FARPs) some 20 km behind the front: three pads, fuel bladders and tents, no runway. Only helicopters use them, in single missions and in the campaign (where a FARP is yours while the nearest friendly place holds). The C-5 takes off from a land base and flies an airlift: an airdrop, then a landing with the cargo (chapter 3.12). The AC-130 takes off from a land base against an enemy column (chapter 3.13).
 
 ## 1.3 Options
 
@@ -215,7 +215,7 @@ stay as they are.
 
 | Tab | Settings |
 |---|---|
-| **Game** | *Cockpit*, *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern. This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* and their size (multiplayer). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
+| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* and their size (multiplayer). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
@@ -366,7 +366,7 @@ enemy shoots at you, but hits do you no harm, and **Alt R** reloads your weapons
 - *Theater*: **Central Europe**. *Situation*: **Cold War**. *Opponents*: **Green**.
 - *Mission*: **Strike training**.
 - *Weather*: **Clear**. *Start time*: **22:00**: the F-117A is a creature of the night.
-- *Vehicle*: **F-117A**, *Realistic weapons* off.
+- *Vehicle*: **F-117A**.
 
 Read the briefing under the mission summary: the primary target, the secondary, and the base you land at.
 Press **PLAN ROUTE** to see the route over the map with the radars' reach in orange (chapter 8.2), then
@@ -469,6 +469,8 @@ from, and what it does in the game.
 | <img src="images/units/fly_ac130.png" width="160"> | [**AC-130 SPECTRE**](#313-ac-130-spectre) | Side-firing gunship: 40 mm and 105 mm guns aimed with the pod from a left-hand orbit. |
 | | [**AH-64D APACHE**](#314-ah-64d-apache) | Two-seat attack helicopter: a second player can fly as its gunner, laying the chin gun and Hellfires with the TADS. |
 | | [**MH-60R SEAHAWK**](#315-mh-60r-seahawk) | Anti-submarine helicopter from the carriers: sonobuoys, a dipping sonar, MAD and torpedoes; a second player can sit at its sensor operator's console. |
+| <img src="images/units/fly_f111.png" width="160"> | [**F-111F AARDVARK**](#316-f-111f-aardvark) | Long-range swing-wing strike aircraft: two seats side by side, terrain following radar, the Pave Tack pod; a second player can fly as its weapon systems officer. |
+| <img src="images/units/fly_f4e.png" width="160"> | [**F-4E PHANTOM II**](#317-f-4e-phantom-ii) | The fighter-bomber of the Vietnam era: a cannon under the nose, Sparrows under the belly, a gunsight and radar scopes instead of a HUD and MFDs; a second player can fly as its weapon systems officer. |
 
 ## 3.1 F-117A NIGHTHAWK
 
@@ -527,22 +529,26 @@ to bleed off an incoming missile's energy.
 around: an attack aircraft radars only see at short range, provided its bay doors stay shut.
 It is subsonic (about 560 kt at sea level, drag rising steeply above Mach 0.85), has no afterburner, 
 pulls 7 g and stalls at about 120 kt clean. It has no radar warning scope; instead the fictional EGR/EAR 
-**radar bar graph** shows how close each radar sweep came to finding you (chapter 7.2). In the campaign
-its faceted shape returns only about five eighths of the usual signal to every radar, ground and
-airborne, so it can slip deep into enemy country low and with its bays shut. Open the bays or climb and
-it shows up again; pulse and Doppler radars still see it at their best aspects (chapter 7.4).
+**radar bar graph** shows how close each radar sweep came to finding you (chapter 7.2). Its faceted
+shape returns only half the usual signal to every radar, ground and airborne, so it can slip deep into
+enemy country with its bays shut. Open the bays and it shows up again.
 
-**Weapons.** Two internal bays, with *Realistic weapons* on, or four (the two wing bays are marked
-*Not on the real aircraft*). Each bay takes one kind of store, several of the smaller ones: up to four
-Sidewinders, three AMRAAMs, two Mavericks, two Paveways, three Mk 82s, one HARM or Harpoon and so
-on (the LOADOUT page shows the count). The bays open with **BAY** (8); nothing leaves a closed bay,
-and an open one adds 24 to your EMV. The F-117A has the 20 mm gun (510 rounds) in the game's own
-version only: with *Realistic weapons* there is no gun, no AIM-9 and AIM-120, and no carrier
-operations.
+**Weapons.** Two internal bays, as on the real aircraft. Each bay takes one kind of store, several of
+the smaller ones: two Mavericks, two Paveways, three Mk 82s, one HARM or Harpoon and so on (the
+LOADOUT page shows the count). The bays open with **BAY** (8); nothing leaves a closed bay, and an open
+one adds 24 to your EMV. Like the real F-117A it has no gun and no AIM-9 or AIM-120, and it flies no
+carrier operations.
 
-**Cockpit.** A modern panel laid out roughly like the real aircraft's, with a large centre display between
-two MFDs and the third MFD on the HSI (chapter 4.11), or the DOS era classic panel (OPTIONS > GAME >
-*Cockpit*).
+**Cockpit.** A modern panel laid out roughly like the real aircraft's, with three MFDs. With
+modern avionics, the centre display is reserved for FLIR/DLIR; the side displays start on HSD
+and SMS (chapter 4.10).
+
+**Retro F-117.** The F-117A as the classic game had it, a separate aircraft in the list: the DOS era
+classic panel (chapter 4), four bays (the two wing bays are marked *Not on the real aircraft*) that also
+take up to four Sidewinders or three AMRAAMs, the 20 mm gun (510 rounds), and carrier operations. It
+pays for them with a larger radar return: the classic one in single missions, and in the campaign
+about five eighths of it, which climbing or the pulse and Doppler radars' best aspects bring back
+(chapter 7.4).
 
 **Best for.** Reconnaissance, strike, interdiction, anti-ship and SEAD deep in enemy country; CAS if
 nothing better is free. Fly it low, slow and at night, and the enemy will rarely know you were there.
@@ -1439,7 +1445,7 @@ guns. It flies only with the modern flight model, and only you fly it: the AI ne
   **left-hand orbit** round the target: bank left, about 30 degrees, at 6,000 to 10,000 ft and 2
   to 4 km from it. The guns do not fire while the target is outside that box (*Guns cannot bear*).
 - **What it takes.** The 40 mm destroys an infantry fighting vehicle, a gun or anything softer
-  in two or three hits, a tank in five to ten. The 105 mm destroys anything but a tank with one
+  in two or three hits, but does nothing to a tank. The 105 mm destroys anything but a tank with one
   hit (its blast reaches 10 m), a tank with two or three direct hits.
 - **Countermeasures.** 250 flares and 250 chaff: it is a big, slow aircraft, and the ZSU-23s
   that drive with the enemy's columns shoot back if you come down low.
@@ -1600,6 +1606,366 @@ then flies) or by a second player. Chapter 14 tells all of it.
 carrier, the campaign's ASW offers), and flying with a friend at the console.
 
 
+## 3.16 F-111F AARDVARK
+
+<img src="images/units/fly_f111.png" width="480" alt="F-111F AARDVARK">
+
+The **General Dynamics F-111** came out of the TFX program of the early 1960s, which was to give the
+US Air Force and the Navy one aircraft for two very different jobs. The Navy's version was cancelled,
+but the Air Force got the first production aircraft with variable-sweep wings, afterburning
+turbofans and a terrain following radar that could fly it hands off at low level, by night and in
+any weather. It first flew on 21 December 1964. Its crew of two sat side by side in a module that
+was itself the escape system: the whole cockpit was rocketed clear of the aircraft and came down
+under one parachute.
+
+After a troubled start over Vietnam in 1968 the F-111 came back in 1972 and flew thousands of night
+sorties, alone and at low level, with very few losses. The **F-111F**, with the most powerful
+engines and the **Pave Tack** pod in its weapons bay, flew the long raid on Libya from England in
+April 1986 and destroyed more than a thousand armoured vehicles with laser-guided bombs in the Gulf
+War of 1991. It never had an official name while it served: "Aardvark" was the crews' own, for its
+long nose, and was made official on the day the Air Force retired it in 1996. Australia flew its
+F-111Cs until 2010.
+
+| **GENERAL DYNAMICS F-111F** | |
+|---|---|
+| *Role* | Long-range low-level strike and interdiction, two crew side by side |
+| *Manufacturer* | General Dynamics, USA |
+| *First flight* | 21 December 1964 |
+| *Wingspan / length / height* | 19.20 m spread, 9.74 m swept / 22.40 m / 5.22 m |
+| *Engines* | 2 × Pratt & Whitney TF30-P-100, 112 kN (25,100 lbf) with afterburner each |
+| *Maximum take-off weight* | 45,400 kg (100,000 lb) |
+| *Maximum speed* | Mach 2.5 at altitude, Mach 1.2 at low level |
+| *Armament* | Four pivoting wing pylons, Sidewinder rails; the Pave Tack pod in the weapons bay |
+
+**IN THE GAME.** The F-111F is the heavy low-level striker: about Mach 1.2 on the deck and Mach 2
+high up with the afterburners, 32,000 lb of fuel, but only about 6 g and a wide turn. Like the
+Tornado it lives under the radar: below **150 ft** ground radars start losing it in the clutter. It
+has no gun (the Pave Tack pod's cradle fills the bay).
+
+**Swing wings.** The wings sweep by themselves from 16° to 72.5° between Mach 0.55 and 0.92, taking
+eight seconds for the full travel; the flaps bring them fully forward. The wing sweep keys (Alt+G,
+Alt+F, Alt+H for automatic) hold them further back by hand. The pylons pivot to stay lined up with
+the airflow.
+
+**Terrain following radar.** As the Tornado's: **AUTO** (key 7) flies it over the terrain at 65 ft
+while steering to the waypoint, and moving the stick takes it back. The large round **E-scope** at
+the top of the centre panel shows the terrain ahead and the steering template; the **TF** page on
+the MFDs shows the route's profile.
+
+**Weapons.** Four pivoting pylons (stations 3 to 6) for Paveways, Mk 82s on triple racks, Mk 83s,
+Mk 84s, cluster bombs, Durandals, CBU-105s and fuel tanks; a Sidewinder on a rail on each outer
+pylon (3A, 6A). Swept back the pylons stand close together, so the fat stores go one to a pylon.
+
+**Cockpit.** One wide panel across both seats, the upgraded one with two F-16 MFDs. In front of the
+pilot: the attitude ball with the HSI under it, the vertical tape instruments either side of it
+(angle of attack, Mach and airspeed on the left; vertical velocity and altitude on the right), and
+a round dial per engine for RPM, turbine temperature and nozzle in two columns. In the middle: the
+terrain following radar's scope and the round radar warning scope at the top, one MFD under them,
+the up-front keys and the countermeasures. In front of the weapon systems officer: the large
+display, which starts on the Pave Tack pod's picture and also shows the attack radar's ground map
+and its detailed SAR patch (**GM**, then **SAR**), and the second MFD under it.
+
+![The F-111F's panel from the pilot's seat](images/cockpit_f111.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the right seat: an AI pilot
+flies on (with the terrain following autopilot), the stick slews your sensor, and **WPN SEL**,
+**REL**, **LOCK**, **UNLK** and **NEAR** on your side of the panel work the weapons. Lock a point
+with the pod or the radar and the AI pilot flies the bomb run. In multiplayer another player can
+take the seat from the FLIGHTS tab, as in the Tornado.
+
+**Best for.** Interdiction and strikes deep behind the front, at night and in bad weather, with a
+friend in the right seat.
+
+
+## 3.17 F-4E PHANTOM II
+
+<img src="images/units/fly_f4e.png" width="480" alt="F-4E PHANTOM II">
+
+The **McDonnell F4H Phantom II** was designed for the US Navy as a fleet defence interceptor: two
+crew, two J79 turbojets, a big radar and no gun at all, its only weapons the Sparrow and Sidewinder
+missiles. It first flew on 27 May 1958 and broke one speed and altitude record after another. The
+Navy's fighter was so good that the US Air Force, against all tradition, bought it too, and by the
+height of the Vietnam War the Phantom was the main fighter and fighter-bomber of both services and
+the Marines, flying MiG combat over North Vietnam and bombing missions from Thailand and the
+carriers alike.
+
+The air war over Vietnam showed that missiles alone were not enough in a close fight with MiG-17s
+and MiG-21s. The **F-4E**, first flown in 1967, put an M61 Vulcan cannon under a longer nose,
+had more powerful engines and, from 1972, leading-edge slats for a tighter turn. It became the most
+numerous version: some 1,400 were built, flown by the US Air Force until 1991 in Desert Storm and
+by more than a dozen air forces after it. Iran's F-4Es fought through the eight years of the
+Iran-Iraq War; Greek, Turkish and South Korean ones served well into the 2020s.
+
+| **McDONNELL DOUGLAS F-4E PHANTOM II** | |
+|---|---|
+| *Role* | Fighter-bomber, two crew in tandem |
+| *Manufacturer* | McDonnell Douglas, USA |
+| *First flight* | 27 May 1958 (F4H-1); 30 June 1967 (F-4E) |
+| *Wingspan / length / height* | 11.71 m / 19.20 m / 5.02 m |
+| *Engines* | 2 × General Electric J79-GE-17, 79.4 kN (17,845 lbf) with afterburner each |
+| *Maximum take-off weight* | 28,030 kg (61,795 lb) |
+| *Maximum speed* | Mach 2.23 at altitude, Mach 1.2 at low level |
+| *Armament* | M61A1 20 mm cannon; four Sparrows in fuselage wells; nine stations with Sidewinder rails on the inboard pylons |
+
+**IN THE GAME.** The F-4E is the strong, fast and thirsty jet of the Vietnam era: about Mach 1.2 on
+the deck and past Mach 2 high up with the afterburners, but its two J79s burn its 12,900 lb of
+fuel quickly. It pulls about 6.5 g and bleeds speed in a hard turn, and it lands fast: fly the
+approach at about 150 kt. It is the first jet to pick for the **Vietnam era** (chapter 12.13), where
+it flies against MiG-17s, MiG-21s and the SA-2.
+
+**Weapons.** The M61 cannon fires from the chin. Four **Sparrows** sit half sunk in the wells under
+the belly (stations 3, 4, 6 and 7): they home on the reflection of your radar, so keep the target
+locked until they hit. **Sidewinders** go on the rails either side of the inboard pylons (2A, 2B,
+8B, 8A). The inboard and outboard pylons (2, 8 and 1, 9) and the centreline (5) carry bombs, Mk 20
+Rockeyes, Paveways, Mavericks, Shrikes and the 370 and 600 gallon tanks. The laser-guided bombs are
+guided by the **Pave Spike** pod in the left forward Sparrow well, which the weapon systems officer
+works.
+
+**The gunsight.** The F-4E has no head-up display. On the glare shield, seen through the oval front
+pane of the windscreen, is the **lead computing optical sight**: a 50-mil ring with a pipper in its
+centre, and nothing else. With the gun selected the pipper shows where to aim for the shells to
+meet the target, and once the radar has locked a range arc unwinds inside the ring (a full turn is
+2,000 m); the ring grows heavier when the target is in range. With missiles the ring stays put and a
+small circle marks the locked target. With bombs the pipper drops to where they would hit: it can
+only go so far down, so dive until the pipper comes up to the target and release. A small letter
+under the ring shows the mode: **G**un, **M**issile, **B**omb or **R**ocket. Speed, height and
+attitude are on the round dials below.
+
+**Cockpit.** Analog, without MFDs. In front of the pilot, under the sight: the **radar scope**
+with its keys **A/A** (the air-to-air radar), **MAP** (the ground map) and **TV** (the Pave Spike's
+picture) on its left, and **RNG +**, **RNG −** and **STBY** on its right. The air-to-air and air-to-
+ground mode buttons switch the scope too. Around it: the angle of attack, airspeed and Mach on the
+left, the altimeter and the climb indicator on the right, the attitude ball and the HSI under the
+scope; the engine stack (two of each: RPM, turbine temperature, fuel flow, nozzle) and the fuel
+quantity on the right, the armament panel with the station lights and the master arm on the lower
+left.
+
+![The F-4E's panel from the pilot's seat](images/cockpit_f4e.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the back seat: an AI pilot
+flies on, the stick slews your sensor, and your larger scope shows the radar or the Pave Spike's
+black-and-white picture (**A/A**, **MAP**, **TV**). **NEAR**, **LOCK**, **UNLK**, **WPN SEL** and
+the red **REL** under it work the weapons. Lock a point with the pod or the radar and the AI pilot
+flies the bomb run, as in the Tornado and the F-111. In multiplayer another player can take the
+seat from the FLIGHTS tab.
+
+**Best for.** The Vietnam-era war, air to air and air to ground, alone or with a friend in the back
+seat.
+
+## 3.18 F-15E STRIKE EAGLE
+
+<img src="images/units/fly_f15e.png" width="480" alt="F-15E STRIKE EAGLE">
+
+The **McDonnell Douglas F-15 Eagle** was built to win air superiority and nothing else: "not a
+pound for air to ground" was the motto of its makers. In the early 1980s McDonnell Douglas showed
+the Air Force that the Eagle's big wing and two engines could do much more. A two-seat F-15B with
+conformal fuel tanks and a weapon systems officer's cockpit full of displays won the competition
+for a new long-range, all-weather strike aircraft against the F-16XL, and the **F-15E Strike Eagle**
+first flew on 11 December 1986. Its APG-70 radar maps the ground in high resolution, and its LANTIRN
+pods let it fly low at night behind a terrain following radar and drop laser-guided bombs on what
+its targeting pod sees.
+
+The Strike Eagle went to war in Desert Storm, hunting Scud launchers at night over western Iraq,
+and has since flown over Bosnia, Kosovo, Afghanistan, Iraq, Libya and Syria. More than 400 have
+been built, including the F-15I of Israel, the F-15K of South Korea and the F-15SG of Singapore.
+
+| **McDONNELL DOUGLAS F-15E STRIKE EAGLE** | |
+|---|---|
+| *Role* | Dual-role strike fighter, two crew in tandem |
+| *Manufacturer* | McDonnell Douglas (Boeing), USA |
+| *First flight* | 11 December 1986 |
+| *Wingspan / length / height* | 13.05 m / 19.43 m / 5.63 m |
+| *Engines* | 2 × Pratt & Whitney F100-PW-229, 129 kN (29,000 lbf) with afterburner each |
+| *Maximum take-off weight* | 36,700 kg (81,000 lb) |
+| *Maximum speed* | Mach 2.5 at altitude (clean); about Mach 1.2 at low level |
+| *Armament* | M61A1 20 mm cannon; two wing pylons with missile rails, the centreline, twelve tangential stations and four missile stations on the conformal fuel tanks |
+
+**IN THE GAME.** The F-15E carries a lot a long way: 22,900 lb of fuel in its internal and
+conformal tanks, about Mach 1.2 on the deck and past Mach 2 high up with the afterburners, 9 g
+(it bleeds speed when heavy). Like the Tornado and the F-111 it can fly low behind its **terrain
+following radar** (the autopilot follows the terrain; the TF page shows it), and the ground radars
+lose it low down as they lose the Tornado. Fly the approach at about 150 kt.
+
+**Weapons.** The M61 fires from the right wing root. The **wing pylons** (stations 2 and 8) carry
+the 610 gallon tanks, one bomb each (Mk 82, Mk 83, Mk 84, CBU, GBU-12), the Mavericks or a JSOW;
+a **missile rail** either side of each (2A, 2B, 8B, 8A) takes a Sidewinder or an AMRAAM. Each
+**conformal tank** has two rows of tangential stations, each row loaded as one: three 500 lb bombs
+or cluster bombs, two GBU-12s or Mk 83s, or one Mk 84 (no Snakeyes on the inner rows), and two
+**AMRAAM stations** (3C, 4C; 6C, 7C) under its inner side, which take the inner row's place. The
+**centreline** (5) takes a tank or one bomb. The targeting pod under the left intake guides the
+laser-guided bombs; the navigation pod under the right one carries the terrain following radar.
+
+**Displays.** Three in the pilot's cockpit, four in the back: the **MPDs** are green monochrome,
+the **MPCDs** (the pilot's under the up-front control, the WSO's two outboard ones) show the same
+pages in colour. Each display's **M** button (bottom right) brings up **MENU 1**, the pages along
+its edges: **ADI** (the attitude), **HSI** (the compass rose, the steerpoint, the course), **TSD**
+(the tactical situation display: the moving map with the route, the threats and the cursor), **ENG**
+(the engines and the cruise data), **A/A RDR** (the air-to-air radar's B-scope), **A/G RDR** (the
+real beam map, **RBM**, and the high resolution map, **HRM**: the SAR patch), **TEWS** (the threats
+on the radar warning receiver, the chaff and flares left), **TF** (the terrain following radar),
+**TPOD** (the targeting pod), **ARMT** (the stores) and **HUD** (the HUD's repeater). With **PROG**
+on, the next three pages picked become the display's sequence, which **F3** (the castle switch)
+steps through on the left display. **DCL** declutters the TSD, the A/G radar and TEWS.
+
+**The up-front control (UFC).** Six lines of red and white text under the HUD (in the back seat low
+on the right), five buttons either side of the upper five and a keypad under them. **MENU 1** shows
+the low altitude warning (**LAW**: type the height on the keypad, then press the button beside it),
+the steerpoint (**STR**: the next one), the autopilot (**A/P**) and the terrain following (**TF**),
+the radios. **MENU** turns to MENU 2 (the ILS), **DATA** to the steerpoint's bearing, range and
+times, the speeds and the fuel, **A/P** to the autopilot's modes, **CLR** clears the scratchpad (and
+then goes back to MENU 1). **EMIS LMT** puts the radar to standby.
+
+**Cockpit.** In the pilot's: the UFC under the HUD between the two MPDs, the MPCD under it, the
+standby instruments low on the left, the **engine monitor display** (both engines' speed,
+temperature, fuel flow, nozzles and oil pressure) and the fuel quantity low on the right; the
+heavy windscreen bow with its mirrors and the standby compass in front. In the back: the four
+displays in a row under the glare shield, the standby instruments under them, the UFC low on the
+right.
+
+![The F-15E's panel from the pilot's seat](images/cockpit_f15e.png)
+
+**The second seat.** Press the seat switch in the flight menu to move to the back seat: the AI
+pilot flies on, and the stick and throttles in front of you move as it flies. Your hand controller
+slews the sensor of interest (the targeting pod, the radar's cursor, the TSD's); lock a point and
+the AI pilot flies the bomb run, as in the Tornado, the F-111 and the F-4E. In multiplayer another
+player can take the seat from the FLIGHTS tab.
+
+**Best for.** Long-range strikes by day or night, low down behind the terrain following radar,
+with a friend (or the AI) in the other seat; it can still fight its way home.
+
+## 3.19 F-35C LIGHTNING II
+
+The **Lockheed Martin F-35 Lightning II** came out of the Joint Strike Fighter programme of the
+1990s: one stealthy, single-engined design in three versions, the F-35A for the air forces, the
+short take-off and vertical landing F-35B for the Marines and the F-35C for the Navy's carriers.
+The **F-35C** has a larger, folding wing, larger tail surfaces, a stronger landing gear with a
+twin-wheel nose leg for the catapult and an arresting hook. It first flew on 6 June 2010 and
+reached the fleet in 2019. Its cockpit has no head-up display: the pilot's helmet shows the flight
+symbols wherever he looks, and one touchscreen fills the whole instrument panel.
+
+| **LOCKHEED MARTIN F-35C LIGHTNING II** | |
+|---|---|
+| *Role* | Carrier-based stealth multirole fighter, one crew |
+| *Manufacturer* | Lockheed Martin, USA |
+| *First flight* | 6 June 2010 |
+| *Wingspan / length / height* | 13.1 m / 15.7 m / 4.48 m |
+| *Engine* | 1 × Pratt & Whitney F135-PW-100, 191 kN (43,000 lbf) with afterburner |
+| *Maximum take-off weight* | 31,800 kg (70,000 lb) |
+| *Maximum speed* | Mach 1.6 at altitude |
+| *Armament* | Four stations in two internal weapon bays, six wing pylons; a 25 mm gun pod on the centreline |
+
+**IN THE GAME.** The F-35C carries 19,750 lb of fuel inside, flies at about Mach 1.6 high up with
+the afterburner and pulls 7.5 g. It launches from the carrier's catapults and traps on its deck like
+the Navy's other jets; fly the approach at about 140 kt. With its stores in the bays its radar return
+is a little more than the F-22A's; the **wing pylons** carry more, but anything on them gives that
+up (the bays then count as open to the enemy's radars).
+
+**Weapons.** Each **bay** has two stations: the outboard one (4, 8) takes a 2,000 lb Mk 84 (as the
+GBU-31), a Mk 83, a Mk 82, a GBU-12, a JSOW, a CBU-105 or an AMRAAM; the inboard one (5, 7, on the
+bay door) an AMRAAM. The **wing pylons** take tanks, bombs, Mavericks and JSOWs (3, 9) and the
+air-to-air missiles (2, 10). Open the bays (the bay doors button) before you fire from them. The
+cannon is the centreline gun pod's.
+
+**The panoramic display.** One touchscreen across the panel: a **top bar** over two halves, each
+one **large portal** or split into two **medium portals**. Each portal shows a format: **TSD** (the
+tactical situation display), **FCR** (the air-to-air radar), **SAR** (the ground map), **TFLIR** (the
+targeting system's picture), **SMS** (the stores), **ENG** (the engine), **FUEL**, **EFI** (the flight
+instruments), **TWD** (the threat warning), **ICAWS** (the cautions and warnings), **FCS** (the flight
+controls), **CNI** (the radios and navigation aids) and **RCS** (your radar return). Click (or touch,
+or in VR tap) the screen:
+- the labels along a portal's edges are its buttons: its formats along the bottom, the format's
+  own controls round the sides and the top;
+- the **triangle** in a portal's bottom corner joins it with its neighbour into one large portal,
+  or splits a large portal again;
+- the small **window icon** in a medium portal's top left corner opens two small windows under its
+  page (the flight instruments, the engine, the fuel, the cautions...); tap a window to put its
+  format up in the portal;
+- **MENU** on the top bar lists every format: tap one, then the portal to put it in;
+- **SWAP** swaps the two halves, **AP** engages the autopilot, **ICAWS** shows the cautions list.
+The top bar also shows the fuel, the weapons left, the gear and bay doors, the radios, the
+recorder's clock, the heading and speed, the time and the wind. Chapter 16.3 explains the portals
+step by step.
+
+**The helmet.** The F-35C has no HUD: its helmet shows the HUD's symbols where the nose points (a
+virtual HUD), and wherever you look the helmet's own: the line of sight reticle, the horizon, the
+steerpoints, the lock, the targeting pod's point and the speed and altitude boxes.
+
+**Cockpit.** The panoramic display under the glare shield; under it in the centre column the
+brightness panel, MASTER ARM and the square **standby flight display** (attitude, speed and altitude
+tapes, heading, Mach and g), the keypad with its MENU key below; the landing gear panel on the left,
+the red AUTO RECOVERY handle and MASTER CAUTION on the right, the side stick on the right console.
+
+**MFD5.** If you have a monitor for it, give it to **MFD5** (OPTIONS > CONTROLS > MFD PANELS): it
+shows the whole panoramic display, and the mouse or a touchscreen on it presses its controls as in
+the cockpit.
+
+**Best for.** Stealthy strikes and air defence from the carrier, deep into defended airspace with
+the weapons in the bays.
+
+## 3.20 RAFALE
+
+The **Dassault Rafale** is France's omnirole fighter: a close-coupled canard delta with two Snecma
+M88 engines, designed in the 1980s to replace seven types in the French Air Force and Navy. The
+demonstrator Rafale A flew in 1986, the production aircraft entered service from 2001 (the Navy's
+Rafale M) and 2006 (the Air Force's single-seat Rafale C and two-seat Rafale B). Its SPECTRA
+self-protection suite, RBE2 radar and front sector optronics are built into the airframe; the
+pilot works its systems through the head-level display under the HUD, two touchscreen lateral
+displays and the touch panel on the left.
+
+| **DASSAULT RAFALE C** | |
+|---|---|
+| *Role* | Omnirole fighter, one crew |
+| *Manufacturer* | Dassault Aviation, France |
+| *First flight* | 4 July 1986 (Rafale A) |
+| *Wingspan / length / height* | 10.9 m / 15.3 m / 5.3 m |
+| *Engines* | 2 × Snecma M88-2, 75 kN (16,900 lbf) each with afterburner |
+| *Maximum take-off weight* | 24,500 kg (54,000 lb) |
+| *Maximum speed* | Mach 1.8 at altitude; Mach 1.1 at low level |
+| *Armament* | 30 mm GIAT 30M791 cannon; 14 hardpoints (11 in the game) |
+
+**IN THE GAME.** The Rafale carries 10,360 lb of fuel inside, flies at Mach 1.1 low down and Mach 1.8
+high up with the afterburners, and supercruises past Mach 1.2 high up without them; it pulls 9 g and
+approaches at about 130 kt. Like the Tornado it follows the terrain (the TF page and low-level
+routes in the planner) and the enemy's ground radars lose it in the clutter low down.
+
+**Weapons.** The **wingtips** (1, 11) take MICAs; the **outer wing** pylons (2, 10) the air-to-air
+missiles; the **middle wing** pylons (3, 9) MICAs, one Hammer, GBU-12, Mk 82 or a tank; the **inner
+wing** pylons (4, 8) three Hammers on their rack, a GBU-12, Mk 82s, a Mk 83 or the 2,000 l tank; the
+**fuselage** stations under the engines (5, 7) MICAs; the **centreline** (6) a tank, a Hammer, a
+GBU-12, Mk 82s or the reconnaissance pod.
+
+**The lateral displays.** The two screens either side of the head-level display are touchscreens:
+click (or touch, or in VR tap) a tab along the bottom (**NAV**, **TF**, **ENG**, **FUEL**, **WPNS**) or
+the top (**TGP**, **GM**, **FCR**, **EW**) to bring its page up. On the **WPNS** page touch a store to
+select its station's weapon (the HUD goes to its mode: the page shows the stores where they hang
+on the aircraft), or the gun's box right of the nose for the cannon. The **EW** page is SPECTRA's:
+the jammers, the radars heard round the aircraft and the chaff, decoys and flares left.
+
+**The head-level display.** Under the HUD, in its hood: the tactical situation, a compass rose round
+the aircraft over the moving map with the route, the air tracks and the enemy's threat rings, the
+steering to the waypoint, the safety height and the speed in its corners. A lateral display's
+**HLD** tab (top right) sends that display's page up there instead. Its picture is collimated
+like the HUD's: it hangs at infinity behind the lens, so in VR it keeps its size as you move your
+head; lean back and the hood cuts off more of its edges, lean in and you see all of it.
+
+**The small screens.** Left of the left display the **touch menu**: **UPD** (on to the next
+steerpoint), **COM** (the radio menu), **IFF**, **A/A** and **A/S** (the HUD's modes), **EMC**
+(emission control: the radar to standby), **APP** (the ILS), **FPL** (the navigation page on the left
+display) and **>2** for its second page (**NAV**, **A/P**, **NVG**, **JAM**, **DCY**, **MAP**,
+**CAUT**, **TGT**) and **>3** for its third (**SOI**, **FLIR** and the target keys); the mission's
+clock under the keys. Under it the **autopilot** display: its **A/P**,
+**ALT SEL** (**TF** while it follows the terrain) and **NAV** keys engage and leave the autopilot,
+under them the height it holds, the speed, the waypoint's bearing and number. Right of the right
+display the **standby** attitude display and under it the **fuel** display: the feeder tanks, the
+total (kg), the fuel flow (t/h) and the engines' N2.
+
+**MFD panels.** Given to an MFD panel's monitor, a lateral display is a touchscreen there too: the
+mouse or a touch on it works its tabs. Chapter 16.4 explains the displays in full.
+
+**Best for.** Everything: air superiority with MICAs, strikes with Hammers from far out, low-level
+penetration behind its terrain following.
+
+
 ---
 
 # 4. IN THE COCKPIT
@@ -1656,7 +2022,7 @@ you simply look around, and press the cockpit's buttons with a fingertip. The ri
 menu button opens the in-flight menu (and backs out of it like Esc); the left one recentres the
 view.
 
-For comparison, the **classic cockpit** (menu: *Cockpit: Classic*) uses a DOS era panel with
+For comparison, the **classic cockpit** of the Retro F-117 uses a DOS era panel with
 the 77×60-pixel displays and lit lamps instead of labelled bezel buttons:
 
 ![Classic cockpit](images/cockpit_classic.png)
@@ -1848,7 +2214,7 @@ back a page; on the first page they close the menu.
 
 | Page | Entries |
 |---|---|
-| Game | *Cockpit* (F-117A only), *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Interactive tutorial* (single missions only), *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
+| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Interactive tutorial* (single missions only), *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
 | Graphics | *Shaders*, *Shadows*, *Point lights*, *Time of day*, *Anti-aliasing*, *Sun and moon* (with the classic time of day), *Auto scenery detail* (in VR), *Scenery distance* and *City-light distance* (7–30 km, left / right or the < > arrows). |
 | Effects | The effect switches of OPTIONS > GRAPHICS: shake, flashes, barrage, night lighting, NVG, snow, mist, cloud shadows, sunbeams, vapour, night sky; VGA colours, scanlines and pixelize. |
 | Display | *Fullscreen*, *Vertical sync* and *Frame rate limit* (desktop, not in VR). |
@@ -1857,7 +2223,7 @@ back a page; on the first page they close the menu.
 
 Changes apply at once and are saved as the defaults for the next flight.
 
-## 4.7a Your wingman and the radio menu
+## 4.7a Your wingman, the AWACS and the radio menu
 
 Switch **WINGMAN** on (the loadout window's footer for single missions and the career, the
 LOADOUT step of a campaign briefing) and an AI wingman flies the mission with you: the same
@@ -1875,7 +2241,12 @@ in a hover. It catches up even when you fly faster than the AI's helicopters usu
 on enemy aircraft only with Stingers, and only those that come within about 4 km. *Engage my
 target* sends it after the vehicle or point your targeting pod marks.
 
-Press **\\** for the radio menu (beside the HUD, in the headset too), then a number:
+Press **\\** for the radio menu (beside the HUD, in the headset too), then the station to call:
+**1** your wingmen (while one flies with you or is on his way), **2** the AWACS, **3** the
+controllers (ATC, while their radio is on). Then a number makes the call. **\\** again closes the
+menu.
+
+The wingmen's calls:
 
 | Key | Call | What it does |
 |---|---|---|
@@ -1888,6 +2259,23 @@ Press **\\** for the radio menu (beside the HUD, in the headset too), then a num
 
 It answers over the radio: *Copy*, *Engaging*, or why it can't (no target, no HARM, Winchester).
 If you land or eject it goes home.
+
+The AWACS (*Magic*; *Disco*, the EC-121, in an era before the AWACS) sees every enemy aircraft
+in the air within 150 miles of you:
+
+| Key | Call | What it answers |
+|---|---|---|
+| 1 | Request picture | How many groups of enemy aircraft there are (aircraft within 5 miles of each other are one group) and the nearest three: bearing and range from you, altitude (*angels* in thousands of feet, *low* under 1000 ft), and aspect (*hot*: coming at you, *flank*, *beam*, *cold*: going away) |
+| 2 | Bogey dope | The same for the nearest group |
+| 3 | Request reinforcements | Turns up to two friendly fighters already in the air within about 100 miles toward you. In a single mission without any, a pair takes off from the friendly field nearest you (twice a mission). They stay with you and fight the enemy aircraft that come near you. *Help is already on the way* while some are |
+| 4 | Nearest friendly base | The nearest friendly field or carrier still open: its bearing and range |
+
+The controllers:
+
+| Key | Call | What it answers |
+|---|---|---|
+| 1 | Request approach | Within about 30 miles of the nearest field the recovery (chapter 7.9) starts at once; farther out approach gives you a heading and the range, and takes you on when you get there |
+| 2 | Request weather | The tower's wind, visibility, ceiling and whether the field is VFR or IFR |
 
 ## 4.8 The kneeboard
 
@@ -1968,14 +2356,78 @@ buildings appear bright.</td>
 
 ## 4.10 Modern avionics
 
-With the modern avionics each MFD can show any of five F-16 style formats, chosen with the
+With the modern avionics the general-purpose MFDs can show five F-16 style formats, chosen with the
 bottom row of bezel buttons: **HSD**, **HARM**, **TGP**, **MAP** and **SMS**; the third MFD
-(F-117A, Tornado) offers **HSI** in place of TGP. On the aircraft with a radar the left MFD's row
+(Tornado) offers **HSI** in place of TGP. The F-117A has the dedicated sensor display described
+below. On the aircraft with a radar the left MFD's row
 is **HSD**, **FCR**, **GM**, **TGP** and **MAP** (chapter 5.5). The buttons' functions are written on the display next
 to them (lit = selected); the bezel caps are blank. Choosing a format another MFD shows swaps
 the two. F3 cycles the left MFD through HSD, MAP
 and HARM; F5 / F10 bring up SMS, the camera keys the TGP (F6 too, switching its FLIR on or
 off with each press), F7 the waypoint table.
+
+**F-117A infrared sensors (realistic variant).** With modern avionics the middle MFD is reserved for **FLIR**
+(below the windshield) and **DLIR** (the underside sensor). Both always show infrared.
+The side displays start on HSD and SMS; their bottom buttons offer HSD, HSI, MAP, SMS and WPN,
+with the other formats, including RCS and ORD, available through their format menus. **SMS**
+(F5) keeps store selection and the existing release settings; its **WPN** button opens the
+selected weapon's page. **WPN** shows the SIGINT receiver when the pod is selected in GND mode,
+or the existing HARM emitter display and controls when HARM is selected. Other stores have no
+WPN functions yet. **ORD** (F10) is a separate mission-orders page. Stores, orders and waypoint
+shortcuts use a side display. The sensor page cannot be swapped out or moved to a side MFD.
+
+The green-tinted centre screen's top buttons are **FLIR**, **DLIR**, zoom, **AREA / SRCH** and **SOI**;
+the bottom buttons are **SLV**, **CZ**, **ZM-**, **ZM+** and **LOCK**. **AREA** stabilization
+is selected by default. F6 switches between FLIR and DLIR. Switching sensors during a track
+keeps the same world aim point and zoom, so acquire ahead with FLIR and hand over to DLIR as
+the target moves underneath. **CZ** cues the steerpoint in AREA; **SLV** reacquires the
+selected target.
+
+**HRZ** is on OSB 20, the uppermost button on the left edge, and **SP** on OSB 19 just below
+it, numbering clockwise from the top-left button. **SP** clears the target lock and
+looks along the selected sensor's fixed direction (forward/down for FLIR, steeply down for
+DLIR). **HRZ** is available only in FLIR and points straight along the aircraft's nose,
+following pitch. Switching from HRZ to DLIR selects DLIR's SP direction. The status line
+shows SP or HRZ while that preset is active, and the corresponding button is highlighted.
+
+Presets preserve the **AREA / SRCH** selection. Slewing leaves the preset and uses that mode:
+**AREA** holds the ground location as the aircraft moves; **SRCH** holds camera angles
+relative to the aircraft. Neither automatically acquires an object. While freely slewing or
+holding an area, changing AREA / SRCH changes stabilization without jumping the sight line.
+While a preset or target track is active, it selects the mode to use after leaving it.
+If AREA has no ground intersection, the camera holds its angles until ground comes into view.
+
+Slew directions follow the picture: right aims toward its right edge, up toward its top,
+including in DLIR through an overflight or while banked. The crosshair stays centred as the
+scene moves past it. **LOCK** makes the sensor the SOI and attempts to acquire a visible
+target near the crosshair (**SLV** for a site, **PNT** for a vehicle). If none is present, the
+current mode is retained. Repeated LOCK presses keep an established track. **Drop target**
+(Shift+B by default) releases it and returns to the selected AREA / SRCH mode at the current
+aim; slewing off a tracked target also returns to that mode. A masked sight line or a view of
+the sky cannot acquire a target.
+
+The nose and window edges can cover part of the picture. **MASKED** means the aircraft blocks
+the sight line; **GIMBAL LIMIT** means the desired point is beyond the sensor's mechanical
+reach. Pitch and bank affect both. A blocked moving track becomes **MEM**, a fixed last-seen
+point: it stops receiving optical position updates and cannot make a new sensor designation
+through the obstruction. Restore coverage, switch sensors, then use SLV to reacquire the
+designated target, or LOCK to acquire a visible target near the remembered point.
+An existing simulation target/weapon cue is retained, but laser-guided bombs steer only while
+**DLIR** actively tracks that designated target (**SLV** or a vehicle **PNT**) with an unmasked,
+in-limit sight line and clear weather visibility. A blinking **L** at the upper right of the
+DLIR picture indicates automatic lasing while one of your laser-guided bombs is in flight;
+a lock alone does not blink the L. It stops after the last bomb hits or expires.
+FLIR, AREA, SRCH, SP, HRZ and MEM do not illuminate.
+Slewing off, switching to FLIR, masking or losing the track interrupts guidance; restoring an
+active DLIR track resumes it. Dropping the lock stops guidance, and changing it requires DLIR
+to cover the new target. F9 still enables ILS instruments and brings up the HSI alongside the
+sensor, without replacing its picture with an unrestricted runway view. The Retro F-117 retains
+its original tracking-camera/TGP pages and implicit laser guidance. Classic avionics also retain
+their original tracking-camera pages.
+
+The optical centres and viewing envelopes are approximations, not verified historical IRADS
+specifications. The picture uses a geometric aperture mask rather than the exterior model's
+opaque decorative sensor windows; the parameters live in `src/f117/aperture.rs`.
 
 **Weapons by master mode.** With the modern avionics each weapon belongs to a HUD mode, as in
 the F-16: the air-to-air missiles (AIM-9, AIM-120, Stinger) to **AA**, the bombs, Mavericks,
@@ -2068,7 +2520,7 @@ weapons page. The HUD shows the mode at the bottom left (in AG mode).
 
 **Gun:** select it with **WPN** (Space) after the last weapon, or fire it with Backspace
 whatever is selected. Hold the trigger (Enter, gamepad A, VR: right trigger) with the target in
-the gun pipper (chapter 6.3). The real F-117A has no gun: with *Realistic weapons* there is none.
+the gun pipper (chapter 6.3). The real F-117A has no gun: only the Retro F-117 has one.
 
 **Weapon view:** Shift F4 follows your newest missile or bomb in flight from behind (above a
 falling bomb); pressed again it switches to your next weapon in flight. After the impact the camera
@@ -2317,6 +2769,17 @@ radar in standby for the run-in.
   a weapon may leave the target standing (*Ineffective*). The HARM only kills radars, the
   Durandal and the mines runways; the Maverick and the Hellfire are best against armour,
   launchers and radars; the GBU-12 and the CBU-72 do well against nearly everything.
+- **Guns on the ground:** gun rounds never bring down a building, a runway, a bridge or a
+  shelter. Against vehicles, launchers, radars, parked aircraft and boats each round that strikes
+  wears the target down: a truck takes about three 20 mm hits, an infantry fighting vehicle about
+  eight; heavier rounds (the Tornado's 27 mm, the AV-8B's 25 mm, the A-10's and the AH-64's 30 mm)
+  take fewer, the OH-58D's .50 cal twice as many. Only the A-10's and the AH-64's guns destroy
+  tanks.
+- **Aiming the gun:** with realistic damage a round hits only what its path passes through: an
+  aircraft's own outline (span, length and height, turned as it flies), a vehicle's hull along
+  its heading, a parked aircraft, launcher, radar or boat where it stands. Every round that
+  strikes counts. With classic damage a round brings down an aircraft it passes within 60 to
+  150 m of (by the opponents' skill) and strikes now and then what it lands near.
 
 **The launch zone.** With a missile selected and a target locked, the HUD's scale shows the
 range at which it can reach the target: a line from the shortest to the longest range with a
@@ -2342,9 +2805,14 @@ farther head-on.
 |---|---|---|---|---|
 | AIM-9M Sidewinder | Aircraft (IR) | 1-12 km | Any | F-117A*, F-16C, Tornado, A-10C, AV-8B, AH-1Z (wingtips) |
 | AIM-120A AMRAAM | Aircraft (radar) | 1-38 km | Any | F-117A*, F-16C, Tornado (wing rails) |
+| AIM-174B (from 2024) | Aircraft (radar, fire and forget) | 3-112 km | Any; it lofts against a distant target | F/A-18E (wing pylons 3, 4, 8, 9, one each) |
+| MICA IR (from 2001) | Aircraft (IR) | 1-22 km | Any | Rafale (wingtips, wing and fuselage stations) |
+| MICA EM (from 2001) | Aircraft (radar, fire and forget) | 1-36 km | Any | Rafale (wingtips, wing and fuselage stations) |
 | FIM-92 Stinger | Aircraft (IR) | 1-6 km | Any | RAH-66 (6 per bay door), OH-58D (2 per pylon) |
 | AGM-88A HARM | Radars | 9-50 km | 5,000-20,000 ft | F-117A, F-16C, Tornado |
 | AGM-122 Sidearm | Radars | 1-10 km | Any; pops up below 1,000 ft | AH-1Z, AH-64D (wingtips), RAH-66 (1 per bay door), AV-8B (rails, outer pylons) |
+| ALARM (from 1990) | Radars | 9-32 km at a locked radar; loiters over any other point | Any | Tornado (wing pylons, forward shoulder pylons) |
+| AASM Hammer (from 2008) | Ground (GPS/INS, rocket boosted) | 2.5-14 km from low level, up to 55 km from high up | Any | Rafale (three on each inner wing pylon, one on the middle wing pylons and the centreline) |
 | Penguin 3 | Ships | 6-14 km (classic guidance 13-14) | 100-500 ft | F-117A, F-16C, Tornado |
 | AGM-84A Harpoon | Ships | 6-41 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, AV-8B (inboard) |
 | AGM-65 Maverick | Ground (TV) | 5-10 km | 2,000-5,000 ft | F-117A, F-16C, Tornado, A-10C, AV-8B |
@@ -2359,11 +2827,12 @@ farther head-on.
 | JP233 | Runways, vehicles, parked aircraft | A 500 m strip behind you, from overhead | 1,000 ft or lower | Tornado (forward shoulder pylons) |
 | Hydra 70 rockets | Vehicles, troops, soft targets | 1-5 km, by the rocket reticle | Hover to a shallow dive | AH-64D, AH-1Z (19-tube pods on the wing pylons), OH-58D, A-10C, AV-8B (7-tube pods) |
 | APKWS rockets | Vehicles (laser) | Up to 6 km with the pod on the target | Hover to a shallow dive | As the Hydra 70 |
-| IR/optical camera | Recon target | Photos from 2-8 km | Any | F-117A, F-16C, Tornado, A-10C, AV-8B (centreline) |
-| 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the real F-117A and the UH-60, OH-58D and CH-47 (510 rounds) |
+| SIGINT POD | Recon target | DLIR collection: 8–15 km, 20–60 seconds | Any | F-117A |
+| IR/optical camera | Recon target | Photos from 2-8 km | Any | Retro F-117, F-16C, Tornado, A-10C, AV-8B (centreline) |
+| 20 mm gun | Air and ground | Up to 2 km (ground: 4 km) | Any | All but the F-117A (the Retro F-117 has it) and the UH-60, OH-58D and CH-47 (510 rounds) |
 | M3P .50 cal pod | Air and ground | Up to 2 km (ground: 4 km) | Any | OH-58D (500 rounds per pod, along the nose) |
 
-\* Not with *Realistic weapons*. Which station of each aircraft takes which store is in chapter 3; the
+\* Not on the F-117A (the Retro F-117 carries them). Which station of each aircraft takes which store is in chapter 3; the
 LOADOUT page greys out what a station can't carry.
 
 ## 6.3 Air-to-air: Sidewinder, AMRAAM, Stinger and the gun
@@ -2404,6 +2873,31 @@ press Lock cursor target: the HUD goes to GND with the site locked. T and B also
 Fire from 9-50 km, from 5,000 to 20,000 ft; a high, fast launch reaches farthest. A radar must be
 on the air to show on the HARM display, so the HARM is fired at sites that are looking for you:
 fire before they see you, from beyond their missile range (chapter 13.2).
+
+**MICA** (Rafale). The Rafale's air-to-air missile in two versions with one airframe: the **MICA
+IR** with an imaging infrared seeker (it growls and follows the target like a Sidewinder; flares draw
+it off) and the **MICA EM** with an active radar seeker (fire and forget, like the AMRAAM, a little
+shorter reaching). Both pull harder than either thanks to their thrust vectoring.
+
+**AASM Hammer** (Rafale). A 250 kg bomb with a guidance kit on its nose and a rocket motor in its
+tail kit. Released, its motor burns for four seconds and then it glides like the JSOW to the point
+it was aimed at (the targeting pod's ground point or the ground lock, else the mission's primary
+target) and dives onto it. From low down its motor takes it some 14 km, from high and fast some 55
+km; too far or too close (2.5 km) it stays on its pylon (*AASM: target out of range*).
+
+**ALARM** (Tornado). The RAF's Air Launched Anti-Radiation Missile, with two ways of attacking.
+With a radar locked that it can reach (on the HARM display, or in GND mode with T or B) it flies
+straight at it like the HARM (**direct mode**). Fired at anything else, the targeting pod's ground
+point, an object, a radar out of its reach or one that is silent, or with nothing locked at all, it
+goes into its **loiter mode** over that point (with nothing locked, a point some 15 km straight
+ahead): it climbs on its motor until it is 30,000 ft above the point, opens a parachute there and
+hangs under it, nose down, for about 30 seconds while its seeker listens below. When an enemy radar
+comes on the air underneath it, close enough to reach in a free fall steered by its fins (out to
+the side no farther than about 0.6 times its height above the radar), it cuts the parachute away
+and falls onto that radar. If no radar comes on before the half minute is over, it destroys itself
+in the air. Fire it into an area the enemy defends, then let them switch on: the loiter shot
+punishes a radar that waits until you are close. The weapon view (Shift F4) watches it from the side
+while it hangs under its chute.
 
 **AGM-122 Sidearm** (AH-1Z, AH-64D, RAH-66, AV-8B). A Sidewinder with a radar seeker in place of its
 infrared one: the attack helicopters' and the Harrier's own anti-radiation missile. Like the HARM it
@@ -2457,14 +2951,16 @@ The GBU-12 Paveway, the Mk 20 Rockeye II and the CBU-72 fuel-air bomb glide down
 **locked ground target**, steering all the way. The laser is assumed to be yours: the bomb guides
 as long as you can see the target, whichever way you locked it (T, B, N, the HSD or the pod; the
 pod's picture is not needed), and a cloud between you and the target leaves it falling blind.
-Changing the lock in flight sends the bomb to the new target.
+Changing the lock in flight sends the bomb to the new target. With the modern **F-117A IRADS**,
+illumination additionally requires an active, unmasked **DLIR** track of that same designated
+target (chapter 4.10); its blinking **L** confirms illumination. AREA and MEM do not lase.
 
 1. Lock the target in GND mode. The HUD shows the azimuth steering line and the release cue.
 2. Fly the flight path marker onto the steering line and bring the target into range: the LOCK
    lamp lights within 5 times your height, **IN RNG** shows within 2.5 times the height (at
    least 1.5 km).
 3. Release with the LOCK lamp steady, and keep the lock (and the target clear of clouds) until
-   the bomb hits.
+   the bomb hits. In the modern F-117A, keep DLIR tracking with its **L** blinking as well.
 
 The GBU-12 is dropped from high up (15,000-25,000 ft: 14 km from 15,000 ft, 18 km from 25,000 ft),
 out of reach of the guns and MANPADS; the cluster bombs from 3,000-5,000 ft.
@@ -2519,6 +3015,32 @@ the nose: after a moment each rocket turns onto the pod's laser spot, and it kee
 long as the pod stays on it. Cheap enough to fire one pair per vehicle.
 
 ## 6.8 Camera, fuel tank and cargo
+
+**SIGINT POD (F-117A).** A fictional bay-mounted intelligence collection package, using
+DLIR to identify and track the recon target. In GND mode, select the pod and open **WPN** on a
+side MFD. Press **Enter** or the page's **PWR** button to toggle it on or off, then open the bay
+and lock the assigned target in DLIR. WPN shows collection progress and why collection is
+paused; the center MFD keeps the sensor picture. A running signal trace grows with received
+strength: peaks cross the dashed **THR** line when in collection range. Blocked tracking shows
+only low noise; the pod off shows a flat line. SIGINT symbology appears only in GND mode with
+the pod selected. Changing pages or selecting another store does not turn off collection.
+The pod needs an unmasked target track;
+AREA, SRCH, MEM and FLIR do not collect. Clouds/weather, loss of track, closed bay doors and
+exceeding the slant-range limit pause collection. Progress is kept separately for each
+objective, including when switching targets or turning the pod off. Once switched on, it
+continues working if another store is selected. Collection does not require the laser or a
+bomb in flight. Open doors increase your radar visibility throughout the pass.
+
+| Opponents | Maximum slant range | Valid collection time |
+|---|---|---|
+| Green | 15 km | 20 seconds |
+| Regular | 12.5 km | 30 seconds |
+| Veteran | 10 km | 40 seconds |
+| Elite | 8 km | 60 seconds |
+
+Completion satisfies the recon objective and grants the usual campaign intelligence. A new
+sortie starts with the pod off and no collected progress. The Retro F-117 and classic avionics
+retain the legacy camera procedure below.
 
 **IR/optical camera.** For reconnaissance objectives: open the bay, bring up the camera page (TC
 or TGP), lock the recon target and put the nose on it (the camera looks about 10° down). The HUD's cue walks you through it
@@ -2652,7 +3174,7 @@ light warns of any missile.
 |---|---|---|
 | Radar command | SA-2, SA-5, Tiger, Seacat | Chaff; ECM (always works). |
 | Semi-active radar | SA-8B, SA-11, SA-15, SA-17, SA-22, SA-N-4, SA-N-7, Hawk, Rapier, AA-6, AA-7, AA-9, AIM-7 | Chaff; ECM beyond a minimum distance. |
-| Active radar | SA-10, SA-12, SA-21, SA-N-6, AA-10 | ECM beyond a minimum distance; chaff only while flying at right angles to the missile. |
+| Active radar | SA-10, SA-12, SA-21, SA-N-6, AA-10, AA-12 | ECM beyond a minimum distance; chaff only while flying at right angles to the missile. |
 | Infrared, all-aspect | AA-2, AA-6 (IR), SA-N-5, SA-14 | Flares; IR jammer (always works). |
 | Infrared, rear-aspect | SA-13, AA-8, AA-10 (IR), AIM-9 (older) | Flares; IR jammer beyond a minimum distance. Can only lock on from behind you. |
 
@@ -2742,6 +3264,9 @@ in coop the last number is yours).
 - **Helicopters** report ready from the pad and come straight in to the helipad.
 - **Diversions.** If your field has been bombed shut or lost, approach sends you to the nearest
   open one, with a heading and the distance, and moves your landing waypoint there.
+
+You can also call the controllers yourself from the radio menu (chapter 4.7a): *Request approach*
+and *Request weather*.
 
 The AI aircraft don't listen to the tower; it only works you around them. Air traffic control can
 be switched off under *Air traffic control* in the options and the in-flight menu's GAME page.
@@ -2940,7 +3465,7 @@ IN VR and DELETE, and the options for a new one:
 
 | Group | Options |
 |---|---|
-| **Campaign** | *Theater*. *Situation*: Cold War, Limited War or Conventional War, how many enemy aircraft fly. *Opponents*: Green to Elite, the enemy's skill and how often it attacks. |
+| **Campaign** | *Era* and *Any aircraft* as for a single mission (chapter 12.13). *Theater*. *Situation*: Cold War, Limited War or Conventional War, how many enemy aircraft fly. *Opponents*: Green to Elite, the enemy's skill and how often it attacks. |
 | **Conditions** | *Weather*: *Dynamic* or *Clear sky*. *Start time* (default 08:00). *Day and night*: a day lasts 24 h (real time), 2 h, 1 h (the default) or 30 min. |
 | **Simulation** | *Damage*, *Guidance*, *Air defence* and *Crash protection* (chapter 1.2). *Losses cost resources*: every aircraft you lose is one fighter or helicopter fewer for your side's AI (off by default). *Friendly AI missions*: your side's AI flies the board's missions no player takes (on by default). |
 
@@ -2998,7 +3523,8 @@ hands). Every SAM site and radar belongs to the nearest place of its side.
 **What defends a place.** An enemy place has its SAM sites and radars, anti-aircraft guns and MANPADS
 teams (chapter 13.3), and a **garrison** of armour: two tanks and an IFV, three tanks and an IFV at an
 airfield, standing between 400 m and 1.25 km from it. Your own places have a garrison too, and their own
-point defence: two Gepards and two Stinger teams at each airfield, a Stinger team in each city.
+point defence: two Gepards and two Stinger teams at each airfield (and an M48 Chaparral in the
+years it served, 1969 to 1998: the Vietnam era and the Cold War theaters), a Stinger team in each city.
 
 The **front** is the up to three enemy places nearest your own, within 150 km (else the nearest one).
 The board offers the front places' missions, each with its **threat**: three for each live SAM site,
@@ -3067,6 +3593,39 @@ airfield or carrier, bombed or not) with its distance, and the aircraft and stor
 sends two friendly strike aircraft against one of the place's SAM sites a minute later (15 materiel and
 two fighters; one request per place at a time); their kills count for your SEAD. **ACCEPT MISSION** opens
 the briefing.
+
+### Fragging your own missions
+
+The board posts SEAD only for the three front places, and it drops SEAD first when it is full. To get a
+mission that the board does not give, frag it yourself, as with "add package" in the classic campaign
+planners.
+
+1. Open **MISSIONS** and click **FRAG MISSION**.
+2. Select the kind of mission: SEAD, STRIKE, INTERDICT, CAS, RECON, ANTI-SHIP or CAP.
+3. Click the target on the map. The map rings the targets that you can select. Each kind of mission
+   can go for the same types of target as the board's offers of that kind.
+4. Click **FRAG** in the action bar.
+
+| Kind | Target |
+|---|---|
+| **SEAD** | 1 to 4 enemy SAM sites or radars, all within 30 km of the first. You can only select a site that a friendly aircraft detected, a site at a place with fresh recon, or a site that a SEAD offer on the board names. Deep sites and sites without a place are permitted. |
+| **STRIKE** | An enemy airfield. |
+| **INTERDICT** | An enemy city, an enemy airfield (a *Deep strike*), or an enemy strategic facility: drone factory, tank factory, headquarters, ammo storage, power plant or fuel depot. A facility that was just rebuilt is not available for 30 minutes, as on the board. |
+| **CAS** | An enemy place with guns, a forward battery, an Iskander TEL on its way to fire, an Iskander launch site, or an armour column. On an enemy column, you stop the column. On a friendly column, you destroy the enemy guns at its objective. |
+| **RECON** | An enemy place. |
+| **ANTI-SHIP** | An enemy ship. |
+| **CAP** | Any point. |
+
+The target must be within 350 km of a friendly base. Each player can have 2 open frags. The frag goes on
+the board with the tag *Fragged by* and your name. The **FRAGS** filter shows only the frags. A frag is
+not one of the twelve offers, and the board never removes it to make room. When the board has an offer
+for the same target, the frag replaces it.
+
+A frag is flown like any other offer, by you, by other players or by the AI. When nobody takes it, the AI
+flies it once, before the board's own offers. Points and packages are the same as for board offers. The
+frag closes when its target is destroyed or captured, when an armour column stops or a TEL has fired, or
+for RECON, when new photos come in. When nobody flies or briefs a frag for 30 minutes, it expires.
+**CANCEL FRAG** removes a frag of yours that nobody flies.
 
 ## 9.5 Flying a sortie
 
@@ -3143,6 +3702,7 @@ the enemy's places by land, and each place is defended by a garrison of its own.
 | <img src="images/units/gnd_leopard2.png" width="200"> | **Leopard 2** main battle tank | Friendly | 120 mm gun, out to 3 km, a round every 6 s |
 | <img src="images/units/gnd_bradley.png" width="200"> | **M2 Bradley** infantry fighting vehicle | Friendly | 25 mm autocannon, out to 2 km, bursts of 3-5 rounds; carries the infantry |
 | <img src="images/units/gnd_gepard.png" width="200"> | **Gepard** anti-aircraft tank | Friendly | Twin 35 mm guns against aircraft, and against vehicles out to 1.5 km |
+| | **M48 Chaparral** missile carrier (1969-1998) | Friendly | Four MIM-72 infrared missiles on a launch station that turns and elevates onto the target before it fires, out to 6 km and 3,000 m up; every other friendly column has one in place of its gun |
 | <img src="images/units/gnd_t90.png" width="200"> | **T-90** main battle tank | Enemy | 125 mm gun, out to 3 km, a round every 7.5 s |
 | <img src="images/units/gnd_bmp2.png" width="200"> | **BMP-2** infantry fighting vehicle | Enemy | 30 mm autocannon, out to 2 km, bursts of 3-5 rounds; carries the infantry |
 | <img src="images/units/gnd_shilka.png" width="200"> | **ZSU-23-4 Shilka** anti-aircraft tank | Enemy | Quad 23 mm guns against aircraft, and against vehicles out to 1.5 km |
@@ -3289,6 +3849,10 @@ aircraft and 20 per ground kill (SAM sites, guns, MANPADS, tanks and IFVs), and 
 and ending the sortie there. They earn the career's ranks over the campaign, and its medals for
 one sortie's points (chapter 8.3); the debrief shows them.
 
+Kills from the consoles count as well: what you shoot down with a Patriot, a NASAMS or a Gepard,
+and what your drones destroy or bring down while you sit at their command center, earn the same
+points per kill and go on the leaderboard with your sorties.
+
 **Packages**: objectives of two different kinds achieved at one place within 15 minutes (SEAD and
 STRIKE, say, or CAS and the ESCORT of an insertion) earn every sortie of the package 100 more
 points. The mission's details name the other missions at the place. CAP, ANTI-SHIP, AWACS, CSAR,
@@ -3326,6 +3890,7 @@ radar. It has guarded Washington, D.C. since 2005 and has defended Ukraine since
 | Site | Cargo loads | Armament |
 |---|---|---|
 | **Gepard** | 1 | Twin 35 mm guns firing airburst rounds, out to 8 km. 640 rounds ready, 640 in stock. |
+| **Chaparral** (1969-1998 only) | 1 | An M730 carrier with four MIM-72 infrared missiles on its rails, out to 6 km. 8 missiles in stock. It fights by itself (no console): its launch station turns and elevates onto the target, the seeker locks, and the missiles leave one by one, six seconds apart; empty, its crew reloads it in four minutes. |
 | **NASAMS** | 2 | A Sentinel radar with three launchers of six AIM-120s each, out to 40 km. 12 missiles in stock. |
 | **Patriot** | 3 | A radar with launchers of four missiles each, out to 120 km. 8 missiles in stock. |
 | **Drones** | 1 | 4 Stork, 8 FP-2, 6 interceptor and 4 X-12 drones (10.4). |
@@ -3414,7 +3979,7 @@ refilling (RLD).</li>
 
 Every airbase keeps a stock of munitions. AIM-9 Sidewinders (the enemy's AA-8s), unguided bombs,
 guns, flares and fuel never run out; everything else does: AIM-120, AIM-7, HARM, Maverick, GBU-12,
-Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
+Rockeye II, CBU-72, CBU-105, Hellfire, Stinger, Sidearm, ALARM, MICA IR, MICA EM, AASM Hammer, Penguin, Harpoon, JSOW, MALD, SLAM-ER, JP233, the
 Patriots' PAC-3s, the Gepards' 35 mm rounds and the drone command centers' drones (the NASAMS batteries fire AIM-120s from the same stock as the fighters). The war starts with every airbase fully stocked. Your loadout comes out of
 the stock of the base you take off from: the briefing's loadout shows how many each base has
 left (*(12 at base)*) and greys out what it can't supply. What you bring back unfired goes into the
@@ -3591,7 +4156,7 @@ Russian Geran drones are on their way to a friendly city, or one time in four to
 (South Ukraine, Loviisa or Ignalina). They start already in
 the air from the two nearest launch sites; the first arrives 9-12 minutes after you start, the others 30-75
 seconds apart. You take off from the nearest airfield with air-to-air missiles, the gun and two Paveways
-(with *Realistic weapons*: the Paveways and extra fuel).
+(the F-117A: the Paveways and extra fuel; the Retro F-117 carries the missiles).
 
 | | Drone | In the game |
 |---|---|---|
@@ -3661,8 +4226,36 @@ cargo loads, as an air defence site; the AI's helicopters fly them if no player 
 site sets up for 15 minutes and fires at the nearest enemy SAM site in reach (an airfield when there
 is none): two FP-7 ballistic missiles (200 km) or one Flamingo cruise missile, which leaves its ramp
 on a rocket booster in a column of smoke, drops it after ten seconds and cruises on its turbofan.
-The enemy's long range SAMs can shoot them down. A site rests 40 minutes between salvos and draws
+The enemy's SAMs made for such targets can shoot them down: the S-300 family (SA-10, SA-12, SA-21),
+the Buk (SA-11, SA-17) and the point defences (SA-15, SA-22); the older systems (SA-2, SA-3, SA-5,
+SA-6, SA-8, SA-13) cannot engage a cruise missile low over the ground, and leave it to the guns,
+the MANPADS teams and the fighters. A site rests 40 minutes between salvos and draws
 its missiles from its supply base's stock (LOGISTICS tab).
+
+## 10.3b Tomahawk strikes
+
+Where a carrier group sails with you (every theater with a friendly carrier, from 1983 on: not in
+the Vietnam era), its escorts carry **BGM-109 Tomahawk** cruise missiles, and any player can order
+them at a target of his choice, for materiel.
+
+On the **MISSIONS** pane press **TOMAHAWK STRIKE**. The map rings what the missiles may be aimed
+at: the enemy SAM sites you know of, his airfields, ships, strategic facilities, forward batteries
+and launch sites, anywhere in the theater. Click one, set the number of missiles (1 to 4, 10
+materiel each) and press **ORDER**. The ships take five minutes to programme the missiles; then
+they rise one by one from the destroyers' launch cells on their boosters, tip over, drop the
+booster, spread their wings and fly to the target low over the ground at some 880 km/h (around a
+dogleg on a long flight). On the Ops screen of the player who ordered them the unit view opens at the
+launch: the destroyer, the first missile leaving it, then the missile all the way to its target
+(close the window any time). The log gives the launch with the time to impact, and the result: how
+many hit and how many were shot down. An order whose target is destroyed before the launch is
+called off and its materiel returned. The ships take the next order 20 minutes after the last.
+
+The first missile is aimed at the target itself and destroys it; the others come down round it,
+on what stands there (the guns of a battery, a site's launchers). What can stop them is what
+stops the Flamingo (10.3a): the enemy's modern SAMs (SA-10, SA-11, SA-12, SA-15, SA-17, SA-21,
+SA-22) within about 8 km of the missile's path, his guns and MANPADS teams, and his fighters. In
+the Cold War theaters few sites have such systems; against a target ringed by SA-15s or S-300s
+send more than one, or send the SEAD first.
 
 ## 10.4 The drone command center
 
@@ -3818,13 +4411,11 @@ when you play alone.
 ## 11.4 Who decides what
 
 The server decides how the war is fought, for everybody: realistic damage, realistic guidance, no
-crashes, time of day (moonlit nights shorten the enemy's visual range), realistic F-117A
-weapons, friendly fire, whether losses cost resources, whether the friendly AI flies missions, and of course the campaign's own options. The weather is the same for
-everybody: the same clouds in the same places, and the same lightning strikes. Each player keeps their own cockpit (classic or
-modern), flight model, avionics, HUD, shaders, shadows and lights, and picks their aircraft for each sortie on the briefing's LOADOUT page.
-In an F-117A, the LOADOUT page's *Realistic F-117A loadout* switch flies that sortie as the real
-aircraft (two bays, no gun, no AIM-9 or AIM-120); under the server's realistic F-117A weapons it is
-always on.
+crashes, time of day (moonlit nights shorten the enemy's visual range), friendly fire, whether losses cost resources, whether the friendly AI flies missions, and of course the campaign's own options. The weather is the same for
+everybody: the same clouds in the same places, and the same lightning strikes. Each player keeps their own flight model, avionics, HUD, shaders, shadows and lights, and picks their aircraft for each sortie in the briefing.
+The F-117A flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120); the Retro F-117 is the
+same airframe from the base's F-117As, flown as the classic game's (four bays, gun, air-to-air
+missiles, classic cockpit).
 
 ## 11.5 On the Ops screen
 
@@ -3897,7 +4488,7 @@ stealth-mission-89 --dedicated --theater ukraine --name "Friday night ops" --por
 | `--sky-ratio <x>` | The sky runs x times faster than real time (default 24: a day per hour). |
 | `--clear-sky` | A new campaign without weather (else it changes once or twice a day). |
 | `--classic-damage`, `--classic-guidance`, `--classic-time` | Classic damage, guidance and a fixed time of day instead of the default realistic damage, realistic guidance and moving sun and moon. |
-| `--no-crashes`, `--realistic-weapons`, `--friendly-fire` | The other rules. |
+| `--no-crashes`, `--friendly-fire` | The other rules. |
 | `--airframe-losses` | A new campaign where a player's lost aircraft comes out of your side's AI fighters or helicopters. |
 | `--no-crew-scaling` | The enemy's tempo stays the same however many players are connected (11.5). |
 | `--classic-terrain` | The classic flat ground instead of the default rolling hills and highlands; the players see and fly the server's terrain. |
@@ -4041,6 +4632,34 @@ Belarus.
 
 ---
 
+## 12.13 Eras
+
+Each theater is set in its own year, but most can be flown in another era too: pick the *Era* on the
+single mission or campaign screen and only the theaters fought in it are listed, each with that
+era's year after its name. The enemy then flies that era's aircraft, its SAM sites are that era's
+(an SA-5 site of the 1990s is an SA-2 battery in the Vietnam era, an SA-21 one today), its guns and
+MANPADS are the period's (the SA-7 in the Vietnam era, the SA-24 today), and the friendly side fields
+the era's air defences: no Patriot, NASAMS, Gepard or Phalanx in the Vietnam era. You choose from
+the aircraft and the stores in service at the time; tick *Any aircraft* to fly any of them against
+the era's enemy (an F-22 over Hanoi in 1972, say).
+
+| Theater | Vietnam era | Cold War | Today |
+|---|---|---|---|
+| Vietnam | 10 May 1972 (Linebacker): MiG-17s, MiG-21s, SA-2s | own (1993) | |
+| Cuba | 27 October 1962 (the missile crisis) | own (1994) | |
+| Korea | 23 January 1968 (the Pueblo crisis) | own (1996) | 25 June 2026: MiG-29s, S-300 class SAMs |
+| Middle East | 6 October 1973 (Yom Kippur): MiG-21s, SA-2, SA-3, SA-6 | own (1990) | 14 April 2018: MiG-29s, Su-35s, Pantsirs, Buks |
+| Central Europe | 21 August 1968 (the Prague Spring) | own (1987) | 8 September 2026: Su-34s, Su-35s, S-400s |
+| Libya | | own (1986) | 19 March 2011 (Odyssey Dawn): MiG-23s, Mirages, SA-3s, SA-6s |
+| Persian Gulf | | own (1988) | 18 April 2026: Iran's F-14s and F-4s, Tor and S-300 class SAMs |
+| North Cape | | own (1985) | 1 March 2027: Su-34s, Su-35s, S-400s |
+| Desert Storm | | own (1991) | 20 March 2003 (Iraqi Freedom) |
+| Ukraine, Gulf of Finland, Suwałki Gap | | | own (2026-2027) |
+
+The Vietnam era's MiG-19s and Il-28 bombers, the Su-22s, Su-24s and Su-25s and the Mi-8 transport
+helicopters fly in their eras only. Some aircraft are stand-ins until the right ones are built: the
+Tu-95 flies the Vietnam era's transports, and the Mi-8 the Mi-4's place over Cuba in 1962.
+
 # 13. KNOW YOUR ENEMY
 
 These tables show the aircraft, air defences, ships and armour you may encounter.
@@ -4061,7 +4680,10 @@ East, DS Desert Storm, CU Cuba, KO Korea, UA Ukraine, GF Gulf of Finland, SG Suw
 | <img src="images/units/ac_mig25.png" width="200"> | **MiG-25 Foxbat / MiG-31 Foxhound** | Interceptors (same model). MiG-25: pulse radar 70 km, AA-6 (semi-active radar or IR, 50 km); CE, LB, NC. MiG-31: Doppler radar 100 km, AA-9 (semi-active radar, 82 km) in CE, NC, UA, GF, SG; AA-6 in ME, UA, GF, SG. |
 | <img src="images/units/ac_mig29.png" width="200"> | **MiG-29 Fulcrum** | Fighter. Doppler radar, 80 km. Armament: AA-10 (active radar, 64 km) in CE, NC; AA-10 (IR rear-aspect, 64 km) in CU, KO, DS, LB, ME. |
 | <img src="images/units/ac_su27.png" width="200"> | **Su-27 Flanker** | Fighter. Doppler radar, 80 km. Armament: AA-10 (IR rear-aspect, 64 km). Theaters: CE, KO, NC, UA, GF, SG. |
-| <img src="images/units/ac_su27.png" width="200"> | **Su-34 Fullback / Su-35 Flanker-E** | The modern theaters' strike fighter and fighter (drawn with the Su-27 model). Su-34: Doppler radar 80 km, AA-8 (IR rear-aspect, 12 km). Su-35: Doppler radar 100 km, AA-10 (active radar, 64 km). Theaters: UA, GF, SG. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-34 Fullback** | The modern theaters' strike fighter (drawn with the Su-27 model). Doppler radar 80 km, AA-8 (IR rear-aspect, 12 km). Theaters: UA, GF, SG. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-35 Flanker-E** | The modern theaters' fighter: taller fins and a longer tail sting than the Su-27. Doppler radar 100 km, AA-12 (active radar, fire and forget, 72 km). Theaters: UA, GF, SG; the Modern era of CE and NC, and of ME with the AA-10. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-30SM Flanker-H** | Two-seat multirole fighter with canards, from 2012. Doppler radar 100 km, AA-12 (active radar, fire and forget, 72 km). Theaters: UA, GF, SG; the Modern era of CE, and of ME with the AA-10. |
+| <img src="images/units/ac_su27.png" width="200"> | **Su-33 Flanker-D** | The Northern Fleet's carrier fighter with canards and folding wings, from 1998, flying from shore bases here. Doppler radar 80 km, AA-10 (active radar, 64 km). Theater: the Modern era of NC. |
 | <img src="images/units/ac_yak38.png" width="200"> | **Yak-38 Forger** | Carrier-based fighter. Pulse radar, 50 km. Armament: AA-2 (IR, 14 km) in VN; AA-8 (IR rear-aspect, 12 km) in NC. |
 | <img src="images/units/ac_mirage_f1.png" width="200"> | **Mirage F-1** | Fighter (Iraq). Doppler radar, 100 km. Armament: AA-6 (semi-active radar, 50 km). Theater: DS. |
 | <img src="images/units/ac_f5.png" width="200"> | **F-5 Tiger** | Light fighter. Pulse radar, 40 km. Armament: AA-2 (IR, 14 km) in ME; AIM-7 (semi-active radar, 44 km) in PG. |
@@ -4117,12 +4739,15 @@ missiles defend the enemy's airfields, the targets and the towns.
 | **ZSU-23-4 Shilka** | 1-3 around each enemy airfield and target | Its Gun Dish radar (on the RWR as **A**: your EMV counts as against a SAM), or by eye | 2.5 km, below 2000 m. Fires bursts of 23 mm tracers |
 | **S-60** | Batteries of 2-4 guns at airfields and targets (not in a cold war) | By eye only | 6 km, below 4500 m. Its 57 mm shells burst in black puffs around you |
 | **ZSU-57-2** | One battery in three has these tracked twin S-60s instead of the towed guns | By eye only | As the S-60, two shells at a time |
+| **KS-19** | In the Vietnam era (12.13) about half the batteries are 4-6 of these 100 mm guns, with their **SON-9 Fire Can** radar beside them | Laid on the Fire Can's track (on the RWR as **FC**: your EMV counts as against a SAM), by night and through cloud; without it by eye | 12.5 km, below 9000 m. Slow to fire, its big black bursts reach further than the S-60's |
 | **MANPADS team** | In and around the towns | By eye only | 5 km, below 3500 m. Fires an SA-14 (IR) at most once a minute; no radar warning |
 
 Seeing by eye takes daylight or moonlight (about 8 km by day, 4 km under a full moon, 2 km on a
 moonless night with the *Time of day* switch on) and a clear line of sight through the clouds.
-Bombs, missiles and the gun destroy the guns and the teams; a HARM fired at a Shilka's radar on
-the HARM page flies at the spot where it stands.
+Bombs, missiles and the gun destroy the guns and the teams; a HARM fired at a Shilka's or a Fire
+Can's radar on the HARM page flies at the spot where it stands. Without their Fire Can a KS-19
+battery's crews lay the guns and set the fuses by eye: they fire only at what they see, and their
+bursts scatter several times wider.
 
 ## 13.4 Ships
 
@@ -4140,7 +4765,7 @@ models further out than other objects. Every ship shows on the HSD, where the cu
 | <img src="images/units/ship_cargo.png" width="200"> | **Cargo ship** | Freighter. NC; merchant ships also appear in CU, ME, DS and KO. |
 | <img src="images/units/ship_trawler.png" width="200"> | **Trawler** | Intelligence trawler. CU. |
 | <img src="images/units/ship_fishing.png" width="200"> | **Armed fishing boat** | KO. |
-| <img src="images/units/ship_carrier.png" width="200"> | **Aircraft carrier** | US carriers (USS America, Nimitz, Kennedy, ...). Friendly; takeoff and landing base in carrier missions (not with *Realistic weapons*). |
+| <img src="images/units/ship_carrier.png" width="200"> | **Aircraft carrier** | US carriers (USS America, Nimitz, Kennedy, ...). Friendly; takeoff and landing base in carrier missions (not for the F-117A; the Retro F-117 flies them). |
 
 Only the missile boats and patrol boats carry air defences. The other ships have no air defences in
 the game.
@@ -4562,14 +5187,23 @@ speed it had.
 
 ## 15.4 Enemy jammers
 
-The MiG-29, MiG-31, Su-27, Su-34 and Su-35 carry self-protection jammers. On the A-A radar's
+The MiG-29, MiG-31, Su-27, Su-30SM, Su-33, Su-34 and Su-35 carry self-protection jammers. On the A-A radar's
 B-scope a jamming fighter beyond about 26 km is a dashed strobe on its bearing marked JAM: you
 know where it is, not how far. The radar cannot track it until it burns through, and the
 datalink shows it only where a friendly radar burns through its noise.
 
 ## 15.5 The fleet's defence
 
-The carriers and their escorts defend themselves with Phalanx mounts: two on each carrier, on
+From 1991 on (the Cold War theaters and today; not the Vietnam era) the destroyers that escort a
+carrier are **Arleigh Burke** class ships. In a campaign they defend the group with their
+**Standard missiles**, out of the vertical launch cells fore and aft: the SM-2MR, out to 35 km,
+and from 2013 the **SM-6** on its booster, out to 50 km. They go for the sea-skimming missiles on
+their way at the ships first (from 20 km out), then for the enemy's aircraft and cruise missiles
+in reach (the SM-6 for his ballistic missiles too). A ship has twelve ready, fires one every eight
+seconds and makes another ready every ten minutes. The same ships fire the Tomahawks you order
+(10.3b).
+
+The carriers and their escorts defend themselves with Phalanx mounts too: two on each carrier, on
 sponsons just under the flight deck, one on each escort. A mount fights the nearest threat in
 its reach with bursts of its 20 mm gun (you hear the tearing buzz, you see the tracers) and may
 knock it down. It is the last line, not the only one: some always get through.
@@ -4606,10 +5240,27 @@ The C-5 and the CH-47 can fly an insertion and drop paratroopers instead of land
 ## 15.7 Pages that come with their weapons
 
 The modern avionics offer a weapon's page only with that weapon aboard: the HARM display with
-HARMs or Sidearms, the SLAM page with SLAM-ERs, the JAM page with jammer pods. A bottom button whose page
-is not offered stays blank.
+HARMs or Sidearms, the SLAM page with SLAM-ERs, the JAM page with jammer pods, the MAV page with
+Mavericks. A bottom button whose page is not offered stays blank.
 
-# 16. THE A-6C INTRUDER
+The MAV page (on the right MFD's bottom row instead of the map) shows the Maverick seeker's
+infrared picture under its white cross. It looks where the targeting pod and the locks do: make it
+the SOI to slew it and to lock what it holds with the lock key, as on the pod's page. While
+nothing is locked the cross leaves a wide gap in its middle; locked, the gap closes round the
+target. The small pointing cross shows where the seeker looks off the nose: steady on a lock
+within the launch limits, flashing outside them. The first top button (and the zoom keys with the
+page the SOI) switches between the wide and the narrow field of view; the wide one shows the
+narrow one's corners. With the pod's page up beside it, the picture goes to whichever of the two
+is the SOI (the other waits: STBY).
+
+# 16. AIRCRAFT OPERATIONS
+
+The flight line (chapter 3) introduces every aircraft, and most of them share the avionics of
+chapters 4 and 5. This chapter is for the aircraft that work differently enough to need their own
+instructions: the A-6C and the F-14B, flown from their panels without MFD pages, and the F-35C
+and the Rafale, flown through their touchscreens.
+
+## 16.1 THE A-6C INTRUDER
 
 The Grumman A-6 was the US Navy's all-weather attack aircraft from Vietnam to Desert Storm: a
 blunt, subsonic twin-jet that carried a heavy bomb load off a carrier deck, at night, under the
@@ -4627,11 +5278,11 @@ holds the sensor turret.
 
 ![The pilot's cockpit in an attack: the VDI over the horizontal display, the armament panel at the right](images/cockpit_a6.png)
 
-## 16.1 The crew
+### 16.1.1 The crew
 
 The pilot sits on the left, the B/N on the right and a little aft. You can fly it three ways:
 
-- **Alone, in the left seat.** An **automatic B/N** works the right seat for you (16.6).
+- **Alone, in the left seat.** An **automatic B/N** works the right seat for you (16.1.6).
 - **Alone, in the right seat.** The in-flight menu's **GUNNER'S SEAT** entry moves you across
   (`--seat gunner[@seconds]`); the autopilot then flies on along the route, climbing over
   ground in its way. **LEAVE SEAT** takes you back.
@@ -4648,9 +5299,9 @@ Every control is worked by clicking it. The square **pushbuttons** stay in when 
 each group one button is in at a time. A click on a **toggle switch** or a **knob** moves it to
 its next position.
 
-## 16.2 The pilot's displays
+### 16.1.2 The pilot's displays
 
-### The VDI
+#### The VDI
 
 The vertical display indicator in the middle of the panel is the pilot's main flight
 instrument: a red television picture of the world as the computer has it, seen through the
@@ -4678,7 +5329,7 @@ Four lights sit under it:
 | **COMPUTER** | An attack is on with no target to steer to, or the computer is off. |
 | **PLATFORM** | Only in the lamp test (flight mode TEST). |
 
-### The control box
+#### The control box
 
 Under the right of the VDI is the box that sets what the two displays show.
 
@@ -4697,7 +5348,7 @@ Under the right of the VDI is the box that sets what the two displays show.
 - **ONE SCAN**, **ERASE** and the DISPLAY / TRACK / BORE SGT switch move but change nothing in
   the game.
 
-### The horizontal display
+#### The horizontal display
 
 The round tube under the VDI, in a compass ring that turns with your heading. Its windows show
 the **TIME** in seconds to the release (to the target, with no release coming) and the **RANGE**
@@ -4711,7 +5362,7 @@ to the target in tenths of a nautical mile.
 | **TCPPI** | A plan of the ground 30 degrees either side of the nose that stands higher than your altitude less the clearance: what is lit is in your way. |
 | **E-SCAN** | A side view along the nose, from the aircraft at the left: the ground as a bright line, your flight path as a straight line, and under it the clearance line. Keep the ground under the clearance line. |
 
-### The sight
+#### The sight
 
 The Intruder has no HUD. On the glare shield stands an optical sight that shows reticles and
 nothing else: speed, altitude and heading are on the round instruments.
@@ -4731,7 +5382,7 @@ nothing else: speed, altitude and heading are on the round instruments.
 The three lamps beside the control box (**NAV**, **A-A**, **A-G**) show the master mode; F2
 steps it, and an attack button sets A-G by itself.
 
-## 16.3 The armament panel
+### 16.1.3 The armament panel
 
 Between the seats, in reach of both. Nothing leaves the aircraft unless this panel says so.
 
@@ -4741,22 +5392,22 @@ Between the seats, in reach of both. Nothing leaves the aircraft unless this pan
 |---|---|
 | **Station switches** (five, the middle one unused) | Up **BOMBS**, middle off, down **ROCKETS** (rockets and missiles). Only stations switched in release. Selecting a weapon with Space sets the switches for its stations; switching a station in selects its weapon. |
 | **RESELECT** light | An attack is on and no station that holds the selected weapon is switched in. |
-| **ATTACK** buttons | The computer's attack: LAB TGT, LAB IP, ROCKET, HI LOFT, STRAIGHT, GENERAL (16.4). A second press lets the button out. |
+| **ATTACK** buttons | The computer's attack: LAB TGT, LAB IP, ROCKET, HI LOFT, STRAIGHT, GENERAL (16.1.4). A second press lets the button out. |
 | **G** buttons (5 to 3) | The pull-up you plan for a high loft. |
 | **FT OR SEC** counter, **INCR** / **DECR** | The spacing of a train of bombs in feet, in steps of 10. |
 | **SALVO / TRN / STEP** | **STEP**: one bomb a release. **SALVO**: one from every station switched in, together. **TRN** (train): a stick of up to four, the counter's feet apart, laid across the target. |
 | **MASTER ARM** | Off when you take the aircraft. Until it is on, and a station is switched in, the trigger does nothing. |
 
-## 16.4 Attacking
+### 16.1.4 Attacking
 
 Every attack starts the same way:
 
 1. **Select the weapon** (Space). Its stations' switches go to BOMBS or ROCKETS.
 2. Set the **release switch** (bombs) and the counter.
 3. **MASTER ARM** on.
-4. Get a **target** into the computer (16.5). Flying alone, the automatic B/N does it.
+4. Get a **target** into the computer (16.1.5). Flying alone, the automatic B/N does it.
 
-### Bombs with the computer: GENERAL
+#### Bombs with the computer: GENERAL
 
 For the free-fall and retarded bombs: Mk 82, Mk 83, Mk 84, Snakeye, Rockeye, the incendiaries
 and mines.
@@ -4775,7 +5426,7 @@ and mines.
 In TRN the stick is laid so that its middle falls on the target. **STRAIGHT**, **LAB TGT** and
 **LAB IP** release in the same way as GENERAL in the game.
 
-### High loft: HI LOFT
+#### High loft: HI LOFT
 
 To throw bombs at a defended target without flying over it. Press **HI LOFT** and the **G**
 button for the pull you intend, and run in low and fast, wings level, trigger held. When the
@@ -4783,7 +5434,7 @@ arrowhead blinks on the VDI and the breakaway bars on the sight, pull up at that
 ahead. The computer lets the bombs go in the climb when they will reach; then roll away and get
 back down.
 
-### Rockets: ROCKET
+#### Rockets: ROCKET
 
 For the **Zuni** (four 127 mm rockets in a LAU-10 pod) and the Hydra 70 pods.
 
@@ -4794,13 +5445,13 @@ For the **Zuni** (four 127 mm rockets in a LAU-10 pod) and the Hydra 70 pods.
    fires a pair, one from each side.
 4. Pull out at once. The breakaway bars warn you when the ground is four seconds away.
 
-### Bombs by eye
+#### Bombs by eye
 
 With no attack button in, set the master mode to A-G (F2) and the movable reticle shows the
 point where a bomb released now would land. Dive, put it on the target and press the trigger:
 the bomb goes at once. It is the quick way for a target you come upon.
 
-### AGM-45 Shrike
+#### AGM-45 Shrike
 
 The Shrike is the HARM's small forerunner: it homes on a radar that is transmitting, and on
 nothing else. It reaches about 40 % as far as the HARM and its warhead is lighter, so it is fired
@@ -4813,13 +5464,13 @@ from inside the range of most of the sites it is meant for.
 
 A radar that stops transmitting is lost to it. Fire it at a site that is looking at you.
 
-### The other guided weapons
+#### The other guided weapons
 
 The HARM, Maverick, Harpoon and the laser-guided bombs are locked and fired as chapters 6.4 to
 6.6 describe, with the keys or with the sensor turret from the right seat. The panel's part is
 the same: stations in, master arm on. The Sidewinder is fired in A-A.
 
-### The bombs
+#### The bombs
 
 | Bomb | Weight | Carried | |
 |---|---|---|---|
@@ -4827,7 +5478,7 @@ the same: stations in, master arm on. The Sidewinder is fired in A-A.
 | **Mk 83** | 1,000 lb | One to a station | A wider blast: a near miss still kills. |
 | **Mk 84** | 2,000 lb | One to a station | The widest blast, for hardened and large targets. Stay well above it. |
 
-## 16.5 The bombardier/navigator
+### 16.1.5 The bombardier/navigator
 
 ![The B/N's cockpit](images/cockpit_a6_bn.png)
 
@@ -4872,7 +5523,9 @@ miles (three digits). The long **RELEASE** bar lets the address keys up again.
 
 **Keying target coordinates:** the kneeboard's TARGET page gives each ground target's grid
 coordinates under its photo, such as `N38969 E38780`: hundredths of a kilometre north and east
-of the map's south-west corner. With **TARGET** down, press **N/+**, the five digits, **E**, the
+of the map's south-west corner (on a 1024 km theater the five digits step in fiftieths of a
+kilometre, 20 m). Coordinates keyed within about 100 m of the mission's primary or secondary
+target stand for the target itself. With **TARGET** down, press **N/+**, the five digits, **E**, the
 five digits, and **POS**. The digits shift in from the right of the TEMPORARY STORAGE window as
 you type, which shows the coordinate being keyed. The computer then steers to that point until
 a lock or the pod's point takes over, and the automatic B/N looks for that target. If POS
@@ -4887,7 +5540,7 @@ The **flight mode** buttons beside the armament panel belong to the B/N too:
 
 ![The flight and navigation mode panel](images/a6_mode_panel.png)
 
-- **LAND** switches the landing system on and turns the VDI's road into the glide path (16.7).
+- **LAND** switches the landing system on and turns the VDI's road into the glide path (16.1.7).
 - **FLIGHT** is the normal mode. **OFF** lights the COMPUTER lamp and **TEST** the advisory
   lamps; neither changes anything else.
 - The other buttons and the navigation column latch but change nothing in the game.
@@ -4901,7 +5554,7 @@ stays and bombs are left he comes round for another pass, which takes two to thr
 When the target is destroyed, or when you let the attack button out or drop the lock, he
 flies on along the route.
 
-## 16.6 The automatic B/N
+### 16.1.6 The automatic B/N
 
 With nobody in the right seat, an automatic B/N does the least a real one would. As soon as an
 **attack button is in** he:
@@ -4911,14 +5564,14 @@ With nobody in the right seat, an automatic B/N does the least a real one would.
 3. and, once the target is on the scope, puts the cursors on it and locks it.
 
 He takes the nearest of the mission's primary and secondary targets and the route point you are
-steering to that lies ahead. From then on the computer steers and releases as in 16.4. He does
+steering to that lies ahead. From then on the computer steers and releases as in 16.1.4. He does
 not touch the armament panel: the weapon, the release switch and MASTER ARM are yours. He stops
 the moment anyone sits in the right seat.
 
 For a target that is not on the route, lock it yourself with T or B before or after pressing the
 attack button; a lock of your own is never replaced.
 
-## 16.7 Flying it home
+### 16.1.7 Flying it home
 
 Press **LAND**. On an approach to a runway, or within a few miles behind the carrier,
 the VDI's road becomes the glide path: a strip running to the touchdown, whose square marks
@@ -4933,7 +5586,7 @@ the far end.
 Approach at about 115 kt with flaps and gear down. On the carrier the meatball and the LSO
 (chapter 7.9) still have the last word.
 
-## 16.8 What it does not have
+### 16.1.8 What it does not have
 
 - No gun, no HUD symbols, no MFD pages, no data entry display and no radar warning scope: threats
   show only as the lights of the countermeasures column between the seats.
@@ -4941,7 +5594,7 @@ Approach at about 115 kt with flaps and gear down. On the carrier the meatball a
 - The keyboard takes only target coordinates and route point numbers: no check points, aim
   points, wind or altitudes.
 
-# 17. THE F-14B TOMCAT
+## 16.2 THE F-14B TOMCAT
 
 The Grumman F-14 was the US Navy's fleet defence fighter: a big twin-engined jet with wings that
 sweep back as it accelerates, built round the AWG-9 radar and the AIM-54 Phoenix missile so that
@@ -4959,7 +5612,7 @@ mission against a target on the ground or at sea comes with laser-guided bombs i
 the LANTIRN to guide, whatever weapon the briefing names; one against aircraft with Phoenixes
 there.
 
-## 17.1 The wings
+### 16.2.1 The wings
 
 The wings sweep by themselves: forward (20 degrees) below Mach 0.6, fully aft (68 degrees) by
 Mach 0.95. The tape beside the ACM panel shows where they are.
@@ -4970,10 +5623,10 @@ Mach 0.95. The tape beside the ACM panel shows where they are.
 
 Swept wings turn worse and land faster: let them come forward for the approach.
 
-## 17.2 The crew
+### 16.2.2 The crew
 
-The pilot sits in front, the RIO behind. As in the A-6 (16.1) you can fly it alone in front
-with an **automatic RIO** (17.8), alone in the back seat with the autopilot flying the route
+The pilot sits in front, the RIO behind. As in the A-6 (16.1.1) you can fly it alone in front
+with an **automatic RIO** (16.2.8), alone in the back seat with the autopilot flying the route
 (**GUNNER'S SEAT** in the in-flight menu, `--seat gunner[@seconds]`), or with a friend who joins
 from the campaign's FLIGHTS tab. There is **one panel for both of you**: a control either moves,
 moves in the other's cockpit.
@@ -4987,7 +5640,7 @@ The pilot's DISPLAYS panel uses the A-6's square pushbuttons that turn 45 degree
 RIO's lit pushbuttons sink and light their legend. Switches and knobs go to their next position
 at a click.
 
-## 17.3 The radar
+### 16.2.3 The radar
 
 The **WCS MODE** buttons on the RIO's radar panel set the AWG-9:
 
@@ -5011,7 +5664,7 @@ the first aircraft inside 5 nmi by itself. The antenna keys then step the mode d
 vertical scan low, or up to the boresight (lock what the nose points at) and the vertical scan
 high (for a target above you in a turn). Closing the cover gives the radar back to the RIO.
 
-## 17.4 The RIO's displays
+### 16.2.4 The RIO's displays
 
 **The DDD** (detail data display, above) is the radar's raw picture on a lit tube: azimuth
 across, range up (in PD SRCH closing speed up), a dark bar for each return, the scan's limits
@@ -5091,7 +5744,7 @@ three times a second when the missile's own seeker has come on.
 **The ECMD** (the small round tube) shows the radars painting you round your aircraft, the most
 dangerous in a diamond near the middle, those tracking you inside the others; a launch flashes.
 
-## 17.5 The pilot's displays
+### 16.2.5 The pilot's displays
 
 **The VDI** repeats the HUD's symbols on its tube (a wider view of them), or with its switch at
 **TV** shows the pod's video.
@@ -5150,7 +5803,7 @@ The HUD's mode keys and the buttons follow each other: A-A and A-G press A/A and
 back to CRUISE (or stays in T.O. or LDG). You start in T.O. on the ground; raising the gear in
 the air moves on to CRUISE, and lowering it in flight in CRUISE goes to LDG.
 
-## 17.6 Phoenix and Sparrow
+### 16.2.6 Phoenix and Sparrow
 
 **AIM-54 Phoenix.** In track while scan, select the Phoenix and fire (or the RIO presses LAUNCH).
 Each press sends one missile at the next ranked track that has none flying at it, so six presses
@@ -5172,7 +5825,7 @@ scan**: a missile whose track is dropped flies to where the target was last and 
 target (single target track), fire, and hold the lock until it hits. Break the lock and the
 missile is lost.
 
-## 17.7 The LANTIRN pod
+### 16.2.7 The LANTIRN pod
 
 On the RIO's LANTIRN panel set **POWER** to ON and **VIDEO** to the pod, then turn the TID to
 TV (the pilot: the VDI to TV). The picture is always black and white; the FLIR key switches
@@ -5206,7 +5859,7 @@ round for another pass, which takes two to three minutes. When the target is des
 when you turn the TID away from TV, switch VIDEO to TCS or drop the lock, he flies on along
 the route.
 
-## 17.8 The automatic RIO
+### 16.2.8 The automatic RIO
 
 With nobody in the back seat an automatic RIO does the routine work:
 
@@ -5226,9 +5879,287 @@ With nobody in the back seat an automatic RIO does the routine work:
 He never touches the radar while your ACM cover is up, never fires, and stops the moment anyone
 sits in the back seat.
 
-## 17.9 What it does not have
+### 16.2.9 What it does not have
 
 - No MFD pages: the radar, the stores and the pod are worked from the panels only.
+
+## 16.3 THE F-35C LIGHTNING II
+
+The F-35C has no HUD and no MFDs with buttons round their edges. One touchscreen fills the
+panel: the **panoramic cockpit display** (PCD). You divide it into windows called **portals**, and
+each portal shows one **format**: the tactical situation, the radar, the targeting pod, the stores,
+the engine and so on. You work it by touch: click it with the mouse, touch it on a touchscreen, or
+tap it with a fingertip in VR. The flight symbols are on your helmet (chapter 3.19).
+
+![The F-35C's cockpit: the panoramic display across the panel, the standby flight display and the keypad under it](images/cockpit_f35c.png)
+
+### 16.3.1 The panoramic display
+
+![The panoramic display at the start: the top bar over four medium portals, TSD (with its two windows), SMS, ENG and FUEL](images/f35_pcd.png)
+
+The **top bar** runs across the top. Under it the display has two **halves**. Each half is either
+one **large portal** or two **medium portals**, so you can have two, three or four portals at a
+time. The four medium portals work like four MFDs: each one shows one format, keeps its own
+settings, and can be the **sensor of interest** (SOI), as on the F-16C's MFDs (chapter 4.10).
+
+At the start all four portals are medium. From left to right they show the **TSD**, the
+**SMS**, **ENG** and **FUEL**, and the TSD portal has two small windows under its page.
+
+**A portal's labels are its buttons.** Each portal has its own row of five format tabs along
+the bottom, and the format's own controls round its top and sides. These are the same labels the
+other jets' MFD pages put beside their bezel buttons (chapter 4.10): RNG- and RNG+ on the TSD,
+WPN, ORD, SEL and CCIP on the SMS. Touch a tab to bring its format up. Touch **SOI** (top right on
+the pages that can have it) to make that portal the sensor of interest. The SOI then has its SOI
+label lit, and the slew controls move its cursor.
+
+| Portal (at the start) | Format tabs along its bottom |
+|---|---|
+| Far left (TSD) | TSD, FCR, SAR, TWD, RCS |
+| Left middle (SMS) | SMS, TFLIR, SAR, FCR, TSD |
+| Right middle (ENG) | ENG, FCS, ICAWS, CNI, TFLIR |
+| Far right (FUEL) | FUEL, EFI, ICAWS, ENG, SMS |
+
+If you choose a format that another portal already shows, the two portals swap formats, as the
+MFDs do.
+
+### 16.3.2 The formats
+
+| Format | What it shows |
+|---|---|
+| **TSD** | The tactical situation display: the F-35's own TSD, with range rings round your aircraft, the route, the air tracks, threat triangles and the radar's coverage (the HSD of chapter 4.10). |
+| **FCR** | The air-to-air radar (chapter 5.5). |
+| **SAR** | The ground map radar (chapter 5.5). The F-35's scans twice as fast as the other jets' radars. It shows the picture one whole pass at a time, and stays dark until the first pass is done. |
+| **TFLIR** | The targeting system's picture (chapter 5.2), filling the portal under its symbols. |
+| **SMS** | The stores. **WPN** shows the jet from above with its bays and pylons. Touch a store to select it: the HUD goes to that weapon's mode (A-A for missiles, A-G for bombs). **ORD** shows the mission orders, **JETT** the selective jettison (then touch the station to jettison). |
+| **ENG** | The engine: thrust, EGT, nozzle, N2, oil, fuel flow and the hydraulics. |
+| **FUEL** | The tanks, the gross weight, the total, internal and external fuel, JOKER and BINGO. |
+| **EFI** | The electronic flight instruments: the attitude, the speed and the altitude. |
+| **TWD** | The threat warning display: the radars painting you, round your aircraft. |
+| **ICAWS** | The list of cautions, advisories and warnings. |
+| **FCS** | The flight controls: the control surfaces, AoA, g, the flaps and the gear. |
+| **CNI** | The radios and the navigation aids. |
+| **RCS** | Your radar return round the aircraft as a globe. The aspects where an enemy radar can see you are hatched red in a yellow outline, and so are the emitters that can see you now. Your RCS, the strongest signal and the margin are shown with a strip chart under them; **DETECTED** lights top right. Open the bays or hang stores on the pylons and you will see the globe grow. |
+
+### 16.3.3 Joining and splitting portals
+
+![The left half joined into one large TSD portal](images/f35_pcd_large.png)
+
+Each medium portal has a small **triangle** in the bottom corner next to the other portal of
+its half. Touch it to **join** the two into one large portal. The large portal shows the format
+of the half's left portal at twice the size. Its labels stay the same size, so it has room for
+more picture. Formats such as ENG, FUEL and the stores' page use the large portal's whole width.
+
+A large portal has a triangle in **both** bottom corners: touch either one to **split** it into
+two medium portals again.
+
+### 16.3.4 The small windows
+
+The little **window icon** in a medium portal's top left corner opens two small windows under its
+page, or closes them. The windows show the formats that fit in a small space: **EFI**, **ENG**,
+**FUEL**, **ICAWS**, **FCS**, **CNI** and **TWD**. Touch a window to put its format up in the
+portal. If the portal's own format is one that fits in a window, it goes into that window: the
+two change places.
+
+### 16.3.5 MENU, SWAP and the top bar
+
+![MENU (top) lists every format; after you pick one, each portal says where it will go (bottom)](images/f35_pcd_menu.png)
+
+**MENU** on the top bar opens a list of every format over the portals. Touch a format, and each
+portal says **TFLIR HERE** (or the name of the format you picked): touch the portal you want it
+in. **CANCEL**, or MENU again, closes the list without changing anything.
+
+**SWAP** swaps the two halves: their formats, how they are split and their windows.
+
+The top bar, from left to right:
+
+| Item | What it shows, and what a touch does |
+|---|---|
+| **TOT / INT / EXT** | The fuel: total, internal and external (thousands of lb). |
+| **MRM / SRM / A-G**, **GUN** | The weapons left: AMRAAMs, Sidewinders, air-to-ground weapons, and the gun's rounds. |
+| The aircraft symbol | **GEAR** while the gear is down, **DOORS** (amber) while the bays are open. |
+| **ICAWS** | The number of cautions: green, amber with cautions, red with a warning. Touch it to put the ICAWS list up in the right-hand portal. |
+| **AP** | The autopilot: touch to engage it or leave it (lit while it flies). |
+| **SWAP** | Swaps the two halves. |
+| **1**, **2** | The two radios' frequencies. |
+| **NAV / TCN** | The navigation source. |
+| **RECORD** | The recorder's clock: the time since the mission started. |
+| **MENU** | The list of formats. |
+| **HDG / SPD** | Your heading and speed. |
+| **MAN** / **ALT HOLD**, **GCAS AUTO** | Hand flying or the autopilot's altitude hold, and the ground collision avoidance system. |
+| **NAV** / **A/A** / **A/S** | The master mode: each touch steps to the next one (as the HUD mode keys do). |
+| Time, **W** | The clock, and the wind (kt). |
+
+### 16.3.6 A strike, step by step
+
+![Ready to strike: SAR with the target triangle on the left, SMS, TFLIR in a medium portal, FUEL with its windows](images/f35_pcd_tflir.png)
+
+1. Leave the TSD up on the left, and put **TFLIR** into one of the middle portals: either with its
+   tab, or with MENU, TFLIR and a touch on the portal.
+2. Touch **A/S** (the master mode button on the top bar, or the HUD mode key). The first time,
+   the left portal shows **SAR**. Each master mode remembers how you set up the portals after that.
+3. Lock the target (**T**, or slew and lock on the SAR or TFLIR, whichever is the SOI). The red
+   triangle marks it on the TSD, the SAR and the TFLIR.
+4. On the **SMS** portal touch the store you want, open the bays, and release as with any
+   guided weapon (chapter 6).
+5. For the fuel and the engine at a glance, open the right portal's windows, or join the right
+   half and put the fuel up large.
+
+**MFD5 and the MFD panels.** Give a monitor to **MFD5** (OPTIONS > CONTROLS > MFD PANELS) and it
+shows the whole panoramic display: the mouse, or a touchscreen, works its portals there as in the
+cockpit.
+
+## 16.4 THE RAFALE
+
+The Rafale's cockpit has three main displays and four small ones. Of the main displays, two are
+touchscreens, and the third is a collimated screen:
+
+- The **lateral displays** left and right are touchscreens. Each shows one **page** with its
+  tabs in bands above and below it.
+- The **head-level display** (HLD) in the middle, under the HUD, sits in its own hood. It is
+  collimated like a HUD: its picture lies at infinity, so you can read it without refocusing from
+  the world outside. It shows the tactical situation, or any lateral display's page that you send
+  to it. It is not a touchscreen.
+- The **small screens**: the **touch menu** left of the left display with the **autopilot**
+  display under it; the **standby** attitude display right of the right display with the
+  **fuel** display under it.
+
+You work the touchscreens by clicking them with the mouse, touching them on a touchscreen, or
+tapping them with a fingertip in VR.
+
+![The Rafale's cockpit: the head-level display with the tactical situation in the middle, the lateral displays either side, the touch menu and the autopilot display on the left, the standby and fuel displays on the right](images/cockpit_rafale.png)
+
+### 16.4.1 The lateral displays
+
+![At the start: terrain following on the left display, the tactical situation on the head-level display, the engines on the right display](images/rafale_displays.png)
+
+Each lateral display has **five tabs along the bottom** and **five along the top**. Touch one to
+bring its page up. The lit tab (green on grey) is the page shown.
+
+| Tab | Page |
+|---|---|
+| **NAV** | The navigation page: the HSI with the steerpoint, its distance, ETA, course, ground speed and the wind. |
+| **TF** | Terrain following: the terrain profile ahead, and the route's height profile under it. |
+| **ENG** | The engines: N1, T4, N2 and A8 for each engine, the fuel flow, the oil and the fuel. |
+| **FUEL** | The tanks, the gross weight and the total, internal and external fuel. |
+| **WPNS** | The weapons (see below). |
+| **TGP** | The targeting pod's picture (chapter 5.2). |
+| **GM** | The ground map radar (chapter 5.5). |
+| **FCR** | The air-to-air radar (chapter 5.5). |
+| **EW** | SPECTRA, the self-protection suite: its modes, the radars heard round the aircraft, and the chaff, decoys and flares left. |
+| **HLD** | Not a page: it sends this display's page to the head-level display (16.4.3). |
+
+![The lateral display's pages. Top: NAV, TF, ENG. Middle: FUEL, WPNS, TGP. Bottom: GM, FCR, EW](images/rafale_pages.png)
+
+If you choose a page that the other display (or the HLD) already shows, the two displays swap
+pages.
+
+**The sensor of interest.** Touch a lateral display anywhere on its page (not on a tab) to make
+that page the **sensor of interest** (SOI) if it can be one: the TGP, GM and FCR pages and the
+situation display. A green frame round the page marks the SOI, on the lateral displays and on the
+HLD. The slew controls move the SOI's cursor and the lock key locks what is under it, as on the
+F-16C's MFDs (chapter 4.10). **SOI** on the touch menu's third page moves the SOI to the next
+display that can have it.
+
+**The weapons page.** WPNS shows the Rafale from above, each station's store where it hangs: the
+selected weapon green, the other weapons cyan, the tanks white, an empty station a small grey
+ring. A number under a store is how many it carries, as on a triple Hammer rack. The gun's box,
+right of the nose, shows its rounds. On the left the page shows **REAL** (**JETT** while you
+choose stores to jettison) and whether the selected weapon is **A/A** or **A/G**; on the right
+**SEL** and the selected weapon. **Touch a store** to select its station's weapon, or the gun's
+box for the cannon. The HUD goes to that weapon's mode: A-A for a missile, A-G for a bomb or a
+Hammer.
+
+### 16.4.2 The master modes
+
+The touch menu's **A/A** and **A/S** keys (or the HUD mode keys) set the master mode. The first
+time you select **A/A**, the left display shows the **FCR** as the SOI; the first time you select
+**A/S**, it shows the **GM**. **NAV** leaves the displays as they are, because the situation is
+already on the HLD. After that, each master mode remembers how you set up the three displays, and
+brings that setup back when you return to it.
+
+### 16.4.3 Changing the centre display
+
+The head-level display starts with the **tactical situation** (TAC):
+
+- a compass rose round your aircraft, heading up, over the dark moving map; your heading is boxed
+  at the top;
+- the route and its waypoint, the air tracks and the threats' rings; the rose's edge is 40 km
+  out;
+- top left, the steering to the waypoint (bearing / nautical miles) and the waypoint's number,
+  bearing and range;
+- top right, the safety height (**SFTY**, 1,000 ft over the ground under you), the map's scale
+  and your speed;
+- along the bottom, the display's mode legends **BTM**, **MOV** and **T**. They are only
+  legends: the HLD is not a touchscreen.
+
+**To put a page on the HLD,** bring it up on either lateral display and touch that display's
+**HLD** tab (the last one along the top). The page moves to the HLD and the HLD's page moves to
+that lateral display: the two swap. Touch **HLD** on the same display again to swap them back.
+
+![The targeting pod sent to the head-level display: its picture, collimated, in the middle; the situation now on the right display; the GM on the left display as the SOI](images/rafale_hld_pod.png)
+
+For example, to watch the targeting pod at head level:
+
+1. Touch **TGP** on the right display: the pod's page comes up there.
+2. Touch **HLD** on the right display: the pod's picture goes to the HLD, and the situation comes
+   down to the right display (as a plain situation page, heading up).
+3. Fly the attack with the pod at head level. You look from the HUD to the picture under it
+   without refocusing.
+4. Touch **HLD** on the right display again: the situation goes back to the HLD and the pod comes
+   back down.
+
+The HLD shows any page, the pod's picture included. The tactical situation with its compass rose
+is drawn only there. In VR the HLD's picture keeps its size as you move your head: lean back and
+the hood cuts off more of its edges, lean in and you see all of it.
+
+### 16.4.4 The touch menu
+
+![The touch menu's three pages, the autopilot display (top right) and the fuel display (bottom right)](images/rafale_small.png)
+
+The touch menu, left of the left display, has nine keys and the mission's clock under them. The
+last key turns to the next page (**>2**, **>3**, **>1**). A key lights yellow while its mode is on.
+
+| Page | Key | What it does |
+|---|---|---|
+| 1 | **UPD** | On to the next steerpoint. |
+| | **COM** | The radio menu (chapter 4.7a). |
+| | **IFF** | Asks the aircraft ahead who they are. |
+| | **A/A**, **A/S** | The HUD's air-to-air and air-to-ground modes (16.4.2). |
+| | **EMC** | Emission control: the radar to standby and back. |
+| | **APP** | The approach: the ILS. |
+| | **FPL** | The flight plan: the NAV page on the left display. |
+| 2 | **NAV** | The HUD's navigation mode. |
+| | **A/P** | The autopilot on and off. |
+| | **NVG** | The night vision goggles. |
+| | **JAM** | The jammer on and off. |
+| | **DCY** | Releases a decoy. |
+| | **MAP** | Steps the left display's page, as F3 does. |
+| | **CAUT** | Master caution: silences the alarms. |
+| | **TGT** | Locks the nearest target ahead. |
+| 3 | **SOI** | Moves the sensor of interest to the next display that can have it. |
+| | **FLIR** | The pod's infrared picture on and off. |
+| | **NEAR** | Locks the nearest target ahead. |
+| | **NEXT** | The next target. |
+| | **NONE** | Drops the target. |
+| | **WPN** | The next weapon. |
+| | **DTL** | The graphics detail level (Alt D). |
+
+### 16.4.5 The autopilot, standby and fuel displays
+
+**The autopilot display**, under the touch menu, has three hexagonal keys: **A/P**, **ALT SEL**
+(**TF** while the autopilot follows the terrain) and **NAV**. Each one engages the autopilot, or
+leaves it. Under them it shows the height the autopilot holds (**ALT**), your speed (**KT**), the
+waypoint's bearing (**HDG**) and its number (**WP**).
+
+**The standby display**, right of the right display, is the standby attitude indicator: the
+horizon with the speed and altitude tapes, the heading under them, Mach and g.
+
+**The fuel display** under it shows the two feeder tanks as bars with their contents (kg), the
+**TOTAL** fuel (kg), the **FUEL FLOW** (tonnes an hour) and each engine's **N2**.
+
+**MFD panels.** If you give a lateral display to an MFD panel's monitor (OPTIONS > CONTROLS > MFD
+PANELS), it is a touchscreen there too: the mouse, or a touch, works its tabs, its stores and the
+SOI as in the cockpit.
 
 # APPENDICES
 
@@ -5360,3 +6291,19 @@ the starts before are kept as `.1.log` to `.4.log`.
 | **VDI** | Vertical display indicator: the A-6 pilot's television picture of the flight. |
 | **USV** | Unmanned surface vessel: an attack boat. |
 | **V/STOL** | Vertical/short take-off and landing. |
+
+## Appendix D: Acknowledgements
+
+Six of the game's models are based on the work of other artists:
+
+| Model | Based on | Licence |
+|---|---|---|
+| The aircraft carrier | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Mi-8 helicopter | ["Mi-8MTV (USSR)"](https://skfb.ly/pLV7A) by 42manako | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| The F-35C | ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by CloudHubOmniTeam | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Rafale's airframe, canopy and gear | ["Low poly Dassault Rafale"](https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b) by SIpriv | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The Rafale's cockpit and stores | ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The ambient birds | "Bird flying animation" by [megam969](https://sketchfab.com/megam969) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+All six were recoloured to the game's palette and adapted to its models. The other third-party
+files and their licences are listed in `assets/LICENSE.md`.

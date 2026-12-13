@@ -6,6 +6,9 @@ loadout-briefed = BRIIFING
 loadout-own = Sinu enda relvastus: see tuleb tagasi selle lennukiga järgmistel seda tüüpi missioonidel. { loadout-briefed } taastab missiooni oma.
 loadout-clear = TÜHJENDA
     .facts = Kõik relvapunktid tühjad
+loadout-sync = SÜNKR. LENDUR
+    .facts = Teised selle missiooni liikmed, kes on veel brifingul, saavad selle lennuki ja selle relvastuse
+loadout-synced = Lennuk ja relvastus missiooni planeerijalt { $name }
 loadout-done = VALMIS
 loadout-no-hardpoints = Relvapunkte pole
 loadout-no-stores = See õhusõiduk ei kanna lasti
@@ -15,7 +18,6 @@ loadout-out-of-stock = Selle missiooni jaoks pole varusid
 loadout-mirror = Sama mõlemal küljel
     .facts = Laadib ka: { $station }
 loadout-stores = Stores
-loadout-realistic-f117 = Realistlik F-117A relvastus
 loadout-stations = Riputuspunktid
 loadout-click-drawing = Või klõpsake riputuspunktil joonisel
 loadout-needs-equipment = Missioon vajab oma kaamerat või erivarustust
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Vasak külgmine relvaruum (Sidewinder)
 hardpoint-f22-left-main-bay = Peamine relvaruum, vasak pool
 hardpoint-f22-right-main-bay = Peamine relvaruum, parem pool
 hardpoint-f22-right-side-bay = Parem külgmine relvaruum (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, vasak relvaruum, välimine
+hardpoint-f35c-5-left-inner-bay = Station 5, vasak relvaruum, sisemine (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, parem relvaruum, sisemine (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, parem relvaruum, välimine
 hardpoint-fa18e-8-right-inner-wing = Station 8, parem siseosa tiib
 hardpoint-fa18e-10-right-outer-wing = Station 10, parem välistiib
 hardpoint-fa18e-11-right-wingtip = Station 11, parem tiivaots
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, eesmine tunnel, parem
 hardpoint-f14-7-right-nacelle = Station 7, parem mootorigondel
 hardpoint-f14-8b-right-glove = Station 8B, parem tiivajuure pülon
 hardpoint-f14-8a-right-shoulder = Station 8A, parem õlarööbas
+hardpoint-f111-3a-left-rail = Station 3A, vasak Sidewinderi rööbas
+hardpoint-f111-3-left-outer-wing = Station 3, vasak välistiib
+hardpoint-f111-4-left-inner-wing = Station 4, vasak siseosa tiib
+hardpoint-f111-5-right-inner-wing = Station 5, parem siseosa tiib
+hardpoint-f111-6-right-outer-wing = Station 6, parem välistiib
+hardpoint-f111-6a-right-rail = Station 6A, parem Sidewinderi rööbas
+hardpoint-f4-1-left-outboard = Station 1, vasak välimine pülon
+hardpoint-f4-2a-left-outer-rail = Station 2A, vasak välimine Sidewinderi rööbas
+hardpoint-f4-2-left-inboard = Station 2, vasak sisemine pülon
+hardpoint-f4-2b-left-inner-rail = Station 2B, vasak sisemine Sidewinderi rööbas
+hardpoint-f4-3-left-forward-well = Station 3, vasak eesmine Sparrow' süvend
+hardpoint-f4-4-left-aft-well = Station 4, vasak tagumine Sparrow' süvend
+hardpoint-f4-5-centreline = Station 5, keskjoon
+hardpoint-f4-6-right-aft-well = Station 6, parem tagumine Sparrow' süvend
+hardpoint-f4-7-right-forward-well = Station 7, parem eesmine Sparrow' süvend
+hardpoint-f4-8b-right-inner-rail = Station 8B, parem sisemine Sidewinderi rööbas
+hardpoint-f4-8-right-inboard = Station 8, parem sisemine pülon
+hardpoint-f4-8a-right-outer-rail = Station 8A, parem välimine Sidewinderi rööbas
+hardpoint-f4-9-right-outboard = Station 9, parem välimine pülon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, vasak välimine raketirööbas
+hardpoint-f15e-2-left-wing = Station 2, vasaku tiiva pülon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, vasak sisemine raketirööbas
+hardpoint-f15e-lcft-outer = Vasak konformpaak, välimine rida
+hardpoint-f15e-lcft-inner = Vasak konformpaak, sisemine rida
+hardpoint-f15e-3c-left-forward-cft = Station 3C, vasak konformpaak, eesmine rakett
+hardpoint-f15e-4c-left-aft-cft = Station 4C, vasak konformpaak, tagumine rakett
+hardpoint-f15e-7c-right-aft-cft = Station 7C, parem konformpaak, tagumine rakett
+hardpoint-f15e-6c-right-forward-cft = Station 6C, parem konformpaak, eesmine rakett
+hardpoint-f15e-rcft-inner = Parem konformpaak, sisemine rida
+hardpoint-f15e-rcft-outer = Parem konformpaak, välimine rida
+hardpoint-f15e-8b-right-inner-rail = Station 8B, parem sisemine raketirööbas
+hardpoint-f15e-8-right-wing = Station 8, parema tiiva pülon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, parem välimine raketirööbas
 hardpoint-c5-hold = Lastiruum (heiteaalused)
 hardpoint-ch47-cabin = Kabiin (langevarjurid)
 weapon-role-21 = Õhk-õhk, infrapunajuhtimine, väga lühike ulatus
@@ -253,5 +292,32 @@ weapon-role-39 = Õhk-õhk, poolaktiivne radarjuhtimine, keskmine laskekaugus
 employment-39 =
     Kaugus: 1-31 km, kaugemale otse vastu
     Hoidke radari ühe sihtmärgi jälgimist tabamuseni
-loadout-wingman = TIIVAMEES
-    .facts = Sama lennuki ja relvastusega tehisintellektiga tiivamees liitub õhus; raadiomenüü (\) annab talle käske
+# AIM-174B
+weapon-role-40 = Õhk-õhk, radarjuhitav, suur laskekaugus
+employment-40 = Kaugus: 3-112 km, kaugemale otse vastu
+# ALARM
+weapon-role-41 = Radarivastane rakett ootusrežiimiga: radarid ja SAM-kohad
+employment-41 =
+    Ulatus: 9-32 km lukustatud radari vastu
+    Muidu tõuseb punkti kohale, ripub 30 s langevarju all ja sööstab radarile, mis all sisse lülitub
+# MICA IR
+weapon-role-42 = Õhk-õhk, infrapunajuhtimisega, keskmine laskekaugus
+employment-42 = Kaugus: 1-22 km, kaugemale otse vastu
+# MICA EM
+weapon-role-43 = Õhk-õhk, radarjuhtimisega, keskmine laskekaugus
+employment-43 = Kaugus: 1-36 km, kaugemale otse vastu
+# AASM Hammer
+weapon-role-44 = Liugpomm: liugleb määratud punkti; ulatus kasvab heitekõrguse ja kiirusega
+employment-44 =
+    Sihitakse kaabi punktile või maalukustusele, muidu põhisihtmärgile
+    Ulatus: umbes 14 km madalalt, kuni 55 km kõrgelt; õhutõrje võib selle alla tulistada
+loadout-wingmen = TIIVAMEHED
+    .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Luureandmete kogumine DLIR-iga jälgitava sihtmärgi kohta
+employment-sigint =
+    Vali SIGINT POD; Enter lülitab kogumise sisse ja välja.
+    Ava pommiruum ja hoia luuresihtmärk DLIR-is lukustatuna, kogumisulatuses.
+    Varjamine, mälu, kaotatud jälgimine, ilm ja suletud luugid peatavad kogumise; edenemine säilib iga sihtmärgi kohta.
+    Vajalik kaugus ja aeg sõltuvad raskusastmest; edenemist näitab keskmine MFD.

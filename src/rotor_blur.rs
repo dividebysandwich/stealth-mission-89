@@ -374,7 +374,9 @@ pub struct WashSource {
 /// (xyz, m/s; w 1 for a rotor).
 #[derive(Resource, Default)]
 pub struct Downwash {
+    /// Render space of the floating origin `origin` (Update runs before its shift).
     pub slots: [Vec4; 2],
+    pub origin: bevy::math::DVec3,
     pub vel: [Vec4; 2],
     pub sources: Vec<WashSource>,
 }
@@ -454,9 +456,10 @@ fn downwash(
             (slots[k], vels[k]) = (s, v);
         }
     }
-    if out.slots != slots || out.vel != vels {
+    if out.slots != slots || out.vel != vels || out.origin != o {
         out.slots = slots;
         out.vel = vels;
+        out.origin = o;
     }
     out.sources = sources;
 }

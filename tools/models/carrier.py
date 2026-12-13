@@ -224,9 +224,9 @@ def deck_lights(frame, marks):
     return pts
 
 
-def wake(stern):
-    """The wake behind the stern (drawn for a 480 unit ship, scaled to this one)."""
-    k = LENGTH_UNITS / 480.0
+def wake(stern, length=LENGTH_UNITS):
+    """The wake behind the stern (drawn for a 480 unit ship, scaled to this one's `length`)."""
+    k = length / 480.0
     g = Geo()
     for sx in (-1, 1):
         g.line((sx * 17 * k, stern, 0.0), (sx * 49 * k, stern - 270 * k, 0.0), WAKE)
@@ -234,14 +234,14 @@ def wake(stern):
     return g
 
 
-def planes(geo):
-    """Collision planes of the ship up to the flight deck (glTF frame: x, z up, -y)."""
+def planes(geo, top=DECK, merge=0.5):
+    """Collision planes of the ship up to the flight deck (`top`; glTF frame: x, z up, -y)."""
     bm = bmesh.new()
     for pts, _ in geo.faces:
         for p in pts:
-            if p.z <= DECK + 0.01:
+            if p.z <= top + 0.01:
                 bm.verts.new((p.x, p.z, -p.y))
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.5)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge)
     bmesh.ops.convex_hull(bm, input=bm.verts)
     # Merge the hull's nearly coplanar facets: a few dozen planes are enough.
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(6.0), verts=bm.verts, edges=bm.edges)
@@ -359,6 +359,7 @@ def refer(blend):
     bpy.ops.wm.save_mainfile()
 
 
-build_models()
-for blend in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else CARRIERS:
-    refer(blend)
+if __name__ == "__main__":
+    build_models()
+    for blend in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else CARRIERS:
+        refer(blend)

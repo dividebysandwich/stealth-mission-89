@@ -13,7 +13,7 @@ use crate::{CampaignEvent, GroundView, Report, WorldView};
 /// The ground a site takes (map units from its unit).
 pub fn footprint(kind: DefenceKind) -> i32 {
     match kind {
-        DefenceKind::Gepard => DEPLOY_FOOTPRINT_GEPARD,
+        DefenceKind::Gepard | DefenceKind::Chaparral => DEPLOY_FOOTPRINT_GEPARD,
         DefenceKind::Patriot => DEPLOY_FOOTPRINT_PATRIOT,
         DefenceKind::Drones => DEPLOY_FOOTPRINT_DRONES,
         DefenceKind::Nasams => DEPLOY_FOOTPRINT_NASAMS,
@@ -31,7 +31,7 @@ pub fn fast_track_cost(d: &Deployment) -> f64 {
 /// The loads of cargo a site needs.
 pub fn loads(kind: DefenceKind) -> u8 {
     match kind {
-        DefenceKind::Gepard => DEPLOY_LOADS_GEPARD,
+        DefenceKind::Gepard | DefenceKind::Chaparral => DEPLOY_LOADS_GEPARD,
         DefenceKind::Patriot => DEPLOY_LOADS_PATRIOT,
         DefenceKind::Drones => DEPLOY_LOADS_DRONES,
         DefenceKind::Nasams => DEPLOY_LOADS_NASAMS,
@@ -43,6 +43,43 @@ pub fn loads(kind: DefenceKind) -> u8 {
 impl CampaignState {
     /// Why a new site may not go to (x, y) (the helipad; a site of `kind`), None
     /// if it may: on land in friendly territory, clear of the towns, airfields and other world
+    /// The period the campaign is fought in: the era's, or the theater's own when it is flown
+    /// as built.
+    pub fn period(&self) -> stealth_mission::Era {
+        self.setup.era.in_theater(&self.setup.theater_code)
+    }
+
+    /// A side fields air defence site `kind` in the era, or the unit standing in for it (in
+    /// the theater's own: every one in service in its period).
+    pub fn fields(&self, side: Side, kind: DefenceKind) -> bool {
+        if kind == DefenceKind::Drones {
+            return self.setup.era.has_drones();
+        }
+        match (&self.roster, kind.air_defence_name()) {
+            (Some(r), Some(name)) => {
+                let r = r.side(side == Side::Blue);
+                r.fields(name) || kind.stand_in_name().is_some_and(|s| r.fields(s))
+            }
+            (None, Some(name)) => stealth_mission::eras::AIR_DEFENCE
+                .iter()
+                .find(|a| a.0 == name)
+                .is_none_or(|a| self.period().allows(a.1)),
+            _ => true,
+        }
+    }
+
+    /// A side's sites of `kind` are the era's stand-in for it (an M163 for a Gepard, a Hawk
+    /// battery for a Patriot battery: `stealth_sim::era::Fielder`).
+    pub fn stands_in(&self, side: Side, kind: DefenceKind) -> bool {
+        match (&self.roster, kind.air_defence_name(), kind.stand_in_name()) {
+            (Some(r), Some(name), Some(s)) => {
+                let r = r.side(side == Side::Blue);
+                !r.fields(name) && r.fields(s)
+            }
+            _ => false,
+        }
+    }
+
     /// objects, and of the units on the ground (`aaa`, the simulation's air defence).
     pub fn deploy_refusal(
         &self,
@@ -55,7 +92,10 @@ impl CampaignState {
         if self.outcome.is_some() {
             return Some("The war is over".into());
         }
-        if !(0x200..0x7E00).contains(&x) || !(0x200..0x7E00).contains(&y) {
+        if !self.fields(side, kind) {
+            return Some(format!("No {} in this era", kind.name()));
+        }
+        if !self.span().inside(x, y, 0x200) {
             return Some("Too close to the edge of the map".into());
         }
         // (The war's own launch sites do not count against the players'.)
@@ -129,8 +169,8 @@ impl CampaignState {
 
     /// The friendly command's own air defence: at the place its units are being lost to enemy
     /// aircraft (`Place::air_hits`), with no missile battery or new site near it, while
-    /// materiel is plentiful, it pays for a new Gepard (a NASAMS battery when there is more)
-    /// whose cargo goes on the board like a player's designation.
+    /// materiel is plentiful, it pays for a new Gepard (every second time a NASAMS battery
+    /// when there is more) whose cargo goes on the board like a player's designation.
     pub(crate) fn auto_air_defence(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         let materiel = self.blue.materiel;
         if !self.ai_missions_on() || materiel < AUTO_SITE_MATERIEL {
@@ -168,10 +208,20 @@ impl CampaignState {
         else {
             return;
         };
-        let (kind, cost) = if materiel >= AUTO_SITE_NASAMS_MATERIEL {
+        // Every second site of its own a NASAMS battery (all of them with plenty of materiel).
+        let ordered = |kind: DefenceKind| {
+            self.deployments.iter().filter(|d| d.by.is_none() && d.kind == kind).count()
+        };
+        let turn = ordered(DefenceKind::Nasams) < ordered(DefenceKind::Gepard);
+        let nasams = self.fields(Side::Blue, DefenceKind::Nasams)
+            && (materiel >= AUTO_SITE_NASAMS_PLENTY
+                || (turn && materiel >= AUTO_SITE_NASAMS_MATERIEL));
+        let (kind, cost) = if nasams {
             (DefenceKind::Nasams, AUTO_SITE_COST_NASAMS)
-        } else {
+        } else if self.fields(Side::Blue, DefenceKind::Gepard) {
             (DefenceKind::Gepard, AUTO_SITE_COST_GEPARD)
+        } else {
+            return;
         };
         // A spot round the place, its nearest free one.
         let foot = footprint(kind);
@@ -230,6 +280,7 @@ impl CampaignState {
             base: self.supply_base_for(kind.side(), x, y),
             crates: vec![CrateState::AtBase; loads as usize],
             unit: None,
+            stand_in: self.stands_in(kind.side(), kind),
         }
     }
 

@@ -64,6 +64,8 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
             &[
                 (Actions(&[SelectWeapon]), "kg-select-weapon"),
                 (Actions(&[FireWeapon]), "kg-fire-weapon"),
+                (Actions(&[JettisonSelect]), "kg-jettison-select"),
+                (Actions(&[EmergencyJettison]), "kg-emergency-jettison"),
                 (Gun, "kg-gun"),
                 (Actions(&[BombMode]), "kg-bomb-mode"),
             ],
@@ -85,6 +87,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[LockCursor]), "kg-lock-cursor"),
                 (Actions(&[SwapSoi]), "kg-swap-soi"),
                 (Actions(&[PodToHelmet]), "kg-pod-to-helmet"),
+                (Actions(&[Iff]), "kg-iff"),
             ],
         ),
         (
@@ -238,7 +241,12 @@ pub fn lines(config: &InputConfig, vr: bool) -> Vec<Line> {
                 let keys = format!("{side}_{}", m.input.name(hand).replace(' ', "_"));
                 let what = match m.target {
                     ButtonTarget::Gun => ts!("kg-gun-target").to_string(),
+                    // A tap opens the radio menu, held it talks (`cockpit3d::levers`).
+                    ButtonTarget::Action(crate::input::Action::Ptt) => {
+                        ts!("kg-vr-radio").to_string()
+                    }
                     ButtonTarget::Action(a) => crate::cockpit3d::tooltips::action_text(a).0,
+                    t @ ButtonTarget::Osb(..) => crate::hotas::target_name(t),
                 };
                 out.push(Line::Row(keys, what, true));
             }

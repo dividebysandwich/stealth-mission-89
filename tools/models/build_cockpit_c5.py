@@ -37,8 +37,12 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
@@ -489,7 +493,7 @@ def knob(u, v, r=0.006, h=0.012, mat="metal", offset=0.0):
 def toggle(u, v, offset=0.0, up=True):
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark"), point(u, v, offset), rotation(u))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u))
 
 
@@ -508,6 +512,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rotation(x + w / 2), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -536,6 +546,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None):
     """A display over the rectangle r: a quad, a dark one (`behind`) just behind it."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rotation(r[0] + r[2] / 2)
     x, y, w, h = r
     mesh_object(mat, quad_mesh(mat, w / 1000, h / 1000, mat), rect_point(r, offset), rot, props={"no_shadow": True})
@@ -806,7 +819,7 @@ for k in range(5):
 for f in layout["faces"]:
     if f["control"] is None:
         face(f["key"], f["rect"], PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)
     elif f["kind"] == "osb":
@@ -819,6 +832,8 @@ for f in layout["faces"]:
         control(f["key"], f["rect"], 0.006 if on_cdu else 0.004, f["control"], f["kind"])
 # Setting knobs at the standby instruments' corners.
 for r in (faces["Item(Dial(Airspeed))"], faces["Item(Dial(Altimeter))"]):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     knob(r[0] + r[2] - 3.0, r[1] + r[3] - 3.0, 0.0045, 0.009, "dark", offset=PLATE)
 # The gear handle under the gear lights.
 place(objs["control_Action_Gear_.001"], 972.0, -14.0, PLATE)
@@ -911,7 +926,7 @@ def fitting(c, p):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + Vector((0.0, 0.0, 0.003)))
     elif c == "r":
         mesh_object("red", cylinder_mesh("red", 0.005, 0.006, "red", axis="Z", n=KNOB), p)
     elif c == "b":
@@ -980,7 +995,7 @@ for k in range(4):
                 else:
                     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark"), p, O_ROT)
                     lean_m = Matrix.Rotation(math.radians(-35.0 if (k + j) % 2 else 35.0), 3, "X")
-                    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean_m.to_quaternion())
+                    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean_m @ Vector((0.0, -0.009, 0.0)), lean_m.to_quaternion())
                     mesh_object("metal", me, p + O_NORMAL * 0.003, O_ROT)
 for x in (-ow + 0.01, ow - 0.01):
     mesh_object("black", box_mesh("black", (0.02, 0.006, O_LENGTH), "black"), o_point(x, O_LENGTH / 2, 0.003), O_ROT)

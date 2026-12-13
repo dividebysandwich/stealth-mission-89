@@ -14,6 +14,7 @@ use stealth_net::protocol::{PlayerInfo, PlayerStatus};
 
 use crate::canvas::Canvas;
 use crate::cockpit3d::hud_glass::{LeaveSharp, OverlayMaterial};
+use crate::cockpit3d::layout::PanelStyle;
 use crate::cockpit3d::{CockpitRoot, HudGlass};
 use crate::font::stroke_text;
 
@@ -275,7 +276,7 @@ fn cockpit_panel(
     mut commands: Commands,
     notices: Res<PlayerNotices>,
     time: Res<Time<Real>>,
-    roots: Query<(Entity, &GlobalTransform), With<CockpitRoot>>,
+    roots: Query<(Entity, &GlobalTransform, &CockpitRoot)>,
     glass: Query<(Entity, &GlobalTransform, &Mesh3d), With<HudGlass>>,
     mut panels: Query<(
         &mut Panel,
@@ -293,7 +294,7 @@ fn cockpit_panel(
     mut materials: ResMut<Assets<OverlayMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let Ok((root, root_tf)) = roots.single() else { return };
+    let Ok((root, root_tf, style)) = roots.single() else { return };
     if panels.is_empty() {
         let material = |m: &mut Assets<OverlayMaterial>, image| {
             m.add(OverlayMaterial {
@@ -353,7 +354,7 @@ fn cockpit_panel(
     let Ok((g, glass_tf, mesh)) = glass.single() else {
         *corner = None;
         place_panel(
-            NO_GLASS_CORNER,
+            no_glass_corner(style.0),
             &notices,
             &time,
             shown,
@@ -398,6 +399,25 @@ fn cockpit_panel(
 /// The glass's lower right corner in a cockpit without one (cockpit frame): 0.7 m ahead, just
 /// right of and below the line of sight (clear of the OH-58D's door posts).
 const NO_GLASS_CORNER: Vec3 = Vec3::new(0.06, -0.21, -0.70);
+
+/// Where the panel stands in a cockpit without a HUD glass. The Tornado's rear seat has its
+/// panel's hood there: over the hood instead, nearer than the canopy's arch between the seats;
+/// the F-111's right seat its instrument panel.
+fn no_glass_corner(style: PanelStyle) -> Vec3 {
+    match style {
+        PanelStyle::TornadoWso => Vec3::new(0.06, -0.125, -0.64),
+        // The F-111's right seat: over the glare shield.
+        PanelStyle::F111Wso => Vec3::new(0.06, -0.085, -0.62),
+        // The F-4E's back seat: over his radar scope's hood, under the front seat's headrest.
+        PanelStyle::F4eWso => Vec3::new(0.06, -0.12, -0.50),
+        // The F-15E's back seat: over the grab bar on his glare shield, under the arch.
+        PanelStyle::F15eWso => Vec3::new(0.06, -0.10, -0.62),
+        // The F-14's back seat: over the AWG-9's radar section and its hood, which stand
+        // higher and nearer than the default corner.
+        PanelStyle::F14Rio => Vec3::new(0.06, -0.085, -0.50),
+        _ => NO_GLASS_CORNER,
+    }
+}
 
 /// Draws the panel's lines and places it right of the glass's lower right corner `c`.
 #[allow(clippy::too_many_arguments)]

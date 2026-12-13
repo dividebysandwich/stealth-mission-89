@@ -20,9 +20,10 @@
 use serde::{Deserialize, Serialize};
 use stealth_i18n::text;
 
-use crate::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP, SA14, STINGER, SamBattery, Shell, lead};
+use crate::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP, SamBattery, Shell, lead};
 use crate::ai_loadout::{AiLoadout, FighterTask, Seeker};
 use crate::csar::{BLACKHAWK, HIND};
+use crate::era::Job;
 use crate::math::{approx, s16};
 use crate::rng::Rng;
 use crate::types::*;
@@ -30,6 +31,10 @@ use crate::{AircraftKind, ENEMY_SLOTS, Sim};
 
 pub(crate) const M_PER_WU: f64 = M_PER_MAP / 32.0;
 const G: f64 = 9.81;
+/// A strike aircraft's missile keeps this high over the ground (m) on its way, until this far
+/// from its target (m), where it dives at it.
+const STRIKE_CLEAR_M: f64 = 30.0;
+const STRIKE_DIVE_M: f64 = 1500.0;
 /// Detection range factor of a site with recon intelligence against it (tenths).
 pub const INTEL_DETECTION: i32 = 7;
 /// Seconds between a site's launches at AI aircraft, and a fighter's.
@@ -93,6 +98,30 @@ pub const PATRIOT_ELEVATION: f32 = 0.66;
 pub const NASAMS_REACH: i32 = 0x780;
 pub const NASAMS_ROUNDS: i32 = 6;
 pub const NASAMS_ELEVATION: f32 = 0.52;
+/// I-Hawk: how far it engages (30 km, inside its MIM-23B's 40 km), missiles on an M192
+/// launcher and the launchers' fixed elevation (rad, 30°).
+pub const HAWK_REACH: i32 = 0x780;
+pub const HAWK_ROUNDS: i32 = 3;
+pub const HAWK_ELEVATION: f32 = 0.52;
+/// A Chaparral's launch station: how fast it turns and elevates (rad/s), its elevation limits
+/// (rad), how close to the target line counts as on it (rad, 2 degrees), how long the seeker
+/// takes to lock once it is (s), the seconds between its missiles, and the missile's mean
+/// speed (m/s) the rails lead the target by.
+const CHAPARRAL_TRAVERSE: f32 = 0.9;
+const CHAPARRAL_ELEVATE: f32 = 0.6;
+const CHAPARRAL_EL: (f32, f32) = (-0.05, 1.4);
+const CHAPARRAL_ALIGNED: f32 = 0.035;
+const CHAPARRAL_LOCK: f64 = 1.5;
+const CHAPARRAL_INTERVAL: f64 = 6.0;
+const CHAPARRAL_LEAD_SPEED: f64 = 500.0;
+/// The Arleigh Burke escorts' Standard missiles: how far their AI engages an aircraft or a
+/// cruise missile (map units: 35 km with the SM-2MR, 50 km with the SM-6; far inside the
+/// missiles' own reach, as the Patriot's: the group defends itself, not the theater), their
+/// lowest such target (m), and how far out they take on a sea-skimming missile (m).
+pub const SM2_REACH: i32 = 0x8C0;
+pub const SM6_REACH: i32 = 0xC80;
+const SHIP_SAM_FLOOR: f64 = 30.0;
+const SHIP_SAM_SEA_REACH: f64 = 20_000.0;
 /// A missile's fuse (m) and the chance (per mille) it kills what it reaches.
 const FUSE: f64 = 25.0;
 const MISSILE_PK: i32 = 700;
@@ -159,6 +188,13 @@ pub enum Role {
     Recon,
     /// A ballistic or cruise missile at a ground target (`strike_missiles.rs` flies it).
     Missile,
+}
+
+/// A campaign aircraft as a save keeps it ([`Sim::airborne_flights`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AirborneFlight {
+    pub unit: FlightUnit,
+    pub flight: CampaignFlight,
 }
 
 /// An aircraft the campaign launched.
@@ -297,6 +333,30 @@ pub struct AiMissile {
     /// A flare or chaff of its target's fooled it: it flies on, unguided.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub decoyed: bool,
+    /// Its own number among the campaign's missiles (`CampaignSim::launch`), for what follows
+    /// it from frame to frame (the drawn missile and its smoke).
+    #[serde(default)]
+    pub id: u32,
+    /// A ship's missile at a sea-skimming missile on its way at the fleet: the enemy
+    /// projectile slot it flies at (`target` is unused).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea: Option<u8>,
+}
+
+impl CampaignSim {
+    /// A missile goes on its way, numbered ([`AiMissile::id`]).
+    pub(crate) fn launch(&mut self, mut m: AiMissile) {
+        m.id = self.missile_seq;
+        self.missile_seq = self.missile_seq.wrapping_add(1);
+        self.missiles.push(m);
+    }
+}
+
+/// A point of a vehicle's frame (m: x right, y forward, z up) turned to `heading` (rad,
+/// clockwise from north): metres east, north, up.
+pub(crate) fn turned(p: [f64; 3], heading: f64) -> [f64; 3] {
+    let (s, c) = heading.sin_cos();
+    [p[0] * c + p[1] * s, p[1] * c - p[0] * s, p[2]]
 }
 
 /// A tracer of a gun firing at an AI aircraft.
@@ -327,6 +387,9 @@ pub struct CampaignSim {
     pub(crate) aaa_blue: Vec<bool>,
     pub(crate) aaa_target: Vec<Option<usize>>,
     pub(crate) missiles: Vec<AiMissile>,
+    /// The next missile's [`AiMissile::id`].
+    #[serde(default)]
+    pub(crate) missile_seq: u32,
     pub(crate) shells: Vec<AiShell>,
     /// Countermeasure and gun stores at the start (a respawn reloads them).
     pub(crate) stores_init: [i32; 4],
@@ -355,6 +418,9 @@ pub struct CampaignSim {
     /// outnumbered friendly side's, `Sim::set_blue_garrison`).
     #[serde(default)]
     pub(crate) blue_garrison: u8,
+    /// The friendly side's air picture ([`crate::air_picture`]).
+    #[serde(default, skip_serializing_if = "crate::air_picture::AirPicture::is_empty")]
+    pub(crate) air: crate::air_picture::AirPicture,
 }
 
 /// Metres (east, north, up) of a flight unit.
@@ -415,6 +481,7 @@ impl Sim {
             aaa_blue: Vec::new(),
             aaa_target: Vec::new(),
             missiles: Vec::new(),
+            missile_seq: 0,
             shells: Vec::new(),
             stores_init: stores,
             gun_init: gun,
@@ -426,6 +493,7 @@ impl Sim {
             site_rounds: Vec::new(),
             gun_rounds: Vec::new(),
             blue_garrison: 0,
+            air: Default::default(),
         }
     }
 
@@ -595,6 +663,11 @@ impl Sim {
             growler: self.pl.growler,
             intruder: self.pl.intruder,
             tomcat: self.pl.tomcat,
+            aardvark: self.pl.aardvark,
+            phantom: self.pl.phantom,
+            strike_eagle: self.pl.strike_eagle,
+            lightning: self.pl.lightning,
+            rafale: self.pl.rafale,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -628,6 +701,11 @@ impl Sim {
             growler,
             intruder,
             tomcat,
+            aardvark,
+            phantom,
+            strike_eagle,
+            lightning,
+            rafale,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -659,6 +737,11 @@ impl Sim {
         self.pl.growler = growler;
         self.pl.intruder = intruder;
         self.pl.tomcat = tomcat;
+        self.pl.aardvark = aardvark;
+        self.pl.phantom = phantom;
+        self.pl.strike_eagle = strike_eagle;
+        self.pl.lightning = lightning;
+        self.pl.rafale = rafale;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;
@@ -677,7 +760,7 @@ impl Sim {
         self.pl.bay_pending = false;
         self.pl.bay_close = 0;
         self.pl.door_anim = 0;
-        if external_stores {
+        if self.pl.doors_always_open() {
             self.pl.bay_req = true;
             self.pl.door_anim = 2;
             self.pl.pflags |= pflags::BAY_OPEN;
@@ -689,6 +772,7 @@ impl Sim {
         self.pl.corridor = true;
         self.pl.photo_timer = 0;
         self.pl.photo_frames = 0;
+        self.pl.sigint = crate::sigint::Collector::default();
         self.pl.cue_timers = [0; 2];
         self.pl.waypoint = 0;
         self.pl.targeting = TargetingState::default();
@@ -879,8 +963,12 @@ impl Sim {
         let town = self.town_ring(x, y);
         let around = |lo, hi| town.unwrap_or((x, y, lo, hi));
         let water = self.water.clone();
+        let span = self.span;
+        let fielder = self.fielder(blue);
+        let (tank, ifv) = self.garrison_kinds(blue);
         let mut put = |kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
+            let Some(kind) = fielder.kind(kind) else { return };
             let mut unit = GroundUnit {
                 kind,
                 x,
@@ -891,7 +979,7 @@ impl Sim {
                 aim_el: 0.3,
                 burst: 0,
                 cooldown: 0,
-                rounds: if kind == GroundKind::Gepard { crate::station::GEPARD_ROUNDS } else { 0 },
+                rounds: crate::station::gun_rounds(kind),
                 fine: None,
                 gone: false,
                 cut: 0,
@@ -899,7 +987,7 @@ impl Sim {
             // Armour faces out, its gun level.
             if kind.armour() {
                 let [e, n] = crate::ground::metres_of(unit.x, unit.y);
-                unit.fine = Some(Fine { e: e as f32, n: n as f32, heading: t as f32 });
+                unit.fine = Some(Fine { e: e, n: n, heading: t as f32 });
                 unit.aim_el = 0.0;
             }
             match free.pop() {
@@ -924,7 +1012,7 @@ impl Sim {
             }
         };
         let spot = |rng: &mut Rng, x: i32, y: i32, lo: i32, hi: i32| {
-            crate::aaa::ring_spot(rng, &water, (x, y), lo, hi)
+            crate::aaa::ring_spot(rng, &water, span, (x, y), lo, hi)
         };
         // A town's MANPADS and guns together in a sandbagged position on its edge.
         let mut position = crate::aaa::Positions::default();
@@ -935,9 +1023,12 @@ impl Sim {
                 }
                 if war > 0 {
                     let (bx, by) = (x + rng.random(120) - 60, y + rng.random(120) - 60);
-                    let kind = crate::aaa::flak_battery(bx, by);
-                    for _ in 0..2 + rng.random(3) {
+                    let kind = fielder.flak_battery(bx, by);
+                    for _ in 0..fielder.battery_guns(kind, 2 + rng.random(3)) {
                         put(kind, spot(&mut rng, bx, by, 3, 8));
+                    }
+                    if let Some(radar) = fielder.battery_director(kind) {
+                        put(radar, spot(&mut rng, bx, by, 11, 16));
                     }
                 }
                 put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
@@ -945,11 +1036,11 @@ impl Sim {
             (false, false) => {
                 let (tx, ty, lo, hi) = around(15, 80);
                 for _ in 0..1 + rng.random(war + 1) {
-                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                     put(GroundKind::Manpads, cell);
                 }
                 if rng.random(3) < war {
-                    let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                    let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                     put(GroundKind::Zsu, cell);
                 }
             }
@@ -958,16 +1049,20 @@ impl Sim {
                     put(GroundKind::Gepard, spot(&mut rng, x, y, 26, 90));
                     put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
                 }
+                // A Chaparral beside them in the years it served (no spot drawn otherwise: the
+                // other eras' placements stay as they were).
+                if fielder.kind(GroundKind::Chaparral) == Some(GroundKind::Chaparral) {
+                    put(GroundKind::Chaparral, spot(&mut rng, x, y, 26, 90));
+                }
             }
             (true, false) => {
                 let (tx, ty, lo, hi) = around(15, 60);
-                let cell = position.next(&mut rng, &water, (tx, ty), lo, hi);
+                let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                 put(GroundKind::Manpads, cell);
             }
         }
         // The garrison: two tanks (three at an airfield) and an infantry fighting vehicle, and
         // an outnumbered side's more tanks and MANPADS teams.
-        let (tank, ifv) = garrison_kinds(blue);
         let (tx, ty, lo, hi) = around(25, 80);
         for kind in [tank, tank, ifv].into_iter().chain(airfield.then_some(tank)) {
             put(kind, spot(&mut rng, tx, ty, lo, hi));
@@ -1018,10 +1113,18 @@ impl Sim {
         if self.units.len() + 7 <= MAX_UNITS {
             let mut rng = c.rng;
             let water = self.water.clone();
+            let span = self.span;
+            let fielder = self.fielder(false);
             let mut add = |rng: &mut Rng, kind, x: i32, y: i32, lo: i32, hi: i32| {
-                let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, (x, y), lo, hi) else {
+                let Some((x, y, t)) = crate::aaa::ring_spot(rng, &water, span, (x, y), lo, hi)
+                else {
                     return;
                 };
+                let Some(kind) = fielder.kind(kind) else { return };
+                // A KS-19 battery's two more guns and its radar may not all fit.
+                if self.units.len() >= MAX_UNITS {
+                    return;
+                }
                 self.units.push(GroundUnit {
                     kind,
                     x,
@@ -1035,9 +1138,12 @@ impl Sim {
                 add(&mut rng, GroundKind::Zsu, x, y, 10, 50);
             }
             let (bx, by) = (x + rng.random(60) - 30, y + rng.random(60) - 30);
-            let kind = crate::aaa::flak_battery(bx, by);
-            for _ in 0..2 + rng.random(2) {
+            let kind = fielder.flak_battery(bx, by);
+            for _ in 0..fielder.battery_guns(kind, 2 + rng.random(2)) {
                 add(&mut rng, kind, bx, by, 3, 8);
+            }
+            if let Some(radar) = fielder.battery_director(kind) {
+                add(&mut rng, radar, bx, by, 11, 16);
             }
             add(&mut rng, GroundKind::Manpads, x, y, 15, 60);
             c.aaa_blue.resize(self.units.len(), false);
@@ -1062,8 +1168,7 @@ impl Sim {
             })
             .collect();
         // A friendly airfield keeps one Gepard whatever it lost (the players' to man).
-        if blue && let Some(i) = mine.iter().position(|&k| self.units[k].kind == GroundKind::Gepard)
-        {
+        if blue && let Some(i) = mine.iter().position(|&k| self.units[k].kind.blue_gun()) {
             mine.remove(i);
         }
         for k in mine.into_iter().rev().take(n) {
@@ -1121,11 +1226,35 @@ impl Sim {
             let u = &mut self.units[k];
             u.destroyed = false;
             u.tracking = false;
-            if u.kind == GroundKind::Gepard {
-                u.rounds = crate::station::GEPARD_ROUNDS;
+            if u.kind.blue_gun() || u.kind.sam_vehicle() {
+                u.rounds = crate::station::gun_rounds(u.kind);
             }
             u.cooldown = 0;
             u.burst = 0;
+        }
+    }
+
+    /// Campaign: the friendly missile battery whose radar stands at (x, y) is back in action:
+    /// its destroyed radar and launchers stand again, the launchers full.
+    pub fn restore_battery(&mut self, x: i32, y: i32) {
+        let Some(c) = self.campaign.as_ref() else { return };
+        for k in 0..self.units.len() {
+            let u = &mut self.units[k];
+            if !c.aaa_blue.get(k).copied().unwrap_or(false)
+                || u.kind.battery().is_none()
+                || !u.destroyed
+                || u.gone
+                || approx(u.x - x, u.y - y) >= 0x30
+            {
+                continue;
+            }
+            u.destroyed = false;
+            u.tracking = false;
+            u.cooldown = 0;
+            u.burst = 0;
+            if let Some(b) = u.kind.battery_launcher() {
+                u.rounds = b.rounds();
+            }
         }
     }
 
@@ -1142,6 +1271,10 @@ impl Sim {
 
     /// Campaign: a friendly missile battery at (x, y): its radar and three launchers around it.
     pub fn place_sam_battery(&mut self, b: SamBattery, x: i32, y: i32) {
+        // The era's battery (a Hawk for a Patriot before its time).
+        let Some(b) = self.fielder(true).kind(b.radar()).and_then(|k| k.battery_radar()) else {
+            return;
+        };
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() + 4 <= MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
@@ -1149,8 +1282,8 @@ impl Sim {
             let facing = rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             let unit = |kind: GroundKind, x: i32, y: i32| GroundUnit {
                 kind,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 aim_el: b.elevation(),
                 rounds: if kind == b.launcher() { b.rounds() } else { 0 },
@@ -1175,17 +1308,53 @@ impl Sim {
 
     /// Campaign: a friendly Gepard at (x, y) (a new site the players supplied).
     pub fn place_gepard(&mut self, x: i32, y: i32) {
+        // The era's gun (an M163 before the Gepard's time).
+        let Some(kind) = self.fielder(true).kind(GroundKind::Gepard) else {
+            return;
+        };
         let Some(mut c) = self.campaign.take() else { return };
         if self.units.len() < MAX_UNITS {
             c.aaa_blue.resize(self.units.len(), false);
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             self.units.push(GroundUnit {
-                kind: GroundKind::Gepard,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                kind,
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 aim_el: 0.3,
-                rounds: crate::station::GEPARD_ROUNDS,
+                rounds: crate::station::gun_rounds(kind),
+                ..Default::default()
+            });
+            c.aaa_blue.resize(self.units.len(), true);
+            c.aaa_target.resize(self.units.len(), None);
+        }
+        self.campaign = Some(c);
+        if self.aaa_rng.is_none() {
+            self.aaa_rng = Some(Rng::new(self.rng.hold ^ 0x5EAD_AAA0));
+        }
+    }
+
+    /// Campaign: a friendly Chaparral at (x, y) (a new site the players supplied); the era's
+    /// gun in its place where it does not serve.
+    pub fn place_chaparral(&mut self, x: i32, y: i32) {
+        let Some(kind) = self.fielder(true).kind(GroundKind::Chaparral) else {
+            return;
+        };
+        let Some(mut c) = self.campaign.take() else { return };
+        if self.units.len() < MAX_UNITS {
+            c.aaa_blue.resize(self.units.len(), false);
+            let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
+            let [e, n] =
+                crate::ground::metres_of(self.span.clamp_x(x, 0x40), self.span.clamp_y(y, 0x40));
+            self.units.push(GroundUnit {
+                kind,
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
+                aim_az: facing,
+                aim_el: if kind.sam_vehicle() { 0.0 } else { 0.3 },
+                rounds: crate::station::gun_rounds(kind),
+                // The Chaparral's hull points the way its rails rest.
+                fine: kind.sam_vehicle().then_some(Fine { e: e, n: n, heading: facing }),
                 ..Default::default()
             });
             c.aaa_blue.resize(self.units.len(), true);
@@ -1206,8 +1375,8 @@ impl Sim {
             let facing = c.rng.random(0x4000) as f32 * 4.0 / 65536.0 * std::f32::consts::TAU;
             self.units.push(GroundUnit {
                 kind: GroundKind::DroneCenter,
-                x: x.clamp(0x40, 0x7FC0),
-                y: y.clamp(0x40, 0x7FC0),
+                x: self.span.clamp_x(x, 0x40),
+                y: self.span.clamp_y(y, 0x40),
                 aim_az: facing,
                 ..Default::default()
             });
@@ -1238,8 +1407,8 @@ impl Sim {
         c.aaa_blue.resize(self.units.len(), false);
         self.units.push(GroundUnit {
             kind,
-            x: x.clamp(0x40, 0x7FC0),
-            y: y.clamp(0x40, 0x7FC0),
+            x: self.span.clamp_x(x, 0x40),
+            y: self.span.clamp_y(y, 0x40),
             aim_az: heading,
             ..Default::default()
         });
@@ -1263,8 +1432,8 @@ impl Sim {
     /// was overrun): it stands there in ruins until it is rebuilt.
     pub fn move_structure(&mut self, k: usize, x: i32, y: i32) {
         if let Some(u) = self.units.get_mut(k).filter(|u| u.kind.structure()) {
-            u.x = x.clamp(0x40, 0x7FC0);
-            u.y = y.clamp(0x40, 0x7FC0);
+            u.x = self.span.clamp_x(x, 0x40);
+            u.y = self.span.clamp_y(y, 0x40);
             u.destroyed = true;
         }
         self.level_structures();
@@ -1340,6 +1509,38 @@ impl Sim {
         self.campaign.as_ref().is_some_and(|c| c.aaa_blue.get(k).copied().unwrap_or(false))
     }
 
+    /// Campaign: the AI's aircraft up now (flying, or rolling to take off), for a save that
+    /// keeps them in the air ([`Self::restore_flight`]); not the missiles, nor the pilots'
+    /// wingmen.
+    pub fn airborne_flights(&self) -> Vec<AirborneFlight> {
+        let Some(c) = self.campaign.as_ref() else { return Vec::new() };
+        self.flights
+            .iter()
+            .zip(&c.flights)
+            .filter_map(|(u, f)| {
+                let f = (*f)?;
+                let live = u.flags & fflags::EXISTS != 0 && u.flags & fflags::DESTROYED == 0;
+                (live && f.role != Role::Missile && f.wing.is_none())
+                    .then_some(AirborneFlight { unit: *u, flight: f })
+            })
+            .collect()
+    }
+
+    /// Campaign: an aircraft of a save back where it was, doing what it did (`airborne_flights`)
+    /// in a free flight unit, which it returns. What it went for (another flight unit, a ground
+    /// unit for CAS) it picks again.
+    pub fn restore_flight(&mut self, a: &AirborneFlight) -> usize {
+        let i = self.campaign_slot();
+        let mut f = a.flight;
+        f.target = None;
+        if f.strike_unit {
+            f.strike = Some(0);
+        }
+        self.flights[i] = a.unit;
+        self.campaign.as_mut().expect("campaign").flights[i] = Some(f);
+        i
+    }
+
     /// A free flight unit for a campaign aircraft (reusing finished ones).
     pub(crate) fn campaign_slot(&mut self) -> usize {
         let c = self.campaign.as_ref().expect("campaign");
@@ -1377,7 +1578,7 @@ impl Sim {
         let o = self.objects[from];
         let t = self.objects[target];
         let mut u = FlightUnit {
-            spec: if blue { BLACKHAWK } else { HIND },
+            spec: self.era_type(blue, Job::Helicopter, if blue { BLACKHAWK } else { HIND }),
             wp: target as i32,
             x: o.x + 6 + 4 * n as i32,
             y: o.y + 3 * n as i32,
@@ -1450,6 +1651,9 @@ impl Sim {
 
     /// A side's strike aircraft type for a flight from base `from` to `to` (map units).
     fn strike_type(&mut self, from: usize, to: (i32, i32), blue: bool) -> i32 {
+        if let Some(types) = self.era_types(blue, Job::Strike).filter(|v| !v.is_empty()) {
+            return self.pick_reaching(&types, from, to);
+        }
         if blue {
             self.pick_reaching(&[22, 24], from, to)
         } else if self.aircraft_types.len() > 32 && self.theater >= 9 {
@@ -1485,7 +1689,8 @@ impl Sim {
     /// Campaign: an AWACS of a side takes off from base `from` to orbit (x, y).
     pub fn spawn_awacs(&mut self, from: usize, x: i32, y: i32, tag: u32, blue: bool) -> usize {
         let i = self.campaign_slot();
-        self.flights[i] = FlightUnit { spec: if blue { 18 } else { 5 }, ..Default::default() };
+        let spec = self.era_type(blue, Job::Awacs, if blue { 18 } else { 5 });
+        self.flights[i] = FlightUnit { spec, ..Default::default() };
         self.spawn(i, from);
         let base = self.objects.get(from).map_or((x, y), |o| (o.x, o.y));
         let c = self.campaign.as_mut().expect("campaign");
@@ -1556,7 +1761,7 @@ impl Sim {
         let loadout = if kamikaze || self.ac_type(spec).kind != AircraftKind::Plane {
             AiLoadout::default()
         } else {
-            AiLoadout::self_defence(spec, blue)
+            self.era_loadout(blue, AiLoadout::self_defence(spec, blue))
         };
         if kamikaze {
             // Launched at cruise height and speed, straight at the target (`fly_drone`).
@@ -1617,21 +1822,28 @@ impl Sim {
         task: FighterTask,
     ) -> usize {
         let i = self.campaign_slot();
-        let types: &[i32] = if blue {
+        let classic: &[i32] = if blue {
             &[21, 22]
         } else if self.aircraft_types.len() > 32 && self.theater >= 9 {
-            &[32, 31, 2]
+            use crate::ai_missions::{SU30, SU35};
+            &[SU35, 31, 2, SU30]
         } else {
             &[0, 2, 4, 25]
         };
-        let spec = self.pick_reaching(types, from, (x, y));
-        // Its missile: radar-guided air-to-air of its era.
+        let types = self.era_types(blue, Job::Fighter).filter(|v| !v.is_empty());
+        let spec = self.pick_reaching(types.as_deref().unwrap_or(classic), from, (x, y));
+        // Its missile: radar-guided air-to-air of its era (the Su-35's and Su-30SM's the R-77).
         let missile = match spec {
             0 | 25 => 19,
             21 | 22 => 31,
+            crate::ai_missions::SU35 | crate::ai_missions::SU30
+                if (crate::ai_loadout::AA12 as usize) < self.missile_types.len() =>
+            {
+                crate::ai_loadout::AA12
+            }
             _ => 21,
         };
-        let loadout = AiLoadout::for_task(spec, missile, task);
+        let loadout = self.era_loadout(blue, AiLoadout::for_task(spec, missile, task));
         self.flights[i] =
             FlightUnit { spec, missile: loadout.stores[0].missile, ..Default::default() };
         self.spawn(i, from);
@@ -1785,6 +1997,7 @@ impl Sim {
         let fs = self.fs.max(1);
         if self.frame % fs == 0 {
             self.campaign_acquire();
+            self.air_look();
         }
         self.update_wingmen();
         self.update_strike_missiles();
@@ -1792,6 +2005,7 @@ impl Sim {
         self.update_uavs();
         self.update_ground();
         self.campaign_guns();
+        self.campaign_sam_vehicles();
         self.campaign_fighter_guns();
         self.campaign_missiles();
         self.campaign_shells();
@@ -1933,7 +2147,7 @@ impl Sim {
             m.ground = Some(target);
             m.ground_aaa = aaa;
             if let Some(c) = self.campaign.as_mut() {
-                c.missiles.push(m);
+                c.launch(m);
             }
         }
     }
@@ -1952,13 +2166,13 @@ impl Sim {
                     || self.cruise_missile(i)
                 {
                     Some(HELO_SAM_REACH)
-                } else if self.flights[i].spec == crate::ai_missions::TORNADO
-                    || self.campaign_flight(i).is_some_and(|f| {
-                        // A cargo aircraft flies its approach low, as the strike aircraft.
-                        matches!(f.role, Role::Strike | Role::Recon | Role::Transport)
-                            && !f.kamikaze
-                    })
-                {
+                } else if matches!(
+                    self.flights[i].spec,
+                    crate::ai_missions::TORNADO | crate::ai_missions::F111
+                ) || self.campaign_flight(i).is_some_and(|f| {
+                    // A cargo aircraft flies its approach low, as the strike aircraft.
+                    matches!(f.role, Role::Strike | Role::Recon | Role::Transport) && !f.kamikaze
+                }) {
                     Some(STRIKE_SAM_REACH)
                 } else {
                     None
@@ -2002,10 +2216,19 @@ impl Sim {
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
         // The nearest aircraft of a side in reach (`low` for a SAM radar's low flyers).
-        let near = |x: i32, y: i32, blue: bool, reach: i32, sam: bool, min_alt: f64, tbm: bool| {
+        // `tbm`: it engages ballistic missiles too; `cm`: cruise missiles.
+        #[allow(clippy::too_many_arguments)]
+        let near = |x: i32,
+                    y: i32,
+                    blue: bool,
+                    reach: i32,
+                    sam: bool,
+                    min_alt: f64,
+                    tbm: bool,
+                    cm: bool| {
             (0..sides.len())
                 .filter(|&j| sides[j] == Some(blue) && pos[j][2] > min_alt)
-                .filter(|&j| tbm || !ballistic[j])
+                .filter(|&j| (tbm || !ballistic[j]) && (cm || !cruise[j]))
                 .map(|j| (j, approx(xy[j].0 - x, xy[j].1 - y)))
                 .filter(|&(j, d)| {
                     let reach = if sam { reach * stealth[j] / 100 } else { reach };
@@ -2037,7 +2260,9 @@ impl Sim {
             let reach = lock * if c.intel[i] { INTEL_DETECTION } else { 10 } / 10;
             let reach = if jammed[i] { reach * crate::jamming::JAM_SCORE_PCT / 100 } else { reach };
             let tbm = crate::munitions::long_range_sam(spec);
-            let Some((j, d)) = near(o.x, o.y, true, reach, true, 15.0, tbm) else {
+            // A cruise missile only the systems made for one engage.
+            let cm = crate::munitions::cruise_capable(spec);
+            let Some((j, d)) = near(o.x, o.y, true, reach, true, 15.0, tbm, cm) else {
                 continue;
             };
             if d > horizon(pos[j][2]) || rng.random(100) > 40 + 15 * self.diff {
@@ -2092,7 +2317,7 @@ impl Sim {
             }
             if let Some(b) = u.kind.battery_radar() {
                 let tbm = b == crate::aaa::SamBattery::Patriot;
-                let track = near(u.x, u.y, !blue, b.reach(), true, PATRIOT_FLOOR, tbm)
+                let track = near(u.x, u.y, !blue, b.reach(), true, PATRIOT_FLOOR, tbm, true)
                     .filter(|&(j, d)| d <= horizon(pos[j][2]));
                 c.aaa_target[k] = track.map(|t| t.0);
                 let a = &mut self.units[k];
@@ -2100,6 +2325,20 @@ impl Sim {
                 if let Some((j, _)) = track {
                     let d = sub(pos[j], u.metres_on(&hills));
                     a.aim_az = d[0].atan2(d[1]) as f32;
+                }
+                continue;
+            }
+            // A KS-19 battery's Fire Can tracks the nearest it finds (a stealthy one closer).
+            if u.kind == GroundKind::FireCan {
+                let track =
+                    near(u.x, u.y, !blue, FIRE_CAN_REACH, true, FIRE_CAN_FLOOR, false, true)
+                        .filter(|&(j, d)| d <= horizon(pos[j][2]));
+                c.aaa_target[k] = track.map(|t| t.0);
+                if let Some((j, _)) = track {
+                    let d = sub(pos[j], u.metres_on(&hills));
+                    let a = &mut self.units[k];
+                    a.aim_az = d[0].atan2(d[1]) as f32;
+                    a.aim_el = d[2].atan2(d[0].hypot(d[1])) as f32;
                 }
                 continue;
             }
@@ -2138,6 +2377,16 @@ impl Sim {
                 }
                 best = Some((j, d));
             }
+            // A KS-19 fires at its battery's Fire Can's track when it reaches it.
+            if u.kind == GroundKind::Ks19 {
+                let same = |r: usize| c.aaa_blue[r] == blue;
+                let radar = crate::aaa::fire_can_of(&self.units, k, same);
+                if let Some(j) = radar.and_then(|r| c.aaa_target[r]).filter(|&j| {
+                    sides[j] == Some(!blue) && approx(xy[j].0 - u.x, xy[j].1 - u.y) < reach
+                }) {
+                    best = Some((j, 0));
+                }
+            }
             let Some((j, _)) = best else {
                 continue;
             };
@@ -2151,13 +2400,8 @@ impl Sim {
                 let from = add(u.metres_on(&hills), [0.0, 0.0, 1.5]);
                 let d = sub(pos[j], from);
                 let dir = mul(d, 1.0 / len(d).max(1.0));
-                launches.push(self.ai_missile(
-                    if blue { STINGER } else { SA14 },
-                    from,
-                    dir,
-                    j,
-                    blue,
-                ));
+                let missile = self.manpads_missile(blue);
+                launches.push(self.ai_missile(missile, from, dir, j, blue));
             }
         }
         // Missile battery launchers fire on their battery radar's track.
@@ -2204,6 +2448,101 @@ impl Sim {
             let mut m = self.ai_missile(b.missile(), from, dir, j, blue);
             m.radar = Some(radar as u16);
             launches.push(m);
+        }
+        // The carrier groups' Arleigh Burkes defend them with their Standard missiles: against
+        // the sea-skimming missiles on their way at the ships first, then the enemy's aircraft
+        // and cruise missiles in reach (the SM-6 its ballistic missiles too). One ship fires
+        // at a time, one missile at each target.
+        let ships = if ground_fire { self.burkes() } else { Vec::new() };
+        if !ships.is_empty() {
+            use crate::naval::{SHIP_SAM_INTERVAL, SHIP_SAM_RESTOCK, SHIP_SAM_ROUNDS, ShipSam};
+            let spec = self.fleet_sam();
+            let (reach, tbm) =
+                if spec == crate::naval::SM6 { (SM6_REACH, true) } else { (SM2_REACH, false) };
+            let key = |e: &crate::naval::Escort| (e.col, e.row, e.index);
+            let mut sams = std::mem::take(&mut self.naval.sams);
+            sams.retain(|s| ships.iter().any(|e| key(e) == s.ship));
+            for e in &ships {
+                if !sams.iter().any(|s| s.ship == key(e)) {
+                    sams.push(ShipSam {
+                        ship: key(e),
+                        rounds: SHIP_SAM_ROUNDS,
+                        cooldown: 0,
+                        restock: 0,
+                    });
+                }
+            }
+            let skimmers: Vec<(u8, [f64; 3])> = self
+                .threats()
+                .into_iter()
+                .filter_map(|t| match t {
+                    crate::naval::Threat::Missile(k) => Some((k, self.threat_at(t)?.0)),
+                    _ => None,
+                })
+                .collect();
+            let mut fired = false;
+            for (n, e) in ships.iter().enumerate() {
+                let Some(s) = sams.iter_mut().find(|s| s.ship == key(e)) else { continue };
+                s.cooldown = (s.cooldown - 1).max(0);
+                s.restock += 1;
+                if s.restock >= SHIP_SAM_RESTOCK {
+                    s.restock = 0;
+                    s.rounds = (s.rounds + 1).min(SHIP_SAM_ROUNDS);
+                }
+                if fired || s.cooldown > 0 || s.rounds <= 0 {
+                    continue;
+                }
+                let from = self.vls_point(e, n);
+                let fleet = |m: &&AiMissile| crate::naval::fleet_missile(m.spec) && m.blue;
+                // A sea-skimmer no ship's missile is on its way to yet.
+                let skimmer = skimmers
+                    .iter()
+                    .filter(|&&(k, at)| {
+                        len(sub(at, from)) < SHIP_SAM_SEA_REACH
+                            && !c
+                                .missiles
+                                .iter()
+                                .chain(&launches)
+                                .filter(fleet)
+                                .any(|m| m.sea == Some(k))
+                    })
+                    .min_by(|a, b| len(sub(a.1, from)).total_cmp(&len(sub(b.1, from))))
+                    .copied();
+                let flight = near(e.x, e.y, false, reach, true, SHIP_SAM_FLOOR, tbm, true)
+                    .filter(|&(j, d)| d <= horizon(pos[j][2]))
+                    .map(|t| t.0)
+                    .filter(|&j| {
+                        !c.missiles
+                            .iter()
+                            .chain(&launches)
+                            .filter(fleet)
+                            .any(|m| m.sea.is_none() && m.target == j)
+                    });
+                let at = match (skimmer, flight) {
+                    (Some((_, at)), _) => at,
+                    (None, Some(j)) => pos[j],
+                    (None, None) => continue,
+                };
+                if rng.random(100) >= 50 {
+                    continue;
+                }
+                // Up out of its cell, leaning the target's way.
+                let d = sub(at, from);
+                let flat = d[0].hypot(d[1]).max(1.0);
+                let dir = [0.2 * d[0] / flat, 0.2 * d[1] / flat, 0.96];
+                let mut m = self.ai_missile(spec, from, dir, flight.unwrap_or(0), true);
+                if let Some((k, _)) = skimmer {
+                    // At a missile: it flies the simple pursuit (`campaign_missiles`).
+                    m.sea = Some(k);
+                    m.flight = None;
+                    m.vel = mul(dir, m.speed * 0.5);
+                }
+                launches.push(m);
+                s.rounds -= 1;
+                s.cooldown = SHIP_SAM_INTERVAL;
+                fired = true;
+            }
+            self.naval.sams = sams;
         }
         // Campaign fighters go for the other side's aircraft and fire when in reach. A CAP
         // stays over its airfield and lands when there is nothing left to engage. Strike and
@@ -2339,7 +2678,9 @@ impl Sim {
             }
             c.flights[i] = Some(f);
         }
-        c.missiles.extend(launches);
+        for m in launches {
+            c.launch(m);
+        }
         c.rng = rng;
         self.campaign = Some(c);
     }
@@ -2352,7 +2693,11 @@ impl Sim {
         target: usize,
         blue: bool,
     ) -> AiMissile {
-        let flight = SamBattery::of_missile(spec).map(|_| {
+        // The batteries', the Chaparral's and the ships' missiles fly the realistic flight.
+        let realistic = SamBattery::of_missile(spec).is_some()
+            || spec == crate::aaa::MIM72
+            || crate::naval::fleet_missile(spec);
+        let flight = realistic.then(|| {
             let wu =
                 [from[0] / M_PER_WU, 0x10_0000 as f64 - from[1] / M_PER_WU, from[2] / M_PER_WU];
             crate::guidance::launch_ai(spec, wu, [dir[0], -dir[1], dir[2]], self.fs)
@@ -2381,7 +2726,96 @@ impl Sim {
             spoof_checked: false,
             flight,
             decoyed: false,
+            id: 0,
+            sea: None,
         }
+    }
+
+    /// The Chaparrals turn and elevate their launch stations: onto the target they have
+    /// (`campaign_acquire` picks it once a second), and back to their travel position without
+    /// one. A missile leaves its rail only once the rails point at the target and have for a
+    /// moment (the seeker's lock), and the next some seconds after it.
+    fn campaign_sam_vehicles(&mut self) {
+        use crate::aaa::{CHAPARRAL_MISSILES, CHAPARRAL_TRUNNION, CHAPARRAL_TURRET, MIM72};
+        // The host's: a mirror gets the stations' aim with the world.
+        if self.mirror || !self.units.iter().any(|u| u.kind.sam_vehicle()) {
+            return;
+        }
+        let hills = self.hills();
+        let fs = self.fs.max(1);
+        let dt = 1.0 / fs as f32;
+        let Some(mut c) = self.campaign.take() else { return };
+        for k in 0..self.units.len() {
+            let u = self.units[k];
+            if !u.kind.sam_vehicle() || u.destroyed || u.gone {
+                continue;
+            }
+            let heading = self.unit_heading(k);
+            // The rails' trunnions: on the launch station's ring, which stands on the hull.
+            let ring = turned(CHAPARRAL_TURRET, heading as f64);
+            let hinge = turned(CHAPARRAL_TRUNNION, u.aim_az as f64);
+            let pivot = add(add(u.metres_on(&hills), ring), hinge);
+            let target = c.aaa_target.get(k).copied().flatten().filter(|&j| {
+                !u.offline()
+                    && self.flights.get(j).is_some_and(|t| {
+                        t.flags & fflags::DESTROYED == 0 && t.flags & fflags::AIRBORNE != 0
+                    })
+            });
+            // Where the rails should point: a little ahead of the target, or along the hull.
+            let (az, el) = match target {
+                Some(j) => {
+                    let t = self.flights[j];
+                    let vel = mul(direction(t.heading, t.pitch), t.speed as f64 * 0.514);
+                    let (az, el, _) = lead(pivot, flight_metres(&t), vel, CHAPARRAL_LEAD_SPEED);
+                    (az as f32, (el as f32).clamp(CHAPARRAL_EL.0, CHAPARRAL_EL.1))
+                }
+                None => (heading, 0.0),
+            };
+            let off = (az - u.aim_az + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            let (turn, lift) = (CHAPARRAL_TRAVERSE * dt, CHAPARRAL_ELEVATE * dt);
+            let a = &mut self.units[k];
+            a.aim_az = (a.aim_az + off.clamp(-turn, turn)).rem_euclid(std::f32::consts::TAU);
+            a.aim_el += (el - a.aim_el).clamp(-lift, lift);
+            a.cooldown = (a.cooldown - 1).max(0);
+            let aligned = target.is_some()
+                && off.abs() <= turn.max(CHAPARRAL_ALIGNED)
+                && (el - a.aim_el).abs() <= CHAPARRAL_ALIGNED;
+            // The seeker needs a moment on the target once the rails are on it.
+            if aligned && !a.tracking {
+                a.cooldown = a.cooldown.max((CHAPARRAL_LOCK * fs as f64) as i32);
+            }
+            a.tracking = aligned;
+            let Some(j) = target.filter(|_| aligned && a.cooldown == 0 && a.rounds > 0) else {
+                continue;
+            };
+            // The next missile in the rails' firing order leaves from where it hangs.
+            let fired = (crate::station::CHAPARRAL_ROUNDS - a.rounds).clamp(0, 3) as usize;
+            a.rounds -= 1;
+            a.cooldown = (CHAPARRAL_INTERVAL * fs as f64) as i32;
+            let (az, el) = (a.aim_az as f64, a.aim_el as f64);
+            let [x, y, z] = CHAPARRAL_MISSILES[fired];
+            let raised = [x, y * el.cos() - z * el.sin(), y * el.sin() + z * el.cos()];
+            let from = add(pivot, turned(raised, az));
+            let dir = [az.sin() * el.cos(), az.cos() * el.cos(), el.sin()];
+            let mut m = self.ai_missile(MIM72, from, dir, j, c.aaa_blue.get(k) == Some(&true));
+            m.radar = Some(k as u16);
+            c.launch(m);
+        }
+        self.campaign = Some(c);
+    }
+
+    /// The way ground unit `k`'s hull points (rad, clockwise from north): a vehicle's own
+    /// heading, else the way it stands (`crate::aaa::unit_heading`).
+    pub fn unit_heading(&self, k: usize) -> f32 {
+        self.units.get(k).and_then(|u| u.fine).map_or(crate::aaa::unit_heading(k), |f| f.heading)
+    }
+
+    /// A Chaparral's launch station is off its travel position (turned or raised).
+    pub(crate) fn sam_vehicle_busy(&self, k: usize) -> bool {
+        let Some(u) = self.units.get(k).filter(|u| u.kind.sam_vehicle()) else { return false };
+        let off = (u.aim_az - self.unit_heading(k)).rem_euclid(std::f32::consts::TAU);
+        u.cooldown > 0 || off.min(std::f32::consts::TAU - off) > 1e-3 || u.aim_el.abs() > 1e-3
     }
 
     /// Guns that have a target fire bursts of tracers at it.
@@ -2394,12 +2828,16 @@ impl Sim {
         for k in 0..self.units.len() {
             let Some(j) = c.aaa_target[k] else { continue };
             let u = &mut self.units[k];
-            if u.destroyed || u.kind == GroundKind::Manpads || u.kind.unarmed() {
+            if u.destroyed
+                || u.kind == GroundKind::Manpads
+                || u.kind.unarmed()
+                || u.kind.sam_vehicle()
+            {
                 continue;
             }
             // A Gepard fires what it has (its refill comes from the stockpile), an enemy gun
             // what its magazine holds.
-            let gepard = u.kind == GroundKind::Gepard;
+            let gepard = u.kind.blue_gun();
             // A technical's machine gun has the convoy's ammunition boxes (no magazine).
             let technical = u.kind == GroundKind::Technical;
             let dry = c.magazines
@@ -2415,7 +2853,11 @@ impl Sim {
             let vel = mul(direction(t.heading, t.pitch), t.speed as f64 * 0.514);
             let from = u.metres_on(&hills);
             let (v0, reach, _) = gun_envelope(u.kind);
-            let (az, el, time) = lead(from, to, vel, v0);
+            let (az, el, time) = if u.kind == GroundKind::Ks19 {
+                crate::aaa::director_lead(from, to, vel, v0)
+            } else {
+                lead(from, to, vel, v0)
+            };
             u.aim_az = az as f32;
             u.aim_el = el as f32;
             u.cooldown = (u.cooldown - 1).max(0);
@@ -2426,17 +2868,33 @@ impl Sim {
                 continue;
             }
             u.burst -= 1;
+            let heavy = u.kind == GroundKind::Ks19;
+            // A KS-19 laid on its Fire Can's track; by eye without it.
+            let ks19 = heavy.then(|| {
+                let same = |r: usize| c.aaa_blue.get(r) == c.aaa_blue.get(k);
+                let radar = crate::aaa::fire_can_of(&self.units, k, same);
+                let laid = radar.is_some_and(|r| c.aaa_target.get(r) == Some(&Some(j)));
+                if laid { crate::aaa::KS19_LAID } else { crate::aaa::KS19_BY_EYE }
+            });
+            let u = &mut self.units[k];
             if u.burst == 0 {
-                u.cooldown = fs * 2 + rng.random(fs * 3);
+                // The KS-19's 100 mm is loaded by hand: longer between its shots.
+                u.cooldown = fs * 2 + rng.random(fs * 3) + if heavy { fs * 3 } else { 0 };
             }
             let flak = u.kind.flak();
             if (flak && u.burst % fs != 0) || (!flak && u.burst & 1 != 0) {
                 continue;
             }
-            let sigma = 0.008 * skill * if technical { TECHNICAL_SPREAD } else { 1.0 };
+            let sigma = ks19.map_or(0.008, |e| e.0)
+                * skill
+                * if technical { TECHNICAL_SPREAD } else { 1.0 };
             let (a, e) = (az + jitter(&mut rng) * sigma, el + jitter(&mut rng) * sigma);
             let dir = [a.sin() * e.cos(), a.cos() * e.cos(), e.sin()];
-            let ttl = if flak { time } else { reach * 1.3 / v0 };
+            let ttl = match ks19 {
+                Some((_, fuse_err)) => time * (1.0 + jitter(&mut rng) * fuse_err),
+                None if flak => time,
+                None => reach * 1.3 / v0,
+            };
             if gepard {
                 u.rounds = (u.rounds - 2).max(0);
             } else if technical {
@@ -2454,6 +2912,7 @@ impl Sim {
                     ttl: ((ttl * fs as f64) as i32).max(1),
                     flak,
                     pilot: 0,
+                    heavy,
                 };
                 if self.record_shells {
                     self.new_ai_shells.push(shell);
@@ -2518,6 +2977,7 @@ impl Sim {
                         ttl: ((ttl * fs as f64) as i32).max(1),
                         flak: false,
                         pilot: 0,
+                        heavy: false,
                     };
                     if self.record_shells {
                         self.new_ai_shells.push(shell);
@@ -2535,16 +2995,20 @@ impl Sim {
     fn campaign_missiles(&mut self) {
         let dt = 1.0 / self.fs.max(1) as f64;
         let hills = self.hills();
+        let terrain = self.terrain();
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
-        // Aircraft hit and the SAM radar credited, where they were hit.
-        let mut kills: Vec<(usize, Option<u16>, i32, i32, i32)> = Vec::new();
+        // Aircraft hit, the SAM radar credited and the console that fired, where they were hit.
+        let mut kills: Vec<(usize, Option<u16>, Option<u16>, i32, i32, i32)> = Vec::new();
         let mut pops: Vec<(i32, i32, i32)> = Vec::new();
         let mut ground_hits = Vec::new();
+        // Sea-skimmers (enemy missile slots) a ship's missile brought down, and where.
+        let mut sea_kills: Vec<(usize, [f64; 3])> = Vec::new();
         let silent: Vec<usize> =
             c.defence.stations.iter().filter(|s| s.radar_off).map(|s| s.unit as usize).collect();
         c.missiles.retain_mut(|m| {
             m.ttl -= 1;
+            let start = m.pos;
             // A strike aircraft's weapon flies at its object (an anti-radiation missile at its
             // radar) and hits it there.
             if let Some(g) = m.ground {
@@ -2553,7 +3017,8 @@ impl Sim {
                     add(u.metres_on(&hills), [0.0, 0.0, 3.0])
                 } else {
                     let o = self.objects.get(g).copied().unwrap_or_default();
-                    [o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP, 5.0]
+                    let (e, n) = (o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP);
+                    [e, n, hills.ground_m(e, n) as f64 + 5.0]
                 };
                 let to = sub(at, m.pos);
                 if m.ground_aaa && !m.arm_checked && silent.contains(&g) {
@@ -2581,10 +3046,40 @@ impl Sim {
                 }
                 m.vel = mul(dir, speed);
                 m.pos = add(m.pos, step);
-                if m.arm_lost && m.pos[2] <= at[2] - 3.0 {
+                // Short of its target it keeps over the hills and mountains on the way.
+                if !m.arm_lost && (at[0] - m.pos[0]).hypot(at[1] - m.pos[1]) > STRIKE_DIVE_M {
+                    m.pos[2] = m.pos[2].max(terrain.ground_m(m.pos[0], m.pos[1]) + STRIKE_CLEAR_M);
+                }
+                if (m.arm_lost && m.pos[2] <= at[2] - 3.0) || terrain.struck(start, m.pos) {
                     pops.push(metres_map(m.pos));
                     return false;
                 }
+                return m.ttl > 0 && m.pos[2] > 0.0;
+            }
+            // A ship's missile at a sea-skimmer: it turns onto it and goes off beside it; with
+            // its target gone it is destroyed.
+            if let Some(slot) = m.sea {
+                let Some((at, _)) = self.threat_at(crate::naval::Threat::Missile(slot)) else {
+                    pops.push(metres_map(m.pos));
+                    return false;
+                };
+                let to = sub(at, m.pos);
+                let v = len(m.vel).max(1.0);
+                let speed = (v + m.speed * dt * 1.5).min(m.speed);
+                let k = (m.turn * dt * 8.0).min(1.0);
+                let dir = add(mul(m.vel, (1.0 - k) / v), mul(to, k / len(to).max(1e-6)));
+                let dir = mul(dir, 1.0 / len(dir).max(1e-9));
+                let step = mul(dir, speed * dt);
+                if crate::aaa::closest(sub(m.pos, at), step) < FUSE {
+                    if rng.random(1000) < MISSILE_PK {
+                        sea_kills.push((slot as usize, at));
+                    } else {
+                        pops.push(metres_map(at));
+                    }
+                    return false;
+                }
+                m.vel = mul(dir, speed);
+                m.pos = add(m.pos, step);
                 return m.ttl > 0 && m.pos[2] > 0.0;
             }
             let t = self.flights.get(m.target).copied().unwrap_or_default();
@@ -2617,11 +3112,15 @@ impl Sim {
                         let (x, y, alt) = metres_map(m.pos);
                         pops.push((x, y, alt));
                         if alive && rng.random(1000) < MISSILE_PK {
-                            kills.push((m.target, m.radar, x, y, alt));
+                            kills.push((m.target, m.radar, m.station, x, y, alt));
                         }
                         false
                     }
                     crate::guidance::Step::Ground => false,
+                    crate::guidance::Step::Flying if terrain.struck(start, m.pos) => {
+                        pops.push(metres_map(m.pos));
+                        false
+                    }
                     // Spent (too slow to catch anything): it falls and is gone.
                     crate::guidance::Step::Flying => pm.ttl > 0 && !f.stalled,
                 };
@@ -2644,24 +3143,34 @@ impl Sim {
                     let (x, y, alt) = metres_map(m.pos);
                     pops.push((x, y, alt));
                     if rng.random(1000) < MISSILE_PK {
-                        kills.push((m.target, m.radar, x, y, alt));
+                        kills.push((m.target, m.radar, m.station, x, y, alt));
                     }
                     return false;
                 }
             }
             m.vel = mul(dir, speed);
             m.pos = add(m.pos, step);
+            if terrain.struck(start, m.pos) {
+                pops.push(metres_map(m.pos));
+                return false;
+            }
             m.ttl > 0 && m.pos[2] > 0.0
         });
         c.rng = rng;
         self.campaign = Some(c);
+        for (slot, at) in sea_kills {
+            self.sea_missile_down(slot, at);
+        }
         for (x, y, alt) in pops {
             self.emit(SimEvent::Explosion { x, y, alt, kind: -6 });
         }
         let hit: Vec<usize> = kills.iter().map(|k| k.0).collect();
         for j in self.small_survive(hit, crate::uav::MISSILE_HIT) {
-            let radar = kills.iter().find(|k| k.0 == j).and_then(|k| k.1);
-            self.ai_kill_by(j, radar);
+            let k = kills.iter().find(|k| k.0 == j);
+            let (radar, station) = (k.and_then(|k| k.1), k.and_then(|k| k.2));
+            // A console's missile: the player manning it shot it down.
+            let by = station.and_then(|s| self.manned_by(s as usize));
+            self.ai_kill_by(j, radar, by);
         }
         for (g, aaa) in ground_hits {
             if aaa {
@@ -2679,15 +3188,17 @@ impl Sim {
         let mut kills = Vec::new();
         let mut bursts = Vec::new();
         let mut down = Vec::new();
+        let terrain = self.terrain();
         c.shells.retain_mut(|s| {
             let t = self.flights.get(s.target).copied().unwrap_or_default();
             let tp = flight_metres(&t);
             let step = mul(s.shell.vel, dt);
             let rel = sub(s.shell.pos, tp);
+            let from = s.shell.pos;
             s.shell.pos = add(s.shell.pos, step);
             s.shell.vel[2] -= G * dt;
             s.shell.ttl -= 1;
-            if s.shell.pos[2] < 0.0 {
+            if s.shell.pos[2] < 0.0 || terrain.struck(from, s.shell.pos) {
                 down.push(([s.shell.pos[0], s.shell.pos[1]], s.shell.flak));
                 return false;
             }
@@ -2698,11 +3209,12 @@ impl Sim {
                 let kill = if s.ahead {
                     let back = sub(s.shell.pos, step);
                     let k = (-dot(rel, step) / dot(step, step).max(1e-9)).clamp(0.0, 1.0);
-                    bursts.push(metres_map(add(back, mul(step, k))));
+                    bursts.push((metres_map(add(back, mul(step, k))), false));
                     Sim::ahead_kills(&mut rng, near)
                 } else {
-                    bursts.push(metres_map(s.shell.pos));
-                    len(sub(s.shell.pos, tp)) < 30.0 && rng.random(1000) < 400
+                    bursts.push((metres_map(s.shell.pos), s.shell.heavy));
+                    let size = if s.shell.heavy { crate::aaa::HEAVY_FLAK } else { 1.0 };
+                    len(sub(s.shell.pos, tp)) < 30.0 * size && rng.random(1000) < 400
                 };
                 if alive && kill {
                     kills.push((s.target, s.gun));
@@ -2718,12 +3230,14 @@ impl Sim {
         c.rng = rng;
         self.campaign = Some(c);
         self.shells_down(down);
-        for (x, y, alt) in bursts {
-            self.emit(SimEvent::Flak { x, y, alt });
+        for ((x, y, alt), heavy) in bursts {
+            self.emit(SimEvent::Flak { x, y, alt, heavy });
         }
         for (j, gun) in kills {
             if !self.small_survive(vec![j], crate::uav::SHELL_HIT).is_empty() {
-                self.ai_kill_by(j, gun);
+                // A manned Gepard's round: its gunner's kill.
+                let by = gun.and_then(|g| self.manned_by(g as usize));
+                self.ai_kill_by(j, gun, by);
             }
         }
     }
@@ -2744,27 +3258,24 @@ impl Sim {
             .collect()
     }
 
-    /// An AI aircraft destroyed by the AI.
-    pub(crate) fn ai_kill(&mut self, j: usize) {
-        self.ai_kill_by(j, None);
-    }
-
-    /// An AI aircraft destroyed by the AI, by a missile of SAM radar `radar` (AAA unit) if
-    /// any.
-    fn ai_kill_by(&mut self, j: usize, radar: Option<u16>) {
+    /// An AI aircraft destroyed by the air defences or a drone, by a missile of SAM radar
+    /// `radar` (AAA unit) if any; `by`: the player at the console that fired (his kill),
+    /// else the AI's.
+    pub(crate) fn ai_kill_by(&mut self, j: usize, radar: Option<u16>, by: Option<u8>) {
         let Some(u) = self.flights.get(j).copied() else { return };
         if u.flags & fflags::DESTROYED != 0 {
             return;
         }
         if let Some(Some(f)) = self.campaign.as_mut().and_then(|c| c.flights.get_mut(j)) {
-            f.killed_by_ai = true;
+            f.killed_by_ai = by.is_none();
+            f.killed_by = by;
             f.killed_by_radar = radar;
         }
         self.flights[j].flags |= fflags::DESTROYED;
         let name = self.ac_type(u.spec).name.clone();
         self.msg(text!("sim-shot-down", target = name.to_string()));
         self.emit(SimEvent::Explosion { x: u.x, y: u.y, alt: u.alt, kind: 0x10 });
-        self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by: None });
+        self.emit(SimEvent::AircraftDestroyed { unit: j, spec: u.spec, by });
     }
 
     /// A SEAD aircraft's anti-radiation missile destroyed air defence unit `k`.
@@ -2862,6 +3373,11 @@ pub fn garrison_kinds(blue: bool) -> (GroundKind, GroundKind) {
     }
 }
 
+/// A KS-19 battery's Fire Can tracks an aircraft this far (map units, ~25 km) and this high
+/// above the ground clutter (m).
+const FIRE_CAN_REACH: i32 = 1600;
+const FIRE_CAN_FLOOR: f64 = 60.0;
+
 /// Muzzle velocity (m/s), slant range (m) and highest target (m) of a gun.
 fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
     match kind {
@@ -2870,6 +3386,9 @@ fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
         GroundKind::Manpads => (0.0, 5000.0, 3500.0),
         GroundKind::Gepard => (1175.0, 3500.0, 3000.0),
         GroundKind::Technical => (840.0, TECHNICAL_REACH, 500.0),
+        GroundKind::Ks19 => (1000.0, 12_500.0, 9_000.0),
+        GroundKind::M163 => (1030.0, M163_REACH, 1500.0),
+        GroundKind::Chaparral => (0.0, 6000.0, 3000.0),
         _ => (0.0, 0.0, 0.0),
     }
 }
@@ -2877,6 +3396,8 @@ fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
 /// A supply convoy's technical: its heavy machine gun fires at drones (only) this close (m,
 /// slant range), this many times less accurately than an air defence gun.
 pub const TECHNICAL_REACH: f64 = 600.0;
+/// The M163's Vulcan: its reach at an aircraft (m, slant range; some 1.2 km effective).
+pub const M163_REACH: f64 = 2000.0;
 const TECHNICAL_SPREAD: f64 = 4.0;
 
 /// How far a gun or a MANPADS team engages (map units).

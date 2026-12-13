@@ -11,10 +11,6 @@ options-footer = Spremljeno za sljedeće letove; prekidači realizma biraju se u
 
 options-section-language = Jezik
 options-section-classic-modern = Klasično / Moderno
-options-cockpit = Kokpit
-    .facts =
-        Moderno: zasloni visoke razlučivosti s tipkama na rubu
-        Klasično: raspored instrumentne ploče iz DOS-ova doba i zasloni 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderno: zeleni HUD visoke razlučivosti u stilu F-16 s načinima NAV, AA i AG
@@ -130,6 +126,9 @@ options-scenery-distance = Udaljenost krajolika
     .facts = Udaljena naselja: 7–30 km; polja: 24–30 km. Udaljenosti stabala ostaju nepromijenjene. Automatska razina detalja u VR-u može smanjiti udaljenosti krajolika.
 options-city-light-distance = Udaljenost gradskih svjetala
     .facts = Ulične svjetiljke, prozori i upozoravajuća svjetla zgrada, neovisno o udaljenosti krajolika. Vrijeme može ograničiti vidljivost.
+options-render-scale = Skala iscrtavanja
+    .facts = Iscrtava 3D prikaz u nižoj rezoluciji i rasteže ga na prozor: brže na slabim grafičkim karticama i zaslonima visoke rezolucije, malo mutnije. Izbornici ostaju oštri. Ne u VR-u.
+options-render-scale-forced = Puna rezolucija dok je Pixelize (Retro) uključen
 options-cloud-quality = Oblaci
 cloud-quality-auto = Auto
     .facts = Niska u VR-u, visoka na zaslonu
@@ -181,6 +180,9 @@ options-keys-joystick = TIPKE I JOYSTICK
     .facts =
         Dodjela tipki, osi i gumba joysticka i HOTAS-a
         Spremljeno za sljedeće letove
+options-mfd-panels = MFD PLOČE
+    .facts =
+        Vaši vlastiti MFD-ovi: monitori koji prikazuju zaslone kokpita i njihove tipke
 options-section-head-tracking = Praćenje glave i očiju
 options-head-tracking = Praćenje glave i očiju
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Noćno osvjetljenje kabine
     .facts =
         Prigušeno crveno svjetlo u kabini nakon mraka (plavozeleno ispod naočala)
         Master caution pulsira jantarno iznad ploče dok traje upozorenje
+effect-cockpit-sky = Svjetlo neba u kokpitu
+    .facts =
+        Nebo osvjetljava kokpit odozgo, a tlo odozdo, ne jednoliko
+        Zaokreti i nagibi mijenjaju koje površine hvataju svjetlo
+effect-cockpit-occlusion = Zasjenjenje okolnog svjetla u kokpitu
+    .facts =
+        Zasjenjuje kokpit gdje njegovi dijelovi skrivaju nebo: prostor za noge, ispod štitnika od odsjaja
+        Izračunava se pri učitavanju kokpita
+effect-screen-glare = Sunčeva svjetlost na zaslonima
+    .facts =
+        Sunce i nebo zrcale se u staklu zaslona i ispiru sliku
+        U sjeni, ispod štitnika od odsjaja, ostaju jasni
+effect-dial-glass = Staklo instrumenata
+    .facts =
+        Sunce se presijava i nebo se zrcali u pokrovnom staklu instrumenata
+        Ne u sjeni štitnika od odsjaja
 effect-nvg = Naočale za noćno gledanje
     .facts =
         Jaka svjetla šire se u oreole, slika je zrnatija u mraku
@@ -229,6 +247,10 @@ effect-city-lights = Gradska svjetla
     .facts =
         Moderni shaderi: gradovi noću svjetlucaju mekim svjetlima, najgušće u središtima
         Visoke zgrade imaju osvijetljene prozore
+effect-world-light = Osvjetljenje svijeta
+    .facts =
+        Moderni shaderi: sunce osvjetljava svijet vlastitom bojom, nebo i tlo ispunjavaju sjene
+        Boja zrakoplova blista i zrcali nebo, izmaglica svijetli prema suncu
 effect-glass = Odsjaji u staklu
     .facts =
         Moderni shaderi: staklo zrcali nebo
@@ -246,6 +268,7 @@ effect-ocean-waves = Simulirani ocean
 effect-vapour = Para i struja rotora
     .facts =
         Pri oštrim manevrima tragovi pare s vrhova krila
+        Blizu brzine zvuka avion obavija stožac pare
         Helikopter koji nisko lebdi diže prašinu, nad vodom pršteću vodu
         Vozila u pokretu dižu prašinu za sobom
 effect-night-sky = Noćno nebo
@@ -330,6 +353,17 @@ options-tracking-mouse = Pogled mišem pri praćenju
     .facts =
         Uklj.: desna tipka miša i dalje okreće i zumira pogled iz kabine
         Isklj.: dok tracker šalje, desna tipka miša u kabini ne radi ništa
+options-tracking-level = Vodoravni pogled pri praćenju
+    .facts =
+        Uklj.: dok tracker šalje, pogled iz kabine naprijed gleda vodoravno s horizontom
+        Isklj.: pogled naprijed ostaje nagnut prema ploči s instrumentima
+options-tracking-zoom = Zumiranje naginjanjem
+    .facts =
+        Uklj.: nagnite se prema zaslonu za zumiranje, unatrag za širi pogled (naginjanje više ne pomiče oko)
+        Isklj.: naginjanje pomiče oko u kokpitu
+options-tracking-fov-default = Vidno polje, u sredini
+options-tracking-fov-min = Vidno polje, nagnut naprijed
+options-tracking-fov-max = Vidno polje, nagnut unatrag
 options-atc = Kontrola zračnog prometa
     .facts =
         Radijski pozivi tornja, prilaza i GCA-a na savezničkim zračnim lukama
@@ -353,3 +387,5 @@ effect-sharp-gauges = Bez MFD-ova, instrumenata i Kneeboarda
     .facts =
         Pikselizacija: MFD-ovi, umjetni horizont, instrumenti, žaruljice, očitanja, oznake i Kneeboard crtaju se oštro
 options-needs-pixelize = Zahtijeva pikselizaciju
+options-needs-cockpit-lighting = Zahtijeva sjene ili točkasta svjetla
+options-needs-shadows = Zahtijeva sjene

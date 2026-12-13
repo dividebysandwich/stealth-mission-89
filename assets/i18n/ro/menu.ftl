@@ -105,6 +105,18 @@ kind-drone-defense = Apărare antidronă
         Doar Ucraina, Golful Finic și coridorul Suwałki
         Opriți un val de drone de atac Geran înainte să lovească un oraș sau o centrală nucleară
         Apoi bombardați baza lor de lansare
+quick-patriot = Baterie Patriot
+    .facts =
+        Preia consola unei baterii Patriot
+        Avioane de atac inamice vin asupra aerodromului pe care îl apără
+quick-gepard = Gepard
+    .facts =
+        Preia un tun antiaerian Gepard
+        Elicoptere, avioane și drone de atac vin asupra aerodromului pe care îl apără
+quick-drones = Centru de comandă drone
+    .facts =
+        Pilotează drone de recunoaștere, atac și interceptare de pe front
+        Găsește și distruge tunurile și rachetele sol-aer inamice din apropiere
 
 ## Adversari
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Multe
     .facts =
         O a doua patrulă lângă fiecare
         Decolări de alarmă de două ori mai dese
+section-length = Durata misiunii
+length-short = Scurtă
+    .facts =
+        Ținte aproape de baze
+        Segmente scurte, cam jumătate din ruta obișnuită
+length-medium = Medie
+    .facts =
+        Distanțele obișnuite
+        Setare standard
+length-long = Lungă
+    .facts =
+        Baze și ținte îndepărtate
+        Segmente lungi, cam o dată și jumătate ruta obișnuită
 section-support = Sprijin
 support-none = Deloc
     .facts =
         Zbori singur
-support-wingman = Coechipier
+support-wingman = Coechipieri
     .facts =
-        Un coechipier IA pe tipul tău de avion
+        1 până la 3 coechipieri IA pe tipul tău de avion
         Execută ordinele tale radio
 support-sead = Pachet SEAD
     .facts =
         F-16 decolează înaintea ta
         HARM asupra siturilor SAM de pe ruta ta
-support-both = Coechipier + SEAD
+support-both = Coechipieri + SEAD
     .facts =
-        Un coechipier IA, și F-16 înaintea ta
+        Coechipieri IA, și F-16 înaintea ta
         HARM asupra siturilor SAM de pe ruta ta
 ff-title = Zbor liber
 ff-summary = Nicăieri forțe inamice: doar avioane și unități prietene. Zburați oriunde doriți.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Aeronavă de atac stealth
         Subsonică, 7 g
-        Cockpit modern și clasic
+        Ca cel real: 2 compartimente, fără tun
+aircraft-f117retro =
+    .facts =
+        F-117A din jocul clasic
+        Cockpit clasic, 4 compartimente, tun
+        Rachete aer-aer, amprentă radar mai mare
 aircraft-f16 =
     .facts =
         Avion de vânătoare multirol
@@ -283,6 +313,31 @@ aircraft-f14 =
         Avion de vânătoare îmbarcat pentru apărarea flotei, doi membri ai echipajului în tandem
         Mach 1,9, aripi cu geometrie variabilă, rachete Phoenix
         Carlingă analogică, ecranele radar ale RIO
+aircraft-f111 =
+    .facts =
+        Avion de atac cu rază lungă la joasă înălțime, doi oameni alături
+        Mach 2, aripi cu geometrie variabilă, radar de urmărire a terenului
+        Container Pave Tack, carlingă analogică cu două MFD-uri
+aircraft-f4e =
+    .facts =
+        Avion de vânătoare-bombardament din epoca Vietnamului, pilot și ofițer de sisteme de armament
+        Mach 2,2, tun M61 sub bot
+        Sparrow în patru locașuri sub fuzelaj, Sidewinder
+aircraft-f15e =
+    .facts =
+        Avion de vânătoare-bombardament cu rol dublu, pilot și ofițer de sisteme de armament
+        Mach 2,3, tun M61, radar de urmărire a terenului
+        Bombe în rânduri pe rezervoarele conformale, containere LANTIRN
+aircraft-f35c =
+    .facts =
+        Avion de vânătoare multirol stealth îmbarcat
+        Mach 1,6, 7,5 g, cockpit panoramic cu ecran tactil
+        Compartimente interne de armament, piloni sub aripi pentru încărcături grele
+aircraft-rafale =
+    .facts =
+        Avion de luptă multirol cu aripă delta și canarduri
+        Mach 1,8, 9 g, tun de 30 mm, urmărirea terenului
+        Cabină cu ecrane tactile; rachete MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Secțiuni și grupuri
 
 section-theater = Teatru de operații
+section-era = Epocă
+era-native = A teatrului
+    .facts =
+        Fiecare teatru așa cum a fost construit, în anul său
+        Toate avioanele și armamentul
+era-vietnam = Epoca Vietnamului (1960-1975)
+    .facts =
+        MiG-17, MiG-21 și SA-2
+        F-4, A-6 și F-111: fără AMRAAM, HARM sau stealth
+era-cold-war = Războiul Rece (1976-1999)
+    .facts =
+        MiG-29, Flanker și SA-10
+        Stealth, Tornado și F-16
+era-modern = Epoca modernă (2000-2030)
+    .facts =
+        Su-35, S-400 și Panțir
+        F-22, Super Hornet și NASAMS
+era-any-aircraft = Orice avion
+    .facts =
+        Zburați avioane și armament din orice epocă
+        Inamicul și apărarea sa antiaeriană rămân în epocă
 section-opponents = Adversari
 section-situation = Situație
 section-mission = Misiune
@@ -354,12 +430,6 @@ menu-start-slider =
         Ora decolării
         Noapte de la 18:00 la 06:00
         Păstrată de MISIUNE NOUĂ
-menu-realistic-weapons = Armament realist
-    .facts =
-        Limitele aeronavei reale
-        2 compartimente de armament în loc de 4
-        Fără rachete AIM-9 sau AIM-120
-        Fără decolări sau apuntări pe portavion
 menu-crash-protection = Protecție la impact
     .facts =
         Redresează automat aproape de sol (tren retras)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Cooperare în campania dinamică
     .join = Alăturați-vă unui server din lista publică
     .host = Alăturați-vă unui server sau găzduiți o campanie și zburați în ea
+menu-reference = REFERINȚĂ
+    .facts =
+        Toate aeronavele, vehiculele, navele și apărarea antiaeriană ale ambelor tabere
+        Rotește și mărește modelele lor 3D
+ref-helicopters = ELICOPTERE
+ref-vehicles = VEHICULE TERESTRE
+ref-ships = NAVE
+ref-missiles = RACHETE
+ref-hint = Trage pentru a roti, derulează pentru a mări
+ref-fishing-boat = Barcă de pescuit înarmată
+ref-trawler = Trauler
+ref-submarine = Submarin
 menu-options = OPȚIUNI
     .facts =
         Joc: stilul cockpitului, al HUD-ului și al avionicii, trim automat

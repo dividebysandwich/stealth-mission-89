@@ -271,20 +271,29 @@ impl CampaignState {
     }
 
     /// After loading a save the aircraft that were in the air are back on the ground (the
-    /// simulation starts afresh).
-    pub(crate) fn ground_everything(&mut self) {
-        let patrols: Vec<Side> = self.patrols.iter().map(|p| p.1).collect();
+    /// simulation starts afresh), but those `restored` to the air; a raid's or an insertion's
+    /// that flies on keeps those still waiting to take off too.
+    pub(crate) fn ground_everything(&mut self, restored: &[u32]) {
+        let up = |t: &u32| restored.contains(t);
+        let patrols: Vec<Side> = self.patrols.iter().filter(|p| !up(&p.0)).map(|p| p.1).collect();
         for side in patrols {
             self.aircraft_back(side, 1, 0);
         }
-        let caps: usize = self.caps.iter().map(|c| c.tags.len()).sum();
+        let caps: usize = self.caps.iter().map(|c| c.tags.iter().filter(|t| !up(t)).count()).sum();
         self.aircraft_back(Side::Blue, caps as u32, 0);
         // Drones are no fighters: the ones in the air are spent.
         let raids: Vec<(Side, u32)> = self
             .raids
             .iter()
             .filter(|r| r.state == RaidState::Enroute && !r.drones)
-            .map(|r| (r.side, r.alive.iter().filter(|&&a| a).count() as u32))
+            .map(|r| {
+                let flies_on = r.aircraft.iter().any(up);
+                let back = (0..r.aircraft.len())
+                    .filter(|&k| r.alive[k] && !up(&r.aircraft[k]))
+                    .filter(|&k| !flies_on || r.due.get(k).copied().flatten().is_none())
+                    .count();
+                (r.side, back as u32)
+            })
             .collect();
         for (side, n) in raids {
             self.aircraft_back(side, n, 0);
@@ -293,7 +302,10 @@ impl CampaignState {
             .insertions
             .iter()
             .filter(|i| i.state == InsertionState::Enroute)
-            .map(|i| (i.side, i.alive.iter().filter(|&&a| a).count() as u32))
+            .map(|i| {
+                let back = i.helicopters.iter().zip(&i.alive).filter(|(t, a)| **a && !up(t));
+                (i.side, back.count() as u32)
+            })
             .collect();
         for (side, n) in helos {
             self.aircraft_back(side, 0, n);

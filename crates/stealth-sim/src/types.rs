@@ -16,6 +16,9 @@ pub mod oflags {
     pub const FRIENDLY: i32 = 0x0400;
     pub const DISABLED: i32 = 0x0800;
     pub const RADAR_ID: i32 = 0x1000;
+    /// A forward arming and refuelling point (`stealth_mission::world::F::FARP`): a base of
+    /// helicopters only, not an airfield.
+    pub const FARP: i32 = 0x2000;
     /// A campaign's SAM site without power and fuel (its power plant and fuel depot
     /// destroyed): it neither tracks nor fires.
     pub const OFFLINE: i32 = 0x4000;
@@ -201,6 +204,9 @@ pub struct Projectile {
     /// A Sidearm fired low: its pop-up program ([`Popup`]).
     #[serde(default, skip_serializing_if = "Popup::is_off")]
     pub popup: Popup,
+    /// An ALARM in its loiter mode (`crate::alarm`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loiter: Option<crate::alarm::Loiter>,
 }
 
 /// A Phoenix's midcourse guidance: the launcher's radar tracks its target and tells it where
@@ -351,6 +357,12 @@ pub struct Emitter {
 
 /// Fine units of a gun round's position and velocity per world unit (1/256 wu).
 pub const ROUND_FINE: i32 = 256;
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
+/// `Commands::select`'s station for the cannon.
+pub const SELECT_GUN: u8 = u8::MAX;
 
 /// Gun round, in fine units ([`ROUND_FINE`] per world unit, x east and y south like the map,
 /// velocities per frame); x == 0 is a free slot.
@@ -373,7 +385,7 @@ impl Bullet {
 
     /// Map units (x, y).
     pub(crate) fn map_xy(&self) -> (i32, i32) {
-        (self.x / (32 * ROUND_FINE), self.y / (32 * ROUND_FINE))
+        (self.x.div_euclid(32 * ROUND_FINE), self.y.div_euclid(32 * ROUND_FINE))
     }
 
     /// The ground under the round (fine altitude units, the rolling hills').
@@ -518,6 +530,18 @@ pub struct Commands {
     pub clear_target: bool,
     /// Camera keys `/` `,` `.` `m`: 0 / 0x4000 / 0x8000 / 0xC000.
     pub camera_dir: Option<u16>,
+    /// Select the weapon on this station (`bays` index; `SELECT_GUN`: the cannon): a touch on
+    /// the F-35C's stores page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<u8>,
+    /// Jettison the stores on these stations (bit k: `bays` index k): the SMS page's S-J, the
+    /// jettison keys. They fall away unarmed.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub jettison: u32,
+    /// Interrogate the aircraft ahead (the IFF key): a campaign's air picture learns the
+    /// hostile ones ([`crate::air_picture`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub iff: bool,
     /// Shift-F10.
     pub eject: bool,
     /// Alt-T: toggle invulnerability (marks the mission as training).
@@ -538,6 +562,14 @@ pub struct Commands {
     /// the object there, or the plain ground as object 0.
     #[serde(default)]
     pub designate_at: Option<(i32, i32)>,
+    /// `designate_at` is the point meant (a radar picture's cursor, the pod's cross): only an
+    /// object right on it (`DESIGNATE_EXACT_RADIUS`) is locked in its place.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub designate_exact: bool,
+    /// `designate_at` or `designate_unit` is the ground map radar's: it sees through the
+    /// weather (the pod's designation needs a clear line of sight).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub designate_radar: bool,
     /// Lock this ground unit (the targeting pod's track on a vehicle): the ground point
     /// follows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -589,6 +621,14 @@ pub struct PlayerState {
     /// Hellfires.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pod: Option<PodAim>,
+    /// Explicit laser illumination for guided bombs (modern F-117 DLIR). None retains
+    /// implicit illumination of the ground lock for other aircraft and older inputs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lgb_laser: Option<LaserDesignation>,
+    /// F-117 SIGINT collection uses this DLIR track independently of the laser. None keeps
+    /// the legacy photo camera for other avionics/aircraft and older recordings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigint: Option<crate::sigint::Track>,
     /// Where the pilot looks from the cockpit with a helmet-mounted display (the helmet sight;
     /// its ground point unused): an attack helicopter's turret follows it with the cannon
     /// slaved to the helmet, and the Sidewinder seeker in the air-to-air mode.
@@ -630,6 +670,10 @@ pub struct PlayerState {
     /// lift.
     #[serde(default, skip_serializing_if = "is_zero_engine")]
     pub engine: [u8; 3],
+    /// The stick as the flight model applies it (pitch, roll; -100..100), for the crew's
+    /// cockpit (the F-15E's back seat's stick follows it).
+    #[serde(default, skip_serializing_if = "is_zero_stick")]
+    pub stick: [i8; 2],
     /// The SLAM-ER page (`crate::slam`): the channel selected, each channel's program and the
     /// slew steering the selected missile once its seeker is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -663,6 +707,10 @@ fn is_zero_engine(v: &[u8; 3]) -> bool {
     *v == [0; 3]
 }
 
+fn is_zero_stick(v: &[i8; 2]) -> bool {
+    *v == [0; 2]
+}
+
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
@@ -684,6 +732,8 @@ pub struct PodAim {
     /// The ground point it rests on (map units), within the pod's range.
     pub ground: Option<(i32, i32)>,
 }
+
+pub use crate::f117::LaserDesignation;
 
 /// An attack helicopter's turret: how far it turns from the nose and how far its gun lowers
 /// and raises (BAM; the AH-1Z's: 110 degrees each side, 50 down, 20 up).
@@ -728,22 +778,43 @@ pub const PHOENIX_ACTIVE: i32 = 1186;
 /// target only while the launcher's radar holds it in a single target track (the air lock).
 pub const SPARROW_SPEC: i32 = 62;
 pub const SPARROW_WEAPON: i32 = 39;
+/// The AIM-174B's missile table entry and weapon type: the F/A-18E's very long range
+/// air-to-air missile (the ships' SM-6 without its booster), fire and forget like the AIM-120.
+pub const AIM174_SPEC: i32 = 72;
+pub const AIM174_WEAPON: i32 = 40;
+/// The ALARM's missile table entry and weapon type: the Tornado's anti-radiation missile, flown
+/// at a locked radar as the HARM, else in its loiter mode (`crate::alarm`).
+pub const ALARM_SPEC: i32 = 74;
+pub const ALARM_WEAPON: i32 = 41;
+/// The Rafale's MICA IR and MICA EM: missile table entries and weapon types. The IR one is a
+/// heat seeker as the Sidewinder ([`ir_aam`]), the EM one fire and forget as the AMRAAM.
+pub const MICA_IR_SPEC: i32 = 75;
+pub const MICA_EM_SPEC: i32 = 76;
+pub const MICA_IR_WEAPON: i32 = 42;
+pub const MICA_EM_WEAPON: i32 = 43;
+/// The Rafale's AASM Hammer: missile table entry and weapon type; a guided bomb with a rocket
+/// motor, flown as the JSOW glides (`crate::standoff`).
+pub const HAMMER_SPEC: i32 = 77;
+pub const HAMMER_WEAPON: i32 = 44;
 /// The AIM-9's and the air-launched Stinger's missile table entries.
 pub const AIM9_SPEC: i32 = 23;
 pub const STINGER_SPEC: i32 = 48;
 /// Rounds in a machine gun pod (the OH-58D's M3P with its M296 .50 cal gun).
 pub const GUN_POD_ROUNDS: i32 = 500;
 
-/// An infrared air-to-air missile the player fires (the AIM-9 or the Stinger): its seeker
-/// growls, follows the helmet sight and needs to see the target.
+/// An infrared air-to-air missile the player fires (the AIM-9, the Stinger or the MICA IR): its
+/// seeker growls, follows the helmet sight and needs to see the target.
 pub fn ir_aam(spec: i32) -> bool {
-    spec == AIM9_SPEC || spec == STINGER_SPEC
+    spec == AIM9_SPEC || spec == STINGER_SPEC || spec == MICA_IR_SPEC
 }
 /// An object this close to the Hellfire's laser spot (map units) is what it homes on.
 pub const HELLFIRE_SPOT_RADIUS: i32 = 6;
 /// An object this close to a point designated with the targeting pod (map units) is locked;
 /// farther, the point itself.
 pub const DESIGNATE_RADIUS: i32 = 8;
+/// The same for a point designated exactly (`PlayerCommands::designate_exact`): a SAR patch
+/// is only a few hundred metres across.
+pub const DESIGNATE_EXACT_RADIUS: i32 = 1;
 /// The emitting radar this close to a point or object locked with the targeting pod (map
 /// units, about a kilometre) is the one the Shrike goes for.
 pub const SHRIKE_SPOT_RADIUS: i32 = 64;
@@ -815,6 +886,26 @@ pub struct Airframe {
     /// The F-14B Tomcat (external stores, as the F-16): its wings swing back with its speed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tomcat: bool,
+    /// The F-111F Aardvark, set together with `tornado` (whose low-level flying, heavy stores
+    /// and second seat it shares): only its look differs from the Tornado's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
+    /// The F-4E Phantom II (external stores, as the F-16): a cannon, a weapon systems
+    /// officer's seat behind the pilot.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phantom: bool,
+    /// The F-15E Strike Eagle (external stores, as the F-16): a cannon, a weapon systems
+    /// officer's seat, low-level flying behind its terrain following radar as the Tornado's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
+    /// The F-35C Lightning II: internal bays and a small radar return as the F-22A's (wing
+    /// pylons give both up: then `external_stores` too).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
+    /// The Rafale (external stores, as the F-16): a cannon, the Tornado's low-level flying
+    /// behind its terrain following.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
 }
 
 /// Landing option.
@@ -902,6 +993,24 @@ pub struct SimOptions {
     /// it sweeps them ([`PlayerState::sweep`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tomcat: bool,
+    /// The aircraft is the F-111F Aardvark (with `tornado`): seen as one by the other pilots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
+    /// The aircraft is the F-4E Phantom II: seen as one by the other pilots, a second seat.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phantom: bool,
+    /// The aircraft is the F-15E Strike Eagle: seen as one by the other pilots, a second seat,
+    /// the Tornado's low-level flying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
+    /// The aircraft is the F-35C Lightning II: seen as one by the other pilots, the F-22A's
+    /// small radar return while its stores are inside.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
+    /// The aircraft is the Rafale: seen as one by the other pilots, the Tornado's low-level
+    /// flying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -960,6 +1069,11 @@ impl Default for SimOptions {
             growler: false,
             intruder: false,
             tomcat: false,
+            aardvark: false,
+            phantom: false,
+            strike_eagle: false,
+            lightning: false,
+            rafale: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,
@@ -1036,8 +1150,8 @@ pub struct MissionEnd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogEvent {
     pub tick: i32,
-    pub x: u8,
-    pub y: u8,
+    pub x: i16,
+    pub y: i16,
     /// Event type with 0x80 primary / 0x40 secondary.
     pub kind: u8,
     pub arg: u8,
@@ -1080,6 +1194,15 @@ pub enum SimEvent {
         id: u8,
         priority: u8,
     },
+    /// Sound effect `id` at `priority` made at a place (world units: map << 5, y growing
+    /// south; altitude units): heard once the sound has come from there (an explosion).
+    SoundAt {
+        id: u8,
+        priority: u8,
+        wx: i32,
+        wy: i32,
+        alt: i32,
+    },
     /// Radar warning receiver tone (replaces the classic sounds 8 and 9).
     Rwr(RwrTone),
     /// Time acceleration must be cancelled.
@@ -1102,11 +1225,14 @@ pub enum SimEvent {
         alt: i32,
         kind: i32,
     },
-    /// An S-60 shell burst (map position, altitude ft).
+    /// An S-60 shell burst (map position, altitude ft); `heavy`: a KS-19's 100 mm, a bigger
+    /// one.
     Flak {
         x: i32,
         y: i32,
         alt: i32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        heavy: bool,
     },
     /// A gun round hit the ground here (a round's fine units: x east, y south); `heavy`: a
     /// 27 or 30 mm cannon's (the A-10's, the Tornado's, a gunship's).
@@ -1193,14 +1319,17 @@ pub enum SimEvent {
     PhotoTaken {
         frame: i32,
     },
-    /// Extra fuel tank transferred (fuel += lbs).
-    FuelTransfer {
-        lbs: i32,
-    },
     /// Resupply (training): fuel = 5000.
     Resupplied,
     Ejected {
         success: bool,
+    },
+    /// The stores on a station were jettisoned (`Commands::jettison`): `count` rounds of
+    /// weapon type `weapon`.
+    Jettisoned {
+        station: u8,
+        weapon: i32,
+        count: i32,
     },
     /// "No Crashes" collision with a 3D object: the flight model adds 500 ft and drops the autopilot.
     CollisionBounce,
@@ -1304,6 +1433,10 @@ pub enum SimEvent {
     /// The active pilot's AI wingman answers his radio call.
     WingReply {
         reply: crate::wingman::WingReply,
+    },
+    /// The AWACS answers the active pilot's call for help.
+    AwacsReply {
+        reply: crate::awacs::ReinforceReply,
     },
     /// A rocket left its tube (fine units like [`Jp233Burst`]); `guided`: an APKWS, `zuni`:
     /// a 5 in Zuni (else a 70 mm one).
@@ -1437,6 +1570,9 @@ pub struct TargetingState {
     /// The ground lock is a recon target not photographed yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<PhotoCue>,
+    /// The F-117's bay pod collection state (only when the pod is carried).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigint: Option<crate::sigint::Cue>,
 }
 
 /// How far a camera frame is from photographing the locked recon target: it counts when

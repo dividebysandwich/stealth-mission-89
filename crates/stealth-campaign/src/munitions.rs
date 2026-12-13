@@ -67,6 +67,14 @@ pub enum Munition {
     /// The F-14's AIM-54C Phoenix long-range air-to-air missile (its AIM-7M Sparrow is the
     /// AIM-7's stock).
     Aim54,
+    /// The F/A-18E's AIM-174B very long range air-to-air missile.
+    Aim174,
+    /// The Tornado's ALARM anti-radiation missile.
+    Alarm,
+    /// The Rafale's MICA IR and MICA EM air-to-air missiles and its AASM Hammer guided bomb.
+    MicaIr,
+    MicaEm,
+    Hammer,
     /// The drone command centers' drones (made by the side's drone factory): Stork surveillance
     /// drones, FP-2 attack drones, interceptor drones and X-12s.
     Stork,
@@ -77,7 +85,7 @@ pub enum Munition {
     Geran,
 }
 
-const BLUE: [Munition; 30] = [
+const BLUE: [Munition; 35] = [
     Munition::Aim120,
     Munition::Aim7,
     Munition::Harm,
@@ -104,6 +112,11 @@ const BLUE: [Munition; 30] = [
     Munition::Zuni,
     Munition::Sidearm,
     Munition::Aim54,
+    Munition::Aim174,
+    Munition::Alarm,
+    Munition::MicaIr,
+    Munition::MicaEm,
+    Munition::Hammer,
     Munition::Stork,
     Munition::Fp2,
     Munition::Interceptor,
@@ -179,6 +192,11 @@ impl Munition {
             Zuni => "Zuni",
             Sidearm => "AGM-122 Sidearm",
             Aim54 => "AIM-54C Phoenix",
+            Aim174 => "AIM-174B",
+            Alarm => "ALARM",
+            MicaIr => "MICA IR",
+            MicaEm => "MICA EM",
+            Hammer => "AASM Hammer",
             Stork => "Stork",
             Fp2 => "FP-2",
             Interceptor => "Interceptor",
@@ -231,6 +249,11 @@ impl Munition {
             Zuni => 64.0,
             Sidearm => 16.0,
             Aim54 => 24.0,
+            Aim174 => 12.0,
+            Alarm => 8.0,
+            MicaIr => 16.0,
+            MicaEm => 12.0,
+            Hammer => 12.0,
             // A drone command center's load of each.
             Stork => DRONE_CENTER_STOCK[0] as f64,
             Fp2 => DRONE_CENTER_STOCK[1] as f64,
@@ -274,6 +297,11 @@ impl Munition {
             Zuni => 16.0,
             Sidearm => 8.0,
             Aim54 => 4.0,
+            Aim174 => 2.0,
+            Alarm => 2.0,
+            MicaIr => 4.0,
+            MicaEm => 3.0,
+            Hammer => 3.0,
             Stork => DRONES_PER_HOUR[0],
             Fp2 => DRONES_PER_HOUR[1],
             Interceptor => DRONES_PER_HOUR[2],
@@ -303,6 +331,10 @@ impl Munition {
     pub fn fallback(self) -> Option<Munition> {
         match self {
             Munition::Aim120 => Some(Munition::Aim7),
+            Munition::Aim174 => Some(Munition::Aim120),
+            Munition::Alarm => Some(Munition::Harm),
+            Munition::MicaEm => Some(Munition::Aim120),
+            Munition::Hammer => Some(Munition::Gbu12),
             Munition::Harm | Munition::Shrike => Some(Munition::Agm65),
             Munition::As11 => Some(Munition::As10),
             Munition::Harpoon => Some(Munition::Penguin),
@@ -340,6 +372,11 @@ impl Munition {
             37 => Sidearm,
             38 => Aim54,
             39 => Aim7,
+            40 => Aim174,
+            41 => Alarm,
+            42 => MicaIr,
+            43 => MicaEm,
+            44 => Hammer,
             _ => return None,
         })
     }
@@ -545,7 +582,7 @@ impl CampaignState {
     /// sites and guns it supplies (none without any), once the host has counted them.
     pub fn full_stock(&self, base: ObjectId, m: Munition) -> f64 {
         // The enemy keeps attack drones where it launches its waves.
-        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if m == Munition::Geran && !self.drone_war() {
             return 0.0;
         }
         match m.site_fed() {
@@ -577,14 +614,22 @@ impl CampaignState {
         }
     }
 
-    /// `m` is made and shipped: a drone only while its side's drone factory stands (the
-    /// enemy's Gerans only on the drone theaters).
+    /// The enemy's drone war: a drone theater, in an era with drones.
+    pub fn drone_war(&self) -> bool {
+        stealth_mission::drone_theater(&self.setup.theater_code) && self.setup.era.has_drones()
+    }
+
+    /// `m` is made and shipped: a drone only while its side's drone factory stands, in an era
+    /// with drones (the enemy's Gerans only on the drone theaters).
     pub fn made(&self, m: Munition) -> bool {
         if !m.drone() {
             return true;
         }
+        if !self.setup.era.has_drones() {
+            return false;
+        }
         let side = if m == Munition::Geran { Side::Red } else { Side::Blue };
-        if m == Munition::Geran && !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if m == Munition::Geran && !self.drone_war() {
             return false;
         }
         self.factory_works(side, crate::FacilityKind::DroneFactory)

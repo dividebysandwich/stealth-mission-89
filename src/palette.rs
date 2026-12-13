@@ -511,7 +511,7 @@ fn update_globals(
     lighting: Res<crate::lighting::LightingState>,
     weather: Res<crate::weather::WeatherState>,
     origin: Res<crate::world::FloatingOrigin>,
-    hud: Option<Res<crate::hud::HudState>>,
+    (hud, tube): (Option<Res<crate::hud::HudState>>, Option<Res<crate::goggles::Tube>>),
     mfd: Option<Res<crate::mfd::MfdState>>,
     (trackcam, wide, console, manning, unit_view, scene_flir): (
         Option<Res<crate::trackcam::TrackCamImage>>,
@@ -525,12 +525,11 @@ fn update_globals(
     time: Res<Time>,
     sky: Res<crate::sky::Sky>,
     (shadow_lights, world_cameras): (ShadowLights, WorldCameras),
-    (bursts, ocean, downwash, window, mirrors): (
+    (bursts, ocean, downwash, mirrors): (
         Res<crate::flashes::Bursts>,
         Res<crate::ocean::Ocean>,
         Option<Res<crate::rotor_blur::Downwash>>,
-        Query<&Window, With<bevy::window::PrimaryWindow>>,
-        Query<(), With<crate::water_ssr::WaterMirror>>,
+        Query<&Camera, With<crate::water_ssr::WaterMirror>>,
     ),
     (theater, budget): (
         Option<Res<crate::world::Theater>>,
@@ -569,8 +568,15 @@ fn update_globals(
     g.light_info.x = lighting.lights.len() as f32;
     g.light_info.y = lighting.daylight;
     let nvg = hud.is_some_and(|h| h.nvg);
-    // 2: with the goggles effect (halos round the lights, stronger grain).
-    g.light_info.z = if nvg { 1.0 + settings.effects.nvg as u32 as f32 } else { 0.0 };
+    let tube = tube.is_some_and(|t| t.0);
+    // 2: with the goggles effect (halos round the lights, stronger grain); 3: only inside the
+    // goggles' tube (goggles.rs), the eye's own night round it.
+    g.light_info.z = match (nvg, settings.effects.nvg) {
+        (false, _) => 0.0,
+        (true, false) => 1.0,
+        (true, true) if tube => 3.0,
+        (true, true) => 2.0,
+    };
     // `SM89_FLAT_SHADER=<bits>`: flat colours (measuring the fragment shader's cost): 1 all,
     // 2 the background sphere, 4 objects, 8 clouds and smoke.
     g.light_info.w =
@@ -612,6 +618,7 @@ fn update_globals(
     (g.burst, g.burst_colour) = bursts.globals(origin.origin);
     let theater = theater.as_ref().map_or("", |t| t.id.as_str());
     g.atmos = weather.atmos(&settings, theater, lighting.daylight, lighting.moonlit);
+    g.atmos.w -= origin.origin.y as f32;
     let sh = &weather.shadows;
     (g.shadow_grid, g.shadow_far) = (sh.grid, sh.far);
     (g.shadow_cells, g.shadow_clouds) = (sh.cells, sh.clouds);
@@ -623,27 +630,38 @@ fn update_globals(
         origin.origin.z.rem_euclid(period) as f32,
         0.0,
     );
+    (g.world_sky, g.world_ground) = if crate::palette_material::world_light(&settings) {
+        (lighting.world_sky.extend(1.0), lighting.world_ground.extend(0.0))
+    } else {
+        (Vec4::ZERO, Vec4::ZERO)
+    };
     if crate::palette_material::city_lights(&settings) {
         // The windows come on with the lamps, brightening as the dusk deepens.
         let night = (palette.lights_on() as u32 as f32)
             * ((CITY_DUSK - lighting.daylight) / CITY_DUSK).clamp(CITY_DUSK_LEAST, 1.0);
         let near = budget.as_ref().map_or(0.0, |b| b.town_radius(&settings) as f32);
         g.city = Vec4::new(night, near, 1.0, 0.0);
-        g.city_origin = origin.origin.as_vec3().extend(0.0);
     } else {
         g.city = Vec4::ZERO;
     }
+    // Also supplies sea level and absolute heights to the shaders when city lights are off.
+    g.city_origin = origin.origin.as_vec3().extend(0.0);
     g.sea = weather.sea_globals();
     (g.ocean, g.ocean_mask, g.ocean_levels) = ocean.globals(origin.origin);
-    g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.slots);
+    // Taken before this frame's origin shift: moved into the shifted render space.
+    g.downwash = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| {
+        let shift = (d.origin - origin.origin).as_vec3();
+        d.slots.map(|s| if s.w > 0.0 { (s.truncate() + shift).extend(s.w) } else { s })
+    });
     g.wash_vel = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.vel);
     let on = |b: bool| b as u32 as f32;
-    // The main view's size while its water mirrors the picture (water_ssr.rs).
-    let mirror = window
-        .single()
-        .ok()
-        .filter(|_| crate::water_ssr::active(&settings) && !mirrors.is_empty())
-        .map_or(Vec2::ZERO, |w| Vec2::new(w.physical_width() as f32, w.physical_height() as f32));
+    // The main view's size while its water mirrors the picture (water_ssr.rs): the window's,
+    // or the scaled view's image (render_scale.rs).
+    let mirror = mirrors
+        .iter()
+        .find_map(Camera::physical_target_size)
+        .filter(|_| crate::water_ssr::active(&settings))
+        .map_or(Vec2::ZERO, |s| s.as_vec2());
     g.reflections = Vec4::new(
         on(crate::palette_material::glass(&settings)),
         on(crate::palette_material::water(&settings)),
@@ -659,12 +677,15 @@ fn update_globals(
     g.sky_fx.w = (crate::weather::dry_theater(theater)
         && !crate::palette_material::ground_detail(&settings)) as u32 as f32;
     if sky.on || sky.classic_bodies {
-        g.sky_sun = sky.sun.extend(1.0);
+        // w: 2 with the continuous time of day (the shaders' `night_deep`), 1 over the classic
+        // palette.
+        g.sky_sun = sky.sun.extend(if sky.on { 2.0 } else { 1.0 });
         g.sky_moon = sky.moon.extend(sky.stars);
         let f = sky.star_frame;
         g.star_frame = [f.x_axis, f.y_axis, f.z_axis].map(|c| c.extend(0.0));
-        // Night vision goggles see as well on a moonless night.
-        g.sky_night = Vec4::new(if nvg { 0.0 } else { sky.dark }, sky.glow, 0.0, 0.0);
+        // Night vision goggles see as well on a moonless night (with the tube, the shaders
+        // lift the darkness inside it).
+        g.sky_night = Vec4::new(if nvg && !tube { 0.0 } else { sky.dark }, sky.glow, 0.0, 0.0);
     }
     // The recon cameras see by day and night alike.
     let (rw, rh) = crate::recon::render_size();

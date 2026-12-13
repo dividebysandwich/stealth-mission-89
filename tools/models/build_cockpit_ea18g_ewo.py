@@ -30,14 +30,19 @@
 # along its local -Y (towards the officer), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
@@ -398,6 +403,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -429,6 +440,9 @@ def control(key, r, offset, effect, kind, flush=False):
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, a dark one (`behind`) just behind it; or a disc in
     a bezel (the round instruments)."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rect_rotation(r)
     x, y, w, h = r
     if round:
@@ -486,7 +500,7 @@ def toggle(u, v, offset=0.0, up=True):
     """A toggle switch: a round base and a lever leaning up or down the panel."""
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), point(u, v, offset), rotation(u, v))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
 
 
@@ -679,7 +693,7 @@ for f in layout["faces"]:
     on_glass = in_ufc(*centre(f["rect"]))
     if f["control"] is None:
         face(f["key"], f["rect"], GLASS_T + 0.0004 if on_glass else PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)
     elif f["kind"] == "osb":
@@ -702,7 +716,7 @@ def fitting(c, p):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + Vector((0.0, 0.0, 0.003)))
     elif c == "g":
         mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p)
     elif c == "r":

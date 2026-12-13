@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Vaše vlastní výzbroj: objeví se znovu v dalších misích tohoto druhu s tímto letounem. { loadout-briefed } vrátí výzbroj mise.
 loadout-clear = VYPRÁZDNIT
     .facts = Všechny závěsníky prázdné
+loadout-sync = SLADIT ROJ
+    .facts = Ostatní na této misi, kteří jsou ještě na briefingu, dostanou tento letoun a tuto výzbroj
+loadout-synced = Letoun a výzbroj od { $name }, plánovače mise
 loadout-done = HOTOVO
 loadout-no-hardpoints = Žádné závěsníky
 loadout-no-stores = Tento letoun nenese žádnou výzbroj
@@ -15,7 +18,6 @@ loadout-out-of-stock = Pro tuto misi nejsou na skladě
 loadout-mirror = Stejně na obou stranách
     .facts = Naloží také: { $station }
 loadout-stores = Výzbroj
-loadout-realistic-f117 = Realistická výzbroj F-117A
 loadout-stations = Závěsníky
 loadout-click-drawing = Nebo klikněte na závěsník na nákresu
 loadout-needs-equipment = Mise vyžaduje kameru nebo zvláštní vybavení
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Levá boční šachta (Sidewinder)
 hardpoint-f22-left-main-bay = Hlavní šachta, levá polovina
 hardpoint-f22-right-main-bay = Hlavní šachta, pravá polovina
 hardpoint-f22-right-side-bay = Pravá boční šachta (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stanice 4, levá šachta, vnější
+hardpoint-f35c-5-left-inner-bay = Stanice 5, levá šachta, vnitřní (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stanice 7, pravá šachta, vnitřní (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stanice 8, pravá šachta, vnější
 hardpoint-fa18e-8-right-inner-wing = Stanice 8, pravé vnitřní křídlo
 hardpoint-fa18e-10-right-outer-wing = Stanice 10, pravé vnější křídlo
 hardpoint-fa18e-11-right-wingtip = Stanice 11, pravý konec křídla
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stanice 6, přední tunel, pravý
 hardpoint-f14-7-right-nacelle = Stanice 7, pravá gondola motoru
 hardpoint-f14-8b-right-glove = Stanice 8B, pravý pylon kořene křídla
 hardpoint-f14-8a-right-shoulder = Stanice 8A, pravá ramenní kolejnice
+hardpoint-f111-3a-left-rail = Stanice 3A, levá kolejnice Sidewinder
+hardpoint-f111-3-left-outer-wing = Stanice 3, levé vnější křídlo
+hardpoint-f111-4-left-inner-wing = Stanice 4, levé vnitřní křídlo
+hardpoint-f111-5-right-inner-wing = Stanice 5, pravé vnitřní křídlo
+hardpoint-f111-6-right-outer-wing = Stanice 6, pravé vnější křídlo
+hardpoint-f111-6a-right-rail = Stanice 6A, pravá kolejnice Sidewinder
+hardpoint-f4-1-left-outboard = Stanice 1, levý vnější pylon
+hardpoint-f4-2a-left-outer-rail = Stanice 2A, levá vnější kolejnice Sidewinder
+hardpoint-f4-2-left-inboard = Stanice 2, levý vnitřní pylon
+hardpoint-f4-2b-left-inner-rail = Stanice 2B, levá vnitřní kolejnice Sidewinder
+hardpoint-f4-3-left-forward-well = Stanice 3, levé přední lůžko Sparrow
+hardpoint-f4-4-left-aft-well = Stanice 4, levé zadní lůžko Sparrow
+hardpoint-f4-5-centreline = Stanice 5, osa trupu
+hardpoint-f4-6-right-aft-well = Stanice 6, pravé zadní lůžko Sparrow
+hardpoint-f4-7-right-forward-well = Stanice 7, pravé přední lůžko Sparrow
+hardpoint-f4-8b-right-inner-rail = Stanice 8B, pravá vnitřní kolejnice Sidewinder
+hardpoint-f4-8-right-inboard = Stanice 8, pravý vnitřní pylon
+hardpoint-f4-8a-right-outer-rail = Stanice 8A, pravá vnější kolejnice Sidewinder
+hardpoint-f4-9-right-outboard = Stanice 9, pravý vnější pylon
+hardpoint-f15e-2a-left-outer-rail = Stanice 2A, levá vnější raketová kolejnice
+hardpoint-f15e-2-left-wing = Stanice 2, levý křídelní pylon
+hardpoint-f15e-2b-left-inner-rail = Stanice 2B, levá vnitřní raketová kolejnice
+hardpoint-f15e-lcft-outer = Levá konformní nádrž, vnější řada
+hardpoint-f15e-lcft-inner = Levá konformní nádrž, vnitřní řada
+hardpoint-f15e-3c-left-forward-cft = Stanice 3C, levá konformní nádrž, přední raketa
+hardpoint-f15e-4c-left-aft-cft = Stanice 4C, levá konformní nádrž, zadní raketa
+hardpoint-f15e-7c-right-aft-cft = Stanice 7C, pravá konformní nádrž, zadní raketa
+hardpoint-f15e-6c-right-forward-cft = Stanice 6C, pravá konformní nádrž, přední raketa
+hardpoint-f15e-rcft-inner = Pravá konformní nádrž, vnitřní řada
+hardpoint-f15e-rcft-outer = Pravá konformní nádrž, vnější řada
+hardpoint-f15e-8b-right-inner-rail = Stanice 8B, pravá vnitřní raketová kolejnice
+hardpoint-f15e-8-right-wing = Stanice 8, pravý křídelní pylon
+hardpoint-f15e-8a-right-outer-rail = Stanice 8A, pravá vnější raketová kolejnice
 hardpoint-c5-hold = Nákladový prostor (palety k shozu)
 hardpoint-ch47-cabin = Kabina (výsadkáři)
 weapon-role-21 = Vzduch-vzduch, infračervené navádění, velmi krátký dosah
@@ -253,5 +292,32 @@ weapon-role-39 = Vzduch-vzduch, poloaktivní radarové navádění, střední do
 employment-39 =
     Dosah: 1-31 km, při čelním útoku dále
     Držte radarové sledování jediného cíle až do zásahu
-loadout-wingman = WINGMAN
-    .facts = AI wingman ve stejném letounu se stejnou výzbrojí se k vám připojí ve vzduchu; rádiové menu (\) mu dává rozkazy
+# AIM-174B
+weapon-role-40 = Vzduch-vzduch, radarové navádění, dlouhý dosah
+employment-40 = Dosah: 3-112 km, při čelním útoku dále
+# ALARM
+weapon-role-41 = Protiradiolokační střela s režimem vyčkávání: radary a stanoviště SAM
+employment-41 =
+    Dosah: 9-32 km na zaměřený radar
+    Jinak vystoupá nad bod, 30 s visí na padáku a střemhlav zaútočí na radar, který se pod ní zapne
+# MICA IR
+weapon-role-42 = Vzduch-vzduch, infračervené navádění, střední dosah
+employment-42 = Dosah: 1-22 km, při čelním útoku dále
+# MICA EM
+weapon-role-43 = Vzduch-vzduch, radarové navádění, střední dosah
+employment-43 = Dosah: 1-36 km, při čelním útoku dále
+# AASM Hammer
+weapon-role-44 = Klouzavá puma: klouže k určenému bodu; dolet roste s výškou a rychlostí odhozu
+employment-44 =
+    Míří na bod kontejneru nebo pozemní zaměření, jinak na hlavní cíl
+    Dolet: asi 14 km nízko, až 55 km z výšky; protivzdušná obrana ji může sestřelit
+loadout-wingmen = WINGMANI
+    .facts = 1 až 3 AI wingmani ve stejném letounu se stejnou výzbrojí vzlétnou s vámi v odstupech (nebo se připojí ve vzduchu) a letí ve formaci V; rádiové menu (\) jim dává rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Sběr zpravodajských dat o cíli sledovaném v DLIR
+employment-sigint =
+    Zvolte SIGINT POD; Enter zapíná a vypíná sběr.
+    Otevřete pumovnici a držte průzkumný cíl zachycený v DLIR, v dosahu sběru.
+    Maskování, paměť, ztráta sledování, počasí a zavřená dvířka sběr přeruší; postup se u každého cíle uchová.
+    Potřebný dosah a doba sběru závisí na obtížnosti; postup ukazuje prostřední MFD.

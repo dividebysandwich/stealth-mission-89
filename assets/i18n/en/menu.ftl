@@ -84,7 +84,7 @@ roe-2 = Conventional War
 
 kind-strike = Strike
     .facts =
-        Destroy, photograph or reach a ground target
+        Destroy, reconnoitre or reach a ground target
         Primary and secondary objective
         Air-to-ground loadout
 kind-air = Air to air
@@ -105,6 +105,18 @@ kind-drone-defense = Drone defense
         Ukraine, Gulf of Finland and Suwałki Gap only
         Stop a wave of Geran attack drones before it hits a city or a nuclear plant
         Then bomb their launch site
+quick-patriot = Patriot battery
+    .facts =
+        Man a Patriot battery's console
+        Enemy strike aircraft come at the airfield it guards
+quick-gepard = Gepard
+    .facts =
+        Man a Gepard anti-aircraft gun
+        Helicopters, aircraft and attack drones come at the airfield it guards
+quick-drones = Drone command center
+    .facts =
+        Fly reconnaissance, attack and interceptor drones from the front
+        Find and destroy the enemy's guns and SAMs nearby
 
 ## Opponents
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Many
     .facts =
         A second patrol beside each
         Bases scramble twice as often
+section-length = Mission length
+length-short = Short
+    .facts =
+        Targets close to the bases
+        Short legs, about half the usual route
+length-medium = Medium
+    .facts =
+        The usual distances
+        Standard setting
+length-long = Long
+    .facts =
+        Distant bases and targets
+        Long legs, about one and a half times the usual route
 section-support = Support
 support-none = None
     .facts =
         You fly alone
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        An AI wingman in your aircraft type
-        Takes your radio calls
+        1 to 3 AI wingmen in your aircraft type
+        Take your radio calls
 support-sead = SEAD package
     .facts =
         F-16s take off ahead of you
         HARMs at the SAM sites on your route
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        An AI wingman, and F-16s ahead of you
+        AI wingmen, and F-16s ahead of you
         HARMs at the SAM sites on your route
 ff-title = Free Flight
 ff-summary = No enemy forces anywhere: only friendly aircraft and units. Fly wherever you like.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Stealth attack aircraft
         Subsonic, 7 g
-        Modern and classic cockpit
+        As the real one: 2 bays, no gun
+aircraft-f117retro =
+    .facts =
+        The classic game's F-117A
+        Classic cockpit, 4 bays, cannon
+        Air-to-air missiles, larger radar return
 aircraft-f16 =
     .facts =
         Multirole fighter
@@ -283,6 +313,31 @@ aircraft-f14 =
         Carrier fleet defence fighter, two crew in tandem
         Mach 1.9, swing wings, Phoenix missiles
         Analog cockpit, the RIO's radar scopes
+aircraft-f111 =
+    .facts =
+        Long-range low-level strike aircraft, two crew side by side
+        Mach 2, swing wings, terrain following radar
+        Pave Tack pod, analog cockpit with two MFDs
+aircraft-f4e =
+    .facts =
+        Vietnam-era fighter-bomber, pilot and weapon systems officer
+        Mach 2.2, M61 cannon under the nose
+        Sparrows in four wells under the belly, Sidewinders
+aircraft-f15e =
+    .facts =
+        Dual-role strike fighter, pilot and weapon systems officer
+        Mach 2.3, M61 cannon, terrain following radar
+        Bombs in rows on its conformal tanks, LANTIRN pods
+aircraft-f35c =
+    .facts =
+        Carrier-based stealth multirole fighter
+        Mach 1.6, 7.5 g, the panoramic touchscreen cockpit
+        Internal weapons bays, wing pylons for heavy loads
+aircraft-rafale =
+    .facts =
+        Omnirole canard delta fighter
+        Mach 1.8, 9 g, 30 mm cannon, terrain following
+        Touchscreen cockpit; MICA missiles, Hammer bombs
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sections and groups
 
 section-theater = Theater
+section-era = Era
+era-native = Theater's own
+    .facts =
+        Each theater as it was built, in its own year
+        Every aircraft and store
+era-vietnam = Vietnam era (1960-1975)
+    .facts =
+        MiG-17s, MiG-21s and SA-2s
+        The F-4, A-6 and F-111: no AMRAAM, HARM or stealth
+era-cold-war = Cold War (1976-1999)
+    .facts =
+        MiG-29s, Flankers and the SA-10
+        Stealth, the Tornado and the F-16
+era-modern = Modern (2000-2030)
+    .facts =
+        Su-35s, S-400s and Pantsirs
+        The F-22, the Super Hornet and NASAMS
+era-any-aircraft = Any aircraft
+    .facts =
+        Fly aircraft and stores of any era
+        The enemy and its air defences stay in the era
 section-opponents = Opponents
 section-situation = Situation
 section-mission = Mission
@@ -354,12 +430,6 @@ menu-start-slider =
         Takeoff time
         Night from 18:00 to 06:00
         Kept by NEW MISSION
-menu-realistic-weapons = Realistic weapons
-    .facts =
-        The real aircraft's limits
-        2 weapon bays instead of 4
-        No AIM-9 or AIM-120 missiles
-        No carrier takeoffs or landings
 menu-crash-protection = Crash protection
     .facts =
         Pulls up automatically near the ground (gear up)
@@ -428,6 +498,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coop in the dynamic campaign
     .join = Join a server on the public list
     .host = Join a server, or host a campaign and fly in it
+menu-reference = REFERENCE
+    .facts =
+        Every aircraft, vehicle, ship and air defence of both sides
+        Turn and zoom their 3D models
+ref-helicopters = HELICOPTERS
+ref-vehicles = GROUND VEHICLES
+ref-ships = SHIPS
+ref-missiles = MISSILES
+ref-hint = Drag to turn, scroll to zoom
+ref-fishing-boat = Armed Fishing Boat
+ref-trawler = Trawler
+ref-submarine = Submarine
 menu-options = OPTIONS
     .facts =
         Game: cockpit, HUD and avionics style, auto trim

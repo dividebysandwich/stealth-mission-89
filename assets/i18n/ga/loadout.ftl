@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Do threalamh féin: tiocfaidh sé arís ar na chéad mhisin eile den chineál seo leis an aerárthach seo. Tugann { loadout-briefed } trealamh an mhisin ar ais.
 loadout-clear = FOLAMH
     .facts = Gach pointe armála folamh
+loadout-sync = SIONCRÓIGH EITILT
+    .facts = Faigheann an chuid eile ar an misean seo atá fós ag an mbriefáil an t-aerárthach seo agus an t-armlón seo
+loadout-synced = Aerárthach agus armlón ó { $name }, pleanálaí an mhisin
 loadout-done = DÉANTA
 loadout-no-hardpoints = Gan pointí armála
 loadout-no-stores = Ní iompraíonn an t-aerárthach seo aon stóir
@@ -15,7 +18,6 @@ loadout-out-of-stock = Gan aon cheann i stoc don mhisean seo
 loadout-mirror = Mar an gcéanna ar an dá thaobh
     .facts = Luchtaíonn { $station } freisin
 loadout-stores = Stóir
-loadout-realistic-f117 = Armlón réalaíoch F-117A
 loadout-stations = Stáisiúin
 loadout-click-drawing = Nó cliceáil ar stáisiún ar an líníocht
 loadout-needs-equipment = Teastaíonn a cheamara nó trealamh speisialta ón misean
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Clós taoibh clé (Sidewinder)
 hardpoint-f22-left-main-bay = Príomhchlós, leath chlé
 hardpoint-f22-right-main-bay = Príomhchlós, leath dheas
 hardpoint-f22-right-side-bay = Clós taoibh deas (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stáisiún 4, clós clé, seachtrach
+hardpoint-f35c-5-left-inner-bay = Stáisiún 5, clós clé, istigh (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stáisiún 7, clós deas, istigh (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stáisiún 8, clós deas, seachtrach
 hardpoint-fa18e-8-right-inner-wing = Stáisiún 8, sciathán deas istigh
 hardpoint-fa18e-10-right-outer-wing = Stáisiún 10, sciathán deas seachtrach
 hardpoint-fa18e-11-right-wingtip = Stáisiún 11, barr sciatháin dheis
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stáisiún 6, tollán tosaigh, deas
 hardpoint-f14-7-right-nacelle = Stáisiún 7, nasaille deas
 hardpoint-f14-8b-right-glove = Stáisiún 8B, pílón fréimhe sciatháin deas
 hardpoint-f14-8a-right-shoulder = Stáisiún 8A, ráille gualainne deas
+hardpoint-f111-3a-left-rail = Stáisiún 3A, ráille Sidewinder clé
+hardpoint-f111-3-left-outer-wing = Stáisiún 3, sciathán clé seachtrach
+hardpoint-f111-4-left-inner-wing = Stáisiún 4, sciathán clé istigh
+hardpoint-f111-5-right-inner-wing = Stáisiún 5, sciathán deas istigh
+hardpoint-f111-6-right-outer-wing = Stáisiún 6, sciathán deas seachtrach
+hardpoint-f111-6a-right-rail = Stáisiún 6A, ráille Sidewinder deas
+hardpoint-f4-1-left-outboard = Stáisiún 1, piolón seachtrach clé
+hardpoint-f4-2a-left-outer-rail = Stáisiún 2A, ráille Sidewinder seachtrach clé
+hardpoint-f4-2-left-inboard = Stáisiún 2, piolón inmheánach clé
+hardpoint-f4-2b-left-inner-rail = Stáisiún 2B, ráille Sidewinder inmheánach clé
+hardpoint-f4-3-left-forward-well = Stáisiún 3, log Sparrow tosaigh clé
+hardpoint-f4-4-left-aft-well = Stáisiún 4, log Sparrow deiridh clé
+hardpoint-f4-5-centreline = Stáisiún 5, lárlíne
+hardpoint-f4-6-right-aft-well = Stáisiún 6, log Sparrow deiridh deas
+hardpoint-f4-7-right-forward-well = Stáisiún 7, log Sparrow tosaigh deas
+hardpoint-f4-8b-right-inner-rail = Stáisiún 8B, ráille Sidewinder inmheánach deas
+hardpoint-f4-8-right-inboard = Stáisiún 8, piolón inmheánach deas
+hardpoint-f4-8a-right-outer-rail = Stáisiún 8A, ráille Sidewinder seachtrach deas
+hardpoint-f4-9-right-outboard = Stáisiún 9, piolón seachtrach deas
+hardpoint-f15e-2a-left-outer-rail = Stáisiún 2A, ráille diúraicín seachtrach clé
+hardpoint-f15e-2-left-wing = Stáisiún 2, piolón sciatháin clé
+hardpoint-f15e-2b-left-inner-rail = Stáisiún 2B, ráille diúraicín inmheánach clé
+hardpoint-f15e-lcft-outer = Umar comhfhoirmeach clé, sraith sheachtrach
+hardpoint-f15e-lcft-inner = Umar comhfhoirmeach clé, sraith inmheánach
+hardpoint-f15e-3c-left-forward-cft = Stáisiún 3C, umar comhfhoirmeach clé, diúraicín tosaigh
+hardpoint-f15e-4c-left-aft-cft = Stáisiún 4C, umar comhfhoirmeach clé, diúraicín deiridh
+hardpoint-f15e-7c-right-aft-cft = Stáisiún 7C, umar comhfhoirmeach deas, diúraicín deiridh
+hardpoint-f15e-6c-right-forward-cft = Stáisiún 6C, umar comhfhoirmeach deas, diúraicín tosaigh
+hardpoint-f15e-rcft-inner = Umar comhfhoirmeach deas, sraith inmheánach
+hardpoint-f15e-rcft-outer = Umar comhfhoirmeach deas, sraith sheachtrach
+hardpoint-f15e-8b-right-inner-rail = Stáisiún 8B, ráille diúraicín inmheánach deas
+hardpoint-f15e-8-right-wing = Stáisiún 8, piolón sciatháin deas
+hardpoint-f15e-8a-right-outer-rail = Stáisiún 8A, ráille diúraicín seachtrach deas
 hardpoint-c5-hold = Coimeádán lasta (pailléid aerscaoilte)
 hardpoint-ch47-cabin = Cábán (paraitrooperí)
 weapon-role-21 = Aer-aer, treorú infridhearg, raon an-ghearr
@@ -253,5 +292,32 @@ weapon-role-39 = Aer-go-haer, baile radair leathghníomhach, raon meánach
 employment-39 =
     Raon: 1-31 km, níos faide ar aghaidh
     Coinnigh rianú sprice aonair an radair go mbuailfidh sé
-loadout-wingman = SCIATHÁNAÍ
-    .facts = Tagann sciathánaí IS san aerárthach céanna leis an armlón céanna leat san aer; tugann an roghchlár raidió (\) orduithe dó
+# AIM-174B
+weapon-role-40 = Aer-go-haer, faoi stiúir radair, raon fada
+employment-40 = Raon: 3-112 km, níos faide ar aghaidh
+# ALARM
+weapon-role-41 = Diúracán frith-radair le mód fanachta: radair agus láithreáin SAM
+employment-41 =
+    Raon: 9-32 km ar radar faoi ghlas
+    Seachas sin dreapann sé os cionn an phointe, crochann sé 30 s faoina pharaisiút agus tumann sé ar radar a lasann thíos
+# MICA IR
+weapon-role-42 = Aer-go-haer, baile infridhearg, raon meánach
+employment-42 = Raon: 1-22 km, níos faide ar aghaidh
+# MICA EM
+weapon-role-43 = Aer-go-haer, baile radair, raon meánach
+employment-43 = Raon: 1-36 km, níos faide ar aghaidh
+# AASM Hammer
+weapon-role-44 = Buama faoileála: faoileálann go dtí an pointe ainmnithe; méadaíonn a raon le hairde agus luas scaoilte
+employment-44 =
+    Dírithe ar phointe an phoid nó ar an nglas talún, nó ar an bpríomhsprioc
+    Raon: thart ar 14 km íseal, suas le 55 km ó airde; is féidir leis an aerchosaint é a scaoileadh anuas
+loadout-wingmen = SCIATHÁNAITHE
+    .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Faisnéis a bhailiú ar sprioc atá á rianú le DLIR
+employment-sigint =
+    Roghnaigh SIGINT POD; casann Enter an bailiú air agus as.
+    Oscail an bhá agus coinnigh an sprioc taiscéalaíochta faoi ghlas sa DLIR, laistigh de raon bailithe.
+    Cuireann ceilt, cuimhne, rianú caillte, aimsir agus doirse dúnta an bailiú ar sos; coinnítear an dul chun cinn do gach sprioc.
+    Braitheann an raon agus an t-am riachtanach ar an deacracht; taispeánann an MFD láir an dul chun cinn.

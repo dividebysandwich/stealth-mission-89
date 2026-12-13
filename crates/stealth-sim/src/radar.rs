@@ -56,6 +56,11 @@ pub const F117_RCS: i32 = 20;
 /// (where the F-117A keeps the classic return) it is as much lower against the classic one.
 pub const F22_RCS: i32 = 12;
 
+/// The F-35C's radar return in a campaign, in 32nds, with its stores inside: a little more
+/// than the F-22A's. Outside campaigns it is as much lower against the classic one; wing pylons
+/// give it the usual return.
+pub const F35_RCS: i32 = 14;
+
 /// The C-5 Galaxy's radar return, in 32nds of a fighter's: a big airframe, four big engines.
 pub const GALAXY_RCS: i32 = 80;
 
@@ -123,15 +128,18 @@ pub fn aspect_factor(a: f32, pose: &Pose) -> f32 {
 }
 
 impl crate::pilot::Pilot {
-    /// The stealth types' pose for [`aspect_factor`]: the F-22A and the RAH-66, and the F-117A
-    /// in a campaign (the classic missions keep its classic return); None for the others.
+    /// The stealth types' pose for [`aspect_factor`]: the F-22A, the F-35C with its stores
+    /// inside and the RAH-66, and the F-117A in a campaign (the classic missions keep its
+    /// classic return); None for the others.
     pub(crate) fn pose(&self, campaign: bool) -> Option<Pose> {
         let f117 = !self.lockheed
             && !self.external_stores
             && !self.helicopter
             && !self.raptor
+            && !self.lightning
             && !self.galaxy;
-        (self.raptor || self.comanche || (campaign && f117)).then(|| {
+        let f35 = self.lightning && !self.external_stores;
+        (self.raptor || f35 || self.comanche || (campaign && f117)).then(|| {
             let rad = |b: i32| s16(b) as f32 * std::f32::consts::PI / 32768.0;
             Pose {
                 gear_down: self.pflags & pflags::GEAR_UP == 0,
@@ -143,11 +151,14 @@ impl crate::pilot::Pilot {
     }
 
     /// The aircraft's radar return in 32nds of the usual one: in a campaign [`F117_RCS`] for
-    /// the F-117A with its bays, [`F22_RCS`] for the F-22A; the F-22A's as much under the
-    /// classic return in the other missions; the C-5's [`GALAXY_RCS`] everywhere.
+    /// the F-117A with its bays, [`F22_RCS`] for the F-22A, [`F35_RCS`] for the F-35C without
+    /// stores on its wing pylons; the F-22A's and the F-35C's as much under the classic return
+    /// in the other missions; the C-5's [`GALAXY_RCS`] everywhere.
     pub(crate) fn rcs(&self, campaign: bool) -> i32 {
         if self.raptor {
             if campaign { F22_RCS } else { 32 * F22_RCS / F117_RCS }
+        } else if self.lightning && !self.external_stores {
+            if campaign { F35_RCS } else { 32 * F35_RCS / F117_RCS }
         } else if self.galaxy {
             GALAXY_RCS
         } else if !campaign || self.lockheed || self.external_stores || self.helicopter {
@@ -159,7 +170,11 @@ impl crate::pilot::Pilot {
 
     /// The height (ft) below which ground radars lose the aircraft in the ground clutter.
     pub(crate) fn low_level_ft(&self) -> i32 {
-        if self.tornado { TORNADO_LOW_LEVEL_FT } else { LOW_LEVEL_FT }
+        if self.tornado || self.strike_eagle || self.rafale {
+            TORNADO_LOW_LEVEL_FT
+        } else {
+            LOW_LEVEL_FT
+        }
     }
 }
 
@@ -186,8 +201,10 @@ pub struct DetectCtx<'a> {
     /// A stealth type: its return depends on where the radar sees it from ([`aspect_factor`]);
     /// None: the classic rule (pulse radars see the beam best).
     pub aspect: Option<Pose>,
-    /// Theater terrain grid (16 x 16 cells, 256 bytes).
+    /// Theater terrain grid (16 x 16 cells for a classic theater).
     pub grid: &'a [u8],
+    /// The theater's size (the grid has 16 cells per 512 km).
+    pub span: stealth_formats::Span,
     /// The mountains, which hide the player from radars behind them.
     pub relief: Option<&'a Relief>,
     /// The rolling hills, which do too (low flyers behind them).
@@ -214,8 +231,8 @@ pub fn detect(
     let dy = s16(c.py - sy);
     let dx = s16(c.px - sx);
     let rng = approx(dx, dy) >> 6;
-    let gi = (((c.py & 0xFFFF) >> 11) * 16 + ((c.px & 0xFFFF) >> 11)) as usize;
-    let t = c.grid.get(gi).map_or(0, |&g| (g & 0xC) as i32);
+    let gi = c.span.index(c.px, c.py, 16);
+    let t = gi.and_then(|gi| c.grid.get(gi)).map_or(0, |&g| (g & 0xC) as i32);
     let cx = s16(2 * c.diff + tier + 1);
     let num = (leth - rng) * (t * cx);
     let mut score = s16(cdiv(num, leth));
@@ -296,6 +313,7 @@ impl Sim {
             low_level_ft: self.pl.low_level_ft(),
             aspect: self.pl.pose(self.opts.campaign),
             grid: &self.grid,
+            span: self.span,
             relief: self.tiles.as_ref().map(|t| &t.relief),
             hills: self.tiles.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat()),
         }
@@ -625,6 +643,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if self.guided(spec) {
             let tgt = self.player_target().p;
@@ -762,6 +781,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if self.guided(u.missile) {
             let pos = [u.wx as f64, u.wy as f64, (u.alt - 25) as f64];
@@ -779,11 +799,13 @@ impl Sim {
         });
     }
 
-    /// Nearest friendly / neutral base (every 8 frames).
+    /// Nearest friendly / neutral base (every 8 frames); a helicopter's may be a forward
+    /// arming and refuelling point.
     pub(crate) fn find_nearest_base(&mut self) {
         let (mut best, mut bd) = (-1, 0x7FFF);
+        let kinds = 0x201 | if self.pl.helicopter { oflags::FARP } else { 0 };
         for (i, o) in self.objects.iter().enumerate().skip(3) {
-            if o.flags & 0x201 != 0 && (o.flags >> 8) & 5 != 0 {
+            if o.flags & kinds != 0 && (o.flags >> 8) & 5 != 0 {
                 let d = approx(self.pl.p.mx - o.x, self.pl.p.my - o.y);
                 if d < bd {
                     bd = d;
@@ -1099,6 +1121,7 @@ mod tests {
 
     fn ctx(grid: &[u8], heading: i32, vel: i32) -> DetectCtx<'_> {
         DetectCtx {
+            span: Default::default(),
             px: 0x4000,
             py: 0x4000,
             alt: 0,
@@ -1199,6 +1222,7 @@ mod tests {
         for ((sx, sy, salt, typ, px, py, vz, h, v, d, l, t, th), want) in cases {
             let grid = vec![t; 256];
             let c = DetectCtx {
+                span: Default::default(),
                 px,
                 py,
                 alt: vz,
@@ -1225,5 +1249,6 @@ mod tests {
 /// fly for the enemy: the MiG-29, MiG-31, Su-27, Su-34 and Su-35. A radar sees one only as a
 /// strobe on its bearing, without its range, until it burns through.
 pub fn jammer_type(spec: i32) -> bool {
-    matches!(spec, 2 | 3 | 4 | 31 | 32)
+    use crate::ai_missions::{SU30, SU33, SU35};
+    matches!(spec, 2 | 3 | 4 | 31 | SU35 | SU33 | SU30)
 }

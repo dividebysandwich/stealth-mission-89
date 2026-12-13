@@ -234,9 +234,13 @@ const MARKS_LOW_Y: f32 = 0.08;
 const MARKS_NEAR_M: f32 = 300.0;
 const MARKS_FAR_M: f32 = 1500.0;
 
+/// The cameras of the main view (not the offscreen ones, nor the 2D ones drawing the menus or
+/// showing the scaled view, `render_scale.rs`).
+type MainViews = (Without<crate::camera::OffscreenCamera>, Without<Camera2d>);
+
 /// Moves the runway markings down near the camera (`RunwayMarks`).
 fn lower_runway_marks(
-    cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
+    cameras: Query<(&Camera, &GlobalTransform), MainViews>,
     mut marks: Query<(&RunwayMarks, &GlobalTransform, &mut Transform)>,
 ) {
     let Some((_, cam)) = cameras.iter().find(|(c, _)| c.is_active) else { return };
@@ -320,7 +324,7 @@ fn parse_conds(name: &str) -> Vec<(usize, i16)> {
 /// nearest of them counts.
 #[allow(clippy::type_complexity)]
 fn update_camera_distance(
-    cameras: Query<(&Camera, &GlobalTransform), Without<crate::camera::OffscreenCamera>>,
+    cameras: Query<(&Camera, &GlobalTransform), MainViews>,
     track: Query<(&Camera, &GlobalTransform), With<crate::trackcam::TrackCamera>>,
     recon: Query<
         (&Camera, &GlobalTransform),
@@ -383,8 +387,9 @@ const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
     ("libya", &[(23, 0.66), (39, 0.5), (54, 0.32), (69, 0.32), (75, 0.35), (77, 0.2)]),
     // destroyer
     ("middle_east", &[(76, 0.32)]),
-    // destroyer, Typhoon, Krivak
-    ("north_cape", &[(64, 0.32), (75, 0.7), (77, 0.65)]),
+    // destroyer, Typhoon, Krivak, submarine pen (placed on the LOD3 grid, 16 times its LOD1
+    // size: a wall 7.7 km long and 1 km high)
+    ("north_cape", &[(64, 0.32), (70, 1.0 / 32.0), (75, 0.7), (77, 0.65)]),
     // oil tanker, village, missile boat, destroyer, Aegis cruiser
     ("persian_gulf", &[(25, 0.66), (40, 0.5), (69, 0.32), (76, 0.32), (89, 0.37)]),
     // destroyer, town, missile boat
@@ -416,12 +421,16 @@ fn hot_tile_mesh(name: &str) -> bool {
     }
     let Some((theater, shape)) = model.rsplit_once('_') else { return false };
     let Ok(shape) = shape.parse::<u16>() else { return false };
+    // (The SAM systems' shared models are all vehicles.)
+    if theater == crate::sam_models::FILE {
+        return true;
+    }
     let library = library_of(theater);
     HOT_TILES.iter().any(|(l, s)| *l == library && s.contains(&shape))
 }
 
 /// The classic model library a theater's tile models come from (tools/theater/regions).
-fn library_of(theater: &str) -> &str {
+pub(crate) fn library_of(theater: &str) -> &str {
     match theater {
         "ukraine" | "suwalki" | "gulf_of_finland" => "central_europe",
         t => t,
@@ -429,7 +438,7 @@ fn library_of(theater: &str) -> &str {
 }
 
 /// Real-size factor of a tile model named `<theater>_<shape>` (1 for the rest).
-fn real_scale(name: &str) -> f32 {
+pub(crate) fn real_scale(name: &str) -> f32 {
     let Some((theater, shape)) = name.rsplit_once('_') else { return 1.0 };
     let Ok(shape) = shape.parse::<u16>() else { return 1.0 };
     let library = library_of(theater);
@@ -458,7 +467,13 @@ pub struct LodBias(pub f32);
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn apply_model_state(
-    roots: Query<(&ModelState, &CameraDistance, Option<&LodRange>, Option<&LodBias>)>,
+    roots: Query<(
+        &ModelState,
+        &CameraDistance,
+        Option<&LodRange>,
+        Option<&LodBias>,
+        Has<crate::sim_render::SimObject>,
+    )>,
     mut lods: Query<
         (&LodLevel, &mut LodShown, &mut Visibility),
         (Without<CondNode>, Without<ArticulatedPart>),
@@ -471,8 +486,10 @@ fn apply_model_state(
     detail: Option<Res<crate::palette::DetailLevel>>,
     budget: Option<Res<crate::scenery::budget::SceneryBudget>>,
 ) {
-    // The Alt-D setting and the automatic scenery detail (VR).
-    let reduce = detail.map_or(1.0, |d| d.lod_range()) * budget.map_or(1.0, |b| b.ranges().lod);
+    // The Alt-D setting and the automatic scenery detail (VR), which leaves the simulation's
+    // aircraft and vehicles alone: they are few, and what the player is looking for.
+    let chosen = detail.map_or(1.0, |d| d.lod_range());
+    let scenery = chosen * budget.map_or(1.0, |b| b.ranges().lod);
     // Each model's levels (level, max_dist), gathered once: looking them up among all the
     // levels for each level took the Steam Frame 2.7 ms a frame.
     let mut levels: HashMap<Entity, Vec<(u32, f32)>> = HashMap::new();
@@ -480,8 +497,8 @@ fn apply_model_state(
         levels.entry(l.root).or_default().push((l.level, l.max_dist));
     }
     for (lod, mut shown, mut vis) in &mut lods {
-        let Ok((_, dist, range, bias)) = roots.get(lod.root) else { continue };
-        let reduce = reduce * bias.map_or(1.0, |b| b.0);
+        let Ok((_, dist, range, bias, unit)) = roots.get(lod.root) else { continue };
+        let reduce = if unit { chosen } else { scenery } * bias.map_or(1.0, |b| b.0);
         let siblings = levels.get(&lod.root).map_or(&[][..], |v| &v[..]);
         // The chosen level is the first whose max_dist covers the distance.
         let prev = siblings

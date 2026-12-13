@@ -46,6 +46,22 @@ pub fn field(f: &HudFrame) -> (Vec2, Vec2) {
     (FIELD.0, Vec2::new(FIELD.1.x, bottom.clamp(FIELD_LOWEST, HEIGHT as f32 - FIELD_MARGIN)))
 }
 
+/// The heading tape's row, and the room over it its numbers take.
+const HEADING_ROW: f32 = 58.0;
+const HEADING_ROOM: f32 = 34.0;
+/// The lowest the top of the picture drops to stay on a short combiner (rows over the
+/// boresight left for it).
+const TOP_DROP_ROOM: f32 = 110.0;
+
+/// How far the heading tape and the readouts along the top are drawn lower than on the
+/// F-117A's combiner: under the glass's upper edge (`HudFrame::field_top`), where that is
+/// lower than they are.
+pub fn top_drop(f: &HudFrame) -> f32 {
+    f.field_top.map_or(0.0, |top| {
+        (top + HEADING_ROOM - HEADING_ROW).clamp(0.0, CY - TOP_DROP_ROOM - HEADING_ROW)
+    })
+}
+
 /// The canvas row (at `scale`) a point seen from the eye shows on (cockpit frame, metres from
 /// the eye), a little below it (the glass's lower edge is seen over the glare shield); None
 /// when it is not ahead.
@@ -347,14 +363,17 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
 /// Upper left: load factor, Mach, maximum load factor.
 pub(super) fn load_and_mach(c: &mut Canvas, f: &HudFrame) {
     let g = f.gees as f32 / 16.0;
-    text(c, 300.0, 100.0, &format!("{g:.1}"), Align::Left);
+    // (Dropped beside the airspeed scale, they stand clear of its ticks.)
+    let drop = top_drop(f);
+    let x = if drop > 0.0 { 326.0 } else { 300.0 };
+    text(c, x, 100.0 + drop, &format!("{g:.1}"), Align::Left);
     let mach = if f.mach < 1.0 {
         format!(".{:02}", (f.mach * 100.0).round().min(99.0) as i32)
     } else {
         format!("{:.2}", f.mach)
     };
-    text(c, 300.0, 126.0, &mach, Align::Left);
-    text(c, 300.0, 152.0, &format!("{:.1}", f.state.max_gees as f32 / 16.0), Align::Left);
+    text(c, x, 126.0 + drop, &mach, Align::Left);
+    text(c, x, 152.0 + drop, &format!("{:.1}", f.state.max_gees as f32 / 16.0), Align::Left);
 }
 
 /// Below this airspeed a helicopter's HUD shows the hover drift vector, not the flight path.
@@ -567,7 +586,7 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
 /// Heading tape along the top: 6 pixels per degree, labels every 10 degrees in tens.
 pub(super) fn heading(c: &mut Canvas, f: &HudFrame) {
     let hdg = f.heading as f32 / 65536.0 * 360.0;
-    let (y, half) = (58.0, 170.0);
+    let (y, half) = (HEADING_ROW + top_drop(f), 170.0);
     if f.state.declutter == 2 {
         boxed(c, CX, y - 10.0, &format!("{:03}", hdg.round() as i32 % 360), 3, Align::Centre);
         return;

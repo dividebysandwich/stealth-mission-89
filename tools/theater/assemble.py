@@ -33,9 +33,13 @@ geo = common.load(sys.argv[1])
 
 UNIT_WU = {1: 1, 2: 4, 3: 16, 4: 64}
 MOUNTAIN_BASE = 110  # models.py's mountain ranges
+FARP = 126  # models.py's forward arming and refuelling point
+# World object flags of one: friendly, a helicopter base (`stealth_mission::world::F::FARP`).
+FARP_FLAGS = 0x2400
 THEATER_IDS = ["libya", "persian_gulf", "north_cape", "central_europe", "vietnam", "middle_east", "desert_storm", "cuba",
                "korea", "ukraine", "gulf_of_finland", "suwalki"]
-DIM = {1: 256, 2: 64, 3: 16}
+SPAN = geo.SPAN  # 512 km blocks a side
+DIM = {1: 256 * SPAN, 2: 64 * SPAN, 3: 16 * SPAN}
 
 LIBRARY = json.load(open(os.path.join(HERE, "libraries", geo.LIBRARY + ".json")))
 # The region's own names for library models (the kinds its layouts use) come on top.
@@ -175,6 +179,19 @@ def wu(x_m):
     return x_m / geo.WU
 
 
+def in_mountain(x, y, margin=300.0):
+    """The point (theater metres) on a mountain range of the region (its footprint, ragged
+    out to 1.04 of its ellipse, and `margin` metres round it)."""
+    for lon, lat, length, width, _, bearing in geo.MOUNTAINS:
+        cx, cy = geo.ll(lon, lat)
+        b = math.radians(bearing)
+        along = (x - cx) * math.sin(b) + (y - cy) * math.cos(b)
+        across = (x - cx) * math.cos(b) - (y - cy) * math.sin(b)
+        if math.hypot(along / (length * 520.0 + margin), across / (width * 520.0 + margin)) < 1.0:
+            return True
+    return False
+
+
 class Layout:
     def __init__(self, meta):
         self.meta = meta
@@ -242,9 +259,11 @@ class Layout:
             self.land(x + r * math.cos(k * math.tau / 8), y + r * math.sin(k * math.tau / 8)) for k in range(8))
 
     def template_dry(self, name, c1, r1):
-        """Every object of a LOD1 template in cell (c1, r1) on dry land."""
+        """Every object of a LOD1 template in cell (c1, r1) on dry land, clear of the mountain
+        ranges."""
         cx, cy = self.centre_m(1, c1, r1)
-        return all(self.dry(cx + dx, cy + dy) for dx, dy, kind in TEMPLATES[name] if K(kind) is not None)
+        return all(self.dry(cx + dx, cy + dy) and not in_mountain(cx + dx, cy + dy)
+                   for dx, dy, kind in TEMPLATES[name] if K(kind) is not None)
 
     def land_cell(self, lod, c, r, n=5, margin=0.0):
         size = 4096 * UNIT_WU[lod] * geo.WU
@@ -273,10 +292,12 @@ class Layout:
         self.field_of = {}  # airbase name -> runway centre (metres)
         self.airstrips = []
         self.carriers = []
+        self.farps = []  # (name, placement)
         self.airbases()
         self.npps()
         self.towns()
         self.sites()
+        self.farp_sites()
         self.kerch_bridge()
         self.road_net = self.roads()
         self.city_sams()
@@ -328,6 +349,26 @@ class Layout:
         for name, lon, lat in [groups] if groups and isinstance(groups[0], str) else groups:
             x, y = geo.ll(lon, lat)
             self.carriers.append((name, self.put(2, x, y, CARRIER)))
+
+    def farp_sites(self):
+        """The forward arming and refuelling points: each in the middle of a free LOD1 cell
+        (the nearest to its place within 3) on friendly dry land off the airfields."""
+        for name, lon, lat in geo.FARPS:
+            x, y = geo.ll(lon, lat)
+            c1, r1 = self.cell(1, x, y)
+            best = None
+            for dc in range(-3, 4):
+                for dr in range(-3, 4):
+                    c, r = c1 + dc, r1 + dr
+                    cx, cy = self.centre_m(1, c, r)
+                    if ((c, r) not in self.objs[1] and self.land_cell(1, c, r, 3) and self.dry(cx, cy, 250)
+                            and not in_mountain(cx, cy) and not self.red(cx, cy) and not self.on_field(cx, cy, 900)
+                            and (best is None or dc * dc + dr * dr < best[0])):
+                        best = (dc * dc + dr * dr, c, r)
+            if best is None:
+                print("no room for the FARP of", name)
+                continue
+            self.farps.append((name, self.put_at_cell(1, best[1], best[2], 0, 0, FARP)))
 
     def npps(self):
         for name, lon, lat, kind in geo.NPPS:
@@ -423,11 +464,14 @@ class Layout:
 
     def site_cell(self, x, y, name):
         """LOD1 cell for a site: the one under it, or the nearest one with all of the site's
-        template on land."""
+        template on land (within 3 cells, else within 8: off a mountain range)."""
+        return self.site_cell_within(x, y, name, 3) or self.site_cell_within(x, y, name, 8)
+
+    def site_cell_within(self, x, y, name, n):
         c1, r1 = self.cell(1, x, y)
         best = None
-        for dc in range(-3, 4):
-            for dr in range(-3, 4):
+        for dc in range(-n, n + 1):
+            for dr in range(-n, n + 1):
                 cx, cy = self.centre_m(1, c1 + dc, r1 + dr)
                 if (self.land_cell(1, c1 + dc, r1 + dr, 3) and self.template_dry(name, c1 + dc, r1 + dr)
                         and (c1 + dc, r1 + dr) not in self.objs[1]
@@ -656,8 +700,8 @@ class Layout:
         patterns = FILLER
         sparse = getattr(geo, "SPARSE_FOREST", True)
         self.pattern_cells = {}
-        for r2 in range(64):
-            for c2 in range(64):
+        for r2 in range(DIM[2]):
+            for c2 in range(DIM[2]):
                 if (c2, r2) in busy2:
                     continue
                 if not self.land_cell(2, c2, r2, 5):
@@ -684,7 +728,7 @@ class Layout:
     # --- grids ---------------------------------------------------------------------------
 
     def grids(self):
-        """Tile types per level, deduplicated (types are bytes)."""
+        """Tile types per level, deduplicated (types are 16-bit words)."""
         lod1_types = {(): 0}
         lod1_list = [[]]
 
@@ -709,8 +753,8 @@ class Layout:
         lod3_list = []
         lod3_types = {}
         lod3 = []
-        for r in range(16):
-            for c in range(16):
+        for r in range(DIM[3]):
+            for c in range(DIM[3]):
                 subs = tuple(t2(c * 4 + (k & 3), r * 4 + (k >> 2)) for k in range(16))
                 key = (tuple(self.objs[3].get((c, r), [])), subs)
                 if key not in lod3_types:
@@ -720,8 +764,9 @@ class Layout:
         lod4_types = {}
         lod4_list = []
         lod4 = []
-        for r in range(-2, 6):
-            for c in range(-2, 6):
+        n4 = 4 * SPAN
+        for r in range(-2, n4 + 2):
+            for c in range(-2, n4 + 2):
                 shape = self.meta["lod4"]["%d,%d" % (c, r)]
                 key = ((0, 0, shape),) + tuple(self.objs[4].get((c, r), []))
                 if key not in lod4_types:
@@ -729,20 +774,21 @@ class Layout:
                     lod4_list.append(list(key))
                 lod4.append(lod4_types[key])
         print("tile types: lod1 %d, lod2 %d, lod3 %d, lod4 %d" % (len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)))
-        assert max(len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)) <= 256, "too many tile types"
+        assert max(len(lod1_list), len(lod2_list), len(lod3_list), len(lod4_list)) <= 65536, "too many tile types"
         g2 = [t for _, subs in lod3_list for t in subs]
         g1 = [t for _, subs in lod2_list for t in subs]
         tiles = [[[]], lod1_list, [o for o, _ in lod2_list], [o for o, _ in lod3_list], lod4_list]
-        inner4 = [lod4[(c + 2) + (r + 2) * 8] for r in range(4) for c in range(4)]
+        inner4 = [lod4[(c + 2) + (r + 2) * (n4 + 4)] for r in range(n4) for c in range(n4)]
         return {"lod4": lod4, "lod3": lod3, "lod2": g2, "lod1": g1, "inner4": inner4, "tiles": tiles}
 
     def territory(self):
-        """16x16 grid, row 0 north: side (3 friendly, 0 enemy), terrain class (8 land, 4 water)
-        and 0x10 for enemy forces massed near the front."""
-        grid = [0] * 256
+        """Grid of 32 km cells (16x16 per 512 km), row 0 north: side (3 friendly, 0 enemy),
+        terrain class (8 land, 4 water) and 0x10 for enemy forces massed near the front."""
+        cells = 16 * SPAN
+        grid = [0] * (cells * cells)
         size = 32_000.0
-        for row in range(16):
-            for col in range(16):
+        for row in range(cells):
+            for col in range(cells):
                 land = blue = 0
                 n = 8
                 for i in range(n):
@@ -754,14 +800,14 @@ class Layout:
                 friendly = blue * 2 > land if land else self.sides.blue_at((col + 0.5) * size, (row + 0.5) * size)
                 # A cell holding an enemy airfield (and no friendly one) is the enemy's, however
                 # much of it is friendly ground (a base on a border river).
-                cell_of = lambda t: Layout.map_pos(t)[0] // 2048 == col and 15 - Layout.map_pos(t)[1] // 2048 == row
+                cell_of = lambda t: Layout.map_pos(t)[0] // 2048 == col and (0x7FFF - Layout.map_pos(t)[1]) // 2048 == row
                 if friendly and any(cell_of(t) for _, t in self.red_bases) and not any(cell_of(t) for _, t in self.blue_bases):
                     friendly = False
                 v = (3 if friendly else 0) | (8 if land * 3 >= n * n else 4)
                 cx, cy = (col + 0.5) * size, (row + 0.5) * size
                 if not friendly and land and geo.dist_to_front(cx, cy, self.front) < 40_000:
                     v |= 0x10
-                grid[(15 - row) * 16 + col] = v
+                grid[(cells - 1 - row) * cells + col] = v
         return grid
 
 
@@ -789,6 +835,8 @@ def build_world(lay):
     fixed = {i: m["name"] for i, m in models.items() if not m.get("unnamed")}
     # The names of the special target models standing in for a target.
     fixed.update({92: "Special Object 1", 93: "Special Object 2"})
+    if lay.farps:
+        fixed[FARP] = "FARP"
     # The Crimean bridge's arches are bridges to strike, like the library's (by role: their
     # names would crowd towns out of the name table).
     arches = [kerch.ROAD_ARCH, kerch.RAIL_ARCH] if "kerch_bridge" in geo.EXTRA_MODELS else []
@@ -856,6 +904,9 @@ def build_world(lay):
     for name, t, friendly in lay.airstrips:
         if friendly:
             objects.append(obj(name, t, 0, 0xC01, K("airstrip")))
+    # (Before the airfields: the first friendly object from the end is still an airfield.)
+    for name, t in lay.farps:
+        objects.append(obj(name, t, 0, FARP_FLAGS, FARP))
     for name, t in lay.blue_bases:
         objects.append(obj(name, t, 0, 0x401, BASE))
     for name, t in lay.carriers:
@@ -949,10 +1000,11 @@ def write_ron(lay, grids, world, model_count, model_attr):
     towns = ",\n        ".join(
         "(name: %s, x: %.1f, y: %.1f, r: %.1f, kind: %d, ruined: %.2f)" % (ron_str(n), x, y, r, k, ru)
         for n, x, y, r, k, ru in lay.town_sites)
+    span = "\n        span: %d," % SPAN if SPAN > 1 else ""
     text = f"""(
     id: "{geo.ID}",
     index: {THEATER_IDS.index(geo.ID)},
-    grid: (
+    grid: ({span}
         lod4: {ron_list(grids['lod4'])},
         lod3: {ron_list(grids['lod3'])},
         lod2: {ron_list(grids['lod2'])},
@@ -1020,7 +1072,7 @@ def write_json(grids, world, launch, road_net=None):
         "world": world,
         "g": [[0] * 512, grids["lod1"], grids["lod2"], grids["lod3"], grids["inner4"]],
         "tiles": [[[list(o) for o in t] for t in lv] for lv in grids["tiles"]],
-        "grid_size": [1024, 256, 64, 16, 4],
+        "grid_size": [1024 * SPAN, 256 * SPAN, 64 * SPAN, 16 * SPAN, 4 * SPAN],
     }
     jsonfmt.write(os.path.join(ROOT, "assets", "mission", "theaters", geo.ID + ".json"), td)
 
@@ -1033,6 +1085,8 @@ def main():
     grids = lay.grids()
     world, launch = build_world(lay)
     world["grid"] = lay.territory()
+    if SPAN > 1:
+        world["span"] = SPAN
     model_count, model_attr = merge_models(new_glb, meta)
     write_ron(lay, grids, world, model_count, model_attr)
     write_json(grids, world, launch, lay.road_net)

@@ -67,7 +67,8 @@ pub struct BeamMaterial {
 /// A beam's light, warm white.
 const BEAM_COLOUR: Vec3 = Vec3::new(1.0, 0.95, 0.85);
 /// Through the goggles: the tube's green (linear), not its white-hot highlight, which the beams'
-/// additive light would otherwise reach (gl/effects.glsl `NVG_BEAM` must say the same).
+/// additive light would otherwise reach (gl/effects.glsl and beam.wgsl `NVG_BEAM` must say the
+/// same).
 const NVG_BEAM: Vec3 = Vec3::new(0.0707, 0.6995, 0.0290);
 
 impl BeamMaterial {
@@ -335,12 +336,17 @@ fn dim(
 /// in the goggles' green like everything else.
 fn goggles(
     hud: Option<Res<crate::hud::HudState>>,
+    tube: Option<Res<crate::goggles::Tube>>,
     settings: Res<crate::settings::Settings>,
     mut materials: ResMut<Assets<BeamMaterial>>,
     mut last: Local<Option<Vec4>>,
 ) {
     let mirrored = if crate::water_ssr::active(&settings) { 1.0 } else { 0.0 };
-    let colour = if hud.is_some_and(|h| h.nvg) { NVG_BEAM } else { BEAM_COLOUR }.extend(mirrored);
+    // With the goggles' tube (goggles.rs) only inside it (beam.wgsl `NVG_BEAM`): w + 2.
+    let tube = tube.is_some_and(|t| t.0);
+    let nvg = hud.is_some_and(|h| h.nvg) && !tube;
+    let colour =
+        if nvg { NVG_BEAM } else { BEAM_COLOUR }.extend(mirrored + 2.0 * tube as u32 as f32);
     // A new material (a searchlight's) starts warm white: look at them all while it differs.
     if *last == Some(colour) && materials.iter().all(|(_, m)| m.colour == colour) {
         return;

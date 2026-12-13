@@ -83,8 +83,10 @@ pub(super) fn draw_billboards(
     let Some(palette) = palette else { return };
     let Some(eye) = eye_position(&sets.p0(), &origin) else { return };
     let mut batches = sets.p1();
-    // The material: the haze distance, the lightning's flash.
-    let params = Vec4::new(1.0, shading.haze_distance * 1.6, state.flash.min(1.5), 0.0);
+    // The material: the haze distance, the lightning's flash; with the goggles' tube, 1 + the
+    // light the puffs keep outside it (`CloudShading::goggles`).
+    let goggles = if shading.goggles.x > 0.0 { 1.0 + shading.goggles.w } else { 0.0 };
+    let params = Vec4::new(1.0, shading.haze_distance * 1.6, state.flash.min(1.5), goggles);
     match &b.material {
         Some(m) => {
             if let Some(mat) = materials.get(m)

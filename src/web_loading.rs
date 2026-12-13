@@ -37,7 +37,8 @@ const QUIET_FRAMES: u32 = 8;
 const MAX_PIPELINE_WAIT: f32 = 55.0;
 
 /// The model files the menu's scenes draw from (besides the theater's own).
-const FILES: [&str; 4] = ["aircraft", "drones", "aaa", "special_targets"];
+const FILES: [&str; 6] =
+    ["aircraft", "aircraft_blue", "aircraft_red", "drones", "aaa", "special_targets"];
 /// Frames the scenery's words are up before the layout begins (painted before the page
 /// blocks).
 const SHOWN_FRAMES: u32 = 3;
@@ -147,6 +148,19 @@ fn report(
         ("scenery", 0, 0)
     } else {
         hold.0 = false;
+        // The warm-up's scenes play through first (`director::WARM_UP`), building their
+        // pipelines: the scenery's bar fills with them.
+        if let Some((done, all)) = director.as_ref().and_then(|d| d.warming()) {
+            let report = ("scenery", done, all);
+            if loading.last != Some(report) {
+                loading.last = Some(report);
+                call(
+                    "SM89_LOADING",
+                    &["scenery".into(), (done as u32).into(), (all as u32).into()],
+                );
+            }
+            return;
+        }
         if !director.is_some_and(|d| d.spawned) {
             return;
         }

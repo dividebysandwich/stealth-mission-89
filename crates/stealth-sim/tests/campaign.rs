@@ -379,7 +379,7 @@ fn a_long_campaign_stays_bounded() {
     assert!(sim.event_log().len() < 500);
 }
 
-use stealth_sim::aaa::{GroundKind, GroundUnit, NASAMS, PATRIOT, STINGER};
+use stealth_sim::aaa::{GroundKind, GroundUnit, MIM72, NASAMS, PATRIOT, STINGER};
 use stealth_sim::ai_loadout::{AIM9, AIM120, FighterTask};
 use stealth_sim::campaign::{CAP_BUBBLE, CAP_LEASH};
 
@@ -435,6 +435,31 @@ fn a_patriot_battery_shoots_down_raiders() {
     let mut seen = Vec::new();
     assert!(until_down(&mut sim, 8, 40 * 60, &mut seen), "the Patriots never got it");
     assert!(seen.contains(&PATRIOT));
+}
+
+#[test]
+fn a_restored_patriot_battery_stands_again_and_reloaded() {
+    let (_, mut sim) = campaign();
+    let home = find(&sim, 0x401, Some("Neuburg"));
+    let o = sim.objects()[home];
+    let (x, y) = (o.x + 0x100, o.y);
+    sim.place_patriot(x, y);
+    sim.place_patriot(x + 0x400, y);
+    let n = sim.units().len();
+    // The first battery's radar and a launcher destroyed, the other launchers fired out.
+    for (k, u) in sim.units_mut().iter_mut().enumerate().take(4) {
+        if k < 2 {
+            u.destroyed = true;
+        }
+        u.rounds = 0;
+    }
+    sim.units_mut()[4].destroyed = true;
+    sim.restore_battery(x, y);
+    assert_eq!(sim.units().len(), n, "no new units");
+    assert!(sim.units()[..4].iter().all(|u| !u.destroyed));
+    assert!(sim.units()[1].rounds > 0, "the restored launcher is full");
+    assert_eq!(sim.units()[2].rounds, 0, "a launcher that stood keeps what it has");
+    assert!(sim.units()[4].destroyed, "the other battery stays as it is");
 }
 
 #[test]
@@ -571,7 +596,166 @@ fn friendly_guns_and_stingers_defend_an_airfield() {
         }
     }
     assert!(down, "the airfield's guns never got it");
-    assert!(seen.iter().all(|&s| s == STINGER), "{seen:?}");
+    // The airfield's Stinger teams and, in the theater's Cold War, its Chaparral.
+    assert!(kinds.contains(&GroundKind::Chaparral));
+    assert!(seen.iter().all(|&s| s == STINGER || s == MIM72), "{seen:?}");
+}
+
+/// A campaign simulation of theater `theater` in `era` (as [`campaign`], which is Central
+/// Europe in its own era).
+fn campaign_in(theater: usize, era: stealth_mission::Era) -> Sim {
+    let d = data();
+    let s = MissionSettings {
+        theater,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        era,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.weather = Default::default();
+    Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() })
+}
+
+/// Holds flight `f` at (x, y) map units and `alt`, all but still (one that stands still
+/// counts as parked), for the frame to come.
+fn hold(sim: &mut Sim, f: usize, (x, y): (i32, i32), alt: i32) {
+    let u = &mut sim.flights_mut()[f];
+    if u.flags & fflags::DESTROYED == 0 {
+        (u.x, u.y, u.alt, u.speed) = (x, y, alt, 1);
+        (u.wx, u.wy) = (x << 5, y << 5);
+    }
+}
+
+/// The smallest angle between two bearings (rad).
+fn apart(a: f32, b: f32) -> f32 {
+    let d = (a - b).rem_euclid(std::f32::consts::TAU);
+    d.min(std::f32::consts::TAU - d)
+}
+
+/// A Chaparral's launch station rests along its hull; with a target it turns and elevates its
+/// rails onto it, and only then, the seeker locked, a missile leaves.
+#[test]
+fn a_chaparral_turns_its_rails_onto_the_target_before_it_fires() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let (home, f) = raid(&mut sim);
+    let o = sim.objects()[home];
+    sim.place_chaparral(o.x, o.y);
+    let k = sim.units().len() - 1;
+    let rest = sim.units()[k];
+    assert_eq!((rest.kind, rest.rounds, rest.aim_el), (GroundKind::Chaparral, 4, 0.0));
+    assert!(sim.aaa_blue(k));
+    // The raider held 2 km to the north-east, 1000 m up: bearing 45 degrees, 25 degrees up.
+    let at = (o.x + 0x60, o.y - 0x60);
+    let (az, el) = (std::f32::consts::FRAC_PI_4, (976.0f32).atan2(2121.0));
+    let turn = apart(rest.aim_az, az);
+    assert!(turn > 0.2, "its hull points at the target already: pick another spot");
+    // The raider up from its base first (far off still: the rails stay at rest).
+    run(&mut sim, &idle(), 60);
+    assert_eq!(sim.units()[k], rest);
+    let mut launch = None;
+    let mut turning = 0;
+    for frame in 0..40 * 15 {
+        hold(&mut sim, f, at, 2000);
+        sim.step(&idle(), 15);
+        let u = sim.units()[k];
+        if u.rounds < 4 {
+            launch = Some((frame, u));
+            break;
+        }
+        // Nothing in the air while the rails are still on their way.
+        assert!(sim.ai_missiles().iter().all(|m| m.spec != MIM72), "frame {frame}");
+        turning += !u.tracking as i32;
+    }
+    let (frame, u) = launch.expect("it never fired");
+    // On the target: the rails point at it, having turned and risen at their rates.
+    assert!(u.tracking);
+    assert!(apart(u.aim_az, az) < 0.06, "azimuth {} for {az}", u.aim_az);
+    assert!((u.aim_el - el).abs() < 0.06, "elevation {} for {el}", u.aim_el);
+    let slew = (turn / 0.9).max(el / 0.6);
+    assert!(turning as f32 >= slew * 15.0 - 2.0, "{turning} frames for {slew} s");
+    // And the seeker's 1.5 s lock after that.
+    assert!(frame as f32 >= (slew + 1.5) * 15.0 - 2.0, "frame {frame} for {slew} s");
+    // The missile leaves from the launch station: within a few metres of the vehicle.
+    let m = sim.ai_missiles().iter().find(|m| m.spec == MIM72).expect("a MIM-72");
+    let [e, n, _] = sim.units()[k].metres();
+    assert!((m.pos[0] - e).hypot(m.pos[1] - n) < 15.0, "{:?}", m.pos);
+    assert!(m.vel[2] > 0.0 && m.vel[0] > 0.0 && m.vel[1] > 0.0, "{:?}", m.vel);
+}
+
+/// It fires its four missiles one after the other, its rails empty are reloaded from its
+/// stockpile, and with nothing left to shoot at the launch station turns back to rest.
+#[test]
+fn a_chaparral_empties_its_rails_reloads_and_rests() {
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let (home, mut f) = raid(&mut sim);
+    let o = sim.objects()[home];
+    sim.place_chaparral(o.x, o.y);
+    let k = sim.units().len() - 1;
+    let rest = sim.units()[k];
+    let enemy = find(&sim, 0x001, Some("Komarno"));
+    let at = (o.x + 0x60, o.y - 0x60);
+    run(&mut sim, &idle(), 60);
+    let mut launches = Vec::new();
+    let mut rounds = 4;
+    for frame in 0..10 * 60 * 15 {
+        // The next raider once the last is down.
+        if sim.flights()[f].flags & fflags::DESTROYED != 0 {
+            f = sim.spawn_fighter(enemy, o.x, o.y, 8, false, FighterTask::Patrol);
+            sim.set_fighter_loadout(f, Default::default());
+        }
+        hold(&mut sim, f, at, 2000);
+        sim.step(&idle(), 15);
+        let u = sim.units()[k];
+        if u.rounds < rounds {
+            rounds = u.rounds;
+            launches.push(frame);
+        }
+        if rounds == 0 {
+            break;
+        }
+    }
+    assert_eq!(launches.len(), 4, "{launches:?}");
+    assert!(launches.windows(2).all(|w| w[1] - w[0] >= 6 * 15 - 1), "{launches:?}");
+    // Empty, its crew reloads it from its stockpile (four minutes of the host's clock).
+    assert_eq!(sim.stockpile(k), 8);
+    sim.tick_refills(1.0);
+    assert!(sim.refill_left(k) > 0.0);
+    sim.tick_refills(240.0);
+    assert_eq!((sim.units()[k].rounds, sim.stockpile(k)), (4, 4));
+    // Nothing to shoot at: the rails come down and round to where they rest.
+    for u in sim.flights_mut().iter_mut() {
+        u.flags |= fflags::DESTROYED;
+    }
+    run(&mut sim, &idle(), 20);
+    let u = sim.units()[k];
+    assert!(!u.tracking);
+    assert!(apart(u.aim_az, rest.aim_az) < 1e-3 && u.aim_el.abs() < 1e-3, "{u:?}");
+}
+
+/// The Chaparral serves from 1969 to 1998: a theater's Cold War airfields have one, today's
+/// have none, and a site asked for today gets the era's gun.
+#[test]
+fn the_chaparral_serves_only_in_its_years() {
+    use stealth_mission::Era;
+    let count = |sim: &Sim| sim.units().iter().filter(|u| u.kind == GroundKind::Chaparral).count();
+    for (theater, era, fielded) in
+        [(3, Era::Native, true), (3, Era::Modern, false), (9, Era::Native, false)]
+    {
+        let mut sim = campaign_in(theater, era);
+        quiet(&mut sim);
+        let home = find(&sim, 0x401, None);
+        let o = sim.objects()[home];
+        sim.place_defences(o.x, o.y, true, true);
+        assert_eq!(count(&sim), fielded as usize, "theater {theater} {era:?}: airfield");
+        sim.place_chaparral(o.x + 0x40, o.y);
+        assert_eq!(count(&sim), 2 * fielded as usize, "theater {theater} {era:?}: site");
+        let last = sim.units().last().unwrap().kind;
+        assert_eq!(last == GroundKind::Gepard, !fielded, "theater {theater} {era:?}: {last:?}");
+    }
 }
 
 #[test]
@@ -1323,6 +1507,58 @@ fn the_cargo_runs_hunters_follow_the_player_flying_it() {
     assert!(side <= 4 && (gy - my).abs() <= 4, "goal {:?} vs {:?}", (gx, gy), (mx, my));
 }
 
+/// An AI jet off a runway climbs out steeply enough to clear the trees past its end: well up
+/// within a few hundred metres of lifting off.
+#[test]
+fn ai_jets_climb_clear_after_takeoff() {
+    use stealth_sim::ai_missions::{AiTask, F16, F111};
+    let d = data();
+    for spec in [F16, F111] {
+        let s = MissionSettings {
+            theater: 0,
+            roe: 2,
+            opponents: 1,
+            kind: MissionKind::Strike,
+            ..Default::default()
+        };
+        let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+        m.world = d.gdata.theaters[0].world.clone();
+        m.weather = Default::default();
+        let mut sim =
+            Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+        quiet(&mut sim);
+        let b = (0..sim.objects().len())
+            .find(|&i| {
+                let o = sim.objects()[i];
+                o.flags & oflags::AIRFIELD != 0 && o.flags & oflags::CARRIER == 0
+            })
+            .expect("an airfield");
+        let (bx, by) = (sim.objects()[b].x, sim.objects()[b].y);
+        let i =
+            sim.spawn_ai_mission(b, spec, AiTask::Patrol(bx, by.wrapping_add(0x4000)), 300, true);
+        let ground = sim.flights()[i].alt;
+        let mut lift: Option<(i32, i32)> = None;
+        let mut height = None;
+        for _ in 0..15 * 60 {
+            sim.step(&idle(), 15);
+            let u = sim.flights()[i];
+            match lift {
+                None if u.alt > ground => lift = Some((u.wx, u.wy)),
+                Some((x, y)) => {
+                    let gone = ((u.wx - x) as f64).hypot((u.wy - y) as f64) * 0.488;
+                    if gone >= 600.0 {
+                        height = Some((u.alt - ground) as f64 * 0.488);
+                        break;
+                    }
+                }
+                None => {}
+            }
+        }
+        let height = height.expect("the jet got airborne and 600 m on");
+        assert!(height > 60.0, "spec {spec} only {height:.0} m up 600 m past lift-off");
+    }
+}
+
 /// AI jets taking off from a carrier take its four catapults, a fifth queued behind one: each
 /// held there with no speed through the run-up and the shooter's signal, then shot off along
 /// the track at take-off speed, never two on one catapult.
@@ -1569,6 +1805,50 @@ fn a_nasams_battery_engages_a_cruise_missile() {
     assert!(engaged, "the NASAMS never fired at it");
 }
 
+/// A Tomahawk passes over an enemy SAM site: one of the old systems (an SA-2) lets it go, one
+/// made for such targets (an SA-15) fires at it.
+#[test]
+fn only_the_sams_made_for_it_engage_a_tomahawk() {
+    use stealth_sim::strike_missiles::MissileKind;
+    // Radar types (assets/sim/units.ron): the SA-2, the SA-15.
+    for (radar, fires) in [(1, false), (26, true)] {
+        let (_, mut sim) = campaign();
+        quiet(&mut sim);
+        let site = (3..sim.objects().len())
+            .find(|&i| sim.objects()[i].flags & 0xF0F == 0 && i < 40)
+            .expect("an enemy site");
+        sim.objects_mut()[site].unit_type = radar;
+        let o = sim.objects()[site];
+        let i = sim.launch_strike_missile(
+            MissileKind::Tomahawk,
+            (o.x + 1500, o.y),
+            Some(300),
+            (o.x - 1500, o.y + 20),
+            None,
+            902,
+        );
+        let mut engaged = false;
+        let mut over = false;
+        for _ in 0..400 {
+            let ev = run(&mut sim, &idle(), 1);
+            engaged |= sim.ai_missiles().iter().any(|m| m.target == i && !m.blue);
+            let u = sim.flights()[i];
+            over |= (u.x - o.x).abs() < 0x40 && (u.y - o.y).abs() < 0x40;
+            if ev.iter().any(|e| {
+                matches!(
+                    e,
+                    SimEvent::StrikeMissileImpact { tag: 902, .. }
+                        | SimEvent::CampaignFlightDestroyed { tag: 902, .. }
+                )
+            }) {
+                break;
+            }
+        }
+        assert!(over || engaged, "radar {radar}: the missile never came by the site");
+        assert_eq!(engaged, fires, "radar {radar}");
+    }
+}
+
 /// A Tu-95 flies to its launch point and lets its Kh-101s go, then turns home; an Iskander
 /// TEL drives to its firing point and fires.
 #[test]
@@ -1753,6 +2033,56 @@ fn a_wingman_launches_after_its_lead() {
     assert!(u.speed >= 150 && u.flags & fflags::DESTROYED == 0);
 }
 
+/// Two wingmen on a carrier take two other catapults; Three holds until Two is launched.
+#[test]
+fn wingmen_launch_one_after_the_other() {
+    use stealth_sim::catapult::{AiLaunch, Phase, from_report, report};
+    let d = data();
+    let s = MissionSettings {
+        theater: 1,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[1].world.clone();
+    m.weather = Default::default();
+    let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & oflags::CARRIER != 0)
+        .expect("a carrier");
+    let mut p = sim.start_state_at(b);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, F16, 2);
+    run(&mut sim, &p, 20);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 2);
+    let cats: Vec<AiLaunch> = wings
+        .iter()
+        .map(|&i| AiLaunch::decode(sim.flights()[i].cat).expect("on a catapult"))
+        .collect();
+    let (mine, _) = from_report(p.catapult).unwrap();
+    assert!(cats.iter().all(|l| l.cat != mine) && cats[0].cat != cats[1].cat, "{cats:?}");
+    // He is launched: Two goes, Three still waits for it.
+    p.catapult = report(mine, Phase::Stroke);
+    let mut first = None;
+    for f in 0..15 * 30 {
+        run(&mut sim, &p, 1);
+        let gone = |i: usize| sim.flights()[i].cat == 0;
+        if gone(wings[1]) {
+            assert!(gone(wings[0]), "Three before Two");
+            assert!(first.is_some_and(|g| f > g), "together");
+            return;
+        }
+        if first.is_none() && gone(wings[0]) {
+            first = Some(f);
+        }
+    }
+    panic!("not both launched: {first:?}");
+}
+
 #[test]
 fn a_bay_jet_starts_its_sortie_with_the_bays_shut() {
     let (_, mut sim) = campaign();
@@ -1934,5 +2264,3 @@ fn an_offline_sam_site_lets_helicopters_by() {
     sim.set_site_offline(3, false);
     assert_eq!(sim.objects()[3].flags & oflags::OFFLINE, 0);
 }
-
-

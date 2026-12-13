@@ -164,7 +164,6 @@ fn defaults() -> Settings {
 fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
     match tab {
         Tab::Game => {
-            s.classic_cockpit = d.classic_cockpit;
             s.classic_hud = d.classic_hud;
             s.classic_avionics = d.classic_avionics;
             s.classic_flight = d.classic_flight;
@@ -196,6 +195,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.cloud_quality = d.cloud_quality;
             s.scenery_distance = d.scenery_distance;
             s.city_light_distance = d.city_light_distance;
+            s.render_scale = d.render_scale;
             s.effects = d.effects;
         }
         Tab::Sound => {
@@ -216,6 +216,11 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
         Tab::Controls => {
             s.head_tracking = d.head_tracking;
             s.tracking_mouse_look = d.tracking_mouse_look;
+            s.tracking_level_view = d.tracking_level_view;
+            s.tracking_zoom = d.tracking_zoom;
+            s.tracking_fov_default = d.tracking_fov_default;
+            s.tracking_fov_min = d.tracking_fov_min;
+            s.tracking_fov_max = d.tracking_fov_max;
         }
     }
 }
@@ -285,19 +290,17 @@ fn game_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
 fn style_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     section(ui, t!("options-section-classic-modern"));
     let s = settings.bypass_change_detection();
-    let (mut cockpit, mut hud) = (!s.classic_cockpit, !s.classic_hud);
+    let mut hud = !s.classic_hud;
     let (mut avionics, mut flight) = (!s.classic_avionics, !s.classic_flight);
     let toggled = switches(
         ui,
         [
-            (&mut cockpit, "options-cockpit"),
             (&mut hud, "options-hud"),
             (&mut avionics, "options-avionics"),
             (&mut flight, "options-flight-model"),
         ],
     );
     let s = settings.bypass_change_detection();
-    s.classic_cockpit = !cockpit;
     s.classic_hud = !hud;
     s.classic_avionics = !avionics;
     s.classic_flight = !flight;
@@ -578,6 +581,28 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
             toggled = true;
         }
     }
+    // The 3D view's resolution (not in VR; off with the pixelize look).
+    if !s.vr {
+        let forced = crate::palette::pixelized(s);
+        let range = crate::settings::RENDER_SCALE_RANGE;
+        let step = crate::settings::RENDER_SCALE_STEP;
+        let mut percent = if forced { 100.0 } else { s.render_scale * 100.0 };
+        let slider = egui::Slider::new(&mut percent, range.start() * 100.0..=range.end() * 100.0)
+            .step_by((step * 100.0) as f64)
+            .fixed_decimals(0)
+            .suffix(" %")
+            .text(t!("options-render-scale"));
+        let slider = ui.add_enabled(!forced, slider);
+        let slider = if forced {
+            slider.on_disabled_hover_text(t!("options-render-scale-forced"))
+        } else {
+            facts(slider, t_lines!("options-render-scale.facts"))
+        };
+        if slider.changed() {
+            s.render_scale = crate::settings::render_scale(percent / 100.0);
+            toggled = true;
+        }
+    }
     // The classic time of day can still show the sun and the moon.
     if !s.continuous_time {
         ui.indent("sun_moon", |ui| {
@@ -618,8 +643,15 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
                 .filter(|e| e.retro() == retro && !e.pixel_part());
             for (i, e) in list.enumerate() {
                 let mut on = e.get(&s.effects);
+                let needs = e.needs(s);
                 ui.horizontal(|ui| {
-                    if facts(ui.checkbox(&mut on, e.label()), e.facts()).changed() {
+                    let check =
+                        ui.add_enabled(needs.is_none(), egui::Checkbox::new(&mut on, e.label()));
+                    let check = match needs {
+                        None => facts(check, e.facts()),
+                        Some(hint) => check.on_disabled_hover_text(hint),
+                    };
+                    if check.changed() {
                         e.set(&mut s.effects, on);
                         toggled = true;
                     }
@@ -823,6 +855,19 @@ fn control_options(
     .clicked()
     {
         dialog.open = true;
+        dialog.panels = false;
+    }
+    // The player's own MFD panels: their screens and bezel buttons.
+    if facts(
+        ui.add(
+            big_button(t!("options-mfd-panels")).icon(icon::KEYS).min_size(egui::vec2(300.0, 44.0)),
+        ),
+        t_lines!("options-mfd-panels.facts"),
+    )
+    .clicked()
+    {
+        dialog.open = true;
+        dialog.panels = true;
     }
     // The browser build hears no tracking program.
     if cfg!(target_arch = "wasm32") {
@@ -845,6 +890,44 @@ fn control_options(
         ),
         t_lines!("options-tracking-mouse.facts"),
     );
+    facts(
+        ui.add_enabled(
+            s.head_tracking && !s.vr,
+            egui::Checkbox::new(&mut s.tracking_level_view, t!("options-tracking-level")),
+        ),
+        t_lines!("options-tracking-level.facts"),
+    );
+    facts(
+        ui.add_enabled(
+            s.head_tracking && !s.vr,
+            egui::Checkbox::new(&mut s.tracking_zoom, t!("options-tracking-zoom")),
+        ),
+        t_lines!("options-tracking-zoom.facts"),
+    );
+    // The fields of view the lean zooms between (kept in order: in <= centred <= back).
+    let on = s.head_tracking && !s.vr && s.tracking_zoom;
+    let fov = |ui: &mut egui::Ui, v: &mut f32, label: &str| {
+        let slider = egui::Slider::new(v, crate::settings::TRACKING_FOV_RANGE)
+            .step_by(1.0)
+            .fixed_decimals(0)
+            .suffix("°")
+            .text(label);
+        ui.add_enabled(on, slider).changed()
+    };
+    ui.indent("tracking_fov", |ui| {
+        if fov(ui, &mut s.tracking_fov_default, t!("options-tracking-fov-default")) {
+            s.tracking_fov_min = s.tracking_fov_min.min(s.tracking_fov_default);
+            s.tracking_fov_max = s.tracking_fov_max.max(s.tracking_fov_default);
+        }
+        if fov(ui, &mut s.tracking_fov_min, t!("options-tracking-fov-min")) {
+            s.tracking_fov_default = s.tracking_fov_default.max(s.tracking_fov_min);
+            s.tracking_fov_max = s.tracking_fov_max.max(s.tracking_fov_min);
+        }
+        if fov(ui, &mut s.tracking_fov_max, t!("options-tracking-fov-max")) {
+            s.tracking_fov_default = s.tracking_fov_default.min(s.tracking_fov_max);
+            s.tracking_fov_min = s.tracking_fov_min.min(s.tracking_fov_max);
+        }
+    });
     if s.head_tracking && !s.vr {
         match head {
             Some(src) => ui.colored_label(GREEN, t!("options-tracking", source = src.name())),

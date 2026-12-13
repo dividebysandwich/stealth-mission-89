@@ -30,7 +30,6 @@ use crate::palette_material::{
 };
 use crate::settings::{AppState, Settings};
 use crate::world::{Theater, WU, WorldAnchor, WorldPos, map_to_wu, wu_to_bevy};
-use stealth_sim::aaa::GroundKind;
 use stealth_sim::oflags;
 
 pub struct BarragePlugin;
@@ -397,7 +396,7 @@ fn fire(
             b.units.resize(units.len(), Gun::default());
             for (i, u) in units.iter().enumerate() {
                 let p = crate::sim_render::map_point(u.x as f64 + 0.5, u.y as f64 + 0.5, 0.0);
-                let gun = u.kind.magazine_gun() || u.kind == GroundKind::Gepard;
+                let gun = u.kind.magazine_gun() || u.kind.blue_gun();
                 let blue = combat.as_deref().is_some_and(|c| c.sim.aaa_blue(i));
                 if gun && !u.destroyed && p.distance(eye) < GUN_RANGE && threat(p, blue) {
                     guns.push((p.distance(eye), sites.len() + i, None));

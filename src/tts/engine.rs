@@ -13,7 +13,7 @@ use stealth_net::voice::Downsampler;
 
 use super::model::Synth;
 use super::phonemes::Phonemes;
-use super::{ATC_TALKER, PILOT_TALKER, voice};
+use super::{SPOKEN, voice};
 use crate::voice::RadioMix;
 
 /// A line waiting longer than this is not said (the moment has passed).
@@ -78,15 +78,15 @@ impl Engine {
     /// Drops the lines waiting and cuts the one being said.
     pub fn stop(&self) {
         self.shared.generation.fetch_add(1, Ordering::SeqCst);
-        self.mix.silence(ATC_TALKER);
-        self.mix.silence(PILOT_TALKER);
+        for k in SPOKEN {
+            self.mix.silence(k);
+        }
     }
 
     /// A line is waiting or being said.
     pub fn busy(&self) -> bool {
         self.shared.pending.load(Ordering::SeqCst) > 0
-            || self.mix.playing(ATC_TALKER)
-            || self.mix.playing(PILOT_TALKER)
+            || SPOKEN.iter().any(|&k| self.mix.playing(k))
     }
 
     /// Lets go of a voice's files (before they are deleted); waits for the thread a moment.
@@ -120,7 +120,7 @@ fn run(rx: Receiver<Msg>, shared: Arc<Shared>, mix: RadioMix) {
             match say(&line, &mut g2p, &mut loaded) {
                 Ok(pcm) if !pcm.is_empty() => {
                     // The radio is one channel: the line before goes out first.
-                    while current() && (mix.playing(ATC_TALKER) || mix.playing(PILOT_TALKER)) {
+                    while current() && SPOKEN.iter().any(|&k| mix.playing(k)) {
                         std::thread::sleep(Duration::from_millis(20));
                     }
                     if current() {

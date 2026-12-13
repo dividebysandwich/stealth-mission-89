@@ -1,10 +1,11 @@
-//! Where convoys can drive: a grid of 250 m cells over the theater, land that is not
+//! Where convoys can drive: a grid of cells over the theater (250 m in a classic theater; a
+//! larger one has as many cells, larger), land that is not
 //! mountains or too steep a hillside, and water narrow enough to cross (a river: bridged or
 //! forded), and the routes over it (climbing the hills costs more than going round them).
 
 use std::collections::{BinaryHeap, HashMap};
 
-/// Cells per side, and map units per cell side (250 m).
+/// Cells per side, and map units per cell side in a classic theater (250 m).
 pub const DIM: usize = 2048;
 pub const CELL: i32 = 0x8000 / DIM as i32;
 /// Water this many cells across or fewer (along a row or a column) can be crossed.
@@ -20,19 +21,23 @@ const SNAP: i32 = 6;
 /// drive up, and each unit of rise per metre costs this many times the distance.
 const STEEP: f32 = 0.36;
 const CLIMB_COST: f32 = 4.0;
-/// Metres per cell side.
+/// Metres per cell side in a classic theater.
 const CELL_M: f32 = 250.0;
 
 const BLOCKED: u8 = 0;
 const LAND: u8 = 1;
 const FORD: u8 = 2;
 
-/// The relief file's layout (`stealth_sim::relief`): 256 x 256 cells of 2 km, row 0 north, in
-/// 32 m steps.
+/// The relief file's layout (`stealth_sim::relief`): 256 cells of 2 km per 512 km, row 0
+/// north, in 32 m steps.
 const RELIEF_DIM: usize = 256;
 const RELIEF_STEP_M: f32 = 32.0;
 
 pub struct GroundGrid {
+    /// Map units and metres per cell side, and map y (south) of the north edge.
+    cell: i32,
+    cell_m: f32,
+    top: i32,
     pass: Vec<u8>,
     /// The rolling hills' height at each cell's centre (m; empty for a flat theater).
     height: Vec<f32>,
@@ -48,12 +53,12 @@ impl std::fmt::Debug for GroundGrid {
 
 /// The relief's height (m) at the centre of grid cell (col, row), blended between the relief's
 /// cells like `Relief::smooth_m`.
-fn relief_m(relief: &[u8], col: usize, row: usize) -> f32 {
-    let scale = (DIM / RELIEF_DIM) as f32;
+fn relief_m(relief: &[u8], dim: usize, col: usize, row: usize) -> f32 {
+    let scale = (DIM / dim) as f32;
     let (fx, fy) = ((col as f32 + 0.5) / scale - 0.5, (row as f32 + 0.5) / scale - 0.5);
     let cell = |c: i64, r: i64| {
-        let (c, r) = (c.clamp(0, RELIEF_DIM as i64 - 1), r.clamp(0, RELIEF_DIM as i64 - 1));
-        relief[r as usize * RELIEF_DIM + c as usize] as f32
+        let (c, r) = (c.clamp(0, dim as i64 - 1), r.clamp(0, dim as i64 - 1));
+        relief[r as usize * dim + c as usize] as f32
     };
     let (c, r) = (fx.floor() as i64, fy.floor() as i64);
     let (tx, ty) = (fx - c as f32, fy - r as f32);
@@ -75,17 +80,21 @@ const STEPS: [(i32, i32, f32); 8] = [
 
 impl GroundGrid {
     /// The grid from the water at each cell's centre (`TheaterData::water_grid(DIM)`) and the
-    /// theater's relief (none: flat).
+    /// theater's relief (none: flat), for a theater of this size.
     pub fn build(
         water: &[bool],
         relief: Option<&[u8]>,
         hills: &stealth_mission::hills::Hills,
+        span: stealth_mission::Span,
     ) -> Self {
         assert_eq!(water.len(), DIM * DIM);
+        let cell = span.side() / DIM as i32;
+        let cell_m = CELL_M * span.blocks() as f32;
+        let relief_dim = span.cells(RELIEF_DIM);
         let height: Vec<f32> = if hills.is_flat() {
             Vec::new()
         } else {
-            let m = CELL_M as f64;
+            let m = cell_m as f64;
             (0..DIM * DIM)
                 .map(|i| {
                     let (c, r) = ((i % DIM) as f64, (i / DIM) as f64);
@@ -101,10 +110,10 @@ impl GroundGrid {
                     (0..DIM as i32).contains(&nc)
                         && (0..DIM as i32).contains(&nr)
                         && (height[nr as usize * DIM + nc as usize] - height[r * DIM + c]).abs()
-                            > STEEP * CELL_M * len
+                            > STEEP * cell_m * len
                 })
         };
-        let relief = relief.filter(|r| r.len() == RELIEF_DIM * RELIEF_DIM);
+        let relief = relief.filter(|r| r.len() == relief_dim * relief_dim);
         // Runs of water along the rows and the columns.
         let mut across = vec![0u16; DIM * DIM];
         let mut down = vec![0u16; DIM * DIM];
@@ -144,7 +153,8 @@ impl GroundGrid {
         for r in 0..DIM {
             for c in 0..DIM {
                 let i = r * DIM + c;
-                if relief.is_some_and(|h| relief_m(h, c, r) > MOUNTAIN_M) || steep(c, r) {
+                if relief.is_some_and(|h| relief_m(h, relief_dim, c, r) > MOUNTAIN_M) || steep(c, r)
+                {
                     continue;
                 }
                 pass[i] = if !water[i] {
@@ -157,11 +167,11 @@ impl GroundGrid {
             }
         }
         let area = areas(&pass);
-        Self { pass, height, area }
+        Self { cell, cell_m, top: span.top(), pass, height, area }
     }
 
-    fn cell(x: i32, y: i32) -> Option<(i32, i32)> {
-        let (c, r) = (x.div_euclid(CELL), y.div_euclid(CELL));
+    fn cell(&self, x: i32, y: i32) -> Option<(i32, i32)> {
+        let (c, r) = (x.div_euclid(self.cell), (y - self.top).div_euclid(self.cell));
         (0..DIM as i32).contains(&c).then_some(())?;
         (0..DIM as i32).contains(&r).then_some((c, r))
     }
@@ -175,17 +185,17 @@ impl GroundGrid {
 
     /// A vehicle can be at map point (x, y south).
     pub fn passable(&self, x: i32, y: i32) -> bool {
-        Self::cell(x, y).is_some_and(|(c, r)| self.at(c, r) != BLOCKED)
+        self.cell(x, y).is_some_and(|(c, r)| self.at(c, r) != BLOCKED)
     }
 
     /// Dry land a vehicle can stand on at map point (x, y).
     pub fn dry(&self, x: i32, y: i32) -> bool {
-        Self::cell(x, y).is_some_and(|(c, r)| self.at(c, r) == LAND)
+        self.cell(x, y).is_some_and(|(c, r)| self.at(c, r) == LAND)
     }
 
     /// The nearest dry cell to map point (x, y) within [`SNAP`] cells.
     fn snap(&self, x: i32, y: i32) -> Option<(i32, i32)> {
-        let (c0, r0) = Self::cell(x, y)?;
+        let (c0, r0) = self.cell(x, y)?;
         let mut best: Option<(i32, (i32, i32))> = None;
         for dr in -SNAP..=SNAP {
             for dc in -SNAP..=SNAP {
@@ -216,7 +226,7 @@ impl GroundGrid {
         if self.area[idx(a)] != self.area[idx(b)] {
             return None;
         }
-        let limit = limit as f32 / CELL as f32;
+        let limit = limit as f32 / self.cell as f32;
         let h = |(c, r): (i32, i32)| {
             let (dx, dy) = (((c - b.0).abs()) as f32, ((r - b.1).abs()) as f32);
             dx.max(dy) + (std::f32::consts::SQRT_2 - 1.0) * dx.min(dy)
@@ -252,7 +262,7 @@ impl GroundGrid {
                 let climb = if self.height.is_empty() {
                     0.0
                 } else {
-                    (self.height[n] - self.height[i]).abs() / CELL_M
+                    (self.height[n] - self.height[i]).abs() / self.cell_m
                 };
                 let step = if kind == FORD { len * WATER_COST } else { len + climb * CLIMB_COST };
                 let ng = g + step;
@@ -286,7 +296,7 @@ impl GroundGrid {
         if length > limit {
             return None;
         }
-        let centre = |(c, r): (i32, i32)| (c * CELL + CELL / 2, r * CELL + CELL / 2);
+        let centre = |p: (i32, i32)| self.centre(p);
         // From the place itself to the centre of the cell next to it a vehicle can stand in
         // (the lines in sight go between centres), and the same at the far end.
         let mut out = vec![from];
@@ -294,6 +304,11 @@ impl GroundGrid {
         out.push(to);
         out.dedup();
         Some(out)
+    }
+
+    /// The middle of a cell (map x, y south).
+    fn centre(&self, (c, r): (i32, i32)) -> (i32, i32) {
+        (c * self.cell + self.cell / 2, self.top + r * self.cell + self.cell / 2)
     }
 
     /// The cells of a path that matter: from each, straight on to the furthest one in sight
@@ -315,12 +330,11 @@ impl GroundGrid {
     /// Every cell on the line from the centre of cell `a` to that of `b` is dry land (looked at
     /// every map unit).
     fn clear(&self, a: (i32, i32), b: (i32, i32)) -> bool {
-        let centre = |(c, r): (i32, i32)| (c * CELL + CELL / 2, r * CELL + CELL / 2);
-        let ((x0, y0), (x1, y1)) = (centre(a), centre(b));
+        let ((x0, y0), (x1, y1)) = (self.centre(a), self.centre(b));
         let n = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
         (0..=n).all(|k| {
             let (x, y) = (x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n);
-            self.at(x.div_euclid(CELL), y.div_euclid(CELL)) == LAND
+            self.cell(x, y).is_some_and(|(c, r)| self.at(c, r) == LAND)
         })
     }
 }
@@ -373,7 +387,7 @@ mod tests {
                 water[r * DIM + c] = true;
             }
         }
-        GroundGrid::build(&water, None, &Default::default())
+        GroundGrid::build(&water, None, &Default::default(), Default::default())
     }
 
     #[test]
@@ -404,7 +418,12 @@ mod tests {
         for r in 0..RELIEF_DIM {
             relief[r * RELIEF_DIM + 20] = 13;
         }
-        let g = GroundGrid::build(&vec![false; DIM * DIM], Some(&relief), &Default::default());
+        let g = GroundGrid::build(
+            &vec![false; DIM * DIM],
+            Some(&relief),
+            &Default::default(),
+            Default::default(),
+        );
         let row = 500 * CELL;
         assert!(!g.passable(164 * CELL, row));
         assert!(g.route((150 * CELL, row), (180 * CELL, row), 0x8000).is_none());
@@ -415,7 +434,7 @@ mod tests {
     #[test]
     fn routes_over_the_hills() {
         let full = stealth_mission::hills::Hills::from_bytes(vec![255; 1024 * 1024]).unwrap();
-        let g = GroundGrid::build(&vec![false; DIM * DIM], None, &full);
+        let g = GroundGrid::build(&vec![false; DIM * DIM], None, &full, Default::default());
         let (from, to) = ((12000, 16000), (12640, 16000));
         let route = g.route(from, to, 2000).expect("a way over the hills");
         let length: f64 = route

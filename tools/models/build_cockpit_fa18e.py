@@ -12,8 +12,8 @@
 # approach indexer and the flood lamps. Built here, low-poly: the flat main panel with the
 # up-front controller raised along its top under the HUD, one flush glass touchscreen (the
 # scratchpad and the soft keys: flat caps flush with the glass, `soft_key`); the two DDIs high
-# either side of it, the large centre display under it and the engine and fuel display lower left
-# of that in square bezels; the round RWR scope and the standby instruments; the low glare shield
+# either side of it, the large centre display under it in square bezels, the integrated
+# fuel/engine indicator (its windows and keys in one housing) lower left of that; the round RWR scope and the standby instruments; the low glare shield
 # with the HUD body and its combiner just behind the windscreen's bow, the approach indexer left
 # of it; the consoles with their switch panels, the two throttles on the left one; the centre
 # stick on its long shaft from the floor between the knees; the canopy jettison handle left of
@@ -29,14 +29,19 @@
 # along its local -Y (towards the pilot), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
@@ -246,9 +251,8 @@ def material(name, like):
 
 
 for n, like in (
-    ("ded", "adi"), ("screen_third", "screen_right"), ("screen_fourth", "screen_right"),
-    ("screen_rwr", "adi"), ("trackcam_left", "trackcam"), ("trackcam_third", "trackcam"),
-    ("trackcam_fourth", "trackcam"),
+    ("ded", "adi"), ("screen_third", "screen_right"), ("screen_rwr", "adi"),
+    ("trackcam_left", "trackcam"), ("trackcam_third", "trackcam"),
 ):
     material(n, like)
 # Guard covers and red buttons (not a shared material: the game takes its colour from the model).
@@ -419,6 +423,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -450,6 +460,9 @@ def control(key, r, offset, effect, kind, flush=False):
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, a dark one (`behind`) just behind it; or a disc in
     a bezel (the round instruments)."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rect_rotation(r)
     x, y, w, h = r
     if round:
@@ -507,7 +520,7 @@ def toggle(u, v, offset=0.0, up=True):
     """A toggle switch: a round base and a lever leaning up or down the panel."""
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), point(u, v, offset), rotation(u, v))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
 
 
@@ -684,7 +697,7 @@ toggle(x + w / 2, y + h / 2, PLATE + 0.001)
 # black recess; twenty push buttons round it (layout faces) with ridges between them, rocker
 # switches at the corners, brightness knobs along the bottom.
 BEZEL = 0.012
-for key in ("left", "right", "third", "fourth"):
+for key in ("left", "right", "third"):
     x, y, w, h = scr[key]
     outer = (x - 16.0, y - 20.0, w + 32.0, h + 50.0)
     hole = (x - 3.0, y - 3.0, w + 6.0, h + 6.0)
@@ -709,7 +722,21 @@ for key in ("left", "right", "third", "fourth"):
 screen("screen_left", scr["left"], BEZEL - 0.006, "trackcam_left")
 screen("screen_right", scr["right"], BEZEL - 0.006, "trackcam")
 screen("screen_third", scr["third"], BEZEL - 0.006, "trackcam_third")
-screen("screen_fourth", scr["fourth"], BEZEL - 0.006, "trackcam_fourth")
+# The integrated fuel/engine indicator lower left of the centre display: one black housing
+# on the panel, its engine, fuel and time windows (atlas faces) in dark frames, the column of
+# keys between them (the ones the game doesn't wire raised caps too), a screw in each corner.
+IFEI_KEYS = ('Item(Label("MODE", 15, 5))', 'Item(Label("QTY", 15, 5))', 'Item(Label("ZONE", 15, 5))')
+IFEI_CAP = 0.004
+ifei = [faces[k] for k in ("Item(Ifei(Engine))", "Item(Ifei(Fuel))", "Item(Ifei(Time))")]
+x0, y0 = min(r[0] for r in ifei) - 6.0, min(r[1] for r in ifei) - 6.0
+x1, y1 = max(r[0] + r[2] for r in ifei) + 6.0, max(r[1] + r[3] for r in ifei) + 6.0
+panel_box("black", "black", (x0, y0, x1 - x0, y1 - y0), PLATE)
+for x, y, w, h in ifei:
+    frame("dark", (x - 2.5, y - 2.5, w + 5.0, h + 5.0), (x, y, w, h), PLATE, PLATE + 0.003)
+for key in IFEI_KEYS:
+    panel_box("dark", "dark", faces[key], IFEI_CAP, 0.0, PLATE)
+for u, v in ((x0 + 3.0, y0 + 3.0), (x1 - 3.0, y0 + 3.0), (x0 + 3.0, y1 - 3.0), (x1 - 3.0, y1 - 3.0)):
+    knob(u, v, 0.0015, 0.001, "metal", PLATE)
 # The round standby attitude indicator and RWR scope in bezels.
 screen("adi", scr["adi"], PLATE, round=True)
 screen("screen_rwr", scr["rwr"], PLATE, round=True)
@@ -717,8 +744,9 @@ screen("ded", scr["ded"], GLASS_T + 0.0003)
 for f in layout["faces"]:
     on_glass = in_ufc(*centre(f["rect"]))
     if f["control"] is None:
-        face(f["key"], f["rect"], GLASS_T + 0.0004 if on_glass else PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        offset = GLASS_T + 0.0004 if on_glass else PLATE + 0.0005
+        face(f["key"], f["rect"], offset + IFEI_CAP if f["key"] in IFEI_KEYS else offset, f["round"])
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)
     elif f["kind"] == "osb":
@@ -748,7 +776,7 @@ def fitting(c, p):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + Vector((0.0, 0.0, 0.003)))
     elif c == "g":
         mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p)
     elif c == "r":

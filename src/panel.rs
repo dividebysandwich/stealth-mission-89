@@ -19,6 +19,7 @@ impl Plugin for PanelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Emv>()
             .init_resource::<Countermeasures>()
+            .init_resource::<crate::warthog::Clock>()
             .init_resource::<Warnings>()
             .init_resource::<crate::mpd::WcaAck>()
             .init_resource::<crate::mpd::ThreatHistory>()
@@ -819,6 +820,8 @@ pub struct PanelParams<'w, 's> {
     pub settings: Res<'w, crate::settings::Settings>,
     /// The A-6's panel (`intruder`).
     pub intruder: Res<'w, crate::intruder::IntruderPanel>,
+    /// The A-10C's digital clock (`warthog`).
+    pub a10_clock: Res<'w, crate::warthog::Clock>,
     pub computer: Res<'w, crate::intruder::computer::Computer>,
     pub scan: Res<'w, crate::intruder::terrain::TerrainScan>,
     pub stream: Res<'w, crate::intruder::vdi::Stream>,
@@ -829,12 +832,25 @@ pub struct PanelParams<'w, 's> {
     pub tomcat_scene: Res<'w, crate::tomcat::avionics::TomcatScene>,
     pub awg9: Res<'w, crate::awg9::Awg9>,
     pub awg9_controls: Res<'w, crate::awg9::Awg9Controls>,
+    /// The F-4E's panel (`phantom`) and what lights its lights.
+    pub phantom: Res<'w, crate::phantom::PhantomPanel>,
+    pub phantom_status: Res<'w, crate::phantom::PhantomStatus>,
+    /// The F-15E's up-front control (`strike_eagle::ufc`).
+    pub ufc: Res<'w, crate::strike_eagle::ufc::Ufc>,
+    /// The F/A-18E's and EA-18G's integrated fuel/engine indicator (its bingo fuel).
+    pub ifei: Res<'w, crate::ifei::Ifei>,
 }
 
 impl PanelParams<'_, '_> {
-    /// The flown aircraft's bingo fuel (lbs), below which the low-fuel light blinks.
+    /// The flown aircraft's bingo fuel (lbs), below which the low-fuel light blinks: the
+    /// IFEI's setting in the Super Hornets.
     pub fn bingo(&self) -> f32 {
-        self.settings.aircraft.spec().flight().bingo
+        use crate::aircraft::AircraftKind as K;
+        let own = self.settings.aircraft.spec().flight().bingo;
+        match self.settings.aircraft {
+            K::FA18E | K::EA18G => self.ifei.bingo.unwrap_or(own),
+            _ => own,
+        }
     }
 
     /// Which lamps are lit, indexed by `LampId`.
@@ -883,7 +899,7 @@ impl PanelParams<'_, '_> {
         lit[Map as usize] = self.mfd.left == LeftMfd::Map;
         lit[Tac as usize] = self.mfd.left == LeftMfd::Tac;
         lit[EmvWarn as usize] = w.emv_warning;
-        lit[Flir as usize] = self.mfd.flir;
+        lit[Flir as usize] = self.mfd.flir || (self.mfd.modern && self.mfd.av.irads());
         lit[Wpn as usize] = self.mfd.right == RightMfd::Wpn;
         lit[CamDir as usize] = self.mfd.right == RightMfd::Camera;
         lit[Way as usize] = self.mfd.right == RightMfd::Way;
@@ -945,6 +961,13 @@ impl PanelParams<'_, '_> {
         match style {
             PanelStyle::Classic => adi(c, p, r),
             PanelStyle::F22 | PanelStyle::C5 | PanelStyle::C130 => adi_square(c, p, r),
+            PanelStyle::F35c => {
+                let s = self
+                    .aircraft
+                    .single()
+                    .map_or_else(|_| Default::default(), crate::f35::isfd::Isfd::of);
+                crate::f35::isfd::draw(c, &s)
+            }
             _ => adi_ball(c, p, r),
         }
     }
@@ -1006,11 +1029,42 @@ impl PanelParams<'_, '_> {
         Some((km, t + if ms > 1.0 { km * 1000.0 / ms * self.clock.rate } else { 0.0 }))
     }
 
+    /// What the F-15E's UFC shows of the aircraft: the steerpoint's bearing, range and times,
+    /// the speeds, the autopilot, the fuel.
+    fn ufc_data(&self) -> crate::strike_eagle::ufc::UfcData {
+        let mut d = crate::strike_eagle::ufc::UfcData::default();
+        let Ok(a) = self.aircraft.single() else { return d };
+        let t = self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time);
+        d.time = t;
+        d.steer = (!self.waypoints.points.is_empty()).then_some(self.waypoints.current);
+        if let Some((km, eta)) = self.leg(a, t) {
+            d.range_nm = Some(km / 1.852);
+            d.eta = Some(eta);
+            d.ete = Some((eta - t).max(0.0));
+            d.bearing = Some(crate::flight::bam(a.waypoint_bearing).to_degrees().rem_euclid(360.0));
+        }
+        d.autopilot = a.autopilot();
+        d.terrain_following = a.terrain_following();
+        d.hold_ft = a.autopilot_alt;
+        d.ils = self.mfd.ils;
+        d.tas = a.knots();
+        d.gs = a.ground_knots();
+        d.radar_alt_ft = (a.altitude - a.ground_altitude).max(0.0);
+        d.fuel = a.fuel.max(0.0);
+        d
+    }
+
     /// The F-16's data entry display: a CNI-style page with the radio channels (fixed), the
     /// steerpoint and the target, the clock, the leg to the steerpoint and the time on target
     /// or the fuel, 24 columns of 5 lines in amber (green on the F/A-18E's touchscreen).
     pub fn draw_ded(&self, c: &mut Canvas, fonts: &Fonts) {
         use crate::cockpit3d::layout::{DED_COLS, DED_SCALE};
+        // The F-15E's up-front control.
+        if self.settings.aircraft == crate::aircraft::AircraftKind::F15E {
+            let data = self.ufc_data();
+            crate::strike_eagle::ufc::draw(c, &self.ufc, &data);
+            return;
+        }
         const AMBER: u8 = 18;
         // The F/A-18E's scratchpad (and the EA-18G's back seat's) is on the up-front
         // controller's green touchscreen.
@@ -1131,108 +1185,32 @@ impl PanelParams<'_, '_> {
         crate::mpd::draw_engines(c, fonts, &r);
     }
 
-    /// What a needle instrument shows (`draw_dial`'s units).
-    pub fn dial_value(&self, dial: Dial) -> f32 {
-        let Ok(a) = self.aircraft.single() else { return 0.0 };
-        let thrust = a.thrust.clamp(0.0, 120.0);
-        match dial {
-            Dial::Airspeed => a.knots(),
-            Dial::Altimeter => a.altitude.max(0.0),
-            Dial::Aoa => Self::aoa(a),
-            // Feet per second to feet per minute (as the HUD's VVI).
-            Dial::Vvi => a.climb_rate * 60.0,
-            Dial::Rpm => 60.0 + thrust * 0.4,
-            Dial::Ftit => 350.0 + thrust * 6.0,
-            Dial::Oil => 25.0 + thrust * 0.4,
-            Dial::Nozzle => {
-                if thrust > 100.0 {
-                    (thrust - 100.0) * 5.0
-                } else {
-                    100.0 - thrust
-                }
-            }
-            Dial::Fuel => a.fuel,
-            // Seconds of the day.
-            Dial::Clock => self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
-            Dial::NozzleAngle => a.nozzle.to_degrees(),
-            Dial::Mach => a.knots(),
-            Dial::RadarAlt => {
-                (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0)
-            }
-            Dial::GMeter => a.gees / 16.0,
-            // Degrees a second, right positive: the turn the bank flies at this speed.
-            Dial::TurnSlip => {
-                let (_, _, roll) = a.euler();
-                let v = (a.knots() * 0.5144).max(30.0);
-                (9.81 * roll.clamp(-1.4, 1.4).tan() / v).to_degrees()
-            }
-            Dial::Climb => a.climb_rate * 60.0,
-            Dial::AoaUnits | Dial::AoaTape => aoa_units(Self::aoa(a)),
-            // The ball: the rudder's skid (no sideslip in the flight models to show).
-            Dial::Slip => 0.0,
-            Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
-                self.engine_tape(a, dial, 0)
-            }
-            Dial::Engines => self.engines().map_or(0.0, |e| e.core[0]),
-            Dial::FuelQuantity => a.fuel.max(0.0),
-            // The wing's sweep (degrees: 20 fully forward, 68 fully back).
-            Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * a.wing_sweep,
-            // The antenna's elevation set (degrees).
-            Dial::AntennaEl => self.mfd.av.fcr_el,
+    /// What the dials read besides the aircraft (`dial_value_of`).
+    pub fn dial_context(&self, a: &Aircraft) -> DialContext {
+        DialContext {
+            kind: self.settings.aircraft,
+            clock: self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
+            antenna: (self.mfd.av.fcr_el, self.mfd.av.fcr_scan().elevation.to_degrees()),
         }
     }
 
-    /// A swing wing's sweep commanded (0..1): the schedule's for the Mach number, or the sweep
-    /// handle's where it is further back.
-    fn sweep_commanded(&self, a: &Aircraft) -> f32 {
-        let k = self.settings.aircraft.spec().flight();
-        let Some(w) = k.aero.swing_wing else { return a.wing_sweep };
-        let (_, sound) = crate::flight::modern::atmosphere(a.altitude);
-        let auto = w.scheduled(a.velocity / 16.0 / sound, a.flaps);
-        a.sweep_command.map_or(auto, |c| c.max(auto))
+    /// What a needle instrument shows (`draw_dial`'s units).
+    pub fn dial_value(&self, dial: Dial) -> f32 {
+        let Ok(a) = self.aircraft.single() else { return 0.0 };
+        dial_value_of(a, &self.dial_context(a), dial)
     }
 
     /// The engines' readings (`eng_page::Eng`).
     pub fn engines(&self) -> Option<crate::eng_page::Eng> {
         let a = self.aircraft.single().ok()?;
-        let kind = self.settings.aircraft;
-        let k = kind.spec().flight();
-        Some(crate::eng_page::Eng::of(kind, a, Some(&k)))
+        Some(engines_of(self.settings.aircraft, a))
     }
 
     /// The second value of the instruments that show two (`draw_dial`'s `aux`): the Mach number
     /// in the airspeed indicator's window, the right engine's tape, the turn indicator's ball.
     pub fn dial_aux(&self, dial: Dial) -> f32 {
         let Ok(a) = self.aircraft.single() else { return 0.0 };
-        match dial {
-            Dial::Mach => {
-                let (_, sound) = crate::hud::speed_of_sound(a.altitude);
-                a.knots() * 1.6878 / sound
-            }
-            Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
-                self.engine_tape(a, dial, 1)
-            }
-            Dial::Engines => self.engines().map_or(0.0, |e| e.core[1]),
-            Dial::FuelQuantity => self.bingo(),
-            Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * self.sweep_commanded(a),
-            // Where the antenna scans (degrees: the bars kept inside the gimbals).
-            Dial::AntennaEl => self.mfd.av.fcr_scan().elevation.to_degrees(),
-            _ => 0.0,
-        }
-    }
-
-    /// An engine tape's value for engine `i` (`eng_page::Eng`): RPM %, EGT in degrees C, fuel
-    /// flow in lb/h an engine, oil pressure in psi.
-    fn engine_tape(&self, a: &Aircraft, dial: Dial, i: usize) -> f32 {
-        let kind = self.settings.aircraft;
-        let k = kind.spec().flight();
-        let e = crate::eng_page::Eng::of(kind, a, Some(&k));
-        match dial {
-            Dial::TapeRpm => e.core[i],
-            Dial::TapeEgt => e.temp[i],
-            Dial::TapeFlow => e.flow / e.engines.max(1) as f32,
-            _ => e.oil[i],
-        }
+        dial_aux_of(a, &self.dial_context(a), dial)
     }
 
     /// The A-6's displays (`intruder`): the pilot's vertical and horizontal ones, the
@@ -1345,466 +1323,15 @@ pub fn draw_engine_counters(c: &mut Canvas, r: [i32; 4], e: &crate::eng_page::En
     }
 }
 
-/// The F-117A's fuel quantity indicator into the rectangle r: under FUEL QUANTITY a needle
-/// over thousands of lbs (to a full load), the total in a counter under it and the bingo fuel
-/// (`bingo`) in a small one.
-fn draw_fuel_quantity(c: &mut Canvas, r: [i32; 4], fuel: f32, bingo: f32) {
-    use crate::font::{Align, stroke_text_at};
-    let [x, y, w, h] = r;
-    let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
-    instrument_plate(c, x, y, w, h);
-    let unit = h / 30.0;
-    let pen = (unit / 3.0).max(1.0);
-    stroke_text_at(
-        c,
-        x + w / 2.0,
-        y + unit * 2.0,
-        "FUEL QUANTITY",
-        unit * 1.6,
-        pen,
-        7,
-        Align::Centre,
-    );
-    // The dial: 0 to a full load in thousands, over 300 degrees.
-    let centre = Vec2::new(x + w / 2.0, y + unit * 12.0);
-    let rad = unit * 8.2;
-    c.ring(centre, rad / 2.0, rad, 5);
-    c.ring(centre, rad - pen, pen, 7);
-    let full = crate::mfd::FULL_FUEL;
-    let dir = |t: f32| {
-        let a = (-150.0 + 300.0 * t).to_radians();
-        Vec2::new(a.sin(), -a.cos())
-    };
-    let steps = (full / 2000.0).round().max(1.0) as i32;
-    for i in 0..=steps {
-        let t = i as f32 / steps as f32;
-        let d = dir(t);
-        c.stroke(centre + d * rad * 0.92, centre + d * rad * 0.78, pen, 15);
-        let p = centre + d * rad * 0.6;
-        let label = format!("{}", (t * full / 1000.0).round() as i32);
-        stroke_text_at(c, p.x, p.y, &label, rad * 0.2, pen, 15, Align::Centre);
-    }
-    stroke_text_at(c, centre.x, centre.y + rad * 0.25, "X1000", rad * 0.13, pen, 7, Align::Centre);
-    let d = dir((fuel / full).clamp(0.0, 1.0));
-    c.stroke(centre - d * rad * 0.12, centre + d * rad * 0.85, pen * 1.6, 15);
-    // The total and the bingo fuel.
-    stroke_text_at(c, x + w / 2.0, y + unit * 21.6, "TOTAL LBS", unit * 1.3, pen, 7, Align::Centre);
-    let total = fuel.round().clamp(0.0, 99999.0) as i32;
-    counter(c, x + w / 2.0, y + unit * 24.2, unit * 9.5, unit * 2.8, &format!("{total:05}"));
-    stroke_text_at(c, x + w * 0.24, y + unit * 28.0, "BINGO", unit * 1.2, pen, 7, Align::Centre);
-    let bingo = bingo.round().clamp(0.0, 99999.0) as i32;
-    counter(c, x + w * 0.62, y + unit * 28.0, unit * 7.5, unit * 2.0, &format!("{bingo:05}"));
-}
-
 /// The A-6's angle of attack indicator's units for an angle of attack (degrees): 20 units on
 /// the approach.
 pub fn aoa_units(deg: f32) -> f32 {
     (20.0 + (deg - crate::hud::modern::APPROACH_AOA) * 1.5).clamp(0.0, 30.0)
 }
 
-/// A round needle instrument into the rectangle r of an instrument atlas: black face, grey
-/// ring and name, white scale and needle. The altimeter has a long needle for the hundreds, a
-/// short one for the thousands and a digital readout; the clock hour, minute and second hands.
-pub fn draw_dial(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) {
-    use crate::font::{Align, stroke_text_at};
-    match dial {
-        Dial::Aoa | Dial::Vvi => return draw_tape(c, r, dial, value),
-        Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
-            return draw_engine_tapes(c, r, dial, [value, aux]);
-        }
-        Dial::Slip => return draw_slip(c, r, value),
-        Dial::TurnSlip => return draw_turn_slip(c, r, value, aux),
-        Dial::FuelQuantity => return draw_fuel_quantity(c, r, value, aux),
-        Dial::Sweep | Dial::AntennaEl | Dial::AoaTape => {
-            return draw_pointer_scale(c, r, dial, value, aux);
-        }
-        // Drawn with all the engines' readings (`draw_engine_counters`).
-        Dial::Engines => return,
-        _ => {}
-    }
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    let centre = Vec2::new(x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0);
-    let rad = w.min(h) as f32 / 2.0 - 1.0;
-    let pen = (rad / 40.0).max(1.0);
-    c.ring(centre, rad - pen, pen, 7);
-    // Name, scale labels (evenly over the sweep), the needle's fraction of the sweep, and the
-    // sweep: start angle (degrees clockwise from up) and extent.
-    let (name, labels, t, start, sweep): (&str, &[&str], f32, f32, f32) = match dial {
-        Dial::Airspeed => {
-            ("KNOTS", &["0", "1", "2", "3", "4", "5", "6", "7", "8"], value / 800.0, -150.0, 300.0)
-        }
-        Dial::Altimeter => (
-            "ALT",
-            &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
-            (value % 1000.0) / 1000.0,
-            0.0,
-            360.0,
-        ),
-        Dial::Aoa => (
-            "AOA",
-            &["-5", "0", "5", "10", "15", "20", "25", "30"],
-            (value + 5.0) / 35.0,
-            -150.0,
-            300.0,
-        ),
-        Dial::Vvi => {
-            ("VVI", &["6", "4", "2", "0", "2", "4", "6"], (value + 6000.0) / 12000.0, -240.0, 300.0)
-        }
-        Dial::Rpm => ("RPM", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0),
-        Dial::Ftit => {
-            ("FTIT", &["2", "4", "6", "8", "10", "12"], (value - 200.0) / 1000.0, -150.0, 300.0)
-        }
-        Dial::Oil => ("OIL", &["0", "25", "50", "75", "100"], value / 100.0, -150.0, 300.0),
-        Dial::Nozzle => ("NOZ", &["0", "2", "4", "6", "8", "10"], value / 100.0, -150.0, 300.0),
-        Dial::Fuel => {
-            ("FUEL", &["0", "2", "4", "6", "8", "10"], value / crate::mfd::FULL_FUEL, -150.0, 300.0)
-        }
-        Dial::Clock => (
-            "",
-            &["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
-            (value % 3600.0) / 3600.0,
-            0.0,
-            360.0,
-        ),
-        // Aft at 9 o'clock, the hover (90) straight up, the braking stop past it.
-        Dial::NozzleAngle => ("NOZ", &["0", "30", "60", "90", "120"], value / 120.0, -90.0, 120.0),
-        Dial::Mach => {
-            ("KNOTS", &["0", "1", "2", "3", "4", "5", "6", "7"], value / 700.0, -150.0, 300.0)
-        }
-        Dial::RadarAlt => (
-            "RADAR",
-            &["0", "1", "2", "4", "6", "10", "20", "50"],
-            radar_alt_sweep(value),
-            -150.0,
-            300.0,
-        ),
-        Dial::GMeter => {
-            ("G", &["-4", "-2", "0", "2", "4", "6", "8", "10"], (value + 4.0) / 14.0, -150.0, 300.0)
-        }
-        // Level at 9 o'clock, the climb over the top.
-        Dial::Climb => (
-            "CLIMB",
-            &["6", "4", "2", "0", "2", "4", "6"],
-            (value + 6000.0) / 12000.0,
-            -240.0,
-            300.0,
-        ),
-        Dial::AoaUnits => {
-            ("AOA", &["0", "5", "10", "15", "20", "25", "30"], value / 30.0, -150.0, 300.0)
-        }
-        // Drawn by their own functions.
-        Dial::TurnSlip
-        | Dial::Slip
-        | Dial::TapeRpm
-        | Dial::TapeEgt
-        | Dial::TapeFlow
-        | Dial::TapeOil
-        | Dial::Engines
-        | Dial::FuelQuantity
-        | Dial::Sweep
-        | Dial::AoaTape
-        | Dial::AntennaEl => return,
-    };
-    let dir = |deg: f32| {
-        let a = deg.to_radians();
-        Vec2::new(a.sin(), -a.cos())
-    };
-    let n = labels.len() as f32 - 1.0;
-    // The altimeter's scale goes all the way round: no label at the end.
-    let last = if sweep >= 360.0 { labels.len() - 1 } else { labels.len() };
-    for (i, label) in labels.iter().enumerate().take(last) {
-        let a = start + sweep * i as f32 / if sweep >= 360.0 { labels.len() as f32 } else { n };
-        let d = dir(a);
-        c.stroke(centre + d * rad * 0.92, centre + d * rad * 0.78, pen, 15);
-        let p = centre + d * rad * 0.62;
-        stroke_text_at(c, p.x, p.y, label, rad * 0.18, pen, 15, Align::Centre);
-        if i + 1 < last || sweep >= 360.0 {
-            let d = dir(a + sweep / 2.0 / if sweep >= 360.0 { labels.len() as f32 } else { n });
-            c.stroke(centre + d * rad * 0.92, centre + d * rad * 0.85, pen, 15);
-        }
-    }
-    let name_y = if dial == Dial::Altimeter { -0.3 } else { -0.38 };
-    if !name.is_empty() {
-        stroke_text_at(
-            c,
-            centre.x,
-            centre.y + rad * name_y,
-            name,
-            rad * 0.15,
-            pen,
-            7,
-            Align::Centre,
-        );
-    }
-    match dial {
-        Dial::Altimeter => {
-            let d = dir(start + sweep * (value % 10000.0) / 10000.0);
-            c.stroke(centre, centre + d * rad * 0.5, pen * 2.2, 15);
-            stroke_text_at(
-                c,
-                centre.x,
-                centre.y + rad * 0.38,
-                &format!("{:05}", value.round() as i32),
-                rad * 0.17,
-                pen,
-                15,
-                Align::Centre,
-            );
-        }
-        Dial::Clock => {
-            let d = dir(360.0 * (value % 43200.0) / 43200.0);
-            c.stroke(centre, centre + d * rad * 0.5, pen * 2.2, 15);
-            let d = dir(360.0 * (value % 60.0) / 60.0);
-            c.stroke(centre - d * rad * 0.15, centre + d * rad * 0.85, pen * 0.8, 41);
-        }
-        // The Mach number in its window.
-        Dial::Mach => {
-            let (w, h) = (rad * 0.46, rad * 0.26);
-            let (wx, wy) = (centre.x - w / 2.0, centre.y + rad * 0.32);
-            c.fill_rect(wx as i32, wy as i32, w as i32, h as i32, 38);
-            let mach = format!("{:.2}", aux.clamp(0.0, 9.99));
-            let ty = wy + h / 2.0;
-            stroke_text_at(c, centre.x, ty, &mach, rad * 0.14, pen, 15, Align::Centre);
-        }
-        _ => {}
-    }
-    let d = dir(start + sweep * t.clamp(0.0, 1.0));
-    c.stroke(centre - d * rad * 0.12, centre + d * rad * 0.8, pen * 1.5, 15);
-    c.circle(centre.x, centre.y, pen * 2.0, 7);
-}
-
 /// The F-14's wing sweep indicator's scale (degrees of leading edge sweep, the flight model's
 /// 21.6..70.5 shown as the real aircraft's 20..68).
 pub const SWEEP_DEG: (f32, f32) = (20.0, 68.0);
-
-/// A vertical scale with two pointers (the F-14's wing sweep and antenna elevation
-/// indicators; its angle of attack indicator, with one): on black, its name over a scale labelled down its left, a white pointer from
-/// the right at `value` and a hollow one at `aux` (the sweep commanded; where the antenna
-/// scans).
-fn draw_pointer_scale(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32, aux: f32) {
-    use crate::font::{Align, stroke_text_at};
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    let (x0, y0, w, h) = (x as f32, y as f32, w as f32, h as f32);
-    let pen = (w / 30.0).max(1.0);
-    // Name, the scale's top and bottom values, the labelled step, the ticks' step.
-    let (name, top, bottom, step, tick): (&str, f32, f32, f32, f32) = match dial {
-        Dial::Sweep => ("SWEEP", SWEEP_DEG.0, SWEEP_DEG.1, 10.0, 5.0),
-        Dial::AoaTape => ("AOA", 30.0, 0.0, 10.0, 5.0),
-        _ => ("EL", crate::avionics::FCR_EL_MAX, -crate::avionics::FCR_EL_MAX, 20.0, 10.0),
-    };
-    stroke_text_at(c, x0 + w / 2.0, y0 + h * 0.05, name, w * 0.2, pen, 7, Align::Centre);
-    let (ty, by) = (y0 + h * 0.12, y0 + h * 0.96);
-    let to_y = |v: f32| ty + ((v - top) / (bottom - top)).clamp(0.0, 1.0) * (by - ty);
-    let sx = x0 + w * 0.5;
-    c.stroke(Vec2::new(sx, ty), Vec2::new(sx, by), pen, 15);
-    let n = ((bottom - top).abs() / tick).round() as i32;
-    for i in 0..=n {
-        let v = top + (bottom - top) * i as f32 / n as f32;
-        let yy = to_y(v);
-        let major = (v / step).fract().abs() < 1e-3;
-        let len = if major { w * 0.16 } else { w * 0.08 };
-        c.stroke(Vec2::new(sx - len, yy), Vec2::new(sx, yy), pen, 15);
-        if major {
-            let label = format!("{}", v.abs().round() as i32);
-            stroke_text_at(c, x0 + w * 0.2, yy, &label, w * 0.17, pen * 0.8, 15, Align::Centre);
-        }
-    }
-    // The pointers from the right: the value's solid, the other's an outline.
-    let pointer = |c: &mut Canvas, v: f32, solid: bool| {
-        let py = to_y(v);
-        let tip = Vec2::new(sx + pen, py);
-        let back = Vec2::new(x0 + w * 0.92, py);
-        let pts = [tip, back + Vec2::Y * w * 0.12, back - Vec2::Y * w * 0.12];
-        if solid {
-            c.triangle(pts, 15);
-        } else {
-            c.polyline(&[pts[0], pts[1], pts[2], pts[0]], pen, 17);
-        }
-    };
-    // (The angle of attack has no second one.)
-    if dial != Dial::AoaTape {
-        pointer(c, aux, false);
-    }
-    pointer(c, value, true);
-}
-
-/// The radar altimeter's needle's fraction of its sweep at a height (feet): its scale is spread
-/// out low down, the labels (hundreds of feet) evenly round it.
-fn radar_alt_sweep(feet: f32) -> f32 {
-    const MARKS: [f32; 8] = [0.0, 100.0, 200.0, 400.0, 600.0, 1000.0, 2000.0, 5000.0];
-    let v = feet.clamp(0.0, 5000.0);
-    let i = MARKS.windows(2).position(|m| v <= m[1]).unwrap_or(MARKS.len() - 2);
-    (i as f32 + (v - MARKS[i]) / (MARKS[i + 1] - MARKS[i])) / (MARKS.len() - 1) as f32
-}
-
-/// The A-6's engine instruments: on black, the instrument's name, a fixed scale down the
-/// middle and a tape rising either side of it, the left engine's and the right one's, with the
-/// limit's red line.
-fn draw_engine_tapes(c: &mut Canvas, r: [i32; 4], dial: Dial, values: [f32; 2]) {
-    use crate::font::{Align, stroke_text_at};
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    let (x0, y0, w, h) = (x as f32, y as f32, w as f32, h as f32);
-    let pen = (w / 40.0).max(1.0);
-    // Name, full scale, units a labelled step, the label's divisor and the red line.
-    let (name, full, step, div, limit): (&str, f32, f32, f32, f32) = match dial {
-        Dial::TapeRpm => ("RPM", 110.0, 20.0, 10.0, 102.0),
-        Dial::TapeEgt => ("EGT", 1000.0, 200.0, 100.0, 900.0),
-        Dial::TapeFlow => ("FF", 12000.0, 2000.0, 1000.0, 12000.0),
-        _ => ("OIL", 100.0, 20.0, 10.0, 90.0),
-    };
-    stroke_text_at(c, x0 + w / 2.0, y0 + h * 0.06, name, w * 0.2, pen, 7, Align::Centre);
-    for (i, side) in ["L", "R"].into_iter().enumerate() {
-        let sx = x0 + w * (0.17 + 0.66 * i as f32);
-        stroke_text_at(c, sx, y0 + h * 0.955, side, w * 0.16, pen, 7, Align::Centre);
-    }
-    let (top, bottom) = (y0 + h * 0.13, y0 + h * 0.91);
-    let to_y = |v: f32| bottom - (v / full).clamp(0.0, 1.0) * (bottom - top);
-    let steps = (full / step * 2.0).round() as i32;
-    for i in 0..=steps {
-        let v = i as f32 * step / 2.0;
-        let ty = to_y(v);
-        let half = if i % 2 == 0 { w * 0.1 } else { w * 0.05 };
-        for sx in [x0 + w * 0.33, x0 + w * 0.67] {
-            c.stroke(Vec2::new(sx - half, ty), Vec2::new(sx + half, ty), pen, 15);
-        }
-        if i % 2 == 0 {
-            let label = format!("{}", (v / div).round() as i32);
-            stroke_text_at(c, x0 + w / 2.0, ty, &label, w * 0.15, pen, 15, Align::Centre);
-        }
-    }
-    for (i, v) in values.into_iter().enumerate() {
-        let bx = x0 + w * (0.08 + 0.66 * i as f32);
-        let bw = w * 0.18;
-        let ty = to_y(v);
-        c.fill_rect(bx as i32, top as i32, bw as i32, (bottom - top) as i32, 38);
-        c.fill_rect(bx as i32, ty as i32, bw as i32, (bottom - ty).max(1.0) as i32, 15);
-        let ly = to_y(limit);
-        c.stroke(Vec2::new(bx, ly), Vec2::new(bx + bw, ly), pen * 1.4, 41);
-    }
-}
-
-/// The slip ball: a black ball in its curved glass tube between two index wires (`slip`: -1
-/// full left .. 1 full right).
-fn draw_slip(c: &mut Canvas, r: [i32; 4], slip: f32) {
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    slip_tube(c, Vec2::new(x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0), w as f32, slip);
-}
-
-/// A slip ball's tube `w` wide round `mid`: pale glass sagging in the middle, the black ball in
-/// it between the two index wires.
-fn slip_tube(c: &mut Canvas, mid: Vec2, w: f32, slip: f32) {
-    let half = w * 0.42;
-    let tube = w * 0.085;
-    let at = |u: f32| Vec2::new(mid.x + u * half, mid.y - w * 0.02 + w * 0.05 * (1.0 - u * u));
-    let line: Vec<Vec2> = (0..=16).map(|i| at(i as f32 / 8.0 - 1.0)).collect();
-    c.polyline(&line, 2.0 * tube, 7);
-    crate::intruder::disc(c, at(slip.clamp(-1.0, 1.0) * 0.8), tube * 0.85, 5);
-    for s in [-1.0, 1.0] {
-        let p = at(0.0) + Vec2::X * s * tube * 1.3;
-        c.stroke(p - Vec2::Y * tube, p + Vec2::Y * tube, (w / 80.0).max(1.0), 5);
-    }
-}
-
-/// The turn and slip indicator: the turn needle from the bottom against its three index marks
-/// (one needle's width: a standard rate turn, 3 degrees a second), the slip ball under it.
-fn draw_turn_slip(c: &mut Canvas, r: [i32; 4], rate: f32, slip: f32) {
-    use crate::font::{Align, stroke_text_at};
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    let centre = Vec2::new(x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0);
-    let rad = w.min(h) as f32 / 2.0 - 1.0;
-    let pen = (rad / 40.0).max(1.0);
-    c.ring(centre, rad - pen, pen, 7);
-    let top = centre.y - rad * 0.62;
-    let mark = rad * 0.13;
-    for s in [-1.0, 0.0, 1.0f32] {
-        let mx = centre.x + s * rad * 0.3;
-        c.fill_rect((mx - mark / 2.0) as i32, top as i32, mark as i32, (rad * 0.2) as i32, 15);
-    }
-    for (s, text) in [(-1.0, "L"), (1.0, "R")] {
-        let tx = centre.x + s * rad * 0.62;
-        stroke_text_at(c, tx, top + rad * 0.1, text, rad * 0.18, pen, 15, Align::Centre);
-    }
-    let foot = Vec2::new(centre.x, centre.y + rad * 0.12);
-    let tip = Vec2::new(centre.x + (rate / 3.0).clamp(-2.0, 2.0) * rad * 0.3, top + rad * 0.02);
-    c.stroke(foot, tip, mark * 0.8, 15);
-    slip_tube(c, Vec2::new(centre.x, centre.y + rad * 0.45), rad * 1.3, slip);
-}
-
-/// A vertical tape instrument into the rectangle r of an instrument atlas (the F-16's AOA and
-/// vertical velocity indicators): the scale moving behind a fixed yellow index across the
-/// middle, on black. AOA in degrees, the approach band green and from 25 degrees red; vertical
-/// velocity in feet per minute, labelled in thousands, "UP" over and "DN" under the index.
-fn draw_tape(c: &mut Canvas, r: [i32; 4], dial: Dial, value: f32) {
-    use crate::font::{Align, stroke_text_at};
-    let [x, y, w, h] = r;
-    c.fill_rect(x, y, w, h, 5);
-    let (x0, y0, w, h) = (x as f32, y as f32, w as f32, h as f32);
-    let mid = y0 + h / 2.0;
-    let pen = (w / 24.0).max(1.0);
-    // Scale step (units per tick), units per tape height, labelled every `every` ticks, the
-    // label for a value and the scale's limits.
-    let (step, span, every, lo, hi): (f32, f32, i32, f32, f32) = match dial {
-        Dial::Aoa => (1.0, 16.0, 5, -5.0, 35.0),
-        _ => (500.0, 4000.0, 2, -6000.0, 6000.0),
-    };
-    let v = value.clamp(lo, hi);
-    let to_y = |u: f32| mid - (u - v) / span * h;
-    c.set_clip(x, y, x + r[2] - 1, y + r[3] - 1);
-    if dial == Dial::Aoa {
-        let mut band = |a: f32, b: f32, colour: u8| {
-            let (ya, yb) = (to_y(b), to_y(a));
-            c.fill_rect(
-                x + r[2] - (w * 0.3) as i32,
-                ya as i32,
-                (w * 0.3) as i32,
-                (yb - ya) as i32,
-                colour,
-            );
-        };
-        let ap = crate::hud::modern::APPROACH_AOA;
-        band(ap - 2.0, ap + 2.0, 47);
-        band(25.0, hi, 41);
-    }
-    let first = ((v - span / 2.0) / step).floor() as i32;
-    let last = ((v + span / 2.0) / step).ceil() as i32;
-    for i in first..=last {
-        let u = i as f32 * step;
-        if u < lo || u > hi {
-            continue;
-        }
-        let ty = to_y(u);
-        let major = i % every == 0;
-        let len = if major { w * 0.3 } else { w * 0.18 };
-        c.stroke(Vec2::new(x0, ty), Vec2::new(x0 + len, ty), pen, 15);
-        if major {
-            let label = match dial {
-                Dial::Aoa => format!("{}", u as i32),
-                _ => format!("{}", (u / 1000.0).abs() as i32),
-            };
-            stroke_text_at(c, x0 + w * 0.55, ty, &label, w * 0.28, pen, 15, Align::Centre);
-        }
-    }
-    if dial == Dial::Vvi {
-        stroke_text_at(c, x0 + w / 2.0, y0 + h * 0.07, "UP", w * 0.22, pen, 7, Align::Centre);
-        stroke_text_at(c, x0 + w / 2.0, y0 + h * 0.93, "DN", w * 0.22, pen, 7, Align::Centre);
-    }
-    // The index: a yellow line across with a pointer from the left.
-    c.stroke(Vec2::new(x0, mid), Vec2::new(x0 + w, mid), pen * 1.4, 17);
-    c.triangle(
-        [
-            Vec2::new(x0 + w * 0.3, mid),
-            Vec2::new(x0, mid - w * 0.18),
-            Vec2::new(x0, mid + w * 0.18),
-        ],
-        17,
-    );
-    c.reset_clip();
-}
 
 /// The approach indexer into its canvas (`INDEXER_CANVAS`): on black, the top chevron
 /// pointing down (red when lit), the circle (green) and the bottom chevron pointing up (amber);
@@ -1839,4 +1366,160 @@ pub fn approach_indexer(c: &mut Canvas, lit: (bool, bool, bool)) {
         pen,
         colour(lit.2, 18),
     );
+}
+
+/// What the dials read besides the aircraft: the flight's (`PanelParams::dial_context`), or a
+/// menu scene's.
+#[derive(Clone, Copy, Debug)]
+pub struct DialContext {
+    pub kind: crate::aircraft::AircraftKind,
+    /// Seconds of the day.
+    pub clock: f32,
+    /// The radar antenna's elevation set and where it scans (degrees).
+    pub antenna: (f32, f32),
+}
+
+/// What a needle instrument of aircraft `a` shows (`draw_dial`'s units).
+pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
+    let thrust = a.thrust.clamp(0.0, 120.0);
+    match dial {
+        Dial::Airspeed => a.knots(),
+        Dial::Altimeter => a.altitude.max(0.0),
+        Dial::Aoa => PanelParams::aoa(a),
+        // Feet per second to feet per minute (as the HUD's VVI).
+        Dial::Vvi => a.climb_rate * 60.0,
+        Dial::Rpm => 60.0 + thrust * 0.4,
+        Dial::Ftit => 350.0 + thrust * 6.0,
+        Dial::Oil => 25.0 + thrust * 0.4,
+        Dial::Nozzle => {
+            if thrust > 100.0 {
+                (thrust - 100.0) * 5.0
+            } else {
+                100.0 - thrust
+            }
+        }
+        Dial::Fuel => a.fuel,
+        // Seconds of the day.
+        Dial::Clock => c.clock,
+        Dial::NozzleAngle => a.nozzle.to_degrees(),
+        Dial::Mach => a.knots(),
+        Dial::RadarAlt => {
+            (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0)
+        }
+        Dial::GMeter => a.gees / 16.0,
+        // Degrees a second, right positive: the turn the bank flies at this speed.
+        Dial::TurnSlip => {
+            let (_, _, roll) = a.euler();
+            let v = (a.knots() * 0.5144).max(30.0);
+            (9.81 * roll.clamp(-1.4, 1.4).tan() / v).to_degrees()
+        }
+        Dial::Climb => a.climb_rate * 60.0,
+        Dial::AoaUnits | Dial::AoaTape => aoa_units(PanelParams::aoa(a)),
+        // The ball: the rudder's skid (no sideslip in the flight models to show).
+        Dial::Slip => 0.0,
+        Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
+            engine_tape(c.kind, a, dial, 0)
+        }
+        Dial::EngRpm(i) => engines_of(c.kind, a).core[i as usize],
+        Dial::EngTbt(i) => engines_of(c.kind, a).temp[i as usize],
+        Dial::EngNozzle(i) => engines_of(c.kind, a).nozzle[i as usize],
+        Dial::EngEgt(i) => engines_of(c.kind, a).temp[i as usize],
+        // (The engines' readings have the total flow only: each engine burns its share.)
+        Dial::EngFlow(_) => {
+            let e = engines_of(c.kind, a);
+            e.flow / e.engines.max(1) as f32
+        }
+        Dial::EngFan(i) => engines_of(c.kind, a).fan[i as usize],
+        Dial::EngOil(i) => engines_of(c.kind, a).oil[i as usize],
+        // The APU is shut down in flight: no speed, its exhaust cold.
+        Dial::ApuRpm => 0.0,
+        Dial::ApuEgt => 0.0,
+        Dial::Engines => engines_of(c.kind, a).core[0],
+        Dial::FuelQuantity => a.fuel.max(0.0),
+        // The wing's sweep (degrees: 20 fully forward, 68 fully back).
+        Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * a.wing_sweep,
+        // The antenna's elevation set (degrees).
+        Dial::AntennaEl => c.antenna.0,
+        Dial::SpeedTapes => a.knots(),
+        Dial::AltTapes => a.altitude.max(0.0),
+        Dial::StbyAttitude | Dial::Adi => a.euler().1.to_degrees(),
+        Dial::Hsi => a.euler().0.to_degrees(),
+        Dial::Hydraulic(i) => hydraulic_psi(&engines_of(c.kind, a), i),
+        Dial::CabinAlt => cabin_altitude(a.altitude.max(0.0)),
+    }
+}
+
+/// A hydraulic system's pressure (psi): its engine driven pumps' (the utility system's on
+/// both engines, PC1 on the left one, PC2 on the right one) full 3000 psi from idle up,
+/// falling off as the engines spool down.
+fn hydraulic_psi(e: &crate::eng_page::Eng, system: u8) -> f32 {
+    let pump = |i: usize| (e.core[i.min(e.engines.max(1) - 1)] / 60.0).clamp(0.0, 1.0) * 3000.0;
+    match system {
+        1 => pump(0),
+        2 => pump(1),
+        _ => pump(0).max(pump(1)),
+    }
+}
+
+/// The cabin's pressure altitude (feet) at an altitude: unpressurised up to 8000 ft, held at
+/// 8000 ft up to 23,000 ft, then the cabin's 5 psi differential lets it climb (roughly half as
+/// fast).
+pub fn cabin_altitude(feet: f32) -> f32 {
+    if feet < 8000.0 {
+        feet
+    } else if feet < 23000.0 {
+        8000.0
+    } else {
+        8000.0 + (feet - 23000.0) * 0.5
+    }
+}
+
+/// The second value of the instruments that show two (`dial_value_of`'s `aux`): the Mach
+/// number in the airspeed indicator's window, the right engine's tape, the turn indicator's
+/// ball.
+pub fn dial_aux_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
+    match dial {
+        Dial::AltTapes => a.climb_rate * 60.0,
+        Dial::Mach | Dial::SpeedTapes => {
+            let (_, sound) = crate::hud::speed_of_sound(a.altitude);
+            a.knots() * 1.6878 / sound
+        }
+        Dial::TapeRpm | Dial::TapeEgt | Dial::TapeFlow | Dial::TapeOil => {
+            engine_tape(c.kind, a, dial, 1)
+        }
+        Dial::Engines => engines_of(c.kind, a).core[1],
+        Dial::FuelQuantity => c.kind.spec().flight().bingo,
+        Dial::Sweep => SWEEP_DEG.0 + (SWEEP_DEG.1 - SWEEP_DEG.0) * sweep_commanded(c.kind, a),
+        // Where the antenna scans (degrees: the bars kept inside the gimbals).
+        Dial::AntennaEl => c.antenna.1,
+        Dial::StbyAttitude | Dial::Adi => a.euler().2.to_degrees(),
+        _ => 0.0,
+    }
+}
+
+/// A swing wing's sweep commanded (0..1): the schedule's for the Mach number, or the sweep
+/// handle's where it is further back.
+fn sweep_commanded(kind: crate::aircraft::AircraftKind, a: &Aircraft) -> f32 {
+    let k = kind.spec().flight();
+    let Some(w) = k.aero.swing_wing else { return a.wing_sweep };
+    let (_, sound) = crate::flight::modern::atmosphere(a.altitude);
+    let auto = w.scheduled(a.velocity / 16.0 / sound, a.flaps);
+    a.sweep_command.map_or(auto, |c| c.max(auto))
+}
+
+/// Aircraft `a`'s engines' readings (`eng_page::Eng`).
+pub fn engines_of(kind: crate::aircraft::AircraftKind, a: &Aircraft) -> crate::eng_page::Eng {
+    crate::eng_page::Eng::of(kind, a, Some(&kind.spec().flight()))
+}
+
+/// An engine tape's value for engine `i` (`eng_page::Eng`): RPM %, EGT in degrees C, fuel flow
+/// in lb/h an engine, oil pressure in psi.
+fn engine_tape(kind: crate::aircraft::AircraftKind, a: &Aircraft, dial: Dial, i: usize) -> f32 {
+    let e = engines_of(kind, a);
+    match dial {
+        Dial::TapeRpm => e.core[i],
+        Dial::TapeEgt => e.temp[i],
+        Dial::TapeFlow => e.flow / e.engines.max(1) as f32,
+        _ => e.oil[i],
+    }
 }

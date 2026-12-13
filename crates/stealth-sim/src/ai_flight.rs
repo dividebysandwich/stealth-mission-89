@@ -407,8 +407,8 @@ impl AiFlight {
         u.wx = self.pos[0].round() as i32;
         u.wy = self.pos[1].round() as i32;
         u.alt = self.pos[2].round() as i32;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.heading = bam(self.psi);
         u.pitch = bam(self.gamma);
         u.bank = bam(self.mu);
@@ -499,7 +499,7 @@ impl AiFlight {
 /// An IR missile (no launch warning to the target) of missile table entry `spec`.
 pub(crate) fn ir_seeker(sim: &Sim, spec: i32) -> bool {
     match sim.missile(spec).class {
-        7 => matches!(spec, 23 | 32 | STINGER_SPEC),
+        7 => matches!(spec, 23 | 32 | STINGER_SPEC | MICA_IR_SPEC),
         c => c <= 0,
     }
 }
@@ -569,8 +569,8 @@ impl Sim {
         }
         let sigma = crate::guidance::density(a.pos[2]);
         // --- what the pilot flies for ---
-        let dx = s16(st.tx - u.x) as f64;
-        let dy = s16(st.ty - u.y) as f64;
+        let dx = self.d16(st.tx - u.x) as f64;
+        let dy = self.d16(st.ty - u.y) as f64;
         let brg = dx.atan2(-dy);
         let mut cmd = Cmd {
             dpsi: wrap(brg - a.psi),
@@ -649,7 +649,7 @@ impl Sim {
             // It flies on straight until it can turn onto it.
             let n = (ae.n_avail(a.v, sigma) * cmd.g).max(1.05);
             let radius = a.v * a.v / (G * (n * n - 1.0).sqrt());
-            let to = (s16(st.tx - u.x) as f64 * 32.0, s16(st.ty - u.y) as f64 * 32.0);
+            let to = (self.d16(st.tx - u.x) as f64 * 32.0, self.d16(st.ty - u.y) as f64 * 32.0);
             if inside_turn(to, a.psi, cmd.dpsi, radius) {
                 cmd.dpsi = 0.0;
             }

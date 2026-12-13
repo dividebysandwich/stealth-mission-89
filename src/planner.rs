@@ -35,17 +35,22 @@ use crate::palette::{VgaPalette, load_theater_palettes};
 use crate::world::Theater;
 
 /// Side of the rendered theater map (pixels; 32 map units, 500 m, each).
-const MAP_PX: usize = 1024;
-/// The whole theater (map units).
-const THEATER: egui::Rect =
-    egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(0x8000 as f32, 0x8000 as f32) };
+fn map_px() -> usize {
+    1024 * crate::world::span().blocks() as usize
+}
+/// The whole theater (map units: x east, y south).
+fn theater_rect() -> egui::Rect {
+    let span = crate::world::span();
+    egui::Rect {
+        min: egui::pos2(0.0, span.top() as f32),
+        max: egui::pos2(span.side() as f32, 0x8000 as f32),
+    }
+}
 /// Closer than this (map units per screen pixel), the part of the map in view is drawn at the
 /// screen's resolution: the map picture's pixels blur.
 const DETAIL_BELOW: f32 = 24.0;
 /// Map legend colours of the scenery: the built-up area of a town, its streets, the roads.
 const MAP_TOWN: u8 = 8;
-/// The map legend's open land.
-const MAP_LAND: u8 = 4;
 const MAP_STREET: u8 = 7;
 const MAP_ROAD: u8 = 0;
 /// Most route points.
@@ -172,17 +177,20 @@ impl Planner {
     /// closer up, the part in view drawn at the screen's resolution over it: every zoomable map
     /// (the planner's, the debrief's, the campaign's war and air defence maps).
     pub fn draw_map(&mut self, painter: &egui::Painter, view: &MapView, id: &str) {
-        map_draw::picture(painter, view, self.map_texture(id));
-        if self.map_texture(id).is_some()
-            && let Some((tex, region)) = self.detail(painter.ctx(), view)
-        {
-            let screen = egui::Rect::from_min_max(
-                view.to_screen(region.min.x, region.min.y),
-                view.to_screen(region.max.x, region.max.y),
-            );
-            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-            painter.image(tex, screen, uv, egui::Color32::WHITE);
-        }
+        // (The picture's theater's size, whatever theater a menu scene behind it shows.)
+        crate::world::with_span(stealth_formats::theater_span(id), || {
+            map_draw::picture(painter, view, self.map_texture(id));
+            if self.map_texture(id).is_some()
+                && let Some((tex, region)) = self.detail(painter.ctx(), view)
+            {
+                let screen = egui::Rect::from_min_max(
+                    view.to_screen(region.min.x, region.min.y),
+                    view.to_screen(region.max.x, region.max.y),
+                );
+                let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+                painter.image(tex, screen, uv, egui::Color32::WHITE);
+            }
+        })
     }
 
     /// The part of the map in `view` drawn at the screen's resolution, to draw over the map
@@ -204,7 +212,7 @@ impl Planner {
             view.to_map(view.rect.min).to_pos2(),
             view.to_map(view.rect.max).to_pos2(),
         )
-        .intersect(THEATER);
+        .intersect(theater_rect());
         // (To a map unit: the drawn region's float rounding.)
         let fits = |k: &DetailKey| {
             k.id == id && k.region.contains_rect(seen.shrink(1.0)) && (k.px / px - 1.0).abs() < 0.1
@@ -239,7 +247,7 @@ impl Planner {
             && let Some(source) = self.source.clone()
         {
             // With a margin round the view: panning a little needs no new drawing.
-            let region = seen.expand2(seen.size() * 0.2).intersect(THEATER);
+            let region = seen.expand2(seen.size() * 0.2).intersect(theater_rect());
             let side = ctx.input(|i| i.max_texture_side) as f32;
             let scale = px.max(region.width().max(region.height()) / side);
             // (Not over the texture size limit, whatever the float rounding.)
@@ -247,9 +255,10 @@ impl Planner {
             let (w, h) = (side_px(region.width()), side_px(region.height()));
             let region = egui::Rect::from_min_size(region.min, egui::vec2(w, h) * scale);
             let (w, h) = (w as usize, h as usize);
+            let span = crate::world::span();
             let task = AsyncComputeTaskPool::get().spawn(async move {
                 let start = bevy::platform::time::Instant::now();
-                let image = source.render(region, w, h);
+                let image = crate::world::with_span(span, || source.render(region, w, h));
                 debug!("planner: map detail {w}x{h} in {:.2?}", start.elapsed());
                 image
             });
@@ -273,9 +282,11 @@ struct MapSource {
     theater: Theater,
     models: HashMap<u8, MapModel>,
     scenery: crate::scenery::MapScenery,
-    /// The day palette (the MFD map's colours), and the map16 remap of its indices.
-    pal: VgaPalette,
+    /// The map16 remap of the day palette's indices (to the map legend's colours).
     remap: Vec<u8>,
+    /// The mountains' heights as the map draws them (`map_style::Elevation`; the hills are
+    /// the theater's).
+    elevation: map_style::Elevation,
 }
 
 /// A part of the map drawn closer up: the theater, the map units it covers, and the map units
@@ -327,51 +338,57 @@ pub fn prepare_map(
     let Some(code) = code else { return };
     let id = code.to_ascii_lowercase();
     let Ok(context) = egui_context.single() else { return };
-    if planner.texture.as_ref().is_some_and(|(t, _, c)| *t == id && *c == context) {
-        return;
-    }
-    if planner.sim.is_none() {
-        planner.sim = stealth_host::theater::sim_tables().map_err(|e| warn!("planner: {e:#}")).ok();
-    }
-    if let Some((_, image)) = planner.image.as_ref().filter(|(t, _)| *t == id) {
-        let image = image.clone();
+    // The picture is made at its own theater's size: the menu's scene behind the planner may
+    // show another theater.
+    crate::world::with_span(stealth_formats::theater_span(&id), || {
+        if planner.texture.as_ref().is_some_and(|(t, _, c)| *t == id && *c == context) {
+            return;
+        }
+        if planner.sim.is_none() {
+            planner.sim =
+                stealth_host::theater::sim_tables().map_err(|e| warn!("planner: {e:#}")).ok();
+        }
+        if let Some((_, image)) = planner.image.as_ref().filter(|(t, _)| *t == id) {
+            let image = image.clone();
+            let Ok(ctx) = contexts.ctx_mut() else { return };
+            let tex =
+                ctx.load_texture(format!("planner_{id}"), image, egui::TextureOptions::LINEAR);
+            planner.texture = Some((id, tex, context));
+            return;
+        }
+        // Once the scenery layout being made (in a flight on this theater, the flight's) is there:
+        // laying it out again takes seconds.
+        let in_flight = *app_state.get() == crate::settings::AppState::Flight
+            && flight_theater.is_some_and(|t| t.id == id);
+        if layouts.making(&id) || (in_flight && built.is_none()) {
+            return;
+        }
+        if planner.theater.as_ref().is_none_or(|t| t.id != id) {
+            planner.theater = Some(Theater::read(&id));
+            planner.gltf = Some(library.load(&server, &id));
+        }
+        if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &id) {
+            return;
+        }
+        let files = &library.files;
+        let Some(models) =
+            map_models(&id, files, &assets.gltfs, &assets.nodes, &assets.meshes, &assets.mesh_data)
+        else {
+            return;
+        };
+        let Some(theater) = planner.theater.take() else { return };
+        let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
+        let image = Arc::new(source.render(theater_rect(), map_px(), map_px()));
         let Ok(ctx) = contexts.ctx_mut() else { return };
-        let tex = ctx.load_texture(format!("planner_{id}"), image, egui::TextureOptions::LINEAR);
-        planner.texture = Some((id, tex, context));
-        return;
-    }
-    // Once the scenery layout being made (in a flight on this theater, the flight's) is there:
-    // laying it out again takes seconds.
-    let in_flight = *app_state.get() == crate::settings::AppState::Flight
-        && flight_theater.is_some_and(|t| t.id == id);
-    if layouts.making(&id) || (in_flight && built.is_none()) {
-        return;
-    }
-    if planner.theater.as_ref().is_none_or(|t| t.id != id) {
-        planner.theater = Some(Theater::load(&id));
-        planner.gltf = Some(library.load(&server, &id));
-    }
-    if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &id) {
-        return;
-    }
-    let files = &library.files;
-    let Some(models) =
-        map_models(&id, files, &assets.gltfs, &assets.nodes, &assets.meshes, &assets.mesh_data)
-    else {
-        return;
-    };
-    let Some(theater) = planner.theater.take() else { return };
-    let source = MapSource::new(theater, models, &assets, &library.files, &mut layouts);
-    let image = Arc::new(source.render(THEATER, MAP_PX, MAP_PX));
-    let Ok(ctx) = contexts.ctx_mut() else { return };
-    let tex =
-        ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
-    planner.texture = Some((id.clone(), tex, context));
-    planner.image = Some((id, image));
-    // The previous theater's part drawn closer up goes with its source.
-    planner.source = Some(Arc::new(source));
-    planner.detail = None;
-    planner.drawing = None;
+        let tex =
+            ctx.load_texture(format!("planner_{id}"), image.clone(), egui::TextureOptions::LINEAR);
+        planner.texture = Some((id.clone(), tex, context));
+        planner.image = Some((id, image));
+        // The previous theater's part drawn closer up goes with its source.
+        planner.source = Some(Arc::new(source));
+        planner.detail = None;
+        planner.drawing = None;
+    })
 }
 
 /// `--export-maps`: the theaters still to write, the one loading, and where to.
@@ -389,7 +406,7 @@ impl MapExport {
 }
 
 /// Side of an exported map picture (pixels).
-const EXPORT_PX: u32 = 512;
+const EXPORT_PX: u32 = 1024;
 
 /// Writes each theater's map picture as `<dir>/<id>.png`, then exits.
 #[allow(clippy::too_many_arguments)]
@@ -406,7 +423,7 @@ pub fn export_maps(
             exit.write(AppExit::Success);
             return;
         };
-        export.loading = Some((Theater::load(id), library.load(&server, id)));
+        export.loading = Some((Theater::read(id), library.load(&server, id)));
     }
     let Some((theater, _)) = export.loading.as_ref() else { return };
     if !library.load_with_refs(&server, &assets.gltfs, &assets.nodes, &theater.id) {
@@ -425,25 +442,33 @@ pub fn export_maps(
         return;
     };
     let path = export.dir.join(format!("{}.png", theater.id));
-    let source = MapSource::new(
-        theater,
-        models,
-        &assets,
-        &library.files,
-        &mut crate::scenery::LayoutCache::default(),
-    );
-    let image = source.render(THEATER, MAP_PX, MAP_PX);
-    let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
-    let saved = image::RgbaImage::from_raw(MAP_PX as u32, MAP_PX as u32, rgba)
-        .map(|i| {
-            image::imageops::resize(&i, EXPORT_PX, EXPORT_PX, image::imageops::FilterType::Triangle)
-        })
-        .ok_or_else(|| "bad picture".to_string())
-        .and_then(|i| i.save(&path).map_err(|e| e.to_string()));
-    match saved {
-        Ok(()) => info!("map picture {}", path.display()),
-        Err(e) => error!("map picture {}: {e}", path.display()),
-    }
+    let span = theater.grid.span;
+    crate::world::with_span(span, || {
+        let source = MapSource::new(
+            theater,
+            models,
+            &assets,
+            &library.files,
+            &mut crate::scenery::LayoutCache::default(),
+        );
+        let image = source.render(theater_rect(), map_px(), map_px());
+        let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+        let saved = image::RgbaImage::from_raw(map_px() as u32, map_px() as u32, rgba)
+            .map(|i| {
+                image::imageops::resize(
+                    &i,
+                    EXPORT_PX,
+                    EXPORT_PX,
+                    image::imageops::FilterType::Triangle,
+                )
+            })
+            .ok_or_else(|| "bad picture".to_string())
+            .and_then(|i| i.save(&path).map_err(|e| e.to_string()));
+        match saved {
+            Ok(()) => info!("map picture {}", path.display()),
+            Err(e) => error!("map picture {}: {e}", path.display()),
+        }
+    });
     export.next += 1;
 }
 
@@ -461,12 +486,14 @@ impl MapSource {
         let remap =
             (0..=255u8).map(|c| map16.get(c as usize).map_or(c, |w| (*w & 0xFF) as u8)).collect();
         let pal: VgaPalette = load_theater_palettes(&theater.id).day;
-        let scenery = crate::scenery::map_scenery(&theater, assets, files, &pal, MAP_PX, layouts);
-        Self { theater, models, scenery, pal, remap }
+        let scenery = crate::scenery::map_scenery(&theater, assets, files, &pal, map_px(), layouts);
+        let elevation = map_style::Elevation::new(&stealth_host::theater::relief(&theater.id));
+        Self { theater, models, scenery, remap, elevation }
     }
 
     /// The map picture of `region` (map units) on `w` x `h` square pixels: the theater top-down
-    /// in the day palette, with the scenery's towns and roads.
+    /// in the map's own colours ([`MapSource::abstract_picture`]), with the scenery's towns
+    /// and roads.
     fn render(&self, region: egui::Rect, w: usize, h: usize) -> egui::ColorImage {
         let mut c = Canvas::new(w, h);
         // Map units per pixel.
@@ -479,7 +506,7 @@ impl MapSource {
             )
         };
         // The MFD's zoom of this scale, 2^(10 - zoom) map units a pixel (the whole theater on
-        // MAP_PX pixels: 5): closer, its finer tiles too.
+        // 1024 pixels: 5): closer, its finer tiles too.
         let zoom = (10.0 - px.log2()).floor().clamp(5.0, 9.0) as i32;
         let centre = region.center();
         let visible = (
@@ -496,6 +523,9 @@ impl MapSource {
         };
         let (cw, ch) = (w as i32, h as i32);
         let px_m = px * 32.0 * crate::world::WU;
+        // The scenery on a layer of its own (255: none): the map legend's black and greys are
+        // the theater's too (its tiles' edges, its mountains' shading).
+        let mut c = (c, Canvas::from_pixels(w, h, vec![u8::MAX; w * h]));
         for &(centre, r) in &self.scenery.towns {
             let (x, y) = at(centre);
             let rp = (r / px_m).max(1.2) as f32;
@@ -506,7 +536,7 @@ impl MapSource {
             for dy in -n..=n {
                 for dx in -n..=n {
                     if ((dx * dx + dy * dy) as f32) <= rp * rp {
-                        c.set(x + dx, y + dy, MAP_TOWN);
+                        c.1.set(x + dx, y + dy, MAP_TOWN);
                     }
                 }
             }
@@ -521,42 +551,260 @@ impl MapSource {
                     if x0.max(x1) < 0 || y0.max(y1) < 0 || x0.min(x1) >= cw || y0.min(y1) >= ch {
                         continue;
                     }
-                    c.line(x0, y0, x1, y1, colour);
+                    c.1.line(x0, y0, x1, y1, colour);
                 }
             }
         }
-        // Woods: the land's own colour, darker. The forest grid (MAP_PX cells a side) is
-        // blended between its cells' centres: closer up, its edges don't show its cells.
-        let forest = &self.scenery.forest;
-        let has_forest = forest.len() == MAP_PX * MAP_PX;
-        let cell = 0x8000 as f64 / MAP_PX as f64;
-        let wooded = |k: usize| {
-            let gx = (x0 + ((k % w) as f64 + 0.5) * px) / cell - 0.5;
-            let gy = (y0 + ((k / w) as f64 + 0.5) * px) / cell - 0.5;
-            let (fx, fy) = (gx - gx.floor(), gy - gy.floor());
-            let at = |dx: f64, dy: f64| {
-                let i = ((gx.floor() + dx) as i64).clamp(0, MAP_PX as i64 - 1) as usize;
-                let j = ((gy.floor() + dy) as i64).clamp(0, MAP_PX as i64 - 1) as usize;
-                forest[j * MAP_PX + i] as u8 as f64
+        let rgba = self.abstract_picture(&c.0, &c.1, region, w, h);
+        egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba)
+    }
+
+    /// The picture's colours: not the terrain's, the map's own (`map_style`): water and land,
+    /// the land lighter the higher it lies, the height's contour lines over it, the towns,
+    /// roads in greys. `c`: the theater rasterised in the map legend's colours over `region`
+    /// (map units), `scenery` the towns and roads (255 elsewhere).
+    fn abstract_picture(
+        &self,
+        c: &Canvas,
+        scenery: &Canvas,
+        region: egui::Rect,
+        w: usize,
+        h: usize,
+    ) -> Vec<u8> {
+        use map_style::*;
+        let px = region.width() as f64 / w as f64;
+        let px_m = px * stealth_sim::aaa::M_PER_MAP;
+        let (x0, y0) = (region.min.x as f64, region.min.y as f64);
+        // The ground's height at each pixel's corner grid (w + 1 by h + 1 points): the
+        // mountains, and the hills (far out their region's mean height: their rolls would be
+        // noise at this scale).
+        let fine = px_m < HILL_ROLLS_BELOW_M;
+        let hills = &self.theater.hills;
+        let height = |x: f64, y: f64| {
+            let e = x * stealth_sim::aaa::M_PER_MAP;
+            let n = (0x8000 as f64 - y) * stealth_sim::aaa::M_PER_MAP;
+            let hill = if hills.is_flat() {
+                0.0
+            } else if fine {
+                hills.height_m(e, n)
+            } else {
+                hills.mask(e, n) * stealth_mission::hills::MAX_M * 0.55
             };
-            let top = at(0.0, 0.0) * (1.0 - fx) + at(1.0, 0.0) * fx;
-            let bottom = at(0.0, 1.0) * (1.0 - fx) + at(1.0, 1.0) * fx;
-            top * (1.0 - fy) + bottom * fy > 0.5
+            self.elevation.at(x, y).max(hill)
         };
-        let rgba: Vec<u8> =
-            c.px.iter()
-                .enumerate()
-                .flat_map(|(k, &i)| {
-                    let [r, g, b] = self.pal.colors.get(i as usize).copied().unwrap_or([0, 0, 0]);
-                    let [r, g, b] = [r * 4 + r / 16, g * 4 + g / 16, b * 4 + b / 16];
-                    if i == MAP_LAND && has_forest && wooded(k) {
-                        [r * 3 / 5, g * 3 / 5, b * 3 / 5, 255]
-                    } else {
-                        [r, g, b, 255]
+        let gw = w + 1;
+        let grid: Vec<f32> = (0..(h + 1) * gw)
+            .map(|k| height(x0 + (k % gw) as f64 * px, y0 + (k / gw) as f64 * px))
+            .collect();
+        let interval = contour_interval(px_m);
+        let class: Vec<Ground> =
+            c.px.iter().zip(&scenery.px).map(|(&i, &s)| classify(i, s)).collect();
+        let at = |x: usize, y: usize| class[y * w + x];
+        let water = |x: i32, y: i32| {
+            x >= 0
+                && y >= 0
+                && (x as usize) < w
+                && (y as usize) < h
+                && at(x as usize, y as usize) == Ground::Water
+        };
+        const SIDES: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+        // Open water (lakes, the sea) has water on two sides or more; with less it is a
+        // river's thread of pixels: drawn as a line, no shore round it.
+        let open = |x: i32, y: i32| {
+            water(x, y) && SIDES.iter().filter(|&&(dx, dy)| water(x + dx, y + dy)).count() >= 2
+        };
+        let mut rgba = Vec::with_capacity(w * h * 4);
+        for y in 0..h {
+            for x in 0..w {
+                let k = y * gw + x;
+                let (a, b, cc, d) = (grid[k], grid[k + 1], grid[k + gw], grid[k + gw + 1]);
+                let mean = (a + b + cc + d) * 0.25;
+                let ground = at(x, y);
+                let (xi, yi) = (x as i32, y as i32);
+                let mut col = match ground {
+                    Ground::Water if !open(xi, yi) => RIVER,
+                    Ground::Water => WATER,
+                    Ground::Land => land(mean),
+                    Ground::Town => mix(land(mean), TOWN, 0.75),
+                    Ground::Street => STREET,
+                    Ground::Road => ROAD,
+                };
+                // The shore: land beside open water.
+                if ground != Ground::Water && SIDES.iter().any(|&(dx, dy)| open(xi + dx, yi + dy)) {
+                    col = SHORE;
+                }
+                // The contour lines: how far (pixels) the pixel's middle is from the nearest
+                // contour's height, along the slope; anti-aliased.
+                if matches!(ground, Ground::Land | Ground::Town) && mean > interval * 0.5 {
+                    let gx = ((b - a) + (d - cc)) * 0.5;
+                    let gy = ((cc - a) + (d - b)) * 0.5;
+                    let slope = gx.hypot(gy).max(1e-3);
+                    let v = mean / interval;
+                    let level = v.round();
+                    let dist = (v - level).abs() * interval / slope;
+                    let major = (level as i64) % MAJOR_EVERY == 0;
+                    let (width, ink) =
+                        if major { (MAJOR_WIDTH, MAJOR_INK) } else { (MINOR_WIDTH, MINOR_INK) };
+                    // Lines closer together than a few pixels fade out (the minor ones first):
+                    // a steep slope keeps its major lines, not a solid fill.
+                    let apart = interval / slope * if major { MAJOR_EVERY as f32 } else { 1.0 };
+                    let room = ((apart - MIN_GAP_PX) / MIN_GAP_PX).clamp(0.0, 1.0);
+                    let cover = (width * 0.5 + 0.5 - dist).clamp(0.0, 1.0) * room;
+                    if cover > 0.0 {
+                        col = mix(col, ink, cover * if ground == Ground::Town { 0.5 } else { 1.0 });
                     }
+                }
+                rgba.extend_from_slice(&[col[0], col[1], col[2], 255]);
+            }
+        }
+        rgba
+    }
+}
+
+/// The map's own look: dark and plain, the ground's height in contour lines (not the
+/// terrain's colours, which belong to the MFD map).
+mod map_style {
+    pub type Rgb = [u8; 3];
+    pub const WATER: Rgb = [17, 33, 50];
+    pub const SHORE: Rgb = [74, 112, 140];
+    pub const RIVER: Rgb = [46, 82, 112];
+    /// Land at sea level and at `HIGH_M` and above, lighter in steps of `BAND_M` (a layer
+    /// tint: the mountains read as terraces where their contour lines crowd together).
+    const LAND_LOW: Rgb = [31, 36, 41];
+    const LAND_HIGH: Rgb = [86, 94, 100];
+    const HIGH_M: f32 = 3000.0;
+    const BAND_M: f32 = 250.0;
+    pub const TOWN: Rgb = [78, 82, 90];
+    pub const STREET: Rgb = [64, 68, 76];
+    pub const ROAD: Rgb = [50, 55, 60];
+    /// Every this many contour lines a major one, broader and brighter.
+    pub const MAJOR_EVERY: i64 = 5;
+    pub const MINOR_INK: Rgb = [60, 70, 74];
+    pub const MAJOR_INK: Rgb = [92, 106, 110];
+    pub const MINOR_WIDTH: f32 = 0.7;
+    /// Contour lines this close (pixels) are not drawn; twice as far apart fully.
+    pub const MIN_GAP_PX: f32 = 3.0;
+    pub const MAJOR_WIDTH: f32 = 1.1;
+    /// Finer than this (metres a pixel), the rolling hills' own heights are contoured.
+    pub const HILL_ROLLS_BELOW_M: f64 = 150.0;
+
+    /// What a pixel of the rasterised map (its legend colour) is.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Ground {
+        Water,
+        Land,
+        Town,
+        Street,
+        Road,
+    }
+
+    /// A pixel's ground: the scenery's town or road (`scenery`), else water (the legend's
+    /// blues: lakes and rivers 1, the sea 2) or land (the rest: fields, sand, woods, and the
+    /// theater's own lines and shading).
+    pub fn classify(legend: u8, scenery: u8) -> Ground {
+        match (scenery, legend) {
+            (super::MAP_TOWN, _) => Ground::Town,
+            (super::MAP_STREET, _) => Ground::Street,
+            (super::MAP_ROAD, _) => Ground::Road,
+            (_, 1 | 2) => Ground::Water,
+            _ => Ground::Land,
+        }
+    }
+
+    /// The land's colour `m` metres up (its band's).
+    pub fn land(m: f32) -> Rgb {
+        let band = (m.max(0.0) / BAND_M).floor() * BAND_M;
+        mix(LAND_LOW, LAND_HIGH, (band / HIGH_M).min(1.0).powf(0.6))
+    }
+
+    /// Contour interval (metres) for a picture of `px_m` metres a pixel.
+    pub fn contour_interval(px_m: f64) -> f32 {
+        if px_m >= 200.0 {
+            100.0
+        } else if px_m >= 40.0 {
+            50.0
+        } else {
+            20.0
+        }
+    }
+
+    /// The mountains' heights smoothed for the map (metres, on the relief's cells): the
+    /// relief keeps each 2 km cell's highest ground, so a mountain stands in it as a mesa with
+    /// sheer sides; blurred (`SMOOTH_CELLS`), it rises as a dome its contours spread over.
+    pub struct Elevation {
+        cells: Vec<f32>,
+        /// Cells a side, and map y (south) of the north edge.
+        dim: usize,
+        top: f64,
+    }
+
+    /// The blur's spread (relief cells, 2 km each).
+    const SMOOTH_CELLS: f32 = 1.5;
+    /// Map units per relief cell.
+    const CELL_MAP: f64 = 0x8000 as f64 / stealth_sim::relief::DIM as f64;
+
+    impl Elevation {
+        pub fn new(relief: &stealth_sim::relief::Relief) -> Self {
+            let (dim, top) = (relief.dim(), relief.span().top() as f64);
+            if relief.cells().is_empty() {
+                return Self { cells: Vec::new(), dim, top };
+            }
+            let raw: Vec<f32> = (0..dim * dim)
+                .map(|k| {
+                    let (c, r) = ((k % dim) as f64 + 0.5, (k / dim) as f64 + 0.5);
+                    relief.smooth_m(c * CELL_MAP, top + r * CELL_MAP)
                 })
                 .collect();
-        egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba)
+            let reach = (SMOOTH_CELLS * 3.0).ceil() as i64;
+            let weights: Vec<f32> = (-reach..=reach)
+                .map(|d| (-(d * d) as f32 / (2.0 * SMOOTH_CELLS * SMOOTH_CELLS)).exp())
+                .collect();
+            let total: f32 = weights.iter().sum();
+            let blur = |src: &[f32], across: bool| -> Vec<f32> {
+                (0..dim * dim)
+                    .map(|k| {
+                        let (c, r) = ((k % dim) as i64, (k / dim) as i64);
+                        weights
+                            .iter()
+                            .enumerate()
+                            .map(|(i, w)| {
+                                let d = i as i64 - reach;
+                                let (cc, rr) = if across { (c + d, r) } else { (c, r + d) };
+                                let (cc, rr) =
+                                    (cc.clamp(0, dim as i64 - 1), rr.clamp(0, dim as i64 - 1));
+                                w * src[rr as usize * dim + cc as usize]
+                            })
+                            .sum::<f32>()
+                            / total
+                    })
+                    .collect()
+            };
+            let cells = blur(&blur(&raw, true), false);
+            Self { cells, dim, top }
+        }
+
+        /// The height (metres) at map point (`x`, `y` south), blended between the cells.
+        pub fn at(&self, x: f64, y: f64) -> f32 {
+            if self.cells.is_empty() {
+                return 0.0;
+            }
+            let dim = self.dim;
+            let cell = |c: i64, r: i64| {
+                let (c, r) = (c.clamp(0, dim as i64 - 1), r.clamp(0, dim as i64 - 1));
+                self.cells[r as usize * dim + c as usize]
+            };
+            let (fx, fy) = (x / CELL_MAP - 0.5, (y - self.top) / CELL_MAP - 0.5);
+            let (c, r) = (fx.floor() as i64, fy.floor() as i64);
+            let (tx, ty) = ((fx - c as f64) as f32, (fy - r as f64) as f32);
+            let top = cell(c, r) * (1.0 - tx) + cell(c + 1, r) * tx;
+            let bottom = cell(c, r + 1) * (1.0 - tx) + cell(c + 1, r + 1) * tx;
+            top * (1.0 - ty) + bottom * ty
+        }
+    }
+
+    pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+        let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+        [f(a[0], b[0]), f(a[1], b[1]), f(a[2], b[2])]
     }
 }
 
@@ -617,7 +865,7 @@ impl Signature {
         Self {
             rcs,
             comanche: kind == AircraftKind::RAH66,
-            low_level_ft: if kind == AircraftKind::Tornado {
+            low_level_ft: if kind.strike_systems() {
                 stealth_sim::TORNADO_LOW_LEVEL_FT
             } else {
                 stealth_sim::LOW_LEVEL_FT
@@ -677,7 +925,7 @@ fn threat_rings(
             }
             let t = sim.threat(o.unit_type as i32)?;
             let missile = sim.missile(t.missile.map_or(o.unit_type as i32, i32::from));
-            let (x, y) = (o.x as u16 as i32, o.y as u16 as i32);
+            let (x, y) = (o.x, o.y);
             let terrain = (w.grid[((y >> 11).clamp(0, 15) * 16 + (x >> 11).clamp(0, 15)) as usize]
                 & 0xC) as f32;
             let peak = terrain * (2 * diff + t.tier as i32 + 1) as f32
@@ -784,13 +1032,17 @@ pub fn planner_ui(
     let mut open = true;
     let window = screen_window(ctx, "Mission planner", PLANNER_SIZE);
     let note = crate::mission::clean_text(&m.briefing.title).to_ascii_uppercase();
+    let span = stealth_formats::theater_span(&m.theater_code);
     crate::menu::Panel::new(t!("planner-title")).note(note).window(window, ctx, |ui| {
         let size = ui.available_size();
-        route_panel(ui, planner, m, route, &|_| true, None, None, size, true, |ui| {
-            ui.add_space(12.0);
-            if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {
-                open = false;
-            }
+        // (The mission's theater's size, whatever the menu's scene behind shows.)
+        crate::world::with_span(span, || {
+            route_panel(ui, planner, m, route, &|_| true, None, None, size, true, |ui| {
+                ui.add_space(12.0);
+                if ui.add(big_button(t!("loadout-done")).icon(icon::DONE).primary()).clicked() {
+                    open = false;
+                }
+            });
         });
     });
     if !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1416,14 +1668,14 @@ fn map_view(
     if let Some(d) = m.drones.as_ref().filter(|_| layers.shows(Layer::Drones)) {
         let t = &m.world.objects[d.target as usize];
         for f in m.world.flights.iter().skip(d.first_unit).take(d.count) {
-            let p = to_screen(f.x as u16 as f32, f.y as u16 as f32);
+            let p = to_screen(f.x as f32, f.y as f32);
             drone_cross(&painter, p);
             let target = crate::mission::clean_text(&d.target_name);
             tips.add(p, t!("planner-uav"), "", UAV_PINK)
                 .line(t!("mt-flying-at", target = target))
                 .symbol(drone_cross);
             painter.extend(egui::Shape::dashed_line(
-                &[p, to_screen(t.x as u16 as f32, t.y as u16 as f32)],
+                &[p, to_screen(t.x as f32, t.y as f32)],
                 egui::Stroke::new(0.8, UAV_PINK.gamma_multiply(0.5)),
                 3.0,
                 4.0,
@@ -1480,8 +1732,8 @@ fn map_view(
                 && let Some(pos) = resp.interact_pointer_pos()
             {
                 let p = to_map(pos + offset);
-                route.points[i].x = p.x.clamp(0x100 as f32, 0x7F00 as f32) as i32;
-                route.points[i].y = p.y.clamp(0x100 as f32, 0x7F00 as f32) as i32;
+                let (x, y) = crate::world::span().clamp(p.x as i32, p.y as i32, 0x100);
+                (route.points[i].x, route.points[i].y) = (x, y);
             }
         }
         // Wheel zoom around the cursor; a drag that grabbed no point pans.
@@ -1931,6 +2183,7 @@ impl VerticalProfile {
                         continue;
                     }
                     let ctx = stealth_sim::DetectCtx {
+                        span: relief.span(),
                         px: x,
                         py: y,
                         alt: alt as i32,
@@ -2353,6 +2606,32 @@ fn vertical_view(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The map's ground: a mountain's mesa of a cell smoothed into a dome (lower, wider,
+    /// still highest in the middle), water beside the scenery, contours finer closer in.
+    #[test]
+    fn the_map_s_abstract_ground() {
+        use super::map_style::*;
+        let dim = stealth_sim::relief::DIM;
+        let mut heights = vec![0.0f32; dim * dim];
+        heights[100 * dim + 100] = 2000.0;
+        let e = Elevation::new(&stealth_sim::relief::Relief::from_metres(&heights));
+        let cell = 0x8000 as f64 / dim as f64;
+        let at = |c: f64, r: f64| e.at((c + 0.5) * cell, (r + 0.5) * cell);
+        let (peak, beside, far) = (at(100.0, 100.0), at(102.0, 100.0), at(110.0, 100.0));
+        assert!(
+            peak < 2000.0 && peak > beside && beside > 0.0 && far < 1.0,
+            "{peak} {beside} {far}"
+        );
+        assert_eq!(classify(2, u8::MAX), Ground::Water);
+        assert_eq!(classify(1, u8::MAX), Ground::Water);
+        assert_eq!(classify(0, u8::MAX), Ground::Land, "the theater's own black lines");
+        assert_eq!(classify(2, super::MAP_ROAD), Ground::Road, "a bridge");
+        assert!(contour_interval(500.0) > contour_interval(100.0));
+        assert!(contour_interval(100.0) > contour_interval(10.0));
+        assert!(land(0.0)[0] < land(1000.0)[0] && land(1000.0)[0] < land(3000.0)[0]);
+        assert_eq!(land(10.0), land(200.0), "one band");
+    }
 
     fn pt(x: i32, y: i32) -> RoutePoint {
         RoutePoint { x, y, kind: RouteKind::Nav }

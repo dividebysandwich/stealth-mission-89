@@ -57,7 +57,8 @@ fn calibre(gun: GroundGun, kind: GroundKind) -> Calibre {
     match gun {
         GroundGun::Tank => Calibre::Tank,
         GroundGun::Cannon => Calibre::Cannon,
-        // The Gepard's 35 mm and the ZSU-57-2's 57 mm; the Shilka's 23 mm.
+        // The Gepard's 35 mm and the ZSU-57-2's 57 mm; the Shilka's 23 mm, the M163's 20 mm and
+        // the carriers' machine guns.
         GroundGun::Flak if matches!(kind, GroundKind::Gepard | GroundKind::Zsu572) => {
             Calibre::Cannon
         }

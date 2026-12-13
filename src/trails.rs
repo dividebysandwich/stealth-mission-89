@@ -220,7 +220,7 @@ const VORTEX_G: (f32, f32) = (4.5, 6.5);
 
 /// The wingtips (aircraft frame, metres) of the flown jet (none for helicopters); a swing
 /// wing's at its sweep `sweep` (0 forward .. 1 back).
-fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
+pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
     use crate::aircraft::AircraftKind::*;
     // The C-5's high wing is some 6 m above its wheels.
     if kind == C5 {
@@ -231,7 +231,7 @@ fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]
         return Some([Vec3::new(-20.3, 5.4, -1.8), Vec3::new(20.3, 5.4, -1.8)]);
     }
     let (x, z) = match kind {
-        F117 => (6.6, 3.5),
+        F117 | F117Retro => (6.6, 3.5),
         F16 => (4.7, 1.5),
         F22 => (6.8, 3.7),
         FA18E | EA18G => (6.6, 3.2),
@@ -241,6 +241,16 @@ fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]
         F14 => (9.6 - 4.0 * sweep, 2.6 + 4.2 * sweep),
         AV8B => (4.5, 1.6),
         Tornado => (6.9 - 2.6 * sweep, 1.0 + 1.5 * sweep),
+        // The tips from 16 to 72.5 degrees of sweep (the swept span 9.7 m).
+        F111 => (9.5 - 4.6 * sweep, 4.1 + 5.3 * sweep),
+        // The tips of the outer panels (12 degrees of dihedral), behind the middle.
+        F4E => (5.87, 4.0),
+        // The raked tips, 4.15 m behind the middle.
+        F15E => (6.50, 4.15),
+        // The tips, 3.2 m behind the middle.
+        F35C => (6.55, 3.2),
+        // The tips, 4.0 m behind the middle.
+        Rafale => (5.30, 4.0),
         UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
     };
     Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])
@@ -273,6 +283,8 @@ enum Source {
     Rocket(u16),
     /// A strike missile (flight unit) while its motor or booster burns.
     StrikeMissile(usize),
+    /// One of the AI's missiles drawn as a missile (its number) while its motor burns.
+    AiMissile(u32),
 }
 
 /// On an aircraft of the menu's scene: it trails contrails from these points (its frame,
@@ -556,6 +568,17 @@ fn update_trails(
         let (east, north, alt) = unit_position(prev, &u, alpha);
         let style = if booster { &BOOSTER_SMOKE } else { &SMOKE };
         emitters.push((Source::StrikeMissile(i), style, wu_to_bevy(east, north, alt)));
+    }
+    // The AI's missiles drawn as missiles (a Chaparral's, a ship's) while their motors burn:
+    // a ship's Standard missile out of its cell on a thick column.
+    for m in sim.ai_missiles() {
+        if crate::sim_render::ai_missile_model(&combat.data, m.spec).is_none()
+            || !m.flight.is_none_or(|f| f.motor_visible())
+        {
+            continue;
+        }
+        let style = if stealth_sim::naval::fleet_missile(m.spec) { &BOOSTER_SMOKE } else { &SMOKE };
+        emitters.push((Source::AiMissile(m.id), style, crate::sim_render::metres_point(m.pos)));
     }
     for (i, u, _) in sim.active_aircraft() {
         if u.flags & fflags::DESTROYED != 0 || (u.wx == 0 && u.wy == 0) || u.alt < CONTRAIL_VIEW_Z {

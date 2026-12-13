@@ -61,7 +61,7 @@ impl Sim {
                     let d = PAIR_NEAR + rng.random(PAIR_FAR - PAIR_NEAR);
                     let h = rng.random(3600) as f64 * std::f64::consts::TAU / 3600.0;
                     let (dx, dy) = ((h.sin() * d as f64) as i32, (h.cos() * d as f64) as i32);
-                    let (x, y) = ((a.x + dx).clamp(0x400, 0x7BFF), (a.y + dy).clamp(0x400, 0x7BFF));
+                    let (x, y) = self.span.clamp(a.x + dx, a.y + dy, 0x400);
                     let spec = self.flights[q].spec;
                     self.flights[q] = FlightUnit {
                         x,

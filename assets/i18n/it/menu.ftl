@@ -105,6 +105,18 @@ kind-drone-defense = Difesa anti-drone
         Solo Ucraina, Golfo di Finlandia e corridoio di Suwałki
         Fermare un'ondata di droni d'attacco Geran prima che colpisca una città o una centrale nucleare
         Poi bombardare il loro sito di lancio
+quick-patriot = Batteria Patriot
+    .facts =
+        Prendi la console di una batteria Patriot
+        Aerei d'attacco nemici puntano sull'aeroporto che protegge
+quick-gepard = Gepard
+    .facts =
+        Prendi un semovente contraereo Gepard
+        Elicotteri, aerei e droni d'attacco puntano sull'aeroporto che protegge
+quick-drones = Centro di comando droni
+    .facts =
+        Pilota droni da ricognizione, attacco e intercettazione dal fronte
+        Trova e distruggi cannoni e SAM nemici vicini
 
 ## Avversari
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Molti
     .facts =
         Una seconda pattuglia accanto a ciascuna
         Decolli su allarme due volte più frequenti
+section-length = Durata della missione
+length-short = Breve
+    .facts =
+        Obiettivi vicini alle basi
+        Tratte brevi, circa metà della rotta abituale
+length-medium = Media
+    .facts =
+        Le distanze abituali
+        Impostazione standard
+length-long = Lunga
+    .facts =
+        Basi e obiettivi lontani
+        Tratte lunghe, circa una volta e mezza la rotta abituale
 section-support = Supporto
 support-none = Nessuna
     .facts =
         Voli da solo
-support-wingman = Gregario
+support-wingman = Gregari
     .facts =
-        Un gregario IA sul tuo tipo di aereo
-        Esegue i tuoi ordini radio
+        Da 1 a 3 gregari IA sul tuo tipo di aereo
+        Eseguono i tuoi ordini radio
 support-sead = Pacchetto SEAD
     .facts =
         Gli F-16 decollano prima di te
         HARM contro i siti SAM sulla tua rotta
-support-both = Gregario + SEAD
+support-both = Gregari + SEAD
     .facts =
-        Un gregario IA, e F-16 davanti a te
+        Gregari IA, e F-16 davanti a te
         HARM contro i siti SAM sulla tua rotta
 ff-title = Volo libero
 ff-summary = Nessuna forza nemica da nessuna parte: solo aerei e unità amici. Vola dove vuoi.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Aereo d'attacco stealth
         Subsonico, 7 g
-        Cockpit moderno e classico
+        Come quello reale: 2 vani, niente cannone
+aircraft-f117retro =
+    .facts =
+        L'F-117A del gioco classico
+        Cockpit classico, 4 vani, cannone
+        Missili aria-aria, traccia radar più grande
 aircraft-f16 =
     .facts =
         Caccia multiruolo
@@ -283,6 +313,31 @@ aircraft-f14 =
         Caccia imbarcato per la difesa della flotta, due membri d'equipaggio in tandem
         Mach 1,9, ali a geometria variabile, missili Phoenix
         Cabina analogica, gli schermi radar del RIO
+aircraft-f111 =
+    .facts =
+        Aereo d'attacco a lungo raggio a bassa quota, due uomini affiancati
+        Mach 2, ali a geometria variabile, radar per il volo radente
+        Pod Pave Tack, cabina analogica con due MFD
+aircraft-f4e =
+    .facts =
+        Cacciabombardiere dell'epoca del Vietnam, pilota e ufficiale sistemi d'arma
+        Mach 2,2, cannone M61 sotto il muso
+        Sparrow in quattro alloggiamenti sotto la fusoliera, Sidewinder
+aircraft-f15e =
+    .facts =
+        Caccia d'attacco a doppio ruolo, pilota e ufficiale sistemi d'arma
+        Mach 2,3, cannone M61, radar per il volo radente
+        Bombe in file sui serbatoi conformi, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Caccia multiruolo stealth imbarcato
+        Mach 1,6, 7,5 g, cabina panoramica touchscreen
+        Stive armi interne, piloni alari per carichi pesanti
+aircraft-rafale =
+    .facts =
+        Caccia omniruolo con ala a delta e canard
+        Mach 1,8, 9 g, cannone da 30 mm, inseguimento del terreno
+        Cockpit con schermi tattili; missili MICA, bombe Hammer
 aircraft-a6 =
     .facts =
         Aereo d'attacco imbarcato ogni tempo, due membri d'equipaggio affiancati
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sezioni e gruppi
 
 section-theater = Teatro
+section-era = Epoca
+era-native = Quella del teatro
+    .facts =
+        Ogni teatro com'è costruito, nel suo anno
+        Tutti gli aerei e gli armamenti
+era-vietnam = Epoca del Vietnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 e SA-2
+        F-4, A-6 e F-111: niente AMRAAM, HARM o stealth
+era-cold-war = Guerra fredda (1976-1999)
+    .facts =
+        MiG-29, Flanker e SA-10
+        Lo stealth, il Tornado e l'F-16
+era-modern = Epoca moderna (2000-2030)
+    .facts =
+        Su-35, S-400 e Pantsir
+        L'F-22, il Super Hornet e il NASAMS
+era-any-aircraft = Qualsiasi aereo
+    .facts =
+        Pilota aerei e armamenti di ogni epoca
+        Il nemico e la sua difesa aerea restano dell'epoca
 section-opponents = Avversari
 section-situation = Situazione
 section-mission = Missione
@@ -354,12 +430,6 @@ menu-start-slider =
         Ora di decollo
         Notte dalle 18:00 alle 06:00
         Mantenuta da NUOVA MISSIONE
-menu-realistic-weapons = Armi realistiche
-    .facts =
-        I limiti dell'aereo reale
-        2 vani armi invece di 4
-        Niente missili AIM-9 né AIM-120
-        Niente decolli né appontaggi su portaerei
 menu-crash-protection = Protezione anti-schianto
     .facts =
         Richiamata automatica vicino al suolo (carrello retratto)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIGIOCATORE
     .facts = Cooperativa nella campagna dinamica
     .join = Unirsi a un server dell'elenco pubblico
     .host = Unirsi a un server, oppure ospitare una campagna e volarci
+menu-reference = RIFERIMENTO
+    .facts =
+        Tutti gli aerei, i veicoli, le navi e le difese aeree dei due schieramenti
+        Ruota e ingrandisci i loro modelli 3D
+ref-helicopters = ELICOTTERI
+ref-vehicles = VEICOLI TERRESTRI
+ref-ships = NAVI
+ref-missiles = MISSILI
+ref-hint = Trascina per ruotare, scorri per lo zoom
+ref-fishing-boat = Peschereccio armato
+ref-trawler = Peschereccio spia
+ref-submarine = Sottomarino
 menu-options = OPZIONI
     .facts =
         Gioco: stile del cockpit, dell'HUD e dell'avionica, trim automatico

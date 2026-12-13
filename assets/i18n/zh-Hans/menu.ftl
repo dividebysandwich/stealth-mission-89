@@ -105,6 +105,18 @@ kind-drone-defense = 无人机防御
         仅限乌克兰、芬兰湾和苏瓦乌基走廊
         在“天竺葵”攻击无人机机群袭击城市或核电站之前将其拦下
         然后轰炸其发射场
+quick-patriot = 爱国者导弹连
+    .facts =
+        操作爱国者导弹连的控制台
+        敌方攻击机来袭其守卫的机场
+quick-gepard = 猎豹防空炮
+    .facts =
+        操作猎豹自行防空炮
+        直升机、飞机和攻击无人机来袭其守卫的机场
+quick-drones = 无人机指挥中心
+    .facts =
+        在前线操纵侦察、攻击和拦截无人机
+        找到并摧毁附近的敌方高炮和防空导弹
 
 ## 对手
 
@@ -162,13 +174,26 @@ enemy-aircraft-high = 多
     .facts =
         每支巡逻旁再加一支
         紧急起飞频率加倍
+section-length = 任务长度
+length-short = 短
+    .facts =
+        目标靠近基地
+        航段较短，约为通常航线的一半
+length-medium = 中
+    .facts =
+        通常的距离
+        标准设置
+length-long = 长
+    .facts =
+        基地和目标较远
+        航段较长，约为通常航线的一倍半
 section-support = 支援
 support-none = 无
     .facts =
         单机飞行
 support-wingman = 僚机
     .facts =
-        与你同型的 AI 僚机
+        1 至 3 架与你同型的 AI 僚机
         听从你的无线电指令
 support-sead = SEAD 编队
     .facts =
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         隐形攻击机
         亚音速，7 g
-        现代和经典座舱
+        与真机相同：2 个弹舱，无机炮
+aircraft-f117retro =
+    .facts =
+        经典游戏中的 F-117A
+        经典座舱，4 个弹舱，机炮
+        空对空导弹，雷达反射更大
 aircraft-f16 =
     .facts =
         多用途战斗机
@@ -283,6 +313,31 @@ aircraft-f14 =
         舰载舰队防空战斗机，双人纵列
         1.9 马赫，可变后掠翼，不死鸟导弹
         模拟座舱，RIO 的雷达显示器
+aircraft-f111 =
+    .facts =
+        远程低空突防攻击机，并列双座
+        2 马赫，可变后掠翼，地形跟随雷达
+        “铺路钉”吊舱，带两台多功能显示器的模拟座舱
+aircraft-f4e =
+    .facts =
+        越战时代的战斗轰炸机，飞行员和武器系统军官
+        马赫 2.2，机鼻下方 M61 机炮
+        机腹下四个半埋位置挂 Sparrow，以及 Sidewinder
+aircraft-f15e =
+    .facts =
+        双重任务战斗轰炸机，飞行员和武器系统军官
+        马赫 2.3，M61 机炮，地形跟随雷达
+        保形油箱上成排挂弹，LANTIRN 吊舱
+aircraft-f35c =
+    .facts =
+        舰载隐身多用途战斗机
+        马赫 1.6，7.5 g，全景触摸屏座舱
+        内置弹舱，翼下挂架可挂重型弹药
+aircraft-rafale =
+    .facts =
+        鸭式三角翼多用途战斗机
+        马赫 1.8、9 g、30 毫米机炮、地形跟随
+        触摸屏座舱；MICA 导弹、Hammer 炸弹
 aircraft-a6 =
     .facts =
         舰载全天候攻击机，双人并列座舱
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## 分区和分组
 
 section-theater = 战区
+section-era = 时代
+era-native = 战区默认
+    .facts =
+        每个战区按原样，使用其自身年份
+        所有飞机和武器
+era-vietnam = 越战时代（1960-1975）
+    .facts =
+        米格-17、米格-21 和 SA-2
+        F-4、A-6 和 F-111：没有 AMRAAM、HARM 或隐身
+era-cold-war = 冷战（1976-1999）
+    .facts =
+        米格-29、侧卫和 SA-10
+        隐身、狂风和 F-16
+era-modern = 现代（2000-2030）
+    .facts =
+        苏-35、S-400 和铠甲
+        F-22、超级大黄蜂和 NASAMS
+era-any-aircraft = 任意飞机
+    .facts =
+        驾驶任何时代的飞机和武器
+        敌人及其防空仍属于该时代
 section-opponents = 对手
 section-situation = 态势
 section-mission = 任务
@@ -354,12 +430,6 @@ menu-start-slider =
         起飞时间
         夜间为 18:00 至 06:00
         新任务时保留此设置
-menu-realistic-weapons = 真实武器
-    .facts =
-        真实飞机的限制
-        2 个弹舱而不是 4 个
-        没有 AIM-9 或 AIM-120 导弹
-        不能在航母上起降
 menu-crash-protection = 防撞保护
     .facts =
         在近地面时自动拉起（起落架收起）
@@ -417,6 +487,18 @@ menu-multiplayer = 多人游戏
     .facts = 动态战役中的合作模式
     .join = 加入公共列表中的服务器
     .host = 加入服务器，或创建战役并在其中飞行
+menu-reference = 资料库
+    .facts =
+        双方的全部飞机、车辆、舰船和防空武器
+        旋转并缩放它们的 3D 模型
+ref-helicopters = 直升机
+ref-vehicles = 地面车辆
+ref-ships = 舰船
+ref-missiles = 导弹
+ref-hint = 拖动旋转，滚动缩放
+ref-fishing-boat = 武装渔船
+ref-trawler = 拖网渔船
+ref-submarine = 潜艇
 menu-options = 选项
     .facts =
         游戏：座舱、HUD 和航电风格，自动配平

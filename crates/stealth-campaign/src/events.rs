@@ -102,8 +102,7 @@ impl CampaignState {
             let r = (BATTERY_NEAR + self.rng.below(BATTERY_FAR - BATTERY_NEAR)) as f64;
             let (x, y) = (b.0 + (a.cos() * r) as i32, b.1 + (a.sin() * r) as i32);
             let clear = |px: i32, py: i32, d: i32| dist(px - x, py - y) >= d;
-            if !(0x200..0x7E00).contains(&x)
-                || !(0x200..0x7E00).contains(&y)
+            if !self.span().inside(x, y, 0x200)
                 || !self.sites.iter().all(|s| s.removed || clear(s.x, s.y, BATTERY_CLEAR))
                 || !self.places.iter().all(|p| clear(p.x, p.y, BATTERY_CLEAR))
                 || !bases.iter().all(|&(bx, by)| clear(bx, by, BATTERY_NEAR))
@@ -148,6 +147,10 @@ impl CampaignState {
         if now - self.awacs_at < self.paced(AWACS_EVERY) {
             return;
         }
+        // No airborne early warning in this era.
+        if self.roster.as_ref().is_some_and(|r| r.red.awacs.is_empty()) {
+            return;
+        }
         self.awacs_at = now;
         // Behind the enemy's place nearest the friendly side, away from it.
         let Some(&f) = self.front(Side::Blue).first() else { return };
@@ -161,8 +164,11 @@ impl CampaignState {
             return;
         };
         let d = dist(p.x - b.x, p.y - b.y).max(1);
-        let x = (p.x + (p.x - b.x) * AWACS_STANDOFF / d).clamp(0x200, 0x7E00);
-        let y = (p.y + (p.y - b.y) * AWACS_STANDOFF / d).clamp(0x200, 0x7E00);
+        let (x, y) = self.span().clamp(
+            p.x + (p.x - b.x) * AWACS_STANDOFF / d,
+            p.y + (p.y - b.y) * AWACS_STANDOFF / d,
+            0x200,
+        );
         let name = p.name.clone();
         let Some(from) = self.nearest_base(Side::Red, x, y) else { return };
         if !self.pay(Side::Red, AWACS_COST, Spend::Operations) {
@@ -201,7 +207,7 @@ impl CampaignState {
     /// The drone theaters (Ukraine, the Gulf of Finland, the Suwalki Gap): now and then the enemy launches a wave of attack drones at a
     /// friendly city (else an airfield) within their reach.
     pub(crate) fn drone_waves(&mut self, ev: &mut Vec<CampaignEvent>) {
-        if !stealth_mission::drone_theater(&self.setup.theater_code) {
+        if !self.drone_war() {
             return;
         }
         let skill = (self.setup.opponents as usize).min(3);

@@ -32,6 +32,7 @@ impl Plugin for SimRenderPlugin {
             .init_resource::<DrawnUnits>()
             .init_resource::<crate::ground_fire::GroundRounds>()
             .init_resource::<crate::sfw::SfwVisuals>()
+            .init_resource::<crate::alarm::AlarmChutes>()
             .init_resource::<crate::jp233::Jp233Visuals>()
             .init_resource::<crate::rockets::RocketVisuals>()
             .init_resource::<RemoteVisuals>()
@@ -46,6 +47,9 @@ impl Plugin for SimRenderPlugin {
                         .after(sync_aaa)
                         .run_if(resource_exists::<Combat>),
                     crate::sfw::sync_sfw.run_if(resource_exists::<Combat>),
+                    crate::alarm::sync_alarm_chutes
+                        .after(sync_objects)
+                        .run_if(resource_exists::<Combat>),
                     crate::jp233::sync_jp233.run_if(resource_exists::<Combat>),
                     crate::rockets::sync_rockets.run_if(resource_exists::<Combat>),
                     sync_remote_pilots.run_if(resource_exists::<Combat>),
@@ -125,6 +129,13 @@ const HIND_DATA_MODEL: i32 = 15;
 const HIND_MODEL: i32 = 102;
 /// The UH-60.
 const HELICOPTER_MODEL: i32 = 25;
+/// The Mi-8MT Hip (`drones_107`, tools/models/mi8.py).
+const HIP_MODEL: i32 = 107;
+
+/// The AI's helicopter models: rotors stir the water, a larger spotting dot.
+fn helicopter_model(model: i32) -> bool {
+    matches!(model, HELICOPTER_MODEL | HIND_MODEL | HIP_MODEL)
+}
 
 /// The remake's own aircraft models (the Geran drones, the Hind) are numbered from here, in
 /// `models/drones.glb` (tools/models/drones.py).
@@ -139,6 +150,7 @@ fn swing_wing_of(model: i32) -> Option<crate::flight::modern::SwingWing> {
     let kind = match model {
         5 => AircraftKind::F14,
         45 => AircraftKind::Tornado,
+        29 => AircraftKind::F111,
         _ => return None,
     };
     kind.spec().flight().aero.swing_wing
@@ -169,7 +181,7 @@ const TROOP_CANOPY: f32 = 0.8;
 const TROOP_OPEN_SECS: f32 = 1.0;
 
 /// The model of a ground unit of kind `k`.
-fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
+pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
     use stealth_sim::aaa::GroundKind as K;
     match k {
         // After the models that are not units (tools/models/air_defence.py).
@@ -187,6 +199,18 @@ fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         K::DroneFactory => AAA_MODELS + 30,
         K::TankFactory => AAA_MODELS + 31,
         K::Headquarters => AAA_MODELS + 32,
+        // The eras' units, after the blast deflector (tools/models/air_defence.py).
+        K::Ks19 => AAA_MODELS + 34,
+        K::M163 => AAA_MODELS + 35,
+        K::HawkLauncher => AAA_MODELS + 36,
+        K::HawkRadar => AAA_MODELS + 37,
+        K::T55 => AAA_MODELS + 38,
+        K::Btr60 => AAA_MODELS + 39,
+        K::T72 => AAA_MODELS + 40,
+        K::M48 => AAA_MODELS + 41,
+        K::M113 => AAA_MODELS + 42,
+        K::FireCan => AAA_MODELS + 43,
+        K::Chaparral => AAA_MODELS + 44,
         stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
         k => AAA_MODELS + k as i32,
     }
@@ -205,9 +229,9 @@ fn aircraft_model(model: i32) -> i32 {
 fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
     use crate::explosions::AircraftSize as S;
     match model {
-        // An-72, A-50, E-767 / Tu-95, C-5, AC-130.
-        6 | 9 | 14 | 30 | 76 => S::Large,
-        HELICOPTER_MODEL | HIND_MODEL => S::Helicopter,
+        // An-72, Il-28, A-50, E-767 / Tu-95, C-5, AC-130.
+        4 | 6 | 9 | 14 | 30 | 76 => S::Large,
+        m if helicopter_model(m) => S::Helicopter,
         m if (REMAKE_MODELS..AAA_MODELS).contains(&m) => S::Drone,
         _ => S::Fighter,
     }
@@ -215,13 +239,7 @@ fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
 
 /// Model file (stem) holding a model number.
 fn model_file(model: i32) -> &'static str {
-    if model >= AAA_MODELS {
-        "aaa"
-    } else if model >= REMAKE_MODELS {
-        "drones"
-    } else {
-        "aircraft"
-    }
+    crate::model_files::file_of(model)
 }
 
 struct Cartridge {
@@ -335,6 +353,7 @@ fn cleanup(
     mut remote: ResMut<RemoteVisuals>,
     mut rounds: ResMut<crate::ground_fire::GroundRounds>,
     mut sfw: ResMut<crate::sfw::SfwVisuals>,
+    mut alarm: ResMut<crate::alarm::AlarmChutes>,
     mut jp233: ResMut<crate::jp233::Jp233Visuals>,
     mut rockets: ResMut<crate::rockets::RocketVisuals>,
     mut chutes: ResMut<crate::pallet_chute::PalletChutes>,
@@ -343,6 +362,7 @@ fn cleanup(
     *chutes = Default::default();
     *rounds = Default::default();
     *sfw = Default::default();
+    *alarm = Default::default();
     *jp233 = Default::default();
     *rockets = Default::default();
     *remote = RemoteVisuals::default();
@@ -599,7 +619,7 @@ fn spawn_model(
     let e = assets.spawn(
         commands,
         file,
-        &format!("{}_{:03}", model_file(model), model.clamp(0, 999)),
+        &crate::model_files::node_of(model),
         LEVEL_AIRCRAFT,
         no_fog,
     )?;
@@ -623,6 +643,9 @@ struct AaaVisuals {
     positions: Vec<Entity>,
     /// Campaign: the AI's missiles at AI aircraft (a glowing dot each).
     ai_missiles: Vec<Entity>,
+    /// Those drawn as missiles too ([`ai_missile_model`]): the missile's number (none: spare,
+    /// hidden), its model and the model's entity.
+    missile_models: Vec<(Option<u32>, i32, Entity)>,
     /// The ships' Phalanx mounts, and the submarines up on the surface (hidden when spare).
     mounts: Vec<Entity>,
     subs: Vec<Entity>,
@@ -663,7 +686,7 @@ const VEHICLE_SLOPE_SPAN: f64 = 3.0;
 /// armour, nor a Shilka or Gepard driving with a convoy).
 fn dug_in(u: &stealth_sim::aaa::GroundUnit) -> bool {
     use stealth_sim::aaa::GroundKind as K;
-    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard)
+    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard | K::M163)
 }
 
 /// The defensive positions: each group of dug-in units in neighbouring map cells (the
@@ -775,7 +798,7 @@ fn sync_aaa(
             .iter()
             .filter(|(_, c, r, _)| c.distance(q2) < *r)
             .filter_map(|(h, _, _, inv)| {
-                let o = inv.transform_point3(Vec3::new(q.x, 0.0, q.z));
+                let o = inv.transform_point3(Vec3::new(q.x, -origin.y as f32, q.z));
                 h.top(o, inv.transform_vector3(Vec3::Y))
             })
             .fold(hill, f32::max) as f64
@@ -823,7 +846,7 @@ fn sync_aaa(
                 let heading = h0 + turn * a as f32;
                 // Driving (a frame's move, at the simulation's rate): dust behind the hull.
                 let gap = combat.frame_gap.max(1.0) / crate::combat::FS as f32;
-                let speed = (f.e - e0).hypot(f.n - n0) / gap;
+                let speed = (f.e - e0).hypot(f.n - n0) as f32 / gap;
                 if !u.destroyed && speed > 1.0 && u.kind != stealth_sim::aaa::GroundKind::Usv {
                     let dir = Vec3::new(heading.sin(), 0.0, -heading.cos());
                     dust.0.push((i, at - (dir * VEHICLE_REAR).as_dvec3(), dir, speed));
@@ -859,6 +882,11 @@ fn sync_aaa(
             // A missile launcher: its missiles gone off the erector.
             if let Some(er) = stealth_sim::strike_missiles::erector(u.kind) {
                 s.0[LAUNCHER_FIRED_SLOT] = (er.missiles.len() as i32 - u.rounds).max(0) as i16;
+            }
+            // A Chaparral: the missiles gone off its rails.
+            if u.kind.sam_vehicle() {
+                let full = stealth_sim::station::gun_rounds(u.kind);
+                s.0[LAUNCHER_FIRED_SLOT] = (full - u.rounds).max(0) as i16;
             }
         }
     }
@@ -1045,7 +1073,66 @@ fn sync_aaa(
         pos.0 = aaa_point(std::array::from_fn(|a| m.pos[a] - m.vel[a] * back));
         vis.set_if_neq(Visibility::Inherited);
     }
+
+    // Those with a model of their own: the missile along its flight, its motor's flame. Each
+    // keeps its model while it flies (the list's order changes as others go).
+    let modelled: Vec<(u32, i32, usize)> = missiles
+        .iter()
+        .enumerate()
+        .filter_map(|(k, m)| Some((m.id, ai_missile_model(&combat.data, m.spec)?, k)))
+        .collect();
+    for slot in av.missile_models.iter_mut() {
+        if slot.0.is_some_and(|id| !modelled.iter().any(|m| m.0 == id)) {
+            slot.0 = None;
+        }
+    }
+    for &(id, model, _) in &modelled {
+        if av.missile_models.iter().any(|s| s.0 == Some(id)) {
+            continue;
+        }
+        if let Some(spare) = av.missile_models.iter_mut().find(|s| s.0.is_none() && s.1 == model) {
+            spare.0 = Some(id);
+            continue;
+        }
+        let file = library.load(&server, model_file(model));
+        if let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) {
+            av.missile_models.push((Some(id), model, e));
+        }
+    }
+    for &(id, _, e) in &av.missile_models {
+        let Ok((mut pos, mut tf, state, mut vis)) = q.get_mut(e) else { continue };
+        let Some(m) = id.and_then(|id| modelled.iter().find(|m| m.0 == id)).map(|m| &missiles[m.2])
+        else {
+            vis.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        pos.0 = aaa_point(std::array::from_fn(|a| m.pos[a] - m.vel[a] * back));
+        // The model's nose is its -z; a missile going straight up has no heading to keep.
+        let dir =
+            Vec3::new(m.vel[0] as f32, m.vel[2] as f32, -m.vel[1] as f32).normalize_or(Vec3::Y);
+        let up = if dir.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
+        tf.rotation = Transform::IDENTITY.looking_to(dir, up).rotation;
+        vis.set_if_neq(Visibility::Inherited);
+        if let Some(mut s) = state {
+            let burning = m.flight.is_none_or(|f| f.motor_visible()) as i16;
+            if s.0[14] != burning {
+                s.0[14] = burning;
+            }
+        }
+    }
 }
+
+/// The model an AI missile of type `spec` is drawn with besides its motor's glow: the missile
+/// table's model when it is one of the stores' or the missiles' own (the Chaparral's MIM-72,
+/// the ships' Standard missiles, the enemy fighters' R-77); none for the rest, which share the
+/// classic missile shapes (models 1, 10, 11, 12 and 15) and stay a glow.
+pub(crate) fn ai_missile_model(data: &stealth_sim::SimData, spec: i32) -> Option<i32> {
+    let model = data.missile(spec).model as i32;
+    (model >= 50 || model == R77_MODEL).then_some(model)
+}
+
+/// The R-77's own model (tools/models/stores.py `r77`, in the old unused aircraft.glb slot).
+const R77_MODEL: i32 = 41;
 
 /// A camera-facing dot of constant screen size (a parent carrying the position).
 pub(crate) fn spawn_dot(
@@ -1289,7 +1376,6 @@ pub(crate) fn sync_objects(
     let vis = &mut *vis;
     let sim = &combat.sim;
     let alpha = combat.alpha;
-    let file = library.load(&server, "aircraft");
     let lights = assets.palette.lights_on();
     let globals = assets.palette.globals.clone();
     let dt = time.delta_secs();
@@ -1353,14 +1439,14 @@ pub(crate) fn sync_objects(
             commands.entity(e).insert(crate::camera::Observable::Flight(i));
             // Fixed-wing aircraft (and strike missiles, the drones the size of one) leave a
             // wake low over the water; helicopters' rotors stir it instead.
-            if model != HELICOPTER_MODEL && model != HIND_MODEL {
+            if !helicopter_model(model) {
                 let half_span = if model >= REMAKE_MODELS { 2.5 } else { 6.0 };
                 commands.entity(e).insert(crate::rotor_blur::WaterWake(half_span));
             }
             if friendly {
                 commands.entity(e).insert(crate::models::LodRange(FRIENDLY_LOD_RANGE));
             }
-            let helicopter = model == HELICOPTER_MODEL || model == HIND_MODEL;
+            let helicopter = helicopter_model(model);
             let metres = if helicopter {
                 SPOT_HELICOPTER_METRES
             } else if model >= REMAKE_MODELS {
@@ -1387,7 +1473,7 @@ pub(crate) fn sync_objects(
         let Some((e, _, dot, landing)) = vis.aircraft.get_mut(&i) else { continue };
         let e = *e;
         // A helicopter has no gear to go by: its landing lights go with its position lights.
-        let helicopter = model == HELICOPTER_MODEL || model == HIND_MODEL;
+        let helicopter = helicopter_model(model);
         let on = if helicopter { nav } else { sim.aircraft_landing_lights(i) };
         crate::landing_lights::set(&mut landing_lights, *landing, on);
         spot_look(&mut commands, dot, look, |c| {
@@ -1483,6 +1569,7 @@ pub(crate) fn sync_objects(
             continue;
         }
         if vis.proj[s].is_none() {
+            let file = library.load(&server, model_file(model));
             let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) else {
                 continue;
             };
@@ -1719,6 +1806,7 @@ pub(crate) fn sync_objects(
         }
     } else if w.alt > 0 && w.x != 0 {
         if vis.wreck.is_none() {
+            let file = library.load(&server, model_file(WRECK_MODEL));
             vis.wreck = spawn_model(&mut commands, &assets, &file, WRECK_MODEL, false);
         }
         if let Some(e) = vis.wreck
@@ -1901,6 +1989,12 @@ fn world_model_state(
         }
     });
     let (left_pylon, right_pylon) = crate::aircraft::PYLON_SLOTS;
+    // The F-35C's wing pylons (slot 26) when they are loaded.
+    let pylons = if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+        [combat.as_ref().is_some_and(|c| c.sim.external_stores()) as u8, 0]
+    } else {
+        pylons
+    };
     // The AH-64's stores on its stations, its chin gun and TADS as they point.
     let apache = settings.aircraft.apache().then(|| {
         // In another's: his, as his gunner is told.
@@ -2057,8 +2151,8 @@ fn own_shadow(
 ) {
     let Ok((a, pos)) = player.single() else { return };
     let Ok((mut spos, mut tf, mut vis)) = shadow.single_mut() else {
-        let file = library.load(&server, "aircraft");
         let spec = settings.aircraft.spec();
+        let file = library.load(&server, crate::model_files::file_of_node(spec.model));
         // The exterior model squashed flat, in the shadow colour.
         let Some(mesh) = assets.flattened(&file, &format!("{}_lod0", spec.model)) else {
             return;
@@ -2270,7 +2364,6 @@ pub(crate) fn sync_remote_pilots(
     let ridden = manning.filter(|m| m.remote_gunner()).map(|m| m.unit as u8);
     let others: Vec<_> =
         sim.remote_pilots().into_iter().filter(|p| p.id != me && Some(p.id) != ridden).collect();
-    let file = library.load(&server, "aircraft");
     vis.planes.retain(|id, (e, ..)| {
         let keep = others.iter().any(|p| p.id == *id && p.chute.is_none());
         if !keep {
@@ -2289,6 +2382,7 @@ pub(crate) fn sync_remote_pilots(
             commands.entity(e).try_despawn();
         }
         if !vis.planes.contains_key(&p.id) {
+            let file = library.load(&server, crate::model_files::file_of_node(spec.model));
             let Some(e) = assets.spawn(&mut commands, &file, spec.model, LEVEL_AIRCRAFT, true)
             else {
                 continue;
@@ -2369,7 +2463,7 @@ pub(crate) fn sync_remote_pilots(
                 let gear = if p.gear_up && !p.on_ground { 0 } else { 3 };
                 // (The A-6's slot 28 group is its TRIM pod, the F-14's its LANTIRN pod: on every
                 // flown one, stores or not.)
-                let hung = loads.is_some() || p.intruder || p.tomcat;
+                let hung = loads.is_some() || p.intruder || p.tomcat || p.aardvark;
                 let v = [
                     (5, (gear != 0) as i16),
                     (6, gear - 1),
@@ -2389,7 +2483,7 @@ pub(crate) fn sync_remote_pilots(
                 if let Some(w) = spec.swing_wing.then(|| spec.flight().aero.swing_wing).flatten() {
                     let (_, sound) = crate::flight::modern::atmosphere(p.view.alt as f32);
                     let mach = p.view.knots as f32 * 27.0 / 16.0 / sound;
-                    let at = if p.tomcat {
+                    let at = if p.tomcat || p.aardvark {
                         p.sweep as f32 / 255.0
                     } else {
                         w.scheduled(mach, !p.gear_up || p.on_ground)
@@ -2410,6 +2504,14 @@ pub(crate) fn sync_remote_pilots(
                     });
                     if s.0[crate::aircraft::FLAP_SLOT] != f {
                         s.0[crate::aircraft::FLAP_SLOT] = f;
+                    }
+                }
+                // An F-35C's wing pylons when they are loaded.
+                if p.lightning {
+                    let (l, _) = crate::aircraft::PYLON_SLOTS;
+                    let v = p.external_stores as i16;
+                    if s.0[l] != v {
+                        s.0[l] = v;
                     }
                 }
                 // His pylons and what is left on them.

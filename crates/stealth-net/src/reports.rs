@@ -18,6 +18,10 @@ const START: i32 = 1;
 const MOST: i32 = 6;
 /// Steps over which the margin is watched; if it never fell under 2, one frame is skipped.
 const WINDOW: u32 = 60;
+/// Earlier frames' commands taken from one report (the client repeats 4), and reports kept
+/// at most (a client sending far-off numbers doesn't grow the queue).
+const RECENT: usize = 8;
+const QUEUE: usize = 64;
 
 #[derive(Default)]
 pub struct Reports {
@@ -41,13 +45,19 @@ impl Reports {
         if self.newest.is_some_and(|n| seq.wrapping_sub(n) as i32 <= 0) {
             return;
         }
-        for (s, c) in recent {
-            if self.newest.is_none_or(|n| s.wrapping_sub(n) as i32 > 0) && *s != seq {
+        for (s, c) in &recent[recent.len().saturating_sub(RECENT)..] {
+            // Only frames between the newest so far and this one.
+            if self.newest.is_none_or(|n| s.wrapping_sub(n) as i32 > 0)
+                && (seq.wrapping_sub(*s) as i32) > 0
+            {
                 self.queue.push_back((*s, None, c.clone()));
             }
         }
         let cmd = state.cmd.clone();
         self.queue.push_back((seq, Some(state), cmd));
+        while self.queue.len() > QUEUE {
+            self.queue.pop_front();
+        }
         self.newest = Some(seq);
     }
 
@@ -155,5 +165,16 @@ mod tests {
                 assert!(!s.cmd.fire && !s.cmd.flare);
             }
         }
+    }
+
+    #[test]
+    fn far_off_numbers_do_not_grow_the_queue() {
+        let mut r = Reports::default();
+        let junk: Vec<(u32, Commands)> =
+            (0..10_000u32).map(|k| (k.wrapping_mul(0x9E37_79B9), Commands::default())).collect();
+        for seq in 1..200u32 {
+            r.received(seq, report(seq), &junk);
+        }
+        assert!(r.queue.len() <= QUEUE, "{}", r.queue.len());
     }
 }

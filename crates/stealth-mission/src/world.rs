@@ -1,5 +1,6 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use stealth_formats::Era;
 
 use crate::tables::Role;
 
@@ -16,6 +17,9 @@ pub mod flags {
     pub const CARRIER: i16 = 0x200;
     pub const FRIENDLY: i16 = 0x400;
     pub const DISABLED: i16 = 0x800;
+    /// A forward arming and refuelling point: a base of helicopters only (pads, no runway),
+    /// and not an `AIRFIELD`, so everything that looks for an airfield passes it by.
+    pub const FARP: i16 = 0x2000;
 }
 
 /// World object (base, landmark or ground unit). Values are kept as the raw signed words.
@@ -24,9 +28,9 @@ pub struct WorldObject {
     /// Place name index.
     pub name: i16,
     /// Map units, east.
-    pub x: i16,
-    /// Map units, south.
-    pub y: i16,
+    pub x: i32,
+    /// Map units, south (negative north of the classic edge in a larger theater).
+    pub y: i32,
     /// SAM / radar type, 0 = none.
     pub unit_type: i16,
     pub flags: i16,
@@ -49,8 +53,8 @@ impl WorldObject {
 pub struct FlightUnit {
     /// Waypoint object index.
     pub waypoint: i16,
-    pub x: i16,
-    pub y: i16,
+    pub x: i32,
+    pub y: i32,
     pub alt: i16,
     pub xp: i32,
     pub yp: i32,
@@ -83,8 +87,11 @@ pub struct MissionWorld {
     pub shape_class: Vec<u8>,
     /// Target role per shape (none: not a target).
     pub roles: Vec<Option<Role>>,
-    /// 16x16 territory grid, `grid[row*16+col]`; `&3 == 0` enemy, 0x10 hostile concentration.
+    /// Territory grid (16x16 for a classic theater, row 0 north), `grid[row*16+col]`; `&3 == 0` enemy, 0x10 hostile concentration.
     pub grid: Vec<u8>,
+    /// The theater's size (left out: classic); the territory grid has 16 cells per 512 km.
+    #[serde(default, skip_serializing_if = "stealth_formats::Span::is_classic")]
+    pub span: stealth_formats::Span,
     /// Place and type names, by name index.
     pub names: Vec<String>,
 }
@@ -158,8 +165,9 @@ pub struct TheaterData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roads: Option<crate::roads::RoadNet>,
     pub world: MissionWorld,
-    /// Terrain tile grids: g4 (4x4), g3 (16x16), g2/g1/g0 (32 blocks of 4x4).
-    pub(crate) g: [Vec<u8>; 5],
+    /// Terrain tile grids: g4 (4x4 for a classic theater), g3 (16x16), g2/g1/g0 (blocks of 4x4
+    /// by the parent's tile type).
+    pub(crate) g: [Vec<u16>; 5],
     /// `tiles[level][tile type]` = (x, y, shape).
     pub(crate) tiles: Vec<Vec<Vec<(i16, i16, u8)>>>,
     /// Pre-built candidate lists per shape for the LOD1/LOD2 search and the LOD3 search
@@ -176,12 +184,54 @@ pub struct TheaterData {
     /// the sea and lakes (`tools/models/water_shapes.py`). Empty for a theater without water.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) ground: Vec<Vec<[f32; 7]>>,
+    /// The era the theater is built for (`eras.ron`; [`Era::Native`] without an entry there).
+    #[serde(skip)]
+    pub native_era: Era,
+    /// The theater in its other eras (`eras.ron`).
+    #[serde(skip)]
+    pub eras: Vec<crate::eras::EraVariant>,
 }
 
 impl TheaterData {
+    /// It can be flown in `era` ([`Era::Native`] always).
+    pub fn offers(&self, era: Era) -> bool {
+        era.is_native() || era == self.native_era || self.eras.iter().any(|v| v.era == era)
+    }
+
+    /// The periods it can be flown in, in order.
+    pub fn periods(&self) -> Vec<Era> {
+        Era::PERIODS.into_iter().filter(|&e| self.offers(e)).collect()
+    }
+
+    /// The theater as `era` has it, unless that is the native one (or the era is not offered).
+    pub fn variant(&self, era: Era) -> Option<&crate::eras::EraVariant> {
+        self.eras.iter().find(|v| v.era == era)
+    }
+
+    /// Its world in `era`.
+    pub fn world_for(&self, era: Era) -> &MissionWorld {
+        self.variant(era).map_or(&self.world, |v| &v.world)
+    }
+
+    /// The briefing date of its first mission in `era`.
+    pub fn date_for(&self, era: Era) -> (u8, u8, u16) {
+        self.variant(era).map_or(self.date, |v| v.date)
+    }
+
     /// Decode a theater exported with [`serde_json`] and rebuild the candidate lists.
     pub fn from_json(json: &[u8]) -> Result<Self> {
         let mut td: Self = serde_json::from_slice(json)?;
+        // The modern SAM systems' shapes come without names (the builder's name table has no
+        // room for them): their kind's, as the orders and the kneeboard call a target.
+        for sh in 0..TABLE.min(td.world.names.len()) {
+            if td.world.names[sh].is_empty() {
+                td.world.names[sh] = match td.world.role(sh) {
+                    Some(Role::SamRadar) => "SAM Radar".into(),
+                    Some(Role::SamMissile) => "SA Missile".into(),
+                    _ => continue,
+                };
+            }
+        }
         td.build_candidates();
         Ok(td)
     }
@@ -192,12 +242,11 @@ impl TheaterData {
         if col < 0 || row < 0 || gs <= col || gs <= row {
             return -1;
         }
-        let at = |v: &Vec<u8>, i: i32| {
+        let at = |v: &Vec<u16>, i: i32| {
             if i < 0 { -1 } else { v.get(i as usize).map_or(-1, |&b| b as i32) }
         };
         match lv {
-            4 => at(&self.g[4], col + row * 4),
-            3 => at(&self.g[3], col + row * 16),
+            4 | 3 => at(&self.g[lv], col + row * gs),
             _ => {
                 let p = self.lookup(lv + 1, col >> 2, row >> 2);
                 at(&self.g[lv], (col & 3) + (row & 3) * 4 + p * 16)
@@ -258,7 +307,7 @@ impl TheaterData {
             return vec![false; dim * dim];
         }
         // World units per cell (north up).
-        let cell_wu = 1_048_576.0 / dim as f64;
+        let cell_wu = self.world.span.side_wu() as f64 / dim as f64;
         for lv in 1..=4usize {
             let unit = [0.0, 1.0, 4.0, 16.0, 64.0][lv];
             let gs = self.grid_size[lv] as i32;
@@ -327,11 +376,15 @@ impl TheaterData {
     /// by the generator, so the lists are valid for every mission of the theater.
     fn build_candidates(&mut self) {
         let grid = &self.world.grid;
-        let enemy =
-            |col: i32, row_north_up: i32| grid[((15 - row_north_up) * 16 + col) as usize] & 3 == 0;
+        // Territory cells a side (16 for a classic theater), LOD1 tiles a side.
+        let n = self.world.span.cells(16) as i32;
+        let n1 = n * 16;
+        let enemy = |col: i32, row_north_up: i32| {
+            grid[((n - 1 - row_north_up) * n + col) as usize] & 3 == 0
+        };
         let mut l3 = vec![Vec::new(); 256];
-        for a in 0..16 {
-            for e in 0..16 {
+        for a in 0..n {
+            for e in 0..n {
                 if !enemy(a, e) {
                     continue;
                 }
@@ -340,20 +393,14 @@ impl TheaterData {
                     continue;
                 }
                 for &(ox, oy, sh) in self.tile_objects(3, c) {
-                    l3[sh as usize].push(Candidate {
-                        ox,
-                        oy,
-                        a: (a << 4) & 0xFF,
-                        e: (e << 4) & 0xFF,
-                        level: 3,
-                    });
+                    l3[sh as usize].push(Candidate { ox, oy, a: a << 4, e: e << 4, level: 3 });
                 }
             }
         }
         let mut l12 = vec![Vec::new(); 256];
         for (lv, step) in [(1usize, 1usize), (2, 4)] {
-            for a in (0..256).step_by(step) {
-                for e in (0..256).step_by(step) {
+            for a in (0..n1).step_by(step) {
+                for e in (0..n1).step_by(step) {
                     if !enemy(a >> 4, e >> 4) {
                         continue;
                     }

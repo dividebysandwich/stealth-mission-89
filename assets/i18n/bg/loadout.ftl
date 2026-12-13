@@ -6,6 +6,9 @@ loadout-briefed = ПО БРИФИНГ
 loadout-own = Вашето въоръжение: ще се появи отново в следващите мисии от този вид с този самолет. { loadout-briefed } връща това на мисията.
 loadout-clear = ИЗЧИСТВАНЕ
     .facts = Всички точки на окачване празни
+loadout-sync = СИНХР. ЗВЕНО
+    .facts = Останалите в тази мисия, които са още на инструктажа, получават този самолет и това въоръжение
+loadout-synced = Самолет и въоръжение от { $name }, планиращия мисията
 loadout-done = ГОТОВО
 loadout-no-hardpoints = Няма точки на окачване
 loadout-no-stores = Този самолет не носи оборудване
@@ -15,7 +18,6 @@ loadout-out-of-stock = Няма наличност за тази мисия
 loadout-mirror = Същото и от двете страни
     .facts = Зарежда и { $station }
 loadout-stores = Оборудване
-loadout-realistic-f117 = Реалистично въоръжение на F-117A
 loadout-stations = Точки на окачване
 loadout-click-drawing = Или щракнете точка върху чертежа
 loadout-needs-equipment = Мисията изисква камерата или специално оборудване си
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Ляв страничен отсек (Sidewinder)
 hardpoint-f22-left-main-bay = Главен отсек, лява половина
 hardpoint-f22-right-main-bay = Главен отсек, дясна половина
 hardpoint-f22-right-side-bay = Десен страничен отсек (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Станция 4, ляв отсек, външна
+hardpoint-f35c-5-left-inner-bay = Станция 5, ляв отсек, вътрешна (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Станция 7, десен отсек, вътрешна (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Станция 8, десен отсек, външна
 hardpoint-fa18e-8-right-inner-wing = Станция 8, вътрешна част на дясното крило
 hardpoint-fa18e-10-right-outer-wing = Станция 10, външна част на дясното крило
 hardpoint-fa18e-11-right-wingtip = Станция 11, края на дясното крило
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Станция 6, преден тунел, 
 hardpoint-f14-7-right-nacelle = Станция 7, дясна мотогондола
 hardpoint-f14-8b-right-glove = Станция 8B, десен пилон на корена на крилото
 hardpoint-f14-8a-right-shoulder = Станция 8A, десен рамен релс
+hardpoint-f111-3a-left-rail = Станция 3A, лява релса за Sidewinder
+hardpoint-f111-3-left-outer-wing = Станция 3, външна част на лявото крило
+hardpoint-f111-4-left-inner-wing = Станция 4, вътрешна част на лявото крило
+hardpoint-f111-5-right-inner-wing = Станция 5, вътрешна част на дясното крило
+hardpoint-f111-6-right-outer-wing = Станция 6, външна част на дясното крило
+hardpoint-f111-6a-right-rail = Станция 6A, дясна релса за Sidewinder
+hardpoint-f4-1-left-outboard = Станция 1, ляв външен пилон
+hardpoint-f4-2a-left-outer-rail = Станция 2A, лява външна релса за Sidewinder
+hardpoint-f4-2-left-inboard = Станция 2, ляв вътрешен пилон
+hardpoint-f4-2b-left-inner-rail = Станция 2B, лява вътрешна релса за Sidewinder
+hardpoint-f4-3-left-forward-well = Станция 3, лява предна ниша за Sparrow
+hardpoint-f4-4-left-aft-well = Станция 4, лява задна ниша за Sparrow
+hardpoint-f4-5-centreline = Станция 5, оста на самолета
+hardpoint-f4-6-right-aft-well = Станция 6, дясна задна ниша за Sparrow
+hardpoint-f4-7-right-forward-well = Станция 7, дясна предна ниша за Sparrow
+hardpoint-f4-8b-right-inner-rail = Станция 8B, дясна вътрешна релса за Sidewinder
+hardpoint-f4-8-right-inboard = Станция 8, десен вътрешен пилон
+hardpoint-f4-8a-right-outer-rail = Станция 8A, дясна външна релса за Sidewinder
+hardpoint-f4-9-right-outboard = Станция 9, десен външен пилон
+hardpoint-f15e-2a-left-outer-rail = Станция 2A, лява външна релса за ракета
+hardpoint-f15e-2-left-wing = Станция 2, пилон на лявото крило
+hardpoint-f15e-2b-left-inner-rail = Станция 2B, лява вътрешна релса за ракета
+hardpoint-f15e-lcft-outer = Ляв конформен резервоар, външен ред
+hardpoint-f15e-lcft-inner = Ляв конформен резервоар, вътрешен ред
+hardpoint-f15e-3c-left-forward-cft = Станция 3C, ляв конформен резервоар, предна ракета
+hardpoint-f15e-4c-left-aft-cft = Станция 4C, ляв конформен резервоар, задна ракета
+hardpoint-f15e-7c-right-aft-cft = Станция 7C, десен конформен резервоар, задна ракета
+hardpoint-f15e-6c-right-forward-cft = Станция 6C, десен конформен резервоар, предна ракета
+hardpoint-f15e-rcft-inner = Десен конформен резервоар, вътрешен ред
+hardpoint-f15e-rcft-outer = Десен конформен резервоар, външен ред
+hardpoint-f15e-8b-right-inner-rail = Станция 8B, дясна вътрешна релса за ракета
+hardpoint-f15e-8-right-wing = Станция 8, пилон на дясното крило
+hardpoint-f15e-8a-right-outer-rail = Станция 8A, дясна външна релса за ракета
 hardpoint-c5-hold = Товарен отсек (палети за десантиране)
 hardpoint-ch47-cabin = Кабина (парашутисти)
 weapon-role-21 = Въздух-въздух, инфрачервено насочване, много малък обхват
@@ -253,5 +292,32 @@ weapon-role-39 = Въздух-въздух, полуактивно радарн�
 employment-39 =
     Обсег: 1-31 км, по-голям челно
     Задръжте радарното съпровождане на целта до попадението
-loadout-wingman = ВОДОМИЙ
-    .facts = ИИ водомий в същия самолет със същото въоръжение се присъединява във въздуха; радиоменюто (\) му дава заповеди
+# AIM-174B
+weapon-role-40 = Въздух-въздух, радарно насочване, голям обсег
+employment-40 = Обсег: 3-112 км, по-голям челно
+# ALARM
+weapon-role-41 = Противорадарна ракета с режим на изчакване: радари и позиции на SAM
+employment-41 =
+    Обхват: 9-32 km срещу захванат радар
+    Иначе се изкачва над точката, виси 30 s на парашута си и пикира към радар, който се включи отдолу
+# MICA IR
+weapon-role-42 = Въздух-въздух, инфрачервено самонасочване, среден обсег
+employment-42 = Обсег: 1-22 км, по-голям челно
+# MICA EM
+weapon-role-43 = Въздух-въздух, радарно самонасочване, среден обсег
+employment-43 = Обсег: 1-36 км, по-голям челно
+# AASM Hammer
+weapon-role-44 = Планираща бомба: планира до зададената точка; обсегът расте с височината и скоростта на пускане
+employment-44 =
+    Насочва се към точката на контейнера или наземното прихващане, иначе към основната цел
+    Обсег: около 14 км ниско, до 55 км от високо; ПВО може да я свали
+loadout-wingmen = ВОДЕНИ
+    .facts = 1 до 3 ИИ водени в същия самолет със същото въоръжение излитат с теб на стъпала (или се присъединяват във въздуха) и летят във V строй; радиоменюто (\) им дава заповеди
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Събиране на разузнавателни данни за цел, следена с DLIR
+employment-sigint =
+    Изберете SIGINT POD; Enter включва и изключва събирането.
+    Отворете отсека и дръжте разузнавателната цел захваната в DLIR, в обхвата на събиране.
+    Маскиране, памет, загубено следене, време и затворени врати спират събирането; напредъкът се пази за всяка цел.
+    Нужните обхват и време зависят от трудността; напредъкът е на средния MFD.

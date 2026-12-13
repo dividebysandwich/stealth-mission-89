@@ -131,6 +131,30 @@ fn a_manned_battery_fires_on_its_lock() {
     assert_eq!(sim.next_launcher(radar), Some(first));
 }
 
+/// Fighter tag 8 shot down: by a player, and whom.
+fn shot_down(ev: &[SimEvent]) -> Option<(bool, Option<u8>)> {
+    ev.iter().find_map(|e| match *e {
+        SimEvent::CampaignFlightDestroyed { tag: 8, by_player, by, .. } => Some((by_player, by)),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_manned_battery_s_kill_is_its_player_s() {
+    let (mut sim, radar, f) = battery();
+    sim.station_command(ME, StationCmd::Man { unit: radar as u16 }).unwrap();
+    run(&mut sim, 1);
+    sim.station_command(ME, StationCmd::Lock(Some(f as u16))).unwrap();
+    for _ in 0..20 {
+        let _ = sim.station_command(ME, StationCmd::Fire { launcher: None });
+        if let Some(by) = shot_down(&run(&mut sim, 4)) {
+            assert_eq!(by, (true, Some(ME)));
+            return;
+        }
+    }
+    panic!("never shot down");
+}
+
 #[test]
 fn another_player_cannot_man_a_manned_battery() {
     let (mut sim, radar, _) = battery();
@@ -391,7 +415,9 @@ fn a_gepard_burst_brings_down_a_low_raider() {
             bursts += 1;
         }
         let ev = run(&mut sim, 2);
-        if ev.iter().any(|e| matches!(e, SimEvent::CampaignFlightDestroyed { tag: 8, .. })) {
+        if let Some(by) = shot_down(&ev) {
+            // The gunner's kill.
+            assert_eq!(by, (true, Some(ME)));
             down = true;
             break;
         }

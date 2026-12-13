@@ -11,10 +11,6 @@ options-footer = Sábháilte do na heitiltí seo chugainn; roghnaítear na lasca
 
 options-section-language = Teanga
 options-section-classic-modern = Clasaiceach / Nua-aimseartha
-options-cockpit = Cábán
-    .facts =
-        Nua-aimseartha: scáileáin ardtaifigh le cnaipí ar an imeall
-        Clasaiceach: leagan amach painéal uirlisí ré an DOS agus scáileáin 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Nua-aimseartha: HUD ardtaifigh uaine i stíl F-16 le modhanna NAV, AA agus AG
@@ -130,6 +126,9 @@ options-scenery-distance = Fad an tírdhreacha
     .facts = Bailte i gcéin: 7–30 km; páirceanna: 24–30 km. Ní athraíonn faid na gcrann. Féadfaidh sonraí uathoibríocha VR faid an tírdhreacha a laghdú.
 options-city-light-distance = Fad shoilse na cathrach
     .facts = Lampaí sráide, fuinneoga agus soilse rabhaidh foirgneamh, neamhspleách ar fhad an tírdhreacha. Féadfaidh an aimsir an infheictheacht a theorannú.
+options-render-scale = Scála rindreála
+    .facts = Tarraingíonn sé an t-amharc 3D ag taifeach níos ísle agus síneann sé é go dtí an fhuinneog: níos tapúla ar chártaí grafaicí laga agus ar scáileáin ardtaifigh, beagán níos doiléire. Fanann na roghchláir géar. Ní in VR.
+options-render-scale-forced = Taifeach iomlán fad atá Pixelize (Retro) ar siúl
 options-cloud-quality = Scamaill
 cloud-quality-auto = Uathoibríoch
     .facts = Íseal i VR, ard ar an scáileán
@@ -181,6 +180,9 @@ options-keys-joystick = EOCHRACHA AGUS JOYSTICK
     .facts =
         Eochracha, aiseanna agus cnaipí an joystick agus an HOTAS a cheangal
         Sábháilte do na heitiltí seo chugainn
+options-mfd-panels = PAINÉIL MFD
+    .facts =
+        Do MFDanna féin: monatóirí a thaispeánann taispeáintí an chábáin, agus a gcnaipí
 options-section-head-tracking = Rianú cinn agus súl
 options-head-tracking = Rianú cinn agus súl
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Soilsiú oíche an chábáin
     .facts =
         Solas dearg breacdhorcha sa chábán tar éis titim na hoíche (gorm-ghlas faoi na spéaclaí)
         Pulsálann an master caution ómra thar an bpainéal fad atá rabhadh gníomhach
+effect-cockpit-sky = Solas na spéire sa chockpit
+    .facts =
+        Lasann an spéir an cockpit ó thuas agus an talamh ó thíos, ní go cothrom
+        Athraíonn casadh agus rolladh na dromchlaí a fhaigheann an solas
+effect-cockpit-occlusion = Coimhdeacht timpeallach sa chockpit
+    .facts =
+        Scáthaíonn sé an cockpit san áit a gcuireann a chodanna féin an spéir i bhfolach: spás na gcos, faoin sciath dallraithe
+        Ríomhtar é nuair a lódáiltear an cockpit
+effect-screen-glare = Solas na gréine ar na scáileáin
+    .facts =
+        Frithchaitear an ghrian agus an spéir i ngloine na scáileán agus tréigeann an pictiúr
+        Faoi scáth na scéithe dallraithe, fanann siad soiléir
+effect-dial-glass = Gloine na n-ionstraimí
+    .facts =
+        Lonraíonn an ghrian agus frithchaitear an spéir i ngloine chlúdaigh na n-ionstraimí
+        Ní faoi scáth na scéithe dallraithe
 effect-nvg = Spéaclaí amhairc oíche
     .facts =
         Fairsingíonn solais ghéara ina ha-lóanna, bíonn an pictiúr níos grán sa dorchadas
@@ -229,6 +247,10 @@ effect-city-lights = Soilse na cathrach
     .facts =
         Scáthóirí nua-aimseartha: san oíche glioscarnaíonn na bailte le soilse boga, is dlúithe i lár baile
         Taispeánann foirgnimh arda fuinneoga lasta
+effect-world-light = Soilsiú an domhain
+    .facts =
+        Scáthóirí nua-aimseartha: lasann an ghrian an domhan ina dath féin, líonann an spéir agus an talamh na scáthanna
+        Lonraíonn péint na n-aerárthaí agus scáthánaíonn sí an spéir, lasann an ceo i dtreo na gréine
 effect-glass = Frithchaitheamh gloine
     .facts =
         Scáthóirí nua-aimseartha: léiríonn an ghloine an spéir
@@ -246,6 +268,7 @@ effect-ocean-waves = Aigéan insamhalta
 effect-vapour = Gal agus sruth rótair
     .facts =
         Le hainlithe géara, rianta gaile ó bharr na sciathán
+        Gar do luas na fuaime, timpeallaíonn cón gaile an scairdeitleán
         Ardaíonn héileacaptar íseal ag ainliú deannach, nó sprae os cionn uisce
         Ardaíonn feithiclí ag gluaiseacht deannach ina ndiaidh
 effect-night-sky = Spéir na hoíche
@@ -330,6 +353,17 @@ options-tracking-mouse = Breathnú leis an luchóg i rianú
     .facts =
         Air: casann agus súmálann cnaipe deas na luchóige radharc na cábáin fós
         As: fad a sheolann an rianaitheoir, ní dhéanann cnaipe deas na luchóige tada sa chábán
+options-tracking-level = Radharc cothrom i rianú
+    .facts =
+        Air: fad a sheolann an rianaitheoir, féachann radharc tosaigh na cábáin cothrom leis an léaslíne
+        As: fanann an radharc tosaigh claonta síos chuig an bpainéal ionstraimí
+options-tracking-zoom = Zúmáil trí chlaonadh
+    .facts =
+        Air: claon i dtreo an scáileáin chun zúmáil isteach, siar chun an radharc a leathnú (ní bhogann an claonadh an tsúil a thuilleadh)
+        As: bogann an claonadh an tsúil sa chábán
+options-tracking-fov-default = Réimse radhairc, sa lár
+options-tracking-fov-min = Réimse radhairc, claonta isteach
+options-tracking-fov-max = Réimse radhairc, claonta siar
 options-atc = Rialú tráchta aeir
     .facts =
         Glaonna raidió an túir, na gcóngaracha agus GCA ag aerpháirceanna cairdiúla
@@ -353,3 +387,5 @@ effect-sharp-gauges = Gan MFDanna, ionstraimí ná Kneeboard
     .facts =
         Pixealú: Tarraingítear na MFDanna, an liathróid dhearcaidh, na hionstraimí, na lampaí, na léamha, na lipéid agus an Kneeboard go géar
 options-needs-pixelize = Teastaíonn Pixealú
+options-needs-cockpit-lighting = Teastaíonn Scáthanna nó Solais phointe
+options-needs-shadows = Teastaíonn Scáthanna

@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Deine eigene Bewaffnung: Sie kommt bei den nächsten Missionen dieser Art mit diesem Flugzeug wieder. { loadout-briefed } stellt die der Mission wieder her.
 loadout-clear = LEEREN
     .facts = Alle Aufhängepunkte leer
+loadout-sync = ROTTE ABGLEICHEN
+    .facts = Die anderen dieser Mission, die noch im Briefing sind, bekommen dieses Flugzeug und diese Bewaffnung
+loadout-synced = Flugzeug und Bewaffnung von { $name }, dem Planer der Mission
 loadout-done = FERTIG
 loadout-no-hardpoints = Keine Aufhängepunkte
 loadout-no-stores = Dieses Fluggerät trägt keine Außenlasten
@@ -15,7 +18,6 @@ loadout-out-of-stock = Für diese Mission nicht vorrätig
 loadout-mirror = Gleich auf beiden Seiten
     .facts = Belädt auch { $station }
 loadout-stores = Außenlasten
-loadout-realistic-f117 = Realistische F-117A-Bewaffnung
 loadout-stations = Stationen
 loadout-click-drawing = Oder eine Station auf der Zeichnung anklicken
 loadout-needs-equipment = Die Mission braucht ihre Kamera oder Sonderausrüstung
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Linker Seitenschacht (Sidewinder)
 hardpoint-f22-left-main-bay = Hauptschacht, linke Hälfte
 hardpoint-f22-right-main-bay = Hauptschacht, rechte Hälfte
 hardpoint-f22-right-side-bay = Rechter Seitenschacht (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, linker Schacht, außen
+hardpoint-f35c-5-left-inner-bay = Station 5, linker Schacht, innen (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, rechter Schacht, innen (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, rechter Schacht, außen
 hardpoint-fa18e-8-right-inner-wing = Station 8, rechter Innenflügel
 hardpoint-fa18e-10-right-outer-wing = Station 10, rechter Außenflügel
 hardpoint-fa18e-11-right-wingtip = Station 11, rechte Flügelspitze
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, vorderer Tunnel, rechts
 hardpoint-f14-7-right-nacelle = Station 7, rechte Triebwerksgondel
 hardpoint-f14-8b-right-glove = Station 8B, rechter Flügelhandschuh-Pylon
 hardpoint-f14-8a-right-shoulder = Station 8A, rechte Schulterschiene
+hardpoint-f111-3a-left-rail = Station 3A, linke Sidewinder-Schiene
+hardpoint-f111-3-left-outer-wing = Station 3, linker Außenflügel
+hardpoint-f111-4-left-inner-wing = Station 4, linker Innenflügel
+hardpoint-f111-5-right-inner-wing = Station 5, rechter Innenflügel
+hardpoint-f111-6-right-outer-wing = Station 6, rechter Außenflügel
+hardpoint-f111-6a-right-rail = Station 6A, rechte Sidewinder-Schiene
+hardpoint-f4-1-left-outboard = Station 1, linker Außenpylon
+hardpoint-f4-2a-left-outer-rail = Station 2A, linke äußere Sidewinder-Schiene
+hardpoint-f4-2-left-inboard = Station 2, linker Innenpylon
+hardpoint-f4-2b-left-inner-rail = Station 2B, linke innere Sidewinder-Schiene
+hardpoint-f4-3-left-forward-well = Station 3, linke vordere Sparrow-Mulde
+hardpoint-f4-4-left-aft-well = Station 4, linke hintere Sparrow-Mulde
+hardpoint-f4-5-centreline = Station 5, Rumpfmitte
+hardpoint-f4-6-right-aft-well = Station 6, rechte hintere Sparrow-Mulde
+hardpoint-f4-7-right-forward-well = Station 7, rechte vordere Sparrow-Mulde
+hardpoint-f4-8b-right-inner-rail = Station 8B, rechte innere Sidewinder-Schiene
+hardpoint-f4-8-right-inboard = Station 8, rechter Innenpylon
+hardpoint-f4-8a-right-outer-rail = Station 8A, rechte äußere Sidewinder-Schiene
+hardpoint-f4-9-right-outboard = Station 9, rechter Außenpylon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, linke äußere Raketenschiene
+hardpoint-f15e-2-left-wing = Station 2, linker Flügelpylon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, linke innere Raketenschiene
+hardpoint-f15e-lcft-outer = Linker konformer Tank, äußere Reihe
+hardpoint-f15e-lcft-inner = Linker konformer Tank, innere Reihe
+hardpoint-f15e-3c-left-forward-cft = Station 3C, linker konformer Tank, vordere Rakete
+hardpoint-f15e-4c-left-aft-cft = Station 4C, linker konformer Tank, hintere Rakete
+hardpoint-f15e-7c-right-aft-cft = Station 7C, rechter konformer Tank, hintere Rakete
+hardpoint-f15e-6c-right-forward-cft = Station 6C, rechter konformer Tank, vordere Rakete
+hardpoint-f15e-rcft-inner = Rechter konformer Tank, innere Reihe
+hardpoint-f15e-rcft-outer = Rechter konformer Tank, äußere Reihe
+hardpoint-f15e-8b-right-inner-rail = Station 8B, rechte innere Raketenschiene
+hardpoint-f15e-8-right-wing = Station 8, rechter Flügelpylon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, rechte äußere Raketenschiene
 hardpoint-c5-hold = Frachtraum (Abwurfpaletten)
 hardpoint-ch47-cabin = Kabine (Fallschirmjäger)
 weapon-role-21 = Luft-Luft, Infrarot-Suchkopf, sehr kurze Reichweite
@@ -253,5 +292,32 @@ weapon-role-39 = Luft-Luft, halbaktiver Radarsuchkopf, mittlere Reichweite
 employment-39 =
     Reichweite: 1-31 km, frontal weiter
     Die Einzelzielverfolgung des Radars bis zum Treffer halten
-loadout-wingman = ROTTENFLIEGER
-    .facts = Ein KI-Rottenflieger im selben Flugzeug mit denselben Waffen schließt nach dem Start auf; das Funkmenü (\) gibt ihm Befehle
+# AIM-174B
+weapon-role-40 = Luft-Luft, radargelenkt, große Reichweite
+employment-40 = Reichweite: 3-112 km, frontal weiter
+# ALARM
+weapon-role-41 = Radarbekämpfungsrakete mit Lauermodus: Radare und SAM-Stellungen
+employment-41 =
+    Reichweite: 9-32 km gegen ein aufgeschaltetes Radar
+    Sonst steigt sie über den Punkt, hängt 30 s am Fallschirm und stürzt sich auf ein Radar, das darunter einschaltet
+# MICA IR
+weapon-role-42 = Luft-Luft, Infrarotsuchkopf, mittlere Reichweite
+employment-42 = Reichweite: 1-22 km, frontal weiter
+# MICA EM
+weapon-role-43 = Luft-Luft, Radarsuchkopf, mittlere Reichweite
+employment-43 = Reichweite: 1-36 km, frontal weiter
+# AASM Hammer
+weapon-role-44 = Gleitbombe mit Raketenmotor: gleitet zum bezeichneten Punkt, Reichweite wächst mit Abwurfhöhe und Geschwindigkeit
+employment-44 =
+    Ziel: Punkt des Pods oder Bodenaufschaltung, sonst das Primärziel
+    Reichweite: etwa 14 km tief, bis 55 km aus großer Höhe; die Luftabwehr kann sie abschießen
+loadout-wingmen = ROTTENFLIEGER
+    .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Aufklärungsdaten über ein im DLIR verfolgtes Ziel sammeln
+employment-sigint =
+    SIGINT POD wählen; Enter schaltet die Erfassung ein und aus.
+    Schacht öffnen und das Aufklärungsziel im DLIR aufgeschaltet halten, in Erfassungsreichweite.
+    Maskierung, Speicher, verlorene Verfolgung, Wetter und geschlossene Klappen unterbrechen die Erfassung; der Fortschritt bleibt je Ziel erhalten.
+    Nötige Reichweite und Erfassungszeit hängen vom Schwierigkeitsgrad ab; den Fortschritt zeigt das mittlere MFD.

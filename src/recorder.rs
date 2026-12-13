@@ -530,7 +530,7 @@ impl FlightRecord {
                     blue: sim.aaa_blue(from),
                 }
             }
-            SimEvent::Flak { x, y, alt } => {
+            SimEvent::Flak { x, y, alt, .. } => {
                 TacEvent::Flak { x: x as f32, y: y as f32, alt: alt as f32 }
             }
             _ => return,

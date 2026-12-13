@@ -86,6 +86,22 @@ pub struct RemotePilot {
     pub tomcat: bool,
     #[serde(default)]
     pub sweep: u8,
+    /// The F-111F Aardvark (with `external_stores` and `tornado`, whose low-level flying and
+    /// second seat it shares); its wings' sweep in `sweep` too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aardvark: bool,
+    /// The F-4E Phantom II (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phantom: bool,
+    /// The F-15E Strike Eagle (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strike_eagle: bool,
+    /// The F-35C Lightning II (with `external_stores` when its wing pylons are loaded).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning: bool,
+    /// The Rafale (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rafale: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -111,7 +127,8 @@ pub struct RemotePilot {
 /// the nozzle angle, the OH-58D's pylons (left in the low four bits), a jet's stores, more
 /// aircraft types (bit 0 the F-22A, bit 1 the C-5, bit 2 the AC-130, bit 3 the AH-64, bit 4
 /// the MH-60R, bit 5 the F/A-18E, bit 6 the EA-18G, bit 7 the A-6), the catapult launch, still
-/// more aircraft types (bit 0 the F-14B), a swing wing's sweep.
+/// more aircraft types (bit 0 the F-14B, bit 1 the F-111F, bit 2 the F-4E, bit 3 the F-15E,
+/// bit 4 the F-35C), a swing wing's sweep.
 
 #[derive(Serialize, Deserialize)]
 struct RemoteWire(
@@ -176,7 +193,12 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.growler as u8) << 6
                 | (p.intruder as u8) << 7,
             p.catapult,
-            p.tomcat as u8,
+            p.tomcat as u8
+                | (p.aardvark as u8) << 1
+                | (p.phantom as u8) << 2
+                | (p.strike_eagle as u8) << 3
+                | (p.lightning as u8) << 4
+                | (p.rafale as u8) << 5,
             p.sweep,
         )
     }
@@ -255,6 +277,11 @@ impl From<RemoteWire> for RemotePilot {
             growler: kinds & 64 != 0,
             intruder: kinds & 128 != 0,
             tomcat: kinds2 & 1 != 0,
+            aardvark: kinds2 & 2 != 0,
+            phantom: kinds2 & 4 != 0,
+            strike_eagle: kinds2 & 8 != 0,
+            lightning: kinds2 & 16 != 0,
+            rafale: kinds2 & 32 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -341,6 +368,9 @@ pub struct WorldSlow {
     /// The ground war without the convoys' driving (when it changed).
     #[serde(default)]
     pub ground: Option<GroundState>,
+    /// The friendly side's air picture (when it changed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air: Option<crate::air_picture::AirPicture>,
 }
 
 /// The host's record of what a client has been sent of the slow state.
@@ -351,6 +381,7 @@ pub struct SlowBase {
     campaign_flights: Vec<Option<CampaignFlight>>,
     defence: Option<(DefenceState, Vec<i32>)>,
     ground: Option<GroundState>,
+    air: Option<crate::air_picture::AirPicture>,
     joined: bool,
 }
 
@@ -418,7 +449,9 @@ impl Sim {
                             || u.kind.missile_launcher()
                             || u.burst > 0
                             || self.manned_by(i).is_some()
-                            || u.kind.mobile() && self.ground_busy(i))
+                            || u.kind.mobile() && self.ground_busy(i)
+                            // A Chaparral's launch station on its way to the target or back.
+                            || self.sam_vehicle_busy(i))
                 })
                 .map(|(i, u)| (i as u16, u.aim_az, u.aim_el, u.burst, u.tracking))
                 .collect(),
@@ -489,7 +522,12 @@ impl Sim {
                     growler: p.growler,
                     intruder: p.intruder,
                     tomcat: p.tomcat,
-                    sweep: if p.tomcat { p.last_input.sweep } else { 0 },
+                    aardvark: p.aardvark,
+                    phantom: p.phantom,
+                    strike_eagle: p.strike_eagle,
+                    lightning: p.lightning,
+                    rafale: p.rafale,
+                    sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,
                     burning: p.fire_frames > 0 || p.breakup_frames > 0,
@@ -591,6 +629,11 @@ impl Sim {
             if base.ground != now {
                 base.ground.clone_from(&now);
                 out.ground = now;
+            }
+            let now = Some(c.air.for_clients());
+            if base.air != now {
+                base.air.clone_from(&now);
+                out.air = now;
             }
         }
         if !base.joined {
@@ -827,6 +870,9 @@ impl Sim {
             if let Some(g) = &w.ground {
                 c.ground = g.clone();
             }
+            if let Some(a) = &w.air {
+                c.air = a.clone();
+            }
         }
         if let Some(t) = &w.tiles {
             self.tile_damage = t.clone();
@@ -883,14 +929,17 @@ impl Sim {
         }
         let dt = 1.0 / fs as f64;
         let mut down = Vec::new();
+        let terrain = self.terrain();
         let mut fly = |s: &mut Shell| {
+            let from = s.pos;
             s.pos = [s.pos[0] + s.vel[0] * dt, s.pos[1] + s.vel[1] * dt, s.pos[2] + s.vel[2] * dt];
             s.vel[2] -= 9.81 * dt;
             s.ttl -= 1;
-            if s.pos[2] < 0.0 {
+            let down_here = s.pos[2] < 0.0 || terrain.struck(from, s.pos);
+            if down_here {
                 down.push(([s.pos[0], s.pos[1]], s.flak));
             }
-            s.pos[2] >= 0.0 && s.ttl > 0
+            !down_here && s.ttl > 0
         };
         self.aaa_shells.retain_mut(&mut fly);
         if let Some(c) = self.campaign.as_mut() {

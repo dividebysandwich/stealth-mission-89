@@ -105,6 +105,18 @@ kind-drone-defense = Aizsardzība pret droniem
         Tikai Ukraina, Somu līcis un Suvalku koridors
         Apturēt Geran triecienu dronu vilni, pirms tas trāpa pilsētai vai atomelektrostacijai
         Pēc tam sabombardēt to palaišanas vietu
+quick-patriot = Patriot baterija
+    .facts =
+        Ieņem Patriot baterijas pulti
+        Ienaidnieka uzbrukuma lidmašīnas uzbrūk lidlaukam, ko tā sargā
+quick-gepard = Gepard
+    .facts =
+        Ieņem Gepard pretgaisa lielgabalu
+        Helikopteri, lidmašīnas un uzbrukuma droni uzbrūk lidlaukam, ko tas sargā
+quick-drones = Dronu komandcentrs
+    .facts =
+        Vadi izlūkošanas, uzbrukuma un pārtvērēju dronus no frontes
+        Atrodi un iznīcini tuvumā esošos ienaidnieka lielgabalus un ZRK
 
 ## Pretinieki
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Daudz
     .facts =
         Otra patruļa blakus katrai
         Trauksmes pacelšanās divreiz biežāk
+section-length = Misijas garums
+length-short = Īsa
+    .facts =
+        Mērķi tuvu bāzēm
+        Īsi posmi, apmēram puse no parastā maršruta
+length-medium = Vidēja
+    .facts =
+        Parastie attālumi
+        Standarta iestatījums
+length-long = Gara
+    .facts =
+        Tālas bāzes un mērķi
+        Gari posmi, apmēram pusotru reizi garāks maršruts
 section-support = Atbalsts
 support-none = Nav
     .facts =
         Jūs lidojat vieni
-support-wingman = Pārinieks
+support-wingman = Pārinieki
     .facts =
-        MI pārinieks jūsu lidmašīnas tipā
+        1 līdz 3 MI pārinieki jūsu lidmašīnas tipā
         Izpilda jūsu radio pavēles
 support-sead = SEAD grupa
     .facts =
         F-16 paceļas pirms jums
         HARM pret SAM pozīcijām jūsu maršrutā
-support-both = Pārinieks + SEAD
+support-both = Pārinieki + SEAD
     .facts =
-        MI pārinieks un F-16 jums priekšā
+        MI pārinieki un F-16 jums priekšā
         HARM pret SAM pozīcijām jūsu maršrutā
 ff-title = Brīvais lidojums
 ff-summary = Nekur nav ienaidnieka spēku: tikai savējo lidmašīnas un vienības. Lidojiet, kur vēlaties.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Slepenā triecienlidmašīna
         Zemskaņas, 7 g
-        Moderna un klasiska kabīne
+        Kā īstā: 2 nodalījumi, bez lielgabala
+aircraft-f117retro =
+    .facts =
+        Klasiskās spēles F-117A
+        Klasiska kabīne, 4 nodalījumi, lielgabals
+        Gaiss-gaiss raķetes, lielāks radara atstarojums
 aircraft-f16 =
     .facts =
         Daudzfunkcionāls iznīcinātājs
@@ -283,6 +313,31 @@ aircraft-f14 =
         Bāzeskuģa flotes aizsardzības iznīcinātājs, divi apkalpes locekļi viens aiz otra
         Mach 1,9, mainīgas bultveidības spārni, Phoenix raķetes
         Analoga kabīne, RIO radara ekrāni
+aircraft-f111 =
+    .facts =
+        Tāla darbības rādiusa zemlidojuma trieciena lidmašīna, divi apkalpes locekļi blakus
+        2 Mahi, maināmas ģeometrijas spārni, reljefa sekošanas radars
+        Pave Tack konteiners, analogā kabīne ar diviem MFD
+aircraft-f4e =
+    .facts =
+        Vjetnamas laikmeta iznīcinātājs-bumbvedējs, pilots un ieroču sistēmu virsnieks
+        Mahs 2,2, M61 lielgabals zem deguna
+        Sparrow četrās nišās zem fizelāžas, Sidewinder
+aircraft-f15e =
+    .facts =
+        Divu lomu trieciena iznīcinātājs, pilots un ieroču sistēmu virsnieks
+        Mahs 2,3, M61 lielgabals, reljefa sekošanas radars
+        Bumbas rindās uz konformajām tvertnēm, LANTIRN konteineri
+aircraft-f35c =
+    .facts =
+        Bāzeskuģa neredzamais daudzfunkcionālais iznīcinātājs
+        Mahs 1,6, 7,5 g, panorāmas skārienjutīga kabīne
+        Iekšējie ieroču nodalījumi, spārnu piloni smagām kravām
+aircraft-rafale =
+    .facts =
+        Daudzfunkciju iznīcinātājs ar delta spārnu un priekšspārniem
+        Mach 1,8, 9 g, 30 mm lielgabals, reljefa sekošana
+        Kabīne ar skārienekrāniem; MICA raķetes, Hammer bumbas
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sadaļas un grupas
 
 section-theater = Operāciju teātris
+section-era = Laikmets
+era-native = Teātra paša
+    .facts =
+        Katrs operāciju teātris, kā būvēts, savā gadā
+        Visas lidmašīnas un ieroči
+era-vietnam = Vjetnamas laikmets (1960-1975)
+    .facts =
+        MiG-17, MiG-21 un SA-2
+        F-4, A-6 un F-111: bez AMRAAM, HARM un slēptās tehnoloģijas
+era-cold-war = Aukstais karš (1976-1999)
+    .facts =
+        MiG-29, Flanker un SA-10
+        Slēptā tehnoloģija, Tornado un F-16
+era-modern = Mūsdienas (2000-2030)
+    .facts =
+        Su-35, S-400 un Pancir
+        F-22, Super Hornet un NASAMS
+era-any-aircraft = Jebkura lidmašīna
+    .facts =
+        Lidojiet ar jebkura laikmeta lidmašīnām un ieročiem
+        Ienaidnieks un tā pretgaisa aizsardzība paliek laikmetā
 section-opponents = Pretinieki
 section-situation = Situācija
 section-mission = Misija
@@ -354,12 +430,6 @@ menu-start-slider =
         Pacelšanās laiks
         Nakts no 18:00 līdz 06:00
         Saglabā JAUNA MISIJA
-menu-realistic-weapons = Reālistisks bruņojums
-    .facts =
-        Īstās lidmašīnas ierobežojumi
-        2 ieroču nodalījumi 4 vietā
-        Nav AIM-9 un AIM-120 raķešu
-        Nav pacelšanās un nolaišanās uz lidmašīnu bāzes kuģa
 menu-crash-protection = Aizsardzība pret avārijām
     .facts =
         Automātiski paceļas tuvu zemei (šasija ievilkta)
@@ -417,6 +487,18 @@ menu-multiplayer = DAUDZSPĒLĒTĀJU REŽĪMS
     .facts = Kopīga spēle dinamiskajā kampaņā
     .join = Pievienoties serverim no publiskā saraksta
     .host = Pievienoties serverim vai izveidot kampaņu un lidot tajā
+menu-reference = UZZIŅAS
+    .facts =
+        Visi abu pušu gaisa kuģi, transportlīdzekļi, kuģi un pretgaisa aizsardzība
+        Grieziet un tuviniet to 3D modeļus
+ref-helicopters = HELIKOPTERI
+ref-vehicles = SAUSZEMES TEHNIKA
+ref-ships = KUĢI
+ref-missiles = RAĶETES
+ref-hint = Velciet, lai grieztu, ritiniet, lai tuvinātu
+ref-fishing-boat = Bruņota zvejas laiva
+ref-trawler = Traleris
+ref-submarine = Zemūdene
 menu-options = OPCIJAS
     .facts =
         Spēle: kabīnes, HUD un avionikas stils, automātiskais trim

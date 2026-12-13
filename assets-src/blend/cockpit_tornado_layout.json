@@ -242,6 +242,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
@@ -398,6 +399,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
@@ -410,6 +412,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
@@ -422,6 +425,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
@@ -434,6 +438,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_mb",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
@@ -446,6 +451,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -518,11 +524,12 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Rpm))",
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(EngRpm(0)))",
       "kind": null,
       "rect": [
         120.0,
-        -176.0,
+        -180.0,
         50.0,
         50.0
       ],
@@ -530,23 +537,12 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Ftit))",
-      "kind": null,
-      "rect": [
-        176.0,
-        -176.0,
-        50.0,
-        50.0
-      ],
-      "round": true
-    },
-    {
-      "control": null,
-      "key": "Item(Dial(Oil))",
+      "instrument": "eng_temp",
+      "key": "Item(Dial(EngTbt(0)))",
       "kind": null,
       "rect": [
         120.0,
-        -120.0,
+        -124.0,
         50.0,
         50.0
       ],
@@ -554,11 +550,51 @@
     },
     {
       "control": null,
-      "key": "Item(Dial(Nozzle))",
+      "instrument": "nozzle",
+      "key": "Item(Dial(EngNozzle(0)))",
+      "kind": null,
+      "rect": [
+        120.0,
+        -68.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_rpm",
+      "key": "Item(Dial(EngRpm(1)))",
       "kind": null,
       "rect": [
         176.0,
-        -120.0,
+        -180.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "eng_temp",
+      "key": "Item(Dial(EngTbt(1)))",
+      "kind": null,
+      "rect": [
+        176.0,
+        -124.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "nozzle",
+      "key": "Item(Dial(EngNozzle(1)))",
+      "kind": null,
+      "rect": [
+        176.0,
+        -68.0,
         50.0,
         50.0
       ],
@@ -570,7 +606,7 @@
       "kind": null,
       "rect": [
         120.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -582,7 +618,7 @@
       "kind": null,
       "rect": [
         155.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -594,7 +630,7 @@
       "kind": null,
       "rect": [
         190.0,
-        -56.0,
+        -2.0,
         32.0,
         14.0
       ],
@@ -606,7 +642,7 @@
       "kind": null,
       "rect": [
         120.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],
@@ -618,7 +654,7 @@
       "kind": null,
       "rect": [
         155.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],
@@ -630,7 +666,7 @@
       "kind": null,
       "rect": [
         190.0,
-        -39.0,
+        15.0,
         32.0,
         14.0
       ],
@@ -1057,6 +1093,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       -184.0,

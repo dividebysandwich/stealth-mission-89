@@ -446,61 +446,66 @@
     },
     {
       "control": null,
+      "instrument": "asi_kts",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
-        102.0,
-        -112.0,
-        38.0,
-        38.0
+        98.0,
+        -136.0,
+        66.0,
+        66.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
-        152.0,
-        -112.0,
-        38.0,
-        38.0
+        176.0,
+        -136.0,
+        66.0,
+        66.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "fuel_qty",
       "key": "Item(Dial(Fuel))",
       "kind": null,
       "rect": [
-        102.0,
-        -62.0,
-        38.0,
-        38.0
+        98.0,
+        -58.0,
+        66.0,
+        66.0
       ],
       "round": true
     },
     {
       "control": null,
+      "instrument": "tape_aoa",
       "key": "Item(Dial(Aoa))",
       "kind": null,
       "rect": [
-        202.0,
-        -112.0,
-        14.0,
-        60.0
+        184.0,
+        -58.0,
+        18.0,
+        62.0
       ],
       "round": false
     },
     {
       "control": null,
+      "instrument": "tape_vvi",
       "key": "Item(Dial(Vvi))",
       "kind": null,
       "rect": [
-        222.0,
-        -112.0,
-        14.0,
-        60.0
+        214.0,
+        -58.0,
+        18.0,
+        62.0
       ],
       "round": false
     },
@@ -1297,6 +1302,7 @@
       "round": false
     }
   ],
+  "screen_instruments": {},
   "screens": {
     "adi": [
       -58.0,

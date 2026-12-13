@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use stealth_mission::{GameData, MissionKind, MissionSettings, Seed};
 use stealth_sim::aaa::{Fine, GroundKind, GroundUnit, M_PER_MAP};
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPanel, SharedPod};
+use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPanel, SharedPod, SharedSteer};
 use stealth_sim::*;
 
 struct Data {
@@ -64,7 +64,7 @@ fn crewed() -> (Sim, (i32, i32)) {
         kind: GroundKind::Bmp2,
         x: at.0,
         y: at.1,
-        fine: Some(Fine { e: e as f32, n: n as f32, heading: 0.0 }),
+        fine: Some(Fine { e: e, n: n, heading: 0.0 }),
         ..Default::default()
     }];
     sim.step_pilots(&[(0, orbit(at, false))], 15);
@@ -218,7 +218,7 @@ fn apache() -> (Sim, (i32, i32)) {
     let (e, n) = (at.0 as f64 * M_PER_MAP, (0x8000 - at.1) as f64 * M_PER_MAP);
     let u = &mut sim.units_mut()[0];
     (u.x, u.y) = at;
-    u.fine = Some(Fine { e: e as f32, n: n as f32, heading: 0.0 });
+    u.fine = Some(Fine { e: e, n: n, heading: 0.0 });
     let airframe = Airframe {
         external_stores: true,
         helicopter: true,
@@ -356,6 +356,27 @@ fn the_crew_shares_the_pod_moved_last() {
     sim.crew_command(1, CrewCmd::Leave).unwrap();
     sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
     assert_eq!(sim.crew_view(0).unwrap().shared_pod, None);
+}
+
+/// The crew's steerpoints are one route: whoever changed them last has them, the other's
+/// client is told (a stranger's change is ignored), and a new crew starts with none shared.
+#[test]
+fn the_crew_shares_the_steerpoints_changed_last() {
+    let (mut sim, _) = apache();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_steer, None);
+    let mut steer = SharedSteer { by: 9, current: 1, len: 3, ..Default::default() };
+    steer.points[..3].copy_from_slice(&[(1000, 2000), (3000, 4000), (5000, 6000)]);
+    sim.crew_command(0, CrewCmd::Steer(steer)).unwrap();
+    assert_eq!(sim.crew_view(1).unwrap().shared_steer, Some(SharedSteer { by: 0, ..steer }));
+    sim.crew_command(1, CrewCmd::Steer(SharedSteer { current: 2, ..steer })).unwrap();
+    let seen = sim.crew_view(0).unwrap().shared_steer.expect("the gunner's route");
+    assert_eq!((seen.by, seen.current), (1, 2));
+    sim.crew_command(2, CrewCmd::Steer(steer)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_steer.map(|s| s.by), Some(1));
+    sim.crew_command(1, CrewCmd::Leave).unwrap();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_steer, None);
 }
 
 /// The gunner's Hellfire goes from the station he selected (the pilot's Stingers stay
@@ -637,6 +658,36 @@ fn the_tomcats_rio_shares_the_panel() {
     let panel = SharedPanel { by: 1, bits: [5; 16] };
     sim.crew_command(1, CrewCmd::Panel(panel)).unwrap();
     assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(panel), "the RIO's panel");
+}
+
+/// The F-15E's weapon systems officer: his seat is free, he joins, his pod is the aircraft's,
+/// his trigger fires nothing (the pilot keeps his), the crew's panel (the Tornado's WSO's) and
+/// the pilot's stick reach him (his own stick follows it).
+#[test]
+fn the_strike_eagles_wso_shares_the_panel_and_the_stick() {
+    let (mut sim, at) = crewed();
+    let base = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & 0xF0F == 0x401)
+        .expect("friendly base");
+    let airframe = Airframe { external_stores: true, strike_eagle: true, ..Default::default() };
+    sim.respawn_pilot(0, base, None, airframe);
+    sim.step_pilots(&[(0, orbit(at, false))], 15);
+    assert!(sim.gunner_seat_free(0));
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    assert_eq!(sim.crew_of(1), Some((0, Seat::Gunner)));
+    let pod = pod_on(at, 40);
+    let aim = GunnerAim { pod: Some(pod), trigger: true, ..Default::default() };
+    sim.crew_command(1, CrewCmd::Aim(aim)).unwrap();
+    let flying = PlayerState { stick: [-30, 55], ..orbit(at, false) };
+    sim.step_pilots(&[(0, flying.clone())], 15);
+    assert_eq!(sim.pilot_input(0).pod, Some(pod), "the WSO's pod");
+    assert!(!sim.pilot_input(0).cmd.trigger, "his trigger fires nothing");
+    assert_eq!(sim.crew_view(1).expect("crew view").stick, [-30, 55], "the pilot's stick");
+    sim.step_pilots(&[(0, orbit(at, true))], 15);
+    assert!(sim.pilot_input(0).cmd.trigger, "the pilot keeps his trigger");
+    let panel = SharedPanel { by: 1, bits: [9; 16] };
+    sim.crew_command(1, CrewCmd::Panel(panel)).unwrap();
+    assert_eq!(sim.crew_view(0).unwrap().shared_panel, Some(panel), "the WSO's panel");
 }
 
 #[test]

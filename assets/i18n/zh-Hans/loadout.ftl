@@ -6,6 +6,9 @@ loadout-briefed = 简报配置
 loadout-own = 你自己的挂载: 用这架飞机执行同类任务时会再次使用。{ loadout-briefed } 恢复任务的挂载。
 loadout-clear = 清空
     .facts = 所有挂点都清空
+loadout-sync = 同步编队
+    .facts = 本任务中仍在简报的其他成员将获得此飞机和此挂载
+loadout-synced = 来自任务规划者 { $name } 的飞机和挂载
 loadout-done = 完成
 loadout-no-hardpoints = 没有挂点
 loadout-no-stores = 这架飞机不携带外挂
@@ -15,7 +18,6 @@ loadout-out-of-stock = 本次任务无库存
 loadout-mirror = 两侧相同
     .facts = 同时装载 { $station }
 loadout-stores = 外挂
-loadout-realistic-f117 = 真实的 F-117A 武器配置
 loadout-stations = 挂点
 loadout-click-drawing = 或点击示意图上的挂点
 loadout-needs-equipment = 任务需要其摄像机或特殊设备
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = 左侧弹舱（Sidewinder）
 hardpoint-f22-left-main-bay = 主弹舱左半部
 hardpoint-f22-right-main-bay = 主弹舱右半部
 hardpoint-f22-right-side-bay = 右侧弹舱（Sidewinder）
+hardpoint-f35c-4-left-outer-bay = 4 号挂点，左弹舱外侧
+hardpoint-f35c-5-left-inner-bay = 5 号挂点，左弹舱内侧（AMRAAM）
+hardpoint-f35c-7-right-inner-bay = 7 号挂点，右弹舱内侧（AMRAAM）
+hardpoint-f35c-8-right-outer-bay = 8 号挂点，右弹舱外侧
 hardpoint-fa18e-8-right-inner-wing = 8 号挂点，右内翼
 hardpoint-fa18e-10-right-outer-wing = 10 号挂点，右外翼
 hardpoint-fa18e-11-right-wingtip = 11 号挂点，右翼尖
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = 6 号挂点，前隧道，右侧
 hardpoint-f14-7-right-nacelle = 7 号挂点，右发动机舱
 hardpoint-f14-8b-right-glove = 8B 号挂点，右翼套挂架
 hardpoint-f14-8a-right-shoulder = 8A 号挂点，右肩部导轨
+hardpoint-f111-3a-left-rail = 3A 号挂点，左侧 Sidewinder 导轨
+hardpoint-f111-3-left-outer-wing = 3 号挂点，左外翼
+hardpoint-f111-4-left-inner-wing = 4 号挂点，左内翼
+hardpoint-f111-5-right-inner-wing = 5 号挂点，右内翼
+hardpoint-f111-6-right-outer-wing = 6 号挂点，右外翼
+hardpoint-f111-6a-right-rail = 6A 号挂点，右侧 Sidewinder 导轨
+hardpoint-f4-1-left-outboard = 1 号挂点，左外侧挂架
+hardpoint-f4-2a-left-outer-rail = 2A 号挂点，左外侧 Sidewinder 导轨
+hardpoint-f4-2-left-inboard = 2 号挂点，左内侧挂架
+hardpoint-f4-2b-left-inner-rail = 2B 号挂点，左内侧 Sidewinder 导轨
+hardpoint-f4-3-left-forward-well = 3 号挂点，左前 Sparrow 半埋挂点
+hardpoint-f4-4-left-aft-well = 4 号挂点，左后 Sparrow 半埋挂点
+hardpoint-f4-5-centreline = 5 号挂点，中线
+hardpoint-f4-6-right-aft-well = 6 号挂点，右后 Sparrow 半埋挂点
+hardpoint-f4-7-right-forward-well = 7 号挂点，右前 Sparrow 半埋挂点
+hardpoint-f4-8b-right-inner-rail = 8B 号挂点，右内侧 Sidewinder 导轨
+hardpoint-f4-8-right-inboard = 8 号挂点，右内侧挂架
+hardpoint-f4-8a-right-outer-rail = 8A 号挂点，右外侧 Sidewinder 导轨
+hardpoint-f4-9-right-outboard = 9 号挂点，右外侧挂架
+hardpoint-f15e-2a-left-outer-rail = 2A 号挂点，左外侧导弹导轨
+hardpoint-f15e-2-left-wing = 2 号挂点，左机翼挂架
+hardpoint-f15e-2b-left-inner-rail = 2B 号挂点，左内侧导弹导轨
+hardpoint-f15e-lcft-outer = 左保形油箱，外排
+hardpoint-f15e-lcft-inner = 左保形油箱，内排
+hardpoint-f15e-3c-left-forward-cft = 3C 号挂点，左保形油箱，前导弹位
+hardpoint-f15e-4c-left-aft-cft = 4C 号挂点，左保形油箱，后导弹位
+hardpoint-f15e-7c-right-aft-cft = 7C 号挂点，右保形油箱，后导弹位
+hardpoint-f15e-6c-right-forward-cft = 6C 号挂点，右保形油箱，前导弹位
+hardpoint-f15e-rcft-inner = 右保形油箱，内排
+hardpoint-f15e-rcft-outer = 右保形油箱，外排
+hardpoint-f15e-8b-right-inner-rail = 8B 号挂点，右内侧导弹导轨
+hardpoint-f15e-8-right-wing = 8 号挂点，右机翼挂架
+hardpoint-f15e-8a-right-outer-rail = 8A 号挂点，右外侧导弹导轨
 hardpoint-c5-hold = 货舱 (空投货盘)
 hardpoint-ch47-cabin = 机舱（伞兵）
 weapon-role-21 = 空对空，红外制导，射程很短
@@ -253,5 +292,32 @@ weapon-role-39 = 空对空，半主动雷达制导，中程
 employment-39 =
     射程：1-31 km，迎头时更远
     保持雷达单目标跟踪直到命中
-loadout-wingman = 僚机
-    .facts = 一架同型号、同挂载的AI僚机在你升空后加入;用无线电菜单(\)下达命令
+# AIM-174B
+weapon-role-40 = 空对空，雷达制导，远程
+employment-40 = 射程：3-112 km，迎头时更远
+# ALARM
+weapon-role-41 = 带待机模式的反辐射导弹：打击雷达和 SAM 阵地
+employment-41 =
+    射程：对锁定的雷达 9-32 km
+    否则爬升到该点上空，挂在降落伞下 30 秒，俯冲攻击下方开机的雷达
+# MICA IR
+weapon-role-42 = 空对空，红外制导，中程
+employment-42 = 射程：1-22 km，迎头时更远
+# MICA EM
+weapon-role-43 = 空对空，雷达制导，中程
+employment-43 = 射程：1-36 km，迎头时更远
+# AASM Hammer
+weapon-role-44 = 滑翔炸弹：滑翔至指定点，射程随投放高度和速度增加
+employment-44 =
+    瞄准吊舱点或地面锁定，否则瞄准主要目标
+    射程：低空约 14 公里，高空最远 55 公里；可被防空火力击落
+loadout-wingmen = 僚机
+    .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = 收集 DLIR 跟踪目标的情报
+employment-sigint =
+    选择 SIGINT POD；Enter 开启或关闭收集。
+    打开弹舱，在收集距离内保持侦察目标锁定于 DLIR。
+    遮蔽、记忆、跟踪丢失、天气和关闭的舱门会暂停收集；每个目标的进度都会保留。
+    所需距离和时间取决于难度；进度显示在中央 MFD 上。

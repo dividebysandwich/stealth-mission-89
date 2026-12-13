@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Tu propio armamento: volverá en las próximas misiones de este tipo con este avión. { loadout-briefed } devuelve el de la misión.
 loadout-clear = VACIAR
     .facts = Todos los puntos de anclaje vacíos
+loadout-sync = SINCRONIZAR VUELO
+    .facts = Los demás de esta misión que siguen en la sesión informativa reciben este avión y este armamento
+loadout-synced = Avión y armamento de { $name }, el planificador de la misión
 loadout-done = HECHO
 loadout-no-hardpoints = Sin puntos de anclaje
 loadout-no-stores = Esta aeronave no lleva cargas
@@ -15,7 +18,6 @@ loadout-out-of-stock = No quedan existencias para esta misión
 loadout-mirror = Igual en ambos lados
     .facts = Carga también { $station }
 loadout-stores = Cargas
-loadout-realistic-f117 = Armamento realista del F-117A
 loadout-stations = Estaciones
 loadout-click-drawing = O pulse una estación en el dibujo
 loadout-needs-equipment = La misión necesita su cámara o su equipo especial
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Bodega lateral izquierda (Sidewinder)
 hardpoint-f22-left-main-bay = Bodega principal, mitad izquierda
 hardpoint-f22-right-main-bay = Bodega principal, mitad derecha
 hardpoint-f22-right-side-bay = Bodega lateral derecha (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Estación 4, bodega izquierda, exterior
+hardpoint-f35c-5-left-inner-bay = Estación 5, bodega izquierda, interior (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Estación 7, bodega derecha, interior (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Estación 8, bodega derecha, exterior
 hardpoint-fa18e-8-right-inner-wing = Estación 8, ala derecha interior
 hardpoint-fa18e-10-right-outer-wing = Estación 10, ala derecha exterior
 hardpoint-fa18e-11-right-wingtip = Estación 11, punta del ala derecha
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Estación 6, túnel delantero, derecha
 hardpoint-f14-7-right-nacelle = Estación 7, góndola derecha
 hardpoint-f14-8b-right-glove = Estación 8B, pilón de la raíz del ala derecho
 hardpoint-f14-8a-right-shoulder = Estación 8A, riel de hombro derecho
+hardpoint-f111-3a-left-rail = Estación 3A, raíl Sidewinder izquierdo
+hardpoint-f111-3-left-outer-wing = Estación 3, ala izquierda exterior
+hardpoint-f111-4-left-inner-wing = Estación 4, ala izquierda interior
+hardpoint-f111-5-right-inner-wing = Estación 5, ala derecha interior
+hardpoint-f111-6-right-outer-wing = Estación 6, ala derecha exterior
+hardpoint-f111-6a-right-rail = Estación 6A, raíl Sidewinder derecho
+hardpoint-f4-1-left-outboard = Estación 1, pilón exterior izquierdo
+hardpoint-f4-2a-left-outer-rail = Estación 2A, raíl Sidewinder exterior izquierdo
+hardpoint-f4-2-left-inboard = Estación 2, pilón interior izquierdo
+hardpoint-f4-2b-left-inner-rail = Estación 2B, raíl Sidewinder interior izquierdo
+hardpoint-f4-3-left-forward-well = Estación 3, alojamiento Sparrow delantero izquierdo
+hardpoint-f4-4-left-aft-well = Estación 4, alojamiento Sparrow trasero izquierdo
+hardpoint-f4-5-centreline = Estación 5, ventral
+hardpoint-f4-6-right-aft-well = Estación 6, alojamiento Sparrow trasero derecho
+hardpoint-f4-7-right-forward-well = Estación 7, alojamiento Sparrow delantero derecho
+hardpoint-f4-8b-right-inner-rail = Estación 8B, raíl Sidewinder interior derecho
+hardpoint-f4-8-right-inboard = Estación 8, pilón interior derecho
+hardpoint-f4-8a-right-outer-rail = Estación 8A, raíl Sidewinder exterior derecho
+hardpoint-f4-9-right-outboard = Estación 9, pilón exterior derecho
+hardpoint-f15e-2a-left-outer-rail = Estación 2A, raíl de misil exterior izquierdo
+hardpoint-f15e-2-left-wing = Estación 2, pilón alar izquierdo
+hardpoint-f15e-2b-left-inner-rail = Estación 2B, raíl de misil interior izquierdo
+hardpoint-f15e-lcft-outer = Tanque conforme izquierdo, fila exterior
+hardpoint-f15e-lcft-inner = Tanque conforme izquierdo, fila interior
+hardpoint-f15e-3c-left-forward-cft = Estación 3C, tanque conforme izquierdo, misil delantero
+hardpoint-f15e-4c-left-aft-cft = Estación 4C, tanque conforme izquierdo, misil trasero
+hardpoint-f15e-7c-right-aft-cft = Estación 7C, tanque conforme derecho, misil trasero
+hardpoint-f15e-6c-right-forward-cft = Estación 6C, tanque conforme derecho, misil delantero
+hardpoint-f15e-rcft-inner = Tanque conforme derecho, fila interior
+hardpoint-f15e-rcft-outer = Tanque conforme derecho, fila exterior
+hardpoint-f15e-8b-right-inner-rail = Estación 8B, raíl de misil interior derecho
+hardpoint-f15e-8-right-wing = Estación 8, pilón alar derecho
+hardpoint-f15e-8a-right-outer-rail = Estación 8A, raíl de misil exterior derecho
 hardpoint-c5-hold = Bodega de carga (palés de lanzamiento)
 hardpoint-ch47-cabin = Cabina (paracaidistas)
 weapon-role-21 = Aire-aire, guiado infrarrojo, alcance muy corto
@@ -253,5 +292,32 @@ weapon-role-39 = Aire-aire, guiado radar semiactivo, medio alcance
 employment-39 =
     Alcance: 1-31 km, más de frente
     Mantenga el seguimiento de un solo blanco del radar hasta el impacto
-loadout-wingman = PUNTO
-    .facts = Un punto IA en el mismo avión y con el mismo armamento se te une en el aire; el menú de radio (\) le da órdenes
+# AIM-174B
+weapon-role-40 = Aire-aire, guiado por radar, largo alcance
+employment-40 = Alcance: 3-112 km, más de frente
+# ALARM
+weapon-role-41 = Misil antirradiación con modo de espera: radares y emplazamientos SAM
+employment-41 =
+    Alcance: 9-32 km contra un radar fijado
+    Si no, asciende sobre el punto, cuelga 30 s de su paracaídas y se lanza sobre un radar que se encienda debajo
+# MICA IR
+weapon-role-42 = Aire-aire, guiado infrarrojo, medio alcance
+employment-42 = Alcance: 1-22 km, más de frente
+# MICA EM
+weapon-role-43 = Aire-aire, guiado radar, medio alcance
+employment-43 = Alcance: 1-36 km, más de frente
+# AASM Hammer
+weapon-role-44 = Bomba planeadora: planea hasta el punto designado; su alcance crece con la altura y la velocidad de lanzamiento
+employment-44 =
+    Apunta al punto del pod o al blanco fijado en tierra, si no al objetivo principal
+    Alcance: unos 14 km a baja cota, hasta 55 km desde gran altura; la defensa aérea puede derribarla
+loadout-wingmen = PUNTOS
+    .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Reunir inteligencia sobre un objetivo seguido con el DLIR
+employment-sigint =
+    Selecciona SIGINT POD; Enter activa o desactiva la recogida.
+    Abre la bodega y mantén el objetivo de reconocimiento fijado en el DLIR, dentro del alcance de recogida.
+    El enmascaramiento, la memoria, la pérdida del seguimiento, el tiempo y las compuertas cerradas pausan la recogida; el progreso se guarda por objetivo.
+    El alcance y el tiempo necesarios dependen de la dificultad; el progreso se ve en el MFD central.

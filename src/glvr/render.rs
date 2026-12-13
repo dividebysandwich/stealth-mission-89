@@ -24,6 +24,29 @@ const GLASS_SHADER: &str = include_str!("../../assets/shaders/gl/glass.glsl");
 const EFFECTS_SHADER: &str = include_str!("../../assets/shaders/gl/effects.glsl");
 const EGUI_SHADER: &str = include_str!("../../assets/shaders/gl/egui.glsl");
 const CLOUDS_SHADER: &str = include_str!("../../assets/shaders/gl/clouds.glsl");
+/// The night vision goggles' tube (goggles.rs `VR_TUBE_*`), in every program: where the goggles
+/// see (palette.wgsl `nvg_seen`'s circle, a cone round each eye's axis in the headset).
+const TUBE_GLSL: &str = r"
+// The eye's tangents (left, right, down, up), per view.
+uniform vec4 u_tube_fov[2];
+// The tube's axis in the eye's space (y, z), the cosine of its half angle, 1 while it is on
+// (0: the whole view through the goggles, as in the offscreen pictures).
+uniform vec4 u_tube;
+// The view's size (pixels), world units per metre.
+uniform vec4 u_tube_px;
+
+// The square of the angle of pixel `frag` off the tube's axis over its half angle (about).
+float tube_r2(vec2 frag) {
+    vec4 f = u_tube_fov[VIEW];
+    vec2 t = mix(f.xz, f.yw, frag / u_tube_px.xy);
+    float c = dot(normalize(vec3(t, -1.0)), vec3(0.0, u_tube.xy));
+    return (1.0 - c) / (1.0 - u_tube.z);
+}
+
+bool in_tube(vec2 frag) {
+    return u_tube.w == 0.0 || tube_r2(frag) < 1.0;
+}
+";
 /// Near plane in the eye's space, as bevy_mod_xr's XR cameras (the rig's scale makes it more in
 /// the world).
 const NEAR: f32 = 0.1;
@@ -39,7 +62,7 @@ const STAR_UNIT: u32 = 2;
 /// (`u_ocean_disp`, `u_ocean_deriv`, `u_ocean_mask`) throughout.
 const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
 
-type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
+pub(super) type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
 type MultisampleMultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
 type ClipControlFn = unsafe extern "system" fn(u32, u32);
 
@@ -54,8 +77,8 @@ struct GpuMesh {
 }
 
 /// A shader program and its uniforms (those it lacks are None).
-struct Program {
-    program: glow::Program,
+pub(super) struct Program {
+    pub(super) program: glow::Program,
     view_proj: Option<glow::UniformLocation>,
     eye: Option<glow::UniformLocation>,
     forward: Option<glow::UniformLocation>,
@@ -68,10 +91,12 @@ struct Program {
     cutoff: Option<glow::UniformLocation>,
     night: Option<glow::UniformLocation>,
     flood: Option<glow::UniformLocation>,
+    gain: Option<glow::UniformLocation>,
     local: Option<glow::UniformLocation>,
     tint: Option<glow::UniformLocation>,
     proj: Option<glow::UniformLocation>,
     style: Option<glow::UniformLocation>,
+    video_proj: Option<glow::UniformLocation>,
     viewport: Option<glow::UniformLocation>,
     proj_y: Option<glow::UniformLocation>,
     dot_colour: Option<glow::UniformLocation>,
@@ -81,6 +106,9 @@ struct Program {
     screen: Option<glow::UniformLocation>,
     first: Option<glow::UniformLocation>,
     straight: Option<glow::UniformLocation>,
+    tube_fov: Option<glow::UniformLocation>,
+    tube: Option<glow::UniformLocation>,
+    tube_px: Option<glow::UniformLocation>,
 }
 
 /// The world's programs: palette objects, the background sphere, dot lights and the effects
@@ -103,7 +131,7 @@ struct Programs {
 impl Programs {
     fn new(gl: &glow::Context, single: bool) -> Result<Self, String> {
         let one = if single { "#define SINGLE\n" } else { "" };
-        let effects = ["PARTICLE", "TRAIL", "ROTOR", "BOLT", "FLAME", "BEAM"]
+        let effects = ["PARTICLE", "TRAIL", "ROTOR", "BOLT", "FLAME", "BEAM", "CONE"]
             .iter()
             .map(|d| compile(gl, EFFECTS_SHADER, &format!("{one}#define {d}")))
             .collect::<Result<Vec<_>, _>>()?;
@@ -193,6 +221,8 @@ pub enum AssetMsg {
 #[derive(Clone, Copy)]
 pub struct EyeView {
     pub view_proj: Mat4,
+    /// The projection's tangents: left, right, down, up.
+    pub tan: Vec4,
     /// The eye's right and up directions.
     pub right: Vec3,
     pub up: Vec3,
@@ -215,8 +245,13 @@ pub fn eye_views(rig: Mat4, views: &[xr::View], widen: f32) -> Vec<EyeView> {
             let (p, q) = pose(v);
             let world_from_eye = rig * Transform::from_translation(p).with_rotation(q).to_matrix();
             let proj = projection(v.fov, widen);
+            let f = v.fov;
+            let tan = Vec4::new(f.angle_left, f.angle_right, f.angle_down, f.angle_up)
+                .to_array()
+                .map(|a| a.tan() * widen);
             EyeView {
                 view_proj: proj * world_from_eye.inverse(),
+                tan: Vec4::from_array(tan),
                 right: world_from_eye.x_axis.truncate().normalize(),
                 up: world_from_eye.y_axis.truncate().normalize(),
                 proj_y: proj.y_axis.y,
@@ -235,6 +270,7 @@ pub fn camera_view(world_from_view: Mat4, fov: f32, aspect: f32, near: f32) -> E
     let proj = projection_tan(-t * aspect, t * aspect, -t, t, near);
     EyeView {
         view_proj: proj * world_from_view.inverse(),
+        tan: Vec4::new(-t * aspect, t * aspect, -t, t),
         proj_y: proj.y_axis.y,
         right: world_from_view.x_axis.truncate().normalize(),
         up: world_from_view.y_axis.truncate().normalize(),
@@ -359,14 +395,17 @@ pub struct Renderer {
     /// program.
     cloud_target: Option<(glow::Texture, glow::Texture, glow::Framebuffer, (u32, u32))>,
     cloud_composite: Program,
+    /// The goggles' tube's optics over the eyes' images (goggles.rs).
+    goggles: super::goggles::GogglesPass,
     /// World units per view unit of the eyes the clouds were marched for.
     cloud_scale: f32,
+    /// The goggles' tube for the clouds' composite (`Clouds::goggles`).
+    cloud_goggles: Vec4,
     /// The offscreen views' targets by image: a depth buffer and a framebuffer (the colour
     /// texture is in `textures`).
     targets: HashMap<AssetId<Image>, (glow::Renderbuffer, glow::Framebuffer, (u32, u32))>,
     globals: glow::Buffer,
-    /// The ocean's textures (on `OCEAN_UNITS`) and what was last uploaded into them.
-    ocean: [glow::Texture; 3],
+    /// What was last uploaded into the ocean's textures (bound on `OCEAN_UNITS` for good).
     ocean_uploaded: (usize, usize),
     /// The palette meshes' instances of this frame: model matrix and mesh tag each.
     instances: glow::Buffer,
@@ -386,7 +425,7 @@ pub struct Renderer {
     frame: usize,
 }
 
-fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, String> {
+pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, String> {
     // SAFETY: the context is current; the shaders are this module's.
     unsafe {
         let program = gl.create_program()?;
@@ -399,7 +438,9 @@ fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, S
             } else {
                 "#extension GL_OVR_multiview2 : require\n#define VIEW gl_ViewID_OVR\n"
             };
-            let source = format!("#version 450 core\n{views}#define {stage}\n{defines}\n{shader}");
+            let source = format!(
+                "#version 450 core\n{views}#define {stage}\n{defines}\n{TUBE_GLSL}\n{shader}"
+            );
             gl.shader_source(s, &source);
             gl.compile_shader(s);
             if !gl.get_shader_compile_status(s) {
@@ -426,6 +467,7 @@ fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, S
         gl.use_program(Some(program));
         gl.uniform_1_i32(at("u_base_tex").as_ref(), 0);
         gl.uniform_1_i32(at("u_emissive_tex").as_ref(), 1);
+        gl.uniform_1_i32(at("u_video_tex").as_ref(), 1);
         gl.uniform_1_i32(at("u_stars").as_ref(), STAR_UNIT as i32);
         for (name, unit) in
             ["u_ocean_disp", "u_ocean_deriv", "u_ocean_mask"].iter().zip(OCEAN_UNITS)
@@ -446,10 +488,12 @@ fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, S
             cutoff: at("u_cutoff"),
             night: at("u_night"),
             flood: at("u_flood"),
+            gain: at("u_gain"),
             local: at("u_local"),
             tint: at("u_tint"),
             proj: at("u_proj"),
             style: at("u_style"),
+            video_proj: at("u_video_proj"),
             viewport: at("u_viewport"),
             proj_y: at("u_proj_y"),
             dot_colour: at("u_dot_colour"),
@@ -459,6 +503,9 @@ fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, S
             screen: at("u_screen"),
             first: at("u_first"),
             straight: at("u_straight"),
+            tube_fov: at("u_tube_fov"),
+            tube: at("u_tube"),
+            tube_px: at("u_tube_px"),
         })
     }
 }
@@ -546,6 +593,7 @@ impl Renderer {
         let glass = compile(&gl, GLASS_SHADER, "")?;
         let egui = Self::egui_setup(&gl)?;
         let cloud_composite = compile(&gl, CLOUDS_SHADER, "#define COMPOSITE")?;
+        let goggles = super::goggles::GogglesPass::new(&gl)?;
         // SAFETY: the context is current.
         let (cloud_buffers, cloud_vao) = unsafe {
             (
@@ -557,7 +605,7 @@ impl Renderer {
         // SAFETY: the context is current.
         let (globals, instances) = unsafe { (gl.create_buffer()?, gl.create_buffer()?) };
         Self::star_grid(&gl)?;
-        let ocean = Self::ocean_textures(&gl)?;
+        Self::ocean_textures(&gl)?;
         let samples = if multisample.is_some() { samples } else { 0 };
         // SAFETY: the context is current.
         let timers = unsafe {
@@ -577,10 +625,11 @@ impl Renderer {
             cloud_vao,
             cloud_target: None,
             cloud_composite,
+            goggles,
             cloud_scale: 1.0,
+            cloud_goggles: Vec4::ZERO,
             targets: HashMap::new(),
             globals,
-            ocean,
             ocean_uploaded: (0, 0),
             instances,
             meshes: HashMap::new(),
@@ -717,13 +766,12 @@ impl Renderer {
         }
     }
 
-    /// The ocean's textures (`ocean`): the cascades' arrays with their mip levels, and the
+    /// The ocean's textures: the cascades' arrays with their mip levels, and the
     /// open water mask, on `OCEAN_UNITS` for good (filled by `upload_ocean`).
-    fn ocean_textures(gl: &glow::Context) -> Result<[glow::Texture; 3], String> {
+    fn ocean_textures(gl: &glow::Context) -> Result<(), String> {
         use crate::ocean::{mask, spectrum::CASCADE_LENGTHS, worker};
         // SAFETY: the context is current.
         unsafe {
-            let mut out = Vec::new();
             for (i, unit) in OCEAN_UNITS.into_iter().enumerate() {
                 let t = gl.create_texture()?;
                 gl.active_texture(glow::TEXTURE0 + unit);
@@ -752,10 +800,9 @@ impl Renderer {
                 ] {
                     gl.tex_parameter_i32(target, param, value as i32);
                 }
-                out.push(t);
             }
             gl.active_texture(glow::TEXTURE0);
-            Ok([out[0], out[1], out[2]])
+            Ok(())
         }
     }
 
@@ -1064,7 +1111,8 @@ impl Renderer {
             self.gl.viewport(0, 0, size.0 as i32, size.1 as i32);
         }
         self.clear(Vec4::new(0.0, 0.0, 0.0, 1.0));
-        self.set_views(self.eyes.all().chain(programs), &eyes, size);
+        let tube = if list.tube { super::goggles::tube_uniform() } else { Vec4::ZERO };
+        self.set_views(self.eyes.all().chain(programs), &eyes, size, tube);
         let distinct: std::collections::HashSet<_> =
             list.items.iter().chain(&list.dots).map(|i| (i.mesh, i.word, i.flags)).collect();
         stats.meshes = distinct.len() as u32;
@@ -1154,6 +1202,17 @@ impl Renderer {
             gl.bind_vertex_array(None);
             gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+        }
+        // The goggles' optics over their tube (it also sets back the alpha the cockpit left
+        // there, lit.glsl).
+        if list.tube
+            && let Err(e) = self.goggles.run(&self.gl, self.multiview, texture, size, &eyes, srgb)
+        {
+            warn!("glvr: the goggles' optics: {e}");
+        }
+        let gl = &self.gl;
+        // SAFETY: the context is current.
+        unsafe {
             if let Some(timer) = timer {
                 gl.query_counter(timer.1, glow::TIMESTAMP);
             }
@@ -1190,8 +1249,11 @@ impl Renderer {
         programs: impl Iterator<Item = &'a Program>,
         eyes: &[EyeView],
         size: (u32, u32),
+        tube: Vec4,
     ) {
         let flat: Vec<f32> = eyes.iter().flat_map(|e| e.view_proj.to_cols_array()).collect();
+        let tan: Vec<f32> = eyes.iter().flat_map(|e| e.tan.to_array()).collect();
+        let scale = eyes.first().map_or(1.0, |e| e.scale);
         let pos: Vec<f32> = eyes.iter().flat_map(|e| e.eye.to_array()).collect();
         let fwd: Vec<f32> = eyes.iter().flat_map(|e| e.forward.to_array()).collect();
         let proj_y: Vec<f32> = eyes.iter().map(|e| e.proj_y).collect();
@@ -1209,6 +1271,9 @@ impl Renderer {
                 gl.uniform_3_f32_slice(p.forward.as_ref(), &fwd);
                 gl.uniform_3_f32_slice(p.right.as_ref(), &right);
                 gl.uniform_3_f32_slice(p.up.as_ref(), &up);
+                gl.uniform_4_f32_slice(p.tube_fov.as_ref(), &tan);
+                gl.uniform_4_f32_slice(p.tube.as_ref(), &tube.to_array());
+                gl.uniform_4_f32(p.tube_px.as_ref(), size.0 as f32, size.1 as f32, scale, 0.0);
             }
         }
     }
@@ -1449,7 +1514,7 @@ impl Renderer {
         };
         // SAFETY: the context is current.
         unsafe { self.gl.front_face(glow::CW) };
-        self.set_views(self.single.all(), std::slice::from_ref(&view), off.size);
+        self.set_views(self.single.all(), std::slice::from_ref(&view), off.size, Vec4::ZERO);
         self.draw_world(&self.single, &off.list, off.view.eye, false, stats);
         // SAFETY: the context is current.
         unsafe {
@@ -1667,6 +1732,7 @@ impl Renderer {
     ) -> Result<bool, String> {
         let small = (size.0.div_ceil(c.scale), size.1.div_ceil(c.scale));
         self.cloud_scale = eyes.first().map_or(1.0, |e| e.scale);
+        self.cloud_goggles = c.goggles;
         if self.cloud_target.is_none_or(|t| t.3 != small) {
             let gl = &self.gl;
             // SAFETY: the context is current; the objects are this renderer's.
@@ -1770,6 +1836,8 @@ impl Renderer {
             // The distances are in world units, the depth in the (scaled) eyes' units.
             let near = NEAR * self.cloud_scale;
             gl.uniform_1_f32(gl.get_uniform_location(p.program, "u_near").as_ref(), near);
+            let goggles = gl.get_uniform_location(p.program, "u_goggles");
+            gl.uniform_4_f32_slice(goggles.as_ref(), &self.cloud_goggles.to_array());
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(colour));
             gl.active_texture(glow::TEXTURE1);
@@ -1850,7 +1918,7 @@ impl Renderer {
                     }
                 }
             };
-            self.set_views(std::iter::once(p), eyes, size);
+            self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
             // SAFETY: the context is current; the program is this renderer's.
             unsafe {
                 gl.use_program(Some(p.program));
@@ -2005,6 +2073,10 @@ impl Renderer {
 
     fn draw_glass(&self, item: &GlassItem) {
         let Some(&(texture, _, _)) = self.textures.get(&item.texture) else { return };
+        // The picture under the blank texels, if it is drawn yet (else the tint: `style.w` 0).
+        let video = item.video.and_then(|(id, proj)| Some((self.textures.get(&id)?.0, proj)));
+        let mut style = item.style;
+        style.w = if video.is_some() { 1.0 } else { 0.0 };
         let p = &self.glass;
         let gl = &self.gl;
         // SAFETY: the context is current; the texture is this renderer's.
@@ -2017,9 +2089,14 @@ impl Renderer {
             );
             gl.uniform_4_f32_slice(p.tint.as_ref(), &item.tint.to_array());
             gl.uniform_4_f32_slice(p.proj.as_ref(), &item.proj.to_array());
-            gl.uniform_4_f32_slice(p.style.as_ref(), &item.style.to_array());
+            gl.uniform_4_f32_slice(p.style.as_ref(), &style.to_array());
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+            if let Some((video, proj)) = video {
+                gl.uniform_4_f32_slice(p.video_proj.as_ref(), &proj.to_array());
+                gl.active_texture(glow::TEXTURE1);
+                gl.bind_texture(glow::TEXTURE_2D, Some(video));
+            }
         }
         if let Some(m) = self.bind_mesh(item.mesh) {
             self.submit(m);
@@ -2035,7 +2112,11 @@ impl Renderer {
         if item.base_texture.is_some() && base_tex.is_none() {
             return;
         }
-        let flags = item.flags | base_tex.map_or(0, |_| 1) | emissive_tex.map_or(0, |_| 2);
+        // 1024: blended (its alpha is its own; lit.glsl `near_alpha`).
+        let flags = item.flags
+            | base_tex.map_or(0, |_| 1)
+            | emissive_tex.map_or(0, |_| 2)
+            | if item.blend { 1024 } else { 0 };
         let normal = Mat3::from_mat4(item.model).inverse().transpose();
         // SAFETY: the context is current; the textures are this renderer's.
         unsafe {
@@ -2047,6 +2128,7 @@ impl Renderer {
             gl.uniform_1_f32(p.cutoff.as_ref(), item.cutoff);
             gl.uniform_4_f32_slice(p.night.as_ref(), &item.night.to_array());
             gl.uniform_4_f32_slice(p.flood.as_ref(), &item.flood.to_array());
+            gl.uniform_1_f32(p.gain.as_ref(), item.gain);
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D, base_tex);
             gl.active_texture(glow::TEXTURE1);

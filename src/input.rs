@@ -81,6 +81,14 @@ pub enum Action {
     WingSweepAuto,
     SelectWeapon,
     FireWeapon,
+    /// Selective jettison on or off (the SMS page's S-J): the next weapon key then steps
+    /// through the stations, the trigger jettisons the one chosen.
+    JettisonSelect,
+    /// Emergency jettison: every store under the wings and the fuselage (not the air-to-air
+    /// missiles, not what is in a bay) at once.
+    EmergencyJettison,
+    /// IFF: asks the aircraft ahead who they are (`crate::iff`; the F-14's AWG-9 IFF).
+    Iff,
     Flare,
     Chaff,
     IrJammer,
@@ -446,6 +454,9 @@ pub struct FlightControls {
     /// just pressed this frame.
     pub click: bool,
     pub click_pressed: bool,
+    /// The bezel buttons of the player's own MFD panels pressed this frame: (panel 0..4, button
+    /// 1..=20) (`hotas::ButtonTarget::Osb`, `cockpit3d::physical`).
+    pub osb: Vec<(u8, u8)>,
 }
 
 /// Modifier held with a key (Alt wins over Shift).
@@ -516,6 +527,9 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::Digit3, IrJammer),
         (None, K::Digit4, Ecm),
         (None, K::Digit5, Decoy),
+        (Alt, K::KeyJ, JettisonSelect),
+        (Shift, K::KeyJ, EmergencyJettison),
+        (None, K::KeyI, Iff),
         (Alt, K::KeyW, RwrPriority),
         (Alt, K::KeyE, RwrSeparate),
         (None, K::Digit6, Gear),
@@ -668,10 +682,18 @@ fn read_keyboard(
     mut nozzle_since: Local<Option<f64>>,
 ) {
     let mods = held_mods(&keys);
+    controls.osb.clear();
     // The free view's movement keys move it, not the aircraft (with Alt they still do).
     let free = view.is_some_and(|v| v.view == crate::camera::View::Free) && mods != Mods::Alt;
     let camera_key = |k: KeyCode| free && crate::camera::FREE_KEYS.contains(&k);
     for m in &config.keys {
+        // A key bound to a bezel button of an MFD panel.
+        if let crate::hotas::ButtonTarget::Osb(panel, n) = m.target {
+            if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
+                controls.osb.push((panel, n));
+            }
+            continue;
+        }
         let crate::hotas::ButtonTarget::Action(action) = m.target else { continue };
         // The stick and slew keys are held, read below. The menu and recording keys work in
         // the menu.

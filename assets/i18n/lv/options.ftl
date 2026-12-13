@@ -11,10 +11,6 @@ options-footer = Saglabāts nākamajiem lidojumiem; reālisma slēdži tiek izv�
 
 options-section-language = Valoda
 options-section-classic-modern = Klasisks / Moderns
-options-cockpit = Kabīne
-    .facts =
-        Moderns: augstas izšķirtspējas displeji ar apmales pogām
-        Klasisks: DOS laikmeta instrumentu paneļa izkārtojums un 77x60 displeji (F-117A)
 options-hud = HUD
     .facts =
         Moderns: augstas izšķirtspējas zaļš F-16 stila HUD ar NAV, AA un AG režīmiem
@@ -130,6 +126,9 @@ options-scenery-distance = Ainavas attālums
     .facts = Tālas apdzīvotas vietas: 7–30 km; lauki: 24–30 km. Koku attālumi nemainās. Automātiskā VR detalizācija var samazināt ainavas attālumus.
 options-city-light-distance = Pilsētas gaismu attālums
     .facts = Ielu lampas, logi un ēku brīdinājuma gaismas neatkarīgi no ainavas attāluma. Laikapstākļi var ierobežot redzamību.
+options-render-scale = Renderēšanas mērogs
+    .facts = Zīmē 3D skatu zemākā izšķirtspējā un izstiepj to līdz logam: ātrāk vājās grafiskajās kartēs un augstas izšķirtspējas ekrānos, nedaudz izplūdušāk. Izvēlnes paliek asas. Ne VR.
+options-render-scale-forced = Pilna izšķirtspēja, kamēr Pixelize (Retro) ir ieslēgts
 options-cloud-quality = Mākoņi
 cloud-quality-auto = Auto
     .facts = Zema VR, augsta ekrānā
@@ -181,6 +180,9 @@ options-keys-joystick = TAUSTIŅI UN JOYSTICK
     .facts =
         Piesaistīt taustiņus, joystick un HOTAS asis un pogas
         Saglabāts nākamajiem lidojumiem
+options-mfd-panels = MFD PANEĻI
+    .facts =
+        Jūsu pašu MFD: monitori ar kabīnes displejiem un to pogas
 options-section-head-tracking = Galvas un acu izsekošana
 options-head-tracking = Galvas un acu izsekošana
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Kabīnes nakts apgaismojums
     .facts =
         Blāva sarkana gaisma kabīnē pēc krēslas (zili zaļa zem brillēm)
         Master caution pulsē dzintara krāsā virs paneļa, kamēr ir aktīvs brīdinājums
+effect-cockpit-sky = Debess gaisma kabīnē
+    .facts =
+        Debess apgaismo kabīni no augšas, bet zeme no apakšas, nevis vienmērīgi
+        Pagriezieni un sasvērumi maina, kuras virsmas uztver gaismu
+effect-cockpit-occlusion = Apkārtējās gaismas aizsegums kabīnē
+    .facts =
+        Aizēno kabīni, kur tās pašas daļas aizsedz debesis: kāju telpa, zem pretapžilbināšanas vairoga
+        Aprēķina, ielādējot kabīni
+effect-screen-glare = Saules gaisma uz ekrāniem
+    .facts =
+        Saule un debesis atspīd ekrānu stiklā un izbalina attēlu
+        Ēnā, zem pretapžilbināšanas vairoga, tie paliek skaidri
+effect-dial-glass = Instrumentu stikls
+    .facts =
+        Saule atmirdz un debesis atspīd instrumentu segstiklā
+        Ne pretapžilbināšanas vairoga ēnā
 effect-nvg = Nakts redzamības brilles
     .facts =
         Spilgtas gaismas pārvēršas oreolos, attēls tumsā kļūst graudaināks
@@ -229,6 +247,10 @@ effect-city-lights = Pilsētas gaismas
     .facts =
         Mūsdienīgi ēnotāji: naktī pilsētas mirdz maigās gaismās, visblīvāk centros
         Augstās ēkās redzami izgaismoti logi
+effect-world-light = Pasaules apgaismojums
+    .facts =
+        Mūsdienīgi ēnotāji: saule apgaismo pasauli savā krāsā, debesis un zeme aizpilda ēnas
+        Lidmašīnu krāsa mirdz un atspoguļo debesis, dūmaka kvēlo saules virzienā
 effect-glass = Atspīdumi stiklā
     .facts =
         Modernie ēnotāji: stikls atspoguļo debesis
@@ -246,6 +268,7 @@ effect-ocean-waves = Simulēts okeāns
 effect-vapour = Tvaiks un rotora plūsma
     .facts =
         Asos manevros no spārnu galiem stiepjas tvaika sliedes
+        Tuvu skaņas ātrumam lidmašīnu apņem tvaika konuss
         Zemu karājošs helikopters saceļ putekļus, virs ūdens - šļakatas
         Braucoši transportlīdzekļi saceļ putekļus aiz sevis
 effect-night-sky = Nakts debesis
@@ -330,6 +353,17 @@ options-tracking-mouse = Skatīšanās ar peli sekošanas laikā
     .facts =
         Ieslēgts: peles labā poga joprojām griež un tuvina kabīnes skatu
         Izslēgts: kamēr izsekotājs raida, peles labā poga kabīnē neko nedara
+options-tracking-level = Horizontāls skats sekošanas laikā
+    .facts =
+        Ieslēgts: kamēr izsekotājs raida, kabīnes skats uz priekšu ir līdzens ar horizontu
+        Izslēgts: skats uz priekšu paliek noliekts uz leju pret instrumentu paneli
+options-tracking-zoom = Tālummaiņa noliecoties
+    .facts =
+        Iesl.: noliecieties pret ekrānu, lai pietuvinātu, atpakaļ – plašākam skatam (noliekšanās vairs nekustina aci)
+        Izsl.: noliekšanās kustina aci kabīnē
+options-tracking-fov-default = Redzeslauks, centrā
+options-tracking-fov-min = Redzeslauks, noliecoties uz priekšu
+options-tracking-fov-max = Redzeslauks, atliecoties
 options-atc = Gaisa satiksmes vadība
     .facts =
         Torņa, tuvošanās un GCA radio izsaukumi draudzīgajos lidlaukos
@@ -353,3 +387,5 @@ effect-sharp-gauges = Bez MFD, instrumentiem un Kneeboard
     .facts =
         Pikselizācija: MFD, mākslīgais horizonts, instrumenti, lampiņas, rādījumi, uzraksti un Kneeboard tiek zīmēti skaidri
 options-needs-pixelize = Nepieciešama pikselizācija
+options-needs-cockpit-lighting = Nepieciešamas ēnas vai punktveida gaismas
+options-needs-shadows = Nepieciešamas ēnas

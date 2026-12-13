@@ -145,7 +145,7 @@ pub(super) struct Picker<'w, 's> {
     solids: Query<'w, 's, SolidMesh, With<Solid>>,
     parents: Query<'w, 's, &'static ChildOf>,
     tips: Query<'w, 's, (), With<super::tooltips::Tip>>,
-    windows: Query<'w, 's, &'static Window>,
+    windows: Query<'w, 's, &'static Window, With<bevy::window::PrimaryWindow>>,
     cams: Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<EyeCamera>>,
     /// VR: the headset's eye cameras (or glvr's head), children of the tracking root (the
     /// `EyeCamera`).

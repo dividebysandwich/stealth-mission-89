@@ -1,7 +1,7 @@
-"""Builds the OH-58D Kiowa Warrior (`aircraft_048`) in aircraft.blend with three detail levels, and saves it:
+"""Builds the OH-58D Kiowa Warrior (`aircraft_048`) in aircraft_blue.blend with three detail levels, and saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/kiowa.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/kiowa.py
+    tools/models/export.sh aircraft_blue
 
 The Jet Ranger's rounded cabin for two side by side under a deep, wrap-round windshield with
 the chin windows below it and a window in each of the four doors, the transmission and engine

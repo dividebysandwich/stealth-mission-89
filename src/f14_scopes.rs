@@ -1692,7 +1692,7 @@ mod preview {
             target: ContactRef::Unit(i),
             pos: DVec3::new(e, n, 8000.0),
             heading: pi + 0.2,
-            friendly: i == 4,
+            friendly: Some(i == 4),
             detect: 150_000.0,
             jam: false,
         })

@@ -105,6 +105,18 @@ kind-drone-defense = 드론 방어
         우크라이나, 핀란드만, 수바우키 회랑 전용
         도시나 원자력 발전소를 타격하기 전에 게란 공격 드론 무리를 저지
         이후 발사 기지를 폭격
+quick-patriot = 패트리어트 포대
+    .facts =
+        패트리어트 포대의 콘솔을 맡는다
+        적 공격기가 포대가 지키는 비행장으로 온다
+quick-gepard = 게파르트
+    .facts =
+        게파르트 대공포를 맡는다
+        헬기, 항공기, 공격 드론이 지키는 비행장으로 온다
+quick-drones = 드론 지휘소
+    .facts =
+        전선에서 정찰·공격·요격 드론을 조종한다
+        근처의 적 대공포와 SAM을 찾아 파괴한다
 
 ## 적 수준
 
@@ -162,13 +174,26 @@ enemy-aircraft-high = 많음
     .facts =
         초계마다 한 편대 더
         긴급 출격 두 배로 잦음
+section-length = 임무 길이
+length-short = 짧음
+    .facts =
+        기지 가까운 목표
+        짧은 구간, 평소 경로의 절반 정도
+length-medium = 보통
+    .facts =
+        평소 거리
+        표준 설정
+length-long = 김
+    .facts =
+        멀리 떨어진 기지와 목표
+        긴 구간, 평소 경로의 1.5배 정도
 section-support = 지원
 support-none = 없음
     .facts =
         단독 비행
 support-wingman = 윙맨
     .facts =
-        같은 기종의 AI 윙맨
+        같은 기종의 AI 윙맨 1~3기
         무전 지시를 따름
 support-sead = SEAD 편대
     .facts =
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         스텔스 공격기
         아음속, 7 g
-        모던 및 클래식 조종석
+        실제와 같이: 무장 베이 2개, 기관포 없음
+aircraft-f117retro =
+    .facts =
+        클래식 게임의 F-117A
+        클래식 조종석, 무장 베이 4개, 기관포
+        공대공 미사일, 더 큰 레이더 반사
 aircraft-f16 =
     .facts =
         다목적 전투기
@@ -283,6 +313,31 @@ aircraft-f14 =
         항공모함 함대 방공 전투기, 탠덤 복좌
         마하 1.9, 가변익, 피닉스 미사일
         아날로그 조종석, RIO의 레이더 스코프
+aircraft-f111 =
+    .facts =
+        장거리 저고도 침투 공격기, 병렬 복좌
+        마하 2, 가변익, 지형 추적 레이더
+        페이브 택 포드, MFD 2개를 갖춘 아날로그 조종석
+aircraft-f4e =
+    .facts =
+        베트남 전쟁 시대의 전폭기, 조종사와 무장 시스템 장교
+        마하 2.2, 기수 아래 M61 기관포
+        동체 아래 네 개의 홈에 스패로, 사이드와인더
+aircraft-f15e =
+    .facts =
+        이중 임무 전폭기, 조종사와 무장 시스템 장교
+        마하 2.3, M61 기관포, 지형 추적 레이더
+        컨포멀 탱크에 줄지어 단 폭탄, LANTIRN 포드
+aircraft-f35c =
+    .facts =
+        함재 스텔스 다목적 전투기
+        마하 1.6, 7.5 g, 파노라마 터치스크린 콕핏
+        내부 무장창, 중량물 탑재용 날개 파일런
+aircraft-rafale =
+    .facts =
+        카나드 델타익 다목적 전투기
+        마하 1.8, 9 g, 30 mm 기관포, 지형 추종
+        터치스크린 조종석, MICA 미사일, Hammer 폭탄
 aircraft-a6 =
     .facts =
         항공모함 전천후 공격기, 병렬 복좌
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## 구역과 그룹
 
 section-theater = 전역
+section-era = 시대
+era-native = 전역 기본
+    .facts =
+        각 전역을 만들어진 그대로, 그 해에
+        모든 항공기와 무장
+era-vietnam = 베트남 전쟁기 (1960-1975)
+    .facts =
+        MiG-17, MiG-21, SA-2
+        F-4, A-6, F-111: AMRAAM, HARM, 스텔스 없음
+era-cold-war = 냉전기 (1976-1999)
+    .facts =
+        MiG-29, 플랭커, SA-10
+        스텔스, 토네이도, F-16
+era-modern = 현대 (2000-2030)
+    .facts =
+        Su-35, S-400, 판치르
+        F-22, 슈퍼 호넷, NASAMS
+era-any-aircraft = 모든 항공기
+    .facts =
+        어느 시대의 항공기와 무장이든 비행
+        적과 방공망은 그 시대 그대로
 section-opponents = 적 수준
 section-situation = 상황
 section-mission = 임무
@@ -354,12 +430,6 @@ menu-start-slider =
         이륙 시각
         밤은 18:00부터 06:00까지
         새 임무를 눌러도 유지됨
-menu-realistic-weapons = 현실적인 무장
-    .facts =
-        실제 항공기의 제한 적용
-        무장 베이 4개 대신 2개
-        AIM-9, AIM-120 미사일 없음
-        항공모함 이착륙 없음
 menu-crash-protection = 추락 방지
     .facts =
         지면 근처에서 자동으로 기수를 듦 (기어 올림 상태)
@@ -417,6 +487,18 @@ menu-multiplayer = 멀티플레이어
     .facts = 다이내믹 캠페인에서 협동
     .join = 공개 목록의 서버에 참가
     .host = 서버에 참가하거나 캠페인을 호스팅하여 비행
+menu-reference = 레퍼런스
+    .facts =
+        양측의 모든 항공기, 차량, 함선, 방공 무기
+        3D 모델을 돌리고 확대합니다
+ref-helicopters = 헬리콥터
+ref-vehicles = 지상 차량
+ref-ships = 함선
+ref-missiles = 미사일
+ref-hint = 드래그로 회전, 스크롤로 확대
+ref-fishing-boat = 무장 어선
+ref-trawler = 트롤선
+ref-submarine = 잠수함
 menu-options = 옵션
     .facts =
         게임: 조종석, HUD, 항전 스타일, 자동 트림

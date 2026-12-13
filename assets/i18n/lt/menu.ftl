@@ -105,6 +105,18 @@ kind-drone-defense = Dronų gynyba
         Tik Ukraina, Suomijos įlanka ir Suvalkų koridorius
         Sustabdykite Geran atakos dronų bangą, kol ji nepasiekė miesto ar atominės elektrinės
         Paskui subombarduokite jų paleidimo vietą
+quick-patriot = Patriot baterija
+    .facts =
+        Užimk Patriot baterijos pultą
+        Priešo atakos lėktuvai puola aerodromą, kurį ji saugo
+quick-gepard = Gepard
+    .facts =
+        Užimk Gepard priešlėktuvinį pabūklą
+        Sraigtasparniai, lėktuvai ir atakos dronai puola aerodromą, kurį jis saugo
+quick-drones = Dronų vadavietė
+    .facts =
+        Valdyk žvalgybos, atakos ir perėmimo dronus iš fronto
+        Surask ir sunaikink netoliese priešo pabūklus ir ZRK
 
 ## Priešininkai
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Daug
     .facts =
         Antras patrulis šalia kiekvieno
         Kilimai pagal aliarmą dvigubai dažniau
+section-length = Misijos trukmė
+length-short = Trumpa
+    .facts =
+        Taikiniai arti bazių
+        Trumpi etapai, maždaug pusė įprasto maršruto
+length-medium = Vidutinė
+    .facts =
+        Įprasti atstumai
+        Standartinis nustatymas
+length-long = Ilga
+    .facts =
+        Tolimos bazės ir taikiniai
+        Ilgi etapai, maždaug pusantro karto ilgesnis maršrutas
 section-support = Parama
 support-none = Nėra
     .facts =
         Skrendate vieni
-support-wingman = Sparnininkas
+support-wingman = Sparnininkai
     .facts =
-        DI sparnininkas jūsų lėktuvo tipu
+        1–3 DI sparnininkai jūsų lėktuvo tipu
         Vykdo jūsų radijo komandas
 support-sead = SEAD grupė
     .facts =
         F-16 pakyla prieš jus
         HARM į SAM pozicijas jūsų maršrute
-support-both = Sparnininkas + SEAD
+support-both = Sparnininkai + SEAD
     .facts =
-        DI sparnininkas ir F-16 priekyje
+        DI sparnininkai ir F-16 priekyje
         HARM į SAM pozicijas jūsų maršrute
 ff-title = Laisvas skrydis
 ff-summary = Niekur nėra priešo pajėgų: tik savi lėktuvai ir daliniai. Skriskite kur norite.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Slaptas atakos orlaivis
         Požeminis greitis, 7 g
-        Moderni ir klasikinė kabina
+        Kaip tikras: 2 ginklų skyriai, be patrankos
+aircraft-f117retro =
+    .facts =
+        Klasikinio žaidimo F-117A
+        Klasikinė kabina, 4 ginklų skyriai, patranka
+        Oras-oras raketos, didesnis radaro atspindys
 aircraft-f16 =
     .facts =
         Daugiafunkcis naikintuvas
@@ -283,6 +313,31 @@ aircraft-f14 =
         Lėktuvnešio laivyno gynybos naikintuvas, dviejų narių įgula vienas už kito
         Mach 1,9, kintamo strėliškumo sparnai, Phoenix raketos
         Analoginė kabina, RIO radaro ekranai
+aircraft-f111 =
+    .facts =
+        Tolimojo nuotolio žemo skrydžio smogiamasis lėktuvas, du įgulos nariai greta
+        2 Machai, keičiamos strėlės sparnai, reljefo sekimo radaras
+        „Pave Tack“ konteineris, analoginė kabina su dviem MFD
+aircraft-f4e =
+    .facts =
+        Vietnamo epochos naikintuvas-bombonešis, pilotas ir ginklų sistemų karininkas
+        Machas 2,2, M61 patranka po nosimi
+        Sparrow keturiuose lizduose po fiuzeliažu, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvejopos paskirties smogiamasis naikintuvas, pilotas ir ginklų sistemų karininkas
+        Machas 2,3, M61 patranka, reljefo sekimo radaras
+        Bombos eilėmis ant konforminių bakų, „LANTIRN“ konteineriai
+aircraft-f35c =
+    .facts =
+        Lėktuvnešio nematomas daugiafunkcis naikintuvas
+        Machas 1,6, 7,5 g, panoraminė jutiklinė kabina
+        Vidiniai ginklų skyriai, sparnų pilonai sunkiems kroviniams
+aircraft-rafale =
+    .facts =
+        Daugiafunkcis naikintuvas su delta sparnu ir priekiniais vairais
+        Mach 1,8, 9 g, 30 mm patranka, skrydis vietovės reljefu
+        Kabina su jutikliniais ekranais; MICA raketos, Hammer bombos
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Skyriai ir grupės
 
 section-theater = Operacijų teatras
+section-era = Epocha
+era-native = Teatro paties
+    .facts =
+        Kiekvienas teatras toks, koks pastatytas, savais metais
+        Visi orlaiviai ir ginkluotė
+era-vietnam = Vietnamo epocha (1960-1975)
+    .facts =
+        MiG-17, MiG-21 ir SA-2
+        F-4, A-6 ir F-111: be AMRAAM, HARM ir slaptumo
+era-cold-war = Šaltasis karas (1976-1999)
+    .facts =
+        MiG-29, Flanker ir SA-10
+        Slaptumas, Tornado ir F-16
+era-modern = Dabartis (2000-2030)
+    .facts =
+        Su-35, S-400 ir Pancir
+        F-22, Super Hornet ir NASAMS
+era-any-aircraft = Bet koks orlaivis
+    .facts =
+        Skraidykite bet kurios epochos orlaiviais ir ginkluote
+        Priešas ir jo oro gynyba lieka epochoje
 section-opponents = Priešininkai
 section-situation = Situacija
 section-mission = Misija
@@ -354,12 +430,6 @@ menu-start-slider =
         Pakilimo laikas
         Naktis nuo 18:00 iki 06:00
         Išlaikomas paspaudus NAUJA MISIJA
-menu-realistic-weapons = Realistiški ginklai
-    .facts =
-        Tikro orlaivio apribojimai
-        2 ginklų skyriai vietoj 4
-        Be AIM-9 ar AIM-120 raketų
-        Be pakilimų nuo lėktuvnešio ir nusileidimų ant jo
 menu-crash-protection = Apsauga nuo sudužimo
     .facts =
         Prie žemės automatiškai pakyla (važiuoklė įtraukta)
@@ -417,6 +487,18 @@ menu-multiplayer = DAUGIAVIETIS ŽAIDIMAS
     .facts = Coop dinaminėje kampanijoje
     .join = Prisijunkite prie serverio viešame sąraše
     .host = Prisijunkite prie serverio arba sukurkite kampaniją ir skraidykite joje
+menu-reference = ŽINYNAS
+    .facts =
+        Visi abiejų pusių orlaiviai, transporto priemonės, laivai ir oro gynyba
+        Sukite ir artinkite jų 3D modelius
+ref-helicopters = SRAIGTASPARNIAI
+ref-vehicles = SAUSUMOS TECHNIKA
+ref-ships = LAIVAI
+ref-missiles = RAKETOS
+ref-hint = Vilkite, kad suktumėte, slinkite, kad artintumėte
+ref-fishing-boat = Ginkluotas žvejybos laivas
+ref-trawler = Traleris
+ref-submarine = Povandeninis laivas
 menu-options = NUSTATYMAI
     .facts =
         Žaidimas: kabinos, HUD ir avionikos stilius, autom. trim

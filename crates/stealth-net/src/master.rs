@@ -270,7 +270,6 @@ pub fn rules_list(r: &stealth_host::Rules) -> Vec<String> {
         (r.realistic_guidance, "realistic guidance"),
         (r.no_crashes, "no crashes"),
         (r.continuous_time, "continuous time"),
-        (r.realistic_weapons, "realistic weapons"),
         (r.friendly_fire, "friendly fire"),
         (r.classic_terrain, "classic terrain"),
         (r.classic_ai_flight, "classic AI flight"),
@@ -347,6 +346,7 @@ pub fn report(server: &Server, host: &Host, sim: &Sim, dedicated: bool) -> Serve
         players,
         map: Some(LiveMap {
             theater: setup.theater_code.to_ascii_lowercase(),
+            span: host.state.span().0,
             places: host
                 .state
                 .places

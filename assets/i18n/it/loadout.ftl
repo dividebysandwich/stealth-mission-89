@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Il tuo armamento: torna nelle prossime missioni di questo tipo con questo aereo. { loadout-briefed } ripristina quello della missione.
 loadout-clear = SVUOTARE
     .facts = Tutti i punti di aggancio vuoti
+loadout-sync = SINCRONIZZA VOLO
+    .facts = Gli altri di questa missione ancora al briefing ricevono questo velivolo e questo armamento
+loadout-synced = Velivolo e armamento da { $name }, il pianificatore della missione
 loadout-done = FATTO
 loadout-no-hardpoints = Nessun punto di aggancio
 loadout-no-stores = Questo velivolo non trasporta carichi
@@ -15,7 +18,6 @@ loadout-out-of-stock = Nessuno in dotazione per questa missione
 loadout-mirror = Uguale su entrambi i lati
     .facts = Carica anche { $station }
 loadout-stores = Carichi
-loadout-realistic-f117 = Armamento realistico dell'F-117A
 loadout-stations = Piloni
 loadout-click-drawing = Oppure fai clic su un pilone nel disegno
 loadout-needs-equipment = La missione richiede la sua telecamera o il suo equipaggiamento speciale
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Vano laterale sinistro (Sidewinder)
 hardpoint-f22-left-main-bay = Vano principale, metà sinistra
 hardpoint-f22-right-main-bay = Vano principale, metà destra
 hardpoint-f22-right-side-bay = Vano laterale destro (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stazione 4, vano sinistro, esterna
+hardpoint-f35c-5-left-inner-bay = Stazione 5, vano sinistro, interna (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stazione 7, vano destro, interna (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stazione 8, vano destro, esterna
 hardpoint-fa18e-8-right-inner-wing = Stazione 8, ala destra interna
 hardpoint-fa18e-10-right-outer-wing = Stazione 10, ala destra esterna
 hardpoint-fa18e-11-right-wingtip = Stazione 11, estremità alare destra
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stazione 6, tunnel anteriore, destra
 hardpoint-f14-7-right-nacelle = Stazione 7, gondola destra
 hardpoint-f14-8b-right-glove = Stazione 8B, pilone della radice alare destro
 hardpoint-f14-8a-right-shoulder = Stazione 8A, rotaia di spalla destra
+hardpoint-f111-3a-left-rail = Stazione 3A, rotaia Sidewinder sinistra
+hardpoint-f111-3-left-outer-wing = Stazione 3, ala sinistra esterna
+hardpoint-f111-4-left-inner-wing = Stazione 4, ala sinistra interna
+hardpoint-f111-5-right-inner-wing = Stazione 5, ala destra interna
+hardpoint-f111-6-right-outer-wing = Stazione 6, ala destra esterna
+hardpoint-f111-6a-right-rail = Stazione 6A, rotaia Sidewinder destra
+hardpoint-f4-1-left-outboard = Stazione 1, pilone esterno sinistro
+hardpoint-f4-2a-left-outer-rail = Stazione 2A, rotaia Sidewinder esterna sinistra
+hardpoint-f4-2-left-inboard = Stazione 2, pilone interno sinistro
+hardpoint-f4-2b-left-inner-rail = Stazione 2B, rotaia Sidewinder interna sinistra
+hardpoint-f4-3-left-forward-well = Stazione 3, alloggiamento Sparrow anteriore sinistro
+hardpoint-f4-4-left-aft-well = Stazione 4, alloggiamento Sparrow posteriore sinistro
+hardpoint-f4-5-centreline = Stazione 5, ventrale
+hardpoint-f4-6-right-aft-well = Stazione 6, alloggiamento Sparrow posteriore destro
+hardpoint-f4-7-right-forward-well = Stazione 7, alloggiamento Sparrow anteriore destro
+hardpoint-f4-8b-right-inner-rail = Stazione 8B, rotaia Sidewinder interna destra
+hardpoint-f4-8-right-inboard = Stazione 8, pilone interno destro
+hardpoint-f4-8a-right-outer-rail = Stazione 8A, rotaia Sidewinder esterna destra
+hardpoint-f4-9-right-outboard = Stazione 9, pilone esterno destro
+hardpoint-f15e-2a-left-outer-rail = Stazione 2A, rotaia missile esterna sinistra
+hardpoint-f15e-2-left-wing = Stazione 2, pilone alare sinistro
+hardpoint-f15e-2b-left-inner-rail = Stazione 2B, rotaia missile interna sinistra
+hardpoint-f15e-lcft-outer = Serbatoio conforme sinistro, fila esterna
+hardpoint-f15e-lcft-inner = Serbatoio conforme sinistro, fila interna
+hardpoint-f15e-3c-left-forward-cft = Stazione 3C, serbatoio conforme sinistro, missile anteriore
+hardpoint-f15e-4c-left-aft-cft = Stazione 4C, serbatoio conforme sinistro, missile posteriore
+hardpoint-f15e-7c-right-aft-cft = Stazione 7C, serbatoio conforme destro, missile posteriore
+hardpoint-f15e-6c-right-forward-cft = Stazione 6C, serbatoio conforme destro, missile anteriore
+hardpoint-f15e-rcft-inner = Serbatoio conforme destro, fila interna
+hardpoint-f15e-rcft-outer = Serbatoio conforme destro, fila esterna
+hardpoint-f15e-8b-right-inner-rail = Stazione 8B, rotaia missile interna destra
+hardpoint-f15e-8-right-wing = Stazione 8, pilone alare destro
+hardpoint-f15e-8a-right-outer-rail = Stazione 8A, rotaia missile esterna destra
 hardpoint-c5-hold = Stiva (pallet da aviolancio)
 hardpoint-ch47-cabin = Cabina (paracadutisti)
 weapon-role-21 = Aria-aria, guida a infrarossi, gittata molto breve
@@ -253,5 +292,32 @@ weapon-role-39 = Aria-aria, guida radar semiattiva, medio raggio
 employment-39 =
     Portata: 1-31 km, di più frontalmente
     Mantieni l'inseguimento a bersaglio singolo del radar fino all'impatto
-loadout-wingman = GREGARIO
-    .facts = Un gregario IA sullo stesso aereo con lo stesso armamento ti raggiunge in volo; il menu radio (\) gli dà gli ordini
+# AIM-174B
+weapon-role-40 = Aria-aria, guida radar, lungo raggio
+employment-40 = Portata: 3-112 km, di più frontalmente
+# ALARM
+weapon-role-41 = Missile antiradiazione con modalità di attesa: radar e siti SAM
+employment-41 =
+    Gittata: 9-32 km contro un radar agganciato
+    Altrimenti sale sopra il punto, resta 30 s appeso al paracadute e si tuffa su un radar che si accende sotto
+# MICA IR
+weapon-role-42 = Aria-aria, guida a infrarossi, medio raggio
+employment-42 = Portata: 1-22 km, di più frontalmente
+# MICA EM
+weapon-role-43 = Aria-aria, guida radar, medio raggio
+employment-43 = Portata: 1-36 km, di più frontalmente
+# AASM Hammer
+weapon-role-44 = Bomba planante: plana fino al punto designato, la gittata cresce con quota e velocità di sgancio
+employment-44 =
+    Puntata sul punto del pod o sull'aggancio a terra, altrimenti sul bersaglio primario
+    Gittata: circa 14 km a bassa quota, fino a 55 km da alta quota; la difesa aerea può abbatterla
+loadout-wingmen = GREGARI
+    .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Raccogliere informazioni su un bersaglio seguito con il DLIR
+employment-sigint =
+    Seleziona SIGINT POD; Invio attiva o disattiva la raccolta.
+    Apri la stiva e tieni il bersaglio da ricognizione agganciato nel DLIR, entro la portata di raccolta.
+    Mascheramento, memoria, inseguimento perso, meteo e portelli chiusi sospendono la raccolta; il progresso resta per ogni bersaglio.
+    Portata e tempo richiesti dipendono dalla difficoltà; il progresso è sull'MFD centrale.

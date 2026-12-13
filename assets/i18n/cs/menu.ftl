@@ -105,6 +105,18 @@ kind-drone-defense = Obrana proti dronům
         Pouze Ukrajina, Finský záliv a Suwalský koridor
         Zastavit vlnu útočných dronů Geran dřív, než zasáhnou město nebo jadernou elektrárnu
         Poté bombardovat jejich odpalovací stanoviště
+quick-patriot = Baterie Patriot
+    .facts =
+        Obsaď konzoli baterie Patriot
+        Nepřátelské bitevní letouny útočí na letiště, které chrání
+quick-gepard = Gepard
+    .facts =
+        Obsaď protiletadlový kanón Gepard
+        Vrtulníky, letouny a útočné drony útočí na letiště, které chrání
+quick-drones = Velitelské centrum dronů
+    .facts =
+        Řiď průzkumné, útočné a záchytné drony z fronty
+        Najdi a znič nepřátelské kanóny a protiletadlové rakety poblíž
 
 ## Protivníci
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Hodně
     .facts =
         Druhá hlídka vedle každé
         Poplachové starty dvakrát častěji
+section-length = Délka mise
+length-short = Krátká
+    .facts =
+        Cíle blízko základen
+        Krátké úseky, asi polovina obvyklé trasy
+length-medium = Střední
+    .facts =
+        Obvyklé vzdálenosti
+        Výchozí nastavení
+length-long = Dlouhá
+    .facts =
+        Vzdálené základny a cíle
+        Dlouhé úseky, asi jedenapůlnásobek obvyklé trasy
 section-support = Podpora
 support-none = Žádná
     .facts =
         Letíte sami
-support-wingman = Wingman
+support-wingman = Wingmani
     .facts =
-        AI wingman ve vašem typu letounu
+        1 až 3 AI wingmani ve vašem typu letounu
         Plní vaše rádiové rozkazy
 support-sead = Balík SEAD
     .facts =
         F-16 startují před vámi
         HARMy na stanoviště SAM na vaší trase
-support-both = Wingman + SEAD
+support-both = Wingmani + SEAD
     .facts =
-        AI wingman a F-16 před vámi
+        AI wingmani a F-16 před vámi
         HARMy na stanoviště SAM na vaší trase
 ff-title = Volný let
 ff-summary = Nikde žádné nepřátelské síly: jen spojenecká letadla a jednotky. Leťte, kam chcete.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Útočný letoun stealth
         Podzvukový, 7 g
-        Moderní a klasický kokpit
+        Jako skutečný: 2 šachty, bez kanónu
+aircraft-f117retro =
+    .facts =
+        F-117A z klasické hry
+        Klasický kokpit, 4 šachty, kanón
+        Střely vzduch-vzduch, větší radarový odraz
 aircraft-f16 =
     .facts =
         Víceúčelová stíhačka
@@ -283,6 +313,31 @@ aircraft-f14 =
         Palubní stíhač pro obranu flotily, dva členové posádky za sebou
         Mach 1,9, křídla s měnitelnou geometrií, střely Phoenix
         Analogový kokpit, radarové obrazovky RIO
+aircraft-f111 =
+    .facts =
+        Dálkový úderný letoun pro malé výšky, dvoučlenná posádka vedle sebe
+        Mach 2, měnitelná geometrie křídel, radar pro sledování terénu
+        Kontejner Pave Tack, analogový kokpit se dvěma MFD
+aircraft-f4e =
+    .facts =
+        Stíhací bombardér z éry Vietnamu, pilot a operátor zbraňových systémů
+        Mach 2,2, kanón M61 pod přídí
+        Sparrow ve čtyřech lůžkách pod trupem, Sidewinder
+aircraft-f15e =
+    .facts =
+        Dvouúčelový úderný stíhací letoun, pilot a operátor zbraňových systémů
+        Mach 2,3, kanón M61, radar pro sledování terénu
+        Pumy v řadách na konformních nádržích, kontejnery LANTIRN
+aircraft-f35c =
+    .facts =
+        Palubní víceúčelová stealth stíhačka
+        Mach 1,6, 7,5 g, panoramatický dotykový kokpit
+        Vnitřní pumovnice, křídlové pylony pro těžké náklady
+aircraft-rafale =
+    .facts =
+        Víceúčelový stíhač s delta křídlem a kachními plochami
+        Mach 1,8, 9 g, kanón 30 mm, sledování terénu
+        Kokpit s dotykovými displeji; střely MICA, pumy Hammer
 aircraft-a6 =
     .facts =
         Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sekce a skupiny
 
 section-theater = Operační prostor
+section-era = Éra
+era-native = Vlastní prostoru
+    .facts =
+        Každý operační prostor tak, jak byl postaven, ve svém roce
+        Všechna letadla a výzbroj
+era-vietnam = Éra Vietnamu (1960-1975)
+    .facts =
+        MiG-17, MiG-21 a SA-2
+        F-4, A-6 a F-111: žádné AMRAAM, HARM ani stealth
+era-cold-war = Studená válka (1976-1999)
+    .facts =
+        MiG-29, Flankery a SA-10
+        Stealth, Tornado a F-16
+era-modern = Současnost (2000-2030)
+    .facts =
+        Su-35, S-400 a Pancíře
+        F-22, Super Hornet a NASAMS
+era-any-aircraft = Jakékoli letadlo
+    .facts =
+        Létat s letadly a výzbrojí jakékoli éry
+        Nepřítel a jeho protivzdušná obrana zůstávají v éře
 section-opponents = Protivníci
 section-situation = Situace
 section-mission = Mise
@@ -354,12 +430,6 @@ menu-start-slider =
         Čas vzletu
         Noc od 18:00 do 06:00
         Zachová se při NOVÉ MISI
-menu-realistic-weapons = Realistické zbraně
-    .facts =
-        Omezení skutečného letounu
-        2 zbraňové šachty místo 4
-        Žádné střely AIM-9 ani AIM-120
-        Žádné starty ani přistání na lodi
 menu-crash-protection = Ochrana před nárazem
     .facts =
         U země automaticky přejde do stoupání (podvozek zasunut)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Koop v dynamické kampani
     .join = Připojit se k serveru z veřejného seznamu
     .host = Připojit se k serveru, nebo vytvořit kampaň a létat v ní
+menu-reference = PŘEHLED
+    .facts =
+        Všechna letadla, vozidla, lodě a protivzdušná obrana obou stran
+        Otáčejte a přibližujte jejich 3D modely
+ref-helicopters = VRTULNÍKY
+ref-vehicles = POZEMNÍ VOZIDLA
+ref-ships = LODĚ
+ref-missiles = ŘÍZENÉ STŘELY
+ref-hint = Tažením otáčejte, kolečkem přibližujte
+ref-fishing-boat = Ozbrojený rybářský člun
+ref-trawler = Trawler
+ref-submarine = Ponorka
 menu-options = NASTAVENÍ
     .facts =
         Hra: styl kokpitu, HUD a avioniky, automatický trim

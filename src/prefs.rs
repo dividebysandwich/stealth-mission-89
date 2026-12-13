@@ -39,6 +39,9 @@ pub fn save_json<T: Serialize>(name: &str, value: &T) -> anyhow::Result<()> {
 #[serde(default)]
 pub struct Prefs {
     pub theater: usize,
+    /// The era flown in, and aircraft of any era.
+    pub era: stealth_mission::Era,
+    pub any_aircraft: bool,
     pub roe: u8,
     pub kind: MissionKind,
     pub opponents: u8,
@@ -48,7 +51,8 @@ pub struct Prefs {
     pub air_defences: stealth_mission::Amount,
     pub enemy_aircraft: stealth_mission::Amount,
     pub sead: bool,
-    pub lockheed: bool,
+    /// Single missions: how long the route is.
+    pub length: stealth_mission::Length,
     pub friendly_fire: bool,
     pub airframe_losses: bool,
     pub ai_missions: bool,
@@ -65,12 +69,20 @@ pub struct Prefs {
     pub realistic_terrain: bool,
     pub realistic_ai_flight: bool,
     pub tacview: bool,
-    /// An AI wingman comes along on single, career and campaign missions.
+    /// How many AI wingmen come along on single, career and campaign missions.
+    pub wingmen: u8,
+    /// The old switch (one wingman), read from older files.
+    #[serde(skip_serializing)]
     pub wingman: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
     pub tracking_mouse_look: bool,
+    pub tracking_level_view: bool,
+    pub tracking_zoom: bool,
+    pub tracking_fov_default: f32,
+    pub tracking_fov_min: f32,
+    pub tracking_fov_max: f32,
     pub modern_shading: bool,
     pub msaa: bool,
     pub shadows: bool,
@@ -79,15 +91,22 @@ pub struct Prefs {
     pub vr_auto_detail: bool,
     pub scenery_distance: f32,
     pub city_light_distance: f32,
+    /// None in prefs saved before the render scale (not `Prefs::default`'s): LOW's if the rest
+    /// is LOW, else full.
+    #[serde(default)]
+    pub render_scale: Option<f32>,
     pub continuous_time: bool,
     #[serde(default)]
     pub sun_moon: bool,
-    pub classic_cockpit: bool,
     pub classic_hud: bool,
     pub classic_avionics: bool,
     pub classic_flight: bool,
     pub vr_cockpit_scale: f32,
     pub aircraft: crate::aircraft::AircraftKind,
+    /// The classic cockpit switch of earlier versions, read once: an F-117A flown in the classic
+    /// cockpit is the Retro F-117 now.
+    #[serde(skip_serializing)]
+    classic_cockpit: bool,
     /// 0, 1: `vr_cockpit_scale` is relative to life size or to one size for every aircraft,
     /// 2: relative to the aircraft's own (`AircraftSpec::vr_scale`).
     #[serde(default)]
@@ -150,6 +169,8 @@ impl Default for Prefs {
         let menu = MenuState::default();
         Self {
             theater: menu.theater,
+            era: menu.era,
+            any_aircraft: menu.any_aircraft,
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
@@ -157,7 +178,7 @@ impl Default for Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
-            lockheed: menu.lockheed,
+            length: menu.length,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -174,11 +195,17 @@ impl Default for Prefs {
             realistic_terrain: true,
             realistic_ai_flight: true,
             tacview: false,
+            wingmen: 0,
             wingman: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
             tracking_mouse_look: true,
+            tracking_level_view: true,
+            tracking_zoom: false,
+            tracking_fov_default: crate::settings::TRACKING_FOV.0,
+            tracking_fov_min: crate::settings::TRACKING_FOV.1,
+            tracking_fov_max: crate::settings::TRACKING_FOV.2,
             // New players: modern shaders and time of day; classic shadows and lighting;
             // modern cockpit, HUD, avionics and flight model.
             modern_shading: true,
@@ -189,14 +216,15 @@ impl Default for Prefs {
             vr_auto_detail: true,
             scenery_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
             city_light_distance: crate::settings::DEFAULT_SCENERY_DISTANCE,
+            render_scale: Some(1.0),
             continuous_time: true,
             sun_moon: true,
-            classic_cockpit: false,
             classic_hud: false,
             classic_avionics: false,
             classic_flight: false,
             vr_cockpit_scale: DEFAULT_VR_COCKPIT_SCALE,
             aircraft: Default::default(),
+            classic_cockpit: false,
             vr_scale_version: VR_SCALE_VERSION,
             player_name: menu.player_name,
             server_addr: menu.server_addr,
@@ -256,6 +284,11 @@ impl Prefs {
     /// A VR cockpit size saved before the sizes were the aircraft's own goes back to 100%; the
     /// Steam Frame's effects saved before their own defaults take those up.
     fn migrate(&mut self) {
+        if std::mem::take(&mut self.classic_cockpit)
+            && self.aircraft == crate::aircraft::AircraftKind::F117
+        {
+            self.aircraft = crate::aircraft::AircraftKind::F117Retro;
+        }
         if self.vr_scale_version < VR_SCALE_VERSION {
             self.vr_cockpit_scale = DEFAULT_VR_COCKPIT_SCALE;
             self.vr_scale_version = VR_SCALE_VERSION;
@@ -287,6 +320,8 @@ impl Prefs {
     pub fn from_state(menu: &MenuState, s: &Settings) -> Self {
         Self {
             theater: menu.theater,
+            era: menu.era,
+            any_aircraft: menu.any_aircraft,
             roe: menu.roe,
             kind: menu.kind,
             opponents: menu.opponents,
@@ -294,7 +329,7 @@ impl Prefs {
             air_defences: menu.air_defences,
             enemy_aircraft: menu.enemy_aircraft,
             sead: menu.sead,
-            lockheed: menu.lockheed,
+            length: menu.length,
             friendly_fire: menu.friendly_fire,
             airframe_losses: menu.airframe_losses,
             ai_missions: menu.ai_missions,
@@ -311,11 +346,17 @@ impl Prefs {
             realistic_terrain: s.realistic_terrain,
             realistic_ai_flight: s.realistic_ai_flight,
             tacview: s.tacview,
-            wingman: s.wingman,
+            wingmen: s.wingmen,
+            wingman: false,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
             tracking_mouse_look: s.tracking_mouse_look,
+            tracking_level_view: s.tracking_level_view,
+            tracking_zoom: s.tracking_zoom,
+            tracking_fov_default: s.tracking_fov_default,
+            tracking_fov_min: s.tracking_fov_min,
+            tracking_fov_max: s.tracking_fov_max,
             modern_shading: s.modern_shading,
             msaa: s.msaa,
             shadows: s.shadows,
@@ -324,14 +365,15 @@ impl Prefs {
             vr_auto_detail: s.vr_auto_detail,
             scenery_distance: s.scenery_distance,
             city_light_distance: s.city_light_distance,
+            render_scale: Some(s.render_scale),
             continuous_time: s.continuous_time,
             sun_moon: s.sun_moon,
-            classic_cockpit: s.classic_cockpit,
             classic_hud: s.classic_hud,
             classic_avionics: s.classic_avionics,
             classic_flight: s.classic_flight,
             vr_cockpit_scale: s.vr_cockpit_scale,
             aircraft: s.aircraft,
+            classic_cockpit: false,
             vr_scale_version: VR_SCALE_VERSION,
             player_name: menu.player_name.clone(),
             server_addr: menu.server_addr.clone(),
@@ -381,13 +423,14 @@ impl Prefs {
     /// Switches turned on by command-line flags stay on.
     pub fn apply(&self, menu: &mut MenuState, s: &mut Settings) {
         menu.theater = self.theater.min(crate::menu::THEATERS.len() - 1);
+        (menu.era, menu.any_aircraft) = (self.era, self.any_aircraft);
         menu.roe = self.roe.min(2);
         menu.kind = self.kind;
         menu.opponents = self.opponents.min(3);
         menu.free_flight = self.free_flight;
         (menu.air_defences, menu.enemy_aircraft, menu.sead) =
             (self.air_defences, self.enemy_aircraft, self.sead);
-        menu.lockheed = self.lockheed;
+        menu.length = self.length;
         menu.friendly_fire = self.friendly_fire;
         menu.airframe_losses = self.airframe_losses;
         menu.ai_missions = self.ai_missions;
@@ -415,11 +458,15 @@ impl Prefs {
         s.realistic_ai_flight &= self.realistic_ai_flight;
         s.realistic_damage |= self.realistic_damage;
         s.tacview |= self.tacview;
-        s.wingman |= self.wingman;
+        s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
         s.tracking_mouse_look = self.tracking_mouse_look;
+        s.tracking_level_view &= self.tracking_level_view;
+        s.tracking_zoom |= self.tracking_zoom;
+        (s.tracking_fov_default, s.tracking_fov_min, s.tracking_fov_max) =
+            (self.tracking_fov_default, self.tracking_fov_min, self.tracking_fov_max);
         s.modern_shading |= self.modern_shading;
         s.msaa &= self.msaa;
         s.shadows |= self.shadows;
@@ -434,7 +481,6 @@ impl Prefs {
             self.city_light_distance.clamp(*distances.start(), *distances.end());
         s.continuous_time |= self.continuous_time;
         s.sun_moon |= self.sun_moon;
-        s.classic_cockpit |= self.classic_cockpit;
         s.classic_hud |= self.classic_hud;
         s.classic_avionics |= self.classic_avionics;
         s.classic_flight |= self.classic_flight;
@@ -498,6 +544,13 @@ impl Prefs {
                 .vr_cockpit_scale
                 .clamp(*VR_COCKPIT_SCALE_RANGE.start(), *VR_COCKPIT_SCALE_RANGE.end());
         }
+        // Last: a player on LOW from before the render scale gets LOW's.
+        if !std::env::args().any(|a| a == "--render-scale") {
+            s.render_scale = match self.render_scale {
+                Some(r) => crate::settings::render_scale(r),
+                None => crate::detail_benchmark::Preset::older_render_scale(s),
+            };
+        }
     }
 
     /// Takes the OPTIONS menus' settings (the per-user ones: game, graphics, sound and head
@@ -511,9 +564,9 @@ impl Prefs {
         self.vr_auto_detail = s.vr_auto_detail;
         self.scenery_distance = s.scenery_distance;
         self.city_light_distance = s.city_light_distance;
+        self.render_scale = Some(s.render_scale);
         self.continuous_time = s.continuous_time;
         self.sun_moon = s.sun_moon;
-        self.classic_cockpit = s.classic_cockpit;
         self.classic_hud = s.classic_hud;
         self.classic_avionics = s.classic_avionics;
         self.classic_flight = s.classic_flight;
@@ -537,10 +590,15 @@ impl Prefs {
         self.atc_vary_station = s.atc_vary_station;
         self.vr_cockpit_scale = s.vr_cockpit_scale;
         self.tacview = s.tacview;
-        self.wingman = s.wingman;
+        self.wingmen = s.wingmen;
+        self.wingman = false;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
+        self.tracking_level_view = s.tracking_level_view;
+        self.tracking_zoom = s.tracking_zoom;
+        (self.tracking_fov_default, self.tracking_fov_min, self.tracking_fov_max) =
+            (s.tracking_fov_default, s.tracking_fov_min, s.tracking_fov_max);
         self.master_volume = s.master_volume;
         self.engine_volume = s.engine_volume;
         self.effects_volume = s.effects_volume;
@@ -650,6 +708,30 @@ mod tests {
         let mut s = Settings::from_args();
         p.apply(&mut MenuState::default(), &mut s);
         assert_eq!((s.scenery_distance, s.city_light_distance), (30_000.0, 7000.0));
+    }
+
+    /// Preferences from before the render scale: a player on LOW gets LOW's, the others the
+    /// full resolution; a saved one is kept (on a step, in range).
+    #[test]
+    fn render_scale_of_older_prefs() {
+        use crate::detail_benchmark::{LOW_RENDER_SCALE, Preset};
+        assert_eq!(serde_json::from_str::<Prefs>("{}").unwrap().render_scale, None);
+        assert_eq!(Prefs::default().render_scale, Some(1.0));
+        for (preset, want) in [(Preset::Low, LOW_RENDER_SCALE), (Preset::High, 1.0)] {
+            let mut was = Settings::from_args();
+            preset.apply(&mut was);
+            let mut p = Prefs::default();
+            p.copy_options(&was);
+            p.render_scale = None;
+            let mut s = Settings::from_args();
+            p.apply(&mut MenuState::default(), &mut s);
+            assert_eq!(s.render_scale, want, "{preset:?}");
+            assert_eq!(Preset::of(&s), Some(preset));
+        }
+        let p: Prefs = serde_json::from_str(r#"{"render_scale": 0.12}"#).unwrap();
+        let mut s = Settings::from_args();
+        p.apply(&mut MenuState::default(), &mut s);
+        assert_eq!(s.render_scale, 0.5);
     }
 
     #[test]

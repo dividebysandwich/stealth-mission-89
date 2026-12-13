@@ -105,6 +105,18 @@ kind-drone-defense = Drohnenabwehr
         Nur Ukraine, Finnischer Meerbusen und Suwałki-Lücke
         Eine Welle von Geran-Kampfdrohnen aufhalten, bevor sie eine Stadt oder ein Kernkraftwerk trifft
         Danach ihren Startplatz bombardieren
+quick-patriot = Patriot-Batterie
+    .facts =
+        Die Konsole einer Patriot-Batterie besetzen
+        Feindliche Bomber greifen den Flugplatz an, den sie schützt
+quick-gepard = Gepard
+    .facts =
+        Einen Flakpanzer Gepard besetzen
+        Hubschrauber, Flugzeuge und Kampfdrohnen greifen den Flugplatz an, den er schützt
+quick-drones = Drohnen-Kommandozentrale
+    .facts =
+        Aufklärungs-, Angriffs- und Abfangdrohnen von der Front aus fliegen
+        Feindliche Flak und SAM-Stellungen in der Nähe finden und zerstören
 
 ## Gegner
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Viele
     .facts =
         Eine zweite Patrouille neben jeder
         Doppelt so häufige Alarmstarts
+section-length = Einsatzlänge
+length-short = Kurz
+    .facts =
+        Ziele nahe den Stützpunkten
+        Kurze Etappen, etwa die halbe übliche Strecke
+length-medium = Mittel
+    .facts =
+        Die üblichen Entfernungen
+        Standardstufe
+length-long = Lang
+    .facts =
+        Weit entfernte Stützpunkte und Ziele
+        Lange Etappen, etwa das Anderthalbfache der üblichen Strecke
 section-support = Unterstützung
 support-none = Keine
     .facts =
         Allein unterwegs
 support-wingman = Rottenflieger
     .facts =
-        Ein KI-Rottenflieger im eigenen Flugzeugtyp
-        Nimmt Funkbefehle an
+        1 bis 3 KI-Rottenflieger im eigenen Flugzeugtyp
+        Nehmen Funkbefehle an
 support-sead = SEAD-Verband
     .facts =
         F-16 starten vorab
         HARMs auf die SAM-Stellungen an der Route
 support-both = Rottenflieger + SEAD
     .facts =
-        Ein KI-Rottenflieger und F-16 vorab
+        KI-Rottenflieger und F-16 vorab
         HARMs auf die SAM-Stellungen an der Route
 ff-title = Freier Flug
 ff-summary = Nirgends feindliche Kräfte: nur eigene Flugzeuge und Einheiten. Flieg, wohin du willst.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Tarnkappen-Angriffsflugzeug
         Unterschall, 7 g
-        Modernes und klassisches Cockpit
+        Wie das echte: 2 Schächte, keine Kanone
+aircraft-f117retro =
+    .facts =
+        Die F-117A des klassischen Spiels
+        Klassisches Cockpit, 4 Schächte, Kanone
+        Luft-Luft-Raketen, größere Radarsignatur
 aircraft-f16 =
     .facts =
         Mehrzweckjäger
@@ -283,6 +313,31 @@ aircraft-f14 =
         Trägergestützter Jäger zur Flottenverteidigung, zwei Mann hintereinander
         Mach 1,9, Schwenkflügel, Phoenix-Raketen
         Analoges Cockpit, die Radarschirme des RIO
+aircraft-f111 =
+    .facts =
+        Langstrecken-Tiefflug-Angriffsflugzeug, zwei Mann nebeneinander
+        Mach 2, Schwenkflügel, Geländefolgeradar
+        Pave-Tack-Behälter, analoges Cockpit mit zwei MFDs
+aircraft-f4e =
+    .facts =
+        Jagdbomber der Vietnam-Ära, Pilot und Waffensystemoffizier
+        Mach 2,2, M61-Bordkanone unter der Nase
+        Sparrows in vier Mulden unter dem Rumpf, Sidewinder
+aircraft-f15e =
+    .facts =
+        Mehrzweck-Jagdbomber, Pilot und Waffensystemoffizier
+        Mach 2,3, M61-Bordkanone, Geländefolgeradar
+        Bomben in Reihen an den konformen Tanks, LANTIRN-Behälter
+aircraft-f35c =
+    .facts =
+        Trägergestützter Tarnkappen-Mehrzweckjäger
+        Mach 1,6, 7,5 g, Panorama-Touchscreen-Cockpit
+        Interne Waffenschächte, Flügelpylone für schwere Lasten
+aircraft-rafale =
+    .facts =
+        Omnirole-Kampfflugzeug mit Canard-Deltaflügel
+        Mach 1,8, 9 g, 30-mm-Kanone, Geländefolgeflug
+        Touchscreen-Cockpit; MICA-Raketen, Hammer-Bomben
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Abschnitte und Gruppen
 
 section-theater = Schauplatz
+section-era = Ära
+era-native = Wie der Schauplatz
+    .facts =
+        Jeder Schauplatz wie gebaut, in seinem eigenen Jahr
+        Alle Flugzeuge und Waffen
+era-vietnam = Vietnam-Ära (1960-1975)
+    .facts =
+        MiG-17, MiG-21 und SA-2
+        F-4, A-6 und F-111: kein AMRAAM, HARM oder Stealth
+era-cold-war = Kalter Krieg (1976-1999)
+    .facts =
+        MiG-29, Flanker und die SA-10
+        Stealth, der Tornado und die F-16
+era-modern = Gegenwart (2000-2030)
+    .facts =
+        Su-35, S-400 und Panzir
+        Die F-22, die Super Hornet und NASAMS
+era-any-aircraft = Alle Flugzeuge
+    .facts =
+        Flugzeuge und Waffen jeder Ära fliegen
+        Feind und Luftabwehr bleiben in der Ära
 section-opponents = Gegner
 section-situation = Lage
 section-mission = Mission
@@ -354,12 +430,6 @@ menu-start-slider =
         Startzeit
         Nacht von 18:00 bis 06:00
         Bleibt bei NEUE MISSION erhalten
-menu-realistic-weapons = Realistische Bewaffnung
-    .facts =
-        Die Grenzen des echten Flugzeugs
-        2 Waffenschächte statt 4
-        Keine AIM-9- oder AIM-120-Raketen
-        Keine Starts und Landungen auf Flugzeugträgern
 menu-crash-protection = Absturzschutz
     .facts =
         Zieht in Bodennähe automatisch hoch (Fahrwerk eingefahren)
@@ -417,6 +487,18 @@ menu-multiplayer = MEHRSPIELER
     .facts = Koop in der dynamischen Kampagne
     .join = Einem Server der öffentlichen Liste beitreten
     .host = Einem Server beitreten oder eine Kampagne hosten und darin fliegen
+menu-reference = REFERENZ
+    .facts =
+        Alle Flugzeuge, Fahrzeuge, Schiffe und Luftabwehr beider Seiten
+        Ihre 3D-Modelle drehen und zoomen
+ref-helicopters = HUBSCHRAUBER
+ref-vehicles = BODENFAHRZEUGE
+ref-ships = SCHIFFE
+ref-missiles = RAKETEN
+ref-hint = Ziehen dreht, Scrollen zoomt
+ref-fishing-boat = Bewaffnetes Fischerboot
+ref-trawler = Trawler
+ref-submarine = U-Boot
 menu-options = OPTIONEN
     .facts =
         Spiel: Stil von Cockpit, HUD und Avionik, Auto-Trimmung

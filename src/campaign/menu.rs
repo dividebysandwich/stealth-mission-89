@@ -17,8 +17,8 @@ use stealth_i18n::{t, t_lines};
 #[derive(Resource)]
 pub struct CampaignWindow {
     pub open: bool,
-    /// Saved campaigns (name, theater, hours played), read when the window opens.
-    saves: Vec<(String, String, f64)>,
+    /// Saved campaigns (name, theater, hours played, era), read when the window opens.
+    saves: Vec<(String, String, f64, stealth_mission::Era)>,
     /// Sky speed: game time per real time.
     sky_ratio: f32,
     start_hour: f32,
@@ -152,7 +152,9 @@ pub fn campaign_window(
                 let mut flow = Flow::new(ui);
                 let campaign = flow.card(ui, Span::Fixed(210.0), |ui| {
                     group(ui, t!("cm-group-campaign"), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, theaters);
+                        let s = &mut *state;
+                        crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                        crate::menu::theater_options(ui, &mut s.theater, s.era, theaters);
                         crate::menu::situation_options(ui, &mut state.roe);
                         crate::menu::opponent_options(ui, &mut state.opponents);
                     });
@@ -229,14 +231,13 @@ pub fn campaign_window(
                             start_hour: w.start_hour,
                             dynamic_weather: !w.clear_sky,
                             crew_scaling: true,
+                            era: state.era,
+                            any_aircraft: state.any_aircraft,
                         };
                         let rules = stealth_host::Rules {
                             airframe_losses: state.airframe_losses,
                             no_ai_missions: !state.ai_missions,
-                            ..super::rules_of(
-                                &settings,
-                                state.realistic(crate::aircraft::AircraftKind::F117),
-                            )
+                            ..super::rules_of(&settings)
                         };
                         match ActiveCampaign::new(format!("{code}-{secs}"), setup, &data, rules) {
                             Ok(c) => start = Some(c),
@@ -252,8 +253,8 @@ pub fn campaign_window(
                         .id_salt("campaign_saves")
                         .max_height(SAVES_HEIGHT)
                         .show(ui, |ui| {
-                            for (name, code, hours) in w.saves.clone() {
-                                let theater = crate::i18n::theater_name_of(&code);
+                            for (name, code, hours, era) in w.saves.clone() {
+                                let theater = crate::era::theater_name_of(&code, era);
                                 let played = t!("cm-played", hours = format!("{hours:.1}"));
                                 // Wrapped: the buttons go under the label as the card narrows, none is clipped.
                                 ui.horizontal_wrapped(|ui| {
@@ -262,10 +263,7 @@ pub fn campaign_window(
                                         .add(big_button(t!("continue")).icon(icon::CONTINUE))
                                         .clicked()
                                     {
-                                        let rules = super::rules_of(
-                                            &settings,
-                                            state.realistic(crate::aircraft::AircraftKind::F117),
-                                        );
+                                        let rules = super::rules_of(&settings);
                                         match stealth_host::save::load(&name) {
                                             Ok(Some(st)) => match ActiveCampaign::resume(
                                                 name.clone(),
@@ -345,7 +343,7 @@ pub fn campaign_window(
         }
     }
     if let Some(c) = start {
-        c.save();
+        c.save(None);
         super::start(&mut commands, c, &mut setup, &tables.start_dir);
         w.open = false;
         next.set(AppState::Flight);

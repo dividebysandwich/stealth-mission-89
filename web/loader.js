@@ -12,6 +12,15 @@ const wire = (bytes, total) => (window.SM89_WASM_GZ ? (bytes / total) * window.S
 // imports this module, so it waits here before it fetches the wasm.
 await window.SM89_PLAY;
 
+// The game's log layer (Bevy's, tracing-wasm) puts every trace span on the browser's performance
+// timeline, a mark and a measure each, a few hundred a frame: the browser keeps them all (megabytes
+// a second, gigabytes after some minutes) and each costs a little. Nothing reads them: they go
+// nowhere (`?timeline` keeps them, for the browser's performance panel).
+if (!new URLSearchParams(location.search).has("timeline")) {
+  performance.mark = () => {};
+  performance.measure = () => {};
+}
+
 export default function loader() {
   return {
     onStart() {

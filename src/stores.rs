@@ -28,6 +28,9 @@ const CAMERA: i32 = 16;
 const FUEL_TANK: i32 = 17;
 /// The JP233 dispenser's: it stays on its pylon, empty, after dispensing.
 const JP233: i32 = stealth_sim::jp233::JP233_WEAPON;
+/// State slot of the bay doors (0 shut, 1 half open, 2 open): a bay station's stores show only
+/// while they are open.
+const BAY_SLOT: usize = 8;
 /// State slot showing a missile's motor flame (`_s14v1`).
 const MOTOR_SLOT: usize = 14;
 /// A SLAM-ER's wings: folded on the pylon (0), open once it has dropped clear (1)
@@ -52,9 +55,15 @@ struct Station {
     /// (the store's top turned right).
     at: [f32; 3],
     roll: f32,
+    /// "bay": in a weapon bay (the F-35C's), drawn while the bay doors are open.
+    #[serde(default)]
+    kind: String,
     /// Weapon type -> its rack's model and its rounds' lugs (x, y, z, roll), the last one
     /// first to leave.
     loads: HashMap<u8, Load>,
+    /// Weapon type -> the jet's own model of that store (the Rafale's tanks).
+    #[serde(default)]
+    models: HashMap<u8, i32>,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +76,21 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../assets/models/stores.json"))
         .expect("assets/models/stores.json")
 });
+
+/// Every model the stores table draws: the stores, their racks and the jets they hang on.
+#[cfg(test)]
+pub fn table_models() -> Vec<i32> {
+    let racks = TABLE.jets.values().flatten().flat_map(|s| s.loads.values().filter_map(|l| l.rack));
+    let own = TABLE.jets.values().flatten().flat_map(|s| s.models.values().copied());
+    TABLE
+        .models
+        .values()
+        .copied()
+        .chain(TABLE.jets.keys().copied())
+        .chain(racks)
+        .chain(own)
+        .collect()
+}
 
 /// The model drawn for a store of weapon type `w` that has left a station.
 pub fn weapon_model(w: i32) -> Option<i32> {
@@ -107,6 +131,7 @@ impl Plugin for StoresPlugin {
                         .after(own_loads)
                         .after(crate::sim_render::sync_objects)
                         .after(crate::sim_render::sync_remote_pilots),
+                    fall,
                 )
                     .in_set(crate::sim_render::SimRenderSystems)
                     .after(crate::combat::CombatSystems)
@@ -146,6 +171,53 @@ pub struct Hung {
     stations: Vec<Option<(i32, Vec<Entity>, Option<Entity>)>>,
     /// Frames spent looking for a station's node not spawned yet.
     waited: u32,
+    /// The model's world position a moment ago (and when: elapsed seconds) and its velocity
+    /// (m/s) since, which jettisoned stores fall away with.
+    world: Option<(bevy::math::DVec3, f64)>,
+    vel: Vec3,
+}
+
+/// A jettisoned store (or its rack) falling away unarmed until it reaches the ground.
+#[derive(Component)]
+struct Falling {
+    /// m/s, Bevy axes.
+    vel: Vec3,
+    age: f32,
+}
+
+/// Faster than this (m/s) a model is flying: stores emptied from its stations were jettisoned
+/// and fall (on the ground they were unloaded).
+const FLYING: f32 = 20.0;
+/// Seconds over which a model's velocity is measured.
+const VEL_SPAN: f64 = 0.25;
+/// Horizontal drag of a falling store (1/s).
+const FALL_DRAG: f32 = 0.12;
+
+/// Jettisoned stores fall (gravity, a little drag, a slow nose-down tumble) until they reach
+/// the ground or have fallen for a minute and a half.
+fn fall(
+    mut commands: Commands,
+    time: Res<Time>,
+    theater: Option<Res<crate::world::Theater>>,
+    mut q: Query<(Entity, &mut Falling, &mut WorldPos, &mut Transform)>,
+) {
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    for (e, mut f, mut p, mut tf) in &mut q {
+        f.age += dt;
+        f.vel.y -= 9.81 * dt;
+        let keep = 1.0 - FALL_DRAG * dt;
+        f.vel.x *= keep;
+        f.vel.z *= keep;
+        p.0 += (f.vel * dt).as_dvec3();
+        tf.rotate_local_x(-0.25 * dt);
+        let ground = theater.as_ref().map_or(0.0, |t| t.hills.ground_m(p.0.x, -p.0.z) as f64);
+        if p.0.y <= ground || f.age > 90.0 {
+            commands.entity(e).try_despawn();
+        }
+    }
 }
 
 /// Frames to wait for a model's nodes before giving up on the stations hung from them.
@@ -189,26 +261,75 @@ fn hang_stores(
     mut library: ResMut<ModelLibrary>,
     server: Res<AssetServer>,
     assets: ModelAssets,
-    mut holders: Query<(Entity, &StoreLoads, Option<&mut Hung>, Has<OwnModelInterior>)>,
+    mut holders: Query<(
+        Entity,
+        &StoreLoads,
+        Option<&mut Hung>,
+        Has<OwnModelInterior>,
+        Option<&ModelState>,
+    )>,
     names: Query<(Entity, &Name)>,
     parents: Query<&ChildOf>,
     mut shown: Query<&mut Visibility>,
+    (globals, origin, time): (
+        Query<&GlobalTransform>,
+        Res<crate::world::FloatingOrigin>,
+        Res<Time>,
+    ),
 ) {
     let file = library.load(&server, "aircraft");
-    for (holder, loads, hung, interior) in &mut holders {
+    for (holder, loads, hung, interior, state) in &mut holders {
+        let bay_open = state.is_some_and(|s| s.0[BAY_SLOT] != 0);
         let Some(stations) = stations(loads.model) else { continue };
         let Some(mut hung) = hung else {
             commands.entity(holder).insert(Hung::default());
             continue;
         };
+        // How fast the model flies: from its world position over a quarter of a second (frame
+        // to frame its fixed-step motion jitters).
+        if let Ok(g) = globals.get(holder) {
+            let at = origin.origin + g.translation().as_dvec3();
+            let now = time.elapsed_secs_f64();
+            match hung.world {
+                Some((was, then)) if now - then >= VEL_SPAN => {
+                    let v = ((at - was) / (now - then)).as_vec3();
+                    hung.vel = if v.length() < 1500.0 { v } else { hung.vel };
+                    hung.world = Some((at, now));
+                }
+                Some(_) => {}
+                None => hung.world = Some((at, now)),
+            }
+        }
+        let flying = !interior && hung.vel.length() > FLYING;
         hung.stations.resize_with(stations.len(), || None);
         for (k, st) in stations.iter().enumerate() {
             let (w, left) = loads.loads.get(st.station).copied().unwrap_or((-1, 0));
             let load = u8::try_from(w).ok().and_then(|w| st.loads.get(&w));
             if hung.stations[k].as_ref().map(|h| h.0) != load.map(|_| w) {
                 if let Some((_, rounds, rack)) = hung.stations[k].take() {
+                    // Jettisoned in flight: what still hung there falls away.
+                    let jettisoned = flying && w < 0;
                     for e in rounds.into_iter().chain(rack) {
-                        commands.entity(e).try_despawn();
+                        let hidden = shown.get(e).is_ok_and(|v| *v == Visibility::Hidden);
+                        match globals.get(e) {
+                            Ok(g) if jettisoned && !hidden => {
+                                let (scale, rotation, translation) =
+                                    g.to_scale_rotation_translation();
+                                commands
+                                    .spawn((
+                                        Falling { vel: hung.vel, age: 0.0 },
+                                        WorldPos(origin.origin + translation.as_dvec3()),
+                                        Transform { translation, rotation, scale },
+                                        Visibility::Inherited,
+                                        DespawnOnExit(crate::settings::AppState::Flight),
+                                    ))
+                                    .add_child(e);
+                                commands.entity(e).insert(Transform::IDENTITY);
+                            }
+                            _ => {
+                                commands.entity(e).try_despawn();
+                            }
+                        }
                     }
                 }
                 let Some(load) = load else { continue };
@@ -245,7 +366,8 @@ fn hang_stores(
                     commands.entity(parent).add_child(e);
                     Some(e)
                 };
-                let model = TABLE.models[&(w as u8)];
+                // The jet's own model of the store (the Rafale's tanks), else the store's.
+                let model = st.models.get(&(w as u8)).copied().unwrap_or(TABLE.models[&(w as u8)]);
                 let rounds: Option<Vec<Entity>> =
                     load.rounds.iter().map(|r| spawn(model, [r[0], r[1], r[2]], r[3])).collect();
                 let Some(rounds) = rounds else { continue };
@@ -256,10 +378,11 @@ fn hang_stores(
             // an empty JP233 and a rocket pod, a round its rockets, stay on).
             let stays =
                 matches!(w, CAMERA | FUEL_TANK | JP233) || stealth_sim::rockets::rocket_weapon(w);
+            let shut = st.kind == "bay" && !bay_open;
             if let Some((_, rounds, _)) = &hung.stations[k] {
                 for (i, &e) in rounds.iter().enumerate() {
                     if let Ok(mut v) = shown.get_mut(e) {
-                        v.set_if_neq(if stays || (i as i32) < left {
+                        v.set_if_neq(if !shut && (stays || (i as i32) < left) {
                             Visibility::Inherited
                         } else {
                             Visibility::Hidden
@@ -441,12 +564,16 @@ mod tests {
             AircraftKind::EA18G,
             AircraftKind::A6,
             AircraftKind::F14,
+            AircraftKind::F111,
+            AircraftKind::F4E,
+            AircraftKind::F15E,
             AircraftKind::Tornado,
             AircraftKind::A10,
             AircraftKind::AV8B,
+            AircraftKind::F35C,
         ] {
             let hung = stations(kind.spec().model).unwrap_or_else(|| panic!("{kind:?}"));
-            let lay = crate::loadout::layout(kind, false);
+            let lay = crate::loadout::layout(kind);
             assert_eq!(hung.len(), lay.hardpoints.len(), "{kind:?}");
             for (i, (h, st)) in lay.hardpoints.iter().zip(hung).enumerate() {
                 assert_eq!(st.station, i, "{kind:?}");

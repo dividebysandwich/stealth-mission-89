@@ -11,10 +11,6 @@ options-footer = Se guarda para los próximos vuelos; los ajustes de realismo se
 
 options-section-language = Idioma
 options-section-classic-modern = Clásico / Moderno
-options-cockpit = Cabina
-    .facts =
-        Moderna: pantallas de alta resolución con botones en el marco
-        Clásica: el panel de instrumentos de la era DOS y sus pantallas de 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Moderno: HUD de alta resolución en verde estilo F-16, con los modos NAV, AA y AG
@@ -130,6 +126,9 @@ options-scenery-distance = Distancia del escenario
     .facts = Poblaciones lejanas: 7–30 km; campos: 24–30 km. Las distancias de los árboles no cambian. El detalle automático en RV puede reducir las distancias del escenario.
 options-city-light-distance = Distancia de luces urbanas
     .facts = Farolas, ventanas y balizas de edificios, independientes de la distancia del escenario. El tiempo puede limitar la visibilidad.
+options-render-scale = Escala de renderizado
+    .facts = Dibuja la vista 3D a menor resolución y la estira a la ventana: más rápido en tarjetas gráficas lentas y pantallas de alta resolución, algo más borroso. Los menús siguen nítidos. No en RV.
+options-render-scale-forced = Resolución completa mientras Pixelize (Retro) está activado
 options-cloud-quality = Nubes
 cloud-quality-auto = Auto
     .facts = Baja en RV, alta en pantalla
@@ -181,6 +180,9 @@ options-keys-joystick = TECLAS Y JOYSTICK
     .facts =
         Asignar teclas, ejes y botones del joystick y del HOTAS
         Se guarda para los próximos vuelos
+options-mfd-panels = PANELES MFD
+    .facts =
+        Sus propios MFD: monitores que muestran las pantallas de la cabina, y sus botones
 options-section-head-tracking = Seguimiento de cabeza y ojos
 options-head-tracking = Seguimiento de cabeza y ojos
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Iluminación nocturna de cabina
     .facts =
         Una tenue luz roja de cabina al oscurecer (azul verdoso bajo las gafas)
         La master caution parpadea en ámbar sobre el panel mientras hay un aviso activo
+effect-cockpit-sky = Luz del cielo en la cabina
+    .facts =
+        El cielo ilumina la cabina desde arriba y el suelo desde abajo, no de forma uniforme
+        Al virar o alabear cambia qué superficies reciben la luz
+effect-cockpit-occlusion = Oclusión ambiental en la cabina
+    .facts =
+        Sombrea la cabina donde sus propias piezas tapan el cielo: el hueco de los pies, bajo la visera
+        Se calcula al cargar la cabina
+effect-screen-glare = Luz solar en las pantallas
+    .facts =
+        El sol y el cielo se reflejan en el cristal de las pantallas y desvaen la imagen
+        A la sombra de la visera se ven nítidas
+effect-dial-glass = Cristal de los instrumentos
+    .facts =
+        El sol destella y el cielo se refleja en el cristal de los instrumentos
+        No a la sombra de la visera
 effect-nvg = Gafas de visión nocturna
     .facts =
         Las luces intensas se expanden en halos, la imagen granula más en la oscuridad
@@ -229,6 +247,10 @@ effect-city-lights = Luces de la ciudad
     .facts =
         Sombreado moderno: de noche las ciudades brillan con luces suaves, más densas en el centro
         Los edificios altos muestran ventanas iluminadas
+effect-world-light = Iluminación del mundo
+    .facts =
+        Sombreado moderno: el sol ilumina el mundo con su propio color, el cielo y el suelo aclaran las sombras
+        La pintura de los aviones brilla y refleja el cielo, la bruma resplandece hacia el sol
 effect-glass = Reflejos en el cristal
     .facts =
         Shaders modernos: el cristal refleja el cielo
@@ -246,6 +268,7 @@ effect-ocean-waves = Océano simulado
 effect-vapour = Vapor y corriente descendente
     .facts =
         En virajes cerrados, estelas de vapor en las puntas de ala
+        Cerca de la velocidad del sonido, un cono de vapor envuelve el avión
         Un helicóptero en estacionario bajo levanta polvo, o espuma sobre el agua
         Los vehículos en marcha levantan polvo tras ellos
 effect-night-sky = Cielo nocturno
@@ -330,6 +353,17 @@ options-tracking-mouse = Mirada con ratón al seguir
     .facts =
         Activado: el botón derecho del ratón sigue girando y haciendo zoom en la vista de cabina
         Desactivado: mientras el tracker envía, el botón derecho del ratón no hace nada en la cabina
+options-tracking-level = Vista nivelada al seguir
+    .facts =
+        Activado: mientras el tracker envía, la vista frontal de cabina mira nivelada con el horizonte
+        Desactivado: la vista frontal sigue inclinada hacia el panel de instrumentos
+options-tracking-zoom = Zoom al inclinarse
+    .facts =
+        Sí: inclínese hacia la pantalla para acercar, hacia atrás para ampliar la vista (la inclinación ya no mueve el ojo)
+        No: inclinarse mueve el ojo en la cabina
+options-tracking-fov-default = Campo de visión, centrado
+options-tracking-fov-min = Campo de visión, inclinado hacia delante
+options-tracking-fov-max = Campo de visión, inclinado hacia atrás
 options-atc = Control de tráfico aéreo
     .facts =
         Llamadas de radio de torre, aproximación y GCA en los aeródromos amigos
@@ -353,3 +387,5 @@ effect-sharp-gauges = Sin MFD, instrumentos y tablilla de rodilla
     .facts =
         Pixelado: los MFD, la bola de actitud, los instrumentos, las luces, las lecturas, las etiquetas y la tablilla de rodilla se dibujan nítidos
 options-needs-pixelize = Requiere Pixelado
+options-needs-cockpit-lighting = Requiere Sombras o Luces puntuales
+options-needs-shadows = Requiere Sombras

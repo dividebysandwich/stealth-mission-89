@@ -30,14 +30,19 @@
 # along its local -Y (towards the pilot), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 
 F117_SCALE = 1.4706
@@ -320,6 +325,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -348,6 +359,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, or a disc in a bezel (the round instruments)."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     rot = rect_rotation(r)
     x, y, w, h = r
     if round:
@@ -405,7 +419,7 @@ def toggle(u, v, offset=0.0, up=True):
     """A toggle switch: a round base and a lever leaning up or down the panel."""
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), point(u, v, offset), rotation(u, v))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
 
 
@@ -561,7 +575,7 @@ for r in range(3):
         if (r + c) % 3 == 2:
             mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", n=KNOB), p)
             lean = Euler((math.radians(-30.0 if r % 2 else 30.0), 0, 0)).to_quaternion()
-            mesh_object("metal", box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.008, 0.0), lean), p - Vector((0, 0.003, 0)))
+            mesh_object("metal", box_mesh("metal", (0.004, 0.016, 0.004), "metal", lean @ Vector((0.0, -0.008, 0.0)), lean), p - Vector((0, 0.003, 0)))
         else:
             mesh_object("metal", cylinder_mesh("metal", 0.009 if r == 0 else 0.007, 0.012, "metal", n=KNOB), p)
 
@@ -585,13 +599,13 @@ plates = [
     ("black", (-366.0, -16.0, 64.0, 60.0)),  # RWR scope
     ("black", (-418.0, 46.0, 52.0, 146.0)),  # gear lights, gear handle, brake
     ("dark", (-364.0, 46.0, 60.0, 92.0)),  # flaps
-    ("black", (-288.0, 44.0, 184.0, 140.0)),  # armament
+    ("black", (-288.0, 44.0, 175.0, 140.0)),  # armament
     ("black", (294.0, -148.0, 72.0, 128.0)),  # engine display
     ("dark", (366.0, -108.0, 54.0, 142.0)),  # RWR and ECM
     ("dark", (290.0, -4.0, 76.0, 50.0)),  # countermeasures
     ("black", (118.0, 48.0, 158.0, 80.0)),  # fuel
     ("dark", (280.0, 50.0, 136.0, 80.0)),  # caution lights
-    ("black", (-100.0, 140.0, 200.0, 30.0)),  # target buttons
+    ("black", (-100.0, 148.0, 200.0, 30.0)),  # target buttons
     ("black", (118.0, 140.0, 298.0, 90.0)),  # switches under the fuel and caution panels
     ("black", (-418.0, 196.0, 314.0, 40.0)),  # switches under the armament panel
 ]
@@ -687,6 +701,8 @@ for r, sx, sy in (
     (scr["adi"], 1, 1),
     (faces["Item(Dial(Clock))"], -1, 1),
 ):
+    if instrument_ref.covers(INSTRUMENTS, faces, r):
+        continue
     u, v = corner(r, sx, sy)
     knob(u, v, 0.0045, 0.009, "dark", offset=PLATE)
 screen("screen_left", scr["left"], BEZEL - 0.006, "trackcam_left")
@@ -699,7 +715,7 @@ frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), UFC_RAISE, UF
 for f in layout["faces"]:
     if f["control"] is None:
         face(f["key"], f["rect"], PLATE + 0.0005, f["round"])
-        if f["key"].startswith("Item(Dial(") and not f["round"]:
+        if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), 0.0, PLATE + 0.005)
     elif f["kind"] == "osb":
@@ -722,7 +738,7 @@ def fitting(c, p):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + Vector((0.0, 0.0, 0.003)))
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + Vector((0.0, 0.0, 0.003)))
     elif c == "g":
         mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p)
     elif c == "r":
@@ -847,7 +863,7 @@ box("black", "black", (throttle.location.x, (y0 + y1) / 2, CONSOLE_FACE + 0.001)
 # Target buttons in a row under the standby instruments; the gear handle under the gear lights.
 for i, n in enumerate(["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]):
     o = objs[n]
-    u, v = -64.0 + 32.0 * i, 155.0
+    u, v = -64.0 + 32.0 * i, 163.0
     o.location = point(u, v, PLATE)
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = rotation(u, v)

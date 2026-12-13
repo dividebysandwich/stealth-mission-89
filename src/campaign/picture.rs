@@ -1,7 +1,8 @@
 //! The air picture the friendly side has, for the war map and the briefing map: its own
-//! aircraft and air defences (the Patriot and NASAMS batteries and Gepards a player can man), the enemy
-//! fighters its radars see, and the enemy air defences it knows of (from recon, or because they
-//! gave themselves away by painting the player or firing).
+//! aircraft and air defences (the Patriot and NASAMS batteries and Gepards a player can man), the
+//! other aircraft its sensors hold (`stealth_sim::air_picture`: unknown until identified as
+//! hostile), and the enemy air defences it knows of (from recon, or because they gave
+//! themselves away by painting the player or firing).
 
 use bevy_egui::egui;
 use stealth_campaign::{CampaignState, Side, SiteKind};
@@ -11,14 +12,14 @@ use stealth_sim::{AircraftKind, Sim, fflags, oflags};
 
 use super::unit_view::UnitRef;
 use crate::app6::{Affiliation, Dimension, Echelon, Icon, Symbol};
-use crate::map_draw::{self, FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView, app6};
+use crate::map_draw::{
+    self, FRIENDLY_BLUE, Layer, MISSILE_RED, MapLayers, MapTips, MapView, UNKNOWN_AMBER, app6,
+};
 use crate::menu::{BRIGHT, GREEN};
 
 /// Radar cover: friendly places (ground radars) and SAM sites, Patriot batteries, Gepards,
 /// friendly aircraft, the player (map units).
-const GROUND_RADAR: i32 = 0x1400;
-const GEPARD_RADAR: i32 = 0x400;
-const AIR_RADAR: i32 = 0xA00;
+use stealth_sim::air_picture::{AIR_RADAR, GEPARD_RADAR, GROUND_RADAR};
 const PLAYER_RADAR: i32 = 0x1400;
 /// Guns this close to a reconned place are known (6 km).
 const RECON_GUNS: i32 = 0x180;
@@ -153,7 +154,9 @@ pub fn supply_convoys(sim: &Sim) -> Vec<SupplyConvoy> {
 #[derive(Default)]
 pub struct Picture {
     pub friendly: Vec<Aircraft>,
+    /// The other aircraft the side's sensors hold: identified as hostile, and not yet.
     pub fighters: Vec<Aircraft>,
+    pub unknown: Vec<Aircraft>,
     pub sams: Vec<SamSite>,
     pub guns: Vec<Gun>,
     pub defences: Vec<Defence>,
@@ -187,8 +190,10 @@ pub fn friendly_eyes(state: Option<&CampaignState>, sim: &Sim) -> Vec<(i32, i32,
         .collect();
     for (k, u) in sim.units().iter().enumerate() {
         let reach = match u.kind {
-            GroundKind::PatriotRadar | GroundKind::NasamsRadar => GROUND_RADAR,
-            GroundKind::Gepard => GEPARD_RADAR,
+            GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::HawkRadar => {
+                GROUND_RADAR
+            }
+            GroundKind::Gepard | GroundKind::M163 => GEPARD_RADAR,
             _ => continue,
         };
         if !u.destroyed && sim.aaa_blue(k) {
@@ -230,11 +235,13 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
     let mut pic = Picture::default();
     let mut eyes = friendly_eyes(Some(state), sim);
     // The player's radar too, unless in standby.
+    let mut own_eyes = 0;
     if !sim.player_absent() {
         let p = sim.player();
         pic.player = Some((p.mx, p.my));
         if !sim.player_radar_off() {
             eyes.push((p.mx, p.my, PLAYER_RADAR));
+            own_eyes = 1;
         }
     }
     let mut enemies = Vec::new();
@@ -258,7 +265,27 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
             enemies.push(a);
         }
     }
-    pic.fighters = enemies.into_iter().filter(|a| seen_by(&eyes, a.x, a.y)).collect();
+    // The side's picture (the simulation's: its radars, its sight, their identifications),
+    // and the player's own radar; without one (a briefing before the campaign runs) the
+    // radars' cover, the aircraft in it hostile.
+    let shared = sim.air_picture().is_some();
+    let own: Vec<(i32, i32, i32)> =
+        if shared { eyes.split_off(eyes.len() - own_eyes) } else { Vec::new() };
+    for a in enemies {
+        let seen = if shared {
+            sim.air_seen(a.unit) || seen_by(&own, a.x, a.y)
+        } else {
+            seen_by(&eyes, a.x, a.y)
+        };
+        if !seen {
+            continue;
+        }
+        if !shared || sim.air_hostile(a.unit) {
+            pic.fighters.push(a);
+        } else {
+            pic.unknown.push(a);
+        }
+    }
     // SAM sites: reconned, or once detected by a friendly aircraft (`CampaignState` spotted).
     let objects = sim.objects();
     for s in state.sites.iter().filter(|s| s.kind == SiteKind::Sam && s.alive()) {
@@ -319,7 +346,10 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
                 u.kind,
                 GroundKind::PatriotRadar
                     | GroundKind::NasamsRadar
+                    | GroundKind::HawkRadar
                     | GroundKind::Gepard
+                    | GroundKind::M163
+                    | GroundKind::Chaparral
                     | GroundKind::Manpads
                     | GroundKind::DroneCenter
             ) {
@@ -456,7 +486,11 @@ pub(super) fn vehicle(painter: &egui::Painter, p: egui::Pos2, v: &Vehicle, k: f3
 /// a fixed or rotary wing air track, heading `None` for the legend's).
 pub(super) fn aircraft(painter: &egui::Painter, p: egui::Pos2, a: &Aircraft, col: egui::Color32) {
     if app6() {
-        let side = if col == MISSILE_RED { Affiliation::Hostile } else { Affiliation::Friend };
+        let side = match col {
+            MISSILE_RED => Affiliation::Hostile,
+            UNKNOWN_AMBER => Affiliation::Unknown,
+            _ => Affiliation::Friend,
+        };
         let icon = if a.helicopter { Icon::RotaryWing } else { Icon::FixedWing };
         let mut sym = Symbol::new(side, Dimension::Air, icon);
         if a.unit != usize::MAX {
@@ -521,7 +555,10 @@ pub fn draw(
         let c = at(d.x, d.y);
         let battery = d.kind.battery_radar();
         let (layer, reach_layer) = match battery {
-            Some(SamBattery::Patriot) => (Layer::Patriots, Some(Layer::PatriotReach)),
+            // The Hawk: the Patriot's stand-in in the eras before it.
+            Some(SamBattery::Patriot | SamBattery::Hawk) => {
+                (Layer::Patriots, Some(Layer::PatriotReach))
+            }
             Some(SamBattery::Nasams) => (Layer::Nasams, Some(Layer::NasamsReach)),
             None => (Layer::Gepards, None),
         };
@@ -663,23 +700,27 @@ pub fn draw(
     }
     for g in &pic.guns {
         let c = at(g.x, g.y);
-        if layers.shows(Layer::EngagementRange) {
-            let reach = stealth_sim::campaign::gun_reach(g.kind);
+        // A KS-19 battery's Fire Can: no gun of its own (its guns show their reach).
+        let reach = stealth_sim::campaign::gun_reach(g.kind);
+        if layers.shows(Layer::EngagementRange) && reach > 0.0 {
             painter.add(map_draw::engagement_circle(c, reach / view.scale, 0.6));
         }
         if layers.shows(Layer::Guns) {
             let ink = lit(UnitRef::Aaa(g.index));
             scaled(c, &|p, c| map_draw::marked(p, ink, || gun(p, c, g.kind, 0.7)));
-            let kind = if g.kind == GroundKind::Manpads {
-                t!("mt-enemy-manpads")
-            } else {
-                t!("mt-enemy-gun")
+            let kind = match g.kind {
+                GroundKind::Manpads => t!("mt-enemy-manpads"),
+                GroundKind::FireCan => t!("mt-enemy-gun-radar"),
+                _ => t!("mt-enemy-gun"),
             };
-            let reach = stealth_sim::campaign::gun_reach(g.kind);
             let what = g.kind;
-            tips.add(c, kind, g.kind.name(), MISSILE_RED)
-                .line(t!("mt-engagement-range", km = format!("{:.1}", reach / 64.0)))
-                .symbol(move |p, c| gun(p, c, what, 0.7));
+            let tip = tips.add(c, kind, g.kind.name(), MISSILE_RED);
+            let tip = if reach > 0.0 {
+                tip.line(t!("mt-engagement-range", km = format!("{:.1}", reach / 64.0)))
+            } else {
+                tip
+            };
+            tip.symbol(move |p, c| gun(p, c, what, 0.7));
         }
     }
     if layers.shows(Layer::EnemyFighters) {
@@ -688,6 +729,18 @@ pub fn draw(
             let ink = lit(UnitRef::Flight { index: a.unit, spec: a.spec });
             scaled(p, &|pa, p| map_draw::marked(pa, ink, || aircraft(pa, p, a, MISSILE_RED)));
             aircraft_tip(tips, p, a, false);
+        }
+    }
+    // Not identified: no type, nothing to watch.
+    if layers.shows(Layer::UnknownAircraft) {
+        for a in &pic.unknown {
+            let p = at(a.x, a.y);
+            scaled(p, &|pa, p| aircraft(pa, p, a, UNKNOWN_AMBER));
+            let heading = (a.heading as u16 as f32 / 65536.0 * 360.0).round() as i32 % 360;
+            let a = a.clone();
+            tips.add(p, t!("pic-unknown-aircraft"), "", UNKNOWN_AMBER)
+                .line(t!("mt-heading", heading = format!("{heading:03}")))
+                .symbol(move |p, c| aircraft(p, c, &a, UNKNOWN_AMBER));
         }
     }
     for a in &pic.friendly {
@@ -728,6 +781,7 @@ pub(super) fn defence_name(kind: GroundKind) -> &'static str {
     match kind {
         GroundKind::PatriotRadar => t!("ops-patriot"),
         GroundKind::NasamsRadar => t!("ops-nasams"),
+        GroundKind::HawkRadar => "I-HAWK",
         k => k.name_on(true),
     }
 }
@@ -740,10 +794,11 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
     if app6() {
         let sym = |icon| Symbol::new(Affiliation::Friend, Dimension::Ground, icon);
         let sym = match kind {
-            GroundKind::PatriotRadar | GroundKind::NasamsRadar => {
+            GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::HawkRadar => {
                 sym(Icon::AirDefenceMissile).echelon(Echelon::Battery)
             }
-            GroundKind::Gepard => sym(Icon::AirDefenceGun).tracked(),
+            GroundKind::Gepard | GroundKind::M163 => sym(Icon::AirDefenceGun).tracked(),
+            GroundKind::Chaparral => sym(Icon::AirDefenceMissile).tracked(),
             GroundKind::DroneCenter => {
                 Symbol::new(Affiliation::Friend, Dimension::Installation, Icon::Uav)
             }
@@ -754,7 +809,7 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
     }
     let stroke = egui::Stroke::new(1.5, FRIENDLY_BLUE);
     match kind {
-        GroundKind::PatriotRadar => {
+        GroundKind::PatriotRadar | GroundKind::HawkRadar => {
             let r = egui::Rect::from_center_size(p, egui::vec2(9.0, 9.0));
             painter.rect_filled(r, 0.0, FRIENDLY_BLUE.gamma_multiply(0.35));
             painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
@@ -769,11 +824,20 @@ pub(super) fn defence(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, 
                 painter.line_segment([p + egui::vec2(dx, 2.0), p + egui::vec2(dx, -2.0)], stroke);
             }
         }
-        GroundKind::Gepard => {
+        GroundKind::Gepard | GroundKind::M163 => {
             let r = egui::Rect::from_center_size(p, egui::vec2(7.0, 7.0));
             painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
             for dx in [-1.5, 1.5] {
                 painter.line_segment([p + egui::vec2(dx, -3.5), p + egui::vec2(dx, -7.5)], stroke);
+            }
+        }
+        // A Chaparral: a square with its two pairs of rails raised either side.
+        GroundKind::Chaparral => {
+            let r = egui::Rect::from_center_size(p, egui::vec2(7.0, 7.0));
+            painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
+            for dx in [-3.5, 3.5] {
+                let foot = p + egui::vec2(dx, 1.5);
+                painter.line_segment([foot, foot + egui::vec2(dx * 0.6, -8.0)], stroke);
             }
         }
         // A drone command center: a square with a drone's wings in it.
@@ -820,6 +884,9 @@ pub fn legend(ui: &mut egui::Ui, layers: &mut MapLayers, pic: Option<&Picture>) 
     });
     layers.legend(ui, Layer::EnemyFighters, t!("pic-enemy-fighter"), |p, c0| {
         aircraft(p, c0, &a(false), MISSILE_RED);
+    });
+    layers.legend(ui, Layer::UnknownAircraft, t!("pic-unknown-aircraft"), |p, c0| {
+        aircraft(p, c0, &a(false), UNKNOWN_AMBER);
     });
     layers.legend(ui, Layer::Patriots, t!("ops-patriot"), |p, c0| {
         defence(p, c0, GroundKind::PatriotRadar, 0.8)
@@ -907,13 +974,13 @@ pub fn legend(ui: &mut egui::Ui, layers: &mut MapLayers, pic: Option<&Picture>) 
 }
 
 /// The unit nearest a screen point on the map (within a few points, `k` times as many for
-/// symbols drawn `k` times their size), and its name.
+/// symbols drawn `k` times their size), its name, and how far from it the point is.
 pub fn pick(
     view: &MapView,
     pic: &Picture,
     at: egui::Pos2,
     k: f32,
-) -> Option<(super::unit_view::UnitRef, String)> {
+) -> Option<(super::unit_view::UnitRef, String, f32)> {
     use super::unit_view::UnitRef;
     let screen = |x: i32, y: i32| view.to_screen(x as f32, y as f32);
     let mut best: Option<(f32, UnitRef, String)> = None;
@@ -942,5 +1009,5 @@ pub fn pick(
     for d in &pic.defences {
         consider(screen(d.x, d.y), UnitRef::Aaa(d.index), defence_name(d.kind).to_string());
     }
-    best.map(|b| (b.1, b.2))
+    best.map(|b| (b.1, b.2, b.0))
 }

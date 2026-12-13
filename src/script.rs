@@ -9,13 +9,16 @@
 //! `msl<2:ViewChase` / `air<2:HudMode` = an enemy missile / an airborne aircraft within 2 km. The step `Screenshot` takes the
 //! `--screenshot` picture at that moment. `yaw=0.5` sets the rudder, `throttle=0.8` holds an
 //! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
-//! target button, `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
+//! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
 //! lock does), `press=Gear` pushes the 3D-cockpit control bound to that action
 //! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
 //! F-14 control, `tomcat::Key`) and `osb=r2`
 //! pushes an MFD bezel button (`l` / `r` / `t`: the left, right or third MFD; 0..4 along the
-//! top, 5..9 along the bottom, 10..14 down the left edge, 15..19 down the right). In a coop game `say=Hello there` sends a chat message and
+//! top, 5..9 along the bottom, 10..14 down the left edge, 15..19 down the right); `posb=1:6`
+//! pushes button 6 of the player's MFD1 panel, as a bound button does (`cockpit3d::physical`);
+//! `touch=0.5/0.2` taps the F-35C's panoramic display there (across / down, 0..1), `touch=l:0.5/0.95`
+//! the Rafale's left lateral display (`r:` the right one, `m:` its touch menu). In a coop game `say=Hello there` sends a chat message and
 //! `type=Hello` opens the chat field with that text (no commas in either).
 
 use bevy::prelude::*;
@@ -68,17 +71,29 @@ enum Step {
     Gun(bool),
     /// Holds or releases "lock cursor target" (`mark=1`, `mark=0`).
     Mark(bool),
+    /// Magnifies the cockpit view (`zoom=4`; 1 as normal).
+    ViewZoom(f32),
     /// Holds or releases the radio's push-to-talk (`talk=1`, `talk=0`).
     Talk(bool),
     /// Locks another player's aircraft by pilot id (`lockpilot=1`).
     LockPilot(u8),
     /// Pushes an MFD bezel button (`osb=r2`).
     Osb(crate::mfd::MfdSide, u8),
+    /// Pushes a bezel button of the player's MFD panel (`posb=1:6`: MFD1's button 6, numbered
+    /// like a real one), as a bound button does (`cockpit3d::physical`).
+    PanelOsb(u8, u8),
+    /// Taps the F-35C's panoramic display (`touch=0.5/0.2`: across, down, 0..1).
+    Touch(Vec2),
+    /// Taps one of the Rafale's touchscreens (`touch=l:0.5/0.95`: the left lateral display,
+    /// `r:` the right one, `m:` the touch menu).
+    RafaleTouch(crate::rafale::Screen, Vec2),
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
-    /// Makes the radio menu's call on key n (`radio=1`: engage my target).
+    /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29 (`radio=1`, `radio=a2`, `radio=t1`).
     Radio(u8),
+    /// Makes a crew station call (`crew=noe`, `crew=attack-primary`: `crew_orders::CrewCall`).
+    Crew(crate::crew_orders::CrewCall),
 }
 
 #[derive(Clone, Copy)]
@@ -115,10 +130,15 @@ struct Axes {
     trigger: bool,
     gun: bool,
     mark: bool,
+    magnify: Option<f32>,
     talk: bool,
     lock_pilot: Option<u8>,
     osb: Option<(crate::mfd::MfdSide, u8)>,
+    panel_osb: Option<(u8, u8)>,
+    touch: Option<Vec2>,
+    rafale_touch: Option<(crate::rafale::Screen, Vec2)>,
     radio: Option<u8>,
+    crew: Option<crate::crew_orders::CrewCall>,
 }
 
 fn parse_step(what: &str) -> Option<Step> {
@@ -142,6 +162,8 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::Gun(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("mark=") {
         Step::Mark(x.parse::<u8>().ok()? != 0)
+    } else if let Some(x) = what.strip_prefix("zoom=") {
+        Step::ViewZoom(x.parse::<f32>().ok()?.max(1.0))
     } else if let Some(x) = what.strip_prefix("talk=") {
         Step::Talk(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("lockpilot=") {
@@ -155,8 +177,36 @@ fn parse_step(what: &str) -> Option<Step> {
             _ => return None,
         };
         Step::Osb(side, x[1..].parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("posb=") {
+        let (panel, n) = x.split_once(':')?;
+        let panel: u8 = panel.parse().ok()?;
+        Step::PanelOsb(panel.checked_sub(1)?, n.parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("touch=") {
+        use crate::rafale::Screen;
+        let screen = match x.get(..2) {
+            Some("l:") => Some(Screen::Left),
+            Some("r:") => Some(Screen::Right),
+            Some("m:") => Some(Screen::Menu),
+            Some("a:") => Some(Screen::Autopilot),
+            _ => None,
+        };
+        let (u, v) = x.get(if screen.is_some() { 2 } else { 0 }..)?.split_once('/')?;
+        let uv = Vec2::new(u.parse().ok()?, v.parse().ok()?);
+        match screen {
+            Some(s) => Step::RafaleTouch(s, uv),
+            None => Step::Touch(uv),
+        }
     } else if let Some(x) = what.strip_prefix("radio=") {
-        Step::Radio(x.parse().ok()?)
+        // `radio=n` the wingman's call on key n, `radio=an` the AWACS's, `radio=tn` the ATC's.
+        let (base, n) = match x.as_bytes().first()? {
+            b'a' => (10, &x[1..]),
+            b't' => (20, &x[1..]),
+            _ => (0, x),
+        };
+        let n: u8 = n.parse().ok()?;
+        Step::Radio(base + n.min(9))
+    } else if let Some(x) = what.strip_prefix("crew=") {
+        Step::Crew(crate::crew_orders::CrewCall::from_name(x)?)
     } else if let Some(x) = what.strip_prefix("say=") {
         Step::Say(x.to_string())
     } else if let Some(x) = what.strip_prefix("type=") {
@@ -210,6 +260,9 @@ type Presses<'w> = (
     MessageWriter<'w, crate::cockpit3d::PressControl>,
     MessageWriter<'w, crate::intruder::PressKey>,
     MessageWriter<'w, crate::tomcat::PressKey>,
+    MessageWriter<'w, crate::phantom::PressKey>,
+    MessageWriter<'w, crate::strike_eagle::ufc::PressKey>,
+    MessageWriter<'w, crate::ifei::PressKey>,
 );
 
 fn apply(
@@ -239,10 +292,15 @@ fn apply(
         Step::Trigger(t) => axes.trigger = *t,
         Step::Gun(t) => axes.gun = *t,
         Step::Mark(t) => axes.mark = *t,
+        Step::ViewZoom(z) => axes.magnify = Some(*z),
         Step::Talk(t) => axes.talk = *t,
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
+        Step::PanelOsb(panel, n) => axes.panel_osb = Some((*panel, *n)),
+        Step::Touch(uv) => axes.touch = Some(*uv),
+        Step::RafaleTouch(s, uv) => axes.rafale_touch = Some((*s, *uv)),
         Step::Radio(k) => axes.radio = Some(*k),
+        Step::Crew(c) => axes.crew = Some(*c),
         Step::Say(text) => notices.outbox.push(text.clone()),
         Step::Type(text) => notices.typing = Some(text.clone()),
         Step::Press(name) => {
@@ -262,6 +320,27 @@ fn apply(
             {
                 // An F-14 control (`press=Tomcat(Wcs(TwsAuto))`).
                 presses.2.write(crate::tomcat::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Phantom(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::phantom::Key::parse)
+            {
+                // An F-4E control (`press=Phantom(Station(Li))`).
+                presses.3.write(crate::phantom::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("StrikeEagle(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::strike_eagle::ufc::Key::parse)
+            {
+                // An F-15E up-front control's key (`press=StrikeEagle(Menu)`).
+                presses.4.write(crate::strike_eagle::ufc::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Ifei(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::ifei::Key::parse)
+            {
+                // An F/A-18E IFEI key (`press=Ifei(Up)`).
+                presses.5.write(crate::ifei::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }
@@ -289,10 +368,16 @@ fn run_script(
     mut locks: MessageWriter<crate::avionics::LockRequest>,
     mut hud: ResMut<crate::hud::HudState>,
     mfd: Res<crate::mfd::MfdState>,
-    mut mfd_cmds: MessageWriter<crate::mfd::MfdCommand>,
+    (mut mfd_cmds, mut panel_osbs, mut pcd_taps, mut rafale_taps): (
+        MessageWriter<crate::mfd::MfdCommand>,
+        MessageWriter<crate::cockpit3d::physical::PanelOsb>,
+        MessageWriter<crate::f35::pcd::PcdTouch>,
+        MessageWriter<crate::rafale::RafaleTouch>,
+    ),
     mut notices: ResMut<crate::player_notices::PlayerNotices>,
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
     mut radio: ResMut<crate::radio_menu::RadioMenu>,
+    mut view: Option<ResMut<crate::camera::ViewState>>,
 ) {
     if script.steps.is_empty() && script.conditional.is_empty() {
         return;
@@ -357,9 +442,21 @@ fn run_script(
     if let Some(k) = script.axes.radio.take() {
         radio.script_pick = Some(k);
     }
+    if let Some(c) = script.axes.crew.take() {
+        radio.crew_pick = Some(c);
+    }
     if let Some(k) = script.axes.lock_pilot.take() {
         hud.mode = crate::hud::HudMode::Air;
         locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Pilot(k)));
+    }
+    if let Some(uv) = script.axes.touch.take() {
+        pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+    }
+    if let Some((screen, uv)) = script.axes.rafale_touch.take() {
+        rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
+    }
+    if let Some((panel, n)) = script.axes.panel_osb.take() {
+        panel_osbs.write(crate::cockpit3d::physical::PanelOsb(panel, n));
     }
     if let Some((side, slot)) = script.axes.osb.take() {
         match crate::mfd::osb(side, slot, &mfd).map(|o| o.1) {
@@ -383,6 +480,9 @@ fn run_script(
     controls.fire |= script.axes.trigger;
     controls.gun |= script.axes.gun;
     controls.mark |= script.axes.mark;
+    if let (Some(m), Some(view)) = (script.axes.magnify.take(), view.as_mut()) {
+        view.magnify = m;
+    }
     controls.talk |= script.axes.talk;
     if script.axes.throttle.is_some() {
         controls.throttle = script.axes.throttle;
@@ -403,12 +503,21 @@ fn step_name(s: &Step) -> String {
         Step::Trigger(t) => format!("trigger={}", *t as u8),
         Step::Gun(t) => format!("gun={}", *t as u8),
         Step::Mark(t) => format!("mark={}", *t as u8),
+        Step::ViewZoom(z) => format!("zoom={z}"),
         Step::Talk(t) => format!("talk={}", *t as u8),
         Step::LockPilot(k) => format!("lockpilot={k}"),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
+        Step::PanelOsb(panel, n) => format!("posb={}:{n}", panel + 1),
+        Step::Touch(uv) => format!("touch={}/{}", uv.x, uv.y),
+        Step::RafaleTouch(s, uv) => format!("touch={s:?}:{}/{}", uv.x, uv.y),
         Step::Say(t) => format!("say={t}"),
-        Step::Radio(k) => format!("radio={k}"),
+        Step::Radio(k) => match k / 10 {
+            1 => format!("radio=a{}", k % 10),
+            2 => format!("radio=t{}", k % 10),
+            _ => format!("radio={k}"),
+        },
         Step::Type(t) => format!("type={t}"),
+        Step::Crew(c) => format!("crew={}", c.name()),
     }
 }
 

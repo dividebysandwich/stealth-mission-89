@@ -7,8 +7,8 @@ pub struct WorldObject {
     /// Name index.
     pub name: u16,
     /// Map units (world = map << 5; map y grows southward).
-    pub x: u16,
-    pub y: u16,
+    pub x: i32,
+    pub y: i32,
     pub unit_type: i16,
     /// 0x100 airbase, 0x200 large, 0x400 waypoint, 0x800 disabled.
     pub target_flags: i16,

@@ -6,6 +6,9 @@ loadout-briefed = INSTRUKTAŽAS
 loadout-own = Jūsų pačių ginkluotė: ji vėl bus kituose tokio tipo misijose su šiuo orlaiviu. { loadout-briefed } grąžina misijos ginkluotę.
 loadout-clear = IŠVALYTI
     .facts = Visi pakabos taškai tušti
+loadout-sync = SINCHR. GRANDĮ
+    .facts = Kiti šios misijos dalyviai, dar esantys instruktaže, gauna šį orlaivį ir šią ginkluotę
+loadout-synced = Orlaivis ir ginkluotė iš { $name }, misijos planuotojo
 loadout-done = GERAI
 loadout-no-hardpoints = Nėra pakabos taškų
 loadout-no-stores = Šis orlaivis nenešioja krovinio
@@ -15,7 +18,6 @@ loadout-out-of-stock = Šiai misijai atsargų nėra
 loadout-mirror = Vienodai abiejose pusėse
     .facts = Pakrauna ir { $station }
 loadout-stores = Krovinys
-loadout-realistic-f117 = Realistiška F-117A ginkluotė
 loadout-stations = Pakabinimo taškai
 loadout-click-drawing = Arba spustelėkite tašką brėžinyje
 loadout-needs-equipment = Misijai reikia jos kameros arba specialios įrangos
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Kairysis šoninis skyrius (Sidewinder)
 hardpoint-f22-left-main-bay = Pagrindinis skyrius, kairioji pusė
 hardpoint-f22-right-main-bay = Pagrindinis skyrius, dešinioji pusė
 hardpoint-f22-right-side-bay = Dešinysis šoninis skyrius (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stotis 4, kairysis skyrius, išorinė
+hardpoint-f35c-5-left-inner-bay = Stotis 5, kairysis skyrius, vidinė (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stotis 7, dešinysis skyrius, vidinė (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stotis 8, dešinysis skyrius, išorinė
 hardpoint-fa18e-8-right-inner-wing = Stotis 8, dešinysis vidinis sparnas
 hardpoint-fa18e-10-right-outer-wing = Stotis 10, dešinysis išorinis sparnas
 hardpoint-fa18e-11-right-wingtip = Stotis 11, dešinysis sparno galas
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stotis 6, priekinis tunelis, dešinė
 hardpoint-f14-7-right-nacelle = Stotis 7, dešinioji variklio gondola
 hardpoint-f14-8b-right-glove = Stotis 8B, dešinysis sparno šaknies pilonas
 hardpoint-f14-8a-right-shoulder = Stotis 8A, dešinysis peties bėgis
+hardpoint-f111-3a-left-rail = Stotis 3A, kairysis Sidewinder bėgelis
+hardpoint-f111-3-left-outer-wing = Stotis 3, kairysis išorinis sparnas
+hardpoint-f111-4-left-inner-wing = Stotis 4, kairysis vidinis sparnas
+hardpoint-f111-5-right-inner-wing = Stotis 5, dešinysis vidinis sparnas
+hardpoint-f111-6-right-outer-wing = Stotis 6, dešinysis išorinis sparnas
+hardpoint-f111-6a-right-rail = Stotis 6A, dešinysis Sidewinder bėgelis
+hardpoint-f4-1-left-outboard = Stotis 1, kairysis išorinis pilonas
+hardpoint-f4-2a-left-outer-rail = Stotis 2A, kairysis išorinis Sidewinder bėgelis
+hardpoint-f4-2-left-inboard = Stotis 2, kairysis vidinis pilonas
+hardpoint-f4-2b-left-inner-rail = Stotis 2B, kairysis vidinis Sidewinder bėgelis
+hardpoint-f4-3-left-forward-well = Stotis 3, kairysis priekinis Sparrow lizdas
+hardpoint-f4-4-left-aft-well = Stotis 4, kairysis galinis Sparrow lizdas
+hardpoint-f4-5-centreline = Stotis 5, centrinė linija
+hardpoint-f4-6-right-aft-well = Stotis 6, dešinysis galinis Sparrow lizdas
+hardpoint-f4-7-right-forward-well = Stotis 7, dešinysis priekinis Sparrow lizdas
+hardpoint-f4-8b-right-inner-rail = Stotis 8B, dešinysis vidinis Sidewinder bėgelis
+hardpoint-f4-8-right-inboard = Stotis 8, dešinysis vidinis pilonas
+hardpoint-f4-8a-right-outer-rail = Stotis 8A, dešinysis išorinis Sidewinder bėgelis
+hardpoint-f4-9-right-outboard = Stotis 9, dešinysis išorinis pilonas
+hardpoint-f15e-2a-left-outer-rail = Stotis 2A, kairysis išorinis raketos bėgelis
+hardpoint-f15e-2-left-wing = Stotis 2, kairiojo sparno pilonas
+hardpoint-f15e-2b-left-inner-rail = Stotis 2B, kairysis vidinis raketos bėgelis
+hardpoint-f15e-lcft-outer = Kairysis konforminis bakas, išorinė eilė
+hardpoint-f15e-lcft-inner = Kairysis konforminis bakas, vidinė eilė
+hardpoint-f15e-3c-left-forward-cft = Stotis 3C, kairysis konforminis bakas, priekinė raketa
+hardpoint-f15e-4c-left-aft-cft = Stotis 4C, kairysis konforminis bakas, galinė raketa
+hardpoint-f15e-7c-right-aft-cft = Stotis 7C, dešinysis konforminis bakas, galinė raketa
+hardpoint-f15e-6c-right-forward-cft = Stotis 6C, dešinysis konforminis bakas, priekinė raketa
+hardpoint-f15e-rcft-inner = Dešinysis konforminis bakas, vidinė eilė
+hardpoint-f15e-rcft-outer = Dešinysis konforminis bakas, išorinė eilė
+hardpoint-f15e-8b-right-inner-rail = Stotis 8B, dešinysis vidinis raketos bėgelis
+hardpoint-f15e-8-right-wing = Stotis 8, dešiniojo sparno pilonas
+hardpoint-f15e-8a-right-outer-rail = Stotis 8A, dešinysis išorinis raketos bėgelis
 hardpoint-c5-hold = Krovinių skyrius (numetami padėklai)
 hardpoint-ch47-cabin = Salonas (parašiutininkai)
 weapon-role-21 = Oras-oras, infraraudonųjų spindulių vedimas, labai trumpas nuotolis
@@ -253,5 +292,32 @@ weapon-role-39 = Oras-oras, pusiau aktyvus radaro vedimas, vidutinis nuotolis
 employment-39 =
     Nuotolis: 1-31 km, toliau iš priekio
     Laikykite radaro vieno taikinio sekimą iki pataikymo
-loadout-wingman = SPARNININKAS
-    .facts = DI sparnininkas tuo pačiu orlaiviu su ta pačia ginkluote prisijungia ore; radijo meniu (\) duoda jam įsakymus
+# AIM-174B
+weapon-role-40 = Oras-oras, radaru valdoma, didelis nuotolis
+employment-40 = Nuotolis: 3-112 km, toliau iš priekio
+# ALARM
+weapon-role-41 = Priešradarinė raketa su laukimo režimu: radarai ir SAM objektai
+employment-41 =
+    Nuotolis: 9-32 km į užfiksuotą radarą
+    Kitaip ji pakyla virš taško, 30 s kabo ant parašiuto ir smigia į apačioje įsijungusį radarą
+# MICA IR
+weapon-role-42 = Oras-oras, infraraudonųjų spindulių vedimas, vidutinis nuotolis
+employment-42 = Nuotolis: 1-22 km, toliau iš priekio
+# MICA EM
+weapon-role-43 = Oras-oras, radaro vedimas, vidutinis nuotolis
+employment-43 = Nuotolis: 1-36 km, toliau iš priekio
+# AASM Hammer
+weapon-role-44 = Sklandanti bomba: sklendžia į nurodytą tašką; nuotolis auga su numetimo aukščiu ir greičiu
+employment-44 =
+    Taikoma į konteinerio tašką arba žemės užrakinimą, kitaip į pagrindinį taikinį
+    Nuotolis: apie 14 km žemai, iki 55 km iš aukštai; oro gynyba gali ją numušti
+loadout-wingmen = SPARNININKAI
+    .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Rinkti žvalgybos duomenis apie DLIR sekamą taikinį
+employment-sigint =
+    Pasirinkite SIGINT POD; Enter įjungia ir išjungia rinkimą.
+    Atidarykite skyrių ir laikykite žvalgybos taikinį užfiksuotą DLIR, rinkimo nuotolyje.
+    Maskavimas, atmintis, prarastas sekimas, oras ir uždarytos durys sustabdo rinkimą; pažanga saugoma kiekvienam taikiniui.
+    Reikiamas nuotolis ir laikas priklauso nuo sudėtingumo; pažangą rodo vidurinis MFD.

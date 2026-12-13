@@ -23,6 +23,16 @@ pub enum Screen {
     Third,
     Fourth,
     Hud,
+    /// The A-6's: the pilot's vertical and horizontal displays, the bombardier/navigator's
+    /// radar indicator and sensor scope.
+    Vdi,
+    Phd,
+    Dvri,
+    Sensor,
+    /// The F-14 radar intercept officer's detail data, tactical information and ECM displays.
+    Ddd,
+    Tid,
+    Ecmd,
     Console(displays::ConsoleScreen),
 }
 
@@ -34,16 +44,25 @@ impl Screen {
             Screen::Third => CanvasRole::Third,
             Screen::Fourth => CanvasRole::Fourth,
             Screen::Hud => CanvasRole::Hud,
+            Screen::Vdi => CanvasRole::Vdi,
+            Screen::Phd => CanvasRole::Phd,
+            Screen::Dvri => CanvasRole::Dvri,
+            Screen::Sensor => CanvasRole::Sensor,
+            Screen::Ddd => CanvasRole::Ddd,
+            Screen::Tid => CanvasRole::Tid,
+            Screen::Ecmd => CanvasRole::Ecmd,
             Screen::Console(s) => CanvasRole::Console(s),
         }
     }
 }
 
-/// Which model: an aircraft's front cockpit, or a console (`CONSOLE_MODEL`,
-/// `DRONE_CONSOLE_MODEL`, the MH-60R's cabin console).
+/// Which model: an aircraft's front cockpit, its other crew member's (the back seat, the
+/// A-6's right one), or a console (`CONSOLE_MODEL`, `DRONE_CONSOLE_MODEL`, the MH-60R's cabin
+/// console).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seat {
     Cockpit(AircraftKind),
+    Crew(AircraftKind),
     Console(&'static str),
 }
 
@@ -66,10 +85,10 @@ impl SceneCockpits<'_> {
     /// The eye point of a seat (the aircraft's frame, m), the cockpit's root sits there.
     pub fn eye(&self, seat: Seat) -> Vec3 {
         match seat {
-            Seat::Cockpit(kind) => {
+            Seat::Cockpit(kind) | Seat::Crew(kind) => {
                 let s = Settings {
                     aircraft: kind,
-                    gunner_cockpit: false,
+                    gunner_cockpit: matches!(seat, Seat::Crew(_)),
                     asw_console: false,
                     vr: false,
                     ..self.settings.clone()
@@ -80,16 +99,19 @@ impl SceneCockpits<'_> {
         }
     }
 
-    /// The model is loaded.
+    /// The model is loaded, and the analog instruments' library.
     pub fn ready(&self, seat: Seat) -> bool {
         let (_, stem, _) = self.choice(seat);
-        self.models.0.get(stem).is_some_and(|f| self.server.is_loaded_with_dependencies(f))
+        let loaded = |f: &Handle<Gltf>| self.server.is_loaded_with_dependencies(f);
+        self.models.0.get(stem).is_some_and(loaded)
+            && self.models.0.get(super::instruments::LIBRARY).is_none_or(loaded)
     }
 
     fn choice(&self, seat: Seat) -> (layout::PanelStyle, &'static str, f32) {
         match seat {
-            Seat::Cockpit(kind) => {
-                let s = Settings { aircraft: kind, gunner_cockpit: false, ..self.settings.clone() };
+            Seat::Cockpit(kind) | Seat::Crew(kind) => {
+                let gunner_cockpit = matches!(seat, Seat::Crew(_));
+                let s = Settings { aircraft: kind, gunner_cockpit, ..self.settings.clone() };
                 let (style, stem) = s.cockpit();
                 (style, stem, kind.spec().cockpit_model_scale())
             }
@@ -145,6 +167,12 @@ impl SceneCockpits<'_> {
             &mut self.images,
         );
         spawner.tc_wide = tc.clone();
+        spawner.occlusion = self.settings.effects.cockpit_occlusion;
+        spawner.library = self.models.0.get(super::instruments::LIBRARY).cloned();
+        // In the browser it would hold the page for most of a second at the scene's cut (one
+        // thread): it comes over the scene's first frames (`SM89_DEFER_OCCLUSION` elsewhere).
+        spawner.defer_occlusion =
+            cfg!(target_arch = "wasm32") || std::env::var_os("SM89_DEFER_OCCLUSION").is_some();
         spawner.spawn(commands, &self.assets, &file, root);
         Some(root)
     }

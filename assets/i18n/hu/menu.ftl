@@ -105,6 +105,18 @@ kind-drone-defense = Drónvédelem
         Csak Ukrajna, Finn-öböl és Suwałki-folyosó
         Geran csapásmérő drónok hullámának megállítása, mielőtt várost vagy atomerőművet érne
         Majd a kilövőhelyük bombázása
+quick-patriot = Patriot üteg
+    .facts =
+        Vedd át egy Patriot üteg konzolját
+        Ellenséges csapásmérő gépek támadják az általa védett repülőteret
+quick-gepard = Gepard
+    .facts =
+        Vedd át egy Gepard légvédelmi gépágyút
+        Helikopterek, repülőgépek és csapásmérő drónok támadják az általa védett repülőteret
+quick-drones = Drón-irányítóközpont
+    .facts =
+        Irányíts felderítő, csapásmérő és elfogó drónokat a frontról
+        Keresd meg és semmisítsd meg a közeli ellenséges gépágyúkat és légvédelmi rakétákat
 
 ## Ellenfelek
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Sok
     .facts =
         Egy második járőr mindegyik mellett
         Kétszer gyakoribb riasztásos felszállások
+section-length = Küldetés hossza
+length-short = Rövid
+    .facts =
+        Célpontok a bázisok közelében
+        Rövid szakaszok, a szokásos útvonal körülbelül fele
+length-medium = Közepes
+    .facts =
+        A szokásos távolságok
+        Alapbeállítás
+length-long = Hosszú
+    .facts =
+        Távoli bázisok és célpontok
+        Hosszú szakaszok, a szokásos útvonal körülbelül másfélszerese
 section-support = Támogatás
 support-none = Nincs
     .facts =
         Egyedül repülsz
-support-wingman = Kísérő
+support-wingman = Kísérők
     .facts =
-        MI-kísérő a te géptípusodban
-        Teljesíti a rádióparancsaidat
+        1–3 MI-kísérő a te géptípusodban
+        Teljesítik a rádióparancsaidat
 support-sead = SEAD-kötelék
     .facts =
         F-16-osok szállnak fel előtted
         HARM-ok az útvonalad SAM-állásaira
-support-both = Kísérő + SEAD
+support-both = Kísérők + SEAD
     .facts =
-        MI-kísérő, és F-16-osok előtted
+        MI-kísérők, és F-16-osok előtted
         HARM-ok az útvonalad SAM-állásaira
 ff-title = Szabad repülés
 ff-summary = Sehol nincsenek ellenséges erők: csak baráti repülőgépek és egységek. Repülj, amerre kedved tartja.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Lopakodó csapásmérő repülőgép
         Szubszonikus, 7 g
-        Modern és klasszikus pilótafülke
+        Mint a valódi: 2 fegyverterem, gépágyú nélkül
+aircraft-f117retro =
+    .facts =
+        A klasszikus játék F-117A-ja
+        Klasszikus pilótafülke, 4 fegyverterem, gépágyú
+        Levegő-levegő rakéták, nagyobb radarkeresztmetszet
 aircraft-f16 =
     .facts =
         Sokoldalú vadászgép
@@ -283,6 +313,31 @@ aircraft-f14 =
         Hordozóalapú flottavédelmi vadászgép, két fős személyzet egymás mögött
         1,9 Mach, változtatható nyilazású szárny, Phoenix rakéták
         Analóg pilótafülke, a RIO radarképernyői
+aircraft-f111 =
+    .facts =
+        Nagy hatótávolságú, mélyrepülő csapásmérő gép, kétfős személyzet egymás mellett
+        Mach 2, változtatható nyilazású szárny, terepkövető radar
+        Pave Tack konténer, analóg pilótafülke két MFD-vel
+aircraft-f4e =
+    .facts =
+        Vietnami korszakbeli vadászbombázó, pilóta és fegyverrendszer-tiszt
+        Mach 2,2, M61-es gépágyú az orr alatt
+        Sparrow-k négy fészekben a törzs alatt, Sidewinderek
+aircraft-f15e =
+    .facts =
+        Kettős szerepkörű csapásmérő vadászgép, pilóta és fegyverrendszer-tiszt
+        Mach 2,3, M61-es gépágyú, terepkövető radar
+        Bombák sorokban a konform tartályokon, LANTIRN konténerek
+aircraft-f35c =
+    .facts =
+        Hordozóalapú lopakodó sokoldalú vadászgép
+        Mach 1,6, 7,5 g, panoráma érintőképernyős pilótafülke
+        Belső fegyverterek, szárny alatti pilonok nehéz terhekhez
+aircraft-rafale =
+    .facts =
+        Többfeladatú kacsa-delta vadászgép
+        Mach 1,8, 9 g, 30 mm-es gépágyú, terepkövetés
+        Érintőképernyős pilótafülke; MICA rakéták, Hammer bombák
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Szakaszok és csoportok
 
 section-theater = Hadszíntér
+section-era = Korszak
+era-native = A hadszíntéré
+    .facts =
+        Minden hadszíntér úgy, ahogy épült, a saját évében
+        Minden repülőgép és fegyver
+era-vietnam = Vietnami korszak (1960-1975)
+    .facts =
+        MiG-17-esek, MiG-21-esek és SA-2-esek
+        F-4, A-6 és F-111: nincs AMRAAM, HARM és lopakodás
+era-cold-war = Hidegháború (1976-1999)
+    .facts =
+        MiG-29-esek, Flankerek és az SA-10
+        Lopakodók, a Tornado és az F-16
+era-modern = Jelenkor (2000-2030)
+    .facts =
+        Szu-35-ösök, Sz-400-asok és Pancirok
+        Az F-22, a Super Hornet és a NASAMS
+era-any-aircraft = Bármely repülőgép
+    .facts =
+        Bármely korszak repülőgépeivel és fegyvereivel repülhetsz
+        Az ellenség és légvédelme a korszakban marad
 section-opponents = Ellenfelek
 section-situation = Helyzet
 section-mission = Küldetés
@@ -354,12 +430,6 @@ menu-start-slider =
         Felszállás ideje
         Éjszaka 18:00-tól 06:00-ig
         Az ÚJ KÜLDETÉS megtartja
-menu-realistic-weapons = Valósághű fegyverzet
-    .facts =
-        A valódi repülőgép korlátai
-        2 fegyverterem 4 helyett
-        Nincsenek AIM-9 vagy AIM-120 rakéták
-        Nincs repülőgép-hordozós fel- és leszállás
 menu-crash-protection = Ütközésvédelem
     .facts =
         Automatikusan felhúz a talaj közelében (behúzott futóval)
@@ -417,6 +487,18 @@ menu-multiplayer = TÖBBJÁTÉKOS
     .facts = Kooperatív játék a dinamikus kampányban
     .join = Csatlakozás a nyilvános lista egyik szerveréhez
     .host = Csatlakozás szerverhez, vagy kampány hosztolása és repülés benne
+menu-reference = ADATTÁR
+    .facts =
+        Mindkét oldal összes repülőgépe, járműve, hajója és légvédelme
+        Forgasd és nagyítsd a 3D modelleket
+ref-helicopters = HELIKOPTEREK
+ref-vehicles = SZÁRAZFÖLDI JÁRMŰVEK
+ref-ships = HAJÓK
+ref-missiles = RAKÉTÁK
+ref-hint = Húzással forgatás, görgetéssel nagyítás
+ref-fishing-boat = Felfegyverzett halászhajó
+ref-trawler = Vonóhálós hajó
+ref-submarine = Tengeralattjáró
 menu-options = BEÁLLÍTÁSOK
     .facts =
         Játék: pilótafülke, HUD és avionika stílusa, automatikus trim

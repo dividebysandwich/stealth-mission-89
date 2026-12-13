@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = A saját fegyverzeted: ezzel a géppel az ilyen típusú következő küldetéseken újra ez lesz. A { loadout-briefed } visszaadja a küldetésé.
 loadout-clear = ÜRÍTÉS
     .facts = Minden fegyverfüggesztő üres
+loadout-sync = KÖTELÉK SZINKRON
+    .facts = A küldetés többi tagja, aki még az eligazításon van, ezt a gépet és ezt a fegyverzetet kapja
+loadout-synced = Gép és fegyverzet { $name } küldetéstervezőtől
 loadout-done = KÉSZ
 loadout-no-hardpoints = Nincs fegyverfüggesztő
 loadout-no-stores = Ez a gép nem visz felszerelést
@@ -15,7 +18,6 @@ loadout-out-of-stock = Nincs készleten ehhez a küldetéshez
 loadout-mirror = Mindkét oldalon ugyanaz
     .facts = Ide is tölt: { $station }
 loadout-stores = Felszerelés
-loadout-realistic-f117 = Valósághű F-117A fegyverzet
 loadout-stations = Felfüggesztési pontok
 loadout-click-drawing = Vagy kattintson egy pontra a rajzon
 loadout-needs-equipment = A küldetéshez kamera vagy különleges felszerelés kell
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Bal oldalsó fegyverterem (Sidewinder)
 hardpoint-f22-left-main-bay = Fő fegyverterem, bal fele
 hardpoint-f22-right-main-bay = Fő fegyverterem, jobb fele
 hardpoint-f22-right-side-bay = Jobb oldalsó fegyverterem (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = 4. állomás, bal fegyverterem, külső
+hardpoint-f35c-5-left-inner-bay = 5. állomás, bal fegyverterem, belső (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = 7. állomás, jobb fegyverterem, belső (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = 8. állomás, jobb fegyverterem, külső
 hardpoint-fa18e-8-right-inner-wing = 8. állomás, jobb belső szárny
 hardpoint-fa18e-10-right-outer-wing = 10. állomás, jobb külső szárny
 hardpoint-fa18e-11-right-wingtip = 11. állomás, jobb szárnyvég
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = 6. állomás, elülső alagút, jobb
 hardpoint-f14-7-right-nacelle = 7. állomás, jobb hajtóműgondola
 hardpoint-f14-8b-right-glove = 8B. állomás, jobb szárnytőpilon
 hardpoint-f14-8a-right-shoulder = 8A. állomás, jobb vállsín
+hardpoint-f111-3a-left-rail = 3A. állomás, bal Sidewinder-sín
+hardpoint-f111-3-left-outer-wing = 3. állomás, bal külső szárny
+hardpoint-f111-4-left-inner-wing = 4. állomás, bal belső szárny
+hardpoint-f111-5-right-inner-wing = 5. állomás, jobb belső szárny
+hardpoint-f111-6-right-outer-wing = 6. állomás, jobb külső szárny
+hardpoint-f111-6a-right-rail = 6A. állomás, jobb Sidewinder-sín
+hardpoint-f4-1-left-outboard = 1. állomás, bal külső pilon
+hardpoint-f4-2a-left-outer-rail = 2A. állomás, bal külső Sidewinder-sín
+hardpoint-f4-2-left-inboard = 2. állomás, bal belső pilon
+hardpoint-f4-2b-left-inner-rail = 2B. állomás, bal belső Sidewinder-sín
+hardpoint-f4-3-left-forward-well = 3. állomás, bal elülső Sparrow-fészek
+hardpoint-f4-4-left-aft-well = 4. állomás, bal hátsó Sparrow-fészek
+hardpoint-f4-5-centreline = 5. állomás, középvonal
+hardpoint-f4-6-right-aft-well = 6. állomás, jobb hátsó Sparrow-fészek
+hardpoint-f4-7-right-forward-well = 7. állomás, jobb elülső Sparrow-fészek
+hardpoint-f4-8b-right-inner-rail = 8B. állomás, jobb belső Sidewinder-sín
+hardpoint-f4-8-right-inboard = 8. állomás, jobb belső pilon
+hardpoint-f4-8a-right-outer-rail = 8A. állomás, jobb külső Sidewinder-sín
+hardpoint-f4-9-right-outboard = 9. állomás, jobb külső pilon
+hardpoint-f15e-2a-left-outer-rail = 2A. állomás, bal külső rakétasín
+hardpoint-f15e-2-left-wing = 2. állomás, bal szárnypilon
+hardpoint-f15e-2b-left-inner-rail = 2B. állomás, bal belső rakétasín
+hardpoint-f15e-lcft-outer = Bal konform tartály, külső sor
+hardpoint-f15e-lcft-inner = Bal konform tartály, belső sor
+hardpoint-f15e-3c-left-forward-cft = 3C. állomás, bal konform tartály, elülső rakéta
+hardpoint-f15e-4c-left-aft-cft = 4C. állomás, bal konform tartály, hátsó rakéta
+hardpoint-f15e-7c-right-aft-cft = 7C. állomás, jobb konform tartály, hátsó rakéta
+hardpoint-f15e-6c-right-forward-cft = 6C. állomás, jobb konform tartály, elülső rakéta
+hardpoint-f15e-rcft-inner = Jobb konform tartály, belső sor
+hardpoint-f15e-rcft-outer = Jobb konform tartály, külső sor
+hardpoint-f15e-8b-right-inner-rail = 8B. állomás, jobb belső rakétasín
+hardpoint-f15e-8-right-wing = 8. állomás, jobb szárnypilon
+hardpoint-f15e-8a-right-outer-rail = 8A. állomás, jobb külső rakétasín
 hardpoint-c5-hold = Raktér (ledobható raklapok)
 hardpoint-ch47-cabin = Utastér (ejtőernyősök)
 weapon-role-21 = Levegő-levegő, infravörös önirányítás, nagyon rövid hatótáv
@@ -253,5 +292,32 @@ weapon-role-39 = Levegő-levegő, félaktív radaros önirányítás, közepes h
 employment-39 =
     Hatótávolság: 1-31 km, szemből nagyobb
     Tartsa a radar egycélos követését a találatig
-loadout-wingman = KÍSÉRŐ
-    .facts = Egy MI kísérő ugyanazzal a géppel és fegyverzettel a levegőben csatlakozik; a rádiómenü (\) adja ki a parancsait
+# AIM-174B
+weapon-role-40 = Levegő-levegő, radarirányítású, nagy hatótávolság
+employment-40 = Hatótávolság: 3-112 km, szemből nagyobb
+# ALARM
+weapon-role-41 = Radarelhárító rakéta várakozó üzemmóddal: radarok és SAM-állások
+employment-41 =
+    Hatótáv: 9-32 km rávezetett radarra
+    Különben a pont fölé emelkedik, 30 s-ig ejtőernyőn lóg, és rázuhan az alatta bekapcsoló radarra
+# MICA IR
+weapon-role-42 = Levegő-levegő, infravörös önirányítás, közepes hatótávolság
+employment-42 = Hatótávolság: 1-22 km, szemből nagyobb
+# MICA EM
+weapon-role-43 = Levegő-levegő, radaros önirányítás, közepes hatótávolság
+employment-43 = Hatótávolság: 1-36 km, szemből nagyobb
+# AASM Hammer
+weapon-role-44 = Siklóbomba: a kijelölt pontig siklik; hatótávja a kioldási magassággal és sebességgel nő
+employment-44 =
+    A konténer pontjára vagy a földi rávezetésre céloz, különben az elsődleges célra
+    Hatótáv: alacsonyan kb. 14 km, magasról akár 55 km; a légvédelem lelőheti
+loadout-wingmen = KÍSÉRŐK
+    .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Hírszerzési adatgyűjtés a DLIR-rel követett célról
+employment-sigint =
+    Válaszd a SIGINT POD-ot; az Enter be- és kikapcsolja a gyűjtést.
+    Nyisd ki a bombateret, és tartsd a felderítési célt befogva a DLIR-ben, gyűjtési távolságon belül.
+    Takarás, memória, elvesztett követés, időjárás és zárt ajtók szüneteltetik a gyűjtést; a haladás célonként megmarad.
+    A szükséges távolság és idő a nehézségtől függ; a haladást a középső MFD mutatja.

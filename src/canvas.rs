@@ -300,6 +300,13 @@ mod gpu {
 /// Palette index treated as transparent when `CanvasTexture::transparent` is set.
 pub const TRANSPARENT: u8 = 0;
 
+/// The first of the palette indices a texture's own colour ramp (`CanvasTexture::set_ramp`)
+/// takes over: the instruments' backlighting, dim to bright. Nothing on the instrument atlas
+/// is drawn in them.
+pub const RAMP: u8 = 240;
+/// How many indices the ramp has.
+pub const RAMP_LEVELS: usize = 8;
+
 #[derive(Clone)]
 pub struct Canvas {
     /// Size in drawing units (pixels unless `scale` > 1).
@@ -313,6 +320,9 @@ pub struct Canvas {
     /// Texels per drawing unit: pixel-art drawing (`set`, `line`, fonts, sprites) fills blocks,
     /// the strokes, rings and triangles of the high-resolution displays use the finer texels.
     pub scale: usize,
+    /// The text's size against what it is asked for (1: as asked): a page drawn larger (the
+    /// F-35C's large portal) keeps its writing the size it is elsewhere.
+    pub text_scale: f32,
 }
 
 impl Canvas {
@@ -329,12 +339,13 @@ impl Canvas {
             px: vec![0; w * h * scale * scale],
             clip: [0, 0, w as i32 - 1, h as i32 - 1],
             scale,
+            text_scale: 1.0,
         }
     }
 
     pub fn from_pixels(w: usize, h: usize, px: Vec<u8>) -> Self {
         assert_eq!(px.len(), w * h);
-        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1 }
+        Self { w, h, px, clip: [0, 0, w as i32 - 1, h as i32 - 1], scale: 1, text_scale: 1.0 }
     }
 
     /// Size in texels.
@@ -348,7 +359,7 @@ impl Canvas {
 
     /// Sets one texel (texel coordinates), inside the clip rectangle.
     #[inline]
-    fn set_texel(&mut self, x: i32, y: i32, c: u8) {
+    pub(crate) fn set_texel(&mut self, x: i32, y: i32, c: u8) {
         let s = self.scale as i32;
         let [x0, y0, x1, y1] = self.clip;
         if x >= x0 * s && y >= y0 * s && x < (x1 + 1) * s && y < (y1 + 1) * s {
@@ -389,6 +400,20 @@ impl Canvas {
     #[allow(clippy::too_many_arguments)]
     pub fn copy_rect(&mut self, src: &Canvas, sx: i32, sy: i32, w: i32, h: i32, dx: i32, dy: i32) {
         self.blit(src, sx, sy, w, h, dx, dy, None, None);
+    }
+
+    /// Maps every texel of a rectangle (drawing units, limited to the canvas) through `table`.
+    pub fn remap_rect(&mut self, x: i32, y: i32, w: i32, h: i32, table: &[u8; 256]) {
+        let s = self.scale as i32;
+        let (pw, ph) = (self.pw() as i32, self.ph() as i32);
+        let (x0, x1) = ((x * s).clamp(0, pw), ((x + w) * s).clamp(0, pw));
+        let (y0, y1) = ((y * s).clamp(0, ph), ((y + h) * s).clamp(0, ph));
+        for row in y0..y1 {
+            let at = (row * pw) as usize;
+            for c in &mut self.px[at + x0 as usize..at + x1 as usize] {
+                *c = table[*c as usize];
+            }
+        }
     }
 
     pub fn get(&self, x: i32, y: i32) -> u8 {
@@ -857,6 +882,11 @@ pub struct CanvasTexture {
     /// Colours of its own (8-bit sRGB RGBA words, in memory order) instead of the live palette:
     /// the in-flight menu keeps its greens at every time of day.
     pub colours: Option<Arc<[u32; 256]>>,
+    /// A monochrome tube (the F-15E's MPDs): every colour, and the backdrop's, drawn as the
+    /// phosphor's (its dark and its bright sRGB colour) at the colour's luminance.
+    pub mono: Option<Phosphor>,
+    /// Colours (8-bit sRGB RGBA words) of the indices from `RAMP` on, over the palette's.
+    ramp: Option<[u32; RAMP_LEVELS]>,
     pub dirty: bool,
     /// Mip levels of the texture (1: none; the others are built from the canvas on every upload).
     mips: usize,
@@ -871,6 +901,16 @@ pub struct CanvasTexture {
 type Placed = Vec<(UVec2, usize)>;
 
 impl CanvasTexture {
+    /// Sets the colours of the ramp indices (`RAMP`), None: the palette's. A change uploads
+    /// the whole texture again.
+    pub fn set_ramp(&mut self, ramp: Option<[u32; RAMP_LEVELS]>) {
+        if self.ramp != ramp {
+            self.ramp = ramp;
+            self.shown = None;
+            self.dirty = true;
+        }
+    }
+
     /// Where the pictures are and which they are.
     fn placed(&self) -> Placed {
         self.pictures.iter().map(|(at, p)| (*at, Arc::as_ptr(p) as usize)).collect()
@@ -908,6 +948,8 @@ impl CanvasTexture {
             pictures: Vec::new(),
             backdrop: None,
             colours: None,
+            mono: None,
+            ramp: None,
             dirty: true,
             mips,
             coverage,
@@ -958,7 +1000,7 @@ fn blank(canvas: &Canvas, format: TextureFormat) -> Image {
 }
 
 /// Mip level sizes down to 1x1, at most `max` of them.
-fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
+pub(crate) fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
     let mut out = vec![(w, h)];
     while out.len() < max && out.last().is_some_and(|&(w, h)| w > 1 || h > 1) {
         let (w, h) = *out.last().unwrap();
@@ -968,7 +1010,7 @@ fn mip_sizes(w: usize, h: usize, max: usize) -> Vec<(usize, usize)> {
 }
 
 /// Fills the mip levels after the first (RGBA, 2x2 box filter) in `data`.
-fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
+pub(crate) fn build_mips(data: &mut [u8], w: usize, h: usize, levels: usize) {
     let mut start = 0;
     for pair in mip_sizes(w, h, levels).windows(2) {
         let ((sw, sh), (dw, dh)) = (pair[0], pair[1]);
@@ -1100,6 +1142,38 @@ fn changed_rows(old: &[u8], new: &[u8], pw: usize) -> Option<std::ops::Range<usi
     Some(top..new.len() / pw - below)
 }
 
+/// A monochrome tube's phosphor: its colour when dark and when fully lit (8-bit sRGB).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Phosphor {
+    pub dark: [u8; 3],
+    pub bright: [u8; 3],
+}
+
+impl Phosphor {
+    /// The colour word (8-bit sRGB RGBA) the tube shows for `word`: the phosphor at the
+    /// colour's relative luminance, up to the bright colour by 0.85 and on towards white;
+    /// alpha kept (index 0 stays see-through).
+    pub fn colour(&self, word: u32) -> u32 {
+        let [r, g, b, a] = word.to_le_bytes();
+        let lin = |v: u8| LinearRgba::from(Srgba::gray(v as f32 / 255.0)).red;
+        let y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        // Back to a perceptual level: mid greys stay mid-bright on the tube.
+        let t = Srgba::from(LinearRgba::gray(y)).red.clamp(0.0, 1.0);
+        let (lo, hi, f) = if t < 0.85 {
+            (self.dark.map(f32::from), self.bright.map(f32::from), t / 0.85)
+        } else {
+            (self.bright.map(f32::from), [235.0, 255.0, 225.0], (t - 0.85) / 0.15 * 0.5)
+        };
+        let [r, g, b] = std::array::from_fn(|c| (lo[c] + (hi[c] - lo[c]) * f).round() as u8);
+        u32::from_le_bytes([r, g, b, a])
+    }
+
+    /// `lut` through the tube.
+    pub fn lut(&self, lut: &[u32; 256]) -> [u32; 256] {
+        lut.map(|w| self.colour(w))
+    }
+}
+
 /// Rows of the canvas through the palette (with its pictures), or its coverage, into `out`.
 fn first_level(
     ct: &CanvasTexture,
@@ -1120,6 +1194,27 @@ fn first_level(
                 l
             };
             (&**own, &own_see)
+        }
+        None => (lut, see_lut),
+    };
+    let phosphor;
+    let (lut, see_lut) = match &ct.mono {
+        Some(m) => {
+            phosphor = (m.lut(lut), m.lut(see_lut));
+            (&phosphor.0, &phosphor.1)
+        }
+        None => (lut, see_lut),
+    };
+    let ramped;
+    let (lut, see_lut) = match &ct.ramp {
+        Some(ramp) => {
+            ramped = {
+                let (mut l, mut see) = (*lut, *see_lut);
+                l[RAMP as usize..][..RAMP_LEVELS].copy_from_slice(ramp);
+                see[RAMP as usize..][..RAMP_LEVELS].copy_from_slice(ramp);
+                (l, see)
+            };
+            (&ramped.0, &ramped.1)
         }
         None => (lut, see_lut),
     };
@@ -1144,13 +1239,24 @@ fn first_level(
             }
         }
     }
-    if let Some(b) = ct.backdrop.as_ref().filter(|b| b.w == pw && !ct.transparent) {
+    // The backdrop under index 0, but where a transparent canvas sees through (all of it, or
+    // where its mask says).
+    let see = |i: usize| ct.transparent && ct.mask.as_ref().is_none_or(|m| m[first + i]);
+    if let Some(b) =
+        ct.backdrop.as_ref().filter(|b| b.w == pw && (!ct.transparent || ct.mask.is_some()))
+    {
         let under = &b.rgba[first * 4..];
         for (i, (o, &c)) in out.as_chunks_mut::<4>().0.iter_mut().zip(px).enumerate() {
             if c == TRANSPARENT
+                && !see(i)
                 && let Some(t) = under.get(i * 4..i * 4 + 4)
             {
-                o.copy_from_slice(t);
+                match &ct.mono {
+                    Some(m) => {
+                        *o = m.colour(u32::from_le_bytes([t[0], t[1], t[2], t[3]])).to_le_bytes()
+                    }
+                    None => o.copy_from_slice(t),
+                }
             }
         }
     }
@@ -1182,6 +1288,20 @@ fn remember(ct: &mut CanvasTexture, placed: Placed) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A remapped rectangle covers its drawing units' texels on a scaled canvas, inside the
+    /// canvas only.
+    #[test]
+    fn remap_rect_scaled() {
+        let mut c = Canvas::scaled(4, 3, 2);
+        c.clear(15);
+        let mut table = std::array::from_fn(|i| i as u8);
+        table[15] = RAMP;
+        c.remap_rect(3, 1, 5, 1, &table);
+        let changed: Vec<usize> = (0..c.px.len()).filter(|&i| c.px[i] == RAMP).collect();
+        // Drawing unit (3, 1): texels x 6..8, rows 2..4 of the 8-texel-wide canvas.
+        assert_eq!(changed, vec![2 * 8 + 6, 2 * 8 + 7, 3 * 8 + 6, 3 * 8 + 7]);
+    }
 
     /// The band of rows to upload runs from the first changed row to the last.
     #[test]

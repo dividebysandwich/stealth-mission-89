@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Din egen bevæbning: den kommer igen på de næste missioner af denne slags med dette fly. { loadout-briefed } giver missionens tilbage.
 loadout-clear = RYD
     .facts = Alle våbenpunkter tomme
+loadout-sync = SYNK FORMATION
+    .facts = De andre på denne mission, der stadig er i briefingen, får dette fly og denne bevæbning
+loadout-synced = Fly og bevæbning fra { $name }, missionens planlægger
 loadout-done = OK
 loadout-no-hardpoints = Ingen våbenpunkter
 loadout-no-stores = Dette fly bærer ingen last
@@ -15,7 +18,6 @@ loadout-out-of-stock = Ingen på lager til denne mission
 loadout-mirror = Ens på begge sider
     .facts = Lader også { $station }
 loadout-stores = Last
-loadout-realistic-f117 = Realistisk F-117A-bevæbning
 loadout-stations = Ophæng
 loadout-click-drawing = Eller klik på et ophæng på tegningen
 loadout-needs-equipment = Missionen kræver sit kamera eller sit specialudstyr
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Venstre sideskakt (Sidewinder)
 hardpoint-f22-left-main-bay = Hovedskakt, venstre halvdel
 hardpoint-f22-right-main-bay = Hovedskakt, højre halvdel
 hardpoint-f22-right-side-bay = Højre sideskakt (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, venstre skakt, yderst
+hardpoint-f35c-5-left-inner-bay = Station 5, venstre skakt, inderst (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, højre skakt, inderst (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, højre skakt, yderst
 hardpoint-fa18e-8-right-inner-wing = Station 8, højre indre vinge
 hardpoint-fa18e-10-right-outer-wing = Station 10, højre ydre vinge
 hardpoint-fa18e-11-right-wingtip = Station 11, højre vingespids
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, forreste tunnel, højre
 hardpoint-f14-7-right-nacelle = Station 7, højre motorgondol
 hardpoint-f14-8b-right-glove = Station 8B, højre vingerodspylon
 hardpoint-f14-8a-right-shoulder = Station 8A, højre skulderskinne
+hardpoint-f111-3a-left-rail = Station 3A, venstre Sidewinder-skinne
+hardpoint-f111-3-left-outer-wing = Station 3, venstre ydre vinge
+hardpoint-f111-4-left-inner-wing = Station 4, venstre indre vinge
+hardpoint-f111-5-right-inner-wing = Station 5, højre indre vinge
+hardpoint-f111-6-right-outer-wing = Station 6, højre ydre vinge
+hardpoint-f111-6a-right-rail = Station 6A, højre Sidewinder-skinne
+hardpoint-f4-1-left-outboard = Station 1, venstre ydre pylon
+hardpoint-f4-2a-left-outer-rail = Station 2A, venstre ydre Sidewinder-skinne
+hardpoint-f4-2-left-inboard = Station 2, venstre indre pylon
+hardpoint-f4-2b-left-inner-rail = Station 2B, venstre indre Sidewinder-skinne
+hardpoint-f4-3-left-forward-well = Station 3, venstre forreste Sparrow-fordybning
+hardpoint-f4-4-left-aft-well = Station 4, venstre bagerste Sparrow-fordybning
+hardpoint-f4-5-centreline = Station 5, midterlinje
+hardpoint-f4-6-right-aft-well = Station 6, højre bagerste Sparrow-fordybning
+hardpoint-f4-7-right-forward-well = Station 7, højre forreste Sparrow-fordybning
+hardpoint-f4-8b-right-inner-rail = Station 8B, højre indre Sidewinder-skinne
+hardpoint-f4-8-right-inboard = Station 8, højre indre pylon
+hardpoint-f4-8a-right-outer-rail = Station 8A, højre ydre Sidewinder-skinne
+hardpoint-f4-9-right-outboard = Station 9, højre ydre pylon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, venstre ydre missilskinne
+hardpoint-f15e-2-left-wing = Station 2, venstre vingepylon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, venstre indre missilskinne
+hardpoint-f15e-lcft-outer = Venstre konformtank, ydre række
+hardpoint-f15e-lcft-inner = Venstre konformtank, indre række
+hardpoint-f15e-3c-left-forward-cft = Station 3C, venstre konformtank, forreste missil
+hardpoint-f15e-4c-left-aft-cft = Station 4C, venstre konformtank, bagerste missil
+hardpoint-f15e-7c-right-aft-cft = Station 7C, højre konformtank, bagerste missil
+hardpoint-f15e-6c-right-forward-cft = Station 6C, højre konformtank, forreste missil
+hardpoint-f15e-rcft-inner = Højre konformtank, indre række
+hardpoint-f15e-rcft-outer = Højre konformtank, ydre række
+hardpoint-f15e-8b-right-inner-rail = Station 8B, højre indre missilskinne
+hardpoint-f15e-8-right-wing = Station 8, højre vingepylon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, højre ydre missilskinne
 hardpoint-c5-hold = Lastrum (nedkastningspaller)
 hardpoint-ch47-cabin = Kabine (faldskærmstropper)
 weapon-role-21 = Luft-luft, infrarød målsøgning, meget kort rækkevidde
@@ -253,5 +292,32 @@ weapon-role-39 = Luft-til-luft, semiaktiv radarmålsøgning, mellemlang rækkevi
 employment-39 =
     Rækkevidde: 1-31 km, længere forfra
     Hold radarens enkeltmålsfølgning, til den rammer
-loadout-wingman = WINGMAN
-    .facts = En AI-wingman i samme fly med samme bevæbning slutter sig til dig i luften; radiomenuen (\) giver den ordrer
+# AIM-174B
+weapon-role-40 = Luft-til-luft, radarstyret, lang rækkevidde
+employment-40 = Rækkevidde: 3-112 km, længere forfra
+# ALARM
+weapon-role-41 = Antiradarmissil med ventetilstand: radarer og SAM-stillinger
+employment-41 =
+    Rækkevidde: 9-32 km mod en låst radar
+    Ellers stiger den op over punktet, hænger i sin faldskærm i 30 s og dykker mod en radar, der tænder nedenunder
+# MICA IR
+weapon-role-42 = Luft-til-luft, infrarød målsøgning, mellemlang rækkevidde
+employment-42 = Rækkevidde: 1-22 km, længere forfra
+# MICA EM
+weapon-role-43 = Luft-til-luft, radarmålsøgning, mellemlang rækkevidde
+employment-43 = Rækkevidde: 1-36 km, længere forfra
+# AASM Hammer
+weapon-role-44 = Glidebombe: glider til det udpegede punkt; rækkevidden vokser med udløsningshøjde og fart
+employment-44 =
+    Rettet mod podens punkt eller jordlåsningen, ellers det primære mål
+    Rækkevidde: omkring 14 km lavt, op til 55 km fra stor højde; luftforsvaret kan skyde den ned
+loadout-wingmen = WINGMEN
+    .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Indsaml efterretninger om et mål fulgt i DLIR
+employment-sigint =
+    Vælg SIGINT POD; Enter slår indsamlingen til og fra.
+    Åbn bomberummet og hold rekognosceringsmålet låst i DLIR inden for indsamlingsafstand.
+    Maskering, hukommelse, tabt sporing, vejr og lukkede luger afbryder indsamlingen; fremskridtet gemmes for hvert mål.
+    Krævet afstand og tid afhænger af sværhedsgraden; se fremskridtet på den midterste MFD.

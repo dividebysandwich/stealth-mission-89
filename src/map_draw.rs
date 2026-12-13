@@ -20,6 +20,8 @@ use crate::menu::DIM;
 pub const MISSILE_RED: egui::Color32 = egui::Color32::from_rgb(255, 70, 50);
 pub const UAV_PINK: egui::Color32 = egui::Color32::from_rgb(255, 120, 200);
 pub const FRIENDLY_BLUE: egui::Color32 = egui::Color32::from_rgb(90, 160, 255);
+/// An aircraft on the friendly picture not identified yet.
+pub const UNKNOWN_AMBER: egui::Color32 = egui::Color32::from_rgb(255, 185, 50);
 pub const ENGAGE_YELLOW: egui::Color32 = egui::Color32::from_rgb(255, 220, 40);
 const BOLT_YELLOW: egui::Color32 = egui::Color32::from_rgb(255, 235, 90);
 /// Stratus and cumulonimbus on the map: the cloud ramp's light and dark greys.
@@ -129,15 +131,21 @@ pub fn app6_place(
     app6::Symbol::new(side, Dimension::Installation, icon).draw(painter, c, k, 1.0);
 }
 
+/// The whole theater on the screen.
+pub fn theater_on(view: &MapView) -> egui::Rect {
+    let span = crate::world::span();
+    egui::Rect::from_min_max(
+        view.to_screen(0.0, span.top() as f32),
+        view.to_screen(span.side() as f32, 0x8000 as f32),
+    )
+}
+
 /// The map picture (the whole theater), or a note while it is being prepared.
 pub fn picture(painter: &egui::Painter, view: &MapView, tex: Option<&egui::TextureHandle>) {
     painter.rect_filled(view.rect, 0.0, egui::Color32::BLACK);
     match tex {
         Some(tex) => {
-            let r = egui::Rect::from_min_max(
-                view.to_screen(0.0, 0.0),
-                view.to_screen(0x8000 as f32, 0x8000 as f32),
-            );
+            let r = theater_on(view);
             painter.image(
                 tex.id(),
                 r,
@@ -503,6 +511,7 @@ pub fn side(side: Affiliation) -> (&'static str, egui::Color32) {
         Affiliation::Friend => (t!("mt-friendly"), FRIENDLY_BLUE),
         Affiliation::Neutral => (t!("mt-neutral"), DIM),
         Affiliation::Hostile => (t!("mt-enemy"), MISSILE_RED),
+        Affiliation::Unknown => (t!("pic-unknown-aircraft"), UNKNOWN_AMBER),
     }
 }
 
@@ -522,8 +531,8 @@ const TOWN_REACH: f32 = 192.0;
 pub fn landmark_tips(view: &MapView, m: &Mission, tips: &mut MapTips) {
     let w = &m.world;
     for (i, o) in w.objects.iter().enumerate().skip(w.ground_unit_count as usize) {
-        let (x, y) = (o.x as u16 as f32, o.y as u16 as f32);
-        if o.flags & (F::AIRFIELD | F::SHIP | F::CARRIER) != 0
+        let (x, y) = (o.x as f32, o.y as f32);
+        if o.flags & (F::AIRFIELD | F::FARP | F::SHIP | F::CARRIER) != 0
             || (x, y) == (0.0, 0.0)
             || w.name(o.name as i32).is_empty()
         {
@@ -545,11 +554,19 @@ pub fn landmark_tips(view: &MapView, m: &Mission, tips: &mut MapTips) {
     }
 }
 
-/// The mission's airfields: blue friendly, dim neutral, red hostile squares; and their `tips`.
+/// The mission's airfields (and the helicopters' forward arming and refuelling points): blue
+/// friendly, dim neutral, red hostile squares; and their `tips`.
 pub fn airfields(painter: &egui::Painter, view: &MapView, m: &Mission, tips: &mut MapTips) {
-    for (i, o) in m.world.objects.iter().enumerate().filter(|(_, o)| o.flags & F::AIRFIELD != 0) {
-        let p = view.to_screen(o.x as u16 as f32, o.y as u16 as f32);
-        let kind = if o.flags & F::CARRIER != 0 { t!("mt-carrier") } else { t!("mt-airfield") };
+    let bases = |o: &&stealth_mission::world::WorldObject| o.flags & (F::AIRFIELD | F::FARP) != 0;
+    for (i, o) in m.world.objects.iter().enumerate().filter(|(_, o)| bases(o)) {
+        let p = view.to_screen(o.x as f32, o.y as f32);
+        let kind = if o.flags & F::CARRIER != 0 {
+            t!("mt-carrier")
+        } else if o.flags & F::FARP != 0 {
+            t!("mt-farp")
+        } else {
+            t!("mt-airfield")
+        };
         let owner = affiliation_of(o.flags);
         let (name, colour) = side(owner);
         place_symbol(painter, p, owner, true, false);
@@ -633,6 +650,8 @@ pub enum Layer {
     FriendlyAircraft,
     FriendlyHelicopters,
     EnemyFighters,
+    /// The aircraft on the friendly side's picture not identified yet.
+    UnknownAircraft,
     Patriots,
     PatriotReach,
     Nasams,
@@ -821,14 +840,16 @@ fn image(px: &[[f32; 4]]) -> egui::ColorImage {
 fn weather_images(wx: &MapWeather) -> (egui::ColorImage, egui::ColorImage) {
     let w = &wx.weather;
     let n = WEATHER_SIZE;
-    let texel = 0x8000 as f32 / n as f32;
+    let span = crate::world::span();
+    let (side, north) = (span.side() as f32, span.top() as f32);
+    let texel = side / n as f32;
     let mut stratus = vec![0.0f32; n * n];
     if w.stratus.present() {
         let s = STRATUS_SAMPLES;
-        let step = 0x8000 as f32 / s as f32;
+        let step = side / s as f32;
         let field: Vec<f32> = (0..=s)
             .flat_map(|j| (0..=s).map(move |i| (i, j)))
-            .map(|(i, j)| w.stratus_field(i as f32 * step, j as f32 * step))
+            .map(|(i, j)| w.stratus_field(i as f32 * step, north + j as f32 * step))
             .collect();
         let t = w.stratus_threshold as f32 / 65535.0;
         for (k, c) in stratus.iter_mut().enumerate() {
@@ -847,10 +868,11 @@ fn weather_images(wx: &MapWeather) -> (egui::ColorImage, egui::ColorImage) {
     // Storm towers (soft edged discs) and their rain; the small cumulus are left out.
     let mut storms = vec![0.0f32; n * n];
     let mut rain = vec![0.0f32; n * n];
-    for gy in 0..=0x8000 / STORM_CELL {
-        for gx in 0..=0x8000 / STORM_CELL {
+    for gy in span.top().div_euclid(STORM_CELL)..=0x8000 / STORM_CELL {
+        for gx in 0..=span.side() / STORM_CELL {
             let Some(c) = w.cloud(CloudKind::Cumulonimbus, gx, gy) else { continue };
-            let (cx, cy, r) = (c.x as f32 / texel, c.y as f32 / texel, c.r as f32 / texel);
+            let (cx, cy, r) =
+                (c.x as f32 / texel, (c.y as f32 - north) / texel, c.r as f32 / texel);
             let (i0, i1) = ((cx - r - 1.0).max(0.0) as usize, ((cx + r + 1.0) as usize).min(n - 1));
             let (j0, j1) = ((cy - r - 1.0).max(0.0) as usize, ((cy + r + 1.0) as usize).min(n - 1));
             for j in j0..=j1 {
@@ -922,10 +944,7 @@ pub fn weather(
         pics = Some(p);
     }
     let Some(pics) = pics else { return };
-    let theater = egui::Rect::from_min_max(
-        view.to_screen(0.0, 0.0),
-        view.to_screen(0x8000 as f32, 0x8000 as f32),
-    );
+    let theater = theater_on(view);
     let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
     if layers.shows(Layer::Clouds) {
         painter.image(pics.clouds.id(), theater, uv, egui::Color32::WHITE);
@@ -938,11 +957,13 @@ pub fn weather(
         let w = &pics.weather.weather;
         let (lo, hi) = (view.to_map(view.rect.min), view.to_map(view.rect.max));
         let cell = STORM_CELL as f32;
-        let range = |a: f32, b: f32| {
-            (a / cell).floor().max(0.0) as i32..=(b / cell).floor().min(0x8000 as f32 / cell) as i32
+        let span = crate::world::span();
+        let range = |a: f32, b: f32, lo: i32, hi: i32| {
+            (a / cell).floor().max(lo as f32 / cell) as i32
+                ..=(b / cell).floor().min(hi as f32 / cell) as i32
         };
-        for gy in range(lo.y - cell, hi.y + cell) {
-            for gx in range(lo.x - cell, hi.x + cell) {
+        for gy in range(lo.y - cell, hi.y + cell, span.top(), 0x8000) {
+            for gx in range(lo.x - cell, hi.x + cell, 0, span.side()) {
                 if let Some(c) = w.cloud(CloudKind::Cumulonimbus, gx, gy) {
                     lightning(painter, view.to_screen(c.x as f32, c.y as f32));
                 }

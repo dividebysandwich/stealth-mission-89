@@ -27,7 +27,7 @@
 # taken out first (`CLEAR`: the up-front display's keys, the countermeasures' case, the
 # dashboard's fittings over the MFDs, the switches of the panel under the left MFD, three knobs
 # under the centre display, a lever by the gear lights' first place, a button and the pod they
-# stood in, the RPM indicator's pod and the plate under it, the pods under the EMV gauge), or
+# stood in, the RPM indicator's pod and the plate under it, the clock's pod, the pods under the EMV gauge), or
 # made one plain box (`BOXED`: the up-front controls' plate under the data entry display, the
 # panel low on the left wing with its gear lever, a handle, switches and buttons, the round
 # instruments' pods with their bezels, cases and knobs), or made flat (`FLATTEN`: a few
@@ -57,10 +57,14 @@ import bmesh
 import numpy
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
 from mathutils.bvhtree import BVHTree
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "f117a.blend")
 
@@ -345,7 +349,21 @@ CLEAR = [
     ((140.0, 130.0, 330.0, 176.0), 0.1, NOTHING_STAYS),
     # The RPM indicator's pod and the plate under it with its two round recesses.
     ((1255.0, -60.0, 1385.0, 90.0), 0.16, NOTHING_STAYS),
+    # The clock's pod (it stands flush on the wing).
+    ((-1554.0, 86.0, -1438.0, 202.0), 0.2, NOTHING_STAYS),
 ]
+# The side MFDs' bezel buttons, and the ridges between them, are spread from the model's
+# pitch (SPREAD's first) to that of the labels the game draws on the screen beside them (a fifth
+# of its 148 mm: `modern_osbs` in src/cockpit3d/layout.rs), about each MFD's middle (layout mm,
+# `MODERN_MFD_X`/`_Y`): a loose part of SPREAD_FACES faces no larger than SPREAD_LIMIT m within
+# SPREAD_REACH mm of the middle across and up, its offset from the middle along its row or
+# column. The round knobs in the bezels' lower corners, which the lowest side buttons would
+# then stand on, go down level with the bottom row (the model's at KNOB_ROW mm under the
+# middle).
+SIDE_MFDS = ((-231.5, 29.0), (231.5, 29.0))
+SPREAD = (21.0, 148.0 / 5)
+SPREAD_FACES, SPREAD_LIMIT, SPREAD_REACH = 10, 0.019, 95.0
+KNOB_ROW = 84.0
 # The angle of attack and vertical velocity tapes (layout mm, both).
 TAPES = (-1354.0, 156.0, 48.0, 60.0)
 # The model's pod for them stands a little off them (up and outboard of the other
@@ -363,7 +381,7 @@ HOLE_SIDES = 16
 # panel low on the left wing; the round instruments' (and the tapes') pods with their bezels, cases and knobs, this far (mm)
 # round them.
 # The dials that stand flush on the panel instead (their pods go: `CLEAR`).
-FLUSH = ("Item(Dial(Rpm))",)
+FLUSH = ("Item(Dial(Rpm))", "Item(Dial(Clock))")
 BOXED = [
     ((-92.0, -70.0, 110.0, -14.0), 0.2),
     # The panel low on the left wing, with its gear lever, a yellow handle, switches and
@@ -376,8 +394,20 @@ CASE_REACH = 35.0
 # it.
 POD_RIM = 7.0
 SIZED = {}
-for r in [f["rect"] for f in layout["faces"] if f["round"] and f["key"] not in FLUSH] + [layout["screens"]["adi"], TAPES]:
+# The round instruments' faces by their pods' BOXED index (key, rect), and how wide a dial's
+# case may be in each pod and where its middle is from the face's (layout mm, `clear`): the
+# instrument is made that large in the middle of its pod's front, its case POD_GAP inside it.
+POD_FACES = {}
+POD_ROOM = {}
+POD_GAP = 3.0
+# How deep a pod's box may be (m): the oil pressure gauge's stood far out.
+POD_DEPTH = 0.025
+pod_faces = [(f["key"], f["rect"]) for f in layout["faces"] if f["round"] and f["key"] not in FLUSH]
+pod_faces.append((instrument_ref.SCREENS.get("adi"), layout["screens"]["adi"]))
+for key, r in pod_faces + [(None, TAPES)]:
     x, y, w, h = r
+    if key is not None:
+        POD_FACES[len(BOXED)] = (key, r)
     if section(x) == -1:
         SIZED[len(BOXED)] = r
     reach = CASE_REACH + (TAPES_POD_REACH if r == TAPES else 0.0)
@@ -429,14 +459,15 @@ def hull(vs, sec):
     return half(pts) + half(pts[::-1])
 
 
-def boxify(part, sec, face=None):
+def boxify(part, sec, face=None, pod=False):
     """The box a part makes (a unit cube's matrix) and its material: turned as its largest
-    face, across as its part of the panel, over the part's extent (across and up, POD_SIZE
-    square round a face's middle instead); in its material with the most area."""
+    face (a round instrument's `pod` square to its part of the panel, and no deeper than
+    POD_DEPTH), across as its part of the panel, over the part's extent (across and up,
+    POD_SIZE square round a face's middle instead); in its material with the most area."""
     o, h, n, up = SECTIONS[sec]
     fronts = [f for f in part if abs(f.normal.dot(n)) > 0.7]
     big = max(fronts, key=lambda f: f.calc_area()) if fronts else None
-    normal = n if big is None else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
+    normal = n if big is None or pod else big.normal.copy() if big.normal.dot(n) > 0 else -big.normal
     across = (h - normal * h.dot(normal)).normalized()
     upward = normal.cross(across)
     if upward.dot(up) < 0:
@@ -451,6 +482,9 @@ def boxify(part, sec, face=None):
         corners = [point(u, v) for u in (mx - r, mx + r) for v in (my - r, my + r)]
         for i in (0, 2):
             lo[i], hi[i] = min(c.dot(axes[i]) for c in corners), max(c.dot(axes[i]) for c in corners)
+    if pod:
+        # A pod no deeper than POD_DEPTH, from its back.
+        hi[1] = min(hi[1], lo[1] + POD_DEPTH)
     centre = sum(((l + u) / 2 * a for l, u, a in zip(lo, hi, axes)), Vector())
     rot = Matrix((across, -normal, upward)).transposed().to_4x4()
     m = Matrix.Translation(centre) @ rot @ Matrix.Diagonal((*(max(u - l, BOX_MIN) for l, u in zip(lo, hi)), 1.0))
@@ -458,6 +492,34 @@ def boxify(part, sec, face=None):
     for f in part:
         area[f.material_index] = area.get(f.material_index, 0.0) + f.calc_area()
     return m, max(area, key=area.get)
+
+
+def spread(part, vs, size, c):
+    """Moves a side MFD's bezel button, a ridge between two, or a corner knob where `SPREAD`
+    and KNOB_ROW have it; whether it was one."""
+    o, h, n, up = SECTIONS[0]
+    if size > SPREAD_LIMIT or abs((c - o).dot(n)) >= CLEAR_DEPTH:
+        return False
+    u0, v0, u1, v1 = layout_bounds(vs, 0)
+    du, dv = (u0 + u1) / 2, (v0 + v1) / 2
+    for mx, my in SIDE_MFDS:
+        ou, ov = du - mx, dv - my
+        if max(abs(ou), abs(ov)) > SPREAD_REACH:
+            continue
+        if len(part) != SPREAD_FACES:
+            # A corner knob (and its cap): level with the bottom row.
+            if abs(ou) < 0.75 * SPREAD_REACH or ov < 0.4 * SPREAD_REACH:
+                return False
+            mu, mv = 0.0, KNOB_ROW - ov
+        elif abs(ov) > abs(ou):
+            mu, mv = ou * (SPREAD[1] / SPREAD[0] - 1.0), 0.0
+        else:
+            mu, mv = 0.0, ov * (SPREAD[1] / SPREAD[0] - 1.0)
+        shift = h * (mu / 1000) - up * (mv / 1000)
+        for v in vs:
+            v.co += shift
+        return True
+    return False
 
 
 def clear():
@@ -484,6 +546,8 @@ def clear():
         plate = len(part) <= 10 and size >= PLATE_M
         face_plate = len(part) <= 2
         c = (lo + hi) / 2
+        if spread(part, vs, size, c):
+            continue
         boxed = False
         for k, ((x0, y0, x1, y1), limit) in enumerate(BOXED):
             sec = section(x0)
@@ -511,7 +575,18 @@ def clear():
                 continue
             gone += part
             break
-    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k)) for k in sorted(plates_of)]
+    blocks = [boxify(plates_of[k][1], section(BOXED[k][0][0]), SIZED.get(k), k in POD_FACES) for k in sorted(plates_of)]
+    for k in plates_of:
+        if k not in POD_FACES:
+            continue
+        key, (x, y, w, h) = POD_FACES[k]
+        mx, my = x + w / 2, y + h / 2
+        if k in SIZED:
+            u0, v0, u1, v1 = mx - POD_SIZE / 2, my - POD_SIZE / 2, mx + POD_SIZE / 2, my + POD_SIZE / 2
+        else:
+            u0, v0, u1, v1 = layout_bounds({v for f in plates_of[k][1] for v in f.verts}, section(BOXED[k][0][0]))
+        # (Centred on the pod's front.)
+        POD_ROOM[key] = (min(u1 - u0, v1 - v0) - 2 * POD_GAP, (u0 + u1) / 2 - mx, (v0 + v1) / 2 - my)
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     for m, mat in blocks:
         made = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
@@ -773,6 +848,9 @@ colour_panel()
 # How far off its plane the model can stand under a face (m): what is further out is in front
 # of the panel, not on it (the up-front display stands a good way out of the panel's middle).
 PROUD = (-0.15, 0.36)
+# A bezel button stands no further out than this (m): the dashboard's coaming reaches over the
+# side MFDs' outer top corners.
+OSB_PROUD = 0.1
 REACH = 0.5
 
 
@@ -793,7 +871,7 @@ class Seat:
 TOP = 0.003
 
 
-def seat(r, inset=1.0, step=5.0, round=False):
+def seat(r, inset=1.0, step=5.0, round=False, proud=PROUD[1]):
     """The model's surface under the rectangle r (layout mm, less `inset`; under its inscribed
     circle for a round face): the highest of what is there, as it lies (the model's cases
     and bezels do not all lie in their part's plane)."""
@@ -809,7 +887,7 @@ def seat(r, inset=1.0, step=5.0, round=False):
                 continue
             p = point(x + w / 2 + (w - 2 * inset) * fu, y + h / 2 + (h - 2 * inset) * fv, REACH)
             hit, normal, _, _ = surface.ray_cast(p, -n, REACH - PROUD[0])
-            if hit is not None and (hit - o).dot(n) <= PROUD[1]:
+            if hit is not None and (hit - o).dot(n) <= proud:
                 hits.append(((hit - o).dot(n), hit, normal))
     centre = rect_point(r)
     if not hits:
@@ -929,6 +1007,20 @@ def face(key, r, pos, rot, n, round=False):
     """An atlas face the size of the rectangle r at `pos`; round ones are discs (the dials)
     with a thin black rim."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", pos, rot, props=instrument_ref.props(key, model))
+        if key in POD_ROOM and not instrument_ref.S.is_rect(model):
+            # Its case as large as its pod's front leaves room for.
+            room, dx, dy = POD_ROOM[key]
+            d = room / instrument_ref.S.MODELS[model].get("side", 1.0)
+            o.scale = instrument_ref.scale3(model, d, d)
+            o.location = pos + quat(rot).to_matrix() @ Vector((dx / 1000, 0.0, -dy / 1000))
+            print("pod instrument", key, model, "face", min(w, h), "-> dial", d, "mm")
+        else:
+            o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
         mesh_object("black", disc_mesh("black", min(w, h) / 2000 + RIM, "black"), pos - n * FACE_LIFT, rot, props={"no_shadow": True})
@@ -961,6 +1053,9 @@ def screen(mat, r, at, behind=None, round=False):
     """A display the size of the rectangle r on the surface `at`: a quad, or a disc (the
     attitude indicator, in the model's case); the tracking camera's picture just behind it."""
     x, y, w, h = r
+    # A library instrument in the attitude indicator's place.
+    if instrument_ref.screen(lambda key, rr: face(key, rr, at.point(off=LIFT), at.rot, at.n), mat, r):
+        return
     if round:
         mesh_object(mat, disc_mesh(mat, min(w, h) / 2000, mat), at.point(off=LIFT), at.rot, props={"no_shadow": True})
         return
@@ -1020,7 +1115,8 @@ def stand(r, round=False, key=None):
     for (px, py, pw, ph), at in plates:
         if px <= x and x + w <= px + pw and py <= y and y + h <= py + ph:
             return Seat(at.point(x + w / 2 - px - pw / 2, y + h / 2 - py - ph / 2), at.h, at.n, at.up), LIFT
-    return seat(r, inset=SUNK.get(key, 1.0), round=round), 0.0
+    proud = OSB_PROUD if key is not None and key.startswith("Osb(") else PROUD[1]
+    return seat(r, inset=SUNK.get(key, 1.0), round=round, proud=proud), 0.0
 
 
 # --- displays and faces
@@ -1057,6 +1153,9 @@ def scale(o, k, done):
     if o.type == "MESH" and o.data.name not in done:
         done.add(o.data.name)
         o.data.transform(Matrix.Scale(k, 4))
+    if "instrument" in o.keys():
+        # A library instrument's size is its empty's scale.
+        o.scale = o.scale * k
     for p in SIZE_PROPS:
         if p in o.keys():
             o[p] = o[p] * k
@@ -1135,7 +1234,7 @@ def fitting(c, p, n, rot):
     elif c in "tT":
         mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark", axis="Z", n=KNOB), p, rot)
         lean = Euler((math.radians(-30.0 if c == "t" else 30.0), 0.0, 0.0)).to_quaternion()
-        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", (0.0, 0.0, 0.008), lean), p + n * 0.003, rot)
+        mesh_object("metal", box_mesh("metal", (0.004, 0.004, 0.016), "metal", lean @ Vector((0.0, 0.0, 0.008)), lean), p + n * 0.003, rot)
     elif c == "g":
         mesh_object("red", box_mesh("red", (0.013, 0.022, 0.012), "red", (0.0, 0.0, 0.006)), p, rot)
     elif c == "r":
@@ -1194,6 +1293,38 @@ done = set()
 for o in list(root.children):
     if o not in fixed:
         scale(o, SCALE, done)
+
+# --- on the screen the pilot leans in to the small combiner (src/settings.rs `F117_DESK_VIEW`:
+# SIGHT_LEAN m forward of the eye, in the aircraft's frame), and from there the box under the
+# up-front controls stood in front of the centre display's top buttons: what of the model
+# there (SIGHT_BOX, this frame's m) is below his line of sight to just over the buttons
+# (SIGHT_AIM) is cut away along it and closed.
+SIGHT_LEAN = 0.36
+SIGHT_AIM = Vector((0.0, 1.41, -0.465))
+SIGHT_BOX = (Vector((-0.20, 1.10, -0.445)), Vector((0.20, 1.40, -0.28)))
+sight_eye = Vector((0.0, SIGHT_LEAN * SCALE, 0.0))
+sight_normal = (SIGHT_AIM - sight_eye).cross(Vector((1.0, 0.0, 0.0))).normalized()
+bpy.context.view_layer.update()
+to_shell = shell.matrix_world.inverted()
+tub = bmesh.new()
+tub.from_mesh(shell.data)
+in_sight = [
+    f for f in tub.faces
+    if all(lo <= c <= hi for v in f.verts for lo, c, hi in zip(SIGHT_BOX[0], shell.matrix_world @ v.co, SIGHT_BOX[1]))
+]
+cut = bmesh.ops.bisect_plane(
+    tub,
+    geom=list({v for f in in_sight for v in f.verts}) + list({e for f in in_sight for e in f.edges}) + in_sight,
+    dist=1e-5,
+    plane_co=to_shell @ sight_eye,
+    plane_no=to_shell.to_3x3() @ (sight_normal if sight_normal.z > 0 else -sight_normal),
+    clear_inner=True,
+)
+bmesh.ops.holes_fill(tub, edges=[e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)], sides=0)
+assert cut["geom_cut"], "nothing in the line of sight was cut"
+tub.normal_update()
+tub.to_mesh(shell.data)
+tub.free()
 
 bpy.data.orphans_purge(do_recursive=True)
 bpy.ops.wm.save_as_mainfile(filepath=out)

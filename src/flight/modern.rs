@@ -34,6 +34,24 @@ use super::{
     engine, ground_contact, stick_released, to_bam, wu_to_bevy,
 };
 
+/// The autopilot's hard turns (`Aircraft::ap_bank`): from this heading error (rad), fully this
+/// much past it, a load up to this share of the limit; the bank eased off by this much per rad
+/// the path sinks more than `HARD_SINK` below the altitude hold's (at most `HARD_EASE_MOST`).
+const HARD_TURN_FROM: f32 = 0.15;
+const HARD_TURN_FULL: f32 = 0.4;
+const HARD_LOAD: f32 = 0.85;
+/// ... and no more than this many g of lift straight up at the most bank.
+const HARD_LIFT: f32 = 1.3;
+const HARD_SINK: f32 = 0.05;
+const HARD_EASE: f32 = 3.0;
+const HARD_EASE_MOST: f32 = 0.5;
+/// The autopilot's turns never stall the aircraft: no more bank (and load) than a level turn
+/// takes with the stall speed still this many times under the speed (at least `AP_LEAST_BANK`
+/// rad, a slow turn in level flight); and its altitude hold climbs only from `AP_STALL_MARGIN`
+/// times the stall speed, fully from `AP_CLIMB_MARGIN` times it (slower it gathers speed level).
+const AP_STALL_MARGIN: f32 = 1.2;
+const AP_CLIMB_MARGIN: f32 = 1.4;
+const AP_LEAST_BANK: f32 = 0.1;
 const G: f32 = 32.174;
 /// Sea level air density (slug/ft^3).
 const RHO0: f32 = 0.002_376_9;
@@ -401,6 +419,98 @@ impl Aero {
         vtol: None,
     };
 
+    /// F-35C Lightning II: one F135 (28,000 lb dry, 43,000 lb in afterburner) against
+    /// 55,000 lb with its internal fuel (19,750 lb), the carrier variant's big wing (668 ft^2,
+    /// 82 lb/ft^2) and its high angle of attack: a slow approach, Mach 1.6 high up, 7.5 g. Its
+    /// stores ride in the bays, so they add no drag (`cd_bay` while the doors are open).
+    pub const F35C: Aero = Aero {
+        wing_loading: 82.0,
+        dry_weight: 34_800.0,
+        ref_weight: 55_000.0,
+        thrust_ratio: 0.51,
+        ab_thrust_ratio: 0.78,
+        ab_thrust_mach: 0.7,
+        thrust_mach: 0.0,
+        cl_alpha: 4.3,
+        alpha_stall: 0.50,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.45,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.38,
+        alpha_flaps: 0.04,
+        cd0: 0.021,
+        cd_k: 0.13,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.05,
+        cd_speed_brake: 0.08,
+        cd_bay: 0.012,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.88,
+            peak_mach: 1.1,
+            peak: 0.030,
+            supersonic: 0.019,
+        },
+        n_max: 7.5,
+        n_min: -3.0,
+        roll_rate: 3.3,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    /// The Rafale C: two M88-2s (22,500 lbf dry, 33,700 lbf with the afterburners) on 33,000 lb
+    /// with its internal fuel (10,400 lb), 492 ft^2 of close-coupled canard delta (67 lb/ft^2):
+    /// a low lift slope and a high stalling angle, more drag in a hard turn; it supercruises
+    /// high up, reaches Mach 1.8 with the afterburners, pulls 9 g.
+    pub const RAFALE: Aero = Aero {
+        wing_loading: 67.0,
+        dry_weight: 22_700.0,
+        ref_weight: 33_000.0,
+        thrust_ratio: 0.68,
+        ab_thrust_ratio: 0.95,
+        ab_thrust_mach: 0.2,
+        thrust_mach: 0.3,
+        cl_alpha: 3.7,
+        alpha_stall: 0.56,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.50,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.20,
+        alpha_flaps: 0.04,
+        cd0: 0.019,
+        cd_k: 0.17,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.03,
+        cd_speed_brake: 0.08,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.9,
+            peak_mach: 1.1,
+            peak: 0.024,
+            supersonic: 0.015,
+        },
+        n_max: 9.0,
+        n_min: -3.2,
+        roll_rate: 4.4,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
     /// The F/A-18E: two F414s (about 26,000 lbf dry, 44,000 lbf with the afterburners) on
     /// 47,000 lb, 500 ft^2 of wing with big leading edge extensions, so it flies to a high angle
     /// of attack and comes aboard slowly with its flaps down; draggy through the transonic
@@ -501,6 +611,154 @@ impl Aero {
             cd_k: 0.22,
             drag_rise_later: 0.10,
             wave_drag: 0.55,
+        }),
+        vtol: None,
+    };
+
+    /// F-111F Aardvark: two TF30-P-100s (14,560 lb dry, 25,100 lb in afterburner each) against
+    /// 80,000 lb with full internal fuel (32,000 lb), a long slender wing forward (525 ft^2)
+    /// with slats and double-slotted flaps; swept back to 72.5 degrees it is a dart: Mach 1.2
+    /// on the deck, about Mach 2 high up, and a smooth ride through the low-level
+    /// turbulence. The sweep's angles are the leading edge's (16 to 72.5).
+    /// F-4E Phantom II: two J79-GE-17s (23,800 lb dry, 35,700 lb with the afterburners)
+    /// against 41,500 lb with full internal fuel on 530 ft^2 of wing (78 lb/ft^2). About Mach
+    /// 1.2 on the deck and Mach 2.2 high up, 7.33 g; it bleeds speed in a hard turn and lands
+    /// fast (its boundary layer control flaps for a 140 kt approach).
+    pub const F4E: Aero = Aero {
+        wing_loading: 78.0,
+        dry_weight: 30_300.0,
+        ref_weight: 41_500.0,
+        thrust_ratio: 0.57,
+        ab_thrust_ratio: 0.86,
+        ab_thrust_mach: 1.4,
+        thrust_mach: 0.05,
+        cl_alpha: 4.0,
+        alpha_stall: 0.37,
+        alpha_stall_neg: -0.26,
+        alpha_limit: 0.34,
+        alpha_limit_neg: -0.22,
+        cl_flaps: 0.18,
+        alpha_flaps: 0.04,
+        cd0: 0.020,
+        cd_k: 0.12,
+        cd_sep: 0.55,
+        cl_sep: 1.0,
+        cd_gear: 0.025,
+        cd_flaps: 0.06,
+        cd_speed_brake: 0.10,
+        cd_bay: 0.0,
+        cd_idle: 0.024,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.8,
+            peak_mach: 1.05,
+            peak: 0.036,
+            supersonic: 0.019,
+        },
+        n_max: 7.33,
+        n_min: -3.0,
+        roll_rate: 2.6,
+        pitch_rate_max: 0.70,
+        push_rate: 0.55,
+        yaw_rate_max: 0.45,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    /// F-15E Strike Eagle: two F100-PW-229s (17,800 lb dry, 29,100 lb with the afterburners
+    /// each) against 54,600 lb with full internal and conformal fuel on 608 ft^2 of wing (90
+    /// lb/ft^2). About Mach 1.2 on the deck and past Mach 2 high up even with its conformal
+    /// tanks, 9 g (it bleeds speed when heavy), a big wing for a 130 kt approach.
+    pub const F15E: Aero = Aero {
+        wing_loading: 90.0,
+        dry_weight: 31_700.0,
+        ref_weight: 54_600.0,
+        thrust_ratio: 0.55,
+        ab_thrust_ratio: 0.88,
+        ab_thrust_mach: 1.2,
+        thrust_mach: 0.05,
+        cl_alpha: 3.9,
+        alpha_stall: 0.40,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.36,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.15,
+        alpha_flaps: 0.04,
+        cd0: 0.022,
+        cd_k: 0.12,
+        cd_sep: 0.55,
+        cl_sep: 1.1,
+        cd_gear: 0.022,
+        cd_flaps: 0.05,
+        cd_speed_brake: 0.14,
+        cd_bay: 0.0,
+        cd_idle: 0.024,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.82,
+            peak_mach: 1.08,
+            peak: 0.040,
+            supersonic: 0.022,
+        },
+        n_max: 9.0,
+        n_min: -3.0,
+        roll_rate: 3.2,
+        pitch_rate_max: 0.65,
+        push_rate: 0.6,
+        yaw_rate_max: 0.5,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
+    pub const F111: Aero = Aero {
+        wing_loading: 152.0,
+        dry_weight: 47_500.0,
+        ref_weight: 80_000.0,
+        thrust_ratio: 0.36,
+        ab_thrust_ratio: 0.63,
+        ab_thrust_mach: 1.0,
+        thrust_mach: -0.1,
+        cl_alpha: 5.0,
+        alpha_stall: 0.36,
+        alpha_stall_neg: -0.24,
+        alpha_limit: 0.31,
+        alpha_limit_neg: -0.20,
+        cl_flaps: 1.1,
+        alpha_flaps: 0.04,
+        cd0: 0.024,
+        cd_k: 0.075,
+        cd_sep: 0.5,
+        cl_sep: 1.0,
+        cd_gear: 0.025,
+        cd_flaps: 0.07,
+        cd_speed_brake: 0.10,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.78,
+            peak_mach: 1.05,
+            peak: 0.070,
+            supersonic: 0.038,
+        },
+        n_max: 7.33,
+        n_min: -3.0,
+        roll_rate: 2.4,
+        pitch_rate_max: 0.42,
+        push_rate: 0.5,
+        yaw_rate_max: 0.4,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: Some(SwingWing {
+            forward: 16.0 * std::f32::consts::PI / 180.0,
+            back: 72.5 * std::f32::consts::PI / 180.0,
+            mach: (0.55, 0.92),
+            travel: 8.0,
+            cl_alpha: 2.6,
+            cd_k: 0.26,
+            drag_rise_later: 0.10,
+            wave_drag: 0.60,
         }),
         vtol: None,
     };
@@ -1168,10 +1426,46 @@ pub(super) fn step(
             a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
         }
         if a.autopilot() {
-            // Bank toward the waypoint bearing (at most 30 degrees), hold the altitude.
+            // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
+            // turns), hold the altitude.
+            let (most, rate) = a.ap_bank.map_or((0.52, 0.5), |b| (b, ae.roll_rate.min(2.0)));
+            // The stall margin: the bank and load it may take, the climb it may ask for.
+            let stall_1g =
+                (2.0 * ae.wing_loading * mass / (RHO0 * sigma * cl_avail.max(1e-3))).sqrt();
+            let margin = speed / stall_1g.max(1.0);
+            let n_safe = (margin / AP_STALL_MARGIN).powi(2);
+            let safe_bank = if n_safe > 1.0 { (1.0 / n_safe).acos() } else { 0.0 };
+            let most = if jet > 0.0 { most } else { most.min(safe_bank.max(AP_LEAST_BANK)) };
             let e = bam(bam_diff(a.waypoint_bearing, to_bam(heading)));
-            let bank = (e * 1.5).clamp(-0.52, 0.52);
-            p_cmd = ((bank - roll) * 2.0).clamp(-0.5, 0.5);
+            let mut bank = (e * 1.5).clamp(-most, most);
+            let climb_room =
+                ((margin - AP_STALL_MARGIN) / (AP_CLIMB_MARGIN - AP_STALL_MARGIN)).clamp(0.0, 1.0);
+            let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17 * climb_room);
+            // A hard turn while the heading is well off: a load towards the limit at the bank
+            // that keeps it level (eased off as the path sinks below the altitude hold's),
+            // pulled as the bank comes in.
+            let hard = match a.ap_bank {
+                Some(_) if a.tf_gamma.is_none() => {
+                    ((e.abs() - HARD_TURN_FROM) / HARD_TURN_FULL).clamp(0.0, 1.0)
+                }
+                _ => 0.0,
+            };
+            let mut pull = 0.0;
+            if hard > 0.0 {
+                // (No more load than the most bank keeps about level: a gentler hard turn, the
+                // AI pilot's bombing run's, would climb away under the full one.)
+                let n_hard = (1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard)
+                    .min(HARD_LIFT / most.cos().max(0.05))
+                    .min(n_safe.max(1.0));
+                let level = (1.0 / n_hard).acos().min(most);
+                let sink =
+                    ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);
+                let b = bank.abs().max(level);
+                bank = e.signum() * (b - sink).max(b.min(0.52));
+                let k = (roll * e.signum() / bank.abs().max(0.1)).clamp(0.0, 1.0);
+                pull = (n_hard - n0).max(0.0) * k * k * G / v;
+            }
+            p_cmd = ((bank - roll) * 2.0).clamp(-rate, rate);
             q_cmd = match a.tf_gamma {
                 // Terrain following: the radar's flight path, pulling up to 4 g more and pushing
                 // over to -0.5 g.
@@ -1181,8 +1475,7 @@ pub(super) fn step(
                     q_turn + ((gamma_cmd - led) * TF_GAIN).clamp(-1.5 * G / v, 4.0 * G / v)
                 }
                 None => {
-                    let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17);
-                    q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v)
+                    q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v) + pull
                 }
             };
         }

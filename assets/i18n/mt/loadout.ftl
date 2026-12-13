@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = L-armi tiegħek: jerġgħu jiġu fil-missjonijiet li jmiss ta' dan it-tip b'dan l-ajruplan. { loadout-briefed } iġib lura dawk tal-missjoni.
 loadout-clear = SPAĊĊA
     .facts = Kull hardpoint vojt
+loadout-sync = SINKRONIZZA T-TITJIRA
+    .facts = Il-oħrajn f'din il-missjoni li għadhom fil-briefing jieħdu dan l-ajruplan u dan l-armament
+loadout-synced = Ajruplan u armament minn { $name }, il-pjanifikatur tal-missjoni
 loadout-done = OK
 loadout-no-hardpoints = L-ebda hardpoints
 loadout-no-stores = Dan l-ajruplan ma jġorr ebda stores
@@ -15,7 +18,6 @@ loadout-out-of-stock = L-ebda stokk għal din il-missjoni
 loadout-mirror = L-istess fuq iż-żewġ naħat
     .facts = Jgħabbi { $station } ukoll
 loadout-stores = Armi u tagħbija
-loadout-realistic-f117 = Armamenti realistiċi tal-F-117A
 loadout-stations = Stazzjonijiet
 loadout-click-drawing = Jew ikklikkja fuq stazzjon fid-disinn
 loadout-needs-equipment = Il-missjoni teħtieġ il-kamera jew tagħmir speċjali tagħha
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Bay tal-ġenb tax-xellug (Sidewinder)
 hardpoint-f22-left-main-bay = Bay ewlieni, nofs tax-xellug
 hardpoint-f22-right-main-bay = Bay ewlieni, nofs tal-lemin
 hardpoint-f22-right-side-bay = Bay tal-ġenb tal-lemin (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stazzjon 4, bay tax-xellug, ta' barra
+hardpoint-f35c-5-left-inner-bay = Stazzjon 5, bay tax-xellug, ta' ġewwa (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stazzjon 7, bay tal-lemin, ta' ġewwa (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stazzjon 8, bay tal-lemin, ta' barra
 hardpoint-fa18e-8-right-inner-wing = Stazzjon 8, ġewnaħ ta' ġewwa tal-lemin
 hardpoint-fa18e-10-right-outer-wing = Stazzjon 10, ġewnaħ ta' barra tal-lemin
 hardpoint-fa18e-11-right-wingtip = Stazzjon 11, ras il-ġewnaħ tal-lemin
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stazzjon 6, mina ta' quddiem, lemin
 hardpoint-f14-7-right-nacelle = Stazzjon 7, nacelle tal-lemin
 hardpoint-f14-8b-right-glove = Stazzjon 8B, pilun tal-għerq tal-ġewnaħ tal-lemin
 hardpoint-f14-8a-right-shoulder = Stazzjon 8A, linja tal-ispalla tal-lemin
+hardpoint-f111-3a-left-rail = Stazzjon 3A, rail Sidewinder tax-xellug
+hardpoint-f111-3-left-outer-wing = Stazzjon 3, ġewnaħ ta' barra tax-xellug
+hardpoint-f111-4-left-inner-wing = Stazzjon 4, ġewnaħ ta' ġewwa tax-xellug
+hardpoint-f111-5-right-inner-wing = Stazzjon 5, ġewnaħ ta' ġewwa tal-lemin
+hardpoint-f111-6-right-outer-wing = Stazzjon 6, ġewnaħ ta' barra tal-lemin
+hardpoint-f111-6a-right-rail = Stazzjon 6A, rail Sidewinder tal-lemin
+hardpoint-f4-1-left-outboard = Stazzjon 1, pilun ta' barra tax-xellug
+hardpoint-f4-2a-left-outer-rail = Stazzjon 2A, rail Sidewinder ta' barra tax-xellug
+hardpoint-f4-2-left-inboard = Stazzjon 2, pilun ta' ġewwa tax-xellug
+hardpoint-f4-2b-left-inner-rail = Stazzjon 2B, rail Sidewinder ta' ġewwa tax-xellug
+hardpoint-f4-3-left-forward-well = Stazzjon 3, niċċa Sparrow ta' quddiem tax-xellug
+hardpoint-f4-4-left-aft-well = Stazzjon 4, niċċa Sparrow ta' wara tax-xellug
+hardpoint-f4-5-centreline = Stazzjon 5, centreline
+hardpoint-f4-6-right-aft-well = Stazzjon 6, niċċa Sparrow ta' wara tal-lemin
+hardpoint-f4-7-right-forward-well = Stazzjon 7, niċċa Sparrow ta' quddiem tal-lemin
+hardpoint-f4-8b-right-inner-rail = Stazzjon 8B, rail Sidewinder ta' ġewwa tal-lemin
+hardpoint-f4-8-right-inboard = Stazzjon 8, pilun ta' ġewwa tal-lemin
+hardpoint-f4-8a-right-outer-rail = Stazzjon 8A, rail Sidewinder ta' barra tal-lemin
+hardpoint-f4-9-right-outboard = Stazzjon 9, pilun ta' barra tal-lemin
+hardpoint-f15e-2a-left-outer-rail = Stazzjon 2A, rail tal-missila ta' barra tax-xellug
+hardpoint-f15e-2-left-wing = Stazzjon 2, pilun tal-ġewnaħ tax-xellug
+hardpoint-f15e-2b-left-inner-rail = Stazzjon 2B, rail tal-missila ta' ġewwa tax-xellug
+hardpoint-f15e-lcft-outer = Tank konformi tax-xellug, ringiela ta' barra
+hardpoint-f15e-lcft-inner = Tank konformi tax-xellug, ringiela ta' ġewwa
+hardpoint-f15e-3c-left-forward-cft = Stazzjon 3C, tank konformi tax-xellug, missila ta' quddiem
+hardpoint-f15e-4c-left-aft-cft = Stazzjon 4C, tank konformi tax-xellug, missila ta' wara
+hardpoint-f15e-7c-right-aft-cft = Stazzjon 7C, tank konformi tal-lemin, missila ta' wara
+hardpoint-f15e-6c-right-forward-cft = Stazzjon 6C, tank konformi tal-lemin, missila ta' quddiem
+hardpoint-f15e-rcft-inner = Tank konformi tal-lemin, ringiela ta' ġewwa
+hardpoint-f15e-rcft-outer = Tank konformi tal-lemin, ringiela ta' barra
+hardpoint-f15e-8b-right-inner-rail = Stazzjon 8B, rail tal-missila ta' ġewwa tal-lemin
+hardpoint-f15e-8-right-wing = Stazzjon 8, pilun tal-ġewnaħ tal-lemin
+hardpoint-f15e-8a-right-outer-rail = Stazzjon 8A, rail tal-missila ta' barra tal-lemin
 hardpoint-c5-hold = Stiva tal-merkanzija (pallets għall-waqgħa mill-ajru)
 hardpoint-ch47-cabin = Kabina (paraxutisti)
 weapon-role-21 = Arja-arja, gwida infraħamra, firxa qasira ħafna
@@ -253,5 +292,32 @@ weapon-role-39 = Ajru-ajru, homing bir-radar semi-attiv, firxa medja
 employment-39 =
     Firxa: 1-31 km, aktar bogħod head-on
     Żomm it-traċċar ta' mira waħda tar-radar sakemm jolqot
-loadout-wingman = WINGMAN
-    .facts = Wingman tal-IA fl-istess ajruplan bl-istess armi jingħaqad miegħek fl-ajru; il-menu tar-radju (\) jagħtih l-ordnijiet
+# AIM-174B
+weapon-role-40 = Ajru-ajru, iggwidat bir-radar, firxa twila
+employment-40 = Firxa: 3-112 km, aktar bogħod head-on
+# ALARM
+weapon-role-41 = Missila kontra r-radar b'mod ta' stennija: radars u siti SAM
+employment-41 =
+    Firxa: 9-32 km fuq radar imqabbad
+    Inkella titla' fuq il-punt, iddendel 30 s taħt il-paraxut tagħha u tiġġerra fuq radar li jinxtegħel taħtha
+# MICA IR
+weapon-role-42 = Ajru-ajru, homing infrared, firxa medja
+employment-42 = Firxa: 1-22 km, aktar bogħod head-on
+# MICA EM
+weapon-role-43 = Ajru-ajru, homing bir-radar, firxa medja
+employment-43 = Firxa: 1-36 km, aktar bogħod head-on
+# AASM Hammer
+weapon-role-44 = Bomba li tiżżerżaq: tiżżerżaq sal-punt magħżul; il-firxa tikber mal-għoli u l-veloċità tar-rilaxx
+employment-44 =
+    Immirata lejn il-punt tal-pod jew is-sakkatura fl-art, inkella l-mira primarja
+    Firxa: madwar 14 km baxx, sa 55 km minn għoli; id-difiża tal-ajru tista' twaqqagħha
+loadout-wingmen = WINGMEN
+    .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Iġbor intelliġenza fuq mira segwita bid-DLIR
+employment-sigint =
+    Agħżel SIGINT POD; Enter ixgħel u jitfi l-ġbir.
+    Iftaħ il-bajja u żomm il-mira tar-rikonixximent imsakkra fid-DLIR, fil-medda tal-ġbir.
+    Ħabi, memorja, traċċar mitluf, temp u bibien magħluqa jwaqqfu l-ġbir; il-progress jinżamm għal kull mira.
+    Il-medda u l-ħin meħtieġa jiddependu mid-diffikultà; il-progress jidher fuq l-MFD tan-nofs.

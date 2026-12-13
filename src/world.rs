@@ -11,13 +11,13 @@
 //! The ground is made of theater models placed per tile (tile grid + per-tile object lists). Each detail
 //! level (LOD 1..4) shows the cells around the camera; finer levels draw over coarser ones.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bevy::gltf::Gltf;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use serde::Deserialize;
-use stealth_formats::terrain::{GRID_DIM, Grid, LEVEL_UNIT, TileSets};
+use stealth_formats::terrain::{Grid, LEVEL_UNIT, TileSets};
 use stealth_formats::wld::World;
 
 use crate::models::{ModelAssets, ModelLibrary};
@@ -45,7 +45,7 @@ pub(crate) fn insert_theater(
     let theater = Theater::load(id);
     streamed.cells.clear();
     *overrides = TileOverrides::default();
-    let handles = ShapeHandles::new(&theater, mission, overrides);
+    let handles = ShapeHandles::new(&theater, mission, overrides, true);
     commands.insert_resource(handles);
     commands.insert_resource(Ships(theater.ships()));
     commands.insert_resource(theater);
@@ -59,6 +59,9 @@ pub(crate) fn insert_theater(
 pub struct ShapeHandles {
     pub models: Vec<(String, u16)>,
     followed: bool,
+    /// Tile objects drawn with another model than their shape's (SAM sites drawn as the system
+    /// their radar type is: `sam_models`): (lod, col, row, index) -> index into `models`.
+    swaps: HashMap<(usize, i32, i32, u16), usize>,
 }
 
 impl ShapeHandles {
@@ -69,7 +72,7 @@ impl ShapeHandles {
         assets: &ModelAssets,
         files: &HashMap<String, Handle<Gltf>>,
     ) -> Self {
-        let mut handles = Self::new(theater, None, &mut TileOverrides::default());
+        let mut handles = Self::new(theater, None, &mut TileOverrides::default(), false);
         handles.follow(&theater.id, assets, files);
         handles
     }
@@ -106,6 +109,7 @@ impl ShapeHandles {
         theater: &Theater,
         mission: Option<&stealth_mission::Mission>,
         overrides: &mut TileOverrides,
+        sam_sites: bool,
     ) -> Self {
         let count = theater.model_count();
         let mut models: Vec<(String, u16)> =
@@ -131,7 +135,72 @@ impl ShapeHandles {
                 }
             }
         }
-        Self { models, followed: false }
+        // The SAM sites by the mission's radar types (an era's), else the theater's (after the
+        // special targets: `TileOverrides` keeps a shape in a byte).
+        let mut swaps = HashMap::new();
+        if sam_sites {
+            let library = crate::models::library_of(&theater.id);
+            let objects: Vec<(i32, i32, i16)> = match mission {
+                Some(m) => m.world.objects.iter().map(|o| (o.x, o.y, o.unit_type)).collect(),
+                None => theater.world.objects.iter().map(|o| (o.x, o.y, o.unit_type)).collect(),
+            };
+            for (key, n) in crate::sam_models::swaps(theater, library, objects.into_iter()) {
+                let model = (crate::sam_models::FILE.to_string(), n);
+                let shape = match models.iter().position(|m| *m == model) {
+                    Some(k) => k,
+                    None => {
+                        models.push(model);
+                        models.len() - 1
+                    }
+                };
+                swaps.insert(key, shape);
+            }
+        }
+        // A carrier's escorts as Arleigh Burkes in the eras that have them.
+        {
+            let library = crate::models::library_of(&theater.id);
+            let era = mission.map_or(stealth_formats::Era::Native, |m| m.settings.era);
+            let objects: Vec<(i32, i32, i16, i16)> = match mission {
+                Some(m) => m
+                    .world
+                    .objects
+                    .iter()
+                    .map(|o| (o.x as i32, o.y as i32, o.unit_type, o.flags))
+                    .collect(),
+                None => theater
+                    .world
+                    .objects
+                    .iter()
+                    .map(|o| (o.x as i32, o.y as i32, o.unit_type, o.target_flags))
+                    .collect(),
+            };
+            for (key, n) in crate::ship_models::swaps(theater, library, era, &objects) {
+                let model = (crate::ship_models::FILE.to_string(), n);
+                let shape = match models.iter().position(|m| *m == model) {
+                    Some(k) => k,
+                    None => {
+                        models.push(model);
+                        models.len() - 1
+                    }
+                };
+                swaps.insert(key, shape);
+            }
+        }
+        Self { models, followed: false, swaps }
+    }
+
+    /// The shape drawn for tile object `key` of shape `shape` (its own, or a SAM site's
+    /// system's model).
+    fn drawn(&self, key: (usize, i32, i32, u16), shape: u8) -> usize {
+        self.swaps.get(&key).copied().unwrap_or(shape as usize)
+    }
+
+    /// Model files besides the theater's it draws from (the SAM systems' models, the
+    /// escorts'): those of the models swapped in.
+    fn extra_files(&self) -> impl Iterator<Item = &str> {
+        [crate::sam_models::FILE, crate::ship_models::FILE]
+            .into_iter()
+            .filter(|f| self.swaps.values().any(|&shape| self.models[shape].0 == *f))
     }
 
     pub fn model(&self, shape: usize) -> Option<(&str, String)> {
@@ -207,8 +276,9 @@ impl TileOverrides {
 pub const WU: f64 = 512_000.0 / 1_048_576.0;
 
 /// Longitude and latitude of a theater's south-west corner, the map laid on the globe at game
-/// scale around one real airbase (Tacview, the sun and the moon). The game's maps squeeze the
-/// real distances, so places away from that airbase land only roughly where they really are.
+/// scale around one real airbase (Tacview, the sun and the moon). The classic maps squeeze the
+/// real distances, so places away from that airbase land only roughly where they really are; the
+/// larger theaters are at true scale, their corner the region's (`tools/theater/regions`).
 pub fn geo_origin(id: &str) -> (f64, f64) {
     match id {
         // Mittenwalde.
@@ -227,12 +297,9 @@ pub fn geo_origin(id: &str) -> (f64, f64) {
         "north_cape" => (25.51, 66.10),
         // Bushehr.
         "persian_gulf" => (48.67, 26.48),
-        // Dzhankoi.
-        "ukraine" => (32.51, 44.78),
-        // Helsinki-Vantaa.
-        "gulf_of_finland" => (22.73, 57.56),
-        // Kaunas.
-        "suwalki" => (19.54, 52.15),
+        "ukraine" => (31.0, 44.1),
+        "gulf_of_finland" => (19.0, 55.1),
+        "suwalki" => (15.6, 49.8),
         // Gia Lam (Hanoi).
         "vietnam" => (101.84, 17.04),
         _ => (10.0, 45.0),
@@ -248,6 +315,9 @@ const CELL_RADIUS: [i32; 5] = [0, 2, 2, 1, 2];
 /// Ships (on the open sea, seen from far away) are streamed out to about this range (metres)
 /// from the finer levels' cells, which otherwise end a few kilometres out.
 const SHIP_RANGE_M: f64 = 25_000.0;
+/// Tile objects made a frame for the place ahead (`StreamSites::ahead`), and unmade of those
+/// left behind (the cell that passes it is finished).
+const AHEAD_OBJECTS: usize = 6;
 /// Ships' detail levels are drawn this many times further than other models'.
 const SHIP_LOD_BIAS: f32 = 4.0;
 
@@ -298,7 +368,7 @@ pub fn bevy_to_wu(p: DVec3) -> (f64, f64, f64) {
 }
 
 /// Map units (theater data) -> world units (east, north).
-pub fn map_to_wu(x: u16, y: u16) -> (f64, f64) {
+pub fn map_to_wu(x: i32, y: i32) -> (f64, f64) {
     ((x as f64) * 32.0, (0x8000 as f64 - y as f64) * 32.0)
 }
 
@@ -314,6 +384,10 @@ pub struct WorldAnchor;
 pub struct FloatingOrigin {
     pub origin: DVec3,
 }
+
+// Keep even the cockpit's millimetre details precise in the f32 transform hierarchy. All
+// three axes matter: leaving the origin at sea level made the panel jitter during a climb.
+const ORIGIN_REACH: f64 = 256.0;
 
 /// Loaded theater data (assets/theaters/<id>.ron).
 #[derive(Resource, Deserialize)]
@@ -359,8 +433,49 @@ pub struct TownSite {
     pub ruined: f64,
 }
 
+/// The size of the theater last loaded ([`Theater::load`]): the one being flown, planned or
+/// shown, for everything that lays things out over the whole theater.
+static SPAN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+thread_local! {
+    /// The size for the work on this thread ([`with_span`]; 0: the loaded theater's).
+    static SPAN_HERE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+pub fn span() -> stealth_formats::Span {
+    let here = SPAN_HERE.get();
+    stealth_formats::Span(if here != 0 {
+        here
+    } else {
+        SPAN.load(std::sync::atomic::Ordering::Relaxed)
+    })
+}
+
+/// Runs `f` with [`span`] as a given theater's on this thread: work made ahead for a theater
+/// that is not (or no longer) the loaded one, on another thread.
+pub fn with_span<R>(span: stealth_formats::Span, f: impl FnOnce() -> R) -> R {
+    let old = SPAN_HERE.replace(span.0.max(1));
+    let r = f();
+    SPAN_HERE.set(old);
+    r
+}
+
+/// That theater's side in metres.
+pub fn theater_m() -> f64 {
+    span().side_m()
+}
+
 impl Theater {
+    /// The theater flown or shown in 3D from now on: [`span`] is its size.
     pub fn load(id: &str) -> Theater {
+        let t = Theater::read(id);
+        SPAN.store(t.grid.span.0.max(1), std::sync::atomic::Ordering::Relaxed);
+        t
+    }
+
+    /// A theater read beside the one flown or shown (a map picture, a layout made ahead):
+    /// [`span`] stays the other's, work on this one goes in [`with_span`].
+    pub fn read(id: &str) -> Theater {
         let mut t: Theater = crate::asset_path::load_ron(&format!("theaters/{id}.ron"));
         t.hills = stealth_host::theater::hills(id);
         t.decks = crate::sea::Deck::find(&t);
@@ -409,8 +524,8 @@ impl Theater {
         let mut out = Vec::new();
         for lod in 1..=2usize {
             let unit = LEVEL_UNIT[lod];
-            for row in 0..GRID_DIM[lod] {
-                for col in 0..GRID_DIM[lod] {
+            for row in 0..self.grid.dim(lod) {
+                for col in 0..self.grid.dim(lod) {
                     let t = self.grid.tile(lod, col, row) as usize;
                     let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                         continue;
@@ -450,8 +565,8 @@ impl Theater {
     pub fn find_tile_object(&self, mx: i32, my: i32) -> Option<(usize, i32, i32, u16)> {
         for lod in 1..=3usize {
             let unit = LEVEL_UNIT[lod] as i64;
-            for row in 0..GRID_DIM[lod] {
-                for col in 0..GRID_DIM[lod] {
+            for row in 0..self.grid.dim(lod) {
+                for col in 0..self.grid.dim(lod) {
                     let t = self.grid.tile(lod, col, row) as usize;
                     let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                         continue;
@@ -475,8 +590,8 @@ impl Theater {
         let lod = 1usize;
         let unit = LEVEL_UNIT[lod];
         let mut best: Option<(f64, (f64, f64))> = None;
-        for row in 0..GRID_DIM[lod] {
-            for col in 0..GRID_DIM[lod] {
+        for row in 0..self.grid.dim(lod) {
+            for col in 0..self.grid.dim(lod) {
                 let t = self.grid.tile(lod, col, row) as usize;
                 let Some(objs) = self.tiles.tiles.get(lod).and_then(|l| l.get(t)) else {
                     continue;
@@ -522,9 +637,8 @@ fn recenter_origin(
 ) {
     let Ok(p) = anchor.single() else { return };
     let p = sites.eye(p.0);
-    // Re-centre when the viewpoint is more than 2 km away from the origin.
-    if (p - origin.origin).length() > 2000.0 {
-        origin.origin = DVec3::new(p.x.round(), 0.0, p.z.round());
+    if p.distance_squared(origin.origin) > ORIGIN_REACH * ORIGIN_REACH {
+        origin.origin = p.round();
     }
 }
 
@@ -553,6 +667,12 @@ pub struct StreamSites {
     /// The free view's camera (`camera::FreeView`) while it is out: the world streams round it
     /// as round the anchor, and round the anchor as round a site.
     pub view: Option<DVec3>,
+    /// The middle of the patch the radar's SAR picture is of (`ground_radar`), while it is.
+    pub sar: Option<DVec3>,
+    /// Where the view will be next (the menu's next scene, `menu_scene::director`): the world
+    /// there is made ahead as round the viewpoint, a little a frame, and what the view left
+    /// goes a little a frame too.
+    pub ahead: Option<DVec3>,
     /// The tile objects around `points` are spawned.
     pub streamed: bool,
 }
@@ -566,7 +686,8 @@ impl StreamSites {
     /// The places streamed besides the viewpoint (the anchor among them while the free view
     /// is out).
     pub fn others(&self, anchor: DVec3) -> impl Iterator<Item = DVec3> + '_ {
-        let points = self.points.iter().chain(&self.follow).chain(&self.pod).copied();
+        let points =
+            self.points.iter().chain(&self.follow).chain(&self.pod).chain(&self.sar).copied();
         points.chain(self.view.map(|_| anchor))
     }
 }
@@ -584,11 +705,13 @@ fn stream_tiles(
     mut overrides: ResMut<TileOverrides>,
     mut handles: ResMut<ShapeHandles>,
     mut sites: ResMut<StreamSites>,
-    mut raised: Local<HashMap<(bool, u8), Option<f32>>>,
+    mut raised: Local<HashMap<(bool, usize), Option<f32>>>,
 ) {
     let Ok(anchor) = anchor.single() else { return };
     let photo = library.load(&server, "special_targets");
-    if assets.gltfs.get(&photo).is_none() || !assets.terrain.ready(&theater.id) {
+    let extra: Vec<String> = handles.extra_files().map(String::from).collect();
+    let extra_ready = extra.iter().all(|f| assets.gltfs.get(&library.load(&server, f)).is_some());
+    if assets.gltfs.get(&photo).is_none() || !extra_ready || !assets.terrain.ready(&theater.id) {
         return; // models still loading or being refined (terrain.rs)
     }
     // The models the theater's refer to (the carriers').
@@ -598,11 +721,14 @@ fn stream_tiles(
     {
         return;
     }
-    // Cells wanted: (lod, col, row) -> ships only (beyond the level's own radius).
+    // Cells wanted: (lod, col, row) -> ships only (beyond the level's own radius). Those
+    // of the place ahead are the viewpoint's to be (the ships' too), wanted `later`.
     let mut wanted: HashMap<(usize, i32, i32), bool> = HashMap::new();
-    let eyes = std::iter::once((sites.eye(anchor.0), true))
-        .chain(sites.others(anchor.0).map(|p| (p, false)));
-    for (eye, ships) in eyes {
+    let mut now: HashSet<(usize, i32, i32)> = HashSet::new();
+    let eyes = std::iter::once((sites.eye(anchor.0), true, false))
+        .chain(sites.others(anchor.0).map(|p| (p, false, false)))
+        .chain(sites.ahead.map(|p| (p, true, true)));
+    for (eye, ships, later) in eyes {
         let (east, north, _) = bevy_to_wu(eye);
         for lod in 1..=4usize {
             let cell = 4096.0 * LEVEL_UNIT[lod];
@@ -618,28 +744,43 @@ fn stream_tiles(
                 for col in cx - far..=cx + far {
                     if col >= lo
                         && row >= lo
-                        && col < GRID_DIM[lod] + lo
-                        && row < GRID_DIM[lod] + lo
+                        && col < theater.grid.dim(lod) + lo
+                        && row < theater.grid.dim(lod) + lo
                     {
                         let ships_only = (col - cx).abs() > r || (row - cy).abs() > r;
                         *wanted.entry((lod, col, row)).or_insert(ships_only) &= ships_only;
+                        if !later {
+                            now.insert((lod, col, row));
+                        }
                     }
                 }
             }
         }
     }
     let dirty = std::mem::take(&mut overrides.dirty);
+    // With a place ahead (the menu's scenes) the cells left behind go a few a frame, and its
+    // own come a few a frame: hundreds of objects at once are a frame of tens of milliseconds.
+    let gentle = sites.ahead.is_some();
+    let mut gone = 0;
     streamed.cells.retain(|key, (ships_only, entities)| {
+        let stale = wanted.contains_key(key) || dirty.contains(key);
         let keep = wanted.get(key) == Some(ships_only) && !dirty.contains(key);
-        if !keep {
-            for &e in entities.iter() {
-                commands.entity(e).despawn();
-            }
+        // (A cell to be made again goes at once: it is in the way.)
+        if keep || (gentle && !stale && gone >= AHEAD_OBJECTS) {
+            return true;
         }
-        keep
+        gone += entities.len();
+        for &e in entities.iter() {
+            commands.entity(e).despawn();
+        }
+        false
     });
+    let mut made = 0;
     for (key @ (lod, col, row), ships_only) in wanted {
         if streamed.cells.contains_key(&key) {
+            continue;
+        }
+        if !now.contains(&key) && made >= AHEAD_OBJECTS {
             continue;
         }
         let tile_type = theater.grid.tile(lod, col, row) as usize;
@@ -662,12 +803,15 @@ fn stream_tiles(
                 continue;
             }
             // Destroyed tile objects: the same model in its wreck state, or a rubble model.
-            let (shape, wrecked) = match overrides.shapes.get(&(lod, col, row, k as u16)) {
+            let key = (lod, col, row, k as u16);
+            let (shape, wrecked) = match overrides.shapes.get(&key) {
                 Some(&s) if (s & 0xFF) as u8 == o.shape && s & 0x100 != 0 => (o.shape, true),
                 Some(&s) => ((s & 0xFF) as u8, false),
                 None => (o.shape, false),
             };
-            let Some((model_file, name)) = handles.model(shape as usize) else { continue };
+            // (A SAM site's own system's model, intact or wrecked; its rubble is the theater's.)
+            let drawn = if shape == o.shape { handles.drawn(key, shape) } else { shape as usize };
+            let Some((model_file, name)) = handles.model(drawn) else { continue };
             let Some(gltf) = library.files.get(model_file) else { continue };
             let Some(e) = assets.spawn(&mut commands, gltf, &name, lod as u32, false) else {
                 continue;
@@ -693,7 +837,7 @@ fn stream_tiles(
             if !theater.hills.is_flat() {
                 let special = model_file == "special_targets";
                 let size = *raised
-                    .entry((special, shape))
+                    .entry((special, drawn))
                     .or_insert_with(|| assets.raised_size(gltf, &name));
                 let unit_m = (unit * WU) as f32 * crate::models::tile_model_scale(&name, unit);
                 if lod <= 2 && size.is_some_and(|s| s * unit_m < HILLS_RIGID_MAX_M) {
@@ -714,8 +858,14 @@ fn stream_tiles(
                     destroyed: shape != o.shape || wrecked,
                 },
             ));
+            // A model drawn smaller than its library's (`REAL_SCALE`) keeps its detail levels'
+            // ranges in metres: they are measured in model units, and a tank shrunk to a fifth
+            // dropped to a dot past 800 m.
+            let bias = if ship { SHIP_LOD_BIAS } else { 1.0 } / crate::models::real_scale(&name);
+            if bias != 1.0 {
+                commands.entity(e).insert(crate::models::LodBias(bias));
+            }
             if ship {
-                commands.entity(e).insert(crate::models::LodBias(SHIP_LOD_BIAS));
                 // It rides the sea: a carrier as its deck moves for the flight model, any
                 // other ship by its length.
                 let (east, north, _) = bevy_to_wu(pos);
@@ -734,6 +884,9 @@ fn stream_tiles(
                 commands.entity(e).insert(motion);
             }
             entities.push(e);
+        }
+        if !now.contains(&key) {
+            made += entities.len();
         }
         streamed.cells.insert(key, (ships_only, entities));
         streamed.pending = true;
@@ -757,4 +910,97 @@ pub struct TileObject {
     pub order: u16,
     /// Drawn as wreck or rubble (lights off).
     pub destroyed: bool,
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugins(TransformPlugin)
+            .init_resource::<FloatingOrigin>()
+            .init_resource::<StreamSites>()
+            .add_systems(
+                PostUpdate,
+                (recenter_origin, apply_world_positions)
+                    .chain()
+                    .before(TransformSystems::Propagate),
+            );
+        app
+    }
+
+    #[test]
+    fn origin_follows_climbs_and_free_views_without_repeated_recentering() {
+        let mut app = app();
+        let start = DVec3::new(200_000.25, 9000.4, -300_000.1);
+        let anchor =
+            app.world_mut().spawn((WorldAnchor, WorldPos(start), Transform::default())).id();
+        // A stationary ground object must move with the origin too.
+        let ground_pos = DVec3::new(start.x + 10.0, 25.0, start.z);
+        let ground = app.world_mut().spawn((WorldPos(ground_pos), Transform::default())).id();
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, start.round());
+
+        // Climbing alone triggers a shift. Small movements at altitude do not move the origin.
+        let high = start + DVec3::Y * 300.0;
+        app.world_mut().get_mut::<WorldPos>(anchor).unwrap().0 = high;
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, high.round());
+        app.world_mut().get_mut::<WorldPos>(anchor).unwrap().0 += DVec3::new(2.0, 1.0, 0.0);
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, high.round());
+        assert_eq!(
+            app.world().get::<Transform>(ground).unwrap().translation,
+            (ground_pos - high.round()).as_vec3(),
+        );
+
+        let free = start + DVec3::new(8000.0, 5000.0, -6000.0);
+        app.world_mut().resource_mut::<StreamSites>().view = Some(free);
+        app.update();
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, free.round());
+        app.world_mut().resource_mut::<StreamSites>().view = None;
+        app.update();
+        let at = app.world().get::<WorldPos>(anchor).unwrap().0;
+        assert_eq!(app.world().resource::<FloatingOrigin>().origin, at.round());
+    }
+
+    #[test]
+    fn f117_panel_stays_precise_during_flight() {
+        let mut app = app();
+        let spec = crate::aircraft::AircraftKind::F117.spec();
+        let aircraft =
+            app.world_mut().spawn((WorldAnchor, WorldPos::default(), Transform::default())).id();
+        let head = Transform::from_translation(spec.eye).with_rotation(Quat::from_rotation_x(-0.1));
+        let camera = app.world_mut().spawn((head, ChildOf(aircraft))).id();
+        let panel = Transform::from_translation(spec.eye)
+            .with_scale(Vec3::splat(1.0 / spec.cockpit_model_scale()));
+        let root = app.world_mut().spawn((panel, ChildOf(aircraft))).id();
+        let cap = Transform::from_xyz(0.31, -0.27, -0.8);
+        let button = app.world_mut().spawn((cap, ChildOf(root))).id();
+        let vertex = Vec3::new(0.004, 0.003, 0.002);
+        let expected = head.compute_affine().inverse().transform_point3(
+            (panel.compute_affine() * cap.compute_affine()).transform_point3(vertex),
+        );
+        let mut worst = 0.0f32;
+        for i in 0..1200 {
+            let t = i as f32;
+            let at = DVec3::new(250_000.0 + t as f64 * 3.13, t as f64 * 10.07, -180_000.0);
+            app.world_mut().get_mut::<WorldPos>(aircraft).unwrap().0 = at;
+            app.world_mut().get_mut::<Transform>(aircraft).unwrap().rotation =
+                Quat::from_euler(EulerRot::YXZ, t * 0.003, 0.12, (t * 0.01).sin() * 0.3);
+            app.update();
+            let world = app.world().get::<GlobalTransform>(button).unwrap().transform_point(vertex);
+            let viewed = app
+                .world()
+                .get::<GlobalTransform>(camera)
+                .unwrap()
+                .affine()
+                .inverse()
+                .transform_point3(world);
+            worst = worst.max(viewed.distance(expected));
+        }
+        // Subpixel at panel distance, including between origin shifts and at 12 km altitude.
+        assert!(worst < 0.00005, "panel drifted by {worst} metres");
+    }
 }

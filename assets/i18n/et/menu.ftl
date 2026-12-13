@@ -105,6 +105,18 @@ kind-drone-defense = Droonitõrje
         Ainult Ukraina, Soome laht ja Suwałki koridor
         Peata Geran rünnakudroonide laine enne, kui see tabab linna või tuumajaama
         Seejärel pommita nende stardikohta
+quick-patriot = Patriot-patarei
+    .facts =
+        Võta üle Patriot-patarei pult
+        Vaenlase ründelennukid tulevad lennuvälja kallale, mida see kaitseb
+quick-gepard = Gepard
+    .facts =
+        Võta üle Gepardi õhutõrjekahur
+        Kopterid, lennukid ja ründedroonid tulevad lennuvälja kallale, mida see kaitseb
+quick-drones = Droonide juhtimiskeskus
+    .facts =
+        Juhi luure-, ründe- ja püüdurdroone rindelt
+        Leia ja hävita lähedal vaenlase kahurid ja õhutõrjeraketid
 
 ## Vastased
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Palju
     .facts =
         Teine patrull iga patrulli kõrval
         Häirestardid kaks korda sagedamini
+section-length = Missiooni pikkus
+length-short = Lühike
+    .facts =
+        Sihtmärgid baaside lähedal
+        Lühikesed lõigud, umbes pool tavalisest marsruudist
+length-medium = Keskmine
+    .facts =
+        Tavalised vahemaad
+        Tavaseade
+length-long = Pikk
+    .facts =
+        Kauged baasid ja sihtmärgid
+        Pikad lõigud, umbes poolteist korda tavaline marsruut
 section-support = Toetus
 support-none = Puudub
     .facts =
         Lendad üksi
-support-wingman = Tiivamees
+support-wingman = Tiivamehed
     .facts =
-        TI-tiivamees sinu lennukitüübiga
-        Täidab sinu raadiokäske
+        1 kuni 3 TI-tiivameest sinu lennukitüübiga
+        Täidavad sinu raadiokäske
 support-sead = SEAD-üksus
     .facts =
         F-16-d stardivad sinu ees
         HARM-id sinu marsruudi SAM-positsioonidele
-support-both = Tiivamees + SEAD
+support-both = Tiivamehed + SEAD
     .facts =
-        TI-tiivamees ja F-16-d sinu ees
+        TI-tiivamehed ja F-16-d sinu ees
         HARM-id sinu marsruudi SAM-positsioonidele
 ff-title = Vaba lend
 ff-summary = Vaenlase vägesid pole kusagil: ainult omad lennukid ja üksused. Lenda kuhu soovid.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Stealth-ründelennuk
         Alahelikiirus, 7 g
-        Kaasaegne ja klassikaline cockpit
+        Nagu päris: 2 relvaruumi, kahurita
+aircraft-f117retro =
+    .facts =
+        Klassikalise mängu F-117A
+        Klassikaline cockpit, 4 relvaruumi, kahur
+        Õhk-õhk raketid, suurem radarijälg
 aircraft-f16 =
     .facts =
         Mitmeotstarbeline hävitaja
@@ -283,6 +313,31 @@ aircraft-f14 =
         Lennukikandja laevastikukaitse hävitaja, kaks meeskonnaliiget järjestikku
         Mach 1,9, muutuva noolsusega tiivad, Phoenixi raketid
         Analoogkokpit, RIO radariekraanid
+aircraft-f111 =
+    .facts =
+        Kaugmaa madallennu-ründelennuk, kaks meeskonnaliiget kõrvuti
+        Mach 2, muudetava noolsusega tiivad, maastikujälgimisradar
+        Pave Tacki konteiner, analoogkabiin kahe MFD-ga
+aircraft-f4e =
+    .facts =
+        Vietnami sõja aegne hävituspommitaja, piloot ja relvasüsteemide ohvitser
+        Mach 2,2, M61 kahur nina all
+        Sparrow'd neljas süvendis kere all, Sidewinderid
+aircraft-f15e =
+    .facts =
+        Kahe rolliga ründehävitaja, piloot ja relvasüsteemide ohvitser
+        Mach 2,3, M61 kahur, maastikujälgimisradar
+        Pommid ridadena konformpaakidel, LANTIRNi konteinerid
+aircraft-f35c =
+    .facts =
+        Lennukikandjal baseeruv varjatud mitmeotstarbeline hävitaja
+        Mach 1,6, 7,5 g, panoraamne puutetundlik kokpit
+        Sisemised relvaruumid, tiivapüloonid raskete koormate jaoks
+aircraft-rafale =
+    .facts =
+        Mitmeotstarbeline hävitaja, deltatiib ja eessabad
+        Mach 1,8, 9 g, 30 mm kahur, maastojälgimine
+        Puuteekraanidega kokpit; MICA raketid, Hammer pommid
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Jaotised ja rühmad
 
 section-theater = Operatsiooniala
+section-era = Ajastu
+era-native = Ala enda oma
+    .facts =
+        Iga operatsiooniala nagu ehitatud, oma aastas
+        Kõik lennukid ja relvad
+era-vietnam = Vietnami sõja ajastu (1960-1975)
+    .facts =
+        MiG-17d, MiG-21d ja SA-2d
+        F-4, A-6 ja F-111: pole AMRAAMi, HARMi ega varjetehnoloogiat
+era-cold-war = Külm sõda (1976-1999)
+    .facts =
+        MiG-29d, Flankerid ja SA-10
+        Varjetehnoloogia, Tornado ja F-16
+era-modern = Tänapäev (2000-2030)
+    .facts =
+        Su-35d, S-400d ja Pantsirid
+        F-22, Super Hornet ja NASAMS
+era-any-aircraft = Iga lennuk
+    .facts =
+        Lenda iga ajastu lennukite ja relvadega
+        Vaenlane ja tema õhutõrje jäävad ajastusse
 section-opponents = Vastased
 section-situation = Olukord
 section-mission = Missioon
@@ -354,12 +430,6 @@ menu-start-slider =
         Õhkutõusu aeg
         Öö kell 18:00 kuni 06:00
         Säilib nupuga UUS MISSIOON
-menu-realistic-weapons = Realistlikud relvad
-    .facts =
-        Päris lennuki piirangud
-        2 relvaruumi 4 asemel
-        AIM-9 ja AIM-120 rakette pole
-        Lennukikandjalt õhkutõusu ega maandumist pole
 menu-crash-protection = Kokkupõrkekaitse
     .facts =
         Tõmbab maa lähedal automaatselt üles (telik sees)
@@ -417,6 +487,18 @@ menu-multiplayer = MITMIKMÄNG
     .facts = Koostöö dünaamilises kampaanias
     .join = Liitu avalikus nimekirjas oleva serveriga
     .host = Liitu serveriga või korralda kampaania ja lenda selles
+menu-reference = TEATMIK
+    .facts =
+        Mõlema poole kõik lennukid, sõidukid, laevad ja õhutõrje
+        Pööra ja suumi nende 3D-mudeleid
+ref-helicopters = KOPTERID
+ref-vehicles = MAISMAASÕIDUKID
+ref-ships = LAEVAD
+ref-missiles = RAKETID
+ref-hint = Lohista pööramiseks, keri suumimiseks
+ref-fishing-boat = Relvastatud kalapaat
+ref-trawler = Traaler
+ref-submarine = Allveelaev
 menu-options = SEADED
     .facts =
         Mäng: cockpiti, HUD-i ja avioonika stiil, auto trim

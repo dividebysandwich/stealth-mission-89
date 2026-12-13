@@ -30,6 +30,10 @@ use crate::mfd::{CamDir, MfdCmd, MfdCommand, MfdState, OsbFn, cmd_action, osb};
 pub enum PanelOut {
     Action(Action),
     Mfd(MfdCmd),
+    /// The HUD's mode (0 NAV, 1 A-A, 2 A-G; the F-4E's sight mode knob).
+    HudMode(u8),
+    /// Jettison these stations' stores (bit k: station k; the F-4E's PUSH TO JETT).
+    Jettison(u32),
 }
 
 /// A control of a cockpit's own panel (the A-6's `intruder::Key`, the F-14's `tomcat::Key`): how
@@ -121,7 +125,16 @@ impl Effect {
             Effect::LeftPage(_) => Action::Maps,
             Effect::CamCycle => Action::CamAhead,
             Effect::TimeToggle => Action::TimeAccel,
-            Effect::Console(_) | Effect::Intruder(_) | Effect::Tomcat(_) => return None,
+            Effect::Console(_)
+            | Effect::Intruder(_)
+            | Effect::Tomcat(_)
+            | Effect::Phantom(_)
+            | Effect::StrikeEagle(_)
+            | Effect::A10Clock(_)
+            | Effect::Ifei(_) => {
+                return None;
+            }
+            Effect::Mfd(c) => cmd_action(c),
             Effect::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
                 // The slew buttons have no key action (F8 is the MOV button's).
                 OsbFn::Cmd(MfdCmd::WaypointNudge(..)) => return None,
@@ -132,6 +145,15 @@ impl Effect {
         })
     }
 
+    /// A knob's own turn from its first position to its last (rad; None: `KNOB_SWEEP`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn knob_sweep(self) -> Option<f32> {
+        match self {
+            Effect::Phantom(k) => k.sweep(),
+            _ => None,
+        }
+    }
+
     /// A panel control's kind, as its model has it (the A-6's and the F-14's controls; the
     /// layout files' tests write it).
     #[cfg_attr(not(test), allow(dead_code))]
@@ -139,6 +161,8 @@ impl Effect {
         match self {
             Effect::Intruder(k) => Some(PanelKey::kind(k)),
             Effect::Tomcat(k) => Some(PanelKey::kind(k)),
+            Effect::Phantom(k) => Some(PanelKey::kind(k)),
+            Effect::StrikeEagle(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -197,12 +221,15 @@ pub(super) struct Control {
     /// A VR fingertip touches it.
     touched: bool,
     /// Seconds left of a click/script press animation.
-    click: f32,
+    pub(super) click: f32,
     /// An A-6 control's shown state, moving to the panel's (`TURN_SECONDS` a step): a
     /// pushbutton or key 0 out .. 1 latched in, a switch or knob its position's index; and how
     /// many positions it has.
     pos: f32,
     positions: u8,
+    /// A knob's turn from its first position to its last (rad; the model's `sweep`, else
+    /// `KNOB_SWEEP`).
+    sweep: f32,
     /// The lean of the gear lever or a toggle switch about its pivot (rad, its moving part's
     /// turn about X): its face (the gear lever's knob, a hook handle's grip) goes with it.
     lean: f32,
@@ -252,6 +279,7 @@ impl Control {
             click: 0.0,
             pos: 0.0,
             positions: 1,
+            sweep: f(&extras["sweep"]).unwrap_or(KNOB_SWEEP),
             lean: 0.0,
         })
     }
@@ -295,6 +323,9 @@ impl Control {
 /// Parses an effect as written in the cockpit model (`Effect`'s `Debug` text).
 pub(super) fn parse_effect(s: &str) -> Option<Effect> {
     let s = s.trim();
+    if let Some(inner) = s.strip_prefix("Mfd(").and_then(|r| r.strip_suffix(')')) {
+        return parse_mfd_cmd(inner).map(Effect::Mfd);
+    }
     let (name, args) = match s.split_once('(') {
         Some((n, rest)) => {
             (n.trim(), rest.strip_suffix(')')?.split(',').map(str::trim).collect::<Vec<_>>())
@@ -309,6 +340,10 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("CamCycle", []) => Effect::CamCycle,
         ("Intruder", [key]) => Effect::Intruder(crate::intruder::Key::parse(key)?),
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
+        ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
+        ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
+        ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
+        ("Ifei", [key]) => Effect::Ifei(crate::ifei::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
             use super::layout::ConsoleKey as K;
             let n = || rest.first().and_then(|n| n.parse::<u8>().ok());
@@ -363,10 +398,43 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
     })
 }
 
+/// A display command as written in the cockpit model (`MfdCmd`'s `Debug` text): the ones the
+/// panels' caps give (`Effect::Mfd`).
+fn parse_mfd_cmd(s: &str) -> Option<MfdCmd> {
+    let (name, args) = match s.split_once('(') {
+        Some((n, rest)) => {
+            (n.trim(), rest.strip_suffix(')')?.split(',').map(str::trim).collect::<Vec<_>>())
+        }
+        None => (s.trim(), Vec::new()),
+    };
+    let side = |s: &str| {
+        Some(match s {
+            "Left" => crate::mfd::MfdSide::Left,
+            "Right" => crate::mfd::MfdSide::Right,
+            "Third" => crate::mfd::MfdSide::Third,
+            "Fourth" => crate::mfd::MfdSide::Fourth,
+            _ => return None,
+        })
+    };
+    Some(match (name, args.as_slice()) {
+        ("Format", [s, f]) => MfdCmd::Format(
+            side(s)?,
+            crate::avionics::ALL_FORMATS.into_iter().find(|g| format!("{g:?}") == *f)?,
+        ),
+        ("RadarStandby", []) => MfdCmd::RadarStandby,
+        ("FcrRange", [d]) => MfdCmd::FcrRange(d.parse().ok()?),
+        ("GmRange", [d]) => MfdCmd::GmRange(d.parse().ok()?),
+        ("CamZoom", [d]) => MfdCmd::CamZoom(d.parse().ok()?),
+        ("Flir", []) => MfdCmd::Flir,
+        _ => return None,
+    })
+}
+
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct Fire<'w, 's> {
     actions: MessageWriter<'w, ActionEvent>,
     mfd_commands: MessageWriter<'w, MfdCommand>,
+    jettison: MessageWriter<'w, crate::combat::JettisonStations>,
     hud: Res<'w, HudState>,
     mfd: Res<'w, MfdState>,
     console: MessageWriter<'w, ConsoleButton>,
@@ -376,10 +444,24 @@ pub(super) struct Fire<'w, 's> {
     /// The F-14's.
     tomcat: ResMut<'w, crate::tomcat::TomcatPanel>,
     tomcat_keys: MessageReader<'w, 's, crate::tomcat::PressKey>,
+    /// The F-4E's.
+    phantom: ResMut<'w, crate::phantom::PhantomPanel>,
+    phantom_keys: MessageReader<'w, 's, crate::phantom::PressKey>,
+    /// The F-15E's up-front control (this seat's).
+    ufc: ResMut<'w, crate::strike_eagle::ufc::Ufc>,
+    ufc_keys: MessageReader<'w, 's, crate::strike_eagle::ufc::PressKey>,
+    /// The A-10C's digital clock, timed by the game's clock.
+    a10_clock: ResMut<'w, crate::warthog::Clock>,
+    /// The F/A-18E's integrated fuel/engine indicator, and the flown aircraft (its own bingo
+    /// fuel).
+    ifei: ResMut<'w, crate::ifei::Ifei>,
+    ifei_keys: MessageReader<'w, 's, crate::ifei::PressKey>,
+    settings: Res<'w, crate::settings::Settings>,
+    time: Res<'w, Time>,
 }
 
 impl Fire<'_, '_> {
-    fn fire(&mut self, effect: Effect) {
+    pub(super) fn fire(&mut self, effect: Effect) {
         match effect {
             Effect::Action(a) => {
                 self.actions.write(ActionEvent(a));
@@ -438,6 +520,22 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.tomcat, key);
                 self.out(out);
             }
+            Effect::Phantom(key) => {
+                let out = PanelKeys::press(&mut *self.phantom, key);
+                self.out(out);
+            }
+            Effect::StrikeEagle(key) => {
+                let out = PanelKeys::press(&mut *self.ufc, key);
+                self.out(out);
+            }
+            Effect::Mfd(c) => {
+                self.mfd_commands.write(MfdCommand(c));
+            }
+            Effect::A10Clock(key) => self.a10_clock.press(key, self.time.elapsed_secs_f64()),
+            Effect::Ifei(key) => {
+                let bingo = self.ifei.bingo.unwrap_or(self.settings.aircraft.spec().flight().bingo);
+                self.ifei.press(key, self.time.elapsed_secs_f64(), bingo);
+            }
         }
     }
 
@@ -450,6 +548,19 @@ impl Fire<'_, '_> {
             Some(PanelOut::Mfd(c)) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
+            Some(PanelOut::Jettison(mask)) => {
+                self.jettison.write(crate::combat::JettisonStations(mask));
+            }
+            Some(PanelOut::HudMode(target)) => {
+                let cur = match self.hud.mode {
+                    HudMode::Nav => 0,
+                    HudMode::Air => 1,
+                    HudMode::Gnd => 2,
+                };
+                for _ in 0..(target + 3 - cur) % 3 {
+                    self.actions.write(ActionEvent(Action::HudMode));
+                }
+            }
             None => {}
         }
     }
@@ -459,6 +570,8 @@ impl Fire<'_, '_> {
         match effect {
             Effect::Intruder(k) => Some(shown(&*self.intruder, k)),
             Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
+            Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
+            Effect::StrikeEagle(k) => Some(shown(&*self.ufc, k)),
             _ => None,
         }
     }
@@ -482,7 +595,7 @@ pub(super) fn press_target<'a>(
 }
 
 /// Seconds a clicked control stays pushed in.
-const CLICK_SECONDS: f32 = 0.18;
+pub(super) const CLICK_SECONDS: f32 = 0.18;
 /// A VR fingertip taps a console screen this close to it (metres).
 const SCREEN_TAP: f32 = 0.025;
 
@@ -503,8 +616,30 @@ pub(super) fn interact(
     screens: Query<&super::displays::ConsoleCanvas>,
     (mut clicks, mut tip_clicks): (MessageWriter<ScreenClick>, MessageWriter<TipClick>),
     (mut drags, mut dragging): (MessageWriter<ScreenDrag>, Local<Dragging>),
+    (roles, mut pcd_taps, mut rafale_taps, settings): (
+        Query<&super::displays::CanvasRole>,
+        MessageWriter<crate::f35::pcd::PcdTouch>,
+        MessageWriter<crate::rafale::RafaleTouch>,
+        Res<crate::settings::Settings>,
+    ),
 ) {
     let dt = time.delta_secs();
+    // The F-35C's panoramic display: a touchscreen.
+    let is_pcd = |e: Entity| roles.get(e).is_ok_and(|r| *r == super::displays::CanvasRole::Pcd);
+    // The Rafale's touchscreens: its lateral displays, its touch menu and its autopilot
+    // display.
+    let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
+    let rafale_screen = |e: Entity| {
+        use super::displays::CanvasRole as R;
+        use crate::rafale::Screen;
+        match roles.get(e).ok().filter(|_| rafale)? {
+            R::Left => Some(Screen::Left),
+            R::Right => Some(Screen::Right),
+            R::Lmpd => Some(Screen::Menu),
+            R::Rmpd => Some(Screen::Autopilot),
+            _ => None,
+        }
+    };
     // The cockpit is not there (VR, the campaign's Ops screen): nothing to touch.
     if hide.is_some_and(|h| h.0) {
         presses.clear();
@@ -543,6 +678,9 @@ pub(super) fn interact(
         .read()
         .map(|k| Effect::Intruder(k.0))
         .chain(fire.tomcat_keys.read().map(|k| Effect::Tomcat(k.0)))
+        .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
+        .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
+        .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {
@@ -585,10 +723,25 @@ pub(super) fn interact(
             drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
             dragging.0 = Some((e, None, uv));
         }
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && is_pcd(e)
+            && let Some((_, uv)) = picker.uv_at(e, ray)
+        {
+            pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+        }
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && let Some(screen) = rafale_screen(e)
+            && let Some((_, uv)) = picker.uv_at(e, ray)
+        {
+            rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
+        }
     }
 
     // VR: a fingertip on a display and the trigger taps it there (seen from the eye, so where
-    // the finger shows on the picture); a console screen also gets where on it.
+    // the finger shows on the picture); a console screen, the F-35 PCD or a Rafale screen also
+    // gets where on it.
     if cockpit_view && !menu.open {
         for (h, hand) in hands.hands.iter_mut().enumerate() {
             if !hand.active || hand.touching || !hand.trigger_pulled() {
@@ -609,6 +762,12 @@ pub(super) fn interact(
                     clicks.write(ScreenClick { screen: screen.0, uv });
                     drags.write(ScreenDrag { screen: screen.0, uv, phase: DragPhase::Start });
                     dragging.0 = Some((e, Some(h), uv));
+                } else if is_pcd(e) {
+                    hand.haptic = hand.haptic.max(0.4);
+                    pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
+                } else if let Some(screen) = rafale_screen(e) {
+                    hand.haptic = hand.haptic.max(0.4);
+                    rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
                 }
             }
         }
@@ -755,7 +914,7 @@ pub(super) fn animate(
                     }
                     Kind::Knob => {
                         let last = (c.positions.max(2) - 1) as f32;
-                        t.rotation = Quat::from_rotation_z(-off * KNOB_STEP.min(KNOB_SWEEP / last))
+                        t.rotation = Quat::from_rotation_z(-off * KNOB_STEP.min(c.sweep / last))
                     }
                     _ => {}
                 }

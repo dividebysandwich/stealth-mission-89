@@ -56,7 +56,10 @@ layout(std140) uniform Globals {
     // Aircraft stirring the water (palette.wgsl `downwash`, `wash_vel`).
     vec4 downwash[2];
     vec4 wash_vel[2];
-    // The towns' lights (palette.wgsl `city`, `city_origin`).
+    // World lighting (palette.wgsl `world_sky`, `world_ground`; unused here).
+    vec4 world_sky;
+    vec4 world_ground;
+    // The towns' lights and floating origin (also for absolute heights; always supplied).
     vec4 city;
     vec4 city_origin;
     vec4 ground_detail;
@@ -123,6 +126,14 @@ const uint WORD_PER_VERTEX = 0xFFFFFFFFu;
 const float DOT_SIZE = 0.6;
 const float DOT_MIN_PIXELS = 2.0;
 
+// Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`, light_info.z): everywhere, or
+// with their tube (3) only inside it (`in_tube`; the offscreen pictures whole).
+bool nvg_seen(vec2 frag) {
+    float z = g.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    return in_tube(frag);
+}
+
 #ifdef VERTEX
 #ifndef SINGLE
 layout(num_views = 2) in;
@@ -174,7 +185,7 @@ vec4 ocean_vertex(vec3 cell) {
     }
     d *= rise;
     v_ocean = vec4(p, float(l), rise);
-    return vec4(p.x + d.x, d.y, p.y + d.z, 1.0);
+    return vec4(p.x + d.x, d.y - g.city_origin.y, p.y + d.z, 1.0);
 }
 flat out uint v_fog;
 flat out float v_fog_f;
@@ -199,6 +210,9 @@ const float DOT_RANGE = 30000.0;
 const float DOT_VIS_FACTOR = 1.5;
 const float DOT_NEAR = 0.4;
 const float SPOT_PIXELS = 12.0;
+// In a headset's eyes that many pixels are too small an aircraft to make out: there its dot
+// stays until it also spans this angle (rad; 12 m at 600 m).
+const float SPOT_XR_ANGLE = 0.02;
 
 #ifdef DOT
 // palette.wgsl `glow_lamp`.
@@ -317,7 +331,8 @@ void main() {
             px = lamp.x;
             v_dot_uv.z = -lamp.y;
         }
-        if (g.light_info.z > 1.5 && bright && !spot && !glowing) {
+        if (g.light_info.z > 1.5 && bright && !spot && !glowing
+                && nvg_seen((clip.xy / clip.w * 0.5 + 0.5) * vp)) {
             px *= NVG_HALO;
             v_dot_uv.z = NVG_HALO;
         }
@@ -333,7 +348,9 @@ void main() {
         float span = spot_m * 0.5 * vp.y * py / max(clip.w, 0.01);
         float dist = distance(center, eye);
         bool near = (tag & TAG_DOT_FAR) != 0u && dist < DOT_FAR_MIN;
-        if (dist > range || near || (spot && span > SPOT_PIXELS) || (glowing && v_dot_uv.z > -1e-3)) {
+        bool eyes = g.dots.x > 0.0 && any(greaterThanEqual(abs(vp - g.dots.zw), vec2(0.5)));
+        bool seen = spot && span > SPOT_PIXELS && (!eyes || spot_m > SPOT_XR_ANGLE * dist);
+        if (dist > range || near || seen || (glowing && v_dot_uv.z > -1e-3)) {
             // Out of range: a degenerate quad outside the clip volume.
             gl_Position = vec4(0.0, 0.0, -1.0, 1.0);
         }
@@ -386,6 +403,10 @@ vec3 eye_pos() {
 float ring(vec4 arr[4], uint i) {
     return arr[i >> 2u][i & 3u];
 }
+
+// `nvg_seen` for this fragment (set first thing in `main`): the darkness of the night is lifted
+// where the goggles see (`night_dark`).
+bool nvg_px = false;
 
 // A recon camera's view (recon.rs), by its picture size: it sees by day and night alike.
 bool recon_view() {
@@ -635,7 +656,7 @@ float stratus_cover(vec3 world) {
 }
 
 float cloud_noise(vec3 world, float dist) {
-    vec3 p = world + vec3(g.noise.x, 0.0, g.noise.y);
+    vec3 p = world + vec3(g.noise.x, g.city_origin.y, g.noise.y);
     float sum = 0.0;
     float amp = 0.6;
     float cell = NOISE_CELL;
@@ -803,9 +824,46 @@ float meteor(vec3 nd, float px) {
 }
 
 
+// How deep the night is 0..1 (continuous time of day, `sky_sun.w` 2): from the sun 14 degrees
+// under the horizon, the end of the dusk, to 30 degrees under it. Never for the recon cameras.
+float night_deep() {
+    if (g.sky_sun.w < 1.5 || recon_view()) {
+        return 0.0;
+    }
+    return 1.0 - smoothstep(-0.5, -0.24, normalize(g.sky_sun.xyz).y);
+}
+
+// A moonlit sky as the night deepens: the dusk's purple goes for the moonlight's blue, which
+// is left only round the moon (MOONLIT_NEAR of its brightness) and fades away from it (to
+// MOONLIT_FAR opposite), for the stars to come out.
+const vec3 MOONLIT_BLUE = vec3(0.5, 0.8, 1.5);
+const float MOONLIT_NEAR = 0.9;
+const float MOONLIT_FAR = 0.2;
+vec3 moonlit_sky(vec3 bg, vec3 nd, vec3 m) {
+    float deep = night_deep();
+    if (deep <= 0.0) {
+        return bg;
+    }
+    vec3 blue = dot(bg, vec3(0.3, 0.5, 0.2)) * MOONLIT_BLUE;
+    float toward = pow(0.5 + 0.5 * dot(nd, m), 3.0);
+    return mix(bg, blue * mix(MOONLIT_FAR, MOONLIT_NEAR, toward), deep);
+}
+
+// The haze round the moon, a bright one's glare in the air: a glow close round the disc and a
+// faint wide one (strength, angle in radians it falls to 1/e over), by its lit share.
+const vec3 MOON_HAZE_COLOR = vec3(0.45, 0.6, 0.95);
+const vec4 MOON_HAZE = vec4(0.12, 0.07, 0.022, 0.35);
+vec3 moon_haze(vec3 nd, vec3 m, vec3 sun) {
+    float lit_ = 0.5 - 0.5 * dot(sun, m);
+    float up = smoothstep(-MOON_RADIUS, 0.12, m.y);
+    float a = acos(clamp(dot(nd, m), -1.0, 1.0));
+    return MOON_HAZE_COLOR * (MOON_HAZE.x * exp(-a / MOON_HAZE.y) + MOON_HAZE.z * exp(-a / MOON_HAZE.w)) * lit_ * lit_ * up;
+}
+
 // Continuous time of day: the sun, stars and the moon over the sky colour (`nd` normalised).
 vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
-    vec3 bg = bg_in;
+    vec3 m = normalize(g.sky_moon.xyz);
+    vec3 bg = moonlit_sky(bg_in, nd, m);
     float daylight = clamp(g.light_info.y, 0.0, 1.0);
     float stars = g.sky_moon.w;
     if (stars > 0.0) {
@@ -818,8 +876,10 @@ vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
         float edge = 1.0 - smoothstep(SUN_RADIUS - px, SUN_RADIUS + px, a);
         bg = mix(bg, sun_colour(sun.y) * 1.6, edge);
     }
-    vec3 m = normalize(g.sky_moon.xyz);
     float c = dot(nd, m);
+    if (m.y > -MOON_RADIUS) {
+        bg += moon_haze(nd, m, sun) * (1.0 - daylight);
+    }
     if (m.y > -MOON_RADIUS && c > cos(MOON_RADIUS * 8.0)) {
         vec3 o = (nd - m * c) / MOON_RADIUS;
         float r2 = dot(o, o);
@@ -840,7 +900,7 @@ vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
 }
 
 float night_dark() {
-    if (recon_view()) {
+    if (recon_view() || nvg_px) {
         return 0.0;
     }
     return g.sky_night.x;
@@ -997,7 +1057,7 @@ vec3 flash(vec3 rgb, vec3 world) {
 }
 
 vec3 nvg(vec3 rgb) {
-    if (g.light_info.z == 0.0) { return rgb; }
+    if (!nvg_px) { return rgb; }
     float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
     float gain = mix(14.0, 2.5, clamp(g.light_info.y, 0.0, 1.0));
     float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
@@ -1218,7 +1278,7 @@ vec3 water_dots(vec3 rgb, vec3 world, vec3 face, float foot, vec2 gdx, vec2 gdy,
 // The desert theaters' ground gradient (g.sky_fx.w): the water's specks in earth colours, a
 // darker brown and a pale sand, on the ground plane at `xz`.
 vec3 sand_dots(vec3 rgb, vec2 xz, float foot, vec2 gdx, vec2 gdy, bool modern) {
-    vec2 s = specks(xz, eye_pos().y, foot, gdx, gdy, modern);
+    vec2 s = specks(xz, eye_pos().y + g.city_origin.y, foot, gdx, gdy, modern);
     vec3 tone = s.y > 0.5 ? mix(rgb, SAND_LIGHT, 0.5) : rgb * SAND_DARK;
     return mix(rgb, tone, s.x);
 }
@@ -1314,7 +1374,8 @@ vec3 mirrored_sky(vec3 r) {
     vec3 b = band_f(vec3(r.x, max(r.y, 0.0), r.z));
     uint k = uint(b.y);
     vec3 c = mix(pal(uint(b.x) + k), pal(uint(b.x) + min(k + 1u, 15u)), b.z);
-    return c * (1.0 - night_dark());
+    vec3 d = normalize(vec3(r.x, max(r.y, 0.0), r.z));
+    return moonlit_sky(c * (1.0 - night_dark()), d, normalize(g.sky_moon.xyz));
 }
 
 vec3 glint(vec3 r, float sharp) {
@@ -1765,19 +1826,20 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         bg = pal(band(dir).x);
     }
     vec3 eye = eye_pos();
-    if (g.sky_fx.w != 0.0 && dir.y < 0.0 && eye.y > 0.0) {
-        bg = sand_dots(bg, eye.xz + dir.xz * (eye.y / -dir.y), foot, gdx, gdy, modern);
+    float altitude = eye.y + g.city_origin.y;
+    if (g.sky_fx.w != 0.0 && dir.y < 0.0 && altitude > 0.0) {
+        bg = sand_dots(bg, eye.xz + dir.xz * (altitude / -dir.y), foot, gdx, gdy, modern);
     }
 #ifdef DETAIL
-    if (dir.y < 0.0 && eye.y > 0.0) {
-        bg = ground_detail(bg, eye + dir * (eye.y / -dir.y), foot, 0u);
+    if (dir.y < 0.0 && altitude > 0.0) {
+        bg = ground_detail(bg, eye + dir * (altitude / -dir.y), foot, 0u);
     }
 #endif
     bool ground_lit = false;
 #ifdef LIT
     uint flags = uint(g.ambient.w);
-    if (flags != 0u && dir.y < 0.0 && eye.y > 0.0) {
-        vec3 ground = eye + dir * (-eye.y / dir.y);
+    if (flags != 0u && dir.y < 0.0 && altitude > 0.0) {
+        vec3 ground = eye + dir * (-altitude / dir.y);
         bg = lit_surface(bg, ground, vec3(0.0, 1.0, 0.0), dir, flags, night_dark(), GLOSS_GROUND);
         ground_lit = true;
     }
@@ -1815,9 +1877,9 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     float bolt_d = length(to_bolt);
     float along = min(bolt_d, 60000.0);
     float sheet = pow(max(dot(normalize(dir), to_bolt / max(bolt_d, 1.0)), 0.0), 6.0) * g.bolt_a.w * 0.25 * flash_scale();
-    // The ground gradient lies on the plane y = 0; the sky is far.
+    // The ground gradient lies at sea level; the sky is far.
     vec3 nd = normalize(dir);
-    float haze_d = nd.y < 0.0 ? max(eye.y, 0.0) / -nd.y : 1e9;
+    float haze_d = nd.y < 0.0 ? max(altitude, 0.0) / -nd.y : 1e9;
     if (nd.y < 0.0) {
         vec3 ground = eye + nd * haze_d;
         bg = ground_mist(bg * cloud_shadow(ground), ground, haze_d);
@@ -1851,7 +1913,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         rgb = pal(lo);
     } else if (hi == 0xFEu || hi == 0xFDu) {
         // On the hills: the gradient of the flat ground under the point.
-        vec3 gdir = (v_warm & 8u) != 0u ? vec3(dir.x, -max(eye_pos().y, 0.5), dir.z) : dir;
+        vec3 gdir = (v_warm & 8u) != 0u ? vec3(dir.x, -max(eye_pos().y + g.city_origin.y, 0.5), dir.z) : dir;
         if (modern) {
             vec3 b = band_f(gdir);
             uint k = uint(b.x) + uint(b.y);
@@ -1872,7 +1934,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
 #ifdef DETAIL
     if (!is_line && (v_warm & 39u) == 0u && (u_flags & FLAG_WATER) == 0u
-        && ((v_warm & 264u) != 0u || v_world.y < 1.0)
+        && ((v_warm & 264u) != 0u || v_world.y + g.city_origin.y < 1.0)
         && abs(normalize(face).y) > 0.8) {
         rgb = ground_detail(rgb, v_world, foot, (v_warm >> 6u) & 3u);
     }
@@ -1951,6 +2013,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
 }
 
 void main() {
+    nvg_px = nvg_seen(gl_FragCoord.xy);
     vec3 face = (v_warm & 16u) != 0u ? vec3(0.0, 1.0, 0.0) : cross(dFdx(v_world), dFdy(v_world));
     float sky_px = max(length(fwidth(normalize(v_world - eye_pos()))), 1e-5);
     float foot = length(fwidth(v_world));
@@ -1979,10 +2042,10 @@ void main() {
         }
     }
 #ifdef BACKGROUND
-    // The background sphere: the ground plane (y = 0) where the view ray meets it (the
+    // The background sphere: the sea-level plane where the view ray meets it (the
     // desert's specks).
     vec3 ray = v_world - eye_pos();
-    vec3 ground = eye_pos() + ray * (eye_pos().y / max(-ray.y, 1e-4));
+    vec3 ground = eye_pos() + ray * ((eye_pos().y + g.city_origin.y) / max(-ray.y, 1e-4));
     foot = length(fwidth(ground));
     gdx = dFdx(ground.xz);
     gdy = dFdy(ground.xz);

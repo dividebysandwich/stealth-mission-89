@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Vaša vlastná výzbroj: objaví sa znova v ďalších misiách tohto druhu s týmto lietadlom. { loadout-briefed } vráti výzbroj misie.
 loadout-clear = VYPRÁZDNIŤ
     .facts = Všetky závesníky prázdne
+loadout-sync = ZLADIŤ ROJ
+    .facts = Ostatní na tejto misii, ktorí sú ešte na brífingu, dostanú toto lietadlo a túto výzbroj
+loadout-synced = Lietadlo a výzbroj od { $name }, plánovača misie
 loadout-done = HOTOVO
 loadout-no-hardpoints = Žiadne závesníky
 loadout-no-stores = Toto lietadlo nenesie žiadny náklad
@@ -15,7 +18,6 @@ loadout-out-of-stock = Pre túto misiu nič nie je na sklade
 loadout-mirror = Rovnako na oboch stranách
     .facts = Naloží aj { $station }
 loadout-stores = Náklad
-loadout-realistic-f117 = Realistická výzbroj F-117A
 loadout-stations = Závesníky
 loadout-click-drawing = Alebo kliknite na závesník na nákrese
 loadout-needs-equipment = Misia potrebuje svoju kameru alebo špeciálne vybavenie
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Ľavý bočný zbraňový priestor (Sidewinder)
 hardpoint-f22-left-main-bay = Hlavný zbraňový priestor, ľavá polovica
 hardpoint-f22-right-main-bay = Hlavný zbraňový priestor, pravá polovica
 hardpoint-f22-right-side-bay = Pravý bočný zbraňový priestor (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stanica 4, ľavý zbraňový priestor, vonkajšia
+hardpoint-f35c-5-left-inner-bay = Stanica 5, ľavý zbraňový priestor, vnútorná (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stanica 7, pravý zbraňový priestor, vnútorná (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stanica 8, pravý zbraňový priestor, vonkajšia
 hardpoint-fa18e-8-right-inner-wing = Stanica 8, pravé vnútorné krídlo
 hardpoint-fa18e-10-right-outer-wing = Stanica 10, pravé vonkajšie krídlo
 hardpoint-fa18e-11-right-wingtip = Stanica 11, pravá koncovka krídla
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stanica 6, predný tunel, vpravo
 hardpoint-f14-7-right-nacelle = Stanica 7, pravá gondola motora
 hardpoint-f14-8b-right-glove = Stanica 8B, pravý pylón koreňa krídla
 hardpoint-f14-8a-right-shoulder = Stanica 8A, pravá ramenná koľajnica
+hardpoint-f111-3a-left-rail = Stanica 3A, ľavá lyžina Sidewinder
+hardpoint-f111-3-left-outer-wing = Stanica 3, ľavé vonkajšie krídlo
+hardpoint-f111-4-left-inner-wing = Stanica 4, ľavé vnútorné krídlo
+hardpoint-f111-5-right-inner-wing = Stanica 5, pravé vnútorné krídlo
+hardpoint-f111-6-right-outer-wing = Stanica 6, pravé vonkajšie krídlo
+hardpoint-f111-6a-right-rail = Stanica 6A, pravá lyžina Sidewinder
+hardpoint-f4-1-left-outboard = Stanica 1, ľavý vonkajší pylón
+hardpoint-f4-2a-left-outer-rail = Stanica 2A, ľavá vonkajšia lyžina Sidewinder
+hardpoint-f4-2-left-inboard = Stanica 2, ľavý vnútorný pylón
+hardpoint-f4-2b-left-inner-rail = Stanica 2B, ľavá vnútorná lyžina Sidewinder
+hardpoint-f4-3-left-forward-well = Stanica 3, ľavé predné lôžko Sparrow
+hardpoint-f4-4-left-aft-well = Stanica 4, ľavé zadné lôžko Sparrow
+hardpoint-f4-5-centreline = Stanica 5, os lietadla
+hardpoint-f4-6-right-aft-well = Stanica 6, pravé zadné lôžko Sparrow
+hardpoint-f4-7-right-forward-well = Stanica 7, pravé predné lôžko Sparrow
+hardpoint-f4-8b-right-inner-rail = Stanica 8B, pravá vnútorná lyžina Sidewinder
+hardpoint-f4-8-right-inboard = Stanica 8, pravý vnútorný pylón
+hardpoint-f4-8a-right-outer-rail = Stanica 8A, pravá vonkajšia lyžina Sidewinder
+hardpoint-f4-9-right-outboard = Stanica 9, pravý vonkajší pylón
+hardpoint-f15e-2a-left-outer-rail = Stanica 2A, ľavá vonkajšia raketová lyžina
+hardpoint-f15e-2-left-wing = Stanica 2, ľavý krídlový pylón
+hardpoint-f15e-2b-left-inner-rail = Stanica 2B, ľavá vnútorná raketová lyžina
+hardpoint-f15e-lcft-outer = Ľavá konformná nádrž, vonkajší rad
+hardpoint-f15e-lcft-inner = Ľavá konformná nádrž, vnútorný rad
+hardpoint-f15e-3c-left-forward-cft = Stanica 3C, ľavá konformná nádrž, predná raketa
+hardpoint-f15e-4c-left-aft-cft = Stanica 4C, ľavá konformná nádrž, zadná raketa
+hardpoint-f15e-7c-right-aft-cft = Stanica 7C, pravá konformná nádrž, zadná raketa
+hardpoint-f15e-6c-right-forward-cft = Stanica 6C, pravá konformná nádrž, predná raketa
+hardpoint-f15e-rcft-inner = Pravá konformná nádrž, vnútorný rad
+hardpoint-f15e-rcft-outer = Pravá konformná nádrž, vonkajší rad
+hardpoint-f15e-8b-right-inner-rail = Stanica 8B, pravá vnútorná raketová lyžina
+hardpoint-f15e-8-right-wing = Stanica 8, pravý krídlový pylón
+hardpoint-f15e-8a-right-outer-rail = Stanica 8A, pravá vonkajšia raketová lyžina
 hardpoint-c5-hold = Nákladový priestor (palety na zhoz)
 hardpoint-ch47-cabin = Kabína (výsadkári)
 weapon-role-21 = Vzduch-vzduch, infračervené navádzanie, veľmi krátky dosah
@@ -253,5 +292,32 @@ weapon-role-39 = Vzduch-vzduch, poloaktívne radarové navádzanie, stredný dos
 employment-39 =
     Dosah: 1-31 km, vo vzájomnom čelnom kurze väčší
     Držte radarové sledovanie jedného cieľa až do zásahu
-loadout-wingman = WINGMAN
-    .facts = AI wingman v rovnakom lietadle s rovnakou výzbrojou sa k vám pripojí vo vzduchu; rádiové menu (\) mu dáva rozkazy
+# AIM-174B
+weapon-role-40 = Vzduch-vzduch, radarom navádzaná, veľký dosah
+employment-40 = Dosah: 3-112 km, vo vzájomnom čelnom kurze väčší
+# ALARM
+weapon-role-41 = Protiradarová raketa s režimom čakania: radary a pozície SAM
+employment-41 =
+    Dosah: 9-32 km na zameraný radar
+    Inak vystúpi nad bod, 30 s visí na padáku a strmhlav zaútočí na radar, ktorý sa pod ňou zapne
+# MICA IR
+weapon-role-42 = Vzduch-vzduch, infračervené navádzanie, stredný dosah
+employment-42 = Dosah: 1-22 km, vo vzájomnom čelnom kurze väčší
+# MICA EM
+weapon-role-43 = Vzduch-vzduch, radarové navádzanie, stredný dosah
+employment-43 = Dosah: 1-36 km, vo vzájomnom čelnom kurze väčší
+# AASM Hammer
+weapon-role-44 = Kĺzavá bomba: kĺže k určenému bodu; dolet rastie s výškou a rýchlosťou zhodenia
+employment-44 =
+    Mieri na bod kontajnera alebo pozemné zameranie, inak na hlavný cieľ
+    Dolet: asi 14 km nízko, až 55 km z výšky; protivzdušná obrana ju môže zostreliť
+loadout-wingmen = WINGMANI
+    .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zber spravodajských údajov o cieli sledovanom v DLIR
+employment-sigint =
+    Zvoľte SIGINT POD; Enter zapína a vypína zber.
+    Otvorte pumovnicu a držte prieskumný cieľ zachytený v DLIR, v dosahu zberu.
+    Maskovanie, pamäť, strata sledovania, počasie a zatvorené dvierka zber prerušia; postup sa pre každý cieľ zachová.
+    Potrebný dosah a čas závisia od obťažnosti; postup ukazuje stredný MFD.

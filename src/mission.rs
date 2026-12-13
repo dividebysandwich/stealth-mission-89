@@ -14,7 +14,10 @@ pub struct MissionData(pub Arc<GameData>);
 
 impl MissionData {
     pub fn load() -> anyhow::Result<Self> {
-        Ok(Self(Arc::new(stealth_host::theater::game_data()?)))
+        let data = stealth_host::theater::game_data()?;
+        crate::era::remember(&data);
+        crate::sam_models::remember(&data.tables.radars);
+        Ok(Self(Arc::new(data)))
     }
 }
 
@@ -173,6 +176,14 @@ pub fn start_pose(m: &Mission, start_dir: &[i16]) -> StartPose {
         let p = pose((m.takeoff.position.x, m.takeoff.position.y), t as i32, 0);
         (east, north, heading) = (p.east, p.north, p.heading as f64);
         catapult = report(0, Phase::Tension);
+    } else if m
+        .world
+        .objects
+        .get(m.takeoff.object_index.max(0) as usize)
+        .is_some_and(|o| o.flags & stealth_mission::world::flags::FARP != 0)
+    {
+        // A forward arming and refuelling point: on its middle pad (the object).
+        east = bx * 32.0;
     } else {
         north -= t * 0x708 as f64;
     }
@@ -221,10 +232,9 @@ pub fn from_args(app: &mut App) {
         .and_then(MissionKind::from_id)
         .unwrap_or(MissionKind::Strike);
     let opponents = get("--opponents").and_then(|s| s.parse().ok()).unwrap_or(1);
-    // Realistic weapons are the F-117A's limits.
+    // The real F-117A's limits (not the Retro F-117's).
     let aircraft = get("--aircraft").and_then(|s| crate::aircraft::AircraftKind::parse(&s));
-    let f16 = aircraft.is_some_and(|k| k != crate::aircraft::AircraftKind::F117);
-    let lockheed = args.iter().any(|a| a == "--lockheed") && !f16;
+    let lockheed = aircraft.unwrap_or_default().lockheed();
     let weather = crate::settings::weather_arg(&args);
     let cloud_cover = crate::settings::cover_arg(&args);
     let data = MissionData::load().expect("mission data");
@@ -243,6 +253,12 @@ pub fn from_args(app: &mut App) {
         settings.enemy_aircraft = amount("--enemy-aircraft").unwrap_or_default();
         settings.sead = args.iter().any(|a| a == "--sead");
     }
+    // `--length short|medium|long`: how long the mission's route is.
+    settings.length =
+        get("--length").and_then(|s| stealth_mission::Length::parse(&s)).unwrap_or_default();
+    // `--era <native|vietnam|cold_war|modern>`, `--any-aircraft`: the era flown in.
+    settings.era = get("--era").and_then(|e| stealth_mission::Era::parse(&e)).unwrap_or_default();
+    settings.any_aircraft = args.iter().any(|a| a == "--any-aircraft");
     // `--start-hour <0-23>`: takeoff time.
     settings.start_hour = get("--start-hour").and_then(|s| s.parse::<u8>().ok()).map(|h| h.min(23));
     // `--moon <0-7>`: the moon's phase in eighths (0 new, 4 full).
@@ -268,10 +284,7 @@ pub fn from_args(app: &mut App) {
                 m.takeoff = stealth_mission::Base {
                     object_index: i as i16,
                     name: w.name(o.name as i32).into(),
-                    position: stealth_mission::MapPoint {
-                        x: o.x as u16 as i32,
-                        y: o.y as u16 as i32,
-                    },
+                    position: stealth_mission::MapPoint { x: o.x, y: o.y },
                     carrier: o.flags & stealth_mission::world::flags::CARRIER != 0,
                     neutral: false,
                     distance: 0,

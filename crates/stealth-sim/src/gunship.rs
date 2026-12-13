@@ -10,8 +10,8 @@
 //!
 //! Shells fly in metres (east, north, up: Bevy's world, the altitude's world units at 0.49 m)
 //! with gravity and no drag; where they come down they
-//! wear down the vehicles and guns they hit ([`SIDE_GUN_DAMAGE`]): the 40 mm takes 5 to 10 hits
-//! to destroy a tank and 2 or 3 for anything softer, the 105 mm destroys anything but a tank
+//! wear down the vehicles and guns they hit ([`SIDE_GUN_DAMAGE`]): the 40 mm does nothing to a
+//! tank and takes 2 or 3 hits for anything softer, the 105 mm destroys anything but a tank
 //! with one hit and a tank with 2 or 3.
 
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ const SHELL_LIFE: f64 = 45.0;
 const HIT_RADIUS: [f64; GUNS] = [3.0, 4.0];
 const BLAST_RADIUS_105: f64 = 10.0;
 /// Damage per hit (a unit has 100 points): (tank, anything else) ranges for each gun.
-pub const SIDE_GUN_DAMAGE: [[(u8, u8); 2]; GUNS] = [[(10, 20), (34, 50)], [(34, 50), (100, 100)]];
+pub const SIDE_GUN_DAMAGE: [[(u8, u8); 2]; GUNS] = [[(0, 0), (34, 50)], [(34, 50), (100, 100)]];
 /// A vehicle this close to the pod's ground point (m) is what the fire control leads.
 const POD_ON_VEHICLE: f64 = 30.0;
 /// Shells in flight at most.
@@ -529,9 +529,6 @@ impl Sim {
         self.credit = Some(pilot);
         let hills = self.hills();
         let mut armour = false;
-        if self.side_gun_wear.len() < self.units.len() {
-            self.side_gun_wear.resize(self.units.len(), 0);
-        }
         for k in 0..self.units.len() {
             let u = self.units[k];
             // The 40 mm does nothing to a building.
@@ -549,19 +546,15 @@ impl Sim {
             if d > reach {
                 continue;
             }
-            armour |= u.kind.armour() || u.kind.tracked_gun();
+            armour |= u.kind.armour() || u.kind.tracked_gun() || u.kind.sam_vehicle();
             let (lo, hi) = SIDE_GUN_DAMAGE[gun][class];
             let dmg = lo as i32 + self.rng.random((hi - lo) as i32 + 1);
-            let wear = self.side_gun_wear[k] as i32 + dmg;
-            if wear >= 100 {
-                self.side_gun_wear[k] = 0;
+            if self.wear_unit(k, dmg) {
                 self.units[k].destroyed = true;
                 self.units[k].burst = 0;
                 self.msg(text!("sim-destroyed", target = u.kind.name()));
                 self.emit(SimEvent::Explosion { x: u.x, y: u.y, alt: 0, kind: 0x10 });
                 self.emit(SimEvent::AaaDestroyed { unit: k, by: Some(pilot) });
-            } else {
-                self.side_gun_wear[k] = wear as u8;
             }
         }
         let dm = |v: f64| (v * 10.0).round() as i32;
@@ -574,15 +567,16 @@ impl Sim {
         // then.
         let (bx, by) = ((at[0] / M_PER_MAP) as i32, 0x8000 - (at[1] / M_PER_MAP) as i32);
         if gun == 1 || self.rng.random(3) == 0 {
-            self.side_gun_object(bx, by);
+            self.side_gun_object(bx, by, gun == 1);
         }
         self.credit = None;
         self.activate(back);
     }
 
-    /// A side gun's shell at map point (bx, by) destroys the object there (as a heavy cannon
-    /// round would).
-    fn side_gun_object(&mut self, bx: i32, by: i32) {
+    /// A side gun's shell at map point (bx, by) destroys the object there: the 105 mm's
+    /// anything a heavy cannon round would have, the 40 mm's only what a gun round may
+    /// ([`Self::gun_effect`]).
+    fn side_gun_object(&mut self, bx: i32, by: i32, howitzer: bool) {
         let o = self.find_object_at(bx, by);
         if o == -1 || self.obj(o).flags & oflags::DESTROYED != 0 {
             return;
@@ -593,7 +587,15 @@ impl Sim {
         }
         let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
         let d = approx(tx - bx, ty - by);
-        if self.compat(18, o) * 6 / (self.diff + 2) > d {
+        let effect = if howitzer {
+            self.compat(crate::weapons::GUN_EFFECT_ROW, o)
+        } else {
+            self.gun_effect(o)
+        };
+        // A 40 mm shell wears the target down as a cannon round does.
+        if effect * 6 / (self.diff + 2) > d
+            && (howitzer || self.wear_object(o, crate::cannon::BOFORS_PUNCH))
+        {
             self.destroy_ground(o);
             let n = self.place_name(o as usize);
             self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));

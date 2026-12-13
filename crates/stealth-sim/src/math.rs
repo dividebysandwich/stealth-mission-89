@@ -28,18 +28,28 @@ pub fn sign(v: i32) -> i32 {
     s16(v).signum()
 }
 
-/// Approximate distance `max + min/2`, capped at 0x7FFF.
+/// Approximate distance `max + min/2`, capped at 0x7FFF. Takes full-width deltas: anything
+/// farther than the cap reads as the cap, so a map wider than 16 bits never wraps round.
 pub fn approx(dx: i32, dy: i32) -> i32 {
-    let a = s16(dx).abs();
-    let b = s16(dy).abs();
+    let a = dx.unsigned_abs().min(0x10000) as i32;
+    let b = dy.unsigned_abs().min(0x10000) as i32;
     (a.max(b) + (a.min(b) >> 1)).min(0x7FFF)
 }
 
+/// Halves a delta pair until both fit a signed 16-bit word, which keeps their direction.
+#[inline]
+pub fn fit16(mut x: i32, mut y: i32) -> (i32, i32) {
+    while x.unsigned_abs() > 0x7FFF || y.unsigned_abs() > 0x7FFF {
+        x /= 2;
+        y /= 2;
+    }
+    (x, y)
+}
+
 /// Bearing of (x, y): x = east, y = north, returns a u16 BAM. Integer arctangent
-/// approximation.
+/// approximation. Takes full-width deltas (see [`fit16`]).
 pub fn bearing(x: i32, y: i32) -> i32 {
-    let x = s16(x);
-    let y = s16(y);
+    let (x, y) = fit16(x, y);
     if x == 0 {
         return if y > 0 { 0 } else { 0x8000 };
     }
@@ -142,6 +152,17 @@ pub fn view_z_f(alt: f64) -> f64 {
     }
 }
 
+/// The true altitude (ft, as the altimeter reads it) of a viewZ: [`view_z_f`] inverted.
+pub fn true_altitude_f(z: f64) -> f64 {
+    if z < 8192.0 {
+        z
+    } else if z < 12288.0 {
+        8192.0 + (z - 8192.0) * 2.0
+    } else {
+        16384.0 + (z - 12288.0) * 4.0
+    }
+}
+
 /// Sine table (Q15, 256 steps per turn + 1 guard entry) with an
 /// interpolating lookup and fixed-point `x·sin` / `x·cos` products.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -194,6 +215,15 @@ impl Trig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The altimeter's feet come back from their viewZ at every altitude.
+    #[test]
+    fn true_altitude_inverts_view_z() {
+        for ft in [0.0, 500.0, 8191.0, 9000.0, 16384.0, 25_000.0, 40_000.0] {
+            assert!((true_altitude_f(view_z_f(ft)) - ft).abs() < 1e-9, "{ft}");
+        }
+        assert_eq!(true_altitude_f(view_z(20_000) as f64), 20_000.0);
+    }
 
     #[test]
     fn bearing_quadrants() {
@@ -249,5 +279,40 @@ mod tests {
         assert_eq!(approx(0x7000, 0x7000), 0x7FFF);
         assert_eq!(isqrt(68), 8);
         assert_eq!(isqrt(2), 1);
+    }
+
+    /// The 16-bit originals, kept to pin the widened versions to them inside the old range.
+    fn approx16(dx: i32, dy: i32) -> i32 {
+        let a = s16(dx).abs();
+        let b = s16(dy).abs();
+        (a.max(b) + (a.min(b) >> 1)).min(0x7FFF)
+    }
+
+    #[test]
+    fn wide_approx_matches_16_bit_in_range() {
+        // Every delta a 512 km map can produce, on a coarse grid plus the edges.
+        let mut vals: Vec<i32> = (-0x8000..=0x8000).step_by(37).collect();
+        vals.extend([-0x8000, -0x7FFF, -1, 0, 1, 0x7FFF, 0x8000]);
+        for &dx in &vals {
+            for &dy in &vals {
+                assert_eq!(approx(dx, dy), approx16(dx, dy), "{dx} {dy}");
+            }
+        }
+    }
+
+    #[test]
+    fn wide_deltas_saturate_and_keep_direction() {
+        assert_eq!(approx(0x20000, 5), 0x7FFF);
+        assert_eq!(approx(-0x12345, 0x30000), 0x7FFF);
+        // In range fit16 is the identity, so bearing is unchanged there.
+        assert_eq!(fit16(-0x7FFF, 0x7FFF), (-0x7FFF, 0x7FFF));
+        // Beyond it the direction survives the halving to within the table's resolution.
+        for (x, y) in
+            [(0x30000, 0x10000), (-0x50000, 0x20000), (0x9000, -0x48000), (-0x8000, -0x8000)]
+        {
+            let (sx, sy) = (x / 16, y / 16);
+            let d = s16(bearing(x, y) - bearing(sx, sy)).abs();
+            assert!(d <= 8, "{x} {y}: {d}");
+        }
     }
 }

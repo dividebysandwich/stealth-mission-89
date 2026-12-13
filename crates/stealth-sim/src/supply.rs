@@ -20,7 +20,9 @@ use crate::ai_loadout::{AiLoadout, FighterTask};
 use crate::campaign::{CampaignFlight, Role};
 use crate::csar::{BLACKHAWK, HIND};
 use crate::math::{bearing, cdiv, clamp_q, s16};
-use crate::station::{initial_stock, initial_stock2, initial_stock3, initial_stock4, mannable};
+use crate::station::{
+    initial_stock, initial_stock2, initial_stock3, initial_stock4, mannable, stocked,
+};
 use crate::types::*;
 
 /// A drop counts within this distance of the unit (m), this low over the ground (m), after
@@ -155,8 +157,8 @@ impl Sim {
         u.spec = spec;
         u.wx = p.x;
         u.wy = 0x10_0000 - p.y;
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         // The AI flies at viewZ, the pilot at the true altitude.
         u.alt = crate::math::view_z(p.altitude).max(1);
         u.heading = s16(p.heading as i32);
@@ -231,7 +233,11 @@ impl Sim {
         let pad = self.helipad(from);
         let at = pickup.unwrap_or(drop);
         let mut u = FlightUnit {
-            spec: if blue { BLACKHAWK } else { HIND },
+            spec: self.era_type(
+                blue,
+                crate::era::Job::Helicopter,
+                if blue { BLACKHAWK } else { HIND },
+            ),
             wp: from as i32,
             wx: pad.0,
             wy: pad.1,
@@ -241,8 +247,8 @@ impl Sim {
             timer: 0x7FFF,
             ..Default::default()
         };
-        u.x = (u.wx >> 5) & 0xFFFF;
-        u.y = (u.wy >> 5) & 0xFFFF;
+        u.x = u.wx >> 5;
+        u.y = u.wy >> 5;
         u.flags = fflags::EXISTS | fflags::AIRBORNE | fflags::TAKEOFF;
         self.flights[i] = u;
         let c = self.campaign.as_mut().expect("campaign");
@@ -353,8 +359,8 @@ impl Sim {
             let mv = if d < THERE { 0 } else { cdiv(u.speed, fs).max(1).min(d as i32) };
             u.wx = u.wx.wrapping_add(self.trig.sin_mul(u.heading, mv));
             u.wy = u.wy.wrapping_sub(self.trig.cos_mul(u.heading, mv));
-            u.x = (u.wx >> 5) & 0xFFFF;
-            u.y = (u.wy >> 5) & 0xFFFF;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
         }
         // Nose down with speed, banked into turns (attitude only).
         u.pitch = -(u.speed * 0x600 / max.max(1));
@@ -428,7 +434,7 @@ impl Sim {
             let a = &self.units[k];
             let c = unit_centre(a);
             !a.destroyed
-                && mannable(a.kind)
+                && (mannable(a.kind) || stocked(a.kind))
                 && self.aaa_blue(k)
                 && ((east - c.0) as f64).hypot((south - c.1) as f64) * M_PER_WU <= DROP_RADIUS
         })
@@ -438,7 +444,7 @@ impl Sim {
     /// radar's battery's, a Gepard's; 0 for anything else).
     pub fn stock_missing(&self, k: usize) -> i32 {
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return 0 };
-        if kind.battery_radar().is_none() && kind != crate::aaa::GroundKind::Gepard {
+        if !stocked(kind) {
             return 0;
         }
         (initial_stock(kind) - self.stockpile(k)).max(0)
@@ -486,7 +492,7 @@ impl Sim {
             return;
         }
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return };
-        if kind.battery_radar().is_none() && kind != crate::aaa::GroundKind::Gepard {
+        if !stocked(kind) {
             self.restock(k);
             return;
         }
@@ -503,7 +509,7 @@ impl Sim {
         }
         self.defence_sizes();
         let Some(kind) = self.units.get(k).map(|a| a.kind) else { return };
-        if !mannable(kind) {
+        if !mannable(kind) && !stocked(kind) {
             return;
         }
         let d = &mut self.campaign.as_mut().expect("campaign").defence;

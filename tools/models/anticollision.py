@@ -1,6 +1,7 @@
-# Adds anti-collision lights (dots shown while a state slot is 1) to the aircraft models of
-# aircraft.blend and saves it; run again after changing the table (it replaces its own nodes):
-#   blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/anticollision.py
+# Adds anti-collision lights (dots shown while a state slot is 1) to the aircraft models of one
+# of the aircraft blends (aircraft_blue.blend, aircraft_red.blend: tools/models/model_files.py)
+# and saves it; run again after changing the table (it replaces its own nodes):
+#   blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/anticollision.py
 #
 # Slots (driven by sim_render.rs): 18 = white strobe, single flash (fighters' fin tips, the
 # A-10's wingtips), 19 = white strobe, double flash (transports' wingtips), 20 = red beacon.
@@ -11,10 +12,16 @@
 # (24) from tools/models/f117.py.
 # Also removes the stock models' steady white tail lights (colour 149 on the navigation-light
 # slot 12), leaving the red/green wingtip lights and the flashing anti-collision lights.
+import os
+import sys
+
 import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import model_files  # noqa: E402
 
 WHITE, RED = 15, 147
 SINGLE, DOUBLE, BEACON = 18, 19, 20
@@ -27,6 +34,11 @@ FIGHTER_WHITE = [(SINGLE, "fin"), (BEACON, "bottom", 0)]
 TWIN_RED = [(BEACON, "top", -32), (BEACON, "bottom", 0)]
 LIGHTS = {
     0: TWIN_RED,  # MiG-25
+    2: FIGHTER_RED,  # MiG-19
+    4: [(BEACON, "top", -32), (BEACON, "bottom", 0)],  # Il-28
+    17: FIGHTER_RED,  # Su-22
+    31: [(BEACON, "top", -32), (BEACON, "bottom", 0)],  # Su-24
+    33: FIGHTER_RED,  # Su-25
     3: [(SINGLE, "fin")],  # F/A-18: strobes on both fin tips
     5: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # F-14
     6: [(BEACON, "top", -64), (BEACON, "bottom", 0), (DOUBLE, "wingtips")],  # An-72
@@ -40,7 +52,11 @@ LIGHTS = {
     19: FIGHTER_WHITE,  # Mirage F1
     20: FIGHTER_WHITE,  # F-5
     21: [(SINGLE, "fin")],  # F-15
+    34: [(SINGLE, "fin")],  # F-15E
     22: TWIN_RED,  # Su-27
+    38: TWIN_RED,  # Su-35
+    39: TWIN_RED,  # Su-33
+    40: TWIN_RED,  # Su-30SM
     23: [(SINGLE, "fin")],  # F-16
     45: [(BEACON, "top", 0), (BEACON, "bottom", 0)],  # Tornado IDS: spine and belly beacons
     26: [(SINGLE, "fin")],  # F/A-18
@@ -51,6 +67,8 @@ LIGHTS = {
     32: [(SINGLE, "wingtips")],  # A-10
     47: [(SINGLE, "fin")],  # AV-8B: strobe on the fin tip
     75: [(SINGLE, "fin")],  # F-22A: strobes on both fin tips
+    37: [(SINGLE, "fin")],  # F-35C: strobes on both fin tips
+    200: [(SINGLE, "fin")],  # Rafale
     79: [(SINGLE, "fin")],  # F/A-18E: strobes on both fin tips
     81: [(SINGLE, "fin")],  # EA-18G: the same
     76: [(BEACON, "top", -32), (BEACON, "bottom", 0), (DOUBLE, "wingtips")],  # AC-130
@@ -117,6 +135,9 @@ for o in [o for o in bpy.data.objects if "_s12v1_dots_pal_149" in o.name]:
     remove(o)
 
 for model, specs in LIGHTS.items():
+    # This blend's models only.
+    if not model_files.here(model, bpy.data.filepath):
+        continue
     name = f"aircraft_{model:03}_lod0"
     lod0 = bpy.data.objects[name]
     for o in [o for o in lod0.children_recursive if any(f"_s{s}v1" in o.name for s in (SINGLE, DOUBLE, BEACON))]:

@@ -77,6 +77,21 @@ pub struct Pilot {
     /// The aircraft is the F-14B (`SimOptions::tomcat` for pilot 0).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) tomcat: bool,
+    /// The aircraft is the F-111F (`SimOptions::aardvark` for pilot 0; `tornado` is set too).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) aardvark: bool,
+    /// The aircraft is the F-4E (`SimOptions::phantom` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) phantom: bool,
+    /// The aircraft is the F-15E (`SimOptions::strike_eagle` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) strike_eagle: bool,
+    /// The aircraft is the F-35C (`SimOptions::lightning` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) lightning: bool,
+    /// The aircraft is the Rafale (`SimOptions::rafale` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) rafale: bool,
     /// The AC-130's side guns.
     #[serde(default, skip_serializing_if = "crate::gunship::SideGuns::is_default")]
     pub(crate) side_guns: crate::gunship::SideGuns,
@@ -248,6 +263,8 @@ pub struct Pilot {
     pub(crate) cue_timers: [i32; 2],
     pub(crate) photo_timer: i32,
     pub(crate) photo_frames: i32,
+    #[serde(default, skip_serializing_if = "crate::sigint::Collector::is_default")]
+    pub(crate) sigint: crate::sigint::Collector,
     pub(crate) deadline_done: [bool; 2],
     pub(crate) time_expired_shown: bool,
     pub(crate) target_escaped: bool,
@@ -294,10 +311,34 @@ pub struct Pilot {
     /// The A-6 crew's panel as last moved (`CrewCmd::Panel`).
     #[serde(skip)]
     pub(crate) crew_panel: Option<crate::crew::SharedPanel>,
+    /// The crew's steerpoints as last changed (`CrewCmd::Steer`).
+    #[serde(skip)]
+    pub(crate) crew_steer: Option<crate::crew::SharedSteer>,
+    /// The Growler crew's JAM page as last pressed (`CrewCmd::Jam`).
+    #[serde(skip)]
+    pub(crate) crew_jam: Option<crate::crew::SharedJam>,
     #[serde(skip)]
     pub(crate) crew_launch: Option<u8>,
     #[serde(skip)]
     pub(crate) crew_rounds: Vec<bool>,
+}
+
+/// The F-35C's stations in its weapon bays (4, 5, 7 and 8 between the wing pylons' 2, 3, 9 and
+/// 10: `F35C_STATIONS` in the game's loadout.rs).
+const F35_BAY_STATIONS: std::ops::RangeInclusive<usize> = 2..=5;
+
+impl Pilot {
+    /// The stores hang outside and there are no bay doors to work: they stand open. (The
+    /// F-35C's doors still work with its wing pylons loaded.)
+    pub(crate) fn doors_always_open(&self) -> bool {
+        self.external_stores && !self.lightning
+    }
+
+    /// Station `k`'s store goes only with the bay doors open: the F-35C's on its wing pylons
+    /// need none.
+    pub(crate) fn behind_doors(&self, k: usize) -> bool {
+        !(self.lightning && self.external_stores) || F35_BAY_STATIONS.contains(&k)
+    }
 }
 
 /// An event of a step and the pilot it happened to (whose turn it was): private events
@@ -316,15 +357,16 @@ impl SimEvent {
             self,
             SimEvent::Message(_)
                 | SimEvent::Sound { .. }
+                | SimEvent::SoundAt { .. }
                 | SimEvent::Rwr(_)
                 | SimEvent::CancelTimeAccel
                 | SimEvent::PlayerHit { .. }
                 | SimEvent::DamageFlash
                 | SimEvent::ObjectiveDone { .. }
                 | SimEvent::PhotoTaken { .. }
-                | SimEvent::FuelTransfer { .. }
                 | SimEvent::Resupplied
                 | SimEvent::Ejected { .. }
+                | SimEvent::Jettisoned { .. }
                 | SimEvent::PilotDown { .. }
                 | SimEvent::CollisionBounce
                 | SimEvent::MissionEnd(_)
@@ -426,6 +468,11 @@ impl Sim {
             growler: p0.growler,
             intruder: p0.intruder,
             tomcat: p0.tomcat,
+            aardvark: p0.aardvark,
+            phantom: p0.phantom,
+            strike_eagle: p0.strike_eagle,
+            lightning: p0.lightning,
+            rafale: p0.rafale,
             hits: 2,
             air_lock: -1,
             gnd_lock: -1,

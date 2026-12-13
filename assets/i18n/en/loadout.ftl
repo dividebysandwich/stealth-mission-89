@@ -6,6 +6,9 @@ loadout-briefed = BRIEFED
 loadout-own = Your own stores: they come again on the next missions of this kind with this aircraft. { loadout-briefed } gives back the mission's.
 loadout-clear = CLEAR
     .facts = Every hardpoint empty
+loadout-sync = SYNC FLIGHT
+    .facts = The others on this mission still in the briefing get this aircraft and these stores
+loadout-synced = Aircraft and stores from { $name }, the mission's planner
 loadout-done = DONE
 loadout-no-hardpoints = No hardpoints
 loadout-no-stores = This aircraft carries no stores
@@ -18,7 +21,6 @@ loadout-empties-two = Empties stations { $first } and { $second } when loaded
 loadout-mirror = Same on both sides
     .facts = Loads { $station } too
 loadout-stores = Stores
-loadout-realistic-f117 = Realistic F-117A loadout
 loadout-stations = Stations
 loadout-click-drawing = Or click a station on the drawing
 loadout-needs-equipment = The mission needs its camera or special equipment
@@ -166,6 +168,10 @@ hardpoint-f22-left-side-bay = Left side bay (Sidewinder)
 hardpoint-f22-left-main-bay = Main bay, left half
 hardpoint-f22-right-main-bay = Main bay, right half
 hardpoint-f22-right-side-bay = Right side bay (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, left bay, outboard
+hardpoint-f35c-5-left-inner-bay = Station 5, left bay, inboard (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, right bay, inboard (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, right bay, outboard
 hardpoint-fa18e-8-right-inner-wing = Station 8, right inner wing
 hardpoint-fa18e-10-right-outer-wing = Station 10, right outer wing
 hardpoint-fa18e-11-right-wingtip = Station 11, right wingtip
@@ -183,6 +189,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, front tunnel, right
 hardpoint-f14-7-right-nacelle = Station 7, right nacelle
 hardpoint-f14-8b-right-glove = Station 8B, right glove pylon
 hardpoint-f14-8a-right-shoulder = Station 8A, right shoulder rail
+hardpoint-f111-3a-left-rail = Station 3A, left Sidewinder rail
+hardpoint-f111-3-left-outer-wing = Station 3, left outer wing
+hardpoint-f111-4-left-inner-wing = Station 4, left inner wing
+hardpoint-f111-5-right-inner-wing = Station 5, right inner wing
+hardpoint-f111-6-right-outer-wing = Station 6, right outer wing
+hardpoint-f111-6a-right-rail = Station 6A, right Sidewinder rail
+hardpoint-f4-1-left-outboard = Station 1, left outboard pylon
+hardpoint-f4-2a-left-outer-rail = Station 2A, left outer Sidewinder rail
+hardpoint-f4-2-left-inboard = Station 2, left inboard pylon
+hardpoint-f4-2b-left-inner-rail = Station 2B, left inner Sidewinder rail
+hardpoint-f4-3-left-forward-well = Station 3, left forward Sparrow well
+hardpoint-f4-4-left-aft-well = Station 4, left aft Sparrow well
+hardpoint-f4-5-centreline = Station 5, centreline
+hardpoint-f4-6-right-aft-well = Station 6, right aft Sparrow well
+hardpoint-f4-7-right-forward-well = Station 7, right forward Sparrow well
+hardpoint-f4-8b-right-inner-rail = Station 8B, right inner Sidewinder rail
+hardpoint-f4-8-right-inboard = Station 8, right inboard pylon
+hardpoint-f4-8a-right-outer-rail = Station 8A, right outer Sidewinder rail
+hardpoint-f4-9-right-outboard = Station 9, right outboard pylon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, left outer missile rail
+hardpoint-f15e-2-left-wing = Station 2, left wing pylon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, left inner missile rail
+hardpoint-f15e-lcft-outer = Left conformal tank, outer row
+hardpoint-f15e-lcft-inner = Left conformal tank, inner row
+hardpoint-f15e-3c-left-forward-cft = Station 3C, left conformal tank, forward missile
+hardpoint-f15e-4c-left-aft-cft = Station 4C, left conformal tank, aft missile
+hardpoint-f15e-7c-right-aft-cft = Station 7C, right conformal tank, aft missile
+hardpoint-f15e-6c-right-forward-cft = Station 6C, right conformal tank, forward missile
+hardpoint-f15e-rcft-inner = Right conformal tank, inner row
+hardpoint-f15e-rcft-outer = Right conformal tank, outer row
+hardpoint-f15e-8b-right-inner-rail = Station 8B, right inner missile rail
+hardpoint-f15e-8-right-wing = Station 8, right wing pylon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, right outer missile rail
 hardpoint-c5-hold = Cargo hold (airdrop pallets)
 hardpoint-ch47-cabin = Cabin (paratroopers)
 weapon-role-21 = Air-to-air, infrared homing, very short range
@@ -253,5 +292,32 @@ weapon-role-39 = Air-to-air, semi-active radar homing, medium range
 employment-39 =
     Range: 1-31 km, farther head-on
     Hold the radar's single target track until it hits
-loadout-wingman = WINGMAN
-    .facts = An AI wingman in the same aircraft with the same stores joins you once you are up; the radio menu (\) gives it its orders
+# AIM-174B
+weapon-role-40 = Air-to-air, radar guided, long range
+employment-40 = Range: 3-112 km, farther head-on
+# ALARM
+weapon-role-41 = Anti-radiation missile with a loiter mode: radars and SAM sites
+employment-41 =
+    Range: 9-32 km at a locked radar
+    Else it climbs over the point, hangs under its chute for 30 s and dives on a radar that comes on below
+# MICA IR
+weapon-role-42 = Air-to-air, infrared homing, medium range
+employment-42 = Range: 1-22 km, farther head-on
+# MICA EM
+weapon-role-43 = Air-to-air, radar homing, medium range
+employment-43 = Range: 1-36 km, farther head-on
+# AASM Hammer
+weapon-role-44 = Glide bomb with a rocket motor: glides to the designated point, its reach growing with release height and speed
+employment-44 =
+    Aimed at the pod's point or the ground lock, else the primary target
+    Range: some 14 km low, up to 55 km from high; air defences can shoot it down
+loadout-wingmen = WINGMEN
+    .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Collect intelligence on a target tracked in DLIR
+employment-sigint =
+    Select SIGINT POD; press Enter to turn collection on or off.
+    Open the bay and keep the recon target locked in DLIR, within collection range.
+    Masking, memory, lost track, weather and closed doors pause collection; progress is kept per target.
+    Required range and collection time depend on difficulty; see the center MFD for progress.

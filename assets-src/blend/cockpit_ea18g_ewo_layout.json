@@ -542,6 +542,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -1273,6 +1274,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       -30.0,

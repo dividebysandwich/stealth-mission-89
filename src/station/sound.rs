@@ -119,7 +119,7 @@ pub(super) fn play(
     // The explosions of this frame (not a gun round's hit or a flak burst), on their way here.
     if let Some(u) = sim.units().get(m.unit) {
         for &(x, y, _, kind) in &combat.explosions {
-            if kind == -1 || kind == crate::explosions::FLAK {
+            if matches!(kind, -1 | crate::explosions::FLAK | crate::explosions::HEAVY_FLAK) {
                 continue;
             }
             let d = ((x - u.x) as f64).hypot((y - u.y) as f64) * stealth_sim::aaa::M_PER_MAP;

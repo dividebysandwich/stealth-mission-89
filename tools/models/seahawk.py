@@ -1,8 +1,8 @@
-"""Builds the MH-60R Seahawk (`aircraft_078`) in aircraft.blend with three detail levels, and
+"""Builds the MH-60R Seahawk (`aircraft_078`) in aircraft_blue.blend with three detail levels, and
 saves it:
 
-    blender -b assets-src/blend/aircraft.blend --python-exit-code 1 --python tools/models/seahawk.py
-    tools/models/export.sh aircraft
+    blender -b assets-src/blend/aircraft_blue.blend --python-exit-code 1 --python tools/models/seahawk.py
+    tools/models/export.sh aircraft_blue
 
 The airframe is the UH-60's (uh60.py's stations, rotors and pylon) in navy grey, changed where
 the Seahawk differs: the tail wheel moved forward under the end of the cabin (wheelbase 4.83 m,

@@ -4,6 +4,9 @@
 //!   aimed at (the targeting pod's ground point or the ground lock, else the mission's primary
 //!   target) at its best glide, and noses over into a steep dive once the target lies far
 //!   enough below it. Its reach comes from the release height and speed ([`glide_range`]).
+//! - The AASM Hammer (the Rafale's): the JSOW's flight with a rocket motor in its tail kit and
+//!   small wings: it burns for [`HAMMER_BURN_SECS`] after it drops clear, then glides as the
+//!   JSOW does, less far for its wings but farther from low down for its motor.
 //! - The ADM-160 MALD: a small jet decoy. It flies at the release altitude to the point it was
 //!   aimed at, then on along its heading until its fuel runs out, showing the air defences an
 //!   aircraft's signature.
@@ -44,6 +47,13 @@ const DIVE_DEG: f64 = 30.0;
 /// JSOW: the closest it is released at (wu) and the seconds it flies at most.
 pub const MIN_RANGE: f64 = 6_000.0;
 const JSOW_SECS: i32 = 900;
+/// Hammer: its lift over drag and best glide speed (wu/s), its motor's burn (s) and push
+/// (wu/s²), and the closest it is released at (wu).
+const HAMMER_LIFT_DRAG: f64 = 2.5;
+const HAMMER_BEST_GLIDE: f64 = 600.0;
+pub const HAMMER_BURN_SECS: f64 = 4.0;
+const HAMMER_THRUST: f64 = 140.0;
+const HAMMER_MIN_RANGE: f64 = 2_500.0;
 /// MALD: cruise speed (wu/s), endurance (s), turn rate (degrees/s), steepest climb or dive
 /// (degrees), the least height over the ground it cruises at, and how near its aim point
 /// it turns no more (wu).
@@ -101,6 +111,23 @@ pub struct Glide {
     pub alt: i32,
     /// JSOW: diving onto its target; MALD: past its aim point, flying on.
     pub late: bool,
+    /// An AASM Hammer (the JSOW's flight, its motor and wings).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hammer: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// The closest a JSOW (a Hammer) is released at its aim point (wu).
+pub fn min_range(hammer: bool) -> f64 {
+    if hammer { HAMMER_MIN_RANGE } else { MIN_RANGE }
+}
+
+/// The glide's lift over drag and best glide speed (wu/s): the JSOW's or the Hammer's.
+fn glide_of(hammer: bool) -> (f64, f64) {
+    if hammer { (HAMMER_LIFT_DRAG, HAMMER_BEST_GLIDE) } else { (LIFT_DRAG, BEST_GLIDE) }
 }
 
 type V3 = [f64; 3];
@@ -135,32 +162,39 @@ fn turn_toward(d: V3, want: V3, rate: f64) -> V3 {
     from_angles(h + wrap(wh - h).clamp(-rate, rate), g + (wg - g).clamp(-rate, rate))
 }
 
-/// The JSOW's glide path angle (radians, negative down) at `speed`: its best glide, zooming
-/// up while it is fast (trading the release speed for height), steeper when it is slow.
-fn glide_gamma(speed: f64) -> f64 {
-    let d = (speed - BEST_GLIDE) / BEST_GLIDE;
-    let gamma = -(1.0 / LIFT_DRAG).atan() + if d > 0.0 { ZOOM * d } else { SINK * d };
+/// The JSOW's (a Hammer's) glide path angle (radians, negative down) at `speed`: its best
+/// glide, zooming up while it is fast (trading the release speed for height), steeper when it
+/// is slow.
+fn glide_gamma(speed: f64, hammer: bool) -> f64 {
+    let (lift_drag, best) = glide_of(hammer);
+    let d = (speed - best) / best;
+    // Its steady glide (the JSOW's in the small angle form: its wings glide shallow).
+    let best_gamma = if hammer { (1.0 / lift_drag).asin() } else { (1.0 / lift_drag).atan() };
+    let gamma = -best_gamma + if d > 0.0 { ZOOM * d } else { SINK * d };
     gamma.min(ZOOM_MAX_DEG.to_radians())
 }
 
-/// The JSOW's speed change (per s) flying at climb angle `gamma`: gravity along the path
-/// against drag, which balances it at the best glide speed on the best glide path.
-fn glide_accel(speed: f64, gamma: f64) -> f64 {
-    let r = speed / BEST_GLIDE;
-    G * (-gamma.sin() - r * r / LIFT_DRAG)
+/// The JSOW's (a Hammer's) speed change (per s) flying at climb angle `gamma`: gravity along
+/// the path against drag, which balances it at the best glide speed on the best glide path;
+/// `burning`: a Hammer's motor pushing too.
+fn glide_accel(speed: f64, gamma: f64, hammer: bool, burning: bool) -> f64 {
+    let (lift_drag, best) = glide_of(hammer);
+    let r = speed / best;
+    G * (-gamma.sin() - r * r / lift_drag) + if burning { HAMMER_THRUST } else { 0.0 }
 }
 
-/// How far (wu over the ground) a JSOW released `height` above its target at `speed` (wu/s)
-/// glides, flying the same path as in flight over flat ground.
-pub fn glide_range(height: f64, speed: f64) -> f64 {
+/// How far (wu over the ground) a JSOW (a Hammer) released `height` above its target at
+/// `speed` (wu/s) glides, flying the same path as in flight over flat ground.
+pub fn glide_range(height: f64, speed: f64, hammer: bool) -> f64 {
     let dt = 0.5;
     let (mut h, mut v, mut x) = (height, speed, 0.0);
-    for _ in 0..(JSOW_SECS as f64 / dt) as usize {
+    for k in 0..(JSOW_SECS as f64 / dt) as usize {
         if h <= 0.0 {
             break;
         }
-        let gamma = glide_gamma(v);
-        v = (v + glide_accel(v, gamma) * dt).max(SLOWEST * 0.5);
+        let gamma = glide_gamma(v, hammer);
+        let burning = hammer && (k as f64) * dt < HAMMER_BURN_SECS;
+        v = (v + glide_accel(v, gamma, hammer, burning) * dt).max(SLOWEST * 0.5);
         x += v * gamma.cos() * dt;
         h += v * gamma.sin() * dt;
     }
@@ -177,20 +211,21 @@ impl Sim {
         self.slam_target(0)
     }
 
-    /// The JSOW's reach now against the point it would fly to: range there and the most it
-    /// glides (wu), or None without an aim point.
+    /// The selected JSOW's (Hammer's) reach now against the point it would fly to: range there
+    /// and the most it glides (wu), or None without an aim point.
     pub fn jsow_reach(&self) -> Option<(f64, f64)> {
         let (tx, ty) = self.standoff_aim(&self.pl.last_input)?;
         let (pos, vel) = self.launch_motion();
         let range = (tx as f64 - pos[0]).hypot(ty as f64 - pos[1]);
         let height = pos[2] - self.slam_ground(tx as f64, ty as f64);
-        Some((range, glide_range(height, len(vel))))
+        Some((range, glide_range(height, len(vel), self.selected_spec() == HAMMER_SPEC)))
     }
 
     /// Releases a JSOW or a MALD (the selected weapon) at its aim point. A JSOW out of its reach
     /// or too close stays on its pylon; a MALD without an aim point flies on ahead.
     pub(crate) fn release_standoff(&mut self, ps: &PlayerState) {
         let mald = self.selected_spec() == MALD_SPEC;
+        let hammer = self.selected_spec() == HAMMER_SPEC;
         let (pos, vel) = self.launch_motion();
         let aim = self.standoff_aim(ps);
         let (tx, ty) = if mald {
@@ -206,14 +241,22 @@ impl Sim {
             };
             let range = (tx as f64 - pos[0]).hypot(ty as f64 - pos[1]);
             let height = pos[2] - self.slam_ground(tx as f64, ty as f64);
-            if range > glide_range(height, len(vel)) {
+            if range > glide_range(height, len(vel), hammer) {
                 self.sound(0x20, 1);
-                self.msg(text!("sim-jsow-out-of-range"));
+                self.msg(if hammer {
+                    text!("sim-hammer-out-of-range")
+                } else {
+                    text!("sim-jsow-out-of-range")
+                });
                 return;
             }
-            if range < MIN_RANGE {
+            if range < min_range(hammer) {
                 self.sound(0x20, 1);
-                self.msg(text!("sim-jsow-too-close"));
+                self.msg(if hammer {
+                    text!("sim-hammer-too-close")
+                } else {
+                    text!("sim-jsow-too-close")
+                });
                 return;
             }
             (tx, ty)
@@ -228,7 +271,7 @@ impl Sim {
         let pm = &mut self.proj[slot];
         pm.ttl = if mald { MALD_SECS } else { JSOW_SECS } * fs;
         pm.target = -1;
-        pm.glide = Some(Glide { mald, tx, ty, alt: pos[2] as i32, late: false });
+        pm.glide = Some(Glide { mald, tx, ty, alt: pos[2] as i32, late: false, hammer });
     }
 
     /// One frame of the JSOW or MALD in slot `s`.
@@ -282,11 +325,15 @@ impl Sim {
                 let want = norm([to[0], to[1], ground - p[2]]);
                 d = turn_toward(d, want, DIVE_TURN_DEG.to_radians() * dt);
             } else {
-                let want = from_angles(to[0].atan2(-to[1]), glide_gamma(speed));
+                let want = from_angles(to[0].atan2(-to[1]), glide_gamma(speed, g.hammer));
                 d = turn_toward(d, want, GLIDE_TURN_DEG.to_radians() * dt);
             }
             let (_, gamma) = angles(d);
-            speed = (speed + glide_accel(speed, gamma) * dt).max(SLOWEST * 0.5);
+            // A Hammer's motor burns its first seconds from release (its drop clear of the
+            // pylon among them).
+            let flown = (JSOW_SECS * self.fs - m.ttl) as f64;
+            let burning = g.hammer && flown < HAMMER_BURN_SECS * fs;
+            speed = (speed + glide_accel(speed, gamma, g.hammer, burning) * dt).max(SLOWEST * 0.5);
         }
         if m.drop == 0 {
             p = [p[0] + d[0] * speed * dt, p[1] + d[1] * speed * dt, p[2] + d[2] * speed * dt];
@@ -562,7 +609,7 @@ impl Sim {
     fn shoot_down(&mut self, s: usize, p: V3) {
         let m = self.proj[s];
         self.proj[s].ttl = 0;
-        let (x, y) = (((p[0] / 32.0) as i32) & 0xFFFF, ((p[1] / 32.0) as i32) & 0xFFFF);
+        let (x, y) = ((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32);
         let alt = crate::math::view_z_f(p[2]) as i32;
         let long = self.weapon_types[(m.weapon.max(0) as usize).min(self.weapon_types.len() - 1)]
             .long_name
@@ -601,8 +648,8 @@ fn collision_secs(r: V3, v: V3, speed: f64) -> Option<f64> {
 /// Sets a projectile's map position and attitude from its exact flight (`p` wu, `d` its
 /// direction, `speed` wu/s).
 fn set_pose(pm: &mut Projectile, p: V3, d: V3, speed: f64) {
-    pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-    pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+    pm.x = (p[0] / 32.0).floor() as i32;
+    pm.y = (p[1] / 32.0).floor() as i32;
     pm.alt = crate::math::view_z_f(p[2]) as i32;
     pm.speed = (speed / 128.0).round() as i32;
     let (heading, pitch) = crate::guidance::heading_pitch(d);
@@ -618,7 +665,10 @@ mod tests {
     /// Gliding at its best speed on its best path, it neither speeds up nor slows down.
     #[test]
     fn best_glide_is_steady() {
-        let a = glide_accel(BEST_GLIDE, glide_gamma(BEST_GLIDE));
+        let a = glide_accel(BEST_GLIDE, glide_gamma(BEST_GLIDE, false), false, false);
+        assert!(a.abs() < 0.2, "{a}");
+        let (_, best) = glide_of(true);
+        let a = glide_accel(best, glide_gamma(best, true), true, false);
         assert!(a.abs() < 0.2, "{a}");
     }
 
@@ -626,12 +676,23 @@ mod tests {
     /// 30,000 ft at 470 kt, some 20 km from 1,500 ft at 450 kt.
     #[test]
     fn range_grows_with_height_and_speed() {
-        let km = |h, v| glide_range(h, v) * WU_METRES / 1000.0;
+        let km = |h, v| glide_range(h, v, false) * WU_METRES / 1000.0;
         let high = km(30_000.0, 800.0);
         let low = km(1_500.0, 760.0);
         assert!((100.0..170.0).contains(&high), "{high}");
         assert!((10.0..30.0).contains(&low), "{low}");
         assert!(km(15_000.0, 760.0) > low && km(15_000.0, 760.0) < high);
         assert!(km(15_000.0, 900.0) > km(15_000.0, 600.0));
+    }
+
+    /// The Hammer: some 15 km from low down (its motor's reach), some 55 km from high and fast;
+    /// from high up less far than the JSOW.
+    #[test]
+    fn hammer_range_from_low_and_high() {
+        let km = |h, v, hammer| glide_range(h, v, hammer) * WU_METRES / 1000.0;
+        let (low, high) = (km(1_500.0, 760.0, true), km(35_000.0, 900.0, true));
+        assert!((11.0..22.0).contains(&low), "{low}");
+        assert!((45.0..70.0).contains(&high), "{high}");
+        assert!(high < km(35_000.0, 900.0, false));
     }
 }

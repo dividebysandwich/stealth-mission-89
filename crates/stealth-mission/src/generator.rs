@@ -32,6 +32,18 @@ pub(crate) fn approx(dx: i32, dy: i32) -> i32 {
     r.min(0x7FFF)
 }
 
+/// [`approx`] in a theater of this size: a classic theater's deltas wrapped to 16 bits as they
+/// always were, a larger theater's whole (they reach past 16 bits; wrapped, a base 700 km off
+/// would seem 300 km near).
+fn approx_in(span: stealth_formats::Span, dx: i32, dy: i32) -> i32 {
+    if span.is_classic() {
+        return approx(dx, dy);
+    }
+    let (dx, dy) = (dx.abs(), dy.abs());
+    let r = if dy < dx { (dy >> 1) + dx } else { (dx >> 1) + dy };
+    r.min(0x7FFF)
+}
+
 /// Bearing of (dx, dy) as a 16-bit angle (0x4000 = 90 degrees), polynomial atan approximation.
 pub(crate) fn bearing(dx: i32, dy: i32) -> i32 {
     let (dx, dy) = (s16(dx), s16(dy));
@@ -169,12 +181,23 @@ pub(crate) struct Gen<'a> {
     start_hour: Option<u8>,
     /// Helicopter missions ([`Gen::helicopter`]).
     helicopter: bool,
+    /// How long the mission is ([`Gen::length`]).
+    length: crate::Length,
     /// No carriers ([`Gen::land_bases`]).
     land_bases: bool,
     /// Their candidates ([`Gen::heli_tile_targets`]).
     heli_tiles: Option<Vec<HeliTile>>,
+    /// The aircraft of a fighter patrol here (aircraft id), instead of the template's.
+    patrol_fighter: Option<&'a str>,
+    /// The SAM ladder: per radar type (upgrade, downgrade).
+    steps: &'a [(i16, i16)],
+    /// Template aircraft and their stand-ins in this era.
+    swap: &'a [(i16, i16)],
 }
 
+/// How far from its target a long mission's base is, where the theater has one (map units:
+/// 400 km).
+const LONG_BASE: i32 = 0x6400;
 /// Helicopter missions: the primary target this far from the takeoff base (map units, 10 to
 /// 48 km) and the secondary this close to the primary (16 km); targets picked this many times
 /// at most before the classic mission is generated instead.
@@ -245,9 +268,29 @@ impl<'a> Gen<'a> {
             special_start: special_start as i32,
             start_hour: None,
             helicopter: false,
+            length: crate::Length::Medium,
             land_bases: false,
             heli_tiles: None,
+            patrol_fighter: th.patrol_fighter.as_deref(),
+            steps: &x.threat_steps,
+            swap: &[],
         }
+    }
+
+    /// Flown in another era than the theater's own: its world, patrol fighter and template
+    /// aircraft (`variant`), and SAM ladder `steps` (capped at the era).
+    pub fn era(
+        mut self,
+        variant: Option<&'a crate::eras::EraVariant>,
+        steps: &'a [(i16, i16)],
+    ) -> Self {
+        self.steps = steps;
+        if let Some(v) = variant {
+            self.w = v.world.clone();
+            self.patrol_fighter = v.patrol_fighter.as_deref();
+            self.swap = &v.swap;
+        }
+        self
     }
 
     /// A helicopter's mission: short, near a friendly base (else the classic generator's
@@ -255,6 +298,34 @@ impl<'a> Gen<'a> {
     pub fn helicopter(mut self, on: bool) -> Self {
         self.helicopter = on;
         self
+    }
+
+    /// How long the mission is: the route's whole length a jet's targets and bases are picked
+    /// for, how far from a friendly base a helicopter's targets are.
+    pub fn length(mut self, length: crate::Length) -> Self {
+        self.length = length;
+        self
+    }
+
+    /// The route lengths (km: both bases' distances to their targets and the targets' to
+    /// each other) a mission is accepted with: the least, the most.
+    fn route_window(&self) -> (i32, i32) {
+        match self.length {
+            crate::Length::Short => (150, 450),
+            crate::Length::Medium => (450, 900),
+            crate::Length::Long => (900, 1600),
+        }
+    }
+
+    /// How far from a friendly base a helicopter's targets are (map units): the least, the
+    /// most.
+    fn heli_window(&self) -> (i32, i32) {
+        let reach = HELI_REACH;
+        match self.length {
+            crate::Length::Short => (HELI_MIN, reach * 5 / 8),
+            crate::Length::Medium => (HELI_MIN, reach),
+            crate::Length::Long => (reach * 3 / 4, reach * 2),
+        }
     }
 
     /// Takes off and lands on land bases only (the cargo jet), as the Lockheed realism does.
@@ -298,10 +369,27 @@ impl<'a> Gen<'a> {
         self.th.closed_bases.contains(&o.name)
     }
 
+    /// A map coordinate as the generator keeps it: wrapped to 16 bits in a classic theater (its
+    /// missions stay as they were), as it is in a larger one.
+    fn p16(&self, v: i32) -> i32 {
+        if self.w.span.is_classic() { s16(v) } else { v }
+    }
+
+    /// Map position (x, y south) of a world point (world units, y north).
+    fn map_of(&self, xx: i32, yy: i32) -> (i32, i32) {
+        (self.p16(xx >> 5), self.p16(-(self.p16(yy >> 5) - 0x8000)))
+    }
+
+    /// A drawn map point kept off the theater's edges.
+    fn inland(&self, x: i32, y: i32) -> (i32, i32) {
+        let s = self.w.span;
+        (self.p16(x).clamp(0x840, s.side() - 0x841), self.p16(y).clamp(s.top() + 0x840, 0x77BF))
+    }
+
     /// Approximate map distance between objects a and b.
     fn dist(&self, a: i32, b: i32) -> i32 {
         let (a, b) = (self.o(a), self.o(b));
-        approx(a.x as i32 - b.x as i32, a.y as i32 - b.y as i32)
+        approx_in(self.w.span, a.x as i32 - b.x as i32, a.y as i32 - b.y as i32)
     }
 
     // --- tile-object search -----------------------------------------------------------------
@@ -370,8 +458,7 @@ impl<'a> Gen<'a> {
     /// Reuse an object at the found position, or put the tile object into scratch `slot`.
     fn place(&mut self, res: Option<(u8, i32, i32)>, slot: i32) -> i32 {
         let Some((sh, xx, yy)) = res else { return -1 };
-        let x = s16(xx >> 5);
-        let y = s16(-(s16(yy >> 5) - 0x8000));
+        let (x, y) = self.map_of(xx, yy);
         for i in 3..self.n() {
             let o = self.o(i);
             if o.x as i32 == x && o.y as i32 == y {
@@ -379,8 +466,8 @@ impl<'a> Gen<'a> {
             }
         }
         let o = self.om(slot);
-        o.x = x as i16;
-        o.y = y as i16;
+        o.x = x;
+        o.y = y;
         o.object_idx = (sh as i32 + 0x100) as i16;
         slot
     }
@@ -399,16 +486,21 @@ impl<'a> Gen<'a> {
         let (offx, offy) = (*offx, *offy);
         let pre = letters.as_bytes();
         let mut c = [pre[0] as i32, pre[1] as i32, b'0' as i32, b'0' as i32];
-        let mut vx = s16(s16((x >> 5) * 20) >> 10) + offx;
+        // A larger theater's squares run on past the classic two letters, east and north.
+        let mut vx = self.p16(self.p16((x >> 5) * 20) >> 10) + offx;
         while vx > 9 {
             vx -= 10;
             c[0] += 1;
         }
         c[2] += vx;
-        let mut vy = s16(s16((y >> 5) * 20) >> 10) + offy;
+        let mut vy = self.p16(self.p16((y >> 5) * 20) >> 10) + offy;
         while vy > 9 {
             vy -= 10;
             c[1] -= 1;
+        }
+        while vy < 0 {
+            vy += 10;
+            c[1] += 1;
         }
         c[3] += 9 - vy;
         c.map(|v| v as u8)
@@ -424,8 +516,8 @@ impl<'a> Gen<'a> {
         let o = *self.o(loc);
         let f = &mut self.w.flights[u];
         let p = self.x.plane(f.plane_type);
-        f.x = (o.x as i32 + 9) as i16;
-        f.y = (o.y as i32 - 12) as i16;
+        f.x = o.x + 9;
+        f.y = o.y - 12;
         f.xp = ((f.x as u16 as u32) << 5) as i32;
         f.yp = ((f.y as u16 as u32) << 5) as i32;
         f.alt = if o.flags & F::CARRIER != 0 { crate::CARRIER_AI_ALT } else { 12 };
@@ -476,14 +568,15 @@ impl<'a> Gen<'a> {
 
     // --- helicopter missions ----------------------------------------------------------------
 
-    /// Friendly airfields and carriers a helicopter flies from.
+    /// Friendly airfields, carriers and forward arming and refuelling points a helicopter
+    /// flies from.
     fn heli_bases(&self) -> Vec<i32> {
         (self.woc()..self.n())
             .filter(|&i| {
                 let o = self.o(i);
                 let f = o.flags;
                 f & F::FRIENDLY != 0
-                    && f & (F::AIRFIELD | F::CARRIER) != 0
+                    && f & (F::AIRFIELD | F::CARRIER | F::FARP) != 0
                     && f & F::NEUTRAL == 0
                     && !self.closed(o)
                     && !((self.realism != 0 || self.land_bases) && f & F::CARRIER != 0)
@@ -511,9 +604,9 @@ impl<'a> Gen<'a> {
 
     /// A random map point within `reach` of (x, y) on each axis.
     fn heli_point(&mut self, x: i32, y: i32, reach: i32) -> (i32, i32) {
-        let px = s16(self.r.r(2 * reach) + x - reach).clamp(0x840, 0x77BF);
-        let py = s16(self.r.r(2 * reach) + y - reach).clamp(0x840, 0x77BF);
-        (px, py)
+        let px = self.r.r(2 * reach) + x - reach;
+        let py = self.r.r(2 * reach) + y - reach;
+        self.inland(px, py)
     }
 
     /// The secondary target near the primary `t0` (into scratch slot 2): a target on enemy
@@ -527,11 +620,12 @@ impl<'a> Gen<'a> {
         bases: &[i32],
     ) -> Option<i32> {
         let (x0, y0) = (self.o(t0).x as i32, self.o(t0).y as i32);
+        let span = self.w.span;
         let cat = self.obj_role(t0);
         let near: Vec<HeliTile> = self
             .heli_tile_targets(bases)
             .iter()
-            .filter(|t| approx(t.mx - x0, t.my - y0) <= 2 * HELI_SPREAD)
+            .filter(|t| approx_in(span, t.mx - x0, t.my - y0) <= 2 * HELI_SPREAD)
             .copied()
             .collect();
         let near: Vec<_> =
@@ -563,15 +657,16 @@ impl<'a> Gen<'a> {
     /// once.
     fn heli_tile_targets(&mut self, bases: &[i32]) -> &[HeliTile] {
         if self.heli_tiles.is_none() {
+            let span = self.w.span;
             let mut v = Vec::new();
             let target = |r: Option<Role>| r.is_some_and(|r| r != Role::Airbase);
             for sh in (0..TABLE).filter(|&sh| target(self.role(sh))) {
                 for c in self.shape_candidates(sh) {
                     let (x, y) = candidate_world(c);
-                    let (mx, my) = (s16(x >> 5), s16(-(s16(y >> 5) - 0x8000)));
+                    let (mx, my) = self.map_of(x, y);
                     let near = bases.iter().map(|&b| {
                         let o = self.o(b);
-                        (b, approx(mx - o.x as i32, my - o.y as i32))
+                        (b, approx_in(span, mx - o.x as i32, my - o.y as i32))
                     });
                     if let Some((base, dist)) = near.min_by_key(|n| n.1) {
                         v.push(HeliTile { shape: sh as u8, wx: x, wy: y, mx, my, base, dist });
@@ -596,6 +691,14 @@ impl<'a> Gen<'a> {
             return None;
         }
         let nearest = |g: &Self, t: i32| *bases.iter().min_by_key(|&&b| g.dist(t, b)).unwrap();
+        // (An airfield any near: the classic choice.)
+        let (least, far) = self.heli_window();
+        let near = if self.length == crate::Length::Long { least } else { 0 };
+        let forward = match self.length {
+            crate::Length::Short => HELI_FORWARD.min(far),
+            crate::Length::Medium => HELI_FORWARD,
+            crate::Length::Long => far * 3 / 4,
+        };
         let found = |g: &mut Self, t0: i32, b: i32, forward: bool| {
             let t1 = g.heli_secondary(t0, strike, forward, &bases)?;
             Some([t0, t1, b, nearest(g, t1)])
@@ -604,7 +707,7 @@ impl<'a> Gen<'a> {
             let fields: Vec<(i32, i32)> = (3..self.woc())
                 .filter(|&i| self.o(i).flags & 0xD01 == 1)
                 .flat_map(|i| bases.iter().map(move |&b| (i, b)))
-                .filter(|&(i, b)| self.dist(i, b) <= HELI_REACH)
+                .filter(|&(i, b)| (near..=far).contains(&self.dist(i, b)))
                 .collect();
             if !fields.is_empty() {
                 let (t0, b) = fields[self.r.r(fields.len() as i32) as usize];
@@ -615,8 +718,24 @@ impl<'a> Gen<'a> {
         }
         let mut tiles: Vec<_> =
             self.heli_tile_targets(&bases).iter().filter(|t| t.dist >= HELI_MIN).copied().collect();
-        let in_reach: Vec<_> = tiles.iter().filter(|t| t.dist <= HELI_REACH).copied().collect();
         tiles.sort_by_key(|t| t.dist);
+        // (With nothing in a medium mission's reach, a long one's is no farther than the
+        // medium one's nearest: it goes beyond them.)
+        let nearest_far = tiles.first().is_some_and(|t| t.dist > HELI_REACH);
+        let long = self.length == crate::Length::Long;
+        let in_reach: Vec<_> = tiles
+            .iter()
+            .filter(|t| (least..=far).contains(&t.dist) && !(long && nearest_far))
+            .copied()
+            .collect();
+        // (The nearest; on a long mission the nearest of those beyond them, up to twice as
+        // far.)
+        if long && let Some(first) = tiles.first().map(|t| t.dist) {
+            let beyond = least.max(first + first / 4)..=far.max(2 * first);
+            if tiles.iter().any(|t| beyond.contains(&t.dist)) {
+                tiles.retain(|t| beyond.contains(&t.dist));
+            }
+        }
         tiles.truncate(HELI_NEAREST);
         // A kind of target first (bridges may outnumber everything else), then one of them.
         let pick = |g: &mut Self, list: &[HeliTile]| {
@@ -636,17 +755,31 @@ impl<'a> Gen<'a> {
             }
             None
         };
+        // (A larger theater: one of the bases with targets in reach first, so the missions
+        // spread along the front whichever stretch has the most targets.)
+        let in_reach = if self.w.span.is_classic() || in_reach.is_empty() {
+            in_reach
+        } else {
+            let mut of: Vec<i32> = in_reach.iter().map(|t| t.base).collect();
+            of.sort_unstable();
+            of.dedup();
+            let b = of[self.r.r(of.len() as i32) as usize];
+            in_reach.into_iter().filter(|t| t.base == b).collect()
+        };
         if let Some(f) = pick(self, &in_reach) {
             return Some(f);
         }
-        for _ in 0..HELI_POINTS {
+        // (No forward position on a long mission whose targets are all far.)
+        let points = if long && nearest_far { 0 } else { HELI_POINTS };
+        for _ in 0..points {
             let b = bases[self.r.r(bases.len() as i32) as usize];
-            let (x, y) = self.heli_point(self.o(b).x as i32, self.o(b).y as i32, HELI_FORWARD);
+            let (x, y) = self.heli_point(self.o(b).x as i32, self.o(b).y as i32, forward);
             let t0 = self.find_or_place(x, y, 1);
             // Clear of every friendly base.
             if !self.heli_target(t0, strike)
                 || !self.heli_forward(t0)
-                || self.dist(t0, b) > HELI_FORWARD
+                || self.dist(t0, b) > forward
+                || self.dist(t0, b) < near
                 || bases.iter().any(|&f| self.dist(t0, f) < HELI_MIN)
             {
                 continue;
@@ -662,7 +795,8 @@ impl<'a> Gen<'a> {
     pub fn run(mut self) -> GenResult {
         let mut t = [RawTarget::default(); 2];
         let mut mtime: i32 = 0; // deadline in ticks
-        let (mut min_dist, mut attempt, limit) = (450i32, 900i32, 900i32);
+        let (mut min_dist, mut limit) = self.route_window();
+        let mut attempt = 900i32;
         let mut shape: usize = 0;
         let mut bd = [0x7FFFi32; 2];
         let mut stage = Stage::Restart;
@@ -756,11 +890,11 @@ impl<'a> Gen<'a> {
                     // target deep in friendly ground: then another primary).
                     let mut draws = 0;
                     loop {
-                        x = s16(self.r.r(0x3200) + p0x - 0x1900).clamp(0x840, 0x77BF);
-                        y = s16(self.r.r(0x3200) + p0y - 0x1900).clamp(0x840, 0x77BF);
+                        let dx = self.r.r(0x3200);
+                        let dy = self.r.r(0x3200);
+                        (x, y) = self.inland(dx + p0x - 0x1900, dy + p0y - 0x1900);
                         draws += 1;
-                        if self.w.grid[((y >> 11) * 16 + (x >> 11)) as usize] & 3 == 0
-                            || draws > 1000
+                        if self.w.grid[self.w.span.index_clamped(x, y, 16)] & 3 == 0 || draws > 1000
                         {
                             break;
                         }
@@ -788,6 +922,9 @@ impl<'a> Gen<'a> {
                 // bases
                 for slot in 0..2 {
                     bd[slot] = 0x7FFF;
+                    // (What the bases are picked by: the nearest's distance; on a long
+                    // mission how far off `LONG_BASE` one is.)
+                    let mut best = 0x7FFF;
                     for i in self.woc()..self.n() {
                         let o = *self.o(i);
                         let f = o.flags as i32;
@@ -819,11 +956,20 @@ impl<'a> Gen<'a> {
                             0x7FFF
                         };
                         if d < 0x7FFF {
-                            let r = s16(self.r.r(0x500) + d);
-                            let thr = s16(bd[slot] + if f & 0x200 != 0 { 0xC80 } else { 0 });
+                            let by = if self.length == crate::Length::Long {
+                                (LONG_BASE - d).abs()
+                            } else {
+                                d
+                            };
+                            // (A classic theater's wraps a far base's draw to a near one, as it
+                            // always did; a larger theater has many that far.)
+                            let draw = self.r.r(0x500);
+                            let r = self.p16(draw + by);
+                            let thr = s16(best + if f & 0x200 != 0 { 0xC80 } else { 0 });
                             if thr > r {
                                 t[slot].base = i;
                                 bd[slot] = d;
+                                best = by;
                             }
                         }
                     }
@@ -838,6 +984,11 @@ impl<'a> Gen<'a> {
                 total = s16((self.dist(t[0].idx, t[1].idx) >> 6) + (bd[1] >> 6) + (bd[0] >> 6));
                 if total > limit + attempt || total < min_dist {
                     min_dist = s16(min_dist + self.diff - 5);
+                    // (A short mission's most grows as a long one's least shrinks: a theater
+                    // may have nothing that near.)
+                    if self.length == crate::Length::Short {
+                        limit += 2;
+                    }
                     stage = Stage::Restart;
                     continue;
                 }
@@ -913,6 +1064,7 @@ impl<'a> Gen<'a> {
             escort = -1;
             let template = &self.x.templates[t[0].num as usize];
             if let Some(plane) = template.plane {
+                let plane = self.swap.iter().find(|s| s.0 == plane).map_or(plane, |s| s.1);
                 self.w.flights[0].plane_type = plane;
             }
             let fighters = template.fighters;
@@ -976,7 +1128,7 @@ impl<'a> Gen<'a> {
             }
             if ty == 8 {
                 self.position_unit(0, t[0].idx);
-                let local = self.th.patrol_fighter.as_deref().filter(|_| fighters);
+                let local = self.patrol_fighter.filter(|_| fighters);
                 if let Some(p) = local.and_then(|id| self.x.planes.iter().position(|p| p.id == id))
                 {
                     self.w.flights[0].plane_type = p as i16;
@@ -1017,15 +1169,12 @@ impl<'a> Gen<'a> {
         t[0].dist = mtime >> 4;
         let b0 = *self.o(t[0].base);
         let b1 = *self.o(t[1].base);
-        let base_xp = (b0.x as u16 as i32) << 5;
+        let base_xp = (b0.x) << 5;
         let base_yp =
             s32(((0x8000 - b0.y as i64) << 5) - if b0.flags & F::CARRIER != 0 { 0 } else { 0x708 });
         let p0 = *self.o(t[0].idx);
         let (mut tx, mut ty) = (p0.x as i32, p0.y as i32);
-        let mid = (
-            ((b0.x as u16 as i32) >> 1) + ((tx & 0xFFFF) >> 1),
-            ((b0.y as u16 as i32) >> 1) + ((ty & 0xFFFF) >> 1),
-        );
+        let mid = (((b0.x) >> 1) + ((tx & 0xFFFF) >> 1), ((b0.y) >> 1) + ((ty & 0xFFFF) >> 1));
         if t[0].code & 0x10 != 0 {
             tx = (tx & 0xFC00) + 0x200;
             ty = (ty & 0xFC00) + 0x200;
@@ -1049,7 +1198,7 @@ impl<'a> Gen<'a> {
                     if o.flags & F::NEUTRAL != 0 {
                         continue;
                     }
-                    let d = approx(mid.0 - o.x as i32, mid.1 - o.y as i32);
+                    let d = approx_in(self.w.span, mid.0 - o.x as i32, mid.1 - o.y as i32);
                     rng = s16(rng + 16);
                     if d <= rng {
                         break r;
@@ -1107,7 +1256,7 @@ impl<'a> Gen<'a> {
                 continue;
             }
             let k = self.r.r(5) + (self.roe != 0) as i32 + self.diff;
-            let remap = self.x.threat_steps.get(u as usize).copied();
+            let remap = self.steps.get(u as usize).copied();
             let nu = match (k, remap) {
                 (0 | 1 | 3, Some((_, down))) => down as i32,
                 (5 | 7 | 8, Some((up, _))) => up as i32,
@@ -1118,9 +1267,10 @@ impl<'a> Gen<'a> {
                 self.om(i).unit_type = 0;
             }
         }
-        for col in 0..16 {
-            for row in 0..16 {
-                let g = row * 16 + col;
+        let cells = self.w.span.cells(16);
+        for col in 0..cells {
+            for row in 0..cells {
+                let g = row * cells + col;
                 if self.w.grid[g] & 0x10 != 0 && self.r.r(5) >= self.diff {
                     self.w.grid[g] &= 0xEF;
                 }

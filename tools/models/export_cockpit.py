@@ -6,7 +6,11 @@ import sys
 
 import bpy
 
-out = sys.argv[sys.argv.index("--") + 1]
+args = sys.argv[sys.argv.index("--") + 1:]
+out = args[0]
+# The instruments' library: its face picture is loaded by the game itself (with mipmaps), not
+# embedded.
+images = "NONE" if "--no-images" in args else "AUTO"
 bpy.ops.export_scene.gltf(
     filepath=out,
     export_format="GLB",
@@ -15,7 +19,7 @@ bpy.ops.export_scene.gltf(
     export_texcoords=True,
     export_normals=True,
     export_materials="EXPORT",
-    export_image_format="AUTO",
+    export_image_format=images,
     use_visible=False,
     export_animations=False,
     export_apply=False,

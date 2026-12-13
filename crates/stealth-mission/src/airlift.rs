@@ -22,13 +22,13 @@ fn dist(a: (i32, i32), b: (i32, i32)) -> f64 {
 }
 
 fn pos(o: &WorldObject) -> (i32, i32) {
-    (o.x as u16 as i32, o.y as u16 as i32)
+    (o.x, o.y)
 }
 
 /// A named friendly place on the ground, not an airfield: where the troops wait for the drop.
 fn drop_zone(o: &WorldObject) -> bool {
     o.flags & F::FRIENDLY != 0
-        && o.flags & (F::AIRFIELD | F::CARRIER | F::SHIP | F::NEUTRAL | F::DISABLED) == 0
+        && o.flags & (F::AIRFIELD | F::FARP | F::CARRIER | F::SHIP | F::NEUTRAL | F::DISABLED) == 0
         && o.name != 0
 }
 

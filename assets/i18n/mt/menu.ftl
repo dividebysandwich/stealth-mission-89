@@ -105,6 +105,18 @@ kind-drone-defense = Difiża mid-drones
         L-Ukrajna, il-Golf tal-Finlandja u l-Passaġġ ta' Suwałki biss
         Waqqaf mewġa ta' drones tal-attakk Geran qabel ma jolqtu belt jew impjant nukleari
         Imbagħad ibbombarda s-sit tat-tnedija tagħhom
+quick-patriot = Batterija Patriot
+    .facts =
+        Ħu l-konsla ta' batterija Patriot
+        Ajruplani tal-attakk tal-għadu jattakkaw l-ajruport li tipproteġi
+quick-gepard = Gepard
+    .facts =
+        Ħu kanun kontra l-ajruplani Gepard
+        Ħelikopters, ajruplani u drones tal-attakk jattakkaw l-ajruport li jipproteġi
+quick-drones = Ċentru tal-kmand tad-drones
+    .facts =
+        Ittajjar drones ta' rikonoxximent, attakk u interċettazzjoni mill-front
+        Sib u eqred il-kanuni u l-missili tal-għadu fil-qrib
 
 ## Avversarji
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Ħafna
     .facts =
         It-tieni pattulja ħdejn kull waħda
         Tluq ta' allarm darbtejn aktar spiss
+section-length = Tul tal-missjoni
+length-short = Qasira
+    .facts =
+        Miri qrib il-bażijiet
+        Partijiet qosra, madwar nofs ir-rotta tas-soltu
+length-medium = Medja
+    .facts =
+        Id-distanzi tas-soltu
+        Issettjar standard
+length-long = Twila
+    .facts =
+        Bażijiet u miri mbiegħda
+        Partijiet twal, madwar darba u nofs ir-rotta tas-soltu
 section-support = Appoġġ
 support-none = Xejn
     .facts =
         Ittir waħdek
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        Wingman IA fit-tip tal-ajruplan tiegħek
-        Jobdi l-ordnijiet tar-radju tiegħek
+        Minn 1 sa 3 wingmen IA fit-tip tal-ajruplan tiegħek
+        Jobdu l-ordnijiet tar-radju tiegħek
 support-sead = Pakkett SEAD
     .facts =
         F-16 jitilqu qablek
         HARM fuq is-siti SAM fir-rotta tiegħek
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        Wingman IA, u F-16 quddiemek
+        Wingmen IA, u F-16 quddiemek
         HARM fuq is-siti SAM fir-rotta tiegħek
 ff-title = Titjira Ħielsa
 ff-summary = L-ebda forza għadwa mkien: ajruplani u unitajiet ħbieb biss. Ittajjar fejn trid.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Ajruplan stealth tal-attakk
         Subsoniku, 7 g
-        Kokpit modern u klassiku
+        Bħal dak veru: 2 weapon bays, bla kanun
+aircraft-f117retro =
+    .facts =
+        L-F-117A tal-logħba klassika
+        Kokpit klassiku, 4 weapon bays, kanun
+        Missili ajru-ajru, firma tar-radar akbar
 aircraft-f16 =
     .facts =
         Ġellied multirole
@@ -283,6 +313,31 @@ aircraft-f14 =
         Ġlied tal-ġarrier għad-difiża tal-flotta, żewġ membri tal-ekwipaġġ wieħed wara l-ieħor
         Mach 1.9, ġwienaħ li jitbandlu, missili Phoenix
         Cockpit analogu, l-iskrins tar-radar tar-RIO
+aircraft-f111 =
+    .facts =
+        Ajruplan tal-attakk fuq distanzi twal f'livell baxx, żewġ ekwipaġġ ħdejn xulxin
+        Mach 2, ġwienaħ li jitbandlu, radar li jsegwi t-terren
+        Pod Pave Tack, kabina analoga b'żewġ MFDs
+aircraft-f4e =
+    .facts =
+        Ajruplan tal-ġlied u bumbardament tal-era tal-Vjetnam, pilota u uffiċjal tas-sistemi tal-armi
+        Mach 2.2, kanun M61 taħt il-geddum
+        Sparrow f'erba' niċeċ taħt iż-żaqq, Sidewinder
+aircraft-f15e =
+    .facts =
+        Ajruplan tal-ġlied u attakk b'rwol doppju, pilota u uffiċjal tas-sistemi tal-armi
+        Mach 2.3, kanun M61, radar li jsegwi t-terren
+        Bombi f'ringieli fuq it-tankijiet konformi, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Ġellied multirole stealth tal-ġarrieri tal-ajruplani
+        Mach 1.6, 7.5 g, cockpit panoramiku bl-iskrin tal-mess
+        Kompartimenti interni tal-armi, pylons tal-ġwienaħ għal tagħbijiet tqal
+aircraft-rafale =
+    .facts =
+        Ġlied multirwol b'ġewnaħ delta u canards
+        Mach 1.8, 9 g, kanun ta' 30 mm, segwitu tat-terren
+        Kabina bi skrins tal-mess; missili MICA, bombi Hammer
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sezzjonijiet u gruppi
 
 section-theater = Teatru
+section-era = Era
+era-native = Tat-teatru
+    .facts =
+        Kull teatru kif inbena, fis-sena tiegħu
+        L-ajruplani u l-armi kollha
+era-vietnam = L-era tal-Vjetnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 u SA-2
+        F-4, A-6 u F-111: l-ebda AMRAAM, HARM jew stealth
+era-cold-war = Il-Gwerra Bierda (1976-1999)
+    .facts =
+        MiG-29, Flanker u s-SA-10
+        Stealth, it-Tornado u l-F-16
+era-modern = L-era moderna (2000-2030)
+    .facts =
+        Su-35, S-400 u Pantsir
+        L-F-22, is-Super Hornet u n-NASAMS
+era-any-aircraft = Kwalunkwe ajruplan
+    .facts =
+        Tir b'ajruplani u armi ta' kwalunkwe era
+        L-għadu u d-difiża tal-ajru tiegħu jibqgħu fl-era
 section-opponents = Avversarji
 section-situation = Sitwazzjoni
 section-mission = Missjoni
@@ -354,12 +430,6 @@ menu-start-slider =
         Ħin tat-tluq
         Lejl minn 18:00 sa 06:00
         Jinżamm minn NEW MISSION
-menu-realistic-weapons = Armi realistiċi
-    .facts =
-        Il-limiti tal-ajruplan veru
-        2 weapon bays minflok 4
-        L-ebda missili AIM-9 jew AIM-120
-        L-ebda tluq jew inżul fuq carrier
 menu-crash-protection = Protezzjoni mill-ħabtiet
     .facts =
         Titla' awtomatikament qrib l-art (gear mgħolli)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coop fil-kampanja dinamika
     .join = Ingħaqad ma' server mil-lista pubblika
     .host = Ingħaqad ma' server, jew oħloq kampanja u ttajjar fiha
+menu-reference = REFERENZA
+    .facts =
+        L-ajruplani, il-vetturi, il-bastimenti u d-difiża tal-ajru kollha taż-żewġ naħat
+        Dawwar u kabbar il-mudelli 3D tagħhom
+ref-helicopters = ĦELIKOPTERS
+ref-vehicles = VETTURI TAL-ART
+ref-ships = BASTIMENTI
+ref-missiles = MISSILI
+ref-hint = Kaxkar biex iddawwar, skrollja biex tkabbar
+ref-fishing-boat = Dgħajsa tas-sajd armata
+ref-trawler = Tartarun
+ref-submarine = Sottomarin
 menu-options = OPZJONIJIET
     .facts =
         Logħba: stil tal-kokpit, tal-HUD u tal-avjonika, auto trim

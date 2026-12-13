@@ -105,6 +105,18 @@ kind-drone-defense = Pertahanan drone
         Hanya Ukraina, Teluk Finlandia, dan Celah Suwałki
         Hentikan gelombang drone serang Geran sebelum menghantam kota atau pembangkit nuklir
         Lalu bom lokasi peluncurannya
+quick-patriot = Baterai Patriot
+    .facts =
+        Awaki konsol baterai Patriot
+        Pesawat serang musuh menyerang lapangan udara yang dijaganya
+quick-gepard = Gepard
+    .facts =
+        Awaki meriam antipesawat Gepard
+        Helikopter, pesawat, dan drone serang menyerang lapangan udara yang dijaganya
+quick-drones = Pusat komando drone
+    .facts =
+        Terbangkan drone pengintai, serang, dan pencegat dari garis depan
+        Temukan dan hancurkan meriam dan SAM musuh di dekatnya
 
 ## Lawan
 
@@ -162,13 +174,26 @@ enemy-aircraft-high = Banyak
     .facts =
         Patroli kedua di samping masing-masing
         Lepas landas darurat dua kali lebih sering
+section-length = Durasi misi
+length-short = Pendek
+    .facts =
+        Sasaran dekat pangkalan
+        Etape pendek, sekitar setengah rute biasa
+length-medium = Sedang
+    .facts =
+        Jarak biasa
+        Pengaturan standar
+length-long = Panjang
+    .facts =
+        Pangkalan dan sasaran jauh
+        Etape panjang, sekitar satu setengah kali rute biasa
 section-support = Dukungan
 support-none = Tidak ada
     .facts =
         Anda terbang sendiri
 support-wingman = Wingman
     .facts =
-        Wingman AI dengan tipe pesawat Anda
+        1 sampai 3 wingman AI dengan tipe pesawat Anda
         Menjalankan perintah radio Anda
 support-sead = Paket SEAD
     .facts =
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Pesawat serang siluman
         Subsonik, 7 g
-        Kokpit modern dan klasik
+        Seperti aslinya: 2 bay, tanpa kanon
+aircraft-f117retro =
+    .facts =
+        F-117A dari game klasik
+        Kokpit klasik, 4 bay, kanon
+        Rudal udara-ke-udara, jejak radar lebih besar
 aircraft-f16 =
     .facts =
         Pesawat tempur multiperan
@@ -283,6 +313,31 @@ aircraft-f14 =
         Pesawat tempur kapal induk untuk pertahanan armada, dua awak bertandem
         Mach 1,9, sayap ayun, rudal Phoenix
         Kokpit analog, layar radar RIO
+aircraft-f111 =
+    .facts =
+        Pesawat serang jarak jauh terbang rendah, dua awak berdampingan
+        Mach 2, sayap ayun, radar pengikut medan
+        Pod Pave Tack, kokpit analog dengan dua MFD
+aircraft-f4e =
+    .facts =
+        Pesawat tempur-pengebom era Vietnam, pilot dan perwira sistem senjata
+        Mach 2,2, kanon M61 di bawah hidung
+        Sparrow di empat ceruk di bawah perut, Sidewinder
+aircraft-f15e =
+    .facts =
+        Pesawat tempur serang peran ganda, pilot dan perwira sistem senjata
+        Mach 2,3, kanon M61, radar pengikut medan
+        Bom berjajar di tangki konformal, pod LANTIRN
+aircraft-f35c =
+    .facts =
+        Pesawat tempur siluman multiperan berbasis kapal induk
+        Mach 1,6, 7,5 g, kokpit layar sentuh panorama
+        Ruang senjata internal, pylon sayap untuk muatan berat
+aircraft-rafale =
+    .facts =
+        Pesawat tempur multiperan bersayap delta dengan canard
+        Mach 1,8, 9 g, kanon 30 mm, terrain following
+        Kokpit layar sentuh; rudal MICA, bom Hammer
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Bagian dan kelompok
 
 section-theater = Teater operasi
+section-era = Era
+era-native = Bawaan teater
+    .facts =
+        Setiap teater sebagaimana dibangun, pada tahunnya sendiri
+        Semua pesawat dan persenjataan
+era-vietnam = Era Vietnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21, dan SA-2
+        F-4, A-6, dan F-111: tanpa AMRAAM, HARM, atau siluman
+era-cold-war = Perang Dingin (1976-1999)
+    .facts =
+        MiG-29, Flanker, dan SA-10
+        Siluman, Tornado, dan F-16
+era-modern = Modern (2000-2030)
+    .facts =
+        Su-35, S-400, dan Pantsir
+        F-22, Super Hornet, dan NASAMS
+era-any-aircraft = Pesawat apa pun
+    .facts =
+        Terbangkan pesawat dan persenjataan dari era mana pun
+        Musuh dan pertahanan udaranya tetap di era itu
 section-opponents = Lawan
 section-situation = Situasi
 section-mission = Misi
@@ -354,12 +430,6 @@ menu-start-slider =
         Waktu lepas landas
         Malam dari 18:00 sampai 06:00
         Dipertahankan oleh MISI BARU
-menu-realistic-weapons = Senjata realistis
-    .facts =
-        Batas pesawat aslinya
-        2 bay senjata, bukan 4
-        Tanpa rudal AIM-9 atau AIM-120
-        Tanpa lepas landas atau pendaratan di kapal induk
 menu-crash-protection = Proteksi tabrakan
     .facts =
         Menarik naik otomatis di dekat tanah (roda pendarat naik)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Koop dalam kampanye dinamis
     .join = Bergabung ke server dari daftar publik
     .host = Bergabung ke server, atau jadi host kampanye dan terbang di dalamnya
+menu-reference = REFERENSI
+    .facts =
+        Semua pesawat, kendaraan, kapal, dan pertahanan udara kedua pihak
+        Putar dan perbesar model 3D-nya
+ref-helicopters = HELIKOPTER
+ref-vehicles = KENDARAAN DARAT
+ref-ships = KAPAL
+ref-missiles = RUDAL
+ref-hint = Seret untuk memutar, gulir untuk memperbesar
+ref-fishing-boat = Kapal nelayan bersenjata
+ref-trawler = Kapal pukat
+ref-submarine = Kapal selam
 menu-options = OPSI
     .facts =
         Game: gaya kokpit, HUD dan avionik, trim otomatis

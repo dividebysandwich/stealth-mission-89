@@ -30,17 +30,22 @@
 # A control's face points along its local -Y (towards the pilot), local Z is up the panel.
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import instrument_ref  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1:]
 layout_path, out = args[:2]
 # The gunner's rear cockpit (its eye 0.94 m behind and 0.08 m above the pilot's).
 REAR = "--seat" in args and args[args.index("--seat") + 1] == "rear"
 layout = json.load(open(layout_path))
+INSTRUMENTS = instrument_ref.of_layout(layout)
 root = bpy.data.objects["cockpit"]
 mats = bpy.data.materials
 
@@ -81,13 +86,13 @@ SEAT_TOP = -0.78
 # Side consoles: inboard and outboard edges, aft and forward ends, top.
 CONSOLE_X = (0.31, 0.50)
 CONSOLE_Y = (-0.35, 0.58)
-CONSOLE_TOP = -0.58
+CONSOLE_TOP = -0.64
 # Cyclic: pivot on the right console, its grip raised on a short shaft.
-CYCLIC_PIVOT = Vector((0.38, 0.14, CONSOLE_TOP))
+CYCLIC_PIVOT = Vector((0.38, 0.29, CONSOLE_TOP))
 CYCLIC_RAISE = 0.06
 # Collective: handle (lowered) and pivot left of the seat, swing (degrees).
-COLLECTIVE_HANDLE = Vector((-0.27, 0.12, -0.62))
-COLLECTIVE_PIVOT = Vector((-0.27, -0.25, -0.70))
+COLLECTIVE_HANDLE = Vector((-0.27, 0.27, -0.68))
+COLLECTIVE_PIVOT = Vector((-0.27, -0.10, -0.76))
 COLLECTIVE_SWING = 28.0
 # Where the hand holds the collective's grip, in the grip's frame (mm, negated).
 GRIP_HAND = Vector((0.0, -50.0, 4.0))
@@ -338,7 +343,7 @@ def knob(u, v, r=0.006, h=0.012, mat="metal", offset=0.0):
 def toggle(u, v, offset=0.0, up=True):
     mesh_object("dark", cylinder_mesh("dark", 0.005, 0.004, "dark"), point(u, v, offset), rotation(u, v))
     lean = Matrix.Rotation(math.radians(-35.0 if up else 35.0), 3, "X")
-    me = box_mesh("metal", (0.004, 0.016, 0.004), "metal", (0.0, -0.011, 0.0), lean.to_quaternion())
+    me = box_mesh("metal", (0.004, 0.018, 0.004), "metal", lean @ Vector((0.0, -0.009, 0.0)), lean.to_quaternion())
     mesh_object("metal", me, point(u, v, offset + 0.003), rotation(u, v))
 
 
@@ -357,6 +362,12 @@ def bezel(r, offset, height=0.008, lip=0.003):
 def face(key, r, offset, round=False):
     """An atlas face over the rectangle r; round ones are discs in a bezel (the instruments)."""
     x, y, w, h = r
+    # A library instrument in the dial's place (tools/models/instrument_ref.py).
+    if key in INSTRUMENTS:
+        model = INSTRUMENTS[key]
+        o = empty("instrument", rect_point(r, offset), rect_rotation(r), props=instrument_ref.props(key, model))
+        o.scale = instrument_ref.scale3(model, w, h, key)
+        return
     if round:
         bezel(r, offset)
         me = disc_mesh("atlas", min(w, h) / 2000, "atlas")
@@ -385,6 +396,9 @@ def control(key, r, offset, effect, kind):
 
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, or a disc in a bezel (the round instruments)."""
+    # A library instrument in the attitude indicator's or the HSI's place.
+    if instrument_ref.screen(face, mat, r, max(offset, PLATE + 0.0005)):
+        return
     x, y, w, h = r
     rot = rect_rotation(r)
     if round:

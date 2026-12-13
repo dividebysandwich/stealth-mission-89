@@ -132,7 +132,8 @@ impl Sim {
             }
             return;
         }
-        let i = self.spawn_strike(base, target, tag, true, F16, false);
+        let spec = self.era_type(true, crate::era::Job::Strike, F16);
+        let i = self.spawn_strike(base, target, tag, true, spec, false);
         // Fuel for the whole mission (tankers on the way): the longest the timer runs.
         self.flights[i].timer = 0x7FFF;
     }

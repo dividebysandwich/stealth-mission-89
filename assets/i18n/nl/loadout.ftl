@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Je eigen bewapening: die komt terug bij de volgende missies van deze soort met dit toestel. { loadout-briefed } zet die van de missie terug.
 loadout-clear = LEEGMAKEN
     .facts = Elk ophangpunt leeg
+loadout-sync = VLUCHT SYNCEN
+    .facts = De anderen op deze missie die nog in de briefing zijn krijgen dit toestel en deze bewapening
+loadout-synced = Toestel en bewapening van { $name }, de planner van de missie
 loadout-done = KLAAR
 loadout-no-hardpoints = Geen ophangpunten
 loadout-no-stores = Dit vliegtuig draagt geen stores
@@ -15,7 +18,6 @@ loadout-out-of-stock = Geen voorraad voor deze missie
 loadout-mirror = Aan beide kanten hetzelfde
     .facts = Laadt ook { $station }
 loadout-stores = Wapenlasten
-loadout-realistic-f117 = Realistische F-117A-bewapening
 loadout-stations = Stations
 loadout-click-drawing = Of klik op een station in de tekening
 loadout-needs-equipment = De missie heeft haar camera of speciale uitrusting nodig
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Linker zijschacht (Sidewinder)
 hardpoint-f22-left-main-bay = Hoofdschacht, linkerhelft
 hardpoint-f22-right-main-bay = Hoofdschacht, rechterhelft
 hardpoint-f22-right-side-bay = Rechter zijschacht (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, linker schacht, buiten
+hardpoint-f35c-5-left-inner-bay = Station 5, linker schacht, binnen (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, rechter schacht, binnen (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, rechter schacht, buiten
 hardpoint-fa18e-8-right-inner-wing = Station 8, rechter binnenvleugel
 hardpoint-fa18e-10-right-outer-wing = Station 10, rechter buitenvleugel
 hardpoint-fa18e-11-right-wingtip = Station 11, rechter vleugeltip
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, voorste tunnel, rechts
 hardpoint-f14-7-right-nacelle = Station 7, rechter motorgondel
 hardpoint-f14-8b-right-glove = Station 8B, rechter vleugelwortelpyloon
 hardpoint-f14-8a-right-shoulder = Station 8A, rechter schouderrail
+hardpoint-f111-3a-left-rail = Station 3A, linker Sidewinder-rail
+hardpoint-f111-3-left-outer-wing = Station 3, linker buitenvleugel
+hardpoint-f111-4-left-inner-wing = Station 4, linker binnenvleugel
+hardpoint-f111-5-right-inner-wing = Station 5, rechter binnenvleugel
+hardpoint-f111-6-right-outer-wing = Station 6, rechter buitenvleugel
+hardpoint-f111-6a-right-rail = Station 6A, rechter Sidewinder-rail
+hardpoint-f4-1-left-outboard = Station 1, linker buitenpylon
+hardpoint-f4-2a-left-outer-rail = Station 2A, linker buitenste Sidewinder-rail
+hardpoint-f4-2-left-inboard = Station 2, linker binnenpylon
+hardpoint-f4-2b-left-inner-rail = Station 2B, linker binnenste Sidewinder-rail
+hardpoint-f4-3-left-forward-well = Station 3, linker voorste Sparrow-nis
+hardpoint-f4-4-left-aft-well = Station 4, linker achterste Sparrow-nis
+hardpoint-f4-5-centreline = Station 5, middenlijn
+hardpoint-f4-6-right-aft-well = Station 6, rechter achterste Sparrow-nis
+hardpoint-f4-7-right-forward-well = Station 7, rechter voorste Sparrow-nis
+hardpoint-f4-8b-right-inner-rail = Station 8B, rechter binnenste Sidewinder-rail
+hardpoint-f4-8-right-inboard = Station 8, rechter binnenpylon
+hardpoint-f4-8a-right-outer-rail = Station 8A, rechter buitenste Sidewinder-rail
+hardpoint-f4-9-right-outboard = Station 9, rechter buitenpylon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, linker buitenste raketrail
+hardpoint-f15e-2-left-wing = Station 2, linker vleugelpylon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, linker binnenste raketrail
+hardpoint-f15e-lcft-outer = Linker conformale tank, buitenste rij
+hardpoint-f15e-lcft-inner = Linker conformale tank, binnenste rij
+hardpoint-f15e-3c-left-forward-cft = Station 3C, linker conformale tank, voorste raket
+hardpoint-f15e-4c-left-aft-cft = Station 4C, linker conformale tank, achterste raket
+hardpoint-f15e-7c-right-aft-cft = Station 7C, rechter conformale tank, achterste raket
+hardpoint-f15e-6c-right-forward-cft = Station 6C, rechter conformale tank, voorste raket
+hardpoint-f15e-rcft-inner = Rechter conformale tank, binnenste rij
+hardpoint-f15e-rcft-outer = Rechter conformale tank, buitenste rij
+hardpoint-f15e-8b-right-inner-rail = Station 8B, rechter binnenste raketrail
+hardpoint-f15e-8-right-wing = Station 8, rechter vleugelpylon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, rechter buitenste raketrail
 hardpoint-c5-hold = Laadruim (afwerppallets)
 hardpoint-ch47-cabin = Cabine (parachutisten)
 weapon-role-21 = Lucht-lucht, infraroodgeleiding, zeer kort bereik
@@ -253,5 +292,32 @@ weapon-role-39 = Lucht-lucht, semi-actieve radargeleiding, middellange afstand
 employment-39 =
     Bereik: 1-31 km, verder van voren
     Houd de enkeldoelvolging van de radar vast tot de inslag
-loadout-wingman = WINGMAN
-    .facts = Een AI-wingman in hetzelfde toestel met dezelfde bewapening sluit in de lucht aan; het radiomenu (\) geeft hem opdrachten
+# AIM-174B
+weapon-role-40 = Lucht-lucht, radargeleid, groot bereik
+employment-40 = Bereik: 3-112 km, verder van voren
+# ALARM
+weapon-role-41 = Anti-radarraket met wachtstand: radars en SAM-stellingen
+employment-41 =
+    Bereik: 9-32 km op een vergrendelde radar
+    Anders klimt hij boven het punt, hangt 30 s aan zijn parachute en duikt op een radar die eronder aangaat
+# MICA IR
+weapon-role-42 = Lucht-lucht, infraroodgeleiding, middellange afstand
+employment-42 = Bereik: 1-22 km, verder van voren
+# MICA EM
+weapon-role-43 = Lucht-lucht, radargeleiding, middellange afstand
+employment-43 = Bereik: 1-36 km, verder van voren
+# AASM Hammer
+weapon-role-44 = Glijbom: glijdt naar het aangewezen punt; het bereik groeit met afwerphoogte en snelheid
+employment-44 =
+    Gericht op het punt van de pod of de grondvergrendeling, anders op het primaire doel
+    Bereik: zo'n 14 km laag, tot 55 km van grote hoogte; de luchtverdediging kan hem neerschieten
+loadout-wingmen = WINGMEN
+    .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Inlichtingen verzamelen over een doel gevolgd in de DLIR
+employment-sigint =
+    Kies SIGINT POD; Enter zet het verzamelen aan en uit.
+    Open het bommenruim en houd het verkenningsdoel vergrendeld in de DLIR, binnen verzamelbereik.
+    Maskering, geheugen, verloren volgen, weer en gesloten luiken pauzeren het verzamelen; de voortgang blijft per doel bewaard.
+    Benodigd bereik en tijd hangen af van de moeilijkheid; de voortgang staat op de middelste MFD.

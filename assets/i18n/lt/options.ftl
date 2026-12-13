@@ -11,10 +11,6 @@ options-footer = Išsaugoma kitiems skrydžiams; realizmo jungikliai pasirenkami
 
 options-section-language = Kalba
 options-section-classic-modern = Klasikinis / moderni
-options-cockpit = Kabina
-    .facts =
-        Moderni: didelės raiškos ekranai su apvadų mygtukais
-        Klasikinė: DOS eros prietaisų skydelio išdėstymas ir 77x60 ekranai (F-117A)
 options-hud = HUD
     .facts =
         Moderni: didelės raiškos F-16 stiliaus žalias HUD su NAV, AA ir AG režimais
@@ -130,6 +126,9 @@ options-scenery-distance = Kraštovaizdžio nuotolis
     .facts = Tolimos gyvenvietės: 7–30 km; laukai: 24–30 km. Medžių nuotoliai nesikeičia. Automatinis VR detalumas gali sumažinti kraštovaizdžio nuotolius.
 options-city-light-distance = Miesto šviesų nuotolis
     .facts = Gatvių žibintai, langai ir pastatų įspėjamosios šviesos, nepriklausomai nuo kraštovaizdžio nuotolio. Oras gali riboti matomumą.
+options-render-scale = Atvaizdavimo mastelis
+    .facts = Piešia 3D vaizdą mažesne raiška ir ištempia jį iki lango: greičiau silpnose vaizdo plokštėse ir didelės raiškos ekranuose, šiek tiek neryškiau. Meniu lieka ryškūs. Ne VR.
+options-render-scale-forced = Visa raiška, kol įjungtas Pixelize (Retro)
 options-cloud-quality = Debesys
 cloud-quality-auto = Auto
     .facts = Žema VR, aukšta ekrane
@@ -181,6 +180,9 @@ options-keys-joystick = KLAVIŠAI IR JOYSTICK
     .facts =
         Žemėlapio klavišai, joystick ir HOTAS ašys bei mygtukai
         Išsaugoma kitiems skrydžiams
+options-mfd-panels = MFD PANELĖS
+    .facts =
+        Jūsų pačių MFD: monitoriai su kabinos ekranais ir jų mygtukai
 options-section-head-tracking = Galvos / akių sekimas
 options-head-tracking = Galvos / akių sekimas
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Kabinos naktinis apšvietimas
     .facts =
         Blausi raudona šviesa kabinoje sutemus (melsvai žalia pro akinius)
         Master caution pulsuoja gintaro spalva virš skydelio, kol įspėjimas aktyvus
+effect-cockpit-sky = Dangaus šviesa kabinoje
+    .facts =
+        Dangus apšviečia kabiną iš viršaus, o žemė – iš apačios, ne tolygiai
+        Posūkiai ir posvyriai keičia, kurie paviršiai gauna šviesos
+effect-cockpit-occlusion = Aplinkos šviesos užstojimas kabinoje
+    .facts =
+        Pritemdo kabiną ten, kur jos pačios dalys užstoja dangų: kojų erdvė, po skydeliu nuo akinimo
+        Apskaičiuojama įkeliant kabiną
+effect-screen-glare = Saulės šviesa ekranuose
+    .facts =
+        Saulė ir dangus atsispindi ekranų stikle ir išblukina vaizdą
+        Pavėsyje, po skydeliu nuo akinimo, jie lieka aiškūs
+effect-dial-glass = Prietaisų stiklas
+    .facts =
+        Saulė žybsi ir dangus atsispindi prietaisų dengiamajame stikle
+        Ne skydelio nuo akinimo šešėlyje
 effect-nvg = Naktinio matymo akiniai
     .facts =
         Ryškios šviesos išsiplečia į aureoles, vaizdas tamsoje grūdėtesnis
@@ -229,6 +247,10 @@ effect-city-lights = Miesto šviesos
     .facts =
         Modernūs šešėliuokliai: naktį miestai mirga švelniomis šviesomis, tankiausiai centruose
         Aukštuose pastatuose matyti apšviesti langai
+effect-world-light = Pasaulio apšvietimas
+    .facts =
+        Modernūs šešėliuokliai: saulė apšviečia pasaulį savo spalva, dangus ir žemė užpildo šešėlius
+        Orlaivių dažai blizga ir atspindi dangų, migla švyti saulės link
 effect-glass = Atspindžiai stikle
     .facts =
         Modernūs šešėliuokliai: stiklas atspindi dangų
@@ -246,6 +268,7 @@ effect-ocean-waves = Imituojamas vandenynas
 effect-vapour = Garai ir rotoriaus srautas
     .facts =
         Staigiai manevruojant nuo sparnų galų driekiasi garų pėdsakai
+        Artėjant prie garso greičio, lėktuvą apgaubia garų kūgis
         Žemai kabantis sraigtasparnis kelia dulkes, virš vandens - purslus
         Važiuojančios mašinos kelia dulkes už savęs
 effect-night-sky = Naktinis dangus
@@ -330,6 +353,17 @@ options-tracking-mouse = Žvalgymasis pele sekant
     .facts =
         Įjungta: dešinysis pelės mygtukas ir toliau sukioja bei artina kabinos vaizdą
         Išjungta: kol sekiklis siunčia, dešinysis pelės mygtukas kabinoje nieko nedaro
+options-tracking-level = Horizontalus vaizdas sekant
+    .facts =
+        Įjungta: kol sekiklis siunčia, kabinos vaizdas į priekį žiūri lygiai su horizontu
+        Išjungta: vaizdas į priekį lieka pakreiptas žemyn į prietaisų skydelį
+options-tracking-zoom = Priartinimas pasilenkiant
+    .facts =
+        Įj.: pasilenkite prie ekrano priartinti, atgal – platesniam vaizdui (pasilenkimas nebejudina akies)
+        Išj.: pasilenkimas judina akį kabinoje
+options-tracking-fov-default = Matymo laukas, centre
+options-tracking-fov-min = Matymo laukas, pasilenkus į priekį
+options-tracking-fov-max = Matymo laukas, atsilošus
 options-atc = Oro eismo valdymas
     .facts =
         Bokšto, artėjimo ir GCA radijo iškvietimai draugiškuose aerodromuose
@@ -353,3 +387,5 @@ effect-sharp-gauges = Be MFD, prietaisų ir Kneeboard
     .facts =
         Pikselizacija: MFD, dirbtinis horizontas, prietaisai, lemputės, rodmenys, užrašai ir Kneeboard piešiami ryškiai
 options-needs-pixelize = Reikia pikselizacijos
+options-needs-cockpit-lighting = Reikia šešėlių arba taškinių šviestuvų
+options-needs-shadows = Reikia šešėlių

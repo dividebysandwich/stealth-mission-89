@@ -105,6 +105,18 @@ kind-drone-defense = Defesa antidrone
         Somente Ucrânia, Golfo da Finlândia e corredor de Suwałki
         Deter uma onda de drones de ataque Geran antes que atinja uma cidade ou uma usina nuclear
         Depois bombardear o local de lançamento
+quick-patriot = Bateria Patriot
+    .facts =
+        Assuma o console de uma bateria Patriot
+        Aviões de ataque inimigos vêm contra o aeródromo que ela protege
+quick-gepard = Gepard
+    .facts =
+        Assuma um canhão antiaéreo Gepard
+        Helicópteros, aviões e drones de ataque vêm contra o aeródromo que ele protege
+quick-drones = Centro de comando de drones
+    .facts =
+        Pilote drones de reconhecimento, ataque e interceptação a partir do front
+        Encontre e destrua os canhões e SAMs inimigos próximos
 
 ## Adversários
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Muitas
     .facts =
         Uma segunda patrulha ao lado de cada uma
         Decolagens de alerta duas vezes mais frequentes
+section-length = Duração da missão
+length-short = Curta
+    .facts =
+        Alvos perto das bases
+        Pernas curtas, cerca de metade da rota habitual
+length-medium = Média
+    .facts =
+        As distâncias habituais
+        Configuração padrão
+length-long = Longa
+    .facts =
+        Bases e alvos distantes
+        Pernas longas, cerca de uma vez e meia a rota habitual
 section-support = Apoio
 support-none = Nenhuma
     .facts =
         Você voa sozinho
-support-wingman = Ala
+support-wingman = Alas
     .facts =
-        Um ala de IA no seu tipo de aeronave
-        Atende às suas ordens de rádio
+        De 1 a 3 alas de IA no seu tipo de aeronave
+        Atendem às suas ordens de rádio
 support-sead = Pacote SEAD
     .facts =
         F-16 decolam antes de você
         HARMs nos sítios SAM da sua rota
-support-both = Ala + SEAD
+support-both = Alas + SEAD
     .facts =
-        Um ala de IA, e F-16 à sua frente
+        Alas de IA, e F-16 à sua frente
         HARMs nos sítios SAM da sua rota
 ff-title = Voo livre
 ff-summary = Nenhuma força inimiga em lugar algum: só aeronaves e unidades aliadas. Voe para onde quiser.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Aeronave de ataque furtiva
         Subsônica, 7 g
-        Cockpit moderno e clássico
+        Como o real: 2 compartimentos, sem canhão
+aircraft-f117retro =
+    .facts =
+        O F-117A do jogo clássico
+        Cockpit clássico, 4 compartimentos, canhão
+        Mísseis ar-ar, assinatura de radar maior
 aircraft-f16 =
     .facts =
         Caça multifunção
@@ -283,6 +313,31 @@ aircraft-f14 =
         Caça embarcado de defesa da frota, dois tripulantes em tandem
         Mach 1,9, asas de geometria variável, mísseis Phoenix
         Cabine analógica, as telas de radar do RIO
+aircraft-f111 =
+    .facts =
+        Avião de ataque de longo alcance a baixa altitude, dois tripulantes lado a lado
+        Mach 2, asas de geometria variável, radar de acompanhamento do terreno
+        Pod Pave Tack, cabine analógica com dois MFDs
+aircraft-f4e =
+    .facts =
+        Caça-bombardeiro da era do Vietnã, piloto e oficial de sistemas de armas
+        Mach 2,2, canhão M61 sob o nariz
+        Sparrows em quatro alojamentos sob a fuselagem, Sidewinders
+aircraft-f15e =
+    .facts =
+        Caça de ataque de dupla função, piloto e oficial de sistemas de armas
+        Mach 2,3, canhão M61, radar de acompanhamento do terreno
+        Bombas em fileiras nos tanques conformais, pods LANTIRN
+aircraft-f35c =
+    .facts =
+        Caça furtivo multifunção embarcado
+        Mach 1,6, 7,5 g, cabine panorâmica com tela sensível ao toque
+        Compartimentos internos de armas, pilones nas asas para cargas pesadas
+aircraft-rafale =
+    .facts =
+        Caça multimissão de asa delta com canards
+        Mach 1,8, 9 g, canhão de 30 mm, acompanhamento do terreno
+        Cabine com telas sensíveis ao toque; mísseis MICA, bombas Hammer
 aircraft-a6 =
     .facts =
         Aeronave de ataque embarcada para qualquer tempo, dois tripulantes lado a lado
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Seções e grupos
 
 section-theater = Teatro
+section-era = Época
+era-native = A do teatro
+    .facts =
+        Cada teatro como foi construído, no seu ano
+        Todas as aeronaves e armas
+era-vietnam = Era do Vietnã (1960-1975)
+    .facts =
+        MiG-17, MiG-21 e SA-2
+        F-4, A-6 e F-111: sem AMRAAM, HARM ou furtividade
+era-cold-war = Guerra Fria (1976-1999)
+    .facts =
+        MiG-29, Flankers e o SA-10
+        A furtividade, o Tornado e o F-16
+era-modern = Era moderna (2000-2030)
+    .facts =
+        Su-35, S-400 e Pantsir
+        O F-22, o Super Hornet e o NASAMS
+era-any-aircraft = Qualquer aeronave
+    .facts =
+        Voe aeronaves e armas de qualquer época
+        O inimigo e sua defesa aérea ficam na época
 section-opponents = Adversários
 section-situation = Situação
 section-mission = Missão
@@ -354,12 +430,6 @@ menu-start-slider =
         Hora da decolagem
         Noite das 18:00 às 06:00
         Mantida por NOVA MISSÃO
-menu-realistic-weapons = Armas realistas
-    .facts =
-        Os limites da aeronave real
-        2 compartimentos de armas em vez de 4
-        Sem mísseis AIM-9 ou AIM-120
-        Sem decolagens nem pousos em porta-aviões
 menu-crash-protection = Proteção contra colisão
     .facts =
         Arremete automaticamente perto do solo (trem recolhido)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIJOGADOR
     .facts = Cooperativo na campanha dinâmica
     .join = Entrar em um servidor da lista pública
     .host = Entrar em um servidor, ou hospedar uma campanha e voar nela
+menu-reference = REFERÊNCIA
+    .facts =
+        Todas as aeronaves, veículos, navios e defesas antiaéreas dos dois lados
+        Gire e amplie seus modelos 3D
+ref-helicopters = HELICÓPTEROS
+ref-vehicles = VEÍCULOS TERRESTRES
+ref-ships = NAVIOS
+ref-missiles = MÍSSEIS
+ref-hint = Arraste para girar, role para ampliar
+ref-fishing-boat = Barco de pesca armado
+ref-trawler = Traineira
+ref-submarine = Submarino
 menu-options = OPÇÕES
     .facts =
         Jogo: estilo do cockpit, do HUD e dos aviônicos, trim automático

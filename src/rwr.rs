@@ -20,6 +20,9 @@ pub struct EmitterView {
     /// World units (east, north).
     pub east: f64,
     pub north: f64,
+    /// Altitude as the simulation's (viewZ, the units the models are placed in; 0 for the
+    /// sites on the ground).
+    pub alt: f32,
     /// Bearing relative to the nose (radians, clockwise).
     pub rel_bearing: f32,
     pub range_km: f32,
@@ -102,6 +105,8 @@ pub fn rwr_label(name: &str, air: bool) -> String {
         ("OTH", "OT"),
         ("IL76", "AW"),
         ("IL-76", "AW"),
+        ("SON-9 FIRE CAN", "FC"),
+        ("SU-30SM", "30"),
     ];
     if let Some((_, l)) = named.iter().find(|(n, _)| up == *n) {
         return l.to_string();
@@ -132,6 +137,7 @@ pub fn view(e: &Emitter, name: &str, heading_bam: f32) -> EmitterView {
         source: e.source,
         east,
         north,
+        alt: e.alt as f32,
         rel_bearing: rel,
         range_km: km(e.range),
         lock_range_km: km(e.lock_range),
@@ -313,10 +319,12 @@ mod tests {
         assert_eq!(rwr_label("SA-10", false), "10");
         assert_eq!(rwr_label("SA-N-6", false), "N6");
         assert_eq!(rwr_label("Hawk", false), "HK");
+        assert_eq!(rwr_label("SON-9 Fire Can", false), "FC");
         assert_eq!(rwr_label("IL76", true), "AW");
         assert_eq!(rwr_label("MIG-29", true), "29");
         assert_eq!(rwr_label("F-14", true), "F14");
         assert_eq!(rwr_label("Su-27", true), "27");
+        assert_eq!(rwr_label("Su-30SM", true), "30");
         assert_eq!(rwr_label("", false), "U");
     }
 

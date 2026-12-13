@@ -218,6 +218,10 @@ impl Sim {
             self.slam_frame(s);
             return;
         }
+        if self.proj[s].loiter.is_some() {
+            self.loiter_frame(s);
+            return;
+        }
         if self.proj[s].glide.is_some() {
             self.glide_frame(s);
             return;
@@ -297,7 +301,9 @@ impl Sim {
                 if l > 2 && self.obj(l).flags & oflags::TRACKING == 0 {
                     locked = false;
                 }
+                // (The R-77 is fire and forget: its own radar finds the target.)
                 if l <= 0
+                    && spec != crate::ai_loadout::AA12
                     && self
                         .flights
                         .get((-l) as usize)
@@ -472,7 +478,10 @@ impl Sim {
             if spec == 28 && gl >= 0 && (gl as usize) < self.objects.len() {
                 let o = self.obj(gl);
                 // The laser spot needs the designator's line of sight too.
-                if self.player_sees(o.x, o.y, 0) && self.acquire(s, o.x, o.y, 0, 28) {
+                if self.f117_laser_allows_guidance()
+                    && self.player_sees(o.x, o.y, 0)
+                    && self.acquire(s, o.x, o.y, 0, 28)
+                {
                     aim = self.acq_aim;
                     best = self.acq_range;
                     hit = gl;
@@ -556,6 +565,7 @@ impl Sim {
             fused
         } else {
             let mut m = self.proj[s];
+            let from = (m.x, m.y, m.alt);
             let fused = if m.drop > 0 {
                 self.classic_drop(&mut m);
                 false
@@ -563,8 +573,10 @@ impl Sim {
                 self.classic_step(&mut m, s < 8, locked && point.is_none(), aim, best, alt0)
             };
             self.proj[s] = m;
-            // Terrain contact: the flat world and the rolling hills, objects are not tested.
-            if m.alt < self.hill_alt(m.x, m.y) {
+            // Terrain contact: the flat world, the rolling hills and the mountains' sides,
+            // objects are not tested.
+            if m.alt < self.hill_alt(m.x, m.y) || self.terrain().struck_map(from, (m.x, m.y, m.alt))
+            {
                 self.ground_impact(s);
             }
             fused
@@ -728,8 +740,8 @@ impl Sim {
             m.pitch = s16(m.pitch - cdiv(0x800, fs)).max(s16(m.launcher));
         }
         let step = cdiv(self.trig.cos_mul(m.pitch, m.speed) * 4, fs);
-        m.x = (m.x + self.trig.sin_mul(m.heading, step)) & 0xFFFF;
-        m.y = (m.y - self.trig.cos_mul(m.heading, step)) & 0xFFFF;
+        m.x = m.x + self.trig.sin_mul(m.heading, step);
+        m.y = m.y - self.trig.cos_mul(m.heading, step);
         m.alt += self.trig.sin_mul(m.pitch, cdiv(m.speed << 7, fs));
         m.ttl -= 1;
         locked && (s16(alt0 - m.alt).abs() >> 5) + best < cdiv(m.speed << 3, fs)
@@ -754,10 +766,12 @@ impl Sim {
         ballistics::step(&mut p, &mut v, k, dt);
         // The CBU-105 opens at its burst altitude.
         let opens = sfw
-            && p[2] - self.hill_alt((p[0] / 32.0) as i32, (p[1] / 32.0) as i32) as f64
+            && p[2]
+                - self.hill_alt((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32) as f64
                 <= crate::sfw::burst_of(&m) as f64;
         // The ground (the rolling hills) where the bomb is now.
-        let ground = self.hill_alt((p[0] / 32.0) as i32, (p[1] / 32.0) as i32) as f64;
+        let ground =
+            self.hill_alt((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32) as f64;
         let landed = p[2] <= ground;
         if landed {
             // Where the step crossed the ground.
@@ -777,8 +791,8 @@ impl Sim {
         let bam = 65536.0 / std::f64::consts::TAU;
         let pm = &mut self.proj[s];
         pm.fall = Some(nf);
-        pm.x = (nf.x / (32 * ROUND_FINE)) & 0xFFFF;
-        pm.y = (nf.y / (32 * ROUND_FINE)) & 0xFFFF;
+        pm.x = nf.x.div_euclid(32 * ROUND_FINE);
+        pm.y = nf.y.div_euclid(32 * ROUND_FINE);
         pm.alt = if landed { -1 } else { view_z_f(p[2]) as i32 };
         pm.heading = s16((v[0].atan2(-v[1]) * bam) as i32);
         pm.pitch = s16((v[2].atan2(v[0].hypot(v[1])) * bam) as i32);
@@ -805,6 +819,9 @@ impl Sim {
     /// `dt` s toward the laser spot on the ground lock while the designator sees it: across
     /// its path, for where it would land, with its fins' limited pull.
     fn steer_lgb(&self, p: &[f64; 3], v: &mut [f64; 3], dt: f64) {
+        if !self.f117_laser_allows_guidance() {
+            return;
+        }
         let gl = self.pl.gnd_lock;
         if gl < 0 || gl as usize >= self.objects.len() {
             return;
@@ -839,7 +856,7 @@ impl Sim {
     pub(crate) fn steer_sfw(&self, m: &Projectile, p: &[f64; 3], v: &mut [f64; 3], dt: f64) {
         let Some((ax, ay)) = m.aim else { return };
         let (ax, ay) = (ax as f64, ay as f64);
-        let open = self.hill_alt((ax / 32.0) as i32, (ay / 32.0) as i32) as f64
+        let open = self.hill_alt((ax / 32.0).floor() as i32, (ay / 32.0).floor() as i32) as f64
             + crate::sfw::burst_of(m) as f64;
         let h = p[2] - open;
         if h <= 0.0 {
@@ -903,7 +920,7 @@ impl Sim {
                 self.msg(text!("sim-bad-drop"));
             }
         } else if matches!(m.spec, 28..=30 | CBU105_SPEC) {
-            self.sound(5, 2);
+            self.sound_at(5, 2, (ex << 5, ey << 5, ealt));
             let mut text = text!("sim-misses", weapon = long.to_string());
             let o = self.find_object_at(ex, ey);
             if o != -1 && self.obj(o).flags & oflags::DESTROYED == 0 {

@@ -254,7 +254,7 @@ fn ground_map(c: &mut Canvas, s: &Scene, range: f32, amti: bool) {
         };
         if let Some((az, r)) = p {
             let p = place(c, az, r);
-            seg(c, p - Vec2::X * 2.0, p + Vec2::X * 2.0, 2.4, ink(1.0));
+            seg(c, p - Vec2::X * 4.0, p + Vec2::X * 4.0, 4.5, ink(1.0));
         }
     }
     // The keyed coordinates: a diamond round the point.

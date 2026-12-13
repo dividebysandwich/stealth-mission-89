@@ -314,6 +314,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_aoa",
       "key": "Item(Dial(AoaTape))",
       "kind": null,
       "rect": [
@@ -326,6 +327,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_sweep",
       "key": "Item(Dial(Sweep))",
       "kind": null,
       "rect": [
@@ -410,6 +412,7 @@
     },
     {
       "control": null,
+      "instrument": "vvi",
       "key": "Item(Dial(Climb))",
       "kind": null,
       "rect": [
@@ -422,6 +425,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Mach))",
       "kind": null,
       "rect": [
@@ -434,6 +438,7 @@
     },
     {
       "control": null,
+      "instrument": "radalt_apn194",
       "key": "Item(Dial(RadarAlt))",
       "kind": null,
       "rect": [
@@ -446,6 +451,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
@@ -458,6 +464,7 @@
     },
     {
       "control": null,
+      "instrument": "g_meter",
       "key": "Item(Dial(GMeter))",
       "kind": null,
       "rect": [
@@ -650,6 +657,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_rpm",
       "key": "Item(Dial(TapeRpm))",
       "kind": null,
       "rect": [
@@ -662,6 +670,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_egt",
       "key": "Item(Dial(TapeEgt))",
       "kind": null,
       "rect": [
@@ -674,6 +683,7 @@
     },
     {
       "control": null,
+      "instrument": "tape_flow",
       "key": "Item(Dial(TapeFlow))",
       "kind": null,
       "rect": [
@@ -782,6 +792,7 @@
     },
     {
       "control": null,
+      "instrument": "fuel_panel",
       "key": "Item(Dial(FuelQuantity))",
       "kind": null,
       "rect": [
@@ -842,6 +853,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -1621,6 +1633,10 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi",
+    "hsi": "hsi"
+  },
   "screens": {
     "adi": [
       124.0,

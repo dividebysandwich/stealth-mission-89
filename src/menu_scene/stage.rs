@@ -18,6 +18,12 @@ pub const AIRCRAFT: &str = "aircraft";
 pub const DRONES: &str = "drones";
 pub const AAA: &str = "aaa";
 
+/// The files a stage's file stands for: `AIRCRAFT`, the aircraft family's (split by faction,
+/// `crate::model_files`), the others themselves.
+fn family(file: &str) -> Vec<&str> {
+    if file == AIRCRAFT { crate::model_files::AIRCRAFT_FILES.to_vec() } else { vec![file] }
+}
+
 /// A model's root: where it is (`WorldPos`) and how it is turned; the model is its child,
 /// lifted by `model_lift` and scaled to the world.
 #[derive(Component)]
@@ -53,7 +59,7 @@ impl Stage<'_, '_> {
     pub fn ready(&mut self, files: &[&str]) -> bool {
         self.theater.is_some()
             && (self.scenery.is_some() || self.director.t > scenery_wait())
-            && files.iter().all(|f| {
+            && files.iter().flat_map(|&f| family(f)).all(|f| {
                 let h = self.library.load(&self.server, f);
                 self.assets.gltfs.get(&h).is_some()
             })
@@ -80,6 +86,7 @@ impl Stage<'_, '_> {
         lift: f32,
         state: ModelState,
     ) -> Option<Entity> {
+        let file = if file == AIRCRAFT { crate::model_files::file_of_node(name) } else { file };
         let h = self.library.load(&self.server, file);
         let model = self.assets.spawn(&mut self.commands, &h, name, LEVEL_AIRCRAFT, true)?;
         let scale = crate::player::AIRCRAFT_MODEL_SCALE as f32;
@@ -165,6 +172,15 @@ impl Stage<'_, '_> {
         self.papi.as_ref().map_or(Vec::new(), |p| p.0.iter().map(|s| (s.aim, s.toward)).collect())
     }
 
+    /// The ground as a radar maps it (`ground_radar::Ground`): the hills and the scenery's
+    /// cover.
+    pub fn radar_ground(&self) -> RadarGround<'_> {
+        RadarGround {
+            hills: self.theater.as_deref().map(|t| &t.hills),
+            scenery: self.scenery.as_deref(),
+        }
+    }
+
     /// The look's theater's places.
     pub fn places(&self) -> Places {
         self.theater.as_deref().map(Places::of).unwrap_or_default()
@@ -174,44 +190,181 @@ impl Stage<'_, '_> {
     /// the hills may rise, away from water, airfields and towns) a few kilometres from one of
     /// the theater's airfields, the scene's own pick; else by the airfield.
     pub fn land(&self) -> DVec3 {
-        let places = self.places();
-        let n = places.airfields.len().max(1);
-        let mut h = self.director.roll as u64 | 1;
-        let mut next = || {
-            h = h.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            ((h >> 33) as f64) / (1u64 << 31) as f64
+        land_for(self.director.roll, self.theater.as_deref(), self.scenery.as_deref())
+    }
+}
+
+/// The scenes' ground for a radar's picture (`Stage::radar_ground`).
+pub struct RadarGround<'a> {
+    hills: Option<&'a stealth_sim::hills::Hills>,
+    scenery: Option<&'a crate::scenery::Scenery>,
+}
+
+impl crate::ground_radar::Ground for RadarGround<'_> {
+    fn height(&self, e: f64, n: f64) -> f32 {
+        self.hills.map_or(0.0, |h| h.ground_m(e, n))
+    }
+
+    fn cover(&self, e: f64, n: f64, r: f64) -> crate::scenery::Cover {
+        self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_cover(DVec2::new(e, n), r))
+    }
+
+    fn surface(&self, e: f64, n: f64) -> crate::scenery::Cover {
+        self.scenery.map_or(crate::scenery::Cover::Open, |s| s.radar_surface(DVec2::new(e, n)))
+    }
+}
+
+/// A scene's own random numbers, from its roll: the same scene again for the same roll.
+pub struct Rolls(u64);
+
+impl Rolls {
+    pub fn new(roll: u32, salt: u64) -> Self {
+        Rolls((roll as u64 | 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ salt)
+    }
+
+    /// The next number, 0 to 1.
+    pub fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as f32) / (1u64 << 31) as f32
+    }
+
+    /// The next number, `a` to `b`.
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// A crew member's head turning from one thing to the next: from each time on (s) it turns to
+/// a direction (yaw left, pitch up, rad, `cockpits::eye_camera`'s) and a field of view (rad)
+/// in `turn` seconds, eased in and out, its line dipping or rising `arc` rad on the way; a
+/// slow sway on top, never still.
+pub struct Head {
+    glances: Vec<Glance>,
+    sway: [f32; 4],
+}
+
+#[derive(Clone, Copy)]
+pub struct Glance {
+    pub at: f32,
+    pub aim: Vec2,
+    pub fov: f32,
+    pub turn: f32,
+    pub arc: f32,
+}
+
+impl Head {
+    /// Looking at `aim` from the start; `rolls` gives the sway its own rhythm.
+    pub fn new(aim: Vec2, fov: f32, rolls: &mut Rolls) -> Self {
+        let sway = std::array::from_fn(|_| rolls.range(0.0, std::f32::consts::TAU));
+        Head { glances: vec![Glance { at: 0.0, aim, fov, turn: 1.0, arc: 0.0 }], sway }
+    }
+
+    /// From `at` on to `aim`, in `turn` seconds.
+    pub fn then(&mut self, at: f32, aim: Vec2, fov: f32, turn: f32, arc: f32) {
+        self.glances.push(Glance { at, aim, fov, turn, arc });
+    }
+
+    /// When the last turn starts.
+    pub fn last(&self) -> f32 {
+        self.glances.last().map_or(0.0, |g| g.at)
+    }
+
+    /// Where it looks `t` seconds in, and the field of view.
+    pub fn at(&self, t: f32) -> (Vec2, f32) {
+        let (mut aim, mut fov) = (self.glances[0].aim, self.glances[0].fov);
+        for g in &self.glances[1..] {
+            if t < g.at {
+                break;
+            }
+            let u = ((t - g.at) / g.turn.max(0.05)).clamp(0.0, 1.0);
+            let e = u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
+            let rise = Vec2::Y * g.arc * (u * std::f32::consts::PI).sin();
+            (aim, fov) = (aim.lerp(g.aim, e) + rise, fov + (g.fov - fov) * e);
+        }
+        let [a, b, c, d] = self.sway;
+        let sway = Vec2::new(
+            (t * 0.9 + a).sin() * 0.006 + (t * 2.3 + b).sin() * 0.002,
+            (t * 0.7 + c).sin() * 0.004 + (t * 1.9 + d).sin() * 0.002,
+        );
+        (aim + sway, fov)
+    }
+}
+
+/// `Stage::land` for a scene whose random number is `roll`.
+fn land_for(
+    roll: u32,
+    theater: Option<&Theater>,
+    scenery: Option<&crate::scenery::Scenery>,
+) -> DVec3 {
+    let places = theater.map(Places::of).unwrap_or_default();
+    let n = places.airfields.len().max(1);
+    let mut h = roll as u64 | 1;
+    let mut next = || {
+        h = h.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((h >> 33) as f64) / (1u64 << 31) as f64
+    };
+    let base = |i: usize| places.airfields.get(i % n).copied().unwrap_or(DVec2::splat(256_000.0));
+    let first = base(roll as usize % n);
+    // Open ground near the airfield, if nothing better.
+    let a = next() * std::f64::consts::TAU;
+    let mut found = first + DVec2::new(a.sin(), a.cos()) * 4000.0;
+    if let Some(t) = theater {
+        // With the scenery there: a clearing (no water, buildings or trees round it).
+        let flat = t.hills.is_flat();
+        let good = |p: DVec2, hills: bool, r: f64| {
+            let open = !hills || flat || t.hills.mask(p.x, p.y) > 0.3;
+            open && scenery.is_none_or(|s| s.unit_clear(p, r))
         };
-        let base =
-            |i: usize| places.airfields.get(i % n).copied().unwrap_or(DVec2::splat(256_000.0));
-        let first = base(self.director.pick(n));
-        // Open ground near the airfield, if nothing better.
-        let a = next() * std::f64::consts::TAU;
-        let mut found = first + DVec2::new(a.sin(), a.cos()) * 4000.0;
-        if let Some(t) = &self.theater {
-            // With the scenery there: a clearing (no water, buildings or trees round it).
-            let flat = t.hills.is_flat();
-            let good = |p: DVec2, hills: bool, r: f64| {
-                let open = !hills || flat || t.hills.mask(p.x, p.y) > 0.3;
-                open && self.scenery.as_ref().is_none_or(|s| s.unit_clear(p, r))
-            };
-            // Rolling country first; failing that any clearing, then a smaller one (a theater
-            // of islands and towns may have few). Never the open fallback: it may be the sea.
-            'search: for (hills, r) in
-                [(true, CLEARING), (false, CLEARING), (false, CLEARING * 0.4)]
-            {
-                for i in 0..160 {
-                    let b = if i < 80 { first } else { base((next() * n as f64) as usize) };
-                    let (a, d) = (next() * std::f64::consts::TAU, 3000.0 + next() * 9000.0);
-                    let p = b + DVec2::new(a.sin(), a.cos()) * d;
-                    if good(p, hills, r) {
-                        found = p;
-                        break 'search;
-                    }
+        // Rolling country first; failing that any clearing, then a smaller one (a theater
+        // of islands and towns may have few). Never the open fallback: it may be the sea.
+        'search: for (hills, r) in [(true, CLEARING), (false, CLEARING), (false, CLEARING * 0.4)] {
+            for i in 0..160 {
+                let b = if i < 80 { first } else { base((next() * n as f64) as usize) };
+                let (a, d) = (next() * std::f64::consts::TAU, 3000.0 + next() * 9000.0);
+                let p = b + DVec2::new(a.sin(), a.cos()) * d;
+                if good(p, hills, r) {
+                    found = p;
+                    break 'search;
                 }
             }
         }
-        let at = DVec3::new(found.x, 0.0, -found.y);
-        DVec3::new(at.x, self.ground(at), at.z)
+    }
+    let at = DVec3::new(found.x, 0.0, -found.y);
+    DVec3::new(at.x, ground_at(theater, at), at.z)
+}
+
+/// Where the scene `shot` with the random number `roll` will be (Bevy metres), near enough:
+/// the place its things are spawned round, as the scenes pick theirs. The world there is
+/// streamed a scene ahead (`director::prefetch_site`), so the cut to it finds its ground,
+/// buildings and trees made.
+pub fn site(
+    shot: super::director::Shot,
+    roll: u32,
+    theater: Option<&Theater>,
+    scenery: Option<&crate::scenery::Scenery>,
+    papi: Option<&crate::scenery::PapiSites>,
+) -> DVec3 {
+    use super::director::Shot;
+    let places = theater.map(Places::of).unwrap_or_default();
+    let pick = |n: usize| roll as usize % n.max(1);
+    let flat = |p: DVec2| enu(p.x, 0.0, p.y);
+    let land = || land_for(roll, theater, scenery);
+    let deck = places.decks.get(pick(places.decks.len())).copied();
+    match shot {
+        Shot::Carrier | Shot::CarrierApproach | Shot::Launch => deck.map_or_else(land, flat),
+        Shot::Dip => {
+            let a = (roll % 628) as f64 * 0.01;
+            deck.map_or_else(land, flat) + enu(a.cos() * 3000.0, 0.0, a.sin() * 3000.0)
+        }
+        Shot::Sonar => places.decks.first().map_or_else(land, |d| enu(d.x + 3000.0, 0.0, d.y)),
+        Shot::SamSite | Shot::Slam | Shot::Rcs => {
+            places.sams.get(pick(places.sams.len())).map_or_else(land, |&(p, _)| flat(p))
+        }
+        Shot::Jp233 | Shot::Approach => {
+            let ends = papi.map_or(&[][..], |p| &p.0[..]);
+            ends.get(pick(ends.len())).map_or_else(land, |e| flat(e.aim))
+        }
+        _ => land(),
     }
 }
 
@@ -268,6 +421,11 @@ pub fn enu(e: f64, u: f64, n: f64) -> DVec3 {
 /// banked `bank` (left wing down positive, as `Transform`'s z).
 pub fn attitude(heading: f32, pitch: f32, bank: f32) -> Quat {
     Quat::from_rotation_y(-heading) * Quat::from_rotation_x(pitch) * Quat::from_rotation_z(bank)
+}
+
+/// The angle from `b` to `a` (radians, -pi to pi).
+pub fn angle_diff(a: f32, b: f32) -> f32 {
+    (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 /// The flat forward (east, north) of a heading, and its right.

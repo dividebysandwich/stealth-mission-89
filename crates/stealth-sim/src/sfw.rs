@@ -262,7 +262,7 @@ impl Sim {
 
     /// The ground under a point (world units, ft).
     fn sfw_ground(&self, x: f64, y: f64) -> f64 {
-        self.hill_alt((x / 32.0) as i32, (y / 32.0) as i32) as f64
+        self.hill_alt((x / 32.0).floor() as i32, (y / 32.0).floor() as i32) as f64
     }
 
     /// The active pilot's CBU-105 in slot `s` opens at `p` flying at `v` (ft, ft/s): its ten

@@ -5,11 +5,20 @@
 //! (`hills::highland`) rise higher and steeper, well away from the cities and airfields.
 
 use bevy::math::DVec2;
-use stealth_sim::hills::{self, CELL_M, DIM, THEATER_M};
+use stealth_sim::hills::{self, CELL_M};
 
 use super::airfield::Airfield;
 use super::ground::Ground;
 use super::network::{Network, TownKind};
+
+/// Mask cells per side of the theater being built, and its side in metres.
+fn dim() -> usize {
+    crate::world::span().cells(hills::DIM)
+}
+
+fn side() -> f64 {
+    crate::world::theater_m()
+}
 
 /// Cells from flat ground to the full height.
 const RAMP: f32 = 4.0;
@@ -54,26 +63,30 @@ pub fn amount(theater: &str) -> f32 {
 
 /// The centre of a mask cell (metres east, north).
 fn centre(col: usize, row: usize) -> DVec2 {
-    DVec2::new((col as f64 + 0.5) * CELL_M, THEATER_M - (row as f64 + 0.5) * CELL_M)
+    DVec2::new((col as f64 + 0.5) * CELL_M, side() - (row as f64 + 0.5) * CELL_M)
 }
 
 /// The cell of a point, if inside the theater.
 fn cell(p: DVec2) -> Option<usize> {
-    let (c, r) = ((p.x / CELL_M).floor(), ((THEATER_M - p.y) / CELL_M).floor());
-    let n = DIM as f64;
-    ((0.0..n).contains(&c) && (0.0..n).contains(&r)).then(|| r as usize * DIM + c as usize)
+    let (c, r) = ((p.x / CELL_M).floor(), ((side() - p.y) / CELL_M).floor());
+    let n = dim() as f64;
+    ((0.0..n).contains(&c) && (0.0..n).contains(&r)).then(|| r as usize * dim() + c as usize)
 }
 
 pub fn build(ground: &Ground, net: &Network, fields: &[Airfield], amount: f32) -> Vec<u8> {
-    let mut flat = vec![false; DIM * DIM];
+    let dim = dim();
+    let mut flat = vec![false; dim * dim];
     // Water and concrete under the cell, and the raised objects' clearances.
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let rows = DIM.div_ceil(threads);
+    let rows = dim.div_ceil(threads);
+    let span = crate::world::span();
     std::thread::scope(|s| {
-        for (k, chunk) in flat.chunks_mut(rows * DIM).enumerate() {
+        for (k, chunk) in flat.chunks_mut(rows * dim).enumerate() {
             s.spawn(move || {
                 for (i, f) in chunk.iter_mut().enumerate() {
-                    let (col, row) = (i % DIM, k * rows + i / DIM);
+                    let (col, row) = (i % dim, k * rows + i / dim);
+                    let centre =
+                        |col: usize, row: usize| crate::world::with_span(span, || centre(col, row));
                     let base = centre(col, row) - DVec2::splat(CELL_M * 0.5);
                     let step = CELL_M / SAMPLES as f64;
                     *f = (0..=SAMPLES).any(|a| {
@@ -85,9 +98,9 @@ pub fn build(ground: &Ground, net: &Network, fields: &[Airfield], amount: f32) -
             });
         }
     });
-    let (mut town, mut village) = (vec![false; DIM * DIM], vec![false; DIM * DIM]);
+    let (mut town, mut village) = (vec![false; dim * dim], vec![false; dim * dim]);
     // The cities and airfields, which the highlands keep well away from.
-    let mut major = vec![false; DIM * DIM];
+    let mut major = vec![false; dim * dim];
     let mut mark = |p: DVec2| {
         if let Some(i) = cell(p) {
             flat[i] = true;
@@ -105,15 +118,15 @@ pub fn build(ground: &Ground, net: &Network, fields: &[Airfield], amount: f32) -
         else {
             return;
         };
-        for row in a / DIM..=b / DIM {
-            for col in a % DIM..=b % DIM {
+        for row in a / dim..=b / dim {
+            for col in a % dim..=b % dim {
                 if inside(centre(col, row)) {
-                    flat[row * DIM + col] = true;
+                    flat[row * dim + col] = true;
                 }
             }
         }
     };
-    let clamp = |p: DVec2| p.clamp(DVec2::ZERO, DVec2::splat(THEATER_M - 1.0));
+    let clamp = |p: DVec2| p.clamp(DVec2::ZERO, DVec2::splat(side() - 1.0));
     for t in &net.towns {
         let r = DVec2::splat(t.r * 2.0 + TOWN_MARGIN + CELL_M);
         let (lo, hi) = (clamp(t.c - r), clamp(t.c + r));
@@ -159,13 +172,13 @@ pub fn build(ground: &Ground, net: &Network, fields: &[Airfield], amount: f32) -
         let t = t.clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    (0..DIM * DIM)
+    (0..dim * dim)
         .map(|i| {
             // The towns' and villages' gentle slopes, whatever the hills round them (rising on
             // from there at the same pace into the highlands).
             let homes = (TOWN_HILLS + (1.0 - TOWN_HILLS) * town[i] / TOWN_RAMP)
                 .min(VILLAGE_HILLS + (1.0 - VILLAGE_HILLS) * village[i] / TOWN_RAMP);
-            let c = centre(i % DIM, i / DIM);
+            let c = centre(i % dim, i / dim);
             let ramp = ((dist[i] - 1.0) / RAMP).clamp(0.0, 1.0);
             let rolling = ramp * hills::region(c.x, c.y) * hills::ROLLING;
             let away = smooth((major[i] - HIGHLAND_FROM) / (HIGHLAND_FULL - HIGHLAND_FROM));
@@ -182,7 +195,7 @@ pub fn build(ground: &Ground, net: &Network, fields: &[Airfield], amount: f32) -
 /// Cells to the nearest flat cell (chamfer distance; 0 on them).
 fn distance(flat: &[bool]) -> Vec<f32> {
     let mut d: Vec<f32> = flat.iter().map(|&f| if f { 0.0 } else { 1e6 }).collect();
-    let n = DIM as isize;
+    let n = dim() as isize;
     let diag = std::f32::consts::SQRT_2;
     let at = |c: isize, r: isize| (0..n).contains(&c) && (0..n).contains(&r);
     for pass in 0..2 {
@@ -215,12 +228,12 @@ mod tests {
 
     #[test]
     fn distances_from_flat() {
-        let mut flat = vec![false; DIM * DIM];
-        flat[500 * DIM + 500] = true;
+        let mut flat = vec![false; dim() * dim()];
+        flat[500 * dim() + 500] = true;
         let d = distance(&flat);
-        assert_eq!(d[500 * DIM + 500], 0.0);
-        assert_eq!(d[500 * DIM + 503], 3.0);
-        assert_eq!(d[497 * DIM + 500], 3.0);
-        assert!((d[502 * DIM + 502] - 2.0 * std::f32::consts::SQRT_2).abs() < 1e-4);
+        assert_eq!(d[500 * dim() + 500], 0.0);
+        assert_eq!(d[500 * dim() + 503], 3.0);
+        assert_eq!(d[497 * dim() + 500], 3.0);
+        assert!((d[502 * dim() + 502] - 2.0 * std::f32::consts::SQRT_2).abs() < 1e-4);
     }
 }

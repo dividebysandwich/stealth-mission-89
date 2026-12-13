@@ -167,7 +167,7 @@ impl RadioMix {
             open = true;
             match t.samples.pop_front() {
                 Some(s) => {
-                    v += if k >= crate::tts::PILOT_TALKER { s * spoken } else { s * PLAYER_GAIN };
+                    v += if k >= crate::tts::FIRST_SPOKEN { s * spoken } else { s * PLAYER_GAIN };
                     t.starved = 0;
                 }
                 None => t.starved += 1,

@@ -2693,10 +2693,14 @@ mod tests {
         assert_eq!(page(&mfd, Page::Map), Some(MfdSide::Left));
         assert_eq!(page(&mfd, Page::Tactical), None);
         assert_eq!(page(&mfd, Page::Orders), Some(MfdSide::Right));
-        // Modern: the HSD on the left, the SMS's orders on the right.
+        // Modern: the HSD on the left, the SMS on the right (on its weapons list, ORD for the
+        // orders).
         mfd.modern = true;
         assert_eq!(page(&mfd, Page::Tactical), Some(MfdSide::Left));
         assert_eq!(page(&mfd, Page::Map), None);
+        assert_eq!(page(&mfd, Page::Weapons), Some(MfdSide::Right));
+        assert_eq!(page(&mfd, Page::Orders), None);
+        mfd.av.sms_ord = true;
         assert_eq!(page(&mfd, Page::Orders), Some(MfdSide::Right));
         assert_eq!(page(&mfd, Page::Weapons), None);
         let button = |mfd: &MfdState, p| ctx(&a, &hud, mfd).page_button(p);
@@ -2722,7 +2726,7 @@ mod tests {
     /// The controls the steps and the threats point at are in every cockpit model, whatever
     /// the avionics (else only the box shows): the F-16's NAV is its A-A cap, the classic
     /// panel's display caps stand for the bezel buttons, WP+ and WP- are on an MFD page in most
-    /// cockpits. The autopilot flies the helicopters too. The RAH-66 opens its bay with the key
+    /// cockpits (not the Tornado's, with one MFD). The autopilot flies the helicopters too. The RAH-66 opens its bay with the key
     /// only (the bay steps show their box alone).
     #[test]
     fn step_buttons_are_in_the_cockpits() {
@@ -2743,7 +2747,7 @@ mod tests {
             ("ah1z", &heli, &armed),
             ("rah66", &heli, &armed),
             ("oh58", &heli, &armed),
-            ("uh60", &heli, &armed[..3]),
+            ("mh60r", &heli, &armed[..3]),
             ("ch47", &heli, &armed[..3]),
         ];
         for (model, flight, weapons) in cockpits {
@@ -2768,7 +2772,8 @@ mod tests {
                 paged.av.formats[1] = Format::Hsi;
                 for a in [NextWaypoint, LastWaypoint] {
                     let on_page = effects.iter().any(|e| e.action(&paged) == Some(a));
-                    assert!(has(a) || on_page, "{model}: {a:?}");
+                    // The Tornado's one MFD (the left) shows neither page: the step's box alone.
+                    assert!(has(a) || on_page || model == "tornado", "{model}: {a:?}");
                 }
                 // The camera's zoom: its page's button (the classic camera page, the TGP), else
                 // the panel's key cap.
@@ -2780,9 +2785,9 @@ mod tests {
                         if osb(side, slot, &cam).is_some_and(|o| o.1 == cycle))
                 });
                 // The classic panel has none: the arrow points at the camera's display, its keys
-                // zoom.
+                // zoom. The Tornado's one MFD (the left) shows no camera page.
                 assert!(
-                    zoom_button || has(CameraZoomIn) || model == "classic",
+                    zoom_button || has(CameraZoomIn) || model == "classic" || model == "tornado",
                     "{model}: camera zoom"
                 );
                 for mode in [0, 1, 2] {

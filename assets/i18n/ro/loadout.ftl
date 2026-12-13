@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Armamentul tău: revine la următoarele misiuni de acest fel cu acest avion. { loadout-briefed } readuce armamentul misiunii.
 loadout-clear = GOLEȘTE
     .facts = Toate punctele de armare goale
+loadout-sync = SINCRONIZEAZĂ ZBORUL
+    .facts = Ceilalți din această misiune aflați încă la briefing primesc această aeronavă și acest armament
+loadout-synced = Aeronavă și armament de la { $name }, planificatorul misiunii
 loadout-done = GATA
 loadout-no-hardpoints = Niciun punct de armare
 loadout-no-stores = Această aeronavă nu poartă încărcături
@@ -15,7 +18,6 @@ loadout-out-of-stock = Niciuna în stoc pentru această misiune
 loadout-mirror = La fel pe ambele părți
     .facts = Încarcă și { $station }
 loadout-stores = Încărcături
-loadout-realistic-f117 = Armament realist F-117A
 loadout-stations = Puncte de acroșare
 loadout-click-drawing = Sau faceți clic pe un punct pe desen
 loadout-needs-equipment = Misiunea are nevoie de camera sau de echipamentul ei special
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Compartiment lateral stânga (Sidewinder)
 hardpoint-f22-left-main-bay = Compartiment principal, jumătatea stângă
 hardpoint-f22-right-main-bay = Compartiment principal, jumătatea dreaptă
 hardpoint-f22-right-side-bay = Compartiment lateral dreapta (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stația 4, compartiment stânga, exterioară
+hardpoint-f35c-5-left-inner-bay = Stația 5, compartiment stânga, interioară (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stația 7, compartiment dreapta, interioară (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stația 8, compartiment dreapta, exterioară
 hardpoint-fa18e-8-right-inner-wing = Stația 8, aripa dreaptă interioară
 hardpoint-fa18e-10-right-outer-wing = Stația 10, aripa dreaptă exterioară
 hardpoint-fa18e-11-right-wingtip = Stația 11, vârf de aripă dreapta
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stația 6, tunelul din față, dreapta
 hardpoint-f14-7-right-nacelle = Stația 7, nacela dreaptă
 hardpoint-f14-8b-right-glove = Stația 8B, pilonul drept al rădăcinii aripii
 hardpoint-f14-8a-right-shoulder = Stația 8A, șina de umăr dreaptă
+hardpoint-f111-3a-left-rail = Stația 3A, șină Sidewinder stânga
+hardpoint-f111-3-left-outer-wing = Stația 3, aripa stângă exterioară
+hardpoint-f111-4-left-inner-wing = Stația 4, aripa stângă interioară
+hardpoint-f111-5-right-inner-wing = Stația 5, aripa dreaptă interioară
+hardpoint-f111-6-right-outer-wing = Stația 6, aripa dreaptă exterioară
+hardpoint-f111-6a-right-rail = Stația 6A, șină Sidewinder dreapta
+hardpoint-f4-1-left-outboard = Stația 1, pilonul exterior stâng
+hardpoint-f4-2a-left-outer-rail = Stația 2A, șina Sidewinder exterioară stângă
+hardpoint-f4-2-left-inboard = Stația 2, pilonul interior stâng
+hardpoint-f4-2b-left-inner-rail = Stația 2B, șina Sidewinder interioară stângă
+hardpoint-f4-3-left-forward-well = Stația 3, locașul Sparrow anterior stâng
+hardpoint-f4-4-left-aft-well = Stația 4, locașul Sparrow posterior stâng
+hardpoint-f4-5-centreline = Stația 5, axul median
+hardpoint-f4-6-right-aft-well = Stația 6, locașul Sparrow posterior drept
+hardpoint-f4-7-right-forward-well = Stația 7, locașul Sparrow anterior drept
+hardpoint-f4-8b-right-inner-rail = Stația 8B, șina Sidewinder interioară dreaptă
+hardpoint-f4-8-right-inboard = Stația 8, pilonul interior drept
+hardpoint-f4-8a-right-outer-rail = Stația 8A, șina Sidewinder exterioară dreaptă
+hardpoint-f4-9-right-outboard = Stația 9, pilonul exterior drept
+hardpoint-f15e-2a-left-outer-rail = Stația 2A, șina de rachetă exterioară stângă
+hardpoint-f15e-2-left-wing = Stația 2, pilonul aripii stângi
+hardpoint-f15e-2b-left-inner-rail = Stația 2B, șina de rachetă interioară stângă
+hardpoint-f15e-lcft-outer = Rezervorul conformal stâng, rândul exterior
+hardpoint-f15e-lcft-inner = Rezervorul conformal stâng, rândul interior
+hardpoint-f15e-3c-left-forward-cft = Stația 3C, rezervorul conformal stâng, racheta anterioară
+hardpoint-f15e-4c-left-aft-cft = Stația 4C, rezervorul conformal stâng, racheta posterioară
+hardpoint-f15e-7c-right-aft-cft = Stația 7C, rezervorul conformal drept, racheta posterioară
+hardpoint-f15e-6c-right-forward-cft = Stația 6C, rezervorul conformal drept, racheta anterioară
+hardpoint-f15e-rcft-inner = Rezervorul conformal drept, rândul interior
+hardpoint-f15e-rcft-outer = Rezervorul conformal drept, rândul exterior
+hardpoint-f15e-8b-right-inner-rail = Stația 8B, șina de rachetă interioară dreaptă
+hardpoint-f15e-8-right-wing = Stația 8, pilonul aripii drepte
+hardpoint-f15e-8a-right-outer-rail = Stația 8A, șina de rachetă exterioară dreaptă
 hardpoint-c5-hold = Cală de marfă (paleți pentru parașutare)
 hardpoint-ch47-cabin = Cabină (parașutiști)
 weapon-role-21 = Aer-aer, ghidare în infraroșu, rază foarte scurtă
@@ -253,5 +292,32 @@ weapon-role-39 = Aer-aer, ghidare radar semiactivă, rază medie
 employment-39 =
     Distanță: 1-31 km, mai mare din față
     Păstrați urmărirea radar a unei singure ținte până la impact
-loadout-wingman = COECHIPIER
-    .facts = Un coechipier IA în același avion și cu același armament ți se alătură în aer; meniul radio (\) îi dă ordine
+# AIM-174B
+weapon-role-40 = Aer-aer, ghidat radar, rază lungă
+employment-40 = Distanță: 3-112 km, mai mare din față
+# ALARM
+weapon-role-41 = Rachetă antiradiație cu mod de așteptare: radare și situri SAM
+employment-41 =
+    Bătaie: 9-32 km spre un radar înțintit
+    Altfel urcă deasupra punctului, atârnă 30 s la parașută și plonjează asupra unui radar care pornește dedesubt
+# MICA IR
+weapon-role-42 = Aer-aer, ghidare în infraroșu, rază medie
+employment-42 = Distanță: 1-22 km, mai mare din față
+# MICA EM
+weapon-role-43 = Aer-aer, ghidare radar, rază medie
+employment-43 = Distanță: 1-36 km, mai mare din față
+# AASM Hammer
+weapon-role-44 = Bombă planantă: planează până la punctul desemnat; raza crește cu înălțimea și viteza de lansare
+employment-44 =
+    Țintește punctul containerului sau fixarea la sol, altfel ținta principală
+    Rază: circa 14 km la joasă înălțime, până la 55 km de sus; apărarea antiaeriană o poate doborî
+loadout-wingmen = COECHIPIERI
+    .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Colectează informații despre o țintă urmărită în DLIR
+employment-sigint =
+    Selectați SIGINT POD; Enter pornește și oprește colectarea.
+    Deschideți compartimentul și țineți ținta de recunoaștere blocată în DLIR, în raza de colectare.
+    Mascarea, memoria, urmărirea pierdută, vremea și ușile închise opresc colectarea; progresul se păstrează pentru fiecare țintă.
+    Raza și timpul necesare depind de dificultate; progresul apare pe MFD-ul din mijloc.

@@ -54,7 +54,7 @@ impl Plugin for WaterSsrPlugin {
             ExtractResourcePlugin::<MirrorFrame>::default(),
         ))
         .init_resource::<MirrorFrame>()
-        .add_systems(PostUpdate, frame);
+        .add_systems(PostUpdate, frame.after(crate::world::apply_world_positions));
         // WebGL2 has no pass (its GLSL can't load from a depth texture: building the pipeline
         // there stops the game).
         if crate::WEBGL2 {
@@ -71,11 +71,16 @@ impl Plugin for WaterSsrPlugin {
             .add_systems(
                 Core3d,
                 mirror
+                    .in_set(MirrorPass)
                     .before(bevy::core_pipeline::tonemapping::tonemapping)
                     .in_set(Core3dSystems::PostProcess),
             );
     }
 }
+
+/// The water's pass (the goggles' optics come after it, nvg_optics.rs).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MirrorPass;
 
 /// The pass reads the view's depth.
 fn depth_readable(mut cams: Query<&mut Camera3d, Added<WaterMirror>>) {

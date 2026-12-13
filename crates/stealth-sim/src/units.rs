@@ -339,21 +339,81 @@ mod tests {
     #[test]
     fn units_build_the_tables() {
         let t = shipped();
-        assert_eq!(t.threats.len(), 27);
-        assert_eq!(t.aircraft.len(), 53);
+        assert_eq!(t.threats.len(), 29);
+        assert_eq!(t.aircraft.len(), 65);
+        // The Su-27 family's Su-33 and Su-30SM, appended, and the Su-35 on its own model.
+        assert_eq!(t.aircraft[crate::ai_missions::SU33 as usize].name, "Su-33");
+        assert_eq!(t.aircraft[crate::ai_missions::SU30 as usize].name, "Su-30SM");
+        assert_eq!(t.aircraft[crate::ai_missions::SU35 as usize].model, 38);
+        // The eras' enemy aircraft, appended: the Mi-8 last of them, in the remake's drones.glb.
+        assert_eq!((t.aircraft[58].name.as_str(), t.aircraft[58].model), ("Mi-8", 107));
+        // The F-15E after them.
+        assert_eq!(t.aircraft[59].name, "F-15E");
+        // The F-35C after it.
+        assert_eq!(t.aircraft[crate::ai_missions::F35C as usize].name, "F-35C");
+        assert_eq!(t.aircraft[crate::ai_missions::SU24 as usize].name, "Su-24");
         assert_eq!(t.aircraft[crate::strike_missiles::ISKANDER as usize].name, "Iskander");
         assert_eq!(t.aircraft[crate::strike_missiles::FLAMINGO as usize].name, "Flamingo");
+        assert_eq!(t.aircraft[crate::strike_missiles::TOMAHAWK as usize].name, "Tomahawk");
         assert_eq!(t.aircraft[crate::strike_missiles::TU95 as usize].name, "Tu-95");
         assert_eq!(t.aircraft[crate::ai_missions::FA18E as usize].model, 79);
         assert_eq!(t.aircraft[crate::ai_missions::EA18G as usize].model, 81);
         assert_eq!(t.aircraft[crate::ai_missions::MH60R as usize].model, 78);
         assert_eq!(t.aircraft[crate::ai_missions::A6 as usize].model, 27);
+        assert_eq!(t.aircraft[crate::ai_missions::F111 as usize].model, 29);
+        assert_eq!(t.aircraft[crate::ai_missions::F4E as usize].model, 8);
+        assert_eq!(t.aircraft[crate::ai_missions::F15E as usize].model, 34);
+        assert_eq!(t.aircraft[crate::ai_missions::F35C as usize].model, 37);
+        // The Rafale, appended: the first model numbered after the hundred.
+        let rafale = &t.aircraft[crate::ai_missions::RAFALE as usize];
+        assert_eq!((rafale.name.as_str(), rafale.model), ("Rafale", 200));
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 63);
+        assert_eq!(t.missiles.len(), 78);
+        // The Rafale's MICA IR and MICA EM, and its Hammer, appended: their weapons fire them;
+        // the MICAs the player's air-to-air seeker, the IR one a heat seeker; the EM one
+        // reaching about as far as the AMRAAM, both turning as hard (harder in the realistic
+        // flight, `crate::guidance`).
+        use crate::types::{HAMMER_SPEC, HAMMER_WEAPON, MICA_EM_SPEC, MICA_EM_WEAPON};
+        use crate::types::{MICA_IR_SPEC, MICA_IR_WEAPON};
+        for (w, spec) in [
+            (MICA_IR_WEAPON, MICA_IR_SPEC),
+            (MICA_EM_WEAPON, MICA_EM_SPEC),
+            (HAMMER_WEAPON, HAMMER_SPEC),
+        ] {
+            assert_eq!(t.weapons[w as usize].spec as i32, spec);
+        }
+        let (mica_ir, mica_em) =
+            (&t.missiles[MICA_IR_SPEC as usize], &t.missiles[MICA_EM_SPEC as usize]);
+        assert_eq!((mica_ir.class, mica_em.class), (7, 7));
+        assert!(crate::types::ir_aam(MICA_IR_SPEC) && !crate::types::ir_aam(MICA_EM_SPEC));
+        assert!(mica_em.lock_range > mica_ir.lock_range && mica_ir.turn >= t.missiles[22].turn);
+        // The ALARM, appended: its weapon fires it, an anti-radiation missile as the HARM is.
+        let alarm = &t.missiles[crate::types::ALARM_SPEC as usize];
+        assert_eq!(
+            t.weapons[crate::types::ALARM_WEAPON as usize].spec as i32,
+            crate::types::ALARM_SPEC
+        );
+        assert_eq!(alarm.class, t.missiles[24].class, "anti-radiation");
+        // The R-77, appended: farther and harder turning than the AA-10, its own model.
+        let (aa10, aa12) = (&t.missiles[21], &t.missiles[crate::ai_loadout::AA12 as usize]);
+        assert_eq!((aa12.name.as_str(), aa12.model), ("AA-12", 41));
+        assert!(aa12.lock_range > aa10.lock_range && aa12.turn > aa10.turn);
+        // The Chaparral's and the Burkes' missiles, appended.
+        assert_eq!(t.missiles[crate::aaa::MIM72 as usize].name, "MIM-72 Chaparral");
+        assert_eq!(t.missiles[crate::naval::SM2 as usize].name, "RIM-66 SM-2MR");
+        assert_eq!(t.missiles[crate::naval::SM6 as usize].name, "RIM-174 SM-6");
+        // The friendly I-Hawk batteries' missile, appended.
+        assert_eq!(t.missiles[crate::aaa::HAWK as usize].name, "MIM-23 Hawk");
         assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
-        assert_eq!((t.weapons.len(), t.compat.len()), (40, 40));
+        assert_eq!((t.weapons.len(), t.compat.len()), (45, 45));
+        // The F/A-18E's AIM-174B: the player's air-to-air seeker, reaching beyond the Phoenix.
+        use crate::types::{AIM174_SPEC, AIM174_WEAPON};
+        assert_eq!(t.weapons[AIM174_WEAPON as usize].spec as i32, AIM174_SPEC);
+        let aim174 = &t.missiles[AIM174_SPEC as usize];
+        assert_eq!((aim174.name.as_str(), aim174.class), ("AIM-174B", 7));
+        assert!(aim174.lock_range > t.missiles[crate::types::PHOENIX_SPEC as usize].lock_range);
         // The F-14's Phoenix and Sparrow: the player's air-to-air seeker, the Phoenix reaching
         // twice as far as the AMRAAM at least.
         use crate::types::{PHOENIX_SPEC, PHOENIX_WEAPON, SPARROW_SPEC, SPARROW_WEAPON};

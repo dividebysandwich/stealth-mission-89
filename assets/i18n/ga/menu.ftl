@@ -105,6 +105,18 @@ kind-drone-defense = Cosaint in aghaidh drón
         An Úcráin, Murascaill na Fionlainne agus Bearna Suwałki amháin
         Stop tonn de drón ionsaithe Geran sula mbuaileann sé cathair nó stáisiún núicléach
         Ansin buamáil a láithreán lainseála
+quick-patriot = Bataire Patriot
+    .facts =
+        Tóg consól bataire Patriot
+        Tagann aerárthaí ionsaithe an namhad ar an aerpháirc a chosnaíonn sé
+quick-gepard = Gepard
+    .facts =
+        Tóg gunna frith-aerárthaí Gepard
+        Tagann héileacaptair, aerárthaí agus dróin ionsaithe ar an aerpháirc a chosnaíonn sé
+quick-drones = Lárionad ceannais dróin
+    .facts =
+        Stiúir dróin taiscéalaíochta, ionsaithe agus idircheaptha ón líne tosaigh
+        Aimsigh agus scrios gunnaí agus diúracáin an namhad in aice láimhe
 
 ## Naimhde
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Go leor
     .facts =
         Dara patról in aice le gach ceann
         Éirí aláraim dhá uair chomh minic
+section-length = Fad an mhisin
+length-short = Gearr
+    .facts =
+        Spriocanna gar do na bunáiteanna
+        Céimeanna gearra, thart ar leath an ghnáthbhealaigh
+length-medium = Meánach
+    .facts =
+        Na gnáthfhaid
+        Gnáthshocrú
+length-long = Fada
+    .facts =
+        Bunáiteanna agus spriocanna i bhfad uait
+        Céimeanna fada, thart ar uair go leith an ghnáthbhealaigh
 section-support = Tacaíocht
 support-none = Dada
     .facts =
         Eitlíonn tú i d'aonar
-support-wingman = Sciathánaí
+support-wingman = Sciathánaithe
     .facts =
-        Sciathánaí IS i do chineál aerárthaigh
-        Glacann sé le d'orduithe raidió
+        1 go 3 sciathánaithe IS i do chineál aerárthaigh
+        Glacann siad le d'orduithe raidió
 support-sead = Pacáiste SEAD
     .facts =
         Éiríonn F-16anna romhat
         HARManna ar láithreáin SAM ar do bhealach
-support-both = Sciathánaí + SEAD
+support-both = Sciathánaithe + SEAD
     .facts =
-        Sciathánaí IS, agus F-16anna romhat
+        Sciathánaithe IS, agus F-16anna romhat
         HARManna ar láithreáin SAM ar do bhealach
 ff-title = Saoreitilt
 ff-summary = Níl fórsaí namhaid in áit ar bith: aerárthaí agus aonaid chairdiúla amháin. Eitil áit ar bith is mian leat.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Aerárthach ionsaithe lúbtha
         Fodhuaineach, 7 g
-        Cockpit nua-aimseartha agus clasaiceach
+        Mar an ceann fíor: 2 chlós, gan ghunna mór
+aircraft-f117retro =
+    .facts =
+        F-117A an chluiche chlasaicigh
+        Cockpit clasaiceach, 4 chlós, gunna mór
+        Diúracáin aer-go-haer, lorg radair níos mó
 aircraft-f16 =
     .facts =
         Trodaire il-róil
@@ -283,6 +313,31 @@ aircraft-f14 =
         Trodaire iompróra chun an cabhlach a chosaint, beirt foirne i ndiaidh a chéile
         Mach 1.9, sciatháin luascacha, diúracáin Phoenix
         Cockpit analógach, scáileáin radair an RIO
+aircraft-f111 =
+    .facts =
+        Aerárthach ionsaithe fadraoin ísealeitilte, beirt chriú taobh le taobh
+        Mach 2, sciatháin luascacha, radar leanúna tír-raoin
+        Pod Pave Tack, cábán analógach le dhá MFD
+aircraft-f4e =
+    .facts =
+        Trodaire-buamadóir ó ré Vítneam, píolóta agus oifigeach córas arm
+        Mach 2.2, gunna M61 faoin tsrón
+        Sparrow i gceithre log faoin mbolg, Sidewinder
+aircraft-f15e =
+    .facts =
+        Trodaire stailce déróil, píolóta agus oifigeach córas arm
+        Mach 2.3, gunna M61, radar leanúna tír-raoin
+        Buamaí i sraitheanna ar a umair chomhfhoirmeacha, podanna LANTIRN
+aircraft-f35c =
+    .facts =
+        Trodaire il-róil stealth ó na hiompróirí
+        Mach 1.6, 7.5 g, cockpit lánléargais le scáileán tadhaill
+        Bánna inmheánacha arm, pylons sciatháin d'ualaí troma
+aircraft-rafale =
+    .facts =
+        Trodaire ilróil le sciathán deilte agus canard
+        Mach 1.8, 9 g, gunna 30 mm, leanúint tír-raon
+        Cábán le scáileáin tadhaill; diúracáin MICA, buamaí Hammer
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Rannáin agus grúpaí
 
 section-theater = Amharclann oibríochta
+section-era = Ré
+era-native = Ré na hamharclainne
+    .facts =
+        Gach amharclann mar a tógadh í, ina bliain féin
+        Gach aerárthach agus arm
+era-vietnam = Ré Vítneam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 agus SA-2
+        F-4, A-6 agus F-111: gan AMRAAM, HARM ná stealth
+era-cold-war = An Cogadh Fuar (1976-1999)
+    .facts =
+        MiG-29, Flanker agus an SA-10
+        Stealth, an Tornado agus an F-16
+era-modern = An ré nua-aimseartha (2000-2030)
+    .facts =
+        Su-35, S-400 agus Pantsir
+        An F-22, an Super Hornet agus NASAMS
+era-any-aircraft = Aon aerárthach
+    .facts =
+        Eitil aerárthaí agus airm ó aon ré
+        Fanann an namhaid agus a aerchosaint sa ré
 section-opponents = Naimhde
 section-situation = Cás
 section-mission = Misean
@@ -354,12 +430,6 @@ menu-start-slider =
         Am an éirí den talamh
         Oíche ó 18:00 go 06:00
         Coinnithe ag MISEAN NUA
-menu-realistic-weapons = Airm réadúla
-    .facts =
-        Teorainneacha an aerárthaigh fhíor
-        2 chlós arm in ionad 4
-        Gan diúracáin AIM-9 ná AIM-120
-        Gan éirí den talamh ná tuirlingt ar iompróirí aerárthaigh
 menu-crash-protection = Cosaint in aghaidh tuairteanna
     .facts =
         Tarraingíonn suas go huathoibríoch gar don talamh (gear suas)
@@ -417,6 +487,18 @@ menu-multiplayer = ILLÚINTEOIR
     .facts = Comhoibriú sa togra dinimiceach
     .join = Cuir isteach ar fhreastalaí ón liosta poiblí
     .host = Cuir isteach ar fhreastalaí, nó óstáil togra agus eitil ann
+menu-reference = TAGAIRT
+    .facts =
+        Gach aerárthach, feithicil, long agus aerchosaint ar an dá thaobh
+        Cas agus zúmáil a samhlacha 3D
+ref-helicopters = HÉILEACAPTAIR
+ref-vehicles = FEITHICLÍ TALÚN
+ref-ships = LONGA
+ref-missiles = DIÚRACÁIN
+ref-hint = Tarraing le casadh, scrollaigh le zúmáil
+ref-fishing-boat = Bád iascaireachta armtha
+ref-trawler = Trálaer
+ref-submarine = Fomhuireán
 menu-options = ROGHANNA
     .facts =
         Cluiche: stíl an chockpit, an HUD agus na n-avionics, uath-trim

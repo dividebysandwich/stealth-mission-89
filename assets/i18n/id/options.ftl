@@ -11,10 +11,6 @@ options-footer = Disimpan untuk penerbangan berikutnya; pengaturan realisme dipi
 
 options-section-language = Bahasa
 options-section-classic-modern = Klasik / Modern
-options-cockpit = Kokpit
-    .facts =
-        Modern: layar beresolusi tinggi dengan tombol di bingkai
-        Klasik: tata letak panel instrumen era DOS dan layar 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Modern: HUD hijau beresolusi tinggi ala F-16 dengan mode NAV, AA dan AG
@@ -130,6 +126,9 @@ options-scenery-distance = Jarak pemandangan
     .facts = Permukiman jauh: 7–30 km; ladang: 24–30 km. Jarak pepohonan tidak berubah. Detail VR otomatis dapat memperpendek jarak pemandangan.
 options-city-light-distance = Jarak lampu kota
     .facts = Lampu jalan, jendela, dan lampu peringatan bangunan, terpisah dari jarak pemandangan. Cuaca dapat membatasi jarak pandang.
+options-render-scale = Skala render
+    .facts = Menggambar tampilan 3D pada resolusi lebih rendah lalu meregangkannya ke jendela: lebih cepat pada kartu grafis lemah dan layar beresolusi tinggi, sedikit lebih buram. Menu tetap tajam. Tidak di VR.
+options-render-scale-forced = Resolusi penuh selama Pixelize (Retro) aktif
 options-cloud-quality = Awan
 cloud-quality-auto = Otomatis
     .facts = Rendah di VR, tinggi di layar
@@ -181,6 +180,9 @@ options-keys-joystick = TOMBOL DAN JOYSTICK
     .facts =
         Atur tombol peta, sumbu dan tombol joystick serta HOTAS
         Disimpan untuk penerbangan berikutnya
+options-mfd-panels = PANEL MFD
+    .facts =
+        MFD Anda sendiri: monitor yang menampilkan layar kokpit, dan tombolnya
 options-section-head-tracking = Pelacakan kepala/mata
 options-head-tracking = Pelacakan Kepala/Mata
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Pencahayaan malam kokpit
     .facts =
         Lampu merah redup di kokpit setelah gelap (biru kehijauan di bawah kacamata)
         Master caution berdenyut kuning amber di atas panel selama peringatan aktif
+effect-cockpit-sky = Cahaya langit di kokpit
+    .facts =
+        Langit menerangi kokpit dari atas dan tanah dari bawah, tidak merata
+        Berbelok atau berguling mengubah permukaan mana yang terkena cahaya
+effect-cockpit-occlusion = Oklusi ambien kokpit
+    .facts =
+        Membayangi kokpit di tempat bagian-bagiannya sendiri menutupi langit: ruang kaki, di bawah pelindung silau
+        Dihitung saat kokpit dimuat
+effect-screen-glare = Sinar matahari di layar
+    .facts =
+        Matahari dan langit terpantul di kaca layar dan memudarkan gambarnya
+        Di tempat teduh, di bawah pelindung silau, layar tetap jelas
+effect-dial-glass = Kaca instrumen
+    .facts =
+        Matahari berkilau dan langit terpantul di kaca penutup instrumen
+        Tidak di bawah bayangan pelindung silau
 effect-nvg = Kacamata penglihatan malam
     .facts =
         Cahaya terang melebar menjadi lingkaran cahaya, gambar lebih berbintik dalam gelap
@@ -229,6 +247,10 @@ effect-city-lights = Lampu kota
     .facts =
         Shader modern: kota berkilau di malam hari dengan cahaya lembut, paling rapat di pusatnya
         Gedung tinggi menampilkan jendela yang menyala
+effect-world-light = Pencahayaan dunia
+    .facts =
+        Shader modern: matahari menerangi dunia dengan warnanya sendiri, langit dan tanah mengisi bayangan
+        Cat pesawat berkilau dan memantulkan langit, kabut berpendar ke arah matahari
 effect-glass = Pantulan kaca
     .facts =
         Shader modern: kaca memantulkan langit
@@ -246,6 +268,7 @@ effect-ocean-waves = Samudra simulasi
 effect-vapour = Uap dan aliran rotor
     .facts =
         Saat manuver tajam, jejak uap dari ujung sayap
+        Mendekati kecepatan suara, kerucut uap menyelubungi pesawat
         Helikopter yang melayang rendah menerbangkan debu, atau percikan di atas air
         Kendaraan yang bergerak menerbangkan debu di belakangnya
 effect-night-sky = Langit malam
@@ -330,6 +353,17 @@ options-tracking-mouse = Melihat dengan mouse saat tracking
     .facts =
         Nyala: tombol kanan mouse tetap memutar dan memperbesar tampilan kokpit
         Mati: selama tracker mengirim, tombol kanan mouse tidak melakukan apa pun di kokpit
+options-tracking-level = Tampilan datar saat tracking
+    .facts =
+        Nyala: selama tracker mengirim, tampilan depan kokpit lurus sejajar cakrawala
+        Mati: tampilan depan tetap miring ke bawah ke panel instrumen
+options-tracking-zoom = Zoom dengan mencondongkan badan
+    .facts =
+        Nyala: condong ke layar untuk memperbesar, ke belakang untuk memperlebar pandangan (condong tidak lagi menggeser mata)
+        Mati: condong menggeser mata di kokpit
+options-tracking-fov-default = Bidang pandang, di tengah
+options-tracking-fov-min = Bidang pandang, condong ke depan
+options-tracking-fov-max = Bidang pandang, condong ke belakang
 options-atc = Pengendalian lalu lintas udara
     .facts =
         Panggilan radio menara, pendekatan, dan GCA di lapangan terbang kawan
@@ -353,3 +387,5 @@ effect-sharp-gauges = Kecualikan MFD, instrumen, dan papan lutut
     .facts =
         Piksel-isasi: MFD, bola sikap, instrumen, lampu, pembacaan, label, dan papan lutut digambar tajam
 options-needs-pixelize = Perlu Piksel-isasi
+options-needs-cockpit-lighting = Perlu Bayangan atau Lampu titik
+options-needs-shadows = Perlu Bayangan

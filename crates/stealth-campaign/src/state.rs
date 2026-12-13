@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use stealth_i18n::{Text, text};
 use stealth_mission::world::{MissionWorld, flags};
+use stealth_mission::{Era, Years};
 
 use crate::rng::Rng;
 use crate::tuning::*;
@@ -63,9 +64,56 @@ pub enum Aircraft {
     /// The F-14B Tomcat: the carriers' long-range fighter with its swing wings, the Phoenix
     /// and, as the "Bombcat", the LANTIRN pod and bombs.
     F14,
+    /// The F-111F Aardvark: the long-range swing-wing strike aircraft, low and fast under the
+    /// radars behind its terrain following radar, the Pave Tack pod in its bay.
+    F111,
+    /// The F-4E Phantom II: the fighter-bomber of the Vietnam era, the cannon in its nose,
+    /// Sparrows under its belly and a weapon systems officer's seat behind the pilot.
+    F4E,
+    /// The F-15E Strike Eagle: the dual-role fighter with its weapon systems officer, bombs in
+    /// rows along its conformal tanks, the LANTIRN pods under its intakes.
+    F15E,
+    /// The F-35C Lightning II: the carriers' stealth fighter, its weapons in two bays (on wing
+    /// pylons it gives up its small radar return), the panoramic touchscreen display.
+    F35C,
+    /// The Rafale: the French omnirole canard delta, its MICAs and Hammers on fourteen
+    /// stations, its touchscreen displays.
+    Rafale,
 }
 
 impl Aircraft {
+    /// Years the type (its family: the Cobra for the AH-1Z, the AV-8A for the AV-8B) is in
+    /// service, for the eras (`stealth_mission::Era`).
+    pub fn years(self) -> Years {
+        use Aircraft::*;
+        match self {
+            F117 => Years::between(1983, 2008),
+            F16 => Years::since(1978),
+            UH60 => Years::since(1979),
+            AH1Z => Years::since(1967),
+            Tornado => Years::since(1980),
+            A10 => Years::since(1977),
+            RAH66 => Years::since(1996),
+            AV8B => Years::since(1971),
+            OH58 => Years::since(1969),
+            CH47 => Years::since(1962),
+            F22 => Years::since(2005),
+            C5 => Years::since(1970),
+            AC130 => Years::since(1967),
+            AH64 => Years::since(1986),
+            MH60R => Years::since(1984),
+            FA18E => Years::since(1999),
+            EA18G => Years::since(2009),
+            A6 => Years::between(1963, 1997),
+            F14 => Years::between(1974, 2006),
+            F111 => Years::between(1967, 1998),
+            F4E => Years::since(1960),
+            F15E => Years::since(1988),
+            F35C => Years::since(2019),
+            Rafale => Years::since(2006),
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Aircraft::F117 => "F-117A",
@@ -87,6 +135,11 @@ impl Aircraft {
             Aircraft::EA18G => "EA-18G",
             Aircraft::A6 => "A-6C",
             Aircraft::F14 => "F-14B",
+            Aircraft::F111 => "F-111F",
+            Aircraft::F4E => "F-4E",
+            Aircraft::F15E => "F-15E",
+            Aircraft::F35C => "F-35C",
+            Aircraft::Rafale => "Rafale",
         }
     }
 
@@ -127,6 +180,9 @@ impl Aircraft {
                 | Aircraft::A6
                 | Aircraft::F14
                 | Aircraft::Tornado
+                | Aircraft::F111
+                | Aircraft::F4E
+                | Aircraft::F15E
         )
     }
 
@@ -154,6 +210,10 @@ pub enum SiteKind {
     /// SAM site or radar (a ground unit with a radar type).
     Sam,
     Ship,
+    /// A forward arming and refuelling point: a helicopter base near the front, held by
+    /// whoever holds its place (the nearest friendly one at the start). Not a place's member, and
+    /// not an airfield to anything that counts, stocks, strikes or captures those.
+    Farp,
 }
 
 /// One world object the campaign tracks.
@@ -374,19 +434,27 @@ impl MissionKind {
         use Aircraft::*;
         match self {
             MissionKind::Recon | MissionKind::Strike => {
-                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14]
+                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111, F4E, F15E, F35C, Rafale]
             }
-            MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6],
-            MissionKind::Interdiction => &[F117, Tornado, F16, A10, F22, FA18E, A6, F14],
-            MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6],
-            MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => &[F16, F22, FA18E, F14],
-            MissionKind::Intercept => &[F16, F22, FA18E, F14, AH1Z, AH64, RAH66, OH58],
-            MissionKind::Cas => {
-                &[A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6]
+            MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6, F4E, F15E, F35C, Rafale],
+            MissionKind::Interdiction => {
+                &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14, F4E, F15E, F35C, Rafale]
             }
-            MissionKind::Escort => {
-                &[AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14]
+            MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6, F4E, F35C, Rafale],
+            MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => {
+                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale]
             }
+            MissionKind::Intercept => {
+                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale, AH1Z, AH64, RAH66, OH58]
+            }
+            MissionKind::Cas => &[
+                A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6, F4E, F15E, F35C,
+                Rafale,
+            ],
+            MissionKind::Escort => &[
+                AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14, F4E, F15E, F35C,
+                Rafale,
+            ],
             MissionKind::Insertion => &[UH60, CH47, C5],
             MissionKind::Csar => &[UH60],
             MissionKind::Resupply | MissionKind::Logistics => &[UH60, CH47],
@@ -587,6 +655,9 @@ pub struct MissionOffer {
     pub threat: i32,
     /// When it was posted.
     pub posted: f64,
+    /// The player who fragged it (`crate::Frag`), None: the campaign's own offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fragged_by: Option<PlayerId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -818,6 +889,16 @@ pub struct SortieRecord {
     pub crew: Vec<String>,
 }
 
+/// A player's kills from the consoles (the Patriot's, the NASAMS's and the Gepard's, the drone
+/// command center's): on the scoreboard with his sorties'.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ConsoleKills {
+    /// The player's name (as a sortie record's pilot).
+    pub pilot: String,
+    pub air_kills: u32,
+    pub ground_kills: u32,
+}
+
 /// What a route point is: a navigation point a player placed (or the mission's midpoint), or
 /// one of the mission's fixed points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -844,9 +925,25 @@ pub struct MissionPlan {
     pub base: ObjectId,
     /// Empty: the mission's own route from the base.
     pub route: Vec<RoutePoint>,
-    /// In the briefing.
+    /// In the briefing (the first: the plan's planner).
     pub crew: Vec<PlayerId>,
     pub flying: Vec<PlayerId>,
+    /// The flight's loadout as its planner last shared it (`Command::ShareLoadout`): the
+    /// briefings of the others on the plan take it over.
+    #[serde(default)]
+    pub loadout: Option<SharedLoadout>,
+}
+
+/// An aircraft and its stores, shared by a plan's planner with the rest of its crew.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedLoadout {
+    pub aircraft: Aircraft,
+    /// The real F-117A's loadout (an F-117A only).
+    pub realistic: bool,
+    /// The weapon type on each hardpoint (None: empty).
+    pub stores: Vec<Option<u8>>,
+    /// Counts the shares: a briefing takes each one over once.
+    pub serial: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -893,6 +990,12 @@ pub struct CampaignSetup {
     /// The enemy's tempo rises with the players flying the war (coop scaling).
     #[serde(default = "yes")]
     pub crew_scaling: bool,
+    /// The era the war is fought in (`stealth_mission::eras`; the theater's own by default).
+    #[serde(default, skip_serializing_if = "Era::is_native")]
+    pub era: Era,
+    /// The players may fly aircraft of any era (the enemy and the air defences stay in it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub any_aircraft: bool,
 }
 
 fn yes() -> bool {
@@ -906,7 +1009,6 @@ pub struct CampaignRules {
     pub realistic_guidance: bool,
     pub no_crashes: bool,
     pub continuous_time: bool,
-    pub realistic_weapons: bool,
     #[serde(default)]
     pub friendly_fire: bool,
     #[serde(default)]
@@ -1092,6 +1194,10 @@ pub struct Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CampaignState {
     pub setup: CampaignSetup,
+    /// What each side flies and fields in the era, when it is not the theater's own (the
+    /// base mission's; none: the classic choices).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster: Option<stealth_mission::eras::Roster>,
     /// Campaign seconds (real time while the game runs).
     pub clock: f64,
     pub sites: Vec<Site>,
@@ -1103,6 +1209,9 @@ pub struct CampaignState {
     pub insertions: Vec<Insertion>,
     pub players: Vec<PlayerSlot>,
     pub history: Vec<SortieRecord>,
+    /// The kills of players flying no sortie: at an air defence or a drone console.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub console_kills: Vec<ConsoleKills>,
     pub log: Vec<LogEntry>,
     #[serde(default)]
     pub chat: Vec<ChatEntry>,
@@ -1135,9 +1244,13 @@ pub struct CampaignState {
     #[serde(default)]
     pub sead_at: f64,
     /// The friendly places whose Patriot battery the enemy destroyed: it stands no more (a
-    /// reloaded simulation does not place it again) until the place changes hands.
+    /// reloaded simulation does not place it again) until its repair is done or the place
+    /// changes hands.
     #[serde(default)]
     pub patriots_lost: Vec<PlaceId>,
+    /// The lost batteries' repairs: place, where its radar stood, when it is back in action.
+    #[serde(default)]
+    pub patriot_repairs: Vec<(PlaceId, i32, i32, f64)>,
     /// The players flying the war, for the enemy's tempo (`crew`).
     #[serde(default)]
     pub crew: crate::Crew,
@@ -1174,6 +1287,10 @@ pub struct CampaignState {
     /// The enemy's AWACS in the air, when the last one went up, and the ones shot down.
     #[serde(default)]
     pub awacs: Option<Awacs>,
+    /// A save's AI aircraft in the air (the simulation's state of each, for the host to put
+    /// back on loading: `take_airborne`, `after_load_keeping`); empty in a running campaign.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub airborne: Vec<SavedAirborne>,
     #[serde(default)]
     pub awacs_at: f64,
     #[serde(default)]
@@ -1225,6 +1342,9 @@ pub struct CampaignState {
     pub ai_missions: Vec<crate::AiMission>,
     #[serde(default)]
     pub red_board: Vec<MissionOffer>,
+    /// The players' own missions (frags), on the board beside the campaign's offers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frags: Vec<crate::Frag>,
     /// When each side's last AI aircraft takes off (blue, red): the next one `AI_STAGGER`
     /// after it.
     #[serde(default)]
@@ -1295,9 +1415,34 @@ pub enum DefenceKind {
     FlamingoSite,
     /// The enemy's Iskander brigade site: its TELs drive out from there to fire.
     IskanderSite,
+    /// An M48 Chaparral: four short range infrared missiles on a tracked carrier, the years it
+    /// served (1969 to 1998); it fires by itself.
+    Chaparral,
 }
 
 impl DefenceKind {
+    /// Its name among a roster's air defence (`stealth_mission::eras::AIR_DEFENCE`); none for
+    /// the launch sites and the drone command center.
+    pub fn air_defence_name(self) -> Option<&'static str> {
+        match self {
+            DefenceKind::Gepard => Some("Gepard"),
+            DefenceKind::Patriot => Some("Patriot"),
+            DefenceKind::Nasams => Some("Nasams"),
+            DefenceKind::Chaparral => Some("Chaparral"),
+            _ => None,
+        }
+    }
+
+    /// The unit that stands in for it in the eras before it (the M163 for the Gepard, the I-Hawk
+    /// for the Patriot, `stealth_sim::era::Fielder`): its name among a roster's air defence.
+    pub fn stand_in_name(self) -> Option<&'static str> {
+        match self {
+            DefenceKind::Gepard => Some("M163"),
+            DefenceKind::Patriot => Some("Hawk"),
+            _ => None,
+        }
+    }
+
     /// "Patriot battery".
     pub fn name(self) -> &'static str {
         match self {
@@ -1308,6 +1453,7 @@ impl DefenceKind {
             DefenceKind::Fp7Site => "FP-7 launch site",
             DefenceKind::FlamingoSite => "Flamingo launch site",
             DefenceKind::IskanderSite => "Iskander site",
+            DefenceKind::Chaparral => "Chaparral",
         }
     }
 
@@ -1321,6 +1467,7 @@ impl DefenceKind {
             DefenceKind::Fp7Site => "FP-7",
             DefenceKind::FlamingoSite => "Flamingo",
             DefenceKind::IskanderSite => "Iskander",
+            DefenceKind::Chaparral => "Chaparral",
         }
     }
 
@@ -1358,6 +1505,7 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Fp7Site,
             FlamingoSite,
             IskanderSite,
+            Chaparral,
         }
         #[derive(Deserialize)]
         #[serde(untagged)]
@@ -1373,6 +1521,7 @@ impl<'de> Deserialize<'de> for DefenceKind {
             Either::Kind(Named::Fp7Site) => DefenceKind::Fp7Site,
             Either::Kind(Named::FlamingoSite) => DefenceKind::FlamingoSite,
             Either::Kind(Named::IskanderSite) => DefenceKind::IskanderSite,
+            Either::Kind(Named::Chaparral) => DefenceKind::Chaparral,
         })
     }
 }
@@ -1433,12 +1582,17 @@ pub struct SupplyRequest {
     pub by: Option<PlayerId>,
     pub posted: f64,
     pub state: SupplyState,
+    /// The unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 impl SupplyRequest {
     /// "Patriot battery near Wittstock".
     pub fn title(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
@@ -1446,6 +1600,7 @@ impl SupplyRequest {
             DefenceKind::Fp7Site => "cl-supply-fp7",
             DefenceKind::FlamingoSite => "cl-supply-flamingo",
             DefenceKind::IskanderSite => "cl-supply-iskander",
+            DefenceKind::Chaparral => "cl-supply-chaparral",
         };
         text!(id, place = self.name.as_str())
     }
@@ -1487,6 +1642,9 @@ pub struct Deployment {
     /// Its unit in the simulation once it stands (an enemy Iskander site's parked TEL).
     #[serde(default)]
     pub unit: Option<u32>,
+    /// Its unit is the era's stand-in for its kind (an M163, a Hawk battery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 /// Where a load of cargo for a new site is: in a crate beside the runway of its base, slung
@@ -1509,6 +1667,8 @@ impl Deployment {
     /// "Patriot site near Wittstock".
     pub fn title(&self) -> String {
         let what = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "M163 site",
+            DefenceKind::Patriot if self.stand_in => "Hawk site",
             DefenceKind::Gepard => "Gepard site",
             DefenceKind::Patriot => "Patriot site",
             DefenceKind::Drones => "Drone command center",
@@ -1516,6 +1676,7 @@ impl Deployment {
             DefenceKind::Fp7Site => "FP-7 launch site",
             DefenceKind::FlamingoSite => "Flamingo launch site",
             DefenceKind::IskanderSite => "Iskander site",
+            DefenceKind::Chaparral => "Chaparral site",
         };
         format!("{what} near {}", self.name)
     }
@@ -1523,6 +1684,8 @@ impl Deployment {
     /// "Gepard near Fulda" (translated).
     pub fn label(&self) -> Text {
         let id = match self.kind {
+            DefenceKind::Gepard if self.stand_in => "cl-supply-m163",
+            DefenceKind::Patriot if self.stand_in => "cl-supply-hawk",
             DefenceKind::Gepard => "cl-supply-gepard",
             DefenceKind::Patriot => "cl-supply-patriot",
             DefenceKind::Drones => "cl-supply-drones",
@@ -1530,6 +1693,7 @@ impl Deployment {
             DefenceKind::Fp7Site => "cl-supply-fp7",
             DefenceKind::FlamingoSite => "cl-supply-flamingo",
             DefenceKind::IskanderSite => "cl-supply-iskander",
+            DefenceKind::Chaparral => "cl-supply-chaparral",
         };
         text!(id, place = self.name.as_str())
     }
@@ -1663,7 +1827,12 @@ impl Terrain {
         let world = self.0.as_ref()?;
         Some(self.2.get_or_init(|| {
             let water = world.water_grid(crate::ground::DIM);
-            crate::ground::GroundGrid::build(&water, self.1.as_deref().map(Vec::as_slice), &self.3)
+            crate::ground::GroundGrid::build(
+                &water,
+                self.1.as_deref().map(Vec::as_slice),
+                &self.3,
+                world.world.span,
+            )
         }))
     }
 }
@@ -1690,6 +1859,14 @@ pub struct Awacs {
     pub until: f64,
 }
 
+/// An AI aircraft in the air when the campaign was saved: its tag and what the host keeps of it
+/// (the simulation's flight unit and record, opaque here).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedAirborne {
+    pub tag: u32,
+    pub data: serde_json::Value,
+}
+
 /// What a campaign fighter takes off for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum FighterTask {
@@ -1710,12 +1887,17 @@ pub struct CapFlight {
 }
 
 impl CampaignState {
+    /// The theater's size.
+    pub fn span(&self) -> stealth_mission::Span {
+        stealth_mission::theater_span(&self.setup.theater_code)
+    }
+
     /// A new campaign on a theater's world (its friendly and neutral flags give the sides).
     pub fn new(setup: CampaignSetup, world: &MissionWorld) -> Self {
         let gu = world.ground_unit_count as usize;
         let mut sites: Vec<Site> = Vec::new();
         for (i, o) in world.objects.iter().enumerate().skip(3) {
-            let (x, y) = (o.x as u16 as i32, o.y as u16 as i32);
+            let (x, y) = (o.x, o.y);
             if (x, y) == (0, 0) {
                 continue;
             }
@@ -1726,6 +1908,8 @@ impl CampaignState {
                 SiteKind::Ship
             } else if f & flags::AIRFIELD != 0 {
                 SiteKind::Airfield
+            } else if f & flags::FARP != 0 {
+                SiteKind::Farp
             } else if i < gu && o.unit_type > 0 {
                 SiteKind::Sam
             } else if i < gu {
@@ -1742,7 +1926,11 @@ impl CampaignState {
             };
             sites.push(Site {
                 object: i as ObjectId,
-                name: world.name(o.name as i32).to_string(),
+                name: if kind == SiteKind::Farp {
+                    format!("FARP {}", world.name(o.name as i32))
+                } else {
+                    world.name(o.name as i32).to_string()
+                },
                 x,
                 y,
                 kind,
@@ -1807,6 +1995,16 @@ impl CampaignState {
             }
             s.place = Some(p as PlaceId);
         }
+        // A forward arming and refuelling point stands on the ground of the nearest place of
+        // its side: whoever holds that holds it (`owner`).
+        for s in sites.iter_mut().filter(|s| s.kind == SiteKind::Farp) {
+            s.place = places
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.owner == s.side)
+                .min_by_key(|(_, p)| dist(p.x - s.x, p.y - s.y))
+                .map(|(i, _)| i as PlaceId);
+        }
         // SAM sites defend the nearest place of their side.
         for s in sites.iter_mut().filter(|s| s.kind == SiteKind::Sam) {
             let near = places
@@ -1825,6 +2023,7 @@ impl CampaignState {
         let mut c = Self {
             rng: Rng::new(setup.seed ^ 0xCA4D_5EED),
             setup,
+            roster: None,
             clock: 0.0,
             sites,
             places,
@@ -1833,6 +2032,7 @@ impl CampaignState {
             insertions: Vec::new(),
             players: vec![PlayerSlot { id: PlayerId(0), name: "Player".into(), sortie: None }],
             history: Vec::new(),
+            console_kills: Vec::new(),
             log: Vec::new(),
             chat: Vec::new(),
             next_id: 1,
@@ -1848,6 +2048,7 @@ impl CampaignState {
             raid_at: 0.0,
             sead_at: f64::MIN,
             patriots_lost: Vec::new(),
+            patriot_repairs: Vec::new(),
             crew: crate::Crew::default(),
             start: Default::default(),
             helo_cover: Vec::new(),
@@ -1861,6 +2062,7 @@ impl CampaignState {
             downed: Vec::new(),
             rules: None,
             awacs: None,
+            airborne: Vec::new(),
             awacs_at: 0.0,
             awacs_down: Vec::new(),
             drones_at: 0.0,
@@ -1879,6 +2081,7 @@ impl CampaignState {
             armour_short: [false; 2],
             ai_missions: Vec::new(),
             red_board: Vec::new(),
+            frags: Vec::new(),
             runway_at: [0.0; 2],
             stocks: Default::default(),
             production: [None; 2],
@@ -1944,8 +2147,40 @@ impl CampaignState {
     pub fn owner(&self, object: ObjectId) -> Option<Side> {
         let s = self.site(object)?;
         Some(match (s.kind, s.place) {
-            (SiteKind::City | SiteKind::Airfield, Some(p)) => self.places[p as usize].owner,
+            (SiteKind::City | SiteKind::Airfield | SiteKind::Farp, Some(p)) => {
+                self.places[p as usize].owner
+            }
             _ => s.side,
+        })
+    }
+
+    /// The forward arming and refuelling points the players' helicopters fly from: those on
+    /// friendly ground.
+    pub fn farps(&self) -> Vec<ObjectId> {
+        self.sites
+            .iter()
+            .filter(|s| s.kind == SiteKind::Farp && s.alive())
+            .filter(|s| self.owner(s.object) == Some(Side::Blue))
+            .map(|s| s.object)
+            .collect()
+    }
+
+    /// Bases a player flies `aircraft` from: the players' bases, and for a helicopter the
+    /// forward arming and refuelling points.
+    pub fn player_bases_for(&self, aircraft: Aircraft) -> Vec<ObjectId> {
+        let mut v = self.player_bases();
+        if aircraft.helicopter() {
+            v.extend(self.farps());
+        }
+        v
+    }
+
+    /// The base of `aircraft` nearest to a point: a helicopter's may be a forward arming and
+    /// refuelling point.
+    pub fn nearest_player_base_for(&self, aircraft: Aircraft, x: i32, y: i32) -> Option<ObjectId> {
+        self.player_bases_for(aircraft).into_iter().min_by_key(|&b| {
+            let s = self.site(b).expect("base is a site");
+            dist(s.x - x, s.y - y)
         })
     }
 

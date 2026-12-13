@@ -106,7 +106,9 @@ impl Sim {
         self.update_helmet_seeker(ps);
         self.update_sidearm_seeker(ps);
         self.bombsight(ps);
-        self.photo(ps);
+        if !self.update_sigint(ps) {
+            self.photo(ps);
+        }
         self.radio_beacon();
         self.pl.prev_fire = ps.cmd.fire;
         // An air lock found since replaces a lock on another pilot, as does his landing.
@@ -837,7 +839,7 @@ impl Sim {
             }
             return;
         }
-        let p = (ix as i32, iy as i32);
+        let p = (ix.floor() as i32, iy.floor() as i32);
         self.pl.targeting.ccip = Some(p);
         if let Some(g) = self.valid_gnd() {
             let o = self.objects[g];
@@ -902,7 +904,7 @@ impl Sim {
     }
 
     /// A camera is aboard.
-    fn camera_aboard(&self) -> bool {
+    pub(crate) fn camera_aboard(&self) -> bool {
         self.pl.bays.iter().any(|&(w, n)| {
             n > 0
                 && w >= 0

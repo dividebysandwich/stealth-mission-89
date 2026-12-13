@@ -1,0 +1,193 @@
+{
+  "faces": [
+    {
+      "control": "Action(MasterCaution)",
+      "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
+      "kind": "cap",
+      "rect": [
+        -168.5,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fire, Some(\"FIRE\")))",
+      "kind": null,
+      "rect": [
+        -151.0,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(LowFuel, Some(\"FUEL\")))",
+      "kind": null,
+      "rect": [
+        -133.0,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Lock, Some(\"LOCK\")))",
+      "kind": null,
+      "rect": [
+        118.0,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Eng, Some(\"ENG\")))",
+      "kind": null,
+      "rect": [
+        136.0,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Nvg)",
+      "key": "Item(Label(\"NVG\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        153.5,
+        -77.0,
+        15.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Brakes)",
+      "key": "Button(Brake, Some(\"BRAKE\"))",
+      "kind": "cap",
+      "rect": [
+        -229.25,
+        -16.75,
+        16.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flaps)",
+      "key": "Button(Flaps, Some(\"FLAPS\"))",
+      "kind": "cap",
+      "rect": [
+        -229.25,
+        -4.25,
+        16.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        -235.0,
+        55.0,
+        26.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Hazard)",
+      "kind": null,
+      "rect": [
+        -258.0,
+        229.0,
+        34.0,
+        32.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(EmergencyJettison)",
+      "key": "Item(Label(\"JETTISON\", 47, 5))",
+      "kind": "cap",
+      "rect": [
+        -262.0,
+        263.0,
+        42.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(GearLights)",
+      "kind": null,
+      "rect": [
+        -265.0,
+        288.5,
+        20.0,
+        15.0
+      ],
+      "round": false
+    }
+  ],
+  "screen_instruments": {},
+  "screens": {
+    "adi": [
+      219.5,
+      97.75,
+      61.0,
+      61.0
+    ],
+    "aux": [
+      233.39999389648438,
+      199.60000610351562,
+      73.80000305175781,
+      64.5
+    ],
+    "left": [
+      -189.5,
+      -46.522727966308594,
+      100.80000305175781,
+      107.345458984375
+    ],
+    "lmpd": [
+      -280.25,
+      76.25,
+      45.0,
+      60.0
+    ],
+    "right": [
+      88.70000457763672,
+      -46.522727966308594,
+      100.80000305175781,
+      107.345458984375
+    ],
+    "rmpd": [
+      -296.75,
+      157.89999389648438,
+      67.0,
+      50.25
+    ],
+    "third": [
+      -69.0,
+      -84.49674987792969,
+      138.0,
+      162.49349975585938
+    ]
+  }
+}

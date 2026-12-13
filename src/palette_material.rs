@@ -48,6 +48,10 @@ pub const FLAG_OCEAN: u32 = 512;
 /// alpha 0), so they need no drawing order. Their dot batch carries a packed word per lamp
 /// (`dots::glow_word`).
 pub const FLAG_GLOW: u32 = 1024;
+/// With `FLAG_DOT`: an aircraft's lights and spotting dot while the water mirrors the picture
+/// (`water_ssr::active`): their depth written, so the mirror sees them in front of the sky
+/// (else, drawn without, they show in the water where the sky beyond them would).
+pub const FLAG_DOT_DEPTH: u32 = 2048;
 /// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
 /// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;
@@ -291,6 +295,7 @@ pub struct PaletteKey {
     kind: u8,
     lit: u8,
     fx: u16,
+    depth: bool,
 }
 
 const KIND_OBJECT: u8 = 0;
@@ -310,7 +315,12 @@ impl From<&PaletteMaterial> for PaletteKey {
         } else {
             KIND_OBJECT
         };
-        Self { kind, lit: m.params.lit as u8, fx: m.params.fx as u16 }
+        Self {
+            kind,
+            lit: m.params.lit as u8,
+            fx: m.params.fx as u16,
+            depth: f & FLAG_DOT_DEPTH != 0,
+        }
     }
 }
 
@@ -417,6 +427,14 @@ impl Material for PaletteMaterial {
         }
         let vertex_layout = layout.0.get_layout(&attributes)?;
         descriptor.vertex.buffers = vec![vertex_layout];
+        if key.bind_group_data.depth {
+            if let Some(depth) = descriptor.depth_stencil.as_mut() {
+                depth.depth_write_enabled = Some(true);
+            }
+            if let Some(fragment) = descriptor.fragment.as_mut() {
+                fragment.shader_defs.push("DOT_DEPTH".into());
+            }
+        }
         // Back faces are culled like the classic plane visibility test (the converter
         // winds polygons towards their plane's visible side; dot billboards face the camera).
         descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
@@ -458,7 +476,8 @@ pub struct Globals {
     /// reach in metres (w).
     pub bolt_a: Vec4,
     pub bolt_b: Vec4,
-    /// Continuous time of day: direction to the sun (xyz), on (w = 1).
+    /// Direction to the sun (xyz); w: 2 with the continuous time of day, 1 for the sun and
+    /// moon over the classic palette, 0 neither.
     pub sky_sun: Vec4,
     /// Direction to the moon (xyz), star visibility 0..1 (w).
     pub sky_moon: Vec4,
@@ -522,6 +541,11 @@ pub struct Globals {
     /// none), and its velocity (xyz, m/s; w 1 for a rotor).
     pub downwash: [Vec4; 2],
     pub wash_vel: [Vec4; 2],
+    /// World lighting (`FX_WORLD_LIGHT`): the ambient light's colour from the sky above (rgb;
+    /// w 1 while on) and from the ground below (rgb), linear, their mean over the sphere about
+    /// the ambient light's brightness (lighting.rs `hemisphere`).
+    pub world_sky: Vec4,
+    pub world_ground: Vec4,
     /// The ground detail (`FX_DETAIL`): x 1 when drawn, yz the floating origin's x and z modulo
     /// `DETAIL_PERIOD`.
     /// The towns' lights (`FX_CITY`): x the lit windows' strength 0..1 (0: none), y the range
@@ -529,7 +553,8 @@ pub struct Globals {
     /// the lights tier only show beyond it; z 1 while the walls show their windows (their
     /// panes by day).
     pub city: Vec4,
-    /// The floating origin (xyz, metres): the windows' pattern stays put on the walls.
+    /// The floating origin (xyz, metres): absolute heights and the windows' pattern, even
+    /// with city lights off. Sea level in render space is minus its y.
     pub city_origin: Vec4,
     pub ground_detail: Vec4,
     /// Reflections (`FX_GLASS`, `FX_WATER`): x 1 on glass, y 1 on water; zw the main view's
@@ -573,8 +598,12 @@ pub const FX_OCEAN: u32 = 4096;
 /// The towns' lights (`Effects::city_lights`, modern shading): lit windows on the buildings'
 /// walls (`WORD_WINDOWS`).
 pub const FX_CITY: u32 = 8192;
+/// Outdoor lighting (`Effects::world_light`, modern shading): the sky's and the ground's
+/// coloured fill, the sun's colour, the aircraft's paint glinting and mirroring the sky, the
+/// hills shaded by the sun's real height, the haze glowing towards the sun.
+pub const FX_WORLD_LIGHT: u32 = 16384;
 pub const SKY_VARIANTS: [u32; 4] = [0, FX_STARS, FX_STRATUS, FX_STARS | FX_STRATUS];
-const FX_DEFS: [(u32, &str); 14] = [
+const FX_DEFS: [(u32, &str); 15] = [
     (FX_MIST, "PALETTE_MIST"),
     (FX_CLOUD_SHADOWS, "PALETTE_CLOUD_SHADOWS"),
     (FX_BURST, "PALETTE_BURST"),
@@ -589,6 +618,7 @@ const FX_DEFS: [(u32, &str); 14] = [
     (FX_WATER, "PALETTE_WATER"),
     (FX_OCEAN, "PALETTE_OCEAN"),
     (FX_CITY, "PALETTE_CITY"),
+    (FX_WORLD_LIGHT, "PALETTE_WORLD_LIGHT"),
 ];
 
 /// Whether material `m` draws with the palette whose globals are `globals`. A new theater's
@@ -627,6 +657,7 @@ pub fn fx_bits(settings: &crate::settings::Settings, theater: &str) -> u32 {
         | bit(water(settings), FX_WATER)
         | bit(ocean(settings), FX_OCEAN)
         | bit(city_lights(settings), FX_CITY)
+        | bit(world_light(settings), FX_WORLD_LIGHT)
 }
 
 /// The water mirrors the sky (`Effects::water`, modern shading only).
@@ -647,6 +678,11 @@ pub fn glass(settings: &crate::settings::Settings) -> bool {
 /// The flat ground's surface detail is drawn (`Effects::ground_detail`, modern shading only).
 pub fn ground_detail(settings: &crate::settings::Settings) -> bool {
     settings.effects.ground_detail && settings.modern_shading
+}
+
+/// The world is lit by the coloured sun and sky (`Effects::world_light`, modern shading only).
+pub fn world_light(settings: &crate::settings::Settings) -> bool {
+    settings.effects.world_light && settings.modern_shading
 }
 
 /// The towns' lights glow and the walls show their windows (`Effects::city_lights`, modern
@@ -712,6 +748,8 @@ impl Default for Globals {
             ocean_levels: [Vec4::ZERO; 4],
             downwash: [Vec4::ZERO; 2],
             wash_vel: [Vec4::ZERO; 2],
+            world_sky: Vec4::ZERO,
+            world_ground: Vec4::ZERO,
             city: Vec4::ZERO,
             city_origin: Vec4::ZERO,
             ground_detail: Vec4::ZERO,
@@ -733,7 +771,7 @@ pub fn pack16(v: [f32; 16]) -> [Vec4; 4] {
 /// Mesh tag layout for per-object haze: bits 0..2 level code (0..4 = LOD0..4, 5 = aircraft),
 /// bits 3..5 size class (model attr & 7), bit 6 = no haze, bit 7 = dot billboard (`TAG_DOT`),
 /// bits 8..10 dot size multiplier, bit 12 short-range dot (`TAG_DOT_NEAR`).
-pub fn mesh_tag(level: u32, size_class: u32, no_fog: bool) -> u32 {
+pub const fn mesh_tag(level: u32, size_class: u32, no_fog: bool) -> u32 {
     (level & 7) | ((size_class & 7) << 3) | ((no_fog as u32) << 6)
 }
 

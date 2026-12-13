@@ -20,8 +20,20 @@ struct BeamMaterial {
 // The light's colour (linear rgb; through the night vision goggles their green); w: 1 while
 // the water mirrors the picture (water_ssr.rs), where a landing light's beam leaves its mark
 // in the picture's alpha (the blend takes that share of it away): it has no depth to tell the
-// mirror that it is near.
+// mirror that it is near; + 2 with the goggles' tube (goggles.rs), their green only inside it.
 @group(#{MATERIAL_BIND_GROUP}) @binding(1) var<uniform> colour: vec4<f32>;
+
+// Through the goggles the tube's green (landing_lights.rs `NVG_BEAM`).
+const NVG_BEAM: vec3<f32> = vec3<f32>(0.0707, 0.6995, 0.0290);
+
+// The beam's colour at pixel `frag`: the goggles' green inside their tube's circle (goggles.rs
+// `TUBE_Y`, `TUBE_R`).
+fn tint(frag: vec2<f32>) -> vec3<f32> {
+    if (colour.w < 1.5) { return colour.rgb; }
+    let vp = view.viewport;
+    let d = (frag - vp.xy - vec2<f32>(0.5 * vp.z, 0.35 * vp.w)) / (0.35 * vp.w);
+    return select(colour.rgb, NVG_BEAM, dot(d, d) < 1.0);
+}
 
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
@@ -120,7 +132,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0
         if (a <= 0.003) {
             discard;
         }
-        return vec4<f32>(colour.rgb * a, 0.0);
+        return vec4<f32>(tint(in.clip_position.xy) * a, 0.0);
     }
     // March back from there across the longest chord the beam has (from the eye when in it).
     let chord = length(vec2<f32>(p.w, 2.0 * (p.z + p.y * p.w)));
@@ -138,5 +150,5 @@ fn fragment(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0
         discard;
     }
     let lit = min(a, 1.0);
-    return vec4<f32>(colour.rgb * lit, lit * colour.w);
+    return vec4<f32>(tint(in.clip_position.xy) * lit, lit * select(colour.w, colour.w - 2.0, colour.w > 1.5));
 }

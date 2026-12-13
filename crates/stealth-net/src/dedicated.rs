@@ -32,6 +32,10 @@ pub struct Config {
     pub max_players: usize,
     /// None: the saved campaign's, else Central Europe.
     pub theater: Option<String>,
+    /// `--era`: the era of a new campaign (None: the saved campaign's, else the theater's own).
+    pub era: Option<stealth_mission::Era>,
+    /// `--any-aircraft`: a new campaign's players fly aircraft of any era.
+    pub any_aircraft: bool,
     pub roe: u8,
     pub opponents: u8,
     pub seed: Option<u32>,
@@ -54,10 +58,10 @@ pub struct Config {
 }
 
 impl Config {
-    /// From the command line: `--name`, `--port`, `--max-players`, `--theater`, `--roe`,
+    /// From the command line: `--name`, `--port`, `--max-players`, `--theater`, `--era`, `--any-aircraft`, `--roe`,
     /// `--opponents`, `--seed`, `--sky-ratio`, `--start-hour`, `--clear-sky`, `--no-crew-scaling`, `--save <file>` and the rules
     /// `--classic-damage`, `--classic-guidance`, `--classic-time` (realistic damage and guidance
-    /// and continuous time are the default), `--no-crashes`, `--realistic-weapons`,
+    /// and continuous time are the default), `--no-crashes`,
     /// `--friendly-fire`, `--classic-terrain`, `--airframe-losses`, `--no-ai-missions`, and
     /// `--no-rotate`.
     pub fn from_args(args: &[String]) -> Result<Self> {
@@ -75,6 +79,12 @@ impl Config {
         {
             anyhow::bail!("--theater: no theater {t} (one of {})", theater_list());
         }
+        let era = match get("--era") {
+            None => None,
+            Some(e) => Some(stealth_mission::Era::parse(&e).with_context(|| {
+                format!("--era: no era {e} (native, vietnam, cold_war or modern)")
+            })?),
+        };
         let save = match get("--save") {
             Some(p) => PathBuf::from(p),
             None => save::path_of("dedicated").context("no data directory: give --save <file>")?,
@@ -85,6 +95,8 @@ impl Config {
             max_players: num(get("--max-players"), "--max-players", MAX_PLAYERS)?
                 .clamp(1, MAX_PLAYERS),
             theater,
+            era,
+            any_aircraft: has("--any-aircraft"),
             roe: num(get("--roe"), "--roe", 1u8)?.min(2),
             opponents: num(get("--opponents"), "--opponents", 1u8)?.min(3),
             seed: get("--seed").map(|s| s.parse()).transpose().ok().flatten(),
@@ -97,7 +109,6 @@ impl Config {
                 realistic_guidance: !has("--classic-guidance"),
                 no_crashes: has("--no-crashes"),
                 continuous_time: !has("--classic-time"),
-                realistic_weapons: has("--realistic-weapons"),
                 friendly_fire: has("--friendly-fire"),
                 classic_terrain: has("--classic-terrain"),
                 classic_ai_flight: has("--classic-ai-flight"),
@@ -130,7 +141,8 @@ fn campaign(cfg: &Config, data: &stealth_mission::GameData, con: &mut Console) -
             if cfg
                 .theater
                 .as_ref()
-                .is_none_or(|t| t.eq_ignore_ascii_case(&state.setup.theater_code)) =>
+                .is_none_or(|t| t.eq_ignore_ascii_case(&state.setup.theater_code))
+                && cfg.era.is_none_or(|e| e == state.setup.era) =>
         {
             con.say(format!(
                 "resuming the campaign in {} (day {}, {} players known)",
@@ -149,7 +161,7 @@ fn campaign(cfg: &Config, data: &stealth_mission::GameData, con: &mut Console) -
                     format!("keeping the old save as {}", aside.to_string_lossy())
                 })?;
                 con.say(format!(
-                    "the theater changed ({} to {}): a new campaign; the old one is kept as {}",
+                    "the theater or era changed ({} to {}): a new campaign; the old one is kept as {}",
                     theater::theater_name(&old.setup.theater_code),
                     theater::theater_name(cfg.theater.as_deref().unwrap_or("central_europe")),
                     aside.to_string_lossy()
@@ -175,8 +187,15 @@ fn new_campaign(
     code: &str,
     seed: u32,
 ) -> Result<Host> {
+    let index = theater::theater_index(code).context("theater")?;
+    let era = cfg.era.unwrap_or_default();
+    if !data.theaters.get(index).is_some_and(|t| t.offers(era)) {
+        anyhow::bail!("--era: {} is not flown in {:?}", theater::theater_name(code), era);
+    }
     let setup = CampaignSetup {
-        theater: theater::theater_index(code).context("theater")?,
+        theater: index,
+        era,
+        any_aircraft: cfg.any_aircraft,
         theater_code: code.to_string(),
         roe: cfg.roe,
         opponents: cfg.opponents,
@@ -316,7 +335,7 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
         save_timer += dt as f32;
         if save_timer >= SAVE_EVERY {
             save_timer = 0.0;
-            if let Err(e) = save::save_to(&cfg.save, &host.state) {
+            if let Err(e) = save::save_to(&cfg.save, &host.state_to_save(&sim)) {
                 con.say(format!("saving: {e:#}"));
             }
         }
@@ -324,7 +343,7 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
     con.close();
     con.say("stopping");
     server.shutdown(stealth_i18n::text!("net-shutting-down"));
-    save::save_to(&cfg.save, &host.state)?;
+    save::save_to(&cfg.save, &host.state_to_save(&sim))?;
     con.say(format!("saved to {}", cfg.save.display()));
     Ok(())
 }
@@ -337,7 +356,7 @@ fn log_events(con: &mut Console, events: &[HostEvent]) {
             HostEvent::SortieStarted { player, sortie, .. } => {
                 con.say(format!("player {} took off: {}", player.0 + 1, sortie.offer.title))
             }
-            HostEvent::SortieFinished { player, debrief } => con.say(format!(
+            HostEvent::SortieFinished { player, debrief, .. } => con.say(format!(
                 "player {} back: {} ({})",
                 player.0 + 1,
                 debrief.record.title,

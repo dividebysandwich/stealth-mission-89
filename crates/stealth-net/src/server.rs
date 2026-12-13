@@ -200,7 +200,9 @@ impl Server {
                     }
                 }
                 NetEvent::Message(conn, _, bytes) => {
-                    let Some(msg) = decode::<ToServer>(&bytes) else { continue };
+                    let Some(msg) = decode_within::<ToServer>(&bytes, MAX_FROM_CLIENT) else {
+                        continue;
+                    };
                     out.extend(self.message(conn, msg, host, sim, now));
                 }
             }
@@ -255,10 +257,10 @@ impl Server {
                 }
                 return Vec::new();
             }
-            (ToServer::TakeMission { offer, base, aircraft, stores, wingman }, Some(p)) => {
+            (ToServer::TakeMission { offer, base, aircraft, stores, wingmen }, Some(p)) => {
                 host.take_mission(sim, p, offer, base, aircraft, stores).and_then(|mut ev| {
-                    if wingman {
-                        ev.extend(host.take_wingman(sim, p, aircraft)?);
+                    if wingmen > 0 {
+                        ev.extend(host.take_wingmen(sim, p, aircraft, wingmen)?);
                     }
                     Ok(ev)
                 })
@@ -269,6 +271,11 @@ impl Server {
                 host.designate_site(sim, p, x, y, kind)
             }
             (ToServer::FastTrackSite { id }, Some(p)) => host.fast_track_site(sim, p, id),
+            (ToServer::Frag { kind, target }, Some(p)) => host.frag(sim, p, kind, target),
+            (ToServer::CancelFrag { id }, Some(p)) => host.cancel_frag(sim, p, id),
+            (ToServer::OrderTomahawks { target, count }, Some(p)) => {
+                host.order_tomahawks(sim, p, target, count)
+            }
             (ToServer::HookCrate { id, leg }, Some(p)) => host.hook_crate(sim, p, id, leg),
             (ToServer::DropCrate { id, leg, east, north, heading }, Some(p)) => {
                 host.drop_crate(sim, p, id, leg, east, north, heading)
@@ -276,6 +283,9 @@ impl Server {
             (ToServer::Select { offer, base }, Some(p)) => host.select(sim, p, offer, base),
             (ToServer::Plan { offer, base, route }, Some(p)) => {
                 host.edit_plan(sim, p, offer, base, route)
+            }
+            (ToServer::ShareLoadout { offer, aircraft, realistic, stores }, Some(p)) => {
+                host.share_loadout(sim, p, offer, aircraft, realistic, stores)
             }
             (ToServer::EndSortie { outcome }, Some(p)) => Ok(host.end_sortie(sim, p, outcome)),
             (ToServer::Retask { offer }, Some(p)) => host.retask(sim, p, offer),
@@ -288,6 +298,10 @@ impl Server {
             (ToServer::Station(cmd), Some(p)) => host.station(sim, p, cmd),
             (ToServer::Wing(cmd), Some(p)) => {
                 sim.wing_command(p.0, cmd);
+                return Vec::new();
+            }
+            (ToServer::Reinforce, Some(p)) => {
+                sim.request_reinforcements(p.0);
                 return Vec::new();
             }
             (ToServer::Hit(hit), Some(p)) => {
@@ -512,9 +526,13 @@ impl Server {
     pub fn route(&mut self, events: &[HostEvent]) {
         for e in events {
             let to = match e {
-                HostEvent::SortieStarted { player, .. }
-                | HostEvent::SortieFinished { player, .. }
-                | HostEvent::Landed { player, .. } => Some(*player),
+                HostEvent::SortieStarted { player, .. } | HostEvent::Landed { player, .. } => {
+                    Some(vec![*player])
+                }
+                // His crew get his debrief too.
+                HostEvent::SortieFinished { player, crew, .. } => {
+                    Some([*player].into_iter().chain(crew.iter().copied()).collect())
+                }
                 HostEvent::Campaign(_) => None,
             };
             // The plans come whole with the event (and change often while dragging).
@@ -523,7 +541,9 @@ impl Server {
             }
             let msg = encode(&ToClient::Host(e.clone()));
             for r in self.remotes.values() {
-                if r.player.is_some() && to.is_none_or(|p| r.player == Some(p)) {
+                if r.player.is_some()
+                    && to.as_ref().is_none_or(|to| r.player.is_some_and(|p| to.contains(&p)))
+                {
                     self.net.send(r.conn, Channel::Reliable, &msg);
                 }
             }
@@ -622,7 +642,10 @@ impl Server {
     /// be in any of them, and his client draws them between their frames (`present` lists
     /// them all, or it would drop them as gone).
     fn seen_by(world: &WorldFast, sim: &Sim, me: u8, round: u32) -> WorldFast {
-        let Some(at) = sim.pilot_view(me).filter(|_| !sim.pilot_absent(me)) else {
+        // A crew member in another's aircraft sees from it (his own parked aircraft can stand
+        // far away), its owner always.
+        let owner = sim.crew_of(me).map_or(me, |(o, _)| o);
+        let Some(at) = sim.pilot_view(owner).filter(|_| !sim.pilot_absent(owner)) else {
             return WorldFast {
                 present: world.pilots.iter().map(|p| p.id).collect(),
                 ..world.clone()
@@ -630,6 +653,7 @@ impl Server {
         };
         let near = |p: &RemotePilot| {
             p.id == me
+                || p.id == owner
                 || (p.view.wx - at.wx).abs().max((p.view.wy - at.wy).abs()) < FAR
                 || (round + p.id as u32).is_multiple_of(FAR_EVERY)
         };

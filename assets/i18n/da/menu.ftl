@@ -105,6 +105,18 @@ kind-drone-defense = Droneforsvar
         Kun Ukraine, Den Finske Bugt og Suwałki-korridoren
         Stop en bølge af Geran-angrebsdroner, før den rammer en by eller et atomkraftværk
         Bombér derefter deres affyringsplads
+quick-patriot = Patriot-batteri
+    .facts =
+        Bemand konsollen i et Patriot-batteri
+        Fjendtlige angrebsfly går efter den flyveplads, det beskytter
+quick-gepard = Gepard
+    .facts =
+        Bemand en Gepard-luftværnskanon
+        Helikoptere, fly og angrebsdroner går efter den flyveplads, den beskytter
+quick-drones = Dronekommandocentral
+    .facts =
+        Flyv rekognoscerings-, angrebs- og interceptordroner fra fronten
+        Find og ødelæg fjendens kanoner og SAM'er i nærheden
 
 ## Modstandere
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Mange
     .facts =
         En ekstra patrulje ved siden af hver
         Dobbelt så hyppige alarmstarter
+section-length = Missionslængde
+length-short = Kort
+    .facts =
+        Mål tæt på baserne
+        Korte ben, omkring halvdelen af den sædvanlige rute
+length-medium = Mellem
+    .facts =
+        De sædvanlige afstande
+        Standardindstilling
+length-long = Lang
+    .facts =
+        Fjerne baser og mål
+        Lange ben, omkring halvanden gang den sædvanlige rute
 section-support = Støtte
 support-none = Intet
     .facts =
         Du flyver alene
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        En AI-wingman i din flytype
+        1 til 3 AI-wingmen i din flytype
         Følger dine radioordrer
 support-sead = SEAD-pakke
     .facts =
         F-16'er letter før dig
         HARM mod SAM-stillingerne på din rute
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        En AI-wingman, og F-16'er foran dig
+        AI-wingmen, og F-16'er foran dig
         HARM mod SAM-stillingerne på din rute
 ff-title = Fri flyvning
 ff-summary = Ingen fjendtlige styrker nogen steder: kun venlige fly og enheder. Flyv hvorhen du vil.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Stealth-angrebsfly
         Subsonisk, 7 g
-        Moderne og klassisk cockpit
+        Som det rigtige: 2 skakte, ingen kanon
+aircraft-f117retro =
+    .facts =
+        Det klassiske spils F-117A
+        Klassisk cockpit, 4 skakte, kanon
+        Luft-til-luft-missiler, større radarsignatur
 aircraft-f16 =
     .facts =
         Multirolle-jager
@@ -283,6 +313,31 @@ aircraft-f14 =
         Hangarskibsjager til flådeforsvar, to besætningsmedlemmer i tandem
         Mach 1,9, svingvinger, Phoenix-missiler
         Analogt cockpit, RIO'ens radarskærme
+aircraft-f111 =
+    .facts =
+        Langtrækkende angrebsfly til lav højde, to mand side om side
+        Mach 2, svingvinger, terrænfølgeradar
+        Pave Tack-pod, analogt cockpit med to MFD'er
+aircraft-f4e =
+    .facts =
+        Jagerbomber fra Vietnamkrigens tid, pilot og våbensystemofficer
+        Mach 2,2, M61-kanon under næsen
+        Sparrow i fire fordybninger under bugen, Sidewinder
+aircraft-f15e =
+    .facts =
+        Jagerbomber med dobbeltrolle, pilot og våbensystemofficer
+        Mach 2,3, M61-kanon, terrænfølgeradar
+        Bomber i rækker på konformtankene, LANTIRN-pods
+aircraft-f35c =
+    .facts =
+        Hangarskibsbaseret stealth-multirolle-jager
+        Mach 1,6, 7,5 g, panoramisk berøringsskærm-cockpit
+        Indvendige våbenrum, vingepyloner til tunge laster
+aircraft-rafale =
+    .facts =
+        Multirolle-kampfly med deltavinge og canards
+        Mach 1,8, 9 g, 30 mm-kanon, terrænfølgning
+        Cockpit med berøringsskærme; MICA-missiler, Hammer-bomber
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sektioner og grupper
 
 section-theater = Operationsområde
+section-era = Æra
+era-native = Områdets egen
+    .facts =
+        Hvert operationsområde som bygget, i sit eget år
+        Alle fly og våben
+era-vietnam = Vietnamkrigens æra (1960-1975)
+    .facts =
+        MiG-17, MiG-21 og SA-2
+        F-4, A-6 og F-111: ingen AMRAAM, HARM eller stealth
+era-cold-war = Den kolde krig (1976-1999)
+    .facts =
+        MiG-29, Flanker og SA-10
+        Stealth, Tornado og F-16
+era-modern = Nutid (2000-2030)
+    .facts =
+        Su-35, S-400 og Pantsir
+        F-22, Super Hornet og NASAMS
+era-any-aircraft = Alle fly
+    .facts =
+        Flyv fly og våben fra enhver æra
+        Fjenden og dens luftforsvar bliver i æraen
 section-opponents = Modstandere
 section-situation = Situation
 section-mission = Mission
@@ -354,12 +430,6 @@ menu-start-slider =
         Starttidspunkt
         Nat fra 18:00 til 06:00
         Bevares af NY MISSION
-menu-realistic-weapons = Realistiske våben
-    .facts =
-        Det rigtige flys begrænsninger
-        2 våbenskakte i stedet for 4
-        Ingen AIM-9- eller AIM-120-missiler
-        Ingen start eller landing på hangarskib
 menu-crash-protection = Havariværn
     .facts =
         Trækker automatisk op nær jorden (understel oppe)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coop i den dynamiske kampagne
     .join = Deltag på en server fra den offentlige liste
     .host = Deltag på en server, eller vær vært for en kampagne og flyv i den
+menu-reference = OPSLAGSVÆRK
+    .facts =
+        Alle fly, køretøjer, skibe og luftforsvar på begge sider
+        Drej og zoom deres 3D-modeller
+ref-helicopters = HELIKOPTERE
+ref-vehicles = KØRETØJER
+ref-ships = SKIBE
+ref-missiles = MISSILER
+ref-hint = Træk for at dreje, rul for at zoome
+ref-fishing-boat = Bevæbnet fiskerbåd
+ref-trawler = Trawler
+ref-submarine = Ubåd
 menu-options = INDSTILLINGER
     .facts =
         Spil: cockpit, HUD og avionikstil, automatisk trim

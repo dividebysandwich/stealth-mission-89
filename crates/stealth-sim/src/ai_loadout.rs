@@ -7,9 +7,13 @@ use serde::{Deserialize, Serialize};
 /// Missile table indices of the friendly fighters' air-to-air missiles.
 pub const AIM120: i32 = 22;
 pub const AIM9: i32 = 23;
+/// The AI's AIM-7 Sparrow (semi-active radar).
+pub const AIM7: i32 = 31;
 /// The enemy's short range infrared missiles: the AA-8, and the later fighters' AA-11.
 pub const AA8: i32 = 17;
 pub const AA11: i32 = 50;
+/// The R-77 (AA-12 Adder): the later enemy fighters' fire-and-forget radar missile.
+pub const AA12: i32 = 73;
 /// Missiles of a patrol: its era's radar missile, and infrared ones for the close fight.
 const PATROL_MISSILES: i32 = 2;
 const PATROL_IR: i32 = 2;
@@ -57,6 +61,7 @@ pub struct AiLoadout {
 impl AiLoadout {
     /// The load of aircraft spec `spec` for `task`; `era_missile` is its era's radar missile.
     pub fn for_task(spec: i32, era_missile: i32, task: FighterTask) -> Self {
+        use crate::ai_missions::{SU30, SU33, SU35};
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match (task, spec) {
@@ -73,8 +78,8 @@ impl AiLoadout {
             (FighterTask::Patrol, _) => {
                 let ir = match spec {
                     21 | 22 => AIM9,
-                    // MiG-29, Su-27, Su-35.
-                    2 | 4 | 32 => AA11,
+                    // MiG-29, Su-27, Su-35, Su-33, Su-30SM.
+                    2 | 4 | SU35 | SU33 | SU30 => AA11,
                     _ => AA8,
                 };
                 stores[0] = store(era_missile, PATROL_MISSILES, Seeker::Radar);
@@ -85,18 +90,25 @@ impl AiLoadout {
     }
 
     /// What a strike or recon aircraft of type `spec` carries to defend itself: the friendly
-    /// jets a pair of Sidewinders (the F-16, F-22, F/A-18E and F-14 AMRAAMs too), the enemy's AA-8s (the
+    /// jets a pair of Sidewinders (the F-16, F-22, F-35C, F/A-18E, F-14 and F-15E AMRAAMs too), the enemy's AA-8s (the
     /// Su-34 AA-10s and AA-11s); the F-117A nothing.
     pub fn self_defence(spec: i32, blue: bool) -> Self {
-        use crate::ai_missions::{A6, A10, AV8B, EA18G, F14, F16, F22, FA18E, TORNADO};
+        use crate::ai_missions::{
+            A6, A10, AV8B, EA18G, F4E, F14, F15E, F16, F22, F35C, F111, FA18E, RAFALE, TORNADO,
+        };
         let store = |missile, count, seeker| Store { missile, count, seeker };
         let mut stores = [Store::default(); 3];
         match spec {
-            F16 | F22 | FA18E | EA18G | F14 => {
+            F16 | F22 | F35C | FA18E | EA18G | F14 | F15E | RAFALE => {
                 stores[0] = store(AIM120, 2, Seeker::Radar);
                 stores[1] = store(AIM9, 2, Seeker::Ir);
             }
-            TORNADO | AV8B | A10 | A6 => stores[0] = store(AIM9, 2, Seeker::Ir),
+            TORNADO | AV8B | A10 | A6 | F111 => stores[0] = store(AIM9, 2, Seeker::Ir),
+            // The F-4E: Sparrows in its wells, Sidewinders on the inboard pylons' rails.
+            F4E => {
+                stores[0] = store(AIM7, 2, Seeker::Radar);
+                stores[1] = store(AIM9, 2, Seeker::Ir);
+            }
             31 if !blue => {
                 stores[0] = store(21, 2, Seeker::Radar);
                 stores[1] = store(AA11, 2, Seeker::Ir);

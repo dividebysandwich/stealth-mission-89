@@ -29,6 +29,12 @@ headquarters and armour). Per family of theaters:
 - The Persian Gulf (Iranian Hawks): the M192 triple launcher with three MIM-23s; the AN/MPQ-50
   pulse acquisition radar (turning), the AN/MPQ-46 illuminator and the battery control van.
 
+- The shared SAM models (`-- --sams assets/models/sams.glb`, `SYSTEMS`): every system's
+  launcher and radar for the sites whose radar type is another system than their theater's
+  models, among them the S-200 (SA-5): the 5P72 launcher with its 5V21 missile on a pad, the
+  5N62 "Square Pair" (turning) on its mound; and the 2K12 Kub (SA-6): the 2P25 TEL with three
+  3M9s, the 1S91 "Straight Flush" (its antennas turning) with its generator.
+
 Each root keeps its name, `attr` and `lod_dists`. The finest level holds the ground (a
 revetment, always drawn), `_s1v0` the intact unit with its turning antennas (`_part1` slot 16,
 `_part2` slot 15, yaw), `_s1v1` the wreck, `_s10v1` the radars' lights at night; the next level
@@ -1151,6 +1157,265 @@ def hawk_radar(p):
             "lights": {RED_LIGHT: [(0.0, 0.9, 4.8)], WHITE_LIGHT: [(-9.8, -5.3, 3.0)]}}
 
 
+# ------------------------------------------------------------------- S-200 (SA-5 Gammon)
+
+def v860(paint=MISSILE):
+    """The 5V21 (V-860) missile, 10.8 m long, tail at y = 0: the sustainer (0.86 m) with its
+    four long low wings and the tail controls, the four strap-on boosters round its rear."""
+    g = frustum((0, 0, 0), (0, 8.6, 0), 0.43, 0.43, paint, n=10)
+    g.add(frustum((0, 8.6, 0), (0, 10.8, 0), 0.43, 0.02, paint, n=10, caps=False))
+    g.add(frustum((0, -0.1, 0), (0, 0.0, 0), 0.3, 0.38, DARK, n=8))
+    g.add(cross_fins(0.42, 1.45, 7.2, 4.6, 3.2, 0.6, paint))
+    g.add(cross_fins(0.42, 0.95, 0.9, 0.9, 0.5, 0.4, paint))
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        x, z = 0.75 * math.cos(a), 0.75 * math.sin(a)
+        b = frustum((x, -0.4, z), (x, 4.2, z), 0.3, 0.3, paint, n=8)
+        b.add(frustum((x, 4.2, z), (x, 4.9, z), 0.3, 0.02, paint, n=8, caps=False))
+        b.add(fin(1.0, 1.55, 0.5, 0.9, 0.1, 0.5, 45 + 90 * k, paint))
+        g.add(b)
+    return g
+
+
+SA5_PIVOT = (0.0, -1.2, 2.6)
+SA5_ELEVATION = 35.0
+
+
+def sa5_rail(p, burnt=False):
+    """The 5P72's long launch beam with its missile riding on top, level about the trunnions
+    (the origin)."""
+    paint = BURNT if burnt else p.camo
+    g = block(-0.35, 0.35, -2.5, 9.5, -0.45, 0.15, paint, taper=0.05)
+    g.add(block(-0.55, 0.55, -2.8, -1.2, -0.75, 0.2, paint))
+    for y in (0.5, 4.0, 7.5):
+        g.add(block(-0.45, 0.45, y - 0.2, y + 0.2, -0.6, 0.25, paint))
+    if not burnt:
+        g.add(moved(v860(), (0, -2.2, 1.35)))
+        g.add(block(-0.1, 0.1, -1.5, 8.8, 0.15, 0.9, DARK))
+    return g
+
+
+def sa5_mount(p, burnt=False):
+    """The 5P72 launcher: its turntable on a low cruciform base, the high cheeks holding the
+    beam, raised 35 degrees towards +y, and the elevating rams."""
+    paint = BURNT if burnt else p.camo
+    dark = BURNT if burnt else p.camo_dark
+    steel = BURNT if burnt else STEEL
+    g = Geo()
+    for a in (0, 90, 180, 270):
+        leg = block(-0.25, 0.25, 0.8, 4.2, 0.0, 0.55, dark)
+        leg.add(block(-0.5, 0.5, 3.8, 4.6, 0.0, 0.2, steel))
+        g.add(leg.rotated_z(math.radians(a)))
+    g.add(frustum((0, 0, 0.0), (0, 0, 1.1), 1.6, 1.4, paint, n=12))
+    g.add(frustum((0, 0, 1.1), (0, 0, 1.45), 2.1, 2.1, paint, n=12))
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.65, sx * 1.0))
+        g.add(block(x0, x1, -2.0, 0.6, 1.45, 3.0, paint, taper_y=0.35))
+    g.add(block(1.2, 2.0, -1.6, -0.4, 1.45, 2.4, dark))
+    el = math.radians(SA5_ELEVATION if not burnt else 5.0)
+    pivot = v3(SA5_PIVOT)
+    g.add(moved(sa5_rail(p, burnt).rotated_x(el), pivot))
+    for sx in (-1, 1):
+        top = pivot + v3((sx * 0.4, 3.5 * math.cos(el) + 0.4 * math.sin(el), 3.5 * math.sin(el) - 0.4 * math.cos(el)))
+        g.add(beam((sx * 0.4, 1.4, 1.45), top, 0.24, steel))
+    return g
+
+
+def sa5_ground(p):
+    """A concrete pad with the loading machine's short rail track running out behind it."""
+    rng = random.Random(72)
+    g = sites.blob(0, 0, 6.5, 0.02, GRAVEL, rng, n=12)
+    g.add(sites.flat(-4.5, 4.5, -4.5, 4.5, 0.04, sites.CONCRETE))
+    for x in (-1.5, 1.5):
+        g.add(sites.flat(x - 0.08, x + 0.08, -22.0, -4.5, 0.06, STEEL.hi))
+    for k in range(12):
+        y = -5.0 - 1.4 * k
+        g.add(sites.flat(-2.0, 2.0, y - 0.15, y + 0.15, 0.05, DARK.hi))
+    return g
+
+
+def sa5_launcher(p):
+    rng = random.Random(5)
+    intact = sa5_mount(p)
+    wreck = moved(sa5_mount(p, burnt=True).rotated_z(math.radians(-10)), (0, 0, -0.1))
+    wreck.add(scorch(6.5, rng))
+    # The missile thrown off the beam: the sustainer across the pad, two boosters beside it.
+    body = frustum((0, 0, 0), (0, 8.6, 0), 0.43, 0.43, BURNT, n=10)
+    body.add(cross_fins(0.42, 1.45, 7.2, 4.6, 3.2, 0.6, BURNT))
+    wreck.add(turned(moved(body, (0, 0, 0.43)), 75, (-4.5, 3.0, 0.0)))
+    for k, (x, y, h) in enumerate(((3.5, -4.0, 20), (-5.5, -3.0, 140))):
+        b = frustum((0, 0, 0.3), (0, 4.2, 0.3), 0.3, 0.3, BURNT, n=8)
+        wreck.add(turned(b, h, (x, y, 0.0)))
+    return {"ground": sa5_ground(p), "lines": Geo(), "intact": intact, "destroyed": wreck,
+            "hull": sa5_mount(p), "lights": {}}
+
+
+def square_pair_antennas(p):
+    """The 5N62's cabin K-1 on its turntable (origin at the turntable's top): the big main
+    dish and the smaller one beside it on the front, facing +y and raised a little."""
+    g = block(-2.0, 2.0, -2.8, 1.6, 0.0, 2.6, p.camo, taper=0.04, taper_y=0.04)
+    g.add(block(-1.2, 1.2, -2.4, 0.4, 2.6, 2.9, p.camo_dark))
+    big = dish(2.05, 0.9, p.camo, APERTURE, n=12, feed=DARK.hi).rotated_x(math.radians(10))
+    g.add(moved(big, (-1.0, 2.6, 2.6)))
+    small = dish(0.95, 0.45, p.camo, APERTURE, n=10, feed=DARK.hi).rotated_x(math.radians(10))
+    g.add(moved(small, (2.0, 2.2, 2.0)))
+    g.add(block(-2.6, 0.6, 1.4, 1.9, 1.0, 1.6, STEEL))
+    g.add(block(1.4, 2.6, 1.4, 1.9, 1.3, 1.7, STEEL))
+    return g
+
+
+SQUARE_PAIR_PIVOT = (0.0, 0.0, 4.2)
+
+
+def square_pair_base(p):
+    """The earth mound the 5N62 stands on, its concrete top and the turntable's pedestal."""
+    g = frustum((0, 0, 0), (0, 0, 3.2), 11.0, 6.5, p.earth, n=16)
+    g.add(sites.flat(-4.5, 4.5, -4.5, 4.5, 3.24, sites.CONCRETE))
+    g.add(frustum((0, 0, 3.2), (0, 0, 4.2), 1.9, 1.7, p.camo_dark, n=10))
+    # The ramp up the mound.
+    g.face([(-2.0, -16.0, 0.02), (2.0, -16.0, 0.02), (2.0, -6.5, 3.2), (-2.0, -6.5, 3.2)], GRAVEL, (0, 0, 10))
+    return g
+
+
+SP_VANS = [(-16.0, -12.0, 20.0), (14.0, -14.0, -15.0), (18.0, 6.0, 100.0)]
+
+
+def square_pair_site(p):
+    """An S-200 battery's centre: the 5N62 "Square Pair" illumination radar (turning) on its
+    mound, the control cabins and the diesel generator round it."""
+    rng = random.Random(62)
+    ground = square_pair_base(p)
+    intact = Geo()
+    for k, (x, y, h) in enumerate(SP_VANS):
+        intact.add(turned(van(7.5 if k < 2 else 5.5, p.camo), h, (x, y, 0.0)))
+    lines = Geo()
+    for x, y, _ in SP_VANS:
+        lines.line((0.0, -9.0, 0.05), (x, y, 0.05), CABLE)
+    ant = square_pair_antennas(p)
+    wreck = Geo()
+    for k, (x, y, h) in enumerate(SP_VANS):
+        wreck.add(turned(wreck_of(van(7.5 if k < 2 else 5.5, p.camo), tilt=2.0, roll=-3.0), h, (x, y, 0.0)))
+    wreck.add(moved(ant.recolour(BURNT).rotated_x(math.radians(-25)), (0.5, -1.0, 3.6)))
+    wreck.add(moved(scorch(6.0, rng), (0, 0, 3.22)))
+    return {"ground": ground, "lines": lines, "intact": intact, "destroyed": wreck,
+            "parts": [(ant, SQUARE_PAIR_PIVOT, 16)],
+            "hull": moved(block(-2.0, 2.0, -2.8, 1.6, 0.0, 2.6, p.camo), SQUARE_PAIR_PIVOT),
+            "lights": {RED_LIGHT: [(0.0, -1.0, 7.3)], WHITE_LIGHT: [(-14.0, -12.0, 3.4)]}}
+
+
+# ----------------------------------------------------------------------- 2K12 Kub (SA-6 Gainful)
+
+def m9(paint=WHITE):
+    """The 3M9 missile, 5.8 m long, 0.335 m across, tail at y = 0: the cruciform wings over its
+    middle, the tail fins, the ramjet's four intakes along the body."""
+    g = frustum((0, 0, 0), (0, 4.9, 0), 0.167, 0.167, paint, n=8)
+    g.add(frustum((0, 4.9, 0), (0, 5.8, 0), 0.167, 0.01, paint, n=8, caps=False))
+    g.add(frustum((0, -0.1, 0), (0, 0.0, 0), 0.12, 0.15, DARK, n=8))
+    g.add(cross_fins(0.16, 0.62, 3.55, 1.0, 3.0, 0.5, paint))
+    g.add(cross_fins(0.16, 0.6, 0.75, 0.75, 0.35, 0.35, paint))
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        x, z = 0.2 * math.cos(a), 0.2 * math.sin(a)
+        g.add(frustum((x, 1.0, z), (x, 2.9, z), 0.07, 0.07, paint, n=4))
+    return g
+
+
+def gm578(paint, dark):
+    """The GM-578 tracked chassis, 7.4 m long and 3.2 m wide over the tracks, nose to +y."""
+    g = Geo()
+    prof = [(-3.7, 0.45), (-3.75, 1.6), (2.4, 1.65), (3.75, 0.95), (3.55, 0.45)]
+    g.add(mklib.side_prism(prof, -1.05, 1.05, paint))
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 1.05, sx * 1.6))
+        g.add(block(x0, x1, -3.7, 3.4, 1.05, 1.6, paint))
+        g.add(ad.running_gear(sx * 1.33, 0.45, [2.5, 1.4, 0.3, -0.8, -1.9, -2.9], 0.32,
+                              (3.3, 0.9, 0.28), (-3.4, 0.7, 0.28), dark, rollers=(1.9, -0.25, -2.4),
+                              track=TYRE, hub=STEEL))
+    g.add(block(-1.5, -0.2, 1.6, 2.4, 1.65, 2.05, paint, taper=0.06, taper_y=0.15))
+    g.face([(-1.35, 2.42, 1.75), (-0.35, 2.42, 1.75), (-0.35, 2.42, 1.95), (-1.35, 2.42, 1.95)], GLASS, (0, 1.0, 1.85))
+    g.add(block(-0.8, 0.8, -3.6, -2.8, 1.6, 1.72, dark))
+    return g
+
+
+def kub_launcher_top(paint, dark, burnt=False):
+    """The 2P25's launcher (origin at its turntable on the deck): the cradle with three
+    missiles side by side, raised towards +y."""
+    g = frustum((0, 0, 0), (0, 0, 0.35), 1.2, 1.15, paint, n=12)
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.25, sx * 0.55))
+        g.add(block(x0, x1, -1.0, 0.5, 0.35, 1.0, dark, taper_y=0.3))
+    cradle = block(-1.45, 1.45, -0.3, 0.3, -0.15, 0.1, paint)
+    for x in (-1.05, 0.0, 1.05):
+        cradle.add(block(x - 0.08, x + 0.08, -2.5, 2.6, 0.1, 0.25, dark))
+        if not burnt:
+            cradle.add(moved(m9(), (x, -2.6, 0.45)))
+    el = math.radians(20.0 if not burnt else 2.0)
+    g.add(moved(cradle.rotated_x(el), (0, -0.3, 0.9)))
+    return g
+
+
+KUB_TURNTABLE = (0.0, -1.0, 1.65)
+
+
+def kub_launcher(p):
+    """The 2P25 TEL."""
+    rng = random.Random(25)
+    intact = gm578(p.camo, p.camo_dark).add(moved(kub_launcher_top(p.camo, p.camo_dark), KUB_TURNTABLE))
+    wreck = wreck_of(gm578(p.camo, p.camo_dark), sink=0.3)
+    wreck.add(moved(kub_launcher_top(p.camo, p.camo_dark, burnt=True).recolour(BURNT).rotated_z(math.radians(-25)),
+                    v3(KUB_TURNTABLE) + v3((-0.3, 0.2, -0.4))))
+    wreck.add(turned(m9(BURNT), 60, (-3.0, 2.0, 0.2)))
+    wreck.add(turned(m9(BURNT), 200, (2.6, -3.0, 0.2)))
+    wreck.add(scorch(5.0, rng))
+    return {"ground": Geo(), "lines": Geo(), "intact": intact, "destroyed": wreck,
+            "hull": gm578(p.camo, p.camo_dark).add(moved(kub_launcher_top(p.camo, p.camo_dark), KUB_TURNTABLE)),
+            "lights": {}}
+
+
+def straight_flush_antennas(p):
+    """The 1S91's antenna group (origin at its turret ring): the tracking and illuminating
+    dish below, the search radar's wide reflector on top, all turning together, facing +y."""
+    g = frustum((0, 0, 0), (0, 0, 0.5), 1.1, 1.0, p.camo, n=10)
+    g.add(block(-0.9, 0.9, -1.2, 0.9, 0.5, 1.6, p.camo, taper=0.06, taper_y=0.08))
+    g.add(moved(dish(0.85, 0.45, p.camo, APERTURE, feed=DARK.hi), (0, 1.25, 1.2)))
+    g.add(frustum((0, -0.3, 1.6), (0, -0.3, 2.3), 0.22, 0.18, STEEL, n=6))
+    refl = Geo()
+    n, w, h = 7, 3.6, 1.15
+    for k in range(n):
+        x0, x1 = -w / 2 + w * k / n, -w / 2 + w * (k + 1) / n
+        y0, y1 = 0.35 * (x0 / (w / 2)) ** 2, 0.35 * (x1 / (w / 2)) ** 2
+        refl.face2([(x0, -y0, 0), (x1, -y1, 0), (x1, -y1, h), (x0, -y0, h)], p.camo)
+    refl.add(block(-w / 2, w / 2, -0.55, -0.4, -0.08, 0.08, STEEL))
+    g.add(moved(refl.rotated_x(math.radians(-12)), (0, -0.1, 2.3)))
+    g.add(beam((0, -0.2, 2.4), (0, 1.0, 2.9), 0.07, STEEL))
+    g.add(block(-0.15, 0.15, 0.95, 1.1, 2.8, 3.0, DARK))
+    return g
+
+
+SF_TURRET = (0.0, -0.6, 1.65)
+SF_VAN = (12.0, -6.0, 200.0)
+
+
+def straight_flush_site(p):
+    """A Kub battery's centre: the 1S91 "Straight Flush" on its GM-568 chassis (the antennas
+    turning) and the generator truck beside it."""
+    rng = random.Random(91)
+    intact = gm578(p.camo, p.camo_dark)
+    vx, vy, vh = SF_VAN
+    intact.add(turned(van(6.0, p.camo), vh, (vx, vy, 0.0)))
+    lines = Geo()
+    lines.line((1.6, -2.0, 0.05), (vx, vy, 0.05), CABLE)
+    ant = straight_flush_antennas(p)
+    wreck = wreck_of(gm578(p.camo, p.camo_dark), sink=0.3)
+    wreck.add(moved(ant.recolour(BURNT).rotated_x(math.radians(-70)), v3(SF_TURRET) + v3((0.6, -2.4, -1.1))))
+    wreck.add(turned(wreck_of(van(6.0, p.camo)), vh, (vx, vy, 0.0)))
+    wreck.add(scorch(5.0, rng))
+    return {"ground": Geo(), "lines": lines, "intact": intact, "destroyed": wreck,
+            "parts": [(ant, SF_TURRET, 16)],
+            "hull": gm578(p.camo, p.camo_dark).add(moved(ant, SF_TURRET)),
+            "lights": {RED_LIGHT: [(0.0, -0.6, 4.75)]}}
+
+
 # ----------------------------------------------------------------------------------- assembly
 
 def last_dot(root):
@@ -1243,6 +1508,45 @@ THEATERS = {
 }
 
 
+# The shared SAM models (assets/models/sams.glb): drawn instead of a site's own tile models
+# where its radar type is another system than its theater library's models (src/sam_sites.rs:
+# an era's radars, the S-200 sites of the S-75 theaters). Per system, in this order, its
+# launcher and its radar (the battery's centre), in forest and in desert paint: the model
+# number is 4 system + 2 desert + radar. The Osa battery is its TELARs alone.
+SYSTEMS = [
+    ("sa2", sa2_launcher, fan_song_site),
+    ("s300", s300_launcher, s300_radar),
+    ("hawk", hawk_launcher, hawk_radar),
+    ("buk", buk_launcher, buk_radar),
+    ("pantsir", pantsir_unit, pantsir_battery),
+    ("tor", tor_unit, tor_battery),
+    ("osa", osa_unit, osa_unit),
+    ("sa5", sa5_launcher, square_pair_site),
+    ("kub", kub_launcher, straight_flush_site),
+]
+SAMS_DOT = 220
+
+
+def sams(out):
+    """Builds and exports the shared SAM models."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mklib.load_palette(os.path.join(ROOT, "assets", "palettes", "tod_central_europe.ron"))
+    for k, (_, launcher, radar) in enumerate(SYSTEMS):
+        for d, paints in enumerate((FOREST, DESERT)):
+            for r, (unit, kind) in enumerate(((launcher, "sa_missile"), (radar, "sam_radar"))):
+                name = f"sams_{4 * k + 2 * d + r:03d}"
+                root = bpy.data.objects.new(name, None)
+                bpy.context.scene.collection.objects.link(root)
+                root["attr"] = MODERN_ATTR
+                root["lod_dists"] = list(DISTS[kind])
+                build(name, unit(paints), DISTS[kind], SAMS_DOT)
+    bpy.ops.export_scene.gltf(
+        filepath=out, export_format="GLB", export_extras=True, export_yup=True, export_texcoords=False,
+        export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,
+        use_mesh_edges=True, use_mesh_vertices=True,
+    )
+
+
 def models(theater):
     """{root name: (builder, switch distances, the root standing in for its dot and attributes
     or None)} of a theater's SAM models."""
@@ -1255,6 +1559,9 @@ def models(theater):
 
 def main():
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if only[:1] == ["--sams"]:
+        sams(only[1])
+        return
     for theater in THEATERS:
         if only and theater not in only:
             continue

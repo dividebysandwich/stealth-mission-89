@@ -49,7 +49,7 @@ fn dist(a: (i32, i32), b: (i32, i32)) -> f64 {
 }
 
 fn pos(o: &WorldObject) -> (i32, i32) {
-    (o.x as u16 as i32, o.y as u16 as i32)
+    (o.x, o.y)
 }
 
 /// An enemy place on land the column sets off from: not a SAM or radar site, an airfield, a

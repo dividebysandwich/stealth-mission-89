@@ -1,0 +1,2043 @@
+{
+  "faces": [
+    {
+      "control": "StrikeEagle(Pb(0))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        625.0,
+        21.72222137451172,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(5))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        753.0,
+        21.72222137451172,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(1))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        625.0,
+        35.166664123535156,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(6))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        753.0,
+        35.166664123535156,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(2))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        625.0,
+        48.61111068725586,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(7))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        753.0,
+        48.61111068725586,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(3))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        625.0,
+        62.05555725097656,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(8))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        753.0,
+        62.05555725097656,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(4))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        625.0,
+        75.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Pb(9))",
+      "key": "Item(Label(\"\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        753.0,
+        75.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(GrecLeft)",
+      "key": "Item(Label(\"GREC\\nC/M\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        654.6300048828125,
+        112.66666412353516,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(1))",
+      "key": "Item(Label(\"A\\n1\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        671.4599609375,
+        112.66666412353516,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(2))",
+      "key": "Item(Label(\"N\\n2\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        688.2899780273438,
+        112.66666412353516,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(3))",
+      "key": "Item(Label(\"B\\n3\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        705.1199951171875,
+        112.66666412353516,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(GrecRight)",
+      "key": "Item(Label(\"GREC\\nC/M\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        721.949951171875,
+        112.66666412353516,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Mark)",
+      "key": "Item(Label(\"MARK\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        654.6300048828125,
+        130.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(4))",
+      "key": "Item(Label(\"W\\n4\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        671.4599609375,
+        130.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(5))",
+      "key": "Item(Label(\"M\\n5\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        688.2899780273438,
+        130.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(6))",
+      "key": "Item(Label(\"E\\n6\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        705.1199951171875,
+        130.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Ip)",
+      "key": "Item(Label(\"I/P\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        721.949951171875,
+        130.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Dot)",
+      "key": "Item(Label(\".\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        654.6300048828125,
+        148.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(7))",
+      "key": "Item(Label(\":\\n7\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        671.4599609375,
+        148.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(8))",
+      "key": "Item(Label(\"S\\n8\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        688.2899780273438,
+        148.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(9))",
+      "key": "Item(Label(\"C\\n9\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        705.1199951171875,
+        148.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Shf)",
+      "key": "Item(Label(\"SHF\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        721.949951171875,
+        148.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Ap)",
+      "key": "Item(Label(\"A/P\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        654.6300048828125,
+        166.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Clr)",
+      "key": "Item(Label(\"CLR\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        671.4599609375,
+        166.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Digit(0))",
+      "key": "Item(Label(\"-\\n0\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        688.2899780273438,
+        166.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Data)",
+      "key": "Item(Label(\"DATA\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        705.1199951171875,
+        166.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(Menu)",
+      "key": "Item(Label(\"MENU\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        721.949951171875,
+        166.66665649414062,
+        13.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "StrikeEagle(EmisLmt)",
+      "key": "Item(Label(\"EMIS\\nLMT\", 15, 5))",
+      "kind": "lamp",
+      "rect": [
+        744.0750122070312,
+        166.66665649414062,
+        15.420000076293945,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fire, Some(\"ENG FIRE\\nLEFT\")))",
+      "kind": null,
+      "rect": [
+        -175.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Trak, Some(\"AI\")))",
+      "kind": null,
+      "rect": [
+        -175.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fire, Some(\"ENG FIRE\\nRIGHT\")))",
+      "kind": null,
+      "rect": [
+        -150.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Rad, Some(\"SAM\")))",
+      "kind": null,
+      "rect": [
+        -150.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CANOPY\\nUNLOCKED\", 54, 55))",
+      "kind": null,
+      "rect": [
+        -125.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"OBST\", 54, 55))",
+      "kind": null,
+      "rect": [
+        -125.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"LOW ALT\", 54, 55))",
+      "kind": null,
+      "rect": [
+        -100.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"TF FAIL\", 54, 55))",
+      "kind": null,
+      "rect": [
+        -100.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Eng, Some(\"ENGINE\")))",
+      "kind": null,
+      "rect": [
+        -50.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Av, Some(\"AV BIT\")))",
+      "kind": null,
+      "rect": [
+        -50.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"HYD\", 16, 43))",
+      "kind": null,
+      "rect": [
+        -25.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"L GEN\", 16, 43))",
+      "kind": null,
+      "rect": [
+        -25.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Fc, Some(\"FLT\\nCONTR\")))",
+      "kind": null,
+      "rect": [
+        0.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"R GEN\", 16, 43))",
+      "kind": null,
+      "rect": [
+        0.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(LowFuel, Some(\"FUEL\\nLOW\")))",
+      "kind": null,
+      "rect": [
+        25.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"EMIS LMT\", 16, 43))",
+      "kind": null,
+      "rect": [
+        25.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MASTER\\nARM\", 45, 44))",
+      "kind": null,
+      "rect": [
+        50.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"NUCLEAR\", 45, 44))",
+      "kind": null,
+      "rect": [
+        50.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Auto, Some(\"A/P\")))",
+      "kind": null,
+      "rect": [
+        75.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"UNARMED\\nNO ATF\", 45, 44))",
+      "kind": null,
+      "rect": [
+        75.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"PROGRAM\", 45, 44))",
+      "kind": null,
+      "rect": [
+        100.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(ChaffAct, Some(\"CHAFF\")))",
+      "kind": null,
+      "rect": [
+        100.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"MINIMUM\", 45, 44))",
+      "kind": null,
+      "rect": [
+        125.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(FlareAct, Some(\"FLARE\")))",
+      "kind": null,
+      "rect": [
+        125.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"DISPLAY\\nFLOW LOW\", 45, 44))",
+      "kind": null,
+      "rect": [
+        150.0,
+        -124.0,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"OXYGEN\", 45, 44))",
+      "kind": null,
+      "rect": [
+        150.0,
+        -113.5,
+        23.5,
+        9.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(MasterCaution)",
+      "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
+      "kind": "cap",
+      "rect": [
+        -75.0,
+        -124.0,
+        23.5,
+        20.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Air, Some(\"A/A\")))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        130.0,
+        18.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Gnd, Some(\"A/G\")))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        141.0,
+        18.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Nav, Some(\"NAV\")))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        152.0,
+        18.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"INST\", 45, 44))",
+      "kind": null,
+      "rect": [
+        -190.0,
+        163.0,
+        18.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "instrument": "asi_x100",
+      "key": "Item(Dial(Airspeed))",
+      "kind": null,
+      "rect": [
+        -84.0,
+        128.0,
+        48.0,
+        48.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "alt_aau34",
+      "key": "Item(Dial(Altimeter))",
+      "kind": null,
+      "rect": [
+        34.0,
+        128.0,
+        48.0,
+        48.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "fuel_qty",
+      "key": "Item(Dial(Fuel))",
+      "kind": null,
+      "rect": [
+        94.0,
+        127.0,
+        50.0,
+        50.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "cabin_alt",
+      "key": "Item(Dial(CabinAlt))",
+      "kind": null,
+      "rect": [
+        -141.0,
+        129.0,
+        46.0,
+        46.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "clock",
+      "key": "Item(Dial(Clock))",
+      "kind": null,
+      "rect": [
+        149.0,
+        129.0,
+        46.0,
+        46.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "instrument": "vvi",
+      "key": "Item(Dial(Climb))",
+      "kind": null,
+      "rect": [
+        -24.0,
+        186.0,
+        48.0,
+        48.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"EMERG BK\\nSTEER\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -66.0,
+        242.0,
+        34.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Hazard)",
+      "kind": null,
+      "rect": [
+        -66.0,
+        254.0,
+        34.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"RUD PED\\nADJ\", 15, 5))",
+      "kind": null,
+      "rect": [
+        32.0,
+        242.0,
+        34.0,
+        11.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Hazard)",
+      "kind": null,
+      "rect": [
+        -382.0,
+        112.0,
+        40.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"FLAP\\nTRANS\", 16, 43))",
+      "kind": null,
+      "rect": [
+        -318.0,
+        140.0,
+        22.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Flaps, Some(\"FLAP\")))",
+      "kind": null,
+      "rect": [
+        -318.0,
+        151.0,
+        22.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"CAUTION: DO NOT LOWER\\nGEAR ABOVE 300 KNOTS\", 15, 55))",
+      "kind": null,
+      "rect": [
+        -372.0,
+        196.0,
+        110.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(GearLights)",
+      "kind": null,
+      "rect": [
+        -256.0,
+        192.0,
+        34.0,
+        28.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Volume)",
+      "key": "Item(Label(\"VOL\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        610.0,
+        111.66666412353516,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Action(Volume)",
+      "key": "Item(Label(\"VOL\", 15, 5))",
+      "kind": "cap",
+      "rect": [
+        756.0,
+        111.66666412353516,
+        18.0,
+        18.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Action(Ecm)",
+      "key": "Button(Ecm, Some(\"ICS\"))",
+      "kind": "cap",
+      "rect": [
+        1020.0,
+        150.0,
+        26.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"SET 1\\nFAIL\", 16, 43))",
+      "kind": null,
+      "rect": [
+        1052.0,
+        150.0,
+        20.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Lamp(Jam, Some(\"JAM\")))",
+      "kind": null,
+      "rect": [
+        1052.0,
+        166.0,
+        20.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Chaff)",
+      "key": "Item(Label(\"CHAFF\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        1096.0,
+        150.0,
+        26.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flare)",
+      "key": "Item(Label(\"FLARE\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        1126.0,
+        150.0,
+        26.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        1110.0,
+        440.0,
+        30.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flir)",
+      "key": "Item(Label(\"TGT\\nFLIR\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -1050.0,
+        300.0,
+        26.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"LASER\\nARM\", 15, 5))",
+      "kind": null,
+      "rect": [
+        -1050.0,
+        318.0,
+        26.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 0)",
+      "key": "Osb(Third, 0)",
+      "kind": "osb",
+      "rect": [
+        -342.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 1)",
+      "key": "Osb(Third, 1)",
+      "kind": "osb",
+      "rect": [
+        -316.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 2)",
+      "key": "Osb(Third, 2)",
+      "kind": "osb",
+      "rect": [
+        -290.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 3)",
+      "key": "Osb(Third, 3)",
+      "kind": "osb",
+      "rect": [
+        -264.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 4)",
+      "key": "Osb(Third, 4)",
+      "kind": "osb",
+      "rect": [
+        -238.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 5)",
+      "key": "Osb(Third, 5)",
+      "kind": "osb",
+      "rect": [
+        -342.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 6)",
+      "key": "Osb(Third, 6)",
+      "kind": "osb",
+      "rect": [
+        -316.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 7)",
+      "key": "Osb(Third, 7)",
+      "kind": "osb",
+      "rect": [
+        -290.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 8)",
+      "key": "Osb(Third, 8)",
+      "kind": "osb",
+      "rect": [
+        -264.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 9)",
+      "key": "Osb(Third, 9)",
+      "kind": "osb",
+      "rect": [
+        -238.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 10)",
+      "key": "Osb(Third, 10)",
+      "kind": "osb",
+      "rect": [
+        -363.0,
+        -41.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 11)",
+      "key": "Osb(Third, 11)",
+      "kind": "osb",
+      "rect": [
+        -363.0,
+        -15.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 12)",
+      "key": "Osb(Third, 12)",
+      "kind": "osb",
+      "rect": [
+        -363.0,
+        11.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 13)",
+      "key": "Osb(Third, 13)",
+      "kind": "osb",
+      "rect": [
+        -363.0,
+        37.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 14)",
+      "key": "Osb(Third, 14)",
+      "kind": "osb",
+      "rect": [
+        -363.0,
+        63.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 15)",
+      "key": "Osb(Third, 15)",
+      "kind": "osb",
+      "rect": [
+        -215.0,
+        -41.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 16)",
+      "key": "Osb(Third, 16)",
+      "kind": "osb",
+      "rect": [
+        -215.0,
+        -15.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 17)",
+      "key": "Osb(Third, 17)",
+      "kind": "osb",
+      "rect": [
+        -215.0,
+        11.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 18)",
+      "key": "Osb(Third, 18)",
+      "kind": "osb",
+      "rect": [
+        -215.0,
+        37.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Third, 19)",
+      "key": "Osb(Third, 19)",
+      "kind": "osb",
+      "rect": [
+        -215.0,
+        63.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 0)",
+      "key": "Osb(Left, 0)",
+      "kind": "osb",
+      "rect": [
+        -164.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 1)",
+      "key": "Osb(Left, 1)",
+      "kind": "osb",
+      "rect": [
+        -134.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 2)",
+      "key": "Osb(Left, 2)",
+      "kind": "osb",
+      "rect": [
+        -104.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 3)",
+      "key": "Osb(Left, 3)",
+      "kind": "osb",
+      "rect": [
+        -74.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 4)",
+      "key": "Osb(Left, 4)",
+      "kind": "osb",
+      "rect": [
+        -44.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 5)",
+      "key": "Osb(Left, 5)",
+      "kind": "osb",
+      "rect": [
+        -164.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 6)",
+      "key": "Osb(Left, 6)",
+      "kind": "osb",
+      "rect": [
+        -134.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 7)",
+      "key": "Osb(Left, 7)",
+      "kind": "osb",
+      "rect": [
+        -104.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 8)",
+      "key": "Osb(Left, 8)",
+      "kind": "osb",
+      "rect": [
+        -74.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 9)",
+      "key": "Osb(Left, 9)",
+      "kind": "osb",
+      "rect": [
+        -44.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 10)",
+      "key": "Osb(Left, 10)",
+      "kind": "osb",
+      "rect": [
+        -187.0,
+        -66.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 11)",
+      "key": "Osb(Left, 11)",
+      "kind": "osb",
+      "rect": [
+        -187.0,
+        -36.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 12)",
+      "key": "Osb(Left, 12)",
+      "kind": "osb",
+      "rect": [
+        -187.0,
+        -6.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 13)",
+      "key": "Osb(Left, 13)",
+      "kind": "osb",
+      "rect": [
+        -187.0,
+        24.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 14)",
+      "key": "Osb(Left, 14)",
+      "kind": "osb",
+      "rect": [
+        -187.0,
+        54.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 15)",
+      "key": "Osb(Left, 15)",
+      "kind": "osb",
+      "rect": [
+        -19.0,
+        -66.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 16)",
+      "key": "Osb(Left, 16)",
+      "kind": "osb",
+      "rect": [
+        -19.0,
+        -36.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 17)",
+      "key": "Osb(Left, 17)",
+      "kind": "osb",
+      "rect": [
+        -19.0,
+        -6.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 18)",
+      "key": "Osb(Left, 18)",
+      "kind": "osb",
+      "rect": [
+        -19.0,
+        24.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 19)",
+      "key": "Osb(Left, 19)",
+      "kind": "osb",
+      "rect": [
+        -19.0,
+        54.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 0)",
+      "key": "Osb(Right, 0)",
+      "kind": "osb",
+      "rect": [
+        32.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 1)",
+      "key": "Osb(Right, 1)",
+      "kind": "osb",
+      "rect": [
+        62.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 2)",
+      "key": "Osb(Right, 2)",
+      "kind": "osb",
+      "rect": [
+        92.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 3)",
+      "key": "Osb(Right, 3)",
+      "kind": "osb",
+      "rect": [
+        122.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 4)",
+      "key": "Osb(Right, 4)",
+      "kind": "osb",
+      "rect": [
+        152.0,
+        -86.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 5)",
+      "key": "Osb(Right, 5)",
+      "kind": "osb",
+      "rect": [
+        32.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 6)",
+      "key": "Osb(Right, 6)",
+      "kind": "osb",
+      "rect": [
+        62.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 7)",
+      "key": "Osb(Right, 7)",
+      "kind": "osb",
+      "rect": [
+        92.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 8)",
+      "key": "Osb(Right, 8)",
+      "kind": "osb",
+      "rect": [
+        122.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 9)",
+      "key": "Osb(Right, 9)",
+      "kind": "osb",
+      "rect": [
+        152.0,
+        76.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 10)",
+      "key": "Osb(Right, 10)",
+      "kind": "osb",
+      "rect": [
+        9.0,
+        -66.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 11)",
+      "key": "Osb(Right, 11)",
+      "kind": "osb",
+      "rect": [
+        9.0,
+        -36.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 12)",
+      "key": "Osb(Right, 12)",
+      "kind": "osb",
+      "rect": [
+        9.0,
+        -6.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 13)",
+      "key": "Osb(Right, 13)",
+      "kind": "osb",
+      "rect": [
+        9.0,
+        24.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 14)",
+      "key": "Osb(Right, 14)",
+      "kind": "osb",
+      "rect": [
+        9.0,
+        54.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 15)",
+      "key": "Osb(Right, 15)",
+      "kind": "osb",
+      "rect": [
+        177.0,
+        -66.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 16)",
+      "key": "Osb(Right, 16)",
+      "kind": "osb",
+      "rect": [
+        177.0,
+        -36.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 17)",
+      "key": "Osb(Right, 17)",
+      "kind": "osb",
+      "rect": [
+        177.0,
+        -6.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 18)",
+      "key": "Osb(Right, 18)",
+      "kind": "osb",
+      "rect": [
+        177.0,
+        24.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Right, 19)",
+      "key": "Osb(Right, 19)",
+      "kind": "osb",
+      "rect": [
+        177.0,
+        54.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 0)",
+      "key": "Osb(Fourth, 0)",
+      "kind": "osb",
+      "rect": [
+        226.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 1)",
+      "key": "Osb(Fourth, 1)",
+      "kind": "osb",
+      "rect": [
+        252.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 2)",
+      "key": "Osb(Fourth, 2)",
+      "kind": "osb",
+      "rect": [
+        278.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 3)",
+      "key": "Osb(Fourth, 3)",
+      "kind": "osb",
+      "rect": [
+        304.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 4)",
+      "key": "Osb(Fourth, 4)",
+      "kind": "osb",
+      "rect": [
+        330.0,
+        -59.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 5)",
+      "key": "Osb(Fourth, 5)",
+      "kind": "osb",
+      "rect": [
+        226.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 6)",
+      "key": "Osb(Fourth, 6)",
+      "kind": "osb",
+      "rect": [
+        252.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 7)",
+      "key": "Osb(Fourth, 7)",
+      "kind": "osb",
+      "rect": [
+        278.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 8)",
+      "key": "Osb(Fourth, 8)",
+      "kind": "osb",
+      "rect": [
+        304.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 9)",
+      "key": "Osb(Fourth, 9)",
+      "kind": "osb",
+      "rect": [
+        330.0,
+        83.5,
+        12.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 10)",
+      "key": "Osb(Fourth, 10)",
+      "kind": "osb",
+      "rect": [
+        205.0,
+        -41.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 11)",
+      "key": "Osb(Fourth, 11)",
+      "kind": "osb",
+      "rect": [
+        205.0,
+        -15.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 12)",
+      "key": "Osb(Fourth, 12)",
+      "kind": "osb",
+      "rect": [
+        205.0,
+        11.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 13)",
+      "key": "Osb(Fourth, 13)",
+      "kind": "osb",
+      "rect": [
+        205.0,
+        37.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 14)",
+      "key": "Osb(Fourth, 14)",
+      "kind": "osb",
+      "rect": [
+        205.0,
+        63.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 15)",
+      "key": "Osb(Fourth, 15)",
+      "kind": "osb",
+      "rect": [
+        353.0,
+        -41.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 16)",
+      "key": "Osb(Fourth, 16)",
+      "kind": "osb",
+      "rect": [
+        353.0,
+        -15.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 17)",
+      "key": "Osb(Fourth, 17)",
+      "kind": "osb",
+      "rect": [
+        353.0,
+        11.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 18)",
+      "key": "Osb(Fourth, 18)",
+      "kind": "osb",
+      "rect": [
+        353.0,
+        37.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Fourth, 19)",
+      "key": "Osb(Fourth, 19)",
+      "kind": "osb",
+      "rect": [
+        353.0,
+        63.0,
+        10.0,
+        12.0
+      ],
+      "round": false
+    }
+  ],
+  "screen_instruments": {
+    "adi": "adi_a10"
+  },
+  "screens": {
+    "adi": [
+      -27.0,
+      125.0,
+      54.0,
+      54.0
+    ],
+    "ded": [
+      640.0,
+      20.0,
+      110.0,
+      80.66666412353516
+    ],
+    "fourth": [
+      219.0,
+      -48.0,
+      130.0,
+      130.0
+    ],
+    "left": [
+      -173.0,
+      -75.0,
+      150.0,
+      150.0
+    ],
+    "right": [
+      23.0,
+      -75.0,
+      150.0,
+      150.0
+    ],
+    "third": [
+      -349.0,
+      -48.0,
+      130.0,
+      130.0
+    ]
+  }
+}

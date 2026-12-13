@@ -79,13 +79,23 @@ pub fn profile(spec: i32) -> Option<Profile> {
         20 | 36 => rocket(12.0, 4.0, 15.0), // AA-9
         21 | 37 => rocket(6.0, 3.0, 30.0), // AA-10
         22 => rocket(8.0, 3.0, 35.0), // AIM-120
+        // R-77: the AMRAAM's class, its lattice fins pulling harder.
+        crate::ai_loadout::AA12 => rocket(8.0, 3.0, 40.0),
         23 | 32 => Profile { drag: AIM9_DRAG, ..rocket(5.0, 2.0, 35.0) }, // AIM-9
-        24 => rocket(6.0, 3.0, 20.0), // HARM
+        24 => rocket(6.0, 3.0, 20.0),                                     // HARM
         // Shrike: a short burn and little pull, so it reaches well under half as far.
         SHRIKE_SPEC => rocket(3.5, 2.0, 12.0),
         // Sidearm: the AIM-9C's airframe and motor, slowing as fast as a Sidewinder once burnt
         // out.
         SIDEARM_SPEC => Profile { drag: AIM9_DRAG, ..rocket(5.0, 2.0, 35.0) },
+        // ALARM: a long-burning motor, as far as the HARM (its loiter mode flies on its own,
+        // `crate::alarm`).
+        ALARM_SPEC => rocket(8.0, 3.0, 20.0),
+        // MICA: one airframe with thrust vectoring and a short, hard burn: it pulls harder than
+        // the Sidewinder and the AMRAAM; the IR one slows as fast as a Sidewinder once burnt
+        // out, the EM one's longer burn reaches near the AMRAAM's.
+        MICA_IR_SPEC => Profile { drag: AIM9_DRAG, ..rocket(5.0, 3.0, 50.0) },
+        MICA_EM_SPEC => rocket(7.0, 3.0, 45.0),
         25 => cruise(1e9, 10.0),      // Penguin: a sustainer the whole way
         26 => cruise(3.0, 10.0),      // Harpoon: booster, then its turbojet
         27 => rocket(4.0, 1.0, 15.0), // Maverick
@@ -96,6 +106,9 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // Phoenix: a long-burning motor in a big, low-drag airframe, little pull; lofted high
         // it coasts down onto targets far beyond an AMRAAM's reach.
         PHOENIX_SPEC => Profile { drag: PHOENIX_DRAG, ..rocket(PHOENIX_BURN, 6.0, 18.0) },
+        // AIM-174B: the SM-6's dual thrust motor in the air, no booster: a long burn, a heavy
+        // low-drag body that keeps its speed, lofted like the Phoenix.
+        AIM174_SPEC => Profile { drag: AIM174_DRAG, ..rocket(AIM174_BURN, 6.0, 22.0) },
         41 => vertical(15.0, 4.0, 25.0), // SA-21
         43 => rocket(2.0, 2.0, 30.0),    // SA-22: a booster, then the dart glides
         44 => vertical(5.0, 2.0, 30.0),  // SA-15
@@ -105,6 +118,17 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // NASAMS: the AIM-120 off a ground launcher (30 degrees up): it climbs on its motor,
         // then glides, some 40 km against a target that holds its course.
         51 => Profile { drag: NASAMS_DRAG, stall: NASAMS_STALL, ..rocket(NASAMS_BURN, 3.0, 35.0) },
+        // I-Hawk MIM-23B: a boost-sustain motor off the M192's rails, some 40 km against a target
+        // coming in.
+        crate::aaa::HAWK => {
+            Profile { drag: HAWK_DRAG, stall: HAWK_STALL, ..rocket(HAWK_BURN, 4.0, 20.0) }
+        }
+        // MIM-72 Chaparral: the Sidewinder's airframe on a bigger motor, off a ground rail.
+        crate::aaa::MIM72 => Profile { drag: MIM72_DRAG, ..rocket(5.0, 1.5, 30.0) },
+        // The ships' Standard missiles, out of their vertical cells: the SM-2MR's dual thrust
+        // motor, the SM-6 on its booster and that motor after it.
+        crate::naval::SM2 => vertical(18.0, 4.0, 25.0),
+        crate::naval::SM6 => vertical(26.0, 5.0, 30.0),
         _ => return None,
     })
 }
@@ -136,15 +160,26 @@ const PAC3_DRAG: f64 = 1.38;
 const NASAMS_BURN: f64 = 8.0;
 const NASAMS_DRAG: f64 = 3.6;
 const NASAMS_STALL: f64 = 800.0;
+/// I-Hawk MIM-23B: motor burn (s, boost and sustain), drag as a multiple of [`DRAG`] and the
+/// speed (wu/s) below which it is spent (its 40 km reach).
+const HAWK_BURN: f64 = 14.0;
+const HAWK_DRAG: f64 = 3.6;
+const HAWK_STALL: f64 = 800.0;
 /// Phoenix: motor burn (s), drag as a multiple of [`DRAG`], the widest loft angle (radians)
 /// and how long it flies at most (s).
 const PHOENIX_BURN: f64 = 20.0;
 const PHOENIX_DRAG: f64 = 0.55;
 const PHOENIX_LOFT: f64 = 0.85;
+const AIM174_BURN: f64 = 26.0;
+const AIM174_DRAG: f64 = 0.5;
+/// The AIM-174B's flight at most (s).
+pub(crate) const AIM174_SECS: i32 = 260;
 pub(crate) const PHOENIX_SECS: i32 = 200;
 /// AIM-9: drag as a multiple of [`DRAG`]. A small, finned airframe: burnt out it slows fast,
 /// some 18 km head-on from medium altitude, well under half that chasing a target's tail.
 const AIM9_DRAG: f64 = 12.0;
+/// The MIM-72: the Sidewinder's drag eased for the bigger motor's reach from the ground.
+const MIM72_DRAG: f64 = 6.0;
 
 /// The Sidearm's pop-up program ([`Popup`]): fired less than `POPUP_BELOW` ft above the ground
 /// at a radar, it climbs toward it at up to `POPUP_CLIMB` (radians). It pushes over once
@@ -352,7 +387,7 @@ impl Sim {
         let widest = match pm.spec {
             22 => LOFT_MAX,
             // The Phoenix climbs higher still.
-            PHOENIX_SPEC => PHOENIX_LOFT,
+            PHOENIX_SPEC | AIM174_SPEC => PHOENIX_LOFT,
             _ => return,
         };
         let Some(f) = pm.flight.as_mut() else { return };
@@ -383,7 +418,16 @@ impl Sim {
         };
         let fs = self.fs;
         let ground = self.hill_alt(self.proj[s].x, self.proj[s].y) as f64;
-        match flight_step(&mut self.proj[s], vmax, radius, fs, guide, fuse, ground) {
+        let m = self.proj[s];
+        let from = (m.x, m.y, m.alt);
+        let step = flight_step(&mut self.proj[s], vmax, radius, fs, guide, fuse, ground);
+        let m = self.proj[s];
+        // Into a mountain's side.
+        let step = match step {
+            Step::Flying if self.terrain().struck_map(from, (m.x, m.y, m.alt)) => Step::Ground,
+            step => step,
+        };
+        match step {
             Step::Fused => true,
             Step::Flying => false,
             Step::Ground => {
@@ -633,8 +677,8 @@ fn store_flight(
     f.vy = q(v[1]);
     f.vz = q(v[2]);
     pm.flight = Some(f);
-    pm.x = ((p[0] / 32.0).floor() as i32) & 0xFFFF;
-    pm.y = ((p[1] / 32.0).floor() as i32) & 0xFFFF;
+    pm.x = (p[0] / 32.0).floor() as i32;
+    pm.y = (p[1] / 32.0).floor() as i32;
     pm.alt = view_z_f(p[2]) as i32;
     pm.speed = (speed / 128.0).round() as i32;
     if v[0].hypot(v[1]) > 1.0 {
@@ -1023,6 +1067,19 @@ mod nasams {
         // A weaving one too.
         assert!(intercept(40.0, 6000.0, 4.0).is_some());
         assert_eq!(intercept(45.0, 6000.0, 4.0), None);
+    }
+
+    #[test]
+    fn the_hawk_reaches_about_40_km_against_a_target_coming_in() {
+        let hawk = |km: f64| {
+            battery_shot(Battery::Hawk, km, 6000.0, 450.0, 0.0)
+                .map(|t| km - 450.0 * 0.514 * t / 1000.0)
+        };
+        let far = hawk(50.0);
+        eprintln!("hawk {far:?} {:?} {:?}", hawk(45.0), hawk(55.0));
+        assert!(far.is_some_and(|d| (36.0..43.0).contains(&d)), "{far:?}");
+        assert_eq!(hawk(58.0), None);
+        assert_eq!(battery_shot(Battery::Hawk, 60.0, 6000.0, 0.0, 0.0), None);
     }
 
     #[test]

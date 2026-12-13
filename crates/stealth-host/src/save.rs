@@ -68,17 +68,18 @@ pub fn load_from(path: &Path) -> Result<Option<CampaignState>> {
     Ok(Some(serde_json::from_str(&text).with_context(|| path.display().to_string())?))
 }
 
-/// Saved campaigns, the most recently played first: (name, theater code, campaign hours).
-pub fn list_saves() -> Vec<(String, String, f64)> {
-    let mut found: Vec<(f64, String, String, f64)> = store::list(DIR)
+/// Saved campaigns, the most recently played first: (name, theater code, campaign hours, era).
+pub fn list_saves() -> Vec<(String, String, f64, stealth_mission::Era)> {
+    let mut found: Vec<(f64, String, String, f64, stealth_mission::Era)> = store::list(DIR)
         .into_iter()
         .filter_map(|(file, modified)| {
             let name = file.strip_suffix(".json")?.to_string();
             let state: CampaignState =
                 serde_json::from_str(&store::read(&format!("{DIR}/{file}")).ok()??).ok()?;
-            Some((modified, name, state.setup.theater_code.clone(), state.clock / 3600.0))
+            let (code, era) = (state.setup.theater_code.clone(), state.setup.era);
+            Some((modified, name, code, state.clock / 3600.0, era))
         })
         .collect();
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
-    found.into_iter().map(|(_, n, t, h)| (n, t, h)).collect()
+    found.into_iter().map(|(_, n, t, h, e)| (n, t, h, e)).collect()
 }

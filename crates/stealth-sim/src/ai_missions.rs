@@ -5,6 +5,7 @@
 use crate::ai_loadout::{AIM9, AIM120, AiLoadout, FighterTask, Seeker, Store};
 use crate::campaign::{CampaignFlight, M_PER_WU, Role};
 use crate::csar::HIND;
+use crate::era::Job;
 use crate::math::{approx, s16};
 use crate::types::*;
 use crate::{AircraftKind, Sim};
@@ -30,6 +31,24 @@ pub const MH60R: i32 = 52;
 pub const A6: i32 = 24;
 /// The F-14B Tomcat: the blue F-14 (units.ron `f14_blue`), flown by players too.
 pub const F14: i32 = 12;
+/// The F-111F Aardvark: the AI's EF-111 (units.ron `ef111`), flown by players too.
+pub const F111: i32 = 26;
+/// The F-4E Phantom II: the AI's friendly F-4E (units.ron `f4e_blue`), flown by players too.
+pub const F4E: i32 = 13;
+/// The F-15E Strike Eagle: the AI's friendly F-15E (units.ron `f15e`), flown by players too.
+pub const F15E: i32 = 59;
+/// The F-35C Lightning II: the AI's friendly F-35C (units.ron `f35c`, appended), flown by
+/// players too.
+pub const F35C: i32 = 60;
+/// The Rafale: the AI's friendly Rafale (units.ron `rafale`, appended), flown by players too.
+pub const RAFALE: i32 = 64;
+/// The eras' Su-24M Fencer (units.ron `su24`, appended), a low-level strike jet.
+pub const SU24: i32 = 56;
+/// The Su-27 family's later fighters: the Su-35, the Su-33 and the Su-30SM (units.ron `su35`,
+/// and `su33`, `su30` appended).
+pub const SU35: i32 = 32;
+pub const SU33: i32 = 62;
+pub const SU30: i32 = 63;
 
 /// The other side's ground units this close to a CAS flight's point are its targets (map
 /// units, 5 km).
@@ -121,11 +140,20 @@ fn flight(
 impl Sim {
     /// Campaign: the enemy's type for a job, flying from base `from` to `to` (map units).
     pub fn red_type(&mut self, job: RedType, from: usize, to: (i32, i32)) -> i32 {
+        let era = match job {
+            RedType::Strike => Job::Strike,
+            RedType::Fighter => Job::Fighter,
+            RedType::Recon => Job::Recon,
+            RedType::Helicopter => Job::Helicopter,
+        };
+        if let Some(types) = self.era_types(false, era).filter(|v| !v.is_empty()) {
+            return self.pick_reaching(&types, from, to);
+        }
         let late = self.aircraft_types.len() > 32 && self.theater >= 9;
         let types: &[i32] = match job {
             RedType::Strike if late => &[31],
             RedType::Strike => &[11, 0],
-            RedType::Fighter if late => &[32, 31, 2],
+            RedType::Fighter if late => &[SU35, 31, 2, SU30],
             RedType::Fighter => &[0, 2, 4, 25],
             RedType::Recon => &[1],
             RedType::Helicopter => &[HIND],
@@ -168,7 +196,7 @@ impl Sim {
         let home = from as i32;
         // A jet on a ground mission carries missiles to defend itself.
         let own = if self.ac_type(spec).kind == AircraftKind::Plane {
-            AiLoadout::self_defence(spec, blue)
+            self.era_loadout(blue, AiLoadout::self_defence(spec, blue))
         } else {
             AiLoadout::default()
         };
@@ -209,6 +237,7 @@ impl Sim {
                 } else {
                     AiLoadout::for_task(spec, AIM120, FighterTask::Cap)
                 };
+                let loadout = self.era_loadout(blue, loadout);
                 CampaignFlight { loadout, ..flight(tag, Role::Fighter, blue, (x, y), home, base) }
             }
         }
@@ -400,8 +429,8 @@ impl Sim {
             spec,
             wx: p.x,
             wy,
-            x: (p.x >> 5) & 0xFFFF,
-            y: (wy >> 5) & 0xFFFF,
+            x: (p.x >> 5),
+            y: (wy >> 5),
             alt: alt.max(20),
             heading: s16(p.heading as i32),
             pitch: s16(p.pitch as i32),

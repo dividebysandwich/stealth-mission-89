@@ -11,10 +11,6 @@ options-footer = Zapisywane na kolejne loty; przełączniki realizmu wybiera si�
 
 options-section-language = Język
 options-section-classic-modern = Klasyczny / Nowoczesny
-options-cockpit = Kokpit
-    .facts =
-        Nowoczesny: wyświetlacze wysokiej rozdzielczości z przyciskami na ramce
-        Klasyczny: układ tablicy przyrządów z czasów DOS-a i wyświetlacze 77x60 (F-117A)
 options-hud = HUD
     .facts =
         Nowoczesny: zielony HUD wysokiej rozdzielczości w stylu F-16, z trybami NAV, AA i AG
@@ -130,6 +126,9 @@ options-scenery-distance = Zasięg scenerii
     .facts = Odległe miejscowości: 7–30 km; pola: 24–30 km. Zasięgi drzew pozostają bez zmian. Automatyczna szczegółowość VR może zmniejszyć zasięgi scenerii.
 options-city-light-distance = Zasięg świateł miejskich
     .facts = Latarnie, okna i światła ostrzegawcze budynków, niezależnie od zasięgu scenerii. Pogoda może ograniczyć widoczność.
+options-render-scale = Skala renderowania
+    .facts = Rysuje widok 3D w niższej rozdzielczości i rozciąga go do okna: szybciej na słabych kartach graficznych i ekranach o wysokiej rozdzielczości, nieco mniej ostro. Menu pozostają ostre. Nie w VR.
+options-render-scale-forced = Pełna rozdzielczość, gdy włączony jest Pixelize (Retro)
 options-cloud-quality = Chmury
 cloud-quality-auto = Auto
     .facts = Niska w VR, wysoka na ekranie
@@ -181,6 +180,9 @@ options-keys-joystick = KLAWISZE I JOYSTICK
     .facts =
         Przypisać klawisze oraz osie i przyciski joysticka i HOTAS
         Zapisywane na kolejne loty
+options-mfd-panels = PANELE MFD
+    .facts =
+        Twoje własne MFD: monitory pokazujące wyświetlacze kokpitu oraz ich przyciski
 options-section-head-tracking = Śledzenie głowy i oczu
 options-head-tracking = Śledzenie głowy i oczu
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Nocne oświetlenie kokpitu
     .facts =
         Przygaszone czerwone światło w kokpicie po zmroku (niebiesko-zielone pod goglami)
         Master caution pulsuje bursztynowo nad panelem, dopóki trwa ostrzeżenie
+effect-cockpit-sky = Światło nieba w kokpicie
+    .facts =
+        Niebo oświetla kokpit z góry, a ziemia z dołu, nie równomiernie
+        Zakręty i przechylenia zmieniają, które powierzchnie łapią światło
+effect-cockpit-occlusion = Okluzja otoczenia w kokpicie
+    .facts =
+        Zacienia kokpit tam, gdzie jego części zasłaniają niebo: przestrzeń na nogi, pod osłoną przeciwodblaskową
+        Obliczana przy wczytywaniu kokpitu
+effect-screen-glare = Słońce na ekranach
+    .facts =
+        Słońce i niebo odbijają się w szkle ekranów i wybielają obraz
+        W cieniu osłony przeciwodblaskowej pozostają czytelne
+effect-dial-glass = Szkło przyrządów
+    .facts =
+        Słońce błyszczy, a niebo odbija się w szkle przyrządów
+        Nie w cieniu osłony przeciwodblaskowej
 effect-nvg = Gogle noktowizyjne
     .facts =
         Jasne światła rozlewają się w halo, obraz bardziej ziarnisty w ciemności
@@ -229,6 +247,10 @@ effect-city-lights = Światła miast
     .facts =
         Nowoczesne shadery: nocą miasta migoczą miękkimi światłami, najgęściej w centrach
         Wysokie budynki mają oświetlone okna
+effect-world-light = Oświetlenie świata
+    .facts =
+        Nowoczesne shadery: słońce oświetla świat własnym kolorem, niebo i ziemia rozjaśniają cienie
+        Lakier samolotów lśni i odbija niebo, mgiełka jaśnieje w stronę słońca
 effect-glass = Odbicia w szkle
     .facts =
         Nowoczesne shadery: szkło odbija niebo
@@ -246,6 +268,7 @@ effect-ocean-waves = Symulowany ocean
 effect-vapour = Para i podmuch wirnika
     .facts =
         Przy ostrych manewrach smugi pary z końców skrzydeł
+        Blisko prędkości dźwięku samolot otula stożek pary
         Śmigłowiec w niskim zawisie wzbija kurz albo pył wodny nad wodą
         Jadące pojazdy wzbijają za sobą kurz
 effect-night-sky = Nocne niebo
@@ -330,6 +353,17 @@ options-tracking-mouse = Rozglądanie myszą przy trackingu
     .facts =
         Włączone: prawy przycisk myszy nadal obraca i przybliża widok kokpitu
         Wyłączone: gdy tracker nadaje, prawy przycisk myszy nic nie robi w kokpicie
+options-tracking-level = Poziomy widok przy trackingu
+    .facts =
+        Włączone: gdy tracker nadaje, widok z kokpitu do przodu patrzy poziomo na horyzont
+        Wyłączone: widok do przodu pozostaje pochylony w dół ku tablicy przyrządów
+options-tracking-zoom = Zoom przez pochylenie
+    .facts =
+        Wł.: pochyl się do ekranu, by przybliżyć, do tyłu, by poszerzyć widok (pochylenie nie przesuwa już oka)
+        Wył.: pochylenie przesuwa oko w kabinie
+options-tracking-fov-default = Pole widzenia, na środku
+options-tracking-fov-min = Pole widzenia, pochylony do przodu
+options-tracking-fov-max = Pole widzenia, odchylony do tyłu
 options-atc = Kontrola ruchu lotniczego
     .facts =
         Komunikaty radiowe wieży, podejścia i GCA na lotniskach sojuszniczych
@@ -353,3 +387,5 @@ effect-sharp-gauges = Bez MFD, przyrządów i Kneeboardu
     .facts =
         Pikselizacja: MFD, sztuczny horyzont, przyrządy, lampki, wskazania, podpisy i Kneeboard są rysowane ostro
 options-needs-pixelize = Wymaga pikselizacji
+options-needs-cockpit-lighting = Wymaga cieni lub świateł punktowych
+options-needs-shadows = Wymaga cieni

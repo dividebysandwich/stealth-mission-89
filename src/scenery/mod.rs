@@ -13,7 +13,7 @@
 //! models; airfields are built whole at the start. City lamps, windows and building beacons
 //! stream separately at the selected light distance while the palette's lights are on.
 
-mod airfield;
+pub(crate) mod airfield;
 pub mod budget;
 
 pub use airfield::{GLIDE_PATH_DEG, PapiSite, approach_to};
@@ -142,6 +142,12 @@ pub(super) const SITE_RADIUS: f64 = 1500.0;
 /// a coarse block is several times the work of a near one.
 const BUILD_TIME: std::time::Duration = std::time::Duration::from_millis(3);
 
+/// Blocks of the place ahead (`StreamSites::ahead`) are built after all of the view's: this
+/// much further away in the order of building (m).
+const LATER: f64 = 1.0e7;
+/// With a place ahead, blocks the view left behind that go in a frame.
+const AHEAD_BLOCKS: usize = 6;
+
 /// What the ground is at a point (`Scenery::surface`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Surface {
@@ -222,6 +228,12 @@ impl Scenery {
             b.p.distance(p) < half + b.radius()
         });
         if building { Cover::Built } else { self.ground.radar_cover(p, half) }
+    }
+
+    /// What the ground itself is to a radar at `p` (metres east, north), whatever stands on it
+    /// (the SAR picture has the buildings' own shapes, `crate::sar_scene`).
+    pub fn radar_surface(&self, p: DVec2) -> Cover {
+        self.ground.radar_surface(p)
     }
 
     /// The towns and cities (not the villages): centre (metres east, north), radius and whether
@@ -448,7 +460,7 @@ const PAPI_DOT_TENTHS: u32 = 15;
 
 /// Root of a streamed block.
 #[derive(Component)]
-struct SceneryBlock;
+pub(crate) struct SceneryBlock;
 
 /// Batched lamp dots of a block (block-local positions), lit at night.
 #[derive(Component)]
@@ -500,7 +512,9 @@ fn build_scenery(
     // `--write-relief`: save the theater's relief for the simulation and quit.
     if std::env::args().any(|a| a == "--write-relief") {
         let path = stealth_host::assets::asset(&format!("theaters/{}.relief", theater.id));
-        let relief = stealth_sim::relief::Relief::from_metres(&ground.relief);
+        let relief = stealth_sim::relief::Relief::from_metres_fine(&ground.relief, &|k| {
+            ground.surface.get(&k).cloned()
+        });
         match std::fs::write(&path, relief.bytes()) {
             Ok(()) => info!("relief written to {}", path.display()),
             Err(e) => error!("{}: {e}", path.display()),
@@ -564,7 +578,7 @@ fn build_scenery(
 /// The airfields' helipads as the simulation reads them (`TheaterTiles::read_helipads`): a RON
 /// list of world unit points, x east, y south.
 fn helipads_ron(fields: &[airfield::Airfield]) -> String {
-    let wu = network::THEATER_M / 1_048_576.0;
+    let wu = crate::world::WU;
     let pads: Vec<String> = fields
         .iter()
         .filter_map(|a| a.helipad)
@@ -616,6 +630,8 @@ pub struct Layout {
 /// neither (it takes seconds, on another thread).
 struct LayoutSource {
     ground: ground::GroundSource,
+    /// The theater's size.
+    span: stealth_formats::Span,
     index: usize,
     towns: Vec<crate::world::TownSite>,
     style: Option<style::Style>,
@@ -635,6 +651,7 @@ impl LayoutSource {
         let remap = &assets.palette.remaps[REMAP_DETAIL_HIGH].entries;
         Self {
             ground: ground::GroundSource::gather(theater, handles, assets, files, remap, day),
+            span: theater.grid.span,
             index: theater.index,
             towns: theater.towns.clone(),
             style: style::Style::for_theater(&theater.id, theater.index),
@@ -709,7 +726,8 @@ const LAYOUTS_KEPT: usize = 3;
 fn make_layout(source: LayoutSource) -> Task<Layout> {
     AsyncComputeTaskPool::get().spawn(async move {
         let start = bevy::platform::time::Instant::now();
-        let layout = source.build();
+        let span = source.span;
+        let layout = crate::world::with_span(span, || source.build());
         debug!(
             "scenery: {} airfields, {} towns, {} roads, {} buildings, {} power lines in {:.2?}",
             layout.airfields.len(),
@@ -758,14 +776,17 @@ fn request(
         return;
     }
     if theater.as_ref().is_none_or(|(k, _)| *k != key) {
-        *theater = Some((key.clone(), Theater::load(id)));
+        *theater = Some((key.clone(), Theater::read(id)));
     }
     let loaded = assets.gltfs.get(&library.load(server, "special_targets")).is_some()
         && library.load_with_refs(server, &assets.gltfs, &assets.nodes, id);
     let Some((_, t)) = theater.as_ref().filter(|_| loaded) else { return };
     let day = crate::palette::load_theater_palettes(id).day;
-    let handles = ShapeHandles::for_map(t, assets, &library.files);
-    let source = LayoutSource::gather(t, &handles, assets, &library.files, &day);
+    // (Its own size, not the shown theater's: a menu scene of another one is behind.)
+    let source = crate::world::with_span(t.grid.span, || {
+        let handles = ShapeHandles::for_map(t, assets, &library.files);
+        LayoutSource::gather(t, &handles, assets, &library.files, &day)
+    });
     cache.making.push((key, make_layout(source)));
     *theater = None;
 }
@@ -933,7 +954,7 @@ pub fn map_scenery(
     }
     out.towns = net.towns.iter().map(|t| (t.c, t.r)).collect();
     // Woods where the flight's trees grow densely (see content::trees).
-    let cell = network::THEATER_M / n as f64;
+    let cell = crate::world::theater_m() / n as f64;
     out.forest = (0..n * n)
         .map(|i| {
             let p =
@@ -1024,8 +1045,13 @@ fn stream_blocks(
     let mut near: HashMap<(usize, i32, i32), (usize, f64)> = HashMap::new();
     let mut wanted: HashMap<(Tier, i32, i32), f64> = HashMap::new();
     let (anchor, others) = (ground(sites.eye(anchor.0)), sites.others(anchor.0));
-    let eyes = std::iter::once((anchor, f64::MAX)).chain(others.map(|p| (ground(p), SITE_RADIUS)));
-    for (eye, max_r) in eyes {
+    // The place the view will be next (the menu's next scene) is built like the viewpoint's,
+    // after it (`LATER` further away, in the order of building).
+    let ahead = sites.ahead.map(ground);
+    let eyes = std::iter::once((anchor, f64::MAX, 0.0))
+        .chain(others.map(|p| (ground(p), SITE_RADIUS, 0.0)))
+        .chain(ahead.map(|p| (p, f64::MAX, LATER)));
+    for (eye, max_r, later) in eyes {
         for (gi, group) in groups.iter().enumerate() {
             let outer = ranges.radius(*group.near.last().unwrap()).min(max_r);
             around(eye, outer, BLOCK, &mut |bx, by, d| {
@@ -1034,45 +1060,50 @@ fn stream_blocks(
                     .iter()
                     .position(|&t| d < ranges.radius(t).min(max_r) + BLOCK * 0.5)
                     .unwrap_or(group.near.len() - 1);
-                let e = near.entry((gi, bx, by)).or_insert((ti, d));
-                *e = (e.0.min(ti), e.1.min(d));
+                let e = near.entry((gi, bx, by)).or_insert((ti, d + later));
+                *e = (e.0.min(ti), e.1.min(d + later));
             });
         }
         if fields {
             let r = ranges.radius(Tier::Fields).min(max_r);
             around(eye, r, Tier::Fields.block_size(), &mut |bx, by, d| {
-                let w = wanted.entry((Tier::Fields, bx, by)).or_insert(d);
-                *w = w.min(d);
+                let w = wanted.entry((Tier::Fields, bx, by)).or_insert(d + later);
+                *w = w.min(d + later);
             });
         }
         if lights {
             let r = ranges.radius(Tier::Lights).min(max_r);
             around(eye, r, Tier::Lights.block_size(), &mut |bx, by, d| {
-                let w = wanted.entry((Tier::Lights, bx, by)).or_insert(d);
-                *w = w.min(d);
+                let w = wanted.entry((Tier::Lights, bx, by)).or_insert(d + later);
+                *w = w.min(d + later);
             });
         }
     }
     // The coarse tiers around the main eye; a coarse block with a near quarter is filled up
     // with near blocks of the outer tier.
-    for (gi, group) in groups.iter().enumerate() {
-        let r = ranges.radius(group.coarse);
-        let outer = group.near.len() - 1;
-        around(anchor, r, COARSE_BLOCK, &mut |cx, cy, d| {
-            let quarters = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| (cx * 2 + i, cy * 2 + j));
-            if !quarters.iter().any(|&(bx, by)| near.contains_key(&(gi, bx, by))) {
-                wanted.insert((group.coarse, cx, cy), d);
-                return;
-            }
-            for (bx, by) in quarters {
-                let d = centre(bx, by, BLOCK).distance(anchor);
-                near.entry((gi, bx, by)).or_insert((outer, d));
-            }
-        });
+    for (eye, later) in std::iter::once((anchor, 0.0)).chain(ahead.map(|p| (p, LATER))) {
+        for (gi, group) in groups.iter().enumerate() {
+            let r = ranges.radius(group.coarse);
+            let outer = group.near.len() - 1;
+            around(eye, r, COARSE_BLOCK, &mut |cx, cy, d| {
+                let quarters =
+                    [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| (cx * 2 + i, cy * 2 + j));
+                if !quarters.iter().any(|&(bx, by)| near.contains_key(&(gi, bx, by))) {
+                    let w = wanted.entry((group.coarse, cx, cy)).or_insert(d + later);
+                    *w = w.min(d + later);
+                    return;
+                }
+                for (bx, by) in quarters {
+                    let d = centre(bx, by, BLOCK).distance(eye) + later;
+                    near.entry((gi, bx, by)).or_insert((outer, d));
+                }
+            });
+        }
     }
     for ((gi, bx, by), (ti, d)) in near {
         wanted.insert((groups[gi].near[ti], bx, by), d);
     }
+    let mut gone = 0;
     let built: std::collections::HashSet<(Tier, i32, i32)> = blocks.0.keys().copied().collect();
     let pending = |k: &(Tier, i32, i32)| wanted.contains_key(k) && !built.contains(k);
     blocks.0.retain(|&(tier, bx, by), e| {
@@ -1088,8 +1119,12 @@ fn stream_blocks(
                     || pending(&(g.coarse, bx.div_euclid(2), by.div_euclid(2)))
             }
         });
-        let keep = waiting || wanted.contains_key(&(tier, bx, by));
+        // (With a place ahead, the menu's scenes: what the view left goes a few a frame.)
+        let keep = waiting
+            || wanted.contains_key(&(tier, bx, by))
+            || (ahead.is_some() && gone >= AHEAD_BLOCKS);
         if !keep {
+            gone += 1;
             commands.entity(*e).try_despawn();
         }
         keep
@@ -1102,8 +1137,9 @@ fn stream_blocks(
     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
     let start = bevy::platform::time::Instant::now();
     let mut n = 0;
-    for &(_, key @ (tier, bx, by)) in &wanted {
-        if n > 0 && start.elapsed() >= BUILD_TIME {
+    for &(d, key @ (tier, bx, by)) in &wanted {
+        // The place ahead's: one a frame, in a frame that built none of the view's.
+        if n > 0 && (start.elapsed() >= BUILD_TIME || d >= LATER) {
             break;
         }
         n += 1;
@@ -1214,6 +1250,10 @@ fn spawn_block(
     root
 }
 
+/// The tree tiers' haze (`mesh_tag`): none within 2 km, two steps of the ramp where the
+/// distant tier ends in clear air (6 km), more in poor visibility.
+const TREE_HAZE: u32 = mesh_tag(2, 2, false);
+
 /// The meshes of a block's geometry (block-local positions); `lamp_tag` adds mesh tag bits to
 /// its lamps (`TAG_DOT_NEAR`).
 fn spawn_geom(
@@ -1227,12 +1267,15 @@ fn spawn_geom(
     // Haze like the theater's LOD1 objects, starting a little further out (whole blocks share
     // their centre's haze level); farmland is ground and hazes like the coarse terrain levels.
     // The coarse tiers' blocks are too big to share one haze level: theirs is per vertex.
+    // Trees haze a quarter as fast (`TREE_HAZE`): the haze pales a colour towards its ramp's
+    // light grey, and at the buildings' rate the far woods stood nearly white (white where the
+    // sun lit them) on ground that had not paled at all.
     let tag = MeshTag(match tier {
         Tier::Fields => mesh_tag(3, 4, false),
         Tier::Main | Tier::Lights => mesh_tag(1, 6, false),
         Tier::Town => mesh_tag(1, 6, false) | TAG_VERTEX_HAZE,
-        Tier::Distant => mesh_tag(1, 5, false) | TAG_VERTEX_HAZE,
-        Tier::Detail | Tier::Far => mesh_tag(1, 5, false),
+        Tier::Distant => TREE_HAZE | TAG_VERTEX_HAZE,
+        Tier::Detail | Tier::Far => TREE_HAZE,
     });
     let mut children = Vec::new();
     // Buildings and structures (main tier) are warm in the FLIR picture, trees are not.
@@ -1444,8 +1487,8 @@ fn clear_units(
             taken.insert(at);
             // A vehicle standing still moves with its fine position.
             if let Some(f) = u.fine.as_mut() {
-                f.e += ((at.0 - u.x) as f64 * m) as f32;
-                f.n -= ((at.1 - u.y) as f64 * m) as f32;
+                f.e += (at.0 - u.x) as f64 * m;
+                f.n -= (at.1 - u.y) as f64 * m;
             }
             (u.x, u.y) = at;
         }

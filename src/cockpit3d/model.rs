@@ -12,7 +12,8 @@
 //! `build_cockpit_mh60r.py`, the F/A-18E's by `build_cockpit_fa18e.py`, the A-6's two by
 //! `build_cockpit_a6.py`: `cockpit_a6.glb`, the pilot's, and `cockpit_a6_bn.glb`, the
 //! bombardier/navigator's, the F-14's two by `build_cockpit_f14.py`: `cockpit_f14.glb`, the
-//! pilot's, and `cockpit_f14_rio.glb`, the radar intercept officer's).
+//! pilot's, and `cockpit_f14_rio.glb`, the radar intercept officer's, the Rafale's
+//! `cockpit_rafale.glb` by `build_cockpit_rafale.py` from the contributed model's cockpit).
 //!
 //! Every visible part comes from the model. The game binds behaviour to it by material name
 //! and by object custom properties (glTF extras):
@@ -95,14 +96,20 @@ use bevy::prelude::*;
 use super::controls::{Control, Highlight, Moving};
 use super::displays::{self, CanvasRole, Face, LitMaterial, PanelMaterials, TrackCamScreen};
 use super::hud_glass::HudGlassMaterial;
+use super::instruments::{InstrumentPart, Role};
+use super::layout::Dial;
 use super::layout::PanelLayout;
 use super::levers::{CockpitAnchors, NozzleLever, Stick, ThrottleLever, Yoke, YokeWheel};
 use super::pick::Solid;
 use super::shading::{CockpitMaterial, cockpit_part};
 use super::tooltips;
-use super::{CockpitLamp, CockpitMaterials};
+use super::{CockpitLamp, CockpitMaterials, bake, occlusion};
 use crate::effects::ViewPart;
 use crate::font::Fonts;
+
+/// The Rafale's head-level display's picture from the design eye, over its lens's size: its
+/// edges just out of sight there.
+const HLD_OVERSCAN: f32 = 1.08;
 
 /// The cockpit models of the flyable aircraft, by file stem.
 #[derive(Resource)]
@@ -121,6 +128,7 @@ pub(super) fn load_models(mut commands: Commands, server: Res<AssetServer>) {
     files.push(super::CONSOLE_MODEL);
     files.push(super::DRONE_CONSOLE_MODEL);
     files.push(super::GUNNER_CONSOLE_MODEL);
+    files.push(super::instruments::LIBRARY);
     commands.insert_resource(CockpitModels(
         files.into_iter().map(|f| (f, server.load(format!("models/{f}.glb")))).collect(),
     ));
@@ -140,6 +148,8 @@ impl CockpitMaterials {
             "rubber" => &self.rubber,
             "metal" => &self.metal,
             "highlight" => &self.highlight,
+            "inst_face" => &self.inst_face,
+            "inst_glass" => &self.inst_glass,
             _ => return None,
         })
     }
@@ -183,6 +193,17 @@ pub(super) struct Spawner<'a> {
     faces: HashMap<String, Face>,
     /// The parts drawn merged.
     still: Vec<StillPart>,
+    /// The flood lamps and the backlit instruments' faces, for the baked night light.
+    lamps: Vec<bake::Lamp>,
+    spills: Vec<bake::Spill>,
+    /// Bake the sky occlusion (`Effects::cockpit_occlusion`, `super::occlusion`).
+    pub occlusion: bool,
+    /// Bake it over the next frames (`occlusion::Pending`) unless it is kept from before.
+    pub defer_occlusion: bool,
+    /// The analog instruments' library (`super::instruments`).
+    pub library: Option<Handle<Gltf>>,
+    /// The dial of the instrument whose parts are being spawned.
+    instancing: Option<Dial>,
 }
 
 /// A part that never moves or changes material.
@@ -222,6 +243,10 @@ impl<'a> Spawner<'a> {
             fonts,
             tc_image,
             tc_wide: None,
+            occlusion: false,
+            defer_occlusion: false,
+            library: None,
+            instancing: None,
             classic_hud,
             local_lights,
             hires,
@@ -253,6 +278,8 @@ impl<'a> Spawner<'a> {
                 .map(|(f, _)| (format!("{f:?}"), f))
                 .collect(),
             still: Vec::new(),
+            lamps: Vec::new(),
+            spills: Vec::new(),
         }
     }
 
@@ -291,8 +318,10 @@ impl<'a> Spawner<'a> {
             let Some(kind) = mergeable(m) else { continue };
             groups.entry((p.material.id(), p.no_shadow, kind)).or_default().push(i);
         }
-        for parts in groups.into_values().filter(|p| p.len() > 1) {
-            let first = self.still[parts[0]].clone();
+        // Every group, single parts too: their copies carry the baked night light.
+        let mut built = Vec::new();
+        let (mut lit, mut area) = (0.0, 0.0);
+        for parts in groups.into_values() {
             let mut merged = Merged::default();
             for &i in &parts {
                 let p = &self.still[i];
@@ -300,9 +329,92 @@ impl<'a> Spawner<'a> {
                     merged.add(m, &p.at);
                 }
             }
+            // (Not the instruments' faces and glass: they glow themselves at night, and the
+            // spill's source is their own middle.)
+            let material = self.still[parts[0]].material.id();
+            if material != self.mats.inst_face.id() && material != self.mats.inst_glass.id() {
+                merged.tessellate(|a, b, c| bake::edge_for(&self.spills, a, b, c));
+            }
+            let baked = bake::bake(&merged.positions, &merged.normals, &self.lamps, &self.spills);
+            let (l, a) = bake::lamp_sum(&merged.positions, &merged.indices, &baked);
+            (lit, area) = (lit + l, area + a);
+            built.push((parts, merged, baked));
+        }
+        debug!(
+            "cockpit: {} merged triangles, {} lamps, {} backlit faces",
+            built.iter().map(|b| b.1.indices.len() / 3).sum::<usize>(),
+            self.lamps.len(),
+            self.spills.len()
+        );
+        // The sky occlusion: how much of the sky the cockpit's parts leave each vertex, against
+        // the cockpit's mean (on the opaque parts: it is the vertex colour's alpha). Kept from
+        // the cockpit's last spawn, else made now, or (`defer_occlusion`) over the next frames.
+        // (The groups in the order of their parts, for the same key each spawn.)
+        built.sort_by_key(|(parts, _, _)| parts[0]);
+        let mut pending = None;
+        let visible: Vec<Option<Vec<f32>>> = if self.occlusion {
+            let opaque = |parts: &[usize]| {
+                self.materials
+                    .get(&self.still[parts[0]].material)
+                    .is_some_and(|m| m.base.alpha_mode == AlphaMode::Opaque)
+            };
+            let groups = built
+                .iter()
+                .map(|(parts, m, _)| occlusion::Group {
+                    positions: m.positions.clone(),
+                    normals: m.normals.clone(),
+                    indices: m.indices.clone(),
+                    opaque: opaque(parts),
+                })
+                .collect();
+            let job = occlusion::Job::new(groups);
+            match job.cached() {
+                Some(v) => v,
+                None if self.defer_occlusion => {
+                    let even = job.even();
+                    pending = Some(job);
+                    even
+                }
+                None => {
+                    let started = web_time::Instant::now();
+                    let v = job.run();
+                    debug!(
+                        "cockpit: sky occlusion in {:.0} ms",
+                        started.elapsed().as_secs_f32() * 1000.0
+                    );
+                    v
+                }
+            }
+        } else {
+            built.iter().map(|_| None).collect()
+        };
+        // The lamps' light about as bright over the cockpit as the even flood light was.
+        let scale = if lit > 0.0 { area / lit } else { 1.0 };
+        let mut handles = Vec::new();
+        for ((parts, merged, mut baked), visible) in built.into_iter().zip(visible) {
+            for b in &mut baked {
+                b[0] = (b[0] * scale).min(bake::LAMP_MAX);
+            }
+            let first = self.still[parts[0]].clone();
+            let mut mesh = merged.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, baked);
+            // The sky occlusion as the vertex colour's alpha: Bevy multiplies the base colour by
+            // the vertex colour, white leaves it, and an opaque material's alpha is set to 1
+            // after (cockpit.wgsl reads it before).
+            if let Some(v) = visible {
+                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, occlusion::colours(v));
+            }
+            // Bevy's standard material reads the first UVs wherever there are second ones.
+            if mesh.attribute(Mesh::ATTRIBUTE_UV_0).is_none() {
+                mesh.insert_attribute(
+                    Mesh::ATTRIBUTE_UV_0,
+                    vec![[0.0f32; 2]; mesh.count_vertices()],
+                );
+            }
+            let handle = self.meshes.add(mesh);
+            handles.push(handle.clone());
             let e = commands
                 .spawn((
-                    Mesh3d(self.meshes.add(merged.mesh())),
+                    Mesh3d(handle),
                     MeshMaterial3d(first.material),
                     Transform::IDENTITY,
                     Visibility::default(),
@@ -318,6 +430,9 @@ impl<'a> Spawner<'a> {
                 let undrawn = RenderLayers::layer(crate::camera::UNDRAWN_LAYER);
                 commands.entity(self.still[i].entity).insert(Propagate(undrawn));
             }
+        }
+        if let Some(job) = pending {
+            commands.entity(root).insert(occlusion::Pending { job, meshes: handles });
         }
     }
 
@@ -366,6 +481,7 @@ impl<'a> Spawner<'a> {
                 self.anchors.grip_height = g as f32;
             }
             self.anchors.tilt_stick = extras["tilt"].as_bool() == Some(true);
+            self.anchors.follows_pilot = extras["follows"].as_bool() == Some(true);
         }
         if extras["yoke"].as_bool() == Some(true) {
             ec.insert((Yoke, tooltips::stick_tip()));
@@ -395,6 +511,10 @@ impl<'a> Spawner<'a> {
         if extras["anchor"].as_str() == Some("nozzle_pivot") {
             self.anchors.nozzle_pivot = Some(at.translation);
         }
+        if extras["lamp"].is_array() {
+            let range = extras["range"].as_f64().unwrap_or(1.6) as f32;
+            self.lamps.push(bake::Lamp { at: at.translation, range });
+        }
         if let Some(c) = extras["lamp"].as_array()
             && self.local_lights
         {
@@ -410,9 +530,18 @@ impl<'a> Spawner<'a> {
                 },
             ));
         }
+        // A needle, drum or flag of an instrument placed by reference.
+        let part = self.instancing.and_then(|dial| {
+            Role::of(&extras).map(|role| InstrumentPart::new(dial, role, node.transform, &extras))
+        });
+        let moving_part = part.is_some();
+        if let Some(p) = part {
+            ec.insert(p);
+        }
         let no_shadow = extras["no_shadow"].as_bool() == Some(true);
         // What moves, lights up or is shown and hidden, with all under it.
         let moves = moves
+            || moving_part
             || [
                 "control",
                 "moving",
@@ -445,6 +574,44 @@ impl<'a> Spawner<'a> {
                 if name == "hud_glass" {
                     self.glass_bottom(&prim.mesh, at);
                 }
+                // A backlit instrument's face (a dial on the atlas, the attitude ball, the
+                // HSI) glows on the panel round it.
+                let backlit = match name {
+                    "atlas" => extras["atlas_face"]
+                        .as_str()
+                        .and_then(|k| self.faces.get(k))
+                        .is_some_and(|&f| displays::backlit_face(f)),
+                    "adi" | "hsi" => true,
+                    // An analog instrument's face.
+                    "inst_face" => extras["backlit"].as_bool() == Some(true),
+                    _ => false,
+                };
+                if backlit && let Some(m) = self.meshes.get(&prim.mesh) {
+                    let normals = match m.attribute(Mesh::ATTRIBUTE_NORMAL) {
+                        Some(VertexAttributeValues::Float32x3(n)) => Some(&n[..]),
+                        _ => None,
+                    };
+                    if let Some(VertexAttributeValues::Float32x3(p)) =
+                        m.attribute(Mesh::ATTRIBUTE_POSITION)
+                        && let Some(s) = bake::Spill::of(p, normals, &at)
+                    {
+                        self.spills.push(s);
+                    }
+                }
+                // The Rafale's head-level display: collimated through its lens.
+                if name == "screen_third"
+                    && single
+                    && self.layout.style == super::layout::PanelStyle::Rafale
+                {
+                    self.collimated(commands, e, &prim.mesh, at, parent);
+                    continue;
+                }
+                // (Its pod picture is collimated with it.)
+                if name == "trackcam_third"
+                    && self.layout.style == super::layout::PanelStyle::Rafale
+                {
+                    continue;
+                }
                 let still = self.primitive(commands, target, name, prim, &extras, assets);
                 if let Some((mesh, material)) = still.filter(|_| !moves) {
                     let entity = target;
@@ -466,7 +633,58 @@ impl<'a> Spawner<'a> {
             .map(|c| self.node(commands, assets, names, c, at, moves))
             .collect();
         commands.entity(e).add_children(&kids);
+        if let Some(id) = extras["instrument"].as_str() {
+            self.instance(commands, assets, e, at, id, &extras);
+        }
         e
+    }
+
+    /// The library instrument `id` under `e` (its parts at the dial's place `at`): the dial the
+    /// face key names drives its needles, drums and flags.
+    fn instance(
+        &mut self,
+        commands: &mut Commands,
+        assets: &ModelAssets,
+        e: Entity,
+        at: Transform,
+        id: &str,
+        extras: &serde_json::Value,
+    ) {
+        let key = extras["atlas_face"].as_str().unwrap_or_default();
+        let face = self.faces.get(key).copied();
+        // A dial's face, or the attitude indicator's or the HSI's place.
+        let screen = super::instruments::screen_dial(key);
+        let Some(dial) = (match face {
+            Some(Face::Item(super::layout::Elem::Dial(d))) => Some(d),
+            _ => screen,
+        }) else {
+            warn!("cockpit model: instrument {id} without a dial ({key})");
+            return;
+        };
+        let tip = match screen {
+            Some(Dial::Adi) => tooltips::display_tip(CanvasRole::Adi, self.layout.style),
+            Some(_) => tooltips::display_tip(CanvasRole::Hsi, self.layout.style),
+            None => face.and_then(tooltips::face_tip),
+        };
+        if let Some(tip) = tip {
+            commands.entity(e).insert(tip);
+        }
+        let Some(g) = self.library.as_ref().and_then(|h| assets.gltfs.get(h)) else {
+            warn!("cockpit model: the instruments' library is not loaded");
+            return;
+        };
+        let Some(root) = g.named_nodes.get(id).and_then(|n| assets.nodes.get(n)) else {
+            warn!("cockpit model: no instrument {id} in the library");
+            return;
+        };
+        let names: HashMap<AssetId<GltfMaterial>, String> =
+            g.named_materials.iter().map(|(n, h)| (h.id(), n.to_string())).collect();
+        let children = root.children.clone();
+        let outer = self.instancing.replace(dial);
+        let kids: Vec<Entity> =
+            children.iter().map(|c| self.node(commands, assets, &names, c, at, false)).collect();
+        self.instancing = outer;
+        commands.entity(e).add_children(&kids);
     }
 
     /// A mesh primitive with its run-time material (by material name). Its mesh and material
@@ -522,8 +740,9 @@ impl<'a> Spawner<'a> {
             }
             "screen_left" | "screen_right" | "screen_third" | "screen_fourth" | "adi"
             | "approach" | "screen_rwr" | "hsi" | "screen_tfr" | "ded" | "screen_lmpd"
-            | "screen_rmpd" | "screen_vdi" | "screen_phd" | "screen_dvri" | "screen_sensor"
-            | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid" | "screen_ecmd" => {
+            | "screen_rmpd" | "screen_aux" | "screen_vdi" | "screen_phd" | "screen_dvri"
+            | "screen_sensor" | "screen_f14vdi" | "screen_f14hsd" | "screen_ddd" | "screen_tid"
+            | "screen_ecmd" | "screen_pcd" => {
                 let role = match name {
                     "screen_left" => CanvasRole::Left,
                     "screen_right" => CanvasRole::Right,
@@ -536,6 +755,7 @@ impl<'a> Spawner<'a> {
                     "ded" => CanvasRole::Ded,
                     "screen_lmpd" => CanvasRole::Lmpd,
                     "screen_rmpd" => CanvasRole::Rmpd,
+                    "screen_aux" => CanvasRole::Aux,
                     "screen_vdi" => CanvasRole::Vdi,
                     "screen_phd" => CanvasRole::Phd,
                     "screen_dvri" => CanvasRole::Dvri,
@@ -545,6 +765,7 @@ impl<'a> Spawner<'a> {
                     "screen_ddd" => CanvasRole::Ddd,
                     "screen_tid" => CanvasRole::Tid,
                     "screen_ecmd" => CanvasRole::Ecmd,
+                    "screen_pcd" => CanvasRole::Pcd,
                     _ => CanvasRole::Approach,
                 };
                 let (tex, m) =
@@ -571,6 +792,13 @@ impl<'a> Spawner<'a> {
                 still = false;
                 displays::trackcam_material(self.materials, self.tc_wide.as_ref(), false)
             }
+            // The F-35C's: the pod's picture behind its panoramic display, where a portal shows
+            // it (`f35::pcd_trackcam` moves the picture there).
+            "trackcam_pcd" => {
+                ec.insert((crate::f35::PcdTrackCam, Visibility::Hidden));
+                still = false;
+                displays::trackcam_material(self.materials, self.tc_image, false)
+            }
             "trackcam" | "trackcam_left" | "trackcam_third" | "trackcam_fourth" => {
                 let side = match name {
                     "trackcam" => crate::mfd::MfdSide::Right,
@@ -580,11 +808,17 @@ impl<'a> Spawner<'a> {
                 };
                 ec.insert((TrackCamScreen(side), Visibility::Hidden));
                 still = false;
-                displays::trackcam_material(
+                let material = displays::trackcam_material(
                     self.materials,
                     self.tc_image,
                     self.layout.style.mono_pod(),
-                )
+                );
+                crate::f117::camera::tint(
+                    self.layout.style,
+                    side,
+                    &mut self.materials.get_mut(&material).unwrap().base,
+                );
+                material
             }
             "hud_glass" => {
                 let (tex, m) = displays::hud_material(
@@ -608,7 +842,7 @@ impl<'a> Spawner<'a> {
                 let aspect = self.quad_aspect(&mesh);
                 let (tex, m) =
                     displays::legend(text, aspect, self.fonts, self.materials, self.images);
-                ec.insert(tex);
+                ec.insert((tex, displays::Legend(m.clone())));
                 m
             }
             n if n.starts_with("label_") => {
@@ -626,6 +860,12 @@ impl<'a> Spawner<'a> {
                 None => self.modelled(prim.material.as_ref(), assets),
             },
         };
+        // A flat tape's run: its own mesh, its picture sliding (`instruments::Belt`).
+        if let Some(belt) = super::instruments::Belt::of(extras, &mesh, self.meshes) {
+            mesh = belt.mesh.clone();
+            still = false;
+            commands.entity(e).insert(belt);
+        }
         commands.entity(e).insert((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
         still.then_some((mesh, material))
     }
@@ -645,8 +885,101 @@ impl<'a> Spawner<'a> {
         if e[1] > 1e-6 { e[0] / e[1] } else { 28.0 / 11.0 }
     }
 
-    /// Notes the middle of the HUD glass's lower edge (`CockpitAnchors::hud_glass_bottom`, in
-    /// model units until `spawn_cockpit` scales it): its lowest vertices.
+    /// Notes the middles of the HUD glass's lower and upper edges
+    /// (`CockpitAnchors::hud_glass_bottom`, `hud_glass_top`, in model units until
+    /// `spawn_cockpit` scales them): its lowest and highest vertices.
+    /// The Rafale's head-level display (its lens, `mesh` at `at` under `parent`): its picture
+    /// collimated to infinity through the lens as the HUD's through its glass (the HUD glass's
+    /// material, `hud_glass.wgsl`): each point of the lens shows the canvas in the direction it
+    /// is seen from the eye, so the picture keeps its size wherever the head is, and the hood
+    /// cuts off more of its edges as the head draws back. From the design eye the picture is
+    /// `HLD_OVERSCAN` times the lens: leaning in shows all of it. The lens's mesh is turned to
+    /// look along the display's axis (the design eye to the lens's middle: the lookup's -Z).
+    fn collimated(
+        &mut self,
+        commands: &mut Commands,
+        e: Entity,
+        mesh: &Handle<Mesh>,
+        at: Transform,
+        parent: Transform,
+    ) {
+        let Some(m) = self.meshes.get(mesh) else { return };
+        let Some(VertexAttributeValues::Float32x3(ps)) = m.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            return;
+        };
+        let ps: Vec<Vec3> = ps.iter().map(|&p| at.transform_point(Vec3::from(p))).collect();
+        let (lo, hi) =
+            ps.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), &p| (a.min(p), b.max(p)));
+        // The display's axis frame (the design eye at the cockpit's origin): x right, y up,
+        // -z along the axis.
+        let back = -((lo + hi) / 2.0).normalize();
+        let up = (Vec3::Y - back * Vec3::Y.dot(back)).normalize();
+        let q = Quat::from_mat3(&Mat3::from_cols(up.cross(back), up, back));
+        let local: Vec<Vec3> = ps.iter().map(|&p| q.inverse() * p).collect();
+        // The lens seen from the design eye (tangents of the angles off the axis).
+        let (tlo, thi) = local
+            .iter()
+            .map(|p| Vec2::new(p.x, p.y) / -p.z)
+            .fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(a, b), t| (a.min(t), b.max(t)));
+        let (mid, half) = ((tlo + thi) / 2.0, (thi - tlo) / 2.0);
+        let mut lens = m.clone();
+        lens.insert_attribute(
+            Mesh::ATTRIBUTE_POSITION,
+            local.iter().map(|p| p.to_array()).collect::<Vec<[f32; 3]>>(),
+        );
+        lens.remove_attribute(Mesh::ATTRIBUTE_NORMAL);
+        lens.remove_attribute(Mesh::ATTRIBUTE_TANGENT);
+        let lens = self.meshes.add(lens);
+        let (tex, _) = displays::screen(
+            CanvasRole::Third,
+            self.layout,
+            self.hires,
+            self.materials,
+            self.images,
+        );
+        let (w, h) = (tex.canvas.pw() as f32, tex.canvas.ph() as f32);
+        // Canvas pixels a unit of tangent, alike both ways (circles stay round).
+        let s = (w / (2.0 * half.x * HLD_OVERSCAN)).min(h / (2.0 * half.y * HLD_OVERSCAN));
+        // The pod's picture (its pixels a canvas pixel) and the page's top (canvas pixels).
+        let top = (crate::avionics::tall_offset(tex.canvas.h) * tex.canvas.scale) as f32;
+        let video = self.tc_image.and_then(|tc| {
+            let size = self.images.get(&tc.0)?.size_f32();
+            Some((tc.0.clone(), size.x / w))
+        });
+        let material = self.hud_materials.add(HudGlassMaterial {
+            // The hood's black round the picture.
+            tint: Vec4::new(0.0, 0.0, 0.0, 1.0),
+            image: tex.image.clone(),
+            proj: Vec4::new(w / 2.0 - s * mid.x, h / 2.0 + s * mid.y, s, s),
+            style: Vec4::new(0.0, 1.0, 0.0, 0.0),
+            sharp: false,
+            ink_depth: false,
+            // The pod's picture under the page's blank texels while it is up (`style.w`,
+            // `hld_see_through`): where the page has it (`draw_bare`: the `HIRES` page in the
+            // tall canvas's middle).
+            video: video.as_ref().map(|(image, _)| image.clone()),
+            video_proj: video.as_ref().map_or(Vec4::ZERO, |&(_, k)| {
+                Vec4::new((w / 2.0 - s * mid.x) * k, (h / 2.0 + s * mid.y - top) * k, s * k, s * k)
+            }),
+        });
+        let local_frame = Transform::from_matrix(parent.to_matrix().inverse() * Mat4::from_quat(q));
+        let mut ec = commands.entity(e);
+        ec.insert((
+            local_frame,
+            CanvasRole::Third,
+            tex,
+            Mesh3d(lens),
+            MeshMaterial3d(material),
+            NotShadowCaster,
+            NoFrustumCulling,
+            Solid,
+        ));
+        if let Some(tip) = tooltips::display_tip(CanvasRole::Third, self.layout.style) {
+            ec.insert(tip);
+        }
+    }
+
     fn glass_bottom(&mut self, mesh: &Handle<Mesh>, at: Transform) {
         let Some(m) = self.meshes.get(mesh) else { return };
         let Some(VertexAttributeValues::Float32x3(ps)) = m.attribute(Mesh::ATTRIBUTE_POSITION)
@@ -655,13 +988,19 @@ impl<'a> Spawner<'a> {
         };
         let ps: Vec<Vec3> = ps.iter().map(|&p| at.transform_point(Vec3::from(p))).collect();
         let low = ps.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
-        let tol = 0.01 * ps.iter().map(|p| (p.y - low).abs()).fold(0.0, f32::max).max(1e-3);
-        let edge: Vec<Vec3> = ps.into_iter().filter(|p| p.y <= low + tol).collect();
-        if !edge.is_empty() {
+        let high = ps.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+        let tol = 0.01 * (high - low).max(1e-3);
+        let middle = |edge: Vec<Vec3>| {
             let (lo, hi) = edge
                 .iter()
                 .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), &p| (a.min(p), b.max(p)));
-            self.anchors.hud_glass_bottom = Some((lo + hi) / 2.0);
+            (!edge.is_empty()).then_some((lo + hi) / 2.0)
+        };
+        if let Some(p) = middle(ps.iter().copied().filter(|p| p.y <= low + tol).collect()) {
+            self.anchors.hud_glass_bottom = Some(p);
+        }
+        if let Some(p) = middle(ps.into_iter().filter(|p| p.y >= high - tol).collect()) {
+            self.anchors.hud_glass_top = Some(p);
         }
     }
 
@@ -818,6 +1157,67 @@ impl Merged {
         }
     }
 
+    /// Cuts every triangle whose longest edge is longer than `edge` says it may be into equal
+    /// smaller ones (each edge into the same number of pieces, at most `bake::MAX_CUTS`), the
+    /// attributes interpolated: the baked night light is per vertex.
+    fn tessellate(&mut self, edge: impl Fn(Vec3, Vec3, Vec3) -> f32) {
+        let old = std::mem::take(&mut self.indices);
+        for t in old.chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(self.positions[i as usize]));
+            let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+            let n = ((longest / edge(a, b, c).max(1e-4)).ceil() as usize).clamp(1, bake::MAX_CUTS);
+            if n == 1 {
+                self.indices.extend_from_slice(t);
+                continue;
+            }
+            // The grid's vertices row by row: i steps from a towards b, j from a towards c.
+            let first = self.positions.len() as u32;
+            let row_start = |i: usize| (i * (2 * (n + 1) - i + 1) / 2) as u32;
+            for i in 0..=n {
+                for j in 0..=n - i {
+                    let (u, v) = (i as f32 / n as f32, j as f32 / n as f32);
+                    self.lerp_vertex(t, 1.0 - u - v, u, v);
+                }
+            }
+            let at = |i: usize, j: usize| first + row_start(i) + j as u32;
+            for i in 0..n {
+                for j in 0..n - i {
+                    self.indices.extend([at(i, j), at(i + 1, j), at(i, j + 1)]);
+                    if j + 1 < n - i {
+                        self.indices.extend([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Appends a vertex inside triangle `t` at barycentric weights (wa, wb, wc).
+    fn lerp_vertex(&mut self, t: &[u32], wa: f32, wb: f32, wc: f32) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| i as usize);
+        let mix3 = |v: &[[f32; 3]]| {
+            (Vec3::from(v[a]) * wa + Vec3::from(v[b]) * wb + Vec3::from(v[c]) * wc).to_array()
+        };
+        let p = mix3(&self.positions);
+        self.positions.push(p);
+        if !self.normals.is_empty() {
+            let n = Vec3::from(mix3(&self.normals)).normalize_or_zero().to_array();
+            self.normals.push(n);
+        }
+        if !self.uvs.is_empty() {
+            let uv = &self.uvs;
+            let p = Vec2::from(uv[a]) * wa + Vec2::from(uv[b]) * wb + Vec2::from(uv[c]) * wc;
+            self.uvs.push(p.to_array());
+        }
+        if !self.tangents.is_empty() {
+            let tg = &self.tangents;
+            let d = Vec4::from(tg[a]).truncate() * wa
+                + Vec4::from(tg[b]).truncate() * wb
+                + Vec4::from(tg[c]).truncate() * wc;
+            let w = tg[a][3];
+            self.tangents.push(d.normalize_or_zero().extend(w).to_array());
+        }
+    }
+
     fn mesh(self) -> Mesh {
         let mut m = Mesh::new(PrimitiveTopology::TriangleList, Default::default())
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
@@ -832,6 +1232,25 @@ impl Merged {
             m.insert_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangents);
         }
         m
+    }
+}
+
+/// The Rafale's head-level display: the pod's picture under the page's blank texels while it
+/// is up there (`update_displays` makes them clear).
+pub(super) fn hld_see_through(
+    screens: Query<(&CanvasRole, &crate::canvas::CanvasTexture, &MeshMaterial3d<HudGlassMaterial>)>,
+    mut materials: ResMut<Assets<HudGlassMaterial>>,
+) {
+    for (role, tex, material) in &screens {
+        if *role != CanvasRole::Third {
+            continue;
+        }
+        let on = if tex.transparent { 1.0 } else { 0.0 };
+        if materials.get(&material.0).is_some_and(|m| m.video.is_some() && m.style.w != on)
+            && let Some(mut m) = materials.get_mut(&material.0)
+        {
+            m.style.w = on;
+        }
     }
 }
 
@@ -911,6 +1330,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, (face, rect))| {
+                let face_key = face;
                 let (control, kind) = match face {
                     Face::Osb(side, slot) => (Some(Effect::Osb(*side, *slot)), Some("osb")),
                     // The A-6's and the F-14's controls: pushbuttons, switches and knobs.
@@ -921,9 +1341,27 @@ mod tests {
                 };
                 let kind = control.and(kind);
                 let round = l.items.get(i).is_some_and(|p| p.round);
-                serde_json::json!({"key": format!("{face:?}"), "rect": r(rect), "control": control.map(|c| format!("{c:?}")), "kind": kind, "round": round})
+                let mut face = serde_json::json!({"key": format!("{face:?}"), "rect": r(rect), "control": control.map(|c| format!("{c:?}")), "kind": kind, "round": round});
+                // A knob turning further than most (the F-4E's many-position knobs).
+                if let Some(sweep) = control.and_then(Effect::knob_sweep) {
+                    face["sweep"] = serde_json::json!(sweep);
+                }
+                // A 3D instrument from the library in its place (`instruments`).
+                if let Some(model) = super::super::instruments::face_model(style, *face_key) {
+                    face["instrument"] = serde_json::json!(model);
+                }
+                face
             })
             .collect();
+        // The library instruments in the attitude indicator's and the HSI's places.
+        let mut screen_instruments = serde_json::json!({});
+        use super::super::layout::Dial;
+        for (dial, key, there) in [(Dial::Adi, "adi", true), (Dial::Hsi, "hsi", l.hsi.is_some())] {
+            if let Some(model) = super::super::instruments::model_for(style, dial).filter(|_| there)
+            {
+                screen_instruments[key] = serde_json::json!(model);
+            }
+        }
         let mut screens = serde_json::json!({"adi": r(&l.adi)});
         for m in &l.mfds {
             let key = match m.side {
@@ -952,12 +1390,14 @@ mod tests {
             (f14.ddd, "ddd"),
             (f14.tid, "tid"),
             (f14.ecmd, "ecmd"),
+            (l.pcd, "pcd"),
+            (l.aux, "aux"),
         ] {
             if let Some(rect) = rect {
                 screens[key] = r(&rect);
             }
         }
-        serde_json::json!({"faces": faces, "screens": screens})
+        serde_json::json!({"faces": faces, "screens": screens, "screen_instruments": screen_instruments})
     }
 
     /// The generated cockpits' `assets-src/blend/cockpit_<name>_layout.json` match the
@@ -990,6 +1430,14 @@ mod tests {
             (PanelStyle::F14, "cockpit_f14", "build_cockpit_f14"),
             (PanelStyle::F14Rio, "cockpit_f14_rio", "build_cockpit_f14"),
             (PanelStyle::TornadoWso, "cockpit_tornado_wso", "build_cockpit_tornado"),
+            (PanelStyle::F111, "cockpit_f111", "build_cockpit_f111"),
+            (PanelStyle::F111Wso, "cockpit_f111_wso", "build_cockpit_f111"),
+            (PanelStyle::F4e, "cockpit_f4e", "build_cockpit_f4e"),
+            (PanelStyle::F4eWso, "cockpit_f4e_wso", "build_cockpit_f4e"),
+            (PanelStyle::F15e, "cockpit_f15e", "build_cockpit_f15e"),
+            (PanelStyle::F15eWso, "cockpit_f15e_wso", "build_cockpit_f15e_wso"),
+            (PanelStyle::F35c, "cockpit_f35c", "build_cockpit_f35c"),
+            (PanelStyle::Rafale, "cockpit_rafale", "build_cockpit_rafale"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1034,6 +1482,14 @@ mod tests {
             ("cockpit_f14", PanelStyle::F14),
             ("cockpit_f14_rio", PanelStyle::F14Rio),
             ("cockpit_tornado_wso", PanelStyle::TornadoWso),
+            ("cockpit_f111", PanelStyle::F111),
+            ("cockpit_f111_wso", PanelStyle::F111Wso),
+            ("cockpit_f4e", PanelStyle::F4e),
+            ("cockpit_f4e_wso", PanelStyle::F4eWso),
+            ("cockpit_f15e", PanelStyle::F15e),
+            ("cockpit_f15e_wso", PanelStyle::F15eWso),
+            ("cockpit_f35c", PanelStyle::F35c),
+            ("cockpit_rafale", PanelStyle::Rafale),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1075,11 +1531,19 @@ mod tests {
                 PanelStyle::F14Rio => {
                     vec!["atlas", "adi", "trackcam", "screen_ddd", "screen_tid", "screen_ecmd"]
                 }
-                // The Tornado pilot's one head-down display (the left MFD).
-                PanelStyle::Tornado => vec!["atlas", "screen_left", "adi", "trackcam_left"],
+                // The Tornado pilot's one head-down display (the left MFD), the F-4E's radar
+                // scope in either seat.
+                PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => {
+                    vec!["atlas", "screen_left", "adi", "trackcam_left"]
+                }
+                // The F-35C's panoramic display (the pod's picture behind it) and its square
+                // standby flight display.
+                PanelStyle::F35c => {
+                    vec!["atlas", "screen_pcd", "adi", "trackcam_pcd", "label_NEAR"]
+                }
                 _ => vec!["atlas", "screen_left", "screen_right", "adi", "trackcam"],
             };
-            if style == PanelStyle::Tornado {
+            if matches!(style, PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso) {
                 for m in ["screen_right", "screen_third", "screen_fourth"] {
                     assert!(!materials.contains(&m), "{name}: a second MFD ({m})");
                 }
@@ -1102,6 +1566,10 @@ mod tests {
                         | PanelStyle::A6Bn
                         | PanelStyle::F14Rio
                         | PanelStyle::TornadoWso
+                        | PanelStyle::F111Wso
+                        | PanelStyle::F4eWso
+                        | PanelStyle::F15eWso
+                        | PanelStyle::F35c
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
@@ -1117,6 +1585,10 @@ mod tests {
                     | PanelStyle::A6Bn
                     | PanelStyle::F14Rio
                     | PanelStyle::TornadoWso
+                    | PanelStyle::F111Wso
+                    | PanelStyle::F4eWso
+                    | PanelStyle::F15eWso
+                    | PanelStyle::F35c
             ) {
                 required.push("hud_glass");
             }
@@ -1132,6 +1604,29 @@ mod tests {
                 PanelStyle::Tornado => {
                     vec!["screen_tfr", "screen_rwr", "hsi", "ded", "label_NEAR"]
                 }
+                // The F-111's whole panel in either seat: the scopes, the large display.
+                PanelStyle::F111 | PanelStyle::F111Wso => vec![
+                    "screen_third",
+                    "screen_tfr",
+                    "screen_rwr",
+                    "hsi",
+                    "ded",
+                    "trackcam_left",
+                    "trackcam_third",
+                    "label_NEAR",
+                ],
+                // The F-4E's: the radar warning scope and the HSI (the back seat's BDHI).
+                PanelStyle::F4e | PanelStyle::F4eWso => vec!["screen_rwr", "hsi"],
+                // The F-15E's: the MPCD under the UFC; the back seat's two MPCDs.
+                PanelStyle::F15e => vec!["screen_third", "ded", "trackcam_left", "trackcam_third"],
+                PanelStyle::F15eWso => vec![
+                    "screen_third",
+                    "screen_fourth",
+                    "ded",
+                    "trackcam_left",
+                    "trackcam_third",
+                    "trackcam_fourth",
+                ],
                 PanelStyle::TornadoWso => vec![
                     "screen_third",
                     "screen_fourth",
@@ -1170,23 +1665,42 @@ mod tests {
                 ],
                 PanelStyle::Fa18e => vec![
                     "screen_third",
-                    "screen_fourth",
                     "screen_rwr",
                     "ded",
                     "trackcam_left",
                     "trackcam_third",
-                    "trackcam_fourth",
                     "label_NEAR",
                 ],
                 PanelStyle::C130 => vec!["screen_lmpd", "ded", "trackcam_left", "label_NEAR"],
+                // The Rafale's head-level display (the third), its touch menu and fuel screens
+                // (the target buttons are the touch menu's keys).
+                PanelStyle::Rafale => vec![
+                    "screen_third",
+                    "screen_lmpd",
+                    "screen_rmpd",
+                    "trackcam_left",
+                    "trackcam_third",
+                ],
                 PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
                 }
                 PanelStyle::Classic => vec!["swatch", "label_MENU"],
-                PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio => {
-                    Vec::new()
-                }
+                PanelStyle::A6
+                | PanelStyle::A6Bn
+                | PanelStyle::F14
+                | PanelStyle::F14Rio
+                | PanelStyle::F35c => Vec::new(),
             });
+            // The attitude indicator and the HSI where they are library instruments: placed by
+            // reference, no screen.
+            use super::super::instruments::model_for;
+            use super::super::layout::Dial;
+            for (dial, screen) in [(Dial::Adi, "adi"), (Dial::Hsi, "hsi")] {
+                if model_for(style, dial).is_some() {
+                    required.retain(|&m| m != screen);
+                    assert!(!materials.contains(&screen), "{name}: an {screen} screen");
+                }
+            }
             for m in required {
                 assert!(materials.contains(&m), "{name}: no material {m}");
             }
@@ -1265,7 +1779,10 @@ mod tests {
                     "{name}: control {x}"
                 );
             }
-            if let Some(f) = x["atlas_face"].as_str() {
+            // (Or the attitude indicator's or the HSI's place.)
+            if let Some(f) = x["atlas_face"].as_str()
+                && super::super::instruments::screen_dial(f).is_none()
+            {
                 assert!(keys.iter().any(|k| k == f), "{name}: atlas face {f} not in the layout");
             }
         }

@@ -105,6 +105,18 @@ kind-drone-defense = Droneverdediging
         Alleen Oekraïne, Finse Golf en Suwałki-corridor
         Stop een golf Geran-aanvalsdrones voor ze een stad of een kerncentrale treffen
         Bombardeer daarna hun lanceerlocatie
+quick-patriot = Patriot-batterij
+    .facts =
+        Bemand de console van een Patriot-batterij
+        Vijandelijke aanvalsvliegtuigen komen op het vliegveld af dat zij beschermt
+quick-gepard = Gepard
+    .facts =
+        Bemand een Gepard-luchtafweertank
+        Helikopters, vliegtuigen en aanvalsdrones komen op het vliegveld af dat hij beschermt
+quick-drones = Dronecommandocentrum
+    .facts =
+        Vlieg verkennings-, aanvals- en onderscheppingsdrones vanaf het front
+        Vind en vernietig vijandelijk luchtafweergeschut en SAM's in de buurt
 
 ## Tegenstanders
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Veel
     .facts =
         Een tweede patrouille naast elke
         Twee keer zo vaak alarmstarts
+section-length = Missieduur
+length-short = Kort
+    .facts =
+        Doelen dicht bij de bases
+        Korte trajecten, ongeveer de helft van de gebruikelijke route
+length-medium = Gemiddeld
+    .facts =
+        De gebruikelijke afstanden
+        Standaardinstelling
+length-long = Lang
+    .facts =
+        Verre bases en doelen
+        Lange trajecten, ongeveer anderhalf keer de gebruikelijke route
 section-support = Steun
 support-none = Geen
     .facts =
         Je vliegt alleen
-support-wingman = Wingman
+support-wingman = Wingmen
     .facts =
-        Een AI-wingman in jouw type toestel
-        Volgt je radio-opdrachten
+        1 tot 3 AI-wingmen in jouw type toestel
+        Volgen je radio-opdrachten
 support-sead = SEAD-pakket
     .facts =
         F-16's stijgen voor je op
         HARMs op de SAM-stellingen langs je route
-support-both = Wingman + SEAD
+support-both = Wingmen + SEAD
     .facts =
-        Een AI-wingman, en F-16's voor je uit
+        AI-wingmen, en F-16's voor je uit
         HARMs op de SAM-stellingen langs je route
 ff-title = Vrije vlucht
 ff-summary = Nergens vijandelijke troepen: alleen eigen vliegtuigen en eenheden. Vlieg waarheen je wilt.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Stealth-aanvalsvliegtuig
         Subsonisch, 7 g
-        Moderne en klassieke cockpit
+        Zoals het echte: 2 schachten, geen kanon
+aircraft-f117retro =
+    .facts =
+        De F-117A van het klassieke spel
+        Klassieke cockpit, 4 schachten, kanon
+        Lucht-luchtraketten, grotere radarsignatuur
 aircraft-f16 =
     .facts =
         Multirole-jager
@@ -283,6 +313,31 @@ aircraft-f14 =
         Vlootverdedigingsjager van de vliegdekschepen, twee bemanningsleden achter elkaar
         Mach 1,9, zwenkvleugels, Phoenix-raketten
         Analoge cockpit, de radarschermen van de RIO
+aircraft-f111 =
+    .facts =
+        Langeafstands-aanvalsvliegtuig voor laagvliegen, twee man naast elkaar
+        Mach 2, zwenkvleugels, terreinvolgradar
+        Pave Tack-pod, analoge cockpit met twee MFD's
+aircraft-f4e =
+    .facts =
+        Jachtbommenwerper uit het Vietnamtijdperk, piloot en wapensysteemofficier
+        Mach 2,2, M61-kanon onder de neus
+        Sparrows in vier nissen onder de romp, Sidewinders
+aircraft-f15e =
+    .facts =
+        Jachtbommenwerper met dubbele rol, piloot en wapensysteemofficier
+        Mach 2,3, M61-kanon, terreinvolgradar
+        Bommen in rijen op de conformale tanks, LANTIRN-pods
+aircraft-f35c =
+    .facts =
+        Stealth-multirole-jager voor vliegdekschepen
+        Mach 1,6, 7,5 g, panoramische touchscreen-cockpit
+        Interne wapenruimen, vleugelpylons voor zware lasten
+aircraft-rafale =
+    .facts =
+        Multirole-gevechtsvliegtuig met deltavleugel en canards
+        Mach 1,8, 9 g, 30 mm-kanon, terreinvolgend vliegen
+        Cockpit met aanraakschermen; MICA-raketten, Hammer-bommen
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Secties en groepen
 
 section-theater = Operatiegebied
+section-era = Tijdperk
+era-native = Van het gebied
+    .facts =
+        Elk operatiegebied zoals gebouwd, in zijn eigen jaar
+        Alle vliegtuigen en wapens
+era-vietnam = Vietnamtijdperk (1960-1975)
+    .facts =
+        MiG-17's, MiG-21's en SA-2's
+        F-4, A-6 en F-111: geen AMRAAM, HARM of stealth
+era-cold-war = Koude Oorlog (1976-1999)
+    .facts =
+        MiG-29's, Flankers en de SA-10
+        Stealth, de Tornado en de F-16
+era-modern = Modern (2000-2030)
+    .facts =
+        Su-35's, S-400's en Pantsirs
+        De F-22, de Super Hornet en NASAMS
+era-any-aircraft = Elk vliegtuig
+    .facts =
+        Vlieg vliegtuigen en wapens van elk tijdperk
+        De vijand en zijn luchtverdediging blijven in het tijdperk
 section-opponents = Tegenstanders
 section-situation = Situatie
 section-mission = Missie
@@ -354,12 +430,6 @@ menu-start-slider =
         Tijdstip van de start
         Nacht van 18:00 tot 06:00
         Behouden door NIEUWE MISSIE
-menu-realistic-weapons = Realistische wapens
-    .facts =
-        De beperkingen van het echte vliegtuig
-        2 wapenschachten in plaats van 4
-        Geen AIM-9- of AIM-120-raketten
-        Geen starts of landingen op een vliegdekschip
 menu-crash-protection = Crashbeveiliging
     .facts =
         Trekt automatisch op vlak bij de grond (landingsgestel ingetrokken)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIPLAYER
     .facts = Coöp in de dynamische campagne
     .join = Verbind met een server van de openbare lijst
     .host = Verbind met een server, of host een campagne en vlieg erin
+menu-reference = NASLAG
+    .facts =
+        Alle vliegtuigen, voertuigen, schepen en luchtverdediging van beide zijden
+        Draai en zoom hun 3D-modellen
+ref-helicopters = HELIKOPTERS
+ref-vehicles = GRONDVOERTUIGEN
+ref-ships = SCHEPEN
+ref-missiles = RAKETTEN
+ref-hint = Sleep om te draaien, scrol om te zoomen
+ref-fishing-boat = Bewapende vissersboot
+ref-trawler = Trawler
+ref-submarine = Onderzeeër
 menu-options = OPTIES
     .facts =
         Spel: stijl van cockpit, HUD en avionica, automatische trim

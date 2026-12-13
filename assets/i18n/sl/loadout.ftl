@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Vaša lastna oborožitev: vrne se v naslednjih misijah te vrste s tem letalom. { loadout-briefed } povrne oborožitev misije.
 loadout-clear = POČISTI
     .facts = Vsi nosilci prazni
+loadout-sync = USKLADI LET
+    .facts = Ostali na tej misiji, ki so še na brifingu, dobijo to letalo in to oborožitev
+loadout-synced = Letalo in oborožitev od { $name }, načrtovalca misije
 loadout-done = KONEC
 loadout-no-hardpoints = Ni nosilcev
 loadout-no-stores = To letalo ne nosi oborožitve
@@ -15,7 +18,6 @@ loadout-out-of-stock = Za to misijo ni nič na zalogi
 loadout-mirror = Enako na obeh straneh
     .facts = Naloži tudi: { $station }
 loadout-stores = Oborožitev
-loadout-realistic-f117 = Realistična oborožitev F-117A
 loadout-stations = Nosilci
 loadout-click-drawing = Ali kliknite nosilec na risbi
 loadout-needs-equipment = Misija potrebuje kamero ali posebno opremo
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Levi stranski prostor (Sidewinder)
 hardpoint-f22-left-main-bay = Glavni prostor, leva polovica
 hardpoint-f22-right-main-bay = Glavni prostor, desna polovica
 hardpoint-f22-right-side-bay = Desni stranski prostor (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Postaja 4, levi prostor, zunanja
+hardpoint-f35c-5-left-inner-bay = Postaja 5, levi prostor, notranja (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Postaja 7, desni prostor, notranja (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Postaja 8, desni prostor, zunanja
 hardpoint-fa18e-8-right-inner-wing = Postaja 8, desno notranje krilo
 hardpoint-fa18e-10-right-outer-wing = Postaja 10, desno zunanje krilo
 hardpoint-fa18e-11-right-wingtip = Postaja 11, desna konica krila
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Postaja 6, sprednji tunel, desno
 hardpoint-f14-7-right-nacelle = Postaja 7, desna motorna gondola
 hardpoint-f14-8b-right-glove = Postaja 8B, desni pilon korena krila
 hardpoint-f14-8a-right-shoulder = Postaja 8A, desno ramensko vodilo
+hardpoint-f111-3a-left-rail = Postaja 3A, leva tirnica Sidewinder
+hardpoint-f111-3-left-outer-wing = Postaja 3, levo zunanje krilo
+hardpoint-f111-4-left-inner-wing = Postaja 4, levo notranje krilo
+hardpoint-f111-5-right-inner-wing = Postaja 5, desno notranje krilo
+hardpoint-f111-6-right-outer-wing = Postaja 6, desno zunanje krilo
+hardpoint-f111-6a-right-rail = Postaja 6A, desna tirnica Sidewinder
+hardpoint-f4-1-left-outboard = Postaja 1, levi zunanji pilon
+hardpoint-f4-2a-left-outer-rail = Postaja 2A, leva zunanja tirnica Sidewinder
+hardpoint-f4-2-left-inboard = Postaja 2, levi notranji pilon
+hardpoint-f4-2b-left-inner-rail = Postaja 2B, leva notranja tirnica Sidewinder
+hardpoint-f4-3-left-forward-well = Postaja 3, levo sprednje ležišče Sparrow
+hardpoint-f4-4-left-aft-well = Postaja 4, levo zadnje ležišče Sparrow
+hardpoint-f4-5-centreline = Postaja 5, središčnica
+hardpoint-f4-6-right-aft-well = Postaja 6, desno zadnje ležišče Sparrow
+hardpoint-f4-7-right-forward-well = Postaja 7, desno sprednje ležišče Sparrow
+hardpoint-f4-8b-right-inner-rail = Postaja 8B, desna notranja tirnica Sidewinder
+hardpoint-f4-8-right-inboard = Postaja 8, desni notranji pilon
+hardpoint-f4-8a-right-outer-rail = Postaja 8A, desna zunanja tirnica Sidewinder
+hardpoint-f4-9-right-outboard = Postaja 9, desni zunanji pilon
+hardpoint-f15e-2a-left-outer-rail = Postaja 2A, leva zunanja raketna tirnica
+hardpoint-f15e-2-left-wing = Postaja 2, levi krilni pilon
+hardpoint-f15e-2b-left-inner-rail = Postaja 2B, leva notranja raketna tirnica
+hardpoint-f15e-lcft-outer = Levi konformni rezervoar, zunanja vrsta
+hardpoint-f15e-lcft-inner = Levi konformni rezervoar, notranja vrsta
+hardpoint-f15e-3c-left-forward-cft = Postaja 3C, levi konformni rezervoar, sprednja raketa
+hardpoint-f15e-4c-left-aft-cft = Postaja 4C, levi konformni rezervoar, zadnja raketa
+hardpoint-f15e-7c-right-aft-cft = Postaja 7C, desni konformni rezervoar, zadnja raketa
+hardpoint-f15e-6c-right-forward-cft = Postaja 6C, desni konformni rezervoar, sprednja raketa
+hardpoint-f15e-rcft-inner = Desni konformni rezervoar, notranja vrsta
+hardpoint-f15e-rcft-outer = Desni konformni rezervoar, zunanja vrsta
+hardpoint-f15e-8b-right-inner-rail = Postaja 8B, desna notranja raketna tirnica
+hardpoint-f15e-8-right-wing = Postaja 8, desni krilni pilon
+hardpoint-f15e-8a-right-outer-rail = Postaja 8A, desna zunanja raketna tirnica
 hardpoint-c5-hold = Tovorni prostor (palete za odmet)
 hardpoint-ch47-cabin = Kabina (padalci)
 weapon-role-21 = Zrak-zrak, infrardeče navajanje, zelo kratek doseg
@@ -253,5 +292,32 @@ weapon-role-39 = Zrak-zrak, polaktivno radarsko samonavajanje, srednji doseg
 employment-39 =
     Doseg: 1-31 km, dlje čelno
     Držite radarsko sledenje enemu cilju do zadetka
-loadout-wingman = KRILNI PILOT
-    .facts = Krilni pilot UI v istem letalu z isto oborožitvijo se vam pridruži v zraku; radijski meni (\) mu daje ukaze
+# AIM-174B
+weapon-role-40 = Zrak-zrak, radarsko vodena, velik doseg
+employment-40 = Doseg: 3-112 km, dlje čelno
+# ALARM
+weapon-role-41 = Protiradarski izstrelek z načinom čakanja: radarji in položaji SAM
+employment-41 =
+    Doseg: 9-32 km na zaklenjen radar
+    Sicer se dvigne nad točko, 30 s visi na padalu in se strmoglavi na radar, ki se vklopi spodaj
+# MICA IR
+weapon-role-42 = Zrak-zrak, infrardeče samonavajanje, srednji doseg
+employment-42 = Doseg: 1-22 km, dlje čelno
+# MICA EM
+weapon-role-43 = Zrak-zrak, radarsko samonavajanje, srednji doseg
+employment-43 = Doseg: 1-36 km, dlje čelno
+# AASM Hammer
+weapon-role-44 = Jadralna bomba: jadra do določene točke; doseg raste z višino in hitrostjo odmeta
+employment-44 =
+    Meri na točko vsebnika ali zemeljsko zaklepanje, sicer na glavni cilj
+    Doseg: okoli 14 km nizko, do 55 km z višine; zračna obramba jo lahko sestreli
+loadout-wingmen = KRILNI PILOTI
+    .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zbiranje obveščevalnih podatkov o cilju, sledenem z DLIR
+employment-sigint =
+    Izberite SIGINT POD; Enter vklopi in izklopi zbiranje.
+    Odprite prostor in držite izvidniški cilj zaklenjen v DLIR, v dosegu zbiranja.
+    Zakritje, pomnilnik, izgubljeno sledenje, vreme in zaprta vrata prekinejo zbiranje; napredek se ohrani za vsak cilj.
+    Potrebni doseg in čas sta odvisna od težavnosti; napredek kaže srednji MFD.

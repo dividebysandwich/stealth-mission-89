@@ -228,9 +228,14 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         AircraftKind::CH47 => {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ch47_groups(e, true));
         }
-        AircraftKind::F117 => sweep_arcs(c, w, top, e),
-        AircraftKind::F16 => round_dials(c, w, top, e),
-        AircraftKind::Tornado | AircraftKind::F14 => horizontal_bars(c, w, top, e),
+        AircraftKind::F117 | AircraftKind::F117Retro => sweep_arcs(c, w, top, e),
+        AircraftKind::F16 | AircraftKind::F35C => round_dials(c, w, top, e),
+        AircraftKind::Rafale => rafale_arcs(c, w, top, e),
+        AircraftKind::Tornado
+        | AircraftKind::F14
+        | AircraftKind::F111
+        | AircraftKind::F4E
+        | AircraftKind::F15E => horizontal_bars(c, w, top, e),
         AircraftKind::A10 | AircraftKind::A6 => pointer_scales(c, w, top, bottom - 14.0, e),
         AircraftKind::AV8B => harrier(c, w, top, e),
         AircraftKind::AH1Z => horizontal_pointers(c, w, top, e),
@@ -238,8 +243,10 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
             thin_bars(c, (8.0, top, w - 8.0, bottom - 12.0), e, &ah64_groups(e));
         }
         AircraftKind::OH58 => half_dials(c, w, top, e),
-        AircraftKind::RAH66 | AircraftKind::F22 | AircraftKind::FA18E | AircraftKind::EA18G => {
-            thick_bars(c, w, top, bottom - 12.0, e)
+        AircraftKind::RAH66 | AircraftKind::F22 => thick_bars(c, w, top, bottom - 12.0, e),
+        // The Super Hornets' engine screen: the engine monitor display's (as the F-15E's).
+        AircraftKind::FA18E | AircraftKind::EA18G => {
+            crate::emd::draw_in(c, v2(8.0, top - 6.0), v2(w - 8.0, bottom - 10.0), e)
         }
         AircraftKind::C5 => four_columns(c, w, top, bottom - 12.0, e, JET_LABELS),
         AircraftKind::AC130 => four_columns(c, w, top, bottom - 12.0, e, TURBOPROP_LABELS),
@@ -633,6 +640,37 @@ fn round_dials(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
     );
 }
 
+// --- arc gauges in two columns (Rafale)
+
+/// The Rafale's engine page: for each M88 a column of arc gauges (N1, T4, N2, A8: the fan, the
+/// turbine temperature, the core, the nozzle), their readouts inside the arcs and their names
+/// between the columns (the fuel and its flow under them, as on every page).
+fn rafale_arcs(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
+    let rows = [
+        ("N1", e.fan, (0.0, 110.0), JET_CORE),
+        ("T4", e.temp, (200.0, 1100.0), JET_TEMP),
+        ("N2", e.core, (0.0, 110.0), JET_CORE),
+        ("A8", e.nozzle, (0.0, 100.0), NONE),
+    ];
+    let r = 13.0;
+    let a0 = 135f32.to_radians();
+    let span = 270f32.to_radians();
+    for (k, (name, v, (lo, hi), l)) in rows.into_iter().enumerate() {
+        let y = top + 18.0 + 31.0 * k as f32;
+        text(c, w / 2.0, y, name, 7.5, WHITE, Align::Centre);
+        for i in 0..e.engines.min(2) {
+            let o = v2(if i == 0 { w / 2.0 - 52.0 } else { w / 2.0 + 52.0 }, y);
+            let share = ((v[i] - lo) / (hi - lo)).clamp(0.0, 1.0);
+            let col = if l.amber.is_finite() { e.col(i, v[i], l) } else { GREEN };
+            c.arc(o, r, a0, a0 + span, 1.0, DARK);
+            if share > 0.0 {
+                c.arc(o, r, a0, a0 + span * share, 2.2, col);
+            }
+            text(c, o.x, o.y + 1.0, &format!("{:.0}", v[i]), 7.0, col, Align::Centre);
+        }
+    }
+}
+
 // --- horizontal bar graphs (Tornado)
 
 fn horizontal_bars(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
@@ -959,7 +997,9 @@ mod tests {
             assert_eq!(e.engines, kind.engines());
             let mut c = Canvas::scaled(crate::mfd::HIRES.0, crate::mfd::HIRES.1, 2);
             draw(&mut c, kind, &e);
-            assert!(c.px.contains(&GREEN), "{kind:?}");
+            // (The Super Hornets' engine monitor display is white on black.)
+            let emd = matches!(kind, AircraftKind::FA18E | AircraftKind::EA18G);
+            assert!(c.px.contains(&GREEN) || emd && c.px.contains(&15), "{kind:?}");
             if let Ok(dir) = std::env::var("SM89_ENG_PNG") {
                 dump(&c, &format!("{dir}/eng_{kind:?}.png"));
             }
@@ -968,17 +1008,22 @@ mod tests {
         for (i, (k1, p1)) in pages.iter().enumerate() {
             for (k2, p2) in &pages[i + 1..] {
                 // The F-22's own page is avionics' (this one is the RAH-66's fallback); the
-                // F/A-18E shares the RAH-66's two thick bars, the A-6 the A-10's pointer scales
-                // (its cockpit is the A-10's for now), the F-14 the Tornado's bars (its cockpit
-                // is the Tornado's for now).
+                // F/A-18E and the EA-18G share the engine monitor display, the A-6 the A-10's pointer scales
+                // (its cockpit is the A-10's for now), the F-14 and the F-111 the Tornado's bars (their
+                // engines' own instruments are dials on the panel). The Retro F-117 is the
+                // F-117A's airframe.
                 let own = |k: &AircraftKind| {
                     matches!(
                         k,
-                        AircraftKind::F22
+                        AircraftKind::F117Retro
+                            | AircraftKind::F22
                             | AircraftKind::FA18E
                             | AircraftKind::EA18G
                             | AircraftKind::A6
                             | AircraftKind::F14
+                            | AircraftKind::F111
+                            | AircraftKind::F4E
+                            | AircraftKind::F15E
                     )
                 };
                 if !own(k1) && !own(k2) {

@@ -214,6 +214,44 @@ impl FlightConstants {
         }
     }
 
+    /// F-35C: one F135, Mach 1.6, 7.5 g, 19,750 lb of fuel inside (the most of the fighters), a
+    /// slow carrier approach on its big wing.
+    pub fn f35c() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 6.8,
+            max_knots: 1050.0,
+            stall_knots: 110.0,
+            fuel_div: 750.0,
+            fuel: 19750.0,
+            bingo: 3000.0,
+            max_gees: 120.0,
+            roll_rate: 1.4,
+            aero: modern::Aero::F35C,
+            ..default()
+        }
+    }
+
+    /// Rafale C: two M88s, Mach 1.1 on the deck and Mach 1.8 high up, supersonic at altitude
+    /// without the afterburners, 9 g, a fast roll, 10,400 lb of fuel inside; its terrain
+    /// following.
+    pub fn rafale() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.4,
+            max_knots: 1150.0,
+            stall_knots: 115.0,
+            fuel_div: 900.0,
+            fuel: 10360.0,
+            bingo: 2000.0,
+            max_gees: 144.0,
+            roll_rate: 1.7,
+            aero: modern::Aero::RAFALE,
+            terrain_following: true,
+            ..default()
+        }
+    }
+
     /// F/A-18E: slower than the F-16 (Mach 1.6), 7.5 g, a slower roll, 14,400 lb of fuel for its
     /// two F414s.
     pub fn fa18e() -> Self {
@@ -247,6 +285,64 @@ impl FlightConstants {
             max_gees: 120.0,
             roll_rate: 1.2,
             aero: modern::Aero::F14B,
+            ..default()
+        }
+    }
+
+    /// F-4E Phantom II: two J79 turbojets, Mach 1.2 low down and past Mach 2 high up with the
+    /// afterburners, 12,900 lb of fuel burnt fast, 7.33 g; a fast approach on its blown flaps.
+    pub fn f4e() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.0,
+            max_knots: 1250.0,
+            stall_knots: 135.0,
+            fuel_div: 1000.0,
+            fuel: 12900.0,
+            bingo: 2500.0,
+            max_gees: 117.0,
+            roll_rate: 1.2,
+            aero: modern::Aero::F4E,
+            ..default()
+        }
+    }
+
+    /// F-15E Strike Eagle: two F100-PW-229s, Mach 1.2 on the deck and past Mach 2 high up with
+    /// the afterburners, 9 g, 22,900 lb of fuel in its internal and conformal tanks; its
+    /// autopilot follows the terrain (the LANTIRN navigation pod's radar).
+    pub fn f15e() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.2,
+            max_knots: 1300.0,
+            stall_knots: 125.0,
+            fuel_div: 1400.0,
+            fuel: 22900.0,
+            bingo: 4000.0,
+            max_gees: 144.0,
+            roll_rate: 1.4,
+            aero: modern::Aero::F15E,
+            terrain_following: true,
+            ..default()
+        }
+    }
+
+    /// F-111F Aardvark: Mach 1.2 on the deck and about Mach 2 high up with the afterburners,
+    /// heavy and slow to turn, 32,000 lb of fuel for its two TF30s; its wings sweep back with
+    /// the Mach number and its autopilot follows the terrain.
+    pub fn f111() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.0,
+            max_knots: 1300.0,
+            stall_knots: 130.0,
+            fuel_div: 2000.0,
+            fuel: 32000.0,
+            bingo: 5000.0,
+            max_gees: 110.0,
+            roll_rate: 1.1,
+            aero: modern::Aero::F111,
+            terrain_following: true,
             ..default()
         }
     }
@@ -494,7 +590,14 @@ pub struct Aircraft {
     pub gees: f32,
     /// velocity units
     pub stall_speed: f32,
+    /// lb, the external tanks' included.
     pub fuel: f32,
+    /// lb of `fuel` in the external tanks: burnt first.
+    #[serde(default)]
+    pub ext_fuel: f32,
+    /// External tanks whose fuel `ext_fuel` holds (`Aircraft::hang_tanks`).
+    #[serde(default)]
+    pub tanks: u8,
     pub gear_down: bool,
     pub flaps: bool,
     pub brakes: bool,
@@ -505,6 +608,10 @@ pub struct Aircraft {
     /// follows the terrain, flown instead of the altitude hold.
     #[serde(skip)]
     pub tf_gamma: Option<f32>,
+    /// The AI pilot's approach (`crew_landing`): the flight path angle (rad) the autopilot
+    /// flies, passed on as `tf_gamma` by `terrain_follow::scan`.
+    #[serde(skip)]
+    pub glide: Option<f32>,
     /// The terrain following radar's height of what lies below (altitude units), mountains
     /// and objects included (`ground_altitude` is the flat ground's).
     #[serde(skip)]
@@ -514,6 +621,10 @@ pub struct Aircraft {
     /// the way (`terrain_follow::scan`).
     #[serde(skip)]
     pub terrain_ahead: Option<TerrainAhead>,
+    /// The AI pilot's terrain following for the player in the other seat (`crate::crew_orders`'s
+    /// altitude band, a bombing run's low leg): None as the aircraft does by itself.
+    #[serde(skip)]
+    pub crew_tf: Option<TfOrder>,
     pub on_ground: bool,
     pub in_landing_corridor: bool,
     /// Has been airborne since the start (landing only counts afterwards).
@@ -532,6 +643,10 @@ pub struct Aircraft {
     /// The AI flies an orbit round this point (Bevy world) while the pilot is at the gunner's
     /// console (`gunner`): the autopilot steers its tangent, not the waypoint.
     pub orbit: Option<bevy::math::DVec3>,
+    /// The autopilot banks up to this (rad) and rolls briskly: the AI pilot's hard turns for the
+    /// player in the other seat (`crew_combat`: a missile's beam, an attack). None: 30 degrees.
+    #[serde(skip)]
+    pub ap_bank: Option<f32>,
     /// Seconds of simulated time since the start.
     pub time: f32,
     pub damage: FlightDamage,
@@ -562,6 +677,9 @@ pub struct Aircraft {
     heli: heli::State,
 }
 
+/// Fuel in a full external tank (lb; the classic game's transfer, 0x76C).
+pub const TANK_LBS: f32 = 1900.0;
+
 impl Aircraft {
     /// The throttle lever (0 idle .. 1 full) of the setting; with an afterburner (`ab`) dry
     /// thrust takes the travel up to its detent (`AB_DETENT`), the afterburner the travel past
@@ -591,6 +709,41 @@ impl Aircraft {
         }
     }
 
+    /// Internal fuel `fuel` (lb), the external tanks empty until `hang_tanks` fills those
+    /// hanging (refuelled, rearmed, resupplied).
+    pub fn refuel(&mut self, fuel: f32) {
+        self.fuel = fuel;
+        self.ext_fuel = 0.0;
+        self.tanks = 0;
+    }
+
+    /// The external fuel tanks on the stations now: one hung since is full (`TANK_LBS`), one
+    /// gone (jettisoned) takes its share of the external fuel along.
+    pub fn hang_tanks(&mut self, tanks: u8) {
+        if tanks > self.tanks {
+            let more = (tanks - self.tanks) as f32 * TANK_LBS;
+            self.fuel += more;
+            self.ext_fuel += more;
+        } else if tanks < self.tanks {
+            let gone = self.ext_fuel * (self.tanks - tanks) as f32 / self.tanks as f32;
+            self.fuel = (self.fuel - gone).max(0.0);
+            self.ext_fuel -= gone;
+        }
+        self.tanks = tanks;
+        self.ext_fuel = self.ext_fuel.clamp(0.0, self.fuel.max(0.0));
+    }
+
+    /// lb in the internal tanks.
+    pub fn internal_fuel(&self) -> f32 {
+        (self.fuel - self.ext_fuel).max(0.0)
+    }
+
+    /// Burns `lbs` of fuel: the external tanks' first.
+    pub fn burn(&mut self, lbs: f32) {
+        self.fuel -= lbs;
+        self.ext_fuel = (self.ext_fuel - lbs).max(0.0);
+    }
+
     pub fn new_on_runway(fuel: f32) -> Self {
         Self {
             orientation: Quat::IDENTITY,
@@ -613,14 +766,18 @@ impl Aircraft {
             gees: 16.0,
             stall_speed: 0.0,
             fuel,
+            ext_fuel: 0.0,
+            tanks: 0,
             gear_down: true,
             flaps: false,
             brakes: false,
             bay_open: false,
             autopilot_alt: 0.0,
             tf_gamma: None,
+            glide: None,
             radar_ground: None,
             terrain_ahead: None,
+            crew_tf: None,
             on_ground: true,
             in_landing_corridor: true,
             has_flown: false,
@@ -631,6 +788,7 @@ impl Aircraft {
             pitch_input: 0.0,
             waypoint_bearing: 0.0,
             orbit: None,
+            ap_bank: None,
             time: 0.0,
             damage: FlightDamage::default(),
             stick_trim: Vec2::ZERO,
@@ -675,6 +833,21 @@ impl Aircraft {
 
     /// The engines as `PlayerState::engine` sends them (percent): a fixed wing's thrust and
     /// afterburner, a helicopter's rotor speed, torque and translational lift.
+    /// The stick as the flight model applied it (pitch, roll; -100..100: full deflection), for
+    /// the crew (`PlayerState::stick`).
+    pub fn stick_report(&self) -> [i8; 2] {
+        let pct = |v: f32| (v.clamp(-1.0, 1.0) * 100.0).round() as i8;
+        [pct(self.pitch_input / 42.0), pct(self.roll_input / 126.0)]
+    }
+
+    /// The stick's deflection (roll, pitch; -1..1) the flight model applied (`stick_report`).
+    pub fn applied_stick(&self) -> Vec2 {
+        Vec2::new(
+            (self.roll_input / 126.0).clamp(-1.0, 1.0),
+            (self.pitch_input / 42.0).clamp(-1.0, 1.0),
+        )
+    }
+
     pub fn engine_report(&self, helicopter: bool) -> [u8; 3] {
         let pc = |v: f32| (v * 100.0).round().clamp(0.0, 255.0) as u8;
         if helicopter {
@@ -779,6 +952,16 @@ pub fn view_z(alt: f32) -> f32 {
     } else {
         12288.0 + (alt - 16384.0) / 4.0
     }
+}
+
+/// How the AI pilot follows the terrain for the player in the other seat.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TfOrder {
+    /// The terrain following law at this clearance (metres), any aircraft, flying its own
+    /// heading or not.
+    Follow(f32),
+    /// No terrain following: the altitude hold (a terrain following aircraft's too).
+    Off,
 }
 
 /// The terrain ahead as the gunner's seat's autopilot sees it (`Aircraft::terrain_ahead`), in
@@ -1014,6 +1197,7 @@ fn step_flight(
     theater: Option<Res<Theater>>,
     manning: Option<Res<crate::station::Manning>>,
     gunner: Res<crate::gunner::GunnerState>,
+    takeoff: Res<crate::crew_takeoff::CrewTakeoff>,
     mut q: Query<(&mut Aircraft, &mut WorldPos, &mut Transform), With<Player>>,
 ) {
     // At a console the parked aircraft gets no stick or throttle (they fly a drone or slew a gun);
@@ -1031,6 +1215,12 @@ fn step_flight(
     let mut parked = FlightControls::default();
     if manning.as_deref().is_some_and(|m| m.gunner()) && k.heli.is_none() {
         parked.throttle = gunner.orbit_throttle;
+    }
+    // The AI's hands and feet on the take-off (`crew_takeoff`).
+    if manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner())
+        && let Some(c) = &takeoff.controls
+    {
+        parked = c.clone();
     }
     let controls = if manning.is_some() { &parked } else { &*controls };
     // Sub-steps (at most 1/60 s classic, 1/120 s modern) keep accelerated test runs accurate.
@@ -1102,7 +1292,9 @@ fn step_one(
 
         // --- autopilot: steer to the waypoint bearing, hold altitude
         if a.autopilot() {
-            let e = bam_diff(a.waypoint_bearing, head_b).clamp(-5120.0, 5120.0) * 2.0;
+            let most = a.ap_bank.map_or(5120.0, |b| to_bam(b) / 2.0);
+            let off = bam_diff(a.waypoint_bearing, head_b);
+            let e = off.clamp(-most, most) * 2.0;
             roll_input = ((e - roll_b) / 64.0).clamp(-24.0, 24.0);
             let t = match a.tf_gamma {
                 // Terrain following: the nose where it puts the flight path on the command.
@@ -1114,6 +1306,13 @@ fn step_one(
             };
             let gain = if a.tf_gamma.is_some() { 24.0 } else { 8.0 };
             pitch_input = ((t - pitch_b) / 128.0).clamp(-gain, gain);
+            // A hard turn (`ap_bank`): pulled while the heading is well off, as the bank comes
+            // in.
+            if a.ap_bank.is_some() && a.tf_gamma.is_none() {
+                let hard = ((bam(off).abs() - 0.15) / 0.4).clamp(0.0, 1.0);
+                let banked = (roll_b * off.signum() / (2.0 * most)).clamp(0.0, 1.0);
+                pitch_input = (pitch_input + hard * banked * banked * 4.0).min(6.0);
+            }
         }
 
         // --- turbulence (stronger below 500 ft and with the gear down)
@@ -1377,12 +1576,13 @@ fn engine(a: &mut Aircraft, controls: &FlightControls, k: &FlightConstants, dt: 
     while a.fuel_timer >= 2.0 {
         a.fuel_timer -= 2.0;
         if a.set_thrust != 0.0 {
-            a.fuel -= (a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak;
+            a.burn((a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak);
         }
-        a.fuel -= (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
+        a.burn((a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor());
     }
     if a.fuel <= 0.0 {
         a.fuel = 0.0;
+        a.ext_fuel = 0.0;
         a.thrust = 0.0;
         a.afterburner = 0.0;
     }
@@ -1998,6 +2198,75 @@ mod tests {
         assert!((7.6..9.05).contains(&peak), "peak {peak}");
     }
 
+    /// F-35C: subsonic without the afterburner, about Mach 1.1 low down and Mach 1.6 high up
+    /// with it; a slow carrier approach with the flaps down; 7.5 g.
+    #[test]
+    fn f35c_performance() {
+        let k = FlightConstants::f35c;
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-35C modern: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((560.0..660.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(airborne(36000.0, 500.0, 100.0), 400.0);
+        println!("F-35C modern: dry max speed at 36000 ft: {:.0} kt", a.knots());
+        assert!((480.0..600.0).contains(&a.knots()), "dry at altitude {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 600.0, 100.0)), 240.0);
+        println!("F-35C modern: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((660.0..780.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(36000.0, 700.0, 100.0)), 300.0);
+        println!("F-35C modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb", a.knots(), a.fuel);
+        assert!((850.0..980.0).contains(&a.knots()), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-35C: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((85.0..120.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-35C modern: peak load {peak:.1} g");
+        assert!((6.5..7.6).contains(&peak), "peak {peak}");
+    }
+
+    /// Rafale: Mach 1.1 low down and Mach 1.8 high up with the afterburners, supersonic high up
+    /// without them; about 115 kt for the approach; 9 g.
+    #[test]
+    fn rafale_performance() {
+        let k = FlightConstants::rafale;
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("Rafale modern: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((600.0..720.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        // Supercruise: past Mach 1.2 at altitude without the afterburners.
+        let a = run(airborne(36000.0, 700.0, 100.0), 400.0);
+        println!("Rafale modern: dry max speed at 36000 ft: {:.0} kt", a.knots());
+        assert!((700.0..860.0).contains(&a.knots()), "supercruise {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 600.0, 100.0)), 240.0);
+        println!("Rafale modern: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((690.0..800.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(36000.0, 900.0, 100.0)), 300.0);
+        println!("Rafale modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb", a.knots(), a.fuel);
+        assert!((960.0..1100.0).contains(&a.knots()), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("Rafale: stall {clean:.0} kt clean, {flaps:.0} kt in the approach setting");
+        assert!((90.0..125.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("Rafale modern: peak load {peak:.1} g");
+        assert!((8.0..9.05).contains(&peak), "peak {peak}");
+    }
+
     /// F/A-18E: subsonic without the afterburner, about Mach 1.1 low down and Mach 1.6 high up
     /// with it; a slow approach with the flaps down; 7.5 g.
     #[test]
@@ -2268,6 +2537,121 @@ mod tests {
         });
         println!("F-14B: peak load {peak:.1} g");
         assert!((6.3..7.1).contains(&peak), "peak {peak}");
+    }
+
+    /// F-111F (modern): about Mach 1.2 on the deck and well past Mach 2 high up with the
+    /// afterburners, subsonic without; a slow approach with the wings forward and the flaps
+    /// out; heavy in the turn.
+    #[test]
+    fn f111_performance() {
+        let k = FlightConstants::f111;
+        assert!(k().afterburner() && k().aero.swing_wing.is_some() && k().terrain_following);
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!(
+            "F-111F: dry max speed at 1000 ft: {:.0} kt, sweep {:.2}",
+            a.knots(),
+            a.wing_sweep
+        );
+        assert!((540.0..660.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-111F: max speed at 1000 ft: {:.0} kt, sweep {:.2}", a.knots(), a.wing_sweep);
+        assert!((760.0..840.0).contains(&a.knots()), "sea level {}", a.knots());
+        assert!(a.wing_sweep > 0.99, "swept back {}", a.wing_sweep);
+        let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
+        let mach = a.knots() / 573.6;
+        println!(
+            "F-111F: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((1.9..2.4).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 200.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-111F: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((105.0..135.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 480.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-111F: peak load {peak:.1} g");
+        assert!((5.0..7.4).contains(&peak), "peak {peak}");
+    }
+
+    /// F-4E (modern): about Mach 1.2 low down and Mach 2.2 high up with the afterburners,
+    /// subsonic without; a fast approach on the flaps; 7.33 g.
+    #[test]
+    fn f4e_performance() {
+        let k = FlightConstants::f4e;
+        assert!(k().afterburner() && k().aero.swing_wing.is_none());
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-4E: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((560.0..680.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-4E: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((720.0..810.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
+        let mach = a.knots() / 573.6;
+        println!(
+            "F-4E: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((2.0..2.35).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 200.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-4E: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((115.0..145.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 450.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-4E: peak load {peak:.1} g");
+        assert!((6.5..7.5).contains(&peak), "peak {peak}");
+    }
+
+    #[test]
+    fn f15e_performance() {
+        let k = FlightConstants::f15e;
+        assert!(k().afterburner() && k().aero.swing_wing.is_none());
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("F-15E: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((580.0..700.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 650.0, 100.0)), 240.0);
+        println!("F-15E: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((740.0..830.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(40000.0, 800.0, 100.0)), 360.0);
+        let mach = a.knots() / 573.6;
+        println!(
+            "F-15E: max speed at 40000 ft: {:.0} kt (Mach {mach:.2}), fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((2.0..2.5).contains(&mach), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 200.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("F-15E: stall {clean:.0} kt clean, {flaps:.0} kt with the flaps");
+        assert!((110.0..140.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 450.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("F-15E: peak load {peak:.1} g");
+        assert!((7.0..9.5).contains(&peak), "peak {peak}");
     }
 
     /// The F-14's wing sweep handle: out of AUTO it holds the wing back, never forward of the

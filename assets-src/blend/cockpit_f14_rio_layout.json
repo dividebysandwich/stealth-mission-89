@@ -494,6 +494,7 @@
     },
     {
       "control": null,
+      "instrument": "scale_antenna",
       "key": "Item(Dial(AntennaEl))",
       "kind": null,
       "rect": [
@@ -1310,6 +1311,7 @@
     },
     {
       "control": null,
+      "instrument": "asi_mach",
       "key": "Item(Dial(Airspeed))",
       "kind": null,
       "rect": [
@@ -1322,6 +1324,7 @@
     },
     {
       "control": null,
+      "instrument": "alt_aau34",
       "key": "Item(Dial(Altimeter))",
       "kind": null,
       "rect": [
@@ -1334,6 +1337,7 @@
     },
     {
       "control": null,
+      "instrument": "clock",
       "key": "Item(Dial(Clock))",
       "kind": null,
       "rect": [
@@ -1669,6 +1673,9 @@
       "round": false
     }
   ],
+  "screen_instruments": {
+    "adi": "adi_stby"
+  },
   "screens": {
     "adi": [
       -334.0,

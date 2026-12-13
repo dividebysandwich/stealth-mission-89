@@ -46,17 +46,24 @@ pub(super) fn close_on(
     s: Screen,
     deg: f32,
 ) {
-    // The screen in the cabin's frame (fixed in it), then as seen from the eye.
-    let look = screens.find(s).map_or(Vec2::new(0.0, -0.4), |(_, g)| {
-        let local = cabin_at.affine().inverse().transform_point3(g.translation()) - cabin.eye;
-        let up = 0.012;
-        let local = local + Vec3::Y * up;
-        let yaw = (-local.x).atan2(-local.z);
-        let pitch = local.y.atan2(local.xz().length());
-        Vec2::new(yaw, pitch)
-    });
+    let look = screen_aim(screens, cabin, cabin_at, s).unwrap_or(Vec2::new(0.0, -0.4));
     eye_camera(cam, cabin, p, rot, look);
     fov.0 = deg.to_radians();
+}
+
+/// Where the cabin's screen `s` is from its eye, a little above the screen's middle: yaw left
+/// and pitch up from straight ahead (radians, `eye_camera`'s). None until the cockpit is there.
+pub(super) fn screen_aim(
+    screens: &SceneScreens,
+    cabin: &Cabin,
+    cabin_at: &GlobalTransform,
+    s: Screen,
+) -> Option<Vec2> {
+    // The screen in the cabin's frame (fixed in it), then as seen from the eye.
+    let (_, g) = screens.find(s)?;
+    let local = cabin_at.affine().inverse().transform_point3(g.translation()) - cabin.eye;
+    let local = local + Vec3::Y * 0.012;
+    Some(Vec2::new((-local.x).atan2(-local.z), local.y.atan2(local.xz().length())))
 }
 
 /// The Comanche low over the SAMs' country, weaving; the view close on its left screen's

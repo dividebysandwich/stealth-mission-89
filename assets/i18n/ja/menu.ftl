@@ -105,6 +105,18 @@ kind-drone-defense = ドローン防衛
         ウクライナ、フィンランド湾、スヴァウキ・ギャップ専用
         ゲラン攻撃ドローンの波が都市や原子力発電所に到達する前に阻止
         その後、発射拠点を爆撃
+quick-patriot = パトリオット中隊
+    .facts =
+        パトリオット中隊の操作卓に就く
+        敵の攻撃機が守備中の飛行場に来襲する
+quick-gepard = ゲパルト
+    .facts =
+        ゲパルト対空戦車に就く
+        ヘリ、航空機、攻撃ドローンが守備中の飛行場に来襲する
+quick-drones = ドローン指揮所
+    .facts =
+        前線から偵察・攻撃・迎撃ドローンを操縦する
+        近くの敵の対空砲とSAMを見つけて破壊する
 
 ## Opponents
 
@@ -162,13 +174,26 @@ enemy-aircraft-high = 多数
     .facts =
         各哨戒にもう1隊
         緊急発進が2倍の頻度
+section-length = ミッションの長さ
+length-short = 短い
+    .facts =
+        目標は基地の近く
+        短い区間、通常の経路の約半分
+length-medium = 普通
+    .facts =
+        通常の距離
+        標準設定
+length-long = 長い
+    .facts =
+        遠くの基地と目標
+        長い区間、通常の経路の約1.5倍
 section-support = 支援
 support-none = なし
     .facts =
         単機で飛行
 support-wingman = 僚機
     .facts =
-        自機と同型のAI僚機
+        自機と同型のAI僚機1〜3機
         無線指示に従う
 support-sead = SEAD編隊
     .facts =
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         ステルス攻撃機
         亜音速、7 g
-        モダンとクラシックのコックピット
+        実機どおり: 兵装ベイ 2、機関砲なし
+aircraft-f117retro =
+    .facts =
+        クラシック版の F-117A
+        クラシックコックピット、兵装ベイ 4、機関砲
+        空対空ミサイル、より大きなレーダー反射
 aircraft-f16 =
     .facts =
         多用途戦闘機
@@ -283,6 +313,31 @@ aircraft-f14 =
         空母搭載の艦隊防空戦闘機、タンデム複座
         マッハ 1.9、可変後退翼、フェニックスミサイル
         アナログコックピット、RIO のレーダースコープ
+aircraft-f111 =
+    .facts =
+        長距離低空侵攻攻撃機、並列複座
+        マッハ2、可変後退翼、地形追随レーダー
+        ペイブ・タック・ポッド、MFD 2基付きのアナログコックピット
+aircraft-f4e =
+    .facts =
+        ベトナム戦争期の戦闘爆撃機、パイロットと兵装システム士官
+        マッハ 2.2、機首下に M61 機関砲
+        胴体下の 4 か所にスパロー、サイドワインダー
+aircraft-f15e =
+    .facts =
+        デュアルロール戦闘攻撃機、パイロットと兵装システム士官
+        マッハ 2.3、M61 機関砲、地形追随レーダー
+        コンフォーマルタンクに爆弾を列状に搭載、LANTIRN ポッド
+aircraft-f35c =
+    .facts =
+        艦上ステルス多用途戦闘機
+        マッハ 1.6、7.5 g、パノラマ式タッチスクリーンコックピット
+        機内兵器倉、重量物用の翼下パイロン
+aircraft-rafale =
+    .facts =
+        カナード付きデルタ翼の多用途戦闘機
+        マッハ 1.8、9 g、30 mm 機関砲、地形追随
+        タッチスクリーンコックピット、MICA ミサイル、Hammer 爆弾
 aircraft-a6 =
     .facts =
         全天候艦上攻撃機、並列複座
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sections and groups
 
 section-theater = 戦域
+section-era = 時代
+era-native = 戦域既定
+    .facts =
+        各戦域を構築時のまま、その年で
+        すべての機体と兵装
+era-vietnam = ベトナム戦争期（1960-1975）
+    .facts =
+        MiG-17、MiG-21、SA-2
+        F-4、A-6、F-111：AMRAAM、HARM、ステルスなし
+era-cold-war = 冷戦期（1976-1999）
+    .facts =
+        MiG-29、フランカー、SA-10
+        ステルス、トーネード、F-16
+era-modern = 現代（2000-2030）
+    .facts =
+        Su-35、S-400、パーンツィリ
+        F-22、スーパーホーネット、NASAMS
+era-any-aircraft = 全機体
+    .facts =
+        どの時代の機体と兵装でも飛べる
+        敵とその防空はその時代のまま
 section-opponents = 敵の練度
 section-situation = 状況
 section-mission = ミッション
@@ -354,12 +430,6 @@ menu-start-slider =
         離陸時刻
         夜は 18:00 から 06:00
         新規ミッションでも保持されます
-menu-realistic-weapons = リアルな兵装
-    .facts =
-        実機の制限
-        兵装ベイは 4 ではなく 2
-        AIM-9 と AIM-120 ミサイルなし
-        空母での離着艦なし
 menu-crash-protection = クラッシュ防止
     .facts =
         地面の近くで自動的に引き起こします（ギアアップ時）
@@ -417,6 +487,18 @@ menu-multiplayer = マルチプレイヤー
     .facts = ダイナミックキャンペーンでの協力プレイ
     .join = 公開リストのサーバーに参加
     .host = サーバーに参加、またはキャンペーンをホストして飛ぶ
+menu-reference = リファレンス
+    .facts =
+        両陣営のすべての航空機、車両、艦船、防空兵器
+        3Dモデルを回転・拡大できます
+ref-helicopters = ヘリコプター
+ref-vehicles = 地上車両
+ref-ships = 艦船
+ref-missiles = ミサイル
+ref-hint = ドラッグで回転、スクロールで拡大
+ref-fishing-boat = 武装漁船
+ref-trawler = トロール船
+ref-submarine = 潜水艦
 menu-options = オプション
     .facts =
         ゲーム：コックピット、HUD、アビオニクスのスタイル、オートトリム

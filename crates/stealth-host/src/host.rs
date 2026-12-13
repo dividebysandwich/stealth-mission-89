@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use stealth_campaign::weather::Forecast;
 use stealth_campaign::{
     AiAirframe, Aircraft, CampaignEvent, CampaignSetup, CampaignState, Command, DefenceKind,
-    DefenceStock, FighterTask, LeftCargo, Objective, PlaceId, PlayerId, Report, RoutePoint, Side,
-    Sortie, SortieEnd, SortieRecord,
+    DefenceStock, FighterTask, FragTarget, LeftCargo, MissionKind, Objective, PlaceId, PlayerId,
+    Report, RoutePoint, Side, Sortie, SortieEnd, SortieRecord,
 };
 use stealth_i18n::{Text, text};
 use stealth_mission::{GameData, Mission};
@@ -62,6 +62,10 @@ pub enum HostEvent {
     SortieFinished {
         player: PlayerId,
         debrief: Debrief,
+        /// The other players aboard at the end (his gunner, WSO, RIO): they get the debrief
+        /// too.
+        #[serde(default)]
+        crew: Vec<PlayerId>,
     },
     /// A player came to a stop on a friendly runway (rearm, or end the sortie).
     Landed {
@@ -79,6 +83,15 @@ pub struct Stores {
     /// The real F-117A's loadout (two bays, no cannon): taking an F-117A sortie only.
     #[serde(default)]
     pub realistic: bool,
+}
+
+/// What a save keeps of an AI aircraft in the air (`Host::state_to_save`): the simulation's
+/// flight unit and record, and the ground munition it took off with.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct HostAirborne {
+    flight: stealth_sim::campaign::AirborneFlight,
+    #[serde(default)]
+    load: Option<stealth_campaign::Munition>,
 }
 
 pub struct Host {
@@ -121,6 +134,7 @@ impl Host {
     pub fn new(setup: CampaignSetup, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&setup, data)?;
         let mut state = CampaignState::new(setup, &mission.world);
+        state.roster = mission.roster.clone();
         state.rules = Some(rules.into());
         crate::theater::set_classic_terrain(rules.classic_terrain);
         state.terrain = glue::terrain(&state.setup, data, rules.classic_terrain);
@@ -131,6 +145,7 @@ impl Host {
     /// takes `rules` from now on).
     pub fn resume(mut state: CampaignState, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&state.setup, data)?;
+        state.roster = mission.roster.clone();
         let rules = state.rules.map_or(rules, Rules::from);
         state.rules = Some(rules.into());
         crate::theater::set_classic_terrain(rules.classic_terrain);
@@ -230,7 +245,9 @@ impl Host {
         }
         // The convoys go on from where they were; those that stopped stand there.
         for (id, side, units, route, moving) in self.state.convoys_to_place() {
-            sim.spawn_convoy(id, side == Side::Blue, &glue::convoy_kinds(id, side, &units), &route);
+            let garrison = sim.garrison_kinds(side == Side::Blue);
+            let kinds = glue::convoy_kinds(id, side, &units, garrison);
+            sim.spawn_convoy(id, side == Side::Blue, &kinds, &route);
             if !moving {
                 sim.end_convoy(id);
             }
@@ -255,6 +272,8 @@ impl Host {
                 self.pending.push(Report::LauncherPlaced { strike: id, unit: unit as u32 });
             }
         }
+        // The era's unit keeps it (a Hawk battery's radar for a Patriot's, an M163).
+        let fielder = sim.fielder(true);
         let stocks: Vec<SavedStock> = self
             .state
             .defence_stock
@@ -262,7 +281,9 @@ impl Host {
             .map(|s| SavedStock {
                 x: s.x,
                 y: s.y,
-                kind: glue::station_unit(s.kind),
+                kind: fielder
+                    .kind(glue::station_unit(s.kind))
+                    .unwrap_or(glue::station_unit(s.kind)),
                 stock: s.stock,
                 stock2: s.stock2,
                 stock3: s.stock3,
@@ -276,8 +297,41 @@ impl Host {
             self.count_site_demand(sim);
         }
         sim.record_shells(true);
-        let events = self.state.after_load();
+        // The AI's aircraft the save kept in the air fly on where they were.
+        let mut restored = Vec::new();
+        for saved in self.state.take_airborne() {
+            let Ok(a) = serde_json::from_value::<HostAirborne>(saved.data) else { continue };
+            if a.flight.flight.tag != saved.tag {
+                continue;
+            }
+            sim.restore_flight(&a.flight);
+            sim.set_cas_units(saved.tag, &glue::cas_units(&self.state, saved.tag));
+            if let Some(m) = a.load {
+                self.ground_loads.retain(|l| l.0 != saved.tag);
+                self.ground_loads.push((saved.tag, m));
+            }
+            restored.push(saved.tag);
+        }
+        let events = self.state.after_load_keeping(&restored);
         self.apply(sim, events)
+    }
+
+    /// The campaign as it is to be saved: with the AI's aircraft in the air now (`sim`'s), so
+    /// a load puts them back (`begin`).
+    pub fn state_to_save(&self, sim: &Sim) -> CampaignState {
+        let mut state = self.state.clone();
+        state.airborne = sim
+            .airborne_flights()
+            .into_iter()
+            .filter(|f| self.state.keeps_in_air(f.flight.tag))
+            .filter_map(|flight| {
+                let tag = flight.flight.tag;
+                let load = self.ground_loads.iter().find(|l| l.0 == tag).map(|l| l.1);
+                let data = serde_json::to_value(HostAirborne { flight, load }).ok()?;
+                Some(stealth_campaign::SavedAirborne { tag, data })
+            })
+            .collect();
+        state
     }
 
     /// Patriot batteries at the friendly airfields in the rear that have none yet (batteries
@@ -337,20 +391,24 @@ impl Host {
         Ok(out)
     }
 
-    /// The player who just took a mission takes an AI wingman of his aircraft along: its
-    /// stores (his, again) come out of his base's stock, and it joins him once he is up.
-    pub fn take_wingman(
+    /// The player who just took a mission takes `n` AI wingmen of his aircraft along (at most
+    /// `MAX_WINGMEN`): their stores (his, again) come out of his base's stock, and they take
+    /// off with him (or join him once he is up).
+    pub fn take_wingmen(
         &mut self,
         sim: &mut Sim,
         player: PlayerId,
         aircraft: Aircraft,
+        n: u8,
     ) -> Result<Vec<HostEvent>, Text> {
         let Some(base) = self.state.sortie(player).map(|s| s.base) else {
             return Err(stealth_i18n::text!("cl-wingman-no-sortie"));
         };
-        let mut stores = sim.pilot_bays(player.0);
-        self.draw_stores(base, &mut stores);
-        sim.request_wingman_with(player.0, glue::ai_spec(aircraft), stores);
+        for slot in 0..n.min(stealth_sim::wingman::MAX_WINGMEN) {
+            let mut stores = sim.pilot_bays(player.0);
+            self.draw_stores(base, &mut stores);
+            sim.request_wingman_with(player.0, glue::ai_spec(aircraft), slot, stores);
+        }
         Ok(Vec::new())
     }
 
@@ -441,6 +499,45 @@ impl Host {
         Ok(self.apply(sim, events))
     }
 
+    /// A player frags a mission of his own: it goes on the board.
+    pub fn frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        kind: MissionKind,
+        target: FragTarget,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::Frag { kind, target })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// A player orders `count` Tomahawks from the carrier group's escorts at `target`, for
+    /// materiel: none without an Arleigh Burke in the group.
+    pub fn order_tomahawks(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        target: FragTarget,
+        count: u8,
+    ) -> Result<Vec<HostEvent>, Text> {
+        if self.state.tomahawk_refusal(Some(&target), count).is_none() && sim.burkes().is_empty() {
+            return Err(stealth_i18n::text!("ce-tomahawk-no-ships"));
+        }
+        let events = self.state.apply(player, Command::OrderTomahawks { target, count })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// A player takes back a frag of his nobody flies.
+    pub fn cancel_frag(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        id: u32,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let events = self.state.apply(player, Command::CancelFrag { id })?;
+        Ok(self.apply(sim, events))
+    }
+
     /// A player fast-tracks new site `id` with materiel: it is built at once.
     pub fn fast_track_site(
         &mut self,
@@ -507,6 +604,21 @@ impl Host {
         route: Vec<RoutePoint>,
     ) -> Result<Vec<HostEvent>, Text> {
         let events = self.state.apply(player, Command::Plan { offer, base, route })?;
+        Ok(self.apply(sim, events))
+    }
+
+    /// The planner of a plan shares his aircraft and stores with the others on it.
+    pub fn share_loadout(
+        &mut self,
+        sim: &mut Sim,
+        player: PlayerId,
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    ) -> Result<Vec<HostEvent>, Text> {
+        let cmd = Command::ShareLoadout { offer, aircraft, realistic, stores };
+        let events = self.state.apply(player, cmd)?;
         Ok(self.apply(sim, events))
     }
 
@@ -704,9 +816,12 @@ impl Host {
                 !u.destroyed
                     && sim.aaa_blue(*k)
                     && match u.kind {
-                        GroundKind::PatriotRadar | GroundKind::NasamsRadar | GroundKind::Gepard => {
-                            empty(&d.stock)
-                        }
+                        GroundKind::PatriotRadar
+                        | GroundKind::NasamsRadar
+                        | GroundKind::HawkRadar
+                        | GroundKind::Gepard
+                        | GroundKind::M163
+                        | GroundKind::Chaparral => empty(&d.stock),
                         GroundKind::DroneCenter => {
                             empty(&d.stock)
                                 || empty(&d.stock2)
@@ -896,6 +1011,14 @@ impl Host {
             }
             self.landed.retain(|l| l.0 != player);
             let started = self.state.sortie(player).map_or(self.state.clock, |s| s.started);
+            let crew: Vec<PlayerId> = sim
+                .crew_of(player.0)
+                .and_then(|(owner, _)| sim.crews().iter().find(|c| c.owner == owner).copied())
+                .into_iter()
+                .flat_map(|c| [c.owner, c.gunner.unwrap_or(c.owner)])
+                .filter(|&p| p != player.0)
+                .map(PlayerId)
+                .collect();
             if let Ok(events) = self.state.apply(player, Command::EndSortie { end }) {
                 for ev in events {
                     if let CampaignEvent::PlansChanged(_) = ev {
@@ -911,6 +1034,7 @@ impl Host {
                         out.push(HostEvent::SortieFinished {
                             player,
                             debrief: Debrief { record, title: text!(title), news },
+                            crew: crew.clone(),
                         });
                     }
                 }
@@ -925,6 +1049,15 @@ impl Host {
         if let Some(f) = &mut self.forecast {
             sim.set_weather(f.at(self.state.clock).weather);
         }
+        // The friendly places' search radars, on the side's air picture.
+        let radars: Vec<(i32, i32)> = self
+            .state
+            .places
+            .iter()
+            .filter(|p| p.owner == Side::Blue)
+            .map(|p| (p.x, p.y))
+            .collect();
+        sim.set_place_radars(radars);
         out
     }
 
@@ -963,9 +1096,14 @@ impl Host {
                     let aims: Vec<((i32, i32), Option<usize>)> =
                         aims.iter().map(|&(p, o)| (p, o.map(usize::from))).collect();
                     let unit = self.launchers.iter().find(|l| l.0 == *strike).map(|l| l.1);
-                    let fired = unit.map_or(0, |u| {
-                        sim.fire_launcher(u, glue::sim_missile(*missile), &aims, *tag)
-                    });
+                    let kind = glue::sim_missile(*missile);
+                    // A carrier group's Tomahawks rise from its escorts' launch cells.
+                    let fired =
+                        if *missile == stealth_campaign::missile_strikes::StrikeMissile::Tomahawk {
+                            sim.fire_vls(kind, &aims, *tag)
+                        } else {
+                            unit.map_or(0, |u| sim.fire_launcher(u, kind, &aims, *tag))
+                        };
                     if fired == 0 {
                         self.pending.push(Report::LauncherLost { strike: *strike });
                     }
@@ -1079,6 +1217,16 @@ impl Host {
                     }
                 }
                 CampaignEvent::BatteryDeployed { x, y, .. } => sim.place_battery(*x, *y),
+                // The battery's destroyed radar and launchers stand again (placed anew in a
+                // simulation reloaded while it was lost).
+                CampaignEvent::BatteryRestored { place, x, y } => {
+                    if self.patriots.contains(place) {
+                        sim.restore_battery(*x, *y);
+                    } else {
+                        self.patriots.push(*place);
+                        sim.place_patriot(*x, *y);
+                    }
+                }
                 CampaignEvent::GunRepaired { place } => {
                     if let Some(p) = self.state.place(*place) {
                         sim.restore_defence(p.x, p.y, p.owner == Side::Blue);
@@ -1090,12 +1238,14 @@ impl Host {
                     }
                 }
                 CampaignEvent::ConvoyLaunched { id, side, units, route } => {
-                    let kinds = glue::convoy_kinds(*id, *side, units);
+                    let garrison = sim.garrison_kinds(*side == Side::Blue);
+                    let kinds = glue::convoy_kinds(*id, *side, units, garrison);
                     sim.spawn_convoy(*id, *side == Side::Blue, &kinds, route);
                 }
                 CampaignEvent::ConvoyEnded { id } => sim.end_convoy(*id),
                 CampaignEvent::SupplyConvoyLaunched { side, tag, units, route, .. } => {
-                    let kinds = glue::convoy_kinds(*tag, *side, units);
+                    let garrison = sim.garrison_kinds(*side == Side::Blue);
+                    let kinds = glue::convoy_kinds(*tag, *side, units, garrison);
                     // Test aid: `SM89_SUPPLY_ALONG=<m>` starts them that far along the road
                     // (each one 900 m short of the last, as they would have driven).
                     let ahead = sim.convoys().iter().filter(|c| c.supply).count() as f64;

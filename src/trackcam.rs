@@ -74,7 +74,7 @@ fn wide_projection(z: u8) -> PerspectiveProjection {
 
 /// Projection for zoom step z: f = 256 times its magnification in pixels, vertical 0.75 f,
 /// 77x60 viewport.
-fn projection(z: u8) -> PerspectiveProjection {
+pub(crate) fn projection(z: u8) -> PerspectiveProjection {
     let f = 256.0 * crate::mfd::cam_magnification(z);
     let half_h = 30.0 / (0.75 * f);
     let half_w = 38.5 / f;
@@ -174,6 +174,7 @@ pub(crate) fn update_camera(
     console: Option<Res<crate::station::ConsoleEo>>,
     (image, wide_image): (Option<Res<TrackCamImage>>, Option<Res<TrackCamWide>>),
     theater: Option<Res<crate::world::Theater>>,
+    external: Res<crate::cockpit3d::physical::ExternalScreens>,
 ) {
     let Ok((mut camera, mut proj, mut pos, mut tf, mut target)) = cam.single_mut() else {
         return;
@@ -201,7 +202,9 @@ pub(crate) fn update_camera(
         return stream_footprint(&mut sites, site, pos.0, tf.rotation, &proj);
     }
     let ac = player.single().ok();
-    let want = mfd.camera_shown() && view.view == View::Cockpit && combat.is_some() && ac.is_some();
+    // (In every view while an MFD panel's own screen shows the picture, `mfd_windows`.)
+    let seen = view.view == View::Cockpit || external.wants_pod(&mfd);
+    let want = mfd.camera_shown() && seen && combat.is_some() && ac.is_some();
     if camera.is_active != want {
         camera.is_active = want;
     }
@@ -247,6 +250,19 @@ pub(crate) fn update_camera(
         aim(&mut tf, &mut pos, &mut proj, dir, None, eye, zoom, false);
         return unsite(&mut sites);
     }
+    if let Some(irads) = &mfd.av.f117 {
+        crate::f117::camera::aim(
+            irads,
+            a.orientation,
+            apos.0,
+            mfd.cam_zoom,
+            &mut tf,
+            &mut pos,
+            &mut proj,
+            &mut info,
+        );
+        return stream_footprint(&mut sites, irads.los_ground, pos.0, tf.rotation, &proj);
+    }
     // The camera looks from the mast-mounted sight above the rotor where there is one.
     let eye = apos.0 + (a.orientation * settings.aircraft.spec().pod_origin()).as_dvec3();
     if mfd.ils {
@@ -288,7 +304,7 @@ pub(crate) fn update_camera(
             crate::avionics::TgpMode::Slaved => info.zoom > 0,
             _ => false,
         };
-        let zoom = mfd.cam_zoom.unwrap_or_else(|| match range_m.filter(|_| targeted) {
+        let zoom = mfd.zoom_setting().unwrap_or_else(|| match range_m.filter(|_| targeted) {
             Some(r) => crate::combat::camera_zoom((r / (32.0 * crate::world::WU as f32)) as i32),
             None => crate::mfd::CAM_ZOOM_DEFAULT,
         });
@@ -345,7 +361,7 @@ pub(crate) fn update_camera(
         }
     };
     // A manual zoom; AUTO with nothing locked: 4X.
-    if let Some(z) = mfd.cam_zoom {
+    if let Some(z) = mfd.zoom_setting() {
         info.zoom = z + 1;
     } else if target.is_none() {
         info.zoom = crate::mfd::CAM_ZOOM_DEFAULT + 1;

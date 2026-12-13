@@ -6,6 +6,9 @@ loadout-briefed = 브리핑대로
 loadout-own = 직접 고른 무장: 이 기체로 같은 종류의 다음 임무에서도 다시 사용됩니다. { loadout-briefed }로 임무 무장으로 돌아갑니다.
 loadout-clear = 비우기
     .facts = 모든 하드포인트를 비웁니다
+loadout-sync = 편대 동기화
+    .facts = 아직 브리핑 중인 이 임무의 다른 인원에게 이 기체와 무장을 적용합니다
+loadout-synced = 임무 계획자 { $name }의 기체와 무장
 loadout-done = 완료
 loadout-no-hardpoints = 하드포인트 없음
 loadout-no-stores = 이 항공기는 무장을 탑재하지 않습니다
@@ -15,7 +18,6 @@ loadout-out-of-stock = 이 임무에는 재고 없음
 loadout-mirror = 양쪽 동일
     .facts = { $station }에도 탑재합니다
 loadout-stores = 무장
-loadout-realistic-f117 = 사실적인 F-117A 무장
 loadout-stations = 스테이션
 loadout-click-drawing = 또는 그림에서 스테이션을 클릭
 loadout-needs-equipment = 임무에 카메라나 특수 장비가 필요합니다
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = 왼쪽 측면 베이(사이드와인더)
 hardpoint-f22-left-main-bay = 주 베이, 왼쪽 절반
 hardpoint-f22-right-main-bay = 주 베이, 오른쪽 절반
 hardpoint-f22-right-side-bay = 오른쪽 측면 베이(사이드와인더)
+hardpoint-f35c-4-left-outer-bay = 스테이션 4, 왼쪽 베이, 바깥쪽
+hardpoint-f35c-5-left-inner-bay = 스테이션 5, 왼쪽 베이, 안쪽(AMRAAM)
+hardpoint-f35c-7-right-inner-bay = 스테이션 7, 오른쪽 베이, 안쪽(AMRAAM)
+hardpoint-f35c-8-right-outer-bay = 스테이션 8, 오른쪽 베이, 바깥쪽
 hardpoint-fa18e-8-right-inner-wing = 스테이션 8, 오른쪽 안쪽 날개
 hardpoint-fa18e-10-right-outer-wing = 스테이션 10, 오른쪽 바깥 날개
 hardpoint-fa18e-11-right-wingtip = 스테이션 11, 오른쪽 날개 끝
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = 스테이션 6, 앞쪽 터널, 오른쪽
 hardpoint-f14-7-right-nacelle = 스테이션 7, 오른쪽 나셀
 hardpoint-f14-8b-right-glove = 스테이션 8B, 오른쪽 글러브 파일런
 hardpoint-f14-8a-right-shoulder = 스테이션 8A, 오른쪽 숄더 레일
+hardpoint-f111-3a-left-rail = 스테이션 3A, 왼쪽 사이드와인더 레일
+hardpoint-f111-3-left-outer-wing = 스테이션 3, 왼쪽 바깥 날개
+hardpoint-f111-4-left-inner-wing = 스테이션 4, 왼쪽 안쪽 날개
+hardpoint-f111-5-right-inner-wing = 스테이션 5, 오른쪽 안쪽 날개
+hardpoint-f111-6-right-outer-wing = 스테이션 6, 오른쪽 바깥 날개
+hardpoint-f111-6a-right-rail = 스테이션 6A, 오른쪽 사이드와인더 레일
+hardpoint-f4-1-left-outboard = 스테이션 1, 왼쪽 바깥 파일런
+hardpoint-f4-2a-left-outer-rail = 스테이션 2A, 왼쪽 바깥 사이드와인더 레일
+hardpoint-f4-2-left-inboard = 스테이션 2, 왼쪽 안쪽 파일런
+hardpoint-f4-2b-left-inner-rail = 스테이션 2B, 왼쪽 안쪽 사이드와인더 레일
+hardpoint-f4-3-left-forward-well = 스테이션 3, 왼쪽 앞 스패로 홈
+hardpoint-f4-4-left-aft-well = 스테이션 4, 왼쪽 뒤 스패로 홈
+hardpoint-f4-5-centreline = 스테이션 5, 중심선
+hardpoint-f4-6-right-aft-well = 스테이션 6, 오른쪽 뒤 스패로 홈
+hardpoint-f4-7-right-forward-well = 스테이션 7, 오른쪽 앞 스패로 홈
+hardpoint-f4-8b-right-inner-rail = 스테이션 8B, 오른쪽 안쪽 사이드와인더 레일
+hardpoint-f4-8-right-inboard = 스테이션 8, 오른쪽 안쪽 파일런
+hardpoint-f4-8a-right-outer-rail = 스테이션 8A, 오른쪽 바깥 사이드와인더 레일
+hardpoint-f4-9-right-outboard = 스테이션 9, 오른쪽 바깥 파일런
+hardpoint-f15e-2a-left-outer-rail = 스테이션 2A, 왼쪽 바깥 미사일 레일
+hardpoint-f15e-2-left-wing = 스테이션 2, 왼쪽 날개 파일런
+hardpoint-f15e-2b-left-inner-rail = 스테이션 2B, 왼쪽 안쪽 미사일 레일
+hardpoint-f15e-lcft-outer = 왼쪽 컨포멀 탱크, 바깥 열
+hardpoint-f15e-lcft-inner = 왼쪽 컨포멀 탱크, 안쪽 열
+hardpoint-f15e-3c-left-forward-cft = 스테이션 3C, 왼쪽 컨포멀 탱크, 앞 미사일
+hardpoint-f15e-4c-left-aft-cft = 스테이션 4C, 왼쪽 컨포멀 탱크, 뒤 미사일
+hardpoint-f15e-7c-right-aft-cft = 스테이션 7C, 오른쪽 컨포멀 탱크, 뒤 미사일
+hardpoint-f15e-6c-right-forward-cft = 스테이션 6C, 오른쪽 컨포멀 탱크, 앞 미사일
+hardpoint-f15e-rcft-inner = 오른쪽 컨포멀 탱크, 안쪽 열
+hardpoint-f15e-rcft-outer = 오른쪽 컨포멀 탱크, 바깥 열
+hardpoint-f15e-8b-right-inner-rail = 스테이션 8B, 오른쪽 안쪽 미사일 레일
+hardpoint-f15e-8-right-wing = 스테이션 8, 오른쪽 날개 파일런
+hardpoint-f15e-8a-right-outer-rail = 스테이션 8A, 오른쪽 바깥 미사일 레일
 hardpoint-c5-hold = 화물칸 (공중 투하 팔레트)
 hardpoint-ch47-cabin = 객실 (공수부대)
 weapon-role-21 = 공대공, 적외선 유도, 매우 짧은 사거리
@@ -253,5 +292,32 @@ weapon-role-39 = 공대공, 반능동 레이더 유도, 중거리
 employment-39 =
     사거리: 1-31 km, 정면 교전 시 더 멀리
     명중할 때까지 레이더의 단일 표적 추적 유지
-loadout-wingman = 윙맨
-    .facts = 같은 기체와 무장의 AI 윙맨이 이륙 후 합류한다. 무선 메뉴(\)로 명령한다
+# AIM-174B
+weapon-role-40 = 공대공, 레이더 유도, 장거리
+employment-40 = 사거리: 3-112 km, 정면 교전 시 더 멀리
+# ALARM
+weapon-role-41 = 대기 모드가 있는 대레이더 미사일: 레이더와 SAM 사이트
+employment-41 =
+    사거리: 고정한 레이더까지 9-32 km
+    아니면 지점 위로 상승해 낙하산에 30초 매달려 있다가 아래에서 켜지는 레이더로 급강하한다
+# MICA IR
+weapon-role-42 = 공대공, 적외선 유도, 중거리
+employment-42 = 사거리: 1-22 km, 정면 교전 시 더 멀리
+# MICA EM
+weapon-role-43 = 공대공, 레이더 유도, 중거리
+employment-43 = 사거리: 1-36 km, 정면 교전 시 더 멀리
+# AASM Hammer
+weapon-role-44 = 활공 폭탄: 지정 지점까지 활공하며 투하 고도와 속도에 따라 사거리가 늘어남
+employment-44 =
+    포드 지점이나 지상 고정을, 없으면 주 목표를 겨냥
+    사거리: 저공 약 14 km, 고공에서 최대 55 km. 방공망에 격추될 수 있음
+loadout-wingmen = 윙맨
+    .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴(\)로 명령한다
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = DLIR로 추적하는 목표의 정보 수집
+employment-sigint =
+    SIGINT POD를 선택하고 Enter로 수집을 켜고 끕니다.
+    무장창을 열고 수집 거리 안에서 정찰 목표를 DLIR에 계속 고정하십시오.
+    차폐, 메모리, 추적 상실, 날씨, 닫힌 문은 수집을 멈춥니다. 진행도는 목표마다 유지됩니다.
+    필요한 거리와 시간은 난이도에 따라 다릅니다. 진행도는 가운데 MFD에 표시됩니다.

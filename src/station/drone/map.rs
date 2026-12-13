@@ -138,7 +138,8 @@ pub fn buttons(ui: &DroneUi, uavs: &[Uav]) -> Vec<(Button, [f32; 4], &'static st
                 let at = [4.0 + k as f32 * (kw + 4.0), 150.0, kw, 22.0];
                 out.push((Button::Kind(kind), at, kind.short(), on));
             }
-            let ok = stealth_sim::uav::route_refusal(p.kind, &p.route).is_none();
+            let ok =
+                stealth_sim::uav::route_refusal(p.kind, &p.route, crate::world::span()).is_none();
             out.push((Button::Launch, [4.0, 206.0, w, 28.0], "LAUNCH", ok));
             out.push((Button::Cancel, [8.0 + w, 206.0, w, 28.0], "CANCEL", true));
         }
@@ -659,7 +660,7 @@ fn heights(
         [3.0, 11.0, 1.0, 9.0],
         [15.0, 7.0, 13.0, 5.0],
     ];
-    if relief.bytes().iter().all(|&b| b == 0) && hills.is_flat() {
+    if relief.cells().iter().all(|&b| b == 0) && hills.is_flat() {
         return;
     }
     let (w, h) = (c.w, c.h);
@@ -704,14 +705,15 @@ fn scenery(
     let at = |p: DVec2| to_px(p.x / wu, p.y / wu);
     let n = FOREST_GRID;
     if s.forest.len() == n * n {
-        let cell = 0x8000 as f64 / n as f64;
+        let span = crate::world::span();
+        let (cell, top) = (span.side() as f64 / n as f64, span.top() as f64);
         let (w, h) = (c.w as i32, c.h as i32);
         for y in 0..h {
             for x in (y & 1..w).step_by(2) {
                 let m = centre
                     + (DVec2::new(x as f64, y as f64) - DVec2::new(w as f64, h as f64) / 2.0)
                         * scale;
-                let (col, row) = ((m.x / cell) as i64, (m.y / cell) as i64);
+                let (col, row) = ((m.x / cell).floor() as i64, ((m.y - top) / cell).floor() as i64);
                 if (0..n as i64).contains(&col)
                     && (0..n as i64).contains(&row)
                     && s.forest[row as usize * n + col as usize]
@@ -927,7 +929,7 @@ fn plan(cv: &mut Canvas, p: &super::Plan) {
     let lines = [
         format!("{} KT  {time}", (perf.cruise / 0.514).round()),
         format!("{} WAYPOINTS", p.route.len()),
-        match stealth_sim::uav::route_refusal(p.kind, &p.route) {
+        match stealth_sim::uav::route_refusal(p.kind, &p.route, crate::world::span()) {
             Some(why) => why.to_uppercase(),
             None => "READY".into(),
         },

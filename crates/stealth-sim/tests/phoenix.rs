@@ -225,3 +225,33 @@ fn sparrow_needs_the_lock() {
         assert_eq!(down.contains(&1), held, "held {held} guided {guided}");
     }
 }
+
+/// The F/A-18E's AIM-174B: fired with the radar's lock at an An-72 100 km away (beyond the
+/// Phoenix's reach), it lofts, flies out on its own seeker and brings it down, with either
+/// guidance; one at 50 km too.
+#[test]
+fn aim174_reaches_a_hundred_kilometres() {
+    for (guided, range) in [(true, 6400), (false, 6400), (true, 3200)] {
+        let d = data();
+        let m = mission(d);
+        let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+        let mut sim = Sim::with_options(&d.sim, &m, opts);
+        let at = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(AIM174_WEAPON, 1)]);
+        targets(&mut sim, at, range, 0, 1);
+        let mut p = f14_at(at.0, at.1);
+        p.cmd.toggle_bay = true;
+        p.cmd.lock_unit = Some(1);
+        fly(&mut sim, &mut p, 1);
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        let fired = sim.projectiles()[8..].iter().find(|m| m.ttl != 0).copied().expect("fired");
+        assert_eq!(fired.spec, AIM174_SPEC);
+        // (No midcourse guidance of the launcher's: fire and forget.)
+        assert!(fired.midcourse.is_none());
+        let down = fly(&mut sim, &mut p, 240);
+        assert_eq!(down, vec![1], "guided {guided}, {range} map units");
+    }
+}

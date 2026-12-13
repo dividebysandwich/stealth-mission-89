@@ -6,6 +6,9 @@ loadout-briefed = BRIEFAD
 loadout-own = Din egen beväpning: den kommer igen på nästa uppdrag av det här slaget med det här flygplanet. { loadout-briefed } ger tillbaka uppdragets.
 loadout-clear = RENSA
     .facts = Alla lastpunkter tomma
+loadout-sync = SYNKA ROTE
+    .facts = De andra på uppdraget som fortfarande är i genomgången får detta flygplan och denna beväpning
+loadout-synced = Flygplan och beväpning från { $name }, uppdragets planerare
 loadout-done = KLAR
 loadout-no-hardpoints = Inga lastpunkter
 loadout-no-stores = Det här flygplanet bär ingen last
@@ -15,7 +18,6 @@ loadout-out-of-stock = Inget i lager för det här uppdraget
 loadout-mirror = Samma på båda sidor
     .facts = Lastar även { $station }
 loadout-stores = Last
-loadout-realistic-f117 = Realistisk F-117A-beväpning
 loadout-stations = Stationer
 loadout-click-drawing = Eller klicka på en station på ritningen
 loadout-needs-equipment = Uppdraget kräver sin kamera eller sin specialutrustning
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Vänster sidoutrymme (Sidewinder)
 hardpoint-f22-left-main-bay = Huvudutrymme, vänster halva
 hardpoint-f22-right-main-bay = Huvudutrymme, höger halva
 hardpoint-f22-right-side-bay = Höger sidoutrymme (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, vänster utrymme, yttre
+hardpoint-f35c-5-left-inner-bay = Station 5, vänster utrymme, inre (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, höger utrymme, inre (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, höger utrymme, yttre
 hardpoint-fa18e-8-right-inner-wing = Station 8, höger innervinge
 hardpoint-fa18e-10-right-outer-wing = Station 10, höger yttervinge
 hardpoint-fa18e-11-right-wingtip = Station 11, höger vingspets
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, främre tunneln, höger
 hardpoint-f14-7-right-nacelle = Station 7, höger motorgondol
 hardpoint-f14-8b-right-glove = Station 8B, höger vingrotspylon
 hardpoint-f14-8a-right-shoulder = Station 8A, höger axelskena
+hardpoint-f111-3a-left-rail = Station 3A, vänster Sidewinder-skena
+hardpoint-f111-3-left-outer-wing = Station 3, vänster yttervinge
+hardpoint-f111-4-left-inner-wing = Station 4, vänster innervinge
+hardpoint-f111-5-right-inner-wing = Station 5, höger innervinge
+hardpoint-f111-6-right-outer-wing = Station 6, höger yttervinge
+hardpoint-f111-6a-right-rail = Station 6A, höger Sidewinder-skena
+hardpoint-f4-1-left-outboard = Station 1, vänster yttre pylon
+hardpoint-f4-2a-left-outer-rail = Station 2A, vänster yttre Sidewinder-skena
+hardpoint-f4-2-left-inboard = Station 2, vänster inre pylon
+hardpoint-f4-2b-left-inner-rail = Station 2B, vänster inre Sidewinder-skena
+hardpoint-f4-3-left-forward-well = Station 3, vänster främre Sparrow-urtag
+hardpoint-f4-4-left-aft-well = Station 4, vänster bakre Sparrow-urtag
+hardpoint-f4-5-centreline = Station 5, mittlinje
+hardpoint-f4-6-right-aft-well = Station 6, höger bakre Sparrow-urtag
+hardpoint-f4-7-right-forward-well = Station 7, höger främre Sparrow-urtag
+hardpoint-f4-8b-right-inner-rail = Station 8B, höger inre Sidewinder-skena
+hardpoint-f4-8-right-inboard = Station 8, höger inre pylon
+hardpoint-f4-8a-right-outer-rail = Station 8A, höger yttre Sidewinder-skena
+hardpoint-f4-9-right-outboard = Station 9, höger yttre pylon
+hardpoint-f15e-2a-left-outer-rail = Station 2A, vänster yttre robotskena
+hardpoint-f15e-2-left-wing = Station 2, vänster vingpylon
+hardpoint-f15e-2b-left-inner-rail = Station 2B, vänster inre robotskena
+hardpoint-f15e-lcft-outer = Vänster konformtank, yttre rad
+hardpoint-f15e-lcft-inner = Vänster konformtank, inre rad
+hardpoint-f15e-3c-left-forward-cft = Station 3C, vänster konformtank, främre robot
+hardpoint-f15e-4c-left-aft-cft = Station 4C, vänster konformtank, bakre robot
+hardpoint-f15e-7c-right-aft-cft = Station 7C, höger konformtank, bakre robot
+hardpoint-f15e-6c-right-forward-cft = Station 6C, höger konformtank, främre robot
+hardpoint-f15e-rcft-inner = Höger konformtank, inre rad
+hardpoint-f15e-rcft-outer = Höger konformtank, yttre rad
+hardpoint-f15e-8b-right-inner-rail = Station 8B, höger inre robotskena
+hardpoint-f15e-8-right-wing = Station 8, höger vingpylon
+hardpoint-f15e-8a-right-outer-rail = Station 8A, höger yttre robotskena
 hardpoint-c5-hold = Lastrum (fällningspallar)
 hardpoint-ch47-cabin = Kabin (fallskärmsjägare)
 weapon-role-21 = Luft-luft, infraröd målsökning, mycket kort räckvidd
@@ -253,5 +292,32 @@ weapon-role-39 = Luft-luft, semiaktiv radarmålsökning, medellång räckvidd
 employment-39 =
     Räckvidd: 1-31 km, längre rakt framifrån
     Håll radarns enmålsföljning tills den träffar
-loadout-wingman = ROTEKAMRAT
-    .facts = En AI-rotekamrat i samma flygplan med samma beväpning ansluter i luften; radiomenyn (\) ger den order
+# AIM-174B
+weapon-role-40 = Luft-luft, radarstyrd, lång räckvidd
+employment-40 = Räckvidd: 3-112 km, längre rakt framifrån
+# ALARM
+weapon-role-41 = Antiradarrobot med vänteläge: radarer och SAM-ställningar
+employment-41 =
+    Räckvidd: 9-32 km mot en låst radar
+    Annars stiger den över punkten, hänger 30 s i sin fallskärm och dyker mot en radar som slås på nedanför
+# MICA IR
+weapon-role-42 = Luft-luft, infraröd målsökning, medellång räckvidd
+employment-42 = Räckvidd: 1-22 km, längre rakt framifrån
+# MICA EM
+weapon-role-43 = Luft-luft, radarmålsökning, medellång räckvidd
+employment-43 = Räckvidd: 1-36 km, längre rakt framifrån
+# AASM Hammer
+weapon-role-44 = Glidbomb: glider till den utpekade punkten; räckvidden växer med fällhöjd och fart
+employment-44 =
+    Riktas mot kapselns punkt eller marklåsningen, annars primärmålet
+    Räckvidd: cirka 14 km lågt, upp till 55 km från hög höjd; luftvärnet kan skjuta ned den
+loadout-wingmen = ROTEKAMRATER
+    .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Samla underrättelser om ett mål som följs i DLIR
+employment-sigint =
+    Välj SIGINT POD; Enter slår på och av insamlingen.
+    Öppna bombutrymmet och håll spaningsmålet låst i DLIR inom insamlingsavstånd.
+    Maskering, minne, förlorad följning, väder och stängda luckor pausar insamlingen; framstegen sparas per mål.
+    Avstånd och tid som krävs beror på svårighetsgraden; framstegen visas på mitt-MFD:n.

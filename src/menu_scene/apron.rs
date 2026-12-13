@@ -170,7 +170,7 @@ pub(super) const TOD_SEED: u8 = 3;
 fn tower() -> (f64, f64) {
     static TOWER: std::sync::OnceLock<(f64, f64)> = std::sync::OnceLock::new();
     *TOWER.get_or_init(|| {
-        let t = crate::world::Theater::load(THEATER);
+        let t = crate::world::Theater::read(THEATER);
         let w = &t.world;
         w.objects
             .iter()
@@ -209,7 +209,7 @@ fn spawn_aircraft(
         return;
     }
     let spec = crate::aircraft::AircraftKind::F117.spec();
-    let file = library.load(&server, "aircraft");
+    let file = library.load(&server, crate::model_files::file_of_node(spec.model));
     let Some(model) = assets.spawn(
         &mut commands,
         &file,
@@ -252,7 +252,7 @@ fn spawn_heli(
         return;
     }
     let spec = crate::aircraft::AircraftKind::RAH66.spec();
-    let file = library.load(&server, "aircraft");
+    let file = library.load(&server, crate::model_files::file_of_node(spec.model));
     let Some(model) = assets.spawn(&mut commands, &file, spec.model, LEVEL_AIRCRAFT, true) else {
         return;
     };
@@ -319,9 +319,9 @@ fn spawn_traffic(
     if !existing.is_empty() {
         return;
     }
-    let file = library.load(&server, "aircraft");
     for (i, &(model, _)) in TRAFFIC.iter().enumerate() {
-        let name = format!("aircraft_{model:03}");
+        let file = library.load(&server, crate::model_files::file_of(model));
+        let name = crate::model_files::node_of(model);
         let Some(e) = assets.spawn(&mut commands, &file, &name, LEVEL_AIRCRAFT, true) else {
             return;
         };
@@ -531,7 +531,6 @@ fn schedule_passes(
 ) {
     use crate::aircraft::AircraftKind;
     let dt = time.delta_secs();
-    let file = library.load(&server, "aircraft");
     let (viewer, moon) = if settings.vr {
         (Vec2::from(VR_STAND), VR_MOON)
     } else {
@@ -551,6 +550,7 @@ fn schedule_passes(
                 [rand::random_range(0..3)],
         };
         let spec = craft.spec();
+        let file = library.load(&server, crate::model_files::file_of_node(spec.model));
         let Some(e) = assets.spawn(&mut commands, &file, spec.model, LEVEL_AIRCRAFT, true) else {
             return;
         };

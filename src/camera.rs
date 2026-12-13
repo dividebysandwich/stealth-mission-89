@@ -73,6 +73,17 @@ pub struct RigSystems;
 /// Desktop forward cockpit view tilts down slightly so the lower panel stays in view (radians).
 const COCKPIT_DOWN_PITCH: f32 = -0.1;
 
+/// The desktop forward cockpit view's pitch (radians): tilted down to the panel, or level with
+/// the horizon while a head tracker sends and `Settings::tracking_level_view` is on (the
+/// player looks down at the panel with their own head).
+fn forward_pitch(settings: &crate::settings::Settings, track: &crate::headtrack::HeadTrack) -> f32 {
+    if settings.head_tracking && settings.tracking_level_view && track.source.is_some() {
+        0.0
+    } else {
+        COCKPIT_DOWN_PITCH + settings.desk_pitch()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
     #[default]
@@ -176,6 +187,9 @@ const PLAYER_SLOTS: std::ops::Range<usize> = 8..stealth_sim::N_PROJ;
 const IMPACT_SECONDS: f32 = 10.0;
 /// How far back (m) the weapon view follows a CBU-105's submunitions.
 const SFW_CAM_BACK: f64 = 220.0;
+/// How far to the side of an ALARM hanging under its chute the weapon view looks at it from,
+/// and how high over its middle it looks (m).
+const CHUTE_CAM: (f64, f64) = (28.0, 3.0);
 /// Seconds the view takes to glide from where the weapon was last seen to its explosion.
 const GLIDE_SECONDS: f32 = 0.6;
 /// Distance behind and above the weapon in flight, and how far back and up the camera pulls
@@ -274,6 +288,7 @@ impl RigOffset {
 
     /// The offset of the hands into the cockpit frame (at a console, the frame of its model,
     /// which sits `VR_CONSOLE_DROP` below the eye).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn hands(&self, settings: &crate::settings::Settings, console: bool) -> Transform {
         use crate::cockpit3d::{CONSOLE_MODEL_SCALE, VR_CONSOLE_DROP};
         let drop = if console { VR_CONSOLE_DROP * CONSOLE_MODEL_SCALE } else { 0.0 };
@@ -323,6 +338,7 @@ pub const TRACKCAM_BACKGROUND_LAYER: usize = 1;
 /// the view's bias): negative picks sharper levels. The headset's eye buffers pick coarser
 /// levels for the same apparent size, so they get more.
 pub const DESKTOP_MIP_BIAS: f32 = -0.5;
+#[cfg_attr(not(feature = "xr"), allow(dead_code))]
 pub const VR_MIP_BIAS: f32 = -1.25;
 
 /// Render layers of model detail levels picked by only one view (`models::LodShown`); levels
@@ -337,6 +353,10 @@ pub const UNIT_BACKGROUND_LAYER: usize = 7;
 pub const UNDRAWN_LAYER: usize = 8;
 /// The menu's preview of the chosen aircraft (`aircraft_preview.rs`), seen only by its camera.
 pub const PREVIEW_LAYER: usize = 9;
+/// The scaled 3D view's picture, shown in the window (`render_scale.rs`).
+pub const PRESENT_LAYER: usize = 10;
+/// The pictures of the player's MFD panels' own screens, one each (`mfd_windows.rs`).
+pub const MFD_PANEL_LAYERS: [usize; 5] = [11, 12, 13, 14, 15];
 
 /// The headset's eye poses in its tracking space, while a session runs (set by the XR module,
 /// or glvr's): where the VR panels are placed.
@@ -470,6 +490,7 @@ pub fn spawn_rig(
             bevy::core_pipeline::tonemapping::Tonemapping::None,
             bevy::render::camera::MipBias(DESKTOP_MIP_BIAS),
             crate::water_ssr::WaterMirror,
+            crate::nvg_optics::GogglesOptics,
         ))
         .id();
     spawn_background(commands, cam, meshes, palette, MAIN_BACKGROUND_LAYER);
@@ -617,7 +638,17 @@ fn track_weapon(
                     }
                     None => (rot * Vec3::NEG_Z).as_dvec3(),
                 };
-                weapon.last = Some((p, dir));
+                // An ALARM hanging under its chute: seen from the side, level, the canopy over
+                // it in the picture (from above the eye would be inside the canopy).
+                let hanging = combat.sim.projectiles()[s]
+                    .loiter
+                    .is_some_and(|g| g.phase == stealth_sim::alarm::Phase::Chute);
+                weapon.last = Some(if hanging {
+                    let flat = DVec3::new(dir.x, 0.0, dir.z).normalize_or(DVec3::NEG_Z);
+                    (p - flat * (CHUTE_CAM.0 - WEAPON_CAM.0 as f64) + DVec3::Y * CHUTE_CAM.1, flat)
+                } else {
+                    (p, dir)
+                });
             }
             // A CBU-105 opened: on with its submunitions while they come down, far enough back
             // to see their whole pattern (a few hundred metres long).
@@ -987,7 +1018,12 @@ fn update_rig(
     track: Res<crate::headtrack::HeadTrack>,
     manning: Option<Res<crate::station::Manning>>,
     theater: Option<Res<crate::world::Theater>>,
+    time: Res<Time>,
+    mut chase: Local<Option<f32>>,
 ) {
+    if state.view != View::Chase {
+        *chase = None;
+    }
     let (Ok(mut head), Ok(mut cam_tf)) = (head.single_mut(), cam.single_mut()) else { return };
     // The tracked head on top of the views' own direction (none in VR).
     let tracked = track.pose().unwrap_or_default();
@@ -1013,11 +1049,8 @@ fn update_rig(
     match state.view {
         View::Cockpit | View::LookLeft | View::LookRight | View::LookRear => {
             // Looks are head turns in the cockpit (in VR the headset turns).
-            let base_pitch = if state.view == View::Cockpit {
-                COCKPIT_DOWN_PITCH + settings.desk_pitch()
-            } else {
-                0.0
-            };
+            let base_pitch =
+                if state.view == View::Cockpit { forward_pitch(&settings, &track) } else { 0.0 };
             let (y, p) = if settings.vr {
                 (0.0, 0.0)
             } else if state.padlock && state.view == View::Cockpit {
@@ -1026,7 +1059,10 @@ fn update_rig(
                 (yaw + look.yaw, base_pitch + look.pitch)
             };
             // Angles added, not rotations chained: the horizon stays level looking sideways.
-            *head = Transform::from_translation(eye + tracked.pos).with_rotation(
+            // Leaning in and out zooms instead with the tracker zoom
+            // (`cockpit3d::set_projection`).
+            let lean = if settings.tracking_zoom { Vec3::new(1.0, 1.0, 0.0) } else { Vec3::ONE };
+            *head = Transform::from_translation(eye + tracked.pos * lean).with_rotation(
                 Quat::from_rotation_y(y + tracked.yaw)
                     * Quat::from_rotation_x(p + tracked.pitch)
                     * Quat::from_rotation_z(tracked.roll),
@@ -1039,16 +1075,12 @@ fn update_rig(
             };
         }
         View::Chase => {
-            // Behind and above, looking along the flight direction (camera stays in the aircraft frame).
+            // Behind and above, level with the world, looking at the aircraft (centred however
+            // the camera is orbited); the orbit turns about the world's vertical.
             let d = 40.0 * 2f32.powf(-state.external_zoom());
-            *head = Transform::IDENTITY;
-            *cam_tf = orbited(
-                Vec3::new(0.0, d * 0.25, d),
-                Vec3::new(0.0, 0.0, -20.0),
-                &orbit,
-                a.orientation,
-                &floor,
-            );
+            let world_rot = Quat::from_rotation_y(-chase_heading(&mut chase, a, time.delta_secs()));
+            *head = Transform::from_rotation(a.orientation.inverse() * world_rot);
+            *cam_tf = orbited(Vec3::new(0.0, d * 0.25, d), Vec3::ZERO, &orbit, world_rot, &floor);
         }
         View::Side => {
             let d = 40.0 * 2f32.powf(-state.external_zoom());
@@ -1093,6 +1125,33 @@ fn update_rig(
     }
     // Projection (FOV, off-centre frustum) is set by the cockpit module from the classic
     // focal length.
+}
+
+/// How quickly the chase camera swings round behind a new heading (1/s, flying level).
+const CHASE_FOLLOW: f32 = 6.0;
+
+/// The chase camera's heading (radians, as `Aircraft::euler`): the nose's, followed the more
+/// slowly the steeper the nose points, so that it holds through a vertical climb or dive and
+/// swings round after the top of a loop instead of flipping. Snaps to the nose on entry (`last`
+/// none); straight up or down there, the belly's side decides.
+fn chase_heading(last: &mut Option<f32>, a: &Aircraft, dt: f32) -> f32 {
+    let f = a.orientation * Vec3::NEG_Z;
+    let w = Vec2::new(f.x, f.z).length();
+    let to = f.x.atan2(-f.z);
+    let h = match *last {
+        Some(h) => {
+            let diff = (to - h + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            h + diff * (1.0 - (-CHASE_FOLLOW * w * w * dt).exp())
+        }
+        None if w < 0.05 => {
+            let u = a.orientation * Vec3::Y;
+            (-u.x).atan2(u.z)
+        }
+        None => to,
+    };
+    *last = Some(h);
+    h
 }
 
 /// An external camera at `pos` looking at `target` (rig frame), orbited around the aircraft:
@@ -1150,9 +1209,11 @@ fn aim_padlock(
     aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
     theater: Option<Res<crate::world::Theater>>,
     time: Res<Time<Real>>,
+    track: Res<crate::headtrack::HeadTrack>,
 ) {
+    let ahead = forward_pitch(&settings, &track);
     if !state.padlock || state.view != View::Cockpit {
-        *aim = PadlockAim { yaw: 0.0, pitch: COCKPIT_DOWN_PITCH + settings.desk_pitch() };
+        *aim = PadlockAim { yaw: 0.0, pitch: ahead };
         return;
     }
     let Ok((a, pos)) = aircraft.single() else { return };
@@ -1181,7 +1242,7 @@ fn aim_padlock(
                 local.y.atan2(local.x.hypot(local.z)).clamp(PADLOCK_PITCH.0, PADLOCK_PITCH.1);
             (yaw, pitch)
         }
-        None => (0.0, COCKPIT_DOWN_PITCH + settings.desk_pitch()),
+        None => (0.0, ahead),
     };
     let k = 1.0 - (-PADLOCK_RATE * time.delta_secs()).exp();
     aim.yaw += (yaw - aim.yaw) * k;

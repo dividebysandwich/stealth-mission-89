@@ -101,7 +101,6 @@ pub struct Tour {
     pub theater: usize,
     pub roe: u8,
     pub opponents: u8,
-    pub lockheed: bool,
     /// Sorties flown so far.
     pub sortie: u32,
     pub length: u32,
@@ -315,7 +314,7 @@ pub fn next_sortie(
             t.roe,
             kind,
             t.opponents,
-            t.lockheed && aircraft == crate::aircraft::AircraftKind::F117,
+            aircraft.lockheed(),
             menu.weather,
             menu.cloud_cover,
         );
@@ -396,8 +395,7 @@ pub fn career_ui(
         .filter(|p| p.status == Status::Active)
         .and_then(|p| p.tour.clone());
     if let Some(t) = &tour {
-        (state.theater, state.roe, state.opponents, state.lockheed) =
-            (t.theater, t.roe, t.opponents, t.lockheed);
+        (state.theater, state.roe, state.opponents) = (t.theater, t.roe, t.opponents);
     }
     let window = screen_window(ctx, "Career", CAREER_SIZE);
     crate::menu::Panel::new(t!("career-title")).note(t!("menu-career")).window(window, ctx, |ui| {
@@ -409,7 +407,12 @@ pub fn career_ui(
             let tour_card = flow.card(ui, Span::Fixed(210.0), |ui| {
                 group(ui, t!("career-group-tour"), |ui| {
                     ui.add_enabled_ui(tour.is_none(), |ui| {
-                        crate::menu::theater_options(ui, &mut state.theater, theaters);
+                        crate::menu::theater_options(
+                            ui,
+                            &mut state.theater,
+                            stealth_mission::Era::Native,
+                            theaters,
+                        );
                         crate::menu::situation_options(ui, &mut state.roe);
                         crate::menu::opponent_options(ui, &mut state.opponents);
                     });
@@ -429,18 +432,18 @@ pub fn career_ui(
                     );
                     crate::menu::moon_options(ui, &mut state.moon);
                 });
-                let aircraft = settings.aircraft;
-                crate::menu::simulation_options(ui, settings, None, |ui| {
-                    // A tour sets the weapons itself.
-                    if tour.is_none() {
-                        crate::menu::realistic_weapons_option(ui, aircraft, &mut state.lockheed);
-                    }
-                });
+                crate::menu::simulation_options(ui, settings, None, |_| {});
             });
             let vehicle = flow.card(ui, Span::Fixed(crate::menu::VEHICLE_WIDTH), |ui| {
                 group(ui, t!("group-vehicle"), |ui| {
                     crate::aircraft_preview::show(ui, preview);
-                    crate::menu::vehicle_options(ui, settings, aircraft_list);
+                    crate::menu::vehicle_options(
+                        ui,
+                        settings,
+                        stealth_mission::Era::Native,
+                        true,
+                        aircraft_list,
+                    );
                 });
             });
             split.lists(ui, aircraft_list, vehicle);
@@ -644,7 +647,6 @@ pub fn career_ui(
                                 theater: state.theater,
                                 roe: state.roe,
                                 opponents: state.opponents,
-                                lockheed: state.lockheed,
                                 sortie: 0,
                                 length: TOUR_LENGTH,
                                 points: 0,
@@ -786,7 +788,6 @@ mod tests {
             theater: 3,
             roe: 1,
             opponents: 1,
-            lockheed: false,
             sortie: 0,
             length: 2,
             points: 0,
@@ -807,7 +808,6 @@ mod tests {
             theater: 3,
             roe: 1,
             opponents: 1,
-            lockheed: false,
             sortie: 0,
             length: 12,
             points: 0,

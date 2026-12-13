@@ -48,6 +48,8 @@ fn a_browser_player_joins_through_the_relay() {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: Default::default(),
+        any_aircraft: false,
     };
     let data = theater::game_data().unwrap();
     let mut host = Host::new(setup, &data, Rules::default()).unwrap();

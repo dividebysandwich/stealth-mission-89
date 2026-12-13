@@ -6,6 +6,9 @@ loadout-briefed = Z ODPRAWY
 loadout-own = Twoje własne uzbrojenie: wróci w kolejnych misjach tego rodzaju na tym samolocie. { loadout-briefed } przywraca uzbrojenie misji.
 loadout-clear = OPRÓŻNIĆ
     .facts = Wszystkie punkty podwieszenia puste
+loadout-sync = SYNCHR. KLUCZ
+    .facts = Pozostali w tej misji, którzy są jeszcze na odprawie, dostają ten samolot i to uzbrojenie
+loadout-synced = Samolot i uzbrojenie od { $name }, planisty misji
 loadout-done = GOTOWE
 loadout-no-hardpoints = Brak punktów podwieszenia
 loadout-no-stores = Ta maszyna nie przenosi podwieszeń
@@ -15,7 +18,6 @@ loadout-out-of-stock = Brak w zapasie na tę misję
 loadout-mirror = Tak samo po obu stronach
     .facts = Ładuje również: { $station }
 loadout-stores = Podwieszenia
-loadout-realistic-f117 = Realistyczne uzbrojenie F-117A
 loadout-stations = Węzły podwieszeń
 loadout-click-drawing = Lub kliknij węzeł na rysunku
 loadout-needs-equipment = Misja wymaga swojej kamery lub wyposażenia specjalnego
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Lewa komora boczna (Sidewinder)
 hardpoint-f22-left-main-bay = Komora główna, lewa połowa
 hardpoint-f22-right-main-bay = Komora główna, prawa połowa
 hardpoint-f22-right-side-bay = Prawa komora boczna (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stacja 4, lewa komora, zewnętrzna
+hardpoint-f35c-5-left-inner-bay = Stacja 5, lewa komora, wewnętrzna (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stacja 7, prawa komora, wewnętrzna (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stacja 8, prawa komora, zewnętrzna
 hardpoint-fa18e-8-right-inner-wing = Stacja 8, prawe skrzydło wewnętrzna
 hardpoint-fa18e-10-right-outer-wing = Stacja 10, prawe skrzydło zewnętrzna
 hardpoint-fa18e-11-right-wingtip = Stacja 11, koniec prawego skrzydła
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stacja 6, przedni tunel, prawa strona
 hardpoint-f14-7-right-nacelle = Stacja 7, prawa gondola silnika
 hardpoint-f14-8b-right-glove = Stacja 8B, prawy pylon nasady skrzydła
 hardpoint-f14-8a-right-shoulder = Stacja 8A, prawa szyna barkowa
+hardpoint-f111-3a-left-rail = Stacja 3A, lewa prowadnica Sidewindera
+hardpoint-f111-3-left-outer-wing = Stacja 3, lewe skrzydło zewnętrzna
+hardpoint-f111-4-left-inner-wing = Stacja 4, lewe skrzydło wewnętrzna
+hardpoint-f111-5-right-inner-wing = Stacja 5, prawe skrzydło wewnętrzna
+hardpoint-f111-6-right-outer-wing = Stacja 6, prawe skrzydło zewnętrzna
+hardpoint-f111-6a-right-rail = Stacja 6A, prawa prowadnica Sidewindera
+hardpoint-f4-1-left-outboard = Stacja 1, lewy pylon zewnętrzny
+hardpoint-f4-2a-left-outer-rail = Stacja 2A, lewa zewnętrzna prowadnica Sidewindera
+hardpoint-f4-2-left-inboard = Stacja 2, lewy pylon wewnętrzny
+hardpoint-f4-2b-left-inner-rail = Stacja 2B, lewa wewnętrzna prowadnica Sidewindera
+hardpoint-f4-3-left-forward-well = Stacja 3, lewe przednie gniazdo Sparrowa
+hardpoint-f4-4-left-aft-well = Stacja 4, lewe tylne gniazdo Sparrowa
+hardpoint-f4-5-centreline = Stacja 5, podkadłubowa
+hardpoint-f4-6-right-aft-well = Stacja 6, prawe tylne gniazdo Sparrowa
+hardpoint-f4-7-right-forward-well = Stacja 7, prawe przednie gniazdo Sparrowa
+hardpoint-f4-8b-right-inner-rail = Stacja 8B, prawa wewnętrzna prowadnica Sidewindera
+hardpoint-f4-8-right-inboard = Stacja 8, prawy pylon wewnętrzny
+hardpoint-f4-8a-right-outer-rail = Stacja 8A, prawa zewnętrzna prowadnica Sidewindera
+hardpoint-f4-9-right-outboard = Stacja 9, prawy pylon zewnętrzny
+hardpoint-f15e-2a-left-outer-rail = Stacja 2A, lewa zewnętrzna prowadnica pocisku
+hardpoint-f15e-2-left-wing = Stacja 2, lewy pylon skrzydłowy
+hardpoint-f15e-2b-left-inner-rail = Stacja 2B, lewa wewnętrzna prowadnica pocisku
+hardpoint-f15e-lcft-outer = Lewy zbiornik konforemny, zewnętrzny rząd
+hardpoint-f15e-lcft-inner = Lewy zbiornik konforemny, wewnętrzny rząd
+hardpoint-f15e-3c-left-forward-cft = Stacja 3C, lewy zbiornik konforemny, przedni pocisk
+hardpoint-f15e-4c-left-aft-cft = Stacja 4C, lewy zbiornik konforemny, tylny pocisk
+hardpoint-f15e-7c-right-aft-cft = Stacja 7C, prawy zbiornik konforemny, tylny pocisk
+hardpoint-f15e-6c-right-forward-cft = Stacja 6C, prawy zbiornik konforemny, przedni pocisk
+hardpoint-f15e-rcft-inner = Prawy zbiornik konforemny, wewnętrzny rząd
+hardpoint-f15e-rcft-outer = Prawy zbiornik konforemny, zewnętrzny rząd
+hardpoint-f15e-8b-right-inner-rail = Stacja 8B, prawa wewnętrzna prowadnica pocisku
+hardpoint-f15e-8-right-wing = Stacja 8, prawy pylon skrzydłowy
+hardpoint-f15e-8a-right-outer-rail = Stacja 8A, prawa zewnętrzna prowadnica pocisku
 hardpoint-c5-hold = Ładownia (palety zrzutowe)
 hardpoint-ch47-cabin = Kabina (spadochroniarze)
 weapon-role-21 = Powietrze-powietrze, naprowadzanie na podczerwień, bardzo krótki zasięg
@@ -253,5 +292,32 @@ weapon-role-39 = Powietrze-powietrze, półaktywne naprowadzanie radarowe, śred
 employment-39 =
     Zasięg: 1-31 km, większy przy ataku z przedniej półsfery
     Utrzymuj śledzenie pojedynczego celu radarem aż do trafienia
-loadout-wingman = SKRZYDŁOWY
-    .facts = Skrzydłowy SI w tym samym samolocie i z tym samym uzbrojeniem dołącza w powietrzu; menu radiowe (\) wydaje mu rozkazy
+# AIM-174B
+weapon-role-40 = Powietrze-powietrze, naprowadzany radarowo, duży zasięg
+employment-40 = Zasięg: 3-112 km, większy przy ataku z przedniej półsfery
+# ALARM
+weapon-role-41 = Pocisk przeciwradarowy z trybem oczekiwania: radary i stanowiska SAM
+employment-41 =
+    Zasięg: 9-32 km do namierzonego radaru
+    W przeciwnym razie wznosi się nad punkt, wisi 30 s na spadochronie i nurkuje na radar, który włączy się poniżej
+# MICA IR
+weapon-role-42 = Powietrze-powietrze, naprowadzanie na podczerwień, średni zasięg
+employment-42 = Zasięg: 1-22 km, większy przy ataku z przedniej półsfery
+# MICA EM
+weapon-role-43 = Powietrze-powietrze, naprowadzanie radarowe, średni zasięg
+employment-43 = Zasięg: 1-36 km, większy przy ataku z przedniej półsfery
+# AASM Hammer
+weapon-role-44 = Bomba szybująca: szybuje do wskazanego punktu; zasięg rośnie z wysokością i prędkością zrzutu
+employment-44 =
+    Celuje w punkt zasobnika lub namiar naziemny, inaczej w cel główny
+    Zasięg: ok. 14 km nisko, do 55 km z dużej wysokości; obrona przeciwlotnicza może ją zestrzelić
+loadout-wingmen = SKRZYDŁOWI
+    .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Zbieranie danych wywiadowczych o celu śledzonym w DLIR
+employment-sigint =
+    Wybierz SIGINT POD; Enter włącza i wyłącza zbieranie.
+    Otwórz komorę i trzymaj cel rozpoznania namierzony w DLIR, w zasięgu zbierania.
+    Maskowanie, pamięć, utrata śledzenia, pogoda i zamknięte drzwi wstrzymują zbieranie; postęp jest zachowany dla każdego celu.
+    Wymagany zasięg i czas zależą od poziomu trudności; postęp pokazuje środkowy MFD.

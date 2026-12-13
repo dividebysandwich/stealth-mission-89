@@ -218,20 +218,55 @@ fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
     if a.structure() || b.structure() {
         return None;
     }
-    let light = b.tracked_gun();
+    let light = b.tracked_gun() || b.sam_vehicle();
     if a.tank() {
-        // The T-90's autoloader is a little slower than the Leopard's loader.
-        let reload = if a == GroundKind::T90 { 7.5 } else { 6.0 };
-        let (damage, knockout) = if b.tank() { ((55, 75), 0.35) } else { ((100, 100), 0.0) };
+        // The T-90's (and T-72's) autoloader is a little slower than the Leopard's loader; the
+        // older tanks' (T-55, M48) loaders slower still, their sights shorter and their
+        // smaller guns less sure to knock out a tank.
+        let reload = match a {
+            GroundKind::T90 | GroundKind::T72 => 7.5,
+            k if k.old_tank() => 8.0,
+            _ => 6.0,
+        };
+        let old = a.old_tank();
+        let (damage, knockout) = match (b.tank(), old) {
+            (true, false) => ((55, 75), 0.35),
+            (true, true) => ((40, 60), 0.2),
+            (false, _) => ((100, 100), 0.0),
+        };
         return Some(Shot {
             gun: GroundGun::Tank,
-            reach: 3000.0,
+            reach: if old { 2000.0 } else { 3000.0 },
             rounds: (1, 1),
             interval: 0.0,
             reload,
-            hit: (0.9, 0.5),
+            hit: if old { (0.8, 0.35) } else { (0.9, 0.5) },
             damage,
             knockout,
+        });
+    }
+    // An armoured personnel carrier's heavy machine gun (the BTR-60's 14.5 mm, the M113's
+    // .50): nothing to a tank, little to another carrier, bursts at the rest.
+    if a.apc() {
+        if b.tank() {
+            return None;
+        }
+        let damage = if b.carrier() {
+            (2, 4)
+        } else if light {
+            (8, 15)
+        } else {
+            (20, 35)
+        };
+        return Some(Shot {
+            gun: GroundGun::Flak,
+            reach: 1200.0,
+            rounds: (5, 8),
+            interval: 0.12,
+            reload: 3.0,
+            hit: (0.5, 0.15),
+            damage,
+            knockout: 0.0,
         });
     }
     if a.carrier() {
@@ -276,7 +311,7 @@ fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
             knockout: 0.0,
         });
     }
-    if matches!(a, GroundKind::Zsu | GroundKind::Gepard) && !b.tank() {
+    if matches!(a, GroundKind::Zsu | GroundKind::Gepard | GroundKind::M163) && !b.tank() {
         let damage = if b.carrier() {
             (4, 8)
         } else if light {
@@ -354,11 +389,10 @@ pub fn metres_of(x: i32, y: i32) -> [f64; 2] {
     [x as f64 * M_PER_MAP, (0x8000 - y) as f64 * M_PER_MAP]
 }
 
-fn place(u: &mut GroundUnit, p: [f64; 2], heading: f64) {
+fn place(u: &mut GroundUnit, p: [f64; 2], heading: f64, span: stealth_formats::Span) {
     let (x, y) = map_of(p);
-    u.x = x.clamp(0x40, 0x7FC0);
-    u.y = y.clamp(0x40, 0x7FC0);
-    u.fine = Some(Fine { e: p[0] as f32, n: p[1] as f32, heading: heading as f32 });
+    (u.x, u.y) = span.clamp(x, y, 0x40);
+    u.fine = Some(Fine { e: p[0], n: p[1], heading: heading as f32 });
 }
 
 impl Sim {
@@ -461,6 +495,12 @@ impl Sim {
         supply: bool,
         start: f64,
     ) {
+        // The era's escorts: a gun it lacks gives way to one it has, else to a truck (the
+        // column keeps its length).
+        let fielder = self.fielder(blue);
+        let kinds: Vec<GroundKind> =
+            kinds.iter().map(|&k| fielder.kind(k).unwrap_or(GroundKind::ArmyTruck)).collect();
+        let kinds = &kinds[..];
         let Some(mut c) = self.campaign.take() else { return };
         let n = self.units.len();
         c.aaa_blue.resize(n, false);
@@ -493,14 +533,10 @@ impl Sim {
                     kind,
                     aim_az: heading as f32,
                     aim_el: 0.05,
-                    rounds: if kind == GroundKind::Gepard {
-                        crate::station::GEPARD_ROUNDS
-                    } else {
-                        0
-                    },
+                    rounds: crate::station::gun_rounds(kind),
                     ..Default::default()
                 };
-                place(&mut u, p, heading);
+                place(&mut u, p, heading, self.span);
                 let k = match free.pop() {
                     Some(k) => k,
                     None if self.units.len() < MAX_GROUND => {
@@ -817,6 +853,7 @@ impl Sim {
 
     /// One frame of a convoy's driving.
     fn drive(&mut self, v: &mut Convoy, speed: f64, dt: f64, look: bool) {
+        let span = self.span;
         let hills = self.hills();
         let alive: Vec<usize> =
             v.units.iter().map(|&k| k as usize).filter(|&k| !self.units[k].destroyed).collect();
@@ -842,7 +879,7 @@ impl Sim {
                     continue;
                 }
                 let (p, heading) = lane_at(&v.route, v.along - i as f64 * v.gap());
-                place(&mut self.units[k], p, heading);
+                place(&mut self.units[k], p, heading, span);
             }
             return;
         }
@@ -867,7 +904,7 @@ impl Sim {
                     }
                     let (p, heading) = point_at(&v.route, v.along - i as f64 * GAP);
                     let u = &mut self.units[k];
-                    place(u, p, heading);
+                    place(u, p, heading, span);
                     if u.kind.armour() {
                         u.aim_az = heading as f32;
                     }
@@ -901,7 +938,7 @@ impl Sim {
                             at[0] + (slot[0] - at[0]) / left * step,
                             at[1] + (slot[1] - at[1]) / left * step,
                         ];
-                        place(&mut self.units[k], p, heading);
+                        place(&mut self.units[k], p, heading, span);
                     }
                 }
             }

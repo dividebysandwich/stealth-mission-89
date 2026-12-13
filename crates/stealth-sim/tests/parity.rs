@@ -38,10 +38,14 @@ fn mission(d: &Data, theater: usize, seed: u16, opponents: u8) -> Mission {
 }
 
 /// An event as text, without the fields added for several pilots (`by`, the launcher's pilot),
-/// a HUD message in English as it was written before the translations.
+/// a HUD message in English as it was written before the translations, a sound made somewhere
+/// (`SoundAt`) as the classic sound.
 fn event_text(e: &SimEvent) -> String {
     if let SimEvent::Message(t) = e {
         return format!("Message({:?})", t.tr_in(stealth_i18n::Language::En));
+    }
+    if let SimEvent::SoundAt { id, priority, .. } = e {
+        return format!("{:?}", SimEvent::Sound { id: *id, priority: *priority });
     }
     format!("{e:?}")
         .replace(", by: None", "")
@@ -57,17 +61,20 @@ fn fnv(h: u64, s: &str) -> u64 {
 /// One frame's digest line.
 fn frame_line(sim: &Sim, events: &[SimEvent]) -> String {
     let mut s = String::new();
+    // Older traces predate SIGINT. An absent cue adds no behavior; retain any active cue
+    // in the digest so accidentally enabling collection in these flights still fails.
+    let targeting = format!("{:?}", sim.targeting()).replace(", sigint: None", "");
     for e in events.iter().filter(|e| !matches!(e, SimEvent::AaaDestroyed { .. })) {
         let _ = write!(s, "{};", event_text(e));
     }
     let _ = write!(
         s,
-        "|p {:?} emv {} dmg {:?} l {:?} t {:?} st {:?} gun {} {:?} abs {} ch {:?} ob {:?}",
+        "|p {:?} emv {} dmg {:?} l {:?} t {} st {:?} gun {} {:?} abs {} ch {:?} ob {:?}",
         sim.player(),
         sim.emv(),
         sim.damage_effects(),
         sim.lights(),
-        sim.targeting(),
+        targeting,
         sim.stores(),
         sim.gun_ammo(),
         sim.bays(),
@@ -284,34 +291,34 @@ fn campaign_run() -> u64 {
 #[test]
 fn single_player_parity() {
     const GOLDEN: &[u64] = &[
-        0xa3583fea5eb2e362,
-        0xed4a2e21395fa722,
-        0x79922fe77da01fff,
-        0x74981d3e3cb3b950,
-        0x233e803c00b7ce8d,
-        0xfcb15921182a1f68,
-        0x6204b36206eebdaf,
-        0x328caf54ebc80162,
-        0xcae43259c79b64f6,
-        0xba1ad7b017adabe3,
-        0x0a31aaeb4830c771,
-        0x0d9f4886d432a1f4,
-        0x02ee61d6490a630c,
-        0xc0fffa2dc54e980d,
-        0xf00004c66aefd12e,
-        0xd7d9fdfd97f7e380,
-        0x798fd9436cbcad3b,
-        0xadeac429204dc9c9,
-        0xaf9ada23aa4d594e,
-        0xd20bb1850f45246b,
-        0x4492427166e9e08e,
-        0x10f285f008caabe0,
-        0xde2e609a870fd380,
-        0x6401ca96bb12129c,
-        0xb65150ae9172d68c,
-        0x25e99d10fcc88c1b,
-        0x78bc0a196b4bb258,
-        0x25da7b9d5cfce308,
+        0x8a995d57b320fab4,
+        0x472c9a5354bf8132,
+        0xe07ba6a4c9252463,
+        0xf482d2f3bd12ec15,
+        0x5a2fa42d633ec6f1,
+        0x799c7022933c6e22,
+        0x78bc87863b0eb3e0,
+        0x7470ded37551b6b0,
+        0x3a88f00eda3c6d4d,
+        0xaba9e36ef2b57ede,
+        0x92571bfa4d58fefd,
+        0x9dc00bff258f8816,
+        0x1c7815aae0cb1a07,
+        0x5ba54cc618951904,
+        0x7240f7a118a66bac,
+        0x8ae065df38617065,
+        0x7c5f906b2ceb8890,
+        0xa0a82018ec8cbd2a,
+        0xf52be5d4ccaea843,
+        0xb1ad56269b8ed749,
+        0x6cc570dd68bf8d4c,
+        0xe14acd34d19fba63,
+        0x2841978f928a2e14,
+        0xffbdfd399a4a7716,
+        0xfd2f44e9d88db105,
+        0x6606654c06ee80c4,
+        0x0799290fa767f5b2,
+        0x6f9d6f1d8abc8092,
     ];
     let mut got = missions();
     got.push(campaign_run());
@@ -324,15 +331,15 @@ fn single_player_parity() {
 #[test]
 fn ai_flight_parity() {
     const GOLDEN: &[u64] = &[
-        0x3e96fc39200522af,
-        0x242c1453fe286752,
-        0x7bd690fe1aa44370,
-        0x22890021c3f0f1e2,
-        0x6956db5d9701fbf1,
-        0x06c86a8c060e8190,
-        0xa8c2041ba65fee06,
-        0x1b2a5fded34ee0a9,
-        0x619596349a858cac,
+        0x04d970e140113673,
+        0xca2d6719eed93245,
+        0xaa784260765ee6cf,
+        0x0ecfb347d6c4dc71,
+        0x549bb832b8bc25aa,
+        0x5814dbcf47ed181c,
+        0x5a10b460eb03b725,
+        0x352acdf6cf7b9f67,
+        0xd2a071e5ad273b1a,
     ];
     let d = data();
     let mut got = Vec::new();

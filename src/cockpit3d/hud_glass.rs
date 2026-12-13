@@ -104,9 +104,16 @@ pub struct HudGlassMaterial {
     #[uniform(3)]
     pub proj: Vec4,
     /// x: 1 = modern HUD (every set texel drawn in the HUD colour), y: brightness, z: the
-    /// colour (`HudColour`).
+    /// colour (`HudColour`), w: 1 = `video` shows under the blank texels.
     #[uniform(4)]
     pub style: Vec4,
+    /// A picture under the canvas (the Rafale's pod picture on its head-level display) and its
+    /// projection (as `proj`, in its pixels).
+    #[texture(5)]
+    #[sampler(6)]
+    pub video: Option<Handle<Image>>,
+    #[uniform(7)]
+    pub video_proj: Vec4,
     /// Pixelize leaves it sharp (`Effects::sharp_hud`).
     pub sharp: bool,
     /// The symbology writes its depth (the blank glass discards: its tint is clear), so the
@@ -315,6 +322,13 @@ pub struct HmdMaterial {
     pub proj: Vec4,
     #[uniform(4)]
     pub style: Vec4,
+    /// The glass's picture under the canvas: never shown on the visor (`style.w` 0), bound
+    /// because the shared shader declares it.
+    #[texture(5)]
+    #[sampler(6)]
+    pub video: Option<Handle<Image>>,
+    #[uniform(7)]
+    pub video_proj: Vec4,
     /// Pixelize leaves it sharp (`Effects::sharp_hud`).
     pub sharp: bool,
     /// The symbology writes its depth (the blank glass discards: its tint is clear), so the

@@ -26,6 +26,8 @@ struct CloudGlobals {
     params1: vec4<f32>,
     // Resolution scale.
     params2: vec4<f32>,
+    // Night vision goggles' circle (render.rs `CloudShading::goggles`; cloud_composite.wgsl).
+    goggles: vec4<f32>,
     flash: vec4<f32>,
     // Line light: one end and intensity, the other end and reach, colour.
     line_a: vec4<f32>,

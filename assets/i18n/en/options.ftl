@@ -11,10 +11,6 @@ options-footer = Saved for the next flights; the realism switches are chosen wit
 
 options-section-language = Language
 options-section-classic-modern = Classic / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: high-resolution displays with bezel buttons
-        Classic: the DOS-era instrument panel layout and 77x60 displays (F-117A)
 options-hud = HUD
     .facts =
         Modern: high-resolution F-16 style HUD in green with NAV, AA and AG modes
@@ -131,6 +127,9 @@ options-scenery-distance = Scenery distance
     .facts = Distant towns: 7–30 km; farmland: 24–30 km. Tree ranges stay unchanged. Automatic VR detail may shorten scenery ranges.
 options-city-light-distance = City-light distance
     .facts = Street lamps, windows and building beacons, independent of scenery distance. Weather may limit visibility.
+options-render-scale = Render scale
+    .facts = Draws the 3D view at a lower resolution and stretches it to the window: faster on slow graphics cards and high-resolution screens, a little blurrier. Menus stay sharp. Not in VR.
+options-render-scale-forced = Full resolution while Pixelize (Retro) is on
 options-cloud-quality = Clouds
 cloud-quality-auto = Auto
     .facts = Low in VR, high on the screen
@@ -208,11 +207,25 @@ options-keys-joystick = KEYS AND JOYSTICK
     .facts =
         Map keys, joystick and HOTAS axes and buttons
         Saved for the next flights
+options-mfd-panels = MFD PANELS
+    .facts =
+        Your own MFDs: monitors that show the cockpit's displays, and their bezel buttons
 options-section-head-tracking = Head/eye tracking
 options-tracking-mouse = Mouse look while tracking
     .facts =
         On: the right mouse button still turns and zooms the cockpit view
         Off: while the tracker sends, the right mouse button does nothing in the cockpit
+options-tracking-level = Level view while tracking
+    .facts =
+        On: while the tracker sends, the forward cockpit view looks level with the horizon
+        Off: the forward view stays tilted down to the instrument panel
+options-tracking-zoom = Zoom by leaning
+    .facts =
+        On: lean towards the screen to zoom in, back to widen the view (the lean no longer moves the eye)
+        Off: leaning moves the eye in the cockpit
+options-tracking-fov-default = Field of view, centred
+options-tracking-fov-min = Field of view, leaned in
+options-tracking-fov-max = Field of view, leaned back
 options-head-tracking = Head/Eye Tracking
     .facts =
         Your head turns and moves the view in the cockpit (desktop; in VR the headset does)
@@ -241,6 +254,22 @@ effect-cockpit-night = Cockpit night lighting
     .facts =
         A dim red flood light in the cockpit after dark (blue-green under the goggles)
         The master caution pulses amber over the panel while a warning is on
+effect-cockpit-sky = Cockpit sky light
+    .facts =
+        The sky lights the cockpit from above and the ground from below, not evenly
+        Turning and rolling change which surfaces catch the light
+effect-cockpit-occlusion = Cockpit ambient occlusion
+    .facts =
+        Shades the cockpit where its own parts hide the sky: the footwells, under the glare shield
+        Worked out when the cockpit loads
+effect-screen-glare = Sunlight on the screens
+    .facts =
+        The sun and the sky reflect in the screens' glass and wash their pictures out
+        Out of the sun, under the glare shield, they stay clear
+effect-dial-glass = Instrument glass
+    .facts =
+        The sun glints and the sky reflects in the instruments' cover glass
+        Not in the shade of the glare shield
 effect-nvg = Night vision goggles
     .facts =
         Bright lights bloom into halos, the picture grains more in the dark
@@ -263,6 +292,10 @@ effect-city-lights = City lights
     .facts =
         Modern shaders: towns at night glitter with soft lights, densest in the centres
         Tall buildings show lit windows
+effect-world-light = World lighting
+    .facts =
+        Modern shaders: the sun lights the world in its own colour, the sky and the ground fill the shade
+        Aircraft paint glints and mirrors the sky, the haze glows towards the sun
 effect-glass = Glass reflections
     .facts =
         Modern shaders: glass mirrors the sky
@@ -280,6 +313,7 @@ effect-ocean-waves = Simulated ocean
 effect-vapour = Vapour and downwash
     .facts =
         Pulling hard, vapour trails from the wingtips
+        Near the speed of sound, a vapour cone wraps round the jet
         A helicopter hovering low whips up dust, or spray over water
         Vehicles on the move raise dust behind them
 effect-night-sky = Night sky
@@ -315,6 +349,8 @@ effect-sharp-gauges = Exclude MFDs, gauges, kneeboard
     .facts =
         Pixelize: the MFDs, the attitude ball, the gauges, the lamps, the readouts, the labels and the kneeboard are drawn sharp
 options-needs-pixelize = Needs Pixelize
+options-needs-cockpit-lighting = Needs Shadows or Point lights
+options-needs-shadows = Needs Shadows
 
 ## LANGUAGE NAMES
 

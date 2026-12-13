@@ -9,14 +9,27 @@ use stealth_i18n::{Text, text};
 
 /// The AC-130 takes a mission only with its target this far (map units) from every live enemy
 /// SAM site: out of their immediate reach, where it can orbit.
+/// The most hardpoints a shared loadout has.
+const MAX_SHARED_STORES: usize = 32;
+
 pub const GUNSHIP_SAM_CLEARANCE: i32 = 25 * 64;
 
 impl CampaignState {
     /// Whether `aircraft` may fly offer `o` (else why not): its kind of mission, and for the
+    /// `aircraft` flies missions of `kind` in the campaign's era: it is in service then, or
+    /// none of the aircraft made for the mission is (they all stand in).
+    pub fn era_flies(&self, kind: MissionKind, aircraft: Aircraft) -> bool {
+        let era = self.setup.era;
+        era.allows(aircraft.years()) || !kind.suited().iter().any(|a| era.allows(a.years()))
+    }
+
     /// AC-130 its target clear of the enemy's SAM sites.
     pub fn offer_flyable(&self, o: &MissionOffer, aircraft: Aircraft) -> Result<(), Text> {
         if !o.kind.flyable_by(aircraft) {
             return Err(o.kind.not_flyable(aircraft));
+        }
+        if !self.setup.any_aircraft && !self.era_flies(o.kind, aircraft) {
+            return Err(text!("ce-not-in-era", aircraft = aircraft.name()));
         }
         if aircraft.spectre() {
             let sam_near = self.sites.iter().any(|s| {
@@ -57,9 +70,18 @@ impl CampaignState {
         };
         let base = match airlift.and_then(|r| self.cargo_runs.iter().find(|c| c.id == r)) {
             Some(r) => r.from,
-            None => base.unwrap_or(o.base),
+            // (A helicopter with no base chosen: its nearest, a forward arming and refuelling
+            // point if there is one.)
+            None => base
+                .or_else(|| {
+                    aircraft
+                        .helicopter()
+                        .then(|| self.nearest_player_base_for(aircraft, o.x, o.y))
+                        .flatten()
+                })
+                .unwrap_or(o.base),
         };
-        if !self.player_bases().contains(&base) {
+        if !self.player_bases_for(aircraft).contains(&base) {
             return Err(text!("ce-not-friendly-base"));
         }
         let mut progress = Progress { heli: aircraft.cargo(), ..Progress::default() };
@@ -99,6 +121,7 @@ impl CampaignState {
                 route: Vec::new(),
                 crew: Vec::new(),
                 flying: vec![player],
+                loadout: None,
             }),
         }
         ev.extend([CampaignEvent::SortieStarted { player, sortie }, self.plans_changed()]);
@@ -149,6 +172,7 @@ impl CampaignState {
                 route: Vec::new(),
                 crew: Vec::new(),
                 flying: vec![player],
+                loadout: None,
             }),
         }
         Ok(vec![CampaignEvent::SortieRetasked { player, sortie }, self.plans_changed()])
@@ -321,7 +345,8 @@ impl CampaignState {
             if self.sortie(player).is_some() {
                 return Err(text!("ce-already-flying"));
             }
-            if !self.player_bases().contains(&base) {
+            // (A plan's base may be a helicopter's: taking the mission checks the aircraft.)
+            if !self.player_bases().contains(&base) && !self.farps().contains(&base) {
                 return Err(text!("ce-not-friendly-base"));
             }
         }
@@ -343,6 +368,7 @@ impl CampaignState {
                     route: Vec::new(),
                     crew: vec![player],
                     flying: Vec::new(),
+                    loadout: None,
                 }),
             }
         }
@@ -361,7 +387,7 @@ impl CampaignState {
         if route.len() > ROUTE_POINTS {
             return Err(text!("ce-too-many-points"));
         }
-        if !self.player_bases().contains(&base) {
+        if !self.player_bases().contains(&base) && !self.farps().contains(&base) {
             return Err(text!("ce-not-friendly-base"));
         }
         let Some(p) = self.plans.iter_mut().find(|p| p.offer == offer) else {
@@ -379,6 +405,35 @@ impl CampaignState {
         } else {
             p.route = route;
         }
+        Ok(vec![self.plans_changed()])
+    }
+
+    /// The planner of a plan (the first of its crew) shares his aircraft and stores with the
+    /// others on it: their briefings take them over.
+    pub(crate) fn share_loadout(
+        &mut self,
+        player: PlayerId,
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
+    ) -> Result<Vec<CampaignEvent>, Text> {
+        if stores.len() > MAX_SHARED_STORES {
+            return Err(text!("ce-not-plan-lead"));
+        }
+        let Some(p) = self.plans.iter_mut().find(|p| p.offer == offer) else {
+            return Err(text!("ce-off-board"));
+        };
+        if p.crew.first() != Some(&player) {
+            return Err(text!("ce-not-plan-lead"));
+        }
+        let serial = p.loadout.as_ref().map_or(0, |l| l.serial).wrapping_add(1);
+        p.loadout = Some(SharedLoadout {
+            aircraft,
+            realistic: realistic && aircraft == Aircraft::F117,
+            stores,
+            serial,
+        });
         Ok(vec![self.plans_changed()])
     }
 

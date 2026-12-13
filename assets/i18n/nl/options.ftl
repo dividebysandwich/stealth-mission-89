@@ -11,10 +11,6 @@ options-footer = Bewaard voor de volgende vluchten; de realisme-instellingen kie
 
 options-section-language = Taal
 options-section-classic-modern = Klassiek / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: displays met hoge resolutie en bezelknoppen
-        Klassiek: de indeling van het instrumentenpaneel uit het DOS-tijdperk en 77x60-displays (F-117A)
 options-hud = HUD
     .facts =
         Modern: groene HUD met hoge resolutie in F-16-stijl, met NAV-, AA- en AG-modi
@@ -130,6 +126,9 @@ options-scenery-distance = Landschapsafstand
     .facts = Verre plaatsen: 7–30 km; akkers: 24–30 km. Boomafstanden blijven ongewijzigd. Automatische VR-details kunnen de landschapsafstanden verkorten.
 options-city-light-distance = Afstand stadslichten
     .facts = Straatlampen, ramen en waarschuwingslichten op gebouwen, onafhankelijk van de landschapsafstand. Het weer kan het zicht beperken.
+options-render-scale = Renderschaal
+    .facts = Tekent het 3D-beeld in een lagere resolutie en rekt het uit tot het venster: sneller op trage videokaarten en schermen met hoge resolutie, iets waziger. Menu's blijven scherp. Niet in VR.
+options-render-scale-forced = Volledige resolutie zolang Pixelize (Retro) aan staat
 options-cloud-quality = Wolken
 cloud-quality-auto = Auto
     .facts = Laag in VR, hoog op het scherm
@@ -181,6 +180,9 @@ options-keys-joystick = TOETSEN EN JOYSTICK
     .facts =
         Toetsen, joystick- en HOTAS-assen en -knoppen toewijzen
         Bewaard voor de volgende vluchten
+options-mfd-panels = MFD-PANELEN
+    .facts =
+        Uw eigen MFD's: monitors die de cockpitschermen tonen, en hun knoppen
 options-section-head-tracking = Hoofd-/oogtracking
 options-head-tracking = Hoofd-/oogtracking
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Cockpitverlichting bij nacht
     .facts =
         Een zwak rood schijnsel in de cockpit na het donker worden (blauwgroen onder de bril)
         De master caution pulseert amber boven het paneel zolang een waarschuwing actief is
+effect-cockpit-sky = Hemellicht in de cockpit
+    .facts =
+        De hemel verlicht de cockpit van boven en de grond van onderen, niet gelijkmatig
+        Draaien en rollen veranderen welke vlakken het licht vangen
+effect-cockpit-occlusion = Omgevingsocclusie in de cockpit
+    .facts =
+        Verduistert de cockpit waar zijn eigen delen de hemel verbergen: de voetenruimte, onder de zonnekap
+        Berekend bij het laden van de cockpit
+effect-screen-glare = Zonlicht op de schermen
+    .facts =
+        Zon en hemel spiegelen in het glas van de schermen en verbleken het beeld
+        In de schaduw van de zonnekap blijven ze helder
+effect-dial-glass = Instrumentglas
+    .facts =
+        De zon glinstert en de hemel spiegelt in het afdekglas van de instrumenten
+        Niet in de schaduw van de zonnekap
 effect-nvg = Nachtzichtbril
     .facts =
         Felle lichten lopen uit tot halo's, het beeld korrelt meer in het donker
@@ -229,6 +247,10 @@ effect-city-lights = Stadslichten
     .facts =
         Moderne shaders: steden fonkelen 's nachts met zachte lichtjes, het dichtst in het centrum
         Hoge gebouwen tonen verlichte ramen
+effect-world-light = Wereldverlichting
+    .facts =
+        Moderne shaders: de zon verlicht de wereld in haar eigen kleur, de lucht en de grond vullen de schaduw
+        De lak van vliegtuigen glanst en weerspiegelt de lucht, de nevel gloeit richting de zon
 effect-glass = Weerspiegelingen in glas
     .facts =
         Moderne shaders: glas weerspiegelt de lucht
@@ -246,6 +268,7 @@ effect-ocean-waves = Gesimuleerde oceaan
 effect-vapour = Damp en rotorwind
     .facts =
         Bij scherpe manoeuvres dampsporen van de vleugeltippen
+        Dicht bij de geluidssnelheid omhult een dampkegel het toestel
         Een laag zwevende helikopter blaast stof op, of nevel boven water
         Rijdende voertuigen trekken een stofwolk achter zich
 effect-night-sky = Nachtelijke hemel
@@ -330,6 +353,17 @@ options-tracking-mouse = Muisblik bij tracking
     .facts =
         Aan: de rechtermuisknop draait en zoomt de cockpitweergave nog steeds
         Uit: zolang de tracker zendt, doet de rechtermuisknop niets in de cockpit
+options-tracking-level = Horizontale blik bij tracking
+    .facts =
+        Aan: zolang de tracker zendt, kijkt de cockpitweergave vooruit horizontaal naar de horizon
+        Uit: de blik vooruit blijft omlaag gekanteld naar het instrumentenpaneel
+options-tracking-zoom = Zoomen door te leunen
+    .facts =
+        Aan: leun naar het scherm om in te zoomen, achterover voor een breder beeld (leunen verplaatst het oog niet meer)
+        Uit: leunen verplaatst het oog in de cockpit
+options-tracking-fov-default = Gezichtsveld, gecentreerd
+options-tracking-fov-min = Gezichtsveld, vooroverleunend
+options-tracking-fov-max = Gezichtsveld, achteroverleunend
 options-atc = Luchtverkeersleiding
     .facts =
         Radio-oproepen van toren, nadering en GCA op de eigen vliegvelden
@@ -353,3 +387,5 @@ effect-sharp-gauges = Zonder MFD's, instrumenten en Kneeboard
     .facts =
         Pixeleren: De MFD's, de kunstmatige horizon, de instrumenten, de lampjes, de uitlezingen, de labels en het Kneeboard worden scherp getekend
 options-needs-pixelize = Vereist Pixeleren
+options-needs-cockpit-lighting = Vereist Schaduwen of Puntlichten
+options-needs-shadows = Vereist Schaduwen

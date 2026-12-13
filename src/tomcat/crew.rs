@@ -249,6 +249,7 @@ fn automatic(
     mut combat: Option<ResMut<crate::combat::Combat>>,
     player: Query<(&Aircraft, &WorldPos), With<Player>>,
     radar: Res<crate::awg9::Awg9>,
+    orders: Res<crate::crew_orders::CrewOrders>,
     mut rio: Local<Rio>,
 ) {
     rio.wait -= time.delta_secs();
@@ -313,8 +314,11 @@ fn automatic(
     // A bomb selected or laser-guided bombs aboard: the LANTIRN up, and the mission's primary
     // target lased while it is in reach ahead, the secondary once the primary is done (with a
     // bomb selected and neither left, the route's current point).
+    // (Told to attack one of them, `crew_orders`: that one, the LANTIRN up whatever is
+    // selected.)
+    let ordered = crate::crew_wso::CrewWso::ordered_target(&orders);
     let lgb = bays.iter().any(|b| b.1 > 0 && b.0 == LGB_WEAPON);
-    let pod = !air_weapon || (lgb && !locked);
+    let pod = !air_weapon || (lgb && !locked) || ordered.is_some();
     if pod != rio.pod {
         rio.pod = pod;
         if pod {
@@ -326,7 +330,11 @@ fn automatic(
     let heading = a.euler().0 as f64;
     let anchor = |i: usize| waypoints.anchors.get(i).copied().unwrap_or(i);
     let done = combat.sim.objectives();
-    let target = lase_order(done.primary_done, done.secondary_done, !air_weapon)
+    let order = match ordered {
+        Some(k) => [Some(k + 1), None, None],
+        None => lase_order(done.primary_done, done.secondary_done, !air_weapon),
+    };
+    let target = order
         .into_iter()
         .flatten()
         .filter(|_| pod)

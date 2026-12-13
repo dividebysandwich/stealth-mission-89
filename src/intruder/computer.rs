@@ -207,19 +207,67 @@ pub(super) fn drive(
     {
         waypoints.current = n as usize - 1;
         panel.keyed = None;
+        mfd.av.tgp.cue = waypoints.target();
+    }
+    // The coordinates keyed stand for the mission's target they are at (the route's primary
+    // and secondary points).
+    if panel.keyed != panel.snapped.map(|(g, _)| g) {
+        let anchor = |i: usize| waypoints.anchors.get(i).copied().unwrap_or(i);
+        let targets: Vec<_> =
+            [1, 2].into_iter().filter_map(|i| waypoints.points.get(anchor(i)).copied()).collect();
+        panel.snap_keyed(&targets);
+    }
+    // POS entered coordinates: the pod looks at them (and locks what stands there), the
+    // release is computed for them.
+    if panel.cue_pod {
+        panel.cue_pod = false;
+        let keyed = panel.keyed_waypoint();
+        mfd.av.tgp.cue = keyed;
+        if let (Some(k), Some(c)) = (keyed, combat.as_deref_mut()) {
+            c.designate_at(
+                (k.east / 32.0).round() as i32,
+                (0x8000 as f64 - k.north / 32.0).round() as i32,
+            );
+        }
+    }
+    // POD FWD: the pod straight ahead, as SP.
+    if std::mem::take(&mut panel.pod_forward) {
+        mfd.av.tgp.cue = None;
+        mfd.av.tgp.snowplow = true;
     }
     let Some(combat) = combat.as_deref_mut() else { return };
+    // In another's A-6 (his bombardier/navigator) the stores are the pilot's, not on this
+    // client: the station switches go across with the panel and the pilot's client selects
+    // and arms from them (from his own parked aircraft's stores here, they would switch the
+    // crew's stations off).
+    let me = combat.sim.active_pilot();
+    if combat.sim.crew_view(me).is_some_and(|v| v.owner != me) {
+        before.stations = None;
+        before.weapon = None;
+        before.want = None;
+        return;
+    }
     let (bays, cur) = combat.sim.bays();
     let bays = bays.to_vec();
     let weapon = bays.get(cur).map_or(-1, |b| b.0);
     // The switches moved: the selection follows them to the weapon of the station switched in.
     if before.stations.is_some_and(|s| s != panel.stations) {
         let was = before.stations.unwrap_or(panel.stations);
-        before.want = STATION_BAYS.iter().enumerate().find_map(|(i, bay)| {
-            let (w, n) = *bays.get((*bay)?)?;
+        let switched_in = STATION_BAYS.iter().enumerate().find_map(|(i, bay)| {
+            let b = (*bay)?;
+            let (w, n) = *bays.get(b)?;
             (panel.stations[i] != StationSelect::Off && was[i] == StationSelect::Off && n > 0)
-                .then_some(w)
+                .then_some((b, w))
         });
+        if mfd.av.sms_jett {
+            // Selective jettison: the station switched in is the one to jettison.
+            if let Some((b, _)) = switched_in {
+                mfd.av.jett_station = Some(b as u8);
+            }
+            before.want = None;
+        } else {
+            before.want = switched_in.map(|(_, w)| w);
+        }
     } else if before.weapon.is_some_and(|w| w != weapon) && before.want.is_none() && weapon >= 0 {
         // The weapon was stepped by its key: the switches follow.
         select(&mut panel, &bays, weapon);

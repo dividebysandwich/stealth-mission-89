@@ -21,8 +21,124 @@ pub(super) fn build(app: &mut App) {
                 .after(ShotSet)
                 .run_if(resource_exists::<super::director::Director>),
             forward_view.in_set(ShotSet).run_if(shot_on(Shot::Cockpit)),
+            scene_aircraft.after(ShotSet).run_if(resource_exists::<super::director::Director>),
         ),
     );
+}
+
+/// How the scene's cockpit's aircraft moved (`scene_aircraft`).
+struct Motion {
+    seat: Seat,
+    pos: DVec3,
+    /// Smoothed velocity and acceleration (m/s, m/s²).
+    vel: Vec3,
+    acc: Vec3,
+    /// The made-up waypoint (for the HSI).
+    to: DVec3,
+    /// Frames seen: the first ones have no speed to go by.
+    frames: u32,
+}
+
+/// The made-up waypoint: this far off the first heading (degrees) and this far ahead (m).
+const WAYPOINT: (f32, f64) = (28.0, 42_000.0);
+
+/// How fast the speed and the load follow the cabin's motion (1/s).
+const MOTION_FOLLOW: f32 = 4.0;
+
+/// The scene's cockpit's aircraft as it flies (`cockpit3d::SceneAircraft`, for its instruments
+/// and night lighting): its speed, climb and load from how its cabin moves.
+fn scene_aircraft(
+    mut commands: Commands,
+    cabins: Query<(&Cabin, &WorldPos, &Transform)>,
+    director: Res<super::director::Director>,
+    theater: Option<Res<crate::world::Theater>>,
+    time: Res<Time>,
+    mut last: Local<Option<Motion>>,
+) {
+    let Some((cabin, wp, tf)) = cabins.iter().find(|(c, _, _)| c.fitted.is_some()) else {
+        if last.take().is_some() {
+            commands.remove_resource::<crate::cockpit3d::SceneAircraft>();
+        }
+        return;
+    };
+    let dt = time.delta_secs();
+    if dt <= 0.0 {
+        return;
+    }
+    let rot = tf.rotation;
+    let forward = rot * Vec3::NEG_Z;
+    let m = match last.as_mut() {
+        // The same aircraft (a jump of a kilometre is another scene's).
+        Some(m) if m.seat == cabin.seat && (wp.0 - m.pos).length() < 1000.0 => m,
+        _ => {
+            let heading = forward.x.atan2(-forward.z).to_degrees() + WAYPOINT.0;
+            let (s, c) = heading.to_radians().sin_cos();
+            let to = wp.0 + DVec3::new(s as f64, 0.0, -c as f64) * WAYPOINT.1;
+            last.insert(Motion {
+                seat: cabin.seat,
+                pos: wp.0,
+                vel: Vec3::ZERO,
+                acc: Vec3::ZERO,
+                to,
+                frames: 0,
+            })
+        }
+    };
+    let raw = ((wp.0 - m.pos) / dt as f64).as_vec3();
+    m.pos = wp.0;
+    m.frames += 1;
+    let k = 1.0 - (-MOTION_FOLLOW * dt).exp();
+    let vel = if m.frames <= 2 { raw } else { m.vel + (raw - m.vel) * k };
+    if m.frames > 3 {
+        m.acc += ((vel - m.vel) / dt - m.acc) * k;
+    }
+    m.vel = vel;
+
+    let kind = match cabin.seat {
+        Seat::Cockpit(k) | Seat::Crew(k) => k,
+        Seat::Console(_) => AircraftKind::F16,
+    };
+    let flight = kind.spec().flight();
+    let mut a = crate::flight::Aircraft::new_on_runway(flight.fuel * 0.65);
+    let wu = crate::world::WU as f32;
+    a.orientation = rot;
+    let speed = m.vel.length();
+    a.velocity = speed * 1.943_84 * 27.0;
+    a.altitude = wp.0.y as f32 / wu;
+    let (east, north, _) = crate::world::bevy_to_wu(wp.0);
+    let ground = theater
+        .map_or(0.0, |t| t.hills.ground_m(east * crate::world::WU, north * crate::world::WU));
+    a.ground_altitude = ground.max(0.0) / wu;
+    a.climb_rate = m.vel.y / wu;
+    // The load: the acceleration and gravity along the aircraft's up.
+    let up = rot * Vec3::Y;
+    a.gees = ((m.acc + Vec3::Y * 9.81).dot(up) / 9.81).clamp(-3.0, 9.0) * 16.0;
+    // The angle of attack: the flight path under the nose (as the trim gives it).
+    let aoa = if speed > 20.0 {
+        let body = rot.inverse() * (m.vel / speed);
+        (-body.y).atan2(-body.z).to_degrees().clamp(-5.0, 20.0)
+    } else {
+        0.0
+    };
+    a.trim = aoa / 360.0 * 65536.0;
+    let agl = (wp.0.y as f32 - ground).max(0.0);
+    a.on_ground = speed < 40.0 && agl < 8.0;
+    a.gear_down = a.on_ground;
+    a.has_flown = true;
+    (a.thrust, a.set_thrust) = (82.0, 82.0);
+    if let Some(w) = flight.aero.swing_wing {
+        let (_, sound) = crate::flight::modern::atmosphere(a.altitude);
+        a.wing_sweep = w.scheduled(a.velocity / 16.0 / sound, false);
+    }
+    let off = m.to - wp.0;
+    let bearing = (off.x.atan2(-off.z) as f32).to_degrees().rem_euclid(360.0);
+    let range = (off.length() / 1000.0) as f32;
+    commands.insert_resource(crate::cockpit3d::SceneAircraft {
+        aircraft: a,
+        seat: cabin.seat,
+        clock: (director.look.hours * 3600.0) as f32 + director.t,
+        waypoint: (bearing, range),
+    });
 }
 
 /// A scene's own aircraft seen from inside: where it flies (its root, without the outside

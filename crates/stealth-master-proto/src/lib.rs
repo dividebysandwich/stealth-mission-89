@@ -8,8 +8,8 @@
 //! * `GET /api/servers`: the servers there now, as [`ServerEntry`]s.
 //! * `GET /api/server/<id>`: one of them by its [`ServerEntry::id`].
 //! * `GET /`: the same as a web page; `GET /server/<id>`: one server's page with its live map.
-//! * `GET /maps/<theater>.png`: a theater's map picture (the whole theater, map units
-//!   `0..0x8000` both ways, north up).
+//! * `GET /maps/<theater>.png`: a theater's map picture (the whole theater, north up: map
+//!   units `0..0x8000` both ways for a classic one, see [`LiveMap::blocks`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -50,12 +50,16 @@ pub struct ServerReport {
     pub map: Option<LiveMap>,
 }
 
-/// The campaign's map: the theater and its places. Map units: x east, y south, `0..0x8000`.
+/// The campaign's map: the theater and its places. Map units: x east, y south, `0..0x8000` in
+/// a classic theater (512 km a side); a larger one grows east and north, so its x runs on past
+/// 0x8000 and its y is negative in the north.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LiveMap {
     /// Theater id ("central_europe"): its picture is `/maps/<theater>.png`.
     pub theater: String,
+    /// The theater's side in 512 km blocks (0, from an older server: 1).
+    pub span: u8,
     pub places: Vec<MapPlace>,
 }
 
@@ -116,6 +120,13 @@ pub struct ServerEntry {
     pub addr: String,
     pub age: u64,
     pub report: ServerReport,
+}
+
+impl LiveMap {
+    /// The theater's side in 512 km blocks.
+    pub fn blocks(&self) -> f32 {
+        self.span.max(1) as f32
+    }
 }
 
 impl ServerReport {

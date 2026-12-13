@@ -15,6 +15,7 @@ use crate::world::{WU, WorldAnchor, WorldPos};
 
 mod approach;
 mod apron;
+mod backseat;
 mod carrier;
 mod cockpits;
 mod comanche;
@@ -29,6 +30,7 @@ mod lift;
 mod pages;
 pub(crate) mod pod;
 mod sam;
+mod sar;
 mod slam;
 mod stage;
 mod strike;
@@ -60,6 +62,7 @@ impl Plugin for MenuScenePlugin {
                     director::direct,
                     apply_look,
                     director::prefetch,
+                    director::prefetch_site,
                     // The scenes set these each frame.
                     |mut f: ResMut<SceneFov>, mut flir: ResMut<SceneFlir>| {
                         f.1 = false;
@@ -72,7 +75,8 @@ impl Plugin for MenuScenePlugin {
             .add_systems(
                 Update,
                 (
-                    (fit_view, offset_view).chain(),
+                    // (A menu video has no menu: its subjects stay in the middle.)
+                    (fit_view, offset_view.run_if(|| !crate::menu_video::asked())).chain(),
                     track_viewpoint,
                     match_overlay_msaa,
                     director::snap.run_if(|| std::env::var_os("SM89_MENU_SNAP").is_some()),
@@ -81,6 +85,7 @@ impl Plugin for MenuScenePlugin {
                     .run_if(resource_exists::<MenuScene>),
             );
         apron::build(app);
+        backseat::build(app);
         approach::build(app);
         flyers::build(app);
         carrier::build(app);
@@ -95,6 +100,7 @@ impl Plugin for MenuScenePlugin {
         strike::build(app);
         weapons::build(app);
         sam::build(app);
+        sar::build(app);
         slam::build(app);
     }
 }
@@ -210,6 +216,7 @@ fn apply_look(
     cameras: Query<Entity, With<SceneCamera>>,
     backgrounds: Query<Entity, With<SceneBackground>>,
     root: Option<Res<crate::camera::XrRoot>>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     if !director.look_changed {
         return;
@@ -218,6 +225,7 @@ fn apply_look(
     let look = director.look.clone();
     let new_theater = theater.is_none_or(|t| t.id != look.theater);
     if new_theater {
+        sites.ahead = None;
         let started = bevy::platform::time::Instant::now();
         streamed.despawn_all(&mut commands);
         crate::world::insert_theater(
@@ -337,13 +345,19 @@ fn offset_view(
     *done = Some(tf.rotation);
 }
 
-/// The menu's egui camera draws over the scene: its MSAA has to be the scene camera's (else
-/// it gets a picture of its own that nothing clears).
+/// The menu's egui camera draws over the scene: its MSAA has to be the scene camera's, or the
+/// scaled scene's presenter's (else it gets a picture of its own that nothing clears).
+#[allow(clippy::type_complexity)]
 fn match_overlay_msaa(
     scene: Query<&Msaa, (With<SceneCamera>, Without<crate::menu::MenuCamera>)>,
+    presenter: Query<
+        &Msaa,
+        (With<crate::render_scale::Presenter>, Without<crate::menu::MenuCamera>),
+    >,
     mut overlay: Query<&mut Msaa, With<crate::menu::MenuCamera>>,
 ) {
-    let Ok(&want) = scene.single() else { return };
+    let Ok(scene) = scene.single() else { return };
+    let want = crate::render_scale::overlay_msaa(presenter.iter().next(), Some(scene));
     for mut m in &mut overlay {
         if *m != want {
             *m = want;
@@ -357,8 +371,12 @@ fn despawn_scene(
     q: Query<Entity, Or<(With<SceneEntity>, With<ShotEntity>)>>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut hud: ResMut<crate::hud::HudState>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     hud.nvg = false;
+    commands.remove_resource::<crate::cockpit3d::SceneAircraft>();
+    sites.ahead = None;
+    sites.sar = None;
     // VR: the tracking root leaves the standing point before it goes.
     if let Some(r) = root.and_then(|r| r.0) {
         commands
@@ -372,6 +390,7 @@ fn despawn_scene(
     }
     commands.remove_resource::<MenuScene>();
     commands.remove_resource::<Director>();
+    commands.remove_resource::<director::WarmSpeed>();
     commands.remove_resource::<SceneFlir>();
     commands.remove_resource::<Palette>();
     commands.remove_resource::<crate::weather::SceneWeather>();

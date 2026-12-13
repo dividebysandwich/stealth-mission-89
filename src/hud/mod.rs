@@ -12,6 +12,7 @@ use crate::input::{Action, ActionEvent};
 use crate::world::{WorldPos, bevy_to_wu};
 
 pub mod classic;
+pub mod lcoss;
 pub mod modern;
 pub mod vdig;
 
@@ -133,12 +134,18 @@ pub struct Bay {
     pub sfw: bool,
     /// Weapon type (`units.ron` weapons index; -1 unknown).
     pub weapon: i32,
+    /// An external fuel tank: no weapon, never selected.
+    pub fuel_tank: bool,
 }
+
+/// `Stores::selected` with no weapon selected.
+pub const NO_STORE: usize = usize::MAX;
 
 /// Weapon stores (mirrored from the combat simulation every frame; defaults to a typical load).
 #[derive(Resource, Debug, Clone)]
 pub struct Stores {
     pub bays: Vec<Bay>,
+    /// The selected weapon's index in `bays` (`NO_STORE`: none, e.g. only tanks aboard).
     pub selected: usize,
     pub gun_rounds: Option<u32>,
     /// The gun is the selected weapon (no bay is).
@@ -162,6 +169,7 @@ impl Default for Stores {
             range_km: 0.0,
             sfw: false,
             weapon: -1,
+            fuel_tank: false,
         };
         Self {
             bays: vec![
@@ -658,6 +666,9 @@ pub struct HudFrame {
     /// Modern HUD: the canvas row its field reaches down to, the combiner glass's lower edge
     /// (`modern::field`); None: the F-117A's.
     pub field_bottom: Option<f32>,
+    /// Modern HUD: the canvas row of the combiner glass's upper edge: the heading tape and
+    /// the readouts along the top stay under it (`modern::top_drop`); None: the F-117A's.
+    pub field_top: Option<f32>,
     pub state: HudState,
     /// Airspeed, knots.
     pub knots: i32,
@@ -879,6 +890,9 @@ impl HudParams<'_, '_> {
             field_bottom: self.anchors.as_ref().and_then(|a| a.hud_glass_bottom).and_then(|p| {
                 modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())
             }),
+            field_top: self.anchors.as_ref().and_then(|a| a.hud_glass_top).and_then(|p| {
+                modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())
+            }),
             state: self.state.clone(),
             knots: a.knots() as i32,
             alt: a.altitude.clamp(0.0, 65535.0) as i32,
@@ -922,10 +936,9 @@ impl HudParams<'_, '_> {
             steerpoint: steer.map(|s| s.0),
             steerpoint_dir: steer.map(|s| s.1),
             // Where the pod looks on the ground, else (above the horizon) along its sight.
-            tgp_dir: self
-                .mfd
-                .as_ref()
-                .and_then(|m| m.av.tgp.los_ground.map(|p| (p - eye).as_vec3()).or(m.av.tgp.los)),
+            tgp_dir: self.mfd.as_ref().and_then(|m| {
+                m.av.sight_ground().map(|p| (p - eye).as_vec3()).or(m.av.sight_direction())
+            }),
             weapon_range_km: bay.filter(|b| b.range_km > 0.0).map(|b| b.range_km),
             target_range_km: self.cam.as_ref().and_then(|c| c.range_km),
             vtol: self.settings.aircraft.spec().vtol.then(|| {

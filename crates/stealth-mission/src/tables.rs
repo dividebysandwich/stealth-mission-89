@@ -202,6 +202,15 @@ pub struct MissionTables {
     pub sam_radars: Vec<bool>,
     /// Stores that can run short, each with its stand-in (weapon types).
     pub shortages: Vec<(u8, u8)>,
+    /// Radar ids, in type order.
+    #[serde(default)]
+    pub radars: Vec<String>,
+    /// Per radar type: the year it came into service.
+    #[serde(default)]
+    pub radar_years: Vec<u16>,
+    /// The missiles' ids and service years, in type order.
+    #[serde(default)]
+    pub missiles: Vec<(String, stealth_formats::Years)>,
     pub planes: Vec<PlaneInfo>,
     pub weapons: Vec<WeaponInfo>,
 }
@@ -243,6 +252,9 @@ impl MissionTables {
             threat_steps,
             sam_radars: u.sam,
             shortages,
+            radars: u.radars,
+            radar_years: u.radar_years,
+            missiles: u.missiles,
             planes: u.planes,
             weapons: u.weapons,
         })
@@ -256,6 +268,7 @@ impl MissionTables {
             nick: String::new(),
             speed: 0,
             range: 0,
+            years: stealth_formats::Years::ANY,
         })
     }
 

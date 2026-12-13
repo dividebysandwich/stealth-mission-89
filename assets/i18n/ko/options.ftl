@@ -11,10 +11,6 @@ options-footer = 다음 비행을 위해 저장됩니다. 현실성 스위치는
 
 options-section-language = 언어
 options-section-classic-modern = 클래식 / 모던
-options-cockpit = 조종석
-    .facts =
-        모던: 베젤 버튼이 있는 고해상도 디스플레이
-        클래식: DOS 시대의 계기판 배치와 77x60 디스플레이 (F-117A)
 options-hud = HUD
     .facts =
         모던: NAV, AA, AG 모드를 갖춘 녹색 고해상도 F-16 스타일 HUD
@@ -130,6 +126,9 @@ options-scenery-distance = 풍경 표시 거리
     .facts = 먼 도시: 7–30 km, 농경지: 24–30 km. 나무 표시 거리는 바뀌지 않습니다. VR 자동 세부 설정이 풍경 표시 거리를 줄일 수 있습니다.
 options-city-light-distance = 도시 조명 표시 거리
     .facts = 가로등, 창문, 건물 경고등의 거리로, 풍경 표시 거리와 독립적입니다. 날씨에 따라 시야가 제한될 수 있습니다.
+options-render-scale = 렌더링 배율
+    .facts = 3D 화면을 낮은 해상도로 그린 뒤 창에 맞게 늘립니다. 느린 그래픽 카드와 고해상도 화면에서 더 빠르지만 조금 흐려집니다. 메뉴는 선명하게 유지됩니다. VR에서는 사용되지 않습니다.
+options-render-scale-forced = Pixelize(레트로)가 켜져 있는 동안은 전체 해상도
 options-cloud-quality = 구름
 cloud-quality-auto = 자동
     .facts = VR에서는 낮음, 화면에서는 높음
@@ -181,6 +180,9 @@ options-keys-joystick = 키와 조이스틱
     .facts =
         지도 키, 조이스틱과 HOTAS의 축 및 버튼
         다음 비행을 위해 저장됩니다
+options-mfd-panels = MFD 패널
+    .facts =
+        자신의 MFD: 조종석 화면을 보여 주는 모니터와 그 버튼
 options-section-head-tracking = 헤드/아이 트래킹
 options-head-tracking = 헤드/아이 트래킹
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = 조종석 야간 조명
     .facts =
         어두워지면 조종석에 희미한 붉은 조명 (고글 착용 시 청록색)
         경고가 켜져 있는 동안 마스터 코션이 패널 위에서 호박색으로 깜박입니다
+effect-cockpit-sky = 조종석 하늘빛
+    .facts =
+        하늘이 위에서, 지면이 아래에서 조종석을 비춥니다 (균일하지 않음)
+        선회나 롤에 따라 빛을 받는 면이 달라집니다
+effect-cockpit-occlusion = 조종석 주변광 차폐
+    .facts =
+        조종석의 부품이 하늘을 가리는 곳을 어둡게 합니다 (발 공간, 계기판 차양 아래)
+        조종석을 불러올 때 계산합니다
+effect-screen-glare = 화면의 햇빛
+    .facts =
+        해와 하늘이 화면 유리에 비쳐 화면이 바래 보입니다
+        계기판 차양 아래 그늘에서는 선명합니다
+effect-dial-glass = 계기 유리
+    .facts =
+        계기 덮개 유리에 햇빛이 반짝이고 하늘이 비칩니다
+        계기판 차양 그늘에서는 비치지 않습니다
 effect-nvg = 야간 투시 고글
     .facts =
         밝은 빛이 후광처럼 번지고 어두울수록 화면에 노이즈가 늘어납니다
@@ -229,6 +247,10 @@ effect-city-lights = 도시 불빛
     .facts =
         최신 셰이더: 밤에 도시가 부드러운 불빛으로 반짝이며 중심일수록 조밀하다
         고층 건물의 창문에 불이 켜진다
+effect-world-light = 월드 조명
+    .facts =
+        최신 셰이더: 태양이 고유의 색으로 세상을 비추고 하늘과 지면이 그림자를 채운다
+        항공기 도장이 반짝이며 하늘을 비추고, 연무가 태양 쪽으로 빛난다
 effect-glass = 유리 반사
     .facts =
         최신 셰이더: 유리에 하늘이 비친다
@@ -246,6 +268,7 @@ effect-ocean-waves = 해양 시뮬레이션
 effect-vapour = 수증기와 하강풍
     .facts =
         급기동 시 날개 끝에서 수증기 흔적
+        음속에 가까워지면 기체를 감싸는 베이퍼 콘
         낮게 호버링하는 헬기가 먼지를, 물 위에서는 물보라를 일으킴
         움직이는 차량이 뒤로 먼지를 일으킴
 effect-night-sky = 밤하늘
@@ -330,6 +353,17 @@ options-tracking-mouse = 트래킹 중 마우스 시점
     .facts =
         켜짐: 마우스 오른쪽 버튼이 계속 조종석 시점을 돌리고 확대합니다
         꺼짐: 트래커가 송신하는 동안 마우스 오른쪽 버튼은 조종석에서 아무 일도 하지 않습니다
+options-tracking-level = 트래킹 중 수평 시점
+    .facts =
+        켜짐: 트래커가 송신하는 동안 조종석 전방 시점이 수평선과 수평이 됩니다
+        꺼짐: 전방 시점이 계기판 쪽으로 아래로 기울어진 채 유지됩니다
+options-tracking-zoom = 몸을 기울여 확대
+    .facts =
+        켜기: 화면 쪽으로 기울이면 확대, 뒤로 기대면 시야가 넓어짐 (기울여도 눈 위치는 움직이지 않음)
+        끄기: 기울이면 조종석 안에서 눈이 움직임
+options-tracking-fov-default = 시야각, 중앙
+options-tracking-fov-min = 시야각, 앞으로 기울임
+options-tracking-fov-max = 시야각, 뒤로 기댐
 options-atc = 항공 교통 관제
     .facts =
         아군 비행장의 관제탑, 접근, GCA 무선 호출
@@ -353,3 +387,5 @@ effect-sharp-gauges = MFD, 계기, 니보드 제외
     .facts =
         픽셀화: MFD, 자세계, 계기, 램프, 수치 표시, 라벨, 니보드가 선명하게 그려집니다
 options-needs-pixelize = 픽셀화 필요
+options-needs-cockpit-lighting = 그림자 또는 점광원 필요
+options-needs-shadows = 그림자 필요

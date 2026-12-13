@@ -105,6 +105,18 @@ kind-drone-defense = Dronetorjunta
         Vain Ukraina, Suomenlahti ja Suwałkin käytävä
         Pysäytä Geran-hyökkäysdronejen aalto ennen kuin se osuu kaupunkiin tai ydinvoimalaan
         Pommita sen jälkeen niiden laukaisupaikka
+quick-patriot = Patriot-patteri
+    .facts =
+        Miehitä Patriot-patterin konsoli
+        Vihollisen rynnäkkökoneet hyökkäävät sen suojaamalle lentokentälle
+quick-gepard = Gepard
+    .facts =
+        Miehitä Gepard-ilmatorjuntapanssari
+        Helikopterit, lentokoneet ja iskulennokit hyökkäävät sen suojaamalle lentokentälle
+quick-drones = Lennokkien komentokeskus
+    .facts =
+        Lennätä tiedustelu-, isku- ja torjuntalennokkeja rintamalta
+        Etsi ja tuhoa lähellä olevat vihollisen tykit ja ohjukset
 
 ## Vastustajat
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Paljon
     .facts =
         Toinen partio jokaisen viereen
         Hälytyslähtöjä kaksi kertaa useammin
+section-length = Tehtävän pituus
+length-short = Lyhyt
+    .facts =
+        Kohteet lähellä tukikohtia
+        Lyhyet osuudet, noin puolet tavallisesta reitistä
+length-medium = Keskipitkä
+    .facts =
+        Tavalliset etäisyydet
+        Vakioasetus
+length-long = Pitkä
+    .facts =
+        Kaukaiset tukikohdat ja kohteet
+        Pitkät osuudet, noin puolitoistakertainen reitti
 section-support = Tuki
 support-none = Ei mitään
     .facts =
         Lennät yksin
-support-wingman = Siipimies
+support-wingman = Siipimiehet
     .facts =
-        Tekoälysiipimies omalla konetyypilläsi
-        Tottelee radiokäskyjäsi
+        1–3 tekoälysiipimiestä omalla konetyypilläsi
+        Tottelevat radiokäskyjäsi
 support-sead = SEAD-osasto
     .facts =
         F-16:t nousevat ennen sinua
         HARM-ohjukset reittisi SAM-asemiin
-support-both = Siipimies + SEAD
+support-both = Siipimiehet + SEAD
     .facts =
-        Tekoälysiipimies ja F-16:t edelläsi
+        Tekoälysiipimiehet ja F-16:t edelläsi
         HARM-ohjukset reittisi SAM-asemiin
 ff-title = Vapaa lento
 ff-summary = Vihollisjoukkoja ei ole missään: vain omia koneita ja yksiköitä. Lennä minne haluat.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Häivehyökkäyskone
         Aliääninen, 7 g
-        Moderni ja klassinen ohjaamo
+        Kuten oikea: 2 asekuilua, ei tykkiä
+aircraft-f117retro =
+    .facts =
+        Klassisen pelin F-117A
+        Klassinen ohjaamo, 4 asekuilua, tykki
+        Ilmataisteluohjukset, suurempi tutkapoikkipinta
 aircraft-f16 =
     .facts =
         Monitoimihävittäjä
@@ -283,6 +313,31 @@ aircraft-f14 =
         Lentotukialuksen laivastonpuolustushävittäjä, kaksi miehistön jäsentä peräkkäin
         Mach 1,9, kääntösiivet, Phoenix-ohjukset
         Analoginen ohjaamo, RIO:n tutkanäytöt
+aircraft-f111 =
+    .facts =
+        Pitkän kantaman matalalentorynnäkkökone, kaksi miestä rinnakkain
+        Mach 2, kääntyvät siivet, maastonseurantatutka
+        Pave Tack -säiliö, analoginen ohjaamo ja kaksi MFD:tä
+aircraft-f4e =
+    .facts =
+        Vietnamin sodan aikainen hävittäjäpommittaja, lentäjä ja asejärjestelmäupseeri
+        Mach 2,2, M61-tykki nokan alla
+        Sparrowit neljässä syvennyksessä rungon alla, Sidewinderit
+aircraft-f15e =
+    .facts =
+        Kaksoisroolin rynnäkköhävittäjä, lentäjä ja asejärjestelmäupseeri
+        Mach 2,3, M61-tykki, maastonseurantatutka
+        Pommit riveittäin konformaalitankeissa, LANTIRN-säiliöt
+aircraft-f35c =
+    .facts =
+        Lentotukialuksen häivetekniikkaa käyttävä monitoimihävittäjä
+        Mach 1,6, 7,5 g, panoraamakosketusnäyttöohjaamo
+        Sisäiset asekuilut, siipikannattimet raskaille kuormille
+aircraft-rafale =
+    .facts =
+        Monitoimihävittäjä, deltasiipi ja canard-siivekkeet
+        Mach 1,8, 9 g, 30 mm:n tykki, maastonseuranta
+        Kosketusnäyttöohjaamo; MICA-ohjukset, Hammer-pommit
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Osiot ja ryhmät
 
 section-theater = Operaatioalue
+section-era = Aikakausi
+era-native = Alueen oma
+    .facts =
+        Jokainen operaatioalue rakennettuna, omana vuotenaan
+        Kaikki koneet ja aseet
+era-vietnam = Vietnamin sodan aika (1960-1975)
+    .facts =
+        MiG-17:t, MiG-21:t ja SA-2:t
+        F-4, A-6 ja F-111: ei AMRAAMia, HARMia eikä häivetekniikkaa
+era-cold-war = Kylmä sota (1976-1999)
+    .facts =
+        MiG-29:t, Flankerit ja SA-10
+        Häivetekniikka, Tornado ja F-16
+era-modern = Nykyaika (2000-2030)
+    .facts =
+        Su-35:t, S-400:t ja Pantsirit
+        F-22, Super Hornet ja NASAMS
+era-any-aircraft = Mikä tahansa kone
+    .facts =
+        Lennä minkä tahansa aikakauden koneilla ja aseilla
+        Vihollinen ja sen ilmatorjunta pysyvät aikakaudessa
 section-opponents = Vastustajat
 section-situation = Tilanne
 section-mission = Tehtävä
@@ -354,12 +430,6 @@ menu-start-slider =
         Lentoonlähdön aika
         Yö klo 18:00-06:00
         UUSI TEHTÄVÄ säilyttää sen
-menu-realistic-weapons = Realistiset aseet
-    .facts =
-        Oikean koneen rajoitukset
-        2 asekuilua 4:n sijaan
-        Ei AIM-9- tai AIM-120-ohjuksia
-        Ei lentotukialuksen lentoonlähtöjä eikä laskuja
 menu-crash-protection = Törmäyssuoja
     .facts =
         Nostaa koneen automaattisesti lähellä maata (teline sisällä)
@@ -417,6 +487,18 @@ menu-multiplayer = MONINPELI
     .facts = Yhteistyö dynaamisessa kampanjassa
     .join = Liity palvelimeen julkiselta listalta
     .host = Liity palvelimeen tai isännöi kampanja ja lennä siinä
+menu-reference = HAKUTEOS
+    .facts =
+        Molempien puolten kaikki lentokoneet, ajoneuvot, alukset ja ilmatorjunta
+        Käännä ja zoomaa niiden 3D-malleja
+ref-helicopters = HELIKOPTERIT
+ref-vehicles = MAA-AJONEUVOT
+ref-ships = ALUKSET
+ref-missiles = OHJUKSET
+ref-hint = Käännä vetämällä, zoomaa rullaamalla
+ref-fishing-boat = Aseistettu kalastusvene
+ref-trawler = Troolari
+ref-submarine = Sukellusvene
 menu-options = ASETUKSET
     .facts =
         Peli: ohjaamon, HUD:n ja avioniikan tyyli, autotrimmi

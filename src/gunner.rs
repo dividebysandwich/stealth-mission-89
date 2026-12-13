@@ -21,7 +21,7 @@
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPod};
+use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPod, SharedSteer};
 
 use crate::avionics::{Format, LockRequest, PodDesignate, PodTrack, TgpMode};
 use crate::camera::{View, ViewState};
@@ -40,24 +40,37 @@ pub struct GunnerPlugin;
 
 impl Plugin for GunnerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<OwnSeat>().init_resource::<GunnerState>().add_systems(
-            Update,
-            (
-                single_mission_seat.before(FlightSystems),
-                console
-                    .after(crate::input::InputSystemsSet)
-                    .after(crate::script::ScriptSet)
-                    .before(FlightSystems),
-                orbit.before(FlightSystems).after(console),
-                follow_pod.after(crate::combat::CombatSystems).before(crate::avionics::update_pod),
-                share_pod.after(crate::avionics::update_pod),
-                (send_aim, panel, draw_screen, draw_info)
-                    .chain()
-                    .after(crate::trackcam::update_camera),
-            )
-                .run_if(in_state(AppState::Flight)),
-        );
+        app.init_resource::<OwnSeat>()
+            .init_resource::<GunnerState>()
+            .add_systems(OnExit(AppState::Flight), leave_flight)
+            .add_systems(
+                Update,
+                (
+                    single_mission_seat.before(FlightSystems),
+                    console
+                        .after(crate::input::InputSystemsSet)
+                        .after(crate::script::ScriptSet)
+                        .before(FlightSystems),
+                    orbit.before(FlightSystems).after(console),
+                    follow_pod
+                        .after(crate::combat::CombatSystems)
+                        .after(crate::station::seat_operator)
+                        .before(crate::avionics::update_pod),
+                    share_pod.after(crate::avionics::update_pod),
+                    share_steer.after(crate::combat::CombatSystems),
+                    (send_aim, panel, draw_screen, draw_info)
+                        .chain()
+                        .after(crate::trackcam::update_camera),
+                )
+                    .run_if(in_state(AppState::Flight)),
+            );
     }
+}
+
+/// Each flight starts in the pilot's seat (a campaign's sortie in the one the campaign says).
+fn leave_flight(mut seat: ResMut<OwnSeat>, mut state: ResMut<GunnerState>) {
+    *seat = OwnSeat::default();
+    *state = GunnerState::default();
 }
 
 /// The player's seat in his own aircraft (in a campaign the simulation's, `Sim::owner_seat`;
@@ -72,6 +85,8 @@ pub struct GunnerState {
     /// (the pod needs the modern ones), the MFD formats and the sensor of interest.
     at: Option<bool>,
     saved: Option<(bool, [Format; 4], Option<Format>)>,
+    /// The pod's page was put up as the sensor of interest on taking the seat.
+    soi_given: bool,
     /// The aim last sent (another's console) and seconds since.
     sent: Option<GunnerAim>,
     since: f32,
@@ -86,11 +101,14 @@ pub struct GunnerState {
     pub orbit_throttle: Option<f32>,
     throttle_trim: f32,
     /// A helicopter's autopilot in the gunner's seat: the height over the ground it holds
-    /// (altitude units).
-    height: Option<f32>,
+    /// (altitude units; the AI's take-off sets the height it cruises at, `crew_takeoff`).
+    pub(crate) height: Option<f32>,
     /// A jet's autopilot cruises on with the pilot in the other seat (its speed and altitude
     /// set on taking over).
     cruising: bool,
+    /// The AI took off (`crew_takeoff`): the gunship flies on along the route until the pod
+    /// holds a point to circle.
+    pub(crate) route: bool,
     /// `--seat gunner@<s>` done.
     test_seat: bool,
     /// Another's AH-64: the station whose missiles he selected (None: the chin gun), and the
@@ -106,6 +124,22 @@ pub struct GunnerState {
     /// too; the cockpit's stick is drawn so (`cockpit3d::levers`), the flight controls being
     /// the AI's.
     pub stick: Option<Vec2>,
+}
+
+impl GunnerState {
+    /// The jet's cruise starts afresh (its speed and altitude taken again, the AI pilot's
+    /// orders taken back).
+    pub fn resume_cruise(&mut self) {
+        self.cruising = false;
+    }
+}
+
+impl GunnerState {
+    /// In another's aircraft: the station whose missiles the player selected in its gunner's
+    /// cockpit (inner None: its gun, or a console). None in his own aircraft.
+    pub fn crew_station(&self) -> Option<Option<u8>> {
+        (self.at == Some(true)).then_some(self.station)
+    }
 }
 
 /// The chin gun is slaved to the pod (else to the helmet sight): another's gunner's own choice,
@@ -138,10 +172,20 @@ const SPEED_INTEGRAL: f32 = 0.004;
 const ORBIT_DEPRESSION: f32 = 0.70;
 /// The orbit clears what stands ahead by this much at least (altitude units, ~500 ft).
 const ORBIT_CLEARANCE: f32 = 300.0;
-/// A jet flying on with its pilot in the other seat (EA-18G, A-6) cruises at least this fast
-/// (knots): the speed just after take-off would leave it hanging on its wing, sinking in the
-/// autopilot's turns.
-const CRUISE_LEAST: f32 = 320.0;
+/// A jet flying on with its pilot in the other seat cruises at least this fast (knots): the
+/// low-level strike jets (Tornado, F-111) at their penetration speed, the others at a brisk
+/// tactical cruise. (The speed just after take-off would leave it hanging on its wing, sinking
+/// in the autopilot's turns; the landing slows it down again, `crew_landing`.)
+fn cruise_least(kind: crate::aircraft::AircraftKind) -> f32 {
+    use crate::aircraft::AircraftKind as K;
+    match kind {
+        K::Tornado | K::F111 | K::F15E => 480.0,
+        K::F4E => 450.0,
+        _ => 420.0,
+    }
+}
+/// The gunship flying the route after the AI's take-off cruises at least this fast (knots).
+const GUNSHIP_ROUTE_LEAST: f32 = 220.0;
 /// It raises the gear and flaps once this high over the ground (altitude units, ~150 ft).
 const CRUISE_CLEAN: f32 = 90.0;
 /// A helicopter's autopilot in the gunner's seat holds at least this height over the ground,
@@ -166,7 +210,9 @@ pub fn seat_gunner(
     let Some(p) = combat.sim.remote_pilots().into_iter().find(|p| p.id == owner) else { return };
     let (at, rot) = crate::sim_render::remote_pose(combat, &p);
     let v = combat.remote_track.view_at(owner, combat.remote_time, p.view);
-    let engine = combat.sim.crew_view(combat.sim.active_pilot()).map(|c| c.engine);
+    let crew = combat.sim.crew_view(combat.sim.active_pilot());
+    let engine = crew.as_ref().map(|c| c.engine);
+    let stick = crew.as_ref().map(|c| c.stick);
     if let Ok((mut pos, mut a, mut tf)) = player.single_mut() {
         pos.0 = at;
         a.orientation = rot;
@@ -178,6 +224,11 @@ pub fn seat_gunner(
         a.velocity = v.velocity as f32;
         if let Some(e) = engine {
             a.show_engine(p.helicopter, e, dt);
+        }
+        // The owner's stick as his flight model applies it (the back seat's stick follows it).
+        if let Some([pitch, roll]) = stick {
+            a.pitch_input = pitch as f32 / 100.0 * 42.0;
+            a.roll_input = roll as f32 / 100.0 * 126.0;
         }
         a.on_ground = false;
         a.ended = None;
@@ -262,9 +313,15 @@ fn console(
     if now != state.at {
         match (state.at, now) {
             // To the console: the pod's page up as the sensor of interest.
-            (None, Some(_)) => {
+            (None, Some(remote)) => {
                 state.saved = Some((mfd.modern, mfd.av.formats, mfd.av.soi));
                 state.sent = None;
+                state.soi_given = false;
+                // In another's aircraft: the pod is his (it followed my own jet till now, a
+                // point where that is parked).
+                if remote {
+                    mfd.av.tgp = Default::default();
+                }
             }
             // Back: the avionics as they were, the autopilot off.
             (Some(_), None) => {
@@ -306,16 +363,26 @@ fn console(
     mfd.modern = true;
     // The Tornado's weapon systems officer picks his sensor of interest himself (the ground
     // map, the air-to-air radar, the pod): the hand controller slews whichever it is.
-    let own_soi = cockpit && settings.aircraft == crate::aircraft::AircraftKind::Tornado;
+    let own_soi = cockpit && settings.aircraft.wso_systems();
     // On the console's screen, the AH-64 gunner's TEDAC (his third, centre display), else the
-    // gunner's right MFD.
-    if !own_soi {
-        if mfd.av.shown(Format::Tgp).is_none() {
-            let tedac = settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
-            let i = if cockpit && tedac { 2 } else { 1 };
-            mfd.av.formats[i] = Format::Tgp;
+    // gunner's right MFD. Put up as the sensor of interest on taking the seat, and whenever
+    // no format shown can be one; in between SWAP SOI and the format keys are his own.
+    let entered = std::mem::replace(&mut state.soi_given, true);
+    if !own_soi && (!entered || mfd.av.soi_format().is_none()) {
+        let shown =
+            mfd.av.sides().iter().map(|&s| mfd.av.format(s)).find(|&f| mfd.av.soi_capable(f));
+        match shown.filter(|_| entered) {
+            Some(f) => mfd.av.soi = Some(f),
+            None => {
+                if mfd.av.shown(Format::Tgp).is_none() {
+                    let tedac =
+                        settings.cockpit().0 == crate::cockpit3d::layout::PanelStyle::Ah64Cpg;
+                    let i = if cockpit && tedac { 2 } else { 1 };
+                    mfd.av.formats[i] = Format::Tgp;
+                }
+                mfd.av.soi = Some(Format::Tgp);
+            }
         }
-        mfd.av.soi = Some(Format::Tgp);
     }
     // The stick slews the pod, as fine near the centre as the Gepard's turret: pushed (the up
     // arrow) the pod looks up, as the slew keys move it, not as the nose goes.
@@ -415,7 +482,7 @@ fn zoom(mfd: &mut crate::mfd::MfdState, step: i32) {
 /// The AI flies the pilot's aircraft while he is at its gunner's console: the autopilot on a
 /// left-hand orbit round the point the pod holds, high enough for the guns to bear.
 #[allow(clippy::too_many_arguments)]
-fn orbit(
+pub(crate) fn orbit(
     manning: Option<Res<Manning>>,
     mfd: Res<crate::mfd::MfdState>,
     k: Res<crate::flight::FlightConstants>,
@@ -427,8 +494,19 @@ fn orbit(
     asw: Option<Res<crate::asw::AswUi>>,
     settings: Res<crate::settings::Settings>,
     mut before_hover: Local<Option<f32>>,
+    (landing, takeoff, orders): (
+        Res<crate::crew_landing::CrewLanding>,
+        Res<crate::crew_takeoff::CrewTakeoff>,
+        Res<crate::crew_orders::CrewOrders>,
+    ),
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
+    a.crew_tf = None;
+    // The AI flies the take-off (`crew_takeoff`) and the approach to the landing base
+    // (`crew_landing`).
+    if landing.active() || takeoff.active() {
+        return;
+    }
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
     let asw_seat = own && manning.as_deref().is_some_and(|m| m.asw());
     // The MH-60R's operator wants the dipping sonar: a low hover (`asw::dip_pilot`), the height
@@ -456,10 +534,23 @@ fn orbit(
     if let Some(h) = before_hover.take().filter(|_| asw_seat) {
         state.height = Some(h);
     }
-    // A helicopter flies on with its autopilot or hovers, at its height over the ground.
+    // The point the player told the AI pilot to orbit (`crew_orders`).
+    let told_orbit = match orders.pilot.route {
+        Some(crate::crew_orders::RouteOrder::Orbit(c)) if own => Some(c),
+        _ => None,
+    };
+    // A helicopter flies on with its autopilot or hovers, at its height over the ground (the
+    // one the player told it, `crew_orders::Band`), round the point it was told to orbit.
     if k.heli.is_some() {
         if own && crate::flight::crew_autopilot(&mut a, &k) {
             hold_height(&mut a, &mut state.height);
+            match told_orbit {
+                Some(c) => {
+                    a.orbit = Some(c);
+                    a.waypoint_bearing = orbit_bearing(pos.0, c, HELI_ORBIT);
+                }
+                None => a.orbit = None,
+            }
         } else {
             state.height = None;
         }
@@ -470,43 +561,8 @@ fn orbit(
             a.autopilot_alt = 0.0;
         }
         state.cruising = false;
+        state.route = false;
         state.orbit_throttle = None;
-        return;
-    }
-    // The EA-18G with its pilot in the back seat (the A-6 with its pilot in the right one, the
-    // F-14 in its radar intercept officer's, the Tornado in its weapon systems officer's): its
-    // autopilot flies on along the route at the
-    // altitude and speed it had (over the terrain ahead), no orbit.
-    if matches!(
-        settings.aircraft,
-        crate::aircraft::AircraftKind::EA18G
-            | crate::aircraft::AircraftKind::A6
-            | crate::aircraft::AircraftKind::F14
-            | crate::aircraft::AircraftKind::Tornado
-    ) {
-        // (Also when the pilot had engaged the autopilot himself: the speed is set here.)
-        if !state.cruising || !a.autopilot() {
-            state.cruising = true;
-            if !a.autopilot() {
-                a.autopilot_alt = crate::flight::view_z(a.altitude).max(1.0);
-            }
-            let stall = a.stall_speed / 27.0;
-            state.orbit_speed = a.knots().max(stall * ORBIT_STALL_MARGIN).max(CRUISE_LEAST);
-            state.throttle_trim = (a.set_thrust / 100.0).clamp(0.0, 1.0);
-        }
-        // Cleaned up once clear of the ground (just off the runway).
-        if a.altitude - a.ground_altitude > CRUISE_CLEAN {
-            a.gear_down = false;
-            a.flaps = false;
-        }
-        if let Some(t) = a.terrain_ahead {
-            let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
-            a.autopilot_alt = a.autopilot_alt.max(clear);
-        }
-        let err = state.orbit_speed - a.knots();
-        let dt = time.delta_secs();
-        state.throttle_trim = (state.throttle_trim + err * SPEED_INTEGRAL * dt).clamp(0.0, 1.0);
-        state.orbit_throttle = Some((state.throttle_trim + err * SPEED_GAIN).clamp(0.0, 1.0));
         return;
     }
     // The point the pod holds (not while it is slewed), else where the orbit was, else here.
@@ -516,12 +572,81 @@ fn orbit(
         TgpMode::Slaved if locked => mfd.av.tgp.los_ground,
         _ => None,
     };
+    // The EA-18G with its pilot in the back seat (the A-6 with its pilot in the right one, the
+    // F-14 in its radar intercept officer's, the Tornado in its weapon systems officer's): its
+    // autopilot flies on along the route at the
+    // altitude and speed it had (over the terrain ahead), no orbit.
+    let crew_jet = matches!(
+        settings.aircraft,
+        crate::aircraft::AircraftKind::EA18G
+            | crate::aircraft::AircraftKind::A6
+            | crate::aircraft::AircraftKind::F14
+            | crate::aircraft::AircraftKind::Tornado
+            | crate::aircraft::AircraftKind::F111
+            | crate::aircraft::AircraftKind::F4E
+            | crate::aircraft::AircraftKind::F15E
+    );
+    // The gunship the AI took off flies the route the same way until the pod holds a point.
+    if state.route && (crew_jet || held.is_some()) {
+        state.route = false;
+        state.cruising = false;
+    }
+    if crew_jet || state.route {
+        // (Also when the pilot had engaged the autopilot himself: the speed is set here.)
+        if !state.cruising || !a.autopilot() {
+            state.cruising = true;
+            if !a.autopilot() {
+                a.autopilot_alt = crate::flight::view_z(a.altitude).max(1.0);
+            }
+            let stall = a.stall_speed / 27.0;
+            let least =
+                if crew_jet { cruise_least(settings.aircraft) } else { GUNSHIP_ROUTE_LEAST };
+            state.orbit_speed = a.knots().max(stall * ORBIT_STALL_MARGIN).max(least);
+            state.throttle_trim = (a.set_thrust / 100.0).clamp(0.0, 1.0);
+        }
+        // Cleaned up once clear of the ground (just off the runway), the flaps once fast
+        // enough.
+        if a.altitude - a.ground_altitude > CRUISE_CLEAN {
+            crate::crew_takeoff::clean_up(&mut a);
+        }
+        // The altitude band the player told (`crew_orders`): terrain following at its
+        // clearance, or an altitude held.
+        if let Some(band) = orders.band() {
+            let (tf, alt) = band.jet();
+            a.crew_tf = Some(tf);
+            if let Some(alt) = alt {
+                a.autopilot_alt = crate::flight::view_z(alt);
+            }
+        }
+        if let Some(t) = a.terrain_ahead {
+            let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
+            a.autopilot_alt = a.autopilot_alt.max(clear);
+        }
+        // Round the point he was told to orbit, else on along the route.
+        match told_orbit {
+            Some(c) => {
+                let v = (a.knots() * 0.514_444).max(40.0);
+                let radius = (v * v / (9.81 * ORBIT_BANK.tan())).max(ORBIT_LEAST);
+                a.orbit = Some(c);
+                a.waypoint_bearing = orbit_bearing(pos.0, c, radius);
+            }
+            None if crew_jet => a.orbit = None,
+            None => {}
+        }
+        // (At most military power: no afterburner to cruise on.)
+        let most = if k.afterburner() { crate::flight::AB_DETENT } else { 1.0 };
+        let err = state.orbit_speed - a.knots();
+        let dt = time.delta_secs();
+        state.throttle_trim = (state.throttle_trim + err * SPEED_INTEGRAL * dt).clamp(0.0, most);
+        state.orbit_throttle = Some((state.throttle_trim + err * SPEED_GAIN).clamp(0.0, most));
+        return;
+    }
     let flat_y = crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y;
     let ground_at = |p: DVec3| {
         let hills = theater.as_deref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z).max(0.0));
         DVec3::new(p.x, flat_y.max(hills as f64), p.z)
     };
-    let centre = held.or(a.orbit).unwrap_or_else(|| ground_at(pos.0));
+    let centre = held.or(told_orbit).or(a.orbit).unwrap_or_else(|| ground_at(pos.0));
     let first = a.orbit.is_none();
     a.orbit = Some(centre);
     // The speed held: the one he left the seat at (well clear of the stall), the throttle from
@@ -545,19 +670,31 @@ fn orbit(
     } else {
         a.autopilot_alt = a.autopilot_alt.max(crate::flight::view_z(least_wu));
     }
+    // As high as the player told the AI pilot to fly (medium or high; lower the guns need).
+    if let Some(alt) = orders.band().and_then(|b| b.jet().1) {
+        a.autopilot_alt = a.autopilot_alt.max(crate::flight::view_z(alt));
+    }
     // Over whatever stands ahead on the way round.
     if let Some(t) = a.terrain_ahead {
         let clear = crate::flight::view_z(t.top.max(t.ground) + ORBIT_CLEARANCE);
         a.autopilot_alt = a.autopilot_alt.max(clear);
     }
-    // Tangent to the circle, the point on the left, turning in when outside it.
-    let (e0, n0, _) = bevy_to_wu(pos.0);
+    a.waypoint_bearing = orbit_bearing(pos.0, centre, radius);
+}
+
+/// A helicopter's orbit round a point (m).
+const HELI_ORBIT: f32 = 400.0;
+
+/// The autopilot's bearing (BAM) round a left-hand orbit of `radius` (m) round `centre` (both
+/// Bevy world): tangent to the circle, the point on the left, turning in when outside it.
+fn orbit_bearing(pos: DVec3, centre: DVec3, radius: f32) -> f32 {
+    let (e0, n0, _) = bevy_to_wu(pos);
     let (e1, n1, _) = bevy_to_wu(centre);
     let (de, dn) = ((e1 - e0) * WU, (n1 - n0) * WU);
     let d = de.hypot(dn) as f32;
     let brg = (de as f32).atan2(dn as f32);
     let heading = brg + std::f32::consts::FRAC_PI_2 - ((d - radius) / radius).clamp(-1.0, 1.0);
-    a.waypoint_bearing = crate::flight::to_bam(heading).rem_euclid(65536.0);
+    crate::flight::to_bam(heading).rem_euclid(65536.0)
 }
 
 /// A helicopter's autopilot in the gunner's seat: the altitude it holds kept at the height over
@@ -648,7 +785,7 @@ fn send_aim(
         let same = stores.iter().position(|&(w, n)| w >= 0 && w == kind && n > 0);
         state.station = same.map(|i| i as u8).or_else(|| next(Some(s))).filter(|_| cockpit);
     }
-    for PodDesignate(x, y) in designate.read() {
+    for PodDesignate(x, y, _) in designate.read() {
         cmds.push(CrewCmd::Designate { at: Some((*x, *y)), unit: None });
     }
     for PodTrack(k) in track.read() {
@@ -728,6 +865,68 @@ fn follow_pod(
     crate::avionics::follow_pod(&mut mfd.av.tgp, origin, dir, at, track, &ground);
 }
 
+/// The steerpoints as shared with the crew.
+fn steer_of(wps: &crate::hud::Waypoints) -> SharedSteer {
+    use stealth_sim::crew::STEER_POINTS;
+    let mut s = SharedSteer::default();
+    for (k, p) in wps.points.iter().take(STEER_POINTS).enumerate() {
+        s.points[k] = (p.east.round() as i32, p.north.round() as i32);
+    }
+    s.len = wps.points.len().min(STEER_POINTS) as u8;
+    s.current = wps.current.min(u8::MAX as usize) as u8;
+    s
+}
+
+/// One route for the whole crew: a change in either seat (a point moved, added or removed, or
+/// another steerpoint picked, by hand or as the aircraft passes one) goes to the server, and the
+/// other seat's steerpoints follow it; the one who changed them last wins.
+fn share_steer(
+    combat: Option<Res<Combat>>,
+    mut wps: ResMut<crate::hud::Waypoints>,
+    mut campaign: Option<ResMut<crate::campaign::ActiveCampaign>>,
+    mut last: Local<Option<SharedSteer>>,
+) {
+    let crew = combat.as_deref().and_then(|c| {
+        let me = c.sim.active_pilot();
+        let v = c.sim.crew_view(me)?;
+        let other = if v.owner == me { v.gunner } else { Some(v.owner) };
+        other.filter(|&o| o != me).map(|_| (me, v.owner == me, v.shared_steer))
+    });
+    let (Some((me, owner, shared)), Some(c)) = (crew, campaign.as_deref_mut()) else {
+        *last = None;
+        return;
+    };
+    let same = |a: &SharedSteer, b: &SharedSteer| {
+        SharedSteer { by: 0, ..*a } == SharedSteer { by: 0, ..*b }
+    };
+    // The other's change, not seen yet: mine follow it.
+    if let Some(theirs) = shared.filter(|s| s.by != me && last.is_none_or(|l| !same(&l, s))) {
+        let points: Vec<crate::hud::Waypoint> = theirs.points[..theirs.len as usize]
+            .iter()
+            .map(|&(e, n)| crate::hud::Waypoint { east: e as f64, north: n as f64 })
+            .collect();
+        if !points.is_empty() {
+            if wps.points.len() != points.len() {
+                wps.passed.resize(points.len(), false);
+            }
+            wps.points = points;
+            wps.current = (theirs.current as usize).min(wps.points.len() - 1);
+        }
+        *last = Some(theirs);
+        return;
+    }
+    let mine = SharedSteer { by: me, ..steer_of(&wps) };
+    // A crew member just aboard takes the owner's route first.
+    if mine.len == 0 || (!owner && shared.is_none()) {
+        return;
+    }
+    // Mine changed (or nothing was shared yet): to the server.
+    if last.is_none_or(|l| !same(&l, &mine)) {
+        c.actions.push(crate::campaign::Action::Crew(CrewCmd::Steer(mine)));
+        *last = Some(mine);
+    }
+}
+
 /// I moved the pod (or it is mine still, as I moved it last): it goes to the server for the
 /// other crew member's pod to follow.
 fn share_pod(
@@ -748,7 +947,10 @@ fn share_pod(
         state.pod_moved = Some(now);
     }
     let moving = state.pod_moved.is_some_and(|t| now - t < POD_GRACE);
-    if !moving && shared.is_none_or(|s| s.by != me) {
+    // The owner's pod is the crew's until one of them moves it: a crew member just aboard
+    // takes it over.
+    let owner = combat.as_deref().and_then(|c| c.sim.crew_view(me)).is_some_and(|v| v.owner == me);
+    if !moving && !(owner && shared.is_none()) && shared.is_none_or(|s| s.by != me) {
         state.pod_sent = None;
         return;
     }

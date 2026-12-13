@@ -6,6 +6,9 @@ loadout-briefed = BRĪFINGS
 loadout-own = Jūsu pašu bruņojums: tas atgriezīsies nākamajās šāda veida misijās ar šo lidaparātu. { loadout-briefed } atjauno misijas bruņojumu.
 loadout-clear = NOTĪRĪT
     .facts = Visi piekares punkti tukši
+loadout-sync = SINHR. GRUPU
+    .facts = Pārējie šajā misijā, kas vēl ir instruktāžā, saņem šo lidaparātu un šo bruņojumu
+loadout-synced = Lidaparāts un bruņojums no { $name }, misijas plānotāja
 loadout-done = GATAVS
 loadout-no-hardpoints = Nav piekares punktu
 loadout-no-stores = Šī lidmašīna nenes iekārtas
@@ -15,7 +18,6 @@ loadout-out-of-stock = Šai misijai krājumā nav
 loadout-mirror = Vienādi abās pusēs
     .facts = Piekar arī { $station }
 loadout-stores = Iekārtas
-loadout-realistic-f117 = Reālistisks F-117A bruņojums
 loadout-stations = Piekares punkti
 loadout-click-drawing = Vai noklikšķiniet uz punkta zīmējumā
 loadout-needs-equipment = Misijai vajadzīga sava kamera vai īpašais aprīkojums
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Kreisais sānu nodalījums (Sidewinder)
 hardpoint-f22-left-main-bay = Galvenais nodalījums, kreisā puse
 hardpoint-f22-right-main-bay = Galvenais nodalījums, labā puse
 hardpoint-f22-right-side-bay = Labais sānu nodalījums (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Stacija 4, kreisais nodalījums, ārējā
+hardpoint-f35c-5-left-inner-bay = Stacija 5, kreisais nodalījums, iekšējā (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Stacija 7, labais nodalījums, iekšējā (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Stacija 8, labais nodalījums, ārējā
 hardpoint-fa18e-8-right-inner-wing = Stacija 8, labais iekšējais spārns
 hardpoint-fa18e-10-right-outer-wing = Stacija 10, labais ārējais spārns
 hardpoint-fa18e-11-right-wingtip = Stacija 11, labais spārna gals
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Stacija 6, priekšējais tunelis, labais
 hardpoint-f14-7-right-nacelle = Stacija 7, labā dzinēja gondola
 hardpoint-f14-8b-right-glove = Stacija 8B, labais spārna saknes pilons
 hardpoint-f14-8a-right-shoulder = Stacija 8A, labā pleca sliede
+hardpoint-f111-3a-left-rail = Stacija 3A, kreisais Sidewinder šķērsis
+hardpoint-f111-3-left-outer-wing = Stacija 3, kreisais ārējais spārns
+hardpoint-f111-4-left-inner-wing = Stacija 4, kreisais iekšējais spārns
+hardpoint-f111-5-right-inner-wing = Stacija 5, labais iekšējais spārns
+hardpoint-f111-6-right-outer-wing = Stacija 6, labais ārējais spārns
+hardpoint-f111-6a-right-rail = Stacija 6A, labais Sidewinder šķērsis
+hardpoint-f4-1-left-outboard = Stacija 1, kreisais ārējais pilons
+hardpoint-f4-2a-left-outer-rail = Stacija 2A, kreisais ārējais Sidewinder šķērsis
+hardpoint-f4-2-left-inboard = Stacija 2, kreisais iekšējais pilons
+hardpoint-f4-2b-left-inner-rail = Stacija 2B, kreisais iekšējais Sidewinder šķērsis
+hardpoint-f4-3-left-forward-well = Stacija 3, kreisā priekšējā Sparrow niša
+hardpoint-f4-4-left-aft-well = Stacija 4, kreisā aizmugurējā Sparrow niša
+hardpoint-f4-5-centreline = Stacija 5, centrālā ass
+hardpoint-f4-6-right-aft-well = Stacija 6, labā aizmugurējā Sparrow niša
+hardpoint-f4-7-right-forward-well = Stacija 7, labā priekšējā Sparrow niša
+hardpoint-f4-8b-right-inner-rail = Stacija 8B, labais iekšējais Sidewinder šķērsis
+hardpoint-f4-8-right-inboard = Stacija 8, labais iekšējais pilons
+hardpoint-f4-8a-right-outer-rail = Stacija 8A, labais ārējais Sidewinder šķērsis
+hardpoint-f4-9-right-outboard = Stacija 9, labais ārējais pilons
+hardpoint-f15e-2a-left-outer-rail = Stacija 2A, kreisais ārējais raķešu šķērsis
+hardpoint-f15e-2-left-wing = Stacija 2, kreisā spārna pilons
+hardpoint-f15e-2b-left-inner-rail = Stacija 2B, kreisais iekšējais raķešu šķērsis
+hardpoint-f15e-lcft-outer = Kreisā konformā tvertne, ārējā rinda
+hardpoint-f15e-lcft-inner = Kreisā konformā tvertne, iekšējā rinda
+hardpoint-f15e-3c-left-forward-cft = Stacija 3C, kreisā konformā tvertne, priekšējā raķete
+hardpoint-f15e-4c-left-aft-cft = Stacija 4C, kreisā konformā tvertne, aizmugurējā raķete
+hardpoint-f15e-7c-right-aft-cft = Stacija 7C, labā konformā tvertne, aizmugurējā raķete
+hardpoint-f15e-6c-right-forward-cft = Stacija 6C, labā konformā tvertne, priekšējā raķete
+hardpoint-f15e-rcft-inner = Labā konformā tvertne, iekšējā rinda
+hardpoint-f15e-rcft-outer = Labā konformā tvertne, ārējā rinda
+hardpoint-f15e-8b-right-inner-rail = Stacija 8B, labais iekšējais raķešu šķērsis
+hardpoint-f15e-8-right-wing = Stacija 8, labā spārna pilons
+hardpoint-f15e-8a-right-outer-rail = Stacija 8A, labais ārējais raķešu šķērsis
 hardpoint-c5-hold = Kravas nodalījums (nometamās paletes)
 hardpoint-ch47-cabin = Salons (desantnieki)
 weapon-role-21 = Gaiss-gaiss, infrasarkanā vadība, ļoti mazs darbības rādiuss
@@ -253,5 +292,32 @@ weapon-role-39 = Gaiss-gaiss, pusaktīva radara vadība, vidējs rādiuss
 employment-39 =
     Rādiuss: 1-31 km, tālāk pret pretinieku
     Turiet radara viena mērķa sekošanu līdz trāpījumam
-loadout-wingman = PĀRINIEKS
-    .facts = MI pārinieks tajā pašā lidmašīnā ar tādu pašu bruņojumu pievienojas gaisā; radio izvēlne (\) dod tam pavēles
+# AIM-174B
+weapon-role-40 = Gaiss-gaiss, radara vadīta, liels rādiuss
+employment-40 = Rādiuss: 3-112 km, tālāk pret pretinieku
+# ALARM
+weapon-role-41 = Pretradara raķete ar gaidīšanas režīmu: radari un SAM pozīcijas
+employment-41 =
+    Darbības tālums: 9-32 km uz noķertu radaru
+    Citādi tā paceļas virs punkta, 30 s karājas izpletnī un niršo uz radaru, kas ieslēdzas zemāk
+# MICA IR
+weapon-role-42 = Gaiss-gaiss, infrasarkanā vadība, vidējs rādiuss
+employment-42 = Rādiuss: 1-22 km, tālāk pret pretinieku
+# MICA EM
+weapon-role-43 = Gaiss-gaiss, radara vadība, vidējs rādiuss
+employment-43 = Rādiuss: 1-36 km, tālāk pret pretinieku
+# AASM Hammer
+weapon-role-44 = Planējošā bumba: planē uz norādīto punktu; tāluma pieaug ar nomešanas augstumu un ātrumu
+employment-44 =
+    Tēmēta uz konteinera punktu vai zemes fiksāciju, citādi uz galveno mērķi
+    Tālums: ap 14 km zemu, līdz 55 km no liela augstuma; pretgaisa aizsardzība var to notriekt
+loadout-wingmen = PĀRINIEKI
+    .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Vākt izlūkdatus par mērķi, ko seko DLIR
+employment-sigint =
+    Izvēlieties SIGINT POD; Enter ieslēdz un izslēdz vākšanu.
+    Atveriet nodalījumu un turiet izlūkošanas mērķi fiksētu DLIR, vākšanas attālumā.
+    Maskēšana, atmiņa, zaudēta sekošana, laikapstākļi un aizvērtas durvis aptur vākšanu; progress tiek saglabāts katram mērķim.
+    Vajadzīgais attālums un laiks atkarīgs no grūtības; progresu rāda vidējais MFD.

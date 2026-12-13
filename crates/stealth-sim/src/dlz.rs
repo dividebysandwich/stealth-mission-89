@@ -35,6 +35,8 @@ const AIR_SEARCH: i32 = 0x12C0;
 /// The Phoenix's: the AWG-9 tracks far beyond, and the Phoenix reaches some 150 km (map units,
 /// about 176 km).
 const PHOENIX_SEARCH: i32 = 0x2C00;
+/// And the AIM-174B's (240 km).
+const AIM174_SEARCH: i32 = 0x3C00;
 /// Map units an aircraft target draws away from a missile's closest approach before the
 /// missile counts as beaten (more than the rounding of the positions).
 const DRAWING_AWAY: i32 = 4;
@@ -110,14 +112,16 @@ impl Sim {
         if count <= 0 || !matches!(cls, 4..=6) || spec == MALD_SPEC {
             return None;
         }
-        // The JSOW glides to its aim point from its glide reach down to its shortest release.
-        if spec == JSOW_SPEC {
+        // The JSOW (and the Hammer) glides to its aim point from its glide reach down to its
+        // shortest release.
+        if matches!(spec, JSOW_SPEC | HAMMER_SPEC) {
             let (range, reach) = self.jsow_reach()?;
             let reach = (reach / 32.0) as i32;
+            let min = crate::standoff::min_range(spec == HAMMER_SPEC);
             return Some(LaunchZone {
                 range: (range / 32.0) as i32,
                 lock_max: reach,
-                zone: Some(((crate::standoff::MIN_RANGE / 32.0) as i32, reach)),
+                zone: Some(((min / 32.0) as i32, reach)),
                 no_escape: None,
                 at_lock: true,
             });
@@ -216,7 +220,11 @@ impl Sim {
             let d = (r / NEAR_MISS_SPREAD).max(NEAR_MISS_MIN);
             hits(r, v) || (hits(r - d, v) && hits(r + d, v))
         };
-        let search = if spec == PHOENIX_SPEC { PHOENIX_SEARCH } else { AIR_SEARCH };
+        let search = match spec {
+            PHOENIX_SPEC => PHOENIX_SEARCH,
+            AIM174_SPEC => AIM174_SEARCH,
+            _ => AIR_SEARCH,
+        };
         let zone = find_zone(search, 1, |r| at(r, tg.v));
         // Turning tail: away from the launch at its speed.
         let vh = tg.v[0].hypot(tg.v[1]);
@@ -270,8 +278,7 @@ impl Sim {
             let p: [f64; 3] = std::array::from_fn(|k| track.p[k] + track.v[k] * t);
             let talt = track.alt + (track.v[2] * t) as i32;
             t += dt;
-            let (tx, ty) =
-                (((p[0] / 32.0).floor() as i32) & 0xFFFF, ((p[1] / 32.0).floor() as i32) & 0xFFFF);
+            let (tx, ty) = ((p[0] / 32.0).floor() as i32, (p[1] / 32.0).floor() as i32);
             let (r, aim, off) = seeker_geometry(&m, tx, ty);
             let seen = off <= cone;
             // Out of the seeker's view the missile flies straight on: it never sees a target

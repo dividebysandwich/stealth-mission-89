@@ -1,8 +1,8 @@
 // Effects for the OpenGL headset renderer (src/glvr), as their WGSL shaders: explosion
 // particles (particle.wgsl, PARTICLE), smoke trails and contrails (trail.wgsl, TRAIL), blurred
 // rotor discs (rotor.wgsl, ROTOR), lightning channels (bolt.wgsl, BOLT), the afterburner's
-// plume (flame.wgsl, FLAME) and the landing lights' beams (beam.wgsl, BEAM, on the flame's
-// vertex shader). Compiled with
+// plume (flame.wgsl, FLAME), the landing lights' beams (beam.wgsl, BEAM, on the flame's
+// vertex shader) and vapour cones (vapour_cone.wgsl, CONE). Compiled with
 // VERTEX or FRAGMENT and one of those defined; both eyes in one pass. The recon look is left
 // out; the tracking camera's picture (drawn offscreen) can be a FLIR view.
 
@@ -85,6 +85,14 @@ out vec3 v_world;
 out vec3 v_normal;
 out vec2 v_uv;
 #endif
+#ifdef CONE
+// x: 0 (apex) .. 1 (rim), y: 0..1 round the cone.
+layout(location = 1) in vec2 a_uv;
+layout(location = 2) in vec3 a_normal;
+out vec3 v_world;
+out vec3 v_normal;
+out vec2 v_uv;
+#endif
 
 void main() {
     vec3 eye = u_eye[VIEW];
@@ -157,6 +165,13 @@ void main() {
     v_uv = a_uv;
     gl_Position = u_view_proj[VIEW] * vec4(centre, 1.0);
 #endif
+#ifdef CONE
+    // The cone is scaled unevenly: normals by the inverse transpose.
+    v_world = centre;
+    v_normal = transpose(inverse(mat3(u_model))) * a_normal;
+    v_uv = a_uv;
+    gl_Position = u_view_proj[VIEW] * vec4(centre, 1.0);
+#endif
 }
 #endif
 
@@ -178,15 +193,23 @@ flat in vec3 v_axis_u;
 flat in vec3 v_axis_v;
 flat in vec3 v_normal;
 #endif
-#if defined(FLAME) || defined(BEAM)
+#if defined(FLAME) || defined(BEAM) || defined(CONE)
 in vec3 v_world;
 in vec3 v_normal;
 in vec2 v_uv;
 #endif
 
+// Whether the goggles see this fragment (palette.glsl `nvg_seen`): everywhere, or with their
+// tube (light_info.z 3) only inside it.
+bool nvg_seen() {
+    float z = g.light_info.z;
+    if (z < 2.5) { return z != 0.0; }
+    return in_tube(gl_FragCoord.xy);
+}
+
 // Night vision goggles (light_info.z): the picture intensified to a green phosphor one.
 vec3 nvg(vec3 rgb) {
-    if (g.light_info.z == 0.0) { return rgb; }
+    if (!nvg_seen()) { return rgb; }
     float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
     float gain = mix(14.0, 2.5, clamp(g.light_info.y, 0.0, 1.0));
     float v = smoothstep(0.12, 0.95, sqrt(1.0 - exp(-lum * gain)));
@@ -236,7 +259,13 @@ void main() {
     if (params.x > 0.0) {
         // Billboard cloud: the ramp's shade from the CPU, a little lumpiness, the lightning.
         vec3 c = v_colour.rgb * (0.86 + 0.24 * n + 0.08 * v_uv.y) + vec3(0.55, 0.58, 0.75) * params.z;
-        if (flir_view()) { c = vec3(0.2); }
+        if (flir_view()) {
+            c = vec3(0.2);
+        } else if (params.w > 0.0) {
+            // The goggles' tube: shaded unseen by them (weather.rs `shade_clouds`), seen
+            // through them inside it, in the night's light round it (particle.wgsl).
+            c = nvg_seen() ? nvg(c) : c * (params.w - 1.0);
+        }
         if (g.params.w == 0.0) {
             if (a < bayer4(uvec2(gl_FragCoord.xy) + uvec2(1u, 3u))) { discard; }
             a = 1.0;
@@ -386,7 +415,7 @@ void main() {
     if (p.x < 0.0) {
         float sa = 1.0 - exp(-1.5 * -p.x * searchlight(eye, d, exit_s, apex, axis, p));
         if (sa <= 0.003) { discard; }
-        o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, sa);
+        o_colour = vec4(nvg_seen() ? NVG_BEAM : COLOUR, sa);
         return;
     }
     float chord = length(vec2(p.w, 2.0 * (p.z + p.y * p.w)));
@@ -400,7 +429,7 @@ void main() {
     float r = length(eye + d * s - apex);
     float a = p.x * (0.03 * sum * ds + 0.8 * exp(-r * r / 0.5));
     if (a <= 0.003) { discard; }
-    o_colour = vec4(g.light_info.z == 0.0 ? COLOUR : NVG_BEAM, min(a, 1.0));
+    o_colour = vec4(nvg_seen() ? NVG_BEAM : COLOUR, min(a, 1.0));
 }
 #endif
 
@@ -469,7 +498,8 @@ void main() {
     if (facing < 0.0) {
         rgb = rgb * UNDERSIDE;
     }
-    float dark = g.sky_night.x * AIRCRAFT_NIGHT;
+    // Lifted inside the goggles' tube (their whole view has it 0).
+    float dark = (g.light_info.z > 2.5 && nvg_seen() ? 0.0 : g.sky_night.x) * AIRCRAFT_NIGHT;
     rgb = rgb * (1.0 - dark);
     vec3 sun = g.sun.xyz;
     float sun_side = dot(sun, v_normal);
@@ -493,6 +523,52 @@ void main() {
     }
     if (a <= 0.002) { discard; }
     o_colour = vec4(nvg(rgb), a);
+}
+#endif
+#ifdef CONE
+// vapour_cone.wgsl's.
+const float NIGHT = 0.22;
+const uint COLOUR = 15u;
+const float THICKNESS = 1.1;
+const float EDGE_ON = 3.0;
+const vec2 STREAKS = vec2(23.0, 61.0);
+
+float hash(float n) {
+    return fract(sin(n * 127.1 + 311.7) * 43758.5453);
+}
+
+float streak(float u, float cells, float time, float seed) {
+    float x = u * cells;
+    float i = floor(x);
+    float f = smoothstep(0.0, 1.0, x - i);
+    float j = mod(i + 1.0, cells);
+    float k = floor(time);
+    float s = smoothstep(0.0, 1.0, time - k);
+    vec4 at = vec4(i, j, i, j) + seed + vec4(k, k, k + 1.0, k + 1.0) * 17.0;
+    vec4 h = vec4(hash(at.x), hash(at.y), hash(at.z), hash(at.w));
+    return mix(mix(h.x, h.y, f), mix(h.z, h.w, f), s);
+}
+
+void main() {
+    vec4 p = raw_vec4(0);
+    if (flir_view()) { discard; }
+    float t = clamp(v_uv.x, 0.0, 1.0);
+    float u = v_uv.y;
+    float boil = p.y * 3.0;
+    float coarse = streak(u, STREAKS.x, boil + t * 1.5, p.z);
+    float fine = streak(u, STREAKS.y, boil * 1.7 - t * 2.5, p.z + 41.0);
+    float s = smoothstep(0.25, 0.75, 0.55 * coarse + 0.45 * fine);
+    float front = smoothstep(0.15, 0.75, t + (s - 0.5) * 0.5);
+    float dense = front * (0.15 + 0.85 * t * t * t) * (1.0 - smoothstep(0.95, 1.0, t)) * (0.2 + 1.4 * s);
+    vec3 n = normalize(v_normal);
+    float facing = abs(dot(n, normalize(u_eye[VIEW] - v_world)));
+    float through = min(1.0 / max(facing, 1e-3), EDGE_ON) * smoothstep(0.0, 0.35, facing);
+    float a = (1.0 - exp(-THICKNESS * dense * through)) * clamp(p.x, 0.0, 1.0);
+    if (a <= 0.003) { discard; }
+    vec3 sun = g.sun.xyz;
+    float shade = dot(sun, sun) > 1e-6 ? 0.8 + 0.2 * dot(n, normalize(sun)) : 1.0;
+    float light = mix(NIGHT, 1.0, clamp(g.light_info.y, 0.0, 1.0)) * shade;
+    o_colour = vec4(nvg(g.palette[COLOUR].rgb * light), a);
 }
 #endif
 #endif

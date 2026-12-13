@@ -264,6 +264,82 @@ fn external_stores_always_open() {
     assert_eq!(open_emv, closed.emv() + 24);
 }
 
+/// The F-35C with its wing pylons loaded (`external_stores`) still works its bay doors: shut at
+/// the start, opened and shut by the key; a pylon's store goes with them shut, a bay's only
+/// with them open.
+#[test]
+fn f35_bay_doors_work_with_its_pylons_loaded() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { external_stores: true, lightning: true, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    // A store on the left wing pylon (station 3) and one in the left outer bay (station 4).
+    let mut stations = vec![(-1, 0); 8];
+    (stations[1], stations[2]) = ((9, 1), (9, 1));
+    sim.set_loadout(&stations);
+    let idle = player_at(0x4000, 0x4000, 3000, 0, 300);
+    let press = |sim: &mut Sim, cmd: Commands| {
+        let ev = sim.step(&PlayerState { cmd, ..idle.clone() }, 15);
+        for _ in 0..30 {
+            sim.step(&idle, 15);
+        }
+        ev
+    };
+    sim.step(&idle, 15);
+    assert!(!sim.bay_doors_open(), "shut at the start");
+    sim.select_bay(2);
+    let ev = press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert!(ev.iter().any(|e| is_msg(e, "Bay closed")));
+    assert_eq!(sim.bays().0[2].1, 1, "the bay's store stays with the doors shut");
+    sim.select_bay(1);
+    press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert_eq!(sim.bays().0[1].1, 0, "the pylon's store goes with the doors shut");
+    press(&mut sim, Commands { toggle_bay: true, ..Default::default() });
+    assert!(sim.bay_doors_open());
+    sim.select_bay(2);
+    press(&mut sim, Commands { fire: true, ..Default::default() });
+    assert_eq!(sim.bays().0[2].1, 0, "the bay's store goes with the doors open");
+    press(&mut sim, Commands { toggle_bay: true, ..Default::default() });
+    assert!(!sim.bay_doors_open() && sim.bay_door_anim() == 0, "shut again");
+}
+
+/// A classic AI aircraft pitched up steeply (out of a climb over the mountains) and sent down
+/// comes down. The classic clamp of its pitch change took it over the vertical, where it stayed
+/// and climbed for ever (`fix_classic_bugs` off keeps that).
+#[test]
+fn a_steep_climb_sent_down_comes_down() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let highest = |fix: bool| {
+        let mut sim = Sim::with_options(
+            &d.sim,
+            &m,
+            SimOptions { fix_classic_bugs: fix, ..Default::default() },
+        );
+        let (mx, my) = sandbox(&mut sim, &m);
+        // On its way home from 20,000 high, a few km out.
+        let base = m.takeoff.object_index as usize;
+        let b = sim.objects()[base];
+        let u = &mut sim.flights_mut()[2];
+        u.flags = fflags::EXISTS | fflags::AIRBORNE | fflags::RTB;
+        u.wp = base as i32;
+        (u.x, u.y) = (b.x + 0x400, b.y);
+        (u.wx, u.wy) = (u.x << 5, u.y << 5);
+        (u.alt, u.pitch, u.bank, u.heading, u.speed, u.timer) = (20000, 0x3800, 0, 0, 300, 0x7FFF);
+        let p = player_at(mx, my, 3000, 0, 300);
+        let mut highest = 0;
+        for _ in 0..60 * 15 {
+            sim.step(&p, 15);
+            highest = highest.max(sim.flights()[2].alt);
+        }
+        (highest, sim.flights()[2].alt)
+    };
+    let (top, end) = highest(true);
+    assert!(top < 22000 && end < 15000, "down from 20,000: up to {top}, then {end}");
+    let (classic, _) = highest(false);
+    assert!(classic > 24000, "the classic quirk climbs on: {classic}");
+}
+
 /// A transmitting air-to-ground radar shows in the EMV while airborne, and stops with it.
 #[test]
 fn radar_raises_the_emv() {
@@ -834,24 +910,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0xc5752eb9af4508c8,
-        0x053073f4da6e55a8,
-        0x231b23dccad3fe8d,
-        0xc41f9019a79897c3,
-        0x54d57b12cf940243,
-        0xf1cba1fd2463a583,
-        0xcc30827233467ec6,
-        0xdd97735445be8c87,
-        0x406f075634ae9efb,
-        0x3c7393511e442b72,
-        0xe4d0e709bfd47e45,
-        0x7a5d03b8dbc378c6,
-        0xbc78411ef587061d,
-        0xf533264e11715c81,
-        0xcd4bfa3ed2b5fcde,
-        0x4e6bc1407bd2f7bb,
-        0x35f71691fa4e0812,
-        0x8f4f7acd72f047ce,
+        0x94b42aec9e47379c,
+        0x4473c9b44c52050e,
+        0x26f25c11b66cd66c,
+        0x2a76611fee00b3a1,
+        0x9f05757a8493cf2c,
+        0x8f968c6773dac99d,
+        0xf2de43f9ae25a49e,
+        0xa24bdae572289e93,
+        0x4a6d0ed430162070,
+        0x2ea300c76800fabe,
+        0x0df0eabcc6687acc,
+        0x55bdcfa4ec9674d3,
+        0x0c9b3fe3e2acb688,
+        0xadf1cfc17e329dfa,
+        0x5e5dde8aef904d17,
+        0x0cb63459a0bc97fb,
+        0x4aca0e101e1b83a1,
+        0x37018f009b374c11,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -1195,6 +1271,40 @@ fn sidewinder_kills_a_drone() {
     assert_eq!(sim.mission_report().drones_killed, 1);
 }
 
+/// The Rafale's MICA IR and MICA EM each kill a drone 2 km ahead, as the Sidewinder does.
+#[test]
+fn micas_kill_a_drone() {
+    for w in [MICA_IR_WEAPON, MICA_EM_WEAPON] {
+        let d = data();
+        let m = drone_mission(d, 7, 0);
+        let drones = m.drones.clone().unwrap();
+        let mut sim = Sim::new(&d.sim, &m);
+        sim.set_training(true);
+        let u = sim.flights()[drones.first_unit];
+        let a = u.heading as u16 as f64 / 65536.0 * std::f64::consts::TAU;
+        let (px, py) = (u.x - (a.sin() * 128.0) as i32, u.y + (a.cos() * 128.0) as i32);
+        sim.set_bay(0, w, 2);
+        sim.select_bay(0);
+        let mut p = player_at(px, py, u.alt as u16, u.heading as u16, 200);
+        p.cmd.toggle_bay = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..5 {
+            sim.step(&p, 15);
+        }
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..15 * 20 {
+            sim.step(&p, 15);
+            if sim.drones().unwrap().killed > 0 {
+                break;
+            }
+        }
+        assert_eq!(sim.drones().unwrap().killed, 1, "weapon {w}");
+    }
+}
+
 /// Ejects at 2000 ft over map point (x, y) and steps until the chute is down.
 fn eject_at(sim: &mut Sim, x: i32, y: i32) -> PlayerState {
     let mut p = player_at(x, y, 2000, 0, 250);
@@ -1501,6 +1611,161 @@ fn bombs_land_on_the_ccip_point() {
     }
     // 1 map unit is 32 ft: the slick bomb flies about 4,000 ft, the retarded one under 3,000.
     assert!(ahead[0] > 100 && ahead[1] > 40 && ahead[1] < ahead[0] * 3 / 4, "{ahead:?}");
+}
+
+/// Both bomb flight models need the current lock illuminated. An explicit DLIR report
+/// must not illuminate a different lock, and remains subject to the existing weather check.
+#[test]
+fn lgb_requires_illumination_of_its_current_designation() {
+    use LaserDesignation as Laser;
+    for guided in [false, true] {
+        let d = data();
+        let mut m = mission(d, 3, 0x1234, 1);
+        m.weather = Weather::default();
+        let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+        let mut sim = Sim::with_options(&d.sim, &m, opts);
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(6, 2)]);
+        place_site(&mut sim, 5, 0, mx + 50, my - 400);
+        place_site(&mut sim, 6, 0, mx - 50, my - 400);
+        let mut p = player_at(mx, my, 6000, 0, 450);
+        p.hud_mode = HudMode::Gnd;
+        p.mode_weapons = true;
+        p.lgb_laser = Some(Laser::Off);
+        p.cmd = Commands { toggle_bay: true, lock_object: Some(5), ..Default::default() };
+        for _ in 0..4 {
+            sim.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        assert_eq!(sim.ground_designation(), Laser::Object(5));
+        assert!(sim.lgb_illuminated(Some(Laser::Object(5))));
+        assert!(!sim.lgb_lasing(Some(Laser::Object(5))), "a lock alone does not lase");
+        let mut unguided = sim.clone();
+        unguided.set_loadout(&[(9, 1)]);
+        p.cmd.fire = true;
+        unguided.step(&p, 15);
+        assert!(unguided.active_projectiles().iter().any(|(_, m, _, _)| m.spec == 30));
+        assert!(!unguided.lgb_lasing(Some(Laser::Object(5))), "an unguided bomb needs no laser");
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        let slot =
+            (ENEMY_SLOTS..N_PROJ).find(|&s| sim.projectiles()[s].ttl > 0).expect("GBU-12 released");
+        assert_eq!(sim.projectiles()[slot].spec, 28);
+        assert!(sim.lgb_lasing(Some(Laser::Object(5))));
+        assert!(!sim.lgb_lasing(Some(Laser::Off)));
+        assert!(!sim.lgb_lasing(Some(Laser::Object(6))));
+        let mut cloudy = sim.clone();
+        cloudy.set_weather(deck(2000, 4000));
+        assert!(!cloudy.lgb_lasing(Some(Laser::Object(5))));
+        let fly = |sim: &mut Sim, laser, weather, cmd| {
+            let mut input = p.clone();
+            input.lgb_laser = laser;
+            input.cmd = cmd;
+            sim.set_weather(weather);
+            for _ in 0..45 {
+                sim.step(&input, 15);
+                input.cmd = Commands::default();
+            }
+            assert!(sim.projectiles()[slot].ttl > 0);
+            sim.projectiles()[slot]
+        };
+        // Classic motion rounds lateral position to map cells: check the steering angle
+        // there, and lateral velocity for the ballistic flight model.
+        let right =
+            |m: Projectile| m.fall.map_or(m.heading as f64, |f| f.vx as f64 / ROUND_FINE as f64);
+        let clear = Weather::default;
+        let none = Commands::default;
+        let off = fly(&mut sim.clone(), Some(Laser::Off), clear(), none());
+        let on = fly(&mut sim.clone(), Some(Laser::Object(5)), clear(), none());
+        assert!(right(on) > right(off) + 0.1, "guided {guided}: beam must steer toward target");
+        assert_eq!(fly(&mut sim.clone(), None, clear(), none()), on, "implicit laser unchanged");
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(6)), clear(), none()), off);
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(5)), deck(2000, 4000), none()), off);
+        assert_eq!(
+            fly(
+                &mut sim.clone(),
+                Some(Laser::Object(5)),
+                clear(),
+                Commands { clear_target: true, ..none() }
+            ),
+            off,
+        );
+        let retarget = || Commands { lock_object: Some(6), ..none() };
+        assert_eq!(fly(&mut sim.clone(), Some(Laser::Object(5)), clear(), retarget()), off);
+        let other = fly(&mut sim.clone(), Some(Laser::Object(6)), clear(), retarget());
+        assert!(
+            right(other) < right(off) - 0.1,
+            "guided {guided}: new illuminated lock steers left"
+        );
+        // Illumination can return after masking, MEM/reacquisition or clearing weather.
+        let mut blocked = sim.clone();
+        fly(&mut blocked, Some(Laser::Object(5)), deck(2000, 4000), none());
+        let resumed = fly(&mut blocked.clone(), Some(Laser::Object(5)), clear(), none());
+        let blind = fly(&mut blocked, Some(Laser::Off), clear(), none());
+        assert!(right(resumed) > right(blind) + 0.1, "guided {guided}: guidance must resume");
+        let mut finished = sim.clone();
+        for _ in 0..15 * 120 {
+            if finished.projectiles()[slot].ttl == 0 {
+                break;
+            }
+            finished.step(&p, 15);
+        }
+        assert_eq!(finished.projectiles()[slot].ttl, 0);
+        assert!(finished.lgb_illuminated(Some(Laser::Object(5))), "the lock remains usable");
+        assert!(!finished.lgb_lasing(Some(Laser::Object(5))), "stop lasing after the last bomb");
+    }
+}
+
+#[test]
+fn lgb_designation_distinguishes_moving_units_and_scratch_points() {
+    use LaserDesignation as Laser;
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, 1);
+    m.weather = Weather::default();
+    let mut sim = Sim::new(&d.sim, &m);
+    let (mx, my) = sandbox(&mut sim, &m);
+    // Keep world objects away from the plain-ground designations below.
+    for o in sim.objects_mut() {
+        (o.x, o.y) = (0, 0);
+    }
+    sim.units_mut().push(aaa::GroundUnit {
+        kind: aaa::GroundKind::Bmp2,
+        x: mx,
+        y: my - 50,
+        ..Default::default()
+    });
+    let unit = sim.units().len() - 1;
+    let mut p = player_at(mx, my, 6000, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.mode_weapons = true;
+    p.cmd.designate_unit = Some(unit as u16);
+    sim.step(&p, 15);
+    let beam = Some(Laser::Unit(unit as u16));
+    assert_eq!(sim.ground_designation(), beam.unwrap());
+    assert!(sim.lgb_illuminated(beam));
+    assert!(!sim.lgb_illuminated(Some(Laser::Object(0))));
+    p.cmd = Commands::default();
+    sim.units_mut()[unit].x += 5;
+    sim.step(&p, 15);
+    assert_eq!(sim.ground_designation(), beam.unwrap(), "vehicle identity survives motion");
+    assert!(sim.lgb_illuminated(beam));
+    p.cmd = Commands {
+        designate_at: Some((mx, my - 150)),
+        designate_exact: true,
+        ..Default::default()
+    };
+    sim.step(&p, 15);
+    let first = sim.ground_designation();
+    assert_eq!(first, Laser::Point(mx, my - 150));
+    assert!(!sim.lgb_illuminated(beam), "the old vehicle cannot illuminate this new lock");
+    assert!(sim.lgb_illuminated(Some(first)));
+    p.cmd.designate_at = Some((mx + 10, my - 150));
+    sim.step(&p, 15);
+    assert_eq!(sim.ground_designation(), Laser::Point(mx + 10, my - 150));
+    assert!(!sim.lgb_illuminated(Some(first)), "scratch object zero is a different target now");
+    assert!(sim.lgb_illuminated(Some(sim.ground_designation())));
 }
 
 /// CCRP: flying level at a locked target with the fire button held, the bomb is not released
@@ -2022,7 +2287,7 @@ fn flak_leads_a_moving_target() {
         let px = x - 200 + f;
         let p = player_at(px, y - 160, 1500, 0x4000, 450);
         for e in sim.step(&p, 15) {
-            if let SimEvent::Flak { x: bx, y: by, alt } = e {
+            if let SimEvent::Flak { x: bx, y: by, alt, .. } = e {
                 let dx = (bx - px) as f64 * 15.625;
                 let dy = (by - (y - 160)) as f64 * 15.625;
                 let dz = (alt - 1500) as f64 * 0.3048;
@@ -2034,6 +2299,75 @@ fn flak_leads_a_moving_target() {
     assert!(misses.len() > 5);
     let median = misses[misses.len() / 2];
     assert!(median < 80.0, "median miss {median:.0} m of {misses:?}");
+}
+
+/// A KS-19 battery fires on its Fire Can's track: by night as by day, its bursts close round a
+/// crossing target. With the radar destroyed the guns lay by eye: only by day, far wider.
+#[test]
+fn fire_can_lays_the_ks19s() {
+    // Median burst miss (m) and the bursts, the Fire Can's RWR emitter while it tracks.
+    let duel = |radar_up: bool, light: u8| {
+        let d = data();
+        let (m, mut sim) = aaa_mission(d);
+        let (x, y) = sandbox(&mut sim, &m);
+        sim.set_visual_light(Some(light));
+        let unit = |kind, dx: i32, dy: i32| aaa::GroundUnit {
+            kind,
+            x: x + dx,
+            y: y + dy,
+            destroyed: kind == aaa::GroundKind::FireCan && !radar_up,
+            tracking: false,
+            aim_az: 0.0,
+            aim_el: 0.0,
+            burst: 0,
+            cooldown: 0,
+            rounds: 0,
+            fine: None,
+            gone: false,
+            cut: 0,
+        };
+        let ks19 = aaa::GroundKind::Ks19;
+        *sim.units_mut() = vec![
+            unit(ks19, -4, 0),
+            unit(ks19, 4, 0),
+            unit(ks19, 0, -4),
+            unit(ks19, 0, 4),
+            unit(aaa::GroundKind::FireCan, 12, 3),
+        ];
+        let mut misses = Vec::new();
+        let mut emitting = false;
+        // Flying east at 15 map units a second (234 m/s), 8000 ft, 5 km north of the guns.
+        for f in 0..15 * 40 {
+            let px = x - 300 + f;
+            let p = player_at(px, y - 320, 8000, 0x4000, 450);
+            for e in sim.step(&p, 15) {
+                if let SimEvent::Flak { x: bx, y: by, alt, heavy: true } = e {
+                    let dx = (bx - px) as f64 * 15.625;
+                    let dy = (by - (y - 320)) as f64 * 15.625;
+                    let dz = (alt - 8000) as f64 * 0.3048;
+                    misses.push((dx * dx + dy * dy + dz * dz).sqrt());
+                }
+            }
+            emitting |= sim
+                .emitters()
+                .iter()
+                .any(|e| e.source == stealth_sim::EmitterSource::Gun(4) && e.tracking);
+        }
+        misses.sort_by(f64::total_cmp);
+        let median = misses.get(misses.len() / 2).copied().unwrap_or(f64::MAX);
+        (median, misses.len(), emitting)
+    };
+    let (laid, n, emitting) = duel(true, 255);
+    let (by_eye, n_eye, _) = duel(false, 255);
+    eprintln!("laid {laid:.0} m ({n}), by eye {by_eye:.0} m ({n_eye})");
+    assert!(n > 10 && n_eye > 10, "{n}, {n_eye} bursts");
+    assert!(emitting, "the Fire Can never showed tracking on the RWR");
+    assert!(laid < 100.0, "laid on the radar's track, median miss {laid:.0} m");
+    assert!(by_eye > laid * 3.0, "by eye {by_eye:.0} m, laid {laid:.0} m");
+    // A moonless night: the radar still lays them; without it the crews see nothing.
+    let (night, n_night, _) = duel(true, 0);
+    assert!(n_night > 10 && night < 100.0, "night: {n_night} bursts, median {night:.0} m");
+    assert_eq!(duel(false, 0).1, 0, "laid by eye in the dark");
 }
 
 /// The recon cue: range and aim against the limit for the locked photo target, the step the
@@ -2127,6 +2461,236 @@ fn a_fixed_camera_photographs_without_page_or_lock() {
     assert!(photo(&mut sim), "the camera button with a Sidewinder selected");
     sim.set_bay(0, 0, 2);
     assert!(!photo(&mut sim), "no camera aboard");
+}
+
+/// A clear recon pass with the pod off, doors open and two assigned targets. Aircraft
+/// heading is deliberately away from the targets: collection follows DLIR, not the nose.
+fn sigint_pass(opponents: u8) -> (Sim, PlayerState) {
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, opponents);
+    m.settings.plane = stealth_mission::Plane::Lockheed;
+    m.weather = Weather::default();
+    let mut sim = Sim::new(&d.sim, &m);
+    sim.set_training(true);
+    let (x, y) = sandbox(&mut sim, &m);
+    sim.set_loadout(&[(16, 1), (6, 1)]);
+    sim.select_bay(0);
+    for (k, object) in [5, 6].into_iter().enumerate() {
+        place_site(&mut sim, object, 0, x + k as i32 * 50, y - 400);
+        sim.target_slots_mut()[k] =
+            TargetSlot { mission_type: 1, object: object as i32, base: 0, code: 0x12 };
+    }
+    let mut p = player_at(x, y, 1000, 0x8000, 300);
+    p.hud_mode = HudMode::Gnd;
+    p.mode_weapons = true;
+    p.sigint = Some(sigint::Track::Object(5));
+    p.lgb_laser = Some(LaserDesignation::Off);
+    p.cmd = Commands { toggle_bay: true, lock_object: Some(5), ..Default::default() };
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().status, sigint::Status::Off);
+    (sim, p)
+}
+
+#[test]
+fn sigint_difficulty_sets_slant_range_and_collection_time() {
+    use sigint::Status;
+    for (diff, km, seconds) in [(0, 15.0, 20), (1, 12.5, 30), (2, 10.0, 40), (3, 8.0, 60)] {
+        for fs in [10, 15, 30] {
+            let (mut sim, mut p) = sigint_pass(diff);
+            let (x, y) = (sim.objects()[5].x, sim.objects()[5].y);
+            // Inside the ground-distance limit, but outside it in slant range.
+            let (px, py) = Sim::map_to_world(x, y + (km * 64.0 * 0.99) as i32);
+            p.x = px;
+            p.y = py;
+            p.altitude = 12_000;
+            p.cmd.fire = true;
+            sim.step(&p, fs);
+            p.cmd = Commands::default();
+            assert_eq!(sim.targeting().sigint.unwrap().status, Status::OutOfRange, "{diff}/{fs}");
+            assert_eq!(sim.targeting().sigint.unwrap().percent, 0);
+            assert!(sim.sigint_display().unwrap().1.unwrap() < 1.0, "signal below threshold");
+            // Lowering the aircraft makes exactly the same ground range usable.
+            p.altitude = 1000;
+            let mut completions = 0;
+            for n in 1..=seconds * fs as usize {
+                for e in sim.step(&p, fs) {
+                    completions += matches!(e, SimEvent::ObjectiveDone { primary: true }) as usize;
+                    assert!(!matches!(e, SimEvent::PhotoTaken { .. }), "no camera frames");
+                }
+                assert_eq!(
+                    sim.objectives().primary_done,
+                    n == seconds * fs as usize,
+                    "{diff}/{fs}/{n}"
+                );
+                assert!(sim.targeting().photo.is_none());
+            }
+            assert_eq!(completions, 1);
+            assert!(sim.sigint_display().unwrap().1.unwrap() > 1.0, "signal above threshold");
+            assert_eq!(
+                sim.targeting().sigint.unwrap(),
+                sigint::Cue { status: Status::Complete, percent: 100 }
+            );
+            assert!(!sim.lgb_lasing(p.lgb_laser), "collection does not lase");
+            assert!(!sim.objectives().secondary_done);
+            assert!(!sim.step(&p, fs).iter().any(|e| matches!(e, SimEvent::ObjectiveDone { .. })));
+        }
+    }
+}
+
+#[test]
+fn sigint_interruptions_pause_without_erasing_collected_data() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    for _ in 0..75 {
+        sim.step(&p, 15);
+        // Intentionally keep fire held: it must toggle only once.
+    }
+    p.cmd = Commands::default();
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 25);
+    let saved = sim.clone();
+    for (track, status) in [
+        (Track::None, Status::TrackRequired),
+        (Track::Masked, Status::Masked),
+        (Track::Memory, Status::Memory),
+        (Track::Object(6), Status::TrackRequired),
+    ] {
+        let mut interrupted = saved.clone();
+        p.sigint = Some(track);
+        for _ in 0..60 {
+            interrupted.step(&p, 15);
+        }
+        assert_eq!(interrupted.targeting().sigint.unwrap(), sigint::Cue { status, percent: 25 });
+        assert_eq!(interrupted.sigint_display().unwrap().1, None, "no usable signal");
+        assert!(!interrupted.objectives().primary_done);
+    }
+    p.sigint = Some(Track::Object(5));
+    let mut obscured = saved.clone();
+    obscured.set_weather(deck(2000, 4000));
+    p.altitude = 6000;
+    for _ in 0..60 {
+        obscured.step(&p, 15);
+    }
+    assert_eq!(
+        obscured.targeting().sigint.unwrap(),
+        sigint::Cue { status: Status::Obscured, percent: 25 }
+    );
+    assert_eq!(obscured.sigint_display().unwrap().1, None);
+    p.altitude = 1000;
+    p.cmd.toggle_bay = true;
+    for _ in 0..60 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(
+        sim.targeting().sigint.unwrap(),
+        sigint::Cue { status: Status::BayClosed, percent: 25 }
+    );
+    assert_eq!(sim.sigint_display().unwrap().1, None);
+    // Drop lock, then reopen and reacquire. The previous five seconds still count.
+    p.cmd = Commands { clear_target: true, toggle_bay: true, ..Default::default() };
+    p.sigint = Some(Track::None);
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 25);
+    p.cmd.lock_object = Some(5);
+    p.sigint = Some(Track::Object(5));
+    // Changing tick rate must not change the remaining fifteen seconds.
+    for n in 1..=450 {
+        sim.step(&p, 30);
+        p.cmd = Commands::default();
+        assert_eq!(sim.objectives().primary_done, n == 450);
+    }
+}
+
+#[test]
+fn sigint_progress_is_per_target_and_survives_saves_and_pilot_snapshots() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    for _ in 0..75 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    // The pod may keep collecting while another store is selected.
+    sim.select_bay(1);
+    assert!(sim.sigint_display().is_none(), "deselecting the pod hides all its symbology");
+    p.cmd.lock_object = Some(6);
+    p.sigint = Some(Track::Object(6));
+    for _ in 0..150 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().percent, 50);
+    assert!(sim.sigint_display().is_none(), "collection continues with no SIGINT overlay");
+    // Save/load and the host's pilot snapshot retain the pod state and both objectives.
+    let saved = serde_json::to_string(&sim).unwrap();
+    let loaded: Sim = serde_json::from_str(&saved).unwrap();
+    let mut client = sigint_pass(0).0;
+    client.apply_pilot_snap(&loaded.pilot_snap(0));
+    for mut restored in [loaded, client] {
+        p.cmd.lock_object = Some(5);
+        p.sigint = Some(Track::Object(5));
+        restored.step(&p, 15);
+        p.cmd = Commands::default();
+        assert_eq!(restored.targeting().sigint.unwrap().percent, 25);
+        restored.select_bay(0);
+        assert!(restored.sigint_display().is_some(), "reselecting restores the overlay");
+        p.cmd.fire = true;
+        for _ in 0..60 {
+            restored.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        assert_eq!(
+            restored.targeting().sigint.unwrap(),
+            sigint::Cue { status: Status::Off, percent: 25 }
+        );
+        assert_eq!(restored.sigint_display().unwrap().1, None, "pod off has no signal");
+        p.sigint = Some(Track::Object(6));
+        p.cmd.lock_object = Some(6);
+        restored.step(&p, 15);
+        p.cmd = Commands::default();
+        assert_eq!(restored.targeting().sigint.unwrap().percent, 50);
+        p.cmd.fire = true;
+        for n in 1..=150 {
+            restored.step(&p, 15);
+            p.cmd = Commands::default();
+            assert_eq!(restored.objectives().secondary_done, n == 150);
+            assert!(!restored.objectives().primary_done, "the first target keeps its own progress");
+        }
+    }
+}
+
+#[test]
+fn sigint_requires_the_pod_and_an_intact_assigned_target() {
+    use sigint::{Status, Track};
+    let (mut sim, mut p) = sigint_pass(0);
+    p.cmd.fire = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    let mut absent = sim.clone();
+    absent.set_loadout(&[(6, 1)]);
+    absent.step(&p, 15);
+    assert!(absent.targeting().sigint.is_none());
+    assert!(absent.targeting().photo.is_none());
+    let mut destroyed = sim.clone();
+    destroyed.objects_mut()[5].flags |= oflags::DESTROYED;
+    destroyed.step(&p, 15);
+    assert_ne!(destroyed.targeting().sigint.unwrap().status, Status::Collecting);
+    // A valid object lock that isn't a recon objective cannot advance either objective.
+    p.cmd.lock_object = Some(7);
+    p.sigint = Some(Track::Object(7));
+    for _ in 0..400 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    assert_eq!(sim.targeting().sigint.unwrap().status, Status::TargetRequired);
+    assert!(!sim.objectives().primary_done && !sim.objectives().secondary_done);
 }
 
 /// A Maverick fired from 3000 ft at a target `range` map units northeast (classic guidance
@@ -2840,6 +3404,46 @@ fn pod_designates_a_ground_point() {
     p.cmd.designate_at = Some((mx + 303, my - 297));
     sim.step(&p, 15);
     assert_eq!(sim.targeting().ground, Some(o));
+    // The same point meant exactly (a SAR picture's cursor): the ground there, the object
+    // only when the point is right on it.
+    p.cmd.designate_exact = true;
+    sim.step(&p, 15);
+    assert_eq!(sim.targeting().ground, Some(0));
+    let g = sim.objects()[0];
+    assert_eq!((g.x, g.y), (mx + 303, my - 297));
+    p.cmd.designate_at = Some((mx + 300, my - 299));
+    sim.step(&p, 15);
+    assert_eq!(sim.targeting().ground, Some(o));
+}
+
+/// Over a cloud deck the pod sees no ground to designate; the ground map radar's designation
+/// sees through it (and takes the new point when one is locked already).
+#[test]
+fn radar_designates_through_an_overcast() {
+    let d = data();
+    let mut m = mission(d, 3, 0x1234, 1);
+    m.weather = deck(1000, 3000);
+    let mut sim = Sim::new(&d.sim, &m);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let mut p = player_at(mx, my, 6000, 0x2000, 300);
+    p.hud_mode = HudMode::Gnd;
+    let at = |x, y, radar| Commands {
+        designate_at: Some((x, y)),
+        designate_exact: true,
+        designate_radar: radar,
+        ..Default::default()
+    };
+    let mut lock = |sim: &mut Sim, cmd: Commands| {
+        p.cmd = cmd;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        sim.step(&p, 15);
+        sim.targeting().ground.map(|g| (sim.objects()[g].x, sim.objects()[g].y))
+    };
+    assert_eq!(lock(&mut sim, at(mx + 200, my - 200, false)), None);
+    assert_eq!(lock(&mut sim, at(mx + 200, my - 200, true)), Some((mx + 200, my - 200)));
+    assert_eq!(lock(&mut sim, at(mx + 150, my - 260, false)), Some((mx + 200, my - 200)));
+    assert_eq!(lock(&mut sim, at(mx + 150, my - 260, true)), Some((mx + 150, my - 260)));
 }
 
 /// The mission's own placed target (object 1 or 2, say a column of T-72s) is locked when the
@@ -4150,6 +4754,42 @@ fn jsow_glides_onto_its_target() {
     assert!((x - target.0).abs() <= 3 && (y - target.1).abs() <= 3, "{x},{y} vs {target:?}");
 }
 
+/// Released low within its motor's reach (some 9 km at 1,500 ft), the Hammer speeds up on its
+/// motor first, then glides and dives onto the primary target and hits it.
+#[test]
+fn hammer_flies_onto_its_target() {
+    let (mut sim, p, target, _) = standoff_run(HAMMER_WEAPON, 600, 1500, None);
+    assert_eq!(sim.standoff_rounds().len(), 1, "released");
+    let fine = ROUND_FINE as f64;
+    let (mut hit, mut first, mut fastest) = (None, None, 0.0f64);
+    for _ in 0..15 * 200 {
+        let ev = sim.step(&p, 15);
+        let Some((_, m)) = sim.standoff_rounds().into_iter().next() else {
+            hit = ev.iter().find_map(|e| match *e {
+                SimEvent::Explosion { x, y, kind: 0x10, .. } => Some((x, y)),
+                _ => None,
+            });
+            break;
+        };
+        let f = m.flight.unwrap();
+        let speed =
+            [f.vx, f.vy, f.vz].map(|c| c as f64 / fine).iter().map(|c| c * c).sum::<f64>().sqrt();
+        first.get_or_insert(speed);
+        fastest = fastest.max(speed);
+    }
+    assert!(fastest > first.unwrap() + 200.0, "its motor speeds it up: {first:?} -> {fastest}");
+    let (x, y) = hit.expect("hit the ground with a blast");
+    assert!((x - target.0).abs() <= 3 && (y - target.1).abs() <= 3, "{x},{y} vs {target:?}");
+}
+
+/// Beyond its reach from low down (some 23 km at 1,500 ft) the Hammer stays on its pylon.
+#[test]
+fn hammer_out_of_reach_stays_on_its_pylon() {
+    let (sim, _, _, ev) = standoff_run(HAMMER_WEAPON, 1500, 1500, None);
+    assert!(sim.standoff_rounds().is_empty());
+    assert!(ev.iter().any(|e| is_msg(e, "AASM: target out of range")), "{ev:?}");
+}
+
 /// Too far for its glide from low down, the JSOW stays on its pylon.
 #[test]
 fn jsow_out_of_reach_stays_on_its_pylon() {
@@ -4563,7 +5203,7 @@ fn jp233_mines_wait_for_vehicles() {
         kind: GroundKind::Bmp2,
         x: at.0,
         y: at.1,
-        fine: Some(aaa::Fine { e: m.p[0] + 3.0, n: m.p[1], heading: 0.0 }),
+        fine: Some(aaa::Fine { e: m.p[0] as f64 + 3.0, n: m.p[1] as f64, heading: 0.0 }),
         ..Default::default()
     });
     let mut went_off = false;
@@ -4814,7 +5454,7 @@ fn wing_offset(sim: &Sim, p: &PlayerState) -> (f64, f64) {
     ((e * h.sin() - s * h.cos()) * m, (e * h.cos() + s * h.sin()) * m)
 }
 
-/// A wingman (an F-16) joins its lead once he is up and flies spread on his right; told
+/// A wingman (an F-16) joins its lead once he is up and flies on his right in the V; told
 /// to go trail it drops back behind him; told home it leaves him.
 #[test]
 fn a_wingman_joins_and_flies_formation() {
@@ -4833,7 +5473,7 @@ fn a_wingman_joins_and_flies_formation() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        (-400.0..-100.0).contains(&along) && (300.0..500.0).contains(&right),
         "spread {along:.0} {right:.0}"
     );
     assert_eq!(sim.wing_command(me, WingCmd::Trail), WingReply::Copy);
@@ -4854,6 +5494,179 @@ fn a_wingman_joins_and_flies_formation() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(along.hypot(right) > 3000.0, "still with him: {along:.0} {right:.0}");
+}
+
+/// Flight unit `i`'s distance from the lead (m) along his track (+ ahead) and to his right.
+fn unit_offset(sim: &Sim, p: &PlayerState, i: usize) -> (f64, f64) {
+    let u = sim.flights()[i];
+    let (e, s) = (u.wx as f64 - p.x as f64, u.wy as f64 - (0x10_0000 - p.y) as f64);
+    let h = p.heading as f64 * std::f64::consts::TAU / 65536.0;
+    let m = aaa::M_PER_MAP / 32.0;
+    ((e * h.sin() - s * h.cos()) * m, (e * h.cos() + s * h.sin()) * m)
+}
+
+/// Three wingmen join their lead and fly a V on him: Two on the right, Three on the left, Four
+/// further out on the right; told to go trail they fall in one behind the other, and all of
+/// them answer the call.
+#[test]
+fn three_wingmen_fly_a_v_on_their_lead() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3, "all joined");
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let want = [(-250.0, 400.0), (-250.0, -400.0), (-500.0, 800.0)];
+    for (&i, (a, r)) in wings.iter().zip(want) {
+        let (along, right) = unit_offset(&sim, &p, i);
+        assert!(
+            (along - a).abs() < 100.0 && (right - r).abs() < 100.0,
+            "{i}: {along:.0} {right:.0}"
+        );
+    }
+    assert_eq!(sim.wing_command(me, WingCmd::Trail), WingReply::Copy);
+    for _ in 0..15 * 120 {
+        wing_step(&mut sim, &mut p);
+    }
+    for (k, &i) in wings.iter().enumerate() {
+        let (along, right) = unit_offset(&sim, &p, i);
+        let a = -1200.0 * (k + 1) as f64;
+        assert!(
+            (along - a).abs() < 200.0 && right.abs() < 200.0,
+            "trail {k}: {along:.0} {right:.0}"
+        );
+    }
+    assert!(wings.iter().all(|&i| sim.flights()[i].flags & fflags::RTB == 0));
+    assert_eq!(sim.wing_command(me, WingCmd::Rtb), WingReply::Copy);
+    assert!(wings.iter().all(|&i| sim.flights()[i].flags & fflags::RTB != 0));
+}
+
+/// A wingman that sees a missile coming leaves the V to defend against it; the others keep
+/// their stations.
+#[test]
+fn a_wingman_leaves_the_formation_to_defend() {
+    let d = data();
+    let opts = SimOptions { realistic_ai_flight: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 2);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 2);
+    let station = unit_offset(&sim, &p, wings[0]);
+    assert!((station.1 - 400.0).abs() < 100.0, "not on station: {station:?}");
+    sim.test_missile_at_flight(wings[0], 12_000.0);
+    let (mut defended, mut off) = (false, 0.0f64);
+    for _ in 0..15 * 20 {
+        wing_step(&mut sim, &mut p);
+        defended |= sim.wing_defending(wings[0]);
+        let (a, r) = unit_offset(&sim, &p, wings[0]);
+        off = off.max((a - station.0).hypot(r - station.1));
+        let (a, r) = unit_offset(&sim, &p, wings[1]);
+        assert!(
+            (a + 250.0).abs() < 150.0 && (r + 400.0).abs() < 150.0,
+            "Three left: {a:.0} {r:.0}"
+        );
+    }
+    assert!(defended, "never saw the missile");
+    assert!(off > 500.0, "stayed on its station ({off:.0} m off)");
+}
+
+/// A lead lined up near the runway's end: his three wingmen line up on the runway still, the
+/// stagger closed up, Four further out than Two.
+#[test]
+fn wingmen_line_up_on_the_runway_behind_a_lead_near_its_end() {
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let len = r_len(&sim);
+    let (r, mut p) = lead_on_runway(&sim, -len + 120.0);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3);
+    let m = aaa::M_PER_MAP / 32.0;
+    for (k, &i) in wings.iter().enumerate() {
+        let (a, x) = on_runway(&sim, i, &r);
+        assert!(
+            a > -r.half_len + 8.0 && x.abs() < r.half_width,
+            "{k} off the runway {a:.0} {x:.0}"
+        );
+        for &j in &wings[k + 1..] {
+            let (u, v) = (sim.flights()[i], sim.flights()[j]);
+            let d = ((u.wx - v.wx) as f64).hypot((u.wy - v.wy) as f64) * m;
+            assert!(d > 25.0, "{i} and {j} {d:.0} m apart");
+        }
+    }
+}
+
+/// Three wingmen line up on the runway in a stagger behind their lead, on alternate sides,
+/// roll one after the other about 8 s apart, never close to each other, and all get up.
+#[test]
+fn three_wingmen_take_off_in_a_stagger() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let (r, mut p) = lead_on_runway(&sim, -800.0);
+    let me = sim.active_pilot();
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3);
+    let places: Vec<(f64, f64)> = wings.iter().map(|&i| unit_offset(&sim, &p, i)).collect();
+    // Alternate sides where the runway has room, each further back.
+    assert!(places[0].1 > 10.0, "{places:?}");
+    assert!(places.windows(2).all(|w| w[1].0 < w[0].0 - 40.0), "{places:?}");
+    let sides: Vec<bool> = places.iter().map(|q| q.1 > 0.0).collect();
+    assert!(sides[0] != sides[1] || places[1].1.abs() < 1.0, "{places:?}");
+    for &i in &wings {
+        let (a, x) = on_runway(&sim, i, &r);
+        assert!(a.abs() < r.half_len && x.abs() < r.half_width, "off the runway {a:.0} {x:.0}");
+    }
+    let start: Vec<(i32, i32)> =
+        wings.iter().map(|&i| (sim.flights()[i].wx, sim.flights()[i].wy)).collect();
+    let mut rolled = [None; 3];
+    let m = aaa::M_PER_MAP / 32.0;
+    for f in 0..15 * 150 {
+        if p.on_ground {
+            p.velocity += 8 * 27 / 15;
+            p.on_ground = p.velocity < 150 * 27;
+        } else {
+            p.altitude += 2;
+            p.height = p.altitude;
+            p.gear_up = p.height > 100;
+        }
+        wing_step(&mut sim, &mut p);
+        for (k, &i) in wings.iter().enumerate() {
+            let u = sim.flights()[i];
+            if rolled[k].is_none() && (u.wx, u.wy) != start[k] {
+                rolled[k] = Some(f);
+            }
+            for &j in &wings[k + 1..] {
+                let v = sim.flights()[j];
+                let d = ((u.wx - v.wx) as f64).hypot((u.wy - v.wy) as f64) * m;
+                assert!(d > 25.0, "{f}: {i} and {j} {d:.0} m apart");
+            }
+        }
+    }
+    let gaps: Vec<i32> = rolled.windows(2).map(|w| w[1].unwrap() - w[0].unwrap()).collect();
+    assert!(rolled[0].is_some_and(|f| (15 * 7..15 * 9).contains(&f)), "{rolled:?}");
+    assert!(gaps.iter().all(|g| (15 * 7..15 * 9).contains(g)), "{rolled:?}");
+    for &i in &wings {
+        let w = sim.campaign_flight(i).and_then(|f| f.wing);
+        assert_eq!(w.map(|w| w.phase), Some(WingPhase::Air), "{i} still on the track");
+    }
 }
 
 /// A wingman with HARMs fires one at the SAM site its lead calls it on, then rejoins.
@@ -5035,10 +5848,11 @@ fn land_on(sim: &mut Sim, p: &mut PlayerState, r: &Runway, touchdown: f64, brake
     panic!("never stopped");
 }
 
-/// A wingman starts on the runway beside its lead, rolls and lifts off with him, and flies
-/// out to its station once they are up.
+/// A wingman lines up on the runway on its lead's right a little behind him, rolls some
+/// seconds after him on his track, lifts off where he did, and flies out to its station once
+/// they are up.
 #[test]
-fn a_wingman_takes_off_beside_its_lead() {
+fn a_wingman_takes_off_staggered_behind_its_lead() {
     use stealth_sim::wingman::WingPhase;
     let d = data();
     let mut sim = runway_sandbox(d);
@@ -5049,11 +5863,12 @@ fn a_wingman_takes_off_beside_its_lead() {
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-15.0..-5.0).contains(&along) && (15.0..25.0).contains(&right),
+        (-65.0..-55.0).contains(&along) && (15.0..25.0).contains(&right),
         "{along:.0} {right:.0}"
     );
     let i = sim.wingman_of(me).unwrap();
     assert_eq!(sim.flights()[i].alt, 12);
+    let start = (sim.flights()[i].wx, sim.flights()[i].wy);
     // Waiting a minute on the runway: it waits with him.
     for _ in 0..15 * 60 {
         wing_step(&mut sim, &mut p);
@@ -5061,6 +5876,7 @@ fn a_wingman_takes_off_beside_its_lead() {
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     // The roll: 8 kt/s to 150 kt, then up at 20 ft/s.
     let mut up = None;
+    let mut rolled = None;
     for f in 0..15 * 90 {
         if p.on_ground {
             p.velocity += 8 * 27 / 15;
@@ -5072,12 +5888,13 @@ fn a_wingman_takes_off_beside_its_lead() {
         }
         wing_step(&mut sim, &mut p);
         let Some(i) = sim.wingman_of(me) else { panic!("gone") };
+        let u = sim.flights()[i];
+        if rolled.is_none() && (u.wx, u.wy) != start {
+            rolled = Some(f);
+        }
         if sim.wing(me).map(|w| w.phase) == Some(WingPhase::Takeoff) {
             let (along, right) = wing_offset(&sim, &p);
-            assert!(
-                along.abs() < 20.0 && (15.0..25.0).contains(&right),
-                "{f}: {along:.0} {right:.0}"
-            );
+            assert!(along < -55.0 && (15.0..25.0).contains(&right), "{f}: {along:.0} {right:.0}");
             if sim.flights()[i].alt < 20 {
                 let (a, x) = on_runway(&sim, i, &r);
                 assert!(
@@ -5089,7 +5906,9 @@ fn a_wingman_takes_off_beside_its_lead() {
             up = Some(p.height);
         }
     }
-    assert!(up.is_some_and(|h| (300..400).contains(&h)), "up at {up:?} ft");
+    // Rolling 8 s after him.
+    assert!(rolled.is_some_and(|f| (15 * 7..15 * 9).contains(&f)), "rolled at frame {rolled:?}");
+    assert!(up.is_some_and(|h| (300..700).contains(&h)), "up at {up:?} ft");
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Air));
     p.altitude = 3000;
     p.height = 3000;
@@ -5099,7 +5918,7 @@ fn a_wingman_takes_off_beside_its_lead() {
     }
     let (along, right) = wing_offset(&sim, &p);
     assert!(
-        (-300.0..0.0).contains(&along) && (300.0..500.0).contains(&right),
+        (-400.0..-100.0).contains(&along) && (300.0..500.0).contains(&right),
         "spread {along:.0} {right:.0}"
     );
 }
@@ -5180,7 +5999,10 @@ fn a_helicopter_wingman_lifts_off_and_lands_with_its_lead() {
     wing_step(&mut sim, &mut p);
     assert_eq!(sim.wing(me).map(|w| w.phase), Some(WingPhase::Takeoff));
     let (along, right) = wing_offset(&sim, &p);
-    assert!(along.abs() < 2.0 && (15.0..30.0).contains(&right), "{along:.0} {right:.0}");
+    assert!(
+        (-10.0..-4.0).contains(&along) && (15.0..30.0).contains(&right),
+        "{along:.0} {right:.0}"
+    );
     p.on_ground = false;
     for _ in 0..15 * 10 {
         p.altitude += 1;
@@ -5647,6 +6469,116 @@ fn shrike_picks_the_radar_the_pod_points_at() {
     assert_eq!(shrike_pick((400, -400), (2500, -2500), lock6), Some(5), "pod radar too far");
 }
 
+/// What became of an ALARM fired from 2,000 ft at 450 kt heading north, with an SA-2 site
+/// (`radar`: map units east and north of the point straight ahead it loiters over without a
+/// lock) and how it was aimed: at the locked radar itself, at a targeting pod's ground point
+/// (`pod`, map units from the player), or at nothing.
+#[derive(Debug, Default)]
+struct AlarmShot {
+    destroyed: bool,
+    /// Its loiter program ran, and the phases it went through.
+    loitered: bool,
+    chute: bool,
+    fell: bool,
+    /// The highest it flew (altitude units) and when it was gone (s after launch).
+    top: f64,
+    gone: Option<f64>,
+}
+
+fn alarm_shot(
+    guided: bool,
+    radar: Option<(i32, i32)>,
+    lock_radar: bool,
+    pod: Option<(i32, i32)>,
+) -> AlarmShot {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(ALARM_WEAPON, 1)]);
+    // Straight ahead (north) the 30,000 wu a loiter shot climbs over without a lock.
+    let ahead = (mx, my - 937);
+    let t = 5;
+    if let Some((e, n)) = radar {
+        place_site(&mut sim, t, 1, ahead.0 + e, ahead.1 - n);
+        // On the air the whole time.
+        sim.objects_mut()[t].alert = 0x7F;
+    }
+    let mut p = player_at(mx, my, 2000, 0, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.cmd.toggle_bay = true;
+    if lock_radar {
+        p.cmd.lock_object = Some(t as u16);
+    }
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    if lock_radar {
+        // The nose on the radar.
+        let o = sim.objects()[t];
+        let run = (((o.x - mx) as f64).hypot((o.y - my) as f64) * 32.0).max(1.0);
+        p.pitch = (-(2000.0f64).atan2(run) * 65536.0 / std::f64::consts::TAU) as i16;
+        sim.step(&p, 15);
+    }
+    p.pod = pod.map(|(e, n)| PodAim { heading: 0, pitch: 0, ground: Some((mx + e, my - n)) });
+    p.cmd.fire = true;
+    let mut shot = AlarmShot::default();
+    let mut seen = false;
+    for k in 0..15 * 240 {
+        for e in sim.step(&p, 15) {
+            shot.destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+        let live: Vec<_> = sim.projectiles()[8..]
+            .iter()
+            .filter(|m| m.ttl > 0 && m.weapon == ALARM_WEAPON)
+            .collect();
+        for m in &live {
+            seen = true;
+            shot.top = shot.top.max(m.map_pos().2);
+            if let Some(g) = m.loiter {
+                shot.loitered = true;
+                shot.chute |= g.phase == alarm::Phase::Chute;
+                shot.fell |= g.phase == alarm::Phase::Fall;
+            }
+        }
+        if seen && live.is_empty() && shot.gone.is_none() {
+            shot.gone = Some(k as f64 / 15.0);
+        }
+    }
+    shot
+}
+
+/// The ALARM at a locked radar flies straight at it as the HARM does; at a targeting pod's
+/// point, or with nothing locked at the point straight ahead, it climbs high over that point,
+/// hangs under its chute and falls on a radar on the air below (within its reach of the
+/// vertical); with none there it destroys itself once its half minute under the chute is over.
+#[test]
+fn alarm_flies_direct_or_loiters_over_its_point() {
+    for guided in [false, true] {
+        // (A little off the nose: the classic seeker misses a radar dead ahead.)
+        let direct = alarm_shot(guided, Some((40, 600)), true, None);
+        assert!(direct.destroyed && !direct.loitered, "guided {guided}: {direct:?}");
+        // A pod's point 300 map units short of the radar: it comes down on the radar.
+        let pod = alarm_shot(guided, Some((0, 0)), false, Some((0, 637)));
+        assert!(pod.loitered && pod.chute && pod.fell && pod.destroyed, "guided {guided}: {pod:?}");
+        assert!(pod.top > alarm::LOITER_HEIGHT * 0.9, "guided {guided}: {pod:?}");
+        // Nothing locked: over the point ahead, the radar a little off to the side.
+        let ahead = alarm_shot(guided, Some((150, 0)), false, None);
+        assert!(ahead.fell && ahead.destroyed, "guided {guided}: {ahead:?}");
+        // No radar anywhere near: it hangs its half minute, then is gone without a kill.
+        let none = alarm_shot(guided, None, false, None);
+        assert!(none.chute && !none.fell && !none.destroyed, "guided {guided}: {none:?}");
+        assert!(none.gone.is_some_and(|t| t < 150.0), "guided {guided}: {none:?}");
+        // A radar too far out to the side to reach falling from its height: left alone.
+        let wide = alarm_shot(guided, Some((1200, 0)), false, None);
+        assert!(wide.chute && !wide.fell && !wide.destroyed, "guided {guided}: {wide:?}");
+    }
+}
+
 /// Bomb `w` dropped from a hover over the primary target of strike mission `m`, a truck
 /// `north` map units north of it: whether the target and the truck were destroyed.
 fn heavy_bomb(m: &Mission, w: i32, north: i32) -> (bool, bool) {
@@ -5710,4 +6642,94 @@ fn heavier_bombs_have_a_wider_blast() {
     let hard = strike(&cats).expect("a hardened target");
     assert!(!heavy_bomb(&hard, 9, 20).0, "a Mk 82 leaves it standing");
     assert!(heavy_bomb(&hard, MK84_WEAPON, 20).0, "a Mk 84 wrecks it");
+}
+
+/// Asked for help, the AWACS scrambles a pair of fighters from the friendly field nearest the
+/// pilot; they come to him and stay with him. Asked again meanwhile, help is on its way.
+#[test]
+fn the_awacs_sends_fighters_to_a_pilot_who_asks() {
+    use stealth_sim::awacs::{ReinforceReply, SCRAMBLE_TAG};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    for o in sim.objects_mut().iter_mut() {
+        o.flags &= !(oflags::AIRFIELD | oflags::CARRIER);
+    }
+    // A friendly field 20 km south of him.
+    let south = (20_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    sim.step(&p, 15);
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Scrambling { n: 2, from, .. } = reply else { panic!("{reply:?}") };
+    assert_eq!(from, field as i32);
+    let ev = sim.step(&p, 15);
+    assert!(ev.iter().any(|e| matches!(e, SimEvent::AwacsReply { reply: r } if *r == reply)));
+    let sent: Vec<usize> = (0..sim.flights().len())
+        .filter(|&i| sim.campaign_flight(i).is_some_and(|f| f.tag & 0xFFFF_0000 == SCRAMBLE_TAG))
+        .collect();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sim.request_reinforcements(me), ReinforceReply::EnRoute);
+    // He flies a wide circle while they come; over the last three minutes they orbit him as
+    // an escort does.
+    let mut sum = 0.0;
+    let mut n = 0.0;
+    for f in 0..15 * 60 * 6 {
+        if f % 15 == 0 {
+            p.heading = p.heading.wrapping_add(110);
+        }
+        wing_step(&mut sim, &mut p);
+        if f >= 15 * 60 * 3 {
+            for &i in &sent {
+                let (along, right) = unit_offset(&sim, &p, i);
+                sum += along.hypot(right);
+                n += 1.0;
+            }
+        }
+    }
+    assert!(sum / n < 12_000.0, "{:.0} m away", sum / n);
+}
+
+/// A friendly fighter already up near the pilot is turned toward him rather than a pair
+/// scrambled.
+#[test]
+fn the_awacs_commits_a_fighter_already_up() {
+    use stealth_sim::ai_loadout::FighterTask;
+    use stealth_sim::awacs::{PILOT_QUARRY, ReinforceReply};
+    use stealth_sim::types::oflags;
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    let south = (30_000.0 / aaa::M_PER_MAP) as i32;
+    let field = 5;
+    {
+        let o = &mut sim.objects_mut()[field];
+        o.flags = oflags::AIRFIELD | oflags::FRIENDLY;
+        o.x = mx;
+        o.y = my + south;
+    }
+    // The bookkeeping that hosts it (a wingman's request sets it up).
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let cap = sim.spawn_fighter(field, mx, my + south, 0x1234, true, FighterTask::Cap);
+    let mut p = player_at(mx, my, 8000, 0x4000, 300);
+    for _ in 0..15 * 60 {
+        sim.step(&p, 15);
+        p.y = player_at(mx, my, 0, 0, 0).y;
+    }
+    assert!(sim.flights()[cap].flags & stealth_sim::types::fflags::AIRBORNE != 0, "up");
+    let reply = sim.request_reinforcements(me);
+    let ReinforceReply::Committing { n: 1, km, .. } = reply else { panic!("{reply:?}") };
+    assert!(km < 60, "{km} km");
+    let f = sim.campaign_flight(cap).unwrap();
+    assert_eq!(f.hunt, Some(PILOT_QUARRY + me as u32));
+    assert_eq!(f.task, FighterTask::Patrol);
 }

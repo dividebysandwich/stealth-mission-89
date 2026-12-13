@@ -105,6 +105,18 @@ kind-drone-defense = Défense anti-drones
         Ukraine, golfe de Finlande et trouée de Suwałki uniquement
         Arrêter une vague de drones d'attaque Geran avant qu'elle ne frappe une ville ou une centrale nucléaire
         Puis bombarder leur site de lancement
+quick-patriot = Batterie Patriot
+    .facts =
+        Prenez la console d'une batterie Patriot
+        Des avions d'attaque ennemis visent l'aérodrome qu'elle protège
+quick-gepard = Gepard
+    .facts =
+        Prenez un char antiaérien Gepard
+        Hélicoptères, avions et drones d'attaque visent l'aérodrome qu'il protège
+quick-drones = Centre de commandement de drones
+    .facts =
+        Pilotez des drones de reconnaissance, d'attaque et d'interception depuis le front
+        Trouvez et détruisez les canons et SAM ennemis proches
 
 ## Adversaires
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Beaucoup
     .facts =
         Une deuxième patrouille près de chacune
         Décollages d'alerte deux fois plus fréquents
+section-length = Durée de la mission
+length-short = Courte
+    .facts =
+        Cibles proches des bases
+        Branches courtes, environ la moitié du trajet habituel
+length-medium = Moyenne
+    .facts =
+        Les distances habituelles
+        Réglage standard
+length-long = Longue
+    .facts =
+        Bases et cibles éloignées
+        Longues branches, environ une fois et demie le trajet habituel
 section-support = Soutien
 support-none = Aucune
     .facts =
         Vous volez seul
-support-wingman = Ailier
+support-wingman = Ailiers
     .facts =
-        Un ailier IA sur votre type d'avion
-        Obéit à vos ordres radio
+        1 à 3 ailiers IA sur votre type d'avion
+        Obéissent à vos ordres radio
 support-sead = Groupe SEAD
     .facts =
         Des F-16 décollent avant vous
         Des HARM sur les sites SAM de votre route
-support-both = Ailier + SEAD
+support-both = Ailiers + SEAD
     .facts =
-        Un ailier IA, et des F-16 avant vous
+        Des ailiers IA, et des F-16 avant vous
         Des HARM sur les sites SAM de votre route
 ff-title = Vol libre
 ff-summary = Aucune force ennemie nulle part : seulement des avions et des unités amis. Volez où vous voulez.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Avion d'attaque furtif
         Subsonique, 7 g
-        Cockpit moderne et classique
+        Comme le vrai : 2 soutes, sans canon
+aircraft-f117retro =
+    .facts =
+        Le F-117A du jeu classique
+        Cockpit classique, 4 soutes, canon
+        Missiles air-air, signature radar plus grande
 aircraft-f16 =
     .facts =
         Chasseur multirôle
@@ -283,6 +313,31 @@ aircraft-f14 =
         Chasseur embarqué de défense de la flotte, deux membres d'équipage en tandem
         Mach 1,9, ailes à géométrie variable, missiles Phoenix
         Cockpit analogique, les écrans radar du RIO
+aircraft-f111 =
+    .facts =
+        Avion d'attaque à long rayon d'action à basse altitude, deux hommes côte à côte
+        Mach 2, ailes à flèche variable, radar de suivi de terrain
+        Nacelle Pave Tack, cockpit analogique avec deux MFD
+aircraft-f4e =
+    .facts =
+        Chasseur-bombardier de l'époque du Vietnam, pilote et officier systèmes d'armes
+        Mach 2,2, canon M61 sous le nez
+        Sparrow dans quatre logements sous le ventre, Sidewinder
+aircraft-f15e =
+    .facts =
+        Chasseur d'attaque à double rôle, pilote et officier systèmes d'armes
+        Mach 2,3, canon M61, radar de suivi de terrain
+        Bombes en rangées sur ses réservoirs conformes, nacelles LANTIRN
+aircraft-f35c =
+    .facts =
+        Chasseur multirôle furtif embarqué
+        Mach 1,6, 7,5 g, cockpit panoramique à écran tactile
+        Soutes à armement internes, pylônes d'aile pour charges lourdes
+aircraft-rafale =
+    .facts =
+        Avion de combat omnirôle à aile delta et plans canard
+        Mach 1,8, 9 g, canon de 30 mm, suivi de terrain
+        Cockpit à écrans tactiles ; missiles MICA, bombes Hammer
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sections et groupes
 
 section-theater = Théâtre
+section-era = Époque
+era-native = Celle du théâtre
+    .facts =
+        Chaque théâtre tel qu'il est construit, à son année
+        Tous les avions et armements
+era-vietnam = Époque du Vietnam (1960-1975)
+    .facts =
+        MiG-17, MiG-21 et SA-2
+        F-4, A-6 et F-111 : ni AMRAAM, ni HARM, ni furtivité
+era-cold-war = Guerre froide (1976-1999)
+    .facts =
+        MiG-29, Flanker et SA-10
+        La furtivité, le Tornado et le F-16
+era-modern = Époque moderne (2000-2030)
+    .facts =
+        Su-35, S-400 et Pantsir
+        Le F-22, le Super Hornet et le NASAMS
+era-any-aircraft = Tous les avions
+    .facts =
+        Piloter les avions et armements de toute époque
+        L'ennemi et sa défense aérienne restent de l'époque
 section-opponents = Adversaires
 section-situation = Situation
 section-mission = Mission
@@ -354,12 +430,6 @@ menu-start-slider =
         Heure de décollage
         Nuit de 18:00 à 06:00
         Conservée par NOUVELLE MISSION
-menu-realistic-weapons = Armement réaliste
-    .facts =
-        Les limites de l'avion réel
-        2 soutes au lieu de 4
-        Pas de missiles AIM-9 ni AIM-120
-        Pas de décollage ni d'appontage sur porte-avions
 menu-crash-protection = Protection anti-crash
     .facts =
         Redresse automatiquement près du sol (train rentré)
@@ -417,6 +487,18 @@ menu-multiplayer = MULTIJOUEUR
     .facts = Coopération dans la campagne dynamique
     .join = Rejoindre un serveur de la liste publique
     .host = Rejoindre un serveur, ou héberger une campagne et y voler
+menu-reference = RÉFÉRENCE
+    .facts =
+        Tous les avions, véhicules, navires et défenses antiaériennes des deux camps
+        Faites pivoter et zoomez leurs modèles 3D
+ref-helicopters = HÉLICOPTÈRES
+ref-vehicles = VÉHICULES TERRESTRES
+ref-ships = NAVIRES
+ref-missiles = MISSILES
+ref-hint = Glisser pour tourner, molette pour zoomer
+ref-fishing-boat = Bateau de pêche armé
+ref-trawler = Chalutier
+ref-submarine = Sous-marin
 menu-options = OPTIONS
     .facts =
         Jeu : style du cockpit, du HUD et de l'avionique, trim automatique

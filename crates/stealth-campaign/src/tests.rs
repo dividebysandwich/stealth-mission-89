@@ -45,6 +45,8 @@ fn campaign(code: &str, index: usize) -> CampaignState {
         start_hour: 8.0,
         dynamic_weather: true,
         crew_scaling: true,
+        era: Default::default(),
+        any_aircraft: false,
     };
     CampaignState::new(setup, &t.world)
 }
@@ -382,6 +384,41 @@ fn players_share_a_plan_locked_while_it_is_flown() {
     c.board.retain(|o| o.id != offer.id);
     assert!(c.prune_plans());
     assert!(c.plan(offer.id).is_none());
+}
+
+#[test]
+fn the_planner_shares_his_loadout_with_the_plan() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let b = PlayerId(1);
+    c.join("Bravo", 3, |_| false);
+    let offer = c.board.iter().find(|o| !o.kind.ai_flown()).unwrap().clone();
+    let select = Command::Select { offer: Some(offer.id), base: offer.base };
+    c.apply(P0, select.clone()).expect("select");
+    c.apply(b, select).expect("join");
+    let share = |stores: Vec<Option<u8>>| Command::ShareLoadout {
+        offer: offer.id,
+        aircraft: Aircraft::F16,
+        realistic: true,
+        stores,
+    };
+    // Only the planner (the first on the plan).
+    assert!(c.apply(b, share(vec![Some(1)])).is_err());
+    assert!(c.plan(offer.id).unwrap().loadout.is_none());
+    let ev = c.apply(P0, share(vec![Some(1), None])).expect("share");
+    let CampaignEvent::PlansChanged(plans) = &ev[0] else { panic!() };
+    let l = plans[0].loadout.as_ref().expect("shared");
+    assert_eq!(
+        (l.aircraft, l.realistic, l.stores.clone(), l.serial),
+        (Aircraft::F16, false, vec![Some(1), None], 1)
+    );
+    // Each share counts.
+    c.apply(P0, share(vec![None, None])).expect("again");
+    assert_eq!(c.plan(offer.id).unwrap().loadout.as_ref().unwrap().serial, 2);
+    // The planner gone, the next on the plan plans it.
+    c.apply(P0, Command::Select { offer: None, base: 0 }).unwrap();
+    assert!(c.apply(P0, share(Vec::new())).is_err());
+    c.apply(b, share(Vec::new())).expect("new planner");
 }
 
 /// The friendly CAPs launched from `base` by these events (tags).
@@ -733,17 +770,66 @@ fn enemy_sead_scores_no_hit_on_a_radar_a_player_destroyed() {
 }
 
 #[test]
-fn a_destroyed_patriot_battery_stays_gone() {
+fn a_destroyed_patriot_battery_is_gone_until_its_repair() {
     let mut c = campaign("central_europe", 3);
-    let (place, _, _) = c.patriot_sites()[0];
+    let (place, x, y) = c.patriot_sites()[0];
     let guns: Vec<u8> = c.places.iter().map(|p| p.guns_lost).collect();
-    c.tick(1.0, &patriot_view(&c, false), &[Report::AaaDestroyed { index: 0, by: None }]);
+    let dead = patriot_view(&c, false);
+    c.tick(1.0, &dead, &[Report::AaaDestroyed { index: 0, by: None }]);
     assert!(c.patriot_sites().iter().all(|s| s.0 != place));
     // No garrison gun to replace.
     assert_eq!(c.places.iter().map(|p| p.guns_lost).collect::<Vec<_>>(), guns);
     // Saved with the campaign.
     let d: CampaignState = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
     assert_eq!(d.patriots_lost, vec![place]);
+    assert_eq!(d.patriot_repairs.len(), 1);
+    // Back in action once repaired (and paid for), where it stood.
+    let ev = c.tick(tuning::PATRIOT_REPAIR / 2.0, &dead, &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::BatteryRestored { .. })));
+    let materiel = c.blue.materiel;
+    let ev = c.tick(tuning::PATRIOT_REPAIR / 2.0, &dead, &[]);
+    assert!(ev.contains(&CampaignEvent::BatteryRestored { place, x, y }), "{ev:?}");
+    assert!(c.patriot_sites().iter().any(|s| s.0 == place));
+    assert!(c.patriots_lost.is_empty() && c.patriot_repairs.is_empty());
+    assert!(c.blue.materiel < materiel);
+}
+
+#[test]
+fn a_patriot_battery_lost_in_an_older_save_gets_its_repair() {
+    let mut c = campaign("central_europe", 3);
+    let (place, x, y) = c.patriot_sites()[0];
+    c.patriots_lost.push(place);
+    c.tick(1.0, &WorldView::default(), &[]);
+    assert_eq!(c.patriot_repairs.len(), 1);
+    let ev = c.tick(tuning::PATRIOT_REPAIR, &WorldView::default(), &[]);
+    assert!(ev.contains(&CampaignEvent::BatteryRestored { place, x, y }), "{ev:?}");
+}
+
+#[test]
+fn a_full_board_keeps_the_sead_of_the_nearest_sam_sites() {
+    // Ukraine's front places have no SAM sites of their own: those behind them get the SEAD.
+    for code in ["central_europe", "ukraine", "korea", "suwalki"] {
+        let mut c = campaign(code, 3);
+        c.tick(1.0, &WorldView::default(), &[]);
+        let sead: Vec<&Vec<ObjectId>> = c
+            .board
+            .iter()
+            .filter_map(|o| match &o.objective {
+                Objective::Sead { sites, .. } => Some(sites),
+                _ => None,
+            })
+            .collect();
+        assert!(sead.len() >= tuning::SEAD_OFFERS_KEPT, "{code}: {} SEAD offers", sead.len());
+        // The red SAM sites nearest the friendly places are among them.
+        let mut reach: Vec<(i32, ObjectId)> = c
+            .sites
+            .iter()
+            .filter(|s| s.kind == SiteKind::Sam && s.alive() && s.side == Side::Red)
+            .map(|s| (c.sam_reach(&[s.object]), s.object))
+            .collect();
+        reach.sort();
+        assert!(sead.iter().any(|v| v.contains(&reach[0].1)), "{code}: nearest SAM site left out");
+    }
 }
 
 #[test]
@@ -1228,6 +1314,30 @@ fn sorties_earn_points_and_pilots_keep_their_record() {
     let _ = alpha;
 }
 
+/// A player at an air defence or a drone console (no sortie) gets his kills on the leaderboard.
+#[test]
+fn console_kills_count_on_the_leaderboard() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let reports = [
+        Report::FlightDestroyed { tag: 999, side: Side::Red, x: 0, y: 0, by: Some(P0) },
+        Report::AaaDestroyed { index: 3, by: Some(P0) },
+        // A friendly aircraft is nobody's kill.
+        Report::FlightDestroyed { tag: 998, side: Side::Blue, x: 0, y: 0, by: Some(P0) },
+    ];
+    c.tick(1.0, &WorldView::default(), &reports);
+    let p = c.pilot_record(P0);
+    assert_eq!((p.sorties, p.air_kills, p.ground_kills), (0, 1, 1));
+    assert_eq!(p.points, tuning::POINTS_AIR_KILL + tuning::POINTS_GROUND_KILL);
+    // Flying a sortie, his kills are the sortie's (not counted twice).
+    take(&mut c, P0, MissionKind::Recon);
+    let kill = Report::FlightDestroyed { tag: 997, side: Side::Red, x: 0, y: 0, by: Some(P0) };
+    c.tick(1.0, &WorldView::default(), &[kill]);
+    finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    let p = c.pilot_record(P0);
+    assert_eq!((p.sorties, p.air_kills, p.ground_kills), (1, 2, 1));
+}
+
 #[test]
 fn a_pending_sortie_earns_its_points_when_settled() {
     let mut c = campaign("central_europe", 3);
@@ -1410,6 +1520,21 @@ fn drone_waves_hit_ukraine() {
     let mut c = campaign("central_europe", 3);
     c.tick(tuning::DRONES_EVERY[1] + 1.0, &WorldView::default(), &[]);
     assert!(c.raids.iter().all(|r| !r.drones));
+}
+
+#[test]
+fn no_drones_in_the_vietnam_era_or_the_cold_war() {
+    for era in [stealth_mission::Era::Vietnam, stealth_mission::Era::ColdWar] {
+        let mut c = campaign("ukraine", 9);
+        c.setup.era = era;
+        c.tick(1.0, &WorldView::default(), &[]);
+        c.tick(c.offensive_paced(tuning::DRONES_EVERY[1]), &WorldView::default(), &[]);
+        assert!(c.raids.iter().all(|r| !r.drones), "{era:?}");
+        assert!(!c.made(crate::Munition::Geran) && !c.made(crate::Munition::Stork));
+        assert!(!c.fields(Side::Blue, DefenceKind::Drones));
+    }
+    let c = campaign("ukraine", 9);
+    assert!(c.made(crate::Munition::Geran) && c.fields(Side::Blue, DefenceKind::Drones));
 }
 
 /// Taking an escort and aborting on the runway earns nothing, however the insertion goes.
@@ -1650,6 +1775,7 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
         Aircraft::FA18E,
         Aircraft::A6,
         Aircraft::F14,
+        Aircraft::F111,
     ];
     for k in kinds {
         for last in all {
@@ -1668,6 +1794,10 @@ fn the_briefing_picks_an_aircraft_made_for_the_mission() {
     assert!(Aircraft::OH58.gunner_seat());
     assert!(Aircraft::RAH66.gunner_seat());
     assert_eq!(Interdiction.pick(Aircraft::Tornado), Aircraft::Tornado);
+    assert_eq!(Interdiction.pick(Aircraft::F111), Aircraft::F111);
+    assert_eq!(Strike.pick(Aircraft::F111), Aircraft::F111);
+    assert_eq!(Cap.pick(Aircraft::F111), Aircraft::F16);
+    assert!(Aircraft::F111.gunner_seat());
     assert_eq!(Cas.pick(Aircraft::A10), Aircraft::A10);
     assert_eq!(Cas.pick(Aircraft::UH60), Aircraft::A10);
     assert_eq!(Escort.pick(Aircraft::RAH66), Aircraft::RAH66);
@@ -2115,6 +2245,33 @@ fn new_sites_keep_clear_of_places_units_and_the_enemy() {
     // A wreck is no unit.
     let wreck = [GroundView { alive: false, ..gun[0] }];
     assert!(c.deploy_refusal(at.0, at.1, DefenceKind::Patriot, &wreck).is_none());
+}
+
+#[test]
+fn eras_without_gepard_and_patriot_build_m163s_and_hawks() {
+    let mut c = campaign("central_europe", 3);
+    let mut roster = stealth_mission::eras::Roster::default();
+    roster.blue.air_defence = vec!["M163".into(), "Hawk".into(), "Manpads".into()];
+    c.roster = Some(roster.clone());
+    for (kind, label) in
+        [(DefenceKind::Gepard, "M163 near"), (DefenceKind::Patriot, "Hawk battery near")]
+    {
+        assert!(c.fields(Side::Blue, kind) && c.stands_in(Side::Blue, kind), "{kind:?}");
+        let at = deploy_spot(&c, kind, &[]);
+        designate(&mut c, at, kind).unwrap();
+        let d = c.deployments.last().unwrap();
+        assert!(d.stand_in && d.label().en().starts_with(label), "{}", d.label().en());
+    }
+    // Without them either: no site.
+    roster.blue.air_defence = vec!["Manpads".into()];
+    c.roster = Some(roster.clone());
+    assert!(!c.fields(Side::Blue, DefenceKind::Gepard));
+    // With the Gepard: a Gepard.
+    roster.blue.air_defence = vec!["Gepard".into(), "M163".into()];
+    c.roster = Some(roster);
+    assert!(
+        c.fields(Side::Blue, DefenceKind::Gepard) && !c.stands_in(Side::Blue, DefenceKind::Gepard)
+    );
 }
 
 #[test]
@@ -3556,6 +3713,11 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
         (36, Munition::Zuni, 64),
         (37, Munition::Sidearm, 16),
         (38, Munition::Aim54, 24),
+        (40, Munition::Aim174, 12),
+        (41, Munition::Alarm, 8),
+        (42, Munition::MicaIr, 16),
+        (43, Munition::MicaEm, 12),
+        (44, Munition::Hammer, 12),
     ] {
         assert_eq!(Munition::of_weapon(w), Some(m));
         assert!(Munition::of_side(Side::Blue).contains(&m));
@@ -3935,6 +4097,7 @@ fn the_gunship_flies_close_support_clear_of_the_sams() {
         base: 0,
         threat: 0,
         posted: 0.0,
+        fragged_by: None,
     };
     assert!(c.offer_flyable(&o, Aircraft::AC130).is_err());
     assert!(c.offer_flyable(&o, Aircraft::A10).is_ok());
@@ -4285,6 +4448,45 @@ fn the_command_builds_air_defence_where_units_die_to_air_attack() {
     c.blue.materiel = 300.0;
     c.tick(1.0, &view, &[]);
     assert_eq!(own(&c), 1, "the place is covered now");
+}
+
+/// The command's own sites take turns: after a Gepard, a NASAMS battery, though the hourly
+/// purchase keeps materiel under the reserve.
+#[test]
+fn the_command_orders_nasams_too() {
+    let mut c = ai_campaign();
+    let room = |c: &CampaignState, p: &crate::Place| {
+        p.owner == Side::Blue
+            && c.deploy_refusal(p.x, p.y + 0x100, DefenceKind::Nasams, &[]).is_none()
+    };
+    let a = c.places.iter().position(|p| room(&c, p)).expect("a friendly place with room");
+    let b = c
+        .places
+        .iter()
+        .position(|p| {
+            room(&c, p)
+                && dist(p.x - c.places[a].x, p.y - c.places[a].y) > tuning::AUTO_SITE_COVER * 2
+        })
+        .expect("a second one far from it");
+    let mut kinds = Vec::new();
+    for k in [a, b] {
+        let (x, y) = (c.places[k].x, c.places[k].y);
+        let view = WorldView {
+            units: vec![GroundView::gun(x + 0x40, y, Side::Blue, false)],
+            flights: vec![FlightView { x: x + 0x60, y, side: Side::Red, tag: 7 }],
+            ..WorldView::default()
+        };
+        c.blue.materiel = 50.0;
+        for _ in 0..tuning::AUTO_SITE_HITS {
+            c.tick(1.0, &view, &[Report::AaaDestroyed { index: 0, by: None }]);
+        }
+        c.blue.materiel = 150.0;
+        c.tick(1.0, &view, &[]);
+        let d = c.deployments.iter().filter(|d| d.by.is_none()).last().expect("a site ordered");
+        assert!(dist(d.x - x, d.y - y) <= tuning::AUTO_SITE_COVER);
+        kinds.push(d.kind);
+    }
+    assert_eq!(kinds, [DefenceKind::Gepard, DefenceKind::Nasams]);
 }
 
 /// While one or two players are on, the friendly side's AI earns `BLUE_FEW_PLAYERS` times its
@@ -5198,4 +5400,727 @@ fn the_enemy_strikes_the_friendly_facilities_in_turn() {
     c.rebuild_red_board(&facility_view(&c));
     let next = red_offers(&c);
     assert!(!next.is_empty() && !next.contains(&hq.id), "{next:?}");
+}
+
+/// A quick air defence mission: the friendly airfield nearest the enemy is the place defended;
+/// a raid on it takes off within `QUICK_LEAD`, and asking again while it is under way orders
+/// no second one.
+#[test]
+fn a_quick_mission_raids_its_place_at_once() {
+    let mut c = campaign("central_europe", 3);
+    let f = c.quick_front().expect("a front");
+    let p = &c.places[f.place as usize];
+    assert_eq!(p.owner, Side::Blue);
+    assert!(p.airfield.is_some(), "{}: no airfield", p.name);
+    let raids = c.raids.len();
+    let mut ev = Vec::new();
+    assert!(c.quick_attack(f.place, QuickAttack::Raid, &mut ev));
+    assert_eq!(c.raids.len(), raids + 1);
+    let r = c.raids.last().unwrap();
+    assert_eq!((r.side, r.place, r.drones), (Side::Red, f.place, false));
+    assert!(
+        matches!(r.state, RaidState::Pending { launch_at } if launch_at <= c.clock + QUICK_LEAD)
+    );
+    assert!(c.quick_attack(f.place, QuickAttack::Raid, &mut ev));
+    assert_eq!(c.raids.len(), raids + 1);
+    assert_eq!(ev.len(), 1);
+}
+
+/// A live enemy SAM site in frag range that no SEAD offer of the board's covers (a deep one,
+/// or one without a place), spotted.
+fn deep_sam(c: &mut CampaignState) -> ObjectId {
+    let bases: Vec<(i32, i32)> =
+        c.player_bases().iter().filter_map(|&b| c.site(b)).map(|s| (s.x, s.y)).collect();
+    let covered: Vec<ObjectId> = c
+        .board
+        .iter()
+        .filter_map(|o| match &o.objective {
+            Objective::Sead { sites, .. } => Some(sites.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let sam = c
+        .sites
+        .iter()
+        .filter(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .filter(|s| !covered.contains(&s.object))
+        .find(|s| bases.iter().any(|b| dist(b.0 - s.x, b.1 - s.y) <= tuning::FRAG_RANGE))
+        .expect("a deep SAM site in range")
+        .object;
+    c.tick(0.1, &WorldView::default(), &[Report::SiteSpotted { object: sam }]);
+    sam
+}
+
+fn frag_offer(c: &CampaignState, id: u32) -> MissionOffer {
+    c.board.iter().find(|o| o.id == id).expect("the frag's offer").clone()
+}
+
+/// The frag a command made (the last).
+fn fragged(c: &CampaignState) -> u32 {
+    c.frags.last().expect("a frag").id
+}
+
+#[test]
+fn a_player_frags_sead_on_a_sam_site_the_board_leaves_out() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let sam = deep_sam(&mut c);
+    let ev = c
+        .apply(P0, Command::Frag { kind: MissionKind::Sead, target: FragTarget::Sites(vec![sam]) });
+    assert!(
+        ev.unwrap().iter().any(|e| matches!(e, CampaignEvent::Message(m) if m.contains("fragged")))
+    );
+    let id = fragged(&c);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let o = frag_offer(&c, id);
+    assert_eq!(o.kind, MissionKind::Sead);
+    assert_eq!(o.fragged_by, Some(P0));
+    let Objective::Sead { sites, .. } = &o.objective else { panic!("{:?}", o.objective) };
+    assert_eq!(sites, &vec![sam]);
+    assert!(o.threat >= tuning::SAM_THREAT);
+    // Not one of the campaign's offers: they stay as many as before.
+    assert!(c.board.iter().filter(|o| o.fragged_by.is_none()).count() <= c.board_size());
+    // Flown like any offer, its objective met when the site is down.
+    c.apply(P0, take_offer(id, None, Aircraft::F16)).unwrap();
+    c.tick(1.0, &WorldView::default(), &[Report::ObjectDestroyed { object: sam, by: Some(P0) }]);
+    assert!(c.sortie(P0).unwrap().progress.achieved);
+    let rec = finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    assert!(rec.points >= MissionKind::Sead.points());
+    // Its target gone, the frag closes.
+    c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    assert!(c.frags.is_empty());
+    assert!(c.board.iter().all(|o| o.id != id));
+    assert!(c.log.iter().any(|l| l.text.starts_with("Frag closed")));
+}
+
+#[test]
+fn a_frag_needs_a_known_enemy_target_in_range() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let refuse = |c: &CampaignState, kind, target: FragTarget| {
+        c.frag_refusal(P0, kind, &target).map(|t| t.en()).unwrap_or_default()
+    };
+    // A SAM site nobody has seen (nor a SEAD offer of the board's names).
+    let hidden = c
+        .sites
+        .iter()
+        .filter(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .find(|s| !c.site_known(s))
+        .unwrap()
+        .object;
+    assert!(refuse(&c, MissionKind::Sead, FragTarget::Sites(vec![hidden])).contains("not known"));
+    // A friendly airfield, a city for a strike, the wrong kind of target, no site at all.
+    let ours = c.player_bases()[0];
+    let tabor = place_named(&c, "Tabor");
+    let city = c
+        .sites
+        .iter()
+        .find(|s| s.kind == SiteKind::City && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .filter(|s| {
+            c.frag_refusal(P0, MissionKind::Interdiction, &FragTarget::Object(s.object)).is_none()
+        })
+        .expect("an enemy city in range")
+        .object;
+    for (kind, target) in [
+        (MissionKind::Strike, FragTarget::Object(ours)),
+        (MissionKind::Strike, FragTarget::Object(city)),
+        (MissionKind::Recon, FragTarget::Object(city)),
+        (MissionKind::Escort, FragTarget::Place(tabor)),
+    ] {
+        assert!(!refuse(&c, kind, target.clone()).is_empty(), "{kind:?} {target:?}");
+    }
+    assert!(refuse(&c, MissionKind::Sead, FragTarget::Sites(Vec::new())).contains("SAM sites"));
+    // Too far from every friendly base.
+    assert!(
+        refuse(&c, MissionKind::Cap, FragTarget::Point { x: -0x10000, y: -0x10000 })
+            .contains("out of range")
+    );
+    // The right ones.
+    assert_eq!(refuse(&c, MissionKind::Interdiction, FragTarget::Object(city)), "");
+    assert_eq!(refuse(&c, MissionKind::Recon, FragTarget::Place(tabor)), "");
+    let airfield = c.places[tabor as usize].airfield.unwrap();
+    assert_eq!(refuse(&c, MissionKind::Strike, FragTarget::Object(airfield)), "");
+}
+
+#[test]
+fn sead_frag_sites_stay_close_together() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let red: Vec<(ObjectId, i32, i32)> = c
+        .sites
+        .iter()
+        .filter(|s| s.kind == SiteKind::Sam && s.alive() && c.owner(s.object) == Some(Side::Red))
+        .map(|s| (s.object, s.x, s.y))
+        .collect();
+    let far = red
+        .iter()
+        .flat_map(|a| red.iter().map(move |b| (a, b)))
+        .find(|(a, b)| dist(a.1 - b.1, a.2 - b.2) > tuning::FRAG_SPREAD)
+        .map(|(a, b)| (a.0, b.0))
+        .unwrap();
+    for k in [far.0, far.1] {
+        c.tick(0.1, &WorldView::default(), &[Report::SiteSpotted { object: k }]);
+    }
+    let why = c.frag_refusal(P0, MissionKind::Sead, &FragTarget::Sites(vec![far.0, far.1]));
+    assert!(why.unwrap().contains("too far apart"));
+    let five = FragTarget::Sites(red.iter().take(tuning::FRAG_SITES + 1).map(|s| s.0).collect());
+    assert!(c.frag_refusal(P0, MissionKind::Sead, &five).unwrap().contains("SAM sites"));
+    let twice = FragTarget::Sites(vec![far.0, far.0]);
+    assert!(c.frag_refusal(P0, MissionKind::Sead, &twice).is_some());
+}
+
+#[test]
+fn frags_are_limited_per_player_and_not_doubled() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let b = c.join("Bravo", 8, |_| false).unwrap();
+    let front = c.front(Side::Blue);
+    for &p in front.iter().take(tuning::FRAG_PER_PLAYER) {
+        c.apply(P0, Command::Frag { kind: MissionKind::Recon, target: FragTarget::Place(p) })
+            .unwrap();
+    }
+    let more = c.apply(
+        P0,
+        Command::Frag {
+            kind: MissionKind::Cap,
+            target: FragTarget::Point {
+                x: c.places[front[0] as usize].x,
+                y: c.places[front[0] as usize].y,
+            },
+        },
+    );
+    assert!(more.unwrap_err().contains("open frags"));
+    // Another player: not the same one again.
+    let again =
+        c.apply(b, Command::Frag { kind: MissionKind::Recon, target: FragTarget::Place(front[0]) });
+    assert!(again.unwrap_err().contains("already fragged"));
+    // A frag of his own he cancels; another's he may not.
+    let mine = c.frags[0].id;
+    assert!(c.apply(b, Command::CancelFrag { id: mine }).unwrap_err().contains("Only the pilot"));
+    c.apply(P0, Command::CancelFrag { id: mine }).unwrap();
+    assert_eq!(c.frags_of(P0).count(), tuning::FRAG_PER_PLAYER - 1);
+    assert!(c.log.iter().any(|l| l.text.contains("cancelled the frag")));
+}
+
+#[test]
+fn a_frag_takes_the_place_of_the_same_board_offer() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let strike = c
+        .board
+        .iter()
+        .find(|o| o.kind == MissionKind::Strike)
+        .expect("a strike on the board")
+        .clone();
+    let Objective::Strike { airfield, .. } = strike.objective else { unreachable!() };
+    c.apply(P0, Command::Frag { kind: MissionKind::Strike, target: FragTarget::Object(airfield) })
+        .unwrap();
+    assert_eq!(fragged(&c), strike.id);
+    for _ in 0..3 {
+        c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+        let same: Vec<&MissionOffer> = c
+            .board
+            .iter()
+            .filter(
+                |o| matches!(o.objective, Objective::Strike { airfield: a, .. } if a == airfield),
+            )
+            .collect();
+        assert_eq!(same.len(), 1);
+        assert_eq!((same[0].id, same[0].fragged_by), (strike.id, Some(P0)));
+    }
+    let ids: Vec<u32> = c.board.iter().map(|o| o.id).collect();
+    let unique: std::collections::BTreeSet<u32> = ids.iter().copied().collect();
+    assert_eq!(ids.len(), unique.len());
+}
+
+#[test]
+fn frags_are_never_trimmed_off_the_board() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let b = c.join("Bravo", 8, |_| false).unwrap();
+    let size = c.board_size();
+    // Four CAP frags on points behind the front, where the board has none.
+    let ours: Vec<(i32, i32)> = c
+        .places
+        .iter()
+        .filter(|p| p.owner == Side::Blue)
+        .map(|p| (p.x + 0x40, p.y))
+        .take(4)
+        .collect();
+    for (k, &(x, y)) in ours.iter().enumerate() {
+        let p = if k < 2 { P0 } else { b };
+        c.apply(p, Command::Frag { kind: MissionKind::Cap, target: FragTarget::Point { x, y } })
+            .unwrap();
+    }
+    c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    let frags = c.board.iter().filter(|o| o.fragged_by.is_some()).count();
+    assert_eq!(frags, 4);
+    assert!(c.board.len() - frags <= size);
+}
+
+#[test]
+fn a_frag_nobody_flies_expires_and_a_flown_one_stays() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let front = c.front(Side::Blue);
+    let (a, b) = (front[0], front[1]);
+    c.apply(P0, Command::Frag { kind: MissionKind::Recon, target: FragTarget::Place(a) }).unwrap();
+    let idle = fragged(&c);
+    c.apply(P0, Command::Frag { kind: MissionKind::Recon, target: FragTarget::Place(b) }).unwrap();
+    let flown = fragged(&c);
+    c.tick(1.0, &WorldView::default(), &[]);
+    c.apply(P0, take_offer(flown, None, Aircraft::F16)).unwrap();
+    // A flown frag is not taken back.
+    assert!(c.apply(P0, Command::CancelFrag { id: flown }).unwrap_err().contains("being flown"));
+    for _ in 0..(tuning::FRAG_EXPIRY / tuning::BOARD_REFRESH) as usize + 2 {
+        c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    }
+    assert!(c.frag_for(idle).is_none());
+    assert!(c.log.iter().any(|l| l.text.starts_with("Frag expired")));
+    assert!(c.frag_for(flown).is_some());
+    assert!(c.board.iter().any(|o| o.id == flown));
+    // Back home without the photos: it stays for its time again, then expires.
+    c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap();
+    c.tick(tuning::FRAG_EXPIRY - tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    assert!(c.frag_for(flown).is_some());
+    c.tick(2.0 * tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    assert!(c.frag_for(flown).is_none());
+}
+
+#[test]
+fn a_recon_frag_closes_with_new_photos() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let place = c.front(Side::Blue)[0];
+    c.apply(P0, Command::Frag { kind: MissionKind::Recon, target: FragTarget::Place(place) })
+        .unwrap();
+    c.tick(1.0, &WorldView::default(), &[]);
+    let mut ev = Vec::new();
+    c.gain_intel(place, &mut ev);
+    c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+    assert!(c.frags.is_empty());
+}
+
+#[test]
+fn the_ai_flies_a_frag_nobody_takes_once() {
+    let mut c = campaign("central_europe", 3);
+    c.rules = Some(CampaignRules::default());
+    c.tick(1.0, &WorldView::default(), &[]);
+    let sam = deep_sam(&mut c);
+    c.apply(P0, Command::Frag { kind: MissionKind::Sead, target: FragTarget::Sites(vec![sam]) })
+        .unwrap();
+    let id = fragged(&c);
+    // Ahead of the campaign's offers in the AI's queue.
+    c.tick(1.0, &WorldView::default(), &[]);
+    assert_eq!(c.ai_schedule(Side::Blue).first().map(|s| s.0), Some(id));
+    for _ in 0..10 {
+        c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+        if c.frag_for(id).is_some_and(|f| f.ai_flown) {
+            break;
+        }
+    }
+    let f = c.frag_for(id).expect("still open while the AI flies it").clone();
+    assert!(f.ai_flown);
+    assert!(c.ai_mission_for(id).is_some_and(AiMission::open));
+    // Its flight done (the site stands), the AI does not go again.
+    let m = c.ai_missions.iter_mut().find(|m| m.offer.id == id).unwrap();
+    m.alive.iter_mut().for_each(|a| *a = false);
+    m.due.iter_mut().for_each(|d| *d = None);
+    for _ in 0..10 {
+        c.tick(tuning::BOARD_REFRESH, &WorldView::default(), &[]);
+        assert!(c.ai_missions.iter().filter(|m| m.offer.id == id).count() <= 1);
+    }
+    assert!(!c.ai_schedule(Side::Blue).iter().any(|s| s.0 == id));
+}
+
+#[test]
+fn frags_are_saved_with_the_campaign() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let place = c.front(Side::Blue)[0];
+    c.apply(P0, Command::Frag { kind: MissionKind::Cas, target: FragTarget::Place(place) })
+        .unwrap();
+    let json = serde_json::to_string(&c).unwrap();
+    let d: CampaignState = serde_json::from_str(&json).unwrap();
+    assert_eq!(c, d);
+    assert_eq!(d.frags.len(), 1);
+    // A save from before the frags loads without them.
+    let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
+    old.as_object_mut().unwrap().remove("frags");
+    let e: CampaignState = serde_json::from_value(old).unwrap();
+    assert!(e.frags.is_empty());
+}
+
+/// What a frag of a board offer's kind goes for to take on the offer's target (None: not a
+/// kind players frag). An objective of such an offer that frags have no target for fails the
+/// parity test: a new kind of board target needs its frag target too.
+fn board_frag_target(o: &MissionOffer) -> Option<FragTarget> {
+    if !FRAG_KINDS.contains(&o.kind) {
+        return None;
+    }
+    Some(match &o.objective {
+        Objective::Sead { sites, .. } => FragTarget::Sites(vec![*sites.first()?]),
+        Objective::Strike { airfield, .. } => FragTarget::Object(*airfield),
+        Objective::Interdict { object, .. } => FragTarget::Object(*object),
+        Objective::AntiShip { ship } => FragTarget::Object(*ship),
+        Objective::Recon { place, .. } | Objective::Cas { place, .. } => FragTarget::Place(*place),
+        Objective::Battery { battery, .. } => FragTarget::Battery(*battery),
+        Objective::Armour { convoy, .. } | Objective::Support { convoy, .. } => {
+            FragTarget::Convoy(*convoy)
+        }
+        Objective::Facility { facility, .. } => FragTarget::Facility(*facility),
+        Objective::Cap { x, y } => FragTarget::Point { x: *x, y: *y },
+        other => panic!("{}: a {:?} offer frags have no target for: {other:?}", o.title, o.kind),
+    })
+}
+
+/// Every board offer of a kind players frag: a frag of that kind may go for its target (in
+/// frag range), the map rings it, and the frag's offer has the board's objective. The names
+/// of the objectives checked.
+fn frags_cover_the_board(
+    c: &CampaignState,
+    view: &WorldView,
+) -> std::collections::BTreeSet<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for o in c.board.iter().filter(|o| o.fragged_by.is_none()) {
+        let Some(t) = board_frag_target(o) else { continue };
+        let why = c.frag_refusal(P0, o.kind, &t).map(|w| w.en());
+        if why.as_deref().is_some_and(|w| w.contains("out of range")) {
+            continue;
+        }
+        assert_eq!(why, None, "{}: {t:?}", o.title);
+        if o.kind != MissionKind::Cap {
+            let map = c.frag_candidates(o.kind, view);
+            assert!(map.iter().any(|(k, ..)| *k == t), "{}: {t:?} not on the map", o.title);
+        }
+        let mut f = c.clone();
+        f.apply(P0, Command::Frag { kind: o.kind, target: t.clone() }).unwrap();
+        f.board_at = f64::MIN;
+        f.tick(0.1, view, &[]);
+        let id = f.frags.last().unwrap().id;
+        let mine = f.board.iter().find(|m| m.id == id).expect("the frag's offer");
+        assert_eq!(
+            std::mem::discriminant(&mine.objective),
+            std::mem::discriminant(&o.objective),
+            "{}",
+            o.title
+        );
+        let name = format!("{:?}", o.objective);
+        seen.insert(name.split([' ', '{']).next().unwrap_or("").to_string());
+    }
+    seen
+}
+
+/// The frags go for every kind of target the board offers for their kinds of mission (deep
+/// cities and airfields, strategic facilities, a place's guns, batteries, TELs and launch
+/// sites, armour columns, ...).
+#[test]
+fn frags_go_for_every_target_the_board_offers() {
+    let mut seen = std::collections::BTreeSet::new();
+    // The enemy's places with guns, its strategic facilities, an Iskander TEL on its way to
+    // fire and an Iskander launch site.
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let mut view = facility_view(&c);
+    for p in c.places.iter().filter(|p| p.owner == Side::Red) {
+        view.units.push(GroundView::gun(p.x + 10, p.y, Side::Red, true));
+    }
+    let red = c.places.iter().find(|p| p.owner == Side::Red && p.airfield.is_some()).unwrap();
+    let (rx, ry, airfield) = (red.x, red.y, red.airfield.unwrap());
+    let tel = c.id();
+    c.missile_strikes.push(crate::missile_strikes::MissileStrike {
+        id: tel,
+        side: Side::Red,
+        missile: crate::missile_strikes::StrikeMissile::Iskander,
+        target: c.player_bases()[0],
+        place: None,
+        from: (rx, ry),
+        base: airfield,
+        firing: (rx + 0x40, ry),
+        count: 2,
+        state: crate::missile_strikes::StrikeState::Moving,
+        unit: Some(0),
+        hits: 0,
+        down: 0,
+        site: None,
+        ended_at: 0.0,
+        away: false,
+        facility: None,
+        ordered: None,
+    });
+    let mut site = c.new_site(DefenceKind::IskanderSite, rx - 0x40, ry);
+    (site.built, site.seen, site.unit) = (true, true, Some(1));
+    c.deployments.push(site);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    // The columns: the enemy's to stop, ours to clear the way for.
+    let (mut c, k) = launched();
+    let red = c.convoys.iter().find(|v| v.side == Side::Red).unwrap().id;
+    let mut view = at_target(&c, k, &[ConvoyUnit::Tank, ConvoyUnit::Carrier], true);
+    let mut enemy = GroundView::gun(1000, 1000, Side::Red, true);
+    enemy.vehicle = Some(ConvoyUnit::Tank);
+    enemy.convoy = red;
+    view.units.push(enemy);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    // A forward battery.
+    let mut c = campaign_on_terrain("desert_storm", 6);
+    let (_, x, y) = deployed(&mut c).expect("battery");
+    let view = WorldView {
+        units: (0..4).map(|k| GroundView::gun(x + 10 * k, y, Side::Red, true)).collect(),
+        ..Default::default()
+    };
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    seen.extend(frags_cover_the_board(&c, &view));
+    for kind in
+        ["Sead", "Strike", "Interdict", "Facility", "Recon", "Cas", "Battery", "Armour", "Support"]
+    {
+        assert!(seen.contains(kind), "no {kind} offer checked: {seen:?}");
+    }
+}
+
+/// An interdiction frag on a strategic facility: its building's unit is the objective, and
+/// the frag closes once it is destroyed. One just rebuilt is left alone a while, as the board
+/// does.
+#[test]
+fn an_interdiction_frag_goes_for_a_facility() {
+    let mut c = ai_campaign();
+    c.ensure_facilities(&[]);
+    let view = facility_view(&c);
+    let (target, ..) = c
+        .frag_candidates(MissionKind::Interdiction, &view)
+        .into_iter()
+        .find(|(t, ..)| matches!(t, FragTarget::Facility(_)))
+        .expect("an enemy facility in reach");
+    let FragTarget::Facility(id) = target else { unreachable!() };
+    let title = c.frag_title(MissionKind::Interdiction, &target).en();
+    assert!(title.starts_with("Strike - "), "{title}");
+    c.apply(P0, Command::Frag { kind: MissionKind::Interdiction, target: target.clone() }).unwrap();
+    c.tick(1.0, &view, &[]);
+    let o = frag_offer(&c, fragged(&c));
+    let k = c.facilities.iter().position(|f| f.id == id).unwrap() as u32;
+    assert_eq!(o.objective, Objective::Facility { facility: id, aaa: vec![k] });
+    // Destroyed: the frag closes.
+    let at = c.facilities[k as usize].clone();
+    c.facilities[k as usize].destroyed_at = Some(c.clock);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    assert!(c.frags.is_empty());
+    // Rebuilt just now: not yet.
+    c.facilities[k as usize] = Facility { restored_at: Some(c.clock), ..at };
+    let why = c.frag_refusal(P0, MissionKind::Interdiction, &target).unwrap();
+    assert!(why.contains("valid target"), "{why}");
+    assert!(
+        !c.frag_candidates(MissionKind::Interdiction, &view).iter().any(|(t, ..)| *t == target)
+    );
+}
+
+/// An interdiction frag on an airfield is a deep strike (the board's): its runway is the
+/// objective.
+#[test]
+fn an_interdiction_frag_on_an_airfield_is_a_deep_strike() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let (target, ..) = c
+        .frag_candidates(MissionKind::Interdiction, &WorldView::default())
+        .into_iter()
+        .find(|(t, ..)| {
+            matches!(t, FragTarget::Object(k) if c.site(*k).unwrap().kind == SiteKind::Airfield)
+        })
+        .expect("an enemy airfield in reach");
+    let FragTarget::Object(airfield) = target else { unreachable!() };
+    assert!(c.frag_title(MissionKind::Interdiction, &target).en().starts_with("Deep strike"));
+    c.apply(P0, Command::Frag { kind: MissionKind::Interdiction, target }).unwrap();
+    c.tick(1.0, &WorldView::default(), &[]);
+    let o = frag_offer(&c, fragged(&c));
+    assert_eq!(o.kind, MissionKind::Interdiction);
+    assert!(matches!(o.objective, Objective::Strike { airfield: a, .. } if a == airfield));
+}
+
+/// A CAS frag on the enemy's armour column takes the board's offer for it; the column stopped,
+/// the frag closes.
+#[test]
+fn a_cas_frag_goes_for_an_armour_column() {
+    let (mut c, k) = launched();
+    let red = c.convoys.iter().find(|v| v.side == Side::Red).unwrap().id;
+    let mut view = at_target(&c, k, &[ConvoyUnit::Tank], true);
+    let mut enemy = GroundView::gun(1000, 1000, Side::Red, true);
+    enemy.vehicle = Some(ConvoyUnit::Tank);
+    enemy.convoy = red;
+    view.units.push(enemy);
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    let board = c
+        .board
+        .iter()
+        .find(|o| matches!(o.objective, Objective::Armour { convoy, .. } if convoy == red))
+        .expect("the board's armour offer")
+        .clone();
+    let target = FragTarget::Convoy(red);
+    if c.frag_refusal(P0, MissionKind::Cas, &target).is_some_and(|w| w.contains("out of range")) {
+        return;
+    }
+    c.apply(P0, Command::Frag { kind: MissionKind::Cas, target }).unwrap();
+    // It took the board offer's place, with its id.
+    assert_eq!(fragged(&c), board.id);
+    c.tick(1.0, &view, &[]);
+    let o = frag_offer(&c, board.id);
+    assert_eq!(o.fragged_by, Some(P0));
+    assert_eq!(o.objective, board.objective);
+    assert_eq!(c.board.iter().filter(|o| o.objective == board.objective).count(), 1);
+    // Its vehicles all down: closed.
+    view.units.last_mut().unwrap().alive = false;
+    c.board_at = f64::MIN;
+    c.tick(1.0, &view, &[]);
+    assert!(c.frags.is_empty());
+}
+
+/// The players order Tomahawks from a carrier group's escorts at a target of their choice, for
+/// materiel: not without it, not in the Vietnam era or without a carrier, not twice in a row;
+/// the ships fire once they are programmed, an order still waiting survives a save, and one
+/// whose target is gone meanwhile is called off with its materiel back.
+#[test]
+fn tomahawks_are_ordered_for_materiel() {
+    use crate::missile_strikes::{StrikeMissile, StrikeState};
+    let view = WorldView::default();
+    let mut c = campaign("persian_gulf", 1);
+    assert!(c.tomahawks_offered());
+    let cands = c.tomahawk_candidates(&view);
+    let (target, x, y) = cands
+        .iter()
+        .find(|t| matches!(&t.0, FragTarget::Object(k) if c.site(*k).unwrap().kind == SiteKind::Airfield))
+        .cloned()
+        .expect("an enemy airfield to aim at");
+    // Every candidate is the enemy's, and none is a city or a point.
+    assert!(cands.iter().all(|t| !matches!(t.0, FragTarget::Point { .. } | FragTarget::Place(_))));
+    let order = |c: &mut CampaignState, t: &FragTarget, n: u8| {
+        c.apply(P0, Command::OrderTomahawks { target: t.clone(), count: n })
+    };
+    // Not without the materiel, nor more than a salvo, nor at a friendly base or a bare point.
+    c.blue.materiel = 3.0 * tuning::TOMAHAWK_COST - 1.0;
+    assert!(order(&mut c, &target, 3).is_err());
+    c.blue.materiel = 100.0;
+    assert!(order(&mut c, &target, tuning::TOMAHAWK_MAX + 1).is_err());
+    assert!(order(&mut c, &target, 0).is_err());
+    let own = c.bases(Side::Blue)[0];
+    assert!(order(&mut c, &FragTarget::Object(own), 2).is_err());
+    assert!(order(&mut c, &FragTarget::Point { x, y }, 2).is_err());
+    assert_eq!(c.blue.materiel, 100.0);
+    // Ordered: paid for, on the log, the ships preparing.
+    let ev = order(&mut c, &target, 3).unwrap();
+    assert_eq!(c.blue.materiel, 100.0 - 3.0 * tuning::TOMAHAWK_COST);
+    assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(_))));
+    let s = c.missile_strikes.last().unwrap().clone();
+    assert_eq!((s.missile, s.count, s.side), (StrikeMissile::Tomahawk, 3, Side::Blue));
+    assert!(matches!(s.state, StrikeState::Preparing { .. }));
+    // The ships are busy with it for a while.
+    assert!(order(&mut c, &target, 1).is_err());
+    // It survives a save while it waits.
+    let mut loaded: CampaignState =
+        serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    loaded.after_load();
+    assert!(loaded.missile_strikes.last().unwrap().open());
+    // Programmed, the missiles leave: aimed at the airfield's object, the rest round it.
+    let ev = c.tick(tuning::TOMAHAWK_PREPARE + 1.0, &view, &[]);
+    let fire = ev.iter().find_map(|e| match e {
+        CampaignEvent::LauncherFire { missile: StrikeMissile::Tomahawk, aims, tag, .. } => {
+            Some((aims.clone(), *tag))
+        }
+        _ => None,
+    });
+    let (aims, tag) = fire.expect("the ships never fired");
+    assert_eq!(aims.len(), 3);
+    assert_eq!(
+        aims[0],
+        (
+            (x, y),
+            Some(match target {
+                FragTarget::Object(k) => k,
+                _ => 0,
+            })
+        )
+    );
+    assert!(aims[1..].iter().all(|a| a.1.is_none()));
+    // Two hit, one is shot down: the strike is over.
+    let reports = [
+        Report::MissilesAway { tag },
+        Report::MissileImpact { tag: tag + 1, kills: 1 },
+        Report::MissileImpact { tag: tag + 2, kills: 0 },
+        Report::FlightDestroyed { tag: tag + 3, side: Side::Blue, x, y, by: None },
+    ];
+    c.tick(1.0, &view, &reports);
+    let s = c.missile_strikes.iter().find(|s| s.ordered.is_some()).unwrap();
+    assert_eq!((s.hits, s.down, s.state), (2, 1, StrikeState::Ended));
+    // The next order only after the ships' rest.
+    assert!(order(&mut c, &target, 1).is_err());
+    c.tick(tuning::TOMAHAWK_REST, &view, &[]);
+    c.blue.materiel = 100.0;
+    order(&mut c, &target, 2).unwrap();
+    // Its target destroyed before the launch: called off, the materiel back.
+    let FragTarget::Object(k) = target else { unreachable!() };
+    c.sites.iter_mut().find(|s| s.object == k).unwrap().destroyed_at = Some(c.clock);
+    let before = c.blue.materiel;
+    let ev = c.tick(tuning::TOMAHAWK_PREPARE + 1.0, &view, &[]);
+    assert!(!ev.iter().any(|e| matches!(e, CampaignEvent::LauncherFire { .. })));
+    assert!(c.blue.materiel >= before + 2.0 * tuning::TOMAHAWK_COST);
+
+    // None in the Vietnam era, and none where no carrier group sails.
+    let t = theater("vietnam");
+    let mut setup = campaign("vietnam", 4).setup.clone();
+    setup.era = stealth_mission::Era::Vietnam;
+    let v = CampaignState::new(setup, &t.world);
+    assert!(!v.tomahawks_offered() && v.tomahawk_refusal(None, 2).is_some());
+    let ce = campaign("central_europe", 3);
+    assert!(!ce.tomahawks_offered() && ce.tomahawk_refusal(None, 2).is_some());
+}
+
+/// Ukraine's forward arming and refuelling points are the helicopters' bases: a helicopter
+/// with no base chosen flies from the one nearest its target, a jet from none of them; they
+/// are no places, and one behind the enemy's line is not flown from.
+#[test]
+fn helicopters_fly_from_the_forward_points() {
+    let mut c = campaign("ukraine", 9);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let farps = c.farps();
+    assert_eq!(farps.len(), 8);
+    for &f in &farps {
+        let s = c.site(f).unwrap();
+        assert!(s.name.starts_with("FARP "), "{s:?}");
+        assert!(c.places.iter().all(|p| !p.members.contains(&f)));
+    }
+    assert!(
+        farps.iter().all(|f| !c.player_bases().contains(f) && !c.bases(Side::Blue).contains(f))
+    );
+    assert!(farps.iter().all(|f| c.player_bases_for(Aircraft::AH64).contains(f)));
+    assert_eq!(c.player_bases_for(Aircraft::F117), c.player_bases());
+    // An offer a gunship may fly, nearer a forward point than its airfield.
+    let near = |c: &CampaignState, k: ObjectId, o: &MissionOffer| {
+        let s = c.site(k).unwrap();
+        dist(s.x - o.x, s.y - o.y)
+    };
+    let o = c
+        .board
+        .iter()
+        .find(|o| {
+            o.kind.flyable_by(Aircraft::AH64)
+                && o.kind.flyable_by(Aircraft::F117)
+                && c.offer_flyable(o, Aircraft::AH64).is_ok()
+                && farps.iter().any(|&f| near(&c, f, o) < near(&c, o.base, o))
+        })
+        .cloned()
+        .expect("an offer near the front");
+    assert!(c.apply(P0, take_offer(o.id, Some(farps[0]), Aircraft::F117)).is_err());
+    c.apply(P0, take_offer(o.id, None, Aircraft::AH64)).unwrap();
+    let base = c.sortie(P0).unwrap().base;
+    assert!(farps.contains(&base), "{base}");
+    assert!(farps.iter().all(|&f| near(&c, f, &o) >= near(&c, base, &o)));
+    // The front passes one: it is the enemy's.
+    let p = c.site(farps[0]).unwrap().place.unwrap();
+    c.places[p as usize].owner = Side::Red;
+    assert!(!c.farps().contains(&farps[0]));
+    assert_eq!(c.owner(farps[0]), Some(Side::Red));
 }

@@ -14,7 +14,6 @@
 
 use bevy::prelude::*;
 
-use crate::aircraft::AircraftKind;
 use crate::avionics::{LockRequest, Unlock};
 use crate::input::{Action, ActionEvent};
 use crate::intruder::crew::{Shared, crew_panel, share_step};
@@ -77,7 +76,7 @@ fn crewed(
     settings: &crate::settings::Settings,
     combat: Option<&crate::combat::Combat>,
 ) -> Option<bool> {
-    let c = combat.filter(|_| settings.aircraft == AircraftKind::Tornado)?;
+    let c = combat.filter(|_| settings.aircraft.wso_systems())?;
     let me = c.sim.active_pilot();
     let v = c.sim.crew_view(me)?;
     if v.owner == me { v.gunner.filter(|&g| g != me).map(|_| true) } else { Some(false) }
@@ -93,10 +92,7 @@ fn share(
     mut panel: ResMut<TornadoPanel>,
     mut state: Local<Shared>,
 ) {
-    let crew = combat
-        .as_deref()
-        .filter(|_| settings.aircraft == AircraftKind::Tornado)
-        .and_then(crew_panel);
+    let crew = combat.as_deref().filter(|_| settings.aircraft.wso_systems()).and_then(crew_panel);
     let (Some((me, shared)), Some(c)) = (crew, campaign.as_deref_mut()) else {
         *state = Shared::default();
         return;
@@ -206,7 +202,7 @@ fn weapon_notice(
 ) {
     let sel = combat
         .as_deref()
-        .filter(|_| settings.aircraft == AircraftKind::Tornado)
+        .filter(|_| settings.aircraft.wso_systems())
         .map(|c| crate::tomcat::avionics::selection(&c.sim));
     let Some(sel) = sel else {
         *last = None;
@@ -240,7 +236,7 @@ fn log(
     mut since: Local<f32>,
 ) {
     *since += time.delta_secs();
-    if *since < 1.0 || settings.aircraft != AircraftKind::Tornado {
+    if *since < 1.0 || !settings.aircraft.wso_systems() {
         return;
     }
     *since = 0.0;

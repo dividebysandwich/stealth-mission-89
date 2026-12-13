@@ -13,11 +13,13 @@ use stealth_i18n::text;
 use stealth_mission::Mission;
 
 use crate::Sim;
+use crate::cannon;
 use crate::math::{approx, bearing, s16};
 use crate::radar::DetectCtx;
 use crate::radar::detect;
 use crate::rng::Rng;
 use crate::types::*;
+use stealth_formats::Span;
 
 /// Metres per map unit (32 world units of 0.48828125 m).
 pub const M_PER_MAP: f64 = 15.625;
@@ -61,6 +63,7 @@ const LAND_TRIES: usize = 12;
 pub(crate) fn ring_spot(
     rng: &mut Rng,
     water: &Water,
+    span: Span,
     (x, y): (i32, i32),
     lo: i32,
     hi: i32,
@@ -68,8 +71,8 @@ pub(crate) fn ring_spot(
     (0..LAND_TRIES).find_map(|_| {
         let t = rng.random(0x4000) as f64 * 4.0 / 65536.0 * std::f64::consts::TAU;
         let r = (lo + rng.random(hi - lo)) as f64;
-        let ux = (x + (t.sin() * r) as i32).clamp(0x40, 0x7FC0);
-        let uy = (y - (t.cos() * r) as i32).clamp(0x40, 0x7FC0);
+        let ux = span.clamp_x(x + (t.sin() * r) as i32, 0x40);
+        let uy = span.clamp_y(y - (t.cos() * r) as i32, 0x40);
         (!water.wet(ux, uy)).then_some((ux, uy, t))
     })
 }
@@ -91,16 +94,17 @@ impl Positions {
         &mut self,
         rng: &mut Rng,
         water: &Water,
+        span: Span,
         centre: (i32, i32),
         lo: i32,
         hi: i32,
     ) -> Option<(i32, i32, f64)> {
         if self.0.is_empty() {
-            let (x, y, t) = ring_spot(rng, water, centre, lo, hi)?;
+            let (x, y, t) = ring_spot(rng, water, span, centre, lo, hi)?;
             let mut cells: Vec<_> = POSITION_CELLS
                 .iter()
                 .rev()
-                .map(|&(dx, dy)| ((x + dx).clamp(0x40, 0x7FC0), (y + dy).clamp(0x40, 0x7FC0), t))
+                .map(|&(dx, dy)| (span.clamp_x(x + dx, 0x40), span.clamp_y(y + dy, 0x40), t))
                 .filter(|&(x, y, _)| !water.wet(x, y))
                 .collect();
             cells.dedup_by_key(|c| (c.0, c.1));
@@ -119,6 +123,35 @@ pub const SA14: i32 = 0x21;
 pub const STINGER: i32 = 46;
 pub const PATRIOT: i32 = 45;
 pub const NASAMS: i32 = 51;
+/// The I-Hawk battery's MIM-23B (the eras before the Patriot); not the enemy's Hawk sites'
+/// missile, which keeps the classic flight.
+pub const HAWK: i32 = 68;
+/// The Chaparral's MIM-72 (missile table index), its slant range and highest target (m).
+pub const MIM72: i32 = 69;
+const CHAPARRAL_REACH: f64 = 6000.0;
+const CHAPARRAL_CEILING: f64 = 3000.0;
+/// The Chaparral's launch station (tools/models/air_defence.py `chaparral`, m: x right, y
+/// forward, z up): its ring's centre from the vehicle's origin, the rails' trunnions from the
+/// ring's centre, and each missile on its rail from the trunnions (rails level), in firing order.
+pub const CHAPARRAL_TURRET: [f64; 3] = [0.0, -0.812, 1.584];
+pub const CHAPARRAL_TRUNNION: [f64; 3] = [0.0, -0.067, 1.053];
+pub const CHAPARRAL_MISSILES: [[f64; 3]; 4] =
+    [[-1.09, 0.35, 0.33], [1.09, 0.35, 0.33], [-1.09, 0.35, -0.33], [1.09, 0.35, -0.33]];
+/// The KS-19's slant range and highest target (m).
+const KS19_REACH: f64 = 12_500.0;
+const KS19_CEILING: f64 = 9_000.0;
+/// The KS-19 battery's SON-9 Fire Can gun laying radar for [`detect`]: lethality (km), threat
+/// tier, no Doppler (low flyers hide in the ground clutter, as from the classic radars).
+const FIRE_CAN: (i32, i32, i32) = (30, 2, 0);
+/// A KS-19 is laid by the Fire Can this close to it (map units, ~500 m: its battery's).
+pub const FIRE_CAN_LINK: i32 = 32;
+/// The Fire Can's search scan when it has nothing to track (rad/s, ~6 rpm).
+const FIRE_CAN_SCAN: f64 = 0.63;
+/// A KS-19's aim and fuse errors (one standard deviation: rad, share of the flight time)
+/// laid on the Fire Can's track, and laid by eye without it (its radar destroyed, or the
+/// target not on its scope): much wider, the bursts scattered round and along the line.
+pub(crate) const KS19_LAID: (f64, f64) = (0.005, 0.008);
+pub(crate) const KS19_BY_EYE: (f64, f64) = (0.03, 0.15);
 /// Launcher of a MANPADS missile (fire and forget: no launcher radar to keep its lock).
 pub const MANPADS_LAUNCHER: i32 = 1;
 
@@ -184,6 +217,37 @@ pub enum GroundKind {
     DroneFactory,
     TankFactory,
     Headquarters,
+    /// KS-19: the 100 mm heavy flak gun, towed, in batteries of four to six (the Vietnam era's
+    /// 57/100 mm batteries mix S-60s and KS-19s): timed shells up to some 9 km, slow to fire,
+    /// bigger bursts.
+    Ks19,
+    /// M163 VADS: the 20 mm Vulcan on an M113 hull, the friendly gun of the eras before the
+    /// Gepard (it stands in for one): shorter reach (about 1.2 km effective, 2 km at most).
+    M163,
+    /// MIM-23 I-Hawk M192 launcher: three missiles, fires on its battery radar's track.
+    HawkLauncher,
+    /// The Hawk battery's radar (AN/MPQ-46 high power illuminator): tracks for the launchers
+    /// around it.
+    HawkRadar,
+    /// T-55 main battle tank (100 mm gun).
+    T55,
+    /// BTR-60 armoured personnel carrier (14.5 mm machine gun, a rifle squad).
+    Btr60,
+    /// T-72 main battle tank (125 mm gun).
+    T72,
+    /// M48 Patton main battle tank (90 mm gun).
+    M48,
+    /// M113 armoured personnel carrier (.50 machine gun, a rifle squad).
+    M113,
+    /// SON-9 Fire Can: the KS-19 battery's gun laying radar, a van with its dish on the roof.
+    /// It tracks for the guns around it, which fire on its track by day or night and through
+    /// cloud; without it they lay by eye, far less accurately. No gun of its own.
+    FireCan,
+    /// M48 Chaparral: four MIM-72 infrared missiles on a launch station that turns and
+    /// elevates, on an M730 tracked carrier. The friendly short range missile of the Vietnam
+    /// era and the Cold War (1969 to 1998): it turns its rails onto the target before it fires
+    /// (`campaign_sam_vehicles`).
+    Chaparral,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -192,15 +256,18 @@ pub enum GroundKind {
 pub enum SamBattery {
     Patriot,
     Nasams,
+    /// The MIM-23 I-Hawk: the Patriot's forerunner, the eras before it (it stands in for one).
+    Hawk,
 }
 
 impl SamBattery {
-    pub const ALL: [SamBattery; 2] = [SamBattery::Patriot, SamBattery::Nasams];
+    pub const ALL: [SamBattery; 3] = [SamBattery::Patriot, SamBattery::Nasams, SamBattery::Hawk];
 
     pub fn radar(self) -> GroundKind {
         match self {
             SamBattery::Patriot => GroundKind::PatriotRadar,
             SamBattery::Nasams => GroundKind::NasamsRadar,
+            SamBattery::Hawk => GroundKind::HawkRadar,
         }
     }
 
@@ -208,6 +275,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => GroundKind::PatriotLauncher,
             SamBattery::Nasams => GroundKind::NasamsLauncher,
+            SamBattery::Hawk => GroundKind::HawkLauncher,
         }
     }
 
@@ -216,6 +284,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => PATRIOT,
             SamBattery::Nasams => NASAMS,
+            SamBattery::Hawk => HAWK,
         }
     }
 
@@ -229,6 +298,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_ROUNDS,
             SamBattery::Nasams => crate::campaign::NASAMS_ROUNDS,
+            SamBattery::Hawk => crate::campaign::HAWK_ROUNDS,
         }
     }
 
@@ -237,6 +307,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_ELEVATION,
             SamBattery::Nasams => crate::campaign::NASAMS_ELEVATION,
+            SamBattery::Hawk => crate::campaign::HAWK_ELEVATION,
         }
     }
 
@@ -245,6 +316,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::campaign::PATRIOT_REACH,
             SamBattery::Nasams => crate::campaign::NASAMS_REACH,
+            SamBattery::Hawk => crate::campaign::HAWK_REACH,
         }
     }
 
@@ -253,6 +325,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::station::PATRIOT_MAX_RANGE,
             SamBattery::Nasams => crate::station::NASAMS_MAX_RANGE,
+            SamBattery::Hawk => crate::station::HAWK_MAX_RANGE,
         }
     }
 
@@ -266,6 +339,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => crate::station::PATRIOT_STOCK,
             SamBattery::Nasams => crate::station::NASAMS_STOCK,
+            SamBattery::Hawk => crate::station::HAWK_STOCK,
         }
     }
 
@@ -274,6 +348,7 @@ impl SamBattery {
         match self {
             SamBattery::Patriot => "PATRIOT",
             SamBattery::Nasams => "NASAMS",
+            SamBattery::Hawk => "HAWK",
         }
     }
 }
@@ -308,6 +383,17 @@ impl GroundKind {
             GroundKind::DroneFactory => "Drone factory",
             GroundKind::TankFactory => "Tank factory",
             GroundKind::Headquarters => "Headquarters",
+            GroundKind::Ks19 => "KS-19",
+            GroundKind::M163 => "M163 VADS",
+            GroundKind::HawkLauncher => "I-Hawk launcher",
+            GroundKind::HawkRadar => "I-Hawk radar",
+            GroundKind::T55 => "T-55",
+            GroundKind::Btr60 => "BTR-60",
+            GroundKind::T72 => "T-72",
+            GroundKind::M48 => "M48 Patton",
+            GroundKind::M113 => "M113",
+            GroundKind::FireCan => "SON-9 Fire Can",
+            GroundKind::Chaparral => "M48 Chaparral",
         }
     }
 
@@ -338,7 +424,7 @@ impl GroundKind {
     /// radar, a drone command center, a tank or an infantry fighting vehicle.
     pub fn unarmed(self) -> bool {
         self.battery().is_some()
-            || matches!(self, GroundKind::DroneCenter | GroundKind::Usv)
+            || matches!(self, GroundKind::DroneCenter | GroundKind::Usv | GroundKind::FireCan)
             || self.missile_launcher()
             || self.armour()
             || self.truck()
@@ -390,12 +476,32 @@ impl GroundKind {
 
     /// A main battle tank.
     pub fn tank(self) -> bool {
-        matches!(self, GroundKind::T90 | GroundKind::Leopard2)
+        matches!(
+            self,
+            GroundKind::T90
+                | GroundKind::Leopard2
+                | GroundKind::T55
+                | GroundKind::T72
+                | GroundKind::M48
+        )
     }
 
     /// An infantry fighting vehicle: carries the troops that take a place.
     pub fn carrier(self) -> bool {
-        matches!(self, GroundKind::Bradley | GroundKind::Bmp2)
+        matches!(
+            self,
+            GroundKind::Bradley | GroundKind::Bmp2 | GroundKind::Btr60 | GroundKind::M113
+        )
+    }
+
+    /// An armoured personnel carrier: a machine gun, not an autocannon (BTR-60, M113).
+    pub fn apc(self) -> bool {
+        matches!(self, GroundKind::Btr60 | GroundKind::M113)
+    }
+
+    /// An older tank (T-55, M48): a smaller gun, slower to lay, a shorter reach.
+    pub fn old_tank(self) -> bool {
+        matches!(self, GroundKind::T55 | GroundKind::M48)
     }
 
     /// A tank or an infantry fighting vehicle: fights other ground units.
@@ -403,19 +509,31 @@ impl GroundKind {
         self.tank() || self.carrier()
     }
 
-    /// Goes with a convoy: armour and the tracked air defence guns.
+    /// Goes with a convoy: armour, the tracked air defence guns and missile vehicles.
     pub fn mobile(self) -> bool {
-        self.armour() || self.supply() || self.tracked_gun()
+        self.armour() || self.supply() || self.tracked_gun() || self.sam_vehicle()
+    }
+
+    /// A tracked air defence missile vehicle (the Chaparral): its launch station turns and
+    /// elevates onto the target, and it fires once it points at it.
+    pub fn sam_vehicle(self) -> bool {
+        self == GroundKind::Chaparral
     }
 
     /// A tracked air defence gun (an anti-aircraft tank).
     pub fn tracked_gun(self) -> bool {
-        matches!(self, GroundKind::Zsu | GroundKind::Gepard | GroundKind::Zsu572)
+        matches!(self, GroundKind::Zsu | GroundKind::Gepard | GroundKind::Zsu572 | GroundKind::M163)
     }
 
-    /// Fires 57 mm shells with a timed fuse that burst in flak puffs.
+    /// The friendly side's air defence gun (a Gepard, or the M163 standing in for one): manned
+    /// at a console, fires the rounds it carries (refilled from its stockpile).
+    pub fn blue_gun(self) -> bool {
+        matches!(self, GroundKind::Gepard | GroundKind::M163)
+    }
+
+    /// Fires 57 mm (or the KS-19's 100 mm) shells with a timed fuse that burst in flak puffs.
     pub fn flak(self) -> bool {
-        matches!(self, GroundKind::S60 | GroundKind::Zsu572)
+        matches!(self, GroundKind::S60 | GroundKind::Zsu572 | GroundKind::Ks19)
     }
 
     /// The enemy's air defence guns that fire from a magazine (resupplied in a campaign).
@@ -431,16 +549,53 @@ impl GroundKind {
             GroundKind::Manpads => (0.0, 5000.0, 3500.0),
             GroundKind::Gepard => (1175.0, 8000.0, 5000.0),
             GroundKind::Technical => (840.0, 600.0, 500.0),
+            GroundKind::Ks19 => (1000.0, KS19_REACH, KS19_CEILING),
+            GroundKind::M163 => (1030.0, 2000.0, 1500.0),
+            GroundKind::Chaparral => (0.0, CHAPARRAL_REACH, CHAPARRAL_CEILING),
             _ => (0.0, 0.0, 0.0),
         }
     }
 }
 
 /// The guns of a 57 mm battery at (x, y): S-60s, or about one time in three ZSU-57-2s. Picked
-/// by the spot (which is random already), so the placements' random draws stay as they were.
+/// by the spot in its 512 km block (which is random already), so the placements' random draws
+/// stay as they were.
 pub fn flak_battery(x: i32, y: i32) -> GroundKind {
+    let (x, y) = (x & 0x7FFF, y & 0x7FFF);
     let h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
     if (h >> 16).is_multiple_of(3) { GroundKind::Zsu572 } else { GroundKind::S60 }
+}
+
+/// A battery of 57 mm guns at (x, y) in an era that fields the KS-19: about half of them are
+/// 100 mm KS-19 batteries instead (by the spot, as [`flak_battery`]).
+pub fn heavy_flak_battery(x: i32, y: i32) -> bool {
+    let (x, y) = (x & 0x7FFF, y & 0x7FFF);
+    let h = (x as u32).wrapping_mul(0x27D4_EB2F) ^ (y as u32).wrapping_mul(0x1656_67B1);
+    (h >> 13) & 1 == 0
+}
+
+/// Guns of a KS-19 battery beyond the 57 mm battery's draw (`n`): four to six.
+pub fn ks19_guns(n: i32) -> i32 {
+    n + 2
+}
+
+/// The Fire Can that lays KS-19 `k`: the nearest one standing and online within
+/// [`FIRE_CAN_LINK`] of it on its side (`same_side` of a unit's index).
+pub fn fire_can_of(
+    units: &[GroundUnit],
+    k: usize,
+    same_side: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    let g = units.get(k)?;
+    (0..units.len())
+        .filter(|&r| {
+            let u = &units[r];
+            u.kind == GroundKind::FireCan && !u.destroyed && !u.offline() && same_side(r)
+        })
+        .map(|r| (r, approx(s16(units[r].x - g.x), s16(units[r].y - g.y))))
+        .filter(|&(_, d)| d < FIRE_CAN_LINK)
+        .min_by_key(|&(_, d)| d)
+        .map(|(r, _)| r)
 }
 
 /// The way air defence unit `k` stands (rad, clockwise from north): each its own, spread by the
@@ -489,12 +644,13 @@ fn is_zero(v: &u8) -> bool {
     *v == 0
 }
 
-/// A vehicle's position in metres (east, north) and its hull's heading (rad, clockwise from
+/// A vehicle's position in metres (east, north; whole metres are too coarse and 32-bit floats
+/// lose centimetres far out in a large theater) and its hull's heading (rad, clockwise from
 /// north).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Fine {
-    pub e: f32,
-    pub n: f32,
+    pub e: f64,
+    pub n: f64,
     pub heading: f32,
 }
 
@@ -538,6 +694,9 @@ pub struct Shell {
     /// The pilot it was fired at.
     #[serde(default)]
     pub pilot: u8,
+    /// A KS-19's 100 mm shell: a bigger burst.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heavy: bool,
 }
 
 /// A pilot as the air defences see him this frame.
@@ -554,6 +713,16 @@ struct Track {
     rcs: i32,
     low_level_ft: i32,
     aspect: Option<crate::radar::Pose>,
+}
+
+/// The pilot nearest map point (x, y) (index into `tracks`, which is not empty).
+fn nearest_track(tracks: &[Track], x: i32, y: i32) -> usize {
+    if tracks.len() == 1 {
+        return 0;
+    }
+    (0..tracks.len())
+        .min_by_key(|&n| approx(s16(tracks[n].p.mx - x), s16(tracks[n].p.my - y)))
+        .expect("a pilot")
 }
 
 /// A crew spots a helicopter by eye at this share of the day's or night's visual range when
@@ -599,24 +768,22 @@ const ZSU_HIT_RADIUS: f64 = 9.0;
 const ZSU_HIT_CHANCE: i32 = 450; // per mille, per tracer passing within the radius
 const FLAK_LETHAL: f64 = 14.0;
 const FLAK_REACH: f64 = 40.0;
+/// A KS-19's 100 mm burst: lethal and reaching this many times as far.
+pub(crate) const HEAVY_FLAK: f64 = 1.5;
 /// A bomb's or missile's blast kills a tank this close (map units, ~16 m), an infantry fighting
-/// vehicle this close (~25 m); one gun round in so many kills one.
+/// vehicle this close (~25 m).
 const TANK_BLAST: f64 = 1.0;
 const IFV_BLAST: f64 = 1.6;
-const TANK_ROUND_ODDS: i32 = 30;
-const IFV_ROUND_ODDS: i32 = 10;
-/// How near (map units) a bomb or missile going off destroys a unit of `kind`, and the odds
-/// against a gun round on it (1 in n).
-fn blast_radius(kind: GroundKind) -> (f64, i32) {
+/// How near (map units) a bomb or missile going off destroys a unit of `kind`.
+fn blast_radius(kind: GroundKind) -> f64 {
     match kind {
-        k if k.tank() => (TANK_BLAST, TANK_ROUND_ODDS),
-        k if k.carrier() => (IFV_BLAST, IFV_ROUND_ODDS),
-        // Buildings: no gun round destroys one (odds 0).
-        GroundKind::AmmoDepot | GroundKind::FuelDepot => (3.0, 0),
-        GroundKind::Headquarters => (2.5, 0),
-        GroundKind::PowerPlant => (4.0, 0),
-        GroundKind::DroneFactory | GroundKind::TankFactory => (4.5, 0),
-        _ => (4.0, 6),
+        k if k.tank() => TANK_BLAST,
+        k if k.carrier() => IFV_BLAST,
+        GroundKind::AmmoDepot | GroundKind::FuelDepot => 3.0,
+        GroundKind::Headquarters => 2.5,
+        GroundKind::PowerPlant => 4.0,
+        GroundKind::DroneFactory | GroundKind::TankFactory => 4.5,
+        _ => 4.0,
     }
 }
 /// Units and shells at most.
@@ -662,6 +829,22 @@ pub fn lead(from: [f64; 3], to: [f64; 3], vel: [f64; 3], v: f64) -> (f64, f64, f
     }
     let d = sub(aim, from);
     (d[0].atan2(d[1]), d[2].atan2(d[0].hypot(d[1])), t)
+}
+
+/// [`lead`] as a heavy battery's director computes it: the fuse time is the shell's own over
+/// the ground at the raised barrel's angle (the plain lead's straight-line time bursts the long
+/// flights' shells short).
+pub fn director_lead(from: [f64; 3], to: [f64; 3], vel: [f64; 3], v: f64) -> (f64, f64, f64) {
+    let mut t = len(sub(to, from)) / v;
+    let (mut az, mut el) = (0.0, 0.0);
+    for _ in 0..6 {
+        let d = sub(add(to, mul(vel, t)), from);
+        let h = d[0].hypot(d[1]).max(1.0);
+        az = d[0].atan2(d[1]);
+        el = (d[2] + 0.5 * G * t * t).atan2(h);
+        t = h / (v * el.cos().max(0.05));
+    }
+    (az, el, t)
 }
 
 impl Sim {
@@ -728,6 +911,29 @@ impl Sim {
         (pos, vel)
     }
 
+    /// [`DetectCtx`] of a pilot as the air defences see him.
+    fn track_ctx(&self, t: &Track) -> DetectCtx<'_> {
+        DetectCtx {
+            px: t.p.mx,
+            py: t.p.my,
+            alt: t.p.alt,
+            view_z: t.p.view_z,
+            height: t.p.height,
+            heading: t.p.heading,
+            velocity: t.p.velocity,
+            diff: self.diff,
+            lockheed: t.lockheed,
+            comanche: t.comanche,
+            rcs: t.rcs,
+            low_level_ft: t.low_level_ft,
+            aspect: t.aspect,
+            grid: &self.grid,
+            span: self.span,
+            relief: self.tiles.as_ref().map(|t| &t.relief),
+            hills: self.tiles.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat()),
+        }
+    }
+
     /// A random number from about -1 to 1, roughly normal.
     fn aaa_gauss(rng: &mut Rng) -> f64 {
         (0..3).map(|_| rng.random(1000) as f64 / 1000.0).sum::<f64>() * 1.15 - 1.73
@@ -739,6 +945,7 @@ impl Sim {
         let war = self.roe;
         let mut units = Vec::new();
         let water = self.water.clone();
+        let span = self.span;
         let at = |units: &mut Vec<GroundUnit>, kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
             units.push(GroundUnit {
@@ -759,9 +966,11 @@ impl Sim {
         };
         let around =
             |rng: &mut Rng, units: &mut Vec<GroundUnit>, x: i32, y: i32, kind, lo: i32, hi: i32| {
-                at(units, kind, ring_spot(rng, &water, (x, y), lo, hi));
+                at(units, kind, ring_spot(rng, &water, span, (x, y), lo, hi));
             };
         let hostile = |o: &GroundObject| o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) == 0;
+        // The era's guns and MANPADS (all of them in the theater's own).
+        let fielder = self.fielder(false);
         // Airfields: Shilkas, and in a war an S-60 battery (2 to 4 guns around one spot).
         for &o in &self.objects[self.ground_units..] {
             if o.flags & oflags::AIRFIELD == 0 || !hostile(&o) || (o.x, o.y) == (0, 0) {
@@ -772,9 +981,12 @@ impl Sim {
             }
             if war > 0 {
                 let (bx, by) = (o.x + rng.random(120) - 60, o.y + rng.random(120) - 60);
-                let kind = flak_battery(bx, by);
-                for _ in 0..2 + rng.random(3) {
+                let kind = fielder.flak_battery(bx, by);
+                for _ in 0..fielder.battery_guns(kind, 2 + rng.random(3)) {
                     around(&mut rng, &mut units, bx, by, kind, 3, 8);
+                }
+                if let Some(radar) = fielder.battery_director(kind) {
+                    around(&mut rng, &mut units, bx, by, radar, 11, 16);
                 }
             }
         }
@@ -792,9 +1004,12 @@ impl Sim {
             }
             if rng.random(3) < war {
                 let (bx, by) = (x + rng.random(100) - 50, y + rng.random(100) - 50);
-                let kind = flak_battery(bx, by);
-                for _ in 0..2 + rng.random(2) {
+                let kind = fielder.flak_battery(bx, by);
+                for _ in 0..fielder.battery_guns(kind, 2 + rng.random(2)) {
                     around(&mut rng, &mut units, bx, by, kind, 3, 8);
+                }
+                if let Some(radar) = fielder.battery_director(kind) {
+                    around(&mut rng, &mut units, bx, by, radar, 11, 16);
                 }
             }
         }
@@ -811,7 +1026,7 @@ impl Sim {
             let (x, y, lo, hi) = self.town_ring(o.x, o.y).unwrap_or((o.x, o.y, 15, 80));
             let mut position = Positions::default();
             for _ in 0..rng.random(war + 2) {
-                let spot = position.next(&mut rng, &water, (x, y), lo, hi);
+                let spot = position.next(&mut rng, &water, span, (x, y), lo, hi);
                 at(&mut units, GroundKind::Manpads, spot);
             }
         }
@@ -830,7 +1045,7 @@ impl Sim {
                 let extra: Vec<GroundUnit> = units
                     .iter()
                     .filter_map(|u| {
-                        let (x, y, t) = ring_spot(&mut rng, &water, (u.x, u.y), 3, 12)?;
+                        let (x, y, t) = ring_spot(&mut rng, &water, span, (u.x, u.y), 3, 12)?;
                         Some(GroundUnit { x, y, aim_az: t as f32, ..*u })
                     })
                     .collect();
@@ -840,6 +1055,7 @@ impl Sim {
             _ => {}
         }
         units.truncate(most);
+        units.retain_mut(|u| fielder.kind(u.kind).map(|k| u.kind = k).is_some());
         self.units = units;
         self.aaa_rng = Some(rng);
     }
@@ -890,6 +1106,48 @@ impl Sim {
         // A campaign's enemy guns fire what their magazines hold.
         let dry: Vec<bool> = (0..units.len()).map(|k| !self.gun_ready(k)).collect();
         let mut spent = vec![0; units.len()];
+        // The KS-19 batteries' Fire Cans: each tracks the nearest pilot if he shows on its
+        // scope (the track it lays its guns on), else scans (unless it tracks an AI aircraft
+        // in a campaign).
+        let mut on_scope: Vec<Option<usize>> = vec![None; units.len()];
+        let ai_track = |k: usize| {
+            self.campaign.as_ref().is_some_and(|c| c.aaa_target.get(k).is_some_and(Option::is_some))
+        };
+        for (i, u) in units.iter_mut().enumerate() {
+            if u.kind != GroundKind::FireCan || u.destroyed || u.offline() || self.aaa_blue(i) {
+                continue;
+            }
+            let n = nearest_track(&tracks, u.x, u.y);
+            let t = &tracks[n];
+            // A tracking radar: no blind cone overhead as the search radars' (`view_z` 0).
+            let ctx = DetectCtx { view_z: 0, ..self.track_ctx(t) };
+            let (score, _, _) = detect(u.x, u.y, 0, 1, Some(FIRE_CAN), &ctx);
+            let lock = !t.on_ground && score + t.emv > 100;
+            if lock && !u.tracking && !rwr.iter().any(|r| r.0 == t.k) {
+                rwr.push((t.k, RwrTone::Scan));
+            }
+            u.tracking = lock;
+            if lock {
+                let d = sub(t.me, u.metres_on(&hills));
+                u.aim_az = d[0].atan2(d[1]) as f32;
+                u.aim_el = d[2].atan2(d[0].hypot(d[1])) as f32;
+                on_scope[i] = Some(n);
+            } else if !ai_track(i) {
+                let az = u.aim_az as f64 + FIRE_CAN_SCAN * dt;
+                u.aim_az = az.rem_euclid(std::f64::consts::TAU) as f32;
+                u.aim_el = 0.05;
+            }
+        }
+        // The pilot each KS-19 is laid on: its battery's Fire Can's track.
+        let laid_on: Vec<Option<usize>> = (0..units.len())
+            .map(|k| {
+                if units[k].kind != GroundKind::Ks19 {
+                    return None;
+                }
+                let blue = self.aaa_blue(k);
+                fire_can_of(&units, k, |r| self.aaa_blue(r) == blue).and_then(|r| on_scope[r])
+            })
+            .collect();
         for (i, u) in units.iter_mut().enumerate() {
             // Only the classic guns fight the player (the friendly ones never do).
             // A supply convoy's technical fires at drones only (`campaign_guns`).
@@ -897,7 +1155,8 @@ impl Sim {
                 || u.offline()
                 || self.aaa_blue(i)
                 || u.kind.unarmed()
-                || matches!(u.kind, GroundKind::Gepard | GroundKind::Technical)
+                || u.kind.blue_gun()
+                || u.kind == GroundKind::Technical
             {
                 continue;
             }
@@ -906,34 +1165,12 @@ impl Sim {
                 continue;
             }
             u.cooldown = (u.cooldown - 1).max(0);
-            let t = if tracks.len() == 1 {
-                &tracks[0]
-            } else {
-                tracks
-                    .iter()
-                    .min_by_key(|t| approx(s16(t.p.mx - u.x), s16(t.p.my - u.y)))
-                    .expect("a pilot")
-            };
+            // A KS-19 laid by its Fire Can fires at the radar's track.
+            let laid = laid_on[i];
+            let t = &tracks[laid.unwrap_or_else(|| nearest_track(&tracks, u.x, u.y))];
             self.aaa_pilot[i] = t.k as u8;
             let (me, vel, on_ground) = (t.me, t.vel, t.on_ground);
-            let ctx = DetectCtx {
-                px: t.p.mx,
-                py: t.p.my,
-                alt: t.p.alt,
-                view_z: t.p.view_z,
-                height: t.p.height,
-                heading: t.p.heading,
-                velocity: t.p.velocity,
-                diff: self.diff,
-                lockheed: t.lockheed,
-                comanche: t.comanche,
-                rcs: t.rcs,
-                low_level_ft: t.low_level_ft,
-                aspect: t.aspect,
-                grid: &self.grid,
-                relief: self.tiles.as_ref().map(|t| &t.relief),
-                hills: self.tiles.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat()),
-            };
+            let ctx = self.track_ctx(t);
             let from = u.metres_on(&hills);
             let d = sub(me, from);
             let dist = len(d);
@@ -960,7 +1197,7 @@ impl Sim {
             if radar && !u.tracking && !rwr.iter().any(|r| r.0 == t.k) {
                 rwr.push((t.k, RwrTone::Scan));
             }
-            u.tracking = radar || seen;
+            u.tracking = radar || seen || laid.is_some();
             let engage =
                 u.tracking && !on_ground && dist < reach && me[2] < ceiling && me[2] > 15.0;
             if !engage {
@@ -1004,6 +1241,7 @@ impl Sim {
                                 ttl: (reach * 1.3 / v0 * fs as f64) as i32,
                                 flak: false,
                                 pilot,
+                                heavy: false,
                             });
                         }
                     }
@@ -1023,6 +1261,31 @@ impl Sim {
                             ttl: ((fuse * fs as f64) as i32).max(1),
                             flak: true,
                             pilot,
+                            heavy: false,
+                        });
+                    }
+                }
+                GroundKind::Ks19 => {
+                    // Some 15 rounds a minute from each gun, its fuse set by the battery's
+                    // director on the Fire Can's track, else laid and set by eye.
+                    let (az, el, t) = director_lead(from, me, vel, v0);
+                    u.aim_az = az as f32;
+                    u.aim_el = el as f32;
+                    if u.cooldown == 0 {
+                        u.cooldown = fs * 3 + rng.random(fs * 2);
+                        let (aim, fuse_err) = if laid.is_some() { KS19_LAID } else { KS19_BY_EYE };
+                        let sigma = aim * skill;
+                        let a = az + Self::aaa_gauss(&mut rng) * sigma;
+                        let e = el + Self::aaa_gauss(&mut rng) * sigma;
+                        let fuse = t * (1.0 + Self::aaa_gauss(&mut rng) * fuse_err);
+                        spent[i] += crate::munitions::S60_ROUNDS;
+                        fired.push(Shell {
+                            pos: add(from, [0.0, 0.0, 2.0]),
+                            vel: mul(direction(a, e), v0),
+                            ttl: ((fuse * fs as f64) as i32).max(1),
+                            flak: true,
+                            pilot,
+                            heavy: true,
                         });
                     }
                 }
@@ -1043,6 +1306,7 @@ impl Sim {
                                 ttl: ((fuse * fs as f64) as i32).max(1),
                                 flak: true,
                                 pilot,
+                                heavy: false,
                             });
                         }
                     }
@@ -1069,7 +1333,17 @@ impl Sim {
                 | GroundKind::PowerPlant
                 | GroundKind::DroneFactory
                 | GroundKind::TankFactory
-                | GroundKind::Headquarters => {}
+                | GroundKind::Headquarters
+                | GroundKind::M163
+                | GroundKind::HawkLauncher
+                | GroundKind::HawkRadar
+                | GroundKind::T55
+                | GroundKind::Btr60
+                | GroundKind::T72
+                | GroundKind::M48
+                | GroundKind::M113
+                | GroundKind::FireCan
+                | GroundKind::Chaparral => {}
             }
         }
         self.units = units;
@@ -1096,16 +1370,18 @@ impl Sim {
         let mut bursts = Vec::new();
         let mut shells = std::mem::take(&mut self.aaa_shells);
         let mut down = Vec::new();
+        let terrain = self.terrain();
         shells.retain_mut(|s| {
             let n = tracks.iter().position(|t| t.k == s.pilot as usize);
             let (me, vel) = n.map_or(([f64::MAX; 3], [0.0; 3]), |n| (tracks[n].me, tracks[n].vel));
             let step = mul(s.vel, dt);
             let rel = sub(s.pos, me);
             let rel_step = sub(step, mul(vel, dt));
+            let from = s.pos;
             s.pos = add(s.pos, step);
             s.vel[2] -= G * dt;
             s.ttl -= 1;
-            if s.pos[2] < 0.0 {
+            if s.pos[2] < 0.0 || terrain.struck(from, s.pos) {
                 down.push(([s.pos[0], s.pos[1]], s.flak));
                 return false;
             }
@@ -1114,15 +1390,17 @@ impl Sim {
                 hits[n.unwrap_or(0)].0 += 1;
                 return false;
             }
-            if s.flak && (s.ttl <= 0 || near < FLAK_LETHAL * 0.5) {
+            let size = if s.heavy { HEAVY_FLAK } else { 1.0 };
+            if s.flak && (s.ttl <= 0 || near < FLAK_LETHAL * size * 0.5) {
                 let d = len(sub(s.pos, me));
                 let x = (s.pos[0] / M_PER_MAP) as i32;
                 let y = 0x8000 - (s.pos[1] / M_PER_MAP) as i32;
-                bursts.push((n.map_or(0, |n| tracks[n].k), x, y, (s.pos[2] / FT) as i32));
-                if d < FLAK_LETHAL
-                    || (d < FLAK_REACH
-                        && rng.random(1000)
-                            < ((FLAK_REACH - d) / (FLAK_REACH - FLAK_LETHAL) * 600.0) as i32)
+                let alt = (s.pos[2] / FT) as i32;
+                bursts.push((n.map_or(0, |n| tracks[n].k), x, y, alt, s.heavy));
+                let (lethal, reach) = (FLAK_LETHAL * size, FLAK_REACH * size);
+                if d < lethal
+                    || (d < reach
+                        && rng.random(1000) < ((reach - d) / (reach - lethal) * 600.0) as i32)
                 {
                     hits[n.unwrap_or(0)].1 += 1;
                 }
@@ -1133,9 +1411,9 @@ impl Sim {
         self.aaa_shells = shells;
         self.aaa_rng = Some(rng);
         self.shells_down(down);
-        for (k, x, y, alt) in bursts {
+        for (k, x, y, alt, heavy) in bursts {
             self.activate(k);
-            self.emit(SimEvent::Flak { x, y, alt });
+            self.emit(SimEvent::Flak { x, y, alt, heavy });
         }
         for (n, &(hits, flak_hits)) in hits.iter().enumerate() {
             self.activate(tracks[n].k);
@@ -1164,14 +1442,15 @@ impl Sim {
     /// An SA-14 fired from map point `at` (`alt` the ground's altitude there) at the active
     /// pilot, if a missile slot is free: a MANPADS team's, a surfaced submarine's.
     pub(crate) fn launch_manpads_from(&mut self, at: (i32, i32), alt: i32, launcher: Launcher) {
+        let missile = self.manpads_missile(false);
         let u = (at.0, at.1);
         let u = GroundUnit { x: u.0, y: u.1, ..Default::default() };
-        if !self.may_launch(SA14, (u.x, u.y, 0)) {
+        if !self.may_launch(missile, (u.x, u.y, 0)) {
             return;
         }
         let Some(k) = (0..8).find(|&k| self.proj[k].ttl == 0) else { return };
         let brg = bearing(s16(self.pl.p.mx - u.x), s16(u.y - self.pl.p.my));
-        let lock = self.missile(SA14).lock_range as i32;
+        let lock = self.missile(missile).lock_range as i32;
         self.proj[k] = Projectile {
             x: u.x,
             y: u.y,
@@ -1180,26 +1459,33 @@ impl Sim {
             heading: s16(brg),
             pitch: 0x2000,
             ttl: s16(lock * self.fs * 16),
-            spec: SA14,
+            spec: missile,
             target: -1,
             launcher: MANPADS_LAUNCHER,
             ..Default::default()
         };
-        if self.guided(SA14) {
+        if self.guided(missile) {
             let tgt = self.player_target().p;
             self.launch_flight_at(k, (u.x, u.y), tgt);
         }
         self.msg(text!("sim-missile-launch"));
         self.proj_pilot[k] = self.pl.id;
         self.pl.launches += 1;
-        self.emit(SimEvent::MissileLaunched { slot: k, spec: SA14, launcher });
+        self.emit(SimEvent::MissileLaunched { slot: k, spec: missile, launcher });
     }
 
     /// Player bombs, missiles and gun rounds that went off on the ground this frame destroy the
-    /// units nearby.
+    /// units nearby (gun rounds wear them down, [`crate::cannon`]).
     pub(crate) fn aaa_damage(&mut self) {
         let fine = (32 * ROUND_FINE) as f64;
-        let blasts: Vec<(f64, f64, bool, Option<u8>)> = self
+        // Per blast: where, the round's punch and whether it kills tanks (None: a bomb's or a
+        // missile's), who to credit.
+        type Blast = (f64, f64, Option<(f64, bool)>, Option<u8>);
+        let round = |sim: &Self, by: Option<u8>| {
+            let p = by.and_then(|id| sim.pilot_by_id(id));
+            Some(p.map_or((1.0, false), |p| (cannon::punch(p), cannon::anti_armour(p))))
+        };
+        let blasts: Vec<Blast> = self
             .events
             .iter()
             .zip(&self.event_credit)
@@ -1207,10 +1493,10 @@ impl Sim {
                 SimEvent::Explosion { x, y, alt, kind }
                     if alt < 60 && kind != -1 && kind != -16 =>
                 {
-                    Some((x as f64, y as f64, false, by))
+                    Some((x as f64, y as f64, None, by))
                 }
                 SimEvent::RoundImpact { x, y, .. } => {
-                    Some((x as f64 / fine, y as f64 / fine, true, by))
+                    Some((x as f64 / fine, y as f64 / fine, round(self, by), by))
                 }
                 _ => None,
             })
@@ -1225,11 +1511,24 @@ impl Sim {
                 continue;
             }
             let (ux, uy) = u.map_xy();
-            let (r, odds) = blast_radius(u.kind);
+            let r = blast_radius(u.kind);
             for &(x, y, round, by) in &blasts {
                 let d = (x - ux).hypot(y - uy);
-                // A gun round kills only now and then.
-                if (round && d < 1.0 && odds > 0 && rng.random(odds) == 0) || (!round && d < r) {
+                let destroyed = match round {
+                    None => d < r,
+                    // A gun round strikes only now and then, and takes a few strikes; with
+                    // realistic damage one that came down on it strikes it.
+                    Some((punch, anti)) => {
+                        let tough = cannon::unit_toughness(u.kind, anti);
+                        let struck = if self.opts.realistic_damage {
+                            Self::round_struck_unit(&u, (x, y))
+                        } else {
+                            d < 1.0 && rng.random(cannon::STRIKE_ODDS) == 0
+                        };
+                        struck && tough.is_some_and(|t| self.wear_unit(k, cannon::wear(punch, t)))
+                    }
+                };
+                if destroyed {
                     self.units[k].destroyed = true;
                     self.units[k].burst = 0;
                     if let Some(p) = by {
@@ -1255,7 +1554,7 @@ impl Sim {
                 continue;
             }
             let (ux, uy) = u.map_xy();
-            if (x as f64 - ux).hypot(y as f64 - uy) >= blast_radius(u.kind).0 * scale {
+            if (x as f64 - ux).hypot(y as f64 - uy) >= blast_radius(u.kind) * scale {
                 continue;
             }
             self.units[k].destroyed = true;
@@ -1266,18 +1565,37 @@ impl Sim {
         }
     }
 
-    /// ZSU-23-4 radars for the radar warning receiver (range km, bearing from the player).
+    /// The guns' radars for the radar warning receiver (range km, bearing from the player): the
+    /// ZSU-23-4's Gun Dish, the KS-19 battery's Fire Can.
     pub(crate) fn aaa_emitters(&self, out: &mut Vec<Emitter>) {
         let (px, py) = (self.pl.p.mx, self.pl.p.my);
         for (i, u) in self.units.iter().enumerate() {
-            if u.kind != GroundKind::Zsu || u.destroyed || u.offline() || self.aaa_blue(i) {
+            let (threat, lock_range) = match u.kind {
+                GroundKind::Zsu => (GUN_DISH, 3),
+                GroundKind::FireCan => (FIRE_CAN, (KS19_REACH / 1000.0) as i32),
+                _ => continue,
+            };
+            if u.destroyed || u.offline() || self.aaa_blue(i) {
                 continue;
             }
             let range = approx(s16(px - u.x), s16(py - u.y)) >> 6;
-            if range >= GUN_DISH.0 {
+            if range >= threat.0 {
                 continue;
             }
-            let launch = u.burst > 0;
+            // A Fire Can's guns fire on its track.
+            let launch = if u.kind == GroundKind::FireCan {
+                u.tracking
+                    && self.units.iter().enumerate().any(|(k, g)| {
+                        g.kind == GroundKind::Ks19
+                            && g.tracking
+                            && !g.destroyed
+                            && approx(s16(g.x - u.x), s16(g.y - u.y)) < FIRE_CAN_LINK
+                            && fire_can_of(&self.units, k, |r| self.aaa_blue(r) == self.aaa_blue(k))
+                                == Some(i)
+                    })
+            } else {
+                u.burst > 0
+            };
             out.push(Emitter {
                 source: EmitterSource::Gun(i),
                 x: u.x,
@@ -1286,7 +1604,7 @@ impl Sim {
                 radar_type: 0,
                 range,
                 bearing: bearing(s16(u.x - px), s16(py - u.y)),
-                lock_range: 3,
+                lock_range,
                 painted: u.tracking,
                 tracking: u.tracking,
                 launch,
@@ -1294,8 +1612,8 @@ impl Sim {
                     + if launch { 300 } else { 0 }
                     + if u.tracking { 120 } else { 0 }
                     + if range < 3 { 60 } else { 0 }
-                    + (GUN_DISH.0 - range) / 4,
-                signal: detect(u.x, u.y, 0, 1, Some(GUN_DISH), &self.detect_ctx()).0.max(0),
+                    + (threat.0 - range) / 4,
+                signal: detect(u.x, u.y, 0, 1, Some(threat), &self.detect_ctx()).0.max(0),
             });
         }
     }
@@ -1334,6 +1652,29 @@ mod tests {
         }
         assert!(best < 2.0, "missed by {best} m");
         assert!(az > 0.0 && t > 2.0 && t < 2.3);
+    }
+
+    /// The heavy battery's director: at a high, far target the shell is where the target is
+    /// when its fuse runs out (the plain lead's fuse bursts it short there).
+    #[test]
+    fn director_lead_bursts_at_a_far_high_target() {
+        let from = [0.0, 0.0, 0.0];
+        let to = [0.0, 6000.0, 3000.0];
+        let vel = [230.0, 0.0, 0.0];
+        let miss = |(az, el, t): (f64, f64, f64)| {
+            let mut p = from;
+            let mut v = mul(direction(az, el), 1000.0);
+            let dt = 0.001;
+            for _ in 0..(t / dt).round() as usize {
+                p = add(p, mul(v, dt));
+                v[2] -= G * dt;
+            }
+            len(sub(p, add(to, mul(vel, t))))
+        };
+        let director = miss(director_lead(from, to, vel, 1000.0));
+        let plain = miss(lead(from, to, vel, 1000.0));
+        assert!(director < 5.0, "director missed by {director:.1} m");
+        assert!(plain > 50.0, "plain lead missed by {plain:.1} m");
     }
 
     #[test]

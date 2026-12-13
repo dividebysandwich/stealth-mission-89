@@ -57,12 +57,21 @@ impl Sim {
         if c.toggle_ecm {
             self.pl.pflags ^= pflags::ECM;
         }
-        if c.toggle_bay && self.pl.damage & dmg::BD == 0 && !self.pl.external_stores {
+        if c.toggle_bay && self.pl.damage & dmg::BD == 0 && !self.pl.doors_always_open() {
             self.pl.bay_req = !self.pl.bay_req;
             // Set by hand, the RAH-66's doors stay as they are.
             self.pl.bay_close = 0;
             self.pl.bay_pending = false;
             self.sound(0x1F, 1);
+        }
+        if let Some(s) = c.select {
+            self.select_station(ps, s);
+        }
+        if c.jettison != 0 {
+            self.jettison(c.jettison);
+        }
+        if c.iff {
+            self.air_interrogate();
         }
         if c.next_bay {
             let before = (self.pl.gun_selected, self.pl.cur_bay);
@@ -131,7 +140,7 @@ impl Sim {
         {
             let (ux, uy) = u.map_xy();
             let (x, y) = (ux.round() as i32, uy.round() as i32);
-            if !self.player_sees(x, y, 0) {
+            if !c.designate_radar && !self.player_sees(x, y, 0) {
                 self.msg(text!("sim-target-obscured"));
             } else {
                 self.ground_point(x, y);
@@ -148,17 +157,18 @@ impl Sim {
             self.pl.spi_unit = None;
             // The object there (a world object, the mission's placed targets 1 and 2 among
             // them, else a scenery tile), else the plain ground (scratch object 0).
+            let radius = if c.designate_exact { DESIGNATE_EXACT_RADIUS } else { DESIGNATE_RADIUS };
             let world = (1..self.objects.len())
                 .filter(|&i| i >= 3 || (self.objects[i].x, self.objects[i].y) != (0, 0))
                 .filter(|&i| self.objects[i].flags & oflags::DESTROYED == 0)
                 .map(|i| (i as i32, approx(self.objects[i].x - x, self.objects[i].y - y)))
-                .filter(|&(_, d)| d <= DESIGNATE_RADIUS)
+                .filter(|&(_, d)| d <= radius)
                 .min_by_key(|&(_, d)| d)
                 .map(|(i, _)| i);
             let near = world.or_else(|| {
                 let o = self.find_object_at(x, y);
                 let ob = self.obj(o);
-                (o >= 0 && approx(ob.x - x, ob.y - y) <= DESIGNATE_RADIUS).then_some(o)
+                (o >= 0 && approx(ob.x - x, ob.y - y) <= radius).then_some(o)
             });
             let (o, spi) = match near {
                 Some(o) => (o, None),
@@ -167,7 +177,7 @@ impl Sim {
             if spi.is_some() {
                 self.ground_point(x, y);
             }
-            if !self.player_sees(self.obj(o).x, self.obj(o).y, 0) {
+            if !c.designate_radar && !self.player_sees(self.obj(o).x, self.obj(o).y, 0) {
                 self.msg(text!("sim-target-obscured"));
             } else {
                 self.pl.gnd_lock = o;
@@ -278,10 +288,12 @@ impl Sim {
         // Entries: the first station of each weapon, then the cannon (index n).
         let n = self.pl.bays.len();
         // Gun pods are the cannon's entry, not stations of their own.
-        // The jammer pods are not selected: they are worked on the JAM page.
+        // The jammer pods are not selected: they are worked on the JAM page. Nor are the fuel
+        // tanks: they feed the engines.
         let first_of = |b: &[(i32, i32)], i: usize| {
             b[i].0 >= 0
                 && !self.gun_pod(b[i].0)
+                && !self.fuel_tank(b[i].0)
                 && b[i].0 != crate::jamming::ALQ99_WEAPON
                 && !b[..i].iter().any(|o| o.0 == b[i].0)
         };
@@ -311,13 +323,83 @@ impl Sim {
         }
     }
 
+    /// Selects the weapon on station `s` (its first station, as the next weapon's key does;
+    /// `SELECT_GUN`: the cannon), if it carries one that can be selected; with realistic
+    /// avionics only in its HUD mode, else the message which mode it wants.
+    fn select_station(&mut self, ps: &PlayerState, s: u8) {
+        if self.pl.spectre {
+            return;
+        }
+        if s == SELECT_GUN {
+            if !self.has_gun() {
+                return;
+            }
+            if !self.usable_in_mode(ps, None) {
+                self.msg(text!("sim-select-aa-ag"));
+                return;
+            }
+            self.pl.gun_selected = true;
+            self.pl.gun_pod = false;
+            return;
+        }
+        let Some(&(w, n)) = self.pl.bays.get(s as usize) else { return };
+        if w < 0
+            || n <= 0
+            || self.gun_pod(w)
+            || self.fuel_tank(w)
+            || w == crate::jamming::ALQ99_WEAPON
+        {
+            return;
+        }
+        let first = self.pl.bays.iter().position(|b| b.0 == w).unwrap_or(s as usize);
+        if !self.usable_in_mode(ps, Some(first)) {
+            self.msg(match self.store_mode(w) {
+                Some(HudMode::Air) => text!("sim-select-aa"),
+                _ => text!("sim-select-ag"),
+            });
+            return;
+        }
+        self.pl.cur_bay = first;
+        self.pl.gun_selected = false;
+    }
+
+    /// Jettisons the stores on the stations of `mask` (bit k: station k): gone unarmed, the
+    /// selection moving on to the same weapon elsewhere, else the first weapon left, else the
+    /// cannon.
+    fn jettison(&mut self, mask: u32) {
+        let was = self.selected_weapon().0;
+        for k in 0..self.pl.bays.len().min(32) {
+            let (w, n) = self.pl.bays[k];
+            if mask & 1 << k == 0 || w < 0 || n <= 0 {
+                continue;
+            }
+            self.pl.bays[k] = (-1, 0);
+            self.emit(SimEvent::Jettisoned { station: k as u8, weapon: w, count: n });
+        }
+        if self.pl.gun_selected || self.pl.bays.get(self.pl.cur_bay).is_some_and(|b| b.0 >= 0) {
+            return;
+        }
+        let usable = |b: &(i32, i32)| {
+            b.0 >= 0
+                && b.1 > 0
+                && !self.gun_pod(b.0)
+                && !self.fuel_tank(b.0)
+                && b.0 != crate::jamming::ALQ99_WEAPON
+        };
+        let same = self.pl.bays.iter().position(|b| b.0 == was && usable(b));
+        match same.or_else(|| self.pl.bays.iter().position(usable)) {
+            Some(k) => self.pl.cur_bay = k,
+            None => self.pl.gun_selected = self.has_gun(),
+        }
+    }
+
     /// The selected weapon (-1 none or the cannon) and its rounds on all stations.
     pub(crate) fn selected_weapon(&self) -> (i32, i32) {
         if self.pl.gun_selected {
             return (-1, 0);
         }
         let w = self.pl.bays.get(self.pl.cur_bay).map_or(-1, |b| b.0);
-        if w < 0 {
+        if w < 0 || self.fuel_tank(w) {
             return (-1, 0);
         }
         (w, self.pl.bays.iter().filter(|b| b.0 == w).map(|b| b.1).sum())
@@ -472,7 +554,9 @@ impl Sim {
                     self.release_sfw(ps);
                 } else if self.selected_spec() == SLAMER_SPEC {
                     self.release_slam(ps);
-                } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC) {
+                } else if self.selected_spec() == ALARM_SPEC {
+                    self.release_alarm(ps);
+                } else if matches!(self.selected_spec(), JSOW_SPEC | MALD_SPEC | HAMMER_SPEC) {
                     self.release_standoff(ps);
                 } else {
                     self.fire_missile();
@@ -619,7 +703,8 @@ impl Sim {
         let bay = self.firing_station(w);
         let wt = self.weapon_types[(w.max(0) as usize).min(self.weapon_types.len() - 1)].clone();
         let spec = wt.spec as i32;
-        if spec == 0 || spec == -1 {
+        // (Fuel tanks are not fired: their fuel is burnt first.)
+        if spec == 0 || spec == -1 || spec == -2 {
             return;
         }
         // Stores fall out of the bay only near wings level; an air-to-air missile leaves its
@@ -628,7 +713,7 @@ impl Sim {
         if abs16(self.pl.p.roll) > 0x3000 && !air {
             return;
         }
-        if self.pl.pflags & pflags::BAY_OPEN == 0 && spec != -2 {
+        if self.pl.pflags & pflags::BAY_OPEN == 0 && self.pl.behind_doors(bay) {
             // The RAH-66 opens its doors and fires as they are open.
             if self.pl.comanche {
                 if !self.pl.bay_req {
@@ -668,12 +753,6 @@ impl Sim {
             self.pl.bays[bay].1 -= 1;
             self.log_event(4, bay as i32);
             self.drop_torpedo();
-            return;
-        }
-        if spec == -2 {
-            self.pl.bays[bay].1 -= 1;
-            self.emit(SimEvent::FuelTransfer { lbs: 0x76C });
-            self.msg(text!("sim-fuel-transfer"));
             return;
         }
         // A free slot, else one of a missile spent and falling: a missile that missed glides
@@ -816,6 +895,10 @@ impl Sim {
             if spec == PHOENIX_SPEC {
                 self.proj[slot].ttl = crate::guidance::PHOENIX_SECS * self.fs;
             }
+            // And the AIM-174B's, longer still.
+            if spec == AIM174_SPEC {
+                self.proj[slot].ttl = crate::guidance::AIM174_SECS * self.fs;
+            }
         }
         self.pl.last_missile_slot = slot as i32;
         self.msg(text!("sim-fired", weapon = wt.long_name.clone()));
@@ -862,6 +945,7 @@ impl Sim {
             sea: None,
             midcourse: None,
             popup: Popup::Off,
+            loiter: None,
         };
         if matches!(spec, 28 | 29 | 30 | 38 | CBU105_SPEC) {
             pr.speed >>= 1;
@@ -893,16 +977,17 @@ impl Sim {
         bay
     }
 
-    /// The aircraft keeps its stores in internal bays (the F-117A): they all drop clear.
-    fn internal_bays(&self) -> bool {
-        !self.pl.external_stores && !self.pl.helicopter
+    /// Station `bay` is in an internal bay (the F-117A's, the F-35C's): its stores drop clear.
+    fn internal_bay(&self, bay: usize) -> bool {
+        !self.pl.helicopter
+            && (!self.pl.external_stores || (self.pl.lightning && self.pl.behind_doors(bay)))
     }
 
     /// Missile `pr` leaving station `bay`: dropped clear first off a pylon (the Maverick, the
     /// Harpoon, the Penguin) or out of the bays (all of them), its motor lighting after.
     pub(crate) fn drop_clear(&self, pr: &mut Projectile, bay: usize) {
         pr.station = Some(bay as u8);
-        let drop = if self.internal_bays() {
+        let drop = if self.internal_bay(bay) {
             BAY_DROP_SECS
         } else if matches!(pr.weapon, 3..=5) {
             DROP_SECS
@@ -941,7 +1026,8 @@ impl Sim {
 
     /// Missile `pm` under realistic guidance dropping clear: pushed down by the bay's ejectors.
     pub(crate) fn eject(&self, pm: &mut Projectile) {
-        if let Some(f) = pm.flight.as_mut().filter(|_| pm.drop > 0 && self.internal_bays()) {
+        let in_bay = pm.station.is_some_and(|b| self.internal_bay(b as usize));
+        if let Some(f) = pm.flight.as_mut().filter(|_| pm.drop > 0 && in_bay) {
             f.sink = (EJECT_SPEED * ROUND_FINE as f64).round() as i32;
         }
     }
@@ -1131,6 +1217,15 @@ impl Sim {
                 self.gun_hit_pilot(k, Self::round_point(&self.pilot_ref(k as usize).p));
                 self.bullets[i].x = 0;
             }
+            // Realistic damage: a round strikes a vehicle or an object where its path enters it.
+            if self.bullets[i].x != 0
+                && self.opts.realistic_damage
+                && let Some((x, y)) = self.round_strikes_ground(&b)
+            {
+                self.bullets[i].x = 0;
+                let f = 32 * ROUND_FINE;
+                self.round_impact(x, y, (x / f, y / f));
+            }
             self.round_on_ground(i);
         }
         self.credit = None;
@@ -1142,7 +1237,7 @@ impl Sim {
     }
 
     /// The airborne flight units a round's path over this frame passes within the hit radius
-    /// of.
+    /// of (realistic damage: through their hit boxes, [`crate::hitbox`]).
     pub(crate) fn round_hits(&self, b: &Bullet) -> Vec<usize> {
         (0..self.flights.len())
             .filter(|&j| {
@@ -1150,17 +1245,29 @@ impl Sim {
                 // A falling wreck is not shot down again.
                 u.flags & fflags::AIRBORNE != 0
                     && u.flags & fflags::DESTROYED == 0
-                    && self.round_passes(b, (u.wx, u.wy, u.alt))
+                    && if self.opts.realistic_damage {
+                        let hb = self.type_hitbox(u.spec);
+                        Self::round_in_box(b, (u.wx, u.wy, u.alt), hb, (u.heading, u.pitch, u.bank))
+                    } else {
+                        self.round_passes(b, (u.wx, u.wy, u.alt))
+                    }
             })
             .collect()
     }
 
     /// The other pilots in the air a round's path over this frame passes within the hit
-    /// radius of.
+    /// radius of (realistic damage: through their aircraft's hit boxes).
     pub(crate) fn round_hits_pilots(&self, b: &Bullet) -> Vec<u8> {
         self.other_pilots()
             .into_iter()
-            .filter(|(_, p)| self.round_passes(b, Self::round_point(p)))
+            .filter(|(k, p)| {
+                if self.opts.realistic_damage {
+                    let attitude = (p.heading, p.pitch, p.roll);
+                    Self::round_in_box(b, Self::round_point(p), self.pilot_hitbox(*k), attitude)
+                } else {
+                    self.round_passes(b, Self::round_point(p))
+                }
+            })
             .map(|(k, _)| k)
             .collect()
     }
@@ -1284,7 +1391,15 @@ impl Sim {
             }
             let (tx, ty) = t.map_or((self.obj(o).x, self.obj(o).y), |t| t.map_pos());
             let d = approx(tx - bx, ty - by);
-            if self.compat(18, o) * 6 / (self.diff + 2) > d {
+            // A round in reach strikes now and then, and takes a few strikes to destroy it;
+            // with realistic damage a round that came down on it strikes it.
+            let struck = if self.opts.realistic_damage {
+                self.gun_effect(o) > 0 && self.round_struck_object(o, (x, y))
+            } else {
+                self.gun_effect(o) * 6 / (self.diff + 2) > d
+                    && self.rng.random(crate::cannon::STRIKE_ODDS) == 0
+            };
+            if struck && self.wear_object(o, crate::cannon::punch(&self.pl)) {
                 self.destroy_ground(o);
                 let n = self.place_name(o as usize);
                 self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));
@@ -1292,7 +1407,21 @@ impl Sim {
             }
         }
     }
+
+    /// How well the active pilot's gun rounds destroy object `o` (as [`Self::compat`]): never
+    /// a building, a runway or anything else built up, armour only from an anti-armour gun.
+    pub(crate) fn gun_effect(&self, o: i32) -> i32 {
+        // TARGET_CLASSES: shelter, runway, building, bridge, bunker, depot, rig, industry, pen.
+        match self.category(o) {
+            0 | 1 | 3 | 4 | 5 | 6 | 9 | 10 | 11 => 0,
+            14 if !crate::cannon::anti_armour(&self.pl) => 0,
+            _ => self.compat(GUN_EFFECT_ROW, o),
+        }
+    }
 }
+
+/// The weapon whose effect row the gun rounds use.
+pub(crate) const GUN_EFFECT_ROW: i32 = 18;
 
 /// How much farther than a 500 lb bomb's the blast of store `w` destroys vehicles (None: no
 /// farther): the Mk 83's and the Mk 84's, by the cube root of their explosive filling (202

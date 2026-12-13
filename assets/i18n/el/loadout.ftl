@@ -6,6 +6,9 @@ loadout-briefed = ΟΠΩΣ ΣΤΟ BRIEFING
 loadout-own = Ο δικός σας οπλισμός: θα ξαναεμφανιστεί στις επόμενες αποστολές αυτού του είδους με αυτό το αεροσκάφος. Το { loadout-briefed } επαναφέρει της αποστολής.
 loadout-clear = ΕΚΚΑΘΑΡΙΣΗ
     .facts = Όλα τα σημεία φόρτωσης άδεια
+loadout-sync = ΣΥΓΧΡ. ΣΧΗΜΑΤΙΣΜΟΥ
+    .facts = Οι υπόλοιποι αυτής της αποστολής που είναι ακόμα στην ενημέρωση παίρνουν αυτό το αεροσκάφος και αυτόν τον οπλισμό
+loadout-synced = Αεροσκάφος και οπλισμός από { $name }, τον σχεδιαστή της αποστολής
 loadout-done = OK
 loadout-no-hardpoints = Κανένα σημείο φόρτωσης
 loadout-no-stores = Αυτό το αεροσκάφος δεν φέρει φορτία
@@ -15,7 +18,6 @@ loadout-out-of-stock = Δεν υπάρχει απόθεμα για αυτή τη
 loadout-mirror = Ίδιο και στις δύο πλευρές
     .facts = Φορτώνει και το { $station }
 loadout-stores = Φορτία
-loadout-realistic-f117 = Ρεαλιστικός οπλισμός F-117A
 loadout-stations = Σημεία ανάρτησης
 loadout-click-drawing = Ή κάντε κλικ σε σημείο στο σχέδιο
 loadout-needs-equipment = Η αποστολή χρειάζεται την κάμερα ή τον ειδικό εξοπλισμό της
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Αριστερός πλευρικός θάλαμο
 hardpoint-f22-left-main-bay = Κύριος θάλαμος, αριστερό μισό
 hardpoint-f22-right-main-bay = Κύριος θάλαμος, δεξί μισό
 hardpoint-f22-right-side-bay = Δεξιός πλευρικός θάλαμος (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Θέση 4, αριστερός θάλαμος, εξωτερική
+hardpoint-f35c-5-left-inner-bay = Θέση 5, αριστερός θάλαμος, εσωτερική (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Θέση 7, δεξιός θάλαμος, εσωτερική (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Θέση 8, δεξιός θάλαμος, εξωτερική
 hardpoint-fa18e-8-right-inner-wing = Θέση 8, δεξιά πτέρυγα εσωτερικά
 hardpoint-fa18e-10-right-outer-wing = Θέση 10, δεξιά πτέρυγα εξωτερικά
 hardpoint-fa18e-11-right-wingtip = Θέση 11, δεξί ακροπτερύγιο
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Θέση 6, εμπρός τούνελ, δε
 hardpoint-f14-7-right-nacelle = Θέση 7, δεξιά άτρακτος κινητήρα
 hardpoint-f14-8b-right-glove = Θέση 8B, δεξιός πυλώνας ρίζας πτέρυγας
 hardpoint-f14-8a-right-shoulder = Θέση 8A, δεξιά πλευρική ράγα
+hardpoint-f111-3a-left-rail = Θέση 3A, αριστερή ράγα Sidewinder
+hardpoint-f111-3-left-outer-wing = Θέση 3, αριστερή πτέρυγα εξωτερικά
+hardpoint-f111-4-left-inner-wing = Θέση 4, αριστερή πτέρυγα εσωτερικά
+hardpoint-f111-5-right-inner-wing = Θέση 5, δεξιά πτέρυγα εσωτερικά
+hardpoint-f111-6-right-outer-wing = Θέση 6, δεξιά πτέρυγα εξωτερικά
+hardpoint-f111-6a-right-rail = Θέση 6A, δεξιά ράγα Sidewinder
+hardpoint-f4-1-left-outboard = Θέση 1, αριστερός εξωτερικός πυλώνας
+hardpoint-f4-2a-left-outer-rail = Θέση 2A, αριστερή εξωτερική ράγα Sidewinder
+hardpoint-f4-2-left-inboard = Θέση 2, αριστερός εσωτερικός πυλώνας
+hardpoint-f4-2b-left-inner-rail = Θέση 2B, αριστερή εσωτερική ράγα Sidewinder
+hardpoint-f4-3-left-forward-well = Θέση 3, αριστερή εμπρός υποδοχή Sparrow
+hardpoint-f4-4-left-aft-well = Θέση 4, αριστερή πίσω υποδοχή Sparrow
+hardpoint-f4-5-centreline = Θέση 5, κεντρική γραμμή
+hardpoint-f4-6-right-aft-well = Θέση 6, δεξιά πίσω υποδοχή Sparrow
+hardpoint-f4-7-right-forward-well = Θέση 7, δεξιά εμπρός υποδοχή Sparrow
+hardpoint-f4-8b-right-inner-rail = Θέση 8B, δεξιά εσωτερική ράγα Sidewinder
+hardpoint-f4-8-right-inboard = Θέση 8, δεξιός εσωτερικός πυλώνας
+hardpoint-f4-8a-right-outer-rail = Θέση 8A, δεξιά εξωτερική ράγα Sidewinder
+hardpoint-f4-9-right-outboard = Θέση 9, δεξιός εξωτερικός πυλώνας
+hardpoint-f15e-2a-left-outer-rail = Θέση 2A, αριστερή εξωτερική ράγα πυραύλου
+hardpoint-f15e-2-left-wing = Θέση 2, πυλώνας αριστερής πτέρυγας
+hardpoint-f15e-2b-left-inner-rail = Θέση 2B, αριστερή εσωτερική ράγα πυραύλου
+hardpoint-f15e-lcft-outer = Αριστερή σύμμορφη δεξαμενή, εξωτερική σειρά
+hardpoint-f15e-lcft-inner = Αριστερή σύμμορφη δεξαμενή, εσωτερική σειρά
+hardpoint-f15e-3c-left-forward-cft = Θέση 3C, αριστερή σύμμορφη δεξαμενή, εμπρός πύραυλος
+hardpoint-f15e-4c-left-aft-cft = Θέση 4C, αριστερή σύμμορφη δεξαμενή, πίσω πύραυλος
+hardpoint-f15e-7c-right-aft-cft = Θέση 7C, δεξιά σύμμορφη δεξαμενή, πίσω πύραυλος
+hardpoint-f15e-6c-right-forward-cft = Θέση 6C, δεξιά σύμμορφη δεξαμενή, εμπρός πύραυλος
+hardpoint-f15e-rcft-inner = Δεξιά σύμμορφη δεξαμενή, εσωτερική σειρά
+hardpoint-f15e-rcft-outer = Δεξιά σύμμορφη δεξαμενή, εξωτερική σειρά
+hardpoint-f15e-8b-right-inner-rail = Θέση 8B, δεξιά εσωτερική ράγα πυραύλου
+hardpoint-f15e-8-right-wing = Θέση 8, πυλώνας δεξιάς πτέρυγας
+hardpoint-f15e-8a-right-outer-rail = Θέση 8A, δεξιά εξωτερική ράγα πυραύλου
 hardpoint-c5-hold = Χώρος φορτίου (παλέτες ρίψης)
 hardpoint-ch47-cabin = Καμπίνα (αλεξιπτωτιστές)
 weapon-role-21 = Αέρος-αέρος, υπέρυθρη καθοδήγηση, πολύ μικρό βεληνεκές
@@ -253,5 +292,32 @@ weapon-role-39 = Αέρος-αέρος, ημιενεργή καθοδήγηση 
 employment-39 =
     Εμβέλεια: 1-31 km, μεγαλύτερη κατά μέτωπο
     Κρατήστε την παρακολούθηση μεμονωμένου στόχου του radar ως την πρόσκρουση
-loadout-wingman = ΣΜΗΝΙΑΣ
-    .facts = Ένας σμηνίας ΤΝ στο ίδιο αεροσκάφος με τον ίδιο οπλισμό σε ακολουθεί στον αέρα· το μενού ασυρμάτου (\) του δίνει εντολές
+# AIM-174B
+weapon-role-40 = Αέρος-αέρος, καθοδήγηση radar, μεγάλη εμβέλεια
+employment-40 = Εμβέλεια: 3-112 km, μεγαλύτερη κατά μέτωπο
+# ALARM
+weapon-role-41 = Αντιραδιοβολιακός πύραυλος με λειτουργία αναμονής: radar και θέσεις SAM
+employment-41 =
+    Βεληνεκές: 9-32 km σε κλειδωμένο radar
+    Αλλιώς ανεβαίνει πάνω από το σημείο, κρέμεται 30 s από το αλεξίπτωτό του και εφορμά σε radar που ανάβει από κάτω
+# MICA IR
+weapon-role-42 = Αέρος-αέρος, καθοδήγηση υπερύθρων, μέση εμβέλεια
+employment-42 = Εμβέλεια: 1-22 km, μεγαλύτερη κατά μέτωπο
+# MICA EM
+weapon-role-43 = Αέρος-αέρος, καθοδήγηση radar, μέση εμβέλεια
+employment-43 = Εμβέλεια: 1-36 km, μεγαλύτερη κατά μέτωπο
+# AASM Hammer
+weapon-role-44 = Ολισθαίνουσα βόμβα: ολισθαίνει στο ορισμένο σημείο· η εμβέλεια αυξάνεται με το ύψος και την ταχύτητα ρίψης
+employment-44 =
+    Στοχεύει το σημείο του λοβού ή το κλείδωμα εδάφους, αλλιώς τον κύριο στόχο
+    Εμβέλεια: περίπου 14 km χαμηλά, έως 55 km από ψηλά· η αεράμυνα μπορεί να την καταρρίψει
+loadout-wingmen = ΣΜΗΝΙΕΣ
+    .facts = 1 έως 3 σμηνίες ΤΝ στο ίδιο αεροσκάφος με τον ίδιο οπλισμό απογειώνονται κλιμακωτά μαζί σου (ή σε ακολουθούν στον αέρα) και πετούν σε σχηματισμό V· το μενού ασυρμάτου (\) τους δίνει εντολές
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Συλλογή πληροφοριών για στόχο που παρακολουθείται με DLIR
+employment-sigint =
+    Επιλέξτε SIGINT POD· το Enter ανοίγει και κλείνει τη συλλογή.
+    Ανοίξτε την αποθήκη και κρατήστε τον στόχο αναγνώρισης κλειδωμένο στο DLIR, εντός εμβέλειας συλλογής.
+    Κάλυψη, μνήμη, χαμένη παρακολούθηση, καιρός και κλειστές θύρες διακόπτουν τη συλλογή· η πρόοδος κρατιέται για κάθε στόχο.
+    Η απαιτούμενη εμβέλεια και ο χρόνος εξαρτώνται από τη δυσκολία· η πρόοδος φαίνεται στη μεσαία MFD.

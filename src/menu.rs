@@ -6,9 +6,10 @@ use bevy_egui::{
     PrimaryEguiContext, egui,
 };
 
-use stealth_mission::{Amount, Mission, MissionKind, Sky};
+use stealth_mission::{Amount, Length, Mission, MissionKind, Sky};
 
 use crate::aircraft::AircraftKind;
+use crate::campaign::quick::QuickStation;
 use crate::layout::{Flow, ListFit, Span, Split, screen_window};
 use crate::mission::{ActiveMission, MissionData, clean_text};
 use crate::settings::{AppState, MissionSetup};
@@ -62,19 +63,26 @@ pub use stealth_host::theater::THEATERS;
 #[derive(Resource)]
 pub struct MenuState {
     pub theater: usize,
+    /// The era flown in (`stealth_mission::eras`; the theater's own by default).
+    pub era: stealth_mission::Era,
+    /// The players fly aircraft (and stores) of any era, not only the era's.
+    pub any_aircraft: bool,
     /// 0 Cold War, 1 Limited War, 2 Conventional War.
     pub roe: u8,
     pub kind: MissionKind,
     pub opponents: u8,
     /// Single missions: free flight, no enemy at all (the opponents' choice beyond Elite).
     pub free_flight: bool,
+    /// Single missions: a quick air defence mission at this console instead of a flight.
+    pub station: Option<crate::campaign::quick::QuickStation>,
     /// Single missions: how many SAM sites and guns, and enemy fighters.
     pub air_defences: Amount,
     pub enemy_aircraft: Amount,
     /// Single missions: a SEAD package takes off ahead of the player (his wingman is
     /// `Settings::wingman`).
     pub sead: bool,
-    pub lockheed: bool,
+    /// Single missions: how long the route is.
+    pub length: Length,
     /// A hosted coop campaign's friendly fire.
     pub friendly_fire: bool,
     /// A campaign's players' lost aircraft come out of the friendly side's.
@@ -117,15 +125,10 @@ impl MenuState {
     /// Career mode: the next sortie of the pilot's tour.
     pub fn start_career(&mut self, p: &crate::career::Pilot, t: &crate::career::Tour) {
         self.career = Some(p.key());
-        (self.theater, self.roe, self.opponents, self.lockheed) =
-            (t.theater, t.roe, t.opponents, t.lockheed);
+        (self.theater, self.roe, self.opponents) = (t.theater, t.roe, t.opponents);
+        self.era = stealth_mission::Era::Native;
         self.seed = rand::random();
         self.dirty = true;
-    }
-
-    /// Realistic weapons: only the F-117A has the real aircraft's limits.
-    pub fn realistic(&self, aircraft: AircraftKind) -> bool {
-        self.lockheed && aircraft == AircraftKind::F117
     }
 
     /// Generate a new mission next frame.
@@ -145,10 +148,11 @@ impl MenuState {
         let s = &m.settings;
         (self.theater, self.roe, self.kind, self.opponents) =
             (s.theater, s.roe, s.kind, s.opponents);
+        self.era = s.era;
         self.free_flight = s.free_flight;
         (self.air_defences, self.enemy_aircraft, self.sead) =
             (s.air_defences, s.enemy_aircraft, s.sead);
-        self.lockheed = s.plane == stealth_mission::Plane::Lockheed;
+        self.length = s.length;
         (self.weather, self.cloud_cover, self.wind) = (s.weather, s.cloud_cover, s.wind);
         (self.start_hour, self.moon) = (s.start_hour, s.moon);
         self.seed = seed;
@@ -164,14 +168,17 @@ impl Default for MenuState {
     fn default() -> Self {
         Self {
             theater: 3,
+            era: stealth_mission::Era::Native,
+            any_aircraft: false,
             roe: 1,
             kind: MissionKind::Strike,
             opponents: 1,
             free_flight: false,
+            station: None,
             air_defences: Amount::Normal,
             enemy_aircraft: Amount::Normal,
             sead: false,
-            lockheed: false,
+            length: Length::Medium,
             friendly_fire: false,
             airframe_losses: false,
             ai_missions: true,
@@ -223,14 +230,20 @@ fn vr_available() -> bool {
 }
 
 /// Flyable aircraft.
-const AIRCRAFT: [AircraftKind; 19] = [
+pub(crate) const AIRCRAFT: [AircraftKind; 25] = [
     AircraftKind::F117,
+    AircraftKind::F117Retro,
     AircraftKind::F16,
     AircraftKind::F22,
+    AircraftKind::F35C,
+    AircraftKind::Rafale,
     AircraftKind::FA18E,
     AircraftKind::EA18G,
     AircraftKind::F14,
     AircraftKind::A6,
+    AircraftKind::F111,
+    AircraftKind::F4E,
+    AircraftKind::F15E,
     AircraftKind::Tornado,
     AircraftKind::A10,
     AircraftKind::AV8B,
@@ -265,6 +278,16 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
         None => std::env::current_exe()?,
     };
     let mut cmd = std::process::Command::new(exe);
+    // A quick air defence mission: its console in the theater chosen.
+    if let Some(q) = state.station.filter(|_| state.career.is_none()) {
+        cmd.args([vr_flag(), "--quick-station", q.name(), "--theater", THEATERS[state.theater].0])
+            .args(["--roe", &state.roe.to_string(), "--opponents", &state.opponents.to_string()]);
+        if let Some(h) = state.start_hour {
+            cmd.args(["--start-hour", &h.to_string()]);
+        }
+        settings_args(&mut cmd, settings);
+        return cmd.spawn().map(|_| ());
+    }
     cmd.args([
         vr_flag(),
         "--mission",
@@ -278,6 +301,9 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
     .args(["--air-defences", state.air_defences.name()])
     .args(["--enemy-aircraft", state.enemy_aircraft.name()])
     .args(state.sead.then_some("--sead"))
+    .args(["--length", state.length.name()])
+    .args(["--era", state.era.code()])
+    .args(state.any_aircraft.then_some("--any-aircraft"))
     .args(["--weather", state.weather.map_or("random", Sky::name)]);
     if let Some(c) = state.cloud_cover {
         cmd.args(["--cloud-cover", &c.to_string()]);
@@ -291,9 +317,6 @@ fn relaunch_in_vr(state: &MenuState, settings: &crate::settings::Settings) -> st
     // Career sorties start at the rolled time.
     if let Some(h) = state.start_hour.filter(|_| state.career.is_none()) {
         cmd.args(["--start-hour", &h.to_string()]);
-    }
-    if state.realistic(settings.aircraft) {
-        cmd.arg("--lockheed");
     }
     settings_args(&mut cmd, settings);
     if let Some(key) = &state.career {
@@ -369,7 +392,6 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (!settings.vr_auto_detail, "--no-auto-detail"),
         (settings.continuous_time, "--continuous-time"),
         (settings.sun_moon, "--sun-moon"),
-        (settings.classic_cockpit, "--classic-cockpit"),
         (settings.classic_hud, "--classic-hud"),
         (settings.classic_avionics, "--classic-avionics"),
         (settings.classic_flight, "--classic-flight"),
@@ -384,11 +406,13 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
-        (settings.wingman, "--wingman"),
     ] {
         if on {
             cmd.arg(flag);
         }
+    }
+    if settings.wingmen > 0 {
+        cmd.args(["--wingmen", &settings.wingmen.to_string()]);
     }
     if settings.tacview_address != crate::tacview_real_time::DEFAULT_ADDRESS {
         cmd.args(["--tacview-address", &settings.tacview_address.to_string()]);
@@ -398,6 +422,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
     }
     cmd.args(["--vr-cockpit-scale", &format!("{:.0}", settings.vr_cockpit_scale * 100.0)]);
     cmd.args(["--aircraft", settings.aircraft.id()]);
+    cmd.args(["--render-scale", &settings.render_scale.to_string()]);
 }
 
 fn spawn_menu_camera(
@@ -433,7 +458,8 @@ fn spawn_menu_camera(
     };
     commands.spawn((
         Camera2d,
-        Camera { order: 1, clear_color, ..default() },
+        // After the scaled 3D view's presenting camera (`render_scale::PRESENT_ORDER`).
+        Camera { order: crate::render_scale::PRESENT_ORDER + 1, clear_color, ..default() },
         MenuCamera,
         PrimaryEguiContext,
     ));
@@ -872,6 +898,7 @@ pub(crate) mod icon {
     pub(crate) const MULTIPLAYER: char = '\u{e1a4}'; // users
     pub(crate) const OPTIONS: char = '\u{e29a}'; // sliders-horizontal
     pub(crate) const QUIT: char = '\u{e140}'; // power
+    pub(crate) const REFERENCE: char = '\u{e05f}'; // book-open
     /// The browser's DOWNLOAD, a voice's DOWNLOAD.
     pub(crate) const DOWNLOAD: char = '\u{e0b2}'; // download
     #[cfg(target_arch = "wasm32")]
@@ -1307,19 +1334,28 @@ pub const THEATER_ORDER: [usize; 12] = [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /// The theaters as a list of radio buttons (in a box that scrolls where the window is not high
 /// enough for all), or a dropdown where it is too small for a few (`list`, from `Split::list`).
-pub(crate) fn theater_options(ui: &mut egui::Ui, theater: &mut usize, list: ListFit) {
+pub(crate) fn theater_options(
+    ui: &mut egui::Ui,
+    theater: &mut usize,
+    era: stealth_mission::Era,
+    list: ListFit,
+) {
     section(ui, t!("section-theater"));
+    // Only the era's theaters.
+    if !crate::era::offers(*theater, era) {
+        *theater = crate::era::first_theater(era);
+    }
+    let order = THEATER_ORDER.into_iter().filter(move |&i| crate::era::offers(i, era));
     if list.is_dropdown() {
-        let options = THEATER_ORDER
-            .into_iter()
-            .map(|i| (i, crate::i18n::theater_name(i), crate::i18n::theater_facts(i)));
+        let options =
+            order.map(|i| (i, crate::era::theater_name(i, era), crate::i18n::theater_facts(i)));
         dropdown(ui, "theater", theater, options);
         return;
     }
     list.rows(ui, |ui, first| {
-        for i in THEATER_ORDER {
+        for i in order.clone() {
             let row = facts(
-                ui.radio_value(theater, i, crate::i18n::theater_name(i)),
+                ui.radio_value(theater, i, crate::era::theater_name(i, era)),
                 crate::i18n::theater_facts(i),
             );
             if first && *theater == i {
@@ -1344,21 +1380,45 @@ pub(crate) fn situation_options(ui: &mut egui::Ui, roe: &mut u8) {
 
 fn mission_options(ui: &mut egui::Ui, state: &mut MenuState) {
     section(ui, t!("section-mission"));
-    let drones = stealth_formats::drone_theater(THEATERS[state.theater].0);
+    let drones =
+        stealth_formats::drone_theater(THEATERS[state.theater].0) && state.era.has_drones();
     if !drones && state.kind == MissionKind::DroneDefense {
         state.kind = MissionKind::Air;
     }
-    // The mission kinds, then free flight (no enemy, a route over random places: None).
+    if state.station == Some(QuickStation::Drones) && !state.era.has_drones() {
+        state.station = None;
+    }
+    // The mission kinds, then free flight (no enemy, a route over random places), then the
+    // quick air defence missions.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Choice {
+        Kind(MissionKind),
+        Free,
+        Station(QuickStation),
+    }
     let options = KINDS
         .into_iter()
         .filter(|k| *k != MissionKind::DroneDefense || drones)
-        .map(|k| (Some(k), crate::i18n::kind_name(k), crate::i18n::kind_facts(k)))
-        .chain([(None, t!("opponents-free"), crate::i18n::free_flight_facts())]);
-    let mut choice = (!state.free_flight).then_some(state.kind);
+        .map(|k| (Choice::Kind(k), crate::i18n::kind_name(k), crate::i18n::kind_facts(k)))
+        .chain([(Choice::Free, t!("opponents-free"), crate::i18n::free_flight_facts())])
+        .chain(
+            QuickStation::ALL
+                .into_iter()
+                .filter(|&q| q != QuickStation::Drones || state.era.has_drones())
+                .map(|q| (Choice::Station(q), t!(q.id()), t_lines!(&format!("{}.facts", q.id())))),
+        );
+    let mut choice = match (state.station, state.free_flight) {
+        (Some(q), _) => Choice::Station(q),
+        (None, true) => Choice::Free,
+        (None, false) => Choice::Kind(state.kind),
+    };
     dropdown(ui, "mission", &mut choice, options);
-    state.free_flight = choice.is_none();
-    if let Some(k) = choice {
-        state.kind = k;
+    state.free_flight = choice == Choice::Free;
+    state.station = None;
+    match choice {
+        Choice::Kind(k) => state.kind = k,
+        Choice::Station(q) => state.station = Some(q),
+        Choice::Free => {}
     }
 }
 
@@ -1373,8 +1433,23 @@ fn amount_options(ui: &mut egui::Ui, amount: &mut Amount, id: &str) {
     dropdown(ui, id, amount, options);
 }
 
-/// A single mission's friendly support: an AI wingman (the player's setting, also in the
-/// loadout), a SEAD package ahead of him, both or none.
+/// A single mission's length: how far the targets are, how long the route's legs.
+fn length_options(ui: &mut egui::Ui, length: &mut Length) {
+    section(ui, t!("section-length"));
+    let options = Length::ALL.into_iter().map(|l| {
+        let key = format!("length-{}", l.name());
+        (l, t!(&key), t_lines!(&format!("{key}.facts")))
+    });
+    dropdown(ui, "length", length, options);
+}
+
+/// The most AI wingmen a player takes along (a four-ship).
+pub(crate) fn max_wingmen() -> u8 {
+    stealth_sim::wingman::MAX_WINGMEN
+}
+
+/// A single mission's friendly support: AI wingmen (the player's setting, also in the
+/// loadout: how many under the choice), a SEAD package ahead of him, both or none.
 fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMut) {
     section(ui, t!("section-support"));
     let ids = ["support-none", "support-wingman", "support-sead", "support-both"];
@@ -1382,12 +1457,27 @@ fn support_options(ui: &mut egui::Ui, sead: &mut bool, settings: &mut SettingsMu
         let id = ids[k as usize];
         (k, t!(id), t_lines!(&format!("{id}.facts")))
     });
-    let was = settings.wingman as u8 | (*sead as u8) << 1;
+    let was = (settings.wingmen > 0) as u8 | (*sead as u8) << 1;
     let mut choice = was;
     dropdown(ui, "support", &mut choice, options);
     if choice != was {
         *sead = choice & 2 != 0;
-        settings.wingman = choice & 1 != 0;
+        settings.wingmen = if choice & 1 != 0 { settings.wingmen.max(1) } else { 0 };
+    }
+    if settings.wingmen > 0 {
+        ui.add_space(4.0);
+        let mut n = settings.wingmen;
+        let r = crate::campaign::shell::count_picker(
+            ui,
+            &mut n,
+            1,
+            max_wingmen(),
+            &t!("loadout-wingmen"),
+        );
+        facts(r, t_lines!("loadout-wingmen.facts"));
+        if n != settings.wingmen {
+            settings.wingmen = n;
+        }
     }
 }
 
@@ -1420,17 +1510,31 @@ fn start_time_options(ui: &mut egui::Ui, state: &mut MenuState) {
 
 /// The aircraft, as radio buttons (in a box that scrolls where the window is not high enough for
 /// all), or a dropdown where it is too small for a few (`list`, from `Split::list`).
-pub(crate) fn vehicle_options(ui: &mut egui::Ui, settings: &mut SettingsMut, list: ListFit) {
+pub(crate) fn vehicle_options(
+    ui: &mut egui::Ui,
+    settings: &mut SettingsMut,
+    era: stealth_mission::Era,
+    any: bool,
+    list: ListFit,
+) {
     let s = settings.bypass_change_detection();
     let mut picked = false;
+    // Only the era's aircraft (unless the players fly any).
+    let flown = move || AIRCRAFT.into_iter().filter(move |&k| crate::era::flies(era, any, k));
+    if !crate::era::flies(era, any, s.aircraft)
+        && let Some(k) = flown().next()
+    {
+        s.aircraft = k;
+        picked = true;
+    }
     if list.is_dropdown() {
         let was = s.aircraft;
-        let options = AIRCRAFT.into_iter().map(|k| (k, k.name(), crate::i18n::aircraft_facts(k)));
+        let options = flown().map(|k| (k, k.name(), crate::i18n::aircraft_facts(k)));
         dropdown(ui, "aircraft", &mut s.aircraft, options);
-        picked = s.aircraft != was;
+        picked |= s.aircraft != was;
     } else {
         list.rows(ui, |ui, first| {
-            for kind in AIRCRAFT {
+            for kind in flown() {
                 let row = facts(
                     ui.radio_value(&mut s.aircraft, kind, kind.name()),
                     crate::i18n::aircraft_facts(kind),
@@ -1444,22 +1548,6 @@ pub(crate) fn vehicle_options(ui: &mut egui::Ui, settings: &mut SettingsMut, lis
     }
     if picked {
         settings.set_changed();
-    }
-}
-
-/// "Realistic weapons", the F-117A's real bays: only shown for the F-117A, the other aircraft
-/// have no such limits (the F-16 carries AIM-9s and AIM-120s on its pylons anyway). It is not in
-/// a card with a long list, so showing it or not never changes how the lists are shown.
-pub(crate) fn realistic_weapons_option(
-    ui: &mut egui::Ui,
-    aircraft: AircraftKind,
-    lockheed: &mut bool,
-) {
-    if aircraft == AircraftKind::F117 {
-        facts(
-            ui.checkbox(lockheed, t!("menu-realistic-weapons")),
-            t_lines!("menu-realistic-weapons.facts"),
-        );
     }
 }
 
@@ -1672,8 +1760,9 @@ pub(crate) fn menu_window(ctx: &egui::Context, id: &str, width: f32) -> egui::Wi
 }
 
 /// The single mission screen's size, frame included: wide and high enough for its three columns
-/// of options beside the summary, smaller where the screen is.
-const MISSION_SIZE: egui::Vec2 = egui::vec2(1432.0, 760.0);
+/// of options beside the summary (the conditions with the cloud cover's slider above the
+/// simulation's switches are the highest), smaller where the screen is.
+const MISSION_SIZE: egui::Vec2 = egui::vec2(1432.0, 900.0);
 /// The least width of the summary (it fills the row beside the columns, or has one of its own).
 const SUMMARY_LEAST: f32 = 300.0;
 /// The width of the single mission screen's buttons on the left (BACK to OPTIONS), and the least
@@ -1701,6 +1790,7 @@ fn main_screen(
     career: &mut crate::career::CareerWindow,
     campaign: &mut crate::campaign::CampaignWindow,
     multiplayer: &mut crate::multiplayer_menu::MultiplayerWindow,
+    reference: &mut crate::reference::ReferenceWindow,
     vr: bool,
 ) {
     // Every button as wide as the longest label needs, its icon and label at the left.
@@ -1709,6 +1799,7 @@ fn main_screen(
         (t!("menu-career"), icon::CAREER),
         (t!("menu-campaign"), icon::CAMPAIGN),
         (t!("menu-multiplayer"), icon::MULTIPLAYER),
+        (t!("menu-reference"), icon::REFERENCE),
         (t!("menu-options"), icon::OPTIONS),
     ];
     #[cfg(target_arch = "wasm32")]
@@ -1774,6 +1865,14 @@ fn main_screen(
                 .clicked()
                 {
                     multiplayer.show();
+                }
+                if facts(
+                    ui.add(wide(t!("menu-reference")).icon(icon::REFERENCE)),
+                    t_lines!("menu-reference.facts"),
+                )
+                .clicked()
+                {
+                    reference.open = true;
                 }
                 if facts(
                     ui.add(wide(t!("menu-options")).icon(icon::OPTIONS)),
@@ -1910,7 +2009,11 @@ pub(crate) fn menu_ui(
     mut settings: ResMut<crate::settings::Settings>,
     mut next: ResMut<NextState<AppState>>,
     mut exit: MessageWriter<AppExit>,
-    (vr, head): (Res<VrAvailable>, Res<crate::headtrack::HeadTrack>),
+    (vr, head, mut panel_screens): (
+        Res<VrAvailable>,
+        Res<crate::headtrack::HeadTrack>,
+        crate::mfd_windows::PanelScreens,
+    ),
     mut dialog: ResMut<crate::input_dialog::InputDialog>,
     mut input_config: ResMut<crate::hotas::InputConfig>,
     hotas: Res<crate::hotas::Hotas>,
@@ -1928,6 +2031,7 @@ pub(crate) fn menu_ui(
         ResMut<crate::options::OptionsWindow>,
         ResMut<crate::savegame::SavesWindow>,
         ResMut<crate::aircraft_preview::AircraftPreview>,
+        ResMut<crate::reference::ReferenceWindow>,
     ),
 ) -> Result {
     let (
@@ -1939,6 +2043,7 @@ pub(crate) fn menu_ui(
         mut options,
         mut saves,
         mut preview,
+        mut reference,
     ) = windows;
     // Generator data is loaded on first use.
     let Some(data) = data else {
@@ -1973,13 +2078,16 @@ pub(crate) fn menu_ui(
                 state.roe,
                 state.kind,
                 state.opponents,
-                state.realistic(settings.aircraft),
+                settings.aircraft.lockheed(),
                 state.weather,
                 state.cloud_cover,
             );
             mission_settings.start_hour = state.start_hour;
             mission_settings.moon = state.moon;
+            mission_settings.era = state.era;
+            mission_settings.any_aircraft = state.any_aircraft;
             mission_settings.wind = state.wind;
+            mission_settings.length = state.length;
             if state.free_flight {
                 mission_settings.free_flight = true;
                 mission_settings.opponents = 0;
@@ -2015,6 +2123,8 @@ pub(crate) fn menu_ui(
     // The aircraft preview's picture, once there is one.
     preview.texture =
         preview.image().map(|image| contexts.add_image(EguiTextureHandle::Strong(image)));
+    reference.texture =
+        reference.image().map(|image| contexts.add_image(EguiTextureHandle::Strong(image)));
     let ctx = contexts.ctx_mut()?;
     apply_reflow_zoom(ctx);
     add_icon_font(ctx);
@@ -2023,22 +2133,26 @@ pub(crate) fn menu_ui(
         ctx.all_styles_mut(apply_terminal_style);
     }
     let before = (
-        state.theater,
+        (state.theater, state.era),
         state.roe,
         state.kind,
         state.opponents,
         state.free_flight,
-        state.lockheed,
         state.weather,
         state.cloud_cover,
         state.wind,
         state.start_hour,
         state.moon,
-        (state.air_defences, state.enemy_aircraft, state.sead),
+        (state.air_defences, state.enemy_aircraft, state.sead, state.length),
     );
-    let realistic_before = state.realistic(settings.aircraft);
+    let realistic_before = settings.aircraft.lockheed();
     // One window at a time: the open dialog replaces the screen it was opened from.
-    let dialogs = dialog.open || options.open || career.open || campaign.open || multiplayer.open;
+    let dialogs = dialog.open
+        || options.open
+        || career.open
+        || campaign.open
+        || multiplayer.open
+        || reference.open;
     if !state.mission_screen && !dialogs {
         main_screen(
             ctx,
@@ -2047,6 +2161,7 @@ pub(crate) fn menu_ui(
             &mut career,
             &mut campaign,
             &mut multiplayer,
+            &mut reference,
             settings.vr,
         );
         confirm_quit(ctx, &mut exit);
@@ -2083,7 +2198,9 @@ pub(crate) fn menu_ui(
                     // Options: three narrow columns, under each other where the window is narrow.
                     let mission = flow.card(ui, Span::Fixed(210.0), |ui| {
                         group(ui, t!("group-mission"), |ui| {
-                            theater_options(ui, &mut state.theater, theaters);
+                            let s = &mut *state;
+                            crate::era::era_options(ui, &mut s.era, Some(&mut s.any_aircraft));
+                            theater_options(ui, &mut s.theater, s.era, theaters);
                             situation_options(ui, &mut state.roe);
                             let state = &mut *state;
                             // A free flight has no enemy to choose.
@@ -2091,30 +2208,39 @@ pub(crate) fn menu_ui(
                                 opponent_options(ui, &mut state.opponents);
                             });
                             mission_options(ui, state);
-                            ui.add_enabled_ui(!state.free_flight, |ui| {
+                            ui.add_enabled_ui(state.station.is_none(), |ui| {
+                                length_options(ui, &mut state.length);
+                            });
+                            // (A quick air defence mission has none of these.)
+                            let flight = state.station.is_none();
+                            ui.add_enabled_ui(!state.free_flight && flight, |ui| {
                                 amount_options(ui, &mut state.air_defences, "air-defences");
                                 amount_options(ui, &mut state.enemy_aircraft, "enemy-aircraft");
                             });
-                            support_options(ui, &mut state.sead, &mut settings);
+                            ui.add_enabled_ui(flight, |ui| {
+                                support_options(ui, &mut state.sead, &mut settings);
+                            });
                         });
                     });
                     split.lists(ui, theaters, mission);
                     flow.card(ui, Span::Fixed(220.0), |ui| {
                         group(ui, t!("group-conditions"), |ui| {
                             let state = &mut *state;
-                            weather_options(
-                                ui,
-                                &mut state.weather,
-                                &mut state.cloud_cover,
-                                &mut state.wind,
-                            );
+                            // A quick air defence mission's war has its own weather.
+                            let flight = state.station.is_none();
+                            ui.add_enabled_ui(flight, |ui| {
+                                weather_options(
+                                    ui,
+                                    &mut state.weather,
+                                    &mut state.cloud_cover,
+                                    &mut state.wind,
+                                );
+                            });
                             start_time_options(ui, state);
-                            moon_options(ui, &mut state.moon);
+                            ui.add_enabled_ui(flight, |ui| moon_options(ui, &mut state.moon));
                         });
-                        let aircraft = settings.aircraft;
                         let mut tutorial = settings.tutorial;
                         simulation_options(ui, &mut settings, None, |ui| {
-                            realistic_weapons_option(ui, aircraft, &mut state.lockheed);
                             tutorial_option(ui, &mut tutorial)
                         });
                         if tutorial != settings.tutorial {
@@ -2125,7 +2251,13 @@ pub(crate) fn menu_ui(
                         group(ui, t!("group-vehicle"), |ui| {
                             crate::aircraft_preview::show(ui, &mut preview);
                             let was = settings.aircraft;
-                            vehicle_options(ui, &mut settings, aircraft_list);
+                            vehicle_options(
+                                ui,
+                                &mut settings,
+                                state.era,
+                                state.any_aircraft,
+                                aircraft_list,
+                            );
                             // A troop helicopter flies the same seed's targets as insertions,
                             // the cargo jet as an airdrop and a delivery; helicopters fly
                             // short missions.
@@ -2151,6 +2283,7 @@ pub(crate) fn menu_ui(
                             ui.vertical(|ui| {
                                 ui.set_width(summary_width);
                                 match &state.mission {
+                                    _ if let Some(q) = state.station => station_summary(ui, q),
                                     Some(Ok(m)) => {
                                         mission_summary(ui, &state, m);
                                         ui.add_space(6.0);
@@ -2241,14 +2374,40 @@ pub(crate) fn menu_ui(
                 flow.card(ui, Span::Fill(FLY_BUTTONS), |ui| {
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let can_fly = matches!(state.mission, Some(Ok(_)));
-                            let fly = ui.add_enabled(
-                                can_fly,
-                                big_button(t!("menu-fly")).icon(icon::FLY).primary(),
-                            );
-                            if facts(fly, t_lines!("menu-fly.facts")).clicked()
-                                && let Some(Ok(m)) = &state.mission
-                            {
+                            let station = state.station.filter(|_| !career_mode);
+                            let can_fly = matches!(state.mission, Some(Ok(_))) || station.is_some();
+                            let (label, about) = match station {
+                                Some(q) => (t!("cm-start"), t_lines!(&format!("{}.facts", q.id()))),
+                                None => (t!("menu-fly"), t_lines!("menu-fly.facts")),
+                            };
+                            let fly = ui
+                                .add_enabled(can_fly, big_button(label).icon(icon::FLY).primary());
+                            let fly = facts(fly, about).clicked();
+                            // A quick air defence mission: a campaign of its own at the console.
+                            if fly && let Some(q) = station {
+                                let code = THEATERS[state.theater].0;
+                                let c = crate::campaign::quick::campaign(
+                                    q,
+                                    code,
+                                    state.roe,
+                                    state.opponents,
+                                    state.start_hour,
+                                    &settings,
+                                    &data,
+                                );
+                                match c {
+                                    Ok(c) => {
+                                        crate::campaign::start(
+                                            &mut commands,
+                                            c,
+                                            &mut setup,
+                                            &tables.start_dir,
+                                        );
+                                        next.set(AppState::Flight);
+                                    }
+                                    Err(e) => state.mission = Some(Err(format!("{e:#}"))),
+                                }
+                            } else if fly && let Some(Ok(m)) = &state.mission {
                                 *setup = crate::mission::setup_from_mission(m, &tables.start_dir);
                                 commands.insert_resource(ActiveMission(m.clone()));
                                 commands.insert_resource(
@@ -2322,32 +2481,33 @@ pub(crate) fn menu_ui(
         &hotas,
         &keys,
         settings.vr,
+        &mut panel_screens,
     );
     crate::planner::planner_ui(ctx, &mut planner, &mut state, settings.aircraft);
     let aircraft = settings.aircraft;
-    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingman);
+    crate::loadout::loadout_ui(ctx, &mut loadout, &mut state, aircraft, &mut settings.wingmen);
     let loaded = crate::savegame::saves_ui(ctx, &mut saves, settings.vr);
     if before
         != (
-            state.theater,
+            (state.theater, state.era),
             state.roe,
             state.kind,
             state.opponents,
             state.free_flight,
-            state.lockheed,
             state.weather,
             state.cloud_cover,
             state.wind,
             state.start_hour,
             state.moon,
-            (state.air_defences, state.enemy_aircraft, state.sead),
+            (state.air_defences, state.enemy_aircraft, state.sead, state.length),
         )
     {
         // Changing the mission's options leaves career mode.
         state.dirty = true;
         state.career = None;
-    } else if realistic_before != state.realistic(settings.aircraft) {
-        // Another aircraft: the same mission with or without the F-117A's limits.
+    } else if realistic_before != settings.aircraft.lockheed() {
+        // The F-117A and the Retro F-117: the same mission with or without the real one's
+        // limits.
         state.dirty = true;
     }
     // A save loaded: its mission and choices, not a new mission from them.
@@ -2371,8 +2531,22 @@ pub(crate) fn menu_ui(
         &mut preview,
     );
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
-    crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
+    crate::reference::reference_ui(ctx, &mut reference);
+    // (A menu video's ULTRA preset is not the player's.)
+    if !crate::menu_video::asked() {
+        crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);
+    }
     Ok(())
+}
+
+/// A quick air defence mission's summary: the console and what it is about.
+fn station_summary(ui: &mut egui::Ui, q: QuickStation) {
+    section(ui, t!("section-mission-summary"));
+    ui.label(egui::RichText::new(t!(q.id())).size(20.0).color(BRIGHT));
+    ui.add_space(6.0);
+    for line in t_lines!(&format!("{}.facts", q.id())) {
+        ui.label(egui::RichText::new(*line).color(GREEN));
+    }
 }
 
 fn mission_summary(ui: &mut egui::Ui, state: &MenuState, m: &Mission) {
@@ -2426,7 +2600,10 @@ fn mission_summary(ui: &mut egui::Ui, state: &MenuState, m: &Mission) {
         }
     });
     section(ui, t!("section-briefing"));
-    egui::ScrollArea::vertical().max_height(230.0).auto_shrink([false, true]).show(ui, |ui| {
+    // As much of it as the window's height leaves under the summary (230 in the least window
+    // that shows the columns whole).
+    let high = (crate::layout::fitted(ui.ctx(), MISSION_SIZE).y - 530.0).max(230.0);
+    egui::ScrollArea::vertical().max_height(high).auto_shrink([false, true]).show(ui, |ui| {
         let small = |ui: &mut egui::Ui, s: &str| {
             if !s.trim().is_empty() {
                 ui.label(egui::RichText::new(clean_text(s)).small());

@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Votre propre armement : il revient pour les prochaines missions de ce type avec cet avion. { loadout-briefed } rétablit celui de la mission.
 loadout-clear = VIDER
     .facts = Tous les points d'emport vides
+loadout-sync = SYNCHRO PATROUILLE
+    .facts = Les autres de cette mission encore au briefing reçoivent cet avion et cet armement
+loadout-synced = Avion et armement de { $name }, le planificateur de la mission
 loadout-done = OK
 loadout-no-hardpoints = Aucun point d'emport
 loadout-no-stores = Cet appareil n'emporte pas de charges
@@ -15,7 +18,6 @@ loadout-out-of-stock = Aucun en stock pour cette mission
 loadout-mirror = Pareil des deux côtés
     .facts = Charge aussi { $station }
 loadout-stores = Emports
-loadout-realistic-f117 = Armement réaliste du F-117A
 loadout-stations = Points d'emport
 loadout-click-drawing = Ou cliquez un point d'emport sur le dessin
 loadout-needs-equipment = La mission a besoin de sa caméra ou de son équipement spécial
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Soute latérale gauche (Sidewinder)
 hardpoint-f22-left-main-bay = Soute principale, moitié gauche
 hardpoint-f22-right-main-bay = Soute principale, moitié droite
 hardpoint-f22-right-side-bay = Soute latérale droite (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, soute gauche, extérieure
+hardpoint-f35c-5-left-inner-bay = Station 5, soute gauche, intérieure (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, soute droite, intérieure (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, soute droite, extérieure
 hardpoint-fa18e-8-right-inner-wing = Station 8, aile droite intérieure
 hardpoint-fa18e-10-right-outer-wing = Station 10, aile droite extérieure
 hardpoint-fa18e-11-right-wingtip = Station 11, saumon d'aile droit
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, tunnel avant, droite
 hardpoint-f14-7-right-nacelle = Station 7, nacelle droite
 hardpoint-f14-8b-right-glove = Station 8B, pylône d'emplanture droit
 hardpoint-f14-8a-right-shoulder = Station 8A, rail d'épaule droit
+hardpoint-f111-3a-left-rail = Station 3A, rail Sidewinder gauche
+hardpoint-f111-3-left-outer-wing = Station 3, aile gauche extérieure
+hardpoint-f111-4-left-inner-wing = Station 4, aile gauche intérieure
+hardpoint-f111-5-right-inner-wing = Station 5, aile droite intérieure
+hardpoint-f111-6-right-outer-wing = Station 6, aile droite extérieure
+hardpoint-f111-6a-right-rail = Station 6A, rail Sidewinder droit
+hardpoint-f4-1-left-outboard = Station 1, pylône extérieur gauche
+hardpoint-f4-2a-left-outer-rail = Station 2A, rail Sidewinder extérieur gauche
+hardpoint-f4-2-left-inboard = Station 2, pylône intérieur gauche
+hardpoint-f4-2b-left-inner-rail = Station 2B, rail Sidewinder intérieur gauche
+hardpoint-f4-3-left-forward-well = Station 3, logement Sparrow avant gauche
+hardpoint-f4-4-left-aft-well = Station 4, logement Sparrow arrière gauche
+hardpoint-f4-5-centreline = Station 5, ventrale
+hardpoint-f4-6-right-aft-well = Station 6, logement Sparrow arrière droit
+hardpoint-f4-7-right-forward-well = Station 7, logement Sparrow avant droit
+hardpoint-f4-8b-right-inner-rail = Station 8B, rail Sidewinder intérieur droit
+hardpoint-f4-8-right-inboard = Station 8, pylône intérieur droit
+hardpoint-f4-8a-right-outer-rail = Station 8A, rail Sidewinder extérieur droit
+hardpoint-f4-9-right-outboard = Station 9, pylône extérieur droit
+hardpoint-f15e-2a-left-outer-rail = Station 2A, rail missile extérieur gauche
+hardpoint-f15e-2-left-wing = Station 2, pylône d'aile gauche
+hardpoint-f15e-2b-left-inner-rail = Station 2B, rail missile intérieur gauche
+hardpoint-f15e-lcft-outer = Réservoir conforme gauche, rangée extérieure
+hardpoint-f15e-lcft-inner = Réservoir conforme gauche, rangée intérieure
+hardpoint-f15e-3c-left-forward-cft = Station 3C, réservoir conforme gauche, missile avant
+hardpoint-f15e-4c-left-aft-cft = Station 4C, réservoir conforme gauche, missile arrière
+hardpoint-f15e-7c-right-aft-cft = Station 7C, réservoir conforme droit, missile arrière
+hardpoint-f15e-6c-right-forward-cft = Station 6C, réservoir conforme droit, missile avant
+hardpoint-f15e-rcft-inner = Réservoir conforme droit, rangée intérieure
+hardpoint-f15e-rcft-outer = Réservoir conforme droit, rangée extérieure
+hardpoint-f15e-8b-right-inner-rail = Station 8B, rail missile intérieur droit
+hardpoint-f15e-8-right-wing = Station 8, pylône d'aile droit
+hardpoint-f15e-8a-right-outer-rail = Station 8A, rail missile extérieur droit
 hardpoint-c5-hold = Soute (palettes de largage)
 hardpoint-ch47-cabin = Cabine (parachutistes)
 weapon-role-21 = Air-air, guidage infrarouge, très courte portée
@@ -253,5 +292,32 @@ weapon-role-39 = Air-air, autoguidage radar semi-actif, moyenne portée
 employment-39 =
     Portée : 1-31 km, plus de face
     Gardez la poursuite monocible du radar jusqu'à l'impact
-loadout-wingman = AILIER
-    .facts = Un ailier IA du même avion avec le même armement vous rejoint une fois en l'air ; le menu radio (\) lui donne ses ordres
+# AIM-174B
+weapon-role-40 = Air-air, guidage radar, longue portée
+employment-40 = Portée : 3-112 km, plus de face
+# ALARM
+weapon-role-41 = Missile antiradar avec mode d'attente : radars et sites SAM
+employment-41 =
+    Portée : 9-32 km contre un radar verrouillé
+    Sinon il monte au-dessus du point, reste 30 s sous son parachute et plonge sur un radar qui s'allume en dessous
+# MICA IR
+weapon-role-42 = Air-air, guidage infrarouge, moyenne portée
+employment-42 = Portée : 1-22 km, plus de face
+# MICA EM
+weapon-role-43 = Air-air, guidage radar, moyenne portée
+employment-43 = Portée : 1-36 km, plus de face
+# AASM Hammer
+weapon-role-44 = Bombe planante propulsée : plane jusqu'au point désigné, sa portée croît avec l'altitude et la vitesse de largage
+employment-44 =
+    Visée sur le point de la nacelle ou l'accrochage sol, sinon l'objectif principal
+    Portée : environ 14 km à basse altitude, jusqu'à 55 km de haut ; la défense aérienne peut l'abattre
+loadout-wingmen = AILIERS
+    .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Recueillir du renseignement sur une cible suivie au DLIR
+employment-sigint =
+    Choisir SIGINT POD ; Entrée active ou coupe la collecte.
+    Ouvrir la soute et garder la cible de reconnaissance accrochée au DLIR, à portée de collecte.
+    Masquage, mémoire, perte de suivi, météo et trappes fermées suspendent la collecte ; la progression est gardée pour chaque cible.
+    La portée et la durée requises dépendent de la difficulté ; la progression s'affiche sur le MFD central.

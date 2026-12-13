@@ -66,6 +66,7 @@ impl MapPreset {
             ],
             MapPreset::Ground => vec![
                 EnemyFighters,
+                UnknownAircraft,
                 FriendlyAircraft,
                 FriendlyHelicopters,
                 Patriots,
@@ -304,6 +305,18 @@ pub(super) fn map(
         }
         place_tip(&mut tips, c0, p, st.clock, true, production);
     }
+    // The helicopters' forward arming and refuelling points on friendly ground.
+    if !dim {
+        for s in st.farps().into_iter().filter_map(|f| st.site(f)) {
+            let c0 = at(s.x, s.y);
+            map_draw::scaled(&painter, c0, k * 0.7, |pa, c| {
+                map_draw::place_symbol(pa, c, crate::app6::Affiliation::Friend, true, true);
+            });
+            tips.add(c0, t!("mt-farp"), s.name.clone(), FRIENDLY_BLUE).symbol(|p, c| {
+                map_draw::place_symbol(p, c, crate::app6::Affiliation::Friend, true, false)
+            });
+        }
+    }
     super::front::recent(&painter, &view, st, &layers, &mut tips, k);
     // What the friendly side sees: its aircraft, enemy fighters on radar, known defences.
     let pic = super::picture::picture(st, sim);
@@ -314,6 +327,8 @@ pub(super) fn map(
     }
     test_watch(sim, unit_view, &pic, test_taken);
     super::designate::waiting(&painter, &view, st);
+    super::frag::draw(&painter, &view, c, sim);
+    super::tomahawk::draw(&painter, &view, c, sim);
     if pic.player.is_none()
         && let Some(b) = parked.and_then(|b| st.site(b as u16))
     {
@@ -437,8 +452,17 @@ pub(super) fn map(
             over.push(ui.min_rect());
         },
     );
-    // Placing a new site: what to do, and the way out (no right click in the headset).
-    if let Some(kind) = c.ui.designate {
+    // Placing a new site or fragging a mission: what to do, and the way out (no right click
+    // in the headset).
+    let banner = match (c.ui.designate, &c.ui.frag) {
+        (Some(kind), _) => {
+            Some(t!("ds-banner", kind = super::designate::era_label(c.state(), kind)).to_string())
+        }
+        (None, Some(d)) => Some(t!("fr-banner", kind = super::ops::kind_name(d.kind)).to_string()),
+        _ if c.ui.tomahawk.is_some() => Some(t!("tk-banner").to_string()),
+        _ => None,
+    };
+    if let Some(text) = banner {
         let w = 640.0_f32.min(clear.width() - 2.0 * GAP);
         let r = egui::Rect::from_min_size(
             egui::pos2(clear.center().x - w / 2.0, clear.top() + GAP + 60.0),
@@ -455,13 +479,14 @@ pub(super) fn map(
                         BRIGHT,
                     );
                     ui.add_space(26.0);
-                    let text = t!("ds-banner", kind = super::designate::kind_label(kind));
                     ui.label(egui::RichText::new(text).size(16.0).color(BRIGHT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if shell::button(ui, Some(icon::CANCEL), t!("cancel"), false, 44.0, None)
                             .clicked()
                         {
                             c.ui.designate = None;
+                            c.ui.frag = None;
+                            c.ui.tomahawk = None;
                         }
                     });
                 });
@@ -474,14 +499,22 @@ pub(super) fn map(
         c.ui.preset_before = None;
     }
     // What is under the pointer (not the controls): its tooltip; a click picks it.
-    let designating = c.ui.designate.is_some();
+    let designating = c.ui.designate.is_some() || c.ui.frag.is_some() || c.ui.tomahawk.is_some();
     let hover = resp.hover_pos().filter(|&p| !over.iter().any(|r| r.contains(p)));
     if !designating && let Some(pos) = hover {
         let mark =
             marks.iter().find(|m| m.rect.expand(4.0).contains(pos) || m.at.distance(pos) < 14.0);
-        let site = super::air_defence::hit(&view, sites, pos, map_draw::BIG * 2.0)
-            .filter(|_| layers.shows(Layer::DefenceReach) || preset != MapPreset::AirDefence);
         let picked = super::picture::pick(&view, &pic, pos, k);
+        // A site only when it is the unit under the pointer or nearer than any other: the
+        // tanks of a column, not the Gepard or M163 driving with them.
+        let site = super::air_defence::hit(&view, sites, pos, map_draw::BIG * 2.0)
+            .filter(|_| layers.shows(Layer::DefenceReach) || preset != MapPreset::AirDefence)
+            .filter(|&(u, d)| match &picked {
+                Some((super::unit_view::UnitRef::Aaa(a), _, _)) if *a == u => true,
+                Some((_, _, near)) => d < *near,
+                None => true,
+            })
+            .map(|(u, _)| u);
         if let Some(m) = mark {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             tips.show(&resp, Some(t!("mt-click-missions")));
@@ -502,7 +535,7 @@ pub(super) fn map(
             }
         } else {
             tips.show(&resp, picked.as_ref().map(|_| t!("mt-click-watch")));
-            if let Some((unit, name)) = picked {
+            if let Some((unit, name, _)) = picked {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 if resp.clicked() {
                     unit_view.watch(unit, name);
@@ -512,6 +545,8 @@ pub(super) fn map(
     }
     layers.keep(ui.ctx(), preset.id());
     super::designate::pointer(ui, &painter, &view, &resp, c, sim, scenery);
+    super::frag::pointer(ui, &painter, &view, &resp, c, sim);
+    super::tomahawk::pointer(ui, &painter, &view, &resp, c, sim);
 }
 
 /// The colour of the selection's outline now: black to white and back, once a second.
@@ -625,6 +660,22 @@ fn test_watch(
             Some(k) => (UnitRef::Aaa(k), "NASAMS".to_string(), true),
             None => return,
         },
+        // The eras' units: an enemy KS-19 or its Fire Can, a friendly I-Hawk launcher, M163 or
+        // Chaparral.
+        Some(w @ ("ks19" | "firecan" | "hawk" | "m163" | "chaparral")) => {
+            use stealth_sim::aaa::GroundKind as K;
+            let (kind, blue) = match w {
+                "ks19" => (K::Ks19, false),
+                "firecan" => (K::FireCan, false),
+                "hawk" => (K::HawkLauncher, true),
+                "chaparral" => (K::Chaparral, true),
+                _ => (K::M163, true),
+            };
+            match ground(kind, blue, false) {
+                Some(k) => (UnitRef::Aaa(k), kind.name().to_string(), true),
+                None => return,
+            }
+        }
         _ if std::env::args().any(|a| a == "--campaign-watch") => match pic.friendly.first() {
             Some(a) => (
                 UnitRef::Flight { index: a.unit, spec: a.spec },

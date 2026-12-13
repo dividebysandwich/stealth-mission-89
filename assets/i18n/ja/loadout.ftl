@@ -6,6 +6,9 @@ loadout-briefed = ブリーフィング通り
 loadout-own = あなた独自の兵装: この機体での同じ種類の次のミッションでも使われます。{ loadout-briefed } でミッションの兵装に戻ります。
 loadout-clear = クリア
     .facts = すべてのハードポイントを空にします
+loadout-sync = 編隊に同期
+    .facts = まだブリーフィング中のこの任務の他のメンバーに、この機体と兵装を適用します
+loadout-synced = 任務の立案者 { $name } からの機体と兵装
 loadout-done = 完了
 loadout-no-hardpoints = ハードポイントなし
 loadout-no-stores = この機体は兵装を搭載しません
@@ -15,7 +18,6 @@ loadout-out-of-stock = このミッションでは在庫なし
 loadout-mirror = 左右同じ
     .facts = { $station } にも搭載します
 loadout-stores = 兵装
-loadout-realistic-f117 = リアルなF-117A兵装
 loadout-stations = ステーション
 loadout-click-drawing = または図のステーションをクリック
 loadout-needs-equipment = ミッションにはカメラまたは特殊装備が必要です
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = 左サイドベイ（サイドワインダー）
 hardpoint-f22-left-main-bay = メインベイ左半分
 hardpoint-f22-right-main-bay = メインベイ右半分
 hardpoint-f22-right-side-bay = 右サイドベイ（サイドワインダー）
+hardpoint-f35c-4-left-outer-bay = ステーション 4、左ベイ外側
+hardpoint-f35c-5-left-inner-bay = ステーション 5、左ベイ内側（AMRAAM）
+hardpoint-f35c-7-right-inner-bay = ステーション 7、右ベイ内側（AMRAAM）
+hardpoint-f35c-8-right-outer-bay = ステーション 8、右ベイ外側
 hardpoint-fa18e-8-right-inner-wing = ステーション 8、右翼内側
 hardpoint-fa18e-10-right-outer-wing = ステーション 10、右翼外側
 hardpoint-fa18e-11-right-wingtip = ステーション 11、右翼端
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = ステーション 6、前部トンネル�
 hardpoint-f14-7-right-nacelle = ステーション 7、右ナセル
 hardpoint-f14-8b-right-glove = ステーション 8B、右グローブパイロン
 hardpoint-f14-8a-right-shoulder = ステーション 8A、右ショルダーレール
+hardpoint-f111-3a-left-rail = ステーション 3A、左サイドワインダーレール
+hardpoint-f111-3-left-outer-wing = ステーション 3、左翼外側
+hardpoint-f111-4-left-inner-wing = ステーション 4、左翼内側
+hardpoint-f111-5-right-inner-wing = ステーション 5、右翼内側
+hardpoint-f111-6-right-outer-wing = ステーション 6、右翼外側
+hardpoint-f111-6a-right-rail = ステーション 6A、右サイドワインダーレール
+hardpoint-f4-1-left-outboard = ステーション 1、左外側パイロン
+hardpoint-f4-2a-left-outer-rail = ステーション 2A、左外側サイドワインダーレール
+hardpoint-f4-2-left-inboard = ステーション 2、左内側パイロン
+hardpoint-f4-2b-left-inner-rail = ステーション 2B、左内側サイドワインダーレール
+hardpoint-f4-3-left-forward-well = ステーション 3、左前方スパロー埋め込み部
+hardpoint-f4-4-left-aft-well = ステーション 4、左後方スパロー埋め込み部
+hardpoint-f4-5-centreline = ステーション 5、中心線
+hardpoint-f4-6-right-aft-well = ステーション 6、右後方スパロー埋め込み部
+hardpoint-f4-7-right-forward-well = ステーション 7、右前方スパロー埋め込み部
+hardpoint-f4-8b-right-inner-rail = ステーション 8B、右内側サイドワインダーレール
+hardpoint-f4-8-right-inboard = ステーション 8、右内側パイロン
+hardpoint-f4-8a-right-outer-rail = ステーション 8A、右外側サイドワインダーレール
+hardpoint-f4-9-right-outboard = ステーション 9、右外側パイロン
+hardpoint-f15e-2a-left-outer-rail = ステーション 2A、左外側ミサイルレール
+hardpoint-f15e-2-left-wing = ステーション 2、左翼パイロン
+hardpoint-f15e-2b-left-inner-rail = ステーション 2B、左内側ミサイルレール
+hardpoint-f15e-lcft-outer = 左コンフォーマルタンク、外側列
+hardpoint-f15e-lcft-inner = 左コンフォーマルタンク、内側列
+hardpoint-f15e-3c-left-forward-cft = ステーション 3C、左コンフォーマルタンク、前方ミサイル
+hardpoint-f15e-4c-left-aft-cft = ステーション 4C、左コンフォーマルタンク、後方ミサイル
+hardpoint-f15e-7c-right-aft-cft = ステーション 7C、右コンフォーマルタンク、後方ミサイル
+hardpoint-f15e-6c-right-forward-cft = ステーション 6C、右コンフォーマルタンク、前方ミサイル
+hardpoint-f15e-rcft-inner = 右コンフォーマルタンク、内側列
+hardpoint-f15e-rcft-outer = 右コンフォーマルタンク、外側列
+hardpoint-f15e-8b-right-inner-rail = ステーション 8B、右内側ミサイルレール
+hardpoint-f15e-8-right-wing = ステーション 8、右翼パイロン
+hardpoint-f15e-8a-right-outer-rail = ステーション 8A、右外側ミサイルレール
 hardpoint-c5-hold = 貨物室 (空中投下パレット)
 hardpoint-ch47-cabin = キャビン (空挺部隊)
 weapon-role-21 = 空対空、赤外線誘導、非常に短射程
@@ -253,5 +292,32 @@ weapon-role-39 = 空対空、セミアクティブレーダーホーミング、
 employment-39 =
     射程：1-31 km、正面ならさらに遠く
     命中までレーダーの単一目標追尾を維持
-loadout-wingman = 僚機
-    .facts = 同じ機体と兵装のAI僚機が離陸後に合流する。無線メニュー(\)で指示を出す
+# AIM-174B
+weapon-role-40 = 空対空、レーダー誘導、長射程
+employment-40 = 射程：3-112 km、正面ならさらに遠く
+# ALARM
+weapon-role-41 = 待機モード付き対レーダーミサイル：レーダーと SAM サイト
+employment-41 =
+    射程：ロックしたレーダーへ 9-32 km
+    それ以外は地点の上空へ上昇し、パラシュートで 30 秒滞空して、下で電波を出したレーダーへ急降下する
+# MICA IR
+weapon-role-42 = 空対空、赤外線ホーミング、中射程
+employment-42 = 射程：1-22 km、正面ならさらに遠く
+# MICA EM
+weapon-role-43 = 空対空、レーダーホーミング、中射程
+employment-43 = 射程：1-36 km、正面ならさらに遠く
+# AASM Hammer
+weapon-role-44 = 滑空爆弾: 指定地点まで滑空する。射程は投下高度と速度で伸びる
+employment-44 =
+    ポッドの地点か地上ロックを狙う。なければ主目標
+    射程: 低空で約14 km、高空から最大55 km。防空網に撃墜されることがある
+loadout-wingmen = 僚機
+    .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー(\)で指示を出す
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = DLIRで追尾する目標の情報を収集
+employment-sigint =
+    SIGINT PODを選択し、Enterで収集をオン/オフ。
+    ウェポンベイを開き、収集距離内で偵察目標をDLIRにロックし続ける。
+    遮蔽、メモリー、追尾喪失、天候、扉の閉鎖で収集は中断する。進捗は目標ごとに保持される。
+    必要な距離と時間は難易度による。進捗は中央MFDに表示。

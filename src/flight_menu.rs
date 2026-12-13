@@ -74,7 +74,16 @@ impl Plugin for FlightMenuPlugin {
             .add_systems(OnExit(AppState::Flight), close_on_exit)
             .add_systems(
                 Update,
-                (toggle, spawn_screen, type_search, scroll_guide, navigate, dialog_overlay, draw)
+                (
+                    toggle,
+                    spawn_screen,
+                    anchor_screen,
+                    type_search,
+                    scroll_guide,
+                    navigate,
+                    dialog_overlay,
+                    draw,
+                )
                     .chain()
                     .run_if(in_state(AppState::Flight)),
             )
@@ -275,7 +284,6 @@ impl Page {
             ],
             Page::Game => &[
                 Language,
-                Cockpit,
                 Hud,
                 Avionics,
                 AutoTrim,
@@ -302,9 +310,11 @@ impl Page {
                     AutoDetail,
                     SceneryDistance,
                     CityLightDistance,
+                    RenderScale,
                     Clouds,
                     Effect(E::GroundDetail),
                     Effect(E::CityLights),
+                    Effect(E::WorldLight),
                     Effect(E::Glass),
                     Effect(E::Water),
                     Effect(E::Ocean),
@@ -326,6 +336,10 @@ impl Page {
                     Effect(E::Flashes),
                     Effect(E::Barrage),
                     Effect(E::CockpitNight),
+                    Effect(E::CockpitSky),
+                    Effect(E::CockpitOcclusion),
+                    Effect(E::ScreenGlare),
+                    Effect(E::DialGlass),
                     Effect(E::Nvg),
                     Effect(E::Snow),
                     Effect(E::Mist),
@@ -350,7 +364,15 @@ impl Page {
                 LowPass,
                 Back,
             ],
-            Page::Controls => &[HeadTracking, TrackingMouse, Bindings, KeyGuide, Back],
+            Page::Controls => &[
+                HeadTracking,
+                TrackingMouse,
+                TrackingLevel,
+                TrackingZoom,
+                Bindings,
+                KeyGuide,
+                Back,
+            ],
         }
     }
 
@@ -463,13 +485,13 @@ enum Item {
     AutoDetail,
     SceneryDistance,
     CityLightDistance,
+    RenderScale,
     /// How the clouds are drawn (`CloudQuality`).
     Clouds,
     /// The window's mode, its vertical sync and the frame rate limit (`fullscreen.rs`).
     Fullscreen,
     Vsync,
     FpsCap,
-    Cockpit,
     Hud,
     Avionics,
     AutoTrim,
@@ -496,6 +518,9 @@ enum Item {
     HeadTracking,
     /// The right mouse button's look and zoom while a head tracker sends.
     TrackingMouse,
+    /// The forward cockpit view level with the horizon while a head tracker sends.
+    TrackingLevel,
+    TrackingZoom,
     /// The key and joystick bindings dialog (`input_dialog.rs`).
     Bindings,
 }
@@ -543,7 +568,7 @@ impl Item {
             Item::FpsCap => "fm-fps-cap",
             Item::SceneryDistance => "options-scenery-distance",
             Item::CityLightDistance => "options-city-light-distance",
-            Item::Cockpit => "fm-cockpit",
+            Item::RenderScale => "fm-render-scale",
             Item::Hud => "fm-hud",
             Item::Avionics => "fm-avionics",
             Item::AutoTrim => "fm-auto-trim",
@@ -570,6 +595,8 @@ impl Item {
             Item::LowPass => "fm-low-pass",
             Item::HeadTracking => "fm-head-tracking",
             Item::TrackingMouse => "fm-tracking-mouse",
+            Item::TrackingLevel => "fm-tracking-level",
+            Item::TrackingZoom => "fm-tracking-zoom",
             Item::Bindings => "fm-bindings",
             Item::Open(_) | Item::Effect(_) | Item::Clouds => unreachable!(),
         })
@@ -593,9 +620,10 @@ impl Item {
             Item::FpsCap if s.fps_cap == 0 => format!("< {} >", ts!("off")),
             Item::FpsCap => format!("< {} FPS >", s.fps_cap),
             Item::SceneryDistance => format!("< {:.0} KM >", s.scenery_distance / 1000.0),
+            Item::RenderScale if crate::palette::pixelized(s) => "100 %".into(),
+            Item::RenderScale => format!("< {:.0} % >", s.render_scale * 100.0),
             Item::CityLightDistance => format!("< {:.0} KM >", s.city_light_distance / 1000.0),
             Item::Clouds => format!("< {} >", s.cloud_quality.name().to_uppercase()),
-            Item::Cockpit => style(s.classic_cockpit),
             Item::Hud => style(s.classic_hud),
             Item::Avionics => style(s.classic_avionics),
             Item::AutoTrim => on(s.auto_trim),
@@ -616,6 +644,8 @@ impl Item {
             Item::LowPass => on(s.engine_low_pass),
             Item::HeadTracking => on(s.head_tracking),
             Item::TrackingMouse => on(s.tracking_mouse_look),
+            Item::TrackingLevel => on(s.tracking_level_view),
+            Item::TrackingZoom => on(s.tracking_zoom),
             // The pages get a chevron instead (`draw`).
             Item::Open(_)
             | Item::KeyGuide
@@ -666,12 +696,15 @@ impl Item {
             }
             Item::LabelSize => s.player_labels,
             Item::PixelSize => crate::palette::pixelized(s),
-            Item::Cockpit => s.aircraft.spec().cockpits.len() > 1,
+            Item::RenderScale => !s.vr && !crate::palette::pixelized(s),
             Item::SunMoon => !s.continuous_time,
             Item::HeadTracking => !s.vr && !cfg!(target_arch = "wasm32"),
-            Item::TrackingMouse => s.head_tracking && !s.vr && !cfg!(target_arch = "wasm32"),
+            Item::TrackingMouse | Item::TrackingLevel | Item::TrackingZoom => {
+                s.head_tracking && !s.vr && !cfg!(target_arch = "wasm32")
+            }
             Item::Msaa => !crate::WEBGL2 && !crate::palette::pixelized(s),
             Item::Effect(e) if e.pixel_part() => crate::palette::pixelized(s),
+            Item::Effect(e) if e.needs(s).is_some() => false,
             Item::Effect(crate::effects::Effect::Scanlines | crate::effects::Effect::Pixelize) => {
                 !s.vr
             }
@@ -729,6 +762,10 @@ const ROW_GAP: f32 = 5.0;
 const END_GAP: f32 = 14.0;
 /// Left and right ends of the rows.
 const ROW_X: [f32; 2] = [24.0, W as f32 - 24.0];
+/// A page with more entries than this shows them in two columns (down the left one, then the
+/// right one), this far apart: twice as tall rows, larger text.
+const ONE_COLUMN_ROWS: usize = 10;
+const COLUMN_GAP: f32 = 16.0;
 /// The key guide's area, below its search field.
 const GUIDE: [f32; 4] = [24.0, 122.0, W as f32 - 24.0, FOOT_Y - 24.0];
 /// The key guide's search field (x0, y0, x1, y1) and its clear button at the right end.
@@ -749,7 +786,7 @@ const TOUCH_BEHIND: f32 = 0.10;
 
 /// The menu screen's colours (its own palette, `colours`): a ramp from near black to a pale
 /// mint, by percent.
-mod ink {
+pub(crate) mod ink {
     /// The colour `pct` percent up the ramp.
     pub const fn shade(pct: u8) -> u8 {
         1 + (pct as u16 * 99 / 100) as u8
@@ -774,7 +811,7 @@ mod ink {
 }
 
 /// The ramp of `ink`: index 0 see-through, 1 to 100 through these colours (8-bit sRGB).
-fn colours() -> std::sync::Arc<[u32; 256]> {
+pub(crate) fn colours() -> std::sync::Arc<[u32; 256]> {
     const STOPS: [(f32, [f32; 3]); 8] = [
         (0.0, [2.0, 8.0, 6.0]),
         (0.12, [6.0, 21.0, 15.0]),
@@ -805,6 +842,7 @@ fn close_on_exit(
     mut time: ResMut<Time<Virtual>>,
     mut block: ResMut<InputBlock>,
     mut dialog: ResMut<crate::input_dialog::InputDialog>,
+    sinks: Query<&AudioSink>,
 ) {
     if menu.bindings {
         dialog.close();
@@ -819,6 +857,11 @@ fn close_on_exit(
     menu.over_choice = None;
     time.unpause();
     block.0 = false;
+    // The sounds the menu paused play again: the radio's loudspeaker lives on into the next
+    // flight (the spoken ATC), and paused it would hold every call until the menu next closed.
+    for s in &sinks {
+        s.play();
+    }
 }
 
 /// Opens and closes the menu (Action::Menu), pausing the flight and its sounds.
@@ -1052,6 +1095,36 @@ fn spawn_screen(
     });
 }
 
+/// VR outside the cockpit views (the cockpit, and the screen in it, is hidden there): the menu
+/// screen hangs in front of the head instead.
+fn at_head(settings: &Settings, view: &ViewState) -> bool {
+    settings.vr
+        && !matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear)
+}
+
+/// VR: the menu screen goes with the head outside the cockpit views (under the parachute after
+/// an ejection the view stays on the pilot, and MISSION OVER must still be seen and chosen) and
+/// back into the cockpit in them.
+fn anchor_screen(
+    mut commands: Commands,
+    settings: Res<Settings>,
+    view: Res<ViewState>,
+    screens: Query<(Entity, &ChildOf), With<MenuScreen>>,
+    roots: Query<Entity, With<CockpitRoot>>,
+    heads: Query<Entity, With<crate::camera::HeadAnchor>>,
+) {
+    if !settings.vr {
+        return;
+    }
+    let Ok((screen, parent)) = screens.single() else { return };
+    let wanted = if at_head(&settings, &view) { heads.single() } else { roots.single() };
+    if let Ok(wanted) = wanted
+        && parent.parent() != wanted
+    {
+        commands.entity(wanted).add_child(screen);
+    }
+}
+
 /// Canvas pixel of a point in the screen's local frame (None off the screen).
 fn to_canvas(local: Vec3) -> Option<Vec2> {
     let u = local.x / SIZE.x + 0.5;
@@ -1061,24 +1134,33 @@ fn to_canvas(local: Vec3) -> Option<Vec2> {
 }
 
 /// Where the entries of a page are (x0, y0, x1, y1): BACK the footer's button, the others in
-/// rows as tall as fit (up to `MAX_PITCH` apart), END MISSION set apart.
+/// rows as tall as fit (up to `MAX_PITCH` apart), in two columns on a long page
+/// (`ONE_COLUMN_ROWS`), END MISSION set apart.
 fn item_rects(page: Page) -> Vec<[f32; 4]> {
     let items = page.items();
-    let rows = items.iter().filter(|&&i| i != Item::Back).count().max(1) as f32;
+    let entries = items.iter().filter(|&&i| i != Item::Back).count().max(1);
+    let columns = if entries > ONE_COLUMN_ROWS { 2 } else { 1 };
+    let per_column = entries.div_ceil(columns);
     let gap = if items.contains(&Item::EndMission) { END_GAP } else { 0.0 };
     let top = if page == Page::Over { OVER_TOP } else { TOP };
-    let pitch = ((BOTTOM - top - gap) / rows).min(MAX_PITCH);
-    let mut y = top;
+    let pitch = ((BOTTOM - top - gap) / per_column as f32).min(MAX_PITCH);
+    let width = (ROW_X[1] - ROW_X[0] - COLUMN_GAP * (columns - 1) as f32) / columns as f32;
+    let (mut y, mut n) = (top, 0);
     items
         .iter()
         .map(|item| match item {
             Item::Back => BACK,
             _ => {
+                if n > 0 && n % per_column == 0 {
+                    y = top;
+                }
+                let x0 = ROW_X[0] + (n / per_column) as f32 * (width + COLUMN_GAP);
+                n += 1;
                 if *item == Item::EndMission {
                     y += END_GAP;
                 }
                 y += pitch;
-                [ROW_X[0], y - pitch, ROW_X[1], y - ROW_GAP]
+                [x0, y - pitch, x0 + width, y - ROW_GAP]
             }
         })
         .collect()
@@ -1324,7 +1406,11 @@ fn navigate(
     mouse: Res<ButtonInput<MouseButton>>,
     gamepads: Query<&Gamepad, Without<crate::hotas::Joystick>>,
     mut hands: ResMut<Hands>,
-    (windows, mirror): (Query<&Window>, Res<crate::camera::MirrorRay>),
+    (windows, mirror, view): (
+        Query<&Window, With<bevy::window::PrimaryWindow>>,
+        Res<crate::camera::MirrorRay>,
+        Res<ViewState>,
+    ),
     cams: Query<(&Camera, &GlobalTransform), With<EyeCamera>>,
     screen: Query<(&GlobalTransform, &Transform), With<MenuScreen>>,
     overlay: Query<&RelativeCursorPosition, With<MenuScreen>>,
@@ -1373,7 +1459,12 @@ fn navigate(
         select = true;
     }
     let back = pad(GamepadButton::East);
-    for hand in hands.hands.iter().filter(|h| h.active) {
+    // In VR outside the cockpit (under the parachute, observing) the screen hangs in front of
+    // the head (`anchor_screen`): the controllers work there although they fly nothing, and
+    // their fingertips (cockpit frame) touch nothing, the trigger presses.
+    let at_head = at_head(&settings, &view);
+    let usable = |h: &&crate::cockpit3d::Hand| h.active || at_head;
+    for hand in hands.hands.iter().filter(usable) {
         if hand.just_pressed(BUTTON_STICK_UP) {
             step -= 1;
         }
@@ -1408,7 +1499,9 @@ fn navigate(
         // A click off the overlay goes back too.
         let mut pressed = click.then(|| hover.unwrap_or(Spot::List));
         let mut trigger_away = false;
-        if let Ok((_, screen_tf)) = screen.single() {
+        if at_head {
+            trigger_away = hands.hands.iter().any(|h| h.trigger_pulled());
+        } else if let Ok((_, screen_tf)) = screen.single() {
             // Fingertips are in the cockpit frame, the screen's parent.
             let local_from_cockpit = screen_tf.compute_affine().inverse();
             for hand in hands.hands.iter_mut().filter(|h| h.active) {
@@ -1437,7 +1530,7 @@ fn navigate(
         }
         menu.hover = hover;
         let primary = pad(GamepadButton::South)
-            || hands.hands.iter().any(|h| h.active && h.just_pressed(BUTTON_PRIMARY));
+            || hands.hands.iter().any(|h| usable(&h) && h.just_pressed(BUTTON_PRIMARY));
         match pressed {
             Some(Spot::Clear) => clear_search(&mut menu),
             Some(Spot::Field) => {
@@ -1490,7 +1583,7 @@ fn navigate(
         }
         // Fingertips are in the cockpit frame, the screen's parent.
         let local_from_cockpit = screen_tf.compute_affine().inverse();
-        for hand in hands.hands.iter_mut().filter(|h| h.active) {
+        for hand in hands.hands.iter_mut().filter(|h| h.active && !at_head) {
             let l = local_from_cockpit.transform_point3(hand.finger);
             let hit = (l.z < TOUCH_FRONT && l.z > -TOUCH_BEHIND)
                 .then(|| to_canvas(l))
@@ -1513,6 +1606,9 @@ fn navigate(
                 }
             }
         }
+    }
+    if at_head && hands.hands.iter().any(|h| h.trigger_pulled()) {
+        select = true;
     }
 
     let (index, press) = match clicked {
@@ -1565,6 +1661,10 @@ fn navigate(
             *distance = ((*distance / 1000.0).round() * 1000.0 + dir * 1000.0)
                 .clamp(*range.start(), *range.end());
         }
+        Item::RenderScale => {
+            let step = crate::settings::RENDER_SCALE_STEP;
+            s.render_scale = crate::settings::render_scale(s.render_scale + dir * step);
+        }
         Item::Clouds => {
             let all = crate::weather::CloudQuality::ALL;
             let i = all.iter().position(|&q| q == s.cloud_quality).unwrap_or(0) as isize;
@@ -1579,7 +1679,6 @@ fn navigate(
             s.fps_cap = caps[(i + dir as isize).rem_euclid(caps.len() as isize) as usize];
         }
         Item::SunMoon => s.sun_moon = !s.sun_moon,
-        Item::Cockpit => s.classic_cockpit = !s.classic_cockpit,
         Item::Hud => s.classic_hud = !s.classic_hud,
         Item::Avionics => s.classic_avionics = !s.classic_avionics,
         Item::AutoTrim => s.auto_trim = !s.auto_trim,
@@ -1603,6 +1702,8 @@ fn navigate(
         }
         Item::HeadTracking => s.head_tracking = !s.head_tracking,
         Item::TrackingMouse => s.tracking_mouse_look = !s.tracking_mouse_look,
+        Item::TrackingLevel => s.tracking_level_view = !s.tracking_level_view,
+        Item::TrackingZoom => s.tracking_zoom = !s.tracking_zoom,
         Item::Bindings => {
             menu.bindings = true;
             dialog.open = true;
@@ -1720,14 +1821,17 @@ struct DialogOverlay;
 /// Puts up the egui context while the bindings dialog or the list of saves is open (as the
 /// campaign's Ops screen does, `campaign::ops::overlay`); their DONE and BACK go back to the
 /// menu.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn dialog_overlay(
     mut commands: Commands,
     mut menu: ResMut<FlightMenu>,
     dialog: Res<crate::input_dialog::InputDialog>,
     tagged: Query<Entity, With<DialogOverlay>>,
     mut cams: Query<&mut Msaa, With<DialogOverlay>>,
-    eye: Query<&Msaa, (With<EyeCamera>, Without<DialogOverlay>)>,
+    (eye, presenter): (
+        Query<&Msaa, (With<EyeCamera>, Without<DialogOverlay>)>,
+        Query<&Msaa, (With<crate::render_scale::Presenter>, Without<DialogOverlay>)>,
+    ),
     settings: Res<Settings>,
     root: Option<Res<crate::camera::XrRoot>>,
     mut images: ResMut<Assets<Image>>,
@@ -1738,8 +1842,9 @@ fn dialog_overlay(
         menu.bindings = false;
     }
     let want = menu.open && menu.overlay();
-    // The overlay draws into the 3D view's picture only with the same anti-aliasing.
-    let msaa = eye.iter().next().copied().unwrap_or(Msaa::Off);
+    // The overlay draws into the 3D view's picture (or the scaled view's presenter's) only with
+    // the same anti-aliasing.
+    let msaa = crate::render_scale::overlay_msaa(presenter.iter().next(), eye.iter().next());
     for mut m in &mut cams {
         if *m != msaa {
             *m = msaa;
@@ -1790,6 +1895,7 @@ fn bindings_ui(
     hotas: Res<crate::hotas::Hotas>,
     keys: Res<ButtonInput<KeyCode>>,
     settings: Res<Settings>,
+    mut panel_screens: crate::mfd_windows::PanelScreens,
 ) -> Result {
     if !menu.bindings {
         return Ok(());
@@ -1802,7 +1908,15 @@ fn bindings_ui(
         ctx.all_styles_mut(crate::menu::apply_terminal_style);
     }
     let config = config.bypass_change_detection();
-    crate::input_dialog::show(ctx, &mut dialog, config, &hotas, &keys, settings.vr);
+    crate::input_dialog::show(
+        ctx,
+        &mut dialog,
+        config,
+        &hotas,
+        &keys,
+        settings.vr,
+        &mut panel_screens,
+    );
     Ok(())
 }
 
@@ -2004,7 +2118,7 @@ fn draw(
 }
 
 /// The glyph height (at most `h`) that fits `s` in `width` pixels.
-fn fit(s: &str, h: f32, width: f32) -> f32 {
+pub(crate) fn fit(s: &str, h: f32, width: f32) -> f32 {
     let w = crate::font::stroke_width(s, h);
     if w <= width { h } else { h * width / w }
 }
@@ -2019,7 +2133,7 @@ fn outline(inset: f32) -> [Vec2; 8] {
 }
 
 /// A convex polygon, filled.
-fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
+pub(crate) fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
     for i in 1..pts.len().saturating_sub(1) {
         c.triangle([pts[0], pts[i], pts[i + 1]], col);
     }
@@ -2027,13 +2141,13 @@ fn fill_poly(c: &mut Canvas, pts: &[Vec2], col: u8) {
 
 /// A slanted bar from its bottom-left corner: `w` wide, `h` tall, its top `lean` to the right
 /// (to the left if negative).
-fn slash(c: &mut Canvas, at: Vec2, w: f32, h: f32, lean: f32, col: u8) {
+pub(crate) fn slash(c: &mut Canvas, at: Vec2, w: f32, h: f32, lean: f32, col: u8) {
     let quad = [Vec2::ZERO, Vec2::new(w, 0.0), Vec2::new(w + lean, -h), Vec2::new(lean, -h)];
     fill_poly(c, &quad.map(|p| at + p), col);
 }
 
 /// A rectangle filled from `top` at its top to `bottom` at its bottom (palette ramp indices).
-fn fill_gradient(c: &mut Canvas, [x0, y0, x1, y1]: [f32; 4], top: u8, bottom: u8) {
+pub(crate) fn fill_gradient(c: &mut Canvas, [x0, y0, x1, y1]: [f32; 4], top: u8, bottom: u8) {
     let (ya, yb) = (y0.round() as i32, y1.round() as i32);
     let (xa, w) = (x0.round() as i32, (x1 - x0).round() as i32);
     for y in ya..yb {
@@ -2130,7 +2244,7 @@ fn draw_frame(c: &mut Canvas, crumb: &str, title: &str, note: &str, back: Option
 }
 
 /// An entry's framed row, lit up (a gradient, a glowing frame) while highlighted.
-fn draw_row(c: &mut Canvas, r: [f32; 4], lit: bool) {
+pub(crate) fn draw_row(c: &mut Canvas, r: [f32; 4], lit: bool) {
     let [x0, y0, x1, y1] = r;
     let (a, b) = (Vec2::new(x0, y0), Vec2::new(x1, y1));
     if lit {
@@ -2341,7 +2455,7 @@ mod tests {
         assert_eq!(Page::ConfirmRestart.items()[0], Item::ConfirmRestart);
         assert_eq!(Page::ConfirmRestart.back(false, Page::Main), Some(Page::Main));
         assert!(!Page::Sortie.items().contains(&Item::Restart));
-        assert!(!Item::Restart.enabled(&Settings::from_args(), false, &FlightMenu::default()));
+        assert!(!Item::Restart.enabled(&Settings::from_args(), false, &FlightMenu::default(), true));
         assert_eq!(Page::ConfirmEnd.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(true, Page::Sortie), None);
@@ -2357,6 +2471,54 @@ mod tests {
         assert!(Item::SwitchSeat.enabled(&s, false, &menu, true));
     }
 
+    /// Long pages (GRAPHICS, EFFECTS) show their entries in two columns, down the left one
+    /// first; short ones in one. No two entries overlap, all stay inside the panel above the
+    /// footer.
+    #[test]
+    fn long_pages_have_two_columns() {
+        let pages = [
+            Page::Main,
+            Page::Sortie,
+            Page::Crew,
+            Page::Over,
+            Page::Options,
+            Page::Game,
+            Page::Graphics,
+            Page::Effects,
+            Page::Display,
+            Page::Sound,
+            Page::Controls,
+        ];
+        for page in pages {
+            let items = page.items();
+            let rects: Vec<[f32; 4]> = item_rects(page)
+                .into_iter()
+                .zip(items)
+                .filter(|(_, i)| **i != Item::Back)
+                .map(|(r, _)| r)
+                .collect();
+            let two = rects.len() > ONE_COLUMN_ROWS;
+            assert_eq!(rects.iter().any(|r| r[0] > W as f32 / 2.0), two, "{page:?}");
+            for (i, a) in rects.iter().enumerate() {
+                assert!(a[0] >= ROW_X[0] && a[2] <= ROW_X[1] && a[1] >= TOP.min(OVER_TOP));
+                assert!(a[3] <= BOTTOM, "{page:?}");
+                for b in &rects[i + 1..] {
+                    let apart = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+                    assert!(apart, "{page:?}: {a:?} {b:?}");
+                }
+            }
+            // Down the left column first.
+            if two {
+                let half = rects.len().div_ceil(2);
+                assert!(rects[..half].iter().all(|r| r[2] < W as f32 / 2.0));
+                assert!(rects[half..].iter().all(|r| r[0] > W as f32 / 2.0));
+                assert_eq!(rects[0][1], rects[half][1]);
+            }
+        }
+        assert!(Page::Graphics.items().len() > ONE_COLUMN_ROWS + 1);
+        assert!(Page::Effects.items().len() > ONE_COLUMN_ROWS + 1);
+    }
+
     /// A stepped value changes only on its chevrons, whatever the half of the row they are in;
     /// the other entries take a press anywhere on their row.
     #[test]
@@ -2369,11 +2531,13 @@ mod tests {
             let [_, y0, _, y1] = rects[i];
             item_at(Vec2::new(x, (y0 + y1) / 2.0), Page::Graphics, &s).map(|h| h.1)
         };
-        for item in [Item::PixelSize, Item::SceneryDistance, Item::CityLightDistance] {
+        for item in
+            [Item::PixelSize, Item::SceneryDistance, Item::CityLightDistance, Item::RenderScale]
+        {
             let r = rects[items.iter().position(|&o| o == item).unwrap()];
             let (down, up) = chevron_zones(&item.value(&s), r).unwrap();
             // Both chevrons are in the right half of the row, the `<` still steps down.
-            assert!(down[0] > W as f32 / 2.0 && down[2] <= up[0]);
+            assert!(down[0] > (r[0] + r[2]) / 2.0 && down[2] <= up[0]);
             let mid = |z: [f32; 4]| (z[0] + z[2]) / 2.0;
             assert_eq!(at(item, mid(down)), Some(Press::Down));
             assert_eq!(at(item, mid(up)), Some(Press::Up));

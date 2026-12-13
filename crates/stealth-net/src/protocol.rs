@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use stealth_campaign::{
-    Aircraft, CampaignState, DefenceKind, PlaceId, PlayerId, RoutePoint, Sortie,
+    Aircraft, CampaignState, DefenceKind, FragTarget, MissionKind, PlaceId, PlayerId, RoutePoint,
+    Sortie,
 };
 use stealth_host::{HostEvent, Rules, Stores};
 use stealth_sim::claims::GunHit;
@@ -14,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 75;
+pub const PROTOCOL: u16 = 105;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -42,9 +43,9 @@ pub enum ToServer {
         base: Option<u16>,
         aircraft: Aircraft,
         stores: Option<Stores>,
-        /// An AI wingman of his aircraft comes along.
+        /// How many AI wingmen of his aircraft come along (0-3).
         #[serde(default)]
-        wingman: bool,
+        wingmen: u8,
     },
     OrderInsertion {
         place: PlaceId,
@@ -64,6 +65,20 @@ pub enum ToServer {
     /// Build new site `id` at once for materiel.
     FastTrackSite {
         id: u32,
+    },
+    /// Frag a mission of his own: its kind and the target picked on the map.
+    Frag {
+        kind: MissionKind,
+        target: FragTarget,
+    },
+    /// Take back a frag of his (its id).
+    CancelFrag {
+        id: u32,
+    },
+    /// Order `count` Tomahawks from the carrier group at the target picked on the map.
+    OrderTomahawks {
+        target: FragTarget,
+        count: u8,
     },
     /// The crate of load `leg` of new site `id` hooked under his helicopter.
     HookCrate {
@@ -88,6 +103,13 @@ pub enum ToServer {
         offer: u32,
         base: u16,
         route: Vec<RoutePoint>,
+    },
+    /// Share the planner's aircraft and stores with the others on his plan.
+    ShareLoadout {
+        offer: u32,
+        aircraft: Aircraft,
+        realistic: bool,
+        stores: Vec<Option<u8>>,
     },
     /// End the sortie (the simulation's outcome codes: 0 landed, 1 crashed, 7 aborted).
     EndSortie {
@@ -122,6 +144,8 @@ pub enum ToServer {
     Station(StationCmd),
     /// A radio call to his AI wingman.
     Wing(stealth_sim::wingman::WingCmd),
+    /// He asks the AWACS for fighters (`stealth_sim::awacs`).
+    Reinforce,
     /// A seat in an aircraft: sit at another's gunner's console, leave it, move seats, the
     /// console (its aim goes unreliable, often).
     Crew(CrewCmd),
@@ -242,11 +266,27 @@ pub fn encode<T: Serialize>(msg: &T) -> Vec<u8> {
     }
 }
 
+/// Bytes a client's message is at most once unpacked (they are all small), and a server's
+/// (the whole campaign comes so).
+pub const MAX_FROM_CLIENT: usize = 1 << 20;
+pub const MAX_FROM_SERVER: usize = 64 << 20;
+
+/// A server's message (unpacked to `MAX_FROM_SERVER` bytes at most).
 pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    decode_within(bytes, MAX_FROM_SERVER)
+}
+
+/// A message that unpacks to `max` bytes at most (None if it says it is bigger: its size
+/// comes first and is believed only that far).
+pub fn decode_within<T: DeserializeOwned>(bytes: &[u8], max: usize) -> Option<T> {
     let (&flag, body) = bytes.split_first()?;
     match flag {
-        0 => ciborium::from_reader(body).ok(),
+        0 if body.len() <= max => ciborium::from_reader(body).ok(),
         1 => {
+            let size = u32::from_le_bytes(body.get(..4)?.try_into().ok()?) as usize;
+            if size > max {
+                return None;
+            }
             let raw = lz4_flex::decompress_size_prepended(body).ok()?;
             ciborium::from_reader(raw.as_slice()).ok()
         }
@@ -277,10 +317,19 @@ pub fn merge_commands(a: &mut Commands, b: &Commands) {
     a.nearest_target |= b.nearest_target;
     a.clear_target |= b.clear_target;
     a.camera_dir = b.camera_dir.or(a.camera_dir);
+    a.select = b.select.or(a.select);
+    a.jettison |= b.jettison;
+    a.iff |= b.iff;
     a.eject |= b.eject;
     a.lock_object = b.lock_object.or(a.lock_object);
     a.lock_unit = b.lock_unit.or(a.lock_unit);
     a.lock_pilot = b.lock_pilot.or(a.lock_pilot);
+    if b.designate_at.is_some() {
+        a.designate_exact = b.designate_exact;
+    }
+    if b.designate_at.is_some() || b.designate_unit.is_some() {
+        a.designate_radar = b.designate_radar;
+    }
     a.designate_at = b.designate_at.or(a.designate_at);
     // Not in a coop game: invulnerability and the training resupply.
 }
@@ -462,6 +511,34 @@ mod tests {
             recent: vec![(6, Commands { fire: true, ..Default::default() })],
         };
         assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        // Explicit DLIR illumination, including its off state, survives the pilot input.
+        for laser in [
+            stealth_sim::LaserDesignation::Off,
+            stealth_sim::LaserDesignation::Object(5),
+            stealth_sim::LaserDesignation::Point(100, 200),
+            stealth_sim::LaserDesignation::Unit(7),
+        ] {
+            let m = ToServer::Input {
+                seq: 8,
+                state: PlayerState { lgb_laser: Some(laser), ..Default::default() },
+                recent: Vec::new(),
+            };
+            assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        }
+        // SIGINT reports DLIR independently of laser illumination, including interruptions.
+        for track in [
+            stealth_sim::sigint::Track::None,
+            stealth_sim::sigint::Track::Masked,
+            stealth_sim::sigint::Track::Memory,
+            stealth_sim::sigint::Track::Object(5),
+        ] {
+            let m = ToServer::Input {
+                seq: 9,
+                state: PlayerState { sigint: Some(track), ..Default::default() },
+                recent: Vec::new(),
+            };
+            assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
+        }
         // The SLAM-ER page's channels and slew.
         let prog = stealth_sim::slam::SlamProgram { flt: 2, seeker_nm: 8, target: 1 };
         let slam = stealth_sim::slam::SlamInput { sel: 3, prog: [prog; 4], steer: (-90, 40) };
@@ -477,6 +554,13 @@ mod tests {
             route: vec![RoutePoint { x: 1, y: -2, kind: stealth_campaign::RouteKind::Land }],
         };
         assert_eq!(decode::<ToServer>(&encode(&plan)), Some(plan));
+        let share = ToServer::ShareLoadout {
+            offer: 3,
+            aircraft: stealth_campaign::Aircraft::F16,
+            realistic: false,
+            stores: vec![Some(2), None, Some(9)],
+        };
+        assert_eq!(decode::<ToServer>(&encode(&share)), Some(share));
         let chat = ToServer::Chat { text: "Wheels up".into() };
         assert_eq!(decode::<ToServer>(&encode(&chat)), Some(chat));
         let big = ToClient::Error(stealth_i18n::Text::raw("x".repeat(5000)));
@@ -488,6 +572,24 @@ mod tests {
         let bytes = encode(&big);
         assert!(bytes.len() < 500 && bytes[0] == 1);
         assert_eq!(format!("{:?}", decode::<ToClient>(&bytes)), format!("{:?}", Some(big)));
+    }
+
+    #[test]
+    fn a_message_that_says_it_is_huge_is_not_unpacked() {
+        let hello = ToServer::Hello { protocol: PROTOCOL, name: "x".repeat(300) };
+        let bytes = encode(&hello);
+        assert_eq!(bytes[0], 1, "compressed");
+        assert_eq!(decode_within::<ToServer>(&bytes, MAX_FROM_CLIENT), Some(hello));
+        // 4 GiB said, a few bytes sent: refused before anything is allocated.
+        let mut bomb = vec![1];
+        bomb.extend_from_slice(&u32::MAX.to_le_bytes());
+        bomb.extend_from_slice(&[0x1f, 0, 1, 0]);
+        assert_eq!(decode_within::<ToServer>(&bomb, MAX_FROM_CLIENT), None);
+        assert_eq!(decode::<ToServer>(&bomb), None);
+        // Uncompressed, too big.
+        let mut raw = vec![0];
+        raw.extend(std::iter::repeat_n(0u8, 64));
+        assert_eq!(decode_within::<ToServer>(&raw, 16), None);
     }
 
     #[test]
@@ -582,6 +684,11 @@ mod tests {
             growler: false,
             intruder: false,
             tomcat: false,
+            aardvark: false,
+            phantom: false,
+            strike_eagle: false,
+            lightning: false,
+            rafale: false,
             sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
@@ -726,6 +833,48 @@ mod tests {
             ..i
         };
         let w = WorldFast { pilots: vec![t.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t.clone()]);
+        // The F-111F's (the Tornado's flag with it), its wings swept back, its six stations.
+        let a = RemotePilot {
+            tomcat: false,
+            tornado: true,
+            aardvark: true,
+            sweep: 255,
+            stores: vec![(0, 1), (34, 1), (6, 2), (6, 2), (34, 1), (0, 1)],
+            ..t
+        };
+        let w = WorldFast { pilots: vec![a.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![a.clone()]);
+        // The F-4E's: its thirteen stations, Sparrows in the wells.
+        let f = RemotePilot {
+            tornado: false,
+            aardvark: false,
+            phantom: true,
+            sweep: 0,
+            stores: vec![(17, 1), (0, 1), (9, 3), (0, 1), (39, 1), (39, 1), (17, 1), (39, 1)],
+            ..a
+        };
+        let w = WorldFast { pilots: vec![f.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![f.clone()]);
+        // The F-15E's: its fifteen stations, bombs in rows on its conformal tanks.
+        let e = RemotePilot {
+            phantom: false,
+            strike_eagle: true,
+            stores: vec![(0, 1), (17, 1), (1, 1), (9, 3), (6, 2), (1, 1), (34, 1)],
+            ..f
+        };
+        let w = WorldFast { pilots: vec![e.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![e.clone()]);
+        // The F-35C's, its wing pylons loaded (then with `external_stores`) and clean.
+        let l = RemotePilot { strike_eagle: false, lightning: true, ..e };
+        let w = WorldFast { pilots: vec![l.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l.clone()]);
+        let l = RemotePilot { external_stores: false, stores: vec![], ..l };
+        let w = WorldFast { pilots: vec![l.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![l.clone()]);
+        // The Rafale's, with its stores outside.
+        let r = RemotePilot { lightning: false, rafale: true, external_stores: true, ..l };
+        let w = WorldFast { pilots: vec![r.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![r]);
     }
 }

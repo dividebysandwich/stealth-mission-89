@@ -26,12 +26,14 @@ pub fn base_mission(setup: &CampaignSetup, data: &GameData) -> anyhow::Result<Mi
         roe: setup.roe,
         opponents: setup.opponents,
         kind: GenKind::Strike,
+        era: setup.era,
+        any_aircraft: setup.any_aircraft,
         ..Default::default()
     };
     let mut m =
         stealth_mission::generate(data, &settings, Seed::Srand((setup.seed & 0xFFFF) as u16))?;
     let td = data.theaters.get(setup.theater).ok_or_else(|| anyhow::anyhow!("no theater"))?;
-    m.world = td.world.clone();
+    m.world = td.world_for(setup.era).clone();
     m.drones = None;
     m.time.deadline_ticks = 0;
     m.time.has_deadline = false;
@@ -44,7 +46,7 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
     let code = setup.theater_code.to_ascii_lowercase();
     let hills = if classic { Default::default() } else { crate::theater::hills(&code) };
     let relief = crate::theater::relief(&setup.theater_code.to_ascii_lowercase());
-    let relief = (!relief.bytes().is_empty()).then(|| std::sync::Arc::new(relief.bytes().to_vec()));
+    let relief = (!relief.cells().is_empty()).then(|| std::sync::Arc::new(relief.cells().to_vec()));
     stealth_campaign::Terrain::new(
         data.theaters.get(setup.theater).cloned().map(std::sync::Arc::new),
         relief,
@@ -52,16 +54,24 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
     )
 }
 
-/// The simulation's vehicles of a side's convoy `id`: every other enemy column is covered by
-/// a ZSU-57-2 instead of a Shilka.
-pub fn convoy_kinds(id: u32, side: Side, units: &[ConvoyUnit]) -> Vec<GroundKind> {
+/// The simulation's vehicles of a side's convoy `id` (`garrison`: the side's tank and infantry
+/// fighting vehicle in the era, `Sim::garrison_kinds`): every other enemy column is covered by
+/// a ZSU-57-2 instead of a Shilka, every other friendly one by a Chaparral instead of its gun
+/// (in the years it served: the simulation's `Fielder` gives the gun back in the others).
+pub fn convoy_kinds(
+    id: u32,
+    side: Side,
+    units: &[ConvoyUnit],
+    garrison: (GroundKind, GroundKind),
+) -> Vec<GroundKind> {
     let blue = side == Side::Blue;
-    let (tank, ifv) = stealth_sim::campaign::garrison_kinds(blue);
+    let (tank, ifv) = garrison;
     units
         .iter()
         .map(|u| match u {
             ConvoyUnit::Tank => tank,
             ConvoyUnit::Carrier => ifv,
+            ConvoyUnit::Escort if blue && id % 2 == 1 => GroundKind::Chaparral,
             ConvoyUnit::Escort if blue => GroundKind::Gepard,
             ConvoyUnit::Escort if id % 2 == 1 => GroundKind::Zsu572,
             ConvoyUnit::Escort => GroundKind::Zsu,
@@ -127,6 +137,23 @@ pub fn world_view(sim: &Sim) -> WorldView {
         })
         .collect();
     WorldView { units: aaa, flights, players }
+}
+
+/// The simulation's ground units as the campaign sees them: `world_view`, with each strategic
+/// facility's building tagged with its facility, as `Host::tag_facilities` does. A building
+/// stands exactly where its facility is, so this works without the host (a coop client's frag
+/// mode). Without the tags, the campaign takes the buildings for guns.
+pub fn campaign_view(state: &CampaignState, sim: &Sim) -> WorldView {
+    let mut view = world_view(sim);
+    for (k, u) in sim.units().iter().enumerate() {
+        if !u.kind.structure() {
+            continue;
+        }
+        if let Some(f) = state.facilities.iter().find(|f| (f.x, f.y) == (u.x, u.y)) {
+            view.units[k].facility = Some(f.id);
+        }
+    }
+    view
 }
 
 /// Enemy SAM sites a friendly aircraft detects now: their radar painted a player (his RWR)
@@ -215,6 +242,11 @@ pub fn ai_spec(aircraft: Aircraft) -> i32 {
         Aircraft::EA18G => t::EA18G,
         Aircraft::A6 => t::A6,
         Aircraft::F14 => t::F14,
+        Aircraft::F111 => t::F111,
+        Aircraft::F4E => t::F4E,
+        Aircraft::F15E => t::F15E,
+        Aircraft::F35C => t::F35C,
+        Aircraft::Rafale => t::RAFALE,
         Aircraft::MH60R => t::MH60R,
         // Player-only: the AI flies it (a player who left it) as a transport.
         Aircraft::C5 | Aircraft::AC130 => stealth_sim::munitions::C5,
@@ -344,9 +376,8 @@ pub fn sim_objective(sortie: &Sortie) -> Option<(i32, usize)> {
 pub fn sortie_mission(base: &Mission, state: &CampaignState, sortie: &Sortie) -> Mission {
     use stealth_mission::{Base, Bay, MapPoint, OrdersLine, Plane};
     let mut m = base.clone();
-    // The real F-117A: chosen for the sortie, or the campaign's rule.
-    let realistic = sortie.aircraft == Aircraft::F117
-        && (sortie.realistic || state.rules.is_some_and(|r| r.realistic_weapons));
+    // The real F-117A (not the Retro F-117), chosen for the sortie.
+    let realistic = sortie.aircraft == Aircraft::F117 && sortie.realistic;
     m.settings.plane = if realistic { Plane::Lockheed } else { Plane::Fictional };
     let o = &sortie.offer;
     let b = state.site(sortie.base);
@@ -541,7 +572,7 @@ fn primary_target(
     };
     let name = object.and_then(|k| state.site(k)).map_or(String::new(), |s| {
         t!(match s.kind {
-            SiteKind::Airfield => "brief-shape-airfield",
+            SiteKind::Airfield | SiteKind::Farp => "brief-shape-airfield",
             SiteKind::Carrier => "brief-shape-carrier",
             SiteKind::City => "brief-shape-city",
             SiteKind::Sam => "brief-shape-sam",
@@ -643,10 +674,12 @@ pub fn defence_kind(kind: stealth_sim::aaa::GroundKind) -> Option<stealth_campai
     use stealth_campaign::DefenceKind;
     use stealth_sim::aaa::GroundKind;
     match kind {
-        GroundKind::Gepard => Some(DefenceKind::Gepard),
-        GroundKind::PatriotRadar => Some(DefenceKind::Patriot),
+        // The M163 and the Hawk stand in for them in the eras before them.
+        GroundKind::Gepard | GroundKind::M163 => Some(DefenceKind::Gepard),
+        GroundKind::PatriotRadar | GroundKind::HawkRadar => Some(DefenceKind::Patriot),
         GroundKind::DroneCenter => Some(DefenceKind::Drones),
         GroundKind::NasamsRadar => Some(DefenceKind::Nasams),
+        GroundKind::Chaparral => Some(DefenceKind::Chaparral),
         _ => None,
     }
 }
@@ -663,6 +696,7 @@ pub fn station_unit(kind: stealth_campaign::DefenceKind) -> stealth_sim::aaa::Gr
         DefenceKind::Fp7Site => GroundKind::Fp7Launcher,
         DefenceKind::FlamingoSite => GroundKind::FlamingoLauncher,
         DefenceKind::IskanderSite => GroundKind::IskanderTel,
+        DefenceKind::Chaparral => GroundKind::Chaparral,
     }
 }
 
@@ -680,6 +714,7 @@ pub fn place_site(
         DefenceKind::Patriot => sim.place_patriot(x, y),
         DefenceKind::Drones => sim.place_drone_center(x, y),
         DefenceKind::Nasams => sim.place_nasams(x, y),
+        DefenceKind::Chaparral => sim.place_chaparral(x, y),
         // (The enemy's Iskander site: its TEL parked there.)
         DefenceKind::Fp7Site | DefenceKind::FlamingoSite | DefenceKind::IskanderSite => {
             let blue = kind.side() == stealth_campaign::Side::Blue;
@@ -700,6 +735,7 @@ pub fn sim_missile(
         C::Kh101 => S::Kh101,
         C::Fp7 => S::Fp7,
         C::Flamingo => S::Flamingo,
+        C::Tomahawk => S::Tomahawk,
     }
 }
 
@@ -712,6 +748,7 @@ pub fn launcher_kind(
     match m {
         C::Iskander | C::Kh101 => K::IskanderTel,
         C::Fp7 => K::Fp7Launcher,
-        C::Flamingo => K::FlamingoLauncher,
+        // (A Tomahawk leaves a ship's cells: no launcher of its own.)
+        C::Flamingo | C::Tomahawk => K::FlamingoLauncher,
     }
 }

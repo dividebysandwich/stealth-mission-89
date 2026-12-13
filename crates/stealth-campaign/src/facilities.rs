@@ -374,7 +374,7 @@ impl CampaignState {
         avoid: &[Avoid],
         strict: u8,
     ) -> bool {
-        if !(0x200..0x7E00).contains(&x) || !(0x200..0x7E00).contains(&y) {
+        if !self.span().inside(x, y, 0x200) {
             return false;
         }
         let foot = kind.footprint();

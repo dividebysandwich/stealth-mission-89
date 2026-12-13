@@ -6,6 +6,9 @@ loadout-briefed = BRIEFING
 loadout-own = Persenjataan Anda sendiri: akan kembali pada misi berikutnya jenis ini dengan pesawat ini. { loadout-briefed } mengembalikan milik misi.
 loadout-clear = KOSONGKAN
     .facts = Semua hardpoint kosong
+loadout-sync = SINKRONKAN FLIGHT
+    .facts = Yang lain di misi ini yang masih di briefing mendapat pesawat ini dan persenjataan ini
+loadout-synced = Pesawat dan persenjataan dari { $name }, perencana misi
 loadout-done = SELESAI
 loadout-no-hardpoints = Tidak ada hardpoint
 loadout-no-stores = Pesawat ini tidak membawa persenjataan
@@ -15,7 +18,6 @@ loadout-out-of-stock = Tidak ada stok untuk misi ini
 loadout-mirror = Sama di kedua sisi
     .facts = Memuat { $station } juga
 loadout-stores = Persenjataan
-loadout-realistic-f117 = Persenjataan F-117A realistis
 loadout-stations = Stasiun
 loadout-click-drawing = Atau klik stasiun pada gambar
 loadout-needs-equipment = Misi membutuhkan kamera atau peralatan khusus
@@ -158,6 +160,10 @@ hardpoint-f22-left-side-bay = Bay samping kiri (Sidewinder)
 hardpoint-f22-left-main-bay = Bay utama, bagian kiri
 hardpoint-f22-right-main-bay = Bay utama, bagian kanan
 hardpoint-f22-right-side-bay = Bay samping kanan (Sidewinder)
+hardpoint-f35c-4-left-outer-bay = Station 4, bay kiri, luar
+hardpoint-f35c-5-left-inner-bay = Station 5, bay kiri, dalam (AMRAAM)
+hardpoint-f35c-7-right-inner-bay = Station 7, bay kanan, dalam (AMRAAM)
+hardpoint-f35c-8-right-outer-bay = Station 8, bay kanan, luar
 hardpoint-fa18e-8-right-inner-wing = Station 8, sayap kanan dalam
 hardpoint-fa18e-10-right-outer-wing = Station 10, sayap kanan luar
 hardpoint-fa18e-11-right-wingtip = Station 11, ujung sayap kanan
@@ -175,6 +181,39 @@ hardpoint-f14-6-right-front-tunnel = Station 6, terowongan depan, kanan
 hardpoint-f14-7-right-nacelle = Station 7, nacelle kanan
 hardpoint-f14-8b-right-glove = Station 8B, pilon pangkal sayap kanan
 hardpoint-f14-8a-right-shoulder = Station 8A, rel bahu kanan
+hardpoint-f111-3a-left-rail = Station 3A, rel Sidewinder kiri
+hardpoint-f111-3-left-outer-wing = Station 3, sayap kiri luar
+hardpoint-f111-4-left-inner-wing = Station 4, sayap kiri dalam
+hardpoint-f111-5-right-inner-wing = Station 5, sayap kanan dalam
+hardpoint-f111-6-right-outer-wing = Station 6, sayap kanan luar
+hardpoint-f111-6a-right-rail = Station 6A, rel Sidewinder kanan
+hardpoint-f4-1-left-outboard = Station 1, pylon luar kiri
+hardpoint-f4-2a-left-outer-rail = Station 2A, rel Sidewinder luar kiri
+hardpoint-f4-2-left-inboard = Station 2, pylon dalam kiri
+hardpoint-f4-2b-left-inner-rail = Station 2B, rel Sidewinder dalam kiri
+hardpoint-f4-3-left-forward-well = Station 3, ceruk Sparrow depan kiri
+hardpoint-f4-4-left-aft-well = Station 4, ceruk Sparrow belakang kiri
+hardpoint-f4-5-centreline = Station 5, garis tengah
+hardpoint-f4-6-right-aft-well = Station 6, ceruk Sparrow belakang kanan
+hardpoint-f4-7-right-forward-well = Station 7, ceruk Sparrow depan kanan
+hardpoint-f4-8b-right-inner-rail = Station 8B, rel Sidewinder dalam kanan
+hardpoint-f4-8-right-inboard = Station 8, pylon dalam kanan
+hardpoint-f4-8a-right-outer-rail = Station 8A, rel Sidewinder luar kanan
+hardpoint-f4-9-right-outboard = Station 9, pylon luar kanan
+hardpoint-f15e-2a-left-outer-rail = Station 2A, rel rudal luar kiri
+hardpoint-f15e-2-left-wing = Station 2, pylon sayap kiri
+hardpoint-f15e-2b-left-inner-rail = Station 2B, rel rudal dalam kiri
+hardpoint-f15e-lcft-outer = Tangki konformal kiri, baris luar
+hardpoint-f15e-lcft-inner = Tangki konformal kiri, baris dalam
+hardpoint-f15e-3c-left-forward-cft = Station 3C, tangki konformal kiri, rudal depan
+hardpoint-f15e-4c-left-aft-cft = Station 4C, tangki konformal kiri, rudal belakang
+hardpoint-f15e-7c-right-aft-cft = Station 7C, tangki konformal kanan, rudal belakang
+hardpoint-f15e-6c-right-forward-cft = Station 6C, tangki konformal kanan, rudal depan
+hardpoint-f15e-rcft-inner = Tangki konformal kanan, baris dalam
+hardpoint-f15e-rcft-outer = Tangki konformal kanan, baris luar
+hardpoint-f15e-8b-right-inner-rail = Station 8B, rel rudal dalam kanan
+hardpoint-f15e-8-right-wing = Station 8, pylon sayap kanan
+hardpoint-f15e-8a-right-outer-rail = Station 8A, rel rudal luar kanan
 hardpoint-c5-hold = Ruang kargo (palet jatuhan udara)
 hardpoint-ch47-cabin = Kabin (pasukan payung)
 weapon-role-21 = Udara-ke-udara, pengarah inframerah, jangkauan sangat pendek
@@ -253,5 +292,32 @@ weapon-role-39 = Udara-ke-udara, pemandu radar semi-aktif, jarak menengah
 employment-39 =
     Jangkauan: 1-31 km, lebih jauh dari depan
     Pertahankan pelacakan sasaran tunggal radar sampai kena
-loadout-wingman = WINGMAN
-    .facts = Wingman AI dengan pesawat dan persenjataan yang sama bergabung di udara; menu radio (\) memberinya perintah
+# AIM-174B
+weapon-role-40 = Udara-ke-udara, dipandu radar, jarak jauh
+employment-40 = Jangkauan: 3-112 km, lebih jauh dari depan
+# ALARM
+weapon-role-41 = Rudal anti-radiasi dengan mode menunggu: radar dan situs SAM
+employment-41 =
+    Jangkauan: 9-32 km ke radar yang terkunci
+    Jika tidak, ia naik di atas titik, menggantung 30 s di parasutnya dan menukik ke radar yang menyala di bawah
+# MICA IR
+weapon-role-42 = Udara-ke-udara, pemandu inframerah, jarak menengah
+employment-42 = Jangkauan: 1-22 km, lebih jauh dari depan
+# MICA EM
+weapon-role-43 = Udara-ke-udara, pemandu radar, jarak menengah
+employment-43 = Jangkauan: 1-36 km, lebih jauh dari depan
+# AASM Hammer
+weapon-role-44 = Bom luncur: meluncur ke titik yang ditentukan; jangkauannya bertambah dengan ketinggian dan kecepatan pelepasan
+employment-44 =
+    Diarahkan ke titik pod atau kuncian darat, jika tidak ke sasaran utama
+    Jangkauan: sekitar 14 km rendah, hingga 55 km dari ketinggian; pertahanan udara bisa menembaknya jatuh
+loadout-wingmen = WINGMAN
+    .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
+
+# F-117 bay reconnaissance equipment (fictional).
+weapon-role-sigint = Kumpulkan intelijen atas sasaran yang dilacak DLIR
+employment-sigint =
+    Pilih SIGINT POD; Enter menyalakan dan mematikan pengumpulan.
+    Buka ruang bom dan pertahankan kuncian sasaran pengintaian di DLIR, dalam jarak pengumpulan.
+    Tertutup medan, memori, pelacakan hilang, cuaca, dan pintu tertutup menjeda pengumpulan; kemajuan disimpan per sasaran.
+    Jarak dan waktu yang dibutuhkan bergantung pada kesulitan; lihat kemajuan di MFD tengah.

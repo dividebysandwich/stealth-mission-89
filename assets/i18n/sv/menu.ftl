@@ -105,6 +105,18 @@ kind-drone-defense = Drönarförsvar
         Endast Ukraina, Finska viken och Suwałkikorridoren
         Stoppa en våg av Geran-attackdrönare innan den når en stad eller ett kärnkraftverk
         Bomba sedan deras utskjutningsplats
+quick-patriot = Patriot-batteri
+    .facts =
+        Bemanna konsolen i ett Patriot-batteri
+        Fientliga attackflyg anfaller flygfältet det skyddar
+quick-gepard = Gepard
+    .facts =
+        Bemanna en Gepard-luftvärnskanon
+        Helikoptrar, flygplan och attackdrönare anfaller flygfältet den skyddar
+quick-drones = Drönarledningscentral
+    .facts =
+        Flyg spanings-, attack- och jaktdrönare från fronten
+        Hitta och förstör fiendens kanoner och luftvärnsrobotar i närheten
 
 ## Motståndare
 
@@ -162,21 +174,34 @@ enemy-aircraft-high = Många
     .facts =
         En andra patrull bredvid varje
         Dubbelt så täta larmstarter
+section-length = Uppdragslängd
+length-short = Kort
+    .facts =
+        Mål nära baserna
+        Korta sträckor, ungefär halva den vanliga rutten
+length-medium = Medel
+    .facts =
+        De vanliga avstånden
+        Standardinställning
+length-long = Lång
+    .facts =
+        Avlägsna baser och mål
+        Långa sträckor, ungefär en och en halv gång den vanliga rutten
 section-support = Understöd
 support-none = Inget
     .facts =
         Du flyger ensam
-support-wingman = Rotekamrat
+support-wingman = Rotekamrater
     .facts =
-        En AI-rotekamrat i din flygplanstyp
+        1 till 3 AI-rotekamrater i din flygplanstyp
         Lyder dina radioorder
 support-sead = SEAD-paket
     .facts =
         F-16 startar före dig
         HARM mot SAM-platserna längs din rutt
-support-both = Rotekamrat + SEAD
+support-both = Rotekamrater + SEAD
     .facts =
-        En AI-rotekamrat, och F-16 före dig
+        AI-rotekamrater, och F-16 före dig
         HARM mot SAM-platserna längs din rutt
 ff-title = Fri flygning
 ff-summary = Inga fientliga styrkor någonstans: bara egna flygplan och förband. Flyg vart du vill.
@@ -257,7 +282,12 @@ aircraft-f117 =
     .facts =
         Attackflygplan med smygteknik
         Underljud, 7 g
-        Modern och klassisk cockpit
+        Som det riktiga: 2 vapenutrymmen, ingen kanon
+aircraft-f117retro =
+    .facts =
+        Det klassiska spelets F-117A
+        Klassisk cockpit, 4 vapenutrymmen, kanon
+        Jaktrobotar, större radarsignatur
 aircraft-f16 =
     .facts =
         Mångsidigt jaktflygplan
@@ -283,6 +313,31 @@ aircraft-f14 =
         Hangarfartygsbaserat flottförsvarsjaktplan, två besättningsmän i tandem
         Mach 1,9, svängvingar, Phoenix-robotar
         Analog cockpit, RIO:ns radarskärmar
+aircraft-f111 =
+    .facts =
+        Långräckviddigt attackflygplan för låg höjd, två man sida vid sida
+        Mach 2, svängbara vingar, terrängföljningsradar
+        Pave Tack-kapsel, analog cockpit med två MFD:er
+aircraft-f4e =
+    .facts =
+        Jaktbombplan från Vietnamkrigets tid, pilot och vapensystemofficer
+        Mach 2,2, M61-kanon under nosen
+        Sparrow i fyra urtag under buken, Sidewinder
+aircraft-f15e =
+    .facts =
+        Attackjaktplan med dubbla roller, pilot och vapensystemofficer
+        Mach 2,3, M61-kanon, terrängföljningsradar
+        Bomber i rader på konformtankarna, LANTIRN-kapslar
+aircraft-f35c =
+    .facts =
+        Hangarfartygsbaserat smygande mångsidigt jaktflygplan
+        Mach 1,6, 7,5 g, panoramisk pekskärmscockpit
+        Interna vapenrum, vingpyloner för tunga laster
+aircraft-rafale =
+    .facts =
+        Flerrollsjaktplan med deltavinge och nosvingar
+        Mach 1,8, 9 g, 30 mm automatkanon, terrängföljning
+        Cockpit med pekskärmar; MICA-robotar, Hammer-bomber
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida
@@ -327,6 +382,27 @@ aircraft-mh60r =
 ## Sektioner och grupper
 
 section-theater = Operationsområde
+section-era = Era
+era-native = Områdets egen
+    .facts =
+        Varje operationsområde som det byggdes, i sitt eget år
+        Alla flygplan och vapen
+era-vietnam = Vietnamkrigets era (1960-1975)
+    .facts =
+        MiG-17, MiG-21 och SA-2
+        F-4, A-6 och F-111: ingen AMRAAM, HARM eller smygteknik
+era-cold-war = Kalla kriget (1976-1999)
+    .facts =
+        MiG-29, Flanker och SA-10
+        Smygteknik, Tornado och F-16
+era-modern = Nutid (2000-2030)
+    .facts =
+        Su-35, S-400 och Pantsir
+        F-22, Super Hornet och NASAMS
+era-any-aircraft = Alla flygplan
+    .facts =
+        Flyg flygplan och vapen från alla eror
+        Fienden och dess luftvärn stannar i eran
 section-opponents = Motståndare
 section-situation = Läge
 section-mission = Uppdrag
@@ -354,12 +430,6 @@ menu-start-slider =
         Starttid
         Natt från 18:00 till 06:00
         Behålls av NYTT UPPDRAG
-menu-realistic-weapons = Realistiska vapen
-    .facts =
-        Det verkliga flygplanets begränsningar
-        2 vapenutrymmen i stället för 4
-        Inga AIM-9- eller AIM-120-robotar
-        Inga starter eller landningar på hangarfartyg
 menu-crash-protection = Kraschskydd
     .facts =
         Rättar upp automatiskt nära marken (med infällt landningsställ)
@@ -417,6 +487,18 @@ menu-multiplayer = FLERSPELARE
     .facts = Samarbete i den dynamiska kampanjen
     .join = Anslut till en server på den publika listan
     .host = Anslut till en server, eller värd en kampanj och flyg i den
+menu-reference = REFERENS
+    .facts =
+        Alla flygplan, fordon, fartyg och luftvärn på båda sidor
+        Vrid och zooma deras 3D-modeller
+ref-helicopters = HELIKOPTRAR
+ref-vehicles = MARKFORDON
+ref-ships = FARTYG
+ref-missiles = ROBOTAR
+ref-hint = Dra för att vrida, rulla för att zooma
+ref-fishing-boat = Beväpnad fiskebåt
+ref-trawler = Trålare
+ref-submarine = Ubåt
 menu-options = ALTERNATIV
     .facts =
         Spel: stil för cockpit, HUD och avionik, automatisk trim

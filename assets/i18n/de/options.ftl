@@ -11,10 +11,6 @@ options-footer = Für die nächsten Flüge gespeichert; die Realismus-Schalter w
 
 options-section-language = Sprache
 options-section-classic-modern = Klassisch / Modern
-options-cockpit = Cockpit
-    .facts =
-        Modern: hochauflösende Displays mit Randtasten
-        Klassisch: das Instrumentenbrett der DOS-Zeit und 77x60-Displays (F-117A)
 options-hud = HUD
     .facts =
         Modern: hochauflösendes grünes HUD im F-16-Stil mit NAV-, AA- und AG-Modus
@@ -130,6 +126,9 @@ options-scenery-distance = Landschaftsreichweite
     .facts = Entfernte Ortschaften: 7–30 km; Felder: 24–30 km. Baumreichweiten bleiben unverändert. Automatische VR-Details können die Landschaftsreichweite verkürzen.
 options-city-light-distance = Stadtlichtreichweite
     .facts = Straßenlampen, Fenster und Gebäudewarnlichter, unabhängig von der Landschaftsreichweite. Das Wetter kann die Sicht begrenzen.
+options-render-scale = Renderskalierung
+    .facts = Zeichnet die 3D-Ansicht in geringerer Auflösung und streckt sie auf das Fenster: schneller auf schwachen Grafikkarten und hochauflösenden Bildschirmen, etwas unschärfer. Menüs bleiben scharf. Nicht in VR.
+options-render-scale-forced = Volle Auflösung, solange Pixelize (Retro) an ist
 options-cloud-quality = Wolken
 cloud-quality-auto = Auto
     .facts = Niedrig in VR, hoch am Bildschirm
@@ -181,6 +180,9 @@ options-keys-joystick = TASTEN UND JOYSTICK
     .facts =
         Tasten, Joystick- und HOTAS-Achsen und -Knöpfe belegen
         Für die nächsten Flüge gespeichert
+options-mfd-panels = MFD-PANELS
+    .facts =
+        Eigene MFDs: Monitore, die die Displays des Cockpits zeigen, und ihre Randtasten
 options-section-head-tracking = Kopf-/Augen-Tracking
 options-head-tracking = Kopf-/Augen-Tracking
     .facts =
@@ -209,6 +211,22 @@ effect-cockpit-night = Cockpitbeleuchtung bei Nacht
     .facts =
         Ein schwaches rotes Flutlicht im Cockpit nach Einbruch der Dunkelheit (blaugrün unter dem Nachtsichtgerät)
         Die Master Caution pulsiert bernsteinfarben über der Tafel, solange eine Warnung anliegt
+effect-cockpit-sky = Himmelslicht im Cockpit
+    .facts =
+        Der Himmel beleuchtet das Cockpit von oben, der Boden von unten, nicht gleichmäßig
+        Kurven und Rollen ändern, welche Flächen das Licht treffen
+effect-cockpit-occlusion = Umgebungsverdeckung im Cockpit
+    .facts =
+        Schattiert das Cockpit, wo seine eigenen Teile den Himmel verdecken: Fußraum, unter der Blendschutzhaube
+        Wird beim Laden des Cockpits berechnet
+effect-screen-glare = Sonnenlicht auf den Bildschirmen
+    .facts =
+        Sonne und Himmel spiegeln sich im Glas der Bildschirme und bleichen das Bild aus
+        Im Schatten der Blendschutzhaube bleiben sie klar
+effect-dial-glass = Instrumentenglas
+    .facts =
+        Die Sonne glänzt und der Himmel spiegelt sich im Deckglas der Instrumente
+        Nicht im Schatten der Blendschutzhaube
 effect-nvg = Nachtsichtgerät
     .facts =
         Helle Lichter blühen zu Lichthöfen auf, das Bild körnt im Dunkeln stärker
@@ -229,6 +247,10 @@ effect-city-lights = Stadtlichter
     .facts =
         Moderne Shader: Städte funkeln nachts mit weichen Lichtern, am dichtesten im Zentrum
         Hohe Gebäude zeigen beleuchtete Fenster
+effect-world-light = Weltbeleuchtung
+    .facts =
+        Moderne Shader: Die Sonne beleuchtet die Welt in ihrer eigenen Farbe, Himmel und Boden hellen die Schatten auf
+        Der Lack der Flugzeuge glänzt und spiegelt den Himmel, der Dunst leuchtet zur Sonne hin
 effect-glass = Glasspiegelungen
     .facts =
         Moderne Shader: Glas spiegelt den Himmel
@@ -246,6 +268,7 @@ effect-ocean-waves = Simulierter Ozean
 effect-vapour = Kondensstreifen und Abwind
     .facts =
         Bei harten Manövern Kondensstreifen an den Flügelspitzen
+        Nahe der Schallgeschwindigkeit hüllt ein Dampfkegel den Jet ein
         Ein tief schwebender Hubschrauber wirbelt Staub auf, über Wasser Gischt
         Fahrende Fahrzeuge ziehen eine Staubfahne hinter sich her
 effect-night-sky = Nachthimmel
@@ -330,6 +353,17 @@ options-tracking-mouse = Mausblick beim Tracking
     .facts =
         Ein: die rechte Maustaste dreht und zoomt die Cockpitansicht weiterhin
         Aus: solange der Tracker sendet, tut die rechte Maustaste im Cockpit nichts
+options-tracking-level = Waagrechter Blick beim Tracking
+    .facts =
+        Ein: solange der Tracker sendet, blickt die Cockpitansicht nach vorn waagrecht zum Horizont
+        Aus: der Blick nach vorn bleibt zum Instrumentenbrett hin nach unten geneigt
+options-tracking-zoom = Zoom durch Vorbeugen
+    .facts =
+        Ein: zum Bildschirm vorbeugen zoomt hinein, zurücklehnen weitet die Sicht (das Vorbeugen bewegt das Auge nicht mehr)
+        Aus: Vorbeugen bewegt das Auge im Cockpit
+options-tracking-fov-default = Sichtfeld, mittig
+options-tracking-fov-min = Sichtfeld, vorgebeugt
+options-tracking-fov-max = Sichtfeld, zurückgelehnt
 options-atc = Flugverkehrskontrolle
     .facts =
         Funkrufe von Turm, Anflug und GCA auf den eigenen Flugplätzen
@@ -353,3 +387,5 @@ effect-sharp-gauges = Ohne MFDs, Instrumente und Kniebrett
     .facts =
         Pixelierung: Die MFDs, der künstliche Horizont, die Instrumente, die Lampen, die Anzeigen, die Beschriftungen und das Kniebrett werden scharf gezeichnet
 options-needs-pixelize = Benötigt Pixelierung
+options-needs-cockpit-lighting = Benötigt Schatten oder Punktlichter
+options-needs-shadows = Benötigt Schatten

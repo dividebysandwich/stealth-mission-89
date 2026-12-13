@@ -24,7 +24,7 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
 use bevy::math::DVec2;
 use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
-use stealth_formats::terrain::{GRID_DIM, LEVEL_UNIT};
+use stealth_formats::terrain::LEVEL_UNIT;
 
 use crate::canvas::Canvas;
 use crate::cockpit::CockpitArt;
@@ -166,6 +166,14 @@ pub struct MfdState {
     /// The selected store is a CBU-105, mirrored from the stores (the SMS page sets its burst
     /// altitude).
     pub sfw: bool,
+    /// Per station whether it carries a store to jettison, mirrored from the stores (the SMS
+    /// page's S-J).
+    pub jett_stations: Vec<bool>,
+    /// The IFF has just interrogated (its button lit; `crate::iff`).
+    pub iff_asking: bool,
+    /// The countermeasures' state for their keys on the threat page: the radar jammer and the
+    /// infrared jammer on, decoys aboard (mirrored from `panel::Countermeasures`).
+    pub cm_keys: (bool, bool, bool),
     /// The WAY page is in edit mode (F8), mirrored from the waypoints for the editing buttons.
     pub way_editing: bool,
 }
@@ -196,6 +204,9 @@ impl Default for MfdState {
             air: false,
             ground: false,
             sfw: false,
+            jett_stations: Vec::new(),
+            iff_asking: false,
+            cm_keys: (false, false, false),
             way_editing: false,
         }
     }
@@ -214,7 +225,9 @@ impl MfdState {
             return tv;
         }
         if self.modern {
-            self.slam_picture() || self.av.shown(crate::avionics::Format::Tgp).is_some()
+            self.slam_picture()
+                || self.av.shown(crate::avionics::Format::Tgp).is_some()
+                || self.av.shown(crate::avionics::Format::Mav).is_some()
         } else {
             self.right == RightMfd::Camera
         }
@@ -227,10 +240,36 @@ impl MfdState {
             && self.av.slam.picture().is_some()
     }
 
-    /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's seeker (always).
+    /// The Maverick's seeker picture is up: its page shown, and the SOI or without the pod's
+    /// page beside it (which keeps the camera otherwise); a SLAM-ER's seeker takes it first.
+    pub fn mav_picture(&self) -> bool {
+        use crate::avionics::Format;
+        self.modern
+            && self.tomcat_tv.is_none()
+            && !self.slam_picture()
+            && self.av.shown(Format::Mav).is_some()
+            && (self.av.soi_format() == Some(Format::Mav) || self.av.shown(Format::Tgp).is_none())
+    }
+
+    /// The tracking camera's zoom as set (None: AUTO): the Maverick's field of view while its
+    /// picture is up.
+    pub fn zoom_setting(&self) -> Option<u8> {
+        if self.mav_picture() {
+            let narrow = self.av.mav_narrow;
+            Some(if narrow { crate::mav_page::ZOOM_NARROW } else { crate::mav_page::ZOOM_WIDE })
+        } else {
+            self.cam_zoom
+        }
+    }
+
+    /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's or a Maverick's
+    /// seeker (always).
     pub fn flir_on(&self) -> bool {
         // (The F-14's TCS is a television camera.)
-        (self.flir && self.tcs.is_none()) || self.slam_picture()
+        (self.modern && self.av.irads())
+            || (self.flir && self.tcs.is_none())
+            || self.slam_picture()
+            || self.mav_picture()
     }
 
     /// The SLAM-ER page's report to the simulation (the F/A-18E with the modern avionics).
@@ -250,9 +289,58 @@ impl MfdState {
     pub fn map_shown(&self) -> bool {
         if self.modern {
             self.av.shown(crate::avionics::Format::Map).is_some() && !self.av.map_way
+                || self.tsd_shown()
+                || self.rafale_tac_shown()
         } else {
             self.left == LeftMfd::Map
         }
+    }
+
+    /// The F-15E's TSD is up (its moving map from the map's raster, at the HSD's scale).
+    pub fn tsd_shown(&self) -> bool {
+        self.modern
+            && self.av.f15e()
+            && !self.av.declutter
+            && self.av.shown(crate::avionics::Format::Hsd).is_some()
+    }
+
+    /// The Rafale's tactical situation is up on its head-level display, over the moving map
+    /// (`rafale::pages::tac`).
+    pub fn rafale_tac_shown(&self) -> bool {
+        self.modern
+            && self.av.rafale()
+            && !self.av.declutter
+            && self.av.format(MfdSide::Third) == crate::avionics::Format::Hsd
+    }
+
+    /// The map raster's zoom: the F-15E's TSD's for its range (the one whose scale is the
+    /// nearest), the Rafale's tactical situation's (the finest no finer than it), else the
+    /// MAP's.
+    pub fn raster_zoom(&self) -> i32 {
+        if self.rafale_tac_shown() && self.av.shown(crate::avionics::Format::Map).is_none() {
+            let (want, _, _) = crate::rafale::pages::tac_map_area();
+            return (0..=10).rev().find(|&z| hires_scale(z) >= want * 0.999).unwrap_or(0);
+        }
+        if self.tsd_shown() && self.av.shown(crate::avionics::Format::Map).is_none() {
+            let size = Vec2::new(HIRES.0 as f32, HIRES.1 as f32);
+            let view = crate::avionics::HsdView::new(
+                DVec2::ZERO,
+                0.0,
+                crate::avionics::HSD_RANGES[self.av.hsd_range],
+                self.av.hsd_centred,
+                size,
+            );
+            // Map units (32 wu) per display pixel.
+            let want = 1.0 / view.scale / 32.0;
+            return (0..=10)
+                .min_by(|&a, &b| {
+                    (hires_scale(a).ln() - want.ln())
+                        .abs()
+                        .total_cmp(&(hires_scale(b).ln() - want.ln()).abs())
+                })
+                .unwrap_or(self.map_zoom);
+        }
+        self.map_zoom
     }
 
     /// The SMS page's ripple for the simulation: bombs per release and their spacing (ft);
@@ -276,9 +364,11 @@ impl MfdState {
     /// The tracking camera page is on this MFD (not covered by its format menu).
     pub fn camera_on(&self, side: MfdSide) -> bool {
         if self.modern {
-            // A SLAM-ER's seeker picture takes the camera from the pod.
+            // A SLAM-ER's seeker picture takes the camera from the pod, a Maverick's too.
             let page = if self.slam_picture() {
                 crate::avionics::Format::Slam
+            } else if self.mav_picture() {
+                crate::avionics::Format::Mav
             } else {
                 crate::avionics::Format::Tgp
             };
@@ -298,6 +388,8 @@ pub enum MfdCmd {
     ZoomOut,
     ToggleOrient,
     Flir,
+    /// Aircraft-specific controls for the realistic F-117.
+    F117(crate::f117::Command),
     Cam(CamDir),
     Ils,
     /// Modern avionics: a format on an MFD (swapping with the other MFD if it shows it).
@@ -339,10 +431,22 @@ pub enum MfdCmd {
     RippleSpacing(i8),
     /// SMS page: the CBU-105's burst altitude up / down.
     Burst(i8),
+    /// SMS page: S-J (selective jettison) on or off.
+    Jett,
+    /// SMS page's S-J: this station (`bays` index) chosen to jettison with the trigger, or
+    /// not any more.
+    JettStation(u8),
+    /// The A/A radar page's IFF: an interrogation (`crate::iff`).
+    Iff,
+    /// The F-35's RCS globe: its next view, its radars all or the tracking ones.
+    RcsView,
+    RcsFilter,
     HarmFilter,
     /// Tracking camera zoom step in / out, the next step round (auto, 1X..6X).
     CamZoom(i8),
     CamZoomCycle,
+    /// The Maverick page's field of view: 0 the other one, above the narrow, below the wide.
+    MavFov(i8),
     /// Targeting pod snowplow (with the pod the SOI): locks dropped, fixed ahead.
     TgpSp,
     /// Targeting pod back to slaved (a target key).
@@ -358,6 +462,14 @@ pub enum MfdCmd {
     /// WAY page: nudges the selected waypoint one step over the map (screen x right, y up), as
     /// the keypad does (`edit_waypoints`).
     WaypointNudge(i8, i8),
+    /// The F-15E's M button: MENU 1 on a display, or shut again.
+    Menu(MfdSide),
+    /// The F-15E's MENU 1 PROG: programming the display's sequence of three pages on or off.
+    Prog(MfdSide),
+    /// The F-15E's MENU 1: a page picked (up on the display, or into its sequence with PROG).
+    Page(MfdSide, crate::avionics::Format),
+    /// The F-15E's DCL: its pages decluttered or not.
+    Declutter,
 }
 
 /// Sent by the cockpit's bezel buttons.
@@ -390,6 +502,19 @@ pub enum OsbEdge {
 pub fn osb_edge(slot: u8) -> (OsbEdge, u8) {
     let edge = [OsbEdge::Top, OsbEdge::Bottom, OsbEdge::Left, OsbEdge::Right][slot as usize / 5];
     (edge, slot % 5)
+}
+
+/// The slot of a real MFD's bezel button `n` (1..=20), numbered clockwise from the top left
+/// one: 1..=5 along the top, 6..=10 down the right edge, 11..=15 along the bottom from the right,
+/// 16..=20 up the left edge (the F-16's, a Cougar or Winwing MFD panel's). None past 20.
+pub fn real_osb_slot(n: u8) -> Option<u8> {
+    Some(match n {
+        1..=5 => n - 1,
+        6..=10 => 15 + (n - 6),
+        11..=15 => 9 - (n - 11),
+        16..=20 => 14 - (n - 16),
+        _ => return None,
+    })
 }
 
 /// Label, function and lit state of a bezel button on the current page (None = blank).
@@ -525,8 +650,10 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         MfdCmd::ZoomOut => Action::MapZoomOut,
         MfdCmd::ToggleOrient => Action::MapOrientation,
         MfdCmd::Flir => Action::Flir,
+        MfdCmd::F117(c) => c.action(),
         MfdCmd::Ils => Action::Ils,
-        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) => f.action(),
+        MfdCmd::Format(_, f) | MfdCmd::Assign(_, f) | MfdCmd::Page(_, f) => f.action(),
+        MfdCmd::Menu(_) | MfdCmd::Prog(_) | MfdCmd::Declutter => Action::Maps,
         MfdCmd::Row(..) => Action::Maps,
         MfdCmd::Soi(_) | MfdCmd::SwapSoi => Action::SwapSoi,
         MfdCmd::HsdRange(d)
@@ -555,6 +682,13 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
             }
         }
         MfdCmd::CamZoomCycle => Action::CameraZoomIn,
+        MfdCmd::MavFov(d) => {
+            if d >= 0 {
+                Action::CameraZoomIn
+            } else {
+                Action::CameraZoomOut
+            }
+        }
         MfdCmd::TgpSp => Action::ClearTarget,
         MfdCmd::TgpSlave => Action::SelectTarget,
         MfdCmd::TgpCz => Action::SelectWaypoint,
@@ -562,6 +696,9 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         // The keypad slew is no action: the mode it works in.
         MfdCmd::WaypointNudge(..) => Action::ChangeWaypoint,
         MfdCmd::Sms(true) => Action::MissionOrders,
+        MfdCmd::Jett | MfdCmd::JettStation(_) => Action::JettisonSelect,
+        MfdCmd::Iff => Action::Iff,
+        MfdCmd::RcsView | MfdCmd::RcsFilter => Action::Maps,
         MfdCmd::Sms(false) | MfdCmd::Ripple(_) | MfdCmd::RippleSpacing(_) | MfdCmd::Burst(_) => {
             Action::Ordnance
         }
@@ -789,6 +926,9 @@ pub struct Contact {
     pub heading: u16,
     /// Friendly (a lock prefers hostile contacts under the cursor).
     pub friendly: bool,
+    /// What the displays show it as: friendly, hostile, None unknown (an aircraft not yet
+    /// asked by IFF, `crate::iff`).
+    pub identity: Option<bool>,
     /// What a lock on it locks (aircraft: flight unit; sites and targets: world object).
     pub target: Option<ContactRef>,
     /// Ground radar or armed ship: its threat ring.
@@ -800,6 +940,8 @@ pub struct Contact {
     pub own: bool,
     /// An enemy aircraft with a self-protection jammer (`stealth_sim::radar::jammer_type`).
     pub jammer: bool,
+    /// An aircraft's or a drone's speed (m/s; 0 for the others).
+    pub speed: f32,
 }
 
 /// A radar's threat ring on the HSD.
@@ -816,7 +958,7 @@ pub struct Threat {
 }
 
 /// A lockable simulation object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContactRef {
     /// Flight unit index.
     Unit(usize),
@@ -845,7 +987,7 @@ impl Default for MissionClock {
     }
 }
 
-fn reset_mfd(
+pub(crate) fn reset_mfd(
     mut state: ResMut<MfdState>,
     mut raster: ResMut<MapRaster>,
     settings: Res<crate::settings::Settings>,
@@ -860,6 +1002,10 @@ fn reset_mfd(
         av.keep_rows(&state.av);
     }
     av.set_mfds(settings.cockpit().0.mfd_count());
+    av.bare = settings.cockpit().0.bare_scopes();
+    if settings.aircraft == crate::aircraft::AircraftKind::F4E {
+        av.phantom_start();
+    }
     if av.cargo {
         av.cargo_start();
     }
@@ -869,8 +1015,18 @@ fn reset_mfd(
     if settings.aircraft.seahawk() {
         av.seahawk_start();
     }
-    if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+    if settings.aircraft.strike_systems() {
         av.tornado_start();
+    }
+    crate::f117::configure(&mut av, crate::f117::active(&settings));
+    if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+        av.f15e_start();
+    }
+    if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+        av.f35_start();
+    }
+    if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
+        av.rafale_start();
     }
     *state = MfdState {
         hires: settings.hires_displays(),
@@ -884,12 +1040,13 @@ fn reset_mfd(
     raster.geometry_theater.clear();
 }
 
-/// The weapons that bring the HARM display: the HARM and the Sidearm, which home on the radars
-/// it shows (and lock them from it).
-const HARM_PAGE_WEAPONS: [i32; 2] = [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON];
+/// The weapons that bring the HARM display: the HARM, the Sidearm and the ALARM, which home on
+/// the radars it shows (and lock them from it).
+const HARM_PAGE_WEAPONS: [i32; 3] =
+    [stealth_sim::HARM_WEAPON, stealth_sim::SIDEARM_WEAPON, stealth_sim::ALARM_WEAPON];
 
 #[allow(clippy::too_many_arguments)]
-fn mfd_keys(
+pub(crate) fn mfd_keys(
     mut actions: MessageReader<ActionEvent>,
     mut commands: MessageReader<MfdCommand>,
     mut state: ResMut<MfdState>,
@@ -900,8 +1057,13 @@ fn mfd_keys(
     stores: Res<crate::hud::Stores>,
     mut zoom_axis: MessageReader<crate::hotas::TgpZoomAxis>,
     combat: Option<Res<crate::combat::Combat>>,
+    cm: Option<Res<crate::panel::Countermeasures>>,
 ) {
     let auto_zoom = cam.zoom.saturating_sub(1);
+    let cm_keys = cm.map_or((false, false, false), |cm| (cm.ecm, cm.ir_jammer, cm.decoys > 0));
+    if state.cm_keys != cm_keys {
+        state.cm_keys = cm_keys;
+    }
     // The TGP zoom axis sets the zoom step outright.
     if let Some(crate::hotas::TgpZoomAxis(z)) = zoom_axis.read().last() {
         state.cam_zoom = Some(*z);
@@ -909,6 +1071,16 @@ fn mfd_keys(
     let sfw = !stores.gun_selected && stores.bays.get(stores.selected).is_some_and(|b| b.sfw);
     if state.sfw != sfw {
         state.sfw = sfw;
+    }
+    let jett: Vec<bool> = stores.stations.iter().map(|&(g, n)| g.is_some() && n > 0).collect();
+    if state.jett_stations != jett {
+        // A station chosen to jettison that has nothing left is chosen no more.
+        if let Some(k) = state.av.jett_station
+            && !jett.get(k as usize).copied().unwrap_or(false)
+        {
+            state.av.jett_station = None;
+        }
+        state.jett_stations = jett;
     }
     if state.ccrp != hud.ccrp {
         state.ccrp = hud.ccrp;
@@ -939,26 +1111,50 @@ fn mfd_keys(
     if state.av.cargo != cargo {
         state.av.set_cargo(cargo);
     }
-    // The weapons' pages come with those weapons loaded (fired or not).
-    let loaded = |w| stores.bays.iter().any(|b| b.weapon == w);
+    // The weapons' pages come with those weapons loaded (fired or not); in another's aircraft
+    // (his crew member), with his.
+    let aboard = crate::jam_page::aboard(&stores, combat.as_deref());
+    let loaded = |w| aboard.iter().any(|&(k, _)| k == w);
     let harm = HARM_PAGE_WEAPONS.into_iter().any(loaded);
     let slam = loaded(stealth_sim::SLAMER_WEAPON);
     let jam = crate::jam_page::pods_aboard(&stores, combat.as_deref()) > 0;
-    if (state.av.harm_loaded, state.av.slam_loaded, state.av.jam_loaded) != (harm, slam, jam) {
-        state.av.set_stores(harm, slam, jam);
+    let mav = loaded(crate::mav_page::MAVERICK_WEAPON);
+    let av = &state.av;
+    if (av.harm_loaded, av.slam_loaded, av.jam_loaded, av.mav_loaded) != (harm, slam, jam, mav) {
+        state.av.set_stores(harm, slam, jam, mav);
     }
     if state.av.aircraft != settings.aircraft {
         state.av.aircraft = settings.aircraft;
+        // Retire the F-117's dedicated sensor before the new aircraft installs its pages.
+        crate::f117::configure(&mut state.av, false);
         if settings.aircraft.seahawk() {
             state.av.seahawk_start();
         }
-        if settings.aircraft == crate::aircraft::AircraftKind::Tornado {
+        if settings.aircraft.strike_systems() {
             state.av.tornado_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::F4E {
+            state.av.phantom_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::F15E {
+            state.av.f15e_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::F35C {
+            state.av.f35_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
+            state.av.rafale_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();
     if state.av.mfds != mfds {
         state.av.set_mfds(mfds);
+    }
+    crate::f117::configure(&mut state.av, crate::f117::active(&settings));
+    crate::f117::pages::sync_stores(&mut state.av, &stores);
+    let bare = settings.cockpit().0.bare_scopes();
+    if state.av.bare != bare {
+        state.av.bare = bare;
     }
     // Each master mode keeps its own formats.
     if state.modern && state.av.set_master(hud.mode) {
@@ -970,7 +1166,8 @@ fn mfd_keys(
                 Some(f) => MfdCmd::Format(MfdSide::Left, f),
                 None => continue,
             },
-            Action::SwapSoi => MfdCmd::SwapSoi,
+            // (Without MFDs, the F-14's and the A-6's, the aircraft's own scopes take it.)
+            Action::SwapSoi if state.av.mfds > 0 => MfdCmd::SwapSoi,
             // Every zoom key pair (Z / X, the camera's and the map's) zooms the sensor of
             // interest: the targeting pod, or the HSD's range.
             Action::Zoom
@@ -1024,6 +1221,7 @@ fn soi_zoom(state: &MfdState, a: Action) -> Option<MfdCmd> {
     };
     match state.av.soi_format().filter(|_| state.modern)? {
         Format::Tgp => Some(MfdCmd::CamZoom(d)),
+        Format::Mav => Some(MfdCmd::MavFov(d)),
         Format::Hsd | Format::Gm | Format::Fcr if d > 0 => Some(MfdCmd::ZoomIn),
         Format::Hsd | Format::Gm | Format::Fcr => Some(MfdCmd::ZoomOut),
         _ => None,
@@ -1035,6 +1233,7 @@ const WAYPOINT_SLEW_PX: f64 = 30.0;
 /// A click on a bezel slew button moves the waypoint this far, in map pixels.
 const WAYPOINT_NUDGE_PX: f64 = 5.0;
 /// The theater's side, in map units (a waypoint stays on the map).
+/// Map y (south) of the theater's south edge: north = `MAP_SIZE` - y in every theater.
 const MAP_SIZE: f64 = 0x8000 as f64;
 
 /// The WAY page is up (with the modern avionics: the MAP showing the waypoint table).
@@ -1067,8 +1266,9 @@ fn move_waypoint(wps: &mut Waypoints, state: &MfdState, heading: f64, d: Vec2, p
     let (sx, sy) = (d.x as f64, -d.y as f64);
     let (s, c) = rot.sin_cos();
     let (dx, dy) = ((sx * c - sy * s) * step, (sx * s + sy * c) * step);
-    let x = (wp.east / 32.0 + dx).clamp(0.0, MAP_SIZE);
-    let y = (MAP_SIZE - wp.north / 32.0 + dy).clamp(0.0, MAP_SIZE);
+    let span = crate::world::span();
+    let x = (wp.east / 32.0 + dx).clamp(0.0, span.side() as f64);
+    let y = (MAP_SIZE - wp.north / 32.0 + dy).clamp(span.top() as f64, MAP_SIZE);
     let i = wps.current;
     wps.points[i] = crate::hud::Waypoint { east: x * 32.0, north: (MAP_SIZE - y) * 32.0 };
 }
@@ -1260,9 +1460,12 @@ pub fn hires_view(p: DVec2, h: f64, zoom: i32, heading_up: bool, size: Vec2) -> 
     }
     let mut centre = p + ahead * (0.2 * size.y.min(size.x) as f64 * scale);
     let half = DVec2::new(size.x as f64, size.y as f64) / 2.0 * scale;
-    for (c, hf) in [(&mut centre.x, half.x), (&mut centre.y, half.y)] {
-        if hf < 16384.0 {
-            *c = c.clamp(hf, 32768.0 - hf);
+    // Kept on the theater while the view is smaller than it.
+    let span = crate::world::span();
+    let (side, top) = (span.side() as f64, span.top() as f64);
+    for (c, hf, lo) in [(&mut centre.x, half.x, 0.0), (&mut centre.y, half.y, top)] {
+        if hf < side / 2.0 {
+            *c = c.clamp(lo + hf, lo + side - hf);
         }
     }
     MapView { centre, scale, rot: 0.0, size }
@@ -1477,7 +1680,7 @@ fn render_map(
     }
     let (x, y) = map_units(pos);
     let (h, _, _) = a.euler();
-    let zoom = state.map_zoom;
+    let zoom = state.raster_zoom();
     let map16 = palette
         .remaps
         .iter()
@@ -1489,13 +1692,27 @@ fn render_map(
 
     if state.hires {
         let (bx, by) = bevy_to_map(pos);
-        let view = hires_view(
-            DVec2::new(bx, by),
-            h as f64,
-            zoom,
-            state.map_heading_up,
-            Vec2::new(HIRES.0 as f32, HIRES.1 as f32),
-        );
+        let view =
+            if state.rafale_tac_shown() && state.av.shown(crate::avionics::Format::Map).is_none() {
+                // The ground under the Rafale's plan view, heading up (at the raster's scale).
+                let (per_unit, size, ahead) = crate::rafale::pages::tac_map_area();
+                let scale = hires_scale(zoom);
+                let dir = DVec2::new((h as f64).sin(), -(h as f64).cos());
+                MapView {
+                    centre: DVec2::new(bx, by) + dir * (ahead as f64 * per_unit),
+                    scale,
+                    rot: h as f64,
+                    size: size * (per_unit / scale) as f32,
+                }
+            } else {
+                hires_view(
+                    DVec2::new(bx, by),
+                    h as f64,
+                    zoom,
+                    state.map_heading_up || state.tsd_shown(),
+                    Vec2::new(HIRES.0 as f32, HIRES.1 as f32),
+                )
+            };
         if raster.buf_valid && raster.buf_view.scale == view.scale {
             // Re-render when the display gets near the buffer's edge.
             let corners =
@@ -1582,8 +1799,8 @@ pub(crate) fn rasterise_map(
         let range = |a: f64, b: f64| ((a / tile).floor() as i32 - 1, (b / tile).floor() as i32 + 1);
         let (c0, c1) = range(cx - half_w, cx + half_w);
         let (r0, r1) = range(cn - half_h, cn + half_h);
-        for row in r0.max(lo)..=r1.min(GRID_DIM[level] + lo - 1) {
-            for col in c0.max(lo)..=c1.min(GRID_DIM[level] + lo - 1) {
+        for row in r0.max(lo)..=r1.min(theater.grid.dim(level) + lo - 1) {
+            for col in c0.max(lo)..=c1.min(theater.grid.dim(level) + lo - 1) {
                 let tile_type = theater.grid.tile(level, col, row) as usize;
                 let Some(objects) = theater.tiles.tiles.get(level).and_then(|t| t.get(tile_type))
                 else {
@@ -1679,6 +1896,11 @@ pub struct MfdParams<'w, 's> {
     pub weather: Option<Res<'w, crate::weather::WeatherState>>,
     /// The MAD's trace (the MH-60R's MAD page).
     pub mad: Res<'w, crate::asw::mad::MadTrace>,
+    /// The F-4E's panel: its back seat's scope's mode knob (`phantom::dscg`).
+    pub phantom: Res<'w, crate::phantom::PhantomPanel>,
+    /// The warning lights and those the master caution acknowledged (the F-35C's ICAWS).
+    pub warnings: Res<'w, crate::panel::Warnings>,
+    pub wca_ack: Res<'w, crate::mpd::WcaAck>,
 }
 
 /// MFD text helper: x = 4*col, y = 6*row in the display.
@@ -2245,6 +2467,47 @@ impl MfdParams<'_, '_> {
 
     // --- Modern (231x180) pages ---------------------------------------------------------------
 
+    /// The F-15E's TSD's moving map: the map's raster under the HSD's `view` (its own colours;
+    /// black where the raster has nothing).
+    pub(crate) fn draw_tsd_map(
+        &self,
+        c: &mut Canvas,
+        view: &crate::avionics::HsdView,
+        muted: bool,
+    ) {
+        let r = &self.raster;
+        // (The green MPD's: the MAP format's muted terrain, dark under the symbols.)
+        let tones = if muted {
+            // Water navy, the land dark: dim green through the phosphor.
+            self.modern_tones().map(|t| if t == 2 { 2 } else { 8 })
+        } else {
+            std::array::from_fn(|i| i as u8)
+        };
+        if !r.buf_valid {
+            c.clear(5);
+            return;
+        }
+        let (w, ht, s) = (c.pw(), c.ph(), c.scale as f32);
+        let (sin, cos) = view.heading.sin_cos();
+        for y in 0..ht {
+            for x in 0..w {
+                // Display pixel -> world units (east, north) -> map units -> the buffer.
+                let q = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / s - view.origin;
+                let (right, ahead) = (q.x as f64 / view.scale, -q.y as f64 / view.scale);
+                let east = view.own.x + right * cos + ahead * sin;
+                let north = view.own.y - right * sin + ahead * cos;
+                let b = r.buf_view.to_screen(east / 32.0, 0x8000 as f64 - north / 32.0);
+                let (bx, by) = (b.x.floor() as i32, b.y.floor() as i32);
+                c.px[y * w + x] =
+                    if bx >= 0 && by >= 0 && (bx as usize) < BUFFER && (by as usize) < BUFFER {
+                        tones[r.buffer.px[by as usize * BUFFER + bx as usize] as usize]
+                    } else {
+                        5
+                    };
+            }
+        }
+    }
+
     /// The modern map; `modern`: the modern avionics' MAP format (muted terrain, no orientation
     /// tag: it is on a bezel button).
     pub(crate) fn draw_map_hires(
@@ -2683,6 +2946,25 @@ fn tac_icon(c: &mut Canvas, icon: TacIcon, x: i32, y: i32, hires: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A real MFD's buttons run clockwise from the top left one onto every slot once.
+    #[test]
+    fn real_osb_numbering() {
+        let edge = |n| osb_edge(real_osb_slot(n).unwrap());
+        assert_eq!(edge(1), (OsbEdge::Top, 0));
+        assert_eq!(edge(5), (OsbEdge::Top, 4));
+        assert_eq!(edge(6), (OsbEdge::Right, 0));
+        assert_eq!(edge(10), (OsbEdge::Right, 4));
+        assert_eq!(edge(11), (OsbEdge::Bottom, 4));
+        assert_eq!(edge(15), (OsbEdge::Bottom, 0));
+        assert_eq!(edge(16), (OsbEdge::Left, 4));
+        assert_eq!(edge(20), (OsbEdge::Left, 0));
+        let mut slots: Vec<u8> = (1..=20).map(|n| real_osb_slot(n).unwrap()).collect();
+        slots.sort();
+        assert_eq!(slots, (0..OSB_COUNT).collect::<Vec<_>>());
+        assert_eq!(real_osb_slot(0), None);
+        assert_eq!(real_osb_slot(21), None);
+    }
 
     /// The HARM display comes with HARMs or Sidearms aboard (an AH-64 with Sidearms on its
     /// wingtips), and goes with neither.

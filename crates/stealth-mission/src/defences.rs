@@ -9,10 +9,11 @@ use crate::world::{MissionWorld, flags as F};
 
 /// The enemy's SAM sites in `w` (ground units with a missile radar, ships too) as `level`
 /// asks. `original` is the theater's world before the generator's edits (the sites it put
-/// under repair); `seed` picks the sites a low level leaves out.
+/// under repair); `steps` the SAM ladder (`MissionTables::threat_steps`, capped at the era); `seed` picks the sites a low level leaves out.
 pub fn apply(
     w: &mut MissionWorld,
     level: Amount,
+    steps: &[(i16, i16)],
     x: &MissionTables,
     original: &MissionWorld,
     seed: u32,
@@ -21,9 +22,7 @@ pub fn apply(
         return;
     }
     let sam = |t: i16| t > 0 && x.sam_radars.get(t as usize).copied().unwrap_or(false);
-    let step = |t: i16, up: bool| {
-        x.threat_steps.get(t as usize).map_or(t, |&(u, d)| if up { u } else { d })
-    };
+    let step = |t: i16, up: bool| steps.get(t as usize).map_or(t, |&(u, d)| if up { u } else { d });
     let mut rng = MscRand::new(seed ^ 0x5A4D_DEF5);
     let n = (w.ground_unit_count as usize).min(w.objects.len());
     for i in 0..n {

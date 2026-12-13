@@ -41,6 +41,11 @@ pub fn configure(app: &mut App) {
     }
 }
 
+/// The tracker zoom's fields of view (degrees, vertical) by default: centred, leaned in, leaned
+/// back; and the range each may be set in.
+pub const TRACKING_FOV: (f32, f32, f32) = (65.0, 30.0, 90.0);
+pub const TRACKING_FOV_RANGE: std::ops::RangeInclusive<f32> = 15.0..=120.0;
+
 #[derive(Resource, Debug, Clone)]
 pub struct Settings {
     /// Modern shading: subtle directional shading, smooth haze.
@@ -63,15 +68,16 @@ pub struct Settings {
     pub scenery_distance: f32,
     /// City lamps, windows and beacons, streamed independently of buildings (metres).
     pub city_light_distance: f32,
+    /// `--render-scale <0.5..1>`: the 3D view drawn at this share of the window's resolution in
+    /// each direction and stretched to it (`render_scale.rs`; not in VR); the menus and the
+    /// interface stay sharp.
+    pub render_scale: f32,
     /// `--continuous-time`: the sun and moon move with the mission clock, the palette follows
     /// the sun, moonlight sets the enemy's night sight (sky.rs); off, the classic drift.
     pub continuous_time: bool,
     /// `--sun-moon`: without continuous time of day, the sky still shows the sun by day and the
     /// moon and stars by night (sky.rs).
     pub sun_moon: bool,
-    /// `--classic-cockpit`: the classic instrument panel layout and 77x60 displays instead
-    /// of the modern panel with high-resolution displays and bezel buttons.
-    pub classic_cockpit: bool,
     /// `--classic-avionics`: the classic MFD pages (MAP/TAC left, camera/WAY/WPN/ORD right)
     /// instead of the modern formats (HSD, HARM, targeting pod, MAP, SMS on either MFD).
     pub classic_avionics: bool,
@@ -103,8 +109,9 @@ pub struct Settings {
     pub realistic_terrain: bool,
     /// `--tacview`: the flight is saved as a Tacview ACMI file when it ends.
     pub tacview: bool,
-    /// `--wingman`: an AI wingman comes along (single, career and campaign missions).
-    pub wingman: bool,
+    /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
+    /// and campaign missions).
+    pub wingmen: u8,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -119,6 +126,17 @@ pub struct Settings {
     /// The right mouse button still looks around and zooms in the cockpit while a head tracker
     /// sends (on by default).
     pub tracking_mouse_look: bool,
+    /// The 2D forward cockpit view looks level with the horizon while a head tracker sends,
+    /// without the usual tilt down to the panel (on by default, `--tracking-tilt` turns it off).
+    pub tracking_level_view: bool,
+    /// Leaning towards the screen narrows the cockpit view, leaning back widens it, while a
+    /// head tracker sends (`--tracking-zoom`; the lean then no longer moves the eye).
+    pub tracking_zoom: bool,
+    /// The cockpit view's vertical field of view (degrees) with the head centred, leaned
+    /// fully in and leaned fully back (`tracking_zoom`).
+    pub tracking_fov_default: f32,
+    pub tracking_fov_min: f32,
+    pub tracking_fov_max: f32,
     /// `--vr-cockpit-scale <percent>`: size of the cockpit (and the world) in the headset,
     /// 100% = the flown aircraft's `AircraftSpec::vr_scale`.
     pub vr_cockpit_scale: f32,
@@ -222,6 +240,17 @@ pub const MIC_GAIN_RANGE: (f32, f32) = (0.25, 4.0);
 pub const DEFAULT_SCENERY_DISTANCE: f32 = 7000.0;
 pub const SCENERY_DISTANCE_RANGE: std::ops::RangeInclusive<f32> = 7000.0..=30_000.0;
 
+/// The render scale's range and its steps (`Settings::render_scale`).
+pub const RENDER_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.5..=1.0;
+pub const RENDER_SCALE_STEP: f32 = 0.05;
+
+/// A render scale within its range, on a step.
+pub fn render_scale(r: f32) -> f32 {
+    let r = if r.is_finite() { r } else { 1.0 };
+    ((r / RENDER_SCALE_STEP).round() * RENDER_SCALE_STEP)
+        .clamp(*RENDER_SCALE_RANGE.start(), *RENDER_SCALE_RANGE.end())
+}
+
 /// What the next flight looks like (filled by the menu or command-line flags).
 #[derive(Resource, Debug, Clone)]
 pub struct MissionSetup {
@@ -315,6 +344,27 @@ const TORNADO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.17
 /// The Tornado's weapon systems officer's: tilted down to his displays.
 const TORNADO_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
 
+/// The F-111 pilot's: tilted down a little to his instruments, the HUD still whole.
+const F111_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.17 };
+/// The F-111's weapon systems officer's: tilted down to his displays.
+const F111_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+
+/// The F-4E pilot's: a little forward to the gunsight's small combiner on the glare shield, not
+/// down (the caged reticle's ring stays whole over the sight's head), tilted down to the radar
+/// scope and the flight instruments.
+const F4E_DESK_VIEW: DeskView = DeskView { lean: 0.10, drop: 0.0, pitch: 0.22 };
+/// The F-4E's weapon systems officer's: tilted down to his radar scope and instruments.
+const F4E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+
+/// The F-15E's weapon systems officer's: tilted down to his four displays and the standby row
+/// under them, the arch and the pilot's headbox still in the picture.
+const F15E_WSO_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.36 };
+/// The F-15E pilot's: tilted down to the whole panel, the lower MPCD's bottom buttons above
+/// the stick, the HUD over it. Only 2 cm under the design eye: the HUD's symbols are collimated
+/// and the combiner glass is a window onto them, so from lower down its lower edge rises over
+/// the flight path marker on an approach and the glare shield hides the symbology's lower half.
+const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.02, pitch: 0.15 };
+
 /// The F-117A pilot's in the modern cockpit: well forward to its small combiner, tilted down
 /// to keep the displays and the flight instruments in the picture.
 const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
@@ -328,11 +378,11 @@ struct DeskView {
 }
 
 impl Settings {
-    /// The cockpit flown: the classic cockpit only where the aircraft has one.
+    /// The cockpit flown: the aircraft's, or the gunner's seat.
     pub fn cockpit(&self) -> (crate::cockpit3d::layout::PanelStyle, &'static str) {
         match self.gunner_seat() {
             Some(g) => (g.style, g.model),
-            None => self.aircraft.spec().cockpit(self.classic_cockpit),
+            None => self.aircraft.spec().cockpit,
         }
     }
 
@@ -401,7 +451,6 @@ impl Settings {
     /// small combiner likewise (`AircraftSpec::hud_scale` is the symbols' size from there).
     fn desk_view(&self) -> DeskView {
         use crate::aircraft::AircraftKind;
-        use crate::cockpit3d::layout::PanelStyle;
         if self.vr || self.asw_console {
             return DeskView::default();
         }
@@ -410,7 +459,13 @@ impl Settings {
             AircraftKind::F14 => F14_DESK_VIEW,
             AircraftKind::Tornado if self.gunner_seat().is_some() => TORNADO_WSO_DESK_VIEW,
             AircraftKind::Tornado => TORNADO_DESK_VIEW,
-            AircraftKind::F117 if self.cockpit().0 == PanelStyle::Modern => F117_DESK_VIEW,
+            AircraftKind::F111 if self.gunner_seat().is_some() => F111_WSO_DESK_VIEW,
+            AircraftKind::F111 => F111_DESK_VIEW,
+            AircraftKind::F4E if self.gunner_seat().is_some() => F4E_WSO_DESK_VIEW,
+            AircraftKind::F4E => F4E_DESK_VIEW,
+            AircraftKind::F15E if self.gunner_seat().is_some() => F15E_WSO_DESK_VIEW,
+            AircraftKind::F15E => F15E_DESK_VIEW,
+            AircraftKind::F117 => F117_DESK_VIEW,
             _ => DeskView::default(),
         }
     }
@@ -424,6 +479,7 @@ impl Settings {
 
     /// Scale of the VR hand offsets: as the rig's, in the units of the cockpit frame
     /// (`AircraftSpec::cockpit_model_scale`, `cockpit3d::CONSOLE_MODEL_SCALE`).
+    #[cfg_attr(not(feature = "xr"), allow(dead_code))]
     pub fn vr_hand_scale(&self, console: bool) -> f32 {
         let model = if console {
             crate::cockpit3d::CONSOLE_MODEL_SCALE
@@ -461,9 +517,11 @@ impl Settings {
             vr_auto_detail: !has("--no-auto-detail"),
             scenery_distance: DEFAULT_SCENERY_DISTANCE,
             city_light_distance: DEFAULT_SCENERY_DISTANCE,
+            render_scale: get(&a, "--render-scale")
+                .and_then(|r| r.parse().ok())
+                .map_or(1.0, render_scale),
             continuous_time: has("--continuous-time"),
             sun_moon: has("--sun-moon"),
-            classic_cockpit: has("--classic-cockpit"),
             classic_hud: has("--classic-hud"),
             classic_avionics: has("--classic-avionics"),
             classic_flight: has("--classic-flight") || (has("--script") && !has("--modern-flight")),
@@ -475,7 +533,10 @@ impl Settings {
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
             tacview: has("--tacview"),
-            wingman: has("--wingman"),
+            wingmen: get(&a, "--wingmen")
+                .and_then(|n| n.parse::<u8>().ok())
+                .unwrap_or(has("--wingman") as u8)
+                .min(stealth_sim::wingman::MAX_WINGMEN),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))
@@ -484,6 +545,11 @@ impl Settings {
             air_defence: has("--air-defence"),
             head_tracking: has("--head-tracking"),
             tracking_mouse_look: true,
+            tracking_level_view: !has("--tracking-tilt"),
+            tracking_zoom: has("--tracking-zoom"),
+            tracking_fov_default: TRACKING_FOV.0,
+            tracking_fov_min: TRACKING_FOV.1,
+            tracking_fov_max: TRACKING_FOV.2,
             vr_cockpit_scale: get(&a, "--vr-cockpit-scale")
                 .and_then(|s| s.parse::<f32>().ok())
                 .map_or(DEFAULT_VR_COCKPIT_SCALE, |p| {

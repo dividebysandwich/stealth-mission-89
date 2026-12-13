@@ -32,6 +32,15 @@ pub fn long_range_sam(spec: i32) -> bool {
     matches!(spec, 1 | 2 | 4 | 6 | 10 | 41)
 }
 
+/// A SAM's missile that can engage a cruise missile low over the ground: the modern point
+/// defences (SA-15, SA-22), the Buk family (SA-11, SA-17, SA-N-7) and the S-300 family (SA-10,
+/// SA-12, SA-21, SA-N-6). The older systems (SA-2, SA-3, SA-5, SA-6, SA-8, SA-13, the old naval
+/// and Western ones) cannot: their sites leave a cruise missile to the guns, the MANPADS teams
+/// and the fighters.
+pub fn cruise_capable(spec: i32) -> bool {
+    matches!(spec, 4 | 5 | 6 | 10 | 11 | 41 | 42 | 43 | 44)
+}
+
 /// What a campaign aircraft brought back when it landed: its missiles left, and its ground
 /// weapons not fired.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -65,7 +74,7 @@ impl Sim {
     /// where it lands. Returns its flight unit.
     pub fn spawn_transport(&mut self, from: usize, to: usize, tag: u32, blue: bool) -> usize {
         let i = self.campaign_slot();
-        let spec = if blue { C5 } else { AN72 };
+        let spec = self.era_type(blue, crate::era::Job::Cargo, if blue { C5 } else { AN72 });
         self.flights[i] = FlightUnit { spec, ..Default::default() };
         self.spawn(i, from);
         let dest = self.objects.get(to).map_or((0, 0), |o| (o.x, o.y));
@@ -162,7 +171,11 @@ impl Sim {
             .into_iter()
             .map(|k| self.pilot_ref(k))
             .filter(|p| !p.on_ground)
-            .filter_map(|p| p.cargo_tag.map(|t| (t, (p.p.mx, p.p.my))))
+            .flat_map(|p| {
+                // Fighters the AWACS sent him follow him too (`awacs`).
+                let sent = crate::awacs::PILOT_QUARRY + p.id as u32;
+                p.cargo_tag.into_iter().chain([sent]).map(move |t| (t, (p.p.mx, p.p.my)))
+            })
             .collect();
         for (i, f) in c.flights.iter().enumerate() {
             let Some(f) = f else { continue };
