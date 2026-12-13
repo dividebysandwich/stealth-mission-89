@@ -6258,7 +6258,7 @@ the starts before are kept as `.1.log` to `.4.log`.
 
 ## Appendix D: Acknowledgements
 
-Five of the game's models are based on the work of other artists:
+Six of the game's models are based on the work of other artists:
 
 | Model | Based on | Licence |
 |---|---|---|
@@ -6267,6 +6267,7 @@ Five of the game's models are based on the work of other artists:
 | The F-35C | ["F-35 Lightning II"](https://sketchfab.com/3d-models/f-35-lightning-ii-a0186eeabcbf4a06ba05b68f665287ba) by CloudHubOmniTeam | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The Rafale's airframe, canopy and gear | ["Low poly Dassault Rafale"](https://sketchfab.com/3d-models/low-poly-dassault-rafale-1a4be5c0ebaa4e99b1ba2d7ea213818b) by SIpriv | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The Rafale's cockpit and stores | ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The ambient birds | "Bird flying animation" by [megam969](https://sketchfab.com/megam969) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-All five were recoloured to the game's palette and adapted to its models. The other third-party
+All six were recoloured to the game's palette and adapted to its models. The other third-party
 files and their licences are listed in `assets/LICENSE.md`.

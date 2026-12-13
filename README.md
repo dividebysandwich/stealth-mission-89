@@ -281,7 +281,7 @@ CC BY-NC-SA 4.0.
 
 ## Acknowledgements
 
-Five of the game's models are based on the work of other artists:
+Several of the game's models are based on the work of other artists:
 
 * The aircraft carrier: ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by
   Larcenie Grant, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -293,8 +293,10 @@ Five of the game's models are based on the work of other artists:
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 * The Rafale's cockpit and stores (MICA, AASM Hammer, tanks):
   ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* The ambient birds: "Bird flying animation" by [megam969](https://sketchfab.com/megam969), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-All five were recoloured to the game's palette and adapted to its models. The fonts, the
+All six were recoloured to the game's palette and adapted to its models. The fonts, the
 pronouncing dictionary and the star catalogue the game uses are listed in
 [assets/LICENSE.md](assets/LICENSE.md).
 

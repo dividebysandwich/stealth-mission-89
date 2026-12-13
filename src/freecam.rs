@@ -25,7 +25,7 @@ impl Plugin for FreeCamPlugin {
 const FLOOR_M: f64 = 2.0;
 
 #[derive(Component)]
-struct FreeCam {
+pub(crate) struct FreeCam {
     yaw: f32,
     pitch: f32,
 }
