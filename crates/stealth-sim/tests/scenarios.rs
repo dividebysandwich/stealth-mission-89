@@ -5396,10 +5396,12 @@ fn zuni_salvo_hits_a_ground_target() {
     sim.step(&p, 15);
     let ccip = sim.rocket_ccip().expect("a CCIP point").0;
     let m = aaa::M_PER_MAP;
+    // A truck standing on the CCIP point.
     *sim.units_mut() = vec![aaa::GroundUnit {
         kind: aaa::GroundKind::ArmyTruck,
         x: (ccip[0] / m).round() as i32,
         y: (0x8000 as f64 - ccip[1] / m).round() as i32,
+        fine: Some(aaa::Fine { e: ccip[0], n: ccip[1], heading: 0.0 }),
         ..Default::default()
     }];
     // The trigger held: a pair every quarter second until the pods are empty.
