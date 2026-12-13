@@ -132,6 +132,25 @@ pub enum CrewCmd {
     Steer(SharedSteer),
     /// The Growler's pilot or EWO pressed a button of the JAM page.
     Jam(SharedJam),
+    /// The crew member's lock key (or his radar picture's) picked this, or let go of the lock:
+    /// the owner's lock then.
+    Lock(CrewLock),
+}
+
+/// What a crew member locked on his own displays, for the owner's commands (`Commands`): a
+/// ground point (`exact`: the point meant; `radar`: the ground map's, which sees through the
+/// weather), a vehicle in point track, a world object, an aircraft or another pilot's; or the
+/// lock let go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CrewLock {
+    pub at: Option<(i32, i32)>,
+    pub exact: bool,
+    pub radar: bool,
+    pub vehicle: Option<u16>,
+    pub object: Option<u16>,
+    pub unit: Option<u16>,
+    pub pilot: Option<u8>,
+    pub clear: bool,
 }
 
 /// What a crew member's client is told of the aircraft he is in (with his own state): the
@@ -399,6 +418,23 @@ impl Sim {
                 });
                 Ok(())
             }
+            CrewCmd::Lock(l) => {
+                self.gunner_seat_of(player)?;
+                self.with_pilot(player, |sim| {
+                    let c = &mut sim.pl.crew_cmd;
+                    if l.at.is_some() || l.vehicle.is_some() {
+                        c.designate_at = l.at;
+                        c.designate_unit = l.vehicle;
+                        c.designate_exact = l.exact;
+                        c.designate_radar = l.radar;
+                    }
+                    c.lock_object = l.object.or(c.lock_object);
+                    c.lock_unit = l.unit.or(c.lock_unit);
+                    c.lock_pilot = l.pilot.or(c.lock_pilot);
+                    c.clear_target |= l.clear;
+                });
+                Ok(())
+            }
             CrewCmd::Dispense { flare, chaff } => {
                 self.gunner_seat_of(player)?;
                 self.with_pilot(player, |sim| {
@@ -572,7 +608,20 @@ impl Sim {
         if cmd.designate_at.is_some() || cmd.designate_unit.is_some() {
             ps.cmd.designate_at = cmd.designate_at;
             ps.cmd.designate_unit = cmd.designate_unit;
+            ps.cmd.designate_exact = cmd.designate_exact;
+            ps.cmd.designate_radar = cmd.designate_radar;
         }
+        // His locks and his letting go of them: the owner's.
+        if cmd.lock_object.is_some() {
+            ps.cmd.lock_object = cmd.lock_object;
+        }
+        if cmd.lock_unit.is_some() {
+            ps.cmd.lock_unit = cmd.lock_unit;
+        }
+        if cmd.lock_pilot.is_some() {
+            ps.cmd.lock_pilot = cmd.lock_pilot;
+        }
+        ps.cmd.clear_target |= cmd.clear_target;
         if self.pl.id as usize == k && self.pl.spectre && (aim.gun as usize) < crate::gunship::GUNS
         {
             self.pl.side_guns.gun = aim.gun;

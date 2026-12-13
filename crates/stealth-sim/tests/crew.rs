@@ -167,6 +167,31 @@ fn the_gunner_lays_and_fires_the_side_guns() {
     assert_eq!(view.pod, Some(pod_on(at, 128)));
 }
 
+/// What the crew member's lock key picks is the owner's lock: a world object, and his letting
+/// go of it.
+#[test]
+fn the_crew_members_locks_are_the_owners() {
+    use stealth_sim::crew::CrewLock;
+    let (mut sim, at) = crewed();
+    sim.crew_command(1, CrewCmd::Join { owner: 0 }).unwrap();
+    let pilot = orbit(at, false);
+    let object = (3..sim.objects().len())
+        .find(|&i| sim.objects()[i].flags & stealth_sim::oflags::DESTROYED == 0)
+        .unwrap();
+    let lock = |sim: &mut Sim, l: CrewLock| {
+        sim.crew_command(1, CrewCmd::Lock(l)).unwrap();
+        sim.step_pilots(&[(0, pilot.clone())], 15);
+        sim.as_pilot(0, |s| s.targeting())
+    };
+    let t = lock(&mut sim, CrewLock { object: Some(object as u16), ..Default::default() });
+    assert_eq!(t.ground, Some(object));
+    let t = lock(&mut sim, CrewLock { clear: true, ..Default::default() });
+    assert_eq!(t.ground, None);
+    // Only the crew's own: nobody else's lock reaches the owner.
+    let l = CrewLock { object: Some(object as u16), ..Default::default() };
+    assert!(sim.crew_command(2, CrewCmd::Lock(l)).is_err());
+}
+
 #[test]
 fn the_seats_go_with_the_aircraft() {
     let (mut sim, _) = crewed();

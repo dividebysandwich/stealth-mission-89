@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 107;
+pub const PROTOCOL: u16 = 108;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -394,6 +394,14 @@ mod tests {
             CrewCmd::Dispense { flare: true, chaff: false },
             CrewCmd::Designate { at: Some((0x1000, 0x2000)), unit: None },
             CrewCmd::Designate { at: None, unit: Some(17) },
+            CrewCmd::Lock(stealth_sim::crew::CrewLock {
+                at: Some((0x1000, 0x2000)),
+                exact: true,
+                radar: true,
+                ..Default::default()
+            }),
+            CrewCmd::Lock(stealth_sim::crew::CrewLock { pilot: Some(3), ..Default::default() }),
+            CrewCmd::Lock(stealth_sim::crew::CrewLock { clear: true, ..Default::default() }),
         ] {
             let m = ToServer::Crew(cmd);
             assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
