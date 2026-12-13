@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = 右兵装パイロン
 hardpoint-mh60r-left-outer = 左外側ステーション（ヘルファイア発射機）
 hardpoint-mh60r-left-inner = 左内側ステーション
 hardpoint-mh60r-right-inner = 右内側ステーション
+hardpoint-typhoon-5-left-front-fuselage = ステーション 5、左胴体、前方
+hardpoint-typhoon-6-left-rear-fuselage = ステーション 6、左胴体、後方
+hardpoint-typhoon-7-centreline = ステーション 7、中心線
+hardpoint-typhoon-8-right-rear-fuselage = ステーション 8、右胴体、後方
+hardpoint-typhoon-9-right-front-fuselage = ステーション 9、右胴体、前方
+hardpoint-typhoon-10-right-inner-wing = ステーション 10、右翼内側
+hardpoint-typhoon-11-right-wing = ステーション 11、右翼
+hardpoint-typhoon-12-right-wing = ステーション 12、右翼
+hardpoint-typhoon-13-right-outer-wing = ステーション 13、右翼外側
 weapon-role-22 = 機関銃ポッド：機関砲と同様に機首方向へ発射します
 employment-22 = 射程：最大 1.5 km、ポッドあたり 500 発
 weapon-role-23 = センサー信管兵器：40 個のスキートが下方の車両を撃ちます
@@ -311,6 +320,12 @@ weapon-role-44 = 滑空爆弾: 指定地点まで滑空する。射程は投下�
 employment-44 =
     ポッドの地点か地上ロックを狙う。なければ主目標
     射程: 低空で約14 km、高空から最大55 km。防空網に撃墜されることがある
+# Meteor
+weapon-role-45 = 空対空、レーダー誘導、長射程
+employment-45 = 射程：1-72 km、正面ならさらに遠く
+# ASRAAM
+weapon-role-46 = 空対空、赤外線ホーミング、短射程
+employment-46 = 射程：1-27 km、正面ならさらに遠く
 loadout-wingmen = 僚機
     .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー(\)で指示を出す
 

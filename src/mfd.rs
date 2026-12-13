@@ -81,7 +81,7 @@ pub const HIRES_SCALE: usize = 2;
 /// whole picture.
 pub const CLASSIC_SCALE: usize = 4;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MfdSide {
     Left,
     Right,
@@ -1028,6 +1028,9 @@ pub(crate) fn reset_mfd(
     if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
         av.rafale_start();
     }
+    if settings.aircraft == crate::aircraft::AircraftKind::Typhoon {
+        av.typhoon_start();
+    }
     *state = MfdState {
         hires: settings.hires_displays(),
         modern: !settings.classic_avionics,
@@ -1144,6 +1147,9 @@ pub(crate) fn mfd_keys(
         }
         if settings.aircraft == crate::aircraft::AircraftKind::Rafale {
             state.av.rafale_start();
+        }
+        if settings.aircraft == crate::aircraft::AircraftKind::Typhoon {
+            state.av.typhoon_start();
         }
     }
     let mfds = settings.cockpit().0.mfd_count();

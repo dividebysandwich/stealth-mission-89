@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Δεξιός φορέας όπλων
 hardpoint-mh60r-left-outer = Αριστερός εξωτερικός σταθμός (εκτοξευτής Hellfire)
 hardpoint-mh60r-left-inner = Αριστερός εσωτερικός σταθμός
 hardpoint-mh60r-right-inner = Δεξιός εσωτερικός σταθμός
+hardpoint-typhoon-5-left-front-fuselage = Θέση 5, αριστερή άτρακτος, εμπρός
+hardpoint-typhoon-6-left-rear-fuselage = Θέση 6, αριστερή άτρακτος, πίσω
+hardpoint-typhoon-7-centreline = Θέση 7, κεντρική γραμμή
+hardpoint-typhoon-8-right-rear-fuselage = Θέση 8, δεξιά άτρακτος, πίσω
+hardpoint-typhoon-9-right-front-fuselage = Θέση 9, δεξιά άτρακτος, εμπρός
+hardpoint-typhoon-10-right-inner-wing = Θέση 10, δεξιά πτέρυγα εσωτερικά
+hardpoint-typhoon-11-right-wing = Θέση 11, δεξιά πτέρυγα
+hardpoint-typhoon-12-right-wing = Θέση 12, δεξιά πτέρυγα
+hardpoint-typhoon-13-right-outer-wing = Θέση 13, δεξιά πτέρυγα εξωτερικά
 weapon-role-22 = Κάψουλα πολυβόλου: πυροβολεί όπως το κανόνι, κατά μήκος της μύτης
 employment-22 = Βεληνεκές: έως 1,5 km, 500 βολές ανά κάψουλα
 weapon-role-23 = Όπλο με αισθητήρα πυροδότησης: σαράντα skeet βάλλουν προς τα κάτω στα οχήματα
@@ -311,6 +320,12 @@ weapon-role-44 = Ολισθαίνουσα βόμβα: ολισθαίνει στ�
 employment-44 =
     Στοχεύει το σημείο του λοβού ή το κλείδωμα εδάφους, αλλιώς τον κύριο στόχο
     Εμβέλεια: περίπου 14 km χαμηλά, έως 55 km από ψηλά· η αεράμυνα μπορεί να την καταρρίψει
+# Meteor
+weapon-role-45 = Αέρος-αέρος, καθοδήγηση radar, μεγάλη εμβέλεια
+employment-45 = Εμβέλεια: 1-72 km, μεγαλύτερη κατά μέτωπο
+# ASRAAM
+weapon-role-46 = Αέρος-αέρος, καθοδήγηση υπερύθρων, μικρή εμβέλεια
+employment-46 = Εμβέλεια: 1-27 km, μεγαλύτερη κατά μέτωπο
 loadout-wingmen = ΣΜΗΝΙΕΣ
     .facts = 1 έως 3 σμηνίες ΤΝ στο ίδιο αεροσκάφος με τον ίδιο οπλισμό απογειώνονται κλιμακωτά μαζί σου (ή σε ακολουθούν στον αέρα) και πετούν σε σχηματισμό V· το μενού ασυρμάτου (\) τους δίνει εντολές
 

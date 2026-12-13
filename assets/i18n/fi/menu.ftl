@@ -338,6 +338,11 @@ aircraft-rafale =
         Monitoimihävittäjä, deltasiipi ja canard-siivekkeet
         Mach 1,8, 9 g, 30 mm:n tykki, maastonseuranta
         Kosketusnäyttöohjaamo; MICA-ohjukset, Hammer-pommit
+aircraft-typhoon =
+    .facts =
+        Ketterä canard-deltasiipinen hävittäjä
+        Mach 2, 9 g, 27 mm:n tykki, superristeily
+        Pistematriisinäytöin varustetut näppäimet; Meteor- ja ASRAAM-ohjukset
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain

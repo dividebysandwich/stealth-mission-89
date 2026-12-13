@@ -338,6 +338,11 @@ aircraft-rafale =
         Avion de combat omnirôle à aile delta et plans canard
         Mach 1,8, 9 g, canon de 30 mm, suivi de terrain
         Cockpit à écrans tactiles ; missiles MICA, bombes Hammer
+aircraft-typhoon =
+    .facts =
+        Chasseur agile à aile delta et plans canard
+        Mach 2, 9 g, canon de 27 mm, supercroisière
+        Touches à afficheurs matriciels ; missiles Meteor et ASRAAM
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte

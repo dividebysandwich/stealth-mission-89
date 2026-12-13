@@ -3457,6 +3457,53 @@ def rafale():
                  stations=("RAFALE_STATIONS", stations, RAFALE_GREY))
 
 
+# The Eurofighter Typhoon: a contributed model (tools/models/typhoon_source.py writes
+# assets-src/blend/typhoon.blend from it): the low-poly airframe, canopy and gear, scaled to the
+# Typhoon's 15.96 m, its span drawn in to 10.95 m. In metres, x right, y forward, the nose tip at y
+# 0 and z 0, the wheels `TYPHOON_LIFT` below it (the source's `typhoon_frame` "lift").
+TYPHOON_BLEND = os.path.join(ROOT, "assets-src", "blend", "typhoon.blend")
+TYPHOON_GREY = Ramp(227, 233)
+TYPHOON_MID = Ramp(231, 237)
+TYPHOON_PAINTS = {232: TYPHOON_GREY, 226: TYPHOON_MID, 235: DARK, 239: BLACK, 144: CANOPY, 145: CANOPY, 13: FLAME}
+TYPHOON_LIFT = 2.3018
+# The afterburner plume's length behind each nozzle (m).
+TYPHOON_PLUME = 3.8
+
+
+def typhoon():
+    def load(name):
+        return modelled(TYPHOON_BLEND, name, TYPHOON_PAINTS)
+    g = load("typhoon_body")
+    gear = load("typhoon_gear")
+    # The engines' glowing turbine discs at the nozzles' throats (the source paints them FLAME):
+    # a plume from each out of its nozzle (the tail's aftmost point) and on behind it.
+    fl = Geo()
+    tail = min(p.y for pts, _ in g.faces for p in pts)
+    for sx in (-1, 1):
+        face_pts = [p for pts, paint in g.faces if paint == FLAME for p in pts if p.x * sx > 0]
+        c = sum(face_pts, Vector()) / len(face_pts)
+        r = max((Vector((p.x, 0, p.z)) - Vector((c.x, 0, c.z))).length for p in face_pts)
+        fl.add(frustum(tuple(c + Vector((0, 0.1, 0))), (c.x, tail - TYPHOON_PLUME, c.z), r * 0.9, 0.06,
+                       FLAME, n=8, r0b=r * 0.4, r1b=0.04))
+    # The nav lights on the wingtip pods' fronts.
+    span = max(p.x for pts, _ in g.faces for p in pts)
+    tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]
+    front = max(p.y for p in tips)
+    tip = Vector((span, front, sum(p.z for p in tips) / len(tips)))
+    # The stations (src/loadout.rs TYPHOON_STATIONS), left to right: the outer and the second
+    # wing pylons with launcher rails (the air-to-air missiles), the third and the inner (wet)
+    # wing pylons, the fuselage stations front and rear (the missiles semi-recessed in the real
+    # one, here on short adapters so their fins clear the fuselage), the centreline pylon.
+    stations = [Station(0.30, chord=1.3, w=0.05, rail=RailPylon(TYPHOON_GREY, aft=1.0)),
+                Station(0.34, chord=1.5, w=0.05, rail=RailPylon(TYPHOON_GREY, aft=1.0)),
+                Station(0.40, chord=1.8), Station(0.42, chord=2.0), Station(0.15, chord=1.0, w=0.05),
+                Station(0.15, chord=1.0, w=0.05)]
+    # The centreline pylon deep enough that its tank clears the main gear's middle doors.
+    stations = stations + [Station(0.55, chord=1.4)] + stations[::-1]
+    return Craft(g, (-tip.x, tip.y, tip.z), (tip.x, tip.y, tip.z), flames=fl, gear=gear,
+                 stations=("TYPHOON_STATIONS", stations, TYPHOON_GREY))
+
+
 # The F/A-18E Super Hornet from its three-view (18.31 m long, 13.62 m span over the wingtip
 # rails, 4.88 m high; the plan view 37.47 px/m, the side 39.65, the front 48.5): points as (x,
 # s m aft of the nose, z), z 0 the nose tip's height (1.80 m above the ground).
@@ -4382,6 +4429,7 @@ BUILDERS = {
     81: lambda: fa18e(growler=True),
     # The first model numbered after the hundred (tools/models/model_files.py).
     200: rafale,
+    205: typhoon,
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo,

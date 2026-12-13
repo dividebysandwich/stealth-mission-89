@@ -910,24 +910,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0x94b42aec9e47379c,
-        0x4473c9b44c52050e,
-        0x26f25c11b66cd66c,
-        0x2a76611fee00b3a1,
-        0x9f05757a8493cf2c,
-        0x8f968c6773dac99d,
-        0xf2de43f9ae25a49e,
-        0xa24bdae572289e93,
-        0x4a6d0ed430162070,
-        0x2ea300c76800fabe,
-        0x0df0eabcc6687acc,
-        0x55bdcfa4ec9674d3,
-        0x0c9b3fe3e2acb688,
-        0xadf1cfc17e329dfa,
-        0x5e5dde8aef904d17,
-        0x0cb63459a0bc97fb,
-        0x4aca0e101e1b83a1,
-        0x37018f009b374c11,
+        0x18258139a4ddfa54,
+        0x892578d3f35dbd06,
+        0x307e56e8bcb400a4,
+        0x79c951d0166f4ef9,
+        0x34b443449401ec24,
+        0xe0ed67646cd82d45,
+        0xe6dee370f617ad06,
+        0x729c205a87e5710b,
+        0xa2f94973757e4658,
+        0xc9391e64f79b8606,
+        0x1e0f4d2402a446e4,
+        0x2c89307103160c8b,
+        0x4b33f9000f4f0970,
+        0x6cff58003071f282,
+        0x062d62f51aff79cf,
+        0x0cb190e35954817f,
+        0x057007c586eb7ce9,
+        0x7dd9b97cd240b539,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -1275,6 +1275,40 @@ fn sidewinder_kills_a_drone() {
 #[test]
 fn micas_kill_a_drone() {
     for w in [MICA_IR_WEAPON, MICA_EM_WEAPON] {
+        let d = data();
+        let m = drone_mission(d, 7, 0);
+        let drones = m.drones.clone().unwrap();
+        let mut sim = Sim::new(&d.sim, &m);
+        sim.set_training(true);
+        let u = sim.flights()[drones.first_unit];
+        let a = u.heading as u16 as f64 / 65536.0 * std::f64::consts::TAU;
+        let (px, py) = (u.x - (a.sin() * 128.0) as i32, u.y + (a.cos() * 128.0) as i32);
+        sim.set_bay(0, w, 2);
+        sim.select_bay(0);
+        let mut p = player_at(px, py, u.alt as u16, u.heading as u16, 200);
+        p.cmd.toggle_bay = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..5 {
+            sim.step(&p, 15);
+        }
+        p.cmd.fire = true;
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..15 * 20 {
+            sim.step(&p, 15);
+            if sim.drones().unwrap().killed > 0 {
+                break;
+            }
+        }
+        assert_eq!(sim.drones().unwrap().killed, 1, "weapon {w}");
+    }
+}
+
+/// The Typhoon's Meteor and ASRAAM each kill a drone 2 km ahead, as the Sidewinder does.
+#[test]
+fn meteor_and_asraam_kill_a_drone() {
+    for w in [METEOR_WEAPON, ASRAAM_WEAPON] {
         let d = data();
         let m = drone_mission(d, 7, 0);
         let drones = m.drones.clone().unwrap();

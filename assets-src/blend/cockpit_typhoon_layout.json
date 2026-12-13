@@ -1,0 +1,1591 @@
+{
+  "faces": [
+    {
+      "control": "Typhoon(Mhdd(Left, 0))",
+      "key": "Item(Typhoon(Mhdd(Left, 0)))",
+      "kind": "cap",
+      "rect": [
+        -320.3999938964844,
+        277.70001220703125,
+        16.5,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 1))",
+      "key": "Item(Typhoon(Mhdd(Left, 1)))",
+      "kind": "cap",
+      "rect": [
+        -320.6000061035156,
+        305.0,
+        16.5,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 2))",
+      "key": "Item(Typhoon(Mhdd(Left, 2)))",
+      "kind": "cap",
+      "rect": [
+        -320.79998779296875,
+        332.29998779296875,
+        16.5,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 3))",
+      "key": "Item(Typhoon(Mhdd(Left, 3)))",
+      "kind": "cap",
+      "rect": [
+        -321.0,
+        359.5,
+        16.600000381469727,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 4))",
+      "key": "Item(Typhoon(Mhdd(Left, 4)))",
+      "kind": "cap",
+      "rect": [
+        -321.20001220703125,
+        386.79998779296875,
+        16.700000762939453,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 5))",
+      "key": "Item(Typhoon(Mhdd(Left, 5)))",
+      "kind": "cap",
+      "rect": [
+        -321.5,
+        414.0,
+        16.700000762939453,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 6))",
+      "key": "Item(Typhoon(Mhdd(Left, 6)))",
+      "kind": "cap",
+      "rect": [
+        -134.39999389648438,
+        277.8999938964844,
+        16.600000381469727,
+        16.700000762939453
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 7))",
+      "key": "Item(Typhoon(Mhdd(Left, 7)))",
+      "kind": "cap",
+      "rect": [
+        -134.5,
+        305.3999938964844,
+        16.700000762939453,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 8))",
+      "key": "Item(Typhoon(Mhdd(Left, 8)))",
+      "kind": "cap",
+      "rect": [
+        -134.60000610351562,
+        332.79998779296875,
+        16.700000762939453,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 9))",
+      "key": "Item(Typhoon(Mhdd(Left, 9)))",
+      "kind": "cap",
+      "rect": [
+        -134.6999969482422,
+        360.29998779296875,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 10))",
+      "key": "Item(Typhoon(Mhdd(Left, 10)))",
+      "kind": "cap",
+      "rect": [
+        -134.8000030517578,
+        387.70001220703125,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 11))",
+      "key": "Item(Typhoon(Mhdd(Left, 11)))",
+      "kind": "cap",
+      "rect": [
+        -134.8000030517578,
+        415.20001220703125,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 12))",
+      "key": "Item(Typhoon(Mhdd(Left, 12)))",
+      "kind": "cap",
+      "rect": [
+        -284.8999938964844,
+        437.0,
+        16.5,
+        16.600000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 13))",
+      "key": "Item(Typhoon(Mhdd(Left, 13)))",
+      "kind": "cap",
+      "rect": [
+        -256.6000061035156,
+        436.8999938964844,
+        16.5,
+        16.700000762939453
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 14))",
+      "key": "Item(Typhoon(Mhdd(Left, 14)))",
+      "kind": "cap",
+      "rect": [
+        -228.3000030517578,
+        437.20001220703125,
+        16.600000381469727,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 15))",
+      "key": "Item(Typhoon(Mhdd(Left, 15)))",
+      "kind": "cap",
+      "rect": [
+        -200.0,
+        437.6000061035156,
+        16.600000381469727,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Left, 16))",
+      "key": "Item(Typhoon(Mhdd(Left, 16)))",
+      "kind": "cap",
+      "rect": [
+        -171.60000610351562,
+        437.8999938964844,
+        16.600000381469727,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 0))",
+      "key": "Item(Typhoon(Mhdd(Third, 0)))",
+      "kind": "cap",
+      "rect": [
+        -101.0,
+        339.29998779296875,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 1))",
+      "key": "Item(Typhoon(Mhdd(Third, 1)))",
+      "kind": "cap",
+      "rect": [
+        -101.0999984741211,
+        366.5,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 2))",
+      "key": "Item(Typhoon(Mhdd(Third, 2)))",
+      "kind": "cap",
+      "rect": [
+        -101.19999694824219,
+        393.6000061035156,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 3))",
+      "key": "Item(Typhoon(Mhdd(Third, 3)))",
+      "kind": "cap",
+      "rect": [
+        -101.30000305175781,
+        420.79998779296875,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 4))",
+      "key": "Item(Typhoon(Mhdd(Third, 4)))",
+      "kind": "cap",
+      "rect": [
+        -101.30000305175781,
+        447.8999938964844,
+        16.899999618530273,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 5))",
+      "key": "Item(Typhoon(Mhdd(Third, 5)))",
+      "kind": "cap",
+      "rect": [
+        -101.0,
+        475.20001220703125,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 6))",
+      "key": "Item(Typhoon(Mhdd(Third, 6)))",
+      "kind": "cap",
+      "rect": [
+        85.19999694824219,
+        339.79998779296875,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 7))",
+      "key": "Item(Typhoon(Mhdd(Third, 7)))",
+      "kind": "cap",
+      "rect": [
+        85.5,
+        367.1000061035156,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 8))",
+      "key": "Item(Typhoon(Mhdd(Third, 8)))",
+      "kind": "cap",
+      "rect": [
+        85.80000305175781,
+        394.3999938964844,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 9))",
+      "key": "Item(Typhoon(Mhdd(Third, 9)))",
+      "kind": "cap",
+      "rect": [
+        86.0999984741211,
+        421.79998779296875,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 10))",
+      "key": "Item(Typhoon(Mhdd(Third, 10)))",
+      "kind": "cap",
+      "rect": [
+        86.4000015258789,
+        449.1000061035156,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 11))",
+      "key": "Item(Typhoon(Mhdd(Third, 11)))",
+      "kind": "cap",
+      "rect": [
+        86.69999694824219,
+        476.3999938964844,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 12))",
+      "key": "Item(Typhoon(Mhdd(Third, 12)))",
+      "kind": "cap",
+      "rect": [
+        -63.599998474121094,
+        498.70001220703125,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 13))",
+      "key": "Item(Typhoon(Mhdd(Third, 13)))",
+      "kind": "cap",
+      "rect": [
+        -35.099998474121094,
+        498.8999938964844,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 14))",
+      "key": "Item(Typhoon(Mhdd(Third, 14)))",
+      "kind": "cap",
+      "rect": [
+        -6.599999904632568,
+        499.0,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 15))",
+      "key": "Item(Typhoon(Mhdd(Third, 15)))",
+      "kind": "cap",
+      "rect": [
+        21.899999618530273,
+        499.20001220703125,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Third, 16))",
+      "key": "Item(Typhoon(Mhdd(Third, 16)))",
+      "kind": "cap",
+      "rect": [
+        50.400001525878906,
+        499.3999938964844,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 0))",
+      "key": "Item(Typhoon(Mhdd(Right, 0)))",
+      "kind": "cap",
+      "rect": [
+        119.80000305175781,
+        277.20001220703125,
+        16.700000762939453,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 1))",
+      "key": "Item(Typhoon(Mhdd(Right, 1)))",
+      "kind": "cap",
+      "rect": [
+        120.19999694824219,
+        304.6000061035156,
+        16.700000762939453,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 2))",
+      "key": "Item(Typhoon(Mhdd(Right, 2)))",
+      "kind": "cap",
+      "rect": [
+        120.5,
+        331.8999938964844,
+        16.799999237060547,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 3))",
+      "key": "Item(Typhoon(Mhdd(Right, 3)))",
+      "kind": "cap",
+      "rect": [
+        120.80000305175781,
+        359.20001220703125,
+        16.899999618530273,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 4))",
+      "key": "Item(Typhoon(Mhdd(Right, 4)))",
+      "kind": "cap",
+      "rect": [
+        121.0,
+        386.6000061035156,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 5))",
+      "key": "Item(Typhoon(Mhdd(Right, 5)))",
+      "kind": "cap",
+      "rect": [
+        121.30000305175781,
+        413.8999938964844,
+        17.0,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 6))",
+      "key": "Item(Typhoon(Mhdd(Right, 6)))",
+      "kind": "cap",
+      "rect": [
+        306.0,
+        277.29998779296875,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 7))",
+      "key": "Item(Typhoon(Mhdd(Right, 7)))",
+      "kind": "cap",
+      "rect": [
+        306.1000061035156,
+        304.6000061035156,
+        16.799999237060547,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 8))",
+      "key": "Item(Typhoon(Mhdd(Right, 8)))",
+      "kind": "cap",
+      "rect": [
+        306.20001220703125,
+        331.8999938964844,
+        16.799999237060547,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 9))",
+      "key": "Item(Typhoon(Mhdd(Right, 9)))",
+      "kind": "cap",
+      "rect": [
+        306.3999938964844,
+        359.29998779296875,
+        16.700000762939453,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 10))",
+      "key": "Item(Typhoon(Mhdd(Right, 10)))",
+      "kind": "cap",
+      "rect": [
+        306.3999938964844,
+        386.6000061035156,
+        16.600000381469727,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 11))",
+      "key": "Item(Typhoon(Mhdd(Right, 11)))",
+      "kind": "cap",
+      "rect": [
+        306.5,
+        413.8999938964844,
+        16.600000381469727,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 12))",
+      "key": "Item(Typhoon(Mhdd(Right, 12)))",
+      "kind": "cap",
+      "rect": [
+        158.39999389648438,
+        438.1000061035156,
+        16.600000381469727,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 13))",
+      "key": "Item(Typhoon(Mhdd(Right, 13)))",
+      "kind": "cap",
+      "rect": [
+        186.39999389648438,
+        438.0,
+        16.600000381469727,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 14))",
+      "key": "Item(Typhoon(Mhdd(Right, 14)))",
+      "kind": "cap",
+      "rect": [
+        214.39999389648438,
+        438.0,
+        16.600000381469727,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 15))",
+      "key": "Item(Typhoon(Mhdd(Right, 15)))",
+      "kind": "cap",
+      "rect": [
+        242.3000030517578,
+        437.8999938964844,
+        16.799999237060547,
+        16.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": "Typhoon(Mhdd(Right, 16))",
+      "key": "Item(Typhoon(Mhdd(Right, 16)))",
+      "kind": "cap",
+      "rect": [
+        270.70001220703125,
+        438.0,
+        16.799999237060547,
+        16.799999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Hud(0)))",
+      "kind": null,
+      "rect": [
+        -55.20000076293945,
+        89.80000305175781,
+        14.199999809265137,
+        13.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Hud(1)))",
+      "kind": null,
+      "rect": [
+        -31.200000762939453,
+        89.80000305175781,
+        14.199999809265137,
+        13.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudDeclutter)",
+      "key": "Item(Typhoon(Hud(2)))",
+      "kind": "cap",
+      "rect": [
+        -7.099999904632568,
+        89.80000305175781,
+        14.199999809265137,
+        13.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Hud(3)))",
+      "kind": null,
+      "rect": [
+        17.0,
+        89.80000305175781,
+        14.199999809265137,
+        13.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flir)",
+      "key": "Item(Typhoon(Hud(4)))",
+      "kind": "cap",
+      "rect": [
+        41.0,
+        89.80000305175781,
+        14.199999809265137,
+        13.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ufd(0)))",
+      "kind": null,
+      "rect": [
+        -71.0,
+        124.5999984741211,
+        16.5,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ufd(1)))",
+      "kind": null,
+      "rect": [
+        -71.0999984741211,
+        142.8000030517578,
+        16.5,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ufd(2)))",
+      "kind": null,
+      "rect": [
+        -71.30000305175781,
+        161.10000610351562,
+        16.5,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudDeclutter)",
+      "key": "Item(Typhoon(Ufd(3)))",
+      "kind": "cap",
+      "rect": [
+        57.29999923706055,
+        124.5999984741211,
+        14.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ufd(4)))",
+      "kind": null,
+      "rect": [
+        57.400001525878906,
+        142.8000030517578,
+        14.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ufd(5)))",
+      "kind": null,
+      "rect": [
+        57.599998474121094,
+        161.10000610351562,
+        14.600000381469727,
+        9.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(0)))",
+      "kind": null,
+      "rect": [
+        -459.29998779296875,
+        332.3999938964844,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(1)))",
+      "kind": null,
+      "rect": [
+        -443.5,
+        333.29998779296875,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(2)))",
+      "kind": null,
+      "rect": [
+        -427.6000061035156,
+        334.29998779296875,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(3)))",
+      "kind": null,
+      "rect": [
+        -411.8999938964844,
+        335.1000061035156,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(4)))",
+      "kind": null,
+      "rect": [
+        -458.0,
+        346.8999938964844,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(5)))",
+      "kind": null,
+      "rect": [
+        -442.20001220703125,
+        347.70001220703125,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(6)))",
+      "kind": null,
+      "rect": [
+        -426.29998779296875,
+        348.70001220703125,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(7)))",
+      "kind": null,
+      "rect": [
+        -410.5,
+        349.6000061035156,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(8)))",
+      "kind": null,
+      "rect": [
+        -456.70001220703125,
+        361.3999938964844,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(9)))",
+      "kind": null,
+      "rect": [
+        -440.79998779296875,
+        362.20001220703125,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(10)))",
+      "kind": null,
+      "rect": [
+        -425.0,
+        363.1000061035156,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(11)))",
+      "kind": null,
+      "rect": [
+        -409.20001220703125,
+        364.0,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(12)))",
+      "kind": null,
+      "rect": [
+        -455.29998779296875,
+        375.8999938964844,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(13)))",
+      "kind": null,
+      "rect": [
+        -439.5,
+        376.70001220703125,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(14)))",
+      "kind": null,
+      "rect": [
+        -423.70001220703125,
+        377.5,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(15)))",
+      "kind": null,
+      "rect": [
+        -407.79998779296875,
+        378.5,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(16)))",
+      "kind": null,
+      "rect": [
+        -454.0,
+        390.3999938964844,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(17)))",
+      "kind": null,
+      "rect": [
+        -438.20001220703125,
+        391.20001220703125,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(18)))",
+      "kind": null,
+      "rect": [
+        -422.3999938964844,
+        392.0,
+        10.699999809265137,
+        9.899999618530273
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Pad(19)))",
+      "kind": null,
+      "rect": [
+        -406.5,
+        392.8999938964844,
+        10.699999809265137,
+        9.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RwrPriority)",
+      "key": "Item(Typhoon(Rwr(0)))",
+      "kind": "cap",
+      "rect": [
+        -182.89999389648438,
+        183.8000030517578,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(1)))",
+      "kind": null,
+      "rect": [
+        -161.3000030517578,
+        183.6999969482422,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(2)))",
+      "kind": null,
+      "rect": [
+        -139.6999969482422,
+        183.5,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(3)))",
+      "kind": null,
+      "rect": [
+        -117.9000015258789,
+        183.1999969482422,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(4)))",
+      "kind": null,
+      "rect": [
+        -182.8000030517578,
+        204.3000030517578,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(5)))",
+      "kind": null,
+      "rect": [
+        -161.1999969482422,
+        204.10000610351562,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(6)))",
+      "kind": null,
+      "rect": [
+        -139.60000610351562,
+        204.0,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(7)))",
+      "kind": null,
+      "rect": [
+        -118.0,
+        203.89999389648438,
+        16.799999237060547,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Chaff)",
+      "key": "Item(Typhoon(Rwr(8)))",
+      "kind": "cap",
+      "rect": [
+        -182.6999969482422,
+        224.8000030517578,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flare)",
+      "key": "Item(Typhoon(Rwr(9)))",
+      "kind": "cap",
+      "rect": [
+        -161.10000610351562,
+        224.60000610351562,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(10)))",
+      "kind": null,
+      "rect": [
+        -139.5,
+        224.5,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Rwr(11)))",
+      "kind": null,
+      "rect": [
+        -117.9000015258789,
+        224.39999389648438,
+        16.700000762939453,
+        13.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Autopilot)",
+      "key": "Item(Typhoon(ApAt))",
+      "kind": "cap",
+      "rect": [
+        -278.6000061035156,
+        211.3000030517578,
+        11.699999809265137,
+        15.199999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Hdg))",
+      "kind": null,
+      "rect": [
+        -263.20001220703125,
+        202.89999389648438,
+        14.800000190734863,
+        7.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Trk))",
+      "kind": null,
+      "rect": [
+        -244.10000610351562,
+        193.6999969482422,
+        14.800000190734863,
+        7.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Autopilot)",
+      "key": "Item(Typhoon(Alt))",
+      "kind": "cap",
+      "rect": [
+        -224.5,
+        183.89999389648438,
+        14.800000190734863,
+        7.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Dtr))",
+      "kind": null,
+      "rect": [
+        -205.0,
+        174.6999969482422,
+        14.800000190734863,
+        7.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Clm))",
+      "kind": null,
+      "rect": [
+        -183.0,
+        170.60000610351562,
+        16.700000762939453,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Atk))",
+      "kind": null,
+      "rect": [
+        -161.1999969482422,
+        170.39999389648438,
+        16.700000762939453,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Ils)",
+      "key": "Item(Typhoon(App))",
+      "kind": "cap",
+      "rect": [
+        -139.6999969482422,
+        170.3000030517578,
+        16.799999237060547,
+        8.100000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Nvg)",
+      "key": "Item(Typhoon(Nvg))",
+      "kind": "cap",
+      "rect": [
+        -117.69999694824219,
+        169.89999389648438,
+        16.399999618530273,
+        8.100000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Mids))",
+      "kind": null,
+      "rect": [
+        -204.5,
+        192.1999969482422,
+        15.800000190734863,
+        8.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudNav)",
+      "key": "Item(Typhoon(Nav))",
+      "kind": "cap",
+      "rect": [
+        -226.39999389648438,
+        205.8000030517578,
+        16.200000762939453,
+        8.5
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Aids))",
+      "kind": null,
+      "rect": [
+        -204.39999389648438,
+        205.5,
+        15.800000190734863,
+        8.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Iff)",
+      "key": "Item(Typhoon(Nis))",
+      "kind": "cap",
+      "rect": [
+        -247.6999969482422,
+        219.1999969482422,
+        16.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Int))",
+      "kind": null,
+      "rect": [
+        -226.39999389648438,
+        219.10000610351562,
+        16.200000762939453,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Xpdr))",
+      "kind": null,
+      "rect": [
+        -204.3000030517578,
+        219.0,
+        15.800000190734863,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(As))",
+      "kind": null,
+      "rect": [
+        -312.29998779296875,
+        233.1999969482422,
+        16.100000381469727,
+        8.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RadioMenu)",
+      "key": "Item(Typhoon(Xmit))",
+      "kind": "cap",
+      "rect": [
+        -290.3999938964844,
+        233.0,
+        15.699999809265137,
+        8.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RadioMenu)",
+      "key": "Item(Typhoon(Rad1))",
+      "kind": "cap",
+      "rect": [
+        -268.8999938964844,
+        232.8000030517578,
+        15.600000381469727,
+        8.800000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(RadioMenu)",
+      "key": "Item(Typhoon(Rad2))",
+      "kind": "cap",
+      "rect": [
+        -247.0,
+        232.5,
+        15.899999618530273,
+        9.100000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Ecm)",
+      "key": "Item(Typhoon(Das))",
+      "kind": "cap",
+      "rect": [
+        -226.0,
+        232.1999969482422,
+        16.200000762939453,
+        9.100000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Menu)",
+      "key": "Item(Typhoon(Misc))",
+      "kind": "cap",
+      "rect": [
+        -204.3000030517578,
+        231.89999389648438,
+        15.699999809265137,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudAir)",
+      "key": "Item(Typhoon(Aa))",
+      "kind": "cap",
+      "rect": [
+        202.89999389648438,
+        217.60000610351562,
+        17.799999237060547,
+        17.299999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HudGnd)",
+      "key": "Item(Typhoon(Ag))",
+      "kind": "cap",
+      "rect": [
+        229.0,
+        216.89999389648438,
+        17.299999237060547,
+        18.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(HmdMode)",
+      "key": "Item(Typhoon(Hmd))",
+      "kind": "cap",
+      "rect": [
+        202.60000610351562,
+        197.10000610351562,
+        17.799999237060547,
+        17.299999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(Flaps)",
+      "key": "Item(Typhoon(Flap))",
+      "kind": "cap",
+      "rect": [
+        228.6999969482422,
+        196.60000610351562,
+        17.299999237060547,
+        17.299999237060547
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Radio))",
+      "kind": null,
+      "rect": [
+        -451.8999938964844,
+        296.79998779296875,
+        40.5,
+        34.20000076293945
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Baro))",
+      "kind": null,
+      "rect": [
+        -423.0,
+        251.10000610351562,
+        15.699999809265137,
+        9.300000190734863
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Cmc))",
+      "kind": null,
+      "rect": [
+        -439.29998779296875,
+        265.20001220703125,
+        14.199999809265137,
+        15.699999809265137
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Tacan))",
+      "kind": null,
+      "rect": [
+        326.20001220703125,
+        264.79998779296875,
+        21.899999618530273,
+        8.100000381469727
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(MidsNet))",
+      "kind": null,
+      "rect": [
+        325.5,
+        282.79998779296875,
+        16.799999237060547,
+        21.700000762939453
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ident(0)))",
+      "kind": null,
+      "rect": [
+        325.8999938964844,
+        318.0,
+        14.899999618530273,
+        60.20000076293945
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ident(1)))",
+      "kind": null,
+      "rect": [
+        344.29998779296875,
+        318.0,
+        14.899999618530273,
+        60.20000076293945
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Ident(2)))",
+      "kind": null,
+      "rect": [
+        363.6000061035156,
+        318.0,
+        14.899999618530273,
+        60.20000076293945
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Typhoon(Dwp))",
+      "kind": null,
+      "rect": [
+        307.5,
+        531.2999877929688,
+        95.5999984741211,
+        95.9000015258789
+      ],
+      "round": false
+    },
+    {
+      "control": "Action(MasterCaution)",
+      "key": "Item(Lamp(Mw, Some(\"MASTER\\nCAUTION\")))",
+      "kind": "cap",
+      "rect": [
+        112.9000015258789,
+        145.8000030517578,
+        11.399999618530273,
+        9.899999618530273
+      ],
+      "round": false
+    }
+  ],
+  "screen_instruments": {},
+  "screens": {
+    "adi": [
+      119.4000015258789,
+      179.3000030517578,
+      59.20000076293945,
+      55.0
+    ],
+    "aux": [
+      -51.79999923706055,
+      199.60000610351562,
+      103.30000305175781,
+      76.5
+    ],
+    "ded": [
+      -41.20000076293945,
+      122.0999984741211,
+      80.9000015258789,
+      58.0
+    ],
+    "left": [
+      -296.3999938964844,
+      279.6000061035156,
+      154.39999389648438,
+      154.6999969482422
+    ],
+    "right": [
+      144.60000610351562,
+      279.70001220703125,
+      155.6999969482422,
+      154.3000030517578
+    ],
+    "third": [
+      -74.4000015258789,
+      343.1000061035156,
+      151.1999969482422,
+      149.0
+    ]
+  }
+}

@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Piolón arm ar dheis
 hardpoint-mh60r-left-outer = Stáisiún seachtrach ar chlé (lainseálaí Hellfire)
 hardpoint-mh60r-left-inner = Stáisiún inmheánach ar chlé
 hardpoint-mh60r-right-inner = Stáisiún inmheánach ar dheis
+hardpoint-typhoon-5-left-front-fuselage = Stáisiún 5, fiúslóg chlé, chun tosaigh
+hardpoint-typhoon-6-left-rear-fuselage = Stáisiún 6, fiúslóg chlé, ar chúl
+hardpoint-typhoon-7-centreline = Stáisiún 7, lárlíne
+hardpoint-typhoon-8-right-rear-fuselage = Stáisiún 8, fiúslóg dheas, ar chúl
+hardpoint-typhoon-9-right-front-fuselage = Stáisiún 9, fiúslóg dheas, chun tosaigh
+hardpoint-typhoon-10-right-inner-wing = Stáisiún 10, sciathán deas istigh
+hardpoint-typhoon-11-right-wing = Stáisiún 11, sciathán deas
+hardpoint-typhoon-12-right-wing = Stáisiún 12, sciathán deas
+hardpoint-typhoon-13-right-outer-wing = Stáisiún 13, sciathán deas seachtrach
 weapon-role-22 = Coimeádán gunna meaisín: lámhachtar é mar an gunna, feadh an tsrón
 employment-22 = Raon: suas le 1.5 km, 500 babhta in aghaidh an choimeádáin
 weapon-role-23 = Arm le brathadóir braiteora: lámhachann daichead skeet anuas ar na feithiclí
@@ -311,6 +320,12 @@ weapon-role-44 = Buama faoileála: faoileálann go dtí an pointe ainmnithe; mé
 employment-44 =
     Dírithe ar phointe an phoid nó ar an nglas talún, nó ar an bpríomhsprioc
     Raon: thart ar 14 km íseal, suas le 55 km ó airde; is féidir leis an aerchosaint é a scaoileadh anuas
+# Meteor
+weapon-role-45 = Aer-go-haer, faoi stiúir radair, raon fada
+employment-45 = Raon: 1-72 km, níos faide ar aghaidh
+# ASRAAM
+weapon-role-46 = Aer-go-haer, baile infridhearg, raon gearr
+employment-46 = Raon: 1-27 km, níos faide ar aghaidh
 loadout-wingmen = SCIATHÁNAITHE
     .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh
 

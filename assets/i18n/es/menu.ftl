@@ -338,6 +338,11 @@ aircraft-rafale =
         Caza polivalente de ala delta con canards
         Mach 1,8, 9 g, cañón de 30 mm, seguimiento del terreno
         Cabina con pantallas táctiles; misiles MICA, bombas Hammer
+aircraft-typhoon =
+    .facts =
+        Caza ágil de ala en delta con canards
+        Mach 2, 9 g, cañón de 27 mm, supercrucero
+        Teclas con pantallas de matriz de puntos; misiles Meteor y ASRAAM
 aircraft-a6 =
     .facts =
         Avión de ataque embarcado todo tiempo, dos tripulantes lado a lado

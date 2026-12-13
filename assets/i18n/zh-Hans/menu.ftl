@@ -338,6 +338,11 @@ aircraft-rafale =
         鸭式三角翼多用途战斗机
         马赫 1.8、9 g、30 毫米机炮、地形跟随
         触摸屏座舱；MICA 导弹、Hammer 炸弹
+aircraft-typhoon =
+    .facts =
+        灵活的鸭式三角翼战斗机
+        马赫 2、9 g、27 毫米机炮、超音速巡航
+        点阵显示按键；Meteor 和 ASRAAM 导弹
 aircraft-a6 =
     .facts =
         舰载全天候攻击机，双人并列座舱

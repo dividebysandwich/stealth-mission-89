@@ -338,6 +338,11 @@ aircraft-rafale =
         カナード付きデルタ翼の多用途戦闘機
         マッハ 1.8、9 g、30 mm 機関砲、地形追随
         タッチスクリーンコックピット、MICA ミサイル、Hammer 爆弾
+aircraft-typhoon =
+    .facts =
+        カナード付きデルタ翼の機敏な戦闘機
+        マッハ 2、9 g、27 mm 機関砲、スーパークルーズ
+        ドットマトリクス表示のキー、Meteor・ASRAAM ミサイル
 aircraft-a6 =
     .facts =
         全天候艦上攻撃機、並列複座

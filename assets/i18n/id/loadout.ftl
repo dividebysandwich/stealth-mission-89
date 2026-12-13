@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pilon senjata kanan
 hardpoint-mh60r-left-outer = Stasiun luar kiri (peluncur Hellfire)
 hardpoint-mh60r-left-inner = Stasiun dalam kiri
 hardpoint-mh60r-right-inner = Stasiun dalam kanan
+hardpoint-typhoon-5-left-front-fuselage = Station 5, badan pesawat kiri, depan
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, badan pesawat kiri, belakang
+hardpoint-typhoon-7-centreline = Station 7, garis tengah
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, badan pesawat kanan, belakang
+hardpoint-typhoon-9-right-front-fuselage = Station 9, badan pesawat kanan, depan
+hardpoint-typhoon-10-right-inner-wing = Station 10, sayap kanan dalam
+hardpoint-typhoon-11-right-wing = Station 11, sayap kanan
+hardpoint-typhoon-12-right-wing = Station 12, sayap kanan
+hardpoint-typhoon-13-right-outer-wing = Station 13, sayap kanan luar
 weapon-role-22 = Pod senapan mesin: ditembakkan seperti meriam, searah hidung
 employment-22 = Jangkauan: hingga 1,5 km, 500 peluru per pod
 weapon-role-23 = Senjata pemicu sensor: empat puluh skeet menembak ke bawah ke kendaraan
@@ -311,6 +320,12 @@ weapon-role-44 = Bom luncur: meluncur ke titik yang ditentukan; jangkauannya ber
 employment-44 =
     Diarahkan ke titik pod atau kuncian darat, jika tidak ke sasaran utama
     Jangkauan: sekitar 14 km rendah, hingga 55 km dari ketinggian; pertahanan udara bisa menembaknya jatuh
+# Meteor
+weapon-role-45 = Udara-ke-udara, dipandu radar, jarak jauh
+employment-45 = Jangkauan: 1-72 km, lebih jauh dari depan
+# ASRAAM
+weapon-role-46 = Udara-ke-udara, pemandu inframerah, jarak pendek
+employment-46 = Jangkauan: 1-27 km, lebih jauh dari depan
 loadout-wingmen = WINGMAN
     .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
 

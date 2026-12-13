@@ -511,6 +511,52 @@ impl Aero {
         vtol: None,
     };
 
+    /// The Eurofighter Typhoon: two EJ200s (27,000 lbf dry, 40,500 lbf with the afterburners)
+    /// on 36,000 lb with its internal fuel (11,000 lb), 551 ft^2 of canard delta (65 lb/ft^2),
+    /// unstable and clean: it supercruises high up, nearly reaches Mach 2 with the afterburners, pulls
+    /// 9 g.
+    pub const TYPHOON: Aero = Aero {
+        wing_loading: 65.0,
+        dry_weight: 24_300.0,
+        ref_weight: 36_000.0,
+        thrust_ratio: 0.75,
+        ab_thrust_ratio: 1.0,
+        ab_thrust_mach: 0.6,
+        thrust_mach: 0.3,
+        cl_alpha: 3.7,
+        alpha_stall: 0.56,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.50,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.20,
+        alpha_flaps: 0.04,
+        cd0: 0.018,
+        cd_k: 0.17,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.03,
+        cd_speed_brake: 0.08,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.9,
+            peak_mach: 1.1,
+            peak: 0.022,
+            supersonic: 0.0165,
+        },
+        n_max: 9.0,
+        n_min: -3.0,
+        roll_rate: 4.6,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
     /// The F/A-18E: two F414s (about 26,000 lbf dry, 44,000 lbf with the afterburners) on
     /// 47,000 lb, 500 ft^2 of wing with big leading edge extensions, so it flies to a high angle
     /// of attack and comes aboard slowly with its flaps down; draggy through the transonic

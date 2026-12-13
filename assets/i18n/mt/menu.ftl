@@ -338,6 +338,11 @@ aircraft-rafale =
         Ġlied multirwol b'ġewnaħ delta u canards
         Mach 1.8, 9 g, kanun ta' 30 mm, segwitu tat-terren
         Kabina bi skrins tal-mess; missili MICA, bombi Hammer
+aircraft-typhoon =
+    .facts =
+        Ġlied aġli bil-ġwienaħ delta u canards
+        Mach 2, 9 g, kanun ta' 27 mm, supercruise
+        Buttuni b'wirjiet dot-matrix; missili Meteor u ASRAAM
 aircraft-a6 =
     .facts =
         Ajruplan tal-attakk għal kull temp mill-ġarrieri tal-ajruplani, żewġ ekwipaġġ ħdejn xulxin

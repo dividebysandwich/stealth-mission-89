@@ -338,6 +338,11 @@ aircraft-rafale =
         Pesawat tempur multiperan bersayap delta dengan canard
         Mach 1,8, 9 g, kanon 30 mm, terrain following
         Kokpit layar sentuh; rudal MICA, bom Hammer
+aircraft-typhoon =
+    .facts =
+        Pesawat tempur lincah bersayap delta dengan canard
+        Mach 2, 9 g, meriam 27 mm, supercruise
+        Tombol dengan layar dot-matriks; rudal Meteor dan ASRAAM
 aircraft-a6 =
     .facts =
         Pesawat serang segala cuaca dari kapal induk, dua awak berdampingan

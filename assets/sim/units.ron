@@ -134,6 +134,9 @@
         // The Rafale, a player's aircraft, flown by the AI on strikes and patrols too (appended):
         // the first model numbered after the hundred (aircraft_blue.glb).
         (id: "rafale", name: "Rafale", nato: "Rafale", mach: 1.8, radius_km: 1850, agility: 5, radar: "friendly", model: 200, from: 2006),
+        // The Eurofighter Typhoon, a player's aircraft, flown by the AI on patrols and strikes too
+        // (appended).
+        (id: "typhoon", name: "Typhoon", nato: "Typhoon", mach: 2.0, radius_km: 1390, agility: 5, radar: "friendly", model: 205, from: 2003),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,
@@ -265,6 +268,13 @@
         // motor in its tail, flown as the JSOW glides to the point it was aimed at
         // (standoff.rs), its motor taking it farther from low down.
         (id: "hammer", name: "AASM Hammer", family: Ground, range_km: 57, mach: 0.9, g: 5, seeker: Optical, model: 12, from: 2008),
+        // The Typhoon's Meteor and ASRAAM (appended): the Meteor's active radar seeker (fire and
+        // forget as the AMRAAM) on a throttled ramjet that keeps it fast all the way out, twice
+        // the AMRAAM's reach; the ASRAAM's imaging infrared seeker (a heat seeker as the
+        // Sidewinder's, flares draw it off) on a big, low-drag motor: it pulls as hard as a MICA
+        // and reaches farther than the Sidewinder.
+        (id: "meteor", name: "Meteor", family: Air, range_km: 150, mach: 4.0, g: 40, seeker: PlayerAam, model: 1, from: 2016),
+        (id: "asraam", name: "ASRAAM", family: Air, range_km: 50, mach: 3.0, g: 50, seeker: PlayerAam, model: 1, from: 1998),
     ],
     // The player's stores. `missile`: the round it fires ("camera", "fuel" or "guns" for those),
     // `picture`: its side view on the weapons display, `bay`: rounds in a bay. `effect`: how well
@@ -395,6 +405,9 @@
         (id: "hammer", short: "AASM", long: "Hammer", missile: "hammer", picture: 1, bay: 1,
             effect: {"shelter": 3, "runway": 3, "aircraft": 5, "building": 6, "bridge": 5, "bunker": 3, "depot": 6,
                      "launcher": 6, "radar": 6, "rig": 4, "industry": 5, "pen": 1, "small_ship": 4, "large_ship": 3, "armour": 5}),
+        // The Typhoon's Meteor and ASRAAM (the AMRAAM's and the Sidewinder's pictures).
+        (id: "meteor", short: "METEOR", long: "Meteor", missile: "meteor", picture: 3, bay: 2),
+        (id: "asraam", short: "ASRAAM", long: "ASRAAM", missile: "asraam", picture: 0, bay: 2),
     ],
     // What the player carries besides the stores: the dispensers' flares, chaff and towed
     // decoys, and the cannon's rounds (an F-16's ALE-40 and M61).

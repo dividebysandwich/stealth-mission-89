@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pylon tal-armi tal-lemin
 hardpoint-mh60r-left-outer = Stazzjon ta' barra tax-xellug (lanċjatur Hellfire)
 hardpoint-mh60r-left-inner = Stazzjon ta' ġewwa tax-xellug
 hardpoint-mh60r-right-inner = Stazzjon ta' ġewwa tal-lemin
+hardpoint-typhoon-5-left-front-fuselage = Stazzjon 5, fusolaġ tax-xellug, quddiem
+hardpoint-typhoon-6-left-rear-fuselage = Stazzjon 6, fusolaġ tax-xellug, wara
+hardpoint-typhoon-7-centreline = Stazzjon 7, centreline
+hardpoint-typhoon-8-right-rear-fuselage = Stazzjon 8, fusolaġ tal-lemin, wara
+hardpoint-typhoon-9-right-front-fuselage = Stazzjon 9, fusolaġ tal-lemin, quddiem
+hardpoint-typhoon-10-right-inner-wing = Stazzjon 10, ġewnaħ ta' ġewwa tal-lemin
+hardpoint-typhoon-11-right-wing = Stazzjon 11, ġewnaħ tal-lemin
+hardpoint-typhoon-12-right-wing = Stazzjon 12, ġewnaħ tal-lemin
+hardpoint-typhoon-13-right-outer-wing = Stazzjon 13, ġewnaħ ta' barra tal-lemin
 weapon-role-22 = Kontenitur tal-magna gun: jispara bħall-kannun, tul il-mnieħer
 employment-22 = Firxa: sa 1.5 km, 500 rawnd għal kull kontenitur
 weapon-role-23 = Arma b'sensur tal-isplużjoni: erbgħin skeet jisparaw 'l isfel fuq il-vetturi
@@ -311,6 +320,12 @@ weapon-role-44 = Bomba li tiżżerżaq: tiżżerżaq sal-punt magħżul; il-firx
 employment-44 =
     Immirata lejn il-punt tal-pod jew is-sakkatura fl-art, inkella l-mira primarja
     Firxa: madwar 14 km baxx, sa 55 km minn għoli; id-difiża tal-ajru tista' twaqqagħha
+# Meteor
+weapon-role-45 = Ajru-ajru, iggwidat bir-radar, firxa twila
+employment-45 = Firxa: 1-72 km, aktar bogħod head-on
+# ASRAAM
+weapon-role-46 = Ajru-ajru, homing infrared, firxa qasira
+employment-46 = Firxa: 1-27 km, aktar bogħod head-on
 loadout-wingmen = WINGMEN
     .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
 

@@ -53,7 +53,7 @@ centers and remotely pilot recon, attack and interceptor drones, quadrotors and 
 | [13. Know Your Enemy](#13-know-your-enemy) | Aircraft, air defences, ships and armour |
 | [14. Anti-Submarine Warfare](#14-anti-submarine-warfare) | The MH-60R's hunt: MAD, sonobuoys, the dipping sonar, the operator's console, torpedoes |
 | [15. Electronic War, Stand-off Weapons and the Fleet](#15-electronic-war-stand-off-weapons-and-the-fleet) | JSOW, MALD, the EA-18G Growler, enemy jammers, the fleet's defence, paratroopers |
-| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display |
+| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display, the Typhoon's dot-matrix keys |
 | [Appendices](#appendices) | Keys, your files, glossary |
 
 
@@ -6085,28 +6085,28 @@ last key turns to the next page (**>2**, **>3**, **>1**). A key lights yellow wh
 
 | Page | Key | What it does |
 |---|---|---|
-| 1 | **UPD** | On to the next steerpoint. |
-| | **COM** | The radio menu (chapter 4.7a). |
-| | **IFF** | Asks the aircraft ahead who they are. |
-| | **A/A**, **A/S** | The HUD's air-to-air and air-to-ground modes (16.4.2). |
-| | **EMC** | Emission control: the radar to standby and back. |
-| | **APP** | The approach: the ILS. |
-| | **FPL** | The flight plan: the NAV page on the left display. |
-| 2 | **NAV** | The HUD's navigation mode. |
-| | **A/P** | The autopilot on and off. |
-| | **NVG** | The night vision goggles. |
-| | **JAM** | The jammer on and off. |
-| | **DCY** | Releases a decoy. |
-| | **MAP** | Steps the left display's page, as F3 does. |
-| | **CAUT** | Master caution: silences the alarms. |
-| | **TGT** | Locks the nearest target ahead. |
-| 3 | **SOI** | Moves the sensor of interest to the next display that can have it. |
-| | **FLIR** | The pod's infrared picture on and off. |
-| | **NEAR** | Locks the nearest target ahead. |
-| | **NEXT** | The next target. |
-| | **NONE** | Drops the target. |
-| | **WPN** | The next weapon. |
-| | **DTL** | The graphics detail level (Alt D). |
+| 1 | **UPD** | Next steerpoint. |
+| | **COM** | Radio menu (chapter 4.7a). |
+| | **IFF** | IFF interrogate target |
+| | **A/A**, **A/S** | HUD air-to-air and air-to-ground modes (16.4.2). |
+| | **EMC** | Emission control: Toggle radar standby |
+| | **APP** | Toggle ILS |
+| | **FPL** | Flight plan: NAV page on the left display. |
+| 2 | **NAV** | HUD navigation mode. |
+| | **A/P** | Autopilot on and off. |
+| | **NVG** | Night vision goggles. |
+| | **JAM** | Jammer on / off. |
+| | **DCY** | Release a decoy. |
+| | **MAP** | Step the left display's page, as F3 does. |
+| | **CAUT** | Silence master caution |
+| | **TGT** | Lock nearest target ahead. |
+| 3 | **SOI** | Move the sensor of interest to the next display that can have it. |
+| | **FLIR** | Pod infrared mode picture on / off. |
+| | **NEAR** | Lock nearest target ahead. |
+| | **NEXT** | Next target. |
+| | **NONE** | Drop target. |
+| | **WPN** | Next weapon. |
+| | **DTL** | Graphics detail level (Alt D). |
 
 ### 16.4.5 The autopilot, standby and fuel displays
 
@@ -6124,6 +6124,79 @@ horizon with the speed and altitude tapes, the heading under them, Mach and g.
 **MFD panels.** If you give a lateral display to an MFD panel's monitor (OPTIONS > CONTROLS > MFD
 PANELS), it is a touchscreen there too: the mouse, or a touch, works its tabs, its stores and the
 SOI as in the cockpit.
+
+## 16.5 THE EUROFIGHTER TYPHOON
+
+The Typhoon's cockpit has three square **multifunction head-down displays** (MHDDs), left,
+centre and right, and almost every button in it is a **key with a dot-matrix display**: two
+lines of up to eight characters, with a row of dots above the first line, between the lines and
+under the second for its **bars**. A key's bars light when what it works is selected or on. The
+lit dots glow green; the others are barely visible on the key's black face.
+
+### 16.5.1 The MHDDs and their keys
+
+Each MHDD has **seventeen keys**: six down each side and five along the bottom. The MHDDs show
+their pages like the other aircraft's MFDs (chapter 4.10), but the button legends are not drawn on
+the screen: each key shows its own legend. The pages fill the square screens; only the targeting
+pod's picture keeps its own shape in the middle.
+
+- The **bottom five keys** are the formats' row: press one to bring its format up, or press the
+  key of the format already shown to open the format menu (chapter 4.10).
+- The **side keys** carry the page's own buttons, in their order down the screen's edge: the
+  left column has the top row's first three and the left edge's, the right column the top
+  row's last two and the right edge's. A readout, like the radar's range between RNG+ and RNG-,
+  is the second line of the key above it.
+- On the stores page's **selective jettison** (S-J), the stations fill both side columns; WPN,
+  JETT and any stations past twelve move to the bottom keys until you leave S-J with WPN.
+
+At the start the left MHDD shows the air-to-air radar, the centre one the tactical situation and
+the right one the stores. A hardware MFD panel (OPTIONS > CONTROLS > MFD PANELS) presses the
+bezel buttons by their numbers as on every aircraft, and an MFD panel's monitor shows the
+legends on the page (the cockpit's MHDD still leaves them to its keys).
+
+### 16.5.2 The panel's keys
+
+| Where | Keys | What they do |
+|---|---|---|
+| Glare shield, on the slant | **AP/AT**, HDG, TRK, ALT, DTR | AP/AT and ALT engage the autopilot (altitude hold); lit while it flies |
+| Glare shield, top row | CLM, ATK, **APP**, **NVG** | APP: the approach (ILS); NVG: the night vision goggles (lit while on) |
+| Glare shield | **NAV**, AIDS, MIDS, **NIS**, INT, XPDR | NAV: the navigation master mode; NIS: interrogate (IFF) |
+| Glare shield, bottom row | A/S, **XMIT**, **RAD1**, **RAD2**, **DAS**, **MISC** | XMIT, RAD1, RAD2: the radio menu; DAS: the jammer; MISC: the flight menu |
+| Glare shield, grid | **RWR PRI**, RWR MAN … RWR ALT, **CM CHFF**, **CM FLRE**, CM PROG, CM MODE | Threat priority; chaff; flares |
+| Under the HUD | LOCK/VV, GS/M, **DCLT**, BARO/RAD, **FLIR** | DCLT: the HUD's declutter; FLIR: the pod's infrared picture |
+| Right of the standby attitude display | **A/A**, **A/G**, **HMD**, **FLAP** | The air-to-air and air-to-ground master modes (lit while selected); the helmet display's mode (lit while on); the flaps (lit while down) |
+| Up-front display | TWS/VS, MKR/LOC, AGE/AUTO, **DCLT/NOR+**, SCAN/AUTO, PPI/B-SP | DCLT: the HUD's declutter |
+| Keypad (left) | A–D, 0–9, the arrows, CLR, ENT | — |
+
+The keys in bold do something. The others show their legends but are not modelled. Scripts press
+a key with `press=Typhoon(ApAt)`, or an MHDD's with `press=Typhoon(Mhdd(Left:13))` (the left
+MHDD's second bottom key).
+
+### 16.5.3 The small displays
+
+- The **up-front display** under the HUD shows the steerpoint, the time, the target, the bearing
+  and distance to the steerpoint with its ETA, the fuel and the radios.
+- The **engine and fuel panel** under it shows each engine's NL on its dial, the forward, rear
+  and total fuel in kilograms (amber under bingo) and the two radios' channels and frequencies.
+- The **standby attitude display** right of the up-front display shows the horizon, the speed,
+  the altitude and the heading.
+- Over the keypad, the **radios' display** shows the UHF and VHF channels; beside it the
+  **altimeter setting** and the **countermeasures' counts** (C: chaff, F: flares).
+- Right of the right MHDD, the **TACAN and identification panel** shows the TACAN channel, the
+  data link's nets (MIDS NET) and, under the printed NIS, IFF and XPDR, three tall windows
+  of the identification systems' codes with each system's state at their feet.
+- On the right console, the **dedicated warning panel** (DWP) lights its captions in orange for
+  the warnings the game models: ENG, FIRE, FUEL, FUEL LOW, AVS (avionics), WPN SYS (fire
+  control), DASS (jammer), A BRAKE (air brake out) and LOW SPD (stall). Its other captions
+  stay dark.
+
+### 16.5.4 Weapons
+
+The Typhoon carries the **Meteor** (a ramjet air-to-air missile: fire and forget like the
+AMRAAM, its motor burning for most of its flight, so it reaches twice as far) on its four
+fuselage stations and the **ASRAAM** (an infrared missile like the Sidewinder, with a bigger
+motor) on its outer wing pylons. Before 2016 the fuselage stations carry AMRAAMs; before 1998
+the outer pylons Sidewinders.
 
 # APPENDICES
 

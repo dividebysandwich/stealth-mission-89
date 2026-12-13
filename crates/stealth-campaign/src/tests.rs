@@ -3718,6 +3718,8 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
         (42, Munition::MicaIr, 16),
         (43, Munition::MicaEm, 12),
         (44, Munition::Hammer, 12),
+        (45, Munition::Meteor, 12),
+        (46, Munition::Asraam, 16),
     ] {
         assert_eq!(Munition::of_weapon(w), Some(m));
         assert!(Munition::of_side(Side::Blue).contains(&m));

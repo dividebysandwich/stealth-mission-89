@@ -338,6 +338,11 @@ aircraft-rafale =
         Mitmeotstarbeline hävitaja, deltatiib ja eessabad
         Mach 1,8, 9 g, 30 mm kahur, maastojälgimine
         Puuteekraanidega kokpit; MICA raketid, Hammer pommid
+aircraft-typhoon =
+    .facts =
+        Väle kanardide ja deltatiivaga hävitaja
+        Mach 2, 9 g, 27 mm kahur, ülehelikiirusel lend järelpõletita
+        Punktmaatriksnäidikutega klahvid; Meteori ja ASRAAMi raketid
 aircraft-a6 =
     .facts =
         Lennukikandjate iga ilma ründelennuk, kaks meeskonnaliiget kõrvuti

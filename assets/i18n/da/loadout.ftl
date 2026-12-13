@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Højre våbenpylon
 hardpoint-mh60r-left-outer = Venstre yderstation (Hellfire-affyringsrampe)
 hardpoint-mh60r-left-inner = Venstre inderstation
 hardpoint-mh60r-right-inner = Højre inderstation
+hardpoint-typhoon-5-left-front-fuselage = Station 5, venstre skrog, forrest
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, venstre skrog, bagest
+hardpoint-typhoon-7-centreline = Station 7, midterlinje
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, højre skrog, bagest
+hardpoint-typhoon-9-right-front-fuselage = Station 9, højre skrog, forrest
+hardpoint-typhoon-10-right-inner-wing = Station 10, højre indre vinge
+hardpoint-typhoon-11-right-wing = Station 11, højre vinge
+hardpoint-typhoon-12-right-wing = Station 12, højre vinge
+hardpoint-typhoon-13-right-outer-wing = Station 13, højre ydre vinge
 weapon-role-22 = Maskingeværbeholder: affyres som kanonen, langs næsen
 employment-22 = Rækkevidde: op til 1,5 km, 500 skud pr. beholder
 weapon-role-23 = Sensorudløst våben: fyrre skeets skyder ned mod køretøjerne under mønsteret
@@ -311,6 +320,12 @@ weapon-role-44 = Glidebombe: glider til det udpegede punkt; rækkevidden vokser 
 employment-44 =
     Rettet mod podens punkt eller jordlåsningen, ellers det primære mål
     Rækkevidde: omkring 14 km lavt, op til 55 km fra stor højde; luftforsvaret kan skyde den ned
+# Meteor
+weapon-role-45 = Luft-til-luft, radarstyret, lang rækkevidde
+employment-45 = Rækkevidde: 1-72 km, længere forfra
+# ASRAAM
+weapon-role-46 = Luft-til-luft, infrarød målsøgning, kort rækkevidde
+employment-46 = Rækkevidde: 1-27 km, længere forfra
 loadout-wingmen = WINGMEN
     .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
 

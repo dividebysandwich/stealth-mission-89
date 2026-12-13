@@ -120,6 +120,10 @@ impl Rules {
             Aircraft::Rafale => {
                 Airframe { external_stores: true, rafale: true, ..Airframe::default() }
             }
+            // Stores on its thirteen stations, a cannon.
+            Aircraft::Typhoon => {
+                Airframe { external_stores: true, typhoon: true, ..Airframe::default() }
+            }
             // No weapons, no cannon; cargo inside, dropped over the ramp (its "bay").
             Aircraft::C5 => Airframe { galaxy: true, ..Airframe::default() },
             // No cannon of its own: the side guns, fired at where the pod looks.

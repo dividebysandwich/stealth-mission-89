@@ -96,6 +96,12 @@ pub fn profile(spec: i32) -> Option<Profile> {
         // out, the EM one's longer burn reaches near the AMRAAM's.
         MICA_IR_SPEC => Profile { drag: AIM9_DRAG, ..rocket(5.0, 3.0, 50.0) },
         MICA_EM_SPEC => rocket(7.0, 3.0, 45.0),
+        // Meteor: a booster, then its throttled ramjet burning the whole way out (no smoke
+        // behind it after the booster): it keeps its speed where the AMRAAM coasts.
+        METEOR_SPEC => Profile { smoke: 3.0, ..rocket(METEOR_BURN, 4.0, 40.0) },
+        // ASRAAM: the Sidewinder's role in a wider, low-drag body with a bigger motor: it pulls
+        // harder and reaches half as far again.
+        ASRAAM_SPEC => Profile { drag: ASRAAM_DRAG, ..rocket(7.0, 2.0, 50.0) },
         25 => cruise(1e9, 10.0),      // Penguin: a sustainer the whole way
         26 => cruise(3.0, 10.0),      // Harpoon: booster, then its turbojet
         27 => rocket(4.0, 1.0, 15.0), // Maverick
@@ -175,9 +181,14 @@ const AIM174_DRAG: f64 = 0.5;
 /// The AIM-174B's flight at most (s).
 pub(crate) const AIM174_SECS: i32 = 260;
 pub(crate) const PHOENIX_SECS: i32 = 200;
+/// Meteor: its ramjet's burn (s, throttled down to last most of its flight).
+const METEOR_BURN: f64 = 45.0;
 /// AIM-9: drag as a multiple of [`DRAG`]. A small, finned airframe: burnt out it slows fast,
 /// some 18 km head-on from medium altitude, well under half that chasing a target's tail.
 const AIM9_DRAG: f64 = 12.0;
+/// The ASRAAM's drag (as a multiple of [`DRAG`]): its 166 mm body has the Sidewinder's role but
+/// keeps its speed longer.
+const ASRAAM_DRAG: f64 = 7.2;
 /// The MIM-72: the Sidewinder's drag eased for the bigger motor's reach from the ground.
 const MIM72_DRAG: f64 = 6.0;
 
@@ -380,12 +391,12 @@ impl Sim {
         self.missile(spec).lock_range as f64 * 1024.0
     }
 
-    /// The AIM-120 `pm`, its flight just started, against a target at `tgt`: a distant one gets
+    /// The AIM-120 (or the Meteor) `pm`, its flight just started, against a target at `tgt`: a distant one gets
     /// a loft, the missile climbing at the angle for the range before diving on the target (a
     /// pull up before firing leaves it less to turn).
     pub(crate) fn loft_launch(&self, pm: &mut Projectile, tgt: V3) {
         let widest = match pm.spec {
-            22 => LOFT_MAX,
+            22 | METEOR_SPEC => LOFT_MAX,
             // The Phoenix climbs higher still.
             PHOENIX_SPEC | AIM174_SPEC => PHOENIX_LOFT,
             _ => return,
@@ -803,6 +814,33 @@ mod tests {
             assert!(!m.flight.unwrap().lost, "lost at {t}");
         });
         assert!(hit.is_some(), "missed");
+    }
+
+    /// Whether missile `spec` fired level from `alt` at a fighter `km` ahead at `alt`, flying at
+    /// it at `tv` wu/s (negative: away), reaches it (lofted when it lofts).
+    fn hits_at(spec: i32, km: f64, tv: f64, alt: f64) -> bool {
+        let mut sim = new_sim();
+        missile(&mut sim, 8, spec, [0.0, 0.0, alt], [0.0, -900.0, 0.0]);
+        let tgt = [0.0, -km * 1000.0 / (crate::aaa::M_PER_MAP / 32.0), alt];
+        let mut m = sim.proj[8];
+        sim.loft_launch(&mut m, tgt);
+        sim.proj[8] = m;
+        fly(&mut sim, 8, tgt, [0.0, tv, 0.0], MAX_SECS as f64, |_, _| {}).is_some()
+    }
+
+    #[test]
+    fn the_meteor_runs_down_a_fleeing_target_the_aim120_cannot() {
+        // Fired low after a fighter running away: the ramjet keeps the Meteor fast where the
+        // AMRAAM, burnt out, slows down to nothing (110 km against 190 here).
+        assert!(hits_at(METEOR_SPEC, 160.0, -600.0, 1000.0), "the Meteor reaches 160 km");
+        assert!(!hits_at(22, 160.0, -600.0, 1000.0), "the AIM-120 falls short of 160 km");
+    }
+
+    #[test]
+    fn the_asraam_reaches_farther_than_the_sidewinder() {
+        // Head on low down: the Sidewinder some 24 km, the ASRAAM some 36.
+        assert!(hits_at(ASRAAM_SPEC, 32.0, 900.0, 1000.0), "the ASRAAM reaches 32 km");
+        assert!(!hits_at(23, 32.0, 900.0, 1000.0), "the Sidewinder falls short of 32 km");
     }
 
     #[test]

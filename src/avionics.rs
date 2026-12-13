@@ -1203,6 +1203,23 @@ impl AvionicsState {
         self.fix_soi();
     }
 
+    /// The aircraft is the Typhoon: its MHDDs' keys carry the pages' legends (`typhoon::keys`).
+    pub fn typhoon(&self) -> bool {
+        self.aircraft == crate::aircraft::AircraftKind::Typhoon
+    }
+
+    /// The Typhoon's MHDDs at the start: the radar on the left one, the stores on the right
+    /// one, the tactical situation on the centre one.
+    pub fn typhoon_start(&mut self) {
+        self.rows = [None; 4];
+        self.formats = [Format::Fcr, Format::Sms, Format::Hsd, Format::Eng];
+        self.menu = [None; 4];
+        self.modes = [None; 3];
+        self.sms_ord = false;
+        self.soi = Some(Format::Hsd);
+        self.fix_soi();
+    }
+
     /// The aircraft is the F-15E: its MPDs' and MPCDs' pages (`strike_eagle::mpd`).
     pub fn f15e(&self) -> bool {
         self.aircraft == crate::aircraft::AircraftKind::F15E
@@ -1372,8 +1389,9 @@ impl AvionicsState {
                 let f = match mode {
                     // (The F-4E's scope keeps what it shows: it has no situation display.)
                     HudMode::Nav if self.aircraft == crate::aircraft::AircraftKind::F4E => None,
-                    // (The Rafale's situation is on its head-level display.)
-                    HudMode::Nav if self.rafale() => None,
+                    // (The Rafale's situation is on its head-level display, the Typhoon's on
+                    // its centre MHDD.)
+                    HudMode::Nav if self.rafale() || self.typhoon() => None,
                     HudMode::Nav => Some(Format::Hsd),
                     HudMode::Air => self.radar.then_some(Format::Fcr),
                     HudMode::Gnd => self.radar.then_some(Format::Gm),
@@ -1463,6 +1481,9 @@ impl AvionicsState {
         }
         if self.rafale() {
             self.rafale_start();
+        }
+        if self.typhoon() {
+            self.typhoon_start();
         }
     }
 
@@ -2060,6 +2081,42 @@ pub fn draw_bare(p: &MfdParams, side: MfdSide, c: &mut Canvas, art: &CockpitArt,
     c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, off as i32);
 }
 
+/// The Typhoon's MHDD canvases are square: `HIRES`' width both ways (its three screens are
+/// within 2% of square).
+pub const TYPHOON_PAGE: usize = HIRES.0;
+
+/// Draws a side's format page on the whole canvas: the Typhoon's square MHDDs. The formats that
+/// lay themselves out on any height (`fills_any_height`) fill the square; the others are in its
+/// middle as `draw_bare` has them. Without the bezel legends (the keys carry them) but with
+/// `labels` (an MFD panel's monitor), over the page.
+pub fn draw_fill(
+    p: &MfdParams,
+    side: MfdSide,
+    c: &mut Canvas,
+    art: &CockpitArt,
+    fonts: &Fonts,
+    labels: bool,
+) {
+    let av = &p.state.av;
+    if av.menu(side).is_none() && fills_any_height(av.format(side)) {
+        c.clear(if p.camera_see_through(side) { 0 } else { BLACK });
+        draw_page(p, side, c, art, fonts, false);
+        if labels && !av.bare {
+            draw_labels(c, side, &p.state);
+        }
+    } else if labels {
+        draw(p, side, c, art, fonts);
+    } else {
+        draw_bare(p, side, c, art, fonts);
+    }
+}
+
+/// A format whose page lays itself out on a canvas of any height (the Typhoon's MHDDs): all
+/// but the pod's picture, which the cockpit shows at its own shape behind the page.
+pub fn fills_any_height(f: Format) -> bool {
+    !matches!(f, Format::Tgp)
+}
+
 /// Draws a format's page, with its bezel labels and the SOI frame when `edges`.
 fn draw_page(
     p: &MfdParams,
@@ -2108,8 +2165,10 @@ fn draw_page(
         Format::Tf => crate::tf_page::draw(p, c),
         Format::Sms if !av.sms_ord => draw_sms(p, c),
         _ => {
-            // The classic pages, between the label bands.
-            let mut page = Canvas::scaled(c.w, c.h - 2 * BAND as usize, c.scale);
+            // The classic pages, between the label bands (the whole height on the Typhoon's
+            // MHDDs, whose keys carry the labels; but the pod's, over its picture).
+            let band = if !edges && av.typhoon() && f != Format::Tgp { 0 } else { BAND };
+            let mut page = Canvas::scaled(c.w, c.h - 2 * band as usize, c.scale);
             match f {
                 Format::Tgp => p.draw_camera_hires(&mut page, fonts),
                 Format::Map if av.map_way => p.draw_way_hires(&mut page, fonts, ac),
@@ -2118,7 +2177,7 @@ fn draw_page(
             }
             // See-through around the pod picture, black elsewhere.
             c.clear(if f == Format::Tgp && p.cam.live { 0 } else { BLACK });
-            c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, BAND);
+            c.copy_rect(&page, 0, 0, page.w as i32, page.h as i32, 0, band);
             if f == Format::Tgp {
                 // Crosshair over the picture's centre, the pod's mode bottom left of the page.
                 let col = p.camera_text_colour();

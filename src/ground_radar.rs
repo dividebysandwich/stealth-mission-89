@@ -71,7 +71,7 @@ pub fn fine_for(kind: crate::aircraft::AircraftKind) -> usize {
     use crate::aircraft::AircraftKind as K;
     match kind {
         K::F35C => 3,
-        K::F16 | K::F15E | K::F22 | K::RAH66 | K::Rafale => 2,
+        K::F16 | K::F15E | K::F22 | K::RAH66 | K::Rafale | K::Typhoon => 2,
         _ => 1,
     }
 }

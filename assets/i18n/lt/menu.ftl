@@ -338,6 +338,11 @@ aircraft-rafale =
         Daugiafunkcis naikintuvas su delta sparnu ir priekiniais vairais
         Mach 1,8, 9 g, 30 mm patranka, skrydis vietovės reljefu
         Kabina su jutikliniais ekranais; MICA raketos, Hammer bombos
+aircraft-typhoon =
+    .facts =
+        Manevringas naikintuvas su priekiniais stabilizatoriais ir delta sparnu
+        2 Machai, 9 g, 27 mm patranka, viršgarsinis skrydis be forsažo
+        Mygtukai su taškinės matricos ekranais; Meteor ir ASRAAM raketos
 aircraft-a6 =
     .facts =
         Lėktuvnešių visų oro sąlygų atakos orlaivis, du įgulos nariai greta

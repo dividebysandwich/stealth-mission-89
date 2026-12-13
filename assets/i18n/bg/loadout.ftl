@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Десен пилон за въоръжение
 hardpoint-mh60r-left-outer = Ляв външен възел (пускова установка Hellfire)
 hardpoint-mh60r-left-inner = Ляв вътрешен възел
 hardpoint-mh60r-right-inner = Десен вътрешен възел
+hardpoint-typhoon-5-left-front-fuselage = Станция 5, ляв фюзелаж, отпред
+hardpoint-typhoon-6-left-rear-fuselage = Станция 6, ляв фюзелаж, отзад
+hardpoint-typhoon-7-centreline = Станция 7, оста на самолета
+hardpoint-typhoon-8-right-rear-fuselage = Станция 8, десен фюзелаж, отзад
+hardpoint-typhoon-9-right-front-fuselage = Станция 9, десен фюзелаж, отпред
+hardpoint-typhoon-10-right-inner-wing = Станция 10, вътрешна част на дясното крило
+hardpoint-typhoon-11-right-wing = Станция 11, дясно крило
+hardpoint-typhoon-12-right-wing = Станция 12, дясно крило
+hardpoint-typhoon-13-right-outer-wing = Станция 13, външна част на дясното крило
 weapon-role-22 = Картуш с картечница: стреля като оръдието, по оста на носа
 employment-22 = Обхват: до 1,5 км, 500 патрона на картуш
 weapon-role-23 = Оръжие със сензорен взривател: четиридесет скийта стрелят надолу по машините под него
@@ -311,6 +320,12 @@ weapon-role-44 = Планираща бомба: планира до зададе
 employment-44 =
     Насочва се към точката на контейнера или наземното прихващане, иначе към основната цел
     Обсег: около 14 км ниско, до 55 км от високо; ПВО може да я свали
+# Meteor
+weapon-role-45 = Въздух-въздух, радарно насочване, голям обсег
+employment-45 = Обсег: 1-72 км, по-голям челно
+# ASRAAM
+weapon-role-46 = Въздух-въздух, инфрачервено самонасочване, малък обсег
+employment-46 = Обсег: 1-27 км, по-голям челно
 loadout-wingmen = ВОДЕНИ
     .facts = 1 до 3 ИИ водени в същия самолет със същото въоръжение излитат с теб на стъпала (или се присъединяват във въздуха) и летят във V строй; радиоменюто (\) им дава заповеди
 

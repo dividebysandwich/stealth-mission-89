@@ -1106,6 +1106,19 @@ impl PanelParams<'_, '_> {
         };
         let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
         let clock = format!("{hh:02}:{mm:02}:{ss:02}");
+        // The Typhoon's up-front display: the steering, the target, the radios, in green.
+        if self.settings.aircraft == crate::aircraft::AircraftKind::Typhoon {
+            let lines = [
+                format!("{:<11}{clock:>9}", steer.replace("STPT", "WAYPT")),
+                cut(&kind, 20),
+                cut(&place, 20),
+                format!("BRG {bearing:03} {dist:>12}"),
+                format!("ETA {eta} {right:>10}"),
+                "UHF 305.00 VHF 123.45".to_string(),
+            ];
+            crate::typhoon::small::draw_ufd(c, fonts, &lines);
+            return;
+        }
         // The F-117A's modern panel's display is wider and four lines tall.
         if self.settings.cockpit().0 == PanelStyle::Modern {
             use crate::cockpit3d::layout::DED4_COLS;

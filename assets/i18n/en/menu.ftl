@@ -338,6 +338,11 @@ aircraft-rafale =
         Omnirole canard delta fighter
         Mach 1.8, 9 g, 30 mm cannon, terrain following
         Touchscreen cockpit; MICA missiles, Hammer bombs
+aircraft-typhoon =
+    .facts =
+        Agile canard delta fighter
+        Mach 2, 9 g, 27 mm cannon, supercruise
+        Dot-matrix keys; Meteor and ASRAAM missiles
 aircraft-a6 =
     .facts =
         Carrier all-weather attack aircraft, two crew side by side

@@ -102,6 +102,9 @@ pub struct RemotePilot {
     /// The Rafale (with `external_stores`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rafale: bool,
+    /// The Typhoon (with `external_stores`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub typhoon: bool,
     pub gun_firing: bool,
     /// Where his turret points while it fires (BAM heading, pitch), else along the nose.
     pub gun_aim: Option<(i32, i32)>,
@@ -198,7 +201,8 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.phantom as u8) << 2
                 | (p.strike_eagle as u8) << 3
                 | (p.lightning as u8) << 4
-                | (p.rafale as u8) << 5,
+                | (p.rafale as u8) << 5
+                | (p.typhoon as u8) << 6,
             p.sweep,
         )
     }
@@ -282,6 +286,7 @@ impl From<RemoteWire> for RemotePilot {
             strike_eagle: kinds2 & 8 != 0,
             lightning: kinds2 & 16 != 0,
             rafale: kinds2 & 32 != 0,
+            typhoon: kinds2 & 64 != 0,
             sweep,
             gun_aim,
             catapult,
@@ -527,6 +532,7 @@ impl Sim {
                     strike_eagle: p.strike_eagle,
                     lightning: p.lightning,
                     rafale: p.rafale,
+                    typhoon: p.typhoon,
                     sweep: if p.tomcat || p.aardvark { p.last_input.sweep } else { 0 },
                     gun_firing: p.gun_firing,
                     gun_aim: p.gun_aim,

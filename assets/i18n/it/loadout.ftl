@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pilone armi destro
 hardpoint-mh60r-left-outer = Stazione esterna sinistra (lanciatore Hellfire)
 hardpoint-mh60r-left-inner = Stazione interna sinistra
 hardpoint-mh60r-right-inner = Stazione interna destra
+hardpoint-typhoon-5-left-front-fuselage = Stazione 5, fusoliera sinistra, anteriore
+hardpoint-typhoon-6-left-rear-fuselage = Stazione 6, fusoliera sinistra, posteriore
+hardpoint-typhoon-7-centreline = Stazione 7, asse centrale
+hardpoint-typhoon-8-right-rear-fuselage = Stazione 8, fusoliera destra, posteriore
+hardpoint-typhoon-9-right-front-fuselage = Stazione 9, fusoliera destra, anteriore
+hardpoint-typhoon-10-right-inner-wing = Stazione 10, ala destra interna
+hardpoint-typhoon-11-right-wing = Stazione 11, ala destra
+hardpoint-typhoon-12-right-wing = Stazione 12, ala destra
+hardpoint-typhoon-13-right-outer-wing = Stazione 13, ala destra esterna
 weapon-role-22 = Contenitore mitragliatrice: spara come il cannone, lungo il muso
 employment-22 = Gittata: fino a 1,5 km, 500 colpi per contenitore
 weapon-role-23 = Arma a spoletta sensoriale: quaranta skeet sparano verso il basso sui veicoli
@@ -311,6 +320,12 @@ weapon-role-44 = Bomba planante: plana fino al punto designato, la gittata cresc
 employment-44 =
     Puntata sul punto del pod o sull'aggancio a terra, altrimenti sul bersaglio primario
     Gittata: circa 14 km a bassa quota, fino a 55 km da alta quota; la difesa aerea può abbatterla
+# Meteor
+weapon-role-45 = Aria-aria, guida radar, lungo raggio
+employment-45 = Portata: 1-72 km, di più frontalmente
+# ASRAAM
+weapon-role-46 = Aria-aria, guida a infrarossi, corto raggio
+employment-46 = Portata: 1-27 km, di più frontalmente
 loadout-wingmen = GREGARI
     .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
 

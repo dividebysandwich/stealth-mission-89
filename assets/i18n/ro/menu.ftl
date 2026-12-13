@@ -338,6 +338,11 @@ aircraft-rafale =
         Avion de luptă multirol cu aripă delta și canarduri
         Mach 1,8, 9 g, tun de 30 mm, urmărirea terenului
         Cabină cu ecrane tactile; rachete MICA, bombe Hammer
+aircraft-typhoon =
+    .facts =
+        Avion de vânătoare agil cu aripă delta și canarduri
+        Mach 2, 9 g, tun de 27 mm, zbor supersonic fără postcombustie
+        Taste cu afișaje matriceale; rachete Meteor și ASRAAM
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături

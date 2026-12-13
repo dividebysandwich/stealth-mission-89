@@ -192,7 +192,7 @@ fn fine_xy(p: [f64; 3]) -> (i32, i32) {
 
 /// The AI aircraft type of a pilot's airframe, from its flags in [`Sim::pilot_hitbox`]'s order
 /// (the F-111 has the Tornado's flag too, the EA-18G the F/A-18E's; none: the F-16).
-fn airframe_type(flags: [bool; 22]) -> i32 {
+fn airframe_type(flags: [bool; 23]) -> i32 {
     use crate::ai_missions as t;
     let types = [
         t::F111,
@@ -214,6 +214,7 @@ fn airframe_type(flags: [bool; 22]) -> i32 {
         t::F15E,
         t::F35C,
         t::RAFALE,
+        t::TYPHOON,
         t::F117,
         t::AH1Z,
         t::UH60,
@@ -280,6 +281,7 @@ impl Sim {
                     p.strike_eagle,
                     p.lightning,
                     p.rafale,
+                    p.typhoon,
                     p.lockheed,
                     p.gunship,
                     p.helicopter,
@@ -307,6 +309,7 @@ impl Sim {
                 p.strike_eagle,
                 p.lightning,
                 p.rafale,
+                p.typhoon,
                 p.lockheed,
                 p.gunship,
                 p.helicopter,

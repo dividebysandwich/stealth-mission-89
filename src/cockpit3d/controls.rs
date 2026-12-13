@@ -128,6 +128,12 @@ impl Effect {
             | Effect::Ifei(_) => {
                 return None;
             }
+            Effect::Typhoon(k) => match crate::typhoon::keys::press(k, mfd)? {
+                crate::typhoon::keys::Press::Action(a) => a,
+                crate::typhoon::keys::Press::Osb(side, slot) => {
+                    return Effect::Osb(side, slot).action(mfd);
+                }
+            },
             Effect::Mfd(c) => cmd_action(c),
             Effect::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
                 // The slew buttons have no key action (F8 is the MOV button's).
@@ -315,6 +321,9 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
     if let Some(inner) = s.strip_prefix("Mfd(").and_then(|r| r.strip_suffix(')')) {
         return parse_mfd_cmd(inner).map(Effect::Mfd);
     }
+    if let Some(inner) = s.strip_prefix("Typhoon(").and_then(|r| r.strip_suffix(')')) {
+        return crate::typhoon::Key::parse(inner).map(Effect::Typhoon);
+    }
     let (name, args) = match s.split_once('(') {
         Some((n, rest)) => {
             (n.trim(), rest.strip_suffix(')')?.split(',').map(str::trim).collect::<Vec<_>>())
@@ -445,6 +454,8 @@ pub(super) struct Fire<'w, 's> {
     /// fuel).
     ifei: ResMut<'w, crate::ifei::Ifei>,
     ifei_keys: MessageReader<'w, 's, crate::ifei::PressKey>,
+    /// The scripts' presses of the Typhoon's keys.
+    typhoon_keys: MessageReader<'w, 's, crate::typhoon::PressKey>,
     settings: Res<'w, crate::settings::Settings>,
     time: Res<'w, Time>,
 }
@@ -525,6 +536,16 @@ impl Fire<'_, '_> {
                 let bingo = self.ifei.bingo.unwrap_or(self.settings.aircraft.spec().flight().bingo);
                 self.ifei.press(key, self.time.elapsed_secs_f64(), bingo);
             }
+            // A Typhoon key: its action, or an MHDD's bezel button under it now.
+            Effect::Typhoon(key) => match crate::typhoon::keys::press(key, &self.mfd) {
+                Some(crate::typhoon::keys::Press::Action(a)) => {
+                    self.actions.write(ActionEvent(a));
+                }
+                Some(crate::typhoon::keys::Press::Osb(side, slot)) => {
+                    self.fire(Effect::Osb(side, slot));
+                }
+                None => {}
+            },
         }
     }
 
@@ -661,6 +682,7 @@ pub(super) fn interact(
         .chain(fire.phantom_keys.read().map(|k| Effect::Phantom(k.0)))
         .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
         .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
+        .chain(fire.typhoon_keys.read().map(|k| Effect::Typhoon(k.0)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {

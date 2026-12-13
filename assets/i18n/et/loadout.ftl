@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Parem relvakandur
 hardpoint-mh60r-left-outer = Vasak välimine riputuspunkt (Hellfire'i kanderakett)
 hardpoint-mh60r-left-inner = Vasak sisemine riputuspunkt
 hardpoint-mh60r-right-inner = Parem sisemine riputuspunkt
+hardpoint-typhoon-5-left-front-fuselage = Station 5, vasak kere, ees
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, vasak kere, taga
+hardpoint-typhoon-7-centreline = Station 7, keskjoon
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, parem kere, taga
+hardpoint-typhoon-9-right-front-fuselage = Station 9, parem kere, ees
+hardpoint-typhoon-10-right-inner-wing = Station 10, parem siseosa tiib
+hardpoint-typhoon-11-right-wing = Station 11, parem tiib
+hardpoint-typhoon-12-right-wing = Station 12, parem tiib
+hardpoint-typhoon-13-right-outer-wing = Station 13, parem välistiib
 weapon-role-22 = Kuulipildujakonteiner: tulistab nagu kahur, nina suunas
 employment-22 = Ulatus: kuni 1,5 km, 500 padrunit konteineris
 weapon-role-23 = Sensorsüütega relv: nelikümmend skeet’i tulistavad all olevaid sõidukeid
@@ -311,6 +320,12 @@ weapon-role-44 = Liugpomm: liugleb määratud punkti; ulatus kasvab heitekõrgus
 employment-44 =
     Sihitakse kaabi punktile või maalukustusele, muidu põhisihtmärgile
     Ulatus: umbes 14 km madalalt, kuni 55 km kõrgelt; õhutõrje võib selle alla tulistada
+# Meteor
+weapon-role-45 = Õhk-õhk, radarjuhitav, suur laskekaugus
+employment-45 = Kaugus: 1-72 km, kaugemale otse vastu
+# ASRAAM
+weapon-role-46 = Õhk-õhk, infrapunajuhtimisega, lühike laskekaugus
+employment-46 = Kaugus: 1-27 km, kaugemale otse vastu
 loadout-wingmen = TIIVAMEHED
     .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
 

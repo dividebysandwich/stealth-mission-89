@@ -252,6 +252,24 @@ impl FlightConstants {
         }
     }
 
+    /// Typhoon: two EJ200s, Mach 1.25 on the deck and Mach 2 high up, supercruising at altitude,
+    /// 9 g, a fast roll, 11,000 lb of fuel inside.
+    pub fn typhoon() -> Self {
+        Self {
+            gravity_term: 80.0,
+            thrust_to_knots: 7.6,
+            max_knots: 1250.0,
+            stall_knots: 120.0,
+            fuel_div: 950.0,
+            fuel: 11000.0,
+            bingo: 2000.0,
+            max_gees: 144.0,
+            roll_rate: 1.8,
+            aero: modern::Aero::TYPHOON,
+            ..default()
+        }
+    }
+
     /// F/A-18E: slower than the F-16 (Mach 1.6), 7.5 g, a slower roll, 14,400 lb of fuel for its
     /// two F414s.
     pub fn fa18e() -> Self {
@@ -2264,6 +2282,45 @@ mod tests {
             peak = peak.max(a.gees / 16.0);
         });
         println!("Rafale modern: peak load {peak:.1} g");
+        assert!((8.0..9.05).contains(&peak), "peak {peak}");
+    }
+
+    /// Typhoon: Mach 1.3 low down and nearly Mach 2 high up with the afterburners, Mach 1.5 high
+    /// up without them; about 120 kt for the approach; 9 g.
+    #[test]
+    fn typhoon_performance() {
+        let k = FlightConstants::typhoon;
+        let run = |a: Aircraft, secs: f32| fly_with(k(), false, level(a), secs, |_, _| {}).0;
+        let a = run(airborne(1000.0, 500.0, 100.0), 240.0);
+        println!("Typhoon modern: dry max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((640.0..740.0).contains(&a.knots()), "dry sea level {}", a.knots());
+        // Supercruise: past Mach 1.3 at altitude without the afterburners.
+        let a = run(airborne(36000.0, 700.0, 100.0), 400.0);
+        println!("Typhoon modern: dry max speed at 36000 ft: {:.0} kt", a.knots());
+        assert!((750.0..900.0).contains(&a.knots()), "supercruise {}", a.knots());
+        let a = run(reheat(airborne(1000.0, 600.0, 100.0)), 240.0);
+        println!("Typhoon modern: max speed at 1000 ft: {:.0} kt", a.knots());
+        assert!((760.0..890.0).contains(&a.knots()), "sea level {}", a.knots());
+        let a = run(reheat(airborne(36000.0, 900.0, 100.0)), 300.0);
+        println!(
+            "Typhoon modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
+        assert!((1060.0..1200.0).contains(&a.knots()), "at altitude {}", a.knots());
+        let mut slow = airborne(1000.0, 180.0, 60.0);
+        let clean = run(slow.clone(), 2.0);
+        slow.flaps = true;
+        let flaps = run(slow, 6.0);
+        let (clean, flaps) = (clean.stall_speed / 27.0, flaps.stall_speed / 27.0);
+        println!("Typhoon: stall {clean:.0} kt clean, {flaps:.0} kt in the approach setting");
+        assert!((90.0..130.0).contains(&flaps), "flaps {flaps}");
+        let mut peak: f32 = 0.0;
+        fly_with(k(), false, airborne(10000.0, 500.0, 100.0), 5.0, |a, c| {
+            c.pitch = 1.0;
+            peak = peak.max(a.gees / 16.0);
+        });
+        println!("Typhoon modern: peak load {peak:.1} g");
         assert!((8.0..9.05).contains(&peak), "peak {peak}");
     }
 

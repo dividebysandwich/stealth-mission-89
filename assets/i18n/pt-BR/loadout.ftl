@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pilone de armas direito
 hardpoint-mh60r-left-outer = Estação externa esquerda (lançador Hellfire)
 hardpoint-mh60r-left-inner = Estação interna esquerda
 hardpoint-mh60r-right-inner = Estação interna direita
+hardpoint-typhoon-5-left-front-fuselage = Estação 5, fuselagem esquerda, dianteira
+hardpoint-typhoon-6-left-rear-fuselage = Estação 6, fuselagem esquerda, traseira
+hardpoint-typhoon-7-centreline = Estação 7, linha central
+hardpoint-typhoon-8-right-rear-fuselage = Estação 8, fuselagem direita, traseira
+hardpoint-typhoon-9-right-front-fuselage = Estação 9, fuselagem direita, dianteira
+hardpoint-typhoon-10-right-inner-wing = Estação 10, asa direita interna
+hardpoint-typhoon-11-right-wing = Estação 11, asa direita
+hardpoint-typhoon-12-right-wing = Estação 12, asa direita
+hardpoint-typhoon-13-right-outer-wing = Estação 13, asa direita externa
 weapon-role-22 = Casulo de metralhadora: dispara como o canhão, ao longo do nariz
 employment-22 = Alcance: até 1,5 km, 500 tiros por casulo
 weapon-role-23 = Arma de espoleta sensora: quarenta skeets disparam para baixo contra os veículos
@@ -311,6 +320,12 @@ weapon-role-44 = Bomba planadora: plana até o ponto designado; o alcance cresce
 employment-44 =
     Mira o ponto do pod ou o travamento no solo, senão o alvo primário
     Alcance: cerca de 14 km em baixa altitude, até 55 km do alto; a defesa aérea pode abatê-la
+# Meteor
+weapon-role-45 = Ar-ar, guiado por radar, longo alcance
+employment-45 = Alcance: 1-72 km, mais de frente
+# ASRAAM
+weapon-role-46 = Ar-ar, guiagem infravermelha, curto alcance
+employment-46 = Alcance: 1-27 km, mais de frente
 loadout-wingmen = ALAS
     .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio (\) dá as ordens
 

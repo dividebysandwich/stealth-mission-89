@@ -338,6 +338,11 @@ aircraft-rafale =
         Multirole-gevechtsvliegtuig met deltavleugel en canards
         Mach 1,8, 9 g, 30 mm-kanon, terreinvolgend vliegen
         Cockpit met aanraakschermen; MICA-raketten, Hammer-bommen
+aircraft-typhoon =
+    .facts =
+        Wendbaar jachtvliegtuig met canards en deltavleugel
+        Mach 2, 9 g, 27mm-kanon, supercruise
+        Toetsen met puntmatrixschermen; Meteor- en ASRAAM-raketten
 aircraft-a6 =
     .facts =
         Alweer-aanvalsvliegtuig van de vliegdekschepen, twee man naast elkaar

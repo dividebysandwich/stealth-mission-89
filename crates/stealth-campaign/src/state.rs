@@ -79,6 +79,9 @@ pub enum Aircraft {
     /// The Rafale: the French omnirole canard delta, its MICAs and Hammers on fourteen
     /// stations, its touchscreen displays.
     Rafale,
+    /// The Eurofighter Typhoon: the European canard delta fighter, its Meteors and ASRAAMs on
+    /// thirteen stations.
+    Typhoon,
 }
 
 impl Aircraft {
@@ -111,6 +114,7 @@ impl Aircraft {
             F15E => Years::since(1988),
             F35C => Years::since(2019),
             Rafale => Years::since(2006),
+            Typhoon => Years::since(2003),
         }
     }
 
@@ -140,6 +144,7 @@ impl Aircraft {
             Aircraft::F15E => "F-15E",
             Aircraft::F35C => "F-35C",
             Aircraft::Rafale => "Rafale",
+            Aircraft::Typhoon => "Typhoon",
         }
     }
 
@@ -433,27 +438,29 @@ impl MissionKind {
     pub fn suited(self) -> &'static [Aircraft] {
         use Aircraft::*;
         match self {
-            MissionKind::Recon | MissionKind::Strike => {
-                &[F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111, F4E, F15E, F35C, Rafale]
-            }
+            MissionKind::Recon | MissionKind::Strike => &[
+                F117, F16, Tornado, A10, AV8B, F22, FA18E, F14, F111, F4E, F15E, F35C, Rafale,
+                Typhoon,
+            ],
             MissionKind::AntiShip => &[F117, F16, Tornado, F22, FA18E, A6, F4E, F15E, F35C, Rafale],
-            MissionKind::Interdiction => {
-                &[F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14, F4E, F15E, F35C, Rafale]
-            }
+            MissionKind::Interdiction => &[
+                F117, Tornado, F111, F16, A10, F22, FA18E, A6, F14, F4E, F15E, F35C, Rafale,
+                Typhoon,
+            ],
             MissionKind::Sead => &[F16, EA18G, Tornado, F117, F22, FA18E, A6, F4E, F35C, Rafale],
             MissionKind::Cap | MissionKind::Defend | MissionKind::Awacs => {
-                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale]
+                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale, Typhoon]
             }
             MissionKind::Intercept => {
-                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale, AH1Z, AH64, RAH66, OH58]
+                &[F16, F22, FA18E, F14, F4E, F15E, F35C, Rafale, Typhoon, AH1Z, AH64, RAH66, OH58]
             }
             MissionKind::Cas => &[
                 A10, AV8B, AH64, AH1Z, RAH66, OH58, F16, FA18E, Tornado, F117, A6, F4E, F15E, F35C,
-                Rafale,
+                Rafale, Typhoon,
             ],
             MissionKind::Escort => &[
                 AH1Z, AH64, RAH66, OH58, AV8B, F16, F22, FA18E, EA18G, A10, F14, F4E, F15E, F35C,
-                Rafale,
+                Rafale, Typhoon,
             ],
             MissionKind::Insertion => &[UH60, CH47, C5],
             MissionKind::Csar => &[UH60],

@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Oikea asepylon
 hardpoint-mh60r-left-outer = Vasen ulompi ripustin (Hellfire-laukaisin)
 hardpoint-mh60r-left-inner = Vasen sisempi ripustin
 hardpoint-mh60r-right-inner = Oikea sisempi ripustin
+hardpoint-typhoon-5-left-front-fuselage = Asema 5, vasen runko, edessä
+hardpoint-typhoon-6-left-rear-fuselage = Asema 6, vasen runko, takana
+hardpoint-typhoon-7-centreline = Asema 7, keskilinja
+hardpoint-typhoon-8-right-rear-fuselage = Asema 8, oikea runko, takana
+hardpoint-typhoon-9-right-front-fuselage = Asema 9, oikea runko, edessä
+hardpoint-typhoon-10-right-inner-wing = Asema 10, oikea sisäsiipi
+hardpoint-typhoon-11-right-wing = Asema 11, oikea siipi
+hardpoint-typhoon-12-right-wing = Asema 12, oikea siipi
+hardpoint-typhoon-13-right-outer-wing = Asema 13, oikea ulkosiipi
 weapon-role-22 = Konekiväärikotelo: ammutaan kuin tykki, nenän suuntaan
 employment-22 = Kantama: enintään 1,5 km, 500 panosta koteloa kohden
 weapon-role-23 = Anturilaukaistu ase: neljäkymmentä skeetiä ampuu alla olevia ajoneuvoja
@@ -311,6 +320,12 @@ weapon-role-44 = Liitopommi: liitää osoitettuun pisteeseen; kantama kasvaa pud
 employment-44 =
     Suunnataan podin pisteeseen tai maalukitukseen, muuten päämaaliin
     Kantama: noin 14 km matalalta, jopa 55 km korkealta; ilmatorjunta voi ampua sen alas
+# Meteor
+weapon-role-45 = Ilma-ilma, tutkaohjattu, pitkä kantama
+employment-45 = Kantama: 1-72 km, kauempana vastakkain
+# ASRAAM
+weapon-role-46 = Ilma-ilma, infrapunahakeutuva, lyhyt kantama
+employment-46 = Kantama: 1-27 km, kauempana vastakkain
 loadout-wingmen = SIIPIMIEHET
     .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
 

@@ -338,6 +338,11 @@ aircraft-rafale =
         Víceúčelový stíhač s delta křídlem a kachními plochami
         Mach 1,8, 9 g, kanón 30 mm, sledování terénu
         Kokpit s dotykovými displeji; střely MICA, pumy Hammer
+aircraft-typhoon =
+    .facts =
+        Obratný stíhací letoun s kachními plochami a delta křídlem
+        Mach 2, 9 g, 27mm kanón, nadzvukový let bez přídavného spalování
+        Tlačítka s maticovými displeji; střely Meteor a ASRAAM
 aircraft-a6 =
     .facts =
         Palubní útočný letoun do každého počasí, dva členové posádky vedle sebe

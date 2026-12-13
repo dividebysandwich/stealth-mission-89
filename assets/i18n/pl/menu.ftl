@@ -338,6 +338,11 @@ aircraft-rafale =
         Wielozadaniowy myśliwiec w układzie kaczki z deltą
         Mach 1,8, 9 g, działko 30 mm, lot z omijaniem terenu
         Kabina z ekranami dotykowymi; pociski MICA, bomby Hammer
+aircraft-typhoon =
+    .facts =
+        Zwrotny myśliwiec z kaczkami i skrzydłem delta
+        Mach 2, 9 g, działko 27 mm, lot naddźwiękowy bez dopalacza
+        Przyciski z wyświetlaczami matrycowymi; pociski Meteor i ASRAAM
 aircraft-a6 =
     .facts =
         Pokładowy samolot szturmowy na każdą pogodę, dwóch członków załogi obok siebie

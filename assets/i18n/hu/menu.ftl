@@ -338,6 +338,11 @@ aircraft-rafale =
         Többfeladatú kacsa-delta vadászgép
         Mach 1,8, 9 g, 30 mm-es gépágyú, terepkövetés
         Érintőképernyős pilótafülke; MICA rakéták, Hammer bombák
+aircraft-typhoon =
+    .facts =
+        Fordulékony kacsa-delta szárnyú vadászgép
+        2 Mach, 9 g, 27 mm-es gépágyú, utánégető nélküli szuperszonikus repülés
+        Pontmátrix-kijelzős gombok; Meteor és ASRAAM rakéták
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett

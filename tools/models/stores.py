@@ -651,6 +651,48 @@ def rafale_tank():
     return Store(rafale_store("rafale_tank"))
 
 
+def meteor():
+    """MBDA Meteor: the ogive radome, no wings along the body, the two ramjet intakes under it
+    (either side of the keel) from its middle back to the tail, the four clipped tail fins in an
+    X, the ramjet's dark nozzle. Its booster's flame behind it."""
+    L, r = 3.67, 0.0889
+    n, t = L / 2, -L / 2
+    g = body([(n, 0.0), (n - 0.10, 0.042), (n - 0.30, 0.076), (n - 0.52, r), (t + 0.06, r), (t, 0.072)], GREY,
+             bands=[(n - 0.90, n - 0.97, YELLOW), (n - 1.40, n - 1.47, BROWN)])
+    # The intakes: ducts along the lower body 40 degrees either side of the keel, their mouths
+    # dark, sloping into the body at the front.
+    y0, y1, w, h = n - 1.62, t + 0.42, 0.034, 0.072
+    for s in (-1, 1):
+        a = math.radians(-90.0 + s * 40.0)
+        d = Vector((math.cos(a), 0.0, math.sin(a)))
+        side = Vector((-math.sin(a), 0.0, math.cos(a))) * w
+        base, top = d * (r - 0.01), d * (r + h)
+        f0, f1 = Vector((0, y0, 0)), Vector((0, y0 - 0.10, 0))
+        b = Vector((0, y1, 0))
+        g.add(hexa([f0 + base - side, b + base - side, b + base + side, f0 + base + side,
+                    f1 + top - side, b + top - side, b + top + side, f1 + top + side], GREY))
+        g.face([f1 + top - side + Vector((0, 0.002, 0)), f1 + top + side + Vector((0, 0.002, 0)),
+                f0 + base + d * 0.02 + side + Vector((0, 0.002, 0)), f0 + base + d * 0.02 - side + Vector((0, 0.002, 0))],
+               DARK, centre=(0, y0 - 1.0, 0))
+    fins(g, t + 0.36, t + 0.04, r, 0.12, GREY, tip=(t + 0.15, t + 0.04))
+    g.add(body([(t + 0.001, 0.06), (t - 0.03, 0.055)], DARK, n=10))
+    lugs(g, 0.0, r, spacing=1.0)
+    return Store(hang(g, 0.0, r), hang(motor_flame(t, r, 1.3), 0.0, r))
+
+
+def asraam():
+    """MBDA ASRAAM (AIM-132): the imaging infrared seeker's dome on a long, plain body (no
+    canards, no wings), the four small tail fins in an X."""
+    L, r = 2.90, 0.083
+    n, t = L / 2, -L / 2
+    g = body([(n, 0.0), (n - 0.035, 0.050), (n - 0.09, 0.075), (n - 0.16, r), (t, r)], GREY,
+             bands=[(n - 0.55, n - 0.62, YELLOW), (n - 1.05, n - 1.12, BROWN)])
+    g.add(body([(n + 0.004, 0.0), (n - 0.045, 0.052)], GLASS, n=10))
+    fins(g, t + 0.30, t + 0.02, r, 0.11, GREY, tip=(t + 0.12, t + 0.02))
+    lugs(g, 0.0, r, spacing=0.9)
+    return Store(hang(g, 0.0, r), hang(motor_flame(t, r, 1.2), 0.0, r))
+
+
 def tomahawk():
     """BGM-109 Tomahawk (contributed): the long body with its chin intake and cruciform tail,
     the straight wings out once its booster has dropped (state slot 15 = 1), the solid booster
@@ -968,6 +1010,8 @@ WEAPON_MODELS = {
     # The Rafale's MICA IR, MICA EM and AASM Hammer (the first stores numbered after the hundred,
     # in aircraft.blend: tools/models/model_files.py).
     42: (201, lambda: mica(em=False)), 43: (202, lambda: mica(em=True)), 44: (203, hammer),
+    # The Typhoon's Meteor and ASRAAM.
+    45: (206, meteor), 46: (207, asraam),
 }
 # Stores a jet hangs in a model of its own (jet model -> weapon type -> (model index, builder)):
 # the Rafale's tanks.
@@ -979,7 +1023,7 @@ RADIUS = {0: 0.0635, 1: 0.089, 2: 0.127, 3: 0.14, 4: 0.1715, 5: 0.1525, 6: 0.136
           10: 0.1365, 11: 0.1675, 12: 0.24, 13: 0.20, 14: 0.20, 15: 0.20, 16: 0.20, 17: 0.33, 18: 0.24,
           20: 0.089, 23: 0.20, 25: 0.1715, 26: 0.19, 27: 0.15, 29: 0.34, 30: 0.28, 31: 0.13, 32: 0.13,
           33: 0.1785, 34: 0.229, 35: 0.1015, 36: 0.18, 37: 0.0635, 38: 0.19, 39: 0.1015, 40: 0.1715, 41: ALARM_RADIUS,
-          42: 0.08, 43: 0.08, 44: 0.1365}
+          42: 0.08, 43: 0.08, 44: 0.1365, 45: 0.0889, 46: 0.083}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1080,7 +1124,7 @@ def rack_for(kind, weapon, rounds):
         return {3: "cft3", 2: "cft2"}.get(rounds)
     if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
-    if weapon in (0, 1, 37, 42, 43):
+    if weapon in (0, 1, 37, 42, 43, 45, 46):
         return "rail"
     if weapon == 5:
         return "lau117"
@@ -1113,7 +1157,7 @@ LOADOUT_RS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 NAMED = {"HELLFIRE": 20, "STINGER": 21, "GUN_POD": 22, "CBU105": 23, "MK54": 24, "SLAMER": 25, "JSOW": 26,
          "MALD": 27, "PARA": 28, "ALQ99": 29, "JP233": 30, "HYDRA": 31, "APKWS": 32,
          "MK83": 33, "MK84": 34, "SHRIKE": 35, "ZUNI": 36, "SIDEARM": 37, "PHOENIX": 38, "SPARROW": 39, "AIM174": 40,
-         "ALARM": 41, "MICA_IR": 42, "MICA_EM": 43, "HAMMER": 44}
+         "ALARM": 41, "MICA_IR": 42, "MICA_EM": 43, "HAMMER": 44, "METEOR": 45, "ASRAAM": 46}
 
 
 def _loadout_text():

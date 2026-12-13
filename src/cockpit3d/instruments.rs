@@ -78,7 +78,15 @@ pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
         // RAH-66's); the large ADI in the panels built round it, a standby ball in the others.
         (
             Dial::Adi,
-            P::F22 | P::F35c | P::Rafale | P::C5 | P::C130 | P::Tornado | P::Rah66 | P::Rah66Cpg,
+            P::F22
+            | P::F35c
+            | P::Rafale
+            | P::Typhoon
+            | P::C5
+            | P::C130
+            | P::Tornado
+            | P::Rah66
+            | P::Rah66Cpg,
         ) => None,
         // The F-16's and the A-10's: two-axis balls (no heading on them) in their own colours.
         (Dial::Adi, P::F16) => Some("adi_f16"),

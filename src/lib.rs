@@ -183,6 +183,7 @@ mod touch;
 mod trackcam;
 mod trails;
 mod tts;
+mod typhoon;
 mod vapour_cone;
 mod viewer;
 mod voice;
@@ -438,6 +439,7 @@ pub fn run() {
             tornado::TornadoPlugin,
         ))
         .add_plugins(rafale::RafalePlugin)
+        .add_plugins(typhoon::TyphoonPlugin)
         .add_plugins((
             combat::CombatPlugin,
             sim_render::SimRenderPlugin,

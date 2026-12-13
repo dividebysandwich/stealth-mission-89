@@ -338,6 +338,11 @@ aircraft-rafale =
         Multirolle-kampfly med deltavinge og canards
         Mach 1,8, 9 g, 30 mm-kanon, terrænfølgning
         Cockpit med berøringsskærme; MICA-missiler, Hammer-bomber
+aircraft-typhoon =
+    .facts =
+        Manøvredygtigt kampfly med canards og deltavinge
+        Mach 2, 9 g, 27 mm kanon, supercruise
+        Knapper med prikmatrixdisplay; Meteor- og ASRAAM-missiler
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side

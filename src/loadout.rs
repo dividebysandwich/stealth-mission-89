@@ -15,7 +15,7 @@ use stealth_i18n::{t, t_lines};
 
 /// The weapons (index = weapon type): name (the real one, in every language), the message of
 /// what it is for.
-pub const WEAPONS: [(&str, &str); 45] = [
+pub const WEAPONS: [(&str, &str); 47] = [
     ("AIM-9M Sidewinder", "weapon-role-0"),
     ("AIM-120A AMRAAM", "weapon-role-1"),
     ("AGM-88A HARM", "weapon-role-2"),
@@ -61,6 +61,8 @@ pub const WEAPONS: [(&str, &str); 45] = [
     ("MICA IR", "weapon-role-42"),
     ("MICA EM", "weapon-role-43"),
     ("AASM Hammer", "weapon-role-44"),
+    ("Meteor", "weapon-role-45"),
+    ("ASRAAM", "weapon-role-46"),
 ];
 /// The F-117 uses its recon store as a bay-mounted SIGINT pod; other aircraft retain
 /// their optical camera equipment.
@@ -83,7 +85,7 @@ fn aircraft_employment(aircraft: AircraftKind, w: usize) -> &'static [&'static s
 /// The window's size, frame included.
 const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
 
-const EMPLOYMENT: [&str; 45] = [
+const EMPLOYMENT: [&str; 47] = [
     "employment-0",
     "employment-1",
     "employment-2",
@@ -129,6 +131,8 @@ const EMPLOYMENT: [&str; 45] = [
     "employment-42",
     "employment-43",
     "employment-44",
+    "employment-45",
+    "employment-46",
 ];
 const GUIDED_CLUSTER: &str = "employment-guided-cluster";
 const MEDIUM_RETARDED: &str = "employment-medium-retarded";
@@ -145,18 +149,19 @@ fn employment(w: usize) -> &'static [&'static str] {
 }
 
 /// Weapon types kept out of the real F-117A's bays (the Retro F-117 carries them).
-pub(crate) const AIR_TO_AIR: [u8; 8] = [0, 1, STINGER, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM];
+pub(crate) const AIR_TO_AIR: [u8; 10] =
+    [0, 1, STINGER, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM, METEOR, ASRAAM];
 /// Rounds of each weapon a bay holds.
-const BAY_QTY: [u8; 45] = [
+const BAY_QTY: [u8; 47] = [
     4, 3, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 4, 6, 1, 2, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 2, 1, 1, 4, 2, 1, 2, 1, 1, 2, 2, 1,
+    7, 2, 1, 1, 4, 2, 1, 2, 1, 1, 2, 2, 1, 2, 2,
 ];
 /// Rounds on a pylon (with a triple ejector rack for the 500 lb bombs, a four-rail launcher for
 /// the Hellfires, a twin launcher for the Stingers, a 7-tube pod of 70 mm rockets, a 4-tube pod
 /// of Zunis; the 1,000 and 2,000 lb bombs one to a pylon).
-const PYLON_QTY: [u8; 45] = [
+const PYLON_QTY: [u8; 47] = [
     1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 1, 2, 1, 1, 1, 1, 1, 4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 7,
-    7, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 3,
+    7, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1,
 ];
 /// The Hellfire's, the Stinger's, the machine gun pod's and the CBU-105's weapon types.
 pub const HELLFIRE: u8 = 20;
@@ -206,6 +211,10 @@ pub const MICA_EM: u8 = 43;
 /// The Rafale's AASM Hammer (`stealth_sim::HAMMER_WEAPON`): three to a pylon on its triple
 /// rack, as the Rafale carries them.
 pub const HAMMER: u8 = 44;
+/// The Typhoon's Meteor and ASRAAM (`stealth_sim::METEOR_WEAPON`, `ASRAAM_WEAPON`), one to a
+/// pylon, rail or fuselage station.
+pub const METEOR: u8 = 45;
+pub const ASRAAM: u8 = 46;
 
 /// A rocket pod: hung as one pod, its rounds the rockets in it.
 #[cfg(test)]
@@ -1343,6 +1352,36 @@ static RAFALE_STATIONS: [Hardpoint; 11] = [
     pylon("hardpoint-fa18e-10-right-outer-wing", "10", 3.79, 11.95, Some(1), &RAFALE_OUTER),
     pylon("hardpoint-fa18e-11-right-wingtip", "11", 5.36, 11.70, Some(0), &RAFALE_TIP),
 ];
+/// The Typhoon's outer wing pylons take the ASRAAMs (and the Sidewinder), its second ones the
+/// air-to-air missiles; the third and the inner (wet) wing pylons the bombs (the third an AMRAAM
+/// or a Meteor too) and the inner ones the tanks; the semi-recessed fuselage stations the
+/// Meteors and AMRAAMs; the centreline a tank or the reconnaissance pod.
+const TYPHOON_OUTER: [u8; 2] = [0, ASRAAM];
+const TYPHOON_MISSILE: [u8; 4] = [0, 1, ASRAAM, METEOR];
+const TYPHOON_WING: [u8; 7] = [1, METEOR, 6, 7, 9, 11, MK83];
+const TYPHOON_INNER: [u8; 6] = [6, 7, 9, 11, 17, MK83];
+const TYPHOON_BODY: [u8; 2] = [1, METEOR];
+const TYPHOON_CENTRE: [u8; 2] = [16, 17];
+/// One bomb to a third wing pylon: a rack of them reaches the inner pylon's.
+const TYPHOON_SINGLES: [(u8, u8); 3] = [(7, 1), (9, 1), (11, 1)];
+/// The Typhoon's stations 1 (left outer wing) to 13 (right outer wing).
+static TYPHOON_STATIONS: [Hardpoint; 13] = [
+    pylon("hardpoint-a10-1-left-outer-wing", "1", -4.39, 11.70, Some(12), &TYPHOON_OUTER),
+    pylon("hardpoint-a10-2-left-wing", "2", -3.60, 10.85, Some(11), &TYPHOON_MISSILE),
+    pylon("hardpoint-a10-3-left-wing", "3", -2.80, 9.85, Some(10), &TYPHOON_WING)
+        .carrying(&TYPHOON_SINGLES),
+    pylon("hardpoint-station-4-left-inner-wing", "4", -1.95, 8.75, Some(9), &TYPHOON_INNER),
+    pylon("hardpoint-typhoon-5-left-front-fuselage", "5", -0.80, 6.60, Some(8), &TYPHOON_BODY),
+    pylon("hardpoint-typhoon-6-left-rear-fuselage", "6", -0.62, 12.00, Some(7), &TYPHOON_BODY),
+    pylon("hardpoint-typhoon-7-centreline", "7", 0.00, 8.60, None, &TYPHOON_CENTRE),
+    pylon("hardpoint-typhoon-8-right-rear-fuselage", "8", 0.62, 12.00, Some(5), &TYPHOON_BODY),
+    pylon("hardpoint-typhoon-9-right-front-fuselage", "9", 0.80, 6.60, Some(4), &TYPHOON_BODY),
+    pylon("hardpoint-typhoon-10-right-inner-wing", "10", 1.95, 8.75, Some(3), &TYPHOON_INNER),
+    pylon("hardpoint-typhoon-11-right-wing", "11", 2.80, 9.85, Some(2), &TYPHOON_WING)
+        .carrying(&TYPHOON_SINGLES),
+    pylon("hardpoint-typhoon-12-right-wing", "12", 3.60, 10.85, Some(1), &TYPHOON_MISSILE),
+    pylon("hardpoint-typhoon-13-right-outer-wing", "13", 4.39, 11.70, Some(0), &TYPHOON_OUTER),
+];
 /// The F/A-18E's wing pylons take anything but the camera and the cargo, its outer ones the
 /// lighter stores and the air-to-air missiles; AMRAAMs on the nacelle stations, the camera pod,
 /// a tank or the cargo on the centreline; Sidewinders on the wingtips.
@@ -1966,6 +2005,73 @@ static RAFALE_LAYOUT: Layout = Layout {
     length: 15.32,
     hardpoints: &RAFALE_STATIONS,
 };
+static TYPHOON_LAYOUT: Layout = Layout {
+    outline: TYPHOON_OUTLINE,
+    half_span: 5.44,
+    length: 15.92,
+    hardpoints: &TYPHOON_STATIONS,
+};
+/// aircraft_205 seen from above: half span 5.44 m, length 15.92 m.
+const TYPHOON_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.30, 0.90),
+    (0.56, 2.78),
+    (2.02, 3.92),
+    (2.02, 4.48),
+    (1.02, 4.22),
+    (0.80, 4.24),
+    (0.82, 5.58),
+    (0.92, 5.72),
+    (0.98, 6.26),
+    (1.16, 6.50),
+    (1.16, 6.78),
+    (1.32, 6.98),
+    (1.52, 6.98),
+    (1.58, 7.32),
+    (3.28, 9.46),
+    (3.42, 9.48),
+    (3.42, 9.64),
+    (4.12, 10.52),
+    (4.42, 10.58),
+    (4.44, 10.92),
+    (5.28, 11.98),
+    (5.44, 12.00),
+    (5.44, 13.58),
+    (1.00, 13.88),
+    (0.94, 14.84),
+    (0.76, 15.92),
+    (0.18, 15.92),
+    (0.16, 15.84),
+    (0.00, 15.84),
+    (-0.16, 15.84),
+    (-0.18, 15.92),
+    (-0.76, 15.92),
+    (-0.94, 14.84),
+    (-1.00, 13.88),
+    (-5.44, 13.58),
+    (-5.44, 12.00),
+    (-5.28, 11.98),
+    (-4.44, 10.92),
+    (-4.42, 10.58),
+    (-4.12, 10.52),
+    (-3.42, 9.64),
+    (-3.42, 9.48),
+    (-3.28, 9.46),
+    (-1.58, 7.32),
+    (-1.52, 6.98),
+    (-1.32, 6.98),
+    (-1.16, 6.78),
+    (-1.16, 6.50),
+    (-0.98, 6.26),
+    (-0.92, 5.72),
+    (-0.82, 5.58),
+    (-0.80, 4.24),
+    (-1.02, 4.22),
+    (-2.02, 4.48),
+    (-2.02, 3.92),
+    (-0.56, 2.78),
+    (-0.30, 0.90),
+];
 /// aircraft_200 seen from above: half span 5.12 m, length 15.32 m.
 const RAFALE_OUTLINE: &[(f32, f32)] = &[
     (0.00, 0.00),
@@ -2461,6 +2567,7 @@ pub fn layout(aircraft: AircraftKind) -> &'static Layout {
         AircraftKind::F22 => &F22_LAYOUT,
         AircraftKind::F35C => &F35C_LAYOUT,
         AircraftKind::Rafale => &RAFALE_LAYOUT,
+        AircraftKind::Typhoon => &TYPHOON_LAYOUT,
         AircraftKind::FA18E => &FA18E_LAYOUT,
         AircraftKind::EA18G => &EA18G_LAYOUT,
         AircraftKind::A6 => &A6_LAYOUT,
@@ -2649,6 +2756,35 @@ impl PlannedLoadout {
                         stores[9] = Some(MICA_EM);
                     } else if matches!(w, 16 | 17) {
                         stores[5].get_or_insert(w);
+                    } else if let Some((i, j)) = pairs.next() {
+                        stores[i] = Some(w);
+                        stores[j] = Some(w);
+                    }
+                }
+            }
+            // ASRAAMs on the outer wing pylons and Meteors on the four fuselage stations whatever
+            // the briefing (Sidewinders and AMRAAMs before their years); the camera or a tank on
+            // the centreline; the briefed stores on the inner wing pylons first, then the third
+            // ones; air-to-air missiles briefed: two more on the second wing pylons.
+            AircraftKind::Typhoon => {
+                let short = if in_era(m, ASRAAM) { ASRAAM } else { 0 };
+                let long = if in_era(m, METEOR) { METEOR } else { 1 };
+                stores[0] = Some(short);
+                stores[12] = Some(short);
+                for i in [4, 5, 7, 8] {
+                    stores[i] = Some(long);
+                }
+                let carried: Vec<u8> =
+                    lay.hardpoints.iter().flat_map(|h| h.loads).copied().collect();
+                let mut briefed: Vec<u8> = briefed.collect();
+                briefed.sort_by_key(|w| !matches!(w, 16 | 18));
+                let mut pairs = [(3usize, 9usize), (2, 10)].into_iter();
+                for w in briefed.into_iter().filter_map(|w| flown_for(m, w, &carried, false)) {
+                    if AIR_TO_AIR.contains(&w) {
+                        stores[1] = Some(long);
+                        stores[11] = Some(long);
+                    } else if matches!(w, 16 | 17) {
+                        stores[6].get_or_insert(w);
                     } else if let Some((i, j)) = pairs.next() {
                         stores[i] = Some(w);
                         stores[j] = Some(w);
@@ -3665,9 +3801,11 @@ mod tests {
     #[test]
     fn missile_ranges_match_the_lock_ranges() {
         let sim = stealth_host::theater::sim_tables().expect("sim tables");
-        for w in
-            [0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM]
-                .map(|w| w as usize)
+        for w in [
+            0, 1, 2, 3, 4, 5, STINGER, SHRIKE, SIDEARM, PHOENIX, SPARROW, AIM174, MICA_IR, MICA_EM,
+            METEOR, ASRAAM,
+        ]
+        .map(|w| w as usize)
         {
             let lock = sim.missile(sim.weapons[w].spec as i32).lock_range as f64;
             // 7/8 of it against the ground, less a little for the height.

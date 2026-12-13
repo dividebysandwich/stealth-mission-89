@@ -33,6 +33,8 @@ pub(super) const TEXELS: i32 = 3;
 /// instruments would not fit the atlas at 3; 2 is still more than a VR pixel per texel at the
 /// panel).
 const MM_TEXELS: i32 = 2;
+/// The Typhoon's: its keys' dot-matrix legends want more (some two texels a dot).
+const TYPHOON_TEXELS: i32 = 5;
 /// Largest label text scale (atlas texels per font pixel), so the labels match in size.
 const TEXT_SCALE: i32 = 3;
 /// Instrument atlas width (texels), and its height but in [`atlas_rows`]' cockpits.
@@ -54,6 +56,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.
         PanelStyle::F4e | PanelStyle::F4eWso => 3 * ATLAS,
+        // The Typhoon's hundred and seventeen dot-matrix keys.
+        PanelStyle::Typhoon => 5 * ATLAS,
         _ => ATLAS,
     }
 }
@@ -378,6 +382,7 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F15e
         | PanelStyle::F15eWso
         | PanelStyle::Rafale => MM_TEXELS,
+        PanelStyle::Typhoon => TYPHOON_TEXELS,
     }
 }
 
@@ -419,12 +424,19 @@ pub(super) fn screen(
                 CanvasRole::Third => MfdSide::Third,
                 _ => MfdSide::Fourth,
             };
-            let h = layout
-                .mfds
-                .iter()
-                .find(|m| m.side == side)
-                .map_or(HIRES.1, |m| (HIRES.0 as f32 * m.screen.h / m.screen.w).round() as usize)
-                .max(HIRES.1);
+            let h = if layout.style == PanelStyle::Typhoon {
+                // (Square, all three: the ground map lays itself out on that page.)
+                crate::avionics::TYPHOON_PAGE
+            } else {
+                layout
+                    .mfds
+                    .iter()
+                    .find(|m| m.side == side)
+                    .map_or(HIRES.1, |m| {
+                        (HIRES.0 as f32 * m.screen.h / m.screen.w).round() as usize
+                    })
+                    .max(HIRES.1)
+            };
             (Canvas::scaled(HIRES.0, h, crate::mfd::HIRES_SCALE), false)
         }
         CanvasRole::Left | CanvasRole::Right | CanvasRole::Third | CanvasRole::Fourth => {
@@ -479,10 +491,14 @@ pub(super) fn screen(
             },
             false,
         ),
-        // Only the Rafale has one: its fuel display.
+        // The Rafale's fuel display, the Typhoon's engine and fuel panel.
         CanvasRole::Aux => (
             if layout.aux.is_some() {
-                let (w, h, k) = crate::rafale::small::FUEL_CANVAS;
+                let (w, h, k) = if layout.style == PanelStyle::Typhoon {
+                    crate::typhoon::small::ENGINES_CANVAS
+                } else {
+                    crate::rafale::small::FUEL_CANVAS
+                };
                 Canvas::scaled(w, h, k)
             } else {
                 Canvas::new(8, 8)
@@ -779,6 +795,12 @@ pub(super) fn restyle_hud(
     }
 }
 
+/// The Typhoon's MHDD page of a side with its bezel legends, which the cockpit's MHDD leaves to
+/// its dot-matrix keys: what an MFD panel's monitor shows of that side
+/// (`physical::publish`).
+#[derive(Component)]
+pub struct TyphoonPanelCopy(pub MfdSide);
+
 /// Draws the instrument atlas, the MFD, attitude ball, HUD and approach indexer canvases.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn update_displays(
@@ -799,7 +821,17 @@ pub(super) fn update_displays(
         ResMut<crate::f35::pcd::TouchMap>,
         Local<Option<Rect>>,
     ),
-    (rafale_menu, rafale_hud): (Res<crate::rafale::MenuPage>, Res<crate::hud::HudState>),
+    (rafale_menu, rafale_hud, mut key_faces, external): (
+        Res<crate::rafale::MenuPage>,
+        Res<crate::hud::HudState>,
+        ResMut<crate::typhoon::keys::KeyFaces>,
+        Res<super::physical::ExternalScreens>,
+    ),
+    (mut commands, mut images, panel_copies): (
+        Commands,
+        ResMut<Assets<Image>>,
+        Query<(Entity, &TyphoonPanelCopy)>,
+    ),
     mut frame: Local<u32>,
 ) {
     // Instrument lighting: with continuous time of day the unlit green lamps and buttons glow
@@ -860,6 +892,14 @@ pub(super) fn update_displays(
         | CanvasRole::Lmpd => Some(0),
         _ => Some(1),
     };
+    // The Typhoon's MHDDs' pages with their bezel legends, for the MFD panels' monitors.
+    #[allow(clippy::type_complexity)]
+    let mut copies: Vec<(
+        MfdSide,
+        Canvas,
+        bool,
+        Option<std::sync::Arc<crate::canvas::Picture>>,
+    )> = Vec::new();
     for role in [
         CanvasRole::Left,
         CanvasRole::Right,
@@ -911,7 +951,49 @@ pub(super) fn update_displays(
                 let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale
                     && d.mfd.state.modern
                     && side != MfdSide::Fourth;
+                let typhoon = settings.aircraft == crate::aircraft::AircraftKind::Typhoon
+                    && d.mfd.state.modern
+                    && side != MfdSide::Fourth;
                 match side {
+                    // The Typhoon's MHDDs: their pages without the bezel legends (those are on
+                    // the keys' dot-matrix displays), the sensor of interest framed. A hardware
+                    // MFD panel's monitor, which has no dot-matrix keys, shows a copy with them
+                    // (`TyphoonPanelCopy`).
+                    _ if typhoon => {
+                        if external.screen.contains(&Some(super::physical::Screen::Mfd(side))) {
+                            let mut copy = tex.canvas.clone();
+                            copy.reset_clip();
+                            crate::avionics::draw_fill(&d.mfd, side, &mut copy, &art, &fonts, true);
+                            copies.push((side, copy, tex.transparent, None));
+                        }
+                        tex.canvas.reset_clip();
+                        crate::avionics::draw_fill(
+                            &d.mfd,
+                            side,
+                            &mut tex.canvas,
+                            &art,
+                            &fonts,
+                            false,
+                        );
+                        let av = &d.mfd.state.av;
+                        if av.soi_format() == Some(av.format(side)) {
+                            // (Round the page: the whole screen when it fills it.)
+                            let (w, h) = (tex.canvas.w as f32, tex.canvas.h as f32);
+                            let (top, bottom) = if av.menu(side).is_none()
+                                && crate::avionics::fills_any_height(av.format(side))
+                            {
+                                (0.0, h)
+                            } else {
+                                let top = crate::avionics::tall_offset(tex.canvas.h) as f32;
+                                (top, top + crate::mfd::HIRES.1 as f32)
+                            };
+                            crate::rafale::pages::soi_frame(
+                                &mut tex.canvas,
+                                Vec2::new(0.0, top),
+                                Vec2::new(w, bottom),
+                            );
+                        }
+                    }
                     // The Rafale's touchscreens: their pages bare under their tabs (the
                     // head-level display has none), `rafale::pages`.
                     _ if rafale => {
@@ -947,6 +1029,9 @@ pub(super) fn update_displays(
                 if rafale && let Some(palette) = d.mfd.palette.as_deref() {
                     crate::rafale::dump_png(&tex.canvas, palette, &format!("{side:?}"));
                 }
+                if typhoon && let Some(palette) = d.mfd.palette.as_deref() {
+                    crate::typhoon::dump_png(&tex.canvas, palette, &format!("{side:?}"));
+                }
                 // The F-15E's: the MPDs green (the phosphor), the MPCDs in colour; the HUD
                 // repeater's symbols over its page.
                 if settings.aircraft == crate::aircraft::AircraftKind::F15E {
@@ -966,6 +1051,10 @@ pub(super) fn update_displays(
                 let (pw, ph, scale) = (tex.canvas.pw(), tex.canvas.ph(), tex.canvas.scale as f32);
                 tex.backdrop =
                     crate::avionics::gm_backdrop(&d.mfd, side, tex.backdrop.take(), pw, ph, scale);
+                // (And under the Typhoon's copy for an MFD panel's monitor.)
+                if let Some(copy) = copies.last_mut().filter(|c| c.0 == side) {
+                    copy.3 = tex.backdrop.clone();
+                }
                 if settings.aircraft == crate::aircraft::AircraftKind::F15E
                     && let Some(palette) = d.mfd.palette.as_deref()
                 {
@@ -1002,8 +1091,13 @@ pub(super) fn update_displays(
                     pcd::dump_png(tex, palette);
                 }
             }
-            CanvasRole::Adi if settings.aircraft == crate::aircraft::AircraftKind::Rafale => {
-                // The Rafale's standby display: the F-35C's.
+            CanvasRole::Adi
+                if matches!(
+                    settings.aircraft,
+                    crate::aircraft::AircraftKind::Rafale | crate::aircraft::AircraftKind::Typhoon
+                ) =>
+            {
+                // The Rafale's and the Typhoon's standby display: the F-35C's.
                 let isfd = d.mfd.aircraft.single().ok().map(|(a, _)| crate::f35::isfd::Isfd::of(a));
                 crate::f35::isfd::draw(&mut tex.canvas, &isfd.unwrap_or_default());
                 if let Some(palette) = d.mfd.palette.as_deref() {
@@ -1036,6 +1130,9 @@ pub(super) fn update_displays(
             }
             CanvasRole::Tfr => crate::tfr::draw(&mut tex.canvas, &fonts, &d.panel.radar),
             CanvasRole::Ded => d.panel.draw_ded(&mut tex.canvas, &fonts),
+            CanvasRole::Aux if settings.aircraft == crate::aircraft::AircraftKind::Typhoon => {
+                crate::typhoon::small::draw_engines(&mut tex.canvas, &d.mfd);
+            }
             CanvasRole::Lmpd | CanvasRole::Rmpd | CanvasRole::Aux
                 if settings.aircraft == crate::aircraft::AircraftKind::Rafale =>
             {
@@ -1126,6 +1223,27 @@ pub(super) fn update_displays(
         }
         tex.dirty = true;
     }
+    for (side, canvas, transparent, backdrop) in copies {
+        if let Some(palette) = d.mfd.palette.as_deref() {
+            crate::typhoon::dump_png(&canvas, palette, &format!("panel_{side:?}"));
+        }
+        match panel_copies.iter().find(|(_, c)| c.0 == side) {
+            Some((e, _)) => {
+                if let Ok(mut t) = texes.get_mut(e) {
+                    t.canvas = canvas;
+                    t.transparent = transparent;
+                    t.backdrop = backdrop;
+                    t.dirty = true;
+                }
+            }
+            None => {
+                let mut t = CanvasTexture::new(canvas, &mut images, transparent);
+                t.backdrop = backdrop;
+                t.dirty = true;
+                commands.spawn((t, TyphoonPanelCopy(side)));
+            }
+        }
+    }
 
     if alternate && *frame % 2 != 1 {
         return;
@@ -1142,6 +1260,18 @@ pub(super) fn update_displays(
     a.set_ramp(ink.map(|i| i.1));
     g.set_ramp(ink.map(|i| i.2));
     let (c, glow) = (&mut a.canvas, &mut g.canvas);
+    // The Typhoon's keys: each MHDD's on its page (worked out once a frame), the panel's lit
+    // by what they work.
+    let mut mhdd: [Option<_>; 3] = Default::default();
+    let key_status = crate::typhoon::keys::Status {
+        autopilot: d.mfd.aircraft.single().is_ok_and(|(a, _)| a.autopilot()),
+        ecm: d.panel.cm.ecm,
+        declutter: d.panel.hud.declutter > 0,
+        nvg: d.panel.hud.nvg,
+        lamps: lit,
+        chaff: d.panel.cm.chaff,
+        flares: d.panel.cm.flares,
+    };
     for &(face, r) in &info.faces {
         // A 3D instrument's (`super::instruments`).
         if r[2] == 0 {
@@ -1207,6 +1337,35 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::Gauge) => {
                 draw_gauge(c, r, emv, egr, ear);
+                true
+            }
+            // The Typhoon's warning panel: its captions lit.
+            Face::Item(Elem::Typhoon(crate::typhoon::keys::Key::Dwp)) => {
+                key_faces.put_dwp(c, r, crate::typhoon::keys::dwp_lit(&key_status));
+                true
+            }
+            // Its identification panel's tall columns.
+            Face::Item(Elem::Typhoon(crate::typhoon::keys::Key::Ident(k))) => {
+                key_faces.put_ident(c, r, k);
+                true
+            }
+            // A Typhoon key's dot-matrix legend.
+            Face::Item(Elem::Typhoon(key)) => {
+                use crate::typhoon::keys;
+                let legend = match key {
+                    keys::Key::Mhdd(side, k) => {
+                        let i = match side {
+                            MfdSide::Left => 0,
+                            MfdSide::Third => 1,
+                            _ => 2,
+                        };
+                        let all =
+                            mhdd[i].get_or_insert_with(|| keys::mhdd_keys(side, &d.mfd.state));
+                        all[k as usize].0.clone()
+                    }
+                    k => keys::panel_legend(k, &d.mfd.state, key_status),
+                };
+                key_faces.put(c, r, &legend);
                 true
             }
             // The F-15E's engine monitor display: both engines' readings.
@@ -1391,6 +1550,11 @@ pub(super) fn update_displays(
                 glow.remap_rect(r[0], r[1], r[2], r[3], &ONLY_RAMP);
             }
         }
+    }
+    if settings.cockpit().0 == PanelStyle::Typhoon
+        && let Some(palette) = palette.as_deref()
+    {
+        crate::typhoon::dump_png(c, palette, "Atlas");
     }
     a.dirty = true;
     g.dirty = true;

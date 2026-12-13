@@ -338,6 +338,11 @@ aircraft-rafale =
         카나드 델타익 다목적 전투기
         마하 1.8, 9 g, 30 mm 기관포, 지형 추종
         터치스크린 조종석, MICA 미사일, Hammer 폭탄
+aircraft-typhoon =
+    .facts =
+        카나드 델타익의 민첩한 전투기
+        마하 2, 9 g, 27 mm 기관포, 슈퍼크루즈
+        도트 매트릭스 표시 키, Meteor·ASRAAM 미사일
 aircraft-a6 =
     .facts =
         항공모함 전천후 공격기, 병렬 복좌

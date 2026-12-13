@@ -338,6 +338,11 @@ aircraft-rafale =
         Omnirole-Kampfflugzeug mit Canard-Deltaflügel
         Mach 1,8, 9 g, 30-mm-Kanone, Geländefolgeflug
         Touchscreen-Cockpit; MICA-Raketen, Hammer-Bomben
+aircraft-typhoon =
+    .facts =
+        Wendiges Kampfflugzeug mit Canard-Deltaflügel
+        Mach 2, 9 g, 27-mm-Kanone, Supercruise
+        Tasten mit Punktmatrix-Anzeigen; Meteor- und ASRAAM-Raketen
 aircraft-a6 =
     .facts =
         Trägergestütztes Allwetter-Angriffsflugzeug, zwei Mann nebeneinander

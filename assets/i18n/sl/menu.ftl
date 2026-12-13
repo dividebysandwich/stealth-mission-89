@@ -338,6 +338,11 @@ aircraft-rafale =
         Večnamenski lovec z delta krilom in kanardi
         Mach 1,8, 9 g, top 30 mm, sledenje terenu
         Pilotska kabina z zasloni na dotik; izstrelki MICA, bombe Hammer
+aircraft-typhoon =
+    .facts =
+        Okreten lovec s kanardi in delta krilom
+        Mach 2, 9 g, top 27 mm, nadzvočni let brez dodatnega zgorevanja
+        Tipke z zasloni s točkovno matriko; izstrelki Meteor in ASRAAM
 aircraft-a6 =
     .facts =
         Palubno jurišno letalo za vse vremenske razmere, dva člana posadke drug ob drugem
