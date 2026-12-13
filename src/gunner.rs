@@ -195,7 +195,7 @@ const OBSTACLE_CLEARANCE: f32 = 60.0;
 
 /// Where the gunner's console's eye is: in the pilot's aircraft as it is drawn (another's,
 /// between the server's frames), the view kept inside; its engines run as his flight model
-/// reports them, for the sound.
+/// reports them, for the sound and the engine pages, with his fuel.
 pub fn seat_gunner(
     m: &Manning,
     combat: &Combat,
@@ -212,6 +212,7 @@ pub fn seat_gunner(
     let v = combat.remote_track.view_at(owner, combat.remote_time, p.view);
     let crew = combat.sim.crew_view(combat.sim.active_pilot());
     let engine = crew.as_ref().map(|c| c.engine);
+    let fuel = crew.as_ref().map(|c| c.fuel);
     let stick = crew.as_ref().map(|c| c.stick);
     if let Ok((mut pos, mut a, mut tf)) = player.single_mut() {
         pos.0 = at;
@@ -224,6 +225,11 @@ pub fn seat_gunner(
         a.velocity = v.velocity as f32;
         if let Some(e) = engine {
             a.show_engine(p.helicopter, e, dt);
+        }
+        // The owner's tanks on the engine and fuel pages, not the gunner's own parked aircraft's
+        // (put back with it when he leaves the seat).
+        if let Some(f) = fuel {
+            a.fuel = f as f32;
         }
         // The owner's stick as his flight model applies it (the back seat's stick follows it).
         if let Some([pitch, roll]) = stick {

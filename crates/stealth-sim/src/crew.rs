@@ -193,6 +193,9 @@ pub struct CrewView {
     /// or nothing (for the F-14 RIO's TID).
     #[serde(default)]
     pub weapon: Option<(i8, i8)>,
+    /// The owner's fuel (`PlayerState::fuel`), for his crew's engine and fuel pages.
+    #[serde(default)]
+    pub fuel: i32,
 }
 
 /// Pilot `p`'s selected weapon (its type) and the rounds of that kind aboard (None: the gun or
@@ -619,6 +622,7 @@ impl Sim {
             stalled: owner.last_input.stalled,
             seeker: self.seeker_of(owner),
             weapon: selected_weapon(owner),
+            fuel: owner.last_input.fuel,
         })
     }
 
