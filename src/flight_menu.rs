@@ -11,9 +11,9 @@
 //! `restart.rs`), OPTIONS, KEY GUIDE, END MISSION (set apart). SAVE MISSION
 //! saves a single mission's flight as it is (`savegame.rs`) and says SAVED beside it; a loaded
 //! save starts with the menu open. OPTIONS has the pages of the main menu's OPTIONS window (`options.rs`) that
-//! make sense in flight: GAME (cockpit, HUD and avionics style, auto trim, tooltips, the interactive tutorial,
-//! the VR cockpit
-//! size), GRAPHICS (shaders, MSAA, shadows, point lights, time of day), SOUND (volumes, the radio
+//! make sense in flight: GAME (HUD and avionics style, auto trim, tooltips, the interactive
+//! tutorial, the VR cockpit size), GRAPHICS (shaders, MSAA, shadows, point lights, time of day),
+//! SOUND (volumes, the radio
 //! and ATC voice ones too, the engine low-pass) and CONTROLS (head tracking, the key and joystick bindings, the key guide). The
 //! bindings are the main menu's dialog (`input_dialog.rs`) over the view (in VR on the menu panel
 //! in front of the head), the menu's screen hidden until its DONE; it takes every key, Esc
@@ -2455,7 +2455,12 @@ mod tests {
         assert_eq!(Page::ConfirmRestart.items()[0], Item::ConfirmRestart);
         assert_eq!(Page::ConfirmRestart.back(false, Page::Main), Some(Page::Main));
         assert!(!Page::Sortie.items().contains(&Item::Restart));
-        assert!(!Item::Restart.enabled(&Settings::from_args(), false, &FlightMenu::default(), true));
+        assert!(!Item::Restart.enabled(
+            &Settings::from_args(),
+            false,
+            &FlightMenu::default(),
+            true
+        ));
         assert_eq!(Page::ConfirmEnd.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(false, Page::Sortie), Some(Page::Sortie));
         assert_eq!(Page::Options.back(true, Page::Sortie), None);

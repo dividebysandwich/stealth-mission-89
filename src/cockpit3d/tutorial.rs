@@ -489,7 +489,8 @@ impl Ctx<'_> {
     }
 
     /// The button that shows a page: with the modern avionics the format's own button when the
-    /// format shows (ORD, WPN, WAY; WAY again back to the map), else the format's button.
+    /// format shows (ORD, WPN, WAY; WAY again back to the map), else the format's button (on
+    /// the left MFD when it is the only one, as `AvionicsState::show` does).
     fn page_button(&self, page: Page) -> Target {
         if !self.mfd.modern {
             return match page {
@@ -509,6 +510,7 @@ impl Ctx<'_> {
             Page::Map => (Format::Map, Some(MfdCmd::MapWay), MfdSide::Left),
             Page::Camera => (Format::Tgp, None, MfdSide::Right),
         };
+        let side = if self.mfd.av.mfds == 1 { MfdSide::Left } else { side };
         match own {
             Some(cmd) if self.mfd.av.shown(format).is_some() => Target::Cmd(cmd),
             _ => format_button(self.mfd, side, format),
@@ -2454,7 +2456,7 @@ mod tests {
     /// distance: either way round, the other step would show next, back and forth.
     #[test]
     fn the_autopilot_is_never_asked_for_on_and_off() {
-        assert!(HANDS_KM < ATTACK_KM && ATTACK_KM < READY_KM);
+        const { assert!(HANDS_KM < ATTACK_KM && ATTACK_KM < READY_KM) };
         let (hud, mfd) = (HudState::default(), MfdState::default());
         let step = |t: &str| OBJECTIVE_ROUTE.iter().chain(OBJECTIVE_STEPS).find(|s| s.title == t);
         let (on, off) =
@@ -2711,6 +2713,16 @@ mod tests {
             .position(|&f| f == Format::Map)
             .unwrap() as u8;
         assert_eq!(button(&mfd, Page::Map), Target::Cmd(MfdCmd::Row(MfdSide::Left, map)));
+        // One MFD (the Tornado's): the right MFD's formats come up on the left one.
+        let mut one = MfdState { modern: true, ..default() };
+        one.av.set_mfds(1);
+        for p in [Page::Orders, Page::Camera] {
+            let Target::Cmd(MfdCmd::Row(side, _) | MfdCmd::Assign(side, _)) = button(&one, p)
+            else {
+                panic!("{p:?}")
+            };
+            assert_eq!(side, MfdSide::Left, "{p:?}");
+        }
         // Every button a modern page step points at is on the MFDs.
         let pages = [Page::Orders, Page::Weapons, Page::Waypoints, Page::Tactical, Page::Map];
         for p in pages.into_iter().chain([Page::Camera]) {
@@ -2726,8 +2738,9 @@ mod tests {
     /// The controls the steps and the threats point at are in every cockpit model, whatever
     /// the avionics (else only the box shows): the F-16's NAV is its A-A cap, the classic
     /// panel's display caps stand for the bezel buttons, WP+ and WP- are on an MFD page in most
-    /// cockpits (not the Tornado's, with one MFD). The autopilot flies the helicopters too. The RAH-66 opens its bay with the key
-    /// only (the bay steps show their box alone).
+    /// cockpits (the Tornado's one MFD: the modern HSI's only). The autopilot flies the
+    /// helicopters too. The RAH-66 opens its bay with the key only (the bay steps show their box
+    /// alone).
     #[test]
     fn step_buttons_are_in_the_cockpits() {
         use super::super::controls::parse_effect;
@@ -2767,27 +2780,44 @@ mod tests {
                 for &a in flight.iter().chain(weapons) {
                     assert!(has(a), "{model}: {a:?}");
                 }
+                // The Tornado's one MFD (the left) shows the modern formats; it has no classic
+                // WAY or camera page (those steps show their box alone).
+                let one = model == "tornado";
+                let (page_mfd, no_page) = if one { (0, !modern) } else { (1, false) };
+                let formats = |f: Format| {
+                    let mut av = crate::avionics::AvionicsState::default();
+                    av.set_mfds(if one { 1 } else { 2 });
+                    av.formats[page_mfd] = f;
+                    av
+                };
                 // WP+ and WP-: the panel's, else the classic WAY page's, the modern HSI's.
-                let mut paged = MfdState { modern, right: RightMfd::Way, ..default() };
-                paged.av.formats[1] = Format::Hsi;
+                let paged = MfdState {
+                    modern,
+                    right: RightMfd::Way,
+                    av: formats(Format::Hsi),
+                    ..default()
+                };
                 for a in [NextWaypoint, LastWaypoint] {
                     let on_page = effects.iter().any(|e| e.action(&paged) == Some(a));
-                    // The Tornado's one MFD (the left) shows neither page: the step's box alone.
-                    assert!(has(a) || on_page || model == "tornado", "{model}: {a:?}");
+                    assert!(has(a) || on_page || no_page, "{model}: {a:?}");
                 }
                 // The camera's zoom: its page's button (the classic camera page, the TGP), else
                 // the panel's key cap.
-                let mut cam = MfdState { modern, right: RightMfd::Camera, ..default() };
-                cam.av.formats[1] = Format::Tgp;
+                let cam = MfdState {
+                    modern,
+                    right: RightMfd::Camera,
+                    av: formats(Format::Tgp),
+                    ..default()
+                };
                 let cycle = OsbFn::Cmd(MfdCmd::CamZoomCycle);
                 let zoom_button = effects.iter().any(|&e| {
                     matches!(e, Effect::Osb(side, slot)
                         if osb(side, slot, &cam).is_some_and(|o| o.1 == cycle))
                 });
                 // The classic panel has none: the arrow points at the camera's display, its keys
-                // zoom. The Tornado's one MFD (the left) shows no camera page.
+                // zoom.
                 assert!(
-                    zoom_button || has(CameraZoomIn) || model == "classic" || model == "tornado",
+                    zoom_button || has(CameraZoomIn) || model == "classic" || no_page,
                     "{model}: camera zoom"
                 );
                 for mode in [0, 1, 2] {
