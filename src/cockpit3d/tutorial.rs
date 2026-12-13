@@ -132,6 +132,9 @@ enum Target {
     Effect(Effect),
     /// The bezel button giving that display command.
     Cmd(MfdCmd),
+    /// The bezel button giving that display command (a format's), else the part pressing that
+    /// key (a cockpit without bezel buttons, a touchscreen).
+    Button(MfdCmd, Action),
     /// The MFD's zoom buttons, blinking together: the arrow points between them.
     Zoom,
     /// The WP+ or WP- button: the panel's, else the MFD page's (the classic WAY page, the modern
@@ -157,16 +160,73 @@ fn zoom_cmds(mfd: &MfdState) -> [MfdCmd; 2] {
 }
 
 /// The bezel button that brings a format up on an MFD with the modern avionics: its own bottom
-/// button, else the format menu's (opened from the button of the format shown).
-fn format_button(mfd: &MfdState, side: MfdSide, format: Format) -> Target {
+/// button, else the format menu's (opened from the button of the format shown); the F-15E's
+/// pages are on its MENU 1 (its M button opens it), the F-4E's scope pictures on its knob; else
+/// the part pressing `key`.
+fn format_button(mfd: &MfdState, side: MfdSide, format: Format, key: Action) -> Target {
     let av = &mfd.av;
+    // The F-4E's scope: its knob's position.
+    if av.bare {
+        return Target::Button(MfdCmd::Format(MfdSide::Left, format), key);
+    }
+    if av.f15e() {
+        let cmd = match av.menu(side) {
+            Some(_) => MfdCmd::Page(side, format),
+            None => MfdCmd::Menu(side),
+        };
+        return Target::Button(cmd, key);
+    }
     let row = av.formats(side);
     let button = |f| row.iter().position(|&g| g == f).unwrap_or(0) as u8;
-    Target::Cmd(match (av.menu(side), row.iter().position(|&g| g == format)) {
+    let cmd = match (av.menu(side), row.iter().position(|&g| g == format)) {
         (Some(_), _) => MfdCmd::Assign(side, format),
         (None, Some(k)) => MfdCmd::Row(side, k as u8),
         (None, None) => MfdCmd::Row(side, button(av.format(side))),
+    };
+    Target::Button(cmd, key)
+}
+
+/// The MFD the pages of the right-hand side come up on with the modern avionics (the orders, the
+/// stores, the waypoints), as `AvionicsState::show` puts them: the F-117A's general display (its
+/// right MFD is the sensor's), the left MFD when it is the only one.
+fn page_side(av: &crate::avionics::AvionicsState) -> MfdSide {
+    crate::f117::general_display(av).unwrap_or(if av.mfds == 1 {
+        MfdSide::Left
+    } else {
+        MfdSide::Right
     })
+}
+
+/// The key that brings a page up.
+fn page_key(page: Page) -> Action {
+    match page {
+        Page::Map | Page::Tactical => Action::Maps,
+        Page::Waypoints => Action::SelectWaypoint,
+        Page::Orders => Action::MissionOrders,
+        Page::Weapons => Action::Ordnance,
+        Page::Camera => Action::CamAhead,
+    }
+}
+
+/// The part presses key `a` itself: its cap, a bezel button or a lever bound to it, a page's or
+/// the camera's own command (the key's); not a command of the key's family only
+/// (`mfd::cmd_action`: the HSD's CEN for the pages' key, the F-4E's scope knob for the camera's).
+/// The classic panel's page caps press the pages' key to change the page only (`Fire::fire`).
+fn presses_key(effect: Effect, a: Action, mfd: &MfdState) -> bool {
+    let keyed = |c: MfdCmd| {
+        matches!(c, MfdCmd::LeftPage(_) | MfdCmd::RightPage(_) | MfdCmd::Cam(_))
+            && crate::mfd::cmd_action(c) == a
+    };
+    match effect {
+        Effect::Osb(side, slot) => match osb(side, slot, mfd).map(|o| o.1) {
+            Some(OsbFn::Action(b)) => b == a,
+            Some(OsbFn::Cmd(c)) => keyed(c),
+            _ => false,
+        },
+        Effect::Mfd(c) => keyed(c),
+        Effect::LeftPage(p) => a == Action::Maps && mfd.left != p,
+        e => e.action(mfd) == Some(a),
+    }
 }
 
 /// An MFD page as the steps know it (with the modern avionics: a format, or a format's page).
@@ -419,8 +479,10 @@ struct LegState {
     past: bool,
     /// Its target is locked (the aircraft to shoot down; any ground lock).
     locked: bool,
-    /// The store to use there.
+    /// The store to use there, and the HUD mode it is used in (against an aircraft, at the
+    /// ground; the camera and the supplies in any).
     best: Option<Store>,
+    mode: Option<Hud>,
 }
 
 /// What the steps read.
@@ -445,8 +507,9 @@ struct Ctx<'a> {
     stores: (i32, i32, i32),
     /// A radar tracks the aircraft.
     tracked: bool,
-    /// A fire burns on board.
+    /// A fire burns on board; the bay doors are jammed open (damage: they no longer close).
     fire: bool,
+    jammed: bool,
     /// Time acceleration is on.
     accel: bool,
     /// The fuel (lbs) below which the low-fuel light blinks (the flown aircraft's bingo).
@@ -463,18 +526,53 @@ impl Ctx<'_> {
         self.leg.best.is_none_or(|b| self.selected == Some(b))
     }
 
+    /// The realistic (modern) avionics select each weapon in its own HUD mode only
+    /// (`mode_weapons`): the store waits for the attack mode, its steps come back with it.
+    fn store_waits(&self) -> bool {
+        self.mfd.modern && self.leg.mode.is_some_and(|m| self.hud.mode != m)
+    }
+
+    /// The format a page is on with the modern avionics: the F-117A's orders are a format of
+    /// their own (ORD), not an SMS page; without a MAP format (the F-15E, the F-35C, the
+    /// Rafale) the HSD is the moving map.
+    fn page_format(&self, page: Page) -> Format {
+        let av = &self.mfd.av;
+        match page {
+            Page::Orders if av.irads() => crate::f117::pages::ORD,
+            Page::Orders | Page::Weapons => Format::Sms,
+            Page::Map if !av.offered(Format::Map) => Format::Hsd,
+            Page::Waypoints | Page::Map => Format::Map,
+            Page::Tactical => Format::Hsd,
+            Page::Camera => Format::Tgp,
+        }
+    }
+
+    /// The aircraft's displays cannot show the page: the F-4E's radar scopes, with the modern
+    /// avionics, show only the radar's and the pod's pictures (its steps are skipped).
+    fn no_page(&self, page: Page) -> bool {
+        self.mfd.modern
+            && self.mfd.av.bare
+            && !crate::avionics::AvionicsState::scope_format(self.page_format(page))
+    }
+
+    /// The page is up, or the aircraft cannot show it (its step is done).
+    fn shows(&self, page: Page) -> bool {
+        self.page(page).is_some() || self.no_page(page)
+    }
+
     /// The MFD showing a page (None: not shown).
     fn page(&self, page: Page) -> Option<MfdSide> {
         let m = self.mfd;
         if m.modern {
             let av = &m.av;
-            return match page {
-                Page::Orders => av.shown(Format::Sms).filter(|_| av.sms_ord),
-                Page::Weapons => av.shown(Format::Sms).filter(|_| !av.sms_ord),
-                Page::Waypoints => av.shown(Format::Map).filter(|_| av.map_way),
-                Page::Tactical => av.shown(Format::Hsd),
-                Page::Map => av.shown(Format::Map).filter(|_| !av.map_way),
-                Page::Camera => av.shown(Format::Tgp),
+            let format = self.page_format(page);
+            let shown = av.shown(format);
+            return match (page, format) {
+                (Page::Orders, Format::Sms) => shown.filter(|_| av.sms_ord),
+                (Page::Weapons, _) => shown.filter(|_| !av.sms_ord),
+                (Page::Waypoints, _) => shown.filter(|_| av.map_way),
+                (Page::Map, Format::Map) => shown.filter(|_| !av.map_way),
+                _ => shown,
             };
         }
         let (side, shown) = match page {
@@ -490,30 +588,35 @@ impl Ctx<'_> {
 
     /// The button that shows a page: with the modern avionics the format's own button when the
     /// format shows (ORD, WPN, WAY; WAY again back to the map), else the format's button (on
-    /// the left MFD when it is the only one, as `AvionicsState::show` does).
+    /// the MFD `page_side` names; the camera's on the right one, if any). The page's key when
+    /// no button shows it: the F-117A's orders (but the format menu's), a page on a format the
+    /// aircraft has not (the waypoints without a MAP format).
     fn page_button(&self, page: Page) -> Target {
         if !self.mfd.modern {
-            return match page {
-                Page::Orders => Target::Action(Action::MissionOrders),
-                Page::Weapons => Target::Action(Action::Ordnance),
-                Page::Waypoints => Target::Action(Action::SelectWaypoint),
-                Page::Tactical => Target::Effect(Effect::LeftPage(LeftMfd::Tac)),
-                Page::Map => Target::Effect(Effect::LeftPage(LeftMfd::Map)),
-                Page::Camera => Target::Action(Action::CamAhead),
-            };
+            return Target::Effect(match page {
+                Page::Tactical => Effect::LeftPage(LeftMfd::Tac),
+                Page::Map => Effect::LeftPage(LeftMfd::Map),
+                p => Effect::Action(page_key(p)),
+            });
         }
-        let (format, own, side) = match page {
-            Page::Orders => (Format::Sms, Some(MfdCmd::Sms(true)), MfdSide::Right),
-            Page::Weapons => (Format::Sms, Some(MfdCmd::Sms(false)), MfdSide::Right),
-            Page::Waypoints => (Format::Map, Some(MfdCmd::MapWay), MfdSide::Right),
-            Page::Tactical => (Format::Hsd, None, MfdSide::Left),
-            Page::Map => (Format::Map, Some(MfdCmd::MapWay), MfdSide::Left),
-            Page::Camera => (Format::Tgp, None, MfdSide::Right),
+        let av = &self.mfd.av;
+        let format = self.page_format(page);
+        if (page == Page::Orders && av.irads()) || !av.offered(format) {
+            return Target::Effect(Effect::Action(page_key(page)));
+        }
+        let (right, camera) =
+            (page_side(av), if av.mfds == 1 { MfdSide::Left } else { MfdSide::Right });
+        let (own, side) = match page {
+            Page::Orders => (Some(MfdCmd::Sms(true)), right),
+            Page::Weapons => (Some(MfdCmd::Sms(false)), right),
+            Page::Waypoints => (Some(MfdCmd::MapWay), right),
+            Page::Tactical => (None, MfdSide::Left),
+            Page::Map => ((format == Format::Map).then_some(MfdCmd::MapWay), MfdSide::Left),
+            Page::Camera => (None, camera),
         };
-        let side = if self.mfd.av.mfds == 1 { MfdSide::Left } else { side };
         match own {
-            Some(cmd) if self.mfd.av.shown(format).is_some() => Target::Cmd(cmd),
-            _ => format_button(self.mfd, side, format),
+            Some(cmd) if av.shown(format).is_some() => Target::Cmd(cmd),
+            _ => format_button(self.mfd, side, format, page_key(page)),
         }
     }
 
@@ -537,6 +640,9 @@ impl Ctx<'_> {
 
     /// The map, else the button that shows it.
     fn route_display(&self) -> Target {
+        if self.no_page(Page::Map) {
+            return Target::None;
+        }
         match self.page_display(Page::Map) {
             Target::None => self.page_button(Page::Map),
             t => t,
@@ -546,7 +652,9 @@ impl Ctx<'_> {
     /// The route on the map: the map, then with the DOS era map the WAY page (which draws the
     /// route on it), then the map itself.
     fn route_way(&self) -> Target {
-        if self.page(Page::Map).is_none() {
+        if self.no_page(Page::Map) {
+            Target::None
+        } else if self.page(Page::Map).is_none() {
             self.page_button(Page::Map)
         } else if !self.route_on_map() && self.page(Page::Waypoints).is_none() {
             self.page_button(Page::Waypoints)
@@ -711,7 +819,7 @@ static DISCOVERY: &[Step] = {
                      radars",
             keys: &[Maps],
             target: |c| c.page_button(Page::Map),
-            done: |c| c.page(Page::Map).is_some(),
+            done: |c| c.shows(Page::Map),
         },
         Step {
             only: all,
@@ -721,7 +829,9 @@ static DISCOVERY: &[Step] = {
                      the landing base. The autopilot flies them one after the other",
             keys: &[],
             target: |c| c.route_display(),
-            done: |c| c.dwell >= LOOK_SECONDS || c.clicked || !c.route_on_map(),
+            done: |c| {
+                c.dwell >= LOOK_SECONDS || c.clicked || !c.route_on_map() || c.no_page(Page::Map)
+            },
         },
         Step {
             only: all,
@@ -730,7 +840,7 @@ static DISCOVERY: &[Step] = {
             detail: "The flight plan: the waypoints of the route, one after the other",
             keys: &[SelectWaypoint],
             target: |c| c.page_button(Page::Waypoints),
-            done: |c| c.page(Page::Waypoints).is_some(),
+            done: |c| c.shows(Page::Waypoints),
         },
         Step {
             only: all,
@@ -744,7 +854,7 @@ static DISCOVERY: &[Step] = {
                 T::None => c.page_button(Page::Waypoints),
                 t => t,
             },
-            done: |c| c.dwell >= LOOK_SECONDS || c.clicked,
+            done: |c| c.dwell >= LOOK_SECONDS || c.clicked || c.no_page(Page::Waypoints),
         },
         Step {
             only: all,
@@ -755,7 +865,9 @@ static DISCOVERY: &[Step] = {
                      them one after the other",
             keys: &[],
             target: |c| c.route_display(),
-            done: |c| c.dwell >= LOOK_SECONDS || c.clicked || c.route_on_map(),
+            done: |c| {
+                c.dwell >= LOOK_SECONDS || c.clicked || c.route_on_map() || c.no_page(Page::Map)
+            },
         },
         Step {
             only: all,
@@ -765,7 +877,7 @@ static DISCOVERY: &[Step] = {
                      the aircraft, the targets",
             keys: &[Maps],
             target: |c| c.page_button(Page::Tactical),
-            done: |c| c.page(Page::Tactical).is_some(),
+            done: |c| c.shows(Page::Tactical),
         },
         Step {
             only: all,
@@ -775,7 +887,7 @@ static DISCOVERY: &[Step] = {
                      and out: try them",
             keys: &[MapZoomIn, MapZoomOut],
             target: |_| T::Zoom,
-            done: |c| c.zoomed,
+            done: |c| c.zoomed || c.no_page(Page::Tactical),
         },
         Step {
             only: objective,
@@ -785,7 +897,7 @@ static DISCOVERY: &[Step] = {
                      one is (a ship, a radar, a bridge, aircraft...) to choose the weapon for it",
             keys: &[MissionOrders],
             target: |c| c.page_button(Page::Orders),
-            done: |c| c.page(Page::Orders).is_some(),
+            done: |c| c.shows(Page::Orders),
         },
         Step {
             only: objective,
@@ -798,7 +910,7 @@ static DISCOVERY: &[Step] = {
                 T::None => c.page_button(Page::Orders),
                 t => t,
             },
-            done: |c| c.dwell >= LOOK_SECONDS || c.clicked,
+            done: |c| c.dwell >= LOOK_SECONDS || c.clicked || c.no_page(Page::Orders),
         },
     ]
 };
@@ -809,8 +921,9 @@ static OBJECTIVE_STEPS: &[Step] = {
     use Action::*;
     use Target as T;
     &[
-        // The orders read, the store for this target, before the cruise. Once chosen its page is
-        // no longer asked for (the classic camera, later, shares its MFD).
+        // The orders read, the store for this target, before the cruise; with the realistic
+        // avionics at the attack mode, where it can be selected. Once chosen its page is no
+        // longer asked for (the classic camera, later, shares its MFD).
         Step {
             only: stores,
             phase: OBJECTIVE,
@@ -818,7 +931,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "Shows the stores on board and the selected one, to choose the one for {name}",
             keys: &[Ordnance],
             target: |c| c.page_button(Page::Weapons),
-            done: |c| c.page(Page::Weapons).is_some() || c.best_selected() || c.leg.over,
+            done: |c| c.shows(Page::Weapons) || c.best_selected() || c.store_waits() || c.leg.over,
         },
         Step {
             only: stores,
@@ -827,7 +940,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "{why}",
             keys: &[SelectWeapon],
             target: |_| T::Action(SelectWeapon),
-            done: |c| c.best_selected() || c.leg.over,
+            done: |c| c.best_selected() || c.store_waits() || c.leg.over,
         },
         // Faster time only for a long cruise, once ready: normal time is asked for before the
         // target (an alert), the farther out the faster time runs.
@@ -860,7 +973,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "Shows the threats around {name} and the way to it, for the run",
             keys: &[Maps],
             target: |c| c.page_button(Page::Tactical),
-            done: |c| c.passed || c.page(Page::Tactical).is_some() || c.leg.over,
+            done: |c| c.passed || c.shows(Page::Tactical) || c.leg.over,
         },
         // The attack mode before the camera, the mode brings its own formats back (the camera's
         // page is then chosen in it, and stays).
@@ -987,7 +1100,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "In range (the HUD's cue), release it; again until {name} is destroyed{how}",
             keys: &[FireWeapon],
             target: |_| T::Stick,
-            done: |c| c.leg.over,
+            done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
             only: air,
@@ -996,7 +1109,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "In range (the HUD's cue), launch it; again until {name} goes down{how}",
             keys: &[FireWeapon],
             target: |_| T::Stick,
-            done: |c| c.leg.over,
+            done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
             only: photo,
@@ -1005,7 +1118,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "Nose on {name}, close enough (the HUD's cue): the trigger takes a frame{how}",
             keys: &[FireWeapon],
             target: |_| T::Stick,
-            done: |c| c.leg.over,
+            done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
             only: supplies,
@@ -1014,7 +1127,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "Press the trigger over the radio beacon, when the HUD says DROP SUPPLIES NOW",
             keys: &[FireWeapon],
             target: |_| T::Stick,
-            done: |c| c.leg.over,
+            done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
             only: land_jets,
@@ -1077,7 +1190,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             detail: "Close it to get back to stealth: open bays are seen by the radars",
             keys: &[BayDoors],
             target: |_| T::Action(BayDoors),
-            done: |c| !c.a.bay_open,
+            done: |c| !c.a.bay_open || c.jammed,
         },
         Step {
             only: attack,
@@ -1736,7 +1849,8 @@ pub(super) fn advance(
     let gun = sim.has_gun() && sim.gun_ammo() > 0;
     let lock = sim.targeting();
     let (lights, stores, tracked) = (sim.lights(), sim.stores(), sim.identification().2 > 0);
-    let fire = sim.damage_effects().bits & stealth_sim::dmg::FIRE != 0;
+    let damage = sim.damage_effects();
+    let (fire, jammed) = (damage.bits & stealth_sim::dmg::FIRE != 0, damage.doors_jammed);
     let accel = time_accel.on();
     let time_back_km = NORMAL_TIME_KM[(time_accel.level as usize).min(NORMAL_TIME_KM.len() - 1)];
     let zoom = zoom(&mfd);
@@ -1771,6 +1885,11 @@ pub(super) fn advance(
                     _ => lock.ground.is_some(),
                 },
                 best: best_store(o.aim, o.class, &carried, gun, data),
+                mode: match o.aim {
+                    Aim::Air => Some(Hud::Air),
+                    Aim::Ground => Some(Hud::Gnd),
+                    Aim::Photo | Aim::Drop | Aim::Land => None,
+                },
             }
         }
         Leg::Return => LegState {
@@ -1786,6 +1905,7 @@ pub(super) fn advance(
             past: false,
             locked: false,
             best: None,
+            mode: None,
         },
     };
 
@@ -1832,6 +1952,7 @@ pub(super) fn advance(
             stores,
             tracked,
             fire,
+            jammed,
             accel,
             bingo: settings.aircraft.spec().flight().bingo,
         };
@@ -1867,6 +1988,7 @@ pub(super) fn advance(
         stores,
         tracked,
         fire,
+        jammed,
         accel,
         bingo: settings.aircraft.spec().flight().bingo,
     };
@@ -1947,8 +2069,18 @@ impl Parts<'_, '_> {
     fn entity(&self, target: Target, mfd: &MfdState) -> Option<Entity> {
         let by_action =
             |a: Action| press_target(self.controls.iter().map(|(e, c, _)| (e, c)), a, mfd);
+        // A command's or an effect's key: a part that presses that key (`presses_key`).
+        let by_key = |a: Action| {
+            let keys = self.controls.iter().filter(|(_, c, _)| presses_key(c.effect, a, mfd));
+            press_target(keys.map(|(e, c, _)| (e, c)), a, mfd)
+        };
         let find = |f: &dyn Fn(Effect) -> bool| {
             self.controls.iter().find(|(_, c, _)| f(c.effect)).map(|(e, ..)| e)
+        };
+        // A bezel button or a panel's control sends the command.
+        let sends = |e: Effect, cmd: MfdCmd| match e {
+            Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)),
+            e => e == Effect::Mfd(cmd),
         };
         match target {
             Target::None => None,
@@ -1958,14 +2090,13 @@ impl Parts<'_, '_> {
                 .or_else(|| find(&|e| e == Effect::HudMode(1)))
                 .or_else(|| by_action(Action::HudMode)),
             Target::Effect(effect) => {
-                find(&|e| e == effect).or_else(|| by_action(effect.action(mfd)?))
+                find(&|e| e == effect).or_else(|| by_key(effect.action(mfd)?))
             }
             // The classic panel has no bezel buttons: its cap for the command's key.
-            Target::Cmd(cmd) => find(&|e| {
-                matches!(e, Effect::Osb(side, slot)
-                    if osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)))
-            })
-            .or_else(|| by_action(crate::mfd::cmd_action(cmd))),
+            Target::Cmd(cmd) => {
+                find(&|e| sends(e, cmd)).or_else(|| by_key(crate::mfd::cmd_action(cmd)))
+            }
+            Target::Button(cmd, key) => find(&|e| sends(e, cmd)).or_else(|| by_key(key)),
             Target::Display(role) => {
                 self.displays.iter().find(|(_, r)| **r == role).map(|(e, _)| e)
             }
@@ -1982,9 +2113,9 @@ impl Parts<'_, '_> {
             }),
             Target::Waypoint(a) => by_action(a).or_else(|| {
                 let page = if !mfd.modern {
-                    Target::Action(Action::SelectWaypoint)
+                    Target::Effect(Effect::Action(Action::SelectWaypoint))
                 } else if mfd.av.shown(Format::Hsi).is_none() {
-                    format_button(mfd, MfdSide::Right, Format::Hsi)
+                    format_button(mfd, page_side(&mfd.av), Format::Hsi, a)
                 } else {
                     return None;
                 };
@@ -2278,6 +2409,7 @@ mod tests {
             stores: (0, 0, 0),
             tracked: false,
             fire: false,
+            jammed: false,
             accel: false,
             bingo: 1500.0,
         }
@@ -2442,14 +2574,55 @@ mod tests {
         // The cruise on the route: the DOS era map (on the left) wants the WAY page up first.
         let dos = MfdState { modern: false, hires: false, ..default() };
         let target = |mfd: &MfdState| ctx(&a, &hud, mfd).route_way();
-        assert_eq!(target(&dos), Target::Action(Action::SelectWaypoint));
+        assert_eq!(target(&dos), Target::Effect(Effect::Action(Action::SelectWaypoint)));
         let dos_way = MfdState { modern: false, hires: false, right: RightMfd::Way, ..default() };
         assert_eq!(target(&dos_way), Target::Display(CanvasRole::Left));
         let hires = MfdState { modern: false, hires: true, ..default() };
         assert_eq!(target(&hires), Target::Display(CanvasRole::Left));
         // The modern MAP format first (the HSD shows on the left).
         let modern = MfdState { modern: true, ..default() };
-        assert!(matches!(target(&modern), Target::Cmd(_)));
+        assert!(matches!(target(&modern), Target::Button(_, Action::Maps)));
+    }
+
+    /// A jammed bay (it no longer closes) and a store spent without hitting (nothing left to
+    /// fire) do not hold the lesson: the way on to the next objective, then home.
+    #[test]
+    fn a_jammed_bay_or_a_spent_store_moves_on() {
+        let (mut a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        a.bay_open = true;
+        let close = OBJECTIVE_STEPS.iter().find(|s| s.title == "Close the weapon bay").unwrap();
+        let c = ctx(&a, &hud, &mfd);
+        assert!(!(close.done)(&c));
+        assert!((close.done)(&Ctx { jammed: true, ..c }));
+        let shots = ["Fire the {weapon}", "Take the photo", "Drop the supplies"];
+        for step in OBJECTIVE_STEPS.iter().filter(|s| shots.contains(&s.title)) {
+            let armed = LegState { best: Some(Store::Gun), ..default() };
+            assert!(!(step.done)(&Ctx { leg: armed, ..ctx(&a, &hud, &mfd) }), "{}", step.title);
+            assert!((step.done)(&ctx(&a, &hud, &mfd)), "{}", step.title);
+        }
+    }
+
+    /// With the realistic avionics a weapon is selected in its HUD mode only: the store's steps
+    /// wait for the attack mode, then come back (in NAV, SEL could not select it).
+    #[test]
+    fn the_store_waits_for_its_mode() {
+        let a = Aircraft::new_on_runway(0.0);
+        let step = |t: &str| OBJECTIVE_STEPS.iter().find(|s| s.title == t).unwrap();
+        let (page, select) = (step("Weapons page"), step("Select the {weapon}"));
+        let leg = LegState { best: Some(Store::Gun), mode: Some(Hud::Gnd), ..default() };
+        for modern in [false, true] {
+            // The SMS not up (the classic map and TAC page, the modern HSD and TGP).
+            let mut mfd = MfdState { modern, right: RightMfd::Way, ..default() };
+            mfd.av.formats[1] = Format::Tgp;
+            for mode in [Hud::Nav, Hud::Gnd] {
+                let hud = HudState { mode, ..default() };
+                let c = Ctx { leg, ..ctx(&a, &hud, &mfd) };
+                let waits = modern && mode == Hud::Nav;
+                assert_eq!((page.done)(&c), waits, "modern {modern}, {mode:?}");
+                assert_eq!((select.done)(&c), waits, "modern {modern}, {mode:?}");
+            }
+        }
     }
 
     /// The autopilot asked for on (to the target) and off (for the attack) never at the same
@@ -2712,12 +2885,15 @@ mod tests {
             .iter()
             .position(|&f| f == Format::Map)
             .unwrap() as u8;
-        assert_eq!(button(&mfd, Page::Map), Target::Cmd(MfdCmd::Row(MfdSide::Left, map)));
+        assert_eq!(
+            button(&mfd, Page::Map),
+            Target::Button(MfdCmd::Row(MfdSide::Left, map), Action::Maps)
+        );
         // One MFD (the Tornado's): the right MFD's formats come up on the left one.
         let mut one = MfdState { modern: true, ..default() };
         one.av.set_mfds(1);
         for p in [Page::Orders, Page::Camera] {
-            let Target::Cmd(MfdCmd::Row(side, _) | MfdCmd::Assign(side, _)) = button(&one, p)
+            let Target::Button(MfdCmd::Row(side, _) | MfdCmd::Assign(side, _), _) = button(&one, p)
             else {
                 panic!("{p:?}")
             };
@@ -2726,7 +2902,9 @@ mod tests {
         // Every button a modern page step points at is on the MFDs.
         let pages = [Page::Orders, Page::Weapons, Page::Waypoints, Page::Tactical, Page::Map];
         for p in pages.into_iter().chain([Page::Camera]) {
-            let Target::Cmd(cmd) = button(&mfd, p) else { panic!("{p:?}") };
+            let (Target::Cmd(cmd) | Target::Button(cmd, _)) = button(&mfd, p) else {
+                panic!("{p:?}")
+            };
             let on_mfd = [MfdSide::Left, MfdSide::Right].into_iter().any(|side| {
                 (0..crate::mfd::OSB_COUNT)
                     .any(|slot| osb(side, slot, &mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)))
@@ -2829,8 +3007,7 @@ mod tests {
                     let c = ctx(&Aircraft::new_on_runway(0.0), &HudState::default(), &mfd)
                         .page_button(Page::Orders);
                     let a = match c {
-                        Target::Cmd(cmd) => crate::mfd::cmd_action(cmd),
-                        Target::Action(a) => a,
+                        Target::Button(_, a) | Target::Effect(Effect::Action(a)) => a,
                         t => panic!("{t:?}"),
                     };
                     assert!(has(a), "{model}: {a:?}");
@@ -2840,5 +3017,168 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A pilot who presses what the arrow points at brings every page up, in every aircraft's
+    /// cockpit and with both avionics: the lesson's pages in its order, from the flight's first
+    /// formats (`mfd::reset_mfd`), the keys and buttons working as in flight (`mfd::mfd_keys`).
+    /// Returns what went wrong: a page the arrow never brings up, a part not in the cockpit.
+    fn follow_the_arrow(kind: crate::aircraft::AircraftKind, classic: bool) -> Vec<String> {
+        use super::super::controls::parse_effect;
+        use crate::input::ActionEvent;
+        use crate::mfd::{MapRaster, MfdCommand, TrackCam, mfd_keys, reset_mfd};
+        let mut settings = Settings::from_args();
+        settings.aircraft = kind;
+        settings.classic_avionics = classic;
+        let model = settings.cockpit().1;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models");
+        let glb = std::fs::read(dir.join(format!("{model}.glb"))).unwrap();
+        let len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let json: serde_json::Value = serde_json::from_slice(&glb[20..20 + len]).unwrap();
+        let effects: Vec<Effect> = json["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|n| parse_effect(n["extras"]["control"].as_str()?))
+            .collect();
+        let mut app = App::new();
+        app.add_message::<ActionEvent>()
+            .add_message::<MfdCommand>()
+            .add_message::<crate::hotas::TgpZoomAxis>()
+            .init_resource::<MapRaster>()
+            .init_resource::<TrackCam>()
+            .init_resource::<HudState>()
+            .init_resource::<crate::hud::Stores>()
+            .init_resource::<MfdState>()
+            .insert_resource(settings)
+            .add_systems(Startup, reset_mfd)
+            .add_systems(Update, mfd_keys);
+        app.update();
+        let (a, hud) = (Aircraft::new_on_runway(0.0), HudState::default());
+        // The part the arrow points at, as `Parts::entity` finds it (a key's: a bezel button or
+        // a cap, not lit, first).
+        let key_part = |a: Action, mfd: &MfdState, keyed: bool| {
+            let lit = |e: &Effect| match e {
+                Effect::Osb(side, slot) => osb(*side, *slot, mfd).is_some_and(|o| o.2),
+                _ => false,
+            };
+            let mut keys: Vec<Effect> = effects
+                .iter()
+                .copied()
+                .filter(|&e| if keyed { presses_key(e, a, mfd) } else { e.action(mfd) == Some(a) })
+                .collect();
+            keys.sort_by_key(|e| (!matches!(e, Effect::Osb(..) | Effect::Action(_)), lit(e)));
+            keys.first().copied()
+        };
+        let sends = |e: Effect, cmd: MfdCmd, mfd: &MfdState| match e {
+            Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)),
+            e => e == Effect::Mfd(cmd),
+        };
+        let find = |f: &dyn Fn(Effect) -> bool| effects.iter().copied().find(|&e| f(e));
+        let part = |t: Target, mfd: &MfdState| match t {
+            Target::Action(a) => key_part(a, mfd, false),
+            Target::Effect(e) => find(&|f| f == e).or_else(|| key_part(e.action(mfd)?, mfd, true)),
+            Target::Cmd(cmd) => find(&|e| sends(e, cmd, mfd))
+                .or_else(|| key_part(crate::mfd::cmd_action(cmd), mfd, true)),
+            Target::Button(cmd, key) => {
+                find(&|e| sends(e, cmd, mfd)).or_else(|| key_part(key, mfd, true))
+            }
+            Target::Zoom => {
+                let cmd = zoom_cmds(mfd)[0];
+                find(&|e| sends(e, cmd, mfd))
+                    .or_else(|| key_part(crate::mfd::cmd_action(cmd), mfd, true))
+            }
+            _ => None,
+        };
+        // Pressing a part, as `Fire::fire` does.
+        let press = |app: &mut App, effect: Effect, mfd: &MfdState| {
+            let world = app.world_mut();
+            match effect {
+                Effect::Action(a) => {
+                    world.write_message(ActionEvent(a));
+                }
+                Effect::LeftPage(p) if mfd.left != p => {
+                    world.write_message(ActionEvent(Action::Maps));
+                }
+                Effect::LeftPage(_) => {}
+                Effect::Mfd(cmd) => {
+                    world.write_message(MfdCommand(cmd));
+                }
+                Effect::Osb(side, slot) => match osb(side, slot, mfd).map(|o| o.1) {
+                    Some(OsbFn::Cmd(cmd)) => {
+                        world.write_message(MfdCommand(cmd));
+                    }
+                    Some(OsbFn::Action(a)) => {
+                        world.write_message(ActionEvent(a));
+                    }
+                    _ => {}
+                },
+                e => panic!("{e:?}"),
+            }
+            app.update();
+        };
+        let label = |effect: Effect, mfd: &MfdState| match effect {
+            Effect::Osb(side, slot) => format!("{:?}", osb(side, slot, mfd)),
+            e => format!("{e:?}"),
+        };
+        let mut wrong = Vec::new();
+        // The pages in the lesson's order (the discovery, then an objective's).
+        let pages = [
+            Page::Map,
+            Page::Waypoints,
+            Page::Tactical,
+            Page::Orders,
+            Page::Weapons,
+            Page::Tactical,
+            Page::Camera,
+        ];
+        for page in pages {
+            // The attack mode before the camera: the mode brings its own formats back.
+            if page == Page::Camera {
+                app.world_mut().resource_mut::<HudState>().mode = Hud::Gnd;
+                app.update();
+            }
+            let mut pressed = Vec::new();
+            loop {
+                let mfd = app.world().resource::<MfdState>().clone();
+                let c = ctx(&a, &hud, &mfd);
+                if c.shows(page) {
+                    break;
+                }
+                if pressed.len() == 6 {
+                    wrong.push(format!("{page:?}: still not up, pressed {pressed:?}"));
+                    break;
+                }
+                // No part to point at: the box alone, and the step's key.
+                let effect =
+                    part(c.page_button(page), &mfd).unwrap_or(Effect::Action(page_key(page)));
+                pressed.push(label(effect, &mfd));
+                press(&mut app, effect, &mfd);
+            }
+            // The HSD's (the TAC page's) zoom, the step after the tactical page.
+            let mfd = app.world().resource::<MfdState>().clone();
+            if page == Page::Tactical && ctx(&a, &hud, &mfd).page(page).is_some() {
+                let effect = part(Target::Zoom, &mfd).unwrap_or(Effect::Action(Action::MapZoomIn));
+                press(&mut app, effect, &mfd);
+                if zoom(app.world().resource::<MfdState>()) == zoom(&mfd) {
+                    wrong.push(format!("zoom: {} does not zoom", label(effect, &mfd)));
+                }
+            }
+        }
+        wrong
+    }
+
+    /// No page step is stuck, in any aircraft with either avionics.
+    #[test]
+    fn the_arrow_brings_every_page_up() {
+        let mut wrong = Vec::new();
+        for kind in crate::aircraft::AircraftKind::ALL {
+            for classic in [false, true] {
+                for w in follow_the_arrow(kind, classic) {
+                    wrong.push(format!("{kind:?} classic={classic}: {w}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
     }
 }
