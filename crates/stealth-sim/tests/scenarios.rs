@@ -5459,7 +5459,11 @@ fn apkws_homes_on_the_laser_spot() {
     p.cmd = Commands::default();
     let (bursts, events) = rockets_down(&mut sim, &mut p);
     assert_eq!(bursts.len(), 2);
+    // The spot: the middle of the map unit the pod's ground point is in, where the vehicle is
+    // drawn.
     let [e, n] = stealth_sim::asw::map_metres((mx + 10, my - 64));
+    let half = aaa::M_PER_MAP / 2.0;
+    let (e, n) = (e + half, n - half);
     for b in &bursts {
         let miss = (b[0] - e).hypot(b[1] - n);
         assert!(miss < 6.0, "{miss:.1} m off the spot");

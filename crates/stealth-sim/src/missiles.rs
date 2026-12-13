@@ -102,7 +102,8 @@ impl Sim {
             match self.units.get(k as usize).filter(|u| !u.destroyed) {
                 Some(u) => {
                     let (ux, uy) = u.map_xy();
-                    (x, y) = (ux.round() as i32, uy.round() as i32);
+                    // The map unit it stands in (the weapons aim at its middle).
+                    (x, y) = (ux.floor() as i32, uy.floor() as i32);
                     self.pl.spi = Some((x, y));
                 }
                 None => self.pl.spi_unit = None,

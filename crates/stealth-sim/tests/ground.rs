@@ -341,8 +341,9 @@ fn a_designated_vehicle_carries_the_point_with_it() {
         sim.step(&p, 15);
     }
     let now = sim.objects()[0];
-    let u = sim.units()[0];
-    assert_eq!((now.x, now.y), (u.x, u.y));
+    // The map unit it stands in (the weapons aim at its middle).
+    let (ux, uy) = sim.units()[0].map_xy();
+    assert_eq!((now.x, now.y), (ux.floor() as i32, uy.floor() as i32));
     // 200 m east in ten seconds.
     assert!((now.x - start.x - 13).abs() <= 1, "{start:?} -> {now:?}");
     assert_eq!(sim.targeting().ground, Some(0));

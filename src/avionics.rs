@@ -4408,11 +4408,8 @@ pub(crate) fn update_pod(
             }
             Some(p) => {
                 let (e, n, _) = bevy_to_wu(p);
-                designate.write(PodDesignate(
-                    (e / 32.0).round() as i32,
-                    (0x8000 as f64 - n / 32.0).round() as i32,
-                    true,
-                ));
+                let (x, y) = crate::combat::map_cell(e, n);
+                designate.write(PodDesignate(x, y, true));
                 hud.mode = HudMode::Gnd;
                 tgp.mode = TgpMode::Slaved;
             }
@@ -4989,7 +4986,8 @@ fn gm_pick(
         Some(RadarTarget::Tile(x, y)) => GmPick::Point(x, y),
         None => {
             let g = view.to_world(cursor);
-            GmPick::Ground((g.x / 32.0).round() as i32, (0x8000 as f64 - g.y / 32.0).round() as i32)
+            let (x, y) = crate::combat::map_cell(g.x, g.y);
+            GmPick::Ground(x, y)
         }
     };
     (pick, near.map(|n| n.0))

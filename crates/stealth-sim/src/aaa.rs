@@ -681,6 +681,15 @@ impl GroundUnit {
             None => (self.x as f64, self.y as f64),
         }
     }
+
+    /// Where it is drawn (map units, y south): one without a position of its own in the middle
+    /// of its map unit.
+    pub fn drawn_xy(&self) -> (f64, f64) {
+        match self.fine {
+            Some(_) => self.map_xy(),
+            None => (self.x as f64 + 0.5, self.y as f64 + 0.5),
+        }
+    }
 }
 
 /// A shell in flight (metres, x east, y north, z up; m/s).
@@ -1490,10 +1499,11 @@ impl Sim {
             .iter()
             .zip(&self.event_credit)
             .filter_map(|(e, &by)| match *e {
+                // In the middle of its map unit, as it is drawn and as the weapons aim.
                 SimEvent::Explosion { x, y, alt, kind }
                     if alt < 60 && kind != -1 && kind != -16 =>
                 {
-                    Some((x as f64, y as f64, None, by))
+                    Some((x as f64 + 0.5, y as f64 + 0.5, None, by))
                 }
                 SimEvent::RoundImpact { x, y, .. } => {
                     Some((x as f64 / fine, y as f64 / fine, round(self, by), by))
@@ -1554,7 +1564,9 @@ impl Sim {
                 continue;
             }
             let (ux, uy) = u.map_xy();
-            if (x as f64 - ux).hypot(y as f64 - uy) >= blast_radius(u.kind) * scale {
+            // (The middle of the map unit it goes off in, as drawn.)
+            let (bx, by) = (x as f64 + 0.5, y as f64 + 0.5);
+            if (bx - ux).hypot(by - uy) >= blast_radius(u.kind) * scale {
                 continue;
             }
             self.units[k].destroyed = true;

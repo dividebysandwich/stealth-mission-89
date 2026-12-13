@@ -352,8 +352,9 @@ impl Sim {
         }
         self.activate(owner);
         let (x, y) = self.pl.last_input.pod.and_then(|p| p.ground)?;
-        // On the map point as a ground unit standing on it is (`GroundUnit::map_xy`).
+        // The middle of the map unit, as the missiles aim.
         let [e, n] = crate::asw::map_metres((x, y));
+        let (e, n) = (e + 0.5 * M_PER_MAP, n - 0.5 * M_PER_MAP);
         Some([e, n, self.rocket_ground(e, n)])
     }
 
@@ -455,7 +456,7 @@ impl Sim {
                 if u.destroyed || u.gone || u.kind.structure() {
                     return None;
                 }
-                let (x, y) = u.map_xy();
+                let (x, y) = u.drawn_xy();
                 let at = [x * M_PER_MAP, (0x8000 as f64 - y) * M_PER_MAP];
                 let d = (at[0] - e).hypot(at[1] - n);
                 (d < head.blast_m).then_some((k, d))

@@ -457,10 +457,8 @@ pub(crate) fn fly(
         if wait > dt {
             attack.again = Some((p, wait - dt));
         } else if let Some(c) = combat.as_deref_mut() {
-            c.designate_at(
-                (p.0 / 32.0).round() as i32,
-                (0x8000 as f64 - p.1 / 32.0).round() as i32,
-            );
+            let (x, y) = crate::combat::map_cell(p.0, p.1);
+            c.designate_at(x, y);
         }
         return;
     }
