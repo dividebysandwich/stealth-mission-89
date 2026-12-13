@@ -9,6 +9,10 @@
 //! shows, with daylight twins of the scene's materials. A theater library's model (the ships,
 //! the SAM sites) is drawn with that theater's day palette, and its file is loaded when it is
 //! first looked at.
+//!
+//! A seat's view draws the cockpit as the flight does: near the origin (a part a millimetre over
+//! the panel would shake and flicker against it as the view turns far from it), with the MSAA
+//! option and the eye camera's mip bias.
 
 use std::collections::HashMap;
 
@@ -23,10 +27,13 @@ use stealth_i18n::{t, t_lines};
 use stealth_mission::{Era, Years};
 use stealth_sim::aaa::GroundKind;
 
+use crate::aircraft::AircraftKind;
 use crate::aircraft_preview::{DayLit, Twins, day_globals, twin};
 use crate::camera::{OffscreenCamera, PREVIEW_LAYER};
+use crate::cockpit3d::scene::{SceneCockpits, SceneScreens, Screen, Seat};
 use crate::layout::{Split, screen_window};
 use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, footer_rule, icon};
+use crate::mfd::MfdSide;
 use crate::models::{LodBias, LodMesh, ModelAssets, ModelLibrary, ModelState};
 use crate::palette::VgaPalette;
 use crate::palette_material::{
@@ -46,8 +53,15 @@ const W: u32 = 1200;
 const H: u32 = 700;
 /// Where the model stands: far below the menu's scene and away from the aircraft preview's.
 const AT: Vec3 = Vec3::new(8000.0, -30_000.0, 0.0);
+/// Where a seat's cockpit stands: near the origin, where `f32` positions are a hundredth of a
+/// millimetre apart (two millimetres at `AT`), like the flight's eye with its floating origin.
+/// Only the preview's camera draws its layer, so the menu's scene there does not matter.
+const COCKPIT_AT: Vec3 = Vec3::new(0.0, -200.0, 0.0);
 /// Vertical field of view (degrees).
 const FOV: f32 = 30.0;
+const COCKPIT_FOV: f32 = 62.0;
+const COCKPIT_ZOOM: (f32, f32) = (0.8, 3.0);
+const COCKPIT_TILT: (f32, f32) = (-1.25, 1.25);
 /// How much of the distance that shows the whole box round the model the view keeps at zoom 1
 /// (a model fills far less than its box).
 const FRAMED: f32 = 0.72;
@@ -77,7 +91,18 @@ pub struct ReferencePlugin;
 impl Plugin for ReferencePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ReferenceWindow::from_args())
-            .add_systems(Update, update.run_if(resource_exists::<crate::palette::Palette>))
+            .add_systems(
+                Update,
+                (
+                    update,
+                    update_cockpit,
+                    (draw_cockpit_screens, draw_cockpit_instruments)
+                        .after(crate::menu_scene::ShotSet),
+                )
+                    .chain()
+                    .run_if(in_state(AppState::Menu))
+                    .run_if(resource_exists::<crate::palette::Palette>),
+            )
             .add_systems(OnExit(AppState::Menu), cleanup);
     }
 }
@@ -132,6 +157,38 @@ enum Setting {
     Air,
     Ground,
     Water,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum View {
+    External,
+    Front,
+    Back,
+    Side,
+}
+
+impl View {
+    const ALL: [Self; 4] = [Self::External, Self::Front, Self::Back, Self::Side];
+
+    fn title(self) -> &'static str {
+        t!(match self {
+            Self::External => "ref-view-external",
+            Self::Front => "ref-view-front",
+            Self::Back => "ref-view-back",
+            Self::Side => "ref-view-side",
+        })
+    }
+
+    fn zoom_range(self) -> (f32, f32) {
+        if self == Self::External { ZOOM } else { COCKPIT_ZOOM }
+    }
+}
+
+/// A cockpit model and the camera's displacement from its design eye.
+#[derive(Clone, Copy)]
+struct CockpitView {
+    seat: Seat,
+    offset: Vec3,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,6 +316,51 @@ fn years_of(name: &str) -> Years {
 }
 
 impl Entry {
+    /// Entries sharing an airframe model share its cockpit options.
+    fn aircraft(&self) -> Option<AircraftKind> {
+        crate::menu::AIRCRAFT.into_iter().find(|k| k.spec().model == self.node)
+    }
+
+    fn cockpit_view(kind: AircraftKind, view: View) -> Option<CockpitView> {
+        let spec = kind.spec();
+        let seat = match view {
+            View::External => return None,
+            View::Front => Seat::Cockpit(kind),
+            View::Back | View::Side => {
+                if let Some(crew) = &spec.gunner_seat {
+                    let alongside = (crew.eye.x - spec.eye.x).abs() > 0.1;
+                    if alongside == (view == View::Side) {
+                        return Some(CockpitView { seat: Seat::Crew(kind), offset: Vec3::ZERO });
+                    }
+                }
+                match view {
+                    // These flight decks include both seats, mirrored about the centreline.
+                    View::Side
+                        if matches!(
+                            kind,
+                            AircraftKind::UH60
+                                | AircraftKind::MH60R
+                                | AircraftKind::CH47
+                                | AircraftKind::C5
+                                | AircraftKind::AC130
+                        ) =>
+                    {
+                        return Some(CockpitView {
+                            seat: Seat::Cockpit(kind),
+                            offset: Vec3::X * (-2.0 * spec.eye.x),
+                        });
+                    }
+                    View::Back if kind == AircraftKind::AC130 => {
+                        Seat::Console(crate::cockpit3d::GUNNER_CONSOLE_MODEL)
+                    }
+                    View::Back => Seat::Console(spec.console.as_ref()?.model),
+                    _ => return None,
+                }
+            }
+        };
+        Some(CockpitView { seat, offset: Vec3::ZERO })
+    }
+
     /// Metres per model unit, as the game draws it.
     fn scale(&self) -> f32 {
         match self.file {
@@ -509,6 +611,10 @@ pub struct ReferenceWindow {
     /// The era filter ([`Era::Native`]: every era).
     era: Era,
     selected: usize,
+    view: View,
+    cockpit_look: Vec2,
+    cockpit_zoom: f32,
+    cockpit: Option<(usize, View, Entity)>,
     /// The view round the model: its turn and tilt (radians) and zoom, and whether it still
     /// turns by itself.
     yaw: f32,
@@ -554,6 +660,18 @@ impl ReferenceWindow {
             .flatten()
             .map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect())
             .unwrap_or_default();
+        // A seat's view instead (`--reference-view` then turns the look round the eye).
+        let seat = match after("--reference-seat").flatten().map(String::as_str) {
+            Some("front") => Some(View::Front),
+            Some("back") => Some(View::Back),
+            Some("side") => Some(View::Side),
+            _ => None,
+        };
+        let look = seat.map(|_| {
+            let angle = |i: usize| view.get(i).map_or(0.0, |d: &f32| d.to_radians());
+            (Vec2::new(angle(0), angle(1)), view.get(2).copied().unwrap_or(1.0))
+        });
+        let view = if seat.is_some() { Vec::new() } else { view };
         Self {
             open: after("--open-reference").is_some(),
             entries,
@@ -561,10 +679,14 @@ impl ReferenceWindow {
             side: None,
             era: Era::Native,
             selected,
+            view: seat.unwrap_or(View::External),
+            cockpit_look: look.map_or(Vec2::ZERO, |l| l.0),
+            cockpit_zoom: look.map_or(1.0, |l| l.1),
+            cockpit: None,
             yaw: view.first().map_or(START.0, |d| d.to_radians()),
             pitch: view.get(1).map_or(START.1, |d| d.to_radians()),
             zoom: view.get(2).copied().unwrap_or(1.0),
-            turning: view.is_empty(),
+            turning: view.is_empty() && seat.is_none(),
             reveal: true,
             image: None,
             texture: None,
@@ -595,10 +717,26 @@ impl ReferenceWindow {
     fn select(&mut self, i: usize) {
         if self.selected != i {
             self.selected = i;
+            self.select_view(View::External);
             self.zoom = 1.0;
             self.pitch = START.1;
             self.turning = true;
         }
+    }
+
+    fn select_view(&mut self, view: View) {
+        if self.view != view {
+            self.view = view;
+            self.cockpit_look = Vec2::ZERO;
+            self.cockpit_zoom = 1.0;
+        }
+    }
+
+    fn zoom_by(&mut self, factor: f32) {
+        let (low, high) = self.view.zoom_range();
+        let zoom =
+            if self.view == View::External { &mut self.zoom } else { &mut self.cockpit_zoom };
+        *zoom = (*zoom * factor).clamp(low, high);
     }
 
     /// After a filter changed: the chosen unit stays if it is still listed, else the first.
@@ -745,6 +883,7 @@ fn list(ui: &mut egui::Ui, w: &mut ReferenceWindow, width: f32, height: f32) {
 /// turns, scrolled over it zooms.
 fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
     let Some(e) = w.entries.get(w.selected) else { return };
+    let aircraft = e.aircraft();
     let top = ui.cursor().top();
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(e.name.text()).size(22.0).color(BRIGHT));
@@ -770,23 +909,37 @@ fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
     };
     if resp.dragged() {
         let d = resp.drag_delta();
-        let (low, high) = w.tilt();
-        w.yaw = (w.yaw - d.x * DRAG).rem_euclid(std::f32::consts::TAU);
-        w.pitch = (w.pitch + d.y * DRAG).clamp(low, high);
-        w.turning = false;
+        if w.view == View::External {
+            let (low, high) = w.tilt();
+            w.yaw = (w.yaw - d.x * DRAG).rem_euclid(std::f32::consts::TAU);
+            w.pitch = (w.pitch + d.y * DRAG).clamp(low, high);
+            w.turning = false;
+        } else {
+            w.cockpit_look.x = (w.cockpit_look.x - d.x * DRAG).rem_euclid(std::f32::consts::TAU);
+            w.cockpit_look.y =
+                (w.cockpit_look.y - d.y * DRAG).clamp(COCKPIT_TILT.0, COCKPIT_TILT.1);
+        }
     }
     if resp.hovered() {
         // The wheel (the headset's thumbstick) zooms here instead of scrolling the window.
         let scroll = ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta).y);
         let pinch = ui.input(|i| i.zoom_delta());
-        w.zoom = (w.zoom * (scroll * ZOOM_STEP).exp() * pinch).clamp(ZOOM.0, ZOOM.1);
+        w.zoom_by((scroll * ZOOM_STEP).exp() * pinch);
     }
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if crate::menu::icon_button(ui, icon::ZOOM_OUT).clicked() {
-            w.zoom = (w.zoom / 1.3).clamp(ZOOM.0, ZOOM.1);
+            w.zoom_by(1.0 / 1.3);
         }
         if crate::menu::icon_button(ui, icon::ZOOM_IN).clicked() {
-            w.zoom = (w.zoom * 1.3).clamp(ZOOM.0, ZOOM.1);
+            w.zoom_by(1.3);
+        }
+        for view in View::ALL {
+            if (view == View::External
+                || aircraft.and_then(|k| Entry::cockpit_view(k, view)).is_some())
+                && ui.selectable_label(w.view == view, view.title()).clicked()
+            {
+                w.select_view(view);
+            }
         }
         ui.label(egui::RichText::new(t!("ref-hint")).small().color(DIM));
     });
@@ -804,15 +957,22 @@ fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
 struct ReferenceModel;
 
 #[derive(Component)]
-struct ReferenceCamera;
+pub(crate) struct ReferenceCamera;
 
 #[derive(Component)]
 struct Patch;
 
 fn despawn(commands: &mut Commands, w: &mut ReferenceWindow) {
+    despawn_exterior(commands, w);
+    for e in [w.camera.take(), w.cockpit.take().map(|(_, _, e)| e)].into_iter().flatten() {
+        commands.entity(e).try_despawn();
+    }
+}
+
+fn despawn_exterior(commands: &mut Commands, w: &mut ReferenceWindow) {
     let model = w.model.take().map(|(_, e)| e);
     let patch = w.patch.take().map(|(e, ..)| e);
-    for e in [w.camera.take(), model, patch].into_iter().flatten() {
+    for e in [model, patch].into_iter().flatten() {
         commands.entity(e).try_despawn();
     }
     w.reach = None;
@@ -941,12 +1101,20 @@ fn update(
                         ..default()
                     }),
                     Tonemapping::None,
+                    bevy::light::AmbientLight { brightness: 300.0, ..default() },
+                    // Until `palette::apply_msaa` gives it the MSAA option.
                     Msaa::Off,
+                    // The cockpit's labels and screens as sharp as in flight.
+                    bevy::render::camera::MipBias(crate::camera::DESKTOP_MIP_BIAS),
                     Transform::from_translation(AT + Vec3::Z * 30.0),
                     RenderLayers::layer(PREVIEW_LAYER),
                 ))
                 .id(),
         );
+    }
+    if w.view != View::External {
+        despawn_exterior(&mut commands, w);
+        return;
     }
     // The chosen unit (again when another is chosen).
     if w.model.is_some_and(|(i, _)| i != w.selected) {
@@ -1092,7 +1260,351 @@ fn update(
     *cam =
         Transform::from_translation(AT + centre + back * distance).looking_at(AT + centre, Vec3::Y);
     if let Projection::Perspective(p) = &mut *projection {
+        p.fov = FOV.to_radians();
         (p.near, p.far) = ((distance * 0.02).max(0.05), distance + radius * 8.0 + 100.0);
+    }
+}
+
+fn update_cockpit(
+    mut commands: Commands,
+    mut window: ResMut<ReferenceWindow>,
+    mut cockpits: SceneCockpits,
+    mut cams: Query<(&mut Transform, &mut Projection), With<ReferenceCamera>>,
+) {
+    let w = &mut *window;
+    if w.cockpit.is_some_and(|(i, view, _)| (i, view) != (w.selected, w.view))
+        && let Some((_, _, e)) = w.cockpit.take()
+    {
+        commands.entity(e).try_despawn();
+    }
+    if !w.open || w.view == View::External {
+        return;
+    }
+    let Some(kind) = w.entries.get(w.selected).and_then(Entry::aircraft) else { return };
+    let Some(view) = Entry::cockpit_view(kind, w.view) else { return };
+    let Some(Ok((mut camera, mut projection))) = w.camera.map(|c| cams.get_mut(c)) else { return };
+    if w.cockpit.is_none() && cockpits.ready(view.seat) {
+        let root =
+            commands.spawn((Transform::from_translation(COCKPIT_AT), Visibility::default())).id();
+        if cockpits
+            .spawn_on_layer(
+                &mut commands,
+                root,
+                view.seat,
+                None,
+                RenderLayers::layer(PREVIEW_LAYER),
+            )
+            .is_some()
+        {
+            w.cockpit = Some((w.selected, w.view, root));
+        } else {
+            commands.entity(root).try_despawn();
+        }
+    }
+    let look = w.cockpit_look;
+    *camera = Transform::from_translation(COCKPIT_AT + cockpits.eye(view.seat) + view.offset)
+        .with_rotation(Quat::from_euler(EulerRot::YXZ, look.x, look.y - 0.2, 0.0));
+    if let Projection::Perspective(p) = &mut *projection {
+        p.fov = 2.0 * ((COCKPIT_FOV.to_radians() * 0.5).tan() / w.cockpit_zoom).atan();
+        // The eye camera's near plane (`camera::spawn_rig`).
+        (p.near, p.far) = (0.05, 100.0);
+    }
+}
+
+/// The preview's cockpit while it shows: its entry, root, aircraft and seat.
+fn shown_cockpit(w: &ReferenceWindow) -> Option<(usize, Entity, AircraftKind, Seat)> {
+    let (i, view, root) = w.cockpit?;
+    if !w.open || (i, view) != (w.selected, w.view) {
+        return None;
+    }
+    let kind = w.entries.get(i).and_then(Entry::aircraft)?;
+    Some((i, root, kind, Entry::cockpit_view(kind, view)?.seat))
+}
+
+/// The sonar page's colours (`asw::mad::console_colours`).
+type SonarColours = std::sync::Arc<[u32; 256]>;
+
+/// The preview cockpit's displays named after MFDs (`Screen::Left` .. `Screen::Aux`) and the
+/// MFD side whose look (the F-15E's green MPDs) each takes.
+const PAGE_SCREENS: [(Screen, Option<MfdSide>); 7] = [
+    (Screen::Left, Some(MfdSide::Left)),
+    (Screen::Right, Some(MfdSide::Right)),
+    (Screen::Third, Some(MfdSide::Third)),
+    (Screen::Fourth, Some(MfdSide::Fourth)),
+    (Screen::Lmpd, None),
+    (Screen::Rmpd, None),
+    (Screen::Aux, None),
+];
+
+/// The preview cockpit's screens, drawn as the menu's scenes draw theirs: an aircraft's MFDs
+/// with the scenes' made-up pages for the aircraft shown (its pick, the same each time it is
+/// shown) and its HUD, in level flight; the AC-130 gunner's console at a moment of its orbit;
+/// the MH-60R's sensor operator's sonar page, running. After the flight's displays
+/// (`cockpit3d::displays::update_displays`, before the scenes' shots), which draw the player's
+/// aircraft's pages on the first screens they find, the preview's at times.
+#[allow(clippy::too_many_arguments)]
+fn draw_cockpit_screens(
+    window: Res<ReferenceWindow>,
+    mut screens: SceneScreens,
+    hud: crate::menu_scene::HudKit,
+    fonts: Res<crate::font::Fonts>,
+    palette: Res<crate::palette::Palette>,
+    time: Res<Time<Real>>,
+    mut sonar: Local<Option<(Entity, crate::asw::scene::SonarScene, SonarColours)>>,
+) {
+    let Some((i, root, kind, seat)) = shown_cockpit(&window) else { return };
+    screens.of_preview();
+    let t = time.elapsed_secs();
+    match seat {
+        Seat::Console(crate::cockpit3d::GUNNER_CONSOLE_MODEL) => {
+            crate::menu_scene::draw_still_console(&mut screens, t);
+            return;
+        }
+        Seat::Console(_) => {
+            use crate::cockpit3d::ConsoleScreen;
+            // (A new sonar for each look at the console; the palette's colours read once.)
+            if sonar.as_ref().is_none_or(|(r, ..)| *r != root) {
+                let page = crate::asw::scene::SonarScene::new(i as u32);
+                *sonar = Some((root, page, crate::asw::mad::console_colours(&palette)));
+            }
+            let Some((_, page, colours)) = sonar.as_mut() else { return };
+            page.step(time.delta_secs().min(0.1));
+            if let Some(mut tex) = screens.canvas(Screen::Console(ConsoleScreen::Asw)) {
+                page.draw(&mut tex, colours.clone());
+            }
+            return;
+        }
+        Seat::Cockpit(_) | Seat::Crew(_) => {}
+    }
+    let (speed, alt) = level_flight(kind);
+    let flight = crate::menu_scene::Flight { heading: 0.0, speed, kind, t };
+    // A different page on each display, as many as the pages go.
+    let shown: Vec<_> =
+        PAGE_SCREENS.into_iter().filter(|(s, _)| screens.find(*s).is_some()).collect();
+    let pages = crate::menu_scene::pick_pages(kind, shown.len(), i as u32);
+    for (k, (screen, side)) in shown.into_iter().enumerate() {
+        let Some(mut tex) = screens.canvas(screen) else { continue };
+        // Over what the flight's displays may have left on it; the F-15E's MPDs green as in
+        // flight.
+        use crate::strike_eagle::mpd;
+        tex.mono =
+            side.filter(|&s| kind == AircraftKind::F15E && mpd::mono(s)).map(|_| mpd::PHOSPHOR);
+        tex.backdrop = None;
+        tex.mask = None;
+        crate::menu_scene::draw_page(&mut tex.canvas, &fonts, pages[k % pages.len()], &flight);
+        tex.transparent = false;
+        tex.dirty = true;
+    }
+    let mode = crate::hud::HudMode::Nav;
+    hud.draw(&mut screens, kind, Quat::IDENTITY, Vec3::NEG_Z * speed, alt, mode, None, t);
+}
+
+/// The preview cockpit's flight, as its screens show it: level, at this speed (m/s) and
+/// height (m).
+fn level_flight(kind: AircraftKind) -> (f32, f32) {
+    if kind.spec().helicopter { (60.0, 60.0) } else { (220.0, 300.0) }
+}
+
+/// The A-6's radars for the preview cockpit's horizontal display and radar indicator (the
+/// menu's A-6 scene's): over the menu's theater, 13 km out from its scene's target and 450 m
+/// over the ground, heading north. Their first sweep is made in its first frames, a few
+/// milliseconds a frame, then they go on sweeping.
+#[derive(Default)]
+struct IntruderScopes {
+    /// The cockpit they were made for (a new sweep for each look at it).
+    root: Option<Entity>,
+    search: crate::ground_radar::GroundRadar,
+    terrain: crate::intruder::terrain::TerrainScan,
+    computer: crate::intruder::computer::Computer,
+    own: bevy::math::DVec2,
+    alt: f32,
+    /// Seconds of the search radar's first sweep still to make.
+    owed: f32,
+}
+
+impl IntruderScopes {
+    /// Sweeps on and gives what the scopes draw from, for the cockpit `root`.
+    fn scene<'a>(
+        &'a mut self,
+        root: Entity,
+        theater: Option<&crate::world::Theater>,
+        scenery: Option<&crate::scenery::Scenery>,
+        dt: f32,
+    ) -> crate::intruder::scope::Scene<'a> {
+        use crate::ground_radar::Ground;
+        let ground = &crate::menu_scene::RadarGround::of(theater, scenery);
+        const STEP: f32 = 1.0 / 30.0;
+        const BUDGET: std::time::Duration = std::time::Duration::from_millis(4);
+        if self.root != Some(root) {
+            let target = crate::menu_scene::land_for(0, theater, scenery);
+            let own = bevy::math::DVec2::new(target.x, -target.z - 13_000.0);
+            *self = IntruderScopes {
+                root: Some(root),
+                own,
+                alt: ground.height(own.x, own.y) + 450.0,
+                computer: crate::intruder::computer::Computer { on: true, ..default() },
+                owed: 2.0,
+                ..default()
+            };
+        }
+        let reach = crate::intruder::IntruderPanel::default().search_range.miles() as f64 * 1852.0;
+        let began = bevy::platform::time::Instant::now();
+        while self.owed > 0.0 && began.elapsed() < BUDGET {
+            self.owed -= STEP;
+            self.search.scan(STEP, self.own, self.alt, 0.0, reach, ground, &[]);
+            self.terrain.scan(self.own, 0.0, ground);
+        }
+        self.search.scan(dt, self.own, self.alt, 0.0, reach, ground, &[]);
+        self.terrain.scan(self.own, 0.0, ground);
+        self.terrain.on = true;
+        crate::intruder::scope::Scene {
+            own: self.own,
+            heading: 0.0,
+            alt: self.alt,
+            climb: 0.0,
+            computer: &self.computer,
+            radar: &self.search,
+            scan: &self.terrain,
+            keyed: None,
+        }
+    }
+}
+
+/// Draws on a preview cockpit's screen, over what the flight's displays may have left on it
+/// (their colour ramp, phosphor, ground map, see-through mask and pod picture behind).
+fn paint(
+    screens: &mut SceneScreens,
+    screen: Screen,
+    draw: impl FnOnce(&mut crate::canvas::Canvas),
+) {
+    let Some(mut tex) = screens.canvas(screen) else { return };
+    tex.set_ramp(None);
+    tex.mono = None;
+    tex.backdrop = None;
+    tex.mask = None;
+    draw(&mut tex.canvas);
+    tex.transparent = false;
+    tex.dirty = true;
+}
+
+/// The preview cockpit's other screens, drawn by the flight's own code from the menu's resting
+/// state (no aircraft flying): the data entry display (the F-15E's up-front control), the RWR
+/// scope with the pages' made-up threats, the attitude display level, the approach indexer on
+/// speed, the terrain following radar's, the A-6's and the F-14's displays, the F-35C's
+/// panoramic display; the MH-60R sensor operator's status screen.
+#[allow(clippy::too_many_arguments)]
+fn draw_cockpit_instruments(
+    window: Res<ReferenceWindow>,
+    mut screens: SceneScreens,
+    panel: crate::panel::PanelParams,
+    mfd: crate::mfd::MfdParams,
+    pcd: Res<crate::f35::pcd::PcdState>,
+    art: Res<crate::cockpit::CockpitArt>,
+    fonts: Res<crate::font::Fonts>,
+    time: Res<Time<Real>>,
+    mut touch: Local<crate::f35::pcd::TouchMap>,
+    theater: Option<Res<crate::world::Theater>>,
+    scenery: Option<Res<crate::scenery::Scenery>>,
+    mut scopes: Local<IntruderScopes>,
+) {
+    let Some((_, root, kind, seat)) = shown_cockpit(&window) else { return };
+    screens.of_preview();
+    let t = time.elapsed_secs();
+    let blink = (t * 2.0) as i32 % 2 == 0;
+    match seat {
+        Seat::Console(crate::cockpit3d::GUNNER_CONSOLE_MODEL) => return,
+        Seat::Console(_) => {
+            let info = Screen::Console(crate::cockpit3d::ConsoleScreen::Info);
+            paint(&mut screens, info, draw_asw_info);
+            return;
+        }
+        Seat::Cockpit(_) | Seat::Crew(_) => {}
+    }
+    let settings = Settings {
+        aircraft: kind,
+        gunner_cockpit: matches!(seat, Seat::Crew(_)),
+        asw_console: false,
+        vr: false,
+        ..panel.settings.clone()
+    };
+    let style = settings.cockpit().0;
+    let fonts = &*fonts;
+    paint(&mut screens, Screen::Ded, |c| panel.draw_ded_as(c, fonts, &settings));
+    let (threats, ..) = crate::mpd::threat_fixture();
+    paint(&mut screens, Screen::Rwr, |c| {
+        crate::rwr::draw_rwr(c, &threats, *panel.rwr_mode, blink);
+    });
+    paint(&mut screens, Screen::Adi, |c| {
+        // (The Rafale's standby display is the F-35C's.)
+        if kind == AircraftKind::Rafale {
+            crate::f35::isfd::draw(c, &default());
+        } else {
+            panel.draw_adi(c, style);
+        }
+    });
+    paint(&mut screens, Screen::Approach, |c| {
+        crate::panel::approach_indexer(c, (false, true, false))
+    });
+    paint(&mut screens, Screen::Tfr, |c| crate::tfr::draw(c, fonts, &panel.radar));
+    paint(&mut screens, Screen::Vdi, |c| panel.draw_vdi(c, fonts));
+    if kind == AircraftKind::A6 {
+        let dt = time.delta_secs().min(0.1);
+        let scene = scopes.scene(root, theater.as_deref(), scenery.as_deref(), dt);
+        let a6 = crate::intruder::IntruderPanel::default();
+        use crate::intruder::scope;
+        paint(&mut screens, Screen::Phd, |c| scope::draw_phd(c, fonts, &a6, &scene));
+        paint(&mut screens, Screen::Dvri, |c| scope::draw_dvri(c, fonts, &a6, &scene));
+    }
+    paint(&mut screens, Screen::Sensor, |c| panel.draw_sensor(c, fonts));
+    if kind == AircraftKind::F14 {
+        use crate::tomcat::displays as f14;
+        // The VDI repeats the HUD's symbols.
+        let (speed, alt) = level_flight(kind);
+        let mode = crate::hud::HudMode::Nav;
+        let vel = Vec3::NEG_Z * speed;
+        let hud =
+            crate::menu_scene::hud_frame(&settings, kind, Quat::IDENTITY, vel, alt, mode, None, t);
+        let inputs = f14::Inputs {
+            hud: Some(&hud),
+            fonts,
+            panel: &panel.tomcat,
+            scene: &panel.tomcat_scene,
+            radar: &panel.awg9,
+            controls: &panel.awg9_controls,
+            emitters: &threats,
+            t,
+        };
+        paint(&mut screens, Screen::F14Vdi, |c| f14::draw_vdi(c, &inputs));
+        paint(&mut screens, Screen::F14Hsd, |c| f14::draw_hsd(c, &inputs));
+        paint(&mut screens, Screen::Ddd, |c| f14::draw_ddd(c, &inputs));
+        paint(&mut screens, Screen::Tid, |c| f14::draw_tid(c, &inputs));
+        paint(&mut screens, Screen::Ecmd, |c| f14::draw_ecmd(c, &inputs));
+    }
+    paint(&mut screens, Screen::Pcd, |c| {
+        let bar = crate::f35::pcd::Bar::default();
+        crate::f35::pcd::draw(c, &mfd, &pcd, &bar, &art, fonts, &mut touch, t);
+    });
+}
+
+/// The MH-60R sensor operator's status screen (as `asw::draw_info`'s) on a quiet dip.
+fn draw_asw_info(cv: &mut crate::canvas::Canvas) {
+    use crate::font::{Align, stroke_text_at};
+    use crate::station::scope::{BLACK, CYAN, GREEN, YELLOW};
+    cv.reset_clip();
+    cv.clear(BLACK);
+    let (w, h) = (cv.w as i32, cv.h as i32);
+    cv.rect(1, 1, w - 2, h - 2, CYAN);
+    let lines = [
+        ("MH-60R SENSOR OPERATOR", YELLOW),
+        ("PILOT AI (IN DIP HOVER)", GREEN),
+        ("DIP    120 M  PASSIVE", GREEN),
+        ("BUOYS  4/4 IN THE WATER", GREEN),
+        ("MAD    ON", GREEN),
+        ("TORPEDOES  2", GREEN),
+    ];
+    for (row, (s, col)) in lines.into_iter().enumerate() {
+        let y = 16.0 + row as f32 * 19.0;
+        stroke_text_at(cv, 10.0, y, s, 8.0, 1.2, col, Align::Left);
     }
 }
 
@@ -1127,6 +1639,55 @@ mod tests {
         {
             assert!(list.iter().any(|e| e.name == UnitName::Plain(kind.name())), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn cockpit_views_follow_the_modelled_seats() {
+        use AircraftKind::*;
+
+        assert!(matches!(Entry::cockpit_view(F16, View::Front).unwrap().seat, Seat::Cockpit(F16)));
+        assert!(Entry::cockpit_view(F16, View::Back).is_none());
+        assert!(Entry::cockpit_view(F16, View::Side).is_none());
+
+        for kind in [F14, F15E, AH64] {
+            assert_eq!(Entry::cockpit_view(kind, View::Back).unwrap().seat, Seat::Crew(kind));
+            assert!(Entry::cockpit_view(kind, View::Side).is_none());
+        }
+        for kind in [A6, F111, OH58] {
+            assert_eq!(Entry::cockpit_view(kind, View::Side).unwrap().seat, Seat::Crew(kind));
+            assert!(Entry::cockpit_view(kind, View::Back).is_none());
+        }
+        let side = Entry::cockpit_view(CH47, View::Side).unwrap();
+        assert_eq!(side.seat, Seat::Cockpit(CH47));
+        assert_eq!(CH47.spec().eye.x + side.offset.x, -CH47.spec().eye.x);
+        assert!(matches!(
+            Entry::cockpit_view(MH60R, View::Back).unwrap().seat,
+            Seat::Console("cockpit_asw")
+        ));
+
+        let list = catalogue();
+        assert!(
+            list.iter().filter(|e| e.node == F4E.spec().model).all(|e| e.aircraft() == Some(F4E))
+        );
+        assert!(
+            list.iter().filter(|e| e.category == Category::Vehicle).all(|e| e.aircraft().is_none())
+        );
+    }
+
+    #[test]
+    fn switching_views_keeps_the_exterior_zoom_and_changing_units_resets_the_view() {
+        let mut w = ReferenceWindow::from_args();
+        w.zoom = 2.0;
+        w.select_view(View::Front);
+        w.zoom_by(1.3);
+        assert_eq!(w.cockpit_zoom, 1.3);
+        w.select_view(View::External);
+        assert_eq!(w.zoom, 2.0);
+        w.select_view(View::Front);
+        w.select((w.selected + 1) % w.entries.len());
+        assert_eq!(w.view, View::External);
+        assert_eq!(w.zoom, 1.0);
+        assert_eq!(w.cockpit_zoom, 1.0);
     }
 
     /// The patches take the palette's nearest colour.

@@ -36,6 +36,12 @@ mod stage;
 mod strike;
 mod weapons;
 
+// The REFERENCE window's preview cockpit shows the scenes' pages too.
+pub(crate) use cockpits::{HudKit, hud_frame};
+pub(crate) use gunship::draw_still_console;
+pub(crate) use pages::{Flight, draw as draw_page, pick as pick_pages};
+pub(crate) use stage::{RadarGround, land_for};
+
 use director::Director;
 
 pub struct MenuScenePlugin;
