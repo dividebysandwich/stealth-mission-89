@@ -3509,8 +3509,8 @@ and its armour (CAS); then send the helicopters in (INSERTION, ESCORT) or clear 
 (CAS - support armour). Command orders a free insertion against a front place by itself once nothing
 defends it any more: no SAM sites, no guns, no armour (at most every 20 minutes).
 
-**Operations.** Each front place is an operation with up to three steps: fresh RECON, its SAM sites down
-(SEAD) and its airfield destroyed (STRIKE). The board shows how far along it is under each of its
+**Operations.** Each front place is an operation with up to three steps, in this order: its SAM sites
+down (SEAD), fresh RECON and its airfield destroyed (STRIKE). The board shows how far along it is under each of its
 missions (*Operation Tabor: 2/3 prepared*, green when ready). Once every step is done and its threat
 is two or less, the helicopters go in at once, without waiting for the 20 minutes.
 
@@ -4059,14 +4059,14 @@ or outnumbered three times over, has no headquarters to lose.
   order the insertion yourself and fly its escort.
 - STRIKE the enemy's airfields near the front: for an hour or more they send no patrols, and its next
   raid is held back. Strike them again soon after their repair and they stay down longer.
-- Work through an operation: RECON, SEAD and STRIKE on one front place send the helicopters in at once.
+- Work through an operation: SEAD, RECON and STRIKE on one front place send the helicopters in at once.
 - Fly CAP over the airfield the enemy keeps raiding: while you hold it, its raids go elsewhere.
 - Take the AWACS's diverts (Alt A) on your way to a target: a raid caught on its way in saves an
   airfield, and the target will still be there.
 - The enemy goes for your weakest places. Keep the guns and SAM sites there standing, and
   intercept its insertions: a failed one keeps it away from that place for two hours.
-- Fly RECON first on a well defended place: with fresh intelligence its defences see you later
-  and you see them sooner.
+- Fly RECON before the STRIKE on a well defended place: with fresh intelligence its defences see
+  you later and you see them sooner.
 - INTERDICT when the enemy's materiel runs high: without it, it can't repair or attack.
 - Land and REARM & REFUEL rather than ending the sortie in the air: you keep the landing points
   and can fly the next mission at once.

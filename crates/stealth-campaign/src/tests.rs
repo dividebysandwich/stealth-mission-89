@@ -3212,7 +3212,7 @@ fn a_prepared_operation_sends_the_insertion_in_at_once() {
     // Not on the front: no operation.
     let rear = (0..c.places.len() as PlaceId).find(|p| !front.contains(p)).unwrap();
     assert!(c.operation(rear).is_none());
-    // Recon, SEAD and the strike done (the guns are not in the view).
+    // SEAD, recon and the strike done (the guns are not in the view).
     c.places[place as usize].intel_until = Some(c.clock + 3600.0);
     let targets: Vec<ObjectId> = c.places[place as usize]
         .defences
@@ -3229,6 +3229,30 @@ fn a_prepared_operation_sends_the_insertion_in_at_once() {
     let ev: Vec<_> = ev.into_iter().chain(c.tick(1.0, &WorldView::default(), &[])).collect();
     assert!(c.insertions.iter().any(|i| i.side == Side::Blue && i.place == place), "{:?}", ev);
     assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("prepared"))));
+}
+
+/// An operation starts with SEAD (on the SAM sites its board's SEAD offer covers, a lone one's
+/// too), then recon.
+#[test]
+fn an_operation_takes_the_sams_down_before_its_recon() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let front = c.front(Side::Blue);
+    let place = *front.iter().find(|&&p| !c.places[p as usize].defences.is_empty()).unwrap();
+    let kinds: Vec<MissionKind> = c.operation(place).unwrap().steps.iter().map(|s| s.0).collect();
+    assert_eq!(kinds[..2], [MissionKind::Sead, MissionKind::Recon]);
+    // A front place without SAM sites of its own, a lone one standing next to it.
+    let bare = *front.iter().find(|&&p| c.places[p as usize].defences.is_empty()).unwrap();
+    assert!(c.operation(bare).unwrap().steps.iter().all(|s| s.0 != MissionKind::Sead));
+    let sam = c.places[place as usize].defences[0];
+    c.places[place as usize].defences.retain(|&d| d != sam);
+    let (bx, by) = (c.places[bare as usize].x, c.places[bare as usize].y);
+    let s = c.sites.iter_mut().find(|s| s.object == sam).unwrap();
+    (s.place, s.x, s.y) = (None, bx + 0x10, by);
+    let op = c.operation(bare).unwrap();
+    assert_eq!(op.steps[0], (MissionKind::Sead, false), "{op:?}");
+    let offers = c.sead_targets(&front);
+    assert!(offers.iter().any(|g| g.0 == bare && g.1 == [sam]), "{offers:?}");
 }
 
 #[test]

@@ -96,8 +96,9 @@ impl Operation {
 
 impl CampaignState {
     /// The operation against enemy place `place` (None: not on the friendly side's front).
-    /// Recon (its intelligence current), SEAD (its SAM sites down) and a strike on its
-    /// airfield prepare it.
+    /// SEAD (its SAM sites down, the board's SEAD offer on it flown), then recon (its
+    /// intelligence current: the photo flight goes in once the SAMs are down) and a strike on
+    /// its airfield prepare it.
     pub fn operation(&self, place: PlaceId) -> Option<Operation> {
         self.operation_on(place, &self.front(Side::Blue))
     }
@@ -108,11 +109,19 @@ impl CampaignState {
             return None;
         }
         let p = self.place(place)?;
-        let mut steps = vec![(MissionKind::Recon, p.intel_until.is_some_and(|t| t > self.clock))];
-        if !p.defences.is_empty() {
-            let up = p.defences.iter().any(|&d| self.site(d).is_some_and(Site::alive));
+        let mut steps = Vec::new();
+        // Its own SAM sites, and the lone ones its SEAD offer takes in (`sam_place`).
+        let lone_up = self.sites.iter().any(|s| {
+            s.kind == SiteKind::Sam
+                && s.place.is_none()
+                && s.alive()
+                && self.sam_place(s) == Some(place)
+        });
+        if !p.defences.is_empty() || lone_up {
+            let up = lone_up || p.defences.iter().any(|&d| self.site(d).is_some_and(Site::alive));
             steps.push((MissionKind::Sead, !up));
         }
+        steps.push((MissionKind::Recon, p.intel_until.is_some_and(|t| t > self.clock)));
         if let Some(a) = p.airfield {
             steps.push((MissionKind::Strike, !self.site(a).is_some_and(Site::alive)));
         }

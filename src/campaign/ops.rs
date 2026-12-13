@@ -1040,6 +1040,14 @@ fn missions(
             None => groups.push((place, vec![o.clone()])),
         }
     }
+    // A capture's SEAD listed before its recon, as its steps go (`operation_steps`).
+    for (_, offers) in &mut groups {
+        offers.sort_by_key(|o| match o.kind {
+            MissionKind::Sead => 0,
+            MissionKind::Recon => 1,
+            _ => 2,
+        });
+    }
     egui::ScrollArea::vertical().id_salt("offers").auto_shrink([false, false]).show(ui, |ui| {
         if groups.is_empty() {
             ui.label(egui::RichText::new(t!("ops-no-missions")).color(DIM));
@@ -1786,7 +1794,7 @@ fn crew_line(c: &ActiveCampaign, o: &MissionOffer) -> Vec<(String, egui::Color32
 }
 
 /// The capture of an enemy place an offer prepares: the place, and its steps in order
-/// (recon, SEAD, a strike on its airfield, then the insertion that takes it), each done or not.
+/// (SEAD, recon, a strike on its airfield, then the insertion that takes it), each done or not.
 fn operation_steps(
     c: &ActiveCampaign,
     o: &MissionOffer,

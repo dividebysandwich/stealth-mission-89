@@ -767,19 +767,10 @@ impl CampaignState {
     /// nearest it), for the SEAD offers: those of the front's places, and the
     /// `SEAD_OFFERS_KEPT` others nearest the friendly places (the belt the friendly flights
     /// cross, deeper or standing alone).
-    fn sead_targets(&self, front: &[PlaceId]) -> Vec<(PlaceId, Vec<ObjectId>)> {
+    pub(crate) fn sead_targets(&self, front: &[PlaceId]) -> Vec<(PlaceId, Vec<ObjectId>)> {
         let mut groups: Vec<(PlaceId, Vec<ObjectId>)> = Vec::new();
         for s in self.sites.iter().filter(|s| s.kind == SiteKind::Sam && s.alive()) {
-            if self.owner(s.object) != Some(Side::Red) {
-                continue;
-            }
-            let place = s.place.or_else(|| {
-                (0..self.places.len())
-                    .filter(|&k| self.places[k].owner == Side::Red)
-                    .min_by_key(|&k| dist(self.places[k].x - s.x, self.places[k].y - s.y))
-                    .map(|k| k as PlaceId)
-            });
-            let Some(place) = place else { continue };
+            let Some(place) = self.sam_place(s) else { continue };
             match groups.iter_mut().find(|g| g.0 == place) {
                 Some(g) => g.1.push(s.object),
                 None => groups.push((place, vec![s.object])),
@@ -791,6 +782,20 @@ impl CampaignState {
         rest.truncate(SEAD_OFFERS_KEPT);
         on_front.extend(rest);
         on_front
+    }
+
+    /// The enemy place an enemy SAM site's SEAD offer goes with: the place it defends, a lone
+    /// one's the enemy's place nearest it (None: a friendly site, or no enemy place left).
+    pub(crate) fn sam_place(&self, s: &Site) -> Option<PlaceId> {
+        if self.owner(s.object) != Some(Side::Red) {
+            return None;
+        }
+        s.place.or_else(|| {
+            (0..self.places.len())
+                .filter(|&k| self.places[k].owner == Side::Red)
+                .min_by_key(|&k| dist(self.places[k].x - s.x, self.places[k].y - s.y))
+                .map(|k| k as PlaceId)
+        })
     }
 
     /// A SEAD offer on SAM sites of a place: its title, objective, where and how dangerous.
@@ -1242,7 +1247,7 @@ impl CampaignState {
         }
     }
 
-    /// A prepared operation (recon, SEAD and strike done) sends its insertion in at once.
+    /// A prepared operation (SEAD, recon and strike done) sends its insertion in at once.
     fn operation_insertion(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) -> bool {
         let front = self.front(Side::Blue);
         let ready = front.iter().copied().find(|&p| {
