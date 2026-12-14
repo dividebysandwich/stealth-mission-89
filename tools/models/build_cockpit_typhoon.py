@@ -14,7 +14,9 @@
 # stick tilting about its foot, which is on the centre line, so VR moves it by the hand, set
 # STICK_DROP lower than the model has it; the throttles sliding THROTTLE_TRAVEL aft from
 # THROTTLE_FORWARD in front of where the model has them, full thrust); its HUD combiner, which
-# takes the HUD glass's material.
+# takes the HUD glass's material; its gear lever on the lower panel below the keypad (a hex
+# wheel on an axle across, on a shaft out of a hex collar), whose wheel and shaft become the
+# game's gear lever, leaning about where the shaft leaves the collar.
 #
 # Modelled here where the picture had them: the bezels of the three MHDDs (their keys on them,
 # a knob at each lower corner), of the up-front display, the engine panel and the standby
@@ -30,8 +32,9 @@
 # give their sizes. The keys are caps (the pushable ones controls) standing out of the panel.
 #
 # From the parts file (cockpit_base.blend, at the F-117A cockpit's size, brought to life size):
-# the ejection handle on the model's seat, the gear handle left of the left MHDD, the flood
-# lamps; the HUD glass's material. (No approach indexer: the Typhoon has none.)
+# the ejection handle on the model's seat, the gear lever's control (its own parts dropped for
+# the model's lever), the flood lamps; the HUD glass's material. (No approach indexer: the
+# Typhoon has none.)
 #
 # Blender frame: eye at the origin, x right, y forward, z up, metres.
 import json
@@ -137,6 +140,103 @@ for o in (shell, stick_mesh, throttle_mesh):
         elif name in mats and mats[name] is not slot.material:
             slot.material = mats[name]
 shell.name = "tub"
+
+# --- the model's gear lever, on the lower panel below the keypad: its wheel and shaft (loose
+# parts, found by their middles) out of the tub, under the gear lever's moving part (the collar
+# they stand out of stays); the lever's axis out of the shaft's end, its pivot where the axis
+# through the wheel meets the collar.
+GEAR_WHEEL, GEAR_SHAFT = Vector((-0.3284, 0.4753, -0.5599)), Vector((-0.3321, 0.4955, -0.5751))
+
+
+def gear_lever(bm):
+    """The lever's faces in the shell's bmesh, the wheel's, and the lever's axis."""
+    found = {}
+    seen = set()
+    for f in bm.faces:
+        if f in seen:
+            continue
+        isl, todo = {f}, [f]
+        while todo:
+            for e in todo.pop().edges:
+                for y in e.link_faces:
+                    if y not in isl:
+                        isl.add(y)
+                        todo.append(y)
+        seen |= isl
+        vs = {v for y in isl for v in y.verts}
+        mid = sum((v.co for v in vs), Vector()) / len(vs)
+        for name, at in (("wheel", GEAR_WHEEL), ("shaft", GEAR_SHAFT)):
+            if (mid - at).length < 0.004:
+                if name in found:
+                    raise SystemExit(f"gear lever: two parts at its {name}")
+                found[name] = isl
+    if len(found) != 2:
+        raise SystemExit(f"gear lever: found only {sorted(found)}")
+    # (The shaft's end: its largest face looking aft.)
+    end = max((f for f in found["shaft"] if f.normal.y < 0.0), key=lambda f: f.calc_area())
+    return found["wheel"] | found["shaft"], found["wheel"], end.normal.normalized()
+
+
+# The lever alone (the shell's materials), then the shell without it.
+lever_me = shell.data.copy()
+lever_me.name = "typhoon_gear_lever"
+lb = bmesh.new()
+lb.from_mesh(lever_me)
+lever_faces, wheel, axis = gear_lever(lb)
+wheel_verts = [v.co.copy() for v in {v for f in wheel for v in f.verts}]
+wheel_mid = sum(wheel_verts, Vector()) / len(wheel_verts)
+bmesh.ops.delete(lb, geom=[f for f in lb.faces if f not in lever_faces], context="FACES")
+bmesh.ops.delete(lb, geom=[v for v in lb.verts if not v.link_faces], context="VERTS")
+gm = bmesh.new()
+gm.from_mesh(shell.data)
+bmesh.ops.delete(gm, geom=list(gear_lever(gm)[0]), context="FACES")
+bmesh.ops.delete(gm, geom=[v for v in gm.verts if not v.link_faces], context="VERTS")
+gm.to_mesh(shell.data)
+pivot = BVHTree.FromBMesh(gm).ray_cast(wheel_mid, -axis, 0.1)[0]
+gm.free()
+if pivot is None:
+    raise SystemExit("gear lever: no collar behind it")
+# The control's frame: -Y out along the lever, Z up, X across (the lean's axis).
+g = objs["control_Action_Gear_.001"]
+g_up = (Vector((0.0, 0.0, 1.0)) - axis * axis.z).normalized()
+g_rot = Matrix(((-axis).cross(g_up), -axis, g_up)).transposed()
+g.location = pivot
+g.rotation_mode = "QUATERNION"
+g.rotation_quaternion = g_rot.to_quaternion()
+to_lever = g_rot.to_4x4().inverted() @ Matrix.Translation(-pivot)
+lb.transform(to_lever)
+lb.to_mesh(lever_me)
+lb.free()
+moving = next(c for c in g.children if c.get("moving"))
+highlight = next(c for c in moving.children if c.get("highlight"))
+for c in [c for c in moving.children if c is not highlight]:
+    drop(c)
+lever_obj = bpy.data.objects.new("typhoon_gear_lever", lever_me)
+bpy.context.scene.collection.objects.link(lever_obj)
+lever_obj.parent = moving
+# The touch face: round the wheel seen along the lever, 3 mm larger; the highlight frame round
+# it, its bars 2 mm wide (their mesh is at the parts file's size: scaled by what it is).
+wheel_local = [to_lever @ v for v in wheel_verts]
+g["height"] = max(-v.co.y for v in lever_me.vertices)
+half = [max(abs(v.x) for v in wheel_local) + 0.003, max(abs(v.z) for v in wheel_local) + 0.003]
+g["half"] = half
+t = 0.001
+bars = list(highlight.children)
+if len(bars) != 4:
+    raise SystemExit(f"gear lever: {len(bars)} highlight bars, not 4")
+highlight.location = (0.0, 0.0, 0.0)
+for o in bars:
+    x, _, z = o.location
+    size = [max(v.co[k] for v in o.data.vertices) - min(v.co[k] for v in o.data.vertices) for k in range(3)]
+    if abs(z) > abs(x):  # top or bottom
+        o.location = (0.0, -g["height"] - t, math.copysign(half[1], z))
+        want = (2 * half[0] + 4 * t, 0.001, 2 * t)
+    else:
+        o.location = (math.copysign(half[0], x), -g["height"] - t, 0.0)
+        want = (2 * t, 0.001, 2 * half[1] - 2 * t)
+    o.scale = [w / d for w, d in zip(want, size)]
+print("gear lever at", tuple(round(c, 4) for c in pivot), "axis", tuple(round(c, 3) for c in axis),
+      "height", round(g["height"], 4), "half", [round(h, 4) for h in half])
 glass = hud.data.materials[0]
 hud.data = hud_source.data
 hud.data.materials.clear()
@@ -482,14 +582,6 @@ pan = surface.ray_cast(EJECT + Vector((0.0, 0.0, 0.3)), Vector((0.0, 0.0, -1.0))
 e = objs["control_Action_Eject_"]
 e.location = (pan if pan is not None else EJECT) + Vector((0.0, 0.0, 0.01))
 print("ejection handle at", tuple(round(c, 3) for c in e.location))
-
-# --- the gear handle left of the left MHDD's lowest key
-g = objs["control_Action_Gear_.001"]
-at = frame("key_mhdd_l_5")
-g.location = at.point(du=-55.0, dv=10.0, off=0.002)
-g.rotation_mode = "QUATERNION"
-g.rotation_quaternion = at.rot
-print("gear handle at", tuple(round(c, 3) for c in g.location))
 
 for o in old:
     if o.name.startswith("lamp"):
